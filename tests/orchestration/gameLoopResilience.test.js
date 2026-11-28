@@ -400,6 +400,42 @@ describe("gameLoop hidden-host frame driver", () => {
     expect(driver.isPumping()).toBe(true);
     expect(scheduled.size).toBe(0);
   });
+
+  it("defers pump wakeup with setTimeout instead of spinning postMessage when elapsed < 16.67ms", () => {
+    const onFrame = vi.fn();
+    const driver = runGameLoop(createGameLoopState(), {
+      shouldPumpWhileHidden: () => true,
+      shouldSkipTiming: () => false,
+      onFrame,
+    });
+
+    hidden = true;
+    driver.refresh();
+    expect(pumpMessages.length).toBe(1);
+
+    // Fire onmessage immediately at t=0 (0ms elapsed < 16.67ms):
+    // must NOT post another MessageChannel message synchronously (no busy-spin).
+    pumpMessages.shift()();
+    expect(onFrame).toHaveBeenCalledTimes(0);
+    expect(pumpMessages.length).toBe(0);
+
+    // Before 17ms elapses, no wakeup message has posted yet.
+    vi.advanceTimersByTime(16);
+    expect(pumpMessages.length).toBe(0);
+
+    // At 17ms, setTimeout fires and posts the next wakeup, which steps once.
+    vi.advanceTimersByTime(1);
+    expect(pumpMessages.length).toBe(1);
+    pumpMessages.shift()();
+    expect(onFrame).toHaveBeenCalledTimes(1);
+    expect(pumpMessages.length).toBe(0);
+
+    // Stopping the pump cancels the pending setTimeout so no orphan message posts.
+    hidden = false;
+    driver.refresh();
+    vi.advanceTimersByTime(100);
+    expect(pumpMessages.length).toBe(0);
+  });
 });
 
 describe("match frame telemetry (FREEZE-TELEMETRY-1)", () => {

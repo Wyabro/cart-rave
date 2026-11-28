@@ -24,6 +24,7 @@ export const UNKNOWN_IP = 'unknown';
 export type BeaconBucket = {
   count: number;
   windowStart: number;
+  lastSeen?: number;
 };
 
 export type BeaconAdvanceResult = {
@@ -48,8 +49,8 @@ export function advanceBeaconLimit(
 ): BeaconAdvanceResult {
   const expired = !bucket || now - bucket.windowStart >= windowMs;
   const nextBucket: BeaconBucket = expired
-    ? { count: 1, windowStart: now }
-    : { count: bucket.count + 1, windowStart: bucket.windowStart };
+    ? { count: 1, windowStart: now, lastSeen: now }
+    : { count: bucket.count + 1, windowStart: bucket.windowStart, lastSeen: now };
   return {
     allowed: nextBucket.count <= maxPerWindow,
     nextBucket,
@@ -59,9 +60,9 @@ export function advanceBeaconLimit(
 /**
  * Keeps a DO's bucket map bounded. Expired buckets go first — they cost nothing
  * to lose. Only if the map is still over capacity do live buckets get evicted,
- * **oldest windowStart first**.
+ * **oldest lastSeen first** (with `windowStart` tiebreaker).
  *
- * That ordering is the point: a flooding IP refreshes its windowStart on every
+ * That ordering is the point: a flooding IP refreshes its `lastSeen` on every
  * request, so it sorts last and is the final thing evicted. Eviction can never
  * hand an attacker a fresh budget.
  *
@@ -83,9 +84,12 @@ export function pruneBeaconBuckets(
   }
   if (map.size <= maxEntries) return evicted;
 
-  const oldestFirst = [...map.entries()].sort(
-    (a, b) => a[1].windowStart - b[1].windowStart,
-  );
+  const oldestFirst = [...map.entries()].sort((a, b) => {
+    const aLast = a[1].lastSeen ?? a[1].windowStart;
+    const bLast = b[1].lastSeen ?? b[1].windowStart;
+    if (aLast !== bLast) return aLast - bLast;
+    return a[1].windowStart - b[1].windowStart;
+  });
   const overflow = map.size - Math.max(0, maxEntries);
   for (let i = 0; i < overflow; i += 1) {
     map.delete(oldestFirst[i][0]);

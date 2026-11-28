@@ -25,6 +25,7 @@ import { CART_THEMES, resolveSunglassesStyle } from "./cartThemeConfig.js";
 import { createPhysicalMaterial, getMaterialEnvMapIntensity } from "../scene.js";
 import { cartEmissiveIntensityForHex, emissiveRefHexForNeonHex, lerpAngle } from "../utils.js";
 import { raveGltfTuning, cartTuningStore } from "../stores/cartTuningStore.js";
+import { applyCartWear } from "./cartWear.js";
 import { publicUrl } from "../utils/publicUrl.js";
 
 /** @typedef {import("./cartThemes.js").CartThemeMaterialCache} CartThemeMaterialCache */
@@ -2996,6 +2997,9 @@ export function createRaveGltfCartInstance(sunglassesStyle) {
           material = cloneRaveGltfMaterial(srcMat, role, sunglassesStyle);
           materialMemo.set(memoKey, material);
         }
+      }
+      if (!Array.isArray(material)) {
+        applyCartWear(material, role, s.geometry, raveGltfTuning.scale);
       }
 
       const mesh = new THREE.Mesh(s.geometry, material);

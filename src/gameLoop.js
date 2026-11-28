@@ -176,7 +176,7 @@ function resolveNpcCarts(allCarts, slots) {
 
 /** @typedef {{ lastT: number, accumulator: number, simFrameIndex: number }} GameLoopState */
 
-/** @typedef {{ now: number, dt: number, loopState: GameLoopState, physicsAlpha?: number | null }} FrameContext */
+/** @typedef {{ now: number, dt: number, rawDt?: number, loopState: GameLoopState, physicsAlpha?: number | null }} FrameContext */
 
 /** Dev-only: last time we logged a substep-cap warning (ms). */
 let _lastSubstepCapWarnMs = 0;
@@ -269,11 +269,12 @@ export function applySlowMoToDt(deps, dt) {
  * @property {() => number} getHostMigrationFreezeUntilMs
  * @property {(localSlotIndex: number) => void} updateRemoteCartNetTargets
  * @property {(localSlotIndex: number) => void} syncRemoteCartBodiesForPrediction
+ * @property {(carts: Array<object> | Record<string, object> | null | undefined, localSlotIndex: number) => void} [syncRemoteCartBodiesToSnapshot]
  * @property {(slotIndex: number) => object | null} sampleAuthoritativeCartState
  * @property {(isHost: boolean) => object} getSimulationCallbacks
  * @property {(args: object) => void} runFixedPhysicsStep
  * @property {() => Array<object>} [getPendingInputs]
- * @property {(ackSeq: number) => void} [prunePendingInputs]
+ * @property {(ackSeq: number, options?: { recordAck?: boolean }) => void} [prunePendingInputs]
  * @property {() => object | null} [getLatestSnap]
  * @property {(cart: object, snap: object) => void} [applySnapshotToCartBody]
  * @property {(cart: object) => void} [doRespawn]
@@ -452,11 +453,11 @@ export function runPhysicsStep(loopState, deps, context) {
               deps.applySnapshotToCartBody(localCart, cartSnap);
               clearReconcileVisOffset(localCart); // Respawn teleports clean — no eased correction
               snapPhysicsPrevToBody(localCart);
-              deps.prunePendingInputs(99999999); // Clear all inputs on respawn
+              deps.prunePendingInputs(99999999, { recordAck: false }); // Clear all inputs on respawn
             } else {
               // * Keep death pose glued to host while shatter plays (prediction is held).
               // * Drop ALL pending — pre-death throttle must not survive into respawn replay.
-              deps.prunePendingInputs(99999999);
+              deps.prunePendingInputs(99999999, { recordAck: false });
               if (cartSnap.s === true) {
                 deps.applySnapshotToCartBody(localCart, cartSnap);
                 clearReconcileVisOffset(localCart);
@@ -469,7 +470,7 @@ export function runPhysicsStep(loopState, deps, context) {
             // * drive-through. Clear pending so respawn does not inherit ghost throttle.
             // * Tip-over grocery spill alone (s:true, no shatter/respawn) must NOT enter
             // * here — that froze non-host drive (cap-84).
-            deps.prunePendingInputs(99999999);
+            deps.prunePendingInputs(99999999, { recordAck: false });
             deps.applySnapshotToCartBody(localCart, cartSnap);
             clearReconcileVisOffset(localCart);
             snapPhysicsPrevToBody(localCart);
@@ -485,7 +486,7 @@ export function runPhysicsStep(loopState, deps, context) {
               deps.applySnapshotToCartBody(localCart, cartSnap);
               clearReconcileVisOffset(localCart);
               snapPhysicsPrevToBody(localCart);
-              deps.prunePendingInputs(99999999);
+              deps.prunePendingInputs(99999999, { recordAck: false });
             } else {
 
             // * Remember the predicted pose so the visual can ease across the correction
@@ -518,7 +519,7 @@ export function runPhysicsStep(loopState, deps, context) {
               // * Drop the untrusted pending stream — leaving it caused post-stall
               // * "phantom movement" when the next healthy snap replayed silence-era
               // * throttle (Intel retest after 4a9f7f8).
-              deps.prunePendingInputs(99999999);
+              deps.prunePendingInputs(99999999, { recordAck: false });
               // * Record pre→host error for F8 probes, then clear visual offset so a
               // * multi-meter post-stall correction does not ease-slide across the arena.
               if (havePrePose) {
@@ -570,6 +571,12 @@ export function runPhysicsStep(loopState, deps, context) {
                 },
               };
 
+              // * NET-LAG-1 Wave 2: rewind remote dynamic bodies to the SAME host snapshot
+              // * (`latestSnap`) before replaying unacked inputs so localCart does not collide
+              // * against stale interpBufferMs-old poses. Restore after replay completes.
+              if (pendingInputs.length > 0) {
+                deps.syncRemoteCartBodiesToSnapshot?.(latestSnap.carts, localSlotIndex);
+              }
               for (let i = 0; i < pendingInputs.length; i++) {
                 const input = pendingInputs[i];
                 deps.runFixedPhysicsStep({
@@ -585,6 +592,9 @@ export function runPhysicsStep(loopState, deps, context) {
                   callbacks: replayCallbacks,
                   localInputOverride: input.input,
                 });
+              }
+              if (pendingInputs.length > 0) {
+                deps.syncRemoteCartBodiesForPrediction?.(localSlotIndex);
               }
 
               // * Post-replay: fold the correction delta into the eased visual offset.
@@ -680,6 +690,8 @@ export function resetGameLoopTiming(loopState) {
  *   host must keep the live simulation advancing.
  * @property {(ctx: FrameContext) => void} [onAfterSim] After {@link onFrame}, before visuals.
  *   HOST-SNAP-PUMP-1: host snapshot broadcast shares the sim driver (rAF + hidden pump).
+ * @property {(dt: number) => number} [scaleDt] Optional dt scaler (e.g. host slow-mo)
+ *   applied before `loopState.accumulator` accumulates frame time.
  */
 
 /**
@@ -760,6 +772,7 @@ export function runGameLoop(loopState, callbacks) {
     onStepError,
     onFatalError,
     shouldPumpWhileHidden,
+    scaleDt,
   } = callbacks;
 
   // * Unrecoverable-error tripwire. Reset on any menu/overlay frame and after any fully
@@ -775,12 +788,22 @@ export function runGameLoop(loopState, callbacks) {
   let pumpChannel = null;
   let lastPumpFrameAtMs = 0;
   let pumpTickCount = 0;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let pumpTimerId = null;
+
+  function clearPumpTimer() {
+    if (pumpTimerId != null) {
+      clearTimeout(pumpTimerId);
+      pumpTimerId = null;
+    }
+  }
 
   function wantsHostPump() {
     return document.hidden && Boolean(shouldPumpWhileHidden?.());
   }
 
   function stopHostPump() {
+    clearPumpTimer();
     if (!pumpChannel) return;
     pumpChannel.port1.onmessage = null;
     pumpChannel.port1.close();
@@ -806,7 +829,18 @@ export function runGameLoop(loopState, callbacks) {
         pumpTickCount += 1;
         step(now);
       }
-      if (pumpChannel === channel) channel.port2.postMessage(null);
+      if (pumpChannel === channel) {
+        const elapsedSinceFrame = performance.now() - lastPumpFrameAtMs;
+        if (elapsedSinceFrame < HOST_PUMP_FRAME_MS) {
+          clearPumpTimer();
+          pumpTimerId = setTimeout(() => {
+            pumpTimerId = null;
+            if (pumpChannel === channel) channel.port2.postMessage(null);
+          }, Math.max(1, Math.ceil(HOST_PUMP_FRAME_MS - elapsedSinceFrame)));
+        } else {
+          channel.port2.postMessage(null);
+        }
+      }
     };
     channel.port2.postMessage(null);
   }
@@ -951,10 +985,12 @@ export function runGameLoop(loopState, callbacks) {
         // * a row, so the refocus-stutter fix is unaffected.
         dt = Math.min(dt, 0.05);
       }
+      const rawDt = dt;
+      dt = scaleDt ? scaleDt(rawDt) : rawDt;
       loopState.accumulator += dt;
       loopState.simFrameIndex += 1;
 
-      const frameCtx = { now, dt, loopState };
+      const frameCtx = { now, dt, rawDt, loopState };
       // * PERF-PASS-1: main-thread split. `simMs` = gameflow + physics, `visMs` = mesh sync,
       // * effects, HUD and render submit. PERF-CLASSIC-IGPU-1 splits visMs further inside
       // * updateVisualsAndEffects (visSync / visFx / visHud / visRender). Read as

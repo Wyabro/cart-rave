@@ -198,9 +198,9 @@ function nextDecodeRingEntry() {
   return entry;
 }
 
-function getSafeFloat32(view, offset, littleEndian) {
+function getSafeFloat32(view, offset, littleEndian, fallback = 0) {
   const val = view.getFloat32(offset, littleEndian);
-  return Number.isFinite(val) ? val : 0;
+  return Number.isFinite(val) ? val : fallback;
 }
 
 function getSafeFloat64(view, offset, littleEndian) {
@@ -252,7 +252,8 @@ export function decodeHostStateSnapshot(buffer) {
     const qX = getSafeFloat32(view, offset, true); offset += 4;
     const qY = getSafeFloat32(view, offset, true); offset += 4;
     const qZ = getSafeFloat32(view, offset, true); offset += 4;
-    const qW = getSafeFloat32(view, offset, true); offset += 4;
+    // * Identity w fallback when non-finite; legitimate finite w=0 (180 deg) survives.
+    const qW = getSafeFloat32(view, offset, true, 1); offset += 4;
     
     const lvX = getSafeFloat32(view, offset, true); offset += 4;
     const lvY = getSafeFloat32(view, offset, true); offset += 4;

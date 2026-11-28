@@ -144,9 +144,7 @@ describe("CartRaveServer DO harness", () => {
 
     expect(seated?.kind).toBe("human");
     expect(seated?.lookHex).toBe(0xff00ff);
-    // * color_pick after seating may reassign when the inherited booth color is
-    // * already "taken" by this human in #getAvailableColors — assert palette membership.
-    expect(["pink", "blue", "green", "yellow", "neonOrange"]).toContain(seated?.color);
+    expect(seated?.color).toBe("blue");
 
     const tClient = 12345.6;
     client.sendJson({ type: MSG.keepalive, tClient });

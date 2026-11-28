@@ -10,6 +10,8 @@ let isHost = false;
 let p2pHostId = null;
 const MAX_PENDING_ICE_PER_PEER = 64;
 const MAX_PENDING_ICE_PEERS = 8;
+/** Backpressure ceiling (bytes) above which unreliable 40Hz/60Hz sends drop rather than bloat SCTP. */
+const MAX_P2P_BUFFERED_AMOUNT = 65536;
 const peerConnections = new Map();
 const dataChannels = new Map();
 /** @type {Map<string, RTCIceCandidateInit[]>} ICE candidates that arrived before setRemoteDescription. */
@@ -147,18 +149,30 @@ export function waitForIceServers() {
 export function setTurnServers(servers) {
   if (servers && servers.length > 0) {
     iceServers = servers;
-    for (const pc of peerConnections.values()) {
+    /** @type {string[]} */
+    const peersToReoffer = [];
+    for (const [connId, pc] of peerConnections.entries()) {
       try {
         if (typeof pc.setConfiguration === "function") {
           pc.setConfiguration({ iceServers });
         }
-        // * Re-gather candidates with the new servers if negotiation already started.
-        if (typeof pc.restartIce === "function" && pc.remoteDescription) {
-          pc.restartIce();
+        // * pc.restartIce() alone is a silent no-op without a subsequent offer/answer
+        // * exchange. If TURN arrived late after a STUN-only negotiation already set
+        // * remoteDescription without opening the DataChannel, trigger a host re-offer.
+        const dc = dataChannels.get(connId);
+        const iceUp = pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed";
+        if (isHost && pc.remoteDescription && dc?.readyState !== "open" && !iceUp) {
+          peersToReoffer.push(connId);
         }
       } catch (e) {
-        console.warn("[p2p] setConfiguration/restartIce failed", e);
+        console.warn("[p2p] setConfiguration failed", e);
       }
+    }
+    for (const connId of peersToReoffer) {
+      cleanupPeer(connId);
+      void initiateP2PConnection(connId).catch((e) => {
+        console.warn("[p2p] Late-TURN re-offer failed", e);
+      });
     }
   }
   settleIceServersWait();
@@ -175,6 +189,7 @@ function createPeerConnection(connId) {
   peerCreatedAtMs.set(connId, Date.now());
 
   pc.onicecandidate = (event) => {
+    if (peerConnections.get(connId) !== pc) return;
     if (event.candidate && signalingSend) {
       // * Prefer plain JSON init — RTCIceCandidate does not always stringify cleanly
       // * across the PartyKit hop without toJSON().
@@ -190,6 +205,7 @@ function createPeerConnection(connId) {
   };
 
   pc.oniceconnectionstatechange = () => {
+    if (peerConnections.get(connId) !== pc) return;
     const state = pc.iceConnectionState;
     devLog(`[p2p] Peer ${connId} state: ${state}`);
     // * "failed" / "closed" are terminal. "disconnected" is often transient
@@ -243,18 +259,24 @@ function scheduleIceDisconnectCleanup(connId, pc) {
 /**
  * Cleans up a peer connection.
  * @param {string} connId
+ * @param {{ keepSignalingChain?: boolean }} [opts]
  */
-function cleanupPeer(connId) {
+function cleanupPeer(connId, { keepSignalingChain = false } = {}) {
   clearIceDisconnectGrace(connId);
   peerCreatedAtMs.delete(connId);
   const pc = peerConnections.get(connId);
   if (pc) {
-    try { pc.close(); } catch (e) {}
     peerConnections.delete(connId);
+    pc.onicecandidate = null;
+    pc.oniceconnectionstatechange = null;
+    pc.ondatachannel = null;
+    try { pc.close(); } catch (e) {}
   }
   dataChannels.delete(connId);
   pendingIceCandidates.delete(connId);
-  signalingChains.delete(connId);
+  if (!keepSignalingChain) {
+    signalingChains.delete(connId);
+  }
 }
 
 /**
@@ -412,26 +434,37 @@ export async function initiateP2PConnection(connId) {
   if (peerConnections.has(connId)) return;
 
   const pc = createPeerConnection(connId);
-  const dc = pc.createDataChannel("physics", { ordered: false, maxRetransmits: 0 });
-  setupDataChannel(dc, connId);
+  try {
+    const dc = pc.createDataChannel("physics", { ordered: false, maxRetransmits: 0 });
+    setupDataChannel(dc, connId);
 
-  const offer = await pc.createOffer();
-  if (!hostSessionStillValid(gen)) {
-    cleanupPeer(connId);
-    return;
-  }
-  await pc.setLocalDescription(offer);
-  if (!hostSessionStillValid(gen)) {
-    cleanupPeer(connId);
-    return;
-  }
+    const offer = await pc.createOffer();
+    if (!hostSessionStillValid(gen) || peerConnections.get(connId) !== pc) {
+      if (peerConnections.get(connId) === pc) cleanupPeer(connId);
+      else { try { pc.close(); } catch {} }
+      return;
+    }
+    await pc.setLocalDescription(offer);
+    if (!hostSessionStillValid(gen) || peerConnections.get(connId) !== pc) {
+      if (peerConnections.get(connId) === pc) cleanupPeer(connId);
+      else { try { pc.close(); } catch {} }
+      return;
+    }
 
-  if (signalingSend) {
-    signalingSend({
-      type: MSG.sdpOffer,
-      targetConnId: connId,
-      sdp: pc.localDescription
-    });
+    if (signalingSend) {
+      signalingSend({
+        type: MSG.sdpOffer,
+        targetConnId: connId,
+        sdp: pc.localDescription
+      });
+    }
+  } catch (e) {
+    if (peerConnections.get(connId) === pc) {
+      cleanupPeer(connId);
+    } else {
+      try { pc.close(); } catch {}
+    }
+    throw e;
   }
 }
 
@@ -444,43 +477,40 @@ async function handleSignalingMessageInner(msg) {
   if (!fromConnId) return;
 
   // * Host is always the offerer — inbound offers are illegitimate (stale demoted host).
+  // * Non-hosts only ever negotiate with the seated host (p2pHostId).
   if (msg.type === MSG.sdpOffer && isHost) return;
-  if (msg.type === MSG.sdpOffer && p2pHostId && fromConnId !== p2pHostId) return;
+  if (!isHost && p2pHostId && fromConnId !== p2pHostId) return;
 
   let pc = peerConnections.get(fromConnId);
 
-  if (!pc) {
-    if (msg.type === MSG.sdpOffer) {
-      // * Answerer also needs TURN before PC construction (symmetric NAT on both ends).
-      const gen = sessionGeneration;
-      await waitForIceServers();
-      if (!answererSessionStillValid(gen)) return;
-      pc = peerConnections.get(fromConnId);
-      if (!pc) {
-        pc = createPeerConnection(fromConnId);
-        pc.ondatachannel = (event) => {
-          setupDataChannel(event.channel, fromConnId);
-        };
-      }
-    } else if (msg.type === MSG.iceCandidate) {
-      // * ICE can race ahead of the offer; buffer until we have a PC + remote description.
-      bufferIceCandidate(fromConnId, msg.candidate);
-      return;
-    } else {
-      return; // No PC and not offer/ICE — drop.
+  if (msg.type === MSG.sdpOffer) {
+    // * Mid-match host re-offer: tear down any stale PC on the non-host cleanly
+    // * without deleting the active signaling chain, then build a fresh PC.
+    if (pc) {
+      cleanupPeer(fromConnId, { keepSignalingChain: true });
+      pc = undefined;
     }
-  }
-
-  if (msg.type === MSG.sdpOffer && !isHost) {
+    // * Answerer also needs TURN before PC construction (symmetric NAT on both ends).
     const gen = sessionGeneration;
+    await waitForIceServers();
+    if (!answererSessionStillValid(gen)) return;
+    pc = peerConnections.get(fromConnId);
+    if (!pc) {
+      pc = createPeerConnection(fromConnId);
+      pc.ondatachannel = (event) => {
+        if (peerConnections.get(fromConnId) !== pc) return;
+        setupDataChannel(event.channel, fromConnId);
+      };
+    }
+
     await pc.setRemoteDescription(msg.sdp);
-    if (!answererSessionStillValid(gen)) return;
+    if (!answererSessionStillValid(gen) || peerConnections.get(fromConnId) !== pc) return;
     await flushPendingIceCandidates(pc, fromConnId);
-    if (!answererSessionStillValid(gen)) return;
+    if (!answererSessionStillValid(gen) || peerConnections.get(fromConnId) !== pc) return;
     const answer = await pc.createAnswer();
-    if (!answererSessionStillValid(gen)) return;
+    if (!answererSessionStillValid(gen) || peerConnections.get(fromConnId) !== pc) return;
     await pc.setLocalDescription(answer);
-    if (!answererSessionStillValid(gen)) return;
+    if (!answererSessionStillValid(gen) || peerConnections.get(fromConnId) !== pc) return;
     if (signalingSend) {
       signalingSend({
         type: MSG.sdpAnswer,
@@ -488,8 +518,21 @@ async function handleSignalingMessageInner(msg) {
         sdp: pc.localDescription
       });
     }
-  } else if (msg.type === MSG.sdpAnswer) {
+    return;
+  }
+
+  if (!pc) {
+    if (msg.type === MSG.iceCandidate) {
+      // * ICE can race ahead of the offer; buffer until we have a PC + remote description.
+      bufferIceCandidate(fromConnId, msg.candidate);
+    }
+    return;
+  }
+
+  if (msg.type === MSG.sdpAnswer) {
+    const gen = sessionGeneration;
     await pc.setRemoteDescription(msg.sdp);
+    if (gen !== sessionGeneration || peerConnections.get(fromConnId) !== pc) return;
     await flushPendingIceCandidates(pc, fromConnId);
   } else if (msg.type === MSG.iceCandidate) {
     await enqueueOrAddIceCandidate(pc, fromConnId, msg.candidate);
@@ -505,11 +548,21 @@ export async function handleSignalingMessage(msg) {
   const fromConnId = msg.fromConnId;
   if (!fromConnId) return;
 
+  const gen = sessionGeneration;
   const prev = signalingChains.get(fromConnId) || Promise.resolve();
   const next = prev
     .then(() => handleSignalingMessageInner(msg))
     .catch((e) => {
       console.error("[p2p] Signaling handler error", e);
+      // * Clean up the wedged peer so host maintain/re-offer isn't permanently stuck.
+      if (gen === sessionGeneration) {
+        cleanupPeer(fromConnId, { keepSignalingChain: true });
+      }
+    })
+    .finally(() => {
+      if (signalingChains.get(fromConnId) === next) {
+        signalingChains.delete(fromConnId);
+      }
     });
   signalingChains.set(fromConnId, next);
   await next;
@@ -541,6 +594,7 @@ function setupDataChannel(dc, connId) {
   dc.binaryType = "arraybuffer"; // Force binary for performance
   
   dc.onopen = () => {
+    if (dataChannels.get(connId) !== dc) return;
     devLog(`[p2p] DataChannel open with ${connId}`);
     // Flush buffered input immediately to prevent input drop during migration
     if (pendingInputPayload && pendingInputTarget === connId) {
@@ -561,6 +615,7 @@ function setupDataChannel(dc, connId) {
   dc.onclose = () => devLog(`[p2p] DataChannel closed with ${connId}`);
   
   dc.onmessage = (event) => {
+    if (dataChannels.get(connId) !== dc) return;
     try {
       const binary = coerceToArrayBuffer(event.data);
       if (binary) {
@@ -633,6 +688,11 @@ export function sendToPeer(targetConnId, data) {
   }
   const dc = dataChannels.get(targetConnId);
   if (dc && dc.readyState === "open") {
+    if (typeof dc.bufferedAmount === "number" && dc.bufferedAmount > MAX_P2P_BUFFERED_AMOUNT) {
+      pendingInputPayload = null;
+      pendingInputTarget = null;
+      return;
+    }
     const payload = data instanceof ArrayBuffer ? data : JSON.stringify(data);
     try {
       dc.send(payload);
@@ -656,6 +716,9 @@ export function sendToAll(data) {
   const payload = data instanceof ArrayBuffer ? data : (typeof data === "string" ? data : JSON.stringify(data));
   for (const dc of dataChannels.values()) {
     if (dc.readyState === "open") {
+      if (typeof dc.bufferedAmount === "number" && dc.bufferedAmount > MAX_P2P_BUFFERED_AMOUNT) {
+        continue;
+      }
       try {
         dc.send(payload);
       } catch (e) {
@@ -702,6 +765,11 @@ export function prunePeers(liveConnIds) {
     if (!live.has(connId)) {
       devLog(`[p2p] Pruning peer connection to ${connId} (not in live slots)`);
       cleanupPeer(connId);
+    }
+  }
+  for (const connId of [...pendingIceCandidates.keys()]) {
+    if (!live.has(connId)) {
+      pendingIceCandidates.delete(connId);
     }
   }
 }

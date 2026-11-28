@@ -39,6 +39,12 @@ describe("isQuickplayRoom", () => {
     }
   });
 
+  it("rejects out-of-bounds, zero-padded, and shard-1 numbered names", () => {
+    for (const room of ["quickplay0", "quickplay01", "quickplay02", "quickplay1", "quickplay21", "quickplay999"]) {
+      expect(isQuickplayRoom(room)).toBe(false);
+    }
+  });
+
   it("rejects the harness prefix — `quickplay__x` is a party-do room, not a public shard", () => {
     // * It is still CONTINUOUS (asserted below); it is just not a public shard, so a full
     // * harness room must never hand its client a retryRoom and send it chasing shards.

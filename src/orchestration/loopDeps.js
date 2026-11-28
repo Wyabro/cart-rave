@@ -241,6 +241,7 @@ export function createLoopDeps(deps) {
     };
 
     const hostSimCallbacks = {
+      isReconcileReplay: false,
       getAxis: Input.getAxis,
       getAiAxis,
       playCollision: (intensity, opts) => AudioManager.playCartCrash(intensity, opts),
@@ -338,11 +339,12 @@ export function createLoopDeps(deps) {
       getHostMigrationFreezeUntilMs: () => Netcode.getHostMigrationFreezeUntilMs(),
       updateRemoteCartNetTargets: (idx) => Netcode.updateRemoteCartNetTargets(idx),
       syncRemoteCartBodiesForPrediction: (idx) => Netcode.syncRemoteCartBodiesForPrediction(idx),
+      syncRemoteCartBodiesToSnapshot: (carts, idx) => Netcode.syncRemoteCartBodiesToSnapshot(carts, idx),
       sampleAuthoritativeCartState: (idx) => Netcode.sampleAuthoritativeCartState(idx),
       runFixedPhysicsStep: Simulation.runFixedPhysicsStep,
       getSimulationCallbacks: (isHost) => (isHost ? hostSimCallbacks : clientSimCallbacks),
       getPendingInputs: () => Netcode.getPendingInputs(),
-      prunePendingInputs: (ackSeq) => Netcode.prunePendingInputs(ackSeq),
+      prunePendingInputs: (ackSeq, options) => Netcode.prunePendingInputs(ackSeq, options),
       getLatestSnap: () => Netcode.getLatestSnap(),
       applySnapshotToCartBody: (cartBody, snap) => Netcode.applySnapshotToCartBody(cartBody, snap),
       doRespawn: Entities.doRespawn,

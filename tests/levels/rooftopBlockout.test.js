@@ -1,10 +1,34 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import * as THREE from "three";
 import { CONFIG, computeSpawnAngleForSlot } from "../../src/config.js";
+import { initRapier } from "../../src/physics/rapierInstance.js";
+
+vi.mock("../../src/levels/nightShiftMaterials.js", async () => {
+  const THREE = await import("three");
+  const materialKeys = [
+    "roof", "highRoof", "utility", "spawnPlatform", "spawnSupport", "parapet",
+    "tower", "brace", "skylineCore", "skylineExtended", "mastMetal", "antennaPaint",
+    "beacon", "roofDressing", "roofWet",
+  ];
+  return {
+    createNightShiftMaterialBundle() {
+      return {
+        materials: Object.fromEntries(
+          materialKeys.map((key) => [key, new THREE.MeshBasicMaterial()]),
+        ),
+        disposeTextures() {},
+      };
+    },
+  };
+});
 import {
   getNightShiftBlockoutHazards,
   getNightShiftSpawnPlatforms,
+  initRooftop,
   NIGHT_SHIFT_BLOCKOUT_LAYOUT,
+  NIGHT_SHIFT_LANDING_CLEAR_M,
+  nightShiftPropLandingClearance,
 } from "../../src/levels/rooftop.js";
 
 describe("Night Shift blockout", () => {
@@ -78,6 +102,121 @@ describe("Night Shift blockout", () => {
       expect(platform.supportY - platform.supportHeight / 2).toBeCloseTo(0, 6);
       expect(platform.supportY + platform.supportHeight / 2)
         .toBeCloseTo(platform.y - platform.height / 2, 6);
+    }
+  });
+
+  it("keeps party props mirrored and clear of both AC landing centers", () => {
+    const props = NIGHT_SHIFT_BLOCKOUT_LAYOUT.propBoxes;
+    const west = props.filter((prop) => prop.x < 0);
+    const east = props.filter((prop) => prop.x > 0);
+    expect(west).toHaveLength(5);
+    expect(east).toHaveLength(5);
+    for (const left of west) {
+      const twin = east.find((right) => (
+        right.kind === left.kind
+        && right.z === left.z
+        && right.y === left.y
+        && Math.abs(right.x + left.x) < 1e-6
+        && right.width === left.width
+        && right.height === left.height
+        && right.depth === left.depth
+      ));
+      expect(twin, left.id).toBeTruthy();
+      expect(Math.max(left.width, left.depth)).toBeLessThan(4);
+      for (const prop of [left, twin]) {
+        if (nightShiftPropLandingClearance(prop) === Infinity) continue;
+        expect(nightShiftPropLandingClearance(prop))
+          .toBeGreaterThanOrEqual(NIGHT_SHIFT_LANDING_CLEAR_M);
+      }
+    }
+  });
+
+  it("creates one static Rapier collider for every party prop", async () => {
+    const rapier = await initRapier();
+    const previousRigidBodyDesc = rapier.RigidBodyDesc;
+    const previousColliderDesc = rapier.ColliderDesc;
+    rapier.RigidBodyDesc = {
+      fixed: () => ({
+        setTranslation(x, y, z) {
+          this.translation = { x, y, z };
+          return this;
+        },
+      }),
+    };
+    rapier.ColliderDesc = {
+      cuboid: (x, y, z) => ({
+        halfExtents: { x, y, z },
+        setFriction() { return this; },
+        setRestitution() { return this; },
+      }),
+    };
+    let nextHandle = 1;
+    const bodies = new Map();
+    const collidersByHandle = new Map();
+    const world = {
+      createRigidBody(desc) {
+        const body = {
+          handle: nextHandle++,
+          translation: desc.translation,
+          setRotation() {},
+        };
+        bodies.set(body.handle, body);
+        return body;
+      },
+      createCollider(desc, body) {
+        const collider = {
+          handle: nextHandle++,
+          body,
+          desc,
+          translation: () => body.translation,
+        };
+        collidersByHandle.set(collider.handle, collider);
+        return collider;
+      },
+      getRigidBody: (handle) => bodies.get(handle) ?? null,
+      getCollider: (handle) => collidersByHandle.get(handle) ?? null,
+      removeRigidBody(body) {
+        bodies.delete(body.handle);
+        for (const [handle, collider] of collidersByHandle) {
+          if (collider.body === body) collidersByHandle.delete(handle);
+        }
+      },
+    };
+    const scene = new THREE.Scene();
+    const config = {
+      ...CONFIG,
+      record: { ...CONFIG.record },
+      cart: {
+        ...CONFIG.cart,
+        spawnRingRadius: CONFIG.cart.spawnRingRadiusByLevel.rooftop,
+        spawnAngleOffset: CONFIG.cart.spawnAngleOffsetByLevel.rooftop,
+      },
+      booth: { ...CONFIG.booth },
+    };
+    try {
+      const level = initRooftop(scene, world, config);
+      const colliders = level.recordColliderHandles
+        .map((handle) => world.getCollider(handle))
+        .filter(Boolean);
+      for (const prop of NIGHT_SHIFT_BLOCKOUT_LAYOUT.propBoxes) {
+        expect(scene.getObjectByName(`night-shift-prop-${prop.id}`), prop.id).toBeTruthy();
+        const collider = colliders.find((candidate) => {
+          const position = candidate.translation();
+          return Math.abs(position.x - prop.x) < 1e-6
+            && Math.abs(position.y - prop.y) < 1e-6
+            && Math.abs(position.z - prop.z) < 1e-6;
+        });
+        expect(collider, prop.id).toBeTruthy();
+      }
+
+      level.dispose();
+      expect(scene.getObjectByName("night-shift-blockout")).toBeUndefined();
+      for (const collider of colliders) {
+        expect(world.getCollider(collider.handle)).toBeNull();
+      }
+    } finally {
+      rapier.RigidBodyDesc = previousRigidBodyDesc;
+      rapier.ColliderDesc = previousColliderDesc;
     }
   });
 

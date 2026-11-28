@@ -19,6 +19,7 @@ class MockRTCDataChannel {
     this.label = label;
     this.readyState = "connecting";
     this.binaryType = "blob";
+    this.bufferedAmount = 0;
     this.onopen = null;
     this.onclose = null;
     this.onmessage = null;
@@ -39,6 +40,7 @@ class MockRTCPeerConnection {
     this.localDescription = null;
     this.remoteDescription = null;
     this.iceConnectionState = "new";
+    this.signalingState = "stable";
     this.dataChannels = [];
     this.addedIce = [];
     this.closed = false;
@@ -46,14 +48,55 @@ class MockRTCPeerConnection {
     createdPCs.push(this);
   }
   createDataChannel(label) { const dc = new MockRTCDataChannel(label); this.dataChannels.push(dc); return dc; }
-  async createOffer() { return { type: "offer", sdp: "MOCK_OFFER" }; }
-  async createAnswer() { return { type: "answer", sdp: "MOCK_ANSWER" }; }
-  async setLocalDescription(d) { this.localDescription = d; }
-  async setRemoteDescription(d) { this.remoteDescription = d; }
+  async createOffer() {
+    if (this.signalingState === "closed") throw new Error("InvalidStateError: closed");
+    return { type: "offer", sdp: "MOCK_OFFER" };
+  }
+  async createAnswer() {
+    if (this.signalingState !== "have-remote-offer") {
+      throw new Error(`InvalidStateError: createAnswer in ${this.signalingState}`);
+    }
+    return { type: "answer", sdp: "MOCK_ANSWER" };
+  }
+  async setLocalDescription(d) {
+    if (this.signalingState === "closed") throw new Error("InvalidStateError: closed");
+    if (d.type === "offer") {
+      if (this.signalingState !== "stable" && this.signalingState !== "have-local-offer") {
+        throw new Error(`InvalidStateError: local offer in ${this.signalingState}`);
+      }
+      this.signalingState = "have-local-offer";
+    } else if (d.type === "answer") {
+      if (this.signalingState !== "have-remote-offer") {
+        throw new Error(`InvalidStateError: local answer in ${this.signalingState}`);
+      }
+      this.signalingState = "stable";
+    }
+    this.localDescription = d;
+  }
+  async setRemoteDescription(d) {
+    if (this.signalingState === "closed") throw new Error("InvalidStateError: closed");
+    if (d.type === "offer") {
+      if (this.signalingState !== "stable") {
+        throw new Error(`InvalidStateError: remote offer in ${this.signalingState}`);
+      }
+      this.signalingState = "have-remote-offer";
+    } else if (d.type === "answer") {
+      if (this.signalingState !== "have-local-offer") {
+        throw new Error(`InvalidStateError: remote answer in ${this.signalingState}`);
+      }
+      this.signalingState = "stable";
+    }
+    this.remoteDescription = d;
+  }
   async addIceCandidate(c) { this.addedIce.push(c); }
   setConfiguration(config) { this.config = config; }
   restartIce() { this.restartIceCalls += 1; }
-  close() { this.closed = true; this.iceConnectionState = "closed"; }
+  close() {
+    this.closed = true;
+    this.iceConnectionState = "closed";
+    this.signalingState = "closed";
+    this.oniceconnectionstatechange?.();
+  }
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -666,5 +709,170 @@ describe("HOST-TAB-1e: demoted / stale-offer guards (session generation)", () =>
     expect(sent.filter((m) => m.type === MSG.sdpOffer)).toHaveLength(0);
     expect(P2P.hasPeerConnection("C1")).toBe(true);
     expect(pc.closed).toBe(false);
+  });
+});
+
+describe("P2P Bundle 2 robustness fixes", () => {
+  it("non-host tears down stale PC on mid-match host re-offer under strict signalingState", async () => {
+    const sent = [];
+    const states = [];
+    hooks.setHostIdForTest("hostA");
+    P2P.initP2P({
+      host: false,
+      hostId: "hostA",
+      sendSignal: (m) => sent.push(m),
+      onInput: () => {},
+      onState: (data, connId) => { states.push({ data, connId }); },
+    });
+
+    // * First handshake completes and opens DC.
+    await P2P.handleSignalingMessage({
+      type: MSG.sdpOffer,
+      fromConnId: "hostA",
+      sdp: { type: "offer", sdp: "OFFER_1" },
+    });
+    const pc1 = createdPCs[0];
+    const dc1 = new MockRTCDataChannel("physics");
+    pc1.ondatachannel({ channel: dc1 });
+    dc1._open();
+    // * Simulate stuck/mid-negotiation state on pc1 before re-offer:
+    // * even if pc1 is in "have-remote-offer", re-offer must replace pc1 cleanly.
+    pc1.signalingState = "have-remote-offer";
+    sent.length = 0;
+
+    // * Host forces a re-offer mid-match + follows immediately with ICE.
+    const pOffer = P2P.handleSignalingMessage({
+      type: MSG.sdpOffer,
+      fromConnId: "hostA",
+      sdp: { type: "offer", sdp: "OFFER_2" },
+    });
+    const pIce = P2P.handleSignalingMessage({
+      type: MSG.iceCandidate,
+      fromConnId: "hostA",
+      candidate: { candidate: "candidate:1 1 udp 1 1.2.3.4 9999 typ host", sdpMid: "0" },
+    });
+    await Promise.all([pOffer, pIce]);
+
+    expect(pc1.closed).toBe(true);
+    expect(createdPCs).toHaveLength(2);
+    const pc2 = createdPCs[1];
+    expect(pc2.closed).toBe(false);
+    expect(pc2.remoteDescription).toEqual({ type: "offer", sdp: "OFFER_2" });
+    expect(pc2.addedIce).toHaveLength(1);
+    expect(sent.filter((m) => m.type === MSG.sdpAnswer)).toHaveLength(1);
+
+    // * Old DC is ignored; new DC delivers states.
+    dc1._receive(JSON.stringify({ type: MSG.spill, slotId: 0 }));
+    expect(states).toHaveLength(0);
+    const dc2 = new MockRTCDataChannel("physics");
+    pc2.ondatachannel({ channel: dc2 });
+    dc2._open();
+    dc2._receive(JSON.stringify({ type: MSG.spill, slotId: 1 }));
+    expect(states).toHaveLength(1);
+  });
+
+  it("initiateP2PConnection cleans up zombie PC when createOffer or setLocalDescription fails", async () => {
+    const origSetLocal = MockRTCPeerConnection.prototype.setLocalDescription;
+    MockRTCPeerConnection.prototype.setLocalDescription = async function failSetLocal() {
+      throw new Error("SDP failed");
+    };
+    try {
+      P2P.initP2P({ host: true, sendSignal: () => {}, onInput: () => {}, onState: () => {} });
+      await expect(P2P.initiateP2PConnection("clientZ")).rejects.toThrow("SDP failed");
+      expect(P2P.hasPeerConnection("clientZ")).toBe(false);
+      expect(createdPCs[0].closed).toBe(true);
+    } finally {
+      MockRTCPeerConnection.prototype.setLocalDescription = origSetLocal;
+    }
+
+    // * Subsequent retry succeeds cleanly now that no zombie PC blocks the slot.
+    await P2P.initiateP2PConnection("clientZ");
+    expect(P2P.hasPeerConnection("clientZ")).toBe(true);
+  });
+
+  it("handleSignalingMessage cleans up wedged peer on signaling failure so retries work", async () => {
+    const sent = [];
+    P2P.initP2P({ host: false, hostId: "hostA", sendSignal: (m) => sent.push(m), onInput: () => {}, onState: () => {} });
+    const origSetRemote = MockRTCPeerConnection.prototype.setRemoteDescription;
+    MockRTCPeerConnection.prototype.setRemoteDescription = async function failOnce() {
+      MockRTCPeerConnection.prototype.setRemoteDescription = origSetRemote;
+      throw new Error("bad sdp");
+    };
+    try {
+      await P2P.handleSignalingMessage({
+        type: MSG.sdpOffer,
+        fromConnId: "hostA",
+        sdp: { type: "offer", sdp: "BAD" },
+      });
+      expect(P2P.hasPeerConnection("hostA")).toBe(false);
+      expect(createdPCs[0].closed).toBe(true);
+
+      await P2P.handleSignalingMessage({
+        type: MSG.sdpOffer,
+        fromConnId: "hostA",
+        sdp: { type: "offer", sdp: "GOOD" },
+      });
+      expect(P2P.hasPeerConnection("hostA")).toBe(true);
+      expect(sent.filter((m) => m.type === MSG.sdpAnswer)).toHaveLength(1);
+    } finally {
+      MockRTCPeerConnection.prototype.setRemoteDescription = origSetRemote;
+    }
+  });
+
+  it("drops unreliable sends when dc.bufferedAmount exceeds 64KiB ceiling", async () => {
+    P2P.initP2P({ host: true, sendSignal: () => {}, onInput: () => {}, onState: () => {} });
+    await P2P.initiateP2PConnection("c1");
+    await P2P.initiateP2PConnection("c2");
+    const dc1 = createdPCs[0].dataChannels[0];
+    const dc2 = createdPCs[1].dataChannels[0];
+    dc1._open();
+    dc2._open();
+
+    dc1.bufferedAmount = 100_000;
+    dc2.bufferedAmount = 1024;
+    P2P.sendToAll({ type: "ping" });
+    expect(dc1.sent).toHaveLength(0);
+    expect(dc2.sent).toHaveLength(1);
+
+    dc2.bufferedAmount = 80_000;
+    P2P.sendToPeer("c2", { type: MSG.clientInput, seq: 1, input: {} });
+    expect(dc2.sent).toHaveLength(1); // dropped due to backpressure
+  });
+
+  it("prunes pendingIceCandidates in prunePeers and drops non-host ICE from non-host strangers", async () => {
+    P2P.initP2P({ host: false, hostId: "hostA", sendSignal: () => {}, onInput: () => {}, onState: () => {} });
+    const cand = { candidate: "candidate:1 1 udp 1 1.2.3.4 1234 typ host", sdpMid: "0" };
+
+    // * Stranger ICE dropped by non-host ACL.
+    await P2P.handleSignalingMessage({ type: MSG.iceCandidate, fromConnId: "stranger", candidate: cand });
+    expect(P2P.getPendingIceCountForTest("stranger")).toBe(0);
+
+    // * Host ICE buffered, then pruned if hostA leaves live slots.
+    await P2P.handleSignalingMessage({ type: MSG.iceCandidate, fromConnId: "hostA", candidate: cand });
+    expect(P2P.getPendingIceCountForTest("hostA")).toBe(1);
+    P2P.prunePeers(["otherConn"]);
+    expect(P2P.getPendingIceCountForTest("hostA")).toBe(0);
+  });
+
+  it("late setTurnServers triggers host re-offer when negotiation completed without open DC", async () => {
+    const sent = [];
+    P2P.initP2P({ host: true, sendSignal: (m) => sent.push(m), onInput: () => {}, onState: () => {} });
+    await P2P.initiateP2PConnection("c1");
+    await P2P.handleSignalingMessage({
+      type: MSG.sdpAnswer,
+      fromConnId: "c1",
+      sdp: { type: "answer", sdp: "A" },
+    });
+    const pc1 = createdPCs[0];
+    expect(pc1.dataChannels[0].readyState).toBe("connecting");
+    sent.length = 0;
+
+    P2P.setTurnServers([{ urls: "turn:turn.example:3478", username: "u", credential: "p" }]);
+    await flush();
+
+    expect(pc1.closed).toBe(true);
+    expect(pc1.restartIceCalls).toBe(0);
+    expect(createdPCs).toHaveLength(2);
+    expect(sent.filter((m) => m.type === MSG.sdpOffer)).toHaveLength(1);
   });
 });

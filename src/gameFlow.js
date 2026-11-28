@@ -36,9 +36,14 @@ const CLUTCH_SLOMO_DELAY_MS = 1200;
 /** @type {{ scorer: number, dueMs: number, startedAtMs: number, slowMoStarted: boolean } | null} */
 let clutchSlowMoLatch = null;
 
+/** Clears the clutch slow-mo latch (called on round end / restart / menu return). */
+export function clearClutchSlowMoLatch() {
+  clutchSlowMoLatch = null;
+}
+
 /** Test-only: clears the clutch latch (module state persists across vitest cases). */
 export function resetClutchSlowMoForTest() {
-  clutchSlowMoLatch = null;
+  clearClutchSlowMoLatch();
 }
 
 /**
@@ -49,8 +54,8 @@ export function resetClutchSlowMoForTest() {
  */
 export function deferSuddenDeathWin(scoringSlot, roundNowMs, startedAtMs) {
   if (!Number.isFinite(scoringSlot)) return false;
-  if (clutchSlowMoLatch != null) return true;
   if (!Number.isFinite(roundNowMs) || !Number.isFinite(startedAtMs)) return false;
+  if (clutchSlowMoLatch != null && clutchSlowMoLatch.startedAtMs === startedAtMs) return true;
   clutchSlowMoLatch = {
     scorer: scoringSlot,
     dueMs: roundNowMs + CLUTCH_SLOMO_DELAY_MS,
@@ -175,8 +180,8 @@ function updateCartIdleWatch(deps, nowMs, cart, pos) {
 
   // * Initialize the stuck timer on the first frame when movement stops.
   // * idleStillSinceMs starts as 0 (falsy) at cart creation and after
-  // * resetCartIdleWatch sets it to -Infinity (also falsy but checked as <= 0).
-  if (!cart.idleStillSinceMs || cart.idleStillSinceMs <= 0) {
+  // * resetCartIdleWatch sets it to 0 (or legacy -Infinity).
+  if (!Number.isFinite(cart.idleStillSinceMs) || cart.idleStillSinceMs <= 0) {
     cart.idleStillSinceMs = nowMs;
   }
 
@@ -223,8 +228,8 @@ export function updateGameFlow(deps, context) {
       const dueScorer = consumeClutchSlowMoDue(roundNowMs, roundState.startedAtMs);
       if (dueScorer != null) {
         deps.endRound(dueScorer);
-        return;
       }
+      return;
     }
 
 
@@ -326,25 +331,15 @@ export function updateGameFlow(deps, context) {
               // * Death. Only fire the win callback if exactly 1 tied cart remains.
               let suppressSuddenDeathWin = false;
               if (roundState.isSuddenDeath && !isTestDrive) {
-                const scores = deps.getRoundScores();
-                let topScore = -Infinity;
-                for (let si = 0; si < 4; si += 1) {
-                  topScore = Math.max(topScore, Number(scores[si] || 0));
-                }
-                // * Count tied carts still standing (not spectator, not fallen).
-                let survivingTied = 0;
-                for (let si = 0; si < allCarts.length; si += 1) {
-                  if (Number(scores[si] || 0) !== topScore) continue;
-                  const tc = allCarts[si];
-                  if (!tc?.body || tc.isSuddenDeathSpectator) continue;
-                  const tpos = tc.body.translation();
-                  if (tpos.y < deps.CONFIG.fall.yThreshold) continue;
-                  survivingTied += 1;
-                }
-                // * The falling victim (slotIndex) was one of the tied carts.
-                // * If more than 1 tied cart survives this kill, suppress the
-                // * Sudden Death win — the round continues.
-                if (survivingTied > 1) {
+                const { count: survivingFighters } = countSurvivingSuddenDeathFighters(
+                  allCarts,
+                  deps.CONFIG.fall.yThreshold,
+                  slotIndex,
+                );
+                // * The falling victim (slotIndex) was one of the Sudden Death fighters.
+                // * If more than 1 non-spectator fighter survives this kill, suppress the
+                // * Sudden Death win — the round continues regardless of score lead.
+                if (survivingFighters > 1) {
                   suppressSuddenDeathWin = true;
                   // * Remove the victim from the arena so physics can't interfere.
                   cart.body.setTranslation({ x: 0, y: -50, z: 0 }, true);
@@ -379,24 +374,16 @@ export function updateGameFlow(deps, context) {
               cart.fallEntryTimeMs = null;
 
               const scores = deps.getRoundScores();
-              let topScore = -Infinity;
-              for (let si = 0; si < 4; si += 1) {
-                topScore = Math.max(topScore, Number(scores[si] || 0));
-              }
+              const {
+                count: survivingFighters,
+                lastSurvivorSlot: survivorSlot,
+              } = countSurvivingSuddenDeathFighters(
+                allCarts,
+                deps.CONFIG.fall.yThreshold,
+                slotIndex,
+              );
 
-              let survivingTied = 0;
-              let survivorSlot = -1;
-              for (let si = 0; si < 4; si += 1) {
-                if (Number(scores[si] || 0) !== topScore) continue;
-                const c = allCarts[si];
-                if (!c?.body || c.isSuddenDeathSpectator) continue;
-                const pos = c.body.translation();
-                if (pos.y < deps.CONFIG.fall.yThreshold) continue;
-                survivingTied += 1;
-                survivorSlot = si;
-              }
-
-              if (survivingTied === 1 && survivorSlot >= 0) {
+              if (survivingFighters === 1 && survivorSlot >= 0) {
                 deps.addScore(survivorSlot, 1);
                 grantLifeCargoForSlot(allCarts, survivorSlot, 1);
                 suddenDeathResolvedThisFrame = true;
@@ -408,7 +395,7 @@ export function updateGameFlow(deps, context) {
                 // * agree with non-host falls[] replay. Verb stays "SUDDEN DEATH".
                 koEvent.isKill = true;
               } else if (
-                survivingTied === 0
+                survivingFighters === 0
                 && !scoresAreTiedAtTop(scores)
               ) {
                 // * NET-SD-1: suppress-kill can leave a sole score leader while SD stays
@@ -635,6 +622,31 @@ export function updateGameFlow(deps, context) {
       );
     }
   }
+}
+
+/**
+ * Counts surviving non-spectator Sudden Death fighters currently standing on the arena.
+ * Used by both ram-kill and self-fall SD paths so multi-way suppressed kills never
+ * drop remaining fighters who now trail the score leader.
+ *
+ * @param {Array<object | null | undefined> | null | undefined} allCarts
+ * @param {number} fallYThreshold
+ * @param {number} [excludeSlotIndex=-1]
+ * @returns {{ count: number, lastSurvivorSlot: number }}
+ */
+function countSurvivingSuddenDeathFighters(allCarts, fallYThreshold, excludeSlotIndex = -1) {
+  let count = 0;
+  let lastSurvivorSlot = -1;
+  for (let si = 0; si < (allCarts?.length ?? 0); si += 1) {
+    if (si === excludeSlotIndex) continue;
+    const c = allCarts[si];
+    if (!c?.body || c.isSuddenDeathSpectator || c.respawnAtMs != null) continue;
+    const pos = c.body.translation();
+    if (!pos || pos.y < fallYThreshold) continue;
+    count += 1;
+    lastSurvivorSlot = si;
+  }
+  return { count, lastSurvivorSlot };
 }
 
 /**

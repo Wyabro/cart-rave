@@ -73,7 +73,25 @@ const _impulse = { x: 0, y: 0, z: 0 };
 const _torqueImpulse = { x: 0, y: 0, z: 0 };
 const _pendingRamStepImpulse = { x: 0, y: 0, z: 0 };
 const _remoteAxis = { forward: 0, turn: 0, boostHeld: false };
-const _collisionCallbacks = { localCart: null };
+const _collisionCallbacks = { localCart: null, isReconcileReplay: false };
+
+/**
+ * Replaces `_collisionCallbacks` contents for the current step so optional flags
+ * (such as `isReconcileReplay` or replay-only hooks) never leak across steps.
+ *
+ * @param {object | null | undefined} callbacks
+ * @param {object | null | undefined} localCart
+ */
+function syncCollisionCallbacks(callbacks, localCart) {
+  for (const key in _collisionCallbacks) {
+    if (Object.hasOwn(_collisionCallbacks, key)) {
+      delete _collisionCallbacks[key];
+    }
+  }
+  if (callbacks) Object.assign(_collisionCallbacks, callbacks);
+  _collisionCallbacks.localCart = localCart ?? null;
+  _collisionCallbacks.isReconcileReplay = Boolean(callbacks?.isReconcileReplay);
+}
 
 // * Set at the top of each runFixedPhysicsStep so sub-helpers (suction credit refresh) can
 // * host-gate authoritative-only side effects without threading isHost through every call.
@@ -625,7 +643,9 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
         cart.boostChargeMultiplier = proportionalMultiplier;
         cart.boostCooldownUntilMs = nowMs + chargeCfg.boostCooldownMs;
         // * Charge boost gets a longer nitro window than instant boost (1.5× duration).
-        cart.ramBoostActiveUntilMs = nowMs + rb.durationSec * 1.5 * 1000;
+        const boostDurationMs = rb.durationSec * 1.5 * 1000;
+        cart.ramBoostActiveUntilMs = nowMs + boostDurationMs;
+        cart.ramBoostDurationMs = boostDurationMs;
         cart.lastRamBoostTimeMs = nowMs;
         cart.ramBoostStreakCarry = 0;
         // * Gold energy trails only for a near-full release; early taps stay simple cart neon.
@@ -655,7 +675,9 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
       cart.boostChargeMultiplier = chargeCfg.boostMaxMultiplier;
       cart.boostCooldownUntilMs = nowMs + chargeCfg.boostCooldownMs;
       // * Charge boost gets a longer nitro window than instant boost (1.5× duration).
-      cart.ramBoostActiveUntilMs = nowMs + rb.durationSec * 1.5 * 1000;
+      const boostDurationMs = rb.durationSec * 1.5 * 1000;
+      cart.ramBoostActiveUntilMs = nowMs + boostDurationMs;
+      cart.ramBoostDurationMs = boostDurationMs;
       cart.lastRamBoostTimeMs = nowMs;
       cart.ramBoostStreakCarry = 0;
       // * Full auto-release always gets the gold energy trail.
@@ -682,6 +704,9 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
   const nitroActive = rb.enabled
     && !cart.isChargingBoost
     && nowMs <= cart.ramBoostActiveUntilMs;
+  if (!nitroActive && !cart.isChargingBoost && cart.ramBoostDurationMs) {
+    cart.ramBoostDurationMs = 0;
+  }
   const nitroForward = nitroActive && axis.forward > 0;
 
   // * Continuous grip: full grip at zero steer, drift grip at full lock — eliminates the
@@ -761,9 +786,13 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
       }
     }
     if (nitroForward && rb.launchAccelMul != null && rb.launchWindowSec > 0) {
+      const boostDurationMs =
+        cart.ramBoostDurationMs > 0 && cart.boostChargeMultiplier !== 0
+          ? cart.ramBoostDurationMs
+          : rb.durationSec * 1000;
       const nitroElapsedSec = Math.max(
         0,
-        (rb.durationSec * 1000 - (cart.ramBoostActiveUntilMs - nowMs)) / 1000
+        (boostDurationMs - (cart.ramBoostActiveUntilMs - nowMs)) / 1000,
       );
       if (nitroElapsedSec < rb.launchWindowSec) {
         accelRate *= rb.launchAccelMul;
@@ -1172,7 +1201,7 @@ function applyGeometryUnstick(cart, dtFixed, nowMs) {
     return;
   }
 
-  if (!cart.unstickStillSinceMs) {
+  if (!Number.isFinite(cart.unstickStillSinceMs) || cart.unstickStillSinceMs <= 0) {
     cart.unstickStillSinceMs = nowMs;
     return;
   }
@@ -4314,6 +4343,7 @@ export function runFixedPhysicsStep({
   const getAxis = callbacks.getAxis || (() => ({ forward: 0, turn: 0 }));
   const getAiAxis = callbacks.getAiAxis || null;
   _stepIsHost = isHost;
+  syncCollisionCallbacks(callbacks, localCart);
 
   // Save pre-step linear velocities for collision impact calculations
   const hopCfg = CONFIG.cart?.hop;
@@ -4343,7 +4373,7 @@ export function runFixedPhysicsStep({
   // * INPUT-LOCK-1: one phase gate for host/solo sampled input. Prediction
   // * (localInputOverride) stays ungated — that path only runs while running.
   const canDrive = GameState.getRoundState().phase === "running";
-  if (localCart && !localCart.isSuddenDeathSpectator) {
+  if (localCart?.body && !localCart.isSuddenDeathSpectator) {
     let axis;
     if (localInputOverride) {
       axis = {
@@ -4387,7 +4417,7 @@ export function runFixedPhysicsStep({
   if (isHost && canDrive && remoteInputs && callbacks.resolveCartForConn) {
     for (const [connId, input] of remoteInputs.entries()) {
       const remoteCart = callbacks.resolveCartForConn(connId);
-      if (!remoteCart || remoteCart.isSuddenDeathSpectator) continue;
+      if (!remoteCart || !remoteCart.body || remoteCart.isSuddenDeathSpectator) continue;
       _remoteAxis.forward = input.throttle ?? 0;
       _remoteAxis.turn = input.steer ?? 0;
       _remoteAxis.boostHeld = input.nitro ?? false;
@@ -4405,7 +4435,7 @@ export function runFixedPhysicsStep({
   // 3. NPC AI (host only) — skip spectator carts.
   if (isHost && getAiAxis && npcs.length > 0) {
     for (const npc of npcs) {
-      if (npc.isSuddenDeathSpectator) continue;
+      if (!npc || !npc.body || npc.isSuddenDeathSpectator) continue;
       // * Populate scratch once; getAiAxis (read-only) and applyArcadeControls share it.
       // * getAiAxis may call pickAiTarget → findNearestHumanTarget/isAiCautiousPhase,
       // * which iterate OTHER carts via their own .translation() calls — those do not
@@ -4418,7 +4448,7 @@ export function runFixedPhysicsStep({
 
   // 4. Pending ramming impulses
   for (const cart of allCarts || []) {
-    if (!cart?.pendingRam) continue;
+    if (!cart?.body || !cart.pendingRam) continue;
     const { impulse, totalSteps } = cart.pendingRam;
     const denom = Math.max(1, totalSteps);
     _pendingRamStepImpulse.x = impulse.x / denom;
@@ -4441,7 +4471,7 @@ export function runFixedPhysicsStep({
   // launch vector wins this step; ordinary host snapshots carry the result to remote clients.
   if (isHost && GameState.getRoundState().phase === "running") {
     for (const cart of allCarts || []) {
-      if (!cart?.isSuddenDeathSpectator) applyLevelAcLauncher(cart, now);
+      if (cart?.body && !cart.isSuddenDeathSpectator) applyLevelAcLauncher(cart, now);
     }
   }
 
@@ -4472,8 +4502,7 @@ export function runFixedPhysicsStep({
     // * Named span so a KO-adjacent host freeze can be attributed to (or ruled out of)
     // * the Rapier step vs shatter VFX / PA audio (perfSpans → longframe.spans).
     mark("physics.step", () => world.step(eventQueue));
-    Object.assign(_collisionCallbacks, callbacks);
-    _collisionCallbacks.localCart = localCart;
+    syncCollisionCallbacks(callbacks, localCart);
     processCollisionEvents(world, eventQueue, allCarts, _collisionCallbacks, isHost, now);
     // * PIT-PT-1 probe (temporary, ?diag only) — post-step pose, so it sees where the
     // * solver actually left the cart rather than where control application read it.

@@ -44,6 +44,7 @@ import {
   resetSuddenDeathStalemateForTest,
 } from "../../src/gameFlow.js";
 import { dispatchKOEvent } from "../../src/scoring/koReactors.js";
+import { buildKOEvent } from "../../src/scoring/koEvent.js";
 
 function makeBody(pos) {
   return {
@@ -588,5 +589,208 @@ describe("sudden death stalemate cap", () => {
     updateGameFlow(deps, { now: performance.now(), dt: 16, loopState: {}, roundNowMs: t0 });
     updateGameFlow(deps, { now: performance.now(), dt: 16, loopState: {}, roundNowMs: t0 + 100_000 });
     expect(deps.endRound).not.toHaveBeenCalled();
+  });
+});
+
+describe("multi-way Sudden Death surviving-fighter count", () => {
+  function makeFourWaySuddenDeath() {
+    const carts = [makeCart(0, 0), makeCart(1, 0), makeCart(2, 0), makeCart(3, 0)];
+    const scores = { 0: 5, 1: 5, 2: 5, 3: 5 };
+    const roundState = {
+      phase: "running",
+      startedAtMs: 1000,
+      countdownStartedAtMs: 0,
+      winnerSlotIndex: null,
+      endReason: null,
+      scores,
+      isSuddenDeath: true,
+    };
+    const deps = {
+      getAllCarts: () => carts,
+      getNetSlots: () => [
+        { kind: "human", connId: "you" },
+        { kind: "npc" },
+        { kind: "npc" },
+        { kind: "npc" },
+      ],
+      isHost: () => true,
+      getRoundState: () => roundState,
+      getRoundScores: () => scores,
+      getLastHitBy: () => new Map(),
+      CONFIG: {
+        fall: { yThreshold: -10 },
+        round: { durationMs: 150000 },
+        booth: { platformY: 6 },
+      },
+      getLocalSlotIndex: () => 0,
+      getLocalCart: () => carts[0],
+      scheduleRespawn: vi.fn(),
+      scheduleStuckRespawn: vi.fn(),
+      doRespawn: vi.fn(),
+      maybeTriggerNpcOpportunisticRamBoost: vi.fn(),
+      maybeTriggerNpcOpportunisticHop: vi.fn(),
+      endRound: vi.fn(() => { roundState.phase = "podium"; roundState.isSuddenDeath = false; }),
+      colorHexForSlot: () => 0xffffff,
+      hud: null,
+      sendHostRound: vi.fn(),
+      getPartySocket: () => null,
+      addScore: vi.fn((attackerSlot, points, suppressSdWin) => {
+        scores[attackerSlot] = (scores[attackerSlot] || 0) + points;
+        if (!suppressSdWin) {
+          deps.endRound(attackerSlot);
+          return true;
+        }
+        return false;
+      }),
+      isScoreTied: () => false,
+      setSuddenDeath: vi.fn(),
+      detectGameMode: () => "solo",
+      getScene: () => ({}),
+      triggerCartShatter: vi.fn(),
+      getYouConnId: () => "you",
+      queueHostFallEvent: vi.fn(),
+      onLocalDoomed: vi.fn(),
+      onSpill: vi.fn(),
+      onCartOutOfPlay: vi.fn(),
+    };
+    return { carts, scores, roundState, deps };
+  }
+
+  beforeEach(() => {
+    resetSuddenDeathStalemateForTest();
+    vi.mocked(buildKOEvent).mockReset();
+  });
+
+  it("4-way SD: 2nd ram-kill still suppresses win when 2 non-spectator fighters remain alive", () => {
+    const { carts, scores, roundState, deps } = makeFourWaySuddenDeath();
+
+    // Kill 1: slot 0 rams slot 3 off. 3 fighters remain (0, 1, 2) -> suppress SD win.
+    vi.mocked(buildKOEvent).mockReturnValueOnce({
+      isKill: true,
+      attackerSlotIndex: 0,
+      verb: "RAMMED",
+      cause: "ram",
+      comboTier: 0,
+      comboMultiplier: 1.0,
+      wasCritical: false,
+      victimWasLeader: false,
+      reward: { total: 1 },
+      isFinalBlow: false,
+    });
+    carts[3].body._pos.y = -20;
+    runFrame(deps);
+
+    expect(scores[0]).toBe(6);
+    expect(carts[3].isSuddenDeathSpectator).toBe(true);
+    expect(deps.addScore).toHaveBeenLastCalledWith(0, 1, true);
+    expect(roundState.isSuddenDeath).toBe(true);
+    expect(deps.endRound).not.toHaveBeenCalled();
+
+    // Kill 2: slot 0 rams slot 2 off. Slot 1 (score 5) & slot 0 (score 6) still alive!
+    // Must STILL suppress SD win despite slot 0 leading on score.
+    vi.mocked(buildKOEvent).mockReturnValueOnce({
+      isKill: true,
+      attackerSlotIndex: 0,
+      verb: "RAMMED",
+      cause: "ram",
+      comboTier: 0,
+      comboMultiplier: 1.0,
+      wasCritical: false,
+      victimWasLeader: false,
+      reward: { total: 1 },
+      isFinalBlow: false,
+    });
+    carts[2].body._pos.y = -20;
+    runFrame(deps);
+
+    expect(scores[0]).toBe(7);
+    expect(carts[2].isSuddenDeathSpectator).toBe(true);
+    expect(deps.addScore).toHaveBeenLastCalledWith(0, 1, true);
+    expect(roundState.isSuddenDeath).toBe(true);
+    expect(deps.endRound).not.toHaveBeenCalled();
+
+    // Kill 3: slot 1 rams slot 0 off -> only slot 1 remains -> ends SD!
+    vi.mocked(buildKOEvent).mockReturnValueOnce({
+      isKill: true,
+      attackerSlotIndex: 1,
+      verb: "RAMMED",
+      cause: "ram",
+      comboTier: 0,
+      comboMultiplier: 1.0,
+      wasCritical: false,
+      victimWasLeader: false,
+      reward: { total: 1 },
+      isFinalBlow: false,
+    });
+    carts[0].body._pos.y = -20;
+    runFrame(deps);
+
+    expect(deps.addScore).toHaveBeenLastCalledWith(1, 1, false);
+    expect(deps.endRound).toHaveBeenCalledTimes(1);
+    expect(deps.endRound).toHaveBeenCalledWith(1);
+  });
+
+  it("4-way SD: self-fall after a suppressed kill keeps SD running while 2+ fighters remain", () => {
+    const { carts, scores, roundState, deps } = makeFourWaySuddenDeath();
+
+    // Kill 1: slot 0 rams slot 3 -> suppressed, scores { 0:6, 1:5, 2:5, 3:5 }.
+    vi.mocked(buildKOEvent).mockReturnValueOnce({
+      isKill: true,
+      attackerSlotIndex: 0,
+      verb: "RAMMED",
+      cause: "ram",
+      comboTier: 0,
+      comboMultiplier: 1.0,
+      wasCritical: false,
+      victimWasLeader: false,
+      reward: { total: 1 },
+      isFinalBlow: false,
+    });
+    carts[3].body._pos.y = -20;
+    runFrame(deps);
+    expect(roundState.isSuddenDeath).toBe(true);
+    expect(deps.endRound).not.toHaveBeenCalled();
+
+    // Self-fall by slot 2 -> slots 0 (score 6) and 1 (score 5) both still stand!
+    // Must NOT prematurely crown slot 0.
+    vi.mocked(buildKOEvent).mockReturnValueOnce({
+      isKill: false,
+      attackerSlotIndex: null,
+      verb: "FELL",
+      cause: "edge",
+      comboTier: 0,
+      comboMultiplier: 1.0,
+      wasCritical: false,
+      victimWasLeader: false,
+      reward: { total: 1 },
+      isFinalBlow: false,
+    });
+    carts[2].body._pos.y = -20;
+    runFrame(deps);
+
+    expect(carts[2].isSuddenDeathSpectator).toBe(true);
+    expect(roundState.isSuddenDeath).toBe(true);
+    expect(deps.endRound).not.toHaveBeenCalled();
+
+    // Self-fall by slot 0 -> only slot 1 remains standing -> slot 1 wins SD!
+    vi.mocked(buildKOEvent).mockReturnValueOnce({
+      isKill: false,
+      attackerSlotIndex: null,
+      verb: "FELL",
+      cause: "edge",
+      comboTier: 0,
+      comboMultiplier: 1.0,
+      wasCritical: false,
+      victimWasLeader: false,
+      reward: { total: 1 },
+      isFinalBlow: false,
+    });
+    carts[0].body._pos.y = -20;
+    runFrame(deps);
+
+    expect(deps.addScore).toHaveBeenLastCalledWith(1, 1);
+    expect(deps.endRound).toHaveBeenCalledTimes(1);
+    expect(deps.endRound).toHaveBeenCalledWith(1);
+    expect(scores[1]).toBe(6);
   });
 });

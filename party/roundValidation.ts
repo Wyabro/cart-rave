@@ -270,9 +270,11 @@ export function validateHostRound(
   }
 
   const isSuddenDeath =
-    typeof (incoming as { isSuddenDeath?: unknown }).isSuddenDeath === "boolean"
-      ? (incoming as { isSuddenDeath?: boolean }).isSuddenDeath
-      : prev.isSuddenDeath ?? false;
+    nextPhase === "lobby" || nextPhase === "countdown"
+      ? false
+      : typeof (incoming as { isSuddenDeath?: unknown }).isSuddenDeath === "boolean"
+        ? (incoming as { isSuddenDeath?: boolean }).isSuddenDeath
+        : prev.isSuddenDeath ?? false;
 
   return {
     phase: nextPhase,

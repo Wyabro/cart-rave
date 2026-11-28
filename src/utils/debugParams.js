@@ -5,6 +5,7 @@
  *
  * Flags:
  *   ?ablate=bloom,arcade,fxaa,vhs,output  — disable named post passes
+ *   ?ablate=msaa  — drop composer MSAA to 0 samples (High tiers fall back to FXAA)
  *   ?ablate=crowd,crowdcarts,stadium,     — hide Classic scene blocks (PERF-PASS-1 cost
  *           stagerig,billboard,bulbs,       menu). `all` covers post + scene; `none` is a
  *           pitlights,pitfill,              no-op that still boots the harness path, so it

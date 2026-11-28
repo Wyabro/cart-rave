@@ -8,6 +8,7 @@ import {
   createNightShiftAtmosphere,
   createNightShiftCityArchitecture,
   createNightShiftCityPlan,
+  createNightShiftPartyDressing,
 } from "./nightShiftVisuals.js";
 import { createNightShiftMaterialBundle } from "./nightShiftMaterials.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
@@ -24,6 +25,24 @@ const AC_MAX_BODY_Y = 1.55;
 const AC_MAX_VERTICAL_SPEED = 2;
 const AC_COOLDOWN_MS = 750;
 const SPAWN_SUPPORT_INSET = 1;
+/** AC landing center must stay this far from a prop AABB. */
+export const NIGHT_SHIFT_LANDING_CLEAR_M = 4;
+
+function highRoofPropY(height) {
+  return HIGH_ROOF_TOP_Y + height / 2;
+}
+
+/** Mirrors a west-stage kit across x = 0 so left and right stay a designed pair. */
+function mirrorWestStageProps(westProps) {
+  return Object.freeze([
+    ...westProps.map((prop) => Object.freeze({ ...prop })),
+    ...westProps.map((prop) => Object.freeze({
+      ...prop,
+      id: prop.id.replace("west", "east"),
+      x: -prop.x,
+    })),
+  ]);
+}
 
 /**
  * Blockout dimensions stay data-only so the geometry, Rapier colliders, and focused tests
@@ -94,7 +113,62 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
       verticalSpeed: 26,
     }),
   ]),
+  // * The two high roofs are stages that face the fight. One west kit is mirrored
+  // * across x = 0. Landing centers stay clear. No new rim walls.
+  propBoxes: mirrorWestStageProps([
+    {
+      id: "speaker-west-lip-inner", kind: "speaker",
+      x: -18.4, y: highRoofPropY(3.0), z: 5.05,
+      width: 2.2, height: 3.0, depth: 1.3,
+    },
+    {
+      id: "speaker-west-lip-outer", kind: "speaker",
+      x: -27.6, y: highRoofPropY(3.0), z: 5.05,
+      width: 2.2, height: 3.0, depth: 1.3,
+    },
+    {
+      id: "speaker-west-face", kind: "speaker",
+      x: -25.4, y: 1.35, z: 7.15,
+      width: 3.2, height: 2.5, depth: 1.15,
+    },
+    {
+      id: "crate-west", kind: "crate",
+      x: -18.6, y: highRoofPropY(1.6), z: -4.9,
+      width: 1.6, height: 1.6, depth: 1.6,
+    },
+    {
+      id: "ac-west", kind: "ac",
+      x: -18.5, y: 0.8, z: 7.1,
+      width: 1.8, height: 1.6, depth: 1.6,
+    },
+  ]),
 });
+
+/**
+ * Distance from an AC landing point to the nearest point on a prop AABB.
+ * Props that do not overlap a high roof return Infinity.
+ *
+ * @param {{ x: number, z: number, width: number, depth: number }} prop
+ * @returns {number}
+ */
+export function nightShiftPropLandingClearance(prop) {
+  let min = Infinity;
+  for (const roof of NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofs) {
+    const overlapsPad = Math.abs(prop.x - roof.x) - prop.width / 2 < HIGH_ROOF_SIZE / 2
+      && Math.abs(prop.z - roof.z) - prop.depth / 2 < HIGH_ROOF_SIZE / 2;
+    if (!overlapsPad) continue;
+    const nearestX = Math.min(
+      Math.max(roof.x, prop.x - prop.width / 2),
+      prop.x + prop.width / 2,
+    );
+    const nearestZ = Math.min(
+      Math.max(roof.z, prop.z - prop.depth / 2),
+      prop.z + prop.depth / 2,
+    );
+    min = Math.min(min, Math.hypot(nearestX - roof.x, nearestZ - roof.z));
+  }
+  return min;
+}
 
 /**
  * Keeps AC launch data available without claiming any internal square voids. The simulation
@@ -155,8 +229,8 @@ function disposeMaterial(material) {
 /**
  * @param {THREE.Group} root
  * @param {import("@dimforge/rapier3d").World} world
- * @param {{ x: number, y: number, z: number, width: number, height: number, depth: number,
- *   yaw?: number }} spec
+ * @param {{ id?: string, x: number, y: number, z: number, width: number, height: number,
+ *   depth: number, yaw?: number }} spec
  * @param {THREE.Material} material
  * @param {THREE.BufferGeometry[]} ownedGeometries
  * @param {THREE.Material[]} ownedMaterials
@@ -170,6 +244,7 @@ function addBox(root, world, spec, material, ownedGeometries, ownedMaterials, bo
   mesh.rotation.y = spec.yaw ?? 0;
   mesh.castShadow = false;
   mesh.receiveShadow = true;
+  if (spec.id) mesh.name = `night-shift-prop-${spec.id}`;
   root.add(mesh);
   ownedGeometries.push(geometry);
   if (!ownedMaterials.includes(material)) ownedMaterials.push(material);
@@ -226,10 +301,18 @@ export function initRooftop(scene, world, config) {
   } = materialBundle.materials;
   const routeVentMaterial = createPhysicalMaterial({ color: 0xd38e28, metalness: 0.2, roughness: 0.6, emissive: 0x2e1600 });
   const chaosVentMaterial = createPhysicalMaterial({ color: 0xd82bd4, metalness: 0.22, roughness: 0.55, emissive: 0x31072f });
+  const speakerMaterial = createPhysicalMaterial({ color: 0x3a3a40, metalness: 0.28, roughness: 0.74 });
+  const speakerConeMaterial = createPhysicalMaterial({ color: 0x141416, metalness: 0.12, roughness: 0.86 });
+  const acPropMaterial = createPhysicalMaterial({ color: 0x4e5864, metalness: 0.28, roughness: 0.78 });
+  const crateMaterial = createPhysicalMaterial({ color: 0x6a4a2c, metalness: 0.04, roughness: 0.92 });
   const ownedGeometries = [];
   const ownedMaterials = [
     routeVentMaterial,
     chaosVentMaterial,
+    speakerMaterial,
+    speakerConeMaterial,
+    acPropMaterial,
+    crateMaterial,
     ...Object.values(materialBundle.materials),
   ];
   const bodies = [];
@@ -269,6 +352,30 @@ export function initRooftop(scene, world, config) {
       height: FLOOR_THICKNESS,
       depth: HIGH_ROOF_SIZE,
     }, highRoofMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles);
+  }
+
+  for (const prop of NIGHT_SHIFT_BLOCKOUT_LAYOUT.propBoxes) {
+    const material = prop.kind === "speaker" ? speakerMaterial
+      : prop.kind === "ac" ? acPropMaterial
+        : crateMaterial;
+    addBox(root, world, prop, material, ownedGeometries, ownedMaterials, bodies, recordColliderHandles);
+    if (prop.kind !== "speaker") continue;
+    const coneGeometry = new THREE.CylinderGeometry(0.22, 0.72, 0.28, 12);
+    const cone = new THREE.Mesh(coneGeometry, speakerConeMaterial);
+    const faceCamera = prop.z > 6;
+    if (faceCamera) {
+      cone.rotation.x = Math.PI / 2;
+      cone.position.set(prop.x, prop.y + 0.15, prop.z + prop.depth / 2 + 0.08);
+    } else {
+      const inward = prop.x < 0 ? 1 : -1;
+      cone.rotation.z = inward * Math.PI / 2;
+      cone.position.set(prop.x + inward * (prop.width / 2 + 0.08), prop.y + 0.2, prop.z);
+    }
+    cone.name = `night-shift-prop-${prop.id}-cone`;
+    cone.castShadow = false;
+    cone.receiveShadow = true;
+    root.add(cone);
+    ownedGeometries.push(coneGeometry);
   }
 
   for (const platform of spawnPlatforms) {
@@ -323,6 +430,7 @@ export function initRooftop(scene, world, config) {
     spawnPlatforms,
     materialBundle.materials,
   );
+  const partyDressing = createNightShiftPartyDressing(root);
   const atmosphere = createNightShiftAtmosphere(scene, root);
 
   function applyQualityTier(knobs) {
@@ -334,6 +442,7 @@ export function initRooftop(scene, world, config) {
 
   function dispose() {
     atmosphere.dispose();
+    partyDressing.dispose();
     cityArchitecture.dispose();
     scene.remove(root);
     config.record.centerHole = previousCenterHole;

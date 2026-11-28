@@ -17,7 +17,7 @@ vi.mock("../../src/stores/challengeStore.js", () => ({
   ChallengeTracker: { record: vi.fn() },
 }));
 
-import { applyRammingImpulse } from "../../src/simulation.js";
+import { applyRammingImpulse, runFixedPhysicsStep } from "../../src/simulation.js";
 import * as GameState from "../../src/stores/gameStore.js";
 import { ChallengeTracker } from "../../src/stores/challengeStore.js";
 import { creditLocalSpillCause } from "../../src/scoring/spillCredit.js";
@@ -119,5 +119,81 @@ describe("applyRammingImpulse — reconcile replay side effects", () => {
     expect(rammer.comboTier).toBe(1);
     expect(GameState.setLocalCombo).not.toHaveBeenCalled();
     expect(ChallengeTracker.record).not.toHaveBeenCalled();
+  });
+
+  it("runFixedPhysicsStep clears isReconcileReplay and optional callbacks before live steps", () => {
+    const makeStepCart = (slotIndex, pos, vel, handle) => ({
+      slotIndex,
+      body: {
+        translation: () => ({ ...pos }),
+        rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }),
+        linvel: () => ({ ...vel }),
+        angvel: () => ({ x: 0, y: 0, z: 0 }),
+        mass: () => 20,
+        applyImpulse: () => {},
+        wakeUp: () => {},
+      },
+      collider: { handle },
+      respawnAtMs: null,
+      isSuddenDeathSpectator: false,
+      ramBoostActiveUntilMs: 0,
+      comboTier: 1,
+      comboExpiryMs: 0,
+      hasSpilled: false,
+      pendingRam: null,
+      unstickStillSinceMs: 0,
+      idleAnchorX: pos.x,
+      idleAnchorZ: pos.z,
+    });
+
+    const rammer = makeStepCart(0, SHOVER_POS, { x: 0, y: 0, z: -8 }, 100);
+    const victim = makeStepCart(1, VICTIM_POS, { x: 0, y: 0, z: 0 }, 101);
+    const allCarts = [rammer, victim];
+    const world = { step: () => {} };
+    const eventQueue = {
+      drainCollisionEvents(cb) {
+        cb(100, 101, true);
+      },
+    };
+    const replayOnlyHopLand = vi.fn();
+
+    // 1. Reconcile replay step sets isReconcileReplay: true + replay-only callback.
+    runFixedPhysicsStep({
+      world,
+      eventQueue,
+      allCarts,
+      localCart: rammer,
+      remoteInputs: null,
+      npcs: [],
+      dt: 1 / 60,
+      now: 1000,
+      isHost: false,
+      callbacks: { isReconcileReplay: true, onHopLand: replayOnlyHopLand },
+    });
+
+    expect(rammer.comboTier).toBe(1);
+    expect(GameState.setLocalCombo).not.toHaveBeenCalled();
+    expect(ChallengeTracker.record).not.toHaveBeenCalled();
+
+    // 2. Subsequent live step omits isReconcileReplay and onHopLand: must NOT inherit true.
+    victim.pendingRam = null;
+    rammer.lastRamTimeMs = 0;
+    runFixedPhysicsStep({
+      world,
+      eventQueue,
+      allCarts,
+      localCart: rammer,
+      remoteInputs: null,
+      npcs: [],
+      dt: 1 / 60,
+      now: 2000,
+      isHost: false,
+      callbacks: {},
+    });
+
+    expect(rammer.comboTier).toBe(2);
+    expect(GameState.setLocalCombo).toHaveBeenCalled();
+    expect(ChallengeTracker.record).toHaveBeenCalledWith("combo_t2");
+    expect(replayOnlyHopLand).not.toHaveBeenCalled();
   });
 });

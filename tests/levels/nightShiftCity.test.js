@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   createNightShiftCityArchitecture,
   createNightShiftCityPlan,
+  createNightShiftPartyDressing,
   NIGHT_SHIFT_CITY_SEED,
   NIGHT_SHIFT_MAST_BUILDING_ID,
   NIGHT_SHIFT_MOON,
@@ -84,6 +85,24 @@ describe("Night Shift city architecture", () => {
         ((angle - moonAngle + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI,
       );
       expect(delta).toBeGreaterThan(0.18);
+    }
+  });
+
+  it("adds visual-only party lights without gameplay colliders", () => {
+    const root = new THREE.Group();
+    const dressing = createNightShiftPartyDressing(root);
+    expect(root.getObjectByName("night-shift-party-bulbs")).toBeTruthy();
+    expect(root.getObjectByName("night-shift-party-cables")).toBeTruthy();
+    expect(root.getObjectByName("night-shift-party-strips")).toBeTruthy();
+    expect(root.getObjectByName("night-shift-party-tape")).toBeFalsy();
+    const geometryDisposals = [dressing.bulbs, dressing.cables, dressing.strips]
+      .map((mesh) => vi.spyOn(mesh.geometry, "dispose"));
+    const materialDisposals = [dressing.bulbs, dressing.cables, dressing.strips]
+      .map((mesh) => vi.spyOn(mesh.material, "dispose"));
+    dressing.dispose();
+    expect(root.children).toHaveLength(0);
+    for (const dispose of [...geometryDisposals, ...materialDisposals]) {
+      expect(dispose).toHaveBeenCalledOnce();
     }
   });
 
@@ -265,7 +284,7 @@ describe("Night Shift city architecture", () => {
     }
 
     architecture.applyQualityTier({ skyExtras: false });
-    expect(dressing.solid.visible).toBe(false);
+    expect(dressing.solid.visible).toBe(true);
     expect(dressing.wet.visible).toBe(false);
     architecture.applyQualityTier({ skyExtras: true });
     expect(dressing.solid.visible).toBe(true);

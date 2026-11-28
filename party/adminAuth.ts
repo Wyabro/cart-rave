@@ -82,6 +82,5 @@ export function denyLogAdminIfConfigured(
   const path = new URL(request.url).pathname;
   if (!path.includes("/parties/")) return null;
   if (!isLogAdminRoute(path)) return null;
-  if (!expected) return null;
   return requireAdminToken(request, expected);
 }

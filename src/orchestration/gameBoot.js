@@ -122,7 +122,7 @@ import {
   runPhysicsStep,
   updateVisualsAndEffects,
 } from "../gameLoop.js";
-import { cleanupSuddenDeathState, deferSuddenDeathWin, updateGameFlow } from "../gameFlow.js";
+import { cleanupSuddenDeathState, clearClutchSlowMoLatch, deferSuddenDeathWin, updateGameFlow } from "../gameFlow.js";
 import { getRoundClockNowMs } from "../roundClock.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { sampleArenaReactive } from "../levels/arenaReactiveLights.js";
@@ -1201,6 +1201,7 @@ export function bootGameSystems(ctx) {
     dismissLoadingOverlays: () => dismissAllLoadingOverlays(),
     initMenu,
     resetRoundState: () => {
+      clearClutchSlowMoLatch();
       GameState.resetRoundToLobby();
       clearPodiumEndLatch();
       clearPodiumPresentation();
@@ -1249,7 +1250,7 @@ export function bootGameSystems(ctx) {
     clearRoundCountdownTimeout,
     clearAutoContinuePodiumTimeout,
     clearPodiumRoundTimeout,
-    resetSlowMo: () => { gameCtx.slowMo.active = false; },
+    resetSlowMo: () => { clearClutchSlowMoLatch(); gameCtx.slowMo.active = false; },
     resetSimTiming: () => sessionRefs.resetSimTimingRef.current?.(),
     hideResultsOverlay: () => updateResultsOverlay(),
     resetLeaderHum: () => refs.leaderHum?.setLeader?.(null),
@@ -1488,6 +1489,7 @@ export function bootGameSystems(ctx) {
 
   gameLoopDriver = runGameLoop(gameCtx.loopState, {
     shouldPumpWhileHidden: loop.shouldPumpHiddenHost,
+    scaleDt: (rawDt) => applySlowMoToDt(gameCtx.getSlowMoDeps(), rawDt),
     shouldSkipTiming: () => {
       if (refs.menuVisible) return true;
       // * BOOT-TBT-1 yields inside initArena / cart bootstrap. Stepping Rapier
@@ -1529,14 +1531,13 @@ export function bootGameSystems(ctx) {
     }
     const isUiActive = refs.menuVisible || HUD.isEscOverlayVisible() || GameState.getRoundState().phase === "podium" || GameState.getRoundState().phase === "lobby";
     setGamepadUiActive(isUiActive);
-    const { now, loopState } = frameCtx;
-    const dt = applySlowMoToDt(gameCtx.getSlowMoDeps(), frameCtx.dt);
+    const { now, loopState, dt } = frameCtx;
 
     // * Must advance before the level-swap early return, or FX time stalls and jumps on swap.
     fxTimer.update(now);
 
     // * Soft frame budget for optional cosmetics (physics/render always run).
-    beginFrameBudget(now, frameCtx.dt);
+    beginFrameBudget(now, frameCtx.rawDt ?? frameCtx.dt);
 
     if (isLevelSwapping()) {
       frameCtx.dt = dt;

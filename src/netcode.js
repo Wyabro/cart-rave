@@ -87,6 +87,32 @@ function getCartSnap(carts, slotIndex) {
   return carts[String(slotIndex)] ?? carts[slotIndex] ?? null;
 }
 
+/** Clones one cart snapshot (with fresh p/q/lv/av arrays) so binary.js ring wraps cannot alias it. */
+function cloneCartSnap(snap) {
+  if (!snap || typeof snap !== "object") return null;
+  return {
+    ...snap,
+    p: Array.isArray(snap.p) ? [snap.p[0], snap.p[1], snap.p[2]] : null,
+    q: Array.isArray(snap.q) ? [snap.q[0], snap.q[1], snap.q[2], snap.q[3]] : null,
+    lv: Array.isArray(snap.lv) ? [snap.lv[0], snap.lv[1], snap.lv[2]] : null,
+    av: Array.isArray(snap.av) ? [snap.av[0], snap.av[1], snap.av[2]] : null,
+  };
+}
+
+/** Clones a per-slot snapshot array or legacy object for safe retention in lastCartsCache. */
+function cloneCartsSnapshot(carts) {
+  if (!carts || typeof carts !== "object") return null;
+  if (Array.isArray(carts)) {
+    return carts.map((c) => cloneCartSnap(c));
+  }
+  /** @type {Record<string, object | null>} */
+  const out = {};
+  for (const key of Object.keys(carts)) {
+    out[key] = cloneCartSnap(carts[key]);
+  }
+  return out;
+}
+
 // === MODULE STATE & REFS ===
 
 let partySocket = null;
@@ -95,11 +121,13 @@ let hostId = null;
 /** Room actually passed to PartySocket. SEC-DIAG-1 must not re-read the URL. */
 let connectedRoom = null;
 /**
- * Max |tHost − local round-clock now| for a decoded snapshot stamp.
- * Honest epoch stamps sit near local now (skew / one-way delay). 1e300 and
- * 1e15 poison values do not. 60s covers run-6 host freezes (5–7s) without
- * the old 1e12 abs cap (Sep 2001) that rejected every 2026 tHost.
+ * Finite epoch-ms bounds + established-offset outlier window for decoded snapshot stamps.
+ * First sample only checks plausible epoch-ms bounds (2001..2286) so >60s host-client
+ * clock skew or OS sleep/hibernate never pins hostClock.samples at 0; subsequent samples
+ * reject >60s jumps relative to the established hostClock.offsetMs.
  */
+const MIN_PLAUSIBLE_THOST_MS = 1_000_000_000_000;
+const MAX_PLAUSIBLE_THOST_MS = 10_000_000_000_000;
 const MAX_THOST_SKEW_MS = 60_000;
 /** @type {"ok" | "reconnecting"} Coarse socket health surfaced to the HUD. */
 let connectionState = "ok";
@@ -222,13 +250,6 @@ const SPILL_OPTIMISTIC_DEDUPE_MS = 2500;
 let skipNextPhysicsStep = false;
 
 let _suppressRetry = false;
-/**
- * NET-QUIT-RETRY-1: pending socket-retry timer (scheduleNetcodeRetry inside
- * initNetcode). Stored at module scope so disconnectPartySession() can cancel it —
- * without this a quit-to-menu inside the backoff window re-joins the last room.
- * @type {ReturnType<typeof setTimeout> | null}
- */
-let netcodeRetryTimer = null;
 
 /** @type {(() => Array<object> | null) | null} */
 let getAllCartsRefFn = null;
@@ -999,6 +1020,15 @@ const netFlowStats = {
   reconcileReplayTrimEvents: 0,
   // * How many reconciles skipped Rapier replay after a long snap gap (run-7 combat).
   reconcileReplaySkips: 0,
+  // * NET-LAG-1 input-path proof: local sample → host-applied ack returned in a snapshot.
+  // * No wire field is added: pendingInputs already retains the local sample timestamp,
+  // * and ackSeq already means "host applied through this input sequence".
+  inputAckSamples: 0,
+  inputAckAgeSumMs: 0,
+  inputAckAgeLastMs: 0,
+  inputAckAgeMaxMs: 0,
+  inputAckLastSeq: 0,
+  inputAckMissingSamples: 0,
   lastGapEventMs: 0,
   // * Most recent inter-arrival gap (ms). Prefer tHost delta; wall fallback without tHost.
   // * gameLoop skips replay only when this exceeds prediction.skipReplayAfterSnapGapMs.
@@ -1037,6 +1067,12 @@ function resetNetFlowStats() {
   netFlowStats.reconcileReplayDrops = 0;
   netFlowStats.reconcileReplayTrimEvents = 0;
   netFlowStats.reconcileReplaySkips = 0;
+  netFlowStats.inputAckSamples = 0;
+  netFlowStats.inputAckAgeSumMs = 0;
+  netFlowStats.inputAckAgeLastMs = 0;
+  netFlowStats.inputAckAgeMaxMs = 0;
+  netFlowStats.inputAckLastSeq = 0;
+  netFlowStats.inputAckMissingSamples = 0;
   netFlowStats.lastArrivalGapMs = 0;
   netFlowStats.sendGapCount = 0;
   netFlowStats.sendGapSumMs = 0;
@@ -1219,6 +1255,20 @@ export function getNetFlowStats() {
     reconcileReplayDrops: netFlowStats.reconcileReplayDrops,
     reconcileReplayTrimEvents: netFlowStats.reconcileReplayTrimEvents,
     reconcileReplaySkips: netFlowStats.reconcileReplaySkips,
+    inputAck: {
+      samples: netFlowStats.inputAckSamples,
+      lastMs: netFlowStats.inputAckSamples > 0
+        ? Math.round(netFlowStats.inputAckAgeLastMs)
+        : null,
+      avgMs: netFlowStats.inputAckSamples > 0
+        ? Math.round((netFlowStats.inputAckAgeSumMs / netFlowStats.inputAckSamples) * 10) / 10
+        : null,
+      maxMs: netFlowStats.inputAckSamples > 0
+        ? Math.round(netFlowStats.inputAckAgeMaxMs)
+        : null,
+      lastSeq: netFlowStats.inputAckLastSeq || null,
+      missingSamples: netFlowStats.inputAckMissingSamples,
+    },
     windowMs: netFlowStats.startedMs > 0 ? Math.round(performance.now() - netFlowStats.startedMs) : 0,
     // * NET-RING-1: authoritative-ring traffic quality since the last epoch bump.
     ring: {
@@ -1491,7 +1541,9 @@ export function isFiniteVec3(v) {
 
 /** @param {unknown} q Candidate [x, y, z, w] quaternion. */
 export function isFiniteQuat(q) {
-  return isFiniteTuple(q, 4);
+  if (!isFiniteTuple(q, 4)) return false;
+  const arr = /** @type {number[]} */ (q);
+  return arr[0] * arr[0] + arr[1] * arr[1] + arr[2] * arr[2] + arr[3] * arr[3] >= 1e-6;
 }
 
 export function applySnapshotToCartBody(cart, snap) {
@@ -1578,7 +1630,7 @@ function lerpVec3Pair(b, a, alpha) {
  * Returns null unless BOTH are length-4 arrays (callers own the single-endpoint fallback).
  */
 function slerpQuatPair(b, a, alpha) {
-  if (Array.isArray(b) && b.length === 4 && Array.isArray(a) && a.length === 4) {
+  if (isFiniteQuat(b) && isFiniteQuat(a)) {
     _interpFromQ.set(b[0], b[1], b[2], b[3]);
     _interpToQ.set(a[0], a[1], a[2], a[3]);
     _interpFromQ.slerp(_interpToQ, alpha);
@@ -1838,23 +1890,15 @@ export function applyCartState(cart, snap, options = {}) {
     }
   }
 
-  if (typeof snap.c === "boolean" && cart.cargoBay) {
-    // Only update visibility if the cart has NOT spilled locally.
-    // Once spilled, the local VFX manages visibility until respawn.
-    if (!cart.hasSpilled) {
-      cart.cargoBay.visible = snap.c;
-    } else if (snap.s === false) {
-      // Host says cart respawned (s: false), sync visibility back to true
-      cart.hasSpilled = false;
-      cart.cargoBay.visible = true;
-    }
-  }
-
   if (typeof snap.s === "boolean") {
     cart.hasSpilled = snap.s;
     // * Host-authoritative spill flag: if the cart has spilled, basket cargo must go.
-    if (snap.s) callbacks.hideCargoBay(cart);
-    else if (cart.cargoBay) cart.cargoBay.visible = true;
+    if (snap.s) {
+      callbacks.hideCargoBay(cart);
+    } else if (cart.cargoBay) {
+      // * Respect snap.c when provided so snap.c === false && snap.s === false stays hidden.
+      cart.cargoBay.visible = typeof snap.c === "boolean" ? snap.c : true;
+    }
     // * Respawn teardown: the host says the cart is alive again and the death VFX has
     // * run its course — run the same local respawn as the host (cleanupShatter +
     // * visual rebuild + transient reset). While the animation is still playing, an
@@ -1864,6 +1908,10 @@ export function applyCartState(cart, snap, options = {}) {
     if (!snap.s && cart._shatterState && !callbacks.isShatterAnimating(cart, performance.now())) {
       doRespawnRef?.(cart);
     }
+  } else if (typeof snap.c === "boolean" && cart.cargoBay && !cart.hasSpilled) {
+    // Only update visibility if the cart has NOT spilled locally.
+    // Once spilled, the local VFX manages visibility until respawn.
+    cart.cargoBay.visible = snap.c;
   }
 
   // * Life-scoped cargo weight (CARGO-WT-1) — host padding byte; drives bay/handling.
@@ -1977,6 +2025,51 @@ export function syncRemoteCartBodiesForPrediction(localSlotIndex) {
     if (lv) {
       cart.body.setLinvel({ x: lv.x || 0, y: lv.y || 0, z: lv.z || 0 }, true);
     }
+    const av = cart._lastNetAngvel;
+    if (av) {
+      cart.body.setAngvel({ x: av.x || 0, y: av.y || 0, z: av.z || 0 }, true);
+    } else {
+      cart.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    }
+  }
+}
+
+/**
+ * NET-LAG-1 Wave 2: snaps remote cart Rapier bodies directly to a host snapshot's
+ * physics state (`p`, `q`, `lv`, `av`) before non-host reconciliation replay.
+ *
+ * Without this, `localCart` rewinds to `latestSnap` (`T_snap`) while remote dynamic
+ * bodies remain at their `interpBufferMs`-delayed poses (already stepped by live
+ * prediction), so every replay collides against stale ghosts ~50-75 ms in the past.
+ * Pure physics write — no visual/boost/FX side effects (remote meshes render from
+ * `_netTarget*`). Respects `hostMigrationAwaitingFirstSnap` (NET-MIG-3) and finite guards.
+ *
+ * @param {Array<object> | Record<string, object> | null | undefined} carts
+ * @param {number} localSlotIndex Slot index of the local human player (skipped).
+ */
+export function syncRemoteCartBodiesToSnapshot(carts, localSlotIndex) {
+  if (hostMigrationAwaitingFirstSnap || !carts) return;
+  const allCarts = getAllCarts();
+  if (!allCarts) return;
+  for (let slotIndex = 0; slotIndex < allCarts.length; slotIndex += 1) {
+    if (slotIndex === localSlotIndex) continue;
+    const cart = allCarts[slotIndex];
+    if (!cart?.body) continue;
+    const snap = getCartSnap(carts, slotIndex);
+    if (!snap) continue;
+    const { p, q, lv, av } = snap;
+    if (isFiniteVec3(p)) {
+      cart.body.setTranslation({ x: p[0], y: p[1], z: p[2] }, true);
+    }
+    if (isFiniteQuat(q)) {
+      cart.body.setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] }, true);
+    }
+    if (isFiniteVec3(lv)) {
+      cart.body.setLinvel({ x: lv[0], y: lv[1], z: lv[2] }, true);
+    }
+    if (isFiniteVec3(av)) {
+      cart.body.setAngvel({ x: av[0], y: av[1], z: av[2] }, true);
+    }
   }
 }
 
@@ -2048,21 +2141,22 @@ function bufferAuthoritativeState(serverNowMs, seq, carts, epoch, decodeGen) {
   // * pruneNetStateBufferForEpoch for locally-driven epoch bumps (disconnect/reconnect).
   if (!Number.isFinite(serverNowMs) || !Number.isFinite(seq)) {
     netFlowStats.ringRejectsNonFinite += 1;
-    return;
+    return false;
   }
-  if (!carts || typeof carts !== "object") return;
+  if (!carts || typeof carts !== "object") return false;
 
   const last = netStateBuffer[netStateBuffer.length - 1];
   if (last && seq <= last.seq) {
     if (seq === last.seq) netFlowStats.ringRejectsDupSeq += 1;
     else netFlowStats.ringRejectsOooSeq += 1;
-    return;
+    return false;
   }
 
   netStateBuffer.push({ serverNowMs, seq, carts, epoch, decodeGen });
   while (netStateBuffer.length > CONFIG.net.stateBufferMaxSize) netStateBuffer.shift();
   // * NET-MIG-3: first accepted post-migration snapshot ends freeze + re-enables remotes.
   clearHostMigrationFirstSnapWait();
+  return true;
 }
 
 // --- Host / client send loops ---
@@ -2096,9 +2190,9 @@ function collisionFxPairKey(slotA, slotB, rammerSlot = "") {
  * @param {number} [rammerSlot]
  */
 export function noteOptimisticCollisionFx(slotA, slotB, rammerSlot) {
-  if (typeof slotA !== "number" || typeof slotB !== "number") return;
+  if (!Number.isFinite(slotA) || !Number.isFinite(slotB)) return;
   const nowFx = performance.now();
-  const pairKey = collisionFxPairKey(slotA, slotB, typeof rammerSlot === "number" ? rammerSlot : slotA);
+  const pairKey = collisionFxPairKey(slotA, slotB, Number.isFinite(rammerSlot) ? rammerSlot : slotA);
   recentHostCollisionFxByPair.set(pairKey, nowFx);
   if (recentHostCollisionFxByPair.size > 32) {
     for (const [k, t] of recentHostCollisionFxByPair) {
@@ -2140,21 +2234,23 @@ export function getHostSeq() {
 }
 
 function replayHostCollisionFx(msg, callbacks) {
-  const intensity = typeof msg.intensity === "number" ? msg.intensity : 0;
+  if (!msg || typeof msg !== "object") return;
+  const intensity = Number.isFinite(msg.intensity) ? msg.intensity : 0;
   const mp = msg.midpoint;
-  const slotB = typeof msg.slotB === "number" ? msg.slotB : 0;
-  if (!mp || typeof mp.x !== "number") return;
+  const slotB = Number.isFinite(msg.slotB) ? msg.slotB : 0;
+  if (!mp || !Number.isFinite(mp.x) || !Number.isFinite(mp.y) || !Number.isFinite(mp.z)) return;
 
   // * NET-PRES-1: collisions[] ride unordered DC and always replay even when seq rejects
   // * the pose buffer. Prefer eid (`c{seq}.{i}`); pair-key still covers NH-HIT optimistic
   // * local rams (no shared eid) and hosts that omit eid.
   const nowFx = performance.now();
   if (markPresentationEid(seenCollisionPresentationEids, msg.eid, nowFx)) return;
-  const slotA = typeof msg.slotA === "number" ? msg.slotA : -1;
+  const slotA = Number.isFinite(msg.slotA) ? msg.slotA : -1;
+  const rammerSlot = Number.isFinite(msg.rammerSlot) ? msg.rammerSlot : undefined;
   const pairKey = collisionFxPairKey(
     slotA,
     slotB,
-    typeof msg.rammerSlot === "number" ? msg.rammerSlot : "",
+    rammerSlot ?? "",
   );
   const prevFx = recentHostCollisionFxByPair.get(pairKey);
   if (prevFx != null && nowFx - prevFx < COLLISION_FX_DEDUPE_MS) return;
@@ -2171,7 +2267,7 @@ function replayHostCollisionFx(msg, callbacks) {
     callbacks.playFloorImpactRef(intensity);
     if (GameState.getRoundState().phase === "running") {
       callbacks.spawnTrashBurstRef(mp, intensity, "floor");
-      const floorCart = typeof msg.slotA === "number" ? carts?.[msg.slotA] : null;
+      const floorCart = Number.isFinite(msg.slotA) ? carts?.[msg.slotA] : null;
       if (floorCart) callbacks.onCartImpactSquashRef(null, floorCart, intensity);
     }
     return;
@@ -2180,7 +2276,7 @@ function replayHostCollisionFx(msg, callbacks) {
     callbacks.playEdgeImpactRef(intensity);
     if (GameState.getRoundState().phase === "running") {
       callbacks.spawnTrashBurstRef(mp, intensity, "edge");
-      const edgeCart = typeof msg.slotA === "number" ? carts?.[msg.slotA] : null;
+      const edgeCart = Number.isFinite(msg.slotA) ? carts?.[msg.slotA] : null;
       if (edgeCart) callbacks.onCartImpactSquashRef(null, edgeCart, intensity);
     }
     return;
@@ -2191,18 +2287,18 @@ function replayHostCollisionFx(msg, callbacks) {
   if (GameState.getRoundState().phase === "running") {
     callbacks.spawnTrashBurstRef(mp, intensity, "cart", { isBoosting });
     // * slotB is always the victim slot (simulation queues slotA=rammer, slotB=victim).
-    const rammerCart = typeof msg.rammerSlot === "number" ? carts?.[msg.rammerSlot] : null;
+    const rammerCart = rammerSlot != null ? carts?.[rammerSlot] : null;
     const victimCart = carts?.[slotB] ?? null;
     if (rammerCart || victimCart) callbacks.onCartImpactSquashRef(rammerCart, victimCart, intensity);
   }
   const localSlot = strictSlotIndexForConn(youConnId);
-  if (typeof msg.rammerSlot === "number" && msg.rammerSlot === localSlot) {
+  if (rammerSlot != null && rammerSlot === localSlot) {
     callbacks.triggerLocalRamShakeRef(intensity, isBoosting);
   } else if (localSlot >= 0 && slotB === localSlot) {
     // * Hit-from direction for the directional vignette — attacker relative to local cart.
     let hitFromX = 0;
     let hitFromZ = 0;
-    const rammerCart = typeof msg.rammerSlot === "number" ? carts?.[msg.rammerSlot] : null;
+    const rammerCart = rammerSlot != null ? carts?.[rammerSlot] : null;
     const victimCart = carts?.[slotB];
     if (rammerCart?.body && victimCart?.body) {
       const rp = rammerCart.body.translation();
@@ -2355,16 +2451,13 @@ function clearHostPresentRetry() {
  */
 export function disconnectPartySession() {
   _suppressRetry = true;
-  // * NET-QUIT-RETRY-1: a pending socket-retry timer must not fire after quit-to-menu —
-  // * it would re-open the last room and auto-join from the main menu.
-  if (netcodeRetryTimer != null) {
-    clearTimeout(netcodeRetryTimer);
-    netcodeRetryTimer = null;
-  }
   stopHostSendLoop();
   stopKeepaliveLoop();
   clearHostPresentRetry();
   clearHostCollisionBatch();
+  // * Re-enable remote bodies if quitting mid-migration ghost guard before clearing youConnId.
+  clearHostMigrationFirstSnapWait();
+  hostMigrationFreezeUntilMs = 0;
   // * Tear down WebRTC peers/DataChannels so menu return does not leak old
   // * onmessage/ICE handlers or keep background peer objects alive.
   P2P.closeAllConnections();
@@ -2393,8 +2486,6 @@ export function disconnectPartySession() {
   resetNetRingCounters();
   resetClockState(partyClock);
   resetClockState(hostClock);
-  hostMigrationFreezeUntilMs = 0;
-  hostMigrationAwaitingFirstSnap = false;
   recentHostFallByVictim.clear();
   recentHostCollisionFxByPair.clear();
   seenFallPresentationEids.clear();
@@ -2421,18 +2512,37 @@ export function disconnectPartySession() {
 
 /**
  * Clears host/client send loops and authoritative snapshot state before a new socket session.
- * Called when replacing an existing PartyKit connection in {@link initNetcode}.
+ * Called when replacing an existing PartyKit connection in {@link initNetcode} or on WS auto-reconnect hello.
  */
 function resetNetcodeReconnectState() {
   stopHostSendLoop();
   clearHostPresentRetry();
   clearHostCollisionBatch();
+  clearHostMigrationFirstSnapWait();
+  hostMigrationFreezeUntilMs = 0;
+  peerReconnectNotBeforeMs.clear();
+  peerReconnectAttemptCountByConnId.clear();
   netStateBuffer = [];
   hostEpoch += 1;
   // * NET-RING-1: reconnect starts a fresh epoch — ring counters restart too.
   resetNetRingCounters();
   lastCartsCache = null;
   lastCartsCacheIsSpawn = false;
+  lastSlotsServerMs = 0;
+  lastSlotsFingerprint = "";
+  lastAttributionCache = null;
+  recentHostFallByVictim.clear();
+  recentHostCollisionFxByPair.clear();
+  seenFallPresentationEids.clear();
+  seenCollisionPresentationEids.clear();
+  seenSpillPresentationEids.clear();
+  recentOptimisticSpillBySlot.clear();
+  remoteInputsByConnId.clear();
+  remoteInputQueuesByConnId.clear();
+  remoteNitroLatchedByConnId.clear();
+  hostLastProcessedInputSeq.clear();
+  pendingInputs = [];
+  callbacks.resetReconciliationState();
 }
 
 /**
@@ -2865,10 +2975,19 @@ function requestTurnCredentialsAndOpenPeers() {
 }
 
 function isPlausibleTHost(tHost) {
-  if (typeof tHost !== "number" || !Number.isFinite(tHost) || tHost <= 0) {
+  if (
+    typeof tHost !== "number"
+    || !Number.isFinite(tHost)
+    || tHost < MIN_PLAUSIBLE_THOST_MS
+    || tHost > MAX_PLAUSIBLE_THOST_MS
+  ) {
     return false;
   }
-  return Math.abs(tHost - getMonotonicNow()) <= MAX_THOST_SKEW_MS;
+  if (hostClock.samples > 0) {
+    const expectedTHost = getMonotonicNow() - hostClock.offsetMs;
+    return Math.abs(tHost - expectedTHost) <= MAX_THOST_SKEW_MS;
+  }
+  return true;
 }
 
 function applyHostMigration(msg) {
@@ -2915,6 +3034,7 @@ function applyHostMigration(msg) {
   if (nextIsHost && lastAttributionCache) {
     applyAttributionSnapshot(lastAttributionCache);
   }
+  lastAttributionCache = null;
   clearHostCollisionBatch();
   pendingHostFallEvents = [];
   remoteInputsByConnId.clear();
@@ -3102,12 +3222,6 @@ export function shouldMarkReconnecting({ suppressRetry, helloReceived }) {
 export function initNetcode(roomOverride) {
   if (typeof window === "undefined") return;
   _suppressRetry = false;
-  // * NET-QUIT-RETRY-1: a fresh init (play button, shard hop) owns the retry lifecycle —
-  // * drop any timer a prior session left pending.
-  if (netcodeRetryTimer != null) {
-    clearTimeout(netcodeRetryTimer);
-    netcodeRetryTimer = null;
-  }
   callbacks.setLocalColorPicked(false);
   resetClockState(partyClock);
   resetClockState(hostClock);
@@ -3125,10 +3239,6 @@ export function initNetcode(roomOverride) {
       // ignore
     }
   }
-  // * CLIENT-ID-AUTH-1: per-clientId secret minted by the room server on first join.
-  // * Proves ownership of clientId on reconnect; without it the server refuses to
-  // * exorcise a live session with the same clientId. Empty until first mint.
-  let sessionToken = localStorage.getItem("cartRaveSessionToken") || "";
   const modeAtConnect = callbacks.detectGameMode();
   if (partySocket) {
     stopKeepaliveLoop();
@@ -3250,6 +3360,17 @@ export function initNetcode(roomOverride) {
     if (/^[A-Za-z0-9]{2,16}$/.test(r)) resolvedRoom = r;
   }
   connectedRoom = resolvedRoom;
+  // * CLIENT-ID-AUTH-1: per-room + per-clientId secret minted by the room server on first join.
+  // * Keyed per room so hopping quickplay -> quickplay2 does not overwrite Room 1's token.
+  const sessionTokenKey = `cartRaveSessionToken:${resolvedRoom}`;
+  let sessionToken = "";
+  try {
+    sessionToken = localStorage.getItem(sessionTokenKey)
+      || localStorage.getItem("cartRaveSessionToken")
+      || "";
+  } catch {
+    sessionToken = "";
+  }
   partySocket = new PartySocket({
     host: partyHostFromWindowLocation(),
     party: "cart-rave-server",
@@ -3258,25 +3379,6 @@ export function initNetcode(roomOverride) {
 
   let didSendJoin = false;
   let helloReceivedThisSession = false;
-  let netcodeRetryScheduled = false;
-  const scheduleNetcodeRetry = () => {
-    if (netcodeRetryScheduled) return;
-
-    const delay = helloReceivedThisSession
-      ? 3000 + Math.random() * 2000
-      : 400 + Math.random() * 600;
-
-    netcodeRetryScheduled = true;
-    netcodeRetryTimer = setTimeout(() => {
-      netcodeRetryTimer = null;
-      netcodeRetryScheduled = false;
-      // * NET-QUIT-RETRY-1: belt-and-braces — disconnectPartySession() clears the
-      // * handle; this gate catches any timer that fires after a teardown anyway.
-      if (_suppressRetry) return;
-      if (partySocket) return;
-      initNetcode(roomOverride);
-    }, delay);
-  };
 
   partySocket.addEventListener("close", (ev) => {
     devLog("[netcode] Socket closed", {
@@ -3286,14 +3388,12 @@ export function initNetcode(roomOverride) {
       reason: ev?.reason,
     });
     if (shouldMarkReconnecting({ suppressRetry: _suppressRetry, helloReceived: helloReceivedThisSession })) {
-      devLog("[netcode] Socket closed after successful hello (will retry with backoff)");
+      devLog("[netcode] Socket closed after successful hello (PartySocket auto-reconnecting)");
       connectionState = "reconnecting";
     }
     if (_suppressRetry) return;
     if (didSendJoin && !helloReceivedThisSession) {
       try { callbacks.onJoinRejected(); } catch {}
-    } else {
-      try { scheduleNetcodeRetry(); } catch {}
     }
   });
 
@@ -3303,14 +3403,12 @@ export function initNetcode(roomOverride) {
       helloReceivedThisSession,
     });
     if (shouldMarkReconnecting({ suppressRetry: _suppressRetry, helloReceived: helloReceivedThisSession })) {
-      devLog("[netcode] Socket error after successful hello (will retry with backoff)");
+      devLog("[netcode] Socket error after successful hello (PartySocket auto-reconnecting)");
       connectionState = "reconnecting";
     }
     if (_suppressRetry) return;
     if (didSendJoin && !helloReceivedThisSession) {
       try { callbacks.onJoinRejected(); } catch {}
-    } else {
-      try { scheduleNetcodeRetry(); } catch {}
     }
   });
 
@@ -3363,12 +3461,12 @@ export function initNetcode(roomOverride) {
     }
 
     if (type === MSG.sessionToken) {
-      // * CLIENT-ID-AUTH-1: persist the minted proof-of-ownership secret so the next
+      // * CLIENT-ID-AUTH-1: persist the minted proof-of-ownership secret per room so the next
       // * join from this browser can claim its clientId (and exorcise its own ghost).
       if (typeof msg.sessionToken === "string" && msg.sessionToken) {
         sessionToken = msg.sessionToken;
         try {
-          localStorage.setItem("cartRaveSessionToken", sessionToken);
+          localStorage.setItem(sessionTokenKey, sessionToken);
         } catch {
           // ignore
         }
@@ -3401,6 +3499,13 @@ export function initNetcode(roomOverride) {
     }
 
     if (type === MSG.hello) {
+      const isReconnectHello = helloReceivedThisSession || youConnId !== null;
+      if (isReconnectHello) {
+        P2P.closeAllConnections();
+        resetNetcodeReconnectState();
+      } else {
+        P2P.closeAllConnections();
+      }
       devLog("[netcode] Received MSG.hello", {
         youConnId: msg.youConnId,
         hostId: msg.hostId,
@@ -3484,7 +3589,7 @@ export function initNetcode(roomOverride) {
       }
       callbacks.markFirstHelloReceived();
       if (msg.carts && typeof msg.carts === "object") {
-        lastCartsCache = msg.carts;
+        lastCartsCache = cloneCartsSnapshot(msg.carts);
         // * Hello carts are seat/spawn poses for cold join — tag so reapply after
         // * bootstrap still restores them (NET-2). Live 40Hz snaps clear the tag.
         lastCartsCacheIsSpawn = true;
@@ -3767,6 +3872,7 @@ export function initNetcode(roomOverride) {
           GameState.setRoundCountdownStartedAtMs(0);
           GameState.setRoundWinnerSlotIndex(null);
           GameState.setRoundEndReason(null);
+          lastAttributionCache = null;
           // * Rematch/lobby return: drop stale prediction so the next round reconciles cleanly.
           resetClientPredictionState();
           callbacks.onReturnToLobby?.();
@@ -3891,8 +3997,9 @@ export function initNetcode(roomOverride) {
 export function broadcastHostTransform(carts) {
   if (!partySocket || !isHost) return;
   hostSeq += 1;
-  lastCartsCache = carts;
+  lastCartsCache = cloneCartsSnapshot(carts);
   lastCartsCacheIsSpawn = true;
+  lastAttributionCache = null;
   const tHost = getMonotonicNow();
   const payload = {
     seq: hostSeq,
@@ -3931,22 +4038,26 @@ function applyHostSpawnSnapshot(msg) {
 
   const seq = typeof msg.seq === "number" && Number.isFinite(msg.seq) ? msg.seq : 0;
   const tHost = typeof msg.tHost === "number" && Number.isFinite(msg.tHost) ? msg.tHost : getMonotonicNow();
-  lastCartsCache = carts;
-  lastCartsCacheIsSpawn = true;
 
   // * Rematch/spawn is a hard pose reset — clear prediction so clients don't replay
-  // * pre-rematch inputs on top of spawn.
+  // * pre-rematch inputs on top of spawn. Gate on bufferAuthoritativeState first so
+  // * a stale/duplicate seq never hard-snaps bodies or wipes pendingInputs.
   if (!isHost) {
-    pendingInputs = [];
-    callbacks.resetReconciliationState();
-    applyCartsSnapshotToBodies(carts);
     // * Buffer in the host tHost domain — the same domain as the live 40Hz entries and
     // * getInterpTargetServerNowMs(). msg.serverNowMs is Party (Worker) time; mixing
     // * domains mispairs findSnapshotPair at GO/rematch (NET-BUF-1). The server relays
     // * tHost: 0 for a malformed host message, so fall back to a local→host estimate.
     const bufferAtMs = tHost > 0 ? tHost : getMonotonicNow() - hostClock.offsetMs;
-    bufferAuthoritativeState(bufferAtMs, seq, carts, hostEpoch);
+    if (!bufferAuthoritativeState(bufferAtMs, seq, carts, hostEpoch)) {
+      return;
+    }
+    pendingInputs = [];
+    callbacks.resetReconciliationState();
+    applyCartsSnapshotToBodies(carts);
   }
+  lastCartsCache = cloneCartsSnapshot(carts);
+  lastCartsCacheIsSpawn = true;
+  lastAttributionCache = null;
 }
 
 /**
@@ -4569,20 +4680,42 @@ function handleRemoteClientInput(input, fromConnId, seq) {
   const nitro = Boolean(input.nitro);
   const hop = Boolean(input.hop);
   const seqNum = typeof seq === "number" && Number.isFinite(seq) ? seq : 0;
+  const lastProcessed = hostLastProcessedInputSeq.get(fromConnId) || 0;
+  if (seqNum > 0) {
+    if (seqNum <= lastProcessed) return;
+  } else if (lastProcessed > 0) {
+    return;
+  }
 
   let queue = remoteInputQueuesByConnId.get(fromConnId);
   if (!queue) {
     queue = [];
     remoteInputQueuesByConnId.set(fromConnId, queue);
   }
-  queue.push({
+  if (seqNum > 0 && queue.some((item) => item.seq === seqNum)) {
+    return;
+  }
+
+  const entry = {
     seq: seqNum,
     throttle,
     steer,
     nitro,
     hop,
     t: performance.now(),
-  });
+  };
+  if (seqNum <= 0 || queue.length === 0 || seqNum > queue[queue.length - 1].seq) {
+    queue.push(entry);
+  } else {
+    let insertAt = queue.length;
+    for (let i = 0; i < queue.length; i += 1) {
+      if (seqNum < queue[i].seq) {
+        insertAt = i;
+        break;
+      }
+    }
+    queue.splice(insertAt, 0, entry);
+  }
   const maxQ = CONFIG.net.inputJitterQueueMax ?? 24;
   while (queue.length > maxQ) queue.shift();
 }
@@ -4612,17 +4745,22 @@ function drainRemoteInputJitterBuffers() {
   for (const [connId, queue] of remoteInputQueuesByConnId) {
     if (!queue || queue.length === 0) continue;
 
-    // * Drain every frame past the jitter delay in one pass (catch-up after hitch/burst).
-    // * Continuous axes take the last sample; nitro uses OR across the batch so a single
-    // * false in a multi-frame catch-up cannot cancel an in-progress charge (NH-BOOST).
-    // * Rising-edge + hop still fire per frame.
+    // * NET-LAG-1 Wave 2: pace 1 ready frame per host physics substep while queue depth
+    // * is healthy (<= 3) so host and client integrate 1:1 drive time instead of
+    // * collapsing bursts into one step. Only burst-drain excess (> 3 queued) down to 2
+    // * frames after a hitch/packet clump so latency cannot accumulate.
+    // * Continuous axes take the last sample; nitro uses OR across a burst drain so a
+    // * single false in a multi-frame catch-up cannot cancel an in-progress charge
+    // * (NH-BOOST). Rising-edge + hop still fire per frame.
     let lastThrottle = 0;
     let lastSteer = 0;
-    let nitroAny = false;
     let nitroLast = false;
     let appliedAny = false;
-    while (queue.length > 0 && queue[0].t <= now - delay) {
+    const maxDrain = queue.length > 3 ? queue.length - 2 : 1;
+    let drained = 0;
+    while (drained < maxDrain && queue.length > 0 && queue[0].t <= now - delay) {
       const applied = queue.shift();
+      drained += 1;
       if (netTestOn) __dbgInputCounters.drainApplied += 1;
       appliedAny = true;
 
@@ -4634,7 +4772,6 @@ function drainRemoteInputJitterBuffers() {
       lastThrottle = applied.throttle;
       lastSteer = applied.steer;
       nitroLast = Boolean(applied.nitro);
-      if (nitroLast) nitroAny = true;
 
       const was = remoteNitroLatchedByConnId.get(connId) || false;
       if (!was && applied.nitro && allCarts && triggerRamBoostRef) {
@@ -4644,7 +4781,6 @@ function drainRemoteInputJitterBuffers() {
           if (cart) triggerRamBoostRef(cart, now);
         }
       }
-      // * Provisional latch — final sticky value applied after the drain batch.
       remoteNitroLatchedByConnId.set(connId, Boolean(applied.nitro));
 
       if (applied.hop && allCarts && triggerHopRef) {
@@ -4656,18 +4792,15 @@ function drainRemoteInputJitterBuffers() {
       }
     }
     if (appliedAny) {
-      // * Prefer OR for nitro so charge hold survives one dropped false in a burst.
-      const slotIndex = strictSlotIndexForConn(connId);
-      const cart = slotIndex >= 0 ? allCarts?.[slotIndex] : null;
-      const stickyNitro = nitroAny || (Boolean(cart?.isChargingBoost) && nitroLast);
-      const nitroHeld = Boolean(stickyNitro || nitroLast);
+      // * Use the latest frame's held nitro state so releasing boost at the end of a burst
+      // * triggers release immediately instead of staying latched true.
       remoteInputsByConnId.set(connId, {
         throttle: lastThrottle,
         steer: lastSteer,
-        nitro: nitroHeld,
+        nitro: nitroLast,
         lastAppliedMs: now,
       });
-      remoteNitroLatchedByConnId.set(connId, nitroHeld);
+      remoteNitroLatchedByConnId.set(connId, nitroLast);
     }
     // * No ready frames yet — keep last applied continuous input (map already holds it)
     // * unless the apply-silence sweep below zeros it.
@@ -4786,46 +4919,49 @@ function handleRemoteSpill(msg) {
 }
 
 function handleRemoteHostState(state) {
-  if (state.carts && typeof state.carts === "object") {
-    lastCartsCache = state.carts;
-    lastCartsCacheIsSpawn = false;
-  }
-  if (!isHost) {
-    // * Guard tHost to a 60s window around local now (THOST-CEILING-1). A malformed
-    // * binary header decodes Float64 to 0 (getSafeFloat64), which must not feed a
-    // * garbage offset sample. The old 1e12 abs cap rejected every real epoch tHost.
-    // * The old `state.serverNowMs` fallback was dead compat: hostTransform is
-    // * binary-only now and the decoder never emits that field.
-    const tHostValid = isPlausibleTHost(state.tHost);
-    const hostTime = tHostValid ? state.tHost : getMonotonicNow() - hostClock.offsetMs;
+  if (isHost) return;
+  // * Guard tHost to finite epoch bounds + established offset window. A malformed
+  // * binary header decodes Float64 to 0 (getSafeFloat64), which must not feed a
+  // * garbage offset sample.
+  const tHostValid = isPlausibleTHost(state.tHost);
+  const hostTime = tHostValid ? state.tHost : getMonotonicNow() - hostClock.offsetMs;
+  const seq = typeof state.seq === "number" ? state.seq : -1;
+  // * Gate on bufferAuthoritativeState BEFORE mutating caches/clock/attribution/dir so
+  // * OOO or duplicate-seq snapshots cannot overwrite newer client state.
+  const accepted = bufferAuthoritativeState(hostTime, seq, state.carts, hostEpoch, state.decodeGen);
+  if (accepted) {
+    if (state.carts && typeof state.carts === "object") {
+      lastCartsCache = cloneCartsSnapshot(state.carts);
+      lastCartsCacheIsSpawn = false;
+    }
     if (tHostValid) {
       updateHostClockOffset(hostTime);
     }
     // * Pass tHost so gap/silence stats are host-domain (2e non-host arrival honesty).
     noteSnapshotArrival(tHostValid ? hostTime : 0);
-    const seq = typeof state.seq === "number" ? state.seq : -1;
-    bufferAuthoritativeState(hostTime, seq, state.carts, hostEpoch, state.decodeGen);
     // * Kill-credit / combo ages for host promotion (NET-MIG-1). Mirror host truth
     // * every snapshot: the host omits `attr` once all hit windows/combos close, so
     // * absent means EMPTY — holding the last non-empty value would resurrect
     // * minutes-old kill credit on promote (applyAttributionSnapshot re-anchors the
     // * cached ages to promote-time now).
     lastAttributionCache = (state.attr && typeof state.attr === "object") ? state.attr : null;
-    if (Array.isArray(state.collisions)) {
-      for (const ev of state.collisions) {
-        replayHostCollisionFx(ev, callbacks);
-      }
-    }
-    if (Array.isArray(state.falls)) {
-      for (const ev of state.falls) {
-        processHostFallEvent(ev, state.carts);
-      }
-    }
     // * Directive self-heal: if the host has an active window this client doesn't
     // * (lost one-shot, mid-window join), apply it with the remaining duration.
     // * applyRemoteDirective no-ops when the same directive is already active.
     if (state.dir && state.dir.id) {
       callbacks.applyRemoteDirective({ id: state.dir.id, durationMs: state.dir.r });
+    }
+  }
+  // * NET-PRES-1: collisions[] and falls[] ride unordered DC and replay (eid-deduped)
+  // * even when seq rejects the pose buffer.
+  if (Array.isArray(state.collisions)) {
+    for (const ev of state.collisions) {
+      replayHostCollisionFx(ev, callbacks);
+    }
+  }
+  if (Array.isArray(state.falls)) {
+    for (const ev of state.falls) {
+      processHostFallEvent(ev, state.carts);
     }
   }
 }
@@ -4834,7 +4970,34 @@ export function getPendingInputs() {
   return pendingInputs;
 }
 
-export function prunePendingInputs(ackSeq) {
+export function prunePendingInputs(ackSeq, { recordAck = true } = {}) {
+  const ack = Number(ackSeq);
+  if (
+    recordAck
+    && Number.isFinite(ack)
+    && ack > netFlowStats.inputAckLastSeq
+  ) {
+    let newestAcked = null;
+    for (let index = pendingInputs.length - 1; index >= 0; index -= 1) {
+      const candidate = pendingInputs[index];
+      if (candidate.seq <= ack && candidate.seq > netFlowStats.inputAckLastSeq) {
+        newestAcked = candidate;
+        break;
+      }
+    }
+    if (newestAcked?.tClient != null && Number.isFinite(newestAcked.tClient)) {
+      const ageMs = Math.max(0, performance.now() - newestAcked.tClient);
+      netFlowStats.inputAckSamples += 1;
+      netFlowStats.inputAckAgeLastMs = ageMs;
+      netFlowStats.inputAckAgeSumMs += ageMs;
+      if (ageMs > netFlowStats.inputAckAgeMaxMs) netFlowStats.inputAckAgeMaxMs = ageMs;
+    } else {
+      // * Ack advanced beyond the retained prediction window. Record the evidence gap
+      // * instead of reporting a falsely healthy latency sample.
+      netFlowStats.inputAckMissingSamples += 1;
+    }
+    netFlowStats.inputAckLastSeq = ack;
+  }
   pendingInputs = pendingInputs.filter(item => item.seq > ackSeq);
 }
 

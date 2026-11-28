@@ -17,6 +17,7 @@ import { getRoundClockNowMs } from "../roundClock.js";
 import { armRoundStartRenderProbe } from "../gameLoop.js";
 import {
   cleanupSuddenDeathState,
+  clearClutchSlowMoLatch,
   ensureSuddenDeathOnHostPromote,
   deferSuddenDeathWin,
 } from "../gameFlow.js";
@@ -913,6 +914,7 @@ function endRound(scoringSlot = null) {
   const endStartedAtMs = GameState.getRoundState().startedAtMs;
   const endNowMs = getRoundClockNowMs();
   if (!shouldAllowPodiumEnd(endStartedAtMs, endNowMs)) return;
+  clearClutchSlowMoLatch();
   cancelLastCartStandingFinish();
   clearRoundCountdownTimeout();
   deps.setPendingMidRoundJoinRespawnConnId?.(null);
@@ -1070,6 +1072,7 @@ function onHostRestartRoundClick() {
   if (!Netcode.getIsHost()) return;
   const mode = detectGameMode();
   if (mode !== "solo" && mode !== "testdrive") return;
+  clearClutchSlowMoLatch();
   cancelLastCartStandingFinish();
   clearRoundCountdownTimeout();
   gameCtx.slowMo.active = false;
@@ -1106,6 +1109,7 @@ function onHostPlayAgainClick() {
   // * (it would broadcast spawn poses computed against the outgoing arena's ring).
   const rotatesArena = mode === "quickplay" || mode === "friends";
   if (rotatesArena && getArenaRotationInFlight()) return;
+  clearClutchSlowMoLatch();
   cancelLastCartStandingFinish();
   autoContinuePodiumKey = currentPodiumAutoContinueKey();
   clearAutoContinuePodiumTimeout();
@@ -1179,6 +1183,7 @@ function onHostPlayAgainClick() {
   }
 
   function resetPodiumSessionState() {
+    clearClutchSlowMoLatch();
     autoContinuePodiumKey = null;
     clientPodiumAutoContinueDeadlineMs = 0;
     lastResultsOverlayKey = null;

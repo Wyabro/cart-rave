@@ -27,6 +27,7 @@ import {
   isMulticolorPattern,
   normalizePatternId,
 } from "./cartPatternConfig.js";
+import { CART_WEAR_CACHE_KEY } from "./cartWear.js";
 
 /** @typedef {import("./cartPatternConfig.js").CartPatternId} CartPatternId */
 
@@ -649,7 +650,10 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
   mat.customProgramCacheKey = () => {
     const u = /** @type {any} */ (mat.userData);
     const base = u.cartPatternEnabled ? PATTERN_CACHE_KEY_ON : PATTERN_CACHE_KEY_OFF;
-    return `${base}:${u.cartPatternUv1 ? "uv1" : "uv"}`;
+    // * Wear (cartWear.js) injects into the same onBeforeCompile chain on rave GLTF bodies;
+    // * the procedural fallback body has none, so the two must never share a program.
+    const wear = u.cartWear === true ? `:${CART_WEAR_CACHE_KEY}` : "";
+    return `${base}:${u.cartPatternUv1 ? "uv1" : "uv"}${wear}`;
   };
 
   // * First injection on an already-compiled material must trigger a recompile.

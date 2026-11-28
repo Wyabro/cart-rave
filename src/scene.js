@@ -304,6 +304,7 @@ export function setupSceneEnvironment(renderer, scene) {
   const envTexture = pmremGenerator.fromScene(roomEnvironment).texture;
   pmremGenerator.dispose();
 
+  roomEnvTexture = envTexture;
   scene.environment = envTexture;
   environmentIntensity = CONFIG.postFx.environment.intensity;
   // * Drive the scene-level IBL multiplier (see setEnvironmentIntensity). Without this,
@@ -314,9 +315,101 @@ export function setupSceneEnvironment(renderer, scene) {
   return {
     envTexture,
     dispose() {
+      if (roomEnvTexture === envTexture) roomEnvTexture = null;
       envTexture?.dispose?.();
     },
   };
+}
+
+// === ARENA-CAPTURED IBL ===
+// RoomEnvironment is a neutral grey studio. In a neon arena that makes every glossy
+// surface (carts, booths, props) reflect a room that is not there. Arenas listed in
+// CONFIG.postFx.arenaEnvironment instead get a PMREM rendered from inside the arena
+// itself after its shaders compile, so reflections carry the arena's own neon, haze and
+// silhouettes. Arenas that author their own environment (Sundial) are left alone.
+
+/** @type {THREE.Texture | null} Startup RoomEnvironment PMREM (the fallback probe). */
+let roomEnvTexture = null;
+/** @type {THREE.WebGLRenderTarget | null} Current arena capture, owned by this module. */
+let arenaEnvTarget = null;
+const _arenaProbePosition = new THREE.Vector3();
+
+/**
+ * @param {THREE.Scene} scene
+ * @returns {boolean} whether scene.environment is the room probe or our capture
+ */
+function sceneUsesModuleEnvironment(scene) {
+  const env = scene.environment;
+  return env === roomEnvTexture || (arenaEnvTarget !== null && env === arenaEnvTarget.texture);
+}
+
+/**
+ * Restores the RoomEnvironment probe and frees the arena capture. Call right after a
+ * level is disposed, before the next level saves `scene.environment` for its own restore.
+ *
+ * @param {THREE.Scene} scene
+ */
+export function releaseArenaEnvironment(scene) {
+  if (!scene || !roomEnvTexture) return;
+  if (sceneUsesModuleEnvironment(scene)) {
+    scene.environment = roomEnvTexture;
+    scene.environmentIntensity = environmentIntensity;
+  }
+  // * A level that swapped in its own environment has already saved ours for its restore;
+  // * only free the capture once nothing can point back at it.
+  if (arenaEnvTarget && scene.environment !== arenaEnvTarget.texture) {
+    arenaEnvTarget.dispose();
+    arenaEnvTarget = null;
+  }
+}
+
+/**
+ * Renders the loaded arena into a PMREM from a probe above its centre and makes it the
+ * scene environment. Run after the arena's programs have compiled: the capture renders
+ * into a render target, so it shares the composer's program cache keys and links nothing.
+ *
+ * @param {THREE.WebGLRenderer} renderer
+ * @param {THREE.Scene} scene
+ * @param {string | null | undefined} levelId
+ * @returns {boolean} true when a capture was applied
+ */
+export function captureArenaEnvironment(renderer, scene, levelId) {
+  if (!renderer || !scene || !roomEnvTexture) return false;
+  if (!sceneUsesModuleEnvironment(scene)) return false;
+  const cfg = levelId ? CONFIG.postFx.arenaEnvironment?.[levelId] : undefined;
+  const { ablate } = getDebugParams();
+  const wanted = Boolean(cfg)
+    && getQualityKnobs().arenaEnvironment
+    && !ablate.has("arenaenv")
+    && !ablate.has("all");
+
+  // * The capture itself is lit by the neutral probe, so repeat captures are identical.
+  scene.environment = roomEnvTexture;
+  scene.environmentIntensity = environmentIntensity;
+  if (arenaEnvTarget) {
+    arenaEnvTarget.dispose();
+    arenaEnvTarget = null;
+  }
+  if (!wanted || !cfg) return false;
+
+  const generator = new THREE.PMREMGenerator(renderer);
+  const prevTarget = renderer.getRenderTarget();
+  try {
+    _arenaProbePosition.set(0, cfg.probeHeight, 0);
+    arenaEnvTarget = mark("warm.arenaEnv", () =>
+      generator.fromScene(scene, 0, 0.1, cfg.far, { position: _arenaProbePosition }),
+    );
+  } catch (err) {
+    console.warn("[CartRave] arena environment capture failed:", err);
+    arenaEnvTarget = null;
+  } finally {
+    generator.dispose();
+    renderer.setRenderTarget(prevTarget);
+  }
+  if (!arenaEnvTarget) return false;
+  scene.environment = arenaEnvTarget.texture;
+  scene.environmentIntensity = cfg.intensity;
+  return true;
 }
 
 // === SCENE FOG (FogExp2) ===
@@ -612,6 +705,16 @@ const ArcadeFxShader = {
         // * Very soft center desat lift so the frame holds its breath without hiding carts.
         color.rgb = mix(color.rgb, color.rgb * vec3(1.05, 0.92, 0.95), uSuddenDeath * 0.08 * (1.0 - edgeGlow));
       }
+
+      // * Triangular-PDF dither at ±1 LSB of an 8-bit canvas. The dark arenas are mostly
+      // * slow gradients (fog, bloom halos, sunset sky) that band into visible steps at
+      // * 8 bits; noise at this amplitude breaks the steps without reading as grain.
+      // * Static per pixel so a frozen harness frame stays deterministic. Gated off below
+      // * one LSB so true black stays true black (art-direction Rule 3).
+      float d0 = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+      float d1 = fract(sin(dot(gl_FragCoord.xy, vec2(39.3468, 11.1353))) * 24634.6345);
+      float ditherGate = step(1.0 / 255.0, max(color.r, max(color.g, color.b)));
+      color.rgb += (d0 - d1) / 255.0 * ditherGate;
 
       gl_FragColor = color;
     }
@@ -1005,6 +1108,75 @@ function createCamera() {
   return camera;
 }
 
+/** DPR at which the drawing buffer is dense enough that screen-space AA stops paying. */
+const AA_DENSE_PIXEL_RATIO = 1.75;
+
+/**
+ * Picks the composer antialiasing path for a tier at a given drawing-buffer ratio.
+ * MSAA wins over FXAA when the tier allows it; both switch off once pixels are dense.
+ *
+ * @param {import("./utils/qualityTiers.js").QualityKnobs} knobs
+ * @param {number} pixelRatio Effective renderer pixel ratio.
+ * @returns {{ msaaSamples: number, fxaa: boolean }}
+ */
+export function resolveComposerAntialias(knobs, pixelRatio) {
+  if (!(pixelRatio < AA_DENSE_PIXEL_RATIO)) return { msaaSamples: 0, fxaa: false };
+  const { ablate } = getDebugParams();
+  const msaaAblated = ablate.has("msaa") || ablate.has("aa") || ablate.has("all");
+  const msaaSamples = msaaAblated ? 0 : Math.max(0, Math.floor(knobs.msaaSamples ?? 0));
+  return { msaaSamples, fxaa: msaaSamples === 0 && knobs.fxaa };
+}
+
+/**
+ * Sets hardware multisampling on both composer ping-pong targets. Disposing a target
+ * frees its GL storage; three re-allocates it at the new sample count on next bind.
+ *
+ * @param {EffectComposer | null | undefined} composer
+ * @param {number} samples
+ */
+function applyComposerMsaa(composer, samples) {
+  if (!composer) return;
+  for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
+    if (!rt || rt.samples === samples) continue;
+    rt.samples = samples;
+    rt.dispose();
+  }
+}
+
+/**
+ * Raises every scene texture to at least the tier's anisotropy floor. Builders keep
+ * their own higher values. Run at level load, before the warm-up render uploads maps.
+ *
+ * @param {THREE.WebGLRenderer} renderer
+ * @param {THREE.Scene} scene
+ * @param {import("./utils/qualityTiers.js").QualityKnobs} [knobs]
+ */
+export function applySceneTextureAnisotropy(renderer, scene, knobs = getQualityKnobs()) {
+  if (!renderer || !scene || !(knobs.anisotropy > 0)) return;
+  const target = Math.min(knobs.anisotropy, renderer.capabilities.getMaxAnisotropy());
+  if (!(target > 1)) return;
+  /** @type {Set<THREE.Texture>} */
+  const seen = new Set();
+  scene.traverse((obj) => {
+    const mesh = /** @type {THREE.Mesh} */ (obj);
+    if (!mesh.isMesh || !mesh.material) return;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const mat of materials) {
+      for (const value of Object.values(mat)) {
+        const tex = /** @type {THREE.Texture | null} */ (value);
+        if (!tex || !tex.isTexture || seen.has(tex)) continue;
+        seen.add(tex);
+        // * Only mipmapped 2D maps benefit; render-target and cube textures are skipped.
+        if (/** @type {any} */ (tex).isRenderTargetTexture || /** @type {any} */ (tex).isCubeTexture) continue;
+        if (tex.minFilter !== THREE.LinearMipmapLinearFilter) continue;
+        if (tex.anisotropy >= target) continue;
+        tex.anisotropy = target;
+        tex.needsUpdate = true;
+      }
+    }
+  });
+}
+
 /**
  * Applies a quality tier's composer/renderer knobs for runtime quality changes
  * without rebuilding the physics world. The user's Post-FX toggle still gates
@@ -1040,11 +1212,12 @@ export function applyComposerQualityTier(bloomPass, arcadePass, fxaaPass, render
       composer.setPixelRatio(pixelRatio);
       composer.setSize(window.innerWidth, window.innerHeight);
     }
-    // * FXAA at high DPR is a full-screen pass for almost no AA gain (pixels already dense).
-    // * Keep it on Medium (DPR≤1.25) and low-DPR High; skip when the cap lands ≥1.75.
+    // * Screen-space AA at high DPR is a full-screen cost for almost no gain (pixels already
+    // * dense). High tiers use MSAA below that density; Medium keeps FXAA.
+    const aa = resolveComposerAntialias(knobs, pixelRatio);
+    applyComposerMsaa(composer, aa.msaaSamples);
     if (fxaaPass) {
-      const wantFxaa = knobs.fxaa && pixelRatio < 1.75;
-      fxaaPass.enabled = wantFxaa;
+      fxaaPass.enabled = aa.fxaa;
       const w = window.innerWidth;
       const h = window.innerHeight;
       fxaaPass.material.uniforms.resolution.value.set(
@@ -1246,8 +1419,10 @@ export function createComposer(renderer, scene, camera) {
     1 / (window.innerWidth * pixelRatio),
     1 / (window.innerHeight * pixelRatio),
   );
-  // * Same rule as applyComposerQualityTier: FXAA is wasted when pixels are already dense.
-  fxaaPass.enabled = getQualityKnobs().fxaa && pixelRatio < 1.75;
+  // * Same rule as applyComposerQualityTier: MSAA on High tiers, FXAA otherwise, neither when dense.
+  const aa = resolveComposerAntialias(getQualityKnobs(), pixelRatio);
+  applyComposerMsaa(composer, aa.msaaSamples);
+  fxaaPass.enabled = aa.fxaa;
   composer.addPass(fxaaPass);
 
   return { composer, bloomPass, arcadePass, fxaaPass, outputPass };
@@ -1317,7 +1492,9 @@ export function updateViewport(renderer, camera, composer, arcadePass, fxaaPass,
     const dbg = getDebugParams();
     const fxaaAblated =
       dbg.postmin || dbg.ablate.has("fxaa") || dbg.ablate.has("aa") || dbg.ablate.has("all");
-    if (!fxaaAblated) fxaaPass.enabled = getQualityKnobs().fxaa && pixelRatio < 1.75;
+    const aa = resolveComposerAntialias(getQualityKnobs(), pixelRatio);
+    applyComposerMsaa(composer, aa.msaaSamples);
+    if (!fxaaAblated) fxaaPass.enabled = aa.fxaa;
     fxaaPass.material.uniforms.resolution.value.set(
       1 / (w * pixelRatio),
       1 / (h * pixelRatio),

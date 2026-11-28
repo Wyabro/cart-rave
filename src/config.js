@@ -407,7 +407,9 @@ export const CONFIG = {
   },
 
   net: {
-    interpBufferMs: 75, // ms — remote cart interpolation delay (non-host)
+    // * NET-LAG-1 Wave 2: 50 ms = 2 full 40 Hz snapshot intervals before extrapolationCapMs
+    // * kicks in (was 75 ms / 3 intervals, adding 0.5m+ unnecessary rival visual lag).
+    interpBufferMs: 50, // ms — remote cart interpolation delay (non-host)
     hostSendHz: 40, // Hz — host transform broadcast rate
     // * (Client input has no Hz knob — sends ride the 60Hz fixed-step input sample.)
     keepaliveIntervalMs: 5000, // ms — WebSocket keepalive interval
@@ -417,13 +419,14 @@ export const CONFIG = {
     // * NET-MIG-3: max hold while awaiting first post-epoch host snapshot (WebRTC re-handshake).
     hostMigrationFreezeMaxMs: 2000,
     clockResyncIntervalMs: 30000, // ms — periodic 3-sample median re-sync (arrests slow clock drift)
-    // * Host-side delay before applying remote DataChannel inputs. Smooths packet
-    // * jitter so remote carts don't stutter when arrival cadence is uneven.
+    // * Host-side delay before applying remote DataChannel inputs. Smooths sub-tick
+    // * packet jitter without adding multi-frame input lag (NET-LAG-1 Wave 2: 40→16 ms,
+    // * ~1 physics tick at 60 Hz, paired with 1-frame-per-step paced draining).
     // * ackSeq in host snapshots advances only when a frame is *applied* after this
     // * delay (not on wire receive) so client prediction does not prune unapplied inputs.
-    inputJitterBufferMs: 40,
+    inputJitterBufferMs: 16,
     // * Host apply-silence before a remote's last input is treated as released
-    // * (REMOTE-INPUT-STALE-1). 300 ms leaves ~260 ms after the 40 ms jitter delay.
+    // * (REMOTE-INPUT-STALE-1). 300 ms leaves ~284 ms after the 16 ms jitter delay.
     // * A live ~60 Hz peer never trips this; a hidden or dead sender does.
     remoteInputStaleMs: 300,
     // * Max queued remote input frames per peer (drop oldest when exceeded).
@@ -572,6 +575,16 @@ export const CONFIG = {
     environment: {
       intensity: 0.6, // unitless — global IBL multiplier (scene.environmentIntensity)
       materialEnvMapIntensity: 0.49, // unitless — base reflectivity for owned-envMap materials only
+    },
+    // * Arena-captured IBL (captureArenaEnvironment in scene.js) — replaces the neutral
+    // * RoomEnvironment on arenas listed here with a PMREM rendered from inside the arena.
+    // * Sundial is absent on purpose: it authors its own sunset environment. Storerooms is
+    // * absent because its fluorescent fill IS the neutral probe — a capture of its dark
+    // * ceiling cut the aisle luminance by more than half.
+    // * probeHeight: metres above the arena centre · far: capture far plane (m) ·
+    // * intensity: scene.environmentIntensity while the capture is live.
+    arenaEnvironment: {
+      classicRecord: { probeHeight: 2.5, far: 400, intensity: 1.0 },
     },
 
     // * UnrealBloomPass tuning — see applyBloomSettings() in scene.js.

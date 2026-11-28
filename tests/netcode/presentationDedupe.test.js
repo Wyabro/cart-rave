@@ -52,4 +52,18 @@ describe("markPresentationEid", () => {
     expect(seen.has("a")).toBe(false);
     expect(seen.has("c")).toBe(true);
   });
+
+  it("enforces hard maxSize cap by evicting oldest entries even within ttlMs", () => {
+    const seen = new Map();
+    for (let i = 0; i < 70; i += 1) {
+      expect(markPresentationEid(seen, `e${i}`, 1000 + i, { maxSize: 64, ttlMs: 5000 })).toBe(false);
+      expect(seen.size).toBeLessThanOrEqual(64);
+    }
+    expect(seen.size).toBe(64);
+    // * Oldest 6 entries (e0..e5) evicted; newest 64 remain deduped.
+    expect(seen.has("e0")).toBe(false);
+    expect(seen.has("e5")).toBe(false);
+    expect(seen.has("e6")).toBe(true);
+    expect(markPresentationEid(seen, "e69", 1080, { maxSize: 64, ttlMs: 5000 })).toBe(true);
+  });
 });

@@ -4,6 +4,9 @@
 import * as THREE from "three";
 import {
   applyComposerQualityTier,
+  applySceneTextureAnisotropy,
+  captureArenaEnvironment,
+  releaseArenaEnvironment,
   setupSceneEnvironment,
   refreshSceneEnvironmentMaterials,
   setSceneFog,
@@ -151,6 +154,7 @@ export function createLevelOrchestration(deps) {
     });
     // * URL ablation wins over tier/user Post-FX re-enables (visual QA).
     applyPostFxAblation({ bloomPass, arcadePass, fxaaPass, outputPass });
+    applySceneTextureAnisotropy(renderer, scene, knobs);
 
     // * Arena visuals: reflective floor is a full second scene render — high tier only.
     if (typeof setReflectorVisible === "function") {
@@ -511,6 +515,9 @@ export function createLevelOrchestration(deps) {
           });
         }
         await compileSceneAsync();
+        // * After compile: the probe renders into a render target, so it reuses the
+        // * programs just linked. Recaptured per warm-up so play entry sees its juice.
+        captureArenaEnvironment(renderer, scene, getCurrentLevelId());
       } finally {
         renderer.setRenderTarget(prevTarget);
         scratchRT.dispose();
@@ -651,6 +658,7 @@ export function createLevelOrchestration(deps) {
     const lap = (name) => { if (perfOn) { const t = pnow(); perfPhase[name] = +(t - pMark).toFixed(1); pMark = t; } };
 
     if (typeof disposeLevel === "function") disposeLevel();
+    releaseArenaEnvironment(scene);
     lap("dispose");
     // * Let the menu UI / attract hold paint once after dispose so the main thread
     // * is not one continuous multi-hundred-ms block through loadLevel.

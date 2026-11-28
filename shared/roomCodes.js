@@ -106,16 +106,18 @@ const ROOM_CODE_PATTERN = /^[A-Za-z0-9]{2,16}$/;
  * name directly and never pass through the URL funnel. See `isContinuousModeRoom`.)
  *
  * Shard 1 is `quickplay`, never `quickplay1`, so one room can never have two names.
- * `quickplay1` is *accepted* here rather than special-cased — it is unreachable in practice,
- * since `isReservedRoomName` already refuses the whole `quickplay*` family from the typed-code
- * field and `nextQuickplayShard` never emits it.
+ * Only `"quickplay"` and `"quickplay2"`..`"quickplay<MAX_QUICKPLAY_SHARDS>"` are accepted.
  *
  * @param {unknown} room
  * @returns {room is string} Type predicate so callers (e.g. `nextQuickplayShard`) narrow.
  */
 export function isQuickplayRoom(room) {
   if (typeof room !== "string") return false;
-  return room === "quickplay" || /^quickplay[0-9]+$/.test(room);
+  if (room === "quickplay") return true;
+  const match = /^quickplay([1-9][0-9]*)$/.exec(room);
+  if (!match) return false;
+  const index = Number(match[1]);
+  return index >= 2 && index <= MAX_QUICKPLAY_SHARDS;
 }
 
 /**

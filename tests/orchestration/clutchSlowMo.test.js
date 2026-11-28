@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("../../src/entities.js", () => ({
   resetCartTransientState: () => {},
+  captureCartsPhysicsPrevPoses: () => {},
 }));
 vi.mock("../../src/levels/levelManager.js", () => ({
   getCurrentLevelId: () => "classicRecord",
@@ -34,11 +35,18 @@ vi.mock("../../src/scoring/koReactors.js", () => ({
 import {
   updateGameFlow,
   deferSuddenDeathWin,
+  clearClutchSlowMoLatch,
   isClutchSlowMoArmed,
   consumeClutchSlowMoDue,
   resetClutchSlowMoForTest,
   resetSuddenDeathStalemateForTest,
 } from "../../src/gameFlow.js";
+import {
+  applySlowMoToDt,
+  createGameLoopState,
+  runGameLoop,
+  runPhysicsStep,
+} from "../../src/gameLoop.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
@@ -178,6 +186,27 @@ describe("deferSuddenDeathWin latch", () => {
     expect(consumeClutchSlowMoDue(99999, 2000)).toBe(null);
     expect(isClutchSlowMoArmed(2000)).toBe(false);
   });
+
+  it("overwrites a stale latch from an earlier round instead of bricking future Sudden Deaths", () => {
+    // Round 1 arms a latch and restarts without consuming it.
+    expect(deferSuddenDeathWin(1, 5000, 1000)).toBe(true);
+    expect(isClutchSlowMoArmed(1000)).toBe(true);
+
+    // Round 2 (startedAtMs=2000) must overwrite the stale round-1 latch.
+    expect(deferSuddenDeathWin(2, 7000, 2000)).toBe(true);
+    expect(isClutchSlowMoArmed(1000)).toBe(false);
+    expect(isClutchSlowMoArmed(2000)).toBe(true);
+    expect(consumeClutchSlowMoDue(8199, 2000)).toBe(null);
+    expect(consumeClutchSlowMoDue(8200, 2000)).toBe(2);
+  });
+
+  it("clearClutchSlowMoLatch drops an armed latch immediately", () => {
+    expect(deferSuddenDeathWin(1, 5000, 1000)).toBe(true);
+    expect(isClutchSlowMoArmed(1000)).toBe(true);
+    clearClutchSlowMoLatch();
+    expect(isClutchSlowMoArmed(1000)).toBe(false);
+    expect(consumeClutchSlowMoDue(99999, 1000)).toBe(null);
+  });
 });
 
 describe("updateGameFlow clutch window", () => {
@@ -221,6 +250,120 @@ describe("updateGameFlow clutch window", () => {
     runFrame(deps, { roundNowMs: 99999, now: 100000 });
     expect(deps.setSlowMoActive).not.toHaveBeenCalled();
     expect(deps.endRound).not.toHaveBeenCalled();
+  });
+
+  it("suppresses stalemate cap and fall loop while the 1.2s clutch slow-mo window is open", () => {
+    const { carts, deps } = makeWorld();
+    // Arm SD stalemate clock at roundNowMs = 1000, then advance past 45s cap (46000).
+    runFrame(deps, { roundNowMs: 1000, now: 5000 });
+    expect(deferSuddenDeathWin(0, 46000, 1000)).toBe(true);
+
+    // Put a cart below fall threshold during the 1.2s window.
+    carts[1].body._pos.y = -20;
+
+    runFrame(deps, { roundNowMs: 46500, now: 9500 });
+    // Stalemate cap must NOT call endRound() with no scorer; fall loop must NOT run.
+    expect(deps.endRound).not.toHaveBeenCalled();
+    expect(deps.onSpill).not.toHaveBeenCalled();
+    expect(deps.onCartOutOfPlay).not.toHaveBeenCalled();
+    expect(deps.triggerCartShatter).not.toHaveBeenCalled();
+    expect(deps.addScore).not.toHaveBeenCalled();
+
+    // At due (46000 + 1200 = 47200), the deferred scorer ends the round cleanly.
+    runFrame(deps, { roundNowMs: 47200, now: 10200 });
+    expect(deps.endRound).toHaveBeenCalledTimes(1);
+    expect(deps.endRound).toHaveBeenCalledWith(0);
+  });
+});
+
+describe("CLUTCH-SLOMO-1 Rapier accumulator slowdown (runGameLoop + runPhysicsStep)", () => {
+  it("scales loopState.accumulator by SLOW_MO_TIME_SCALE so Rapier steps at 0.25x cadence", () => {
+    let scheduledCb = null;
+    const origRaf = globalThis.requestAnimationFrame;
+    const origCancelRaf = globalThis.cancelAnimationFrame;
+    const origDoc = globalThis.document;
+    globalThis.document = /** @type {any} */ ({
+      hidden: false,
+      addEventListener: () => {},
+    });
+    globalThis.requestAnimationFrame = (cb) => {
+      scheduledCb = cb;
+      return 1;
+    };
+    globalThis.cancelAnimationFrame = () => {
+      scheduledCb = null;
+    };
+
+    try {
+      const loopState = createGameLoopState();
+      loopState.lastT = 1000;
+      let slowMoActive = false;
+      const slowMoStartMs = 1000;
+      const slowMoDeps = {
+        isHost: () => true,
+        isSlowMoActive: () => slowMoActive,
+        getSlowMoStartMs: () => slowMoStartMs,
+        setSlowMoActive: (v) => { slowMoActive = v; },
+        SLOW_MO_TIME_SCALE: 0.25,
+        SLOW_MO_DURATION_MS: 3500,
+      };
+      const runFixedPhysicsStep = vi.fn();
+      const physicsDeps = {
+        CONFIG: { fixedTimeStep: 1 / 60, maxSubsteps: 4 },
+        world: {},
+        eventQueue: {},
+        getAllCartsRef: () => [],
+        getAllCarts: () => [],
+        getLocalCart: () => null,
+        getNetSlots: () => [],
+        getLocalSlotIndex: () => 0,
+        isHost: () => true,
+        shouldUseClientPrediction: () => false,
+        getRoundState: () => ({ phase: "running" }),
+        getSkipNextPhysicsStep: () => false,
+        setSkipNextPhysicsStep: () => {},
+        getRemoteInputsByConnId: () => new Map(),
+        getHostMigrationFreezeUntilMs: () => 0,
+        updateRemoteCartNetTargets: () => {},
+        syncRemoteCartBodiesForPrediction: () => {},
+        sampleAuthoritativeCartState: () => null,
+        getSimulationCallbacks: () => ({}),
+        runFixedPhysicsStep,
+        netcode: {},
+      };
+      const stepResults = [];
+
+      runGameLoop(loopState, {
+        shouldSkipTiming: () => false,
+        scaleDt: (rawDt) => applySlowMoToDt(slowMoDeps, rawDt),
+        onFrame: (ctx) => {
+          stepResults.push(runPhysicsStep(ctx.loopState, physicsDeps, { now: ctx.now, dt: ctx.dt }));
+        },
+      });
+
+      // Normal speed: 4 frames of 17ms = 4 Rapier substeps.
+      const frameMs = 17;
+      for (let i = 1; i <= 4; i += 1) {
+        scheduledCb(1000 + i * frameMs);
+      }
+      expect(runFixedPhysicsStep).toHaveBeenCalledTimes(4);
+
+      // Activate clutch slow-mo (0.25x): 4 frames of 1/60s accumulate 1/60s total -> 1 substep.
+      runFixedPhysicsStep.mockClear();
+      loopState.accumulator = 0;
+      slowMoActive = true;
+      stepResults.length = 0;
+
+      for (let i = 5; i <= 8; i += 1) {
+        scheduledCb(1000 + i * frameMs);
+      }
+      expect(stepResults.map((r) => r.substeps)).toEqual([0, 0, 0, 1]);
+      expect(runFixedPhysicsStep).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.requestAnimationFrame = origRaf;
+      globalThis.cancelAnimationFrame = origCancelRaf;
+      globalThis.document = origDoc;
+    }
   });
 });
 

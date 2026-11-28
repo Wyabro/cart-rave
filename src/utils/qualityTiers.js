@@ -26,6 +26,12 @@ import { getQualityTier } from "./qualityMode.js";
  * @property {number} renderScale Sub-native drawing-buffer scale (multiplies the capped DPR; 1 = native).
  * @property {boolean} postFx Bloom + arcade/VHS passes allowed (user Post-FX toggle still wins).
  * @property {boolean} fxaa FXAA pass enabled (ignored when pixelRatio is already ≥1.75 — AA from pixels).
+ * @property {number} msaaSamples Hardware MSAA samples on the composer render targets (0 = off).
+ *   Wins over FXAA when active; same DPR ≥1.75 skip rule. See resolveComposerAntialias (scene.js).
+ * @property {number} anisotropy Minimum texture anisotropy forced on scene maps at level load
+ *   (0 = leave each builder's own value). Clamped to the GPU max.
+ * @property {boolean} arenaEnvironment Capture the loaded arena as the scene IBL probe
+ *   (six small scene renders per level load). Off ⇒ neutral RoomEnvironment.
  * @property {boolean} composerBypass Skip EffectComposer entirely and render direct (all passes off).
  * @property {boolean} reflector Classic mirror-floor Reflector (full second scene render).
  * @property {number} crowdCount Classic crowd instance budget (Infinity = full capacity).
@@ -59,6 +65,9 @@ export const QUALITY_KNOBS = {
     renderScale: 0.75,
     postFx: false,
     fxaa: false,
+    msaaSamples: 0,
+    anisotropy: 0,
+    arenaEnvironment: false,
     composerBypass: true,
     reflector: false,
     // * Enough silhouettes for the bowl to read; full 5k is pure vertex burn on potato GPUs.
@@ -83,6 +92,9 @@ export const QUALITY_KNOBS = {
     renderScale: 1,
     postFx: true,
     fxaa: true,
+    msaaSamples: 0,
+    anisotropy: 0,
+    arenaEnvironment: true,
     composerBypass: false,
     reflector: false,
     // * Full personality without seating every last row — still dense from the floor.
@@ -104,6 +116,11 @@ export const QUALITY_KNOBS = {
     postFx: true,
     // * Applied only when DPR < 1.75 — see applyComposerQualityTier (FXAA at DPR 2 is wasted).
     fxaa: true,
+    // * Thin neon (record rings, deck hazard lines, basket wire) crawls under FXAA; true
+    // * multisampling resolves it. Same DPR < 1.75 gate as FXAA.
+    msaaSamples: 4,
+    anisotropy: 8,
+    arenaEnvironment: true,
     composerBypass: false,
     reflector: true,
     crowdCount: Infinity,
@@ -126,6 +143,9 @@ export const QUALITY_KNOBS = {
     renderScale: 1,
     postFx: true,
     fxaa: true,
+    msaaSamples: 4,
+    anisotropy: 8,
+    arenaEnvironment: true,
     composerBypass: false,
     reflector: false,
     crowdCount: Infinity,

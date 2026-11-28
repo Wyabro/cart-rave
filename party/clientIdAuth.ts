@@ -30,15 +30,29 @@ export class ClientIdTokenRegistry {
   /**
    * Judge a join's clientId claim. `mint` supplies the secret (injected so tests
    * are deterministic); production passes crypto.randomUUID.
+   * `isActive` protects currently-connected players' tokens from FIFO eviction.
    */
-  claim(clientId: string, presentedToken: unknown, mint: () => string): ClientIdClaimVerdict {
+  claim(
+    clientId: string,
+    presentedToken: unknown,
+    mint: () => string,
+    isActive?: (clientId: string) => boolean,
+  ): ClientIdClaimVerdict {
     const stored = this.#tokens.get(clientId);
     if (stored === undefined) {
-      const token = mint();
       if (this.#tokens.size >= MAX_TRACKED_CLIENT_IDS) {
-        const oldest = this.#tokens.keys().next();
-        if (!oldest.done) this.#tokens.delete(oldest.value);
+        let evicted = false;
+        for (const existingId of this.#tokens.keys()) {
+          if (isActive?.(existingId)) continue;
+          this.#tokens.delete(existingId);
+          evicted = true;
+          break;
+        }
+        if (!evicted) {
+          return { action: "unverified" };
+        }
       }
+      const token = mint();
       this.#tokens.set(clientId, token);
       return { action: "mint", token };
     }

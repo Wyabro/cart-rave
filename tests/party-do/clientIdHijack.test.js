@@ -9,6 +9,7 @@
 // replace their own ghost.
 
 import { describe, expect, it } from "vitest";
+import { MAX_TRACKED_CLIENT_IDS } from "../../party/clientIdAuth.ts";
 import { openPartyClient } from "./wsClient.js";
 
 const ROOM = `hijack-${Math.random().toString(16).slice(2)}`;
@@ -128,6 +129,71 @@ describe("CLIENT-ID-AUTH-1 clientId claim hijack", () => {
     const minted = second.messages.some((m) => m.type === "session_token");
     expect(minted).toBe(false);
     second.close();
+  });
+
+  it("128-join eviction attack cannot evict a live connected victim's token", async () => {
+    const room = `hijack-fifo-${Math.random().toString(16).slice(2)}`;
+    const victimCid = freshCid();
+    const victim = await openPartyClient(room, { ip: "10.10.0.1" });
+    await victim.awaitType("hello");
+    victim.sendJson({ type: "join", name: "VICTIM", clientId: victimCid });
+    await victim.awaitType("session_token");
+    victim.sendJson({ type: "color_pick", color: "pink" });
+    const victimYou = (await victim.awaitType("hello")).youConnId;
+    await victim.awaitMessage(
+      (m) =>
+        m.type === "slots" &&
+        Array.isArray(m.slots) &&
+        m.slots.some((s) => s && s.kind === "human" && s.connId === victimYou),
+    );
+
+    // Flood MAX_TRACKED_CLIENT_IDS + 4 distinct clientIds across fresh connections
+    // (closing each after mint so the per-IP cap isn't saturated).
+    for (let i = 0; i < MAX_TRACKED_CLIENT_IDS + 4; i += 1) {
+      const filler = await openPartyClient(room, { ip: `10.11.${Math.floor(i / 250)}.${(i % 250) + 1}` });
+      await filler.awaitType("hello");
+      filler.sendJson({ type: "join", name: `F${i}`, clientId: `filler-${i}-${Math.random().toString(16).slice(2)}` });
+      await filler.awaitType("session_token");
+      filler.close();
+      await filler.awaitClose();
+    }
+
+    // Attacker now tries to claim victimCid without a token: must STILL be unverified!
+    const attacker = await openPartyClient(room, { ip: "10.10.0.2" });
+    await attacker.awaitType("hello");
+    attacker.sendJson({ type: "join", name: "HIJACKER", clientId: victimCid });
+
+    await expectStillOpen(victim, "victim after 128+ join flood");
+    expect(attacker.messages.some((m) => m.type === "session_token")).toBe(false);
+
+    victim.close();
+    attacker.close();
+  }, 30_000);
+
+  it("ignores clientId cycling spam on an already-joined connection", async () => {
+    const room = `hijack-cycle-${Math.random().toString(16).slice(2)}`;
+    const cid1 = freshCid();
+    const cid2 = freshCid();
+    const spammer = await openPartyClient(room, { ip: "10.10.1.1" });
+    await spammer.awaitType("hello");
+
+    spammer.sendJson({ type: "join", name: "SPAM", clientId: cid1 });
+    await spammer.awaitType("session_token");
+
+    // Attempt to cycle to a second clientId on the same socket.
+    spammer.sendJson({ type: "join", name: "SPAM", clientId: cid2 });
+    await new Promise((r) => setTimeout(r, 80));
+    expect(spammer.messages.filter((m) => m.type === "session_token")).toHaveLength(1);
+
+    // cid2 must remain unclaimed because the cycling join was ignored.
+    const legitimate = await openPartyClient(room, { ip: "10.10.1.2" });
+    await legitimate.awaitType("hello");
+    legitimate.sendJson({ type: "join", name: "LEGIT", clientId: cid2 });
+    const mint2 = await legitimate.awaitType("session_token");
+    expect(typeof mint2.sessionToken).toBe("string");
+
+    spammer.close();
+    legitimate.close();
   });
 });
 

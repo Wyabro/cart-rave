@@ -119,16 +119,50 @@ describe("DEEPSEC-1 room latch + tHost bounds", () => {
     expect(detectGameMode()).toBe("quickplay");
   });
 
-  it("rejects 1e300 tHost and resets the clock on migration", () => {
+  it("accepts >60s initial clock skew, rejects outliers after lock, and resets on migration", () => {
     expect(hooks.isPlausibleTHostForTest(1e300)).toBe(false);
+    expect(hooks.isPlausibleTHostForTest(1e15)).toBe(false);
     expect(hooks.isPlausibleTHostForTest(1_000)).toBe(false);
     const now = getRoundClockNowMs();
     expect(hooks.isPlausibleTHostForTest(now + 8_000)).toBe(true);
+    // * Before the first sample (samples === 0), >60s skew is plausible so clocks lock.
+    expect(hooks.isPlausibleTHostForTest(now + 120_000)).toBe(true);
+    // * Once established, >60s jumps relative to hostClock.offsetMs are rejected as outliers.
+    hooks.updateServerClockOffset(now, now);
+    expect(hooks.isPlausibleTHostForTest(now + 8_000)).toBe(true);
     expect(hooks.isPlausibleTHostForTest(now + 120_000)).toBe(false);
+    expect(hooks.getHostClockOffset()).toBe(0);
+
+    hooks.resetNetState();
     hooks.updateServerClockOffset(5_000, 6_000);
     expect(hooks.getHostClockOffset()).not.toBe(0);
     hooks.applyHostMigration({ hostId: "b" });
     expect(hooks.getHostClockOffset()).toBe(0);
+  });
+
+  it("locks hostClock across >60s host-client clock skew instead of pinning samples at 0", () => {
+    hooks.resetNetState();
+    hooks.setHostStateForTest({ isHost: false, youConnId: "c1", netSlots: [] });
+    GameState.resetRoundToLobby();
+    GameState.setRoundCountdownStartedAtMs(1000);
+
+    const skewedTHost = getRoundClockNowMs() + 180_000; // +3 min skew (e.g. OS sleep)
+    const carts = [{ p: [1, 0, 0], q: [0, 0, 0, 1], lv: [0, 0, 0], av: [0, 0, 0] }];
+    hooks.dispatchP2P(encodeHostStateSnapshot({ seq: 1, tHost: skewedTHost, carts }), null);
+
+    expect(hooks.getHostClockSamplesForTest()).toBe(1);
+    expect(hooks.getHostClockOffset()).toBeLessThan(-170_000);
+    // * Countdown stamps are no longer blocked by samples === 0.
+    hooks.applyIncomingCountdownStartedAtMs(skewedTHost + 500, false);
+    expect(GameState.getRoundState().countdownStartedAtMs).toBe(skewedTHost + 500);
+
+    // * Next steady snapshot advances samples, while a wild outlier (>60s jump) is rejected.
+    hooks.dispatchP2P(encodeHostStateSnapshot({ seq: 2, tHost: skewedTHost + 25, carts }), null);
+    expect(hooks.getHostClockSamplesForTest()).toBe(2);
+    const offsetAfter2 = hooks.getHostClockOffset();
+    hooks.dispatchP2P(encodeHostStateSnapshot({ seq: 3, tHost: skewedTHost + 500_000, carts }), null);
+    expect(hooks.getHostClockSamplesForTest()).toBe(2);
+    expect(hooks.getHostClockOffset()).toBe(offsetAfter2);
   });
 
   it("samples host clock from an epoch-scale snapshot tHost (THOST-CEILING-1)", () => {
@@ -496,6 +530,34 @@ describe("applyHostMigration (client authority handoff)", () => {
     expect(hit.impactSpeed).toBeCloseTo(12.5, 5);
     // * Re-anchored to local now: age ≈ 400ms.
     expect(Math.abs((performance.timeOrigin + performance.now()) - hit.timestamp - 400)).toBeLessThan(50);
+    // * Consumed on migration — cache must not survive for a later demote+promote.
+    expect(hooks.getLastAttributionCache()).toBeNull();
+  });
+
+  it("clears stale attribution cache across rematch spawn before host migration", () => {
+    hooks.setHostStateForTest({
+      youConnId: "me",
+      netSlots: [
+        { kind: "human", connId: "me", name: "ME" },
+        { kind: "human", connId: "oldHost", name: "OLD" },
+      ],
+    });
+    hooks.setHostIdForTest("oldHost");
+    GameState.replaceLastHitBy(new Map());
+
+    const attr = { h: [[1, 0, 1, 12.5, 0, 300]], s: [0, 0, 0, 0], c: [] };
+    hooks.dispatchP2P(
+      encodeHostStateSnapshot({ seq: 5, tHost: getRoundClockNowMs(), carts: snap(0, 0, 0), attr }),
+      "oldHost",
+    );
+    expect(hooks.getLastAttributionCache()).toEqual(attr);
+
+    // * Rematch spawn resets poses & clears prior-round attribution.
+    hooks.applyHostSpawnSnapshot({ seq: 6, tHost: getRoundClockNowMs() + 25, carts: snap(1, 0, 0) });
+    expect(hooks.getLastAttributionCache()).toBeNull();
+
+    hooks.applyHostMigration({ hostId: "me" });
+    expect(GameState.getLastHitBy().size).toBe(0);
   });
 });
 

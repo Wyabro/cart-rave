@@ -849,9 +849,8 @@ function createNightShiftRoofDressing(root, plan, materials) {
     wet,
     diagnostics,
     applyQualityTier(knobs) {
-      const visible = knobs.skyExtras !== false;
-      solid.visible = visible;
-      wet.visible = visible;
+      solid.visible = true;
+      wet.visible = knobs.skyExtras !== false;
     },
     dispose() {
       root.remove(solid, wet);
@@ -1015,6 +1014,122 @@ function buildNeonSignSpecs(plan) {
     (building.detail === "core" ? core : extended).push(spec);
   }
   return { core, extended };
+}
+
+/**
+ * Visual-only party extras: string lights, cables, and thin emissive rim strips.
+ * No Rapier. Hanging lights may clip; solid props with colliders live in rooftop.js.
+ *
+ * @param {THREE.Group} root
+ */
+export function createNightShiftPartyDressing(root) {
+  const bulbParts = [];
+  const cableParts = [];
+  const stripParts = [];
+  const identity = new THREE.Quaternion();
+
+  const addBulb = (x, y, z) => {
+    bulbParts.push(placeGeometry(
+      new THREE.SphereGeometry(0.26, 8, 6),
+      new THREE.Vector3(x, y, z),
+    ));
+  };
+  const addCable = (start, end, radius = 0.045) => {
+    cableParts.push(createBeamGeometry(start, end, radius, 5));
+  };
+  const addStrip = (width, height, depth, x, y, z) => {
+    stripParts.push(placeGeometry(
+      new THREE.BoxGeometry(width, height, depth),
+      new THREE.Vector3(x, y, z),
+      identity,
+    ));
+  };
+  const lightAlong = (a, b, count) => {
+    addCable(a, b, 0.05);
+    for (let step = 0; step <= count; step += 1) {
+      const t = step / count;
+      addBulb(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+    }
+  };
+
+  const stages = [{ x: -23 }, { x: 23 }];
+  const half = 5.7;
+  const lightY = 4.5;
+  for (const stage of stages) {
+    const corners = [
+      new THREE.Vector3(stage.x - half, lightY, -half),
+      new THREE.Vector3(stage.x + half, lightY, -half),
+      new THREE.Vector3(stage.x + half, lightY, half),
+      new THREE.Vector3(stage.x - half, lightY, half),
+    ];
+    for (let side = 0; side < 4; side += 1) {
+      lightAlong(corners[side], corners[(side + 1) % 4], 6);
+    }
+    const inward = Math.sign(stage.x) * -1;
+    addStrip(0.28, 0.045, 12.2, stage.x + inward * 6.1, 0.028, 0);
+    addStrip(6.4, 0.045, 0.28, stage.x + inward * 3.05, 0.028, 6.15);
+    addStrip(6.4, 0.045, 0.28, stage.x + inward * 3.05, 0.028, -6.15);
+
+    const drop = new THREE.Vector3(stage.x + inward * -2.4, 1.2, 7.15);
+    const floor = new THREE.Vector3(drop.x, 0.06, 7.15);
+    const gutter = new THREE.Vector3(stage.x + inward * 8.5, 0.06, 4.8);
+    addCable(drop, floor, 0.055);
+    addCable(floor, gutter, 0.055);
+  }
+
+  const spanA = new THREE.Vector3(-17.3, 6.9, 5.7);
+  const spanB = new THREE.Vector3(17.3, 6.9, 5.7);
+  addCable(spanA, spanB, 0.05);
+  for (let step = 0; step <= 12; step += 1) {
+    const t = step / 12;
+    addBulb(
+      spanA.x + (spanB.x - spanA.x) * t,
+      6.9 - Math.sin(t * Math.PI) * 0.7,
+      5.7,
+    );
+  }
+
+  const bulbGeometry = mergeOwnedGeometries(bulbParts);
+  const cableGeometry = mergeOwnedGeometries(cableParts);
+  const stripGeometry = mergeOwnedGeometries(stripParts);
+  const bulbMaterial = new THREE.MeshBasicMaterial({
+    color: 0xfff1c4,
+    fog: true,
+    toneMapped: false,
+  });
+  const cableMaterial = new THREE.MeshBasicMaterial({ color: 0x141414, fog: true });
+  const stripMaterial = new THREE.MeshBasicMaterial({
+    color: 0xfff4d0,
+    fog: true,
+    toneMapped: false,
+  });
+  const bulbs = new THREE.Mesh(bulbGeometry, bulbMaterial);
+  bulbs.name = "night-shift-party-bulbs";
+  const cables = new THREE.Mesh(cableGeometry, cableMaterial);
+  cables.name = "night-shift-party-cables";
+  const strips = new THREE.Mesh(stripGeometry, stripMaterial);
+  strips.name = "night-shift-party-strips";
+  for (const mesh of [bulbs, cables, strips]) {
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.frustumCulled = true;
+    root.add(mesh);
+  }
+
+  return {
+    bulbs,
+    cables,
+    strips,
+    dispose() {
+      root.remove(bulbs, cables, strips);
+      bulbGeometry.dispose();
+      cableGeometry.dispose();
+      stripGeometry.dispose();
+      bulbMaterial.dispose();
+      cableMaterial.dispose();
+      stripMaterial.dispose();
+    },
+  };
 }
 
 /**

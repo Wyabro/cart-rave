@@ -50,6 +50,10 @@ export function markPresentationEid(seen, eid, nowMs, opts = {}) {
     for (const [k, t] of seen) {
       if (nowMs - t > ttlMs) seen.delete(k);
     }
+    for (const k of seen.keys()) {
+      if (seen.size <= maxSize) break;
+      seen.delete(k);
+    }
   }
   return false;
 }

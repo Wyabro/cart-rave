@@ -27,6 +27,9 @@ shots/
 # Diagnostic bug-capture bundles (JSON + screenshots from the harness rigs)
 .diag-captures/
 
+# Dream-loop working files (target stills, captures). Do not commit.
+.dream-loop/
+
 # Grok's local browser-automation scratch (not part of the toolchain)
 tools/browser/
 

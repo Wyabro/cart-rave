@@ -329,13 +329,19 @@ export class CartRaveServer extends Server {
 
   /**
    * CONN-SOURCETRUTH-1: the platform's live connection ids, raw from
-   * getConnections() with no override. Single implementation of "which sockets
-   * does the platform currently consider live" — every game-state path
-   * (reconcile, ready checks, countdown arm/cancel) funnels through here.
+   * getConnections() plus any open socket still tracked in this.#connections.
+   * After a ?_pk= collision, partyserver's InMemoryConnectionManager.accept()
+   * overwrites its internal map with the spoof and deletes it on 4030 close,
+   * dropping the live victim from getConnections(). Including open #connections
+   * prevents victim eviction while #reapSilentConnections still reaps silent
+   * or half-open sockets.
    */
   #liveConnIdSet(): Set<string> {
     const ids = new Set<string>();
     for (const c of this.getConnections()) ids.add(c.id);
+    for (const [id, conn] of this.#connections) {
+      if (this.#isSocketOpen(conn)) ids.add(id);
+    }
     return ids;
   }
 
@@ -561,6 +567,7 @@ export class CartRaveServer extends Server {
     const senderIsLiveHuman = this.#slots?.some(
       (slot) => slot.kind === "human" && slot.connId === connId && live.has(connId),
     );
+    if (!senderIsLiveHuman) return;
     if (now - this.#lastMidRoundHostMigrationAtMs < HOST_MIGRATION_COOLDOWN_MS) {
       return;
     }
@@ -708,16 +715,17 @@ export class CartRaveServer extends Server {
     slot.sunglassesStyle = null;
   }
 
-  #getAvailableColors(): string[] {
+  #getAvailableColors(excludeConnId?: string): string[] {
     const humanColors = new Set(
       this.#slots
-        ?.filter((s) => s.kind === "human")
+        ?.filter((s) => s.kind === "human" && s.connId !== excludeConnId)
         .map((s) => s.color) ?? []
     );
     return PALETTE.filter((c) => !humanColors.has(c));
   }
 
   #freshRoundLobby(): RoundState {
+    this.#awayHostIds.clear();
     return {
       phase: "lobby",
       winnerSlotIndex: null,
@@ -1180,16 +1188,6 @@ export class CartRaveServer extends Server {
 
     this.#ensureInitialized();
 
-    // --- Phase Reset: If room was completely empty of humans, nuke the state ---
-    const existingHumans = (this.#slots ?? []).filter(s => s.kind === "human");
-    if (existingHumans.length === 0) {
-      this.#round = this.#freshRoundLobby();
-      this.#carts = []; // Nuke the stale physical positions
-      this.#countdownArmed = false;
-      this.#clearCountdownTimer();
-      this.#clearRematchGrace();
-    }
-
     this.#pendingPickers.add(conn.id);
     this.#pendingPickerAtMs.set(conn.id, this.#serverNowMs());
 
@@ -1204,12 +1202,25 @@ export class CartRaveServer extends Server {
     this.#reapSilentConnections();
 
     // Reconcile: any slot marked "human" whose connId is not in the platform's live
-    // connection list is orphaned. Use #liveConnIdSet (platform truth) rather than
-    // #connections because WebSocket close events are not guaranteed to fire (tab
-    // crash, incognito close, network drop) and #connections can hold zombies.
+    // connection list is orphaned. Use #liveConnIdSet rather than #connections alone
+    // because WebSocket close events are not guaranteed to fire (tab crash,
+    // incognito close, network drop) and #connections can hold zombies.
     const liveConnIds = this.#liveConnIdSet();
     liveConnIds.add(conn.id);
     this.#reconcileOrphanSlots(liveConnIds);
+
+    // --- Phase Reset: If room was completely empty of humans (after reaping/reconciling
+    // silent or orphaned seats), nuke the stale match state ---
+    const existingHumans = (this.#slots ?? []).filter(s => s.kind === "human");
+    if (existingHumans.length === 0) {
+      this.#round = this.#freshRoundLobby();
+      this.#carts = []; // Nuke the stale physical positions
+      this.#countdownArmed = false;
+      this.#rematchAwaitPlayReady = false;
+      this.#awayHostIds.clear();
+      this.#clearCountdownTimer();
+      this.#clearRematchGrace();
+    }
 
     // * Platform-dead conns were already pruned pre-cap (#prunePlatformDeadTracking).
     // * Repair #hostId before we advertise it via hello. The newly joined conn
@@ -1355,6 +1366,11 @@ export class CartRaveServer extends Server {
         // * CLIENT-ID-AUTH-1: reset to "" when the session-token claim fails, so the
         // * exorcism block below never runs for an unverified identity.
         let clientId = typeof data?.clientId === "string" ? data.clientId.trim() : "";
+        // * Reject/ignore clientId cycling spam from an already-bound connection.
+        const boundClientId = this.#connClientId.get(connection.id);
+        if (boundClientId && clientId && clientId !== boundClientId) {
+          return;
+        }
         // * NH-HIT lever 3: host capability score for lobby rebalance.
         this.#setHostScoreFromPayload(connection.id, data);
         if (name) {
@@ -1372,8 +1388,12 @@ export class CartRaveServer extends Server {
           // * an unrelated identity: no exorcism, no binding — the victim's socket
           // * and slot are untouched.
           const presentedToken = typeof data?.sessionToken === "string" ? data.sessionToken : "";
-          const verdict = this.#clientIdTokens.claim(clientId, presentedToken, () =>
-            crypto.randomUUID()
+          const activeClientIds = new Set(this.#connClientId.values());
+          const verdict = this.#clientIdTokens.claim(
+            clientId,
+            presentedToken,
+            () => crypto.randomUUID(),
+            (id) => activeClientIds.has(id),
           );
           if (verdict.action === "mint") {
             this.#sendJson(connection, {
@@ -1502,7 +1522,7 @@ export class CartRaveServer extends Server {
         if (!PALETTE.includes(color as (typeof PALETTE)[number])) {
           color = slot.color;
         }
-        const available = this.#getAvailableColors();
+        const available = this.#getAvailableColors(connection.id);
         if (!available.includes(color)) {
           color = available[0] ?? color;
         }
@@ -1528,12 +1548,16 @@ export class CartRaveServer extends Server {
 
         if (assignedFromPending) {
           this.#cancelCountdownIfNeeded();
-          // * NET-MIG-2 residual: join-time ghost exorcism (sole human crashed and
-          // * reconnected with the same clientId) can null the host while the joiner
-          // * is still a pending picker — no human slot yet, so #pickNextHostId()
-          // * returned null, and #ensureLiveHost early-returns on null forever after.
-          // * The first human to actually seat repairs the room here.
-          if (this.#hostId === null) {
+          // * NET-MIG-2 residual & pending-picker host hold: if #hostId is null or
+          // * still held by an unseated pending picker, promote the newly seated human
+          // * so seated players are never stranded under a pending picker host.
+          const hostIsSeatedHuman = Boolean(
+            this.#hostId
+            && this.#slots?.some(
+              (s) => s.kind === "human" && s.connId === this.#hostId,
+            ),
+          );
+          if (!hostIsSeatedHuman) {
             this.#hostId = connection.id;
             this.#lastSeq = -1;
             this.#broadcastJson({
@@ -1601,6 +1625,7 @@ export class CartRaveServer extends Server {
       }
 
       if (type === MSG.readyToggle) {
+        if (this.#isContinuousMode()) return;
         const slot = this.#slots?.find((s) => s.connId === connection.id);
         if (!slot || slot.kind !== "human") return;
 
@@ -1640,6 +1665,7 @@ export class CartRaveServer extends Server {
         this.#clearCountdownTimer();
         this.#clearRematchGrace();
         this.#round = this.#freshRoundLobby();
+        this.#awayHostIds.clear();
         this.#countdownArmed = false;
         this.#carts = [];
         // * Host-initiated rematch: auto-ready all humans so the next countdown can start.
@@ -1668,6 +1694,10 @@ export class CartRaveServer extends Server {
       }
 
       if (type === MSG.requestTurnCredentials) {
+        const isJoinedOrSeated =
+          this.#connClientId.has(connection.id)
+          || Boolean(this.#slots?.some((s) => s.kind === "human" && s.connId === connection.id));
+        if (!isJoinedOrSeated) return;
         const env = this.env;
         if (!env?.CF_ACCOUNT_ID || !env?.CF_CALLS_KEY_ID || !env?.CF_API_TOKEN) {
           console.error('[cart-rave] Missing Cloudflare credentials in environment bindings.');
@@ -1765,15 +1795,6 @@ export class CartRaveServer extends Server {
       if (type === MSG.hostRound) {
         // Security: host-only; server validates transitions and podium results.
         if (!this.#isHostConnection(connection)) return;
-        const levelId = typeof data?.levelId === "string" ? data.levelId.trim() : typeof data?.round?.levelId === "string" ? data.round.levelId.trim() : "";
-        if (levelId && isAllowedHostLevelId(levelId, this.name)) {
-          this.#currentLevelId = levelId;
-        }
-        // * Top-level beside levelId — not inside round / roundValidation.
-        const aiRaw = typeof data?.aiDifficulty === "string" ? data.aiDifficulty.trim().toLowerCase() : "";
-        if (aiRaw === "easy" || aiRaw === "medium" || aiRaw === "hard") {
-          this.#currentAiDifficulty = aiRaw;
-        }
         const validated = this.#validateHostRound(data?.round, this.#serverNowMs());
         if (!validated) {
           // * Host already applied phase locally (optimistic podium/SD). Echo the
@@ -1789,8 +1810,18 @@ export class CartRaveServer extends Server {
           });
           return;
         }
+        const levelId = typeof data?.levelId === "string" ? data.levelId.trim() : typeof data?.round?.levelId === "string" ? data.round.levelId.trim() : "";
+        if (levelId && isAllowedHostLevelId(levelId, this.name)) {
+          this.#currentLevelId = levelId;
+        }
+        // * Top-level beside levelId — not inside round / roundValidation.
+        const aiRaw = typeof data?.aiDifficulty === "string" ? data.aiDifficulty.trim().toLowerCase() : "";
+        if (aiRaw === "easy" || aiRaw === "medium" || aiRaw === "hard") {
+          this.#currentAiDifficulty = aiRaw;
+        }
         this.#round = validated;
         if (validated.phase === "countdown") this.#countdownArmed = false;
+        if (validated.phase === "lobby") this.#awayHostIds.clear();
         this.#broadcastRound();
         return;
       }

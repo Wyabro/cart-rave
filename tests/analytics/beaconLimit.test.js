@@ -16,13 +16,13 @@ describe("advanceBeaconLimit", () => {
   it("starts a fresh window at count 1 when the bucket is missing", () => {
     const r = advanceBeaconLimit(undefined, 1000);
     expect(r.allowed).toBe(true);
-    expect(r.nextBucket).toEqual({ count: 1, windowStart: 1000 });
+    expect(r.nextBucket).toEqual({ count: 1, windowStart: 1000, lastSeen: 1000 });
   });
 
   it("increments within the same window without moving windowStart", () => {
     const r1 = advanceBeaconLimit(undefined, 1000);
     const r2 = advanceBeaconLimit(r1.nextBucket, 1000 + 250);
-    expect(r2.nextBucket).toEqual({ count: 2, windowStart: 1000 });
+    expect(r2.nextBucket).toEqual({ count: 2, windowStart: 1000, lastSeen: 1250 });
     expect(r2.allowed).toBe(true);
   });
 
@@ -48,7 +48,11 @@ describe("advanceBeaconLimit", () => {
     const bucket = { count: BEACON_MAX_PER_WINDOW + 9, windowStart: 0 };
     const r = advanceBeaconLimit(bucket, BEACON_WINDOW_MS);
     expect(r.allowed).toBe(true);
-    expect(r.nextBucket).toEqual({ count: 1, windowStart: BEACON_WINDOW_MS });
+    expect(r.nextBucket).toEqual({
+      count: 1,
+      windowStart: BEACON_WINDOW_MS,
+      lastSeen: BEACON_WINDOW_MS,
+    });
   });
 });
 
@@ -86,6 +90,21 @@ describe("pruneBeaconBuckets", () => {
     pruneBeaconBuckets(map, now, 1, 60_000);
     expect([...map.keys()]).toEqual(["flooder"]);
     expect(map.get("flooder").count).toBe(999);
+  });
+
+  it("keeps an active flooding IP even when its windowStart is oldest", () => {
+    const map = new Map();
+    // Flooder starts earliest (oldest windowStart = 1000), then keeps hitting until 2000.
+    expect(checkBeaconLimit(map, "flooder", 1000, 2, 60_000, 10)).toBe(true);
+    expect(checkBeaconLimit(map, "flooder", 1001, 2, 60_000, 10)).toBe(true);
+    expect(checkBeaconLimit(map, "flooder", 1002, 2, 60_000, 10)).toBe(false);
+    // Other IPs arrive between 1100 and 1105.
+    checkBeaconLimit(map, "other-a", 1100, 2, 60_000, 10);
+    checkBeaconLimit(map, "other-b", 1101, 2, 60_000, 10);
+    // Flooder continues hitting at 2000 and stays denied.
+    expect(checkBeaconLimit(map, "flooder", 2000, 2, 60_000, 2)).toBe(false);
+    expect(map.has("flooder")).toBe(true);
+    expect(checkBeaconLimit(map, "flooder", 2001, 2, 60_000, 2)).toBe(false);
   });
 
   it("counts every removal it makes", () => {
@@ -143,7 +162,7 @@ describe("checkBeaconLimit", () => {
     const map = new Map();
     checkBeaconLimit(map, "1.2.3.4", 1000, 3, 60_000);
     checkBeaconLimit(map, "1.2.3.4", 1200, 3, 60_000);
-    expect(map.get("1.2.3.4")).toEqual({ count: 2, windowStart: 1000 });
+    expect(map.get("1.2.3.4")).toEqual({ count: 2, windowStart: 1000, lastSeen: 1200 });
   });
 
   it("keeps the map bounded once it passes maxEntries", () => {

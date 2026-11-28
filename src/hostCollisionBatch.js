@@ -29,11 +29,12 @@ function collisionPairKey(slotA, slotB) {
  * @returns {void}
  */
 export function queueHostCollisionEvent(event) {
+  if (!event || typeof event !== "object") return;
   const { slotA, slotB } = event;
-  if (typeof slotA !== "number" || typeof slotB !== "number") return;
+  if (!Number.isFinite(slotA) || !Number.isFinite(slotB)) return;
 
   const key = collisionPairKey(slotA, slotB);
-  const intensity = typeof event.intensity === "number" ? event.intensity : 0;
+  const intensity = Number.isFinite(event.intensity) ? event.intensity : 0;
   const existing = pendingByPair.get(key);
   if (existing && intensity <= (existing.intensity ?? 0)) return;
 
@@ -42,9 +43,9 @@ export function queueHostCollisionEvent(event) {
     slotA,
     slotB,
     intensity,
-    rammerSlot: typeof event.rammerSlot === "number" ? event.rammerSlot : undefined,
+    rammerSlot: Number.isFinite(event.rammerSlot) ? event.rammerSlot : undefined,
     isBoosting: Boolean(event.isBoosting),
-    midpoint: mp && typeof mp.x === "number" && typeof mp.y === "number" && typeof mp.z === "number"
+    midpoint: mp && Number.isFinite(mp.x) && Number.isFinite(mp.y) && Number.isFinite(mp.z)
       ? { x: mp.x, y: mp.y, z: mp.z }
       : null,
   });
