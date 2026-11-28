@@ -10,11 +10,12 @@ import {
   sampleAuthoritativeCartState,
   getPendingInputs,
   getNetFlowStats,
+  noteReconcileError,
+  noteReconcileReplayDeferred,
   prunePendingInputs,
   getLatestSnap,
   applyCartState,
   applySnapshotToCartBody,
-  syncRemoteCartBodiesToSnapshot,
   registerGameCallbacks,
   resetClientPredictionState,
   clearHostRemoteInputs,
@@ -179,7 +180,7 @@ describe("rewind and replay input buffering", () => {
   it("measures local sample to host-applied acknowledgement age without a wire change", () => {
     hooks.resetNetFlowStatsForTest();
     hooks.pushPendingInputForTest(1, 900);
-    hooks.pushPendingInputForTest(2, 950);
+    hooks.pushPendingInputForTest(2, 950, { throttle: 1 });
     hooks.pushPendingInputForTest(3, 1000);
     const now = vi.spyOn(performance, "now").mockReturnValue(1100);
 
@@ -188,7 +189,13 @@ describe("rewind and replay input buffering", () => {
       samples: 1,
       lastMs: 150,
       avgMs: 150,
+      p95Ms: 150,
       maxMs: 150,
+      buckets: {
+        le33: 0, le50: 0, le75: 0, le100: 0,
+        le150: 1, le250: 0, le500: 0, gt500: 0,
+      },
+      active: expect.objectContaining({ samples: 1, p95Ms: 150 }),
       lastSeq: 2,
       missingSamples: 0,
     });
@@ -199,7 +206,13 @@ describe("rewind and replay input buffering", () => {
       samples: 2,
       lastMs: 200,
       avgMs: 175,
+      p95Ms: 200,
       maxMs: 200,
+      buckets: {
+        le33: 0, le50: 0, le75: 0, le100: 0,
+        le150: 1, le250: 1, le500: 0, gt500: 0,
+      },
+      active: expect.objectContaining({ samples: 1, p95Ms: 150 }),
       lastSeq: 3,
       missingSamples: 0,
     });
@@ -224,6 +237,101 @@ describe("rewind and replay input buffering", () => {
     });
   });
 
+  it("retains the captured 718 ms acknowledgement window", () => {
+    hooks.resetNetState();
+    hooks.resetNetFlowStatsForTest();
+    for (let seq = 1; seq <= 44; seq += 1) {
+      hooks.pushPendingInputForTest(seq, 1000 + ((seq - 1) * (1000 / 60)));
+    }
+    vi.spyOn(performance, "now").mockReturnValue(1718);
+
+    prunePendingInputs(1);
+
+    expect(getNetFlowStats().inputAck).toMatchObject({
+      samples: 1,
+      lastMs: 718,
+      missingSamples: 0,
+    });
+    expect(getNetFlowStats().predictionHistoryDrops).toBe(0);
+    expect(getPendingInputs()[0].seq).toBe(2);
+  });
+
+  it("keeps an active-input sample when one ack also covers a newer idle frame", () => {
+    hooks.resetNetFlowStatsForTest();
+    hooks.pushPendingInputForTest(1, 900, { throttle: 1 });
+    hooks.pushPendingInputForTest(2, 950);
+    vi.spyOn(performance, "now").mockReturnValue(1100);
+
+    prunePendingInputs(2);
+
+    expect(getNetFlowStats().inputAck).toMatchObject({
+      samples: 1,
+      lastMs: 150,
+      active: { samples: 1, lastMs: 200, p95Ms: 200 },
+      lastSeq: 2,
+    });
+  });
+
+  it("summarizes WebRTC RTT and selected candidate types", () => {
+    hooks.resetNetFlowStatsForTest();
+    hooks.recordTransportStatsForTest({
+      rttMs: 41.2,
+      localCandidateType: "srflx",
+      remoteCandidateType: "relay",
+      relay: true,
+    });
+    hooks.recordTransportStatsForTest({
+      rttMs: 62.6,
+      localCandidateType: "srflx",
+      remoteCandidateType: "relay",
+      relay: true,
+    });
+
+    expect(getNetFlowStats().transport).toMatchObject({
+      samples: 2,
+      lastMs: 63,
+      avgMs: 51.9,
+      p95Ms: 63,
+      maxMs: 63,
+      localCandidateType: "srflx",
+      remoteCandidateType: "relay",
+      relay: true,
+    });
+  });
+
+  it("reports replay budget pressure as deferred work rather than input loss", () => {
+    hooks.resetNetFlowStatsForTest();
+
+    noteReconcileReplayDeferred(2);
+    noteReconcileReplayDeferred(3);
+    noteReconcileReplayDeferred(0);
+
+    expect(getNetFlowStats()).toMatchObject({
+      reconcileReplayDrops: 0,
+      reconcileReplayTrimEvents: 0,
+      reconcileReplayDeferredSteps: 5,
+      reconcileReplayBudgetEvents: 2,
+      predictionHistoryDrops: 0,
+    });
+  });
+
+  it("keeps a bounded, resettable record of large reconcile corrections", () => {
+    hooks.resetNetFlowStatsForTest();
+    noteReconcileError(0.5, false, { snapSeq: 1 });
+    expect(getNetFlowStats().reconcileTrace).toEqual([]);
+
+    for (let snapSeq = 2; snapSeq <= 30; snapSeq += 1) {
+      noteReconcileError(6.5, true, { snapSeq, preToHostM: 7.2, replayedInputs: 4 });
+    }
+    const trace = getNetFlowStats().reconcileTrace;
+    expect(trace).toHaveLength(24);
+    expect(trace[0]).toMatchObject({ snapSeq: 7, preToHostM: 7.2, replayedInputs: 4, correctionM: 6.5, teleported: true });
+    expect(trace.at(-1)).toMatchObject({ snapSeq: 30, correctionM: 6.5 });
+
+    hooks.resetNetFlowStatsForTest();
+    expect(getNetFlowStats().reconcileTrace).toEqual([]);
+  });
+
   it("does not count a clear-all sentinel as a host acknowledgement", () => {
     hooks.resetNetFlowStatsForTest();
     hooks.pushPendingInputForTest(1, 900);
@@ -234,7 +342,13 @@ describe("rewind and replay input buffering", () => {
       samples: 0,
       lastMs: null,
       avgMs: null,
+      p95Ms: null,
       maxMs: null,
+      buckets: {
+        le33: 0, le50: 0, le75: 0, le100: 0,
+        le150: 0, le250: 0, le500: 0, gt500: 0,
+      },
+      active: expect.objectContaining({ samples: 0, p95Ms: null }),
       lastSeq: null,
       missingSamples: 0,
     });
@@ -279,6 +393,7 @@ describe("rewind and replay input buffering", () => {
     // * Oldest frames dropped — remaining are the newest `max` seqs.
     expect(getPendingInputs()[0].seq).toBe(41);
     expect(getPendingInputs()[max - 1].seq).toBe(max + 40);
+    expect(getNetFlowStats().predictionHistoryDrops).toBe(40);
   });
 });
 
@@ -435,36 +550,34 @@ describe("host input jitter ackSeq (apply, not receive)", () => {
     expect(hooks.getHostLastProcessedInputSeq("peerA")).toBe(0);
   });
 
-  it("paces 1 ready frame per physics step when queue depth is healthy (<= 3)", async () => {
-    const delay = CONFIG.net.inputJitterBufferMs ?? 16;
+  it("advances ackSeq only for frames that leave the jitter buffer", async () => {
+    const delay = CONFIG.net.inputJitterBufferMs ?? 40;
     hooks.handleRemoteClientInput(
       { throttle: 0.5, steer: -0.2, nitro: false, hop: false },
       "peerB",
       11,
     );
     hooks.handleRemoteClientInput(
-      { throttle: 0, steer: 1, nitro: false, hop: false },
+      { throttle: 0, steer: 0, nitro: false, hop: false },
       "peerB",
       12,
     );
     expect(hooks.getHostLastProcessedInputSeq("peerB")).toBe(0);
 
     await new Promise((r) => setTimeout(r, delay + 20));
-    // * getRemoteInputsByConnId() drains once per host physics substep.
-    const step1 = getRemoteInputsByConnId().get("peerB");
-    expect(hooks.getRemoteInputQueueLength("peerB")).toBe(1);
-    expect(hooks.getHostLastProcessedInputSeq("peerB")).toBe(11);
-    expect(step1).toMatchObject({ throttle: 0.5, steer: -0.2 });
+    hooks.drainRemoteInputJitterBuffers();
 
-    const step2 = getRemoteInputsByConnId().get("peerB");
     expect(hooks.getRemoteInputQueueLength("peerB")).toBe(0);
     expect(hooks.getHostLastProcessedInputSeq("peerB")).toBe(12);
-    expect(step2).toMatchObject({ throttle: 0, steer: 1 });
+    expect(hooks.getHostInputTimingForTest("peerB")).toMatchObject({
+      queue: { samples: 2 },
+      active: { samples: 1 },
+    });
   });
 
-  it("burst-drains excess frames (> 3 queued) down to 2 and acks the highest applied seq", async () => {
-    const delay = CONFIG.net.inputJitterBufferMs ?? 16;
-    for (const seq of [3, 5, 8, 10, 12]) {
+  it("acks the highest applied seq when multiple frames drain in one pass", async () => {
+    const delay = CONFIG.net.inputJitterBufferMs ?? 40;
+    for (const seq of [3, 5, 8]) {
       hooks.handleRemoteClientInput(
         { throttle: 1, steer: 0, nitro: false, hop: false },
         "peerC",
@@ -474,51 +587,7 @@ describe("host input jitter ackSeq (apply, not receive)", () => {
     await new Promise((r) => setTimeout(r, delay + 20));
     hooks.drainRemoteInputJitterBuffers();
     expect(hooks.getHostLastProcessedInputSeq("peerC")).toBe(8);
-    expect(hooks.getRemoteInputQueueLength("peerC")).toBe(2);
-
-    hooks.drainRemoteInputJitterBuffers();
-    expect(hooks.getHostLastProcessedInputSeq("peerC")).toBe(10);
-    expect(hooks.getRemoteInputQueueLength("peerC")).toBe(1);
-
-    hooks.drainRemoteInputJitterBuffers();
-    expect(hooks.getHostLastProcessedInputSeq("peerC")).toBe(12);
     expect(hooks.getRemoteInputQueueLength("peerC")).toBe(0);
-  });
-
-  it("NET-LAG-1 Wave 2: syncRemoteCartBodiesToSnapshot aligns remote bodies only and finite-guards writes", () => {
-    const makeSpyCart = () => ({
-      body: {
-        setTranslation: vi.fn(),
-        setRotation: vi.fn(),
-        setLinvel: vi.fn(),
-        setAngvel: vi.fn(),
-      },
-    });
-    const localCart = makeSpyCart();
-    const remoteCart = makeSpyCart();
-    const badRemoteCart = makeSpyCart();
-    setRefs({ getAllCartsRef: () => [localCart, remoteCart, badRemoteCart] });
-    try {
-      syncRemoteCartBodiesToSnapshot(
-        [
-          { p: [1, 2, 3], q: [0, 0, 0, 1], lv: [4, 5, 6], av: [0, 1, 0] },
-          { p: [10, 1, -5], q: [0, 0.707, 0, 0.707], lv: [8, 0, -2], av: [0, 2, 0] },
-          { p: [Number.NaN, 0, 0], q: [0, 0, 0, Number.POSITIVE_INFINITY], lv: [1, 2, 3], av: [0, Number.NaN, 0] },
-        ],
-        0,
-      );
-      expect(localCart.body.setTranslation).not.toHaveBeenCalled();
-      expect(remoteCart.body.setTranslation).toHaveBeenCalledWith({ x: 10, y: 1, z: -5 }, true);
-      expect(remoteCart.body.setRotation).toHaveBeenCalledWith({ x: 0, y: 0.707, z: 0, w: 0.707 }, true);
-      expect(remoteCart.body.setLinvel).toHaveBeenCalledWith({ x: 8, y: 0, z: -2 }, true);
-      expect(remoteCart.body.setAngvel).toHaveBeenCalledWith({ x: 0, y: 2, z: 0 }, true);
-      expect(badRemoteCart.body.setTranslation).not.toHaveBeenCalled();
-      expect(badRemoteCart.body.setRotation).not.toHaveBeenCalled();
-      expect(badRemoteCart.body.setLinvel).toHaveBeenCalledWith({ x: 1, y: 2, z: 3 }, true);
-      expect(badRemoteCart.body.setAngvel).not.toHaveBeenCalled();
-    } finally {
-      setRefs({ getAllCartsRef: () => null });
-    }
   });
 
   it("INPUT-SEAT-1: drops npc / unknown / empty-seat peers before enqueue", () => {
@@ -553,6 +622,96 @@ describe("host input jitter ackSeq (apply, not receive)", () => {
       9,
     );
     expect(hooks.getRemoteInputQueueLength("alive")).toBe(1);
+  });
+});
+
+describe("NET-LAG-1 ordered remote input", () => {
+  let now;
+  let hop;
+  let boost;
+  beforeEach(() => {
+    now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    GameState.setRoundPhase("running");
+    hooks.setHostStateForTest({
+      isHost: true, youConnId: "host",
+      netSlots: [{ slotId: 0, kind: "human", connId: "peer" }],
+    });
+    hop = vi.fn();
+    boost = vi.fn();
+    setRefs({ triggerHopRef: hop, triggerRamBoostRef: boost, getAllCartsRef: () => [{}] });
+  });
+  afterEach(() => setRefs({ triggerHopRef: null, triggerRamBoostRef: null, getAllCartsRef: () => null }));
+  function send(seq, extra = {}) {
+    hooks.handleRemoteClientInput({ throttle: 1, steer: 0.5, ...extra }, "peer", seq);
+  }
+  function drain() {
+    now += (CONFIG.net.inputJitterBufferMs ?? 40) + 1;
+    hooks.drainRemoteInputJitterBuffers();
+  }
+
+  it("applies reordered frames in sequence order without losing the earlier hop", () => {
+    send(20);
+    send(19, { throttle: -1, steer: -1, hop: true });
+    drain();
+    expect(hop).toHaveBeenCalledTimes(1);
+    expect(getRemoteInputsByConnId().get("peer")).toMatchObject({ throttle: 1, steer: 0.5 });
+    expect(hooks.getHostLastProcessedInputSeq("peer")).toBe(20);
+  });
+
+  it("rejects late and duplicate inputs after acknowledgement, including action edges", () => {
+    send(20);
+    drain();
+    const appliedAt = getRemoteInputsByConnId().get("peer").lastAppliedMs;
+    send(19, { throttle: -1, nitro: true, hop: true });
+    send(20, { throttle: -1, nitro: true, hop: true });
+    drain();
+    expect(getRemoteInputsByConnId().get("peer")).toMatchObject({ throttle: 1, nitro: false, lastAppliedMs: appliedAt });
+    expect(hop).not.toHaveBeenCalled();
+    expect(boost).not.toHaveBeenCalled();
+    expect(hooks.getHostLastProcessedInputSeq("peer")).toBe(20);
+  });
+
+  it("deduplicates queued hops before they are applied", () => {
+    send(20, { hop: true });
+    send(20, { hop: true });
+    drain();
+    expect(hop).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the reordered earlier frame to reach the jitter delay", () => {
+    send(20);
+    now += 10;
+    send(19, { throttle: -1, hop: true });
+    now += (CONFIG.net.inputJitterBufferMs ?? 40) - 5;
+    hooks.drainRemoteInputJitterBuffers();
+    expect(hooks.getHostLastProcessedInputSeq("peer")).toBe(0);
+    drain();
+    expect(hop).toHaveBeenCalledTimes(1);
+    expect(getRemoteInputsByConnId().get("peer").throttle).toBe(1);
+  });
+
+  it("accepts a new sequence after a connection reset", () => {
+    send(20);
+    drain();
+    disconnectPartySession();
+    hooks.setHostStateForTest({
+      isHost: true, youConnId: "host",
+      netSlots: [{ slotId: 0, kind: "human", connId: "peer" }],
+    });
+    send(1, { throttle: -1 });
+    drain();
+    expect(hooks.getHostLastProcessedInputSeq("peer")).toBe(1);
+    expect(getRemoteInputsByConnId().get("peer").throttle).toBe(-1);
+  });
+
+  it.each([undefined, NaN, Infinity, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])("rejects invalid sequence %s", (seq) => {
+    send(seq, { hop: true, nitro: true });
+    drain();
+    expect(hooks.getRemoteInputQueueLength("peer")).toBe(0);
+    expect(hooks.getHostLastProcessedInputSeq("peer")).toBe(0);
+    expect(hop).not.toHaveBeenCalled();
+    expect(boost).not.toHaveBeenCalled();
   });
 });
 
@@ -1443,6 +1602,39 @@ describe("applySnapshotToCartBody local boost whoosh (BOOST-SFX-NONHOST-1)", () 
     cart.ramBoostActiveUntilMs = 0;
     return cart;
   }
+
+  it("ends the host-confirmed physics boost when the host sends false", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const cart = chargingCart();
+    applySnapshotToCartBody(cart, boostSnap());
+    clock.mockReturnValue(3600);
+    applySnapshotToCartBody(cart, boostSnap());
+    expect(cart.ramBoostActiveUntilMs).toBe(3880);
+    clock.mockReturnValue(3630);
+    applySnapshotToCartBody(cart, boostSnap({ b: false }));
+    expect(cart.ramBoostActiveUntilMs).toBe(0);
+    expect(cart._localHostBoostLatched).toBe(false);
+  });
+
+  it("does not cancel a new predicted boost before host confirmation", () => {
+    const cart = chargingCart();
+    cart.isChargingBoost = false;
+    cart.ramBoostActiveUntilMs = 5000;
+    applySnapshotToCartBody(cart, boostSnap({ b: false }));
+    expect(cart.ramBoostActiveUntilMs).toBe(5000);
+  });
+
+  it("preserves a newer local burst if the previous host boost ends late", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const cart = chargingCart();
+    applySnapshotToCartBody(cart, boostSnap());
+    // A new local burst starts after the previous window, before its end packet arrives.
+    clock.mockReturnValue(4000);
+    cart.ramBoostActiveUntilMs = 6550;
+    applySnapshotToCartBody(cart, boostSnap({ b: false }));
+    expect(cart.ramBoostActiveUntilMs).toBe(6550);
+    expect(cart._localHostBoostLatched).toBe(false);
+  });
 
   it("plays whoosh once when a rising-edge snap.b converts a live charge", () => {
     const onRemoteBoostStart = vi.fn();

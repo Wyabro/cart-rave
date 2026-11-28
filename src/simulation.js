@@ -1402,6 +1402,8 @@ function fireRamContactPresentation(rammer, victim, rp, vp, fxIntensity, isRamme
 }
 
 export function applyRammingImpulse(rammer, victim, rammerState, victimState, callbacks, isHost, nowMs) {
+  // Replaying inputs cannot establish a new authoritative ram contact.
+  if (callbacks?.isReconcileReplay) return;
 
   // * Knockback + crit read the rammer's LIVE (post-collision) velocity, so forward-ram feel
   // * matches the pre-fix game. A near-stationary reverse shove reads ~0 here → no ram impulse
@@ -1439,15 +1441,20 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
 
       // Spread impulse
       const steps = CONFIG.ramming.spreadSteps;
-      if (!victim.pendingRam) {
-        victim.pendingRam = { impulse, remainingSteps: steps, totalSteps: steps };
-      } else {
-        const appliedFraction = 1 - (victim.pendingRam.remainingSteps / victim.pendingRam.totalSteps);
-        victim.pendingRam.impulse.x = (victim.pendingRam.impulse.x * (1 - appliedFraction)) + impulse.x;
-        victim.pendingRam.impulse.y = (victim.pendingRam.impulse.y * (1 - appliedFraction)) + impulse.y;
-        victim.pendingRam.impulse.z = (victim.pendingRam.impulse.z * (1 - appliedFraction)) + impulse.z;
-        victim.pendingRam.remainingSteps = Math.max(victim.pendingRam.remainingSteps, steps);
-        victim.pendingRam.totalSteps = Math.max(victim.pendingRam.totalSteps, steps);
+      // Remote bodies are delayed in live client prediction. Repeated contacts
+      // there must not invent knockback that the next host snapshot reverses.
+      // Keep immediate contact effects above; only the host applies the force.
+      if (isHost) {
+        if (!victim.pendingRam) {
+          victim.pendingRam = { impulse, remainingSteps: steps, totalSteps: steps };
+        } else {
+          const appliedFraction = 1 - (victim.pendingRam.remainingSteps / victim.pendingRam.totalSteps);
+          victim.pendingRam.impulse.x = (victim.pendingRam.impulse.x * (1 - appliedFraction)) + impulse.x;
+          victim.pendingRam.impulse.y = (victim.pendingRam.impulse.y * (1 - appliedFraction)) + impulse.y;
+          victim.pendingRam.impulse.z = (victim.pendingRam.impulse.z * (1 - appliedFraction)) + impulse.z;
+          victim.pendingRam.remainingSteps = Math.max(victim.pendingRam.remainingSteps, steps);
+          victim.pendingRam.totalSteps = Math.max(victim.pendingRam.totalSteps, steps);
+        }
       }
       victim.lastRamTimeMs = nowMs;
       rammer.lastRamTimeMs = nowMs;
@@ -3753,7 +3760,7 @@ function processCollisionEvents(world, eventQueue, allCarts, callbacks, isHost, 
         const rec = { a: c1, b: c2, lastRamAtMs: 0 };
         _activeCartContacts.set(cartPairKey(c1, c2), rec);
         const ram = resolveCartRamCollision(c1, c2);
-        if (ram) {
+        if (ram && !callbacks?.isReconcileReplay) {
           applyRammingImpulse(
             ram.rammer,
             ram.victim,
@@ -3880,7 +3887,7 @@ function processCollisionEvents(world, eventQueue, allCarts, callbacks, isHost, 
     }
     if (nowMs - rec.lastRamAtMs < RAM_SUSTAINED_REQUALIFY_MS) continue;
     const ram = resolveCartRamCollision(a, b);
-    if (ram) {
+    if (ram && !callbacks?.isReconcileReplay) {
       applyRammingImpulse(ram.rammer, ram.victim, ram.rammerState, ram.victimState, callbacks, isHost, nowMs);
       rec.lastRamAtMs = nowMs;
     } else if (nowMs - (rec.lastSoftTapAtMs || 0) >= SOFT_TAP_COOLDOWN_MS) {

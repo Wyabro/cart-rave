@@ -979,6 +979,7 @@ export function clearHostRemoteInputs() {
   remoteInputsByConnId.clear();
   remoteInputQueuesByConnId.clear();
   remoteNitroLatchedByConnId.clear();
+  hostInputTimingByConnId.clear();
 }
 
 /**
@@ -1002,6 +1003,88 @@ export function resetClientPredictionState() {
 // * (cap-16/24: dozens of gaps>100 while host sendGapsOver100 was 1–3). Gaps + silence
 // * now prefer host tHost domain so hold/skip-replay track host send, not client rAF.
 // * Host-side sendGap* counters remain the ground truth on the host F8.
+const LATENCY_BUCKET_CEILINGS_MS = [33, 50, 75, 100, 150, 250, 500];
+const LATENCY_QUANTILE_MAX_MS = 2000;
+
+function createLatencyAccumulator() {
+  return {
+    samples: 0,
+    sumMs: 0,
+    lastMs: 0,
+    maxMs: 0,
+    buckets: new Array(8).fill(0),
+    quantiles: new Uint32Array(LATENCY_QUANTILE_MAX_MS + 2),
+    quantileMinMs: LATENCY_QUANTILE_MAX_MS + 1,
+    quantileMaxMs: 0,
+  };
+}
+
+function resetLatencyAccumulator(acc) {
+  acc.samples = 0;
+  acc.sumMs = 0;
+  acc.lastMs = 0;
+  acc.maxMs = 0;
+  acc.buckets.fill(0);
+  acc.quantiles.fill(0);
+  acc.quantileMinMs = LATENCY_QUANTILE_MAX_MS + 1;
+  acc.quantileMaxMs = 0;
+}
+
+function recordLatency(acc, valueMs) {
+  const ms = Math.max(0, Number(valueMs) || 0);
+  acc.samples += 1;
+  acc.sumMs += ms;
+  acc.lastMs = ms;
+  if (ms > acc.maxMs) acc.maxMs = ms;
+  const bucket = LATENCY_BUCKET_CEILINGS_MS.findIndex((ceiling) => ms <= ceiling);
+  acc.buckets[bucket >= 0 ? bucket : LATENCY_BUCKET_CEILINGS_MS.length] += 1;
+  const quantileMs = Math.min(Math.round(ms), LATENCY_QUANTILE_MAX_MS + 1);
+  acc.quantiles[quantileMs] += 1;
+  acc.quantileMinMs = Math.min(acc.quantileMinMs, quantileMs);
+  acc.quantileMaxMs = Math.max(acc.quantileMaxMs, quantileMs);
+}
+
+function summarizeLatency(acc) {
+  let p95Ms = null;
+  if (acc.samples > 0) {
+    const rank = Math.ceil(acc.samples * 0.95);
+    let seen = 0;
+    for (let index = acc.quantileMinMs; index <= acc.quantileMaxMs; index += 1) {
+      seen += acc.quantiles[index];
+      if (seen >= rank) {
+        p95Ms = index <= LATENCY_QUANTILE_MAX_MS ? index : Math.round(acc.maxMs);
+        break;
+      }
+    }
+  }
+  return {
+    samples: acc.samples,
+    lastMs: acc.samples > 0 ? Math.round(acc.lastMs) : null,
+    avgMs: acc.samples > 0 ? Math.round((acc.sumMs / acc.samples) * 10) / 10 : null,
+    p95Ms,
+    maxMs: acc.samples > 0 ? Math.round(acc.maxMs) : null,
+    buckets: {
+      le33: acc.buckets[0], le50: acc.buckets[1], le75: acc.buckets[2],
+      le100: acc.buckets[3], le150: acc.buckets[4], le250: acc.buckets[5],
+      le500: acc.buckets[6], gt500: acc.buckets[7],
+    },
+  };
+}
+
+function isActiveInput(input) {
+  return Boolean(
+    Math.abs(Number(input?.throttle) || 0) > 0.01
+    || Math.abs(Number(input?.steer) || 0) > 0.01
+    || input?.nitro
+    || input?.hop,
+  );
+}
+
+const hostInputTimingByConnId = new Map();
+let transportStatsSampleStartedMs = -Infinity;
+let transportStatsSampleInFlight = false;
+let netFlowStatsGeneration = 0;
+
 const netFlowStats = {
   startedMs: 0,
   lastArriveMs: 0,
@@ -1014,21 +1097,28 @@ const netFlowStats = {
   reconcileErrLastM: 0,
   reconcileErrMaxM: 0,
   reconcileTeleports: 0,
-  // * NET-PERF-1: how many unacked inputs were dropped because reconcileReplayMaxSteps
-  // * capped the Rapier replay (run-7 Match A death spiral).
-  reconcileReplayDrops: 0,
-  reconcileReplayTrimEvents: 0,
+  // * F8-only correction samples. A bounded tail lets the next capture distinguish
+  // * pre-snapshot divergence from replay-created movement without per-frame logs.
+  reconcileTrace: [],
+  // * Reconcile CPU-budget pressure. Deferred steps remain in pendingInputs and can
+  // * enter a later replay window; these counters do not mean input loss.
+  reconcileReplayDeferredSteps: 0,
+  reconcileReplayBudgetEvents: 0,
+  // * True input-history loss when acknowledgement delay exceeds the bounded history.
+  predictionHistoryDrops: 0,
   // * How many reconciles skipped Rapier replay after a long snap gap (run-7 combat).
   reconcileReplaySkips: 0,
   // * NET-LAG-1 input-path proof: local sample → host-applied ack returned in a snapshot.
   // * No wire field is added: pendingInputs already retains the local sample timestamp,
   // * and ackSeq already means "host applied through this input sequence".
-  inputAckSamples: 0,
-  inputAckAgeSumMs: 0,
-  inputAckAgeLastMs: 0,
-  inputAckAgeMaxMs: 0,
+  inputAckLatency: createLatencyAccumulator(),
+  inputAckActiveLatency: createLatencyAccumulator(),
   inputAckLastSeq: 0,
   inputAckMissingSamples: 0,
+  transportRttLatency: createLatencyAccumulator(),
+  transportLocalCandidateType: null,
+  transportRemoteCandidateType: null,
+  transportRelay: null,
   lastGapEventMs: 0,
   // * Most recent inter-arrival gap (ms). Prefer tHost delta; wall fallback without tHost.
   // * gameLoop skips replay only when this exceeds prediction.skipReplayAfterSnapGapMs.
@@ -1054,6 +1144,7 @@ const netFlowStats = {
 };
 
 function resetNetFlowStats() {
+  netFlowStatsGeneration += 1;
   netFlowStats.startedMs = performance.now();
   netFlowStats.lastArriveMs = 0;
   netFlowStats.lastTHost = 0;
@@ -1064,15 +1155,22 @@ function resetNetFlowStats() {
   netFlowStats.reconcileErrLastM = 0;
   netFlowStats.reconcileErrMaxM = 0;
   netFlowStats.reconcileTeleports = 0;
-  netFlowStats.reconcileReplayDrops = 0;
-  netFlowStats.reconcileReplayTrimEvents = 0;
+  netFlowStats.reconcileTrace.length = 0;
+  netFlowStats.reconcileReplayDeferredSteps = 0;
+  netFlowStats.reconcileReplayBudgetEvents = 0;
+  netFlowStats.predictionHistoryDrops = 0;
   netFlowStats.reconcileReplaySkips = 0;
-  netFlowStats.inputAckSamples = 0;
-  netFlowStats.inputAckAgeSumMs = 0;
-  netFlowStats.inputAckAgeLastMs = 0;
-  netFlowStats.inputAckAgeMaxMs = 0;
+  resetLatencyAccumulator(netFlowStats.inputAckLatency);
+  resetLatencyAccumulator(netFlowStats.inputAckActiveLatency);
   netFlowStats.inputAckLastSeq = 0;
   netFlowStats.inputAckMissingSamples = 0;
+  resetLatencyAccumulator(netFlowStats.transportRttLatency);
+  netFlowStats.transportLocalCandidateType = null;
+  netFlowStats.transportRemoteCandidateType = null;
+  netFlowStats.transportRelay = null;
+  transportStatsSampleStartedMs = -Infinity;
+  transportStatsSampleInFlight = false;
+  hostInputTimingByConnId.clear();
   netFlowStats.lastArrivalGapMs = 0;
   netFlowStats.sendGapCount = 0;
   netFlowStats.sendGapSumMs = 0;
@@ -1163,6 +1261,32 @@ function noteSnapshotArrival(tHost) {
   if (tHostValid && (netFlowStats.lastTHost <= 0 || tHost > netFlowStats.lastTHost)) {
     netFlowStats.lastTHost = tHost;
   }
+  maybeSampleTransportStats(nowMs);
+}
+
+function maybeSampleTransportStats(nowMs) {
+  if (isHost || !hostId || transportStatsSampleInFlight) return;
+  if (nowMs - transportStatsSampleStartedMs < 1000) return;
+  transportStatsSampleStartedMs = nowMs;
+  transportStatsSampleInFlight = true;
+  const generation = netFlowStatsGeneration;
+  void P2P.getPeerTransportStats(hostId)
+    .then((stats) => {
+      if (!stats || generation !== netFlowStatsGeneration) return;
+      recordTransportStats(stats);
+    })
+    .catch(() => {})
+    .finally(() => {
+      if (generation === netFlowStatsGeneration) transportStatsSampleInFlight = false;
+    });
+}
+
+function recordTransportStats(stats) {
+  if (!stats || !Number.isFinite(stats.rttMs)) return;
+  recordLatency(netFlowStats.transportRttLatency, stats.rttMs);
+  netFlowStats.transportLocalCandidateType = stats.localCandidateType ?? null;
+  netFlowStats.transportRemoteCandidateType = stats.remoteCandidateType ?? null;
+  netFlowStats.transportRelay = typeof stats.relay === "boolean" ? stats.relay : null;
 }
 
 /**
@@ -1195,22 +1319,28 @@ export function getLastSnapshotArrivalGapMs() {
  * Reconcile-error hook for gameLoop (deps.netcode — gameLoop cannot import netcode, cycle).
  * @param {number} errM Positional error between predicted and host-authoritative pose.
  * @param {boolean} teleported True when the correction exceeded prediction.maxCorrectionM.
+ * @param {Record<string, unknown> | null} [trace] F8-only pre/snapshot/post context.
  */
-export function noteReconcileError(errM, teleported) {
+export function noteReconcileError(errM, teleported, trace = null) {
   netFlowStats.reconcileErrLastM = errM;
   if (errM > netFlowStats.reconcileErrMaxM) netFlowStats.reconcileErrMaxM = errM;
   if (teleported) netFlowStats.reconcileTeleports += 1;
+  if (trace && errM >= 1) {
+    const samples = netFlowStats.reconcileTrace;
+    samples.push({ atEpochMs: Date.now(), correctionM: Math.round(errM * 1000) / 1000, teleported, ...trace });
+    if (samples.length > 24) samples.shift();
+  }
 }
 
 /**
- * Count unacked inputs dropped by gameLoop's reconcileReplayMaxSteps cap.
- * @param {number} dropped
+ * Count unacked inputs deferred by gameLoop's fixed replay-step budget.
+ * @param {number} deferred
  */
-export function noteReconcileReplayTruncate(dropped) {
-  const n = Number(dropped) || 0;
+export function noteReconcileReplayDeferred(deferred) {
+  const n = Number(deferred) || 0;
   if (n <= 0) return;
-  netFlowStats.reconcileReplayDrops += n;
-  netFlowStats.reconcileReplayTrimEvents += 1;
+  netFlowStats.reconcileReplayDeferredSteps += n;
+  netFlowStats.reconcileReplayBudgetEvents += 1;
 }
 
 /** Count a reconcile that hard-snapped without replaying (overload / long snap gap). */
@@ -1252,23 +1382,33 @@ export function getNetFlowStats() {
     reconcileErrLastM: Math.round(netFlowStats.reconcileErrLastM * 1000) / 1000,
     reconcileErrMaxM: Math.round(netFlowStats.reconcileErrMaxM * 1000) / 1000,
     reconcileTeleports: netFlowStats.reconcileTeleports,
-    reconcileReplayDrops: netFlowStats.reconcileReplayDrops,
-    reconcileReplayTrimEvents: netFlowStats.reconcileReplayTrimEvents,
+    reconcileTrace: netFlowStats.reconcileTrace.slice(),
+    // * Compatibility for existing capture readers. Replay budgeting no longer drops
+    // * input, so these retired loss counters remain present and stay at zero.
+    reconcileReplayDrops: 0,
+    reconcileReplayTrimEvents: 0,
+    reconcileReplayDeferredSteps: netFlowStats.reconcileReplayDeferredSteps,
+    reconcileReplayBudgetEvents: netFlowStats.reconcileReplayBudgetEvents,
+    predictionHistoryDrops: netFlowStats.predictionHistoryDrops,
     reconcileReplaySkips: netFlowStats.reconcileReplaySkips,
     inputAck: {
-      samples: netFlowStats.inputAckSamples,
-      lastMs: netFlowStats.inputAckSamples > 0
-        ? Math.round(netFlowStats.inputAckAgeLastMs)
-        : null,
-      avgMs: netFlowStats.inputAckSamples > 0
-        ? Math.round((netFlowStats.inputAckAgeSumMs / netFlowStats.inputAckSamples) * 10) / 10
-        : null,
-      maxMs: netFlowStats.inputAckSamples > 0
-        ? Math.round(netFlowStats.inputAckAgeMaxMs)
-        : null,
+      ...summarizeLatency(netFlowStats.inputAckLatency),
+      active: summarizeLatency(netFlowStats.inputAckActiveLatency),
       lastSeq: netFlowStats.inputAckLastSeq || null,
       missingSamples: netFlowStats.inputAckMissingSamples,
     },
+    transport: {
+      ...summarizeLatency(netFlowStats.transportRttLatency),
+      localCandidateType: netFlowStats.transportLocalCandidateType,
+      remoteCandidateType: netFlowStats.transportRemoteCandidateType,
+      relay: netFlowStats.transportRelay,
+    },
+    hostInput: Object.fromEntries(
+      [...hostInputTimingByConnId.entries()].map(([connId, timing]) => [connId, {
+        queue: summarizeLatency(timing.queue),
+        active: summarizeLatency(timing.active),
+      }]),
+    ),
     windowMs: netFlowStats.startedMs > 0 ? Math.round(performance.now() - netFlowStats.startedMs) : 0,
     // * NET-RING-1: authoritative-ring traffic quality since the last epoch bump.
     ring: {
@@ -1602,8 +1742,16 @@ export function applySnapshotToCartBody(cart, snap) {
     }
     cart.isRamBoosting = true;
     cart.isBoosting = true;
+    cart._localHostBoostUntilMs = cart.ramBoostActiveUntilMs;
   } else {
+    // End only the window installed by the last host boost. Local prediction
+    // can start a newer burst before an old host end packet arrives.
+    if (cart._localHostBoostLatched
+      && cart.ramBoostActiveUntilMs === cart._localHostBoostUntilMs) {
+      cart.ramBoostActiveUntilMs = 0;
+    }
     cart._localHostBoostLatched = false;
+    cart._localHostBoostUntilMs = 0;
     cart.isRamBoosting = false;
     cart.isBoosting = false;
   }
@@ -1796,7 +1944,7 @@ export function applyCartState(cart, snap, options = {}) {
       cart._lastNetAngvel.y = av[1];
       cart._lastNetAngvel.z = av[2];
     }
-    if (cart.body) {
+    if (cart.body && !interpolate) {
       cart.body.setAngvel({ x: av[0], y: av[1], z: av[2] }, true);
     }
   }
@@ -1857,7 +2005,8 @@ export function applyCartState(cart, snap, options = {}) {
   }
 
   if (snap.h && !cart._prevRemoteHopping) {
-    if (triggerHopRef) triggerHopRef(cart, performance.now());
+    // Snapshot velocity already contains the hop. Present it without a second impulse.
+    if (triggerHopRef) triggerHopRef(cart, performance.now(), { presentationOnly: true });
     cart.takeoffPy = Array.isArray(snap.p) ? snap.p[1] : 0;
   }
   cart._prevRemoteHopping = Boolean(snap.h);
@@ -1998,12 +2147,14 @@ export function updateRemoteCartNetTargets(localSlotIndex) {
 }
 
 /**
- * Snaps remote cart physics bodies to their interpolated net targets.
- * Keeps predicted local-cart collisions aligned with where remote carts appear on screen.
+ * Rewinds remote physics to the same host tick as the local cart before replay.
+ * Delayed render targets never drive these bodies. Between snapshots, the whole
+ * prediction world advances together instead of repeating stale contacts.
  *
  * @param {number} localSlotIndex Slot index of the local human player (skipped).
+ * @param {object} snapshot Replay origin. Does not change delayed render targets.
  */
-export function syncRemoteCartBodiesForPrediction(localSlotIndex) {
+export function syncRemoteCartBodiesForPrediction(localSlotIndex, snapshot) {
   // * NET-MIG-3: remotes stay collider-disabled until first post-epoch snap; do not
   // * re-arm them by snapping bodies to stale _netTarget* / lastCartsCache poses.
   if (hostMigrationAwaitingFirstSnap) return;
@@ -2013,63 +2164,14 @@ export function syncRemoteCartBodiesForPrediction(localSlotIndex) {
     if (slotIndex === localSlotIndex) continue;
     const cart = allCarts[slotIndex];
     if (!cart?.body) continue;
-    if (cart._netTargetPos) {
-      const p = cart._netTargetPos;
-      cart.body.setTranslation({ x: p.x, y: p.y, z: p.z }, true);
-    }
-    if (cart._netTargetQuat) {
-      const q = cart._netTargetQuat;
-      cart.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
-    }
-    const lv = cart._lastNetLinvel;
-    if (lv) {
-      cart.body.setLinvel({ x: lv.x || 0, y: lv.y || 0, z: lv.z || 0 }, true);
-    }
-    const av = cart._lastNetAngvel;
-    if (av) {
-      cart.body.setAngvel({ x: av.x || 0, y: av.y || 0, z: av.z || 0 }, true);
-    } else {
-      cart.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    }
-  }
-}
-
-/**
- * NET-LAG-1 Wave 2: snaps remote cart Rapier bodies directly to a host snapshot's
- * physics state (`p`, `q`, `lv`, `av`) before non-host reconciliation replay.
- *
- * Without this, `localCart` rewinds to `latestSnap` (`T_snap`) while remote dynamic
- * bodies remain at their `interpBufferMs`-delayed poses (already stepped by live
- * prediction), so every replay collides against stale ghosts ~50-75 ms in the past.
- * Pure physics write — no visual/boost/FX side effects (remote meshes render from
- * `_netTarget*`). Respects `hostMigrationAwaitingFirstSnap` (NET-MIG-3) and finite guards.
- *
- * @param {Array<object> | Record<string, object> | null | undefined} carts
- * @param {number} localSlotIndex Slot index of the local human player (skipped).
- */
-export function syncRemoteCartBodiesToSnapshot(carts, localSlotIndex) {
-  if (hostMigrationAwaitingFirstSnap || !carts) return;
-  const allCarts = getAllCarts();
-  if (!allCarts) return;
-  for (let slotIndex = 0; slotIndex < allCarts.length; slotIndex += 1) {
-    if (slotIndex === localSlotIndex) continue;
-    const cart = allCarts[slotIndex];
-    if (!cart?.body) continue;
-    const snap = getCartSnap(carts, slotIndex);
+    const snap = getCartSnap(snapshot?.carts, slotIndex);
     if (!snap) continue;
-    const { p, q, lv, av } = snap;
-    if (isFiniteVec3(p)) {
-      cart.body.setTranslation({ x: p[0], y: p[1], z: p[2] }, true);
-    }
-    if (isFiniteQuat(q)) {
-      cart.body.setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] }, true);
-    }
-    if (isFiniteVec3(lv)) {
-      cart.body.setLinvel({ x: lv[0], y: lv[1], z: lv[2] }, true);
-    }
-    if (isFiniteVec3(av)) {
-      cart.body.setAngvel({ x: av[0], y: av[1], z: av[2] }, true);
-    }
+    if (isFiniteVec3(snap.p)) cart.body.setTranslation({ x: snap.p[0], y: snap.p[1], z: snap.p[2] }, true);
+    if (isFiniteQuat(snap.q)) cart.body.setRotation({ x: snap.q[0], y: snap.q[1], z: snap.q[2], w: snap.q[3] }, true);
+    if (isFiniteVec3(snap.lv)) cart.body.setLinvel({ x: snap.lv[0], y: snap.lv[1], z: snap.lv[2] }, true);
+    if (isFiniteVec3(snap.av)) cart.body.setAngvel({ x: snap.av[0], y: snap.av[1], z: snap.av[2] }, true);
+    // A predicted impulse belongs to the discarded future, not this host pose.
+    cart.pendingRam = null;
   }
 }
 
@@ -2506,6 +2608,7 @@ export function disconnectPartySession() {
   remoteInputQueuesByConnId = new Map();
   remoteNitroLatchedByConnId = new Map();
   hostLastProcessedInputSeq = new Map();
+  hostInputTimingByConnId.clear();
   pendingInputs = [];
   callbacks.resetReconciliationState();
 }
@@ -2751,13 +2854,7 @@ export function sampleLocalInputForTick() {
     input: inputFrame,
     tClient: nowMs,
   });
-  // * Cap prediction history so a stalled snapshot stream (ICE grace, host tab
-  // * freeze, migration gap) cannot grow this list without bound. Drop oldest —
-  // * on recovery, reconcile replays only the recent window (same as a long lag spike).
-  const pendingMax = CONFIG.net.predictionPendingInputsMax ?? 120;
-  while (pendingInputs.length > pendingMax) {
-    pendingInputs.shift();
-  }
+  capPendingInputHistory();
 
   if (hostId) {
     if (netTestOn) __dbgInputCounters.sends += 1;
@@ -2811,6 +2908,7 @@ export function setAuthorityMode(nextIsHost) {
     remoteInputQueuesByConnId.clear();
     remoteNitroLatchedByConnId.clear();
     hostLastProcessedInputSeq.clear();
+    hostInputTimingByConnId.clear();
     pendingInputs = [];
     callbacks.resetReconciliationState();
 
@@ -3041,6 +3139,7 @@ function applyHostMigration(msg) {
   remoteInputQueuesByConnId.clear();
   remoteNitroLatchedByConnId.clear();
   hostLastProcessedInputSeq.clear();
+  hostInputTimingByConnId.clear();
   pendingInputs = [];
   inputSeq = 0;
   resetClientPredictionState();
@@ -3795,6 +3894,9 @@ export function initNetcode(roomOverride) {
         for (const id of hostLastProcessedInputSeq.keys()) {
           if (!liveConnIds.has(id)) hostLastProcessedInputSeq.delete(id);
         }
+        for (const id of hostInputTimingByConnId.keys()) {
+          if (!liveConnIds.has(id)) hostInputTimingByConnId.delete(id);
+        }
         for (const id of peerReconnectNotBeforeMs.keys()) {
           if (!liveConnIds.has(id)) peerReconnectNotBeforeMs.delete(id);
         }
@@ -4514,6 +4616,7 @@ export const __netcodeTestHooks = {
     remoteInputQueuesByConnId = new Map();
     remoteInputsByConnId = new Map();
     remoteNitroLatchedByConnId = new Map();
+    hostInputTimingByConnId.clear();
     pendingInputs = [];
     inputSeq = 0;
     recentHostFallByVictim.clear();
@@ -4621,26 +4724,30 @@ export const __netcodeTestHooks = {
   drainRemoteInputJitterBuffers: () => drainRemoteInputJitterBuffers(),
   getHostLastProcessedInputSeq: (connId) => hostLastProcessedInputSeq.get(connId) || 0,
   getRemoteInputQueueLength: (connId) => remoteInputQueuesByConnId.get(connId)?.length ?? 0,
+  getHostInputTimingForTest: (connId) => {
+    const timing = hostInputTimingByConnId.get(connId);
+    return timing ? {
+      queue: summarizeLatency(timing.queue),
+      active: summarizeLatency(timing.active),
+    } : null;
+  },
   getRemoteNitroLatched: (connId) => remoteNitroLatchedByConnId.get(connId),
   getInputCounters: () => ({ ...__dbgInputCounters }),
   /** Push synthetic pending prediction frames (non-host history). */
   /** 2e: host-domain snap gap / silence unit tests. */
   noteSnapshotArrivalForTest: (tHost) => noteSnapshotArrival(tHost),
   resetNetFlowStatsForTest: () => resetNetFlowStats(),
-  pushPendingInputForTest: (seq, tClient = performance.now()) => {
+  recordTransportStatsForTest: (stats) => recordTransportStats(stats),
+  pushPendingInputForTest: (seq, tClient = performance.now(), input = {}) => {
     pendingInputs.push({
       seq,
-      input: { throttle: 0, steer: 0, nitro: false, hop: false },
+      input: { throttle: 0, steer: 0, nitro: false, hop: false, ...input },
       tClient,
     });
-    const pendingMax = CONFIG.net.predictionPendingInputsMax ?? 120;
-    while (pendingInputs.length > pendingMax) pendingInputs.shift();
+    capPendingInputHistory();
   },
   /** Cap helper used by sampleLocalInputForTick — tests can re-apply after bulk push. */
-  capPendingInputsForTest: () => {
-    const pendingMax = CONFIG.net.predictionPendingInputsMax ?? 120;
-    while (pendingInputs.length > pendingMax) pendingInputs.shift();
-  },
+  capPendingInputsForTest: () => capPendingInputHistory(),
   // * NET-1 rematch spawn reapply (host_spawn mid-arena-swap).
   applyHostSpawnSnapshot: (msg) => applyHostSpawnSnapshot(msg),
   setLastCartsCache: (carts, isSpawn = false) => {
@@ -4679,43 +4786,27 @@ function handleRemoteClientInput(input, fromConnId, seq) {
   const steer = Math.max(-1, Math.min(1, Number.isFinite(input.steer) ? input.steer : 0));
   const nitro = Boolean(input.nitro);
   const hop = Boolean(input.hop);
-  const seqNum = typeof seq === "number" && Number.isFinite(seq) ? seq : 0;
-  const lastProcessed = hostLastProcessedInputSeq.get(fromConnId) || 0;
-  if (seqNum > 0) {
-    if (seqNum <= lastProcessed) return;
-  } else if (lastProcessed > 0) {
-    return;
-  }
+  if (!Number.isSafeInteger(seq) || seq <= 0) return;
+  const seqNum = seq;
+  if (seqNum <= (hostLastProcessedInputSeq.get(fromConnId) || 0)) return;
 
   let queue = remoteInputQueuesByConnId.get(fromConnId);
   if (!queue) {
     queue = [];
     remoteInputQueuesByConnId.set(fromConnId, queue);
   }
-  if (seqNum > 0 && queue.some((item) => item.seq === seqNum)) {
-    return;
-  }
-
-  const entry = {
+  // The DataChannel is unordered. Keep unacknowledged frames in sequence order
+  // so earlier action edges survive the jitter window without replacing newer axes.
+  const insertAt = queue.findIndex((frame) => frame.seq >= seqNum);
+  if (insertAt >= 0 && queue[insertAt].seq === seqNum) return;
+  queue.splice(insertAt < 0 ? queue.length : insertAt, 0, {
     seq: seqNum,
     throttle,
     steer,
     nitro,
     hop,
     t: performance.now(),
-  };
-  if (seqNum <= 0 || queue.length === 0 || seqNum > queue[queue.length - 1].seq) {
-    queue.push(entry);
-  } else {
-    let insertAt = queue.length;
-    for (let i = 0; i < queue.length; i += 1) {
-      if (seqNum < queue[i].seq) {
-        insertAt = i;
-        break;
-      }
-    }
-    queue.splice(insertAt, 0, entry);
-  }
+  });
   const maxQ = CONFIG.net.inputJitterQueueMax ?? 24;
   while (queue.length > maxQ) queue.shift();
 }
@@ -4745,24 +4836,27 @@ function drainRemoteInputJitterBuffers() {
   for (const [connId, queue] of remoteInputQueuesByConnId) {
     if (!queue || queue.length === 0) continue;
 
-    // * NET-LAG-1 Wave 2: pace 1 ready frame per host physics substep while queue depth
-    // * is healthy (<= 3) so host and client integrate 1:1 drive time instead of
-    // * collapsing bursts into one step. Only burst-drain excess (> 3 queued) down to 2
-    // * frames after a hitch/packet clump so latency cannot accumulate.
-    // * Continuous axes take the last sample; nitro uses OR across a burst drain so a
-    // * single false in a multi-frame catch-up cannot cancel an in-progress charge
-    // * (NH-BOOST). Rising-edge + hop still fire per frame.
+    // * Drain every frame past the jitter delay in one pass (catch-up after hitch/burst).
+    // * Continuous axes take the last sample; held nitro uses the latest drained frame so
+    // * releasing boost at the end of a burst triggers release immediately.
+    // * Rising-edge + hop still fire per frame.
     let lastThrottle = 0;
     let lastSteer = 0;
     let nitroLast = false;
     let appliedAny = false;
-    const maxDrain = queue.length > 3 ? queue.length - 2 : 1;
-    let drained = 0;
-    while (drained < maxDrain && queue.length > 0 && queue[0].t <= now - delay) {
+    while (queue.length > 0 && queue[0].t <= now - delay) {
       const applied = queue.shift();
-      drained += 1;
       if (netTestOn) __dbgInputCounters.drainApplied += 1;
       appliedAny = true;
+
+      let timing = hostInputTimingByConnId.get(connId);
+      if (!timing) {
+        timing = { queue: createLatencyAccumulator(), active: createLatencyAccumulator() };
+        hostInputTimingByConnId.set(connId, timing);
+      }
+      const queueAgeMs = now - applied.t;
+      recordLatency(timing.queue, queueAgeMs);
+      if (isActiveInput(applied)) recordLatency(timing.active, queueAgeMs);
 
       if (applied.seq > 0) {
         const existingSeq = hostLastProcessedInputSeq.get(connId) || 0;
@@ -4970,6 +5064,24 @@ export function getPendingInputs() {
   return pendingInputs;
 }
 
+/**
+ * Bound retained prediction history without changing the separate Rapier replay budget.
+ * Dropping here means the host acknowledgement exceeded the supported history window,
+ * so count it as true input-history loss for F8 evidence.
+ * @returns {number}
+ */
+function capPendingInputHistory() {
+  const configuredMax = Math.floor(Number(CONFIG.net.predictionPendingInputsMax) || 0);
+  const pendingMax = Math.max(1, configuredMax || 120);
+  let dropped = 0;
+  while (pendingInputs.length > pendingMax) {
+    pendingInputs.shift();
+    dropped += 1;
+  }
+  netFlowStats.predictionHistoryDrops += dropped;
+  return dropped;
+}
+
 export function prunePendingInputs(ackSeq, { recordAck = true } = {}) {
   const ack = Number(ackSeq);
   if (
@@ -4978,23 +5090,30 @@ export function prunePendingInputs(ackSeq, { recordAck = true } = {}) {
     && ack > netFlowStats.inputAckLastSeq
   ) {
     let newestAcked = null;
+    let newestActiveAcked = null;
     for (let index = pendingInputs.length - 1; index >= 0; index -= 1) {
       const candidate = pendingInputs[index];
       if (candidate.seq <= ack && candidate.seq > netFlowStats.inputAckLastSeq) {
-        newestAcked = candidate;
-        break;
+        if (!newestAcked) newestAcked = candidate;
+        if (isActiveInput(candidate.input)) {
+          newestActiveAcked = candidate;
+          break;
+        }
       }
     }
     if (newestAcked?.tClient != null && Number.isFinite(newestAcked.tClient)) {
       const ageMs = Math.max(0, performance.now() - newestAcked.tClient);
-      netFlowStats.inputAckSamples += 1;
-      netFlowStats.inputAckAgeLastMs = ageMs;
-      netFlowStats.inputAckAgeSumMs += ageMs;
-      if (ageMs > netFlowStats.inputAckAgeMaxMs) netFlowStats.inputAckAgeMaxMs = ageMs;
+      recordLatency(netFlowStats.inputAckLatency, ageMs);
     } else {
       // * Ack advanced beyond the retained prediction window. Record the evidence gap
       // * instead of reporting a falsely healthy latency sample.
       netFlowStats.inputAckMissingSamples += 1;
+    }
+    if (newestActiveAcked?.tClient != null && Number.isFinite(newestActiveAcked.tClient)) {
+      recordLatency(
+        netFlowStats.inputAckActiveLatency,
+        Math.max(0, performance.now() - newestActiveAcked.tClient),
+      );
     }
     netFlowStats.inputAckLastSeq = ack;
   }

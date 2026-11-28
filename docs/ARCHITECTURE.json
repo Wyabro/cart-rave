@@ -2,15 +2,15 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-11-28T04:57:23.388Z",
-    "commit": "466c35ed"
+    "at": "2026-11-28T23:53:29.114Z",
+    "commit": "c4a5e2b9"
   },
-  "source_digest": "8f37b30c",
+  "source_digest": "c4760a57",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
     "production_url": "https://www.cartclash.lol/",
-    "mission": "Playtesting and stabilization — External playtest is gated on BACKLOG Block 1. NIGHT-SHIFT-CITY-2 closed PASS 09-18 (`47ad5d80`). Wyatt pulled NIGHT-SHIFT-ROOF-1 (edge party, dream-loop) to Block 1 — filed, not active until ack. Then city, then NIGHT-SHIFT-PICKER-1, then NIGHT-SHIFT-QP-1. NIGHT-SHIFT-DETAIL-1 retargeted to city-only. SNAP-FINITE-PT-1 and NET-LAG-1 wait. CG-COVERS-1 closed 09-14 (Wyatt). CAM-COMFORT-1 closed 09-14 (Wyatt, no lever). SITE-TRUST-1 closed 09-14 — prod `c58c96ff` Worker `aed9d44e-7139-4af7-92ee-1625307d7147`. SITE-TRUST-PT-1 Wyatt PASS on prod. SOFTGL-DISMISS-1 closed 09-01 — PLAY ANYWAY is one-shot per tab. SOFTGL-DISMISS-PT-1 PASS (local `?forcegpu=sw`; Wyatt authorized). RESTART-ROUND-1 closed 09-01 — RESTART-ROUND-PT-1 PASS (local Playwright; Wyatt authorized). PAUSE-SLIDER-DELAY-1 closed 09-01 — PAUSE-SLIDER-DELAY-PT-1 PASS (local Playwright; Wyatt authorized). MENU-SHORTWIN-1 closed 09-02 — short-desktop hero spacing. MENU-SHORTWIN-PT-1 PASS (local Playwright 1077×606). CG-ZIP-1 closed 09-02 — `tmp/cart-clash-crazygames.zip` 23.96 MB / 182 files. CG-ZIP-PT-1 PASS (local Playwright unzip + `lvh.me`). ONBOARD-COPY-1 closed 09-14 — prod `39010c93` Worker `0c962927-fae5-49ba-877e-19b814190ec8`. ONBOARD-COPY-PT-1 Wyatt PASS. MENU-MUSIC-FIRST-PT-1 Wyatt PASS 09-01 on prod `d16fd523`. NET-LAG-1-PT-1 PASS 09-14 (trail gone); residual lag open. Do not retouch Classic / Sundial / Storerooms floors. Do not reopen CART-POP-1. Stay in this phase until Wyatt advances the marker. GLITCH-TECH-1 shipped 09-18 — prod `4ab166a8` Worker `57c54d38-5a8c-4660-aa1f-4e4c2b1eb934`. VERIFY_OK `index-B5xOzF-P.js`, 28 refs, 0×404, `/installs/` + `/validate` live. Owed: GLITCH-TECH-PT-1.",
+    "mission": "Playtesting and stabilization — External playtest is gated on BACKLOG Block 1. NIGHT-SHIFT-CITY-2 closed PASS 09-18 (`47ad5d80`). Wyatt pulled NIGHT-SHIFT-PICKER-1 then NIGHT-SHIFT-QP-1 to Block 1 (not active until ack in the next window). Residual NIGHT-SHIFT-DETAIL-1. SNAP-FINITE-PT-1 and NET-LAG-1 wait. CG-COVERS-1 closed 09-14 (Wyatt). CAM-COMFORT-1 closed 09-14 (Wyatt, no lever). SITE-TRUST-1 closed 09-14 — prod `c58c96ff` Worker `aed9d44e-7139-4af7-92ee-1625307d7147`. SITE-TRUST-PT-1 Wyatt PASS on prod. SOFTGL-DISMISS-1 closed 09-01 — PLAY ANYWAY is one-shot per tab. SOFTGL-DISMISS-PT-1 PASS (local `?forcegpu=sw`; Wyatt authorized). RESTART-ROUND-1 closed 09-01 — RESTART-ROUND-PT-1 PASS (local Playwright; Wyatt authorized). PAUSE-SLIDER-DELAY-1 closed 09-01 — PAUSE-SLIDER-DELAY-PT-1 PASS (local Playwright; Wyatt authorized). MENU-SHORTWIN-1 closed 09-02 — short-desktop hero spacing. MENU-SHORTWIN-PT-1 PASS (local Playwright 1077×606). CG-ZIP-1 closed 09-02 — `tmp/cart-clash-crazygames.zip` 23.96 MB / 182 files. CG-ZIP-PT-1 PASS (local Playwright unzip + `lvh.me`). ONBOARD-COPY-1 closed 09-14 — prod `39010c93` Worker `0c962927-fae5-49ba-877e-19b814190ec8`. ONBOARD-COPY-PT-1 Wyatt PASS. MENU-MUSIC-FIRST-PT-1 Wyatt PASS 09-01 on prod `d16fd523`. NET-LAG-1-PT-1 PASS 09-14 (trail gone). NET-LAG-PT-2 FAIL 09-24. NET-LAG-1 shipped 09-28: `22608488`, Worker `02874c29`. Ordered input, boost-end timer ownership, and presentation-only remote hops. Smoothing/replay budgets unchanged. Full QA: 2,500/2,500 tests, all seven stages green. Full battery: 8/8, 118/118 checks (`battery-2026-09-28T06-04-20-766Z.json`, identical source before commit). Production Friends: 14/14. Live `index-dLCpaKQI.js`: 28 refs, zero missing; netcode/gameplay bytes match the build. Jev: no priorities. Rollback target: Worker `314dff9d`. Human NET-LAG-PT-2 remains open; prior build felt better, but captures 407/408 retained two hard corrections. Do not retouch Classic / Sundial / Storerooms floors. Do not reopen CART-POP-1. Stay in this phase until Wyatt advances the marker. GLITCH-TECH-1 shipped 09-18 — prod `4ab166a8` Worker `57c54d38-5a8c-4660-aa1f-4e4c2b1eb934`. VERIFY_OK `index-B5xOzF-P.js`, 28 refs, 0×404, `/installs/` + `/validate` live. Owed: GLITCH-TECH-PT-1.",
     "phase": "Playtesting & stabilization — stabilize after Run 7; prove residuals; no auto-advance to RC",
     "phases": [
       {
@@ -926,7 +926,7 @@
       {
         "id": "NET-LAG-1",
         "what": "Friends/QP lag + rubber-band (F8 both machines)",
-        "status": "wave 1 trail PASS 09-14; residual lag open (Wyatt: non-host lag drags experience, looks amateur)",
+        "status": "Shipped `22608488`, Worker `02874c29`; QA green, battery 8/8, production Friends 14/14. Human NET-LAG-PT-2 owed.",
         "state": "waiting"
       },
       {
@@ -967,7 +967,7 @@
       }
     ],
     "next_actions": [
-      "SNAP-FINITE-PT-1 `[2pc]` retest owed on prod `6c5c139b`. NET-LAG-1 residual lag open. Shipped 09-14: CLUTCH-SLOMO-1 (VERIFY_OK `index-D28UWcmx.js`, 28 refs, 0×404, symbol live). Owed: CLUTCH-SLOMO-PT-1 (prod). Closed 09-14: TASTE-P4-1 · CG-COVERS-1 · CAM-COMFORT-1 · ONBOARD-COPY-PT-1 · ONBOARD-COPY-1 · NET-LAG-1-PT-1 (trail). Deferred: SHARD-PT-2 (launch day, held open)."
+      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. QA/battery/assets/production Friends passed; human feel remains unverified. Owed: SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
       {
@@ -991,7 +991,7 @@
           {
             "pri": "High",
             "item": "NET-LAG-1 — Friends/QP lag + rubber-band before playtest",
-            "notes": "**Wave 1 landed 08-20.** Cause: NH-SMOOTH v3 display low-pass (`displayPosRate` 14) trailed ~1.6 m on a clean wire (cap-373/374 vs host 375, room `SAGO6`). Lever: non-host local mesh+camera **copy** the physics pose. Transport / host send / rewind-replay not this wave. **NET-LAG-1-PT-1 PASS 09-14** (trail gone). Residual open per Wyatt 09-14 note: significant non-host lag drags experience, looks amateur — next wave measures input delay path. Do not restore lerp or add a catch-up distance gate on a vibration FAIL without a new ack. Do not reopen **NET-1** · **NET-2** · **NET-MIG-3**.",
+            "notes": "**Shipped 09-28: `22608488`, Worker `02874c29-953d-49de-9989-2581dfcb4a1e`.** Ordered input, host boost-end timer ownership, and presentation-only remote hops. No smoothing or replay-budget change. Full QA 2,500/2,500; complete battery 8/8, 118/118 checks (`battery-2026-09-28T06-04-20-766Z.json`, same source before commit); production Friends 14/14. Live `index-dLCpaKQI.js`: 28 refs, zero missing; netcode/gameplay bytes match the build. **NET-LAG-PT-2** remains open; automation does not prove two-PC feel.",
             "ship1": null
           },
           {
@@ -1071,20 +1071,13 @@
       {
         "title": "Art",
         "counts": {
-          "High": 1,
           "Medium": 1
         },
         "rows": [
           {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-ROOF-1 — Night Shift playable roof party dressing",
-            "notes": "**Top 09-18 (Wyatt).** Blocks **NIGHT-SHIFT-PICKER-1**. Player: fight-camera roof reads as a rooftop party (speakers, cables, lights, crates) on edges, high roofs, and around AC. Drive lanes stay open. Floor tape/emissive reads at camera height. Visual-only — no new Rapier colliders, no layout/AC change, no city, no menu. Method: dream-loop (capture `?level=rooftop` roof-level shot → one locked target still → iterate dressing). Target PNG in gitignored `.dream-loop/`. Do not commit `.agents/` on this card. Files: `src/levels/nightShiftVisuals.js` roof dressing; `nightShiftMaterials.js` only if a map must change; `tests/levels/nightShiftCity.test.js`. Dressing must show at the quality Wyatt plays (not Full-only). Keep draw-call budget (Low 9 / Full 15 plus existing 2 dressing calls). Fail if the roof still reads as an empty pad, if carts clip obvious props, or if this card starts city/menu/collider work. Do not reopen **NIGHT-SHIFT-CITY-2**. Do not reuse **NIGHT-SHIFT-ART-1**. Lane: Standard. Done: Wyatt visual PASS on `?level=rooftop`. Seed playtest-owed when it ships.",
-            "ship1": null
-          },
-          {
             "pri": "Medium",
-            "item": "NIGHT-SHIFT-DETAIL-1 — denser Night Shift city set dressing",
-            "notes": "**Retargeted 09-18.** Roof work moved to **NIGHT-SHIFT-ROOF-1**. This row is city residual only. Parked until ROOF-1 PASS. Do not reopen **NIGHT-SHIFT-CITY-2**. Visual-only. No collider, physics, netcode, menu, or Quickplay work. Lane: Standard.",
+            "item": "NIGHT-SHIFT-DETAIL-1 — denser Night Shift city/roof set dressing",
+            "notes": "**Filed 09-18 from NIGHT-SHIFT-CITY-2 PASS.** Wyatt: improvement pass is good; the skyline still needs more detail. Visual-only set dressing. Do not reopen **NIGHT-SHIFT-CITY-2**. No collider, physics, netcode, menu, or Quickplay work. Lane: Standard.",
             "ship1": null
           }
         ]
@@ -1099,13 +1092,13 @@
           {
             "pri": "High",
             "item": "NIGHT-SHIFT-PICKER-1 — Night Shift selectable in the arena list",
-            "notes": "**Blocked 09-18 on NIGHT-SHIFT-ROOF-1, then city.** Wyatt: roof and city must be on par with the other arenas before the menu. Not Quickplay (that is **NIGHT-SHIFT-QP-1**). Follows NIGHT-SHIFT-CITY-2 PASS `47ad5d80`. Player: Solo and Friends host can pick Night Shift and play a round. Today the menu builds `LEVEL_OPTIONS` from `ARENA_CATALOG.filter(quickplay)` in `src/ui/cart-rave-menu.js`, so rooftop is hidden even though it is in the catalog. `index.html` has no `data-level=\"rooftop\"` card. Catalog `quickplay: false`, empty `music`, empty ambience, unlock hint \"Blockout\". `MULTIPLAYER_LEVEL_IDS` already allows rooftop. `FREE_LEVEL` stays `zanzibar`. Lever: show production arenas in the menu without flipping `quickplay` (keep `testArena` out). Add a Night Shift menu card. Assign a temporary existing music list and an existing ambience bed so Solo is not silent — do not author new audio. Change unlock hint off \"Blockout\". Tests: `tests/levels/arenaCatalog.test.js`, `arenaBrowse.test.js`, `arenaMenuOrder.test.js`, `friendsLevel.test.js`. Fail if Night Shift is missing from Solo/Friends pick, if it enters `QUICKPLAY_ARENA_IDS`, or if Test Arena appears. Done: Wyatt playtest — pick Night Shift in Solo, play a round. Lane: Standard. Seed a Playtest-owed row with `<br>N.` steps when it ships.",
+            "notes": "**Top 09-18 (Wyatt, new-window).** Follows NIGHT-SHIFT-CITY-2 PASS `47ad5d80`. Player: Solo and Friends host can pick Night Shift and play a round. Not Quickplay (that is **NIGHT-SHIFT-QP-1**). Not more city art (**NIGHT-SHIFT-DETAIL-1**). Today the menu builds `LEVEL_OPTIONS` from `ARENA_CATALOG.filter(quickplay)` in `src/ui/cart-rave-menu.js`, so rooftop is hidden even though it is in the catalog. `index.html` has no `data-level=\"rooftop\"` card. Catalog `quickplay: false`, empty `music`, empty ambience, unlock hint \"Blockout\". `MULTIPLAYER_LEVEL_IDS` already allows rooftop. `FREE_LEVEL` stays `zanzibar`. Lever: show production arenas in the menu without flipping `quickplay` (keep `testArena` out). Add a Night Shift menu card. Assign a temporary existing music list and an existing ambience bed so Solo is not silent — do not author new audio. Change unlock hint off \"Blockout\". Tests: `tests/levels/arenaCatalog.test.js`, `arenaBrowse.test.js`, `arenaMenuOrder.test.js`, `friendsLevel.test.js`. Fail if Night Shift is missing from Solo/Friends pick, if it enters `QUICKPLAY_ARENA_IDS`, or if Test Arena appears. After implementation: Wyatt checks that Night Shift can be picked in Solo and played for one round. Lane: Standard. Seed a Playtest-owed row with `<br>N.` steps when it ships.",
             "ship1": null
           },
           {
             "pri": "High",
             "item": "NIGHT-SHIFT-QP-1 — Night Shift in Quickplay rotation",
-            "notes": "**Top 09-18 (Wyatt).** Depends on **NIGHT-SHIFT-PICKER-1**. Player: a public Quickplay room can roll Night Shift. Files: `shared/arenaPool.js` `QUICKPLAY_ARENA_IDS`, `src/levels/arenaCatalog.js` `quickplay: true`. Catalog music + ambience bed must be non-empty (arenaCatalog test). Prefetch uses the same pool. Worker initial arena pool must match catalog order (QP-ORDER-1). Lane: **Critical** (shared arena pool / public rooms). Fail if Night Shift never appears in QP, if `testArena` leaks into MP, or if catalog quickplay ids drift from `QUICKPLAY_ARENA_IDS`. Done: Wyatt playtest — Quickplay can start on Night Shift. Do not ship without PICKER.",
+            "notes": "**Top 09-18 (Wyatt).** Depends on **NIGHT-SHIFT-PICKER-1**. Player: a public Quickplay room can roll Night Shift. Files: `shared/arenaPool.js` `QUICKPLAY_ARENA_IDS`, `src/levels/arenaCatalog.js` `quickplay: true`. Catalog music + ambience bed must be non-empty (arenaCatalog test). Prefetch uses the same pool. Worker initial arena pool must match catalog order (QP-ORDER-1). Lane: **Critical** (shared arena pool / public rooms). Fail if Night Shift never appears in QP, if `testArena` leaks into MP, or if catalog quickplay ids drift from `QUICKPLAY_ARENA_IDS`. After implementation: Wyatt checks that Quickplay can start on Night Shift. Do not ship without PICKER.",
             "ship1": null
           },
           {
@@ -1119,10 +1112,17 @@
       {
         "title": "Playtest owed",
         "counts": {
+          "High": 1,
           "Medium": 3,
           "Low": 2
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "NET-LAG-PT-2 — non-host stays visually stable `[2pc]`",
+            "notes": "**Owed: Wyatt playtest — NET-LAG-PT-2 — prod `22608488`, Worker `02874c29`, input/boost/hop follow-up.** Assets verified; production Friends 14/14. Human feel is not yet verified.<br>1. Hard-refresh https://www.cartclash.lol/?diag=1&nettest=1 on both machines. Play Friends for two minutes.<br>2. Change steering direction quickly. Charge and release boost, then keep driving until the boost ends.<br>3. Hop near the other cart while both players move. Repeat with the other machine as host.<br>4. FAIL if the non-host snaps, loses current steering, gains extra hop motion, or changes speed after boost should end. Press F8 on both machines.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "JOIN-LOAD-PT-1 — second player joins a live round and can drive `[2pc]`",

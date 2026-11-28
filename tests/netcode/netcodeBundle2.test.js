@@ -142,13 +142,11 @@ describe("Bundle 2 netcode regressions", () => {
     expect(hooks.getRemoteInputQueueLength("peerA")).toBe(2);
 
     await new Promise((r) => setTimeout(r, delay + 20));
+    // * Ready frames drain in ascending seq order; newer seq=13 wins continuous axes.
     const step1 = getRemoteInputsByConnId().get("peerA");
-    expect(hooks.getHostLastProcessedInputSeq("peerA")).toBe(12);
-    expect(step1).toMatchObject({ throttle: -0.5, steer: -0.8 });
-
-    const step2 = getRemoteInputsByConnId().get("peerA");
+    expect(hooks.getRemoteInputQueueLength("peerA")).toBe(0);
     expect(hooks.getHostLastProcessedInputSeq("peerA")).toBe(13);
-    expect(step2).toMatchObject({ throttle: 0.9, steer: 0.4 });
+    expect(step1).toMatchObject({ throttle: 0.9, steer: 0.4 });
 
     // * Stale seq <= lastProcessed (13) must be dropped before enqueueing or triggering hop/nitro.
     hooks.handleRemoteClientInput({ throttle: -1, steer: -1, nitro: true, hop: true }, "peerA", 11);
@@ -156,15 +154,12 @@ describe("Bundle 2 netcode regressions", () => {
     expect(triggerHop).not.toHaveBeenCalled();
     expect(triggerRamBoost).not.toHaveBeenCalled();
 
-    // * Burst drain (>3 queued) where last drained frame in the burst is nitro:false.
+    // * Burst drain where earlier frames had nitro:true and the final drained frame has nitro:false.
     hooks.handleRemoteClientInput({ throttle: 1, steer: 0, nitro: true, hop: false }, "peerA", 14);
     hooks.handleRemoteClientInput({ throttle: 1, steer: 0, nitro: true, hop: false }, "peerA", 15);
     hooks.handleRemoteClientInput({ throttle: 1, steer: 0, nitro: true, hop: false }, "peerA", 16);
     hooks.handleRemoteClientInput({ throttle: 1, steer: 0, nitro: false, hop: false }, "peerA", 17);
-    hooks.handleRemoteClientInput({ throttle: 1, steer: 0, nitro: false, hop: false }, "peerA", 18);
-    hooks.handleRemoteClientInput({ throttle: 1, steer: 0, nitro: false, hop: false }, "peerA", 19);
     await new Promise((r) => setTimeout(r, delay + 20));
-    // * Queue length is 6 (>3) -> maxDrain = 4 (drains 14, 15, 16, 17; frame 17 has nitro:false).
     hooks.drainRemoteInputJitterBuffers();
     expect(hooks.getHostLastProcessedInputSeq("peerA")).toBe(17);
     expect(getRemoteInputsByConnId().get("peerA").nitro).toBe(false);

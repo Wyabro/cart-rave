@@ -7,14 +7,15 @@ import { recordDiagEvent } from "./utils/diagnostics.js";
 import { getFocusSnapshot, longTasksForGap, readAndResetGapFocusLatch } from "./utils/longTaskProbe.js";
 import { spansOverlapping } from "./utils/perfSpans.js";
 import { tickAiStallWatchdog } from "./utils/aiStallWatchdog.js";
-import { trimPendingForReconcileReplay } from "./utils/reconcileReplay.js";
+import { selectPendingForReconcileReplay } from "./utils/reconcileReplay.js";
 import { headingYawFromQuat, wrapAngleRad } from "./simulation.js";
 import { getRoundClockNowMs } from "./roundClock.js";
+import { Quaternion } from "three";
 // * FREEZE-TELEMETRY-1 counters live in analytics/matchFrameTelemetry.js (eager leaf) so
 // * gameplayAnalytics never static-imports this file (CHUNK-MEMBER-1 L1 re-eager cut).
 import { recordMatchFrameForTelemetry } from "./analytics/matchFrameTelemetry.js";
 
-export { updateVisualsAndEffects, armRoundStartRenderProbe } from "./frameVisuals.js";
+export { updateVisualsAndEffects, armRoundStartRenderProbe, prepareLocalCartDisplayPose } from "./frameVisuals.js";
 
 /** @type {object[] | null} */
 let _npcCache = null;
@@ -35,14 +36,13 @@ let _lastLongFrameLogMs = 0;
 // * EVERY snapshot (up to 40Hz) whenever prediction diverged at all. Instead of snapping
 // * the visual too, the pre-correction ↔ post-correction pose delta accumulates into
 // * cart._reconcileVisOffset, which frameVisuals applies to the mesh and decays to zero
-// * at CONFIG.net.prediction.reconcilePosRate/reconcileRotRate (those knobs were dead
-// * config until now). Physics stays authoritative; only the rendered pose eases.
-// *
-// * NH-SMOOTH: after the body hard-snaps, also refresh prevPosition/prevRotation to the
-// * post-reconcile body. frameVisuals lerps prev→body with physics alpha; leaving prev on
-// * the pre-snap prediction made that lerp fight the visual offset every snap (~40Hz) —
-// * joiner drive read as "drunk/slop" even with clean net (cap-78/79: errMax ~1.4m, 0 teleports).
+// * at CONFIG.net.prediction.reconcilePosRate/reconcileRotRate. Physics stays
+// * authoritative; only correction error eases. Both interpolation endpoints move
+// * into the corrected frame so the normal fixed-step interpolation stays continuous.
 const _reconPre = { x: 0, y: 0, z: 0, yaw: 0 };
+const _reconPreRotation = new Quaternion();
+const _reconRotationDelta = new Quaternion();
+const _reconPreviousRotation = new Quaternion();
 
 
 function clearReconcileVisOffset(cart) {
@@ -64,11 +64,33 @@ function captureReconcilePrePose(cart) {
   if (!t || !r) return false;
   _reconPre.x = t.x; _reconPre.y = t.y; _reconPre.z = t.z;
   _reconPre.yaw = headingYawFromQuat(r);
+  _reconPreRotation.set(r.x, r.y, r.z, r.w);
   return true;
 }
 
+// Move both ends of physics interpolation into the corrected coordinate frame.
+// The visual correction cancels this move. Resetting prev to current instead
+// advances the rendered cart by a partial physics tick on every host snapshot.
+function rebasePhysicsPrevAfterReconcile(cart) {
+  if (!cart?.body || !cart.prevPosition || !cart.prevRotation) return;
+  const p = cart.body.translation();
+  const q = cart.body.rotation();
+  cart.prevPosition.x += p.x - _reconPre.x;
+  cart.prevPosition.y += p.y - _reconPre.y;
+  cart.prevPosition.z += p.z - _reconPre.z;
+  _reconRotationDelta.set(q.x, q.y, q.z, q.w)
+    .multiply(_reconPreRotation.invert());
+  const prev = cart.prevRotation;
+  _reconPreviousRotation.set(prev.x, prev.y, prev.z, prev.w)
+    .premultiply(_reconRotationDelta);
+  prev.x = _reconPreviousRotation.x;
+  prev.y = _reconPreviousRotation.y;
+  prev.z = _reconPreviousRotation.z;
+  prev.w = _reconPreviousRotation.w;
+}
+
 /** Folds the post-correction pose delta into the cart's visual offset (see block comment). */
-function accumulateReconcileVisOffset(cart, pcfg, noteReconcileError) {
+function accumulateReconcileVisOffset(cart, pcfg, noteReconcileError, traceContext = null) {
   const t = cart?.body?.translation?.();
   const r = cart?.body?.rotation?.();
   if (!t || !r || !pcfg) return;
@@ -77,30 +99,35 @@ function accumulateReconcileVisOffset(cart, pcfg, noteReconcileError) {
   const dz = _reconPre.z - t.z;
   const errM = Math.hypot(dx, dy, dz);
   const maxM = pcfg.maxCorrectionM ?? 4.0;
+  // * Only ?diag sessions allocate trace context. Keep the last large corrections
+  // * in F8 so a 20m jump can be attributed to pre-snapshot drift or replay.
+  let trace = null;
+  if (traceContext && errM >= 1) {
+    const host = traceContext.hostPos;
+    const postVelocity = cart.body.linvel?.() ?? null;
+    trace = {
+      ...traceContext,
+      prePos: [_reconPre.x, _reconPre.y, _reconPre.z],
+      postPos: [t.x, t.y, t.z],
+      preToHostM: Math.hypot(_reconPre.x - host[0], _reconPre.y - host[1], _reconPre.z - host[2]),
+      postToHostM: Math.hypot(t.x - host[0], t.y - host[1], t.z - host[2]),
+      yawCorrectionRad: wrapAngleRad(_reconPre.yaw - headingYawFromQuat(r)),
+      postVelocity: postVelocity ? [postVelocity.x, postVelocity.y, postVelocity.z] : null,
+      postRamSteps: cart.pendingRam?.remainingSteps ?? 0,
+    };
+  }
   const off = cart._reconcileVisOffset || (cart._reconcileVisOffset = { x: 0, y: 0, z: 0, yaw: 0 });
   if (errM >= maxM) {
     // * Teleport-scale correction (respawn, hard desync): snap the visual too.
     off.x = 0; off.y = 0; off.z = 0; off.yaw = 0;
-    noteReconcileError?.(errM, true);
+    noteReconcileError?.(errM, true, trace);
     return;
   }
-  // * NH-SMOOTH v2 (cap-82): cap how much one snap may add to the ease debt. Full dx on
-  // * combat rams piled debt until it hit maxM and hard-cleared — a full-screen pop while
-  // * snap cadence stayed healthy. Overflow of residual debt is clamped (not zeroed).
-  let adx = dx;
-  let ady = dy;
-  let adz = dz;
-  const addCap = pcfg.reconcileVisAddCapM ?? 0.45;
-  const addLen = Math.hypot(adx, ady, adz);
-  if (addCap > 0 && addLen > addCap) {
-    const s = addCap / addLen;
-    adx *= s;
-    ady *= s;
-    adz *= s;
-  }
-  off.x += adx;
-  off.y += ady;
-  off.z += adz;
+  // Preserve continuity across the complete correction. A per-snapshot add cap
+  // exposes the rest as an immediate jump, even for an ordinary sub-metre error.
+  off.x += dx;
+  off.y += dy;
+  off.z += dz;
   const debt = Math.hypot(off.x, off.y, off.z);
   if (debt > maxM && debt > 1e-8) {
     const s = maxM / debt;
@@ -109,10 +136,7 @@ function accumulateReconcileVisOffset(cart, pcfg, noteReconcileError) {
     off.z *= s;
   }
   off.yaw = wrapAngleRad(off.yaw + wrapAngleRad(_reconPre.yaw - headingYawFromQuat(r)));
-  // * A heading offset past ~86° means prediction and host disagree about which way
-  // * the cart faces — easing that reads as drunk steering; snap heading instead.
-  if (Math.abs(off.yaw) > 1.5) off.yaw = 0;
-  noteReconcileError?.(errM, false);
+  noteReconcileError?.(errM, false, trace);
 }
 
 /**
@@ -268,8 +292,7 @@ export function applySlowMoToDt(deps, dt) {
  * @property {() => object} getRemoteInputsByConnId
  * @property {() => number} getHostMigrationFreezeUntilMs
  * @property {(localSlotIndex: number) => void} updateRemoteCartNetTargets
- * @property {(localSlotIndex: number) => void} syncRemoteCartBodiesForPrediction
- * @property {(carts: Array<object> | Record<string, object> | null | undefined, localSlotIndex: number) => void} [syncRemoteCartBodiesToSnapshot]
+ * @property {(localSlotIndex: number, snapshot: object) => void} syncRemoteCartBodiesForPrediction
  * @property {(slotIndex: number) => object | null} sampleAuthoritativeCartState
  * @property {(isHost: boolean) => object} getSimulationCallbacks
  * @property {(args: object) => void} runFixedPhysicsStep
@@ -370,8 +393,9 @@ export function runPhysicsStep(loopState, deps, context) {
     } else {
       // 1. Interpolate remote players from the host snapshot buffer (not the local cart).
       deps.updateRemoteCartNetTargets(localSlotIndex);
-      // 2. Align remote physics bodies so prediction collides against current net poses.
-      deps.syncRemoteCartBodiesForPrediction(localSlotIndex);
+      // 2. Continue the coherent physics world from the last host-tick replay.
+      // Moving remote bodies back to delayed render targets here repeats contacts
+      // against the local cart's newer pose and can inject large solver velocities.
 
       // * Hold live prediction when the host is silent or we are in a true death path.
       // * Run-7 efdca62 retest: multi-second host freezes left Intel driving a ghost
@@ -492,28 +516,52 @@ export function runPhysicsStep(loopState, deps, context) {
             // * Remember the predicted pose so the visual can ease across the correction
             // * instead of jerking with the body snap below (run-4 rubberbanding).
             const havePrePose = captureReconcilePrePose(localCart);
+            const diagReconcile = typeof window !== "undefined" && window.__ccDiagActive;
+            const preVelocity = diagReconcile && localCart.body?.linvel
+              ? localCart.body.linvel()
+              : null;
+            const preRamSteps = diagReconcile ? (localCart.pendingRam?.remainingSteps ?? 0) : 0;
 
             // Hard-snap local cart body to host authoritative state
             deps.applySnapshotToCartBody(localCart, cartSnap);
 
-            // Replay outstanding inputs in sequence (bounded — see trimPendingForReconcileReplay).
+            // Replay a continuous oldest-first slice without deleting newer unacked input.
+            // The fixed budget protects Intel clients; retained history prevents high RTT
+            // from turning budget pressure into permanent prediction holes.
             const pendingInputs = deps.getPendingInputs ? deps.getPendingInputs() : [];
             const replayMax = predCfg?.reconcileReplayMaxSteps ?? 8;
-            const dropped = trimPendingForReconcileReplay(pendingInputs, replayMax);
-            if (dropped > 0 && deps.netcode?.noteReconcileReplayTruncate) {
-              deps.netcode.noteReconcileReplayTruncate(dropped);
+            const replaySelection = selectPendingForReconcileReplay(pendingInputs, replayMax);
+            const replayInputs = replaySelection.inputs;
+            if (replaySelection.deferredCount > 0) {
+              deps.netcode?.noteReconcileReplayDeferred?.(replaySelection.deferredCount);
             }
             // * Skip-replay only after multi-tick host silence (≥500ms). Cap-13 combat
-            // * (errMax 5.3m, 4 skips, 3 drops): skip-on-any-truncate hard-snapped the
-            // * body, cleared pending, and zeroed vis offset — "hit then reverse hard".
-            // * After efdca62 (keep oldest N), a truncate still leaves a continuous
-            // * stream from host ack; replaying that is correct. Skip only when the
-            // * snap itself crossed a long gap (stale hold-era pending / desync).
+            // * (errMax 5.3m, 4 skips, 3 historical drops): skip-on-any-budget-pressure
+            // * hard-snapped the body and zeroed vis offset — "hit then reverse hard".
+            // * The selected oldest-N remains continuous from host truth. Skip only when
+            // * the snap itself crossed a long gap (stale hold-era pending / desync).
             const arrivalGapMs = typeof deps.netcode?.getLastSnapshotArrivalGapMs === "function"
               ? deps.netcode.getLastSnapshotArrivalGapMs()
               : 0;
             const skipReplayGapMs = predCfg?.skipReplayAfterSnapGapMs ?? 500;
             const skipReplay = skipReplayGapMs > 0 && arrivalGapMs >= skipReplayGapMs;
+            const traceContext = diagReconcile ? {
+              snapSeq: latestSnap.seq,
+              ackSeq,
+              hostPos: [...cartSnap.p],
+              hostVelocity: Array.isArray(cartSnap.lv) ? [...cartSnap.lv] : null,
+              preVelocity: preVelocity ? [preVelocity.x, preVelocity.y, preVelocity.z] : null,
+              preRamSteps,
+              pendingCount: pendingInputs.length,
+              oldestPendingSeq: pendingInputs[0]?.seq ?? null,
+              newestPendingSeq: pendingInputs.at(-1)?.seq ?? null,
+              replayedInputs: skipReplay ? 0 : replayInputs.length,
+              deferredInputs: replaySelection.deferredCount,
+              snapshotGapMs: arrivalGapMs,
+              frameDtMs: Math.round(dt * 1000),
+              substeps,
+              skipReplay,
+            } : null;
             if (skipReplay) {
               deps.netcode?.noteReconcileReplaySkip?.();
               // * Drop the untrusted pending stream — leaving it caused post-stall
@@ -527,12 +575,16 @@ export function runPhysicsStep(loopState, deps, context) {
                   localCart,
                   predCfg,
                   deps.netcode?.noteReconcileError,
+                  traceContext,
                 );
               }
               clearReconcileVisOffset(localCart);
               snapPhysicsPrevToBody(localCart);
             } else {
               const allCarts = deps.getAllCartsRef();
+              // Local and remote collision bodies must start replay at the same
+              // host tick. Render targets are intentionally older and stay separate.
+              deps.syncRemoteCartBodiesForPrediction(localSlotIndex, latestSnap);
               const liveSim = deps.getSimulationCallbacks(false);
               const replayCallbacks = {
                 ...liveSim,
@@ -571,14 +623,8 @@ export function runPhysicsStep(loopState, deps, context) {
                 },
               };
 
-              // * NET-LAG-1 Wave 2: rewind remote dynamic bodies to the SAME host snapshot
-              // * (`latestSnap`) before replaying unacked inputs so localCart does not collide
-              // * against stale interpBufferMs-old poses. Restore after replay completes.
-              if (pendingInputs.length > 0) {
-                deps.syncRemoteCartBodiesToSnapshot?.(latestSnap.carts, localSlotIndex);
-              }
-              for (let i = 0; i < pendingInputs.length; i++) {
-                const input = pendingInputs[i];
+              for (let i = 0; i < replayInputs.length; i++) {
+                const input = replayInputs[i];
                 deps.runFixedPhysicsStep({
                   world: deps.world,
                   eventQueue: deps.eventQueue,
@@ -593,9 +639,6 @@ export function runPhysicsStep(loopState, deps, context) {
                   localInputOverride: input.input,
                 });
               }
-              if (pendingInputs.length > 0) {
-                deps.syncRemoteCartBodiesForPrediction?.(localSlotIndex);
-              }
 
               // * Post-replay: fold the correction delta into the eased visual offset.
               if (havePrePose) {
@@ -603,10 +646,11 @@ export function runPhysicsStep(loopState, deps, context) {
                   localCart,
                   predCfg,
                   deps.netcode?.noteReconcileError,
+                  traceContext,
                 );
               }
-              // * NH-SMOOTH: kill prev→body alpha stretch across the hard snap (see block comment).
-              snapPhysicsPrevToBody(localCart);
+              if (havePrePose) rebasePhysicsPrevAfterReconcile(localCart);
+              else snapPhysicsPrevToBody(localCart);
             }
             } // hasSpilled forced-respawn else
           } // cartSnap.s alive branch
