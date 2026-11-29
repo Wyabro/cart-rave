@@ -32,15 +32,15 @@ import * as THREE from "three";
 
 /** @type {Readonly<Record<string, CartWearProfile>>} */
 const CART_WEAR_PROFILES = Object.freeze({
-  body: { grime: 0.6, scuff: 0.3, scratch: 0.5, grimeHeight: 0.45, chip: 1.0, bump: 0.8 },
+  body: { grime: 0.16, scuff: 0.22, scratch: 0.22, grimeHeight: 0.28, chip: 0.22, bump: 0.14 },
   // * Tyre and hub share one material: bare-metal scratches read as glitter on the rubber.
-  wheel: { grime: 0.7, scuff: 0.4, scratch: 0, grimeHeight: 1.0, chip: 0, bump: 0 },
-  fork: { grime: 0.6, scuff: 0.3, scratch: 0.45, grimeHeight: 0.8, chip: 0, bump: 0 },
-  handle: { grime: 0.3, scuff: 0.4, scratch: 0.25, grimeHeight: 1.0, chip: 0, bump: 0 },
+  wheel: { grime: 0.25, scuff: 0.28, scratch: 0, grimeHeight: 0.7, chip: 0, bump: 0 },
+  fork: { grime: 0.2, scuff: 0.22, scratch: 0.18, grimeHeight: 0.5, chip: 0, bump: 0 },
+  handle: { grime: 0.12, scuff: 0.25, scratch: 0.12, grimeHeight: 0.8, chip: 0, bump: 0 },
 });
 
 /** customProgramCacheKey fragment; cartPatterns.js appends it to its own key. */
-export const CART_WEAR_CACHE_KEY = "cartWear:2";
+export const CART_WEAR_CACHE_KEY = "cartWear:3";
 
 let wearSeedCounter = 0;
 
@@ -124,10 +124,10 @@ const WEAR_FRAGMENT_EVAL = /* glsl */ `
 	// * only near two faces at once, which is a box edge (rims, corner posts).
 	vec3 wearToFace = min( wearModel - uWearBoxMin, uWearBoxMax - wearModel ) * uWearScale;
 	float wearEdgeDist = max( min( wearToFace.x, wearToFace.y ), min( max( wearToFace.x, wearToFace.y ), wearToFace.z ) );
-	float wearEdge = 1.0 - smoothstep( 0.02, 0.07, wearEdgeDist );
+	float wearEdge = 1.0 - smoothstep( 0.008, 0.035, wearEdgeDist );
 	float wearChipNoise = cartWearFbm( wearP * 16.0 + 5.3 );
 	float wearChip = uWearChip > 0.0
-		? max( wearEdge * smoothstep( 0.46, 0.52, wearChipNoise ), smoothstep( 0.68, 0.71, wearChipNoise ) * 0.8 ) * uWearChip
+		? wearEdge * smoothstep( 0.52, 0.72, wearChipNoise ) * uWearChip
 		: 0.0;
 	// * Bump marks: rubber streaks stretched horizontally, only on walls at bumper height.
 	float wearWall = 1.0 - smoothstep( 0.35, 0.6, abs( normalize( vWearNormal ).y ) );
@@ -136,31 +136,31 @@ const WEAR_FRAGMENT_EVAL = /* glsl */ `
 		? smoothstep( 0.5, 0.72, cartWearNoise( wearP * vec3( 2.5, 22.0, 2.5 ) ) )
 			* smoothstep( 0.36, 0.56, cartWearFbm( wearP * 4.0 + 9.1 ) ) * wearWall * wearBand * uWearBump
 		: 0.0;
-	diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.42, 0.38, 0.33 ), wearGrime );
-	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.55, 0.55, 0.57 ), wearScratch * 0.45 );
-	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.07, 0.065, 0.07 ), wearBump * 0.85 );
-	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.46, 0.47, 0.5 ), wearChip );
+	diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.76, 0.77, 0.80 ), wearGrime );
+	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85, 0.88, 0.92 ), wearScratch * 0.3 );
+	diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.65, wearBump * 0.35 );
+	diffuseColor.rgb = mix( diffuseColor.rgb, mix( diffuseColor.rgb, vec3( 0.82, 0.85, 0.9 ), 0.55 ), wearChip * 0.55 );
 `;
 
 const WEAR_EMISSIVE = /* glsl */ `
-	totalEmissiveRadiance *= 1.0 - clamp( wearChip + wearBump * 0.85 + wearGrime * 0.5, 0.0, 1.0 );
+	totalEmissiveRadiance *= 1.0 - clamp( wearChip * 0.25 + wearBump * 0.2 + wearGrime * 0.18, 0.0, 0.35 );
 `;
 
 const WEAR_ROUGHNESS = /* glsl */ `
-	roughnessFactor = clamp( roughnessFactor + wearScuff * 0.45 + wearGrime * 0.35 - wearScratch * 0.3, 0.04, 1.0 );
-	roughnessFactor = mix( roughnessFactor, 0.85, wearBump );
-	roughnessFactor = mix( roughnessFactor, 0.32, wearChip );
+	roughnessFactor = clamp( roughnessFactor + wearScuff * 0.24 + wearGrime * 0.16 - wearScratch * 0.15, 0.04, 1.0 );
+	roughnessFactor = mix( roughnessFactor, 0.65, wearBump * 0.4 );
+	roughnessFactor = mix( roughnessFactor, 0.32, wearChip * 0.5 );
 `;
 
 const WEAR_METALNESS = /* glsl */ `
-	metalnessFactor = mix( metalnessFactor, 0.9, max( wearScratch, wearChip ) );
-	metalnessFactor = mix( metalnessFactor, 0.0, wearBump );
+	metalnessFactor = mix( metalnessFactor, 0.55, max( wearScratch, wearChip ) * 0.5 );
+	metalnessFactor = mix( metalnessFactor, 0.0, wearBump * 0.4 );
 `;
 
 const WEAR_CLEARCOAT = /* glsl */ `
 	#ifdef USE_CLEARCOAT
-		material.clearcoat *= 1.0 - clamp( wearScuff * 0.6 + wearGrime * 0.5 + wearChip + wearBump, 0.0, 1.0 );
-		material.clearcoatRoughness = clamp( material.clearcoatRoughness + wearScuff * 0.4, 0.0325, 1.0 );
+		material.clearcoat *= 1.0 - clamp( wearScuff * 0.3 + wearGrime * 0.2 + wearChip * 0.35 + wearBump * 0.25, 0.0, 0.55 );
+		material.clearcoatRoughness = clamp( material.clearcoatRoughness + wearScuff * 0.22, 0.0325, 1.0 );
 	#endif
 `;
 
