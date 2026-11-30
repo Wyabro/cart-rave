@@ -177,8 +177,10 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 
 ## Last updated
 
-2026-11-29 (**UI-POLISH-1**, local): desktop HUD spacing, menu qualifier contrast,
-challenge readability, and tutorial copy, controls, and first-run cue.
+2026-11-30 (**UI-POLISH-1** ship) — prod `ee6d6e1b` Worker
+`9992d075-6d36-44df-a977-93f8d3e7f5bb`. VERIFY_OK `index-jXGXN1Bc.js`
+(attempt 1, 28 refs, 0×404). Desktop HUD spacing, menu qualifier contrast,
+challenges, tutorial. Owed: 6 UI-POLISH-1 PT cards on prod.
 
 2026-09-14 (**RAM-ARREST-1** ship) — commit `6c5c139b` Worker
 `8476ccfb-660b-4d67-a9bc-ba902c4516f4`. VERIFY_OK `index-BQxMmoL7.js`
