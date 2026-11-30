@@ -351,7 +351,6 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   const howtoDoneBtn = $("cr-howto-done");
   const howtoBackBtn = $("cr-howto-back");
   const howtoPrevBtn = $("cr-howto-prev");
-  const howtoNextBtn = $("cr-howto-next");
   const howtoPosEl = $("cr-howto-pos");
   const howtoControlsEl = $("cr-howto-controls");
   const howtoDriveBodyEl = $("cr-howto-drive-body");
@@ -1406,8 +1405,6 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   /** @type {HTMLElement[]} AISLE slides, in order. Populated by initHowToScreen(). */
   let howtoSlides = [];
-  /** @type {HTMLElement[]} */
-  let howtoDots = [];
   let howtoSlideIndex = 0;
   /** Stops the visible slide's short playback check and removes its image. */
   let stopHowToArtPlayback = () => {};
@@ -1450,11 +1447,10 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     howtoSlideIndex = clamped;
     const last = clamped === howtoSlides.length - 1;
     howtoSlides.forEach((slide, i) => { slide.hidden = i !== clamped; });
-    howtoDots.forEach((dot, i) => { dot.classList.toggle("is-on", i === clamped); });
-    if (howtoPosEl) howtoPosEl.textContent = `${clamped + 1}/${howtoSlides.length}`;
+    if (howtoPosEl) howtoPosEl.textContent = `${clamped + 1} / ${howtoSlides.length}`;
     // * No wrap-around: this is a tutorial, and a 5 -> 1 jump reads as "there is more".
+    if (clamped === 0 && document.activeElement === howtoPrevBtn) howtoDoneBtn?.focus();
     if (howtoPrevBtn instanceof HTMLButtonElement) howtoPrevBtn.disabled = clamped === 0;
-    if (howtoNextBtn instanceof HTMLButtonElement) howtoNextBtn.disabled = last;
     const label = howtoDoneBtn?.querySelector(".cr-screen-btn-label");
     if (label) label.textContent = last ? "LET'S ROLL" : "NEXT ▸";
     const shown = howtoSlides[clamped];
@@ -1582,7 +1578,6 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   function initHowToScreen() {
     howtoSlides = Array.from(howtoScreen?.querySelectorAll(".cr-howto-slide") ?? []);
-    howtoDots = Array.from(howtoScreen?.querySelectorAll(".cr-howto-dot") ?? []);
     // * The primary is slide-aware, NOT an unconditional close — see showHowToSlide().
     // * Wiring a close here as well would make a NEXT click page AND dismiss.
     howtoDoneBtn?.addEventListener('click', () => {
@@ -1590,12 +1585,10 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       else closeHowToScreen({ userDismissed: true });
     });
     howtoPrevBtn?.addEventListener('click', () => pageHowTo(-1));
-    howtoNextBtn?.addEventListener('click', () => pageHowTo(1));
     howtoBackBtn?.addEventListener('click', () => closeHowToScreen({ userDismissed: true }));
     wireMenuPressFeedback(howtoDoneBtn);
     wireMenuPressFeedback(howtoBackBtn);
     wireMenuPressFeedback(howtoPrevBtn);
-    wireMenuPressFeedback(howtoNextBtn);
     hydrateHowToArt();
     renderHowToControls();
     showHowToSlide(0, { animate: false });
@@ -3023,17 +3016,13 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       name.className = "cr-chal-name";
       name.textContent = meta.title;
 
-      // * The mock's magenta reward pip has no data behind it (CHALLENGE_POOL
-      //   carries no reward field), so the rotation badge owns that slot; a
-      //   completed challenge swaps it for the REDEEMED stamp.
-      const badge = document.createElement("span");
-      badge.className = item.isComplete
-        ? "cr-chal-stamp"
-        : `cr-chal-badge type-${meta.type}`;
-      badge.textContent = item.isComplete ? "REDEEMED" : meta.type;
-
       header.appendChild(name);
-      header.appendChild(badge);
+      if (item.isComplete) {
+        const stamp = document.createElement("span");
+        stamp.className = "cr-chal-stamp";
+        stamp.textContent = "REDEEMED";
+        header.appendChild(stamp);
+      }
 
       const desc = document.createElement("div");
       desc.className = "cr-chal-desc";

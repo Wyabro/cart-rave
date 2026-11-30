@@ -177,11 +177,8 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 
 ## Last updated
 
-2026-09-14 (**CLUTCH-SLOMO-1** ship) — Worker
-`c214c758-075f-470c-8007-77df06dfdb6e`. VERIFY_OK `index-D28UWcmx.js`
-(attempt 1, 28 refs, 0×404). Symbol `setSlowMoStartMs` live in
-`gameBoot-cwnC8SEL.js`. SD-win defers ~1.2s slow-mo, then endRound.
-Owed: **CLUTCH-SLOMO-PT-1** on prod (hard-refresh https://www.cartclash.lol/).
+2026-11-29 (**UI-POLISH-1**, local): desktop HUD spacing, menu qualifier contrast,
+challenge readability, and tutorial copy, controls, and first-run cue.
 
 2026-09-14 (**RAM-ARREST-1** ship) — commit `6c5c139b` Worker
 `8476ccfb-660b-4d67-a9bc-ba902c4516f4`. VERIFY_OK `index-BQxMmoL7.js`

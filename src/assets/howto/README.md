@@ -17,7 +17,7 @@ deck: single column of text + chips, no empty frame.
 
 - `<token>.webp` (animated) turns that slot on. It is mounted only when its slide is
   visible, so playback does not begin behind the closed HOW TO PLAY overlay.
-- `<token>.still.webp` (optional) is shown instead when the visitor has
+- `<token>.still.webp` also works on its own, as on the HUD reference slide. It is shown when the visitor has
   `prefers-reduced-motion: reduce`, or when the visible animated image fails to load
   or advance. Absent is fine — the animated file remains the only available image;
   a frozen decoder still leaves its readable frame in place.
@@ -41,14 +41,6 @@ deck: single column of text + chips, no empty frame.
   canvas from `ImageDecoder` so Chromium cannot freeze an `<img>` WebP after one
   play. Browsers without that API keep a plain `<img>`. Load or decode failure
   selects the still. Paging or closing cancels playback.
-
-## AISLE 4's callouts — the one step that is not a drop-in
-
-The five `.cr-howto-callout` labels over the HUD frame are positioned by `--x`/`--y`
-percentages that were guessed against a blank placeholder. They stay hidden until a human
-adds `data-callouts="aimed"` to the hud slot in `index.html` and re-aims the coordinates
-against the real frame. Do that once `hud.webp` exists; the chip row on the slide names
-the same pieces in the meantime.
 
 Do not shoot these stills with `npm run shoot` — see SHOOT-SOFTGL-1 in
 `docs/planning/BACKLOG.md`; Wyatt captures them by hand.

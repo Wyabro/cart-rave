@@ -325,7 +325,7 @@ function setHudSuppressed(suppressed) {
 let hudLayoutRaf = null;
 let hudLayoutBound = false;
 /** @type {ResizeObserver | null} */
-let utilityResizeObserver = null;
+let hudRegionResizeObserver = null;
 
 /**
  * Measures the top-right utility strip (mute + optional menu) and publishes
@@ -402,12 +402,26 @@ function bindHudLayoutSync() {
     }
   }
 
-  // * Always re-bind: init() rebuilds the utility region; a one-shot observe would
-  // * point at a detached node after the second match.
+  // Rebind after init() rebuilds the HUD. Observe the timer separately from
+  // syncHudLayout() so the standings reserve follows its size without a per-frame read.
   if (typeof ResizeObserver !== "undefined" && elements.regions?.utility) {
-    utilityResizeObserver?.disconnect();
-    utilityResizeObserver = new ResizeObserver(scheduleHudLayoutSync);
-    utilityResizeObserver.observe(elements.regions.utility);
+    const root = elements.root;
+    const timer = elements.timer;
+    hudRegionResizeObserver?.disconnect();
+    hudRegionResizeObserver = new ResizeObserver((entries) => {
+      if (root && timer && entries.some(({ target }) => target === timer)) {
+        const width = Math.ceil(timer.getBoundingClientRect().width);
+        if (width > 0) {
+          const next = `${width}px`;
+          if (root.style.getPropertyValue("--hud-timer-width") !== next) {
+            root.style.setProperty("--hud-timer-width", next);
+          }
+        }
+      }
+      scheduleHudLayoutSync();
+    });
+    hudRegionResizeObserver.observe(elements.regions.utility);
+    if (timer) hudRegionResizeObserver.observe(timer, { box: "border-box" });
   }
 }
 

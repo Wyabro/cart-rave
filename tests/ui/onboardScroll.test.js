@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// onboardScroll.test.js — ONBOARD-SCROLL-1: focusing the HOW TO PLAY pager arrows
+// onboardScroll.test.js - ONBOARD-SCROLL-1: focusing the HOW TO PLAY pager buttons
 // creates a page scrollbar.
 //
 // * Source asserts (same rig as onboardFirstRun.test.js): pin the two rules that
@@ -31,12 +31,11 @@ const css = readFileSync(`${process.cwd()}/src/ui/styles/cart-rave-menu.css`, "u
 const FIXTURE = `
 <div id="cr-howto-screen" style="display:flex;">
   <div class="cr-screen cr-screen--panels cr-howto-panel">
-    <div class="cr-screen-panels cr-howto-body">
-      <div class="cr-howto-deck">
-        <div class="cr-howto-pager">
-          <button class="cr-howto-page" id="cr-howto-prev" type="button">◂</button>
-          <button class="cr-howto-page" id="cr-howto-next" type="button">▸</button>
-        </div>
+    <div class="cr-screen-panels cr-howto-body"></div>
+    <div class="cr-screen-actions cr-howto-actions">
+      <div class="cr-howto-pager">
+        <button class="cr-overlay-back cr-howto-page" id="cr-howto-prev" type="button" disabled>Previous</button>
+        <button class="cr-overlay-done cr-howto-page" id="cr-howto-done" type="button">Next</button>
       </div>
     </div>
   </div>
@@ -73,7 +72,7 @@ describe("ONBOARD-SCROLL-1 — a focused pager button stays inside the overlay (
 
   it("focuses the button and keeps the ring inside a scroll-closed overlay", () => {
     const screen = document.getElementById("cr-howto-screen");
-    const next = document.getElementById("cr-howto-next");
+    const next = document.getElementById("cr-howto-done");
 
     next.focus();
 

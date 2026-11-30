@@ -115,7 +115,7 @@ describe("ONBOARD-ATTRACT-1 — first-run guidance never takes over the menu", (
     expect(body).toMatch(/fadeIn\(\s*row/);
   });
 
-  it("uses a tracked smooth loop while reduced motion keeps only the static glow", () => {
+  it("uses a tracked smooth loop while reduced motion keeps the static print edge", () => {
     const start = fnBody(animations, "animateHowToAttract");
     expect(start).toMatch(/--cr-howto-beat/);
     expect(start).toMatch(/duration:\s*680/);

@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-11-28T23:53:29.114Z",
-    "commit": "c4a5e2b9"
+    "at": "2026-11-29T08:53:48.268Z",
+    "commit": "6872ea01"
   },
-  "source_digest": "c4760a57",
+  "source_digest": "230e9649",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1112,11 +1112,47 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 1,
-          "Medium": 3,
-          "Low": 2
+          "High": 2,
+          "Medium": 6,
+          "Low": 4
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "HUD-STANDINGS-PT-1 - timer clears the standings",
+            "notes": "**Owed: Wyatt playtest - HUD-STANDINGS-PT-1 - the timer and four-player standings stay apart.** Local checkout before deployment.<br>1. Start Solo and set the browser viewport to 1077×606.<br>2. During the round, resize through 1025, 1152, and 1280 px wide.<br>3. PASS if the entire timer is visible and all four scores fit at every width.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "MENU-QUALIFIER-PT-1 - selected mode qualifier stays readable",
+            "notes": "**Owed: Wyatt playtest - MENU-QUALIFIER-PT-1 - the selected mode label has clear contrast.** Local checkout before deployment.<br>1. Open the menu at 1077×606.<br>2. Highlight Solo, Quickplay, and Friends in turn with the keyboard.<br>3. PASS if VS BOTS, ONLINE, and PRIVATE are readable and fit their rows.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "TUTORIAL-HUD-PT-1 - the HUD reference matches a round",
+            "notes": "**Owed: Wyatt playtest - TUTORIAL-HUD-PT-1 - Aisle 4 matches the desktop HUD.** Local checkout before deployment.<br>1. Open How to Play and advance to Aisle 4.<br>2. Compare the clock, standings, KO feed, boost, and cargo labels with a Solo round.<br>3. PASS if the labels match the positions shown and cargo is identified on player nameplates.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "TUTORIAL-PAGER-PT-1 - tutorial controls work as one group",
+            "notes": "**Owed: Wyatt playtest - TUTORIAL-PAGER-PT-1 - the tutorial can be paged with the new footer.** Local checkout before deployment.<br>1. Open How to Play with keyboard or gamepad and advance through the deck.<br>2. Page back to Aisle 1 and confirm focus lands on Next. Page through to Let's Roll and exit.<br>3. PASS if Previous, the count, and Next stay visible together and Menu exits without paging.",
+            "ship1": null
+          },
+          {
+            "pri": "Low",
+            "item": "TUTORIAL-CUE-PT-1 - first-run cue reads without a glow",
+            "notes": "**Owed: Wyatt playtest - TUTORIAL-CUE-PT-1 - How to Play is discoverable on first run.** Local checkout before deployment.<br>1. Open the menu in a fresh browser profile.<br>2. Check with default and reduced motion. Open How to Play and return to the menu.<br>3. PASS if the cyan edge is visible before opening the tutorial, the selected mode still leads, and the first-run cue clears afterward.",
+            "ship1": null
+          },
+          {
+            "pri": "Low",
+            "item": "CHALLENGE-READABILITY-PT-1 - goal text reads clearly",
+            "notes": "**Owed: Wyatt playtest - CHALLENGE-READABILITY-PT-1 - challenge goals and completion state are easy to scan.** Local checkout before deployment.<br>1. Open Challenges in a desktop and phone-size viewport.<br>2. Check the Daily and Weekly groups and a completed challenge if available.<br>3. PASS if goals are readable, each cadence is labeled at the section, and completed goals still say REDEEMED.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "NET-LAG-PT-2 — non-host stays visually stable `[2pc]`",
