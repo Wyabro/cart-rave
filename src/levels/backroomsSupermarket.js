@@ -225,11 +225,10 @@ function makeNoiseGrid(n, rng) {
 }
 
 /**
- * Seamless commercial broadloom cut/loop-pile carpet texture (Backrooms Level 0 style):
- * multi-octave stochastic tufted pile FBM (macro nap/foot-traffic matting + plush fiber
- * clumps + dense multi-tone heathered wool/nylon flecks). Uses broadband value noise
- * instead of periodic sine waves so grazing perspective angles have ZERO moiré rings
- * while reading unmistakably as soft worn carpet. Seeded with makeRng.
+ * Seamless commercial broadloom carpet texture (Backrooms Level 0 style): coarse-to-medium
+ * organic nap clouds, matted pile patches, and soft woven broadloom clusters (8+ texels wide)
+ * with ZERO 1-pixel white noise or salt-and-pepper grain so it stays smooth and tactile
+ * under the CRT/VHS scanline post-FX filter. Seeded with makeRng.
  *
  * @returns {THREE.CanvasTexture}
  */
@@ -241,40 +240,33 @@ export function buildCarpetTexture() {
   const ctx = canvas.getContext("2d");
   const rng = makeRng(0xca29e701);
 
-  const gNap = makeNoiseGrid(8, rng); // macro vacuum/foot-traffic nap clouds (~0.4 m)
-  const gClump = makeNoiseGrid(32, rng); // medium matted pile clumps (~9 cm)
-  const gTuft = makeNoiseGrid(128, rng); // fine tufted yarn clusters (~2.3 cm)
-  const gMicro = makeNoiseGrid(256, rng); // crisp wool/nylon fiber knots (~1.1 cm)
+  const gNap = makeNoiseGrid(4, rng); // broad worn foot-traffic & vacuum nap clouds (~0.75 m)
+  const gPile = makeNoiseGrid(16, rng); // medium matted carpet-pile patches (~19 cm)
+  const gWeave = makeNoiseGrid(64, rng); // soft woven broadloom tuft clusters (~4.7 cm, 8 px wide)
 
   const img = ctx.createImageData(size, size);
   const data = img.data;
 
-  // Base sRGB calibrated for SRGBColorSpace parity with the arena's Rule 3 luma floor (~82 med).
-  const baseR = 186;
-  const baseG = 182;
-  const baseB = 150;
+  // Base sRGB calibrated for SRGBColorSpace parity with the arena's Rule 3 luma floor (~83 med).
+  const baseR = 179;
+  const baseG = 175;
+  const baseB = 144;
 
   for (let y = 0; y < size; y += 1) {
     const v = y / size;
     for (let x = 0; x < size; x += 1) {
       const u = x / size;
 
-      // Multi-scale stochastic carpet nap + plush yarn clumping (zero periodic sine spikes).
-      const nap = samplePeriodicNoise(gNap, 8, u, v) * 9.5;
-      const clump = samplePeriodicNoise(gClump, 32, u, v) * 7.5;
-      const tuft = samplePeriodicNoise(gTuft, 128, u, (v * 1.5) % 1) * 8.5;
-      const micro = samplePeriodicNoise(gMicro, 256, u, v) * 7.0;
-
-      // Dense heathered commercial nylon yarn grain (light plush tips + dark pile valleys).
-      const grain = (rng() - 0.5) * 20.0;
-      const roll = rng();
-      const fleck = roll < 0.055 ? -22.0 : roll > 0.95 ? 16.0 : 0.0;
+      // Coarse-to-medium smooth FBM nap & woven pile (zero fine 1-px CRT-aliasing grain).
+      const nap = samplePeriodicNoise(gNap, 4, u, v) * 10.5;
+      const pile = samplePeriodicNoise(gPile, 16, u, v) * 7.8;
+      const weave = samplePeriodicNoise(gWeave, 64, u, (v * 1.25) % 1) * 6.5;
 
       // Whisper-faint broadloom roll seam once per 3 m width (no square checkerboard).
-      const rollSeam = x === 0 ? -5.0 + rng() * 3.0 : 0.0;
+      const rollSeam = x < 2 ? -4.0 : 0.0;
 
-      const delta = nap + clump + tuft + micro + grain + fleck + rollSeam;
-      const warmShift = samplePeriodicNoise(gNap, 8, (u + 0.37) % 1, (v + 0.61) % 1) * 4.0;
+      const delta = nap + pile + weave + rollSeam;
+      const warmShift = samplePeriodicNoise(gNap, 4, (u + 0.37) % 1, (v + 0.61) % 1) * 4.2;
       const o = (y * size + x) * 4;
       data[o] = Math.max(0, Math.min(255, Math.round(baseR + delta + warmShift)));
       data[o + 1] = Math.max(0, Math.min(255, Math.round(baseG + delta * 0.98 + warmShift * 0.5)));
@@ -284,17 +276,18 @@ export function buildCarpetTexture() {
   }
   ctx.putImageData(img, 0, 0);
 
-  // Subtle short multi-angle plush carpet fibers layered on top for close-up softness.
-  for (let i = 0; i < 3600; i += 1) {
+  // Soft, broader woven broadloom pile dashes (low opacity, multi-pixel width — never noisy).
+  for (let i = 0; i < 1400; i += 1) {
     const sx = rng() * size;
     const sy = rng() * size;
-    const dark = rng() < 0.56;
+    const dark = rng() < 0.55;
     ctx.fillStyle = dark
-      ? `rgba(88,82,56,${0.08 + rng() * 0.11})`
-      : `rgba(232,226,192,${0.06 + rng() * 0.08})`;
-    const len = 1.5 + rng() * 2.8;
-    const horiz = rng() < 0.5;
-    ctx.fillRect(sx, sy, horiz ? len : 1.2, horiz ? 1.2 : len);
+      ? `rgba(92,86,60,${0.035 + rng() * 0.035})`
+      : `rgba(232,226,192,${0.03 + rng() * 0.03})`;
+    const len = 5 + rng() * 5;
+    const thick = 2.2 + rng() * 1.0;
+    const horiz = rng() < 0.65;
+    ctx.fillRect(sx, sy, horiz ? len : thick, horiz ? thick : len);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -307,34 +300,33 @@ export function buildCarpetTexture() {
 }
 
 /**
- * Matching seamless tangent-space normal map for `buildCarpetTexture()`: encodes broadband
- * multi-octave stochastic carpet pile clumps & fibrous yarn micro-relief (zero periodic
- * sine-wave moiré, zero tile-grid seams) so overhead fluorescents catch realistic plush pile.
+ * Matching seamless tangent-space normal map for `buildCarpetTexture()`: encodes smooth
+ * coarse-to-medium broadloom nap & woven pile undulations with ZERO per-pixel white noise
+ * so overhead fluorescents sculpt soft velvety carpet relief cleanly under CRT/VHS filters.
  *
  * @returns {THREE.DataTexture}
  */
 export function buildCarpetNormalTexture() {
   const size = 256;
   const rng = makeRng(0xca29e702);
-  const gNap = makeNoiseGrid(16, rng);
-  const gClump = makeNoiseGrid(64, rng);
-  const gTuft = makeNoiseGrid(128, rng);
+  const gNap = makeNoiseGrid(8, rng);
+  const gPile = makeNoiseGrid(32, rng);
+  const gWeave = makeNoiseGrid(64, rng);
   const heights = new Float32Array(size * size);
 
   for (let y = 0; y < size; y += 1) {
     const v = y / size;
     for (let x = 0; x < size; x += 1) {
       const u = x / size;
-      const nap = samplePeriodicNoise(gNap, 16, u, v) * 0.25;
-      const clump = samplePeriodicNoise(gClump, 64, u, v) * 0.42;
-      const tuft = samplePeriodicNoise(gTuft, 128, u, v) * 0.52;
-      const fiber = (rng() - 0.5) * 0.65;
-      heights[y * size + x] = nap + clump + tuft + fiber;
+      const nap = samplePeriodicNoise(gNap, 8, u, v) * 0.35;
+      const pile = samplePeriodicNoise(gPile, 32, u, v) * 0.45;
+      const weave = samplePeriodicNoise(gWeave, 64, u, (v * 1.25) % 1) * 0.48;
+      heights[y * size + x] = nap + pile + weave;
     }
   }
 
   const rgba = new Uint8Array(size * size * 4);
-  const strength = 2.6;
+  const strength = 1.6;
   for (let y = 0; y < size; y += 1) {
     const ym = (y - 1 + size) & (size - 1);
     const yp = (y + 1) & (size - 1);
@@ -5817,11 +5809,11 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   const floorMat = createPhysicalMaterial({
     map: carpetTex,
     normalMap: carpetNormalTex,
-    normalScale: new THREE.Vector2(1.25, 1.25),
+    normalScale: new THREE.Vector2(0.70, 0.70),
     color: 0xffffff,
     roughness: 0.98,
     metalness: 0.0,
-    sheen: 0.34,
+    sheen: 0.30,
     sheenRoughness: 0.90,
     sheenColor: 0xb6b092,
     envMapIntensity: getMaterialEnvMapIntensity() * carpetEnvScale,
@@ -6089,8 +6081,8 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   function dispose() {
     // * Neutralize the update closures so subsequent calls are no-ops,
     // * preventing any captured material references from being resurrected.
-    spotlightUpdateFn = () => {};
-    ceilingUpdateFn = () => {};
+    spotlightUpdateFn = () => { };
+    ceilingUpdateFn = () => { };
 
     for (const root of sceneRoots) {
       if (scene) scene.remove(root);

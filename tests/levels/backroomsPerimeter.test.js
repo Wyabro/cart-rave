@@ -149,7 +149,7 @@ describe("Storerooms perimeter, pit-ring, doorways & carpet upgrades (STORE-GFX-
     expect(src).not.toContain("Math.random()");
     expect(src).toContain("const carpetNormalTex = buildCarpetNormalTexture();");
     expect(src).toContain("normalMap: carpetNormalTex,");
-    expect(src).toContain("sheen: 0.34,");
+    expect(src).toContain("sheen: 0.30,");
     expect(src).toContain("DOORWAY_CUTOUTS");
     expect(src).toContain("...(doorways.ownedTextures ?? []),");
     expect(src).toContain("buildStaffOnlySignTexture()");
