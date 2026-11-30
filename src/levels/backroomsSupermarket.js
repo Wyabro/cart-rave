@@ -593,8 +593,9 @@ function buildPropSurfaceTexture(kind) {
 }
 
 /**
- * Furniture surface maps — wood grain, fabric weave, painted metal, dark plastic.
- * Keeps the pile from reading as flat Lego bricks under the spotlight.
+ * Furniture surface maps — worn oak wood, dusty upholstery fabric, scratched painted
+ * cabinet steel, and stippled charcoal office plastic. Keeps the centerpiece pile tactile
+ * and worn under the center ceiling fluorescent (`SRGBColorSpace`, `anisotropy = 4`).
  *
  * @param {"wood" | "fabric" | "metal" | "plastic"} kind
  * @returns {THREE.CanvasTexture}
@@ -613,13 +614,14 @@ function buildFurnitureTexture(kind) {
   );
 
   if (kind === "wood") {
-    ctx.fillStyle = "#7a5c38";
+    // Albedo-calibrated for SRGBColorSpace so oak desks stay warm and rich, never dark mud.
+    ctx.fillStyle = "#a27d50";
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 48; i += 1) {
+    for (let i = 0; i < 56; i += 1) {
       const y = rng() * size;
       const wobble = 4 + rng() * 10;
-      ctx.strokeStyle = `rgba(${40 + rng() * 30},${28 + rng() * 20},${12},${0.08 + rng() * 0.12})`;
-      ctx.lineWidth = 1 + rng() * 2.5;
+      ctx.strokeStyle = `rgba(${48 + rng() * 32},${32 + rng() * 20},${14},${0.08 + rng() * 0.13})`;
+      ctx.lineWidth = 1 + rng() * 2.4;
       ctx.beginPath();
       ctx.moveTo(0, y);
       for (let x = 0; x <= size; x += 16) {
@@ -627,88 +629,176 @@ function buildFurnitureTexture(kind) {
       }
       ctx.stroke();
     }
-    // Knots
+    // Wood knots.
     for (let i = 0; i < 5; i += 1) {
       const sx = rng() * size;
       const sy = rng() * size;
       const r = 4 + rng() * 8;
       const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
-      g.addColorStop(0, "rgba(50,32,14,0.35)");
-      g.addColorStop(1, "rgba(50,32,14,0)");
+      g.addColorStop(0, "rgba(52,34,14,0.38)");
+      g.addColorStop(1, "rgba(52,34,14,0)");
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(sx, sy, r, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Office desk wear: faint coffee mug rings + pale surface scratches.
+    for (let i = 0; i < 3; i += 1) {
+      ctx.strokeStyle = "rgba(54,36,18,0.22)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(36 + rng() * (size - 72), 36 + rng() * (size - 72), 11 + rng() * 7, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 18; i += 1) {
+      const sx = rng() * size;
+      const sy = rng() * size;
+      ctx.strokeStyle = "rgba(218,192,146,0.16)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + (rng() - 0.5) * 32, sy + (rng() - 0.5) * 14);
+      ctx.stroke();
+    }
   } else if (kind === "fabric") {
-    ctx.fillStyle = "#5a5048";
+    ctx.fillStyle = "#7e7164";
     ctx.fillRect(0, 0, size, size);
-    // Weave grid
+    // Cross-hatch upholstery weave.
     for (let y = 0; y < size; y += 3) {
-      ctx.fillStyle = `rgba(20,18,14,${0.06 + (y % 6 === 0 ? 0.05 : 0)})`;
+      ctx.fillStyle = `rgba(24,20,16,${0.06 + (y % 6 === 0 ? 0.05 : 0)})`;
       ctx.fillRect(0, y, size, 1);
     }
     for (let x = 0; x < size; x += 3) {
-      ctx.fillStyle = `rgba(30,26,20,${0.05 + (x % 6 === 0 ? 0.04 : 0)})`;
+      ctx.fillStyle = `rgba(34,28,22,${0.05 + (x % 6 === 0 ? 0.04 : 0)})`;
       ctx.fillRect(x, 0, 1, size);
     }
-    // Pilling / wear flecks
-    for (let i = 0; i < 900; i += 1) {
-      const v = 40 + Math.floor(rng() * 80);
-      ctx.fillStyle = `rgba(${v},${v - 4},${v - 10},${0.04 + rng() * 0.06})`;
+    // Pilling / wear flecks.
+    for (let i = 0; i < 950; i += 1) {
+      const v = 52 + Math.floor(rng() * 90);
+      ctx.fillStyle = `rgba(${v},${v - 4},${v - 10},${0.05 + rng() * 0.07})`;
       ctx.fillRect(rng() * size, rng() * size, 1 + rng() * 2, 1 + rng() * 2);
     }
-    // Soft edge wear bands
+    // Soft cushion seam & edge wear bands.
     const band = ctx.createLinearGradient(0, 0, 0, size);
-    band.addColorStop(0, "rgba(30,26,20,0.18)");
-    band.addColorStop(0.15, "rgba(30,26,20,0)");
-    band.addColorStop(0.85, "rgba(30,26,20,0)");
-    band.addColorStop(1, "rgba(30,26,20,0.22)");
+    band.addColorStop(0, "rgba(30,26,20,0.22)");
+    band.addColorStop(0.16, "rgba(30,26,20,0)");
+    band.addColorStop(0.84, "rgba(30,26,20,0)");
+    band.addColorStop(1, "rgba(30,26,20,0.24)");
     ctx.fillStyle = band;
     ctx.fillRect(0, 0, size, size);
   } else if (kind === "metal") {
-    ctx.fillStyle = "#6e726c";
+    // Painted warehouse/office enamel steel — clean world-tileable wear without oversized corner rivets.
+    ctx.fillStyle = "#92968e";
     ctx.fillRect(0, 0, size, size);
     for (let y = 0; y < size; y += 1) {
       const a = 0.03 + rng() * 0.05;
-      ctx.fillStyle = rng() < 0.5 ? `rgba(255,255,250,${a})` : `rgba(20,22,18,${a})`;
+      ctx.fillStyle = rng() < 0.5 ? `rgba(255,255,250,${a})` : `rgba(22,24,20,${a})`;
       ctx.fillRect(0, y, size, 1);
     }
-    // Panel seam
-    ctx.strokeStyle = "rgba(20,20,18,0.35)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(8, 8, size - 16, size - 16);
-    ctx.strokeStyle = "rgba(200,200,190,0.08)";
-    ctx.strokeRect(10, 10, size - 20, size - 20);
-    // Rivets
-    for (const [rx, ry] of [[18, 18], [size - 18, 18], [18, size - 18], [size - 18, size - 18]]) {
-      ctx.fillStyle = "rgba(40,42,38,0.4)";
-      ctx.beginPath();
-      ctx.arc(rx, ry, 3, 0, Math.PI * 2);
-      ctx.fill();
+    // Chipped paint flecks & handling scuffs.
+    for (let i = 0; i < 36; i += 1) {
+      const sx = rng() * size;
+      const sy = rng() * size;
+      const sw = 4 + rng() * 18;
+      const sh = 1.5 + rng() * 3.5;
+      ctx.fillStyle = rng() < 0.55
+        ? `rgba(48,46,40,${0.12 + rng() * 0.14})`
+        : `rgba(218,220,210,${0.08 + rng() * 0.1})`;
+      ctx.fillRect(sx, sy, sw, sh);
+    }
+    // Faint vertical grime streaks.
+    for (let i = 0; i < 12; i += 1) {
+      const sx = rng() * size;
+      const sy = rng() * size * 0.5;
+      const len = 24 + rng() * 64;
+      const g = ctx.createLinearGradient(sx, sy, sx, sy + len);
+      g.addColorStop(0, "rgba(58,48,32,0.12)");
+      g.addColorStop(1, "rgba(58,48,32,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(sx, sy, 3 + rng() * 5, len);
     }
   } else {
-    // Dark plastic / monitor bezel
-    ctx.fillStyle = "#2a2826";
+    // Charcoal office plastic / drawer fronts / CRT bezel — lifted out of crushed black so
+    // filing-cabinet drawers and monitor housings remain clearly legible under the spotlight.
+    ctx.fillStyle = "#5c5953";
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 600; i += 1) {
-      ctx.fillStyle = `rgba(255,255,255,${0.01 + rng() * 0.03})`;
-      ctx.fillRect(rng() * size, rng() * size, 1, 1);
+    for (let i = 0; i < 700; i += 1) {
+      const bright = rng() < 0.5;
+      ctx.fillStyle = bright
+        ? `rgba(255,252,242,${0.02 + rng() * 0.04})`
+        : `rgba(18,16,14,${0.03 + rng() * 0.05})`;
+      ctx.fillRect(rng() * size, rng() * size, 1.5, 1.5);
     }
+    // Faint peeled asset-tag sticker ghost.
+    ctx.fillStyle = "rgba(185,178,158,0.14)";
+    ctx.fillRect(34, 42, 46, 20);
+    ctx.strokeStyle = "rgba(28,26,22,0.22)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(34, 42, 46, 20);
+    // Subtle molded edge highlight & bevel shadow.
     const edge = ctx.createLinearGradient(0, 0, size, size);
-    edge.addColorStop(0, "rgba(255,255,255,0.06)");
+    edge.addColorStop(0, "rgba(255,252,242,0.08)");
     edge.addColorStop(0.5, "rgba(0,0,0,0)");
-    edge.addColorStop(1, "rgba(0,0,0,0.2)");
+    edge.addColorStop(1, "rgba(0,0,0,0.22)");
     ctx.fillStyle = edge;
     ctx.fillRect(0, 0, size, size);
-    ctx.strokeStyle = "rgba(0,0,0,0.35)";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(1, 1, size - 2, size - 2);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Seeded dead 1990s CRT monitor glass texture: dark olive-grey phosphor tube face,
+ * subtle inner tube vignette, faint phosphor scanlines, and dusty bezel corners.
+ * @returns {THREE.CanvasTexture}
+ */
+function buildCrtScreenTexture() {
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const rng = makeRng(0xc275c2ee);
+
+  ctx.fillStyle = "#1c2420";
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle curved phosphor dome sheen in the center of the dead glass tube.
+  const dome = ctx.createRadialGradient(
+    size * 0.44, size * 0.40, 6,
+    size * 0.5, size * 0.5, size * 0.62,
+  );
+  dome.addColorStop(0, "rgba(92,112,100,0.42)");
+  dome.addColorStop(0.55, "rgba(42,54,48,0.22)");
+  dome.addColorStop(1, "rgba(10,12,11,0.75)");
+  ctx.fillStyle = dome;
+  ctx.fillRect(0, 0, size, size);
+
+  // Faint dead CRT horizontal scanline mask + corner dust specks.
+  ctx.fillStyle = "rgba(0,0,0,0.16)";
+  for (let y = 0; y < size; y += 3) {
+    ctx.fillRect(0, y, size, 1);
+  }
+  for (let i = 0; i < 60; i += 1) {
+    ctx.fillStyle = `rgba(170,165,148,${0.03 + rng() * 0.05})`;
+    ctx.fillRect(rng() * size, rng() * size, 1.5, 1.5);
+  }
+
+  // Dark inner glass recess bezel border.
+  ctx.strokeStyle = "rgba(8,10,9,0.9)";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, size - 8, size - 8);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
@@ -1942,31 +2032,79 @@ function buildWallpaperPlaneGeometry(spanW, bottomY, topY, vSegments = 24) {
  *   ownedTextures: THREE.Texture[],
  * }}
  */
-function buildCenterFurniturePile(scene, world) {
+/**
+ * Builds the five merged visual geometries (`wood`, `fabric`, `metal`, `dark`, `screen`)
+ * for The Storerooms centerpiece office-furniture pile: 5-star swivel chairs, pedestal
+ * desks with modesty panels, segmented 3-cushion couches, detailed filing cabinets with
+ * readable drawer fronts & brushed-metal label pulls, and boxy 1990s CRT monitors with
+ * recessed dark-glass screens. Applies world-scaled UVs and multi-field vertex wear
+ * (height dirt + radial crevice AO + upward-facing dust + per-piece tonal variation).
+ *
+ * Exported pure for focused unit tests.
+ *
+ * @returns {{
+ *   wood: THREE.BufferGeometry,
+ *   fabric: THREE.BufferGeometry,
+ *   metal: THREE.BufferGeometry,
+ *   dark: THREE.BufferGeometry,
+ *   screen: THREE.BufferGeometry,
+ * }}
+ */
+export function buildStoreroomsFurniturePileGeometries() {
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
-  const group = new THREE.Group();
-  // * Visual mound only — physics hull is fixed below. Scale furniture up for cart-relative
-  // * size, pack placement inward so the obstacle silhouette stays about the same.
-  const pileVisualGroup = new THREE.Group();
-  pileVisualGroup.scale.setScalar(1);
-  group.add(pileVisualGroup);
 
   // ~50% larger pieces than the old 0.85-group layout (1.5 / 0.85 ≈ 1.76× that look).
   // PACK pulls origins inward so pieces nest/overlap instead of floating in a sparse lattice.
   const PIECE_SCALE = 1.5;
   const PACK = 0.68;
+  const UV_METERS = 0.85;
 
-  const parts = { wood: [], fabric: [], metal: [], dark: [] };
+  /** @type {Record<"wood" | "fabric" | "metal" | "dark" | "screen", THREE.BufferGeometry[]>} */
+  const parts = { wood: [], fabric: [], metal: [], dark: [], screen: [] };
+  const rng = makeRng(0x911e0ff1);
+  let pieceToneR = 1;
+  let pieceToneG = 1;
+  let pieceToneB = 1;
 
-  // Emit one box into a material bucket, placed in a piece's local frame then transformed
-  // into world space by that piece's matrix.
-  const addBox = (bucket, parent, sx, sy, sz, px, py, pz) => {
+  const nextPieceTone = (hueSpread = 0.04) => {
+    const base = 0.88 + rng() * 0.24; // 0.88..1.12 per-piece value variation
+    const warm = (rng() - 0.5) * hueSpread;
+    pieceToneR = base * (1 + warm);
+    pieceToneG = base;
+    pieceToneB = base * (1 - warm);
+  };
+
+  // Emit one box into a material bucket with world-scaled UVs (fixing the 11× texel stretch
+  // on chair legs) and per-piece tonal seed baked into vertex colors.
+  const addBox = (bucket, parent, sx, sy, sz, px, py, pz, rx = 0, ry = 0, rz = 0, uvMeters = UV_METERS) => {
     const local = new THREE.Matrix4().compose(
       new THREE.Vector3(px, py, pz),
-      new THREE.Quaternion(),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, "YXZ")),
       new THREE.Vector3(sx, sy, sz),
     );
-    bucket.push(unitBox.clone().applyMatrix4(parent.clone().multiply(local)));
+    const geo = unitBox.clone();
+    if (uvMeters > 0 && geo.attributes.uv) {
+      const uv = geo.attributes.uv;
+      const wsx = sx * PIECE_SCALE;
+      const wsy = sy * PIECE_SCALE;
+      const wsz = sz * PIECE_SCALE;
+      const spans = [[wsz, wsy], [wsz, wsy], [wsx, wsz], [wsx, wsz], [wsx, wsy], [wsx, wsy]];
+      for (let i = 0; i < uv.count; i += 1) {
+        const [spanU, spanV] = spans[Math.min(5, Math.floor(i / 4))];
+        uv.setXY(i, uv.getX(i) * (spanU / uvMeters), uv.getY(i) * (spanV / uvMeters));
+      }
+      uv.needsUpdate = true;
+    }
+    geo.applyMatrix4(parent.clone().multiply(local));
+    const count = geo.attributes.position.count;
+    const col = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      col[i * 3] = pieceToneR;
+      col[i * 3 + 1] = pieceToneG;
+      col[i * 3 + 2] = pieceToneB;
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    bucket.push(geo);
   };
 
   // Piece-local → world transform (packed position + yaw/tilt/roll + uniform piece scale).
@@ -1977,63 +2115,157 @@ function buildCenterFurniturePile(scene, world) {
       new THREE.Vector3(PIECE_SCALE, PIECE_SCALE, PIECE_SCALE),
     );
 
-  // ----- Recognizable furniture builders (local origin at the floor footprint) -----
+  // ----- Sculpted office furniture archetypes (local origin at floor footprint) -----
+
   const desk = (m, w = 1.8, d = 1.0) => {
+    nextPieceTone(0.06);
     const legH = 0.72;
-    const topT = 0.08;
-    addBox(parts.wood, m, w, topT, d, 0, legH + topT / 2, 0);
+    const topT = 0.075;
+    // Oak desktop + recessed dark rubber bumper edge trim underneath.
+    addBox(parts.wood, m, w, topT, d, 0, legH + topT * 0.5, 0);
+    addBox(parts.dark, m, w - 0.04, 0.035, d - 0.04, 0, legH - 0.015, 0);
+    // Steel modesty panel across the back.
+    addBox(parts.metal, m, w - 0.18, 0.38, 0.035, 0, legH - 0.21, -d * 0.5 + 0.11);
+    // Side 2-drawer hanging steel pedestal on +X side with readable drawer fronts & metal pulls.
+    const pedW = Math.min(0.46, w * 0.28);
+    const pedH = 0.48;
+    const pedD = d - 0.16;
+    const pedX = w * 0.5 - pedW * 0.5 - 0.1;
+    addBox(parts.metal, m, pedW, pedH, pedD, pedX, legH - pedH * 0.5 - 0.02, 0.02);
+    for (let di = 0; di < 2; di += 1) {
+      const dy = legH - 0.14 - di * 0.22;
+      addBox(parts.dark, m, pedW - 0.06, 0.18, 0.03, pedX, dy, pedD * 0.5 + 0.025);
+      addBox(parts.metal, m, 0.14, 0.025, 0.04, pedX, dy + 0.02, pedD * 0.5 + 0.05);
+    }
+    // 4 tubular steel legs + side stretcher bars + dark foot glides.
     for (const sx of [-1, 1]) {
+      const lx = sx * (w * 0.5 - 0.09);
       for (const sz of [-1, 1]) {
-        addBox(parts.metal, m, 0.08, legH, 0.08, sx * (w / 2 - 0.1), legH / 2, sz * (d / 2 - 0.1));
+        const lz = sz * (d * 0.5 - 0.09);
+        addBox(parts.metal, m, 0.065, legH, 0.065, lx, legH * 0.5, lz);
+        addBox(parts.dark, m, 0.08, 0.04, 0.08, lx, 0.02, lz);
       }
+      addBox(parts.metal, m, 0.045, 0.045, d - 0.2, lx, 0.16, 0);
     }
   };
 
   const chair = (m) => {
+    nextPieceTone(0.08);
     const seatY = 0.5;
     const sw = 0.56;
-    const sd = 0.56;
-    addBox(parts.fabric, m, sw, 0.1, sd, 0, seatY, 0);
-    addBox(parts.fabric, m, sw, 0.62, 0.09, 0, seatY + 0.36, -sd / 2 + 0.05);
+    const sd = 0.54;
+    // 5-star swivel caster base + central pneumatic lift cylinder (replaces 4 stick legs).
+    addBox(parts.metal, m, 0.085, 0.36, 0.085, 0, 0.28, 0);
+    addBox(parts.dark, m, 0.11, 0.12, 0.11, 0, 0.11, 0);
+    for (let li = 0; li < 5; li += 1) {
+      const ang = (li / 5) * Math.PI * 2 + 0.25;
+      const legLen = 0.3;
+      const rMid = legLen * 0.52;
+      addBox(
+        parts.dark, m, 0.05, 0.045, legLen,
+        Math.sin(ang) * rMid, 0.09, Math.cos(ang) * rMid,
+        0.14, ang, 0,
+      );
+      const rWheel = legLen * 0.94;
+      addBox(
+        parts.dark, m, 0.055, 0.06, 0.055,
+        Math.sin(ang) * rWheel, 0.03, Math.cos(ang) * rWheel,
+      );
+    }
+    // Molded plastic underside pan + upholstered seat cushion.
+    addBox(parts.dark, m, sw - 0.04, 0.04, sd - 0.04, 0, seatY - 0.045, 0);
+    addBox(parts.fabric, m, sw, 0.095, sd, 0, seatY + 0.015, 0);
+    // Steel backrest spine + tilted contoured upholstered backrest.
+    addBox(parts.metal, m, 0.08, 0.38, 0.04, 0, seatY + 0.16, -sd * 0.5 - 0.01, -0.14, 0, 0);
+    addBox(parts.fabric, m, sw - 0.04, 0.54, 0.095, 0, seatY + 0.38, -sd * 0.5 + 0.04, -0.12, 0, 0);
+    // Dual T-shaped armrests.
     for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        addBox(parts.metal, m, 0.06, seatY, 0.06, sx * (sw / 2 - 0.06), seatY / 2, sz * (sd / 2 - 0.06));
-      }
+      const ax = sx * (sw * 0.5 + 0.02);
+      addBox(parts.metal, m, 0.04, 0.22, 0.05, ax, seatY + 0.11, -0.02);
+      addBox(parts.dark, m, 0.07, 0.04, 0.34, ax, seatY + 0.23, 0.01);
     }
   };
 
   const couch = (m, len = 2.6) => {
-    const baseH = 0.45;
-    const depth = 1.0;
-    addBox(parts.fabric, m, len, baseH, depth, 0, baseH / 2, 0);
-    addBox(parts.fabric, m, len - 0.5, 0.22, depth - 0.2, 0, baseH + 0.11, 0.06);
-    addBox(parts.fabric, m, len, 0.62, 0.26, 0, baseH + 0.3, -depth / 2 + 0.13);
+    nextPieceTone(0.08);
+    const baseH = 0.36;
+    const depth = 1.02;
+    const armW = 0.26;
+    const innerLen = len - armW * 2;
+    // 4 stubby tapered dark feet + upholstered lower base deck.
     for (const sx of [-1, 1]) {
-      addBox(parts.fabric, m, 0.26, 0.6, depth, sx * (len / 2 - 0.13), 0.34, 0);
+      for (const sz of [-1, 1]) {
+        addBox(parts.dark, m, 0.1, 0.09, 0.1, sx * (len * 0.5 - 0.14), 0.045, sz * (depth * 0.5 - 0.14));
+      }
+    }
+    addBox(parts.fabric, m, len - 0.06, baseH, depth - 0.04, 0, 0.09 + baseH * 0.5, 0);
+    // 3 individually segmented seat cushions & reclined back bolsters with shadow seams.
+    const cushions = 3;
+    const gap = 0.035;
+    const cw = (innerLen - gap * (cushions + 1)) / cushions;
+    for (let ci = 0; ci < cushions; ci += 1) {
+      const cx = -innerLen * 0.5 + gap + cw * 0.5 + ci * (cw + gap);
+      addBox(parts.fabric, m, cw, 0.18, depth - 0.22, cx, 0.09 + baseH + 0.09, 0.07);
+      addBox(parts.fabric, m, cw, 0.52, 0.22, cx, 0.09 + baseH + 0.35, -depth * 0.5 + 0.18, -0.14, 0, 0);
+    }
+    // Solid back frame + tiered rolled armrests.
+    addBox(parts.fabric, m, len, 0.64, 0.16, 0, 0.09 + baseH + 0.24, -depth * 0.5 + 0.08);
+    for (const sx of [-1, 1]) {
+      const ax = sx * (len * 0.5 - armW * 0.5);
+      addBox(parts.fabric, m, armW, 0.56, depth, ax, 0.09 + 0.28, 0);
+      addBox(parts.fabric, m, armW - 0.05, 0.1, depth - 0.04, ax, 0.09 + 0.60, 0);
     }
   };
 
   const cabinet = (m, h = 1.5) => {
-    const w = 0.9;
+    nextPieceTone(0.05);
+    const w = 0.92;
     const d = 1.1;
-    addBox(parts.metal, m, w, h, d, 0, h / 2, 0);
-    const n = Math.max(2, Math.round(h / 0.55));
-    const dh = (h - 0.08) / n;
+    // Steel carcass + overhanging top cap lip + recessed dark toe-kick plinth.
+    addBox(parts.dark, m, w - 0.06, 0.08, d - 0.08, 0, 0.04, -0.02);
+    addBox(parts.metal, m, w, h - 0.06, d, 0, 0.06 + (h - 0.06) * 0.5, 0);
+    addBox(parts.metal, m, w + 0.035, 0.045, d + 0.035, 0, h + 0.015, 0);
+    const n = Math.max(2, Math.round(h / 0.52));
+    const usableH = h - 0.14;
+    const dh = usableH / n;
     for (let i = 0; i < n; i += 1) {
-      const cy = 0.04 + dh / 2 + i * dh;
-      addBox(parts.dark, m, w - 0.12, dh - 0.06, 0.04, 0, cy, d / 2);
-      addBox(parts.dark, m, 0.26, 0.05, 0.07, 0, cy, d / 2 + 0.04);
+      const cy = 0.1 + dh * 0.5 + i * dh;
+      // Readable charcoal drawer front + brushed-metal label holder + steel pull bar.
+      addBox(parts.dark, m, w - 0.1, dh - 0.05, 0.045, 0, cy, d * 0.5 + 0.01);
+      addBox(parts.metal, m, 0.24, 0.09, 0.025, 0, cy + dh * 0.18, d * 0.5 + 0.038);
+      addBox(parts.metal, m, 0.3, 0.035, 0.055, 0, cy - dh * 0.06, d * 0.5 + 0.052);
     }
   };
 
   const monitor = (m) => {
-    addBox(parts.dark, m, 0.92, 0.56, 0.08, 0, 0.62, 0);
-    addBox(parts.dark, m, 0.2, 0.3, 0.2, 0, 0.15, 0);
+    nextPieceTone(0.04);
+    const bw = 0.9;
+    const bh = 0.72;
+    const bd = 0.28;
+    const cy = 0.58;
+    const frameT = 0.09;
+    // Swivel tilt-stand base + cylindrical-feel neck.
+    addBox(parts.dark, m, 0.46, 0.06, 0.42, 0, 0.03, -0.02);
+    addBox(parts.dark, m, 0.22, 0.18, 0.22, 0, 0.15, -0.02);
+    // Front CRT housing bezel (4 perimeter bars around a true recessed glass pocket).
+    addBox(parts.dark, m, bw, frameT, bd, 0, cy + bh * 0.5 - frameT * 0.5, 0);
+    addBox(parts.dark, m, bw, frameT + 0.03, bd, 0, cy - bh * 0.5 + (frameT + 0.03) * 0.5, 0);
+    addBox(parts.dark, m, frameT, bh - frameT * 2, bd, -bw * 0.5 + frameT * 0.5, cy, 0);
+    addBox(parts.dark, m, frameT, bh - frameT * 2, bd, bw * 0.5 - frameT * 0.5, cy, 0);
+    // Recessed glossy dead CRT glass tube face (+Z, 0..1 UVs preserved for tube vignette).
+    addBox(
+      parts.screen, m,
+      bw - frameT * 2 + 0.02, bh - frameT * 2 - 0.02, 0.04,
+      0, cy + 0.015, bd * 0.5 - 0.05,
+      0, 0, 0, 0,
+    );
+    // Tapered boxy rear cathode-tube bulge & top heat-vent block.
+    addBox(parts.dark, m, bw * 0.72, bh * 0.74, 0.32, 0, cy, -bd * 0.5 - 0.14);
+    addBox(parts.dark, m, bw * 0.46, bh * 0.48, 0.22, 0, cy, -bd * 0.5 - 0.36);
+    addBox(parts.metal, m, 0.08, 0.03, 0.04, bw * 0.34, cy - bh * 0.5 + 0.06, bd * 0.5 + 0.01);
   };
 
-  // ----- Messy stacked layout (chaotic, dense, ~6.5m tall) -----
-  // Furniture only — no cardboard fill cubes (they read as bright Lego under the spot).
-
+  // ----- Messy stacked layout (exact original footprint & ~6.5 m peak inside hullRings) -----
   // Base ring (y≈0) — packed full around the footprint.
   couch(piece(-1.9, 0.0, 1.4, 0.5, 0.02, 0.0));
   couch(piece(1.7, 0.0, 1.9, 2.5, 0.0, 0.05), 2.4);
@@ -2046,7 +2278,6 @@ function buildCenterFurniturePile(scene, world) {
   cabinet(piece(-2.9, 0.0, -1.4, 2.2), 1.3);
   chair(piece(-0.4, 0.0, 0.2, 0.5));
   chair(piece(1.0, 0.0, 0.0, -0.6));
-  // Extra base furniture where crates used to bulk the footprint.
   chair(piece(3.0, 0.0, -0.3, 0.4));
   desk(piece(0.1, 0.0, -2.5, -0.2), 1.5, 0.9);
 
@@ -2088,6 +2319,73 @@ function buildCenterFurniturePile(scene, world) {
   chair(piece(0.35, 5.35, -0.15, 0.6, 0.3, 0.2));
 
   unitBox.dispose();
+
+  /**
+   * Multi-field pile wear bake: combines per-piece tonal variation with height grime,
+   * radial crevice AO (deeper interior faces darken cleanly), and subtle upward-facing
+   * settled dust on horizontal surfaces.
+   *
+   * @param {THREE.BufferGeometry} geo
+   * @param {boolean} isScreen
+   */
+  const bakePileWear = (geo, isScreen) => {
+    geo.computeVertexNormals();
+    const pos = geo.attributes.position;
+    const norm = geo.attributes.normal;
+    const col = geo.attributes.color;
+    for (let i = 0; i < pos.count; i += 1) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const t = Math.max(0, Math.min(1, y / 5.5));
+      // 0.60 floor grime → 0.94 peak (conservative under the center ceiling light).
+      const heightDirt = 0.60 + 0.34 * t;
+      // Radial crevice AO: vertices buried deeper inside the mound envelope darken cleanly.
+      const r = Math.hypot(x, z);
+      const envR = Math.max(0.85, 3.45 - y * 0.46);
+      const exposed = Math.min(1, r / envR);
+      const creviceAo = 0.74 + 0.26 * smooth01(exposed);
+      // Upward-facing dust settling on desk tops, cabinet roofs, and cushions.
+      const ny = norm ? Math.max(0, norm.getY(i)) : 0;
+      const dust = isScreen ? 0 : 0.065 * ny * ny;
+
+      const baseR = col ? col.getX(i) : 1;
+      const baseG = col ? col.getY(i) : 1;
+      const baseB = col ? col.getZ(i) : 1;
+      const mul = heightDirt * creviceAo;
+      col.setXYZ(
+        i,
+        Math.min(1.08, baseR * mul * 0.98 + dust),
+        Math.min(1.08, baseG * mul * 0.95 + dust * 0.96),
+        Math.min(1.08, baseB * mul * 0.90 + dust * 0.88),
+      );
+    }
+    col.needsUpdate = true;
+  };
+
+  const mergeBucket = (bucket, isScreen = false) => {
+    const merged = BufferGeometryUtils.mergeGeometries(bucket, false);
+    bucket.forEach((g) => g.dispose());
+    bakePileWear(merged, isScreen);
+    return merged;
+  };
+
+  return {
+    wood: mergeBucket(parts.wood),
+    fabric: mergeBucket(parts.fabric),
+    metal: mergeBucket(parts.metal),
+    dark: mergeBucket(parts.dark),
+    screen: mergeBucket(parts.screen, true),
+  };
+}
+
+function buildCenterFurniturePile(scene, world) {
+  const group = new THREE.Group();
+  const pileVisualGroup = new THREE.Group();
+  pileVisualGroup.scale.setScalar(1);
+  group.add(pileVisualGroup);
+
+  const pileGeos = buildStoreroomsFurniturePileGeometries();
 
   // ----- Physics: stacked convex-hull layers (no concave traps, tighter than one big dome) -----
   const hullRings = [
@@ -2152,82 +2450,64 @@ function buildCenterFurniturePile(scene, world) {
   );
   bodies.push(body);
 
-  // ----- Materials + per-material merge -----
+  // ----- Materials + per-material merge (UVs already world-scaled in geometry) -----
   const woodTex = buildFurnitureTexture("wood");
-  woodTex.repeat.set(1.4, 1.4);
   const fabricTex = buildFurnitureTexture("fabric");
-  fabricTex.repeat.set(2.2, 2.2);
   const metalTex = buildFurnitureTexture("metal");
-  metalTex.repeat.set(1.1, 1.1);
   const plasticTex = buildFurnitureTexture("plastic");
-  plasticTex.repeat.set(1.0, 1.0);
+  const screenTex = buildCrtScreenTexture();
 
   const woodMat = new THREE.MeshStandardMaterial({
     map: woodTex,
-    color: 0xc4a06a,
-    roughness: 0.88,
+    bumpMap: woodTex,
+    bumpScale: 0.012,
+    color: 0xd8ba8c,
+    roughness: 0.86,
     metalness: 0.02,
     vertexColors: true,
   });
   const fabricMat = new THREE.MeshStandardMaterial({
     map: fabricTex,
-    color: 0x9a9084,
-    roughness: 0.97,
+    color: 0xb6aca0,
+    roughness: 0.96,
     metalness: 0.0,
     vertexColors: true,
   });
   const metalMat = new THREE.MeshStandardMaterial({
     map: metalTex,
-    color: 0xa8aca4,
-    roughness: 0.72,
-    metalness: 0.42,
+    bumpMap: metalTex,
+    bumpScale: 0.01,
+    color: 0xc2c6be,
+    roughness: 0.68,
+    metalness: 0.44,
     vertexColors: true,
   });
   const darkMat = new THREE.MeshStandardMaterial({
     map: plasticTex,
-    color: 0x6a6660,
-    roughness: 0.9,
-    metalness: 0.06,
+    color: 0xb0aba2,
+    roughness: 0.86,
+    metalness: 0.08,
+    vertexColors: true,
+  });
+  const screenMat = new THREE.MeshStandardMaterial({
+    map: screenTex,
+    color: 0xffffff,
+    roughness: 0.14,
+    metalness: 0.12,
     vertexColors: true,
   });
 
-  /**
-   * Bake height-based dirt into vertex colors so lower pile pieces read grimier.
-   * Kept conservative at the top so the spotlight doesn't blow materials to white.
-   * @param {THREE.BufferGeometry} geo
-   */
-  const bakePileWear = (geo) => {
-    const pos = geo.attributes.position;
-    const colors = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i += 1) {
-      const y = pos.getY(i);
-      const t = Math.max(0, Math.min(1, y / 5.5));
-      // 0.55 floor dirt → 0.88 peak (never full white under bloom).
-      const dirt = 0.55 + 0.33 * t;
-      colors[i * 3] = dirt * 0.96;
-      colors[i * 3 + 1] = dirt * 0.92;
-      colors[i * 3 + 2] = dirt * 0.86;
-    }
-    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  };
+  const ownedGeometries = [
+    pileGeos.wood, pileGeos.fabric, pileGeos.metal, pileGeos.dark, pileGeos.screen,
+  ];
+  const ownedMaterials = [woodMat, fabricMat, metalMat, darkMat, screenMat];
+  const ownedTextures = [woodTex, fabricTex, metalTex, plasticTex, screenTex];
 
-  const ownedGeometries = [];
-  const ownedMaterials = [];
-  const ownedTextures = [woodTex, fabricTex, metalTex, plasticTex];
-  const mergeAdd = (bucket, mat) => {
-    if (bucket.length === 0) return;
-    const merged = BufferGeometryUtils.mergeGeometries(bucket, false);
-    bucket.forEach((g) => g.dispose());
-    bakePileWear(merged);
-    ownedGeometries.push(merged);
-    ownedMaterials.push(mat);
-    pileVisualGroup.add(new THREE.Mesh(merged, mat));
-  };
-
-  mergeAdd(parts.wood, woodMat);
-  mergeAdd(parts.fabric, fabricMat);
-  mergeAdd(parts.metal, metalMat);
-  mergeAdd(parts.dark, darkMat);
+  pileVisualGroup.add(new THREE.Mesh(pileGeos.wood, woodMat));
+  pileVisualGroup.add(new THREE.Mesh(pileGeos.fabric, fabricMat));
+  pileVisualGroup.add(new THREE.Mesh(pileGeos.metal, metalMat));
+  pileVisualGroup.add(new THREE.Mesh(pileGeos.dark, darkMat));
+  pileVisualGroup.add(new THREE.Mesh(pileGeos.screen, screenMat));
 
   const pileShadows = createStaticContactShadowCluster(
     [
