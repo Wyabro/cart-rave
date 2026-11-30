@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-11-30T19:22:32.474Z",
-    "commit": "4c93db67"
+    "at": "2026-11-30T20:13:48.399Z",
+    "commit": "4b9f7077"
   },
-  "source_digest": "accb3c8b",
+  "source_digest": "7bec5054",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -882,24 +882,6 @@
   "workstreams": {
     "queue": [
       {
-        "id": "SOFTGL-DISMISS-1",
-        "what": "software-GL modal one-shot per session",
-        "status": "✅ CLOSED 09-01 — SOFTGL-DISMISS-PT-1 PASS (local `?forcegpu=sw`)",
-        "state": "done"
-      },
-      {
-        "id": "RESTART-ROUND-1",
-        "what": "pause RESTART ROUND must not advance RD",
-        "status": "✅ CLOSED 09-01 — RESTART-ROUND-PT-1 PASS (local Playwright)",
-        "state": "done"
-      },
-      {
-        "id": "PAUSE-SLIDER-DELAY-1",
-        "what": "pause overlay empty ~1 s before sliders",
-        "status": "✅ CLOSED 09-01 — PAUSE-SLIDER-DELAY-PT-1 PASS (local Playwright)",
-        "state": "done"
-      },
-      {
         "id": "MENU-SHORTWIN-1",
         "what": "menu readable at CrazyGames 1077×606",
         "status": "✅ CLOSED 09-02 — MENU-SHORTWIN-PT-1 PASS (local 1077×606)",
@@ -966,6 +948,12 @@
         "state": "done"
       },
       {
+        "id": "STORE-GFX-CEILING-1",
+        "what": "Storerooms ceiling troffers, working center fixture (2,2), 3D plenum gaps, fan & baked ceiling",
+        "status": "✅ landed on `cart-clash` (pushed, not deployed); STORE-GFX-CEILING-1-PT-1 owed",
+        "state": "done"
+      },
+      {
         "id": "BRAND-1",
         "what": "Domain cutover",
         "status": "🧊 frozen ([brand.md](./brand.md))",
@@ -973,7 +961,7 @@
       }
     ],
     "next_actions": [
-      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: SUNDIAL-GFX-HORIZON/CENTER/ARCH/SEA-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
+      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: STORE-GFX-CEILING-1-PT-1, SUNDIAL-GFX-HORIZON/CENTER/ARCH/SEA-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
       {
@@ -1118,11 +1106,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 10,
+          "Medium": 11,
           "High": 2,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "STORE-GFX-CEILING-1-PT-1 — Storerooms troffers, working center ceiling light, recessed 3D plenum gaps, exhaust fan & baked ceiling",
+            "notes": "**Owed: Wyatt playtest — STORE-GFX-CEILING-1-PT-1 — upgraded Storerooms ceiling, recessed troffers, working center fixture (2,2), 3D plenum cavities, and anchored hero lights read cleanly on High and Low.** Pushed to `origin/cart-clash`, not yet deployed (`npm run dev`).<br>1. Start Solo on The Storerooms (High) and look up across the room: verify every fluorescent troffer sits flush with clean 3-bay louver ribs (no protruding 4.8 m end-rail ears) and twin-tube prismatic diffusers.<br>2. Check the center ceiling light directly over the furniture pile: confirm the original full-size ceiling fixture works and flickers cleanly with no mini hanging work-light underneath.<br>3. Inspect the dead corner (-X/+Z), sick-green fixture (+X/-Z), recessed ceiling gaps (plenum joists/ducts, cool skylight plenum, 4-blade spinning fan), and bowed water-stained sagging tiles.<br>4. Reload with `?preset=low` and confirm sharp troffers/plenums, zero milky wash, and smooth FPS.<br>5. PASS if the ceiling reads as a cohesive worn commercial grid with preserved Rule 3 blacks and unchanged gameplay/floor/ceiling collisions.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "SUNDIAL-GFX-HORIZON-PT-1 — Sundial sculpted islands, arcology skyline, ringed planet, orbital gate & ships",

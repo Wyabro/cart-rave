@@ -112,6 +112,17 @@ const PIT_INNER_RADIUS = 66; // meters
 // * Ceiling fixture grid — shared by buildCeiling() and floor light-pool baking.
 const CEILING_FIXTURE_GRID = 5;
 const CEILING_FIXTURE_SPAN = ARENA_HALF * 1.75; // meters
+const CEILING_FIXTURE_Y = CEILING_Y - 0.22; // meters — troffer underside reference
+const CEILING_PANEL_W = 4.5; // meters — fluorescent diffuser width along X
+const CEILING_PANEL_H = 0.1; // meters — diffuser slab thickness
+const CEILING_PANEL_D = 1.85; // meters — fluorescent diffuser depth along Z
+const CEILING_GAP_SIZE = 1.9; // meters — missing acoustic tile opening width/depth
+const CEILING_PLENUM_DEPTH = 1.35; // meters — recessed plenum pocket height above CEILING_Y
+// * Hero light anchors (STORE-GFX-CEILING-1): every special light maps to a real fixture or gap.
+const CENTER_FIXTURE_CELL = /** @type {const} */ ([2, 2]);
+const HERO_BUZZ_CELL = /** @type {const} */ ([1, 3]);
+const HERO_SICK_CELL = /** @type {const} */ ([3, 1]);
+const HERO_COOL_GAP_INDEX = 2;
 // * Missing-tile openings (world XZ). Floor drip stains bake under every entry.
 const CEILING_GAP_SPOTS = [
   [-15, 24], [-24, 17], [-20, 9], [-6, 20], [10, -22], [26, -6], [4, 27.5],
@@ -346,58 +357,181 @@ function buildWallpaperTexture() {
 }
 
 /**
- * Dropped-ceiling acoustic-tile texture with grout, pinhole speckle, and water rings.
+ * Dropped-ceiling acoustic-tile texture with clean mineral-fiber pinhole texture, subtle
+ * 2×2 tile tone variation, and crisp recessed T-bar grout lines. Repeating water rings are
+ * intentionally omitted here (world-anchored leak stains are vertex-baked onto the
+ * subdivided ceiling plane in buildStoreroomsCeilingGeometry so they never tile).
  *
  * @returns {THREE.CanvasTexture}
  */
 function buildCeilingTexture() {
   const size = 256;
+  const half = size / 2;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
   const rng = makeRng(0xce11a001);
 
-  ctx.fillStyle = "#cdc6ad";
-  ctx.fillRect(0, 0, size, size);
-
-  for (let i = 0; i < 1800; i += 1) {
-    ctx.fillStyle = `rgba(60,55,40,${0.04 + rng() * 0.05})`;
-    ctx.fillRect(rng() * size, rng() * size, 1.5, 1.5);
+  // Subtle tile-to-tile tonal variation across the 2×2 acoustic tiles (avoids sterile flatness).
+  const tileTones = ["#d2ccb4", "#cbc5ad", "#cec8b0", "#c9c3aa"];
+  for (let ty = 0; ty < 2; ty += 1) {
+    for (let tx = 0; tx < 2; tx += 1) {
+      ctx.fillStyle = tileTones[ty * 2 + tx];
+      ctx.fillRect(tx * half, ty * half, half, half);
+    }
   }
 
-  for (let i = 0; i < 8; i += 1) {
-    const sx = rng() * size;
-    const sy = rng() * size;
-    const r = 10 + rng() * 28;
-    const grad = ctx.createRadialGradient(sx, sy, r * 0.15, sx, sy, r);
-    grad.addColorStop(0, "rgba(90,72,40,0.14)");
-    grad.addColorStop(0.5, "rgba(90,72,40,0.06)");
-    grad.addColorStop(1, "rgba(90,72,40,0)");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(sx, sy, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(70,55,30,0.12)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(sx, sy, r * 0.55, 0, Math.PI * 2);
-    ctx.stroke();
+  // Acoustic mineral-fiber pinholes & short fissured worm-tracks.
+  for (let i = 0; i < 2200; i += 1) {
+    const px = rng() * size;
+    const py = rng() * size;
+    const dark = rng() < 0.72;
+    ctx.fillStyle = dark
+      ? `rgba(56,50,36,${0.05 + rng() * 0.08})`
+      : `rgba(240,234,212,${0.03 + rng() * 0.04})`;
+    const w = rng() < 0.14 ? 2.4 + rng() * 2.5 : 1.3;
+    const h = rng() < 0.14 ? 1.2 : 1.3;
+    ctx.fillRect(px, py, w, h);
   }
 
-  ctx.strokeStyle = "rgba(70,64,48,0.6)";
-  ctx.lineWidth = 3;
+  // Soft edge-dust vignette inside each 1 m acoustic tile so T-bar recesses read cleanly.
+  for (let ty = 0; ty < 2; ty += 1) {
+    for (let tx = 0; tx < 2; tx += 1) {
+      const x0 = tx * half;
+      const y0 = ty * half;
+      const g = ctx.createRadialGradient(
+        x0 + half * 0.5, y0 + half * 0.5, half * 0.18,
+        x0 + half * 0.5, y0 + half * 0.5, half * 0.78,
+      );
+      g.addColorStop(0, "rgba(255,250,234,0.03)");
+      g.addColorStop(1, "rgba(48,42,30,0.09)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x0, y0, half, half);
+    }
+  }
+
+  // Recessed metallic T-bar grid + subtle highlight shoulder.
+  ctx.strokeStyle = "rgba(54,48,36,0.72)";
+  ctx.lineWidth = 3.5;
   ctx.strokeRect(0, 0, size, size);
   ctx.beginPath();
-  ctx.moveTo(size / 2, 0);
-  ctx.lineTo(size / 2, size);
-  ctx.moveTo(0, size / 2);
-  ctx.lineTo(size, size / 2);
+  ctx.moveTo(half, 0);
+  ctx.lineTo(half, size);
+  ctx.moveTo(0, half);
+  ctx.lineTo(size, half);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(232,224,200,0.18)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(half + 2.5, 0);
+  ctx.lineTo(half + 2.5, size);
+  ctx.moveTo(0, half + 2.5);
+  ctx.lineTo(size, half + 2.5);
   ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Seeded prismatic acrylic fluorescent-diffuser texture (256×128, matches the 4.5×1.85 m
+ * troffer aspect). Twin internal tube luminance bands with aged cathode darkening at each
+ * end, fine diamond prism ribs, dust/trapped-speck grime, and a dark troffer gasket edge.
+ * Shared as `emissiveMap` on working/flickering panels and `map` on dead panels.
+ *
+ * @returns {THREE.CanvasTexture}
+ */
+export function buildFluorescentDiffuserTexture() {
+  const w = 256;
+  const h = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const rng = makeRng(0xf100d1ff);
+
+  // Mid-tone translucent aged acrylic lens base (dead panels stay readable, lit tubes pop).
+  ctx.fillStyle = "#8a8576";
+  ctx.fillRect(0, 0, w, h);
+
+  // Twin internal fluorescent tube bands running along X (v ≈ 0.30 and 0.70).
+  for (const cy of [h * 0.31, h * 0.69]) {
+    const tubeGrad = ctx.createLinearGradient(0, cy - 26, 0, cy + 26);
+    tubeGrad.addColorStop(0, "rgba(255,252,240,0)");
+    tubeGrad.addColorStop(0.28, "rgba(246,240,220,0.48)");
+    tubeGrad.addColorStop(0.5, "rgba(255,254,248,0.96)");
+    tubeGrad.addColorStop(0.72, "rgba(246,240,220,0.48)");
+    tubeGrad.addColorStop(1, "rgba(255,252,240,0)");
+    ctx.fillStyle = tubeGrad;
+    ctx.fillRect(0, cy - 26, w, 52);
+  }
+
+  // Aged cathode darkening near the left/right tombstones (classic failing fluorescent tell).
+  const leftEnd = ctx.createLinearGradient(0, 0, 38, 0);
+  leftEnd.addColorStop(0, "rgba(28,25,18,0.68)");
+  leftEnd.addColorStop(0.55, "rgba(38,34,24,0.22)");
+  leftEnd.addColorStop(1, "rgba(38,34,24,0)");
+  ctx.fillStyle = leftEnd;
+  ctx.fillRect(0, 0, 38, h);
+
+  const rightEnd = ctx.createLinearGradient(w, 0, w - 38, 0);
+  rightEnd.addColorStop(0, "rgba(28,25,18,0.68)");
+  rightEnd.addColorStop(0.55, "rgba(38,34,24,0.22)");
+  rightEnd.addColorStop(1, "rgba(38,34,24,0)");
+  ctx.fillStyle = rightEnd;
+  ctx.fillRect(w - 38, 0, 38, h);
+
+  // Fine prismatic diamond lens ribs (crisp acrylic micro-texture).
+  ctx.strokeStyle = "rgba(42,38,28,0.12)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x < w; x += 6) {
+    ctx.beginPath();
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, h);
+    ctx.stroke();
+  }
+  for (let y = 0; y < h; y += 6) {
+    ctx.beginPath();
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(w, y + 0.5);
+    ctx.stroke();
+  }
+
+  // Subtle trapped dust smudges & ballast age specks inside the diffuser tray.
+  for (let i = 0; i < 16; i += 1) {
+    const sx = 18 + rng() * (w - 36);
+    const sy = 12 + rng() * (h - 24);
+    const r = 4 + rng() * 14;
+    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+    g.addColorStop(0, "rgba(44,38,26,0.22)");
+    g.addColorStop(1, "rgba(44,38,26,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 45; i += 1) {
+    ctx.fillStyle = `rgba(26,22,16,${0.18 + rng() * 0.3})`;
+    ctx.fillRect(10 + rng() * (w - 20), 8 + rng() * (h - 16), 1.4, 1.4);
+  }
+
+  // Dark perimeter gasket seating inside the troffer housing.
+  ctx.strokeStyle = "rgba(22,20,16,0.85)";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, w - 6, h - 6);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
@@ -2117,10 +2251,12 @@ function buildCenterFurniturePile(scene, world) {
 // ===== Flickering spotlight over center furniture pile =====
 
 /**
- * Hangs a single warm spotlight above the furniture pile with slow, irregular flicker —
- * occasional dips and rare blinks, smoothed so it reads as a dying fluorescent, not a glitch.
+ * Drives the center ceiling fixture (cell 2,2 at origin) as a working, slowly flickering
+ * fluorescent casting a warm spotlight straight down onto the furniture pile — occasional
+ * dips and rare blinks, smoothed so it reads as a dying ceiling ballast, not a glitch.
  *
  * @param {THREE.Scene} scene
+ * @param {THREE.Texture} diffuserTex Shared prismatic fluorescent diffuser map.
  * @returns {{
  *   spot: THREE.SpotLight,
  *   fixture: THREE.Mesh,
@@ -2129,82 +2265,56 @@ function buildCenterFurniturePile(scene, world) {
  *   update: (timeMs: number) => void,
  * }}
  */
-function buildFurniturePileSpotlight(scene) {
+function buildFurniturePileSpotlight(scene, diffuserTex) {
   const pileTargetX = 0;
   const pileTargetZ = 0;
   const pileTargetY = 4.8;
-  // * Hangs BELOW the tile plane. At CEILING_Y - 0.28 the emissive strip sat at y 14.22,
-  // * strictly inside the dead ceiling panel for cell (2,2) — that panel is a 4.5 x 0.1 x 1.85
-  // * box centred on the same y, and getFixtureState(2,2) resolves "dead" (h = 0), so the
-  // * per-frame emissiveIntensity write below rendered to nobody while warm light pulsed onto
-  // * the pile out of a burnt-out panel. Dropped clear of the grid; the panel stays dead,
-  // * because a work light strung under a dead fixture is the better story.
-  const fixtureY = CEILING_Y - 0.75;
-  const baseIntensity = 30;
+  // * STORE-GFX-CEILING-1 (Wyatt note): the original full-size center ceiling fixture
+  // * (cell 2,2) works directly inside its troffer frame and casts the spotlight down
+  // * onto the pile — no mini work-light hanging underneath a dead panel.
+  const panelY = CEILING_FIXTURE_Y - 0.06;
+  const baseIntensity = 34;
 
   const spot = new THREE.SpotLight(
     0xfff0cf,
     baseIntensity,
-    16,
+    17,
     Math.PI / 6.2,
     0.68,
     2.4,
   );
-  spot.position.set(pileTargetX, fixtureY - 0.12, pileTargetZ);
+  spot.position.set(pileTargetX, CEILING_FIXTURE_Y - 0.14, pileTargetZ);
   spot.target.position.set(pileTargetX, pileTargetY, pileTargetZ);
 
-  const fixtureGeo = new THREE.BoxGeometry(1.35, 0.09, 0.55);
+  const fixtureGeo = new THREE.BoxGeometry(CEILING_PANEL_W, CEILING_PANEL_H, CEILING_PANEL_D);
   const fixtureMat = new THREE.MeshStandardMaterial({
-    color: 0xfff6e0,
-    emissive: 0xfff2d6,
-    emissiveIntensity: 0.85,
-    roughness: 0.5,
+    map: diffuserTex,
+    emissiveMap: diffuserTex,
+    color: 0xfff8e6,
+    emissive: 0xfff2d2,
+    emissiveIntensity: 1.85,
+    roughness: 0.48,
     metalness: 0.0,
   });
   const fixture = new THREE.Mesh(fixtureGeo, fixtureMat);
-  fixture.position.set(pileTargetX, fixtureY, pileTargetZ);
-
-  // * Housing + drop-stems, parented to the strip so the existing scene-removal entry for
-  // * `fixture` tears them down too. U-CHANNEL: two sides and a top, no floor — the strip has
-  // * to stay visible from below, which is the whole point of dropping it. Tone borrowed from
-  // * the ceiling frame (0x3a382f); that material is scoped inside buildCeiling, so this is a
-  // * new instance, tracked in ownedMaterials below.
-  const housingMat = new THREE.MeshStandardMaterial({
-    color: 0x3a382f, roughness: 0.82, metalness: 0.12,
-  });
-  const housingTopGeo = new THREE.BoxGeometry(1.45, 0.04, 0.65);
-  const housingSideGeo = new THREE.BoxGeometry(1.45, 0.16, 0.04);
-  const stemGeo = new THREE.BoxGeometry(0.03, 0.31, 0.03);
-
-  const housingTop = new THREE.Mesh(housingTopGeo, housingMat);
-  housingTop.position.set(0, 0.09, 0);
-  fixture.add(housingTop);
-  for (const sz of [0.305, -0.305]) {
-    const side = new THREE.Mesh(housingSideGeo, housingMat);
-    side.position.set(0, 0.035, sz);
-    fixture.add(side);
-  }
-  for (const sx of [0.5, -0.5]) {
-    const stem = new THREE.Mesh(stemGeo, housingMat);
-    stem.position.set(sx, 0.265, 0);
-    fixture.add(stem);
-  }
+  fixture.position.set(pileTargetX, panelY, pileTargetZ);
 
   scene.add(spot.target);
   scene.add(spot);
   scene.add(fixture);
 
+  const rng = makeRng(0xf11c4e01);
   let lastTimeMs = 0;
   let currentIntensity = baseIntensity;
   let goalIntensity = baseIntensity;
   /** @type {"idle" | "dipping" | "blink" | "recovering"} */
   let eventPhase = "idle";
   let phaseUntil = 0;
-  let nextEventAt = 2500 + Math.random() * 4000;
+  let nextEventAt = 2500 + rng() * 4000;
 
   function scheduleIdleGap(timeMs) {
     eventPhase = "idle";
-    nextEventAt = timeMs + 5000 + Math.random() * 9000;
+    nextEventAt = timeMs + 5000 + rng() * 9000;
   }
 
   function update(timeMs) {
@@ -2217,22 +2327,22 @@ function buildFurniturePileSpotlight(scene) {
 
     if (timeMs >= phaseUntil) {
       if (eventPhase === "idle" && timeMs >= nextEventAt) {
-        const roll = Math.random();
+        const roll = rng();
         if (roll < 0.42) {
           eventPhase = "dipping";
-          goalIntensity = baseIntensity * (0.52 + Math.random() * 0.22);
-          phaseUntil = timeMs + 280 + Math.random() * 520;
+          goalIntensity = baseIntensity * (0.52 + rng() * 0.22);
+          phaseUntil = timeMs + 280 + rng() * 520;
         } else if (roll < 0.52) {
           eventPhase = "blink";
           goalIntensity = baseIntensity * 0.06;
-          phaseUntil = timeMs + 110 + Math.random() * 90;
+          phaseUntil = timeMs + 110 + rng() * 90;
         } else {
           scheduleIdleGap(timeMs);
         }
       } else if (eventPhase === "dipping" || eventPhase === "blink") {
         eventPhase = "recovering";
         goalIntensity = baseIntensity;
-        phaseUntil = timeMs + 320 + Math.random() * 480;
+        phaseUntil = timeMs + 320 + rng() * 480;
       } else if (eventPhase === "recovering") {
         scheduleIdleGap(timeMs);
       }
@@ -2241,14 +2351,14 @@ function buildFurniturePileSpotlight(scene) {
     const smooth = 1 - Math.exp(-3.2 * dt);
     currentIntensity += (goalIntensity - currentIntensity) * smooth;
     spot.intensity = currentIntensity;
-    fixtureMat.emissiveIntensity = 0.1 + (currentIntensity / baseIntensity) * 0.78;
+    fixtureMat.emissiveIntensity = 0.14 + (currentIntensity / baseIntensity) * 1.71;
   }
 
   return {
     spot,
     fixture,
-    ownedGeometries: [fixtureGeo, housingTopGeo, housingSideGeo, stemGeo],
-    ownedMaterials: [fixtureMat, housingMat],
+    ownedGeometries: [fixtureGeo],
+    ownedMaterials: [fixtureMat],
     update,
   };
 }
@@ -3039,94 +3149,388 @@ function buildDoorways(scene, wallpaperTex) {
 // ===== Dropped ceiling + fluorescent panels =====
 
 /**
+ * Ceiling-only visual panel classification. Keeps `getFixtureState()` untouched so the
+ * frozen floor light-pool vertex bake stays bit-identical, while giving the center cell
+ * `(2,2)` and the two fixture-anchored hero lights (`heroBuzz`, `heroSick`) their own
+ * dedicated ceiling diffusers.
+ *
+ * @param {number} gx
+ * @param {number} gz
+ * @returns {"lit" | "dimA" | "dimB" | "dead" | "center" | "buzz" | "sick"}
+ */
+function getCeilingPanelKind(gx, gz) {
+  if (gx === CENTER_FIXTURE_CELL[0] && gz === CENTER_FIXTURE_CELL[1]) return "center";
+  if (gx === HERO_BUZZ_CELL[0] && gz === HERO_BUZZ_CELL[1]) return "buzz";
+  if (gx === HERO_SICK_CELL[0] && gz === HERO_SICK_CELL[1]) return "sick";
+  return getFixtureState(gx, gz);
+}
+
+/**
+ * Single source of truth for anchored Storerooms ceiling hero fixtures/lights.
+ * Exported for focused unit tests.
+ */
+export function getStoreroomsCeilingHeroLayout() {
+  const centerXZ = fixtureWorldXZ(CENTER_FIXTURE_CELL[0], CENTER_FIXTURE_CELL[1]);
+  const buzzXZ = fixtureWorldXZ(HERO_BUZZ_CELL[0], HERO_BUZZ_CELL[1]);
+  const sickXZ = fixtureWorldXZ(HERO_SICK_CELL[0], HERO_SICK_CELL[1]);
+  const [coolX, coolZ] = CEILING_GAP_SPOTS[HERO_COOL_GAP_INDEX] ?? [-20, 9];
+  return {
+    ceilingY: CEILING_Y,
+    fixtureY: CEILING_FIXTURE_Y,
+    panelW: CEILING_PANEL_W,
+    panelD: CEILING_PANEL_D,
+    gapSize: CEILING_GAP_SIZE,
+    center: { x: centerXZ.x, y: CEILING_FIXTURE_Y - 0.06, z: centerXZ.z },
+    heroBuzz: { x: buzzXZ.x, y: CEILING_FIXTURE_Y - 1.65, z: buzzXZ.z },
+    heroSick: { x: sickXZ.x, y: CEILING_FIXTURE_Y - 1.65, z: sickXZ.z },
+    heroCool: { x: coolX, y: CEILING_Y - 1.65, z: coolZ },
+  };
+}
+
+/**
+ * Patches a ceiling `MeshStandardMaterial` so fragments inside the 7 `CEILING_GAP_SPOTS`
+ * openings are cleanly discarded, exposing the 3D recessed plenum pockets above `CEILING_Y`.
+ * Safely chains onto any existing `onBeforeCompile` / `customProgramCacheKey`.
+ *
+ * @param {THREE.MeshStandardMaterial} material
+ */
+export function patchStoreroomsCeilingGapCutout(material) {
+  const prevCompile = material.onBeforeCompile;
+  const prevCacheKey = typeof material.customProgramCacheKey === "function"
+    ? material.customProgramCacheKey.bind(material)
+    : null;
+  material.customProgramCacheKey = () =>
+    `${prevCacheKey ? prevCacheKey() : ""}|storeroomsCeilingGapCutoutV1`;
+
+  const gapHalf = (CEILING_GAP_SIZE * 0.5).toFixed(3);
+  const gapChecks = CEILING_GAP_SPOTS
+    .map(([gx, gz]) => `max(abs(vStoreroomsCeilXZ.x - (${gx.toFixed(2)})), abs(vStoreroomsCeilXZ.y - (${gz.toFixed(2)}))) < ${gapHalf}`)
+    .join(" ||\n        ");
+
+  material.onBeforeCompile = (shader, renderer) => {
+    if (typeof prevCompile === "function") prevCompile.call(material, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec2 vStoreroomsCeilXZ;",
+      )
+      .replace(
+        "#include <project_vertex>",
+        [
+          "#include <project_vertex>",
+          "vec4 storeroomsCeilWorld = modelMatrix * vec4( transformed, 1.0 );",
+          "vStoreroomsCeilXZ = storeroomsCeilWorld.xz;",
+        ].join("\n"),
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec2 vStoreroomsCeilXZ;",
+      )
+      .replace(
+        "#include <clipping_planes_fragment>",
+        [
+          "#include <clipping_planes_fragment>",
+          `if (${gapChecks}) discard;`,
+        ].join("\n"),
+      );
+  };
+  material.userData.storeroomsCeilingGapPatched = true;
+  material.needsUpdate = true;
+}
+
+/**
+ * Builds the subdivided dropped-ceiling acoustic plane (facing -Y, world XZ already baked
+ * in local coordinates) with deterministic vertex-baked light pools around working fixtures,
+ * dead-quadrant murk, world-anchored water stains at gap/sag spots, and wall-junction AO.
+ * Exported for focused unit tests.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildStoreroomsCeilingGeometry() {
+  const ceilSpan = WALL_HALF * 2;
+  const segs = 48;
+  const geo = new THREE.PlaneGeometry(ceilSpan, ceilSpan, segs, segs);
+  geo.rotateX(Math.PI / 2); // face straight down (-Y); vertex X/Z are exact world XZ
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+
+    // Upward soft bounce halo around active ceiling fixtures (including center 2,2 & sick 3,1).
+    let bounce = 0;
+    let sickTint = 0;
+    for (let gx = 0; gx < CEILING_FIXTURE_GRID; gx += 1) {
+      for (let gz = 0; gz < CEILING_FIXTURE_GRID; gz += 1) {
+        const kind = getCeilingPanelKind(gx, gz);
+        if (kind === "dead") continue;
+        const { x: fx, z: fz } = fixtureWorldXZ(gx, gz);
+        const d = Math.hypot((x - fx) * 0.72, z - fz);
+        const radius = kind === "lit" || kind === "center" || kind === "sick" ? 5.6 : 4.2;
+        const strength = kind === "lit" || kind === "center" ? 1.0 : kind === "sick" ? 0.85 : 0.45;
+        const w = (1 - smooth01(d / radius)) * strength;
+        bounce = Math.max(bounce, w);
+        if (kind === "sick") sickTint = Math.max(sickTint, w);
+      }
+    }
+
+    // Dead-quadrant murk (-X / +Z) and perimeter wall-junction AO.
+    const deadMurk = getDeadZoneDarken(x, z);
+    const edgeDist = Math.min(WALL_HALF - Math.abs(x), WALL_HALF - Math.abs(z));
+    const wallAo = 1 - smooth01(edgeDist / 4.2);
+
+    // World-anchored water-damage staining around ceiling gaps and sagging tiles (replaces
+    // the 3,100 repeating water rings that used to be baked into the 2 m tile texture).
+    let leak = 0;
+    for (const [gx, gz] of CEILING_GAP_SPOTS) {
+      const d = Math.hypot(x - gx, z - gz);
+      leak = Math.max(leak, (1 - smooth01(d / 3.8)) * 0.85);
+    }
+    for (const [sx, sz] of CEILING_SAG_SPOTS) {
+      const d = Math.hypot(x - sx, z - sz);
+      leak = Math.max(leak, 1 - smooth01(d / 3.4));
+    }
+
+    const lum = (0.94 + 0.18 * bounce) * (1 - 0.16 * deadMurk) * (1 - 0.15 * wallAo) * (1 - 0.24 * leak);
+    colors[i * 3] = Math.min(1.18, lum * (1 + 0.04 * leak - 0.05 * sickTint));
+    colors[i * 3 + 1] = Math.min(1.18, lum * (1 - 0.02 * leak + 0.05 * sickTint));
+    colors[i * 3 + 2] = Math.min(1.18, lum * (1 - 0.14 * leak - 0.04 * sickTint));
+  }
+
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds one properly proportioned recessed commercial fluorescent troffer frame in local
+ * space (`y = 0` at `CEILING_FIXTURE_Y`): outer housing collar seated flush to `CEILING_Y`,
+ * mitered ceiling T-bar flange, and slim 3-bay underside louver ribs — zero protruding
+ * 4.8 m end-rail ears. Exported for focused unit tests.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildStoreroomsTrofferFrameGeometry() {
+  const parts = [];
+  const add = (sx, sy, sz, px, py, pz) => {
+    const g = new THREE.BoxGeometry(sx, sy, sz);
+    g.translate(px, py, pz);
+    parts.push(g);
+  };
+
+  const railT = 0.14;
+  const collarH = 0.28; // spans y ∈ [-0.05, +0.23], seating cleanly against CEILING_Y (+0.22)
+  const collarY = 0.09;
+  const longLen = CEILING_PANEL_W + railT * 2; // 4.78 m
+  const shortLen = CEILING_PANEL_D; // 1.85 m — meets inner face of long rails flush
+  const longZ = CEILING_PANEL_D * 0.5 + railT * 0.5;
+  const shortX = CEILING_PANEL_W * 0.5 + railT * 0.5;
+
+  // Outer troffer housing collar (2 long + 2 properly sized short ends).
+  add(longLen, collarH, railT, 0, collarY, longZ);
+  add(longLen, collarH, railT, 0, collarY, -longZ);
+  add(railT, collarH, shortLen, shortX, collarY, 0);
+  add(railT, collarH, shortLen, -shortX, collarY, 0);
+
+  // Subtle ceiling-plane T-bar flange seated right at the acoustic tiles.
+  const flangeH = 0.04;
+  const flangeW = 0.07;
+  const flangeY = 0.20;
+  add(longLen + flangeW * 2, flangeH, flangeW, 0, flangeY, longZ + railT * 0.5 + flangeW * 0.5);
+  add(longLen + flangeW * 2, flangeH, flangeW, 0, flangeY, -(longZ + railT * 0.5 + flangeW * 0.5));
+  add(flangeW, flangeH, shortLen + railT * 2, shortX + railT * 0.5 + flangeW * 0.5, flangeY, 0);
+  add(flangeW, flangeH, shortLen + railT * 2, -(shortX + railT * 0.5 + flangeW * 0.5), flangeY, 0);
+
+  // Slim underside louver dividers (clear of diffuser bottom at y = -0.11).
+  const ribY = -0.118;
+  add(0.045, 0.028, CEILING_PANEL_D + 0.02, -0.78, ribY, 0);
+  add(0.045, 0.028, CEILING_PANEL_D + 0.02, 0.78, ribY, 0);
+  add(CEILING_PANEL_W + 0.02, 0.024, 0.04, 0, ribY, 0);
+
+  const merged = BufferGeometryUtils.mergeGeometries(parts, false);
+  parts.forEach((g) => g.dispose());
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/**
+ * Builds a single merged 4-blade pitched exhaust-fan impeller + cylindrical motor hub
+ * (1 draw call instead of 3). Exported for focused unit tests.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildStoreroomsFanImpellerGeometry() {
+  const parts = [];
+  const hub = new THREE.CylinderGeometry(0.18, 0.20, 0.24, 12);
+  parts.push(hub);
+  const cap = new THREE.CylinderGeometry(0.12, 0.14, 0.06, 10);
+  cap.translate(0, -0.14, 0);
+  parts.push(cap);
+
+  for (let i = 0; i < 4; i += 1) {
+    const blade = new THREE.BoxGeometry(0.68, 0.024, 0.24);
+    blade.rotateX(0.24); // aerodynamic pitch
+    blade.translate(0.45, 0, 0);
+    blade.rotateY((i * Math.PI) / 2);
+    parts.push(blade);
+  }
+
+  const merged = BufferGeometryUtils.mergeGeometries(parts, false);
+  parts.forEach((g) => g.dispose());
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/**
+ * Builds one merged tapered air-haze frustum mesh positioned beneath every active lit
+ * fluorescent fixture (including center 2,2). Rendered with Fresnel-softened NormalBlending
+ * well below bloom threshold on High/Medium and hidden on Low. Exported for tests.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildStoreroomsCeilingAirHazeGeometry() {
+  const parts = [];
+  const coneH = 4.6;
+  const topY = CEILING_FIXTURE_Y - 0.16;
+  const midY = topY - coneH * 0.5;
+  const template = new THREE.CylinderGeometry(1.55, 2.75, coneH, 12, 1, true);
+
+  for (let gx = 0; gx < CEILING_FIXTURE_GRID; gx += 1) {
+    for (let gz = 0; gz < CEILING_FIXTURE_GRID; gz += 1) {
+      const kind = getCeilingPanelKind(gx, gz);
+      if (kind !== "lit" && kind !== "center") continue;
+      const { x: fx, z: fz } = fixtureWorldXZ(gx, gz);
+      const cone = template.clone();
+      // Elongate along X to match the 4.5 × 1.85 m rectangular troffer footprint.
+      cone.scale(1.38, 1.0, 0.68);
+      cone.translate(fx, midY, fz);
+      parts.push(cone);
+    }
+  }
+
+  template.dispose();
+  const merged = BufferGeometryUtils.mergeGeometries(parts, false);
+  parts.forEach((g) => g.dispose());
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/**
  * Builds the dropped acoustic-tile ceiling and an overhead grid of recessed fluorescent
- * fixtures. A deterministic pattern leaves some panels dead (dark) and some dimmed
- * ("failing"). Lit panels use emissive + bloom for fixture glow and downward SpotLights
- * (aimed at the floor) so active fluorescents actually wash the arena below.
+ * fixtures, recessed 3D plenum gaps, sculpted exhaust fan, wall cornice trim, and subtle
+ * fluorescent air-haze cones. Lit panels use prismatic diffuser maps + bloom for fixture
+ * glow and downward SpotLights so active fluorescents wash the arena below.
  *
  * @param {THREE.Scene} scene
  * @param {import("@dimforge/rapier3d").World} world
  * @param {THREE.Texture} ceilingTex
+ * @param {THREE.Texture} diffuserTex
  * @returns {{
  *   group: THREE.Group,
  *   body: object,
+ *   airHazeMesh: THREE.Mesh,
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[],
  *   update: (timeMs: number) => void,
  *   spots: Array<{ gx: number, gz: number, light: THREE.SpotLight }>,
  * }}
  */
-function buildCeiling(scene, world, ceilingTex) {
+function buildCeiling(scene, world, ceilingTex, diffuserTex) {
   const group = new THREE.Group();
   const ownedGeometries = [];
   const ownedMaterials = [];
 
-  // Ceiling plane (covers the whole room, flush to the perimeter walls).
+  // Subdivided ceiling plane with vertex-baked light pools, dead-quadrant murk, leak
+  // staining, and crisp shader cutouts at the 7 CEILING_GAP_SPOTS openings.
   const ceilSpan = WALL_HALF * 2;
-  const ceilGeo = new THREE.PlaneGeometry(ceilSpan, ceilSpan);
+  const ceilGeo = buildStoreroomsCeilingGeometry();
   ceilingTex.repeat.set(ceilSpan / 2, ceilSpan / 2); // ~2m acoustic tiles
   const ceilMat = new THREE.MeshStandardMaterial({
-    map: ceilingTex, color: 0xb8b29a, roughness: 0.95, metalness: 0.0,
+    map: ceilingTex,
+    color: 0xd8d2be, // SRGBColorSpace albedo-parity with prior untagged canvas
+    roughness: 0.95,
+    metalness: 0.0,
+    vertexColors: true,
     side: THREE.FrontSide,
   });
+  patchStoreroomsCeilingGapCutout(ceilMat);
   ownedGeometries.push(ceilGeo);
   ownedMaterials.push(ceilMat);
   const ceiling = new THREE.Mesh(ceilGeo, ceilMat);
-  ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = CEILING_Y;
   group.add(ceiling);
 
-  // Fluorescent fixtures hang visibly below the acoustic ceiling — thin frame rails plus
-  // a box panel (not a rotated plane) so lights read from below without z-fighting the tile.
+  // Recessed commercial troffer frame & prismatic diffuser materials.
   const frameMat = new THREE.MeshStandardMaterial({
     color: 0x3a382f, roughness: 0.7, metalness: 0.3,
   });
   const litMat = new THREE.MeshStandardMaterial({
-    color: 0xfff6e0, emissive: 0xfff2d6, emissiveIntensity: 1.42,
-    roughness: 0.5, metalness: 0.0,
+    map: diffuserTex,
+    emissiveMap: diffuserTex,
+    color: 0xfff8e6,
+    emissive: 0xfff2d2,
+    emissiveIntensity: 1.85,
+    roughness: 0.48,
+    metalness: 0.0,
   });
   // * Two dim buckets with independent arrhythmic flicker (driven from update()) — the
   // * building's fixtures failing out of sync with each other, at zero light cost.
   const dimMatA = new THREE.MeshStandardMaterial({
-    color: 0xb7ad8e, emissive: 0xb7a87a, emissiveIntensity: 0.41,
-    roughness: 0.6, metalness: 0.0,
+    map: diffuserTex,
+    emissiveMap: diffuserTex,
+    color: 0xb7ad8e,
+    emissive: 0xb7a87a,
+    emissiveIntensity: 0.56,
+    roughness: 0.58,
+    metalness: 0.0,
   });
   const dimMatB = dimMatA.clone();
-  const deadMat = new THREE.MeshStandardMaterial({
-    color: 0x5d584a, emissive: 0x000000, emissiveIntensity: 0.0,
-    roughness: 0.8, metalness: 0.0,
+  // * Buzzing fixture in the dead quadrant (cell 1,3) — drives heroBuzz visually.
+  const buzzMat = new THREE.MeshStandardMaterial({
+    map: diffuserTex,
+    emissiveMap: diffuserTex,
+    color: 0xd6caa0,
+    emissive: 0xffe2a8,
+    emissiveIntensity: 1.15,
+    roughness: 0.56,
+    metalness: 0.0,
   });
-  ownedMaterials.push(frameMat, litMat, dimMatA, dimMatB, deadMat);
+  // * Sickly green-yellow supermarket fixture (cell 3,1) — drives heroSick visually.
+  const sickMat = new THREE.MeshStandardMaterial({
+    map: diffuserTex,
+    emissiveMap: diffuserTex,
+    color: 0xc2d0a8,
+    emissive: 0xb8cf96,
+    emissiveIntensity: 1.48,
+    roughness: 0.52,
+    metalness: 0.0,
+  });
+  const deadMat = new THREE.MeshStandardMaterial({
+    map: diffuserTex,
+    color: 0x6c685a,
+    emissive: 0x000000,
+    emissiveIntensity: 0.0,
+    roughness: 0.78,
+    metalness: 0.0,
+  });
+  ownedMaterials.push(frameMat, litMat, dimMatA, dimMatB, buzzMat, sickMat, deadMat);
 
-  // Fixtures never move, so bake every frame rail and panel into merged static meshes:
-  // one draw call for the shared frame material, plus one per panel state bucket
-  // (lit/dim/dead). The panel states differ by material props (emissive color/intensity,
-  // base color, roughness) that an InstancedMesh can't vary per-instance, so a per-state
-  // merge reproduces their exact appearance. This collapses ~125 individual fixture meshes
-  // to 4 draw calls with zero visual change — same geometry (transforms baked into
-  // vertices), same materials, same deterministic dead/dim pattern.
-  const frameRailGeo = new THREE.BoxGeometry(4.8, 0.07, 0.14);
-  const panelGeo = new THREE.BoxGeometry(4.5, 0.1, 1.85);
+  const trofferTemplate = buildStoreroomsTrofferFrameGeometry();
+  const panelGeo = new THREE.BoxGeometry(CEILING_PANEL_W, CEILING_PANEL_H, CEILING_PANEL_D);
 
   /** @type {THREE.BufferGeometry[]} */
   const railParts = [];
-  /** @type {Record<"lit" | "dimA" | "dimB" | "dead", THREE.BufferGeometry[]>} */
-  const panelParts = { lit: [], dimA: [], dimB: [], dead: [] };
-  const railPos = new THREE.Vector3();
-  const railEuler = new THREE.Euler();
-  const railQuat = new THREE.Quaternion();
-  const railScale = new THREE.Vector3(1, 1, 1);
-  const railMatrix = new THREE.Matrix4();
+  /** @type {Record<"lit" | "dimA" | "dimB" | "buzz" | "sick" | "dead", THREE.BufferGeometry[]>} */
+  const panelParts = { lit: [], dimA: [], dimB: [], buzz: [], sick: [], dead: [] };
 
-  // * Collected for applyQualityTier() (initBackroomsSupermarket) — the panel meshes
-  // * below are baked into per-state merged meshes and stay glowing regardless of which
-  // * of these lights end up enabled, so budgeting this array never dims the ceiling look.
+  // * Collected for applyQualityTier() (initBackroomsSupermarket).
   /** @type {Array<{ gx: number, gz: number, light: THREE.SpotLight }>} */
   const spots = [];
 
   const grid = CEILING_FIXTURE_GRID;
-  const span = CEILING_FIXTURE_SPAN;
-  const fixtureY = CEILING_Y - 0.22;
+  const fixtureY = CEILING_FIXTURE_Y;
   // * Soft cones aimed lower so faint elliptical pools land on carpet without hotspots.
   const spotIntensity = 11;
   const spotDistance = 34;
@@ -3134,37 +3538,38 @@ function buildCeiling(scene, world, ceilingTex) {
   const spotPenumbra = 0.82;
   const spotDecay = 2.25;
   const spotTargetY = 1.6;
+
+  // Two specific dead diffusers sit slightly askew in their frames (subtle lived-in decay).
+  const askewDeadCells = new Set(["0,3", "1,1"]);
+
   for (let gx = 0; gx < grid; gx += 1) {
     for (let gz = 0; gz < grid; gz += 1) {
       const { x: px, z: pz } = fixtureWorldXZ(gx, gz);
+      const kind = getCeilingPanelKind(gx, gz);
 
-      // Deterministic state: ~1 in 5 dead, ~1 in 4 dimmed, rest lit — EXCEPT one fully
-      // dead 2×2 corner quadrant (see getFixtureState).
-      const state = getFixtureState(gx, gz);
+      // Every cell gets a properly proportioned recessed troffer frame.
+      const tf = trofferTemplate.clone();
+      tf.translate(px, fixtureY, pz);
+      railParts.push(tf);
 
-      const railOffsets = [
-        { x: 0, z: 0.98, ry: 0 },
-        { x: 0, z: -0.98, ry: 0 },
-        { x: 2.4, z: 0, ry: Math.PI / 2 },
-        { x: -2.4, z: 0, ry: Math.PI / 2 },
-      ];
-      for (const r of railOffsets) {
-        railPos.set(px + r.x, fixtureY + 0.04, pz + r.z);
-        railEuler.set(0, r.ry, 0);
-        railQuat.setFromEuler(railEuler);
-        railMatrix.compose(railPos, railQuat, railScale);
-        const g = frameRailGeo.clone();
-        g.applyMatrix4(railMatrix);
-        railParts.push(g);
+      // Cell (2,2) ("center") is built and animated by buildFurniturePileSpotlight().
+      if (kind !== "center") {
+        const pg = panelGeo.clone();
+        if (kind === "dead" && askewDeadCells.has(`${gx},${gz}`)) {
+          pg.rotateX(0.085);
+          pg.rotateZ(gx === 0 ? 0.04 : -0.035);
+          pg.translate(px, fixtureY - 0.14, pz + 0.04);
+        } else {
+          pg.translate(px, fixtureY - 0.06, pz);
+        }
+        panelParts[kind].push(pg);
       }
 
-      const pg = panelGeo.clone();
-      pg.translate(px, fixtureY - 0.06, pz);
-      panelParts[state].push(pg);
-
-      if (state === "lit") {
+      // Preserve the exact 7 grid SpotLights driven by getFixtureState === "lit" (including 3,1).
+      if (getFixtureState(gx, gz) === "lit") {
+        const spotColor = kind === "sick" ? 0xdce8be : 0xfff0cf;
         const spot = new THREE.SpotLight(
-          0xfff0cf,
+          spotColor,
           spotIntensity,
           spotDistance,
           spotAngle,
@@ -3180,23 +3585,39 @@ function buildCeiling(scene, world, ceilingTex) {
     }
   }
 
-  // Bake the collected fixture geometry into merged static meshes (1 rail bucket + up to 3
-  // panel buckets). Each merged buffer is tracked for the level dispose() path exactly like
-  // the geometry it replaces; the per-cell clones and the two template geometries are
-  // consumed/disposed here so nothing leaks.
-  const mergeCeilingParts = (parts, mat) => {
-    if (parts.length === 0) return;
-    const merged = BufferGeometryUtils.mergeGeometries(parts, false);
-    parts.forEach((g) => g.dispose());
-    ownedGeometries.push(merged);
-    group.add(new THREE.Mesh(merged, mat));
-  };
-  // ----- Decay dressing: missing tiles (black gaps into the plenum), sagging tiles,
-  // ----- and hanging cables. All merged; biased toward the dead quadrant (-X/+Z).
-  const gapMat = new THREE.MeshBasicMaterial({ color: 0x08070a });
-  // Water-stained sag tiles — tea-brown, matches ceiling texture rings.
+  // Wall-ceiling perimeter cornice angle-trim molding (closes the raw drywall/ceiling seam).
+  {
+    const corniceH = 0.24;
+    const corniceD = 0.22;
+    const corniceY = CEILING_Y - corniceH * 0.5;
+    const span = WALL_HALF * 2 - 0.2;
+    const off = WALL_HALF - corniceD * 0.5 - 0.05;
+    for (const sz of [off, -off]) {
+      const strip = new THREE.BoxGeometry(span, corniceH, corniceD);
+      strip.translate(0, corniceY, sz);
+      railParts.push(strip);
+    }
+    for (const sx of [off, -off]) {
+      const strip = new THREE.BoxGeometry(corniceD, corniceH, span);
+      strip.translate(sx, corniceY, 0);
+      railParts.push(strip);
+    }
+  }
+
+  // ----- Decay dressing: recessed 3D plenum openings (joists, HVAC ducts, conduit, cables)
+  // ----- and water-stained textured sagging tiles. All merged into shared buckets.
+  const gapMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    side: THREE.FrontSide,
+  });
   const sagMat = new THREE.MeshStandardMaterial({
-    color: 0x7a6a48, roughness: 0.96, metalness: 0.0,
+    map: ceilingTex,
+    color: 0xd2c9b0,
+    roughness: 0.96,
+    metalness: 0.0,
+    vertexColors: true,
+    side: THREE.FrontSide,
   });
   ownedMaterials.push(gapMat, sagMat);
 
@@ -3205,116 +3626,272 @@ function buildCeiling(scene, world, ceilingTex) {
   /** @type {THREE.BufferGeometry[]} */
   const sagParts = [];
 
-  // Tile-gap positions (shared with floor drip baking); first hosts the exhaust fan.
+  const pushColoredPlane = (list, w, h, posX, posY, posZ, rotX, rotY, topRgb, botRgb) => {
+    const g = new THREE.PlaneGeometry(w, h);
+    const p = g.attributes.position;
+    const c = new Float32Array(p.count * 3);
+    for (let vi = 0; vi < p.count; vi += 1) {
+      const isTop = p.getY(vi) >= 0;
+      const rgb = isTop ? topRgb : botRgb;
+      c[vi * 3] = rgb[0];
+      c[vi * 3 + 1] = rgb[1];
+      c[vi * 3 + 2] = rgb[2];
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+    if (rotX) g.rotateX(rotX);
+    if (rotY) g.rotateY(rotY);
+    g.translate(posX, posY, posZ);
+    list.push(g);
+  };
+
   const gapSpots = CEILING_GAP_SPOTS;
-  const gapQuad = new THREE.PlaneGeometry(1.9, 1.9);
-  const cableGeo = new THREE.BoxGeometry(0.05, 1, 0.05);
+  const gapHalf = CEILING_GAP_SIZE * 0.5;
+  const plenumH = CEILING_PLENUM_DEPTH;
+  const plenumMidY = CEILING_Y + plenumH * 0.5;
+  const plenumTopY = CEILING_Y + plenumH;
+  const cableGeo = new THREE.BoxGeometry(0.045, 1, 0.045);
+
   for (let i = 0; i < gapSpots.length; i += 1) {
     const [gx2, gz2] = gapSpots[i];
-    const gq = gapQuad.clone();
-    gq.rotateX(Math.PI / 2); // face down
-    // Sit clearly below the acoustic plane — coplanar black quads z-fought and flashed.
-    gq.translate(gx2, CEILING_Y - 0.08, gz2);
-    gapParts.push(gq);
-    // Exposed grid rim around the opening (reads as the tile having been removed).
+    const isCoolPlenum = i === HERO_COOL_GAP_INDEX;
+
+    // 4 inward-facing plenum walls + overhead plenum roof inside the shader-cut opening.
+    const wallTopRgb = isCoolPlenum ? [0.10, 0.14, 0.21] : [0.025, 0.024, 0.028];
+    const wallBotRgb = isCoolPlenum ? [0.05, 0.07, 0.10] : [0.032, 0.030, 0.032];
+    const roofRgb = isCoolPlenum ? [0.20, 0.30, 0.44] : [0.018, 0.018, 0.022];
+
+    pushColoredPlane(gapParts, CEILING_GAP_SIZE, plenumH, gx2, plenumMidY, gz2 - gapHalf, 0, 0, wallTopRgb, wallBotRgb);
+    pushColoredPlane(gapParts, CEILING_GAP_SIZE, plenumH, gx2, plenumMidY, gz2 + gapHalf, 0, Math.PI, wallTopRgb, wallBotRgb);
+    pushColoredPlane(gapParts, CEILING_GAP_SIZE, plenumH, gx2 - gapHalf, plenumMidY, gz2, 0, Math.PI / 2, wallTopRgb, wallBotRgb);
+    pushColoredPlane(gapParts, CEILING_GAP_SIZE, plenumH, gx2 + gapHalf, plenumMidY, gz2, 0, -Math.PI / 2, wallTopRgb, wallBotRgb);
+    pushColoredPlane(gapParts, CEILING_GAP_SIZE, CEILING_GAP_SIZE, gx2, plenumTopY, gz2, Math.PI / 2, 0, roofRgb, roofRgb);
+
+    if (isCoolPlenum) {
+      // Faint cool maintenance strip tucked high inside the open plenum (visual source for heroCool).
+      const stripRgb = [0.55, 0.72, 0.92];
+      pushColoredPlane(gapParts, 1.25, 0.22, gx2, plenumTopY - 0.12, gz2 - 0.18, Math.PI / 2, 0, stripRgb, stripRgb);
+    }
+
+    // Exposed T-bar rim bezel around the removed tile.
     const rimOffsets = [
-      [0, 1.02, 2.1, 0.1], [0, -1.02, 2.1, 0.1], [1.02, 0, 0.1, 2.1], [-1.02, 0, 0.1, 2.1],
+      [0, gapHalf + 0.055, CEILING_GAP_SIZE + 0.22, 0.11],
+      [0, -(gapHalf + 0.055), CEILING_GAP_SIZE + 0.22, 0.11],
+      [gapHalf + 0.055, 0, 0.11, CEILING_GAP_SIZE],
+      [-(gapHalf + 0.055), 0, 0.11, CEILING_GAP_SIZE],
     ];
     for (const [ox, oz, sx, sz] of rimOffsets) {
-      const rim = new THREE.BoxGeometry(sx, 0.06, sz);
-      rim.translate(gx2 + ox, CEILING_Y - 0.06, gz2 + oz);
+      const rim = new THREE.BoxGeometry(sx, 0.07, sz);
+      rim.translate(gx2 + ox, CEILING_Y - 0.035, gz2 + oz);
       railParts.push(rim);
     }
-    // A cable drooping out of some gaps (deterministic alternation, none where the fan goes).
+
+    // Overhead plenum hardware: steel I-beam joist + galvanized HVAC duct / conduit pipe.
+    if (i === 0) {
+      // Octagonal fan housing collar seated inside the exhaust-fan opening.
+      const collarR = 0.86;
+      for (let s = 0; s < 8; s += 1) {
+        const ang = (s / 8) * Math.PI * 2;
+        const seg = new THREE.BoxGeometry(0.72, 0.28, 0.07);
+        seg.rotateY(-ang + Math.PI / 2);
+        seg.translate(gx2 + Math.cos(ang) * collarR, CEILING_Y + 0.06, gz2 + Math.sin(ang) * collarR);
+        railParts.push(seg);
+      }
+      // Support crossbar holding the exhaust motor hub inside the plenum.
+      const brace = new THREE.BoxGeometry(CEILING_GAP_SIZE - 0.08, 0.08, 0.12);
+      brace.translate(gx2, CEILING_Y + 0.28, gz2);
+      railParts.push(brace);
+    } else {
+      const alongX = i % 2 === 0;
+      const joistOff = (i % 3 - 1) * 0.24;
+      const web = new THREE.BoxGeometry(
+        alongX ? CEILING_GAP_SIZE - 0.04 : 0.05,
+        0.24,
+        alongX ? 0.05 : CEILING_GAP_SIZE - 0.04,
+      );
+      web.translate(gx2 + (alongX ? 0 : joistOff), CEILING_Y + 0.56, gz2 + (alongX ? joistOff : 0));
+      railParts.push(web);
+
+      const flange = new THREE.BoxGeometry(
+        alongX ? CEILING_GAP_SIZE - 0.04 : 0.18,
+        0.04,
+        alongX ? 0.18 : CEILING_GAP_SIZE - 0.04,
+      );
+      flange.translate(gx2 + (alongX ? 0 : joistOff), CEILING_Y + 0.44, gz2 + (alongX ? joistOff : 0));
+      railParts.push(flange);
+
+      // Transverse galvanized HVAC duct stub or conduit pipe higher in the plenum.
+      const duct = new THREE.BoxGeometry(
+        alongX ? 0.42 : CEILING_GAP_SIZE - 0.06,
+        0.26,
+        alongX ? CEILING_GAP_SIZE - 0.06 : 0.42,
+      );
+      duct.translate(gx2 + (alongX ? -0.32 : 0), CEILING_Y + 0.92, gz2 + (alongX ? 0 : 0.28));
+      railParts.push(duct);
+    }
+
+    // Frayed electrical conduit/cable drooping down from odd gaps (never on the fan gap).
     if (i > 0 && i % 2 === 1) {
-      const len = 0.9 + (i % 3) * 0.35;
+      const len = 0.95 + (i % 3) * 0.35;
       const cable = cableGeo.clone();
       cable.scale(1, len, 1);
-      cable.rotateZ(0.08 * (i % 2 === 0 ? 1 : -1));
-      cable.translate(gx2 + 0.7, CEILING_Y - len / 2, gz2 - 0.6);
+      cable.rotateZ(0.09 * (i % 4 === 1 ? 1 : -1));
+      cable.translate(gx2 + 0.62, CEILING_Y + 0.25 - len * 0.5, gz2 - 0.52);
       railParts.push(cable);
     }
   }
-  gapQuad.dispose();
   cableGeo.dispose();
 
-  // Sagging, water-stained tiles: 2×2 planes with the center vertex bowed down.
-  // Material tint matches ceiling texture water rings (same leak story).
+  // Sagging, water-stained acoustic tiles: 4×4 bowed planes carrying real ceilingTex +
+  // radial tea-brown leak tide-line vertex darkening (no more bare brown squares).
   for (const [sx2, sz2, sag] of CEILING_SAG_SPOTS) {
-    const sagGeo = new THREE.PlaneGeometry(2, 2, 2, 2);
+    const sagGeo = new THREE.PlaneGeometry(2, 2, 4, 4);
     const pos = sagGeo.attributes.position;
-    pos.setZ(4, sag); // center vertex of the 3×3 grid, along +Z (down after rotateX)
+    const uv = sagGeo.attributes.uv;
+    const col = new Float32Array(pos.count * 3);
+    for (let vi = 0; vi < pos.count; vi += 1) {
+      const lx = pos.getX(vi);
+      const ly = pos.getY(vi);
+      const r = Math.min(1, Math.hypot(lx, ly));
+      // Smooth bell sag strongest at center, zero at perimeter so edges meet the T-bar grid.
+      const bow = Math.max(0, 1 - r * r);
+      pos.setZ(vi, sag * bow);
+      // Match ceilGeo world-space UVs (ceilingTex already carries repeat = ceilSpan / 2).
+      uv.setXY(vi, (sx2 + lx + ceilSpan * 0.5) / ceilSpan, (sz2 + ly + ceilSpan * 0.5) / ceilSpan);
+      // Tea-brown water stain core + darker mineral tide-line ring around r ≈ 0.65.
+      const tideRing = Math.exp(-Math.pow((r - 0.64) / 0.16, 2)) * 0.26;
+      const stain = 0.42 * bow + tideRing;
+      col[vi * 3] = Math.max(0.32, 0.88 - stain * 0.48);
+      col[vi * 3 + 1] = Math.max(0.26, 0.82 - stain * 0.62);
+      col[vi * 3 + 2] = Math.max(0.18, 0.68 - stain * 0.78);
+    }
+    sagGeo.setAttribute("color", new THREE.BufferAttribute(col, 3));
     sagGeo.rotateX(Math.PI / 2);
-    sagGeo.translate(sx2, CEILING_Y - 0.04, sz2);
+    sagGeo.translate(sx2, CEILING_Y - 0.03, sz2);
     sagGeo.computeVertexNormals();
     sagParts.push(sagGeo);
   }
+
+  const mergeCeilingParts = (parts, mat) => {
+    if (parts.length === 0) return;
+    const merged = BufferGeometryUtils.mergeGeometries(parts, false);
+    parts.forEach((g) => g.dispose());
+    ownedGeometries.push(merged);
+    group.add(new THREE.Mesh(merged, mat));
+  };
 
   mergeCeilingParts(railParts, frameMat);
   mergeCeilingParts(panelParts.lit, litMat);
   mergeCeilingParts(panelParts.dimA, dimMatA);
   mergeCeilingParts(panelParts.dimB, dimMatB);
+  mergeCeilingParts(panelParts.buzz, buzzMat);
+  mergeCeilingParts(panelParts.sick, sickMat);
   mergeCeilingParts(panelParts.dead, deadMat);
   mergeCeilingParts(gapParts, gapMat);
   mergeCeilingParts(sagParts, sagMat);
-  frameRailGeo.dispose();
+  trofferTemplate.dispose();
   panelGeo.dispose();
 
-  // ----- Slow exhaust fan in the first ceiling gap — one quiet moving silhouette so time
-  // ----- visibly passes. Backlit by the black opening; no light, two draw calls.
+  // ----- Sculpted 4-blade exhaust impeller in the first ceiling gap (1 draw call, was 3) -----
   const fanMat = new THREE.MeshStandardMaterial({
-    color: 0x1c1a16, roughness: 0.85, metalness: 0.2,
+    color: 0x22201b, roughness: 0.78, metalness: 0.28,
   });
   ownedMaterials.push(fanMat);
-  const fanHubGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.22, 8);
-  const fanBladeGeo = new THREE.BoxGeometry(1.62, 0.03, 0.2);
-  ownedGeometries.push(fanHubGeo, fanBladeGeo);
-  const fanGroup = new THREE.Group();
+  const fanGeo = buildStoreroomsFanImpellerGeometry();
+  ownedGeometries.push(fanGeo);
+  const fanMesh = new THREE.Mesh(fanGeo, fanMat);
   const [fanX, fanZ] = gapSpots[0];
-  fanGroup.position.set(fanX, CEILING_Y - 0.14, fanZ);
-  fanGroup.add(new THREE.Mesh(fanHubGeo, fanMat));
-  for (const rot of [0, Math.PI / 2]) {
-    const blade = new THREE.Mesh(fanBladeGeo, fanMat);
-    blade.rotation.y = rot;
-    fanGroup.add(blade);
-  }
-  group.add(fanGroup);
+  fanMesh.position.set(fanX, CEILING_Y + 0.04, fanZ);
+  group.add(fanMesh);
 
-  // ----- Hero light moments (2–3 fixtures with personality beyond the even grid wash) -----
-  // * Cool leak under a ceiling gap — cart-edge highlight + wet-stain story.
-  const [heroGapX, heroGapZ] = gapSpots[2] ?? [-20, 9];
-  const heroCool = new THREE.PointLight(0x9eb8d8, 9, 16, 2);
-  heroCool.position.set(heroGapX, CEILING_Y - 0.6, heroGapZ);
+  // ----- Subtle fluorescent air-haze cones (NormalBlending, toneMapped, non-blooming) -----
+  const airHazeGeo = buildStoreroomsCeilingAirHazeGeometry();
+  const airHazeMat = new THREE.ShaderMaterial({
+    transparent: true,
+    blending: THREE.NormalBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: true,
+    uniforms: {
+      uFogDensity: { value: 0.029 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uFogDensity;
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vWorldPos;
+      void main() {
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        float ndv = abs(dot(normalize(vWorldNormal), viewDir));
+        float edgeFade = pow(ndv, 1.75);
+        // Smooth vertical bell: fades out cleanly at both top bezel (vUv.y=1) and bottom (vUv.y=0).
+        float vertFade = smoothstep(0.0, 0.55, vUv.y) * smoothstep(1.0, 0.78, vUv.y);
+        float dist = length(cameraPosition - vWorldPos);
+        float fogAtten = exp(-(uFogDensity * dist) * (uFogDensity * dist));
+        float alpha = edgeFade * vertFade * fogAtten * 0.036;
+        if (alpha <= 0.001) discard;
+        // Soft dusty fluorescent haze — well below 0.62 bloom threshold, never lifts blacks.
+        gl_FragColor = vec4(vec3(0.84, 0.79, 0.64), alpha);
+      }
+    `,
+  });
+  ownedGeometries.push(airHazeGeo);
+  ownedMaterials.push(airHazeMat);
+  const airHazeMesh = new THREE.Mesh(airHazeGeo, airHazeMat);
+  airHazeMesh.renderOrder = 3;
+  group.add(airHazeMesh);
+
+  // ----- Anchored hero light moments (all 3 seated under real fixtures/plenum, well clear
+  // ----- of the ceiling tiles so none blow clipped orbs onto bare acoustic grid) -----
+  const heroLayout = getStoreroomsCeilingHeroLayout();
+
+  // * Cool leak pouring from the recessed cool-lit maintenance plenum in gapSpots[2].
+  const heroCool = new THREE.PointLight(0x9eb8d8, 8.5, 16, 2);
+  heroCool.position.set(heroLayout.heroCool.x, heroLayout.heroCool.y, heroLayout.heroCool.z);
   group.add(heroCool);
 
-  // * Sick buzzing tube near dead quadrant — irregular flicker in update().
-  const heroBuzz = new THREE.PointLight(0xffe2a8, 16, 20, 2);
-  heroBuzz.position.set(-12, fixtureY - 0.2, 18);
+  // * Sick buzzing tube anchored directly beneath cell (1,3) in the dead quadrant.
+  const heroBuzz = new THREE.PointLight(0xffe2a8, 11.5, 20, 2);
+  heroBuzz.position.set(heroLayout.heroBuzz.x, heroLayout.heroBuzz.y, heroLayout.heroBuzz.z);
   group.add(heroBuzz);
 
-  // * Lone green-sick spill opposite the dead corner (uncanny supermarket fluorescent).
-  const heroSick = new THREE.PointLight(0xb8c9a0, 7, 14, 2);
-  heroSick.position.set(18, fixtureY - 0.25, -14);
+  // * Lone green-sick spill anchored directly beneath cell (3,1)'s sick-green diffuser.
+  const heroSick = new THREE.PointLight(0xb8c9a0, 6.5, 15, 2);
+  heroSick.position.set(heroLayout.heroSick.x, heroLayout.heroSick.y, heroLayout.heroSick.z);
   group.add(heroSick);
 
   // ----- Per-frame ceiling life: fan rotation + out-of-sync dim-panel flicker + hero buzz.
   const FAN_RAD_PER_SEC = (Math.PI * 2) / 5.2;
   function update(timeMs) {
     const t = timeMs * 0.001;
-    fanGroup.rotation.y = t * FAN_RAD_PER_SEC;
+    fanMesh.rotation.y = t * FAN_RAD_PER_SEC;
     // Arrhythmic slow LFOs (incommensurate frequencies) with rare near-dropouts.
     const a = 0.82 + 0.18 * Math.sin(t * 0.9) * Math.sin(t * 0.53 + 1.7);
     const b = 0.85 + 0.15 * Math.sin(t * 0.71 + 4.2) * Math.sin(t * 0.41);
-    dimMatA.emissiveIntensity = 0.41 * (Math.sin(t * 0.161) > 0.997 ? 0.12 : a);
-    dimMatB.emissiveIntensity = 0.41 * (Math.sin(t * 0.127 + 2.1) > 0.997 ? 0.12 : b);
-    // * Hero buzz: mostly stable, occasional hard brownout.
+    dimMatA.emissiveIntensity = 0.56 * (Math.sin(t * 0.161) > 0.997 ? 0.14 : a);
+    dimMatB.emissiveIntensity = 0.56 * (Math.sin(t * 0.127 + 2.1) > 0.997 ? 0.14 : b);
+    // * Hero buzz: mostly stable, occasional hard brownout — panel & light move in lockstep.
     const buzz =
       Math.sin(t * 0.37) > 0.992
         ? 0.15
         : 0.88 + 0.12 * Math.sin(t * 11.3) * Math.sin(t * 3.7 + 0.4);
-    heroBuzz.intensity = 16 * buzz;
-    heroCool.intensity = 8 + 2 * Math.sin(t * 0.55);
-    heroSick.intensity = 6.5 + 1.5 * Math.sin(t * 0.8 + 2.0);
+    heroBuzz.intensity = 11.5 * buzz;
+    buzzMat.emissiveIntensity = 0.14 + 1.12 * buzz;
+    heroCool.intensity = 7.5 + 1.8 * Math.sin(t * 0.55);
+    const sickWave = 0.90 + 0.10 * Math.sin(t * 0.8 + 2.0);
+    heroSick.intensity = 6.5 * sickWave;
+    sickMat.emissiveIntensity = 1.48 * sickWave;
   }
 
   // * Thin overhead slab — carts that hop high enough hit the acoustic tiles and bounce back.
@@ -3331,7 +3908,7 @@ function buildCeiling(scene, world, ceilingTex) {
   );
 
   scene.add(group);
-  return { group, body: ceilingBody, ownedGeometries, ownedMaterials, update, spots };
+  return { group, body: ceilingBody, airHazeMesh, ownedGeometries, ownedMaterials, update, spots };
 }
 
 // ===== Liminal / office spawn booths (replace neon DJ booths) =====
@@ -3950,7 +4527,8 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
 
   // ===== Dropped ceiling + fluorescent panels =====
   const ceilingTex = buildCeilingTexture();
-  const ceiling = buildCeiling(scene, world, ceilingTex);
+  const diffuserTex = buildFluorescentDiffuserTexture();
+  const ceiling = buildCeiling(scene, world, ceilingTex, diffuserTex);
 
   // ===== Atmosphere dressing (pit silhouettes, uncanny props, doorways) =====
   // * Menu preview skips these — they allocate merged geos + fixed colliders and dominate
@@ -4027,7 +4605,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
 
   // ===== Center furniture pile (Backrooms-only obstacle) =====
   const furniturePile = buildCenterFurniturePile(scene, world);
-  const furnitureSpotlight = buildFurniturePileSpotlight(scene);
+  const furnitureSpotlight = buildFurniturePileSpotlight(scene, diffuserTex);
   let spotlightUpdateFn = furnitureSpotlight.update;
   let ceilingUpdateFn = ceiling.update;
 
@@ -4062,6 +4640,10 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
     prioritizedSpots.forEach((light, i) => {
       light.visible = i < budget;
     });
+    // * Subtle fluorescent air-haze cones run on High/Medium and drop out on Low.
+    if (ceiling.airHazeMesh) {
+      ceiling.airHazeMesh.visible = budget >= 3;
+    }
   }
   applyQualityTier(getQualityKnobs());
 
@@ -4117,7 +4699,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
     ...furniturePile.ownedMaterials, ...furnitureSpotlight.ownedMaterials,
   ];
   const ownedTextures = [
-    carpetTex, subCarpetTex, wallpaperTex, ceilingTex,
+    carpetTex, subCarpetTex, wallpaperTex, ceilingTex, diffuserTex,
     ...uncanny.ownedTextures,
     ...(floorDecals.ownedTextures ?? []),
     ...(walls.ownedTextures ?? []),

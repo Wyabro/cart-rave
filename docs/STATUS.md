@@ -100,9 +100,6 @@ Live rows only. Shipped and closed cards live in
 
 | # | What | Status |
 |---|------|--------|
-| SOFTGL-DISMISS-1 | software-GL modal one-shot per session | ✅ CLOSED 09-01 — **SOFTGL-DISMISS-PT-1** PASS (local `?forcegpu=sw`) |
-| RESTART-ROUND-1 | pause RESTART ROUND must not advance RD | ✅ CLOSED 09-01 — **RESTART-ROUND-PT-1** PASS (local Playwright) |
-| PAUSE-SLIDER-DELAY-1 | pause overlay empty ~1 s before sliders | ✅ CLOSED 09-01 — **PAUSE-SLIDER-DELAY-PT-1** PASS (local Playwright) |
 | MENU-SHORTWIN-1 | menu readable at CrazyGames 1077×606 | ✅ CLOSED 09-02 — **MENU-SHORTWIN-PT-1** PASS (local 1077×606) |
 | CG-ZIP-1 | CrazyGames Basic Launch zip of `dist/` | ✅ CLOSED 09-02 — 23.96 MB / 182 files; **CG-ZIP-PT-1** PASS |
 | SITE-TRUST-1 | public information and analytics choice | ✅ CLOSED 09-14 — **SITE-TRUST-PT-1** PASS (prod `c58c96ff`) |
@@ -114,11 +111,12 @@ Live rows only. Shipped and closed cards live in
 | CLIENT-ID-AUTH-1 | clientId claim hijack guard (session-token proof of ownership) | shipped `e5ca329b` Worker `c789f236`; Wyatt PASS **CID-AUTH-PT-1** 08-22 |
 | CLUTCH-SLOMO-1 | SD-deciding KO slow-mo before podium | ✅ shipped Worker `c214c758` (VERIFY_OK `index-D28UWcmx.js`); **CLUTCH-SLOMO-PT-1** owed on prod |
 | SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1 | Sundial 4-card visual pass (ocean/sky, booths/masts/bollards, gnomon/emitter/holo, horizon landmarks) | ✅ shipped `4c93db67` Worker `a0cc6273` (`index-BpxDiQPb.js`, 28 refs, 0×404); **SUNDIAL-GFX-*-PT-1** owed |
+| STORE-GFX-CEILING-1 | Storerooms ceiling troffers, working center fixture (2,2), 3D plenum gaps, fan & baked ceiling | ✅ landed on `cart-clash` (pushed, not deployed); **STORE-GFX-CEILING-1-PT-1** owed |
 | BRAND-1 | Domain cutover | 🧊 frozen ([brand.md](./brand.md)) |
 
 ### Next actions
 
-1. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Owed: **SUNDIAL-GFX-HORIZON/CENTER/ARCH/SEA-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
+1. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Owed: **STORE-GFX-CEILING-1-PT-1**, **SUNDIAL-GFX-HORIZON/CENTER/ARCH/SEA-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
 
