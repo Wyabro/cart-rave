@@ -87,6 +87,7 @@ export function zipStaged(stagedDir, zipPath) {
   if (process.platform === "win32") {
     const ps = `
       $ErrorActionPreference = 'Stop';
+      Import-Module (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Archive/Microsoft.PowerShell.Archive.psd1');
       Compress-Archive -Path (Join-Path ${psQuote(stagedDir)} '*') -DestinationPath ${psQuote(zipPath)} -Force
     `;
     const r = spawnSync("powershell.exe", ["-NoProfile", "-Command", ps], {
