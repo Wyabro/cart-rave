@@ -114,11 +114,12 @@ Live rows only. Shipped and closed cards live in
 | CLIENT-ID-AUTH-1 | clientId claim hijack guard (session-token proof of ownership) | shipped `e5ca329b` Worker `c789f236`; Wyatt PASS **CID-AUTH-PT-1** 08-22 |
 | CLUTCH-SLOMO-1 | SD-deciding KO slow-mo before podium | ✅ shipped Worker `c214c758` (VERIFY_OK `index-D28UWcmx.js`); **CLUTCH-SLOMO-PT-1** owed on prod |
 | SUNDIAL-GFX-SEA-1 | Sundial ocean shader, FBM clouds, V-wing gulls & sea-mist | ✅ landed on `cart-clash` (not deployed); **SUNDIAL-GFX-SEA-PT-1** owed |
+| SUNDIAL-GFX-ARCH-1 | Sundial launch-bay booths, lattice masts, bollards & rim hardware | ✅ landed on `cart-clash` (not deployed); **SUNDIAL-GFX-ARCH-PT-1** owed |
 | BRAND-1 | Domain cutover | 🧊 frozen ([brand.md](./brand.md)) |
 
 ### Next actions
 
-1. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. QA/battery/assets/production Friends passed; human feel remains unverified. Owed: **SUNDIAL-GFX-SEA-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
+1. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Owed: **SUNDIAL-GFX-ARCH-PT-1**, **SUNDIAL-GFX-SEA-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
 

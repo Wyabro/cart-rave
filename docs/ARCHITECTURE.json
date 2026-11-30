@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-11-30T08:22:38.141Z",
-    "commit": "642c2909"
+    "at": "2026-11-30T09:03:55.035Z",
+    "commit": "10c28178"
   },
-  "source_digest": "acef4e09",
+  "source_digest": "1a45d651",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -966,6 +966,12 @@
         "state": "done"
       },
       {
+        "id": "SUNDIAL-GFX-ARCH-1",
+        "what": "Sundial launch-bay booths, lattice masts, bollards & rim hardware",
+        "status": "✅ landed on `cart-clash` (not deployed); SUNDIAL-GFX-ARCH-PT-1 owed",
+        "state": "done"
+      },
+      {
         "id": "BRAND-1",
         "what": "Domain cutover",
         "status": "🧊 frozen ([brand.md](./brand.md))",
@@ -973,7 +979,7 @@
       }
     ],
     "next_actions": [
-      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. QA/battery/assets/production Friends passed; human feel remains unverified. Owed: SUNDIAL-GFX-SEA-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
+      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: SUNDIAL-GFX-ARCH-PT-1, SUNDIAL-GFX-SEA-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
       {
@@ -1077,19 +1083,13 @@
       {
         "title": "Art",
         "counts": {
-          "Medium": 4
+          "Medium": 3
         },
         "rows": [
           {
             "pri": "Medium",
             "item": "NIGHT-SHIFT-DETAIL-1 — denser Night Shift city/roof set dressing",
             "notes": "**Filed 09-18 from NIGHT-SHIFT-CITY-2 PASS.** Wyatt: improvement pass is good; the skyline still needs more detail. Visual-only set dressing. Do not reopen **NIGHT-SHIFT-CITY-2**. No collider, physics, netcode, menu, or Quickplay work. Lane: Standard.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "SUNDIAL-GFX-ARCH-1 — Sundial Station foreground station architecture pass",
-            "notes": "**Filed 11-30 from Sundial broad graphics split.** Visual-only upgrade to spawn booths (ribbed canopies, warm under-lights, angled struts), lattice beacon masts, beveled bollards with recessed amber LEDs, and rim outriggers/conduit junctions. Zero collider or floor changes. Lane: Standard.",
             "ship1": null
           },
           {
@@ -1136,11 +1136,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 7,
+          "Medium": 8,
           "High": 2,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "SUNDIAL-GFX-ARCH-PT-1 — Sundial launch-bay booths, lattice masts, bollards & rim hardware",
+            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-ARCH-PT-1 — upgraded Sundial foreground architecture reads cleanly and leaves collisions unchanged.** Pushed to `cart-clash` (not yet deployed — check on `npm run dev` or after `ship it`).<br>1. Start Solo on Sundial Station (High) and check the launch-bay booth canopy, under-canopy amber light, X-bracing, rooftop comms dish, lattice beacon masts, and corner bollards.<br>2. Drive off the launch bay, bump a corner bollard, and drive over a conduit junction box to confirm colliders/clearances feel unchanged.<br>3. Reload with `?preset=low` and confirm booths, masts, and bollards render cleanly with smooth FPS.<br>4. PASS if foreground silhouettes read sharply against the sunset with zero collision snags or sightline clutter.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "SUNDIAL-GFX-SEA-PT-1 — Sundial ocean swells, golden-hour clouds, gulls, and sea-mist",

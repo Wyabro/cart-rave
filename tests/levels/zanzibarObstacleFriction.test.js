@@ -56,7 +56,7 @@ describe("SUNDIAL-OBSTACLE-SLIDE-1 — Sundial obstacles do not average friction
   it("keeps the bollards, blade, and booth legs at the written 0.3 — Min makes it real, it is not a retune", () => {
     const bollards = sliceBetween(BOLLARD_ANCHOR, "// * Gnomon blade collider");
     const blade = sliceBetween("const bladeH = GNOMON_TIP_Y - GNOMON_BASE_Y;", "// Per-frame deck animation");
-    const legs = sliceBetween("// * SPAWN-SUNDIAL-1 — platform legs were visual-only", "for (const sx of [-pw + 0.4, pw - 0.4])");
+    const legs = sliceBetween("// * SPAWN-SUNDIAL-1 — platform legs were visual-only", "for (const sx of [-pw + 0.1, pw - 0.1])");
     for (const [name, chunk] of [["bollards", bollards], ["gnomon blade", blade], ["booth legs", legs]]) {
       expect(chunk, `${name} friction changed`).toContain("setFriction(0.3)");
       expect(chunk, `${name} lost the Min rule`).toContain(MIN_RULE);

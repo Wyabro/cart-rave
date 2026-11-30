@@ -1321,36 +1321,82 @@ function buildFoamTexture() {
 }
 
 /**
- * Diagonal hazard stripes for corner bollards, with worn scratches.
+ * Diagonal hazard stripes for corner bollards — 256×256 seeded steel-paint wear with
+ * top/bottom seam collars, rivets, and chipped scratches. Deterministic across loads.
  * @returns {THREE.CanvasTexture}
  */
 function buildHazardStripeTexture() {
+  const size = 256;
   const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 64;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#d9a614";
-  ctx.fillRect(0, 0, 64, 64);
-  ctx.strokeStyle = "#15151a";
-  ctx.lineWidth = 12;
-  for (let x = -64; x < 128; x += 32) {
+  const rng = makeCityRng(0x50d1a2);
+
+  // Warm industrial amber-gold base with subtle vertical metallic gradient.
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, size);
+  baseGrad.addColorStop(0.0, "#c89212");
+  baseGrad.addColorStop(0.5, "#dfa818");
+  baseGrad.addColorStop(1.0, "#b6810e");
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, size, size);
+
+  // Bold diagonal charcoal hazard stripes.
+  ctx.strokeStyle = "#14161c";
+  ctx.lineWidth = 46;
+  for (let x = -size; x < size * 2; x += 128) {
     ctx.beginPath();
-    ctx.moveTo(x, 70);
-    ctx.lineTo(x + 70, 0);
+    ctx.moveTo(x, size + 24);
+    ctx.lineTo(x + size + 24, -24);
     ctx.stroke();
   }
-  // Wear: chipped scratches through the paint.
-  for (let i = 0; i < 14; i += 1) {
-    const v = Math.random() < 0.5 ? "rgba(230,230,235,0.35)" : "rgba(20,20,26,0.4)";
-    ctx.strokeStyle = v;
-    ctx.lineWidth = 0.8 + Math.random();
-    const x = Math.random() * 64;
-    const y = Math.random() * 64;
+
+  // Subtle horizontal metallic grain across the cylindrical drum.
+  for (let y = 0; y < size; y += 3) {
+    const bright = rng() < 0.5;
+    ctx.fillStyle = bright ? "rgba(255,244,210,0.035)" : "rgba(10,12,18,0.05)";
+    ctx.fillRect(0, y, size, 1);
+  }
+
+  // Recessed machined steel trim collars at top and bottom of the painted drum.
+  ctx.fillStyle = "#1f232c";
+  ctx.fillRect(0, 0, size, 16);
+  ctx.fillRect(0, size - 16, size, 16);
+  ctx.fillStyle = "rgba(255,220,145,0.22)";
+  ctx.fillRect(0, 16, size, 2);
+  ctx.fillRect(0, size - 18, size, 2);
+
+  // Rivet dots along both collar bands.
+  for (let rx = 16; rx < size; rx += 32) {
+    for (const ry of [8, size - 8]) {
+      ctx.fillStyle = "rgba(10,12,16,0.75)";
+      ctx.beginPath();
+      ctx.arc(rx + 1, ry + 1, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(185,192,205,0.5)";
+      ctx.beginPath();
+      ctx.arc(rx, ry, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Seeded impact scratches and chipped paint revealing bare steel underneath.
+  for (let i = 0; i < 48; i += 1) {
+    const bareSteel = rng() < 0.55;
+    ctx.strokeStyle = bareSteel
+      ? `rgba(210,216,226,${0.22 + rng() * 0.28})`
+      : `rgba(18,20,26,${0.28 + rng() * 0.25})`;
+    ctx.lineWidth = 1.0 + rng() * 2.2;
+    const x = rng() * size;
+    const y = 20 + rng() * (size - 40);
+    const dx = (rng() - 0.5) * 34;
+    const dy = (rng() - 0.5) * 20;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + (Math.random() - 0.5) * 14, y + (Math.random() - 0.5) * 14);
+    ctx.lineTo(x + dx, y + dy);
     ctx.stroke();
   }
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
@@ -1848,6 +1894,352 @@ export function buildSundialGullGeometry() {
   geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   geo.computeVertexNormals();
   return geo;
+}
+
+/**
+ * Normalizes and merges an array of BufferGeometries into one non-indexed geometry
+ * sharing `position`, `normal`, and `uv` attributes, then disposes all input parts.
+ *
+ * @param {THREE.BufferGeometry[]} parts
+ * @returns {THREE.BufferGeometry}
+ */
+function mergeStationParts(parts) {
+  /** @type {THREE.BufferGeometry[]} */
+  const normalized = [];
+  for (const part of parts) {
+    const g = part.index ? part.toNonIndexed() : part.clone();
+    if (!g.getAttribute("normal")) g.computeVertexNormals();
+    if (!g.getAttribute("uv")) {
+      const count = g.getAttribute("position").count;
+      g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+    }
+    normalized.push(g);
+    part.dispose();
+  }
+  const merged = BufferGeometryUtils.mergeGeometries(normalized, false);
+  for (const g of normalized) g.dispose();
+  if (!merged) throw new Error("mergeStationParts: mergeGeometries returned null");
+  return merged;
+}
+
+/**
+ * Helper to orient a beam/strut between two local 3D points (start → end).
+ *
+ * @param {number} x0 @param {number} y0 @param {number} z0
+ * @param {number} x1 @param {number} y1 @param {number} z1
+ * @param {number} w Cross-section width (X)
+ * @param {number} d Cross-section depth (Z)
+ * @returns {THREE.BufferGeometry}
+ */
+function makeStationStrut(x0, y0, z0, x1, y1, z1, w, d = w) {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const dz = z1 - z0;
+  const len = Math.hypot(dx, dy, dz);
+  const g = new THREE.BoxGeometry(w, len, d);
+  const dir = new THREE.Vector3(dx, dy, dz).normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  const m = new THREE.Matrix4().compose(
+    new THREE.Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5),
+    q,
+    new THREE.Vector3(1, 1, 1),
+  );
+  g.applyMatrix4(m);
+  return g;
+}
+
+/**
+ * Builds the merged offshore navigation lattice-mast geometry for Sundial's four
+ * perimeter aviation beacons. Local origin sits at fascia level `y = 0` (spanning
+ * `-0.45 m` mount bracket up to `5.18 m` strobe guard cage); local `-Z` faces inward
+ * toward the deck and `±X` spans tangentially along the rim.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialMastGeometry() {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+
+  // Fascia mounting shoe + inward clamp flange + diagonal knee gusset.
+  const mountPlate = new THREE.BoxGeometry(0.56, 0.58, 0.34);
+  mountPlate.translate(0, -0.18, -0.18);
+  parts.push(mountPlate);
+
+  const collarBase = new THREE.CylinderGeometry(0.28, 0.34, 0.22, 6);
+  collarBase.translate(0, 0.08, 0);
+  parts.push(collarBase);
+
+  parts.push(makeStationStrut(0, -0.42, -0.28, 0, 0.52, 0.08, 0.1, 0.14));
+
+  // Tapered 3-leg offshore lattice truss from y = 0.12 to y = 4.92.
+  const legAngles = [Math.PI / 2, Math.PI / 2 + (Math.PI * 2) / 3, Math.PI / 2 + (Math.PI * 4) / 3];
+  const baseR = 0.24;
+  const topR = 0.095;
+  const y0 = 0.12;
+  const y1 = 4.92;
+  const legPos = (idx, t) => {
+    const r = baseR + (topR - baseR) * t;
+    const a = legAngles[idx];
+    return [Math.cos(a) * r, y0 + (y1 - y0) * t, Math.sin(a) * r];
+  };
+  for (let i = 0; i < 3; i += 1) {
+    const p0 = legPos(i, 0);
+    const p1 = legPos(i, 1);
+    parts.push(makeStationStrut(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.055, 0.055));
+  }
+
+  // Horizontal ring collars + alternating diagonal cross-braces at 5 tiers.
+  const tiers = [0.08, 0.28, 0.48, 0.68, 0.86, 0.99];
+  for (let tIdx = 0; tIdx < tiers.length; tIdx += 1) {
+    const t = tiers[tIdx];
+    for (let i = 0; i < 3; i += 1) {
+      const a = legPos(i, t);
+      const b = legPos((i + 1) % 3, t);
+      parts.push(makeStationStrut(a[0], a[1], a[2], b[0], b[1], b[2], 0.04, 0.04));
+      if (tIdx + 1 < tiers.length) {
+        const nextT = tiers[tIdx + 1];
+        const nextB = legPos((i + 1) % 3, nextT);
+        parts.push(makeStationStrut(a[0], a[1], a[2], nextB[0], nextB[1], nextB[2], 0.032, 0.032));
+      }
+    }
+  }
+
+  // Tangential upper cross-arms + vertical sensor whips at y = 3.85.
+  const crossArm = new THREE.BoxGeometry(1.38, 0.075, 0.085);
+  crossArm.translate(0, 3.88, 0);
+  parts.push(crossArm);
+  parts.push(makeStationStrut(-0.12, 3.45, 0, -0.58, 3.88, 0, 0.04, 0.04));
+  parts.push(makeStationStrut(0.12, 3.45, 0, 0.58, 3.88, 0, 0.04, 0.04));
+  for (const sx of [-0.66, 0.66]) {
+    const whip = new THREE.CylinderGeometry(0.018, 0.028, 0.62, 6);
+    whip.translate(sx, 4.18, 0);
+    parts.push(whip);
+  }
+
+  // Lantern pedestal + protective 4-rib strobe cage around y = 5.05.
+  const lanternBase = new THREE.CylinderGeometry(0.22, 0.16, 0.12, 8);
+  lanternBase.translate(0, 4.92, 0);
+  parts.push(lanternBase);
+  const lanternCap = new THREE.CylinderGeometry(0.12, 0.18, 0.06, 8);
+  lanternCap.translate(0, 5.26, 0);
+  parts.push(lanternCap);
+  for (let i = 0; i < 4; i += 1) {
+    const a = i * (Math.PI / 2) + Math.PI / 4;
+    const cx = Math.cos(a) * 0.205;
+    const cz = Math.sin(a) * 0.205;
+    parts.push(makeStationStrut(cx, 4.94, cz, cx * 0.72, 5.26, cz * 0.72, 0.026, 0.026));
+  }
+
+  return mergeStationParts(parts);
+}
+
+/**
+ * Builds the machined dark-steel hardware shell for Sundial's corner bollards:
+ * bolted base flange with 6 gusset lugs, mid-height impact bumper ring, and beveled
+ * crown cap (leaves a recessed collar groove at y = 1.49 for the 360° amber LED ring).
+ * Visual-only — keeps exact `BOLLARD_RADIUS` (0.55 m) and `BOLLARD_HEIGHT` (1.6 m)
+ * collider envelope untouched.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialBollardHardwareGeometry() {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  const segs = 18;
+
+  // Chamfered bolted base flange resting flush on the deck.
+  const flange = new THREE.CylinderGeometry(BOLLARD_RADIUS * 1.24, BOLLARD_RADIUS * 1.44, 0.11, segs);
+  flange.translate(0, 0.055, 0);
+  parts.push(flange);
+
+  // 6 bolted gusset lugs around the foot.
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2;
+    const lug = new THREE.BoxGeometry(0.12, 0.18, 0.22);
+    lug.rotateY(-a);
+    lug.translate(Math.cos(a) * (BOLLARD_RADIUS * 1.12), 0.12, Math.sin(a) * (BOLLARD_RADIUS * 1.12));
+    parts.push(lug);
+  }
+
+  // Mid-body rubber/steel impact bumper band.
+  const bumper = new THREE.CylinderGeometry(BOLLARD_RADIUS * 1.055, BOLLARD_RADIUS * 1.055, 0.14, segs);
+  bumper.translate(0, 0.78, 0);
+  parts.push(bumper);
+
+  // Upper collar lip below the LED groove.
+  const neckLip = new THREE.CylinderGeometry(BOLLARD_RADIUS * 1.03, BOLLARD_RADIUS * 1.0, 0.06, segs);
+  neckLip.translate(0, 1.42, 0);
+  parts.push(neckLip);
+
+  // Heavy beveled steel crown cap sitting cleanly above the recessed amber LED ring.
+  const crownCap = new THREE.CylinderGeometry(BOLLARD_RADIUS * 0.78, BOLLARD_RADIUS * 1.02, 0.11, segs);
+  crownCap.translate(0, 1.59, 0);
+  parts.push(crownCap);
+
+  return mergeStationParts(parts);
+}
+
+/**
+ * Builds the merged sculpted canopy hood for Sundial's spawn booths (wearing `slabMat`).
+ * Local origin sits at `(0, canopyY, 0)` in booth space (`-Z` faces the arena deck).
+ *
+ * @param {{ platformWidth: number, platformDepth: number }} B Booth config dimensions.
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialBoothCanopyGeometry(B) {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  const cw = B.platformWidth * 0.98;
+  const cd = B.platformDepth * 0.82;
+
+  // Main engineered roof deck slab.
+  const deck = new THREE.BoxGeometry(cw, 0.18, cd);
+  deck.translate(0, 0.0, 0.22);
+  parts.push(deck);
+
+  // Angled forward visor brow overhanging the launch lip (-Z).
+  const visor = new THREE.BoxGeometry(cw * 0.98, 0.12, 0.92);
+  visor.rotateX(0.24);
+  visor.translate(0, -0.06, 0.22 - cd * 0.5 - 0.36);
+  parts.push(visor);
+
+  // Tapered side fascia cheeks wrapping the canopy edges.
+  for (const sx of [-cw * 0.5 + 0.09, cw * 0.5 - 0.09]) {
+    const cheek = new THREE.BoxGeometry(0.18, 0.36, cd + 0.36);
+    cheek.translate(sx, -0.06, 0.12);
+    parts.push(cheek);
+  }
+
+  // Three structural roof stiffener ribs.
+  for (const rx of [-cw * 0.34, 0, cw * 0.34]) {
+    const rib = new THREE.BoxGeometry(0.16, 0.14, cd * 0.94);
+    rib.translate(rx, 0.15, 0.22);
+    parts.push(rib);
+  }
+
+  // Rooftop HVAC / telemetry equipment module with angled housing + louver fins.
+  const pod = new THREE.BoxGeometry(cw * 0.42, 0.44, cd * 0.38);
+  pod.translate(-cw * 0.16, 0.3, 0.72);
+  parts.push(pod);
+  const podCap = new THREE.BoxGeometry(cw * 0.38, 0.08, cd * 0.34);
+  podCap.translate(-cw * 0.16, 0.55, 0.72);
+  parts.push(podCap);
+
+  return mergeStationParts(parts);
+}
+
+/**
+ * Builds the merged structural steel frame for Sundial's spawn booths: rear canopy H-posts,
+ * angled cantilever knee-struts supporting the overhang, leg collar sleeves, front lip
+ * gussets, and under-deck X-bracing between the four legs (pure visual, zero collider edits).
+ * Local origin sits at booth `(0, 0, 0)` (world Y = 0).
+ *
+ * @param {{ platformWidth: number, platformDepth: number, platformY: number, platformThickness: number }} B
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialBoothFrameGeometry(B) {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  const pw = B.platformWidth * 0.5;
+  const pd = B.platformDepth * 0.5;
+  const topY = B.platformY;
+  const deckTopY = topY + B.platformThickness * 0.5;
+  const canopyY = deckTopY + 3.0;
+  const legX = pw - 0.4;
+  const legZ = pd - 0.4;
+
+  // Rear heavy canopy columns + angled forward cantilever knee-struts (clears carts cleanly).
+  for (const sx of [-pw + 0.32, pw - 0.32]) {
+    const post = new THREE.BoxGeometry(0.22, 3.04, 0.24);
+    post.translate(sx, deckTopY + 1.5, pd - 0.32);
+    parts.push(post);
+
+    // Column foot gusset plate at deck level.
+    const foot = new THREE.BoxGeometry(0.36, 0.14, 0.38);
+    foot.translate(sx, deckTopY + 0.07, pd - 0.32);
+    parts.push(foot);
+
+    // Diagonal knee-strut bracing the cantilevered canopy hood forward.
+    parts.push(makeStationStrut(sx, canopyY - 1.05, pd - 0.36, sx, canopyY - 0.1, -0.55, 0.11, 0.11));
+  }
+
+  // Rear header beam linking the two canopy columns.
+  const header = new THREE.BoxGeometry(B.platformWidth - 0.5, 0.2, 0.2);
+  header.translate(0, canopyY - 0.14, pd - 0.32);
+  parts.push(header);
+
+  // Under-deck bolted collar sleeves around the 4 leg heads + front overhang gussets.
+  const underY = topY - B.platformThickness * 0.5;
+  for (const [lx, lz] of [[-legX, -legZ], [legX, -legZ], [-legX, legZ], [legX, legZ]]) {
+    const collar = new THREE.BoxGeometry(0.76, 0.32, 0.76);
+    collar.translate(lx, underY - 0.16, lz);
+    parts.push(collar);
+  }
+  for (const gx of [-pw * 0.55, 0, pw * 0.55]) {
+    parts.push(makeStationStrut(gx, underY - 0.75, -legZ + 0.25, gx, underY - 0.05, -pd + 0.08, 0.12, 0.14));
+  }
+
+  // Structural X-bracing across left, right, and rear leg bays below the slab.
+  const braceTopY = underY - 0.35;
+  const braceBotY = underY - 4.4;
+  for (const sx of [-legX, legX]) {
+    parts.push(makeStationStrut(sx, braceTopY, -legZ, sx, braceBotY, legZ, 0.14, 0.14));
+    parts.push(makeStationStrut(sx, braceTopY, legZ, sx, braceBotY, -legZ, 0.14, 0.14));
+  }
+  // Rear bay X-brace (water-side face).
+  parts.push(makeStationStrut(-legX, braceTopY, legZ, legX, braceBotY, legZ, 0.14, 0.14));
+  parts.push(makeStationStrut(legX, braceTopY, legZ, -legX, braceBotY, legZ, 0.14, 0.14));
+  // Horizontal water-line tie beam across rear legs.
+  const tie = new THREE.BoxGeometry(legX * 2, 0.22, 0.22);
+  tie.translate(0, braceBotY, legZ);
+  parts.push(tie);
+
+  return mergeStationParts(parts);
+}
+
+/**
+ * Builds the merged rooftop comms mast + dipole cross-arms + angled telemetry dish
+ * for Sundial's spawn booths. Local origin sits at the antenna base on the canopy roof;
+ * local `-Z` aims the dish inward toward the center sundial podium.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialBoothCommsGeometry() {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+
+  // Base pedestal + tapered vertical comms pylon (height 2.5 m).
+  const base = new THREE.CylinderGeometry(0.14, 0.18, 0.16, 8);
+  base.translate(0, 0.08, 0);
+  parts.push(base);
+
+  const mast = new THREE.CylinderGeometry(0.045, 0.085, 2.45, 8);
+  mast.translate(0, 1.28, 0);
+  parts.push(mast);
+
+  // Two diagonal rooftop guy struts bracing the mast base.
+  parts.push(makeStationStrut(-0.34, 0.02, 0.08, -0.04, 0.85, 0, 0.036, 0.036));
+  parts.push(makeStationStrut(0.08, 0.02, -0.34, 0, 0.85, -0.04, 0.036, 0.036));
+
+  // Dual upper dipole cross-arms.
+  const armHigh = new THREE.BoxGeometry(0.86, 0.045, 0.045);
+  armHigh.translate(0, 1.96, 0);
+  parts.push(armHigh);
+  const armLow = new THREE.BoxGeometry(0.62, 0.045, 0.045);
+  armLow.translate(0, 1.54, 0);
+  parts.push(armLow);
+
+  // Small angled telemetry dish aimed inward (-Z) toward the podium hologram.
+  const dishBack = new THREE.CylinderGeometry(0.42, 0.14, 0.16, 12);
+  dishBack.rotateX(Math.PI / 2 - 0.26);
+  dishBack.translate(0, 1.18, -0.18);
+  parts.push(dishBack);
+  const feedHorn = new THREE.CylinderGeometry(0.03, 0.04, 0.28, 6);
+  feedHorn.rotateX(Math.PI / 2 - 0.26);
+  feedHorn.translate(0, 1.12, -0.34);
+  parts.push(feedHorn);
+
+  return mergeStationParts(parts);
 }
 
 // ===== Sub-builders =====
@@ -3397,6 +3789,54 @@ function buildDeck(scene, world, config, circumR) {
     }
     conduits.instanceMatrix.needsUpdate = true;
     group.add(conduits);
+
+    // Raised conduit junction housings + recessed amber status pips at each lane's outer
+    // termination, plus heavy under-rim corner outrigger clamps at the 8 octagon vertices.
+    const juncGeo = new THREE.BoxGeometry(0.76, 0.11, 0.88);
+    const juncPipGeo = new THREE.BoxGeometry(0.46, 0.03, 0.09);
+    const clampParts = [
+      (() => {
+        const g = new THREE.BoxGeometry(1.15, 0.46, 0.48);
+        g.translate(0, -0.24, 0.12);
+        return g;
+      })(),
+      makeStationStrut(-0.36, -0.82, -0.22, -0.36, -0.24, 0.24, 0.12, 0.14),
+      makeStationStrut(0.36, -0.82, -0.22, 0.36, -0.24, 0.24, 0.12, 0.14),
+    ];
+    const clampGeo = mergeStationParts(clampParts);
+    ownedGeometries.push(juncGeo, juncPipGeo, clampGeo);
+
+    const junctions = new THREE.InstancedMesh(juncGeo, structMat, OCT_SIDES);
+    const junctionPips = new THREE.InstancedMesh(juncPipGeo, neonYellowMat, OCT_SIDES);
+    const rimClamps = new THREE.InstancedMesh(clampGeo, structMat, OCT_SIDES);
+    const juncR = apothem - 5.35;
+    for (let i = 0; i < OCT_SIDES; i += 1) {
+      const a = i * (Math.PI / 4);
+      const jx = Math.cos(a) * juncR;
+      const jz = Math.sin(a) * juncR;
+      _dummy.position.set(jx, 0.055, jz);
+      _dummy.rotation.set(0, -a + Math.PI / 2, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      junctions.setMatrixAt(i, _dummy.matrix);
+
+      _dummy.position.set(jx, 0.115, jz);
+      _dummy.updateMatrix();
+      junctionPips.setMatrixAt(i, _dummy.matrix);
+
+      const va = VERTEX_OFFSET + i * (Math.PI / 4);
+      _dummy.position.set(Math.cos(va) * (circumR + 0.08), 0, Math.sin(va) * (circumR + 0.08));
+      _dummy.rotation.set(0, -va + Math.PI / 2, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      rimClamps.setMatrixAt(i, _dummy.matrix);
+    }
+    junctions.instanceMatrix.needsUpdate = true;
+    junctionPips.instanceMatrix.needsUpdate = true;
+    rimClamps.instanceMatrix.needsUpdate = true;
+    group.add(junctions);
+    group.add(junctionPips);
+    group.add(rimClamps);
   }
 
   // * Gnomon shadow — long soft radial stripe opposite the sun so the podium sells "sundial".
@@ -3897,8 +4337,8 @@ function buildDeck(scene, world, config, circumR) {
   // * Attached on BOTH tiers — Low's reduced set still needs to reach the scene.
   if (holoGroup) group.add(holoGroup);
 
-  // Beacon masts — slim aviation-light masts on the fascia at the four flat midpoints
-  // between booth lanes; shared blinking emissive material (also used by booth antennas).
+  // Beacon masts — offshore lattice navigation towers mounted on the fascia at the four
+  // flat midpoints between booth lanes; shared blinking emissive material with booth comms.
   const blinkMat = new THREE.MeshStandardMaterial({
     color: 0xffb347,
     emissive: 0xffb347,
@@ -3908,45 +4348,79 @@ function buildDeck(scene, world, config, circumR) {
   });
   ownedMaterials.push(blinkMat);
   {
-    const mastGeo = new THREE.CylinderGeometry(0.07, 0.13, 5.2, 6);
-    const beaconGeo = new THREE.SphereGeometry(0.17, 8, 6);
-    ownedGeometries.push(mastGeo, beaconGeo);
+    const mastGeo = buildSundialMastGeometry();
+    const beaconGeo = new THREE.SphereGeometry(0.18, 10, 8);
+    const mastCollarGeo = new THREE.CylinderGeometry(0.17, 0.18, 0.14, 8);
+    ownedGeometries.push(mastGeo, beaconGeo, mastCollarGeo);
     const mastAngles = [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4];
     const masts = new THREE.InstancedMesh(mastGeo, structMat, mastAngles.length);
     const beacons = new THREE.InstancedMesh(beaconGeo, blinkMat, mastAngles.length);
+    const mastCollars = new THREE.InstancedMesh(mastCollarGeo, neonYellowMat, mastAngles.length);
     for (let i = 0; i < mastAngles.length; i += 1) {
       const a = mastAngles[i];
-      const mx = Math.cos(a) * (apothem + 0.28);
-      const mz = Math.sin(a) * (apothem + 0.28);
-      _dummy.position.set(mx, 2.35, mz);
-      _dummy.rotation.set(0, 0, 0);
+      const mx = Math.cos(a) * (apothem + 0.3);
+      const mz = Math.sin(a) * (apothem + 0.3);
+      // Local -Z faces inward toward the deck; cross-arms spread tangentially along the rim.
+      const mastYaw = -a + Math.PI / 2;
+      _dummy.position.set(mx, 0, mz);
+      _dummy.rotation.set(0, mastYaw, 0);
       _dummy.scale.set(1, 1, 1);
       _dummy.updateMatrix();
       masts.setMatrixAt(i, _dummy.matrix);
-      _dummy.position.set(mx, 5.05, mz);
+
+      _dummy.position.set(mx, 5.08, mz);
+      _dummy.rotation.set(0, 0, 0);
       _dummy.updateMatrix();
       beacons.setMatrixAt(i, _dummy.matrix);
+
+      _dummy.position.set(mx, 3.88, mz);
+      _dummy.rotation.set(0, mastYaw, 0);
+      _dummy.updateMatrix();
+      mastCollars.setMatrixAt(i, _dummy.matrix);
     }
     masts.instanceMatrix.needsUpdate = true;
     beacons.instanceMatrix.needsUpdate = true;
+    mastCollars.instanceMatrix.needsUpdate = true;
     group.add(masts);
     group.add(beacons);
+    group.add(mastCollars);
+    neonStripMeshes.push(mastCollars);
   }
 
-  // Corner bollards.
+  // Corner bollards — 3 instanced draws (down from 24 individual meshes): 256px worn
+  // hazard-stripe drums, machined dark-steel base/bumper/crown hardware, and recessed
+  // 360° glowing amber LED collars. Colliders below stay untouched at exact 0.55 m / 1.6 m.
   const stripeTex = buildHazardStripeTexture();
   ownedTextures.push(stripeTex);
-  const bollardMat = new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.6, metalness: 0.3 });
+  const bollardMat = new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.56, metalness: 0.34 });
   ownedMaterials.push(bollardMat);
-  // * 18 radial segments, not 10. At BOLLARD_RADIUS 0.55 a 10-gon has 34 cm facets that read
-  // * as a faceted prism from the chase camera; 18 halves the facet to 19 cm and the
-  // * silhouette goes round. These are the closest props to a player at the rim.
   const BOLLARD_SEGMENTS = 18;
-  const bollardGeo = new THREE.CylinderGeometry(BOLLARD_RADIUS, BOLLARD_RADIUS, BOLLARD_HEIGHT, BOLLARD_SEGMENTS);
-  const capGeo = new THREE.CylinderGeometry(BOLLARD_RADIUS * 0.7, BOLLARD_RADIUS * 0.7, 0.12, BOLLARD_SEGMENTS);
-  // * Base flange — a bolted foot, so the post meets the deck instead of intersecting it.
-  const flangeGeo = new THREE.CylinderGeometry(BOLLARD_RADIUS * 1.32, BOLLARD_RADIUS * 1.5, 0.11, BOLLARD_SEGMENTS);
-  ownedGeometries.push(bollardGeo, capGeo, flangeGeo);
+  const bollardDrumGeo = new THREE.CylinderGeometry(
+    BOLLARD_RADIUS * 0.985, BOLLARD_RADIUS, BOLLARD_HEIGHT - 0.22, BOLLARD_SEGMENTS,
+  );
+  bollardDrumGeo.translate(0, 0.11 + (BOLLARD_HEIGHT - 0.22) * 0.5, 0);
+  const bollardHardwareGeo = buildSundialBollardHardwareGeometry();
+  const bollardLedParts = [
+    (() => {
+      const ring = new THREE.CylinderGeometry(
+        BOLLARD_RADIUS * 1.005, BOLLARD_RADIUS * 1.005, 0.09, BOLLARD_SEGMENTS,
+      );
+      ring.translate(0, 1.495, 0);
+      return ring;
+    })(),
+    (() => {
+      const stud = new THREE.CylinderGeometry(BOLLARD_RADIUS * 0.34, BOLLARD_RADIUS * 0.42, 0.05, 12);
+      stud.translate(0, 1.665, 0);
+      return stud;
+    })(),
+  ];
+  const bollardLedGeo = mergeStationParts(bollardLedParts);
+  ownedGeometries.push(bollardDrumGeo, bollardHardwareGeo, bollardLedGeo);
+
+  const bollardDrums = new THREE.InstancedMesh(bollardDrumGeo, bollardMat, OCT_SIDES);
+  const bollardHardware = new THREE.InstancedMesh(bollardHardwareGeo, structMat, OCT_SIDES);
+  const bollardLeds = new THREE.InstancedMesh(bollardLedGeo, neonYellowMat, OCT_SIDES);
+
   const bollardRing = circumR * BOLLARD_RING_SCALE;
   const bollardPositions = [];
   // * Seeded, so the eight posts are the same eight posts on every load. mulberry32-style
@@ -3960,32 +4434,26 @@ function buildDeck(scene, world, config, circumR) {
 
     // * Per-instance jitter so eight posts do not read as one post stamped eight times.
     // * Yaw is free — the collider is a cylinder, so spinning the stripe wrap costs nothing.
-    // * Scale is deliberately tiny: the colliders below still use the unjittered
-    // * BOLLARD_RADIUS / BOLLARD_HEIGHT, so a visual-only offset has to stay under a couple
-    // * of centimetres or the post you see stops being the post you hit.
+    // * Scale stays tiny so visual posts match the unjittered 0.55 m / 1.6 m colliders.
     const yawJitter = bollardRng() * Math.PI * 2;
     const radialScale = 0.97 + bollardRng() * 0.06; // +/-3% => +/-1.65 cm
     const heightScale = 0.95 + bollardRng() * 0.10; // +/-5% => +/-8 cm at the cap
 
-    const bollard = new THREE.Mesh(bollardGeo, bollardMat);
-    bollard.position.set(x, (BOLLARD_HEIGHT * heightScale) / 2, z);
-    bollard.rotation.y = yawJitter;
-    bollard.scale.set(radialScale, heightScale, radialScale);
-    group.add(bollard);
-
-    const flange = new THREE.Mesh(flangeGeo, bollardMat);
-    flange.position.set(x, 0.055, z);
-    flange.rotation.y = yawJitter;
-    flange.scale.set(radialScale, 1, radialScale);
-    group.add(flange);
-
-    const cap = new THREE.Mesh(capGeo, neonYellowMat);
-    cap.position.set(x, BOLLARD_HEIGHT * heightScale + 0.06, z);
-    cap.rotation.y = yawJitter;
-    cap.scale.set(radialScale, 1, radialScale);
-    group.add(cap);
-    neonStripMeshes.push(cap);
+    _dummy.position.set(x, 0, z);
+    _dummy.rotation.set(0, yawJitter, 0);
+    _dummy.scale.set(radialScale, heightScale, radialScale);
+    _dummy.updateMatrix();
+    bollardDrums.setMatrixAt(i, _dummy.matrix);
+    bollardHardware.setMatrixAt(i, _dummy.matrix);
+    bollardLeds.setMatrixAt(i, _dummy.matrix);
   }
+  bollardDrums.instanceMatrix.needsUpdate = true;
+  bollardHardware.instanceMatrix.needsUpdate = true;
+  bollardLeds.instanceMatrix.needsUpdate = true;
+  group.add(bollardDrums);
+  group.add(bollardHardware);
+  group.add(bollardLeds);
+  neonStripMeshes.push(bollardLeds);
 
   // * Prop grounding — static contact blobs so the bollards and the podium sit ON the plate
   // * instead of hovering on it. Two placements per bollard: a tight round foot patch, plus
@@ -4328,17 +4796,16 @@ function buildZanzibarBooths(
     roughness: 0.55,
     metalness: 0.65,
   });
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.75, metalness: 0.4 });
+  const legMat = createPhysicalMaterial({ color: 0x262b34, roughness: 0.52, metalness: 0.68 });
   const trimMat = new THREE.MeshStandardMaterial({ color: 0xd9a614, roughness: 0.6, metalness: 0.25 });
 
   const platGeo = new THREE.BoxGeometry(B.platformWidth, B.platformThickness, B.platformDepth);
   const trimGeo = new THREE.BoxGeometry(B.platformWidth, 0.1, 0.3);
   const legGeo = new THREE.BoxGeometry(0.5, B.platformY + 7, 0.5);
-  const braceGeo = new THREE.BoxGeometry(0.28, 0.28, B.platformDepth - 0.6);
   const railGeo = new THREE.CylinderGeometry(B.railThickness / 2, B.railThickness / 2, 1, 8);
 
   /** @type {THREE.BufferGeometry[]} */
-  const ownedGeometries = [platGeo, trimGeo, legGeo, braceGeo, railGeo];
+  const ownedGeometries = [platGeo, trimGeo, legGeo, railGeo];
   /** @type {THREE.Material[]} */
   const ownedMaterials = [slabMat, legMat, trimMat];
   // * Clones are independent GPU uploads — parent panelTex dispose does not free them.
@@ -4349,17 +4816,21 @@ function buildZanzibarBooths(
   const pd = B.platformDepth / 2;
   const canopyY = B.platformY + B.platformThickness / 2 + 3.0;
 
-  // Instanced canopy hardware shared across the four booths.
-  const canopyGeo = new THREE.BoxGeometry(B.platformWidth * 0.94, 0.12, B.platformDepth * 0.72);
-  const canopyPostGeo = new THREE.BoxGeometry(0.14, 3.0, 0.14);
-  const antennaGeo = new THREE.CylinderGeometry(0.04, 0.07, 2.4, 6);
-  const antennaTipGeo = new THREE.SphereGeometry(0.11, 8, 6);
-  ownedGeometries.push(canopyGeo, canopyPostGeo, antennaGeo, antennaTipGeo);
+  // Instanced offshore launch-bay canopy, structural frame + X-bracing, under-canopy
+  // warm amber light bar, and braced comms mast + telemetry dish shared across all 4 booths.
+  const canopyGeo = buildSundialBoothCanopyGeometry(B);
+  const frameGeo = buildSundialBoothFrameGeometry(B);
+  const bayLightGeo = new THREE.BoxGeometry(B.platformWidth * 0.72, 0.08, 0.16);
+  const antennaGeo = buildSundialBoothCommsGeometry();
+  const antennaTipGeo = new THREE.SphereGeometry(0.12, 8, 6);
+  ownedGeometries.push(canopyGeo, frameGeo, bayLightGeo, antennaGeo, antennaTipGeo);
 
   const canopies = new THREE.InstancedMesh(canopyGeo, slabMat, 4);
-  const canopyPosts = new THREE.InstancedMesh(canopyPostGeo, legMat, 8);
+  const boothFrames = new THREE.InstancedMesh(frameGeo, legMat, 4);
+  const bayLights = new THREE.InstancedMesh(bayLightGeo, railNeonMat, 4);
   const antennas = new THREE.InstancedMesh(antennaGeo, legMat, 4);
   const antennaTips = new THREE.InstancedMesh(antennaTipGeo, blinkTipMat, 4);
+  boothNeonMeshes.push(bayLights);
 
   for (let i = 0; i < 4; i += 1) {
     const angle = angles[i];
@@ -4401,8 +4872,7 @@ function buildZanzibarBooths(
     // * (same yaw as the deck) so host/client stay identical. Bollard friction class
     // * (0.3 + Min + rest 0.55) — vertical posts you hit, not driveable floor.
     // * Handles join boothColliderHandles so classifyEnvironmentCollision returns "edge"
-    // * clang, not floor. Cross-braces stay mesh-only this lever (horizontal beams; not
-    // * bollard-class columns — wrong half-size would invent invisible walls).
+    // * clang, not floor. Cross-braces stay mesh-only (visual offshore truss below slab).
     const legHalfH = (B.platformY + 7) / 2;
     for (const [lx, lz] of [[-pw + 0.4, -pd + 0.4], [pw - 0.4, -pd + 0.4], [-pw + 0.4, pd - 0.4], [pw - 0.4, pd - 0.4]]) {
       const leg = new THREE.Mesh(legGeo, legMat);
@@ -4418,11 +4888,6 @@ function buildZanzibarBooths(
         platBody,
       );
       boothColliderHandles.push(legCollider.handle);
-    }
-    for (const sx of [-pw + 0.4, pw - 0.4]) {
-      const brace = new THREE.Mesh(braceGeo, legMat);
-      brace.position.set(sx, topY - 2.2, 0);
-      boothGroup.add(brace);
     }
 
     for (const sx of [-pw + 0.1, pw - 0.1]) {
@@ -4449,7 +4914,7 @@ function buildZanzibarBooths(
 
     group.add(boothGroup);
 
-    // Instanced canopy hardware in world space (matches boothGroup transform).
+    // Instanced canopy, structural frame, under-canopy amber light, and comms array.
     const cosY = Math.cos(yaw);
     const sinY = Math.sin(yaw);
     /** Local booth-space → world for the instanced pieces. */
@@ -4464,24 +4929,26 @@ function buildZanzibarBooths(
       _dummy.updateMatrix();
     };
 
-    place(0, canopyY, 0.35);
+    place(0, canopyY, 0);
     canopies.setMatrixAt(i, _dummy.matrix);
-    place(-pw + 0.35, canopyY - 1.55, pd - 0.35);
-    canopyPosts.setMatrixAt(i * 2, _dummy.matrix);
-    place(pw - 0.35, canopyY - 1.55, pd - 0.35);
-    canopyPosts.setMatrixAt(i * 2 + 1, _dummy.matrix);
-    place(pw - 0.7, canopyY + 1.26, pd - 0.7);
+    place(0, 0, 0);
+    boothFrames.setMatrixAt(i, _dummy.matrix);
+    place(0, canopyY - 0.14, -1.15);
+    bayLights.setMatrixAt(i, _dummy.matrix);
+    place(pw - 0.75, canopyY + 0.09, pd - 0.75);
     antennas.setMatrixAt(i, _dummy.matrix);
-    place(pw - 0.7, canopyY + 2.52, pd - 0.7);
+    place(pw - 0.75, canopyY + 2.62, pd - 0.75);
     antennaTips.setMatrixAt(i, _dummy.matrix);
   }
 
   canopies.instanceMatrix.needsUpdate = true;
-  canopyPosts.instanceMatrix.needsUpdate = true;
+  boothFrames.instanceMatrix.needsUpdate = true;
+  bayLights.instanceMatrix.needsUpdate = true;
   antennas.instanceMatrix.needsUpdate = true;
   antennaTips.instanceMatrix.needsUpdate = true;
   group.add(canopies);
-  group.add(canopyPosts);
+  group.add(boothFrames);
+  group.add(bayLights);
   group.add(antennas);
   group.add(antennaTips);
 
