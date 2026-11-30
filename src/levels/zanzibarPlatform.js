@@ -1775,34 +1775,36 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius }
           "\tfloat oceanDist = length( oceanToCam );",
           "\tvec3 oceanVw = oceanToCam / max( oceanDist, 1e-4 );",
           "\tfloat oceanNdotV = clamp( dot( sundialOceanWorldN, oceanVw ), 0.0, 1.0 );",
-          "\tfloat oceanFresnel = 0.025 + 0.975 * pow( 1.0 - oceanNdotV, 4.2 );",
+          "\tfloat oceanFresnel = 0.02 + 0.98 * pow( 1.0 - oceanNdotV, 5.5 );",
+          "\tfloat crestFactor = smoothstep( -0.65, 0.65, sundialOceanCrest );",
           "\tvec2 oceanSunXZ = normalize( uOceanSunDir.xz + vec2( 1e-5 ) );",
           "\tvec3 oceanRefl = reflect( -oceanVw, sundialOceanWorldN );",
           "\tfloat oceanSunAlign = clamp( dot( normalize( oceanRefl.xz + vec2( 1e-5 ) ), oceanSunXZ ), -1.0, 1.0 ) * 0.5 + 0.5;",
-          "\t// Grazing golden-hour sky bounce (deep plum away from sun, warm coral-amber toward sun).",
-          "\tvec3 duskSkyRefl = mix( vec3( 0.16, 0.055, 0.11 ), vec3( 0.92, 0.34, 0.13 ), pow( oceanSunAlign, 2.1 ) );",
-          "\treflectedLight.indirectSpecular += duskSkyRefl * oceanFresnel * 0.58;",
-          "\t// Rich dark-teal trough absorption when looking steeply down near the platform.",
-          "\treflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, vec3( 0.018, 0.058, 0.082 ), ( 1.0 - oceanFresnel ) * 0.42 );",
-          "\t// Broken shimmering golden sun-path specular (fogs naturally into #ff5a22 downstream).",
+          "\t// Deep glossy ocean trough absorption: darken troughs instead of lifting diffuse milky.",
+          "\treflectedLight.indirectDiffuse *= mix( 0.34, 0.68, oceanFresnel ) * mix( 0.55, 1.0, crestFactor );",
+          "\treflectedLight.indirectSpecular *= mix( 0.62, 1.05, crestFactor );",
+          "\t// Saturated grazing sunset reflection (deep plum off-axis, burnt amber toward sun).",
+          "\tvec3 duskSkyRefl = mix( vec3( 0.055, 0.016, 0.042 ), vec3( 0.58, 0.17, 0.05 ), pow( oceanSunAlign, 2.6 ) );",
+          "\treflectedLight.indirectSpecular += duskSkyRefl * oceanFresnel * ( 0.18 + 0.14 * crestFactor );",
+          "\t// Tight, crisp broken golden sun-path specular punching cleanly off dark water.",
           "\tvec3 oceanSunL = normalize( vec3( oceanSunXZ.x, 0.135, oceanSunXZ.y ) );",
           "\tvec3 oceanH = normalize( oceanSunL + oceanVw );",
           "\tfloat oceanNdotH = max( dot( sundialOceanWorldN, oceanH ), 0.0 );",
           "\tfloat sunFade = 1.0 - smoothstep( 260.0, 445.0, oceanDist );",
-          "\tfloat broadGlint = pow( oceanNdotH, 34.0 ) * 0.34;",
-          "\tfloat sharpGlint = pow( oceanNdotH, 220.0 ) * ( 1.05 + 0.55 * uOceanDetail );",
-          "\tfloat microSpark = pow( oceanNdotH, 640.0 ) * ( 0.85 + 0.75 * max( sundialOceanCrest, 0.0 ) ) * uOceanDetail;",
-          "\tvec3 sunSpecular = vec3( 1.0, 0.56, 0.20 ) * broadGlint",
-          "\t\t+ vec3( 1.0, 0.78, 0.42 ) * sharpGlint",
-          "\t\t+ vec3( 1.0, 0.93, 0.76 ) * microSpark;",
+          "\tfloat broadGlint = pow( oceanNdotH, 80.0 ) * 0.15;",
+          "\tfloat sharpGlint = pow( oceanNdotH, 260.0 ) * ( 1.15 + 0.55 * uOceanDetail );",
+          "\tfloat microSpark = pow( oceanNdotH, 680.0 ) * ( 1.05 + 0.85 * max( sundialOceanCrest, 0.0 ) ) * uOceanDetail;",
+          "\tvec3 sunSpecular = vec3( 1.0, 0.44, 0.10 ) * broadGlint",
+          "\t\t+ vec3( 1.0, 0.72, 0.30 ) * sharpGlint",
+          "\t\t+ vec3( 1.0, 0.90, 0.68 ) * microSpark;",
           "\treflectedLight.directSpecular += sunSpecular * sunFade;",
           "\t// Subtle animated wave-lap foam lace around the platform waterline (High/Medium).",
           "\tif ( uOceanDetail > 0.5 ) {",
           "\t\tfloat rStation = length( vOceanWorldPos.xz );",
           "\t\tfloat collar = smoothstep( uOceanStationRadius * 0.86, uOceanStationRadius * 1.01, rStation )",
           "\t\t\t* ( 1.0 - smoothstep( uOceanStationRadius * 1.06, uOceanStationRadius * 1.30, rStation ) );",
-          "\t\tfloat lap = smoothstep( 0.22, 0.78, sundialOceanCrest + 0.38 * sin( rStation * 0.62 - uOceanTime * 1.35 ) );",
-          "\t\treflectedLight.indirectDiffuse += vec3( 0.42, 0.27, 0.19 ) * collar * lap * 0.55;",
+          "\t\tfloat lap = smoothstep( 0.28, 0.82, sundialOceanCrest + 0.36 * sin( rStation * 0.62 - uOceanTime * 1.35 ) );",
+          "\t\treflectedLight.indirectDiffuse += vec3( 0.30, 0.18, 0.11 ) * collar * lap * 0.34;",
           "\t}",
           "}",
         ].join("\n"),
@@ -1886,17 +1888,17 @@ function buildSeascape(scene, circumR) {
   // * 0.04 dielectric floor in every channel, so it reflected less than glass while metalness
   // * simultaneously killed its diffuse. ior 1.333 is water's real value (F0 ≈ 0.0203).
   const waterMat = createPhysicalMaterial({
-    color: 0x102029,
-    // * Low keeps higher roughness so its cheaper 2-swell ocean branch stays velvet-smooth.
-    roughness: lowQ ? 0.42 : 0.2,
+    color: 0x071118,
+    // * Glossy wet ocean (tighter roughness on Low too so grazing reflections stay crisp, not milky).
+    roughness: lowQ ? 0.3 : 0.16,
     metalness: 0.02,
     ior: 1.333,
-    envMapIntensity: getMaterialEnvMapIntensity() * 0.58,
+    envMapIntensity: getMaterialEnvMapIntensity() * 0.44,
     // * Reduced normalScale (0.75 -> 0.22): analytic crossing swells now carry the main wave
     // * structure without 26x26 repeating tile stripes, while waterNormalTex adds fine grain.
     ...(waterNormalTex ? { normalMap: waterNormalTex, normalScale: new THREE.Vector2(0.22, 0.22) } : {}),
   });
-  waterMat.userData.envMapIntensityScale = 0.58;
+  waterMat.userData.envMapIntensityScale = 0.44;
   // * Own the envMap, the clampFloorEnv pattern from arena.js. Materials that merely inherit
   // * scene.environment ignore envMapIntensity (three r152+, see scene.js), so the 0.58 above
   // * was inert design intent. Assigning it here makes that scale a live knob.
@@ -2171,7 +2173,7 @@ function buildSeascape(scene, circumR) {
       transparent: true,
       // * Softened now that patchSundialOceanMaterial drives the live broken sun-path
       // * specular across crossing swells; this quad provides subtle far-horizon warmth.
-      opacity: 0.18,
+      opacity: 0.1,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       toneMapped: false,
@@ -2744,10 +2746,10 @@ function buildSeascape(scene, circumR) {
     const mistGeo = new THREE.PlaneGeometry(15, 5.2, 1, 1);
     ownedGeometries.push(mistGeo);
     seaMistMat = new THREE.MeshBasicMaterial({
-      color: 0xff9454,
+      color: 0xff8644,
       map: mistTex,
       transparent: true,
-      opacity: 0.095,
+      opacity: 0.06,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
@@ -2828,11 +2830,11 @@ function buildSeascape(scene, circumR) {
         const base = shaftMats[i].userData.baseOpacity ?? 0.04;
         shaftMats[i].opacity = base * (0.85 + 0.15 * Math.sin(timeMs * 0.0006 + i));
       }
-      if (glintMat) glintMat.opacity = 0.15 + 0.04 * Math.sin(timeMs * 0.0007);
+      if (glintMat) glintMat.opacity = 0.09 + 0.03 * Math.sin(timeMs * 0.0007);
       // * This line OVERWRITES the constructor opacity every 500 ms — raising only the
       // * constructor loses to it, which is why both move together.
       if (foamMat) foamMat.opacity = 0.26 + Math.sin(timeMs * 0.00055) * 0.08;
-      if (seaMistMat) seaMistMat.opacity = 0.085 + 0.025 * Math.sin(timeMs * 0.0005);
+      if (seaMistMat) seaMistMat.opacity = 0.055 + 0.015 * Math.sin(timeMs * 0.0005);
     }
 
     // * Per-frame, NOT in the 500 ms block above: this sine's period is 2π/0.0009 ≈ 7 s, so
