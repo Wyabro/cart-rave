@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-11-30T22:01:10.978Z",
-    "commit": "1905557c"
+    "at": "2026-11-30T23:28:30.664Z",
+    "commit": "79f882fd"
   },
-  "source_digest": "ad5da691",
+  "source_digest": "1cf554dc",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -948,9 +948,9 @@
         "state": "done"
       },
       {
-        "id": "STORE-GFX-CEILING/BOOTH/PILE-1",
-        "what": "Storerooms ceiling troffers/plenums, mezzanine booths & sculpted office furniture pile",
-        "status": "✅ landed on `cart-clash` (pushed, not deployed); STORE-GFX-*-PT-1 owed",
+        "id": "STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1",
+        "what": "Storerooms 4-card visual pass (ceiling/plenums, booths, furniture pile, perimeter/pit/doorways + broadloom carpet)",
+        "status": "✅ all 4 cards landed on `cart-clash` (pushed, not deployed); STORE-GFX-*-PT-1 owed",
         "state": "done"
       },
       {
@@ -961,7 +961,7 @@
       }
     ],
     "next_actions": [
-      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: STORE-GFX-PILE/BOOTH/CEILING-1-PT-1, SUNDIAL-GFX-HORIZON/CENTER/ARCH/SEA-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
+      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: STORE-GFX-PERIMETER/PILE/BOOTH/CEILING-1-PT-1, SUNDIAL-GFX-HORIZON/CENTER/ARCH/SEA-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
       {
@@ -1106,11 +1106,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 13,
+          "Medium": 14,
           "High": 2,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "STORE-GFX-PERIMETER-1-PT-1 — Storerooms perimeter walls, shelves, doorways, pit-ring silhouettes & broadloom carpet",
+            "notes": "**Owed: Wyatt playtest — STORE-GFX-PERIMETER-1-PT-1 — upgraded Storerooms perimeter walls, shelving bays, recessed doorways, pit-ring silhouettes, and tufted broadloom carpet read cleanly on High and Low.** Pushed to `origin/cart-clash`, not yet deployed (`npm run dev`).<br>1. Start Solo on The Storerooms (High) and drive across the arena floor: verify it reads as continuous worn tufted commercial broadloom carpet with subtle fabric sheen and zero checkerboard tiles or moiré rings.<br>2. Inspect all four perimeter walls from the arena edge: check de-latticed yellowed damask wallpaper with natural ceiling-down damp stains, concrete pillars with plinths, capitals & drab storage bay placards, twin upper electrical conduits, painted wood shelves with jittered cartons & edge ticket strips, and the grounded slumped endcap.<br>3. Inspect the unobstructed recessed wall doorways (including the `\"STAFF ONLY\"` lit hallway door and dark corridor door) plus the pit-ring silhouettes: multi-tier supermarket gondolas, double-stacked wooden pallets, and the dead checkout lane (conveyor belt, CRT register, lane-number cube pole, leaning stanchion).<br>4. Drop into the pit and scrape along the perimeter edges to confirm floor physics, chamfer lips, pit corridor clearances, and wall slide feel are completely unchanged.<br>5. Reload with `?preset=low` and verify sharp carpet, walls, doorways, and smooth FPS — PASS if the carpet reads as authentic Backrooms broadloom carpet, perimeter/pit architecture reads cleanly with preserved Rule 3 blacks, and collisions/feel are unchanged.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "STORE-GFX-PILE-1-PT-1 — Storerooms centerpiece office furniture pile (5-star chairs, pedestal desks, filing cabinets, 3-cushion couches, CRT monitors)",

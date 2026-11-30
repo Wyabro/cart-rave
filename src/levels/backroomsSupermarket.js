@@ -175,90 +175,130 @@ function fixtureWorldXZ(gx, gz) {
 // ===== Procedural textures =====
 
 /**
- * Worn commercial carpet-TILE texture: a 2×2 block of 1.5m carpet tiles per repeat with
- * quarter-turn pile direction (alternating tiles subtly lighter/darker with fiber combing
- * rotated 90° — the classic office carpet-tile checkerboard), tight fiber speckle, tile
- * seams, and sparse coffee/water stains. Mid-tone and low-contrast on purpose: gameplay
- * readability comes first, the tile grid just gives the floor scale and motion cues.
+ * Worn commercial loop-pile carpet-TILE texture: a 2×2 block of 1.5 m broadloom carpet
+ * tiles per repeat with subtle quarter-turn pile direction (90° alternating tufted loop
+ * rows, high-frequency heathered nylon yarn speckle, soft butt-seamed joints instead of
+ * ceramic grout, and zero repeating coffee rings). Deterministically seeded with makeRng.
  *
  * @returns {THREE.CanvasTexture}
  */
-function buildCarpetTexture() {
+/**
+ * Samples a deterministically seeded `n × n` periodic value-noise grid with smooth
+ * cubic Hermite interpolation so textures tile seamlessly with zero moiré periodicity.
+ *
+ * @param {Float32Array} grid
+ * @param {number} n Power-of-two grid dimension.
+ * @param {number} u Normalized coordinate in `[0, 1)`.
+ * @param {number} v Normalized coordinate in `[0, 1)`.
+ * @returns {number} Value in `[-1, 1]`.
+ */
+function samplePeriodicNoise(grid, n, u, v) {
+  const mask = n - 1;
+  const x = u * n;
+  const y = v * n;
+  const x0 = Math.floor(x) & mask;
+  const y0 = Math.floor(y) & mask;
+  const x1 = (x0 + 1) & mask;
+  const y1 = (y0 + 1) & mask;
+  const fx = x - Math.floor(x);
+  const fy = y - Math.floor(y);
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const a = grid[y0 * n + x0];
+  const b = grid[y0 * n + x1];
+  const c = grid[y1 * n + x0];
+  const d = grid[y1 * n + x1];
+  return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy;
+}
+
+/**
+ * Generates a seeded `n × n` grid of values in `[-1, 1]` for seamless FBM carpet pile.
+ *
+ * @param {number} n
+ * @param {() => number} rng
+ * @returns {Float32Array}
+ */
+function makeNoiseGrid(n, rng) {
+  const g = new Float32Array(n * n);
+  for (let i = 0; i < g.length; i += 1) g[i] = rng() * 2 - 1;
+  return g;
+}
+
+/**
+ * Seamless commercial broadloom cut/loop-pile carpet texture (Backrooms Level 0 style):
+ * multi-octave stochastic tufted pile FBM (macro nap/foot-traffic matting + plush fiber
+ * clumps + dense multi-tone heathered wool/nylon flecks). Uses broadband value noise
+ * instead of periodic sine waves so grazing perspective angles have ZERO moiré rings
+ * while reading unmistakably as soft worn carpet. Seeded with makeRng.
+ *
+ * @returns {THREE.CanvasTexture}
+ */
+export function buildCarpetTexture() {
   const size = 512;
-  const tile = size / 2; // 2×2 carpet tiles per canvas (1.5m each at CARPET_TILE_M = 3)
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
+  const rng = makeRng(0xca29e701);
 
-  for (let ty = 0; ty < 2; ty += 1) {
-    for (let tx = 0; tx < 2; tx += 1) {
-      const x0 = tx * tile;
-      const y0 = ty * tile;
-      const lightTile = (tx + ty) % 2 === 0;
+  const gNap = makeNoiseGrid(8, rng); // macro vacuum/foot-traffic nap clouds (~0.4 m)
+  const gClump = makeNoiseGrid(32, rng); // medium matted pile clumps (~9 cm)
+  const gTuft = makeNoiseGrid(128, rng); // fine tufted yarn clusters (~2.3 cm)
+  const gMicro = makeNoiseGrid(256, rng); // crisp wool/nylon fiber knots (~1.1 cm)
 
-      // Quarter-turn checkerboard: ±4% lightness between neighbouring tiles.
-      // * Cooler olive-khaki (less mustard) so cart neon pops against the carpet.
-      // * Still dark enough that ceiling spots don't read as a glowing floor.
-      ctx.fillStyle = lightTile ? "#7a7860" : "#6f6d57";
-      ctx.fillRect(x0, y0, tile, tile);
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
 
-      // Directional fiber combing — short dashes along the tile's pile direction
-      // (horizontal on light tiles, vertical on dark: the 90° quarter-turn cue).
-      for (let i = 0; i < 1100; i += 1) {
-        const px = x0 + Math.random() * tile;
-        const py = y0 + Math.random() * tile;
-        const len = 2.5 + Math.random() * 4;
-        const shade = Math.random() < 0.55 ? 0 : 255;
-        ctx.fillStyle = `rgba(${shade},${shade},${shade},${0.015 + Math.random() * 0.03})`;
-        if (lightTile) ctx.fillRect(px, py, len, 1.2);
-        else ctx.fillRect(px, py, 1.2, len);
-      }
+  // Base sRGB calibrated for SRGBColorSpace parity with the arena's Rule 3 luma floor (~82 med).
+  const baseR = 186;
+  const baseG = 182;
+  const baseB = 150;
 
-      // Soft per-tile shading toward one corner (pile catching light unevenly).
-      const grad = ctx.createLinearGradient(
-        x0, y0,
-        lightTile ? x0 + tile : x0, lightTile ? y0 : y0 + tile,
-      );
-      grad.addColorStop(0, "rgba(35,30,18,0.06)");
-      grad.addColorStop(1, "rgba(255,250,230,0.015)");
-      ctx.fillStyle = grad;
-      ctx.fillRect(x0, y0, tile, tile);
+  for (let y = 0; y < size; y += 1) {
+    const v = y / size;
+    for (let x = 0; x < size; x += 1) {
+      const u = x / size;
+
+      // Multi-scale stochastic carpet nap + plush yarn clumping (zero periodic sine spikes).
+      const nap = samplePeriodicNoise(gNap, 8, u, v) * 9.5;
+      const clump = samplePeriodicNoise(gClump, 32, u, v) * 7.5;
+      const tuft = samplePeriodicNoise(gTuft, 128, u, (v * 1.5) % 1) * 8.5;
+      const micro = samplePeriodicNoise(gMicro, 256, u, v) * 7.0;
+
+      // Dense heathered commercial nylon yarn grain (light plush tips + dark pile valleys).
+      const grain = (rng() - 0.5) * 20.0;
+      const roll = rng();
+      const fleck = roll < 0.055 ? -22.0 : roll > 0.95 ? 16.0 : 0.0;
+
+      // Whisper-faint broadloom roll seam once per 3 m width (no square checkerboard).
+      const rollSeam = x === 0 ? -5.0 + rng() * 3.0 : 0.0;
+
+      const delta = nap + clump + tuft + micro + grain + fleck + rollSeam;
+      const warmShift = samplePeriodicNoise(gNap, 8, (u + 0.37) % 1, (v + 0.61) % 1) * 4.0;
+      const o = (y * size + x) * 4;
+      data[o] = Math.max(0, Math.min(255, Math.round(baseR + delta + warmShift)));
+      data[o + 1] = Math.max(0, Math.min(255, Math.round(baseG + delta * 0.98 + warmShift * 0.5)));
+      data[o + 2] = Math.max(0, Math.min(255, Math.round(baseB + delta * 0.85 - warmShift * 0.4)));
+      data[o + 3] = 255;
     }
   }
+  ctx.putImageData(img, 0, 0);
 
-  // Sparse stains: a couple of water blotches and one faint coffee ring per repeat.
-  for (let i = 0; i < 14; i += 1) {
-    const r = 10 + Math.random() * 30;
-    const sx = Math.random() * size;
-    const sy = Math.random() * size;
-    const grad = ctx.createRadialGradient(sx, sy, r * 0.2, sx, sy, r);
-    grad.addColorStop(0, "rgba(48,40,24,0.06)");
-    grad.addColorStop(1, "rgba(48,40,24,0)");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(sx, sy, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (let i = 0; i < 2; i += 1) {
-    ctx.strokeStyle = "rgba(58,44,22,0.14)";
-    ctx.lineWidth = 2 + Math.random() * 2;
-    ctx.beginPath();
-    ctx.arc(Math.random() * size, Math.random() * size, 7 + Math.random() * 8, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  // Tile seams: dark line + light bevel hint on the far side, on every 1.5m boundary.
-  for (const p of [0, tile, size - 1]) {
-    ctx.fillStyle = "rgba(40,34,22,0.4)";
-    ctx.fillRect(p === size - 1 ? size - 2 : p, 0, 1.5, size);
-    ctx.fillRect(0, p === size - 1 ? size - 2 : p, size, 1.5);
-    ctx.fillStyle = "rgba(235,225,190,0.05)";
-    ctx.fillRect((p === size - 1 ? size - 2 : p) + 1.5, 0, 1, size);
-    ctx.fillRect(0, (p === size - 1 ? size - 2 : p) + 1.5, size, 1);
+  // Subtle short multi-angle plush carpet fibers layered on top for close-up softness.
+  for (let i = 0; i < 3600; i += 1) {
+    const sx = rng() * size;
+    const sy = rng() * size;
+    const dark = rng() < 0.56;
+    ctx.fillStyle = dark
+      ? `rgba(88,82,56,${0.08 + rng() * 0.11})`
+      : `rgba(232,226,192,${0.06 + rng() * 0.08})`;
+    const len = 1.5 + rng() * 2.8;
+    const horiz = rng() < 0.5;
+    ctx.fillRect(sx, sy, horiz ? len : 1.2, horiz ? 1.2 : len);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 4;
@@ -267,8 +307,65 @@ function buildCarpetTexture() {
 }
 
 /**
- * Classic Backrooms yellowed-wallpaper: mono-yellow base, soft damask dots, roll seams,
- * horizontal banding, and localized brown water-stain blotches (seeded, single-center).
+ * Matching seamless tangent-space normal map for `buildCarpetTexture()`: encodes broadband
+ * multi-octave stochastic carpet pile clumps & fibrous yarn micro-relief (zero periodic
+ * sine-wave moiré, zero tile-grid seams) so overhead fluorescents catch realistic plush pile.
+ *
+ * @returns {THREE.DataTexture}
+ */
+export function buildCarpetNormalTexture() {
+  const size = 256;
+  const rng = makeRng(0xca29e702);
+  const gNap = makeNoiseGrid(16, rng);
+  const gClump = makeNoiseGrid(64, rng);
+  const gTuft = makeNoiseGrid(128, rng);
+  const heights = new Float32Array(size * size);
+
+  for (let y = 0; y < size; y += 1) {
+    const v = y / size;
+    for (let x = 0; x < size; x += 1) {
+      const u = x / size;
+      const nap = samplePeriodicNoise(gNap, 16, u, v) * 0.25;
+      const clump = samplePeriodicNoise(gClump, 64, u, v) * 0.42;
+      const tuft = samplePeriodicNoise(gTuft, 128, u, v) * 0.52;
+      const fiber = (rng() - 0.5) * 0.65;
+      heights[y * size + x] = nap + clump + tuft + fiber;
+    }
+  }
+
+  const rgba = new Uint8Array(size * size * 4);
+  const strength = 2.6;
+  for (let y = 0; y < size; y += 1) {
+    const ym = (y - 1 + size) & (size - 1);
+    const yp = (y + 1) & (size - 1);
+    for (let x = 0; x < size; x += 1) {
+      const xm = (x - 1 + size) & (size - 1);
+      const xp = (x + 1) & (size - 1);
+      const dx = (heights[y * size + xp] - heights[y * size + xm]) * strength;
+      const dy = (heights[yp * size + x] - heights[ym * size + x]) * strength;
+      const invLen = 1 / Math.hypot(-dx, -dy, 1);
+      const o = (y * size + x) * 4;
+      rgba[o] = Math.round(((-dx * invLen) * 0.5 + 0.5) * 255);
+      rgba[o + 1] = Math.round(((-dy * invLen) * 0.5 + 0.5) * 255);
+      rgba[o + 2] = Math.round(((invLen) * 0.5 + 0.5) * 255);
+      rgba[o + 3] = 255;
+    }
+  }
+
+  const tex = new THREE.DataTexture(rgba, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Classic Backrooms yellowed-wallpaper: de-latticed (repeating blotches and mid-air gravity
+ * drips removed — large-scale grime and ceiling-down moisture fade are vertex-baked onto
+ * each horizontally subdivided wall in buildWallpaperPlaneGeometry). Keeps crisp vintage
+ * damask motif, vertical stripes, wallpaper roll seams, and paper fiber grain.
  *
  * @returns {THREE.CanvasTexture}
  */
@@ -280,34 +377,49 @@ function buildWallpaperTexture() {
   const ctx = canvas.getContext("2d");
   const rng = makeRng(0xb4c4a001);
 
-  // * Slightly desaturated yellow — less competing with yellow/orange cart neon at wall height.
-  ctx.fillStyle = "#a89a52";
+  // Albedo-calibrated for SRGBColorSpace parity with prior desaturated Backrooms yellow.
+  ctx.fillStyle = "#d2c57e";
   ctx.fillRect(0, 0, size, size);
 
-  // Low-frequency damask / floral-ish dots.
+  // Subtle vertical striped damask wallpaper bands.
+  for (let x = 0; x < size; x += 32) {
+    ctx.fillStyle = (x / 32) % 2 === 0 ? "rgba(132,114,48,0.06)" : "rgba(232,216,136,0.04)";
+    ctx.fillRect(x, 0, 16, size);
+  }
+
+  // Low-frequency vintage damask / diamond-floral wallpaper motif.
   for (let y = 8; y < size; y += 16) {
     for (let x = 8; x < size; x += 16) {
       const ox = (Math.floor(y / 16) % 2) * 8;
       const px = x + ox;
       const pulse = 0.5 + 0.5 * Math.sin(px * 0.09) * Math.cos(y * 0.07);
-      ctx.fillStyle = `rgba(105,88,32,${0.04 + pulse * 0.07})`;
+      ctx.fillStyle = `rgba(116,96,36,${0.05 + pulse * 0.08})`;
       ctx.beginPath();
-      ctx.ellipse(px, y, 2.2 + pulse, 3.4 + pulse * 0.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(px, y, 2.2 + pulse, 3.6 + pulse * 0.9, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = `rgba(175,155,70,${0.03 + pulse * 0.04})`;
+      ctx.fillStyle = `rgba(196,174,84,${0.03 + pulse * 0.05})`;
       ctx.fillRect(px - 1, y - 4, 2, 8);
     }
   }
 
-  // Vertical roll seams (~every 1–1.5m at tileM = 6).
+  // Subtle paper-fiber speckle (legitimately periodic micro-texture).
+  for (let i = 0; i < 2400; i += 1) {
+    const dark = rng() < 0.6;
+    ctx.fillStyle = dark
+      ? `rgba(82,68,26,${0.03 + rng() * 0.05})`
+      : `rgba(238,224,150,${0.02 + rng() * 0.04})`;
+    ctx.fillRect(rng() * size, rng() * size, 1.5, 1.5);
+  }
+
+  // Vertical roll seams (~every 0.75–1.5 m at tileM = 6) with subtle peeled-edge highlight.
   for (let x = 0; x <= size; x += 64) {
-    ctx.strokeStyle = "rgba(95,78,28,0.28)";
+    ctx.strokeStyle = "rgba(92,74,26,0.32)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(x + 0.5, 0);
     ctx.lineTo(x + 0.5, size);
     ctx.stroke();
-    ctx.strokeStyle = "rgba(210,190,100,0.08)";
+    ctx.strokeStyle = "rgba(224,206,120,0.11)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x + 2.5, 0);
@@ -315,7 +427,7 @@ function buildWallpaperTexture() {
     ctx.stroke();
   }
 
-  ctx.strokeStyle = "rgba(150,130,70,0.1)";
+  ctx.strokeStyle = "rgba(156,136,72,0.08)";
   ctx.lineWidth = 1;
   for (let y = 0; y <= size; y += 16) {
     ctx.beginPath();
@@ -324,31 +436,8 @@ function buildWallpaperTexture() {
     ctx.stroke();
   }
 
-  // Localized stains (single-center radials — not whole-canvas mud).
-  for (let i = 0; i < 28; i += 1) {
-    const r = 8 + rng() * 32;
-    const sx = rng() * size;
-    const sy = rng() * size;
-    const grad = ctx.createRadialGradient(sx, sy, r * 0.12, sx, sy, r);
-    grad.addColorStop(0, "rgba(70,50,20,0.2)");
-    grad.addColorStop(0.45, "rgba(70,50,20,0.08)");
-    grad.addColorStop(1, "rgba(70,50,20,0)");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(sx, sy, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (let i = 0; i < 6; i += 1) {
-    const sx = rng() * size;
-    const len = 40 + rng() * 90;
-    const grad = ctx.createLinearGradient(sx, 0, sx, len);
-    grad.addColorStop(0, "rgba(55,42,18,0.18)");
-    grad.addColorStop(1, "rgba(55,42,18,0)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(sx - 3 - rng() * 4, 0, 6 + rng() * 5, len);
-  }
-
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 4;
@@ -823,8 +912,8 @@ function buildShelfPaintedWoodTexture() {
   canvas.height = size;
   const ctx = canvas.getContext("2d");
 
-  // Pale warehouse cream paint (not galvanised grey, not furniture brown).
-  ctx.fillStyle = "#d8cfb8";
+  // Pale warehouse cream paint (albedo-calibrated for SRGBColorSpace parity).
+  ctx.fillStyle = "#e4dcc6";
   ctx.fillRect(0, 0, size, size);
 
   // Soft horizontal grain under the paint — low contrast so it does not read as busy metal.
@@ -858,6 +947,7 @@ function buildShelfPaintedWoodTexture() {
   }
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 4;
@@ -866,7 +956,10 @@ function buildShelfPaintedWoodTexture() {
 }
 
 /**
- * Concrete pillar face: dusty base + faint pour seams + pore noise.
+ * World-tileable poured-concrete pillar texture: aggregate pores, formwork pour seams,
+ * and tie-rod dimples (removed the repeating base-dust gradient that used to band 4× up
+ * the 43 m shaft). Consumed via `pushFadeBox(..., 2.0)` so pores never stretch vertically.
+ *
  * @returns {THREE.CanvasTexture}
  */
 function buildConcreteTexture() {
@@ -877,35 +970,140 @@ function buildConcreteTexture() {
   const ctx = canvas.getContext("2d");
   const rng = makeRng(0xc0ec2e7e);
 
-  ctx.fillStyle = "#9a9488";
+  ctx.fillStyle = "#b4aea0";
   ctx.fillRect(0, 0, size, size);
-  for (let i = 0; i < 2200; i += 1) {
-    const v = 70 + Math.floor(rng() * 50);
-    ctx.fillStyle = `rgba(${v},${v - 4},${v - 10},${0.04 + rng() * 0.06})`;
+  for (let i = 0; i < 2400; i += 1) {
+    const v = 76 + Math.floor(rng() * 58);
+    ctx.fillStyle = `rgba(${v},${v - 4},${v - 10},${0.05 + rng() * 0.07})`;
     ctx.fillRect(rng() * size, rng() * size, 1 + rng() * 2, 1 + rng() * 2);
   }
-  for (let y = 40; y < size; y += 48 + Math.floor(rng() * 12)) {
-    ctx.strokeStyle = "rgba(40,36,28,0.14)";
+  // Horizontal concrete formwork lift seams & tie-rod cone holes.
+  for (let y = 44; y < size; y += 64) {
+    ctx.strokeStyle = "rgba(44,40,32,0.18)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(0, y);
-    ctx.lineTo(size, y + (rng() - 0.5) * 4);
+    ctx.lineTo(size, y + (rng() - 0.5) * 3);
     ctx.stroke();
-    ctx.strokeStyle = "rgba(230,220,200,0.06)";
+    ctx.strokeStyle = "rgba(235,226,204,0.08)";
     ctx.beginPath();
     ctx.moveTo(0, y + 2);
     ctx.lineTo(size, y + 2);
     ctx.stroke();
+    for (const tx of [48, 176]) {
+      ctx.fillStyle = "rgba(38,34,26,0.28)";
+      ctx.beginPath();
+      ctx.arc(tx, y - 22, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
-  const dust = ctx.createLinearGradient(0, size * 0.55, 0, size);
-  dust.addColorStop(0, "rgba(40,35,25,0)");
-  dust.addColorStop(1, "rgba(40,35,25,0.22)");
-  ctx.fillStyle = dust;
-  ctx.fillRect(0, 0, size, size);
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Seeded faded off-white warehouse signage & shelf-edge price channel atlas (512×128).
+ * Strictly drab, low-contrast facility stencil ink — zero orange, zero neon, unlit.
+ * - Top 75% (`v ∈ [0.28, 0.96]`): 4 quarter-width aisle bay placards (`A-01`, `B-04`, `C-02`, `D-07`).
+ * - Bottom 25% (`v ∈ [0.04, 0.22]`): faded off-white shelf-edge ticket channel strip.
+ *
+ * @returns {THREE.CanvasTexture}
+ */
+export function buildBaySignageAtlasTexture() {
+  const w = 512;
+  const h = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const rng = makeRng(0x5169a6e1);
+
+  // Top 96 px: 4 faded off-white metal bay placards (128 px each).
+  const codes = ["A-01", "B-04", "C-02", "D-07"];
+  for (let i = 0; i < 4; i += 1) {
+    const x0 = i * 128;
+    ctx.fillStyle = "#c8c2ae";
+    ctx.fillRect(x0 + 2, 2, 124, 90);
+    ctx.strokeStyle = "rgba(48,44,36,0.65)";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x0 + 6, 6, 116, 82);
+    // Dark top header band + bold stencil bay code.
+    ctx.fillStyle = "rgba(44,40,34,0.75)";
+    ctx.fillRect(x0 + 10, 10, 108, 18);
+    ctx.fillStyle = "rgba(218,212,194,0.82)";
+    ctx.font = "bold 11px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("STORAGE BAY", x0 + 64, 23);
+    ctx.fillStyle = "rgba(38,34,28,0.82)";
+    ctx.font = "bold 36px monospace";
+    ctx.fillText(codes[i], x0 + 64, 68);
+  }
+
+  // Bottom 32 px: drab faded off-white shelf-edge price-channel ticket strip.
+  ctx.fillStyle = "#cbc6b4";
+  ctx.fillRect(0, 98, w, 30);
+  for (let x = 8; x < w; x += 28) {
+    ctx.fillStyle = "rgba(48,44,36,0.22)";
+    ctx.fillRect(x, 104, 18, 10);
+    ctx.fillStyle = "rgba(48,44,36,0.16)";
+    ctx.fillRect(x, 117, 11, 5);
+  }
+
+  // Sun-bleached aging & grime wash across entire atlas so signage never reads as fresh markers.
+  for (let i = 0; i < 180; i += 1) {
+    ctx.fillStyle = `rgba(54,46,32,${0.06 + rng() * 0.12})`;
+    ctx.fillRect(rng() * w, rng() * h, 2 + rng() * 14, 1.5 + rng() * 4);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Seeded faded "STAFF ONLY" transom placard for the lit Backrooms hallway doorway.
+ * Unlit, drab, scuffed metal/plastic sign — zero neon.
+ *
+ * @returns {THREE.CanvasTexture}
+ */
+function buildStaffOnlySignTexture() {
+  const w = 256;
+  const h = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const rng = makeRng(0x57a44001);
+
+  ctx.fillStyle = "#bfb8a2";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "rgba(44,40,34,0.78)";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, w - 8, h - 8);
+  ctx.fillStyle = "rgba(38,34,28,0.84)";
+  ctx.font = "bold 28px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("STAFF ONLY", w * 0.5, 42);
+  for (let i = 0; i < 60; i += 1) {
+    ctx.fillStyle = `rgba(52,44,30,${0.08 + rng() * 0.12})`;
+    ctx.fillRect(rng() * w, rng() * h, 3 + rng() * 12, 2 + rng() * 3);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
@@ -1947,21 +2145,43 @@ function pushFadeBox(list, sx, sy, sz, px, py, pz, unitBox, baseRgb, uvMeters = 
 }
 
 /**
- * Inner wallpaper face spanning from the void floor up to the wall top. UVs tile the
- * wallpaper; vertex colors fade from full brightness at the top to black at the pit bottom.
+ * Inner wallpaper face spanning from the void floor up to the wall top. Subdivided along
+ * both X and Y so each wall carries non-repeating ceiling-down damp stains, subtle
+ * horizontal aging waves, corner AO, and the pit void fade (replacing repeating tile
+ * blotches/drips). Exported for focused unit tests.
  *
  * @param {number} spanW Wall length in meters.
  * @param {number} bottomY World Y of the pit floor (wall bottom).
  * @param {number} topY World Y of the wall top.
- * @param {number} [vSegments] Vertical subdivisions for a smooth darkness gradient.
+ * @param {number} [vSegments=24] Vertical subdivisions for darkness gradient & damp runs.
+ * @param {number} [xSegments=24] Horizontal subdivisions for corner AO & organic grime.
+ * @param {number} [sideSeed=0] Per-wall seed so all four walls age uniquely.
  * @returns {THREE.BufferGeometry}
  */
-function buildWallpaperPlaneGeometry(spanW, bottomY, topY, vSegments = 24) {
+export function buildWallpaperPlaneGeometry(
+  spanW,
+  bottomY,
+  topY,
+  vSegments = 24,
+  xSegments = 24,
+  sideSeed = 0,
+) {
   const height = topY - bottomY;
   const halfW = spanW / 2;
   const halfH = height / 2;
-  const xSegments = 1;
   const tileM = 6; // meters — wallpaper repeat (matches buildWallpaperTexture scale)
+
+  // Deterministic ceiling-down leak spots along this wall (water starts at CEILING_Y and runs down once).
+  const rng = makeRng((0x7a11b401 + sideSeed * 7919) >>> 0);
+  const leakSpots = [];
+  for (let k = 0; k < 5; k += 1) {
+    leakSpots.push({
+      x: -halfW + 10 + rng() * (spanW - 20),
+      width: 3.5 + rng() * 6.0,
+      drop: 3.2 + rng() * 5.8,
+      strength: 0.14 + rng() * 0.14,
+    });
+  }
 
   const vertCount = (xSegments + 1) * (vSegments + 1);
   const positions = new Float32Array(vertCount * 3);
@@ -1973,14 +2193,39 @@ function buildWallpaperPlaneGeometry(spanW, bottomY, topY, vSegments = 24) {
   for (let j = 0; j <= vSegments; j += 1) {
     const vNorm = j / vSegments;
     const localY = -halfH + vNorm * height;
-    const bright = getVoidFadeBrightness(WALL_BOTTOM_Y + vNorm * height);
-    const r = 0.025 + 0.975 * bright;
-    const g = 0.02 + 0.92 * bright;
-    const b = 0.015 + 0.75 * bright;
+    const worldY = bottomY + vNorm * height;
+    const bright = getVoidFadeBrightness(worldY);
+    const ceilDrop = Math.max(0, CEILING_Y - worldY);
+    const nearCeil = worldY <= CEILING_Y + 0.5 ? 1 - smooth01(ceilDrop / 2.2) : 0;
 
     for (let i = 0; i <= xSegments; i += 1) {
       const uNorm = i / xSegments;
       const localX = -halfW + uNorm * spanW;
+
+      // Corner AO darkening near both ends of the wall so L-corners blend smoothly.
+      const distCorner = Math.min(localX + halfW, halfW - localX);
+      const cornerAo = 1 - 0.24 * (1 - smooth01(distCorner / 10.5));
+
+      // Gentle non-repeating horizontal grime wave + ceiling-down damp streaks.
+      const wave = 0.94 + 0.06 * Math.sin(localX * 0.085 + sideSeed * 1.9) * Math.cos(worldY * 0.14 + sideSeed);
+      let damp = nearCeil * 0.08;
+      if (worldY <= CEILING_Y + 0.6 && worldY >= 2.0) {
+        for (const leak of leakSpots) {
+          const dx = Math.abs(localX - leak.x) / leak.width;
+          if (dx >= 1) continue;
+          const dy = ceilDrop / leak.drop;
+          if (dy >= 1) continue;
+          const hFall = 1 - smooth01(dx);
+          const vFall = 1 - smooth01(dy);
+          damp = Math.max(damp, leak.strength * hFall * vFall);
+        }
+      }
+
+      const shade = cornerAo * wave * (1 - damp);
+      const r = (0.025 + 0.975 * bright) * shade * (1 + damp * 0.05);
+      const g = (0.02 + 0.92 * bright) * shade * (1 - damp * 0.04);
+      const b = (0.015 + 0.75 * bright) * shade * (1 - damp * 0.16);
+
       positions[ptr * 3] = localX;
       positions[ptr * 3 + 1] = localY;
       positions[ptr * 3 + 2] = 0;
@@ -2662,6 +2907,7 @@ function buildFurniturePileSpotlight(scene, diffuserTex) {
  */
 function buildWalls(scene, world, wallpaperTex) {
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const shelfRng = makeRng(0x54e1f001);
 
   const baseboardParts = [];
   const voidLipParts = [];
@@ -2670,6 +2916,7 @@ function buildWalls(scene, world, wallpaperTex) {
   const shelfBoxRedParts = [];
   const shelfBoxBlueParts = [];
   const shelfBoxBeigeParts = [];
+  const signageParts = [];
 
   const group = new THREE.Group();
   const ownedGeometries = [];
@@ -2677,7 +2924,8 @@ function buildWalls(scene, world, wallpaperTex) {
   const wallBodies = [];
   const wallColliderHandles = [];
 
-  // Drywall faces use the wallpaper texture directly (not merged, so UVs tile cleanly).
+  // Drywall faces use the de-latticed wallpaper texture directly; each wall carries its
+  // own horizontally subdivided vertex-color grime & corner-AO bake.
   // Dead-adjacent walls (−X / +Z) get a slightly murkier tint — local decay.
   const drywallMat = new THREE.MeshStandardMaterial({
     map: wallpaperTex, color: 0xe8e2c8, roughness: 0.96, metalness: 0.0,
@@ -2687,21 +2935,43 @@ function buildWalls(scene, world, wallpaperTex) {
   drywallMatDead.color.setHex(0xb8b090);
   const wallCenterY = (WALL_HEIGHT + WALL_BOTTOM_Y) / 2;
   const wallFullHeight = WALL_HEIGHT - WALL_BOTTOM_Y;
-  const drywallGeo = buildWallpaperPlaneGeometry(WALL_SPAN, WALL_BOTTOM_Y, WALL_HEIGHT);
-  ownedGeometries.push(drywallGeo);
 
   const concreteTex = buildConcreteTexture();
-  concreteTex.repeat.set(1, 4);
   ownedTextures.push(concreteTex);
   const cartonTex = buildPropSurfaceTexture("carton");
   cartonTex.repeat.set(1, 1);
   ownedTextures.push(cartonTex);
   const shelfWoodTex = buildShelfPaintedWoodTexture();
   ownedTextures.push(shelfWoodTex);
+  const baySignTex = buildBaySignageAtlasTexture();
+  ownedTextures.push(baySignTex);
 
-  const pillarBaseRgb = /** @type {[number, number, number]} */ ([0.56, 0.54, 0.48]);
+  const pillarBaseRgb = /** @type {[number, number, number]} */ ([0.62, 0.60, 0.54]);
+  const pillarTrimRgb = /** @type {[number, number, number]} */ ([0.52, 0.50, 0.45]);
   // Pale painted-board vertex-color base — old steel fade [0.42,0.4,0.35] muddies cream paint.
-  const shelfWoodBaseRgb = /** @type {[number, number, number]} */ ([0.82, 0.78, 0.68]);
+  const shelfWoodBaseRgb = /** @type {[number, number, number]} */ ([0.84, 0.80, 0.70]);
+
+  // Helper: emits a rotated box into a non-vertex-colored bucket (for jittered cartons & tipped endcap).
+  const pushOrientedBox = (list, sx, sy, sz, px, py, pz, rx = 0, ry = 0, rz = 0) => {
+    _pushV.set(px, py, pz);
+    _pushQ.setFromEuler(new THREE.Euler(rx, ry, rz, "YXZ"));
+    _pushS.set(sx, sy, sz);
+    _pushM.compose(_pushV, _pushQ, _pushS);
+    list.push(unitBox.clone().applyMatrix4(_pushM));
+  };
+
+  // Helper: emits a thin sign quad mapped to [u0..u1, v0..v1] of `baySignTex`.
+  const pushSignQuad = (w, h, px, py, pz, faceYaw, u0, u1, v0, v1) => {
+    const g = new THREE.PlaneGeometry(w, h);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i += 1) {
+      uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+    }
+    uv.needsUpdate = true;
+    g.rotateY(faceYaw);
+    g.translate(px, py, pz);
+    signageParts.push(g);
+  };
 
   // All four walls get shelf language; sides 0/2 are full bays, 1/3 are sparse/broken.
   const FULL_SHELF_SIDES = new Set([0, 2]);
@@ -2712,8 +2982,9 @@ function buildWalls(scene, world, wallpaperTex) {
   const SHELF_LEVELS_SPARSE = 3;
   const SHELF_DEPTH = 2.0;
   // * One paint-wood tile per metre of real surface, so grain scale matches on a 0.16 m
-  // * upright and on a 114 m board.
+  // * upright and on a 114 m board. Concrete pillars tile at 2.0 m square (fixes 8.3:1 stretch).
   const SHELF_UV_METERS = 1.0;
+  const CONCRETE_UV_METERS = 2.0;
   const boardThickness = 0.12;
   const boxH = 0.9;
   const levelGapFull = (WALL_HEIGHT * 0.62 - 1.0) / SHELF_LEVELS_FULL;
@@ -2723,18 +2994,17 @@ function buildWalls(scene, world, wallpaperTex) {
   for (let side = 0; side < 4; side += 1) {
     const { toWorld, alongIsX } = wallFrame(side);
     const wDim = (along, depth) => (alongIsX ? [along, depth] : [depth, along]);
+    const faceYaw = side === 0 ? Math.PI : side === 1 ? 0 : side === 2 ? -Math.PI / 2 : Math.PI / 2;
 
-    // Drywall face (textured plane on the inner side, facing the room).
+    // Drywall face (horizontally & vertically subdivided with unique per-wall grime/corner AO).
     {
+      const drywallGeo = buildWallpaperPlaneGeometry(WALL_SPAN, WALL_BOTTOM_Y, WALL_HEIGHT, 24, 24, side);
+      ownedGeometries.push(drywallGeo);
       const mat = DEAD_SIDES.has(side) ? drywallMatDead : drywallMat;
       const wall = new THREE.Mesh(drywallGeo, mat);
       const [px, , pz] = toWorld(0, wallCenterY, -0.04);
       wall.position.set(px, wallCenterY, pz);
-      // Plane normal must face the room center (inward).
-      if (side === 0) wall.rotation.y = Math.PI;
-      else if (side === 1) wall.rotation.y = 0;
-      else if (side === 2) wall.rotation.y = -Math.PI / 2;
-      else wall.rotation.y = Math.PI / 2;
+      wall.rotation.y = faceYaw;
       group.add(wall);
     }
 
@@ -2744,6 +3014,17 @@ function buildWalls(scene, world, wallpaperTex) {
       const [px, py, pz] = toWorld(0, 0.4, -(0.4 / 2 + WALL_DECOR_INSET));
       pushBox(baseboardParts, sx, 0.8, sz, px, py, pz, unitBox);
     }
+    // Upper-wall horizontal utility electrical conduit runs + junction boxes (0 extra draw calls).
+    for (const cy of [11.6, 12.15]) {
+      const [csx, csz] = wDim(WALL_SPAN - 4, 0.12);
+      const [cpx, , cpz] = toWorld(0, cy, -(0.12 / 2 + WALL_DECOR_INSET + 0.04));
+      pushBox(baseboardParts, csx, 0.10, csz, cpx, cy, cpz, unitBox);
+    }
+    for (let a = -WALL_SPAN / 2 + 16; a <= WALL_SPAN / 2 - 16; a += 24) {
+      const [jsx, jsz] = wDim(0.52, 0.24);
+      const [jpx, , jpz] = toWorld(a, 11.88, -(0.24 / 2 + WALL_DECOR_INSET + 0.04));
+      pushBox(baseboardParts, jsx, 0.68, jsz, jpx, 11.88, jpz, unitBox);
+    }
     // Thicker void-lip band under the baseboard — reinforces the walls dropping into black.
     {
       const [sx, sz] = wDim(WALL_SPAN, 0.55);
@@ -2752,14 +3033,42 @@ function buildWalls(scene, world, wallpaperTex) {
       pushBox(voidLipParts, sx, lipH, sz, px, -lipH / 2, pz, unitBox);
     }
 
-    // Concrete support pillars — full wall height, fading into the void at the pit floor.
+    // Concrete support pillars — world-scaled UVs (2 m), base plinth collars, top capitals,
+    // and faded drab off-white bay stencil placards on alternating columns.
+    let pillarIdx = 0;
     for (let a = -WALL_SPAN / 2 + 8; a <= WALL_SPAN / 2 - 8; a += 16) {
       const [sx, sz] = wDim(1.3, 1.3);
       const [px, py, pz] = toWorld(a, wallCenterY, -(1.3 / 2 + WALL_DECOR_INSET));
-      pushFadeBox(pillarParts, sx, wallFullHeight, sz, px, py, pz, unitBox, pillarBaseRgb);
+      pushFadeBox(pillarParts, sx, wallFullHeight, sz, px, py, pz, unitBox, pillarBaseRgb, CONCRETE_UV_METERS);
+
+      // Base plinth collar & top column capital right beneath CEILING_Y.
+      const [psx, psz] = wDim(1.56, 1.52);
+      const [ppx, , ppz] = toWorld(a, 0.55, -(1.52 / 2 + WALL_DECOR_INSET));
+      pushFadeBox(pillarParts, psx, 1.1, psz, ppx, 0.55, ppz, unitBox, pillarTrimRgb, CONCRETE_UV_METERS);
+      const [csx, csz] = wDim(1.64, 1.58);
+      const [cpx, , cpz] = toWorld(a, CEILING_Y - 0.35, -(1.58 / 2 + WALL_DECOR_INSET));
+      pushFadeBox(pillarParts, csx, 0.58, csz, cpx, CEILING_Y - 0.35, cpz, unitBox, pillarTrimRgb, CONCRETE_UV_METERS);
+
+      // Faded drab off-white storage bay stencil placard on alternating pillars.
+      if (pillarIdx % 2 === 1) {
+        const codeSlot = (side + Math.floor(pillarIdx / 2)) % 4;
+        const u0 = codeSlot * 0.25 + 0.006;
+        const u1 = (codeSlot + 1) * 0.25 - 0.006;
+        const [spx, , spz] = toWorld(a, 9.2, -(1.3 + WALL_DECOR_INSET + 0.04));
+        pushSignQuad(1.18, 0.88, spx, 9.2, spz, faceYaw, u0, u1, 0.28, 0.96);
+      }
+      pillarIdx += 1;
     }
 
     // Aged store-shelf bays — full density on two walls, sparse/broken on the other two.
+    // Doorway clearances on sparse walls keep recessed service doors unobstructed.
+    const DOORWAY_CUTOUTS = new Map([
+      [1, [{ a: -18, halfW: 1.95 }, { a: 34, halfW: 1.95 }]],
+      [3, [{ a: 6, halfW: 1.95 }]],
+    ]);
+    const cutouts = DOORWAY_CUTOUTS.get(side) ?? [];
+    const hitsCutout = (a, pad = 0) => cutouts.some((c) => Math.abs(a - c.a) < c.halfW + pad);
+
     const fullBay = FULL_SHELF_SIDES.has(side);
     const sparseBay = SPARSE_SHELF_SIDES.has(side);
     if (fullBay || sparseBay) {
@@ -2770,8 +3079,9 @@ function buildWalls(scene, world, wallpaperTex) {
       const uprightStep = fullBay ? SHELF_BOX_SPACING * 3 : SHELF_BOX_SPACING * 4.5;
       const skipThreshold = fullBay ? 3 : 6; // sparse: more empty slots
 
-      // Vertical uprights — full height, void fade at bottom.
+      // Vertical uprights — full height, void fade at bottom (skipped across doorways).
       for (let a = -WALL_SPAN / 2 + 6; a <= WALL_SPAN / 2 - 6; a += uprightStep) {
+        if (hitsCutout(a, 0.25)) continue;
         const [sx, sz] = wDim(0.16, shelfDepth);
         const [px, py, pz] = toWorld(a, wallCenterY, shelfCenterOut);
         pushFadeBox(shelfWoodParts, sx, wallFullHeight, sz, px, py, pz, unitBox, shelfWoodBaseRgb, SHELF_UV_METERS);
@@ -2786,48 +3096,90 @@ function buildWalls(scene, world, wallpaperTex) {
       const boardSeamGap = 0.04;
       const bayCount = Math.max(2, Math.round(boardLen / uprightStep));
       const bayLen = (boardLen - boardSeamGap * (bayCount - 1)) / bayCount;
+      // Compute clean horizontal shelf board segments trimmed around any doorway cutouts.
+      const subtractCutouts = (segMin, segMax) => {
+        let segs = [[segMin, segMax]];
+        for (const c of cutouts) {
+          const next = [];
+          const cMin = c.a - c.halfW;
+          const cMax = c.a + c.halfW;
+          for (const [s0, s1] of segs) {
+            if (s1 <= cMin || s0 >= cMax) {
+              next.push([s0, s1]);
+            } else {
+              if (s0 < cMin - 0.25) next.push([s0, cMin]);
+              if (s1 > cMax + 0.25) next.push([cMax, s1]);
+            }
+          }
+          segs = next;
+        }
+        return segs;
+      };
+
       for (let lvl = 0; lvl < shelfLevels; lvl += 1) {
         const boardY = 1.0 + lvl * levelGap;
         for (let b = 0; b < bayCount; b += 1) {
-          const along = -boardLen / 2 + b * (bayLen + boardSeamGap) + bayLen / 2;
-          const [bsx, bsz] = wDim(bayLen, shelfDepth);
-          const [bpx, bpy, bpz] = toWorld(along, boardY, shelfCenterOut);
-          pushFadeBox(shelfWoodParts, bsx, boardThickness, bsz, bpx, bpy, bpz, unitBox, shelfWoodBaseRgb, SHELF_UV_METERS);
+          const b0 = -boardLen / 2 + b * (bayLen + boardSeamGap);
+          const b1 = b0 + bayLen;
+          for (const [s0, s1] of subtractCutouts(b0, b1)) {
+            const segLen = s1 - s0;
+            const segMid = (s0 + s1) * 0.5;
+            const [bsx, bsz] = wDim(segLen, shelfDepth);
+            const [bpx, bpy, bpz] = toWorld(segMid, boardY, shelfCenterOut);
+            pushFadeBox(shelfWoodParts, bsx, boardThickness, bsz, bpx, bpy, bpz, unitBox, shelfWoodBaseRgb, SHELF_UV_METERS);
+            // Subtle faded off-white shelf-edge price channel along each unobstructed board lip.
+            const [tpx, , tpz] = toWorld(segMid, boardY, -(shelfDepth + WALL_DECOR_INSET + 0.02));
+            pushSignQuad(segLen, 0.09, tpx, boardY, tpz, faceYaw, 0.02, 0.98, 0.04, 0.22);
+          }
         }
 
-        const boxY = boardY + boardThickness / 2 + boxH / 2;
         for (let a = -WALL_SPAN / 2 + 7; a <= WALL_SPAN / 2 - 7; a += SHELF_BOX_SPACING) {
-          // Leave gaps so shelves read as half-empty / abandoned.
-          // * TRUE modulo, not `%`. `a` starts negative (-WALL_SPAN/2 + 7), so for the
-          // * whole first half of every wall the expression went negative — and JS `%`
-          // * keeps the dividend's sign, so `negative < skipThreshold` was ALWAYS true.
-          // * Those slots were unstockable at any threshold: ~40% of every wall came out
-          // * empty in a pinwheel (the sign flips with both `a` and `side`), which reads
-          // * as a bug, not as abandonment. skipThreshold is only meaningful over 0..9.
+          if (hitsCutout(a, 0.65)) continue;
           const slotHash = (((lvl * 7 + Math.round(a) * 13 + side * 41) % 10) + 10) % 10;
           if (slotHash < skipThreshold) continue;
-          const [sx, sz] = wDim(1.1, fullBay ? 0.95 : 0.7);
-          const [px, py, pz] = toWorld(a, boxY, shelfCenterOut + 0.15);
-          // * Same trap as slotHash above, on the colour hash: `%` kept the dividend's sign,
-          // * so wherever `lvl + Math.round(a)` went negative the result was 0/-1/-2 and only
-          // * 0 matched red — every negative remainder fell through to beige, so blue cartons
-          // * were absent from all but a narrow band of every wall (SHELF-PICK-1).
+          // Deterministic warehouse stock jitter: subtle width/height/depth, along-slide & yaw.
+          const jW = 0.9 + shelfRng() * 0.22;
+          const jH = 0.86 + shelfRng() * 0.24;
+          const jD = 0.88 + shelfRng() * 0.2;
+          const jAlong = (shelfRng() - 0.5) * 0.24;
+          const jOut = (shelfRng() - 0.5) * 0.16;
+          const jYaw = (shelfRng() - 0.5) * 0.26;
+          const curH = boxH * jH;
+          const boxY = boardY + boardThickness / 2 + curH / 2;
+          const [sx, sz] = wDim(1.1 * jW, (fullBay ? 0.95 : 0.7) * jD);
+          const [px, py, pz] = toWorld(a + jAlong, boxY, shelfCenterOut + 0.15 + jOut);
           const pick = (((lvl + Math.round(a)) % 3) + 3) % 3;
           const list = pick === 0
             ? shelfBoxRedParts
             : pick === 1 ? shelfBoxBlueParts : shelfBoxBeigeParts;
-          pushBox(list, sx, boxH, sz, px, py, pz, unitBox);
+          pushOrientedBox(list, sx, curH, sz, px, py, pz, 0, jYaw, 0);
         }
       }
 
-      // Sparse walls: one slumped endcap as a human anomaly (must use pushFadeBox so
-      // shelfWoodParts keep matching vertex-color attributes for merge).
+      // Sparse walls: one genuinely slumped shelf plank resting solidly on a tipped carton
+      // sitting ON the lowest y = 1.0 shelf board (nothing hangs in air over the pit void).
       if (sparseBay) {
-        const tipA = side === 1 ? -18 : 14;
-        const [tsx, tsz] = wDim(0.95, shelfDepth * 0.9);
-        const [tpx, , tpz] = toWorld(tipA, 1.1, shelfCenterOut + 0.4);
-        pushFadeBox(shelfWoodParts, tsx, 0.14, tsz, tpx, 1.1, tpz, unitBox, shelfWoodBaseRgb, SHELF_UV_METERS);
-        pushBox(shelfBoxBeigeParts, 0.9, 0.7, 0.7, tpx, 0.55, tpz + (alongIsX ? 0.3 : 0), unitBox);
+        const tipA = side === 1 ? -28 : 18;
+        const [tsx, tsz] = wDim(1.45, shelfDepth * 0.86);
+        const [tpx, , tpz] = toWorld(tipA, 1.88, shelfCenterOut + 0.08);
+        const plank = unitBox.clone();
+        plank.scale(tsx, 0.12, tsz);
+        if (alongIsX) plank.rotateZ(0.24);
+        else plank.rotateX(0.24);
+        plank.translate(tpx, 1.88, tpz);
+        const pPos = plank.attributes.position;
+        const pCol = new Float32Array(pPos.count * 3);
+        for (let vi = 0; vi < pPos.count; vi += 1) {
+          const br = getVoidFadeBrightness(pPos.getY(vi));
+          pCol[vi * 3] = 0.03 + (shelfWoodBaseRgb[0] - 0.03) * br;
+          pCol[vi * 3 + 1] = 0.03 + (shelfWoodBaseRgb[1] - 0.03) * br;
+          pCol[vi * 3 + 2] = 0.03 + (shelfWoodBaseRgb[2] - 0.03) * br;
+        }
+        plank.setAttribute("color", new THREE.BufferAttribute(pCol, 3));
+        shelfWoodParts.push(plank);
+        // Tipped carton seated cleanly atop the y = 1.0 bottom shelf supporting the slumped plank.
+        const [bpx, , bpz] = toWorld(tipA + 0.35, 1.38, shelfCenterOut + 0.16);
+        pushOrientedBox(shelfBoxBeigeParts, 0.84, 0.64, 0.64, bpx, 1.38, bpz, 0.06, 0.34, -0.08);
       }
     }
 
@@ -2912,10 +3264,16 @@ function buildWalls(scene, world, wallpaperTex) {
   const shelfBeigeMat = new THREE.MeshStandardMaterial({
     map: cartonTex, color: 0xc4b998, roughness: 0.9, metalness: 0.03,
   });
+  const signageMat = new THREE.MeshStandardMaterial({
+    map: baySignTex,
+    color: 0xd4cebc,
+    roughness: 0.92,
+    metalness: 0.04,
+  });
 
   const ownedMaterials = [
     drywallMat, drywallMatDead, baseboardMat, voidLipMat, pillarMat,
-    shelfWoodMat, shelfRedMat, shelfBlueMat, shelfBeigeMat,
+    shelfWoodMat, shelfRedMat, shelfBlueMat, shelfBeigeMat, signageMat,
   ];
 
   const mergeAdd = (parts, mat) => {
@@ -2933,6 +3291,7 @@ function buildWalls(scene, world, wallpaperTex) {
   mergeAdd(shelfBoxRedParts, shelfRedMat);
   mergeAdd(shelfBoxBlueParts, shelfBlueMat);
   mergeAdd(shelfBoxBeigeParts, shelfBeigeMat);
+  mergeAdd(signageParts, signageMat);
 
   scene.add(group);
   return {
@@ -2984,13 +3343,206 @@ export function getBackroomsPitDressingSpec() {
 }
 
 /**
+ * Builds the merged vertex-colored pit-ring dressing geometry strictly inside the
+ * `getBackroomsPitDressingSpec()` radial band (`[43.2, 50.2]` m): four sculpted
+ * multi-tier retail gondolas (central spine, 4 stepped shelf decks, endcaps, sparse
+ * looted stock boxes), two double-stacked wooden-skid pallet clumps, and one detailed
+ * dead checkout lane (belt deck, scanner hood, pole-mounted CRT register, dead lane-number
+ * light cube, and leaning queue stanchion). Exported pure for bounds/clearance unit tests.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildStoreroomsPitDressingGeometry() {
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+
+  const OUT = PIT_DRESSING_OUT;
+  const BOTTOM = -16;
+  // True silhouettes — dark enough that they read as shapes in the fog, not lit walls.
+  const gondolaBaseRgb = /** @type {[number, number, number]} */ ([0.155, 0.15, 0.135]);
+  const gondolaShelfRgb = /** @type {[number, number, number]} */ ([0.215, 0.205, 0.185]);
+  const gondolaBoxRgb = /** @type {[number, number, number]} */ ([0.135, 0.13, 0.118]);
+  const palletWoodRgb = /** @type {[number, number, number]} */ ([0.23, 0.195, 0.15]);
+  const palletWrapRgb = /** @type {[number, number, number]} */ ([0.20, 0.22, 0.26]);
+  const checkoutRgb = /** @type {[number, number, number]} */ ([0.15, 0.145, 0.135]);
+  const beltRgb = /** @type {[number, number, number]} */ ([0.095, 0.095, 0.10]);
+  const registerRgb = /** @type {[number, number, number]} */ ([0.40, 0.36, 0.29]);
+  const metalRgb = /** @type {[number, number, number]} */ ([0.22, 0.22, 0.21]);
+
+  const pushTitledFadeBox = (sx, sy, sz, px, py, pz, rx, ry, rz, rgb) => {
+    _pushV.set(px, py, pz);
+    _pushQ.setFromEuler(new THREE.Euler(rx, ry, rz, "YXZ"));
+    _pushS.set(sx, sy, sz);
+    _pushM.compose(_pushV, _pushQ, _pushS);
+    const g = unitBox.clone().applyMatrix4(_pushM);
+    const pos = g.attributes.position;
+    const cols = new Float32Array(pos.count * 3);
+    const dark = 0.03;
+    for (let i = 0; i < pos.count; i += 1) {
+      const br = getVoidFadeBrightness(pos.getY(i));
+      cols[i * 3] = dark + (rgb[0] - dark) * br;
+      cols[i * 3 + 1] = dark + (rgb[1] - dark) * br;
+      cols[i * 3 + 2] = dark + (rgb[2] - dark) * br;
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+    parts.push(g);
+  };
+
+  for (let side = 0; side < 4; side += 1) {
+    const { toWorld, alongIsX } = wallFrame(side);
+    const o = OUT - WALL_HALF; // negative — toward room center
+    const dim = (along, radial) => (alongIsX ? [along, radial] : [radial, along]);
+    const sideRng = makeRng(0x917d2001 + side * 97);
+
+    // Sculpted multi-tier supermarket gondola row, radial length 7.0 m ([43.2, 50.2]).
+    {
+      const gondolaA = -4;
+      const gLen = PIT_DRESSING_GONDOLA_LEN;
+      const [px, , pz] = toWorld(gondolaA, 0, o);
+
+      // Dark base plinth reaching down into pit blackness.
+      const [bsx, bsz] = dim(1.12, gLen - 0.04);
+      pushFadeBox(parts, bsx, 0.34 - BOTTOM, bsz, px, (0.34 + BOTTOM) / 2, pz, unitBox, gondolaBaseRgb);
+
+      // Central pegboard spine rising to y = 2.02.
+      const [ssx, ssz] = dim(0.18, gLen - 0.12);
+      pushFadeBox(parts, ssx, 1.66, ssz, px, 0.34 + 0.83, pz, unitBox, gondolaBaseRgb);
+
+      // Top fascia header rail along the spine.
+      const [hsx, hsz] = dim(0.32, gLen - 0.04);
+      pushFadeBox(parts, hsx, 0.11, hsz, px, 2.02, pz, unitBox, gondolaShelfRgb);
+
+      // Endcap upright frames & caps at both radial ends (innermost 43.25, outermost 50.15).
+      for (const endOff of [-(gLen / 2 - 0.06), gLen / 2 - 0.06]) {
+        const [ex, , ez] = toWorld(gondolaA, 0, o + endOff);
+        const [esx, esz] = dim(1.12, 0.1);
+        pushFadeBox(parts, esx, 1.72, esz, ex, 0.34 + 0.86, ez, unitBox, gondolaShelfRgb);
+      }
+
+      // 4 stepped retail shelf decks (tapered bottom→top like real store gondolas).
+      const tierSpecs = [
+        { y: 0.36, w: 1.15 },
+        { y: 0.84, w: 1.04 },
+        { y: 1.32, w: 0.92 },
+        { y: 1.76, w: 0.80 },
+      ];
+      for (const tier of tierSpecs) {
+        const [tsx, tsz] = dim(tier.w, gLen - 0.06);
+        pushFadeBox(parts, tsx, 0.07, tsz, px, tier.y, pz, unitBox, gondolaShelfRgb);
+
+        // Sparse looted silhouette cartons resting on both sides of the central spine.
+        for (const wing of [-1, 1]) {
+          for (let k = 0; k < 5; k += 1) {
+            if (sideRng() < 0.42) continue;
+            const rOff = -2.65 + k * 1.32 + (sideRng() - 0.5) * 0.25;
+            const bLen = 0.52 + sideRng() * 0.42;
+            const bW = Math.min(0.36, (tier.w - 0.24) * 0.46);
+            const bH = 0.24 + sideRng() * 0.18;
+            const aOff = wing * (0.12 + bW * 0.5);
+            const [bx, , bz] = toWorld(gondolaA + aOff, 0, o + rOff);
+            const [boxSx, boxSz] = dim(bW, bLen);
+            pushFadeBox(
+              parts,
+              boxSx,
+              bH,
+              boxSz,
+              bx,
+              tier.y + 0.035 + bH * 0.5,
+              bz,
+              unitBox,
+              gondolaBoxRgb,
+            );
+          }
+        }
+      }
+    }
+
+    // Double-stacked shipping pallets on wooden skids (sides 0 & 2).
+    if (side === 0 || side === 2) {
+      const palA = 30;
+      const [px, , pz] = toWorld(palA, 0, o);
+      // Dark pit plinth beneath the skid.
+      const [csx, csz] = dim(1.22, 1.22);
+      pushFadeBox(parts, csx, 0.0 - BOTTOM, csz, px, (0.0 + BOTTOM) / 2, pz, unitBox, gondolaBaseRgb);
+
+      // Lower slatted wooden skid (3 runners + top deck).
+      for (const rOff of [-0.52, 0, 0.52]) {
+        const [rx, , rz] = toWorld(palA + rOff, 0, o);
+        const [rsx, rsz] = dim(0.12, 1.24);
+        pushFadeBox(parts, rsx, 0.12, rsz, rx, 0.06, rz, unitBox, palletWoodRgb);
+      }
+      const [d1x, d1z] = dim(1.25, 1.25);
+      pushFadeBox(parts, d1x, 0.05, d1z, px, 0.145, pz, unitBox, palletWoodRgb);
+
+      // Lower shrink-wrapped cargo tier + waist strapping band.
+      const [s1x, s1z] = dim(1.2, 1.2);
+      pushFadeBox(parts, s1x, 1.14, s1z, px, 0.17 + 0.57, pz, unitBox, palletWrapRgb);
+      const [b1x, b1z] = dim(1.24, 1.24);
+      pushFadeBox(parts, b1x, 0.06, b1z, px, 0.74, pz, unitBox, gondolaBaseRgb);
+
+      // Mid wooden divider skid + upper narrower cargo tier.
+      const [d2x, d2z] = dim(1.14, 1.14);
+      pushFadeBox(parts, d2x, 0.08, d2z, px, 1.35, pz, unitBox, palletWoodRgb);
+      const [s2x, s2z] = dim(1.06, 1.06);
+      pushFadeBox(parts, s2x, 0.98, s2z, px, 1.39 + 0.49, pz, unitBox, palletWrapRgb);
+
+      // Small skewed lone box resting atop the stack.
+      pushTitledFadeBox(0.56, 0.28, 0.48, px + 0.08, 2.51, pz - 0.06, 0, 0.22, 0, gondolaBoxRgb);
+    }
+  }
+
+  // The one dead checkout lane (side 1, -Z): conveyor, belt deck, scanner hood,
+  // pole-mounted CRT register, dead lane-number light cube, and leaning stanchion.
+  {
+    const { toWorld } = wallFrame(1);
+    const o = OUT - WALL_HALF;
+    const [cx, , cz] = toWorld(30, 0, o);
+
+    // Conveyor cabinet base (reaches down to BOTTOM).
+    pushFadeBox(parts, 3.2, 0.90 - BOTTOM, 0.80, cx, (0.90 + BOTTOM) / 2, cz, unitBox, checkoutRgb);
+    // Dark recessed conveyor belt deck + raised side curb rails.
+    pushFadeBox(parts, 2.08, 0.06, 0.60, cx + 0.48, 0.93, cz, unitBox, beltRgb);
+    for (const zOff of [-0.36, 0.36]) {
+      pushFadeBox(parts, 2.16, 0.09, 0.07, cx + 0.48, 0.945, cz + zOff, unitBox, metalRgb);
+    }
+    // Scanner / bagging deck at the checkout end (-X) + metallic bag-rack loop.
+    pushFadeBox(parts, 0.98, 0.08, 0.78, cx - 1.08, 0.94, cz, unitBox, gondolaShelfRgb);
+    for (const zOff of [-0.28, 0.28]) {
+      pushFadeBox(parts, 0.05, 0.42, 0.05, cx - 1.50, 1.19, cz + zOff, unitBox, metalRgb);
+    }
+    pushFadeBox(parts, 0.05, 0.05, 0.60, cx - 1.50, 1.40, cz, unitBox, metalRgb);
+
+    // Pole-mounted CRT register: neck, CRT housing, keyboard deck, dark screen recess.
+    pushFadeBox(parts, 0.14, 0.26, 0.14, cx - 1.12, 1.10, cz - 0.10, unitBox, metalRgb);
+    pushFadeBox(parts, 0.48, 0.42, 0.44, cx - 1.12, 1.42, cz - 0.10, unitBox, registerRgb);
+    pushFadeBox(parts, 0.36, 0.28, 0.04, cx - 1.12, 1.44, cz + 0.11, unitBox, beltRgb);
+    pushFadeBox(parts, 0.44, 0.09, 0.26, cx - 1.12, 1.03, cz + 0.18, unitBox, registerRgb);
+
+    // Dead supermarket lane-number pole + frosted cube beacon on top.
+    pushFadeBox(parts, 0.06, 1.45, 0.06, cx - 1.46, 1.70, cz - 0.28, unitBox, metalRgb);
+    pushFadeBox(parts, 0.24, 0.26, 0.24, cx - 1.46, 2.52, cz - 0.28, unitBox, registerRgb);
+
+    // Leaning queue stanchion with weighted base disc + top retractable-belt reel cap
+    // (rotateZ(+0.55) leans the top toward -X against the conveyor edge: dx = -sin(0.55)*0.54).
+    pushFadeBox(parts, 0.28, 0.08, 0.28, cx + 2.16, 0.04, cz + 0.30, unitBox, metalRgb);
+    pushTitledFadeBox(0.07, 1.08, 0.07, cx + 1.88, 0.48, cz + 0.30, 0, 0, 0.55, metalRgb);
+    pushTitledFadeBox(0.13, 0.15, 0.13, cx + 1.60, 0.94, cz + 0.30, 0, 0, 0.55, gondolaBaseRgb);
+  }
+
+  unitBox.dispose();
+  const merged = BufferGeometryUtils.mergeGeometries(parts, false);
+  parts.forEach((g) => g.dispose());
+  return merged;
+}
+
+/**
  * Fills the fog-readable band of the surrounding pit (just past the floor edge) with a
- * sparse set of abandoned-storage silhouettes: one shelf-gondola row per side receding
- * into the fog, two shrink-wrapped pallet clumps, and exactly one dead checkout lane —
- * the 90/10 rule: machine-repeated dressing with a single human anomaly. Every
- * silhouette is backed by a cuboid collider (launched carts hit them instead of
- * ghosting through), vertex-color faded to black below the lip via pushFadeBox, and
- * merged into ONE draw call.
+ * sparse set of abandoned-storage silhouettes: one sculpted multi-tier gondola row per
+ * side receding into the fog, two wooden-skid pallet stacks, and one detailed dead
+ * checkout lane — the 90/10 rule: machine-repeated dressing with a single human anomaly.
+ * Every silhouette is backed by a cuboid collider (launched carts hit them instead of
+ * ghosting through), vertex-color faded to black below the lip, and merged into ONE draw call.
  *
  * @param {THREE.Scene} scene
  * @param {import("@dimforge/rapier3d").World} world
@@ -3002,18 +3554,8 @@ export function getBackroomsPitDressingSpec() {
  * }}
  */
 function buildPitRingDressing(scene, world) {
-  const unitBox = new THREE.BoxGeometry(1, 1, 1);
   const group = new THREE.Group();
-  /** @type {THREE.BufferGeometry[]} */
-  const parts = [];
-
-  const OUT = PIT_DRESSING_OUT; // meters — band center; see the STORE-PIT-WEDGE-1 note above
-  const BOTTOM = -16; // meters — silhouettes fade to near-black by here, melting into the pit
-  // True silhouettes — dark enough that they read as shapes in the fog, not lit walls.
-  const gondolaRgb = /** @type {[number, number, number]} */ ([0.17, 0.165, 0.15]);
-  const palletRgb = /** @type {[number, number, number]} */ ([0.20, 0.22, 0.26]);
-  const checkoutRgb = /** @type {[number, number, number]} */ ([0.15, 0.145, 0.135]);
-  const registerRgb = /** @type {[number, number, number]} */ ([0.40, 0.36, 0.29]);
+  const OUT = PIT_DRESSING_OUT;
 
   // Colliders for every silhouette — a launched cart hits them instead of ghosting
   // through. One fixed body; cuboids reach down to the pit so nothing can slip under.
@@ -3038,57 +3580,33 @@ function buildPitRingDressing(scene, world) {
 
   for (let side = 0; side < 4; side += 1) {
     const { toWorld, alongIsX } = wallFrame(side);
-    const o = OUT - WALL_HALF; // negative — toward the room center
+    const o = OUT - WALL_HALF;
     const dim = (along, radial) => (alongIsX ? [along, radial] : [radial, along]);
 
-    // One shelf-gondola row per side, long axis radial (receding into the fog).
     {
       const [sx, sz] = dim(1.15, PIT_DRESSING_GONDOLA_LEN);
-      const topY = 2.0;
       const [px, , pz] = toWorld(-4, 0, o);
-      pushFadeBox(parts, sx, topY - BOTTOM, sz, px, (topY + BOTTOM) / 2, pz, unitBox, gondolaRgb);
-      addCollider(sx / 2, topY, sz / 2, px, pz);
+      addCollider(sx / 2, 2.0, sz / 2, px, pz);
     }
 
-    // Pallet clumps on two sides only; the checkout lane owns side 1.
     if (side === 0 || side === 2) {
       const [px, , pz] = toWorld(30, 0, o);
       const [s1x, s1z] = dim(1.25, 1.25);
-      pushFadeBox(parts, s1x, 1.3 - BOTTOM, s1z, px, (1.3 + BOTTOM) / 2, pz, unitBox, palletRgb);
-      const [s2x, s2z] = dim(1.1, 1.1);
-      pushFadeBox(parts, s2x, 1.1, s2z, px, 1.3 + 0.55, pz, unitBox, palletRgb);
       addCollider(s1x / 2, 2.4, s1z / 2, px, pz);
     }
   }
 
-  // The one dead checkout lane (side 1, -Z): conveyor, register, slumped stanchion.
   {
     const { toWorld } = wallFrame(1);
     const o = OUT - WALL_HALF;
     const [cx, , cz] = toWorld(30, 0, o);
-    // Conveyor bed.
-    pushFadeBox(parts, 3.2, 0.95 - BOTTOM, 0.8, cx, (0.95 + BOTTOM) / 2, cz, unitBox, checkoutRgb);
-    // Register on one end of the belt.
-    pushFadeBox(parts, 0.6, 0.55, 0.6, cx - 1.2, 0.95 + 0.28, cz, unitBox, registerRgb);
     addCollider(1.6, 1.5, 0.4, cx, cz);
-    // Slumped queue stanchion leaning against the conveyor.
-    const stanchion = unitBox.clone();
-    stanchion.scale(0.08, 1.1, 0.08);
-    stanchion.rotateZ(0.55);
-    stanchion.translate(cx + 1.9, 0.45, cz + 0.3);
-    const stanchionColors = new Float32Array(stanchion.attributes.position.count * 3);
-    stanchionColors.fill(0.18);
-    stanchion.setAttribute("color", new THREE.BufferAttribute(stanchionColors, 3));
-    parts.push(stanchion);
   }
-
-  unitBox.dispose();
 
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff, roughness: 0.92, metalness: 0.05, vertexColors: true,
   });
-  const merged = BufferGeometryUtils.mergeGeometries(parts, false);
-  parts.forEach((g) => g.dispose());
+  const merged = buildStoreroomsPitDressingGeometry();
   group.add(new THREE.Mesh(merged, mat));
 
   scene.add(group);
@@ -3336,94 +3854,187 @@ function buildFloorStoryDecals(scene) {
 // ===== Doorways to nowhere =====
 
 /**
- * Shallow fake doorways on the walls: two dark openings — one with a
- * single dim hallway light strip receding inside — and one that has been wallpapered
- * over with only the frame left. Implies the maze continues and this room is one cell
- * of many. Pure visuals on the far side of the pit; nothing collides.
+ * Recessed architectural doorways on the walls: two deepened dark corridor alcoves (one
+ * with a dim recessed hallway fluorescent strip + faded "STAFF ONLY" transom sign) and one
+ * wallpapered-over sealed door with its molded steel frame left behind. All parts are
+ * merged per material (5 draw calls total, down from 13). Pure visuals; nothing collides.
  *
  * @param {THREE.Scene} scene
  * @param {THREE.Texture} wallpaperTex Shared wallpaper map for the sealed door fill.
- * @returns {{ group: THREE.Group, ownedGeometries: THREE.BufferGeometry[], ownedMaterials: THREE.Material[] }}
+ * @returns {{
+ *   group: THREE.Group,
+ *   ownedGeometries: THREE.BufferGeometry[],
+ *   ownedMaterials: THREE.Material[],
+ *   ownedTextures: THREE.Texture[],
+ * }}
  */
 function buildDoorways(scene, wallpaperTex) {
   const group = new THREE.Group();
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
 
-  // Human-scale openings (~2× previous) — commercial door proportions at distance.
+  // Human-scale commercial door openings with 0.46 m deep recessed steel surround
+  // (back plane at o = -0.50 clears the -0.48 baseboard lip; outer casing at o = -0.96
+  // stays cleanly inside the 1.5 m sparse shelf reveal and 2.6 m clear of the physics wall).
   const openW = 2.3;
   const openH = 4.4;
-  const jambT = 0.18;
-  const headerH = 0.2;
-  const frameDepth = 0.12;
-  const jambHalf = openW / 2 + jambT * 0.35;
+  const jambT = 0.20;
+  const headerH = 0.24;
+  const revealDepth = 0.46;
+  const backOut = -0.50;
+  const casingCenterOut = backOut - revealDepth * 0.5;
+  const outerFaceOut = backOut - revealDepth;
+  const jambHalf = openW / 2 + jambT * 0.5;
 
-  const openingGeo = new THREE.PlaneGeometry(openW, openH);
-  const stripGeo = new THREE.PlaneGeometry(0.12, openH * 0.88);
-  const jambGeo = new THREE.BoxGeometry(jambT, openH + headerH * 0.5, frameDepth);
-  const headerGeo = new THREE.BoxGeometry(openW + jambT * 2.2, headerH, frameDepth);
+  const openingParts = [];
+  const sealedParts = [];
+  const frameParts = [];
+  const stripParts = [];
+  const signParts = [];
+
+  const staffSignTex = buildStaffOnlySignTexture();
 
   const openingMat = new THREE.MeshBasicMaterial({ color: 0x050506 });
-  // Sealed fill uses the real wallpaper so it doesn't read as a different material.
+  // Sealed fill uses the real wallpaper so it reads as plastered/papered over.
   const sealedMat = new THREE.MeshStandardMaterial({
     map: wallpaperTex,
-    color: 0xd4c48a,
+    color: 0xd8d0b6,
     roughness: 0.96,
     metalness: 0.0,
   });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x4a4238, roughness: 0.85 });
-  // Warm fluorescent strip — MeshBasic so it punches through fog as a "hallway continues".
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: 0x4a4339,
+    roughness: 0.78,
+    metalness: 0.22,
+  });
+  // Warm recessed fluorescent strip — MeshBasic so it punches through fog as a "hallway continues".
   const stripMat = new THREE.MeshBasicMaterial({ color: 0xffe9b0 });
+  const staffSignMat = new THREE.MeshStandardMaterial({
+    map: staffSignTex,
+    color: 0xd4cebc,
+    roughness: 0.9,
+    metalness: 0.06,
+  });
 
-  const ownedGeometries = [openingGeo, stripGeo, jambGeo, headerGeo];
-  const ownedMaterials = [openingMat, sealedMat, frameMat, stripMat];
-
-  // [side, along, variant] — sides 1 (-Z) and 3 (-X) are the plain drywall walls.
+  // [side, along, variant] — sides 1 (-Z) and 3 (-X); all 3 clear concrete pillars (-54..-6,10,26,42).
   /** @type {Array<[number, number, "lit" | "sealed" | "dark"]>} */
   const doors = [
-    [3, 6, "lit"], // dark opening with a dim hallway strip inside
-    [1, -18, "sealed"], // wallpapered over, frame left behind
-    [1, 26, "dark"], // plain dark opening
+    [3, 6, "lit"], // recessed dark hallway with dim fluorescent strip + STAFF ONLY transom
+    [1, -18, "sealed"], // wallpapered over, molded steel frame left behind
+    [1, 34, "dark"], // plain deep dark corridor opening (shifted off pillar at a = 26)
   ];
+
+  const pushPart = (list, geo, px, py, pz, ry = 0) => {
+    if (ry !== 0) geo.rotateY(ry);
+    geo.translate(px, py, pz);
+    list.push(geo);
+  };
 
   const midY = openH / 2;
   for (const [side, along, variant] of doors) {
-    const { toWorld } = wallFrame(side);
-    const faceYaw = side === 1 ? 0 : Math.PI / 2; // plane normal toward the room
-    const doorGroup = new THREE.Group();
+    const { toWorld, alongIsX } = wallFrame(side);
+    const dDim = (aSpan, oSpan) => (alongIsX ? [aSpan, oSpan] : [oSpan, aSpan]);
+    const faceYaw = side === 1 ? 0 : Math.PI / 2;
 
-    // * Offsets sit proud of the protruding baseboard strip so the doorway
-    // * cuts through it visually instead of being half-buried behind it.
-    const opening = new THREE.Mesh(openingGeo, variant === "sealed" ? sealedMat : openingMat);
-    const [ox, , oz] = toWorld(along, 0, -0.34);
-    opening.position.set(ox, midY, oz);
-    opening.rotation.y = faceYaw;
-    doorGroup.add(opening);
+    if (variant === "sealed") {
+      // Recessed wallpapered fill with world-matching 2.5 m UV scale so stripes line up.
+      const fillGeo = new THREE.PlaneGeometry(openW, openH);
+      const uv = fillGeo.attributes.uv;
+      for (let i = 0; i < uv.count; i += 1) {
+        uv.setXY(i, uv.getX(i) * (openW / 2.5), uv.getY(i) * (openH / 2.5));
+      }
+      uv.needsUpdate = true;
+      const [ox, , oz] = toWorld(along, 0, backOut - 0.04);
+      pushPart(sealedParts, fillGeo, ox, midY, oz, faceYaw);
+    } else {
+      // Dark back-plane + recessed interior shadow jambs & soffit for real oblique depth.
+      const backGeo = new THREE.PlaneGeometry(openW, openH);
+      const [ox, , oz] = toWorld(along, 0, backOut);
+      pushPart(openingParts, backGeo, ox, midY, oz, faceYaw);
+
+      for (const sgn of [-1, 1]) {
+        const revealGeo = new THREE.PlaneGeometry(revealDepth - 0.02, openH);
+        const [rx, , rz] = toWorld(along + sgn * (openW * 0.5 - 0.01), 0, casingCenterOut);
+        pushPart(openingParts, revealGeo, rx, midY, rz, faceYaw - sgn * (Math.PI / 2));
+      }
+      const soffitGeo = new THREE.PlaneGeometry(openW, revealDepth - 0.02);
+      soffitGeo.rotateX(Math.PI / 2);
+      const [tx, , tz] = toWorld(along, 0, casingCenterOut);
+      pushPart(openingParts, soffitGeo, tx, openH - 0.01, tz, faceYaw);
+    }
 
     if (variant === "lit") {
-      const strip = new THREE.Mesh(stripGeo, stripMat);
-      const [sx, , sz] = toWorld(along + openW * 0.32, 0, -0.36);
-      strip.position.set(sx, midY, sz);
-      strip.rotation.y = faceYaw;
-      doorGroup.add(strip);
+      // Warm recessed vertical fluorescent strip tucked deep inside the right corridor wall.
+      const stripGeo = new THREE.PlaneGeometry(0.11, openH * 0.88);
+      const [sx, , sz] = toWorld(along + openW * 0.34, 0, backOut - 0.03);
+      pushPart(stripParts, stripGeo, sx, midY, sz, faceYaw);
+
+      // Subtle perpendicular light spill strip along the inner right reveal.
+      const spillGeo = new THREE.PlaneGeometry(0.16, openH * 0.82);
+      const [lx, , lz] = toWorld(along + openW * 0.5 - 0.03, 0, backOut - 0.14);
+      pushPart(stripParts, spillGeo, lx, midY, lz, faceYaw - Math.PI / 2);
+
+      // Faded "STAFF ONLY" transom placard mounted cleanly above the lintel (y = 4.96, clears 4.5 m shelf).
+      const signGeo = new THREE.PlaneGeometry(1.48, 0.37);
+      const [px, , pz] = toWorld(along, 0, outerFaceOut - 0.05);
+      pushPart(signParts, signGeo, px, openH + 0.56, pz, faceYaw);
     }
 
+    // Deep molded steel door frame: left/right jambs, lintel header, outer trim flanges,
+    // steel kick-plate threshold, and top-right hydraulic door-closer box + arm.
     for (const jambOff of [-jambHalf, jambHalf]) {
-      const jamb = new THREE.Mesh(jambGeo, frameMat);
-      const [jx, , jz] = toWorld(along + jambOff, 0, -0.38);
-      jamb.position.set(jx, midY + headerH * 0.15, jz);
-      jamb.rotation.y = faceYaw;
-      doorGroup.add(jamb);
+      const [jx, , jz] = toWorld(along + jambOff, 0, casingCenterOut);
+      const [jsx, jsz] = dDim(jambT, revealDepth);
+      pushBox(frameParts, jsx, openH + headerH, jsz, jx, midY + headerH * 0.5, jz, unitBox);
+      // Outer architectural casing trim molding on the arena face.
+      const [mx, , mz] = toWorld(along + jambOff + Math.sign(jambOff) * 0.04, 0, outerFaceOut - 0.03);
+      const [msx, msz] = dDim(0.10, 0.06);
+      pushBox(frameParts, msx, openH + headerH + 0.08, msz, mx, midY + headerH * 0.5, mz, unitBox);
     }
-    const header = new THREE.Mesh(headerGeo, frameMat);
-    const [hx, , hz] = toWorld(along, 0, -0.38);
-    header.position.set(hx, openH + headerH * 0.35, hz);
-    header.rotation.y = faceYaw;
-    doorGroup.add(header);
-
-    group.add(doorGroup);
+    // Lintel header + outer brow molding.
+    {
+      const [hx, , hz] = toWorld(along, 0, casingCenterOut);
+      const [hsx, hsz] = dDim(openW + jambT * 2.0, revealDepth);
+      pushBox(frameParts, hsx, headerH, hsz, hx, openH + headerH * 0.5, hz, unitBox);
+      const [bx, , bz] = toWorld(along, 0, outerFaceOut - 0.03);
+      const [bsx, bsz] = dDim(openW + jambT * 2.28, 0.07);
+      pushBox(frameParts, bsx, 0.10, bsz, bx, openH + headerH + 0.03, bz, unitBox);
+    }
+    // Floor threshold kick-plate bar.
+    {
+      const [kx, , kz] = toWorld(along, 0, casingCenterOut);
+      const [ksx, ksz] = dDim(openW + jambT * 2.0, revealDepth + 0.06);
+      pushBox(frameParts, ksx, 0.08, ksz, kx, 0.04, kz, unitBox);
+    }
+    // Hydraulic door-closer housing on the top lintel face (not on the sealed door).
+    if (variant !== "sealed") {
+      const [cx, , cz] = toWorld(along + openW * 0.24, 0, outerFaceOut - 0.05);
+      const [csx, csz] = dDim(0.42, 0.10);
+      pushBox(frameParts, csx, 0.11, csz, cx, openH - 0.08, cz, unitBox);
+    }
   }
 
+  unitBox.dispose();
+
+  const ownedGeometries = [];
+  const ownedMaterials = [openingMat, sealedMat, frameMat, stripMat, staffSignMat];
+  const ownedTextures = [staffSignTex];
+
+  const mergeDoorBucket = (parts, mat) => {
+    if (parts.length === 0) return;
+    const merged = BufferGeometryUtils.mergeGeometries(parts, false);
+    parts.forEach((g) => g.dispose());
+    group.add(new THREE.Mesh(merged, mat));
+    ownedGeometries.push(merged);
+  };
+
+  mergeDoorBucket(openingParts, openingMat);
+  mergeDoorBucket(sealedParts, sealedMat);
+  mergeDoorBucket(frameParts, frameMat);
+  mergeDoorBucket(stripParts, stripMat);
+  mergeDoorBucket(signParts, staffSignMat);
+
   scene.add(group);
-  return { group, ownedGeometries, ownedMaterials };
+  return { group, ownedGeometries, ownedMaterials, ownedTextures };
 }
 
 // ===== Dropped ceiling + fluorescent panels =====
@@ -5197,19 +5808,22 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   // ===== Floor visual (grid LOD) + trimesh physics (always full precision) =====
   const floorGeo = buildFloorGeometry(floorCells);
   const carpetTex = buildCarpetTexture();
-  carpetTex.repeat.set(1, 1); // UVs already scaled in geometry by CARPET_TILE_M
-  // * Matte worn carpet — roughness 0.98, no sheen, minimal IBL (envMapIntensityScale 0.08)
+  carpetTex.repeat.set(1, 1); // 3.0 m seamless FBM broadloom carpet repeat
+  const carpetNormalTex = buildCarpetNormalTexture();
+  carpetNormalTex.repeat.set(1, 1);
+  // * Commercial broadloom tufted carpet — broadband FBM normal relief + soft grazing fabric sheen,
+  // * matte roughness 0.98, minimal IBL (envMapIntensityScale 0.08).
   const carpetEnvScale = 0.08;
   const floorMat = createPhysicalMaterial({
     map: carpetTex,
-    // * Same canvas reused as a bump map — fiber dashes/seams catch the ceiling
-    // * spotlights so the pile reads as texture, not paint. Near-free.
-    bumpMap: carpetTex,
-    bumpScale: 0.015,
+    normalMap: carpetNormalTex,
+    normalScale: new THREE.Vector2(1.25, 1.25),
     color: 0xffffff,
     roughness: 0.98,
     metalness: 0.0,
-    sheen: 0.0,
+    sheen: 0.34,
+    sheenRoughness: 0.90,
+    sheenColor: 0xb6b092,
     envMapIntensity: getMaterialEnvMapIntensity() * carpetEnvScale,
     side: THREE.DoubleSide,
     vertexColors: true,
@@ -5454,12 +6068,13 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
     ...furniturePile.ownedMaterials, ...furnitureSpotlight.ownedMaterials,
   ];
   const ownedTextures = [
-    carpetTex, subCarpetTex, wallpaperTex, ceilingTex, diffuserTex,
+    carpetTex, carpetNormalTex, subCarpetTex, wallpaperTex, ceilingTex, diffuserTex,
     ...uncanny.ownedTextures,
     ...(floorDecals.ownedTextures ?? []),
     ...(walls.ownedTextures ?? []),
     ...(booths.ownedTextures ?? []),
     ...(furniturePile.ownedTextures ?? []),
+    ...(doorways.ownedTextures ?? []),
   ];
 
   function disposeMaterial(material) {
