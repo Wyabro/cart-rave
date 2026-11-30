@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-11-30T09:14:06.265Z",
-    "commit": "854b9531"
+    "at": "2026-11-30T09:23:55.768Z",
+    "commit": "08029011"
   },
-  "source_digest": "55a87b14",
+  "source_digest": "2af15d45",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -960,9 +960,9 @@
         "state": "done"
       },
       {
-        "id": "SUNDIAL-GFX-SEA-1 / ARCH-1 / CENTER-1",
-        "what": "Sundial ocean/sky, booths/masts/bollards, machined gnomon/emitter/holo",
-        "status": "✅ landed on `cart-clash` (not deployed); SUNDIAL-GFX-SEA/ARCH/CENTER-PT-1 owed",
+        "id": "SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1",
+        "what": "Sundial 4-card visual pass (ocean/sky, booths/masts/bollards, gnomon/emitter/holo, horizon landmarks)",
+        "status": "✅ landed on `cart-clash` (not deployed); SUNDIAL-GFX-*-PT-1 owed",
         "state": "done"
       },
       {
@@ -973,7 +973,7 @@
       }
     ],
     "next_actions": [
-      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: SUNDIAL-GFX-CENTER-PT-1, SUNDIAL-GFX-ARCH-PT-1, SUNDIAL-GFX-SEA-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
+      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: SUNDIAL-GFX-HORIZON/CENTER/ARCH/SEA-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
       {
@@ -1077,19 +1077,13 @@
       {
         "title": "Art",
         "counts": {
-          "Medium": 2
+          "Medium": 1
         },
         "rows": [
           {
             "pri": "Medium",
             "item": "NIGHT-SHIFT-DETAIL-1 — denser Night Shift city/roof set dressing",
             "notes": "**Filed 09-18 from NIGHT-SHIFT-CITY-2 PASS.** Wyatt: improvement pass is good; the skyline still needs more detail. Visual-only set dressing. Do not reopen **NIGHT-SHIFT-CITY-2**. No collider, physics, netcode, menu, or Quickplay work. Lane: Standard.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "SUNDIAL-GFX-HORIZON-1 — Sundial Station offshore landmarks & skyline pass",
-            "notes": "**Filed 11-30 from Sundial broad graphics split.** Visual-only upgrade bringing Night Shift landmark craft to the horizon: sculpted sea-stack islands + harbor pier, stepped alien-city arcologies with recessed window bands, swirled ringed planet + Cassini ring shadow, ribbed orbital gate, and swept-fin ships. Lane: Standard.",
             "ship1": null
           }
         ]
@@ -1124,11 +1118,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 9,
+          "Medium": 10,
           "High": 2,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "SUNDIAL-GFX-HORIZON-PT-1 — Sundial sculpted islands, arcology skyline, ringed planet, orbital gate & ships",
+            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-HORIZON-PT-1 — upgraded 360° Sundial horizon landmarks read cleanly on High and Low.** Pushed to `cart-clash` (not yet deployed — check on `npm run dev` or after `ship it`).<br>1. Start Solo on Sundial Station (High) and pan 360° around the horizon: check the basalt sea-stacks & coastal harbor lighthouse flanking the sun, the stepped arcology skyline with lit window ribbons, the swirled ringed planet with Cassini gap & moon, the framed orbital gate, and orbiting swept-wing shuttles.<br>2. Reload with `?preset=low` and verify smooth FPS and intact horizon landmarks.<br>3. PASS if all horizon landmarks read cleanly without fog clipping, planet/ring z-fighting, or backwards ships.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "SUNDIAL-GFX-CENTER-PT-1 — Sundial machined gnomon, crown emitter & astrolabe hologram",

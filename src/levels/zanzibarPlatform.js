@@ -2495,6 +2495,314 @@ export function buildSundialHoloTicksGeometry() {
   return mergeStationParts(parts);
 }
 
+/**
+ * Sculpts a craggy coastal volcanic ridge or jagged basalt sea-stack cluster into ONE
+ * merged BufferGeometry (replaces smooth pyramid cones and flat rectangular cliff boxes).
+ * Deterministic from `seed`.
+ *
+ * @param {"volcanic" | "seastacks"} kind
+ * @param {Array<[number, number]>} peaks `[radiusOrWidth, height]` tuples along the ridge.
+ * @param {number} seed Deterministic PRNG seed.
+ * @param {{ harbor?: boolean }} [opts] Optional coastal pier + lighthouse headland silhouette.
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialIslandGeometry(kind, peaks, seed, opts = {}) {
+  const rng = makeCityRng(seed);
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+
+  /**
+   * Builds one displaced irregular crag/peak with jagged horizontal silhouette and
+   * sloped rocky shoulders (never a uniform cone or box).
+   */
+  const addCrag = (cx, cz, baseR, topR, height, radialSegs, heightSegs, slantX, slantZ) => {
+    const geo = new THREE.CylinderGeometry(topR, baseR, height, radialSegs, heightSegs, false);
+    const pos = geo.getAttribute("position");
+    const phaseA = rng() * Math.PI * 2;
+    const phaseB = rng() * Math.PI * 2;
+    const freqA = 2 + Math.floor(rng() * 3);
+    const freqB = 4 + Math.floor(rng() * 4);
+    for (let i = 0; i < pos.count; i += 1) {
+      let x = pos.getX(i);
+      let y = pos.getY(i);
+      let z = pos.getZ(i);
+      const tY = (y + height * 0.5) / Math.max(height, 1e-3); // 0 at waterline → 1 at peak
+      const a = Math.atan2(z, x);
+      const r = Math.hypot(x, z);
+      if (r > 1e-4) {
+        // Multi-lobe radial jag + stepped coastal bench terrace around mid-elevation.
+        const lobe = 1.0
+          + 0.26 * Math.sin(a * freqA + phaseA)
+          + 0.14 * Math.cos(a * freqB + phaseB)
+          + 0.08 * Math.sin(tY * Math.PI * 3.0 + a * 2.0);
+        const terrace = kind === "seastacks"
+          ? 1.0 - 0.16 * Math.floor(tY * 3.0) * 0.35
+          : 1.0 - 0.18 * Math.sin(tY * Math.PI) * 0.4;
+        const scaleR = Math.max(0.35, lobe * terrace);
+        x *= scaleR;
+        z *= scaleR;
+      }
+      // Natural asymmetric ridge lean + sloped summit crest.
+      x += slantX * tY;
+      z += slantZ * tY;
+      if (tY > 0.85) {
+        y += Math.sin(a + phaseA) * height * 0.08 * (tY - 0.85) / 0.15;
+      }
+      pos.setXYZ(i, x + cx, y + height * 0.5, z + cz);
+    }
+    geo.computeVertexNormals();
+    parts.push(geo);
+  };
+
+  let offset = 0;
+  for (let i = 0; i < peaks.length; i += 1) {
+    const [w, h] = peaks[i];
+    if (kind === "seastacks") {
+      // Tall jagged basalt sea-stack with stepped lower shelf and flanking reef needle.
+      const lean = (rng() - 0.5) * w * 0.65;
+      addCrag(offset, offset * 0.32, w * 0.92, w * 0.28, h, 9, 5, lean, (rng() - 0.5) * w * 0.4);
+      addCrag(
+        offset - w * 0.55, offset * 0.32 + w * 0.25,
+        w * 0.72, w * 0.22, h * (0.42 + rng() * 0.18), 7, 3, -lean * 0.5, 0,
+      );
+      if (i % 2 === 0) {
+        // Sharp reef spire off the flank.
+        addCrag(
+          offset + w * 0.72, offset * 0.32 - w * 0.3,
+          w * 0.42, w * 0.06, h * (0.3 + rng() * 0.15), 6, 3, w * 0.2, 0,
+        );
+      }
+      offset += w * 1.15;
+    } else {
+      // Sculpted volcanic island massif + stepped secondary shoulder + coastal cliff skirt.
+      addCrag(offset, offset * 0.36, w * 1.04, w * 0.14, h, 14, 5, (rng() - 0.5) * w * 0.24, (rng() - 0.5) * w * 0.2);
+      addCrag(
+        offset + w * 0.34, offset * 0.36 - w * 0.18,
+        w * 0.68, w * 0.16, h * (0.58 + rng() * 0.16), 10, 4, w * 0.12, 0,
+      );
+      addCrag(
+        offset - w * 0.38, offset * 0.36 + w * 0.14,
+        w * 0.58, w * 0.18, h * (0.4 + rng() * 0.15), 9, 3, -w * 0.1, 0,
+      );
+      offset += w * 0.68;
+    }
+  }
+
+  // Optional coastal harbor breakwater + headland lighthouse silhouette on the near island.
+  if (opts.harbor) {
+    const headlandX = -32;
+    const headlandZ = 34;
+    addCrag(headlandX, headlandZ, 18, 7, 13, 8, 3, 2, -1);
+    const tower = new THREE.CylinderGeometry(1.1, 2.0, 14, 8);
+    tower.translate(headlandX, 18.5, headlandZ);
+    parts.push(tower);
+    const lantern = new THREE.CylinderGeometry(1.6, 1.4, 2.8, 8);
+    lantern.translate(headlandX, 26.2, headlandZ);
+    parts.push(lantern);
+    const roof = new THREE.ConeGeometry(1.9, 2.4, 8);
+    roof.translate(headlandX, 28.8, headlandZ);
+    parts.push(roof);
+    const pier = new THREE.BoxGeometry(28, 2.6, 5.5);
+    pier.translate(headlandX + 18, 1.3, headlandZ + 6);
+    parts.push(pier);
+  }
+
+  return mergeStationParts(parts);
+}
+
+/**
+ * Builds Sundial's distant stepped arcology skyline (1 merged dark silhouette geometry)
+ * plus a matching merged emissive window-band geometry (replaces 6 plain boxes + sparse
+ * point dots). Centered at the city origin with local `+X` spanning laterally and local
+ * `-Z` facing the arena.
+ *
+ * @returns {{
+ *   silhouetteGeo: THREE.BufferGeometry,
+ *   windowGeo: THREE.BufferGeometry,
+ *   beaconPositions: number[],
+ * }}
+ */
+export function buildSundialCityGeometry() {
+  const rng = makeCityRng(0x5c17a11d);
+  /** @type {THREE.BufferGeometry[]} */
+  const solidParts = [];
+  /** @type {THREE.BufferGeometry[]} */
+  const windowParts = [];
+  /** @type {number[]} */
+  const beaconPositions = [];
+
+  /** @param {number} x @param {number} y @param {number} z @param {number} w @param {number} h @param {number} d @param {number} [yaw] */
+  const addBox = (list, x, y, z, w, h, d, yaw = 0) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    if (yaw !== 0) g.rotateY(yaw);
+    g.translate(x, y + h * 0.5, z);
+    list.push(g);
+  };
+
+  /**
+   * One stepped sci-fi arcology tower: waterfront podium, main shaft, upper setback tier,
+   * angled or stepped crown + optional needle spire, and recessed horizontal lit window bands.
+   */
+  const towers = [
+    { x: -64, z: 6, w: 15, d: 11, h: 58, spire: 12, yaw: 0.14 },
+    { x: -46, z: -2, w: 16, d: 12, h: 78, spire: 18, yaw: -0.08 },
+    { x: -26, z: 4, w: 18, d: 14, h: 108, spire: 22, yaw: 0.06 },
+    { x: -2, z: 0, w: 16, d: 12, h: 140, spire: 34, yaw: -0.04 }, // flagship arcology
+    { x: 22, z: 5, w: 14, d: 11, h: 88, spire: 16, yaw: 0.1 },
+    { x: 42, z: -3, w: 17, d: 12, h: 66, spire: 10, yaw: -0.12 },
+    { x: 60, z: 8, w: 13, d: 10, h: 48, spire: 0, yaw: 0.16 },
+  ];
+
+  for (const t of towers) {
+    // Wide waterfront podium base.
+    addBox(solidParts, t.x, 0, t.z, t.w * 1.28, t.h * 0.24, t.d * 1.24, t.yaw);
+    // Main lower-mid shaft.
+    addBox(solidParts, t.x, 0, t.z, t.w, t.h * 0.72, t.d, t.yaw);
+    // Stepped upper tower setback.
+    const upperW = t.w * 0.72;
+    const upperD = t.d * 0.74;
+    addBox(solidParts, t.x, t.h * 0.7, t.z, upperW, t.h * 0.3, upperD, t.yaw);
+    // Chamfered mechanical crown cap.
+    addBox(solidParts, t.x, t.h, t.z, upperW * 0.62, 5.5, upperD * 0.62, t.yaw);
+
+    if (t.spire > 0) {
+      const spire = new THREE.CylinderGeometry(0.35, 1.35, t.spire, 6);
+      spire.translate(t.x, t.h + 5.5 + t.spire * 0.5, t.z);
+      solidParts.push(spire);
+      beaconPositions.push(t.x, t.h + 5.5 + t.spire + 0.6, t.z);
+    }
+
+    // Horizontal lit window ribbons across the arena-facing (-Z) facade.
+    const floorStep = 7.5;
+    const faceZ = t.z - t.d * 0.5 - 0.65;
+    const upperFaceZ = t.z - upperD * 0.5 - 0.65;
+    for (let fy = 12; fy < t.h - 4; fy += floorStep) {
+      if (rng() < 0.38) continue;
+      const inUpper = fy > t.h * 0.7;
+      const spanW = inUpper ? upperW : t.w;
+      const fz = inUpper ? upperFaceZ : faceZ;
+      const segCount = 1 + Math.floor(rng() * 3);
+      for (let s = 0; s < segCount; s += 1) {
+        const bw = spanW * (0.2 + rng() * 0.38);
+        const ox = (rng() - 0.5) * Math.max(1, spanW * 0.84 - bw);
+        addBox(windowParts, t.x + ox, fy, fz, bw, 1.45, 0.5, 0);
+      }
+    }
+    // Thin vertical elevator-core light strip on tall towers.
+    if (t.h >= 85) {
+      addBox(windowParts, t.x + t.w * 0.22, 18, faceZ - 0.1, 1.0, t.h * 0.48, 0.45, 0);
+    }
+  }
+
+  // Dual high-altitude skybridges linking the flagship arcology with its neighbors.
+  addBox(solidParts, -14, 70, 2, 24, 3.4, 3.2, 0);
+  addBox(solidParts, -14, 42, 2, 24, 2.8, 3.0, 0);
+  addBox(solidParts, 10, 56, 2.5, 22, 2.8, 2.8, 0);
+  // Subtle lit window slit along the main skybridge.
+  addBox(windowParts, -14, 71.1, 0.1, 18, 0.9, 0.4, 0);
+  addBox(windowParts, 10, 56.9, 0.8, 16, 0.8, 0.4, 0);
+
+  return {
+    silhouetteGeo: mergeStationParts(solidParts),
+    windowGeo: mergeStationParts(windowParts),
+    beaconPositions,
+  };
+}
+
+/**
+ * Builds Sundial's framed mega-structure orbital gate (1 merged silhouette draw call):
+ * 48-segment 48 m torus ring, 12 radial structural clamp ribs, 4 inner docking pylons,
+ * and 2 colossal tapered waterline anchor towers.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialOrbitalGateGeometry() {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  const R = 48;
+
+  // Main high-segment horizon ring.
+  parts.push(new THREE.TorusGeometry(R, 2.9, 10, 48));
+
+  // Secondary thinner outer concentric truss ring around the upper arc.
+  const outerArc = new THREE.TorusGeometry(R + 5.2, 0.9, 6, 36, Math.PI * 1.15);
+  outerArc.rotateZ(-Math.PI * 0.075);
+  parts.push(outerArc);
+
+  // 12 radial structural clamp ribs linking main ring to outer truss arc.
+  for (let i = 0; i < 12; i += 1) {
+    const a = (i / 11) * Math.PI * 1.12 - Math.PI * 0.06;
+    const rib = new THREE.BoxGeometry(8.8, 2.6, 5.4);
+    rib.rotateZ(a);
+    rib.translate(Math.cos(a) * (R + 2.2), Math.sin(a) * (R + 2.2), 0);
+    parts.push(rib);
+  }
+
+  // 4 inner docking fins projecting inward from the upper arch.
+  for (const a of [Math.PI * 0.22, Math.PI * 0.39, Math.PI * 0.61, Math.PI * 0.78]) {
+    const fin = new THREE.BoxGeometry(7.2, 2.0, 2.4);
+    fin.rotateZ(a);
+    fin.translate(Math.cos(a) * (R - 5.2), Math.sin(a) * (R - 5.2), 0);
+    parts.push(fin);
+  }
+
+  // Twin colossal tapered waterline anchor towers flanking the ring's sea entry.
+  for (const sx of [-R, R]) {
+    const tower = new THREE.CylinderGeometry(4.2, 7.6, 36, 8);
+    tower.translate(sx, -12, 0);
+    parts.push(tower);
+    const brace = makeStationStrut(sx, -16, 0, sx * 0.88, 12, 0, 2.6, 3.2);
+    parts.push(brace);
+  }
+
+  return mergeStationParts(parts);
+}
+
+/**
+ * Builds the sleek swept-wing offshore shuttle silhouette for Sundial's orbiting ships.
+ * Oriented with nose along local `+X`, tail thrusters at `-X` (matching `shipGlowGeo`
+ * trailing offset), wingspan along `±Z`, and dorsal twin tail fins along `+Y`.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialShipGeometry() {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+
+  // Tapered fuselage body + sharp nose cone along +X.
+  const fuselage = new THREE.BoxGeometry(5.6, 0.78, 1.45);
+  fuselage.translate(-0.2, 0, 0);
+  parts.push(fuselage);
+
+  const nose = new THREE.ConeGeometry(0.72, 2.6, 6);
+  nose.rotateZ(-Math.PI / 2); // tip toward +X
+  nose.scale(1, 0.55, 0.95);
+  nose.translate(3.8, -0.04, 0);
+  parts.push(nose);
+
+  // Swept delta wings (left +Z and right -Z).
+  for (const sz of [-1, 1]) {
+    const wing = new THREE.BoxGeometry(2.8, 0.16, 3.4);
+    wing.rotateY(sz * 0.42);
+    wing.translate(-0.9, -0.06, sz * 1.9);
+    parts.push(wing);
+
+    // Twin angled dorsal tail stabilizers.
+    const fin = new THREE.BoxGeometry(1.7, 1.05, 0.14);
+    fin.rotateX(sz * -0.28);
+    fin.translate(-2.4, 0.62, sz * 0.72);
+    parts.push(fin);
+
+    // Rear thruster pod nacelles.
+    const pod = new THREE.CylinderGeometry(0.32, 0.42, 1.8, 8);
+    pod.rotateZ(Math.PI / 2);
+    pod.translate(-2.9, 0.02, sz * 0.68);
+    parts.push(pod);
+  }
+
+  return mergeStationParts(parts);
+}
+
 // ===== Sub-builders =====
 
 /**
@@ -2835,123 +3143,85 @@ function buildSeascape(scene, circumR) {
     ownedMaterials.push(glintMat);
   }
 
-  // Island silhouettes — each is two atmospheric-perspective layers (a darker, larger
-  // foreground ridge + a lighter, hazier background ridge set further back) instead of a
-  // single flat cutout. Colors are hand-picked steps down from the sky gradient's
-  // magenta/ember horizon band (buildSkyTexture above) so the far layers sit just darker
-  // than the dusk behind them and the near layers read as true silhouette.
-  // * Islands take scene fog (unlike the sky) so they inherit the exact same ember haze
-  // * the ocean fades into — at 300-365m that's a 60-75% fog mix, which does the
-  // * atmospheric-perspective blending for us. Base colors are therefore much darker
-  // * than the final on-screen tones; the fog lift lands them just under the horizon.
-  // * The four-tone haze ladder was MEASURED and cut to one. At 300-400 m this fog
-  // * (FogExp2, density 0.00355, colour #ff5a22) runs 68-87%, which puts a floor of ~215
-  // * red under every one of these meshes: authored #140a10 renders [215,75,29] and PURE
-  // * BLACK at the same distance renders [215,74,27]. The authored colour was worth 0-1
-  // * levels per layer. Atmospheric perspective here is the fog's job, not the palette's —
-  // * so one material, and the ridges are differentiated by SILHOUETTE instead (below).
+  // Sculpted volcanic island silhouettes & jagged basalt sea-stacks — each cluster is
+  // one merged foreground ridge + a hazier background ridge set further back, sharing
+  // `islandMat` so `#ff5a22` FogExp2 supplies atmospheric perspective cleanly.
   const islandMat = new THREE.MeshBasicMaterial({ color: 0x140a10 });
   ownedMaterials.push(islandMat);
-  // * 7 radial segments read as a faceted pyramid this close to camera-facing; 18 rounds
-  // * the outline without costing anything meaningful at three ridges.
-  const coneGeo = new THREE.ConeGeometry(1, 1, 18);
-  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  ownedGeometries.push(coneGeo, boxGeo);
 
   /**
-   * One ridge layer: a chain of cone/box primitives whose profile reads as a jagged
-   * skyline rather than a single flat cutout.
-   * @param {number} azimuth @param {number} dist @param {Array<[number, number, number]>} parts
-   *   cone/box [radiusOrWidth, height, kind 0=cone 1=box] @param {THREE.Material} mat
-   * @param {number} [yLift] Extra Y so a hazier, farther ridge's base sits above the
-   *   waterline, as if its foot were lost in the haze.
+   * Places one sculpted horizon ridge layer facing the arena.
+   * @param {number} azimuth @param {number} dist
+   * @param {"volcanic" | "seastacks"} kind @param {Array<[number, number]>} peaks
+   * @param {number} seed @param {number} [yLift] @param {{ harbor?: boolean }} [opts]
    */
-  const ridgeRng = makeCityRng(0x151a9d01);
-  const addRidge = (azimuth, dist, parts, mat, yLift = 0) => {
-    const island = new THREE.Group();
-    island.position.set(Math.cos(azimuth) * dist, WATER_Y + yLift, Math.sin(azimuth) * dist);
-    let offset = 0;
-    for (const [w, h, kind] of parts) {
-      const m = new THREE.Mesh(kind === 0 ? coneGeo : boxGeo, mat);
-      // * Every part used to take the ridge's own rotation and a scale of (w, h, w), so all
-      // * the facet seams lined up down the chain and every cone was a perfect circle in
-      // * plan. Per-part yaw plus a slightly non-uniform XZ breaks both. Seeded, so this is
-      // * the same skyline on every load — the alien city's Math.random() bug, not repeated.
-      m.scale.set(w * (0.86 + ridgeRng() * 0.28), h, w * (0.86 + ridgeRng() * 0.28));
-      m.rotation.y = ridgeRng() * Math.PI * 2;
-      m.position.set(offset, h / 2, offset * 0.4);
-      island.add(m);
-      offset += w * 0.7; // chain spacing stays on the authored width, not the jittered one
-    }
-    island.lookAt(0, WATER_Y + yLift, 0);
-    group.add(island);
+  const addSculptedRidge = (azimuth, dist, kind, peaks, seed, yLift = 0, opts = {}) => {
+    const geo = buildSundialIslandGeometry(kind, peaks, seed, opts);
+    ownedGeometries.push(geo);
+    const mesh = new THREE.Mesh(geo, islandMat);
+    mesh.position.set(Math.cos(azimuth) * dist, WATER_Y + yLift, Math.sin(azimuth) * dist);
+    mesh.lookAt(0, WATER_Y + yLift, 0);
+    group.add(mesh);
   };
 
-  /**
-   * Foreground ridge plus an optional smaller, lighter haze ridge set further back (clamped
-   * to ISLAND_MAX_DIST) so the pair reads as one island with depth.
-   * @param {number} azimuth @param {number} dist @param {Array<[number, number, number]>} nearParts
-   * @param {THREE.Material} nearMat @param {Array<[number, number, number]>} [hazeParts]
-   * @param {THREE.Material} [hazeMat]
-   */
-  const addIsland = (azimuth, dist, nearParts, nearMat, hazeParts, hazeMat) => {
-    addRidge(azimuth, dist, nearParts, nearMat);
-    if (hazeParts) {
-      addRidge(azimuth, Math.min(dist + ISLAND_HAZE_DIST_OFFSET, ISLAND_MAX_DIST), hazeParts, hazeMat, 1.5);
-    }
-  };
-
-  // * All three clusters take the SAME material now — the tier tones were measured to be
-  // * worth 0-1 levels each under this fog (see the note above the material). Depth comes
-  // * from distance, silhouette and the haze layer's yLift, which is where it was always
-  // * actually coming from.
-  // Closest cluster — largest silhouette.
-  addIsland(
-    SUN_AZIMUTH + 0.55, 300,
-    [[76, 37, 0], [50, 24, 0], [64, 29, 0]], islandMat,
-    [[40, 20, 0], [30, 15, 0]], islandMat,
+  // Closest cluster — sculpted coastal harbor island + headland lighthouse & breakwater.
+  addSculptedRidge(
+    SUN_AZIMUTH + 0.55, 300, "volcanic",
+    [[74, 38], [52, 26], [62, 31]], 0x151a9d01, 0, { harbor: true },
   );
-  // Mid cluster — jagged rock spires, the group that reads most as a silhouette.
-  addIsland(
-    SUN_AZIMUTH - 0.5, 335,
-    [[11, 60, 1], [8, 88, 1], [13, 48, 1], [9, 68, 1]], islandMat,
-    [[6, 40, 1], [5, 55, 1]], islandMat,
+  addSculptedRidge(
+    SUN_AZIMUTH + 0.55, Math.min(300 + ISLAND_HAZE_DIST_OFFSET, ISLAND_MAX_DIST),
+    "volcanic", [[42, 22], [32, 16]], 0x151a9d02, 1.5,
   );
-  // Farthest cluster — smallest silhouette, nearly merged with the horizon glow.
-  addIsland(
-    SUN_AZIMUTH + 1.6, 365,
-    [[28, 19, 0], [16, 32, 0]], islandMat,
-    [[18, 12, 0]], islandMat,
+  // Mid cluster — jagged basalt sea-stacks flanking the sun (replaces flat rectangular slabs).
+  addSculptedRidge(
+    SUN_AZIMUTH - 0.5, 335, "seastacks",
+    [[14, 58], [13, 86], [15, 48], [12, 68]], 0x151a9d03, 0,
+  );
+  addSculptedRidge(
+    SUN_AZIMUTH - 0.5, Math.min(335 + ISLAND_HAZE_DIST_OFFSET, ISLAND_MAX_DIST),
+    "seastacks", [[9, 40], [8, 54]], 0x151a9d04, 1.5,
+  );
+  // Farthest cluster — distant volcanic silhouette melting into the ember horizon.
+  addSculptedRidge(
+    SUN_AZIMUTH + 1.6, 365, "volcanic",
+    [[30, 21], [18, 34]], 0x151a9d05, 0,
+  );
+  addSculptedRidge(
+    SUN_AZIMUTH + 1.6, Math.min(365 + ISLAND_HAZE_DIST_OFFSET, ISLAND_MAX_DIST),
+    "volcanic", [[20, 14]], 0x151a9d06, 1.5,
   );
 
-  // Settlement lights on the closest island — a handful of warm pixel dots that read as a
-  // far-off harbor town (constant pixel size; unfogged so they punch through the haze).
+  // Seeded coastal harbor lights + warm lighthouse beacon on the closest island
+  // (unfogged with per-light brightness spread so the town reads through the sunset haze).
   {
+    const harborRng = makeCityRng(0x4a4b0401);
     const lightPositions = [];
+    const lightColors = [];
     const baseAz = SUN_AZIMUTH + 0.55;
-    for (let i = 0; i < 7; i += 1) {
-      // * These sat at 296-306 m with only ±0.05 rad of jitter — the same azimuth and
-      // * distance as the island itself, whose SMALLEST cone has a 50 m radius. Every dot
-      // * landed within ±15 m of that silhouette's axis at knee height, i.e. depth-buried
-      // * inside it on every RNG draw. The near ridge's largest cone is 76 m, so the
-      // * island's near shore is at 300 − 76 = 224 m: put the town there, where the cone
-      // * surface has fallen to ~0 m and the dots read against its lower slope instead.
-      const az = baseAz + (Math.random() - 0.5) * 0.44; // ±0.22 rad ⇒ ±50 m across its face
-      const d = 224 + Math.random() * 12;
-      lightPositions.push(
-        Math.cos(az) * d,
-        WATER_Y + 1.0 + Math.random() * 9, // staggered — a hillside town, not one row
-        Math.sin(az) * d,
-      );
+    for (let i = 0; i < 18; i += 1) {
+      const az = baseAz + (harborRng() - 0.5) * 0.44;
+      const d = 224 + harborRng() * 16;
+      const tierY = i < 10 ? 1.0 + harborRng() * 3.8 : 4.8 + harborRng() * 7.2;
+      lightPositions.push(Math.cos(az) * d, WATER_Y + tierY, Math.sin(az) * d);
+      const b = 0.5 + harborRng() * 0.5;
+      lightColors.push(b, b * 0.88, b * 0.68);
     }
+    // Warm lighthouse lamp perched on the headland beacon.
+    const lhAz = baseAz + 0.12;
+    lightPositions.push(Math.cos(lhAz) * 266, WATER_Y + 26.2, Math.sin(lhAz) * 266);
+    lightColors.push(1.0, 0.96, 0.84);
+
     const dotsGeo = new THREE.BufferGeometry();
     dotsGeo.setAttribute("position", new THREE.Float32BufferAttribute(lightPositions, 3));
+    dotsGeo.setAttribute("color", new THREE.Float32BufferAttribute(lightColors, 3));
     const dotsMat = new THREE.PointsMaterial({
-      color: 0xffc27a,
-      size: 2.4,
+      color: 0xffc682,
+      vertexColors: true,
+      size: 2.6,
       sizeAttenuation: false,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.88,
       fog: false,
       depthWrite: false,
     });
@@ -3029,9 +3299,8 @@ function buildSeascape(scene, circumR) {
   group.add(towers);
   group.add(nacelles);
 
-  // Orbital gate — a colossal half-submerged ring on the horizon, plane facing the
-  // arena, with a sparse arc of slowly-pulsing guidance lights. Fogged like the islands
-  // so it reads as a distant silhouette, not a prop.
+  // Orbital gate — framed colossal half-submerged ring with structural ribs, outer truss
+  // arc, inner docking pylons, waterline anchor towers, and breathing guidance beacons.
   let gateDotsMat = null;
   {
     const gateGroup = new THREE.Group();
@@ -3040,22 +3309,22 @@ function buildSeascape(scene, circumR) {
     gateGroup.position.set(Math.cos(gateAz) * gateDist, WATER_Y + 10, Math.sin(gateAz) * gateDist);
     gateGroup.lookAt(0, WATER_Y + 10, 0);
 
-    const gateGeo = new THREE.TorusGeometry(48, 3, 8, 28);
+    const gateGeo = buildSundialOrbitalGateGeometry();
     const gateMat = new THREE.MeshBasicMaterial({ color: 0x241019 });
     ownedGeometries.push(gateGeo);
     ownedMaterials.push(gateMat);
     gateGroup.add(new THREE.Mesh(gateGeo, gateMat));
 
     const dotPositions = [];
-    for (let i = 0; i < 7; i += 1) {
-      const a = Math.PI * (0.15 + (i / 6) * 0.7); // upper arc only
-      dotPositions.push(Math.cos(a) * 48, Math.sin(a) * 48, 3.2);
+    for (let i = 0; i < 11; i += 1) {
+      const a = Math.PI * (0.08 + (i / 10) * 0.84); // upper span
+      dotPositions.push(Math.cos(a) * 48, Math.sin(a) * 48, 3.4);
     }
     const gateDotsGeo = new THREE.BufferGeometry();
     gateDotsGeo.setAttribute("position", new THREE.Float32BufferAttribute(dotPositions, 3));
     gateDotsMat = new THREE.PointsMaterial({
-      color: 0x8fd9ff,
-      size: 2.6,
+      color: 0x9ce2ff,
+      size: 2.8,
       sizeAttenuation: false,
       transparent: true,
       opacity: 0.55,
@@ -3068,100 +3337,51 @@ function buildSeascape(scene, circumR) {
     group.add(gateGroup);
   }
 
-  // Alien city skyline — slab skyscrapers with grids of lit floors, connected by a sky
-  // bridge, opposite the sun so they hold as dark shapes against the dusk. Boxes (not
-  // cones — the cone version read as "messed up mountains"), varied yaws and setbacks,
-  // one needle antenna on the tallest.
+  // Stepped arcology skyline — terraced megastructure towers, dual skybridges, crown
+  // spires, crisp recessed lit window bands, and rooftop aviation beacons (1 silhouette
+  // draw call + 1 window draw call + 1 beacon draw call).
   {
-    const cityMat = new THREE.MeshBasicMaterial({ color: 0x1d0f1a });
-    ownedMaterials.push(cityMat);
-    const cityGeo = new THREE.BoxGeometry(1, 1, 1);
-    ownedGeometries.push(cityGeo);
     const cityAz = SUN_AZIMUTH + 3.05;
     const cityDist = Math.min(380, ISLAND_MAX_DIST);
-    const cx = Math.cos(cityAz) * cityDist;
-    const cz = Math.sin(cityAz) * cityDist;
-    const lateralX = -Math.sin(cityAz);
-    const lateralZ = Math.cos(cityAz);
+    const cityGroup = new THREE.Group();
+    cityGroup.position.set(Math.cos(cityAz) * cityDist, WATER_Y, Math.sin(cityAz) * cityDist);
+    // rotation.y = PI/2 - cityAz maps local -Z inward toward the arena so recessed
+    // window strips face the players directly.
+    cityGroup.rotation.y = Math.PI / 2 - cityAz;
 
-    // { off: lateral offset, w/d: footprint, h: height, yaw: twist } — the two-part
-    // entries stack a setback tower on a wider base (classic arcology silhouette).
-    const towerSpecs = [
-      { off: -44, w: 13, d: 9, h: 62, yaw: 0.3 },
-      { off: -26, w: 10, d: 10, h: 96, yaw: -0.2 },
-      { off: -26, w: 16, d: 14, h: 40, yaw: -0.2 }, // base block under the 96m tower
-      { off: -2, w: 12, d: 8, h: 128, yaw: 0.15 }, // the landmark
-      { off: -2, w: 1.6, d: 1.6, h: 26, yaw: 0, yLift: 128 }, // its needle antenna
-      { off: 20, w: 9, d: 9, h: 74, yaw: 0.5 },
-      { off: 38, w: 14, d: 10, h: 52, yaw: -0.35 },
-      // Sky bridge between the 96m and 128m towers, high up.
-      { off: -14, w: 26, d: 2.2, h: 2.6, yaw: 0.02, yLift: 66 },
-    ];
-    const city = new THREE.InstancedMesh(cityGeo, cityMat, towerSpecs.length);
-    const windowPositions = [];
-    const windowColors = [];
-    // * Seeded, not Math.random(): the skyline's lit pattern used to reroll on every level
-    // * load, so the same city was a different city each time you arrived. Same mulberry32
-    // * shape backroomsSupermarket.js:103 uses, with its own constant.
-    const cityRng = makeCityRng(0x5c17a11d);
-    for (let i = 0; i < towerSpecs.length; i += 1) {
-      const t = towerSpecs[i];
-      const bx = cx + lateralX * t.off;
-      const bz = cz + lateralZ * t.off;
-      const baseY = WATER_Y + (t.yLift ?? 0);
-      _dummy.position.set(bx, baseY + t.h / 2, bz);
-      _dummy.rotation.set(0, cityAz + t.yaw, 0);
-      _dummy.scale.set(t.w, t.h, t.d);
-      _dummy.updateMatrix();
-      city.setMatrixAt(i, _dummy.matrix);
-      // Lit-floor dots up the arena-facing face of the real towers (skip bridge/needle).
-      if (t.h > 30) {
-        const floors = Math.floor(t.h / 11);
-        for (let f = 1; f <= floors; f += 1) {
-          if (cityRng() < 0.35) continue; // dark floors keep it organic
-          // * 3-5 windows per lit floor, not one. A single dot per floor reads as a column
-          // * of pin-pricks; a short row reads as a storey with the lights on.
-          const perFloor = 3 + Math.floor(cityRng() * 3);
-          for (let wI = 0; wI < perFloor; wI += 1) {
-            const across = (cityRng() - 0.5) * t.w * 0.8;
-            windowPositions.push(
-              bx + lateralX * across - Math.cos(cityAz) * (t.d / 2 + 0.5),
-              baseY + f * 11 - 4,
-              bz + lateralZ * across - Math.sin(cityAz) * (t.d / 2 + 0.5),
-            );
-            // * Static per-window brightness, written once — no per-frame cost and, unlike
-            // * flicker, it survives a capture. Uniformly lit windows read as stamped; a
-            // * spread reads as inhabited. Multiplies winMat.color, so the hue is unchanged.
-            const b = 0.45 + cityRng() * 0.55;
-            windowColors.push(b, b, b);
-          }
-        }
-      }
-    }
-    city.instanceMatrix.needsUpdate = true;
-    group.add(city);
-
-    const winGeo = new THREE.BufferGeometry();
-    winGeo.setAttribute("position", new THREE.Float32BufferAttribute(windowPositions, 3));
-    winGeo.setAttribute("color", new THREE.Float32BufferAttribute(windowColors, 3));
-    const winMat = new THREE.PointsMaterial({
-      color: 0x9fe8ff,
-      vertexColors: true, // per-window brightness, baked once (see the loop above)
-      size: 1.7,
-      sizeAttenuation: false,
+    const { silhouetteGeo, windowGeo, beaconPositions } = buildSundialCityGeometry();
+    const cityMat = new THREE.MeshBasicMaterial({ color: 0x1d0f1a });
+    const winMat = new THREE.MeshBasicMaterial({
+      color: 0xffe2b2,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.42,
       fog: false,
       depthWrite: false,
     });
-    ownedGeometries.push(winGeo);
-    ownedMaterials.push(winMat);
-    group.add(new THREE.Points(winGeo, winMat));
+    ownedGeometries.push(silhouetteGeo, windowGeo);
+    ownedMaterials.push(cityMat, winMat);
+    cityGroup.add(new THREE.Mesh(silhouetteGeo, cityMat));
+    cityGroup.add(new THREE.Mesh(windowGeo, winMat));
+
+    const beaconGeo = new THREE.BufferGeometry();
+    beaconGeo.setAttribute("position", new THREE.Float32BufferAttribute(beaconPositions, 3));
+    const beaconMat = new THREE.PointsMaterial({
+      color: 0xffa658,
+      size: 3.0,
+      sizeAttenuation: false,
+      transparent: true,
+      opacity: 0.85,
+      fog: false,
+      depthWrite: false,
+    });
+    ownedGeometries.push(beaconGeo);
+    ownedMaterials.push(beaconMat);
+    cityGroup.add(new THREE.Points(beaconGeo, beaconMat));
+    group.add(cityGroup);
   }
 
-  // Ringed planet + companion moon — the unmistakable "not on Earth" signal, hung high
-  // in the dusk sky away from the sun. Unlit, unfogged, translucent so it sits IN the
-  // sky gradient instead of on top of it (same treatment as the sun disc).
+  // Ringed planet + companion moon — 256×256 swirled gas giant, Cassini-division banded
+  // ring with cast planet shadow, and 96×96 cratered moon hung high in the dusk sky.
   {
     const planetGroup = new THREE.Group();
     const planetAz = SUN_AZIMUTH - 2.4;
@@ -3173,60 +3393,99 @@ function buildSeascape(scene, circumR) {
     );
     planetGroup.lookAt(0, 0, 0);
 
-    // Banded disc — tiny canvas keeps the gas-giant read without a real texture asset.
+    // 256×256 swirled gas giant disc (seeded atmospheric jet bands + storm oval + limb +
+    // verified right-side sunset terminator).
+    const pSize = 256;
     const bandCanvas = document.createElement("canvas");
-    bandCanvas.width = 64;
-    bandCanvas.height = 64;
+    bandCanvas.width = pSize;
+    bandCanvas.height = pSize;
     const bctx = bandCanvas.getContext("2d");
-    bctx.fillStyle = "#d9b3cf";
-    bctx.fillRect(0, 0, 64, 64);
-    const bands = [
-      { y: 10, h: 6, c: "rgba(168,118,158,0.7)" },
-      { y: 24, h: 4, c: "rgba(190,138,150,0.55)" },
-      { y: 34, h: 8, c: "rgba(158,108,148,0.65)" },
-      { y: 50, h: 5, c: "rgba(184,132,164,0.5)" },
+    const pRng = makeCityRng(0x9a591a9e);
+
+    const baseGrad = bctx.createLinearGradient(0, 0, 0, pSize);
+    baseGrad.addColorStop(0.0, "#7f5b78");
+    baseGrad.addColorStop(0.25, "#cfa2be");
+    baseGrad.addColorStop(0.5, "#dfb4be");
+    baseGrad.addColorStop(0.75, "#b986a6");
+    baseGrad.addColorStop(1.0, "#6d4c68");
+    bctx.fillStyle = baseGrad;
+    bctx.fillRect(0, 0, pSize, pSize);
+
+    // Wavy zonal cloud jet bands across latitude.
+    const bandPalette = [
+      "rgba(154,100,138,0.62)",
+      "rgba(232,172,158,0.48)",
+      "rgba(116,74,110,0.58)",
+      "rgba(210,148,146,0.45)",
+      "rgba(142,92,130,0.55)",
     ];
-    for (const band of bands) {
-      bctx.fillStyle = band.c;
-      bctx.fillRect(0, band.y, 64, band.h);
+    for (let b = 0; b < 14; b += 1) {
+      const yBase = 16 + (b / 14) * (pSize - 32);
+      const thick = 5 + pRng() * 11;
+      const amp = 2.5 + pRng() * 5.0;
+      const freq = 0.025 + pRng() * 0.03;
+      const phase = pRng() * Math.PI * 2;
+      bctx.strokeStyle = bandPalette[b % bandPalette.length];
+      bctx.lineWidth = thick;
+      bctx.beginPath();
+      for (let x = 0; x <= pSize; x += 6) {
+        const y = yBase + Math.sin(x * freq + phase) * amp + Math.cos(x * freq * 2.1) * (amp * 0.35);
+        if (x === 0) bctx.moveTo(x, y);
+        else bctx.lineTo(x, y);
+      }
+      bctx.stroke();
     }
-    // * Limb darkening + terminator, multiplied over the bands. Without these the disc is
-    // * uniformly bright to its rim, which is what made it read as a sticker rather than a
-    // * sphere. CircleGeometry maps its disc into the 0-1 UV square, so a gradient centred
-    // * at (32,32) with radius 32 lands exactly on the limb.
+
+    // Subtle anticyclonic storm oval in the southern temperate belt.
+    bctx.save();
+    bctx.translate(pSize * 0.64, pSize * 0.61);
+    bctx.scale(1.6, 0.72);
+    const storm = bctx.createRadialGradient(0, 0, 2, 0, 0, 16);
+    storm.addColorStop(0.0, "rgba(255,192,156,0.55)");
+    storm.addColorStop(0.55, "rgba(182,102,118,0.42)");
+    storm.addColorStop(1.0, "rgba(182,102,118,0)");
+    bctx.fillStyle = storm;
+    bctx.beginPath();
+    bctx.arc(0, 0, 16, 0, Math.PI * 2);
+    bctx.fill();
+    bctx.restore();
+
+    // Limb darkening + verified right-hand sun-side terminator.
     bctx.globalCompositeOperation = "multiply";
-    const limb = bctx.createRadialGradient(32, 32, 12, 32, 32, 32);
-    limb.addColorStop(0, "#ffffff");
-    limb.addColorStop(0.72, "#cfc4cc");
-    limb.addColorStop(1, "#6b5866");
+    const limb = bctx.createRadialGradient(128, 128, 48, 128, 128, 128);
+    limb.addColorStop(0.0, "#ffffff");
+    limb.addColorStop(0.72, "#cfc2cc");
+    limb.addColorStop(1.0, "#5e4959");
     bctx.fillStyle = limb;
-    bctx.fillRect(0, 0, 64, 64);
-    // * Terminator: the sun is 137° around from this planet, so one side is night. Offset
-    // * the shadow centre rather than using a hard edge — a gas giant's terminator is soft.
-    // * Which side was picked by CAPTURE, not derived: the planet is lookAt(0,0,0) so the
-    // * texture-space direction to the sun runs through the same composition that had the
-    // * glint ramp backwards on its first build.
-    const term = bctx.createRadialGradient(50, 30, 6, 42, 32, 46);
-    term.addColorStop(0, "#ffffff");
-    term.addColorStop(0.55, "#b9a8b4");
-    term.addColorStop(1, "#41323c");
+    bctx.fillRect(0, 0, pSize, pSize);
+
+    const term = bctx.createRadialGradient(200, 120, 24, 168, 128, 184);
+    term.addColorStop(0.0, "#ffffff");
+    term.addColorStop(0.55, "#b6a2b0");
+    term.addColorStop(1.0, "#352632");
     bctx.fillStyle = term;
-    bctx.fillRect(0, 0, 64, 64);
+    bctx.fillRect(0, 0, pSize, pSize);
     bctx.globalCompositeOperation = "source-over";
+
+    // Delicate warm sunset atmospheric rim highlight on the sunward limb.
+    const rimGrad = bctx.createRadialGradient(212, 120, 60, 146, 126, 128);
+    rimGrad.addColorStop(0.0, "rgba(255,204,162,0)");
+    rimGrad.addColorStop(0.82, "rgba(255,186,144,0.12)");
+    rimGrad.addColorStop(0.96, "rgba(255,208,164,0.34)");
+    rimGrad.addColorStop(1.0, "rgba(255,208,164,0)");
+    bctx.fillStyle = rimGrad;
+    bctx.fillRect(0, 0, pSize, pSize);
+
     const bandTex = new THREE.CanvasTexture(bandCanvas);
     bandTex.colorSpace = THREE.SRGBColorSpace;
     ownedTextures.push(bandTex);
 
-    const planetGeo = new THREE.CircleGeometry(34, 40);
-    // * depthWrite TRUE, unlike every other sky element here. Both this and the ring wrote
-    // * no depth, so the ring's FAR half drew straight through the planet — the giveaway
-    // * that nothing in this group was occluding anything. The band texture is fully
-    // * opaque, so the disc writes clean depth; the ring's near half is closer and still
-    // * draws over. renderOrder pins the planet first so the ring is tested against it.
+    const planetGeo = new THREE.CircleGeometry(34, 48);
+    // * depthWrite TRUE so the ring's far half occludes cleanly behind the planet disc.
     const planetMat = new THREE.MeshBasicMaterial({
       map: bandTex,
       transparent: true,
-      opacity: 0.5,
+      opacity: 0.56,
       fog: false,
       depthWrite: true,
     });
@@ -3236,11 +3495,48 @@ function buildSeascape(scene, circumR) {
     planet.renderOrder = -1;
     planetGroup.add(planet);
 
-    const ringGeo = new THREE.RingGeometry(42, 60, 48);
+    // 256×256 procedural banded Cassini-division ring texture with planet night-side shadow.
+    const ringCanvas = document.createElement("canvas");
+    ringCanvas.width = 256;
+    ringCanvas.height = 256;
+    const rctx = ringCanvas.getContext("2d");
+    const rc = 128;
+    const innerPx = Math.round(rc * (42 / 64));
+    const ringBandGrad = rctx.createRadialGradient(rc, rc, innerPx, rc, rc, rc);
+    ringBandGrad.addColorStop(0.0, "rgba(220,192,212,0.08)");
+    ringBandGrad.addColorStop(0.14, "rgba(232,202,216,0.38)"); // C → B inner
+    ringBandGrad.addColorStop(0.46, "rgba(246,216,220,0.85)"); // bright B-ring
+    ringBandGrad.addColorStop(0.56, "rgba(240,206,214,0.72)");
+    ringBandGrad.addColorStop(0.60, "rgba(40,26,38,0.06)"); // Cassini Division gap
+    ringBandGrad.addColorStop(0.66, "rgba(40,26,38,0.08)");
+    ringBandGrad.addColorStop(0.71, "rgba(226,196,212,0.58)"); // A-ring
+    ringBandGrad.addColorStop(0.86, "rgba(210,180,202,0.42)");
+    ringBandGrad.addColorStop(0.90, "rgba(60,40,56,0.14)"); // Encke gap
+    ringBandGrad.addColorStop(0.94, "rgba(218,188,208,0.35)");
+    ringBandGrad.addColorStop(1.0, "rgba(218,188,208,0)");
+    rctx.fillStyle = ringBandGrad;
+    rctx.fillRect(0, 0, 256, 256);
+
+    // Cast the planet's eclipse shadow wedge across the back-left arc (anti-sun side).
+    rctx.globalCompositeOperation = "multiply";
+    rctx.fillStyle = "rgba(42,26,38,0.82)";
+    rctx.beginPath();
+    rctx.moveTo(rc, rc);
+    rctx.arc(rc, rc, rc, Math.PI * 0.92, Math.PI * 1.42);
+    rctx.closePath();
+    rctx.fill();
+    rctx.globalCompositeOperation = "source-over";
+
+    const ringTex = new THREE.CanvasTexture(ringCanvas);
+    ringTex.colorSpace = THREE.SRGBColorSpace;
+    ownedTextures.push(ringTex);
+
+    const ringGeo = new THREE.RingGeometry(42, 64, 64);
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xd9c0d4,
+      map: ringTex,
+      color: 0xe6cde0,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.44,
       fog: false,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -3251,61 +3547,68 @@ function buildSeascape(scene, circumR) {
     ring.rotation.x = 1.25; // tilt the ring plane out of the disc plane
     planetGroup.add(ring);
 
-    // * The moon had no map at all — a flat uniform circle next to a planet that now has a
-    // * limb. Its own small canvas, same treatment at moon scale: limb darkening plus a
-    // * terminator on the same side as the planet's, since they share a sun.
+    // 96×96 cratered companion moon with matching right-side sunset terminator.
+    const moonSize = 96;
     const moonCanvas = document.createElement("canvas");
-    moonCanvas.width = 32;
-    moonCanvas.height = 32;
+    moonCanvas.width = moonSize;
+    moonCanvas.height = moonSize;
     const mctx = moonCanvas.getContext("2d");
-    mctx.fillStyle = "#d8ccd8";
-    mctx.fillRect(0, 0, 32, 32);
+    mctx.fillStyle = "#dfd2de";
+    mctx.fillRect(0, 0, moonSize, moonSize);
+    for (const [mx, my, mr, ma] of [
+      [34, 38, 16, 0.22], [58, 52, 13, 0.18], [46, 66, 10, 0.16], [64, 30, 9, 0.14],
+    ]) {
+      const mare = mctx.createRadialGradient(mx, my, 1, mx, my, mr);
+      mare.addColorStop(0, `rgba(118,98,116,${ma})`);
+      mare.addColorStop(1, "rgba(118,98,116,0)");
+      mctx.fillStyle = mare;
+      mctx.beginPath();
+      mctx.arc(mx, my, mr, 0, Math.PI * 2);
+      mctx.fill();
+    }
     mctx.globalCompositeOperation = "multiply";
-    const moonLimb = mctx.createRadialGradient(16, 16, 5, 16, 16, 16);
+    const moonLimb = mctx.createRadialGradient(48, 48, 16, 48, 48, 48);
     moonLimb.addColorStop(0, "#ffffff");
     moonLimb.addColorStop(0.7, "#cdc2ca");
-    moonLimb.addColorStop(1, "#5f4f5b");
+    moonLimb.addColorStop(1, "#584654");
     mctx.fillStyle = moonLimb;
-    mctx.fillRect(0, 0, 32, 32);
-    const moonTerm = mctx.createRadialGradient(25, 15, 3, 21, 16, 23);
+    mctx.fillRect(0, 0, moonSize, moonSize);
+    const moonTerm = mctx.createRadialGradient(75, 45, 9, 63, 48, 69);
     moonTerm.addColorStop(0, "#ffffff");
     moonTerm.addColorStop(0.55, "#b5a5b1");
-    moonTerm.addColorStop(1, "#3d2f39");
+    moonTerm.addColorStop(1, "#352632");
     mctx.fillStyle = moonTerm;
-    mctx.fillRect(0, 0, 32, 32);
+    mctx.fillRect(0, 0, moonSize, moonSize);
     mctx.globalCompositeOperation = "source-over";
     const moonTex = new THREE.CanvasTexture(moonCanvas);
     moonTex.colorSpace = THREE.SRGBColorSpace;
     ownedTextures.push(moonTex);
 
-    const moonGeo = new THREE.CircleGeometry(6.5, 24);
+    const moonGeo = new THREE.CircleGeometry(6.8, 28);
     const moonMat = new THREE.MeshBasicMaterial({
-      color: 0xd8ccd8,
+      color: 0xded2de,
       map: moonTex,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.5,
       fog: false,
       depthWrite: false,
     });
     ownedGeometries.push(moonGeo);
     ownedMaterials.push(moonMat);
     const moon = new THREE.Mesh(moonGeo, moonMat);
-    moon.position.set(64, -30, 0);
+    moon.position.set(66, -30, 0);
     planetGroup.add(moon);
 
     group.add(planetGroup);
   }
 
-  // Spaceships — three distant craft on slow orbits around the station, each trailing a
-  // cool engine glow (skipped in Low Quality; matrices rebuilt per frame, no allocations).
-  // * Built on every tier including Low (D-SUNDIAL-OQ6). Three box instances plus a
-  // * three-point glow cloud — the first OQ6 item with ongoing rather than one-off cost,
-  // * and small enough to be worth it: the ships are what make this horizon feel inhabited.
+  // Spaceships — three sleek swept-wing offshore shuttles orbiting the horizon with
+  // soft glowing thruster plumes (built on every tier including Low).
   let ships = null;
   let shipGlowGeo = null;
   const shipStates = [];
   {
-    const shipGeo = new THREE.BoxGeometry(7, 0.7, 2.4);
+    const shipGeo = buildSundialShipGeometry();
     const shipMat = new THREE.MeshBasicMaterial({ color: 0x1c0f16 });
     ownedGeometries.push(shipGeo);
     ownedMaterials.push(shipMat);

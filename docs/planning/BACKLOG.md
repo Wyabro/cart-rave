@@ -72,9 +72,9 @@ way the Block table still can.)*
 | Department | Open | High | Medium | Low |
 |---|---:|---:|---:|---:|
 | [Engineering](#engineering) | 13 | 2 | 4 | 6 (+1 partial) |
-| [Art](#art) | 2 | 0 | 2 | 0 |
+| [Art](#art) | 1 | 0 | 1 | 0 |
 | [Design / Gameplay](#design--gameplay) | 3 | 2 | 1 | 0 |
-| 🟢 [Playtest owed](#playtest-owed) | 15 | 2 | 9 | 4 |
+| 🟢 [Playtest owed](#playtest-owed) | 16 | 2 | 10 | 4 |
 | [Tech Debt](#tech-debt) | 14 | 0 | 3 | 11 |
 
 **47 open rows total.**
@@ -244,7 +244,6 @@ Rows follow work-order rank: High (Block 1) → Medium (Block 2, then Wyatt-bloc
 | Pri | Item | Notes |
 |-----|------|-------|
 | Medium | NIGHT-SHIFT-DETAIL-1 — denser Night Shift city/roof set dressing | **Filed 09-18 from NIGHT-SHIFT-CITY-2 PASS.** Wyatt: improvement pass is good; the skyline still needs more detail. Visual-only set dressing. Do not reopen **NIGHT-SHIFT-CITY-2**. No collider, physics, netcode, menu, or Quickplay work. Lane: Standard. |
-| Medium | SUNDIAL-GFX-HORIZON-1 — Sundial Station offshore landmarks & skyline pass | **Filed 11-30 from Sundial broad graphics split.** Visual-only upgrade bringing Night Shift landmark craft to the horizon: sculpted sea-stack islands + harbor pier, stepped alien-city arcologies with recessed window bands, swirled ringed planet + Cassini ring shadow, ribbed orbital gate, and swept-fin ships. Lane: Standard. |
 
 ## Audio
 
@@ -277,6 +276,7 @@ completed-work — do not restack it here.
 
 | Pri | Item | Notes |
 |-----|------|-------|
+| Medium | SUNDIAL-GFX-HORIZON-PT-1 — Sundial sculpted islands, arcology skyline, ringed planet, orbital gate & ships | **Owed: Wyatt playtest — SUNDIAL-GFX-HORIZON-PT-1 — upgraded 360° Sundial horizon landmarks read cleanly on High and Low.** Pushed to `cart-clash` (not yet deployed — check on `npm run dev` or after `ship it`).<br>1. Start Solo on Sundial Station (High) and pan 360° around the horizon: check the basalt sea-stacks & coastal harbor lighthouse flanking the sun, the stepped arcology skyline with lit window ribbons, the swirled ringed planet with Cassini gap & moon, the framed orbital gate, and orbiting swept-wing shuttles.<br>2. Reload with `?preset=low` and verify smooth FPS and intact horizon landmarks.<br>3. PASS if all horizon landmarks read cleanly without fog clipping, planet/ring z-fighting, or backwards ships. |
 | Medium | SUNDIAL-GFX-CENTER-PT-1 — Sundial machined gnomon, crown emitter & astrolabe hologram | **Owed: Wyatt playtest — SUNDIAL-GFX-CENTER-PT-1 — upgraded Sundial centerpiece reads cleanly and leaves podium/gnomon collisions unchanged.** Pushed to `cart-clash` (not yet deployed — check on `npm run dev` or after `ship it`).<br>1. Start Solo on Sundial Station (High) and drive up onto the center podium to inspect the machined dark-steel gnomon with amber bevel rails, octagonal projector emitter collar, and sharper hologram bands/ticks.<br>2. Bump the gnomon blade and score a KO to confirm the metallic clang, slide feel, and KO hologram shudder/flash still trigger cleanly.<br>3. Reload with `?preset=low` and confirm the machined gnomon, emitter collar, and reduced hologram render cleanly.<br>4. PASS if the centerpiece reads as a precision instrument with zero podium snagging or excess bloom glare. |
 | Medium | SUNDIAL-GFX-ARCH-PT-1 — Sundial launch-bay booths, lattice masts, bollards & rim hardware | **Owed: Wyatt playtest — SUNDIAL-GFX-ARCH-PT-1 — upgraded Sundial foreground architecture reads cleanly and leaves collisions unchanged.** Pushed to `cart-clash` (not yet deployed — check on `npm run dev` or after `ship it`).<br>1. Start Solo on Sundial Station (High) and check the launch-bay booth canopy, under-canopy amber light, X-bracing, rooftop comms dish, lattice beacon masts, and corner bollards.<br>2. Drive off the launch bay, bump a corner bollard, and drive over a conduit junction box to confirm colliders/clearances feel unchanged.<br>3. Reload with `?preset=low` and confirm booths, masts, and bollards render cleanly with smooth FPS.<br>4. PASS if foreground silhouettes read sharply against the sunset with zero collision snags or sightline clutter. |
 | Medium | SUNDIAL-GFX-SEA-PT-1 — Sundial ocean swells, golden-hour clouds, gulls, and sea-mist | **Owed: Wyatt playtest — SUNDIAL-GFX-SEA-PT-1 — upgraded Sundial Station ocean, sunset clouds, V-wing gulls, and waterline mist read cleanly on High and Low.** Pushed to `cart-clash` (not yet deployed — check on `npm run dev` or after `ship it`).<br>1. Start Solo on Sundial Station (High) and pan/drive around the perimeter looking toward and away from the sun.<br>2. Knock a cart (or drive) into the ocean to verify water-death splashes and concentric ripple crests still trigger cleanly.<br>3. Reload with `?preset=low` and verify smooth FPS, sculpted cloud sky, and non-striped ocean reflections.<br>4. PASS if the ocean sparkles naturally without tile striping, sunset clouds blend seamlessly at the waterline, deck blacks stay crisp, and water splashes/ripples work cleanly. |
