@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-11-30T09:23:55.768Z",
-    "commit": "08029011"
+    "at": "2026-11-30T19:22:32.474Z",
+    "commit": "4c93db67"
   },
-  "source_digest": "2af15d45",
+  "source_digest": "accb3c8b",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -962,7 +962,7 @@
       {
         "id": "SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1",
         "what": "Sundial 4-card visual pass (ocean/sky, booths/masts/bollards, gnomon/emitter/holo, horizon landmarks)",
-        "status": "✅ landed on `cart-clash` (not deployed); SUNDIAL-GFX-*-PT-1 owed",
+        "status": "✅ shipped `4c93db67` Worker `a0cc6273` (`index-BpxDiQPb.js`, 28 refs, 0×404); SUNDIAL-GFX-*-PT-1 owed",
         "state": "done"
       },
       {
@@ -1126,25 +1126,25 @@
           {
             "pri": "Medium",
             "item": "SUNDIAL-GFX-HORIZON-PT-1 — Sundial sculpted islands, arcology skyline, ringed planet, orbital gate & ships",
-            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-HORIZON-PT-1 — upgraded 360° Sundial horizon landmarks read cleanly on High and Low.** Pushed to `cart-clash` (not yet deployed — check on `npm run dev` or after `ship it`).<br>1. Start Solo on Sundial Station (High) and pan 360° around the horizon: check the basalt sea-stacks & coastal harbor lighthouse flanking the sun, the stepped arcology skyline with lit window ribbons, the swirled ringed planet with Cassini gap & moon, the framed orbital gate, and orbiting swept-wing shuttles.<br>2. Reload with `?preset=low` and verify smooth FPS and intact horizon landmarks.<br>3. PASS if all horizon landmarks read cleanly without fog clipping, planet/ring z-fighting, or backwards ships.",
+            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-HORIZON-PT-1 — upgraded 360° Sundial horizon landmarks read cleanly on High and Low.** Prod `4c93db67` (Worker `a0cc6273`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on Sundial Station (High) and pan 360° around the horizon: check the basalt sea-stacks & coastal harbor lighthouse flanking the sun, the stepped arcology skyline with lit window ribbons, the swirled ringed planet with Cassini gap & moon, the framed orbital gate, and orbiting swept-wing shuttles.<br>2. Reload with `?preset=low` and verify smooth FPS and intact horizon landmarks.<br>3. PASS if all horizon landmarks read cleanly without fog clipping, planet/ring z-fighting, or backwards ships.",
             "ship1": null
           },
           {
             "pri": "Medium",
             "item": "SUNDIAL-GFX-CENTER-PT-1 — Sundial machined gnomon, crown emitter & astrolabe hologram",
-            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-CENTER-PT-1 — upgraded Sundial centerpiece reads cleanly and leaves podium/gnomon collisions unchanged.** Pushed to `cart-clash` (not yet deployed — check on `npm run dev` or after `ship it`).<br>1. Start Solo on Sundial Station (High) and drive up onto the center podium to inspect the machined dark-steel gnomon with amber bevel rails, octagonal projector emitter collar, and sharper hologram bands/ticks.<br>2. Bump the gnomon blade and score a KO to confirm the metallic clang, slide feel, and KO hologram shudder/flash still trigger cleanly.<br>3. Reload with `?preset=low` and confirm the machined gnomon, emitter collar, and reduced hologram render cleanly.<br>4. PASS if the centerpiece reads as a precision instrument with zero podium snagging or excess bloom glare.",
+            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-CENTER-PT-1 — upgraded Sundial centerpiece reads cleanly and leaves podium/gnomon collisions unchanged.** Prod `4c93db67` (Worker `a0cc6273`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on Sundial Station (High) and drive up onto the center podium to inspect the machined dark-steel gnomon with amber bevel rails, octagonal projector emitter collar, and sharper hologram bands/ticks.<br>2. Bump the gnomon blade and score a KO to confirm the metallic clang, slide feel, and KO hologram shudder/flash still trigger cleanly.<br>3. Reload with `?preset=low` and confirm the machined gnomon, emitter collar, and reduced hologram render cleanly.<br>4. PASS if the centerpiece reads as a precision instrument with zero podium snagging or excess bloom glare.",
             "ship1": null
           },
           {
             "pri": "Medium",
             "item": "SUNDIAL-GFX-ARCH-PT-1 — Sundial launch-bay booths, lattice masts, bollards & rim hardware",
-            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-ARCH-PT-1 — upgraded Sundial foreground architecture reads cleanly and leaves collisions unchanged.** Pushed to `cart-clash` (not yet deployed — check on `npm run dev` or after `ship it`).<br>1. Start Solo on Sundial Station (High) and check the launch-bay booth canopy, under-canopy amber light, X-bracing, rooftop comms dish, lattice beacon masts, and corner bollards.<br>2. Drive off the launch bay, bump a corner bollard, and drive over a conduit junction box to confirm colliders/clearances feel unchanged.<br>3. Reload with `?preset=low` and confirm booths, masts, and bollards render cleanly with smooth FPS.<br>4. PASS if foreground silhouettes read sharply against the sunset with zero collision snags or sightline clutter.",
+            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-ARCH-PT-1 — upgraded Sundial foreground architecture reads cleanly and leaves collisions unchanged.** Prod `4c93db67` (Worker `a0cc6273`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on Sundial Station (High) and check the launch-bay booth canopy, under-canopy amber light, X-bracing, rooftop comms dish, lattice beacon masts, and corner bollards.<br>2. Drive off the launch bay, bump a corner bollard, and drive over a conduit junction box to confirm colliders/clearances feel unchanged.<br>3. Reload with `?preset=low` and confirm booths, masts, and bollards render cleanly with smooth FPS.<br>4. PASS if foreground silhouettes read sharply against the sunset with zero collision snags or sightline clutter.",
             "ship1": null
           },
           {
             "pri": "Medium",
             "item": "SUNDIAL-GFX-SEA-PT-1 — Sundial ocean swells, golden-hour clouds, gulls, and sea-mist",
-            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-SEA-PT-1 — upgraded Sundial Station ocean, sunset clouds, V-wing gulls, and waterline mist read cleanly on High and Low.** Pushed to `cart-clash` (not yet deployed — check on `npm run dev` or after `ship it`).<br>1. Start Solo on Sundial Station (High) and pan/drive around the perimeter looking toward and away from the sun.<br>2. Knock a cart (or drive) into the ocean to verify water-death splashes and concentric ripple crests still trigger cleanly.<br>3. Reload with `?preset=low` and verify smooth FPS, sculpted cloud sky, and non-striped ocean reflections.<br>4. PASS if the ocean sparkles naturally without tile striping, sunset clouds blend seamlessly at the waterline, deck blacks stay crisp, and water splashes/ripples work cleanly.",
+            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-SEA-PT-1 — upgraded Sundial Station ocean, sunset clouds, V-wing gulls, and waterline mist read cleanly on High and Low.** Prod `4c93db67` (Worker `a0cc6273`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on Sundial Station (High) and pan/drive around the perimeter looking toward and away from the sun.<br>2. Knock a cart (or drive) into the ocean to verify water-death splashes and concentric ripple crests still trigger cleanly.<br>3. Reload with `?preset=low` and verify smooth FPS, sculpted cloud sky, and non-striped ocean reflections.<br>4. PASS if the ocean sparkles naturally without tile striping, sunset clouds blend seamlessly at the waterline, deck blacks stay crisp, and water splashes/ripples work cleanly.",
             "ship1": null
           },
           {
