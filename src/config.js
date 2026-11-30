@@ -644,7 +644,7 @@ export const CONFIG = {
       density: 0.0065, // conservative — depth at distance without hiding gameplay
       backrooms: {
         color: 0x1a1510, // thick warm musty haze
-        density: 0.029,
+        density: 0.026, // -10% from 0.029 (STORE-GFX-PERIMETER-1: opens perimeter/booth readability)
       },
       zanzibar: {
         color: 0xff5a22, // sunset ember — melts ocean seamlessly into sunset horizon
