@@ -1406,43 +1406,45 @@ function buildHazardStripeTexture() {
 }
 
 /**
- * Dense holographic glyph band for the podium core: dual rulers, data blocks, tick
- * clusters, and soft scanlines — transparent for additive blending.
+ * Dense holographic glyph band for the podium core — 1024×256 seeded technical telemetry
+ * with dual vernier rulers, solar-altitude sine trace, segmented data bars, and crisp
+ * station callsigns (transparent for additive blending).
  * @returns {THREE.CanvasTexture}
  */
 function buildHologlyphTexture() {
-  const w = 512;
-  const h = 128;
+  const w = 1024;
+  const h = 256;
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, w, h);
+  const rng = makeCityRng(0x501a491e);
 
-  // Soft vertical wash so the band reads as volume, not a flat strip.
+  // Soft vertical wash so the band reads as projected volume, not a hard strip.
   const wash = ctx.createLinearGradient(0, 0, 0, h);
   wash.addColorStop(0, "rgba(255,178,44,0)");
-  wash.addColorStop(0.2, "rgba(255,178,44,0.08)");
-  wash.addColorStop(0.5, "rgba(255,200,90,0.14)");
-  wash.addColorStop(0.8, "rgba(255,178,44,0.08)");
+  wash.addColorStop(0.18, "rgba(255,178,44,0.06)");
+  wash.addColorStop(0.5, "rgba(255,200,90,0.12)");
+  wash.addColorStop(0.82, "rgba(255,178,44,0.06)");
   wash.addColorStop(1, "rgba(255,178,44,0)");
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, w, h);
 
-  // Outer ruler rails.
-  ctx.strokeStyle = "rgba(255,220,140,0.85)";
-  ctx.lineWidth = 1.5;
-  for (const y of [10, h - 10]) {
+  // Outer instrument ruler rails.
+  ctx.strokeStyle = "rgba(255,224,148,0.85)";
+  ctx.lineWidth = 2.5;
+  for (const y of [18, h - 18]) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(w, y);
     ctx.stroke();
   }
-  // Inner dashed rails.
+  // Inner dashed calibration rails.
   ctx.strokeStyle = "rgba(255,180,60,0.45)";
-  ctx.lineWidth = 1;
-  ctx.setLineDash([6, 5]);
-  for (const y of [28, h - 28]) {
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([12, 9]);
+  for (const y of [52, h - 52]) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(w, y);
@@ -1450,54 +1452,72 @@ function buildHologlyphTexture() {
   }
   ctx.setLineDash([]);
 
-  // Segment ticks (major / minor).
-  for (let x = 0; x < w; x += 8) {
-    const major = x % 40 === 0;
-    ctx.fillStyle = major ? "rgba(255,236,190,0.9)" : "rgba(255,190,70,0.45)";
-    const th = major ? 14 : 7;
-    ctx.fillRect(x, 10, major ? 2 : 1, th);
-    ctx.fillRect(x, h - 10 - th, major ? 2 : 1, th);
+  // Vernier segment ticks (major / mid / minor).
+  for (let x = 0; x < w; x += 12) {
+    const major = x % 96 === 0;
+    const mid = x % 48 === 0;
+    ctx.fillStyle = major
+      ? "rgba(255,240,196,0.92)"
+      : mid
+        ? "rgba(255,210,115,0.65)"
+        : "rgba(255,185,65,0.38)";
+    const th = major ? 26 : mid ? 16 : 9;
+    const tw = major ? 3 : 1.5;
+    ctx.fillRect(x, 18, tw, th);
+    ctx.fillRect(x, h - 18 - th, tw, th);
   }
 
-  // Data histogram blocks.
-  for (let x = 4; x < w; x += 7) {
-    if (Math.random() < 0.22) continue;
-    const bh = 8 + Math.random() * 48;
-    const alpha = 0.3 + Math.random() * 0.55;
-    ctx.fillStyle = `rgba(255,${160 + Math.floor(Math.random() * 60)},40,${alpha})`;
-    ctx.fillRect(x, (h - bh) * 0.5, 4, bh);
+  // Smooth solar-altitude waveform trace spanning the band seamlessly (periodic over w).
+  ctx.strokeStyle = "rgba(255,214,120,0.52)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let x = 0; x <= w; x += 4) {
+    const a = (x / w) * Math.PI * 2;
+    const y = h * 0.5 + Math.sin(a * 3) * 28 + Math.cos(a * 7 + 0.8) * 11;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Seeded telemetry histogram bars.
+  for (let x = 8; x < w; x += 14) {
+    if (rng() < 0.28) continue;
+    const bh = 14 + rng() * 82;
+    const alpha = 0.24 + rng() * 0.48;
+    ctx.fillStyle = `rgba(255,${158 + Math.floor(rng() * 64)},44,${alpha})`;
+    ctx.fillRect(x, (h - bh) * 0.5, 6, bh);
   }
 
-  // Bit-packet clusters (small rect grids).
-  for (let i = 0; i < 18; i += 1) {
-    const bx = Math.floor(Math.random() * (w - 40));
-    const by = 32 + Math.floor(Math.random() * 40);
-    ctx.fillStyle = "rgba(255,240,200,0.55)";
+  // Seeded bit-packet clusters.
+  for (let i = 0; i < 24; i += 1) {
+    const bx = Math.floor(rng() * (w - 72));
+    const by = 64 + Math.floor(rng() * 82);
+    ctx.fillStyle = "rgba(255,242,202,0.52)";
     for (let r = 0; r < 3; r += 1) {
-      for (let c = 0; c < 5; c += 1) {
-        if (Math.random() < 0.35) continue;
-        ctx.fillRect(bx + c * 4, by + r * 4, 3, 3);
+      for (let c = 0; c < 6; c += 1) {
+        if (rng() < 0.4) continue;
+        ctx.fillRect(bx + c * 7, by + r * 7, 5, 5);
       }
     }
   }
 
-  // Horizontal scanlines.
-  ctx.strokeStyle = "rgba(255,210,120,0.12)";
+  // Fine horizontal holographic scanlines.
+  ctx.strokeStyle = "rgba(255,215,128,0.1)";
   ctx.lineWidth = 1;
-  for (let y = 16; y < h - 16; y += 3) {
+  for (let y = 26; y < h - 26; y += 5) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(w, y);
     ctx.stroke();
   }
 
-  // Station callsign chips.
-  ctx.font = "bold 11px monospace";
-  ctx.fillStyle = "rgba(255,230,180,0.7)";
+  // Crisp station telemetry callsign chips framed by subtle corner brackets.
+  ctx.font = "bold 20px monospace";
   ctx.textBaseline = "middle";
   /** @type {Array<[string, number]>} */
-  const chips = [["SUNDIAL", 24], ["SOL-07", 180], ["GNOMON", 320], ["SYNC", 440]];
+  const chips = [["SUNDIAL", 44], ["SOL-07", 272], ["AZIMUTH", 488], ["GNOMON", 712], ["SYNC", 916]];
   for (const [label, x] of chips) {
+    ctx.fillStyle = "rgba(255,236,188,0.82)";
     ctx.fillText(label, x, h * 0.5);
   }
 
@@ -1509,11 +1529,12 @@ function buildHologlyphTexture() {
 }
 
 /**
- * Radial dial face for the hologram gnomon plate — octant ticks + concentric rings.
+ * Radial astrolabe dial face for the hologram gnomon plate — 512×512 with 64-degree
+ * vernier ticks, segmented orbital arcs, concentric rings, and octagonal station frame.
  * @returns {THREE.CanvasTexture}
  */
 function buildHoloDialTexture() {
-  const size = 256;
+  const size = 512;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -1521,41 +1542,57 @@ function buildHoloDialTexture() {
   const c = size / 2;
   ctx.clearRect(0, 0, size, size);
 
-  // Soft disc glow.
-  const glow = ctx.createRadialGradient(c, c, 8, c, c, c - 4);
-  glow.addColorStop(0, "rgba(255,200,90,0.35)");
-  glow.addColorStop(0.55, "rgba(255,160,40,0.12)");
+  // Soft radial projection glow.
+  const glow = ctx.createRadialGradient(c, c, 14, c, c, c - 8);
+  glow.addColorStop(0, "rgba(255,205,98,0.3)");
+  glow.addColorStop(0.55, "rgba(255,160,40,0.1)");
   glow.addColorStop(1, "rgba(255,140,30,0)");
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(c, c, c - 2, 0, Math.PI * 2);
+  ctx.arc(c, c, c - 4, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = "rgba(255,220,140,0.75)";
-  ctx.lineWidth = 2;
-  for (const r of [0.92, 0.68, 0.42, 0.18]) {
+  // Concentric calibration rings.
+  for (const [r, lw, alpha] of [[0.94, 2.5, 0.78], [0.84, 1.5, 0.42], [0.66, 2.0, 0.7], [0.42, 1.8, 0.62], [0.18, 2.0, 0.75]]) {
+    ctx.strokeStyle = `rgba(255,222,144,${alpha})`;
+    ctx.lineWidth = lw;
     ctx.beginPath();
     ctx.arc(c, c, c * r, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // 32 radial ticks (8 major).
-  for (let i = 0; i < 32; i += 1) {
-    const a = (i / 32) * Math.PI * 2;
-    const major = i % 4 === 0;
-    const r0 = c * (major ? 0.5 : 0.72);
-    const r1 = c * 0.92;
-    ctx.strokeStyle = major ? "rgba(255,236,190,0.9)" : "rgba(255,180,70,0.4)";
-    ctx.lineWidth = major ? 2.2 : 1;
+  // Segmented astrolabe arcs between rings.
+  ctx.strokeStyle = "rgba(255,186,78,0.58)";
+  ctx.lineWidth = 4;
+  for (let i = 0; i < 4; i += 1) {
+    const start = i * (Math.PI / 2) + 0.16;
+    ctx.beginPath();
+    ctx.arc(c, c, c * 0.75, start, start + 0.78);
+    ctx.stroke();
+  }
+
+  // 64 vernier ticks (8 major cardinal, 8 mid, 48 minor).
+  for (let i = 0; i < 64; i += 1) {
+    const a = (i / 64) * Math.PI * 2;
+    const major = i % 8 === 0;
+    const mid = i % 4 === 0;
+    const r0 = c * (major ? 0.46 : mid ? 0.74 : 0.85);
+    const r1 = c * 0.94;
+    ctx.strokeStyle = major
+      ? "rgba(255,240,196,0.92)"
+      : mid
+        ? "rgba(255,205,108,0.62)"
+        : "rgba(255,176,68,0.36)";
+    ctx.lineWidth = major ? 3.2 : mid ? 1.8 : 1.1;
     ctx.beginPath();
     ctx.moveTo(c + Math.cos(a) * r0, c + Math.sin(a) * r0);
     ctx.lineTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1);
     ctx.stroke();
   }
 
-  // Octagon outline.
-  ctx.strokeStyle = "rgba(255,200,100,0.65)";
-  ctx.lineWidth = 2;
+  // Octagon outline matching the station deck language.
+  ctx.strokeStyle = "rgba(255,206,112,0.72)";
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
   for (let i = 0; i < 8; i += 1) {
     const a = Math.PI / 8 + i * (Math.PI / 4);
@@ -1567,14 +1604,16 @@ function buildHoloDialTexture() {
   ctx.closePath();
   ctx.stroke();
 
-  // Center pip.
-  ctx.fillStyle = "rgba(255,240,200,0.95)";
+  // Center reticle ring.
+  ctx.strokeStyle = "rgba(255,240,200,0.9)";
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.arc(c, c, 5, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.arc(c, c, 12, 0, Math.PI * 2);
+  ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -2239,6 +2278,220 @@ export function buildSundialBoothCommsGeometry() {
   feedHorn.translate(0, 1.12, -0.34);
   parts.push(feedHorn);
 
+  return mergeStationParts(parts);
+}
+
+/**
+ * Builds the machined dark-steel core of Sundial's standing gnomon blade: tapered fin
+ * spine matching the exact `GNOMON_BASE_R`/`GNOMON_TIP_R` collider envelope, 5 horizontal
+ * calibration ribs, and a bolted base clamp socket. Local origin sits at `(0, GNOMON_BASE_Y, 0)`
+ * with full blade depth along local `±Z` and knife-thin thickness along `±X`.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialGnomonSteelGeometry() {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  const gnomonH = GNOMON_TIP_Y - GNOMON_BASE_Y;
+  const spineH = gnomonH - 0.42; // glowing spire needle crowns the top 0.42 m
+
+  // Tapered dark-steel central blade (recessed slightly along ±Z so amber bevel rails frame it).
+  const core = new THREE.CylinderGeometry(
+    GNOMON_TIP_R * 1.15, GNOMON_BASE_R * 0.92, spineH, 4, 1, false, Math.PI / 4,
+  );
+  core.scale(GNOMON_FLATTEN * 1.05, 1, 1);
+  core.translate(0, spineH * 0.5, 0);
+  parts.push(core);
+
+  // Heavy bolted base clamp socket anchoring the blade onto the crown cap plate.
+  const baseDepth = GNOMON_BASE_R * Math.SQRT2;
+  const baseWidth = baseDepth * GNOMON_FLATTEN;
+  const socketLower = new THREE.BoxGeometry(baseWidth * 2.4, 0.16, baseDepth * 1.24);
+  socketLower.translate(0, 0.08, 0);
+  parts.push(socketLower);
+  const socketUpper = new THREE.BoxGeometry(baseWidth * 1.75, 0.22, baseDepth * 1.06);
+  socketUpper.translate(0, 0.26, 0);
+  parts.push(socketUpper);
+
+  // 5 machined horizontal clamping ribs wrapping the blade at stepped elevations.
+  for (const y of [0.75, 1.65, 2.65, 3.75, 4.95]) {
+    const frac = y / gnomonH;
+    const rHere = GNOMON_BASE_R + (GNOMON_TIP_R - GNOMON_BASE_R) * frac;
+    const depthHere = rHere * Math.SQRT2;
+    const widthHere = depthHere * GNOMON_FLATTEN;
+    const rib = new THREE.BoxGeometry(Math.max(0.055, widthHere * 1.65), 0.085, depthHere * 1.06);
+    rib.translate(0, y, 0);
+    parts.push(rib);
+  }
+
+  return mergeStationParts(parts);
+}
+
+/**
+ * Builds the glowing amber edge-light frame and solar spire tip for Sundial's standing
+ * gnomon (`neonYellowMat`). Twin tapered leading/trailing bevel rails frame the dark steel
+ * spine up to `GNOMON_TIP_Y` so the blade reads as a precision instrument from every angle.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialGnomonGlowGeometry() {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  const gnomonH = GNOMON_TIP_Y - GNOMON_BASE_Y;
+  const zBase = GNOMON_BASE_R * Math.SQRT1_2;
+  const zTip = GNOMON_TIP_R * Math.SQRT1_2;
+
+  // Twin tapered glowing leading (+Z) and trailing (-Z) edge rails along the blade slope.
+  parts.push(makeStationStrut(0, 0.34, zBase * 0.96, 0, gnomonH - 0.36, zTip * 0.92, 0.048, 0.055));
+  parts.push(makeStationStrut(0, 0.34, -zBase * 0.96, 0, gnomonH - 0.36, -zTip * 0.92, 0.048, 0.055));
+
+  // Four subtle horizontal glowing calibration notches inlaid between steel ribs.
+  for (const y of [1.2, 2.15, 3.2, 4.35]) {
+    const frac = y / gnomonH;
+    const rHere = GNOMON_BASE_R + (GNOMON_TIP_R - GNOMON_BASE_R) * frac;
+    const depthHere = rHere * Math.SQRT2;
+    const widthHere = depthHere * GNOMON_FLATTEN;
+    const pip = new THREE.BoxGeometry(Math.max(0.06, widthHere * 1.5), 0.036, depthHere * 0.72);
+    pip.translate(0, y, 0);
+    parts.push(pip);
+  }
+
+  // Tapered glowing solar spire crowning the top of the gnomon above the hologram rings.
+  const spireH = 0.52;
+  const spire = new THREE.CylinderGeometry(0.012, GNOMON_TIP_R * 1.25, spireH, 4, 1, false, Math.PI / 4);
+  spire.scale(0.32, 1, 1);
+  spire.translate(0, gnomonH - spireH * 0.5, 0);
+  parts.push(spire);
+
+  return mergeStationParts(parts);
+}
+
+/**
+ * Builds the low-profile octagonal machined-steel crown projector emitter housing sitting
+ * around `BEAM_BASE_R` (0.75 m) on the podium cap plate. Four angled optical emitter hoods
+ * tilt inward into the projector beam while staying compact (≤ 0.19 m high) around the
+ * solid gnomon base.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialEmitterGeometry() {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  const ringR = BEAM_BASE_R + 0.24; // ~0.99 m circumradius
+  const apothem = ringR * COS_HALF;
+  const segLen = 2 * ringR * Math.sin(HALF_ANGLE);
+
+  // Octagonal machined base housing frame around the optical aperture.
+  for (let i = 0; i < OCT_SIDES; i += 1) {
+    const mid = i * (Math.PI / 4);
+    const seg = new THREE.BoxGeometry(segLen + 0.04, 0.09, 0.22);
+    seg.rotateY(-mid + Math.PI / 2);
+    seg.translate(Math.cos(mid) * apothem, 0.045, Math.sin(mid) * apothem);
+    parts.push(seg);
+
+    // Radial deck-clamp anchor rib at each octagon vertex.
+    const va = VERTEX_OFFSET + i * (Math.PI / 4);
+    const rib = new THREE.BoxGeometry(0.11, 0.065, 0.34);
+    rib.rotateY(-va);
+    rib.translate(Math.cos(va) * (ringR + 0.14), 0.032, Math.sin(va) * (ringR + 0.14));
+    parts.push(rib);
+  }
+
+  // Four angled projector emitter lens hoods aimed inward/upward at the hologram core.
+  for (let i = 0; i < 4; i += 1) {
+    const a = i * (Math.PI / 2) + Math.PI / 4;
+    const hood = new THREE.BoxGeometry(0.34, 0.14, 0.34);
+    hood.rotateX(0.42);
+    hood.rotateY(-a + Math.PI / 2);
+    hood.translate(Math.cos(a) * (BEAM_BASE_R + 0.2), 0.14, Math.sin(a) * (BEAM_BASE_R + 0.2));
+    parts.push(hood);
+  }
+
+  return mergeStationParts(parts);
+}
+
+/**
+ * Builds the recessed glowing amber optical aperture ring + four emitter lens cores
+ * inside the crown projector housing (`BEAM_BASE_R = 0.75 m`).
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialEmitterGlowGeometry() {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  const apothem = BEAM_BASE_R * COS_HALF;
+  const segLen = 2 * BEAM_BASE_R * Math.sin(HALF_ANGLE);
+
+  for (let i = 0; i < OCT_SIDES; i += 1) {
+    const mid = i * (Math.PI / 4);
+    const bar = new THREE.BoxGeometry(segLen + 0.02, 0.04, 0.08);
+    bar.rotateY(-mid + Math.PI / 2);
+    bar.translate(Math.cos(mid) * apothem, 0.032, Math.sin(mid) * apothem);
+    parts.push(bar);
+  }
+
+  for (let i = 0; i < 4; i += 1) {
+    const a = i * (Math.PI / 2) + Math.PI / 4;
+    const lens = new THREE.BoxGeometry(0.18, 0.05, 0.14);
+    lens.rotateX(0.42);
+    lens.rotateY(-a + Math.PI / 2);
+    lens.translate(Math.cos(a) * (BEAM_BASE_R + 0.11), 0.125, Math.sin(a) * (BEAM_BASE_R + 0.11));
+    parts.push(lens);
+  }
+
+  return mergeStationParts(parts);
+}
+
+/**
+ * Builds the merged 8 tapered holographic astrolabe spokes (1 draw call, replacing 8
+ * separate BoxGeometry meshes) spanning r = 1.05 → 2.68 m at `y = 0.55` inside `holoGroup`.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialHoloSpokesGeometry() {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  for (let i = 0; i < OCT_SIDES; i += 1) {
+    const a = VERTEX_OFFSET + i * (Math.PI / 4);
+    const major = i % 2 === 0;
+    const len = major ? 1.62 : 1.32;
+    const midR = major ? 1.88 : 2.02;
+    const vane = new THREE.CylinderGeometry(0.012, major ? 0.036 : 0.026, len, 4);
+    vane.rotateX(Math.PI / 2); // local +Z points radially outward
+    vane.rotateY(Math.PI / 2 - a);
+    vane.translate(Math.cos(a) * midR, 0.55, Math.sin(a) * midR);
+    parts.push(vane);
+  }
+  return mergeStationParts(parts);
+}
+
+/**
+ * Builds the merged 16 slender needle-tapered vertical degree ticks + 4 outer arc brackets
+ * around the hologram outer ring (1 draw call, replacing 16 individual box picket meshes).
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialHoloTicksGeometry() {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  const ringR = 3.25;
+  for (let i = 0; i < 16; i += 1) {
+    const a = (i / 16) * Math.PI * 2;
+    const major = i % 4 === 0;
+    const h = major ? 0.44 : 0.24;
+    const w = major ? 0.034 : 0.022;
+    const tick = new THREE.CylinderGeometry(w * 0.45, w, h, 4);
+    tick.translate(Math.cos(a) * ringR, -0.45, Math.sin(a) * ringR);
+    parts.push(tick);
+
+    if (major) {
+      // Delicate outer bracket crossbar on the four cardinal degree markers.
+      const cap = new THREE.BoxGeometry(0.28, 0.028, 0.028);
+      cap.rotateY(-a + Math.PI / 2);
+      cap.translate(Math.cos(a) * (ringR + 0.05), -0.45 + h * 0.52, Math.sin(a) * (ringR + 0.05));
+      parts.push(cap);
+    }
+  }
   return mergeStationParts(parts);
 }
 
@@ -3741,21 +3994,35 @@ function buildDeck(scene, world, config, circumR) {
   // * GNOMON_COLLIDER_MATCH_Y. This comment said "carries no collider … so carts pass through
   // * it" for one commit, which was true only between item 22 and the collider that followed
   // * it; the podium hull itself is still untouched, which is the part that stayed true.
-  const gnomonH = GNOMON_TIP_Y - GNOMON_BASE_Y;
-  const gnomonGeo = new THREE.CylinderGeometry(
-    GNOMON_TIP_R, GNOMON_BASE_R, gnomonH, 4, 1, false, Math.PI / 4,
-  );
-  ownedGeometries.push(gnomonGeo);
-  const gnomonBlade = new THREE.Mesh(gnomonGeo, neonYellowMat);
-  gnomonBlade.position.y = GNOMON_BASE_Y + gnomonH / 2;
-  // * thetaStart π/4 gives an axis-aligned square section, so scale.x thins the blade ACROSS
-  // * while local +Z keeps full depth ALONG it. rotation.y then swings local +Z onto the sun
-  // * bearing: (0,0,1) → (sinθ, 0, cosθ), and we want (cos a, 0, sin a) ⇒ θ = π/2 − a. Same
-  // * expression the noon line uses, for the same reason.
-  gnomonBlade.scale.x = GNOMON_FLATTEN;
-  gnomonBlade.rotation.y = Math.PI / 2 - SUN_AZIMUTH;
+  // * Machined dark-steel gnomon core + glowing amber leading/trailing bevel edges +
+  // * crown projector emitter collar around BEAM_BASE_R. Both tiers get the machined blade
+  // * and emitter collar so the centerpiece reads as engineered hardware rather than a flat
+  // * yellow wedge sitting on a bare disc. Collider stays untouched at exact GNOMON_COLLIDER_MATCH_Y.
+  const gnomonSteelGeo = buildSundialGnomonSteelGeometry();
+  const gnomonGlowGeo = buildSundialGnomonGlowGeometry();
+  const emitterSteelGeo = buildSundialEmitterGeometry();
+  const emitterGlowGeo = buildSundialEmitterGlowGeometry();
+  ownedGeometries.push(gnomonSteelGeo, gnomonGlowGeo, emitterSteelGeo, emitterGlowGeo);
+
+  const gnomonYaw = Math.PI / 2 - SUN_AZIMUTH;
+  const gnomonSteel = new THREE.Mesh(gnomonSteelGeo, structMat);
+  gnomonSteel.position.y = GNOMON_BASE_Y;
+  gnomonSteel.rotation.y = gnomonYaw;
+  group.add(gnomonSteel);
+
+  const gnomonBlade = new THREE.Mesh(gnomonGlowGeo, neonYellowMat);
+  gnomonBlade.position.y = GNOMON_BASE_Y;
+  gnomonBlade.rotation.y = gnomonYaw;
   gnomonBlade.userData.holoPart = "gnomonBlade";
   group.add(gnomonBlade);
+
+  const emitterSteel = new THREE.Mesh(emitterSteelGeo, structMat);
+  emitterSteel.position.y = GNOMON_BASE_Y;
+  group.add(emitterSteel);
+
+  const emitterGlow = new THREE.Mesh(emitterGlowGeo, neonYellowMat);
+  emitterGlow.position.y = GNOMON_BASE_Y;
+  group.add(emitterGlow);
 
   // * Raised service conduits along flat mid-lanes — micro-structure so steel isn't a pancake.
   if (!lowQ) {
@@ -4095,10 +4362,10 @@ function buildDeck(scene, world, config, circumR) {
       return mat;
     };
 
-    // --- Crystal core --- (both tiers; an 8-triangle octahedron has nothing to reduce)
-    const coreGeo = new THREE.OctahedronGeometry(0.55, 0);
+    // --- Crystal core --- (both tiers; refined faceted octahedron + inner clarity)
+    const coreGeo = new THREE.OctahedronGeometry(0.46, 0);
     ownedGeometries.push(coreGeo);
-    holoCoreMat = holoAdd(0xffe6b0, 0.85);
+    holoCoreMat = holoAdd(0xffe0a0, 0.62);
     holoCore = new THREE.Mesh(coreGeo, holoCoreMat);
     holoCore.position.y = 0.15;
     holoGroup.add(holoCore);
@@ -4263,28 +4530,17 @@ function buildDeck(scene, world, config, circumR) {
     octLine.position.y = 0.55;
     holoGroup.add(octLine);
 
-    // Floating radial spokes (8) — sundial hour marks in 3D.
-    const spokeGeo = new THREE.BoxGeometry(0.06, 0.06, 1.6);
+    // Floating radial spokes (8 tapered astrolabe vanes merged into 1 draw call).
+    const spokeGeo = buildSundialHoloSpokesGeometry();
     ownedGeometries.push(spokeGeo);
-    const spokeMat = holoAdd(0xffc070, 0.5);
-    for (let i = 0; i < OCT_SIDES; i += 1) {
-      const a = VERTEX_OFFSET + i * (Math.PI / 4);
-      const spoke = new THREE.Mesh(spokeGeo, spokeMat);
-      spoke.position.set(Math.cos(a) * 1.9, 0.55, Math.sin(a) * 1.9);
-      spoke.rotation.y = -a;
-      holoGroup.add(spoke);
-    }
+    const spokeMat = holoAdd(0xffc070, 0.54);
+    holoGroup.add(new THREE.Mesh(spokeGeo, spokeMat));
 
-    // Vertical tick pillars around the outer ring.
-    const tickGeo = new THREE.BoxGeometry(0.08, 0.55, 0.08);
+    // Slender needle-tapered vertical degree ticks + cardinal brackets (1 draw call).
+    const tickGeo = buildSundialHoloTicksGeometry();
     ownedGeometries.push(tickGeo);
-    const tickMat = holoAdd(0xffb050, 0.6);
-    for (let i = 0; i < 16; i += 1) {
-      const a = (i / 16) * Math.PI * 2;
-      const tick = new THREE.Mesh(tickGeo, tickMat);
-      tick.position.set(Math.cos(a) * 3.25, -0.45, Math.sin(a) * 3.25);
-      holoGroup.add(tick);
-    }
+    const tickMat = holoAdd(0xffb454, 0.56);
+    holoGroup.add(new THREE.Mesh(tickGeo, tickMat));
 
     // * SCAN PLANE — the projection's refresh sweeping through itself. Parented INTO
     // * holoGroup, unlike the beam, because it belongs to the image rather than to the
