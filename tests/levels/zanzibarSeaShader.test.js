@@ -1,0 +1,117 @@
+import { readFileSync } from "node:fs";
+import * as THREE from "three";
+import { describe, it, expect, afterEach } from "vitest";
+import {
+  patchSundialOceanMaterial,
+  buildSundialGullGeometry,
+} from "../../src/levels/zanzibarPlatform.js";
+import { setWaterDeathEnvironment } from "../../src/effects/waterDeathFx.js";
+
+const src = readFileSync(new URL("../../src/levels/zanzibarPlatform.js", import.meta.url), "utf8");
+
+describe("Sundial Station ocean shader & seascape upgrades (SUNDIAL-GFX-SEA-1)", () => {
+  afterEach(() => {
+    setWaterDeathEnvironment(null);
+  });
+
+  it("chains patchSundialOceanMaterial cleanly before waterDeathFx impact ripples", () => {
+    const waterMat = new THREE.MeshPhysicalMaterial({ color: 0x102029, ior: 1.333 });
+    const sunDir = new THREE.Vector3(0.7, 0, 0.7).normalize();
+    const oceanUniforms = patchSundialOceanMaterial(waterMat, {
+      sunDir,
+      detail: 1.0,
+      stationRadius: 34.3,
+    });
+
+    expect(waterMat.userData.sundialOceanPatched).toBe(true);
+    expect(waterMat.userData.sundialOceanUniforms).toBe(oceanUniforms);
+
+    // Chain waterDeathFx ripple injection on top of the ocean material — same order as initZanzibarPlatform.
+    setWaterDeathEnvironment({
+      scene: new THREE.Scene(),
+      waterY: -6.0,
+      waterMat,
+    });
+
+    expect(waterMat.userData.waterRipplePatched).toBe(true);
+    expect(waterMat.customProgramCacheKey()).toContain("|sundialOceanV1|waterRippleV2caustic");
+
+    // Simulate Three.js compiling the chained material.
+    const fakeShader = {
+      uniforms: {},
+      vertexShader: [
+        "#include <common>",
+        "void main() {",
+        "#include <project_vertex>",
+        "}",
+      ].join("\n"),
+      fragmentShader: [
+        "#include <common>",
+        "void main() {",
+        "#include <normal_fragment_maps>",
+        "#include <lights_fragment_end>",
+        "}",
+      ].join("\n"),
+    };
+
+    waterMat.onBeforeCompile(fakeShader, /** @type {any} */ ({}));
+
+    // Both uniform sets must be bound.
+    expect(fakeShader.uniforms.uOceanTime).toBe(oceanUniforms.uOceanTime);
+    expect(fakeShader.uniforms.uOceanSunDir).toBe(oceanUniforms.uOceanSunDir);
+    expect(fakeShader.uniforms.uOceanDetail).toBe(oceanUniforms.uOceanDetail);
+    expect(fakeShader.uniforms.uOceanStationRadius).toBe(oceanUniforms.uOceanStationRadius);
+    expect(fakeShader.uniforms.uRippleData).toBeDefined();
+    expect(fakeShader.uniforms.uRippleTime).toBeDefined();
+
+    // Distinct varyings — no redefinition collision in GLSL.
+    expect(fakeShader.vertexShader).toContain("varying vec3 vOceanWorldPos;");
+    expect(fakeShader.vertexShader).toContain("varying vec3 vWaterWorldPos;");
+    expect(fakeShader.fragmentShader).toContain("evalSundialOceanWave");
+    expect(fakeShader.fragmentShader).toContain("sundialOceanWorldN");
+    expect(fakeShader.fragmentShader).toContain("uRippleData");
+    expect(fakeShader.fragmentShader).toContain("reflectedLight.directSpecular");
+    expect(fakeShader.fragmentShader).toContain("reflectedLight.indirectSpecular");
+
+    waterMat.dispose();
+  });
+
+  it("builds a symmetric V-wing gull silhouette with positive dihedral lift", () => {
+    const geo = buildSundialGullGeometry();
+    const pos = geo.getAttribute("position");
+    const norm = geo.getAttribute("normal");
+    expect(pos.count).toBeGreaterThanOrEqual(18);
+    expect(norm.count).toBe(pos.count);
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    let maxZ = -Infinity;
+    for (let i = 0; i < pos.count; i += 1) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      if (z > maxZ) maxZ = z;
+    }
+
+    // Symmetric wingspan, elevated wing arch, forward nose along +Z.
+    expect(maxX).toBeCloseTo(-minX, 5);
+    expect(maxX).toBeGreaterThan(0.9);
+    expect(maxY - minY).toBeGreaterThan(0.15);
+    expect(maxZ).toBeGreaterThan(0.3);
+
+    geo.dispose();
+  });
+
+  it("preserves the #ff5a22 waterline horizon melt and seeded sky dome", () => {
+    const skyFn = src.slice(src.indexOf("function buildSkyTexture()"), src.indexOf("function buildSunsetEnvTexture()"));
+    expect(skyFn).toContain('grad.addColorStop(0.505, "#ff5a22")');
+    expect(skyFn).toContain("makeCityRng(");
+    expect(skyFn).not.toContain("Math.random()");
+  });
+});

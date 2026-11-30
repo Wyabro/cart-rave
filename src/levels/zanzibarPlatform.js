@@ -894,11 +894,21 @@ function buildSoftStripTexture(stops) {
  * plus faint horizon haze bands, sparse high stars, and one fading jet contrail.
  * @returns {THREE.CanvasTexture}
  */
+/**
+ * Builds the 1024×512 seeded golden-hour sky dome texture: vertical indigo→plum→ember
+ * gradient pinned to `#ff5a22` at the waterline (`t = 0.505`), azimuthal sunset warmth
+ * aligned to `SUN_AZIMUTH`, layered sunlit stratocumulus + wispy cirrus decks, and
+ * chase-FOV dusk stars on the anti-sun hemisphere.
+ * @returns {THREE.CanvasTexture}
+ */
 function buildSkyTexture() {
+  const w = 1024;
+  const h = 512;
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext("2d");
+
   // * Moodier golden-hour: deeper indigo zenith, longer dusk magenta, softer ember melt.
   // * The dome puts the HORIZON at t = 0.5, so the whole ramp has to finish by then —
   // * authored across the full canvas it ran the ember below the waterline where the
@@ -907,7 +917,7 @@ function buildSkyTexture() {
   // * ~0.065 so the ember is a band hugging the water (+10.8° / +5.4° / +1.8°) instead
   // * of a wash. The chase camera tops out near +27°, so the upper half of the play
   // * frame keeps its plum and indigo — bright horizon, dark sky, which is the point.
-  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
   grad.addColorStop(0.0, "#060318"); // zenith — near-black indigo
   grad.addColorStop(0.3, "#1a0a32");
   grad.addColorStop(0.395, "#4a1538");
@@ -920,39 +930,238 @@ function buildSkyTexture() {
   grad.addColorStop(0.505, "#ff5a22"); // horizon melt colour matching fog
   grad.addColorStop(1.0, "#ff5a22"); // held below the waterline — occluded by the ocean
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, w, h);
 
-  // Stratified haze bands — thicker, more atmospheric than the first pass. Kept above
-  // the waterline (y < 128) now that the ramp ends there; spacing scaled with the stops.
-  for (const [y, alpha] of [[104, 0.12], [112, 0.16], [120, 0.12], [127, 0.08]]) {
-    const band = ctx.createLinearGradient(0, y - 5, 0, y + 5);
-    band.addColorStop(0, "rgba(30,8,28,0)");
-    band.addColorStop(0.5, `rgba(50,14,36,${alpha})`);
-    band.addColorStop(1, "rgba(30,8,28,0)");
-    ctx.fillStyle = band;
-    ctx.fillRect(0, y - 5, 256, 10);
+  // * Three.js SphereGeometry maps u = ((PI - azimuth) / (2*PI)) mod 1 (verified numerically:
+  // * u=0 -> -X, u=0.25 -> +Z, u=0.5 -> +X, u=0.75 -> -Z). All horizontal features wrap
+  // * across [0, -w, +w] so the u=0/1 seam stays completely invisible.
+  const sunU = ((((Math.PI - SUN_AZIMUTH) / (Math.PI * 2)) % 1) + 1) % 1;
+  const sunX = sunU * w;
+  const wrapOffsets = [0, -w, w];
+
+  /** Shortest signed horizontal delta in [-0.5, 0.5] from sunU. */
+  const sunDeltaU = (u) => {
+    let d = u - sunU;
+    if (d > 0.5) d -= 1;
+    if (d < -0.5) d += 1;
+    return d;
+  };
+
+  // Azimuthal sunset glow — warmer molten apricot dome centered over SUN_AZIMUTH so
+  // the sun hemisphere radiates dusk energy while the opposite horizon stays deeper plum.
+  for (const ox of wrapOffsets) {
+    ctx.save();
+    ctx.translate(sunX + ox, h * 0.468);
+    ctx.scale(2.8, 0.72);
+    const glow = ctx.createRadialGradient(0, 0, 8, 0, 0, 128);
+    glow.addColorStop(0.0, "rgba(255, 178, 96, 0.42)");
+    glow.addColorStop(0.42, "rgba(255, 118, 56, 0.22)");
+    glow.addColorStop(0.78, "rgba(210, 62, 64, 0.08)");
+    glow.addColorStop(1.0, "rgba(210, 62, 64, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 128, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
-  // Sparse early stars near the zenith (colder, quieter than a rave sky).
-  for (let i = 0; i < 34; i += 1) {
-    ctx.fillStyle = `rgba(220, 214, 255, ${0.08 + Math.random() * 0.18})`;
-    ctx.fillRect(Math.random() * 256, Math.random() * 62, 1, 1);
+  // Seeded RNG so the sky dome never shifts between captures or reloads.
+  const skyRng = makeCityRng(0x5ca1d03e);
+
+  // Seamless periodic 2D value-noise FBM for organic sculpted sunset clouds (zero
+  // airbrushed oval blobs, zero u=0/1 wrap seam). Evaluated on an offscreen cloud strip
+  // covering the horizon-to-mid-sky band (+2°..+42° elevation) and composited once.
+  {
+    const cw = 512;
+    const ch = 128; // covers y = h * 0.25 .. h * 0.50 (elevation +45° down to 0°)
+    const cloudCanvas = document.createElement("canvas");
+    cloudCanvas.width = cw;
+    cloudCanvas.height = ch;
+    const cctx = cloudCanvas.getContext("2d");
+    const img = cctx.createImageData(cw, ch);
+    const data = img.data;
+
+    // Seeded 32×32 periodic permutation grid for fast tileable value noise.
+    const GRID = 32;
+    const grid = new Float32Array(GRID * GRID);
+    for (let i = 0; i < grid.length; i += 1) grid[i] = skyRng();
+    const smooth = (t) => t * t * (3 - 2 * t);
+    const samplePeriodic = (x, y, px, py) => {
+      const gx = ((x % px) + px) % px;
+      const gy = ((y % py) + py) % py;
+      const x0 = Math.floor(gx);
+      const y0 = Math.floor(gy);
+      const x1 = (x0 + 1) % px;
+      const y1 = (y0 + 1) % py;
+      const fx = smooth(gx - x0);
+      const fy = smooth(gy - y0);
+      const ix0 = x0 % GRID;
+      const ix1 = x1 % GRID;
+      const iy0 = (y0 % GRID) * GRID;
+      const iy1 = (y1 % GRID) * GRID;
+      const a = grid[iy0 + ix0] + (grid[iy0 + ix1] - grid[iy0 + ix0]) * fx;
+      const b = grid[iy1 + ix0] + (grid[iy1 + ix1] - grid[iy1 + ix0]) * fx;
+      return a + (b - a) * fy;
+    };
+    const cloudFbm = (u, v) => {
+      // Stretch horizontally more than vertically so clouds read as windswept ocean strata.
+      const x = u * 8.0;
+      const y = v * 4.5;
+      // Domain warp for billowing wind-sheared cloud edges.
+      const wx = samplePeriodic(x * 1.3 + 4.1, y * 1.4 + 2.3, 16, 16) - 0.5;
+      const wy = samplePeriodic(x * 1.3 + 9.7, y * 1.4 + 6.8, 16, 16) - 0.5;
+      const px = x + wx * 1.15;
+      const py = y + wy * 0.55;
+      let val = 0;
+      val += samplePeriodic(px * 1.0, py * 1.0, 8, 8) * 0.50;
+      val += samplePeriodic(px * 2.0, py * 2.0, 16, 16) * 0.27;
+      val += samplePeriodic(px * 4.0, py * 4.0, 32, 32) * 0.14;
+      val += samplePeriodic(px * 8.0, py * 8.0, 32, 32) * 0.09;
+      return val;
+    };
+
+    for (let py = 0; py < ch; py += 1) {
+      // v=0 at top of cloud strip (+45°), v=1 at horizon (0°).
+      const v = py / (ch - 1);
+      // Perspective foreshortening: lower clouds compress vertically into sleek horizon bands.
+      const vPersp = Math.pow(v, 0.72) * 1.45;
+      // Vertical envelope: fade out cleanly near top (+42°) and right above the waterline (+2.5°).
+      const envTop = Math.min(1, Math.max(0, (v - 0.04) / 0.24));
+      const envBot = Math.min(1, Math.max(0, (0.94 - v) / 0.16));
+      const vEnv = smooth(envTop) * smooth(envBot);
+      if (vEnv <= 0.001) continue;
+
+      for (let px = 0; px < cw; px += 1) {
+        const u = px / cw;
+        const du = sunDeltaU(u);
+        const sunAlign = Math.cos(du * Math.PI * 2) * 0.5 + 0.5;
+        const n = cloudFbm(u, vPersp);
+        // Sculpt crisp cloud silhouettes with open sky gaps between decks.
+        const density = Math.min(1, Math.max(0, (n - 0.48) / 0.30)) * vEnv;
+        if (density <= 0.004) continue;
+
+        // Directional self-shadowing: sample slightly toward the sun and downward to find
+        // sunlit undersides vs shaded cloud tops (real sunset rim-lighting).
+        const stepU = -Math.sign(du || 1) * 0.0045;
+        const nLower = cloudFbm((u + stepU + 1) % 1, vPersp + 0.055);
+        const nUpper = cloudFbm(u, Math.max(0, vPersp - 0.065));
+        const rimEdge = Math.min(1, Math.max(0, (n - nLower) * 3.8 + 0.28));
+        const topShade = Math.min(1, Math.max(0, (nUpper - n) * 2.5 + 0.45));
+
+        // Base shaded cloud body: deep dusk indigo-plum away from sun, warm burgundy near sun.
+        const bodyR = 28 + sunAlign * 44;
+        const bodyG = 9 + sunAlign * 14;
+        const bodyB = 34 + (1 - sunAlign) * 20;
+
+        // Sunlit rim color: fiery amber-coral near the sun, muted rose-coral away from sun.
+        const rimPower = Math.pow(sunAlign, 1.8);
+        const litR = 175 + rimPower * 80;
+        const litG = 52 + rimPower * 112;
+        const litB = 58 + rimPower * 22;
+
+        // Thin hot gold silver-lining strictly on cloud edges facing the low sun.
+        const silver = Math.pow(Math.max(0, rimEdge - 0.52) / 0.48, 2.0) * Math.pow(sunAlign, 2.8) * (0.4 + 0.6 * v);
+        const litMix = Math.min(1, rimEdge * (0.22 + 0.62 * rimPower) * (1.0 - topShade * 0.42));
+
+        let r = bodyR + (litR - bodyR) * litMix + silver * 75;
+        let g = bodyG + (litG - bodyG) * litMix + silver * 82;
+        let b = bodyB + (litB - bodyB) * litMix + silver * 42;
+
+        // Subtle horizon atmospheric haze tinting low clouds toward warm ember.
+        const lowHaze = Math.pow(Math.max(0, (v - 0.62) / 0.38), 1.6) * 0.55;
+        r = r + (248 - r) * lowHaze;
+        g = g + (96 - g) * lowHaze;
+        b = b + (42 - b) * lowHaze;
+
+        const idx = (py * cw + px) * 4;
+        data[idx + 0] = Math.min(255, Math.max(0, Math.round(r)));
+        data[idx + 1] = Math.min(255, Math.max(0, Math.round(g)));
+        data[idx + 2] = Math.min(255, Math.max(0, Math.round(b)));
+        data[idx + 3] = Math.min(255, Math.round(Math.pow(density, 0.85) * 218));
+      }
+    }
+    cctx.putImageData(img, 0, 0);
+    ctx.drawImage(cloudCanvas, 0, h * 0.25, w, h * 0.25);
   }
 
-  // One old contrail catching the light, faded at both ends (avoids the UV wrap seam).
-  const trail = ctx.createLinearGradient(50, 74, 208, 96);
-  trail.addColorStop(0, "rgba(255,190,150,0)");
-  trail.addColorStop(0.45, "rgba(255,190,150,0.16)");
-  trail.addColorStop(0.6, "rgba(255,190,150,0.1)");
-  trail.addColorStop(1, "rgba(255,190,150,0)");
+  // Subtle wispy high cirrus streaks (+18°..+38° elevation) catching warm sunset color.
+  for (let i = 0; i < 16; i += 1) {
+    const u = skyRng();
+    const cx = u * w;
+    const cy = h * (0.29 + skyRng() * 0.11);
+    const len = 52 + skyRng() * 98;
+    const thick = 2 + skyRng() * 4.5;
+    const tilt = (skyRng() - 0.5) * 10;
+    const sunAlign = Math.cos(sunDeltaU(u) * Math.PI * 2) * 0.5 + 0.5;
+    const r = Math.round(170 + sunAlign * 85);
+    const g = Math.round(68 + sunAlign * 92);
+    const b = Math.round(92 + sunAlign * 18);
+    const alpha = 0.05 + sunAlign * 0.09;
+    for (const ox of wrapOffsets) {
+      const gx = cx + ox;
+      if (gx + len < -20 || gx - len > w + 20) continue;
+      const cg = ctx.createLinearGradient(gx - len * 0.5, cy - tilt, gx + len * 0.5, cy + tilt);
+      cg.addColorStop(0, `rgba(${r},${g},${b},0)`);
+      cg.addColorStop(0.35, `rgba(${r},${g},${b},${alpha})`);
+      cg.addColorStop(0.65, `rgba(${r},${g},${b},${alpha * 0.8})`);
+      cg.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.strokeStyle = cg;
+      ctx.lineWidth = thick;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(gx - len * 0.5, cy - tilt);
+      ctx.quadraticCurveTo(gx, cy - thick * 0.7, gx + len * 0.5, cy + tilt);
+      ctx.stroke();
+    }
+  }
+
+  // Horizon ember melt veil — guarantees clouds feather cleanly into #ff5a22 before
+  // the waterline (t = 0.505) so the ocean fog seam remains mathematically zero-step.
+  const meltTop = Math.floor(h * 0.474);
+  const meltBot = Math.ceil(h * 0.512);
+  const meltGrad = ctx.createLinearGradient(0, meltTop, 0, meltBot);
+  meltGrad.addColorStop(0.0, "rgba(255, 90, 34, 0)");
+  meltGrad.addColorStop(0.65, "rgba(255, 90, 34, 0.55)");
+  meltGrad.addColorStop(0.86, "rgba(255, 90, 34, 1)");
+  meltGrad.addColorStop(1.0, "rgba(255, 90, 34, 1)");
+  ctx.fillStyle = meltGrad;
+  ctx.fillRect(0, meltTop, w, meltBot - meltTop);
+
+  // Subtle dusk stars — upper sky + anti-sun chase-FOV stars (+15°..+40° elevation)
+  // so twilight feels deep without competing with the golden sun glare.
+  for (let i = 0; i < 92; i += 1) {
+    const u = skyRng();
+    const sunAlign = Math.cos(sunDeltaU(u) * Math.PI * 2) * 0.5 + 0.5;
+    const inChaseBand = i >= 44;
+    const cy = inChaseBand
+      ? h * (0.28 + skyRng() * 0.13) // +16°..+40° elevation (visible in chase camera)
+      : skyRng() * h * 0.28; // upper dome
+    const glareMask = inChaseBand ? Math.max(0, 1 - sunAlign * 1.15) : 1 - sunAlign * 0.4;
+    const alpha = (0.1 + skyRng() * 0.28) * glareMask;
+    if (alpha < 0.04) continue;
+    const warm = skyRng() < 0.35;
+    const sz = skyRng() < 0.2 ? 2 : 1;
+    ctx.fillStyle = warm
+      ? `rgba(255, 224, 198, ${alpha})`
+      : `rgba(218, 220, 255, ${alpha})`;
+    ctx.fillRect(u * w, cy, sz, sz);
+  }
+
+  // One high contrail catching golden dusk light, faded at both ends.
+  const trail = ctx.createLinearGradient(220, 152, 790, 196);
+  trail.addColorStop(0, "rgba(255,196,154,0)");
+  trail.addColorStop(0.42, "rgba(255,196,154,0.16)");
+  trail.addColorStop(0.62, "rgba(255,196,154,0.10)");
+  trail.addColorStop(1, "rgba(255,196,154,0)");
   ctx.strokeStyle = trail;
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 2.0;
   ctx.beginPath();
-  ctx.moveTo(50, 74);
-  ctx.lineTo(208, 96);
+  ctx.moveTo(220, 152);
+  ctx.lineTo(790, 196);
   ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -1435,12 +1644,217 @@ export function getZanzibarFloorColliderSpec(circumR) {
   };
 }
 
+/**
+ * Injects multi-directional crossing ocean swells, grazing golden-hour Fresnel sky
+ * reflections, sparkling broken sun-path specular, and subtle waterline wave-lap foam
+ * into Sundial's dielectric `waterMat`. Designed to compose cleanly BEFORE
+ * `waterDeathFx.js`'s `patchWaterMaterialForRipples` — preserves `#include <normal_fragment_maps>`,
+ * uses unique varying/uniform names, and chains any existing `onBeforeCompile` /
+ * `customProgramCacheKey`.
+ *
+ * @param {THREE.Material} mat Ocean `MeshPhysicalMaterial` (or mock in tests).
+ * @param {{
+ *   sunDir: THREE.Vector3,
+ *   detail: number,
+ *   stationRadius: number,
+ * }} options
+ * @returns {{
+ *   uOceanTime: { value: number },
+ *   uOceanSunDir: { value: THREE.Vector3 },
+ *   uOceanDetail: { value: number },
+ *   uOceanStationRadius: { value: number },
+ * }}
+ */
+export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius }) {
+  const oceanUniforms = {
+    uOceanTime: { value: 0 },
+    uOceanSunDir: { value: sunDir },
+    uOceanDetail: { value: detail },
+    uOceanStationRadius: { value: stationRadius },
+  };
+  mat.userData.sundialOceanPatched = true;
+  mat.userData.sundialOceanUniforms = oceanUniforms;
+
+  const prevOnBeforeCompile = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    if (typeof prevOnBeforeCompile === "function") prevOnBeforeCompile(shader, renderer);
+
+    shader.uniforms.uOceanTime = oceanUniforms.uOceanTime;
+    shader.uniforms.uOceanSunDir = oceanUniforms.uOceanSunDir;
+    shader.uniforms.uOceanDetail = oceanUniforms.uOceanDetail;
+    shader.uniforms.uOceanStationRadius = oceanUniforms.uOceanStationRadius;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vOceanWorldPos;",
+      )
+      .replace(
+        "#include <project_vertex>",
+        [
+          "#include <project_vertex>",
+          "\tvOceanWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;",
+        ].join("\n"),
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        [
+          "#include <common>",
+          "uniform float uOceanTime;",
+          "uniform vec3 uOceanSunDir;",
+          "uniform float uOceanDetail;",
+          "uniform float uOceanStationRadius;",
+          "varying vec3 vOceanWorldPos;",
+          "vec3 evalSundialOceanWave( vec2 p, float t, float camDist, float detail ) {",
+          "\t// Gentle domain warp bends linear wave fronts so open water never forms parallel zebra stripes.",
+          "\tvec2 pw = p + vec2( sin( p.y * 0.085 + t * 0.42 ), cos( p.x * 0.078 - t * 0.37 ) ) * 2.4;",
+          "\tvec2 slope = vec2( 0.0 );",
+          "\tfloat crest = 0.0;",
+          "\tfloat farDamp = 1.0 - smoothstep( 130.0, 420.0, camDist );",
+          "\t{",
+          "\t\tvec2 d1 = vec2( 0.8602, 0.5099 );",
+          "\t\tfloat ph1 = dot( pw, d1 ) * 0.19 + t * 1.02;",
+          "\t\tslope += d1 * ( cos( ph1 ) * 0.135 );",
+          "\t\tcrest += sin( ph1 ) * 0.42;",
+          "\t}",
+          "\t{",
+          "\t\tvec2 d2 = vec2( -0.4195, 0.9078 );",
+          "\t\tfloat ph2 = dot( pw, d2 ) * 0.31 - t * 1.24;",
+          "\t\tslope += d2 * ( cos( ph2 ) * 0.115 );",
+          "\t\tcrest += sin( ph2 ) * 0.32;",
+          "\t}",
+          "\t{",
+          "\t\t// Third oblique swell runs on every tier (incl. Low) to break 2-wave striping at grazing angles.",
+          "\t\tvec2 d3 = vec2( 0.2810, -0.9597 );",
+          "\t\tfloat ph3 = dot( pw, d3 ) * 0.54 + t * 1.56;",
+          "\t\tfloat midFade = 1.0 - smoothstep( 120.0, 340.0, camDist );",
+          "\t\tslope += d3 * ( cos( ph3 ) * 0.095 * midFade );",
+          "\t\tcrest += sin( ph3 ) * 0.22 * midFade;",
+          "\t}",
+          "\tif ( detail > 0.5 ) {",
+          "\t\tfloat midFade = 1.0 - smoothstep( 110.0, 320.0, camDist );",
+          "\t\tfloat fineFade = 1.0 - smoothstep( 36.0, 165.0, camDist );",
+          "\t\tvec2 d4 = vec2( -0.8825, -0.4703 );",
+          "\t\tfloat ph4 = dot( pw, d4 ) * 1.12 - t * 2.04;",
+          "\t\tslope += d4 * ( cos( ph4 ) * 0.082 * midFade );",
+          "\t\tvec2 d5 = vec2( 0.6247, 0.7809 );",
+          "\t\tfloat ph5 = dot( pw, d5 ) * 2.28 + t * 2.72;",
+          "\t\tslope += d5 * ( cos( ph5 ) * 0.068 * fineFade );",
+          "\t\tvec2 d6 = vec2( -0.7141, 0.7000 );",
+          "\t\tfloat ph6 = dot( pw, d6 ) * 3.18 - t * 3.12;",
+          "\t\tslope += d6 * ( cos( ph6 ) * 0.054 * fineFade );",
+          "\t}",
+          "\treturn vec3( slope * ( 0.32 + 0.68 * farDamp ), crest );",
+          "}",
+        ].join("\n"),
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        [
+          "#include <normal_fragment_maps>",
+          "vec3 sundialOceanWorldN = vec3( 0.0, 1.0, 0.0 );",
+          "float sundialOceanCrest = 0.0;",
+          "{",
+          "\tfloat oceanCamDist = length( cameraPosition - vOceanWorldPos );",
+          "\tvec3 oceanWave = evalSundialOceanWave( vOceanWorldPos.xz, uOceanTime, oceanCamDist, uOceanDetail );",
+          "\tsundialOceanWorldN = normalize( vec3( -oceanWave.x, 1.0, -oceanWave.y ) );",
+          "\tsundialOceanCrest = oceanWave.z;",
+          "\tvec3 oceanWorldTilt = vec3( -oceanWave.x, 0.0, -oceanWave.y );",
+          "\tnormal = normalize( normal + mat3( viewMatrix ) * oceanWorldTilt );",
+          "}",
+        ].join("\n"),
+      )
+      .replace(
+        "#include <lights_fragment_end>",
+        [
+          "#include <lights_fragment_end>",
+          "{",
+          "\tvec3 oceanToCam = cameraPosition - vOceanWorldPos;",
+          "\tfloat oceanDist = length( oceanToCam );",
+          "\tvec3 oceanVw = oceanToCam / max( oceanDist, 1e-4 );",
+          "\tfloat oceanNdotV = clamp( dot( sundialOceanWorldN, oceanVw ), 0.0, 1.0 );",
+          "\tfloat oceanFresnel = 0.025 + 0.975 * pow( 1.0 - oceanNdotV, 4.2 );",
+          "\tvec2 oceanSunXZ = normalize( uOceanSunDir.xz + vec2( 1e-5 ) );",
+          "\tvec3 oceanRefl = reflect( -oceanVw, sundialOceanWorldN );",
+          "\tfloat oceanSunAlign = clamp( dot( normalize( oceanRefl.xz + vec2( 1e-5 ) ), oceanSunXZ ), -1.0, 1.0 ) * 0.5 + 0.5;",
+          "\t// Grazing golden-hour sky bounce (deep plum away from sun, warm coral-amber toward sun).",
+          "\tvec3 duskSkyRefl = mix( vec3( 0.16, 0.055, 0.11 ), vec3( 0.92, 0.34, 0.13 ), pow( oceanSunAlign, 2.1 ) );",
+          "\treflectedLight.indirectSpecular += duskSkyRefl * oceanFresnel * 0.58;",
+          "\t// Rich dark-teal trough absorption when looking steeply down near the platform.",
+          "\treflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, vec3( 0.018, 0.058, 0.082 ), ( 1.0 - oceanFresnel ) * 0.42 );",
+          "\t// Broken shimmering golden sun-path specular (fogs naturally into #ff5a22 downstream).",
+          "\tvec3 oceanSunL = normalize( vec3( oceanSunXZ.x, 0.135, oceanSunXZ.y ) );",
+          "\tvec3 oceanH = normalize( oceanSunL + oceanVw );",
+          "\tfloat oceanNdotH = max( dot( sundialOceanWorldN, oceanH ), 0.0 );",
+          "\tfloat sunFade = 1.0 - smoothstep( 260.0, 445.0, oceanDist );",
+          "\tfloat broadGlint = pow( oceanNdotH, 34.0 ) * 0.34;",
+          "\tfloat sharpGlint = pow( oceanNdotH, 220.0 ) * ( 1.05 + 0.55 * uOceanDetail );",
+          "\tfloat microSpark = pow( oceanNdotH, 640.0 ) * ( 0.85 + 0.75 * max( sundialOceanCrest, 0.0 ) ) * uOceanDetail;",
+          "\tvec3 sunSpecular = vec3( 1.0, 0.56, 0.20 ) * broadGlint",
+          "\t\t+ vec3( 1.0, 0.78, 0.42 ) * sharpGlint",
+          "\t\t+ vec3( 1.0, 0.93, 0.76 ) * microSpark;",
+          "\treflectedLight.directSpecular += sunSpecular * sunFade;",
+          "\t// Subtle animated wave-lap foam lace around the platform waterline (High/Medium).",
+          "\tif ( uOceanDetail > 0.5 ) {",
+          "\t\tfloat rStation = length( vOceanWorldPos.xz );",
+          "\t\tfloat collar = smoothstep( uOceanStationRadius * 0.86, uOceanStationRadius * 1.01, rStation )",
+          "\t\t\t* ( 1.0 - smoothstep( uOceanStationRadius * 1.06, uOceanStationRadius * 1.30, rStation ) );",
+          "\t\tfloat lap = smoothstep( 0.22, 0.78, sundialOceanCrest + 0.38 * sin( rStation * 0.62 - uOceanTime * 1.35 ) );",
+          "\t\treflectedLight.indirectDiffuse += vec3( 0.42, 0.27, 0.19 ) * collar * lap * 0.55;",
+          "\t}",
+          "}",
+        ].join("\n"),
+      );
+  };
+
+  const prevKey = mat.customProgramCacheKey?.bind(mat);
+  mat.customProgramCacheKey = () => {
+    const base = typeof prevKey === "function" ? prevKey() : "";
+    return `${base}|sundialOceanV1`;
+  };
+  mat.needsUpdate = true;
+  return oceanUniforms;
+}
+
+/**
+ * Builds a low-poly V-wing gull silhouette (swept dihedral wings + slim central body)
+ * for Sundial's instanced flock — replaces the old flat 2-triangle rectangle.
+ * Forward flight direction is local `+Z`, wingspan along `±X`, dihedral lift along `+Y`.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialGullGeometry() {
+  // 8 triangles total: 2-segment cambered swept wings (inner + outer tip) on each side
+  // plus a slim dart fuselage. Zero allocations at runtime (shared by one InstancedMesh).
+  const positions = new Float32Array([
+    // Left inner wing (root → mid-bend, lifted +Y dihedral)
+    0.0, 0.04, 0.24, -0.58, 0.22, 0.04, -0.46, 0.18, -0.22,
+    0.0, 0.04, 0.24, -0.46, 0.18, -0.22, 0.0, 0.02, -0.26,
+    // Left outer wing tip (tapered backward sweep, slight droop for natural gull arch)
+    -0.58, 0.22, 0.04, -1.08, 0.10, -0.24, -0.46, 0.18, -0.22,
+    // Right inner wing
+    0.0, 0.04, 0.24, 0.46, 0.18, -0.22, 0.58, 0.22, 0.04,
+    0.0, 0.04, 0.24, 0.0, 0.02, -0.26, 0.46, 0.18, -0.22,
+    // Right outer wing tip
+    0.58, 0.22, 0.04, 0.46, 0.18, -0.22, 1.08, 0.10, -0.24,
+    // Slim fuselage / tail dart
+    0.0, 0.05, 0.44, -0.10, 0.02, -0.34, 0.10, 0.02, -0.34,
+  ]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 // ===== Sub-builders =====
 
 /**
- * Ocean (with drifting ripple normals), sun-path glint strips, sun disc + halo, sky dome,
- * island silhouettes with settlement lights, distant wind turbines, gulls, and the foam
- * ring around the station's waterline.
+ * Ocean (with multi-directional crossing swells, golden-hour Fresnel reflection, and
+ * broken sun-path specular), sun disc + halo, sculpted cloud sky dome, island silhouettes
+ * with settlement lights, distant wind turbines, V-wing gulls, waterline sea-mist, and
+ * the foam ring around the station's waterline.
  *
  * @param {THREE.Scene} scene
  * @param {number} circumR Deck circumradius (sizes the foam ring).
@@ -1459,7 +1873,10 @@ function buildSeascape(scene, circumR) {
   /** @type {THREE.Texture[]} */
   const ownedTextures = [];
 
-  // Ocean plane — ripple normals drift in update().
+  // Shared live sun direction — mutated in place in update() and read by the ocean shader.
+  const sunDir = new THREE.Vector3(Math.cos(SUN_AZIMUTH), 0, Math.sin(SUN_AZIMUTH));
+
+  // Ocean plane — multi-octave crossing swell shader + subtle drifting micro-normal texture.
   const waterGeo = new THREE.PlaneGeometry(WATER_SIZE, WATER_SIZE, 1, 1);
   const waterNormalTex = buildWaterNormalTexture();
   ownedTextures.push(waterNormalTex);
@@ -1469,15 +1886,15 @@ function buildSeascape(scene, circumR) {
   // * 0.04 dielectric floor in every channel, so it reflected less than glass while metalness
   // * simultaneously killed its diffuse. ior 1.333 is water's real value (F0 ≈ 0.0203).
   const waterMat = createPhysicalMaterial({
-    color: 0x14242c,
-    // * Low builds no normal map, so at 0.22 its ocean was a smooth near-mirror with nothing
-    // * to break it up — plastic, not water. Roughness is the one knob that fixes that at
-    // * zero per-pixel cost, which is what a touch tier can afford (D-SUNDIAL-OQ6).
-    roughness: lowQ ? 0.5 : 0.22,
+    color: 0x102029,
+    // * Low keeps higher roughness so its cheaper 2-swell ocean branch stays velvet-smooth.
+    roughness: lowQ ? 0.42 : 0.2,
     metalness: 0.02,
     ior: 1.333,
     envMapIntensity: getMaterialEnvMapIntensity() * 0.58,
-    ...(waterNormalTex ? { normalMap: waterNormalTex, normalScale: new THREE.Vector2(0.75, 0.75) } : {}),
+    // * Reduced normalScale (0.75 -> 0.22): analytic crossing swells now carry the main wave
+    // * structure without 26x26 repeating tile stripes, while waterNormalTex adds fine grain.
+    ...(waterNormalTex ? { normalMap: waterNormalTex, normalScale: new THREE.Vector2(0.22, 0.22) } : {}),
   });
   waterMat.userData.envMapIntensityScale = 0.58;
   // * Own the envMap, the clampFloorEnv pattern from arena.js. Materials that merely inherit
@@ -1487,6 +1904,11 @@ function buildSeascape(scene, circumR) {
   // * assigns envMap, so a miss here fails silently forever. Safe because the caller sets
   // * scene.environment (:2705) before it calls buildSeascape (:2708).
   if (scene.environment) waterMat.envMap = scene.environment;
+  const oceanUniforms = patchSundialOceanMaterial(waterMat, {
+    sunDir,
+    detail: lowQ ? 0.0 : 1.0,
+    stationRadius: circumR,
+  });
   const water = new THREE.Mesh(waterGeo, waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.y = WATER_Y;
@@ -1494,8 +1916,8 @@ function buildSeascape(scene, circumR) {
   ownedGeometries.push(waterGeo);
   ownedMaterials.push(waterMat);
 
-  // Sky dome — gradient canvas, unlit, unfogged.
-  const skyGeo = new THREE.SphereGeometry(SKY_RADIUS, lowQ ? 20 : 32, lowQ ? 10 : 16);
+  // Sky dome — sculpted golden-hour cloud canvas, unlit, unfogged.
+  const skyGeo = new THREE.SphereGeometry(SKY_RADIUS, lowQ ? 24 : 36, lowQ ? 12 : 18);
   const skyTex = buildSkyTexture();
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
   const sky = new THREE.Mesh(skyGeo, skyMat);
@@ -1505,7 +1927,6 @@ function buildSeascape(scene, circumR) {
   ownedTextures.push(skyTex);
 
   // Sun disc + halo, low over the water along SUN_AZIMUTH.
-  const sunDir = new THREE.Vector3(Math.cos(SUN_AZIMUTH), 0, Math.sin(SUN_AZIMUTH));
   const sunPos = sunDir.clone().multiplyScalar(SUN_DISTANCE);
   sunPos.y = SUN_HEIGHT;
 
@@ -1603,7 +2024,7 @@ function buildSeascape(scene, circumR) {
      * * of their authored value ever since, and raising the constructor again would lose to
      * * the same line. Same lesson the foam pairing already carries two hundred lines down.
      */
-    const addShaft = (geo, baseOpacity, yaw, tiltX, pos) => {
+    const addShaft = (geo, baseOpacity, yaw, tiltX, pos, rollZ = 0) => {
       const shaftMat = new THREE.MeshBasicMaterial({
         color: 0xff8a40,
         map: shaftTex,
@@ -1621,20 +2042,29 @@ function buildSeascape(scene, circumR) {
       shaft.rotation.order = "YXZ";
       shaft.rotation.y = yaw;
       shaft.rotation.x = tiltX;
+      shaft.rotation.z = rollZ;
       shaft.position.copy(pos);
       group.add(shaft);
       return shaft;
     };
 
-    // Distant sky shafts over the water — the existing mood layer, High/Medium only.
+    // Distant crepuscular sky shafts fanning diagonally from the low sun (High/Medium only).
+    // Previous yaw-only offsets left all three planes vertical (one narrow beam pillar above
+    // the sun); rollZ fans them cleanly across the sunset sky while keeping deck-raking shafts
+    // below aligned to SUN_KEY_DISTANCE.
     if (!lowQ) {
-      const shaftGeo = new THREE.PlaneGeometry(18, 220, 1, 1);
+      const shaftGeo = new THREE.PlaneGeometry(26, 210, 1, 1);
       ownedGeometries.push(shaftGeo);
-      for (let i = 0; i < 3; i += 1) {
-        const pos = sunDir.clone().multiplyScalar(160);
-        pos.y = WATER_Y + 28 + i * 4;
-        // Fan slightly around the sun path.
-        addShaft(shaftGeo, 0.085 + i * 0.02, -SUN_AZIMUTH + Math.PI / 2 + (i - 1) * 0.12, -0.22, pos);
+      const sunRight = new THREE.Vector3(-sunDir.z, 0, sunDir.x);
+      const fanSpecs = [
+        { roll: -0.58, lat: -36, yOff: 26, opacity: 0.056 },
+        { roll: -0.14, lat: -8, yOff: 32, opacity: 0.044 },
+        { roll: 0.48, lat: 32, yOff: 28, opacity: 0.058 },
+      ];
+      for (const spec of fanSpecs) {
+        const pos = sunDir.clone().multiplyScalar(170).addScaledVector(sunRight, spec.lat);
+        pos.y = WATER_Y + spec.yOff;
+        addShaft(shaftGeo, spec.opacity, -SUN_AZIMUTH + Math.PI / 2, -0.14, pos, spec.roll);
       }
     }
 
@@ -1739,7 +2169,9 @@ function buildSeascape(scene, circumR) {
     glintMat = new THREE.MeshBasicMaterial({
       map: glintTex,
       transparent: true,
-      opacity: 0.38,
+      // * Softened now that patchSundialOceanMaterial drives the live broken sun-path
+      // * specular across crossing swells; this quad provides subtle far-horizon warmth.
+      opacity: 0.18,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       toneMapped: false,
@@ -2271,25 +2703,71 @@ function buildSeascape(scene, circumR) {
     group.add(new THREE.Points(shipGlowGeo, shipGlowMat));
   }
 
-  // Gulls — a handful of dark silhouettes circling the station (skipped in Low Quality).
+  // Gulls — sculpted V-wing silhouettes circling the station (skipped in Low Quality).
+  // Seeded so captures stay reproducible (zero Math.random() drift).
   let gulls = null;
   const gullStates = [];
   if (!lowQ) {
-    const gullGeo = new THREE.PlaneGeometry(1.7, 0.5);
-    const gullMat = new THREE.MeshBasicMaterial({ color: 0x1c0f16, side: THREE.DoubleSide });
+    const gullGeo = buildSundialGullGeometry();
+    const gullMat = new THREE.MeshBasicMaterial({ color: 0x241119, side: THREE.DoubleSide });
     ownedGeometries.push(gullGeo);
     ownedMaterials.push(gullMat);
-    gulls = new THREE.InstancedMesh(gullGeo, gullMat, 5);
-    for (let i = 0; i < 5; i += 1) {
+    const GULL_COUNT = 7;
+    const gullRng = makeCityRng(0x6011b1ad);
+    gulls = new THREE.InstancedMesh(gullGeo, gullMat, GULL_COUNT);
+    for (let i = 0; i < GULL_COUNT; i += 1) {
       gullStates.push({
-        radius: 52 + Math.random() * 34,
-        height: 13 + Math.random() * 9,
-        speed: (0.00009 + Math.random() * 0.00005) * (Math.random() < 0.5 ? 1 : -1),
-        phase: Math.random() * Math.PI * 2,
-        flapPhase: Math.random() * Math.PI * 2,
+        radius: 48 + gullRng() * 40,
+        height: 11 + gullRng() * 11,
+        speed: (0.000085 + gullRng() * 0.000055) * (i % 2 === 0 ? 1 : -1),
+        phase: (i / GULL_COUNT) * Math.PI * 2 + gullRng() * 0.45,
+        flapPhase: gullRng() * Math.PI * 2,
+        scale: 0.85 + gullRng() * 0.45,
       });
     }
     group.add(gulls);
+  }
+
+  // Waterline golden sea-mist wisps — soft sunlit spray rising around the platform skirt
+  // (High/Medium only, 1 instanced draw call). Grounds the octagon in the moving ocean.
+  let seaMist = null;
+  let seaMistMat = null;
+  const seaMistStates = [];
+  if (!lowQ) {
+    const mistTex = buildSoftDiscTexture([
+      [0.0, "rgba(255,255,255,0.85)"],
+      [0.42, "rgba(255,255,255,0.34)"],
+      [0.78, "rgba(255,255,255,0.08)"],
+      [1.0, "rgba(255,255,255,0)"],
+    ]);
+    ownedTextures.push(mistTex);
+    const mistGeo = new THREE.PlaneGeometry(15, 5.2, 1, 1);
+    ownedGeometries.push(mistGeo);
+    seaMistMat = new THREE.MeshBasicMaterial({
+      color: 0xff9454,
+      map: mistTex,
+      transparent: true,
+      opacity: 0.095,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    ownedMaterials.push(seaMistMat);
+    const MIST_COUNT = 16;
+    const mistRng = makeCityRng(0x5ea91571);
+    seaMist = new THREE.InstancedMesh(mistGeo, seaMistMat, MIST_COUNT);
+    for (let i = 0; i < MIST_COUNT; i += 1) {
+      seaMistStates.push({
+        baseAngle: (i / MIST_COUNT) * Math.PI * 2 + (mistRng() - 0.5) * 0.16,
+        radius: circumR * (1.04 + mistRng() * 0.24),
+        baseY: WATER_Y + 1.4 + mistRng() * 1.4,
+        driftSpeed: 0.000018 + mistRng() * 0.000012,
+        bobPhase: mistRng() * Math.PI * 2,
+        scaleX: 0.8 + mistRng() * 0.65,
+        scaleY: 0.75 + mistRng() * 0.5,
+      });
+    }
+    group.add(seaMist);
   }
 
   // Foam wake at the station waterline — warm cream (not cool blue) so it melts into sunset.
@@ -2324,10 +2802,11 @@ function buildSeascape(scene, circumR) {
 
   // Per-frame seascape animation — sun drift (mutates sunDir/sun/halo in place, zero
   // allocations; initZanzibarPlatform reads sunDir afterward to keep sunLight coherent),
-  // glint scroll, ripple-normal drift, rotor spin, gull orbits, foam breathing.
+  // ocean wave phase, glint pulse, ripple-normal drift, rotor spin, gull orbits, mist & foam.
   function update(timeMs) {
     const azimuth = SUN_AZIMUTH + Math.sin(timeMs * SUN_DRIFT_SPEED) * SUN_DRIFT_AMPLITUDE_RAD;
     sunDir.set(Math.cos(azimuth), 0, Math.sin(azimuth));
+    oceanUniforms.uOceanTime.value = timeMs * 0.001;
     sun.position.set(sunDir.x * SUN_DISTANCE, SUN_HEIGHT, sunDir.z * SUN_DISTANCE);
     sun.lookAt(0, SUN_HEIGHT, 0);
     halo.position.set(sun.position.x + sunDir.x * 2, SUN_HEIGHT, sun.position.z + sunDir.z * 2);
@@ -2349,10 +2828,11 @@ function buildSeascape(scene, circumR) {
         const base = shaftMats[i].userData.baseOpacity ?? 0.04;
         shaftMats[i].opacity = base * (0.85 + 0.15 * Math.sin(timeMs * 0.0006 + i));
       }
-      if (glintMat) glintMat.opacity = 0.32 + 0.08 * Math.sin(timeMs * 0.0007);
+      if (glintMat) glintMat.opacity = 0.15 + 0.04 * Math.sin(timeMs * 0.0007);
       // * This line OVERWRITES the constructor opacity every 500 ms — raising only the
       // * constructor loses to it, which is why both move together.
       if (foamMat) foamMat.opacity = 0.26 + Math.sin(timeMs * 0.00055) * 0.08;
+      if (seaMistMat) seaMistMat.opacity = 0.085 + 0.025 * Math.sin(timeMs * 0.0005);
     }
 
     // * Per-frame, NOT in the 500 ms block above: this sine's period is 2π/0.0009 ≈ 7 s, so
@@ -2401,25 +2881,46 @@ function buildSeascape(scene, circumR) {
     if (runDecor) {
       _lastDecorStepMs = timeMs;
       if (gulls && gulls.visible !== false) {
+        _dummy.rotation.order = "YXZ";
         for (let i = 0; i < gullStates.length; i += 1) {
           const g = gullStates[i];
           const a = g.phase + timeMs * g.speed;
+          const dirSign = g.speed >= 0 ? 1 : -1;
+          const flap = Math.sin(timeMs * 0.0075 + g.flapPhase);
           _dummy.position.set(
             Math.cos(a) * g.radius,
-            g.height + Math.sin(timeMs * 0.0004 + g.phase) * 1.2,
+            g.height + Math.sin(timeMs * 0.00045 + g.phase) * 1.35 + flap * 0.12,
             Math.sin(a) * g.radius,
           );
-          _dummy.rotation.set(
-            -Math.PI / 2,
-            0,
-            -a + (g.speed > 0 ? 0 : Math.PI),
-          );
-          _dummy.rotation.y = Math.sin(timeMs * 0.009 + g.flapPhase) * 0.45;
-          _dummy.scale.set(1, 1, 1);
+          // Local +Z faces tangent flight direction; roll banks smoothly into the orbit turn.
+          const yaw = dirSign > 0 ? -a : Math.PI - a;
+          const pitch = Math.cos(timeMs * 0.00045 + g.phase) * 0.08;
+          const bank = dirSign * 0.24 + flap * 0.16;
+          _dummy.rotation.set(pitch, yaw, bank);
+          _dummy.scale.set(g.scale, g.scale * (0.85 + 0.35 * flap), g.scale);
           _dummy.updateMatrix();
           gulls.setMatrixAt(i, _dummy.matrix);
         }
+        _dummy.rotation.order = "XYZ";
         gulls.instanceMatrix.needsUpdate = true;
+      }
+      if (seaMist) {
+        for (let i = 0; i < seaMistStates.length; i += 1) {
+          const m = seaMistStates[i];
+          const a = m.baseAngle + timeMs * m.driftSpeed;
+          const bob = Math.sin(timeMs * 0.00055 + m.bobPhase);
+          _dummy.position.set(
+            Math.cos(a) * m.radius,
+            m.baseY + bob * 0.35,
+            Math.sin(a) * m.radius,
+          );
+          // Tangent-facing around the octagon skirt so mist reads as a soft atmospheric halo.
+          _dummy.rotation.set(0, -a + Math.PI / 2, 0);
+          _dummy.scale.set(m.scaleX, m.scaleY * (0.92 + 0.12 * bob), 1);
+          _dummy.updateMatrix();
+          seaMist.setMatrixAt(i, _dummy.matrix);
+        }
+        seaMist.instanceMatrix.needsUpdate = true;
       }
       if (foam) foam.rotation.z = timeMs * 0.000012;
     }

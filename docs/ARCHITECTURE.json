@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-11-30T07:54:00.539Z",
-    "commit": "ee6d6e1b"
+    "at": "2026-11-30T08:22:38.141Z",
+    "commit": "642c2909"
   },
-  "source_digest": "29a0a740",
+  "source_digest": "acef4e09",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -960,6 +960,12 @@
         "state": "done"
       },
       {
+        "id": "SUNDIAL-GFX-SEA-1",
+        "what": "Sundial ocean shader, FBM clouds, V-wing gulls & sea-mist",
+        "status": "✅ landed on `cart-clash` (not deployed); SUNDIAL-GFX-SEA-PT-1 owed",
+        "state": "done"
+      },
+      {
         "id": "BRAND-1",
         "what": "Domain cutover",
         "status": "🧊 frozen ([brand.md](./brand.md))",
@@ -967,7 +973,7 @@
       }
     ],
     "next_actions": [
-      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. QA/battery/assets/production Friends passed; human feel remains unverified. Owed: SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
+      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. QA/battery/assets/production Friends passed; human feel remains unverified. Owed: SUNDIAL-GFX-SEA-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
       {
@@ -1071,13 +1077,31 @@
       {
         "title": "Art",
         "counts": {
-          "Medium": 1
+          "Medium": 4
         },
         "rows": [
           {
             "pri": "Medium",
             "item": "NIGHT-SHIFT-DETAIL-1 — denser Night Shift city/roof set dressing",
             "notes": "**Filed 09-18 from NIGHT-SHIFT-CITY-2 PASS.** Wyatt: improvement pass is good; the skyline still needs more detail. Visual-only set dressing. Do not reopen **NIGHT-SHIFT-CITY-2**. No collider, physics, netcode, menu, or Quickplay work. Lane: Standard.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SUNDIAL-GFX-ARCH-1 — Sundial Station foreground station architecture pass",
+            "notes": "**Filed 11-30 from Sundial broad graphics split.** Visual-only upgrade to spawn booths (ribbed canopies, warm under-lights, angled struts), lattice beacon masts, beveled bollards with recessed amber LEDs, and rim outriggers/conduit junctions. Zero collider or floor changes. Lane: Standard.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SUNDIAL-GFX-CENTER-1 — Sundial Station centerpiece gnomon, emitter & hologram pass",
+            "notes": "**Filed 11-30 from Sundial broad graphics split.** Visual-only upgrade turning the flat yellow gnomon into machined steel with glowing amber bevel ribs, adding a physical octagonal projector emitter ring on the crown, and sharpening hologram arc/glyph craft (keep KO reactivity + Low fallback). Zero collider changes. Lane: Standard.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SUNDIAL-GFX-HORIZON-1 — Sundial Station offshore landmarks & skyline pass",
+            "notes": "**Filed 11-30 from Sundial broad graphics split.** Visual-only upgrade bringing Night Shift landmark craft to the horizon: sculpted sea-stack islands + harbor pier, stepped alien-city arcologies with recessed window bands, swirled ringed planet + Cassini ring shadow, ribbed orbital gate, and swept-fin ships. Lane: Standard.",
             "ship1": null
           }
         ]
@@ -1112,11 +1136,17 @@
       {
         "title": "Playtest owed",
         "counts": {
+          "Medium": 7,
           "High": 2,
-          "Medium": 6,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "SUNDIAL-GFX-SEA-PT-1 — Sundial ocean swells, golden-hour clouds, gulls, and sea-mist",
+            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-SEA-PT-1 — upgraded Sundial Station ocean, sunset clouds, V-wing gulls, and waterline mist read cleanly on High and Low.** Pushed to `cart-clash` (not yet deployed — check on `npm run dev` or after `ship it`).<br>1. Start Solo on Sundial Station (High) and pan/drive around the perimeter looking toward and away from the sun.<br>2. Knock a cart (or drive) into the ocean to verify water-death splashes and concentric ripple crests still trigger cleanly.<br>3. Reload with `?preset=low` and verify smooth FPS, sculpted cloud sky, and non-striped ocean reflections.<br>4. PASS if the ocean sparkles naturally without tile striping, sunset clouds blend seamlessly at the waterline, deck blacks stay crisp, and water splashes/ripples work cleanly.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "HUD-STANDINGS-PT-1 - timer clears the standings",
