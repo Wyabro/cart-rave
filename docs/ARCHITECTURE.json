@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-11-30T20:13:48.399Z",
-    "commit": "4b9f7077"
+    "at": "2026-11-30T21:53:17.206Z",
+    "commit": "6ffa9b44"
   },
-  "source_digest": "7bec5054",
+  "source_digest": "a0984b14",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -948,9 +948,9 @@
         "state": "done"
       },
       {
-        "id": "STORE-GFX-CEILING-1",
-        "what": "Storerooms ceiling troffers, working center fixture (2,2), 3D plenum gaps, fan & baked ceiling",
-        "status": "✅ landed on `cart-clash` (pushed, not deployed); STORE-GFX-CEILING-1-PT-1 owed",
+        "id": "STORE-GFX-CEILING/BOOTH-1",
+        "what": "Storerooms ceiling troffers/plenums/center light + grounded mezzanine spawn booths",
+        "status": "✅ landed on `cart-clash` (pushed, not deployed); STORE-GFX-CEILING/BOOTH-1-PT-1 owed",
         "state": "done"
       },
       {
@@ -961,7 +961,7 @@
       }
     ],
     "next_actions": [
-      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: STORE-GFX-CEILING-1-PT-1, SUNDIAL-GFX-HORIZON/CENTER/ARCH/SEA-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
+      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: STORE-GFX-BOOTH/CEILING-1-PT-1, SUNDIAL-GFX-HORIZON/CENTER/ARCH/SEA-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
       {
@@ -1106,11 +1106,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 11,
+          "Medium": 12,
           "High": 2,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "STORE-GFX-BOOTH-1-PT-1 — Storerooms grounded mezzanine booths, H-columns, guardrails, fabric dividers & wood pallets",
+            "notes": "**Owed: Wyatt playtest — STORE-GFX-BOOTH-1-PT-1 — upgraded Storerooms spawn booths read as grounded industrial mezzanines and leave spawn/pit clearances unchanged.** Pushed to `origin/cart-clash`, not yet deployed (`npm run dev`).<br>1. Start Solo on The Storerooms (High) and inspect your launch booth before driving off: verify bolted steel deck plate, faded diagonal caution lip stripe, multi-rail guardrails with toe-boards, woven acoustic cubicle divider, and corrugated crates on slatted wood pallets.<br>2. Drive along the arena edge and look at all four booths from the play floor: confirm twin steel H-columns, pit X-bracing, and high-clearance cantilevered knee-braces ground every deck into the pit cleanly with zero cart clipping under the overhang.<br>3. Check booth 2's missing rear post anomaly is preserved and drop off the edge into the pit to verify pit-band clearances feel identical.<br>4. Reload with `?preset=low` and verify sharp booth geometry and smooth FPS.<br>5. PASS if all 4 spawn booths read as grounded warehouse mezzanines with preserved Rule 3 blacks and unchanged spawn/floor/pit physics.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "STORE-GFX-CEILING-1-PT-1 — Storerooms troffers, working center ceiling light, recessed 3D plenum gaps, exhaust fan & baked ceiling",

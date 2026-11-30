@@ -3933,7 +3933,7 @@ function buildCeiling(scene, world, ceilingTex, diffuserTex) {
  * }}
  */
 /**
- * STORE-DECK-1 — worn mezzanine plate for spawn booth slabs (art-audit item 6).
+ * STORE-DECK-1 / STORE-GFX-BOOTH-1 — worn mezzanine steel plate for spawn booth slabs.
  * Same canvas-as-map+bump idiom as the carpet floor. The stripe is its own mesh
  * (BoxGeometry UVs would stamp it on every face).
  * @returns {THREE.CanvasTexture}
@@ -3946,59 +3946,81 @@ function buildBoothDeckTexture() {
   const ctx = canvas.getContext("2d");
   const rng = makeRng(0xdec7b007);
 
-  // Cool industrial plate base (drab — carts neon-pop against it).
-  ctx.fillStyle = "#6e6a60";
+  // Cool industrial plate base (albedo-balanced for SRGBColorSpace so carts neon-pop cleanly).
+  ctx.fillStyle = "#8a867c";
   ctx.fillRect(0, 0, size, size);
 
-  // Plate panel seams (2×2 plates).
+  // Subtle tread-plate diamond micro-pebble so grazing light catches worn warehouse steel.
+  for (let y = 6; y < size; y += 12) {
+    for (let x = 6; x < size; x += 12) {
+      const ox = (Math.floor(y / 12) % 2) * 6;
+      ctx.fillStyle = "rgba(230,224,205,0.06)";
+      ctx.fillRect((x + ox) % size, y, 3, 1.5);
+      ctx.fillStyle = "rgba(24,22,18,0.07)";
+      ctx.fillRect((x + ox + 1) % size, y + 1.5, 3, 1.5);
+    }
+  }
+
+  // Plate panel seams (2×2 bolted mezzanine plates) + corner fastener rivets.
   const half = size / 2;
-  ctx.strokeStyle = "rgba(30,28,22,0.45)";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(26,24,20,0.52)";
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(half, 0);
   ctx.lineTo(half, size);
   ctx.moveTo(0, half);
   ctx.lineTo(size, half);
   ctx.stroke();
-  ctx.strokeStyle = "rgba(220,210,180,0.06)";
+  ctx.strokeStyle = "rgba(225,218,195,0.1)";
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(half + 2, 0);
-  ctx.lineTo(half + 2, size);
-  ctx.moveTo(0, half + 2);
-  ctx.lineTo(size, half + 2);
+  ctx.moveTo(half + 2.5, 0);
+  ctx.lineTo(half + 2.5, size);
+  ctx.moveTo(0, half + 2.5);
+  ctx.lineTo(size, half + 2.5);
   ctx.stroke();
 
-  // Caster scuffs through the middle + dirt at rail bases.
-  for (let i = 0; i < 90; i += 1) {
+  ctx.fillStyle = "rgba(32,30,24,0.48)";
+  for (let p = 16; p < size; p += 32) {
+    for (const off of [-7, 7]) {
+      ctx.beginPath();
+      ctx.arc(half + off, p, 1.8, 0, Math.PI * 2);
+      ctx.arc(p, half + off, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Caster scuffs through the launch lane + grime at rail bases.
+  for (let i = 0; i < 110; i += 1) {
     const x = rng() * size;
-    const y = size * 0.28 + rng() * size * 0.44;
-    const len = 8 + rng() * 36;
-    ctx.strokeStyle = `rgba(20,18,14,${0.04 + rng() * 0.08})`;
+    const y = size * 0.24 + rng() * size * 0.52;
+    const len = 8 + rng() * 38;
+    ctx.strokeStyle = `rgba(20,18,14,${0.05 + rng() * 0.09})`;
     ctx.lineWidth = 1 + rng() * 2;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x + len * (rng() > 0.5 ? 1 : -1), y + (rng() - 0.5) * 6);
     ctx.stroke();
   }
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 48; i += 1) {
     const x = rng() * size;
-    const y = rng() < 0.5 ? rng() * 28 : size - 28 + rng() * 28;
-    ctx.fillStyle = `rgba(40,36,28,${0.05 + rng() * 0.1})`;
+    const y = rng() < 0.5 ? rng() * 30 : size - 30 + rng() * 30;
+    ctx.fillStyle = `rgba(38,34,26,${0.06 + rng() * 0.11})`;
     ctx.beginPath();
-    ctx.arc(x, y, 3 + rng() * 10, 0, Math.PI * 2);
+    ctx.arc(x, y, 3 + rng() * 11, 0, Math.PI * 2);
     ctx.fill();
   }
 
   // Soft plate sheen variation.
   const grad = ctx.createLinearGradient(0, 0, size, size);
-  grad.addColorStop(0, "rgba(255,250,230,0.04)");
+  grad.addColorStop(0, "rgba(255,250,230,0.05)");
   grad.addColorStop(0.5, "rgba(0,0,0,0)");
-  grad.addColorStop(1, "rgba(20,18,12,0.08)");
+  grad.addColorStop(1, "rgba(20,18,12,0.1)");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 4;
@@ -4007,7 +4029,8 @@ function buildBoothDeckTexture() {
 }
 
 /**
- * Faded yellow/black hazard stripe for the arena-facing lip (0.35-alpha wash).
+ * Seeded faded diagonal yellow/black hazard stripe for the arena-facing booth lip
+ * (drab 0.35-alpha industrial wash so it marks the drop edge without reading as bright neon).
  * @returns {THREE.CanvasTexture}
  */
 function buildBoothStripeTexture() {
@@ -4017,22 +4040,436 @@ function buildBoothStripeTexture() {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d");
-  const stripeW = 14;
-  for (let x = 0; x < w; x += stripeW) {
-    const yellow = Math.floor(x / stripeW) % 2 === 0;
-    ctx.fillStyle = yellow ? "rgba(196, 168, 64, 0.35)" : "rgba(18, 16, 12, 0.35)";
-    ctx.fillRect(x, 0, stripeW, h);
+  const rng = makeRng(0x57219e01);
+
+  // Diagonal 45° safety stripes repeating cleanly across 128 px (period 32 px).
+  ctx.fillStyle = "rgba(18, 16, 12, 0.38)";
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = "rgba(196, 168, 64, 0.36)";
+  for (let x = -h; x < w + h; x += 32) {
+    ctx.beginPath();
+    ctx.moveTo(x, h);
+    ctx.lineTo(x + 16, h);
+    ctx.lineTo(x + 16 + h, 0);
+    ctx.lineTo(x + h, 0);
+    ctx.closePath();
+    ctx.fill();
   }
-  // Scuff the stripe so it lands drab, not marker-bright.
-  for (let i = 0; i < 24; i += 1) {
-    ctx.fillStyle = "rgba(40,36,28,0.12)";
-    ctx.fillRect(Math.random() * w, Math.random() * h, 4 + Math.random() * 10, 2);
+
+  // Scuff + caster-wear breaks so it reads as aged facility tape.
+  for (let i = 0; i < 32; i += 1) {
+    ctx.fillStyle = `rgba(34,30,24,${0.12 + rng() * 0.14})`;
+    ctx.fillRect(rng() * w, rng() * h, 4 + rng() * 12, 1.5 + rng() * 2);
   }
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
+}
+
+/**
+ * Seeded 1990s acoustic office cubicle-divider fabric weave with anodized trim border,
+ * lower kick grime, and one small faded off-white pinned memo slip.
+ * @returns {THREE.CanvasTexture}
+ */
+export function buildCubicleDividerTexture() {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const rng = makeRng(0xc0b1c1e1);
+
+  // Drab grey-taupe office cubicle panel base.
+  ctx.fillStyle = "#989282";
+  ctx.fillRect(0, 0, size, size);
+
+  // Fine horizontal/vertical textile weave.
+  for (let y = 0; y < size; y += 3) {
+    ctx.fillStyle = `rgba(28,25,20,${0.05 + (y % 6 === 0 ? 0.04 : 0)})`;
+    ctx.fillRect(0, y, size, 1);
+  }
+  for (let x = 0; x < size; x += 3) {
+    ctx.fillStyle = `rgba(235,228,208,${0.03 + (x % 6 === 0 ? 0.03 : 0)})`;
+    ctx.fillRect(x, 0, 1, size);
+  }
+
+  // Pilling / fiber speckle.
+  for (let i = 0; i < 950; i += 1) {
+    const v = 50 + Math.floor(rng() * 90);
+    ctx.fillStyle = `rgba(${v},${v - 4},${v - 10},${0.04 + rng() * 0.06})`;
+    ctx.fillRect(rng() * size, rng() * size, 1.5, 1.5);
+  }
+
+  // Vertical fabric panel seam near center.
+  ctx.fillStyle = "rgba(38,34,26,0.28)";
+  ctx.fillRect(size * 0.5 - 1, 8, 2, size - 16);
+
+  // Lower scuff / kick grime along base.
+  const grime = ctx.createLinearGradient(0, size * 0.65, 0, size);
+  grime.addColorStop(0, "rgba(36,32,24,0)");
+  grime.addColorStop(1, "rgba(36,32,24,0.30)");
+  ctx.fillStyle = grime;
+  ctx.fillRect(0, size * 0.65, size, size * 0.35);
+
+  // One tiny faded off-white pinned memo slip (low-contrast warehouse storytelling).
+  ctx.save();
+  ctx.translate(64, 72);
+  ctx.rotate(-0.07);
+  ctx.fillStyle = "rgba(210,204,186,0.72)";
+  ctx.fillRect(-14, -18, 28, 36);
+  ctx.fillStyle = "rgba(62,58,48,0.35)";
+  for (let ly = -10; ly <= 10; ly += 6) {
+    ctx.fillRect(-10, ly, 16 + (ly % 4), 2);
+  }
+  ctx.restore();
+
+  // Dark anodized aluminum perimeter trim channel.
+  ctx.strokeStyle = "rgba(52,50,44,0.85)";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, size - 10, size - 10);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Seeded 2-band staging atlas (256×256) so cardboard crates and slatted wooden pallets
+ * share a single material & draw call:
+ * - Top half (`v ∈ [0.52, 0.98]`): corrugated cardboard with packing tape & shipping label.
+ * - Bottom half (`v ∈ [0.02, 0.48]`): weathered warehouse pine pallet slats & nail heads.
+ *
+ * @returns {THREE.CanvasTexture}
+ */
+export function buildBoothStagingAtlasTexture() {
+  const size = 256;
+  const half = size / 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const rng = makeRng(0xca27a71a);
+
+  // --- Top half (canvas y ∈ [0..127], UV v ∈ [0.5..1.0]): corrugated shipping crate ---
+  ctx.fillStyle = "#c8a670";
+  ctx.fillRect(0, 0, size, half);
+  for (let x = 0; x < size; x += 3) {
+    ctx.fillStyle = `rgba(78,54,24,${0.04 + rng() * 0.06})`;
+    ctx.fillRect(x, 0, 1, half);
+  }
+  // Box flap seam + reinforced tan packing tape cross.
+  ctx.fillStyle = "rgba(218,200,152,0.58)";
+  ctx.fillRect(0, half * 0.46, size, 12);
+  ctx.fillRect(size * 0.47, 0, 14, half);
+  // Subtle shipping label + barcode lines (upper-left corner).
+  ctx.fillStyle = "rgba(226,218,196,0.72)";
+  ctx.fillRect(22, 18, 62, 34);
+  ctx.fillStyle = "rgba(38,34,26,0.45)";
+  for (let i = 0; i < 12; i += 1) {
+    ctx.fillRect(26 + i * 4.5, 34, i % 3 === 0 ? 2.5 : 1.2, 12);
+  }
+  // Handling scuffs + crease border.
+  for (let i = 0; i < 55; i += 1) {
+    ctx.fillStyle = `rgba(48,36,20,${0.05 + rng() * 0.09})`;
+    ctx.fillRect(rng() * size, rng() * half, 4 + rng() * 14, 2 + rng() * 4);
+  }
+  ctx.strokeStyle = "rgba(44,32,16,0.28)";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, size - 4, half - 4);
+
+  // --- Bottom half (canvas y ∈ [128..255], UV v ∈ [0.0..0.5]): weathered pine pallet ---
+  ctx.fillStyle = "#9c8258";
+  ctx.fillRect(0, half, size, half);
+  for (let i = 0; i < 54; i += 1) {
+    const y = half + rng() * half;
+    ctx.strokeStyle = rng() < 0.6
+      ? `rgba(54,40,20,${0.08 + rng() * 0.12})`
+      : `rgba(210,190,145,${0.04 + rng() * 0.06})`;
+    ctx.lineWidth = 1 + rng() * 2;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size, y + (rng() - 0.5) * 4);
+    ctx.stroke();
+  }
+  // Plank grooves & nail-head dots.
+  ctx.fillStyle = "rgba(34,26,14,0.42)";
+  for (let y = half + 32; y < size; y += 32) {
+    ctx.fillRect(0, y, size, 2);
+  }
+  for (const nx of [20, size * 0.5, size - 20]) {
+    for (let ny = half + 16; ny < size; ny += 32) {
+      ctx.beginPath();
+      ctx.arc(nx, ny, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Helper: attaches uniform or void-faded RGB vertex colors to a geometry in place.
+ * @param {THREE.BufferGeometry} geo
+ * @param {[number, number, number]} rgb
+ * @param {boolean} voidFade When true, attenuates RGB toward dark pit floor by world Y.
+ */
+function paintBoothVertexColors(geo, rgb, voidFade) {
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const dark = 0.03;
+  for (let i = 0; i < pos.count; i += 1) {
+    const bright = voidFade ? getVoidFadeBrightness(pos.getY(i)) : 1.0;
+    colors[i * 3] = voidFade ? dark + (rgb[0] - dark) * bright : rgb[0];
+    colors[i * 3 + 1] = voidFade ? dark + (rgb[1] - dark) * bright : rgb[1];
+    colors[i * 3 + 2] = voidFade ? dark + (rgb[2] - dark) * bright : rgb[2];
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+}
+
+/**
+ * Helper: remaps a geometry's V coordinates into `[vMin, vMax]` (for 2-band staging atlas).
+ * @param {THREE.BufferGeometry} geo
+ * @param {number} vMin
+ * @param {number} vMax
+ */
+function remapGeometryUvV(geo, vMin, vMax) {
+  const uv = geo.attributes.uv;
+  if (!uv) return;
+  const span = vMax - vMin;
+  for (let i = 0; i < uv.count; i += 1) {
+    uv.setY(i, vMin + uv.getY(i) * span);
+  }
+  uv.needsUpdate = true;
+}
+
+/**
+ * Builds the grounded steel mezzanine support structure for one Storerooms spawn booth in
+ * booth-local space (local -Z faces the arena, local +Z overhangs the pit):
+ * - C-channel perimeter fascia trim & corner bumper gussets hugging the deck slab
+ * - Under-deck steel I-beam girders & transverse cross-joists
+ * - Twin 3-part H-columns at `z = +pd - 0.65` (world radial `40.0 m`, strictly outside the
+ *   `39.0 m` arena cliff and clear of the `43.2 m` pit-ring gondolas), dropping to `y = -18`
+ *   with smooth void-fade vertex colors
+ * - Horizontal pit tie-beams & diagonal X-bracing between the columns
+ * - High-clearance cantilevered knee-braces supporting the arena-side overhang (`y >= 2.3 m`
+ *   over the drivable floor so carts never touch or visually clip them)
+ *
+ * Exported pure for focused unit tests.
+ *
+ * @param {{ platformWidth: number, platformDepth: number, platformY: number, platformThickness: number }} B
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildStoreroomsBoothStructureGeometry(B) {
+  const parts = [];
+  const pw = B.platformWidth * 0.5;
+  const pd = B.platformDepth * 0.5;
+  const topY = B.platformY;
+  const deckBotY = topY - B.platformThickness * 0.5;
+  const structRgb = /** @type {[number, number, number]} */ ([0.58, 0.56, 0.52]);
+
+  const addBox = (sx, sy, sz, px, py, pz, rx = 0, ry = 0, rz = 0, rgb = structRgb) => {
+    const g = new THREE.BoxGeometry(sx, sy, sz);
+    if (rx) g.rotateX(rx);
+    if (ry) g.rotateY(ry);
+    if (rz) g.rotateZ(rz);
+    g.translate(px, py, pz);
+    paintBoothVertexColors(g, rgb, true);
+    parts.push(g);
+  };
+
+  // Perimeter C-channel fascia trim around the deck slab + 4 corner bumper brackets.
+  const fasciaH = B.platformThickness + 0.06;
+  const fasciaT = 0.08;
+  addBox(B.platformWidth + fasciaT * 2, fasciaH, fasciaT, 0, topY, -pd - fasciaT * 0.45);
+  addBox(B.platformWidth + fasciaT * 2, fasciaH, fasciaT, 0, topY, pd + fasciaT * 0.45);
+  addBox(fasciaT, fasciaH, B.platformDepth, -pw - fasciaT * 0.45, topY, 0);
+  addBox(fasciaT, fasciaH, B.platformDepth, pw + fasciaT * 0.45, topY, 0);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      addBox(0.24, fasciaH + 0.06, 0.24, sx * (pw + 0.02), topY, sz * (pd + 0.02), 0, 0, 0, [0.46, 0.44, 0.40]);
+    }
+  }
+
+  // Under-deck longitudinal girders & transverse cross-joists.
+  const colX = pw - 0.55;
+  const colZ = pd - 0.65; // +1.85 local → world radial 40.0 m (cleanly inside pit corridor)
+  const girderH = 0.28;
+  const girderY = deckBotY - girderH * 0.5;
+  for (const sx of [-colX, colX]) {
+    addBox(0.22, girderH, B.platformDepth - 0.35, sx, girderY, 0);
+  }
+  for (const jz of [-pd + 0.48, 0, colZ]) {
+    addBox(B.platformWidth - 0.6, 0.22, 0.18, 0, deckBotY - 0.11, jz);
+  }
+
+  // Twin rear H-columns dropping into the pit (segmented vertically for smooth void-fade).
+  const pierBottomY = -18.0;
+  const segCount = 6;
+  const segH = (deckBotY - pierBottomY) / segCount;
+  for (const sx of [-colX, colX]) {
+    for (let s = 0; s < segCount; s += 1) {
+      const sy = deckBotY - (s + 0.5) * segH;
+      // H-section web + front & rear flanges.
+      addBox(0.12, segH, 0.34, sx, sy, colZ);
+      addBox(0.36, segH, 0.07, sx, sy, colZ - 0.16);
+      addBox(0.36, segH, 0.07, sx, sy, colZ + 0.16);
+    }
+    // High-clearance cantilevered steel knee-brace supporting the arena-side deck overhang.
+    // Runs from (colZ, 0.95) up to (-1.85, deckBotY - 0.08): stays >= 2.35 m above carpet.
+    const z0 = colZ;
+    const y0 = 0.95;
+    const z1 = -pd + 0.65; // -1.85
+    const y1 = deckBotY - 0.08;
+    const dz = z1 - z0;
+    const dy = y1 - y0;
+    const braceLen = Math.hypot(dz, dy);
+    const pitch = Math.atan2(dy, -dz); // tilts forward (-Z) and upward (+Y)
+    addBox(0.16, 0.18, braceLen, sx, (y0 + y1) * 0.5, (z0 + z1) * 0.5, pitch, 0, 0);
+    // Bolted gusset bracket at the column knee joint.
+    addBox(0.26, 0.44, 0.32, sx, y0 + 0.12, z0 - 0.14);
+  }
+
+  // Horizontal tie-beams + pit X-bracing between the two rear columns (strictly over the pit).
+  const colSpan = colX * 2;
+  addBox(colSpan, 0.22, 0.20, 0, 0.95, colZ);
+  addBox(colSpan, 0.22, 0.20, 0, -4.5, colZ);
+  const xSpanY = 0.95 - (-4.5);
+  const xBraceLen = Math.hypot(colSpan - 0.3, xSpanY);
+  const xAngle = Math.atan2(xSpanY, colSpan - 0.3);
+  addBox(xBraceLen, 0.12, 0.10, 0, (0.95 - 4.5) * 0.5, colZ, 0, 0, xAngle);
+  addBox(xBraceLen, 0.12, 0.10, 0, (0.95 - 4.5) * 0.5, colZ, 0, 0, -xAngle);
+
+  const merged = BufferGeometryUtils.mergeGeometries(parts, false);
+  parts.forEach((g) => g.dispose());
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/**
+ * Builds the multi-part industrial safety guardrails, toe-board kickplates, bolted stanchion
+ * base flanges, and cubicle divider trim frame for one Storerooms spawn booth in local space.
+ * Respects `skipRail` (booth 2 missing rear post anomaly). Exported for unit tests.
+ *
+ * @param {{ platformWidth: number, platformDepth: number, platformY: number, platformThickness: number, railHeight: number, railThickness: number }} B
+ * @param {{ skipRail?: boolean, dividerH?: number }} [opts]
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildStoreroomsBoothRailingGeometry(B, opts = {}) {
+  const skipRail = opts.skipRail === true;
+  const dividerH = opts.dividerH ?? 1.15;
+  const parts = [];
+  const pw = B.platformWidth * 0.5;
+  const pd = B.platformDepth * 0.5;
+  const deckTopY = B.platformY + B.platformThickness * 0.5;
+  const railRgb = /** @type {[number, number, number]} */ ([1.0, 1.0, 1.0]);
+  const trimRgb = /** @type {[number, number, number]} */ ([0.78, 0.76, 0.72]);
+
+  const addBox = (sx, sy, sz, px, py, pz, rgb = railRgb) => {
+    const g = new THREE.BoxGeometry(sx, sy, sz);
+    g.translate(px, py, pz);
+    paintBoothVertexColors(g, rgb, false);
+    parts.push(g);
+  };
+  const addCyl = (r, len, px, py, pz, rx = 0, rz = 0, rgb = railRgb) => {
+    const g = new THREE.CylinderGeometry(r, r, len, 8);
+    if (rx) g.rotateX(rx);
+    if (rz) g.rotateZ(rz);
+    g.translate(px, py, pz);
+    paintBoothVertexColors(g, rgb, false);
+    parts.push(g);
+  };
+
+  const rMain = B.railThickness * 0.5;
+  const rMid = rMain * 0.74;
+  const railLenZ = B.platformDepth - 0.36;
+  const midY = deckTopY + B.railHeight * 0.52;
+  const topRailY = deckTopY + B.railHeight;
+
+  // Industrial side guardrails: top handrail, mid-rail, toe-board kickplate, 3 stanchions + base plates.
+  for (const sx of [-pw + 0.1, pw - 0.1]) {
+    addCyl(rMain, railLenZ, sx, topRailY, 0, Math.PI / 2, 0);
+    addCyl(rMid, railLenZ, sx, midY, 0, Math.PI / 2, 0);
+    // Lower safety toe-board kickplate.
+    addBox(0.05, 0.18, railLenZ, sx, deckTopY + 0.09, 0, trimRgb);
+    for (const rz of [-pd + 0.2, 0, pd - 0.2]) {
+      if (skipRail && sx > 0 && rz > 0) continue; // preserve booth 2 missing rear post
+      addCyl(rMain, B.railHeight, sx, deckTopY + B.railHeight * 0.5, rz);
+      addBox(0.24, 0.045, 0.24, sx, deckTopY + 0.0225, rz, trimRgb);
+    }
+  }
+
+  // Rear safety guard (local +Z = away from arena): solid toe-board + mid/top rails + balusters.
+  const backZ = pd - 0.08;
+  const backW = B.platformWidth - 0.08;
+  addBox(B.platformWidth + B.railThickness, 0.34, 0.12, 0, deckTopY + 0.17, backZ, trimRgb);
+  addCyl(rMain, backW, 0, topRailY * 0.5 + (deckTopY + 0.55) * 0.5, backZ, 0, Math.PI / 2);
+  addCyl(rMid, backW, 0, deckTopY + 0.68, backZ, 0, Math.PI / 2);
+  const backTopY = topRailY * 0.5 + (deckTopY + 0.55) * 0.5;
+  const balusterH = backTopY - deckTopY;
+  for (const bx of [-pw * 0.52, 0, pw * 0.52]) {
+    addCyl(rMid, balusterH, bx, deckTopY + balusterH * 0.5, backZ);
+    addBox(0.20, 0.04, 0.20, bx, deckTopY + 0.02, backZ, trimRgb);
+  }
+
+  // Brushed-metal cap & side trim channels framing the cubicle divider.
+  const divX = -pw + 0.35;
+  const divZ = 0.15;
+  const divDepth = B.platformDepth * 0.55;
+  addBox(0.11, 0.055, divDepth + 0.04, divX, deckTopY + dividerH + 0.02, divZ, trimRgb);
+  addBox(0.11, dividerH, 0.05, divX, deckTopY + dividerH * 0.5, divZ - divDepth * 0.5, trimRgb);
+  addBox(0.11, dividerH, 0.05, divX, deckTopY + dividerH * 0.5, divZ + divDepth * 0.5, trimRgb);
+
+  const merged = BufferGeometryUtils.mergeGeometries(parts, false);
+  parts.forEach((g) => g.dispose());
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/**
+ * Builds one slatted wooden shipping pallet (`1.28 × 0.14 × 1.28 m`) mapped into the bottom
+ * weathered-pine band of `buildBoothStagingAtlasTexture()`. Exported for unit tests.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildStoreroomsBoothPalletGeometry() {
+  const parts = [];
+  const size = 1.28;
+  const runnerH = 0.095;
+  const slatH = 0.045;
+  const add = (sx, sy, sz, px, py, pz) => {
+    const g = new THREE.BoxGeometry(sx, sy, sz);
+    g.translate(px, py, pz);
+    remapGeometryUvV(g, 0.03, 0.46); // pine wood band of staging atlas
+    parts.push(g);
+  };
+  // 3 longitudinal bottom stringers.
+  for (const rx of [-0.52, 0, 0.52]) {
+    add(0.12, runnerH, size, rx, runnerH * 0.5, 0);
+  }
+  // 5 slatted top deck boards with authentic gaps.
+  for (let i = 0; i < 5; i += 1) {
+    const tz = -0.52 + i * 0.26;
+    add(size, slatH, 0.19, 0, runnerH + slatH * 0.5, tz);
+  }
+
+  const merged = BufferGeometryUtils.mergeGeometries(parts, false);
+  parts.forEach((g) => g.dispose());
+  merged.computeVertexNormals();
+  return merged;
 }
 
 function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
@@ -4046,10 +4483,11 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
   const group = new THREE.Group();
   const bodies = [];
 
-  const cardboardTex = buildPropSurfaceTexture("cardboard");
+  const stagingTex = buildBoothStagingAtlasTexture();
   const deckTex = buildBoothDeckTexture();
   const stripeTex = buildBoothStripeTexture();
-  // * STORE-DECK-1: plate map + bump on the slab (audit target); divider left plain.
+  const dividerTex = buildCubicleDividerTexture();
+  // * STORE-DECK-1: plate map + bump on the slab (audit target).
   const slabMat = new THREE.MeshStandardMaterial({
     map: deckTex,
     bumpMap: deckTex,
@@ -4066,39 +4504,42 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
     transparent: true,
     depthWrite: false,
   });
-  // * SHELF-RAIL-1: rails were the shiniest pair in the file (0.45/0.7 → polished
-  // * chrome in a room where nothing else is). Painted steel matching the booth
-  // * fixture-frame language (frameMat 0.7/0.3) — still reads as metal, no chrome.
+  // * SHELF-RAIL-1 + STORE-GFX-BOOTH-1: painted warehouse steel (0.72/0.3) with vertexColors
+  // * so guardrails above deck stay 0x6c6a62 while under-deck piers/trusses fade into the pit
+  // * in the exact same draw call.
   const railMat = createPhysicalMaterial({
-    color: 0x6c6a62, roughness: 0.72, metalness: 0.3,
+    color: 0x6c6a62, roughness: 0.72, metalness: 0.3, vertexColors: true,
   });
   const boxMat = new THREE.MeshStandardMaterial({
-    map: cardboardTex, color: 0xffffff, roughness: 0.92, metalness: 0.0,
+    map: stagingTex, color: 0xffffff, roughness: 0.92, metalness: 0.0,
   });
-  // Short cubicle divider panels (per-booth height variation).
-  // * Divider left unmapped: plate map is oriented for the slab top, not panels.
+  // Acoustic cubicle divider panels with seeded fabric-weave map + subtle bump.
   const dividerMat = new THREE.MeshStandardMaterial({
-    color: 0x8a8474, roughness: 0.9, metalness: 0.02,
+    map: dividerTex,
+    bumpMap: dividerTex,
+    bumpScale: 0.012,
+    color: 0xffffff,
+    roughness: 0.92,
+    metalness: 0.02,
   });
 
   const platGeo = new THREE.BoxGeometry(B.platformWidth, B.platformThickness, B.platformDepth);
-  // * Width extended by railThickness so the box end caps overlap the cylindrical side posts,
-  // * closing the visible corner gap where the low back rail meets the side rails.
-  const lowRailGeo = new THREE.BoxGeometry(B.platformWidth + B.railThickness, 0.55, 0.14);
-  const railGeo = new THREE.CylinderGeometry(B.railThickness / 2, B.railThickness / 2, 1, 8);
   const cardboardGeo = new THREE.BoxGeometry(1.1, 1.1, 1.1);
+  remapGeometryUvV(cardboardGeo, 0.53, 0.96); // corrugated crate band of staging atlas
+  const palletGeo = buildStoreroomsBoothPalletGeometry();
+  const structureGeo = buildStoreroomsBoothStructureGeometry(B);
   const dividerGeo = new THREE.BoxGeometry(0.08, 1, B.platformDepth * 0.55);
   // * Arena-facing lip stripe (local −Z). The stencilled A–D bay letter that used to
   // * sit on the deck top was cut 08-03 on Wyatt's playtest call (STORE-DECK-1).
   const stripeGeo = new THREE.BoxGeometry(B.platformWidth * 0.92, 0.03, 0.22);
 
   const ownedMaterials = [slabMat, stripeMat, railMat, boxMat, dividerMat];
-  const ownedTextures = [cardboardTex, deckTex, stripeTex];
+  const ownedTextures = [stagingTex, deckTex, stripeTex, dividerTex];
 
   const pw = B.platformWidth / 2;
   const pd = B.platformDepth / 2;
 
-  // * Booths never move — bake parts into merged static meshes (one per material).
+  // * Booths never move — bake parts into merged static meshes (still 5 draw calls total).
   /** @type {Record<"slab" | "stripe" | "rail" | "box" | "divider", THREE.BufferGeometry[]>} */
   const parts = { slab: [], stripe: [], rail: [], box: [], divider: [] };
   /** @type {THREE.BufferGeometry[]} */
@@ -4122,11 +4563,13 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
 
   // Per-booth micro variation (deterministic): crate count, divider height, missing rail.
   const boothVariants = [
-    { crates: 1, dividerH: 1.15, skipRail: false, crateYaw: 0.3 },
-    { crates: 2, dividerH: 1.45, skipRail: false, crateYaw: -0.45 },
-    { crates: 1, dividerH: 0.95, skipRail: true, crateYaw: 0.55 }, // missing one post
-    { crates: 3, dividerH: 1.3, skipRail: false, crateYaw: 0.15 },
+    { crates: 1, dividerH: 1.15, skipRail: false, crateYaw: 0.3, topParcel: false },
+    { crates: 2, dividerH: 1.45, skipRail: false, crateYaw: -0.45, topParcel: true },
+    { crates: 1, dividerH: 0.95, skipRail: true, crateYaw: 0.55, topParcel: false }, // missing one post
+    { crates: 3, dividerH: 1.3, skipRail: false, crateYaw: 0.15, topParcel: true },
   ];
+
+  const palletH = 0.14;
 
   for (let i = 0; i < 4; i += 1) {
     const angle = angles[i];
@@ -4144,7 +4587,7 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
     // Platform slab.
     pushPart("slab", platGeo, 0, topY, 0);
 
-    // Platform collider (world space, matches buildBooths exactly).
+    // Platform collider (world space, matches buildBooths exactly — 100% invariant).
     const platBody = world.createRigidBody(
       RAPIER.RigidBodyDesc.fixed().setTranslation(cx, topY, cz),
     );
@@ -4164,19 +4607,17 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
     // * STORE-DECK-1: safety stripe on arena-facing lip (local −Z).
     pushPart("stripe", stripeGeo, 0, deckTopY + 0.02, -pd + 0.12);
 
-    // Low back rail (local +Z = away from arena).
-    pushPart("rail", lowRailGeo, 0, deckTopY + 0.275, pd - 0.08);
+    // Grounded under-deck mezzanine structure (H-columns, pit X-bracing, girders, knee-braces, fascia).
+    parts.rail.push(structureGeo.clone().applyMatrix4(boothMatrix));
 
-    // Dull metal side rails — one booth skips a rear post (abandoned staging).
-    for (const sx of [-pw + 0.1, pw - 0.1]) {
-      pushPart("rail", railGeo, sx, deckTopY + B.railHeight, 0, Math.PI / 2, 0, 0, 1, B.platformDepth - 0.4, 1);
-      for (const rz of [-pd + 0.2, pd - 0.2]) {
-        if (v.skipRail && sx > 0 && rz > 0) continue;
-        pushPart("rail", railGeo, sx, deckTopY + B.railHeight / 2, rz, 0, 0, 0, 1, B.railHeight, 1);
-      }
-    }
+    // Multi-rail industrial safety guardrails, toe-boards, flanges & cubicle divider frame.
+    const railBundle = buildStoreroomsBoothRailingGeometry(B, {
+      skipRail: v.skipRail,
+      dividerH: v.dividerH,
+    });
+    parts.rail.push(railBundle.applyMatrix4(boothMatrix));
 
-    // Cubicle divider — height varies per booth.
+    // Textured cubicle divider — height varies per booth.
     pushPart(
       "divider",
       dividerGeo,
@@ -4187,15 +4628,49 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
       1, v.dividerH, 1,
     );
 
-    // Worn cardboard crates — count/placement varies.
+    // Slatted wooden shipping pallet under primary right-rear crate cluster.
+    pushPart("box", palletGeo, pw - 1.0, deckTopY, pd - 1.0, 0, v.crateYaw * 0.45, 0);
+
+    // Worn cardboard crates — count/placement varies, clear of center cart spawn.
     const crateLayouts = [
-      [pw - 1.0, pd - 1.0, v.crateYaw, 1],
-      [pw - 2.15, pd - 0.85, v.crateYaw + 0.7, 0.92],
-      [-pw + 1.1, pd - 1.15, -v.crateYaw, 0.85],
+      [pw - 1.0, pd - 1.0, v.crateYaw, 1, palletH],
+      [pw - 2.15, pd - 0.85, v.crateYaw + 0.7, 0.92, 0],
+      [-pw + 1.1, pd - 1.15, -v.crateYaw, 0.85, palletH],
     ];
+    if (v.crates >= 3) {
+      pushPart("box", palletGeo, -pw + 1.1, deckTopY, pd - 1.15, 0, -v.crateYaw * 0.4, 0);
+    }
     for (let c = 0; c < v.crates; c += 1) {
-      const [bx, bz, byaw, scale] = crateLayouts[c];
-      pushPart("box", cardboardGeo, bx, deckTopY + 0.55 * scale, bz, 0, byaw, 0, scale, scale, scale);
+      const [bx, bz, byaw, scale, baseLift] = crateLayouts[c];
+      pushPart(
+        "box",
+        cardboardGeo,
+        bx,
+        deckTopY + baseLift + 0.55 * scale,
+        bz,
+        0,
+        byaw,
+        0,
+        scale,
+        scale,
+        scale,
+      );
+    }
+    if (v.topParcel) {
+      // Smaller top parcel stacked askew on the primary pallet crate.
+      pushPart(
+        "box",
+        cardboardGeo,
+        pw - 0.96,
+        deckTopY + palletH + 1.1 + 0.34,
+        pd - 0.98,
+        0,
+        v.crateYaw - 0.42,
+        0,
+        0.62,
+        0.62,
+        0.62,
+      );
     }
 
     shadowPlacements.push({
@@ -4220,9 +4695,9 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
   mergeAdd(parts.box, boxMat);
   mergeAdd(parts.divider, dividerMat);
   platGeo.dispose();
-  lowRailGeo.dispose();
-  railGeo.dispose();
   cardboardGeo.dispose();
+  palletGeo.dispose();
+  structureGeo.dispose();
   dividerGeo.dispose();
   stripeGeo.dispose();
 
