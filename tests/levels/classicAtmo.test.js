@@ -161,7 +161,7 @@ describe("Cart Rave atmosphere, overhead spotlights, sky, and lasers (RAVE-GFX-A
         expect(mat.blending).toBe(THREE.AdditiveBlending);
         expect(mat.depthWrite).toBe(false);
         expect(mat.toneMapped).toBe(false);
-        expect(mat.fragmentShader).toContain("pow(ndv, 2.15)");
+        expect(mat.fragmentShader).toContain("pow(ndv, 1.85)");
       }
       if (obj.name === "classicOverheadSpotFixtures" && obj instanceof THREE.InstancedMesh) {
         hasFixtures = true;

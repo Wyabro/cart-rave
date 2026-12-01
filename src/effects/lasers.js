@@ -110,19 +110,19 @@ function createLaserBeamMaterial(color, opacity, phase) {
         float core = pow(ndv, 6.0);
 
         // * Smooth longitudinal fade: crisp at emitter (v=0), dissolves to 0 before far tip (v=1).
-        float lenFade = pow(smoothstep(1.0, 0.04, vUv.y), 1.3);
+        float lenFade = pow(smoothstep(1.0, 0.04, vUv.y), 0.95);
         // * Subtle traveling shimmer so beams feel alive in club haze.
         float shimmer = 0.9 + 0.1 * sin(vUv.y * 18.0 - uTime * 4.5 + uPhase);
 
         // * Emitter aperture flare hotspot right at the fixture exit (vUv.y ≈ 0).
-        float aperture = exp(-vUv.y * 58.0) * pow(ndv, 1.35) * 1.15;
+        float aperture = exp(-vUv.y * 58.0) * pow(ndv, 1.35) * 1.25;
 
         float sheathAlpha = sheath * lenFade * shimmer * uOpacity;
-        float coreAlpha = core * lenFade * uOpacity * 0.9 * uCoreBoost;
+        float coreAlpha = core * lenFade * uOpacity * 0.95 * uCoreBoost;
         float flareAlpha = aperture * uOpacity;
 
         // * AdditiveBlending multiplies RGB by alpha once — blend hue cleanly toward white core.
-        float alpha = clamp(sheathAlpha * 0.72 + coreAlpha * 0.55 + flareAlpha * 0.55, 0.0, 1.0);
+        float alpha = clamp(sheathAlpha * 0.92 + coreAlpha * 0.62 + flareAlpha * 0.6, 0.0, 1.0);
         float whiteMix = clamp((coreAlpha * 0.85 + flareAlpha * 0.6) / max(0.001, alpha), 0.0, 0.88);
         vec3 col = mix(uColor, vec3(1.0), whiteMix);
         gl_FragColor = vec4(col, alpha);

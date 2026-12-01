@@ -484,12 +484,12 @@ function createNeonVoidSky(ctx) {
           float spark = pow(max(0.0, n2 - 0.78) / 0.22, 2.0);
           neon = mix(neon, uYellow, spark * 0.35);
 
-          col += neon * dens * (0.115 + 0.04 * (1.0 - fi / float(MAX_STEPS)));
+          col += neon * dens * (0.155 + 0.05 * (1.0 - fi / float(MAX_STEPS)));
         }
 
         // * Soft horizon melt into fog/clear color so lower bowl seams invisibly.
         float horizon = smoothstep(0.18, -0.5, d.y);
-        col = mix(col, uVoid, horizon * 0.92);
+        col = mix(col, uVoid, horizon * 0.82);
 
         col = col / (vec3(1.0) + col * 0.55);
         col = max(col, uVoid * 0.15);
@@ -1042,9 +1042,9 @@ function createSpotlightPoolTexture(ctx) {
     const cx = size / 2;
     const cy = size / 2;
     const base = c.createRadialGradient(cx, cy, 0, cx, cy, cx);
-    base.addColorStop(0, "rgba(255,255,255,0.68)");
-    base.addColorStop(0.28, "rgba(255,255,255,0.32)");
-    base.addColorStop(0.62, "rgba(255,255,255,0.08)");
+    base.addColorStop(0, "rgba(255,255,255,0.82)");
+    base.addColorStop(0.28, "rgba(255,255,255,0.42)");
+    base.addColorStop(0.62, "rgba(255,255,255,0.12)");
     base.addColorStop(1, "rgba(255,255,255,0)");
     c.fillStyle = base;
     c.fillRect(0, 0, size, size);
@@ -1056,7 +1056,7 @@ function createSpotlightPoolTexture(ctx) {
       const px = cx + Math.cos(a) * 20;
       const py = cy + Math.sin(a) * 20;
       const petal = c.createRadialGradient(px, py, 0, px, py, 16);
-      petal.addColorStop(0, "rgba(255,255,255,0.16)");
+      petal.addColorStop(0, "rgba(255,255,255,0.22)");
       petal.addColorStop(1, "rgba(255,255,255,0)");
       c.fillStyle = petal;
       c.fillRect(0, 0, size, size);
@@ -1119,23 +1119,24 @@ function createVolumetricBeamMaterial(baseColor, baseOpacity) {
       void main() {
         // * Fresnel core falloff: brightest along beam centerline, strictly 0 at silhouette rim.
         float ndv = clamp(abs(dot(normalize(vViewNormal), normalize(vViewDir))), 0.0, 1.0);
-        float edge = pow(ndv, 2.15);
+        float edge = pow(ndv, 1.85);
 
         // * Smooth longitudinal envelope: UV.y = 0 (floor foot) .. 1 (lamp aperture).
-        float footFade = smoothstep(0.0, 0.24, vUv.y);
+        // * Reaches cleanly down to the dancefloor without flooding wide-shot foregrounds.
+        float footFade = smoothstep(0.0, 0.15, vUv.y);
         float topFade = smoothstep(1.0, 0.9, vUv.y);
-        float distFalloff = 0.44 + 0.56 * vUv.y;
+        float distFalloff = 0.56 + 0.44 * vUv.y;
 
         // * Soft drifting club-haze wisps scrolling through the light cone.
         float w1 = sin(vWorldPos.y * 0.24 - uTime * 0.42 + uPhase + sin(vWorldPos.x * 0.14 + uTime * 0.2));
         float w2 = cos(vWorldPos.z * 0.19 + vWorldPos.y * 0.16 + uTime * 0.31 - uPhase);
-        float haze = 0.78 + 0.22 * (0.55 * w1 + 0.45 * w2);
+        float haze = 0.82 + 0.18 * (0.55 * w1 + 0.45 * w2);
 
         // * Subtle hot centerline highlight near the lamp aperture.
         // * AdditiveBlending uses SRC_ALPHA * RGB — do NOT premultiply col by alpha.
-        float coreBoost = pow(ndv, 4.5) * smoothstep(0.28, 0.95, vUv.y) * 0.42;
-        float alpha = clamp((edge * haze + coreBoost * 0.45) * footFade * topFade * distFalloff * uOpacity, 0.0, 1.0);
-        vec3 col = mix(uColor, vec3(1.0), coreBoost * 0.48);
+        float coreBoost = pow(ndv, 4.2) * smoothstep(0.2, 0.95, vUv.y) * 0.48;
+        float alpha = clamp((edge * haze + coreBoost * 0.5) * footFade * topFade * distFalloff * uOpacity, 0.0, 1.0);
+        vec3 col = mix(uColor, vec3(1.0), coreBoost * 0.45);
 
         gl_FragColor = vec4(col, alpha);
       }
@@ -1236,10 +1237,11 @@ function createSpotlightSystem(yRefs, ctx, hullTex) {
   const spotlightEntries = [];
   const spotlightPositionRadius = CONFIG.record.radius * 0.74;
   const spotlightHeight = 25.5;
-  const spotlightIntensity = 22;
+  // * Compensate diagonal throw distance + wider penumbra so vinyl grooves catch rich colored sheen.
+  const spotlightIntensity = 36;
   const spotlightDriftAmplitudeRad = (16 * Math.PI) / 180;
-  // * Tuned for single-multiply AdditiveBlending: silky visible shafts without washing blacks.
-  const BEAM_BASE_OPACITY = 0.145;
+  // * Tuned for single-multiply AdditiveBlending: silky luminous shafts matching baseline energy.
+  const BEAM_BASE_OPACITY = 0.19;
 
   for (let i = 0; i < spotlightConfigs.length; i += 1) {
     const cfg = spotlightConfigs[i];
@@ -1256,7 +1258,7 @@ function createSpotlightSystem(yRefs, ctx, hullTex) {
       Math.sin(baseAngleRad + 0.32) * (CONFIG.record.radius * 0.64),
     );
 
-    const light = new THREE.SpotLight(cfg.color, spotlightIntensity, 64, Math.PI / 8.5, 0.55, 1.1);
+    const light = new THREE.SpotLight(cfg.color, spotlightIntensity, 68, Math.PI / 8.0, 0.45, 1.05);
     light.position.copy(position);
     light.target.position.copy(target);
     ctx.addToScene(light);
@@ -1277,13 +1279,13 @@ function createSpotlightSystem(yRefs, ctx, hullTex) {
       map: spotlightPoolTexture,
       color: baseColor.clone(),
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.36,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
       toneMapped: false,
     });
-    glowMat.userData.baseOpacity = 0.28;
+    glowMat.userData.baseOpacity = 0.36;
     const glowMesh = new THREE.Mesh(sharedGlowGeo, glowMat);
     glowMesh.rotation.x = -Math.PI / 2;
     glowMesh.position.set(target.x, recordSurfaceGlowY, target.z);
@@ -1373,14 +1375,14 @@ function createSpotlightSystem(yRefs, ctx, hullTex) {
           entry.beamMat.uniforms.uOpacity.value =
             (entry.beamMat.userData.baseOpacity ?? BEAM_BASE_OPACITY) * (1 + koT * 0.65);
           entry.glowMat.color.copy(_spotReactiveColor);
-          entry.glowMat.opacity = (entry.glowMat.userData.baseOpacity ?? 0.28) * (1 + koT * 0.6);
+          entry.glowMat.opacity = (entry.glowMat.userData.baseOpacity ?? 0.36) * (1 + koT * 0.6);
         } else {
           entry.light.color.copy(entry.baseColor);
           entry.beamMat.uniforms.uColor.value.copy(entry.baseColor);
           entry.beamMat.uniforms.uOpacity.value =
             entry.beamMat.userData.baseOpacity ?? BEAM_BASE_OPACITY;
           entry.glowMat.color.copy(entry.baseColor);
-          entry.glowMat.opacity = entry.glowMat.userData.baseOpacity ?? 0.28;
+          entry.glowMat.opacity = entry.glowMat.userData.baseOpacity ?? 0.36;
         }
       }
       fixtureMesh.instanceMatrix.needsUpdate = true;
@@ -1443,8 +1445,8 @@ function createMoatClubHaze(pitInnerRadius, ctx) {
         float puff = smoothstep(0.22, 0.92, w1 * 0.6 + w2 * 0.4);
 
         vec3 tint = mix(uViolet, mix(uPink, uCyan, 0.5 + 0.5 * sin(ang * 2.0 + uTime * 0.14)), 0.45);
-        // * AdditiveBlending multiplies RGB by alpha once — unpremultiplied tint at low alpha.
-        float alpha = vEnv * puff * 0.045;
+        // * AdditiveBlending multiplies RGB by alpha once — subtle glowing rim haze.
+        float alpha = vEnv * puff * 0.072;
         gl_FragColor = vec4(tint, alpha);
       }
     `,
