@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-01T01:14:01.398Z",
-    "commit": "92864348"
+    "at": "2026-12-01T01:17:35.994Z",
+    "commit": "d26d24f7"
   },
-  "source_digest": "46b257d7",
+  "source_digest": "d4df0853",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1126,7 +1126,7 @@
           {
             "pri": "Medium",
             "item": "RAVE-GFX-BOOTH-1-PT-1 — Cart Rave foreground DJ spawn booths, lattice truss, DJ console/speakers & instanced pit shaft hardware",
-            "notes": "**Owed: Wyatt playtest — RAVE-GFX-BOOTH-1-PT-1 — upgraded Cart Rave spawn booths and pit shaft hardware read sharply on High and Low with unchanged launch/pit physics.** Pushed on `cart-clash` (not yet deployed — verify via `npm run dev:local` or after ship).<br>1. Start Solo on Cart Rave (High) and inspect your launch booth before driving off: verify the bolted diamond-plate steel deck with glowing recessed booth-colored seams (no flat plastic color wash), beveled under-deck chassis/corner bumpers, diagonal X-braced corner truss towers with angled par-can beacon housings & breathing lenses, and framed acoustic equalizer scrim side panels.<br>2. Look behind spawn at the DJ gear cluster: verify the backlit mixer console (rainbow VU ladders, hot-cue pads, EQ knobs, faders), dual turntable plinths with tonearms over the 12\" vinyl records, and pebbled black tolex speaker stacks with corner guards, front-only perforated grilles, and recessed woofer/mid driver cones.<br>3. Drive off the launch booth and drop into the pit to inspect the flanged vertical I-beam ribs, merged horizontal ring beams, collared service pipes, and mid-bay stencilled `\"PIT 01\"` depth-marker plates — confirm launch clearances, booth colliders, pit wall ricochets, and floor feel are completely unchanged.<br>4. Reload with `?preset=low` and verify sharp booth geometry and smooth FPS — PASS if booths and pit hardware read as handcrafted club gear with preserved Rule 3 blacks and unchanged physics.",
+            "notes": "**Owed: Wyatt playtest — RAVE-GFX-BOOTH-1-PT-1 — upgraded Cart Rave spawn booths and pit shaft hardware read sharply on High and Low with unchanged launch/pit physics.** Pushed on `cart-clash` (not yet deployed — verify via `npm run dev:local` or after ship).<br>1. Start Solo on Cart Rave (High) and inspect your launch booth before driving off: verify the bolted diamond-plate steel deck with glowing recessed booth-colored seams (no flat plastic color wash), beveled under-deck chassis/corner bumpers, diagonal X-braced corner truss towers with angled par-can beacon housings & breathing lenses, and framed acoustic equalizer scrim side panels.<br>2. Look behind spawn at the DJ gear cluster: verify the backlit mixer console (rainbow VU ladders, hot-cue pads, EQ knobs, faders), dual turntable plinths with tonearms over the 12\" vinyl records, and pebbled black tolex speaker stacks with corner guards, front-only perforated grilles, and recessed woofer/mid driver cones.<br>3. Drive off the launch booth and drop into the pit to inspect the flanged vertical I-beam ribs, merged horizontal ring beams, collared service pipes, and mid-bay graphic-only club neon EQ light panels (zero text) — confirm launch clearances, booth colliders, pit wall ricochets, and floor feel are completely unchanged.<br>4. Reload with `?preset=low` and verify sharp booth geometry and smooth FPS — PASS if booths and pit hardware read as handcrafted club gear with preserved Rule 3 blacks and unchanged physics.",
             "ship1": null
           },
           {

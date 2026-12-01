@@ -47,6 +47,10 @@ describe("Cart Rave spawn booths & pit shaft hardware (RAVE-GFX-BOOTH-1)", () =>
     expect(boothTexSlice).toContain("function buildMixerConsoleTextures()");
     expect(boothTexSlice).toContain("function buildBoothScrimTexture()");
     expect(boothTexSlice).toContain("function buildPitDepthMarkerTexture()");
+    // * Pit shaft panels are graphic-only club neon EQ plates (no text / "PIT 01" stencil).
+    const pitPanelFn = sliceBetween("function buildPitDepthMarkerTexture()", "function buildDeckRecordTexture()");
+    expect(pitPanelFn).not.toContain("fillText");
+    expect(pitPanelFn).not.toContain("PIT 01");
     // * Speaker grille must set anisotropy = 4 (was missing in pre-card code).
     const grilleFn = sliceBetween("function buildBoothGrilleTexture()", "function buildSpeakerTolexTextures()");
     expect(grilleFn).toContain("tex.anisotropy = 4");

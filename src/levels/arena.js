@@ -846,7 +846,8 @@ function buildBoothScrimTexture() {
 }
 
 /**
- * Industrial stencilled pit depth-marker plate texture (replaces bare pink dashes).
+ * Graphic-only club neon EQ / soundwave light panel texture for the pit shaft
+ * (zero text — fits the Cart Rave audio-club aesthetic).
  * @returns {THREE.CanvasTexture}
  */
 function buildPitDepthMarkerTexture() {
@@ -857,22 +858,57 @@ function buildPitDepthMarkerTexture() {
   canvas.height = h;
   const ctx = canvas.getContext("2d");
   if (ctx) {
-    ctx.fillStyle = "#161024";
+    // * Recessed dark-steel housing & dark LED glass cavity.
+    ctx.fillStyle = "#120b20";
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = "#ff2bd6";
-    ctx.lineWidth = 6;
+    ctx.fillStyle = "#080412";
+    ctx.fillRect(10, 10, w - 20, h - 20);
+
+    // * Dual-tone thin perimeter frame (magenta outer, subtle cyan inner ticks).
+    ctx.strokeStyle = "rgba(255, 43, 214, 0.85)";
+    ctx.lineWidth = 4;
     ctx.strokeRect(6, 6, w - 12, h - 12);
-    // * Hazard chevron strips top & bottom.
-    ctx.fillStyle = "rgba(255, 43, 214, 0.55)";
-    for (let x = 14; x < w - 20; x += 28) {
-      ctx.fillRect(x, 14, 14, 10);
-      ctx.fillRect(x, h - 24, 14, 10);
+    ctx.strokeStyle = "rgba(34, 230, 255, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(13, 13, w - 26, h - 26);
+
+    // * Subtle corner mounting bolts.
+    ctx.fillStyle = "#3a2e58";
+    for (const [bx, by] of [[18, 18], [w - 18, 18], [18, h - 18], [w - 18, h - 18]]) {
+      ctx.beginPath();
+      ctx.arc(bx, by, 3, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.fillStyle = "#f2e8ff";
-    ctx.font = "bold 44px system-ui, Segoe UI, monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("PIT 01", w / 2, h / 2 + 2);
+
+    // * Symmetric 11-bar segmented neon equalizer graphic (cyan -> magenta -> yellow peaks).
+    const bars = 11;
+    const levels = [3, 5, 7, 6, 8, 9, 8, 6, 7, 5, 3];
+    const barW = 12;
+    const gap = 6;
+    const totalW = bars * barW + (bars - 1) * gap;
+    const startX = (w - totalW) * 0.5;
+    const segH = 6;
+    const segGap = 3;
+    const baseY = h - 22;
+    for (let i = 0; i < bars; i += 1) {
+      const bx = startX + i * (barW + gap);
+      const count = levels[i];
+      for (let s = 0; s < count; s += 1) {
+        const sy = baseY - (s + 1) * (segH + segGap);
+        if (s >= count - 1 && count >= 7) {
+          ctx.fillStyle = "#ffe53d";
+        } else if (s >= 4) {
+          ctx.fillStyle = "#ff2bd6";
+        } else {
+          ctx.fillStyle = "#22e6ff";
+        }
+        ctx.fillRect(bx, sy, barW, segH);
+      }
+    }
+
+    // * Fine horizontal oscilloscope / stereo baseline across center.
+    ctx.fillStyle = "rgba(242, 232, 255, 0.25)";
+    ctx.fillRect(20, Math.floor(h * 0.5), w - 40, 2);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -3209,8 +3245,8 @@ export async function initArena(scene, world, config, options = {}) {
       pitWall.add(throat);
     }
 
-    // * Stencilled industrial depth-marker plates — 16 instances across upper two ring beams
-    // * in 1 InstancedMesh (replaces 5 bare floating pink dashes).
+    // * Graphic-only club neon EQ / soundwave light panels — 16 instances across upper two
+    // * ring beams in 1 InstancedMesh (zero text; replaces bare floating pink dashes).
     const markerTex = buildPitDepthMarkerTexture();
     pitDetailTextures.push(markerTex);
     const markerGeo = new THREE.PlaneGeometry(1.7, 0.85);
@@ -3218,7 +3254,7 @@ export async function initArena(scene, world, config, options = {}) {
     const markerMat = new THREE.MeshBasicMaterial({
       map: markerTex,
       transparent: true,
-      opacity: 0.68,
+      opacity: 0.78,
       depthWrite: false,
       fog: false,
     });
