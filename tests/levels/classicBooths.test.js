@@ -1,0 +1,110 @@
+// classicBooths.test.js — RAVE-GFX-BOOTH-1 unit checks for Cart Rave spawn booths,
+// diagonal lattice truss, par-can beacons, DJ console/turntable/speaker hardware,
+// and instanced textured pit shaft ribs/ring-beams/pipes/markers.
+
+import { readFileSync } from "node:fs";
+import * as THREE from "three";
+import { describe, it, expect } from "vitest";
+import { CLASSIC_RECORD_RING_SEGMENTS, getClassicRecordColliderSpec } from "../../src/levels/arena.js";
+import { CONFIG } from "../../src/config.js";
+
+const arenaSrc = readFileSync(new URL("../../src/levels/arena.js", import.meta.url), "utf8");
+
+/** Extract source slice between two unique anchors. */
+function sliceBetween(startAnchor, endAnchor) {
+  const a = arenaSrc.indexOf(startAnchor);
+  const b = arenaSrc.indexOf(endAnchor, a);
+  expect(a, `missing anchor: ${startAnchor}`).toBeGreaterThan(-1);
+  expect(b, `missing anchor: ${endAnchor}`).toBeGreaterThan(a);
+  return arenaSrc.slice(a, b);
+}
+
+describe("Cart Rave spawn booths & pit shaft hardware (RAVE-GFX-BOOTH-1)", () => {
+  it("uses deterministic seeded PRNG in all booth builders (zero Math.random)", () => {
+    const boothTextureSlice = sliceBetween(
+      "function buildBoothMetalTextures()",
+      "function buildDeckRecordTexture()",
+    );
+    const buildBoothsSlice = sliceBetween(
+      "function buildBooths(",
+      "export const CLASSIC_RECORD_RING_SEGMENTS",
+    );
+
+    expect(arenaSrc).toContain("function makeArenaRng(");
+    expect(boothTextureSlice).not.toContain("Math.random()");
+    expect(buildBoothsSlice).not.toContain("Math.random()");
+    expect(boothTextureSlice).toContain("makeArenaRng(");
+    expect(buildBoothsSlice).toContain("makeArenaRng(");
+  });
+
+  it("authors full PBR maps (map, normalMap, roughnessMap, emissiveMap) for booth steel & mixer", () => {
+    const boothTexSlice = sliceBetween(
+      "function buildBoothMetalTextures()",
+      "function buildDeckRecordTexture()",
+    );
+    expect(boothTexSlice).toContain("return { map, normalMap, roughnessMap, emissiveMap };");
+    expect(boothTexSlice).toContain("function buildSpeakerTolexTextures()");
+    expect(boothTexSlice).toContain("function buildMixerConsoleTextures()");
+    expect(boothTexSlice).toContain("function buildBoothScrimTexture()");
+    expect(boothTexSlice).toContain("function buildPitDepthMarkerTexture()");
+    // * Speaker grille must set anisotropy = 4 (was missing in pre-card code).
+    const grilleFn = sliceBetween("function buildBoothGrilleTexture()", "function buildSpeakerTolexTextures()");
+    expect(grilleFn).toContain("tex.anisotropy = 4");
+
+    const booths = sliceBetween("function buildBooths(", "export const CLASSIC_RECORD_RING_SEGMENTS");
+    expect(booths).toContain("emissiveMap: boothMetal.emissiveMap");
+    expect(booths).toContain("emissiveMap: mixerTex.emissiveMap");
+    expect(booths).toContain("function boothEmissiveIntensity(hex, baseIntensity, refLuma = 0.42)");
+  });
+
+  it("adds diagonal lattice truss webbing, sculpted par-can beacons, tonearms, and recessed drivers", () => {
+    const helpers = sliceBetween("function buildTrussParCanGeometry()", "function buildBooths(");
+    expect(helpers).toContain("function buildTrussParCanGeometry()");
+    expect(helpers).toContain("function buildSpeakerDriverGeometry(");
+    expect(helpers).toContain("function buildTonearmGeometry()");
+
+    const booths = sliceBetween("function buildBooths(", "export const CLASSIC_RECORD_RING_SEGMENTS");
+    expect(booths).toContain("function setTrussDiagonalInstance(");
+    expect(booths).toContain('trussLegMesh.name = "classicBoothTrussLegs"');
+    expect(booths).toContain('trussBraceMesh.name = "classicBoothTrussBraces"');
+    expect(booths).toContain("const totalBraces = totalTrusses * (TRUSS_BRACE_LEVELS * 4 + TRUSS_BAYS * 4);");
+    expect(booths).toContain("boothNeonMeshes.push(lens);");
+    // * Raw rotated diamond PlaneGeometry is retired in favor of framed acoustic scrims.
+    expect(booths).not.toContain("diamondGeo");
+  });
+
+  it("instances pit ribs, pipes/collars, depth plates, and merges ring beams (42 draws -> 4)", () => {
+    const pit = sliceBetween("const ribMat = createPhysicalMaterial", "const pitUplight = new THREE.PointLight");
+    expect(pit).toContain("normalMap: pitSurfaceTex.normalMap");
+    expect(pit).toContain("roughnessMap: pitSurfaceTex.roughnessMap");
+    expect(pit).toContain('pitRibMesh.name = "classicPitRibs"');
+    expect(pit).toContain('pitRingBeamMesh.name = "classicPitRingBeams"');
+    expect(pit).toContain('pitPipeMesh.name = "classicPitServicePipes"');
+    expect(pit).toContain('pitMarkerMesh.name = "classicPitDepthMarkers"');
+    // * Old bare tick dashes and per-loop stubGeo allocation must be gone.
+    expect(pit).not.toContain("const stubGeo = new THREE.CylinderGeometry");
+    expect(pit).not.toContain("const tickGeo = new THREE.BoxGeometry(0.8, 0.12, 0.08)");
+    // * Identity pit glow ladder & haze discs stay intact.
+    expect(pit).toContain("const glowRingDefs = [");
+    expect(pit).toContain("const hazeDefs = [");
+  });
+
+  it("keeps floor collider spec and booth cuboid colliders completely invariant", () => {
+    const spec = getClassicRecordColliderSpec(CONFIG.record);
+    expect(spec.segments).toBe(CLASSIC_RECORD_RING_SEGMENTS);
+    expect(spec.centerY + spec.halfHeight).toBeCloseTo(0, 9);
+
+    const booths = sliceBetween("function buildBooths(", "export const CLASSIC_RECORD_RING_SEGMENTS");
+    expect(booths).toContain(
+      "RAPIER.ColliderDesc.cuboid(B.platformWidth / 2, B.platformThickness / 2, B.platformDepth / 2)",
+    );
+    expect(booths).toContain(".setFriction(B.friction)");
+    expect(booths).toContain(".setRestitution(B.restitution)");
+    // * Under-chassis belly sits strictly below platform top (never intrudes on driveable deck).
+    expect(booths).toContain("belly.position.set(0, topY - B.platformThickness * 0.5 - 0.18, 0)");
+    // * Verify finite math sanity on a sample Three Vector3 transform used by diagonal truss placement.
+    const dir = new THREE.Vector3(0.45, 2.0, 0).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    expect(Number.isFinite(q.x) && Number.isFinite(q.y) && Number.isFinite(q.z) && Number.isFinite(q.w)).toBe(true);
+  });
+});

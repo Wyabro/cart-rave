@@ -1,8 +1,8 @@
 # Cart Clash — Agent Briefing
 
 > **GENERATED — do not hand-edit.** Regenerate: `npm run briefing` (the pre-commit hook does this on every commit; `npm run qa` only *checks* freshness, read-only).
-> Generated 2026-12-01 at commit `129291ea` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
-> Source digest: `274c8ef2`
+> Generated 2026-12-01 at commit `4e9db157` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
+> Source digest: `a825c23d`
 
 **Read order (every tool, cold start):** this file → [AGENTS.md](../AGENTS.md) (canonical rules + how work is executed) → [docs/STATUS.md](./STATUS.md) top sections → `npm run dashboard` for observed evidence (git/gates/captures) when you can run npm → deeper docs only as needed.
 
@@ -18,14 +18,14 @@ Playtesting and stabilization — External playtest is gated on BACKLOG Block 1.
 
 ## ACTIVE CARD
 
-NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: RAVE-GFX-ATMO-1-PT-1, STORE-GFX-*-PT-1, SUNDIAL-GFX-*-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)
+NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: RAVE-GFX-BOOTH/ATMO-1-PT-1, STORE-GFX-*-PT-1, SUNDIAL-GFX-*-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)
 
 Assess and state the lane before editing. This heading names the card; it is **not** a lane assessment or permission to edit.
 
 Self-directed queue (one at a time, within the declared phase):
 - **NET-LAG-1** Friends/QP lag + rubber-band (F8 both machines) — Shipped `22608488`, Worker `02874c29`; QA green, battery 8/8, production Friends 14/14. Human NET-LAG-PT-2…
 - **CLIENT-ID-AUTH-1** clientId claim hijack guard (session-token proof of ownership) — shipped `e5ca329b` Worker `c789f236`; Wyatt PASS CID-AUTH-PT-1 08-22
-- **RAVE-GFX-ATMO-1** Cart Rave Card 1/4: Fresnel spotlights, tapered mast-aligned lasers, moat haze, planet/UFOs — landed on `cart-clash` (unshipped); RAVE-GFX-ATMO-1-PT-1 owed
+- **RAVE-GFX-ATMO/BOOTH-1** Cart Rave Cards 1–2/4: Fresnel spotlights/lasers/haze/sky; PBR booths/truss/DJ gear/instanced pit hardware — landed on `cart-clash` (unshipped); RAVE-GFX-*-PT-1 owed
 
 ## Do not
 
