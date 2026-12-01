@@ -1,13 +1,15 @@
 // sceneExtras.js — Classic Record space-skybox: neon void dome, starfield, nebula,
-// planets, galaxies, UFOs, spotlights, ground disc/grid, and horizon fog.
+// planets, galaxies, UFOs, Fresnel volumetric spotlights + overhead fixtures, and club haze.
 //
 // Built per-level so a level switch can dispose the old extras and rebuild them against
-// the new arena's pitInnerRadius (the ground ring inner radius depends on it).
+// the new arena's pitInnerRadius.
 
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CONFIG, CART_COLORS } from "./config.js";
 import { sampleArenaReactive } from "./levels/arenaReactiveLights.js";
 import { isLowQualityMode } from "./utils.js";
+import { registerMirrorExclude } from "./utils/cheapMirror.js";
 
 /** Slow sky yaw (rad/s) — full turn ~7 min; reads as living void without spinning hard. */
 const SKY_YAW_RAD_PER_SEC = 0.015;
@@ -22,6 +24,22 @@ const SKY_PARALLAX_NEAR = 0.055;
 const SKY_NEAR_YAW_MUL = 1.35;
 
 /**
+ * Deterministic PRNG (mulberry32) so procedural sky textures, star shells, and haze
+ * geometry are bit-identical across runs and visual captures.
+ * @param {number} seed
+ * @returns {() => number}
+ */
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
  * @param {Array<[number, string]>} stops
  * @param {{ disposables: object[] }} ctx
  * @returns {THREE.CanvasTexture}
@@ -30,11 +48,248 @@ function createRadialTexture(stops, ctx) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const gradCtx = canvas.getContext("2d");
-  const grad = gradCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  stops.forEach(([offset, color]) => grad.addColorStop(offset, color));
-  gradCtx.fillStyle = grad;
-  gradCtx.fillRect(0, 0, 128, 128);
+  if (gradCtx) {
+    const grad = gradCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    stops.forEach(([offset, color]) => grad.addColorStop(offset, color));
+    gradCtx.fillStyle = grad;
+    gradCtx.fillRect(0, 0, 128, 128);
+  }
   const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  ctx.disposables.push(tex);
+  return tex;
+}
+
+/**
+ * Soft multi-lobe cloud puff texture (fades cleanly to zero well before canvas edge
+ * so nebula sprites never show a circular rim).
+ * @param {{ disposables: object[] }} ctx
+ * @returns {THREE.CanvasTexture}
+ */
+function createNebulaCloudTexture(ctx) {
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const c = canvas.getContext("2d");
+  if (c) {
+    const rng = makeRng(0x7e41b02a);
+    const lobes = 9;
+    for (let i = 0; i < lobes; i += 1) {
+      const ang = rng() * Math.PI * 2;
+      const dist = rng() * size * 0.16;
+      const cx = size * 0.5 + Math.cos(ang) * dist;
+      const cy = size * 0.5 + Math.sin(ang) * dist;
+      const r = size * (0.2 + rng() * 0.18);
+      const peak = 0.16 + rng() * 0.18;
+      const g = c.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, `rgba(255,255,255,${peak.toFixed(3)})`);
+      g.addColorStop(0.45, `rgba(235,215,255,${(peak * 0.42).toFixed(3)})`);
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, size, size);
+    }
+    // * Radial edge mask guarantees alpha hits 0 before the quad border.
+    c.globalCompositeOperation = "destination-in";
+    const mask = c.createRadialGradient(size / 2, size / 2, size * 0.12, size / 2, size / 2, size * 0.48);
+    mask.addColorStop(0, "rgba(255,255,255,1)");
+    mask.addColorStop(0.7, "rgba(255,255,255,0.65)");
+    mask.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = mask;
+    c.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  ctx.disposables.push(tex);
+  return tex;
+}
+
+/**
+ * Banded gas-giant procedural albedo texture (deep plum/magenta/violet bands + storm).
+ * @param {{ disposables: object[] }} ctx
+ * @returns {THREE.CanvasTexture}
+ */
+function createPlanetTexture(ctx) {
+  const w = 256;
+  const h = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const c = canvas.getContext("2d");
+  if (c) {
+    const rng = makeRng(0x9a41c771);
+    const bg = c.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, "#1d1030");
+    bg.addColorStop(0.24, "#4b1f58");
+    bg.addColorStop(0.45, "#872f6c");
+    bg.addColorStop(0.55, "#b04885");
+    bg.addColorStop(0.72, "#59225e");
+    bg.addColorStop(1, "#180d28");
+    c.fillStyle = bg;
+    c.fillRect(0, 0, w, h);
+
+    // * Zonal cloud bands with subtle waviness.
+    for (let b = 0; b < 24; b += 1) {
+      const y = (b / 24) * h + (rng() - 0.5) * 4;
+      const bh = 2 + rng() * 5;
+      const warm = rng() > 0.45;
+      c.fillStyle = warm
+        ? `rgba(255, 110, 195, ${(0.07 + rng() * 0.14).toFixed(3)})`
+        : `rgba(42, 18, 86, ${(0.12 + rng() * 0.2).toFixed(3)})`;
+      c.beginPath();
+      c.moveTo(0, y);
+      for (let x = 0; x <= w; x += 16) {
+        c.lineTo(x, y + Math.sin((x / w) * Math.PI * 4 + b) * 1.6);
+      }
+      c.lineTo(w, y + bh);
+      c.lineTo(0, y + bh);
+      c.closePath();
+      c.fill();
+    }
+
+    // * Anticyclonic magenta/cyan vortex eye.
+    const storm = c.createRadialGradient(w * 0.62, h * 0.56, 1, w * 0.62, h * 0.56, 14);
+    storm.addColorStop(0, "rgba(255, 200, 235, 0.55)");
+    storm.addColorStop(0.45, "rgba(255, 70, 175, 0.35)");
+    storm.addColorStop(1, "rgba(255, 70, 175, 0)");
+    c.fillStyle = storm;
+    c.save();
+    c.translate(w * 0.62, h * 0.56);
+    c.scale(1.6, 0.85);
+    c.beginPath();
+    c.arc(0, 0, 14, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  ctx.disposables.push(tex);
+  return tex;
+}
+
+/**
+ * Multi-band planetary ring radial texture (mapped along radius on RingGeometry).
+ * @param {{ disposables: object[] }} ctx
+ * @returns {THREE.CanvasTexture}
+ */
+function createPlanetRingTexture(ctx) {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const c = canvas.getContext("2d");
+  if (c) {
+    const cx = size / 2;
+    const cy = size / 2;
+    const rng = makeRng(0x3f88d109);
+    // * Concentric fine ring ringlets between r = 0.52..0.98 of canvas radius.
+    for (let i = 0; i < 42; i += 1) {
+      const t = i / 41;
+      // * Cassini-style dark division around t = 0.62..0.70.
+      if (t > 0.6 && t < 0.7) continue;
+      const r = cx * (0.54 + t * 0.43);
+      const env = Math.sin(t * Math.PI);
+      const alpha = (0.1 + rng() * 0.38) * Math.pow(env, 0.65);
+      const isCyan = t > 0.78;
+      c.strokeStyle = isCyan
+        ? `rgba(75, 225, 255, ${alpha.toFixed(3)})`
+        : `rgba(255, 130, 210, ${alpha.toFixed(3)})`;
+      c.lineWidth = 1.2 + rng() * 2.2;
+      c.beginPath();
+      c.arc(cx, cy, r, 0, Math.PI * 2);
+      c.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  ctx.disposables.push(tex);
+  return tex;
+}
+
+/**
+ * Cratered dim moon texture so the distant moon reads as a sculpted body, not a flat disc.
+ * @param {{ disposables: object[] }} ctx
+ * @returns {THREE.CanvasTexture}
+ */
+function createMoonTexture(ctx) {
+  const w = 128;
+  const h = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const c = canvas.getContext("2d");
+  if (c) {
+    const rng = makeRng(0x52b0134f);
+    c.fillStyle = "#536494";
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 28; i += 1) {
+      const x = rng() * w;
+      const y = 6 + rng() * (h - 12);
+      const r = 2 + rng() * 7;
+      c.fillStyle = `rgba(24, 30, 56, ${(0.22 + rng() * 0.25).toFixed(2)})`;
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = "rgba(155, 175, 225, 0.22)";
+      c.lineWidth = 0.8;
+      c.beginPath();
+      c.arc(x - r * 0.15, y - r * 0.15, r * 0.88, 0, Math.PI * 2);
+      c.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  ctx.disposables.push(tex);
+  return tex;
+}
+
+/**
+ * Brushed dark-gunmetal panel texture for UFO saucer hulls & overhead moving-head fixtures.
+ * @param {{ disposables: object[] }} ctx
+ * @returns {THREE.CanvasTexture}
+ */
+function createHullMetalTexture(ctx) {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const c = canvas.getContext("2d");
+  if (c) {
+    const rng = makeRng(0x1c72aa55);
+    c.fillStyle = "#222536";
+    c.fillRect(0, 0, size, size);
+    const cols = 8;
+    const rows = 4;
+    const cw = size / cols;
+    const ch = size / rows;
+    for (let r = 0; r < rows; r += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        const shade = 30 + Math.floor(rng() * 18);
+        c.fillStyle = `rgb(${shade}, ${shade + 4}, ${shade + 16})`;
+        c.fillRect(col * cw + 2, r * ch + 2, cw - 4, ch - 4);
+        c.strokeStyle = "rgba(0,0,0,0.55)";
+        c.lineWidth = 1.5;
+        c.strokeRect(col * cw + 1, r * ch + 1, cw - 2, ch - 2);
+        // * Subtle panel fasteners.
+        c.fillStyle = "rgba(150, 175, 220, 0.32)";
+        c.fillRect(col * cw + 5, r * ch + 5, 2, 2);
+        c.fillRect((col + 1) * cw - 7, r * ch + 5, 2, 2);
+      }
+    }
+    // * Brushed circumferential streaks.
+    for (let i = 0; i < 48; i += 1) {
+      const y = rng() * size;
+      c.fillStyle = `rgba(180, 205, 255, ${(0.03 + rng() * 0.05).toFixed(3)})`;
+      c.fillRect(0, y, size, 1);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
   ctx.disposables.push(tex);
   return tex;
 }
@@ -52,29 +307,31 @@ function createRadialTexture(stops, ctx) {
  *   rMax: number,
  *   size: number,
  *   opacity: number,
+ *   seed: number,
  *   tintBoost?: number,
  * }} shell
  */
 function createStarShell(ctx, shell) {
-  const { count, rMin, rMax, size, opacity, tintBoost = 1 } = shell;
+  const { count, rMin, rMax, size, opacity, seed, tintBoost = 1 } = shell;
+  const rng = makeRng(seed);
   const starGeo = new THREE.BufferGeometry();
   const starPositions = new Float32Array(count * 3);
   const starColors = new Float32Array(count * 3);
 
-  for (let i = 0; i < count; i++) {
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos(2 * Math.random() - 1);
-    const r = rMin + Math.random() * (rMax - rMin);
+  for (let i = 0; i < count; i += 1) {
+    const theta = rng() * Math.PI * 2;
+    const phi = Math.acos(2 * rng() - 1);
+    const r = rMin + rng() * (rMax - rMin);
     starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
     starPositions[i * 3 + 1] = Math.abs(r * Math.sin(phi) * Math.sin(theta));
     starPositions[i * 3 + 2] = r * Math.cos(phi);
 
-    const tint = Math.random();
+    const tint = rng();
     if (tint < 0.14) starColors.set([1 * tintBoost, 0.22 * tintBoost, 0.88 * tintBoost], i * 3);
     else if (tint < 0.28) starColors.set([0.15 * tintBoost, 0.92 * tintBoost, 1 * tintBoost], i * 3);
     else if (tint < 0.36) starColors.set([1 * tintBoost, 1 * tintBoost, 0.45 * tintBoost], i * 3);
     else {
-      const b = (0.75 + Math.random() * 0.25) * tintBoost;
+      const b = (0.75 + rng() * 0.25) * tintBoost;
       starColors.set([b, b, b], i * 3);
     }
   }
@@ -117,29 +374,28 @@ function createStarShell(ctx, shell) {
 function createStarfield(ctx) {
   createStarShell(
     { addTo: ctx.addToFar, disposables: ctx.disposables },
-    { count: 2200, rMin: 175, rMax: 240, size: 1.15, opacity: 0.72, tintBoost: 0.85 },
+    { count: 2200, rMin: 175, rMax: 240, size: 1.15, opacity: 0.72, seed: 0x10a5c1, tintBoost: 0.85 },
   );
   createStarShell(
     { addTo: ctx.addToMid, disposables: ctx.disposables },
-    { count: 1100, rMin: 130, rMax: 175, size: 1.55, opacity: 0.9, tintBoost: 1.0 },
+    { count: 1100, rMin: 130, rMax: 175, size: 1.55, opacity: 0.9, seed: 0x20b6d2, tintBoost: 1.0 },
   );
   createStarShell(
     { addTo: ctx.addToNear, disposables: ctx.disposables },
-    { count: 280, rMin: 95, rMax: 130, size: 2.2, opacity: 0.95, tintBoost: 1.15 },
+    { count: 280, rMin: 95, rMax: 130, size: 2.2, opacity: 0.95, seed: 0x30c7e3, tintBoost: 1.15 },
   );
 }
 
 /**
  * Original neon-void sky dome for Classic Record — black + cart neon (pink/cyan/violet),
- * slow volumetric ribbons. Inspired by the *mood* of raymarched club skies, not a port
- * of any third-party Shadertoy listing.
+ * slow volumetric ribbons. Keeps Rule 3 dark pockets while giving the chase-visible
+ * band above the stadium parapet subtle club-smoke depth.
  *
  * @param {{ addToFar: Function, disposables: object[] }} ctx
  * @returns {THREE.ShaderMaterial} Material (uTime driven from extras update).
  */
 function createNeonVoidSky(ctx) {
   const lowQ = isLowQualityMode();
-  // * Large enough to sit behind star shells (r ~95–240).
   const geo = new THREE.SphereGeometry(260, lowQ ? 24 : 40, lowQ ? 16 : 28);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -159,7 +415,6 @@ function createNeonVoidSky(ctx) {
     vertexShader: /* glsl */ `
       varying vec3 vDir;
       void main() {
-        // * Local sphere position = sky sample direction (mesh is not scaled non-uniformly).
         vDir = position;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
@@ -174,7 +429,6 @@ function createNeonVoidSky(ctx) {
       uniform float uQuality;
       varying vec3 vDir;
 
-      // * Cheap smooth value-ish noise from phase-offset sines (original; not a gold-ratio lattice).
       float smoke(vec3 p) {
         float a = sin(p.x * 1.31 + p.y * 0.77 + cos(p.z * 1.09));
         float b = sin(p.y * 1.67 - p.z * 0.91 + cos(p.x * 1.23 + 1.7));
@@ -197,14 +451,12 @@ function createNeonVoidSky(ctx) {
         vec3 rd = normalize(vDir);
         float t = uTime * 0.07;
 
-        // * Mild spin so the void feels alive even if the group yaw is slow.
         float cs = cos(t * 0.35);
         float sn = sin(t * 0.35);
         vec3 d = rd;
         d.xz = mat2(cs, -sn, sn, cs) * d.xz;
 
         vec3 col = uVoid;
-        // * Fake volume: a few depth shells of domain-warped neon density (not a full raymarcher).
         const int MAX_STEPS = 7;
         int steps = uQuality > 0.5 ? MAX_STEPS : 4;
         for (int i = 0; i < MAX_STEPS; i++) {
@@ -212,7 +464,6 @@ function createNeonVoidSky(ctx) {
           float fi = float(i);
           float z = 0.55 + fi * 0.42;
           vec3 p = d * z * 2.4;
-          // * Domain warp — swirling club smoke.
           vec3 q = p;
           q.x += 0.45 * sin(p.z * 1.4 + t * 1.2 + fi * 0.3);
           q.y += 0.35 * cos(p.x * 1.1 - t * 0.9);
@@ -220,32 +471,27 @@ function createNeonVoidSky(ctx) {
 
           float n = fbm(q * 1.15 + vec3(t * 0.4, -t * 0.25, t * 0.15));
           float n2 = fbm(q * 2.3 - vec3(t * 0.5, t * 0.2, -t * 0.3));
-          // * Ribbons / sheets: denser bands, black between.
           float band = smoothstep(0.42, 0.72, n) * (0.35 + 0.65 * smoothstep(0.35, 0.8, n2));
           float sheet = pow(max(0.0, 1.0 - abs(q.y * 0.55 + sin(q.x * 1.2 + t) * 0.35)), 2.2);
           float dens = band * (0.55 + 0.45 * sheet);
 
-          // * More energy above the arena; pull to pure void near/below horizon.
-          dens *= smoothstep(-0.45, 0.55, d.y);
+          // * Concentrate ribbons above the parapet elevation band; keep void dark below.
+          dens *= smoothstep(-0.35, 0.48, d.y);
 
-          // * Palette cycle along the ray (pink ↔ cyan ↔ violet, tiny yellow sparks).
           float hue = 0.5 + 0.5 * sin(fi * 0.9 + t * 1.1 + d.x * 2.5 + n * 3.0);
           vec3 neon = mix(uPink, uCyan, hue);
           neon = mix(neon, uViolet, smoothstep(0.35, 0.85, n2));
           float spark = pow(max(0.0, n2 - 0.78) / 0.22, 2.0);
           neon = mix(neon, uYellow, spark * 0.35);
 
-          // * Accumulate into black — density is the only light.
-          col += neon * dens * (0.11 + 0.04 * (1.0 - fi / float(MAX_STEPS)));
+          col += neon * dens * (0.115 + 0.04 * (1.0 - fi / float(MAX_STEPS)));
         }
 
-        // * Soft horizon melt into fog/clear color so ground + sky don't seam.
-        float horizon = smoothstep(0.2, -0.55, d.y);
-        col = mix(col, uVoid, horizon * 0.9);
+        // * Soft horizon melt into fog/clear color so lower bowl seams invisibly.
+        float horizon = smoothstep(0.18, -0.5, d.y);
+        col = mix(col, uVoid, horizon * 0.92);
 
-        // * Gentle rolloff so bloom doesn't turn the whole sky into a white plate.
         col = col / (vec3(1.0) + col * 0.55);
-        // * Keep a floor of void black in the darkest pockets.
         col = max(col, uVoid * 0.15);
 
         gl_FragColor = vec4(col, 1.0);
@@ -264,148 +510,291 @@ function createNeonVoidSky(ctx) {
 }
 
 /**
- * Soft additive nebula blips — secondary to {@link createNeonVoidSky}, kept sparse.
+ * Soft additive nebula clouds — radial-masked wispy sprites (replaces the old flat-opacity
+ * spheres that printed hard circular silhouettes).
  * @param {{ addToFar: Function, disposables: object[] }} ctx
  */
 function createNebulaClouds(ctx) {
-  const nebulaColors = [CART_COLORS.pink.hex, CART_COLORS.blue.hex, 0x7a2bff, 0x440066];
-  const sharedGeo = new THREE.SphereGeometry(1, 16, 16);
+  const rng = makeRng(0x4a77f902);
+  const nebulaColors = [CART_COLORS.pink.hex, CART_COLORS.blue.hex, 0x7a2bff];
+  const nebulaTex = createNebulaCloudTexture(ctx);
   const count = 3;
 
-  for (let i = 0; i < count; i++) {
-    const mat = new THREE.MeshBasicMaterial({
+  for (let i = 0; i < count; i += 1) {
+    const mat = new THREE.SpriteMaterial({
+      map: nebulaTex,
       color: nebulaColors[i % nebulaColors.length],
       transparent: true,
-      opacity: 0.06 + Math.random() * 0.04,
+      opacity: 0.22 + rng() * 0.1,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      side: THREE.BackSide,
+      fog: false,
     });
+    const sprite = new THREE.Sprite(mat);
+    const scale = 68 + rng() * 44;
+    sprite.scale.set(scale * 1.35, scale * (0.65 + rng() * 0.3), 1);
 
-    const mesh = new THREE.Mesh(sharedGeo, mat);
-    const scale = 28 + Math.random() * 36;
-    mesh.scale.set(scale, scale * (0.65 + Math.random() * 0.5), scale);
-
-    const theta = (i / count) * Math.PI * 2 + Math.random() * 0.35;
-    const phi = 0.35 + Math.random() * 0.7;
-    const r = 155 + Math.random() * 40;
-    mesh.position.set(
+    const theta = (i / count) * Math.PI * 2 + rng() * 0.45;
+    const phi = 0.48 + rng() * 0.52;
+    const r = 165 + rng() * 35;
+    sprite.position.set(
       r * Math.sin(phi) * Math.cos(theta),
       r * Math.cos(phi),
       r * Math.sin(phi) * Math.sin(theta),
     );
 
-    ctx.addToFar(mesh);
+    ctx.addToFar(sprite);
     ctx.disposables.push(mat);
   }
-  ctx.disposables.push(sharedGeo);
 }
 
 /**
- * Hero ringed planet (mid parallax) + distant moon (far) + neon club station landmark (near).
+ * Hero ringed planet (textured + terminator + soft Fresnel atmosphere + multi-band rings),
+ * cratered distant moon, and sculpted neon club station landmark.
  * @param {{ addToFar: Function, addToMid: Function, addToNear: Function, disposables: object[] }} ctx
  */
 function createPlanets(ctx) {
-  const sharedGeo = new THREE.SphereGeometry(1, 28, 28);
+  const sharedGeo = new THREE.SphereGeometry(1, 32, 24);
 
-  // * Far moon — small, dim, wallpaper.
+  // * Far moon — cratered texture with directional terminator shading (not a flat disc).
   {
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0x445588,
+    const moonTex = createMoonTexture(ctx);
+    const mat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.42,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uMap: { value: moonTex },
+        uLightDir: { value: new THREE.Vector3(-0.65, 0.55, 0.52).normalize() },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vWorldNormal;
+        void main() {
+          vUv = uv;
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uMap;
+        uniform vec3 uLightDir;
+        varying vec2 vUv;
+        varying vec3 vWorldNormal;
+        void main() {
+          vec3 n = normalize(vWorldNormal);
+          float ndl = smoothstep(-0.25, 0.75, dot(n, uLightDir));
+          vec3 base = texture2D(uMap, vUv).rgb;
+          vec3 col = base * (0.14 + 0.86 * ndl);
+          gl_FragColor = vec4(col, 0.72);
+        }
+      `,
     });
     const moon = new THREE.Mesh(sharedGeo, mat);
+    moon.name = "classicSkyMoon";
     moon.position.set(-118, 52, 78);
-    moon.scale.setScalar(3.2);
+    moon.scale.setScalar(3.4);
     ctx.addToFar(moon);
     ctx.disposables.push(mat);
   }
 
-  // * Mid hero planet — rings + stronger silhouette so cam pans feel intentional.
+  // * Mid hero planet — banded gas-giant shader + terminator + true Fresnel atmosphere + ring plane.
   {
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0xaa4477,
+    const planetTex = createPlanetTexture(ctx);
+    const planetMat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.62,
+      depthWrite: true,
+      fog: false,
+      uniforms: {
+        uMap: { value: planetTex },
+        uLightDir: { value: new THREE.Vector3(-0.55, 0.62, 0.56).normalize() },
+        uRimColor: { value: new THREE.Color(0xff55bb) },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vWorldNormal;
+        varying vec3 vViewNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vUv = uv;
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vViewNormal = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uMap;
+        uniform vec3 uLightDir;
+        uniform vec3 uRimColor;
+        varying vec2 vUv;
+        varying vec3 vWorldNormal;
+        varying vec3 vViewNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vec3 n = normalize(vWorldNormal);
+          float ndl = smoothstep(-0.28, 0.78, dot(n, uLightDir));
+          float fres = pow(1.0 - clamp(abs(dot(normalize(vViewNormal), normalize(vViewDir))), 0.0, 1.0), 2.6);
+          vec3 albedo = texture2D(uMap, vUv).rgb;
+          vec3 lit = albedo * (0.08 + 0.92 * ndl) + uRimColor * fres * (0.28 + 0.45 * ndl);
+          gl_FragColor = vec4(lit, 0.88);
+        }
+      `,
     });
-    const planet = new THREE.Mesh(sharedGeo, mat);
+    const planet = new THREE.Mesh(sharedGeo, planetMat);
+    planet.name = "classicSkyPlanet";
     planet.position.set(105, 62, -90);
     planet.scale.setScalar(12);
     ctx.addToMid(planet);
-    ctx.disposables.push(mat);
+    ctx.disposables.push(planetMat);
 
-    const ringGeo = new THREE.TorusGeometry(12 * 1.7, 0.42, 8, 56);
+    // * Multi-band flat radial ring plane (replaces uniform torus).
+    const ringTex = createPlanetRingTexture(ctx);
+    const ringGeo = new THREE.RingGeometry(15.2, 25.0, 64);
+    // * Remap UVs so radial rings map cleanly from center (0.5, 0.5) out to rim.
+    {
+      const pos = ringGeo.attributes.position;
+      const uv = ringGeo.attributes.uv;
+      for (let i = 0; i < pos.count; i += 1) {
+        const px = pos.getX(i);
+        const py = pos.getY(i);
+        uv.setXY(i, px / 50 + 0.5, py / 50 + 0.5);
+      }
+      uv.needsUpdate = true;
+    }
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xdd77aa,
+      map: ringTex,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.72,
       blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
       depthWrite: false,
+      fog: false,
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.name = "classicSkyPlanetRing";
     ring.rotation.x = Math.PI * 0.35;
     ring.rotation.z = 0.22;
     ring.position.copy(planet.position);
     ctx.addToMid(ring);
     ctx.disposables.push(ringGeo, ringMat);
 
-    // * Soft atmosphere halo.
-    const atmoGeo = new THREE.SphereGeometry(1, 20, 20);
-    const atmoMat = new THREE.MeshBasicMaterial({
-      color: 0xff66aa,
+    // * Soft Fresnel atmosphere halo — fades smoothly to zero at outer silhouette (no hard pink rim!).
+    const atmoGeo = new THREE.SphereGeometry(1, 24, 20);
+    const atmoMat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.08,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.BackSide,
+      fog: false,
+      uniforms: {
+        uColor: { value: new THREE.Color(0xff55b5) },
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vViewNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vViewNormal = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor;
+        varying vec3 vViewNormal;
+        varying vec3 vViewDir;
+        void main() {
+          // * BackSide normal faces inward; abs(dot) is 1 at center, 0 at limb edge.
+          float facing = clamp(abs(dot(normalize(vViewNormal), normalize(vViewDir))), 0.0, 1.0);
+          // * Smooth glow peak near planet limb, dissolving strictly to 0 at sphere outer edge.
+          // * AdditiveBlending multiplies RGB by alpha once — never premultiply here.
+          float glow = pow(facing, 3.2) * 0.18;
+          gl_FragColor = vec4(uColor, glow);
+        }
+      `,
     });
     const atmo = new THREE.Mesh(atmoGeo, atmoMat);
+    atmo.name = "classicSkyPlanetAtmo";
     atmo.position.copy(planet.position);
-    atmo.scale.setScalar(14.5);
+    atmo.scale.setScalar(15.2);
     ctx.addToMid(atmo);
     ctx.disposables.push(atmoGeo, atmoMat);
   }
 
-  // * Near landmark — orbiting club station (disc + core glow) so space has a place.
+  // * Near landmark — sculpted orbiting neon club station (merged hull + dual glowing rings).
   {
     const station = new THREE.Group();
-    const coreMat = new THREE.MeshBasicMaterial({
-      color: 0x22e6ff,
+    station.name = "classicSkyStation";
+
+    const hullParts = [];
+    const hub = new THREE.CylinderGeometry(1.15, 1.35, 1.6, 8);
+    hullParts.push(hub);
+    const upperSpire = new THREE.CylinderGeometry(0.14, 0.55, 2.4, 8);
+    upperSpire.translate(0, 1.9, 0);
+    hullParts.push(upperSpire);
+    const lowerSpire = new THREE.CylinderGeometry(0.45, 0.12, 1.8, 8);
+    lowerSpire.translate(0, -1.6, 0);
+    hullParts.push(lowerSpire);
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i / 4) * Math.PI * 2;
+      const arm = new THREE.BoxGeometry(0.22, 0.22, 6.2);
+      arm.rotateY(a);
+      hullParts.push(arm);
+    }
+    const mergedHull = mergeGeometries(hullParts, false);
+    hullParts.forEach((g) => g.dispose());
+    const hullMat = new THREE.MeshBasicMaterial({
+      color: 0x3b4466,
       transparent: true,
       opacity: 0.85,
-      toneMapped: false,
+      fog: false,
     });
-    const core = new THREE.Mesh(sharedGeo, coreMat);
-    core.scale.setScalar(1.4);
-    station.add(core);
+    if (mergedHull) {
+      station.add(new THREE.Mesh(mergedHull, hullMat));
+      ctx.disposables.push(mergedHull);
+    }
 
-    const discGeo = new THREE.TorusGeometry(3.2, 0.18, 8, 40);
+    const neonParts = [];
+    const outerDisc = new THREE.TorusGeometry(3.4, 0.15, 8, 40);
+    outerDisc.rotateX(Math.PI / 2);
+    neonParts.push(outerDisc);
+    const innerDisc = new THREE.TorusGeometry(2.1, 0.1, 8, 32);
+    innerDisc.rotateX(Math.PI / 2);
+    innerDisc.translate(0, 0.45, 0);
+    neonParts.push(innerDisc);
+    const mergedNeon = mergeGeometries(neonParts, false);
+    neonParts.forEach((g) => g.dispose());
     const discMat = new THREE.MeshBasicMaterial({
       color: 0xff2bd6,
       transparent: true,
-      opacity: 0.7,
+      opacity: 0.72,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
+      fog: false,
     });
-    const disc = new THREE.Mesh(discGeo, discMat);
-    disc.rotation.x = Math.PI / 2;
-    station.add(disc);
-
-    const armGeo = new THREE.BoxGeometry(0.25, 0.25, 5.5);
-    const armMat = new THREE.MeshBasicMaterial({ color: 0x8899bb, transparent: true, opacity: 0.55 });
-    for (let i = 0; i < 3; i += 1) {
-      const arm = new THREE.Mesh(armGeo, armMat);
-      arm.rotation.y = (i / 3) * Math.PI * 2;
-      arm.position.y = 0.1;
-      station.add(arm);
+    if (mergedNeon) {
+      station.add(new THREE.Mesh(mergedNeon, discMat));
+      ctx.disposables.push(mergedNeon);
     }
+
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0x22e6ff,
+      transparent: true,
+      opacity: 0.88,
+      toneMapped: false,
+      fog: false,
+    });
+    const core = new THREE.Mesh(sharedGeo, coreMat);
+    core.scale.setScalar(0.95);
+    station.add(core);
 
     station.position.set(-70, 28, -55);
     station.scale.setScalar(1.35);
     ctx.addToNear(station);
-    ctx.disposables.push(coreMat, discGeo, discMat, armGeo, armMat);
+    ctx.disposables.push(hullMat, discMat, coreMat);
   }
 
   ctx.disposables.push(sharedGeo);
@@ -444,177 +833,326 @@ function createGalaxies(ctx) {
 }
 
 /**
+ * Two sculpted metallic UFO cruisers (replaces the old flat-grey 0x888888 12-seg domes).
+ * Lathe saucer profile + brushed panel texture + glowing cockpit + equatorial nav ring.
+ *
  * @param {{ addToNear: Function, disposables: object[] }} ctx
+ * @param {THREE.CanvasTexture} hullTex
  * @returns {{ update: (timeMs: number) => void }}
  */
-function createUfos(ctx) {
+function createUfos(ctx, hullTex) {
   const ufoEntries = [];
-  const sharedBodyGeo = new THREE.SphereGeometry(1.5, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.5);
-  const sharedDomeGeo = new THREE.SphereGeometry(0.7, 8, 6);
-  const sharedRingGeo = new THREE.TorusGeometry(1.5, 0.15, 8, 24);
-  const ringColors = [0x00ff88, 0xff2bd6];
 
-  // * Two UFOs — enough motion without a flying-saucer parking lot.
-  for (let i = 0; i < 2; i++) {
+  // * Multi-bevel saucer profile (32 segments) with recessed rim groove & underside emitter.
+  const saucerPts = [
+    new THREE.Vector2(0.01, -0.34),
+    new THREE.Vector2(0.55, -0.32),
+    new THREE.Vector2(1.18, -0.18),
+    new THREE.Vector2(1.62, -0.05),
+    new THREE.Vector2(1.66, 0.04),
+    new THREE.Vector2(1.52, 0.14),
+    new THREE.Vector2(1.12, 0.25),
+    new THREE.Vector2(0.74, 0.34),
+    new THREE.Vector2(0.01, 0.36),
+  ];
+  const sharedHullGeo = new THREE.LatheGeometry(saucerPts, 32);
+  const sharedDomeGeo = new THREE.SphereGeometry(0.68, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52);
+
+  // * Equatorial nav ring + 8 running-light pips merged into 1 neon geometry per UFO.
+  const ringParts = [];
+  const mainRing = new THREE.TorusGeometry(1.63, 0.065, 8, 36);
+  mainRing.rotateX(Math.PI / 2);
+  ringParts.push(mainRing);
+  for (let p = 0; p < 8; p += 1) {
+    const a = (p / 8) * Math.PI * 2;
+    const pip = new THREE.BoxGeometry(0.14, 0.09, 0.14);
+    pip.translate(Math.cos(a) * 1.48, 0.12, Math.sin(a) * 1.48);
+    ringParts.push(pip);
+  }
+  const underDish = new THREE.TorusGeometry(0.46, 0.05, 8, 24);
+  underDish.rotateX(Math.PI / 2);
+  underDish.translate(0, -0.34, 0);
+  ringParts.push(underDish);
+  const sharedNeonGeo = mergeGeometries(ringParts, false) ?? new THREE.TorusGeometry(1.55, 0.08, 8, 32);
+  ringParts.forEach((g) => g.dispose());
+
+  // * Shaded metallic hull material (dark gunmetal + directional rim highlight, never flat grey).
+  const hullMat = new THREE.ShaderMaterial({
+    fog: false,
+    uniforms: {
+      uMap: { value: hullTex },
+      uLightDir: { value: new THREE.Vector3(0.4, 0.8, 0.45).normalize() },
+      uRimTint: { value: new THREE.Color(0x6644aa) },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewNormal;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv * vec2(3.0, 1.5);
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vViewNormal = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform vec3 uLightDir;
+      uniform vec3 uRimTint;
+      varying vec2 vUv;
+      varying vec3 vWorldNormal;
+      varying vec3 vViewNormal;
+      varying vec3 vViewDir;
+      void main() {
+        vec3 n = normalize(vWorldNormal);
+        float ndl = 0.25 + 0.75 * max(0.0, dot(n, uLightDir));
+        float fres = pow(1.0 - clamp(abs(dot(normalize(vViewNormal), normalize(vViewDir))), 0.0, 1.0), 2.4);
+        vec3 base = texture2D(uMap, vUv).rgb;
+        vec3 col = base * ndl + uRimTint * fres * 0.45;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+
+  const domeMat = new THREE.MeshBasicMaterial({
+    color: 0x22e6ff,
+    transparent: true,
+    opacity: 0.72,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false,
+  });
+
+  const ringColors = [CART_COLORS.green.hex, CART_COLORS.pink.hex];
+  ctx.disposables.push(sharedHullGeo, sharedDomeGeo, sharedNeonGeo, hullMat, domeMat);
+
+  for (let i = 0; i < 2; i += 1) {
     const ufoGroup = new THREE.Group();
+    ufoGroup.name = `classicSkyUfo_${i}`;
 
-    const bodyMat = new THREE.MeshBasicMaterial({ color: 0x888888 });
-    ufoGroup.add(new THREE.Mesh(sharedBodyGeo, bodyMat));
+    const hull = new THREE.Mesh(sharedHullGeo, hullMat);
+    ufoGroup.add(hull);
 
-    const domeMat = new THREE.MeshBasicMaterial({ color: 0x00ffcc, transparent: true, opacity: 0.8 });
     const dome = new THREE.Mesh(sharedDomeGeo, domeMat);
-    dome.position.y = 0.3;
+    dome.position.y = 0.28;
     ufoGroup.add(dome);
 
     const ringMat = new THREE.MeshBasicMaterial({
       color: ringColors[i],
       transparent: true,
-      opacity: 0.6,
+      opacity: 0.72,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      toneMapped: false,
+      fog: false,
     });
-    const ring = new THREE.Mesh(sharedRingGeo, ringMat);
-    ring.rotation.x = Math.PI / 2;
+    const ring = new THREE.Mesh(sharedNeonGeo, ringMat);
     ufoGroup.add(ring);
 
-    ufoGroup.scale.set(2, 2, 2);
+    ufoGroup.scale.setScalar(2.1);
     ctx.addToNear(ufoGroup);
 
     ufoEntries.push({
       group: ufoGroup,
+      ringMat,
       orbitRadius: 100 + i * 26,
       orbitSpeed: 0.03 + i * 0.014,
-      orbitHeight: 20 + i * 11,
+      orbitHeight: 22 + i * 11,
       phaseOffset: i * Math.PI * 0.9,
     });
 
-    ctx.disposables.push(bodyMat, domeMat, ringMat);
+    ctx.disposables.push(ringMat);
   }
-  ctx.disposables.push(sharedBodyGeo, sharedDomeGeo, sharedRingGeo);
 
   /** @param {number} timeMs */
   const update = (timeMs) => {
     const t = timeMs * 0.001;
-    for (const ufo of ufoEntries) {
+    for (let i = 0; i < ufoEntries.length; i += 1) {
+      const ufo = ufoEntries[i];
       const angle = t * ufo.orbitSpeed + ufo.phaseOffset;
       ufo.group.position.set(
         Math.cos(angle) * ufo.orbitRadius,
-        ufo.orbitHeight + Math.sin(angle * 2) * 10,
+        ufo.orbitHeight + Math.sin(angle * 2) * 8,
         Math.sin(angle) * ufo.orbitRadius,
       );
       ufo.group.rotation.y = angle + Math.PI;
+      ufo.group.rotation.z = Math.sin(t * 0.7 + i * 2.1) * 0.1;
+      ufo.ringMat.opacity = 0.58 + 0.22 * Math.sin(t * 3.2 + i * 1.9);
     }
   };
 
-  // * Seat the orbit at construction. Group position defaults to (0,0,0) — dead centre of
-  // * the arena, inside the KO pit — and only update() moves it, so without this seed the
-  // * two saucers park in the pit until the first tick lands: a flat grey 3m dome sitting
-  // * in the hole. Invisible until SKYBOX-1 switched the rig on for the first time.
-  // * This used to cover the WHOLE attract screen, because the menu attract loop rendered
-  // * without ever ticking sceneExtras.update — fixed in SHOOT-ANIM-1, which added
-  // * onAnimationTick. The seed still earns its place: it covers the frames between
-  // * construction and that first tick.
+  // * Seat orbit at construction so UFOs never park at (0,0,0) before the first tick.
   update(0);
 
   return { update };
 }
 
 /**
- * Outer void floor beyond the coliseum bowl. Must NOT overlap the stadium shell /
- * moat (those live at y≈-3 from the pit rim out through the seating) — coplanar
- * RingGeometry + shell lathe was z-fighting into a shimmering purple band.
- *
- * @param {number} pitInnerRadius
- * @param {{ addToScene: Function, disposables: object[] }} ctx
+ * Builds the merged overhead moving-head light fixture geometry (yoke + cylindrical barrel
+ * + cooling fins + overhead drop pipe), oriented with its beam pointing along local -Y.
+ * @returns {THREE.BufferGeometry}
  */
-function createGround(pitInnerRadius, ctx) {
-  // * Upper deck outer ≈ pit+79.7; start past the bowl so the moat/shell own the
-  // * pit→crowd band alone (see initCrowd stadium lathe).
-  const groundInnerR = pitInnerRadius + 84;
-  const groundOuterR = 150;
-  const sharedGeo = new THREE.RingGeometry(groundInnerR, groundOuterR, 64);
-
-  const discMat = new THREE.MeshStandardMaterial({
-    color: 0x1e1e3a,
-    metalness: 0.2,
-    roughness: 0.8,
-    side: THREE.DoubleSide,
-  });
-  const groundDisc = new THREE.Mesh(sharedGeo, discMat);
-  groundDisc.rotation.x = -Math.PI / 2;
-  // * Slightly below stadium shell so any remaining overlap can't z-fight.
-  groundDisc.position.y = -3.08;
-  ctx.addToScene(groundDisc);
-
-  const gridMat = new THREE.MeshBasicMaterial({
-    color: 0x2a2a5a,
-    wireframe: true,
-    opacity: 0.25,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const groundGrid = new THREE.Mesh(sharedGeo, gridMat);
-  groundGrid.rotation.x = -Math.PI / 2;
-  groundGrid.position.y = -3.06;
-  ctx.addToScene(groundGrid);
-
-  ctx.disposables.push(sharedGeo, discMat, gridMat);
+function buildOverheadFixtureGeometry() {
+  const parts = [];
+  // * Cylindrical lamp housing barrel.
+  const barrel = new THREE.CylinderGeometry(0.46, 0.56, 1.45, 14);
+  barrel.translate(0, 0.45, 0);
+  parts.push(barrel);
+  // * Rear cooling cap + heat-sink collar.
+  const cap = new THREE.CylinderGeometry(0.38, 0.48, 0.4, 12);
+  cap.translate(0, 1.32, 0);
+  parts.push(cap);
+  // * Dual yoke arms framing the barrel.
+  for (const sx of [-0.66, 0.66]) {
+    const arm = new THREE.BoxGeometry(0.16, 1.4, 0.28);
+    arm.translate(sx, 0.82, 0);
+    parts.push(arm);
+  }
+  // * Crossbar mounting bracket + vertical rigging drop bar up into the dark ceiling.
+  const bridge = new THREE.BoxGeometry(1.52, 0.24, 0.36);
+  bridge.translate(0, 1.56, 0);
+  parts.push(bridge);
+  const dropPipe = new THREE.CylinderGeometry(0.12, 0.12, 4.5, 8);
+  dropPipe.translate(0, 3.9, 0);
+  parts.push(dropPipe);
+  // * Front bezel collar around the lens.
+  const bezel = new THREE.CylinderGeometry(0.6, 0.58, 0.22, 14);
+  bezel.translate(0, -0.24, 0);
+  parts.push(bezel);
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((g) => g.dispose());
+  return merged ?? new THREE.BoxGeometry(1.1, 1.4, 1.1);
 }
 
 /**
- * @param {{ addToScene: Function, disposables: object[] }} ctx
+ * Soft gobo-textured floor light pool (subtle prism breakup + smooth zero-alpha perimeter).
+ * @param {{ disposables: object[] }} ctx
+ * @returns {THREE.CanvasTexture}
  */
-function createHorizonFog(ctx) {
-  const geo = new THREE.CylinderGeometry(150, 150, 40, 64, 8, true);
+function createSpotlightPoolTexture(ctx) {
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const c = canvas.getContext("2d");
+  if (c) {
+    const cx = size / 2;
+    const cy = size / 2;
+    const base = c.createRadialGradient(cx, cy, 0, cx, cy, cx);
+    base.addColorStop(0, "rgba(255,255,255,0.68)");
+    base.addColorStop(0.28, "rgba(255,255,255,0.32)");
+    base.addColorStop(0.62, "rgba(255,255,255,0.08)");
+    base.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = base;
+    c.fillRect(0, 0, size, size);
+
+    // * Subtle radial gobo petals — breaks up the sterile uniform circle without harsh edges.
+    c.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2;
+      const px = cx + Math.cos(a) * 20;
+      const py = cy + Math.sin(a) * 20;
+      const petal = c.createRadialGradient(px, py, 0, px, py, 16);
+      petal.addColorStop(0, "rgba(255,255,255,0.16)");
+      petal.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = petal;
+      c.fillRect(0, 0, size, size);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  ctx.disposables.push(tex);
+  return tex;
+}
+
+/**
+ * Volumetric Fresnel spotlight cone material — single draw per lamp (replaces 3 nested
+ * hard-edged cylinders). Smoothly fades at silhouette edges via view-normal Fresnel, fades
+ * at aperture and floor foot, and modulates with drifting club smoke.
+ *
+ * @param {THREE.Color} baseColor
+ * @param {number} baseOpacity
+ * @returns {THREE.ShaderMaterial}
+ */
+function createVolumetricBeamMaterial(baseColor, baseOpacity) {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
-    depthWrite: false,
-    side: THREE.BackSide,
-    // * Must match CONFIG.postFx.fog.color (renderer clear) or the horizon seams.
-    uniforms: { uColor: { value: new THREE.Color(CONFIG.postFx.fog.color) } },
-    vertexShader: `
-      varying float vY;
-      void main() {
-        vY = position.y;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uColor;
-      varying float vY;
-      void main() {
-        float fade = smoothstep(20.0, -10.0, vY);
-        gl_FragColor = vec4(uColor, fade * 0.5);
-      }
-    `,
-  });
-  const horizonFog = new THREE.Mesh(geo, mat);
-  horizonFog.position.y = -3;
-  ctx.addToScene(horizonFog);
-  ctx.disposables.push(geo, mat);
-
-  // * Faint cool glow band hugging the horizon line — separates the ground plane from
-  // * the star void with a whisper of violet. Additive, very low opacity, no fog.
-  const glowGeo = new THREE.CylinderGeometry(148, 148, 7, 64, 1, true);
-  const glowMat = new THREE.MeshBasicMaterial({
-    color: 0x4a2a99,
-    transparent: true,
-    opacity: 0.055,
     blending: THREE.AdditiveBlending,
-    side: THREE.BackSide,
+    side: THREE.DoubleSide,
     depthWrite: false,
+    toneMapped: false,
     fog: false,
+    uniforms: {
+      uColor: { value: baseColor.clone() },
+      uOpacity: { value: baseOpacity },
+      uTime: { value: 0 },
+      uPhase: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vViewNormal;
+      varying vec3 vViewDir;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPos.xyz;
+        vec4 mvPos = viewMatrix * worldPos;
+        vViewNormal = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      uniform float uTime;
+      uniform float uPhase;
+      varying vec2 vUv;
+      varying vec3 vViewNormal;
+      varying vec3 vViewDir;
+      varying vec3 vWorldPos;
+
+      void main() {
+        // * Fresnel core falloff: brightest along beam centerline, strictly 0 at silhouette rim.
+        float ndv = clamp(abs(dot(normalize(vViewNormal), normalize(vViewDir))), 0.0, 1.0);
+        float edge = pow(ndv, 2.15);
+
+        // * Smooth longitudinal envelope: UV.y = 0 (floor foot) .. 1 (lamp aperture).
+        float footFade = smoothstep(0.0, 0.24, vUv.y);
+        float topFade = smoothstep(1.0, 0.9, vUv.y);
+        float distFalloff = 0.44 + 0.56 * vUv.y;
+
+        // * Soft drifting club-haze wisps scrolling through the light cone.
+        float w1 = sin(vWorldPos.y * 0.24 - uTime * 0.42 + uPhase + sin(vWorldPos.x * 0.14 + uTime * 0.2));
+        float w2 = cos(vWorldPos.z * 0.19 + vWorldPos.y * 0.16 + uTime * 0.31 - uPhase);
+        float haze = 0.78 + 0.22 * (0.55 * w1 + 0.45 * w2);
+
+        // * Subtle hot centerline highlight near the lamp aperture.
+        // * AdditiveBlending uses SRC_ALPHA * RGB — do NOT premultiply col by alpha.
+        float coreBoost = pow(ndv, 4.5) * smoothstep(0.28, 0.95, vUv.y) * 0.42;
+        float alpha = clamp((edge * haze + coreBoost * 0.45) * footFade * topFade * distFalloff * uOpacity, 0.0, 1.0);
+        vec3 col = mix(uColor, vec3(1.0), coreBoost * 0.48);
+
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
   });
-  const glowBand = new THREE.Mesh(glowGeo, glowMat);
-  glowBand.position.y = 3.5;
-  ctx.addToScene(glowBand);
-  ctx.disposables.push(glowGeo, glowMat);
+  mat.userData.baseOpacity = baseOpacity;
+  return mat;
 }
 
 /**
+ * Overhead 5-spot moving-head rig: angled/sweeping targets, single-pass Fresnel volumetric
+ * cones (5 draws vs old 15), instanced overhead fixture cans + emissive lenses (2 draws),
+ * and soft gobo floor pools.
+ *
  * @param {{ platformTopY: number, recordSurfaceGlowY: number }} yRefs
  * @param {{ addToScene: Function, disposables: object[] }} ctx
+ * @param {THREE.CanvasTexture} hullTex
  * @returns {{
  *   update: (
  *     timeMs: number,
@@ -622,190 +1160,157 @@ function createHorizonFog(ctx) {
  *   ) => void,
  * }}
  */
-function createSpotlightSystem(yRefs, ctx) {
+function createSpotlightSystem(yRefs, ctx, hullTex) {
   const { platformTopY, recordSurfaceGlowY } = yRefs;
   const spotlightBeamAxisY = new THREE.Vector3(0, 1, 0);
   const spotlightBeamMid = new THREE.Vector3();
   const spotlightBeamDir = new THREE.Vector3();
   const spotlightLightPosScratch = new THREE.Vector3();
   const spotlightTargetScratch = new THREE.Vector3();
+  const fixtureDummy = new THREE.Object3D();
 
-  // * Floor pool — softer radial stops than the old 0.8/0.45 hard core so the foot
-  // * of each beam melts into the vinyl (same soft-disc lesson as Sundial sun/glint).
-  const spotlightPoolTextureCanvas = document.createElement("canvas");
-  spotlightPoolTextureCanvas.width = 128;
-  spotlightPoolTextureCanvas.height = 128;
-  const spotlightPoolTextureCtx = spotlightPoolTextureCanvas.getContext("2d");
-  const spotlightPoolGradient = spotlightPoolTextureCtx.createRadialGradient(
-    64,
-    64,
-    0,
-    64,
-    64,
-    64,
-  );
-  spotlightPoolGradient.addColorStop(0, "rgba(255, 255, 255, 0.72)");
-  spotlightPoolGradient.addColorStop(0.28, "rgba(255, 255, 255, 0.32)");
-  spotlightPoolGradient.addColorStop(0.62, "rgba(255, 255, 255, 0.08)");
-  spotlightPoolGradient.addColorStop(1, "rgba(255, 255, 255, 0)");
-  spotlightPoolTextureCtx.fillStyle = spotlightPoolGradient;
-  spotlightPoolTextureCtx.fillRect(0, 0, 128, 128);
-  const spotlightPoolTexture = new THREE.CanvasTexture(spotlightPoolTextureCanvas);
-  spotlightPoolTexture.needsUpdate = true;
-  ctx.disposables.push(spotlightPoolTexture);
+  const spotlightPoolTexture = createSpotlightPoolTexture(ctx);
+  // * Unit-height open-ended tapered cone: scaled to exact source→target length each tick.
+  const sharedBeamGeo = new THREE.CylinderGeometry(0.42, 3.05, 1.0, 28, 1, true);
+  const sharedGlowGeo = new THREE.CircleGeometry(5.6, 40);
+  ctx.disposables.push(sharedBeamGeo, sharedGlowGeo);
 
-  // * Beam alpha (Sundial soft-strip recipe): flat-opacity additive cylinders print their
-  // * geometry rims as hard neon cones under tone-map + bloom. Alpha-grade along the
-  // * beam length (v) so lamp aperture + floor foot dissolve to 0 — same fix as the
-  // * run-2 horizon "cross" on Sundial haze / god-rays. Shared across all 5 spots.
-  // * Cylinder UV: v=0 floor end, v=1 source end. Canvas y is top-down; flip the
-  // * gradient like Sundial buildSoftStripTexture so stop 0 = UV v 0 (floor).
-  const beamTexCanvas = document.createElement("canvas");
-  beamTexCanvas.width = 2;
-  beamTexCanvas.height = 128;
-  const beamTexCtx = beamTexCanvas.getContext("2d");
-  const beamGrad = beamTexCtx.createLinearGradient(0, 128, 0, 0);
-  // * t = UV v: 0 floor → 1 source. Transparent at both ends, solid mid-body.
-  beamGrad.addColorStop(0.0, "rgba(255, 255, 255, 0)");
-  beamGrad.addColorStop(0.12, "rgba(255, 255, 255, 0.18)");
-  beamGrad.addColorStop(0.38, "rgba(255, 255, 255, 0.95)");
-  beamGrad.addColorStop(0.78, "rgba(255, 255, 255, 1)");
-  beamGrad.addColorStop(0.92, "rgba(255, 255, 255, 0.55)");
-  beamGrad.addColorStop(1.0, "rgba(255, 255, 255, 0)");
-  beamTexCtx.fillStyle = beamGrad;
-  beamTexCtx.fillRect(0, 0, 2, 128);
-  const spotlightBeamTexture = new THREE.CanvasTexture(beamTexCanvas);
-  spotlightBeamTexture.needsUpdate = true;
-  spotlightBeamTexture.colorSpace = THREE.NoColorSpace;
-  ctx.disposables.push(spotlightBeamTexture);
+  const spotlightConfigs = [
+    { color: CART_COLORS.pink.hex, angleDeg: -90, driftSpeed: 0.056, sweepSpeed: 0.28, phase: 0.0 },
+    { color: CART_COLORS.blue.hex, angleDeg: -18, driftSpeed: 0.0455, sweepSpeed: 0.23, phase: 1.4 },
+    { color: CART_COLORS.green.hex, angleDeg: 54, driftSpeed: 0.0525, sweepSpeed: 0.31, phase: 2.8 },
+    { color: CART_COLORS.yellow.hex, angleDeg: 126, driftSpeed: 0.0385, sweepSpeed: 0.21, phase: 4.2 },
+    { color: CART_COLORS.neonOrange.hex, angleDeg: 198, driftSpeed: 0.049, sweepSpeed: 0.26, phase: 5.6 },
+  ];
 
-  function positionSpotlightBeam(beamGroup, source, target) {
-    beamGroup.position.copy(spotlightBeamMid.copy(source).add(target).multiplyScalar(0.5));
-    beamGroup.quaternion.setFromUnitVectors(
-      spotlightBeamAxisY,
-      spotlightBeamDir.copy(source).sub(target).normalize(),
-    );
-  }
+  // * Instanced overhead moving-head fixture housings + glowing aperture lenses (2 draws total).
+  const fixtureGeo = buildOverheadFixtureGeometry();
+  const fixtureMat = new THREE.MeshStandardMaterial({
+    map: hullTex,
+    color: 0x9aa4c2,
+    emissive: 0x16182a,
+    emissiveIntensity: 0.65,
+    metalness: 0.72,
+    roughness: 0.42,
+    fog: false,
+  });
+  const fixtureMesh = new THREE.InstancedMesh(fixtureGeo, fixtureMat, spotlightConfigs.length);
+  fixtureMesh.name = "classicOverheadSpotFixtures";
+  fixtureMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  fixtureMesh.frustumCulled = false;
+  ctx.addToScene(fixtureMesh);
+  registerMirrorExclude(fixtureMesh);
 
-  function addSpotlightWithBeam({ color, position, intensity, target }) {
-    const baseColor = new THREE.Color(color);
-    // * Wider penumbra so the real SpotLight pool matches the soft mesh foot
-    // * (was 0.2 — hard cookie edge against the vinyl).
-    const light = new THREE.SpotLight(color, intensity, 60, Math.PI / 8.75, 0.5, 1.1);
-    light.position.copy(position);
-    light.target.position.set(target.x, platformTopY, target.z);
-    ctx.addToScene(light);
-    ctx.addToScene(light.target);
+  const lensGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.08, 16);
+  lensGeo.translate(0, -0.32, 0);
+  const lensMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    toneMapped: false,
+    fog: false,
+  });
+  const lensMesh = new THREE.InstancedMesh(lensGeo, lensMat, spotlightConfigs.length);
+  lensMesh.name = "classicOverheadSpotLenses";
+  lensMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  lensMesh.frustumCulled = false;
+  ctx.addToScene(lensMesh);
+  registerMirrorExclude(lensMesh);
+  ctx.disposables.push(fixtureGeo, fixtureMat, lensGeo, lensMat);
 
-    const beamTarget = new THREE.Vector3(target.x, platformTopY, target.z);
-    const height = Math.max(0.01, position.y - platformTopY);
-    const beamGroup = new THREE.Group();
-    // * Outer layer a bit wider/softer = haze shell; peak opacity close to pre-soft
-    // * values so the wash still reads (map alpha does the edge melt).
-    const beamLayers = [
-      { sourceRadius: 0.42, floorRadius: 1.15, opacity: 0.13 },
-      { sourceRadius: 0.72, floorRadius: 2.05, opacity: 0.065 },
-      { sourceRadius: 1.05, floorRadius: 3.15, opacity: 0.028 },
-    ];
-    /** @type {THREE.MeshBasicMaterial[]} */
-    const beamMats = [];
+  function positionSpotlightBeam(beamMesh, source, target, idx) {
+    spotlightBeamDir.copy(source).sub(target);
+    const len = Math.max(0.1, spotlightBeamDir.length());
+    spotlightBeamDir.divideScalar(len);
 
-    for (const layer of beamLayers) {
-      const beamGeo = new THREE.CylinderGeometry(
-        layer.sourceRadius,
-        layer.floorRadius,
-        height,
-        16,
-        1,
-        true,
-      );
-      const beamMat = new THREE.MeshBasicMaterial({
-        color: baseColor.clone(),
-        map: spotlightBeamTexture,
-        transparent: true,
-        opacity: layer.opacity,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        // * Bypass NeutralToneMapping @ exposure 0.4 so neon beams stay saturated
-        // * (same treatment lasers got in the visual polish pass).
-        toneMapped: false,
-        fog: false,
-      });
-      beamMat.userData.baseOpacity = layer.opacity;
-      beamGroup.add(new THREE.Mesh(beamGeo, beamMat));
-      beamMats.push(beamMat);
-      ctx.disposables.push(beamGeo, beamMat);
-    }
+    beamMesh.position.copy(spotlightBeamMid.copy(source).add(target).multiplyScalar(0.5));
+    beamMesh.quaternion.setFromUnitVectors(spotlightBeamAxisY, spotlightBeamDir);
+    beamMesh.scale.set(1, len, 1);
 
-    positionSpotlightBeam(beamGroup, position, beamTarget);
-    ctx.addToScene(beamGroup);
-
-    const glowGeo = new THREE.CircleGeometry(5.6, 48);
-    const glowMat = new THREE.MeshBasicMaterial({
-      map: spotlightPoolTexture,
-      color: baseColor.clone(),
-      transparent: true,
-      opacity: 0.34,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      toneMapped: false,
-    });
-    glowMat.userData.baseOpacity = 0.34;
-    const glowMesh = new THREE.Mesh(glowGeo, glowMat);
-    glowMesh.rotation.x = -Math.PI / 2;
-    glowMesh.position.set(beamTarget.x, recordSurfaceGlowY, beamTarget.z);
-    glowMesh.renderOrder = 2;
-    ctx.addToScene(glowMesh);
-    ctx.disposables.push(glowGeo, glowMat);
-
-    return {
-      light,
-      beamGroup,
-      glowMesh,
-      glowMat,
-      beamMats,
-      baseColor,
-      baseIntensity: intensity,
-    };
+    fixtureDummy.position.copy(source);
+    fixtureDummy.quaternion.copy(beamMesh.quaternion);
+    fixtureDummy.scale.setScalar(1);
+    fixtureDummy.updateMatrix();
+    fixtureMesh.setMatrixAt(idx, fixtureDummy.matrix);
+    lensMesh.setMatrixAt(idx, fixtureDummy.matrix);
   }
 
   const spotlightEntries = [];
-  const spotlightPositionRadius = CONFIG.record.radius * 0.7;
-  const spotlightHeight = 25;
-  // * Authored under exposure 0.4 + OutputPass; 12 read as a dull grey wash on the vinyl.
+  const spotlightPositionRadius = CONFIG.record.radius * 0.74;
+  const spotlightHeight = 25.5;
   const spotlightIntensity = 22;
-  const spotlightDriftAmplitudeRad = (18 * Math.PI) / 180;
-  const spotlightConfigs = [
-    { color: CART_COLORS.pink.hex, angleDeg: -90, driftSpeed: 0.056, phase: 0.0 },
-    { color: CART_COLORS.blue.hex, angleDeg: -18, driftSpeed: 0.0455, phase: 1.4 },
-    { color: CART_COLORS.green.hex, angleDeg: 54, driftSpeed: 0.0525, phase: 2.8 },
-    { color: CART_COLORS.yellow.hex, angleDeg: 126, driftSpeed: 0.0385, phase: 4.2 },
-    { color: CART_COLORS.neonOrange.hex, angleDeg: 198, driftSpeed: 0.049, phase: 5.6 },
-  ];
+  const spotlightDriftAmplitudeRad = (16 * Math.PI) / 180;
+  // * Tuned for single-multiply AdditiveBlending: silky visible shafts without washing blacks.
+  const BEAM_BASE_OPACITY = 0.145;
 
-  for (const cfg of spotlightConfigs) {
+  for (let i = 0; i < spotlightConfigs.length; i += 1) {
+    const cfg = spotlightConfigs[i];
+    const baseColor = new THREE.Color(cfg.color);
     const baseAngleRad = (cfg.angleDeg * Math.PI) / 180;
     const position = new THREE.Vector3(
       Math.cos(baseAngleRad) * spotlightPositionRadius,
       spotlightHeight,
       Math.sin(baseAngleRad) * spotlightPositionRadius,
     );
-    const target = new THREE.Vector3(position.x, 0, position.z);
-    const entry = addSpotlightWithBeam({
-      color: cfg.color,
-      position,
-      intensity: spotlightIntensity,
-      target,
+    const target = new THREE.Vector3(
+      Math.cos(baseAngleRad + 0.32) * (CONFIG.record.radius * 0.64),
+      platformTopY,
+      Math.sin(baseAngleRad + 0.32) * (CONFIG.record.radius * 0.64),
+    );
+
+    const light = new THREE.SpotLight(cfg.color, spotlightIntensity, 64, Math.PI / 8.5, 0.55, 1.1);
+    light.position.copy(position);
+    light.target.position.copy(target);
+    ctx.addToScene(light);
+    ctx.addToScene(light.target);
+
+    const beamMat = createVolumetricBeamMaterial(baseColor, BEAM_BASE_OPACITY);
+    beamMat.uniforms.uPhase.value = cfg.phase;
+    const beamMesh = new THREE.Mesh(sharedBeamGeo, beamMat);
+    beamMesh.name = `classicSpotBeam_${i}`;
+    beamMesh.renderOrder = 3;
+    positionSpotlightBeam(beamMesh, position, target, i);
+    ctx.addToScene(beamMesh);
+    registerMirrorExclude(beamMesh);
+
+    lensMesh.setColorAt(i, baseColor);
+
+    const glowMat = new THREE.MeshBasicMaterial({
+      map: spotlightPoolTexture,
+      color: baseColor.clone(),
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
     });
+    glowMat.userData.baseOpacity = 0.28;
+    const glowMesh = new THREE.Mesh(sharedGlowGeo, glowMat);
+    glowMesh.rotation.x = -Math.PI / 2;
+    glowMesh.position.set(target.x, recordSurfaceGlowY, target.z);
+    glowMesh.renderOrder = 2;
+    ctx.addToScene(glowMesh);
+    registerMirrorExclude(glowMesh);
+    ctx.disposables.push(beamMat, glowMat);
+
     spotlightEntries.push({
-      ...entry,
+      light,
+      beamMesh,
+      beamMat,
+      glowMesh,
+      glowMat,
+      baseColor,
+      baseIntensity: spotlightIntensity,
       baseAngleRad,
       driftSpeed: cfg.driftSpeed,
+      sweepSpeed: cfg.sweepSpeed,
       phase: cfg.phase,
+      index: i,
     });
   }
+
+  fixtureMesh.instanceMatrix.needsUpdate = true;
+  lensMesh.instanceMatrix.needsUpdate = true;
+  if (lensMesh.instanceColor) lensMesh.instanceColor.needsUpdate = true;
 
   const _spotReactiveColor = new THREE.Color();
 
@@ -816,90 +1321,160 @@ function createSpotlightSystem(yRefs, ctx) {
      */
     update: (timeMs, reactive = null) => {
       const nowSec = timeMs * 0.001;
-      // * Keep leader tint subtle — 0.42 was washing every booth-color spot into one
-      // * muddy accent and killed the multi-color rave wash over the dancefloor.
       const leaderMix = reactive?.hasLeader ? 0.16 : 0;
       const koT = reactive?.koT ?? 0;
       const intensityMul = reactive?.intensityMul ?? 1;
       const wantsReactiveTint = leaderMix > 0 || koT > 0;
 
-      for (const entry of spotlightEntries) {
+      for (let i = 0; i < spotlightEntries.length; i += 1) {
+        const entry = spotlightEntries[i];
         const drift =
           Math.sin(nowSec * entry.driftSpeed * Math.PI * 2 + entry.phase) *
           spotlightDriftAmplitudeRad;
-        const angle = entry.baseAngleRad + drift;
+        const lampAngle = entry.baseAngleRad + drift;
+
         spotlightLightPosScratch.set(
-          Math.cos(angle) * spotlightPositionRadius,
+          Math.cos(lampAngle) * spotlightPositionRadius,
           spotlightHeight,
-          Math.sin(angle) * spotlightPositionRadius,
+          Math.sin(lampAngle) * spotlightPositionRadius,
         );
+
+        // * Angled rave sweep: targets trace the vinyl groove band (r ~13.7..19.5 m, strictly
+        // * clear of the 7 m center label) so beams cross organically without blowing out the label.
+        const aimAngle = lampAngle + 0.38 * Math.sin(nowSec * entry.sweepSpeed + entry.phase * 1.3);
+        const aimRadius = CONFIG.record.radius * (0.63 + 0.11 * Math.cos(nowSec * entry.sweepSpeed * 0.72 + entry.phase));
         spotlightTargetScratch.set(
-          spotlightLightPosScratch.x,
+          Math.cos(aimAngle) * aimRadius,
           platformTopY,
-          spotlightLightPosScratch.z,
+          Math.sin(aimAngle) * aimRadius,
         );
+
         entry.light.position.copy(spotlightLightPosScratch);
         entry.light.target.position.copy(spotlightTargetScratch);
         entry.light.target.updateMatrix();
-        positionSpotlightBeam(entry.beamGroup, spotlightLightPosScratch, spotlightTargetScratch);
+        positionSpotlightBeam(entry.beamMesh, spotlightLightPosScratch, spotlightTargetScratch, i);
         entry.glowMesh.position.set(
           spotlightTargetScratch.x,
           recordSurfaceGlowY,
           spotlightTargetScratch.z,
         );
+        entry.glowMesh.rotation.z = nowSec * 0.18 + entry.phase;
 
-        // * Soft intensity breathe (pre-reactive behaviour) so idle spots stay alive.
         const wobble = 0.88 + 0.12 * Math.sin(nowSec * 1.05 + entry.phase);
         entry.light.intensity = entry.baseIntensity * wobble * intensityMul;
+        entry.beamMat.uniforms.uTime.value = nowSec;
 
         if (wantsReactiveTint && reactive) {
-          // * KO / sole-leader only — otherwise leave pure cart-palette colors alone.
           _spotReactiveColor
             .copy(entry.baseColor)
             .lerp(reactive.accentColor, leaderMix + koT * 0.45);
           entry.light.color.copy(_spotReactiveColor);
-          for (const mat of entry.beamMats) {
-            mat.color.copy(_spotReactiveColor);
-            mat.opacity = (mat.userData.baseOpacity ?? 0.05) * (1 + koT * 0.85);
-          }
-          if (entry.glowMat) {
-            entry.glowMat.color.copy(_spotReactiveColor);
-            entry.glowMat.opacity = (entry.glowMat.userData.baseOpacity ?? 0.3) * (1 + koT * 0.7);
-          }
+          entry.beamMat.uniforms.uColor.value.copy(_spotReactiveColor);
+          entry.beamMat.uniforms.uOpacity.value =
+            (entry.beamMat.userData.baseOpacity ?? BEAM_BASE_OPACITY) * (1 + koT * 0.65);
+          entry.glowMat.color.copy(_spotReactiveColor);
+          entry.glowMat.opacity = (entry.glowMat.userData.baseOpacity ?? 0.28) * (1 + koT * 0.6);
         } else {
-          // * Restore palette identity after a KO flash or when leader drops to a tie.
           entry.light.color.copy(entry.baseColor);
-          for (const mat of entry.beamMats) {
-            mat.color.copy(entry.baseColor);
-            mat.opacity = mat.userData.baseOpacity ?? 0.05;
-          }
-          if (entry.glowMat) {
-            entry.glowMat.color.copy(entry.baseColor);
-            entry.glowMat.opacity = entry.glowMat.userData.baseOpacity ?? 0.3;
-          }
+          entry.beamMat.uniforms.uColor.value.copy(entry.baseColor);
+          entry.beamMat.uniforms.uOpacity.value =
+            entry.beamMat.userData.baseOpacity ?? BEAM_BASE_OPACITY;
+          entry.glowMat.color.copy(entry.baseColor);
+          entry.glowMat.opacity = entry.glowMat.userData.baseOpacity ?? 0.28;
         }
       }
+      fixtureMesh.instanceMatrix.needsUpdate = true;
+      lensMesh.instanceMatrix.needsUpdate = true;
     },
   };
 }
 
 /**
- * Initializes the space-skybox environment: starfield, nebula, planets, galaxies, UFOs,
- * drifting spotlight system, ground disc/grid, and horizon fog. Adds everything to the
- * scene and tracks objects/disposables so the whole set can be torn down with
+ * Low-lying, mirror-excluded drifting club-haze curtain hovering above the outer pit/moat
+ * rim (1 draw call). Gives lower lasers and booths a subtle airborne medium without lifting
+ * Rule 3 dancefloor blacks or touching the floor.
+ *
+ * @param {number} pitInnerRadius
+ * @param {{ addToScene: Function, disposables: object[] }} ctx
+ * @returns {{ update: (timeMs: number) => void }}
+ */
+function createMoatClubHaze(pitInnerRadius, ctx) {
+  const hazeRadius = pitInnerRadius - 0.6;
+  const hazeHeight = 5.4;
+  const geo = new THREE.CylinderGeometry(hazeRadius + 2.2, hazeRadius - 1.2, hazeHeight, 64, 1, true);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uPink: { value: new THREE.Color(CART_COLORS.pink.hex) },
+      uCyan: { value: new THREE.Color(CART_COLORS.blue.hex) },
+      uViolet: { value: new THREE.Color(0x6b22d6) },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uPink;
+      uniform vec3 uCyan;
+      uniform vec3 uViolet;
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+
+      void main() {
+        float ang = atan(vWorldPos.z, vWorldPos.x);
+        // * Smooth vertical bell — strictly 0 at both top and bottom borders (zero hard edges).
+        float vEnv = smoothstep(0.0, 0.34, vUv.y) * smoothstep(1.0, 0.38, vUv.y);
+        // * Drifting wispy smoke patches around the perimeter.
+        float w1 = 0.5 + 0.5 * sin(ang * 5.0 + uTime * 0.18 + sin(ang * 3.0 - uTime * 0.11));
+        float w2 = 0.5 + 0.5 * cos(ang * 9.0 - uTime * 0.24 + vUv.y * 4.5);
+        float puff = smoothstep(0.22, 0.92, w1 * 0.6 + w2 * 0.4);
+
+        vec3 tint = mix(uViolet, mix(uPink, uCyan, 0.5 + 0.5 * sin(ang * 2.0 + uTime * 0.14)), 0.45);
+        // * AdditiveBlending multiplies RGB by alpha once — unpremultiplied tint at low alpha.
+        float alpha = vEnv * puff * 0.045;
+        gl_FragColor = vec4(tint, alpha);
+      }
+    `,
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = "classicMoatClubHaze";
+  mesh.position.y = 0.35;
+  mesh.renderOrder = 2;
+  ctx.addToScene(mesh);
+  registerMirrorExclude(mesh);
+  ctx.disposables.push(geo, mat);
+
+  return {
+    /** @param {number} timeMs */
+    update(timeMs) {
+      mat.uniforms.uTime.value = timeMs * 0.001;
+    },
+  };
+}
+
+/**
+ * Initializes the space-skybox environment: starfield, soft nebulae, textured ringed planet,
+ * moon, club station, sculpted UFOs, Fresnel volumetric spotlights + overhead fixtures, and
+ * subtle moat club haze. Tracks all objects/disposables for clean teardown via
  * {@link disposeSceneExtras}.
  *
- * Sky dressing (stars/nebulae/planets/UFOs) lives under a single `skyRoot` that slowly
- * yaws and parallax-lags the camera for depth. Spotlights/ground/horizon stay world-fixed.
- *
  * @param {THREE.Scene} scene Root scene.
- * @param {number} pitInnerRadius Inner pit radius from the active level (ground ring start).
- * @param {{ enabled?: boolean }} [options] When `enabled` is false (e.g. Backrooms, Zanzibar,
- *   testArena), the rig is never built at all — not just hidden — so the per-level-load cost
- *   of the starfield, nebula spheres, planets, UFOs, spotlight system, and horizon
- *   fog cylinder is skipped entirely for levels that would immediately hide it. The returned
- *   object still matches the enabled shape (empty `sceneRoots`/`disposables`, a no-op
- *   `update`) so callers can update/dispose it unconditionally.
+ * @param {number} pitInnerRadius Inner pit radius from the active level.
+ * @param {{ enabled?: boolean }} [options]
  * @returns {{
  *   scene: THREE.Scene,
  *   sceneRoots: THREE.Object3D[],
@@ -923,8 +1498,6 @@ export function initSceneExtras(scene, pitInnerRadius, options = {}) {
   const disposables = [];
   const sceneRoots = [];
 
-  // * Multi-layer sky — far/mid/near groups with independent parallax + yaw so pans
-  // * read depth. Spotlights/ground/horizon stay world-locked on the scene.
   const skyRoot = new THREE.Group();
   skyRoot.name = "classicSkyRoot";
   const skyFar = new THREE.Group();
@@ -936,6 +1509,7 @@ export function initSceneExtras(scene, pitInnerRadius, options = {}) {
   skyRoot.add(skyFar, skyMid, skyNear);
   scene.add(skyRoot);
   sceneRoots.push(skyRoot);
+  registerMirrorExclude(skyRoot);
 
   const ctx = {
     disposables,
@@ -959,21 +1533,20 @@ export function initSceneExtras(scene, pitInnerRadius, options = {}) {
     createRadialTexture: (stops) => createRadialTexture(stops, ctx),
   };
 
-  // * Neon void dome first (behind stars); sparse nebula blips + landmarks on top.
+  const hullTex = createHullMetalTexture(ctx);
   const neonVoidSkyMat = createNeonVoidSky(ctx);
   createStarfield(ctx);
   createNebulaClouds(ctx);
   createPlanets(ctx);
   createGalaxies(ctx);
-  const ufos = createUfos(ctx);
+  const ufos = createUfos(ctx, hullTex);
 
   const platformTopY = CONFIG.record.y + CONFIG.record.thickness / 2;
   const recordSurfaceGlowY =
     platformTopY + CONFIG.record.surface.concentricRings.yOffset + 0.018;
 
-  const spotlights = createSpotlightSystem({ platformTopY, recordSurfaceGlowY }, ctx);
-  createGround(pitInnerRadius, ctx);
-  createHorizonFog(ctx);
+  const spotlights = createSpotlightSystem({ platformTopY, recordSurfaceGlowY }, ctx, hullTex);
+  const moatHaze = createMoatClubHaze(pitInnerRadius, ctx);
 
   return {
     scene,
@@ -1007,7 +1580,7 @@ export function initSceneExtras(scene, pitInnerRadius, options = {}) {
         skyNear.position.z = -cz * SKY_PARALLAX_NEAR;
       }
       ufos.update(timeMs);
-      // * Leader/KO sample drives floor spot colors/intensity (club reacts to play).
+      moatHaze.update(timeMs);
       const reactive = sampleArenaReactive(timeMs);
       spotlights.update(timeMs, reactive);
     },

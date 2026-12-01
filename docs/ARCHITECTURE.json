@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-11-30T23:58:10.393Z",
-    "commit": "39157b24"
+    "at": "2026-12-01T00:23:48.704Z",
+    "commit": "129291ea"
   },
-  "source_digest": "66a26823",
+  "source_digest": "101c5159",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -954,6 +954,12 @@
         "state": "done"
       },
       {
+        "id": "RAVE-GFX-ATMO-1",
+        "what": "Cart Rave Card 1/4: Fresnel spotlights, tapered mast-aligned lasers, moat haze, planet/UFOs",
+        "status": "landed on `cart-clash` (unshipped); RAVE-GFX-ATMO-1-PT-1 owed",
+        "state": "waiting"
+      },
+      {
         "id": "BRAND-1",
         "what": "Domain cutover",
         "status": "🧊 frozen ([brand.md](./brand.md))",
@@ -961,7 +967,7 @@
       }
     ],
     "next_actions": [
-      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: STORE-GFX-PERIMETER/PILE/BOOTH/CEILING-1-PT-1, SUNDIAL-GFX-HORIZON/CENTER/ARCH/SEA-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
+      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: RAVE-GFX-ATMO-1-PT-1, STORE-GFX-*-PT-1, SUNDIAL-GFX-*-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
       {
@@ -1106,11 +1112,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 14,
+          "Medium": 15,
           "High": 2,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "RAVE-GFX-ATMO-1-PT-1 — Cart Rave Fresnel volumetric spotlights, tapered mast-aligned lasers, moat haze & sculpted sky craft",
+            "notes": "**Owed: Wyatt playtest — RAVE-GFX-ATMO-1-PT-1 — upgraded Cart Rave overhead spotlights, tapered sky/stage/moat lasers, club haze, and ringed planet/UFOs read cleanly with preserved Rule 3 blacks.** Pushed on `cart-clash` (not yet deployed — verify via `npm run dev:local` or after ship).<br>1. Start Solo on Cart Rave (High) and drive around the vinyl: verify the 5 overhead spotlights sweep diagonally with soft Fresnel edges and zero vertical stair-stepped stripe artifacts, and their floor pools stay on the groove band without blowing out the `CART RAVE` center label.<br>2. Look up past the jumbotron and upper rim: confirm the 8 sky lasers launch directly from the 8 upper-rim mast beacon tips and arc inward cleanly, all 46 lasers show smooth tapered cores with glowing aperture hotspots and zero hard chopped ends, and overhead moving-head lamp housings/drop pipes sit above the spotlight cones.<br>3. Check the sky backdrop above the parapet: verify the banded ringed planet has a soft Fresnel glow (no hard pink ring edge), the two UFO cruisers read as sculpted dark-metal saucers with neon rings (not flat grey domes), and subtle moat haze drifts above the outer rim without lifting floor blacks or showing up in the vinyl Reflector.<br>4. Reload with `?preset=low` and verify smooth FPS and intact Low-tier budget — PASS if atmosphere/sky/lasers read sharply with preserved Rule 3 blacks and zero floor/physics changes.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "STORE-GFX-PERIMETER-1-PT-1 — Storerooms perimeter walls, shelves, doorways, pit-ring silhouettes & broadloom carpet",
