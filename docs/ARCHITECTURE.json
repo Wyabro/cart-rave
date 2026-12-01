@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-01T02:11:49.739Z",
-    "commit": "6745892b"
+    "at": "2026-12-01T04:20:51.325Z",
+    "commit": "c5419f61"
   },
-  "source_digest": "1aaf8848",
+  "source_digest": "edd45bae",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -962,14 +962,14 @@
       {
         "id": "SHATTER-GFX-1",
         "what": "Cart death explosion visual overhaul (plasma shader, multi-axis shockwaves, velocity sparks, billowing smoke, cooling scrap, shaft flare)",
-        "status": "Landed on `cart-clash` (`6745892b`, not yet deployed); SHATTER-GFX-PT-1 owed",
-        "state": "waiting"
+        "status": "✅ shipped `6745892b` (in prod `c5419f61`, Worker `eb3bf56c`); SHATTER-GFX-PT-1 owed",
+        "state": "done"
       },
       {
         "id": "DEATH-ARENA-GFX-1",
         "what": "Sundial water-death shader/crown/arcs overhaul + Cart Rave/Storerooms/Night Shift arena death finishes",
-        "status": "Landed on `cart-clash` (not yet deployed); DEATH-ARENA-GFX-PT-1 owed",
-        "state": "waiting"
+        "status": "✅ shipped `c5419f61` Worker `eb3bf56c-1290-4e0b-8915-d441b6357a21` (`index-CdWvSYgr.js`, 29 refs, 0×404); DEATH-ARENA-GFX-PT-1 owed",
+        "state": "done"
       },
       {
         "id": "BRAND-1",
@@ -979,7 +979,7 @@
       }
     ],
     "next_actions": [
-      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: DEATH-ARENA-GFX-PT-1, SHATTER-GFX-PT-1 (local/post-ship), RAVE-GFX-*-PT-1, STORE-GFX-*-PT-1, SUNDIAL-GFX-*-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
+      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: DEATH-ARENA-GFX-PT-1, SHATTER-GFX-PT-1, RAVE-GFX-*-PT-1, STORE-GFX-*-PT-1, SUNDIAL-GFX-*-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
       {
@@ -1132,13 +1132,13 @@
           {
             "pri": "Medium",
             "item": "DEATH-ARENA-GFX-PT-1 — Sundial water-death plume/crown/arcs overhaul & per-arena death finishes (Cart Rave, Storerooms, Night Shift)",
-            "notes": "**Owed: Wyatt playtest — DEATH-ARENA-GFX-PT-1 — Sundial's sculpted splash crown, curved aerated geyser shader, and velocity water arcs plus arena-specific death finishes on Cart Rave, Storerooms, and Night Shift read sharply on High and Low with zero first-KO hitch.** *Pushed to `cart-clash`, not yet deployed — test locally (`npm run dev:local`) or after ship.*<br>1. Start Solo on Sundial Station (High) and knock a cart (or drive) into the ocean: verify the sculpted flared 3D entry splash crown with sunset rim glint, velocity-aligned bouncing water-spray arcs, and then on underwater detonation the curved flaring aerated geyser column breaking into frothy ribbons over the plasma shockwave and concentric ocean ripples.<br>2. Score KOs in Cart Rave's pit (verify rising neon club-haze updraft plumes + buoyant embers drifting up toward the pit lip), The Storerooms (verify warm fluorescent dust billows + fluttering flat acoustic-tile/cardboard chips), and Night Shift (verify crosswind-sheared smoke/sparks + cool skyline vapor wisps streaming downwind).<br>3. Reload with `?preset=low` across Sundial and one other arena to confirm clean Low-tier particle scaling, smooth FPS, zero first-splash/first-KO hitch, and unchanged collisions/floors — PASS if every arena's death finish feels custom-crafted for its world.",
+            "notes": "**Owed: Wyatt playtest — DEATH-ARENA-GFX-PT-1 — Sundial's sculpted splash crown, curved aerated geyser shader, and velocity water arcs plus arena-specific death finishes on Cart Rave, Storerooms, and Night Shift read sharply on High and Low with zero first-KO hitch.** *Prod `c5419f61` (Worker `eb3bf56c`, hard-refresh https://www.cartclash.lol/).*<br>1. Start Solo on Sundial Station (High) and knock a cart (or drive) into the ocean: verify the sculpted flared 3D entry splash crown with sunset rim glint, velocity-aligned bouncing water-spray arcs, and then on underwater detonation the curved flaring aerated geyser column breaking into frothy ribbons over the plasma shockwave and concentric ocean ripples.<br>2. Score KOs in Cart Rave's pit (verify rising neon club-haze updraft plumes + buoyant embers drifting up toward the pit lip), The Storerooms (verify warm fluorescent dust billows + fluttering flat acoustic-tile/cardboard chips), and Night Shift (verify crosswind-sheared smoke/sparks + cool skyline vapor wisps streaming downwind).<br>3. Reload with `?preset=low` across Sundial and one other arena to confirm clean Low-tier particle scaling, smooth FPS, zero first-splash/first-KO hitch, and unchanged collisions/floors — PASS if every arena's death finish feels custom-crafted for its world.",
             "ship1": null
           },
           {
             "pri": "Medium",
             "item": "SHATTER-GFX-PT-1 — upgraded neon-plasma cart death explosion, velocity sparks, billowing soot & shaft flare",
-            "notes": "**Owed: Wyatt playtest — SHATTER-GFX-PT-1 — upgraded cart death explosions read sharply across arenas on High and Low with zero first-KO hitch and preserved Rule 3 blacks.** *Pushed to `cart-clash`, not yet deployed — test locally (`npm run dev:local`) or after ship.*<br>1. Start Solo on Cart Rave (High) and knock a cart (or drop) into the center pit: verify the starburst flash, turbulent Fresnel neon-plasma fireball tearing open into glowing fissures, horizontal + angled 3D shockwave rings, long velocity-aligned dual-tone spark needles ricocheting inside the pit, billowing dark soot + inner glow smoke, sculpted bent scrap bars & broken neon rods, and the brief neon bounce flare lighting up the pit shaft wall.<br>2. Repeat a KO on The Storerooms, Sundial Station (verify waterline clamp + blend with ocean splash/burst), and Night Shift — confirm explosions read crisply against both dark and bright arenas without blowing out bloom or lifting Rule 3 blacks.<br>3. Reload with `?preset=low` and score KOs to verify clean Low-tier fallback (single shockwave ring, reduced sparks/smoke, zero shaft flare, smooth FPS) and zero first-KO shader hitch — PASS if death explosions match the upgraded arena craft with unchanged gameplay/physics.",
+            "notes": "**Owed: Wyatt playtest — SHATTER-GFX-PT-1 — upgraded cart death explosions read sharply across arenas on High and Low with zero first-KO hitch and preserved Rule 3 blacks.** *Prod `c5419f61` (Worker `eb3bf56c`, hard-refresh https://www.cartclash.lol/).*<br>1. Start Solo on Cart Rave (High) and knock a cart (or drop) into the center pit: verify the starburst flash, turbulent Fresnel neon-plasma fireball tearing open into glowing fissures, horizontal + angled 3D shockwave rings, long velocity-aligned dual-tone spark needles ricocheting inside the pit, billowing dark soot + inner glow smoke, sculpted bent scrap bars & broken neon rods, and the brief neon bounce flare lighting up the pit shaft wall.<br>2. Repeat a KO on The Storerooms, Sundial Station (verify waterline clamp + blend with ocean splash/burst), and Night Shift — confirm explosions read crisply against both dark and bright arenas without blowing out bloom or lifting Rule 3 blacks.<br>3. Reload with `?preset=low` and score KOs to verify clean Low-tier fallback (single shockwave ring, reduced sparks/smoke, zero shaft flare, smooth FPS) and zero first-KO shader hitch — PASS if death explosions match the upgraded arena craft with unchanged gameplay/physics.",
             "ship1": null
           },
           {
