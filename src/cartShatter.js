@@ -64,6 +64,11 @@ const _hotWhite = new THREE.Color(0xffffff);
 const _ember = new THREE.Color(0xff9238);
 const _sootDark = new THREE.Color(0x161220);
 const _steelDark = new THREE.Color(0x3a404d);
+const _dustLight = new THREE.Color(0xd8d2b0);
+const _dustMid = new THREE.Color(0xb8af88);
+const _tileOffWhite = new THREE.Color(0xdfd9be);
+const _tileCardboard = new THREE.Color(0xb49f78);
+const _nightVapor = new THREE.Color(0x4a6aa8);
 
 // ---------------------------------------------------------------------------
 // Deterministic seeded PRNG for procedural canvas textures
@@ -347,6 +352,7 @@ const _sharedShaftCylinderGeo = new THREE.CylinderGeometry(1, 1, 1, 64, 1, true)
 const _sharedSparkNeedleGeo = buildSparkNeedleGeometry();
 const _sharedScrapBarGeo = buildBentScrapBarGeometry();
 const _sharedNeonRodGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.32, 6);
+const _sharedTileChipGeo = new THREE.BoxGeometry(0.24, 0.018, 0.19);
 
 // ---------------------------------------------------------------------------
 // Custom GLSL shader factories (shared between spawn & program warmup)
@@ -627,22 +633,32 @@ function makeShaftFlareMaterial(hotColor, neonColor, blastDir, blastBias) {
   });
 }
 
-// * Optional knockout-shaft wall (Classic Record) that detached shatter parts
-// * ricochet off, so explosion debris rains down inside the shaft instead of
-// * flying out through the visual wall. Registered by the level init and cleared
-// * on level dispose; null = no shaft (other levels). Purely visual, client-local.
+// * Optional knockout-shaft wall (Classic Record) and per-arena death theme
+// * ("classicRecord" | "backrooms" | "rooftop"). Registered by level init and cleared
+// * on level dispose; null = default explosion. Purely visual, client-local.
 /** @type {{ wallR: number, topY: number } | null} */
 let shatterShaft = null;
+/** @type {"classicRecord" | "backrooms" | "rooftop" | null} */
+let shatterArenaTheme = null;
 
 /**
- * * Registers (or clears) the level's knockout-shaft wall: a vertical cylinder of
- * * radius `wallR` whose interior debris bounces around in, below `topY`.
+ * * Registers (or clears) the active level's shatter environment: optional knockout-shaft
+ * * cylinder (`wallR`, `topY`) for debris ricochet/flare and optional `arenaTheme` for
+ * * arena-specific death finishes (Cart Rave pit updraft, Storerooms dust/tile flutter,
+ * * Night Shift rooftop crosswind vapor).
  *
- * @param {{ wallR: number, topY: number } | null} params
+ * @param {{ wallR?: number | null, topY?: number | null, arenaTheme?: "classicRecord" | "backrooms" | "rooftop" | null } | null} params
  * @returns {void}
  */
 export function setShatterEnvironment(params) {
-  shatterShaft = params ?? null;
+  if (!params) {
+    shatterShaft = null;
+    shatterArenaTheme = null;
+    return;
+  }
+  const hasShaft = typeof params.wallR === "number" && typeof params.topY === "number";
+  shatterShaft = hasShaft ? { wallR: params.wallR, topY: params.topY } : null;
+  shatterArenaTheme = params.arenaTheme ?? (hasShaft ? "classicRecord" : null);
 }
 
 /**
@@ -1051,6 +1067,189 @@ function spawnExplosion(scene, origin, neonHex) {
     }
   }
 
+  // --- 9. Arena-specific death finishes (DEATH-ARENA-GFX-1) ---
+  // * - classicRecord: rising pit-shaft neon club-haze updraft + buoyant ember lift
+  // * - backrooms: warm fluorescent dust billows + fluttering acoustic-tile/cardboard chips
+  // * - rooftop: high-altitude crosswind shear + cool navy/city-neon skyline vapor wisps
+  const arenaTheme = shatterArenaTheme;
+  /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, vx: number, vy: number, vz: number, startScale: number, endScale: number, delayMs: number, lifeMs: number, spin: number, peakAlpha: number, dragXZ: number, dragY: number }[]} */
+  const arenaPlumes = [];
+  /** @type {THREE.InstancedMesh | null} */
+  let tileChipMesh = null;
+  /** @type {THREE.MeshBasicMaterial | null} */
+  let tileChipMat = null;
+  /** @type {{ x: number, y: number, z: number, vx: number, vy: number, vz: number, rx: number, ry: number, rz: number, ax: number, ay: number, az: number, s: number, phase: number, freq: number }[] | null} */
+  let tileChips = null;
+  let windX = 0;
+  let windZ = 0;
+  let emberBuoyancy = 0;
+
+  if (arenaTheme === "classicRecord" && shatterShaft) {
+    const radialDist = Math.hypot(origin.x, origin.z);
+    if (radialDist < shatterShaft.wallR + 1.5 && origin.y < shatterShaft.topY + 2.5) {
+      emberBuoyancy = 5.4; // * Embers draft upward out of the pit shaft.
+      const updraftCount = lowQ ? 3 : 8;
+      for (let i = 0; i < updraftCount; i += 1) {
+        const a = (i / updraftCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+        const r = 0.2 + Math.random() * 0.9;
+        const mat = new THREE.SpriteMaterial({
+          map: tex.billowSmoke,
+          color: i % 2 === 0 ? neonBase.clone().lerp(hotCore, 0.25) : neonBase.clone().lerp(emberTint, 0.35),
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          toneMapped: false,
+        });
+        const sprite = new THREE.Sprite(mat);
+        const startScale = 0.75 + Math.random() * 0.45;
+        sprite.scale.setScalar(startScale);
+        sprite.position.set(Math.cos(a) * r, 0.1 + Math.random() * 0.5, Math.sin(a) * r);
+        sprite.material.rotation = Math.random() * Math.PI * 2;
+        group.add(sprite);
+        arenaPlumes.push({
+          sprite,
+          mat,
+          vx: Math.cos(a) * (0.4 + Math.random() * 1.1),
+          vy: 4.8 + Math.random() * 3.8,
+          vz: Math.sin(a) * (0.4 + Math.random() * 1.1),
+          startScale,
+          endScale: startScale * (3.0 + Math.random() * 1.8),
+          delayMs: 35 + i * 28,
+          lifeMs: 850 + Math.random() * 300,
+          spin: (Math.random() - 0.5) * 1.6,
+          peakAlpha: 0.44,
+          dragXZ: 0.7,
+          dragY: 0.25,
+        });
+      }
+    }
+  } else if (arenaTheme === "backrooms") {
+    // * Liminal fluorescent dust cloud billowing out of the void / ceiling drop.
+    const dustCount = lowQ ? 3 : 7;
+    for (let i = 0; i < dustCount; i += 1) {
+      const a = (i / dustCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+      const spd = 1.1 + Math.random() * 2.1;
+      const mat = new THREE.SpriteMaterial({
+        map: tex.billowSmoke,
+        color: i % 2 === 0 ? _dustLight.clone() : _dustMid.clone(),
+        blending: THREE.NormalBlending,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        toneMapped: true,
+      });
+      const sprite = new THREE.Sprite(mat);
+      const startScale = 0.65 + Math.random() * 0.4;
+      sprite.scale.setScalar(startScale);
+      sprite.position.set(Math.cos(a) * 0.3, (Math.random() - 0.1) * 0.3, Math.sin(a) * 0.3);
+      sprite.material.rotation = Math.random() * Math.PI * 2;
+      group.add(sprite);
+      arenaPlumes.push({
+        sprite,
+        mat,
+        vx: Math.cos(a) * spd,
+        vy: 0.9 + Math.random() * 1.4,
+        vz: Math.sin(a) * spd,
+        startScale,
+        endScale: startScale * (3.1 + Math.random() * 1.7),
+        delayMs: 25 + i * 24,
+        lifeMs: 900 + Math.random() * 280,
+        spin: (Math.random() - 0.5) * 0.9,
+        peakAlpha: 0.54,
+        dragXZ: 1.7,
+        dragY: 0.75,
+      });
+    }
+
+    // * Fluttering flat off-white acoustic ceiling-tile & cardboard chips (InstancedMesh).
+    const chipCount = lowQ ? 5 : 12;
+    tileChipMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.94,
+      depthWrite: false,
+      toneMapped: true,
+    });
+    tileChipMesh = new THREE.InstancedMesh(_sharedTileChipGeo, tileChipMat, chipCount);
+    tileChipMesh.name = "storeroomsTileChips";
+    tileChipMesh.frustumCulled = false;
+    tileChips = [];
+    for (let i = 0; i < chipCount; i += 1) {
+      const a = Math.random() * Math.PI * 2;
+      const elev = 0.35 + Math.random() * 0.85;
+      const spd = 2.4 + Math.random() * 4.4;
+      const item = {
+        x: (Math.random() - 0.5) * 0.4,
+        y: (Math.random() - 0.1) * 0.35,
+        z: (Math.random() - 0.5) * 0.4,
+        vx: Math.cos(a) * Math.cos(elev) * spd,
+        vy: Math.sin(elev) * spd + 2.2,
+        vz: Math.sin(a) * Math.cos(elev) * spd,
+        rx: Math.random() * Math.PI * 2,
+        ry: Math.random() * Math.PI * 2,
+        rz: Math.random() * Math.PI * 2,
+        ax: (Math.random() - 0.5) * 9,
+        ay: (Math.random() - 0.5) * 7,
+        az: (Math.random() - 0.5) * 9,
+        s: 0.65 + Math.random() * 0.85,
+        phase: Math.random() * Math.PI * 2,
+        freq: 4.5 + Math.random() * 4.0,
+      };
+      tileChips.push(item);
+      _instMat.makeScale(item.s, item.s, item.s);
+      tileChipMesh.setMatrixAt(i, _instMat);
+      _instColor.copy(_tileOffWhite).lerp(_tileCardboard, Math.random() * 0.65);
+      tileChipMesh.setColorAt(i, _instColor);
+    }
+    tileChipMesh.instanceMatrix.needsUpdate = true;
+    if (tileChipMesh.instanceColor) tileChipMesh.instanceColor.needsUpdate = true;
+    group.add(tileChipMesh);
+  } else if (arenaTheme === "rooftop") {
+    // * High-altitude rooftop crosswind gust + streaming skyline vapor wisps.
+    const windAng = 0.62 + (Math.random() - 0.5) * 0.35;
+    const windSpeed = 6.2;
+    windX = Math.cos(windAng) * windSpeed;
+    windZ = Math.sin(windAng) * windSpeed;
+    emberBuoyancy = 2.6;
+
+    const vaporCount = lowQ ? 3 : 7;
+    for (let i = 0; i < vaporCount; i += 1) {
+      const spread = (Math.random() - 0.5) * 1.1;
+      const isNeonTint = i % 2 === 0;
+      const mat = new THREE.SpriteMaterial({
+        map: tex.billowSmoke,
+        color: isNeonTint ? _nightVapor.clone().lerp(neonBase, 0.45) : _nightVapor.clone(),
+        blending: isNeonTint ? THREE.AdditiveBlending : THREE.NormalBlending,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        toneMapped: !isNeonTint,
+      });
+      const sprite = new THREE.Sprite(mat);
+      const startScale = 0.6 + Math.random() * 0.45;
+      sprite.scale.setScalar(startScale);
+      sprite.position.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.2) * 0.4, (Math.random() - 0.5) * 0.5);
+      sprite.material.rotation = Math.random() * Math.PI * 2;
+      group.add(sprite);
+      arenaPlumes.push({
+        sprite,
+        mat,
+        vx: windX * (0.55 + Math.random() * 0.45) + spread,
+        vy: 1.4 + Math.random() * 1.9,
+        vz: windZ * (0.55 + Math.random() * 0.45) - spread,
+        startScale,
+        endScale: startScale * (3.2 + Math.random() * 1.6),
+        delayMs: 20 + i * 28,
+        lifeMs: 880 + Math.random() * 280,
+        spin: (Math.random() - 0.5) * 1.4,
+        peakAlpha: isNeonTint ? 0.36 : 0.46,
+        dragXZ: 0.45,
+        dragY: 0.55,
+      });
+    }
+  }
+
   scene.add(group);
 
   return {
@@ -1058,6 +1257,10 @@ function spawnExplosion(scene, origin, neonHex) {
     originX: origin.x,
     originY: origin.y,
     originZ: origin.z,
+    arenaTheme,
+    windX,
+    windZ,
+    emberBuoyancy,
     hotCore,
     neonBase,
     emberTint,
@@ -1071,6 +1274,10 @@ function spawnExplosion(scene, origin, neonHex) {
     glowMat,
     rings,
     smokes,
+    arenaPlumes,
+    tileChipMesh,
+    tileChipMat,
+    tileChips,
     sparkMesh,
     sparkMat,
     sparkItems,
@@ -1360,7 +1567,9 @@ export function updateShatterEffect(cart, dt, now) {
     ring.mat.uniforms.uProgress.value = lt;
   }
 
-  // * 5. Dual-tone billowing smoke plumes.
+  // * 5. Dual-tone billowing smoke plumes (with optional rooftop crosswind shear).
+  const windPushX = ex.windX || 0;
+  const windPushZ = ex.windZ || 0;
   for (const s of ex.smokes) {
     const local = (elapsed - s.delayMs) / s.lifeMs;
     if (local < 0 || local >= 1) {
@@ -1368,6 +1577,8 @@ export function updateShatterEffect(cart, dt, now) {
       continue;
     }
     const lt = Math.min(1, Math.max(0, local));
+    s.vx += windPushX * 0.45 * dt;
+    s.vz += windPushZ * 0.45 * dt;
     s.sprite.position.x += s.vx * dt;
     s.sprite.position.y += s.vy * dt;
     s.sprite.position.z += s.vz * dt;
@@ -1382,6 +1593,30 @@ export function updateShatterEffect(cart, dt, now) {
     s.sprite.material.rotation = (s.sprite.material.rotation || 0) + s.spin * dt;
   }
 
+  // * 5b. Arena-specific plumes (Cart Rave updraft haze / Storerooms dust / Night Shift skyline vapor).
+  if (ex.arenaPlumes) {
+    for (const p of ex.arenaPlumes) {
+      const local = (elapsed - p.delayMs) / p.lifeMs;
+      if (local < 0 || local >= 1) {
+        p.mat.opacity = 0;
+        continue;
+      }
+      const lt = Math.min(1, Math.max(0, local));
+      p.vx += windPushX * 0.35 * dt;
+      p.vz += windPushZ * 0.35 * dt;
+      p.sprite.position.x += p.vx * dt;
+      p.sprite.position.y += p.vy * dt;
+      p.sprite.position.z += p.vz * dt;
+      p.vx *= Math.max(0, 1 - p.dragXZ * dt);
+      p.vy *= Math.max(0, 1 - p.dragY * dt);
+      p.vz *= Math.max(0, 1 - p.dragXZ * dt);
+      const sc = p.startScale + (p.endScale - p.startScale) * easeOutCubic(lt);
+      p.sprite.scale.setScalar(sc);
+      p.mat.opacity = p.peakAlpha * Math.sin(lt * Math.PI) * (1 - lt * 0.2);
+      p.sprite.material.rotation = (p.sprite.material.rotation || 0) + p.spin * dt;
+    }
+  }
+
   // * 6. Velocity-aligned ballistic spark needles (InstancedMesh).
   if (ex.sparkMesh && ex.sparkItems) {
     const sparkDrag = Math.max(0, 1 - 0.85 * dt);
@@ -1394,8 +1629,8 @@ export function updateShatterEffect(cart, dt, now) {
         continue;
       }
       sp.vy -= 20 * dt;
-      sp.vx *= sparkDrag;
-      sp.vz *= sparkDrag;
+      sp.vx = (sp.vx + windPushX * 0.5 * dt) * sparkDrag;
+      sp.vz = (sp.vz + windPushZ * 0.5 * dt) * sparkDrag;
       sp.x += sp.vx * dt;
       sp.y += sp.vy * dt;
       sp.z += sp.vz * dt;
@@ -1432,16 +1667,17 @@ export function updateShatterEffect(cart, dt, now) {
     ex.sparkMat.opacity = Math.max(0, 1 - overallSparkT * overallSparkT);
   }
 
-  // * 6b. Slow curling ember motes.
+  // * 6b. Slow curling ember motes (buoyant updraft in Cart Rave pit; crosswind drift on Night Shift).
   if (ex.emberGeo && ex.emberVel && ex.emberPointsMat) {
     const pos = ex.emberGeo.attributes.position;
     const embDrag = Math.max(0, 1 - 0.55 * dt);
+    const embGrav = 4.2 - (ex.emberBuoyancy || 0);
     const tSec = elapsed * 0.001;
     for (let i = 0; i < ex.emberVel.length; i += 1) {
       const v = ex.emberVel[i];
-      v.y -= 4.2 * dt;
-      v.x *= embDrag;
-      v.z *= embDrag;
+      v.y -= embGrav * dt;
+      v.x = (v.x + windPushX * 0.65 * dt) * embDrag;
+      v.z = (v.z + windPushZ * 0.65 * dt) * embDrag;
       const curlX = Math.sin(tSec * v.freq + v.phase) * 0.75;
       const curlZ = Math.cos(tSec * v.freq * 0.85 + v.phase) * 0.75;
       pos.array[i * 3 + 0] += (v.x + curlX) * dt;
@@ -1526,6 +1762,35 @@ export function updateShatterEffect(cart, dt, now) {
     const sfEnv = flashEnvelope(sfT, 0.12);
     ex.shaftFlareMat.uniforms.uIntensity.value = sfEnv * 0.72;
   }
+
+  // * 9. Storerooms fluttering acoustic-tile / cardboard chips (InstancedMesh).
+  if (ex.tileChipMesh && ex.tileChips && ex.tileChipMat) {
+    const tSec = elapsed * 0.001;
+    const chipDrag = Math.max(0, 1 - 1.65 * dt);
+    for (let i = 0; i < ex.tileChips.length; i += 1) {
+      const c = ex.tileChips[i];
+      c.vy -= 5.8 * dt;
+      c.vx *= chipDrag;
+      c.vz *= chipDrag;
+      const flutterX = Math.sin(tSec * c.freq + c.phase) * 1.1;
+      const flutterZ = Math.cos(tSec * c.freq * 0.9 + c.phase) * 1.1;
+      c.x += (c.vx + flutterX) * dt;
+      c.y += c.vy * dt;
+      c.z += (c.vz + flutterZ) * dt;
+      c.rx += c.ax * dt;
+      c.ry += c.ay * dt;
+      c.rz += c.az * dt;
+      _instPos.set(c.x, c.y, c.z);
+      _instEuler.set(c.rx, c.ry, c.rz);
+      _instQuat.setFromEuler(_instEuler);
+      const shrink = c.s * Math.max(0.01, 1 - debT * 0.25);
+      _instScale.set(shrink, shrink, shrink);
+      _instMat.compose(_instPos, _instQuat, _instScale);
+      ex.tileChipMesh.setMatrixAt(i, _instMat);
+    }
+    ex.tileChipMesh.instanceMatrix.needsUpdate = true;
+    ex.tileChipMat.opacity = 0.94 * Math.max(0, 1 - debT * 1.05);
+  }
 }
 
 /**
@@ -1580,11 +1845,16 @@ export function cleanupShatter(cart, scene) {
   ex?.scrapBarMesh?.dispose?.();
   ex?.neonRodMat?.dispose();
   ex?.neonRodMesh?.dispose?.();
+  ex?.tileChipMat?.dispose();
+  ex?.tileChipMesh?.dispose?.();
   if (ex?.rings) {
     for (const ring of ex.rings) ring.mat?.dispose();
   }
   if (ex?.smokes) {
     for (const s of ex.smokes) s.mat?.dispose();
+  }
+  if (ex?.arenaPlumes) {
+    for (const p of ex.arenaPlumes) p.mat?.dispose();
   }
   if (ex?.ringMat && !ex.rings) ex.ringMat.dispose();
 

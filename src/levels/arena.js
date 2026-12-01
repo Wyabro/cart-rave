@@ -3454,7 +3454,7 @@ export async function initArena(scene, world, config, options = {}) {
   // * Deliberately pitInnerRadius, NOT pitColliderRadius: this bounce is a look, not a
   // * physics contact, and the surface it should kiss is the mesh the player can see.
   lap("pitColliders");
-  setShatterEnvironment({ wallR: pitInnerRadius, topY: shaftWallTopY });
+  setShatterEnvironment({ wallR: pitInnerRadius, topY: shaftWallTopY, arenaTheme: "classicRecord" });
 
   const sceneRoots = [
     recordMesh, rimMesh, edgeRingMesh, innerRimMesh, innerEdgeMesh, pitWall, spindleLight,

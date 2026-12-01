@@ -11,6 +11,7 @@ import {
   createNightShiftPartyDressing,
 } from "./nightShiftVisuals.js";
 import { createNightShiftMaterialBundle } from "./nightShiftMaterials.js";
+import { setShatterEnvironment } from "../cartShatter.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 
 const FLOOR_TOP_Y = 0;
@@ -432,6 +433,7 @@ export function initRooftop(scene, world, config) {
   );
   const partyDressing = createNightShiftPartyDressing(root);
   const atmosphere = createNightShiftAtmosphere(scene, root);
+  setShatterEnvironment({ arenaTheme: "rooftop" });
 
   function applyQualityTier(knobs) {
     cityArchitecture.applyQualityTier(knobs);
@@ -441,6 +443,7 @@ export function initRooftop(scene, world, config) {
   applyQualityTier(getQualityKnobs());
 
   function dispose() {
+    setShatterEnvironment(null);
     atmosphere.dispose();
     partyDressing.dispose();
     cityArchitecture.dispose();

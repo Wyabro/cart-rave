@@ -20,6 +20,7 @@ import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUti
 import { RAPIER } from "../physics/rapierInstance.js";
 import { createPhysicalMaterial, getMaterialEnvMapIntensity } from "../scene.js";
 import { createStaticContactShadowCluster } from "../contactShadows.js";
+import { setShatterEnvironment } from "../cartShatter.js";
 import { registerLevelLodNode } from "../utils/levelLod.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 
@@ -6030,6 +6031,10 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   // * pitWallColliderHandle classifies edge FX; reuse a perimeter wall handle.
   const pitWallColliderHandle = walls.wallColliderHandles[0] ?? -1;
 
+  if (!menuPreview) {
+    setShatterEnvironment({ arenaTheme: "backrooms" });
+  }
+
   const sceneRoots = [
     floorMesh, voidGroup, pit.group, walls.group, ceiling.group, booths.group,
     pitDressing.group, uncanny.group, doorways.group, floorDecals.group,
@@ -6079,6 +6084,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   }
 
   function dispose() {
+    if (!menuPreview) setShatterEnvironment(null);
     // * Neutralize the update closures so subsequent calls are no-ops,
     // * preventing any captured material references from being resurrected.
     spotlightUpdateFn = () => { };

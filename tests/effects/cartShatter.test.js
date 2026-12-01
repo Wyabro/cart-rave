@@ -389,4 +389,62 @@ describe("Cart death shatter explosion VFX (SHATTER-GFX-1)", () => {
       }
     }
   });
+
+  it("spawns Cart Rave pit-shaft updraft club-haze plumes and buoyant ember lift inside shaft", () => {
+    setShatterEnvironment({ wallR: 44.3, topY: 0, arenaTheme: "classicRecord" });
+    const { cart } = makeMockCart(12, -8, 4);
+    scene.add(cart.mesh);
+
+    triggerCartShatter(cart, scene, 0xff2bd6);
+    const ex = cart._shatterState.explosion;
+    expect(ex.arenaTheme).toBe("classicRecord");
+    expect(ex.arenaPlumes.length).toBe(8);
+    expect(ex.emberBuoyancy).toBeGreaterThan(4);
+    expect(ex.arenaPlumes[0].vy).toBeGreaterThan(4);
+
+    updateShatterEffect(cart, 0.05, ex.startMs + 200);
+    expect(ex.arenaPlumes[0].sprite.position.y).toBeGreaterThan(0.2);
+
+    cleanupShatter(cart, scene);
+  });
+
+  it("spawns Storerooms fluorescent dust billows and fluttering acoustic-tile chips", () => {
+    setShatterEnvironment({ arenaTheme: "backrooms" });
+    const { cart } = makeMockCart(0, -4, 0);
+    scene.add(cart.mesh);
+
+    triggerCartShatter(cart, scene, 0x00e5ff);
+    const ex = cart._shatterState.explosion;
+    expect(ex.arenaTheme).toBe("backrooms");
+    expect(ex.arenaPlumes.length).toBe(7);
+    expect(ex.tileChipMesh).toBeInstanceOf(THREE.InstancedMesh);
+    expect(ex.tileChipMesh.count).toBe(12);
+    expect(ex.tileChipMesh.instanceColor).toBeTruthy();
+
+    updateShatterEffect(cart, 0.05, ex.startMs + 240);
+    const m = new THREE.Matrix4();
+    ex.tileChipMesh.getMatrixAt(0, m);
+    for (const el of m.elements) expect(Number.isFinite(el)).toBe(true);
+
+    const tileMatSpy = vi.spyOn(ex.tileChipMat, "dispose");
+    cleanupShatter(cart, scene);
+    expect(tileMatSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("spawns Night Shift crosswind shear and skyline vapor wisps", () => {
+    setShatterEnvironment({ arenaTheme: "rooftop" });
+    const { cart } = makeMockCart(0, -3, 0);
+    scene.add(cart.mesh);
+
+    triggerCartShatter(cart, scene, 0x39ff14);
+    const ex = cart._shatterState.explosion;
+    expect(ex.arenaTheme).toBe("rooftop");
+    expect(Math.hypot(ex.windX, ex.windZ)).toBeGreaterThan(4);
+    expect(ex.arenaPlumes.length).toBe(7);
+
+    updateShatterEffect(cart, 0.05, ex.startMs + 220);
+    expect(Number.isFinite(ex.arenaPlumes[0].sprite.position.x)).toBe(true);
+
+    cleanupShatter(cart, scene);
+  });
 });

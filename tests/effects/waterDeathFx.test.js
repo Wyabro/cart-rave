@@ -1,0 +1,214 @@
+// waterDeathFx.test.js — DEATH-ARENA-GFX-1 unit checks for Sundial's upgraded
+// flared 3D splash crown, Fresnel aerated geyser column, velocity-aligned
+// instanced spray arcs, program warmup parity, GLSL safety, and clean teardown.
+
+import { readFileSync } from "node:fs";
+import * as THREE from "three";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import {
+  setWaterDeathEnvironment,
+  getWaterDeathSurfaceY,
+  spawnWaterDeathBurst,
+  updateWaterDeathFx,
+  installWaterFxProgramWarmup,
+} from "../../src/effects/waterDeathFx.js";
+import { setQualityTier, getQualityTier } from "../../src/utils/qualityMode.js";
+import { CONFIG } from "../../src/config.js";
+
+const waterSrc = readFileSync(new URL("../../src/effects/waterDeathFx.js", import.meta.url), "utf8");
+
+/** Minimal 2D canvas stub so procedural sea-foam & mist texture builders run in Node Vitest. */
+function installCanvasStub() {
+  const prevDoc = globalThis.document;
+  const noopGrad = { addColorStop() {} };
+  const makeCtx = () => ({
+    fillStyle: "",
+    strokeStyle: "",
+    lineWidth: 1,
+    globalAlpha: 1,
+    globalCompositeOperation: "source-over",
+    createRadialGradient: () => noopGrad,
+    createLinearGradient: () => noopGrad,
+    clearRect() {},
+    fillRect() {},
+    beginPath() {},
+    closePath() {},
+    arc() {},
+    fill() {},
+    save() {},
+    restore() {},
+    translate() {},
+    rotate() {},
+    scale() {},
+  });
+  // @ts-expect-error minimal test DOM stub
+  globalThis.document = {
+    createElement: (tag) => {
+      if (tag === "canvas") {
+        return { width: 0, height: 0, getContext: () => makeCtx() };
+      }
+      return {};
+    },
+  };
+  return () => {
+    globalThis.document = prevDoc;
+  };
+}
+
+/** Assert every vertex position & normal in a geometry is finite. */
+function expectFiniteGeometry(geo, label) {
+  const pos = geo.getAttribute("position");
+  expect(pos, `${label} missing position`).toBeDefined();
+  expect(pos.count, `${label} empty position`).toBeGreaterThan(0);
+  for (let i = 0; i < pos.count; i += 1) {
+    expect(Number.isFinite(pos.getX(i)), `${label} pos.x[${i}]`).toBe(true);
+    expect(Number.isFinite(pos.getY(i)), `${label} pos.y[${i}]`).toBe(true);
+    expect(Number.isFinite(pos.getZ(i)), `${label} pos.z[${i}]`).toBe(true);
+  }
+}
+
+describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
+  /** @type {THREE.Scene} */
+  let scene;
+  /** @type {(() => void) | null} */
+  let restoreDoc = null;
+  /** @type {"high" | "medium" | "low"} */
+  let prevTier = "high";
+
+  beforeEach(() => {
+    restoreDoc = installCanvasStub();
+    prevTier = getQualityTier();
+    setQualityTier("high");
+    scene = new THREE.Scene();
+    setWaterDeathEnvironment({ scene, waterY: -2.0 });
+  });
+
+  afterEach(() => {
+    setWaterDeathEnvironment(null);
+    setQualityTier(prevTier);
+    if (restoreDoc) {
+      restoreDoc();
+      restoreDoc = null;
+    }
+  });
+
+  it("spawns sculpted flared 3D splash crown and velocity-aligned instanced spray arcs on waterline entry", () => {
+    expect(getWaterDeathSurfaceY()).toBe(-2.0);
+    const visualOffset = CONFIG.cart.visualOffset;
+    const cartMesh = new THREE.Group();
+    cartMesh.position.set(4, -1.5 + visualOffset, -3);
+    const cart = { mesh: cartMesh };
+
+    const now0 = performance.now();
+    // * Frame 1 records above-water height.
+    updateWaterDeathFx([cart], now0, 0.016);
+    // * Frame 2 drops cleanly across waterY = -2.0 at falling speed (~12 m/s).
+    cartMesh.position.y = -2.2 + visualOffset;
+    updateWaterDeathFx([cart], now0 + 16, 0.016);
+
+    const crown = scene.getObjectByName("waterSplashCrown");
+    expect(crown).toBeInstanceOf(THREE.Mesh);
+    const crownMesh = /** @type {THREE.Mesh} */ (crown);
+    expect(crownMesh.material).toBeInstanceOf(THREE.ShaderMaterial);
+    const crownMat = /** @type {THREE.ShaderMaterial} */ (crownMesh.material);
+    expect(crownMat.uniforms.uMode.value).toBe(0);
+    expect(crownMat.toneMapped).toBe(false);
+    expectFiniteGeometry(crownMesh.geometry, "waterSplashCrown");
+
+    /** @type {THREE.InstancedMesh | null} */
+    let instArcs = null;
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.InstancedMesh) instArcs = obj;
+    });
+    expect(instArcs).toBeInstanceOf(THREE.InstancedMesh);
+    expect(instArcs.count).toBeGreaterThanOrEqual(26);
+    expect(instArcs.instanceColor).toBeTruthy();
+    expectFiniteGeometry(instArcs.geometry, "waterStreakGeo");
+
+    // * Step through splash lifecycle and verify finite matrices & clean teardown.
+    for (let ms = 32; ms <= 1700; ms += 64) {
+      updateWaterDeathFx([cart], now0 + ms, 0.032);
+    }
+    expect(scene.getObjectByName("waterSplashCrown")).toBeUndefined();
+  });
+
+  it("spawns Fresnel aerated geyser column and velocity-aligned neon spray arcs on depth burst", () => {
+    const now0 = performance.now();
+    spawnWaterDeathBurst(5, -6, 0xff2bd6);
+
+    const geyser = scene.getObjectByName("waterDeathGeyser");
+    const sprayArcs = scene.getObjectByName("waterDeathSprayArcs");
+    expect(geyser).toBeInstanceOf(THREE.Mesh);
+    expect(sprayArcs).toBeInstanceOf(THREE.InstancedMesh);
+
+    const geyserMesh = /** @type {THREE.Mesh} */ (geyser);
+    expect(geyserMesh.material).toBeInstanceOf(THREE.ShaderMaterial);
+    const geyserMat = /** @type {THREE.ShaderMaterial} */ (geyserMesh.material);
+    expect(geyserMat.uniforms.uMode.value).toBe(1);
+    expect(geyserMat.toneMapped).toBe(false);
+    expectFiniteGeometry(geyserMesh.geometry, "waterDeathGeyser");
+
+    const arcMesh = /** @type {THREE.InstancedMesh} */ (sprayArcs);
+    expect(arcMesh.count).toBe(28);
+    expect(arcMesh.instanceColor).toBeTruthy();
+
+    // * Advance mid-burst & assert live uniforms and finite instance matrices.
+    updateWaterDeathFx([], now0 + 180, 0.016);
+    expect(geyserMat.uniforms.uProgress.value).toBeGreaterThan(0);
+    expect(geyserMat.uniforms.uOpacity.value).toBeGreaterThan(0);
+
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < arcMesh.count; i += 1) {
+      arcMesh.getMatrixAt(i, m);
+      for (const el of m.elements) expect(Number.isFinite(el)).toBe(true);
+    }
+
+    // * Clearing environment tears down active effects immediately.
+    setWaterDeathEnvironment(null);
+    expect(scene.getObjectByName("waterDeathGeyser")).toBeUndefined();
+    expect(scene.getObjectByName("waterDeathSprayArcs")).toBeUndefined();
+  });
+
+  it("scales instanced water spray arc count down cleanly on Low quality tier", () => {
+    setQualityTier("low");
+    spawnWaterDeathBurst(0, 0, 0x00e5ff);
+    const sprayArcs = /** @type {THREE.InstancedMesh} */ (scene.getObjectByName("waterDeathSprayArcs"));
+    expect(sprayArcs).toBeInstanceOf(THREE.InstancedMesh);
+    expect(sprayArcs.count).toBe(12);
+    setWaterDeathEnvironment(null);
+  });
+
+  it("installWaterFxProgramWarmup anchors ripple shader, water-plume shader, and instanced arcs idempotently", () => {
+    installWaterFxProgramWarmup(scene);
+    const warmup = scene.getObjectByName("waterFxProgramWarmup");
+    expect(warmup).toBeTruthy();
+    expect(warmup?.visible).toBe(false);
+
+    let shaderCount = 0;
+    let instancedCount = 0;
+    warmup?.traverse((obj) => {
+      if (obj instanceof THREE.InstancedMesh) {
+        instancedCount += 1;
+        expect(obj.instanceColor).toBeTruthy();
+      } else if (obj instanceof THREE.Mesh && obj.material instanceof THREE.ShaderMaterial) {
+        shaderCount += 1;
+      }
+    });
+    expect(shaderCount).toBe(2); // caustic ripple overlay + aerated water plume/crown
+    expect(instancedCount).toBe(1); // velocity-aligned spray arcs
+
+    const childCountBefore = scene.children.length;
+    installWaterFxProgramWarmup(scene);
+    expect(scene.children.length).toBe(childCountBefore);
+  });
+
+  it("guards every GLSL pow() inside water-plume shader against negative/zero bases", () => {
+    const plumeMatch = waterSrc.match(/const WATER_PLUME_FRAGMENT_SHADER = \/\* glsl \*\/ `([\s\S]*?)`;/);
+    expect(plumeMatch).toBeTruthy();
+    const powCalls = plumeMatch[1].match(/pow\s*\([^)]+\)/g) || [];
+    expect(powCalls.length).toBeGreaterThan(0);
+    for (const call of powCalls) {
+      expect(call).toMatch(/pow\s*\(\s*max\s*\(/);
+    }
+  });
+});
