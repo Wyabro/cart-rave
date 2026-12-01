@@ -112,12 +112,12 @@ Live rows only. Shipped and closed cards live in
 | CLUTCH-SLOMO-1 | SD-deciding KO slow-mo before podium | ✅ shipped Worker `c214c758` (VERIFY_OK `index-D28UWcmx.js`); **CLUTCH-SLOMO-PT-1** owed on prod |
 | SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1 | Sundial 4-card visual pass (ocean/sky, booths/masts/bollards, gnomon/emitter/holo, horizon landmarks) | ✅ shipped `4c93db67` Worker `a0cc6273` (`index-BpxDiQPb.js`, 28 refs, 0×404); **SUNDIAL-GFX-*-PT-1** owed |
 | STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1 | Storerooms 4-card visual pass (ceiling/plenums, booths, furniture pile, perimeter/pit/doorways + broadloom carpet, fog `0.026`) | ✅ shipped `39157b24` Worker `05e0595e` (`index-iXzeI-Rt.js`, 28 refs, 0×404); **STORE-GFX-*-PT-1** owed |
-| RAVE-GFX-ATMO/BOOTH-1 | Cart Rave Cards 1–2/4: Fresnel spotlights/lasers/haze/sky; PBR booths/truss/DJ gear/instanced pit hardware | landed on `cart-clash` (unshipped); **RAVE-GFX-*-PT-1** owed |
+| RAVE-GFX-ATMO/BOOTH/CENTER-1 | Cart Rave Cards 1–3/4: atmo/lasers/sky; PBR booths/pit; jumbotron/rigging & LED stage | landed on `cart-clash` (unshipped); **RAVE-GFX-*-PT-1** owed |
 | BRAND-1 | Domain cutover | 🧊 frozen ([brand.md](./brand.md)) |
 
 ### Next actions
 
-1. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Owed: **RAVE-GFX-BOOTH/ATMO-1-PT-1**, **STORE-GFX-*-PT-1**, **SUNDIAL-GFX-*-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
+1. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Owed: **RAVE-GFX-*-PT-1**, **STORE-GFX-*-PT-1**, **SUNDIAL-GFX-*-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
 
