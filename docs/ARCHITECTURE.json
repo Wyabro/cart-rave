@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-01T01:17:35.994Z",
-    "commit": "d26d24f7"
+    "at": "2026-12-01T01:27:20.054Z",
+    "commit": "3b6fb540"
   },
-  "source_digest": "d4df0853",
+  "source_digest": "140c67da",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -954,8 +954,8 @@
         "state": "done"
       },
       {
-        "id": "RAVE-GFX-ATMO/BOOTH/CENTER-1",
-        "what": "Cart Rave Cards 1–3/4: atmo/lasers/sky; PBR booths/pit; jumbotron/rigging & LED stage",
+        "id": "RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1",
+        "what": "Cart Rave 4-card visual pass (atmo/lasers/sky, booths/pit, jumbotron/stage, bowl/masts/crowd)",
         "status": "landed on `cart-clash` (unshipped); RAVE-GFX-*-PT-1 owed",
         "state": "waiting"
       },
@@ -1112,11 +1112,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 17,
+          "Medium": 18,
           "High": 2,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "RAVE-GFX-BOWL-1-PT-1 — Cart Rave coliseum bowl, 4-leg lattice masts, festoon bulbs & sculpted reactive crowd",
+            "notes": "**Owed: Wyatt playtest — RAVE-GFX-BOWL-1-PT-1 — upgraded Cart Rave coliseum bowl, 4-leg lattice truss masts, hoisted parapet beacons/moat spokes, unburied festoon bulbs, and sculpted spectators with blooming twin glowsticks read cleanly on High and Low with lower draw calls.** Pushed on `cart-clash` (not yet deployed — verify via `npm run dev:local` or after ship).<br>1. Start Solo on Cart Rave (High) and pan around the 3-tier coliseum bowl: verify textured dark concrete/steel bowl walls and scuffed stadium seating with aisle steps, and confirm the crowd reads as wire-basket carts mixed with sculpted arms-up cheering spectators and paired blooming twin glowsticks that stay locked in hand as they bounce (and surge on KOs).<br>2. Look up at the 12 stadium light masts (4 mid-gap searchlight towers + 8 upper-rim skyline towers) and parapet: verify open 4-leg lattice truss towers with inward-facing searchlight yokes and faceted lantern caps (all 8 sky lasers launching dead-center from the outer rim tips), plus tapered parapet beacon stanchions around the skyline.<br>3. Inspect the festoon club lights ringing the lower and mid seating decks: confirm every bulb hangs visibly above the crowd with a dark pendant fixture cap (zero buried bulbs, zero speckle in the vinyl mirror).<br>4. Reload with `?preset=low` and verify smooth FPS, proportional crowd scaling (paired glowsticks stay synced to ravers), preserved Rule 3 blacks, and unchanged gameplay/collisions — PASS if the coliseum bowl and crowd read as a packed concert arena at lower draw cost.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "RAVE-GFX-CENTER-1-PT-1 — Cart Rave center-hung jumbotron underside/rigging & main stage LED wall, truss, line arrays & deck dressing",

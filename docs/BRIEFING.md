@@ -1,8 +1,8 @@
 # Cart Clash — Agent Briefing
 
 > **GENERATED — do not hand-edit.** Regenerate: `npm run briefing` (the pre-commit hook does this on every commit; `npm run qa` only *checks* freshness, read-only).
-> Generated 2026-12-01 at commit `92864348` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
-> Source digest: `0f3bcb50`
+> Generated 2026-12-01 at commit `3b6fb540` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
+> Source digest: `b85b1f52`
 
 **Read order (every tool, cold start):** this file → [AGENTS.md](../AGENTS.md) (canonical rules + how work is executed) → [docs/STATUS.md](./STATUS.md) top sections → `npm run dashboard` for observed evidence (git/gates/captures) when you can run npm → deeper docs only as needed.
 
@@ -25,7 +25,7 @@ Assess and state the lane before editing. This heading names the card; it is **n
 Self-directed queue (one at a time, within the declared phase):
 - **NET-LAG-1** Friends/QP lag + rubber-band (F8 both machines) — Shipped `22608488`, Worker `02874c29`; QA green, battery 8/8, production Friends 14/14. Human NET-LAG-PT-2…
 - **CLIENT-ID-AUTH-1** clientId claim hijack guard (session-token proof of ownership) — shipped `e5ca329b` Worker `c789f236`; Wyatt PASS CID-AUTH-PT-1 08-22
-- **RAVE-GFX-ATMO/BOOTH/CENTER-1** Cart Rave Cards 1–3/4: atmo/lasers/sky; PBR booths/pit; jumbotron/rigging & LED stage — landed on `cart-clash` (unshipped); RAVE-GFX-*-PT-1 owed
+- **RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1** Cart Rave 4-card visual pass (atmo/lasers/sky, booths/pit, jumbotron/stage, bowl/masts/crowd) — landed on `cart-clash` (unshipped); RAVE-GFX-*-PT-1 owed
 
 ## Do not
 

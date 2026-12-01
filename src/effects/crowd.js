@@ -25,9 +25,9 @@ const CROWD_SEARCHLIGHT_COLORS = [0xff2bd6, 0x22e6ff, 0xffe53d, 0x2bff7a];
 let crowdCarts = null;
 
 /**
- * Multi-mesh crowd layers (cart / person / glowstick silhouettes).
+ * Multi-mesh crowd layers (cart / person / raver-body / paired blooming glowsticks).
  * `crowdCarts` aliases layer[0] for any legacy single-mesh callers.
- * @type {{ mesh: THREE.InstancedMesh, baseY: Float32Array, capacity: number, fullCount: number }[]}
+ * @type {{ mesh: THREE.InstancedMesh, baseY: Float32Array, capacity: number, fullCount: number, syncLayer?: number }[]}
  */
 let crowdLayers = [];
 
@@ -74,34 +74,278 @@ let crowdPointLightEntries = [];
 const crowdAnimDummy = new THREE.Object3D();
 const crowdWiggleAxisY = new THREE.Vector3(0, 1, 0);
 const crowdWiggleQuat = new THREE.Quaternion();
+
 /**
- * Simple spectator body (torso + head) for crowd silhouette variety.
- * @returns {THREE.BufferGeometry}
+ * Deterministic PRNG (mulberry32) so crowd placement, bowl wear, and festoon
+ * layout are 100% reproducible across sessions and screenshots.
+ * @param {number} seed
+ * @returns {() => number}
  */
-function buildCrowdPersonGeometry() {
-  const torso = new THREE.BoxGeometry(0.48, 0.85, 0.32);
-  torso.translate(0, 0.52, 0);
-  const head = new THREE.SphereGeometry(0.2, 8, 6);
-  head.translate(0, 1.12, 0);
-  const merged = mergeGeometries([torso, head], false);
-  torso.dispose();
-  head.dispose();
-  return merged ?? new THREE.BoxGeometry(0.45, 1.0, 0.3);
+function makeCrowdRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 /**
- * Glowstick figure — thin body + raised stick (reads as rave prop from distance).
+ * Architectural precast concrete & dark painted steel PBR textures for the
+ * coliseum shell, moat apron, and stage bay (keeps exact Rule 3 dark palette).
+ * @returns {{ map: THREE.CanvasTexture, roughnessMap: THREE.CanvasTexture }}
+ */
+function buildBowlSurfaceTextures() {
+  const rng = makeCrowdRng(0xc0115e01);
+  const w = 256;
+  const h = 256;
+  const mapCanvas = document.createElement("canvas");
+  mapCanvas.width = w;
+  mapCanvas.height = h;
+  const mctx = mapCanvas.getContext("2d");
+
+  const roughCanvas = document.createElement("canvas");
+  roughCanvas.width = w;
+  roughCanvas.height = h;
+  const rctx = roughCanvas.getContext("2d");
+
+  if (mctx && rctx) {
+    // * Neutral light-gray base multiplied by material color so shellMat / moatMat /
+    // * bayMat preserve their exact authored dark purple-charcoal values.
+    mctx.fillStyle = "#d8d4e2";
+    mctx.fillRect(0, 0, w, h);
+    rctx.fillStyle = "#bcbcbc";
+    rctx.fillRect(0, 0, w, h);
+
+    // * Subtle formwork slab panels + expansion seams.
+    const cols = 4;
+    const rows = 4;
+    const cw = w / cols;
+    const ch = h / rows;
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        const shade = Math.round(202 + (rng() - 0.5) * 24);
+        mctx.fillStyle = `rgb(${shade},${shade - 2},${shade + 6})`;
+        mctx.fillRect(c * cw + 2, r * ch + 2, cw - 4, ch - 4);
+
+        const rVal = Math.round(168 + (rng() - 0.5) * 42);
+        rctx.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+        rctx.fillRect(c * cw + 2, r * ch + 2, cw - 4, ch - 4);
+      }
+    }
+
+    // * Recessed mortar / expansion joints.
+    mctx.strokeStyle = "rgba(48, 42, 66, 0.65)";
+    mctx.lineWidth = 2;
+    rctx.strokeStyle = "#e8e8e8";
+    rctx.lineWidth = 2;
+    for (let i = 0; i <= cols; i += 1) {
+      const x = i * cw;
+      mctx.beginPath();
+      mctx.moveTo(x, 0);
+      mctx.lineTo(x, h);
+      mctx.stroke();
+      rctx.beginPath();
+      rctx.moveTo(x, 0);
+      rctx.lineTo(x, h);
+      rctx.stroke();
+    }
+    for (let j = 0; j <= rows; j += 1) {
+      const y = j * ch;
+      mctx.beginPath();
+      mctx.moveTo(0, y);
+      mctx.lineTo(w, y);
+      mctx.stroke();
+      rctx.beginPath();
+      rctx.moveTo(0, y);
+      rctx.lineTo(w, y);
+      rctx.stroke();
+    }
+
+    // * Fine aggregate grain & subtle tie-rod dimples.
+    for (let i = 0; i < 420; i += 1) {
+      const gx = Math.floor(rng() * w);
+      const gy = Math.floor(rng() * h);
+      const v = rng() > 0.5 ? "rgba(255,255,255,0.06)" : "rgba(25,20,38,0.12)";
+      mctx.fillStyle = v;
+      mctx.fillRect(gx, gy, 2, 2);
+      const rv = Math.round(145 + rng() * 75);
+      rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+      rctx.fillRect(gx, gy, 2, 2);
+    }
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        mctx.fillStyle = "rgba(35, 30, 52, 0.45)";
+        mctx.fillRect(c * cw + 10, r * ch + 10, 3, 3);
+        mctx.fillRect((c + 1) * cw - 13, r * ch + 10, 3, 3);
+        mctx.fillRect(c * cw + 10, (r + 1) * ch - 13, 3, 3);
+        mctx.fillRect((c + 1) * cw - 13, (r + 1) * ch - 13, 3, 3);
+      }
+    }
+  }
+
+  const map = new THREE.CanvasTexture(mapCanvas);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.repeat.set(28, 6);
+  map.anisotropy = 4;
+
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(28, 6);
+  roughnessMap.anisotropy = 4;
+
+  return { map, roughnessMap };
+}
+
+/**
+ * Sculpted 4-leg lattice truss tower with base collar and inward-facing
+ * searchlight yoke head — replaces the bare BoxGeometry(0.5, 17, 0.5) mast.
+ * Centered at y=0 (spans [-height/2, +height/2]) so top sits cleanly at def.topY.
+ * @param {number} height
  * @returns {THREE.BufferGeometry}
  */
-function buildCrowdGlowstickGeometry() {
-  const body = new THREE.BoxGeometry(0.32, 0.8, 0.28);
-  body.translate(0, 0.48, 0);
-  const stick = new THREE.BoxGeometry(0.07, 0.65, 0.07);
-  stick.translate(0.3, 1.0, 0);
-  const merged = mergeGeometries([body, stick], false);
-  body.dispose();
-  stick.dispose();
-  return merged ?? new THREE.BoxGeometry(0.3, 1.1, 0.25);
+function buildLatticeMastGeometry(height) {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  const halfH = height * 0.5;
+  const spread = 0.28;
+  const legSize = 0.085;
+
+  const addBox = (w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    if (rx || ry || rz) {
+      const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz));
+      g.applyMatrix4(m);
+    }
+    g.translate(x, y, z);
+    parts.push(g);
+  };
+
+  // * 4 vertical corner chord legs.
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      addBox(legSize, height, legSize, sx * spread, 0, sz * spread);
+    }
+  }
+
+  // * Base mounting flange plinth.
+  addBox(spread * 2.9, 0.42, spread * 2.9, 0, -halfH + 0.21, 0);
+
+  // * Horizontal batten frames + alternating diagonal lattice X-bracing along bays.
+  const bays = 8;
+  const bayH = (height - 0.8) / bays;
+  const spanW = spread * 2;
+  const diagLen = Math.hypot(spanW, bayH);
+  const diagAngle = Math.atan2(spanW, bayH);
+  for (let b = 0; b <= bays; b += 1) {
+    const y = -halfH + 0.4 + b * bayH;
+    addBox(spanW + legSize, 0.07, 0.07, 0, y, -spread);
+    addBox(spanW + legSize, 0.07, 0.07, 0, y, spread);
+    addBox(0.07, 0.07, spanW + legSize, -spread, y, 0);
+    addBox(0.07, 0.07, spanW + legSize, spread, y, 0);
+    if (b < bays) {
+      const midY = y + bayH * 0.5;
+      const sign = b % 2 === 0 ? 1 : -1;
+      // * Front/back faces (Z = ±spread), tilted in XY.
+      addBox(0.055, diagLen, 0.055, 0, midY, spread, 0, 0, sign * diagAngle);
+      addBox(0.055, diagLen, 0.055, 0, midY, -spread, 0, 0, -sign * diagAngle);
+      // * Side faces (X = ±spread), tilted in YZ.
+      addBox(0.055, diagLen, 0.055, spread, midY, 0, sign * diagAngle, 0, 0);
+      addBox(0.055, diagLen, 0.055, -spread, midY, 0, -sign * diagAngle, 0, 0);
+    }
+  }
+
+  // * Top service head platform + twin searchlight yoke brackets facing -X (inward).
+  addBox(spread * 3.1, 0.2, spread * 3.1, 0, halfH - 0.1, 0);
+  addBox(0.14, 0.72, 0.14, -spread * 0.6, halfH - 0.52, -spread * 1.15);
+  addBox(0.14, 0.72, 0.14, -spread * 0.6, halfH - 0.52, spread * 1.15);
+  addBox(0.55, 0.42, 0.9, -spread * 1.15, halfH - 0.58, 0, 0, 0, 0.28);
+
+  const merged = mergeGeometries(parts, false);
+  for (const g of parts) g.dispose();
+  return merged ?? new THREE.BoxGeometry(0.5, height, 0.5);
+}
+
+/**
+ * Sculpted rave spectator silhouette (stance legs, hoodie torso, shoulders,
+ * raised cheering arms, head) — replaces the 2-primitive box+sphere pin.
+ * @returns {THREE.BufferGeometry}
+ */
+function buildCrowdPersonGeometry() {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  const addPart = (geo, x, y, z, rx = 0, rz = 0) => {
+    if (rx || rz) {
+      geo.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, 0, rz)));
+    }
+    geo.translate(x, y, z);
+    parts.push(geo);
+  };
+  // * Legs (planted stance, min.y = 0).
+  addPart(new THREE.BoxGeometry(0.16, 0.56, 0.18), -0.14, 0.28, 0, 0, -0.05);
+  addPart(new THREE.BoxGeometry(0.16, 0.56, 0.18), 0.14, 0.28, 0, 0, 0.05);
+  // * Tapered hoodie torso + shoulder yoke.
+  addPart(new THREE.BoxGeometry(0.46, 0.56, 0.28), 0, 0.8, 0);
+  addPart(new THREE.BoxGeometry(0.58, 0.18, 0.3), 0, 1.04, 0);
+  // * Raised arms (asymmetric cheering pose).
+  addPart(new THREE.BoxGeometry(0.12, 0.46, 0.12), -0.34, 1.24, 0.04, -0.22, 0.28);
+  addPart(new THREE.BoxGeometry(0.12, 0.5, 0.12), 0.35, 1.3, 0.06, -0.28, -0.22);
+  // * Head (faceted low-poly sphere).
+  addPart(new THREE.SphereGeometry(0.18, 7, 5), 0, 1.32, 0);
+
+  const merged = mergeGeometries(parts, false);
+  for (const g of parts) g.dispose();
+  return merged ?? new THREE.BoxGeometry(0.45, 1.35, 0.3);
+}
+
+/**
+ * Raver body with both arms raised overhead to hold the paired blooming
+ * twin-glowstick prop layer (layer 3).
+ * @returns {THREE.BufferGeometry}
+ */
+function buildCrowdRaverBodyGeometry() {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  const addPart = (geo, x, y, z, rx = 0, rz = 0) => {
+    if (rx || rz) {
+      geo.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, 0, rz)));
+    }
+    geo.translate(x, y, z);
+    parts.push(geo);
+  };
+  addPart(new THREE.BoxGeometry(0.15, 0.55, 0.17), -0.13, 0.275, 0);
+  addPart(new THREE.BoxGeometry(0.15, 0.55, 0.17), 0.13, 0.275, 0);
+  addPart(new THREE.BoxGeometry(0.44, 0.55, 0.26), 0, 0.79, 0);
+  addPart(new THREE.BoxGeometry(0.54, 0.16, 0.28), 0, 1.02, 0);
+  // * Twin arms lifted high into a V.
+  addPart(new THREE.BoxGeometry(0.11, 0.5, 0.11), -0.33, 1.28, 0.05, -0.18, 0.34);
+  addPart(new THREE.BoxGeometry(0.11, 0.5, 0.11), 0.33, 1.28, 0.05, -0.18, -0.34);
+  addPart(new THREE.SphereGeometry(0.175, 7, 5), 0, 1.3, 0);
+
+  const merged = mergeGeometries(parts, false);
+  for (const g of parts) g.dispose();
+  return merged ?? new THREE.BoxGeometry(0.35, 1.3, 0.25);
+}
+
+/**
+ * Twin blooming glowsticks positioned at the raised hand tips of
+ * buildCrowdRaverBodyGeometry() so they sit on a dedicated toneMapped:false
+ * additive InstancedMesh layer and genuinely bloom above the stands.
+ * @returns {THREE.BufferGeometry}
+ */
+function buildCrowdGlowstickPropGeometry() {
+  const leftStick = new THREE.BoxGeometry(0.085, 0.62, 0.085);
+  leftStick.rotateZ(0.45);
+  leftStick.translate(-0.5, 1.66, 0.1);
+  const rightStick = new THREE.BoxGeometry(0.085, 0.62, 0.085);
+  rightStick.rotateZ(-0.45);
+  rightStick.translate(0.5, 1.66, 0.1);
+  const merged = mergeGeometries([leftStick, rightStick], false);
+  leftStick.dispose();
+  rightStick.dispose();
+  return merged ?? new THREE.BoxGeometry(0.1, 0.6, 0.1);
 }
 
 /**
@@ -194,6 +438,7 @@ function buildCrowdCartSilhouetteGeometry(refBox) {
  * @param {number} pitInnerRadius Inner pit radius used for crowd placement rings.
  */
 export function initCrowd(scene, cartColors, pitInnerRadius) {
+  const rng = makeCrowdRng(0xca27b001);
   // * Build the real cart once only to measure its bounds, then instance a ~100-tri
   // * silhouette in its place (see buildCrowdCartSilhouetteGeometry for the why).
   const crowdSourceCart = buildCart(0xffffff);
@@ -202,23 +447,26 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   disposeObject3D(crowdSourceCart);
   const cartGeo = buildCrowdCartSilhouetteGeometry(crowdCartBox);
   const personGeo = buildCrowdPersonGeometry();
-  const glowstickGeo = buildCrowdGlowstickGeometry();
+  const raverBodyGeo = buildCrowdRaverBodyGeometry();
+  const glowstickPropGeo = buildCrowdGlowstickPropGeometry();
 
   // * Always allocate full capacity (5000) so the quality toggle can draw all instances.
   // * Split across silhouette variants so the stands read as an audience, not a cart farm.
+  // * Layer 3 holds paired blooming twin glowsticks locked 1:1 to layer 2 (raver bodies).
   crowdInstanceCount = 5000;
-  const VARIANT_WEIGHTS = [0.52, 0.33, 0.15]; // cart / person / glowstick
+  const VARIANT_WEIGHTS = [0.52, 0.33, 0.15]; // cart / person / raver+glowsticks
   const capacities = VARIANT_WEIGHTS.map((w) => Math.max(1, Math.round(crowdInstanceCount * w)));
   // * Fix rounding so capacities sum exactly to crowdInstanceCount.
   capacities[0] += crowdInstanceCount - capacities.reduce((a, b) => a + b, 0);
 
-  const variantGeos = [cartGeo, personGeo, glowstickGeo];
+  const variantGeos = [cartGeo, personGeo, raverBodyGeo];
   // * Needed for seat-lift math so cart wheels / feet rest on the deck, not through it.
   for (const geo of variantGeos) {
     if (geo && !geo.boundingBox) geo.computeBoundingBox();
   }
-  // * Scale bias — people are taller unit-mesh than the cart merge, glowsticks taller still.
-  const variantScaleMul = [1.0, 1.15, 1.25];
+  if (!glowstickPropGeo.boundingBox) glowstickPropGeo.computeBoundingBox();
+  // * Scale bias — sculpted spectators stand tall above carts so the stands read lively.
+  const variantScaleMul = [1.0, 1.18, 1.24];
   const crowdPalette = Object.values(cartColors).map((entry) => entry.hex);
   const dummy = new THREE.Object3D();
 
@@ -240,6 +488,29 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       fullCount: capacities[v],
     });
   }
+  // * Layer 3 — blooming twin glowsticks paired 1:1 with layer 2 (raver bodies).
+  const glowPropMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const glowPropMesh = new THREE.InstancedMesh(glowstickPropGeo, glowPropMat, capacities[2]);
+  glowPropMesh.name = "classicCrowdGlowsticks";
+  glowPropMesh.count = 0;
+  glowPropMesh.frustumCulled = true;
+  glowPropMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  registerMirrorExclude(glowPropMesh);
+  crowdLayers.push({
+    mesh: glowPropMesh,
+    baseY: new Float32Array(capacities[2]),
+    capacity: capacities[2],
+    fullCount: capacities[2],
+    syncLayer: 2,
+  });
+
   // * Legacy alias — first layer is still the cart InstancedMesh.
   crowdCarts = crowdLayers[0]?.mesh ?? null;
   crowdBaseY = crowdLayers[0]?.baseY ?? null;
@@ -278,7 +549,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   const sinTilt = Math.sin(crowdTilt);
   const tiltQuat = new THREE.Quaternion();
   const tiltAxis = new THREE.Vector3();
-  const layerWriteIdx = capacities.map(() => 0);
+  const layerWriteIdx = [0, 0, 0, 0];
   const weightPrefix = [];
   let wAcc = 0;
   for (const w of VARIANT_WEIGHTS) {
@@ -334,11 +605,11 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
 
   for (let i = 0; i < crowdInstanceCount; i += 1) {
     // * Weighted variant pick first so seat lift matches the mesh we place.
-    const roll = Math.random();
+    const roll = rng();
     let variant = 0;
     while (variant < weightPrefix.length - 1 && roll >= weightPrefix[variant]) variant += 1;
     if (layerWriteIdx[variant] >= capacities[variant]) {
-      variant = layerWriteIdx.findIndex((n, vi) => n < capacities[vi]);
+      variant = capacities.findIndex((cap, vi) => layerWriteIdx[vi] < cap);
       if (variant < 0) continue;
     }
 
@@ -351,7 +622,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     let scale = 0.3;
     for (let attempt = 0; attempt < 12 && !placed; attempt += 1) {
       // * Deck picked by annulus area so density stays uniform across the bowl.
-      let pick = Math.random() * deckWeightSum;
+      let pick = rng() * deckWeightSum;
       let deckIndex = 0;
       while (deckIndex < decks.length - 1 && pick > deckWeights[deckIndex]) {
         pick -= deckWeights[deckIndex];
@@ -370,11 +641,11 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
         ? stageWedgeHalf
         : (deckIndex === 1 ? stageWedgeHalf * 0.45 : 0);
       angle = wedge > 0
-        ? wedge + Math.random() * (Math.PI * 2 - wedge * 2)
-        : Math.random() * Math.PI * 2;
+        ? wedge + rng() * (Math.PI * 2 - wedge * 2)
+        : rng() * Math.PI * 2;
 
       // * sqrt-lerp of r² keeps per-area density uniform within the deck.
-      const r = Math.sqrt(r0 * r0 + Math.random() * (r1 * r1 - r0 * r0));
+      const r = Math.sqrt(r0 * r0 + rng() * (r1 * r1 - r0 * r0));
       // * Match seat lathe baseline (shellSurfaceY + cushion) so figures sit ON seats.
       const surfaceY =
         deck.y0 + SHELL_SURFACE_Y + (r - deck.r0) * CROWD_RAKE + SEAT_CUSHION_H;
@@ -382,7 +653,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       z = Math.sin(angle) * r;
       if (isInCrowdKeepOut(x, z)) continue;
 
-      scale = (0.25 + Math.random() * 0.2) * variantScaleMul[variant];
+      scale = (0.25 + rng() * 0.2) * variantScaleMul[variant];
       const seat = variantSeat[variant];
       // * Foot clearance + bank-tilt pad so wheels/feet don't bury into seats/shell.
       y = surfaceY + SEAT_SURFACE_PAD + (seat.footLift + seat.bankPad) * scale;
@@ -398,18 +669,31 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     dummy.scale.set(scale, scale, scale);
     // * Same inward-facing yaw as before; the tilt quaternion then leans the figure
     // * about the ring tangent so it sits on the banked deck looking down at the field.
-    dummy.rotation.set(0, angle + Math.PI + (Math.random() - 0.5) * 0.8, 0);
+    dummy.rotation.set(0, angle + Math.PI + (rng() - 0.5) * 0.8, 0);
     tiltAxis.set(-Math.sin(angle), 0, Math.cos(angle));
     tiltQuat.setFromAxisAngle(tiltAxis, crowdTilt);
     dummy.quaternion.premultiply(tiltQuat);
     dummy.updateMatrix();
     layer.mesh.setMatrixAt(li, dummy.matrix);
     layer.baseY[li] = y;
-    const baseColor = new THREE.Color(crowdPalette[Math.floor(Math.random() * crowdPalette.length)]);
-    // * Readable but not neon-blasted — slightly above the old dark silhouettes.
-    const glowChance = variant === 2 ? 0.45 : 0.12;
-    baseColor.multiplyScalar(Math.random() < glowChance ? 1.45 : 0.88 + Math.random() * 0.22);
+    const baseColor = new THREE.Color(crowdPalette[Math.floor(rng() * crowdPalette.length)]);
+    // * Tempered audience tint so silhouettes read as a cohesive club crowd while the
+    // * dedicated blooming glowstick layer carries crisp pinpoint neon highlights.
+    const highlightChance = variant === 2 ? 0.16 : 0.1;
+    baseColor.multiplyScalar(rng() < highlightChance ? 1.16 : 0.72 + rng() * 0.22);
     layer.mesh.setColorAt(li, baseColor);
+
+    // * Pair blooming twin glowsticks 1:1 with each raver body (layer 2 -> layer 3).
+    if (variant === 2) {
+      const stickLayer = crowdLayers[3];
+      const si = layerWriteIdx[3];
+      layerWriteIdx[3] += 1;
+      stickLayer.mesh.setMatrixAt(si, dummy.matrix);
+      stickLayer.baseY[si] = y;
+      const stickColor = new THREE.Color(crowdPalette[Math.floor(rng() * crowdPalette.length)]);
+      stickColor.multiplyScalar(0.96 + rng() * 0.22);
+      stickLayer.mesh.setColorAt(si, stickColor);
+    }
   }
 
   for (let v = 0; v < crowdLayers.length; v += 1) {
@@ -431,50 +715,90 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     // * Moat floor height — dedicated band between pit rim and lower-deck front.
     // * Kept off y=-3 so it never coplanar-fights the outer void ground disc.
     const moatFloorY = -2.92;
+    const bowlSurf = buildBowlSurfaceTextures();
     const shellMat = new THREE.MeshStandardMaterial({
       color: 0x1a1630,
+      map: bowlSurf.map,
+      roughnessMap: bowlSurf.roughnessMap,
       metalness: 0.35,
-      roughness: 0.75,
+      roughness: 0.78,
       side: THREE.DoubleSide,
     });
     const moatMat = new THREE.MeshStandardMaterial({
       color: 0x181428,
+      map: bowlSurf.map,
+      roughnessMap: bowlSurf.roughnessMap,
       metalness: 0.55,
-      roughness: 0.62,
+      roughness: 0.65,
       side: THREE.DoubleSide,
     });
 
-    // * Muted stadium plastic — warm charcoal + soft violet wash, subtle aisles.
-    // * (Not a rainbow block pattern — that read as a cartoon LED wall.)
+    // * Muted stadium plastic — warm charcoal + soft violet wash, subtle aisles,
+    // * step-edge nosing, armrest dividers, and deterministic scuff wear.
+    const seatRng = makeCrowdRng(0x5ea7b001);
     const seatCanvas = document.createElement("canvas");
     seatCanvas.width = 256;
     seatCanvas.height = 128;
     const sctx = seatCanvas.getContext("2d");
-    if (sctx) {
+    const seatRoughCanvas = document.createElement("canvas");
+    seatRoughCanvas.width = 256;
+    seatRoughCanvas.height = 128;
+    const srctx = seatRoughCanvas.getContext("2d");
+    if (sctx && srctx) {
       const seatsAcross = 8;
       const seatW = 256 / seatsAcross;
       // * Base: lifted purple-gray so seats aren't a black hole under neon.
       sctx.fillStyle = "#2a2438";
       sctx.fillRect(0, 0, 256, 128);
+      srctx.fillStyle = "#b8b8b8";
+      srctx.fillRect(0, 0, 256, 128);
       for (let i = 0; i < seatsAcross; i += 1) {
         const x = i * seatW;
         if (i % 4 === 3) {
-          // * Aisle — slightly darker, not neon.
+          // * Concrete aisle steps — darker matte tread with faint safety nosing.
           sctx.fillStyle = "#1c1828";
           sctx.fillRect(x, 0, seatW, 128);
+          srctx.fillStyle = "#dadada";
+          srctx.fillRect(x, 0, seatW, 128);
+          for (let st = 16; st < 128; st += 32) {
+            sctx.fillStyle = "rgba(180, 145, 220, 0.16)";
+            sctx.fillRect(x + 3, st, seatW - 6, 3);
+            sctx.fillStyle = "rgba(8, 6, 14, 0.5)";
+            sctx.fillRect(x + 2, st + 3, seatW - 4, 2);
+          }
           continue;
         }
         // * Alternate two close tones for seat blocks (cohesive, not rainbow).
         const warm = i % 2 === 0;
         sctx.fillStyle = warm ? "#3d3450" : "#342c48";
         sctx.fillRect(x + 2, 44, seatW - 4, 78);
+        // * Satin molded plastic seat pan (slightly smoother than concrete aisles).
+        srctx.fillStyle = "#929292";
+        srctx.fillRect(x + 3, 46, seatW - 6, 74);
         // * Soft backrest band — hint of club magenta, very low chroma.
         sctx.fillStyle = warm ? "#4a3a5c" : "#403454";
         sctx.fillRect(x + 3, 6, seatW - 6, 40);
+        srctx.fillStyle = "#868686";
+        srctx.fillRect(x + 4, 8, seatW - 8, 36);
+        // * Center molded rib highlight + dark armrest edge.
+        sctx.fillStyle = "rgba(215, 195, 240, 0.08)";
+        sctx.fillRect(x + 6, 12, seatW - 12, 4);
+        sctx.fillStyle = "rgba(12, 8, 20, 0.45)";
+        sctx.fillRect(x + 1, 8, 3, 112);
         // * Thin frame.
         sctx.strokeStyle = "rgba(0,0,0,0.35)";
         sctx.lineWidth = 1.5;
         sctx.strokeRect(x + 2, 6, seatW - 4, 116);
+      }
+      // * Deterministic foot-traffic scuff wear across treads & backs.
+      for (let k = 0; k < 180; k += 1) {
+        const sx = Math.floor(seatRng() * 256);
+        const sy = Math.floor(seatRng() * 128);
+        sctx.fillStyle = seatRng() > 0.5 ? "rgba(255,255,255,0.04)" : "rgba(10,6,18,0.14)";
+        sctx.fillRect(sx, sy, 2 + Math.floor(seatRng() * 3), 2);
+        const rv = Math.round(125 + seatRng() * 90);
+        srctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+        srctx.fillRect(sx, sy, 3, 3);
       }
       // * Row divider — soft highlight, not a glow stick.
       sctx.fillStyle = "rgba(180,140,220,0.14)";
@@ -485,11 +809,16 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     seatTex.colorSpace = THREE.SRGBColorSpace;
     seatTex.anisotropy = 4;
     seatTex.repeat.set(40, 5);
+    const seatRoughTex = new THREE.CanvasTexture(seatRoughCanvas);
+    seatRoughTex.wrapS = seatRoughTex.wrapT = THREE.RepeatWrapping;
+    seatRoughTex.anisotropy = 4;
+    seatRoughTex.repeat.set(40, 5);
     const seatMat = new THREE.MeshStandardMaterial({
       map: seatTex,
+      roughnessMap: seatRoughTex,
       color: 0xe8e0f0,
       metalness: 0.12,
-      roughness: 0.62,
+      roughness: 0.68,
       emissive: 0x1a1028,
       emissiveIntensity: 0.06,
       side: THREE.DoubleSide,
@@ -579,6 +908,11 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
           // * Circumference grows with radius — keep seat blocks roughly same screen size.
           deckSeatMat.map.repeat.set(40 + d * 8, 5);
           deckSeatMat.map.needsUpdate = true;
+        }
+        if (deckSeatMat.roughnessMap) {
+          deckSeatMat.roughnessMap = seatRoughTex.clone();
+          deckSeatMat.roughnessMap.repeat.set(40 + d * 8, 5);
+          deckSeatMat.roughnessMap.needsUpdate = true;
         }
         deckSeatMat.emissiveIntensity = 0.06;
       }
@@ -692,14 +1026,18 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       // * Slightly darker apron so the stage pad reads as intentional architecture.
       const bayMat = new THREE.MeshStandardMaterial({
         color: 0x10101c,
+        map: bowlSurf.map,
+        roughnessMap: bowlSurf.roughnessMap,
         metalness: 0.45,
-        roughness: 0.72,
+        roughness: 0.75,
         side: THREE.DoubleSide,
       });
       const bayAccentMat = new THREE.MeshStandardMaterial({
         color: 0x1a1428,
+        map: bowlSurf.map,
+        roughnessMap: bowlSurf.roughnessMap,
         metalness: 0.55,
-        roughness: 0.55,
+        roughness: 0.58,
         side: THREE.DoubleSide,
       });
 
@@ -903,16 +1241,16 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     parapetBand.position.y = parapetY - 0.3;
     stadiumGroup.add(parapetBand);
 
+    const stripMat = new THREE.MeshBasicMaterial({
+      color: 0xa229e6,
+      transparent: true,
+      opacity: 0.35,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
     for (let d = 0; d < decks.length; d += 1) {
       const deck = decks[d];
-      const stripMat = new THREE.MeshBasicMaterial({
-        color: 0xa229e6,
-        transparent: true,
-        opacity: 0.35,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
       // * Only the lower strip carves the stage bay; mid/upper decks are full rings.
       const stripGeo = d === 0
         ? new THREE.CylinderGeometry(deck.r0 + 0.15, deck.r0 + 0.15, 0.35, 96, 1, true, bandThetaStart, bandThetaLength)
@@ -922,10 +1260,10 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       stadiumGroup.add(strip);
     }
 
-    // * Light masts — one InstancedMesh of slim truss masts (plus one of additive
-    // * beacon tips): 4 in the deck-break gap topping out exactly where the existing
-    // * crowd searchlights already float (grounding them without moving any light),
-    // * and 8 around the upper rim for the coliseum skyline.
+    // * Light masts — one InstancedMesh of 4-leg lattice truss towers with inward-facing
+    // * searchlight yoke heads (plus one of faceted octagonal lantern tips): 4 in the
+    // * deck-break gap topping out exactly where the crowd searchlights sit (y=25),
+    // * and 8 around the upper rim (topY + 0.45 = 50.35, matching the 8 sky lasers).
     const mastHeight = 17;
     const mastDefs = [];
     for (let i = 0; i < 4; i += 1) {
@@ -941,18 +1279,25 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
         topY: rimTopY + mastHeight,
       });
     }
-    const mastGeo = new THREE.BoxGeometry(0.5, mastHeight, 0.5);
-    const mastMat = new THREE.MeshStandardMaterial({ color: 0x1a1826, metalness: 0.7, roughness: 0.5 });
+    const mastGeo = buildLatticeMastGeometry(mastHeight);
+    const mastMat = new THREE.MeshStandardMaterial({
+      color: 0x201d30,
+      metalness: 0.78,
+      roughness: 0.42,
+    });
     const masts = new THREE.InstancedMesh(mastGeo, mastMat, mastDefs.length);
-    const tipGeo = new THREE.BoxGeometry(0.9, 0.9, 0.9);
+    masts.name = "classicBowlLatticeMasts";
+    const tipGeo = new THREE.CylinderGeometry(0.4, 0.48, 0.86, 8);
     const tipMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.7,
+      opacity: 0.78,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      toneMapped: false,
     });
     const mastTips = new THREE.InstancedMesh(tipGeo, tipMat, mastDefs.length);
+    mastTips.name = "classicBowlMastTips";
     const tipColor = new THREE.Color();
     for (let i = 0; i < mastDefs.length; i += 1) {
       const def = mastDefs[i];
@@ -960,7 +1305,8 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       const mz = Math.sin(def.angle) * def.r;
       dummy.position.set(mx, def.topY - mastHeight / 2, mz);
       dummy.scale.set(1, 1, 1);
-      dummy.rotation.set(0, 0, 0);
+      // * Local -X searchlight yoke aims radially inward toward the vinyl arena.
+      dummy.rotation.set(0, -def.angle, 0);
       dummy.updateMatrix();
       masts.setMatrixAt(i, dummy.matrix);
       dummy.position.y = def.topY + 0.45;
@@ -973,6 +1319,9 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
         : (i % 2 === 0 ? 0xff2bd6 : 0x2bd6ff);
       mastTips.setColorAt(i, tipColor.setHex(tipHex));
     }
+    masts.instanceMatrix.needsUpdate = true;
+    mastTips.instanceMatrix.needsUpdate = true;
+    if (mastTips.instanceColor) mastTips.instanceColor.needsUpdate = true;
     stadiumGroup.add(masts);
     stadiumGroup.add(mastTips);
 
@@ -1179,10 +1528,13 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
           stadiumGroup.add(ring);
         }
 
-        // * Radial LED spokes across the moat (skip stage wedge).
+        // * Radial LED spokes across the moat (skip stage wedge) — single InstancedMesh
+        // * replaces 14+ per-spoke materials for 1 draw call.
         const spokeCount = 32;
         const spokeLen = moatOuter - moatInner;
         const spokeGeo = new THREE.BoxGeometry(0.1, 0.05, spokeLen);
+        /** @type {{ a: number, color: number }[]} */
+        const spokePlacements = [];
         for (let i = 0; i < spokeCount; i += 1) {
           const a = (i / spokeCount) * Math.PI * 2;
           let ang = a;
@@ -1190,20 +1542,34 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
           while (ang < -Math.PI) ang += Math.PI * 2;
           if (Math.abs(ang) < stageWedgeHalf * 1.05) continue;
           if (i % 2 === 0) continue; // dashed feel
-          const mat = new THREE.MeshBasicMaterial({
-            color: RAVE_NEON[i % RAVE_NEON.length],
+          spokePlacements.push({ a, color: RAVE_NEON[i % RAVE_NEON.length] });
+        }
+        if (spokePlacements.length > 0) {
+          const spokeMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
             transparent: true,
-            opacity: 0.4,
+            opacity: 0.44,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             toneMapped: false,
           });
-          mat.userData.baseOpacity = 0.4;
-          stadiumPulseMats.push(mat);
-          const spoke = new THREE.Mesh(spokeGeo, mat);
-          spoke.position.set(Math.cos(a) * moatMid, moatFloorY + 0.07, Math.sin(a) * moatMid);
-          spoke.rotation.y = -a;
-          stadiumGroup.add(spoke);
+          spokeMat.userData.baseOpacity = 0.44;
+          stadiumPulseMats.push(spokeMat);
+          const spokeInst = new THREE.InstancedMesh(spokeGeo, spokeMat, spokePlacements.length);
+          spokeInst.name = "classicMoatSpokes";
+          const spokeCol = new THREE.Color();
+          for (let si = 0; si < spokePlacements.length; si += 1) {
+            const sp = spokePlacements[si];
+            dummy.position.set(Math.cos(sp.a) * moatMid, moatFloorY + 0.07, Math.sin(sp.a) * moatMid);
+            dummy.rotation.set(0, -sp.a, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            spokeInst.setMatrixAt(si, dummy.matrix);
+            spokeInst.setColorAt(si, spokeCol.setHex(sp.color));
+          }
+          spokeInst.instanceMatrix.needsUpdate = true;
+          if (spokeInst.instanceColor) spokeInst.instanceColor.needsUpdate = true;
+          stadiumGroup.add(spokeInst);
         }
       }
 
@@ -1229,36 +1595,47 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
         crownOuter.position.y = parapetY + 0.35;
         stadiumGroup.add(crownOuter);
 
-        // * Beacon posts around the parapet (party skyline teeth).
+        // * Parapet beacon stanchions — hoisted shared postMat + single InstancedMesh
+        // * for all 20 glowing lantern tips (cuts 40 unmerged draws down to 2).
         const BEACON_COUNT = 20;
-        const beaconGeo = new THREE.BoxGeometry(0.4, 2.2, 0.4);
-        const beaconTipGeo = new THREE.BoxGeometry(0.55, 0.55, 0.55);
+        const beaconPostGeo = new THREE.CylinderGeometry(0.16, 0.24, 2.2, 6);
+        const beaconTipGeo = new THREE.CylinderGeometry(0.28, 0.32, 0.58, 8);
+        const beaconPostMat = new THREE.MeshStandardMaterial({
+          color: 0x1e1930,
+          metalness: 0.72,
+          roughness: 0.42,
+        });
+        const beaconTipMat = new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false,
+        });
+        beaconTipMat.userData.baseOpacity = 0.85;
+        stadiumPulseMats.push(beaconTipMat);
+        const beaconTips = new THREE.InstancedMesh(beaconTipGeo, beaconTipMat, BEACON_COUNT);
+        beaconTips.name = "classicParapetBeaconTips";
+        const beaconCol = new THREE.Color();
         for (let i = 0; i < BEACON_COUNT; i += 1) {
           const a = (i / BEACON_COUNT) * Math.PI * 2;
           const br = topDeck.r1 + 0.55;
           const col = RAVE_NEON[i % RAVE_NEON.length];
-          const postMat = new THREE.MeshStandardMaterial({
-            color: 0x1a1528,
-            metalness: 0.7,
-            roughness: 0.4,
-          });
-          const post = new THREE.Mesh(beaconGeo, postMat);
+          const post = new THREE.Mesh(beaconPostGeo, beaconPostMat);
           post.position.set(Math.cos(a) * br, parapetY + 1.0, Math.sin(a) * br);
           stadiumGroup.add(post);
-          const tipMat = new THREE.MeshBasicMaterial({
-            color: col,
-            transparent: true,
-            opacity: 0.85,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-            toneMapped: false,
-          });
-          tipMat.userData.baseOpacity = 0.85;
-          stadiumPulseMats.push(tipMat);
-          const tip = new THREE.Mesh(beaconTipGeo, tipMat);
-          tip.position.set(Math.cos(a) * br, parapetY + 2.25, Math.sin(a) * br);
-          stadiumGroup.add(tip);
+
+          dummy.position.set(Math.cos(a) * br, parapetY + 2.25, Math.sin(a) * br);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          beaconTips.setMatrixAt(i, dummy.matrix);
+          beaconTips.setColorAt(i, beaconCol.setHex(col));
         }
+        beaconTips.instanceMatrix.needsUpdate = true;
+        if (beaconTips.instanceColor) beaconTips.instanceColor.needsUpdate = true;
+        stadiumGroup.add(beaconTips);
       }
 
       // * Secondary fascia band in gold under the magenta lower fascia.
@@ -1350,27 +1727,39 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     });
   }
 
-  // * Crowd "party lights": mostly emissive bulbs (cheap). Only a handful of real
-  // * PointLights remain for subtle bowl fill — 32 live lights was pure mud + cost.
+  // * Crowd festoon party lights: mounted cleanly above the banked seating decks
+  // * (surfaceY + 2.6..4.2 m, skipping the stage wedge) so zero bulbs bury inside
+  // * the shell. Only 4 evenly spaced real PointLights remain for balanced bowl fill.
   crowdPointLightEntries = [];
-  const crowdPointLightRadiusMin = pitInnerRadius + 10;
-  const crowdPointLightRadiusRange = 35;
   const CROWD_BULB_COUNT = 24;
-  const CROWD_REAL_LIGHT_COUNT = 4;
-  const crowdBulbGeo = new THREE.SphereGeometry(0.3, 8, 8);
+  const crowdBulbGeo = new THREE.SphereGeometry(0.32, 8, 8);
+  const bulbCapGeo = new THREE.CylinderGeometry(0.18, 0.34, 0.28, 8);
+  const bulbCapMat = new THREE.MeshStandardMaterial({
+    color: 0x161224,
+    metalness: 0.65,
+    roughness: 0.48,
+  });
+  const bulbCaps = new THREE.InstancedMesh(bulbCapGeo, bulbCapMat, CROWD_BULB_COUNT);
+  bulbCaps.name = "classicCrowdBulbCaps";
+  const bulbSpanAngle = Math.PI * 2 - stageWedgeHalf * 2.3;
   for (let i = 0; i < CROWD_BULB_COUNT; i += 1) {
-    const angle = (i / CROWD_BULB_COUNT) * Math.PI * 2;
-    const radius = crowdPointLightRadiusMin + Math.random() * crowdPointLightRadiusRange;
-    const y = 1 + Math.random() * 6;
+    const deck = decks[i % 2];
+    const angle = stageWedgeHalf * 1.15 + ((i + 0.5) / CROWD_BULB_COUNT) * bulbSpanAngle;
+    const innerR = deck.r0 + DECK_EDGE_INSET + 1.5;
+    const outerR = deck.r1 - DECK_EDGE_INSET - 1.5;
+    const radius = innerR + (0.18 + rng() * 0.66) * Math.max(1, outerR - innerR);
+    const deckSurfaceY =
+      deck.y0 + SHELL_SURFACE_Y + (radius - deck.r0) * CROWD_RAKE + SEAT_CUSHION_H;
+    const y = deckSurfaceY + 2.6 + rng() * 1.6;
     const x = Math.cos(angle) * radius;
     const z = Math.sin(angle) * radius;
     const color = crowdPalette[i % crowdPalette.length];
-    const baseOpacity = 0.55 + Math.random() * 0.25;
+    const baseOpacity = 0.52 + rng() * 0.24;
 
     /** @type {THREE.PointLight | null} */
     let light = null;
-    if (i < CROWD_REAL_LIGHT_COUNT) {
-      // * Slightly warmer intensity than the old per-bulb 4 so 4 lights still read.
+    if (i % 6 === 0) {
+      // * 4 evenly spaced PointLights (90° apart) for balanced 360° club bowl fill.
       light = new THREE.PointLight(color, 7, 55, 2);
       light.position.set(x, y, z);
       scene.add(light);
@@ -1389,8 +1778,19 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     lightBulb.position.set(x, y, z);
     // * Real-light bulbs slightly larger so the "powered" fixtures read.
     if (light) lightBulb.scale.setScalar(1.35);
+    registerMirrorExclude(lightBulb);
     scene.add(lightBulb);
     crowdPointLightEntries.push({ light, bulb: lightBulb, index: i, baseOpacity });
+
+    dummy.position.set(x, y + (light ? 0.34 : 0.24), z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(light ? 1.25 : 1);
+    dummy.updateMatrix();
+    bulbCaps.setMatrixAt(i, dummy.matrix);
+  }
+  bulbCaps.instanceMatrix.needsUpdate = true;
+  if (stadiumGroup) {
+    stadiumGroup.add(bulbCaps);
   }
 }
 
@@ -1494,15 +1894,18 @@ export function updateCrowd(nowMs) {
 
   if (crowdLayers.length > 0) {
     const nowSec = nowMs * 0.001;
+    const koBounceMul = 1 + koT * 0.65;
     // * Round-robin a batch across each layer so multi-mesh crowds stay lively
-    // * without rewriting every instance every frame.
+    // * without rewriting every instance every frame. Paired prop layers (syncLayer)
+    // * mirror their host layer's exact slice & phase so glowsticks stay locked in hand.
     for (let li = 0; li < crowdLayers.length; li += 1) {
       const layer = crowdLayers[li];
       const n = layer.mesh.count;
       if (n <= 0) continue;
+      const syncLi = layer.syncLayer ?? li;
       const batchSize = Math.max(40, Math.floor(200 / crowdLayers.length));
       const batches = Math.max(1, Math.ceil(n / batchSize));
-      const offset = Math.floor(nowSec * 4 + li) % batches;
+      const offset = Math.floor(nowSec * 4 + syncLi) % batches;
       const start = offset * batchSize;
       const end = Math.min(start + batchSize, n);
       for (let i = start; i < end; i += 1) {
@@ -1513,9 +1916,9 @@ export function updateCrowd(nowMs) {
           crowdAnimDummy.scale,
         );
 
-        const energy = ((i * 7919 + li * 104729) % 100) / 100;
+        const energy = ((i * 7919 + syncLi * 104729) % 100) / 100;
         const baseFreq = 3;
-        const baseAmp = 0.3;
+        const baseAmp = 0.3 * koBounceMul;
 
         let bounce = 0;
         let wiggleYaw = 0;
