@@ -1,0 +1,392 @@
+// cartShatter.test.js — SHATTER-GFX-1 unit checks for shader-crafted neon-plasma
+// death explosions, velocity-aligned instanced sparks, sculpted cooling scrap,
+// Cart Rave shaft flare + ricochet, Sundial waterline clamping, program warmup
+// parity, and leak-free cleanup.
+
+import { readFileSync } from "node:fs";
+import * as THREE from "three";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import {
+  triggerCartShatter,
+  isShatterAnimating,
+  updateShatterEffect,
+  cleanupShatter,
+  setShatterEnvironment,
+  installShatterProgramWarmup,
+} from "../../src/cartShatter.js";
+import { setWaterDeathEnvironment } from "../../src/effects/waterDeathFx.js";
+import { setQualityTier, getQualityTier } from "../../src/utils/qualityMode.js";
+
+const shatterSrc = readFileSync(new URL("../../src/cartShatter.js", import.meta.url), "utf8");
+
+/** Minimal 2D canvas stub so procedural explosion texture builders run in Node Vitest. */
+function installCanvasStub() {
+  const prevDoc = globalThis.document;
+  const noopGrad = { addColorStop() {} };
+  const makeCtx = () => ({
+    fillStyle: "",
+    strokeStyle: "",
+    lineWidth: 1,
+    globalAlpha: 1,
+    globalCompositeOperation: "source-over",
+    createRadialGradient: () => noopGrad,
+    createLinearGradient: () => noopGrad,
+    clearRect() {},
+    fillRect() {},
+    beginPath() {},
+    closePath() {},
+    arc() {},
+    fill() {},
+    save() {},
+    restore() {},
+    translate() {},
+    rotate() {},
+    scale() {},
+  });
+  // @ts-expect-error minimal test DOM stub
+  globalThis.document = {
+    createElement: (tag) => {
+      if (tag === "canvas") {
+        return { width: 0, height: 0, getContext: () => makeCtx() };
+      }
+      return {};
+    },
+  };
+  return () => {
+    globalThis.document = prevDoc;
+  };
+}
+
+/** Build a minimal cart entity with both shared and per-instance parts. */
+function makeMockCart(x = 0, y = 0, z = 0) {
+  const root = new THREE.Group();
+  root.position.set(x, y, z);
+
+  const perInstanceGeo = new THREE.BoxGeometry(0.4, 0.3, 0.5);
+  const perInstanceMat = new THREE.MeshBasicMaterial({ color: 0xff2bd6 });
+  const bodyMesh = new THREE.Mesh(perInstanceGeo, perInstanceMat);
+  bodyMesh.position.set(0, 0.2, 0);
+  root.add(bodyMesh);
+
+  const sharedGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.1, 8);
+  const sharedMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
+  sharedMat.userData.isSharedMaterial = true;
+  const wheelMesh = new THREE.Mesh(sharedGeo, sharedMat);
+  wheelMesh.userData.isSharedGeometry = true;
+  wheelMesh.position.set(0.35, -0.1, 0.35);
+  root.add(wheelMesh);
+
+  const contactShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial(),
+  );
+
+  return {
+    cart: {
+      slotIndex: 0,
+      mesh: root,
+      contactShadow,
+      isShattering: false,
+      _shatterState: null,
+      _shatterDeathPos: null,
+    },
+    perInstanceGeo,
+    perInstanceMat,
+    sharedGeo,
+    sharedMat,
+  };
+}
+
+/** Assert every vertex position & normal in a geometry is finite. */
+function expectFiniteGeometry(geo, label) {
+  const pos = geo.getAttribute("position");
+  expect(pos, `${label} missing position`).toBeDefined();
+  expect(pos.count, `${label} empty position`).toBeGreaterThan(0);
+  for (let i = 0; i < pos.count; i += 1) {
+    expect(Number.isFinite(pos.getX(i)), `${label} pos.x[${i}]`).toBe(true);
+    expect(Number.isFinite(pos.getY(i)), `${label} pos.y[${i}]`).toBe(true);
+    expect(Number.isFinite(pos.getZ(i)), `${label} pos.z[${i}]`).toBe(true);
+  }
+  const norm = geo.getAttribute("normal");
+  if (norm) {
+    for (let i = 0; i < norm.count; i += 1) {
+      expect(Number.isFinite(norm.getX(i)), `${label} norm.x[${i}]`).toBe(true);
+      expect(Number.isFinite(norm.getY(i)), `${label} norm.y[${i}]`).toBe(true);
+      expect(Number.isFinite(norm.getZ(i)), `${label} norm.z[${i}]`).toBe(true);
+    }
+  }
+}
+
+describe("Cart death shatter explosion VFX (SHATTER-GFX-1)", () => {
+  /** @type {THREE.Scene} */
+  let scene;
+  /** @type {(() => void) | null} */
+  let restoreDoc = null;
+  /** @type {"high" | "medium" | "low"} */
+  let prevTier = "high";
+
+  beforeEach(() => {
+    restoreDoc = installCanvasStub();
+    prevTier = getQualityTier();
+    setQualityTier("high");
+    setShatterEnvironment(null);
+    setWaterDeathEnvironment(null);
+    scene = new THREE.Scene();
+  });
+
+  afterEach(() => {
+    setShatterEnvironment(null);
+    setWaterDeathEnvironment(null);
+    setQualityTier(prevTier);
+    if (restoreDoc) {
+      restoreDoc();
+      restoreDoc = null;
+    }
+  });
+
+  it("spawns shader plasma fireball, multi-axis shockwaves, velocity sparks, and sculpted scrap on High", () => {
+    const { cart } = makeMockCart(1, 2, -1);
+    scene.add(cart.mesh);
+
+    triggerCartShatter(cart, scene, 0xff2bd6);
+
+    expect(cart.isShattering).toBe(true);
+    expect(cart.mesh.visible).toBe(false);
+    expect(cart.contactShadow.visible).toBe(false);
+    expect(cart._shatterState).toBeTruthy();
+
+    const ex = cart._shatterState.explosion;
+    // * Plasma core & outer shell share one ShaderMaterial program archetype (toneMapped: false).
+    expect(ex.coreMat).toBeInstanceOf(THREE.ShaderMaterial);
+    expect(ex.glowMat).toBeInstanceOf(THREE.ShaderMaterial);
+    expect(ex.coreMat.toneMapped).toBe(false);
+    expect(ex.glowMat.toneMapped).toBe(false);
+    expect(ex.coreMat.vertexShader).toBe(ex.glowMat.vertexShader);
+    expect(ex.coreMat.fragmentShader).toBe(ex.glowMat.fragmentShader);
+    expect(ex.coreMat.uniforms.uShellMode.value).toBe(0);
+    expect(ex.glowMat.uniforms.uShellMode.value).toBe(1);
+
+    // * Multi-axis shockwaves: 3 rings on High including angled 3D ring.
+    expect(ex.rings.length).toBe(3);
+    expect(ex.rings[0].mat).toBeInstanceOf(THREE.ShaderMaterial);
+    expect(ex.rings[0].mat.toneMapped).toBe(false);
+    expect(Math.abs(ex.rings[1].mesh.rotation.x - (-Math.PI / 2))).toBeGreaterThan(0.2);
+
+    // * Velocity-aligned instanced sparks + sculpted scrap bars + broken neon rods.
+    expect(ex.sparkMesh).toBeInstanceOf(THREE.InstancedMesh);
+    expect(ex.sparkMesh.count).toBe(36);
+    expect(ex.sparkMesh.instanceColor).toBeTruthy();
+    expectFiniteGeometry(ex.sparkMesh.geometry, "sparkNeedle");
+
+    expect(ex.scrapBarMesh).toBeInstanceOf(THREE.InstancedMesh);
+    expect(ex.scrapBarMesh.count).toBe(10);
+    expectFiniteGeometry(ex.scrapBarMesh.geometry, "scrapBar");
+
+    expect(ex.neonRodMesh).toBeInstanceOf(THREE.InstancedMesh);
+    expect(ex.neonRodMesh.count).toBe(8);
+    expectFiniteGeometry(ex.neonRodMesh.geometry, "neonRod");
+
+    // * Dual-tone smoke plumes (dark soot + inner neon vapor).
+    expect(ex.smokes.length).toBe(14);
+    const hasNormalSoot = ex.smokes.some((s) => s.mat.blending === THREE.NormalBlending);
+    const hasAdditiveGlow = ex.smokes.some((s) => s.mat.blending === THREE.AdditiveBlending);
+    expect(hasNormalSoot).toBe(true);
+    expect(hasAdditiveGlow).toBe(true);
+
+    // * Legacy debug aliases preserved.
+    expect(ex.ringMesh).toBe(ex.rings[0].mesh);
+    expect(ex.ringMat).toBe(ex.rings[0].mat);
+
+    cleanupShatter(cart, scene);
+  });
+
+  it("scales counts cleanly on Low quality tier and skips angled rings & shaft flare", () => {
+    setQualityTier("low");
+    setShatterEnvironment({ wallR: 5.5, topY: 0 });
+    const { cart } = makeMockCart(0.5, -2.5, 0.5);
+    scene.add(cart.mesh);
+
+    triggerCartShatter(cart, scene, 0x00e5ff);
+    const ex = cart._shatterState.explosion;
+
+    expect(ex.rings.length).toBe(1);
+    expect(ex.sparkMesh.count).toBe(14);
+    expect(ex.scrapBarMesh.count).toBe(4);
+    expect(ex.neonRodMesh.count).toBe(3);
+    expect(ex.smokes.length).toBe(6);
+    expect(ex.shaftFlareMesh).toBeNull();
+
+    cleanupShatter(cart, scene);
+  });
+
+  it("animates smoothly from 0 to durationMs without NaN matrices or positions", () => {
+    const { cart } = makeMockCart(0, 1, 0);
+    scene.add(cart.mesh);
+
+    triggerCartShatter(cart, scene, 0xff9a00);
+    const ex = cart._shatterState.explosion;
+    const t0 = ex.startMs;
+
+    expect(isShatterAnimating(cart, t0 + 100)).toBe(true);
+
+    // * Step through the full lifecycle at 60Hz-ish intervals.
+    for (let ms = 16; ms <= ex.durationMs + 50; ms += 64) {
+      updateShatterEffect(cart, 0.016, t0 + ms);
+    }
+
+    expect(isShatterAnimating(cart, t0 + ex.durationMs + 10)).toBe(false);
+    expect(ex.coreMat.uniforms.uProgress.value).toBe(1);
+    expect(ex.glowMat.uniforms.uProgress.value).toBe(1);
+
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < ex.sparkMesh.count; i += 1) {
+      ex.sparkMesh.getMatrixAt(i, m);
+      for (const el of m.elements) expect(Number.isFinite(el)).toBe(true);
+    }
+    for (let i = 0; i < ex.scrapBarMesh.count; i += 1) {
+      ex.scrapBarMesh.getMatrixAt(i, m);
+      for (const el of m.elements) expect(Number.isFinite(el)).toBe(true);
+    }
+    for (const part of cart._shatterState.parts) {
+      expect(Number.isFinite(part.mesh.position.x)).toBe(true);
+      expect(Number.isFinite(part.mesh.position.y)).toBe(true);
+      expect(Number.isFinite(part.mesh.position.z)).toBe(true);
+    }
+
+    cleanupShatter(cart, scene);
+  });
+
+  it("spawns Cart Rave shaft-wall neon flare inside the pit and ricochets parts + sparks off wallR", () => {
+    setShatterEnvironment({ wallR: 5.5, topY: 0 });
+    const { cart } = makeMockCart(2.0, -3.0, 0.5);
+    scene.add(cart.mesh);
+
+    triggerCartShatter(cart, scene, 0x39ff14);
+    const ex = cart._shatterState.explosion;
+
+    // * Inside the shaft on High -> shaft neon bounce sleeve spawns, clamped below topY.
+    expect(ex.shaftFlareMesh).toBeInstanceOf(THREE.Mesh);
+    expect(ex.shaftFlareMat).toBeInstanceOf(THREE.ShaderMaterial);
+    expect(ex.shaftFlareMat.side).toBe(THREE.BackSide);
+    expect(ex.shaftFlareMat.toneMapped).toBe(false);
+
+    // * Drive a spark & detached part outward across wallR to assert ricochet keeps them inside.
+    cart._shatterState.parts[0].mesh.position.set(5.45, -3.0, 0);
+    cart._shatterState.parts[0].vel.set(12, 0, 0);
+    ex.sparkItems[0].x = 3.45; // originX=2.0 -> worldX=5.45
+    ex.sparkItems[0].y = 0;
+    ex.sparkItems[0].z = -0.5; // originZ=0.5 -> worldZ=0
+    ex.sparkItems[0].vx = 14;
+    ex.sparkItems[0].vy = 0;
+    ex.sparkItems[0].vz = 0;
+
+    updateShatterEffect(cart, 0.05, ex.startMs + 50);
+
+    expect(Math.hypot(cart._shatterState.parts[0].mesh.position.x, cart._shatterState.parts[0].mesh.position.z))
+      .toBeLessThanOrEqual(5.5);
+    expect(cart._shatterState.parts[0].vel.x).toBeLessThan(0);
+    expect(Math.hypot(ex.originX + ex.sparkItems[0].x, ex.originZ + ex.sparkItems[0].z))
+      .toBeLessThanOrEqual(5.5);
+    expect(ex.sparkItems[0].vx).toBeLessThan(0);
+    expect(ex.shaftFlareMat.uniforms.uIntensity.value).toBeGreaterThan(0);
+
+    cleanupShatter(cart, scene);
+  });
+
+  it("skips shaft-wall flare when cart explodes outside the shaft perimeter", () => {
+    setShatterEnvironment({ wallR: 5.5, topY: 0 });
+    const { cart } = makeMockCart(24, -4, 0);
+    scene.add(cart.mesh);
+
+    triggerCartShatter(cart, scene, 0x00e5ff);
+    expect(cart._shatterState.explosion.shaftFlareMesh).toBeNull();
+
+    cleanupShatter(cart, scene);
+  });
+
+  it("clamps underwater explosions to the Sundial waterline", () => {
+    setWaterDeathEnvironment({ scene, waterY: -2.0 });
+    const { cart } = makeMockCart(8, -5.0, -3);
+    scene.add(cart.mesh);
+
+    triggerCartShatter(cart, scene, 0xff2bd6);
+    const ex = cart._shatterState.explosion;
+    expect(ex.group.position.y).toBeCloseTo(-1.92, 4);
+
+    cleanupShatter(cart, scene);
+  });
+
+  it("cleanupShatter disposes per-instance resources and preserves shared cart assets", () => {
+    const { cart, perInstanceGeo, perInstanceMat, sharedGeo, sharedMat } = makeMockCart(0, 0, 0);
+    scene.add(cart.mesh);
+
+    const perGeoSpy = vi.spyOn(perInstanceGeo, "dispose");
+    const perMatSpy = vi.spyOn(perInstanceMat, "dispose");
+    const sharedGeoSpy = vi.spyOn(sharedGeo, "dispose");
+    const sharedMatSpy = vi.spyOn(sharedMat, "dispose");
+
+    triggerCartShatter(cart, scene, 0xff2bd6);
+    const ex = cart._shatterState.explosion;
+    const coreMatSpy = vi.spyOn(ex.coreMat, "dispose");
+    const sparkMatSpy = vi.spyOn(ex.sparkMat, "dispose");
+    const ringMatSpy = vi.spyOn(ex.rings[0].mat, "dispose");
+
+    cleanupShatter(cart, scene);
+
+    expect(cart.isShattering).toBe(false);
+    expect(cart._shatterState).toBeNull();
+    expect(cart._shatterDeathPos).toBeNull();
+    expect(cart.mesh.visible).toBe(true);
+    expect(cart.contactShadow.visible).toBe(true);
+    expect(ex.group.parent).toBeNull();
+
+    expect(perGeoSpy).toHaveBeenCalledTimes(1);
+    expect(perMatSpy).toHaveBeenCalledTimes(1);
+    expect(sharedGeoSpy).not.toHaveBeenCalled();
+    expect(sharedMatSpy).not.toHaveBeenCalled();
+    expect(coreMatSpy).toHaveBeenCalledTimes(1);
+    expect(sparkMatSpy).toHaveBeenCalledTimes(1);
+    expect(ringMatSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("installShatterProgramWarmup anchors every shader & instanced archetype idempotently", () => {
+    installShatterProgramWarmup(scene);
+    const warmup = scene.getObjectByName("shatterProgramWarmup");
+    expect(warmup).toBeTruthy();
+    expect(warmup?.visible).toBe(false);
+
+    let shaderCount = 0;
+    let instancedCount = 0;
+    let spriteCount = 0;
+    warmup?.traverse((obj) => {
+      if (obj instanceof THREE.InstancedMesh) {
+        instancedCount += 1;
+        expect(obj.instanceColor).toBeTruthy();
+      } else if (obj instanceof THREE.Sprite) {
+        spriteCount += 1;
+      } else if (obj instanceof THREE.Mesh && obj.material instanceof THREE.ShaderMaterial) {
+        shaderCount += 1;
+      }
+    });
+    expect(shaderCount).toBe(3); // plasma fireball, shockwave, shaft flare
+    expect(instancedCount).toBe(2); // toneMapped false (sparks/rods) + true (scrap bars)
+    expect(spriteCount).toBe(2); // toneMapped false (starburst/glow) + true (soot)
+
+    const childCountBefore = scene.children.length;
+    installShatterProgramWarmup(scene);
+    expect(scene.children.length).toBe(childCountBefore);
+  });
+
+  it("source avoids dynamic PointLight shader recompiles and guards GLSL pow() bases", () => {
+    expect(shatterSrc).not.toMatch(/new\s+THREE\.PointLight\s*\(/);
+    // * Every pow() inside GLSL must clamp its base with max(..., 1e-5) to prevent ANGLE NaNs.
+    const glslBlocks = shatterSrc.match(/\/\*\s*glsl\s*\*\/\s*`[\s\S]*?`/g) || [];
+    expect(glslBlocks.length).toBeGreaterThanOrEqual(6);
+    for (const block of glslBlocks) {
+      const powCalls = block.match(/pow\s*\([^)]+\)/g) || [];
+      for (const call of powCalls) {
+        expect(call).toMatch(/pow\s*\(\s*max\s*\(/);
+      }
+    }
+  });
+});

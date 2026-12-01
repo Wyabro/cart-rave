@@ -1,15 +1,24 @@
-// cartShatter.js — "Shatter & Explosion" death VFX for falling carts.
+// cartShatter.js — "Shatter & Explosion" death VFX for falling carts (SHATTER-GFX-1).
 //
 // * Detaches a cart's visual meshes, gives each a random outward + angular velocity
-// * (simple Euler integration, no Rapier bodies), and spawns a multi-layer additive
-// * explosion at the cart center: hot flash, neon fireball, outer glow shell, dual
-// * shock rings, soft smoke sprites, and ballistic sparks.
-// * Shared soft textures/geometries live at module level; per-effect materials are
-// * disposed by cleanupShatter. Per-instance shatter-part geometries are disposed
-// * on cleanup while shared source geometries (rave GLTF / procedural shared wheel+hub)
-// * are left alone.
-// * Physics sync is disabled while shattering so syncCartMeshFromPhysics leaves the
-// * root pose frozen; doRespawn calls cleanupShatter to tear everything down.
+// * (simple Euler integration, no Rapier bodies), and spawns a shader-crafted neon-plasma
+// * detonation at the cart center:
+// *   1. Starburst / anamorphic impact flash + secondary aftershock pop (toneMapped: false)
+// *   2. Turbulent Fresnel plasma fireball core + eroding outer ember shell (custom GLSL)
+// *   3. Multi-axis radial-striation shockwave rings (horizontal + angled 3D wave, custom GLSL)
+// *   4. Velocity-aligned ballistic spark needles (InstancedMesh, shaft-ricochet aware)
+// *   5. Dual-tone billowing soot & inner-lit smoke plumes (procedural multi-lobe cloud texture)
+// *   6. Sculpted cooling cart-scrap bars & broken neon-tube shards (InstancedMesh)
+// *   7. Wide ambient neon blast halo + Cart Rave shaft-wall neon bounce flare (custom GLSL,
+// *      zero dynamic PointLights -> zero arena-wide shader recompile hitches)
+// *   8. Slow curling ember motes hanging after the main blast
+// *
+// * Shared textures/geometries live at module level; per-effect materials/instanced meshes
+// * are disposed by cleanupShatter. Per-instance shatter-part geometries are disposed on
+// * cleanup while shared source geometries (rave GLTF / procedural shared wheel+hub) are
+// * left alone. Every material archetype is pre-anchored by installShatterProgramWarmup.
+// * Physics sync is disabled while shattering so syncCartMeshFromPhysics leaves the root
+// * pose frozen; doRespawn calls cleanupShatter to tear everything down.
 
 import * as THREE from "three";
 
@@ -23,15 +32,18 @@ const SHATTER_LINEAR_SPEED_MIN = 2.5; // m/s — min outward burst speed per par
 const SHATTER_LINEAR_SPEED_MAX = 6.5; // m/s — max outward burst speed per part
 const SHATTER_UPWARD_BIAS = 2.0; // m/s — initial upward kick so parts lift before falling
 const SHATTER_ANGULAR_SPEED_MAX = 6.0; // rad/s — max tumble rate per axis
-const SHATTER_DURATION_MS = 1150; // ms — full VFX lifecycle (flash is front-loaded)
+const SHATTER_DURATION_MS = 1200; // ms — full VFX lifecycle (flash & plasma front-loaded)
 
-const EXPLOSION_CORE_START_SCALE = 0.35;
-const EXPLOSION_CORE_END_SCALE = 2.8;
-const EXPLOSION_GLOW_START_SCALE = 0.55;
-const EXPLOSION_GLOW_END_SCALE = 4.6;
-const EXPLOSION_FLASH_PEAK_SCALE = 2.4;
+const EXPLOSION_CORE_START_SCALE = 0.4;
+const EXPLOSION_CORE_END_SCALE = 2.65;
+const EXPLOSION_SHELL_START_SCALE = 0.58;
+const EXPLOSION_SHELL_END_SCALE = 3.95;
+const EXPLOSION_FLASH_PEAK_SCALE = 4.8;
 
-// * Reused scratch vectors — avoid per-frame allocations across potentially many parts.
+const SHATTER_WALL_RESTITUTION = 0.5; // energy kept by debris bouncing off the shaft wall
+const SHATTER_WALL_MAX_PENETRATION = 2.5; // m — deeper than this means the part is outside the shaft, leave it
+
+// * Reused scratch math objects — zero per-frame allocations across potentially many parts.
 const _worldPos = new THREE.Vector3();
 const _worldQuat = new THREE.Quaternion();
 const _worldScale = new THREE.Vector3();
@@ -39,39 +51,107 @@ const _worldMat = new THREE.Matrix4();
 const _outwardDir = new THREE.Vector3();
 const _angVelAxis = new THREE.Vector3();
 const _deltaQuat = new THREE.Quaternion();
+const _instPos = new THREE.Vector3();
+const _instScale = new THREE.Vector3();
+const _instQuat = new THREE.Quaternion();
+const _instEuler = new THREE.Euler();
+const _instMat = new THREE.Matrix4();
+const _sparkDir = new THREE.Vector3();
+const _upAxis = new THREE.Vector3(0, 1, 0);
 const _tmpColor = new THREE.Color();
+const _instColor = new THREE.Color();
 const _hotWhite = new THREE.Color(0xffffff);
-const _ember = new THREE.Color(0xffaa55);
+const _ember = new THREE.Color(0xff9238);
+const _sootDark = new THREE.Color(0x161220);
+const _steelDark = new THREE.Color(0x3a404d);
+
+// ---------------------------------------------------------------------------
+// Deterministic seeded PRNG for procedural canvas textures
+// ---------------------------------------------------------------------------
+
+/**
+ * Simple Mulberry32 PRNG so procedural explosion textures are repeatable across runs.
+ * @param {number} seed
+ * @returns {() => number}
+ */
+function createSeededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Shared procedural textures + geometries (never disposed)
 // ---------------------------------------------------------------------------
 
 /**
- * Soft radial disc — used for flash, glow shells, and smoke sprites.
+ * Crisp starburst + subtle horizontal anamorphic lens flare texture for impact pops.
  * @param {number} size
- * @param {{ inner?: string, mid?: string, outer?: string }} stops
- * @returns {THREE.Texture} CanvasTexture, or 1×1 DataTexture if 2d context is unavailable
+ * @returns {THREE.Texture}
  */
-function makeSoftDiscTexture(size, stops) {
+function makeStarburstTexture(size) {
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx) {
-    const data = new Uint8Array([255, 255, 255, 255]);
-    const fallback = new THREE.DataTexture(data, 1, 1);
+    const fallback = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     fallback.needsUpdate = true;
     return fallback;
   }
   const c = size * 0.5;
-  const g = ctx.createRadialGradient(c, c, 0, c, c, c);
-  g.addColorStop(0, stops.inner ?? "rgba(255,255,255,1)");
-  g.addColorStop(0.35, stops.mid ?? "rgba(255,255,255,0.55)");
-  g.addColorStop(0.72, stops.outer ?? "rgba(255,255,255,0.08)");
-  g.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = g;
+  ctx.clearRect(0, 0, size, size);
+
+  // * Soft radial bloom core.
+  const core = ctx.createRadialGradient(c, c, 0, c, c, c * 0.78);
+  core.addColorStop(0, "rgba(255,255,255,1)");
+  core.addColorStop(0.16, "rgba(255,255,255,0.92)");
+  core.addColorStop(0.4, "rgba(255,255,255,0.28)");
+  core.addColorStop(0.76, "rgba(255,255,255,0.04)");
+  core.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = core;
   ctx.fillRect(0, 0, size, size);
+
+  // * Horizontal anamorphic flare bar (arcade punch without hard edges).
+  ctx.save();
+  ctx.translate(c, c);
+  ctx.scale(1, 0.13);
+  const anam = ctx.createRadialGradient(0, 0, 0, 0, 0, c * 0.98);
+  anam.addColorStop(0, "rgba(255,255,255,0.95)");
+  anam.addColorStop(0.32, "rgba(255,255,255,0.45)");
+  anam.addColorStop(0.72, "rgba(255,255,255,0.08)");
+  anam.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = anam;
+  ctx.beginPath();
+  ctx.arc(0, 0, c * 0.98, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // * 6-point asymmetric diffraction spikes.
+  const spikeAngles = [0.22, Math.PI / 3 + 0.18, (2 * Math.PI) / 3 + 0.15];
+  const spikeLengths = [0.88, 0.72, 0.78];
+  for (let i = 0; i < spikeAngles.length; i += 1) {
+    ctx.save();
+    ctx.translate(c, c);
+    ctx.rotate(spikeAngles[i]);
+    ctx.scale(1, 0.085);
+    const len = c * spikeLengths[i];
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, len);
+    g.addColorStop(0, "rgba(255,255,255,0.75)");
+    g.addColorStop(0.35, "rgba(255,255,255,0.28)");
+    g.addColorStop(0.8, "rgba(255,255,255,0.03)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, len, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
@@ -79,41 +159,58 @@ function makeSoftDiscTexture(size, stops) {
 }
 
 /**
- * Soft annular ring texture (shockwave) — hard center hole, soft outer falloff.
+ * Procedural multi-lobe turbulent cloud puff texture for billowing smoke & soot.
+ * Scalloped cluster of overlapping soft puffs with subtle tonal depth (no plain circle).
  * @param {number} size
- * @returns {THREE.Texture} CanvasTexture, or 1×1 DataTexture if 2d context is unavailable
+ * @returns {THREE.Texture}
  */
-function makeSoftRingTexture(size) {
+function makeBillowSmokeTexture(size) {
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx) {
-    const data = new Uint8Array([255, 255, 255, 255]);
-    const fallback = new THREE.DataTexture(data, 1, 1);
+    const fallback = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     fallback.needsUpdate = true;
     return fallback;
   }
+  const rand = createSeededRandom(0x51a77e1);
   const c = size * 0.5;
-  // * Clear, then paint a ring via thick stroke with radial alpha mask.
   ctx.clearRect(0, 0, size, size);
-  const g = ctx.createRadialGradient(c, c, c * 0.42, c, c, c * 0.92);
-  g.addColorStop(0, "rgba(255,255,255,0)");
-  g.addColorStop(0.35, "rgba(255,255,255,0.15)");
-  g.addColorStop(0.55, "rgba(255,255,255,1)");
-  g.addColorStop(0.78, "rgba(255,255,255,0.45)");
-  g.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-  // * Knock out the center more aggressively so it reads as a true ring, not a disc.
-  const hole = ctx.createRadialGradient(c, c, 0, c, c, c * 0.48);
-  hole.addColorStop(0, "rgba(0,0,0,1)");
-  hole.addColorStop(0.85, "rgba(0,0,0,1)");
-  hole.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.globalCompositeOperation = "destination-out";
-  ctx.fillStyle = hole;
+
+  // * Base cloud body — clustered turbulent lobes with varied brightness for 3D puff read.
+  const lobeCount = 16;
+  for (let i = 0; i < lobeCount; i += 1) {
+    const ring = i < 5 ? 0.14 : 0.31;
+    const ang = (i / lobeCount) * Math.PI * 2 + (rand() - 0.5) * 0.65;
+    const dist = c * (ring + rand() * 0.2);
+    const lx = c + Math.cos(ang) * dist;
+    const ly = c + Math.sin(ang) * dist;
+    const r = c * (0.24 + rand() * 0.22);
+    // * Upper-left rim catches hotter light; lower-right stays denser for volume.
+    const shade = Math.round(190 + (c - ly) / c * 32 + (rand() - 0.5) * 34);
+    const ch = Math.max(145, Math.min(255, shade));
+    const peakA = i < 5 ? 0.36 : 0.26;
+    const g = ctx.createRadialGradient(lx, ly, r * 0.08, lx, ly, r);
+    g.addColorStop(0, `rgba(${ch},${ch},${ch},${peakA})`);
+    g.addColorStop(0.55, `rgba(${ch},${ch},${ch},${peakA * 0.55})`);
+    g.addColorStop(1, `rgba(${ch},${ch},${ch},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(lx, ly, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // * Soft radial mask so no lobe ever touches the square quad border.
+  ctx.globalCompositeOperation = "destination-in";
+  const mask = ctx.createRadialGradient(c, c, c * 0.35, c, c, c * 0.96);
+  mask.addColorStop(0, "rgba(255,255,255,1)");
+  mask.addColorStop(0.75, "rgba(255,255,255,0.75)");
+  mask.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = mask;
   ctx.fillRect(0, 0, size, size);
   ctx.globalCompositeOperation = "source-over";
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
@@ -121,39 +218,30 @@ function makeSoftRingTexture(size) {
 }
 
 /**
- * Elongated spark texture (horizontal streak with soft tips).
- * @returns {THREE.Texture} CanvasTexture, or 1×1 DataTexture if 2d context is unavailable
+ * Smooth radial glow disc for wide bounce halos and drifting ember motes.
+ * @param {number} size
+ * @returns {THREE.Texture}
  */
-function makeSparkTexture() {
-  const w = 64;
-  const h = 16;
+function makeGlowHaloTexture(size) {
   const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx) {
-    const data = new Uint8Array([255, 255, 255, 255]);
-    const fallback = new THREE.DataTexture(data, 1, 1);
+    const fallback = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     fallback.needsUpdate = true;
     return fallback;
   }
-  ctx.clearRect(0, 0, w, h);
-  const g = ctx.createLinearGradient(0, 0, w, 0);
-  g.addColorStop(0, "rgba(255,255,255,0)");
-  g.addColorStop(0.25, "rgba(255,255,255,0.55)");
-  g.addColorStop(0.5, "rgba(255,255,255,1)");
-  g.addColorStop(0.75, "rgba(255,255,255,0.55)");
+  const c = size * 0.5;
+  ctx.clearRect(0, 0, size, size);
+  const g = ctx.createRadialGradient(c, c, 0, c, c, c);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.24, "rgba(255,255,255,0.68)");
+  g.addColorStop(0.56, "rgba(255,255,255,0.18)");
+  g.addColorStop(0.84, "rgba(255,255,255,0.03)");
   g.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = g;
-  // * Vertical soft falloff via a second pass on alpha.
-  const cy = h * 0.5;
-  for (let y = 0; y < h; y += 1) {
-    const v = 1 - Math.abs(y - cy) / cy;
-    const a = Math.pow(Math.max(0, v), 1.6);
-    ctx.globalAlpha = a;
-    ctx.fillRect(0, y, w, 1);
-  }
-  ctx.globalAlpha = 1;
+  ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
@@ -161,53 +249,383 @@ function makeSparkTexture() {
 }
 
 // * Lazy texture bag — module-level canvas work breaks Node/happy-dom imports
-// * (no document, or getContext("2d") === null). Built on first explosion spawn.
-/** @type {{ flash: THREE.Texture, glow: THREE.Texture, smoke: THREE.Texture, ring: THREE.Texture, spark: THREE.Texture } | null} */
+// * (no document, or getContext("2d") === null). Built on first explosion spawn or warmup.
+/** @type {{ starburst: THREE.Texture, billowSmoke: THREE.Texture, glowHalo: THREE.Texture } | null} */
 let _tex = null;
 
 /**
- * @returns {{ flash: THREE.Texture, glow: THREE.Texture, smoke: THREE.Texture, ring: THREE.Texture, spark: THREE.Texture }}
+ * @returns {{ starburst: THREE.Texture, billowSmoke: THREE.Texture, glowHalo: THREE.Texture }}
  */
 function getExplosionTextures() {
   if (_tex) return _tex;
-  // * Fallback: plain white DataTexture so headless imports never crash.
   if (typeof document === "undefined") {
-    const data = new Uint8Array([255, 255, 255, 255]);
-    const fallback = new THREE.DataTexture(data, 1, 1);
+    const fallback = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     fallback.needsUpdate = true;
-    _tex = { flash: fallback, glow: fallback, smoke: fallback, ring: fallback, spark: fallback };
+    _tex = { starburst: fallback, billowSmoke: fallback, glowHalo: fallback };
     return _tex;
   }
   _tex = {
-    flash: makeSoftDiscTexture(64, {
-      inner: "rgba(255,255,255,1)",
-      mid: "rgba(255,255,255,0.7)",
-      outer: "rgba(255,255,255,0.05)",
-    }),
-    glow: makeSoftDiscTexture(64, {
-      inner: "rgba(255,255,255,0.95)",
-      mid: "rgba(255,255,255,0.35)",
-      outer: "rgba(255,255,255,0.04)",
-    }),
-    smoke: makeSoftDiscTexture(64, {
-      inner: "rgba(255,255,255,0.55)",
-      mid: "rgba(255,255,255,0.22)",
-      outer: "rgba(255,255,255,0.02)",
-    }),
-    ring: makeSoftRingTexture(128),
-    spark: makeSparkTexture(),
+    starburst: makeStarburstTexture(128),
+    billowSmoke: makeBillowSmokeTexture(128),
+    glowHalo: makeGlowHaloTexture(64),
   };
   return _tex;
 }
 
-const _sharedCoreGeo = new THREE.SphereGeometry(0.5, 16, 12);
-const _sharedGlowGeo = new THREE.SphereGeometry(0.5, 12, 10);
-const _sharedRingPlaneGeo = new THREE.PlaneGeometry(1, 1);
-const _sharedDebrisGeo = new THREE.BoxGeometry(0.12, 0.04, 0.08);
-const _sharedShardGeo = new THREE.TetrahedronGeometry(0.09, 0);
+// ---------------------------------------------------------------------------
+// Shared procedural geometries (never disposed)
+// ---------------------------------------------------------------------------
 
-const SHATTER_WALL_RESTITUTION = 0.5; // energy kept by debris bouncing off the shaft wall
-const SHATTER_WALL_MAX_PENETRATION = 2.5; // m — deeper than this means the part is outside the shaft, leave it
+/**
+ * Builds a tapered 4-sided diamond needle aligned along +Y (unit length 1.0)
+ * so velocity-oriented sparks read cleanly from every camera angle without going edge-on.
+ * @returns {THREE.BufferGeometry}
+ */
+function buildSparkNeedleGeometry() {
+  const geo = new THREE.BufferGeometry();
+  // * Asymmetric sleek needle: sharp leading tip (+0.5), tapered glowing tail (-0.5).
+  const w = 0.028;
+  const midY = 0.16;
+  const verts = new Float32Array([
+    // Top pyramid (tip at y = +0.5)
+    0, 0.5, 0, -w, midY, 0, 0, midY, w,
+    0, 0.5, 0, 0, midY, w, w, midY, 0,
+    0, 0.5, 0, w, midY, 0, 0, midY, -w,
+    0, 0.5, 0, 0, midY, -w, -w, midY, 0,
+    // Bottom pyramid (tail at y = -0.5)
+    0, -0.5, 0, 0, midY, w, -w, midY, 0,
+    0, -0.5, 0, w, midY, 0, 0, midY, w,
+    0, -0.5, 0, 0, midY, -w, w, midY, 0,
+    0, -0.5, 0, -w, midY, 0, 0, midY, -w,
+  ]);
+  geo.setAttribute("position", new THREE.BufferAttribute(verts, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds a sculpted bent L-bracket frame bar silhouette (shopping-cart wire/chassis scrap)
+ * as a single indexed BufferGeometry (zero external merge helpers required).
+ * @returns {THREE.BufferGeometry}
+ */
+function buildBentScrapBarGeometry() {
+  const geo = new THREE.BufferGeometry();
+  // * Two angled rectangular bar legs meeting at a crisp elbow.
+  const b1 = new THREE.BoxGeometry(0.24, 0.032, 0.036);
+  b1.translate(0.1, 0, 0);
+  const b2 = new THREE.BoxGeometry(0.16, 0.032, 0.036);
+  b2.rotateZ(1.18);
+  b2.translate(-0.045, 0.068, 0);
+
+  const g1 = b1.toNonIndexed();
+  const g2 = b2.toNonIndexed();
+  const p1 = g1.getAttribute("position").array;
+  const p2 = g2.getAttribute("position").array;
+  const n1 = g1.getAttribute("normal").array;
+  const n2 = g2.getAttribute("normal").array;
+
+  const pos = new Float32Array(p1.length + p2.length);
+  pos.set(p1, 0);
+  pos.set(p2, p1.length);
+  const norm = new Float32Array(n1.length + n2.length);
+  norm.set(n1, 0);
+  norm.set(n2, n1.length);
+
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(norm, 3));
+  b1.dispose();
+  b2.dispose();
+  g1.dispose();
+  g2.dispose();
+  return geo;
+}
+
+const _sharedPlasmaCoreGeo = new THREE.SphereGeometry(0.5, 28, 20);
+const _sharedPlasmaShellGeo = new THREE.SphereGeometry(0.5, 24, 16);
+const _sharedRingPlaneGeo = new THREE.PlaneGeometry(1, 1);
+const _sharedShaftCylinderGeo = new THREE.CylinderGeometry(1, 1, 1, 64, 1, true);
+const _sharedSparkNeedleGeo = buildSparkNeedleGeometry();
+const _sharedScrapBarGeo = buildBentScrapBarGeometry();
+const _sharedNeonRodGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.32, 6);
+
+// ---------------------------------------------------------------------------
+// Custom GLSL shader factories (shared between spawn & program warmup)
+// ---------------------------------------------------------------------------
+
+const PLASMA_VERTEX_SHADER = /* glsl */ `
+  uniform float uProgress;
+  uniform float uSeed;
+  uniform float uShellMode;
+  varying vec3 vLocalPos;
+  varying vec3 vNormalView;
+  varying vec3 vViewDir;
+  varying float vDisplace;
+
+  float trigTurbulence(vec3 p) {
+    float n = sin(p.x * 4.3 + uSeed) * cos(p.y * 4.1 - uSeed * 0.7) * sin(p.z * 4.7 + uSeed * 1.3);
+    vec3 q = vec3(
+      p.x * 0.8 - p.z * 0.6,
+      p.y * 0.9 + p.x * 0.4,
+      p.z * 0.8 + p.y * 0.5
+    );
+    n += 0.55 * sin(q.x * 8.1 - uProgress * 5.2 + uSeed) * cos(q.y * 7.6 + q.z * 7.9);
+    return n;
+  }
+
+  void main() {
+    vLocalPos = position;
+    float turb = trigTurbulence(position * 1.9 + vec3(0.0, -uProgress * 1.2, 0.0));
+    float amp = mix(0.065, 0.115, uShellMode) * (0.3 + uProgress * 0.85);
+    vDisplace = turb;
+    vec3 displaced = position + normal * (turb * amp);
+    vec4 mvPos = modelViewMatrix * vec4(displaced, 1.0);
+    vNormalView = normalize(normalMatrix * normal);
+    vViewDir = normalize(-mvPos.xyz);
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const PLASMA_FRAGMENT_SHADER = /* glsl */ `
+  uniform float uProgress;
+  uniform float uSeed;
+  uniform float uShellMode;
+  uniform float uOpacity;
+  uniform vec3 uHotColor;
+  uniform vec3 uNeonColor;
+  uniform vec3 uEmberColor;
+  varying vec3 vLocalPos;
+  varying vec3 vNormalView;
+  varying vec3 vViewDir;
+  varying float vDisplace;
+
+  float plasmaFbm(vec3 p) {
+    float v = 0.0;
+    float a = 0.55;
+    vec3 q = p;
+    for (int i = 0; i < 3; i++) {
+      float wave = sin(q.x + cos(q.y * 1.17 + q.z * 0.83)) * cos(q.z - sin(q.x * 0.91 + q.y * 1.13));
+      v += a * (wave * 0.5 + 0.5);
+      q = vec3(
+        q.x * 1.65 - q.z * 1.15 + 1.3,
+        q.y * 1.75 + q.x * 0.95 - 0.7,
+        q.z * 1.60 + q.y * 1.10 + 0.9
+      );
+      a *= 0.5;
+    }
+    return clamp(v, 0.0, 1.0);
+  }
+
+  void main() {
+    vec3 N = normalize(vNormalView);
+    vec3 V = normalize(vViewDir);
+    float ndotv = abs(dot(N, V));
+    float fresnel = pow(max(1.0 - ndotv, 1e-5), mix(1.6, 2.2, uShellMode));
+    // * Soft volumetric limb feathering so the plasma never reads as a hard geometric sphere edge.
+    float softEdge = smoothstep(0.0, mix(0.28, 0.42, uShellMode), ndotv);
+
+    vec3 sampleP = normalize(vLocalPos + vec3(1e-4)) * mix(4.2, 5.4, uShellMode)
+      + vec3(uSeed * 0.37, -uProgress * 3.4, uSeed * 0.61);
+    float field = plasmaFbm(sampleP);
+    // * Sharpen turbulence into fiery tongues and torn voids.
+    float energy = clamp(smoothstep(0.18, 0.88, field * 0.84 + (vDisplace * 0.5 + 0.5) * 0.24), 0.0, 1.0);
+
+    // * Progressive erosion: fast incandescent core, then tears open into neon-ember wisps.
+    float erodeStart = mix(0.08, 0.02, uShellMode);
+    float threshold = smoothstep(erodeStart, 0.92, uProgress) * 0.94;
+    float mask = smoothstep(threshold - 0.12, threshold + 0.16, energy);
+    if (mask * softEdge < 0.01) discard;
+
+    // * Blazing ember-white seam along the tearing plasma edge.
+    float crackEdge = smoothstep(threshold - 0.05, threshold + 0.06, energy)
+      * (1.0 - smoothstep(threshold + 0.06, threshold + 0.22, energy));
+
+    // * Color ramp: rapid snap from white-hot core -> deep saturated victim neon -> glowing amber/ember fissures.
+    float heat = clamp((1.0 - uProgress * 2.6) * (0.4 + energy * 0.7), 0.0, 1.0);
+    vec3 bodyCol = mix(uNeonColor * 1.25, uHotColor * 1.45, heat * mix(0.88, 0.42, uShellMode));
+    bodyCol = mix(bodyCol, uEmberColor * 1.35, clamp(uProgress * 0.6 + crackEdge * 0.72, 0.0, 0.85));
+
+    float rimBoost = mix(0.55 + fresnel * 1.15, 0.35 + fresnel * 1.55, uShellMode);
+    float hotBoost = mix(1.35, 1.05, uShellMode) * (1.0 - uProgress * 0.48);
+    vec3 col = bodyCol * (rimBoost * hotBoost + crackEdge * 1.25);
+    col = min(col, vec3(2.4));
+
+    float alpha = clamp(mask * softEdge * uOpacity * mix(0.85, 0.68, uShellMode), 0.0, 1.0);
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+const SHOCKWAVE_VERTEX_SHADER = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const SHOCKWAVE_FRAGMENT_SHADER = /* glsl */ `
+  uniform float uProgress;
+  uniform float uSeed;
+  uniform float uIntensity;
+  uniform vec3 uHotColor;
+  uniform vec3 uNeonColor;
+  varying vec2 vUv;
+
+  void main() {
+    vec2 p = vUv - 0.5;
+    float d = length(p) * 2.0;
+    float disc = 1.0 - smoothstep(0.88, 1.0, d);
+    if (disc < 0.005) discard;
+
+    float ang = (d > 1e-4) ? atan(p.y, p.x) : 0.0;
+    // * Subtle radial energy striations so the shock front reads as kinetic plasma.
+    float rays = 0.68
+      + 0.2 * sin(ang * 13.0 + uSeed * 3.1 - uProgress * 6.0)
+      + 0.12 * cos(ang * 23.0 - uSeed * 2.3 + d * 8.0);
+
+    float ringR = mix(0.14, 0.92, uProgress);
+    float band = d - ringR;
+    float width = 0.045 + uProgress * 0.055;
+    // * Sharp leading shock crest + softer inner plasma wake behind it.
+    float crest = exp(-(band * band) / max(width * width, 1e-4));
+    float wakeDist = max(-band, 0.0);
+    float wake = exp(-(wakeDist * wakeDist) / max(width * width * 7.5, 1e-4))
+      * step(band, 0.02) * 0.42;
+
+    float wave = (crest * (0.85 + 0.3 * rays) + wake * rays) * disc;
+    // * Knock out extreme center once the crest clears it.
+    wave *= smoothstep(0.0, 0.14, d);
+
+    float fade = (1.0 - uProgress) * (1.0 - uProgress * 0.3);
+    float alpha = clamp(wave * fade * uIntensity, 0.0, 1.0);
+    vec3 col = mix(uNeonColor * 1.15, uHotColor * 1.55, clamp(crest * (1.0 - uProgress * 0.45), 0.0, 1.0));
+    col = min(col, vec3(2.4));
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+const SHAFT_FLARE_VERTEX_SHADER = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vLocalPos;
+  void main() {
+    vUv = uv;
+    vLocalPos = position;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const SHAFT_FLARE_FRAGMENT_SHADER = /* glsl */ `
+  uniform float uIntensity;
+  uniform vec2 uBlastDir;
+  uniform float uBlastBias;
+  uniform vec3 uHotColor;
+  uniform vec3 uNeonColor;
+  varying vec2 vUv;
+  varying vec3 vLocalPos;
+
+  void main() {
+    // * Vertical soft bell curve — brightest at blast altitude, fades cleanly to top & bottom edges.
+    float vy = vUv.y * 2.0 - 1.0;
+    float vert = exp(-vy * vy * 3.8) * (1.0 - smoothstep(0.75, 1.0, abs(vy)));
+
+    // * Circumferential proximity to detonation inside the 44.3m shaft wall so a tight
+    // * localized neon pool lights up beside the dying cart rather than half the stadium.
+    vec2 wallDir = (length(vLocalPos.xz) > 1e-4) ? normalize(vLocalPos.xz) : vec2(1.0, 0.0);
+    float facing = dot(wallDir, uBlastDir) * 0.5 + 0.5;
+    float angular = mix(1.0, 0.08 + 1.05 * pow(max(facing, 1e-5), 8.0), uBlastBias);
+
+    // * Subtle vertical panel-seam shimmer matching plated shaft walls.
+    float ribs = 0.86 + 0.14 * sin(vUv.x * 6.2831853 * 16.0);
+
+    float energy = vert * angular * ribs * uIntensity;
+    vec3 col = mix(uNeonColor, uHotColor, clamp(energy * 0.55, 0.0, 0.65)) * 1.25;
+    col = min(col, vec3(2.0));
+    gl_FragColor = vec4(col, clamp(energy, 0.0, 0.95));
+  }
+`;
+
+/**
+ * Turbulent Fresnel plasma fireball ShaderMaterial (shared by core & outer shell).
+ * @param {THREE.Color} hotColor
+ * @param {THREE.Color} neonColor
+ * @param {THREE.Color} emberColor
+ * @param {number} seed
+ * @param {number} shellMode 0 = hot inner core, 1 = outer Fresnel plasma shell
+ * @returns {THREE.ShaderMaterial}
+ */
+function makePlasmaFireballMaterial(hotColor, neonColor, emberColor, seed, shellMode) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    uniforms: {
+      uProgress: { value: 0 },
+      uSeed: { value: seed },
+      uShellMode: { value: shellMode },
+      uOpacity: { value: 1 },
+      uHotColor: { value: hotColor.clone() },
+      uNeonColor: { value: neonColor.clone() },
+      uEmberColor: { value: emberColor.clone() },
+    },
+    vertexShader: PLASMA_VERTEX_SHADER,
+    fragmentShader: PLASMA_FRAGMENT_SHADER,
+  });
+}
+
+/**
+ * Kinetic radial-striation shockwave ShaderMaterial.
+ * @param {THREE.Color} hotColor
+ * @param {THREE.Color} neonColor
+ * @param {number} seed
+ * @param {number} intensity
+ * @returns {THREE.ShaderMaterial}
+ */
+function makeShockwaveMaterial(hotColor, neonColor, seed, intensity) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    uniforms: {
+      uProgress: { value: 0 },
+      uSeed: { value: seed },
+      uIntensity: { value: intensity },
+      uHotColor: { value: hotColor.clone() },
+      uNeonColor: { value: neonColor.clone() },
+    },
+    vertexShader: SHOCKWAVE_VERTEX_SHADER,
+    fragmentShader: SHOCKWAVE_FRAGMENT_SHADER,
+  });
+}
+
+/**
+ * Cart Rave knockout shaft wall neon bounce ShaderMaterial (zero PointLight recompile).
+ * @param {THREE.Color} hotColor
+ * @param {THREE.Color} neonColor
+ * @param {THREE.Vector2} blastDir
+ * @param {number} blastBias 0..1 radial offset weighting
+ * @returns {THREE.ShaderMaterial}
+ */
+function makeShaftFlareMaterial(hotColor, neonColor, blastDir, blastBias) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.BackSide,
+    toneMapped: false,
+    uniforms: {
+      uIntensity: { value: 0 },
+      uBlastDir: { value: blastDir.clone() },
+      uBlastBias: { value: blastBias },
+      uHotColor: { value: hotColor.clone() },
+      uNeonColor: { value: neonColor.clone() },
+    },
+    vertexShader: SHAFT_FLARE_VERTEX_SHADER,
+    fragmentShader: SHAFT_FLARE_FRAGMENT_SHADER,
+  });
+}
 
 // * Optional knockout-shaft wall (Classic Record) that detached shatter parts
 // * ricochet off, so explosion debris rains down inside the shaft instead of
@@ -258,8 +676,40 @@ function flashEnvelope(t, peakAt = 0.06) {
 }
 
 /**
- * * Spawns a multi-layer explosion VFX at the given world position.
- * * Materials are created here and disposed by cleanupShatter.
+ * Reflects a local-space particle's velocity inside the knockout shaft wall if active.
+ * @param {number} ox Explosion origin X in world space
+ * @param {number} oy Explosion origin Y in world space
+ * @param {number} oz Explosion origin Z in world space
+ * @param {{ x: number, y: number, z: number, vx: number, vy: number, vz: number }} p
+ * @param {number} restitution
+ * @returns {void}
+ */
+function bounceLocalParticleInShaft(ox, oy, oz, p, restitution) {
+  if (!shatterShaft) return;
+  const wy = oy + p.y;
+  if (wy >= shatterShaft.topY) return;
+  const wx = ox + p.x;
+  const wz = oz + p.z;
+  const r = Math.hypot(wx, wz);
+  const pen = r - shatterShaft.wallR;
+  if (pen > 0 && pen < SHATTER_WALL_MAX_PENETRATION && r > 1e-4) {
+    const ux = wx / r;
+    const uz = wz / r;
+    const vRad = p.vx * ux + p.vz * uz;
+    if (vRad > 0) {
+      const j = (1 + restitution) * vRad;
+      p.vx -= j * ux;
+      p.vz -= j * uz;
+    }
+    const snapR = shatterShaft.wallR - 0.06;
+    p.x = ux * snapR - ox;
+    p.z = uz * snapR - oz;
+  }
+}
+
+/**
+ * * Spawns a multi-layer shader-crafted explosion VFX at the given world position.
+ * * Materials & per-instance objects are created here and disposed by cleanupShatter.
  *
  * @param {THREE.Scene} scene
  * @param {{ x: number, y: number, z: number }} origin World position.
@@ -270,74 +720,80 @@ function spawnExplosion(scene, origin, neonHex) {
   const lowQ = isLowQualityMode();
   const tex = getExplosionTextures();
   const group = new THREE.Group();
+  group.name = "cartShatterExplosion";
   group.position.set(origin.x, origin.y, origin.z);
 
-  _tmpColor.setHex(neonHex);
-  const hotCore = _tmpColor.clone().lerp(_hotWhite, 0.72);
-  const midFire = _tmpColor.clone().lerp(_hotWhite, 0.28);
-  const smokeTint = _tmpColor.clone().lerp(new THREE.Color(0x1a1028), 0.55);
-  const sparkTint = _tmpColor.clone().lerp(_ember, 0.35);
+  const safeHex = Number.isFinite(neonHex) ? (neonHex >>> 0) : 0xffffff;
+  _tmpColor.setHex(safeHex);
+  const neonBase = _tmpColor.clone();
+  const hotCore = neonBase.clone().lerp(_hotWhite, 0.78);
+  const midFire = neonBase.clone().lerp(_hotWhite, 0.25);
+  const emberTint = neonBase.clone().lerp(_ember, 0.58);
+  const sootTint = _sootDark.clone().lerp(neonBase, 0.16);
+  const baseSeed = Math.random() * 100;
 
-  // --- 1. Camera-facing flash (reads at any angle; very brief white-hot pop) ---
+  // --- 1. Starburst / anamorphic impact flash (reads from any camera angle) ---
   const flashMat = new THREE.SpriteMaterial({
-    map: tex.flash,
+    map: tex.starburst,
     color: hotCore,
     blending: THREE.AdditiveBlending,
     transparent: true,
     opacity: 0,
     depthWrite: false,
+    toneMapped: false,
   });
   const flash = new THREE.Sprite(flashMat);
-  flash.scale.setScalar(0.4);
+  flash.scale.setScalar(0.5);
+  flash.material.rotation = (Math.random() - 0.5) * 0.5;
   group.add(flash);
 
-  // --- 2. Volumetric neon fireball core ---
-  const coreMat = new THREE.MeshBasicMaterial({
+  // --- 1b. Delayed neon aftershock starburst ---
+  const flash2Mat = new THREE.SpriteMaterial({
+    map: tex.starburst,
     color: midFire,
     blending: THREE.AdditiveBlending,
     transparent: true,
-    opacity: 1.0,
+    opacity: 0,
     depthWrite: false,
+    toneMapped: false,
   });
-  const coreMesh = new THREE.Mesh(_sharedCoreGeo, coreMat);
+  const flash2 = new THREE.Sprite(flash2Mat);
+  flash2.scale.setScalar(0.35);
+  flash2.material.rotation = flash.material.rotation + 0.55;
+  group.add(flash2);
+
+  // --- 2. Turbulent Fresnel plasma fireball core (custom GLSL) ---
+  const coreMat = makePlasmaFireballMaterial(hotCore, neonBase, emberTint, baseSeed, 0);
+  const coreMesh = new THREE.Mesh(_sharedPlasmaCoreGeo, coreMat);
   coreMesh.scale.setScalar(EXPLOSION_CORE_START_SCALE);
+  coreMesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
   group.add(coreMesh);
 
-  // --- 3. Soft outer glow shell (larger, dimmer, longer lived) ---
-  const glowMat = new THREE.MeshBasicMaterial({
-    color: neonHex,
-    blending: THREE.AdditiveBlending,
-    transparent: true,
-    opacity: 0.85,
-    depthWrite: false,
-  });
-  const glowMesh = new THREE.Mesh(_sharedGlowGeo, glowMat);
-  glowMesh.scale.setScalar(EXPLOSION_GLOW_START_SCALE);
+  // --- 3. Eroding outer plasma/ember shell (custom GLSL, same program) ---
+  const glowMat = makePlasmaFireballMaterial(hotCore, neonBase, emberTint, baseSeed + 17.3, 1);
+  const glowMesh = new THREE.Mesh(_sharedPlasmaShellGeo, glowMat);
+  glowMesh.scale.setScalar(EXPLOSION_SHELL_START_SCALE);
+  glowMesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
   group.add(glowMesh);
 
-  // --- 4. Dual shock rings (soft textured planes, staggered) ---
-  /** @type {{ mesh: THREE.Mesh, mat: THREE.MeshBasicMaterial, delayMs: number, lifeMs: number, startScale: number, endScale: number, peakOpacity: number }[]} */
+  // --- 4. Shader-driven multi-axis shockwave rings ---
+  /** @type {{ mesh: THREE.Mesh, mat: THREE.ShaderMaterial, delayMs: number, lifeMs: number, startScale: number, endScale: number, peakOpacity: number }[]} */
   const rings = [];
+  const tiltYaw = Math.random() * Math.PI * 2;
   const ringSpecs = lowQ
-    ? [{ delayMs: 0, lifeMs: 520, startScale: 0.5, endScale: 5.2, opacity: 0.95 }]
+    ? [{ delayMs: 0, lifeMs: 520, startScale: 0.9, endScale: 7.4, opacity: 1.1, tiltX: -Math.PI / 2, tiltZ: 0 }]
     : [
-      { delayMs: 0, lifeMs: 480, startScale: 0.45, endScale: 4.8, opacity: 1.0 },
-      { delayMs: 90, lifeMs: 700, startScale: 0.7, endScale: 7.2, opacity: 0.7 },
-      { delayMs: 180, lifeMs: 900, startScale: 1.0, endScale: 9.5, opacity: 0.4 },
+      { delayMs: 0, lifeMs: 500, startScale: 0.85, endScale: 7.8, opacity: 1.15, tiltX: -Math.PI / 2, tiltZ: 0 },
+      { delayMs: 45, lifeMs: 650, startScale: 0.9, endScale: 8.8, opacity: 0.88, tiltX: -Math.PI / 2 + 0.58, tiltZ: tiltYaw },
+      { delayMs: 120, lifeMs: 880, startScale: 1.4, endScale: 11.4, opacity: 0.52, tiltX: -Math.PI / 2, tiltZ: 0 },
     ];
-  for (const spec of ringSpecs) {
-    const ringMat = new THREE.MeshBasicMaterial({
-      map: tex.ring,
-      color: hotCore.clone().lerp(midFire, 0.4),
-      blending: THREE.AdditiveBlending,
-      transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
+  for (let i = 0; i < ringSpecs.length; i += 1) {
+    const spec = ringSpecs[i];
+    const ringMat = makeShockwaveMaterial(hotCore, neonBase, baseSeed + i * 11.7, spec.opacity);
     const ringMesh = new THREE.Mesh(_sharedRingPlaneGeo, ringMat);
-    ringMesh.rotation.x = -Math.PI / 2;
+    ringMesh.rotation.set(spec.tiltX, 0, spec.tiltZ);
     ringMesh.scale.setScalar(spec.startScale);
+    ringMesh.visible = false;
     group.add(ringMesh);
     rings.push({
       mesh: ringMesh,
@@ -350,194 +806,261 @@ function spawnExplosion(scene, origin, neonHex) {
     });
   }
 
-  // --- 4b. Delayed secondary flash (aftershock pop) ---
-  const flash2Mat = new THREE.SpriteMaterial({
-    map: tex.flash,
-    color: midFire,
-    blending: THREE.AdditiveBlending,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-  });
-  const flash2 = new THREE.Sprite(flash2Mat);
-  flash2.scale.setScalar(0.3);
-  group.add(flash2);
-
-  // --- 5. Soft smoke / ember sprites (billboard puffs expanding + rising) ---
-  /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, vx: number, vy: number, vz: number, startScale: number, endScale: number, delayMs: number, lifeMs: number, spin: number }[]} */
+  // --- 5. Dual-tone billowing smoke plumes (dark soot exterior + hot inner vapor) ---
+  /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, vx: number, vy: number, vz: number, startScale: number, endScale: number, delayMs: number, lifeMs: number, spin: number, peakAlpha: number }[]} */
   const smokes = [];
-  const smokeCount = lowQ ? 5 : 11;
+  const smokeCount = lowQ ? 6 : 14;
   for (let i = 0; i < smokeCount; i += 1) {
-    const a = (i / smokeCount) * Math.PI * 2 + Math.random() * 0.4;
-    const elev = 0.15 + Math.random() * 0.55;
-    const speed = 1.4 + Math.random() * 2.4;
+    const isInnerGlow = i % 3 === 0;
+    const a = (i / smokeCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+    const elev = (isInnerGlow ? 0.25 : 0.08) + Math.random() * 0.65;
+    const speed = isInnerGlow ? (1.2 + Math.random() * 1.9) : (1.8 + Math.random() * 2.8);
     const smokeMat = new THREE.SpriteMaterial({
-      map: tex.smoke,
-      color: i % 2 === 0 ? midFire.clone() : smokeTint.clone(),
-      blending: i % 3 === 0 ? THREE.AdditiveBlending : THREE.NormalBlending,
+      map: tex.billowSmoke,
+      color: isInnerGlow ? midFire.clone().lerp(emberTint, 0.35) : sootTint.clone(),
+      blending: isInnerGlow ? THREE.AdditiveBlending : THREE.NormalBlending,
       transparent: true,
       opacity: 0,
       depthWrite: false,
+      toneMapped: !isInnerGlow,
     });
     const sprite = new THREE.Sprite(smokeMat);
-    const startScale = 0.35 + Math.random() * 0.35;
+    const startScale = (isInnerGlow ? 0.42 : 0.55) + Math.random() * 0.35;
     sprite.scale.setScalar(startScale);
     sprite.position.set(
-      Math.cos(a) * 0.15,
-      (Math.random() - 0.2) * 0.2,
-      Math.sin(a) * 0.15,
+      Math.cos(a) * (isInnerGlow ? 0.14 : 0.26),
+      (Math.random() - 0.15) * 0.24,
+      Math.sin(a) * (isInnerGlow ? 0.14 : 0.26),
     );
+    sprite.material.rotation = Math.random() * Math.PI * 2;
     group.add(sprite);
     smokes.push({
       sprite,
       mat: smokeMat,
       vx: Math.cos(a) * speed * Math.cos(elev),
-      vy: 0.8 + Math.random() * 1.6 + Math.sin(elev) * 0.5,
+      vy: (isInnerGlow ? 1.1 : 0.75) + Math.random() * 1.65 + Math.sin(elev) * 0.5,
       vz: Math.sin(a) * speed * Math.cos(elev),
       startScale,
-      endScale: startScale * (2.8 + Math.random() * 2.2),
-      delayMs: Math.random() * 80,
-      lifeMs: 700 + Math.random() * 400,
-      spin: (Math.random() - 0.5) * 1.2,
+      endScale: startScale * ((isInnerGlow ? 2.6 : 3.2) + Math.random() * 1.9),
+      delayMs: (isInnerGlow ? 0 : 25) + Math.random() * 75,
+      lifeMs: (isInnerGlow ? 580 : 820) + Math.random() * 340,
+      spin: (Math.random() - 0.5) * 1.4,
+      peakAlpha: isInnerGlow ? 0.52 : 0.62,
     });
   }
 
-  // --- 6. Ballistic sparks (streak points) ---
-  const sparkCount = lowQ ? 12 : 28;
-  const sparkPositions = new Float32Array(sparkCount * 3);
-  const sparkVel = [];
-  for (let i = 0; i < sparkCount; i += 1) {
-    // * Biased upward hemisphere so sparks read above the debris cloud.
-    const a = Math.random() * Math.PI * 2;
-    const elev = 0.25 + Math.random() * 1.1;
-    const speed = 4.5 + Math.random() * 9.5;
-    sparkPositions[i * 3 + 0] = 0;
-    sparkPositions[i * 3 + 1] = 0;
-    sparkPositions[i * 3 + 2] = 0;
-    sparkVel.push({
-      x: Math.cos(a) * Math.cos(elev) * speed,
-      y: Math.sin(elev) * speed + 1.5,
-      z: Math.sin(a) * Math.cos(elev) * speed,
-    });
-  }
-  const sparkGeo = new THREE.BufferGeometry();
-  sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPositions, 3));
-  const sparkMat = new THREE.PointsMaterial({
-    map: tex.spark,
-    color: sparkTint,
-    size: lowQ ? 0.22 : 0.32,
-    sizeAttenuation: true,
+  // --- 6. Velocity-aligned ballistic spark needles (InstancedMesh) ---
+  const sparkCount = lowQ ? 14 : 36;
+  const sparkMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
     transparent: true,
     opacity: 1,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
+    toneMapped: false,
   });
-  sparkMat.userData.baseSize = sparkMat.size;
-  const sparks = new THREE.Points(sparkGeo, sparkMat);
-  group.add(sparks);
+  const sparkMesh = new THREE.InstancedMesh(_sharedSparkNeedleGeo, sparkMat, sparkCount);
+  sparkMesh.frustumCulled = false;
+  /** @type {{ x: number, y: number, z: number, vx: number, vy: number, vz: number, width: number, lifeMul: number, warmMix: number }[]} */
+  const sparkItems = [];
+  for (let i = 0; i < sparkCount; i += 1) {
+    const a = Math.random() * Math.PI * 2;
+    const elev = 0.12 + Math.random() * 1.25;
+    const speed = 7.2 + Math.random() * 13.5;
+    const item = {
+      x: (Math.random() - 0.5) * 0.2,
+      y: (Math.random() - 0.5) * 0.2,
+      z: (Math.random() - 0.5) * 0.2,
+      vx: Math.cos(a) * Math.cos(elev) * speed,
+      vy: Math.sin(elev) * speed + 2.2,
+      vz: Math.sin(a) * Math.cos(elev) * speed,
+      width: 0.95 + Math.random() * 0.85,
+      lifeMul: 0.76 + Math.random() * 0.45,
+      warmMix: Math.random() * 0.5,
+    };
+    sparkItems.push(item);
+    _instMat.makeScale(0.001, 0.001, 0.001);
+    sparkMesh.setMatrixAt(i, _instMat);
+    sparkMesh.setColorAt(i, hotCore);
+  }
+  sparkMesh.instanceMatrix.needsUpdate = true;
+  if (sparkMesh.instanceColor) sparkMesh.instanceColor.needsUpdate = true;
+  group.add(sparkMesh);
 
-  // --- 6b. Slow ember motes (warmer, hang longer than sparks) ---
-  const emberCount = lowQ ? 6 : 14;
+  // --- 6b. Slow curling ember motes (hang in the air after the blast) ---
+  const emberCount = lowQ ? 6 : 16;
   const emberPositions = new Float32Array(emberCount * 3);
+  /** @type {{ x: number, y: number, z: number, phase: number, freq: number }[]} */
   const emberVel = [];
   for (let i = 0; i < emberCount; i += 1) {
     const a = Math.random() * Math.PI * 2;
-    const elev = 0.4 + Math.random() * 0.9;
-    const speed = 1.2 + Math.random() * 3.2;
+    const elev = 0.35 + Math.random() * 0.95;
+    const speed = 1.1 + Math.random() * 3.1;
     emberPositions[i * 3] = 0;
     emberPositions[i * 3 + 1] = 0;
     emberPositions[i * 3 + 2] = 0;
     emberVel.push({
       x: Math.cos(a) * Math.cos(elev) * speed,
-      y: Math.sin(elev) * speed + 0.8,
+      y: Math.sin(elev) * speed + 1.1,
       z: Math.sin(a) * Math.cos(elev) * speed,
+      phase: Math.random() * Math.PI * 2,
+      freq: 3.5 + Math.random() * 4.5,
     });
   }
   const emberGeo = new THREE.BufferGeometry();
   emberGeo.setAttribute("position", new THREE.BufferAttribute(emberPositions, 3));
   const emberPointsMat = new THREE.PointsMaterial({
-    map: tex.glow,
-    color: _ember.clone().lerp(midFire, 0.4),
-    size: lowQ ? 0.18 : 0.28,
+    map: tex.glowHalo,
+    color: emberTint.clone().lerp(hotCore, 0.35),
+    size: lowQ ? 0.2 : 0.3,
     sizeAttenuation: true,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.95,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
+    toneMapped: false,
   });
   emberPointsMat.userData.baseSize = emberPointsMat.size;
   const emberPoints = new THREE.Points(emberGeo, emberPointsMat);
   group.add(emberPoints);
 
-  // --- 6c. Metal debris shards (tiny tumbling boxes / tets) ---
-  /** @type {{ mesh: THREE.Mesh, mat: THREE.MeshBasicMaterial, vx: number, vy: number, vz: number, ax: number, ay: number, az: number }[]} */
-  const debris = [];
-  const debrisCount = lowQ ? 5 : 12;
-  for (let i = 0; i < debrisCount; i += 1) {
+  // --- 6c. Sculpted cooling cart-scrap bars + broken neon rods (2 InstancedMeshes) ---
+  const scrapBarCount = lowQ ? 4 : 10;
+  const scrapBarMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.96,
+    depthWrite: false,
+    toneMapped: true,
+  });
+  const scrapBarMesh = new THREE.InstancedMesh(_sharedScrapBarGeo, scrapBarMat, scrapBarCount);
+  scrapBarMesh.frustumCulled = false;
+  /** @type {{ x: number, y: number, z: number, vx: number, vy: number, vz: number, rx: number, ry: number, rz: number, ax: number, ay: number, az: number, s: number }[]} */
+  const scrapBars = [];
+  for (let i = 0; i < scrapBarCount; i += 1) {
     const a = Math.random() * Math.PI * 2;
-    const elev = 0.2 + Math.random() * 0.9;
-    const speed = 3 + Math.random() * 6;
-    const useShard = i % 3 === 0;
-    const mat = new THREE.MeshBasicMaterial({
-      color: i % 2 === 0 ? midFire.clone() : hotCore.clone().lerp(new THREE.Color(0x888888), 0.45),
-      transparent: true,
-      opacity: 0.95,
-      blending: i % 2 === 0 ? THREE.AdditiveBlending : THREE.NormalBlending,
-      depthWrite: false,
-    });
-    const mesh = new THREE.Mesh(useShard ? _sharedShardGeo : _sharedDebrisGeo, mat);
-    const s = 0.55 + Math.random() * 1.1;
-    mesh.scale.set(s * (0.6 + Math.random()), s, s * (0.5 + Math.random()));
-    mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
-    group.add(mesh);
-    debris.push({
-      mesh,
-      mat,
+    const elev = 0.2 + Math.random() * 0.95;
+    const speed = 3.2 + Math.random() * 6.4;
+    const item = {
+      x: (Math.random() - 0.5) * 0.3,
+      y: (Math.random() - 0.5) * 0.3,
+      z: (Math.random() - 0.5) * 0.3,
       vx: Math.cos(a) * Math.cos(elev) * speed,
-      vy: Math.sin(elev) * speed + 1.2,
+      vy: Math.sin(elev) * speed + 1.5,
       vz: Math.sin(a) * Math.cos(elev) * speed,
+      rx: Math.random() * Math.PI * 2,
+      ry: Math.random() * Math.PI * 2,
+      rz: Math.random() * Math.PI * 2,
       ax: (Math.random() - 0.5) * 14,
       ay: (Math.random() - 0.5) * 14,
       az: (Math.random() - 0.5) * 14,
-    });
+      s: 0.75 + Math.random() * 0.85,
+    };
+    scrapBars.push(item);
+    _instMat.makeScale(item.s, item.s, item.s);
+    scrapBarMesh.setMatrixAt(i, _instMat);
+    scrapBarMesh.setColorAt(i, emberTint);
   }
+  scrapBarMesh.instanceMatrix.needsUpdate = true;
+  if (scrapBarMesh.instanceColor) scrapBarMesh.instanceColor.needsUpdate = true;
+  group.add(scrapBarMesh);
 
-  // --- 7. Secondary horizontal "ember sheet" disc for residual heat ---
-  const emberMat = new THREE.MeshBasicMaterial({
-    map: tex.glow,
-    color: midFire,
+  const neonRodCount = lowQ ? 3 : 8;
+  const neonRodMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.98,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const neonRodMesh = new THREE.InstancedMesh(_sharedNeonRodGeo, neonRodMat, neonRodCount);
+  neonRodMesh.frustumCulled = false;
+  /** @type {{ x: number, y: number, z: number, vx: number, vy: number, vz: number, rx: number, ry: number, rz: number, ax: number, ay: number, az: number, s: number }[]} */
+  const neonRods = [];
+  for (let i = 0; i < neonRodCount; i += 1) {
+    const a = Math.random() * Math.PI * 2;
+    const elev = 0.25 + Math.random() * 1.0;
+    const speed = 3.8 + Math.random() * 6.8;
+    const item = {
+      x: (Math.random() - 0.5) * 0.25,
+      y: (Math.random() - 0.5) * 0.25,
+      z: (Math.random() - 0.5) * 0.25,
+      vx: Math.cos(a) * Math.cos(elev) * speed,
+      vy: Math.sin(elev) * speed + 1.8,
+      vz: Math.sin(a) * Math.cos(elev) * speed,
+      rx: Math.random() * Math.PI * 2,
+      ry: Math.random() * Math.PI * 2,
+      rz: Math.random() * Math.PI * 2,
+      ax: (Math.random() - 0.5) * 16,
+      ay: (Math.random() - 0.5) * 16,
+      az: (Math.random() - 0.5) * 16,
+      s: 0.7 + Math.random() * 0.8,
+    };
+    neonRods.push(item);
+    _instMat.makeScale(item.s, item.s, item.s);
+    neonRodMesh.setMatrixAt(i, _instMat);
+    neonRodMesh.setColorAt(i, hotCore);
+  }
+  neonRodMesh.instanceMatrix.needsUpdate = true;
+  if (neonRodMesh.instanceColor) neonRodMesh.instanceColor.needsUpdate = true;
+  group.add(neonRodMesh);
+
+  // --- 7. Wide ambient neon blast bounce halo (horizontal soft light pool) ---
+  const haloMat = new THREE.MeshBasicMaterial({
+    map: tex.glowHalo,
+    color: neonBase.clone().lerp(hotCore, 0.22),
     blending: THREE.AdditiveBlending,
     transparent: true,
     opacity: 0,
     side: THREE.DoubleSide,
     depthWrite: false,
+    toneMapped: false,
   });
-  const emberDisc = new THREE.Mesh(_sharedRingPlaneGeo, emberMat);
-  emberDisc.rotation.x = -Math.PI / 2;
-  emberDisc.position.y = 0.05;
-  emberDisc.scale.setScalar(0.6);
-  group.add(emberDisc);
+  const haloDisc = new THREE.Mesh(_sharedRingPlaneGeo, haloMat);
+  haloDisc.rotation.x = -Math.PI / 2;
+  haloDisc.position.y = 0.06;
+  haloDisc.scale.setScalar(0.9);
+  group.add(haloDisc);
 
-  // --- 8. Heat haze / distortion ring (soft wide disc, long hang) ---
-  const hazeMat = new THREE.MeshBasicMaterial({
-    map: tex.smoke,
-    color: midFire.clone().lerp(new THREE.Color(0xffffff), 0.2),
-    blending: THREE.AdditiveBlending,
-    transparent: true,
-    opacity: 0,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const hazeDisc = new THREE.Mesh(_sharedRingPlaneGeo, hazeMat);
-  hazeDisc.rotation.x = -Math.PI / 2;
-  hazeDisc.position.y = 0.08;
-  hazeDisc.scale.setScalar(0.8);
-  group.add(hazeDisc);
+  // --- 8. Cart Rave knockout shaft wall neon bounce sleeve (High/Med inside shaft) ---
+  /** @type {THREE.Mesh | null} */
+  let shaftFlareMesh = null;
+  /** @type {THREE.ShaderMaterial | null} */
+  let shaftFlareMat = null;
+  if (shatterShaft && !lowQ) {
+    const radialDist = Math.hypot(origin.x, origin.z);
+    if (radialDist < shatterShaft.wallR + 1.5 && origin.y < shatterShaft.topY + 2.5) {
+      const yMin = origin.y - 3.6;
+      const yMax = Math.min(shatterShaft.topY - 0.05, origin.y + 3.6);
+      const flareHeight = yMax - yMin;
+      if (flareHeight > 0.6) {
+        const blastDir = radialDist > 1e-3
+          ? new THREE.Vector2(origin.x / radialDist, origin.z / radialDist)
+          : new THREE.Vector2(1, 0);
+        const blastBias = Math.min(1, radialDist / Math.max(shatterShaft.wallR, 0.5));
+        shaftFlareMat = makeShaftFlareMaterial(hotCore, neonBase, blastDir, blastBias);
+        shaftFlareMesh = new THREE.Mesh(_sharedShaftCylinderGeo, shaftFlareMat);
+        const wallRadius = Math.max(0.5, shatterShaft.wallR - 0.08);
+        shaftFlareMesh.scale.set(wallRadius, flareHeight, wallRadius);
+        const centerWorldY = (yMin + yMax) * 0.5;
+        // * Position in group-local space so cylinder sits centered on world shaft axis (0, *, 0).
+        shaftFlareMesh.position.set(-origin.x, centerWorldY - origin.y, -origin.z);
+        group.add(shaftFlareMesh);
+      }
+    }
+  }
 
   scene.add(group);
 
   return {
     group,
+    originX: origin.x,
+    originY: origin.y,
+    originZ: origin.z,
+    hotCore,
+    neonBase,
+    emberTint,
     flash,
     flashMat,
     flash2,
@@ -548,19 +1071,23 @@ function spawnExplosion(scene, origin, neonHex) {
     glowMat,
     rings,
     smokes,
-    sparks,
-    sparkGeo,
+    sparkMesh,
     sparkMat,
-    sparkVel,
+    sparkItems,
     emberPoints,
     emberGeo,
     emberPointsMat,
     emberVel,
-    debris,
-    emberDisc,
-    emberMat,
-    hazeDisc,
-    hazeMat,
+    scrapBarMesh,
+    scrapBarMat,
+    scrapBars,
+    neonRodMesh,
+    neonRodMat,
+    neonRods,
+    haloDisc,
+    haloMat,
+    shaftFlareMesh,
+    shaftFlareMat,
     startMs: performance.now(),
     durationMs: SHATTER_DURATION_MS,
     // * Legacy aliases kept so any external debug that poked core/ring still finds something.
@@ -583,12 +1110,6 @@ function spawnExplosion(scene, origin, neonHex) {
  * @returns {void}
  */
 export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
-  // * Cache mesh in a local — guards against any edge case where cart.mesh could be
-  // * undefined or not a traversable Object3D despite the optional-chain check
-  // * (e.g. transitional slot state, stale bundle, or HMR drift).
-  // * The console.warn is intentional: if this guard ever fires it means a caller
-  // * handed in a cart without a valid visual root, and the message tells you which
-  // * condition tripped so you can trace the source instead of guessing.
   const mesh = cart?.mesh;
   if (!mesh || !scene || typeof mesh.traverse !== "function") {
     // eslint-disable-next-line no-console
@@ -626,8 +1147,7 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
     cam.scale.copy(_worldScale);
   }
 
-  // * Capture cart center in world space (root position + visual offset approximated by
-  // * the root's current world transform). Used as the explosion origin + outward bias point.
+  // * Capture cart center in world space. Used as the explosion origin + outward bias point.
   const cartCenterWorld = new THREE.Vector3();
   mesh.updateMatrixWorld(true);
   mesh.getWorldPosition(cartCenterWorld);
@@ -639,10 +1159,6 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
   const parts = [];
 
   // * Phase 1 — read-only traversal: collect all target meshes into a flat array.
-  // * We MUST NOT call .remove(), .add(), or .attach() inside traverse() because
-  // * modifying the children array mid-iteration shifts indices and causes Three.js
-  // * to access undefined children, crashing with "Cannot read properties of
-  // * undefined (reading 'traverse')".
   /** @type {THREE.Mesh[]} */
   const meshesToShatter = [];
   mesh.traverse((child) => {
@@ -652,15 +1168,12 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
   });
 
   // * Phase 2 — reparent each mesh to the scene at its captured world pose and
-  // * assign random outward + angular velocity. We do NOT dispose here — cleanupShatter
-  // * handles disposal (shared-geometry-aware) when doRespawn fires.
+  // * assign random outward + angular velocity.
   for (const child of meshesToShatter) {
     child.updateWorldMatrix(true, false);
     _worldMat.copy(child.matrixWorld);
     _worldMat.decompose(_worldPos, _worldQuat, _worldScale);
 
-    // * Reparent to scene keeping world transform.
-    // * Safe here because we are no longer inside the traverse() callback.
     child.parent?.remove(child);
     scene.add(child);
     child.position.copy(_worldPos);
@@ -668,14 +1181,12 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
     child.scale.copy(_worldScale);
     child.updateMatrixWorld(true);
 
-    // * Outward direction from cart center + random spread + upward bias.
     _outwardDir.set(
       _worldPos.x - cartCenterWorld.x,
       0,
       _worldPos.z - cartCenterWorld.z,
     );
     if (_outwardDir.lengthSq() < 1e-6) {
-      // * Part sits at cart center — pick a random horizontal direction.
       const a = Math.random() * Math.PI * 2;
       _outwardDir.set(Math.cos(a), 0, Math.sin(a));
     } else {
@@ -700,8 +1211,6 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
       mesh: child,
       vel,
       angVel,
-      // * Track shared-geometry flag so cleanup only disposes per-instance geometries.
-      // * Mirrors the markers honored by disposeCartMeshResources in entities.js.
       sharedGeometry: Boolean(
         child.userData?.isSharedGeometry
         || child.userData?.sharesCartFrameGeometry
@@ -711,18 +1220,11 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
     });
   }
 
-  // * Hide the now-empty cart root so only the detached parts + explosion are visible.
-  // * The root is preserved so doRespawn can rebuild visuals into it.
   mesh.visible = false;
-
-  // * Hide the contact shadow during shatter — it's a separate scene object that
-  // * frameVisuals.js stops updating once isShattering is true. Restored on cleanup.
   if (cart.contactShadow) cart.contactShadow.visible = false;
 
-  // * Underwater deaths (Sundial Station): the ocean plane is opaque, so an explosion
-  // * at depth is invisible. Clamp the core/ring explosion to the waterline — the
-  // * horizontal shockwave ring reads as the water shock — and layer the water-death
-  // * dressing (light bloom through the surface, foam boil, bubbles) on top.
+  // * Underwater deaths (Sundial Station): clamp the explosion to the waterline and
+  // * layer the water-death burst on top.
   const waterY = getWaterDeathSurfaceY();
   let explosionOrigin = cartCenterWorld;
   if (waterY != null && cartCenterWorld.y < waterY) {
@@ -736,9 +1238,6 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
 
 /**
  * * True while a cart's shatter animation is still playing (elapsed < duration).
- * * The VFX lifecycle is self-contained: this — not any network-synced flag —
- * * decides whether the death animation is running. Once it returns false the
- * * effect holds its final (faded) state until cleanupShatter tears it down.
  *
  * @param {object} cart Cart entity.
  * @param {number} now Current time in milliseconds (performance.now() clock).
@@ -750,13 +1249,9 @@ export function isShatterAnimating(cart, now) {
 }
 
 /**
- * * Per-frame shatter animation: integrates part positions (Euler + gravity) and
- * * updates the multi-layer explosion. Called from {@link updateVisualsAndEffects}
- * * for any cart while {@link isShatterAnimating} is true.
- *
- * * Cleanup is NOT triggered here — {@link doRespawn} calls {@link cleanupShatter}
- * * when the cart teleports back to spawn. Explosion progress is clamped at 1 so
- * * the effect holds its final (faded) state until then.
+ * * Per-frame shatter animation: integrates detached cart parts and updates all
+ * * explosion shaders, instanced velocity sparks, billowing smoke, cooling scrap,
+ * * and optional shaft-wall neon flare.
  *
  * @param {object} cart Cart entity with `_shatterState`.
  * @param {number} dt Frame delta in seconds.
@@ -767,24 +1262,19 @@ export function updateShatterEffect(cart, dt, now) {
   const state = cart?._shatterState;
   if (!state) return;
 
-  // * Animate detached parts: simple Euler integration with downward gravity.
+  // * Animate detached cart parts: simple Euler integration with downward gravity + shaft ricochet.
   for (const part of state.parts) {
     part.vel.y -= SHATTER_GRAVITY * dt;
     part.mesh.position.x += part.vel.x * dt;
     part.mesh.position.y += part.vel.y * dt;
     part.mesh.position.z += part.vel.z * dt;
 
-    // * Shaft-wall ricochet: reflect the radial velocity of debris that crosses the
-    // * inside of the knockout shaft's wall, so explosion parts scatter and rain
-    // * down the shaft instead of flying out through the visual wall.
     if (shatterShaft && part.mesh.position.y < shatterShaft.topY) {
       const px = part.mesh.position.x;
       const pz = part.mesh.position.z;
       const r = Math.hypot(px, pz);
       const pen = r - shatterShaft.wallR;
-      // * Only act on fresh penetration — parts far outside the wall never entered
-      // * the shaft (e.g. KO'd out over the stands); leave those falling.
-      if (pen > 0 && pen < SHATTER_WALL_MAX_PENETRATION) {
+      if (pen > 0 && pen < SHATTER_WALL_MAX_PENETRATION && r > 1e-4) {
         const ux = px / r;
         const uz = pz / r;
         const vRad = part.vel.x * ux + part.vel.z * uz;
@@ -800,7 +1290,6 @@ export function updateShatterEffect(cart, dt, now) {
       }
     }
 
-    // * Apply angular velocity as a small delta quaternion each frame.
     _angVelAxis.copy(part.angVel);
     const angSpeed = _angVelAxis.length();
     if (angSpeed > 1e-6) {
@@ -813,58 +1302,68 @@ export function updateShatterEffect(cart, dt, now) {
   const ex = state.explosion;
   if (!ex) return;
 
-  const elapsed = now - ex.startMs;
-  const progress = Math.min(1, Math.max(0, elapsed / ex.durationMs));
+  const elapsed = Math.max(0, now - ex.startMs);
+  const progress = Math.min(1, elapsed / ex.durationMs);
   const eased = easeOutCubic(progress);
-  const easedFast = easeOutQuart(Math.min(1, elapsed / 380));
+  const easedFast = easeOutQuart(Math.min(1, elapsed / 420));
 
-  // * Flash: white-hot pop in the first ~70ms, then gone.
+  // * 1. Primary starburst flash: crisp white-hot pop in first ~45ms, quick tail.
   const flashT = Math.min(1, elapsed / 220);
-  const flashEnv = flashEnvelope(flashT, 0.18);
-  ex.flashMat.opacity = flashEnv * 0.95;
-  const flashScale = 0.5 + flashEnv * EXPLOSION_FLASH_PEAK_SCALE * (1 - flashT * 0.35);
-  ex.flash.scale.setScalar(flashScale);
+  const flashEnv = flashEnvelope(flashT, 0.14);
+  ex.flashMat.opacity = flashEnv * 0.98;
+  const flashScale = 0.65 + flashEnv * EXPLOSION_FLASH_PEAK_SCALE * (1 - flashT * 0.25);
+  ex.flash.scale.set(flashScale * 1.25, flashScale * 0.92, 1);
+  ex.flash.material.rotation += 0.9 * dt;
 
-  // * Secondary aftershock flash (~120–280ms).
+  // * 1b. Secondary aftershock starburst (~95–290ms).
   if (ex.flash2 && ex.flash2Mat) {
-    const f2 = Math.min(1, Math.max(0, (elapsed - 110) / 200));
-    const f2Env = f2 > 0 ? flashEnvelope(f2, 0.22) : 0;
-    ex.flash2Mat.opacity = f2Env * 0.55;
-    ex.flash2.scale.setScalar(0.8 + f2Env * 2.8);
+    const f2 = Math.min(1, Math.max(0, (elapsed - 95) / 210));
+    const f2Env = f2 > 0 ? flashEnvelope(f2, 0.2) : 0;
+    ex.flash2Mat.opacity = f2Env * 0.58;
+    const f2Scale = 0.75 + f2Env * 2.75;
+    ex.flash2.scale.set(f2Scale * 1.15, f2Scale * 0.95, 1);
+    ex.flash2.material.rotation -= 1.2 * dt;
   }
 
-  // * Core fireball: expand hard early, fade through mid life.
+  // * 2. Turbulent plasma core fireball (custom GLSL).
+  const coreT = Math.min(1, elapsed / 760);
   const coreScale = EXPLOSION_CORE_START_SCALE
     + (EXPLOSION_CORE_END_SCALE - EXPLOSION_CORE_START_SCALE) * easedFast;
   ex.coreMesh.scale.setScalar(coreScale);
-  // * Hot early, then neon mid, then out — opacity front-loaded.
-  ex.coreMat.opacity = Math.max(0, 1 - Math.pow(progress, 0.55)) * (progress < 0.08 ? 1 : 0.9);
+  ex.coreMesh.rotation.y += 1.4 * dt;
+  ex.coreMesh.rotation.x += 0.7 * dt;
+  ex.coreMat.uniforms.uProgress.value = coreT;
+  ex.coreMat.uniforms.uOpacity.value = Math.max(0, 1 - Math.pow(coreT, 0.7)) * 0.96;
 
-  // * Outer glow: larger, softer, hangs longer.
-  const glowScale = EXPLOSION_GLOW_START_SCALE
-    + (EXPLOSION_GLOW_END_SCALE - EXPLOSION_GLOW_START_SCALE) * eased;
-  ex.glowMesh.scale.setScalar(glowScale);
-  ex.glowMat.opacity = 0.75 * Math.max(0, 1 - Math.pow(progress, 0.85));
+  // * 3. Outer Fresnel plasma/ember shell (longer-lived billowing mantle).
+  const shellT = Math.min(1, elapsed / 980);
+  const shellScale = EXPLOSION_SHELL_START_SCALE
+    + (EXPLOSION_SHELL_END_SCALE - EXPLOSION_SHELL_START_SCALE) * easeOutCubic(shellT);
+  ex.glowMesh.scale.setScalar(shellScale);
+  ex.glowMesh.rotation.y -= 0.9 * dt;
+  ex.glowMesh.rotation.z += 0.55 * dt;
+  ex.glowMat.uniforms.uProgress.value = shellT;
+  ex.glowMat.uniforms.uOpacity.value = Math.max(0, 1 - Math.pow(shellT, 0.85)) * 0.85;
 
-  // * Shock rings — independent envelopes.
+  // * 4. Multi-axis shader shockwaves.
   for (const ring of ex.rings) {
     const local = (elapsed - ring.delayMs) / ring.lifeMs;
-    if (local < 0) {
-      ring.mat.opacity = 0;
+    if (local < 0 || local >= 1) {
+      ring.mesh.visible = false;
       continue;
     }
+    ring.mesh.visible = true;
     const lt = Math.min(1, Math.max(0, local));
     const re = easeOutQuart(lt);
     const scale = ring.startScale + (ring.endScale - ring.startScale) * re;
     ring.mesh.scale.setScalar(scale);
-    // * Bright edge early, soft fade — not a linear chalk wipe.
-    ring.mat.opacity = ring.peakOpacity * (1 - lt) * (1 - lt * 0.35);
+    ring.mat.uniforms.uProgress.value = lt;
   }
 
-  // * Smoke sprites — expand, drift, fade.
+  // * 5. Dual-tone billowing smoke plumes.
   for (const s of ex.smokes) {
     const local = (elapsed - s.delayMs) / s.lifeMs;
-    if (local < 0) {
+    if (local < 0 || local >= 1) {
       s.mat.opacity = 0;
       continue;
     }
@@ -872,89 +1371,160 @@ export function updateShatterEffect(cart, dt, now) {
     s.sprite.position.x += s.vx * dt;
     s.sprite.position.y += s.vy * dt;
     s.sprite.position.z += s.vz * dt;
-    // * Drag so puffs don't rocket forever.
-    s.vx *= 1 - 1.8 * dt;
-    s.vy *= 1 - 0.6 * dt;
-    s.vz *= 1 - 1.8 * dt;
+    const dragXZ = Math.max(0, 1 - 1.9 * dt);
+    const dragY = Math.max(0, 1 - 0.65 * dt);
+    s.vx *= dragXZ;
+    s.vy *= dragY;
+    s.vz *= dragXZ;
     const sc = s.startScale + (s.endScale - s.startScale) * easeOutCubic(lt);
     s.sprite.scale.setScalar(sc);
-    // * Soft bell curve opacity.
-    s.mat.opacity = 0.55 * Math.sin(Math.min(1, lt) * Math.PI) * (1 - lt * 0.25);
+    s.mat.opacity = s.peakAlpha * Math.sin(lt * Math.PI) * (1 - lt * 0.22);
     s.sprite.material.rotation = (s.sprite.material.rotation || 0) + s.spin * dt;
   }
 
-  // * Sparks — ballistic with gravity + drag.
-  if (ex.sparkGeo && ex.sparkVel) {
-    const pos = ex.sparkGeo.attributes.position;
-    for (let i = 0; i < ex.sparkVel.length; i += 1) {
-      const v = ex.sparkVel[i];
-      v.y -= 18 * dt;
-      v.x *= 1 - 0.8 * dt;
-      v.z *= 1 - 0.8 * dt;
-      pos.array[i * 3 + 0] += v.x * dt;
-      pos.array[i * 3 + 1] += v.y * dt;
-      pos.array[i * 3 + 2] += v.z * dt;
+  // * 6. Velocity-aligned ballistic spark needles (InstancedMesh).
+  if (ex.sparkMesh && ex.sparkItems) {
+    const sparkDrag = Math.max(0, 1 - 0.85 * dt);
+    for (let i = 0; i < ex.sparkItems.length; i += 1) {
+      const sp = ex.sparkItems[i];
+      const st = Math.min(1, elapsed / (780 * sp.lifeMul));
+      if (st >= 1) {
+        _instMat.makeScale(0, 0, 0);
+        ex.sparkMesh.setMatrixAt(i, _instMat);
+        continue;
+      }
+      sp.vy -= 20 * dt;
+      sp.vx *= sparkDrag;
+      sp.vz *= sparkDrag;
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.z += sp.vz * dt;
+      bounceLocalParticleInShaft(ex.originX, ex.originY, ex.originZ, sp, 0.55);
+
+      const speed = Math.hypot(sp.vx, sp.vy, sp.vz);
+      if (speed > 1e-4) {
+        _sparkDir.set(sp.vx / speed, sp.vy / speed, sp.vz / speed);
+        _instQuat.setFromUnitVectors(_upAxis, _sparkDir);
+      } else {
+        _instQuat.identity();
+      }
+      const fade = 1 - st * st;
+      const len = Math.min(1.85, Math.max(0.24, speed * 0.095)) * (0.45 + 0.55 * fade);
+      const width = sp.width * (0.4 + 0.6 * fade);
+      _instPos.set(sp.x, sp.y, sp.z);
+      _instScale.set(width, len, width);
+      _instMat.compose(_instPos, _instQuat, _instScale);
+      ex.sparkMesh.setMatrixAt(i, _instMat);
+
+      // * Cool from incandescent white-hot -> vivid player neon -> warm amber ember over flight.
+      if (st < 0.3) {
+        _instColor.copy(ex.hotCore).lerp(sp.warmMix > 0.25 ? _ember : ex.neonBase, st / 0.3);
+      } else {
+        const base = sp.warmMix > 0.25 ? _ember : ex.neonBase;
+        _instColor.copy(base).lerp(ex.emberTint, (st - 0.3) / 0.7);
+      }
+      _instColor.multiplyScalar(0.55 + 1.45 * fade);
+      ex.sparkMesh.setColorAt(i, _instColor);
     }
-    pos.needsUpdate = true;
-    // * Sparks die faster than the smoke cloud.
-    const sparkT = Math.min(1, elapsed / 780);
-    ex.sparkMat.opacity = Math.max(0, 1 - sparkT * sparkT);
-    const baseSparkSize = ex.sparkMat.userData.baseSize ?? 0.28;
-    ex.sparkMat.size = baseSparkSize * (1 - sparkT * 0.5);
+    ex.sparkMesh.instanceMatrix.needsUpdate = true;
+    if (ex.sparkMesh.instanceColor) ex.sparkMesh.instanceColor.needsUpdate = true;
+    const overallSparkT = Math.min(1, elapsed / 920);
+    ex.sparkMat.opacity = Math.max(0, 1 - overallSparkT * overallSparkT);
   }
 
-  // * Ember motes — slower gravity, longer hang.
+  // * 6b. Slow curling ember motes.
   if (ex.emberGeo && ex.emberVel && ex.emberPointsMat) {
     const pos = ex.emberGeo.attributes.position;
+    const embDrag = Math.max(0, 1 - 0.55 * dt);
+    const tSec = elapsed * 0.001;
     for (let i = 0; i < ex.emberVel.length; i += 1) {
       const v = ex.emberVel[i];
-      v.y -= 6 * dt;
-      v.x *= 1 - 0.5 * dt;
-      v.z *= 1 - 0.5 * dt;
-      pos.array[i * 3 + 0] += v.x * dt;
+      v.y -= 4.2 * dt;
+      v.x *= embDrag;
+      v.z *= embDrag;
+      const curlX = Math.sin(tSec * v.freq + v.phase) * 0.75;
+      const curlZ = Math.cos(tSec * v.freq * 0.85 + v.phase) * 0.75;
+      pos.array[i * 3 + 0] += (v.x + curlX) * dt;
       pos.array[i * 3 + 1] += v.y * dt;
-      pos.array[i * 3 + 2] += v.z * dt;
+      pos.array[i * 3 + 2] += (v.z + curlZ) * dt;
     }
     pos.needsUpdate = true;
-    const embT = Math.min(1, elapsed / 1100);
-    ex.emberPointsMat.opacity = 0.9 * Math.max(0, 1 - embT * embT);
-    const base = ex.emberPointsMat.userData.baseSize ?? 0.24;
-    ex.emberPointsMat.size = base * (1 - embT * 0.35);
+    const embT = Math.min(1, elapsed / 1160);
+    ex.emberPointsMat.opacity = 0.92 * Math.max(0, 1 - embT * embT);
+    const base = ex.emberPointsMat.userData.baseSize ?? 0.28;
+    ex.emberPointsMat.size = base * (1 - embT * 0.38);
   }
 
-  // * Debris shards — tumble + fall.
-  if (ex.debris) {
-    const debT = Math.min(1, elapsed / ex.durationMs);
-    for (const d of ex.debris) {
+  // * 6c. Sculpted cooling cart-scrap bars + broken neon rods (InstancedMesh).
+  const debT = Math.min(1, elapsed / ex.durationMs);
+  if (ex.scrapBarMesh && ex.scrapBars) {
+    for (let i = 0; i < ex.scrapBars.length; i += 1) {
+      const d = ex.scrapBars[i];
       d.vy -= 16 * dt;
-      d.mesh.position.x += d.vx * dt;
-      d.mesh.position.y += d.vy * dt;
-      d.mesh.position.z += d.vz * dt;
-      d.mesh.rotation.x += d.ax * dt;
-      d.mesh.rotation.y += d.ay * dt;
-      d.mesh.rotation.z += d.az * dt;
-      d.mat.opacity = 0.95 * Math.max(0, 1 - debT * 1.1);
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.z += d.vz * dt;
+      bounceLocalParticleInShaft(ex.originX, ex.originY, ex.originZ, d, 0.48);
+      d.rx += d.ax * dt;
+      d.ry += d.ay * dt;
+      d.rz += d.az * dt;
+      _instPos.set(d.x, d.y, d.z);
+      _instEuler.set(d.rx, d.ry, d.rz);
+      _instQuat.setFromEuler(_instEuler);
+      const shrink = d.s * Math.max(0.01, 1 - debT * 0.35);
+      _instScale.set(shrink, shrink, shrink);
+      _instMat.compose(_instPos, _instQuat, _instScale);
+      ex.scrapBarMesh.setMatrixAt(i, _instMat);
+      // * Hot blast-heated edge cools to dark scuffed steel.
+      _instColor.copy(ex.emberTint).lerp(_steelDark, Math.min(1, debT * 1.6));
+      ex.scrapBarMesh.setColorAt(i, _instColor);
     }
+    ex.scrapBarMesh.instanceMatrix.needsUpdate = true;
+    if (ex.scrapBarMesh.instanceColor) ex.scrapBarMesh.instanceColor.needsUpdate = true;
+    ex.scrapBarMat.opacity = 0.96 * Math.max(0, 1 - debT * 1.05);
   }
 
-  // * Residual ember sheet on the ground plane of the blast.
-  if (ex.emberDisc && ex.emberMat) {
-    const emberT = Math.min(1, elapsed / ex.durationMs);
-    const ee = easeOutCubic(emberT);
-    ex.emberDisc.scale.setScalar(0.6 + ee * 5.5);
-    // * Peaks mid-blast, lingers dimly.
-    const embOp = emberT < 0.15
-      ? emberT / 0.15
-      : Math.max(0, 1 - (emberT - 0.15) / 0.85);
-    ex.emberMat.opacity = 0.45 * embOp * embOp;
+  if (ex.neonRodMesh && ex.neonRods) {
+    for (let i = 0; i < ex.neonRods.length; i += 1) {
+      const d = ex.neonRods[i];
+      d.vy -= 15.5 * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.z += d.vz * dt;
+      bounceLocalParticleInShaft(ex.originX, ex.originY, ex.originZ, d, 0.52);
+      d.rx += d.ax * dt;
+      d.ry += d.ay * dt;
+      d.rz += d.az * dt;
+      _instPos.set(d.x, d.y, d.z);
+      _instEuler.set(d.rx, d.ry, d.rz);
+      _instQuat.setFromEuler(_instEuler);
+      const shrink = d.s * Math.max(0.01, 1 - debT * 0.4);
+      _instScale.set(shrink, shrink, shrink);
+      _instMat.compose(_instPos, _instQuat, _instScale);
+      ex.neonRodMesh.setMatrixAt(i, _instMat);
+      const glowFade = Math.max(0, 1 - debT * 1.15);
+      _instColor.copy(ex.hotCore).lerp(ex.neonBase, Math.min(1, debT * 2.1)).multiplyScalar(0.35 + glowFade * 1.1);
+      ex.neonRodMesh.setColorAt(i, _instColor);
+    }
+    ex.neonRodMesh.instanceMatrix.needsUpdate = true;
+    if (ex.neonRodMesh.instanceColor) ex.neonRodMesh.instanceColor.needsUpdate = true;
+    ex.neonRodMat.opacity = 0.98 * Math.max(0, 1 - debT * 1.1);
   }
 
-  // * Heat haze disc — wide soft residual.
-  if (ex.hazeDisc && ex.hazeMat) {
-    const ht = Math.min(1, elapsed / ex.durationMs);
-    const he = easeOutCubic(ht);
-    ex.hazeDisc.scale.setScalar(0.8 + he * 7.5);
-    ex.hazeMat.opacity = 0.28 * Math.sin(Math.min(1, ht * 1.1) * Math.PI) * (1 - ht * 0.25);
+  // * 7. Wide ambient neon blast bounce halo.
+  if (ex.haloDisc && ex.haloMat) {
+    ex.haloDisc.scale.setScalar(1.0 + eased * 7.6);
+    const haloEnv = progress < 0.1
+      ? progress / 0.1
+      : Math.max(0, 1 - (progress - 0.1) / 0.9);
+    ex.haloMat.opacity = 0.42 * haloEnv * haloEnv;
+  }
+
+  // * 8. Cart Rave knockout shaft wall neon bounce sleeve.
+  if (ex.shaftFlareMat) {
+    const sfT = Math.min(1, elapsed / 420);
+    const sfEnv = flashEnvelope(sfT, 0.12);
+    ex.shaftFlareMat.uniforms.uIntensity.value = sfEnv * 0.72;
   }
 }
 
@@ -977,7 +1547,6 @@ export function cleanupShatter(cart, scene) {
   const disposedMats = new Set();
   for (const part of state.parts) {
     if (scene) scene.remove(part.mesh);
-    // * Shared geometries (rave GLTF source, procedural wheel/hub) are never disposed here.
     if (!part.sharedGeometry && part.mesh.geometry) {
       part.mesh.geometry.dispose();
     }
@@ -985,9 +1554,6 @@ export function cleanupShatter(cart, scene) {
     if (mat) {
       const mats = Array.isArray(mat) ? mat : [mat];
       for (const m of mats) {
-        // * Skip shared module-level materials (cart.js SHARED_CHROME_MAT,
-        // * SHARED_WHEEL_TIRE_MAT, SHARED_FACE_TRIM_MAT) — disposing them would
-        // * deallocate GPU resources still used by other cart meshes.
         if (!m || disposedMats.has(m) || m.userData?.isSharedMaterial) continue;
         disposedMats.add(m);
         m.dispose?.();
@@ -1004,30 +1570,28 @@ export function cleanupShatter(cart, scene) {
   ex?.flash2Mat?.dispose();
   ex?.coreMat?.dispose();
   ex?.glowMat?.dispose();
-  ex?.emberMat?.dispose();
-  ex?.hazeMat?.dispose();
+  ex?.haloMat?.dispose();
+  ex?.shaftFlareMat?.dispose();
   ex?.sparkMat?.dispose();
-  ex?.sparkGeo?.dispose();
+  ex?.sparkMesh?.dispose?.();
   ex?.emberPointsMat?.dispose();
   ex?.emberGeo?.dispose();
+  ex?.scrapBarMat?.dispose();
+  ex?.scrapBarMesh?.dispose?.();
+  ex?.neonRodMat?.dispose();
+  ex?.neonRodMesh?.dispose?.();
   if (ex?.rings) {
     for (const ring of ex.rings) ring.mat?.dispose();
   }
   if (ex?.smokes) {
     for (const s of ex.smokes) s.mat?.dispose();
   }
-  if (ex?.debris) {
-    for (const d of ex.debris) d.mat?.dispose();
-  }
-  // * Legacy single-ring fields (if present from older state).
   if (ex?.ringMat && !ex.rings) ex.ringMat.dispose();
 
   cart._shatterState = null;
   cart.isShattering = false;
   cart._shatterDeathPos = null;
 
-  // * Re-show the cart root + contact shadow — caller (doRespawn) rebuilds visuals
-  // * into the root and frameVisuals resumes updating the contact shadow.
   if (cart.mesh) cart.mesh.visible = true;
   if (cart.contactShadow) cart.contactShadow.visible = true;
 }
@@ -1044,8 +1608,6 @@ let _programWarmupGroup = null;
  * visible mid-round hitch on every kill. The anchor keeps one reference per program
  * archetype alive forever so spawnExplosion is always a program-cache hit. Also
  * forces the lazy canvas textures to build + upload during load instead of mid-round.
- * Program-relevant params (material class, map, side, toneMapped, fog) must match
- * spawnExplosion's materials; color/blending/opacity don't affect the program.
  *
  * @param {THREE.Scene} scene
  * @returns {void}
@@ -1062,39 +1624,89 @@ export function installShatterProgramWarmup(scene) {
   group.visible = false;
   group.position.set(0, -500, 0);
 
-  // Sprite + map (flash / flash2 / smoke).
+  const warmHot = new THREE.Color(0xffffff);
+  const warmNeon = new THREE.Color(0xff2bd6);
+  const warmEmber = new THREE.Color(0xff9238);
+
+  // 1. Plasma fireball ShaderMaterial (covers core + outer shell — same source, uniform shellMode).
+  group.add(new THREE.Mesh(
+    _sharedPlasmaCoreGeo,
+    makePlasmaFireballMaterial(warmHot, warmNeon, warmEmber, 0, 0),
+  ));
+
+  // 2. Kinetic shockwave ShaderMaterial (covers horizontal + angled waves).
+  group.add(new THREE.Mesh(
+    _sharedRingPlaneGeo,
+    makeShockwaveMaterial(warmHot, warmNeon, 0, 1),
+  ));
+
+  // 3. Cart Rave shaft-wall bounce flare ShaderMaterial.
+  group.add(new THREE.Mesh(
+    _sharedShaftCylinderGeo,
+    makeShaftFlareMaterial(warmHot, warmNeon, new THREE.Vector2(1, 0), 0.5),
+  ));
+
+  // 4. Sprite + map, toneMapped: false (starburst flashes + inner glow smoke).
   group.add(new THREE.Sprite(new THREE.SpriteMaterial({
-    map: tex.flash,
+    map: tex.starburst,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
+    toneMapped: false,
   })));
 
-  // MeshBasicMaterial, no map (core / glow / debris shards).
-  group.add(new THREE.Mesh(_sharedCoreGeo, new THREE.MeshBasicMaterial({
+  // 5. Sprite + map, toneMapped: true (dark billowing soot plumes).
+  group.add(new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex.billowSmoke,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+    toneMapped: true,
+  })));
+
+  // 6. InstancedMesh + MeshBasicMaterial + instanceColor, toneMapped: false (sparks + neon rods).
+  const warmSparks = new THREE.InstancedMesh(_sharedSparkNeedleGeo, new THREE.MeshBasicMaterial({
+    color: 0xffffff,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-  })));
+    toneMapped: false,
+  }), 1);
+  warmSparks.setMatrixAt(0, new THREE.Matrix4());
+  warmSparks.setColorAt(0, warmHot);
+  group.add(warmSparks);
 
-  // MeshBasicMaterial + map + DoubleSide (shock rings / ember disc / haze disc).
+  // 7. InstancedMesh + MeshBasicMaterial + instanceColor, toneMapped: true (metal scrap bars).
+  const warmScrap = new THREE.InstancedMesh(_sharedScrapBarGeo, new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: true,
+  }), 1);
+  warmScrap.setMatrixAt(0, new THREE.Matrix4());
+  warmScrap.setColorAt(0, warmEmber);
+  group.add(warmScrap);
+
+  // 8. MeshBasicMaterial + map + DoubleSide + toneMapped: false (ambient blast bounce halo).
   group.add(new THREE.Mesh(_sharedRingPlaneGeo, new THREE.MeshBasicMaterial({
-    map: tex.ring,
+    map: tex.glowHalo,
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
+    toneMapped: false,
   })));
 
-  // PointsMaterial + map + sizeAttenuation (ballistic sparks / ember motes).
+  // 9. PointsMaterial + map + sizeAttenuation + toneMapped: false (curling ember motes).
   const pointsGeo = new THREE.BufferGeometry();
   pointsGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3), 3));
   group.add(new THREE.Points(pointsGeo, new THREE.PointsMaterial({
-    map: tex.spark,
+    map: tex.glowHalo,
     transparent: true,
     depthWrite: false,
     sizeAttenuation: true,
     blending: THREE.AdditiveBlending,
+    toneMapped: false,
   })));
 
   _programWarmupGroup = group;
