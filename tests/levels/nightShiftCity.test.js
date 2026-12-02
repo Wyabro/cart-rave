@@ -255,7 +255,11 @@ describe("Night Shift city architecture", () => {
     expect(edges.size).toBe(4);
     const cableVertices = dressing.cables.geometry.getAttribute("position");
     const cableNormals = dressing.cables.geometry.getAttribute("normal");
+    const cableColors = dressing.cables.geometry.getAttribute("color");
+    expect(dressing.cables.material.isMeshStandardMaterial).toBe(true);
+    expect(dressing.cables.material.vertexColors).toBe(true);
     expect(cableNormals.array.every(Number.isFinite)).toBe(true);
+    expect(cableColors.array.every(Number.isFinite)).toBe(true);
     const bracedCorners = new Set();
     for (let i = 0; i < cableVertices.count; i++) {
       const x = cableVertices.getX(i), z = cableVertices.getZ(i);
@@ -359,6 +363,10 @@ describe("Night Shift city architecture", () => {
       new THREE.Vector3(-0.5, -0.5, -0.5),
       new THREE.Vector3(0.5, 0.5, 0.5),
     );
+    for (let index = 0; index < architecture.diagnostics.deckBraceCount; index++) {
+      structure.getMatrixAt(index, instanceMatrix);
+      expect(unitBounds.clone().applyMatrix4(instanceMatrix).max.y).toBeLessThan(0);
+    }
     for (let index = 52; index < structure.count; index++) {
       structure.getMatrixAt(index, instanceMatrix);
       expect(unitBounds.clone().applyMatrix4(instanceMatrix).max.y).toBeLessThan(-0.45);

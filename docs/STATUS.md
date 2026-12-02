@@ -115,7 +115,7 @@ Live rows only. Shipped and closed cards live in
 | RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1 | Cart Rave 4-card pass (atmo, booths/pit, center, bowl/crowd) | ✅ shipped `f007ed4b` Worker `317ddd75` (`index-Dq2cXrXH.js`, 28 refs, 0×404); **RAVE-GFX-*-PT-1** owed |
 | SHATTER-GFX-1 | Cart death explosion visual overhaul (plasma shader, multi-axis shockwaves, velocity sparks, billowing smoke, cooling scrap, shaft flare) | ✅ shipped `6745892b` (in prod `c5419f61`, Worker `eb3bf56c`); **SHATTER-GFX-PT-1** owed |
 | DEATH-ARENA-GFX-1 | Sundial water-death + arena finishes | ✅ shipped `c5419f61` Worker `eb3bf56c` (`index-CdWvSYgr.js`, 29 refs, 0×404); **DEATH-ARENA-GFX-PT-1** owed |
-| NIGHT-SHIFT-GFX-ATMO-1 | Night Shift sky clouds, moon corona, horizon glow & wet roof | ✅ local (pushed, not deployed); **NIGHT-SHIFT-GFX-ATMO-1-PT-1** owed |
+| NIGHT-SHIFT-GFX-ATMO/ARCH-1 | Night Shift sky/wetness + rim/stanchions/props | ✅ local (pushed, not deployed); **NIGHT-SHIFT-GFX-*-PT-1** owed |
 | BRAND-1 | Domain cutover | 🧊 frozen ([brand.md](./brand.md)) |
 
 ### Next actions

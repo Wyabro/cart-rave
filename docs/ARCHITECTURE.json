@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-02T07:46:53.791Z",
-    "commit": "19699f84"
+    "at": "2026-12-02T08:06:36.532Z",
+    "commit": "7e1ba9c2"
   },
-  "source_digest": "ccf72a1b",
+  "source_digest": "39ce8b41",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -972,9 +972,9 @@
         "state": "done"
       },
       {
-        "id": "NIGHT-SHIFT-GFX-ATMO-1",
-        "what": "Night Shift sky clouds, moon corona, horizon glow & wet roof",
-        "status": "✅ local (pushed, not deployed); NIGHT-SHIFT-GFX-ATMO-1-PT-1 owed",
+        "id": "NIGHT-SHIFT-GFX-ATMO/ARCH-1",
+        "what": "Night Shift sky/wetness + rim/stanchions/props",
+        "status": "✅ local (pushed, not deployed); NIGHT-SHIFT-GFX-*-PT-1 owed",
         "state": "done"
       },
       {
@@ -1138,11 +1138,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 27,
+          "Medium": 28,
           "High": 6,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "NIGHT-SHIFT-GFX-ARCH-1-PT-1 - rim stanchions, corner braces, and speaker/AC props",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-ARCH-1-PT-1 - Night Shift foreground architecture & props.** Local build (pushed, not yet deployed).<br>1. Inspect all four corner spawn housings from outside the rim: confirm zero cyan braces clip through the walls and steel festoon stanchions + lantern shades read cleanly.<br>2. Drive past the flanking PA speaker stacks and AC units beside Side A & Side B: verify weathered cabinet textures, top condenser fan shrouds, speaker fly-bars/clip-meter LEDs, and zero collider change.<br>3. Repeat on `?preset=low` and verify crisp rim/baffle silhouettes at smooth FPS.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "NIGHT-SHIFT-GFX-ATMO-1-PT-1 - sky clouds, moon halo, and wet roof",

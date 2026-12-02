@@ -254,8 +254,22 @@ export function initRooftop(scene, world, config) {
     spawnSupport: spawnSupportMaterial,
     antennaPaint: ventMaterial,
   } = materialBundle.materials;
-  const speakerMaterial = createPhysicalMaterial({ color: 0x3a3a40, metalness: 0.28, roughness: 0.74 });
-  const acPropMaterial = createPhysicalMaterial({ color: 0x4e5864, metalness: 0.28, roughness: 0.78 });
+  const speakerMaterial = createPhysicalMaterial({
+    color: 0x353942,
+    metalness: 0.24,
+    roughness: 0.78,
+    roughnessMap: ventMaterial?.roughnessMap ?? null,
+    normalMap: ventMaterial?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.22, 0.22),
+  });
+  const acPropMaterial = createPhysicalMaterial({
+    color: 0x4b5866,
+    metalness: 0.34,
+    roughness: 0.74,
+    roughnessMap: ventMaterial?.roughnessMap ?? null,
+    normalMap: ventMaterial?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.24, 0.24),
+  });
   const ownedGeometries = [];
   const ownedMaterials = [
     speakerMaterial,

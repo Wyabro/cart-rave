@@ -862,6 +862,12 @@ function buildServiceHousing({ width, height, depth }) {
     doorX - width * 0.13, -height * 0.06, front + depth * 0.016, 0x71818a);
   addPaintedBox(parts, width * 0.043, height * 0.041, depth * 0.012,
     doorX - width * 0.13, -height * 0.06, front + depth * 0.007, 0x27343f);
+  // Door hinge knuckles and upper drip-edge molding stay strictly inside the housing box.
+  for (const hingeY of [-0.18, 0.16]) {
+    addPaintedBox(parts, width * 0.022, height * 0.075, depth * 0.022,
+      doorX + width * 0.195, hingeY * height, front + depth * 0.022, 0x7b8c96);
+  }
+  addPaintedBox(parts, width * 0.996, height * 0.032, depth * 0.996, 0, height * 0.482, 0, 0x8094a0);
 
   for (let slat = -3; slat <= 3; slat++) {
     addPaintedBox(parts, width * 0.371, height * 0.037, depth * 0.032,
@@ -900,9 +906,18 @@ function buildEdgeBaffle({ width, height, depth }) {
       const x = end * length * 0.452;
       addPaintedBox(parts, length * 0.080, height * 0.72, thickness * 0.13,
         x, 0, face * thickness * 0.429, 0x4f626f);
-      addPaintedBox(parts, length * 0.056, height * 0.34, thickness * 0.036,
-        x, height * 0.081, face * thickness * 0.482, 0xca9c52);
+      addPaintedBox(parts, length * 0.056, height * 0.14, thickness * 0.036,
+        x, height * 0.17, face * thickness * 0.482, 0xd4a456);
+      addPaintedBox(parts, length * 0.056, height * 0.14, thickness * 0.036,
+        x, -height * 0.05, face * thickness * 0.482, 0x1a222d);
+      addPaintedBox(parts, length * 0.056, height * 0.12, thickness * 0.036,
+        x, -height * 0.24, face * thickness * 0.482, 0xd4a456);
     }
+  }
+  // Top anchor bolts & flange ribs stay enclosed within the baffle collider.
+  for (const bolt of [-0.42, -0.14, 0.14, 0.42]) {
+    addPaintedBox(parts, length * 0.028, height * 0.035, thickness * 0.62,
+      bolt * length, height * 0.48, 0, 0x8ea0ab);
   }
   if (width < depth) {
     for (const part of parts) part.rotateY(Math.PI / 2);
@@ -1138,8 +1153,21 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
           hardware.push(colorGeometry(driver, color));
         }
       }
-      addPaintedBox(lights, 0.16, 0.066, 0.028,
-        prop.x + prop.width * 0.32, prop.y + prop.height * 0.34, frontZ + face * 0.035, 0xf2ae5a);
+      // Top rigging fly-bar, rubber bumpers, and recessed side carry handles.
+      const topY = prop.y + prop.height * 0.5;
+      addPaintedBox(hardware, prop.width * 0.86, 0.06, prop.depth * 0.72, prop.x, topY + 0.03, prop.z, 0x262e3a);
+      for (const side of [-1, 1]) {
+        const sideX = prop.x + side * (prop.width * 0.5 + 0.02);
+        addPaintedBox(hardware, 0.04, 0.44, 0.32, sideX, prop.y + 0.08, prop.z, dark);
+        addPaintedBox(hardware, 0.055, 0.06, 0.26, sideX, prop.y + 0.08, prop.z, steel);
+        addPaintedBox(hardware, 0.26, 0.10, prop.depth * 0.86, prop.x + side * (prop.width * 0.42), topY + 0.05, prop.z, 0x526170);
+      }
+      // 3-step clip-meter LED stack on the upper right baffle.
+      for (const [barIndex, barColor] of [0x3fe0a8, 0xf2ae5a, 0xff4c75].entries()) {
+        addPaintedBox(lights, 0.15, 0.052, 0.028,
+          prop.x + prop.width * 0.32, prop.y + prop.height * 0.25 + barIndex * 0.095,
+          frontZ + face * 0.035, barColor);
+      }
     } else {
       addPaintedBox(hardware, 1.49, 1.04, 0.035, prop.x, prop.y, frontZ, dark);
       for (let louver = -3; louver <= 3; louver++) {
@@ -1147,6 +1175,20 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
         blade.rotateX(-0.32).translate(prop.x, prop.y + louver * 0.136, frontZ + face * 0.04);
         hardware.push(colorGeometry(blade, louver === 2 ? 0x9b9889 : steel));
       }
+      // Top condenser fan shroud + guard crossbars and side service disconnect box.
+      const topY = prop.y + prop.height * 0.5;
+      const shroud = new THREE.CylinderGeometry(0.56, 0.62, 0.10, 14);
+      shroud.translate(prop.x, topY + 0.05, prop.z);
+      hardware.push(colorGeometry(shroud, 0x26313e));
+      const well = new THREE.CylinderGeometry(0.46, 0.46, 0.03, 14);
+      well.translate(prop.x, topY + 0.095, prop.z);
+      hardware.push(colorGeometry(well, 0x101620));
+      addPaintedBox(hardware, 0.96, 0.03, 0.05, prop.x, topY + 0.115, prop.z, steel);
+      addPaintedBox(hardware, 0.05, 0.03, 0.96, prop.x, topY + 0.115, prop.z, steel);
+      const sideSign = -Math.sign(prop.x);
+      addPaintedBox(hardware, 0.12, 0.48, 0.34, prop.x + sideSign * (prop.width * 0.5 + 0.05), prop.y + 0.06, prop.z, 0x3b4856);
+      addPaintedBox(lights, 0.08, 0.06, 0.026,
+        prop.x - prop.width * 0.34, prop.y + prop.height * 0.36, frontZ + face * 0.032, 0x45e69a);
     }
   }
 
@@ -1597,8 +1639,13 @@ export function createNightShiftPartyDressing(root, layout) {
   const stripParts = [];
   const identity = new THREE.Quaternion();
 
-  const addCable = (start, end, radius = 0.045) => {
-    cableParts.push(createBeamGeometry(start, end, radius, 4));
+  const addCable = (start, end, radius = 0.045, color = 0x26313e) => {
+    cableParts.push(colorGeometry(createBeamGeometry(start, end, radius, 4), color));
+  };
+  const addLanternShade = (point) => {
+    const shade = new THREE.CylinderGeometry(0.065, 0.23, 0.13, 6);
+    shade.translate(point.x, point.y - 0.11, point.z);
+    cableParts.push(colorGeometry(shade, 0x3b4a58));
   };
   const addStrip = (width, height, depth, x, y, z) => {
     stripParts.push(placeGeometry(
@@ -1614,11 +1661,12 @@ export function createNightShiftPartyDressing(root, layout) {
       const t = step / divisions;
       const point = a.clone().lerp(b, t);
       point.y -= 4 * 1.9 * t * (1 - t);
-      addCable(last, point, 0.045);
+      addCable(last, point, 0.045, 0x252f3b);
       if (step < divisions) {
-        const bulb = point.clone().add(new THREE.Vector3(0, -0.21, 0));
+        const bulb = point.clone().add(new THREE.Vector3(0, -0.23, 0));
         (step % 2 === 0 ? coreBulbs : extraBulbs).push(bulb);
-        addCable(point, bulb, 0.042);
+        addCable(point, bulb, 0.042, 0x344352);
+        addLanternShade(point);
       }
       last = point;
     }
@@ -1630,17 +1678,24 @@ export function createNightShiftPartyDressing(root, layout) {
   const anchors = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => {
     const top = new THREE.Vector3(sx * (halfX + 1.24), 5.45, sz * (halfZ + 1.24));
     const foot = new THREE.Vector3(top.x, -1.55, top.z);
-    addCable(foot, top, 0.083);
+    addCable(foot, top, 0.10, 0x5c6e7e);
+    // Steel base collar & mid-post ring stay strictly outside the roof outline.
+    for (const ringY of [-0.15, 2.35, 4.95]) {
+      const ring = new THREE.CylinderGeometry(0.155, 0.155, 0.14, 6);
+      ring.translate(top.x, ringY, top.z);
+      cableParts.push(colorGeometry(ring, 0x7a8d9c));
+    }
     const collar = top.clone();
     collar.y -= 0.48;
     // Cantilevers project along each outer span. Keep both legs outside the kill edge.
     for (const [dx, dz] of [[-sx * 1.65, 0], [0, -sz * 1.65]]) {
       const tip = new THREE.Vector3(top.x + dx, top.y - 0.16, top.z + dz);
-      addCable(top, tip, 0.095);
-      addCable(collar, tip, 0.07);
+      addCable(top, tip, 0.095, 0x677989);
+      addCable(collar, tip, 0.072, 0x4b5c6b);
     }
-    addCable(new THREE.Vector3(sx * (halfX + 0.40), -2.52, sz * (halfZ + 0.40)), foot, 0.106);
-    coreBulbs.push(top.clone().add(new THREE.Vector3(0, -0.14, 0)));
+    addCable(new THREE.Vector3(sx * (halfX + 0.40), -2.52, sz * (halfZ + 0.40)), foot, 0.11, 0x4d5e6d);
+    addLanternShade(top);
+    coreBulbs.push(top.clone().add(new THREE.Vector3(0, -0.18, 0)));
     return top;
   });
   for (const [index, anchor] of anchors.entries()) {
@@ -1661,7 +1716,13 @@ export function createNightShiftPartyDressing(root, layout) {
     fog: true,
     toneMapped: false,
   });
-  const cableMaterial = new THREE.MeshBasicMaterial({ color: 0x141414, fog: true });
+  const cableMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    metalness: 0.54,
+    roughness: 0.48,
+    fog: true,
+  });
   const stripMaterial = new THREE.MeshBasicMaterial({
     color: 0xa28357,
     fog: true,
@@ -1744,28 +1805,28 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   for (const platform of spawnPlatforms) {
     const signX = Math.sign(platform.x) || 1;
     const signZ = Math.sign(platform.z) || 1;
-    const undersideY = platform.y - platform.height / 2 - 0.15;
+    // Keep corner knee-struts strictly beneath the roof slab (y <= -0.35) so nothing clips
+    // through the service housings above the deck.
+    const slabUndersideY = -0.42;
+    const outerCornerX = signX * (TOWER_HALF_SIZE + 0.35);
+    const outerCornerZ = signZ * (TOWER_HALF_SIZE + 0.35);
     beams.push(
       {
-        start: new THREE.Vector3(platform.x - signX * 2.1, undersideY, platform.z),
-        end: new THREE.Vector3(signX * (TOWER_HALF_SIZE - 0.35), -5.5, platform.z),
-        thickness: 0.42,
+        start: new THREE.Vector3(outerCornerX - signX * 5.2, slabUndersideY, outerCornerZ),
+        end: new THREE.Vector3(outerCornerX, -5.5, outerCornerZ),
+        thickness: 0.38,
         color: NIGHT_SHIFT_NEON_COLORS.blue,
       },
       {
-        start: new THREE.Vector3(platform.x, undersideY, platform.z - signZ * 2.1),
-        end: new THREE.Vector3(platform.x, -5.5, signZ * (TOWER_HALF_SIZE - 0.35)),
-        thickness: 0.42,
+        start: new THREE.Vector3(outerCornerX, slabUndersideY, outerCornerZ - signZ * 5.2),
+        end: new THREE.Vector3(outerCornerX, -5.5, outerCornerZ),
+        thickness: 0.38,
         color: NIGHT_SHIFT_NEON_COLORS.blue,
       },
       {
-        start: new THREE.Vector3(platform.x, undersideY - 0.1, platform.z),
-        end: new THREE.Vector3(
-          signX * (TOWER_HALF_SIZE - 0.35),
-          -8.5,
-          signZ * (TOWER_HALF_SIZE - 0.35),
-        ),
-        thickness: 0.5,
+        start: new THREE.Vector3(outerCornerX - signX * 2.8, slabUndersideY, outerCornerZ - signZ * 2.8),
+        end: new THREE.Vector3(outerCornerX, -8.5, outerCornerZ),
+        thickness: 0.46,
         color: NIGHT_SHIFT_NEON_COLORS.cyan,
       },
     );
