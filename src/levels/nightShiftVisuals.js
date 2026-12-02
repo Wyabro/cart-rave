@@ -20,10 +20,10 @@ export const NIGHT_SHIFT_NEON_COLORS = Object.freeze({
 });
 const NEON_KEYS = Object.freeze(Object.keys(NIGHT_SHIFT_NEON_COLORS));
 const MOON_AZIMUTH = Math.atan2(NIGHT_SHIFT_MOON.z, NIGHT_SHIFT_MOON.x);
-const SKYLINE_CORE_COLOR = 0xa2abc3;
-const SKYLINE_EXTENDED_COLOR = 0x686684;
-const LANDMARK_CROWN_COLOR = 0x1c4a3c;
-const LANDMARK_CORNICE_COLOR = 0x3d3426;
+const SKYLINE_CORE_PALETTE = Object.freeze([0x6b7c96, 0x838b99, 0x4f6380, 0x5c667a, 0x7c7b85]);
+const SKYLINE_EXTENDED_PALETTE = Object.freeze([0x3e4b66, 0x344059, 0x47526d, 0x2f3952]);
+const LANDMARK_CROWN_COLOR = 0x2a4556;
+const LANDMARK_CORNICE_COLOR = 0x3b485b;
 const NIGHT_SHIFT_HORIZON_COLOR = 0x0c1c3a;
 
 const BAND_SPECS = Object.freeze([
@@ -56,11 +56,11 @@ const TWIN_SLAB_OFFSET = 0.28;
 const TWIN_SLAB_WIDTH = 0.42;
 
 const LANDMARK_WINDOWS = {
-  "crown-mast": { row: 5.6, column: 4.1, width: 2.6, height: 2.1, lit: 0.73, cool: 0.48 },
-  "step-tower": { row: 6.1, column: 4.4, width: 1.55, height: 3.9, lit: 0.68, cool: 0.16 },
-  "wide-midrise": { row: 6.6, column: 5.8, width: 4.1, height: 1.55, lit: 0.86, cool: 0.26 },
-  "twin-slab": { row: 5.2, column: 3.6, width: 2.35, height: 2.8, lit: 0.58, cool: 0.72 },
-  spire: { row: 6.9, column: 4.3, width: 1.2, height: 4.8, lit: 0.81, cool: 0.34 },
+  "crown-mast": { row: 6.2, column: 4.4, width: 2.4, height: 1.35, lit: 0.42, cool: 0.48 },
+  "step-tower": { row: 6.4, column: 4.6, width: 2.2, height: 1.4, lit: 0.38, cool: 0.28 },
+  "wide-midrise": { row: 6.6, column: 5.8, width: 3.6, height: 1.3, lit: 0.48, cool: 0.30 },
+  "twin-slab": { row: 5.8, column: 4.0, width: 2.2, height: 1.35, lit: 0.36, cool: 0.65 },
+  spire: { row: 6.8, column: 4.4, width: 2.0, height: 1.45, lit: 0.44, cool: 0.36 },
 };
 
 const MARQUEE_GLYPHS = {
@@ -220,6 +220,16 @@ export function createNightShiftCityPlan(seed = NIGHT_SHIFT_CITY_SEED) {
   });
 }
 
+/** @param {ReturnType<typeof createNightShiftCityPlan>["buildings"][number]} building */
+function getBuildingBodyColor(building) {
+  let hash = 0;
+  for (let i = 0; i < building.id.length; i += 1) {
+    hash = (hash * 31 + building.id.charCodeAt(i)) >>> 0;
+  }
+  const palette = building.detail === "core" ? SKYLINE_CORE_PALETTE : SKYLINE_EXTENDED_PALETTE;
+  return palette[hash % palette.length];
+}
+
 /**
  * @param {ReturnType<typeof createNightShiftCityPlan>["buildings"][number]} building
  * @param {number} x
@@ -239,7 +249,7 @@ function massBox(building, x, y, z, width, height, depth, color) {
     width,
     height,
     depth,
-    color: color ?? (building.detail === "core" ? SKYLINE_CORE_COLOR : SKYLINE_EXTENDED_COLOR),
+    color: color ?? getBuildingBodyColor(building),
   };
 }
 
@@ -259,7 +269,7 @@ function getLandmarkSections(building) {
 function compileBuildingMasses(building) {
   const totalHeight = building.roofY - building.bottomY;
   const midY = (building.roofY + building.bottomY) / 2;
-  const bodyColor = building.detail === "core" ? SKYLINE_CORE_COLOR : SKYLINE_EXTENDED_COLOR;
+  const bodyColor = getBuildingBodyColor(building);
 
   if (building.landmark === "twin-slab") {
     return getLandmarkSections(building).map((section) =>
@@ -326,28 +336,71 @@ function compileBuildingMasses(building) {
 
   if (building.silhouette === "crown") {
     const crownColor = building.landmark ? LANDMARK_CROWN_COLOR : bodyColor;
+    // Projecting rooftop parapet ledge before the crown setback.
+    masses.push(massBox(
+      building,
+      building.x,
+      building.roofY + 0.55,
+      building.z,
+      building.width * building.setbackScale * 1.04,
+      1.1,
+      building.depth * building.setbackScale * 1.04,
+      LANDMARK_CORNICE_COLOR,
+    ));
     masses.push(massBox(
       building,
       building.x,
       building.roofY + building.crownHeight / 2,
       building.z,
-      building.width * building.setbackScale * 0.7,
+      building.width * building.setbackScale * 0.72,
       building.crownHeight,
-      building.depth * building.setbackScale * 0.7,
+      building.depth * building.setbackScale * 0.72,
       crownColor,
     ));
     if (building.antennaHeight > 0) {
       masses.push(massBox(
         building,
         building.x,
+        building.roofY + building.crownHeight + building.antennaHeight * 0.16,
+        building.z,
+        building.width * building.setbackScale * 0.36,
+        building.antennaHeight * 0.32,
+        building.depth * building.setbackScale * 0.36,
+        LANDMARK_CORNICE_COLOR,
+      ));
+      masses.push(massBox(
+        building,
+        building.x,
         building.roofY + building.crownHeight + building.antennaHeight / 2,
         building.z,
-        0.65,
+        0.55,
         building.antennaHeight,
-        0.65,
-        crownColor,
+        0.55,
+        0x7a8ca0,
       ));
     }
+  } else if (building.detail === "core") {
+    // Rooftop mechanical penthouse & parapet cap on core setback towers.
+    masses.push(massBox(
+      building,
+      building.x,
+      building.roofY + 0.5,
+      building.z,
+      building.width * building.setbackScale * 1.03,
+      1.0,
+      building.depth * building.setbackScale * 1.03,
+      LANDMARK_CORNICE_COLOR,
+    ));
+    masses.push(massBox(
+      building,
+      building.x,
+      building.roofY + 2.2,
+      building.z,
+      building.width * building.setbackScale * 0.48,
+      2.6,
+      building.depth * building.setbackScale * 0.42,
+      0x344254,
+    ));
   }
   return masses;
 }
@@ -1718,8 +1771,8 @@ function buildWindowBuffers(plan) {
   for (const building of plan.buildings.flatMap(getLandmarkSections)) {
     const specs = building.detail === "core" ? core : extended;
     const profile = LANDMARK_WINDOWS[building.landmark] ?? (building.detail === "core"
-      ? { row: 5.2, column: 4.2, width: 2.2, height: 3, lit: 0.75, cool: 0.18 }
-      : { row: 8, column: 7, width: 3.2, height: 4.2, lit: 0.59, cool: 0.21 });
+      ? { row: 6.0, column: 4.4, width: 2.2, height: 1.35, lit: 0.36, cool: 0.24 }
+      : { row: 8.6, column: 7.2, width: 3.0, height: 1.65, lit: 0.28, cool: 0.26 });
     const rowStep = profile.row;
     const rows = Math.max(2, Math.floor((building.roofY - building.bottomY) / rowStep));
 

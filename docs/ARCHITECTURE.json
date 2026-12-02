@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-02T08:25:57.319Z",
-    "commit": "8ee07f73"
+    "at": "2026-12-02T08:34:15.759Z",
+    "commit": "01f557ce"
   },
-  "source_digest": "314ee952",
+  "source_digest": "af7e1e75",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -972,8 +972,8 @@
         "state": "done"
       },
       {
-        "id": "NIGHT-SHIFT-GFX-1..4",
-        "what": "Night Shift atmo, arch, center, horizon",
+        "id": "NIGHT-SHIFT-GFX-1..5",
+        "what": "Night Shift atmo, arch, center, horizon, skyline",
         "status": "✅ local (pushed); NIGHT-SHIFT-GFX-*-PT-1 owed",
         "state": "done"
       },
@@ -1138,11 +1138,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 30,
+          "Medium": 31,
           "High": 6,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "NIGHT-SHIFT-GFX-SKYLINE-1-PT-1 - realistic skyscraper curtain-wall facades and silhouettes",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-SKYLINE-1-PT-1 - Night Shift realistic skyline buildings.** Local build (pushed, not yet deployed).<br>1. Pan 360° around Night Shift on High: verify all four sides of surrounding towers show crisp glass/steel curtain walls, spandrel bands, dark mechanical floors, and coherent warm/cool office lighting with zero lit windows on flat rooftops.<br>2. Verify the left spire and near landmarks read as grounded downtown high-rises with parapets/stepped crowns and that the skyline stays secondary to the playable roof and cart neon.<br>3. Repeat on `?preset=low` and confirm sharp downtown building silhouettes at smooth FPS.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "NIGHT-SHIFT-GFX-HORIZON-1-PT-1 - skyline strobes, sweeping searchlights, and street traffic",

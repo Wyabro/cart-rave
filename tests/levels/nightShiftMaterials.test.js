@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { sampleNightShiftSurface } from "../../src/levels/nightShiftMaterials.js";
+import {
+  sampleNightShiftSkylineFacade,
+  sampleNightShiftSurface,
+} from "../../src/levels/nightShiftMaterials.js";
 
 describe("Night Shift procedural materials", () => {
   it("samples deterministic causal surface fields", () => {
@@ -33,5 +36,41 @@ describe("Night Shift procedural materials", () => {
     }
     expect(facadeStreak).not.toBeNull();
     expect(sampleNightShiftSurface("roof", 15, 80).streak).toBe(0);
+  });
+
+  it("authors deterministic skyscraper curtain-wall glass, piers, mechanical bands, and bounded office lights", () => {
+    expect(sampleNightShiftSkylineFacade(24, 18)).toEqual(sampleNightShiftSkylineFacade(24, 18));
+    let glassSample = null;
+    let pierSample = null;
+    let mechanicalCount = 0;
+    let litCount = 0;
+    let total = 0;
+    for (let y = 0; y < 512; y += 8) {
+      for (let x = 0; x < 512; x += 8) {
+        const s = sampleNightShiftSkylineFacade(x, y, 512);
+        total += 1;
+        if (s.isGlass && !glassSample) glassSample = s;
+        if (!s.isGlass && !s.isMechanicalFloor && s.height > 0.3 && !pierSample) pierSample = s;
+        if (s.isMechanicalFloor) {
+          mechanicalCount += 1;
+          expect(s.lit).toBe(false);
+          expect(s.emissiveR + s.emissiveG + s.emissiveB).toBe(0);
+        }
+        if (s.lit) {
+          litCount += 1;
+          expect(s.emissiveR).toBeGreaterThanOrEqual(0);
+          expect(s.emissiveR).toBeLessThanOrEqual(1);
+          expect(s.emissiveG).toBeLessThanOrEqual(1);
+          expect(s.emissiveB).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+    expect(glassSample).not.toBeNull();
+    expect(pierSample).not.toBeNull();
+    expect(glassSample.roughness).toBeLessThan(pierSample.roughness);
+    expect(glassSample.height).toBeLessThan(pierSample.height);
+    expect(mechanicalCount).toBeGreaterThan(0);
+    expect(litCount).toBeGreaterThan(0);
+    expect(litCount / total).toBeLessThan(0.45);
   });
 });
