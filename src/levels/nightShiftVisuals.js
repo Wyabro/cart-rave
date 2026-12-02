@@ -270,58 +270,75 @@ function compileBuildingMasses(building) {
   const totalHeight = building.roofY - building.bottomY;
   const midY = (building.roofY + building.bottomY) / 2;
   const bodyColor = getBuildingBodyColor(building);
+  const shafts = [];
+  const trim = [];
 
   if (building.landmark === "twin-slab") {
-    return getLandmarkSections(building).map((section) =>
-      massBox(section, section.x, midY, section.z, section.width, totalHeight, section.depth));
+    for (const section of getLandmarkSections(building)) {
+      shafts.push(massBox(section, section.x, midY, section.z, section.width, totalHeight, section.depth));
+      trim.push(massBox(section, section.x, section.roofY + 0.45, section.z,
+        section.width * 1.03, 0.9, section.depth * 1.03, LANDMARK_CORNICE_COLOR));
+    }
+    return { shafts, trim };
   }
 
   if (building.landmark === "wide-midrise") {
-    return [
-      massBox(building, building.x, midY, building.z, building.width, totalHeight, building.depth),
-      massBox(
-        building,
-        building.x,
-        building.roofY + 1.1,
-        building.z,
-        building.width * 1.04,
-        2.2,
-        building.depth * 1.04,
-        LANDMARK_CORNICE_COLOR,
-      ),
-    ];
+    shafts.push(massBox(building, building.x, midY, building.z, building.width, totalHeight, building.depth));
+    trim.push(massBox(
+      building,
+      building.x,
+      building.roofY + 1.1,
+      building.z,
+      building.width * 1.04,
+      2.2,
+      building.depth * 1.04,
+      LANDMARK_CORNICE_COLOR,
+    ));
+    return { shafts, trim };
   }
 
   if (building.landmark === "step-tower") {
     const slice = totalHeight / STEP_TOWER_SCALES.length;
-    return STEP_TOWER_SCALES.map((scale, index) => massBox(
-      building,
-      building.x,
-      building.bottomY + slice * (index + 0.5),
-      building.z,
-      building.width * scale,
-      slice,
-      building.depth * scale,
-    ));
+    for (const [index, scale] of STEP_TOWER_SCALES.entries()) {
+      shafts.push(massBox(
+        building,
+        building.x,
+        building.bottomY + slice * (index + 0.5),
+        building.z,
+        building.width * scale,
+        slice,
+        building.depth * scale,
+      ));
+      trim.push(massBox(
+        building,
+        building.x,
+        building.bottomY + slice * (index + 1) + 0.35,
+        building.z,
+        building.width * scale * 1.03,
+        0.7,
+        building.depth * scale * 1.03,
+        LANDMARK_CORNICE_COLOR,
+      ));
+    }
+    return { shafts, trim };
   }
 
   if (building.silhouette === "slab") {
-    const shell = massBox(building, building.x, midY, building.z, building.width, totalHeight, building.depth);
-    if (building.detail !== "core") return [shell];
-    const bays = [shell];
+    shafts.push(massBox(building, building.x, midY, building.z, building.width, totalHeight, building.depth));
+    if (building.detail !== "core") return { shafts, trim };
     for (const fraction of [-0.36, 0, 0.36]) {
-      bays.push(massBox(building, building.x + fraction * building.width, midY, building.z,
+      trim.push(massBox(building, building.x + fraction * building.width, midY, building.z,
         0.64, totalHeight, building.depth + 1.25, 0x33435a));
     }
     for (const level of [0.45, 0.78, 1]) {
-      bays.push(massBox(building, building.x, building.bottomY + level * totalHeight, building.z,
+      trim.push(massBox(building, building.x, building.bottomY + level * totalHeight, building.z,
         building.width + 1.5, 0.76, building.depth + 1.8, LANDMARK_CORNICE_COLOR));
     }
-    return bays;
+    return { shafts, trim };
   }
 
   const setbackY = building.bottomY + totalHeight * building.setbackRatio;
-  const masses = [
+  shafts.push(
     massBox(building, building.x, (setbackY + building.bottomY) / 2, building.z, building.width, setbackY - building.bottomY, building.depth),
     massBox(
       building,
@@ -332,12 +349,23 @@ function compileBuildingMasses(building) {
       building.roofY - setbackY,
       building.depth * building.setbackScale,
     ),
-  ];
+  );
+  // Crisp cornice ledge at the setback shoulder.
+  trim.push(massBox(
+    building,
+    building.x,
+    setbackY + 0.4,
+    building.z,
+    building.width * 1.03,
+    0.8,
+    building.depth * 1.03,
+    LANDMARK_CORNICE_COLOR,
+  ));
 
   if (building.silhouette === "crown") {
     const crownColor = building.landmark ? LANDMARK_CROWN_COLOR : bodyColor;
-    // Projecting rooftop parapet ledge before the crown setback.
-    masses.push(massBox(
+    // Projecting rooftop parapet ledge + windowless architectural crown & spire pinnacle.
+    trim.push(massBox(
       building,
       building.x,
       building.roofY + 0.55,
@@ -347,7 +375,7 @@ function compileBuildingMasses(building) {
       building.depth * building.setbackScale * 1.04,
       LANDMARK_CORNICE_COLOR,
     ));
-    masses.push(massBox(
+    trim.push(massBox(
       building,
       building.x,
       building.roofY + building.crownHeight / 2,
@@ -358,7 +386,7 @@ function compileBuildingMasses(building) {
       crownColor,
     ));
     if (building.antennaHeight > 0) {
-      masses.push(massBox(
+      trim.push(massBox(
         building,
         building.x,
         building.roofY + building.crownHeight + building.antennaHeight * 0.16,
@@ -368,7 +396,7 @@ function compileBuildingMasses(building) {
         building.depth * building.setbackScale * 0.36,
         LANDMARK_CORNICE_COLOR,
       ));
-      masses.push(massBox(
+      trim.push(massBox(
         building,
         building.x,
         building.roofY + building.crownHeight + building.antennaHeight / 2,
@@ -381,7 +409,7 @@ function compileBuildingMasses(building) {
     }
   } else if (building.detail === "core") {
     // Rooftop mechanical penthouse & parapet cap on core setback towers.
-    masses.push(massBox(
+    trim.push(massBox(
       building,
       building.x,
       building.roofY + 0.5,
@@ -391,7 +419,7 @@ function compileBuildingMasses(building) {
       building.depth * building.setbackScale * 1.03,
       LANDMARK_CORNICE_COLOR,
     ));
-    masses.push(massBox(
+    trim.push(massBox(
       building,
       building.x,
       building.roofY + 2.2,
@@ -402,7 +430,7 @@ function compileBuildingMasses(building) {
       0x344254,
     ));
   }
-  return masses;
+  return { shafts, trim };
 }
 
 /** @param {ReturnType<typeof createNightShiftCityPlan>["buildings"][number]} building */
@@ -1770,40 +1798,32 @@ function buildWindowBuffers(plan) {
 
   for (const building of plan.buildings.flatMap(getLandmarkSections)) {
     const specs = building.detail === "core" ? core : extended;
-    const profile = LANDMARK_WINDOWS[building.landmark] ?? (building.detail === "core"
-      ? { row: 6.0, column: 4.4, width: 2.2, height: 1.35, lit: 0.36, cool: 0.24 }
-      : { row: 8.6, column: 7.2, width: 3.0, height: 1.65, lit: 0.28, cool: 0.26 });
-    const rowStep = profile.row;
-    const rows = Math.max(2, Math.floor((building.roofY - building.bottomY) / rowStep));
-
-    for (let row = 1; row < rows; row += 1) {
-      const rowY = building.bottomY + row * rowStep;
-      const facade = getInwardFacadeFrame(building, rowY, 0.14);
-      const paneBottom = getInwardFacadeFrame(building, rowY - profile.height / 2, 0.14);
-      const paneTop = getInwardFacadeFrame(building, rowY + profile.height / 2, 0.14);
-      if (paneBottom.faceWidth !== paneTop.faceWidth) continue;
-      const columns = Math.max(2, Math.floor(facade.faceWidth / profile.column));
-      for (let column = 0; column < columns; column += 1) {
-        const occupancy = building.landmark && row % 4 === 0 ? 0.96 : profile.lit;
-        if (random() > occupancy) continue;
-        const across = ((column + 0.5) / columns - 0.5) * facade.faceWidth * 0.78;
-        const brightness = 0.49 + random() * 0.43;
-        const cool = random() < profile.cool;
-        specs.push({
-          x: facade.x + facade.tangentX * across,
-          y: rowY,
-          z: facade.z + facade.tangentZ * across,
-          yaw: Math.atan2(facade.normalX, facade.normalZ),
-          width: profile.width,
-          height: profile.height,
-          depth: building.detail === "core" ? 0.22 : 0.3,
-          color: rgbToHex(
-            brightness * (cool ? 0.62 : 1),
-            brightness * (cool ? 0.8 : 0.84),
-            brightness * (cool ? 1 : 0.44),
-          ),
-        });
-      }
+    const totalHeight = building.roofY - building.bottomY;
+    // Sleek horizontal crown & sky-lobby light accent ribbons replace overlapping legacy squares,
+    // letting the 4-sided meter-scale curtain-wall facade stay crisp without double-window clash.
+    const bandYs = [building.roofY - 1.65];
+    if (building.silhouette !== "slab") {
+      bandYs.push(building.bottomY + totalHeight * building.setbackRatio - 1.55);
+    }
+    const cool = random() < (LANDMARK_WINDOWS[building.landmark]?.cool ?? 0.38);
+    const brightness = building.detail === "core" ? 0.68 + random() * 0.24 : 0.46 + random() * 0.2;
+    const color = rgbToHex(
+      brightness * (cool ? 0.64 : 1.0),
+      brightness * (cool ? 0.86 : 0.85),
+      brightness * (cool ? 1.0 : 0.54),
+    );
+    for (const bandY of bandYs) {
+      const facade = getInwardFacadeFrame(building, bandY, 0.14);
+      specs.push({
+        x: facade.x,
+        y: bandY,
+        z: facade.z,
+        yaw: Math.atan2(facade.normalX, facade.normalZ),
+        width: facade.faceWidth * 0.76,
+        height: building.detail === "core" ? 0.48 : 0.62,
+        depth: building.detail === "core" ? 0.20 : 0.26,
+        color,
+      });
     }
   }
 
@@ -2244,6 +2264,7 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
  * @param {ReturnType<import("./rooftop.js").getNightShiftSpawnPlatforms>} spawnPlatforms
  * @param {{ tower: THREE.Material, brace: THREE.Material,
  *   skylineCore: THREE.Material, skylineExtended: THREE.Material,
+ *   skylineTrim?: THREE.Material,
  *   mastMetal: THREE.Material, antennaPaint: THREE.Material,
  *   roofDressing: THREE.Material, roofWet: THREE.Material }} materials
  * @param {{ reducedMotion?: boolean }} [options]
@@ -2353,10 +2374,18 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
 
   const coreSpecs = [];
   const extendedSpecs = [];
+  const coreTrimSpecs = [];
+  const extendedTrimSpecs = [];
   for (const building of plan.buildings) {
-    const specs = building.detail === "core" ? coreSpecs : extendedSpecs;
-    specs.push(...compileBuildingMasses(building));
-    if (building.landmark) specs.push(...compileLandmarkTrim(building));
+    const { shafts, trim } = compileBuildingMasses(building);
+    if (building.detail === "core") {
+      coreSpecs.push(...shafts);
+      coreTrimSpecs.push(...trim);
+      if (building.landmark) coreTrimSpecs.push(...compileLandmarkTrim(building));
+    } else {
+      extendedSpecs.push(...shafts);
+      extendedTrimSpecs.push(...trim);
+    }
   }
 
   const coreSkyline = new THREE.InstancedMesh(unitBox, materials.skylineCore, coreSpecs.length);
@@ -2365,6 +2394,14 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   const extendedSkyline = new THREE.InstancedMesh(unitBox, materials.skylineExtended, extendedSpecs.length);
   extendedSkyline.name = "night-shift-skyline-extended";
   writeColoredBoxInstances(extendedSkyline, extendedSpecs);
+  const allTrimSpecs = [...coreTrimSpecs, ...extendedTrimSpecs];
+  const skylineTrim = new THREE.InstancedMesh(
+    unitBox,
+    materials.skylineTrim ?? materials.skylineCore,
+    Math.max(1, allTrimSpecs.length),
+  );
+  skylineTrim.name = "night-shift-skyline-trim";
+  writeColoredBoxInstances(skylineTrim, allTrimSpecs);
 
   const windowBuffers = buildWindowBuffers(plan);
   // A shared pane texture keeps framing and interior depth visible across both tiers.
@@ -2411,7 +2448,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   extendedNeon.name = "night-shift-neon-extended";
   writeColoredBoxInstances(extendedNeon, neonSignSpecs.extended);
 
-  for (const mesh of [tower, braces, coreSkyline, extendedSkyline]) {
+  for (const mesh of [tower, braces, coreSkyline, extendedSkyline, skylineTrim]) {
     mesh.castShadow = false;
     mesh.receiveShadow = true;
     mesh.frustumCulled = true;
@@ -2428,6 +2465,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     extendedSkyline.visible = fullCity;
     extendedWindows.visible = fullCity;
     extendedNeon.visible = fullCity;
+    skylineTrim.count = fullCity ? allTrimSpecs.length : coreTrimSpecs.length;
     telecomMast.applyQualityTier(knobs);
     roofDressing.applyQualityTier(knobs);
     ambientCity.applyQualityTier(knobs);
@@ -2436,8 +2474,8 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   const diagnostics = Object.freeze({
     seed: plan.seed,
     bandCounts: plan.bandCounts,
-    lowBuildingCount: coreSpecs.length,
-    fullBuildingCount: coreSpecs.length + extendedSpecs.length,
+    lowBuildingCount: coreSpecs.length + coreTrimSpecs.length,
+    fullBuildingCount: coreSpecs.length + extendedSpecs.length + allTrimSpecs.length,
     lowTowerCount: plan.lowBuildingCount,
     fullTowerCount: plan.buildings.length,
     lowWindowCount: windowBuffers.core.length,
@@ -2448,8 +2486,8 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     rimBraceCount,
     deckBraceCount,
     facadeBandCount,
-    lowDrawCalls: 7 + telecomMast.diagnostics.lowDrawCalls,
-    fullDrawCalls: 9 + telecomMast.diagnostics.fullDrawCalls + roofDressing.diagnostics.fullDrawCalls,
+    lowDrawCalls: 8 + telecomMast.diagnostics.lowDrawCalls,
+    fullDrawCalls: 10 + telecomMast.diagnostics.fullDrawCalls + roofDressing.diagnostics.fullDrawCalls,
     telecomMast: telecomMast.diagnostics,
     roofDressing: roofDressing.diagnostics,
     ambientCity: ambientCity.diagnostics,
@@ -2460,6 +2498,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     extendedSkyline,
     extendedWindows,
     extendedNeon,
+    skylineTrim,
     streets: streets.mesh,
     telecomMast,
     roofDressing,
@@ -2480,6 +2519,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
         braces,
         coreSkyline,
         extendedSkyline,
+        skylineTrim,
         coreWindows,
         extendedWindows,
         coreNeon,

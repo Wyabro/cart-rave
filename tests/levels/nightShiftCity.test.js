@@ -337,11 +337,11 @@ describe("Night Shift city architecture", () => {
     expect(architecture.extendedNeon.visible).toBe(false);
     expect(architecture.diagnostics.lowTowerCount).toBe(15);
     const tankRoof = createNightShiftCityPlan().buildings.find(b => b.landmark === "wide-midrise");
-    const skyline = root.getObjectByName("night-shift-skyline-core");
+    const skylineTrim = root.getObjectByName("night-shift-skyline-trim");
     const matrix = new THREE.Matrix4();
     const legs = [];
-    for (let i = 0; i < skyline.count; i++) {
-      skyline.getMatrixAt(i, matrix);
+    for (let i = 0; i < skylineTrim.count; i++) {
+      skylineTrim.getMatrixAt(i, matrix);
       const p = new THREE.Vector3().setFromMatrixPosition(matrix);
       if (Math.abs(p.y - tankRoof.roofY - 5.2) < 0.001 && Math.hypot(p.x - tankRoof.x, p.z - tankRoof.z) < 6) legs.push(p);
     }
@@ -350,7 +350,7 @@ describe("Night Shift city architecture", () => {
     expect(architecture.diagnostics.lowBuildingCount).toBeGreaterThan(15);
     expect(architecture.diagnostics.lowWindowCount).toBeGreaterThan(0);
     expect(architecture.diagnostics.lowNeonSignCount).toBeGreaterThan(0);
-    expect(architecture.diagnostics.lowDrawCalls).toBe(11);
+    expect(architecture.diagnostics.lowDrawCalls).toBe(12);
     expect(architecture.streets.visible).toBe(true);
     const streetBounds = new THREE.Box3().setFromObject(architecture.streets);
     expect(streetBounds.max.y).toBeLessThan(-85);
@@ -383,7 +383,7 @@ describe("Night Shift city architecture", () => {
       .toBeGreaterThan(architecture.diagnostics.lowWindowCount);
     expect(architecture.diagnostics.fullNeonSignCount)
       .toBeGreaterThan(architecture.diagnostics.lowNeonSignCount);
-    expect(architecture.diagnostics.fullDrawCalls).toBe(16);
+    expect(architecture.diagnostics.fullDrawCalls).toBe(17);
 
     architecture.dispose();
     expect(root.getObjectByName("night-shift-street-grid")).toBeUndefined();

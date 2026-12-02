@@ -4,7 +4,6 @@ import * as THREE from "three";
 import { createPhysicalMaterial } from "../scene.js";
 
 const SURFACE_SIZE = 256;
-const SKYLINE_SIZE = 512;
 const SURFACE_SEED = 0x4e534d31;
 
 /** @param {number} value */
@@ -156,235 +155,182 @@ function cloneSurface(source, x, y) {
 }
 
 /**
- * Samples one pixel of the procedural skyscraper curtain-wall facade: precast structural piers,
- * horizontal floor spandrels, dark mechanical louver floors, recessed reflective night glass,
- * and coherent office-floor interior lighting.
+ * Samples one meter-scale point of the 3-style procedural skyscraper facade (used by unit tests
+ * to verify determinism, glass/pier roughness contrast, mechanical bands, and bounded lighting).
  *
- * @param {number} x
- * @param {number} y
- * @param {number} [size]
- * @param {number} [seed]
+ * @param {number} uMeters
+ * @param {number} vMeters
+ * @param {number} [buildingSeed]
  */
-export function sampleNightShiftSkylineFacade(x, y, size = SKYLINE_SIZE, seed = SURFACE_SEED ^ 0x719d) {
-  const storyHeight = size / 16; // 16 stories per tile
-  const bayWidth = size / 8;     // 8 structural bays per tile
-  const story = Math.floor(y / storyHeight);
-  const bay = Math.floor(x / bayWidth);
-  const sy = y - story * storyHeight;
-  const sx = x - bay * bayWidth;
+export function sampleNightShiftSkylineFacade(uMeters, vMeters, buildingSeed = 0.2) {
+  const style = buildingSeed < 0.36 ? 0 : buildingSeed < 0.70 ? 1 : 2;
+  const floorH = style === 0 ? 3.6 : style === 1 ? 3.9 : 3.4;
+  const bayW = style === 0 ? 3.2 : style === 1 ? 3.4 : 2.8;
+  const story = Math.floor(vMeters / floorH);
+  const bay = Math.floor(uMeters / bayW);
+  const fy = ((vMeters / floorH) % 1 + 1) % 1;
+  const fx = ((uMeters / bayW) % 1 + 1) % 1;
 
-  const isSpandrel = sy < storyHeight * 0.28 || sy >= storyHeight * 0.94;
-  const isPier = sx < bayWidth * 0.14 || sx >= bayWidth * 0.88;
-  const isMullion = Math.abs(sx - bayWidth * 0.5) < bayWidth * 0.04;
-  const isMechanicalFloor = story === 5 || story === 13;
-  const isGlass = !isSpandrel && !isPier && !isMullion && !isMechanicalFloor;
+  const spandrelFrac = style === 0 ? 0.18 : style === 1 ? 0.28 : 0.44;
+  const pierFrac = style === 0 ? 0.08 : style === 1 ? 0.32 : 0.05;
+  const mechPeriod = style === 2 ? 9 : 11;
+  const isMechanicalFloor = ((story % mechPeriod) + mechPeriod) % mechPeriod === 4;
+  const isSpandrel = fy < spandrelFrac || fy > 0.96;
+  const isPier = fx < pierFrac * 0.5 || fx > 1 - pierFrac * 0.5;
+  const isGlass = !isSpandrel && !isPier && !isMechanicalFloor;
 
-  const fine = hashNoise(x, y, seed);
-  const coarse = hashNoise(Math.floor(x / 8), Math.floor(y / 8), seed ^ 0x9e3779b9);
+  const seedInt = Math.floor(buildingSeed * 10000);
+  const floorRoll = hashNoise(story + seedInt, 11, SURFACE_SEED ^ 0x243f6a88);
+  const clusterRoll = hashNoise(Math.floor(bay / 3) + seedInt, story, SURFACE_SEED ^ 0x85a308d3);
+  const bayRoll = hashNoise(bay + seedInt, story, SURFACE_SEED ^ 0x13198a2e);
+  const lit = isGlass && floorRoll > 0.38 && (clusterRoll > 0.62 || bayRoll > 0.84);
 
-  // Coherent office-floor lighting: each floor has an occupancy wave + clustered adjacent bays.
-  const floorRoll = hashNoise(story, 7, seed ^ 0x243f6a88);
-  const clusterRoll = hashNoise(Math.floor(bay / 2), story, seed ^ 0x85a308d3);
-  const bayRoll = hashNoise(bay, story, seed ^ 0x13198a2e);
-  const lit = isGlass && floorRoll > 0.34 && (clusterRoll > 0.58 || bayRoll > 0.78);
-
-  let emissiveR = 0;
-  let emissiveG = 0;
-  let emissiveB = 0;
-  if (lit) {
-    const shadeY = 1 - (sy - storyHeight * 0.28) / (storyHeight * 0.66);
-    const blind = sx > bayWidth * 0.62 && bayRoll > 0.62 ? 0.58 : 1;
-    const intensity = (0.55 + 0.45 * shadeY) * (0.65 + 0.35 * bayRoll) * blind;
-    const temp = hashNoise(bay, story + 31, seed ^ 0x03707344);
-    if (temp < 0.58) {
-      // Warm tungsten office interior
-      emissiveR = intensity * 1.0;
-      emissiveG = intensity * 0.80;
-      emissiveB = intensity * 0.46;
-    } else if (temp < 0.84) {
-      // Soft neutral fluorescent office
-      emissiveR = intensity * 0.84;
-      emissiveG = intensity * 0.90;
-      emissiveB = intensity * 1.0;
-    } else {
-      // Cool late-night monitor / lobby glow
-      emissiveR = intensity * 0.56;
-      emissiveG = intensity * 0.78;
-      emissiveB = intensity * 1.0;
-    }
-  }
-
-  let baseR = 54;
-  let baseG = 63;
-  let baseB = 78;
-  let roughness = 0.84;
-  let height = 0.22 + fine * 0.08 + coarse * 0.08;
-
-  if (isMechanicalFloor && !isPier) {
-    // Dark horizontal intake louvers on mechanical floors
-    const louver = Math.floor(sy / 4) % 2 === 0;
-    baseR = louver ? 22 : 34;
-    baseG = louver ? 27 : 41;
-    baseB = louver ? 37 : 54;
-    roughness = 0.76;
-    height = louver ? -0.35 : -0.10;
-  } else if (isGlass) {
-    // Deep recessed reflective night glass
-    const skyReflect = (1 - sy / storyHeight) * 10 + coarse * 8;
-    baseR = 14 + skyReflect * 0.55;
-    baseG = 21 + skyReflect * 0.75;
-    baseB = 34 + skyReflect * 1.05;
-    roughness = 0.16 + fine * 0.06;
-    height = -0.45;
-  } else if (isMullion) {
-    baseR = 36;
-    baseG = 44;
-    baseB = 56;
-    roughness = 0.52;
-    height = -0.08;
-  } else if (isSpandrel) {
-    const drip = sy < storyHeight * 0.08 ? -12 : 0;
-    baseR = 60 + drip + coarse * 10;
-    baseG = 68 + drip + coarse * 10;
-    baseB = 82 + drip + coarse * 12;
-    roughness = 0.80 + fine * 0.08;
-    height = 0.34 - (sy < storyHeight * 0.08 ? 0.18 : 0);
-  } else {
-    // Vertical structural pier
-    baseR = 64 + coarse * 11 + fine * 6;
-    baseG = 72 + coarse * 11 + fine * 6;
-    baseB = 86 + coarse * 12 + fine * 7;
-    roughness = 0.82 + fine * 0.08;
-    height = 0.38 + coarse * 0.06;
-  }
-
+  const roughness = isGlass ? 0.16 : isMechanicalFloor ? 0.78 : 0.85;
+  const height = isGlass ? -0.45 : isMechanicalFloor ? -0.20 : 0.35;
+  const emissiveR = lit ? (style === 1 ? 1.0 : 0.85) * (0.65 + 0.35 * bayRoll) : 0;
+  const emissiveG = lit ? (style === 1 ? 0.78 : 0.88) * (0.65 + 0.35 * bayRoll) : 0;
+  const emissiveB = lit ? (style === 1 ? 0.44 : 0.96) * (0.65 + 0.35 * bayRoll) : 0;
   return {
-    r: clampByte(baseR),
-    g: clampByte(baseG),
-    b: clampByte(baseB),
-    roughness,
-    height,
+    style,
     isGlass,
     isMechanicalFloor,
     lit,
+    roughness,
+    height,
     emissiveR,
     emissiveG,
     emissiveB,
   };
 }
 
-/** @param {number} seed */
-function buildSkylineFacadeTextures(seed) {
-  const size = SKYLINE_SIZE;
-  const heightField = new Float32Array(size * size);
-  const albedoCanvas = document.createElement("canvas");
-  const roughnessCanvas = document.createElement("canvas");
-  const normalCanvas = document.createElement("canvas");
-  const emissiveCanvas = document.createElement("canvas");
-  for (const canvas of [albedoCanvas, roughnessCanvas, normalCanvas, emissiveCanvas]) {
-    canvas.width = size;
-    canvas.height = size;
-  }
-  const albedoCtx = albedoCanvas.getContext("2d");
-  const roughnessCtx = roughnessCanvas.getContext("2d");
-  const normalCtx = normalCanvas.getContext("2d");
-  const emissiveCtx = emissiveCanvas.getContext("2d");
-  const albedo = albedoCtx.createImageData(size, size);
-  const roughness = roughnessCtx.createImageData(size, size);
-  const normal = normalCtx.createImageData(size, size);
-  const emissive = emissiveCtx.createImageData(size, size);
-
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      const sample = sampleNightShiftSkylineFacade(x, y, size, seed);
-      const index = y * size + x;
-      const pixel = index * 4;
-      heightField[index] = sample.height;
-
-      albedo.data[pixel] = sample.r;
-      albedo.data[pixel + 1] = sample.g;
-      albedo.data[pixel + 2] = sample.b;
-      albedo.data[pixel + 3] = 255;
-
-      const roughByte = clampByte(sample.roughness * 255);
-      roughness.data[pixel] = roughByte;
-      roughness.data[pixel + 1] = roughByte;
-      roughness.data[pixel + 2] = roughByte;
-      roughness.data[pixel + 3] = 255;
-
-      emissive.data[pixel] = clampByte(sample.emissiveR * 255);
-      emissive.data[pixel + 1] = clampByte(sample.emissiveG * 255);
-      emissive.data[pixel + 2] = clampByte(sample.emissiveB * 255);
-      emissive.data[pixel + 3] = 255;
-    }
-  }
-
-  const sampleHeight = (x, y) => heightField[
-    ((y + size) % size) * size + ((x + size) % size)
-  ];
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      const dx = sampleHeight(x + 1, y) - sampleHeight(x - 1, y);
-      const dy = sampleHeight(x, y + 1) - sampleHeight(x, y - 1);
-      const nx = -dx * 1.9;
-      const ny = dy * 1.9;
-      const nz = 1;
-      const invLen = 1 / Math.hypot(nx, ny, nz);
-      const pixel = (y * size + x) * 4;
-      normal.data[pixel] = clampByte((nx * invLen * 0.5 + 0.5) * 255);
-      normal.data[pixel + 1] = clampByte((ny * invLen * 0.5 + 0.5) * 255);
-      normal.data[pixel + 2] = clampByte((nz * invLen * 0.5 + 0.5) * 255);
-      normal.data[pixel + 3] = 255;
-    }
-  }
-
-  albedoCtx.putImageData(albedo, 0, 0);
-  roughnessCtx.putImageData(roughness, 0, 0);
-  normalCtx.putImageData(normal, 0, 0);
-  emissiveCtx.putImageData(emissive, 0, 0);
-
-  const map = new THREE.CanvasTexture(albedoCanvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  const emissiveMap = new THREE.CanvasTexture(emissiveCanvas);
-  emissiveMap.colorSpace = THREE.SRGBColorSpace;
-  const roughnessMap = new THREE.CanvasTexture(roughnessCanvas);
-  const normalMap = new THREE.CanvasTexture(normalCanvas);
-  for (const texture of [map, emissiveMap, roughnessMap, normalMap]) {
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.anisotropy = 4;
-  }
-  return { map, emissiveMap, roughnessMap, normalMap };
-}
-
 /**
- * Masks skyline emissive windows off horizontal rooftops (`|objectNormal.y| > 0.5`) while
- * preserving any existing `onBeforeCompile` hook.
+ * Injects a meter-scale, 3-style procedural skyscraper facade shader (Modern Glass Curtain-Wall,
+ * Art-Deco Precast Limestone, Horizontal Ribbon-Window) into `skylineCore` / `skylineExtended`.
+ * Automatically masks off horizontal roofs (`|objectNormal.y| > 0.5`) and derives a unique
+ * deterministic architectural style + office-lighting pattern per tower from `instanceMatrix`.
  *
  * @param {THREE.MeshPhysicalMaterial} material
- * @param {string} key
+ * @param {{ cacheKey: string, emissiveGain: number, coolTint: [number, number, number] }} config
  */
-function maskSkylineRoofEmissive(material, key) {
+function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint }) {
   const previousCompile = material.onBeforeCompile;
-  material.customProgramCacheKey = () => key;
+  material.customProgramCacheKey = () => cacheKey;
   material.onBeforeCompile = (shader, renderer) => {
     if (previousCompile) previousCompile(shader, renderer);
+    shader.uniforms.uSkylineEmissiveGain = { value: emissiveGain };
+    shader.uniforms.uSkylineCoolTint = { value: new THREE.Vector3(...coolTint) };
+
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying float vSkylineWallMask;",
+        `#include <common>
+        varying vec2 vSkylineMeters;
+        varying float vSkylineWallMask;
+        varying float vSkylineSeed;
+        varying float vSkylineRoofDist;`,
       )
       .replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nvSkylineWallMask = 1.0 - smoothstep(0.35, 0.65, abs(objectNormal.y));",
+        `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec3 nsScale = vec3(
+            length(instanceMatrix[0].xyz),
+            length(instanceMatrix[1].xyz),
+            length(instanceMatrix[2].xyz)
+          );
+          vec2 nsOrigin = instanceMatrix[3].xz;
+        #else
+          vec3 nsScale = vec3(30.0, 120.0, 30.0);
+          vec2 nsOrigin = vec2(0.0);
+        #endif
+        float nsAlong = abs(objectNormal.x) > 0.5 ? position.z * nsScale.z : position.x * nsScale.x;
+        float nsUp = (position.y + 0.5) * nsScale.y;
+        vSkylineMeters = vec2(nsAlong, nsUp);
+        vSkylineWallMask = 1.0 - smoothstep(0.35, 0.65, abs(objectNormal.y));
+        vSkylineSeed = fract(sin(dot(floor(nsOrigin * 0.5 + 0.25), vec2(127.1, 311.7))) * 43758.5453);
+        vSkylineRoofDist = (0.5 - position.y) * nsScale.y;`,
       );
+
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying float vSkylineWallMask;",
+        `#include <common>
+        uniform float uSkylineEmissiveGain;
+        uniform vec3 uSkylineCoolTint;
+        varying vec2 vSkylineMeters;
+        varying float vSkylineWallMask;
+        varying float vSkylineSeed;
+        varying float vSkylineRoofDist;
+
+        float nsHash21(vec2 p) {
+          p = fract(p * vec2(234.34, 435.345));
+          p += dot(p, p + 34.23);
+          return fract(p.x * p.y);
+        }`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        float nsStyle = vSkylineSeed < 0.36 ? 0.0 : (vSkylineSeed < 0.70 ? 1.0 : 2.0);
+        float nsFloorH = nsStyle < 0.5 ? 3.6 : (nsStyle < 1.5 ? 3.9 : 3.4);
+        float nsBayW = nsStyle < 0.5 ? 3.2 : (nsStyle < 1.5 ? 3.4 : 2.8);
+        vec2 nsGrid = vec2(vSkylineMeters.x / nsBayW, vSkylineMeters.y / nsFloorH);
+        vec2 nsCell = floor(nsGrid);
+        vec2 nsLocal = fract(nsGrid);
+        vec2 nsFW = max(fwidth(nsGrid), vec2(0.012));
+
+        float nsSpandrelH = nsStyle < 0.5 ? 0.20 : (nsStyle < 1.5 ? 0.30 : 0.44);
+        float nsPierW = nsStyle < 0.5 ? 0.09 : (nsStyle < 1.5 ? 0.34 : 0.06);
+        float nsPaneY = smoothstep(nsSpandrelH - nsFW.y, nsSpandrelH + nsFW.y, nsLocal.y)
+          * (1.0 - smoothstep(0.95 - nsFW.y, 0.95 + nsFW.y, nsLocal.y));
+        float nsPaneX = smoothstep(nsPierW * 0.5 - nsFW.x, nsPierW * 0.5 + nsFW.x, nsLocal.x)
+          * (1.0 - smoothstep(1.0 - nsPierW * 0.5 - nsFW.x, 1.0 - nsPierW * 0.5 + nsFW.x, nsLocal.x));
+        // Subtle center mullion on Style 0 glass curtain walls.
+        float nsMullion = nsStyle < 0.5
+          ? (1.0 - smoothstep(0.025, 0.025 + nsFW.x, abs(nsLocal.x - 0.5)))
+          : 0.0;
+        float nsMechPeriod = nsStyle > 1.5 ? 9.0 : 11.0;
+        float nsIsMech = step(0.5, 1.0 - abs(mod(nsCell.y, nsMechPeriod) - 4.0));
+        float nsRoofMargin = smoothstep(1.3, 2.4, vSkylineRoofDist);
+        float nsGlassMask = nsPaneX * nsPaneY * (1.0 - nsMullion) * (1.0 - nsIsMech) * nsRoofMargin * vSkylineWallMask;
+
+        // Distinct nocturnal wall tones per style: dark slate-glass vs weathered stone vs concrete.
+        vec3 nsWallColor = nsStyle < 0.5
+          ? vec3(0.085, 0.115, 0.175)
+          : (nsStyle < 1.5 ? vec3(0.19, 0.205, 0.245) : vec3(0.14, 0.165, 0.215));
+        vec3 nsGlassColor = mix(vec3(0.028, 0.052, 0.095), vec3(0.055, 0.095, 0.165), 1.0 - nsLocal.y);
+        float nsLouver = 0.75 + 0.25 * sin(nsLocal.y * 28.0);
+        vec3 nsMechColor = vec3(0.045, 0.06, 0.09) * nsLouver;
+        vec3 nsArchAlbedo = mix(nsWallColor, nsMechColor, nsIsMech * vSkylineWallMask);
+        nsArchAlbedo = mix(nsArchAlbedo, nsGlassColor, nsGlassMask);
+        // Dark rooftop tar membrane on horizontal caps.
+        nsArchAlbedo = mix(vec3(0.055, 0.072, 0.105), nsArchAlbedo, vSkylineWallMask);
+        diffuseColor.rgb *= nsArchAlbedo * 2.4;`,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+        roughnessFactor = mix(0.86, 0.15, nsGlassMask);`,
       )
       .replace(
         "#include <emissivemap_fragment>",
-        "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vSkylineWallMask;",
+        `#include <emissivemap_fragment>
+        float nsSeedOffset = floor(vSkylineSeed * 97.0);
+        float nsFloorOcc = nsHash21(vec2(nsCell.y + nsSeedOffset, 7.3));
+        float nsSuiteOcc = nsHash21(vec2(floor(nsCell.x / 3.0) + nsSeedOffset, nsCell.y * 1.37));
+        float nsBayOcc = nsHash21(vec2(nsCell.x + nsSeedOffset * 1.7, nsCell.y + 3.1));
+        float nsLit = step(0.38, nsFloorOcc) * max(step(0.62, nsSuiteOcc), step(0.84, nsBayOcc));
+        float nsInteriorShade = mix(0.55, 1.0, 1.0 - (nsLocal.y - nsSpandrelH) / max(0.2, 0.95 - nsSpandrelH));
+        float nsBlinds = (nsLocal.x > 0.62 && nsBayOcc > 0.58) ? 0.55 : 1.0;
+        float nsTemp = nsHash21(vec2(nsCell.x * 1.3 + nsSeedOffset, nsCell.y * 2.1 + 19.0));
+        vec3 nsWarm = vec3(1.0, 0.79, 0.44);
+        vec3 nsNeutral = vec3(0.84, 0.91, 1.0);
+        vec3 nsCool = vec3(0.52, 0.78, 1.0);
+        vec3 nsWindowHue = nsStyle > 0.5 && nsStyle < 1.5
+          ? mix(nsWarm, nsNeutral, step(0.76, nsTemp))
+          : (nsTemp < 0.52 ? nsWarm : (nsTemp < 0.82 ? nsNeutral : nsCool));
+        float nsLum = (0.58 + 0.42 * nsBayOcc) * nsInteriorShade * nsBlinds;
+        totalEmissiveRadiance = nsWindowHue * uSkylineCoolTint * nsLit * nsGlassMask * nsLum * uSkylineEmissiveGain;`,
       );
   };
 }
@@ -485,50 +431,52 @@ export function createNightShiftMaterialBundle() {
   const highRoofMaps = cloneSurface(roofSource, 1.5, 1.5);
   const deckMaps = cloneSurface(roofSource, 1, 0.75);
   const facadeMaps = cloneSurface(facadeSource, 5, 12);
-  const skylineSource = buildSkylineFacadeTextures(SURFACE_SEED ^ 0x719d);
-  const skylineCoreMaps = {
-    ...cloneSurface(skylineSource, 2, 5),
-    emissiveMap: skylineSource.emissiveMap.clone(),
-  };
-  skylineCoreMaps.emissiveMap.repeat.set(2, 5);
-  skylineCoreMaps.emissiveMap.needsUpdate = true;
-  const skylineExtendedMaps = {
-    ...cloneSurface(skylineSource, 2, 4),
-    emissiveMap: skylineSource.emissiveMap.clone(),
-  };
-  skylineExtendedMaps.emissiveMap.repeat.set(2, 4);
-  skylineExtendedMaps.emissiveMap.needsUpdate = true;
   const mastMaps = cloneSurface(metalSource, 3, 10);
   const antennaMaps = cloneSurface(metalSource, 2, 3);
   const allTextures = [
     ...Object.values(roofSource), ...Object.values(facadeSource), ...Object.values(metalSource),
     ...Object.values(puddleMaps),
     ...Object.values(roofMaps), ...Object.values(highRoofMaps),
-    ...Object.values(skylineSource), ...Object.values(skylineCoreMaps), ...Object.values(skylineExtendedMaps),
     ...Object.values(deckMaps), ...Object.values(facadeMaps),
     ...Object.values(mastMaps), ...Object.values(antennaMaps),
   ];
 
   const skylineCore = createPhysicalMaterial({
-    ...skylineCoreMaps,
     color: 0xffffff,
     emissive: 0xffffff,
-    emissiveIntensity: 0.62,
-    metalness: 0.24,
-    roughness: 0.88,
-    normalScale: new THREE.Vector2(0.36, 0.36),
+    emissiveIntensity: 1,
+    metalness: 0.28,
+    roughness: 0.85,
+    normalMap: facadeSource.normalMap,
+    normalScale: new THREE.Vector2(0.16, 0.16),
   });
-  maskSkylineRoofEmissive(skylineCore, "night-shift-skyline-core-v1");
+  applySkylineFacadeShader(skylineCore, {
+    cacheKey: "night-shift-skyline-arch-core-v2",
+    emissiveGain: 0.72,
+    coolTint: [1.0, 0.98, 0.95],
+  });
   const skylineExtended = createPhysicalMaterial({
-    ...skylineExtendedMaps,
     color: 0xffffff,
-    emissive: 0xc8d8ff,
-    emissiveIntensity: 0.34,
+    emissive: 0xffffff,
+    emissiveIntensity: 1,
     metalness: 0.18,
-    roughness: 0.92,
-    normalScale: new THREE.Vector2(0.28, 0.28),
+    roughness: 0.9,
+    normalMap: facadeSource.normalMap,
+    normalScale: new THREE.Vector2(0.12, 0.12),
   });
-  maskSkylineRoofEmissive(skylineExtended, "night-shift-skyline-extended-v1");
+  applySkylineFacadeShader(skylineExtended, {
+    cacheKey: "night-shift-skyline-arch-extended-v2",
+    emissiveGain: 0.40,
+    coolTint: [0.82, 0.88, 1.0],
+  });
+  const skylineTrim = createPhysicalMaterial({
+    color: 0xffffff,
+    metalness: 0.26,
+    roughness: 0.82,
+    roughnessMap: antennaMaps.roughnessMap,
+    normalMap: antennaMaps.normalMap,
+    normalScale: new THREE.Vector2(0.24, 0.24),
+  });
 
   const materials = {
     roof: createPhysicalMaterial({ ...roofMaps, color: 0xdbe9ff, metalness: 0.13, roughness: 0.78, normalScale: new THREE.Vector2(0.48, 0.48) }),
@@ -555,6 +503,7 @@ export function createNightShiftMaterialBundle() {
     brace: new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true, toneMapped: false }),
     skylineCore,
     skylineExtended,
+    skylineTrim,
     mastMetal: createPhysicalMaterial({ ...mastMaps, color: 0xb7cad0, metalness: 0.62, roughness: 0.72, normalScale: new THREE.Vector2(0.26, 0.26) }),
     antennaPaint: createPhysicalMaterial({ ...antennaMaps, color: 0xb4c3cf, metalness: 0.26, roughness: 0.78, normalScale: new THREE.Vector2(0.22, 0.22) }),
     beacon: createPhysicalMaterial({ color: 0xff365c, emissive: 0xff365c, emissiveIntensity: 1.6, metalness: 0.02, roughness: 0.28 }),
