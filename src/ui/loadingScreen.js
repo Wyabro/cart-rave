@@ -39,7 +39,6 @@ export const LOAD_TIPS = Object.freeze([
  * RESTOCK", "STORE POLICY · ALL SALES FINAL", "THE STORE IS NOW CLOSED") — a
  * loading screen is the store getting an aisle ready for you.
  * Subtitle rotation uses {@link LOAD_TIPS}, not per-theme flavor.
- * @type {Record<"classic" | "backrooms" | "zanzibar", { title: string, titleLines: string[], meta: string, kicker: string }>}
  */
 const THEME_COPY = {
   classic: {
@@ -63,7 +62,14 @@ const THEME_COPY = {
     meta: "AISLE 03",
     kicker: "OPENING THE SUNDECK",
   },
+  rooftop: {
+    title: "NIGHT SHIFT",
+    titleLines: ["NIGHT", "SHIFT"],
+    meta: "AISLE 04",
+    kicker: "OPENING THE ROOF AFTER HOURS",
+  },
 };
+const ARENA_THEME_CLASSES = Object.keys(THEME_COPY).map((theme) => `cr-load--${theme}`);
 
 let modeOverlayEl = null;
 let modeTitleEl = null;
@@ -757,11 +763,11 @@ function setTitleLines(lines) {
 }
 
 /**
- * @param {"classic" | "backrooms" | "zanzibar"} theme
+ * @param {keyof typeof THEME_COPY} theme
  */
 function applyTheme(theme) {
   ensureModeOverlay();
-  modeOverlayEl.classList.remove("cr-load--solo", "cr-load--classic", "cr-load--backrooms", "cr-load--zanzibar");
+  modeOverlayEl.classList.remove("cr-load--solo", ...ARENA_THEME_CLASSES);
   modeOverlayEl.classList.add(`cr-load--${theme}`);
 
   const copy = THEME_COPY[theme] || THEME_COPY.classic;
@@ -771,13 +777,12 @@ function applyTheme(theme) {
 
   if (modeVisualSlot) {
     modeVisualSlot.replaceChildren();
-    const decor =
-      theme === "backrooms"
-        ? buildBackroomsDecor()
-        : theme === "zanzibar"
-          ? buildZanzibarDecor()
-          : buildClassicDecor();
-    modeVisualSlot.appendChild(decor);
+    const buildDecor = {
+      classic: buildClassicDecor,
+      backrooms: buildBackroomsDecor,
+      zanzibar: buildZanzibarDecor,
+    }[theme];
+    if (buildDecor) modeVisualSlot.appendChild(buildDecor());
   }
 
   startModeMessageRotation(LOAD_TIPS);
@@ -912,10 +917,9 @@ function showModeEntryLoading(opts = {}) {
   const resolvedLevel = resolveLevelId(
     opts.levelId ?? (storageGet(LEVEL_STORAGE_KEY)),
   );
-  const theme =
-    resolvedLevel === "backrooms" ? "backrooms"
-    : resolvedLevel === "zanzibar" ? "zanzibar"
-    : "classic";
+  const theme = resolvedLevel === "classicRecord" || resolvedLevel === "testArena"
+    ? "classic"
+    : resolvedLevel;
 
   applyTheme(theme);
   modeEntryVisible = true;
@@ -1150,9 +1154,7 @@ export function showQualityApplyLoading() {
   // * Strip level-specific themes so the panel renders neutral.
   modeOverlayEl.classList.remove(
     "cr-load--solo",
-    "cr-load--classic",
-    "cr-load--backrooms",
-    "cr-load--zanzibar",
+    ...ARENA_THEME_CLASSES,
     "cr-load--hidden",
     "cr-load--exit",
   );

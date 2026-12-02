@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  createNightShiftAtmosphere,
   createNightShiftCityArchitecture,
   createNightShiftCityPlan,
   createNightShiftPartyDressing,
+  createNightShiftPerimeter,
   NIGHT_SHIFT_CITY_SEED,
   NIGHT_SHIFT_MAST_BUILDING_ID,
   NIGHT_SHIFT_MOON,
@@ -10,6 +12,102 @@ import {
 } from "../../src/levels/nightShiftVisuals.js";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
+import { NIGHT_SHIFT_BLOCKOUT_LAYOUT } from "../../src/levels/rooftop.js";
+
+describe("Night Shift atmosphere", () => {
+  it("owns one far-depth mesh and restores the scene fog on disposal", () => {
+    const scene = new THREE.Scene();
+    const root = new THREE.Group();
+    const originalFog = new THREE.FogExp2(0xaabbcc, 0.01);
+    scene.fog = originalFog;
+    const atmosphere = createNightShiftAtmosphere(scene, root);
+    expect(root.children).toHaveLength(1);
+    const sky = root.children[0];
+    expect(sky.name).toBe("night-shift-sky");
+    expect(sky.material.depthWrite).toBe(false);
+    expect(sky.material.depthTest).toBe(true);
+    expect(sky.material.uniforms.uMoonPosition.value.toArray())
+      .toEqual([NIGHT_SHIFT_MOON.x, NIGHT_SHIFT_MOON.y, NIGHT_SHIFT_MOON.z]);
+    expect(sky.material.uniforms.uMoonRadius.value).toBe(NIGHT_SHIFT_MOON.radius);
+    sky.geometry.computeBoundingSphere();
+    expect(sky.geometry.boundingSphere.radius).toBeCloseTo(1);
+    for (const name of ["position", "normal"]) {
+      const attribute = sky.geometry.getAttribute(name);
+      expect(attribute.array.every(Number.isFinite)).toBe(true);
+      if (name === "normal") {
+        for (let i = 0; i < attribute.count; i++) {
+          expect(Math.hypot(attribute.getX(i), attribute.getY(i), attribute.getZ(i))).toBeCloseTo(1);
+        }
+      }
+    }
+    expect(scene.fog.density).toBe(0.00115);
+    const disposals = [
+      sky.geometry, sky.material, sky.material.uniforms.uStars.value, sky.material.uniforms.uMoonMap.value,
+    ].map((asset) => vi.spyOn(asset, "dispose"));
+    atmosphere.dispose();
+    expect(scene.fog).toBe(originalFog);
+    expect(root.children).toHaveLength(0);
+    for (const dispose of disposals) expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  it("makes deterministic lunar terrain and keeps the brightest stars on Low", () => {
+    const firstRoot = new THREE.Group();
+    const secondRoot = new THREE.Group();
+    const first = createNightShiftAtmosphere(new THREE.Scene(), firstRoot);
+    const second = createNightShiftAtmosphere(new THREE.Scene(), secondRoot);
+    const uniforms = firstRoot.children[0].material.uniforms;
+    const pair = secondRoot.children[0].material.uniforms;
+    const moon = uniforms.uMoonMap.value.image.data;
+    const stars = uniforms.uStars.value.image.data;
+    expect(moon).toEqual(pair.uMoonMap.value.image.data);
+    expect(stars).toEqual(pair.uStars.value.image.data);
+    expect(new Set(moon).size).toBeGreaterThan(100);
+    const horizonAndAbove = stars.filter((value, index) => (
+      index >= stars.length / 2 && index % 4 === 2 && value > 0
+    ));
+    const highThreshold = uniforms.uStarThreshold.value;
+    first.applyQualityTier({ skyExtras: false });
+    const lowThreshold = uniforms.uStarThreshold.value;
+    const countVisible = (threshold) => horizonAndAbove.filter((value) => value / 255 >= threshold).length;
+    expect(countVisible(lowThreshold)).toBeGreaterThan(100);
+    expect(countVisible(lowThreshold)).toBeLessThan(countVisible(highThreshold));
+    first.applyQualityTier({ skyExtras: true });
+    expect(uniforms.uStarThreshold.value).toBe(highThreshold);
+    first.dispose();
+    second.dispose();
+  });
+
+  it("animates drifting night clouds deterministically, deepens Low zenith, and respects reduced motion", () => {
+    const root = new THREE.Group();
+    const atmosphere = createNightShiftAtmosphere(new THREE.Scene(), root, { reducedMotion: false });
+    const uniforms = root.children[0].material.uniforms;
+    expect(uniforms.uCityGlow.value.isColor).toBe(true);
+    expect(uniforms.uCloudStrength.value).toBe(1);
+    expect(uniforms.uTime.value).toBe(0);
+
+    atmosphere.update(4500);
+    expect(uniforms.uTime.value).toBeCloseTo(4.5, 6);
+    atmosphere.update(4500);
+    expect(uniforms.uTime.value).toBeCloseTo(4.5, 6);
+
+    const highZenithLum = uniforms.uZenith.value.r + uniforms.uZenith.value.g + uniforms.uZenith.value.b;
+    atmosphere.applyQualityTier({ skyExtras: false });
+    const lowZenithLum = uniforms.uZenith.value.r + uniforms.uZenith.value.g + uniforms.uZenith.value.b;
+    expect(lowZenithLum).toBeLessThan(highZenithLum);
+    expect(uniforms.uCloudStrength.value).toBeLessThan(1);
+    expect(uniforms.uCloudStrength.value).toBeGreaterThan(0);
+
+    atmosphere.applyQualityTier({ skyExtras: true });
+    expect(uniforms.uCloudStrength.value).toBe(1);
+    atmosphere.dispose();
+
+    const reducedRoot = new THREE.Group();
+    const reduced = createNightShiftAtmosphere(new THREE.Scene(), reducedRoot, { reducedMotion: true });
+    reduced.update(60000);
+    expect(reducedRoot.children[0].material.uniforms.uTime.value).toBe(0);
+    reduced.dispose();
+  });
+});
 
 function createTestMaterials(material) {
   return {
@@ -50,6 +148,45 @@ function touchesFacade(point, building, tolerance = 0.35) {
   );
 }
 
+describe("Night Shift perimeter art", () => {
+  it("makes a deterministic, single-material casing with finite unit normals", () => {
+    const material = new THREE.MeshBasicMaterial({ vertexColors: true });
+    const build = () => {
+      const root = new THREE.Group();
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(6, 3.7, 4), material);
+      housing.position.set(29.7, 1.85, 29.7);
+      housing.rotation.y = Math.PI / 4;
+      const baffle = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.3, 8), material);
+      baffle.position.set(35.7, 0.65, 0);
+      root.add(housing, baffle);
+      const perimeter = createNightShiftPerimeter(root, [housing], [baffle], material);
+      expect(root.children).toHaveLength(1);
+      const mesh = root.children[0];
+      expect(mesh.material).toBe(material);
+      const geometry = mesh.geometry;
+      geometry.computeBoundingBox();
+      expect(geometry.boundingBox.min.y).toBeCloseTo(0);
+      expect(geometry.boundingBox.max.y).toBeCloseTo(3.7);
+      expect(geometry.boundingBox.max.x).toBeCloseTo(36);
+      const normal = geometry.getAttribute("normal");
+      for (let i = 0; i < normal.count; i++) {
+        expect(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))).toBeCloseTo(1);
+      }
+      const positions = geometry.getAttribute("position").array;
+      expect(positions.every(Number.isFinite)).toBe(true);
+      const disposeGeometry = vi.spyOn(geometry, "dispose");
+      perimeter.dispose();
+      expect(root.children).toHaveLength(0);
+      expect(disposeGeometry).toHaveBeenCalledOnce();
+      housing.geometry.dispose();
+      baffle.geometry.dispose();
+      return positions;
+    };
+    expect(build()).toEqual(build());
+    material.dispose();
+  });
+});
+
 describe("Night Shift city architecture", () => {
   it("compiles an identical building plan from the same seed", () => {
     expect(createNightShiftCityPlan()).toEqual(createNightShiftCityPlan(NIGHT_SHIFT_CITY_SEED));
@@ -88,13 +225,56 @@ describe("Night Shift city architecture", () => {
     }
   });
 
-  it("adds visual-only party lights without gameplay colliders", () => {
+  it("runs tiered festoons along all four exterior edges, clear of the playable roof", () => {
     const root = new THREE.Group();
-    const dressing = createNightShiftPartyDressing(root);
+    const dressing = createNightShiftPartyDressing(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT);
     expect(root.getObjectByName("night-shift-party-bulbs")).toBeTruthy();
     expect(root.getObjectByName("night-shift-party-cables")).toBeTruthy();
     expect(root.getObjectByName("night-shift-party-strips")).toBeTruthy();
     expect(root.getObjectByName("night-shift-party-tape")).toBeFalsy();
+    const { width, depth } = NIGHT_SHIFT_BLOCKOUT_LAYOUT.mainRoofs[0];
+    const beyondRoof = (x, z) => Math.abs(x) > width / 2 || Math.abs(z) > depth / 2;
+    const matrix = new THREE.Matrix4();
+    const bulb = new THREE.Vector3();
+    const corners = new Set();
+    const edges = new Set();
+    const full = dressing.bulbs.count;
+    expect(dressing.bulbs.isInstancedMesh).toBe(true);
+    for (let i = 0; i < full; i++) {
+      dressing.bulbs.getMatrixAt(i, matrix);
+      bulb.setFromMatrixPosition(matrix);
+      expect(beyondRoof(bulb.x, bulb.z)).toBe(true);
+      expect(bulb.y).toBeGreaterThan(3);
+      if (Math.abs(bulb.x) > width / 2 && Math.abs(bulb.z) > depth / 2) {
+        corners.add(`${Math.sign(bulb.x)},${Math.sign(bulb.z)}`);
+      } else {
+        edges.add(Math.abs(bulb.x) > width / 2 ? `x:${Math.sign(bulb.x)}` : `z:${Math.sign(bulb.z)}`);
+      }
+    }
+    expect(corners.size).toBe(4);
+    expect(edges.size).toBe(4);
+    const cableVertices = dressing.cables.geometry.getAttribute("position");
+    const cableNormals = dressing.cables.geometry.getAttribute("normal");
+    expect(cableNormals.array.every(Number.isFinite)).toBe(true);
+    const bracedCorners = new Set();
+    for (let i = 0; i < cableVertices.count; i++) {
+      const x = cableVertices.getX(i), z = cableVertices.getZ(i);
+      expect(beyondRoof(x, z)).toBe(true);
+      if (Math.abs(Math.min(Math.abs(x), Math.abs(z)) - 35.59) < 0.1
+        && Math.abs(cableVertices.getY(i) - 5.29) < 0.10) {
+        bracedCorners.add(Math.sign(x) + "," + Math.sign(z));
+      }
+    }
+    expect(bracedCorners.size).toBe(4);
+    dressing.applyQualityTier({ skyExtras: false });
+    expect(dressing.bulbs.count).toBeLessThan(full);
+    expect(dressing.bulbs.count).toBeGreaterThan(20);
+    dressing.applyQualityTier({ skyExtras: true });
+    expect(dressing.bulbs.count).toBe(full);
+    const repeat = createNightShiftPartyDressing(new THREE.Group(), NIGHT_SHIFT_BLOCKOUT_LAYOUT);
+    expect(repeat.bulbs.instanceMatrix.array).toEqual(dressing.bulbs.instanceMatrix.array);
+    expect(repeat.bulbs.instanceColor.array).toEqual(dressing.bulbs.instanceColor.array);
+    repeat.dispose();
     const geometryDisposals = [dressing.bulbs, dressing.cables, dressing.strips]
       .map((mesh) => vi.spyOn(mesh.geometry, "dispose"));
     const materialDisposals = [dressing.bulbs, dressing.cables, dressing.strips]
@@ -114,12 +294,17 @@ describe("Night Shift city architecture", () => {
 
   it("keeps every skyline mass outside the playable tower", () => {
     const plan = createNightShiftCityPlan();
+    const risingMidrises = plan.buildings.filter((building) => building.band === "mid" && building.roofY > -10);
+    expect(risingMidrises).toHaveLength(5);
+    expect(risingMidrises.every((building) => building.detail === "core")).toBe(true);
     for (const building of plan.buildings) {
       const radius = Math.hypot(building.x, building.z);
       expect(radius).toBeGreaterThanOrEqual(93.99);
       expect(building.bottomY).toBeLessThan(building.roofY);
       if (building.band === "near") {
         expect(building.roofY).toBeLessThan(48);
+      } else if (risingMidrises.includes(building)) {
+        expect(building.roofY).toBeLessThan(15);
       } else {
         expect(building.roofY).toBeLessThanOrEqual(-10);
       }
@@ -146,13 +331,38 @@ describe("Night Shift city architecture", () => {
     expect(architecture.extendedWindows.visible).toBe(false);
     expect(architecture.extendedNeon.visible).toBe(false);
     expect(architecture.diagnostics.lowTowerCount).toBe(15);
+    const tankRoof = createNightShiftCityPlan().buildings.find(b => b.landmark === "wide-midrise");
+    const skyline = root.getObjectByName("night-shift-skyline-core");
+    const matrix = new THREE.Matrix4();
+    const legs = [];
+    for (let i = 0; i < skyline.count; i++) {
+      skyline.getMatrixAt(i, matrix);
+      const p = new THREE.Vector3().setFromMatrixPosition(matrix);
+      if (Math.abs(p.y - tankRoof.roofY - 5.2) < 0.001 && Math.hypot(p.x - tankRoof.x, p.z - tankRoof.z) < 6) legs.push(p);
+    }
+    expect(legs).toHaveLength(4);
+    for (const leg of legs) expect(Math.max(Math.abs(leg.x), Math.abs(leg.z))).toBeGreaterThan(36);
     expect(architecture.diagnostics.lowBuildingCount).toBeGreaterThan(15);
     expect(architecture.diagnostics.lowWindowCount).toBeGreaterThan(0);
     expect(architecture.diagnostics.lowNeonSignCount).toBeGreaterThan(0);
-    expect(architecture.diagnostics.lowDrawCalls).toBe(9);
+    expect(architecture.diagnostics.lowDrawCalls).toBe(11);
+    expect(architecture.streets.visible).toBe(true);
+    const streetBounds = new THREE.Box3().setFromObject(architecture.streets);
+    expect(streetBounds.max.y).toBeLessThan(-85);
     expect(architecture.diagnostics.deckBraceCount).toBe(12);
     expect(architecture.diagnostics.facadeBandCount).toBe(32);
-    expect(architecture.diagnostics.structuralBeamCount).toBe(52);
+    expect(architecture.diagnostics.structuralBeamCount).toBe(76);
+    expect(architecture.diagnostics.rimBraceCount).toBe(24);
+    const structure = root.getObjectByName("night-shift-tower-structure");
+    const instanceMatrix = new THREE.Matrix4();
+    const unitBounds = new THREE.Box3(
+      new THREE.Vector3(-0.5, -0.5, -0.5),
+      new THREE.Vector3(0.5, 0.5, 0.5),
+    );
+    for (let index = 52; index < structure.count; index++) {
+      structure.getMatrixAt(index, instanceMatrix);
+      expect(unitBounds.clone().applyMatrix4(instanceMatrix).max.y).toBeLessThan(-0.45);
+    }
 
     architecture.applyQualityTier({ skyExtras: true });
     expect(architecture.extendedSkyline.visible).toBe(true);
@@ -164,9 +374,10 @@ describe("Night Shift city architecture", () => {
       .toBeGreaterThan(architecture.diagnostics.lowWindowCount);
     expect(architecture.diagnostics.fullNeonSignCount)
       .toBeGreaterThan(architecture.diagnostics.lowNeonSignCount);
-    expect(architecture.diagnostics.fullDrawCalls).toBe(15);
+    expect(architecture.diagnostics.fullDrawCalls).toBe(16);
 
     architecture.dispose();
+    expect(root.getObjectByName("night-shift-street-grid")).toBeUndefined();
     material.dispose();
   });
 
@@ -281,6 +492,18 @@ describe("Night Shift city architecture", () => {
       const y = positions.getY(index);
       const z = positions.getZ(index);
       if (Math.abs(x) <= 36 && Math.abs(z) <= 36) expect(y).toBeLessThanOrEqual(0.05);
+    }
+
+    const wetPositions = dressing.wet.geometry.getAttribute("position");
+    const wetNormals = dressing.wet.geometry.getAttribute("normal");
+    const wetUvs = dressing.wet.geometry.getAttribute("uv");
+    expect(wetPositions.array.every(Number.isFinite)).toBe(true);
+    expect(wetNormals.array.every(Number.isFinite)).toBe(true);
+    expect(wetUvs.array.every(Number.isFinite)).toBe(true);
+    for (let index = 0; index < wetPositions.count; index += 1) {
+      expect(wetPositions.getY(index)).toBeGreaterThan(0);
+      expect(wetPositions.getY(index)).toBeLessThanOrEqual(0.05);
+      expect(wetNormals.getY(index)).toBeCloseTo(1, 5);
     }
 
     architecture.applyQualityTier({ skyExtras: false });

@@ -351,6 +351,28 @@
 .cr-load--solo { --cr-load-accent: var(--cr-load-cyan); }
 .cr-load--backrooms { --cr-load-accent: var(--cr-load-backrooms); }
 .cr-load--zanzibar { --cr-load-accent: var(--cr-load-sunset); }
+.cr-load--rooftop { --cr-load-accent: var(--cr-load-cyan); }
+
+.cr-load--rooftop .cr-load__bg {
+  background:
+    radial-gradient(circle at 76% 26%, #fff6c8 0 5vmin, #f4dda822 5.2vmin, transparent 10vmin),
+    linear-gradient(165deg, #040611 12%, #131a3d 62%, #1c1436 100%);
+}
+
+.cr-load--rooftop .cr-load__bg::after {
+  content: "";
+  position: absolute;
+  inset: 47% 0 0;
+  background:
+    linear-gradient(0deg, #060813 10%, #080b1980 65%, transparent),
+    repeating-linear-gradient(90deg, transparent 0 5px, #090c1b 5px 13px),
+    repeating-linear-gradient(0deg, #10132a 0 12px, #74644a 12px 16px);
+  clip-path: polygon(
+    0 24%, 8% 24%, 8% 4%, 18% 4%, 18% 50%, 25% 50%, 25% 36%, 37% 36%,
+    37% 60%, 57% 60%, 57% 44%, 67% 44%, 67% 56%, 76% 56%, 76% 30%, 86% 30%,
+    86% 13%, 93% 13%, 93% 38%, 100% 38%, 100% 100%, 0 100%
+  );
+}
 
 .cr-load--solo .cr-load__vinyl {
   animation-duration: 2.2s;

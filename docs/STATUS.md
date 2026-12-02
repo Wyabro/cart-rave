@@ -26,9 +26,9 @@ report phase-exit eligibility; they must not move the marker.
 ## Current focus
 
 **Playtesting and stabilization.** External playtest is gated on BACKLOG Block 1.
-**NIGHT-SHIFT-CITY-2** closed PASS 09-18 (`47ad5d80`). Wyatt pulled
-**NIGHT-SHIFT-PICKER-1** then **NIGHT-SHIFT-QP-1** to Block 1 (not active
-until ack in the next window). Residual **NIGHT-SHIFT-DETAIL-1**.
+**NIGHT-SHIFT-CITY-2** closed PASS 09-18 (`47ad5d80`).
+**NIGHT-SHIFT-PICKER-1** and **NIGHT-SHIFT-DETAIL-1** are implemented locally.
+**NIGHT-SHIFT-QP-1** follows the Night Shift playtests.
 SNAP-FINITE-PT-1 and NET-LAG-1 wait.
 **CG-COVERS-1** closed 09-14 (Wyatt). **CAM-COMFORT-1** closed 09-14 (Wyatt, no lever).
 **SITE-TRUST-1** closed 09-14 — prod `c58c96ff` Worker
@@ -114,12 +114,14 @@ Live rows only. Shipped and closed cards live in
 | STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1 | Storerooms 4-card visual pass (ceiling/plenums, booths, furniture pile, perimeter/pit/doorways + broadloom carpet, fog `0.026`) | ✅ shipped `39157b24` Worker `05e0595e` (`index-iXzeI-Rt.js`, 28 refs, 0×404); **STORE-GFX-*-PT-1** owed |
 | RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1 | Cart Rave 4-card pass (atmo, booths/pit, center, bowl/crowd) | ✅ shipped `f007ed4b` Worker `317ddd75` (`index-Dq2cXrXH.js`, 28 refs, 0×404); **RAVE-GFX-*-PT-1** owed |
 | SHATTER-GFX-1 | Cart death explosion visual overhaul (plasma shader, multi-axis shockwaves, velocity sparks, billowing smoke, cooling scrap, shaft flare) | ✅ shipped `6745892b` (in prod `c5419f61`, Worker `eb3bf56c`); **SHATTER-GFX-PT-1** owed |
-| DEATH-ARENA-GFX-1 | Sundial water-death shader/crown/arcs overhaul + Cart Rave/Storerooms/Night Shift arena death finishes | ✅ shipped `c5419f61` Worker `eb3bf56c-1290-4e0b-8915-d441b6357a21` (`index-CdWvSYgr.js`, 29 refs, 0×404); **DEATH-ARENA-GFX-PT-1** owed |
+| DEATH-ARENA-GFX-1 | Sundial water-death + arena finishes | ✅ shipped `c5419f61` Worker `eb3bf56c` (`index-CdWvSYgr.js`, 29 refs, 0×404); **DEATH-ARENA-GFX-PT-1** owed |
+| NIGHT-SHIFT-GFX-ATMO-1 | Night Shift sky clouds, moon corona, horizon glow & wet roof | ✅ local (pushed, not deployed); **NIGHT-SHIFT-GFX-ATMO-1-PT-1** owed |
 | BRAND-1 | Domain cutover | 🧊 frozen ([brand.md](./brand.md)) |
 
 ### Next actions
 
-1. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Owed: **DEATH-ARENA-GFX-PT-1**, **SHATTER-GFX-PT-1**, **RAVE-GFX-*-PT-1**, **STORE-GFX-*-PT-1**, **SUNDIAL-GFX-*-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
+1. **NIGHT-SHIFT-STAGE-CLEAR-1**: playtest flush decks in **NIGHT-SHIFT-STAGE-CLEAR-1-PT-1**.
+2. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Owed: **DEATH-ARENA-GFX-PT-1**, **SHATTER-GFX-PT-1**, **RAVE-GFX-*-PT-1**, **STORE-GFX-*-PT-1**, **SUNDIAL-GFX-*-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
 
@@ -175,6 +177,19 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 - Local worker port is **8899** (`LOCAL_WORKER_PORT` in `src/config.js`). If it goes EACCES, re-check Windows HNS exclusions and move the port there.
 
 ## Last updated
+
+2026-12-01 (**NIGHT-SHIFT-STAGE-CLEAR-1** local) - six deck obstacles removed. RTX captures in `shots/night-shift-clear-after`. Skyline, landing markers and outer rig local; PT owed. 
+
+2026-12-01 (**NIGHT-SHIFT-PICKER-1** local) — Night Shift is fourth in Solo and Friends,
+with its own loading and countdown labels and the existing Cart Rave music and crowd bed.
+**NIGHT-SHIFT-DETAIL-1** adds staged lighting, marked AC grilles, deck and facade trim,
+midrise silhouettes, and street lighting. High and Low browser captures are in `.diag-captures`.
+Offline Solo reached results. Owed: **NIGHT-SHIFT-DETAIL-PT-1**, Friends **NIGHT-SHIFT-PICKER-PT-1**.
+
+2026-12-01 (**MENU-CONTROLS-1** local) — increased contrast on the arena pager, Solo difficulty,
+and desktop input hints. Added keyboard focus rings. Owed: **MENU-CONTROLS-PT-1**.
+In managed Work, QA gate 3 died at Workers startup. A minimal Miniflare worker reproduced the
+blocked loopback connection (`EACCES`). Git index writes returned `EPERM` and GitHub DNS failed.
 
 2026-11-30 (**SHATTER-GFX-1 + DEATH-ARENA-GFX-1** ship) — prod `c5419f61` Worker
 `eb3bf56c-1290-4e0b-8915-d441b6357a21`. VERIFY_OK `index-CdWvSYgr.js`

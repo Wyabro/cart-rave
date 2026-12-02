@@ -2,7 +2,7 @@
 //
 // * Why this exists: updateArenaPager (cart-rave-menu.js) prints `idx + 1 / btns.length`
 // * straight off the hidden radiogroup in index.html, and cycleArena steps through the same
-// * list. So DOM order IS the "1/3" a player reads. After UNLOCK-ORDER-1 made Sundial the
+// * list. So DOM order determines the position a player reads. After UNLOCK-ORDER-1 made Sundial the
 // * free arena, that list still ran in ARENA_CATALOG order and the first arena a new player
 // * can play announced itself as "3/3".
 // *
@@ -44,15 +44,15 @@ function progressionOrder() {
 }
 
 describe("arena menu order (UNLOCK-ORDER-1 follow-up)", () => {
-  it("lists the arenas in unlock-progression order", () => {
-    expect(menuOrder()).toEqual(progressionOrder());
+  it("lists the unlock chain followed by Night Shift as the fourth arena", () => {
+    expect(menuOrder()).toEqual([...progressionOrder(), "rooftop"]);
+    expect(menuOrder()[3]).toBe("rooftop");
+    expect(LEVEL_UNLOCKS.rooftop.free).toBe(true);
   });
 
-  it("starts on the free arena, so a new player reads 1/3 not 3/3", () => {
-    // * This is the actual reported bug: Sundial is the first arena anyone can play and the
-    // * menu announced it as the last of three.
+  it("starts on the default arena with the current count", () => {
     expect(menuOrder()[0]).toBe(FREE_LEVEL);
-    expect(progressionOrder()[0]).toBe(FREE_LEVEL);
+    expect(html).toMatch(new RegExp(`id="cr-arena-sub">[^<]*1/${menuOrder().length}<`));
   });
 
   it("marks that same first arena active for the pre-JS paint", () => {
@@ -74,6 +74,5 @@ describe("arena menu order (UNLOCK-ORDER-1 follow-up)", () => {
   it("covers every playable arena exactly once", () => {
     const ids = menuOrder();
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(progressionOrder().length);
   });
 });

@@ -2,6 +2,7 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 export const NIGHT_SHIFT_CITY_SEED = 0x4e534331;
 export const NIGHT_SHIFT_MAST_BUILDING_ID = "near-1";
@@ -19,10 +20,11 @@ export const NIGHT_SHIFT_NEON_COLORS = Object.freeze({
 });
 const NEON_KEYS = Object.freeze(Object.keys(NIGHT_SHIFT_NEON_COLORS));
 const MOON_AZIMUTH = Math.atan2(NIGHT_SHIFT_MOON.z, NIGHT_SHIFT_MOON.x);
-const SKYLINE_CORE_COLOR = 0x182446;
-const SKYLINE_EXTENDED_COLOR = 0x130f2b;
+const SKYLINE_CORE_COLOR = 0xa2abc3;
+const SKYLINE_EXTENDED_COLOR = 0x686684;
 const LANDMARK_CROWN_COLOR = 0x1c4a3c;
 const LANDMARK_CORNICE_COLOR = 0x3d3426;
+const NIGHT_SHIFT_HORIZON_COLOR = 0x0c1c3a;
 
 const BAND_SPECS = Object.freeze([
   Object.freeze({ id: "near", count: 5, radiusMin: 98, radiusMax: 118, roofMin: -22, roofMax: -11, bottomY: -118, widthMin: 28, widthMax: 46, depthMin: 24, depthMax: 38 }),
@@ -49,6 +51,34 @@ const TOWER_BOTTOM_Y = -96;
 const TOWER_HALF_SIZE = 36;
 const FACADE_THICKNESS = 0.8;
 const MAST_HEIGHT = 20;
+const STEP_TOWER_SCALES = [1, 0.74, 0.5];
+const TWIN_SLAB_OFFSET = 0.28;
+const TWIN_SLAB_WIDTH = 0.42;
+
+const LANDMARK_WINDOWS = {
+  "crown-mast": { row: 5.6, column: 4.1, width: 2.6, height: 2.1, lit: 0.73, cool: 0.48 },
+  "step-tower": { row: 6.1, column: 4.4, width: 1.55, height: 3.9, lit: 0.68, cool: 0.16 },
+  "wide-midrise": { row: 6.6, column: 5.8, width: 4.1, height: 1.55, lit: 0.86, cool: 0.26 },
+  "twin-slab": { row: 5.2, column: 3.6, width: 2.35, height: 2.8, lit: 0.58, cool: 0.72 },
+  spire: { row: 6.9, column: 4.3, width: 1.2, height: 4.8, lit: 0.81, cool: 0.34 },
+};
+
+const MARQUEE_GLYPHS = {
+  N: ["10001", "11001", "10101", "10011", "10001"],
+  I: ["11111", "00100", "00100", "00100", "11111"],
+  G: ["01111", "10000", "10111", "10001", "01111"],
+  H: ["10001", "10001", "11111", "10001", "10001"],
+  T: ["11111", "00100", "00100", "00100", "00100"],
+  S: ["01111", "10000", "01110", "00001", "11110"],
+  F: ["11111", "10000", "11110", "10000", "10000"],
+  E: ["11111", "10000", "11110", "10000", "11111"],
+  R: ["11110", "10001", "11110", "10100", "10011"],
+  V: ["10001", "10001", "10001", "01010", "00100"],
+  C: ["01111", "10000", "10000", "10000", "01111"],
+  D: ["11110", "10001", "10001", "10001", "11110"],
+  A: ["01110", "10001", "11111", "10001", "10001"],
+  B: ["11110", "10001", "11110", "10001", "11110"],
+};
 
 /** @param {number} value */
 function round3(value) {
@@ -122,8 +152,8 @@ function sampleAnglesOutsideGaps(count, gaps, random, minNeighbor) {
 
 /**
  * Produces the complete city layout before any Three.js object is allocated. Near buildings are
- * authored landmarks that may rise above the playable roof as visual-only backdrop. Mid and far
- * keep density below the roof and leave dark sky gaps, including the moon hole.
+ * authored landmarks that rise above the playable roof. A few midrise roofs fill in the
+ * horizon between them. Far buildings and the moon gap preserve a clear depth break.
  *
  * @param {number} [seed]
  */
@@ -142,7 +172,9 @@ export function createNightShiftCityPlan(seed = NIGHT_SHIFT_CITY_SEED) {
       const radius = landmark
         ? (band.radiusMin + band.radiusMax) / 2
         : band.radiusMin + random() * (band.radiusMax - band.radiusMin);
-      const roofY = landmark?.roofY ?? (band.roofMin + random() * (band.roofMax - band.roofMin));
+      const typicalRoofY = landmark?.roofY ?? (band.roofMin + random() * (band.roofMax - band.roofMin));
+      const isMidrise = band.id === "mid" && index < LOW_MID_COUNT && index % 2 === 0;
+      const roofY = isMidrise ? -3 + (typicalRoofY - band.roofMin) * 0.68 : typicalRoofY;
       const width = landmark?.width ?? (band.widthMin + random() * (band.widthMax - band.widthMin));
       const depth = landmark?.depth ?? (band.depthMin + random() * (band.depthMax - band.depthMin));
       const silhouetteRoll = random();
@@ -212,20 +244,26 @@ function massBox(building, x, y, z, width, height, depth, color) {
 }
 
 /** @param {ReturnType<typeof createNightShiftCityPlan>["buildings"][number]} building */
+function getLandmarkSections(building) {
+  if (building.landmark !== "twin-slab") return [building];
+  const offset = building.width * TWIN_SLAB_OFFSET;
+  return [-1, 1].map((side) => ({
+    ...building,
+    x: building.x + side * Math.cos(building.yaw) * offset,
+    z: building.z - side * Math.sin(building.yaw) * offset,
+    width: building.width * TWIN_SLAB_WIDTH,
+  }));
+}
+
+/** @param {ReturnType<typeof createNightShiftCityPlan>["buildings"][number]} building */
 function compileBuildingMasses(building) {
   const totalHeight = building.roofY - building.bottomY;
   const midY = (building.roofY + building.bottomY) / 2;
   const bodyColor = building.detail === "core" ? SKYLINE_CORE_COLOR : SKYLINE_EXTENDED_COLOR;
 
   if (building.landmark === "twin-slab") {
-    const offset = building.width * 0.28;
-    const slabWidth = building.width * 0.42;
-    const axisX = Math.cos(building.yaw);
-    const axisZ = -Math.sin(building.yaw);
-    return [
-      massBox(building, building.x + axisX * offset, midY, building.z + axisZ * offset, slabWidth, totalHeight, building.depth),
-      massBox(building, building.x - axisX * offset, midY, building.z - axisZ * offset, slabWidth, totalHeight, building.depth),
-    ];
+    return getLandmarkSections(building).map((section) =>
+      massBox(section, section.x, midY, section.z, section.width, totalHeight, section.depth));
   }
 
   if (building.landmark === "wide-midrise") {
@@ -245,9 +283,8 @@ function compileBuildingMasses(building) {
   }
 
   if (building.landmark === "step-tower") {
-    const tiers = [1, 0.74, 0.5];
-    const slice = totalHeight / tiers.length;
-    return tiers.map((scale, index) => massBox(
+    const slice = totalHeight / STEP_TOWER_SCALES.length;
+    return STEP_TOWER_SCALES.map((scale, index) => massBox(
       building,
       building.x,
       building.bottomY + slice * (index + 0.5),
@@ -259,7 +296,18 @@ function compileBuildingMasses(building) {
   }
 
   if (building.silhouette === "slab") {
-    return [massBox(building, building.x, midY, building.z, building.width, totalHeight, building.depth)];
+    const shell = massBox(building, building.x, midY, building.z, building.width, totalHeight, building.depth);
+    if (building.detail !== "core") return [shell];
+    const bays = [shell];
+    for (const fraction of [-0.36, 0, 0.36]) {
+      bays.push(massBox(building, building.x + fraction * building.width, midY, building.z,
+        0.64, totalHeight, building.depth + 1.25, 0x33435a));
+    }
+    for (const level of [0.45, 0.78, 1]) {
+      bays.push(massBox(building, building.x, building.bottomY + level * totalHeight, building.z,
+        building.width + 1.5, 0.76, building.depth + 1.8, LANDMARK_CORNICE_COLOR));
+    }
+    return bays;
   }
 
   const setbackY = building.bottomY + totalHeight * building.setbackRatio;
@@ -302,6 +350,63 @@ function compileBuildingMasses(building) {
     }
   }
   return masses;
+}
+
+/** @param {ReturnType<typeof createNightShiftCityPlan>["buildings"][number]} building */
+function compileLandmarkTrim(building) {
+  const trim = [];
+  const top = building.roofY;
+  const crown = (dx, dz, y, w, h, d, color) => {
+    const c = Math.cos(building.yaw);
+    const s = Math.sin(building.yaw);
+    trim.push(massBox(building, building.x + dx * c + dz * s, top + y,
+      building.z - dx * s + dz * c, w, h, d, color));
+  };
+  if (building.landmark === "wide-midrise") {
+    // Riveted sectional water tank raised above the cornice on four open legs.
+    for (const x of [-4, 4]) for (const z of [-3, 3]) {
+      crown(x, z, 5.2, 1.05, 6, 1.05, 0x676071);
+    }
+    crown(0, 0, 8.35, 11.9, 0.6, 9.3, 0x87919a);
+    crown(0, 0, 12, 11.4, 7, 8.8, 0x886658);
+    for (const y of [9.2, 12.2, 15.5]) crown(0, 0, y, 11.8, 0.38, 9.2, 0xb1967b);
+    crown(0, 0, 16, 12.2, 0.6, 9.6, 0x676f80);
+  } else if (building.landmark === "step-tower") {
+    crown(0, 0, 1.1, 13, 2.2, 13, 0x67738a);
+    crown(0, 0, 4.1, 9, 4, 9, 0x495875);
+    crown(0, 0, 6.5, 7, 1, 7, 0x9ca6ad);
+  } else if (building.landmark === "twin-slab") {
+    const section = getLandmarkSections(building)[0];
+    trim.push(massBox(section, section.x, top + 2.1, section.z, section.width * 0.72, 4.2, section.depth * 0.62, 0x586778));
+    for (const y of [1, 2.4, 3.8]) {
+      trim.push(massBox(section, section.x, top + y, section.z, section.width * 0.75, 0.32, section.depth * 0.65, 0x93949c));
+    }
+  }
+  for (const section of getLandmarkSections(building)) {
+    const top = section.roofY;
+    const towerHeight = top - section.bottomY;
+    const roofBands = section.landmark === "step-tower"
+      ? [top, top - towerHeight / 3, top - towerHeight * 2 / 3]
+      : [top, top - 13];
+    for (const y of roofBands) {
+      const facade = getInwardFacadeFrame(section, y - 0.15, 0.16);
+      trim.push({
+        ...massBox(section, facade.x, y - 0.34, facade.z, facade.faceWidth * 0.995, 0.67, 0.72,
+          section.landmark === "wide-midrise" ? 0x665246 : 0x485873),
+        yaw: Math.atan2(facade.normalX, facade.normalZ),
+      });
+    }
+
+    const accentY = Math.min(top - 4, 18);
+    const facade = getInwardFacadeFrame(section, accentY, 0.31);
+    for (const side of [-1, 1]) {
+      const across = side * facade.faceWidth * 0.42;
+      trim.push(massBox(section,
+        facade.x + facade.tangentX * across, accentY - 6, facade.z + facade.tangentZ * across,
+        0.66, 12, 0.66, section.landmark === "twin-slab" ? 0x476875 : 0x515769));
+    }
+  }
+  return trim;
 }
 
 /**
@@ -413,7 +518,7 @@ function placeGeometry(
 function mergeOwnedGeometries(parts) {
   const merged = mergeGeometries(parts, false);
   parts.forEach((geometry) => geometry.dispose());
-  if (!merged) throw new Error("Night Shift mast geometry merge failed");
+  if (!merged) throw new Error("Night Shift geometry merge failed");
   return merged;
 }
 
@@ -713,6 +818,464 @@ function colorGeometry(geometry, hex) {
   return geometry;
 }
 
+/** @param {THREE.BufferGeometry[]} parts */
+function addPaintedBox(parts, width, height, depth, x, y, z, color, yaw = 0) {
+  const box = new THREE.BoxGeometry(width, height, depth);
+  box.rotateY(yaw).translate(x, y, z);
+  parts.push(colorGeometry(box, color));
+}
+
+/** @param {THREE.BufferGeometry[]} parts @param {string} label */
+function addNightShiftStencil(parts, label, pitch, x, y, z, face) {
+  const halfSpan = (label.length * 6 - 2) * pitch / 2;
+  for (const [index, letter] of [...label].entries()) {
+    if (letter === " ") continue;
+    for (const [row, mask] of MARQUEE_GLYPHS[letter].entries()) {
+      for (const match of mask.matchAll(/1+/g)) {
+        const length = match[0].length;
+        const column = (index * 6 + match.index + (length - 1) / 2) * pitch - halfSpan;
+        const ink = new THREE.PlaneGeometry(pitch * length, pitch * 0.92);
+        ink.rotateY(face < 0 ? Math.PI : 0).translate(x + face * column, y + (2 - row) * pitch, z);
+        parts.push(colorGeometry(ink, 0xe1d9bf));
+      }
+    }
+  }
+}
+
+/** @param {{ width: number, height: number, depth: number }} size */
+function buildServiceHousing({ width, height, depth }) {
+  const front = -depth * 0.5;
+  const parts = [colorGeometry(new RoundedBoxGeometry(width * 0.96, height * 0.98, depth * 0.91, 1, 0.13), 0x354958)];
+  addPaintedBox(parts, width * 0.99, height * 0.12, depth * 0.98, 0, -height * 0.44, 0, 0x1c2630);
+  addPaintedBox(parts, width, height * 0.13, depth, 0, height * 0.435, 0, 0x687c87);
+
+  // Two recessed panels sit behind the front frame. The left one is the access door.
+  const doorX = -width * 0.22;
+  const ventX = width * 0.225;
+  for (const x of [doorX, ventX]) {
+    addPaintedBox(parts, width * 0.41, height * 0.70, depth * 0.035, x, 0, front + depth * 0.052, 0x131d27);
+  }
+  addPaintedBox(parts, width * 0.375, height * 0.64, depth * 0.016, doorX, 0, front + depth * 0.031, 0x4b6471);
+  addPaintedBox(parts, width * 0.34, height * 0.105, depth * 0.013, doorX, height * 0.205, front + depth * 0.016, 0x202b37);
+  addNightShiftStencil(parts, "SERVICE", width * 0.008, doorX, height * 0.205, front + depth * 0.007, -1);
+  addPaintedBox(parts, width * 0.062, height * 0.13, depth * 0.025,
+    doorX - width * 0.13, -height * 0.06, front + depth * 0.016, 0x71818a);
+  addPaintedBox(parts, width * 0.043, height * 0.041, depth * 0.012,
+    doorX - width * 0.13, -height * 0.06, front + depth * 0.007, 0x27343f);
+
+  for (let slat = -3; slat <= 3; slat++) {
+    addPaintedBox(parts, width * 0.371, height * 0.037, depth * 0.032,
+      ventX, slat * height * 0.075, front + depth * 0.028, slat % 2 ? 0x49606c : 0x627682);
+  }
+  for (const side of [-1, 1]) {
+    const x = side * width * 0.467;
+    addPaintedBox(parts, width * 0.057, height * 0.79, depth * 0.13, x, 0, front + depth * 0.075, 0x72848d);
+    addPaintedBox(parts, width * 0.058, height * 0.19, depth * 0.093,
+      x, -height * 0.29, front + depth * 0.049, 0xa78851);
+    addPaintedBox(parts, width * 0.046, height * 0.73, depth * 0.54, x, 0, depth * 0.041, 0x435967);
+    for (const railY of [-0.24, 0.24]) {
+      addPaintedBox(parts, width * 0.048, height * 0.065, depth * 0.55,
+        side * width * 0.473, railY * height, depth * 0.045, 0x72848d);
+    }
+    addPaintedBox(parts, width * 0.064, height * 0.77, depth * 0.11, x, 0, depth * 0.43, 0x687c87);
+  }
+  return parts;
+}
+
+/** @param {{ width: number, height: number, depth: number }} size */
+function buildEdgeBaffle({ width, height, depth }) {
+  const length = Math.max(width, depth);
+  const thickness = Math.min(width, depth);
+  const parts = [colorGeometry(new RoundedBoxGeometry(length * 0.962, height * 0.89, thickness * 0.77, 1, 0.095), 0x172432)];
+  addPaintedBox(parts, length * 0.988, height * 0.19, thickness * 0.91, 0, -height * 0.40, 0, 0x141c25);
+  addPaintedBox(parts, length * 0.988, height * 0.16, thickness, 0, height * 0.42, 0, 0x71828b);
+  for (const face of [-1, 1]) {
+    for (const bay of [-1, 0, 1]) {
+      addPaintedBox(parts, length * 0.251, height * 0.42, thickness * 0.10,
+        bay * length * 0.28, -height * 0.01, face * thickness * 0.385, 0x0c141e);
+      addPaintedBox(parts, length * 0.25, height * 0.055, thickness * 0.14,
+        bay * length * 0.28, height * 0.19, face * thickness * 0.423, 0x657984);
+    }
+    for (const end of [-1, 1]) {
+      const x = end * length * 0.452;
+      addPaintedBox(parts, length * 0.080, height * 0.72, thickness * 0.13,
+        x, 0, face * thickness * 0.429, 0x4f626f);
+      addPaintedBox(parts, length * 0.056, height * 0.34, thickness * 0.036,
+        x, height * 0.081, face * thickness * 0.482, 0xca9c52);
+    }
+  }
+  if (width < depth) {
+    for (const part of parts) part.rotateY(Math.PI / 2);
+  }
+  return parts;
+}
+
+/**
+ * Replaces the plain casing meshes after collider registration. All detail lives inside the
+ * dimensions of those boxes, leaving the spawn deck surfaces and open roof edge unobstructed.
+ * @param {THREE.Group} root
+ * @param {THREE.Mesh<THREE.BoxGeometry, THREE.Material>[]} supports
+ * @param {THREE.Mesh<THREE.BoxGeometry, THREE.Material>[]} baffles
+ * @param {THREE.Material} material
+ */
+export function createNightShiftPerimeter(root, supports, baffles, material) {
+  const parts = [];
+  for (const { shells, build } of [
+    { shells: supports, build: buildServiceHousing },
+    { shells: baffles, build: buildEdgeBaffle },
+  ]) {
+    for (const shell of shells) {
+      shell.updateMatrix();
+      for (const part of build(shell.geometry.parameters)) {
+        const geometry = part.index ? part.toNonIndexed() : part;
+        if (geometry !== part) part.dispose();
+        parts.push(geometry.applyMatrix4(shell.matrix));
+      }
+      root.remove(shell);
+    }
+  }
+  const mesh = new THREE.Mesh(mergeOwnedGeometries(parts), material);
+  mesh.name = "night-shift-perimeter-casings";
+  mesh.receiveShadow = true;
+  root.add(mesh);
+  return {
+    dispose() {
+      root.remove(mesh);
+      mesh.geometry.dispose();
+    },
+  };
+}
+
+/**
+ * A dot-matrix marquee built into the tower fascia, below the driving surface.
+ * @param {THREE.BufferGeometry[]} hardware
+ * @param {THREE.BufferGeometry[]} lights
+ * @param {number} facadeZ
+ */
+function addNightShiftMarquee(hardware, lights, facadeZ) {
+  const title = "NIGHT SHIFT";
+  const pitch = 0.48;
+  const titleWidth = (title.length * 6 - 1) * pitch;
+  for (const side of [-1, 1]) {
+    const z = side * (facadeZ + FACADE_THICKNESS / 2 + 0.12);
+    addPaintedBox(hardware, titleWidth + 1.6, 3.26, 0.28, 0, -2.75, z, 0x101726);
+    // A projecting rain hood and folded returns leave the lettering inset in shadow.
+    addPaintedBox(hardware, titleWidth + 2.0, 0.22, 0.92, 0, -1.06, z + side * 0.22, 0x657788);
+    addPaintedBox(hardware, titleWidth + 1.9, 0.16, 0.64, 0, -4.45, z + side * 0.16, 0x4c5867);
+    for (const end of [-1, 1]) {
+      addPaintedBox(hardware, 0.28, 3.28, 0.78, end * (titleWidth / 2 + 0.78), -2.75, z + side * 0.19, 0x546576);
+    }
+    for (const rail of [-1, 1]) {
+      addPaintedBox(lights, titleWidth + 1.4, 0.07, 0.07, 0, -2.75 + rail * 1.53, z + side * 0.16, 0x387d8c);
+    }
+    for (const [letterIndex, letter] of Array.from(title).entries()) {
+      const glyph = MARQUEE_GLYPHS[letter];
+      if (!glyph) continue;
+      for (const [row, bits] of glyph.entries()) {
+        for (let column = 0; column < bits.length; column++) {
+          if (bits[column] !== "1") continue;
+          const x = side * ((letterIndex * 6 + column + 0.5) * pitch - titleWidth / 2);
+          const y = -2.75 + (2 - row) * pitch;
+          const tint = letterIndex < 5 ? 0xffb574 : 0x85eff8;
+          addPaintedBox(hardware, 0.12, 0.12, 0.29, x, y, z + side * 0.21, 0x67586a);
+          const tubeZ = z + side * 0.38;
+          addPaintedBox(lights, 0.18, 0.18, 0.09, x, y, tubeZ, tint);
+          if (bits[column + 1] === "1") {
+            addPaintedBox(lights, pitch, 0.18, 0.09, x + side * pitch / 2, y, tubeZ, tint);
+          }
+          if (glyph[row + 1]?.[column] === "1") {
+            addPaintedBox(lights, 0.18, pitch, 0.09, x, y - pitch / 2, tubeZ, tint);
+          }
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Detail shared by both graphics tiers. Hardware hugs existing prop faces and stage
+ * plinths. Wayfinding is painted into the deck or onto the AC grilles.
+ * @param {THREE.Group} root
+ * @param {typeof import("./rooftop.js").NIGHT_SHIFT_BLOCKOUT_LAYOUT} layout
+ * @param {number} stageTop
+ * @param {number} plinthHeight
+ * @param {ReturnType<import("./rooftop.js").getNightShiftSpawnPlatforms>} spawnPlatforms
+ */
+export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight, spawnPlatforms) {
+  const hardware = [];
+  const lights = [];
+  const steel = 0x778698;
+  const dark = 0x202635;
+  const route = 0xffbb4f;
+  const vertical = 0xf458db;
+
+  // Paint the lip in broken runs and leave the spawn openings visible at the corners.
+  const mainRoof = layout.mainRoofs[0];
+  addNightShiftMarquee(hardware, lights, mainRoof.depth / 2);
+  for (const axis of ["x", "z"]) {
+    const edge = (axis === "x" ? mainRoof.width : mainRoof.depth) / 2 - 0.85;
+    for (const side of [-1, 1]) {
+      for (const run of [-25, -19, -13, 13, 19, 25]) {
+        addPaintedBox(hardware, 3.6, 0.018, 0.17,
+          axis === "x" ? side * edge : run, 0.013, axis === "z" ? side * edge : run,
+          0x99845e, axis === "x" ? Math.PI / 2 : 0);
+      }
+    }
+  }
+
+  for (const deck of spawnPlatforms) {
+    const inwardX = -Math.sin(deck.yaw);
+    const inwardZ = -Math.cos(deck.yaw);
+    const frontX = deck.x + inwardX * (deck.depth / 2 - 0.16);
+    const frontZ = deck.z + inwardZ * (deck.depth / 2 - 0.16);
+    const lipY = deck.y + deck.height / 2;
+    addPaintedBox(hardware, deck.width - 0.28, 0.019, 0.36, frontX, lipY + 0.012, frontZ, steel, deck.yaw);
+    for (const side of [-1, 1]) {
+      const across = side * deck.width * 0.31;
+      addPaintedBox(lights, 0.72, 0.022, 0.085,
+        frontX + across * Math.cos(deck.yaw), lipY + 0.024, frontZ - across * Math.sin(deck.yaw),
+        0x8fbed0, deck.yaw);
+    }
+  }
+
+  for (const stage of layout.highRoofPlinths) {
+    const inward = -Math.sign(stage.x);
+    const faceX = stage.x + inward * (stage.width / 2 + 0.025);
+    const accent = stage.x < 0 ? 0x43cfd8 : 0xa979ff;
+    const panelY = plinthHeight * 0.5;
+    // Amber jambs mark the launcher-facing landing span without crossing the deck.
+    for (const side of [-1, 1]) {
+      const z = stage.z + side * 3.75;
+      addPaintedBox(hardware, 0.12, 0.62, 0.85, faceX, plinthHeight - 0.42, z, dark);
+      addPaintedBox(lights, 0.04, 0.14, 0.68, faceX + inward * 0.08, plinthHeight - 0.24, z, route);
+      addPaintedBox(lights, 0.04, 0.37, 0.14, faceX + inward * 0.08, plinthHeight - 0.46, z + side * 0.27, route);
+    }
+    addPaintedBox(hardware, 0.09, 1.19, 8.3, faceX, panelY, stage.z, dark);
+    for (const side of [-1, 1]) {
+      addPaintedBox(hardware, 0.115, 0.14, 8.65, faceX, panelY + side * 0.78, stage.z, 0x46525d);
+      addPaintedBox(hardware, 0.115, 1.62, 0.16, faceX, panelY, stage.z + side * 4.24, 0x46525d);
+    }
+    addPaintedBox(lights, 0.05, 0.055, 8.1, faceX + inward * 0.05, panelY - 0.65, stage.z, accent);
+    addPaintedBox(lights, 0.05, 0.055, 8.1, faceX + inward * 0.05, panelY + 0.65, stage.z, accent);
+    // Equalizers on the existing plinth face give the stages their own silhouette.
+    const columns = [2, 4, 3, 6, 8, 5, 7, 4, 2];
+    for (const offset of [-2.05, 2.05]) {
+      for (const [index, bars] of columns.entries()) {
+        const barZ = stage.z + offset + (index - 4) * 0.31;
+        for (let bar = 0; bar < bars; bar++) {
+          addPaintedBox(lights, 0.035, 0.068, 0.23, faceX + inward * 0.064,
+            panelY - 0.43 + bar * 0.115, barZ, bar > 4 ? 0xf2ae5a : accent);
+        }
+      }
+    }
+
+    const stageName = stage.x < 0 ? "SIDE A" : "SIDE B";
+    for (const face of [-1, 1]) {
+      const faceZ = stage.z + face * stage.depth / 2;
+      const front = (offset) => faceZ + face * offset;
+      const topRail = plinthHeight * 0.84;
+      const bottomRail = plinthHeight * 0.33;
+      addPaintedBox(hardware, 9.62, 1.59, 0.053,
+        stage.x, plinthHeight * 0.585, front(0.031), 0x151d27);
+      addPaintedBox(hardware, 9.84, 0.16, 0.091, stage.x, topRail, front(0.05), 0x5a656e);
+      addPaintedBox(hardware, 9.84, 0.12, 0.091, stage.x, bottomRail, front(0.05), 0x3e4753);
+      addPaintedBox(hardware, 2.64, 0.75, 0.044,
+        stage.x, plinthHeight * 0.58, front(0.068), 0x2f3b48);
+      addPaintedBox(hardware, 2.41, 0.51, 0.015,
+        stage.x, plinthHeight * 0.58, front(0.092), 0x15181e);
+      addNightShiftStencil(hardware, stageName, 0.063, stage.x, plinthHeight * 0.58, front(0.104), face);
+
+      for (const side of [-1, 1]) {
+        addPaintedBox(hardware, 0.18, 1.46, 0.083,
+          stage.x + side * 4.8, plinthHeight * 0.585, front(0.055), 0x56636d);
+        const x = stage.x + side * 2.94;
+        addPaintedBox(hardware, 2.61, 0.54, 0.02, x, plinthHeight * 0.55, front(0.063), 0x10151d);
+        for (const row of [-1, 0, 1]) {
+          addPaintedBox(hardware, 2.46, 0.051, 0.032,
+            x, plinthHeight * 0.55 + row * 0.137, front(0.08), 0x3e4955);
+        }
+        for (const section of [-1, 0, 1]) {
+          addPaintedBox(lights, 0.73, 0.052, 0.014,
+            x + section * 0.82, topRail - 0.145, front(0.083), accent);
+        }
+      }
+    }
+
+    for (const side of [-1, 1]) {
+      const x = stage.x + side * 5.69;
+      addPaintedBox(lights, 0.063, 0.012, 7.5, x, stageTop + 0.01, stage.z, accent);
+      for (const end of [-1, 1]) {
+        // These brackets frame the landing from above without covering its center.
+        addPaintedBox(hardware, 1.24, 0.016, 0.12,
+          stage.x + side * 2.85, stageTop + 0.012, stage.z + end * 2.8, steel);
+        addPaintedBox(hardware, 0.12, 0.016, 1.24,
+          stage.x + side * 3.42, stageTop + 0.012, stage.z + end * 2.23, steel);
+      }
+    }
+  }
+
+  for (const prop of layout.propBoxes) {
+    const face = prop.x < 0 ? 1 : -1;
+    const frontZ = prop.z + face * (prop.depth / 2 + 0.024);
+    // Folded corner caps and rubbed edges follow the cabinet face.
+    for (const side of [-1, 1]) {
+      const x = prop.x + side * prop.width * 0.44;
+      for (const end of [-1, 1]) {
+        const y = prop.y + end * prop.height * 0.42;
+        addPaintedBox(hardware, prop.width * 0.12, 0.1, 0.08, x - side * 0.09, y, frontZ, steel);
+        addPaintedBox(hardware, 0.1, prop.height * 0.18, 0.075, x, y - end * prop.height * 0.08, frontZ, 0x4b5867);
+      }
+    }
+    if (prop.kind === "speaker") {
+      addPaintedBox(hardware, prop.width * 0.79, prop.height * 0.84, 0.05,
+        prop.x, prop.y, frontZ, dark);
+      for (const [offset, size] of [[-0.19, 0.26], [0.24, 0.15]]) {
+        const driverY = prop.y + prop.height * offset;
+        const radius = Math.min(prop.width, prop.height) * size;
+        for (const [scale, faceOffset, color] of [[1, 0.042, steel], [0.81, 0.063, 0x101421], [0.35, 0.082, 0x475263]]) {
+          const driver = new THREE.CylinderGeometry(radius * scale, radius * scale, 0.032, 18);
+          driver.rotateX(Math.PI / 2).translate(prop.x, driverY, frontZ + face * faceOffset);
+          hardware.push(colorGeometry(driver, color));
+        }
+      }
+      addPaintedBox(lights, 0.16, 0.066, 0.028,
+        prop.x + prop.width * 0.32, prop.y + prop.height * 0.34, frontZ + face * 0.035, 0xf2ae5a);
+    } else {
+      addPaintedBox(hardware, 1.49, 1.04, 0.035, prop.x, prop.y, frontZ, dark);
+      for (let louver = -3; louver <= 3; louver++) {
+        const blade = new THREE.BoxGeometry(1.39, 0.058, 0.10);
+        blade.rotateX(-0.32).translate(prop.x, prop.y + louver * 0.136, frontZ + face * 0.04);
+        hardware.push(colorGeometry(blade, louver === 2 ? 0x9b9889 : steel));
+      }
+    }
+  }
+
+  for (const launcher of layout.acLaunchers) {
+    const { x, z, halfWidth } = launcher;
+    const border = halfWidth - 0.13;
+    const diameter = border * 2;
+    const color = launcher.kind === "route" ? route : vertical;
+    for (const side of [-1, 1]) {
+      addPaintedBox(hardware, 0.12, 0.022, diameter, x + side * border, 0.144, z, steel);
+      addPaintedBox(hardware, diameter, 0.022, 0.12, x, 0.144, z + side * border, steel);
+      for (const end of [-1, 1]) {
+        addPaintedBox(lights, 0.27, 0.024, 0.27, x + side * (border - 0.25), 0.158,
+          z + end * (border - 0.25), color);
+      }
+    }
+    for (let slat = -4; slat <= 4; slat++) {
+      addPaintedBox(hardware, diameter - 0.32, 0.025, 0.17, x, 0.145, z + slat * 0.375, dark);
+    }
+
+    if (launcher.kind === "route") {
+      const direction = Math.sign(launcher.targetX - x);
+      for (const offset of [-0.56, 0.56]) {
+        for (const side of [-1, 1]) {
+          addPaintedBox(lights, 1.31, 0.03, 0.19, x + offset * direction, 0.167,
+            z + side * 0.43, color, side * direction * Math.PI / 4);
+        }
+      }
+    } else {
+      const diamond = Math.PI / 4;
+      for (const side of [-1, 1]) {
+        addPaintedBox(lights, 1.27, 0.03, 0.17, x + side * 0.45, 0.167, z + side * 0.45, color, diamond);
+        addPaintedBox(lights, 1.27, 0.03, 0.17, x + side * 0.45, 0.167, z - side * 0.45, color, -diamond);
+      }
+      addPaintedBox(lights, 0.42, 0.03, 0.42, x, 0.167, z, color, diamond);
+    }
+  }
+
+  const fixtures = new THREE.Mesh(mergeOwnedGeometries(hardware), new THREE.MeshStandardMaterial({
+    vertexColors: true, metalness: 0.22, roughness: 0.72,
+  }));
+  fixtures.name = "night-shift-stage-hardware";
+  const signals = new THREE.Mesh(mergeOwnedGeometries(lights), new THREE.MeshBasicMaterial({
+    vertexColors: true, toneMapped: false,
+  }));
+  signals.name = "night-shift-stage-signals";
+  root.add(fixtures, signals);
+  return {
+    dispose() {
+      root.remove(fixtures, signals);
+      for (const mesh of [fixtures, signals]) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
+    },
+  };
+}
+
+/** @param {THREE.Group} root */
+function createNightShiftStreetGrid(root) {
+  const parts = [];
+  const streetY = -94;
+  const pavement = 0x141a2b;
+  const curb = 0x29263b;
+  const lane = 0x634f44;
+  const lamps = [0xc69653, 0x9f8056];
+  const roadOffsets = [-78, -51, 51, 78];
+  const cityGround = new THREE.RingGeometry(0, 560, 64, 7).rotateX(-Math.PI / 2).translate(0, -99.5, 0);
+  const groundPositions = cityGround.getAttribute("position");
+  const groundColors = new Float32Array(groundPositions.count * 3);
+  const midnight = new THREE.Color(0x080c19);
+  const horizon = new THREE.Color(NIGHT_SHIFT_HORIZON_COLOR);
+  const color = new THREE.Color();
+  for (let index = 0; index < groundPositions.count; index++) {
+    const distance = Math.hypot(groundPositions.getX(index), groundPositions.getZ(index));
+    color.copy(midnight).lerp(horizon, THREE.MathUtils.smoothstep(distance, 150, 520)).toArray(groundColors, index * 3);
+  }
+  cityGround.setAttribute("color", new THREE.BufferAttribute(groundColors, 3));
+  parts.push(cityGround);
+  for (const x of [-100, -64.5, 0, 64.5, 100]) {
+    for (const z of [-100, -64.5, 0, 64.5, 100]) {
+      const width = Math.abs(x) === 64.5 ? 16 : 31;
+      const depth = Math.abs(z) === 64.5 ? 16 : 31;
+      addPaintedBox(parts, width, 4.8, depth, x, -96.4, z, 0x101323);
+    }
+  }
+  for (const offset of roadOffsets) {
+    for (const yaw of [0, Math.PI / 2]) {
+      const alongX = yaw !== 0;
+      const place = (width, height, depth, across, y, along, color) => {
+        addPaintedBox(parts, width, height, depth, alongX ? along : across,
+          streetY + y, alongX ? across : along, color, yaw);
+      };
+      place(10, 0.16, 278, offset, alongX ? -0.04 : 0, 0, pavement);
+      for (const at of [-112, -96, -66, -34, -18, 0, 18, 34, 66, 96, 112]) {
+        place(0.2, 0.06, 3, offset, 0.12, at, lane);
+        for (const side of [-1, 1]) {
+          const across = offset + side * 5.4;
+          place(0.34, 0.24, 8, across, 0.03, at, curb);
+          place(0.15, 3.8, 0.15, across, 1.92, at, curb);
+          place(0.73, 0.22, 0.56, across - side * 0.18, 3.87, at, lamps[(at + 112) % 4 === 0 ? 0 : 1]);
+        }
+      }
+      for (const [along, side] of [[-105, 1], [-24, -1], [11, 1], [71, -1], [101, 1]]) {
+        place(1.24, 0.48, 2.36, offset + 2.25 * side, 0.34, along, 0x25283c);
+        for (const wheelSide of [-1, 1]) {
+          const across = offset + 2.25 * side + wheelSide * 0.43;
+          place(0.18, 0.16, 0.14, across, 0.35, along + side * 1.18, 0xb0a77f);
+          place(0.18, 0.16, 0.14, across, 0.35, along - side * 1.18, 0x9a3857);
+        }
+      }
+    }
+  }
+  // The ground fades into the scene background. Use the same sky colors directly
+  // so fog and tone mapping cannot introduce a dark seam at the outer edge.
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false });
+  const mesh = new THREE.Mesh(mergeOwnedGeometries(parts), material);
+  mesh.name = "night-shift-street-grid";
+  root.add(mesh);
+  return {
+    mesh,
+    dispose() {
+      root.remove(mesh);
+      mesh.geometry.dispose();
+      material.dispose();
+    },
+  };
+}
+
 /**
  * Adds two Full-only dressing batches. Anything on the driveable roof is effectively flush;
  * solid tool props live on the unreachable mast tower, and conduit stays below the roof edge.
@@ -758,10 +1321,10 @@ function createNightShiftRoofDressing(root, plan, materials) {
   }
 
   const flushProps = [
-    { x: -28.4, z: 16.2, width: 4.4, depth: 2.7, yaw: 0.18, color: 0x247995 },
-    { x: 27.7, z: -18.5, width: 4.8, depth: 2.5, yaw: -0.24, color: 0x6f4ca2 },
-    { x: -29.8, z: -24.4, width: 1.8, depth: 0.9, yaw: 0.08, color: 0x344b5b },
-    { x: 29.4, z: 24.8, width: 1.6, depth: 1.05, yaw: -0.12, color: 0x344b5b },
+    { x: -28.4, z: 16.2, width: 4.4, depth: 2.7, yaw: 0.18, color: 0x273a4a },
+    { x: 27.7, z: -18.5, width: 4.8, depth: 2.5, yaw: -0.24, color: 0x352c48 },
+    { x: -29.8, z: -24.4, width: 1.8, depth: 0.9, yaw: 0.08, color: 0x2f414f },
+    { x: 29.4, z: 24.8, width: 1.6, depth: 1.05, yaw: -0.12, color: 0x2f414f },
   ];
   for (const prop of flushProps) {
     addSolid(
@@ -804,20 +1367,18 @@ function createNightShiftRoofDressing(root, plan, materials) {
     );
   }
 
-  const horizontal = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
   const puddles = [
-    { x: -27.5, z: -14.8, width: 3.8, depth: 2.1 },
-    { x: 26.8, z: 15.5, width: 3.2, depth: 1.8 },
-    { x: -18.5, z: 28.8, width: 2.7, depth: 1.5 },
-    { x: 20.5, z: -28.4, width: 3.4, depth: 1.7 },
+    { x: -27.5, z: -14.8, width: 4.4, depth: 2.6, yaw: 0.35 },
+    { x: 26.8, z: 15.5, width: 3.9, depth: 2.3, yaw: -0.48 },
+    { x: -18.5, z: 28.8, width: 3.4, depth: 2.0, yaw: 0.22 },
+    { x: 20.5, z: -28.4, width: 4.0, depth: 2.2, yaw: -0.28 },
   ];
   for (const puddle of puddles) {
-    wetParts.push(placeGeometry(
-      new THREE.CircleGeometry(1, 14),
-      new THREE.Vector3(puddle.x, 0.032, puddle.z),
-      horizontal,
-      new THREE.Vector3(puddle.width, puddle.depth, 1),
-    ));
+    const plane = new THREE.PlaneGeometry(puddle.width * 2, puddle.depth * 2);
+    plane.rotateX(-Math.PI / 2);
+    plane.rotateY(puddle.yaw);
+    plane.translate(puddle.x, 0.018, puddle.z);
+    wetParts.push(plane);
   }
 
   const solidGeometry = mergeOwnedGeometries(solidParts);
@@ -871,9 +1432,13 @@ function createNightShiftRoofDressing(root, plan, materials) {
 function getInwardFacadeFrame(building, y, surfaceOffset) {
   const totalHeight = building.roofY - building.bottomY;
   const setbackY = building.bottomY + totalHeight * building.setbackRatio;
-  const massScale = building.silhouette !== "slab" && y >= setbackY
-    ? building.setbackScale
-    : 1;
+  let massScale = 1;
+  if (building.landmark === "step-tower") {
+    const tier = Math.floor((y - building.bottomY) / totalHeight * STEP_TOWER_SCALES.length);
+    massScale = STEP_TOWER_SCALES[Math.min(STEP_TOWER_SCALES.length - 1, Math.max(0, tier))];
+  } else if (building.silhouette !== "slab" && y >= setbackY) {
+    massScale = building.setbackScale;
+  }
   const halfWidth = building.width * massScale * 0.5;
   const halfDepth = building.depth * massScale * 0.5;
   const cos = Math.cos(building.yaw);
@@ -918,33 +1483,34 @@ function buildWindowBuffers(plan) {
   const extended = [];
   const random = makeRng(plan.seed ^ 0xbb67ae85);
 
-  for (const building of plan.buildings) {
+  for (const building of plan.buildings.flatMap(getLandmarkSections)) {
     const specs = building.detail === "core" ? core : extended;
-    const rowStep = building.detail === "core" ? 5.2 : 8;
-    const columnStep = building.detail === "core" ? 4.2 : 7;
-    const litChance = building.detail === "core" ? 0.82 : 0.62;
-    const paneWidth = building.detail === "core" ? 2.2 : 3.2;
-    const paneHeight = building.detail === "core" ? 3.0 : 4.2;
+    const profile = LANDMARK_WINDOWS[building.landmark] ?? (building.detail === "core"
+      ? { row: 5.2, column: 4.2, width: 2.2, height: 3, lit: 0.75, cool: 0.18 }
+      : { row: 8, column: 7, width: 3.2, height: 4.2, lit: 0.59, cool: 0.21 });
+    const rowStep = profile.row;
     const rows = Math.max(2, Math.floor((building.roofY - building.bottomY) / rowStep));
 
     for (let row = 1; row < rows; row += 1) {
       const rowY = building.bottomY + row * rowStep;
-      const rowFacade = getInwardFacadeFrame(building, rowY, 0.14);
-      const columns = Math.max(2, Math.floor(rowFacade.faceWidth / columnStep));
+      const facade = getInwardFacadeFrame(building, rowY, 0.14);
+      const paneBottom = getInwardFacadeFrame(building, rowY - profile.height / 2, 0.14);
+      const paneTop = getInwardFacadeFrame(building, rowY + profile.height / 2, 0.14);
+      if (paneBottom.faceWidth !== paneTop.faceWidth) continue;
+      const columns = Math.max(2, Math.floor(facade.faceWidth / profile.column));
       for (let column = 0; column < columns; column += 1) {
-        if (random() > litChance) continue;
-        const y = rowY + (random() - 0.5) * 0.35;
-        const facade = getInwardFacadeFrame(building, y, 0.14);
+        const occupancy = building.landmark && row % 4 === 0 ? 0.96 : profile.lit;
+        if (random() > occupancy) continue;
         const across = ((column + 0.5) / columns - 0.5) * facade.faceWidth * 0.78;
-        const brightness = 0.58 + random() * 0.42;
-        const cool = random() < 0.16;
+        const brightness = 0.49 + random() * 0.43;
+        const cool = random() < profile.cool;
         specs.push({
           x: facade.x + facade.tangentX * across,
-          y,
+          y: rowY,
           z: facade.z + facade.tangentZ * across,
           yaw: Math.atan2(facade.normalX, facade.normalZ),
-          width: paneWidth,
-          height: paneHeight,
+          width: profile.width,
+          height: profile.height,
           depth: building.detail === "core" ? 0.22 : 0.3,
           color: rgbToHex(
             brightness * (cool ? 0.62 : 1),
@@ -1000,7 +1566,8 @@ function buildNeonSignSpecs(plan) {
     if (!building.neonAccent) continue;
     const totalHeight = building.roofY - building.bottomY;
     const y = building.bottomY + totalHeight * (0.66 + (index % 3) * 0.08);
-    const facade = getInwardFacadeFrame(building, y, 0.2);
+    const [section] = getLandmarkSections(building);
+    const facade = getInwardFacadeFrame(section, y, 0.2);
     const spec = {
       x: facade.x,
       y,
@@ -1017,25 +1584,21 @@ function buildNeonSignSpecs(plan) {
 }
 
 /**
- * Visual-only party extras: string lights, cables, and thin emissive rim strips.
- * No Rapier. Hanging lights may clip; solid props with colliders live in rooftop.js.
+ * Exterior festoons run between the four spawn corners. Posts and cables sit beyond the
+ * roof outline so the lit spans frame the drop and keep the stage approaches clear.
  *
  * @param {THREE.Group} root
+ * @param {typeof import("./rooftop.js").NIGHT_SHIFT_BLOCKOUT_LAYOUT} layout
  */
-export function createNightShiftPartyDressing(root) {
-  const bulbParts = [];
+export function createNightShiftPartyDressing(root, layout) {
+  const coreBulbs = [];
+  const extraBulbs = [];
   const cableParts = [];
   const stripParts = [];
   const identity = new THREE.Quaternion();
 
-  const addBulb = (x, y, z) => {
-    bulbParts.push(placeGeometry(
-      new THREE.SphereGeometry(0.26, 8, 6),
-      new THREE.Vector3(x, y, z),
-    ));
-  };
   const addCable = (start, end, radius = 0.045) => {
-    cableParts.push(createBeamGeometry(start, end, radius, 5));
+    cableParts.push(createBeamGeometry(start, end, radius, 4));
   };
   const addStrip = (width, height, depth, x, y, z) => {
     stripParts.push(placeGeometry(
@@ -1044,67 +1607,80 @@ export function createNightShiftPartyDressing(root) {
       identity,
     ));
   };
-  const lightAlong = (a, b, count) => {
-    addCable(a, b, 0.05);
-    for (let step = 0; step <= count; step += 1) {
-      const t = step / count;
-      addBulb(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+  const lightAlong = (a, b) => {
+    const divisions = 14;
+    let last = a;
+    for (let step = 1; step <= divisions; step += 1) {
+      const t = step / divisions;
+      const point = a.clone().lerp(b, t);
+      point.y -= 4 * 1.9 * t * (1 - t);
+      addCable(last, point, 0.045);
+      if (step < divisions) {
+        const bulb = point.clone().add(new THREE.Vector3(0, -0.21, 0));
+        (step % 2 === 0 ? coreBulbs : extraBulbs).push(bulb);
+        addCable(point, bulb, 0.042);
+      }
+      last = point;
     }
   };
 
-  const stages = [{ x: -23 }, { x: 23 }];
-  const half = 5.7;
-  const lightY = 4.5;
-  for (const stage of stages) {
-    const corners = [
-      new THREE.Vector3(stage.x - half, lightY, -half),
-      new THREE.Vector3(stage.x + half, lightY, -half),
-      new THREE.Vector3(stage.x + half, lightY, half),
-      new THREE.Vector3(stage.x - half, lightY, half),
-    ];
-    for (let side = 0; side < 4; side += 1) {
-      lightAlong(corners[side], corners[(side + 1) % 4], 6);
+  const roof = layout.mainRoofs[0];
+  const halfX = roof.width / 2;
+  const halfZ = roof.depth / 2;
+  const anchors = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => {
+    const top = new THREE.Vector3(sx * (halfX + 1.24), 5.45, sz * (halfZ + 1.24));
+    const foot = new THREE.Vector3(top.x, -1.55, top.z);
+    addCable(foot, top, 0.083);
+    const collar = top.clone();
+    collar.y -= 0.48;
+    // Cantilevers project along each outer span. Keep both legs outside the kill edge.
+    for (const [dx, dz] of [[-sx * 1.65, 0], [0, -sz * 1.65]]) {
+      const tip = new THREE.Vector3(top.x + dx, top.y - 0.16, top.z + dz);
+      addCable(top, tip, 0.095);
+      addCable(collar, tip, 0.07);
     }
+    addCable(new THREE.Vector3(sx * (halfX + 0.40), -2.52, sz * (halfZ + 0.40)), foot, 0.106);
+    coreBulbs.push(top.clone().add(new THREE.Vector3(0, -0.14, 0)));
+    return top;
+  });
+  for (const [index, anchor] of anchors.entries()) {
+    lightAlong(anchor, anchors[(index + 1) % anchors.length]);
+  }
+
+  for (const stage of layout.highRoofs) {
     const inward = Math.sign(stage.x) * -1;
-    addStrip(0.28, 0.045, 12.2, stage.x + inward * 6.1, 0.028, 0);
-    addStrip(6.4, 0.045, 0.28, stage.x + inward * 3.05, 0.028, 6.15);
-    addStrip(6.4, 0.045, 0.28, stage.x + inward * 3.05, 0.028, -6.15);
-
-    const drop = new THREE.Vector3(stage.x + inward * -2.4, 1.2, 7.15);
-    const floor = new THREE.Vector3(drop.x, 0.06, 7.15);
-    const gutter = new THREE.Vector3(stage.x + inward * 8.5, 0.06, 4.8);
-    addCable(drop, floor, 0.055);
-    addCable(floor, gutter, 0.055);
+    addStrip(0.16, 0.018, 11, stage.x + inward * 6.35, 0.015, stage.z);
+    addStrip(5.6, 0.018, 0.16, stage.x + inward * 3.55, 0.015, stage.z + 6.15);
+    addStrip(5.6, 0.018, 0.16, stage.x + inward * 3.55, 0.015, stage.z - 6.15);
   }
 
-  const spanA = new THREE.Vector3(-17.3, 6.9, 5.7);
-  const spanB = new THREE.Vector3(17.3, 6.9, 5.7);
-  addCable(spanA, spanB, 0.05);
-  for (let step = 0; step <= 12; step += 1) {
-    const t = step / 12;
-    addBulb(
-      spanA.x + (spanB.x - spanA.x) * t,
-      6.9 - Math.sin(t * Math.PI) * 0.7,
-      5.7,
-    );
-  }
-
-  const bulbGeometry = mergeOwnedGeometries(bulbParts);
+  const bulbGeometry = new THREE.SphereGeometry(0.158, 6, 4);
   const cableGeometry = mergeOwnedGeometries(cableParts);
   const stripGeometry = mergeOwnedGeometries(stripParts);
   const bulbMaterial = new THREE.MeshBasicMaterial({
-    color: 0xfff1c4,
     fog: true,
     toneMapped: false,
   });
   const cableMaterial = new THREE.MeshBasicMaterial({ color: 0x141414, fog: true });
   const stripMaterial = new THREE.MeshBasicMaterial({
-    color: 0xfff4d0,
+    color: 0xa28357,
     fog: true,
     toneMapped: false,
   });
-  const bulbs = new THREE.Mesh(bulbGeometry, bulbMaterial);
+  const points = [...coreBulbs, ...extraBulbs];
+  const bulbs = new THREE.InstancedMesh(bulbGeometry, bulbMaterial, points.length);
   bulbs.name = "night-shift-party-bulbs";
+  const bulbMatrix = new THREE.Matrix4();
+  const bulbColor = new THREE.Color();
+  const random = makeRng(0x4e534c54);
+  for (const [index, position] of points.entries()) {
+    const size = 0.83 + random() * 0.23;
+    bulbMatrix.makeScale(size, size * 1.14, size).setPosition(position);
+    bulbs.setMatrixAt(index, bulbMatrix);
+    bulbs.setColorAt(index, bulbColor.setHex(random() < 0.22 ? 0xffbc6d : 0xffdb9b));
+  }
+  bulbs.instanceMatrix.needsUpdate = true;
+  if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true;
   const cables = new THREE.Mesh(cableGeometry, cableMaterial);
   cables.name = "night-shift-party-cables";
   const strips = new THREE.Mesh(stripGeometry, stripMaterial);
@@ -1120,8 +1696,12 @@ export function createNightShiftPartyDressing(root) {
     bulbs,
     cables,
     strips,
+    applyQualityTier(knobs) {
+      bulbs.count = knobs.skyExtras === false ? coreBulbs.length : points.length;
+    },
     dispose() {
       root.remove(bulbs, cables, strips);
+      bulbs.dispose();
       bulbGeometry.dispose();
       cableGeometry.dispose();
       stripGeometry.dispose();
@@ -1224,6 +1804,26 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     { start: new THREE.Vector3(36.35, -0.2, -36), end: new THREE.Vector3(36.35, -0.2, 36), thickness: 0.36, color: NIGHT_SHIFT_NEON_COLORS.cyan },
     { start: new THREE.Vector3(-36.35, -0.2, -36), end: new THREE.Vector3(-36.35, -0.2, 36), thickness: 0.36, color: NIGHT_SHIFT_NEON_COLORS.cyan },
   );
+  const rimBraceStart = beams.length;
+  for (const side of [-1, 1]) {
+    for (const along of [-27, -16, -9, 9, 16, 27]) {
+      beams.push(
+        {
+          start: new THREE.Vector3(along, -0.51, side * (TOWER_HALF_SIZE + 0.52)),
+          end: new THREE.Vector3(along, -1.83, side * (TOWER_HALF_SIZE + 0.32)),
+          thickness: 0.23,
+          color: 0x455966,
+        },
+        {
+          start: new THREE.Vector3(side * (TOWER_HALF_SIZE + 0.52), -0.51, along),
+          end: new THREE.Vector3(side * (TOWER_HALF_SIZE + 0.32), -1.83, along),
+          thickness: 0.23,
+          color: 0x455966,
+        },
+      );
+    }
+  }
+  const rimBraceCount = beams.length - rimBraceStart;
   const braces = new THREE.InstancedMesh(unitBox, materials.brace, beams.length);
   braces.name = "night-shift-tower-structure";
   writeBeamInstances(braces, beams);
@@ -1231,8 +1831,9 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   const coreSpecs = [];
   const extendedSpecs = [];
   for (const building of plan.buildings) {
-    (building.detail === "core" ? coreSpecs : extendedSpecs)
-      .push(...compileBuildingMasses(building));
+    const specs = building.detail === "core" ? coreSpecs : extendedSpecs;
+    specs.push(...compileBuildingMasses(building));
+    if (building.landmark) specs.push(...compileLandmarkTrim(building));
   }
 
   const coreSkyline = new THREE.InstancedMesh(unitBox, materials.skylineCore, coreSpecs.length);
@@ -1243,7 +1844,26 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   writeColoredBoxInstances(extendedSkyline, extendedSpecs);
 
   const windowBuffers = buildWindowBuffers(plan);
+  // A shared pane texture keeps framing and interior depth visible across both tiers.
+  const paneSize = 64;
+  const pixels = new Uint8Array(paneSize * paneSize * 4);
+  for (let y = 0; y < paneSize; y++) {
+    for (let x = 0; x < paneSize; x++) {
+      const frame = x < 4 || x >= 60 || y < 4 || y >= 60 ||
+        (x >= 30 && x < 33) || (y >= 47 && y < 50);
+      const curtain = x > 44 ? 0.55 + 0.12 * Math.cos(x * 0.9) : 1;
+      const shade = frame ? 27 : (126 + y * 1.75) * curtain;
+      const offset = (y * paneSize + x) * 4;
+      pixels.set([shade, shade, Math.min(255, shade * 1.05), 255], offset);
+    }
+  }
+  const windowMap = new THREE.DataTexture(pixels, paneSize, paneSize);
+  windowMap.generateMipmaps = true;
+  windowMap.minFilter = THREE.LinearMipmapLinearFilter;
+  windowMap.magFilter = THREE.LinearFilter;
+  windowMap.needsUpdate = true;
   const windowMaterial = new THREE.MeshBasicMaterial({
+    map: windowMap,
     color: 0xffffff,
     fog: true,
     toneMapped: false,
@@ -1277,6 +1897,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   root.add(coreWindows, extendedWindows, coreNeon, extendedNeon);
   const telecomMast = createNightShiftTelecomMast(root, plan, materials, options);
   const roofDressing = createNightShiftRoofDressing(root, plan, materials);
+  const streets = createNightShiftStreetGrid(root);
 
   function applyQualityTier(knobs) {
     const fullCity = knobs.skyExtras !== false;
@@ -1299,10 +1920,11 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     lowNeonSignCount: neonSignSpecs.core.length,
     fullNeonSignCount: neonSignSpecs.core.length + neonSignSpecs.extended.length,
     structuralBeamCount: beams.length,
+    rimBraceCount,
     deckBraceCount,
     facadeBandCount,
-    lowDrawCalls: 5 + telecomMast.diagnostics.lowDrawCalls,
-    fullDrawCalls: 8 + telecomMast.diagnostics.fullDrawCalls + roofDressing.diagnostics.fullDrawCalls,
+    lowDrawCalls: 7 + telecomMast.diagnostics.lowDrawCalls,
+    fullDrawCalls: 9 + telecomMast.diagnostics.fullDrawCalls + roofDressing.diagnostics.fullDrawCalls,
     telecomMast: telecomMast.diagnostics,
     roofDressing: roofDressing.diagnostics,
   });
@@ -1312,6 +1934,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     extendedSkyline,
     extendedWindows,
     extendedNeon,
+    streets: streets.mesh,
     telecomMast,
     roofDressing,
     diagnostics,
@@ -1322,6 +1945,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     dispose() {
       telecomMast.dispose();
       roofDressing.dispose();
+      streets.dispose();
       root.remove(
         tower,
         braces,
@@ -1333,6 +1957,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
         extendedNeon,
       );
       unitBox.dispose();
+      windowMap.dispose();
       windowMaterial.dispose();
       neonMaterial.dispose();
       delete root.userData.nightShiftCity;
@@ -1340,49 +1965,280 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   };
 }
 
+const STAR_GRID_WIDTH = 144;
+const STAR_GRID_HEIGHT = 72;
+const MOON_MAP_SIZE = 256;
+const LUNAR_MARIA = [
+  [-0.36, 0.34, 0.39, 0.21, 0.28],
+  [-0.12, 0.19, 0.23, 0.31, 0.25],
+  [0.32, 0.37, 0.23, 0.23, 0.35],
+  [0.49, 0.04, 0.23, 0.17, 0.27],
+  [0.20, -0.32, 0.31, 0.17, 0.26],
+  [-0.47, -0.32, 0.21, 0.29, 0.22],
+];
+
+function createNightShiftStarMap() {
+  const random = makeRng(0x4e53534b);
+  const cells = new Uint8Array(STAR_GRID_WIDTH * STAR_GRID_HEIGHT * 4);
+  for (let i = 0; i < cells.length; i += 4) {
+    if (random() > 0.20) continue;
+    cells[i] = 62 + Math.floor(random() * 132);
+    cells[i + 1] = 62 + Math.floor(random() * 132);
+    cells[i + 2] = 38 + Math.floor(random() ** 1.75 * 218);
+    cells[i + 3] = Math.floor(random() * 256);
+  }
+  const texture = new THREE.DataTexture(cells, STAR_GRID_WIDTH, STAR_GRID_HEIGHT);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function createNightShiftMoonMap() {
+  const random = makeRng(0x4e534d4f);
+  const craters = Array.from({ length: 36 }, () => {
+    const angle = random() * Math.PI * 2;
+    const distance = Math.sqrt(random()) * 0.94;
+    return {
+      x: Math.cos(angle) * distance,
+      y: Math.sin(angle) * distance,
+      radius: 0.022 + random() ** 2 * 0.077,
+    };
+  });
+  // A bright southern impact basin stays readable when the moon is small on screen.
+  craters.push({ x: -0.18, y: -0.62, radius: 0.115 });
+
+  const surface = new Uint8Array(MOON_MAP_SIZE ** 2);
+  for (let py = 0; py < MOON_MAP_SIZE; py++) {
+    const y = (py + 0.5) / MOON_MAP_SIZE * 2 - 1;
+    for (let px = 0; px < MOON_MAP_SIZE; px++) {
+      const x = (px + 0.5) / MOON_MAP_SIZE * 2 - 1;
+      // Broad mare shapes first, with uneven edges and fine mineral grain.
+      const ridge = Math.sin(x * 18 + y * 6) * Math.sin(y * 21 - x * 5);
+      let shade = 0.82 + ridge * 0.044 + (random() - 0.5) * 0.09;
+      for (const [mx, my, width, height, depth] of LUNAR_MARIA) {
+        const dx = (x - mx) / width;
+        const dy = (y - my) / height;
+        const basin = dx * dx + dy * dy + ridge * 0.24;
+        shade -= depth * (1 - THREE.MathUtils.smoothstep(basin, 0.18, 1.45));
+      }
+      for (const crater of craters) {
+        const dx = (x - crater.x) / crater.radius;
+        const dy = (y - crater.y) / crater.radius;
+        const radius2 = dx * dx + dy * dy;
+        if (radius2 > 1.75) continue;
+        const rim = 1 - THREE.MathUtils.smoothstep(Math.abs(radius2 - 0.87), 0.04, 0.70);
+        const bowl = 1 - THREE.MathUtils.smoothstep(radius2, 0.20, 0.77);
+        shade += rim * (0.10 + (dx - dy) * 0.08) - bowl * 0.13;
+      }
+      surface[py * MOON_MAP_SIZE + px] = Math.round(THREE.MathUtils.clamp(shade, 0, 1) * 255);
+    }
+  }
+  const texture = new THREE.DataTexture(surface, MOON_MAP_SIZE, MOON_MAP_SIZE, THREE.RedFormat);
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const NIGHT_SHIFT_SKY_VERTEX = /* glsl */ `
+  varying vec3 vSkyRay;
+  void main() {
+    vSkyRay = position;
+    vec3 cameraRay = mat3(viewMatrix) * position;
+    gl_Position = projectionMatrix * vec4(cameraRay, 1.0);
+    gl_Position.z = gl_Position.w;
+  }
+`;
+
+const NIGHT_SHIFT_SKY_FRAGMENT = /* glsl */ `
+  uniform sampler2D uStars;
+  uniform sampler2D uMoonMap;
+  uniform vec2 uStarGrid;
+  uniform vec3 uZenith;
+  uniform vec3 uHorizon;
+  uniform vec3 uCityGlow;
+  uniform vec3 uMoonPosition;
+  uniform vec3 uMoonRight;
+  uniform vec3 uMoonUp;
+  uniform vec3 uMoonTint;
+  uniform float uMoonRadius;
+  uniform float uStarThreshold;
+  uniform float uTime;
+  uniform float uCloudStrength;
+  varying vec3 vSkyRay;
+
+  float skyHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+  }
+
+  float skyNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(skyHash(i), skyHash(i + vec2(1.0, 0.0)), u.x),
+      mix(skyHash(i + vec2(0.0, 1.0)), skyHash(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
+
+  float skyClouds(vec2 p) {
+    float value = 0.0;
+    float amp = 0.54;
+    for (int i = 0; i < 3; i++) {
+      value += amp * skyNoise(p);
+      p = p * 2.07 + vec2(13.4, -7.8);
+      amp *= 0.48;
+    }
+    return value;
+  }
+
+  void main() {
+    const float PI = 3.141592653589793;
+    vec3 ray = normalize(vSkyRay);
+    // The distant street mesh fades to uHorizon below the skyline.
+    vec3 color = mix(uHorizon, uZenith, smoothstep(0.02, 0.52, ray.y));
+
+    // Soft nocturnal urban horizon glow just above the skyline to separate dark tower silhouettes.
+    float azimuth = atan(ray.z, ray.x);
+    float horizonBand = exp(-max(0.0, ray.y) * 9.5) * smoothstep(-0.08, 0.02, ray.y);
+    float cityWave = 0.72 + 0.28 * sin(azimuth * 2.0 + 0.9) * cos(azimuth * 3.0 - 0.5);
+    color += uCityGlow * horizonBand * cityWave;
+
+    // Moon direction for atmospheric scatter & rim-lit cloud wisps.
+    vec3 toMoon = uMoonPosition - cameraPosition;
+    vec3 moonDir = normalize(toMoon);
+    float moonAlign = max(0.0, dot(ray, moonDir));
+
+    // Layered drifting night clouds (dark silhouette base + silver-blue moonlit rim).
+    float cloudMask = 0.0;
+    if (uCloudStrength > 0.01 && ray.y > 0.025) {
+      vec2 baseUV = ray.xz / (ray.y + 0.20);
+      vec2 cloudUV = vec2(baseUV.x * 0.72, baseUV.y * 1.38) + vec2(uTime * 0.007, uTime * 0.0025);
+      float rawCloud = skyClouds(cloudUV);
+      float wisp = smoothstep(0.44, 0.76, rawCloud);
+      float horizonFade = smoothstep(0.025, 0.22, ray.y) * (1.0 - smoothstep(0.68, 0.95, ray.y));
+      cloudMask = wisp * horizonFade * uCloudStrength;
+      vec3 cloudDark = uZenith * 0.45;
+      float moonRim = pow(moonAlign, 3.5);
+      vec3 cloudLit = mix(vec3(0.055, 0.095, 0.19), uMoonTint * 0.34, moonRim);
+      vec3 cloudColor = mix(cloudDark, cloudLit, smoothstep(0.44, 0.80, rawCloud) * (0.22 + 0.78 * moonRim));
+      color = mix(color, cloudColor, cloudMask * 0.72);
+    }
+
+    vec2 uv = vec2(azimuth / (2.0 * PI), asin(clamp(ray.y, -1.0, 1.0)) / PI) + 0.5;
+    vec2 grid = uv * uStarGrid;
+    vec2 cellUV = (floor(grid) + 0.5) / uStarGrid;
+    vec4 star = texture2D(uStars, vec2(fract(cellUV.x), cellUV.y));
+    vec2 offset = (fract(grid) - star.rg) * vec2(max(0.15, length(ray.xz)), 1.0);
+    float pixel = length(fwidth(ray)) * uStarGrid.y / PI;
+    float size = mix(0.020, 0.056, star.b);
+    float point = 1.0 - smoothstep(size * 0.28, size + pixel * 0.42, length(offset));
+    float visible = step(uStarThreshold, star.b) * smoothstep(0.06, 0.29, ray.y) * (1.0 - cloudMask * 0.78);
+    vec3 starlight = mix(vec3(0.62, 0.76, 1.0), vec3(1.0, 0.82, 0.65), star.a);
+    color += starlight * point * visible * star.b * 0.67;
+
+    // Intersect the actual world-space moon so its size and skyline gap track the camera.
+    float along = dot(toMoon, ray);
+    vec3 closest = (along * ray - toMoon) / uMoonRadius;
+    float radial = length(closest);
+    if (along > 0.0 && radial < 3.4) {
+      float outerFade = 1.0 - smoothstep(2.1, 3.4, radial);
+      float wideGlow = exp(-max(0.0, radial - 0.95) * 1.55) * outerFade * 0.068;
+      float aureole = (1.0 - smoothstep(0.96, 1.55, radial)) * 0.095;
+      color += uMoonTint * (wideGlow + aureole) * (1.0 - cloudMask * 0.35);
+      if (radial < 1.008) {
+        vec3 normal = closest - ray * sqrt(max(0.0, 1.0 - radial * radial));
+        vec2 face = vec2(dot(normal, uMoonRight), dot(normal, uMoonUp));
+        float surface = texture2D(uMoonMap, face * 0.5 + 0.5).r;
+        float key = max(0.0, dot(normal, normalize(vec3(-0.48, 0.58, 0.65))));
+        vec3 moon = uMoonTint * (0.20 + 0.80 * key) * (0.22 + 0.78 * surface);
+        color = mix(color, moon, 1.0 - smoothstep(0.992, 1.008, radial));
+      }
+    }
+
+    gl_FragColor = vec4(color, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
 /**
- * Adds no-post-process atmosphere: distance fog, a moon landmark, and a restrained warm glow
- * below the tower. The glow is tier-gated; moon and fog preserve the level identity on Low.
- *
+ * Renders the moon, sky gradient, drifting nocturnal clouds, urban horizon glow, and stars
+ * together behind the arena in one draw.
  * @param {THREE.Scene} scene
  * @param {THREE.Group} root
+ * @param {{ reducedMotion?: boolean }} [options]
  */
-export function createNightShiftAtmosphere(scene, root) {
+export function createNightShiftAtmosphere(scene, root, options = {}) {
   const previousFog = scene.fog;
   scene.fog = new THREE.FogExp2(0x0a1833, 0.00115);
 
-  const moonGeometry = new THREE.SphereGeometry(NIGHT_SHIFT_MOON.radius, 24, 12);
-  const moonMaterial = new THREE.MeshBasicMaterial({ color: 0xd8c48a, fog: false, toneMapped: true });
-  const moon = new THREE.Mesh(moonGeometry, moonMaterial);
-  moon.name = "night-shift-moon";
-  moon.position.set(NIGHT_SHIFT_MOON.x, NIGHT_SHIFT_MOON.y, NIGHT_SHIFT_MOON.z);
-
-  const glowGeometry = new THREE.CircleGeometry(430, 48);
-  const glowMaterial = new THREE.MeshBasicMaterial({
-    color: 0x7a2849,
-    transparent: true,
-    opacity: 0.3,
+  const reducedMotion = options.reducedMotion ?? (
+    typeof window !== "undefined"
+      && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true
+  );
+  const stars = createNightShiftStarMap();
+  const moonMap = createNightShiftMoonMap();
+  const { x, y, z, radius } = NIGHT_SHIFT_MOON;
+  const moonPosition = new THREE.Vector3(x, y, z);
+  const moonFacing = moonPosition.clone().negate().normalize();
+  const moonRight = new THREE.Vector3(0, 1, 0).cross(moonFacing).normalize();
+  const moonTint = new THREE.Color(0xd5cbb0);
+  const highZenith = new THREE.Color(0x030816);
+  const lowZenith = new THREE.Color(0x01030b);
+  const highCityGlow = new THREE.Color(0x161f3d);
+  const lowCityGlow = new THREE.Color(0x0c1329);
+  const fullMoonGain = 1.32;
+  const skyGeometry = new THREE.SphereGeometry(1, 24, 12);
+  const skyMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+      uStars: { value: stars },
+      uMoonMap: { value: moonMap },
+      uStarGrid: { value: new THREE.Vector2(STAR_GRID_WIDTH, STAR_GRID_HEIGHT) },
+      uZenith: { value: highZenith.clone() },
+      uHorizon: { value: new THREE.Color(NIGHT_SHIFT_HORIZON_COLOR) },
+      uCityGlow: { value: highCityGlow.clone() },
+      uMoonPosition: { value: moonPosition },
+      uMoonRight: { value: moonRight },
+      uMoonUp: { value: moonFacing.cross(moonRight) },
+      uMoonTint: { value: moonTint.clone().multiplyScalar(fullMoonGain) },
+      uMoonRadius: { value: radius },
+      uStarThreshold: { value: 0.16 },
+      uTime: { value: 0 },
+      uCloudStrength: { value: 1 },
+    },
+    vertexShader: NIGHT_SHIFT_SKY_VERTEX,
+    fragmentShader: NIGHT_SHIFT_SKY_FRAGMENT,
+    side: THREE.BackSide,
     depthWrite: false,
-    fog: true,
-    side: THREE.DoubleSide,
+    toneMapped: false,
   });
-  const cityGlow = new THREE.Mesh(glowGeometry, glowMaterial);
-  cityGlow.name = "night-shift-city-glow";
-  cityGlow.position.y = -101;
-  cityGlow.rotation.x = -Math.PI / 2;
-  root.add(moon, cityGlow);
+  const sky = new THREE.Mesh(skyGeometry, skyMaterial);
+  sky.name = "night-shift-sky";
+  sky.frustumCulled = false;
+  // Opaque arena geometry can occlude the shader before it runs on covered pixels.
+  sky.renderOrder = 100;
+  root.add(sky);
 
   return {
     applyQualityTier(knobs) {
-      cityGlow.visible = knobs.skyExtras !== false;
+      const low = knobs.skyExtras === false;
+      skyMaterial.uniforms.uStarThreshold.value = low ? 0.35 : 0.16;
+      skyMaterial.uniforms.uMoonTint.value.copy(moonTint).multiplyScalar(low ? 0.90 : fullMoonGain);
+      skyMaterial.uniforms.uZenith.value.copy(low ? lowZenith : highZenith);
+      skyMaterial.uniforms.uCityGlow.value.copy(low ? lowCityGlow : highCityGlow);
+      skyMaterial.uniforms.uCloudStrength.value = low ? 0.32 : 1;
+    },
+    update(timeMs) {
+      if (reducedMotion) return;
+      skyMaterial.uniforms.uTime.value = (timeMs * 0.001) % 3600;
     },
     dispose() {
       scene.fog = previousFog;
-      root.remove(moon, cityGlow);
-      moonGeometry.dispose();
-      glowGeometry.dispose();
-      moonMaterial.dispose();
-      glowMaterial.dispose();
+      root.remove(sky);
+      skyGeometry.dispose();
+      skyMaterial.dispose();
+      stars.dispose();
+      moonMap.dispose();
     },
   };
 }

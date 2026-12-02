@@ -80,14 +80,12 @@ export const ARENA_CATALOG = Object.freeze([
     id: "rooftop",
     displayName: "Night Shift",
     menuTheme: "classic",
-    // * NIGHT-SHIFT-BLOCKOUT-1: the layout is selectable only through dev level loading.
-    // * Quickplay, progression, final menu art, music, and ambience belong to NIGHT-SHIFT-ART-1.
     quickplay: false,
-    music: Object.freeze([]),
-    ambience: Object.freeze({ bed: "" }),
+    music: Object.freeze(["music.opus", "song2.opus"]),
+    ambience: Object.freeze({ bed: "classic_crowd_bed" }),
     unlock: Object.freeze({
       free: true,
-      hint: "Blockout",
+      hint: "Always available",
     }),
   }),
   Object.freeze({

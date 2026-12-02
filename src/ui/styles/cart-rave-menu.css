@@ -3751,18 +3751,12 @@ html, body {
     color: var(--color-sticker-white);
     border-color: var(--border-white-20);
   }
-  /* ONBOARD-SLIDES-1 — pager chrome is persistent, so this is reachable on the
-     slide `npm run states` opens. :not(:disabled) so AISLE 1's dead prev arrow
-     does not light up under the cursor. */
-  .cr-arena-page:hover {
-    color: var(--color-sticker-white);
-    border-color: var(--border-white-15);
-  }
+  .cr-arena-page:hover,
   .cr-context .cr-diff-btn:hover {
-    transform: none;
-    box-shadow: none;
     color: var(--color-sticker-white);
+    border-color: var(--color-text-secondary);
   }
+  .cr-context .cr-diff-btn:hover { transform: none; box-shadow: none; }
   .cr-seg-chip:hover { color: var(--color-sticker-white); }
   .cr-join-go:hover {
     filter: brightness(1.12);
@@ -3916,8 +3910,14 @@ html, body {
 .cr-context .cr-level-row[hidden] { display: none; }
 .cr-arena-page {
   width: 34px; height: 34px; flex-shrink: 0;
-  border-radius: 8px; border: 1px solid var(--border-white-20); background: transparent;
-  color: #b5afc0; display: grid; place-items: center; font-size: 15px; cursor: pointer;
+  border-radius: 8px; border: 1px solid var(--color-faint); background: var(--color-ink);
+  color: var(--color-sticker-white); display: grid; place-items: center;
+  font-size: 20px; line-height: 1; cursor: pointer;
+}
+.cr-arena-page:focus-visible,
+.cr-context .cr-diff-btn:focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 2px;
 }
 /* .cr-arena-page:hover → (hover: hover) block */
 .cr-arena-display { flex: 1; text-align: center; min-width: 0; }
@@ -3933,23 +3933,23 @@ html, body {
 .cr-context .cr-diff-row {
   display: flex; gap: 8px; margin-top: 16px;
 }
-/* box-shadow:none in all three states — the base `.cr-diff-btn` chip is sticker
-   material (white ring on hover, yellow 2px ring + 3px extrude when active) and
-   the mock's chips are a flat hairline / solid yellow with neither. */
+/* Keep the context chips flat across interaction states. */
 .cr-context .cr-diff-btn {
   flex: 1; text-align: center; padding: 9px; cursor: pointer;
-  border-radius: 6px; border: 1px solid var(--border-white-14); background: transparent;
-  font-family: var(--ui); font-weight: 700; font-size: 12px; letter-spacing: 0.1em;
-  color: var(--color-muted);
+  border-radius: 6px; border: 1px solid var(--color-faint); background: var(--color-ink);
+  font-family: var(--ui); font-weight: 700;
+  color: var(--color-text-secondary);
   box-shadow: none;
 }
-.cr-context .cr-diff-btn .cr-diff-btn-label { color: inherit; }
+.cr-context .cr-diff-btn .cr-diff-btn-label {
+  color: inherit;
+  font-size: max(12px, 0.75rem);
+}
 /* .cr-context .cr-diff-btn:hover → (hover: hover) block */
 .cr-context .cr-diff-btn.active {
   background: rgba(255, 229, 61, 0.9); border-color: transparent; color: var(--color-ink);
   box-shadow: none;
 }
-.cr-context .cr-diff-btn.active .cr-diff-btn-label { color: var(--color-ink); }
 
 /* ── Bottom hint bar — device-aware ── */
 .cr-hintbar {
@@ -3962,7 +3962,7 @@ html, body {
   background: rgb(9, 7, 13);
   border-top: 1px solid rgba(255, 255, 255, 0.07);
   font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em;
-  color: var(--color-muted);
+  color: var(--color-text-secondary);
   z-index: 23;
 }
 .cr-hint-device {
@@ -3973,7 +3973,7 @@ html, body {
 .cr-hint-keys { display: flex; align-items: center; gap: 1.75rem; flex-wrap: wrap; }
 .cr-hint-keys .cr-hint-item { white-space: nowrap; }
 .cr-hint-keys .cr-key {
-  display: inline-block; border: 1px solid var(--border-white-20); border-radius: 4px;
+  display: inline-block; border: 1px solid var(--color-faint); border-radius: 4px;
   padding: 2px 8px; color: var(--color-sticker-white); margin: 0 2px;
 }
 .cr-hint-meta { margin-left: auto; color: var(--color-faint); white-space: nowrap; }

@@ -17,16 +17,16 @@ beforeEach(() => {
 });
 
 describe("FRIENDS-LEVEL-1 host level latch", () => {
-  it("adoptFriendsHostLevelFromStore overwrites a hello-stamped latch with the host store pick", () => {
+  it.each(["backrooms", "rooftop"])("uses the host's saved %s pick over the hello-stamped latch", (arenaId) => {
     hooks.setHostStateForTest({ isHost: true });
     // * Simulate MSG.hello adopting the room's default level before host logic runs.
     hooks.setAuthoritativeRoomLevelForTest("classicRecord");
     expect(hooks.getAuthoritativeRoomLevelForTest()).toBe("classicRecord");
 
-    settingsStore.getState().setSelectedLevelId("backrooms");
+    settingsStore.getState().setSelectedLevelId(arenaId);
     const ran = adoptFriendsHostLevelFromStore();
     expect(ran).toBe(true);
-    expect(hooks.getAuthoritativeRoomLevelForTest()).toBe("backrooms");
+    expect(hooks.getAuthoritativeRoomLevelForTest()).toBe(arenaId);
   });
 
   it("adoptFriendsHostLevelFromStore no-ops for non-host", () => {

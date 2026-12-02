@@ -34,6 +34,7 @@ import { ROUND_DURATION_MS } from "../shared/roundConstants.js";
 import { trackGlitchEvent } from "./analytics/analytics.js";
 import { announce } from "./announcer/announcerManager.js";
 import { gameStore } from "./stores/gameStore.js";
+import { ARENA_BY_ID } from "./levels/arenaCatalog.js";
 import { emblemForSlot, slotGlyphForIndex } from "./npcNames.js";
 import { isWorldBootstrapped } from "./bootstrap.js";
 import {
@@ -494,20 +495,12 @@ export function pickSelfDeathVerb() {
 
 
 
-// * Player-facing arena names (must match the menu level cards in index.html).
-const ARENA_SPLASH_NAMES = {
-  classicRecord: "CART RAVE",
-  backrooms: "THE STOREROOMS",
-  zanzibar: "SUNDIAL STATION",
-  testArena: "TEST ARENA",
-};
-
 /** Shows/hides the countdown arena name card (CSS opacity handles the fade). */
 function setArenaSplashVisible(visible) {
   if (!elements.arenaSplash) return;
   if (visible) {
     const levelId = _options.getLevelId?.();
-    elements.arenaSplash.textContent = ARENA_SPLASH_NAMES[levelId] ?? "";
+    elements.arenaSplash.textContent = ARENA_BY_ID[levelId]?.displayName?.toUpperCase() ?? "";
   }
   elements.arenaSplash.classList.toggle("hud-arena-splash-visible", visible);
 }

@@ -76,12 +76,14 @@ describe("MENU-LOCK-HINT-1 — browse cursor", () => {
     expect(body).not.toMatch(/KOs on/i);
   });
 
-  it("SOLO is gated before the cartrave:menu dispatch", () => {
-    // * The gate must sit ahead of the dispatch so the mouse path and the keyboard path
-    // * (activateMenuSelection only .click()s this button) both hit it. And it must exist at
-    // * all: clampLevelIdToUnlocks falls back to FREE_LEVEL rather than refusing, and play
-    // * entry resolves from storage, so without this SOLO silently starts the wrong arena.
-    const gate = menu.indexOf("dataset.action === 'solo' && !isLevelUnlocked(pagerLevelId())");
+  it("shows the arena picker for Solo and Friends hosts", () => {
+    expect(menu).toMatch(/^\s*solo:.*arena: true/m);
+    expect(menu).toMatch(/^\s*friends:.*arena: true/m);
+    expect(menu).toMatch(/^\s*quickplay:.*arena: false/m);
+  });
+
+  it("blocks Solo and Friends creation on a locked arena before the menu dispatch", () => {
+    const gate = menu.indexOf("(action === 'solo' || action === 'friends') && !isLevelUnlocked(pagerLevelId())");
     const dispatch = menu.indexOf("new CustomEvent('cartrave:menu'");
     expect(gate).toBeGreaterThan(-1);
     expect(dispatch).toBeGreaterThan(-1);

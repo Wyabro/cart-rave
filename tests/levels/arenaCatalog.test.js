@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { QUICKPLAY_ARENA_IDS } from "../../shared/arenaPool.js";
-import { ARENA_CATALOG } from "../../src/levels/arenaCatalog.js";
+import { MULTIPLAYER_LEVEL_IDS, QUICKPLAY_ARENA_IDS } from "../../shared/arenaPool.js";
+import { ARENA_BY_ID, ARENA_CATALOG } from "../../src/levels/arenaCatalog.js";
 import { LEVEL_IMPORTERS, resolveLevelId } from "../../src/levels/index.js";
 import { FREE_LEVEL, LEVEL_UNLOCKS } from "../../src/unlockConfig.js";
 import { normalizeState } from "../../src/stores/unlockStore.js";
@@ -26,14 +26,21 @@ describe("ARENA_CATALOG", () => {
     expect(catalogQuickplayIds).toEqual(QUICKPLAY_ARENA_IDS);
   });
 
-  it("gives every quickplay arena complete authoring metadata and a menu card", () => {
-    for (const arena of ARENA_CATALOG.filter((entry) => entry.quickplay)) {
+  it("lists exactly the player-facing arenas in the menu", () => {
+    expect(MENU_LEVEL_IDS).toEqual(new Set(MULTIPLAYER_LEVEL_IDS));
+  });
+
+  it("gives every player-facing arena complete authoring metadata and audio assets", () => {
+    for (const id of MULTIPLAYER_LEVEL_IDS) {
+      const arena = ARENA_BY_ID[id];
       expect(arena.music.length, `${arena.id} has no music`).toBeGreaterThan(0);
       expect(arena.ambience.bed, `${arena.id} has no ambience bed`).toBeTruthy();
       expect(LEVEL_UNLOCKS[arena.id], `${arena.id} has no unlock policy`).toBeTruthy();
-      expect(MENU_LEVEL_IDS.has(arena.id), `${arena.id} has no data-level card`).toBe(true);
       expect(LEVEL_MUSIC[arena.id]).toBe(arena.music);
       expect(ARENA_AMBIENCE[arena.id]).toBe(arena.ambience);
+      for (const asset of [...arena.music, `ambience/${arena.ambience.bed}.opus`]) {
+        expect(existsSync(path.join(ROOT_DIR, "public/sounds", asset)), asset).toBe(true);
+      }
     }
   });
 

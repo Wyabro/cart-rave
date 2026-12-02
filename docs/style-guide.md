@@ -56,10 +56,9 @@ into player copy.
 | Announcer persona | **The Store PA** | `src/announcer/` | One voice: store PA, not sports caster |
 | Points | **pt / pts** in compact UI; "points" in sentences | `score` | "1 pt", "2 pts", "0 pts" |
 
-**Arena display names** (menu cards, splash, loaders — must match `hud.js` `ARENA_SPLASH_NAMES`):
-**CART RAVE** (`classicRecord`) · **THE STOREROOMS** (`backrooms`) · **SUNDIAL STATION** (`zanzibar`).
-In docs, prose-case them (Cart Rave, The Storerooms, Sundial Station); say `zanzibar` only when
-referring to the level id. "Zanzibar" as a display name is retired.
+**Arena display names** match the catalog across menu cards, round splashes, and loaders.
+**CART RAVE** (`classicRecord`), **THE STOREROOMS** (`backrooms`), **SUNDIAL STATION** (`zanzibar`),
+and **NIGHT SHIFT** (`rooftop`). Use title case in prose and reserve the IDs for code references.
 
 ## 3. Capitalization
 

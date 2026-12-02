@@ -2,15 +2,15 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-01T04:20:51.325Z",
-    "commit": "c5419f61"
+    "at": "2026-12-02T07:46:53.791Z",
+    "commit": "19699f84"
   },
-  "source_digest": "edd45bae",
+  "source_digest": "ccf72a1b",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
     "production_url": "https://www.cartclash.lol/",
-    "mission": "Playtesting and stabilization — External playtest is gated on BACKLOG Block 1. NIGHT-SHIFT-CITY-2 closed PASS 09-18 (`47ad5d80`). Wyatt pulled NIGHT-SHIFT-PICKER-1 then NIGHT-SHIFT-QP-1 to Block 1 (not active until ack in the next window). Residual NIGHT-SHIFT-DETAIL-1. SNAP-FINITE-PT-1 and NET-LAG-1 wait. CG-COVERS-1 closed 09-14 (Wyatt). CAM-COMFORT-1 closed 09-14 (Wyatt, no lever). SITE-TRUST-1 closed 09-14 — prod `c58c96ff` Worker `aed9d44e-7139-4af7-92ee-1625307d7147`. SITE-TRUST-PT-1 Wyatt PASS on prod. SOFTGL-DISMISS-1 closed 09-01 — PLAY ANYWAY is one-shot per tab. SOFTGL-DISMISS-PT-1 PASS (local `?forcegpu=sw`; Wyatt authorized). RESTART-ROUND-1 closed 09-01 — RESTART-ROUND-PT-1 PASS (local Playwright; Wyatt authorized). PAUSE-SLIDER-DELAY-1 closed 09-01 — PAUSE-SLIDER-DELAY-PT-1 PASS (local Playwright; Wyatt authorized). MENU-SHORTWIN-1 closed 09-02 — short-desktop hero spacing. MENU-SHORTWIN-PT-1 PASS (local Playwright 1077×606). CG-ZIP-1 closed 09-02 — `tmp/cart-clash-crazygames.zip` 23.96 MB / 182 files. CG-ZIP-PT-1 PASS (local Playwright unzip + `lvh.me`). ONBOARD-COPY-1 closed 09-14 — prod `39010c93` Worker `0c962927-fae5-49ba-877e-19b814190ec8`. ONBOARD-COPY-PT-1 Wyatt PASS. MENU-MUSIC-FIRST-PT-1 Wyatt PASS 09-01 on prod `d16fd523`. NET-LAG-1-PT-1 PASS 09-14 (trail gone). NET-LAG-PT-2 FAIL 09-24. NET-LAG-1 shipped 09-28: `22608488`, Worker `02874c29`. Ordered input, boost-end timer ownership, and presentation-only remote hops. Smoothing/replay budgets unchanged. Full QA: 2,500/2,500 tests, all seven stages green. Full battery: 8/8, 118/118 checks (`battery-2026-09-28T06-04-20-766Z.json`, identical source before commit). Production Friends: 14/14. Live `index-dLCpaKQI.js`: 28 refs, zero missing; netcode/gameplay bytes match the build. Jev: no priorities. Rollback target: Worker `314dff9d`. Human NET-LAG-PT-2 remains open; prior build felt better, but captures 407/408 retained two hard corrections. Do not retouch Classic / Sundial / Storerooms floors. Do not reopen CART-POP-1. Stay in this phase until Wyatt advances the marker. GLITCH-TECH-1 shipped 09-18 — prod `4ab166a8` Worker `57c54d38-5a8c-4660-aa1f-4e4c2b1eb934`. VERIFY_OK `index-B5xOzF-P.js`, 28 refs, 0×404, `/installs/` + `/validate` live. Owed: GLITCH-TECH-PT-1.",
+    "mission": "Playtesting and stabilization — External playtest is gated on BACKLOG Block 1. NIGHT-SHIFT-CITY-2 closed PASS 09-18 (`47ad5d80`). NIGHT-SHIFT-PICKER-1 and NIGHT-SHIFT-DETAIL-1 are implemented locally. NIGHT-SHIFT-QP-1 follows the Night Shift playtests. SNAP-FINITE-PT-1 and NET-LAG-1 wait. CG-COVERS-1 closed 09-14 (Wyatt). CAM-COMFORT-1 closed 09-14 (Wyatt, no lever). SITE-TRUST-1 closed 09-14 — prod `c58c96ff` Worker `aed9d44e-7139-4af7-92ee-1625307d7147`. SITE-TRUST-PT-1 Wyatt PASS on prod. SOFTGL-DISMISS-1 closed 09-01 — PLAY ANYWAY is one-shot per tab. SOFTGL-DISMISS-PT-1 PASS (local `?forcegpu=sw`; Wyatt authorized). RESTART-ROUND-1 closed 09-01 — RESTART-ROUND-PT-1 PASS (local Playwright; Wyatt authorized). PAUSE-SLIDER-DELAY-1 closed 09-01 — PAUSE-SLIDER-DELAY-PT-1 PASS (local Playwright; Wyatt authorized). MENU-SHORTWIN-1 closed 09-02 — short-desktop hero spacing. MENU-SHORTWIN-PT-1 PASS (local Playwright 1077×606). CG-ZIP-1 closed 09-02 — `tmp/cart-clash-crazygames.zip` 23.96 MB / 182 files. CG-ZIP-PT-1 PASS (local Playwright unzip + `lvh.me`). ONBOARD-COPY-1 closed 09-14 — prod `39010c93` Worker `0c962927-fae5-49ba-877e-19b814190ec8`. ONBOARD-COPY-PT-1 Wyatt PASS. MENU-MUSIC-FIRST-PT-1 Wyatt PASS 09-01 on prod `d16fd523`. NET-LAG-1-PT-1 PASS 09-14 (trail gone). NET-LAG-PT-2 FAIL 09-24. NET-LAG-1 shipped 09-28: `22608488`, Worker `02874c29`. Ordered input, boost-end timer ownership, and presentation-only remote hops. Smoothing/replay budgets unchanged. Full QA: 2,500/2,500 tests, all seven stages green. Full battery: 8/8, 118/118 checks (`battery-2026-09-28T06-04-20-766Z.json`, identical source before commit). Production Friends: 14/14. Live `index-dLCpaKQI.js`: 28 refs, zero missing; netcode/gameplay bytes match the build. Jev: no priorities. Rollback target: Worker `314dff9d`. Human NET-LAG-PT-2 remains open; prior build felt better, but captures 407/408 retained two hard corrections. Do not retouch Classic / Sundial / Storerooms floors. Do not reopen CART-POP-1. Stay in this phase until Wyatt advances the marker. GLITCH-TECH-1 shipped 09-18 — prod `4ab166a8` Worker `57c54d38-5a8c-4660-aa1f-4e4c2b1eb934`. VERIFY_OK `index-B5xOzF-P.js`, 28 refs, 0×404, `/installs/` + `/validate` live. Owed: GLITCH-TECH-PT-1.",
     "phase": "Playtesting & stabilization — stabilize after Run 7; prove residuals; no auto-advance to RC",
     "phases": [
       {
@@ -967,8 +967,14 @@
       },
       {
         "id": "DEATH-ARENA-GFX-1",
-        "what": "Sundial water-death shader/crown/arcs overhaul + Cart Rave/Storerooms/Night Shift arena death finishes",
-        "status": "✅ shipped `c5419f61` Worker `eb3bf56c-1290-4e0b-8915-d441b6357a21` (`index-CdWvSYgr.js`, 29 refs, 0×404); DEATH-ARENA-GFX-PT-1 owed",
+        "what": "Sundial water-death + arena finishes",
+        "status": "✅ shipped `c5419f61` Worker `eb3bf56c` (`index-CdWvSYgr.js`, 29 refs, 0×404); DEATH-ARENA-GFX-PT-1 owed",
+        "state": "done"
+      },
+      {
+        "id": "NIGHT-SHIFT-GFX-ATMO-1",
+        "what": "Night Shift sky clouds, moon corona, horizon glow & wet roof",
+        "status": "✅ local (pushed, not deployed); NIGHT-SHIFT-GFX-ATMO-1-PT-1 owed",
         "state": "done"
       },
       {
@@ -979,6 +985,7 @@
       }
     ],
     "next_actions": [
+      "NIGHT-SHIFT-STAGE-CLEAR-1: playtest flush decks in NIGHT-SHIFT-STAGE-CLEAR-1-PT-1.",
       "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: DEATH-ARENA-GFX-PT-1, SHATTER-GFX-PT-1, RAVE-GFX-*-PT-1, STORE-GFX-*-PT-1, SUNDIAL-GFX-*-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
@@ -1083,13 +1090,20 @@
       {
         "title": "Art",
         "counts": {
-          "Medium": 1
+          "Medium": 1,
+          "High": 1
         },
         "rows": [
           {
             "pri": "Medium",
-            "item": "NIGHT-SHIFT-DETAIL-1 — denser Night Shift city/roof set dressing",
-            "notes": "**Filed 09-18 from NIGHT-SHIFT-CITY-2 PASS.** Wyatt: improvement pass is good; the skyline still needs more detail. Visual-only set dressing. Do not reopen **NIGHT-SHIFT-CITY-2**. No collider, physics, netcode, menu, or Quickplay work. Lane: Standard.",
+            "item": "NIGHT-SHIFT-DETAIL-1 — rooftop stages, AC readability, and denser Night Shift city",
+            "notes": "**Implemented locally 12-01.** Two speaker stages with equalizers and festoons, AC grilles with route and vertical symbols, marked deck edges, and a tower marquee. New facade trim, midrise silhouettes, and a lit street grid give the city depth. Visual-only Standard card. Review in **NIGHT-SHIFT-DETAIL-PT-1**.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-STAGE-CLEAR-1 - clear the raised fight decks",
+            "notes": "**Implemented locally 12-01.** Removed the two speaker towers and crate from each raised deck, including their six colliders. Deck supports now meet the slab edge and the east equipment turns 180 degrees. Review in **NIGHT-SHIFT-STAGE-CLEAR-1-PT-1**.",
             "ship1": null
           }
         ]
@@ -1104,7 +1118,7 @@
           {
             "pri": "High",
             "item": "NIGHT-SHIFT-PICKER-1 — Night Shift selectable in the arena list",
-            "notes": "**Top 09-18 (Wyatt, new-window).** Follows NIGHT-SHIFT-CITY-2 PASS `47ad5d80`. Player: Solo and Friends host can pick Night Shift and play a round. Not Quickplay (that is **NIGHT-SHIFT-QP-1**). Not more city art (**NIGHT-SHIFT-DETAIL-1**). Today the menu builds `LEVEL_OPTIONS` from `ARENA_CATALOG.filter(quickplay)` in `src/ui/cart-rave-menu.js`, so rooftop is hidden even though it is in the catalog. `index.html` has no `data-level=\"rooftop\"` card. Catalog `quickplay: false`, empty `music`, empty ambience, unlock hint \"Blockout\". `MULTIPLAYER_LEVEL_IDS` already allows rooftop. `FREE_LEVEL` stays `zanzibar`. Lever: show production arenas in the menu without flipping `quickplay` (keep `testArena` out). Add a Night Shift menu card. Assign a temporary existing music list and an existing ambience bed so Solo is not silent — do not author new audio. Change unlock hint off \"Blockout\". Tests: `tests/levels/arenaCatalog.test.js`, `arenaBrowse.test.js`, `arenaMenuOrder.test.js`, `friendsLevel.test.js`. Fail if Night Shift is missing from Solo/Friends pick, if it enters `QUICKPLAY_ARENA_IDS`, or if Test Arena appears. After implementation: Wyatt checks that Night Shift can be picked in Solo and played for one round. Lane: Standard. Seed a Playtest-owed row with `<br>N.` steps when it ships.",
+            "notes": "**Implemented locally 12-01.** Night Shift is fourth and always available in Solo and Friends. The picker uses the production arena list. Loading and countdown show Night Shift, with existing Cart Rave tracks and a crowd bed in the round. Verify a Solo round and a Friends host plus guest with **NIGHT-SHIFT-PICKER-PT-1**. Lane is Standard.",
             "ship1": null
           },
           {
@@ -1124,11 +1138,77 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 20,
-          "High": 2,
+          "Medium": 27,
+          "High": 6,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "NIGHT-SHIFT-GFX-ATMO-1-PT-1 - sky clouds, moon halo, and wet roof",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-ATMO-1-PT-1 - Night Shift atmosphere & roof wetness.** Local build (pushed, not yet deployed).<br>1. Load Night Shift on High: verify drifting moonlit cloud wisps, smooth moon corona, urban horizon glow behind skyline towers, and Rule 3 dark zenith.<br>2. Inspect the four wet roof puddles and flush utility mats while driving: verify organic feathered rain-sheen edges (no blue ovals) and zero z-fighting.<br>3. Switch to `?preset=low` and verify clean moon halo (no cutoff ring), crisp sky depth, and smooth FPS.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-CROWNS-1-PT-1 - recognize skyline",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-CROWNS-1-PT-1 - skyline orientation.** Local build.<br>1. Turn from each spawn and locate the tank and stepped office.<br>2. Cross center on Low and High and follow a rival against the skyline.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-LANDING-PT-1 - read the landing span",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-LANDING-PT-1 - read the landing span.** Local build.<br>1. Approach each amber launcher and sight its matching amber jambs.<br>2. Land, turn across the platform and repeat on Low.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-RIG-PT-1 - read the outer rim",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-RIG-PT-1 - read the outer rim.** Local build.<br>1. Follow the perimeter cable from spawn to spawn on High and Low.<br>2. Approach each corner and verify the drop is clear of visual obstructions.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-STAGE-CLEAR-1-PT-1 - fight on both open decks",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-STAGE-CLEAR-1-PT-1 - land, turn, and fight on both open decks.** Local build.<br>1. In Solo, hit each amber AC launcher and land on its raised deck.<br>2. Drive diagonally, turn near the former speaker and crate spots, and ram a rival when available. Check for snags along the flush deck sides and compare the opposite equipment positions.<br>3. Drop back to the roof from each deck, then fall off the outer roof and confirm respawn. Repeat the deck driving check on Low.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "NIGHT-SHIFT-STAGE-1-PT-1 - stage faces and exterior string lights",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-STAGE-1-PT-1 - stage identities and the four exterior light spans read in Solo.** Local build.<br>1. Drive by the cyan Side A and violet Side B stages from both directions. Check the face lighting and under-deck labels.<br>2. Turn past each spawn corner and follow the lights between corners. Check that the cords and bulbs hang outside the roof and that the drops are clear.<br>3. Repeat on Low. Check that all four spans and both stage faces still read.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "NIGHT-SHIFT-ARCH-1-PT-1 — Night Shift service housings and rim readability",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-ARCH-1-PT-1 - the spawn casings and rim baffles read clearly at driving speed.** Local build.<br>1. On High, drop from spawn and circle the base of a service housing. Check that the door, louvers, and corner posts read against the deck.<br>2. Steer into the existing mid-edge baffle, then drive alongside it toward the open drop. Check that the baffle ends are clear and that the open edge still reads as a drop.<br>3. Repeat on Low. Check that the darker recessed panels and amber baffle ends stay distinct through a quick turn.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "NIGHT-SHIFT-ATMO-1-PT-1 — Night Shift moon, stars, and sky contrast",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-ATMO-1-PT-1 - the moon and stars read on High and Low during a Solo round.** Local build.<br>1. Start Solo on Night Shift on High. Drive from spawn through the AC grilles and turn toward the open skyline. Check that the moon keeps visible markings and that its halo stays tight.<br>2. Turn along two exposed edges. Check that distant stars sit above the horizon and that cart neon, launcher symbols, and the roof drop remain clear.<br>3. Repeat on Low. Verify visible moon markings, sparse stars, dark building silhouettes, and smooth turns.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "NIGHT-SHIFT-DETAIL-PT-1 — Night Shift art and arena readability",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-DETAIL-PT-1 - Night Shift reads as a rooftop party above a city during play.** Local build until deployed.<br>1. Start Solo on Night Shift and check that the carts, launchers, raised stages, and roof edge are easy to pick out at driving speed.<br>2. Drive across an amber arrow grille toward a stage, then across a magenta diamond grille. Verify that the symbols match the two launch directions and the stage lights leave the landing zone clear.<br>3. Repeat on Low. Look for readable roofs, clear launch arrows, a visible skyline, and smooth play through a fall and respawn.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "NIGHT-SHIFT-PICKER-PT-1 — Night Shift is fourth and playable from the arena picker",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-PICKER-PT-1 - Night Shift is fourth and playable from Solo and Friends.** Local build until deployed.<br>1. Start from the main menu with a fresh profile. Confirm Sundial Station shows 1/4. Page left to Night Shift and confirm it shows 4/4 and is available.<br>2. Start Solo on Night Shift. Check the loading screen, countdown name, music, and crowd ambience. Finish one round.<br>3. Return to the menu, select Night Shift in Friends, and create a lobby. Invite someone and start a round. Both players should load Night Shift.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "MENU-CONTROLS-PT-1 - arena pager, Solo difficulty, and input hints are easy to see",
+            "notes": "**Owed: Wyatt playtest - MENU-CONTROLS-PT-1 - menu controls and hints remain legible on a short desktop.** Local build until deployed.<br>1. Open the menu at 1077x606 with Solo selected. Check that both arena arrows and all three difficulty labels stand out, with the yellow fill marking the current difficulty.<br>2. Tab to the arena arrows and difficulty buttons. Look for a cyan focus ring and use Enter to change the arena or difficulty.<br>3. PASS if the input hints are easy to scan and the settings row and right-side controls clear the footer.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "DEATH-ARENA-GFX-PT-1 — Sundial water-death plume/crown/arcs overhaul & per-arena death finishes (Cart Rave, Storerooms, Night Shift)",

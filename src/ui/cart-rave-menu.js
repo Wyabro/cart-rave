@@ -89,6 +89,7 @@ import { FREE_LEVEL, LEVEL_UNLOCKS } from "../unlockConfig.js";
 import { challengeStore, CHALLENGE_POOL, CHALLENGE_ROTATION_MS } from "../stores/challengeStore.js";
 import { NPC_NAME_POOL } from "../npcNames.js";
 import { ARENA_CATALOG } from "../levels/arenaCatalog.js";
+import { MULTIPLAYER_LEVEL_IDS } from "../../shared/arenaPool.js";
 import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.js";
 
 (function () {
@@ -255,11 +256,6 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   const LEVEL_STORAGE_KEY = STORAGE_KEYS.level;
   // * The arena a player with no saved selection lands on — must be one everybody owns.
   const DEFAULT_LEVEL = FREE_LEVEL;
-  const LEVEL_OPTIONS = Object.fromEntries(
-    ARENA_CATALOG
-      .filter((arena) => arena.quickplay)
-      .map((arena) => [arena.id, { enabled: true }]),
-  );
 
   // Arena ambience — picking a level re-themes the menu backdrop/particles/
   // spotlights so the menu previews where you're headed (Pass 3 attract mode).
@@ -437,8 +433,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   // ─── Level selection ──────────────────────────────────────────────────────
   function getSavedLevel() {
     const saved = storageGet(LEVEL_STORAGE_KEY);
-    const option = saved && LEVEL_OPTIONS[saved];
-    if (option && option.enabled && isLevelUnlocked(saved)) return saved;
+    if (saved && MULTIPLAYER_LEVEL_IDS.includes(saved) && isLevelUnlocked(saved)) return saved;
     return clampLevelIdToUnlocks(DEFAULT_LEVEL);
   }
 
@@ -480,8 +475,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   function selectLevel(levelId) {
-    const option = LEVEL_OPTIONS[levelId];
-    if (!option || !option.enabled) return;
+    if (!MULTIPLAYER_LEVEL_IDS.includes(levelId)) return;
     if (!isLevelUnlocked(levelId)) {
       const status = getLevelUnlockStatus(levelId);
       showUnlockToast(`Locked — ${status.hint} (${status.progress}/${status.goal})`, 3200, "arena");
@@ -2326,21 +2320,14 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
         return;
       }
       if (btn.dataset.action === 'toggle-postfx' || btn.dataset.action === 'toggle-lowquality') return;
-      // * MENU-LOCK-HINT-1: refuse SOLO while the pager is parked on a locked arena.
-      // * This gate has to exist — clampLevelIdToUnlocks does NOT refuse, it silently falls
-      // * back to FREE_LEVEL, and play entry never reads the pager at all: it resolves from
-      // * storage (main.js enterPlayMode). So without this, browsing to a locked arena and
-      // * pressing SOLO would start the LAST UNLOCKED arena while looking like it worked.
-      // * Placed before the cartrave:menu dispatch so the mouse path and the keyboard path
-      // * both hit it — activateMenuSelection only .click()s this same button.
-      // * Solo only: quickplay and friends take the room's arena, not the local pick, so
-      // * blocking those on a browse cursor would refuse a game the player can actually play.
-      if (btn.dataset.action === 'solo' && !isLevelUnlocked(pagerLevelId())) {
+      // * Solo and Friends hosts start from the saved pick. A locked browse cursor
+      // * would otherwise show a different arena from the one play entry loads.
+      const action = btn.dataset.action;
+      if ((action === 'solo' || action === 'friends') && !isLevelUnlocked(pagerLevelId())) {
         const status = getLevelUnlockStatus(pagerLevelId());
         showUnlockToast(`Locked — ${status.hint} (${status.progress}/${status.goal})`);
         return;
       }
-      const action = btn.dataset.action;
       // * Glitch festival custom action (optional Step 2) — menu CTAs are the wishlist-equivalent.
       if (action) {
         trackGlitchEvent("engagement", "menu_click", {
@@ -2360,7 +2347,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     // * QUICKPLAY has no arena picker: matchmaking decides the arena, so offering
     // * the pager here promised a choice the mode does not honour.
     quickplay:  { kicker: "QUICKPLAY · ONLINE",     desc: "Jump into a public four-cart brawl.",                        arena: false, diff: false },
-    friends:    { kicker: "FRIENDS · PRIVATE ROOM", desc: "Spin up a private room and invite your crew.",               arena: false, diff: true },
+    friends:    { kicker: "FRIENDS · PRIVATE ROOM", desc: "Spin up a private room and invite your crew.",               arena: true,  diff: true },
     customize:  { kicker: "CART DETAILING",         desc: "Paint your cart — colors, sunglasses and patterns.",         arena: false, diff: false },
     challenges: { kicker: "WEEKLY RESTOCK",         desc: "Weekly goals for bonus points.",                             arena: false, diff: false },
     howto:      { kicker: "STORE POLICY",           desc: "Learn to drive, body carts, and win before closing.",        arena: false, diff: false },

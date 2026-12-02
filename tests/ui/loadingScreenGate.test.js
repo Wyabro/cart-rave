@@ -111,6 +111,21 @@ describe("loadingScreen — progress floor + ambient ticker", () => {
     );
   }, 10000);
 
+  it("labels Night Shift correctly and removes its theme on the next load", async () => {
+    const overlay = document.getElementById("cr-mode-load");
+    const title = overlay.querySelector(".cr-load__title");
+
+    await withModeEntryLoading(() => {
+      expect(overlay.classList.contains("cr-load--rooftop")).toBe(true);
+      expect(title.textContent).toBe("NIGHT SHIFT");
+    }, { levelId: "rooftop", minVisibleMs: 0 });
+
+    await withModeEntryLoading(() => {
+      expect(overlay.classList.contains("cr-load--rooftop")).toBe(false);
+      expect(title.textContent).toBe("CART RAVE");
+    }, { levelId: "classicRecord", minVisibleMs: 0 });
+  });
+
   it("clears the ambient ticker when the task throws, not only on success", async () => {
     const boom = new Error("play bootstrap exploded");
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
