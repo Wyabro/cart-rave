@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-02T08:06:36.532Z",
-    "commit": "7e1ba9c2"
+    "at": "2026-12-02T08:15:41.726Z",
+    "commit": "d266a69e"
   },
-  "source_digest": "39ce8b41",
+  "source_digest": "f62f92fd",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -972,8 +972,8 @@
         "state": "done"
       },
       {
-        "id": "NIGHT-SHIFT-GFX-ATMO/ARCH-1",
-        "what": "Night Shift sky/wetness + rim/stanchions/props",
+        "id": "NIGHT-SHIFT-GFX-ATMO/ARCH/CENTER-1",
+        "what": "Night Shift sky/wetness, rim/props, launchers/stages",
         "status": "✅ local (pushed, not deployed); NIGHT-SHIFT-GFX-*-PT-1 owed",
         "state": "done"
       },
@@ -1138,11 +1138,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 28,
+          "Medium": 29,
           "High": 6,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "NIGHT-SHIFT-GFX-CENTER-1-PT-1 - animated AC launchers and stage plinth landmarks",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-CENTER-1-PT-1 - Night Shift centerpiece launchers & stages.** Local build (pushed, not yet deployed).<br>1. Drive across center on High: verify spinning turbine rotors under all four AC grilles, subtle amber/pink rising updraft shimmer (no glare/clutter), and unchanged launch trajectories.<br>2. Sight Side A and Side B plinths: verify beveled corner ribs, worn plinth texture, smoothly animating equalizer bars, and completely open/flush stage tops.<br>3. Switch to `?preset=low` and verify updraft shimmer hides cleanly while rotors and animated EQ bars remain sharp at smooth FPS.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "NIGHT-SHIFT-GFX-ARCH-1-PT-1 - rim stanchions, corner braces, and speaker/AC props",

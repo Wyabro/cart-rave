@@ -1007,18 +1007,63 @@ function addNightShiftMarquee(hardware, lights, facadeZ) {
   }
 }
 
+const AC_UPDRAFT_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vNormalDir;
+  varying vec3 vViewDir;
+  varying vec3 vTint;
+  void main() {
+    vUv = uv;
+    #ifdef USE_INSTANCING_COLOR
+      vTint = instanceColor;
+    #else
+      vTint = vec3(1.0);
+    #endif
+    vec4 worldPos = modelMatrix * instanceMatrix * vec4(position, 1.0);
+    vec4 mvPos = viewMatrix * worldPos;
+    vNormalDir = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+    vViewDir = normalize(cameraPosition - worldPos.xyz);
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const AC_UPDRAFT_FRAGMENT = /* glsl */ `
+  uniform float uTime;
+  varying vec2 vUv;
+  varying vec3 vNormalDir;
+  varying vec3 vViewDir;
+  varying vec3 vTint;
+  void main() {
+    float vertical = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
+    float angle = vUv.x * 6.2831853;
+    float wispA = 0.5 + 0.5 * sin(vUv.y * 14.0 - uTime * 5.2 + sin(angle * 3.0) * 1.4);
+    float wispB = 0.5 + 0.5 * sin(vUv.y * 23.0 - uTime * 7.8 + cos(angle * 5.0) * 1.1);
+    float streak = pow(wispA * 0.65 + wispB * 0.35, 1.7);
+    float fresnel = pow(1.0 - abs(dot(normalize(vNormalDir), normalize(vViewDir))), 1.35);
+    float alpha = vertical * (0.14 + 0.28 * streak) * (0.45 + 0.55 * fresnel);
+    gl_FragColor = vec4(vTint * (0.72 + 0.45 * streak), alpha * 0.36);
+  }
+`;
+
 /**
  * Detail shared by both graphics tiers. Hardware hugs existing prop faces and stage
- * plinths. Wayfinding is painted into the deck or onto the AC grilles.
+ * plinths. Wayfinding is painted into the deck or onto the AC grilles. Animated EQ bars,
+ * turbine rotors, and High/Med updraft shimmer run deterministically in `update(timeMs)`.
  * @param {THREE.Group} root
  * @param {typeof import("./rooftop.js").NIGHT_SHIFT_BLOCKOUT_LAYOUT} layout
  * @param {number} stageTop
  * @param {number} plinthHeight
  * @param {ReturnType<import("./rooftop.js").getNightShiftSpawnPlatforms>} spawnPlatforms
+ * @param {{ reducedMotion?: boolean }} [options]
  */
-export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight, spawnPlatforms) {
+export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight, spawnPlatforms, options = {}) {
+  const reducedMotion = options.reducedMotion ?? (
+    typeof window !== "undefined"
+      && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true
+  );
   const hardware = [];
   const lights = [];
+  const eqSpecs = [];
   const steel = 0x778698;
   const dark = 0x202635;
   const route = 0xffbb4f;
@@ -1072,15 +1117,30 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     }
     addPaintedBox(lights, 0.05, 0.055, 8.1, faceX + inward * 0.05, panelY - 0.65, stage.z, accent);
     addPaintedBox(lights, 0.05, 0.055, 8.1, faceX + inward * 0.05, panelY + 0.65, stage.z, accent);
-    // Equalizers on the existing plinth face give the stages their own silhouette.
-    const columns = [2, 4, 3, 6, 8, 5, 7, 4, 2];
-    for (const offset of [-2.05, 2.05]) {
-      for (const [index, bars] of columns.entries()) {
-        const barZ = stage.z + offset + (index - 4) * 0.31;
-        for (let bar = 0; bar < bars; bar++) {
-          addPaintedBox(lights, 0.035, 0.068, 0.23, faceX + inward * 0.064,
-            panelY - 0.43 + bar * 0.115, barZ, bar > 4 ? 0xf2ae5a : accent);
+    // Beveled structural corner bumper ribs on each raised stage plinth (strictly below deck top).
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const cx = stage.x + sx * (stage.width * 0.5 + 0.04);
+        const cz = stage.z + sz * (stage.depth * 0.5 + 0.04);
+        addPaintedBox(hardware, 0.28, plinthHeight - 0.14, 0.28, cx, plinthHeight * 0.5, cz, 0x3b4858);
+        for (const bandY of [0.32, plinthHeight * 0.52, plinthHeight - 0.34]) {
+          addPaintedBox(hardware, 0.34, 0.11, 0.34, cx, bandY, cz, 0x677988);
         }
+      }
+    }
+    // Animated equalizers on the existing plinth face give the stages live club motion.
+    const columns = [2, 4, 3, 6, 8, 5, 7, 4, 2];
+    for (const [bankIndex, offset] of [-2.05, 2.05].entries()) {
+      for (const [colIndex, baseBars] of columns.entries()) {
+        const barZ = stage.z + offset + (colIndex - 4) * 0.31;
+        eqSpecs.push({
+          x: faceX + inward * 0.068,
+          baseY: panelY - 0.46,
+          z: barZ,
+          baseHeight: baseBars * 0.115,
+          phase: colIndex * 0.72 + bankIndex * 2.1 + (stage.x < 0 ? 0 : 1.4),
+          accent,
+        });
       }
     }
 
@@ -1197,16 +1257,20 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     const border = halfWidth - 0.13;
     const diameter = border * 2;
     const color = launcher.kind === "route" ? route : vertical;
+    // Recessed dark fan intake well beneath the louvers + beveled corner bumper guards.
+    addPaintedBox(hardware, diameter - 0.22, 0.014, diameter - 0.22, x, 0.128, z, 0x0b1018);
     for (const side of [-1, 1]) {
-      addPaintedBox(hardware, 0.12, 0.022, diameter, x + side * border, 0.144, z, steel);
-      addPaintedBox(hardware, diameter, 0.022, 0.12, x, 0.144, z + side * border, steel);
+      addPaintedBox(hardware, 0.14, 0.028, diameter, x + side * border, 0.144, z, steel);
+      addPaintedBox(hardware, diameter, 0.028, 0.14, x, 0.144, z + side * border, steel);
       for (const end of [-1, 1]) {
-        addPaintedBox(lights, 0.27, 0.024, 0.27, x + side * (border - 0.25), 0.158,
+        addPaintedBox(hardware, 0.46, 0.034, 0.46, x + side * (border - 0.14), 0.148,
+          z + end * (border - 0.14), 0x3b4958);
+        addPaintedBox(lights, 0.27, 0.024, 0.27, x + side * (border - 0.25), 0.162,
           z + end * (border - 0.25), color);
       }
     }
     for (let slat = -4; slat <= 4; slat++) {
-      addPaintedBox(hardware, diameter - 0.32, 0.025, 0.17, x, 0.145, z + slat * 0.375, dark);
+      addPaintedBox(hardware, diameter - 0.32, 0.025, 0.15, x, 0.149, z + slat * 0.375, dark);
     }
 
     if (launcher.kind === "route") {
@@ -1235,11 +1299,115 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     vertexColors: true, toneMapped: false,
   }));
   signals.name = "night-shift-stage-signals";
-  root.add(fixtures, signals);
+
+  // Live animated equalizer columns (1 instanced draw call).
+  const eqGeometry = new THREE.BoxGeometry(0.036, 1, 0.23);
+  const eqMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const eqBars = new THREE.InstancedMesh(eqGeometry, eqMaterial, eqSpecs.length);
+  eqBars.name = "night-shift-stage-eq";
+
+  // Spinning turbine rotors recessed beneath the 4 AC launcher louvers (1 instanced draw call).
+  const rotorParts = [];
+  const hub = new THREE.CylinderGeometry(0.32, 0.36, 0.022, 10);
+  rotorParts.push(hub);
+  for (let blade = 0; blade < 4; blade += 1) {
+    const angle = blade * (Math.PI / 2);
+    const fin = new THREE.BoxGeometry(1.56, 0.016, 0.28);
+    fin.rotateY(angle);
+    rotorParts.push(fin);
+  }
+  const rotorGeometry = mergeOwnedGeometries(rotorParts);
+  const rotorMaterial = new THREE.MeshStandardMaterial({
+    color: 0x67798a,
+    metalness: 0.64,
+    roughness: 0.36,
+  });
+  const rotors = new THREE.InstancedMesh(rotorGeometry, rotorMaterial, layout.acLaunchers.length);
+  rotors.name = "night-shift-ac-rotors";
+
+  // Subtle rising updraft air-shimmer columns above each launcher (High/Med only, 1 draw call).
+  const updraftGeometry = new THREE.CylinderGeometry(1.52, 1.62, 1.35, 16, 1, true);
+  updraftGeometry.translate(0, 0.675, 0);
+  const updraftMaterial = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: AC_UPDRAFT_VERTEX,
+    fragmentShader: AC_UPDRAFT_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  });
+  const updraft = new THREE.InstancedMesh(updraftGeometry, updraftMaterial, layout.acLaunchers.length);
+  updraft.name = "night-shift-ac-updraft";
+  const updraftMatrix = new THREE.Matrix4();
+  const updraftColor = new THREE.Color();
+  for (const [index, launcher] of layout.acLaunchers.entries()) {
+    updraftMatrix.makeTranslation(launcher.x, 0.16, launcher.z);
+    updraft.setMatrixAt(index, updraftMatrix);
+    updraft.setColorAt(index, updraftColor.setHex(launcher.kind === "route" ? route : vertical));
+  }
+  updraft.instanceMatrix.needsUpdate = true;
+  if (updraft.instanceColor) updraft.instanceColor.needsUpdate = true;
+
+  const animMatrix = new THREE.Matrix4();
+  const animQuat = new THREE.Quaternion();
+  const animPos = new THREE.Vector3();
+  const animScale = new THREE.Vector3();
+  const animColor = new THREE.Color();
+  const peakColor = new THREE.Color(0xf2ae5a);
+  const baseColor = new THREE.Color();
+  const yAxis = new THREE.Vector3(0, 1, 0);
+
+  function writeAnimatedState(timeSeconds) {
+    for (const [index, spec] of eqSpecs.entries()) {
+      const wave = 0.5 + 0.5 * Math.sin(timeSeconds * 4.2 + spec.phase) * Math.cos(timeSeconds * 1.9 + spec.phase * 0.5);
+      const height = THREE.MathUtils.clamp(spec.baseHeight * (0.45 + 0.72 * wave), 0.12, 0.96);
+      animPos.set(spec.x, spec.baseY + height * 0.5, spec.z);
+      animScale.set(1, height, 1);
+      animMatrix.compose(animPos, animQuat.identity(), animScale);
+      eqBars.setMatrixAt(index, animMatrix);
+      baseColor.setHex(spec.accent);
+      animColor.copy(baseColor).lerp(peakColor, THREE.MathUtils.smoothstep(height, 0.56, 0.92));
+      eqBars.setColorAt(index, animColor);
+    }
+    eqBars.instanceMatrix.needsUpdate = true;
+    if (eqBars.instanceColor) eqBars.instanceColor.needsUpdate = true;
+
+    for (const [index, launcher] of layout.acLaunchers.entries()) {
+      const speed = launcher.kind === "route" ? 2.4 : 3.6;
+      const yaw = (timeSeconds * speed + index * 0.8) % (Math.PI * 2);
+      animPos.set(launcher.x, 0.137, launcher.z);
+      animQuat.setFromAxisAngle(yAxis, yaw);
+      animScale.set(1, 1, 1);
+      animMatrix.compose(animPos, animQuat, animScale);
+      rotors.setMatrixAt(index, animMatrix);
+    }
+    rotors.instanceMatrix.needsUpdate = true;
+    updraftMaterial.uniforms.uTime.value = timeSeconds % 3600;
+  }
+  writeAnimatedState(0);
+
+  for (const mesh of [fixtures, signals, eqBars, rotors, updraft]) {
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.frustumCulled = true;
+    root.add(mesh);
+  }
   return {
+    eqBars,
+    rotors,
+    updraft,
+    applyQualityTier(knobs) {
+      updraft.visible = knobs.skyExtras !== false;
+    },
+    update(timeMs) {
+      if (reducedMotion) return;
+      writeAnimatedState(timeMs * 0.001);
+    },
     dispose() {
-      root.remove(fixtures, signals);
-      for (const mesh of [fixtures, signals]) {
+      root.remove(fixtures, signals, eqBars, rotors, updraft);
+      for (const mesh of [fixtures, signals, eqBars, rotors, updraft]) {
         mesh.geometry.dispose();
         mesh.material.dispose();
       }

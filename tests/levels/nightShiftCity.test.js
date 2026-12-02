@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  createNightShiftArenaFinish,
   createNightShiftAtmosphere,
   createNightShiftCityArchitecture,
   createNightShiftCityPlan,
@@ -566,5 +567,64 @@ describe("Night Shift city architecture", () => {
 
     reduced.dispose();
     material.dispose();
+  });
+
+  it("animates stage EQ bars, AC turbine rotors, and tiered updraft shimmer deterministically", () => {
+    const root = new THREE.Group();
+    const finish = createNightShiftArenaFinish(
+      root,
+      NIGHT_SHIFT_BLOCKOUT_LAYOUT,
+      3.4,
+      2.8,
+      [],
+      { reducedMotion: false },
+    );
+    expect(finish.eqBars.name).toBe("night-shift-stage-eq");
+    expect(finish.eqBars.count).toBe(36);
+    expect(finish.rotors.name).toBe("night-shift-ac-rotors");
+    expect(finish.rotors.count).toBe(4);
+    expect(finish.updraft.name).toBe("night-shift-ac-updraft");
+    expect(finish.updraft.count).toBe(4);
+
+    const rotorNormals = finish.rotors.geometry.getAttribute("normal");
+    expect(rotorNormals.array.every(Number.isFinite)).toBe(true);
+    const updraftNormals = finish.updraft.geometry.getAttribute("normal");
+    expect(updraftNormals.array.every(Number.isFinite)).toBe(true);
+
+    const m0 = new THREE.Matrix4();
+    const m1 = new THREE.Matrix4();
+    finish.rotors.getMatrixAt(0, m0);
+    finish.update(1200);
+    finish.rotors.getMatrixAt(0, m1);
+    expect(m1.elements).not.toEqual(m0.elements);
+    expect(finish.updraft.material.uniforms.uTime.value).toBeCloseTo(1.2, 6);
+
+    const eqSnapshot = Float32Array.from(finish.eqBars.instanceMatrix.array);
+    finish.update(1200);
+    expect(finish.eqBars.instanceMatrix.array).toEqual(eqSnapshot);
+
+    finish.applyQualityTier({ skyExtras: false });
+    expect(finish.updraft.visible).toBe(false);
+    expect(finish.rotors.visible).toBe(true);
+    expect(finish.eqBars.visible).toBe(true);
+    finish.applyQualityTier({ skyExtras: true });
+    expect(finish.updraft.visible).toBe(true);
+    finish.dispose();
+    expect(root.children).toHaveLength(0);
+
+    const reducedRoot = new THREE.Group();
+    const reducedFinish = createNightShiftArenaFinish(
+      reducedRoot,
+      NIGHT_SHIFT_BLOCKOUT_LAYOUT,
+      3.4,
+      2.8,
+      [],
+      { reducedMotion: true },
+    );
+    const frozenRotors = Float32Array.from(reducedFinish.rotors.instanceMatrix.array);
+    reducedFinish.update(45000);
+    expect(reducedFinish.rotors.instanceMatrix.array).toEqual(frozenRotors);
+    expect(reducedFinish.updraft.material.uniforms.uTime.value).toBe(0);
+    reducedFinish.dispose();
   });
 });

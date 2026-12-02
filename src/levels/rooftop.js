@@ -358,15 +358,23 @@ export function initRooftop(scene, world, config) {
   ));
   const perimeter = createNightShiftPerimeter(root, supportShells, baffleShells, spawnSupportMaterial);
 
-  for (const launcher of NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers) {
+  const acBaseGeometry = new THREE.BoxGeometry(1, 0.12, 1);
+  const acBases = new THREE.InstancedMesh(acBaseGeometry, ventMaterial, NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.length);
+  acBases.name = "night-shift-ac-bases";
+  const acBaseMatrix = new THREE.Matrix4();
+  const acBaseScale = new THREE.Vector3();
+  const acBasePos = new THREE.Vector3();
+  const acBaseQuat = new THREE.Quaternion();
+  for (const [index, launcher] of NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.entries()) {
     const width = launcher.halfWidth * 2;
-    const geometry = new THREE.BoxGeometry(width, 0.12, width);
-    const mesh = new THREE.Mesh(geometry, ventMaterial);
-    mesh.position.set(launcher.x, 0.07, launcher.z);
-    mesh.name = `night-shift-ac-${launcher.id}`;
-    root.add(mesh);
-    ownedGeometries.push(geometry);
+    acBasePos.set(launcher.x, 0.07, launcher.z);
+    acBaseScale.set(width, 1, width);
+    acBaseMatrix.compose(acBasePos, acBaseQuat, acBaseScale);
+    acBases.setMatrixAt(index, acBaseMatrix);
   }
+  acBases.instanceMatrix.needsUpdate = true;
+  root.add(acBases);
+  ownedGeometries.push(acBaseGeometry);
 
   const cityArchitecture = createNightShiftCityArchitecture(
     root,
@@ -383,6 +391,7 @@ export function initRooftop(scene, world, config) {
 
   function applyQualityTier(knobs) {
     cityArchitecture.applyQualityTier(knobs);
+    arenaFinish.applyQualityTier(knobs);
     partyDressing.applyQualityTier(knobs);
     atmosphere.applyQualityTier(knobs);
     cityUplight.visible = knobs.skyExtras !== false;
@@ -426,6 +435,7 @@ export function initRooftop(scene, world, config) {
     nightShiftDiagnostics: cityArchitecture.diagnostics,
     update: (timeMs) => {
       cityArchitecture.update(timeMs);
+      arenaFinish.update(timeMs);
       atmosphere.update(timeMs);
     },
     dispose,

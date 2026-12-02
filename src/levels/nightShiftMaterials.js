@@ -266,7 +266,14 @@ export function createNightShiftMaterialBundle() {
   const materials = {
     roof: createPhysicalMaterial({ ...roofMaps, color: 0xdbe9ff, metalness: 0.13, roughness: 0.78, normalScale: new THREE.Vector2(0.48, 0.48) }),
     highRoof: createPhysicalMaterial({ ...highRoofMaps, color: 0xe5edff, metalness: 0.1, roughness: 1, normalScale: new THREE.Vector2(0.32, 0.32) }),
-    utility: createPhysicalMaterial({ color: 0x182232, metalness: 0.34, roughness: 0.72 }),
+    utility: createPhysicalMaterial({
+      color: 0x1d293b,
+      metalness: 0.34,
+      roughness: 0.78,
+      roughnessMap: antennaMaps.roughnessMap,
+      normalMap: antennaMaps.normalMap,
+      normalScale: new THREE.Vector2(0.24, 0.24),
+    }),
     spawnPlatform: createPhysicalMaterial({ ...deckMaps, color: 0xcce9ff, metalness: 0.2, roughness: 1, normalScale: new THREE.Vector2(0.3, 0.3) }),
     spawnSupport: createPhysicalMaterial({
       color: 0xffffff,
