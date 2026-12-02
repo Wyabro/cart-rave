@@ -381,6 +381,28 @@ function compileLandmarkTrim(building) {
     for (const y of [1, 2.4, 3.8]) {
       trim.push(massBox(section, section.x, top + y, section.z, section.width * 0.75, 0.32, section.depth * 0.65, 0x93949c));
     }
+    // Mechanical cooling-tower penthouse on the second twin slab.
+    const second = getLandmarkSections(building)[1];
+    if (second) {
+      trim.push(massBox(second, second.x, top + 1.4, second.z, second.width * 0.56, 2.8, second.depth * 0.48, 0x455365));
+      trim.push(massBox(second, second.x, top + 2.95, second.z, second.width * 0.60, 0.32, second.depth * 0.52, 0x7a8896));
+    }
+  } else if (building.landmark === "spire") {
+    // Stepped spire collar & broadcast service deck below the antenna.
+    crown(0, 0, building.crownHeight + 0.3, 6.2, 0.7, 6.2, 0x627386);
+    crown(0, 0, building.crownHeight + 1.2, 3.6, 1.4, 3.6, 0x455568);
+  }
+  // Billboard backing frame behind landmark neon signs so signs never float bare.
+  if (building.neonAccent) {
+    const totalHeight = building.roofY - building.bottomY;
+    const signY = building.bottomY + totalHeight * 0.72;
+    const [section] = getLandmarkSections(building);
+    const signFacade = getInwardFacadeFrame(section, signY, 0.10);
+    const frameW = Math.min(16.8, signFacade.faceWidth * 0.52);
+    trim.push({
+      ...massBox(section, signFacade.x, signY, signFacade.z, frameW, 2.9, 0.24, 0x1e2836),
+      yaw: Math.atan2(signFacade.normalX, signFacade.normalZ),
+    });
   }
   for (const section of getLandmarkSections(building)) {
     const top = section.roofY;
@@ -1941,6 +1963,225 @@ export function createNightShiftPartyDressing(root, layout) {
   };
 }
 
+const SEARCHLIGHT_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vNormalDir;
+  varying vec3 vViewDir;
+  varying vec3 vTint;
+  void main() {
+    vUv = uv;
+    #ifdef USE_INSTANCING_COLOR
+      vTint = instanceColor;
+    #else
+      vTint = vec3(0.72, 0.86, 1.0);
+    #endif
+    vec4 worldPos = modelMatrix * instanceMatrix * vec4(position, 1.0);
+    vNormalDir = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+    vViewDir = normalize(cameraPosition - worldPos.xyz);
+    gl_Position = projectionMatrix * viewMatrix * worldPos;
+  }
+`;
+
+const SEARCHLIGHT_FRAGMENT = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vNormalDir;
+  varying vec3 vViewDir;
+  varying vec3 vTint;
+  void main() {
+    float along = smoothstep(0.0, 0.08, vUv.y) * pow(1.0 - vUv.y, 1.55);
+    float edge = pow(abs(dot(normalize(vNormalDir), normalize(vViewDir))), 1.35);
+    float alpha = along * edge * 0.24;
+    gl_FragColor = vec4(vTint, alpha);
+  }
+`;
+
+/**
+ * Adds High/Medium ambient city life strictly outside the playable roof: pulsing skyline
+ * aviation strobes, four slow-sweeping distant rooftop searchlights, and drifting traffic
+ * glints along the -94m street grid. Zero gameplay colliders; gated off on Low.
+ *
+ * @param {THREE.Group} root
+ * @param {ReturnType<typeof createNightShiftCityPlan>} plan
+ * @param {{ reducedMotion?: boolean }} [options]
+ */
+function createNightShiftAmbientCity(root, plan, options = {}) {
+  const reducedMotion = options.reducedMotion ?? (
+    typeof window !== "undefined"
+      && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true
+  );
+  const random = makeRng(plan.seed ^ 0x6a09e667);
+
+  // 1. Pulsing aviation warning strobes atop the tallest near & mid skyline towers.
+  const strobeTargets = plan.buildings
+    .filter((b) => b.id !== NIGHT_SHIFT_MAST_BUILDING_ID && (b.band === "near" || b.silhouette === "crown"))
+    .slice(0, 14)
+    .map((b, index) => ({
+      x: b.x,
+      y: b.roofY + b.crownHeight + b.antennaHeight + 0.8,
+      z: b.z,
+      phase: index * 1.13 + random() * 2.0,
+      rate: 0.0014 + random() * 0.0007,
+    }));
+  const strobeGeometry = new THREE.SphereGeometry(0.55, 6, 4);
+  const strobeMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    fog: false,
+    toneMapped: false,
+  });
+  const strobes = new THREE.InstancedMesh(strobeGeometry, strobeMaterial, Math.max(1, strobeTargets.length));
+  strobes.name = "night-shift-skyline-strobes";
+
+  // 2. Four slow-sweeping distant rooftop searchlight cones (well away from the moon gap).
+  const searchlightAnchors = plan.buildings
+    .filter((b) => b.band === "near" || (b.band === "mid" && b.detail === "core"))
+    .filter((b) => angularAbs(Math.atan2(b.z, b.x) - MOON_AZIMUTH) > 0.65)
+    .slice(0, 4)
+    .map((b, index) => ({
+      x: b.x,
+      y: b.roofY + b.crownHeight + 0.5,
+      z: b.z,
+      baseYaw: Math.atan2(-b.x, -b.z) + (index % 2 === 0 ? 0.55 : -0.55),
+      phase: index * 1.65,
+      tilt: 0.24 + (index % 2) * 0.08,
+      color: index % 2 === 0 ? 0x6ec2ff : 0xb38bff,
+    }));
+  const beamHeight = 165;
+  const beamGeometry = new THREE.CylinderGeometry(11.5, 0.9, beamHeight, 12, 1, true);
+  beamGeometry.translate(0, beamHeight * 0.5, 0);
+  const beamMaterial = new THREE.ShaderMaterial({
+    vertexShader: SEARCHLIGHT_VERTEX,
+    fragmentShader: SEARCHLIGHT_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  });
+  const searchlights = new THREE.InstancedMesh(beamGeometry, beamMaterial, Math.max(1, searchlightAnchors.length));
+  searchlights.name = "night-shift-searchlights";
+  const beamColor = new THREE.Color();
+  for (const [index, anchor] of searchlightAnchors.entries()) {
+    searchlights.setColorAt(index, beamColor.setHex(anchor.color));
+  }
+  if (searchlights.instanceColor) searchlights.instanceColor.needsUpdate = true;
+
+  // 3. Subtle moving street-level traffic glints along the -94m road grid below.
+  const roadOffsets = [-78, -51, 51, 78];
+  const trafficSpecs = [];
+  for (const offset of roadOffsets) {
+    for (const alongX of [false, true]) {
+      for (const dir of [-1, 1]) {
+        for (let car = 0; car < 2; car += 1) {
+          trafficSpecs.push({
+            offset: offset + dir * 2.25,
+            alongX,
+            dir,
+            start: -120 + random() * 240,
+            speed: 14 + random() * 8,
+            isHeadlight: car % 2 === 0,
+          });
+        }
+      }
+    }
+  }
+  const trafficGeometry = new THREE.BoxGeometry(0.65, 0.28, 1.35);
+  const trafficMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    fog: false,
+    toneMapped: false,
+  });
+  const traffic = new THREE.InstancedMesh(trafficGeometry, trafficMaterial, trafficSpecs.length);
+  traffic.name = "night-shift-street-traffic";
+  const trafficColor = new THREE.Color();
+  for (const [index, car] of trafficSpecs.entries()) {
+    traffic.setColorAt(index, trafficColor.setHex(car.isHeadlight ? 0xd8c896 : 0xb83a56));
+  }
+  if (traffic.instanceColor) traffic.instanceColor.needsUpdate = true;
+
+  const matrix = new THREE.Matrix4();
+  const pos = new THREE.Vector3();
+  const quat = new THREE.Quaternion();
+  const euler = new THREE.Euler();
+  const scale = new THREE.Vector3(1, 1, 1);
+  const strobeColor = new THREE.Color();
+
+  for (const [index, target] of strobeTargets.entries()) {
+    matrix.makeTranslation(target.x, target.y, target.z);
+    strobes.setMatrixAt(index, matrix);
+  }
+  strobes.instanceMatrix.needsUpdate = true;
+
+  function writeAmbientState(timeMs) {
+    const t = timeMs * 0.001;
+    for (const [index, target] of strobeTargets.entries()) {
+      const wave = 0.5 + 0.5 * Math.sin(timeMs * target.rate + target.phase);
+      const intensity = 0.16 + 0.84 * wave ** 8;
+      strobes.setColorAt(index, strobeColor.setRGB(intensity, intensity * 0.12, intensity * 0.22));
+    }
+    if (strobes.instanceColor) strobes.instanceColor.needsUpdate = true;
+
+    for (const [index, anchor] of searchlightAnchors.entries()) {
+      const sweep = Math.sin(t * 0.18 + anchor.phase) * 0.42;
+      const sway = Math.cos(t * 0.13 + anchor.phase) * 0.11;
+      euler.set(anchor.tilt + sway, anchor.baseYaw + sweep, 0, "YXZ");
+      quat.setFromEuler(euler);
+      pos.set(anchor.x, anchor.y, anchor.z);
+      matrix.compose(pos, quat, scale);
+      searchlights.setMatrixAt(index, matrix);
+    }
+    searchlights.instanceMatrix.needsUpdate = true;
+
+    for (const [index, car] of trafficSpecs.entries()) {
+      const span = 256;
+      const raw = ((car.start + car.dir * car.speed * t + span * 0.5) % span + span) % span - span * 0.5;
+      pos.set(car.alongX ? raw : car.offset, -93.45, car.alongX ? car.offset : raw);
+      euler.set(0, car.alongX ? Math.PI / 2 : 0, 0);
+      quat.setFromEuler(euler);
+      matrix.compose(pos, quat, scale);
+      traffic.setMatrixAt(index, matrix);
+    }
+    traffic.instanceMatrix.needsUpdate = true;
+  }
+  writeAmbientState(0);
+
+  for (const mesh of [strobes, searchlights, traffic]) {
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.frustumCulled = false;
+    root.add(mesh);
+  }
+
+  return {
+    strobes,
+    searchlights,
+    traffic,
+    diagnostics: Object.freeze({
+      strobeCount: strobeTargets.length,
+      searchlightCount: searchlightAnchors.length,
+      trafficCount: trafficSpecs.length,
+      hasGameplayCollider: false,
+      reducedMotion,
+    }),
+    applyQualityTier(knobs) {
+      const fullCity = knobs.skyExtras !== false;
+      strobes.visible = fullCity;
+      searchlights.visible = fullCity;
+      traffic.visible = fullCity;
+    },
+    update(timeMs) {
+      if (reducedMotion) return;
+      writeAmbientState(timeMs);
+    },
+    dispose() {
+      root.remove(strobes, searchlights, traffic);
+      for (const mesh of [strobes, searchlights, traffic]) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
+    },
+  };
+}
+
 /**
  * Builds exposed facade faces, corner-deck braces, and three batched skyline depth bands.
  * This module never receives Rapier's world, so it cannot change gameplay collision.
@@ -2127,6 +2368,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   const telecomMast = createNightShiftTelecomMast(root, plan, materials, options);
   const roofDressing = createNightShiftRoofDressing(root, plan, materials);
   const streets = createNightShiftStreetGrid(root);
+  const ambientCity = createNightShiftAmbientCity(root, plan, options);
 
   function applyQualityTier(knobs) {
     const fullCity = knobs.skyExtras !== false;
@@ -2135,6 +2377,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     extendedNeon.visible = fullCity;
     telecomMast.applyQualityTier(knobs);
     roofDressing.applyQualityTier(knobs);
+    ambientCity.applyQualityTier(knobs);
   }
 
   const diagnostics = Object.freeze({
@@ -2156,6 +2399,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     fullDrawCalls: 9 + telecomMast.diagnostics.fullDrawCalls + roofDressing.diagnostics.fullDrawCalls,
     telecomMast: telecomMast.diagnostics,
     roofDressing: roofDressing.diagnostics,
+    ambientCity: ambientCity.diagnostics,
   });
   root.userData.nightShiftCity = diagnostics;
 
@@ -2166,15 +2410,18 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     streets: streets.mesh,
     telecomMast,
     roofDressing,
+    ambientCity,
     diagnostics,
     applyQualityTier,
     update(timeMs) {
       telecomMast.update(timeMs);
+      ambientCity.update(timeMs);
     },
     dispose() {
       telecomMast.dispose();
       roofDressing.dispose();
       streets.dispose();
+      ambientCity.dispose();
       root.remove(
         tower,
         braces,

@@ -627,4 +627,78 @@ describe("Night Shift city architecture", () => {
     expect(reducedFinish.updraft.material.uniforms.uTime.value).toBe(0);
     reducedFinish.dispose();
   });
+
+  it("adds tiered skyline strobes, sweeping searchlights, and street traffic strictly outside the arena", () => {
+    const root = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial();
+    const architecture = createNightShiftCityArchitecture(
+      root,
+      createNightShiftCityPlan(),
+      [],
+      createTestMaterials(material),
+      { reducedMotion: false },
+    );
+    const ambient = architecture.ambientCity;
+    expect(ambient.strobes.name).toBe("night-shift-skyline-strobes");
+    expect(ambient.searchlights.name).toBe("night-shift-searchlights");
+    expect(ambient.traffic.name).toBe("night-shift-street-traffic");
+    expect(ambient.diagnostics.strobeCount).toBeGreaterThan(4);
+    expect(ambient.diagnostics.searchlightCount).toBe(4);
+    expect(ambient.diagnostics.trafficCount).toBeGreaterThan(16);
+    expect(ambient.diagnostics.hasGameplayCollider).toBe(false);
+
+    const beamNormals = ambient.searchlights.geometry.getAttribute("normal");
+    expect(beamNormals.array.every(Number.isFinite)).toBe(true);
+
+    const m = new THREE.Matrix4();
+    const p = new THREE.Vector3();
+    for (let i = 0; i < ambient.strobes.count; i++) {
+      ambient.strobes.getMatrixAt(i, m);
+      p.setFromMatrixPosition(m);
+      expect(Math.hypot(p.x, p.z)).toBeGreaterThan(90);
+    }
+    for (let i = 0; i < ambient.searchlights.count; i++) {
+      ambient.searchlights.getMatrixAt(i, m);
+      p.setFromMatrixPosition(m);
+      expect(Math.hypot(p.x, p.z)).toBeGreaterThan(90);
+    }
+    for (let i = 0; i < ambient.traffic.count; i++) {
+      ambient.traffic.getMatrixAt(i, m);
+      p.setFromMatrixPosition(m);
+      expect(p.y).toBeLessThan(-90);
+    }
+
+    const beforeTraffic = Float32Array.from(ambient.traffic.instanceMatrix.array);
+    architecture.update(5000);
+    expect(ambient.traffic.instanceMatrix.array).not.toEqual(beforeTraffic);
+    const snapshot = Float32Array.from(ambient.searchlights.instanceMatrix.array);
+    architecture.update(5000);
+    expect(ambient.searchlights.instanceMatrix.array).toEqual(snapshot);
+
+    architecture.applyQualityTier({ skyExtras: false });
+    expect(ambient.strobes.visible).toBe(false);
+    expect(ambient.searchlights.visible).toBe(false);
+    expect(ambient.traffic.visible).toBe(false);
+    architecture.applyQualityTier({ skyExtras: true });
+    expect(ambient.strobes.visible).toBe(true);
+    expect(ambient.searchlights.visible).toBe(true);
+    expect(ambient.traffic.visible).toBe(true);
+
+    architecture.dispose();
+    expect(root.getObjectByName("night-shift-searchlights")).toBeUndefined();
+
+    const reducedRoot = new THREE.Group();
+    const reducedArch = createNightShiftCityArchitecture(
+      reducedRoot,
+      createNightShiftCityPlan(),
+      [],
+      createTestMaterials(material),
+      { reducedMotion: true },
+    );
+    const frozenBeams = Float32Array.from(reducedArch.ambientCity.searchlights.instanceMatrix.array);
+    reducedArch.update(90000);
+    expect(reducedArch.ambientCity.searchlights.instanceMatrix.array).toEqual(frozenBeams);
+    reducedArch.dispose();
+    material.dispose();
+  });
 });
