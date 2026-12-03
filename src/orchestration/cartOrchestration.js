@@ -156,7 +156,8 @@ function npcBoostPathIsUnsafe(from, to) {
 
   return Boolean(
     Simulation.boostSegmentExitsClassicDisc?.(from.x, from.z, runwayEnd.x, runwayEnd.z, 1.25)
-    || Simulation.boostSegmentExitsOctagon?.(from.x, from.z, runwayEnd.x, runwayEnd.z, 1.25),
+    || Simulation.boostSegmentExitsOctagon?.(from.x, from.z, runwayEnd.x, runwayEnd.z, 1.25)
+    || Simulation.boostSegmentExitsSquareArena?.(from.x, from.z, runwayEnd.x, runwayEnd.z, from.y ?? 0, 1.5),
   );
 }
 
@@ -1302,7 +1303,7 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
   const fallYThreshold = CONFIG.fall.yThreshold;
   // * Grounded-ish only — never hop while already falling / mid-air / on booth.
   if (p.y < fallYThreshold + 3) return;
-  if (p.y > (CONFIG.booth?.platformY ?? 6) - 0.5) return;
+  if (Simulation.isOnSpawnBooth(p)) return;
   if (Math.abs(lv.y) > 2.2) return;
 
   // * Near-hazard band (edge-save). Reuse the same keep-outs as nitro / reverse gates.
@@ -1310,7 +1311,12 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
   const edgeProx = ncfg.edgeProximityM ?? 3.2;
   nearHazard = Simulation.isNpcNearHazardEdge(p.x, p.z, edgeProx);
   // * Classic outer rim (not in hazard helper — only center hole / level voids).
-  if (!nearHazard && CONFIG.record?.radius != null) {
+  if (
+    !nearHazard
+    && !Simulation.isSquareArenaActive?.()
+    && !Simulation.isOctagonArenaActive?.()
+    && CONFIG.record?.radius != null
+  ) {
     const outer = CONFIG.record.radius - edgeProx;
     if (Math.hypot(p.x, p.z) > outer) nearHazard = true;
   }

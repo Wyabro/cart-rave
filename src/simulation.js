@@ -1041,27 +1041,54 @@ function wallBounceReach() {
  * @param {number} [_vz] unused
  * @returns {{ outX: number, outZ: number, accel: number, depth: number } | null}
  */
-export function computeWallKeepOutBounce(px, pz, _vx, _vz) {
-  const zones = (_levelHazards ?? _octagonHazards)?.circularKeepOuts;
-  if (!zones?.length) return null;
-
+export function computeWallKeepOutBounce(px, pz, _vx, _vz, py = 0) {
   const reach = wallBounceReach();
   let best = null;
   let bestDepth = 0;
-  for (let i = 0; i < zones.length; i += 1) {
-    const ko = zones[i];
-    if (!ko.wall) continue;
-    const dx = px - ko.x;
-    const dz = pz - ko.z;
-    const dist = Math.hypot(dx, dz);
-    const surfaceGap = dist - ko.radius;
-    const depth = clamp((reach - surfaceGap) / reach, 0, 1);
-    if (depth <= 0 || depth <= bestDepth) continue;
-    const len = dist || 1;
-    bestDepth = depth;
-    best = dist > 1e-6
-      ? { outX: dx / len, outZ: dz / len, depth }
-      : { outX: 1, outZ: 0, depth };
+
+  const zones = (_levelHazards ?? _octagonHazards)?.circularKeepOuts;
+  if (zones?.length) {
+    for (let i = 0; i < zones.length; i += 1) {
+      const ko = zones[i];
+      if (!ko.wall) continue;
+      const dx = px - ko.x;
+      const dz = pz - ko.z;
+      const dist = Math.hypot(dx, dz);
+      const surfaceGap = dist - ko.radius;
+      const depth = clamp((reach - surfaceGap) / reach, 0, 1);
+      if (depth <= 0 || depth <= bestDepth) continue;
+      const len = dist || 1;
+      bestDepth = depth;
+      best = dist > 1e-6
+        ? { outX: dx / len, outZ: dz / len, depth }
+        : { outX: 1, outZ: 0, depth };
+    }
+  }
+
+  const boxes = _squareArenaHazards?.boxKeepOuts;
+  if (boxes?.length) {
+    for (let i = 0; i < boxes.length; i += 1) {
+      const ko = boxes[i];
+      if (!ko.wall) continue;
+      if (py > (ko.maxY ?? WALL_BOUNCE_MAX_Y)) continue;
+      const cx = clamp(px, ko.x - ko.hx, ko.x + ko.hx);
+      const cz = clamp(pz, ko.z - ko.hz, ko.z + ko.hz);
+      const dx = px - cx;
+      const dz = pz - cz;
+      const dist = Math.hypot(dx, dz);
+      const depth = clamp((reach - dist) / reach, 0, 1);
+      if (depth <= 0 || depth <= bestDepth) continue;
+      bestDepth = depth;
+      if (dist > 1e-6) {
+        best = { outX: dx / dist, outZ: dz / dist, depth };
+      } else {
+        const penX = ko.hx - Math.abs(px - ko.x);
+        const penZ = ko.hz - Math.abs(pz - ko.z);
+        best = penX <= penZ
+          ? { outX: px >= ko.x ? 1 : -1, outZ: 0, depth: 1 }
+          : { outX: 0, outZ: pz >= ko.z ? 1 : -1, depth: 1 };
+      }
+    }
   }
   if (!best) return null;
 
@@ -1101,10 +1128,11 @@ function applyWallKeepOutBounce(cart, dtFixed) {
 
   const pos = _scratchPos;
   // * A cart launched onto the pile top is inside the radius but not wedged — leave it be.
-  if (pos.y > WALL_BOUNCE_MAX_Y) return;
+  // * Square-arena box keep-outs carry per-box maxY so carts on high roofs are unaffected.
+  if (!_squareArenaHazards?.boxKeepOuts?.length && pos.y > WALL_BOUNCE_MAX_Y) return;
 
   const lv = _scratchLinvel;
-  const b = computeWallKeepOutBounce(pos.x, pos.z, lv.x, lv.z);
+  const b = computeWallKeepOutBounce(pos.x, pos.z, lv.x, lv.z, pos.y);
   if (!b) return;
 
   const d = resolveWallKeepOutDeltaV(lv.x, lv.z, b, dtFixed);
@@ -1185,7 +1213,7 @@ function applyGeometryUnstick(cart, dtFixed, nowMs) {
   if (!cart?.body || cart.respawnAtMs != null || !dtFixed || dtFixed <= 0) return;
 
   const pos = _scratchPos;
-  if (pos.y > CONFIG.booth.platformY - 1.0) {
+  if (isOnSpawnBooth(pos)) {
     cart.unstickStillSinceMs = 0;
     return;
   }
@@ -1680,6 +1708,22 @@ function applyLevelAcLauncher(cart, nowMs) {
 let _octagonHazards = null;
 
 /**
+ * Open-square arena hazard descriptor (e.g. Night Shift rooftop): all four outer edges
+ * are kill drops, plus optional axis-aligned solid `boxKeepOuts` (raised stage plinths,
+ * ground props, corner spawn supports).
+ *
+ * @type {{
+ *   arenaHalf?: number,
+ *   boxKeepOuts?: readonly {
+ *     x: number, z: number, hx: number, hz: number,
+ *     margin?: number, maxY?: number, solid?: boolean, wall?: boolean, isHighRoof?: boolean,
+ *   }[],
+ *   acLaunchers?: readonly object[],
+ * } | null}
+ */
+let _squareArenaHazards = null;
+
+/**
  * Classifies a fall position against the active level's high-value scoring kill zones.
  * "corner_void": inside a Storerooms square-void footprint (small skirt past the lip so
  * carts nudged over the chamfer still count). Levels without square voids return null.
@@ -1724,7 +1768,14 @@ function isOnPodiumHighGround(x, z) {
  * Registers the active level's NPC hazard model. Pass `null` (or a level with no special
  * hazards) to restore the default circular Classic Record behavior.
  *
- * @param {typeof _levelHazards & { isOctagon?: boolean }} hazards
+ * @param {(typeof _levelHazards & {
+ *   isOctagon?: boolean,
+ *   isSquareArena?: boolean,
+ *   boxKeepOuts?: readonly {
+ *     x: number, z: number, hx: number, hz: number,
+ *     margin?: number, maxY?: number, solid?: boolean, wall?: boolean, isHighRoof?: boolean,
+ *   }[],
+ * }) | null} hazards
  */
 export function setLevelHazards(hazards) {
   _levelAcLaunchers = hazards?.acLaunchers?.length ? hazards.acLaunchers : null;
@@ -1734,6 +1785,10 @@ export function setLevelHazards(hazards) {
       : null;
   _octagonHazards =
     hazards && hazards.isOctagon === true && hazards.arenaHalf != null && !_levelHazards
+      ? hazards
+      : null;
+  _squareArenaHazards =
+    hazards && hazards.isSquareArena === true && hazards.arenaHalf != null && !_levelHazards && !_octagonHazards
       ? hazards
       : null;
 }
@@ -1883,6 +1938,9 @@ export function isNpcNearHazardEdge(px, pz, extraProximityM = 3.2) {
       }
     }
     return false;
+  }
+  if (_squareArenaHazards) {
+    return Math.max(Math.abs(px), Math.abs(pz)) > _squareArenaHazards.arenaHalf - prox;
   }
   if (CONFIG.record.centerHole?.enabled !== false) {
     const holeLip = CONFIG.record.innerRadius + (CONFIG.record.physics?.holeClearance ?? 0.45);
@@ -2421,6 +2479,321 @@ export function isOctagonArenaActive() {
   return !!_octagonHazards;
 }
 
+export function isSquareArenaActive() {
+  return !!_squareArenaHazards;
+}
+
+const SQUARE_ARENA_RIM_BAND = 5.0;
+const BOX_KEEPOUT_AVOID_BAND = 2.6;
+
+/**
+ * Pushes an XZ point out of every active solid box keep-out (2 passes settle corners).
+ *
+ * @param {number} x
+ * @param {number} z
+ * @param {number} [extraMargin=0]
+ * @param {number} [py=0]
+ * @returns {{ x: number, z: number }}
+ */
+function pushPointOutOfBoxKeepOuts(x, z, extraMargin = 0, py = 0) {
+  const boxes = _squareArenaHazards?.boxKeepOuts;
+  if (!boxes?.length) return { x, z };
+  let px = x;
+  let pz = z;
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let i = 0; i < boxes.length; i += 1) {
+      const ko = boxes[i];
+      if (py > (ko.maxY ?? Infinity)) continue;
+      const needX = ko.hx + (ko.margin ?? 1.2) + extraMargin;
+      const needZ = ko.hz + (ko.margin ?? 1.2) + extraMargin;
+      const dx = px - ko.x;
+      const dz = pz - ko.z;
+      const ax = Math.abs(dx);
+      const az = Math.abs(dz);
+      if (ax < needX && az < needZ) {
+        const penX = needX - ax;
+        const penZ = needZ - az;
+        if (penX <= penZ) {
+          px = ko.x + (dx >= 0 ? needX : -needX);
+        } else {
+          pz = ko.z + (dz >= 0 ? needZ : -needZ);
+        }
+      }
+    }
+  }
+  return { x: px, z: pz };
+}
+
+/**
+ * Tangent escape heading (unit XZ) around a solid AABB keep-out, choosing the side
+ * pointing closer to the chase target.
+ *
+ * @param {number} px
+ * @param {number} pz
+ * @param {{ x: number, z: number, hx: number, hz: number }} box
+ * @param {number} [targetX]
+ * @param {number} [targetZ]
+ * @returns {{ x: number, z: number }}
+ */
+export function boxKeepOutTangentEscape(px, pz, box, targetX, targetZ) {
+  const cx = clamp(px, box.x - box.hx, box.x + box.hx);
+  const cz = clamp(pz, box.z - box.hz, box.z + box.hz);
+  let dx = px - cx;
+  let dz = pz - cz;
+  let dist = Math.hypot(dx, dz);
+  if (dist < 1e-6) {
+    const penX = box.hx - Math.abs(px - box.x);
+    const penZ = box.hz - Math.abs(pz - box.z);
+    if (penX <= penZ) {
+      dx = px >= box.x ? 1 : -1;
+      dz = 0;
+    } else {
+      dx = 0;
+      dz = pz >= box.z ? 1 : -1;
+    }
+    dist = 1;
+  }
+  let tx = -dz / dist;
+  let tz = dx / dist;
+  if (typeof targetX === "number" && typeof targetZ === "number") {
+    const toTx = targetX - px;
+    const toTz = targetZ - pz;
+    if (tx * toTx + tz * toTz < 0) {
+      tx = -tx;
+      tz = -tz;
+    }
+  }
+  return { x: tx, z: tz };
+}
+
+/**
+ * Steers an AI heading around solid box keep-outs (Night Shift plinths, props, spawn supports).
+ *
+ * @param {number} px
+ * @param {number} pz
+ * @param {number} py
+ * @param {THREE.Vector3} dir
+ * @param {number} [targetX]
+ * @param {number} [targetZ]
+ */
+export function applyBoxKeepOutAvoidance(px, pz, py, dir, targetX, targetZ) {
+  const boxes = _squareArenaHazards?.boxKeepOuts;
+  if (!boxes?.length) return;
+  let rx = 0;
+  let rz = 0;
+  let tx = 0;
+  let tz = 0;
+  for (let i = 0; i < boxes.length; i += 1) {
+    const ko = boxes[i];
+    if (py > (ko.maxY ?? Infinity)) continue;
+    const cx = clamp(px, ko.x - ko.hx, ko.x + ko.hx);
+    const cz = clamp(pz, ko.z - ko.hz, ko.z + ko.hz);
+    const dx = px - cx;
+    const dz = pz - cz;
+    const dist = Math.hypot(dx, dz);
+    const margin = ko.margin ?? 1.2;
+    const reach = margin + BOX_KEEPOUT_AVOID_BAND;
+    if (dist >= reach) continue;
+
+    let outX, outZ;
+    if (dist > 1e-6) {
+      outX = dx / dist;
+      outZ = dz / dist;
+    } else {
+      const penX = ko.hx - Math.abs(px - ko.x);
+      const penZ = ko.hz - Math.abs(pz - ko.z);
+      outX = penX <= penZ ? (px >= ko.x ? 1 : -1) : 0;
+      outZ = penX <= penZ ? 0 : (pz >= ko.z ? 1 : -1);
+    }
+
+    if (ko.wall) {
+      const headOn = clamp(-(dir.x * outX + dir.z * outZ), 0, 1);
+      if (headOn > 0) {
+        const esc = boxKeepOutTangentEscape(px, pz, ko, targetX, targetZ);
+        const proximity = clamp((reach - dist) / reach, 0, 1);
+        const w = headOn * proximity * WALL_TANGENT_GAIN;
+        tx += esc.x * w;
+        tz += esc.z * w;
+      }
+    }
+
+    const strength = clamp((reach - dist) / BOX_KEEPOUT_AVOID_BAND, 0, 2.2);
+    rx += outX * strength;
+    rz += outZ * strength;
+  }
+  if (rx === 0 && rz === 0 && tx === 0 && tz === 0) return;
+  dir.x += rx * 1.5 + tx;
+  dir.z += rz * 1.5 + tz;
+  if (dir.lengthSq() < 1e-6) dir.set(rx + tx, 0, rz + tz);
+  dir.normalize();
+}
+
+/**
+ * Nearest active box keep-out by signed surface distance (for tangent-escape commit).
+ *
+ * @param {number} px
+ * @param {number} pz
+ * @param {number} py
+ * @returns {{ box: object, dist: number } | null}
+ */
+function nearestLevelBoxKeepOut(px, pz, py) {
+  const boxes = _squareArenaHazards?.boxKeepOuts;
+  if (!boxes?.length) return null;
+  let best = null;
+  let bestD = Infinity;
+  for (let i = 0; i < boxes.length; i += 1) {
+    const ko = boxes[i];
+    if (py > (ko.maxY ?? Infinity)) continue;
+    const cx = clamp(px, ko.x - ko.hx, ko.x + ko.hx);
+    const cz = clamp(pz, ko.z - ko.hz, ko.z + ko.hz);
+    const d = Math.hypot(px - cx, pz - cz);
+    if (d < bestD) {
+      bestD = d;
+      best = ko;
+    }
+  }
+  return best ? { box: best, dist: bestD } : null;
+}
+
+/**
+ * True if segment A→B intersects any active solid box keep-out at height `py`.
+ *
+ * @param {number} ax
+ * @param {number} az
+ * @param {number} bx
+ * @param {number} bz
+ * @param {number} [py=0]
+ * @param {number} [extraMargin=0.3]
+ * @returns {boolean}
+ */
+function findBlockingBoxKeepOut(ax, az, bx, bz, py = 0, extraMargin = 0.3) {
+  const boxes = _squareArenaHazards?.boxKeepOuts;
+  if (!boxes?.length) return false;
+  for (let i = 0; i < boxes.length; i += 1) {
+    const ko = boxes[i];
+    if (py > (ko.maxY ?? Infinity)) continue;
+    const pad = extraMargin;
+    if (segmentIntersectsAabb(
+      ax, az, bx, bz,
+      ko.x - ko.hx - pad, ko.z - ko.hz - pad,
+      ko.x + ko.hx + pad, ko.z + ko.hz + pad,
+    )) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Exact seconds-to-edge along planar velocity on an axis-aligned square arena.
+ *
+ * @param {number} px
+ * @param {number} pz
+ * @param {number} lvx
+ * @param {number} lvz
+ * @param {number} arenaHalf
+ * @returns {number}
+ */
+export function squareArenaSecondsToEdge(px, pz, lvx, lvz, arenaHalf) {
+  let minT = Infinity;
+  if (lvx > 0.5) minT = Math.min(minT, (arenaHalf - px) / lvx);
+  else if (lvx < -0.5) minT = Math.min(minT, (arenaHalf + px) / -lvx);
+  if (lvz > 0.5) minT = Math.min(minT, (arenaHalf - pz) / lvz);
+  else if (lvz < -0.5) minT = Math.min(minT, (arenaHalf + pz) / -lvz);
+  return minT;
+}
+
+/**
+ * Steers an open-square arena NPC inward when approaching any of the four exposed kill edges.
+ *
+ * @param {number} px
+ * @param {number} pz
+ * @param {{ x: number, z: number }} lv
+ * @param {THREE.Vector3} dir
+ */
+function applySquareArenaRimAvoidance(px, pz, lv, dir) {
+  const arenaHalf = _squareArenaHazards.arenaHalf;
+  const strength = computeBackroomsOuterRimStrength(
+    px, pz, lv.x, lv.z, arenaHalf, SQUARE_ARENA_RIM_BAND,
+  );
+  if (strength <= 0) return;
+  const axis = squareFloorOutwardAxis(px, pz);
+  dir.x -= axis.x * strength * 1.35;
+  dir.z -= axis.z * strength * 1.35;
+  if (dir.lengthSq() < 1e-6) dir.set(-axis.x, 0, -axis.z);
+  dir.normalize();
+}
+
+/**
+ * Abort opportunistic nitro when the bot→target runway leaves the safe square roof
+ * or slams into a solid box obstacle (plinth / prop / spawn support).
+ *
+ * @param {number} ax
+ * @param {number} az
+ * @param {number} bx
+ * @param {number} bz
+ * @param {number} [py=0]
+ * @param {number} [marginM=1.5]
+ * @returns {boolean}
+ */
+export function boostSegmentExitsSquareArena(ax, az, bx, bz, py = 0, marginM = 1.5) {
+  if (!_squareArenaHazards) return false;
+  const margin = Number.isFinite(marginM) ? marginM : 1.5;
+  const safe = _squareArenaHazards.arenaHalf - margin;
+  if (Math.max(Math.abs(ax), Math.abs(az)) > safe) return true;
+  if (Math.max(Math.abs(bx), Math.abs(bz)) > safe) return true;
+  return findBlockingBoxKeepOut(ax, az, bx, bz, py, 0.35);
+}
+
+/**
+ * Finds the route AC launcher whose target roof matches an elevated chase target.
+ *
+ * @param {number} targetX
+ * @param {number} targetZ
+ * @returns {object | null}
+ */
+export function findRouteAcLauncherForTarget(targetX, targetZ) {
+  const launchers = _levelAcLaunchers;
+  if (!launchers?.length) return null;
+  let best = null;
+  let bestD2 = Infinity;
+  for (let i = 0; i < launchers.length; i += 1) {
+    const l = launchers[i];
+    if (l.kind !== "route" || !Number.isFinite(l.targetX) || !Number.isFinite(l.targetZ)) continue;
+    const dx = targetX - l.targetX;
+    const dz = targetZ - l.targetZ;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      best = l;
+    }
+  }
+  return best;
+}
+
+/**
+ * Clamps a target point into the safe open-square roof and out of solid box keep-outs.
+ *
+ * @param {number} x
+ * @param {number} z
+ * @param {boolean} cautious
+ * @param {{ reachOuter?: boolean, allowHighRoof?: boolean, py?: number }} [opts]
+ * @returns {{ x: number, z: number }}
+ */
+export function clampSquareArenaAiTarget(x, z, cautious, opts = {}) {
+  const arenaHalf = _squareArenaHazards.arenaHalf;
+  const margin = cautious ? 6.5 : (opts.reachOuter ? 2.5 : 5.0);
+  const maxCoord = arenaHalf - margin;
+  const outX = clamp(x, -maxCoord, maxCoord);
+  const outZ = clamp(z, -maxCoord, maxCoord);
+  if (opts.allowHighRoof) return { x: outX, z: outZ };
+  const kept = pushPointOutOfBoxKeepOuts(outX, outZ, cautious ? 0.8 : 0.3, opts.py ?? 0);
+  return {
+    x: clamp(kept.x, -maxCoord, maxCoord),
+    z: clamp(kept.z, -maxCoord, maxCoord),
+  };
+}
+
 /**
  * Abort opportunistic nitro when the bot→target segment leaves the safe octagon deck.
  * No-ops (false) when not on an octagon arena — never mis-fire on Classic/Storerooms.
@@ -2482,19 +2855,15 @@ function isAiCautiousPhase(allCarts, netSlots) {
   // * Read the round clock in its own domain instead.
   if (getRoundClockNowMs() - round.startedAtMs < AI_CAUTIOUS_MS) return true;
 
-  const boothMinR = CONFIG.record.radius * 0.82;
   for (let i = 0; i < (netSlots?.length ?? 0); i += 1) {
     const s = netSlots[i];
     if (!s || s.kind !== "human" || !s.connId) continue;
     const cart = allCarts?.[i];
     if (!cart?.body) continue;
     const pos = cart.body.translation();
-    const dist = Math.hypot(pos.x, pos.z);
-    // * "On a spawn booth" = elevated AND out at booth radius. This was an OR: a
-    // * floor-level human parked beyond 0.82R held every bot in permanent cautious
-    // * phase, whose chase cap is ALSO 0.82R (clampAiTargetAwayFromHazards) — bots
-    // * stalled at exactly the boundary against the deep rim-campers AI-4 punishes.
-    if (pos.y > CONFIG.record.y + 2.5 && dist > boothMinR) return true;
+    // * "On a spawn booth" = elevated AND out at booth radius (uses isOnSpawnBooth so
+    // * Night Shift's 3.4m high roofs inside the spawn ring don't trigger global caution).
+    if (isOnSpawnBooth(pos)) return true;
   }
   return false;
 }
@@ -2718,6 +3087,9 @@ function clampAiTargetAwayFromHazards(x, z, cautious, opts = {}) {
   if (_octagonHazards) {
     return clampOctagonAiTarget(x, z, cautious);
   }
+  if (_squareArenaHazards) {
+    return clampSquareArenaAiTarget(x, z, cautious, opts);
+  }
   if (_levelHazards?.arenaHalf != null) {
     return clampBackroomsAiTarget(x, z, cautious);
   }
@@ -2776,6 +3148,12 @@ function hardEdgeVictimBias(x, z) {
     const half = _octagonHazards.arenaHalf;
     const fromRim = half - edgeDist;
     if (fromRim < 4.0) return clamp(1 - fromRim / 4.0, 0, 1);
+    return 0;
+  }
+  if (_squareArenaHazards) {
+    const cheb = Math.max(Math.abs(x), Math.abs(z));
+    const fromRim = _squareArenaHazards.arenaHalf - cheb;
+    if (fromRim < 4.5) return clamp(1 - fromRim / 4.5, 0, 1);
     return 0;
   }
   if (CONFIG.record.centerHole?.enabled !== false) {
@@ -2921,6 +3299,7 @@ export function findNearestHumanTarget(fromPos, allCarts, netSlots, slotIndex = 
 
   return {
     x: targetX + (Math.random() - 0.5) * jitter,
+    y: nearestPos.y,
     z: targetZ + (Math.random() - 0.5) * jitter,
   };
 }
@@ -2932,6 +3311,12 @@ function pickAiPatrolTarget(cautious = false, slotIndex = 0) {
       return pickBackroomsCornerPatrolTarget(cautious, slotIndex);
     }
     return pickBackroomsWanderTarget(cautious);
+  }
+  if (_squareArenaHazards) {
+    const span = _squareArenaHazards.arenaHalf - (cautious ? 8 : 6);
+    const rx = (Math.random() * 2 - 1) * span;
+    const rz = (Math.random() * 2 - 1) * span;
+    return clampSquareArenaAiTarget(rx, rz, cautious);
   }
 
   const angle = Math.random() * Math.PI * 2;
@@ -2955,6 +3340,15 @@ function pickAiRandomWanderTarget(fromPos, cautious, slotIndex = 0) {
       return pickBackroomsCornerPatrolTarget(false, slotIndex);
     }
     return pickBackroomsWanderTarget(false);
+  }
+  if (_squareArenaHazards) {
+    const cheb = Math.max(Math.abs(fromPos.x), Math.abs(fromPos.z));
+    const span = cheb > _squareArenaHazards.arenaHalf - 8
+      ? _squareArenaHazards.arenaHalf * 0.45
+      : _squareArenaHazards.arenaHalf - (cautious ? 8 : 6);
+    const rx = (Math.random() * 2 - 1) * span;
+    const rz = (Math.random() * 2 - 1) * span;
+    return clampSquareArenaAiTarget(rx, rz, cautious);
   }
 
   if (cautious) {
@@ -3014,7 +3408,7 @@ function ensureAiBehaviorState(cart) {
  * @param {object[]|null} netSlots Network slot metadata.
  * @param {number} nowMs Current time in milliseconds.
  * @param {number} [slotIndex] Cart slot for corner-sweep variety.
- * @returns {{ x: number, z: number, aiDriveIntent?: "chase" | "patrol" }}
+ * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol" }}
  */
 function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   ensureAiBehaviorState(cart);
@@ -3118,6 +3512,18 @@ function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
         aiDriveIntent: "chase",
       };
     }
+    if (_squareArenaHazards) {
+      const targetElevated = (humanTarget.y ?? 0) > 2.4;
+      return {
+        ...clampSquareArenaAiTarget(humanTarget.x, humanTarget.z, cautious, {
+          reachOuter: true,
+          allowHighRoof: targetElevated,
+          py: fromPos.y,
+        }),
+        y: humanTarget.y ?? 0,
+        aiDriveIntent: "chase",
+      };
+    }
     // * reachOuter: when chasing a human, let the goal reach closer to the arena rim so bots
     // * follow edge-campers instead of stopping short at the safe-annulus cap.
     return {
@@ -3159,9 +3565,9 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   const p = _scratchPos;
 
   // * Spawn platform: force bots to drive toward the arena center until they roll
-  // * off the booth and land on the main floor. Prevents beeline suicide across
-  // * corner voids (Backrooms) or the center hole (Classic) at round start / respawn.
-  const onSpawnPlatform = p.y > CONFIG.booth.platformY - 0.5;
+  // * off the booth and land on the main floor. Uses isOnSpawnBooth so elevated
+  // * arenas (Night Shift's 3.4m high roofs) don't trigger a false spawn-deck override.
+  const onSpawnPlatform = isOnSpawnBooth(p);
   if (onSpawnPlatform) {
     cart.aiDriveIntent = "recover";
     // * Classic disc: "toward center" must stop SHORT of the center hole — with the
@@ -3229,6 +3635,18 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       const escape = gutterWaypointAroundHole(hole, targetX, targetZ, false);
       cart.aiTarget.x = escape.x;
       cart.aiTarget.z = escape.z;
+      cart._aiWorkingTarget = null;
+    }
+  }
+
+  // * Night Shift: if chasing an elevated target on a high roof from the ground, route
+  // * through the matching route AC launcher so the bot launches up to contest the stage.
+  if (_squareArenaHazards && !onSpawnPlatform) {
+    const targetY = cart.aiTarget?.y ?? 0;
+    if (p.y < 2.2 && targetY > 2.4) {
+      const launcher = findRouteAcLauncherForTarget(cart.aiTarget.x, cart.aiTarget.z);
+      cart._aiWorkingTarget = launcher ? { x: launcher.x, z: launcher.z } : null;
+    } else {
       cart._aiWorkingTarget = null;
     }
   }
@@ -3359,6 +3777,11 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
           }
         }
       }
+    } else if (_squareArenaHazards) {
+      // * Open square roof: all four outer edges are death drops — never reverse near them.
+      // * Solid box keep-outs (plinths, props, spawn supports) are excluded so wedged bots can reverse off.
+      const rimCheb = Math.max(Math.abs(p.x), Math.abs(p.z));
+      nearHazard = rimCheb > _squareArenaHazards.arenaHalf - 3.5;
     } else if (CONFIG.record.centerHole?.enabled !== false) {
       // * Classic: check distance to center-hole physics lip AND the outer rim —
       // * both are death edges, and blind 600-1500ms reverses walked bots straight
@@ -3406,6 +3829,10 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       applyCircularKeepOutAvoidance(p.x, p.z, toTarget);
       applyOctagonRimAvoidance(p.x, p.z, lv, toTarget);
     }
+  } else if (_squareArenaHazards) {
+    // * Open square roof: steer away from all four exposed edges and around solid box obstacles.
+    applyBoxKeepOutAvoidance(p.x, p.z, p.y, toTarget, activeTarget.x, activeTarget.z);
+    applySquareArenaRimAvoidance(p.x, p.z, lv, toTarget);
   } else if (CONFIG.record.centerHole?.enabled !== false) {
     // * Classic Record: reactive radial push away from the center hole + the rim.
     applyClassicCenterHoleAvoidance(p.x, p.z, lv, toTarget);
@@ -3418,6 +3845,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   let inAvoidanceBand = false;
   let escapeMode = "tangent"; // "tangent" (circle a void) | "inward" (leave a kill rim)
   let escapeKeepOut = null; // solid circular obstacle to circle, when that's the wedge (AI-2)
+  let escapeBoxKeepOut = null; // solid AABB obstacle to circle (Night Shift plinths/props/supports)
   if (_levelHazards?.arenaHalf != null) {
     const { cheb } = nearestSquareHole(p.x, p.z);
     const edge = _levelHazards.half + _levelHazards.avoidMargin;
@@ -3449,6 +3877,18 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       inAvoidanceBand = true;
       escapeMode = "inward";
     }
+  } else if (_squareArenaHazards) {
+    const nearBox = nearestLevelBoxKeepOut(p.x, p.z, p.y);
+    if (nearBox && nearBox.dist < (nearBox.box.margin ?? 1.2) + BOX_KEEPOUT_AVOID_BAND) {
+      inAvoidanceBand = true;
+      escapeBoxKeepOut = nearBox.box;
+    }
+    const rimCheb = Math.max(Math.abs(p.x), Math.abs(p.z));
+    if (rimCheb > _squareArenaHazards.arenaHalf - SQUARE_ARENA_RIM_BAND) {
+      inAvoidanceBand = true;
+      escapeMode = "inward";
+      escapeBoxKeepOut = null;
+    }
   } else if (CONFIG.record.centerHole?.enabled !== false) {
     const holeLip = CONFIG.record.innerRadius + (CONFIG.record.physics?.holeClearance ?? 0.45);
     const band = 4.5;
@@ -3461,7 +3901,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   // * the Storerooms centerpiece at 2-3 m/s never dropped under the 2.0 gate, so it
   // * ground there forever (playtest 2026-07-15 residual of AI-2). Death voids keep
   // * the tight gate: committing at speed near a lip would drive carts along the edge.
-  const commitSpeedCap = escapeKeepOut ? 3.2 : 2.0;
+  const commitSpeedCap = (escapeKeepOut || escapeBoxKeepOut) ? 3.2 : 2.0;
   if (inAvoidanceBand && speedCheck < commitSpeedCap && now >= cart.aiAvoidanceCommitUntilMs) {
     cart.aiAvoidanceCommitUntilMs = now + 1500;
   }
@@ -3470,7 +3910,13 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     cart.aiDriveIntent = "escape";
     // * Escape vector — tangent to circle a void, or straight inward to leave a kill rim.
     let escapeX, escapeZ;
-    if (escapeKeepOut) {
+    if (escapeBoxKeepOut) {
+      const esc = boxKeepOutTangentEscape(
+        p.x, p.z, escapeBoxKeepOut, activeTarget.x, activeTarget.z,
+      );
+      escapeX = esc.x;
+      escapeZ = esc.z;
+    } else if (escapeKeepOut) {
       // * Circle the solid furniture toward the chase target, not the nearest corner void.
       const esc = circularKeepOutTangentEscape(
         p.x, p.z, escapeKeepOut, cart.aiTarget.x, cart.aiTarget.z,
@@ -3561,6 +4007,17 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       if (secondsToEdge < 0.38 && Math.abs(yawDiff) > 1.05) {
         forward = -0.85;
       }
+    }
+  } else if (_squareArenaHazards) {
+    // * Open-square roof time-to-death brake across all four exposed edges.
+    const secondsToEdge = squareArenaSecondsToEdge(
+      p.x, p.z, lv.x, lv.z, _squareArenaHazards.arenaHalf,
+    );
+    if (secondsToEdge < 0.8) {
+      forward *= clamp(secondsToEdge / 0.8, 0.3, 1);
+    }
+    if (secondsToEdge < 0.38 && Math.abs(yawDiff) > 1.05) {
+      forward = -0.85;
     }
   } else if (_octagonHazards) {
     // * NPC-SELFKO-3: Classic time-to-death brake on the octagon. Wander/patrol bots

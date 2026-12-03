@@ -64,11 +64,11 @@ describe("Night Shift blockout", () => {
     const [west, east, north, south] = NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers;
     expect(west).toMatchObject({
       kind: "route", x: -5, z: 0, targetX: -23, targetZ: 0,
-      halfWidth: 2.1, cooldownMs: 750, horizontalSpeed: 25, verticalSpeed: 18,
+      halfWidth: 2.1, cooldownMs: 750, horizontalSpeed: 20, verticalSpeed: 22.5,
     });
     expect(east).toMatchObject({ ...west, id: "east-route", x: 5, targetX: 23 });
-    expect(north).toMatchObject({ kind: "vertical", x: 0, z: 6, cooldownMs: 750 });
-    expect(south).toMatchObject({ kind: "vertical", x: 0, z: -6, cooldownMs: 750 });
+    expect(north).toMatchObject({ kind: "vertical", x: 0, z: 6, cooldownMs: 750, verticalSpeed: 32.5 });
+    expect(south).toMatchObject({ kind: "vertical", x: 0, z: -6, cooldownMs: 750, verticalSpeed: 32.5 });
     expect(north.verticalSpeed).toBeGreaterThan(west.verticalSpeed);
     expect(south.verticalSpeed).toBeGreaterThan(east.verticalSpeed);
   });
@@ -128,6 +128,10 @@ describe("Night Shift blockout", () => {
     const rapier = await initRapier();
     const previousRigidBodyDesc = rapier.RigidBodyDesc;
     const previousColliderDesc = rapier.ColliderDesc;
+    const previousCombineRule = rapier.CoefficientCombineRule;
+    if (!rapier.CoefficientCombineRule) {
+      rapier.CoefficientCombineRule = { Average: 0, Min: 1, Multiply: 2, Max: 3 };
+    }
     rapier.RigidBodyDesc = {
       fixed: () => ({
         setTranslation(x, y, z) {
@@ -141,6 +145,8 @@ describe("Night Shift blockout", () => {
         halfExtents: { x, y, z },
         setFriction(value) { this.friction = value; return this; },
         setRestitution(value) { this.restitution = value; return this; },
+        setFrictionCombineRule(rule) { this.frictionCombineRule = rule; return this; },
+        setRestitutionCombineRule(rule) { this.restitutionCombineRule = rule; return this; },
       }),
     };
     let nextHandle = 1;
@@ -192,7 +198,9 @@ describe("Night Shift blockout", () => {
       const colliders = level.recordColliderHandles
         .map((handle) => world.getCollider(handle))
         .filter(Boolean);
-      expect(colliders).toHaveLength(13);
+      // 1 mainRoof + 2 highRoofs + 4 spawnPlatforms = 7 floor colliders.
+      expect(colliders).toHaveLength(7);
+      const minCombine = rapier.CoefficientCombineRule?.Min;
       for (const x of [-23, 23]) {
         const deck = colliders.find((collider) => {
           const center = collider.translation();
@@ -200,9 +208,18 @@ describe("Night Shift blockout", () => {
         });
         expect(deck.translation().y + deck.desc.halfExtents.y).toBeCloseTo(3.4);
         expect(deck.desc.halfExtents).toEqual({ x: 6, y: 0.3, z: 6 });
-        expect(deck.desc).toMatchObject({ friction: 0.82, restitution: 0.08 });
+        expect(deck.desc).toMatchObject({
+          friction: config.record.friction,
+          restitution: config.record.restitution,
+          restitutionCombineRule: minCombine,
+        });
+        expect(deck.desc.frictionCombineRule).toBeUndefined();
       }
-      for (const collider of colliders) {
+      const propColliders = level.bollardColliderHandles
+        .map((handle) => world.getCollider(handle))
+        .filter(Boolean);
+      expect(propColliders).toHaveLength(NIGHT_SHIFT_BLOCKOUT_LAYOUT.propBoxes.length);
+      for (const collider of [...colliders, ...propColliders]) {
         const { x, y, z } = collider.translation();
         const half = collider.desc.halfExtents;
         const overlapsDeck = Math.abs(Math.abs(x) - 23) < 6 + half.x
@@ -216,13 +233,18 @@ describe("Night Shift blockout", () => {
       }
       for (const prop of NIGHT_SHIFT_BLOCKOUT_LAYOUT.propBoxes) {
         expect(scene.getObjectByName(`night-shift-prop-${prop.id}`), prop.id).toBeTruthy();
-        const collider = colliders.find((candidate) => {
+        const collider = propColliders.find((candidate) => {
           const position = candidate.translation();
           return Math.abs(position.x - prop.x) < 1e-6
             && Math.abs(position.y - prop.y) < 1e-6
             && Math.abs(position.z - prop.z) < 1e-6;
         });
         expect(collider, prop.id).toBeTruthy();
+        expect(collider.desc).toMatchObject({
+          friction: 0.25,
+          restitution: 0.5,
+          frictionCombineRule: minCombine,
+        });
       }
 
       const signals = scene.getObjectByName("night-shift-stage-signals");
@@ -240,7 +262,19 @@ describe("Night Shift blockout", () => {
         expect(raisedDeckVertices.length).toBeGreaterThan(0);
         expect(Math.max(...raisedDeckVertices)).toBeLessThan(3.43);
       }
-      const perimeterColliders = level.boothColliderHandles.map((handle) => world.getCollider(handle));
+      const allEdgeColliders = level.boothColliderHandles.map((handle) => world.getCollider(handle));
+      // 2 highRoofPlinths + 4 spawn supports + 4 edge baffles = 10 edge colliders.
+      expect(allEdgeColliders).toHaveLength(10);
+      const plinthColliders = allEdgeColliders.slice(0, 2);
+      for (const [index, plinth] of NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths.entries()) {
+        expect(plinthColliders[index].translation()).toEqual({ x: plinth.x, y: 1.4, z: plinth.z });
+        expect(plinthColliders[index].desc).toMatchObject({
+          friction: 0.2,
+          restitution: 0.45,
+          frictionCombineRule: minCombine,
+        });
+      }
+      const perimeterColliders = allEdgeColliders.slice(2);
       const expected = [
         ...getNightShiftSpawnPlatforms(config).map((platform) => ({
           x: platform.x, y: 1.85, z: platform.z, yaw: platform.yaw, halfSize: [3, 1.85, 2],
@@ -255,7 +289,11 @@ describe("Night Shift blockout", () => {
         const { x, y, z, yaw, halfSize } = expected[index];
         expect(collider.translation()).toEqual({ x, y, z });
         expect(collider.desc.halfExtents).toEqual({ x: halfSize[0], y: halfSize[1], z: halfSize[2] });
-        expect(collider.desc).toMatchObject({ friction: 0.82, restitution: 0.08 });
+        expect(collider.desc).toMatchObject({
+          friction: 0.2,
+          restitution: 0.45,
+          frictionCombineRule: minCombine,
+        });
         expect(collider.body.rotation).toEqual({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
         return {
           inverse: new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z).invert(),
@@ -320,12 +358,13 @@ describe("Night Shift blockout", () => {
       expect(disposeSignals).toHaveBeenCalledOnce();
       expect(disposeCasings).toHaveBeenCalledOnce();
       expect(scene.getObjectByName("night-shift-blockout")).toBeUndefined();
-      for (const collider of [...colliders, ...perimeterColliders]) {
+      for (const collider of [...colliders, ...allEdgeColliders, ...propColliders]) {
         expect(world.getCollider(collider.handle)).toBeNull();
       }
     } finally {
       rapier.RigidBodyDesc = previousRigidBodyDesc;
       rapier.ColliderDesc = previousColliderDesc;
+      rapier.CoefficientCombineRule = previousCombineRule;
     }
   });
 

@@ -83,7 +83,7 @@ describe("NIGHT-SHIFT-VENT-1", () => {
     step(cart);
 
     expect(cart.body.applyImpulse).toHaveBeenCalledTimes(1);
-    expect(cart.velocity).toEqual({ x: 0, y: 26, z: 0 });
+    expect(cart.velocity).toEqual({ x: 0, y: 32.5, z: 0 });
   });
 
   it("does not fire on a client or outside the running phase", () => {

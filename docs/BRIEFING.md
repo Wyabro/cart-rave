@@ -1,8 +1,8 @@
 # Cart Clash — Agent Briefing
 
 > **GENERATED — do not hand-edit.** Regenerate: `npm run briefing` (the pre-commit hook does this on every commit; `npm run qa` only *checks* freshness, read-only).
-> Generated 2026-12-02 at commit `19699f84` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
-> Source digest: `64405d59`
+> Generated 2026-12-03 at commit `08b2b5b0` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
+> Source digest: `f8a7c7e4`
 
 **Read order (every tool, cold start):** this file → [AGENTS.md](../AGENTS.md) (canonical rules + how work is executed) → [docs/STATUS.md](./STATUS.md) top sections → `npm run dashboard` for observed evidence (git/gates/captures) when you can run npm → deeper docs only as needed.
 
@@ -18,7 +18,7 @@ Playtesting and stabilization — External playtest is gated on BACKLOG Block 1.
 
 ## ACTIVE CARD
 
-NIGHT-SHIFT-STAGE-CLEAR-1: playtest flush decks in NIGHT-SHIFT-STAGE-CLEAR-1-PT-1
+NIGHT-SHIFT-PLAY-1: playtest collisions, +25% launchers, and AI in NIGHT-SHIFT-PLAY-1-PT-1
 
 Assess and state the lane before editing. This heading names the card; it is **not** a lane assessment or permission to edit.
 

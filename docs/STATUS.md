@@ -120,7 +120,7 @@ Live rows only. Shipped and closed cards live in
 
 ### Next actions
 
-1. **NIGHT-SHIFT-STAGE-CLEAR-1**: playtest flush decks in **NIGHT-SHIFT-STAGE-CLEAR-1-PT-1**.
+1. **NIGHT-SHIFT-PLAY-1**: playtest collisions, +25% launchers, and AI in **NIGHT-SHIFT-PLAY-1-PT-1**.
 2. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Owed: **DEATH-ARENA-GFX-PT-1**, **SHATTER-GFX-PT-1**, **RAVE-GFX-*-PT-1**, **STORE-GFX-*-PT-1**, **SUNDIAL-GFX-*-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)

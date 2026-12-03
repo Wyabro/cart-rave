@@ -28,6 +28,13 @@ const AC_MAX_BODY_Y = 1.55;
 const AC_MAX_VERTICAL_SPEED = 2;
 const AC_COOLDOWN_MS = 750;
 const SPAWN_SUPPORT_INSET = 1;
+const DEFAULT_ROOFTOP_SPAWN_RING_RADIUS = 42;
+const DEFAULT_ROOFTOP_SPAWN_ANGLE_OFFSET = Math.PI / 4;
+const DEFAULT_SPAWN_SUPPORT_HALF_EXTENT = 3.55;
+const WALL_SLIDE_FRICTION = 0.2;
+const WALL_RESTITUTION = 0.45;
+const PROP_SLIDE_FRICTION = 0.25;
+const PROP_RESTITUTION = 0.5;
 
 /** Turns the west-stage kit halfway around the roof center so left and right stay a designed pair. */
 function mirrorWestStageProps(westProps) {
@@ -71,8 +78,8 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
       cooldownMs: AC_COOLDOWN_MS,
       targetX: -23,
       targetZ: 0,
-      horizontalSpeed: 25,
-      verticalSpeed: 18,
+      horizontalSpeed: 20,
+      verticalSpeed: 22.5,
     }),
     Object.freeze({
       id: "east-route",
@@ -85,8 +92,8 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
       cooldownMs: AC_COOLDOWN_MS,
       targetX: 23,
       targetZ: 0,
-      horizontalSpeed: 25,
-      verticalSpeed: 18,
+      horizontalSpeed: 20,
+      verticalSpeed: 22.5,
     }),
     Object.freeze({
       id: "north-chaos",
@@ -97,7 +104,7 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
       maxBodyY: AC_MAX_BODY_Y,
       maxVerticalSpeed: AC_MAX_VERTICAL_SPEED,
       cooldownMs: AC_COOLDOWN_MS,
-      verticalSpeed: 26,
+      verticalSpeed: 32.5,
     }),
     Object.freeze({
       id: "south-chaos",
@@ -108,7 +115,7 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
       maxBodyY: AC_MAX_BODY_Y,
       maxVerticalSpeed: AC_MAX_VERTICAL_SPEED,
       cooldownMs: AC_COOLDOWN_MS,
-      verticalSpeed: 26,
+      verticalSpeed: 32.5,
     }),
   ]),
   // Ground-level equipment flanks each stage. Both raised decks are open for combat.
@@ -127,15 +134,81 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
 });
 
 /**
- * Keeps AC launch data available without claiming any internal square voids. The simulation
- * registers launchers separately from AI hole avoidance, so Night Shift uses the conservative
- * default outer-rim model instead of Storerooms' corner-hole routing.
+ * Builds the Night Shift AI hazard descriptor: open square roof perimeter (±36m),
+ * solid box keep-outs for the two raised stage plinths, ground props, and corner spawn
+ * supports, plus AC launcher definitions for host physics and AI elevation routing.
  *
- * @returns {{ squareHoles: never[], acLaunchers: readonly object[] }}
+ * @param {object} [config]
+ * @returns {{
+ *   isSquareArena: true,
+ *   arenaHalf: number,
+ *   squareHoles: never[],
+ *   boxKeepOuts: ReadonlyArray<object>,
+ *   acLaunchers: readonly object[],
+ * }}
  */
-export function getNightShiftBlockoutHazards() {
+export function getNightShiftBlockoutHazards(config = null) {
+  const spawnSupports = config
+    ? getNightShiftSpawnPlatforms(config).map((platform) => {
+      const cos = Math.abs(Math.cos(platform.yaw));
+      const sin = Math.abs(Math.sin(platform.yaw));
+      const hx = (platform.supportWidth * cos + platform.supportDepth * sin) / 2;
+      const hz = (platform.supportWidth * sin + platform.supportDepth * cos) / 2;
+      return Object.freeze({
+        x: platform.x,
+        z: platform.z,
+        hx,
+        hz,
+        margin: 1.2,
+        maxY: platform.supportY + platform.supportHeight / 2,
+        solid: true,
+        wall: true,
+      });
+    })
+    : [0, 1, 2, 3].map((index) => {
+      const angle = DEFAULT_ROOFTOP_SPAWN_ANGLE_OFFSET + index * (Math.PI / 2);
+      return Object.freeze({
+        x: DEFAULT_ROOFTOP_SPAWN_RING_RADIUS * Math.cos(angle),
+        z: DEFAULT_ROOFTOP_SPAWN_RING_RADIUS * Math.sin(angle),
+        hx: DEFAULT_SPAWN_SUPPORT_HALF_EXTENT,
+        hz: DEFAULT_SPAWN_SUPPORT_HALF_EXTENT,
+        margin: 1.2,
+        maxY: 3.7,
+        solid: true,
+        wall: true,
+      });
+    });
+
+  const boxKeepOuts = Object.freeze([
+    ...NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths.map((plinth) => Object.freeze({
+      x: plinth.x,
+      z: plinth.z,
+      hx: plinth.width / 2,
+      hz: plinth.depth / 2,
+      margin: 1.5,
+      maxY: HIGH_ROOF_TOP_Y - 0.3,
+      solid: true,
+      wall: true,
+      isHighRoof: true,
+    })),
+    ...NIGHT_SHIFT_BLOCKOUT_LAYOUT.propBoxes.map((prop) => Object.freeze({
+      x: prop.x,
+      z: prop.z,
+      hx: prop.width / 2,
+      hz: prop.depth / 2,
+      margin: 1.2,
+      maxY: prop.y + prop.height / 2 + 0.2,
+      solid: true,
+      wall: true,
+    })),
+    ...spawnSupports,
+  ]);
+
   return {
+    isSquareArena: true,
+    arenaHalf: ARM_HALF_LENGTH,
     squareHoles: [],
+    boxKeepOuts,
     acLaunchers: NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers,
   };
 }
@@ -192,8 +265,12 @@ function disposeMaterial(material) {
  * @param {THREE.Material[]} ownedMaterials
  * @param {any[]} bodies
  * @param {number[]} handles
+ * @param {{ friction: number, restitution: number, frictionCombineRule?: number | null,
+ *   restitutionCombineRule?: number | null }} surface
  */
-function addBox(root, world, spec, material, ownedGeometries, ownedMaterials, bodies, handles) {
+function addBox(
+  root, world, spec, material, ownedGeometries, ownedMaterials, bodies, handles, surface,
+) {
   const geometry = new THREE.BoxGeometry(spec.width, spec.height, spec.depth);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(spec.x, spec.y, spec.z);
@@ -212,12 +289,16 @@ function addBox(root, world, spec, material, ownedGeometries, ownedMaterials, bo
     const halfYaw = spec.yaw / 2;
     body.setRotation({ x: 0, y: Math.sin(halfYaw), z: 0, w: Math.cos(halfYaw) }, true);
   }
-  const collider = world.createCollider(
-    RAPIER.ColliderDesc.cuboid(spec.width / 2, spec.height / 2, spec.depth / 2)
-      .setFriction(0.82)
-      .setRestitution(0.08),
-    body,
-  );
+  const desc = RAPIER.ColliderDesc.cuboid(spec.width / 2, spec.height / 2, spec.depth / 2)
+    .setFriction(surface.friction)
+    .setRestitution(surface.restitution);
+  if (surface.frictionCombineRule != null && desc.setFrictionCombineRule) {
+    desc.setFrictionCombineRule(surface.frictionCombineRule);
+  }
+  if (surface.restitutionCombineRule != null && desc.setRestitutionCombineRule) {
+    desc.setRestitutionCombineRule(surface.restitutionCombineRule);
+  }
+  const collider = world.createCollider(desc, body);
   bodies.push(body);
   handles.push(collider.handle);
   return mesh;
@@ -279,7 +360,32 @@ export function initRooftop(scene, world, config) {
   const bodies = [];
   const recordColliderHandles = [];
   const edgeColliderHandles = [];
+  const bollardColliderHandles = [];
   const spawnPlatforms = getNightShiftSpawnPlatforms(config);
+
+  const minCombine = RAPIER.CoefficientCombineRule?.Min ?? null;
+  // Floors keep Average friction (for cart grip) and Min restitution (no phantom landing bounce).
+  const floorSurface = {
+    friction: config.record.friction ?? 0.8,
+    restitution: config.record.restitution ?? 0.05,
+    restitutionCombineRule: minCombine,
+  };
+  const spawnDeckSurface = {
+    friction: config.booth?.friction ?? 1.2,
+    restitution: config.booth?.restitution ?? 0.0,
+    restitutionCombineRule: minCombine,
+  };
+  // Vertical obstacles use FrictionCombineRule.Min so carts scrape/glance cleanly instead of grabbing.
+  const wallSurface = {
+    friction: WALL_SLIDE_FRICTION,
+    restitution: WALL_RESTITUTION,
+    frictionCombineRule: minCombine,
+  };
+  const propSurface = {
+    friction: PROP_SLIDE_FRICTION,
+    restitution: PROP_RESTITUTION,
+    frictionCombineRule: minCombine,
+  };
 
   const moonHemi = new THREE.HemisphereLight(0xa8c6ff, 0x151b2b, 2.15);
   const roofKey = new THREE.DirectionalLight(0xe8f0ff, 4.6);
@@ -293,7 +399,7 @@ export function initRooftop(scene, world, config) {
       ...roof,
       y: FLOOR_TOP_Y - FLOOR_THICKNESS / 2,
       height: FLOOR_THICKNESS,
-    }, roofMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles);
+    }, roofMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles, floorSurface);
   }
 
   for (const plinth of NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths) {
@@ -301,7 +407,7 @@ export function initRooftop(scene, world, config) {
       ...plinth,
       y: FLOOR_TOP_Y + HIGH_ROOF_PLINTH_HEIGHT / 2,
       height: HIGH_ROOF_PLINTH_HEIGHT,
-    }, utilityPlinthMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles);
+    }, utilityPlinthMaterial, ownedGeometries, ownedMaterials, bodies, edgeColliderHandles, wallSurface);
   }
 
   for (const roof of NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofs) {
@@ -312,12 +418,12 @@ export function initRooftop(scene, world, config) {
       width: HIGH_ROOF_SIZE,
       height: FLOOR_THICKNESS,
       depth: HIGH_ROOF_SIZE,
-    }, highRoofMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles);
+    }, highRoofMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles, floorSurface);
   }
 
   for (const prop of NIGHT_SHIFT_BLOCKOUT_LAYOUT.propBoxes) {
     const material = prop.kind === "speaker" ? speakerMaterial : acPropMaterial;
-    addBox(root, world, prop, material, ownedGeometries, ownedMaterials, bodies, recordColliderHandles);
+    addBox(root, world, prop, material, ownedGeometries, ownedMaterials, bodies, bollardColliderHandles, propSurface);
   }
 
   const supportShells = [];
@@ -330,7 +436,7 @@ export function initRooftop(scene, world, config) {
       height: platform.supportHeight,
       depth: platform.supportDepth,
       yaw: platform.yaw,
-    }, spawnSupportMaterial, ownedGeometries, ownedMaterials, bodies, edgeColliderHandles));
+    }, spawnSupportMaterial, ownedGeometries, ownedMaterials, bodies, edgeColliderHandles, wallSurface));
     addBox(root, world, {
       x: platform.x,
       y: platform.y,
@@ -339,7 +445,7 @@ export function initRooftop(scene, world, config) {
       height: platform.height,
       depth: platform.depth,
       yaw: platform.yaw,
-    }, spawnPlatformMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles);
+    }, spawnPlatformMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles, spawnDeckSurface);
   }
 
   // Spawn-side baffles prevent an immediate backward fall while keeping the long edges exposed.
@@ -354,7 +460,7 @@ export function initRooftop(scene, world, config) {
       ...parapet,
       y: 0.65,
       height: 1.3,
-    }, spawnSupportMaterial, ownedGeometries, ownedMaterials, bodies, edgeColliderHandles)
+    }, spawnSupportMaterial, ownedGeometries, ownedMaterials, bodies, edgeColliderHandles, wallSurface)
   ));
   const perimeter = createNightShiftPerimeter(root, supportShells, baffleShells, spawnSupportMaterial);
 
@@ -423,7 +529,7 @@ export function initRooftop(scene, world, config) {
     recordColliderHandles,
     pitWallColliderHandle: edgeColliderHandles[0] ?? null,
     boothColliderHandles: edgeColliderHandles,
-    bollardColliderHandles: [],
+    bollardColliderHandles,
     boothNeonMeshes: [],
     spindleLight: null,
     spindleLightColorPink: null,
@@ -431,7 +537,7 @@ export function initRooftop(scene, world, config) {
     pitInnerRadius: 0,
     recordLabelMat: null,
     upgradeRecordReflector: null,
-    aiHazards: getNightShiftBlockoutHazards(),
+    aiHazards: getNightShiftBlockoutHazards(config),
     nightShiftDiagnostics: cityArchitecture.diagnostics,
     update: (timeMs) => {
       cityArchitecture.update(timeMs);

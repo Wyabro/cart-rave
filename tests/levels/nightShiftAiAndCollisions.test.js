@@ -1,0 +1,118 @@
+import { afterEach, describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { getNightShiftBlockoutHazards } from "../../src/levels/rooftop.js";
+import {
+  applyBoxKeepOutAvoidance,
+  boostSegmentExitsSquareArena,
+  boxKeepOutTangentEscape,
+  clampSquareArenaAiTarget,
+  computeWallKeepOutBounce,
+  findRouteAcLauncherForTarget,
+  getEdgeVictimBias,
+  isNpcNearHazardEdge,
+  isSquareArenaActive,
+  setLevelHazards,
+  squareArenaSecondsToEdge,
+} from "../../src/simulation.js";
+
+afterEach(() => {
+  setLevelHazards(null);
+});
+
+describe("Night Shift square-arena AI & obstacle physics", () => {
+  it("activates square-arena mode with box keep-outs for plinths, props, and spawn supports", () => {
+    const hazards = getNightShiftBlockoutHazards();
+    setLevelHazards(hazards);
+
+    expect(isSquareArenaActive()).toBe(true);
+    expect(hazards.arenaHalf).toBe(36);
+    // 2 plinths + 4 ground props + 4 corner spawn supports
+    expect(hazards.boxKeepOuts).toHaveLength(10);
+  });
+
+  it("clamps targets inside the safe square roof and pushes them out of solid plinths", () => {
+    setLevelHazards(getNightShiftBlockoutHazards());
+
+    // Outer edge clamp
+    const rim = clampSquareArenaAiTarget(40, -40, false);
+    expect(Math.abs(rim.x)).toBeLessThanOrEqual(31);
+    expect(Math.abs(rim.z)).toBeLessThanOrEqual(31);
+
+    // Inside west plinth (x=-23, z=0, hx=6, hz=6) → pushed outside
+    const pushed = clampSquareArenaAiTarget(-23, 0, false);
+    const insidePlinth = Math.abs(pushed.x - -23) < 6 && Math.abs(pushed.z) < 6;
+    expect(insidePlinth).toBe(false);
+
+    // allowHighRoof keeps chase target on the elevated deck
+    const highRoof = clampSquareArenaAiTarget(-23, 0, false, { allowHighRoof: true });
+    expect(highRoof).toEqual({ x: -23, z: 0 });
+  });
+
+  it("steers ground carts around plinths but ignores plinths when elevated on the high roof", () => {
+    setLevelHazards(getNightShiftBlockoutHazards());
+
+    // Ground cart heading straight into west plinth face at x=-17
+    const groundDir = new THREE.Vector3(-1, 0, 0);
+    applyBoxKeepOutAvoidance(-15.5, 1.0, 0.8, groundDir, -30, 4);
+    expect(groundDir.x).toBeGreaterThan(-0.95);
+    expect(Math.abs(groundDir.z)).toBeGreaterThan(0.1);
+
+    // Elevated cart on the high roof (y=4.1 > maxY=3.1) is unaffected
+    const highDir = new THREE.Vector3(-1, 0, 0);
+    applyBoxKeepOutAvoidance(-20, 0, 4.1, highDir, -25, 0);
+    expect(highDir.x).toBeCloseTo(-1, 5);
+    expect(highDir.z).toBeCloseTo(0, 5);
+  });
+
+  it("applies wall keep-out bounce against plinths on the ground, never on top of the high roof", () => {
+    setLevelHazards(getNightShiftBlockoutHazards());
+
+    const groundBounce = computeWallKeepOutBounce(-16.4, 0, -5, 0, 0.8);
+    expect(groundBounce).not.toBeNull();
+    expect(groundBounce.outX).toBeGreaterThan(0.9);
+
+    const roofBounce = computeWallKeepOutBounce(-23, 0, 0, 0, 4.1);
+    expect(roofBounce).toBeNull();
+  });
+
+  it("denies unsafe boosts off the square roof or through solid plinths", () => {
+    setLevelHazards(getNightShiftBlockoutHazards());
+
+    // Safe open mid-roof boost
+    expect(boostSegmentExitsSquareArena(0, -10, 0, -2, 0.8)).toBe(false);
+    // Boost off the north edge
+    expect(boostSegmentExitsSquareArena(0, 30, 0, 37, 0.8)).toBe(true);
+    // Ground boost straight through west plinth (x=-23 ± 6)
+    expect(boostSegmentExitsSquareArena(-14, 0, -26, 0, 0.8)).toBe(true);
+    // Elevated boost across the west high roof (y=4.1 > maxY) is clear
+    expect(boostSegmentExitsSquareArena(-20, 0, -26, 0, 4.1)).toBe(false);
+  });
+
+  it("reports edge victim bias, near-hazard edge, and seconds-to-edge on all four roof sides", () => {
+    setLevelHazards(getNightShiftBlockoutHazards());
+
+    expect(getEdgeVictimBias(0, 0)).toBe(0);
+    expect(getEdgeVictimBias(34.5, 0)).toBeGreaterThan(0.5);
+    expect(getEdgeVictimBias(0, -35)).toBeGreaterThan(0.7);
+
+    expect(isNpcNearHazardEdge(0, 0, 3.2)).toBe(false);
+    expect(isNpcNearHazardEdge(34, 0, 3.2)).toBe(true);
+    expect(isNpcNearHazardEdge(0, -34, 3.2)).toBe(true);
+
+    expect(squareArenaSecondsToEdge(30, 0, 12, 0, 36)).toBeCloseTo(0.5, 5);
+    expect(squareArenaSecondsToEdge(0, -30, 0, -20, 36)).toBeCloseTo(0.3, 5);
+    expect(squareArenaSecondsToEdge(0, 0, 0, 0, 36)).toBe(Infinity);
+  });
+
+  it("picks the matching route AC launcher for elevated targets and tangent-escapes plinths", () => {
+    const hazards = getNightShiftBlockoutHazards();
+    setLevelHazards(hazards);
+
+    expect(findRouteAcLauncherForTarget(-23, 1)?.id).toBe("west-route");
+    expect(findRouteAcLauncherForTarget(23, -2)?.id).toBe("east-route");
+
+    const westPlinth = hazards.boxKeepOuts[0];
+    const esc = boxKeepOutTangentEscape(-16, 1, westPlinth, -25, 10);
+    expect(esc.z).toBeGreaterThan(0.5);
+  });
+});
