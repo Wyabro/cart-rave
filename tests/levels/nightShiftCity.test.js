@@ -585,6 +585,11 @@ describe("Night Shift city architecture", () => {
     expect(finish.rotors.count).toBe(4);
     expect(finish.updraft.name).toBe("night-shift-ac-updraft");
     expect(finish.updraft.count).toBe(4);
+    expect(finish.stageTiles.name).toBe("night-shift-stage-floor-tiles");
+    expect(finish.stageTiles.count).toBe(16);
+    expect(finish.clubWashes.name).toBe("night-shift-club-washes");
+    expect(finish.partyMotes.name).toBe("night-shift-party-motes");
+    expect(finish.partyMotes.count).toBe(44);
 
     const rotorNormals = finish.rotors.geometry.getAttribute("normal");
     expect(rotorNormals.array.every(Number.isFinite)).toBe(true);
@@ -605,10 +610,15 @@ describe("Night Shift city architecture", () => {
 
     finish.applyQualityTier({ skyExtras: false });
     expect(finish.updraft.visible).toBe(false);
+    expect(finish.clubWashes.visible).toBe(false);
+    expect(finish.partyMotes.visible).toBe(false);
     expect(finish.rotors.visible).toBe(true);
     expect(finish.eqBars.visible).toBe(true);
+    expect(finish.stageTiles.visible).toBe(true);
     finish.applyQualityTier({ skyExtras: true });
     expect(finish.updraft.visible).toBe(true);
+    expect(finish.clubWashes.visible).toBe(true);
+    expect(finish.partyMotes.visible).toBe(true);
     finish.dispose();
     expect(root.children).toHaveLength(0);
 
@@ -661,7 +671,26 @@ describe("Night Shift city architecture", () => {
       ambient.searchlights.getMatrixAt(i, m);
       p.setFromMatrixPosition(m);
       expect(Math.hypot(p.x, p.z)).toBeGreaterThan(90);
+      // Verify searchlight anchor clears its host building's crown + antenna hardware.
+      const plan = createNightShiftCityPlan();
+      const host = plan.buildings.find((b) => Math.hypot(b.x - p.x, b.z - p.z) < 0.1);
+      expect(host).toBeDefined();
+      expect(host.id).not.toBe(NIGHT_SHIFT_MAST_BUILDING_ID);
+      expect(host.landmark).not.toBe("wide-midrise");
+      expect(p.y).toBeGreaterThan(host.roofY + host.crownHeight + host.antennaHeight + 2);
     }
+    // Verify tower facade shell sits strictly below the 0.6m main roof slab (no rim z-fighting).
+    const towerShell = root.getObjectByName("night-shift-tower-shell");
+    const towerUnitBounds = new THREE.Box3(
+      new THREE.Vector3(-0.5, -0.5, -0.5),
+      new THREE.Vector3(0.5, 0.5, 0.5),
+    );
+    for (let i = 0; i < towerShell.count; i++) {
+      towerShell.getMatrixAt(i, m);
+      expect(towerUnitBounds.clone().applyMatrix4(m).max.y).toBeLessThanOrEqual(-0.6);
+    }
+    // Verify endless city sprawl shader mesh sits inside the street grid group.
+    expect(root.getObjectByName("night-shift-city-sprawl")).toBeTruthy();
     for (let i = 0; i < ambient.traffic.count; i++) {
       ambient.traffic.getMatrixAt(i, m);
       p.setFromMatrixPosition(m);

@@ -485,6 +485,7 @@ export function initRooftop(scene, world, config) {
     update: (timeMs) => {
       cityArchitecture.update(timeMs);
       arenaFinish.update(timeMs);
+      partyDressing.update(timeMs);
       atmosphere.update(timeMs);
     },
     dispose,

@@ -515,6 +515,9 @@ export function createNightShiftMaterialBundle() {
       roughnessMap: roofSource.roughnessMap,
       normalMap: roofSource.normalMap,
       normalScale: new THREE.Vector2(0.24, 0.24),
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     }),
     roofWet: createPhysicalMaterial({
       ...puddleMaps,

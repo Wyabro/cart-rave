@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-03T04:41:47.728Z",
-    "commit": "54a2bc90"
+    "at": "2026-12-03T05:01:20.579Z",
+    "commit": "6f882e7a"
   },
-  "source_digest": "41cfcc41",
+  "source_digest": "31ce551f",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -972,9 +972,9 @@
         "state": "done"
       },
       {
-        "id": "NIGHT-SHIFT-GFX-1..6",
-        "what": "Night Shift atmo, arch, center, horizon, skyline×2",
-        "status": "✅ local (pushed); NIGHT-SHIFT-GFX-*-PT-1 owed",
+        "id": "NIGHT-SHIFT-GFX-LIFE-1",
+        "what": "Night Shift spotlights, roof z-fight, endless city & club life",
+        "status": "✅ local (pushed); NIGHT-SHIFT-GFX-LIFE-1-PT-1 owed",
         "state": "done"
       },
       {
@@ -985,7 +985,7 @@
       }
     ],
     "next_actions": [
-      "NIGHT-SHIFT-PLAY-2: playtest stage bounce, cleared props/baffles, and purple launchers in NIGHT-SHIFT-PLAY-2-PT-1.",
+      "NIGHT-SHIFT-GFX-LIFE-1: playtest NIGHT-SHIFT-GFX-LIFE-1-PT-1 (spotlights, roof z-fight, city, club life).",
       "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: DEATH-ARENA-GFX-PT-1, SHATTER-GFX-PT-1, RAVE-GFX-*-PT-1, STORE-GFX-*-PT-1, SUNDIAL-GFX-*-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
@@ -1138,11 +1138,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 8,
+          "High": 9,
           "Medium": 32,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-GFX-LIFE-1-PT-1 - Night Shift unobstructed spotlights, roof z-fight fix, endless city below, and rooftop club life",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-LIFE-1-PT-1 - Night Shift underground rooftop club visuals, endless city below, clean searchlights, and zero roof z-fighting.** Local build (pushed, not yet deployed).<br>1. Start Solo on Night Shift on High and look around the skyline: verify the four sweeping neon searchlights clear every building, spire, water tank, and mast with zero beam clipping.<br>2. Drive around the roof perimeter, AC launchers, puddles, and raised stages: verify zero roof or edge z-fighting, crisp flush neon club court markings & runway dashes, animated Side A/B stage floor light tiles, slow-drifting colored club washes, twinkling multicolored festoons, and rising perimeter party motes.<br>3. Look over the edge at the city below: verify the glowing infinite concrete-jungle street grid, busier traffic streams, and lower-hemisphere urban sprawl light carpet extending to the horizon.<br>4. Repeat on `?preset=low` and verify smooth FPS, clean cart/launcher readability, and zero visual glitches.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "NIGHT-SHIFT-PLAY-2-PT-1 - Night Shift stage bounce, cleared props/baffles, and spaced purple launchers",

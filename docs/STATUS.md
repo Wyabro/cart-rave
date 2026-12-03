@@ -115,12 +115,12 @@ Live rows only. Shipped and closed cards live in
 | RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1 | Cart Rave 4-card pass (atmo, booths/pit, center, bowl/crowd) | ✅ shipped `f007ed4b` Worker `317ddd75` (`index-Dq2cXrXH.js`, 28 refs, 0×404); **RAVE-GFX-*-PT-1** owed |
 | SHATTER-GFX-1 | Cart death explosion visual overhaul (plasma shader, multi-axis shockwaves, velocity sparks, billowing smoke, cooling scrap, shaft flare) | ✅ shipped `6745892b` (in prod `c5419f61`, Worker `eb3bf56c`); **SHATTER-GFX-PT-1** owed |
 | DEATH-ARENA-GFX-1 | Sundial water-death + arena finishes | ✅ shipped `c5419f61` Worker `eb3bf56c` (`index-CdWvSYgr.js`, 29 refs, 0×404); **DEATH-ARENA-GFX-PT-1** owed |
-| NIGHT-SHIFT-GFX-1..6 | Night Shift atmo, arch, center, horizon, skyline×2 | ✅ local (pushed); **NIGHT-SHIFT-GFX-*-PT-1** owed |
+| NIGHT-SHIFT-GFX-LIFE-1 | Night Shift spotlights, roof z-fight, endless city & club life | ✅ local (pushed); **NIGHT-SHIFT-GFX-LIFE-1-PT-1** owed |
 | BRAND-1 | Domain cutover | 🧊 frozen ([brand.md](./brand.md)) |
 
 ### Next actions
 
-1. **NIGHT-SHIFT-PLAY-2**: playtest stage bounce, cleared props/baffles, and purple launchers in **NIGHT-SHIFT-PLAY-2-PT-1**.
+1. **NIGHT-SHIFT-GFX-LIFE-1**: playtest **NIGHT-SHIFT-GFX-LIFE-1-PT-1** (spotlights, roof z-fight, city, club life).
 2. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Owed: **DEATH-ARENA-GFX-PT-1**, **SHATTER-GFX-PT-1**, **RAVE-GFX-*-PT-1**, **STORE-GFX-*-PT-1**, **SUNDIAL-GFX-*-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
