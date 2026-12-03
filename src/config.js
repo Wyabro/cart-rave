@@ -200,6 +200,7 @@ const physics = {
     hop: {
       impulse: 25, // N·s scale — upward hop impulse
       cooldownMs: 500, // ms — minimum time between hops
+      bufferMs: 110, // ms — client-local hop input buffer (fires on first grounded/off-cooldown tick)
       // * Landing thud window — rising-edge floor contact after a hop (not every bump).
       landingMaxMs: 900, // ms — abandon hop-landing await after this long airborne
       airborneVy: 1.15, // m/s — upward vel that counts as "left the ground" after hop
@@ -261,6 +262,13 @@ const physics = {
       // * AUDIO-RAM-IMPACT-1: raised 0.25→0.45; cap-362/363 proved the path but rams sat at
       // * ~0.24 effective gain under default sliders — inaudible against music.
       crashVolumeFloor: 0.45, // unitless — playCartCrash volume max(floor, floor + intensity * 1.0)
+      // * FEEL-POLISH-1: heavy boosted ram micro-hitstop (presentation-only, lighter than 80ms KO hitstop)
+      heavyHitStopMs: 30, // ms — ~2-frame pose freeze on heavy boosted rams
+      heavyHitStopBlendMs: 60, // ms — pose catch-up blend after heavy-ram micro-hitstop
+      heavyHitStopMinIntensity: 0.55, // unitless — boosted ram intensity threshold for micro-hitstop
+      // * FEEL-POLISH-1: brief BGM low-pass dip when local player eats a heavy hit
+      hitLowPassMinIntensity: 0.45, // unitless — heavy hit-taken intensity threshold for BGM dip
+      hitLowPassMs: 180, // ms — hold duration before gliding cutoff back up
     },
   },
 

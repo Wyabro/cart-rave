@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-03T05:11:24.499Z",
-    "commit": "a4e7bbfd"
+    "at": "2026-12-03T05:54:19.020Z",
+    "commit": "2f4034a7"
   },
-  "source_digest": "35cc9693",
+  "source_digest": "753ba47f",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1112,7 +1112,7 @@
         "title": "Design / Gameplay",
         "counts": {
           "High": 2,
-          "Medium": 1
+          "Medium": 2
         },
         "rows": [
           {
@@ -1132,17 +1132,29 @@
             "item": "CLUTCH-SLOMO-1 — Clutch slow-mo (Pass 5 deferral)",
             "notes": "✅ shipped 09-14 Worker `c214c758` (VERIFY_OK `index-D28UWcmx.js`). SD-win latch + ~1.2s slow-mo; **CLUTCH-SLOMO-PT-1** owed.",
             "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "FEEL-POLISH-1 — Hop input buffer, heavy-ram micro-hitstop, combo pitch & heavy-hit BGM low-pass dip",
+            "notes": "**Implemented locally 12-02.** (1) `110 ms` client-local hop input buffer (`attemptLocalHop` / `drainBufferedLocalHop`, cleared on death/respawn/non-running); (2) `30 ms` presentation-only micro-hitstop + `60 ms` blend on heavy boosted rams (`heavyHitStopMinIntensity: 0.55`, `max-of` against `80 ms` KO hitstop, `prefers-reduced-motion` safe); (3) combo-scaled `killConfirm` playback rate (`1.0 → 1.08 → 1.16 → 1.25`) + `180 ms` BGM low-pass dip (`pulseMusicLowPass`) on heavy hit taken (yields to Sudden Death). Review in **FEEL-POLISH-1-PT-1**.",
+            "ship1": null
           }
         ]
       },
       {
         "title": "Playtest owed",
         "counts": {
+          "Medium": 33,
           "High": 10,
-          "Medium": 32,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "FEEL-POLISH-1-PT-1 — Hop input buffer, heavy-ram micro-hitstop, combo pitch & heavy-hit BGM dip",
+            "notes": "**Owed: Wyatt playtest — FEEL-POLISH-1-PT-1 — buffered hops never get eaten, heavy boosted rams feel punchy, combo KO stings climb in pitch, and heavy hits taken briefly muffle the music.** Local build (not yet deployed).<br>1. Start Solo on any arena and hop repeatedly, tapping Hop slightly before you touch down: verify the next hop fires crisply on landing without feeling eaten, and verify you cannot double-hop mid-air or hop immediately after respawning.<br>2. Charge boost and slam an opponent hard: verify a crisp split-second impact pause on heavy boosted rams (lighter than a KO freeze, absent on light bumps) without rubber-banding or physics stutter.<br>3. Chain two or more KOs in quick succession: verify the kill-confirm chime climbs noticeably in pitch with each consecutive KO.<br>4. Let a boosting bot slam you hard: verify the music briefly muffles and snaps back cleanly, and confirm Sudden Death music stays muffled normally if triggered.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "NIGHT-SHIFT-GFX-COHESION-1-PT-1 - Night Shift seamless fade-to-black city sprawl, aligned streets/plinths, and crafted rooftop club detail",

@@ -225,6 +225,8 @@ let _musicCtx = null;
 /** @type {BiquadFilterNode | null} */
 let _musicFilter = null;
 let _musicLpActive = false;
+/** Pending transient low-pass pulse timer (null when no hit-dip is active). */
+let _musicLpPulseTimer = null;
 /** Music <audio> elements already routed into _musicFilter (reuse guard). */
 /** @type {Set<HTMLMediaElement>} */
 const _wrappedMusicElements = new Set();
@@ -849,6 +851,10 @@ function advanceGameTrack() {
  */
 export function setMusicLowPass(active) {
   const on = Boolean(active);
+  if (_musicLpPulseTimer) {
+    clearTimeout(_musicLpPulseTimer);
+    _musicLpPulseTimer = null;
+  }
   if (on === _musicLpActive) return;
   _musicLpActive = on;
   // * Re-bind if Howler closed the stash mid-session (should not happen once
@@ -861,6 +867,34 @@ export function setMusicLowPass(active) {
     t,
     MUSIC_LPF_RAMP_TC,
   );
+}
+
+/**
+ * Briefly dips the shared music low-pass filter on a heavy local hit taken,
+ * then glides back open. Yields cleanly to Sudden Death's sustained low-pass
+ * (`_musicLpActive` always wins if already on or enabled mid-pulse).
+ * @param {number} [durationMs] Hold time before gliding cutoff back up.
+ * @returns {void}
+ */
+export function pulseMusicLowPass(durationMs = 180) {
+  if (_musicLpActive) return;
+  if (!ensureMusicLpGraph() || !_musicFilter || !_musicCtx) return;
+  const t = _musicCtx.currentTime;
+  _musicFilter.frequency.cancelScheduledValues(t);
+  _musicFilter.frequency.setTargetAtTime(MUSIC_LPF_CUTOFF_ON, t, 0.03);
+  if (_musicLpPulseTimer) clearTimeout(_musicLpPulseTimer);
+  _musicLpPulseTimer = setTimeout(() => {
+    _musicLpPulseTimer = null;
+    if (_musicLpActive) return;
+    if (!ensureMusicLpGraph() || !_musicFilter || !_musicCtx) return;
+    const rt = _musicCtx.currentTime;
+    _musicFilter.frequency.cancelScheduledValues(rt);
+    _musicFilter.frequency.setTargetAtTime(
+      MUSIC_LPF_CUTOFF_OFF,
+      rt,
+      MUSIC_LPF_RAMP_TC,
+    );
+  }, Math.max(40, Number(durationMs) || 180));
 }
 
 // === Ambience beds (looping arena atmosphere) ===

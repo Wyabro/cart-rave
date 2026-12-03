@@ -141,6 +141,7 @@ import {
   stopMenuMusic,
   duckMusic,
   setMusicLowPass,
+  pulseMusicLowPass,
   registerSfx,
   playCartDeath,
   getSfxPerVolume,
@@ -970,5 +971,55 @@ describe("SD-MUSIC-LPF-1: music low-pass bus", () => {
       howlerMobileUnloaded: true,
     });
     expect(typeof dbg.musicWrappedCount).toBe("number");
+  });
+
+  it("pulseMusicLowPass briefly dips cutoff and glides back open", () => {
+    vi.useFakeTimers();
+    try {
+      const ctx = makeAudioContextStub();
+      initAudioManager(ctx);
+      setMusicLowPass(false);
+      const filter = ctx.filters[0];
+      const setTarget = vi.spyOn(filter.frequency, "setTargetAtTime");
+
+      pulseMusicLowPass(180);
+      expect(setTarget).toHaveBeenCalledTimes(1);
+      expect(setTarget.mock.calls[0][0]).toBeLessThan(1000);
+
+      vi.advanceTimersByTime(180);
+      expect(setTarget).toHaveBeenCalledTimes(2);
+      expect(setTarget.mock.calls[1][0]).toBe(20000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("pulseMusicLowPass yields to Sudden Death sustained low-pass", () => {
+    vi.useFakeTimers();
+    try {
+      const ctx = makeAudioContextStub();
+      initAudioManager(ctx);
+      setMusicLowPass(true);
+      const filter = ctx.filters[0];
+      const setTarget = vi.spyOn(filter.frequency, "setTargetAtTime");
+
+      // Already in SD low-pass: pulse is a no-op.
+      pulseMusicLowPass(180);
+      vi.advanceTimersByTime(250);
+      expect(setTarget).not.toHaveBeenCalled();
+
+      // If SD activates mid-pulse, timer expiry must not reopen the filter.
+      setMusicLowPass(false);
+      setTarget.mockClear();
+      pulseMusicLowPass(180);
+      expect(setTarget).toHaveBeenCalledTimes(1);
+      setMusicLowPass(true);
+      const callsAfterSd = setTarget.mock.calls.length;
+      vi.advanceTimersByTime(250);
+      expect(setTarget).toHaveBeenCalledTimes(callsAfterSd);
+    } finally {
+      setMusicLowPass(false);
+      vi.useRealTimers();
+    }
   });
 });

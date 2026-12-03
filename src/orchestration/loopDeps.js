@@ -349,6 +349,7 @@ export function createLoopDeps(deps) {
       doRespawn: Entities.doRespawn,
       // * Reconcile replay ends charge without boost fanfare (SFX stop only).
       stopChargeSfxForCart: (c) => cart.stopChargeSfxForCart(c),
+      drainBufferedLocalHop: (nowMs) => cart.drainBufferedLocalHop?.(nowMs),
       netcode: Netcode,
     };
 

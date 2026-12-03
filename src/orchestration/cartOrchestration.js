@@ -214,6 +214,20 @@ export function resolveNpcChargeHold(npc, carts) {
 }
 
 /**
+ * Playback rate for the kill-confirm sting scaled by Rampage combo tier
+ * (tier <= 1 -> 1.0, tier 2 -> 1.08, tier 3 -> 1.16, tier 4+ -> 1.25).
+ * @param {number} [comboTier]
+ * @returns {number}
+ */
+export function killConfirmRateForComboTier(comboTier = 1) {
+  const tier = Math.max(1, Math.floor(Number(comboTier) || 1));
+  if (tier <= 1) return 1.0;
+  if (tier === 2) return 1.08;
+  if (tier === 3) return 1.16;
+  return 1.25;
+}
+
+/**
  * Cart spawn/teardown, name labels, boost/hop/ram, NPC opportunistic helpers, juice/FX.
  * Owns juice mutable state + nameLabels + allCarts; syncs allCartsRef via deps.
  * @param {object} deps
@@ -271,6 +285,8 @@ export function createCartOrchestration(deps) {
 
   /** @type {any} Reused Rapier ray for the hop grounded check (allocated on first hop). */
   let _hopGroundRay = null;
+  /** Client-local hop input buffer deadline (performance.now() ms; 0 = inactive). */
+  let hopBufferUntilMs = 0;
 
   // --- Floating name labels above carts ---
   const nameLabels = [];
@@ -307,6 +323,7 @@ export function createCartOrchestration(deps) {
     if (!carts || typeof slotIndex !== "number") return;
     const cart = carts[slotIndex];
     if (!cart?.body || !cart.spawn) return;
+    if (cart === localCartForConnId()) hopBufferUntilMs = 0;
     cart.body.setTranslation({ x: cart.spawn.x, y: cart.spawn.y + 1.0, z: cart.spawn.z }, true);
     cart.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     cart.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -396,6 +413,16 @@ function armFovPunch(deg, durationMs) {
   fovPunchDeg = now < fovPunchUntil ? Math.max(fovPunchDeg, deg) : deg;
   fovPunchUntil = Math.max(fovPunchUntil, now + durationMs);
 }
+function armHitStop(durationMs, blendMs, nowMs = performance.now()) {
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+  if (reducedMotion || !(durationMs > 0)) return;
+  // * max-of so a 30ms heavy-ram micro-hitstop can never truncate an active 80ms KO freeze.
+  const nextUntil = nowMs + durationMs;
+  if (nextUntil > hitStop.until) {
+    hitStop.until = nextUntil;
+    hitStop.blendUntil = Math.max(hitStop.blendUntil, nextUntil + Math.max(0, blendMs));
+  }
+}
 function triggerLocalRamShake(intensity, isBoosting = false) {
   const fx = /** @type {Record<string, any>} */ (CONFIG.ramming?.fx ?? {});
   const minI = isBoosting
@@ -412,6 +439,9 @@ function triggerLocalRamShake(intensity, isBoosting = false) {
   hapticPulse(clampedI * 0.7, clampedI * 0.4, 60 + clampedI * 60);
   if (clampedI >= 0.45 && isBoosting) {
     armFovPunch(8, 100);
+  }
+  if (isBoosting && clampedI >= (fx.heavyHitStopMinIntensity ?? 0.55)) {
+    armHitStop(fx.heavyHitStopMs ?? 30, fx.heavyHitStopBlendMs ?? 60);
   }
 }
 // * Victim-side ram feedback — shake/post-FX from shakeMinIntensity; directional DOM
@@ -442,6 +472,9 @@ function triggerLocalHitTaken(intensity, isBoosting = false, hitFromX = 0, hitFr
   shakeUntil = performance.now() + 150 + clampedI * 100;
   triggerImpactPulse(Math.min(clampedI * 1.15, 1.2));
   hapticPulse(clampedI * 0.85, clampedI * 0.5, 70 + clampedI * 70);
+  if (clampedI >= (fx.hitLowPassMinIntensity ?? 0.45)) {
+    AudioManager.pulseMusicLowPass(fx.hitLowPassMs ?? 180);
+  }
 }
 
 /**
@@ -529,21 +562,17 @@ function squashCartsOnImpact(rammerCart, victimCart, intensity) {
 }
 // * Attacker-side KO payoff — confirm sting + hitmarker + harder FOV punch + white
 // * flash + aberration kick. Purely presentational — never touches physics dt.
-function playLocalKoConfirmFeedback() {
-  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-  if (!reducedMotion) {
-    // * max-of on chained KOs so a double-kill can't truncate the first stop.
-    const nowMs = performance.now();
-    hitStop.until = Math.max(hitStop.until, nowMs + 80);
-    hitStop.blendUntil = hitStop.until + 120;
-  }
+function playLocalKoConfirmFeedback(comboTier = 1) {
+  armHitStop(80, 120);
   armFovPunch(9, 180);
   killFlash.strength = 0.45;
   killFlash.until = performance.now() + killFlash.durationMs;
   triggerImpactPulse(0.4);
   hapticPulse(0.9, 0.6, 120);
   AudioManager.duckMusic(0.45, 600);
-  AudioManager.playSfx("killConfirm");
+  AudioManager.playSfx("killConfirm", undefined, {
+    rate: killConfirmRateForComboTier(comboTier),
+  });
   getHud()?.showKillConfirm?.();
 }
 
@@ -556,17 +585,21 @@ function onLocalKoConfirm(victimSlotIndex) {
   for (const [slot, atMs] of earlyKoConfirmByVictim) {
     if (nowMs - atMs > 5000) earlyKoConfirmByVictim.delete(slot);
   }
-  playLocalKoConfirmFeedback();
+  const localCart = localCartForConnId();
+  const activeTier = localCart && localCart.comboTier > 0 && nowMs < (localCart.comboExpiryMs ?? 0)
+    ? localCart.comboTier + 1
+    : 1;
+  playLocalKoConfirmFeedback(activeTier);
 }
 
 // * Full death still owns scoring, announcer, shatter, and respawn timing. If an early
 // * P2P confirm was dropped, replay the full attacker feedback here as a loss-safe fallback.
-function onLocalKillConfirm(victimSlotIndex, _comboTier, koEvent) {
+function onLocalKillConfirm(victimSlotIndex, comboTier, koEvent) {
   const earlyAtMs = earlyKoConfirmByVictim.get(victimSlotIndex);
   if (earlyAtMs != null && performance.now() - earlyAtMs <= 5000) {
     earlyKoConfirmByVictim.delete(victimSlotIndex);
   } else {
-    playLocalKoConfirmFeedback();
+    playLocalKoConfirmFeedback(comboTier ?? koEvent?.comboTier ?? 1);
   }
   if (koEvent?.reward) getHud()?.showScoreFloat?.(koEvent.reward, koEvent.cause);
 }
@@ -577,6 +610,7 @@ function onLocalKillConfirm(victimSlotIndex, _comboTier, koEvent) {
  * @param {import("../scoring/koEvent.js").KOEvent} _koEvent
  */
 function onLocalDoomed(_koEvent) {
+  hopBufferUntilMs = 0;
   getHud()?.showDoomedFeedback?.();
 }
 
@@ -1108,14 +1142,47 @@ function isCartGrounded(cart) {
   return hit != null;
 }
 
-function attemptLocalHop() {
-  const cart = localCartForConnId();
-  if (!cart?.body) return;
+function tryExecuteLocalHop(cart, nowMs) {
+  if (!cart?.body || cart._shatterState || cart.respawnAtMs != null) return false;
   const p = cart.body.translation();
-  if (p.y > (CONFIG.booth?.platformY ?? 6) - 0.5) return; // still on the spawn booth
-  if (!isCartGrounded(cart)) return; // mid-air — no air-hops / chain-hops
-  triggerHop(cart, performance.now());
+  if (p.y > (CONFIG.booth?.platformY ?? 6) - 0.5) return false; // still on the spawn booth
+  if (nowMs - cart.lastHopAtMs < CONFIG.cart.hop.cooldownMs) return false;
+  if (!isCartGrounded(cart)) return false; // mid-air — no air-hops / chain-hops
+  hopBufferUntilMs = 0;
+  triggerHop(cart, nowMs);
   Input.requestHop();
+  return true;
+}
+
+function attemptLocalHop(nowMs = performance.now()) {
+  const cart = localCartForConnId();
+  if (!cart?.body || cart._shatterState || cart.respawnAtMs != null) return false;
+  const p = cart.body.translation();
+  if (p.y > (CONFIG.booth?.platformY ?? 6) - 0.5) return false; // still on the spawn booth
+  if (tryExecuteLocalHop(cart, nowMs)) return true;
+  const bufferMs = CONFIG.cart.hop.bufferMs ?? 110;
+  if (bufferMs > 0) {
+    hopBufferUntilMs = nowMs + bufferMs;
+  }
+  return false;
+}
+
+function drainBufferedLocalHop(nowMs = performance.now()) {
+  if (hopBufferUntilMs <= 0) return false;
+  if (nowMs > hopBufferUntilMs) {
+    hopBufferUntilMs = 0;
+    return false;
+  }
+  if (GameState.getRoundState()?.phase !== "running") {
+    hopBufferUntilMs = 0;
+    return false;
+  }
+  const cart = localCartForConnId();
+  if (!cart?.body || cart._shatterState || cart.respawnAtMs != null) {
+    hopBufferUntilMs = 0;
+    return false;
+  }
+  return tryExecuteLocalHop(cart, nowMs);
 }
 
 function triggerHop(cart, nowMs, { presentationOnly = false } = {}) {
@@ -1410,6 +1477,7 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
     onBoostCancel,
     isCartGrounded,
     attemptLocalHop,
+    drainBufferedLocalHop,
     triggerHop,
     onHopLand,
     maybeTriggerNpcOpportunisticRamBoost,

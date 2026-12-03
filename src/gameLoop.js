@@ -302,6 +302,7 @@ export function applySlowMoToDt(deps, dt) {
  * @property {(cart: object, snap: object) => void} [applySnapshotToCartBody]
  * @property {(cart: object) => void} [doRespawn]
  * @property {(cart: object) => void} [stopChargeSfxForCart] Stop chargeUp loop (reconcile release/cancel).
+ * @property {(nowMs?: number) => boolean} [drainBufferedLocalHop] Fire a buffered local hop on the first eligible grounded tick.
  * @property {object} netcode Netcode module.
  */
 
@@ -343,6 +344,9 @@ export function runPhysicsStep(loopState, deps, context) {
           }
 
           captureCartsPhysicsPrevPoses(allCarts);
+          if (deps.getRoundState().phase === "running") {
+            deps.drainBufferedLocalHop?.(stepNow);
+          }
           deps.runFixedPhysicsStep({
             world: deps.world,
             eventQueue: deps.eventQueue,
@@ -421,6 +425,7 @@ export function runPhysicsStep(loopState, deps, context) {
           let stepNow = performance.now();
           while (loopState.accumulator >= deps.CONFIG.fixedTimeStep && substeps < deps.CONFIG.maxSubsteps) {
             captureCartsPhysicsPrevPoses(allCarts);
+            deps.drainBufferedLocalHop?.(stepNow);
             const currentInput = deps.netcode.sampleLocalInputForTick();
             deps.runFixedPhysicsStep({
               world: deps.world,
