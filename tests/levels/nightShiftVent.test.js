@@ -53,7 +53,7 @@ describe("NIGHT-SHIFT-VENT-1", () => {
     const hazards = getNightShiftBlockoutHazards();
     expect(hazards.squareHoles).toEqual([]);
     setLevelHazards(hazards);
-    const cart = makeCart(0, 6);
+    const cart = makeCart(0, 11);
 
     step(cart);
 
@@ -78,12 +78,12 @@ describe("NIGHT-SHIFT-VENT-1", () => {
   it("fires instantly on the host during running and cancels incoming velocity", () => {
     GameState.setRoundPhase("running");
     setLevelHazards(getNightShiftBlockoutHazards());
-    const cart = makeCart(0, 6, { x: 4, y: -2, z: -3 });
+    const cart = makeCart(0, 11, { x: 4, y: -2, z: -3 });
 
     step(cart);
 
     expect(cart.body.applyImpulse).toHaveBeenCalledTimes(1);
-    expect(cart.velocity).toEqual({ x: 0, y: 32.5, z: 0 });
+    expect(cart.velocity).toEqual({ x: 0, y: 29.25, z: 0 });
   });
 
   it("does not fire on a client or outside the running phase", () => {

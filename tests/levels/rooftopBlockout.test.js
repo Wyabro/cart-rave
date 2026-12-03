@@ -67,8 +67,8 @@ describe("Night Shift blockout", () => {
       halfWidth: 2.1, cooldownMs: 750, horizontalSpeed: 20, verticalSpeed: 22.5,
     });
     expect(east).toMatchObject({ ...west, id: "east-route", x: 5, targetX: 23 });
-    expect(north).toMatchObject({ kind: "vertical", x: 0, z: 6, cooldownMs: 750, verticalSpeed: 32.5 });
-    expect(south).toMatchObject({ kind: "vertical", x: 0, z: -6, cooldownMs: 750, verticalSpeed: 32.5 });
+    expect(north).toMatchObject({ kind: "vertical", x: 0, z: 11, cooldownMs: 750, verticalSpeed: 29.25 });
+    expect(south).toMatchObject({ kind: "vertical", x: 0, z: -11, cooldownMs: 750, verticalSpeed: 29.25 });
     expect(north.verticalSpeed).toBeGreaterThan(west.verticalSpeed);
     expect(south.verticalSpeed).toBeGreaterThan(east.verticalSpeed);
   });
@@ -106,22 +106,8 @@ describe("Night Shift blockout", () => {
     }
   });
 
-  it("keeps only the mirrored ground-level speakers and AC equipment", () => {
-    const props = NIGHT_SHIFT_BLOCKOUT_LAYOUT.propBoxes;
-    const speaker = {
-      id: "speaker-west-face", kind: "speaker", x: -25.4, y: 1.35, z: 7.15,
-      width: 3.2, height: 2.5, depth: 1.15,
-    };
-    const ac = {
-      id: "ac-west", kind: "ac", x: -18.5, y: 0.8, z: 7.1,
-      width: 1.8, height: 1.6, depth: 1.6,
-    };
-    expect(props).toEqual([
-      speaker,
-      ac,
-      { ...speaker, id: "speaker-east-face", x: 25.4, z: -speaker.z },
-      { ...ac, id: "ac-east", x: 18.5, z: -ac.z },
-    ]);
+  it("keeps the ground around both stages clear of flanking speaker and AC props", () => {
+    expect(NIGHT_SHIFT_BLOCKOUT_LAYOUT.propBoxes).toEqual([]);
   });
 
   it("leaves both decks open and preserves support, prop and perimeter colliders", async () => {
@@ -263,14 +249,14 @@ describe("Night Shift blockout", () => {
         expect(Math.max(...raisedDeckVertices)).toBeLessThan(3.43);
       }
       const allEdgeColliders = level.boothColliderHandles.map((handle) => world.getCollider(handle));
-      // 2 highRoofPlinths + 4 spawn supports + 4 edge baffles = 10 edge colliders.
-      expect(allEdgeColliders).toHaveLength(10);
+      // 2 highRoofPlinths + 4 spawn supports + 2 north/south edge baffles = 8 edge colliders.
+      expect(allEdgeColliders).toHaveLength(8);
       const plinthColliders = allEdgeColliders.slice(0, 2);
       for (const [index, plinth] of NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths.entries()) {
         expect(plinthColliders[index].translation()).toEqual({ x: plinth.x, y: 1.4, z: plinth.z });
         expect(plinthColliders[index].desc).toMatchObject({
-          friction: 0.2,
-          restitution: 0.45,
+          friction: 0.15,
+          restitution: 0.75,
           frictionCombineRule: minCombine,
         });
       }
@@ -279,8 +265,6 @@ describe("Night Shift blockout", () => {
         ...getNightShiftSpawnPlatforms(config).map((platform) => ({
           x: platform.x, y: 1.85, z: platform.z, yaw: platform.yaw, halfSize: [3, 1.85, 2],
         })),
-        { x: 35.7, y: 0.65, z: 0, yaw: 0, halfSize: [0.3, 0.65, 4] },
-        { x: -35.7, y: 0.65, z: 0, yaw: 0, halfSize: [0.3, 0.65, 4] },
         { x: 0, y: 0.65, z: 35.7, yaw: 0, halfSize: [4, 0.65, 0.3] },
         { x: 0, y: 0.65, z: -35.7, yaw: 0, halfSize: [4, 0.65, 0.3] },
       ];
@@ -290,8 +274,8 @@ describe("Night Shift blockout", () => {
         expect(collider.translation()).toEqual({ x, y, z });
         expect(collider.desc.halfExtents).toEqual({ x: halfSize[0], y: halfSize[1], z: halfSize[2] });
         expect(collider.desc).toMatchObject({
-          friction: 0.2,
-          restitution: 0.45,
+          friction: 0.15,
+          restitution: 0.75,
           frictionCombineRule: minCombine,
         });
         expect(collider.body.rotation).toEqual({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
@@ -377,7 +361,7 @@ describe("Night Shift blockout", () => {
   it("wires spawn decks as floor colliders and support shafts as obstacles", () => {
     const source = readFileSync(new URL("../../src/levels/rooftop.js", import.meta.url), "utf8");
     const start = source.indexOf("for (const platform of spawnPlatforms)");
-    const end = source.indexOf("// Spawn-side baffles", start);
+    const end = source.indexOf("// North/south edge baffles", start);
     const platformBuild = source.slice(start, end);
     expect(start).toBeGreaterThan(-1);
     expect(platformBuild).toMatch(/spawnSupportMaterial[\s\S]*edgeColliderHandles/);

@@ -11,6 +11,8 @@ import {
   getEdgeVictimBias,
   isNpcNearHazardEdge,
   isSquareArenaActive,
+  resolveWallKeepOutDeltaV,
+  routeAroundBlockingBox,
   setLevelHazards,
   squareArenaSecondsToEdge,
 } from "../../src/simulation.js";
@@ -20,14 +22,14 @@ afterEach(() => {
 });
 
 describe("Night Shift square-arena AI & obstacle physics", () => {
-  it("activates square-arena mode with box keep-outs for plinths, props, and spawn supports", () => {
+  it("activates square-arena mode with box keep-outs for plinths and spawn supports", () => {
     const hazards = getNightShiftBlockoutHazards();
     setLevelHazards(hazards);
 
     expect(isSquareArenaActive()).toBe(true);
     expect(hazards.arenaHalf).toBe(36);
-    // 2 plinths + 4 ground props + 4 corner spawn supports
-    expect(hazards.boxKeepOuts).toHaveLength(10);
+    // 2 plinths + 4 corner spawn supports (flanking props removed)
+    expect(hazards.boxKeepOuts).toHaveLength(6);
   });
 
   it("clamps targets inside the safe square roof and pushes them out of solid plinths", () => {
@@ -70,9 +72,26 @@ describe("Night Shift square-arena AI & obstacle physics", () => {
     const groundBounce = computeWallKeepOutBounce(-16.4, 0, -5, 0, 0.8);
     expect(groundBounce).not.toBeNull();
     expect(groundBounce.outX).toBeGreaterThan(0.9);
+    expect(groundBounce.isBox).toBe(true);
+    const dv = resolveWallKeepOutDeltaV(-6, 0, groundBounce, 1 / 60);
+    expect(dv.dvx).toBeGreaterThan(2.5);
 
     const roofBounce = computeWallKeepOutBounce(-23, 0, 0, 0, 4.1);
     expect(roofBounce).toBeNull();
+  });
+
+  it("proactively routes ground bots around a blocking stage plinth corner", () => {
+    setLevelHazards(getNightShiftBlockoutHazards());
+
+    // Ground bot on inner side of west plinth chasing a target behind it
+    const waypoint = routeAroundBlockingBox(-10, 2, -32, 2, 0.8);
+    expect(waypoint).not.toBeNull();
+    expect(Math.abs(waypoint.z)).toBeGreaterThan(6);
+
+    // Clear path needs no detour
+    expect(routeAroundBlockingBox(0, -10, 0, 10, 0.8)).toBeNull();
+    // Elevated bot on the high roof is not blocked by its own plinth
+    expect(routeAroundBlockingBox(-20, 0, -26, 0, 4.1)).toBeNull();
   });
 
   it("denies unsafe boosts off the square roof or through solid plinths", () => {

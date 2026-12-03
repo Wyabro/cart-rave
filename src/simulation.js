@@ -1021,7 +1021,9 @@ function applySquareHoleSuction(cart, dtFixed, nowMs) {
 // * drivable podium is untouched.
 const WALL_BOUNCE_PRESS = 0.3; // m extra press beyond cart hz where the pad still counts
 const WALL_BOUNCE_PEAK_ACCEL = 17; // m/s² outward at full penetration, for a stationary wedge
+const BOX_WALL_BOUNCE_PEAK_ACCEL = 42; // m/s² stronger outward bounce off flat stage plinth walls
 const WALL_BOUNCE_MAX_DV = 4; // m/s outward cap per step — stops a hole-feeding launch
+const BOX_WALL_BOUNCE_MAX_DV = 6.5; // m/s outward cap for flat stage wall bounce
 const WALL_BOUNCE_MAX_Y = 1.6; // m — above this a cart is ON the pile, not wedged against it
 
 /** Pad reach from the keep-out surface: cart forward half-extent + press. */
@@ -1039,7 +1041,7 @@ function wallBounceReach() {
  * @param {number} pz
  * @param {number} [_vx] unused; kept so call sites and tests stay stable
  * @param {number} [_vz] unused
- * @returns {{ outX: number, outZ: number, accel: number, depth: number } | null}
+ * @returns {{ outX: number, outZ: number, accel: number, depth: number, isBox?: boolean } | null}
  */
 export function computeWallKeepOutBounce(px, pz, _vx, _vz, py = 0) {
   const reach = wallBounceReach();
@@ -1080,19 +1082,26 @@ export function computeWallKeepOutBounce(px, pz, _vx, _vz, py = 0) {
       if (depth <= 0 || depth <= bestDepth) continue;
       bestDepth = depth;
       if (dist > 1e-6) {
-        best = { outX: dx / dist, outZ: dz / dist, depth };
+        best = { outX: dx / dist, outZ: dz / dist, depth, isBox: true };
       } else {
         const penX = ko.hx - Math.abs(px - ko.x);
         const penZ = ko.hz - Math.abs(pz - ko.z);
         best = penX <= penZ
-          ? { outX: px >= ko.x ? 1 : -1, outZ: 0, depth: 1 }
-          : { outX: 0, outZ: pz >= ko.z ? 1 : -1, depth: 1 };
+          ? { outX: px >= ko.x ? 1 : -1, outZ: 0, depth: 1, isBox: true }
+          : { outX: 0, outZ: pz >= ko.z ? 1 : -1, depth: 1, isBox: true };
       }
     }
   }
   if (!best) return null;
 
-  return { outX: best.outX, outZ: best.outZ, accel: best.depth * WALL_BOUNCE_PEAK_ACCEL, depth: best.depth };
+  const peakAccel = best.isBox ? BOX_WALL_BOUNCE_PEAK_ACCEL : WALL_BOUNCE_PEAK_ACCEL;
+  return {
+    outX: best.outX,
+    outZ: best.outZ,
+    accel: best.depth * peakAccel,
+    depth: best.depth,
+    isBox: best.isBox === true,
+  };
 }
 
 /**
@@ -1101,7 +1110,7 @@ export function computeWallKeepOutBounce(px, pz, _vx, _vz, py = 0) {
  *
  * @param {number} vx
  * @param {number} vz
- * @param {{ outX: number, outZ: number, depth: number, accel: number }} bounce
+ * @param {{ outX: number, outZ: number, depth: number, accel: number, isBox?: boolean }} bounce
  * @param {number} dtFixed
  * @returns {{ dvx: number, dvz: number }}
  */
@@ -1110,8 +1119,12 @@ export function resolveWallKeepOutDeltaV(vx, vz, bounce, dtFixed) {
   const inward = -(vx * bounce.outX + vz * bounce.outZ);
   const maxStrip = (CONFIG.cart.ramBoost?.boostedAccel ?? CONFIG.driving.accel) * dtFixed;
   let outwardDv = bounce.accel * dtFixed;
-  if (inward > 0) outwardDv += Math.min(inward, maxStrip);
-  outwardDv = Math.min(outwardDv, WALL_BOUNCE_MAX_DV);
+  if (inward > 0) {
+    // Flat stage walls also reflect part of incoming speed so carts bounce cleanly off instead of sticking.
+    outwardDv += bounce.isBox ? Math.min(inward * 1.45, maxStrip * 2.2) : Math.min(inward, maxStrip);
+  }
+  const maxDv = bounce.isBox ? BOX_WALL_BOUNCE_MAX_DV : WALL_BOUNCE_MAX_DV;
+  outwardDv = Math.min(outwardDv, maxDv);
   return { dvx: bounce.outX * outwardDv, dvz: bounce.outZ * outwardDv };
 }
 
@@ -2656,7 +2669,8 @@ function nearestLevelBoxKeepOut(px, pz, py) {
 }
 
 /**
- * True if segment A→B intersects any active solid box keep-out at height `py`.
+ * Returns the first active solid box keep-out whose inflated AABB intersects segment A→B,
+ * or null if the path is clear.
  *
  * @param {number} ax
  * @param {number} az
@@ -2664,11 +2678,11 @@ function nearestLevelBoxKeepOut(px, pz, py) {
  * @param {number} bz
  * @param {number} [py=0]
  * @param {number} [extraMargin=0.3]
- * @returns {boolean}
+ * @returns {object | null}
  */
 function findBlockingBoxKeepOut(ax, az, bx, bz, py = 0, extraMargin = 0.3) {
   const boxes = _squareArenaHazards?.boxKeepOuts;
-  if (!boxes?.length) return false;
+  if (!boxes?.length) return null;
   for (let i = 0; i < boxes.length; i += 1) {
     const ko = boxes[i];
     if (py > (ko.maxY ?? Infinity)) continue;
@@ -2678,10 +2692,45 @@ function findBlockingBoxKeepOut(ax, az, bx, bz, py = 0, extraMargin = 0.3) {
       ko.x - ko.hx - pad, ko.z - ko.hz - pad,
       ko.x + ko.hx + pad, ko.z + ko.hz + pad,
     )) {
-      return true;
+      return ko;
     }
   }
-  return false;
+  return null;
+}
+
+/**
+ * Picks the shortest clear corner waypoint around a blocking solid box (e.g. Night Shift's
+ * 12×12 stage plinths) so ground bots route around stages proactively instead of hitting them.
+ *
+ * @param {number} px
+ * @param {number} pz
+ * @param {number} tx
+ * @param {number} tz
+ * @param {number} [py=0]
+ * @returns {{ x: number, z: number } | null}
+ */
+export function routeAroundBlockingBox(px, pz, tx, tz, py = 0) {
+  const box = findBlockingBoxKeepOut(px, pz, tx, tz, py, 0.8);
+  if (!box || !_squareArenaHazards) return null;
+  const clearance = (box.margin ?? 1.5) + 1.6;
+  const maxCoord = _squareArenaHazards.arenaHalf - 3.5;
+  const offX = box.hx + clearance;
+  const offZ = box.hz + clearance;
+  let best = null;
+  let bestCost = Infinity;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const cx = clamp(box.x + sx * offX, -maxCoord, maxCoord);
+      const cz = clamp(box.z + sz * offZ, -maxCoord, maxCoord);
+      // Skip corners that still land inside another box or directly behind the same wall.
+      const cost = Math.hypot(cx - px, cz - pz) + Math.hypot(tx - cx, tz - cz);
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = { x: cx, z: cz };
+      }
+    }
+  }
+  return best;
 }
 
 /**
@@ -2742,7 +2791,7 @@ export function boostSegmentExitsSquareArena(ax, az, bx, bz, py = 0, marginM = 1
   const safe = _squareArenaHazards.arenaHalf - margin;
   if (Math.max(Math.abs(ax), Math.abs(az)) > safe) return true;
   if (Math.max(Math.abs(bx), Math.abs(bz)) > safe) return true;
-  return findBlockingBoxKeepOut(ax, az, bx, bz, py, 0.35);
+  return Boolean(findBlockingBoxKeepOut(ax, az, bx, bz, py, 0.35));
 }
 
 /**
@@ -3640,12 +3689,15 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   }
 
   // * Night Shift: if chasing an elevated target on a high roof from the ground, route
-  // * through the matching route AC launcher so the bot launches up to contest the stage.
+  // * through the matching route AC launcher; otherwise proactively route around any
+  // * blocking stage plinth or spawn support before hitting its flat wall.
   if (_squareArenaHazards && !onSpawnPlatform) {
     const targetY = cart.aiTarget?.y ?? 0;
     if (p.y < 2.2 && targetY > 2.4) {
       const launcher = findRouteAcLauncherForTarget(cart.aiTarget.x, cart.aiTarget.z);
       cart._aiWorkingTarget = launcher ? { x: launcher.x, z: launcher.z } : null;
+    } else if (cart.aiTarget) {
+      cart._aiWorkingTarget = routeAroundBlockingBox(p.x, p.z, cart.aiTarget.x, cart.aiTarget.z, p.y);
     } else {
       cart._aiWorkingTarget = null;
     }

@@ -3,7 +3,6 @@
 import * as THREE from "three";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { computeSpawnAngleForSlot } from "../config.js";
-import { createPhysicalMaterial } from "../scene.js";
 import {
   createNightShiftArenaFinish,
   createNightShiftAtmosphere,
@@ -31,23 +30,8 @@ const SPAWN_SUPPORT_INSET = 1;
 const DEFAULT_ROOFTOP_SPAWN_RING_RADIUS = 42;
 const DEFAULT_ROOFTOP_SPAWN_ANGLE_OFFSET = Math.PI / 4;
 const DEFAULT_SPAWN_SUPPORT_HALF_EXTENT = 3.55;
-const WALL_SLIDE_FRICTION = 0.2;
-const WALL_RESTITUTION = 0.45;
-const PROP_SLIDE_FRICTION = 0.25;
-const PROP_RESTITUTION = 0.5;
-
-/** Turns the west-stage kit halfway around the roof center so left and right stay a designed pair. */
-function mirrorWestStageProps(westProps) {
-  return Object.freeze([
-    ...westProps.map((prop) => Object.freeze({ ...prop })),
-    ...westProps.map((prop) => Object.freeze({
-      ...prop,
-      id: prop.id.replace("west", "east"),
-      x: -prop.x,
-      z: -prop.z,
-    })),
-  ]);
-}
+const WALL_SLIDE_FRICTION = 0.15;
+const WALL_RESTITUTION = 0.75;
 
 /**
  * Blockout dimensions stay data-only so the geometry, Rapier colliders, and focused tests
@@ -99,38 +83,27 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
       id: "north-chaos",
       kind: "vertical",
       x: 0,
-      z: 6,
+      z: 11,
       halfWidth: AC_HALF_WIDTH,
       maxBodyY: AC_MAX_BODY_Y,
       maxVerticalSpeed: AC_MAX_VERTICAL_SPEED,
       cooldownMs: AC_COOLDOWN_MS,
-      verticalSpeed: 32.5,
+      verticalSpeed: 29.25,
     }),
     Object.freeze({
       id: "south-chaos",
       kind: "vertical",
       x: 0,
-      z: -6,
+      z: -11,
       halfWidth: AC_HALF_WIDTH,
       maxBodyY: AC_MAX_BODY_Y,
       maxVerticalSpeed: AC_MAX_VERTICAL_SPEED,
       cooldownMs: AC_COOLDOWN_MS,
-      verticalSpeed: 32.5,
+      verticalSpeed: 29.25,
     }),
   ]),
-  // Ground-level equipment flanks each stage. Both raised decks are open for combat.
-  propBoxes: mirrorWestStageProps([
-    {
-      id: "speaker-west-face", kind: "speaker",
-      x: -25.4, y: 1.35, z: 7.15,
-      width: 3.2, height: 2.5, depth: 1.15,
-    },
-    {
-      id: "ac-west", kind: "ac",
-      x: -18.5, y: 0.8, z: 7.1,
-      width: 1.8, height: 1.6, depth: 1.6,
-    },
-  ]),
+  // Flanking speakers and ground AC vents removed (NIGHT-SHIFT-PLAY-2) so carts never wedge beside stages.
+  propBoxes: Object.freeze([]),
 });
 
 /**
@@ -335,26 +308,8 @@ export function initRooftop(scene, world, config) {
     spawnSupport: spawnSupportMaterial,
     antennaPaint: ventMaterial,
   } = materialBundle.materials;
-  const speakerMaterial = createPhysicalMaterial({
-    color: 0x353942,
-    metalness: 0.24,
-    roughness: 0.78,
-    roughnessMap: ventMaterial?.roughnessMap ?? null,
-    normalMap: ventMaterial?.normalMap ?? null,
-    normalScale: new THREE.Vector2(0.22, 0.22),
-  });
-  const acPropMaterial = createPhysicalMaterial({
-    color: 0x4b5866,
-    metalness: 0.34,
-    roughness: 0.74,
-    roughnessMap: ventMaterial?.roughnessMap ?? null,
-    normalMap: ventMaterial?.normalMap ?? null,
-    normalScale: new THREE.Vector2(0.24, 0.24),
-  });
   const ownedGeometries = [];
   const ownedMaterials = [
-    speakerMaterial,
-    acPropMaterial,
     ...Object.values(materialBundle.materials),
   ];
   const bodies = [];
@@ -375,15 +330,10 @@ export function initRooftop(scene, world, config) {
     restitution: config.booth?.restitution ?? 0.0,
     restitutionCombineRule: minCombine,
   };
-  // Vertical obstacles use FrictionCombineRule.Min so carts scrape/glance cleanly instead of grabbing.
+  // Vertical obstacles use FrictionCombineRule.Min and lively restitution so carts bounce/slide cleanly.
   const wallSurface = {
     friction: WALL_SLIDE_FRICTION,
     restitution: WALL_RESTITUTION,
-    frictionCombineRule: minCombine,
-  };
-  const propSurface = {
-    friction: PROP_SLIDE_FRICTION,
-    restitution: PROP_RESTITUTION,
     frictionCombineRule: minCombine,
   };
 
@@ -421,11 +371,6 @@ export function initRooftop(scene, world, config) {
     }, highRoofMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles, floorSurface);
   }
 
-  for (const prop of NIGHT_SHIFT_BLOCKOUT_LAYOUT.propBoxes) {
-    const material = prop.kind === "speaker" ? speakerMaterial : acPropMaterial;
-    addBox(root, world, prop, material, ownedGeometries, ownedMaterials, bodies, bollardColliderHandles, propSurface);
-  }
-
   const supportShells = [];
   for (const platform of spawnPlatforms) {
     supportShells.push(addBox(root, world, {
@@ -448,10 +393,8 @@ export function initRooftop(scene, world, config) {
     }, spawnPlatformMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles, spawnDeckSurface);
   }
 
-  // Spawn-side baffles prevent an immediate backward fall while keeping the long edges exposed.
+  // North/south edge baffles kept; east/west lips behind the stages removed (NIGHT-SHIFT-PLAY-2).
   const parapets = [
-    { x: 35.7, z: 0, width: 0.6, depth: 8 },
-    { x: -35.7, z: 0, width: 0.6, depth: 8 },
     { x: 0, z: 35.7, width: 8, depth: 0.6 },
     { x: 0, z: -35.7, width: 8, depth: 0.6 },
   ];

@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-03T03:06:02.456Z",
-    "commit": "08b2b5b0"
+    "at": "2026-12-03T04:41:47.728Z",
+    "commit": "54a2bc90"
   },
-  "source_digest": "ff321742",
+  "source_digest": "41cfcc41",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -985,7 +985,7 @@
       }
     ],
     "next_actions": [
-      "NIGHT-SHIFT-PLAY-1: playtest collisions, +25% launchers, and AI in NIGHT-SHIFT-PLAY-1-PT-1.",
+      "NIGHT-SHIFT-PLAY-2: playtest stage bounce, cleared props/baffles, and purple launchers in NIGHT-SHIFT-PLAY-2-PT-1.",
       "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: DEATH-ARENA-GFX-PT-1, SHATTER-GFX-PT-1, RAVE-GFX-*-PT-1, STORE-GFX-*-PT-1, SUNDIAL-GFX-*-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
@@ -1138,11 +1138,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 7,
+          "High": 8,
           "Medium": 32,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-PLAY-2-PT-1 - Night Shift stage bounce, cleared props/baffles, and spaced purple launchers",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-PLAY-2-PT-1 - Night Shift stage bounce, clear floor, and purple launcher spacing/power.** Local build (pushed, not yet deployed).<br>1. Drive/ram into the raised stage plinths and watch bots chase around them: verify carts bounce cleanly off the flat stage walls instead of sticking, and bots route around plinth corners cleanly.<br>2. Circle both raised stages and check the east/west roof edges behind them: verify the flanking speakers, ground AC vents, and east/west rear lip baffles are gone.<br>3. Drive between the two purple chaos launchers (`z = ±11`) and hit them: verify generous space between them and the 10% softer (`29.25`) vertical launch height.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "NIGHT-SHIFT-PLAY-1-PT-1 - Night Shift collisions, +25% AC launchers, and square-arena AI",
