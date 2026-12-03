@@ -587,6 +587,7 @@ describe("Night Shift city architecture", () => {
     expect(finish.updraft.count).toBe(4);
     expect(finish.stageTiles.name).toBe("night-shift-stage-floor-tiles");
     expect(finish.stageTiles.count).toBe(16);
+    expect(finish.stageTiles.material.isShaderMaterial).toBe(true);
     expect(finish.clubWashes.name).toBe("night-shift-club-washes");
     expect(finish.partyMotes.name).toBe("night-shift-party-motes");
     expect(finish.partyMotes.count).toBe(44);
@@ -689,8 +690,15 @@ describe("Night Shift city architecture", () => {
       towerShell.getMatrixAt(i, m);
       expect(towerUnitBounds.clone().applyMatrix4(m).max.y).toBeLessThanOrEqual(-0.6);
     }
-    // Verify endless city sprawl shader mesh sits inside the street grid group.
-    expect(root.getObjectByName("night-shift-city-sprawl")).toBeTruthy();
+    // Verify endless city sprawl shader mesh sits inside the street grid group and matches sky uAbyss.
+    const sprawl = root.getObjectByName("night-shift-city-sprawl");
+    expect(sprawl).toBeTruthy();
+    const skyRoot = new THREE.Group();
+    const atmo = createNightShiftAtmosphere(new THREE.Scene(), skyRoot);
+    const skyMesh = skyRoot.getObjectByName("night-shift-sky");
+    expect(sprawl.material.uniforms.uAbyss.value.getHex())
+      .toBe(skyMesh.material.uniforms.uAbyss.value.getHex());
+    atmo.dispose();
     for (let i = 0; i < ambient.traffic.count; i++) {
       ambient.traffic.getMatrixAt(i, m);
       p.setFromMatrixPosition(m);

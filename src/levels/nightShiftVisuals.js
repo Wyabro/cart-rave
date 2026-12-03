@@ -25,6 +25,7 @@ const SKYLINE_EXTENDED_PALETTE = Object.freeze([0x3e4b66, 0x344059, 0x47526d, 0x
 const LANDMARK_CROWN_COLOR = 0x2a4556;
 const LANDMARK_CORNICE_COLOR = 0x3b485b;
 const NIGHT_SHIFT_HORIZON_COLOR = 0x0c1c3a;
+const NIGHT_SHIFT_ABYSS_COLOR = 0x040814;
 
 const BAND_SPECS = Object.freeze([
   Object.freeze({ id: "near", count: 5, radiusMin: 98, radiusMax: 118, roofMin: -22, roofMax: -11, bottomY: -118, widthMin: 28, widthMax: 46, depthMin: 24, depthMax: 38 }),
@@ -1148,6 +1149,41 @@ const AC_UPDRAFT_FRAGMENT = /* glsl */ `
   }
 `;
 
+const STAGE_LED_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vColor;
+  void main() {
+    vUv = uv;
+    #ifdef USE_INSTANCING_COLOR
+      vColor = instanceColor;
+    #else
+      vColor = vec3(0.25, 0.85, 0.92);
+    #endif
+    gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  }
+`;
+
+const STAGE_LED_FRAGMENT = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vColor;
+  void main() {
+    // Recessed dark brushed-metal outer bezel + 4x4 backlit club LED sub-cell matrix.
+    vec2 edge = min(vUv, 1.0 - vUv);
+    float outerFrame = smoothstep(0.04, 0.09, min(edge.x, edge.y));
+    vec2 subUv = fract(vUv * 4.0);
+    vec2 subEdge = min(subUv, 1.0 - subUv);
+    float cellMask = smoothstep(0.08, 0.16, min(subEdge.x, subEdge.y));
+    float cellCore = 1.0 - smoothstep(0.18, 0.56, length(subUv - vec2(0.5)));
+    float rimLine = (1.0 - outerFrame) * smoothstep(0.015, 0.04, min(edge.x, edge.y));
+
+    vec3 bezel = vec3(0.04, 0.055, 0.085);
+    vec3 led = vColor * (0.48 + 0.65 * cellCore);
+    vec3 col = mix(bezel, led, outerFrame * cellMask) + vColor * rimLine * 0.42;
+    float alpha = mix(0.62, 0.88, outerFrame * cellMask);
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
 const CLUB_WASH_VERTEX = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -1160,44 +1196,44 @@ const CLUB_WASH_FRAGMENT = /* glsl */ `
   uniform float uTime;
   varying vec2 vUv;
 
-  float washBlob(vec2 uv, vec2 center, float radius) {
-    float d = length(uv - center) / radius;
-    return exp(-d * d * 2.2);
+  float goboPool(vec2 uv, vec2 center, float radius, float spin) {
+    vec2 d = (uv - center) / radius;
+    float r = length(d);
+    float falloff = exp(-r * r * 2.4);
+    float angle = atan(d.y, d.x) + spin;
+    // Subtle overhead club gobo ring breakup so washes read as real stage fixtures.
+    float gobo = 0.72 + 0.28 * sin(angle * 4.0) * smoothstep(0.15, 0.75, r);
+    return falloff * gobo;
   }
 
   void main() {
-    // 4 slow-drifting underground-club gobo wash pools across the wet roof deck.
-    vec2 p1 = vec2(0.24 + 0.08 * sin(uTime * 0.42), 0.30 + 0.09 * cos(uTime * 0.35));
-    vec2 p2 = vec2(0.76 + 0.08 * cos(uTime * 0.38), 0.70 + 0.09 * sin(uTime * 0.44));
-    vec2 p3 = vec2(0.50 + 0.14 * sin(uTime * 0.29 + 1.4), 0.22 + 0.07 * cos(uTime * 0.51));
-    vec2 p4 = vec2(0.50 + 0.14 * cos(uTime * 0.33 + 2.6), 0.78 + 0.07 * sin(uTime * 0.47));
+    // Anchor washes to the actual Side A (west, cyan) & Side B (east, violet) stage aprons
+    // plus the north/south chaos corridors so lighting feels physically motivated.
+    vec2 westStage = vec2(0.24 + 0.04 * sin(uTime * 0.36), 0.50 + 0.08 * cos(uTime * 0.31));
+    vec2 eastStage = vec2(0.76 + 0.04 * cos(uTime * 0.34), 0.50 + 0.08 * sin(uTime * 0.33));
+    vec2 northLane = vec2(0.50 + 0.09 * sin(uTime * 0.28 + 1.2), 0.28 + 0.04 * cos(uTime * 0.41));
+    vec2 southLane = vec2(0.50 + 0.09 * cos(uTime * 0.31 + 2.4), 0.72 + 0.04 * sin(uTime * 0.39));
 
-    float b1 = washBlob(vUv, p1, 0.21);
-    float b2 = washBlob(vUv, p2, 0.21);
-    float b3 = washBlob(vUv, p3, 0.18);
-    float b4 = washBlob(vUv, p4, 0.18);
+    float bWest = goboPool(vUv, westStage, 0.19, uTime * 0.25);
+    float bEast = goboPool(vUv, eastStage, 0.19, -uTime * 0.22);
+    float bNorth = goboPool(vUv, northLane, 0.15, uTime * 0.19);
+    float bSouth = goboPool(vUv, southLane, 0.15, -uTime * 0.21);
 
-    // Subtle concentric pulse ring around the central launcher cross.
-    float distCenter = length(vUv - vec2(0.5));
-    float ringWave = smoothstep(0.03, 0.0, abs(distCenter - (0.14 + 0.18 * fract(uTime * 0.12))))
-      * (1.0 - smoothstep(0.24, 0.34, distCenter));
-
-    // Soft edge fade so washes never hard-clip at the roof perimeter.
+    // Subtle edge fade so washes never hard-clip at the roof perimeter.
     vec2 edgeDist = min(vUv, 1.0 - vUv);
-    float edgeMask = smoothstep(0.015, 0.09, min(edgeDist.x, edgeDist.y));
+    float edgeMask = smoothstep(0.02, 0.10, min(edgeDist.x, edgeDist.y));
 
     vec3 cCyan = vec3(0.21, 0.85, 0.91);
     vec3 cViolet = vec3(0.64, 0.36, 1.0);
     vec3 cPink = vec3(1.0, 0.25, 0.64);
-    vec3 cAmber = vec3(1.0, 0.72, 0.28);
+    vec3 cBlue = vec3(0.29, 0.66, 1.0);
 
-    vec3 col = cCyan * b1 * 0.17
-      + cViolet * b2 * 0.17
-      + cPink * b3 * 0.15
-      + cAmber * b4 * 0.13
-      + mix(cCyan, cPink, 0.5 + 0.5 * sin(uTime * 0.8)) * ringWave * 0.14;
+    vec3 col = cCyan * bWest * 0.18
+      + cViolet * bEast * 0.18
+      + cPink * bNorth * 0.13
+      + cBlue * bSouth * 0.13;
 
-    float alpha = clamp((b1 + b2 + b3 + b4) * 0.18 + ringWave * 0.16, 0.0, 0.26) * edgeMask;
+    float alpha = clamp((bWest + bEast) * 0.17 + (bNorth + bSouth) * 0.13, 0.0, 0.22) * edgeMask;
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -1250,38 +1286,49 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     }
   }
 
-  // Bold flush underground-club court frame around the central launcher cross (zero colliders).
+  // Cohesive architectural deck layout: recessed flush steel cable-tray channels linking
+  // the center crest to both raised stages and all 4 AC launchers, paired with crisp
+  // double-line neon pinstriping (Side A west = cyan, Side B east = violet, N/S = pink/blue).
   const courtHalf = 15.2;
-  const courtCornerLen = 4.6;
-  const courtColors = [
-    NIGHT_SHIFT_NEON_COLORS.cyan,
-    NIGHT_SHIFT_NEON_COLORS.pink,
-    NIGHT_SHIFT_NEON_COLORS.violet,
-    NIGHT_SHIFT_NEON_COLORS.blue,
-  ];
-  let cornerIdx = 0;
+  const courtCornerLen = 4.8;
   for (const sx of [-1, 1]) {
+    const sideAccent = sx < 0 ? NIGHT_SHIFT_NEON_COLORS.cyan : NIGHT_SHIFT_NEON_COLORS.violet;
+    // Flush cable-tray conduit linking center crest to west/east stage plinths.
+    addPaintedBox(hardware, 8.6, 0.014, 0.68, sx * 12.2, 0.021, 0, 0x1a2333);
+    for (const railZ of [-0.26, 0.26]) {
+      addPaintedBox(lights, 8.2, 0.014, 0.055, sx * 12.2, 0.026, railZ, sideAccent);
+    }
     for (const sz of [-1, 1]) {
-      const c = courtColors[cornerIdx % courtColors.length];
-      cornerIdx += 1;
-      addPaintedBox(lights, courtCornerLen, 0.014, 0.16,
-        sx * (courtHalf - courtCornerLen * 0.5), 0.025, sz * courtHalf, c);
-      addPaintedBox(lights, 0.16, 0.014, courtCornerLen,
-        sx * courtHalf, 0.025, sz * (courtHalf - courtCornerLen * 0.5), c);
-      // Outer diagonal club-court accent bar pointing toward each spawn deck.
-      addPaintedBox(hardware, 3.4, 0.014, 0.24,
-        sx * 21.8, 0.023, sz * 21.8, 0x394b63, sx * sz * Math.PI / 4);
-      addPaintedBox(lights, 2.2, 0.014, 0.09,
-        sx * 21.8, 0.027, sz * 21.8, c, sx * sz * Math.PI / 4);
+      // Layered corner court brackets: dark backing plate + thin dual neon inlays.
+      addPaintedBox(hardware, courtCornerLen + 0.3, 0.014, 0.42,
+        sx * (courtHalf - courtCornerLen * 0.5), 0.021, sz * courtHalf, 0x1a2333);
+      addPaintedBox(hardware, 0.42, 0.014, courtCornerLen + 0.3,
+        sx * courtHalf, 0.021, sz * (courtHalf - courtCornerLen * 0.5), 0x1a2333);
+      addPaintedBox(lights, courtCornerLen, 0.014, 0.075,
+        sx * (courtHalf - courtCornerLen * 0.5), 0.026, sz * (courtHalf - 0.08), sideAccent);
+      addPaintedBox(lights, 0.075, 0.014, courtCornerLen,
+        sx * (courtHalf - 0.08), 0.026, sz * (courtHalf - courtCornerLen * 0.5), sideAccent);
+      // Outer diagonal spawn-approach marker plate with subtle neon pinstripe.
+      addPaintedBox(hardware, 3.6, 0.014, 0.44,
+        sx * 21.8, 0.021, sz * 21.8, 0x1f2b3d, sx * sz * Math.PI / 4);
+      addPaintedBox(lights, 2.5, 0.014, 0.065,
+        sx * 21.8, 0.026, sz * 21.8, sideAccent, sx * sz * Math.PI / 4);
+    }
+  }
+  // North/south flush cable-tray conduits linking center crest to the vertical chaos launchers.
+  for (const sz of [-1, 1]) {
+    addPaintedBox(hardware, 0.62, 0.014, 5.2, 0, 0.021, sz * 5.9, 0x1a2333);
+    for (const railX of [-0.24, 0.24]) {
+      addPaintedBox(lights, 0.055, 0.014, 4.9, railX, 0.026, sz * 5.9, vertical);
     }
   }
 
-  // Center club crest diamond between the 4 AC launchers.
+  // Layered center club crest: matte dark inset pad framed by crisp split cyan/violet neon lines.
+  addPaintedBox(hardware, 3.1, 0.014, 3.1, 0, 0.021, 0, 0x151e2c, Math.PI / 4);
   for (const side of [-1, 1]) {
-    addPaintedBox(hardware, 3.6, 0.014, 0.22, side * 1.25, 0.023, side * 1.25, 0x33445a, Math.PI / 4);
-    addPaintedBox(hardware, 3.6, 0.014, 0.22, side * 1.25, 0.023, -side * 1.25, 0x33445a, -Math.PI / 4);
-    addPaintedBox(lights, 2.5, 0.014, 0.08, side * 0.9, 0.027, side * 0.9, NIGHT_SHIFT_NEON_COLORS.cyan, Math.PI / 4);
-    addPaintedBox(lights, 2.5, 0.014, 0.08, side * 0.9, 0.027, -side * 0.9, NIGHT_SHIFT_NEON_COLORS.pink, -Math.PI / 4);
+    const crestColor = side < 0 ? NIGHT_SHIFT_NEON_COLORS.cyan : NIGHT_SHIFT_NEON_COLORS.violet;
+    addPaintedBox(lights, 2.6, 0.014, 0.065, side * 0.96, 0.026, 0.96, crestColor, -side * Math.PI / 4);
+    addPaintedBox(lights, 2.6, 0.014, 0.065, side * 0.96, 0.026, -0.96, crestColor, side * Math.PI / 4);
   }
 
   // Flush neon runway lead-in dashes guiding carts toward each AC launcher.
@@ -1289,16 +1336,16 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     const dashColor = launcher.kind === "route" ? route : vertical;
     if (launcher.kind === "route") {
       const dir = Math.sign(launcher.targetX - launcher.x);
-      for (const dist of [3.4, 5.2, 7.0]) {
+      for (const dist of [3.5, 5.3, 7.1]) {
         const cx = launcher.x + dir * dist;
         for (const side of [-1, 1]) {
-          addPaintedBox(lights, 0.88, 0.014, 0.11, cx, 0.026, launcher.z + side * 0.34, dashColor, side * dir * Math.PI / 4);
+          addPaintedBox(lights, 0.82, 0.014, 0.085, cx, 0.026, launcher.z + side * 0.34, dashColor, side * dir * Math.PI / 4);
         }
       }
     } else {
       const dirZ = Math.sign(launcher.z);
-      for (const dist of [3.5, 5.3]) {
-        addPaintedBox(lights, 1.5, 0.014, 0.11, launcher.x, 0.026, launcher.z + dirZ * dist, dashColor);
+      for (const dist of [3.6, 5.4]) {
+        addPaintedBox(lights, 1.35, 0.014, 0.085, launcher.x, 0.026, launcher.z + dirZ * dist, dashColor);
       }
     }
   }
@@ -1548,13 +1595,12 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       }
     }
   }
-  const stageTileGeometry = new THREE.PlaneGeometry(1.75, 1.75);
+  const stageTileGeometry = new THREE.PlaneGeometry(1.9, 1.9);
   stageTileGeometry.rotateX(-Math.PI / 2);
-  const stageTileMaterial = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
+  const stageTileMaterial = new THREE.ShaderMaterial({
+    vertexShader: STAGE_LED_VERTEX,
+    fragmentShader: STAGE_LED_FRAGMENT,
     transparent: true,
-    opacity: 0.32,
-    blending: THREE.AdditiveBlending,
     depthWrite: false,
     toneMapped: false,
     polygonOffset: true,
@@ -1789,8 +1835,7 @@ const CITY_SPRAWL_VERTEX = /* glsl */ `
 `;
 
 const CITY_SPRAWL_FRAGMENT = /* glsl */ `
-  uniform vec3 uHorizon;
-  uniform vec3 uCityGlow;
+  uniform vec3 uAbyss;
   varying vec3 vWorldPos;
 
   float sprawlHash(vec2 p) {
@@ -1814,64 +1859,78 @@ const CITY_SPRAWL_FRAGMENT = /* glsl */ `
     vec2 xz = vWorldPos.xz;
     float dist = length(xz);
 
-    // Subtle organic urban density modulation across districts.
-    float district = 0.55 + 0.45 * sprawlNoise(xz * 0.0085 + vec2(4.1, -2.7));
-    float neonDistrict = smoothstep(0.60, 0.88, sprawlNoise(xz * 0.011 + vec2(-9.3, 6.2)));
+    // Align the arterial street grid directly to the 3D roads at +-51m and +-78m
+    // (exact 27m block module extending outward: 51, 78, 105, 132, 159...).
+    vec2 ax = abs(xz);
+    float outsideTower = smoothstep(37.0, 44.0, max(ax.x, ax.y));
+    vec2 shifted = max(vec2(0.0), ax - vec2(24.0));
+    vec2 roadPhase = abs(fract(shifted / 27.0 + 0.5) - 0.5) * 27.0;
+    float onRoadX = (1.0 - smoothstep(4.2, 6.0, roadPhase.x)) * step(40.0, ax.x);
+    float onRoadZ = (1.0 - smoothstep(4.2, 6.0, roadPhase.y)) * step(40.0, ax.y);
+    float onRoad = max(onRoadX, onRoadZ) * outsideTower;
+    float atIntersection = onRoadX * onRoadZ * outsideTower;
 
-    // Primary arterial avenues (36m grid) & secondary streets (18m grid).
-    vec2 majorGrid = abs(fract(xz / 36.0 + 0.5) - 0.5);
-    float majorRoad = 1.0 - smoothstep(0.032, 0.085, min(majorGrid.x, majorGrid.y));
-    float intersection = (1.0 - smoothstep(0.05, 0.14, majorGrid.x))
-      * (1.0 - smoothstep(0.05, 0.14, majorGrid.y));
+    // Subtle sodium streetlamp pools spaced every 18m along the aligned 27m avenues.
+    float lampAlongX = 1.0 - smoothstep(1.2, 5.2, abs(fract(xz.z / 18.0 + 0.5) - 0.5) * 18.0);
+    float lampAlongZ = 1.0 - smoothstep(1.2, 5.2, abs(fract(xz.x / 18.0 + 0.5) - 0.5) * 18.0);
+    float lampPool = max(onRoadX * lampAlongX, onRoadZ * lampAlongZ) * outsideTower;
 
-    vec2 minorGrid = abs(fract(xz / 18.0 + 0.5) - 0.5);
-    float minorRoad = (1.0 - smoothstep(0.025, 0.068, min(minorGrid.x, minorGrid.y))) * 0.55;
+    // Center dashed lane glow along the aligned avenues.
+    float laneX = (1.0 - smoothstep(0.25, 0.75, roadPhase.x)) * step(40.0, ax.x)
+      * step(0.42, fract(xz.z / 9.0));
+    float laneZ = (1.0 - smoothstep(0.25, 0.75, roadPhase.y)) * step(40.0, ax.y)
+      * step(0.42, fract(xz.x / 9.0));
+    float laneGlow = max(laneX, laneZ) * outsideTower;
 
-    // Dense micro-lights inside concrete blocks (windows, courtyards, rooftops, signage).
-    vec2 lotCell = floor(xz / 6.0);
-    vec2 lotLocal = fract(xz / 6.0);
+    // Quiet, realistic urban block details strictly INSIDE the 27m city blocks (never on roads).
+    float blockMask = (1.0 - onRoad) * outsideTower;
+    vec2 lotCell = floor((xz + vec2(3.0)) / 5.4);
+    vec2 lotLocal = fract((xz + vec2(3.0)) / 5.4);
     float lotSeed = sprawlHash(lotCell);
-    float lotMask = step(0.46, lotSeed)
-      * smoothstep(0.14, 0.24, lotLocal.x) * (1.0 - smoothstep(0.76, 0.86, lotLocal.x))
-      * smoothstep(0.14, 0.24, lotLocal.y) * (1.0 - smoothstep(0.76, 0.86, lotLocal.y));
-    float lotHue = sprawlHash(lotCell + vec2(37.2, 19.7));
+    float lotRect = step(0.56, lotSeed)
+      * smoothstep(0.18, 0.28, lotLocal.x) * (1.0 - smoothstep(0.72, 0.82, lotLocal.x))
+      * smoothstep(0.18, 0.28, lotLocal.y) * (1.0 - smoothstep(0.72, 0.82, lotLocal.y));
+    float lotHue = sprawlHash(lotCell + vec2(31.7, 17.3));
 
-    // Distant anti-aliasing attenuation so fine dots blend into warm urban glow smoothly.
-    float detailFade = 1.0 - smoothstep(260.0, 740.0, dist);
-    float haze = smoothstep(140.0, 820.0, dist);
+    // Organic downtown density falloff: richest near 60-240m, fading smoothly to black by 540m.
+    float district = 0.52 + 0.48 * sprawlNoise(xz * 0.0075 + vec2(4.1, -2.7));
+    float detailFade = 1.0 - smoothstep(190.0, 490.0, dist);
+    float abyssFade = smoothstep(200.0, 560.0, dist);
 
-    vec3 asphaltBase = vec3(0.032, 0.048, 0.095);
-    vec3 sodium = vec3(1.0, 0.72, 0.34);
-    vec3 coolWhite = vec3(0.72, 0.88, 1.0);
-    vec3 clubNeon = mix(vec3(0.22, 0.86, 0.96), vec3(0.96, 0.28, 0.68), step(0.5, lotHue));
+    vec3 blockBase = vec3(0.011, 0.016, 0.032);
+    vec3 asphalt = vec3(0.019, 0.026, 0.048);
+    vec3 sodium = vec3(0.86, 0.55, 0.22);
+    vec3 coolOffice = vec3(0.45, 0.66, 0.92);
+    vec3 clubAccent = mix(vec3(0.16, 0.72, 0.84), vec3(0.78, 0.20, 0.58), step(0.5, lotHue));
 
-    vec3 col = asphaltBase;
-    col += sodium * majorRoad * (0.28 + 0.16 * district) * (0.45 + 0.55 * detailFade);
-    col += vec3(1.0, 0.85, 0.55) * intersection * 0.38 * (0.45 + 0.55 * detailFade);
-    col += mix(sodium, coolWhite, 0.35) * minorRoad * 0.18 * detailFade;
+    vec3 col = mix(blockBase, asphalt, onRoad);
+    col += sodium * lampPool * (0.14 + 0.08 * district) * (0.35 + 0.65 * detailFade);
+    col += sodium * atIntersection * 0.14 * detailFade;
+    col += vec3(0.62, 0.46, 0.26) * laneGlow * 0.12 * detailFade;
 
-    vec3 lotColor = lotHue < 0.58 ? sodium : (lotHue < 0.84 ? coolWhite : clubNeon);
-    col += lotColor * lotMask * (0.28 + 0.42 * lotSeed) * district * detailFade;
-    col += clubNeon * neonDistrict * 0.08 * detailFade;
+    vec3 lotColor = lotHue < 0.66 ? sodium : (lotHue < 0.90 ? coolOffice : clubAccent);
+    col += lotColor * lotRect * blockMask * (0.16 + 0.24 * lotSeed) * district * detailFade;
 
-    // Warm downtown glow rises across the whole concrete jungle toward the distant horizon.
-    vec3 distantUrban = mix(uHorizon, uHorizon + uCityGlow * 1.15 + vec3(0.08, 0.055, 0.045), 0.72);
-    col = mix(col, distantUrban, haze);
+    // Fade completely to uAbyss well before the 900m disc edge so zero skybox seam can ever appear.
+    col = mix(col, uAbyss, abyssFade);
 
     gl_FragColor = vec4(col, 1.0);
+    #include <colorspace_fragment>
   }
 `;
 
-/** @param {THREE.Group} root */
-function createNightShiftStreetGrid(root) {
+/**
+ * @param {THREE.Group} root
+ * @param {ReturnType<typeof createNightShiftCityPlan>} [plan]
+ */
+function createNightShiftStreetGrid(root, plan = null) {
   const group = new THREE.Group();
   group.name = "night-shift-street-grid";
 
   const sprawlGeometry = new THREE.CircleGeometry(900, 64).rotateX(-Math.PI / 2).translate(0, -99.5, 0);
   const sprawlMaterial = new THREE.ShaderMaterial({
     uniforms: {
-      uHorizon: { value: new THREE.Color(NIGHT_SHIFT_HORIZON_COLOR) },
-      uCityGlow: { value: new THREE.Color(0x283562) },
+      uAbyss: { value: new THREE.Color(NIGHT_SHIFT_ABYSS_COLOR) },
     },
     vertexShader: CITY_SPRAWL_VERTEX,
     fragmentShader: CITY_SPRAWL_FRAGMENT,
@@ -1884,16 +1943,45 @@ function createNightShiftStreetGrid(root) {
 
   const parts = [];
   const streetY = -94;
-  const pavement = 0x161e33;
-  const curb = 0x2e314a;
-  const lane = 0x9b7e5c;
-  const lamps = [0xffc46b, 0xffd796];
+  const pavement = 0x101628;
+  const curb = 0x242a40;
+  const lane = 0x82684b;
+  const lamps = [0xf2b563, 0xffcc80];
   const roadOffsets = [-78, -51, 51, 78];
   for (const x of [-100, -64.5, 0, 64.5, 100]) {
     for (const z of [-100, -64.5, 0, 64.5, 100]) {
       const width = Math.abs(x) === 64.5 ? 16 : 31;
       const depth = Math.abs(z) === 64.5 ? 16 : 31;
-      addPaintedBox(parts, width, 4.8, depth, x, -96.4, z, 0x141b2e);
+      addPaintedBox(parts, width, 4.8, depth, x, -96.4, z, 0x0d1221);
+    }
+  }
+  // Grounded dark concrete podium/sidewalk pads beneath near & mid skyscrapers so towers
+  // sit purposefully on urban plinths instead of poking out of the street texture.
+  if (plan) {
+    for (const building of plan.buildings) {
+      if (building.band === "far") continue;
+      addPaintedBox(
+        parts,
+        building.width * 1.18,
+        1.6,
+        building.depth * 1.18,
+        building.x,
+        -98.6,
+        building.z,
+        0x0c111f,
+        building.yaw,
+      );
+      addPaintedBox(
+        parts,
+        building.width * 1.24,
+        0.35,
+        building.depth * 1.24,
+        building.x,
+        -99.2,
+        building.z,
+        0x182135,
+        building.yaw,
+      );
     }
   }
   for (const offset of roadOffsets) {
@@ -1903,18 +1991,18 @@ function createNightShiftStreetGrid(root) {
         addPaintedBox(parts, width, height, depth, alongX ? along : across,
           streetY + y, alongX ? across : along, color, yaw);
       };
-      place(10, 0.16, 278, offset, alongX ? -0.04 : 0, 0, pavement);
+      place(9.6, 0.14, 240, offset, alongX ? -0.04 : 0, 0, pavement);
       for (const at of [-112, -96, -66, -34, -18, 0, 18, 34, 66, 96, 112]) {
-        place(0.24, 0.06, 3.2, offset, 0.12, at, lane);
+        place(0.22, 0.06, 3.0, offset, 0.12, at, lane);
         for (const side of [-1, 1]) {
-          const across = offset + side * 5.4;
-          place(0.34, 0.24, 8, across, 0.03, at, curb);
-          place(0.15, 3.8, 0.15, across, 1.92, at, curb);
-          place(0.82, 0.26, 0.64, across - side * 0.18, 3.87, at, lamps[(at + 112) % 4 === 0 ? 0 : 1]);
+          const across = offset + side * 5.2;
+          place(0.32, 0.22, 7.6, across, 0.03, at, curb);
+          place(0.14, 3.8, 0.14, across, 1.92, at, curb);
+          place(0.76, 0.24, 0.58, across - side * 0.18, 3.87, at, lamps[(at + 112) % 4 === 0 ? 0 : 1]);
         }
       }
       for (const [along, side] of [[-105, 1], [-24, -1], [11, 1], [71, -1], [101, 1]]) {
-        place(1.24, 0.48, 2.36, offset + 2.25 * side, 0.34, along, 0x2a3048);
+        place(1.24, 0.48, 2.36, offset + 2.25 * side, 0.34, along, 0x22273c);
         for (const wheelSide of [-1, 1]) {
           const across = offset + 2.25 * side + wheelSide * 0.43;
           place(0.2, 0.18, 0.16, across, 0.35, along + side * 1.18, 0xffe4a8);
@@ -2367,12 +2455,10 @@ export function createNightShiftPartyDressing(root, layout, options = {}) {
     const size = 0.85 + random() * 0.25;
     bulbMatrix.makeScale(size, size * 1.14, size).setPosition(position);
     bulbs.setMatrixAt(index, bulbMatrix);
-    const roll = random();
-    const hex = roll < 0.48
-      ? festoonPalette[0]
-      : roll < 0.66
-        ? festoonPalette[1]
-        : festoonPalette[2 + (index % 3)];
+    // Warm tungsten base for 3 out of 4 bulbs; every 4th bulb carries a cohesive club accent.
+    const hex = index % 4 !== 0
+      ? (random() < 0.72 ? festoonPalette[0] : festoonPalette[1])
+      : festoonPalette[2 + ((index >> 2) % 3)];
     const base = new THREE.Color(hex);
     baseBulbColors.push({ base, phase: index * 0.55 + random() * 1.2 });
     bulbs.setColorAt(index, base);
@@ -2871,7 +2957,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   root.add(coreWindows, extendedWindows, coreNeon, extendedNeon);
   const telecomMast = createNightShiftTelecomMast(root, plan, materials, options);
   const roofDressing = createNightShiftRoofDressing(root, plan, materials);
-  const streets = createNightShiftStreetGrid(root);
+  const streets = createNightShiftStreetGrid(root, plan);
   const ambientCity = createNightShiftAmbientCity(root, plan, options);
 
   function applyQualityTier(knobs) {
@@ -3038,6 +3124,7 @@ const NIGHT_SHIFT_SKY_FRAGMENT = /* glsl */ `
   uniform vec2 uStarGrid;
   uniform vec3 uZenith;
   uniform vec3 uHorizon;
+  uniform vec3 uAbyss;
   uniform vec3 uCityGlow;
   uniform vec3 uMoonPosition;
   uniform vec3 uMoonRight;
@@ -3078,35 +3165,17 @@ const NIGHT_SHIFT_SKY_FRAGMENT = /* glsl */ `
   void main() {
     const float PI = 3.141592653589793;
     vec3 ray = normalize(vSkyRay);
-    // The distant street mesh fades to uHorizon below the skyline.
+    // Above the horizon: blend uHorizon to uZenith. Below the horizon: fade seamlessly
+    // into uAbyss so the 900m ground disc dissolves into deep night with zero skybox edge.
     vec3 color = mix(uHorizon, uZenith, smoothstep(0.02, 0.52, ray.y));
+    color = mix(uAbyss, color, smoothstep(-0.08, 0.02, ray.y));
 
     // Soft nocturnal urban horizon glow just above the skyline to separate dark tower silhouettes.
     float azimuth = atan(ray.z, ray.x);
-    float horizonBand = exp(-max(0.0, ray.y) * 8.5) * smoothstep(-0.10, 0.025, ray.y);
+    float horizonBand = exp(-max(0.0, ray.y) * 9.0) * smoothstep(-0.04, 0.025, ray.y);
     float cityWave = 0.72 + 0.28 * sin(azimuth * 2.0 + 0.9) * cos(azimuth * 3.0 - 0.5);
-    vec3 neonHaze = mix(vec3(0.08, 0.18, 0.32), vec3(0.24, 0.10, 0.28), 0.5 + 0.5 * sin(azimuth * 3.0 - 0.8));
-    color += (uCityGlow * 1.15 + neonHaze * 0.32) * horizonBand * cityWave;
-
-    // Lower hemisphere: endless concrete-jungle light carpet extending to the horizon below.
-    if (ray.y < 0.02) {
-      float downMask = smoothstep(0.02, -0.045, ray.y);
-      vec2 sprawlXZ = ray.xz / max(0.04, -ray.y) * 110.0;
-      vec2 avGrid = abs(fract(sprawlXZ / 38.0 + 0.5) - 0.5);
-      float avenue = 1.0 - smoothstep(0.03, 0.11, min(avGrid.x, avGrid.y));
-      vec2 blockCell = floor(sprawlXZ / 9.5);
-      float blockSeed = skyHash(blockCell);
-      float blockGlow = step(0.45, blockSeed) * (0.4 + 0.6 * blockSeed);
-      float horizonSoft = smoothstep(-0.01, -0.22, ray.y);
-      vec3 warmUrban = vec3(0.95, 0.66, 0.32);
-      vec3 coolUrban = vec3(0.48, 0.78, 1.0);
-      vec3 neonUrban = mix(vec3(0.20, 0.85, 0.95), vec3(0.95, 0.25, 0.65), step(0.5, skyHash(blockCell + 13.7)));
-      vec3 blockTint = blockSeed < 0.74 ? warmUrban : (blockSeed < 0.90 ? coolUrban : neonUrban);
-      vec3 jungleBelow = uHorizon + uCityGlow * 0.75
-        + warmUrban * avenue * 0.22 * horizonSoft
-        + blockTint * blockGlow * 0.16 * horizonSoft;
-      color = mix(color, jungleBelow, downMask);
-    }
+    vec3 neonHaze = mix(vec3(0.06, 0.14, 0.26), vec3(0.18, 0.08, 0.22), 0.5 + 0.5 * sin(azimuth * 3.0 - 0.8));
+    color += (uCityGlow + neonHaze * 0.24) * horizonBand * cityWave;
 
     // Moon direction for atmospheric scatter & rim-lit cloud wisps.
     vec3 toMoon = uMoonPosition - cameraPosition;
@@ -3200,6 +3269,7 @@ export function createNightShiftAtmosphere(scene, root, options = {}) {
       uStarGrid: { value: new THREE.Vector2(STAR_GRID_WIDTH, STAR_GRID_HEIGHT) },
       uZenith: { value: highZenith.clone() },
       uHorizon: { value: new THREE.Color(NIGHT_SHIFT_HORIZON_COLOR) },
+      uAbyss: { value: new THREE.Color(NIGHT_SHIFT_ABYSS_COLOR) },
       uCityGlow: { value: highCityGlow.clone() },
       uMoonPosition: { value: moonPosition },
       uMoonRight: { value: moonRight },
