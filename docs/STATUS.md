@@ -110,10 +110,11 @@ Live rows only. Shipped and closed cards live in
 | ONBOARD-WEBP-1 | HOW TO PLAY WebP playback + fallback | ✅ CLOSED 08-23 — Wyatt PASS **ONBOARD-WEBP-PT-1** on prod `14658bf8` (Worker `e14acbd4`) |
 | CLIENT-ID-AUTH-1 | clientId claim hijack guard (session-token proof of ownership) | shipped `e5ca329b` Worker `c789f236`; Wyatt PASS **CID-AUTH-PT-1** 08-22 |
 | CLUTCH-SLOMO-1 | SD-deciding KO slow-mo before podium | ✅ shipped Worker `c214c758` (VERIFY_OK `index-D28UWcmx.js`); **CLUTCH-SLOMO-PT-1** owed on prod |
-| SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1 | Sundial 4-card visual pass (ocean/sky, booths/masts/bollards, gnomon/emitter/holo, horizon landmarks) | ✅ shipped `4c93db67` Worker `a0cc6273` (`index-BpxDiQPb.js`, 28 refs, 0×404); **SUNDIAL-GFX-*-PT-1** owed |
-| STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1 | Storerooms 4-card visual pass (ceiling/plenums, booths, furniture pile, perimeter/pit/doorways + broadloom carpet, fog `0.026`) | ✅ shipped `39157b24` Worker `05e0595e` (`index-iXzeI-Rt.js`, 28 refs, 0×404); **STORE-GFX-*-PT-1** owed |
+| SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1 | Sundial 4-card pass (ocean/sky, booths, gnomon, horizon) | ✅ shipped `4c93db67` Worker `a0cc6273` (`index-BpxDiQPb.js`, 0×404); **SUNDIAL-GFX-*-PT-1** owed |
+| STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1 | Storerooms 4-card pass (ceiling, booths, pile, perimeter/carpet) | ✅ shipped `39157b24` Worker `05e0595e` (`index-iXzeI-Rt.js`, 0×404); **STORE-GFX-*-PT-1** owed |
+| STORE-GFX-LIGHT-1 | Storerooms dark fog/exposure/spotlight fix (`0x564e3c` @ `0.0145`, exp `0.52`, void `fog:false`) | ✅ local; **STORE-GFX-LIGHT-1-PT-1** owed |
 | RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1 | Cart Rave 4-card pass (atmo, booths/pit, center, bowl/crowd) | ✅ shipped `f007ed4b` Worker `317ddd75` (`index-Dq2cXrXH.js`, 28 refs, 0×404); **RAVE-GFX-*-PT-1** owed |
-| SHATTER-GFX-1 | Cart death explosion visual overhaul (plasma shader, multi-axis shockwaves, velocity sparks, billowing smoke, cooling scrap, shaft flare) | ✅ shipped `6745892b` (in prod `c5419f61`, Worker `eb3bf56c`); **SHATTER-GFX-PT-1** owed |
+| SHATTER-GFX-1 | Cart death explosion overhaul (plasma, shockwaves, sparks, smoke, scrap) | ✅ shipped `6745892b` (prod `c5419f61`, Worker `eb3bf56c`); **SHATTER-GFX-PT-1** owed |
 | DEATH-ARENA-GFX-1 | Sundial water-death + arena finishes | ✅ shipped `c5419f61` Worker `eb3bf56c` (`index-CdWvSYgr.js`, 29 refs, 0×404); **DEATH-ARENA-GFX-PT-1** owed |
 | NIGHT-SHIFT-GFX-COHESION-1 | Night Shift seamless city, aligned streets & club detail | ✅ local (pushed); **NIGHT-SHIFT-GFX-COHESION-1-PT-1** owed |
 | BRAND-1 | Domain cutover | 🧊 frozen ([brand.md](./brand.md)) |

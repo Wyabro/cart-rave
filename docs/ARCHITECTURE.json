@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-03T05:54:19.020Z",
-    "commit": "2f4034a7"
+    "at": "2026-12-03T08:08:10.058Z",
+    "commit": "6cf08c64"
   },
-  "source_digest": "753ba47f",
+  "source_digest": "cb7c4017",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -943,14 +943,20 @@
       },
       {
         "id": "SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1",
-        "what": "Sundial 4-card visual pass (ocean/sky, booths/masts/bollards, gnomon/emitter/holo, horizon landmarks)",
-        "status": "✅ shipped `4c93db67` Worker `a0cc6273` (`index-BpxDiQPb.js`, 28 refs, 0×404); SUNDIAL-GFX-*-PT-1 owed",
+        "what": "Sundial 4-card pass (ocean/sky, booths, gnomon, horizon)",
+        "status": "✅ shipped `4c93db67` Worker `a0cc6273` (`index-BpxDiQPb.js`, 0×404); SUNDIAL-GFX-*-PT-1 owed",
         "state": "done"
       },
       {
         "id": "STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1",
-        "what": "Storerooms 4-card visual pass (ceiling/plenums, booths, furniture pile, perimeter/pit/doorways + broadloom carpet, fog `0.026`)",
-        "status": "✅ shipped `39157b24` Worker `05e0595e` (`index-iXzeI-Rt.js`, 28 refs, 0×404); STORE-GFX-*-PT-1 owed",
+        "what": "Storerooms 4-card pass (ceiling, booths, pile, perimeter/carpet)",
+        "status": "✅ shipped `39157b24` Worker `05e0595e` (`index-iXzeI-Rt.js`, 0×404); STORE-GFX-*-PT-1 owed",
+        "state": "done"
+      },
+      {
+        "id": "STORE-GFX-LIGHT-1",
+        "what": "Storerooms dark fog/exposure/spotlight fix (`0x564e3c` @ `0.0145`, exp `0.52`, void `fog:false`)",
+        "status": "✅ local; STORE-GFX-LIGHT-1-PT-1 owed",
         "state": "done"
       },
       {
@@ -961,8 +967,8 @@
       },
       {
         "id": "SHATTER-GFX-1",
-        "what": "Cart death explosion visual overhaul (plasma shader, multi-axis shockwaves, velocity sparks, billowing smoke, cooling scrap, shaft flare)",
-        "status": "✅ shipped `6745892b` (in prod `c5419f61`, Worker `eb3bf56c`); SHATTER-GFX-PT-1 owed",
+        "what": "Cart death explosion overhaul (plasma, shockwaves, sparks, smoke, scrap)",
+        "status": "✅ shipped `6745892b` (prod `c5419f61`, Worker `eb3bf56c`); SHATTER-GFX-PT-1 owed",
         "state": "done"
       },
       {
@@ -1144,11 +1150,17 @@
       {
         "title": "Playtest owed",
         "counts": {
+          "High": 11,
           "Medium": 33,
-          "High": 10,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "STORE-GFX-LIGHT-1-PT-1 — Storerooms warm musty fog, exposure (`0.52`), and ceiling/pile spotlight reach",
+            "notes": "**Owed: Wyatt playtest — STORE-GFX-LIGHT-1-PT-1 — The Storerooms reads as bright liminal fluorescent haze instead of pitch black, with readable center pile/far walls and genuine-black void holes.** Local build (pushed, not yet deployed).<br>1. Open Solo → The Storerooms menu preview and enter a Solo match (High, POST-FX ON): verify the center furniture pile, bots, opposite booths, and far perimeter walls/shelves recede into warm musty fluorescent haze rather than disappearing into pitch black.<br>2. Look up at the ceiling grid: verify lit fluorescent troffers carry a subtle warm glow all the way across the room while dead/dim fixtures remain visibly darker.<br>3. Check all four square floor void holes from both near and far angles: verify their shafts stay genuinely pitch black (Rule 3, not washed-out grey).<br>4. Reload with `?preset=low` and verify clean readability and smooth FPS.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "FEEL-POLISH-1-PT-1 — Hop input buffer, heavy-ram micro-hitstop, combo pitch & heavy-hit BGM dip",

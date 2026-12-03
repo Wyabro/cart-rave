@@ -2791,15 +2791,17 @@ function buildFurniturePileSpotlight(scene, diffuserTex) {
   // * (cell 2,2) works directly inside its troffer frame and casts the spotlight down
   // * onto the pile — no mini work-light hanging underneath a dead panel.
   const panelY = CEILING_FIXTURE_Y - 0.06;
-  const baseIntensity = 34;
+  // * STORE-GFX-LIGHT-1: reach the center pile (~9.3m down) and surrounding carpet (~14.1m)
+  // * from the 14.5m ceiling (decay 2.4 + distance 17 starved the pile to <0.14 irradiance).
+  const baseIntensity = 58;
 
   const spot = new THREE.SpotLight(
     0xfff0cf,
     baseIntensity,
-    17,
+    22,
     Math.PI / 6.2,
     0.68,
-    2.4,
+    1.8,
   );
   spot.position.set(pileTargetX, CEILING_FIXTURE_Y - 0.14, pileTargetZ);
   spot.target.position.set(pileTargetX, pileTargetY, pileTargetZ);
@@ -4311,6 +4313,7 @@ export function buildStoreroomsCeilingAirHazeGeometry() {
  * @param {import("@dimforge/rapier3d").World} world
  * @param {THREE.Texture} ceilingTex
  * @param {THREE.Texture} diffuserTex
+ * @param {number} [fogDensity]
  * @returns {{
  *   group: THREE.Group,
  *   body: object,
@@ -4321,7 +4324,7 @@ export function buildStoreroomsCeilingAirHazeGeometry() {
  *   spots: Array<{ gx: number, gz: number, light: THREE.SpotLight }>,
  * }}
  */
-function buildCeiling(scene, world, ceilingTex, diffuserTex) {
+function buildCeiling(scene, world, ceilingTex, diffuserTex, fogDensity = 0.0145) {
   const group = new THREE.Group();
   const ownedGeometries = [];
   const ownedMaterials = [];
@@ -4415,12 +4418,13 @@ function buildCeiling(scene, world, ceilingTex, diffuserTex) {
 
   const grid = CEILING_FIXTURE_GRID;
   const fixtureY = CEILING_FIXTURE_Y;
-  // * Soft cones aimed lower so faint elliptical pools land on carpet without hotspots.
-  const spotIntensity = 11;
+  // * Soft cones aimed lower so visible elliptical pools land on carpet and carts
+  // * from the 14.5m ceiling while dead quadrants stay darker (STORE-GFX-LIGHT-1).
+  const spotIntensity = 28;
   const spotDistance = 34;
   const spotAngle = Math.PI / 4.8;
   const spotPenumbra = 0.82;
-  const spotDecay = 2.25;
+  const spotDecay = 1.75;
   const spotTargetY = 1.6;
 
   // Two specific dead diffusers sit slightly askew in their frames (subtle lived-in decay).
@@ -4696,7 +4700,7 @@ function buildCeiling(scene, world, ceilingTex, diffuserTex) {
     side: THREE.DoubleSide,
     toneMapped: true,
     uniforms: {
-      uFogDensity: { value: 0.029 },
+      uFogDensity: { value: fogDensity },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -5849,7 +5853,8 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   const containmentBodies = buildFallContainment(world);
 
   // ===== Square voids (black shafts w/ dim repeating sub-rooms at the bottom) =====
-  const voidShaftMat = new THREE.MeshBasicMaterial({ color: 0x040406, side: THREE.BackSide });
+  // * fog: false preserves Rule 3 genuine-black void shafts even when distant warm haze is active.
+  const voidShaftMat = new THREE.MeshBasicMaterial({ color: 0x040406, side: THREE.BackSide, fog: false });
   // Dim copy of the carpet — ~18% brightness so the room below reads, but stays a hint.
   // Cloned texture: the sub-floor planes use 0–1 UVs, so tiling lives on the texture.
   const subCarpetTex = carpetTex.clone();
@@ -5890,7 +5895,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   // ===== Dropped ceiling + fluorescent panels =====
   const ceilingTex = buildCeilingTexture();
   const diffuserTex = buildFluorescentDiffuserTexture();
-  const ceiling = buildCeiling(scene, world, ceilingTex, diffuserTex);
+  const ceiling = buildCeiling(scene, world, ceilingTex, diffuserTex, backroomsFog.density);
 
   // ===== Atmosphere dressing (pit silhouettes, uncanny props, doorways) =====
   // * Menu preview skips these — they allocate merged geos + fixed colliders and dominate

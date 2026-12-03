@@ -565,7 +565,10 @@ export const CONFIG = {
     // ! decile. Check the luma floors recorded in art-direction.md before tuning.
     arenaExposure: {
       classicRecord: 0.42,
-      backrooms: 0.4,
+      // * STORE-GFX-LIGHT-1: liminal fluorescent — brightest arena in the game
+      // * (art-direction.md / art-audit-storerooms.md). 0.4 crushed distant fog and
+      // * muted overhead diffusers below the 0.62 display-bloom threshold.
+      backrooms: 0.52,
       zanzibar: 0.528,
       testArena: 0.4,
     },
@@ -651,8 +654,11 @@ export const CONFIG = {
       color: 0x040112, // deep blue-violet void (matches renderer clear)
       density: 0.0065, // conservative — depth at distance without hiding gameplay
       backrooms: {
-        color: 0x1a1510, // thick warm musty haze
-        density: 0.026, // -10% from 0.029 (STORE-GFX-PERIMETER-1: opens perimeter/booth readability)
+        // * STORE-GFX-LIGHT-1: warm musty fluorescent haze (0x1a1510 crushed to #040302
+        // * pitch black through ACESFilmic @ 0.4 exposure; 0.026 density swallowed the
+        // * center pile and far half from the 38.15m SPAWN-BACKROOMS-2 ring).
+        color: 0x564e3c,
+        density: 0.0145,
       },
       zanzibar: {
         color: 0xff5a22, // sunset ember — melts ocean seamlessly into sunset horizon
