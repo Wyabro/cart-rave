@@ -198,4 +198,18 @@ describe("NPC-ABORT-BURST-1 charge abort", () => {
       boostCancel: true,
     });
   });
+
+  it("cancels when the locked target is elevated on a spawn booth or high roof", () => {
+    const roofTarget = makePoseCart({
+      x: 14,
+      z: -6,
+      y: 4.0,
+      extra: { isChargingBoost: false },
+    });
+    const npc = makePoseCart({ x: 14, z: 0, y: 0.6 });
+    expect(resolveNpcChargeHold(npc, [roofTarget, npc])).toEqual({
+      boostHeld: false,
+      boostCancel: true,
+    });
+  });
 });

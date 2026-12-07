@@ -6,7 +6,7 @@ import { sendErrorLogLimited } from "./utils/errorReporter.js";
 import { recordDiagEvent } from "./utils/diagnostics.js";
 import { getFocusSnapshot, longTasksForGap, readAndResetGapFocusLatch } from "./utils/longTaskProbe.js";
 import { spansOverlapping } from "./utils/perfSpans.js";
-import { tickAiStallWatchdog } from "./utils/aiStallWatchdog.js";
+import { resetAiStallWatchdog, tickAiStallWatchdog } from "./utils/aiStallWatchdog.js";
 import { selectPendingForReconcileReplay } from "./utils/reconcileReplay.js";
 import { headingYawFromQuat, wrapAngleRad } from "./simulation.js";
 import { getRoundClockNowMs } from "./roundClock.js";
@@ -152,6 +152,7 @@ export function resetReconciliationState() {
 export function clearNpcCartCache() {
   _npcCache = null;
   _npcCacheKey = null;
+  resetAiStallWatchdog();
   resetReconciliationState();
 }
 

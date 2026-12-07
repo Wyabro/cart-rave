@@ -590,6 +590,9 @@ export function resetCartTransientState(cart) {
   cart.aiSteerGain = 1.1;
   cart.aiLastProgressMs = 0;
   cart.aiLastDistToTarget = Infinity;
+  cart.aiAvoidanceCommitUntilMs = 0;
+  cart.aiContestPodiumUntilMs = 0;
+  cart._aiWorkingTarget = null;
   cart.hasSpilled = false;
   cart.tipOverStartMs = null;
   // * Life-scoped cargo — respawn / rematch return to baseline stocked (today's feel).

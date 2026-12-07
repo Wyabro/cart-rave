@@ -1930,6 +1930,7 @@ export function isNpcNearHazardEdge(px, pz, extraProximityM = 3.2) {
     const { cheb } = nearestSquareHole(px, pz);
     const keepOut = squareHoleKeepOutRadius(0);
     if (cheb < keepOut + prox) return true;
+    if (Math.max(Math.abs(px), Math.abs(pz)) > _levelHazards.arenaHalf - prox) return true;
     if (_levelHazards.circularKeepOuts?.length > 0) {
       for (let i = 0; i < _levelHazards.circularKeepOuts.length; i += 1) {
         const ko = _levelHazards.circularKeepOuts[i];
@@ -1992,10 +1993,10 @@ function nearestSquareHole(px, pz) {
  */
 function gutterWaypointAroundHole(hole, tx, tz, cautious) {
   const pad = _levelHazards.avoidMargin + (cautious ? 0.55 : 0.35);
-  const gutter = (_levelHazards.holeCenter ?? 18) + _levelHazards.half + pad;
+  const offset = _levelHazards.half + pad;
   const sx = tx >= hole.x ? 1 : -1;
   const sz = tz >= hole.z ? 1 : -1;
-  return { x: hole.x + sx * gutter, z: hole.z + sz * gutter };
+  return { x: hole.x + sx * offset, z: hole.z + sz * offset };
 }
 
 /**
@@ -2230,7 +2231,9 @@ export function computeSquareHoleTtePanic(cheb, towardHoleSpeed, half) {
 export function shouldNpcPanicReverseSquareHole(opts) {
   const speed = opts.speed;
   if (speed <= 1.0) return false;
-  if (opts.insideZone) return true;
+  // * Inside the void keep-out: panic-reverse unless already actively escaping outward
+  // * (prevents slamming an escaping forward cart backward into the hole).
+  if (opts.insideZone) return opts.towardHole > -0.15;
   const diving = opts.towardHole > 0.45;
   if (!diving) return false;
   if (opts.cheb < opts.keepOut + 0.22) return true;
@@ -2496,6 +2499,52 @@ export function isSquareArenaActive() {
   return !!_squareArenaHazards;
 }
 
+/**
+ * True when Backrooms/Storerooms square-void hazards are active.
+ * @returns {boolean}
+ */
+export function isBackroomsArenaActive() {
+  return _levelHazards?.arenaHalf != null;
+}
+
+/**
+ * Abort opportunistic nitro when the bot→runway segment exits the Backrooms/Storerooms
+ * outer pit or slams into a solid circular keep-out (e.g. center furniture).
+ *
+ * @param {number} ax
+ * @param {number} az
+ * @param {number} bx
+ * @param {number} bz
+ * @param {number} [marginM=1.5]
+ * @returns {boolean}
+ */
+export function boostSegmentExitsBackrooms(ax, az, bx, bz, marginM = 1.5) {
+  if (_levelHazards?.arenaHalf == null) return false;
+  const margin = Number.isFinite(marginM) ? marginM : 1.5;
+  const safe = _levelHazards.arenaHalf - margin;
+  if (Math.max(Math.abs(ax), Math.abs(az)) > safe) return true;
+  if (Math.max(Math.abs(bx), Math.abs(bz)) > safe) return true;
+  const zones = _levelHazards.circularKeepOuts;
+  if (zones?.length > 0) {
+    const abX = bx - ax;
+    const abZ = bz - az;
+    const abLenSq = abX * abX + abZ * abZ;
+    for (let i = 0; i < zones.length; i += 1) {
+      const ko = zones[i];
+      const clearR = ko.radius + (ko.margin ?? 1.5) * 0.5;
+      let cx = ax;
+      let cz = az;
+      if (abLenSq > 1e-8) {
+        const t = clamp(((ko.x - ax) * abX + (ko.z - az) * abZ) / abLenSq, 0, 1);
+        cx = ax + t * abX;
+        cz = az + t * abZ;
+      }
+      if (Math.hypot(cx - ko.x, cz - ko.z) < clearR) return true;
+    }
+  }
+  return false;
+}
+
 const SQUARE_ARENA_RIM_BAND = 5.0;
 const BOX_KEEPOUT_AVOID_BAND = 2.6;
 
@@ -2718,19 +2767,38 @@ export function routeAroundBlockingBox(px, pz, tx, tz, py = 0) {
   const offZ = box.hz + clearance;
   let best = null;
   let bestCost = Infinity;
+  let fallback = null;
+  let fallbackCost = Infinity;
+  const boxes = _squareArenaHazards.boxKeepOuts || [];
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const cx = clamp(box.x + sx * offX, -maxCoord, maxCoord);
       const cz = clamp(box.z + sz * offZ, -maxCoord, maxCoord);
-      // Skip corners that still land inside another box or directly behind the same wall.
       const cost = Math.hypot(cx - px, cz - pz) + Math.hypot(tx - cx, tz - cz);
+      if (cost < fallbackCost) {
+        fallbackCost = cost;
+        fallback = { x: cx, z: cz };
+      }
+      let blocked = false;
+      for (let i = 0; i < boxes.length; i += 1) {
+        const other = boxes[i];
+        if (py > (other.maxY ?? Infinity)) continue;
+        if (
+          Math.abs(cx - other.x) < other.hx + 0.5
+          && Math.abs(cz - other.z) < other.hz + 0.5
+        ) {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) continue;
       if (cost < bestCost) {
         bestCost = cost;
         best = { x: cx, z: cz };
       }
     }
   }
-  return best;
+  return best ?? fallback;
 }
 
 /**
@@ -2876,7 +2944,9 @@ export function boostSegmentExitsOctagon(ax, az, bx, bz, marginM = 1.25) {
  * @returns {boolean}
  */
 export function boostSegmentExitsClassicDisc(ax, az, bx, bz, marginM = 1.25) {
-  if (_levelHazards || _octagonHazards || CONFIG.record.centerHole?.enabled === false) return false;
+  if (_levelHazards || _octagonHazards || _squareArenaHazards || CONFIG.record.centerHole?.enabled === false) {
+    return false;
+  }
   const margin = Number.isFinite(marginM) ? marginM : 1.25;
   const safeRadius = CONFIG.record.radius - margin;
   return Math.hypot(ax, az) > safeRadius || Math.hypot(bx, bz) > safeRadius;
@@ -3289,12 +3359,6 @@ export function findNearestHumanTarget(fromPos, allCarts, netSlots, slotIndex = 
       }
     }
 
-    // * Solo rubberband: single human — scale chase distance from score lead/trail.
-    if (activeHumans === 1 && _soloRubberbandActive) {
-      const solo = getSoloRubberbandFactors(netSlots);
-      if (solo.distanceMul !== 1) d2 *= solo.distanceMul;
-    }
-
     // * Hard-only: prefer victims near an edge / void (appear closer → higher chase priority).
     if (isHardTactics(getActiveAiDifficulty())) {
       const edgeBias = hardEdgeVictimBias(hp.x, hp.z);
@@ -3484,9 +3548,22 @@ function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
     humanWeight = Math.min(0.95, humanWeight * 1.25);
   }
 
+  if (_levelHazards?.arenaHalf != null && !isSuddenDeath) {
+    const easyTier = getActiveAiDifficulty() === "easy";
+    if (humanTarget && !cautious) {
+      humanWeight = Math.max(humanWeight, easyTier ? 0.55 : 0.70);
+      patrolWeight = Math.min(patrolWeight, easyTier ? 0.25 : 0.15);
+    } else if (!cautious) {
+      humanWeight = 0.30;
+      patrolWeight = 0.40;
+    }
+  }
+
   // 3. Solo rubberband — ease off when the human is crushed; hunt harder when stomping.
+  let soloDistanceMul = 1;
   if (!isSuddenDeath && _soloRubberbandActive) {
     const solo = getSoloRubberbandFactors(netSlots);
+    soloDistanceMul = solo.distanceMul;
     if (solo.chaseMul !== 1) {
       humanWeight = Math.min(0.97, Math.max(0.12, humanWeight * solo.chaseMul));
       if (solo.band === "trail") {
@@ -3498,16 +3575,6 @@ function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
     }
   }
 
-  if (_levelHazards?.arenaHalf != null && !isSuddenDeath) {
-    if (humanTarget && !cautious) {
-      humanWeight = Math.max(humanWeight, 0.70);
-      patrolWeight = 0.15;
-    } else if (!cautious) {
-      humanWeight = 0.30;
-      patrolWeight = 0.40;
-    }
-  }
-
   // * Proximity aggression: a human within ~8m gets hunted almost regardless of personality,
   // * patrol mood, or cautious phase. Bots should turn and ram the player right next to them
   // * instead of committing to a weighted/far target and cruising past (the "drives past
@@ -3515,9 +3582,13 @@ function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   // * AI-4 edge-camp punish (~+15%): widened the aggression range 7→8m and raised the commit
   // * 0.9→0.95 so a rim-camper gets hunted harder. Uniform on every arena (Cart Rave /
   // * Storerooms / Sundial) — the cross-arena "same increase as Sundial" lever.
+  // * Solo rubberband distanceMul scales effective proximity² (trail shrinks range, lead widens).
   if (humanTarget) {
-    const closeDist = Math.hypot(humanTarget.x - fromPos.x, humanTarget.z - fromPos.z);
-    if (closeDist < 8) humanWeight = Math.max(humanWeight, 0.95);
+    const closeDx = humanTarget.x - fromPos.x;
+    const closeDz = humanTarget.z - fromPos.z;
+    if ((closeDx * closeDx + closeDz * closeDz) * soloDistanceMul < 64) {
+      humanWeight = Math.max(humanWeight, 0.95);
+    }
   }
 
   // * AI-DAY-1 lever 2: edge-aware chase weight (solo/quickplay effective — not multi-human ranking).
@@ -3623,7 +3694,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     // * raw {0,0} target, freshly-landed bots carried a dead-center heading at speed
     // * and dove straight in (playtest 2026-07-15). Mid-annulus point on the same
     // * inbound line keeps the roll-off direction identical, minus the suicide.
-    if (!_levelHazards && !_octagonHazards && CONFIG.record.centerHole?.enabled !== false) {
+    if (!_levelHazards && !_octagonHazards && !_squareArenaHazards && CONFIG.record.centerHole?.enabled !== false) {
       const dCenter = Math.hypot(p.x, p.z) || 1;
       const midR = CONFIG.record.radius * 0.55;
       cart.aiTarget = { x: (p.x / dCenter) * midR, z: (p.z / dCenter) * midR };
@@ -3648,68 +3719,6 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       return { forward: 0.85, turn: clamp(yawDiff * 0.8 + swerve, -1, 1) };
     }
     // * Already dropped — let the normal AI pick a real target this tick.
-  }
-
-  // * Backrooms: re-route only when the path actually crosses a void (not wide safety bubbles).
-  if (_levelHazards?.arenaHalf != null) {
-    const { cheb, hole } = nearestSquareHole(p.x, p.z);
-    const lip = squareHoleKeepOutRadius(0);
-    const targetX = cart.aiTarget?.x ?? p.x;
-    const targetZ = cart.aiTarget?.z ?? p.z;
-
-    if (findBlockingSquareHole(p.x, p.z, targetX, targetZ, 0.05)) {
-      cart._aiWorkingTarget = routeBackroomsChaseTarget(p.x, p.z, targetX, targetZ, false);
-    } else {
-      cart._aiWorkingTarget = null;
-    }
-
-    const lv = _scratchLinvel;
-    const speed = Math.hypot(lv.x, lv.z);
-    const toHoleX = hole.x - p.x;
-    const toHoleZ = hole.z - p.z;
-    const toHoleLen = Math.hypot(toHoleX, toHoleZ) || 1;
-    const towardHole = speed > 1e-3
-      ? (lv.x * toHoleX + lv.z * toHoleZ) / (speed * toHoleLen)
-      : 0;
-    // * STOREROOMS-NPC-SELFKO-2 L1: also reverse on short TTE, not only lip + 0.22.
-    if (shouldNpcPanicReverseSquareHole({
-      cheb,
-      half: _levelHazards.half,
-      keepOut: lip,
-      speed,
-      towardHole,
-      insideZone: isInsideSquareHoleZone(p.x, p.z, -0.08),
-    })) {
-      cart.aiReverseUntilMs = now + (420 + Math.random() * 280);
-      const escape = gutterWaypointAroundHole(hole, targetX, targetZ, false);
-      cart.aiTarget.x = escape.x;
-      cart.aiTarget.z = escape.z;
-      cart._aiWorkingTarget = null;
-    }
-  }
-
-  // * Night Shift: if chasing an elevated target on a high roof from the ground, route
-  // * through the matching route AC launcher; otherwise proactively route around any
-  // * blocking stage plinth or spawn support before hitting its flat wall.
-  if (_squareArenaHazards && !onSpawnPlatform) {
-    const targetY = cart.aiTarget?.y ?? 0;
-    if (p.y < 2.2 && targetY > 2.4) {
-      const launcher = findRouteAcLauncherForTarget(cart.aiTarget.x, cart.aiTarget.z);
-      cart._aiWorkingTarget = launcher ? { x: launcher.x, z: launcher.z } : null;
-    } else if (cart.aiTarget) {
-      cart._aiWorkingTarget = routeAroundBlockingBox(p.x, p.z, cart.aiTarget.x, cart.aiTarget.z, p.y);
-    } else {
-      cart._aiWorkingTarget = null;
-    }
-  }
-
-  // * Classic disc: proactive re-route around the center hole (working target only —
-  // * cart.aiTarget stays put so the bot resumes its real goal once past the hole).
-  if (!_levelHazards && !_octagonHazards && CONFIG.record.centerHole?.enabled !== false && !onSpawnPlatform) {
-    cart._aiWorkingTarget = routeClassicHoleTarget(
-      p.x, p.z,
-      cart.aiTarget?.x ?? p.x, cart.aiTarget?.z ?? p.z,
-    );
   }
 
   const slotIndex = cart.slotIndex || 0;
@@ -3747,6 +3756,72 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     }
   }
 
+  // * Backrooms: re-route only when the path actually crosses a void (not wide safety bubbles).
+  if (_levelHazards?.arenaHalf != null) {
+    const { cheb, hole } = nearestSquareHole(p.x, p.z);
+    const lip = squareHoleKeepOutRadius(0);
+    const targetX = cart.aiTarget?.x ?? p.x;
+    const targetZ = cart.aiTarget?.z ?? p.z;
+
+    if (findBlockingSquareHole(p.x, p.z, targetX, targetZ, 0.05)) {
+      cart._aiWorkingTarget = routeBackroomsChaseTarget(p.x, p.z, targetX, targetZ, false);
+    } else {
+      cart._aiWorkingTarget = null;
+    }
+
+    const lv = _scratchLinvel;
+    const speed = Math.hypot(lv.x, lv.z);
+    const toHoleX = hole.x - p.x;
+    const toHoleZ = hole.z - p.z;
+    const toHoleLen = Math.hypot(toHoleX, toHoleZ) || 1;
+    const towardHole = speed > 1e-3
+      ? (lv.x * toHoleX + lv.z * toHoleZ) / (speed * toHoleLen)
+      : 0;
+    // * STOREROOMS-NPC-SELFKO-2 L1: also reverse on short TTE, not only lip + 0.22.
+    if (now >= cart.aiReverseUntilMs && shouldNpcPanicReverseSquareHole({
+      cheb,
+      half: _levelHazards.half,
+      keepOut: lip,
+      speed,
+      towardHole,
+      insideZone: isInsideSquareHoleZone(p.x, p.z, -0.08),
+    })) {
+      cart.aiReverseUntilMs = now + (420 + Math.random() * 280);
+      const rawEscape = gutterWaypointAroundHole(hole, targetX, targetZ, false);
+      const escape = clampBackroomsAiTarget(rawEscape.x, rawEscape.z, false);
+      if (!cart.aiTarget) cart.aiTarget = { x: escape.x, z: escape.z };
+      else {
+        cart.aiTarget.x = escape.x;
+        cart.aiTarget.z = escape.z;
+      }
+      cart._aiWorkingTarget = null;
+    }
+  }
+
+  // * Night Shift: if chasing an elevated target on a high roof from the ground, route
+  // * through the matching route AC launcher; otherwise proactively route around any
+  // * blocking stage plinth or spawn support before hitting its flat wall.
+  if (_squareArenaHazards && !onSpawnPlatform) {
+    const targetY = cart.aiTarget?.y ?? 0;
+    if (p.y < 2.2 && targetY > 2.4) {
+      const launcher = findRouteAcLauncherForTarget(cart.aiTarget.x, cart.aiTarget.z);
+      cart._aiWorkingTarget = launcher ? { x: launcher.x, z: launcher.z } : null;
+    } else if (cart.aiTarget) {
+      cart._aiWorkingTarget = routeAroundBlockingBox(p.x, p.z, cart.aiTarget.x, cart.aiTarget.z, p.y);
+    } else {
+      cart._aiWorkingTarget = null;
+    }
+  }
+
+  // * Classic disc: proactive re-route around the center hole (working target only —
+  // * cart.aiTarget stays put so the bot resumes its real goal once past the hole).
+  if (!_levelHazards && !_octagonHazards && !_squareArenaHazards && CONFIG.record.centerHole?.enabled !== false && !onSpawnPlatform) {
+    cart._aiWorkingTarget = routeClassicHoleTarget(
+      p.x, p.z,
+      cart.aiTarget?.x ?? p.x, cart.aiTarget?.z ?? p.z,
+    );
+  }
+
   const activeTarget = cart._aiWorkingTarget || cart.aiTarget;
   const toTarget = _aiToTarget.set(activeTarget.x - p.x, 0, activeTarget.z - p.z);
   const distToTarget = Math.sqrt(toTarget.lengthSq());
@@ -3776,6 +3851,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
 
   // * Hard: after a failed close-range ram grind, disengage via short tangent escape
   // * instead of reversing into the same line (reuse avoidance-commit window).
+  let hardDisengaged = false;
   if (
     isHardTactics(getActiveAiDifficulty())
     && isStuck
@@ -3787,6 +3863,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       if (dHuman < 6) {
         cart.aiAvoidanceCommitUntilMs = now + 700;
         cart.aiLastProgressMs = now;
+        hardDisengaged = true;
       }
     }
   }
@@ -3794,7 +3871,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   // * Reverse only when genuinely wedged (isStuck). The old code also reversed 25% of the
   // * time just for being within 2.8m of the target — which made bots back off exactly as
   // * they closed on a player. Pressing the attack is the fun read; keep driving.
-  if (now >= cart.aiReverseUntilMs && isStuck) {
+  if (!hardDisengaged && now >= cart.aiReverseUntilMs && isStuck) {
     const reverseChance = stuckForMs > 2500 ? 0.90 : 0.65;
 
     // * Hazard proximity gate — forbid reverse when near a death edge to avoid
@@ -4028,13 +4105,23 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       const t = clamp((lip + 0.55 - cheb) / 0.55, 0, 1);
       forward *= 1 - t * 0.42;
     }
-    // * Smoothly ease throttle down to 0.6 across the inner lip band [lip, lip+0.12]
-    // * instead of a hard Math.min clamp — prevents snap deceleration at the lip edge.
+    // * Cap throttle smoothly down toward 0.6 across the inner lip band [lip, lip+0.12]
+    // * without ever accelerating a cart that was already trimmed slower.
     if (cheb < lip + 0.12) {
       const lipBlend = THREE.MathUtils.smoothstep(cheb, lip, lip + 0.12);
-      forward = THREE.MathUtils.lerp(0.6, forward, lipBlend);
+      forward = Math.min(forward, THREE.MathUtils.lerp(0.6, 1, lipBlend));
     }
-  } else if (!_octagonHazards && CONFIG.record.centerHole?.enabled !== false) {
+    // * Storerooms outer-pit TTE braking (matches Classic / Octagon / Night Shift).
+    const outerTte = squareArenaSecondsToEdge(
+      p.x, p.z, lv.x, lv.z, _levelHazards.arenaHalf ?? 34,
+    );
+    if (outerTte < 0.8) {
+      forward *= clamp(outerTte / 0.8, 0.3, 1);
+    }
+    if (outerTte < 0.38 && Math.abs(yawDiff) > 1.05) {
+      forward = -0.85;
+    }
+  } else if (!_octagonHazards && !_squareArenaHazards && CONFIG.record.centerHole?.enabled !== false) {
     // * Classic disc time-to-death braking — bots held forward 1.0 all the way off
     // * both edges ("doesn't stop at the edge", playtest 2026-07-15). Ease throttle
     // * by seconds-to-edge along the current radial velocity: braking starts sooner

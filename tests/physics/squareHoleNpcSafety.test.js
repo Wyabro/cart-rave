@@ -7,6 +7,8 @@ import {
   shouldNpcPanicReverseSquareHole,
   computeBackroomsOuterRimStrength,
   clampBackroomsAiTarget,
+  boostSegmentExitsBackrooms,
+  isNpcNearHazardEdge,
   setLevelHazards,
 } from "../../src/simulation.js";
 import { STOREROOMS_NPC_AVOID_MARGIN } from "../../src/levels/backroomsSupermarket.js";
@@ -79,6 +81,26 @@ describe("shouldNpcPanicReverseSquareHole", () => {
       insideZone: false,
     })).toBe(false);
   });
+
+  it("does not panic-reverse an insideZone cart that is already escaping outward", () => {
+    expect(shouldNpcPanicReverseSquareHole({
+      cheb: keepOut - 0.3,
+      half: HALF,
+      keepOut,
+      speed: 5,
+      towardHole: -0.6,
+      insideZone: true,
+    })).toBe(false);
+    // * Still reverses if sideways or diving inside the zone.
+    expect(shouldNpcPanicReverseSquareHole({
+      cheb: keepOut - 0.3,
+      half: HALF,
+      keepOut,
+      speed: 5,
+      towardHole: 0.1,
+      insideZone: true,
+    })).toBe(true);
+  });
 });
 
 const ARENA_HALF = 38;
@@ -118,5 +140,28 @@ describe("Storerooms NPC outer rim (STOREROOMS-NPC-SELFKO-2 L2)", () => {
     expect(strength).toBeLessThanOrEqual(1.6);
     const idle = computeBackroomsOuterRimStrength(36, 0, 0, 0, ARENA_HALF);
     expect(strength).toBeGreaterThan(idle);
+  });
+
+  it("boostSegmentExitsBackrooms blocks outer-pit exits and circular keep-out hits", () => {
+    setLevelHazards({
+      arenaHalf: ARENA_HALF,
+      half: HALF,
+      avoidMargin: STOREROOMS_NPC_AVOID_MARGIN,
+      influenceBand: 2.0,
+      squareHoles: [{ x: 20, z: 20 }],
+      circularKeepOuts: [{ x: 0, z: 0, radius: 4, margin: 1.5, wall: true }],
+    });
+    // * Outer pit exit (runway past 38 - 1.5 = 36.5)
+    expect(boostSegmentExitsBackrooms(25, 0, 40, 0)).toBe(true);
+    // * Segment straight through center circular furniture
+    expect(boostSegmentExitsBackrooms(-10, 0, 10, 0)).toBe(true);
+    // * Safe corridor run
+    expect(boostSegmentExitsBackrooms(10, -10, 10, 5)).toBe(false);
+  });
+
+  it("isNpcNearHazardEdge detects the Storerooms outer pit", () => {
+    registerStorerooms();
+    expect(isNpcNearHazardEdge(36, 0, 3.2)).toBe(true);
+    expect(isNpcNearHazardEdge(0, 0, 3.2)).toBe(false);
   });
 });

@@ -88,14 +88,16 @@ describe("aiStallWatchdog", () => {
 
   it("ignores nulls, non-NPCs, and carts without a body", () => {
     const npc = makeNpc({ slot: 1 });
+    const liveNpc = makeNpc({ slot: 2 });
+    delete liveNpc.isNpc; // live carts never set cart.isNpc; gameLoop filters via netSlots
     const human = makeNpc({ slot: 0 });
     human.isNpc = false;
     const bodiless = { isNpc: true, slotIndex: 3, body: null };
-    tickAiStallWatchdog([null, human, bodiless, npc], 0);
-    tickAiStallWatchdog([null, human, bodiless, npc], 2600);
+    tickAiStallWatchdog([null, human, bodiless, npc, liveNpc], 0);
+    tickAiStallWatchdog([null, human, bodiless, npc, liveNpc], 2600);
     const evts = stallEvents();
-    expect(evts).toHaveLength(1);
-    expect(evts[0].slot).toBe(1);
+    expect(evts).toHaveLength(2);
+    expect(evts.map((e) => e.slot)).toEqual([1, 2]);
   });
 
   it("is a no-op (no throw, no events) when diagnostics are inactive", () => {

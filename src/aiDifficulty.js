@@ -320,13 +320,15 @@ export function resolveNpcBoostMode(distance, angleDeg, difficulty) {
 }
 
 /**
- * Solo rubberband trailChaseMul scale (Hard slightly less forgiving).
+ * Solo rubberband trailChaseMul scale (Hard eases off less when human trails:
+ * scales the ease-off delta (1 - base) rather than multiplying base downward).
  * @param {number} base
  * @param {AiDifficulty | string | null | undefined} difficulty
  * @returns {number}
  */
 export function getTrailChaseMul(base, difficulty) {
-  return base * getDifficultyMods(difficulty).trailChaseMul;
+  const easeMul = getDifficultyMods(difficulty).trailChaseMul;
+  return 1 - (1 - base) * easeMul;
 }
 
 /**

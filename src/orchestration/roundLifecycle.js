@@ -15,6 +15,7 @@ import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { getCurrentLevelId } from "../levels/levelManager.js";
 import { getRoundClockNowMs } from "../roundClock.js";
 import { armRoundStartRenderProbe } from "../gameLoop.js";
+import { resetAiStallWatchdog } from "../utils/aiStallWatchdog.js";
 import {
   cleanupSuddenDeathState,
   clearClutchSlowMoLatch,
@@ -27,6 +28,7 @@ import {
   clearPodiumEndLatch,
 } from "../utils/podiumEndLatch.js";
 import { challengeStore, ChallengeTracker, CHALLENGE_POOL } from "../stores/challengeStore.js";
+import { UnlockTracker } from "../stores/unlockStore.js";
 import { PROGRESSION_EVENTS } from "../progression/eventIds.js";
 import { localRoundProgressionEvents } from "../progression/roundEvents.js";
 import {
@@ -134,12 +136,17 @@ export function createRoundLifecycle(deps) {
     }
 
     const mySlotIdx = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
-    for (const event of localRoundProgressionEvents({
+    const roundEvents = localRoundProgressionEvents({
       localSlotIndex: mySlotIdx,
       winnerSlotIndex,
       localScore: Number(scores[mySlotIdx] ?? 0),
-    })) {
+    });
+    for (const event of roundEvents) {
       ChallengeTracker.record(event);
+    }
+    if (roundEvents.includes(PROGRESSION_EVENTS.ROUND_COMPLETE)) {
+      const completedLevelId = getCurrentLevelId();
+      if (completedLevelId) UnlockTracker.recordRoundOnLevel(completedLevelId);
     }
 
     const matchHistory = getMatchHistory();
@@ -1081,6 +1088,7 @@ function onHostRestartRoundClick() {
   GameState.setRoundEndReason(null);
   Netcode.resetClientPredictionState();
   stopAllChargeSfx();
+  resetAiStallWatchdog();
   Entities.rematchResetWorld();
   GameState.setSuddenDeath(false);
   cleanupSuddenDeathState(getAllCartsRef() || []);
@@ -1120,6 +1128,7 @@ function onHostPlayAgainClick() {
   GameState.setRoundEndReason(null);
   Netcode.resetClientPredictionState();
   stopAllChargeSfx();
+  resetAiStallWatchdog();
   // * NET-1 S1 (caps 98–102): rematch used to rematchResetWorld() HERE (old arena
   // * ring) then rotate async and rematchResetWorld again — wrong host_spawn, snap
   // * gap, void coords at GO. Skip the pre-rotation broadcast for rotating modes;

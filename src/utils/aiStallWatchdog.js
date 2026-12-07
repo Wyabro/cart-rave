@@ -89,7 +89,7 @@ function round2(n) {
 export function tickAiStallWatchdog(npcs, now) {
   if (!Array.isArray(npcs) || npcs.length === 0) return;
   for (const cart of npcs) {
-    if (!cart || !cart.isNpc) continue;
+    if (!cart || cart.isNpc === false) continue;
     const m = readMotion(cart);
     if (!m) continue;
 

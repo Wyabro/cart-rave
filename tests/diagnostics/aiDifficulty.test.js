@@ -11,6 +11,7 @@ import {
   getEdgeChaseWeightMul,
   getNpcChargedAttackEnvelope,
   getRandomStopChance,
+  getTrailChaseMul,
   resolveNpcBoostMode,
   getStuckWindowMs,
   normalizeDifficulty,
@@ -165,5 +166,15 @@ describe("aiDifficulty", () => {
 
     const sd = applyEdgeChaseWeights({ ...base, isSuddenDeath: true });
     expect(sd.humanWeight).toBeCloseTo(0.7 + 0.55 * EDGE_CHASE_BONUS_MAX * 0.5);
+  });
+
+  it("getTrailChaseMul makes Hard ease off LESS than Medium/Easy when human trails", () => {
+    const base = 0.72;
+    expect(getTrailChaseMul(base, "easy")).toBeCloseTo(0.72);
+    expect(getTrailChaseMul(base, "medium")).toBeCloseTo(0.72);
+    const hard = getTrailChaseMul(base, "hard");
+    expect(hard).toBeGreaterThan(base);
+    expect(hard).toBeLessThan(1);
+    expect(hard).toBeCloseTo(1 - (1 - base) * 0.78);
   });
 });

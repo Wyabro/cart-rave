@@ -1,0 +1,174 @@
+// @vitest-environment happy-dom
+// aiQaRegressions.test.js — regression coverage for AI-QA-1 findings.
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setActiveAiDifficulty } from "../../src/aiDifficulty.js";
+import { resetCartTransientState } from "../../src/entities.js";
+import {
+  boostSegmentExitsClassicDisc,
+  getAiAxis,
+  routeAroundBlockingBox,
+  runFixedPhysicsStep,
+  setLevelHazards,
+} from "../../src/simulation.js";
+import * as GameState from "../../src/stores/gameStore.js";
+
+function makeFakeNpc({ x = 14, y = 0.6, z = 0, vx = 0, vz = 0 } = {}) {
+  const cart = {
+    slotIndex: 1,
+    label: "WheelSnipe",
+    pos: { x, y, z },
+    vel: { x: vx, y: 0, z: vz },
+    quat: { x: 0, y: 0, z: 0, w: 1 },
+    spawn: { x: 20, y: 6, z: 0 },
+    respawnAtMs: null,
+    isSuddenDeathSpectator: false,
+    aiTarget: { x: 14, z: -4 },
+    aiNextDecisionMs: 999999,
+    aiLastProgressMs: 0,
+    aiLastDistToTarget: 1,
+    aiReverseUntilMs: 0,
+    aiAvoidanceCommitUntilMs: 0,
+    aiContestPodiumUntilMs: 0,
+    aiPauseUntilMs: 0,
+    collider: { handle: 55, setFriction: vi.fn(), setFrictionCombineRule: vi.fn() },
+    body: {
+      translation: () => ({ ...cart.pos }),
+      linvel: () => ({ ...cart.vel }),
+      rotation: () => ({ ...cart.quat }),
+      angvel: () => ({ x: 0, y: 0, z: 0 }),
+      setLinvel: vi.fn(),
+      setAngvel: vi.fn(),
+      applyImpulse: vi.fn(),
+      applyTorqueImpulse: vi.fn(),
+      wakeUp: vi.fn(),
+    },
+  };
+  return cart;
+}
+
+afterEach(() => {
+  setLevelHazards(null);
+  setActiveAiDifficulty("medium");
+  GameState.resetRoundToLobby();
+});
+
+describe("AI-QA-1 regressions", () => {
+  it("resetCartTransientState clears aiAvoidanceCommitUntilMs, aiContestPodiumUntilMs, and _aiWorkingTarget", () => {
+    const cart = makeFakeNpc();
+    cart.aiAvoidanceCommitUntilMs = 5000;
+    cart.aiContestPodiumUntilMs = 6000;
+    cart._aiWorkingTarget = { x: 1, z: 2 };
+
+    resetCartTransientState(cart);
+
+    expect(cart.aiAvoidanceCommitUntilMs).toBe(0);
+    expect(cart.aiContestPodiumUntilMs).toBe(0);
+    expect(cart._aiWorkingTarget).toBeNull();
+  });
+
+  it("boostSegmentExitsClassicDisc returns false when a square arena is active", () => {
+    setLevelHazards({
+      isSquareArena: true,
+      arenaHalf: 34,
+      squareHoles: [],
+      boxKeepOuts: [],
+    });
+    // * Outside Classic radius (26.4m) but safely inside square arena (34m).
+    expect(boostSegmentExitsClassicDisc(28, 0, 30, 0)).toBe(false);
+  });
+
+  it("routeAroundBlockingBox skips corners blocked by another box keep-out", () => {
+    setLevelHazards({
+      isSquareArena: true,
+      arenaHalf: 34,
+      squareHoles: [],
+      boxKeepOuts: [
+        // * Main blocker between (-10, 0) and (10, 0)
+        { x: 0, z: 0, hx: 3, hz: 3, margin: 1.0, wall: true },
+        // * Second box sitting right on the +Z corners of the main blocker
+        { x: 0, z: 6, hx: 7, hz: 2.5, margin: 1.0, wall: true },
+      ],
+    });
+    const wp = routeAroundBlockingBox(-10, 0.5, 10, 0.5, 0.5);
+    expect(wp).not.toBeNull();
+    // * Even though start/target are slightly +Z, +Z corners fall inside the second box,
+    // * so routing must pick a clear -Z corner instead.
+    expect(wp.z).toBeLessThan(0);
+  });
+
+  it("Hard close-range tangent disengage is not clobbered by stuck-reverse on the same tick", () => {
+    setActiveAiDifficulty("hard");
+    GameState.setRoundPhase("running");
+    const human = makeFakeNpc({ x: 14, y: 0.6, z: -3 });
+    human.slotIndex = 0;
+    const npc = makeFakeNpc({ x: 14, y: 0.6, z: 0, vx: 0, vz: 0 });
+    npc.aiLastProgressMs = 0;
+
+    const allCarts = [human, npc];
+    const netSlots = [
+      { kind: "human", connId: "h1" },
+      { kind: "npc", connId: null },
+    ];
+
+    // * Populate scratch via runFixedPhysicsStep so getAiAxis sees npc's pose/vel.
+    let axisOut = null;
+    runFixedPhysicsStep({
+      world: { step: vi.fn() },
+      eventQueue: { drainCollisionEvents: vi.fn() },
+      allCarts,
+      localCart: null,
+      remoteInputs: null,
+      npcs: [npc],
+      dt: 1 / 60,
+      now: 3000,
+      isHost: true,
+      callbacks: {
+        getAiAxis: (now, cart) => {
+          axisOut = getAiAxis(now, cart, allCarts, netSlots);
+          return axisOut;
+        },
+      },
+    });
+
+    expect(npc.aiAvoidanceCommitUntilMs).toBe(3700);
+    expect(npc.aiReverseUntilMs).toBe(0);
+    expect(axisOut.forward).toBeGreaterThan(0);
+  });
+
+  it("Backrooms panic-reverse clamps escape target inside the arena floor", () => {
+    setLevelHazards({
+      arenaHalf: 38,
+      holeCenter: 20,
+      half: 4.25,
+      avoidMargin: 3.1,
+      influenceBand: 2.0,
+      squareHoles: [{ x: 20, z: 20 }],
+    });
+    GameState.setRoundPhase("running");
+    // * Cart diving toward hole (20, 20) from (26, 26) with target further out
+    const npc = makeFakeNpc({ x: 26, y: 0.6, z: 26, vx: -8, vz: -8 });
+    npc.aiTarget = { x: 24, z: 24 };
+    npc.aiNextDecisionMs = 999999;
+
+    runFixedPhysicsStep({
+      world: { step: vi.fn() },
+      eventQueue: { drainCollisionEvents: vi.fn() },
+      allCarts: [npc],
+      localCart: null,
+      remoteInputs: null,
+      npcs: [npc],
+      dt: 1 / 60,
+      now: 1000,
+      isHost: true,
+      callbacks: {
+        getAiAxis: (now, cart) => getAiAxis(now, cart, [npc], [{ kind: "npc", connId: null }]),
+      },
+    });
+
+    expect(npc.aiReverseUntilMs).toBeGreaterThan(1000);
+    // * Must be clamped inside arenaHalf - 2.8 = 35.2 (not 47.5 off the floor!)
+    expect(Math.abs(npc.aiTarget.x)).toBeLessThanOrEqual(35.2);
+    expect(Math.abs(npc.aiTarget.z)).toBeLessThanOrEqual(35.2);
+  });
+});

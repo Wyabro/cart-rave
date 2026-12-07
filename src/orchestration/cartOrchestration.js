@@ -157,7 +157,8 @@ function npcBoostPathIsUnsafe(from, to) {
   return Boolean(
     Simulation.boostSegmentExitsClassicDisc?.(from.x, from.z, runwayEnd.x, runwayEnd.z, 1.25)
     || Simulation.boostSegmentExitsOctagon?.(from.x, from.z, runwayEnd.x, runwayEnd.z, 1.25)
-    || Simulation.boostSegmentExitsSquareArena?.(from.x, from.z, runwayEnd.x, runwayEnd.z, from.y ?? 0, 1.5),
+    || Simulation.boostSegmentExitsSquareArena?.(from.x, from.z, runwayEnd.x, runwayEnd.z, from.y ?? 0, 1.5)
+    || Simulation.boostSegmentExitsBackrooms?.(from.x, from.z, runwayEnd.x, runwayEnd.z, 1.5),
   );
 }
 
@@ -166,15 +167,22 @@ function npcChargeTarget(npc, carts) {
   return Number.isInteger(targetIndex) ? carts?.[targetIndex] ?? null : null;
 }
 
-function npcChargeTargetIsLiveOnFloor(target) {
+const NPC_TARGET_MAX_VERTICAL_DELTA_M = 2.0;
+
+function npcChargeTargetIsLiveOnFloor(target, npcY = null) {
   if (!target?.body || target.respawnAtMs != null || target.isSuddenDeathSpectator) return false;
-  return target.body.translation().y >= CONFIG.fall.yThreshold;
+  const tp = target.body.translation();
+  if (tp.y < CONFIG.fall.yThreshold) return false;
+  if (Simulation.isOnSpawnBooth(tp)) return false;
+  if (npcY != null && Math.abs(tp.y - npcY) > NPC_TARGET_MAX_VERTICAL_DELTA_M) return false;
+  return true;
 }
 
 function canContinueNpcChargedAttack(npc, carts) {
-  const target = npcChargeTarget(npc, carts);
-  if (!npcChargeTargetIsLiveOnFloor(target) || !npc?.body) return false;
+  if (!npc?.body) return false;
   const p = npc.body.translation();
+  const target = npcChargeTarget(npc, carts);
+  if (!npcChargeTargetIsLiveOnFloor(target, p.y)) return false;
   const op = target.body.translation();
   const dist = Math.hypot(op.x - p.x, op.z - p.z);
   const ncfg = CONFIG.cart.ramBoost.npc;
@@ -185,8 +193,8 @@ function canContinueNpcChargedAttack(npc, carts) {
 
 function npcAbortBurstIsAllowed(npc, carts) {
   if (!npc?.body) return false;
-  if (!npcChargeTargetIsLiveOnFloor(npcChargeTarget(npc, carts))) return false;
   const p = npc.body.translation();
+  if (!npcChargeTargetIsLiveOnFloor(npcChargeTarget(npc, carts), p.y)) return false;
   const ncfg = CONFIG.cart.ramBoost.npc;
   if (Simulation.getEdgeVictimBias(p.x, p.z) >= (ncfg.finisherEdgeBiasMin ?? 0.35)) return false;
   // * Burst impulse uses body yaw (`_forward`), not steer dir or last target XZ.
@@ -1268,11 +1276,12 @@ function maybeTriggerNpcOpportunisticRamBoost(nowMs, npc) {
   if (nowMs <= npc.ramBoostActiveUntilMs || nowMs - npc.lastRamBoostTimeMs < npcBoostCooldownMs()) return;
 
   const p = npc.body.translation();
+  // * Never boost/charge while still on a spawn booth or while actively reversing
+  // * (nitroForward is false in reverse, so firing wastes cooldown + plays SFX in reverse).
+  if (Simulation.isOnSpawnBooth(p) || nowMs < (npc.aiReverseUntilMs || 0)) return;
+
   const driveIntent = npc.aiDriveIntent;
-  if (
-    (driveIntent === "escape" || driveIntent === "recover")
-    && p.y <= CONFIG.booth.platformY - 0.5
-  ) {
+  if (driveIntent === "escape" || driveIntent === "recover") {
     const direction = npc.aiBoostDirection;
     const aimLimit = Math.max(
       12,
@@ -1298,6 +1307,7 @@ function maybeTriggerNpcOpportunisticRamBoost(nowMs, npc) {
     if (o === npc || !o?.body || o.respawnAtMs != null || o.isSuddenDeathSpectator) continue;
     const op = o.body.translation();
     if (op.y < CONFIG.fall.yThreshold) continue;
+    if (Simulation.isOnSpawnBooth(op) || Math.abs(op.y - p.y) > NPC_TARGET_MAX_VERTICAL_DELTA_M) continue;
     const d2 = (op.x - p.x) ** 2 + (op.z - p.z) ** 2;
     if (d2 < nearestD2) {
       nearestD2 = d2;
@@ -1331,13 +1341,15 @@ function maybeTriggerNpcOpportunisticRamBoost(nowMs, npc) {
   }
 
   const angleDeg = npcAimAngleDeg(npc, op);
+  const diff = getActiveAiDifficulty();
   const aimLimit = Math.max(
     12,
-    getBoostAlignmentAngleDeg(ncfg.alignmentAngleDeg ?? 40, getActiveAiDifficulty()) + aimSlackDeg,
+    getBoostAlignmentAngleDeg(ncfg.alignmentAngleDeg ?? 40, diff) + aimSlackDeg,
   );
-  if (angleDeg > aimLimit) return;
-
-  const isChargedAttack = resolveNpcBoostMode(dist, angleDeg, getActiveAiDifficulty()) === "charge";
+  // * Charged attacks use their own difficulty envelope (Easy 20° < Medium 25° < Hard 30°),
+  // * so do not pre-clip Hard's 30° charge cone with its tighter instant-nitro aimLimit.
+  const isChargedAttack = resolveNpcBoostMode(dist, angleDeg, diff) === "charge";
+  if (!isChargedAttack && angleDeg > aimLimit) return;
   npc.aiDriveIntent = isChargedAttack ? "attack" : "chase";
 
   if (isChargedAttack) {
@@ -1380,6 +1392,7 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
   // * Classic outer rim (not in hazard helper — only center hole / level voids).
   if (
     !nearHazard
+    && !Simulation.isBackroomsArenaActive?.()
     && !Simulation.isSquareArenaActive?.()
     && !Simulation.isOctagonArenaActive?.()
     && CONFIG.record?.radius != null
@@ -1401,7 +1414,6 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
     }
   }
 
-  const netSlots = Netcode.getNetSlots();
   const minD = ncfg.minThreatDistance ?? 2.4;
   const maxD = ncfg.maxThreatDistance ?? 7.5;
   const minD2 = minD * minD;
@@ -1416,6 +1428,7 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
     if (o === npc || !o?.body || o.respawnAtMs != null || o.isSuddenDeathSpectator) continue;
     const op = o.body.translation();
     if (op.y < fallYThreshold) continue;
+    if (Simulation.isOnSpawnBooth(op) || Math.abs(op.y - p.y) > NPC_TARGET_MAX_VERTICAL_DELTA_M) continue;
     const dx = p.x - op.x;
     const dz = p.z - op.z;
     const d2 = dx * dx + dz * dz;

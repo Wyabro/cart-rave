@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-03T08:08:10.058Z",
-    "commit": "6cf08c64"
+    "at": "2026-12-07T08:27:08.523Z",
+    "commit": "28b301ad"
   },
-  "source_digest": "cb7c4017",
+  "source_digest": "0b5ab89e",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1150,11 +1150,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 11,
+          "High": 12,
           "Medium": 33,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "AI-QA-PT-1 — NPC AI deep QA pass (Storerooms void/pit safety, Hard tactics & charge cone, booth/reverse/vertical boost & hop guards, stall watchdog)",
+            "notes": "**Owed: Wyatt playtest — AI-QA-PT-1 — bots stop reversing into Storerooms voids or boosting off the outer pit, Hard bots charge-attack and ease off less when you trail, and bots never boost/hop at carts on spawn booths or upper roofs.** Local build (pushed, not yet deployed).<br>1. Start Solo Hard on The Storerooms: play 60s near the corner voids and outer rim; verify bots escape cleanly instead of reversing back into voids or boosting off the outer drop.<br>2. Still on Solo Hard (Classic or Sundial): trail by 2+ points and verify Hard bots stay aggressive and actually charge-boost at 7–12m instead of rarely charging.<br>3. Start Solo on Night Shift: park on a 3.4m high roof or linger on a spawn booth while a bot passes underneath; verify the ground bot does not boost or defensive-hop at you from below, and routes around blocked plinths cleanly.<br>4. Launch with `?diag` and verify `ai/stall_detected` events can fire on genuinely wedged NPCs (watchdog live-cart fix).",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "STORE-GFX-LIGHT-1-PT-1 — Storerooms warm musty fog, exposure (`0.52`), and ceiling/pile spotlight reach",
