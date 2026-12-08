@@ -82,7 +82,7 @@
   "dependencies": {
     "@dimforge/rapier3d": "^0.20.0",
     "@dimforge/rapier3d-simd": "^0.20.0",
-    "animejs": "^4.5.0",
+    "animejs": "^5.0.1",
     "howler": "^2.2.4",
     "nipplejs": "^1.0.4",
     "partyserver": "^0.5.8",

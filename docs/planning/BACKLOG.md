@@ -74,8 +74,8 @@ way the Block table still can.)*
 | [Engineering](#engineering) | 11 | 2 | 3 | 5 (+1 partial) |
 | [Art](#art) | 2 | 1 | 1 | 0 |
 | [Design / Gameplay](#design--gameplay) | 12 | 4 | 8 | 0 |
-| 🟢 [Playtest owed](#playtest-owed) | 16 | 8 | 6 | 2 |
-| [Tech Debt](#tech-debt) | 17 | 0 | 3 | 14 |
+| 🟢 [Playtest owed](#playtest-owed) | 17 | 8 | 7 | 2 |
+| [Tech Debt](#tech-debt) | 16 | 0 | 3 | 13 |
 
 **58 open rows total.**
 <!-- END GENERATED counts -->
@@ -282,6 +282,7 @@ completed-work — do not restack it here.
 
 | Pri | Item | Notes |
 |-----|------|-------|
+| Medium | DEPS-ANIME-1-PT-1 — UI/HUD & cart pulse animations after animejs 5.0.1 upgrade | **Owed: Wyatt playtest — DEPS-ANIME-1-PT-1 — menu transitions, countdown stamps, kill-feed, and 3D cart boost/impact pulse animations play smoothly with zero console errors on animejs 5.0.1.** Local build (not yet deployed).<br>1. Open the menu locally (`npm run dev:local`), hover/click mode and arena cards, open Customize and Settings: verify smooth transitions and zero console errors.<br>2. Start a Solo round: verify 3–2–1–GO countdown stamps, HUD kill-feed entries, and cart boost/ram scale pulses animate cleanly and reset properly on respawn/menu return. |
 | High | NIGHT-SHIFT-QP-PT-1 — Quickplay rolls and rematches into Night Shift | **Owed: Wyatt playtest — NIGHT-SHIFT-QP-PT-1 — public Quickplay can roll Night Shift and rematch rotation cycles through it cleanly.** Local build (not yet deployed; do not deploy ahead of Night Shift picker/playtests).<br>1. Start Quickplay locally (`npm run dev:local`) and play or rematch through Sundial Station: verify the next arena rotates into Night Shift with its music and crowd bed.<br>2. Finish a round on Night Shift and rematch again: verify rotation wraps cleanly back to Cart Rave without loading errors or `testArena`. |
 | Medium | PERF-WATCH-PT-1 — Auto-quality tier step-up recovers after sustained 60 fps | **Owed: Wyatt playtest — PERF-WATCH-PT-1 — after a session auto-demotion to Medium or High-Lite, sustained smooth gameplay steps the quality tier back up (without mid-round Low→Medium shader hitches or exceeding your chosen tier).** Local build (not yet deployed).<br>1. Start a Solo round with `?diag=1` on High (or High-Lite) and confirm normal play holds your chosen tier without flickering.<br>2. If a transient load spike steps quality down to High-Lite or Medium, play smoothly for ~10s and verify `qualityStepUp` restores the tier smoothly without oscillating back down repeatedly. |
 | High | INPUT-COYOTE-1-PT-1 — 100ms Coyote Time edge-save hop forgiveness & anti-double-hop check | **Owed: Wyatt playtest — INPUT-COYOTE-1-PT-1 — pressing Hop a split second after rolling off an edge still fires a clean save hop, while mid-air double-hops and spawn-booth air hops remain impossible.** Local build (not yet deployed).<br>1. Start Solo on Cart Rave or Sundial and drive straight toward the rim, pressing Hop right as your front wheels clear the edge: verify the hop registers cleanly instead of being eaten.<br>2. Hop once on flat ground and mash Hop while airborne: verify you still CANNOT double-hop or chain-hop mid-air.<br>3. Respawn from the overhead spawn booth and press Hop while dropping in: verify no mid-air hop fires before you touch the arena floor.<br>4. Verify in a 2-tab Friends room that edge-save hops stay in sync between host and guest with no rubber-band snap. |
@@ -317,7 +318,6 @@ Priorities below are post-gate unless Wyatt pulls them forward.
 | Low | DUAL-1 | Delete leftover dual-era paths | |
 | Low | DEPS-RAPIER-2 | Upgrade `@dimforge/rapier3d` + `@dimforge/rapier3d-simd` `0.20.0` → `0.21.0` | **Lane: Critical** (physics & WASM invariant; filed 12-08). Upgrade both `@dimforge/rapier3d` and `@dimforge/rapier3d-simd` to `0.21.0` (latest). Verify Rapier WASM boot, SIMD fallback, determinism, `npm run build`, `npm run qa`, and full battery + physics playtest. Do not reopen `RAPIER-MAJOR-1` or `DEPS-MAJOR-1`. |
 | Low | DEPS-THREE-1 | Upgrade `three` `0.185.1` → `0.187.0` + `@types/three` `0.185.4` → `0.187.0` | **Lane: Critical** (renderer, shaders, postFX, cart material traverse; filed 12-08). Upgrade `three` and `@types/three` together to `0.187.0` (latest). Check Three.js r186/r187 migration notes (materials, postprocessing, WebGLRenderer), verify `npm run build`, `npm run qa`, and `npm run qa:visual` (zero black frames). |
-| Low | DEPS-ANIME-1 | Upgrade `animejs` `4.5.0` → `5.0.0` | **Lane: Critical** (major API breaking change across HUD/menu animations; filed 12-08). Upgrade `animejs` from `4.5.0` to `5.0.0` (latest). Audit all `animejs` call sites (HUD, menu, overlays), update for v5 API changes, and verify `npm run build`, `npm run qa`, and UI animation playtest. |
 | Low | DEPS-VITEST-1 | Upgrade `vitest` `4.1.10` → `5.1.2`, `@cloudflare/vitest-pool-workers` `0.21.2` → `0.23.0`, `happy-dom` `20.11.2` → `21.0.4` | **Lane: Critical** (test runner + Cloudflare Workers DO test harness major bump; filed 12-08). Upgrade all three coupled test packages to latest (`vitest@5.1.2`, `@cloudflare/vitest-pool-workers@0.23.0`, `happy-dom@21.0.4`). Confirm peer compatibility between `vitest` v5 and `vitest-pool-workers`, and verify all unit + `party-do` tests pass via `npm run qa`. |
 | Low | TOOL-1 | Tooling residue | |
 | Low | BRAND-1 | Brand / domain cutover ceremony | Frozen — [brand.md](../brand.md). |
@@ -446,4 +446,4 @@ NIGHT-SHIFT-ARCH-1-PT-1, NIGHT-SHIFT-ATMO-1-PT-1, NIGHT-SHIFT-CROWNS-1-PT-1, NIG
 STORE-GFX-BOOTH-1-PT-1, STORE-GFX-CEILING-1-PT-1, STORE-GFX-LIGHT-1-PT-1, STORE-GFX-PERIMETER-1-PT-1, STORE-GFX-PILE-1-PT-1,
 RAVE-GFX-ATMO-1-PT-1, RAVE-GFX-BOOTH-1-PT-1, RAVE-GFX-BOWL-1-PT-1, RAVE-GFX-CENTER-1-PT-1,
 SUNDIAL-GFX-ARCH-PT-1, SUNDIAL-GFX-CENTER-PT-1, SUNDIAL-GFX-HORIZON-PT-1, SUNDIAL-GFX-SEA-PT-1,
-DEATH-ARENA-GFX-PT-1, SHATTER-GFX-PT-1, FEEL-IMPACT-1-PT-1, NIGHT-SHIFT-QP-1, PERF-WATCH-1, HOST-PRESENT-ORDER-1, TS-1.
+DEATH-ARENA-GFX-PT-1, SHATTER-GFX-PT-1, FEEL-IMPACT-1-PT-1, NIGHT-SHIFT-QP-1, PERF-WATCH-1, HOST-PRESENT-ORDER-1, TS-1, DEPS-ANIME-1.

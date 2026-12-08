@@ -12,6 +12,11 @@ Chronological record of shipped work, newest first.
 > **Convention:** As items ship, move their completed writeup here (out of ROADMAP.md / project-state.md).
 
 ---
+### December 8, 2026 — DEPS-ANIME-1 (animejs 4.5.0 → 5.0.1)
+
+- *(Tech Debt · Low · Critical)* **DEPS-ANIME-1** — ✅ **IMPLEMENTED LOCALLY 12-08**. Upgraded `animejs` `4.5.0` → `5.0.1`. Audited `src/animations.js` call sites, confirmed `animejs/adapters/three` auto-registers on import and `engine.js` still binds `requestAnimationFrame` (compatible with `perfPump.js`). Added unmocked v5 runtime compatibility suite `tests/ui/animejsV5Compat.test.js` (4/4 passing alongside `tests/ui/animations.test.js` 8/8). Verified `npm run build` (326 modules; `animejs` chunk 48.31 → 59.42 kB raw), `npm run qa:visual` (PASS, `maxFullRun=0`), and full `npm run qa` (269/269 test files, 2,763/2,763 tests, all 7 stages green). Playtest seeded: `DEPS-ANIME-1-PT-1`.
+
+---
 ### December 8, 2026 — TS-1 (TypeScript 6.0.3 → 7.0.2)
 
 - *(Tech Debt · Low · Critical)* **TS-1** — ✅ **CLOSED 12-08**. Upgraded `typescript` `6.0.3` → `7.0.2` (`tsgo`). Migrated JSDoc-only `{object}` bag annotations to `{any}` across 44 files (preserving `@param {object}` on the 6 dotted-param sites), updated `ReturnType<import(...)>` / `import("@dimforge/rapier3d")` to `typeof import(...)`, marked `doRespawn`'s optional `callbacks` JSDoc param, and removed 1 unused `@ts-expect-error` in `src/levels/arena.js`. Zero runtime JS changes. Verified `npm run typecheck` (0 errors), `npm run build` (324 modules), and full `npm run qa` (268/268 test files, 2,759/2,759 tests, all 7 stages green).

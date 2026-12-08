@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-08T20:41:53.708Z",
-    "commit": "67bd6d5b"
+    "at": "2026-12-08T20:45:43.344Z",
+    "commit": "bce4e91d"
   },
-  "source_digest": "df9da90a",
+  "source_digest": "e348c4cb",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1191,11 +1191,17 @@
       {
         "title": "Playtest owed",
         "counts": {
+          "Medium": 7,
           "High": 8,
-          "Medium": 6,
           "Low": 2
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "DEPS-ANIME-1-PT-1 — UI/HUD & cart pulse animations after animejs 5.0.1 upgrade",
+            "notes": "**Owed: Wyatt playtest — DEPS-ANIME-1-PT-1 — menu transitions, countdown stamps, kill-feed, and 3D cart boost/impact pulse animations play smoothly with zero console errors on animejs 5.0.1.** Local build (not yet deployed).<br>1. Open the menu locally (`npm run dev:local`), hover/click mode and arena cards, open Customize and Settings: verify smooth transitions and zero console errors.<br>2. Start a Solo round: verify 3–2–1–GO countdown stamps, HUD kill-feed entries, and cart boost/ram scale pulses animate cleanly and reset properly on respawn/menu return.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "NIGHT-SHIFT-QP-PT-1 — Quickplay rolls and rematches into Night Shift",
@@ -1298,7 +1304,7 @@
         "title": "Tech Debt",
         "counts": {
           "Medium": 3,
-          "Low": 14
+          "Low": 13
         },
         "rows": [
           {
@@ -1376,13 +1382,6 @@
             "id": "DEPS-THREE-1",
             "item": "Upgrade `three` `0.185.1` → `0.187.0` + `@types/three` `0.185.4` → `0.187.0`",
             "notes": "**Lane: Critical** (renderer, shaders, postFX, cart material traverse; filed 12-08). Upgrade `three` and `@types/three` together to `0.187.0` (latest). Check Three.js r186/r187 migration notes (materials, postprocessing, WebGLRenderer), verify `npm run build`, `npm run qa`, and `npm run qa:visual` (zero black frames).",
-            "ship1": null
-          },
-          {
-            "pri": "Low",
-            "id": "DEPS-ANIME-1",
-            "item": "Upgrade `animejs` `4.5.0` → `5.0.0`",
-            "notes": "**Lane: Critical** (major API breaking change across HUD/menu animations; filed 12-08). Upgrade `animejs` from `4.5.0` to `5.0.0` (latest). Audit all `animejs` call sites (HUD, menu, overlays), update for v5 API changes, and verify `npm run build`, `npm run qa`, and UI animation playtest.",
             "ship1": null
           },
           {
