@@ -42,6 +42,6 @@ describe("rapierInstance", () => {
   it("rapier and rapier-simd resolve to the same installed version", () => {
     expect(pkg.dependencies["@dimforge/rapier3d"]).toBe(pkg.dependencies["@dimforge/rapier3d-simd"]);
     expect(rapierPkg.version).toBe(rapierSimdPkg.version);
-    expect(rapierPkg.version).toBe("0.20.0");
+    expect(rapierPkg.version).toBe("0.21.0");
   });
 });

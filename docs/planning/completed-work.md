@@ -12,6 +12,11 @@ Chronological record of shipped work, newest first.
 > **Convention:** As items ship, move their completed writeup here (out of ROADMAP.md / project-state.md).
 
 ---
+### December 8, 2026 — DEPS-RAPIER-2 (@dimforge/rapier3d + -simd 0.20.0 → 0.21.0)
+
+- *(Tech Debt · Low · Critical)* **DEPS-RAPIER-2** — ✅ **IMPLEMENTED LOCALLY 12-08**. Upgraded `@dimforge/rapier3d` and `@dimforge/rapier3d-simd` from `0.20.0` to `0.21.0` (SIMD remains opt-in per `rapierInstance.js` invariant). Updated version pin in `tests/physics/rapierInstance.test.js`. Verified `npm run typecheck` (0 errors), `tests/physics/` (23/23 files, 148/148 tests including all three real-WASM `cartPop*.repro.test.js` suites), `npm run build` (328 modules; `rapier_wasm3d_bg.wasm` `2,021.20 → 3,082.10 kB` raw / `773.54 → 1,187.63 kB` gzip), `npm run qa` (269/269 test files, 2,763/2,763 tests, all 7 stages green), `npm run qa:visual` (PASS, `maxFullRun=0`), and full `npm run battery` (8/8 steps green, `battery-2026-12-08T21-01-12-669Z.json`). Playtest seeded: `DEPS-RAPIER-2-PT-1`.
+
+---
 ### December 8, 2026 — DEPS-THREE-1 (three + @types/three 0.185.1 → 0.187.0)
 
 - *(Tech Debt · Low · Critical)* **DEPS-THREE-1** — ✅ **IMPLEMENTED LOCALLY 12-08**. Upgraded `three` and `@types/three` from `0.185.1` to `0.187.0` (cart material traverse untouched). Verified `npm run typecheck` (0 errors under TS 7.0.2), `npm run build` (326 modules; `three` chunk `689.70 → 709.42 kB` raw / `+3.07 kB` gzip), `npm run qa` (269/269 test files, 2,763/2,763 tests, all 7 stages green), and headless WebGL `blackframes` across all 4 arenas (`maxFullRun=0`: Classic 30f `0.5430`, Sundial 10f `0.2011`, Storerooms 10f `0.1285`, Night Shift 10f `0.1279`). Playtest seeded: `DEPS-THREE-1-PT-1`.

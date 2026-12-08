@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-08T20:48:59.194Z",
-    "commit": "ac34c44c"
+    "at": "2026-12-08T21:01:37.171Z",
+    "commit": "15ec396a"
   },
-  "source_digest": "a34bdb9e",
+  "source_digest": "ab055739",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1191,11 +1191,17 @@
       {
         "title": "Playtest owed",
         "counts": {
+          "High": 9,
           "Medium": 8,
-          "High": 8,
           "Low": 2
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "DEPS-RAPIER-2-PT-1 — Physics feel, floor stability & SIMD opt-in check on Rapier 0.21.0",
+            "notes": "**Owed: Wyatt playtest — DEPS-RAPIER-2-PT-1 — driving, ramming, hopping, and arena floor stability (no CART-POP) feel solid on Rapier 0.21.0, and `?rapier=simd` loads cleanly.** Local build (not yet deployed).<br>1. Launch Solo locally (`npm run dev:local`) on Cart Rave, Sundial, Storerooms, and Night Shift: drive at full speed, boost-ram bots, hop near rims/voids, and verify crisp knockback, clean floor contact (no spontaneous pops), and reliable respawns.<br>2. Open `http://127.0.0.1:4000/?rapier=simd` and play 30s of Solo: verify WASM SIMD boots cleanly with zero console/RefCell errors (default build remains standard).",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "DEPS-THREE-1-PT-1 — 4-arena rendering, postFX, and cart materials on Three.js 0.187.0",
@@ -1310,7 +1316,7 @@
         "title": "Tech Debt",
         "counts": {
           "Medium": 3,
-          "Low": 12
+          "Low": 11
         },
         "rows": [
           {
@@ -1378,16 +1384,9 @@
           },
           {
             "pri": "Low",
-            "id": "DEPS-RAPIER-2",
-            "item": "Upgrade `@dimforge/rapier3d` + `@dimforge/rapier3d-simd` `0.20.0` → `0.21.0`",
-            "notes": "**Lane: Critical** (physics & WASM invariant; filed 12-08). Upgrade both `@dimforge/rapier3d` and `@dimforge/rapier3d-simd` to `0.21.0` (latest). Verify Rapier WASM boot, SIMD fallback, determinism, `npm run build`, `npm run qa`, and full battery + physics playtest. Do not reopen `RAPIER-MAJOR-1` or `DEPS-MAJOR-1`.",
-            "ship1": null
-          },
-          {
-            "pri": "Low",
             "id": "DEPS-VITEST-1",
             "item": "Upgrade `vitest` `4.1.10` → `5.1.2`, `@cloudflare/vitest-pool-workers` `0.21.2` → `0.23.0`, `happy-dom` `20.11.2` → `21.0.4`",
-            "notes": "**Lane: Critical** (test runner + Cloudflare Workers DO test harness major bump; filed 12-08). Upgrade all three coupled test packages to latest (`vitest@5.1.2`, `@cloudflare/vitest-pool-workers@0.23.0`, `happy-dom@21.0.4`). Confirm peer compatibility between `vitest` v5 and `vitest-pool-workers`, and verify all unit + `party-do` tests pass via `npm run qa`.",
+            "notes": "**Lane: Critical — BLOCKED UPSTREAM (verified 12-08).** `@cloudflare/vitest-pool-workers@0.23.0` (latest) still declares `peerDependencies: { vitest: \"^4.1.0\", \"@vitest/runner\": \"^4.1.0\", \"@vitest/snapshot\": \"^4.1.0\" }`, so `vitest@5.1.2` is not yet peer-compatible with the `party-do` test runner. Revisit once `@cloudflare/vitest-pool-workers` publishes Vitest v5 support.",
             "ship1": null
           },
           {

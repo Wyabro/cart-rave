@@ -74,8 +74,8 @@ way the Block table still can.)*
 | [Engineering](#engineering) | 11 | 2 | 3 | 5 (+1 partial) |
 | [Art](#art) | 2 | 1 | 1 | 0 |
 | [Design / Gameplay](#design--gameplay) | 12 | 4 | 8 | 0 |
-| 🟢 [Playtest owed](#playtest-owed) | 18 | 8 | 8 | 2 |
-| [Tech Debt](#tech-debt) | 15 | 0 | 3 | 12 |
+| 🟢 [Playtest owed](#playtest-owed) | 19 | 9 | 8 | 2 |
+| [Tech Debt](#tech-debt) | 14 | 0 | 3 | 11 |
 
 **58 open rows total.**
 <!-- END GENERATED counts -->
@@ -282,6 +282,7 @@ completed-work — do not restack it here.
 
 | Pri | Item | Notes |
 |-----|------|-------|
+| High | DEPS-RAPIER-2-PT-1 — Physics feel, floor stability & SIMD opt-in check on Rapier 0.21.0 | **Owed: Wyatt playtest — DEPS-RAPIER-2-PT-1 — driving, ramming, hopping, and arena floor stability (no CART-POP) feel solid on Rapier 0.21.0, and `?rapier=simd` loads cleanly.** Local build (not yet deployed).<br>1. Launch Solo locally (`npm run dev:local`) on Cart Rave, Sundial, Storerooms, and Night Shift: drive at full speed, boost-ram bots, hop near rims/voids, and verify crisp knockback, clean floor contact (no spontaneous pops), and reliable respawns.<br>2. Open `http://127.0.0.1:4000/?rapier=simd` and play 30s of Solo: verify WASM SIMD boots cleanly with zero console/RefCell errors (default build remains standard). |
 | Medium | DEPS-THREE-1-PT-1 — 4-arena rendering, postFX, and cart materials on Three.js 0.187.0 | **Owed: Wyatt playtest — DEPS-THREE-1-PT-1 — all four arenas, bloom/postFX, shadows, and cart neon/shades materials render cleanly with zero WebGL/shader errors on Three.js 0.187.0.** Local build (not yet deployed).<br>1. Launch locally (`npm run dev:local`) and inspect the menu cart showcase + Customize preview: verify cart chrome, neon trim, patterns, and shades look unchanged with zero console/WebGL errors.<br>2. Load a quick Solo round on Cart Rave, Sundial, Storerooms, and Night Shift: verify lighting, bloom, custom sky/ocean/spotlight shaders, and Low-tier toggle render cleanly without black frames or artifacts. |
 | Medium | DEPS-ANIME-1-PT-1 — UI/HUD & cart pulse animations after animejs 5.0.1 upgrade | **Owed: Wyatt playtest — DEPS-ANIME-1-PT-1 — menu transitions, countdown stamps, kill-feed, and 3D cart boost/impact pulse animations play smoothly with zero console errors on animejs 5.0.1.** Local build (not yet deployed).<br>1. Open the menu locally (`npm run dev:local`), hover/click mode and arena cards, open Customize and Settings: verify smooth transitions and zero console errors.<br>2. Start a Solo round: verify 3–2–1–GO countdown stamps, HUD kill-feed entries, and cart boost/ram scale pulses animate cleanly and reset properly on respawn/menu return. |
 | High | NIGHT-SHIFT-QP-PT-1 — Quickplay rolls and rematches into Night Shift | **Owed: Wyatt playtest — NIGHT-SHIFT-QP-PT-1 — public Quickplay can roll Night Shift and rematch rotation cycles through it cleanly.** Local build (not yet deployed; do not deploy ahead of Night Shift picker/playtests).<br>1. Start Quickplay locally (`npm run dev:local`) and play or rematch through Sundial Station: verify the next arena rotates into Night Shift with its music and crowd bed.<br>2. Finish a round on Night Shift and rematch again: verify rotation wraps cleanly back to Cart Rave without loading errors or `testArena`. |
@@ -317,8 +318,7 @@ Priorities below are post-gate unless Wyatt pulls them forward.
 | Low | COMPOSER-ORDER-1 | Pin composer pass order and Low `composerBypass` | **Filed 08-16 from the fragile-system audit.** Pass order is load-bearing: toneMapping no-ops without OutputPass; Arcade follows OutputPass; bloom vs OutputPass depends on `?bloompipe`. Low-tier `composerBypass` skips the stack and tone-maps on the renderer — a pass-order test that ignores that path is a false green. Pin both against `scene.js` / `qualityTiers.js` / the frame-loop branch. Ablate + blackframes stay required before a postFX rewrite; that is not this card. |
 | Low | GLTF-1 | Drop legacy cart GLTF layout path | |
 | Low | DUAL-1 | Delete leftover dual-era paths | |
-| Low | DEPS-RAPIER-2 | Upgrade `@dimforge/rapier3d` + `@dimforge/rapier3d-simd` `0.20.0` → `0.21.0` | **Lane: Critical** (physics & WASM invariant; filed 12-08). Upgrade both `@dimforge/rapier3d` and `@dimforge/rapier3d-simd` to `0.21.0` (latest). Verify Rapier WASM boot, SIMD fallback, determinism, `npm run build`, `npm run qa`, and full battery + physics playtest. Do not reopen `RAPIER-MAJOR-1` or `DEPS-MAJOR-1`. |
-| Low | DEPS-VITEST-1 | Upgrade `vitest` `4.1.10` → `5.1.2`, `@cloudflare/vitest-pool-workers` `0.21.2` → `0.23.0`, `happy-dom` `20.11.2` → `21.0.4` | **Lane: Critical** (test runner + Cloudflare Workers DO test harness major bump; filed 12-08). Upgrade all three coupled test packages to latest (`vitest@5.1.2`, `@cloudflare/vitest-pool-workers@0.23.0`, `happy-dom@21.0.4`). Confirm peer compatibility between `vitest` v5 and `vitest-pool-workers`, and verify all unit + `party-do` tests pass via `npm run qa`. |
+| Low | DEPS-VITEST-1 | Upgrade `vitest` `4.1.10` → `5.1.2`, `@cloudflare/vitest-pool-workers` `0.21.2` → `0.23.0`, `happy-dom` `20.11.2` → `21.0.4` | **Lane: Critical — BLOCKED UPSTREAM (verified 12-08).** `@cloudflare/vitest-pool-workers@0.23.0` (latest) still declares `peerDependencies: { vitest: "^4.1.0", "@vitest/runner": "^4.1.0", "@vitest/snapshot": "^4.1.0" }`, so `vitest@5.1.2` is not yet peer-compatible with the `party-do` test runner. Revisit once `@cloudflare/vitest-pool-workers` publishes Vitest v5 support. |
 | Low | TOOL-1 | Tooling residue | |
 | Low | BRAND-1 | Brand / domain cutover ceremony | Frozen — [brand.md](../brand.md). |
 | Low | QUAT-NORM-1 | Snapshot quaternion guard ignores zero-norm quats | **Filed 08-21 with SNAP-FINITE-1.** `isFiniteQuat` (netcode.js) rejects NaN/Infinity but a hostile all-zeros `[0,0,0,0]` quat passes and reaches `setRotation` — Rapier may normalize to garbage or misbehave. Extend the guard (or normalize) when any snapshot quat evidence of abuse shows up; do not reopen SNAP-FINITE-1. |
@@ -446,4 +446,4 @@ NIGHT-SHIFT-ARCH-1-PT-1, NIGHT-SHIFT-ATMO-1-PT-1, NIGHT-SHIFT-CROWNS-1-PT-1, NIG
 STORE-GFX-BOOTH-1-PT-1, STORE-GFX-CEILING-1-PT-1, STORE-GFX-LIGHT-1-PT-1, STORE-GFX-PERIMETER-1-PT-1, STORE-GFX-PILE-1-PT-1,
 RAVE-GFX-ATMO-1-PT-1, RAVE-GFX-BOOTH-1-PT-1, RAVE-GFX-BOWL-1-PT-1, RAVE-GFX-CENTER-1-PT-1,
 SUNDIAL-GFX-ARCH-PT-1, SUNDIAL-GFX-CENTER-PT-1, SUNDIAL-GFX-HORIZON-PT-1, SUNDIAL-GFX-SEA-PT-1,
-DEATH-ARENA-GFX-PT-1, SHATTER-GFX-PT-1, FEEL-IMPACT-1-PT-1, NIGHT-SHIFT-QP-1, PERF-WATCH-1, HOST-PRESENT-ORDER-1, TS-1, DEPS-ANIME-1, DEPS-THREE-1.
+DEATH-ARENA-GFX-PT-1, SHATTER-GFX-PT-1, FEEL-IMPACT-1-PT-1, NIGHT-SHIFT-QP-1, PERF-WATCH-1, HOST-PRESENT-ORDER-1, TS-1, DEPS-ANIME-1, DEPS-THREE-1, DEPS-RAPIER-2.
