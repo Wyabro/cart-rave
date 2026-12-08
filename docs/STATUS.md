@@ -58,7 +58,7 @@ Storerooms floors. Do not reopen **CART-POP-1**. Stay in this phase until
 Wyatt advances the marker.
 **GLITCH-TECH-1** shipped 09-18 — prod `4ab166a8` Worker
 `57c54d38-5a8c-4660-aa1f-4e4c2b1eb934`. VERIFY_OK `index-B5xOzF-P.js`, 28 refs,
-0×404, `/installs/` + `/validate` live. Owed: **GLITCH-TECH-PT-1**.
+0×404, `/installs/` + `/validate` live. **GLITCH-TECH-PT-1** Wyatt PASS 12-08.
 
 **BOOT-TBT-1 join-load ship 09-14:** prod `a29736a1` Worker
 `241bb329-6ef1-444a-ab1c-82fbd47114c7`. VERIFY_OK `index-CEplJ-zV.js`, 28 refs,
@@ -109,7 +109,7 @@ Live rows only. Shipped and closed cards live in
 | AUDIO-RAM-IMPACT-1 | ram crash SFX inaudible + soft taps silent (external playtest) | ✅ CLOSED 08-21 — Wyatt PT PASS on prod `67778a9f` (both rounds: `c4e7f082` + `0644094f`) |
 | ONBOARD-WEBP-1 | HOW TO PLAY WebP playback + fallback | ✅ CLOSED 08-23 — Wyatt PASS **ONBOARD-WEBP-PT-1** on prod `14658bf8` (Worker `e14acbd4`) |
 | CLIENT-ID-AUTH-1 | clientId claim hijack guard (session-token proof of ownership) | shipped `e5ca329b` Worker `c789f236`; Wyatt PASS **CID-AUTH-PT-1** 08-22 |
-| CLUTCH-SLOMO-1 | SD-deciding KO slow-mo before podium | ✅ shipped Worker `c214c758` (VERIFY_OK `index-D28UWcmx.js`); **CLUTCH-SLOMO-PT-1** owed on prod |
+| CLUTCH-SLOMO-1 | SD-deciding KO slow-mo before podium | ✅ CLOSED 12-08 — Wyatt PASS **CLUTCH-SLOMO-PT-1** on prod `c214c758` |
 | SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1 | Sundial 4-card pass (ocean/sky, booths, gnomon, horizon) | ✅ CLOSED 12-08 — shipped `4c93db67`; Wyatt PASS via visual-review |
 | STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1 | Storerooms 4-card pass (ceiling, booths, pile, perimeter/carpet) | ✅ CLOSED 12-08 — shipped `39157b24`; Wyatt PASS via visual-review |
 | STORE-GFX-LIGHT-1 | Storerooms dark fog/exposure/spotlight fix | ✅ CLOSED 12-08 — local; Wyatt PASS via visual-review |
@@ -122,7 +122,7 @@ Live rows only. Shipped and closed cards live in
 
 ### Next actions
 
-1. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Remaining owed: **AI-QA-PT-1**, **FEEL-POLISH-1-PT-1**, **NIGHT-SHIFT-PLAY-1/2-PT-1**, **NIGHT-SHIFT-STAGE-CLEAR-1-PT-1**, **HUD-STANDINGS-PT-1**, **GLITCH-TECH-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
+1. **DEPS-ANIME-1-PT-1** (FAIL 12-08: weird dots around marquee `+6` score floats — halftone backing). Remaining owed: **NET-LAG-PT-2** `[2pc]` (retest prod `22608488`; F8 both machines), **SNAP-FINITE-PT-1** `[2pc]`. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
 
@@ -191,10 +191,7 @@ with its own loading and countdown labels and the existing Cart Rave music and c
 midrise silhouettes, and street lighting. High and Low browser captures are in `.diag-captures`.
 Offline Solo reached results. Owed: **NIGHT-SHIFT-DETAIL-PT-1**, Friends **NIGHT-SHIFT-PICKER-PT-1**.
 
-2026-12-01 (**MENU-CONTROLS-1** local) — increased contrast on the arena pager, Solo difficulty,
-and desktop input hints. Added keyboard focus rings. Owed: **MENU-CONTROLS-PT-1**.
-In managed Work, QA gate 3 died at Workers startup. A minimal Miniflare worker reproduced the
-blocked loopback connection (`EACCES`). Git index writes returned `EPERM` and GitHub DNS failed.
+2026-12-08 (**Playtest export sweep**) — closed 15 Wyatt PASSed playtest cards (`AI-QA-PT-1`, `CLUTCH-SLOMO-PT-1`, `COUNTDOWN-KINETIC-1-PT-1`, `DEPS-RAPIER-2-PT-1`, `DEPS-THREE-1-PT-1`, `FEEL-POLISH-1-PT-1`, `GLITCH-TECH-PT-1`, `HUD-STANDINGS-PT-1`, `INPUT-COYOTE-1-PT-1`, `NIGHT-SHIFT-PLAY-1-PT-1`, `NIGHT-SHIFT-PLAY-2-PT-1`, `NIGHT-SHIFT-QP-PT-1`, `NIGHT-SHIFT-STAGE-CLEAR-1-PT-1`, `PERF-WATCH-PT-1`, `SETTINGS-SHEET-1-PT-1`) + 14 covered parent cards. Triaged `DEPS-ANIME-1-PT-1` FAIL (halftone dots on marquee score floats).
 
 Older session logs (2026-11-30 and earlier): [archive/README.md](./archive/README.md)
 ([status-log-2026-09-14-to-11-30.md](./archive/status-log-2026-09-14-to-11-30.md)).

@@ -12,6 +12,15 @@ Chronological record of shipped work, newest first.
 > **Convention:** As items ship, move their completed writeup here (out of ROADMAP.md / project-state.md).
 
 ---
+### December 8, 2026 — Wyatt Playtest Export (15 Playtest Cards + 14 Parent Cards CLOSED PASS)
+
+- *(Playtest · Batch)* **15 playtest cards** — ✅ **CLOSED PASS 12-08** (Wyatt playtest export on HEAD `27e10ed8`; 15 pass / 1 fail / 3 skip):
+  - **Passed (15):** `AI-QA-PT-1`, `CLUTCH-SLOMO-PT-1`, `COUNTDOWN-KINETIC-1-PT-1`, `DEPS-RAPIER-2-PT-1`, `DEPS-THREE-1-PT-1`, `FEEL-POLISH-1-PT-1`, `GLITCH-TECH-PT-1`, `HUD-STANDINGS-PT-1`, `INPUT-COYOTE-1-PT-1`, `NIGHT-SHIFT-PLAY-1-PT-1`, `NIGHT-SHIFT-PLAY-2-PT-1`, `NIGHT-SHIFT-QP-PT-1`, `NIGHT-SHIFT-STAGE-CLEAR-1-PT-1`, `PERF-WATCH-PT-1`, `SETTINGS-SHEET-1-PT-1`.
+  - **Retired parent rows (14 — all code landed and covering `-PT-1` cards closed PASS):** `NIGHT-SHIFT-DETAIL-1`, `NIGHT-SHIFT-STAGE-CLEAR-1`, `NIGHT-SHIFT-PICKER-1`, `CLUTCH-SLOMO-1`, `FEEL-POLISH-1`, `TOUCH-SLAB-1`, `LOBBY-OPT-1`, `HUD-FEED-FLIP-1`, `FEEL-IMPACT-1`, `RESULTS-RECEIPT-1`, `INPUT-COYOTE-1`, `MENU-TACTILE-1`, `SETTINGS-SHEET-1`, `COUNTDOWN-KINETIC-1`.
+  - **Open FAIL (1):** `DEPS-ANIME-1-PT-1` — marquee `+6` score floats show halftone dot backing (`#hud .hud-score-float[data-marquee="1"]::before`); everything else gtg.
+  - **Skipped (3):** `NET-LAG-PT-2` `[2pc]`, `SNAP-FINITE-PT-1` `[2pc]`, `SHARD-PT-2` (launch day).
+
+---
 ### December 8, 2026 — DEPS-RAPIER-2 (@dimforge/rapier3d + -simd 0.20.0 → 0.21.0)
 
 - *(Tech Debt · Low · Critical)* **DEPS-RAPIER-2** — ✅ **IMPLEMENTED LOCALLY 12-08**. Upgraded `@dimforge/rapier3d` and `@dimforge/rapier3d-simd` from `0.20.0` to `0.21.0` (SIMD remains opt-in per `rapierInstance.js` invariant). Updated version pin in `tests/physics/rapierInstance.test.js`. Verified `npm run typecheck` (0 errors), `tests/physics/` (23/23 files, 148/148 tests including all three real-WASM `cartPop*.repro.test.js` suites), `npm run build` (328 modules; `rapier_wasm3d_bg.wasm` `2,021.20 → 3,082.10 kB` raw / `773.54 → 1,187.63 kB` gzip), `npm run qa` (269/269 test files, 2,763/2,763 tests, all 7 stages green), `npm run qa:visual` (PASS, `maxFullRun=0`), and full `npm run battery` (8/8 steps green, `battery-2026-12-08T21-01-12-669Z.json`). Playtest seeded: `DEPS-RAPIER-2-PT-1`.
