@@ -26,9 +26,12 @@ import {
   RATCHET_WINDOW_MS,
 } from "../../src/utils/autoQuality.js";
 import {
+  getQualityTier,
   getSessionQualityTierOverride,
+  setQualityTier,
   setSessionQualityTier,
   stepDownQualityTier,
+  stepUpQualityTier,
 } from "../../src/utils/qualityMode.js";
 import {
   getSessionRenderScaleMul,
@@ -338,5 +341,83 @@ describe("PERF-WATCH-1 wave 1 scale-up", () => {
     expect(ups).toBe(1);
     expect(log[0].dir).toBe("down");
     expect(diagCalls.some((e) => e.type === "qualityStepUp" && e.dir === "up")).toBe(true);
+  });
+});
+
+describe("PERF-WATCH-1 wave 2 tier-up", () => {
+  beforeEach(() => {
+    resetAutoQualityForTests();
+    resetSessionRenderScaleForTests();
+    setQualityTier("high");
+    setSessionQualityTier(null);
+    diagCalls.length = 0;
+  });
+
+  it("stepUpQualityTier walks low→medium→high-lite→high→null", () => {
+    expect(stepUpQualityTier("low")).toBe("medium");
+    expect(stepUpQualityTier("medium")).toBe("high-lite");
+    expect(stepUpQualityTier("high-lite")).toBe("high");
+    expect(stepUpQualityTier("high")).toBe(null);
+  });
+
+  it("recovers medium → high-lite → high and clears session override at user ceiling", () => {
+    setSessionQualityTier("medium");
+    const first = drive(0.016, 1_000, 12_000);
+    expect(first.hits).toBe(1);
+    expect(getQualityTier()).toBe("high-lite");
+    expect(getSessionQualityTierOverride()).toBe("high-lite");
+
+    const second = drive(0.016, first.now + 5_000, 12_000);
+    expect(second.hits).toBe(1);
+    expect(getQualityTier()).toBe("high");
+    expect(getSessionQualityTierOverride()).toBe(null);
+
+    const extra = drive(0.016, second.now + 5_000, 12_000);
+    expect(extra.hits).toBe(0);
+    expect(getQualityTier()).toBe("high");
+  });
+
+  it("never promotes above the user's configured tier", () => {
+    setQualityTier("high-lite");
+    setSessionQualityTier("medium");
+    const first = drive(0.016, 1_000, 12_000);
+    expect(first.hits).toBe(1);
+    expect(getQualityTier()).toBe("high-lite");
+    expect(getSessionQualityTierOverride()).toBe(null);
+
+    const extra = drive(0.016, first.now + 5_000, 12_000);
+    expect(extra.hits).toBe(0);
+    expect(getQualityTier()).toBe("high-lite");
+  });
+
+  it("ratchets the pre-up tier after a down inside 30s", () => {
+    setSessionQualityTier("medium");
+    const up = drive(0.016, 1_000, 12_000);
+    expect(up.hits).toBe(1);
+    expect(getQualityTier()).toBe("high-lite");
+    const upAt = getAutoQualityStepLog().find((s) => s.dir === "up")?.tMs;
+    expect(upAt).toBeGreaterThan(0);
+
+    const down = drive(0.04, up.now + 5_000, 8_000);
+    expect(down.hits).toBe(1);
+    expect(getQualityTier()).toBe("medium");
+    const lastDown = [...getAutoQualityStepLog()].reverse().find((s) => s.dir === "down");
+    expect(lastDown?.ratchetLocked).toBe(true);
+    expect(down.now - upAt).toBeLessThan(RATCHET_WINDOW_MS);
+    expect(diagCalls.some((e) => e.type === "qualityStepRatchet" && e.ceiling === "medium")).toBe(true);
+
+    const retry = drive(0.016, down.now + 5_000, 20_000);
+    expect(retry.hits).toBe(0);
+    expect(getQualityTier()).toBe("medium");
+  });
+
+  it("does not step tier up on attract source or software-GL floor", () => {
+    setSessionQualityTier("medium");
+    expect(drive(0.016, 1_000, 12_000, "attract").hits).toBe(0);
+    expect(getQualityTier()).toBe("medium");
+
+    setAutoQualitySoftwareFloor(true);
+    expect(drive(0.016, 20_000, 12_000, "game").hits).toBe(0);
+    expect(getQualityTier()).toBe("medium");
   });
 });

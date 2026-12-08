@@ -5,9 +5,11 @@
  * down ONE tier for this session (no localStorage write), re-arm, and allow
  * up to three steps (high→high-lite→medium→low). Below the LOW floor, further
  * relief is session render-scale (1 → 0.85 → 0.7). PERF-WATCH-1 wave 1 restores
- * scale only (0.7 → 0.85 → 1) after sustained good game pacing. Tier step-up
- * is wave 2. User tier changes via setQualityTier clear the session override
- * and win.
+ * scale (0.7 → 0.85 → 1) and wave 2 restores non-bypass tiers (medium → high-lite
+ * → high) up to the user's configured tier after sustained good game pacing.
+ * `low → medium` stays out of mid-round auto step-up to avoid a live
+ * composerBypass shader-recompile hitch. User tier changes via setQualityTier
+ * clear the session override and win.
  *
  * The caller must react to a `true` return by re-applying quality live
  * (composer passes, pixel ratio, arena knobs) — the flag flip alone only
@@ -16,7 +18,15 @@
 
 import { getDebugParams } from "./debugParams.js";
 import { recordDiagEvent } from "./diagnostics.js";
-import { getQualityTier, setSessionQualityTier, stepDownQualityTier } from "./qualityMode.js";
+import {
+  compareQualityTiers,
+  getConfiguredQualityTier,
+  getQualityTier,
+  getSessionQualityTierOverride,
+  setSessionQualityTier,
+  stepDownQualityTier,
+  stepUpQualityTier,
+} from "./qualityMode.js";
 import {
   canStepDownSessionRenderScale,
   canStepUpSessionRenderScale,
@@ -103,6 +113,17 @@ let ratchetScaleCeiling = null;
  * @type {{ tMs: number, fromScale: number } | null}
  */
 let lastScaleUp = null;
+/**
+ * After a failed tier-up (up then down inside RATCHET_WINDOW_MS), no auto tier-up
+ * may pass this tier. null = no lock.
+ * @type {import("./qualityMode.js").QualityTier | null}
+ */
+let ratchetTierCeiling = null;
+/**
+ * Most recent tier-up, for the 30s ratchet.
+ * @type {{ tMs: number, fromTier: import("./qualityMode.js").QualityTier } | null}
+ */
+let lastTierUp = null;
 
 /**
  * PERF-WATCH-1: every auto step this session, oldest first. Wave 1 restores
@@ -187,6 +208,32 @@ function canScaleUp(source) {
 }
 
 /**
+ * PERF-WATCH-1 wave 2: allow mid-round tier recovery (`medium → high-lite → high`)
+ * when render scale is already at 1.0, never exceeding the user's configured tier
+ * or the 30s ratchet ceiling, and never flipping `low → medium` (composerBypass).
+ * @param {import("./qualityMode.js").QualityTier} currentTier
+ * @param {string} source
+ * @returns {import("./qualityMode.js").QualityTier | null}
+ */
+function nextEligibleTierUp(currentTier, source) {
+  if (source !== "game") return null;
+  if (softwareFloorActive) return null;
+  // * Avoid mid-round composerBypass flip (low → medium recompiles shaders).
+  if (currentTier === "low") return null;
+  if (getSessionRenderScaleMul() < 1) return null;
+  // * Only recover from a session override; never promote above user's choice.
+  if (getSessionQualityTierOverride() == null) return null;
+  const nextTier = stepUpQualityTier(currentTier);
+  if (!nextTier) return null;
+  const configuredTier = getConfiguredQualityTier();
+  if (compareQualityTiers(nextTier, configuredTier) > 0) return null;
+  if (ratchetTierCeiling != null && compareQualityTiers(nextTier, ratchetTierCeiling) > 0) {
+    return null;
+  }
+  return nextTier;
+}
+
+/**
  * @param {{
  *   dir: "up"|"down",
  *   from: string,
@@ -237,21 +284,38 @@ function commitStep(step) {
   return true;
 }
 
-function ratchetAfterDown(nowMs, from, to) {
-  if (!lastScaleUp) return false;
-  const dtMs = nowMs - lastScaleUp.tMs;
-  if (dtMs > RATCHET_WINDOW_MS) {
+function ratchetAfterDown(nowMs, from, to, isScaleDown) {
+  if (isScaleDown) {
+    if (!lastScaleUp) return false;
+    const dtMs = nowMs - lastScaleUp.tMs;
+    if (dtMs > RATCHET_WINDOW_MS) {
+      lastScaleUp = null;
+      return false;
+    }
+    ratchetScaleCeiling = lastScaleUp.fromScale;
+    recordDiagEvent("perf", "qualityStepRatchet", {
+      from,
+      to,
+      dtMs: Math.round(dtMs),
+      ceiling: ratchetScaleCeiling,
+    });
     lastScaleUp = null;
+    return true;
+  }
+  if (!lastTierUp) return false;
+  const dtMs = nowMs - lastTierUp.tMs;
+  if (dtMs > RATCHET_WINDOW_MS) {
+    lastTierUp = null;
     return false;
   }
-  ratchetScaleCeiling = lastScaleUp.fromScale;
+  ratchetTierCeiling = lastTierUp.fromTier;
   recordDiagEvent("perf", "qualityStepRatchet", {
     from,
     to,
     dtMs: Math.round(dtMs),
-    ceiling: ratchetScaleCeiling,
+    ceiling: ratchetTierCeiling,
   });
-  lastScaleUp = null;
+  lastTierUp = null;
   return true;
 }
 
@@ -289,7 +353,9 @@ export function tickAutoQuality(dtSec, nowMs = performance.now(), source = "game
   // * qualityTiers (1 → 0.85 → 0.7). Wave 1 also samples at the scale floor so a
   // * recovered machine can step scale back up.
   const canDown = canDownFrom(currentTier);
-  const canUp = canScaleUp(source);
+  const canUpScale = canScaleUp(source);
+  const nextTierUp = canUpScale ? null : nextEligibleTierUp(currentTier, source);
+  const canUp = canUpScale || nextTierUp != null;
   if (!canDown && !canUp) return false;
 
   const dtMs = (Number(dtSec) || 0) * 1000;
@@ -348,7 +414,7 @@ export function tickAutoQuality(dtSec, nowMs = performance.now(), source = "game
       stepDesc = `${currentTier}→${nextTier}`;
     }
     const to = atFloor ? currentTier : getQualityTier();
-    const ratchetLocked = ratchetAfterDown(nowMs, currentTier, to);
+    const ratchetLocked = ratchetAfterDown(nowMs, currentTier, to, atFloor);
     return commitStep({
       dir: "down",
       from: currentTier,
@@ -361,7 +427,7 @@ export function tickAutoQuality(dtSec, nowMs = performance.now(), source = "game
     });
   }
 
-  if (canUp && goodWindows >= GOOD_WINDOWS_NEEDED) {
+  if (canUpScale && goodWindows >= GOOD_WINDOWS_NEEDED) {
     const fromScale = getSessionRenderScaleMul();
     if (!stepUpSessionRenderScale()) return false;
     lastScaleUp = { tMs: nowMs, fromScale };
@@ -370,6 +436,22 @@ export function tickAutoQuality(dtSec, nowMs = performance.now(), source = "game
       from: currentTier,
       to: currentTier,
       stepDesc: `low renderScale ×${getSessionRenderScaleMul()}`,
+      source,
+      p95,
+      nowMs,
+    });
+  }
+
+  if (nextTierUp && goodWindows >= GOOD_WINDOWS_NEEDED) {
+    const configuredTier = getConfiguredQualityTier();
+    setSessionQualityTier(nextTierUp === configuredTier ? null : nextTierUp);
+    stepsApplied = Math.max(0, stepsApplied - 1);
+    lastTierUp = { tMs: nowMs, fromTier: currentTier };
+    return commitStep({
+      dir: "up",
+      from: currentTier,
+      to: nextTierUp,
+      stepDesc: `${currentTier}→${nextTierUp}`,
       source,
       p95,
       nowMs,
@@ -395,4 +477,6 @@ export function resetAutoQualityForTests() {
   softwareFloorActive = false;
   ratchetScaleCeiling = null;
   lastScaleUp = null;
+  ratchetTierCeiling = null;
+  lastTierUp = null;
 }

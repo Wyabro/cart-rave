@@ -83,11 +83,40 @@ export function getSessionQualityTierOverride() {
 }
 
 /**
- * One tier down ("high"→"medium"→"low"); returns null when already at "low".
+ * Returns the persisted user quality tier, ignoring session overrides and menu LOD.
+ * @returns {QualityTier}
+ */
+export function getConfiguredQualityTier() {
+  const tier = settingsStore.getState().qualityTier;
+  return QUALITY_TIER_ORDER.includes(tier) ? tier : "high";
+}
+
+/**
+ * One tier down ("high"→"high-lite"→"medium"→"low"); returns null when already at "low".
  * @param {QualityTier} tier
  * @returns {QualityTier | null}
  */
 export function stepDownQualityTier(tier) {
   const idx = QUALITY_TIER_ORDER.indexOf(tier);
   return idx > 0 ? QUALITY_TIER_ORDER[idx - 1] : null;
+}
+
+/**
+ * One tier up ("low"→"medium"→"high-lite"→"high"); returns null when already at "high".
+ * @param {QualityTier} tier
+ * @returns {QualityTier | null}
+ */
+export function stepUpQualityTier(tier) {
+  const idx = QUALITY_TIER_ORDER.indexOf(tier);
+  return idx >= 0 && idx < QUALITY_TIER_ORDER.length - 1 ? QUALITY_TIER_ORDER[idx + 1] : null;
+}
+
+/**
+ * Signed rank comparison between two tiers (< 0 if a < b, 0 if equal, > 0 if a > b).
+ * @param {QualityTier} a
+ * @param {QualityTier} b
+ * @returns {number}
+ */
+export function compareQualityTiers(a, b) {
+  return QUALITY_TIER_ORDER.indexOf(a) - QUALITY_TIER_ORDER.indexOf(b);
 }

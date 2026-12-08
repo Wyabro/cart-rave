@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-08T16:16:43.018Z",
-    "commit": "4dda8337"
+    "at": "2026-12-08T20:19:20.213Z",
+    "commit": "2dab6ac1"
   },
-  "source_digest": "48ecbf63",
+  "source_digest": "22733bcd",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1013,9 +1013,9 @@
         "title": "Engineering",
         "counts": {
           "High": 2,
-          "Medium": 4,
+          "Medium": 3,
           "Partial": 1,
-          "Low": 6
+          "Low": 5
         },
         "rows": [
           {
@@ -1044,12 +1044,6 @@
           },
           {
             "pri": "Medium",
-            "item": "PERF-WATCH-1 — auto-quality step-up path",
-            "notes": "Wave 1 landed (scale-up only). 17ms / 8-window / 30s ratchet. Wave 2 (tier-up) stays open. Playtest: **PERF-WATCH-PT-1**.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
             "item": "PARTY-SERIALIZE-1 — `structuredClone` → flat serializer in `party/index.ts`",
             "notes": "Only after profiling shows it matters.",
             "ship1": null
@@ -1058,12 +1052,6 @@
             "pri": "🟡 Partial",
             "item": "NET-PERF-1 — reconcile rewind-replay cost",
             "notes": "Caps shipped; residual if retest still rubber-bands.",
-            "ship1": null
-          },
-          {
-            "pri": "Low",
-            "item": "HOST-PRESENT-ORDER-1 — `host_present` deletes the away flag before the cooldown gate; host-return reclaim dead in its own 5s window",
-            "notes": "**Filed 08-16 from the gameplay bug audit (adversarially reviewed).** [party/index.ts](../../../party/index.ts) ~478-483 consumes `#awayHostIds` before the cooldown check, so the client's 5s retry (`netcode.js` ~2877-2883) finds nothing to reclaim — a host returning within 5s of an away-migration (the common quick tab-switch) can never get the role back. Symmetric: `host_away` sent inside the cooldown is never retried (one-shot timer), so a starved hidden host keeps authority. Role-quality only; no corruption.",
             "ship1": null
           },
           {
@@ -1122,7 +1110,7 @@
       {
         "title": "Design / Gameplay",
         "counts": {
-          "High": 5,
+          "High": 4,
           "Medium": 8
         },
         "rows": [
@@ -1130,12 +1118,6 @@
             "pri": "High",
             "item": "NIGHT-SHIFT-PICKER-1 — Night Shift selectable in the arena list",
             "notes": "**Implemented locally 12-01.** Night Shift is fourth and always available in Solo and Friends. The picker uses the production arena list. Loading and countdown show Night Shift, with existing Cart Rave tracks and a crowd bed in the round. Verify a Solo round and a Friends host plus guest with **NIGHT-SHIFT-PICKER-PT-1**. Lane is Standard.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-QP-1 — Night Shift in Quickplay rotation",
-            "notes": "**Top 09-18 (Wyatt).** Depends on **NIGHT-SHIFT-PICKER-1**. Player: a public Quickplay room can roll Night Shift. Files: `shared/arenaPool.js` `QUICKPLAY_ARENA_IDS`, `src/levels/arenaCatalog.js` `quickplay: true`. Catalog music + ambience bed must be non-empty (arenaCatalog test). Prefetch uses the same pool. Worker initial arena pool must match catalog order (QP-ORDER-1). Lane: **Critical** (shared arena pool / public rooms). Fail if Night Shift never appears in QP, if `testArena` leaks into MP, or if catalog quickplay ids drift from `QUICKPLAY_ARENA_IDS`. After implementation: Wyatt checks that Quickplay can start on Night Shift. Do not ship without PICKER.",
             "ship1": null
           },
           {
@@ -1209,11 +1191,23 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 7,
-          "Medium": 5,
+          "High": 8,
+          "Medium": 6,
           "Low": 2
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-QP-PT-1 — Quickplay rolls and rematches into Night Shift",
+            "notes": "**Owed: Wyatt playtest — NIGHT-SHIFT-QP-PT-1 — public Quickplay can roll Night Shift and rematch rotation cycles through it cleanly.** Local build (not yet deployed; do not deploy ahead of Night Shift picker/playtests).<br>1. Start Quickplay locally (`npm run dev:local`) and play or rematch through Sundial Station: verify the next arena rotates into Night Shift with its music and crowd bed.<br>2. Finish a round on Night Shift and rematch again: verify rotation wraps cleanly back to Cart Rave without loading errors or `testArena`.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "PERF-WATCH-PT-1 — Auto-quality tier step-up recovers after sustained 60 fps",
+            "notes": "**Owed: Wyatt playtest — PERF-WATCH-PT-1 — after a session auto-demotion to Medium or High-Lite, sustained smooth gameplay steps the quality tier back up (without mid-round Low→Medium shader hitches or exceeding your chosen tier).** Local build (not yet deployed).<br>1. Start a Solo round with `?diag=1` on High (or High-Lite) and confirm normal play holds your chosen tier without flickering.<br>2. If a transient load spike steps quality down to High-Lite or Medium, play smoothly for ~10s and verify `qualityStepUp` restores the tier smoothly without oscillating back down repeatedly.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "INPUT-COYOTE-1-PT-1 — 100ms Coyote Time edge-save hop forgiveness & anti-double-hop check",
