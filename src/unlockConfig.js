@@ -100,7 +100,7 @@ export const CUSTOM_COLOR_UNLOCK = {
 
 /**
  * Level gates (menu solo/select). Invites can still load any level at runtime.
- * @type {Record<string, { free?: boolean, killsOnLevel?: string, goal?: number, label: string, hint: string }>}
+ * @type {Record<string, { free?: boolean, roundsOnLevel?: string, killsOnLevel?: string, goal?: number, label: string, hint: string }>}
  */
 export const LEVEL_UNLOCKS = Object.fromEntries(
   ARENA_CATALOG.map((arena) => [

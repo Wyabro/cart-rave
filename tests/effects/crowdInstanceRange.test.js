@@ -91,4 +91,16 @@ describe("effects.js crowd instance buffer fix", () => {
     const afterLastRange = updateCrowdBody.slice(updateCrowdBody.lastIndexOf("addUpdateRange"));
     expect(afterLastRange).toMatch(/im\.needsUpdate\s*=\s*true/);
   });
+
+  it("restores baseQuat before applying wiggleYaw so spectators never accumulate spin drift", () => {
+    expect(initCrowdBody).toMatch(/baseQuat:\s*new Float32Array/);
+    expect(updateCrowdBody).toMatch(/crowdAnimDummy\.quaternion\.fromArray\(layer\.baseQuat,\s*i\s*\*\s*4\)/);
+  });
+
+  it("instances crowd bulbs into a single draw call and hides layers cleanly when budget <= 0", () => {
+    expect(initCrowdBody).toMatch(/crowdBulbInstancedMesh\s*=\s*new THREE\.InstancedMesh\(/);
+    const budgetBody = sourceBetween("function applyCrowdBudget(", "export function updateCrowd(");
+    expect(budgetBody).toMatch(/if\s*\(safeBudget\s*<=\s*0/);
+    expect(budgetBody).toMatch(/layer\.mesh\.count\s*=\s*0/);
+  });
 });

@@ -8,6 +8,7 @@ import { isLowQualityMode } from "../utils.js";
 const MAX_ACTIVE = 8;
 const _planeGeo = new THREE.PlaneGeometry(1, 1);
 const _color = new THREE.Color();
+const _white = new THREE.Color(0xffffff);
 
 /** @type {{ step: (now: number, dt: number) => boolean, teardown: () => void }[]} */
 const active = [];
@@ -65,7 +66,8 @@ function makeRingMaterial(color) {
         float crest = exp(-band * band / (width * width));
         float trail = exp(-pow(max(band - width * 1.2, 0.0), 2.0) / (width * width * 2.0)) * 0.4;
         float core = exp(-d * d * 18.0) * (1.0 - uProgress) * 0.85;
-        float a = (crest + trail + core) * disc * uIntensity * (1.0 - uProgress * 0.65);
+        float fadeOut = (1.0 - uProgress * 0.65) * (1.0 - smoothstep(0.82, 1.0, uProgress));
+        float a = (crest + trail + core) * disc * uIntensity * fadeOut;
         vec3 col = mix(uColor, vec3(1.0), crest * 0.45 + core * 0.35);
         gl_FragColor = vec4(col * (0.7 + crest * 0.8), clamp(a, 0.0, 1.0));
       }
@@ -141,7 +143,7 @@ export function spawnKoWorldHitmarker(scene, x, y, z, neonHex = 0xff2bd6, intens
   }
   sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
   const sparkMat = new THREE.PointsMaterial({
-    color: _color.clone().lerp(new THREE.Color(0xffffff), 0.35),
+    color: _color.clone().lerp(_white, 0.35),
     size: 0.14 + I * 0.06,
     transparent: true,
     opacity: 1,
@@ -172,13 +174,14 @@ export function spawnKoWorldHitmarker(scene, x, y, z, neonHex = 0xff2bd6, intens
 
   addFx({
     step(now, dt) {
-      const elapsed = now - startMs;
+      const elapsed = Math.max(0, now - startMs);
+      const safeDt = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), 0.1) : 0;
       const t = Math.min(1, elapsed / durationMs);
       if (t >= 1) return false;
 
       for (const r of rings) {
         const local = (elapsed - r.delay) / r.life;
-        if (local < 0) {
+        if (local < 0 || local >= 1) {
           r.mesh.visible = false;
           continue;
         }
@@ -192,16 +195,18 @@ export function spawnKoWorldHitmarker(scene, x, y, z, neonHex = 0xff2bd6, intens
       const pos = sparkGeo.attributes.position;
       for (let i = 0; i < sparkCount; i += 1) {
         const v = sparkVel[i];
-        v.y -= 14 * dt;
-        pos.array[i * 3] += v.x * dt;
-        pos.array[i * 3 + 1] += v.y * dt;
-        pos.array[i * 3 + 2] += v.z * dt;
+        v.y -= 14 * safeDt;
+        pos.array[i * 3] += v.x * safeDt;
+        pos.array[i * 3 + 1] += v.y * safeDt;
+        pos.array[i * 3 + 2] += v.z * safeDt;
       }
       pos.needsUpdate = true;
       sparkMat.opacity = Math.max(0, 1 - t * t) * (0.7 + I * 0.3);
       sparkMat.size = (0.14 + I * 0.06) * (1 - t * 0.4);
 
-      coreMat.opacity = Math.max(0, 1 - t * 4.5) * 0.95;
+      const coreOpacity = Math.max(0, 1 - t * 4.5) * 0.95;
+      core.visible = coreOpacity > 0.001;
+      coreMat.opacity = coreOpacity;
       core.scale.setScalar(0.55 * I * (1 + t * 2.2));
 
       return true;

@@ -252,7 +252,16 @@ export function applyCartWear(mat, role, geometry, modelScale) {
     fs = injectAfter(fs, "lights_physical_fragment", WEAR_CLEARCOAT);
     shader.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => CART_WEAR_CACHE_KEY;
+  const prevCacheKey = (
+    typeof mat.customProgramCacheKey === "function"
+    && mat.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey
+  )
+    ? mat.customProgramCacheKey
+    : null;
+  mat.customProgramCacheKey = () => {
+    const prev = prevCacheKey ? prevCacheKey.call(mat) : "";
+    return prev ? `${prev}:${CART_WEAR_CACHE_KEY}` : CART_WEAR_CACHE_KEY;
+  };
   mat.needsUpdate = true;
   return true;
 }

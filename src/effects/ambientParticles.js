@@ -98,6 +98,8 @@ let ambientParticles = null;
 /** @type {THREE.CanvasTexture | null} */
 let ambientParticleTexture = null;
 
+const _edgeToCenter = new THREE.Vector3();
+
 /**
  * Removes the active ambient dust system from the scene and frees GPU resources.
  */
@@ -327,6 +329,19 @@ export function setAmbientDustStyle(style, cartColors, sunAzimuth) {
  * @param {THREE.Scene} scene Scene that owns effect meshes.
  */
 export function initAmbientParticlesSystem(scene) {
+  // * Clean up any prior trash pool before rebuilding (safe against re-init).
+  for (const m of trashPool) {
+    m.parent?.remove(m);
+    // @ts-expect-error THREE duck-typing suppress
+    m.material?.dispose?.();
+  }
+  trashGeo?.dispose();
+  trashGeoReceipt?.dispose();
+  trashGeoCan?.dispose();
+  trashGeoWire?.dispose();
+  trashGeoShard?.dispose();
+  trashMat?.dispose();
+
   sceneRef = scene;
 
   trashPool = [];
@@ -490,13 +505,13 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
         );
       }
     } else if (type === "edge") {
-      const toCenter = new THREE.Vector3(-position.x, 0, -position.z).normalize();
+      _edgeToCenter.set(-position.x, 0, -position.z).normalize();
       const spreadX = (Math.random() - 0.5) * 3;
       const spreadZ = (Math.random() - 0.5) * 3;
       p.userData.vel.set(
-        toCenter.x * (6 + Math.random() * 6) * clampedI * velScale + spreadX,
+        _edgeToCenter.x * (6 + Math.random() * 6) * clampedI * velScale + spreadX,
         2 + Math.random() * 4 * clampedI * velScale,
-        toCenter.z * (6 + Math.random() * 6) * clampedI * velScale + spreadZ,
+        _edgeToCenter.z * (6 + Math.random() * 6) * clampedI * velScale + spreadZ,
       );
     } else if (type === "grocery") {
       // * Groceries pop up and out of the basket — a constant loft so even light spills read.
@@ -538,6 +553,8 @@ export function updateTrashParticles(dt) {
   // * Pool slots vastly outnumber active particles most frames — skip the scan entirely
   // * when nothing is visible instead of walking all TRASH_POOL_SIZE slots for nothing.
   if (trashActiveCount <= 0) return;
+  const safeDt = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), 0.1) : 0;
+  if (safeDt <= 0) return;
 
   const isRunning = GameState.getRoundState().phase === "running";
 
@@ -548,27 +565,28 @@ export function updateTrashParticles(dt) {
     const p = trashPool[i];
     if (!p.visible) continue;
 
-    p.userData.life += dt * fadeSpeed;
+    p.userData.life += safeDt * fadeSpeed;
     if (p.userData.life >= p.userData.maxLife) {
       p.visible = false;
       trashActiveCount -= 1;
       continue;
     }
     const t = p.userData.life / p.userData.maxLife;
-    p.position.x += p.userData.vel.x * dt;
-    p.position.y += p.userData.vel.y * dt;
-    p.position.z += p.userData.vel.z * dt;
+    p.position.x += p.userData.vel.x * safeDt;
+    p.position.y += p.userData.vel.y * safeDt;
+    p.position.z += p.userData.vel.z * safeDt;
     if (p.userData.isPaper) {
-      // * Air-braked flutter: bleed horizontal speed + lighter gravity so receipts drift down.
-      p.userData.vel.x -= p.userData.vel.x * 2.6 * dt;
-      p.userData.vel.z -= p.userData.vel.z * 2.6 * dt;
-      p.userData.vel.y -= 4.4 * dt;
+      // * Air-braked flutter: exponential drag stays stable across frame hitches.
+      const drag = Math.exp(-2.6 * safeDt);
+      p.userData.vel.x *= drag;
+      p.userData.vel.z *= drag;
+      p.userData.vel.y -= 4.4 * safeDt;
     } else {
-      p.userData.vel.y -= (p.userData.isDust ? 2.2 : 9.8) * dt;
+      p.userData.vel.y -= (p.userData.isDust ? 2.2 : 9.8) * safeDt;
     }
-    p.rotation.x += p.userData.angVel.x * dt;
-    p.rotation.y += p.userData.angVel.y * dt;
-    p.rotation.z += p.userData.angVel.z * dt;
+    p.rotation.x += p.userData.angVel.x * safeDt;
+    p.rotation.y += p.userData.angVel.y * safeDt;
+    p.rotation.z += p.userData.angVel.z * safeDt;
     const dustScale = p.userData.isDust ? 0.5 : 1.0;
     p.scale.setScalar(p.userData.baseScale * (1 - t) * dustScale);
     // @ts-expect-error THREE duck-typing suppress
@@ -584,7 +602,9 @@ export function updateTrashParticles(dt) {
  * @param {number} nowMs Current time (ms).
  */
 export function updateAmbientParticles(dt, nowMs) {
-  if (!ambientParticleGeometry || !ambientParticleDrift) return;
+  if (!ambientParticleGeometry || !ambientParticleDrift || !ambientParticles?.visible) return;
+  const safeDt = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), 0.1) : 0;
+  if (safeDt <= 0) return;
 
   const nowSec = nowMs * 0.001;
   const positions = ambientParticleGeometry.attributes.position.array;
@@ -594,9 +614,9 @@ export function updateAmbientParticles(dt, nowMs) {
     const d = i * 4;
     const wave = Math.sin(nowSec * 0.55 + ambientParticleDrift[d + 3]) * 0.04;
 
-    positions[p] += (ambientParticleDrift[d] + wave) * dt;
-    positions[p + 1] += ambientParticleDrift[d + 1] * dt;
-    positions[p + 2] += (ambientParticleDrift[d + 2] - wave) * dt;
+    positions[p] += (ambientParticleDrift[d] + wave) * safeDt;
+    positions[p + 1] += ambientParticleDrift[d + 1] * safeDt;
+    positions[p + 2] += (ambientParticleDrift[d + 2] - wave) * safeDt;
 
     const x = positions[p];
     const z = positions[p + 2];

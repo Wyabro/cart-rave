@@ -34,6 +34,7 @@ import { ROUND_DURATION_MS } from "../shared/roundConstants.js";
 import { trackGlitchEvent } from "./analytics/analytics.js";
 import { announce } from "./announcer/announcerManager.js";
 import { gameStore } from "./stores/gameStore.js";
+import { settingsStore } from "./stores/settingsStore.js";
 import { ARENA_BY_ID } from "./levels/arenaCatalog.js";
 import { emblemForSlot, slotGlyphForIndex } from "./npcNames.js";
 import { isWorldBootstrapped } from "./bootstrap.js";
@@ -280,6 +281,54 @@ let _wasSuddenDeath = false;
 let _toastTimeoutId = null;
 /** Previous local ready state — drives ready-button toggle animation. */
 let _lastReadyState = null;
+/**
+ * LOBBY-OPT-1: Optimistic local ready target while awaiting server slot snapshot.
+ * @type {{ targetReady: boolean, untilMs: number } | null}
+ */
+let _optimisticReady = null;
+const OPTIMISTIC_READY_TIMEOUT_MS = 1500;
+
+/**
+ * Pure reconciliation for optimistic READY UP! clicks against authoritative server state.
+ *
+ * @param {boolean} serverReady
+ * @param {{ targetReady: boolean, untilMs: number } | null} optimistic
+ * @param {number} [nowMs]
+ * @returns {{ isReady: boolean, pending: boolean, clear: boolean }}
+ */
+export function resolveOptimisticReadyState(serverReady, optimistic, nowMs = performance.now()) {
+  const auth = Boolean(serverReady);
+  if (!optimistic) return { isReady: auth, pending: false, clear: false };
+  if (auth === optimistic.targetReady) return { isReady: auth, pending: false, clear: true };
+  if (nowMs >= optimistic.untilMs) return { isReady: auth, pending: false, clear: true };
+  return { isReady: optimistic.targetReady, pending: true, clear: false };
+}
+
+/**
+ * Pure perceived-latency lane status resolver for the Friends CHECKOUT LINE lobby.
+ *
+ * @param {{
+ *   isEmpty: boolean,
+ *   kind?: string | null,
+ *   isReady?: boolean,
+ *   isPending?: boolean,
+ *   isLocal?: boolean,
+ *   connectionState?: string | null,
+ *   localSeated?: boolean,
+ * }} opts
+ * @returns {{ text: string, stage: "empty" | "bot" | "ready" | "pending" | "idle" }}
+ */
+export function resolveLobbyLaneStatus(opts) {
+  if (opts.isEmpty) return { text: "WAITING FOR SHOPPER…", stage: "empty" };
+  if (opts.kind === "npc") return { text: "BOT", stage: "bot" };
+  if (opts.connectionState === "reconnecting") return { text: "RECONNECTING…", stage: "pending" };
+  if (opts.isLocal && opts.localSeated === false) return { text: "JOINING AISLE…", stage: "pending" };
+  if (opts.isPending) {
+    return { text: opts.isReady ? "READY · SYNCING" : "IN LINE · SYNCING", stage: "pending" };
+  }
+  if (opts.isReady) return { text: "READY", stage: "ready" };
+  return { text: "IN LINE", stage: "idle" };
+}
 /**
  * Slot index of the sole leader (top score, non-zero, no tie), or -1.
  * The world-space nameplates read this so the crown rule lives in exactly one
@@ -644,6 +693,20 @@ export function triggerGoBeat({ resetGate = false } = {}) {
  * Updates the center status line (GO!, countdown).
  * @param {object} roundState
  */
+/**
+ * COUNTDOWN-KINETIC-1: Pure countdown beat classifier for escalating 3-2-1-GO stamps.
+ *
+ * @param {string | null | undefined} key
+ * @returns {"3" | "2" | "1" | "go" | null}
+ */
+export function classifyCountdownBeat(key) {
+  if (key === "count-3" || key === "3") return "3";
+  if (key === "count-2" || key === "2") return "2";
+  if (key === "count-1" || key === "1") return "1";
+  if (key === "go" || key === "GO!") return "go";
+  return null;
+}
+
 function updateStatus(roundState) {
   const roundPhase = roundState?.phase;
   const roundCountdownStartedAtMs = roundState?.countdownStartedAtMs;
@@ -689,11 +752,13 @@ function updateStatus(roundState) {
     elements.status.style.animation = "";
     // * The MP size class follows the same rule — cleared here, re-added in-branch.
     elements.status.classList.remove("hud-status--mp");
+    delete elements.status.dataset.beat;
   }
   if (Date.now() < _goUntilMs) {
     setHudDisplay(elements.status, "block", "status");
     elements.status.style.color = "var(--color-yellow)";
     elements.status.textContent = "GO!";
+    elements.status.dataset.beat = "go";
     stampBannerOnce("go");
   } else if (roundPhase === "countdown") {
     // * Reset GO sound gate + digit latch when entering countdown from a non-countdown
@@ -738,6 +803,8 @@ function updateStatus(roundState) {
       _lastCountdownN = n;
       if (n >= 1 && n <= 3) announce(`countdown_${n}`);
     }
+    const beat = classifyCountdownBeat(`count-${n}`);
+    if (beat) elements.status.dataset.beat = beat;
     // * Each digit stamps in with the shared axis punch (keyed per digit).
     stampBannerOnce(`count-${n}`);
   } else if (roundPhase === "podium") {
@@ -1361,7 +1428,14 @@ function updateReadyButton(roundPhase, netSlots, youConnId, menuVisible) {
   const isSolo = _options.detectGameMode?.() === "solo";
   const isFriends = _options.detectGameMode?.() === "friends";
   const localSlot = netSlots?.find((s) => s && s.connId === youConnId);
-  const isLocalReady = localSlot ? Boolean(localSlot.isReady) : false;
+  const serverLocalReady = localSlot ? Boolean(localSlot.isReady) : false;
+  if (roundPhase !== "lobby" || menuVisible || isSolo) {
+    _optimisticReady = null;
+  }
+  const resolved = resolveOptimisticReadyState(serverLocalReady, _optimisticReady, performance.now());
+  if (resolved.clear) _optimisticReady = null;
+  const isLocalReady = resolved.isReady;
+  const isPending = resolved.pending;
   // * Friends lobby: full-screen CHECKOUT LINE owns READY — corner button stays down.
   if (roundPhase === "lobby" && !menuVisible && !isSolo && !isFriends) {
     // * Roster ready count so multiplayer lobby isn't a dark button with no context.
@@ -1371,7 +1445,8 @@ function updateReadyButton(roundPhase, netSlots, youConnId, menuVisible) {
       for (const s of netSlots) {
         if (!s || s.kind !== "human") continue;
         humanTotal += 1;
-        if (s.isReady) humanReady += 1;
+        const slotReady = s.connId === youConnId ? isLocalReady : Boolean(s.isReady);
+        if (slotReady) humanReady += 1;
       }
     }
     const countSuffix = humanTotal > 1 ? ` (${humanReady}/${humanTotal})` : "";
@@ -1383,6 +1458,7 @@ function updateReadyButton(roundPhase, netSlots, youConnId, menuVisible) {
       elements.readyBtn.textContent = nextText;
     }
     elements.readyBtn.classList.toggle("is-ready", isLocalReady);
+    elements.readyBtn.classList.toggle("is-pending", isPending);
     if (_lastReadyState !== null && _lastReadyState !== isLocalReady) {
       animateReadyStateToggle(elements.readyBtn, isLocalReady);
     }
@@ -1391,8 +1467,8 @@ function updateReadyButton(roundPhase, netSlots, youConnId, menuVisible) {
     if (elements.readyBtn.style.display !== "none") {
       elements.readyBtn.style.display = "none";
     }
-    elements.readyBtn.classList.remove("is-ready");
-    _lastReadyState = null;
+    elements.readyBtn.classList.remove("is-ready", "is-pending");
+    if (!isFriends) _lastReadyState = null;
   }
 }
 
@@ -1463,6 +1539,15 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
 
   const rows = orderLobbyRosterRows(buildRosterRows(netSlots, null, true), getJoinOrder());
   const hostId = getHostId();
+  const connState = getConnectionState();
+  const localSeated = Boolean(youConnId) && rows.some((r) => r && r.connId === youConnId);
+  const localSlotObj = netSlots?.find((s) => s && s.connId === youConnId);
+  const resolvedLocal = resolveOptimisticReadyState(
+    localSlotObj ? Boolean(localSlotObj.isReady) : false,
+    _optimisticReady,
+    performance.now(),
+  );
+  if (resolvedLocal.clear) _optimisticReady = null;
   let humans = 0;
   let readyHumans = 0;
 
@@ -1474,14 +1559,16 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
     const slot = netSlots?.[seat] ?? null;
     const isEmpty = row.kind !== "human" && row.kind !== "npc";
     const isLocal = Boolean(row.connId && youConnId && row.connId === youConnId);
+    const effectiveRowReady = isLocal ? resolvedLocal.isReady : Boolean(row.isReady);
     if (row.kind === "human") {
       humans += 1;
-      if (row.isReady) readyHumans += 1;
+      if (effectiveRowReady) readyHumans += 1;
     }
 
     cell.root.classList.toggle("is-empty", isEmpty);
     cell.root.classList.toggle("is-you", isLocal);
-    cell.root.classList.toggle("is-ready", row.kind === "human" && row.isReady);
+    cell.root.classList.toggle("is-ready", row.kind === "human" && effectiveRowReady);
+    cell.root.classList.toggle("is-pending", isLocal && resolvedLocal.pending);
     // * An empty lane is a dashed outline with one centred line (mock 7e) — no
     // * name, no emblem, nothing that reads as a player who is already here.
     cell.name.textContent = isEmpty ? "" : row.slotName;
@@ -1518,13 +1605,17 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
     const isHostSlot = Boolean(hostId && row.connId && row.connId === hostId);
     cell.host.style.display = isHostSlot ? "inline-flex" : "none";
     cell.you.style.display = isLocal ? "inline-flex" : "none";
-    cell.status.textContent = isEmpty
-      ? "WAITING FOR SHOPPER…"
-      : row.kind === "npc"
-        ? "BOT"
-        : row.isReady
-          ? "READY"
-          : "IN LINE";
+    const laneStatus = resolveLobbyLaneStatus({
+      isEmpty,
+      kind: row.kind,
+      isReady: effectiveRowReady,
+      isPending: isLocal && resolvedLocal.pending,
+      isLocal,
+      connectionState: connState,
+      localSeated,
+    });
+    if (cell.status.textContent !== laneStatus.text) cell.status.textContent = laneStatus.text;
+    cell.status.dataset.stage = laneStatus.stage;
   }
 
   if (elements.lobbyCount) elements.lobbyCount.textContent = `${humans}/4`;
@@ -1544,18 +1635,18 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
     elements.lobbyCopy.style.display = canCopy ? "" : "none";
   }
   if (elements.lobbyLink) {
-    // * Region · ping (the mock's meta) is not instrumented; this is the link
-    // * state the netcode actually tracks.
-    const reconnecting = getConnectionState() === "reconnecting";
-    const next = reconnecting ? "RECONNECTING…" : "LINK OK";
+    // * LOBBY-OPT-1: distinguish initial peer handshake from established link.
+    const reconnecting = connState === "reconnecting";
+    const linking = !reconnecting && !localSeated;
+    const next = reconnecting ? "RECONNECTING…" : linking ? "LINKING PEER…" : "LINK OK";
     if (elements.lobbyLink.textContent !== next) elements.lobbyLink.textContent = next;
     elements.lobbyLink.classList.toggle("is-warn", reconnecting);
+    elements.lobbyLink.classList.toggle("is-linking", linking);
   }
   // * FRIENDS-JOIN-1: no room registry exists, so a mistyped code is indistinguishable
   // * from being first to arrive — the only honest signal is "you typed a code AND
   // * nobody ever turned up". Timed from SEATED rather than from the submit press: a
   // * wall-clock timer started at submit races connect + hello and fires during load.
-  const localSeated = Boolean(youConnId) && rows.some((r) => r && r.connId === youConnId);
   if (humans > 1 || !localSeated) {
     _lobbyAloneSinceMs = null;
   } else if (_lobbyAloneSinceMs === null) {
@@ -1578,14 +1669,18 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
     elements.lobbyStatus.classList.toggle("is-go", allReady && !stranded);
     elements.lobbyStatus.classList.toggle("is-warn", stranded);
   }
-  // * Mirror the corner button's already-computed label/state — no second
-  // * derivation of who is ready.
-  if (elements.lobbyReadyBtn && elements.readyBtn) {
-    const label = elements.readyBtn.textContent || "READY UP!";
+  if (elements.lobbyReadyBtn) {
+    const countSuffix = humans > 1 ? ` (${readyHumans}/${humans})` : "";
+    const label = (resolvedLocal.isReady ? "READY!" : "READY UP!") + countSuffix;
     if (elements.lobbyReadyLabel && elements.lobbyReadyLabel.textContent !== label) {
       elements.lobbyReadyLabel.textContent = label;
     }
-    elements.lobbyReadyBtn.classList.toggle("is-ready", elements.readyBtn.classList.contains("is-ready"));
+    elements.lobbyReadyBtn.classList.toggle("is-ready", resolvedLocal.isReady);
+    elements.lobbyReadyBtn.classList.toggle("is-pending", resolvedLocal.pending);
+    if (_lastReadyState !== null && _lastReadyState !== resolvedLocal.isReady) {
+      animateReadyStateToggle(lobbyPressTarget(elements.lobbyReadyBtn), resolvedLocal.isReady);
+    }
+    _lastReadyState = resolvedLocal.isReady;
   }
 }
 
@@ -1617,6 +1712,7 @@ export function init(options) {
   _goUntilMs = 0;
   _goSoundPlayed = false;
   _lastReadyState = null;
+  _optimisticReady = null;
   _leaderSlotIndex = -1;
   _lastUrgentTickSecond = null;
   _lastTimeBeatSecond = null;
@@ -1839,6 +1935,36 @@ export function init(options) {
     const pSock = _options.getPartySocket ? _options.getPartySocket() : null;
     const msgType = _options.getReadyToggleMsgType ? _options.getReadyToggleMsgType() : "ready_toggle";
     if (pSock) {
+      // * LOBBY-OPT-1: Optimistic UI flip (<16ms) before server RTT returns;
+      // * reconciled on next authoritative slot snapshot or reverted after 1500ms.
+      const currentReady = _optimisticReady
+        ? _optimisticReady.targetReady
+        : Boolean(
+          elements.readyBtn?.classList.contains("is-ready")
+          || elements.lobbyReadyBtn?.classList.contains("is-ready"),
+        );
+      const nextReady = !currentReady;
+      _optimisticReady = {
+        targetReady: nextReady,
+        untilMs: performance.now() + OPTIMISTIC_READY_TIMEOUT_MS,
+      };
+      if (elements.readyBtn) {
+        elements.readyBtn.classList.toggle("is-ready", nextReady);
+        elements.readyBtn.classList.add("is-pending");
+        if (elements.readyBtn.style.display === "block") {
+          elements.readyBtn.textContent = nextReady ? "READY!" : "READY UP!";
+          animateReadyStateToggle(elements.readyBtn, nextReady);
+        }
+      }
+      if (elements.lobbyReadyBtn && elements.lobbyScreen && !elements.lobbyScreen.hidden) {
+        elements.lobbyReadyBtn.classList.toggle("is-ready", nextReady);
+        elements.lobbyReadyBtn.classList.add("is-pending");
+        if (elements.lobbyReadyLabel) {
+          elements.lobbyReadyLabel.textContent = nextReady ? "READY!" : "READY UP!";
+        }
+        animateReadyStateToggle(lobbyPressTarget(elements.lobbyReadyBtn), nextReady);
+      }
+      _lastReadyState = nextReady;
       pSock.send(JSON.stringify({ type: msgType }));
     }
   });
@@ -1911,6 +2037,7 @@ export function init(options) {
       if (elements.lobbyCopy) {
         elements.lobbyCopy.textContent = label;
         elements.lobbyCopy.classList.toggle("is-failed", failed);
+        elements.lobbyCopy.classList.toggle("is-copied", !failed);
       }
       if (elements.lobbyLinkField) {
         elements.lobbyLinkField.value = href;
@@ -1923,7 +2050,7 @@ export function init(options) {
         _lobbyCopyTimeoutId = null;
         if (elements.lobbyCopy) {
           elements.lobbyCopy.textContent = "COPY";
-          elements.lobbyCopy.classList.remove("is-failed");
+          elements.lobbyCopy.classList.remove("is-failed", "is-copied");
         }
       }, failed ? 4000 : 1500);
     };
@@ -1934,9 +2061,10 @@ export function init(options) {
       settle("COPY FAILED", true);
       return;
     }
+    // * LOBBY-OPT-1: Optimistic COPIED! pop on click; reverts to COPY FAILED if rejected.
+    settle("COPIED!", false);
     write
       .then(() => {
-        settle("COPIED!", false);
         // * Glitch festival — invite copy is the share / wishlist-style engagement action.
         trackGlitchEvent("engagement", "invite_copy", { location: "lobby" });
       })
@@ -2165,6 +2293,13 @@ export function init(options) {
   elements.hitmarker.setAttribute("aria-hidden", "true");
   elements.hitmarker.innerHTML = svgIcon("burst", { size: "100%" });
   elements.root.appendChild(elements.hitmarker);
+
+  // * FEEL-IMPACT-1: 1-frame Duotone KO / ram rim impact-frame overlay (presentation-only).
+  elements.impactFrame = document.createElement("div");
+  elements.impactFrame.id = "hud-impact-frame";
+  elements.impactFrame.className = "hud-impact-frame";
+  elements.impactFrame.setAttribute("aria-hidden", "true");
+  elements.root.appendChild(elements.impactFrame);
 
   // * Edge-danger telegraph — DOM vignette when skidding near a kill edge (no post-FX).
   elements.edgeDanger = document.createElement("div");
@@ -2514,11 +2649,90 @@ export function showKillConfirm() {
   el.classList.add("hit");
 }
 
+/** @type {number | null} FEEL-IMPACT-1: active impact-frame cleanup timer. */
+let _impactFrameTimerId = null;
+
+/**
+ * FEEL-IMPACT-1: Pure gate deciding whether a 1-frame impact flash should fire.
+ *
+ * @param {{
+ *   kind: "ko" | "ram",
+ *   intensity?: number,
+ *   comboTier?: number,
+ *   isLeaderDown?: boolean,
+ *   isSuddenDeath?: boolean,
+ *   reducedMotion?: boolean,
+ *   impactFlashesEnabled?: boolean,
+ * }} opts
+ * @returns {boolean}
+ */
+export function shouldTriggerImpactFrame(opts) {
+  if (!opts || opts.reducedMotion || opts.impactFlashesEnabled === false) return false;
+  if (opts.kind === "ko") {
+    return Boolean((opts.comboTier ?? 0) >= 2 || opts.isLeaderDown || opts.isSuddenDeath);
+  }
+  if (opts.kind === "ram") {
+    return Number(opts.intensity ?? 0) >= 0.72;
+  }
+  return false;
+}
+
+function clearImpactFrame() {
+  if (_impactFrameTimerId != null) {
+    clearTimeout(_impactFrameTimerId);
+    _impactFrameTimerId = null;
+  }
+  if (elements.impactFrame) {
+    elements.impactFrame.classList.remove("is-active");
+    delete elements.impactFrame.dataset.kind;
+  }
+}
+
+/**
+ * FEEL-IMPACT-1: Fires a presentation-only 1-frame Duotone KO impact flash (16ms)
+ * or 20ms max-charge ram rim flash. Never touches simulation dt or physics.
+ *
+ * @param {"ko" | "ram"} kind
+ * @param {{ intensity?: number, comboTier?: number, isLeaderDown?: boolean, isSuddenDeath?: boolean }} [opts]
+ */
+export function triggerImpactFrame(kind, opts = {}) {
+  const el = elements.impactFrame;
+  if (!el) return;
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+  const impactFlashesEnabled = settingsStore.getState().impactFlashesEnabled !== false;
+  if (!shouldTriggerImpactFrame({ kind, ...opts, reducedMotion, impactFlashesEnabled })) return;
+
+  clearImpactFrame();
+  el.dataset.kind = kind;
+  el.classList.add("is-active");
+  const durationMs = kind === "ko" ? 18 : 20;
+  _impactFrameTimerId = window.setTimeout(() => {
+    _impactFrameTimerId = null;
+    clearImpactFrame();
+  }, durationMs);
+}
+
+/**
+ * FEEL-IMPACT-1: Brief horizontal glitch shear on the local player's score chip
+ * (doomed fall / spill taken). Disabled under prefers-reduced-motion.
+ */
+export function pulseLocalChipGlitch() {
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+  if (reduced) return;
+  const localBox = elements.scoreBoxes?.find((e) => e.box?.classList.contains("isLocal"))?.box;
+  if (!localBox) return;
+  localBox.classList.remove("is-glitch");
+  void localBox.offsetWidth;
+  localBox.classList.add("is-glitch");
+  window.setTimeout(() => localBox.classList.remove("is-glitch"), 200);
+}
+
 /**
  * Shows local-victim KO feedback without WebGL post-processing: a red edge pulse
  * that fires with the cart shatter on every graphics quality setting.
  */
 export function showDoomedFeedback() {
+  pulseLocalChipGlitch();
   pulseHitDirection({
     intensity: 0.7,
     top: 1,
@@ -2535,6 +2749,45 @@ export function showDoomedFeedback() {
  * it ("2.0× SAVAGE · CRIT · LEADER DOWN"). The invisible half of the scoring system
  * (koEvent.reward) finally reaches the player at the moment it happens.
  *
+/**
+ * HUD-FEED-FLIP-1: Pure FLIP delta calculation for kill-feed stack reflow.
+ *
+ * @param {Array<{ id: string, top: number }>} before
+ * @param {Array<{ id: string, top: number }>} after
+ * @returns {Array<{ id: string, deltaY: number }>}
+ */
+export function computeFlipDeltas(before, after) {
+  if (!Array.isArray(before) || !Array.isArray(after)) return [];
+  const beforeMap = new Map();
+  for (const item of before) {
+    if (item && Number.isFinite(item.top)) beforeMap.set(item.id, item.top);
+  }
+  const out = [];
+  for (const item of after) {
+    if (!item || !Number.isFinite(item.top)) continue;
+    const prevTop = beforeMap.get(item.id);
+    if (prevTop == null) continue;
+    const deltaY = prevTop - item.top;
+    if (Math.abs(deltaY) >= 1) out.push({ id: item.id, deltaY });
+  }
+  return out;
+}
+
+/**
+ * HUD-FEED-FLIP-1: Classifies a kill-feed row for marquee/spill emphasis.
+ *
+ * @param {string} verb
+ * @param {number} [comboTier=0]
+ * @returns {"carnage" | "savage" | "spill" | null}
+ */
+export function classifyKillFeedEmphasis(verb, comboTier = 0) {
+  if (comboTier >= 3) return "carnage";
+  if (comboTier === 2) return "savage";
+  if (verb === "SPILLED") return "spill";
+  return null;
+}
+
+/**
  * @param {{ base: number, critical: number, leader: number, highGround?: number, multiplier: number, total: number }} reward
  * @param {string} [cause] KO cause ("center_hole"/"corner_void" add zone labels).
  */
@@ -2543,6 +2796,8 @@ export function showScoreFloat(reward, cause) {
 
   const el = document.createElement("div");
   el.className = "hud-score-float";
+  const isMarquee = Boolean(reward.leader > 0 || reward.multiplier >= 2 || cause === "spill_bonus");
+  if (isMarquee) el.dataset.marquee = "1";
 
   const amount = document.createElement("div");
   amount.className = "hud-score-float-amt";
@@ -2570,18 +2825,22 @@ export function showScoreFloat(reward, cause) {
     setTimeout(() => el.remove(), 1200);
     return;
   }
-  // * SLAM in by ~130ms (big, from camera, shadow catching up), hold nearly
-  // * still for the read, then leave. Keyframes carry the base rotate(-4deg)
-  // * so the tilt survives the WAAPI transform override.
-  const anim = el.animate(
-    [
+  // * HUD-FEED-FLIP-1: Overshoot stamp for marquee/combo/spill floats; crisp slam for base KOs.
+  const frames = isMarquee
+    ? [
+      { transform: "translate(-50%, 6px) rotate(-4deg) scale(0.68)", opacity: 0 },
+      { transform: "translate(-50%, -20px) rotate(-4deg) scale(1.22)", opacity: 1, offset: 0.14 },
+      { transform: "translate(-50%, -18px) rotate(-4deg) scale(0.96)", opacity: 1, offset: 0.24 },
+      { transform: "translate(-50%, -22px) rotate(-4deg) scale(1)", opacity: 1, offset: 0.76 },
+      { transform: "translate(-50%, -50px) rotate(-4deg) scale(0.94)", opacity: 0 },
+    ]
+    : [
       { transform: "translate(-50%, 4px) rotate(-4deg) scale(1.3)", opacity: 0 },
       { transform: "translate(-50%, -18px) rotate(-4deg) scale(0.98)", opacity: 1, offset: 0.12 },
       { transform: "translate(-50%, -22px) rotate(-4deg) scale(1)", opacity: 1, offset: 0.75 },
       { transform: "translate(-50%, -48px) rotate(-4deg) scale(0.94)", opacity: 0 },
-    ],
-    { duration: 1100, easing: "ease-out" },
-  );
+    ];
+  const anim = el.animate(frames, { duration: 1120, easing: "ease-out" });
   anim.onfinish = () => el.remove();
 }
 
@@ -2976,6 +3235,8 @@ export function addKillFeedEntry(actorName, actorColor, verb, targetName, target
   if (!elements.feed) return;
   const row = document.createElement("div");
   row.className = "hud-feed-row";
+  const emphasis = classifyKillFeedEmphasis(verb, comboTier);
+  if (emphasis) row.dataset.emphasis = emphasis;
   // * Same luminance floor as the chips — dark custom cart colors must stay
   // * readable on the opaque ink plate (clamp is a no-op for non-hex strings).
   row.style.setProperty("--c", clampAccentLuminance(actorColor || "rgba(255,255,255,0.9)"));
@@ -3039,6 +3300,18 @@ export function addKillFeedEntry(actorName, actorColor, verb, targetName, target
   }
 
   const rowHost = elements.feedRows || elements.feed;
+  // * HUD-FEED-FLIP-1: measure existing rows before prepend so they glide down via FLIP.
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+  /** @type {Map<Element, number>} */
+  const beforeTops = new Map();
+  if (!reduced) {
+    for (const child of Array.from(rowHost.children)) {
+      if (child instanceof HTMLElement) {
+        beforeTops.set(child, child.getBoundingClientRect().top);
+      }
+    }
+  }
+
   rowHost.prepend(row);
   // * The receipt only exists while it has transactions — otherwise a bare
   // * "TRANSACTION LOG" header floats over the arena all round.
@@ -3053,7 +3326,24 @@ export function addKillFeedEntry(actorName, actorColor, verb, targetName, target
       cancelKillFeedExitTimer(last);
       cancelElementAnimations(last);
     }
+    beforeTops.delete(last);
     last.remove();
+  }
+
+  if (!reduced && beforeTops.size > 0) {
+    for (const [child, prevTop] of beforeTops.entries()) {
+      if (!(child instanceof HTMLElement) || !child.isConnected) continue;
+      if (typeof child.animate !== "function") continue;
+      const deltaY = prevTop - child.getBoundingClientRect().top;
+      if (Math.abs(deltaY) < 1) continue;
+      child.animate(
+        [
+          { transform: `translateY(${deltaY.toFixed(1)}px)` },
+          { transform: "translateY(0px)" },
+        ],
+        { duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+      );
+    }
   }
 
   scheduleKillFeedExit(row);
@@ -3072,6 +3362,8 @@ export function addKillFeedEntry(actorName, actorColor, verb, targetName, target
  * directive chip stuck on multi-quickplay → menu.
  */
 export function hideGameplayElements() {
+  clearImpactFrame();
+  _optimisticReady = null;
   setHudDisplay(elements.timer, "none", "timer");
   setHudDisplay(elements.scores, "none", "scores");
   if (elements.readyBtn) {
@@ -3086,6 +3378,7 @@ export function hideGameplayElements() {
   if (elements.status) {
     elements.status.textContent = "";
     elements.status.classList.remove("hud-status--mp", "is-celebration");
+    delete elements.status.dataset.beat;
     elements.status.style.animation = "";
   }
   if (elements.root) {

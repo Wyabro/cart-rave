@@ -8,6 +8,63 @@ import {
 
 const JOY_DEADZONE = 0.12;
 const HUD_CLEARANCE_GAP = 12;
+const RUBBER_BAND_START_FORCE = 0.85;
+const RUBBER_BAND_RANGE_FORCE = 0.8;
+const RUBBER_BAND_MAX_PX = 6;
+const RELEASE_POP_MS = 220;
+
+/** @type {number | null} */
+let releasePopTimerId = null;
+
+/**
+ * Pure visual-only rubber-band offset for the virtual joystick outer ring.
+ * Never alters steering axis output — purely elastic feedback at max deflection.
+ *
+ * @param {{ x?: number, y?: number } | null | undefined} vector nipplejs vector (y positive = up)
+ * @param {number} force nipplejs force (1.0 at rim, >1 past rim)
+ * @returns {{ x: number, y: number }} screen-space pixel offset (y positive = down)
+ */
+export function computeRubberBandOffset(vector, force) {
+  if (!vector || !Number.isFinite(force) || force <= RUBBER_BAND_START_FORCE) {
+    return { x: 0, y: 0 };
+  }
+  const vx = Number.isFinite(vector.x) ? vector.x : 0;
+  const vy = Number.isFinite(vector.y) ? vector.y : 0;
+  const mag = Math.hypot(vx, vy);
+  if (mag < 1e-4) return { x: 0, y: 0 };
+  const excess = Math.min(1, Math.max(0, (force - RUBBER_BAND_START_FORCE) / RUBBER_BAND_RANGE_FORCE));
+  const pullPx = excess * RUBBER_BAND_MAX_PX;
+  return {
+    x: (vx / mag) * pullPx,
+    y: (-vy / mag) * pullPx,
+  };
+}
+
+function setRubberBandOffset(x, y) {
+  if (!joyZoneEl) return;
+  joyZoneEl.style.setProperty("--gtc-rb-x", `${x.toFixed(2)}px`);
+  joyZoneEl.style.setProperty("--gtc-rb-y", `${y.toFixed(2)}px`);
+}
+
+function clearReleasePop() {
+  if (releasePopTimerId != null) {
+    window.clearTimeout(releasePopTimerId);
+    releasePopTimerId = null;
+  }
+  boostBtnEl?.classList.remove("is-release-pop");
+}
+
+function triggerBoostReleasePop() {
+  if (!boostBtnEl) return;
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+  if (reduced) return;
+  clearReleasePop();
+  boostBtnEl.classList.add("is-release-pop");
+  releasePopTimerId = window.setTimeout(() => {
+    releasePopTimerId = null;
+    boostBtnEl?.classList.remove("is-release-pop");
+  }, RELEASE_POP_MS);
+}
 
 /** @type {HTMLElement | null} */
 let rootEl = null;
@@ -217,16 +274,17 @@ function initNippleJoystick() {
     size,
     threshold: JOY_DEADZONE,
     color: {
-      front: "radial-gradient(circle at 35% 30%, rgba(255,255,255,0.22), rgba(255,255,255,0.06) 55%, rgba(0,0,0,0.2))",
-      back: "rgba(0, 0, 0, 0.26)",
+      front: "#14101e",
+      back: "rgba(20, 16, 30, 0.78)",
     },
     fadeTime: 150,
-    restOpacity: 0.55,
+    restOpacity: 0.78,
   });
 
   nippleCollection.on("start", () => {
     joyActive = true;
     joyZoneEl?.classList.add("is-active");
+    setRubberBandOffset(0, 0);
   });
 
   nippleCollection.on("move", (evt) => {
@@ -235,6 +293,8 @@ function initNippleJoystick() {
     // * Cart steering: forward=positive=forward (up), turn=positive=left
     touchForward = v.y;
     touchTurn = -v.x;
+    const rb = computeRubberBandOffset(v, evt.data.force ?? 0);
+    setRubberBandOffset(rb.x, rb.y);
   });
 
   nippleCollection.on("end", () => {
@@ -242,6 +302,7 @@ function initNippleJoystick() {
     touchForward = 0;
     touchTurn = 0;
     joyZoneEl?.classList.remove("is-active");
+    setRubberBandOffset(0, 0);
     // * Apply any stick-size change that was deferred while the stick was held.
     scheduleLayoutSync();
   });
@@ -273,6 +334,8 @@ export function resetTouchControls() {
   joyActive = false;
   touchForward = 0;
   touchTurn = 0;
+  setRubberBandOffset(0, 0);
+  clearReleasePop();
   resetBoost();
   if (hopBtnEl) {
     hopBtnEl.classList.remove("is-pressed");
@@ -351,9 +414,11 @@ function onBoostPointerEnd(e) {
     // Pointer may already be released.
   }
   const btn = e.currentTarget;
+  const wasCharged = btn.dataset.boostState === "charging" || btn.dataset.boostState === "charged";
   btn.classList.remove("is-held");
   animateTouchControlRelease(btn);
   resetBoost();
+  if (wasCharged) triggerBoostReleasePop();
 }
 
 function onHopPointerDown(e) {
@@ -423,47 +488,50 @@ function injectTouchStyles() {
       touch-action: none;
     }
 
-    /* ── nipplejs neon theme overrides ── */
+    /* ── nipplejs Fight Night slab overrides (TOUCH-SLAB-1: zero backdrop-filter) ── */
 
-    /* Outer circle (back) — matches old .gtc-joy */
+    /* Outer circle (back) — opaque ink slab with hard extrude + rubber-band spring */
     #game-touch-controls .gtc-nipple-zone .joystick .back {
-      background: rgba(0, 0, 0, 0.26) !important;
-      border: 2px solid rgba(34, 230, 255, 0.22);
+      background: rgba(20, 16, 30, 0.78) !important;
+      border: 2px solid rgba(34, 230, 255, 0.45);
       box-shadow:
-        0 0 0 1px rgba(255, 43, 214, 0.08),
-        0 4px 24px rgba(0, 0, 0, 0.35);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
+        3px 3px 0 var(--color-ink-deep, #08050f),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      transform: translate3d(var(--gtc-rb-x, 0px), var(--gtc-rb-y, 0px), 0);
+      transition: transform 240ms cubic-bezier(0.22, 1.4, 0.36, 1), border-color 120ms ease;
+      will-change: transform;
     }
 
-    /* Outer circle active — cyan glow */
+    /* Outer circle active — crisp cyan edge, fast thumb tracking */
     #game-touch-controls .gtc-nipple-zone.is-active .joystick .back {
-      background: rgba(0, 0, 0, 0.34) !important;
-      border-color: rgba(34, 230, 255, 0.48);
+      background: rgba(20, 16, 30, 0.88) !important;
+      border-color: var(--color-cyan, #22e6ff);
       box-shadow:
-        0 0 0 2px rgba(34, 230, 255, 0.18),
-        0 0 28px rgba(34, 230, 255, 0.22),
-        0 4px 24px rgba(0, 0, 0, 0.4);
+        3px 3px 0 var(--color-ink-deep, #08050f),
+        inset 0 0 0 1px rgba(34, 230, 255, 0.28);
+      transition: transform 40ms linear, border-color 80ms ease;
     }
 
-    /* Inner thumb (front) — matches old .gtc-joy-knob */
+    /* Inner thumb (front) — crisp ink puck with magenta accent rim */
     #game-touch-controls .gtc-nipple-zone .joystick .front {
-      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.06) 55%, rgba(0, 0, 0, 0.2)) !important;
-      border: 2px solid rgba(255, 43, 214, 0.35);
+      background: var(--color-ink, #14101e) !important;
+      border: 2px solid var(--color-magenta, #ff2bd6);
       box-shadow:
-        0 2px 10px rgba(0, 0, 0, 0.45),
-        0 0 16px rgba(255, 43, 214, 0.16);
+        2px 2px 0 var(--color-ink-deep, #08050f),
+        inset 0 2px 0 rgba(255, 255, 255, 0.14);
     }
 
-    /* Inner thumb active — white border + cyan glow */
+    /* Inner thumb active — sticker-white border pop */
     #game-touch-controls .gtc-nipple-zone.is-active .joystick .front {
-      border-color: rgba(255, 255, 255, 0.55);
+      border-color: var(--color-sticker-white, #f2ede4);
       box-shadow:
-        0 2px 12px rgba(0, 0, 0, 0.5),
-        0 0 22px rgba(34, 230, 255, 0.28);
+        2px 2px 0 var(--color-ink-deep, #08050f),
+        inset 0 0 0 2px rgba(34, 230, 255, 0.35);
     }
 
-    /* Boost / Hop action buttons */
+    /* Boost / Hop action buttons — Fight Night slabs (no blur) */
     #game-touch-controls .gtc-btns {
       position: absolute;
       right: calc(var(--gtc-edge) + var(--gtc-safe-right));
@@ -476,87 +544,109 @@ function injectTouchStyles() {
     #game-touch-controls .gtc-btn {
       width: var(--gtc-btn-w);
       height: var(--gtc-btn-h);
-      border-radius: 999px;
-      border: 2px solid rgba(255, 255, 255, 0.16);
-      background: rgba(0, 0, 0, 0.28);
-      color: rgba(255, 255, 255, 0.92);
-      font-family: "Space Mono", ui-monospace, monospace;
-      font-size: clamp(10px, 2.6vw, 12px);
-      font-weight: 700;
-      letter-spacing: 0.14em;
+      border-radius: var(--radius-sm, 8px);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      background: var(--color-ink, #14101e);
+      color: var(--color-sticker-white, #f2ede4);
+      font-family: var(--ui, "Russo One", sans-serif);
+      font-size: clamp(11px, 2.8vw, 13px);
+      font-weight: 400;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
+      box-shadow: var(--slab-shadow, 3px 3px 0 #08050f, inset 0 1px 0 rgba(255, 255, 255, 0.07));
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
       touch-action: none;
       transition:
-        background 80ms ease,
+        transform 110ms var(--ease-slap, cubic-bezier(0.1, 0.9, 0.2, 1)),
+        background-color 80ms ease,
         border-color 80ms ease,
-        box-shadow 80ms ease;
+        box-shadow 110ms var(--ease-slap, cubic-bezier(0.1, 0.9, 0.2, 1));
     }
 
     #game-touch-controls .gtc-btn--boost {
       position: relative;
+      isolation: isolate;
       overflow: hidden;
-      border-color: rgba(34, 230, 255, 0.34);
-      box-shadow:
-        0 4px 18px rgba(0, 0, 0, 0.35),
-        0 0 14px rgba(34, 230, 255, 0.14);
+      border-color: var(--color-cyan, #22e6ff);
+      color: var(--color-cyan, #22e6ff);
     }
 
     /* Boost charge fill — the desktop meter's state grammar rendered where the
-       thumb already rests: cyan=ready, amber=charging, white pulse=charged,
-       faded magenta=cooldown. Driven by updateBoostRing(). */
+       thumb already rests: cyan=ready, yellow=charging, white/yellow=charged,
+       magenta=cooldown. Driven by updateBoostRing(). */
     #game-touch-controls .gtc-btn--boost::before {
       content: "";
       position: absolute;
       inset: 0;
+      z-index: -1;
       width: calc(var(--gtc-boost-pct, 100) * 1%);
-      background: var(--gtc-boost-color, rgba(34, 230, 255, 0.26));
+      background: var(--gtc-boost-color, rgba(34, 230, 255, 0.22));
       transition: width 60ms linear;
       pointer-events: none;
     }
     #game-touch-controls .gtc-btn--boost[data-boost-state="charging"] {
-      --gtc-boost-color: rgba(255, 229, 61, 0.30);
+      --gtc-boost-color: rgba(255, 229, 61, 0.34);
+      border-color: var(--color-yellow, #ffe53d);
+      color: var(--color-sticker-white, #f2ede4);
+      transform: translate(2px, 2px) scale(0.95);
+      box-shadow: var(--slab-shadow-pressed, 1px 1px 0 #08050f, inset 0 1px 0 rgba(255, 255, 255, 0.07));
     }
     #game-touch-controls .gtc-btn--boost[data-boost-state="charged"] {
-      --gtc-boost-color: rgba(255, 255, 255, 0.38);
-      animation: gtcBoostCharged 380ms ease-in-out infinite alternate;
+      --gtc-boost-color: rgba(255, 229, 61, 0.52);
+      border-color: var(--color-sticker-white, #f2ede4);
+      color: var(--color-sticker-white, #f2ede4);
+      transform: translate(2px, 2px) scale(0.96);
+      animation: gtcBoostCharged 360ms ease-in-out infinite alternate;
     }
     #game-touch-controls .gtc-btn--boost[data-boost-state="cooldown"] {
-      --gtc-boost-color: rgba(255, 43, 214, 0.18);
+      --gtc-boost-color: rgba(255, 43, 214, 0.22);
+      border-color: rgba(255, 43, 214, 0.45);
+      color: rgba(242, 237, 228, 0.65);
+    }
+    #game-touch-controls .gtc-btn--boost.is-release-pop {
+      animation: gtcBoostReleasePop 200ms cubic-bezier(0.22, 1.45, 0.36, 1) both;
     }
     @keyframes gtcBoostCharged {
       from { filter: brightness(1); }
-      to   { filter: brightness(1.55); }
+      to   { filter: brightness(1.38); }
+    }
+    @keyframes gtcBoostReleasePop {
+      0%   { transform: scale(0.95); }
+      55%  { transform: scale(1.12); }
+      100% { transform: scale(1); }
     }
     @media (prefers-reduced-motion: reduce) {
-      #game-touch-controls .gtc-btn--boost[data-boost-state="charged"] {
+      #game-touch-controls .gtc-btn--boost[data-boost-state="charged"],
+      #game-touch-controls .gtc-btn--boost.is-release-pop {
         animation: none;
+      }
+      #game-touch-controls .gtc-btn--boost[data-boost-state="charging"],
+      #game-touch-controls .gtc-btn--boost[data-boost-state="charged"] {
+        transform: translate(2px, 2px);
+      }
+      #game-touch-controls .gtc-nipple-zone .joystick .back {
+        transform: none !important;
+        transition: none;
       }
     }
 
     #game-touch-controls .gtc-btn--hop {
-      border-color: rgba(255, 43, 214, 0.34);
-      box-shadow:
-        0 4px 18px rgba(0, 0, 0, 0.35),
-        0 0 14px rgba(255, 43, 214, 0.14);
+      border-color: var(--color-magenta, #ff2bd6);
+      color: var(--color-sticker-white, #f2ede4);
     }
 
     #game-touch-controls .gtc-btn.is-held {
-      background: rgba(34, 230, 255, 0.16);
-      border-color: rgba(34, 230, 255, 0.72);
-      box-shadow:
-        0 2px 10px rgba(0, 0, 0, 0.4),
-        0 0 24px rgba(34, 230, 255, 0.35);
+      transform: translate(2px, 2px);
+      border-color: var(--color-cyan, #22e6ff);
+      box-shadow: var(--slab-shadow-pressed, 1px 1px 0 #08050f, inset 0 1px 0 rgba(255, 255, 255, 0.07));
     }
 
     #game-touch-controls .gtc-btn--hop.is-pressed {
-      background: rgba(255, 43, 214, 0.18);
-      border-color: rgba(255, 43, 214, 0.72);
-      box-shadow:
-        0 2px 10px rgba(0, 0, 0, 0.4),
-        0 0 24px rgba(255, 43, 214, 0.35);
+      transform: translate(2px, 2px);
+      background: color-mix(in oklch, var(--color-ink, #14101e), var(--color-magenta, #ff2bd6) 24%);
+      border-color: var(--color-sticker-white, #f2ede4);
+      box-shadow: var(--slab-shadow-pressed, 1px 1px 0 #08050f, inset 0 1px 0 rgba(255, 255, 255, 0.07));
     }
 
     @media (max-width: 380px) {

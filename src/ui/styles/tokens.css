@@ -46,10 +46,10 @@ html {
   --color-bg-black: #000;
 
   /* UI text greys (Fight Night redesign) — secondary body, muted labels, faint
-     meta. Map the mock's #d8d4e0 / #8a8494 / #6f6a7c here so screens use tokens. */
+     meta. Tuned for >= 4.5:1 WCAG AA contrast on dark ink panels. */
   --color-text-secondary: #d8d4e0;
-  --color-muted: #8a8494;
-  --color-faint: #6f6a7c;
+  --color-muted: #a19bac;
+  --color-faint: #8e889b;
 
   /* Hue-derived live accent — follows --hue (registered @property), so it
      re-skins with the active arena and can be smoothly animated. */
@@ -122,7 +122,12 @@ html {
   --transform-active-btn: translateY(0) scale(0.99);
   --transition-btn: transform 120ms ease, box-shadow 180ms ease, background 180ms ease;
   --transition-btn-shimmer: 550ms ease;
-  --transition-interactive: all 150ms ease;
+  --transition-interactive:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1);
   --transition-scale-hover: transform 150ms, background 150ms, border-color 150ms;
 
   /* Spacing — rem constants from former clamp max (UI-SCALE-1). Root scale

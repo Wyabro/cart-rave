@@ -26,6 +26,8 @@ import { applyCartPattern } from "./cartPatterns.js";
 const PROPS_GROUP_NAME = "CartThemeProps";
 
 const CHROME_ENV_SCALE = 1.35;
+const _WHITE = new THREE.Color(0xffffff);
+const _leaderColor = new THREE.Color();
 /**
  * @typedef {Object} CartThemeMaterialCache
  * @property {boolean} [isRaveGltf] - true for GLTF cart material caches
@@ -218,7 +220,8 @@ function applyHandleStyle(root, theme) {
   hm.material = mat;
   // ! Route through disposeMaterialOnce so theme-applied textures on the
   // ! previous handle material (wood/grip/rust) are freed alongside it.
-  if (oldMat && !Array.isArray(oldMat) && oldMat !== mat) {
+  // ! Never dispose module-shared materials (cart.js SHARED_CHROME_MAT).
+  if (oldMat && !Array.isArray(oldMat) && oldMat !== mat && !oldMat.userData?.isSharedMaterial) {
     disposeMaterialOnce(oldMat, new Set(), new Set());
   }
 }
@@ -336,14 +339,13 @@ export function applyThemeColorToCache(cache, themeId, neonHex, intensityMul = 1
   }
 
   const theme = getCartTheme(themeId);
-  const emMul = (theme.frameMaterial.emissiveMul ?? 1) * intensityMul;
-  for (const mat of cache.frameMats) applyTintToMaterial(mat, neonHex, theme, emMul);
+  for (const mat of cache.frameMats) applyTintToMaterial(mat, neonHex, theme, intensityMul);
 }
 
 /**
  * Leader pulse that respects theme color roles.
  *
- * @param {CartThemeMaterialCache} cache
+ * @param {CartThemeMaterialCache | null | undefined} cache
  * @param {CartThemeId | string} themeId
  * @param {number} neonHex
  * @param {number} glowPulse 0–1
@@ -351,30 +353,26 @@ export function applyThemeColorToCache(cache, themeId, neonHex, intensityMul = 1
  */
 export function applyThemeLeaderGlow(cache, themeId, neonHex, glowPulse, glowIntensity) {
   void themeId;
-  const whiteMix = glowPulse ** 3;
-  const baseIntensity = cartEmissiveIntensityForHex(emissiveRefHexForNeonHex(neonHex));
-
-  const pulseMat = (mat, hex) => {
-    if (!mat?.emissive) return;
-    const r = ((hex >> 16) & 255) / 255;
-    const g = ((hex >> 8) & 255) / 255;
-    const b = (hex & 255) / 255;
-    mat.emissive.setRGB(
-      r + (1 - r) * whiteMix,
-      g + (1 - g) * whiteMix,
-      b + (1 - b) * whiteMix,
-    );
-    if (mat.color) mat.color.setHex(hex);
-    if (typeof mat.emissiveIntensity === "number") {
-      mat.emissiveIntensity = baseIntensity * (1 - whiteMix) + glowIntensity * whiteMix;
-    }
-  };
+  if (!cache) return;
 
   const c = /** @type {any} */ (cache);
   if (c.isRaveGltf) {
     applyRaveGltfLeaderGlow(cache, neonHex, glowPulse, glowIntensity);
     return;
   }
+
+  const whiteMix = glowPulse ** 3;
+  const baseIntensity = cartEmissiveIntensityForHex(emissiveRefHexForNeonHex(neonHex));
+
+  const pulseMat = (mat, hex) => {
+    if (!mat?.emissive) return;
+    _leaderColor.setHex(hex).lerp(_WHITE, whiteMix);
+    mat.emissive.copy(_leaderColor);
+    if (mat.color) mat.color.setHex(hex);
+    if (typeof mat.emissiveIntensity === "number") {
+      mat.emissiveIntensity = baseIntensity * (1 - whiteMix) + glowIntensity * whiteMix;
+    }
+  };
 
   for (const mat of cache.frameGlowMats) pulseMat(mat, neonHex);
 }
@@ -432,19 +430,25 @@ export function applyThemeChargeGlow(
     : 6;
 
   const intensityMul = 1 + s * (peakMul - 1);
+  applyThemeColorToCache(cache, themeId, neonHex, intensityMul);
 
   if (s >= readyThreshold && nowMs > 0) {
     const readyWave = (Math.sin(nowMs * 0.001 * Math.PI * 2 * pulseHz) + 1) / 2;
-    const whiteMix = whiteMin + (whiteMax - whiteMin) * readyWave;
-    // * Leader glow uses whiteMix = glowPulse ** 3 — invert so we control mix directly.
-    const glowPulse = Math.cbrt(Math.min(Math.max(whiteMix, 0), 1));
-    const baseIntensity = cartEmissiveIntensityForHex(emissiveRefHexForNeonHex(neonHex));
-    const glowIntensity = baseIntensity * intensityMul;
-    applyThemeLeaderGlow(cache, themeId, neonHex, glowPulse, glowIntensity);
-    return;
+    const whiteMix = Math.min(Math.max(whiteMin + (whiteMax - whiteMin) * readyWave, 0), 1);
+    const c = /** @type {any} */ (cache);
+    if (c.isRaveGltf) {
+      for (const mat of cache.frameBodyMats || []) {
+        if (mat?.color) mat.color.lerp(_WHITE, whiteMix);
+      }
+      for (const mat of cache.accentMats || []) {
+        if (mat?.emissive) mat.emissive.lerp(_WHITE, whiteMix);
+      }
+    } else {
+      for (const mat of cache.frameGlowMats || []) {
+        if (mat?.emissive) mat.emissive.lerp(_WHITE, whiteMix);
+      }
+    }
   }
-
-  applyThemeColorToCache(cache, themeId, neonHex, intensityMul);
 }
 
 /**
@@ -503,7 +507,7 @@ export function applyCartTheme(root, themeId, neonHex) {
  * @param {THREE.Object3D | null | undefined} mesh
  */
 export function disposeCartThemeResources(mesh) {
-  if (!mesh) return;
+  if (!mesh || mesh.userData?.isRaveGltf) return;
   const propsGroup = getNamedChild(mesh, PROPS_GROUP_NAME);
   if (propsGroup) {
     disposeThemeSubtree(propsGroup);
@@ -515,7 +519,7 @@ export function disposeCartThemeResources(mesh) {
   if (frameMesh) {
     frameMesh.traverse((child) => {
       const c = /** @type {any} */ (child);
-      if (!c.isMesh || !c.material) return;
+      if (!c.isMesh || !c.material || c.userData?.preserveGltfMaps) return;
       forEachMaterial(c.material, (mat) => {
         disposeMaterialTextures(mat, disposedTex);
       });

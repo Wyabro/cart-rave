@@ -240,6 +240,35 @@ export function killConfirmRateForComboTier(comboTier = 1) {
  * Owns juice mutable state + nameLabels + allCarts; syncs allCartsRef via deps.
  * @param {object} deps
  */
+/**
+ * INPUT-COYOTE-1: Pure gate deciding whether a local hop is permitted via direct
+ * ground contact or within the post-ledge Coyote Time grace window.
+ *
+ * Blocks double-hops / chain-hops (`hoppedSinceGrounded`) and rising mid-air presses (`vy > 0.5`).
+ *
+ * @param {{
+ *   isGrounded: boolean,
+ *   nowMs: number,
+ *   lastGroundedAtMs: number,
+ *   coyoteMs?: number,
+ *   vy?: number,
+ *   hoppedSinceGrounded?: boolean,
+ * }} opts
+ * @returns {boolean}
+ */
+export function canExecuteCoyoteHop(opts) {
+  if (!opts) return false;
+  if (opts.isGrounded) return true;
+  const coyoteMs = Number(opts.coyoteMs ?? 0);
+  if (!(coyoteMs > 0)) return false;
+  if (opts.hoppedSinceGrounded) return false;
+  if (!(opts.lastGroundedAtMs > 0)) return false;
+  const vy = Number(opts.vy ?? 0);
+  if (vy > 0.5) return false;
+  const elapsed = opts.nowMs - opts.lastGroundedAtMs;
+  return elapsed >= 0 && elapsed <= coyoteMs;
+}
+
 export function createCartOrchestration(deps) {
   const {
     scene,
@@ -295,6 +324,15 @@ export function createCartOrchestration(deps) {
   let _hopGroundRay = null;
   /** Client-local hop input buffer deadline (performance.now() ms; 0 = inactive). */
   let hopBufferUntilMs = 0;
+  /** Client-local Coyote Time state (INPUT-COYOTE-1): last grounded tick & post-hop lock. */
+  let lastGroundedAtMs = 0;
+  let hoppedSinceGrounded = false;
+
+  function resetLocalHopForgiveness() {
+    hopBufferUntilMs = 0;
+    lastGroundedAtMs = 0;
+    hoppedSinceGrounded = false;
+  }
 
   // --- Floating name labels above carts ---
   const nameLabels = [];
@@ -331,7 +369,7 @@ export function createCartOrchestration(deps) {
     if (!carts || typeof slotIndex !== "number") return;
     const cart = carts[slotIndex];
     if (!cart?.body || !cart.spawn) return;
-    if (cart === localCartForConnId()) hopBufferUntilMs = 0;
+    if (cart === localCartForConnId()) resetLocalHopForgiveness();
     cart.body.setTranslation({ x: cart.spawn.x, y: cart.spawn.y + 1.0, z: cart.spawn.z }, true);
     cart.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     cart.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -450,6 +488,9 @@ function triggerLocalRamShake(intensity, isBoosting = false) {
   }
   if (isBoosting && clampedI >= (fx.heavyHitStopMinIntensity ?? 0.55)) {
     armHitStop(fx.heavyHitStopMs ?? 30, fx.heavyHitStopBlendMs ?? 60);
+  }
+  if (isBoosting && clampedI >= 0.72) {
+    getHud()?.triggerImpactFrame?.("ram", { intensity: clampedI });
   }
 }
 // * Victim-side ram feedback — shake/post-FX from shakeMinIntensity; directional DOM
@@ -570,7 +611,7 @@ function squashCartsOnImpact(rammerCart, victimCart, intensity) {
 }
 // * Attacker-side KO payoff — confirm sting + hitmarker + harder FOV punch + white
 // * flash + aberration kick. Purely presentational — never touches physics dt.
-function playLocalKoConfirmFeedback(comboTier = 1) {
+function playLocalKoConfirmFeedback(comboTier = 1, opts = {}) {
   armHitStop(80, 120);
   armFovPunch(9, 180);
   killFlash.strength = 0.45;
@@ -582,6 +623,11 @@ function playLocalKoConfirmFeedback(comboTier = 1) {
     rate: killConfirmRateForComboTier(comboTier),
   });
   getHud()?.showKillConfirm?.();
+  getHud()?.triggerImpactFrame?.("ko", {
+    comboTier,
+    isLeaderDown: Boolean(opts.isLeaderDown),
+    isSuddenDeath: Boolean(opts.isSuddenDeath ?? GameState.getRoundState()?.isSuddenDeath),
+  });
 }
 
 // * PACE-KO-1: host-confirmed at the shared rim crossing; the tuned fall and explosion
@@ -604,10 +650,17 @@ function onLocalKoConfirm(victimSlotIndex) {
 // * P2P confirm was dropped, replay the full attacker feedback here as a loss-safe fallback.
 function onLocalKillConfirm(victimSlotIndex, comboTier, koEvent) {
   const earlyAtMs = earlyKoConfirmByVictim.get(victimSlotIndex);
+  const resolvedTier = comboTier ?? koEvent?.comboTier ?? 1;
+  const isLeaderDown = Boolean(koEvent?.reward?.leader > 0);
+  const isSuddenDeath = Boolean(GameState.getRoundState()?.isSuddenDeath);
   if (earlyAtMs != null && performance.now() - earlyAtMs <= 5000) {
     earlyKoConfirmByVictim.delete(victimSlotIndex);
+    // * Early confirm didn't know leader-down bonus yet; fire marquee impact frame if owed.
+    if (isLeaderDown && resolvedTier < 2 && !isSuddenDeath) {
+      getHud()?.triggerImpactFrame?.("ko", { comboTier: resolvedTier, isLeaderDown, isSuddenDeath });
+    }
   } else {
-    playLocalKoConfirmFeedback(comboTier ?? koEvent?.comboTier ?? 1);
+    playLocalKoConfirmFeedback(resolvedTier, { isLeaderDown, isSuddenDeath });
   }
   if (koEvent?.reward) getHud()?.showScoreFloat?.(koEvent.reward, koEvent.cause);
 }
@@ -618,7 +671,8 @@ function onLocalKillConfirm(victimSlotIndex, comboTier, koEvent) {
  * @param {import("../scoring/koEvent.js").KOEvent} _koEvent
  */
 function onLocalDoomed(_koEvent) {
-  hopBufferUntilMs = 0;
+  resetLocalHopForgiveness();
+  triggerImpactPulse(0.65);
   getHud()?.showDoomedFeedback?.();
 }
 
@@ -1155,8 +1209,23 @@ function tryExecuteLocalHop(cart, nowMs) {
   const p = cart.body.translation();
   if (p.y > (CONFIG.booth?.platformY ?? 6) - 0.5) return false; // still on the spawn booth
   if (nowMs - cart.lastHopAtMs < CONFIG.cart.hop.cooldownMs) return false;
-  if (!isCartGrounded(cart)) return false; // mid-air — no air-hops / chain-hops
+  const grounded = isCartGrounded(cart);
+  const vy = cart.body.linvel?.()?.y ?? 0;
+  if (
+    !canExecuteCoyoteHop({
+      isGrounded: grounded,
+      nowMs,
+      lastGroundedAtMs,
+      coyoteMs: CONFIG.cart.hop.coyoteMs ?? 100,
+      vy,
+      hoppedSinceGrounded,
+    })
+  ) {
+    return false; // mid-air past coyote window — no air-hops / chain-hops
+  }
   hopBufferUntilMs = 0;
+  lastGroundedAtMs = 0;
+  hoppedSinceGrounded = true;
   triggerHop(cart, nowMs);
   Input.requestHop();
   return true;
@@ -1176,17 +1245,30 @@ function attemptLocalHop(nowMs = performance.now()) {
 }
 
 function drainBufferedLocalHop(nowMs = performance.now()) {
-  if (hopBufferUntilMs <= 0) return false;
-  if (nowMs > hopBufferUntilMs) {
-    hopBufferUntilMs = 0;
-    return false;
-  }
   if (GameState.getRoundState()?.phase !== "running") {
-    hopBufferUntilMs = 0;
+    resetLocalHopForgiveness();
     return false;
   }
   const cart = localCartForConnId();
   if (!cart?.body || cart._shatterState || cart.respawnAtMs != null) {
+    resetLocalHopForgiveness();
+    return false;
+  }
+  // * INPUT-COYOTE-1: track last grounded tick while on the play surface (below spawn booth).
+  const p = cart.body.translation();
+  if (p.y <= (CONFIG.booth?.platformY ?? 6) - 0.5) {
+    const grounded = isCartGrounded(cart);
+    const vy = cart.body.linvel?.()?.y ?? 0;
+    if (grounded && vy <= 0.5) {
+      lastGroundedAtMs = nowMs;
+      hoppedSinceGrounded = false;
+    }
+  } else {
+    lastGroundedAtMs = 0;
+    hoppedSinceGrounded = false;
+  }
+  if (hopBufferUntilMs <= 0) return false;
+  if (nowMs > hopBufferUntilMs) {
     hopBufferUntilMs = 0;
     return false;
   }

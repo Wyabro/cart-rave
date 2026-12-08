@@ -4,7 +4,64 @@ import { isTouchDevice } from "./utils.js";
 
 export { createTimeline, stagger };
 
+/**
+ * MENU-TACTILE-1: Pure desktop Magnetic Button offset (clamped to ±maxPx).
+ * @param {number} clientX
+ * @param {number} clientY
+ * @param {{ left: number, top: number, width: number, height: number } | null | undefined} rect
+ * @param {number} [maxPx=3]
+ * @returns {{ x: number, y: number }}
+ */
+export function computeMagneticPull(clientX, clientY, rect, maxPx = 3) {
+  if (!rect || !(rect.width > 0) || !(rect.height > 0)) return { x: 0, y: 0 };
+  if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return { x: 0, y: 0 };
+  const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+  const ny = ((clientY - rect.top) / rect.height) * 2 - 1;
+  return {
+    x: Math.max(-maxPx, Math.min(maxPx, nx * maxPx)),
+    y: Math.max(-maxPx, Math.min(maxPx, ny * maxPx)),
+  };
+}
+
+/**
+ * MENU-TACTILE-1: Pure desktop 3D Tilt angles for arena cards (clamped to ±maxDeg).
+ * @param {number} clientX
+ * @param {number} clientY
+ * @param {{ left: number, top: number, width: number, height: number } | null | undefined} rect
+ * @param {number} [maxDeg=4]
+ * @returns {{ rx: number, ry: number }}
+ */
+export function computeCardTilt(clientX, clientY, rect, maxDeg = 4) {
+  if (!rect || !(rect.width > 0) || !(rect.height > 0)) return { rx: 0, ry: 0 };
+  if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return { rx: 0, ry: 0 };
+  const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+  const ny = ((clientY - rect.top) / rect.height) * 2 - 1;
+  return {
+    rx: Math.max(-maxDeg, Math.min(maxDeg, -ny * maxDeg)),
+    ry: Math.max(-maxDeg, Math.min(maxDeg, nx * maxDeg)),
+  };
+}
+
+/**
+ * MENU-TACTILE-1: Pure horizontal swipe classifier for mobile How-To-Play slides.
+ * Returns +1 (swipe left -> next), -1 (swipe right -> prev), or 0 (ignored).
+ * @param {number} startX
+ * @param {number} startY
+ * @param {number} endX
+ * @param {number} endY
+ * @param {number} [minDx=40]
+ * @returns {-1 | 0 | 1}
+ */
+export function classifySwipeDirection(startX, startY, endX, endY, minDx = 40) {
+  const dx = endX - startX;
+  const dy = endY - startY;
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return 0;
+  if (Math.abs(dx) < minDx || Math.abs(dx) <= Math.abs(dy) * 1.2) return 0;
+  return dx < 0 ? 1 : -1;
+}
+
 /** @typedef {import('animejs').JSAnimation} JSAnimation */
+/** @typedef {HTMLElement | SVGElement} AnimatableElement */
 
 /** @typedef {Object} AnimationOptions
  * @property {number} [duration]
@@ -37,6 +94,9 @@ const TOUCH_GLOW = {
 /** @type {WeakMap<Element, Set<JSAnimation>>} */
 const activeByElement = new WeakMap();
 
+/** @type {WeakMap<JSAnimation, Set<Element>>} */
+const targetsByAnimation = new WeakMap();
+
 /** @type {WeakMap<Element, JSAnimation>} */
 const howToAttractByElement = new WeakMap();
 
@@ -53,6 +113,8 @@ const buttonPressWired = new WeakSet();
 const hoverWired = new WeakSet();
 
 let removalObserverStarted = false;
+let activeTrackedCount = 0;
+let activeKillFeedTimers = 0;
 
 /**
  * @returns {boolean}
@@ -78,10 +140,13 @@ function shouldAnimate(options = {}) {
 
 /**
  * @param {unknown} element
- * @returns {element is HTMLElement}
+ * @returns {element is AnimatableElement}
  */
 function isAnimatableElement(element) {
-  return element instanceof HTMLElement && element.isConnected;
+  return (
+    (element instanceof HTMLElement || element instanceof SVGElement) &&
+    element.isConnected
+  );
 }
 
 function ensureRemovalObserver() {
@@ -89,6 +154,7 @@ function ensureRemovalObserver() {
   removalObserverStarted = true;
 
   const observer = new MutationObserver((mutations) => {
+    if (activeTrackedCount === 0 && activeKillFeedTimers === 0) return;
     for (const mutation of mutations) {
       for (const node of mutation.removedNodes) {
         if (node instanceof Element) {
@@ -118,11 +184,26 @@ function trackAnimation(element, animation) {
     activeByElement.set(element, bucket);
   }
 
-  bucket.add(animation);
+  if (!bucket.has(animation)) {
+    bucket.add(animation);
+    activeTrackedCount++;
+  }
+
+  let targets = targetsByAnimation.get(animation);
+  if (!targets) {
+    targets = new Set();
+    targetsByAnimation.set(animation, targets);
+  }
+  targets.add(element);
 
   const untrack = () => {
-    bucket?.delete(animation);
-    if (bucket && bucket.size === 0) {
+    if (bucket?.delete(animation)) {
+      activeTrackedCount = Math.max(0, activeTrackedCount - 1);
+    }
+    targetsByAnimation.get(animation)?.delete(element);
+    // * Guard with bucket identity so a cancelled animation's microtask cannot
+    // * delete a replacement bucket created synchronously on the same element.
+    if (activeByElement.get(element) === bucket && bucket.size === 0) {
       activeByElement.delete(element);
     }
   };
@@ -138,6 +219,10 @@ function trackAnimation(element, animation) {
 export function cancelElementAnimations(element) {
   if (!(element instanceof Element)) return;
 
+  if (element instanceof HTMLElement) {
+    cancelKillFeedExitTimer(element);
+  }
+
   if (howToAttractByElement.has(element)) {
     clearHowToAttractState(element);
   }
@@ -146,17 +231,24 @@ export function cancelElementAnimations(element) {
   if (!bucket) return;
 
   for (const animation of bucket) {
-    try {
-      animation.revert();
-    } catch {
+    const targets = targetsByAnimation.get(animation);
+    targets?.delete(element);
+    // * Only revert/cancel a shared multi-target animation once no sibling targets
+    // * remain tracked on it; otherwise cancelling one element reverts the whole batch.
+    if (!targets || targets.size === 0) {
       try {
-        animation.cancel();
+        animation.revert();
       } catch {
-        // Animation may already be finished or reverted.
+        try {
+          animation.cancel();
+        } catch {
+          // Animation may already be finished or reverted.
+        }
       }
     }
   }
 
+  activeTrackedCount = Math.max(0, activeTrackedCount - bucket.size);
   bucket.clear();
   activeByElement.delete(element);
 }
@@ -175,7 +267,7 @@ export function cancelAnimationsIn(root) {
 
 /**
  * @param {unknown} target
- * @returns {HTMLElement[]}
+ * @returns {AnimatableElement[]}
  */
 function collectAnimatableElements(target) {
   if (isAnimatableElement(target)) return [target];
@@ -184,7 +276,7 @@ function collectAnimatableElements(target) {
   }
   if (target && typeof target === "object" && "length" in target) {
     const list = /** @type {ArrayLike<unknown>} */ (target);
-    /** @type {HTMLElement[]} */
+    /** @type {AnimatableElement[]} */
     const out = [];
     for (let i = 0; i < list.length; i++) {
       const el = list[i];
@@ -196,7 +288,7 @@ function collectAnimatableElements(target) {
 }
 
 /**
- * @param {HTMLElement} element
+ * @param {AnimatableElement} element
  * @param {Record<string, unknown>} params
  * @param {AnimationOptions} [options]
  * @returns {JSAnimation | null}
@@ -212,7 +304,7 @@ function runAnimation(element, params, options = {}) {
 /**
  * Multi-target animate so anime.js `stagger()` delays keep real indices.
  * Tracks the same JSAnimation on each target for cancel/removal cleanup.
- * @param {HTMLElement[]} elements
+ * @param {AnimatableElement[]} elements
  * @param {Record<string, unknown>} params
  * @param {AnimationOptions} [options]
  * @returns {JSAnimation | null}
@@ -231,7 +323,7 @@ function runAnimationOnElements(elements, params, options = {}) {
 
 /**
  * Runs a touch-only animation without cancelling siblings on the same element.
- * @param {HTMLElement} element
+ * @param {AnimatableElement} element
  * @param {Record<string, unknown>} params
  * @param {AnimationOptions} [options]
  * @returns {JSAnimation | null}
@@ -282,7 +374,12 @@ function clearHowToAttractState(element) {
         // Animation may already be reverted.
       }
     }
-    activeByElement.get(element)?.delete(animation);
+    const bucket = activeByElement.get(element);
+    if (bucket?.delete(animation)) {
+      activeTrackedCount = Math.max(0, activeTrackedCount - 1);
+      if (bucket.size === 0) activeByElement.delete(element);
+    }
+    targetsByAnimation.get(animation)?.delete(element);
     howToAttractByElement.delete(element);
   }
   if (element instanceof HTMLElement) {
@@ -298,7 +395,7 @@ export function stopHowToAttract(element) {
 
 /**
  * Clears inline animated styles so CSS class glow can take over.
- * @param {HTMLElement} element
+ * @param {AnimatableElement} element
  * @param {string[]} [props=['filter', 'transform']]
  */
 function clearInlineAnimStyles(element, props = ["filter", "transform"]) {
@@ -460,8 +557,8 @@ export function animateMenuReveal(element, options = {}) {
   );
 }
 
-/** @type {WeakSet<Element>} Containers with a dismiss animation in flight. */
-const dismissingContainers = new WeakSet();
+/** @type {WeakMap<Element, () => void>} Active dismiss abort handlers by container. */
+const dismissingContainers = new WeakMap();
 
 /**
  * Anticipation exit for menu panels / overlays — inBack front-loads the tween so the
@@ -512,9 +609,11 @@ export function animateMenuDismiss(element, options = {}) {
     return Promise.resolve();
   }
 
-  // * Double-close: a dismiss is already animating this container — snap it hidden
-  // * rather than stacking a second exit on top.
-  if (dismissingContainers.has(container)) {
+  // * Double-close: a dismiss is already animating this container — abort the in-flight
+  // * dismiss (cancel animations + clear timeout + suppress its finish) and snap hidden.
+  const activeAbort = dismissingContainers.get(container);
+  if (activeAbort) {
+    activeAbort();
     hideNow();
     return Promise.resolve();
   }
@@ -524,7 +623,6 @@ export function animateMenuDismiss(element, options = {}) {
     return Promise.resolve();
   }
 
-  dismissingContainers.add(container);
   cancelElementAnimations(panel);
   if (backdrop) cancelElementAnimations(backdrop);
 
@@ -533,17 +631,45 @@ export function animateMenuDismiss(element, options = {}) {
 
   return new Promise((resolve) => {
     let settled = false;
+    /** @type {number | null} */
+    let fallbackTimer = null;
+
+    const clearFallbackTimer = () => {
+      if (fallbackTimer != null) {
+        window.clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+
+    const abort = () => {
+      if (settled) return;
+      settled = true;
+      clearFallbackTimer();
+      dismissingContainers.delete(container);
+      cancelElementAnimations(panel);
+      if (backdrop) cancelElementAnimations(backdrop);
+      resolve();
+    };
+
+    dismissingContainers.set(container, abort);
+
     const finish = () => {
       if (settled) return;
       settled = true;
+      clearFallbackTimer();
       // * Reopened while animating out? Release the guard and leave it shown; a fresh
       // * dismiss (or another double-close) is now responsible for hiding.
       // * abortIf is re-checked here so cancel/timeout paths honor a reopen too.
-      if (dismissingContainers.has(container) && options.abortIf?.()) {
-        dismissingContainers.delete(container);
-        clearPanelStyles();
-      } else {
-        hideNow();
+      const isStillOwner = dismissingContainers.get(container) === abort;
+      if (isStillOwner) {
+        cancelElementAnimations(panel);
+        if (backdrop) cancelElementAnimations(backdrop);
+        if (options.abortIf?.()) {
+          dismissingContainers.delete(container);
+          clearPanelStyles();
+        } else {
+          hideNow();
+        }
       }
       resolve();
     };
@@ -578,7 +704,7 @@ export function animateMenuDismiss(element, options = {}) {
     // * cancel()/revert() skip onComplete — then() + timeout still settle once
     // * (same hidden-tab pattern as crossfadeElement).
     anim.then?.(finish);
-    window.setTimeout(finish, duration + 600);
+    fallbackTimer = window.setTimeout(finish, duration + 600);
   });
 }
 
@@ -762,7 +888,10 @@ function fadeOut(element, duration = 180, options = {}) {
     return null;
   }
 
-  element.style.pointerEvents = "none";
+  if (!isAnimatableElement(element)) return null;
+
+  cancelElementAnimations(element);
+  if (options.removePointerEvents !== false) element.style.pointerEvents = "none";
 
   return runAnimation(
     element,
@@ -771,7 +900,7 @@ function fadeOut(element, duration = 180, options = {}) {
       duration,
       ease,
     },
-    options,
+    { ...options, force: true },
   );
 }
 
@@ -867,6 +996,7 @@ export function cancelKillFeedExitTimer(row) {
   if (timer == null) return;
   window.clearTimeout(timer);
   killFeedExitTimers.delete(row);
+  activeKillFeedTimers = Math.max(0, activeKillFeedTimers - 1);
 }
 
 /**
@@ -877,10 +1007,13 @@ export function cancelKillFeedExitTimer(row) {
 export function scheduleKillFeedExit(row, visibleMs = 4000) {
   if (!(row instanceof HTMLElement)) return;
 
+  ensureRemovalObserver();
   cancelKillFeedExitTimer(row);
 
   const timer = window.setTimeout(() => {
-    killFeedExitTimers.delete(row);
+    if (killFeedExitTimers.delete(row)) {
+      activeKillFeedTimers = Math.max(0, activeKillFeedTimers - 1);
+    }
     if (!row.isConnected) return;
     animateKillFeedExit(row, {
       onComplete: () => {
@@ -890,6 +1023,7 @@ export function scheduleKillFeedExit(row, visibleMs = 4000) {
   }, visibleMs);
 
   killFeedExitTimers.set(row, timer);
+  activeKillFeedTimers++;
 }
 
 /**
@@ -913,7 +1047,9 @@ export function resetCartPulseScale(mesh) {
     cartPulseByMesh.delete(mesh);
   }
   const base = mesh.userData.baseScale;
-  if (typeof base === "number" && base > 0) mesh.scale.setScalar(base);
+  if (typeof base === "number" && Number.isFinite(base) && base > 0) {
+    mesh.scale.setScalar(base);
+  }
 }
 
 /**
@@ -1006,7 +1142,8 @@ export function animateCartImpactSquash(mesh, intensity = 0.5, options = {}) {
   if (!shouldAnimate(options)) return null;
 
   const base = cancelCartPulseForRestart(mesh);
-  const i = Math.min(Math.max(intensity, 0), 1.2);
+  const safeIntensity = Number.isFinite(intensity) ? intensity : 0.5;
+  const i = Math.min(Math.max(safeIntensity, 0), 1.2);
   const squash = base * (1 - 0.16 * i);
   const bulge = base * (1 + 0.1 * i);
   const overshoot = base * (1 + 0.05 * i);
@@ -1069,7 +1206,7 @@ export function animateColorChipSelect(chip, options = {}) {
   if (!chip) return null;
 
   const target = chip.querySelector("svg") || chip;
-  if (!(target instanceof HTMLElement)) return null;
+  if (!isAnimatableElement(target)) return null;
 
   const duration = options.duration ?? 240;
   const ease = options.ease ?? "outBack(1.45)";
@@ -1232,6 +1369,7 @@ export function crossfadeElement(element, midway, options = {}) {
 
   const outAnim = fadeOut(element, fadeOutMs, options);
   const runMid = () => {
+    cancelElementAnimations(element);
     midway?.();
     fadeIn(element, fadeInMs, options);
   };
@@ -1245,14 +1383,20 @@ export function crossfadeElement(element, midway, options = {}) {
     // * catches up on refocus.
     return new Promise((resolve) => {
       let settled = false;
+      /** @type {number | null} */
+      let fallbackTimer = null;
       const settle = () => {
         if (settled) return;
         settled = true;
+        if (fallbackTimer != null) {
+          window.clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
         runMid();
         resolve();
       };
       outAnim.then(settle);
-      window.setTimeout(settle, fadeOutMs + 600);
+      fallbackTimer = window.setTimeout(settle, fadeOutMs + 600);
     });
   }
 
@@ -1417,6 +1561,8 @@ export function wireButtonPressFeedback(btn, options = {}) {
 
   const getTarget = options.getTarget ?? ((el) => el);
   const pressScale = options.scale ?? 0.94;
+  const pressOpts = { duration: 70, scale: pressScale, ...(options.force ? { force: true } : {}) };
+  const releaseOpts = { duration: 120, ...(options.force ? { force: true } : {}) };
   let pressed = false;
   /** @type {number | null} */
   let capturedPointerId = null;
@@ -1444,23 +1590,32 @@ export function wireButtonPressFeedback(btn, options = {}) {
       capturedPointerId = null;
     }
     const target = getTarget(btn);
-    if (target) animateButtonPress(target, { duration: 70, scale: pressScale, force: true });
+    if (target) animateButtonPress(target, pressOpts);
   };
 
-  const onRelease = () => {
+  const onRelease = (e) => {
     if (!pressed) return;
+    if (
+      e &&
+      capturedPointerId != null &&
+      "pointerId" in e &&
+      e.pointerId !== capturedPointerId
+    ) {
+      return;
+    }
     pressed = false;
     releaseCapture();
     const target = getTarget(btn);
-    if (target) animateButtonRelease(target, { duration: 120, force: true });
+    if (target) animateButtonRelease(target, releaseOpts);
   };
 
   btn.addEventListener("pointerdown", onPress);
   btn.addEventListener("pointerup", onRelease);
   btn.addEventListener("pointercancel", onRelease);
+  btn.addEventListener("lostpointercapture", onRelease);
   // * Capture normally delivers pointerup off-element; leave is fallback if capture fails.
   btn.addEventListener("pointerleave", (e) => {
-    if (pressed && e.pointerType === "mouse" && capturedPointerId == null) onRelease();
+    if (pressed && e.pointerType === "mouse" && capturedPointerId == null) onRelease(e);
   });
 }
 

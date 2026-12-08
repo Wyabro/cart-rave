@@ -619,6 +619,22 @@ const _bodyTintNeon = new THREE.Color();
 /** @type {THREE.Color} */
 const _bodyTintScratch = new THREE.Color();
 
+/** @type {THREE.Color} */
+const _leaderWhite = new THREE.Color(0xffffff);
+
+/** @type {THREE.Color} */
+const _leaderEmissive = new THREE.Color();
+
+/**
+ * 60 Hz-normalized frame-time multiplier for framerate-independent exponential damping.
+ * @param {number} dtSec
+ * @returns {number}
+ */
+function frameScale60(dtSec) {
+  if (!Number.isFinite(dtSec) || dtSec <= 0) return 0;
+  return Math.min(dtSec, 0.1) * 60;
+}
+
 /** @type {THREE.Vector3} */
 const _localVel = new THREE.Vector3();
 
@@ -840,7 +856,8 @@ function filterRaveGltfCasterAbsOmega(data, absOmega, dtSec) {
   }
 
   const prev = data.casterFilteredAbsOmega ?? absOmega;
-  const alpha = (1 - smooth) * Math.min(240 * dtSec, 1);
+  const clampedSmooth = Math.max(0, Math.min(1, smooth));
+  const alpha = 1 - clampedSmooth ** frameScale60(dtSec);
   const filtered = prev + (absOmega - prev) * alpha;
   data.casterFilteredAbsOmega = filtered;
   return filtered;
@@ -1538,7 +1555,7 @@ function getLoader() {
  */
 function computeRaveGltfMeshBounds(object) {
   const obj = /** @type {any} */ (object);
-  if (!obj.isMesh?.geometry) return null;
+  if (!obj?.isMesh || !obj.geometry) return null;
 
   const geometry = obj.geometry;
   geometry.computeBoundingBox();
@@ -1775,12 +1792,6 @@ function buildRaveGltfWireEmissiveMask(srcAlbedo) {
  * Face-role meshes (sunglasses frame + lenses + accent) are recolored as a mirrored
  * finish using the resolved {@link SunglassesStyleDef}; the handle role keeps the
  * static dark plastic trim.
-/**
- * Clones authored GLTF material for one instance with role-specific PBR + trim mask setup.
- *
- * Face-role meshes (sunglasses frame + lenses + accent) are recolored as a mirrored
- * finish using the resolved {@link SunglassesStyleDef}; the handle role keeps the
- * static dark plastic trim.
  *
  * @param {THREE.MeshStandardMaterial} srcMat
  * @param {RaveGltfPartRole} role
@@ -2006,9 +2017,11 @@ function getNeonLensEnvMap() {
 
   // * Vertical neon strip-lights (arena columns) — bright bars that streak across the lens.
   const stripColors = ["#ff2bd6", "#00e5ff", "#39ff88", "#ffd23a", "#ff6a2b"];
+  const stripJitter = [-5, 4, -3, 6, -4, 3, -2];
+  const stripWidths = [10, 14, 8, 12, 15, 9, 11];
   for (let i = 0; i < 7; i += 1) {
-    const x = (i + 0.5) * (w / 7) + (Math.random() - 0.5) * 16;
-    const bw = 6 + Math.random() * 10;
+    const x = (i + 0.5) * (w / 7) + stripJitter[i];
+    const bw = stripWidths[i];
     ctx.fillStyle = stripColors[i % stripColors.length];
     ctx.fillRect(x - bw / 2, h * 0.18, bw, h * 0.64);
   }
@@ -2321,7 +2334,11 @@ export function reapplyRaveGltfCartTuning(cartRoot) {
   model.scale.setScalar(raveGltfTuning.scale);
   model.position.y = raveGltfTuning.yOffset;
 
-  const bodyGroup = model.getObjectByName("RaveGltfBodyScale");
+  let bodyGroup = model.getObjectByName("RaveGltfBodyScale");
+  if (!bodyGroup && raveGltfTuning.bodyScale !== 1) {
+    applyRaveGltfBodyScale(model);
+    bodyGroup = model.getObjectByName("RaveGltfBodyScale");
+  }
   if (bodyGroup) {
     bodyGroup.scale.setScalar(raveGltfTuning.bodyScale);
     applyRaveGltfBodyYDropToGroup(/** @type {THREE.Group} */ (bodyGroup));
@@ -2688,7 +2705,6 @@ function applyRaveGltfBodyTint(mat, neonHex, strength) {
 
   if (strength >= 1) {
     mat.color.copy(_bodyTintNeon);
-    mat.needsUpdate = true;
     return;
   }
 
@@ -2697,7 +2713,6 @@ function applyRaveGltfBodyTint(mat, neonHex, strength) {
   else _bodyTintScratch.setRGB(1, 1, 1);
 
   mat.color.copy(_bodyTintScratch).lerp(_bodyTintNeon, strength);
-  mat.needsUpdate = true;
 }
 
 /** @param {string} url @returns {Promise<THREE.Group>} */
@@ -2764,13 +2779,6 @@ async function integrateOnePieceSunglasses(sourceScene) {
     || smile?.parent
     || sourceScene;
 
-  // * Remove the segmented glasses if this asset still ships them (pre-seal builds). The
-  // * hand-sealed basket (2026-07-12) deleted 8/9/11, so this is usually a no-op now.
-  for (const name of RAVE_GLTF_V4_SUNGLASSES_PARTS) {
-    const mesh = /** @type {THREE.Object3D | null} */ (sourceScene.getObjectByName(name));
-    if (mesh) mesh.parent?.remove(mesh);
-  }
-
   const visorUrl = sunglassesVisorUrl();
   const visorScene = await loadRaveGltfFromUrl(visorUrl);
   /** @type {THREE.Mesh | null} */
@@ -2780,6 +2788,13 @@ async function integrateOnePieceSunglasses(sourceScene) {
     if (!visor && c.isMesh) visor = c;
   });
   if (!visor) throw new Error(`No mesh found in ${visorUrl}`);
+
+  // * Remove the segmented glasses only after the replacement visor loaded cleanly so a load
+  // * failure on pre-seal assets keeps the segmented fallback parts intact.
+  for (const name of RAVE_GLTF_V4_SUNGLASSES_PARTS) {
+    const mesh = /** @type {THREE.Object3D | null} */ (sourceScene.getObjectByName(name));
+    if (mesh) mesh.parent?.remove(mesh);
+  }
 
   // * Footprint of the old glasses in ParentNode-local space, from the baked constant
   // * (the parts it was measured from no longer ship — see the constant's docstring).
@@ -2815,7 +2830,10 @@ async function integrateOnePieceSunglasses(sourceScene) {
   const visorMesh = new THREE.Mesh(geo, visor.material);
   visorMesh.name = "SunglassesVisor";
   const mat = /** @type {any} */ (Array.isArray(visor.material) ? visor.material[0] : visor.material);
-  if (mat) mat.map = null; // frame/lens finish is procedural — drop the baked single-material map
+  if (mat?.map) {
+    mat.map.dispose?.();
+    mat.map = null; // frame/lens finish is procedural — drop the baked single-material map
+  }
   visorMesh.position.copy(center);
   // * Top-edge aligned to the old frame box, then lowered a smidge so it seats naturally
   // * over the sealed basket face.
@@ -2985,12 +3003,16 @@ export function createRaveGltfCartInstance(sunglassesStyle) {
       } else if (role === "body") {
         material = cloneRaveGltfMaterial(srcMat, role, sunglassesStyle);
       } else {
+        const wearGeoKey = (role === "wheel" || role === "fork" || role === "handle")
+          ? (s.geometry?.uuid ?? "-")
+          : "";
         const memoKey = [
           role,
           srcMat.map?.uuid ?? "-",
           srcMat.normalMap?.uuid ?? "-",
           srcMat.emissiveMap?.uuid ?? "-",
           srcMat.color ? srcMat.color.getHex() : "-",
+          wearGeoKey,
         ].join("|");
         material = materialMemo.get(memoKey);
         if (!material) {
@@ -3091,7 +3113,6 @@ export function applyRaveGltfColorToCache(
 
   for (const mat of cache.frameBodyMats || []) {
     applyRaveGltfBodyTint(mat, neonHex, bodyTintStrength);
-    mat.needsUpdate = true;
   }
 
   // * FIX-EMISSIVE — the cache-owned trim folds in here, so callers keep passing whatever
@@ -3099,7 +3120,6 @@ export function applyRaveGltfColorToCache(
   const trimmedMul = intensityMul * trimMulOf(cache);
   for (const mat of cache.accentMats || []) {
     applyRaveGltfTrimEmissive(mat, neonHex, trimmedMul);
-    mat.needsUpdate = true;
   }
 }
 
@@ -3120,36 +3140,21 @@ export function applyRaveGltfLeaderGlow(
   // * glowIntensity is an absolute per-frame value that is NOT trim-scaled — so classic stays
   // * dimmer at idle and while the pulse rises, but converges with patterned at the peak flash.
   const baseIntensity = getRaveGltfTrimEmissiveIntensity(neonHex, trimMulOf(cache));
-  const r = ((neonHex >> 16) & 255) / 255;
-  const g = ((neonHex >> 8) & 255) / 255;
-  const b = (neonHex & 255) / 255;
+  _leaderEmissive.setHex(neonHex).lerp(_leaderWhite, whiteMix);
 
   for (const mat of cache.frameBodyMats || []) {
     if (!mat.color) continue;
     applyRaveGltfBodyTint(mat, neonHex, bodyTintStrength);
-    mat.color.setRGB(
-      mat.color.r + (1 - mat.color.r) * whiteMix,
-      mat.color.g + (1 - mat.color.g) * whiteMix,
-      mat.color.b + (1 - mat.color.b) * whiteMix,
-    );
-    mat.needsUpdate = true;
+    mat.color.lerp(_leaderWhite, whiteMix);
   }
 
   for (const mat of cache.accentMats || []) {
-    if (!mat.emissive) {
-      mat.needsUpdate = true;
-      continue;
-    }
+    if (!mat.emissive) continue;
 
-    mat.emissive.setRGB(
-      r + (1 - r) * whiteMix,
-      g + (1 - g) * whiteMix,
-      b + (1 - b) * whiteMix,
-    );
+    mat.emissive.copy(_leaderEmissive);
     if (typeof mat.emissiveIntensity === "number") {
       mat.emissiveIntensity = baseIntensity * (1 - whiteMix) + glowIntensity * whiteMix;
     }
-    mat.needsUpdate = true;
   }
 }
 
@@ -3253,7 +3258,8 @@ function computeRaveGltfAxleSteerDeltas(
     if (travelHeading == null || travelSmooth <= 0) {
       travelHeading = instantTravel;
     } else {
-      const travelAlpha = (1 - travelSmooth) * Math.min(240 * dtSec, 1);
+      const clampedSmooth = Math.max(0, Math.min(1, travelSmooth));
+      const travelAlpha = 1 - clampedSmooth ** frameScale60(dtSec);
       travelHeading = lerpAngle(travelHeading, instantTravel, travelAlpha);
     }
     data.casterSmoothedTravelHeading = travelHeading;
@@ -3339,7 +3345,7 @@ function applyRaveGltfRigidAxleSteer(caster, pivotSteerOffset, sharedHeading) {
  */
 function updateRaveGltfAxleSteerState(data, axleSteer, turnBlend, cartTurning, dtSec) {
   const maxSteer = getRaveGltfSwivelMaxAngle();
-  const frameAlpha = Math.min(240 * dtSec, 1);
+  const frameAlpha = frameScale60(dtSec);
   const frontAlpha = 1 - (1 - raveGltfTuning.frontTurnSteerDamping) ** frameAlpha;
   const rearAlpha = 1 - (1 - raveGltfTuning.turnSteerDamping) ** frameAlpha;
   const returnAlpha = 1 - (1 - raveGltfTuning.restReturnDamping) ** frameAlpha;
@@ -3490,7 +3496,8 @@ export function updateRaveGltfCartVisuals(root, linvelWorld, dtSec, angvelWorld 
     localOmegaY = _localAngvel.y;
   }
 
-  const swivelAlpha = 1 - (1 - raveGltfTuning.swivelDamping) ** Math.min(240 * dtSec, 1);
+  const frameAlpha = frameScale60(dtSec);
+  const swivelAlpha = 1 - (1 - raveGltfTuning.swivelDamping) ** frameAlpha;
   const rollEnabled = data.wheelRollEnabled !== false;
   const casters = /** @type {RaveGltfCasterRuntime[]} */ (data.casters || []);
 
@@ -3511,7 +3518,7 @@ export function updateRaveGltfCartVisuals(root, linvelWorld, dtSec, angvelWorld 
   const cartTurning = data.casterSteerEngaged === true;
   const turnBlend = cartTurning ? computeRaveGltfTurnEngagement(absBodyOmega) : 0;
   const scaledBodyOmega = localOmegaY * RAVE_GLTF_CASTER_ANGVEL_MUL;
-  const turnSteerAlpha = 1 - (1 - raveGltfTuning.turnSteerDamping) ** Math.min(240 * dtSec, 1);
+  const turnSteerAlpha = 1 - (1 - raveGltfTuning.turnSteerDamping) ** frameAlpha;
   const axleMeanRests = computeRaveGltfAxleMeanRests(casters);
   const maxSteer = getRaveGltfSwivelMaxAngle();
   const frontAxleRigid = raveGltfTuning.frontAxleRigid !== false;
@@ -3578,7 +3585,7 @@ export function updateRaveGltfCartVisuals(root, linvelWorld, dtSec, angvelWorld 
     const shouldSteer = !straightCruiseLocked && (turnBlend > 0 || needsRestReturn);
     const restReturn = needsRestReturn && !cartTurning;
     const steerAlpha = restReturn
-      ? 1 - (1 - raveGltfTuning.restReturnDamping) ** Math.min(240 * dtSec, 1)
+      ? 1 - (1 - raveGltfTuning.restReturnDamping) ** frameAlpha
       : (turnBlend > 0 ? turnSteerAlpha : swivelAlpha);
 
     if (frontAxleRigid && axle === "front") {

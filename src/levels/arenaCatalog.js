@@ -7,6 +7,7 @@
 /**
  * @typedef {object} ArenaUnlockDefinition
  * @property {boolean} [free]
+ * @property {string} [roundsOnLevel]
  * @property {string} [killsOnLevel]
  * @property {number} [goal]
  * @property {string} hint
@@ -30,8 +31,8 @@
  * * ARRAY ORDER IS NOT PROGRESSION ORDER. This order is the quickplay rotation and must
  * * keep matching shared/arenaPool.js QUICKPLAY_ARENA_IDS (QP-ORDER-1, asserted in
  * * tests/arenaCatalog.test.js). Progression lives entirely in each arena's `unlock`
- * * block, which UNLOCK-ORDER-1 reversed in place: Sundial Station is the free arena
- * * and Cart Rave is now the last one earned.
+ * * block: Sundial Station is free, and playing 1 round on each arena unlocks the next
+ * * (Sundial Station → The Storerooms → Cart Rave → Night Shift).
  * @type {readonly Readonly<ArenaDefinition>[]}
  */
 export const ARENA_CATALOG = Object.freeze([
@@ -46,9 +47,9 @@ export const ARENA_CATALOG = Object.freeze([
       hype: "classic_crowd_hype",
     }),
     unlock: Object.freeze({
-      killsOnLevel: "backrooms",
-      goal: 15,
-      hint: "15 KOs on The Storerooms",
+      roundsOnLevel: "backrooms",
+      goal: 1,
+      hint: "Play 1 round on The Storerooms",
     }),
   }),
   Object.freeze({
@@ -59,9 +60,9 @@ export const ARENA_CATALOG = Object.freeze([
     music: Object.freeze(["storerooms.opus", "storerooms2.opus"]),
     ambience: Object.freeze({ bed: "backrooms_bed" }),
     unlock: Object.freeze({
-      killsOnLevel: "zanzibar",
-      goal: 10,
-      hint: "10 KOs on Sundial Station",
+      roundsOnLevel: "zanzibar",
+      goal: 1,
+      hint: "Play 1 round on Sundial Station",
     }),
   }),
   Object.freeze({
@@ -80,12 +81,13 @@ export const ARENA_CATALOG = Object.freeze([
     id: "rooftop",
     displayName: "Night Shift",
     menuTheme: "classic",
-    quickplay: false,
+    quickplay: true,
     music: Object.freeze(["nightshift.opus", "nightshift2.opus"]),
     ambience: Object.freeze({ bed: "classic_crowd_bed" }),
     unlock: Object.freeze({
-      free: true,
-      hint: "Always available",
+      roundsOnLevel: "classicRecord",
+      goal: 1,
+      hint: "Play 1 round on Cart Rave",
     }),
   }),
   Object.freeze({

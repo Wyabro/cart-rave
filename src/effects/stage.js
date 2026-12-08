@@ -683,9 +683,10 @@ export function initStage(scene, pitInnerRadius, cartColors) {
  * @param {number} nowMs Current time (ms).
  */
 export function updateStageLights(nowMs) {
-  if (stageLightEntries.length === 0) return;
+  if (stageLightEntries.length === 0 || (stageGroup && !stageGroup.visible)) return;
   const nowSec = nowMs * 0.001;
   for (const entry of stageLightEntries) {
+    if (!entry.light.visible) continue;
     entry.target.position.x = entry.baseX + Math.sin(nowSec * 0.55 + entry.index * 1.1) * 4.5;
     entry.target.position.y = 1.55;
     entry.target.position.z = 1.6 + Math.cos(nowSec * 0.42 + entry.index) * 1.8;
@@ -700,7 +701,7 @@ export function updateStageLights(nowMs) {
  * @param {number} nowMs Current time (ms).
  */
 export function updateStageLed(nowMs) {
-  if (!ledCtx || !ledTex || nowMs - lastLedUpdate <= 150) return;
+  if (!ledCtx || !ledTex || (stageGroup && !stageGroup.visible) || nowMs - lastLedUpdate <= 150) return;
   paintStageLedCanvas(ledCtx, nowMs);
   ledTex.needsUpdate = true;
   lastLedUpdate = nowMs;

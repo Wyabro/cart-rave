@@ -62,7 +62,7 @@ Wyatt advances the marker.
 
 **BOOT-TBT-1 join-load ship 09-14:** prod `a29736a1` Worker
 `241bb329-6ef1-444a-ab1c-82fbd47114c7`. VERIFY_OK `index-CEplJ-zV.js`, 28 refs,
-0×404, exclusive-lock symbol live. Battery 8/8. Owed: **JOIN-LOAD-PT-1**.
+0×404, exclusive-lock symbol live. Battery 8/8. **JOIN-LOAD-PT-1** CLOSED PASS 12-08.
 
 **Closed cards keep their narrative in their own docs, not here** — Sundial
 ([handover](./planning/art-pass-sundial-handover.md); read its "Traps that cost time" before any
@@ -110,20 +110,19 @@ Live rows only. Shipped and closed cards live in
 | ONBOARD-WEBP-1 | HOW TO PLAY WebP playback + fallback | ✅ CLOSED 08-23 — Wyatt PASS **ONBOARD-WEBP-PT-1** on prod `14658bf8` (Worker `e14acbd4`) |
 | CLIENT-ID-AUTH-1 | clientId claim hijack guard (session-token proof of ownership) | shipped `e5ca329b` Worker `c789f236`; Wyatt PASS **CID-AUTH-PT-1** 08-22 |
 | CLUTCH-SLOMO-1 | SD-deciding KO slow-mo before podium | ✅ shipped Worker `c214c758` (VERIFY_OK `index-D28UWcmx.js`); **CLUTCH-SLOMO-PT-1** owed on prod |
-| SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1 | Sundial 4-card pass (ocean/sky, booths, gnomon, horizon) | ✅ shipped `4c93db67` Worker `a0cc6273` (`index-BpxDiQPb.js`, 0×404); **SUNDIAL-GFX-*-PT-1** owed |
-| STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1 | Storerooms 4-card pass (ceiling, booths, pile, perimeter/carpet) | ✅ shipped `39157b24` Worker `05e0595e` (`index-iXzeI-Rt.js`, 0×404); **STORE-GFX-*-PT-1** owed |
-| STORE-GFX-LIGHT-1 | Storerooms dark fog/exposure/spotlight fix (`0x564e3c` @ `0.0145`, exp `0.52`, void `fog:false`) | ✅ local; **STORE-GFX-LIGHT-1-PT-1** owed |
-| RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1 | Cart Rave 4-card pass (atmo, booths/pit, center, bowl/crowd) | ✅ shipped `f007ed4b` Worker `317ddd75` (`index-Dq2cXrXH.js`, 28 refs, 0×404); **RAVE-GFX-*-PT-1** owed |
-| SHATTER-GFX-1 | Cart death explosion overhaul (plasma, shockwaves, sparks, smoke, scrap) | ✅ shipped `6745892b` (prod `c5419f61`, Worker `eb3bf56c`); **SHATTER-GFX-PT-1** owed |
-| DEATH-ARENA-GFX-1 | Sundial water-death + arena finishes | ✅ shipped `c5419f61` Worker `eb3bf56c` (`index-CdWvSYgr.js`, 29 refs, 0×404); **DEATH-ARENA-GFX-PT-1** owed |
-| NIGHT-SHIFT-GFX-COHESION-1 | Night Shift seamless city, aligned streets & club detail | ✅ local (pushed); **NIGHT-SHIFT-GFX-COHESION-1-PT-1** owed |
-| NIGHT-SHIFT-GFX-GRID/RIM/STAGE/METRO/NEON-1 | Night Shift 5-card pass (grid/roof, marquee/rim/spawns, stages/turbines, metro/crane, neon cleanup/trains) | ✅ local (pushed); **NIGHT-SHIFT-GFX-*-1-PT-1** owed |
+| SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1 | Sundial 4-card pass (ocean/sky, booths, gnomon, horizon) | ✅ CLOSED 12-08 — shipped `4c93db67`; Wyatt PASS via visual-review |
+| STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1 | Storerooms 4-card pass (ceiling, booths, pile, perimeter/carpet) | ✅ CLOSED 12-08 — shipped `39157b24`; Wyatt PASS via visual-review |
+| STORE-GFX-LIGHT-1 | Storerooms dark fog/exposure/spotlight fix | ✅ CLOSED 12-08 — local; Wyatt PASS via visual-review |
+| RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1 | Cart Rave 4-card pass (atmo, booths/pit, center, bowl/crowd) | ✅ CLOSED 12-08 — shipped `f007ed4b`; Wyatt PASS via visual-review |
+| SHATTER-GFX-1 | Cart death explosion overhaul | ✅ CLOSED 12-08 — shipped `6745892b`; Wyatt PASS via visual-review |
+| DEATH-ARENA-GFX-1 | Sundial water-death + arena finishes | ✅ CLOSED 12-08 — shipped `c5419f61`; Wyatt PASS via visual-review |
+| NIGHT-SHIFT-GFX-COHESION-1 | Night Shift seamless city, aligned streets & club detail | ✅ CLOSED 12-08 — local; Wyatt PASS via visual-review |
+| NIGHT-SHIFT-GFX-GRID/RIM/STAGE/METRO/NEON-1 | Night Shift 5-card pass (grid, rim, stages, metro, neon) | ✅ CLOSED 12-08 — local; Wyatt PASS via visual-review |
 | BRAND-1 | Domain cutover | 🧊 frozen ([brand.md](./brand.md)) |
 
 ### Next actions
 
-1. **NIGHT-SHIFT-GFX-NEON-1**: playtest **NIGHT-SHIFT-GFX-NEON-1-PT-1** (plus **GRID/RIM/STAGE/METRO-1-PT-1**).
-2. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Owed: **DEATH-ARENA-GFX-PT-1**, **SHATTER-GFX-PT-1**, **RAVE-GFX-*-PT-1**, **STORE-GFX-*-PT-1**, **SUNDIAL-GFX-*-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
+1. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Remaining owed: **AI-QA-PT-1**, **FEEL-POLISH-1-PT-1**, **NIGHT-SHIFT-PLAY-1/2-PT-1**, **NIGHT-SHIFT-STAGE-CLEAR-1-PT-1**, **HUD-STANDINGS-PT-1**, **GLITCH-TECH-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
 

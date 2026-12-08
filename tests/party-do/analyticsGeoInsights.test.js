@@ -95,4 +95,23 @@ describe("Wave A — geo + session insights", () => {
     expect(props.country).toBe("GB");
     expect(props.region).toBe("ENG");
   });
+
+  it("groups client_error errorsByContext from both context-only and reason+context events", async () => {
+    const res = await postBeacon(
+      "/api/analytics",
+      batch([
+        { name: "client_error", context: "window-error", t: 1 },
+        { name: "client_error", reason: "window-error", context: "window-error", t: 2 },
+        { name: "client_error", context: "unhandledrejection", t: 3 },
+      ]),
+      "7.7.7.7",
+      { "cf-ipcountry": "US" },
+    );
+    expect(res.status).toBe(204);
+    const s = await summaryFromAnalytics();
+    expect(s.errorsByContext).toEqual([
+      { context: "window-error", n: 2 },
+      { context: "unhandledrejection", n: 1 },
+    ]);
+  });
 });

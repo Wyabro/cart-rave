@@ -378,9 +378,6 @@ export function patternSvgParts(patternId, colorCss, patternUid) {
   if (id === "classic") return { defs: "", overlay: "" };
 
   const uid = patternUid || "pat";
-  const tile = patternMaskTileSvg(id, uid);
-  if (!tile) return { defs: "", overlay: "" };
-
   const basketPath = "M44 50 L200 50 L182 120 L60 120 Z";
   const gridLines = [
     "M50 72 L196 72",
@@ -393,6 +390,7 @@ export function patternSvgParts(patternId, colorCss, patternUid) {
   if (isMulticolorPattern(id)) {
     const colors = getPatternAccentCss(id, colorCss);
     const tile = multicolorTileSvg(id, uid, colors);
+    if (!tile) return { defs: "", overlay: "" };
     return {
       defs: `${tile}${basketWireClipSvg(uid, basketPath, gridLines)}`,
       overlay: `<g clip-path="url(#${uid}-wire)">
@@ -401,6 +399,9 @@ export function patternSvgParts(patternId, colorCss, patternUid) {
       </g>`,
     };
   }
+
+  const tile = patternMaskTileSvg(id, uid);
+  if (!tile) return { defs: "", overlay: "" };
 
   return {
     defs: `${tile}
@@ -415,6 +416,8 @@ export function patternSvgParts(patternId, colorCss, patternUid) {
   };
 }
 
+let miniCartSvgUidCounter = 0;
+
 /**
  * Mini cart SVG for pattern chip buttons (matches color-chip mini cart scale).
  * @param {CartPatternId} patternId
@@ -424,7 +427,8 @@ export function patternSvgParts(patternId, colorCss, patternUid) {
 export function makePatternMiniCartSvg(patternId, colorCss) {
   const id = normalizePatternId(patternId);
   const c = colorCss || "#ff2bd6";
-  const uid = `m${Math.random().toString(36).slice(2, 7)}`;
+  miniCartSvgUidCounter += 1;
+  const uid = `m${miniCartSvgUidCounter}`;
   const basket = "M10 10 L40 10 L36 24 L14 24 Z";
   const grid = ["M12 16 L38 16", "M14 20 L36 20", "M18 10 L17 24", "M26 10 L26 24", "M32 10 L33 24"];
 

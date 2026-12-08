@@ -105,6 +105,7 @@ if (typeof window !== "undefined") {
  * @typedef {{
  *   events: Record<string, number>,
  *   killsByLevel: Record<string, number>,
+ *   roundsByLevel: Record<string, number>,
  *   patterns: Record<string, boolean>,
  *   sunglasses: Record<string, boolean>,
  *   customColor: boolean,
@@ -120,6 +121,13 @@ function emptyState() {
       classicRecord: 0,
       backrooms: 0,
       zanzibar: 0,
+      rooftop: 0,
+    },
+    roundsByLevel: {
+      classicRecord: 0,
+      backrooms: 0,
+      zanzibar: 0,
+      rooftop: 0,
     },
     patterns: { [FREE_PATTERN]: true },
     sunglasses: { [FREE_SUNGLASSES]: true },
@@ -147,6 +155,12 @@ export function normalizeState(raw) {
     base.killsByLevel = {
       ...base.killsByLevel,
       .../** @type {Record<string, number>} */ (o.killsByLevel),
+    };
+  }
+  if (o.roundsByLevel && typeof o.roundsByLevel === "object") {
+    base.roundsByLevel = {
+      ...base.roundsByLevel,
+      .../** @type {Record<string, number>} */ (o.roundsByLevel),
     };
   }
   if (o.patterns && typeof o.patterns === "object") {
@@ -186,6 +200,7 @@ function persist(state) {
   storageSetJson(STORAGE_KEYS.unlocks, {
     events: state.events,
     killsByLevel: state.killsByLevel,
+    roundsByLevel: state.roundsByLevel,
     patterns: state.patterns,
     sunglasses: state.sunglasses,
     customColor: state.customColor,
@@ -246,6 +261,7 @@ function evaluateGrants(state) {
     levels: { ...state.levels },
     events: { ...state.events },
     killsByLevel: { ...state.killsByLevel },
+    roundsByLevel: { ...state.roundsByLevel },
   };
 
   for (const [id, def] of Object.entries(PATTERN_UNLOCKS)) {
@@ -274,7 +290,13 @@ function evaluateGrants(state) {
 
   for (const [levelId, def] of Object.entries(LEVEL_UNLOCKS)) {
     if (def.free || next.levels[levelId]) continue;
-    if (def.killsOnLevel) {
+    if (def.roundsOnLevel) {
+      const n = next.roundsByLevel[def.roundsOnLevel] || 0;
+      if (n >= (def.goal || 0)) {
+        next.levels[levelId] = true;
+        granted.push(`${def.label} unlocked!`);
+      }
+    } else if (def.killsOnLevel) {
       const n = next.killsByLevel[def.killsOnLevel] || 0;
       if (n >= (def.goal || 0)) {
         next.levels[levelId] = true;
@@ -318,6 +340,23 @@ export const unlockStore = createStore((set, get) => ({
       [levelId]: (prev.killsByLevel[levelId] || 0) + amount,
     };
     const { state: next, granted } = evaluateGrants({ ...prev, killsByLevel });
+    set(next);
+    persist(next);
+    for (const msg of granted) notifyUnlock(msg);
+  },
+
+  /**
+   * @param {string} levelId
+   * @param {number} [amount]
+   */
+  recordRoundOnLevel: (levelId, amount = 1) => {
+    if (!levelId || amount <= 0) return;
+    const prev = get();
+    const roundsByLevel = {
+      ...prev.roundsByLevel,
+      [levelId]: (prev.roundsByLevel[levelId] || 0) + amount,
+    };
+    const { state: next, granted } = evaluateGrants({ ...prev, roundsByLevel });
     set(next);
     persist(next);
     for (const msg of granted) notifyUnlock(msg);
@@ -443,7 +482,10 @@ export function getLevelUnlockStatus(levelId) {
       hint: isDevUnlockAll() ? "Dev unlock all" : (def?.hint || ""),
     };
   }
-  const progress = unlockStore.getState().killsByLevel[def.killsOnLevel || ""] || 0;
+  const state = unlockStore.getState();
+  const progress = def.roundsOnLevel
+    ? (state.roundsByLevel[def.roundsOnLevel] || 0)
+    : (state.killsByLevel[def.killsOnLevel || ""] || 0);
   const goal = def.goal || 1;
   return {
     unlocked: isLevelUnlocked(levelId),
@@ -485,4 +527,6 @@ export const UnlockTracker = {
   recordEvent: (event, amount = 1) => unlockStore.getState().recordEvent(event, amount),
   recordKillOnLevel: (levelId, amount = 1) =>
     unlockStore.getState().recordKillOnLevel(levelId, amount),
+  recordRoundOnLevel: (levelId, amount = 1) =>
+    unlockStore.getState().recordRoundOnLevel(levelId, amount),
 };

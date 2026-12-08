@@ -135,8 +135,8 @@ export const ANNOUNCER_LINES = {
   },
 };
 
-/** Remembers the last variant index played per event id so it never repeats back-to-back. */
-const _lastIndexByEvent = new Map();
+/** Remembers the last variant template played per event id so it never repeats back-to-back. */
+const _lastLineByEvent = new Map();
 
 /**
  * Substitutes `{token}` placeholders in a line with values from data.
@@ -178,16 +178,18 @@ export function getAnnouncerLine(eventId, data = {}, locale = "en") {
   });
   const variants = satisfied.length > 0 ? satisfied : allVariants;
 
-  let index = 0;
+  let pool = variants;
   if (variants.length > 1) {
-    const lastIndex = _lastIndexByEvent.get(eventId);
-    do {
-      index = Math.floor(Math.random() * variants.length);
-    } while (index === lastIndex);
+    const lastLine = _lastLineByEvent.get(eventId);
+    if (lastLine !== undefined) {
+      const filtered = variants.filter((line) => line !== lastLine);
+      if (filtered.length > 0) pool = filtered;
+    }
   }
-  _lastIndexByEvent.set(eventId, index);
+  const chosen = pool[Math.floor(Math.random() * pool.length)];
+  _lastLineByEvent.set(eventId, chosen);
 
-  return fillTokens(variants[index], data);
+  return fillTokens(chosen, data);
 }
 
 /**
@@ -196,5 +198,5 @@ export function getAnnouncerLine(eventId, data = {}, locale = "en") {
  * @returns {void}
  */
 export function resetAnnouncerLineState() {
-  _lastIndexByEvent.clear();
+  _lastLineByEvent.clear();
 }

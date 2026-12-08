@@ -34,6 +34,12 @@ let onVisibility = null;
 /** @type {(() => void) | null} */
 let onPageHide = null;
 let started = false;
+/** @type {Promise<{ installId: string | null, valid: boolean | null }> | null} */
+let bootPromise = null;
+/** Deduplicates visibilitychange(hidden) + pagehide double heartbeats on tab close. */
+let hiddenPulseSent = false;
+/** Test-only override so glitchPlatform.test.js can exercise enabled() under Vitest. */
+let allowInDevForTest = false;
 /**
  * False when Desktop App passed install_id but not user_install_id.
  * Create-by-user_install_id would mint a different row and steal identity.
@@ -80,9 +86,16 @@ function readLaunchParams() {
 function deviceSnapshot() {
   const touch =
     typeof navigator !== "undefined" && (navigator.maxTouchPoints ?? 0) > 0;
+  const coarsePointer =
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(pointer: coarse)").matches
+      : false;
+  const narrowViewport =
+    typeof window !== "undefined" && (window.innerWidth || 0) > 0 && window.innerWidth < 1024;
+  const isMobile = coarsePointer || (touch && narrowViewport);
   return {
     platform: "web",
-    device_type: touch ? "mobile" : "desktop",
+    device_type: isMobile ? "mobile" : "desktop",
     operating_system:
       typeof navigator !== "undefined"
         ? String(
@@ -96,6 +109,9 @@ function deviceSnapshot() {
 
 function enabled() {
   if (typeof window === "undefined") return false;
+  if (!allowInDevForTest && (Boolean(import.meta.env?.DEV) || import.meta.env?.MODE === "test")) {
+    return false;
+  }
   if (isAnalyticsOptedOut()) return false;
   return Boolean(getGlitchTitleToken());
 }
@@ -245,12 +261,23 @@ function unbindLifecycle() {
 
 function bindLifecycle() {
   unbindLifecycle();
+  hiddenPulseSent = false;
   onVisibility = () => {
-    if (document.visibilityState === "hidden") pulseHeartbeat();
+    if (document.visibilityState === "hidden") {
+      if (!hiddenPulseSent) {
+        hiddenPulseSent = true;
+        pulseHeartbeat();
+      }
+    } else {
+      hiddenPulseSent = false;
+    }
   };
   onPageHide = () => {
     stopHeartbeat();
-    pulseHeartbeat();
+    if (!hiddenPulseSent) {
+      hiddenPulseSent = true;
+      pulseHeartbeat();
+    }
   };
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("pagehide", onPageHide);
@@ -304,10 +331,11 @@ function finishBoot(check) {
 async function createThenValidate() {
   const created = await createOrHeartbeatInstall();
   if (created.status === 401 || created.status === 403 || created.status === 422) {
+    installId = null;
     lastValidation = { valid: false, reason: created.reason, raw: null };
-    return { installId, valid: false };
+    return { installId: null, valid: false };
   }
-  if (!installId) return { installId: null, valid: null };
+  if (!created.ok || !installId) return { installId: null, valid: null };
 
   let check = await validateInstall(installId);
   if (!check.valid && check.reason === "INSTALL_NOT_FOUND") {
@@ -323,9 +351,13 @@ async function createThenValidate() {
  * @returns {Promise<{ installId: string | null, valid: boolean | null }>}
  */
 export async function installGlitchPlatform() {
-  if (started) return { installId, valid: lastValidation?.valid ?? (installId ? true : null) };
+  if (bootPromise) return bootPromise;
+  if (started) return { installId, valid: lastValidation?.valid ?? null };
+  if (!enabled()) {
+    started = true;
+    return { installId: null, valid: null };
+  }
   started = true;
-  if (!enabled()) return { installId: null, valid: null };
 
   const launch = readLaunchParams();
   userInstallId =
@@ -336,37 +368,42 @@ export async function installGlitchPlatform() {
   storageSet(STORAGE_KEYS.glitchUserInstallId, userInstallId);
 
   sessionId = launch.session_id || newId();
-  storageSet(STORAGE_KEYS.glitchSessionId, sessionId);
 
   allowCreateHeartbeat = true;
   if (launch.install_id) persistInstallId(launch.install_id);
-  else persistInstallId(storageGet(STORAGE_KEYS.glitchInstallId));
 
-  try {
-    // * Desktop App install_id is the Glitch row. Validate it before any create.
-    // * Create uses user_install_id; a leftover local key would mint a new row.
-    if (launch.install_id) {
-      pinnedInstallId = launch.install_id;
-      persistInstallId(launch.install_id);
-      allowCreateHeartbeat = Boolean(launch.user_install_id);
-      const check = await validateInstall(launch.install_id);
-      if (!check.valid && check.reason === "INSTALL_NOT_FOUND") {
-        clearPersistedInstallId();
-        allowCreateHeartbeat = true;
-        return await createThenValidate();
+  bootPromise = (async () => {
+    try {
+      // * Desktop App install_id is the Glitch row. Validate it before any create.
+      // * Create uses user_install_id; a leftover local key would mint a new row.
+      if (launch.install_id) {
+        pinnedInstallId = launch.install_id;
+        persistInstallId(launch.install_id);
+        allowCreateHeartbeat = Boolean(launch.user_install_id);
+        const check = await validateInstall(launch.install_id);
+        if (!check.valid && check.reason === "INSTALL_NOT_FOUND") {
+          clearPersistedInstallId();
+          allowCreateHeartbeat = true;
+          return await createThenValidate();
+        }
+        if (allowCreateHeartbeat) {
+          await createOrHeartbeatInstall().catch(() => {});
+        }
+        return finishBoot(check);
       }
-      if (allowCreateHeartbeat) {
-        await createOrHeartbeatInstall().catch(() => {});
-      }
-      return finishBoot(check);
+      return await createThenValidate();
+    } catch (err) {
+      started = false;
+      if (err?.name === "AbortError") return { installId, valid: null };
+      // eslint-disable-next-line no-console
+      console.warn("[glitch] platform init failed", err?.message || err);
+      return { installId, valid: null };
+    } finally {
+      bootPromise = null;
     }
-    return await createThenValidate();
-  } catch (err) {
-    if (err?.name === "AbortError") return { installId, valid: null };
-    // eslint-disable-next-line no-console
-    console.warn("[glitch] platform init failed", err?.message || err);
-    return { installId, valid: null };
-  }
+  })();
+
+  return bootPromise;
 }
 
 /**
@@ -400,6 +437,11 @@ export async function trackGlitchGameEvent(stepKey, actionKey, metadata, labels)
   }
 }
 
+/** Test-only override to allow Glitch platform calls under Vitest / DEV. */
+export function __setGlitchAllowInDevForTest(allow) {
+  allowInDevForTest = Boolean(allow);
+}
+
 /** Test-only singleton reset. */
 export function __resetGlitchPlatformForTest() {
   stopHeartbeat();
@@ -409,6 +451,9 @@ export function __resetGlitchPlatformForTest() {
   sessionId = null;
   lastValidation = null;
   started = false;
+  bootPromise = null;
+  hiddenPulseSent = false;
+  allowInDevForTest = false;
   allowCreateHeartbeat = true;
   pinnedInstallId = null;
 }

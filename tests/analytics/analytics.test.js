@@ -95,17 +95,58 @@ describe("analytics — queue + batching", () => {
     expect(sink.batches[0].events[0].pageHost).toBe("explicit.example");
   });
 
-  it("keeps props flat: drops nested objects, clamps long strings", () => {
+  it("keeps props flat: drops nested objects, non-finite numbers, clamps long strings", () => {
     const sink = memorySink();
     initAnalytics({ sink });
-    trackEvent("weird", { ok: 1, nested: { a: 1 }, fn: () => {}, long: "x".repeat(500), nul: null });
+    trackEvent("weird", {
+      ok: 1,
+      nan: Number.NaN,
+      inf: Number.POSITIVE_INFINITY,
+      nested: { a: 1 },
+      fn: () => {},
+      long: "x".repeat(500),
+      nul: null,
+    });
     flushAnalytics();
     const evt = sink.batches[0].events[0];
     expect(evt.ok).toBe(1);
+    expect(evt.nan).toBeUndefined();
+    expect(evt.inf).toBeUndefined();
     expect(evt.nested).toBeUndefined();
     expect(evt.fn).toBeUndefined();
     expect(evt.nul).toBeUndefined();
     expect(evt.long.length).toBe(80);
+  });
+
+  it("mints and persists clientId at flush when netcode has not run yet", () => {
+    const sink = memorySink();
+    initAnalytics({ sink });
+    trackEvent("session_start", { mode: "solo" });
+    flushAnalytics("test");
+    const cid = sink.batches[0].clientId;
+    expect(typeof cid).toBe("string");
+    expect(cid.length).toBeGreaterThan(0);
+    expect(localStorage.getItem(STORAGE_KEYS.clientId)).toBe(cid);
+  });
+
+  it("beaconSink falls back to keepalive fetch when navigator.sendBeacon returns false", () => {
+    const sendBeaconSpy = vi.fn(() => false);
+    const fetchSpy = vi.fn(() => Promise.resolve({ ok: true }));
+    vi.stubGlobal("fetch", fetchSpy);
+    const origBeacon = navigator.sendBeacon;
+    Object.defineProperty(navigator, "sendBeacon", { value: sendBeaconSpy, configurable: true });
+    try {
+      initAnalytics({ dev: false });
+      trackEvent("session_start");
+      flushAnalytics("test");
+      expect(sendBeaconSpy).toHaveBeenCalledOnce();
+      expect(fetchSpy).toHaveBeenCalledOnce();
+      expect(fetchSpy.mock.calls[0][0]).toBe("/api/analytics");
+      expect(fetchSpy.mock.calls[0][1].keepalive).toBe(true);
+    } finally {
+      Object.defineProperty(navigator, "sendBeacon", { value: origBeacon, configurable: true });
+      vi.unstubAllGlobals();
+    }
   });
 
   it("an event storm becomes bounded batches, never an unbounded queue", () => {
@@ -236,5 +277,24 @@ describe("analytics — Glitch bridge", () => {
     expect(trackGlitchEvent("engagement", "menu_click", { action: "solo" })).toBe(false);
     expect(trackEventSpy).not.toHaveBeenCalled();
     delete window.GameAnalyticsTracker;
+  });
+
+  it("buffers trackGlitchEvent while async game-analytics.js is loading and drains on load", () => {
+    const prev = window.happyDOM?.settings?.handleDisabledFileLoadingAsSuccess;
+    if (window.happyDOM?.settings) window.happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
+    const script = document.createElement("script");
+    script.src = "https://api.glitch.fun/js/game-analytics.js";
+    document.head.appendChild(script);
+    try {
+      expect(trackGlitchEvent("engagement", "session_start", { referrerHost: "direct" })).toBe(false);
+      const trackEventSpy = vi.fn();
+      window.GameAnalyticsTracker = { trackEvent: trackEventSpy };
+      script.dispatchEvent(new Event("load"));
+      expect(trackEventSpy).toHaveBeenCalledWith("engagement", "session_start", { referrerHost: "direct" });
+    } finally {
+      script.remove();
+      delete window.GameAnalyticsTracker;
+      if (window.happyDOM?.settings) window.happyDOM.settings.handleDisabledFileLoadingAsSuccess = prev;
+    }
   });
 });

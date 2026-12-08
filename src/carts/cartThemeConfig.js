@@ -76,7 +76,7 @@
 export const DEFAULT_CART_THEME = "rave";
 
 /**
- * * Six "Mirror Finish" sunglasses styles. Each is a metallic mirrored lens color
+ * * Nine "Mirror Finish" sunglasses styles. Each is a metallic mirrored lens color
  * * applied to the GLB face assembly (solid frame + procedural lenses) in cartRaveGltf.js.
  * @type {ReadonlyArray<SunglassesStyleDef>}
  */

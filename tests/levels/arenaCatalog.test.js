@@ -7,7 +7,11 @@ import { MULTIPLAYER_LEVEL_IDS, QUICKPLAY_ARENA_IDS } from "../../shared/arenaPo
 import { ARENA_BY_ID, ARENA_CATALOG } from "../../src/levels/arenaCatalog.js";
 import { LEVEL_IMPORTERS, resolveLevelId } from "../../src/levels/index.js";
 import { FREE_LEVEL, LEVEL_UNLOCKS } from "../../src/unlockConfig.js";
-import { normalizeState } from "../../src/stores/unlockStore.js";
+import {
+  normalizeState,
+  unlockStore,
+  onUnlockGranted,
+} from "../../src/stores/unlockStore.js";
 import { LEVEL_MUSIC } from "../../src/music/levelMusic.js";
 import { ARENA_AMBIENCE } from "../../src/ambience/arenaAmbience.js";
 
@@ -67,23 +71,29 @@ describe("resolveLevelId", () => {
   });
 });
 
-// * UNLOCK-ORDER-1 progression chain + its save migration. The chain is Sundial (free)
-// * -> Storerooms (10 KOs on Sundial) -> Cart Rave (15 KOs on Storerooms), while
-// * ARENA_CATALOG's array order stays the quickplay rotation (asserted above).
+// * Progression chain + its save migration. The chain is Sundial (free)
+// * -> Storerooms (1 round on Sundial) -> Cart Rave (1 round on Storerooms)
+// * -> Night Shift (1 round on Cart Rave), while ARENA_CATALOG's array order
+// * stays the quickplay rotation (asserted above).
 describe("unlock progression order", () => {
-  it("starts at Sundial Station and ends at Cart Rave", () => {
+  it("starts at Sundial Station and chains through Night Shift (1 round each)", () => {
     expect(FREE_LEVEL).toBe("zanzibar");
     expect(LEVEL_UNLOCKS.zanzibar.free).toBe(true);
-    expect(LEVEL_UNLOCKS.backrooms.killsOnLevel).toBe("zanzibar");
-    expect(LEVEL_UNLOCKS.classicRecord.killsOnLevel).toBe("backrooms");
+    expect(LEVEL_UNLOCKS.backrooms.roundsOnLevel).toBe("zanzibar");
+    expect(LEVEL_UNLOCKS.backrooms.goal).toBe(1);
+    expect(LEVEL_UNLOCKS.classicRecord.roundsOnLevel).toBe("backrooms");
+    expect(LEVEL_UNLOCKS.classicRecord.goal).toBe(1);
     expect(LEVEL_UNLOCKS.classicRecord.free).toBeUndefined();
+    expect(LEVEL_UNLOCKS.rooftop.roundsOnLevel).toBe("classicRecord");
+    expect(LEVEL_UNLOCKS.rooftop.goal).toBe(1);
+    expect(LEVEL_UNLOCKS.rooftop.free).toBeUndefined();
   });
 
   it("every gate names an arena that is earlier in the chain", () => {
     // * Guards against a future edit producing a cycle or a gate on a locked arena.
-    const order = ["zanzibar", "backrooms", "classicRecord"];
+    const order = ["zanzibar", "backrooms", "classicRecord", "rooftop"];
     for (const [i, id] of order.entries()) {
-      const gate = LEVEL_UNLOCKS[id].killsOnLevel;
+      const gate = LEVEL_UNLOCKS[id].roundsOnLevel;
       if (!gate) continue;
       expect(order.indexOf(gate), `${id} gated on ${gate}`).toBeLessThan(i);
     }
@@ -92,13 +102,15 @@ describe("unlock progression order", () => {
   it("hint copy names the arena the gate actually reads", () => {
     expect(LEVEL_UNLOCKS.backrooms.hint).toContain("Sundial Station");
     expect(LEVEL_UNLOCKS.classicRecord.hint).toContain("The Storerooms");
+    expect(LEVEL_UNLOCKS.rooftop.hint).toContain("Cart Rave");
   });
 
-  it("a fresh save gets Sundial only — never Cart Rave", () => {
+  it("a fresh save gets Sundial only — never Cart Rave or Night Shift", () => {
     for (const raw of [null, undefined, {}, { levels: {} }, { levels: { backrooms: true } }]) {
       const state = normalizeState(raw);
       expect(state.levels.zanzibar).toBe(true);
       expect(state.levels.classicRecord).toBeUndefined();
+      expect(state.levels.rooftop).toBeUndefined();
     }
   });
 
@@ -109,5 +121,36 @@ describe("unlock progression order", () => {
     expect(state.levels.classicRecord).toBe(true);
     expect(state.levels.zanzibar).toBe(true);
     expect(state.killsByLevel.classicRecord).toBe(7);
+  });
+
+  it("playing 1 round on each arena unlocks the next arena in sequence", () => {
+    const prev = unlockStore.getState();
+    const grants = [];
+    const unsub = onUnlockGranted((msg) => grants.push(msg));
+    try {
+      unlockStore.setState(normalizeState(null));
+
+      expect(unlockStore.getState().levels.backrooms).toBeUndefined();
+      expect(unlockStore.getState().levels.classicRecord).toBeUndefined();
+      expect(unlockStore.getState().levels.rooftop).toBeUndefined();
+
+      unlockStore.getState().recordRoundOnLevel("zanzibar");
+      expect(unlockStore.getState().levels.backrooms).toBe(true);
+      expect(unlockStore.getState().roundsByLevel.zanzibar).toBe(1);
+      expect(grants).toContain("The Storerooms unlocked!");
+
+      unlockStore.getState().recordRoundOnLevel("backrooms");
+      expect(unlockStore.getState().levels.classicRecord).toBe(true);
+      expect(unlockStore.getState().roundsByLevel.backrooms).toBe(1);
+      expect(grants).toContain("Cart Rave unlocked!");
+
+      unlockStore.getState().recordRoundOnLevel("classicRecord");
+      expect(unlockStore.getState().levels.rooftop).toBe(true);
+      expect(unlockStore.getState().roundsByLevel.classicRecord).toBe(1);
+      expect(grants).toContain("Night Shift unlocked!");
+    } finally {
+      unsub();
+      unlockStore.setState(prev);
+    }
   });
 });

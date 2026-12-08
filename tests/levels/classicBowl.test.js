@@ -12,6 +12,7 @@ import {
   crowdCarts,
   stadiumGroup,
   crowdPointLightEntries,
+  crowdBulbInstancedMesh,
   applyCrowdBudget,
 } from "../../src/effects/crowd.js";
 import { CART_COLORS } from "../../shared/palette.js";
@@ -107,14 +108,22 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
     initCrowd(sceneA, CART_COLORS, pitR);
     const matA = new THREE.Matrix4();
     crowdLayers[0].mesh.getMatrixAt(0, matA);
-    const bulbPosA = crowdPointLightEntries.map((e) => e.bulb.position.toArray());
+    const bulbMat = new THREE.Matrix4();
+    const bulbPos = new THREE.Vector3();
+    const bulbPosA = crowdPointLightEntries.map((e) => {
+      crowdBulbInstancedMesh.getMatrixAt(e.index, bulbMat);
+      return bulbPos.setFromMatrixPosition(bulbMat).toArray();
+    });
     disposeObject3D(sceneA);
 
     const sceneB = new THREE.Scene();
     initCrowd(sceneB, CART_COLORS, pitR);
     const matB = new THREE.Matrix4();
     crowdLayers[0].mesh.getMatrixAt(0, matB);
-    const bulbPosB = crowdPointLightEntries.map((e) => e.bulb.position.toArray());
+    const bulbPosB = crowdPointLightEntries.map((e) => {
+      crowdBulbInstancedMesh.getMatrixAt(e.index, bulbMat);
+      return bulbPos.setFromMatrixPosition(bulbMat).toArray();
+    });
     disposeObject3D(sceneB);
 
     expect(Array.from(matA.elements)).toEqual(Array.from(matB.elements));
@@ -137,8 +146,8 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
     expect(glowMat.toneMapped).toBe(false);
     expect(glowMat.blending).toBe(THREE.AdditiveBlending);
 
-    // * 4 crowd layers + stadiumGroup + 24 festoon bulbs = 29 mirror exclusions.
-    expect(getMirrorExcludeCount()).toBe(29);
+    // * 4 crowd layers + stadiumGroup + 1 instanced festoon bulbs mesh = 6 mirror exclusions.
+    expect(getMirrorExcludeCount()).toBe(6);
     for (const layer of crowdLayers) {
       assertFiniteGeometry(layer.mesh);
     }
@@ -213,14 +222,17 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
       { r0: pitR + 33.7, r1: pitR + 55.7, y0: 12 },
     ];
     expect(crowdPointLightEntries.length).toBe(24);
+    expect(crowdBulbInstancedMesh && crowdBulbInstancedMesh.count === 24).toBe(true);
     let realLights = 0;
     for (let i = 0; i < crowdPointLightEntries.length; i += 1) {
       const entry = crowdPointLightEntries[i];
       if (entry.light) realLights += 1;
-      const r = Math.hypot(entry.bulb.position.x, entry.bulb.position.z);
+      crowdBulbInstancedMesh.getMatrixAt(entry.index, m);
+      p.setFromMatrixPosition(m);
+      const r = Math.hypot(p.x, p.z);
       const deck = decks[i % 2];
       const deckSurfaceY = deck.y0 + (r - deck.r0) * 0.4;
-      expect(entry.bulb.position.y).toBeGreaterThan(deckSurfaceY + 2.0);
+      expect(p.y).toBeGreaterThan(deckSurfaceY + 2.0);
     }
     expect(realLights).toBe(4);
 

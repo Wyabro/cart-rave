@@ -45,6 +45,8 @@ import { clamp } from "../utils.js";
  *   cart: any,
  *   baseRadius: number,
  *   length: number,
+ *   baseCoreOpacity: number,
+ *   baseGlowOpacity: number,
  * }} RamBoostStreakEntry */
 
 /** @type {RamBoostStreakEntry[]} */
@@ -82,6 +84,10 @@ let sceneRef = null;
  * @param {RamBoostVisualConfig | null | undefined} config
  */
 export function initRamBoostStreaks(scene, config) {
+  for (const s of ramBoostStreakFreeList) {
+    s.coreMat?.dispose?.();
+    s.glowMat?.dispose?.();
+  }
   sceneRef = scene;
   ramBoostConfig = config ?? null;
   ramBoostStreaks = [];
@@ -278,6 +284,8 @@ function buildStreakEntry() {
     cart: null,
     baseRadius: 0,
     length: 0,
+    baseCoreOpacity: 0.52,
+    baseGlowOpacity: 0.62,
   };
 }
 
@@ -426,10 +434,12 @@ function spawnRamBoostStreakForCart(cart, birthMs, variant = {}) {
   entry.group.scale.set(baseRadius, streakLength, baseRadius);
 
   entry.birthMs = birthMs;
-  entry.durationMs = rb.streakDurationSec * 1000;
+  entry.durationMs = Math.max(1, (rb.streakDurationSec || 0.25) * 1000);
   entry.cart = cart;
   entry.baseRadius = baseRadius;
   entry.length = streakLength;
+  entry.baseCoreOpacity = coreOpacity;
+  entry.baseGlowOpacity = glowOpacity;
 
   ramBoostStreaks.push(entry);
 }
@@ -478,9 +488,10 @@ export function updateRamBoostStreaks(nowMs) {
 
   for (let i = ramBoostStreaks.length - 1; i >= 0; i -= 1) {
     const s = ramBoostStreaks[i];
-    const t = (nowMs - s.birthMs) / s.durationMs;
+    const t = Math.max(0, (nowMs - s.birthMs) / Math.max(1, s.durationMs));
     if (t >= 1) {
       sceneRef.remove(s.group);
+      s.cart = null;
       ramBoostStreaks.splice(i, 1);
       ramBoostStreakFreeList.push(s);
       continue;
@@ -497,7 +508,8 @@ export function updateRamBoostStreaks(nowMs) {
       ? 1 + 0.22 * Math.sin(nowMs * 0.001 * Math.PI * 2 * pulseHz)
       : 1;
 
-    const coreBase = ramBoostConfig?.streakCoreOpacity ?? 0.85;
+    const coreBase = s.baseCoreOpacity ?? (ramBoostConfig?.streakCoreOpacity ?? 0.52);
+    const entryGlowBase = s.baseGlowOpacity ?? glowBase;
     const timeSec = nowMs * 0.001;
     // * Life + time drive the energy shader; opacity keeps config/pulse control.
     // * Allow >1 opacity into the shader — additive HDR headroom for bloom.
@@ -506,6 +518,6 @@ export function updateRamBoostStreaks(nowMs) {
     s.coreMat.uniforms.uOpacity.value = fade * coreBase * pulse;
     s.glowMat.uniforms.uLife.value = t;
     s.glowMat.uniforms.uTime.value = timeSec;
-    s.glowMat.uniforms.uOpacity.value = fade * glowBase * pulse;
+    s.glowMat.uniforms.uOpacity.value = fade * entryGlowBase * pulse;
   }
 }

@@ -202,13 +202,53 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
     expect(scene.children.length).toBe(childCountBefore);
   });
 
-  it("guards every GLSL pow() inside water-plume shader against negative/zero bases", () => {
-    const plumeMatch = waterSrc.match(/const WATER_PLUME_FRAGMENT_SHADER = \/\* glsl \*\/ `([\s\S]*?)`;/);
-    expect(plumeMatch).toBeTruthy();
-    const powCalls = plumeMatch[1].match(/pow\s*\([^)]+\)/g) || [];
+  it("guards every GLSL pow() across waterDeathFx.js against negative/zero bases and guards atan(0,0)", () => {
+    const codeOnly = waterSrc.replace(/\/\/[^\n]*/g, "");
+    const powCalls = codeOnly.match(/pow\s*\([^)]+\)/g) || [];
     expect(powCalls.length).toBeGreaterThan(0);
     for (const call of powCalls) {
       expect(call).toMatch(/pow\s*\(\s*max\s*\(/);
     }
+    expect(waterSrc).toMatch(/length\(p\)\s*>\s*1e-5\s*\?\s*atan\(p\.y,\s*p\.x\)\s*:\s*0\.0/);
+  });
+
+  it("clamps negative frame-0 elapsed and large dt spikes without NaN or inverted scales", () => {
+    const now0 = performance.now();
+    spawnWaterDeathBurst(2, -4, 0x22e6ff);
+    // * Frame 0 with now < startMs and a huge tab-switch dt spike.
+    updateWaterDeathFx([], now0 - 50, 1.5);
+    const geyser = /** @type {THREE.Mesh} */ (scene.getObjectByName("waterDeathGeyser"));
+    const sprayArcs = /** @type {THREE.InstancedMesh} */ (scene.getObjectByName("waterDeathSprayArcs"));
+    expect(geyser).toBeInstanceOf(THREE.Mesh);
+    expect(geyser.scale.x).toBeGreaterThan(0);
+    expect(geyser.scale.y).toBeGreaterThan(0);
+    const geyserMat = /** @type {THREE.ShaderMaterial} */ (geyser.material);
+    expect(geyserMat.uniforms.uProgress.value).toBeGreaterThanOrEqual(0);
+    expect(geyserMat.uniforms.uOpacity.value).toBeGreaterThanOrEqual(0);
+
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < sprayArcs.count; i += 1) {
+      sprayArcs.getMatrixAt(i, m);
+      for (const el of m.elements) expect(Number.isFinite(el)).toBe(true);
+    }
+  });
+
+  it("restores waterRippleUniforms when re-registering an already-patched water material", () => {
+    const waterMat = new THREE.MeshStandardMaterial();
+    setWaterDeathEnvironment({ scene, waterY: -2.0, waterMat });
+    expect(waterMat.userData.waterRipplePatched).toBe(true);
+    expect(waterMat.userData.waterRippleUniforms).toBeTruthy();
+
+    // * Clear and re-register the same material: uRippleTime must keep advancing.
+    setWaterDeathEnvironment(null);
+    setWaterDeathEnvironment({ scene, waterY: -2.0, waterMat });
+    const now = performance.now() + 5000;
+    updateWaterDeathFx([], now, 0.016);
+    expect(waterMat.userData.waterRippleUniforms.uRippleTime.value).toBeCloseTo(now * 0.001, 2);
+  });
+
+  it("ignores non-finite coordinates in spawnWaterDeathBurst", () => {
+    spawnWaterDeathBurst(Number.NaN, 0, 0xff2bd6);
+    expect(scene.getObjectByName("waterDeathGeyser")).toBeUndefined();
   });
 });

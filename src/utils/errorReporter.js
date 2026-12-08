@@ -95,7 +95,8 @@ export function sendErrorLogLimited(error, context = {}) {
   reportsSent += 1;
   // * Crash-frequency analytics: the count/kind of an error, not its contents — the full
   // * message/stack goes to /api/log-error below (already rate-limited by this wrapper).
-  trackEvent("client_error", { context: String(context.context ?? "unknown") });
+  const errorContext = String(context.context ?? "unknown");
+  trackEvent("client_error", { reason: errorContext, context: errorContext });
   sendErrorLog(error, context);
 }
 

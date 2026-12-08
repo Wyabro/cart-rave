@@ -89,8 +89,8 @@ function getDefaultCustomization() {
 
 /**
  * * Normalizes an arbitrary value to a valid sunglasses style id from {@link SUNGLASSES_STYLES},
- * * falling back to {@link DEFAULT_SUNGLASSES_STYLE}. Mirror-finish sunglasses are rave-only and
- * * not networked, so unknown / missing values silently default to silver mirror.
+ * * falling back to {@link DEFAULT_SUNGLASSES_STYLE}. Unknown / missing values silently
+ * * default to silver mirror.
  *
  * @param {unknown} value
  * @returns {SunglassesStyleId}
@@ -294,7 +294,6 @@ function buildStoragePayload(normalized) {
     colorMode: normalized.colorMode,
     color: normalized.colorMode === "custom" ? CUSTOM_COLOR_ID : normalized.color,
     customHue: normalized.customHue,
-    customHex: normalized.hex,
     pattern: normalized.pattern,
     sunglassesStyle: normalized.sunglassesStyle,
   };
@@ -351,15 +350,18 @@ export function wireCustomizationStorageSync() {
  * @param {{ colorMode?: ColorMode, color?: string, customHue?: number, pattern?: string, sunglassesStyle?: string }} input
  * @returns {PlayerCustomization}
  */
-export function savePlayerCustomization(input) {
+export function savePlayerCustomization(input = {}) {
+  const safeInput = input && typeof input === "object" ? input : {};
   const current = loadPlayerCustomization();
   // * Partial saves (e.g. sunglasses/pattern-only) must not downgrade a
   // * custom-hue player back to preset — that collapses color to PALETTE[0].
-  let colorMode = (input.colorMode ?? current.colorMode) === "custom" ? "custom" : "preset";
-  let color = input.color ?? current.color;
-  let customHue = input.customHue ?? current.customHue;
-  let pattern = normalizePatternId(input.pattern ?? current.pattern);
-  let sunglassesStyle = normalizeSunglassesStyleId(input.sunglassesStyle ?? current.sunglassesStyle);
+  let colorMode = (safeInput.colorMode ?? (safeInput.color === CUSTOM_COLOR_ID ? "custom" : current.colorMode)) === "custom"
+    ? "custom"
+    : "preset";
+  let color = safeInput.color ?? current.color;
+  let customHue = safeInput.customHue ?? current.customHue;
+  let pattern = normalizePatternId(safeInput.pattern ?? current.pattern);
+  let sunglassesStyle = normalizeSunglassesStyleId(safeInput.sunglassesStyle ?? current.sunglassesStyle);
 
   // * Reject locked cosmetics (menu should not offer them; belt-and-suspenders).
   const clamped = clampCustomizationToUnlocks({ colorMode, pattern, sunglassesStyle });
@@ -509,13 +511,19 @@ function isLocalHumanSlot(slot, youConnId) {
  * @returns {number | null}
  */
 function normalizeLookHex(value) {
-  // * Number(null) === 0 and Number("") === 0 — reject those so a pre-cosmetic
-  // * human slot (lookHex: null after human→npc recycle) falls through to CART_COLORS
-  // * instead of painting pure black neon (0x000000).
-  if (value === null || value === undefined || value === "") return null;
-  const n = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(n)) return null;
-  return Math.floor(n) & 0xffffff;
+  // * Number(null) === 0, Number("") === 0, Number(" ") === 0, Number(false) === 0 — reject
+  // * non-numeric types and blank strings so a pre-cosmetic human slot falls through to
+  // * CART_COLORS instead of painting pure black neon (0x000000).
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? (Math.floor(value) & 0xffffff) : null;
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed === "") return null;
+    const n = Number(trimmed);
+    return Number.isFinite(n) ? (Math.floor(n) & 0xffffff) : null;
+  }
+  return null;
 }
 
 /**
@@ -547,7 +555,7 @@ export function resolveCartNeonHex(slot, ctx = {}) {
   if (syncedLook !== null) return syncedLook;
 
   const c = slot.color;
-  if (typeof c === "number") return c;
+  if (typeof c === "number" && Number.isFinite(c)) return Math.floor(c) & 0xffffff;
   return CART_COLORS[c]?.hex ?? 0x888888;
 }
 

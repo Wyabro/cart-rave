@@ -20,7 +20,6 @@ const HORIZONTAL_RAILS_BACK = 4;
 const VERTICAL_RAILS_BACK = 6;
 const BOTTOM_GRID_ALONG_X = 5;
 const BOTTOM_GRID_ALONG_Z = 5;
-const BOTTOM_Z_SEGMENTS = 10;
 
 const CART_DIMS = {
   halfW: BASKET_WIDTH * 0.5,
@@ -308,23 +307,14 @@ function buildBasketWireframe(frameGeometries, baseColor, dims) {
 
   for (let k = 0; k < HORIZONTAL_RAILS_LONG; k += 1) {
     const f = (k + 1) / (HORIZONTAL_RAILS_LONG + 1);
-    const segs = BOTTOM_Z_SEGMENTS;
-    for (let s = 0; s < segs; s += 1) {
-      const t0 = s / segs;
-      const t1 = (s + 1) / segs;
-      const z0 = frontZ + t0 * (backZ - frontZ);
-      const z1 = frontZ + t1 * (backZ - frontZ);
-      const h0 = wallHeight(z0);
-      const h1 = wallHeight(z1);
-      const y0 = yBottom(z0) + f * h0;
-      const y1 = yBottom(z1) + f * h1;
-      _p0.set(-halfW, y0, z0);
-      _p1.set(-halfW, y1, z1);
-      pushRailGeometry(frameGeometries, _p0, _p1, railR, railSeg);
-      _p0.set(halfW, y0, z0);
-      _p1.set(halfW, y1, z1);
-      pushRailGeometry(frameGeometries, _p0, _p1, railR, railSeg);
-    }
+    const yFront = yBottom(frontZ) + f * wallHeight(frontZ);
+    const yBack = yBottom(backZ) + f * wallHeight(backZ);
+    _p0.set(-halfW, yFront, frontZ);
+    _p1.set(-halfW, yBack, backZ);
+    pushRailGeometry(frameGeometries, _p0, _p1, railR, railSeg);
+    _p0.set(halfW, yFront, frontZ);
+    _p1.set(halfW, yBack, backZ);
+    pushRailGeometry(frameGeometries, _p0, _p1, railR, railSeg);
   }
 
   // * Front wall (short): grid in X at z = frontZ.
@@ -384,17 +374,10 @@ function buildBasketWireframe(frameGeometries, baseColor, dims) {
     pushRailGeometry(frameGeometries, _p0, _p1, railR, railSeg);
   }
   for (let i = 0; i < BOTTOM_GRID_ALONG_Z; i += 1) {
-    const segs = BOTTOM_Z_SEGMENTS;
-    for (let s = 0; s < segs; s += 1) {
-      const t0 = s / segs;
-      const t1 = (s + 1) / segs;
-      const z0 = frontZ + t0 * (backZ - frontZ);
-      const z1 = frontZ + t1 * (backZ - frontZ);
-      const x = -halfW + (i / Math.max(1, BOTTOM_GRID_ALONG_Z - 1)) * (2 * halfW);
-      _p0.set(x, yBottom(z0), z0);
-      _p1.set(x, yBottom(z1), z1);
-      pushRailGeometry(frameGeometries, _p0, _p1, railR, railSeg);
-    }
+    const x = -halfW + (i / Math.max(1, BOTTOM_GRID_ALONG_Z - 1)) * (2 * halfW);
+    _p0.set(x, yBottom(frontZ), frontZ);
+    _p1.set(x, yBottom(backZ), backZ);
+    pushRailGeometry(frameGeometries, _p0, _p1, railR, railSeg);
   }
 }
 
@@ -726,7 +709,7 @@ export function updateCartVisuals(root, linvelWorld, dtSec, timeMs, angvelWorld 
     localOmegaY = _localAngvel.y;
   }
 
-  const alpha = 1 - (1 - CASTER_YAW_DAMPING) ** Math.min(240 * dtSec, 1);
+  const alpha = 1 - (1 - CASTER_YAW_DAMPING) ** (Math.min(Math.max(dtSec, 0), 0.1) * 60);
   const speedNorm = clamp(speed / 14, 0, 1);
   const wobbleScale = CASTER_YAW_WOBBLE_AMPLITUDE * speedNorm;
   const t = timeMs * 0.001;

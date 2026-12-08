@@ -666,6 +666,9 @@ export function destroyCarts(options = {}) {
         worldRef.removeRigidBody(cart.body);
       }
       if (cart.mesh && scene) {
+        // * Detach shared-asset cargo bays before mesh teardown so GLTF disposal
+        // * cannot dispose shared groceryPool materials.
+        GroceryPool.removeCargoBaysFromMesh(cart.mesh);
         scene.remove(cart.mesh);
         disposeCartMeshResources(cart.mesh, cart._materialCache);
       }
@@ -770,6 +773,7 @@ export function rematchResetWorld() {
   stopAllSfx("chargeUp");
 
   Visuals.disposeAllRamBoostStreaks(ramBoostStreaksRef, sceneRef);
+  GroceryPool.resetSpills();
   GameState.clearAllHits();
   // * Drop stale prediction / reconcile seq so the next host snaps are not ignored.
   try {

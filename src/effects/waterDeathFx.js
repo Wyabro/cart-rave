@@ -583,15 +583,23 @@ let waterRippleUniforms = null;
  * @returns {void}
  */
 function patchWaterMaterialForRipples(mat) {
-  if (!mat || mat.userData?.waterRipplePatched) return;
+  if (!mat) return;
+  if (mat.userData?.waterRipplePatched) {
+    if (mat.userData.waterRippleUniforms) {
+      waterRippleUniforms = mat.userData.waterRippleUniforms;
+      waterRippleUniforms.uAmbientCaustic.value = resolveAmbientCausticStrength();
+    }
+    return;
+  }
   mat.userData.waterRipplePatched = true;
 
-  waterRippleUniforms = {
+  const localUniforms = {
     uRippleData: { value: rippleDataVecs },
     uRippleTime: { value: 0 },
     uAmbientCaustic: { value: resolveAmbientCausticStrength() },
   };
-  mat.userData.waterRippleUniforms = waterRippleUniforms;
+  waterRippleUniforms = localUniforms;
+  mat.userData.waterRippleUniforms = localUniforms;
 
   const prevOnBeforeCompile = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
@@ -599,11 +607,11 @@ function patchWaterMaterialForRipples(mat) {
 
     // * Refresh caustic strength at compile time from current tier.
     const causticStr = resolveAmbientCausticStrength();
-    waterRippleUniforms.uAmbientCaustic.value = causticStr;
+    localUniforms.uAmbientCaustic.value = causticStr;
 
-    shader.uniforms.uRippleData = waterRippleUniforms.uRippleData;
-    shader.uniforms.uRippleTime = waterRippleUniforms.uRippleTime;
-    shader.uniforms.uAmbientCaustic = waterRippleUniforms.uAmbientCaustic;
+    shader.uniforms.uRippleData = localUniforms.uRippleData;
+    shader.uniforms.uRippleTime = localUniforms.uRippleTime;
+    shader.uniforms.uAmbientCaustic = localUniforms.uAmbientCaustic;
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -646,7 +654,7 @@ function patchWaterMaterialForRipples(mat) {
           "\t\tif ( age < 0.0 || age > 4.0 ) continue;",
           "\t\tvec2 d = wXZ - uRippleData[ i ].xy;",
           "\t\tfloat dist = length( d );",
-          "\t\tfloat speed = 12.0 + str * 8.0;",
+          "\t\tfloat speed = 15.0;",
           "\t\tfloat waveR = age * speed;",
           "\t\t// * Three trailing crests behind the front for multi-band detail.",
           "\t\tfloat crest = 0.0;",
@@ -672,7 +680,7 @@ function patchWaterMaterialForRipples(mat) {
           "\t\tfloat c2 = sin( ( cp.x * 0.75 - cp.y ) * 4.0 + ct * 1.25 );",
           "\t\tfloat c3 = sin( cp.x * 5.2 + cp.y * 3.4 - ct * 0.55 );",
           "\t\tcaust = c1 * 0.45 + c2 * 0.35 + c3 * 0.25;",
-          "\t\tcaust = pow( clamp( caust * 0.5 + 0.5, 0.0, 1.0 ), 2.4 );",
+          "\t\tcaust = pow( max( clamp( caust * 0.5 + 0.5, 0.0, 1.0 ), 1e-5 ), 2.4 );",
           "\t\t// * Mild normal tilt so highlights crawl (not a second normal map).",
           "\t\trippleN += vec3( c1, 0.0, c2 ) * ( 0.12 * uAmbientCaustic );",
           "\t\tsheen += caust * 0.35 * uAmbientCaustic;",
@@ -716,6 +724,7 @@ function patchWaterMaterialForRipples(mat) {
  * @returns {void}
  */
 function pushSurfaceRipple(x, z, strength, durationMs = 2200) {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return;
   const now = performance.now();
   let idx = 0;
   let oldest = Infinity;
@@ -731,13 +740,12 @@ function pushSurfaceRipple(x, z, strength, durationMs = 2200) {
       idx = i;
     }
   }
-  rippleSlots[idx] = {
-    x,
-    z,
-    startMs: now,
-    strength: Math.min(1.5, Math.max(0.2, strength)),
-    durationMs,
-  };
+  const slot = rippleSlots[idx];
+  slot.x = x;
+  slot.z = z;
+  slot.startMs = now;
+  slot.strength = Math.min(1.5, Math.max(0.2, Number.isFinite(strength) ? strength : 0.6));
+  slot.durationMs = durationMs;
 }
 
 /**
@@ -749,13 +757,14 @@ function updateRippleUniforms(nowMs) {
   if (!waterRippleUniforms) return;
   const nowSec = nowMs * 0.001;
   waterRippleUniforms.uRippleTime.value = nowSec;
+  waterRippleUniforms.uAmbientCaustic.value = resolveAmbientCausticStrength();
   for (let i = 0; i < MAX_WATER_RIPPLES; i += 1) {
     const s = rippleSlots[i];
     const age = nowMs - s.startMs;
     const live = age >= 0 && age < s.durationMs && s.strength > 0;
-    // * Fade strength in the uniform so the shader envelope doesn't hard-cut.
+    // * Smooth linear decay to 0 so the shader envelope never hard-cuts at durationMs.
     const fade = live ? s.strength * (1 - age / s.durationMs) : 0;
-    rippleDataVecs[i].set(s.x, s.z, s.startMs * 0.001, live ? Math.max(fade, s.strength * 0.15) : 0);
+    rippleDataVecs[i].set(s.x, s.z, s.startMs * 0.001, fade);
   }
 }
 
@@ -867,7 +876,7 @@ function makeRippleOverlayMaterial(lowQ, intensity, color) {
       void main() {
         vec2 p = vUv - 0.5;
         float d = length(p) * 2.0;
-        float ang = atan(p.y, p.x);
+        float ang = length(p) > 1e-5 ? atan(p.y, p.x) : 0.0;
         // * Soft edge of the disc so the overlay doesn't clip as a hard square.
         float disc = 1.0 - smoothstep(0.92, 1.0, d);
         float rings = 0.0;
@@ -894,7 +903,7 @@ function makeRippleOverlayMaterial(lowQ, intensity, color) {
           float field = causticField(p * (1.0 + uProgress * 0.8), t);
           // * Angular sparkle so crests break into wet highlights.
           float spokes = 0.55 + 0.45 * sin(ang * 7.0 - t * 1.4 + d * 10.0);
-          caust = pow(field, 2.4) * spokes * rings;
+          caust = pow(max(field, 1e-5), 2.4) * spokes * rings;
         }
 
         float energy = rings + caust * 0.85;
@@ -920,13 +929,17 @@ function makeRippleOverlayMaterial(lowQ, intensity, color) {
  * @param {number} [neonHex]
  * @returns {void}
  */
+const _rippleTintColor = new THREE.Color(0xd8f0ff);
+
 function spawnRippleOverlay(scene, x, y, z, intensity, neonHex = 0xc8e8ff) {
+  if (!scene || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
+  if (active.length >= MAX_ACTIVE_EFFECTS) return;
   const lowQ = isLowQualityMode();
   const startMs = performance.now();
   const durationMs = 1400 + intensity * 600;
   const endScale = 6.5 + intensity * 5.5;
 
-  _tmpColor.setHex(neonHex).lerp(new THREE.Color(0xd8f0ff), 0.65);
+  _tmpColor.setHex(neonHex).lerp(_rippleTintColor, 0.65);
 
   const mat = makeRippleOverlayMaterial(lowQ, intensity, _tmpColor);
 
@@ -940,7 +953,8 @@ function spawnRippleOverlay(scene, x, y, z, intensity, neonHex = 0xc8e8ff) {
 
   addEffect({
     step(now) {
-      const t = Math.min(1, (now - startMs) / durationMs);
+      const elapsed = Math.max(0, now - startMs);
+      const t = Math.min(1, elapsed / durationMs);
       const e = 1 - (1 - t) * (1 - t) * (1 - t) * (1 - t);
       mat.uniforms.uProgress.value = t;
       mesh.scale.setScalar(0.8 + (endScale - 0.8) * e);
@@ -955,6 +969,14 @@ function spawnRippleOverlay(scene, x, y, z, intensity, neonHex = 0xc8e8ff) {
 
 /** @type {{ scene: THREE.Scene, waterY: number, waterMat?: THREE.Material | null } | null} */
 let env = null;
+
+/** @type {Set<ReturnType<typeof setTimeout>>} */
+const pendingSplashTimers = new Set();
+
+function clearPendingSplashTimers() {
+  for (const id of pendingSplashTimers) clearTimeout(id);
+  pendingSplashTimers.clear();
+}
 
 /**
  * Live effects. Each entry owns its scene objects and disposables and exposes a
@@ -974,11 +996,12 @@ const active = [];
  * @returns {void}
  */
 export function setWaterDeathEnvironment(params) {
+  for (const fx of active) fx.teardown();
+  active.length = 0;
+  clearPendingSplashTimers();
+  clearRippleSlots();
+  waterRippleUniforms = null;
   if (!params) {
-    for (const fx of active) fx.teardown();
-    active.length = 0;
-    clearRippleSlots();
-    waterRippleUniforms = null;
     env = null;
     return;
   }
@@ -1058,7 +1081,7 @@ function easeOutQuart(t) {
  * @returns {void}
  */
 function spawnSplash(x, z, intensity) {
-  if (!env) return;
+  if (!env || !Number.isFinite(x) || !Number.isFinite(z)) return;
   const { scene, waterY } = env;
   const startMs = performance.now();
   const lowQ = isLowQualityMode();
@@ -1077,12 +1100,15 @@ function spawnSplash(x, z, intensity) {
       volume: (0.52 + intensity * 0.3) * (0.82 + Math.random() * 0.22),
     });
     if (intensity > 0.4 && Math.random() < 0.65) {
-      setTimeout(() => {
+      const timerId = setTimeout(() => {
+        pendingSplashTimers.delete(timerId);
+        if (!env) return;
         AudioManager.playSfx("waterSplash", null, {
           rate: 0.58 + Math.random() * 0.16,
           volume: (0.2 + intensity * 0.14) * (0.85 + Math.random() * 0.15),
         });
       }, 50 + Math.random() * 90);
+      pendingSplashTimers.add(timerId);
     }
   } else {
     playWaterSplash(intensity);
@@ -1090,7 +1116,9 @@ function spawnSplash(x, z, intensity) {
 
   // * True ocean-plane distortion + multi-band visual ripple overlay.
   pushSurfaceRipple(x, z, 0.45 + intensity * 0.85, 2000 + intensity * 800);
+  if (active.length >= MAX_ACTIVE_EFFECTS) return;
   spawnRippleOverlay(scene, x, waterY, z, intensity, 0xd8f0ff);
+  if (active.length >= MAX_ACTIVE_EFFECTS) return;
 
   const group = new THREE.Group();
   group.position.set(x, waterY + 0.04, z);
@@ -1326,16 +1354,17 @@ function spawnSplash(x, z, intensity) {
 
   addEffect({
     step(now, dt) {
-      const elapsed = now - startMs;
+      const elapsed = Math.max(0, now - startMs);
       const t = Math.min(1, elapsed / durationMs);
 
       // Foam rings.
       for (const ring of rings) {
         const local = (elapsed - ring.delayMs) / ring.lifeMs;
-        if (local < 0) {
-          ring.mat.opacity = 0;
+        if (local < 0 || local >= 1) {
+          ring.mesh.visible = false;
           continue;
         }
+        ring.mesh.visible = true;
         const lt = Math.min(1, Math.max(0, local));
         const e = easeOutQuart(lt);
         ring.mesh.scale.setScalar(ring.start + (ring.end - ring.start) * e);
@@ -1345,16 +1374,22 @@ function spawnSplash(x, z, intensity) {
 
       // Contact disc flash.
       const discT = Math.min(1, elapsed / 380);
-      disc.scale.setScalar(0.8 + easeOutCubic(discT) * (2.8 + intensity * 1.5));
-      discMat.opacity = 0.7 * Math.max(0, 1 - discT) * (discT < 0.12 ? discT / 0.12 : 1);
+      if (discT >= 1) {
+        disc.visible = false;
+      } else {
+        disc.visible = true;
+        disc.scale.setScalar(0.8 + easeOutCubic(discT) * (2.8 + intensity * 1.5));
+        discMat.opacity = 0.7 * Math.max(0, 1 - discT) * (discT < 0.12 ? discT / 0.12 : 1);
+      }
 
       // Spray plumes — erupt then collapse.
       for (const p of plumes) {
         const local = (elapsed - p.delayMs) / p.lifeMs;
-        if (local < 0) {
-          p.mat.opacity = 0;
+        if (local < 0 || local >= 1) {
+          p.sprite.visible = false;
           continue;
         }
+        p.sprite.visible = true;
         const lt = Math.min(1, Math.max(0, local));
         const rise = lt < 0.32 ? lt / 0.32 : 1 - (lt - 0.32) / 0.68;
         const h = 0.15 + rise * p.peakH;
@@ -1366,44 +1401,54 @@ function spawnSplash(x, z, intensity) {
 
       // Sculpted flared 3D splash crown — erupts up and spreads cleanly outward.
       const crownT = Math.min(1, elapsed / (560 + intensity * 140));
-      const crownRise = crownT < 0.28 ? easeOutCubic(crownT / 0.28) : Math.max(0, 1 - (crownT - 0.28) / 0.72);
-      const crownRadius = 0.72 + easeOutQuart(crownT) * (1.25 + intensity * 0.85);
-      const crownHeight = 0.18 + crownRise * (1.05 + intensity * 0.95);
-      crownMesh.scale.set(crownRadius, crownHeight, crownRadius);
-      crownMat.uniforms.uProgress.value = crownT;
-      crownMat.uniforms.uOpacity.value = 0.92 * crownRise;
+      if (crownT >= 1) {
+        crownMesh.visible = false;
+      } else {
+        crownMesh.visible = true;
+        const crownRise = crownT < 0.28 ? easeOutCubic(crownT / 0.28) : Math.max(0, 1 - (crownT - 0.28) / 0.72);
+        const crownRadius = 0.72 + easeOutQuart(crownT) * (1.25 + intensity * 0.85);
+        const crownHeight = 0.18 + crownRise * (1.05 + intensity * 0.95);
+        crownMesh.scale.set(crownRadius, crownHeight, crownRadius);
+        crownMat.uniforms.uProgress.value = crownT;
+        crownMat.uniforms.uOpacity.value = 0.92 * crownRise;
+      }
 
       // Foam chunks.
+      const chunkDrag = Math.exp(-1.5 * dt);
       for (const c of chunks) {
         const local = (elapsed - c.delayMs) / c.lifeMs;
-        if (local < 0) {
-          c.mat.opacity = 0;
+        if (local < 0 || local >= 1) {
+          c.sprite.visible = false;
           continue;
         }
+        c.sprite.visible = true;
         const lt = Math.min(1, Math.max(0, local));
         c.sprite.position.x += c.vx * dt;
         c.sprite.position.z += c.vz * dt;
-        c.vx *= 1 - 1.5 * dt;
-        c.vz *= 1 - 1.5 * dt;
+        c.vx *= chunkDrag;
+        c.vz *= chunkDrag;
         const sc = c.startS + (c.endS - c.startS) * easeOutCubic(lt);
         c.sprite.scale.setScalar(sc);
         c.mat.opacity = 0.48 * Math.sin(Math.min(1, lt) * Math.PI) * (1 - lt * 0.3);
       }
 
       // Mist sprites.
+      const mistDragXZ = Math.exp(-1.2 * dt);
+      const mistDragY = Math.exp(-0.5 * dt);
       for (const m of mists) {
         const local = (elapsed - m.delayMs) / m.lifeMs;
-        if (local < 0) {
-          m.mat.opacity = 0;
+        if (local < 0 || local >= 1) {
+          m.sprite.visible = false;
           continue;
         }
+        m.sprite.visible = true;
         const lt = Math.min(1, Math.max(0, local));
         m.sprite.position.x += m.vx * dt;
         m.sprite.position.y += m.vy * dt;
         m.sprite.position.z += m.vz * dt;
-        m.vx *= 1 - 1.2 * dt;
-        m.vy *= 1 - 0.5 * dt;
-        m.vz *= 1 - 1.2 * dt;
+        m.vx *= mistDragXZ;
+        m.vy *= mistDragY;
+        m.vz *= mistDragXZ;
         const sc = m.startS + (m.endS - m.startS) * easeOutCubic(lt);
         m.sprite.scale.setScalar(sc);
         m.mat.opacity = 0.42 * Math.sin(Math.min(1, lt) * Math.PI);
@@ -1411,38 +1456,43 @@ function spawnSplash(x, z, intensity) {
 
       // Velocity-aligned crown water-spray arcs — stretch along parabolic trajectory with surface bounce.
       const dropT = Math.min(1, elapsed / 950);
-      const dropFade = Math.max(0, 1 - dropT * dropT);
-      for (let i = 0; i < dropItems.length; i += 1) {
-        const d = dropItems[i];
-        d.vy -= 22 * dt;
-        d.x += d.vx * dt;
-        d.y += d.vy * dt;
-        d.z += d.vz * dt;
-        if (d.y < 0.02 && d.vy < 0) {
-          d.y = 0.02;
-          d.vy *= -0.28;
-          d.vx *= 0.7;
-          d.vz *= 0.7;
+      if (dropT >= 1) {
+        dropMesh.visible = false;
+      } else {
+        dropMesh.visible = true;
+        const dropFade = Math.max(0, 1 - dropT * dropT);
+        for (let i = 0; i < dropItems.length; i += 1) {
+          const d = dropItems[i];
+          d.vy -= 22 * dt;
+          d.x += d.vx * dt;
+          d.y += d.vy * dt;
+          d.z += d.vz * dt;
+          if (d.y < 0.02 && d.vy < 0) {
+            d.y = 0.02;
+            d.vy *= -0.28;
+            d.vx *= 0.7;
+            d.vz *= 0.7;
+          }
+          const spd = Math.hypot(d.vx, d.vy, d.vz);
+          if (spd > 1e-4) {
+            _arcDir.set(d.vx / spd, d.vy / spd, d.vz / spd);
+            _arcQuat.setFromUnitVectors(_upAxis, _arcDir);
+          } else {
+            _arcQuat.identity();
+          }
+          const len = Math.min(0.95, Math.max(0.14, spd * 0.068)) * (0.45 + 0.55 * dropFade);
+          const w = d.w * (0.45 + 0.55 * dropFade);
+          _arcPos.set(d.x, d.y, d.z);
+          _arcScale.set(w, len, w);
+          _arcMat.compose(_arcPos, _arcQuat, _arcScale);
+          dropMesh.setMatrixAt(i, _arcMat);
+          _arcCol.copy(_foamWhite).lerp(_sunsetRim, d.warm * (0.4 + 0.6 * dropT));
+          dropMesh.setColorAt(i, _arcCol);
         }
-        const spd = Math.hypot(d.vx, d.vy, d.vz);
-        if (spd > 1e-4) {
-          _arcDir.set(d.vx / spd, d.vy / spd, d.vz / spd);
-          _arcQuat.setFromUnitVectors(_upAxis, _arcDir);
-        } else {
-          _arcQuat.identity();
-        }
-        const len = Math.min(0.95, Math.max(0.14, spd * 0.068)) * (0.45 + 0.55 * dropFade);
-        const w = d.w * (0.45 + 0.55 * dropFade);
-        _arcPos.set(d.x, d.y, d.z);
-        _arcScale.set(w, len, w);
-        _arcMat.compose(_arcPos, _arcQuat, _arcScale);
-        dropMesh.setMatrixAt(i, _arcMat);
-        _arcCol.copy(_foamWhite).lerp(_sunsetRim, d.warm * (0.4 + 0.6 * dropT));
-        dropMesh.setColorAt(i, _arcCol);
+        dropMesh.instanceMatrix.needsUpdate = true;
+        if (dropMesh.instanceColor) dropMesh.instanceColor.needsUpdate = true;
+        dropMat.opacity = 0.95 * dropFade;
       }
-      dropMesh.instanceMatrix.needsUpdate = true;
-      if (dropMesh.instanceColor) dropMesh.instanceColor.needsUpdate = true;
-      dropMat.opacity = 0.95 * dropFade;
 
       // Fine mist points.
       if (fineGeo && fineMat) {
@@ -1478,7 +1528,7 @@ function spawnSplash(x, z, intensity) {
  * @returns {void}
  */
 export function spawnWaterDeathBurst(x, z, neonHex) {
-  if (!env) return;
+  if (!env || !Number.isFinite(x) || !Number.isFinite(z)) return;
   const { scene, waterY } = env;
   const startMs = performance.now();
   const lowQ = isLowQualityMode();
@@ -1489,8 +1539,10 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
   pushSurfaceRipple(x, z, 1.15, 2800);
   // * Secondary delayed pulse (shock returns to surface) — frame-driven, not setTimeout.
   scheduleSurfaceRipple(220, x, z, 0.55, 1600);
+  if (active.length >= MAX_ACTIVE_EFFECTS) return;
   spawnRippleOverlay(scene, x, waterY, z, 1.0, neonHex);
   spawnRippleOverlay(scene, x, waterY, z, 0.7, 0xffe0c0);
+  if (active.length >= MAX_ACTIVE_EFFECTS) return;
 
   const group = new THREE.Group();
   group.position.set(x, waterY + 0.05, z);
@@ -1789,26 +1841,29 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
 
   addEffect({
     step(now, dt) {
-      const elapsed = now - startMs;
+      const elapsed = Math.max(0, now - startMs);
       const t = Math.min(1, elapsed / durationMs);
       const eased = easeOutCubic(t);
 
       // Bloom: hard flash in the first ~90ms, then long decay while expanding.
       const flash = Math.min(1, elapsed / 80);
       bloomMat.opacity = 0.98 * flash * Math.max(0, 1 - t * t);
+      bloom.visible = bloomMat.opacity > 0.001;
       bloom.scale.setScalar(1.2 + eased * 9.5);
 
       // Residual heat sheet.
       residual.scale.setScalar(1.5 + eased * 7);
       residualMat.opacity = 0.4 * Math.sin(Math.min(1, t * 1.15) * Math.PI) * (1 - t * 0.3);
+      residual.visible = residualMat.opacity > 0.001;
 
       // Shock rings.
       for (const s of shocks) {
         const local = (elapsed - s.delayMs) / s.lifeMs;
-        if (local < 0) {
-          s.mat.opacity = 0;
+        if (local < 0 || local >= 1) {
+          s.mesh.visible = false;
           continue;
         }
+        s.mesh.visible = true;
         const lt = Math.min(1, Math.max(0, local));
         const e = easeOutQuart(lt);
         s.mesh.scale.setScalar(s.start + (s.end - s.start) * e);
@@ -1816,21 +1871,28 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
       }
 
       // Aerated geyser column (Fresnel turbulent water shader).
-      const gT = Math.min(1, Math.max(0, (elapsed - 40) / 820));
-      const gRise = gT < 0.28 ? easeOutCubic(gT / 0.28) : Math.max(0, 1 - (gT - 0.28) / 0.72);
-      const gRad = 1.05 + easeOutQuart(gT) * 1.45;
-      const gH = 0.25 + gRise * 2.95;
-      geyser.scale.set(gRad, gH, gRad);
-      geyserMat.uniforms.uProgress.value = gT;
-      geyserMat.uniforms.uOpacity.value = 0.94 * gRise;
+      const gLocal = (elapsed - 40) / 820;
+      if (gLocal < 0 || gLocal >= 1) {
+        geyser.visible = false;
+      } else {
+        geyser.visible = true;
+        const gT = Math.min(1, Math.max(0, gLocal));
+        const gRise = gT < 0.28 ? easeOutCubic(gT / 0.28) : Math.max(0, 1 - (gT - 0.28) / 0.72);
+        const gRad = 1.05 + easeOutQuart(gT) * 1.45;
+        const gH = 0.25 + gRise * 2.95;
+        geyser.scale.set(gRad, gH, gRad);
+        geyserMat.uniforms.uProgress.value = gT;
+        geyserMat.uniforms.uOpacity.value = 0.94 * gRise;
+      }
 
       // Spray plumes.
       for (const p of plumes) {
         const local = (elapsed - p.delayMs) / p.lifeMs;
-        if (local < 0) {
-          p.mat.opacity = 0;
+        if (local < 0 || local >= 1) {
+          p.sprite.visible = false;
           continue;
         }
+        p.sprite.visible = true;
         const lt = Math.min(1, Math.max(0, local));
         const rise = lt < 0.3 ? lt / 0.3 : 1 - (lt - 0.3) / 0.7;
         p.sprite.scale.set(p.peakW * (0.6 + rise * 0.8), 0.2 + rise * p.peakH, 1);
@@ -1840,39 +1902,44 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
       // Foam boil ring (delayed).
       const boilT = Math.min(1, Math.max(0, (elapsed - boilDelayMs) / (durationMs - boilDelayMs)));
       boilMat.opacity = 0.6 * Math.sin(Math.min(1, boilT) * Math.PI);
+      boil.visible = elapsed >= boilDelayMs && boilMat.opacity > 0.001;
       boil.scale.setScalar(1 + boilT * 8.2);
 
       // Boil sprites.
+      const boilDrag = Math.exp(-1.4 * dt);
       for (const b of boilSprites) {
         const local = (elapsed - b.delayMs) / b.lifeMs;
-        if (local < 0) {
-          b.mat.opacity = 0;
+        if (local < 0 || local >= 1) {
+          b.sprite.visible = false;
           continue;
         }
+        b.sprite.visible = true;
         const lt = Math.min(1, Math.max(0, local));
         b.sprite.position.x += b.vx * dt;
         b.sprite.position.z += b.vz * dt;
         b.sprite.position.y = 0.08 + lt * 0.25;
-        b.vx *= 1 - 1.4 * dt;
-        b.vz *= 1 - 1.4 * dt;
+        b.vx *= boilDrag;
+        b.vz *= boilDrag;
         const sc = b.startS + (b.endS - b.startS) * easeOutCubic(lt);
         b.sprite.scale.setScalar(sc);
         b.mat.opacity = 0.5 * Math.sin(Math.min(1, lt) * Math.PI);
       }
 
       // Steam.
+      const steamDrag = Math.exp(-0.8 * dt);
       for (const s of steams) {
         const local = (elapsed - s.delayMs) / s.lifeMs;
-        if (local < 0) {
-          s.mat.opacity = 0;
+        if (local < 0 || local >= 1) {
+          s.sprite.visible = false;
           continue;
         }
+        s.sprite.visible = true;
         const lt = Math.min(1, Math.max(0, local));
         s.sprite.position.x += s.vx * dt;
         s.sprite.position.y += s.vy * dt;
         s.sprite.position.z += s.vz * dt;
-        s.vx *= 1 - 0.8 * dt;
-        s.vz *= 1 - 0.8 * dt;
+        s.vx *= steamDrag;
+        s.vz *= steamDrag;
         const sc = s.startS + (s.endS - s.startS) * easeOutCubic(lt);
         s.sprite.scale.setScalar(sc);
         s.mat.opacity = 0.4 * Math.sin(Math.min(1, lt) * Math.PI);
@@ -1881,10 +1948,11 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
       // White foam cascade rings.
       for (const f of foamCascades) {
         const local = (elapsed - f.delayMs) / f.lifeMs;
-        if (local < 0) {
-          f.mat.opacity = 0;
+        if (local < 0 || local >= 1) {
+          f.mesh.visible = false;
           continue;
         }
+        f.mesh.visible = true;
         const lt = Math.min(1, Math.max(0, local));
         const e = easeOutQuart(lt);
         f.mesh.scale.setScalar(f.start + (f.end - f.start) * e);
@@ -1905,38 +1973,43 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
 
       // Velocity-aligned neon/foam spray arcs erupting from the depth charge.
       const sprayT = Math.min(1, elapsed / 920);
-      const sprayFade = Math.max(0, 1 - sprayT * sprayT);
-      for (let i = 0; i < sprayItems.length; i += 1) {
-        const s = sprayItems[i];
-        s.vy -= 18 * dt;
-        s.x += s.vx * dt;
-        s.y += s.vy * dt;
-        s.z += s.vz * dt;
-        if (s.y < 0.02 && s.vy < 0) {
-          s.y = 0.02;
-          s.vy *= -0.22;
-          s.vx *= 0.65;
-          s.vz *= 0.65;
+      if (sprayT >= 1) {
+        sprayMesh.visible = false;
+      } else {
+        sprayMesh.visible = true;
+        const sprayFade = Math.max(0, 1 - sprayT * sprayT);
+        for (let i = 0; i < sprayItems.length; i += 1) {
+          const s = sprayItems[i];
+          s.vy -= 18 * dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.z += s.vz * dt;
+          if (s.y < 0.02 && s.vy < 0) {
+            s.y = 0.02;
+            s.vy *= -0.22;
+            s.vx *= 0.65;
+            s.vz *= 0.65;
+          }
+          const spd = Math.hypot(s.vx, s.vy, s.vz);
+          if (spd > 1e-4) {
+            _arcDir.set(s.vx / spd, s.vy / spd, s.vz / spd);
+            _arcQuat.setFromUnitVectors(_upAxis, _arcDir);
+          } else {
+            _arcQuat.identity();
+          }
+          const len = Math.min(1.15, Math.max(0.16, spd * 0.075)) * (0.45 + 0.55 * sprayFade);
+          const w = s.w * (0.42 + 0.58 * sprayFade);
+          _arcPos.set(s.x, s.y, s.z);
+          _arcScale.set(w, len, w);
+          _arcMat.compose(_arcPos, _arcQuat, _arcScale);
+          sprayMesh.setMatrixAt(i, _arcMat);
+          _arcCol.copy(_foamWhite).lerp(hotFlash, s.neonMix * (1 - sprayT * 0.35));
+          sprayMesh.setColorAt(i, _arcCol);
         }
-        const spd = Math.hypot(s.vx, s.vy, s.vz);
-        if (spd > 1e-4) {
-          _arcDir.set(s.vx / spd, s.vy / spd, s.vz / spd);
-          _arcQuat.setFromUnitVectors(_upAxis, _arcDir);
-        } else {
-          _arcQuat.identity();
-        }
-        const len = Math.min(1.15, Math.max(0.16, spd * 0.075)) * (0.45 + 0.55 * sprayFade);
-        const w = s.w * (0.42 + 0.58 * sprayFade);
-        _arcPos.set(s.x, s.y, s.z);
-        _arcScale.set(w, len, w);
-        _arcMat.compose(_arcPos, _arcQuat, _arcScale);
-        sprayMesh.setMatrixAt(i, _arcMat);
-        _arcCol.copy(_foamWhite).lerp(hotFlash, s.neonMix * (1 - sprayT * 0.35));
-        sprayMesh.setColorAt(i, _arcCol);
+        sprayMesh.instanceMatrix.needsUpdate = true;
+        if (sprayMesh.instanceColor) sprayMesh.instanceColor.needsUpdate = true;
+        sprayMat.opacity = 0.98 * sprayFade;
       }
-      sprayMesh.instanceMatrix.needsUpdate = true;
-      if (sprayMesh.instanceColor) sprayMesh.instanceColor.needsUpdate = true;
-      sprayMat.opacity = 0.98 * sprayFade;
 
       return t < 1;
     },
@@ -1959,6 +2032,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
  */
 export function updateWaterDeathFx(allCarts, now, dt) {
   if (!env) return;
+  const safeDt = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), 0.1) : 0;
 
   // * Drive ocean-plane ripple distortion uniforms every frame.
   flushDelayedRipples(now);
@@ -1968,6 +2042,10 @@ export function updateWaterDeathFx(allCarts, now, dt) {
   for (let i = 0; i < (allCarts?.length ?? 0); i += 1) {
     const cart = allCarts[i];
     if (!cart?.mesh) continue;
+    if (!cart.mesh.visible) {
+      cart._waterFxLastY = undefined;
+      continue;
+    }
     const bodyY = cart.mesh.position.y - visualOffset;
     const lastY = cart._waterFxLastY;
     cart._waterFxLastY = bodyY;
@@ -1976,7 +2054,7 @@ export function updateWaterDeathFx(allCarts, now, dt) {
     // Downward waterline crossing at falling speed — teleports (respawns, sudden-death
     // spectator parking) jump farther than any real fall can in one frame.
     if (lastY >= env.waterY && bodyY < env.waterY && drop > 0 && drop < TELEPORT_JUMP_M) {
-      const vy = drop / Math.max(dt, 1 / 240);
+      const vy = drop / Math.max(safeDt, 1 / 240);
       if (vy > 2.5) {
         spawnSplash(cart.mesh.position.x, cart.mesh.position.z, Math.min(1, (vy - 2.5) / 16));
       }
@@ -1984,7 +2062,7 @@ export function updateWaterDeathFx(allCarts, now, dt) {
   }
 
   for (let i = active.length - 1; i >= 0; i -= 1) {
-    if (!active[i].step(now, dt)) {
+    if (!active[i].step(now, safeDt)) {
       active[i].teardown();
       active.splice(i, 1);
     }

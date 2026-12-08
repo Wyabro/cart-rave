@@ -183,4 +183,60 @@ describe("ANLX-ATTRACT-1 — participation gate", () => {
     setPhase(RoundPhase.RUNNING);
     expect(names().filter((n) => n === "match_started")).toHaveLength(1);
   });
+
+  it("resets frame telemetry when a mid-round joiner spawns so pre-spawn hitches are excluded", async () => {
+    const { recordMatchFrameForTelemetry } = await import("../../src/analytics/matchFrameTelemetry.js");
+    let now = 10_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    install();
+    setPhase(RoundPhase.RUNNING);
+    // Simulate a huge menu/loading frame spike before the local cart spawns.
+    recordMatchFrameForTelemetry(420, false);
+    cartActive = true;
+    vi.advanceTimersByTime(250);
+    recordMatchFrameForTelemetry(16, false);
+    now += 4_000;
+    setPhase(RoundPhase.PODIUM);
+    await Promise.resolve();
+
+    flushAnalytics();
+    const matchEnded = sink.batches.flatMap((b) => b.events ?? []).find((e) => e.name === "match_ended");
+    expect(matchEnded).toBeDefined();
+    expect(matchEnded.maxFrameMs).toBe(16);
+    expect(matchEnded.framesOver33).toBe(0);
+  });
+
+  it("does not emit phantom player_quit on pagehide when non-participating, and skips sub-floor matches in session_end.matches", async () => {
+    // Re-init without pre-calling initAnalytics so installGameplayAnalytics registers its onPageHide hook.
+    const { __resetAnalyticsForTest } = await import("../../src/analytics/analytics.js");
+    __resetAnalyticsForTest();
+    const realSink = memorySink();
+    let now = 10_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+
+    // Stub beacon/console via installGameplayAnalytics? initAnalytics uses dev consoleSink by default,
+    // so spy on console.debug to capture the pagehide batch.
+    const batches = [];
+    vi.spyOn(console, "debug").mockImplementation((_msg, payload) => batches.push(payload));
+
+    install();
+    // 1. Sub-floor participated match must not increment session_end.matches.
+    cartActive = true;
+    setPhase(RoundPhase.RUNNING);
+    now += 50;
+    setPhase(RoundPhase.PODIUM);
+    await Promise.resolve();
+
+    // 2. Non-participating RUNNING phase on pagehide must not emit player_quit.
+    cartActive = false;
+    setPhase(RoundPhase.RUNNING);
+    window.dispatchEvent(new Event("pagehide"));
+
+    const allEvents = batches.flatMap((b) => b?.events ?? []);
+    expect(allEvents.filter((e) => e.name === "player_quit")).toHaveLength(0);
+    const sessionEnd = allEvents.find((e) => e.name === "session_end");
+    expect(sessionEnd).toBeDefined();
+    expect(sessionEnd.matches).toBe(0);
+    expect(realSink.batches).toHaveLength(0);
+  });
 });

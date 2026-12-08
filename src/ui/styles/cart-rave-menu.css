@@ -3097,8 +3097,9 @@ html, body {
   flex-shrink: 0;
   font-family: var(--mono);
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
   color: var(--color-cyan);
 }
 
@@ -3481,9 +3482,9 @@ html, body {
 .cr-hero .cr-tagline {
   display: block; width: 100%;
   font-family: var(--mono);
-  font-size: 0.75rem;
-  /* MENU-RESTRAINT-1c: was 0.34em tracked meta — denser reads less esports-AI. */
-  letter-spacing: 0.14em;
+  font-size: max(13px, 0.8125rem);
+  /* MENU-RESTRAINT-1c: tighter tracking reads cleaner above the fold. */
+  letter-spacing: 0.1em;
   color: var(--color-muted);
   text-transform: uppercase;
   text-align: center;
@@ -3551,19 +3552,23 @@ html, body {
   margin-left: -8px;
   cursor: pointer;
   text-align: left;
-  transition: background 130ms var(--ease-slap), padding 130ms var(--ease-slap);
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .cr-cmd .cr-btn-inner { justify-content: flex-start; gap: 0; }
 /* Counter-skew lives on the label, NOT on .cr-btn-inner — inner is the press
    target (getMenuPressTarget) and anime.js overwrites its transform. */
-.cr-cmd .cr-btn-label { display: inline-block; transform: skewX(8deg); }
 .cr-cmd .cr-btn-label {
+  display: inline-block;
+  transform: skewX(8deg);
+  transform-origin: left center;
   font-family: var(--ui); font-weight: 700;
   font-size: 1.5rem;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   /* Secondary idle: #d8d4e0 — interactive, not greyed-out disabled chrome. */
   color: var(--color-text-secondary);
-  transition: color 130ms var(--ease-slap), font-size 130ms var(--ease-slap);
+  transition:
+    color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 /* ONBOARD-ATTRACT-1: first-run guidance invites instead of taking over the menu.
    The label owns this transform: the row owns its skew/entrance and .cr-btn-inner
@@ -3589,12 +3594,13 @@ html, body {
 .cr-cmd-qual {
   transform: skewX(8deg);
   margin-left: auto;
-  font-family: var(--mono); font-weight: 700; font-size: 13px;
-  letter-spacing: 0.12em; color: var(--color-ink);
-  background: var(--color-yellow);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
+  font-family: var(--mono); font-weight: 700; font-size: max(13px, 0.8125rem);
+  letter-spacing: 0.08em; color: var(--color-ink);
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
   white-space: nowrap; opacity: 0;
+  transition: opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .cr-cmd-new {
   transform: skewX(8deg);
@@ -3621,57 +3627,64 @@ html, body {
 .cr-join {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: var(--space-xs);
+  gap: 8px;
   align-items: center;
   width: min(430px, 100%);
-  padding: 0;
+  padding: 8px 10px;
+  background: rgba(12, 10, 17, 0.85);
+  border: 1px solid var(--border-white-10);
+  border-radius: 12px;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  transition: border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cr-join:focus-within {
+  border-color: var(--color-cyan);
 }
 .cr-join-input {
   min-width: 0;
-  padding: 0.5625rem 10px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid var(--border-white-10);
-  border-radius: 3px;
+  padding: 0.5rem 10px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
   color: var(--color-sticker-white);
   font-family: var(--mono);
   font-weight: 700;
   font-size: 0.9375rem;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.12em;
   /* The code is read aloud and typed back — never let the field lowercase it. */
   text-transform: uppercase;
 }
 .cr-join-input::placeholder {
-  color: rgba(242, 237, 228, 0.35);
-  letter-spacing: 0.14em;
+  color: var(--color-faint);
+  letter-spacing: 0.1em;
 }
 .cr-join-input:focus {
   outline: none;
-  border-color: var(--color-cyan);
-  background: rgba(0, 0, 0, 0.5);
 }
 .cr-join-go {
-  padding: 0.5625rem 1.125rem;
+  padding: 0.5625rem 1.25rem;
   background: var(--color-magenta);
   border: 1px solid var(--color-magenta);
-  border-radius: 3px;
+  border-radius: 8px;
   color: var(--color-ink);
   cursor: pointer;
-  transition: filter 130ms var(--ease-slap);
+  transition: filter 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .cr-join-go-label {
   font-family: var(--ui);
   font-weight: 800;
-  font-size: 0.8125rem;
-  letter-spacing: 0.12em;
+  font-size: max(13px, 0.8125rem);
+  letter-spacing: 0.08em;
 }
 /* .cr-join-go:hover → (hover: hover) block */
 /* Spans both columns so the message sits under the field, not beside GO. */
 .cr-join-error {
   grid-column: 1 / -1;
   margin: 2px 0 0;
+  padding: 0 10px 2px;
   font-family: var(--mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.08em;
+  font-size: max(13px, 0.8125rem);
+  letter-spacing: 0.06em;
   color: var(--color-magenta);
 }
 .cr-join-error[hidden] { display: none; }
@@ -3699,23 +3712,26 @@ html, body {
 /* Secondary selected (default): softer yellow, no permanent rail. */
 .cr-cmd.is-selected {
   background: linear-gradient(90deg, rgba(255,229,61,0.55), rgba(255,229,61,0.35) 50%, transparent 96%);
-  padding: 1rem 30px;
 }
-.cr-cmd.is-selected .cr-btn-label { color: var(--color-ink); font-size: 1.625rem; }
+.cr-cmd.is-selected .cr-btn-label {
+  color: var(--color-ink);
+  transform: skewX(8deg) translateX(4px);
+}
 .cr-cmd.is-selected .cr-cmd-qual { opacity: 1; }
 
-/* Primary selected: hotter wash + always-on rail + larger label than secondary. */
+/* Primary selected: hotter wash + always-on rail + crisp transform scale (no layout reflow).
+   Keep yellow solid through ~78% so the right-aligned qualifier stays high-contrast ink. */
 #cr-solo.is-selected,
 #cr-quickplay.is-selected,
 #cr-friends.is-selected {
   background:
     linear-gradient(90deg, #fff 0 5px, transparent 5px),
-    linear-gradient(90deg, rgba(255,229,61,0.95), rgba(255,229,61,0.82) 55%, transparent 98%);
+    linear-gradient(90deg, rgba(255,229,61,0.96) 0%, rgba(255,229,61,0.9) 76%, rgba(255,229,61,0.55) 90%, transparent 100%);
 }
 #cr-solo.is-selected .cr-btn-label,
 #cr-quickplay.is-selected .cr-btn-label,
 #cr-friends.is-selected .cr-btn-label {
-  font-size: 1.875rem;
+  transform: skewX(8deg) translateX(4px) scale(1.08);
 }
 
 /* TOUCH-HOVER residual — live hover paint only (coarse pointer must not latch). */
@@ -3744,20 +3760,23 @@ html, body {
   #cr-friends.is-selected:hover {
     background:
       linear-gradient(90deg, #fff 0 5px, transparent 5px),
-      linear-gradient(90deg, #ffe53d 0%, rgba(255, 229, 61, 0.95) 55%, transparent 98%);
+      linear-gradient(90deg, #ffe53d 0%, rgba(255, 229, 61, 0.94) 78%, rgba(255, 229, 61, 0.6) 92%, transparent 100%);
   }
   .cr-reroll:hover { transform: rotate(180deg); }
   .cr-plate .cr-plate-btn:hover {
     color: var(--color-sticker-white);
     border-color: var(--border-white-20);
   }
-  .cr-arena-page:hover,
-  .cr-context .cr-diff-btn:hover {
+  .cr-arena-page:hover {
     color: var(--color-sticker-white);
     border-color: var(--color-text-secondary);
   }
+  .cr-context .cr-diff-btn:not(.active):hover,
+  .cr-seg-chip:not(.is-active):hover {
+    color: var(--color-sticker-white);
+    background: rgba(255, 255, 255, 0.08);
+  }
   .cr-context .cr-diff-btn:hover { transform: none; box-shadow: none; }
-  .cr-seg-chip:hover { color: var(--color-sticker-white); }
   .cr-join-go:hover {
     filter: brightness(1.12);
   }
@@ -3809,9 +3828,8 @@ html, body {
 }
 .cr-right-rail > .cr-join { grid-row: 2; }
 .cr-plate-hd {
-  font-family: var(--mono); font-size: 11px;
-  /* MENU-RESTRAINT-1c: was 0.24em. */
-  letter-spacing: 0.11em;
+  font-family: var(--mono); font-size: max(13px, 0.8125rem);
+  letter-spacing: 0.08em;
   color: var(--color-muted); white-space: nowrap;
 }
 .cr-plate .cr-name-row {
@@ -3852,11 +3870,12 @@ html, body {
 .cr-plate .cr-stat { flex: 1; text-align: center; }
 .cr-plate .cr-stat-num {
   font-family: var(--ui); font-weight: 700; font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
   color: var(--color-sticker-white);
 }
 .cr-plate #stat-wins { color: var(--color-magenta); }
 .cr-plate .cr-stat-lbl {
-  display: block; font-family: var(--mono); font-size: 9px; letter-spacing: 0.18em;
+  display: block; font-family: var(--mono); font-size: max(13px, 0.8125rem); letter-spacing: 0.06em;
   color: var(--color-muted); margin-top: 2px;
 }
 /* `height: auto` is load-bearing: the base rule's fixed clamp beat align-self
@@ -3891,14 +3910,14 @@ html, body {
   pointer-events: none;
 }
 .cr-context-kicker {
-  font-family: var(--mono); font-size: 11px; letter-spacing: 0.26em; color: var(--color-magenta);
+  display: none;
 }
 .cr-context-desc {
-  font-size: 15px; color: var(--color-text-secondary); line-height: 1.55; margin-top: 10px;
+  font-size: 0.9375rem; color: var(--color-text-secondary); line-height: 1.5; margin-top: 0;
 }
 .cr-context-arena {
   display: flex; align-items: center; gap: 16px;
-  margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border-white-10);
+  margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-white-10);
 }
 .cr-context-arena[hidden], .cr-context .cr-diff-row[hidden] { display: none; }
 /* The radiogroup is the arena DATA MODEL, never a visible control here — the
@@ -3910,9 +3929,10 @@ html, body {
 .cr-context .cr-level-row[hidden] { display: none; }
 .cr-arena-page {
   width: 34px; height: 34px; flex-shrink: 0;
-  border-radius: 8px; border: 1px solid var(--color-faint); background: var(--color-ink);
+  border-radius: 8px; border: 1px solid var(--border-white-20); background: var(--color-ink);
   color: var(--color-sticker-white); display: grid; place-items: center;
   font-size: 20px; line-height: 1; cursor: pointer;
+  transition: color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .cr-arena-page:focus-visible,
 .cr-context .cr-diff-btn:focus-visible {
@@ -3923,31 +3943,39 @@ html, body {
 .cr-arena-display { flex: 1; text-align: center; min-width: 0; }
 .cr-arena-name {
   font-family: var(--ui); font-weight: 700; font-size: 1.625rem;
-  letter-spacing: 0.06em; color: var(--color-cyan); white-space: nowrap;
+  letter-spacing: 0.05em; color: var(--color-cyan); white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis;
 }
 .cr-arena-sub {
-  font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em;
+  font-family: var(--mono); font-size: max(13px, 0.8125rem); letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   color: var(--color-muted); margin-top: 2px;
 }
 .cr-context .cr-diff-row {
-  display: flex; gap: 8px; margin-top: 16px;
+  display: flex; gap: 0; margin-top: 16px; padding: 3px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border-white-14);
+  border-radius: 8px;
 }
-/* Keep the context chips flat across interaction states. */
+/* Connected segmented control: shared track, flat active fill. */
 .cr-context .cr-diff-btn {
-  flex: 1; text-align: center; padding: 9px; cursor: pointer;
-  border-radius: 6px; border: 1px solid var(--color-faint); background: var(--color-ink);
+  flex: 1; text-align: center; padding: 8px 10px; cursor: pointer;
+  border-radius: 5px; border: none; background: transparent;
   font-family: var(--ui); font-weight: 700;
   color: var(--color-text-secondary);
   box-shadow: none;
+  transition:
+    background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .cr-context .cr-diff-btn .cr-diff-btn-label {
   color: inherit;
-  font-size: max(12px, 0.75rem);
+  font-size: max(13px, 0.8125rem);
 }
 /* .cr-context .cr-diff-btn:hover → (hover: hover) block */
 .cr-context .cr-diff-btn.active {
-  background: rgba(255, 229, 61, 0.9); border-color: transparent; color: var(--color-ink);
+  background: rgba(255, 229, 61, 0.92); border-color: transparent; color: var(--color-ink);
   box-shadow: none;
 }
 
@@ -3955,31 +3983,38 @@ html, body {
 .cr-hintbar {
   position: absolute; left: 0; right: 0; bottom: 0;
   display: flex; align-items: center; gap: 2.25rem;
-  padding: 16px 6rem;
+  padding: 15px 6rem;
   /* Opaque, not 0.9: the menu column scrolls UNDERNEATH this bar, and at 90% the cart
      name and stats ghosted straight through it — which reads as a broken overlap rather
      than as content passing behind a chrome bar. */
   background: rgb(9, 7, 13);
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--mono); font-size: max(13px, 0.8125rem); letter-spacing: 0.08em;
   color: var(--color-text-secondary);
   z-index: 23;
 }
 .cr-hint-device {
   display: inline-flex; align-items: center; gap: 8px;
-  border: 1px solid rgba(255, 68, 212, 0.45); border-radius: var(--radius-pill);
-  padding: 6px 16px; color: var(--color-magenta); white-space: nowrap;
+  border: none; border-radius: 0;
+  padding: 0; font-weight: 700; color: var(--color-magenta); white-space: nowrap;
 }
 .cr-hint-keys { display: flex; align-items: center; gap: 1.75rem; flex-wrap: wrap; }
 .cr-hint-keys .cr-hint-item { white-space: nowrap; }
 .cr-hint-keys .cr-key {
-  display: inline-block; border: 1px solid var(--color-faint); border-radius: 4px;
+  display: inline-block; border: 1px solid var(--border-white-20); border-radius: 4px;
   padding: 2px 8px; color: var(--color-sticker-white); margin: 0 2px;
 }
-.cr-hint-meta { margin-left: auto; color: var(--color-faint); white-space: nowrap; }
+.cr-hint-meta { margin-left: auto; color: var(--color-muted); white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
-  .cr-cmd, .cr-cmd .cr-btn-label { transition: none; }
+  .cr-cmd,
+  .cr-cmd .cr-btn-label,
+  .cr-cmd-qual,
+  .cr-join,
+  .cr-join-go,
+  .cr-arena-page,
+  .cr-context .cr-diff-btn,
+  .cr-seg-chip { transition: none; }
 }
 
 /* ── Named responsive collapse (tokens.css breakpoint contract) ── */
@@ -4063,6 +4098,11 @@ html, body {
   .cr-context .cr-context-desc {
     display: none;
   }
+  .cr-context .cr-context-arena {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
 }
 
 /* Title lockup across the bands. These were single-class `.cr-title-stack` rules
@@ -4085,25 +4125,31 @@ html, body {
 }
 
 /* Settings — segmented QUALITY control (LOW/MED/HIGH; active = yellow, 7c). */
-.cr-quality-seg { display: flex; gap: 6px; }
+.cr-quality-seg {
+  display: inline-flex; gap: 0; padding: 3px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border-white-14);
+  border-radius: 8px;
+}
 .cr-seg-chip {
   font-family: var(--mono);
   font-weight: 700;
-  font-size: 0.6875rem;
+  font-size: max(13px, 0.8125rem);
   padding: 5px 12px;
   border-radius: 5px;
-  border: 1px solid var(--border-white-14);
+  border: none;
   background: transparent;
   color: var(--color-muted);
   cursor: pointer;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  transition: background 120ms var(--ease-slap), color 120ms var(--ease-slap);
+  transition:
+    background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 /* .cr-seg-chip:hover → (hover: hover) block */
 .cr-seg-chip.is-active {
   background: var(--color-yellow);
-  border-color: transparent;
   color: var(--color-ink);
 }
 
@@ -4136,3 +4182,37 @@ html, body {
 .cr-gamepad-keyboard-row button { width: clamp(32px, 7vw, 48px); }
 .cr-gamepad-keyboard-actions { flex-wrap: wrap; margin-top: 18px; }
 .cr-gamepad-keyboard-actions button { padding: 0 12px; }
+
+/* MENU-TACTILE-1: Desktop Magnetic Button micro-pull + 3D Tilt on arena cards,
+   plus mobile Scroll Snap on horizontal chip/arena strips. */
+@media (hover: hover) and (pointer: fine) {
+  .cr-cmd .cr-btn-label {
+    transform: skewX(8deg) translate3d(var(--cr-mag-x, 0px), var(--cr-mag-y, 0px), 0);
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .cr-level-btn {
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease, box-shadow 140ms ease;
+  }
+  .cr-level-btn:hover {
+    transform: perspective(420px) rotateX(var(--cr-tilt-x, 0deg)) rotateY(var(--cr-tilt-y, 0deg)) translateY(-2px);
+  }
+}
+@media (pointer: coarse) {
+  .cr-color-row,
+  .cr-pattern-row {
+    scroll-snap-type: x proximity;
+  }
+  .cr-color-row > *,
+  .cr-pattern-row > * {
+    scroll-snap-align: start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-cmd .cr-btn-label {
+    transform: skewX(8deg) !important;
+    transition: none;
+  }
+  .cr-level-btn:hover {
+    transform: none !important;
+  }
+}

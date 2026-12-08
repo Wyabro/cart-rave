@@ -30,6 +30,8 @@ import { resetAnnouncerRound, stopAnnouncer } from "./announcerManager.js";
 const FALL_BURST_WINDOW_MS = 1400;
 /** Near-miss: a boosting opponent must pass within this XZ distance (meters). */
 const NEAR_MISS_DIST_M = 2.6;
+/** Near-miss: maximum vertical separation (meters) so falling/launched carts do not trigger. */
+const NEAR_MISS_MAX_DY_M = 2.0;
 /** Near-miss: the passing opponent's planar speed floor (m/s) — slow drifts don't count. */
 const NEAR_MISS_SPEED_MPS = 9;
 /** A ram on either cart within this window voids the dodge (it was a hit, not a miss). */
@@ -65,6 +67,10 @@ let _closeCallTimer = null;
 let _maxDeficit = [0, 0, 0, 0];
 /** Most recent sole-leader slot index (sticky through ties), or null. */
 let _prevSoleLeaderSlot = null;
+/** Whether comeback has already been accepted this round (falls back to new_leader after). */
+let _comebackFired = false;
+/** Per-slot near-miss edge-detection flags (kept local so cart objects stay unmutated). */
+let _nearMissClose = [false, false, false, false];
 
 /**
  * Resolves a display name for a slot index.
@@ -92,6 +98,8 @@ function clearRoundTrackingState() {
   }
   _maxDeficit = [0, 0, 0, 0];
   _prevSoleLeaderSlot = null;
+  _comebackFired = false;
+  _nearMissClose = [false, false, false, false];
 }
 
 /**
@@ -201,7 +209,7 @@ export function announcerDirectorOnFall(fall) {
       streakThisFall = true;
       // * First-spill owns this KO. Combo left the kill-burst (PA-COMBO-1), so
       // * skip the tier-up here or RAMPAGE would start under FIRST SPILL.
-    } else if (trackComboTierUp(attackerSlotIndex, comboTier ?? 0)) {
+    } else if (!pileupThisFall && trackComboTierUp(attackerSlotIndex, comboTier ?? 0)) {
       streakThisFall = true;
     }
     if (trackRefund(attackerSlotIndex, victimSlotIndex)) streakThisFall = true;
@@ -246,30 +254,36 @@ export function announcerDirectorNearMissScan(allCarts, localSlotIndex, nowMs) {
   const local = allCarts?.[localSlotIndex];
   if (!local?.body || local.respawnAtMs != null || local.isShattering) return;
   // * Recently rammed → that pass connected; not a dodge.
-  if (nowMs - (local.lastRamTimeMs || 0) < NEAR_MISS_RECENT_RAM_MS) return;
+  if ((local.lastRamTimeMs || 0) > 0 && nowMs - local.lastRamTimeMs < NEAR_MISS_RECENT_RAM_MS) return;
 
   const lp = local.body.translation();
   for (let i = 0; i < allCarts.length; i += 1) {
     if (i === localSlotIndex) continue;
     const c = allCarts[i];
-    if (!c?.body) continue;
+    if (!c?.body || c.respawnAtMs != null || c.isShattering) {
+      _nearMissClose[i] = false;
+      continue;
+    }
     const boosting = Boolean(c.isRamBoosting) || (c.ramBoostActiveUntilMs || 0) > nowMs;
     if (!boosting) {
-      c._nearMissClose = false;
+      _nearMissClose[i] = false;
       continue;
     }
     const p = c.body.translation();
     const dx = p.x - lp.x;
     const dz = p.z - lp.z;
-    if (dx * dx + dz * dz > NEAR_MISS_DIST_M * NEAR_MISS_DIST_M) {
-      c._nearMissClose = false;
+    if (
+      Math.abs(p.y - lp.y) > NEAR_MISS_MAX_DY_M ||
+      dx * dx + dz * dz > NEAR_MISS_DIST_M * NEAR_MISS_DIST_M
+    ) {
+      _nearMissClose[i] = false;
       continue;
     }
-    if (nowMs - (c.lastRamTimeMs || 0) < NEAR_MISS_RECENT_RAM_MS) continue;
+    if ((c.lastRamTimeMs || 0) > 0 && nowMs - c.lastRamTimeMs < NEAR_MISS_RECENT_RAM_MS) continue;
     const v = c.body.linvel();
     if (Math.hypot(v.x, v.z) < NEAR_MISS_SPEED_MPS) continue;
-    if (!c._nearMissClose) {
-      c._nearMissClose = true;
+    if (!_nearMissClose[i]) {
+      _nearMissClose[i] = true;
       armCloseCall(local);
     }
   }
@@ -286,7 +300,9 @@ function armCloseCall(localCart) {
   _closeCallTimer = setTimeout(() => {
     _closeCallTimer = null;
     if (!_deps || !isRoundRunning()) return;
-    if ((localCart.lastRamTimeMs || 0) > armedAtMs - NEAR_MISS_RECENT_RAM_MS) return;
+    if (localCart.respawnAtMs != null || localCart.isShattering) return;
+    const lastRam = localCart.lastRamTimeMs || 0;
+    if (lastRam > 0 && lastRam > armedAtMs - NEAR_MISS_RECENT_RAM_MS) return;
     _deps.announce("close_call");
   }, CLOSE_CALL_DELAY_MS);
 }
@@ -320,12 +336,17 @@ function evaluateLeaderChange() {
 
   const leaderDeficit = _maxDeficit[currentSoleLeader] ?? 0;
   const leaderName = nameForSlot(currentSoleLeader);
-  if (leaderDeficit >= COMEBACK_DEFICIT_THRESHOLD) {
-    _deps.announce("comeback", { leader: leaderName });
-  } else {
-    const remainingMs = _deps.getRemainingRoundMs();
-    const inFinale = remainingMs != null && remainingMs < FINALE_SUPPRESS_NEW_LEADER_MS;
-    if (!inFinale) _deps.announce("new_leader", { leader: leaderName });
+  const remainingMs = _deps.getRemainingRoundMs();
+  const inFinale = remainingMs != null && remainingMs < FINALE_SUPPRESS_NEW_LEADER_MS;
+  if (!_comebackFired && leaderDeficit >= COMEBACK_DEFICIT_THRESHOLD) {
+    const outcome = _deps.announce("comeback", { leader: leaderName });
+    if (isAnnounceAccepted(outcome)) {
+      _comebackFired = true;
+    } else if (!inFinale) {
+      _deps.announce("new_leader", { leader: leaderName });
+    }
+  } else if (!inFinale) {
+    _deps.announce("new_leader", { leader: leaderName });
   }
   _prevSoleLeaderSlot = currentSoleLeader;
 }
@@ -341,9 +362,12 @@ function handleStoreChange(state, prevState) {
 
   if (state.roundPhase !== prevState.roundPhase) {
     const enteringActive =
-      (state.roundPhase === RoundPhase.COUNTDOWN || state.roundPhase === RoundPhase.RUNNING)
-      && prevState.roundPhase !== RoundPhase.COUNTDOWN
-      && prevState.roundPhase !== RoundPhase.RUNNING;
+      state.roundPhase === RoundPhase.COUNTDOWN
+      || (
+        state.roundPhase === RoundPhase.RUNNING
+        && prevState.roundPhase !== RoundPhase.COUNTDOWN
+        && prevState.roundPhase !== RoundPhase.RUNNING
+      );
     if (enteringActive) {
       resetAnnouncerDirectorRound();
     } else if (state.roundPhase === RoundPhase.LOBBY) {

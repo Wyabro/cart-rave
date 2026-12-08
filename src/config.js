@@ -201,6 +201,7 @@ const physics = {
       impulse: 25, // N·s scale — upward hop impulse
       cooldownMs: 500, // ms — minimum time between hops
       bufferMs: 110, // ms — client-local hop input buffer (fires on first grounded/off-cooldown tick)
+      coyoteMs: 100, // ms — client-local Coyote Time grace window after rolling off an edge (INPUT-COYOTE-1)
       // * Landing thud window — rising-edge floor contact after a hop (not every bump).
       landingMaxMs: 900, // ms — abandon hop-landing await after this long airborne
       airborneVy: 1.15, // m/s — upward vel that counts as "left the ground" after hop

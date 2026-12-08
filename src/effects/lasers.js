@@ -326,6 +326,7 @@ export function updateLasers(nowMs) {
   const koT = reactive.koT;
   const wantsLaserTint = leaderMix > 0 || koT > 0;
   for (const entry of laserEntries) {
+    if (!entry.mesh?.visible) continue;
     entry.mesh.rotation.z =
       entry.baseZ +
       Math.sin(nowSec * entry.speed + entry.index * entry.phaseStep) *

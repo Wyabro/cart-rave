@@ -534,7 +534,7 @@ export function initBillboard(scene) {
  * @param {number} nowMs Current time (ms).
  */
 export function updateBillboard(nowMs) {
-  if (!bbSmallCtx || !bbTex || !slTex) return;
+  if (!bbSmallCtx || !bbTex || !slTex || (billboardGroup && !billboardGroup.visible)) return;
 
   if (nowMs - bbLastRedraw > 100) {
     bbLastRedraw = nowMs;

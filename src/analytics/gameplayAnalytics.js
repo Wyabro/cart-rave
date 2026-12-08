@@ -76,16 +76,24 @@ export function installGameplayAnalytics(deps) {
   let shardAssignedEmitted = false;
   let matchStartedPerfMs = 0;
   let sawSuddenDeath = false;
+  let startedEmitted = false;
 
   const mode = () => (deps.getMode ? deps.getMode() : null);
   const arena = () => (deps.getLevelId ? deps.getLevelId() : null);
+  // * ANLX-ATTRACT-1: participation gate shared by match_started and pagehide player_quit.
+  const hasLocalCart = () =>
+    typeof deps.getLocalCartActive === "function" ? Boolean(deps.getLocalCartActive()) : true;
 
   const enabled = initAnalytics({
     onPageHide: () => {
       // * Final events ride the pagehide beacon: a close mid-round is a quit signal the
       // * regular quit path never sees, and every session gets a duration bookend.
+      // * Gate on participation so non-participating/spectating joiners do not log phantom quits.
       const phase = gameStore.getState().roundPhase;
-      if (phase === RoundPhase.RUNNING || phase === RoundPhase.COUNTDOWN) {
+      const participated =
+        (phase === RoundPhase.RUNNING && startedEmitted) ||
+        (phase === RoundPhase.COUNTDOWN && hasLocalCart());
+      if (participated) {
         trackEvent("player_quit", { reason: "pagehide", phase, arena: arena(), mode: mode() });
         trackGlitchEvent("engagement", "player_quit", {
           reason: "pagehide",
@@ -125,7 +133,8 @@ export function installGameplayAnalytics(deps) {
   if (!enabled) return;
 
   // * Glitch festival install + validate + 30s heartbeat (title token via Vite env).
-  void installGlitchPlatform().then(() => {
+  void installGlitchPlatform().then((res) => {
+    if (!res?.installId || res.valid === false) return;
     void trackGlitchGameEvent("session", "session_start", {
       referrerHost: readReferrerHost(),
     }, { step_label: "Session", event_label: "Session Start" });
@@ -159,9 +168,6 @@ export function installGameplayAnalytics(deps) {
   // * rows were <3s all-draw quickplay phantoms. So the gate is participation: a live cart
   // * body. `from === COUNTDOWN` is NOT usable — shouldHoldNonHostCountdownPhase makes
   // * lobby→running legitimate for a slow non-host, so it would drop real matches.
-  const hasLocalCart = () =>
-    typeof deps.getLocalCartActive === "function" ? Boolean(deps.getLocalCartActive()) : true;
-
   // * A joiner qualifies moments AFTER the transition, and this module has no tick of its
   // * own (it only runs on phase changes), so the latch needs its own wake-up. One timeout
   // * chain, rescheduled only while still pending and still running, cleared on emit / on
@@ -169,7 +175,6 @@ export function installGameplayAnalytics(deps) {
   // * backgrounded joiner must still be able to qualify.
   const PARTICIPATION_POLL_MS = 250;
   let pendingStart = false;
-  let startedEmitted = false;
   let pendingSinceMs = 0;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let pollHandle = null;
@@ -182,6 +187,9 @@ export function installGameplayAnalytics(deps) {
   };
 
   const emitStarted = (joinedMidRound) => {
+    // * Mid-round joiners wait through menu/loading frames before spawning; reset frame
+    // * telemetry at participation so pre-spawn hitches do not pollute match maxFrameMs.
+    if (joinedMidRound) resetMatchFrameTelemetry();
     matchStartedPerfMs = performance.now();
     sawSuddenDeath = false;
     startedEmitted = true;
@@ -281,8 +289,8 @@ export function installGameplayAnalytics(deps) {
       // * mid-round (empty-slot path main.js:716-718, KO/respawn toggles), so a body check
       // * at podium would drop the match of whoever happened to be down at the end.
       startedEmitted = false;
-      matchesThisSession += 1;
       const sdLatch = sawSuddenDeath;
+      const startedAt = matchStartedPerfMs;
       // * Deferred one microtask: non-host clients apply MSG.round via SEPARATE setters —
       // * phase first, THEN winner/endReason/scores (netcode.js) — so reading synchronously
       // * here would see the previous round's results. After the current task, every setter
@@ -293,11 +301,12 @@ export function installGameplayAnalytics(deps) {
         const winner = s.roundWinnerSlotIndex;
         const localSlot = deps.getLocalSlot ? deps.getLocalSlot() : -1;
         const durationMs =
-          matchStartedPerfMs > 0 ? Math.round(performance.now() - matchStartedPerfMs) : null;
+          startedAt > 0 ? Math.round(performance.now() - startedAt) : null;
         // * ANLX-BULK-1 L2: skip only when durationMs is a finite value below the shared
         // * floor (scripted/tool 4–12 ms ends). Do NOT also drop null here — null still
         // * emits; L1 summary excludes null-duration ends. Out of scope for this PR.
         if (durationMs != null && durationMs < MIN_MATCH_DURATION_MS) return;
+        matchesThisSession += 1;
         const frameTelemetry = getMatchFrameTelemetry();
         const result =
           winner === "draw" || winner == null ? "draw" : winner === localSlot ? "win" : "loss";
@@ -328,6 +337,8 @@ export function installGameplayAnalytics(deps) {
           result,
         }, { step_label: "Match", event_label: "Match Ended" });
       });
+    } else if (phase !== RoundPhase.RUNNING) {
+      startedEmitted = false;
     }
     if (state.isSuddenDeath) sawSuddenDeath = true;
   });

@@ -389,10 +389,88 @@ export function spawnResultsDefeatWilt(overlay) {
   });
 }
 
+const SCRAMBLE_GLYPHS = "0123456789#$%*+-/=";
+
+/** @type {(() => void) | null} */
+let _cancelActiveScramble = null;
+
+/**
+ * RESULTS-RECEIPT-1: Pure deterministic Text Scramble frame generator.
+ * Locks characters left-to-right as progress moves 0 -> 1; preserves spaces
+ * and separators so the verdict line never jitters width.
+ *
+ * @param {string} target
+ * @param {number} progress 0..1
+ * @param {number} [seed=0]
+ * @returns {string}
+ */
+export function scrambleFrameText(target, progress, seed = 0) {
+  const text = String(target ?? "");
+  if (!text || progress >= 1) return text;
+  const p = Math.max(0, Math.min(1, Number(progress) || 0));
+  const locked = Math.floor(p * text.length);
+  let out = "";
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (i < locked || ch === " " || ch === "·" || ch === "—" || ch === "-") {
+      out += ch;
+    } else {
+      const idx = (i * 7 + seed * 13) % SCRAMBLE_GLYPHS.length;
+      out += SCRAMBLE_GLYPHS[idx];
+    }
+  }
+  return out;
+}
+
+/**
+ * @param {HTMLElement} el
+ * @param {string} finalText
+ * @param {number} [durationMs=240]
+ */
+function runVerdictScramble(el, finalText, durationMs = 240) {
+  if (_cancelActiveScramble) {
+    _cancelActiveScramble();
+    _cancelActiveScramble = null;
+  }
+  if (!el || !finalText) return;
+  const startMs = performance.now();
+  let rafId = 0;
+  let step = 0;
+  let done = false;
+
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (rafId) cancelAnimationFrame(rafId);
+    el.textContent = finalText;
+    if (_cancelActiveScramble === finish) _cancelActiveScramble = null;
+  };
+  _cancelActiveScramble = finish;
+
+  const tick = () => {
+    if (done) return;
+    const elapsed = performance.now() - startMs;
+    const progress = elapsed / durationMs;
+    if (progress >= 1) {
+      finish();
+      return;
+    }
+    step += 1;
+    el.textContent = scrambleFrameText(finalText, progress, step);
+    rafId = requestAnimationFrame(tick);
+  };
+  el.textContent = scrambleFrameText(finalText, 0, 1);
+  rafId = requestAnimationFrame(tick);
+}
+
 /**
  * @param {Element | null | undefined} root
  */
 export function cancelResultsAnimations(root) {
+  if (_cancelActiveScramble) {
+    _cancelActiveScramble();
+    _cancelActiveScramble = null;
+  }
   if (root instanceof Element) cancelAnimationsIn(root);
 }
 
@@ -455,7 +533,12 @@ export function animateResultsPodiumShow(payload) {
     scoreRows.forEach((sr) => {
       sr.valEl.textContent = fmt(sr, sr.score);
     });
-    if (receiptLines) receiptLines.forEach((line) => { line.style.opacity = "1"; });
+    if (receiptLines) {
+      receiptLines.forEach((line) => {
+        line.style.opacity = "1";
+        line.style.clipPath = "";
+      });
+    }
     return;
   }
 
@@ -493,12 +576,16 @@ export function animateResultsPodiumShow(payload) {
   }, 160);
 
   if (verdict) {
+    const finalVerdict = verdict.textContent || "";
     tl.add(verdict, {
       opacity: [0, 1],
       translateY: [8, 0],
-      duration: 280,
+      duration: 260,
       ease: "outQuad",
-    }, 210);
+    }, 200);
+    if (finalVerdict.trim()) {
+      runVerdictScramble(verdict, finalVerdict, 240);
+    }
   }
 
   const rowEls = scoreRows.map((sr) => sr.row).filter(Boolean);
@@ -518,10 +605,10 @@ export function animateResultsPodiumShow(payload) {
     if (isWinner && badge) {
       tl.add(badge, {
         opacity: [0, 1],
-        translateY: [8, 0],
-        scale: [0.9, 1],
-        duration: 340,
-        ease: "outBack(1.6)",
+        translateY: [10, 0],
+        scale: [0.65, 1],
+        duration: 320,
+        ease: "outBack(1.8)",
       }, 220 + i * 55 + 70);
     }
 
@@ -532,16 +619,16 @@ export function animateResultsPodiumShow(payload) {
     });
   });
 
-  // * Receipt prints line by line on the SAME 220 + i*90ms cadence as the
-  // * count-ups — the ledger reads like a till slip feeding out.
+  // * RESULTS-RECEIPT-1: Thermal-receipt Typewriter wipe (35ms stagger per line)
+  // * so the till slip prints briskly without blocking Play Again.
   if (receiptLines) {
     receiptLines.forEach((line, i) => {
       tl.add(line, {
         opacity: [0, 1],
-        translateX: [-6, 0],
-        duration: 200,
+        clipPath: ["inset(0 100% 0 0)", "inset(0 0% 0 0)"],
+        duration: 180,
         ease: "outQuad",
-      }, 220 + i * 90);
+      }, 240 + i * 35);
     });
   }
 

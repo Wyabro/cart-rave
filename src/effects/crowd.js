@@ -27,7 +27,17 @@ let crowdCarts = null;
 /**
  * Multi-mesh crowd layers (cart / person / raver-body / paired blooming glowsticks).
  * `crowdCarts` aliases layer[0] for any legacy single-mesh callers.
- * @type {{ mesh: THREE.InstancedMesh, baseY: Float32Array, capacity: number, fullCount: number, syncLayer?: number }[]}
+ * @type {{
+ *   mesh: THREE.InstancedMesh,
+ *   baseY: Float32Array,
+ *   baseQuat: Float32Array,
+ *   capacity: number,
+ *   fullCount: number,
+ *   batchCursor: number,
+ *   lastBatchStart: number,
+ *   lastBatchEnd: number,
+ *   syncLayer?: number,
+ * }[]}
  */
 let crowdLayers = [];
 
@@ -68,12 +78,16 @@ let crowdSearchlightTargetRadius = 0;
 /** Source mast radius (crowd ring) — set in initCrowd. */
 let crowdSearchlightSourceRadius = 0;
 
-/** @type {{ light: THREE.PointLight | null, bulb: THREE.Mesh, index: number, baseOpacity: number }[]} */
+/** @type {{ light: THREE.PointLight | null, bulb: THREE.Mesh | null, index: number, baseOpacity: number, baseColor: THREE.Color }[]} */
 let crowdPointLightEntries = [];
+
+/** @type {THREE.InstancedMesh | null} */
+let crowdBulbInstancedMesh = null;
 
 const crowdAnimDummy = new THREE.Object3D();
 const crowdWiggleAxisY = new THREE.Vector3(0, 1, 0);
 const crowdWiggleQuat = new THREE.Quaternion();
+const _crowdColorScratch = new THREE.Color();
 
 /**
  * Deterministic PRNG (mulberry32) so crowd placement, bowl wear, and festoon
@@ -467,7 +481,8 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   if (!glowstickPropGeo.boundingBox) glowstickPropGeo.computeBoundingBox();
   // * Scale bias — sculpted spectators stand tall above carts so the stands read lively.
   const variantScaleMul = [1.0, 1.18, 1.24];
-  const crowdPalette = Object.values(cartColors).map((entry) => entry.hex);
+  const rawPalette = Object.values(cartColors ?? {}).map((entry) => entry.hex);
+  const crowdPalette = rawPalette.length > 0 ? rawPalette : CROWD_SEARCHLIGHT_COLORS;
   const dummy = new THREE.Object3D();
 
   crowdLayers = [];
@@ -484,8 +499,12 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     crowdLayers.push({
       mesh,
       baseY: new Float32Array(capacities[v]),
+      baseQuat: new Float32Array(capacities[v] * 4),
       capacity: capacities[v],
       fullCount: capacities[v],
+      batchCursor: v,
+      lastBatchStart: 0,
+      lastBatchEnd: 0,
     });
   }
   // * Layer 3 — blooming twin glowsticks paired 1:1 with layer 2 (raver bodies).
@@ -506,8 +525,12 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   crowdLayers.push({
     mesh: glowPropMesh,
     baseY: new Float32Array(capacities[2]),
+    baseQuat: new Float32Array(capacities[2] * 4),
     capacity: capacities[2],
     fullCount: capacities[2],
+    batchCursor: 2,
+    lastBatchStart: 0,
+    lastBatchEnd: 0,
     syncLayer: 2,
   });
 
@@ -676,12 +699,13 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     dummy.updateMatrix();
     layer.mesh.setMatrixAt(li, dummy.matrix);
     layer.baseY[li] = y;
-    const baseColor = new THREE.Color(crowdPalette[Math.floor(rng() * crowdPalette.length)]);
+    dummy.quaternion.toArray(layer.baseQuat, li * 4);
+    _crowdColorScratch.setHex(crowdPalette[Math.floor(rng() * crowdPalette.length)]);
     // * Tempered audience tint so silhouettes read as a cohesive club crowd while the
     // * dedicated blooming glowstick layer carries crisp pinpoint neon highlights.
     const highlightChance = variant === 2 ? 0.16 : 0.1;
-    baseColor.multiplyScalar(rng() < highlightChance ? 1.16 : 0.72 + rng() * 0.22);
-    layer.mesh.setColorAt(li, baseColor);
+    _crowdColorScratch.multiplyScalar(rng() < highlightChance ? 1.16 : 0.72 + rng() * 0.22);
+    layer.mesh.setColorAt(li, _crowdColorScratch);
 
     // * Pair blooming twin glowsticks 1:1 with each raver body (layer 2 -> layer 3).
     if (variant === 2) {
@@ -690,9 +714,10 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       layerWriteIdx[3] += 1;
       stickLayer.mesh.setMatrixAt(si, dummy.matrix);
       stickLayer.baseY[si] = y;
-      const stickColor = new THREE.Color(crowdPalette[Math.floor(rng() * crowdPalette.length)]);
-      stickColor.multiplyScalar(0.96 + rng() * 0.22);
-      stickLayer.mesh.setColorAt(si, stickColor);
+      dummy.quaternion.toArray(stickLayer.baseQuat, si * 4);
+      _crowdColorScratch.setHex(crowdPalette[Math.floor(rng() * crowdPalette.length)]);
+      _crowdColorScratch.multiplyScalar(0.96 + rng() * 0.22);
+      stickLayer.mesh.setColorAt(si, _crowdColorScratch);
     }
   }
 
@@ -899,23 +924,6 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       const span = deck.r1 - deck.r0;
       const rows = Math.max(7, Math.round(span / 2.6));
       const seatPts = buildSeatRowProfile(deck, rows);
-      /** @type {THREE.MeshStandardMaterial} */
-      let deckSeatMat = seatMat;
-      if (d > 0) {
-        deckSeatMat = seatMat.clone();
-        if (deckSeatMat.map) {
-          deckSeatMat.map = seatTex.clone();
-          // * Circumference grows with radius — keep seat blocks roughly same screen size.
-          deckSeatMat.map.repeat.set(40 + d * 8, 5);
-          deckSeatMat.map.needsUpdate = true;
-        }
-        if (deckSeatMat.roughnessMap) {
-          deckSeatMat.roughnessMap = seatRoughTex.clone();
-          deckSeatMat.roughnessMap.repeat.set(40 + d * 8, 5);
-          deckSeatMat.roughnessMap.needsUpdate = true;
-        }
-        deckSeatMat.emissiveIntensity = 0.06;
-      }
       const seatGeo = d === 0
         ? new THREE.LatheGeometry(
           seatPts,
@@ -924,7 +932,19 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
           Math.PI * 2 - stageWedgeHalf * 2,
         )
         : new THREE.LatheGeometry(seatPts, 96);
-      stadiumGroup.add(new THREE.Mesh(seatGeo, deckSeatMat));
+      // * Scale U in geometry space so all 3 decks share 1 seatMat + 2 GPU textures
+      // * (matching the old repeat 40 + d * 8 without cloning materials/textures).
+      if (d > 0) {
+        const uv = seatGeo.getAttribute("uv");
+        if (uv) {
+          const uScale = (40 + d * 8) / 40;
+          for (let k = 0; k < uv.count; k += 1) {
+            uv.setX(k, uv.getX(k) * uScale);
+          }
+          uv.needsUpdate = true;
+        }
+      }
+      stadiumGroup.add(new THREE.Mesh(seatGeo, seatMat));
     }
 
     // * Deck-break risers + thin under-seat backers — NOT a single diagonal spine.
@@ -1733,6 +1753,17 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   crowdPointLightEntries = [];
   const CROWD_BULB_COUNT = 24;
   const crowdBulbGeo = new THREE.SphereGeometry(0.32, 8, 8);
+  const crowdBulbMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 1,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  crowdBulbInstancedMesh = new THREE.InstancedMesh(crowdBulbGeo, crowdBulbMat, CROWD_BULB_COUNT);
+  crowdBulbInstancedMesh.name = "classicCrowdBulbs";
+  registerMirrorExclude(crowdBulbInstancedMesh);
+
   const bulbCapGeo = new THREE.CylinderGeometry(0.18, 0.34, 0.28, 8);
   const bulbCapMat = new THREE.MeshStandardMaterial({
     color: 0x161224,
@@ -1765,22 +1796,16 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       scene.add(light);
     }
 
-    const lightBulb = new THREE.Mesh(
-      crowdBulbGeo,
-      new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: baseOpacity,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    lightBulb.position.set(x, y, z);
     // * Real-light bulbs slightly larger so the "powered" fixtures read.
-    if (light) lightBulb.scale.setScalar(1.35);
-    registerMirrorExclude(lightBulb);
-    scene.add(lightBulb);
-    crowdPointLightEntries.push({ light, bulb: lightBulb, index: i, baseOpacity });
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(light ? 1.35 : 1);
+    dummy.updateMatrix();
+    crowdBulbInstancedMesh.setMatrixAt(i, dummy.matrix);
+    const baseColor = new THREE.Color(color);
+    _crowdColorScratch.copy(baseColor).multiplyScalar(baseOpacity);
+    crowdBulbInstancedMesh.setColorAt(i, _crowdColorScratch);
+    crowdPointLightEntries.push({ light, bulb: null, index: i, baseOpacity, baseColor });
 
     dummy.position.set(x, y + (light ? 0.34 : 0.24), z);
     dummy.rotation.set(0, 0, 0);
@@ -1788,6 +1813,12 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     dummy.updateMatrix();
     bulbCaps.setMatrixAt(i, dummy.matrix);
   }
+  crowdBulbInstancedMesh.instanceMatrix.needsUpdate = true;
+  if (crowdBulbInstancedMesh.instanceColor) {
+    crowdBulbInstancedMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    crowdBulbInstancedMesh.instanceColor.needsUpdate = true;
+  }
+  scene.add(crowdBulbInstancedMesh);
   bulbCaps.instanceMatrix.needsUpdate = true;
   if (stadiumGroup) {
     stadiumGroup.add(bulbCaps);
@@ -1801,7 +1832,12 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
  * @param {number} budget Total crowd instances to draw (Infinity = full capacity).
  */
 function applyCrowdBudget(budget) {
-  const ratio = budget >= crowdInstanceCount ? 1 : Math.max(0, budget) / crowdInstanceCount;
+  const safeBudget = Number.isNaN(budget) ? crowdInstanceCount : budget;
+  if (safeBudget <= 0 || crowdInstanceCount <= 0) {
+    for (const layer of crowdLayers) layer.mesh.count = 0;
+    return;
+  }
+  const ratio = safeBudget >= crowdInstanceCount ? 1 : safeBudget / crowdInstanceCount;
   for (const layer of crowdLayers) {
     layer.mesh.count = ratio >= 1
       ? layer.fullCount
@@ -1830,6 +1866,7 @@ export function updateCrowd(nowMs) {
         if (entry.cone) entry.cone.visible = false;
         continue;
       }
+      if (!entry.light.visible) continue;
       // * Run-6: sweep circles rake the vinyl at staggered radii (layered disco pass);
       // * slow radial breathe keeps the pattern from reading as a fixed carousel.
       const speed = CROWD_SEARCHLIGHT_SPEEDS[entry.index % CROWD_SEARCHLIGHT_SPEEDS.length] || 0.3;
@@ -1860,21 +1897,28 @@ export function updateCrowd(nowMs) {
 
   if (crowdPointLightEntries.length > 0) {
     const nowSec = nowMs * 0.001;
+    const bulbsVisible = Boolean(crowdBulbInstancedMesh?.visible);
     for (const entry of crowdPointLightEntries) {
+      const lightVisible = Boolean(entry.light?.visible);
+      if (!lightVisible && !bulbsVisible) continue;
       const wave = Math.sin(nowSec * 1.5 + entry.index * 0.8);
-      if (entry.light) {
+      if (lightVisible && entry.light) {
         entry.light.intensity = 5 + wave * 3.5;
       }
-      // * All bulbs pulse opacity so the visual ring stays lively without 24 real lights.
-      const bulbMat = entry.bulb?.material;
-      if (bulbMat && !Array.isArray(bulbMat) && typeof bulbMat.opacity === "number") {
+      // * Additive bulbs pulse brightness via instanceColor so all 24 render in 1 draw call.
+      if (bulbsVisible && crowdBulbInstancedMesh) {
         const base = entry.baseOpacity ?? 0.65;
-        bulbMat.opacity = base * (0.72 + 0.28 * (0.5 + 0.5 * wave));
+        const pulse = base * (0.72 + 0.28 * (0.5 + 0.5 * wave));
+        _crowdColorScratch.copy(entry.baseColor).multiplyScalar(pulse);
+        crowdBulbInstancedMesh.setColorAt(entry.index, _crowdColorScratch);
       }
+    }
+    if (bulbsVisible && crowdBulbInstancedMesh?.instanceColor) {
+      crowdBulbInstancedMesh.instanceColor.needsUpdate = true;
     }
   }
 
-  if (crowdGlowMat) {
+  if (crowdGlowMat && (!crowdGlow || crowdGlow.visible)) {
     const nowSec = nowMs * 0.001;
     crowdGlowMat.opacity = (0.13 + Math.sin(nowSec * 0.35) * 0.05) * (1 + koT * 0.9);
     if (reactive.hasLeader || koT > 0) {
@@ -1884,7 +1928,7 @@ export function updateCrowd(nowMs) {
     }
   }
 
-  if (stadiumPulseMats.length > 0) {
+  if (stadiumPulseMats.length > 0 && (!stadiumGroup || stadiumGroup.visible)) {
     const nowSec = nowMs * 0.001;
     for (let i = 0; i < stadiumPulseMats.length; i += 1) {
       const mat = stadiumPulseMats[i];
@@ -1897,17 +1941,36 @@ export function updateCrowd(nowMs) {
     const koBounceMul = 1 + koT * 0.65;
     // * Round-robin a batch across each layer so multi-mesh crowds stay lively
     // * without rewriting every instance every frame. Paired prop layers (syncLayer)
-    // * mirror their host layer's exact slice & phase so glowsticks stay locked in hand.
+    // * copy their host layer's exact mutated slice so glowsticks stay locked in hand.
     for (let li = 0; li < crowdLayers.length; li += 1) {
       const layer = crowdLayers[li];
       const n = layer.mesh.count;
-      if (n <= 0) continue;
-      const syncLi = layer.syncLayer ?? li;
+      if (n <= 0 || !layer.mesh.visible) continue;
+      if (layer.syncLayer != null) {
+        const host = crowdLayers[layer.syncLayer];
+        if (!host || !host.mesh.visible || host.lastBatchEnd <= host.lastBatchStart) continue;
+        const start = Math.min(host.lastBatchStart, n);
+        const end = Math.min(host.lastBatchEnd, n);
+        if (end <= start) continue;
+        const im = layer.mesh.instanceMatrix;
+        const hostArr = host.mesh.instanceMatrix.array;
+        const dstArr = im.array;
+        const offsetF = start * im.itemSize;
+        const countF = (end - start) * im.itemSize;
+        dstArr.set(hostArr.subarray(offsetF, offsetF + countF), offsetF);
+        im.clearUpdateRanges();
+        im.addUpdateRange(start * im.itemSize, (end - start) * im.itemSize);
+        im.needsUpdate = true;
+        continue;
+      }
       const batchSize = Math.max(40, Math.floor(200 / crowdLayers.length));
       const batches = Math.max(1, Math.ceil(n / batchSize));
-      const offset = Math.floor(nowSec * 4 + syncLi) % batches;
+      const offset = layer.batchCursor % batches;
+      layer.batchCursor = (offset + 1) % batches;
       const start = offset * batchSize;
       const end = Math.min(start + batchSize, n);
+      layer.lastBatchStart = start;
+      layer.lastBatchEnd = end;
       for (let i = start; i < end; i += 1) {
         layer.mesh.getMatrixAt(i, crowdAnimDummy.matrix);
         crowdAnimDummy.matrix.decompose(
@@ -1916,7 +1979,7 @@ export function updateCrowd(nowMs) {
           crowdAnimDummy.scale,
         );
 
-        const energy = ((i * 7919 + syncLi * 104729) % 100) / 100;
+        const energy = ((i * 7919 + li * 104729) % 100) / 100;
         const baseFreq = 3;
         const baseAmp = 0.3 * koBounceMul;
 
@@ -1933,9 +1996,10 @@ export function updateCrowd(nowMs) {
           bounce = Math.abs(Math.sin(nowSec * baseFreq + i * 0.7)) * baseAmp;
         }
 
-        // * Restore the instance's own deck height — a flat baseline here would
-        // * silently flatten the stadium tiers as the batch cycles through.
+        // * Restore saved deck height & base orientation before applying wiggle so
+        // * yaw never accumulates drift across frames.
         crowdAnimDummy.position.y = layer.baseY[i] + bounce;
+        crowdAnimDummy.quaternion.fromArray(layer.baseQuat, i * 4);
         if (wiggleYaw !== 0) {
           crowdWiggleQuat.setFromAxisAngle(crowdWiggleAxisY, wiggleYaw);
           crowdAnimDummy.quaternion.multiply(crowdWiggleQuat);
@@ -1951,34 +2015,6 @@ export function updateCrowd(nowMs) {
       im.addUpdateRange(start * im.itemSize, (end - start) * im.itemSize);
       im.needsUpdate = true;
     }
-  } else if (crowdCarts) {
-    // * Fallback for any path that only set the legacy single mesh.
-    // * Bound by mesh.count (quality budget), not the module capacity constant —
-    // * crowdInstanceCount is total across all layers and can exceed this mesh's capacity.
-    const nowSec = nowMs * 0.001;
-    const n = crowdCarts.count;
-    if (n <= 0) return;
-    const batchSize = 200;
-    const batches = Math.max(1, Math.ceil(n / batchSize));
-    const offset = Math.floor(nowSec * 4) % batches;
-    const start = offset * batchSize;
-    const end = Math.min(start + batchSize, n);
-    for (let i = start; i < end; i++) {
-      crowdCarts.getMatrixAt(i, crowdAnimDummy.matrix);
-      crowdAnimDummy.matrix.decompose(crowdAnimDummy.position, crowdAnimDummy.quaternion, crowdAnimDummy.scale);
-      const energy = ((i * 7919) % 100) / 100;
-      let bounce = Math.abs(Math.sin(nowSec * 3 + i * 0.7)) * 0.3;
-      if (energy > 0.7) bounce *= 1.8;
-      else if (energy < 0.3) bounce *= 0.12;
-      crowdAnimDummy.position.y = (crowdBaseY ? crowdBaseY[i] : -2.9) + bounce;
-      crowdAnimDummy.updateMatrix();
-      crowdCarts.setMatrixAt(i, crowdAnimDummy.matrix);
-    }
-    // * Same bounded partial upload as the layered path above.
-    const im = crowdCarts.instanceMatrix;
-    im.clearUpdateRanges();
-    im.addUpdateRange(start * im.itemSize, (end - start) * im.itemSize);
-    im.needsUpdate = true;
   }
 }
-export { crowdLayers, crowdCarts, crowdGlow, stadiumGroup, crowdSearchlightEntries, crowdPointLightEntries, applyCrowdBudget };
+export { crowdLayers, crowdCarts, crowdGlow, stadiumGroup, crowdSearchlightEntries, crowdPointLightEntries, crowdBulbInstancedMesh, applyCrowdBudget };

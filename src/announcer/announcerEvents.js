@@ -47,7 +47,7 @@
  */
 
 // * Voice assets resolve from `public/sounds/announcer/<locale>/<key>_<NN>.opus`
-// * — see docs/announcer.md for the recording/drop-in pipeline.
+// * — see docs/reference/announcer.md for the recording/drop-in pipeline.
 
 /**
  * Frozen event table keyed by event id. See AnnouncerEventDef for field semantics.
@@ -329,7 +329,7 @@ export const ANNOUNCER_EVENTS = Object.freeze({
     sting: Object.freeze({ type: "proc", name: "cleanup" }),
   }),
   // * The Living Store — directive starts. The PA is running the match for the next
-  // * ~18s; class "high" + long callout hold so the rule change can't be missed.
+  // * ~18s; class "critical" + long callout hold so the rule change can't be missed.
   // * Fired by directiveEngine.js (host schedules; every peer announces locally).
   directive_flash_sale: Object.freeze({
     id: "directive_flash_sale",

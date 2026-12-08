@@ -24,10 +24,11 @@ describe("isAllowedHostLevelId", () => {
 });
 
 describe("nextQuickplayArenaId", () => {
-  it("advances classicRecord → backrooms → zanzibar → classicRecord", () => {
+  it("advances classicRecord → backrooms → zanzibar → rooftop → classicRecord", () => {
     expect(nextQuickplayArenaId("classicRecord")).toBe("backrooms");
     expect(nextQuickplayArenaId("backrooms")).toBe("zanzibar");
-    expect(nextQuickplayArenaId("zanzibar")).toBe("classicRecord");
+    expect(nextQuickplayArenaId("zanzibar")).toBe("rooftop");
+    expect(nextQuickplayArenaId("rooftop")).toBe("classicRecord");
   });
 
   it("returns the first entry when current is unknown", () => {

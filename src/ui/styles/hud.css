@@ -196,6 +196,53 @@
     0 0 0.5em rgba(255, 43, 214, 0.45);
 }
 
+/* COUNTDOWN-KINETIC-1: Escalating 3-2-1-GO Kinetic Scale + Overshoot choreography */
+#hud .hud-status[data-beat="3"] .hud-status-num {
+  animation: hudBeat3 260ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+#hud .hud-status[data-beat="2"] .hud-status-num {
+  animation: hudBeat2 260ms cubic-bezier(0.22, 1.45, 0.36, 1) both;
+}
+#hud .hud-status[data-beat="1"] .hud-status-num {
+  animation: hudBeat1 280ms cubic-bezier(0.22, 1.55, 0.36, 1) both;
+}
+#hud .hud-status[data-beat="go"] {
+  animation: hudBeatGo 300ms cubic-bezier(0.22, 1.55, 0.36, 1) both;
+}
+@keyframes hudBeat3 {
+  0%   { transform: scale(1.28); opacity: 0.25; }
+  65%  { transform: scale(0.96); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes hudBeat2 {
+  0%   { transform: scale(1.42) rotate(2deg); opacity: 0.2; }
+  65%  { transform: scale(0.94) rotate(-1deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+@keyframes hudBeat1 {
+  0%   { transform: scale(1.62) rotate(-3deg); opacity: 0.15; }
+  65%  { transform: scale(0.92) rotate(1.5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+@keyframes hudBeatGo {
+  0%   { transform: scale(0.62) rotate(-4deg); opacity: 0; }
+  58%  { transform: scale(1.24) rotate(2deg); opacity: 1; }
+  82%  { transform: scale(0.97) rotate(-0.5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+@keyframes hudBeatReducedFade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud .hud-status[data-beat="3"] .hud-status-num,
+  #hud .hud-status[data-beat="2"] .hud-status-num,
+  #hud .hud-status[data-beat="1"] .hud-status-num,
+  #hud .hud-status[data-beat="go"] {
+    animation: hudBeatReducedFade 160ms ease-out both;
+  }
+}
+
 /* Sudden Death earns hazard ribbons above and below the wordmark. */
 #hud.hud-sudden-death .hud-status::before,
 #hud.hud-sudden-death .hud-status::after {
@@ -1650,9 +1697,93 @@
   margin-top: 2px;
 }
 
+/* HUD-FEED-FLIP-1: Halftone backing on marquee score floats + Glitch/Halftone kill-feed emphasis */
+#hud .hud-score-float[data-marquee="1"] {
+  isolation: isolate;
+}
+#hud .hud-score-float[data-marquee="1"]::before {
+  content: "";
+  position: absolute;
+  inset: -8px -18px;
+  z-index: -1;
+  border-radius: 6px;
+  background-image: radial-gradient(rgba(255, 229, 61, 0.28) 1.25px, transparent 1.25px);
+  background-size: 6px 6px;
+  opacity: 0.72;
+  pointer-events: none;
+}
+#hud .hud-feed-row[data-emphasis="savage"],
+#hud .hud-feed-row[data-emphasis="carnage"] {
+  border-left: 3px solid var(--color-combo-t2, #ff3366);
+  padding-left: 6px;
+  animation: hudFeedGlitch 200ms steps(2, end) 1;
+}
+#hud .hud-feed-row[data-emphasis="carnage"] {
+  border-left-color: var(--color-yellow, #ffe53d);
+}
+#hud .hud-feed-row[data-emphasis="spill"] {
+  border-left: 3px solid var(--color-yellow, #ffe53d);
+  padding-left: 6px;
+  background-image: radial-gradient(rgba(255, 229, 61, 0.18) 1px, transparent 1px);
+  background-size: 6px 6px;
+}
+@keyframes hudFeedGlitch {
+  0%   { transform: translateX(0); }
+  25%  { transform: translateX(-3px); }
+  55%  { transform: translateX(2px); }
+  80%  { transform: translateX(-1px); }
+  100% { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud .hud-feed-row[data-emphasis="savage"],
+  #hud .hud-feed-row[data-emphasis="carnage"] {
+    animation: none;
+  }
+}
+
 /* ── Kill-confirm — the cartoon KO burst stamps at screen center. (The old
       4-tick X was the most FPS-idiomatic mark in the game.) Momentary, so it
       keeps the one celebration glow. ── */
+/* FEEL-IMPACT-1: 1-frame Duotone KO / ram-rim impact frame + victim score-chip glitch */
+#hud .hud-impact-frame {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20035;
+  opacity: 0;
+}
+#hud .hud-impact-frame[data-kind="ko"].is-active {
+  opacity: 0.78;
+  background:
+    radial-gradient(ellipse 68% 62% at 50% 50%,
+      color-mix(in oklch, var(--hud-player-accent, #22e6ff), transparent 58%) 0%,
+      rgba(8, 5, 15, 0.88) 78%);
+}
+#hud .hud-impact-frame[data-kind="ram"].is-active {
+  opacity: 0.9;
+  background: radial-gradient(ellipse 66% 62% at 50% 50%, transparent 56%, rgba(242, 237, 228, 0.42) 100%);
+}
+#hud .hud-scoreBox.is-glitch {
+  animation: hudChipGlitch 180ms steps(2, end) 1;
+}
+@keyframes hudChipGlitch {
+  0%   { transform: translateX(0); }
+  25%  { transform: translateX(-4px); }
+  55%  { transform: translateX(3px); }
+  80%  { transform: translateX(-2px); }
+  100% { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud .hud-impact-frame,
+  #hud .hud-impact-frame.is-active {
+    display: none !important;
+    opacity: 0 !important;
+  }
+  #hud .hud-scoreBox.is-glitch {
+    animation: none;
+  }
+}
+
 #hud .hud-hitmarker {
   position: fixed;
   left: 50%;
@@ -2656,6 +2787,58 @@
 }
 
 .hud-lobby-link.is-warn { color: var(--color-alert); }
+.hud-lobby-link.is-linking {
+  color: var(--color-cyan);
+  animation: hudLobbyPendingPulse 900ms ease-in-out infinite alternate;
+}
+
+/* LOBBY-OPT-1: Optimistic ready pending sheen, copy overshoot pop, staggered lane reveal */
+#hud .hud-ready-btn.is-pending,
+.cc-btn.hud-lobby-btn.is-pending {
+  opacity: 0.88;
+  animation: hudLobbyPendingPulse 650ms ease-in-out infinite alternate;
+}
+.hud-lobby-slot.is-pending .hud-lobby-status-cell,
+.hud-lobby-status-cell[data-stage="pending"] {
+  color: var(--color-yellow);
+  animation: hudLobbyPendingPulse 750ms ease-in-out infinite alternate;
+}
+.hud-lobby-copy.is-copied {
+  border-color: var(--color-portal);
+  color: var(--color-portal);
+  animation: hudLobbyCopyPop 200ms cubic-bezier(0.22, 1.45, 0.36, 1) both;
+}
+.hud-lobby:not([hidden]) .hud-lobby-slot {
+  animation: hudLobbySlotEnter 220ms var(--ease-slap, cubic-bezier(0.1, 0.9, 0.2, 1)) backwards;
+}
+.hud-lobby:not([hidden]) .hud-lobby-slot:nth-child(2) { animation-delay: 35ms; }
+.hud-lobby:not([hidden]) .hud-lobby-slot:nth-child(3) { animation-delay: 70ms; }
+.hud-lobby:not([hidden]) .hud-lobby-slot:nth-child(4) { animation-delay: 105ms; }
+
+@keyframes hudLobbyPendingPulse {
+  from { opacity: 0.72; }
+  to   { opacity: 1; }
+}
+@keyframes hudLobbyCopyPop {
+  0%   { transform: scale(0.94); }
+  55%  { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes hudLobbySlotEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-lobby-link.is-linking,
+  #hud .hud-ready-btn.is-pending,
+  .cc-btn.hud-lobby-btn.is-pending,
+  .hud-lobby-slot.is-pending .hud-lobby-status-cell,
+  .hud-lobby-status-cell[data-stage="pending"],
+  .hud-lobby-copy.is-copied,
+  .hud-lobby:not([hidden]) .hud-lobby-slot {
+    animation: none;
+  }
+}
 
 /* ≤1024: the invite column drops under the roster — the roster is the reason the
    screen exists, so it keeps the top of the frame. */

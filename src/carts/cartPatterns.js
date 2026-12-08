@@ -34,6 +34,17 @@ import { CART_WEAR_CACHE_KEY } from "./cartWear.js";
 /** @type {Map<CartPatternId, THREE.CanvasTexture>} */
 const maskTextureCache = new Map();
 
+/** 1×1 white fallback so classic carts never bind a null sampler2D. */
+let fallbackWhiteMaskTexture = null;
+function getFallbackWhiteMaskTexture() {
+  if (fallbackWhiteMaskTexture) return fallbackWhiteMaskTexture;
+  const tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.needsUpdate = true;
+  fallbackWhiteMaskTexture = tex;
+  return tex;
+}
+
 export const PATTERN_MASK_SIZE = 128;
 const MASK_REPEAT = 3;
 
@@ -87,14 +98,16 @@ export const FOIL_EMISSIVE_GLSL = [
   "\t\t\tfoilT = normalize( vFoilT0 );",
   "\t\t} else {",
   "\t\t\tvec3 foilMaskN = foilMaskW / foilMaskSum;",
-  "\t\t\tfoilT = normalize( foilMaskN.r * vFoilT0 + foilMaskN.g * vFoilT1 + foilMaskN.b * vFoilT2 );",
+  "\t\t\tvec3 foilTRaw = foilMaskN.r * vFoilT0 + foilMaskN.g * vFoilT1 + foilMaskN.b * vFoilT2;",
+  "\t\t\tfoilT = length( foilTRaw ) > 1e-4 ? normalize( foilTRaw ) : normalize( vFoilT0 );",
   "\t\t}",
   "\t\tvec3 foilWo = normalize( cameraPosition - vCartWorldPos );",
   "\t\tvec3 foilWi = normalize( uFoilLightDir );",
   "\t\tvec3 foilQ = foilWi + foilWo;",
   "\t\tfloat foilQAcross = abs( dot( foilQ, foilT ) );",
   `\t\tfloat foilLambda = ${FOIL_LAMBDA_MIN_NM.toFixed(1)} + ${FOIL_LAMBDA_SPAN_NM.toFixed(1)} * fract( foilQAcross * ( uFoilPitch / 1000.0 ) );`,
-  "\t\tvec3 foilG = normalize( cross( foilN, foilT ) );",
+  "\t\tvec3 foilGRaw = cross( foilN, foilT );",
+  "\t\tvec3 foilG = length( foilGRaw ) > 1e-4 ? normalize( foilGRaw ) : vec3( 0.0 );",
   `\t\tfloat foilAlong = dot( foilQ, foilG ) / ${FOIL_SIGMA.toFixed(2)};`,
   "\t\tfloat foilDensity = exp( -0.5 * foilAlong * foilAlong );",
   "\t\tfloat foilFront = step( 0.0, dot( foilN, foilWi ) ) * step( 0.0, dot( foilN, foilWo ) );",
@@ -117,7 +130,8 @@ export const FOIL_EMISSIVE_GLSL = [
 export const FOIL_VERTEX_GLSL = [
   "\tvCartWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;",
   "\tvec3 foilN = normalize( mat3( modelMatrix ) * objectNormal );",
-  "\tvec3 foilFallbackT = normalize( mat3( modelMatrix ) * vec3( 0.0, 0.0, 1.0 ) );",
+  "\tvec3 foilFallbackAxis = abs( objectNormal.z ) < 0.9 ? vec3( 0.0, 0.0, 1.0 ) : vec3( 1.0, 0.0, 0.0 );",
+  "\tvec3 foilFallbackT = normalize( cross( foilN, normalize( mat3( modelMatrix ) * foilFallbackAxis ) ) );",
   "\tvec3 foilAxis0 = normalize( mat3( modelMatrix ) * vec3( uFoilGroove0.x, 0.0, uFoilGroove0.y ) );",
   "\tvec3 foilAxis1 = normalize( mat3( modelMatrix ) * vec3( uFoilGroove1.x, 0.0, uFoilGroove1.y ) );",
   "\tvec3 foilAxis2 = normalize( mat3( modelMatrix ) * vec3( uFoilGroove2.x, 0.0, uFoilGroove2.y ) );",
@@ -491,7 +505,7 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
 
   /** @type {Record<string, THREE.IUniform>} */
   const uniforms = {
-    uPatternMask: { value: null },
+    uPatternMask: { value: getFallbackWhiteMaskTexture() },
     uPatternRepeat: { value: MASK_REPEAT },
     uPatternStrength: { value: 0 },
     uPatternMulticolor: { value: 0 },
@@ -519,7 +533,7 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
 
   const prevOnBeforeCompile = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
-    if (typeof prevOnBeforeCompile === "function") prevOnBeforeCompile(shader, renderer);
+    if (typeof prevOnBeforeCompile === "function") prevOnBeforeCompile.call(mat, shader, renderer);
 
     shader.uniforms.uPatternMask = uniforms.uPatternMask;
     shader.uniforms.uPatternRepeat = uniforms.uPatternRepeat;
@@ -593,9 +607,6 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
           "uniform float uFoilMask;",
           "uniform float uFoilPitch;",
           "uniform float uFoilGain;",
-          "uniform vec2 uFoilGroove0;",
-          "uniform vec2 uFoilGroove1;",
-          "uniform vec2 uFoilGroove2;",
           "uniform vec3 uFoilLightDir;",
           "uniform vec3 uFoilNeon;",
           "varying vec2 vCartPatternUv;",
@@ -613,15 +624,17 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
         "#include <color_fragment>",
         [
           "#include <color_fragment>",
-          "\tvec3 cartPatternSample = texture2D( uPatternMask, vCartPatternUv * uPatternRepeat ).rgb;",
-          "\tif ( uPatternMulticolor > 0.5 ) {",
-          "\t\tvec3 cartPatternWeights = cartPatternSample * uPatternStrength;",
-          "\t\tfloat cartPatternWeight = min( cartPatternWeights.r + cartPatternWeights.g + cartPatternWeights.b, 1.0 );",
-          "\t\tvec3 cartPatternAccent = ( cartPatternWeights.r * uPatternAccentA + cartPatternWeights.g * uPatternAccentB + cartPatternWeights.b * uPatternAccentC ) / max( cartPatternWeight, 0.0001 );",
-          "\t\tdiffuseColor.rgb = mix( diffuseColor.rgb, cartPatternAccent, cartPatternWeight );",
-          "\t} else {",
-          "\t\tfloat cartPatternValley = ( 1.0 - cartPatternSample.r ) * uPatternStrength;",
-          "\t\tdiffuseColor.rgb = mix( diffuseColor.rgb, uPatternTint, cartPatternValley );",
+          "\tif ( uPatternStrength > 0.0 ) {",
+          "\t\tvec3 cartPatternSample = texture2D( uPatternMask, vCartPatternUv * uPatternRepeat ).rgb;",
+          "\t\tif ( uPatternMulticolor > 0.5 ) {",
+          "\t\t\tvec3 cartPatternWeights = cartPatternSample * uPatternStrength;",
+          "\t\t\tfloat cartPatternWeight = min( cartPatternWeights.r + cartPatternWeights.g + cartPatternWeights.b, 1.0 );",
+          "\t\t\tvec3 cartPatternAccent = ( cartPatternWeights.r * uPatternAccentA + cartPatternWeights.g * uPatternAccentB + cartPatternWeights.b * uPatternAccentC ) / max( cartPatternWeight, 0.0001 );",
+          "\t\t\tdiffuseColor.rgb = mix( diffuseColor.rgb, cartPatternAccent, cartPatternWeight );",
+          "\t\t} else {",
+          "\t\t\tfloat cartPatternValley = ( 1.0 - cartPatternSample.r ) * uPatternStrength;",
+          "\t\t\tdiffuseColor.rgb = mix( diffuseColor.rgb, uPatternTint, cartPatternValley );",
+          "\t\t}",
           "\t}",
         ].join("\n"),
       )
@@ -630,15 +643,18 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
         "#include <emissivemap_fragment>",
         [
           "#include <emissivemap_fragment>",
-          "\tvec3 cartPatternSampleEmissive = texture2D( uPatternMask, vCartPatternUv * uPatternRepeat ).rgb;",
-          "\tif ( uPatternMulticolor > 0.5 ) {",
-          "\t\tvec3 cartPatternEmissiveWeights = cartPatternSampleEmissive * uPatternStrength;",
-          "\t\tfloat cartPatternEmissiveWeight = min( cartPatternEmissiveWeights.r + cartPatternEmissiveWeights.g + cartPatternEmissiveWeights.b, 1.0 );",
-          "\t\tvec3 cartPatternAccentEmissive = ( cartPatternEmissiveWeights.r * uPatternAccentEmissiveA + cartPatternEmissiveWeights.g * uPatternAccentEmissiveB + cartPatternEmissiveWeights.b * uPatternAccentEmissiveC ) / max( cartPatternEmissiveWeight, 0.0001 );",
-          "\t\ttotalEmissiveRadiance = mix( totalEmissiveRadiance, cartPatternAccentEmissive, cartPatternEmissiveWeight );",
-          "\t} else {",
-          "\t\tfloat cartPatternValleyEmissive = ( 1.0 - cartPatternSampleEmissive.r ) * uPatternStrength;",
-          "\t\ttotalEmissiveRadiance = mix( totalEmissiveRadiance, uPatternEmissive, cartPatternValleyEmissive );",
+          "\tvec3 cartPatternSampleEmissive = vec3( 1.0 );",
+          "\tif ( uPatternStrength > 0.0 ) {",
+          "\t\tcartPatternSampleEmissive = texture2D( uPatternMask, vCartPatternUv * uPatternRepeat ).rgb;",
+          "\t\tif ( uPatternMulticolor > 0.5 ) {",
+          "\t\t\tvec3 cartPatternEmissiveWeights = cartPatternSampleEmissive * uPatternStrength;",
+          "\t\t\tfloat cartPatternEmissiveWeight = min( cartPatternEmissiveWeights.r + cartPatternEmissiveWeights.g + cartPatternEmissiveWeights.b, 1.0 );",
+          "\t\t\tvec3 cartPatternAccentEmissive = ( cartPatternEmissiveWeights.r * uPatternAccentEmissiveA + cartPatternEmissiveWeights.g * uPatternAccentEmissiveB + cartPatternEmissiveWeights.b * uPatternAccentEmissiveC ) / max( cartPatternEmissiveWeight, 0.0001 );",
+          "\t\t\ttotalEmissiveRadiance = mix( totalEmissiveRadiance, cartPatternAccentEmissive, cartPatternEmissiveWeight );",
+          "\t\t} else {",
+          "\t\t\tfloat cartPatternValleyEmissive = ( 1.0 - cartPatternSampleEmissive.r ) * uPatternStrength;",
+          "\t\t\ttotalEmissiveRadiance = mix( totalEmissiveRadiance, uPatternEmissive, cartPatternValleyEmissive );",
+          "\t\t}",
           "\t}",
           FOIL_EMISSIVE_GLSL,
         ].join("\n"),
@@ -685,8 +701,8 @@ function applyPatternToFrameMaterial(mat, patternId, neonHex, useUv1 = false, al
     uniforms.uPatternStrength.value = PATTERN_OVERLAY_OPACITY;
     uniforms.uPatternMulticolor.value = isMulticolorPattern(id) ? 1 : 0;
 
-    // * Linear-space neon; diffuse tint + emissive radiance mirror the retired overlay material.
-    _patternColor.setHex(hex).convertSRGBToLinear();
+    // * Linear-space neon (setHex already converts sRGB → linear under ColorManagement).
+    _patternColor.setHex(hex);
     /** @type {THREE.Color} */ (uniforms.uFoilNeon.value).copy(_patternColor);
     /** @type {THREE.Color} */ (uniforms.uPatternTint.value)
       .copy(_patternColor)
@@ -711,7 +727,7 @@ function applyPatternToFrameMaterial(mat, patternId, neonHex, useUv1 = false, al
         uniforms.uPatternAccentEmissiveC,
       ];
       for (let i = 0; i < accents.length; i += 1) {
-        _patternColor.setHex(accents[i]).convertSRGBToLinear();
+        _patternColor.setHex(accents[i]);
         /** @type {THREE.Color} */ (accentUniforms[i].value).copy(_patternColor);
         const accentIntensity = cartEmissiveIntensityForHex(
           emissiveRefHexForNeonHex(accents[i]),

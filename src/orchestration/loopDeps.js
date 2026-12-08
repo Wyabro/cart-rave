@@ -259,6 +259,7 @@ export function createLoopDeps(deps) {
       onBoostCancel,
       onHopLand,
       onSpill: (spillCart) => {
+        if (!spillCart?.body) return;
         const pos = spillCart.body.translation();
         const quat = spillCart.body.rotation();
         const vel = spillCart.body.linvel();

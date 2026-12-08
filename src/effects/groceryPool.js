@@ -145,8 +145,57 @@ let worldRef = null;
  *   spawnTimeMs: number,
  *   cartId: string | null,
  *   fadeStartMs: number,
+ *   fadePos: THREE.Vector3,
+ *   fadeQuat: THREE.Quaternion,
+ *   fadePoseCached: boolean,
+ *   hadInitialSync: boolean,
  * }>} */
 let pool = [];
+
+/** Count of currently active spilled grocery slots — lets update() early-out when 0. */
+let activeSlotCount = 0;
+
+/**
+ * * Fixed 30-slot basket fill grid (15 floor · 10 mid · 5 crest).
+ * * Hoisted to module scope so populateCargoBay allocates zero grid objects per respawn.
+ */
+const CARGO_GRID = Object.freeze([
+  // layer 0 — floor (corners, edge midpoints, mid-edge band, centre: the full footprint)
+  Object.freeze({ u: -1.0, v: -0.9, layer: 0 }),
+  Object.freeze({ u: 1.0, v: -0.9, layer: 0 }),
+  Object.freeze({ u: -1.0, v: 0.85, layer: 0 }),
+  Object.freeze({ u: 1.0, v: 0.85, layer: 0 }),
+  Object.freeze({ u: -1.0, v: 0.0, layer: 0 }),
+  Object.freeze({ u: 1.0, v: 0.0, layer: 0 }),
+  Object.freeze({ u: 0.0, v: -1.0, layer: 0 }),
+  Object.freeze({ u: 0.0, v: 1.0, layer: 0 }),
+  Object.freeze({ u: 0.0, v: 0.0, layer: 0 }),
+  Object.freeze({ u: -0.55, v: -0.95, layer: 0 }),
+  Object.freeze({ u: 0.55, v: -0.95, layer: 0 }),
+  Object.freeze({ u: -0.55, v: 0.95, layer: 0 }),
+  Object.freeze({ u: 0.55, v: 0.95, layer: 0 }),
+  Object.freeze({ u: -1.0, v: -0.45, layer: 0 }),
+  Object.freeze({ u: 1.0, v: 0.45, layer: 0 }),
+  // layer 1 — mid (still spread wide so the heap reads full, not tent-poled)
+  Object.freeze({ u: -0.85, v: -0.6, layer: 1 }),
+  Object.freeze({ u: 0.85, v: -0.6, layer: 1 }),
+  Object.freeze({ u: -0.85, v: 0.6, layer: 1 }),
+  Object.freeze({ u: 0.85, v: 0.6, layer: 1 }),
+  Object.freeze({ u: 0.0, v: -0.55, layer: 1 }),
+  Object.freeze({ u: 0.0, v: 0.55, layer: 1 }),
+  Object.freeze({ u: -0.45, v: 0.0, layer: 1 }),
+  Object.freeze({ u: 0.45, v: 0.0, layer: 1 }),
+  Object.freeze({ u: -0.45, v: -0.85, layer: 1 }),
+  Object.freeze({ u: 0.45, v: 0.85, layer: 1 }),
+  // layer 2 — overflow crest (central so the spill-over reads from every camera angle)
+  Object.freeze({ u: -0.35, v: -0.3, layer: 2 }),
+  Object.freeze({ u: 0.4, v: 0.3, layer: 2 }),
+  Object.freeze({ u: 0.0, v: 0.0, layer: 2 }),
+  Object.freeze({ u: 0.2, v: -0.35, layer: 2 }),
+  Object.freeze({ u: -0.2, v: 0.3, layer: 2 }),
+]);
+
+const MAX_PENDING_QUEUE = 32;
 
 /**
  * * Spill calls that arrive before init() resolves are queued here and replayed
@@ -239,6 +288,7 @@ function disposeLoadedGltfScene(root) {
  */
 function clearActiveSlots() {
   pendingSpills.length = 0;
+  activeSlotCount = 0;
   if (pool.length === 0) return;
 
   for (let i = 0; i < pool.length; i += 1) {
@@ -247,6 +297,8 @@ function clearActiveSlots() {
     slot.cartId = null;
     slot.spawnTimeMs = 0;
     slot.fadeStartMs = Number.POSITIVE_INFINITY;
+    slot.fadePoseCached = false;
+    slot.hadInitialSync = false;
     if (slot.body) {
       try {
         slot.body.setEnabled(false);
@@ -267,8 +319,17 @@ function clearActiveSlots() {
     }
   }
   for (const im of instancedMeshes) {
+    im.userData.activeSlots = 0;
+    im.visible = false;
     im.instanceMatrix.needsUpdate = true;
   }
+}
+
+/**
+ * Parks all active spilled groceries (e.g. same-arena rematch / round restart).
+ */
+export function resetSpills() {
+  clearActiveSlots();
 }
 
 /**
@@ -321,11 +382,15 @@ async function buildPool(scene, world) {
     if (!sourceMesh) {
       // eslint-disable-next-line no-console
       console.warn(`[groceryPool] No mesh found in ${def.path}`);
+      disposeLoadedGltfScene(gltfScene);
       continue;
     }
 
     const geometry = sourceMesh.geometry.clone();
-    const material = /** @type {THREE.Material} */ (sourceMesh.material).clone();
+    const rawMat = Array.isArray(sourceMesh.material)
+      ? sourceMesh.material[0]
+      : sourceMesh.material;
+    const material = /** @type {THREE.Material} */ (rawMat).clone();
 
     // * Readability: give groceries a gentle self-lit glow so they read against the dark neon
     // * arenas — both in-basket and once spilled — without brightening the scene. Emissive
@@ -353,24 +418,26 @@ async function buildPool(scene, world) {
       bb.getSize(size);
       const longestDim = Math.max(size.x, size.y, size.z);
       const shortestDim = Math.min(size.x, size.y, size.z);
-      let scaleFactor = groceryScaleFor(def.name).sizeM / longestDim;
-      if (shortestDim * scaleFactor < MIN_GROCERY_DIM) {
+      let scaleFactor = longestDim > 0 ? groceryScaleFor(def.name).sizeM / longestDim : 1;
+      if (shortestDim > 0 && shortestDim * scaleFactor < MIN_GROCERY_DIM) {
         scaleFactor = MIN_GROCERY_DIM / shortestDim;
       }
-      if (Number.isFinite(scaleFactor) && scaleFactor !== 1) {
+      if (Number.isFinite(scaleFactor) && scaleFactor > 0 && scaleFactor !== 1) {
         geometry.scale(scaleFactor, scaleFactor, scaleFactor);
       }
       geometry.computeBoundingBox();
-      const center = new THREE.Vector3();
-      geometry.boundingBox.getCenter(center);
-      geometry.translate(-center.x, -center.y, -center.z);
-      geometry.computeBoundingBox();
+      if (geometry.boundingBox) {
+        const center = new THREE.Vector3();
+        geometry.boundingBox.getCenter(center);
+        geometry.translate(-center.x, -center.y, -center.z);
+        geometry.computeBoundingBox();
+      }
     }
 
     const bbFinal = geometry.boundingBox;
-    const hx = (bbFinal.max.x - bbFinal.min.x) / 2;
-    const hy = (bbFinal.max.y - bbFinal.min.y) / 2;
-    const hz = (bbFinal.max.z - bbFinal.min.z) / 2;
+    const hx = bbFinal ? Math.max(0.01, (bbFinal.max.x - bbFinal.min.x) / 2) : 0.1;
+    const hy = bbFinal ? Math.max(0.01, (bbFinal.max.y - bbFinal.min.y) / 2) : 0.1;
+    const hz = bbFinal ? Math.max(0.01, (bbFinal.max.z - bbFinal.min.z) / 2) : 0.1;
 
     let colliderDesc;
     switch (def.type) {
@@ -378,7 +445,8 @@ async function buildPool(scene, world) {
         colliderDesc = RAPIER.ColliderDesc.cuboid(hx, hy, hz);
         break;
       case "cylinder":
-        colliderDesc = RAPIER.ColliderDesc.cylinder(Math.max(hx, hz), hy);
+        // * Rapier signature is cylinder(halfHeight, radius).
+        colliderDesc = RAPIER.ColliderDesc.cylinder(hy, Math.max(hx, hz));
         break;
       case "ball":
         colliderDesc = RAPIER.ColliderDesc.ball(Math.max(hx, hy, hz));
@@ -400,6 +468,8 @@ async function buildPool(scene, world) {
     const im = new THREE.InstancedMesh(geometry, material, PER_MODEL_POOL);
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     im.frustumCulled = false;
+    im.visible = false;
+    im.userData.activeSlots = 0;
     scene.add(im);
     instancedMeshes.push(im);
 
@@ -427,6 +497,10 @@ async function buildPool(scene, world) {
         spawnTimeMs: 0,
         cartId: null,
         fadeStartMs: Number.POSITIVE_INFINITY,
+        fadePos: new THREE.Vector3(),
+        fadeQuat: new THREE.Quaternion(),
+        fadePoseCached: false,
+        hadInitialSync: false,
       });
     }
 
@@ -472,25 +546,9 @@ async function buildPool(scene, world) {
  */
 export async function init(scene, world) {
   // * Coalesce concurrent first-load inits (menu preview spam while GLBs load).
-  if (initInFlight) {
+  // * Loop so a 3rd concurrent caller also waits through a world-swap rebuild.
+  while (initInFlight) {
     await initInFlight;
-    sceneRef = scene;
-    if (ready && worldRef === world) {
-      ensureMeshesInScene(scene);
-      clearActiveSlots();
-    } else if (ready && worldRef !== world) {
-      // * Rare: physics world replaced — full rebuild for the new world.
-      dispose(sceneRef ?? scene, worldRef);
-      sceneRef = scene;
-      worldRef = world;
-      initInFlight = buildPool(scene, world);
-      try {
-        await initInFlight;
-      } finally {
-        initInFlight = null;
-      }
-    }
-    return;
   }
 
   if (ready && worldRef === world && pool.length > 0) {
@@ -501,6 +559,7 @@ export async function init(scene, world) {
   }
 
   if (ready && worldRef !== world) {
+    // * Dispose against the PREVIOUS sceneRef/worldRef before overwriting them.
     dispose(sceneRef ?? scene, worldRef);
   }
 
@@ -556,10 +615,11 @@ export function removeCargoBaysFromMesh(mesh) {
   });
   for (const bay of doomed) {
     bay.parent?.remove(bay);
-    // * Geometries/materials are shared pool assets — only dispose the group tree structure.
+    // * Geometries/materials are shared pool assets, but InstancedMesh.dispose()
+    // * frees only the per-bay instanceMatrix/instanceColor GPU buffers.
     bay.traverse((c) => {
-      if (/** @type {any} */ (c).isMesh) {
-        // * Leave shared geo/mat alone.
+      if (c instanceof THREE.InstancedMesh) {
+        c.dispose();
       }
     });
   }
@@ -583,6 +643,7 @@ export function createCargoBay(hw, hl, rimY) {
   if (loadedGeometries.length === 0) {
     // * GLBs still loading (init is fire-and-forget at level swap) — register the empty
     // * bay; buildPool() populates it in place once models land (CARGO-RACE-1).
+    if (pendingBays.length >= MAX_PENDING_QUEUE) pendingBays.shift();
     pendingBays.push({ group, hw, hl, rimY });
     return group;
   }
@@ -628,41 +689,7 @@ function populateCargoBay(group, hw, hl, rimY) {
   // * 5 crest) — the last fillPhases step reveals every slot, so a boss bay reads
   // * PACKED across the widened real cavity. CONFIG.cargo.maxItems (= fillPhases[2])
   // * mirrors GRID.length — keep them synced.
-  const GRID = [
-    // layer 0 — floor (corners, edge midpoints, mid-edge band, centre: the full footprint)
-    { u: -1.0, v: -0.9, layer: 0 },
-    { u: 1.0, v: -0.9, layer: 0 },
-    { u: -1.0, v: 0.85, layer: 0 },
-    { u: 1.0, v: 0.85, layer: 0 },
-    { u: -1.0, v: 0.0, layer: 0 },
-    { u: 1.0, v: 0.0, layer: 0 },
-    { u: 0.0, v: -1.0, layer: 0 },
-    { u: 0.0, v: 1.0, layer: 0 },
-    { u: 0.0, v: 0.0, layer: 0 },
-    { u: -0.55, v: -0.95, layer: 0 },
-    { u: 0.55, v: -0.95, layer: 0 },
-    { u: -0.55, v: 0.95, layer: 0 },
-    { u: 0.55, v: 0.95, layer: 0 },
-    { u: -1.0, v: -0.45, layer: 0 },
-    { u: 1.0, v: 0.45, layer: 0 },
-    // layer 1 — mid (still spread wide so the heap reads full, not tent-poled)
-    { u: -0.85, v: -0.6, layer: 1 },
-    { u: 0.85, v: -0.6, layer: 1 },
-    { u: -0.85, v: 0.6, layer: 1 },
-    { u: 0.85, v: 0.6, layer: 1 },
-    { u: 0.0, v: -0.55, layer: 1 },
-    { u: 0.0, v: 0.55, layer: 1 },
-    { u: -0.45, v: 0.0, layer: 1 },
-    { u: 0.45, v: 0.0, layer: 1 },
-    { u: -0.45, v: -0.85, layer: 1 },
-    { u: 0.45, v: 0.85, layer: 1 },
-    // layer 2 — overflow crest (central so the spill-over reads from every camera angle)
-    { u: -0.35, v: -0.3, layer: 2 },
-    { u: 0.4, v: 0.3, layer: 2 },
-    { u: 0.0, v: 0.0, layer: 2 },
-    { u: 0.2, v: -0.35, layer: 2 },
-    { u: -0.2, v: 0.3, layer: 2 },
-  ];
+  const GRID = CARGO_GRID;
 
   // * Step 1 — compute per-slot data (model, position, rotation, scale, footprint).
   /** @type {{ gridIdx: number, modelIdx: number, pos: THREE.Vector3, rot: THREE.Euler, scale: number, horiz: number, layer: number }[]} */
@@ -764,10 +791,6 @@ function populateCargoBay(group, hw, hl, rimY) {
   // * InstancedMesh.count directly gates the fill-ordered reveal.
   /** @type {{ im: THREE.InstancedMesh, gridIndices: number[] }[]} */
   const cargoImSlots = [];
-  const _tmpMatrix = new THREE.Matrix4();
-  const _tmpPos = new THREE.Vector3();
-  const _tmpQuat = new THREE.Quaternion();
-  const _tmpScale = new THREE.Vector3();
 
   for (const [modelIdx, modelSlots] of byModel) {
     modelSlots.sort((a, b) => a.gridIdx - b.gridIdx);
@@ -776,15 +799,18 @@ function populateCargoBay(group, hw, hl, rimY) {
     const mat = loadedMaterials[modelIdx];
     const count = modelSlots.length;
     const im = new THREE.InstancedMesh(geo, mat, count);
+    // * Shared pool geometry — procedural cart teardown/shatter checks this flag
+    // * before calling geometry.dispose().
+    im.userData.isSharedGeometry = true;
     im.frustumCulled = false;
 
     for (let i = 0; i < count; i += 1) {
       const s = modelSlots[i];
-      _tmpPos.copy(s.pos);
-      _tmpQuat.setFromEuler(s.rot);
-      _tmpScale.setScalar(s.scale);
-      _tmpMatrix.compose(_tmpPos, _tmpQuat, _tmpScale);
-      im.setMatrixAt(i, _tmpMatrix);
+      _scratchPosition.copy(s.pos);
+      _scratchQuat.setFromEuler(s.rot);
+      _scratchScale.setScalar(s.scale);
+      _scratchMatrix.compose(_scratchPosition, _scratchQuat, _scratchScale);
+      im.setMatrixAt(i, _scratchMatrix);
     }
     im.count = 0; // start empty — fill level drives this
     im.instanceMatrix.needsUpdate = true;
@@ -815,7 +841,8 @@ export function setCargoFillCount(cargoBay, count) {
   if (!slots || slots.length === 0) return;
 
   const totalSlots = /** @type {number} */ (cargoBay.userData.cargoSlotCount ?? 30);
-  const visibleCount = Math.max(0, Math.min(totalSlots, Math.round(count)));
+  const safeCount = Number.isFinite(count) ? count : 0;
+  const visibleCount = Math.max(0, Math.min(totalSlots, Math.round(safeCount)));
 
   if (cargoBay.userData.cargoFillCount === visibleCount) return;
   cargoBay.userData.cargoFillCount = visibleCount;
@@ -845,7 +872,7 @@ export function setCargoFill(cargoBay, fullness01) {
   const itemsLen = cargoBay?.userData?.cargoSlotCount ?? cargoBay?.userData?.cargoItems?.length ?? 0;
   const base = THREE.MathUtils.clamp(cargoCfg?.baseItems ?? 2, 0, itemsLen || 18);
   const max = THREE.MathUtils.clamp(cargoCfg?.maxItems ?? (itemsLen || 18), base, itemsLen || 18);
-  const f = THREE.MathUtils.clamp(fullness01, 0, 1);
+  const f = THREE.MathUtils.clamp(Number.isFinite(fullness01) ? fullness01 : 0, 0, 1);
   setCargoFillCount(cargoBay, Math.round(THREE.MathUtils.lerp(base, max, f)));
 }
 
@@ -865,13 +892,22 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
   if (instancedMeshes.length === 0 || !worldRef) {
     // * Queue the call — init() hasn't finished loading GLTF models yet.
     // * The args are replayed verbatim once init() resolves.
+    if (pendingSpills.length >= MAX_PENDING_QUEUE) pendingSpills.shift();
     pendingSpills.push([cartId, cartPosParam, cartQuatParam, cartLinvelParam, count, cargoBay]);
     return;
   }
 
-  const cartPos = (cartPosParam && typeof cartPosParam === "object") ? cartPosParam : { x: 0, y: 0, z: 0 };
-  const cartQuat = (cartQuatParam && typeof cartQuatParam === "object") ? cartQuatParam : { x: 0, y: 0, z: 0, w: 1 };
-  const cartLinvel = (cartLinvelParam && typeof cartLinvelParam === "object") ? cartLinvelParam : { x: 0, y: 0, z: 0 };
+  const rawPos = (cartPosParam && typeof cartPosParam === "object") ? cartPosParam : null;
+  const rawQuat = (cartQuatParam && typeof cartQuatParam === "object") ? cartQuatParam : null;
+  const rawLinvel = (cartLinvelParam && typeof cartLinvelParam === "object") ? cartLinvelParam : null;
+
+  const posX = rawPos && Number.isFinite(rawPos.x) ? rawPos.x : 0;
+  const posY = rawPos && Number.isFinite(rawPos.y) ? rawPos.y : 0;
+  const posZ = rawPos && Number.isFinite(rawPos.z) ? rawPos.z : 0;
+  const lvX = rawLinvel && Number.isFinite(rawLinvel.x) ? rawLinvel.x : 0;
+  const lvY = rawLinvel && Number.isFinite(rawLinvel.y) ? rawLinvel.y : 0;
+  const lvZ = rawLinvel && Number.isFinite(rawLinvel.z) ? rawLinvel.z : 0;
+  const safeCount = Number.isFinite(count) ? Math.max(0, Math.min(POOL_SIZE, Math.floor(count))) : 6;
 
   // * Despawn in-basket groceries the moment physics groceries fly (all bays under parent).
   if (cargoBay) {
@@ -880,31 +916,35 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
   }
 
   const cartThreeQuat = _scratchQuat.set(
-    typeof cartQuat.x === "number" ? cartQuat.x : 0,
-    typeof cartQuat.y === "number" ? cartQuat.y : 0,
-    typeof cartQuat.z === "number" ? cartQuat.z : 0,
-    typeof cartQuat.w === "number" ? cartQuat.w : 1,
+    rawQuat && Number.isFinite(rawQuat.x) ? rawQuat.x : 0,
+    rawQuat && Number.isFinite(rawQuat.y) ? rawQuat.y : 0,
+    rawQuat && Number.isFinite(rawQuat.z) ? rawQuat.z : 0,
+    rawQuat && Number.isFinite(rawQuat.w) ? rawQuat.w : 1,
   );
+  if (cartThreeQuat.lengthSq() > 1e-8) {
+    cartThreeQuat.normalize();
+  } else {
+    cartThreeQuat.identity();
+  }
   const now = performance.now();
   let spawned = 0;
 
-  // * Build a shuffled list of model indices for per-attempt pool assignment.
-  const modelOrder = Array.from(
-    { length: MODEL_DEFS.length },
-    (_, k) => k,
-  );
+  // * Build a shuffled list of loaded model indices for per-attempt pool assignment.
+  const modelCount = instancedMeshes.length;
+  const modelOrder = Array.from({ length: modelCount }, (_, k) => k);
   for (let i = modelOrder.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     [modelOrder[i], modelOrder[j]] = [modelOrder[j], modelOrder[i]];
   }
 
-  for (let attempt = 0; attempt < count; attempt += 1) {
+  for (let attempt = 0; attempt < safeCount; attempt += 1) {
     let slot = null;
 
     // * Target a specific model pool first for variety, then fallback if full.
     const targetModelIdx = modelOrder[attempt % modelOrder.length];
     const baseIdx = targetModelIdx * PER_MODEL_POOL;
-    for (let i = baseIdx; i < baseIdx + PER_MODEL_POOL; i += 1) {
+    const baseEnd = Math.min(baseIdx + PER_MODEL_POOL, pool.length);
+    for (let i = baseIdx; i < baseEnd; i += 1) {
       if (!pool[i].active) {
         slot = pool[i];
         break;
@@ -916,7 +956,8 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
       for (let m = 0; m < modelOrder.length; m += 1) {
         if (modelOrder[m] === targetModelIdx) continue;
         const fbBase = modelOrder[m] * PER_MODEL_POOL;
-        for (let i = fbBase; i < fbBase + PER_MODEL_POOL; i += 1) {
+        const fbEnd = Math.min(fbBase + PER_MODEL_POOL, pool.length);
+        for (let i = fbBase; i < fbEnd; i += 1) {
           if (!pool[i].active) {
             slot = pool[i];
             break;
@@ -926,12 +967,21 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
       }
     }
 
-    if (!slot) {
-      // eslint-disable-next-line no-console
-      console.warn(`[groceryPool] All ${POOL_SIZE} pre-allocated grocery slots exhausted; spawning fewer items.`);
-      break;
+    // * Pool exhausted — evict the earliest-fading (or oldest) active slot so fresh
+    // * hits never silently drop groceries or spill juice during 4-player chaos.
+    if (!slot && pool.length > 0) {
+      let oldest = pool[0];
+      for (let i = 1; i < pool.length; i += 1) {
+        if (pool[i].fadeStartMs < oldest.fadeStartMs) {
+          oldest = pool[i];
+        }
+      }
+      slot = oldest;
     }
 
+    if (!slot) break;
+
+    const wasActive = slot.active;
     const spawnedIdx = spawned;
     const offset =
       LOCAL_OFFSETS[spawnedIdx % LOCAL_OFFSETS.length];
@@ -939,9 +989,9 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
 
     // * Rotate local offset by cart orientation, then add to cart world position.
     _scratchPosition.applyQuaternion(cartThreeQuat);
-    _scratchPosition.x += cartPos.x;
-    _scratchPosition.y += cartPos.y;
-    _scratchPosition.z += cartPos.z;
+    _scratchPosition.x += posX;
+    _scratchPosition.y += posY;
+    _scratchPosition.z += posZ;
 
     // * Wake and teleport the rigidbody to the spawn position.
     slot.body.setTranslation(
@@ -952,9 +1002,9 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
     slot.body.wakeUp();
 
     // * Random outward velocity: inherit cart's direction with scatter.
-    const velX = cartLinvel.x * 0.8 + (Math.random() - 0.5) * 4;
+    const velX = lvX * 0.8 + (Math.random() - 0.5) * 4;
     const velY = Math.random() * 3 + 1;
-    const velZ = cartLinvel.z * 0.8 + (Math.random() - 0.5) * 4;
+    const velZ = lvZ * 0.8 + (Math.random() - 0.5) * 4;
     slot.body.setLinvel({ x: velX, y: velY, z: velZ }, true);
 
     // * Random initial angular velocity for tumbling.
@@ -971,6 +1021,14 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
     slot.spawnTimeMs = now;
     slot.cartId = cartId;
     slot.fadeStartMs = now + FADE_DELAY_MS;
+    slot.fadePoseCached = false;
+    slot.hadInitialSync = false;
+
+    if (!wasActive) {
+      activeSlotCount += 1;
+      slot.meshRef.userData.activeSlots = (slot.meshRef.userData.activeSlots ?? 0) + 1;
+      slot.meshRef.visible = true;
+    }
 
     spawned += 1;
   }
@@ -979,9 +1037,9 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
   // * spill. Fired here — the sole choke point for host, P2P `MSG.spill` replay, and the
   // * pending-init replay — so every peer gets identical feedback with no divergence risk.
   if (spawned > 0) {
-    const linSpeed = Math.hypot(cartLinvel.x, cartLinvel.y, cartLinvel.z);
+    const linSpeed = Math.hypot(lvX, lvY, lvZ);
     const spillIntensity = Math.min(0.35 + spawned / 10 + linSpeed / 30, 1.2);
-    spawnTrashBurst({ x: cartPos.x, y: cartPos.y, z: cartPos.z }, spillIntensity, "grocery");
+    spawnTrashBurst({ x: posX, y: posY, z: posZ }, spillIntensity, "grocery");
     playGrocerySpill(spawned, spillIntensity);
   }
 }
@@ -997,7 +1055,8 @@ export function releaseByCartId(cartId) {
   for (let i = 0; i < pool.length; i += 1) {
     const slot = pool[i];
     if (slot.active && slot.cartId === cartId) {
-      slot.fadeStartMs = now;
+      // * Never push an already-fading slot backward to full scale.
+      slot.fadeStartMs = Math.min(slot.fadeStartMs, now);
     }
   }
 }
@@ -1010,7 +1069,7 @@ export function releaseByCartId(cartId) {
  * @param {number} now Current time in milliseconds (performance.now()).
  */
 export function update(_dt, now) {
-  if (instancedMeshes.length === 0 || !worldRef) return;
+  if (activeSlotCount <= 0 || instancedMeshes.length === 0 || !worldRef) return;
 
   const dirtyMeshes = _dirtyMeshes;
   dirtyMeshes.clear();
@@ -1022,6 +1081,13 @@ export function update(_dt, now) {
 
     // * Fade-out: scale ramps from 1 → 0 over FADE_DURATION_MS.
     if (now > slot.fadeStartMs) {
+      if (!slot.fadePoseCached) {
+        const translation = slot.body.translation();
+        const rotation = slot.body.rotation();
+        slot.fadePos.set(translation.x, translation.y, translation.z);
+        slot.fadeQuat.set(rotation.x, rotation.y, rotation.z, rotation.w);
+        slot.fadePoseCached = true;
+      }
       if (slot.body.isEnabled()) {
         slot.body.setEnabled(false);
       }
@@ -1031,6 +1097,12 @@ export function update(_dt, now) {
         // * Fully faded — recycle slot.
         slot.active = false;
         slot.cartId = null;
+        slot.fadePoseCached = false;
+        slot.hadInitialSync = false;
+        activeSlotCount = Math.max(0, activeSlotCount - 1);
+        const rem = Math.max(0, (slot.meshRef.userData.activeSlots ?? 1) - 1);
+        slot.meshRef.userData.activeSlots = rem;
+        if (rem === 0) slot.meshRef.visible = false;
 
         // * Set instance to scale 0 (invisible) at off-screen position.
         _scratchMatrix.compose(
@@ -1043,19 +1115,15 @@ export function update(_dt, now) {
         continue;
       }
 
-      // * Interpolate scale toward zero.
+      // * Interpolate scale toward zero using cached frozen pose (zero WASM calls).
       const s = 1 - fadeProgress;
       _scratchScale.set(s, s, s);
-
-      const translation = slot.body.translation();
-      const rotation = slot.body.rotation();
-      _scratchPosition.set(translation.x, translation.y, translation.z);
-      _scratchQuat.set(rotation.x, rotation.y, rotation.z, rotation.w);
-
-      _scratchMatrix.compose(_scratchPosition, _scratchQuat, _scratchScale);
+      _scratchMatrix.compose(slot.fadePos, slot.fadeQuat, _scratchScale);
       slot.meshRef.setMatrixAt(slot.meshIndex, _scratchMatrix);
       dirtyMeshes.set(slot.meshRef, true);
     } else if (slot.body.isEnabled()) {
+      // * Skip Rapier WASM reads & GPU uploads for settled sleeping bodies.
+      if (slot.hadInitialSync && slot.body.isSleeping?.()) continue;
       // * Active and not fading — copy Rapier transform into instance matrix.
       const translation = slot.body.translation();
       const rotation = slot.body.rotation();
@@ -1064,6 +1132,7 @@ export function update(_dt, now) {
 
       _scratchMatrix.compose(_scratchPosition, _scratchQuat, _oneScale);
       slot.meshRef.setMatrixAt(slot.meshIndex, _scratchMatrix);
+      slot.hadInitialSync = true;
       dirtyMeshes.set(slot.meshRef, true);
     }
   }
@@ -1085,6 +1154,7 @@ export function update(_dt, now) {
 function dispose(scene, world) {
   pendingSpills.length = 0;
   pendingBays.length = 0;
+  activeSlotCount = 0;
 
   for (const im of instancedMeshes) {
     if (scene) scene.remove(im);
@@ -1095,6 +1165,7 @@ function dispose(scene, world) {
     } else {
       im.material?.dispose?.();
     }
+    im.dispose();
   }
   instancedMeshes = [];
 

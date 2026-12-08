@@ -431,6 +431,13 @@ function animateEscOverlayShow() {
  * Updates Post-FX button label and glow state.
  * @param {boolean} enabled
  */
+function syncImpactFlashesButtonState(enabled) {
+  if (!elements.impactFlashesBtn) return;
+  elements.impactFlashesBtn.textContent = enabled ? "IMPACT FLASH: ON" : "IMPACT FLASH: OFF";
+  elements.impactFlashesBtn.classList.toggle("is-active", enabled);
+  elements.impactFlashesBtn.setAttribute("aria-pressed", String(enabled));
+}
+
 function syncPostFxButtonState(enabled) {
   if (!elements.postFxBtn) return;
   elements.postFxBtn.textContent = enabled ? "POST-FX: ON" : "POST-FX: OFF";
@@ -511,6 +518,7 @@ export function show() {
       (_options.getBloomEnabled ? _options.getBloomEnabled() : true)
       && (_options.getFxPassEnabled ? _options.getFxPassEnabled() : true),
     );
+    syncImpactFlashesButtonState(settingsStore.getState().impactFlashesEnabled !== false);
 
     if (typeof _hudContext.updateMenuButtonVisibility === "function") {
       _hudContext.updateMenuButtonVisibility(menuVisible);
@@ -822,17 +830,40 @@ export function init(options = {}, hudContext = {}) {
     if (_options.onQualityTierChange) _options.onQualityTierChange(next);
   });
 
-  // * Grid order reads left→right, top→bottom: QUALITY · POST-FX / ANNOUNCER · CALLOUTS.
+  elements.impactFlashesBtn = document.createElement("button");
+  elements.impactFlashesBtn.type = "button";
+  elements.impactFlashesBtn.className = "esc-btn cc-btn cc-btn--ghost";
+  syncImpactFlashesButtonState(settingsStore.getState().impactFlashesEnabled !== false);
+  elements.impactFlashesBtn.addEventListener("click", () => {
+    const next = !(settingsStore.getState().impactFlashesEnabled !== false);
+    settingsStore.getState().setImpactFlashesEnabled(next);
+    syncImpactFlashesButtonState(next);
+    animateTogglePop(elements.impactFlashesBtn);
+  });
+
+  // * SETTINGS-SHEET-1: Progressive Disclosure — keep primary AUDIO sliders + actions
+  // * scannable and tuck secondary display/PA toggles behind a collapsed disclosure.
+  const advancedDisclosure = document.createElement("details");
+  advancedDisclosure.className = "esc-disclosure";
+  const advancedSummary = document.createElement("summary");
+  advancedSummary.className = "esc-disclosure-summary";
+  advancedSummary.textContent = "ADVANCED DISPLAY & PA";
+  advancedDisclosure.appendChild(advancedSummary);
+
+  // * Grid order reads left→right, top→bottom: QUALITY · POST-FX / ANNOUNCER · CALLOUTS / IMPACT FLASH.
   togglesGrid.appendChild(elements.lowQualityBtn);
   togglesGrid.appendChild(elements.postFxBtn);
   togglesGrid.appendChild(elements.announcerVoiceBtn);
   togglesGrid.appendChild(elements.announcerCalloutsBtn);
-  audioSection.body.appendChild(togglesGrid);
+  togglesGrid.appendChild(elements.impactFlashesBtn);
+  advancedDisclosure.appendChild(togglesGrid);
+  audioSection.body.appendChild(advancedDisclosure);
 
   // * The three action slabs wire their own press feedback (inner node) in
   // * makeEscActionButton — only the toggle chips need the plain wiring.
   wireEscButtonFeedback(elements.postFxBtn);
   wireEscButtonFeedback(elements.lowQualityBtn);
+  wireEscButtonFeedback(elements.impactFlashesBtn);
 
   // * Entrance order matches the read: AUDIO then CONTROLS.
   elements.escSections = [

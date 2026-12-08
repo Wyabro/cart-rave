@@ -90,6 +90,7 @@ describe("glitchPlatform", () => {
     vi.stubGlobal("fetch", fetchMock);
     vi.resetModules();
     platform = await import("../../src/analytics/glitchPlatform.js");
+    platform.__setGlitchAllowInDevForTest(true);
   });
 
   afterEach(() => {
@@ -318,6 +319,47 @@ describe("glitchPlatform", () => {
     const result = await platform.installGlitchPlatform();
     expect(result).toEqual({ installId: null, valid: null });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("skips all Glitch calls in DEV/test mode without explicit test override", async () => {
+    platform.__setGlitchAllowInDevForTest(false);
+    const result = await platform.installGlitchPlatform();
+    expect(result).toEqual({ installId: null, valid: null });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await platform.trackGlitchGameEvent("session", "session_start")).toBe(false);
+  });
+
+  it("does not leak a stale localStorage installId into /events when create fails", async () => {
+    localStorage.setItem(STORAGE_KEYS.glitchInstallId, "stale-old-install");
+    fetchMock.mockImplementation(async () => jsonRes(401, { code: "UNAUTHENTICATED" }));
+    const result = await platform.installGlitchPlatform();
+    expect(result).toEqual({ installId: null, valid: false });
+    expect(platform.getGlitchInstallId()).toBeNull();
+    fetchMock.mockClear();
+    expect(await platform.trackGlitchGameEvent("session", "session_start")).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("deduplicates visibilitychange(hidden) + pagehide into one heartbeat on tab close", async () => {
+    await platform.installGlitchPlatform();
+    fetchMock.mockClear();
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pagehide"));
+    await Promise.resolve();
+    const heartbeats = fetchMock.mock.calls.filter(([url]) => String(url) === `${TITLE_PATH}/installs`);
+    expect(heartbeats).toHaveLength(1);
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+  });
+
+  it("allows retry after a transient network error during boot", async () => {
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    const first = await platform.installGlitchPlatform();
+    expect(first).toEqual({ installId: null, valid: null });
+
+    const second = await platform.installGlitchPlatform();
+    expect(second.installId).toBe(INSTALL_UUID);
+    expect(second.valid).toBe(true);
   });
 
 });

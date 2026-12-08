@@ -5,7 +5,7 @@
 // same pool for prefetch.
 
 /** @type {readonly string[]} */
-export const QUICKPLAY_ARENA_IDS = ["classicRecord", "backrooms", "zanzibar"];
+export const QUICKPLAY_ARENA_IDS = ["classicRecord", "backrooms", "zanzibar", "rooftop"];
 
 /** Production arenas a host may latch on friends / quickplay rooms. */
 export const MULTIPLAYER_LEVEL_IDS = Object.freeze([

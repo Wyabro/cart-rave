@@ -28,7 +28,7 @@
  * traffic is separable in list view without a DO schema change.
  */
 
-import { STORAGE_KEYS, storageGet } from "../utils/storage.js";
+import { STORAGE_KEYS, storageGet, storageSet } from "../utils/storage.js";
 import { readBuildInfo } from "../utils/buildInfo.js";
 
 /** Queue bound — overflow beyond this drops the newest event (and counts the drop). */
@@ -42,6 +42,8 @@ const ENDPOINT = "/api/analytics";
 /** Payload caps (defense in depth; the Worker route and DO cap again server-side). */
 const NAME_MAX = 40;
 const PROP_STRING_MAX = 80;
+/** Max buffered Glitch tracker calls while async game-analytics.js finishes loading. */
+const GLITCH_PENDING_MAX = 16;
 
 /**
  * @typedef {{ name: string, send: (payload: Record<string, unknown>) => void }} AnalyticsSink
@@ -53,16 +55,18 @@ const beaconSink = {
   send(payload) {
     try {
       const body = JSON.stringify(payload);
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon(ENDPOINT, new Blob([body], { type: "application/json" }));
-      } else {
-        fetch(ENDPOINT, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body,
-          keepalive: true,
-        }).catch(() => {});
+      if (
+        navigator.sendBeacon &&
+        navigator.sendBeacon(ENDPOINT, new Blob([body], { type: "application/json" }))
+      ) {
+        return;
       }
+      fetch(ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        keepalive: true,
+      }).catch(() => {});
     } catch {
       /* transport must never throw into gameplay */
     }
@@ -96,6 +100,11 @@ let state = null;
 
 /** Window listeners are module-lifetime singletons (reset/re-init must not stack them). */
 let listenersInstalled = false;
+/** In-memory fallback clientId when localStorage is unavailable (private mode). */
+let fallbackClientId = null;
+/** @type {Array<[string, string, Record<string, unknown>]>} */
+let pendingGlitchEvents = [];
+let glitchScriptHooked = false;
 
 function nowMs() {
   return typeof performance !== "undefined" && performance.now ? Math.round(performance.now()) : 0;
@@ -108,6 +117,30 @@ function randomSessionId() {
     /* fall through */
   }
   return `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * Ensure a stable clientId exists before flushing, so menu-only and slow-to-play
+ * first-time visitors are counted in `clients` and `returningSessions`. Matches the
+ * UUID format netcode.js uses and never overwrites an existing key.
+ * @returns {string}
+ */
+function ensureClientId() {
+  const existing = storageGet(STORAGE_KEYS.clientId);
+  if (existing) return existing;
+  if (fallbackClientId) return fallbackClientId;
+  let id;
+  try {
+    id = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : null;
+  } catch {
+    id = null;
+  }
+  if (!id) {
+    id = `cr-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+  }
+  fallbackClientId = id;
+  storageSet(STORAGE_KEYS.clientId, id);
+  return id;
 }
 
 /**
@@ -190,7 +223,7 @@ export function trackEvent(name, props) {
     for (const [k, v] of Object.entries(props)) {
       if (k === "name" || k === "t") continue;
       const t = typeof v;
-      if (t === "number" || t === "boolean") evt[k] = v;
+      if ((t === "number" && Number.isFinite(v)) || t === "boolean") evt[k] = v;
       else if (t === "string") evt[k] = /** @type {string} */ (v).slice(0, PROP_STRING_MAX);
       // null/undefined/objects/functions are dropped — payloads stay flat and bounded.
     }
@@ -203,6 +236,25 @@ export function trackEvent(name, props) {
     state.timer = setTimeout(() => flushAnalytics("timer"), FLUSH_INTERVAL_MS);
   }
   return true;
+}
+
+function drainPendingGlitchEvents() {
+  if (pendingGlitchEvents.length === 0) return;
+  try {
+    if (isAnalyticsOptedOut()) {
+      pendingGlitchEvents = [];
+      return;
+    }
+    const tracker = /** @type {any} */ (window).GameAnalyticsTracker;
+    if (!tracker || typeof tracker.trackEvent !== "function") return;
+    const queued = pendingGlitchEvents;
+    pendingGlitchEvents = [];
+    for (const [c, a, p] of queued) {
+      tracker.trackEvent(c, a, p);
+    }
+  } catch {
+    pendingGlitchEvents = [];
+  }
 }
 
 /**
@@ -230,7 +282,23 @@ export function trackGlitchEvent(category, action, props) {
     if (typeof window === "undefined") return false;
     /** @type {{ trackEvent?: (c: string, a: string, p?: Record<string, unknown>) => void } | undefined} */
     const tracker = /** @type {any} */ (window).GameAnalyticsTracker;
-    if (!tracker || typeof tracker.trackEvent !== "function") return false;
+    if (!tracker || typeof tracker.trackEvent !== "function") {
+      // * index.html loads game-analytics.js with async=true, so boot events (session_start)
+      // * often fire before the script finishes. Buffer while the script tag is present.
+      const script =
+        typeof document !== "undefined"
+          ? document.querySelector('script[src*="api.glitch.fun/js/game-analytics.js"]')
+          : null;
+      if (script && pendingGlitchEvents.length < GLITCH_PENDING_MAX) {
+        pendingGlitchEvents.push([String(category), String(action), props ?? {}]);
+        if (!glitchScriptHooked) {
+          glitchScriptHooked = true;
+          script.addEventListener("load", drainPendingGlitchEvents, { once: true });
+        }
+      }
+      return false;
+    }
+    drainPendingGlitchEvents();
     tracker.trackEvent(String(category), String(action), props ?? {});
     return true;
   } catch {
@@ -268,8 +336,8 @@ export function flushAnalytics(reason = "manual") {
   const payload = {
     v: 1,
     sessionId: state.sessionId,
-    // * Read lazily at flush: netcode owns this key and may write it after init.
-    clientId: storageGet(STORAGE_KEYS.clientId),
+    // * Read lazily at flush (or mint once so menu-only visitors still count in clients/returning).
+    clientId: ensureClientId(),
     build: readBuildInfo(),
     sentAt: Date.now(),
     reason,
@@ -307,4 +375,7 @@ export function getAnalyticsDebugState() {
 export function __resetAnalyticsForTest() {
   if (state?.timer != null) clearTimeout(state.timer);
   state = null;
+  fallbackClientId = null;
+  pendingGlitchEvents = [];
+  glitchScriptHooked = false;
 }

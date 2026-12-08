@@ -33,10 +33,12 @@ function menuOrder() {
  * test tracks unlockConfig instead of restating it.
  */
 function progressionOrder() {
-  const gated = Object.entries(LEVEL_UNLOCKS).filter(([, u]) => !u.free && u.killsOnLevel);
+  const gated = Object.entries(LEVEL_UNLOCKS).filter(([, u]) => !u.free && (u.roundsOnLevel || u.killsOnLevel));
   const order = [FREE_LEVEL];
   for (let i = 0; i < gated.length; i += 1) {
-    const next = gated.find(([id, u]) => !order.includes(id) && u.killsOnLevel === order[order.length - 1]);
+    const next = gated.find(
+      ([id, u]) => !order.includes(id) && (u.roundsOnLevel || u.killsOnLevel) === order[order.length - 1],
+    );
     if (!next) break;
     order.push(next[0]);
   }
@@ -44,10 +46,10 @@ function progressionOrder() {
 }
 
 describe("arena menu order (UNLOCK-ORDER-1 follow-up)", () => {
-  it("lists the unlock chain followed by Night Shift as the fourth arena", () => {
-    expect(menuOrder()).toEqual([...progressionOrder(), "rooftop"]);
+  it("lists all four playable arenas in progression unlock order", () => {
+    expect(menuOrder()).toEqual(progressionOrder());
     expect(menuOrder()[3]).toBe("rooftop");
-    expect(LEVEL_UNLOCKS.rooftop.free).toBe(true);
+    expect(LEVEL_UNLOCKS.rooftop.roundsOnLevel).toBe("classicRecord");
   });
 
   it("starts on the default arena with the current count", () => {

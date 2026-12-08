@@ -564,3 +564,86 @@ describe("misc", () => {
     expect(presenter.hideCallout).toHaveBeenCalled();
   });
 });
+
+describe("QA pass regressions", () => {
+  it("a gated second comeback does not swallow an active new_leader or orphan queue draining", () => {
+    manager.announce("comeback", { leader: "P1" });
+    advance(2000 + 1800 + 50); // comeback finishes + gap elapses
+
+    manager.announce("new_leader", { leader: "P2" });
+    expect(manager.getAnnouncerDebugState().activeEventId).toBe("new_leader");
+    presenter.hideCallout.mockClear();
+
+    advance(100); // within 450ms swallow window
+    expect(manager.announce("comeback", { leader: "P1" })).toEqual({ type: "discarded" });
+    expect(manager.getAnnouncerDebugState().activeEventId).toBe("new_leader");
+    expect(presenter.hideCallout).not.toHaveBeenCalled();
+
+    // Queueing rampage (50 < 35+20, does not interrupt) while new_leader finishes must still drain normally.
+    manager.announce("rampage", { attacker: "P3" });
+    expect(manager.getAnnouncerDebugState().queueLength).toBe(1);
+    advance(900 + 1800 + 50);
+    expect(manager.getAnnouncerDebugState().activeEventId).toBe("rampage");
+  });
+
+  it("stopAnnouncer hides lingering callouts after natural end and resets min-gap state", () => {
+    manager.announce("last_call"); // durationMs 1000, holdMs 1500
+    advance(1050); // natural end clears _active while callout hold is still visible
+    expect(manager.getAnnouncerDebugState().activeEventId).toBeNull();
+    presenter.hideCallout.mockClear();
+
+    manager.stopAnnouncer();
+    expect(presenter.hideCallout).toHaveBeenCalledTimes(1);
+
+    // An event arriving immediately after stopAnnouncer must not stall behind a cleared drain timer.
+    expect(manager.announce("new_host", { name: "P1" })).toEqual({ type: "played" });
+    expect(manager.getAnnouncerDebugState().activeEventId).toBe("new_host");
+  });
+
+  it("discards callout events and skips music ducking when both voice and callouts are off", () => {
+    deps.isVoiceEnabled.mockReturnValue(false);
+    deps.isCalloutsEnabled.mockReturnValue(false);
+    deps.onAnnouncementPlays = vi.fn();
+
+    expect(manager.announce("last_call")).toEqual({ type: "discarded" });
+    expect(manager.getAnnouncerDebugState().activeEventId).toBeNull();
+    expect(deps.onAnnouncementPlays).not.toHaveBeenCalled();
+
+    // Re-enabling callouts proves oncePerRound was not burned while disabled.
+    deps.isCalloutsEnabled.mockReturnValue(true);
+    expect(manager.announce("last_call")).toEqual({ type: "played" });
+    expect(playedEventIds()).toEqual(["last_call"]);
+    // Voice is still off, so music ducking still must not fire.
+    expect(deps.onAnnouncementPlays).not.toHaveBeenCalled();
+  });
+
+  it("kill-burst events suppressed by directive focus do not burn oncePerRound or cooldowns", () => {
+    manager.announce("directive_flash_sale"); // focus window: 2800 + 800 = 3600ms
+    advance(100);
+
+    expect(manager.announce("first_spill", { attacker: "P1" })).toEqual({ type: "discarded" });
+    expect(manager.getAnnouncerDebugState().heldEventId).toBeNull();
+
+    // Once focus + gap (2800 + 1800 = 4600ms) end, first_spill is still eligible and plays.
+    advance(4600);
+    expect(manager.announce("first_spill", { attacker: "P1" })).toEqual({ type: "queued" });
+    advance(450);
+    expect(playedEventIds()).toContain("first_spill");
+  });
+
+  it("resolveVoiceKey does not repeat the same multi-variant voice take back-to-back", () => {
+    manager.registerAnnouncerVoicePack({
+      locale: "en",
+      availableKeys: ["new_leader_01", "new_leader_02"],
+    });
+    const randSpy = vi.spyOn(Math, "random").mockReturnValue(0);
+
+    manager.announce("new_leader", { leader: "P1" });
+    advance(12000 + 1800 + 50);
+    manager.announce("new_leader", { leader: "P2" });
+
+    const played = deps.playSfx.mock.calls.map((c) => c[0]);
+    expect(played).toEqual(["announcer_new_leader_01", "announcer_new_leader_02"]);
+    randSpy.mockRestore();
+  });
+});

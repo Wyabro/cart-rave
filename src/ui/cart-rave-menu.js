@@ -71,6 +71,9 @@ import {
   stopHowToAttract,
   wireButtonPressFeedback,
   wireHoverFeedback,
+  computeMagneticPull,
+  computeCardTilt,
+  classifySwipeDirection,
 } from "../animations.js";
 import {
   isCustomColorUnlocked,
@@ -847,11 +850,28 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     applyPalette();
   }
 
+  /** @type {number | null} LOBBY-OPT-1: debounced custom-hue persistence during drag. */
+  let customHueSaveTimer = null;
+  const CUSTOM_HUE_DEBOUNCE_MS = 80;
+  /** @type {number | null} LOBBY-OPT-1: debounced player-name persistence while typing. */
+  let nameInputSaveTimer = null;
+  const NAME_INPUT_DEBOUNCE_MS = 180;
+
   function onCustomHueInput(hue, shouldSave = false) {
     if (getRoundState().phase === "countdown" || getRoundState().phase === "running") return;
     state.customHue = normalizeHue(hue);
     if (shouldSave) {
+      if (customHueSaveTimer != null) {
+        window.clearTimeout(customHueSaveTimer);
+        customHueSaveTimer = null;
+      }
       saveCustomization({ colorMode: 'custom', customHue: state.customHue });
+    } else {
+      if (customHueSaveTimer != null) window.clearTimeout(customHueSaveTimer);
+      customHueSaveTimer = window.setTimeout(() => {
+        customHueSaveTimer = null;
+        saveCustomization({ colorMode: 'custom', customHue: state.customHue });
+      }, CUSTOM_HUE_DEBOUNCE_MS);
     }
     updateCustomHueUi();
     const customChip = customizeColorRow?.querySelector('.cr-color-chip--custom');
@@ -1583,6 +1603,29 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     wireMenuPressFeedback(howtoDoneBtn);
     wireMenuPressFeedback(howtoBackBtn);
     wireMenuPressFeedback(howtoPrevBtn);
+    // * MENU-TACTILE-1: horizontal touch swipe on How-To-Play deck.
+    const howtoPanel = howtoScreen?.querySelector(".cr-howto-panel") || howtoScreen;
+    if (howtoPanel) {
+      let swipeStartX = 0;
+      let swipeStartY = 0;
+      let swipeActive = false;
+      howtoPanel.addEventListener("touchstart", (e) => {
+        const t = e.touches?.[0];
+        if (!t) return;
+        swipeStartX = t.clientX;
+        swipeStartY = t.clientY;
+        swipeActive = true;
+      }, { passive: true });
+      howtoPanel.addEventListener("touchend", (e) => {
+        if (!swipeActive) return;
+        swipeActive = false;
+        const t = e.changedTouches?.[0];
+        if (!t) return;
+        const dir = classifySwipeDirection(swipeStartX, swipeStartY, t.clientX, t.clientY);
+        if (dir !== 0) pageHowTo(dir);
+      }, { passive: true });
+      howtoPanel.addEventListener("touchcancel", () => { swipeActive = false; }, { passive: true });
+    }
     hydrateHowToArt();
     renderHowToControls();
     showHowToSlide(0, { animate: false });
@@ -2168,6 +2211,10 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   function finishNameEdit() {
+    if (nameInputSaveTimer != null) {
+      window.clearTimeout(nameInputSaveTimer);
+      nameInputSaveTimer = null;
+    }
     state.name = (nameInput.value || '').trim().slice(0, CONFIG.nameMaxLength) || state.name;
     storageSet(STORAGE_KEYS.username, state.name);
     nameText.textContent = state.name;
@@ -2204,6 +2251,18 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   $("cr-name-edit")?.addEventListener("cartrave:gamepad-activate", (event) => {
     event.preventDefault();
     openGamepadNameEntry();
+  });
+  nameInput.addEventListener('input', () => {
+    if (nameInputSaveTimer != null) window.clearTimeout(nameInputSaveTimer);
+    nameInputSaveTimer = window.setTimeout(() => {
+      nameInputSaveTimer = null;
+      const trimmed = (nameInput.value || '').trim().slice(0, CONFIG.nameMaxLength);
+      if (trimmed && trimmed !== state.name) {
+        state.name = trimmed;
+        storageSet(STORAGE_KEYS.username, state.name);
+        nameText.textContent = state.name;
+      }
+    }, NAME_INPUT_DEBOUNCE_MS);
   });
   nameInput.addEventListener('blur', finishNameEdit);
   nameInput.addEventListener('keydown', (e) => {
@@ -2911,6 +2970,47 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   initDiffSelect();
   initCommandList();
   initCustomizeScreen();
+  // * MENU-TACTILE-1: Desktop-only Magnetic Button micro-pull + 3D Tilt on arena cards.
+  // * Gated off touch/coarse pointers and prefers-reduced-motion so phones never get sticky tilt.
+  function wireDesktopTactilePolish() {
+    const fineHover = window.matchMedia?.("(hover: hover) and (pointer: fine)")?.matches ?? false;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+    if (!fineHover || reduced || !root) return;
+
+    root.querySelectorAll(".cr-cmd").forEach((el) => {
+      if (!(el instanceof HTMLElement)) return;
+      el.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "mouse") return;
+        const pull = computeMagneticPull(e.clientX, e.clientY, el.getBoundingClientRect(), 3);
+        el.style.setProperty("--cr-mag-x", `${pull.x.toFixed(2)}px`);
+        el.style.setProperty("--cr-mag-y", `${pull.y.toFixed(2)}px`);
+      });
+      const reset = () => {
+        el.style.setProperty("--cr-mag-x", "0px");
+        el.style.setProperty("--cr-mag-y", "0px");
+      };
+      el.addEventListener("pointerleave", reset);
+      el.addEventListener("pointercancel", reset);
+    });
+
+    root.querySelectorAll(".cr-level-btn").forEach((el) => {
+      if (!(el instanceof HTMLElement)) return;
+      el.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "mouse") return;
+        const tilt = computeCardTilt(e.clientX, e.clientY, el.getBoundingClientRect(), 4);
+        el.style.setProperty("--cr-tilt-x", `${tilt.rx.toFixed(2)}deg`);
+        el.style.setProperty("--cr-tilt-y", `${tilt.ry.toFixed(2)}deg`);
+      });
+      const reset = () => {
+        el.style.setProperty("--cr-tilt-x", "0deg");
+        el.style.setProperty("--cr-tilt-y", "0deg");
+      };
+      el.addEventListener("pointerleave", reset);
+      el.addEventListener("pointercancel", reset);
+    });
+  }
+  wireDesktopTactilePolish();
+
   initHowToScreen();
   initChallengesScreen();
   initSettingsScreen();

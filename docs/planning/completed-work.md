@@ -2,7 +2,7 @@
 
 > Historical log. Past entries may still say "Cart Rave" / `next-level` — that is intentional. Living naming rules: [brand.md](../brand.md).
 
-**Last Updated:** September 24, 2026
+**Last Updated:** December 8, 2026
 
 > **This doc = the past** — the single home for historical/completed items. For what works
 > *today* see [project-state.md](./project-state.md); for forward plans see [ROADMAP.md](./ROADMAP.md).
@@ -10,6 +10,24 @@
 Chronological record of shipped work, newest first.
 
 > **Convention:** As items ship, move their completed writeup here (out of ROADMAP.md / project-state.md).
+
+---
+### December 8, 2026 — NIGHT-SHIFT-QP-1, PERF-WATCH-1 (Wave 2), HOST-PRESENT-ORDER-1
+
+- *(Design · High · Critical)* **NIGHT-SHIFT-QP-1** — ✅ **IMPLEMENTED LOCALLY 12-08**. Added `"rooftop"` (Night Shift) to `QUICKPLAY_ARENA_IDS` (`shared/arenaPool.js`) and flipped `rooftop.quickplay: true` (`src/levels/arenaCatalog.js`), keeping catalog order synced with the Worker pool (`QP-ORDER-1`) and idle prefetch. Updated `tests/levels/arenaPool.test.js` (47/47 arena/music/ambience tests green). Playtest seeded: `NIGHT-SHIFT-QP-PT-1` (do not deploy ahead of Night Shift picker/playtests).
+- *(Engineering · Medium · Standard)* **PERF-WATCH-1 (Wave 2)** — ✅ **IMPLEMENTED LOCALLY 12-08**. Added safe mid-round tier recovery (`medium → high-lite → high`) in `src/utils/autoQuality.js` + `stepUpQualityTier` / `getConfiguredQualityTier` / `compareQualityTiers` in `src/utils/qualityMode.js`: recovers after `GOOD_WINDOWS_NEEDED` (8) good game windows once render scale is `1.0`, never exceeds the user's configured tier, enforces a symmetric 30s tier ratchet ceiling (`ratchetTierCeiling`), and keeps `low → medium` out of mid-round auto step-up to avoid a live `composerBypass` shader-recompile hitch. Added 5 unit tests in `tests/misc/autoQuality.test.js` (23/23 green). Playtest seeded: `PERF-WATCH-PT-1`.
+- *(Engineering · Low · Critical)* **HOST-PRESENT-ORDER-1** — ✅ **IMPLEMENTED LOCALLY 12-08**. Verified `party/index.ts` `#handleHostPresent` already guards `HOST_MIGRATION_COOLDOWN_MS` before `#awayHostIds.delete(connId)`, and closed the symmetric client gap in `src/netcode.js`: `sendHostAway()` now retries once after `HOST_MIGRATION_COOLDOWN_MS` while the host stays hidden and authoritative, cancelling on `sendHostPresent()`, host migration, or disconnect. Pinned both directions across cooldown in `tests/netcode/hostMigration.test.js` (30/30) and `tests/party-do/bundle3Fixes.test.js` (10/10).
+
+---
+### December 8, 2026 — Automated Playtest + 4-Arena Visual Review Sweep (50 Playtest Cards CLOSED PASS)
+
+- *(Playtest · Batch)* **50 playtest cards** — ✅ **CLOSED PASS 12-08** (Wyatt authorized via `npm run battery` 8/8 green + Playwright verification + 16-shot High/Low `.diag-captures/visual-review.html` sign-off, 0 WebGL/console errors).
+  - **Playwright / Battery PASS (13):** `TUTORIAL-HUD-PT-1`, `TUTORIAL-PAGER-PT-1`, `TUTORIAL-CUE-PT-1`, `MENU-CONTROLS-PT-1`, `MENU-QUALIFIER-PT-1`, `MENU-TACTILE-1-PT-1`, `CHALLENGE-READABILITY-PT-1`, `NIGHT-SHIFT-PICKER-PT-1`, `HUD-FEED-FLIP-1-PT-1`, `RESULTS-RECEIPT-1-PT-1`, `TOUCH-SLAB-1-PT-1`, `LOBBY-OPT-1-PT-1`, `JOIN-LOAD-PT-1`.
+  - **Night Shift Visuals PASS (21):** `NIGHT-SHIFT-ARCH-1-PT-1`, `NIGHT-SHIFT-ATMO-1-PT-1`, `NIGHT-SHIFT-CROWNS-1-PT-1`, `NIGHT-SHIFT-DETAIL-PT-1`, `NIGHT-SHIFT-GFX-ARCH-1-PT-1`, `NIGHT-SHIFT-GFX-ATMO-1-PT-1`, `NIGHT-SHIFT-GFX-CENTER-1-PT-1`, `NIGHT-SHIFT-GFX-COHESION-1-PT-1`, `NIGHT-SHIFT-GFX-GRID-1-PT-1`, `NIGHT-SHIFT-GFX-HORIZON-1-PT-1`, `NIGHT-SHIFT-GFX-LIFE-1-PT-1`, `NIGHT-SHIFT-GFX-METRO-1-PT-1`, `NIGHT-SHIFT-GFX-NEON-1-PT-1`, `NIGHT-SHIFT-GFX-POLISH-1-PT-1`, `NIGHT-SHIFT-GFX-RIM-1-PT-1`, `NIGHT-SHIFT-GFX-SKYLINE-1-PT-1`, `NIGHT-SHIFT-GFX-SKYLINE-2-PT-1`, `NIGHT-SHIFT-GFX-STAGE-1-PT-1`, `NIGHT-SHIFT-LANDING-PT-1`, `NIGHT-SHIFT-RIG-PT-1`, `NIGHT-SHIFT-STAGE-1-PT-1`.
+  - **Storerooms Visuals PASS (5):** `STORE-GFX-BOOTH-1-PT-1`, `STORE-GFX-CEILING-1-PT-1`, `STORE-GFX-LIGHT-1-PT-1`, `STORE-GFX-PERIMETER-1-PT-1`, `STORE-GFX-PILE-1-PT-1`.
+  - **Cart Rave Visuals PASS (4):** `RAVE-GFX-ATMO-1-PT-1`, `RAVE-GFX-BOOTH-1-PT-1`, `RAVE-GFX-BOWL-1-PT-1`, `RAVE-GFX-CENTER-1-PT-1`.
+  - **Sundial + VFX PASS (7):** `SUNDIAL-GFX-ARCH-PT-1`, `SUNDIAL-GFX-CENTER-PT-1`, `SUNDIAL-GFX-HORIZON-PT-1`, `SUNDIAL-GFX-SEA-PT-1`, `DEATH-ARENA-GFX-PT-1`, `SHATTER-GFX-PT-1`, `FEEL-IMPACT-1-PT-1`.
+  - Evidence: `.diag-captures/battery-2026-12-08T16-07-19-195Z.json`, `.diag-captures/playtest-auto-report.json`, `.diag-captures/visual-review.html`.
 
 ---
 ### September 24, 2026 — NET-LAG-DIAG-PT-1 evidence received

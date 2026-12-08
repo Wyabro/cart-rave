@@ -419,13 +419,19 @@ export function createGameSessionController(getContext) {
     // * "esc"/"results" are chosen exits; "simError"/"joinRejected" are forced ones.
     const quitReason = opts.reason ?? "menu";
     const quitPhase = GameState.getRoundState()?.phase ?? null;
+    const preCtx = getContext();
+    const quitMode = getNetcode()?.detectGameMode?.() ?? preCtx?.detectGameMode?.() ?? null;
+    const quitArena = preCtx?.getLevelId?.() ?? preCtx?.getCurrentLevelId?.() ?? null;
     trackEvent("player_quit", {
       reason: quitReason,
       phase: quitPhase,
+      arena: quitArena,
+      mode: quitMode,
     });
     trackGlitchEvent("engagement", "player_quit", {
       reason: quitReason,
       phase: quitPhase,
+      mode: quitMode,
     });
     teardownGameSession();
     stripRoomFromUrl();

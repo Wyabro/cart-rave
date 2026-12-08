@@ -142,6 +142,8 @@ const _warnedMissingIds = new Set();
 
 /** @type {Map<string, Set<string>>} locale -> Set of registered "<voiceKey>_<NN>" strings. */
 const _voicePacks = new Map();
+/** Remembers the last voice take played per event id so multi-take events do not repeat back-to-back. */
+const _lastVoiceKeyByEvent = new Map();
 
 // === Init / wiring ===
 
@@ -205,17 +207,23 @@ export function announce(eventId, data = {}) {
   const nowMs = performance.now();
 
   if (eventId === "comeback") {
-    const bypassGap = handleComebackSwallow(nowMs);
     if (!passGates(def, nowMs)) return { type: "discarded" };
+    if (isSuppressedBySettings(def) || isSuppressedByFocus(def, nowMs)) {
+      return { type: "discarded" };
+    }
+    const bypassGap = handleComebackSwallow(nowMs);
     return dispatch(def, data, nowMs, { bypassGap });
   }
 
   if (KILL_BURST_IDS.has(eventId)) {
     if (!passGates(def, nowMs)) return { type: "discarded" };
+    if (isSuppressedBySettings(def) || isSuppressedByFocus(def, nowMs)) {
+      return { type: "discarded" };
+    }
     // * Gates are consumed at collection time — a swallowed event still "counts as fired"
     // * even if a higher-priority sibling wins the merge window (rule 8).
     consumeGates(def, nowMs);
-    collectBurst(def, data, nowMs);
+    collectBurst(def, data);
     return { type: "queued" };
   }
 
@@ -248,9 +256,14 @@ export function resetAnnouncerRound() {
     clearTimeout(_burstHold.timer);
     _burstHold = null;
   }
+  if (_drainTimer) {
+    clearTimeout(_drainTimer);
+    _drainTimer = null;
+  }
   _firedOnce.clear();
   _roundCounts.clear();
   _cooldownStamps.clear();
+  _lastVoiceKeyByEvent.clear();
   _newLeaderTrack = null;
   _focusUntilMs = -Infinity;
   resetAnnouncerLineState();
@@ -275,13 +288,13 @@ export function stopAnnouncer() {
     clearTimeout(_endTimer);
     _endTimer = null;
   }
-  if (_active) {
-    // * Hard silence includes the audio — menu return should not leave a line ringing.
-    stopActiveSound();
-    _presenter?.hideCallout();
-    _active = null;
-  }
+  // * Always silence audio and hide any visible callout — a callout whose holdMs
+  // * outlasted reserveMs can still be on screen after _active has already cleared.
+  stopActiveSound();
+  _presenter?.hideCallout();
+  _active = null;
   _activeSound = null;
+  _lastEndMs = -Infinity;
   _newLeaderTrack = null;
   _focusUntilMs = -Infinity;
 }
@@ -348,10 +361,9 @@ function warnMissingEventOnce(eventId) {
 /**
  * @param {AnnouncerEventDef} def
  * @param {AnnouncerLineData} data
- * @param {number} nowMs
  * @returns {void}
  */
-function collectBurst(def, data, nowMs) {
+function collectBurst(def, data) {
   if (!_burstHold) {
     _burstHold = { def, data, timer: setTimeout(fireBurst, BURST_WINDOW_MS) };
     return;
@@ -413,6 +425,35 @@ function channelReady(nowMs, bypassGap) {
 }
 
 /**
+ * True when neither audio nor visual callout can fire for this event under the current
+ * user toggles. Sequence events are exempt (countdown feedback always plays).
+ * @param {AnnouncerEventDef} def
+ * @returns {boolean}
+ */
+function isSuppressedBySettings(def) {
+  if (def.cls === "sequence") return false;
+  const voiceAllowed = _deps.isVoiceEnabled();
+  const calloutAllowed = def.callout !== null && _deps.isCalloutsEnabled();
+  return !voiceAllowed && !calloutAllowed;
+}
+
+/**
+ * True while a Living Store directive focus window is active and this event is not
+ * allowed to cut through it.
+ * @param {AnnouncerEventDef} def
+ * @param {number} nowMs
+ * @returns {boolean}
+ */
+function isSuppressedByFocus(def, nowMs) {
+  return (
+    nowMs < _focusUntilMs &&
+    def.cls !== "sequence" &&
+    def.cls !== "critical" &&
+    !def.focus
+  );
+}
+
+/**
  * Runs the channel/queue placement rules for a single (already gate-passed) event
  * and, if it wins a channel slot immediately, plays it.
  * @param {AnnouncerEventDef} def
@@ -424,19 +465,14 @@ function channelReady(nowMs, bypassGap) {
 function dispatch(def, data, nowMs, opts = {}) {
   // * Fully disabled: no audio allowed (announcer voice toggle off) and no visual to show.
   // * Sequence events are exempt — the countdown beeps always play via their sfxKey.
-  if (def.cls !== "sequence" && !_deps.isVoiceEnabled() && def.callout === null) {
+  if (isSuppressedBySettings(def)) {
     return { type: "discarded" };
   }
 
   // * Focus window (Living Store directives): drop everything that isn't a sequence
   // * beep, a critical match-state event, or another focus event while the directive
   // * callout is on screen. Dropped — not queued — so nothing bursts out stale after.
-  if (
-    nowMs < _focusUntilMs &&
-    def.cls !== "sequence" &&
-    def.cls !== "critical" &&
-    !def.focus
-  ) {
+  if (isSuppressedByFocus(def, nowMs)) {
     return { type: "discarded" };
   }
 
@@ -490,7 +526,12 @@ function dispatch(def, data, nowMs, opts = {}) {
     return { type: "played" };
   }
 
-  return enqueue(def, data, nowMs);
+  const outcome = enqueue(def, data, nowMs);
+  if (outcome.type === "queued" && !_drainTimer) {
+    const waitMs = Math.max(0, MIN_GAP_MS - (nowMs - _lastEndMs));
+    _drainTimer = setTimeout(attemptDrain, waitMs);
+  }
+  return outcome;
 }
 
 /** Combo tier-ups queue on a busy channel (PA-COMBO-1). Other medium/low still drop. */
@@ -702,8 +743,15 @@ function playAnnouncement(def, data, voiceKey, voiceMs) {
   const locale = _deps.getLocale ? _deps.getLocale() : "en";
   const line = getAnnouncerLine(def.id, data, locale);
 
-  // * Optional mix hook — main ducks music under big announcements (by event class).
-  _deps.onAnnouncementPlays?.(def, voiceMs);
+  // * Optional mix hook — main ducks music under big announcements (by event class),
+  // * but only when audio will actually play (never dip music in silence).
+  const willPlayAudio =
+    def.cls === "sequence"
+      ? Boolean(voiceKey || def.sting?.type === "sfxKey")
+      : _deps.isVoiceEnabled() && Boolean(voiceKey || def.sting);
+  if (willPlayAudio) {
+    _deps.onAnnouncementPlays?.(def, voiceMs);
+  }
 
   if (def.cls === "sequence") {
     // * Core countdown feedback — never gated by the announcer toggle. A registered
@@ -767,5 +815,15 @@ function resolveVoiceKey(def, locale) {
     if (set.has(candidate)) candidates.push(candidate);
   }
   if (candidates.length === 0) return null;
-  return candidates[Math.floor(Math.random() * candidates.length)];
+  let pool = candidates;
+  if (candidates.length > 1) {
+    const lastKey = _lastVoiceKeyByEvent.get(def.id);
+    if (lastKey) {
+      const filtered = candidates.filter((k) => k !== lastKey);
+      if (filtered.length > 0) pool = filtered;
+    }
+  }
+  const chosen = pool[Math.floor(Math.random() * pool.length)];
+  _lastVoiceKeyByEvent.set(def.id, chosen);
+  return chosen;
 }

@@ -36,6 +36,8 @@ export const STORAGE_KEYS = {
   /** Graphics toggles ("on"/"off", "true"/"false"). */
   bloom: "cartRaveBloom",
   fxPass: "cartRaveFx",
+  /** Impact frame flash preference ("on"/"off", FEEL-IMPACT-1). */
+  impactFlashes: "cartRaveImpactFlashes",
   /** Legacy boolean quality flag — read once for migration to qualityTier. */
   lowQuality: "cartRaveLowQuality",
   /** Graphics quality tier ("low" | "medium" | "high-lite" | "high"). */

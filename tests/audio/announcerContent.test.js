@@ -49,3 +49,63 @@ describe("announcer content contract", () => {
     expect(ANNOUNCER_LINES.en.directive_rush_hour).toEqual(["EVERYONE DRIVES FASTER"]);
   });
 });
+
+describe("announcer stings & lines contracts", () => {
+  it("every procedural sting in ANNOUNCER_EVENTS has a matching recipe in announcerStings", async () => {
+    const { initAnnouncerStings, playAnnouncerSting } = await import(
+      "../../src/announcer/announcerStings.js"
+    );
+    const noopParam = () => ({
+      setValueAtTime: () => {},
+      exponentialRampToValueAtTime: () => {},
+    });
+    const fakeListener = {
+      gain: {},
+      context: {
+        state: "running",
+        currentTime: 0,
+        createOscillator: () => ({
+          type: "sine",
+          frequency: noopParam(),
+          connect: () => {},
+          start: () => {},
+          stop: () => {},
+          disconnect: () => {},
+        }),
+        createGain: () => ({
+          gain: noopParam(),
+          connect: () => {},
+          disconnect: () => {},
+        }),
+      },
+    };
+    initAnnouncerStings(/** @type {any} */ (fakeListener), {
+      getVoiceVolume: () => 1,
+      getIsMuted: () => false,
+    });
+
+    for (const def of Object.values(ANNOUNCER_EVENTS)) {
+      if (def.sting?.type === "proc") {
+        expect(playAnnouncerSting(def.sting.name), `missing sting ${def.sting.name}`).toBe(true);
+      }
+    }
+  });
+
+  it("getAnnouncerLine avoids repeating the same template when supplied tokens change", async () => {
+    const { getAnnouncerLine, resetAnnouncerLineState } = await import(
+      "../../src/announcer/announcerLines.js"
+    );
+    resetAnnouncerLineState();
+    const origRandom = Math.random;
+    Math.random = () => 0;
+    try {
+      const first = getAnnouncerLine("cleanup_aisle", {});
+      expect(first).toBe("CLEANUP ON AISLE 5!");
+      const second = getAnnouncerLine("cleanup_aisle", { victim: "P2" });
+      expect(second).toBe("P2 ATE THE FLOOR!");
+    } finally {
+      Math.random = origRandom;
+      resetAnnouncerLineState();
+    }
+  });
+});

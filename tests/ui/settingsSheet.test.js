@@ -1,0 +1,52 @@
+// @vitest-environment happy-dom
+
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { init as initPauseOverlay, show as showPauseOverlay, hide as hidePauseOverlay } from "../../src/ui/pauseOverlay.js";
+import { settingsStore } from "../../src/stores/settingsStore.js";
+
+describe("SETTINGS-SHEET-1: Pause Progressive Disclosure & mobile Bottom Sheet", () => {
+  it("groups advanced toggles in collapsed <details> while wiring Impact Flash to settingsStore", () => {
+    const root = document.createElement("div");
+    root.id = "hud";
+    document.body.appendChild(root);
+
+    initPauseOverlay({}, { root });
+    showPauseOverlay();
+
+    const disclosure = document.querySelector("#esc-overlay details.esc-disclosure");
+    expect(disclosure).not.toBeNull();
+    expect(disclosure?.hasAttribute("open")).toBe(false);
+
+    // Primary audio sliders stay outside the collapsed disclosure (PAUSE-SLIDER-DELAY-1 intact).
+    const sliderInsideDisclosure = disclosure?.querySelector(".esc-vol-slider");
+    expect(sliderInsideDisclosure).toBeNull();
+
+    const impactBtn = Array.from(disclosure?.querySelectorAll("button") ?? []).find((b) =>
+      b.textContent?.startsWith("IMPACT FLASH:"),
+    );
+    expect(impactBtn).toBeDefined();
+    expect(impactBtn?.textContent).toBe("IMPACT FLASH: ON");
+
+    impactBtn?.click();
+    expect(settingsStore.getState().impactFlashesEnabled).toBe(false);
+    expect(impactBtn?.textContent).toBe("IMPACT FLASH: OFF");
+    expect(impactBtn?.getAttribute("aria-pressed")).toBe("false");
+
+    // Restore default
+    impactBtn?.click();
+    expect(settingsStore.getState().impactFlashesEnabled).toBe(true);
+
+    hidePauseOverlay();
+    root.remove();
+  });
+
+  it("includes mobile Bottom Sheet CSS and reduced-motion override in pauseOverlay.css", () => {
+    const css = readFileSync(resolve("src/ui/styles/pauseOverlay.css"), "utf8");
+    expect(css).toContain("@media (max-width: 640px)");
+    expect(css).toContain("align-items: flex-end");
+    expect(css).toContain("escBottomSheetIn");
+    expect(css).toContain("prefers-reduced-motion: reduce");
+  });
+});

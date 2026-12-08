@@ -35,6 +35,7 @@ import {
   stadiumGroup,
   crowdSearchlightEntries,
   crowdPointLightEntries,
+  crowdBulbInstancedMesh,
 } from "./effects/crowd.js";
 import { stageGroup, stageLightEntries } from "./effects/stage.js";
 import { laserEntries } from "./effects/lasers.js";
@@ -116,6 +117,7 @@ export function setRaveExtrasVisible(visible) {
     if (e.light) e.light.visible = visible;
     if (e.bulb) e.bulb.visible = visible;
   }
+  if (crowdBulbInstancedMesh) crowdBulbInstancedMesh.visible = visible;
   if (stageGroup) stageGroup.visible = visible;
   for (const e of laserEntries) {
     if (e.mesh) e.mesh.visible = visible;
@@ -177,7 +179,7 @@ export function applyRaveExtrasQuality(knobs) {
     // * knobs never gate (extrasLasers:false leaves them on at Low). Isolate them
     // * from the billboard geometry so the cell measures just the light-loop cost.
     billboardlights: billboardLightEntries.map((e) => e.light),
-    bulbs: crowdPointLightEntries.map((e) => e.bulb),
+    bulbs: crowdBulbInstancedMesh ?? crowdPointLightEntries.map((e) => e.bulb),
   });
 }
 

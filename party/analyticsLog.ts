@@ -145,6 +145,8 @@ export class AnalyticsLog {
             .toArray()[0]?.n ?? 0;
         propsObj.returning = Number(prior) > 0 ? 1 : 0;
       }
+      const reasonCol =
+        name === "client_error" ? clampStr(e.reason ?? e.context, CAP.str) : clampStr(e.reason, CAP.str);
       this.#ctx.storage.sql.exec(
         `INSERT INTO events (received, session, client, build, name, arena, mode, phase, reason, result, duration_ms, t, props)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -156,7 +158,7 @@ export class AnalyticsLog {
         clampStr(e.arena, CAP.str),
         clampStr(e.mode, CAP.str),
         clampStr(e.phase, CAP.str),
-        clampStr(e.reason, CAP.str),
+        reasonCol,
         clampStr(e.result, CAP.str),
         clampDurationMs(e.durationMs),
         asIntOrNull(e.t),
@@ -220,7 +222,11 @@ export class AnalyticsLog {
       .exec(`SELECT phase, reason, COUNT(*) AS n FROM events WHERE name = 'player_quit' GROUP BY phase, reason ORDER BY n DESC`)
       .toArray();
     const errorsByContext = sql
-      .exec(`SELECT reason AS context, COUNT(*) AS n FROM events WHERE name = 'client_error' GROUP BY reason ORDER BY n DESC`)
+      .exec(
+        `SELECT COALESCE(reason, json_extract(props, '$.context')) AS context, COUNT(*) AS n
+           FROM events WHERE name = 'client_error'
+          GROUP BY context ORDER BY n DESC`,
+      )
       .toArray();
     // * Wave A: geo + session length rollups from props / session_end (old rows lack geo).
     const byCountry = sql

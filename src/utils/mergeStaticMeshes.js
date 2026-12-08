@@ -163,7 +163,7 @@ export function mergeStaticMeshesByMaterial(root, opts = {}) {
           const geo = src.geometry;
           let shared = false;
           for (const other of meshes) {
-            if (other !== src && other.geometry === geo) {
+            if (other !== src && !removed.has(other) && other.geometry === geo) {
               shared = true;
               break;
             }

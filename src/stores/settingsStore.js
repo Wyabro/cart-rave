@@ -47,6 +47,7 @@ function detectDefaultQualityTier() {
 function loadInitialSettings() {
   const bloomEnabled = storageGet(STORAGE_KEYS.bloom) !== "off";
   const fxPassEnabled = storageGet(STORAGE_KEYS.fxPass) !== "off";
+  const impactFlashesEnabled = storageGet(STORAGE_KEYS.impactFlashes) !== "off";
   const announcerVoiceEnabled = storageGet(STORAGE_KEYS.announcerVoice) !== "off";
   const announcerCalloutsEnabled = storageGet(STORAGE_KEYS.announcerCallouts) !== "off";
 
@@ -84,6 +85,7 @@ function loadInitialSettings() {
   return {
     bloomEnabled,
     fxPassEnabled,
+    impactFlashesEnabled,
     qualityTier,
     selectedLevelId,
     aiDifficulty,
@@ -107,6 +109,12 @@ export const settingsStore = createStore((set) => ({
     const val = Boolean(enabled);
     set({ fxPassEnabled: val });
     storageSet(STORAGE_KEYS.fxPass, val ? "on" : "off");
+  },
+
+  setImpactFlashesEnabled: (enabled) => {
+    const val = Boolean(enabled);
+    set({ impactFlashesEnabled: val });
+    storageSet(STORAGE_KEYS.impactFlashes, val ? "on" : "off");
   },
 
   setQualityTier: (tier) => {
