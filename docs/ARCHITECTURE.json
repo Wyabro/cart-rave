@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-08T21:01:37.171Z",
-    "commit": "15ec396a"
+    "at": "2026-12-08T21:10:38.281Z",
+    "commit": "27e10ed8"
   },
-  "source_digest": "ab055739",
+  "source_digest": "9af47570",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -850,7 +850,7 @@
     ],
     "systems": {
       "boot-and-orchestration": "Adding a hook that main() should provide means adding it to the callbacks/deps bundle too, or it never escapes the closure. main.js IS carved now (MAIN-1 closed 08-04, ~1,275 lines): put new domain bodies in src/orchestration/, not back in main.js. Hand consumers a wrapper (`() => fn()`) rather than a late-bound binding, or they freeze the stub forever and fail silently (FIX-BOOST).",
-      "networking-client": "Add a netcode hook in THREE places (netcode.js callbacks literal → registerGameCallbacks adapter → buildNetcodeGameBridge) plus `GAME_CALLBACK_RENAMES` when names differ. Miss a site = silent no-op; CB-SEAM-1 tests key presence, not adapter-body wiring. MSG.* lives once in shared/protocol.js — never duplicate it. Never route hostTransform/clientInput/spill through the WebSocket.",
+      "networking-client": "Add a netcode hook in THREE places (netcode.js callbacks literal → registerGameCallbacks adapter → buildNetcodeGameBridge) plus `GAME_CALLBACK_RENAMES` when names differ. Miss a site = silent no-op; CB-SEAM-1 + SEAM-GUARD-1 gate both key presence and renamed/composed adapter-body delegation. MSG.* lives once in shared/protocol.js — never duplicate it. Never route hostTransform/clientInput/spill through the WebSocket.",
       "networking-server": "Relay + validation + lifecycle only — never simulate physics. Iterate getConnections() with for…of. Pick successors from `#platformLiveConnIds()`, not `#connections.keys()`. Disconnect repairs must include `reason: host_disconnect` (FIX-MIG); correctness and toast visibility are separate. No migration-model rewrite pre-ship.",
       "physics-simulation": "Host-authoritative — clients predict with the same world; the host owns NPCs + remote inputs. castRay exclude takes the object not .handle (sites: cartOrchestration.js, camera.js). Do not move collision logic server-side. Bot logic edits live here (no bots module).",
       "arenas-levels": "Change level swaps only through the LevelManagerDeps contract; add levels to LEVEL_IMPORTERS (not a barrel import). Arena content is data in arenaCatalog.js.",
@@ -1636,7 +1636,7 @@
     "fragile_systems": [
       {
         "system": "networking-client",
-        "why": "The `callbacks` seam is THREE sites, not two: the default stub in netcode.js's callbacks literal → the registerGameCallbacks adapter → the impl in buildNetcodeGameBridge. Miss a site and you get a silent no-op, not an error. KEY SET IS NOW GATED (CB-SEAM-1, re-checked 08-16): `GAME_CALLBACK_RENAMES` / `GAME_CALLBACK_COMPOSED_BRIDGE_KEYS` plus tests/netcode/netcodeDeferredCallbacks.test.js assert every literal key has a bridge function (same name or rename). The adapter still RENAMES (bridge `onHopLand` → literal `onHopLandRef`); add the pair to `GAME_CALLBACK_RENAMES` or the test fails. The 12 BUNDLE-1 Lever E keys in `DEFERRED_GAME_CALLBACK_KEYS` still also prove each bridge lambda delegates to the same-named context key. What is NOT gated: the adapter BODY using the wrong deps key on a renamed hook (the test checks key presence, not that `onHopLandRef` actually calls `deps.onHopLand`). MSG.* is NOT hand-mirrored: shared/protocol.js is one module imported by both planes — never duplicate a key that lives there."
+        "why": "The `callbacks` seam is THREE sites, not two: the default stub in netcode.js's callbacks literal → the registerGameCallbacks adapter → the impl in buildNetcodeGameBridge. Miss a site and you get a silent no-op, not an error. KEY SET & RENAMED ADAPTER BODIES ARE NOW GATED (CB-SEAM-1 + SEAM-GUARD-1 `27e10ed8`): `GAME_CALLBACK_RENAMES` / `GAME_CALLBACK_COMPOSED_BRIDGE_KEYS` plus tests/netcode/netcodeDeferredCallbacks.test.js assert every literal key has a bridge function (same name or rename) AND invoke every renamed/composed adapter against spy `deps` to prove each body calls its declared bridge key (e.g. `onHopLandRef` → `deps.onHopLand`). The adapter still RENAMES; add the pair to `GAME_CALLBACK_RENAMES` (and the delegation test) or the test fails. The 12 BUNDLE-1 Lever E keys in `DEFERRED_GAME_CALLBACK_KEYS` also prove each bridge lambda delegates to the same-named context key. MSG.* is NOT hand-mirrored: shared/protocol.js is one module imported by both planes — never duplicate a key that lives there."
       },
       {
         "system": "networking-server",
@@ -1644,11 +1644,11 @@
       },
       {
         "system": "physics-simulation",
-        "why": "Rapier is host-AUTHORITATIVE — the host is sole authority for NPCs and remote inputs, but every predicting client steps the same world locally (gameLoop.js client-prediction branch); do not assume the host is the sole peer running physics. castRay exclude wants the object not the .handle (silent exclusion disable — sites: cartOrchestration.js, camera.js); collision logic must not move server-side."
+        "why": "Rapier is host-AUTHORITATIVE — the host is sole authority for NPCs and remote inputs, but every predicting client steps the same world locally (gameLoop.js client-prediction branch); do not assume the host is the sole peer running physics. castRay exclude wants the object not the .handle (silent exclusion disable — sites: cartOrchestration.js, camera.js; now statically gated across src/ by tests/physics/castRayExcludeGuard.test.js, SEAM-GUARD-1 `27e10ed8`); collision logic must not move server-side."
       },
       {
         "system": "boot-and-orchestration",
-        "why": "STILL FRAGILE (re-checked 08-16). The old main.js-closure hazard is gone — MAIN-1 carved it (closed 08-04) and BUNDLE-1 Lever B cut main.js 2,582 → ~1,275 lines, with domain bodies now in src/orchestration/. Those bodies reach the spine through LATE-BOUND slots. FIX-BOOST (`39939e0`) was a hoisted function turned into a `let` stub that `createCartOrchestration` assigns AFTER `HUD.init` — HUD now gets `getLocalCart: () => localCartForConnId()`, which is the required idiom; a by-value capture of the stub still fails silently (boost meter never shows). Hand consumers a wrapper (`() => fn()`), never the binding. Second seam, from BUNDLE-1 Levers C–E: gameBoot / menuPlayEntry / levelOrchestration / netcode+cartOrchestration are behind dynamic imports, so a missing bundle key is a silent no-op inside a lazily-loaded path. The 12 deferred netcode keys plus the full CB-SEAM-1 table are asserted by tests/netcode/netcodeDeferredCallbacks.test.js; other lazily-loaded bundle keys outside that table are not."
+        "why": "STILL FRAGILE (updated SEAM-GUARD-1 `27e10ed8`). The old main.js-closure hazard is gone — MAIN-1 carved it (closed 08-04) and BUNDLE-1 Lever B cut main.js 2,582 → ~1,275 lines, with domain bodies now in src/orchestration/. Those bodies reach the spine through LATE-BOUND slots. FIX-BOOST (`39939e0`) was a hoisted function turned into a `let` stub that `createCartOrchestration` assigns AFTER `HUD.init` — HUD now gets `getLocalCart: () => localCartForConnId()`, which is the required idiom; a by-value capture of the stub still fails silently (boost meter never shows). Hand consumers a wrapper (`() => fn()`), never the binding. Second seam, from BUNDLE-1 Levers C–E: gameBoot / menuPlayEntry / levelOrchestration / netcode+cartOrchestration are behind dynamic imports, so a missing bundle key is a silent no-op inside a lazily-loaded path. The 12 deferred netcode keys plus the full CB-SEAM-1 table (including renamed/composed adapter bodies) are asserted by tests/netcode/netcodeDeferredCallbacks.test.js, and `gameTeardownHooks` parity with `gameBoot.js` (plus DEV missing/unknown key rejection and zero-import guard) is now gated by `GAME_TEARDOWN_HOOK_KEYS` + tests/orchestration/gameTeardownHooks.test.js; other lazily-loaded bundle keys outside those tables are not."
       },
       {
         "system": "rendering-and-postfx",
