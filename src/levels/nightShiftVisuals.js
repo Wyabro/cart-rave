@@ -1598,8 +1598,11 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   const courtCornerLen = 4.8;
   for (const sx of [-1, 1]) {
     const sideAccent = sx < 0 ? NIGHT_SHIFT_NEON_COLORS.cyan : NIGHT_SHIFT_NEON_COLORS.violet;
-    // Flush cable-tray conduit linking center crest to west/east stage plinths.
+    // Flush cable-tray conduit linking center crest to west/east stage plinths with steel cross-clamps.
     addPaintedBox(hardware, 8.6, 0.014, 0.68, sx * 12.2, 0.021, 0, 0x1a2333);
+    for (const clampX of [8.8, 10.6, 12.4, 14.2, 16.0]) {
+      addPaintedBox(hardware, 0.14, 0.017, 0.76, sx * clampX, 0.022, 0, 0x3b4a5c);
+    }
     for (const railZ of [-0.26, 0.26]) {
       addPaintedBox(lights, 8.2, 0.014, 0.055, sx * 12.2, 0.026, railZ, sideAccent);
     }
@@ -1620,11 +1623,14 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
         sx * 21.8, 0.026, sz * 21.8, sideAccent, sx * sz * Math.PI / 4);
     }
   }
-  // North/south flush cable-tray conduits linking center crest to the vertical chaos launchers.
+  // North/south flush cable-tray conduits terminating cleanly before the z = +-8.35 junction hatches.
   for (const sz of [-1, 1]) {
-    addPaintedBox(hardware, 0.62, 0.014, 5.2, 0, 0.021, sz * 5.9, 0x1a2333);
+    addPaintedBox(hardware, 0.62, 0.014, 4.5, 0, 0.021, sz * 5.55, 0x1a2333);
+    for (const clampZ of [3.9, 5.55, 7.2]) {
+      addPaintedBox(hardware, 0.70, 0.017, 0.14, 0, 0.022, sz * clampZ, 0x3b4a5c);
+    }
     for (const railX of [-0.24, 0.24]) {
-      addPaintedBox(lights, 0.055, 0.014, 4.9, railX, 0.026, sz * 5.9, vertical);
+      addPaintedBox(lights, 0.055, 0.014, 4.3, railX, 0.026, sz * 5.55, vertical);
     }
   }
 
@@ -2464,48 +2470,73 @@ function createNightShiftRoofDressing(root, _plan, materials) {
     solidParts.push(colorGeometry(placeGeometry(geometry, position, rotation), color));
   };
 
+  // 1. Segmented dark-steel perimeter drainage/cable-trough grates (replaces flat solid neon bars).
   const markings = [
-    { x: 0, z: 31.7, width: 14, depth: 0.62, color: 0xe49934 },
-    { x: 0, z: -31.7, width: 14, depth: 0.62, color: NIGHT_SHIFT_NEON_COLORS.cyan },
-    { x: 31.7, z: 0, width: 0.62, depth: 14, color: NIGHT_SHIFT_NEON_COLORS.violet },
-    { x: -31.7, z: 0, width: 0.62, depth: 14, color: NIGHT_SHIFT_NEON_COLORS.pink },
+    { x: 0, z: 31.7, length: 13.6, alongX: true, color: 0xd49642 },
+    { x: 0, z: -31.7, length: 13.6, alongX: true, color: NIGHT_SHIFT_NEON_COLORS.cyan },
+    { x: 31.7, z: 0, length: 13.6, alongX: false, color: NIGHT_SHIFT_NEON_COLORS.violet },
+    { x: -31.7, z: 0, length: 13.6, alongX: false, color: NIGHT_SHIFT_NEON_COLORS.pink },
   ];
   for (const marking of markings) {
-    addSolid(
-      new THREE.BoxGeometry(marking.width, 0.022, marking.depth),
-      new THREE.Vector3(marking.x, 0.032, marking.z),
-      marking.color,
-    );
+    const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, marking.alongX ? 0 : Math.PI / 2, 0));
+    const placeTrough = (w, h, d, lx, y, lz, col) => {
+      const wx = marking.alongX ? marking.x + lx : marking.x + lz;
+      const wz = marking.alongX ? marking.z + lz : marking.z - lx;
+      addSolid(new THREE.BoxGeometry(w, h, d), new THREE.Vector3(wx, y, wz), col, rot);
+    };
+    // Dark recessed steel channel + twin outer curbs + spaced grate ribs + narrow accent inlay.
+    placeTrough(marking.length, 0.016, 0.64, 0, 0.020, 0, 0x161f2c);
+    placeTrough(marking.length - 0.6, 0.016, 0.065, 0, 0.026, 0, marking.color);
+    for (const side of [-1, 1]) {
+      placeTrough(marking.length + 0.16, 0.020, 0.08, 0, 0.024, side * 0.30, 0x4b5b6e);
+    }
+    for (const rib of [-1, 0, 1]) {
+      placeTrough(0.18, 0.020, 0.56, rib * 3.8, 0.025, 0, 0x354354);
+    }
+    for (const end of [-1, 1]) {
+      placeTrough(0.32, 0.022, 0.68, end * (marking.length * 0.5 + 0.08), 0.025, 0, 0x5c6d80);
+    }
   }
 
+  // 2. Detailed dark-steel AC conduit junction hatches positioned cleanly between conduits & AC bases.
   const servicePlates = [
-    { x: -7.28, z: 0, yaw: 0, color: 0xe49934 },
-    { x: 7.28, z: 0, yaw: 0, color: 0xe49934 },
-    { x: 0, z: 8.28, yaw: Math.PI / 2, color: NIGHT_SHIFT_NEON_COLORS.pink },
-    { x: 0, z: -8.28, yaw: Math.PI / 2, color: NIGHT_SHIFT_NEON_COLORS.violet },
+    { x: -7.50, z: 0, yaw: 0, color: 0xd49642 },
+    { x: 7.50, z: 0, yaw: 0, color: 0xd49642 },
+    { x: 0, z: 8.35, yaw: Math.PI / 2, color: NIGHT_SHIFT_NEON_COLORS.pink },
+    { x: 0, z: -8.35, yaw: Math.PI / 2, color: NIGHT_SHIFT_NEON_COLORS.violet },
   ];
   for (const plate of servicePlates) {
-    addSolid(
-      new THREE.BoxGeometry(0.72, 0.024, 1.15),
-      new THREE.Vector3(plate.x, 0.034, plate.z),
-      plate.color,
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, plate.yaw, 0)),
-    );
+    const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, plate.yaw, 0));
+    const cos = Math.cos(plate.yaw);
+    const sin = Math.sin(plate.yaw);
+    const placePlate = (w, h, d, lx, y, lz, col) => {
+      addSolid(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.Vector3(plate.x + lx * cos + lz * sin, y, plate.z - lx * sin + lz * cos),
+        col,
+        rot,
+      );
+    };
+    placePlate(0.72, 0.018, 1.16, 0, 0.022, 0, 0x1c2635);
+    placePlate(0.58, 0.020, 1.00, 0, 0.025, 0, 0x2e3c4e);
+    placePlate(0.08, 0.018, 0.72, -0.22, 0.028, 0, plate.color);
+    for (const bz of [-0.46, 0.46]) {
+      placePlate(0.62, 0.022, 0.08, 0, 0.027, bz, 0x5e7083);
+    }
   }
 
+  // 3. Orthogonal flush steel rooftop access hatches aligned cleanly to the rolled-membrane seams.
   const flushProps = [
-    { x: -28.4, z: 16.2, width: 4.4, depth: 2.7, yaw: 0.18, color: 0x273a4a },
-    { x: 27.7, z: -18.5, width: 4.8, depth: 2.5, yaw: -0.24, color: 0x352c48 },
-    { x: -29.8, z: -24.4, width: 1.8, depth: 0.9, yaw: 0.08, color: 0x2f414f },
-    { x: 29.4, z: 24.8, width: 1.6, depth: 1.05, yaw: -0.12, color: 0x2f414f },
+    { x: -28.4, z: 16.5, width: 3.4, depth: 2.1 },
+    { x: 28.4, z: -16.5, width: 3.4, depth: 2.1 },
+    { x: -29.2, z: -24.0, width: 1.8, depth: 1.2 },
+    { x: 29.2, z: 24.0, width: 1.8, depth: 1.2 },
   ];
   for (const prop of flushProps) {
-    addSolid(
-      new THREE.BoxGeometry(prop.width, 0.022, prop.depth),
-      new THREE.Vector3(prop.x, 0.031, prop.z),
-      prop.color,
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, prop.yaw, 0)),
-    );
+    addSolid(new THREE.BoxGeometry(prop.width, 0.016, prop.depth), new THREE.Vector3(prop.x, 0.020, prop.z), 0x1a2330);
+    addSolid(new THREE.BoxGeometry(prop.width - 0.24, 0.018, prop.depth - 0.24), new THREE.Vector3(prop.x, 0.023, prop.z), 0x2c394a);
+    addSolid(new THREE.BoxGeometry(0.06, 0.020, prop.depth - 0.26), new THREE.Vector3(prop.x, 0.025, prop.z), 0x111722);
+    addSolid(new THREE.BoxGeometry(prop.width - 0.14, 0.022, 0.16), new THREE.Vector3(prop.x, 0.026, prop.z), 0x5f7083);
   }
 
   for (const side of [-1, 1]) {
@@ -3064,27 +3095,55 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
       }
     }
   }
-  // Two opposing 6-car elevated metro trains gliding along the orthogonal z = -105 viaduct.
+  // Two opposing 6-car articulated elevated metro trains gliding along the orthogonal z = -105 viaduct.
+  // Each car is composed of a dark metallic body shell, roof HVAC pod, 4 distinct lit passenger windows,
+  // inter-car articulated bellows coupler, and bright headlights / taillights (all inside 1 InstancedMesh).
   let metroCarCount = 0;
+  let metroPartCount = 0;
+  const pushMetroPart = (offset, y, dir, start, speed, span, scale, color) => {
+    trafficSpecs.push({
+      kind: "metro",
+      offset,
+      y,
+      alongX: true,
+      dir,
+      start,
+      speed,
+      span,
+      scale,
+      color,
+    });
+    metroPartCount += 1;
+  };
+  const metroSpan = METRO_VIADUCT_HALF_SPAN * 2 - 12;
   for (const [trainIdx, dir] of [-1, 1].entries()) {
     const trainStart = trainIdx === 0 ? -95 : 80;
     const trainSpeed = 28;
     const carSpacing = 8.4;
+    const trackZ = METRO_VIADUCT_Z + dir * 1.1;
+    const baseY = METRO_VIADUCT_Y + 2.05;
     for (let car = 0; car < 6; car += 1) {
-      const isLead = car === 0;
-      const isTail = car === 5;
-      trafficSpecs.push({
-        kind: "metro",
-        offset: METRO_VIADUCT_Z + dir * 1.05,
-        y: METRO_VIADUCT_Y + 2.05,
-        alongX: true,
-        dir,
-        start: trainStart - dir * car * carSpacing,
-        speed: trainSpeed,
-        span: METRO_VIADUCT_HALF_SPAN * 2 - 12,
-        scale: [1.65, 3.4, 4.2],
-        color: isLead ? 0xfff3c4 : isTail ? 0xff466e : 0x7ceeff,
-      });
+      const carCenter = trainStart - dir * car * carSpacing;
+      // 1. Dark brushed-steel car body shell (7.4m long x 2.15m tall x 2.05m wide).
+      pushMetroPart(trackZ, baseY, dir, carCenter, trainSpeed, metroSpan, [2.7, 6.7, 4.22], 0x222d3c);
+      // 2. Recessed dark roof HVAC condenser pod + lower transit stripe.
+      pushMetroPart(trackZ, baseY + 1.25, dir, carCenter, trainSpeed, metroSpan, [1.55, 1.35, 2.35], 0x3a495c);
+      pushMetroPart(trackZ, baseY - 0.58, dir, carCenter, trainSpeed, metroSpan, [2.78, 0.72, 4.18], 0x29a7bd);
+      // 3. Four crisp glowing passenger window bays along each car (protruding slightly through both sides).
+      for (const winOff of [-2.45, -0.82, 0.82, 2.45]) {
+        pushMetroPart(trackZ, baseY + 0.16, dir, carCenter + winOff, trainSpeed, metroSpan, [2.82, 2.35, 0.68], 0x9cf2ff);
+      }
+      // 4. Inter-car dark articulated bellows coupler between adjacent cars.
+      if (car < 5) {
+        pushMetroPart(trackZ, baseY - 0.08, dir, carCenter - dir * (carSpacing * 0.5), trainSpeed, metroSpan, [2.25, 5.4, 0.72], 0x121822);
+      }
+      // 5. Lead cab warm headlights & tail cab crimson taillights.
+      if (car === 0) {
+        pushMetroPart(trackZ, baseY - 0.35, dir, carCenter + dir * 3.72, trainSpeed, metroSpan, [2.1, 1.4, 0.22], 0xfff3c4);
+      }
+      if (car === 5) {
+        pushMetroPart(trackZ, baseY - 0.35, dir, carCenter - dir * 3.72, trainSpeed, metroSpan, [2.1, 1.4, 0.22], 0xff3b68);
+      }
       metroCarCount += 1;
     }
   }
@@ -3167,6 +3226,7 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
       searchlightCount: searchlightAnchors.length,
       trafficCount: trafficSpecs.length,
       metroCarCount,
+      metroPartCount,
       hasGameplayCollider: false,
       reducedMotion,
     }),
@@ -3228,46 +3288,47 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   for (const platform of spawnPlatforms) {
     const signX = Math.sign(platform.x) || 1;
     const signZ = Math.sign(platform.z) || 1;
-    // Keep corner knee-struts strictly beneath the roof slab (y <= -0.35) so nothing clips
-    // through the service housings above the deck.
-    const slabUndersideY = -0.42;
+    // Keep corner knee-struts strictly beneath the cornice shadow reveal (y <= -0.58) so nothing clips
+    // through the cornice coping or service housings above the deck.
+    const slabUndersideY = -0.58;
     const outerCornerX = signX * (TOWER_HALF_SIZE + 0.35);
     const outerCornerZ = signZ * (TOWER_HALF_SIZE + 0.35);
     beams.push(
       {
         start: new THREE.Vector3(outerCornerX - signX * 5.2, slabUndersideY, outerCornerZ),
         end: new THREE.Vector3(outerCornerX, -5.5, outerCornerZ),
-        thickness: 0.38,
-        color: NIGHT_SHIFT_NEON_COLORS.blue,
+        thickness: 0.32,
+        color: 0x3b5875,
       },
       {
         start: new THREE.Vector3(outerCornerX, slabUndersideY, outerCornerZ - signZ * 5.2),
         end: new THREE.Vector3(outerCornerX, -5.5, outerCornerZ),
-        thickness: 0.38,
-        color: NIGHT_SHIFT_NEON_COLORS.blue,
+        thickness: 0.32,
+        color: 0x3b5875,
       },
       {
         start: new THREE.Vector3(outerCornerX - signX * 2.8, slabUndersideY, outerCornerZ - signZ * 2.8),
         end: new THREE.Vector3(outerCornerX, -8.5, outerCornerZ),
-        thickness: 0.46,
-        color: NIGHT_SHIFT_NEON_COLORS.cyan,
+        thickness: 0.40,
+        color: 0x2f7f96,
       },
     );
   }
   const deckBraceCount = beams.length - deckBraceStart;
 
-  // Horizontal floor plates and vertical corner columns break the tower shell into readable
-  // construction layers. Every beam stays outside or below the driveable roof plane.
+  // Horizontal spandrel floor plates sit cleanly in the 3.2m gap BETWEEN tower window rows
+  // (windows at y = -8 - r*5.8 with half-height 1.3 -> exact spandrel midpoints at -10.9 - k*11.6).
   const facadeBandStart = beams.length;
-  for (let bandIndex = 0, y = -8; y >= -92; bandIndex += 1, y -= 12) {
+  for (let bandIndex = 0; bandIndex < 8; bandIndex += 1) {
+    const y = -10.9 - bandIndex * 11.6;
     const bandColor = bandIndex % 4 === 2
-      ? NIGHT_SHIFT_NEON_COLORS.violet
-      : NIGHT_SHIFT_NEON_COLORS.cyan;
+      ? 0x7a4bc7
+      : 0x2d9eb0;
     beams.push(
-      { start: new THREE.Vector3(-35.7, y, 36.45), end: new THREE.Vector3(35.7, y, 36.45), thickness: 0.34, color: bandColor },
-      { start: new THREE.Vector3(-35.7, y, -36.45), end: new THREE.Vector3(35.7, y, -36.45), thickness: 0.34, color: bandColor },
-      { start: new THREE.Vector3(36.45, y, -35.7), end: new THREE.Vector3(36.45, y, 35.7), thickness: 0.34, color: bandColor },
-      { start: new THREE.Vector3(-36.45, y, -35.7), end: new THREE.Vector3(-36.45, y, 35.7), thickness: 0.34, color: bandColor },
+      { start: new THREE.Vector3(-35.7, y, 36.45), end: new THREE.Vector3(35.7, y, 36.45), thickness: 0.22, color: bandColor },
+      { start: new THREE.Vector3(-35.7, y, -36.45), end: new THREE.Vector3(35.7, y, -36.45), thickness: 0.22, color: bandColor },
+      { start: new THREE.Vector3(36.45, y, -35.7), end: new THREE.Vector3(36.45, y, 35.7), thickness: 0.22, color: bandColor },
+      { start: new THREE.Vector3(-36.45, y, -35.7), end: new THREE.Vector3(-36.45, y, 35.7), thickness: 0.22, color: bandColor },
     );
   }
   const facadeBandCount = beams.length - facadeBandStart;
@@ -3276,17 +3337,18 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     for (const z of [-36.45, 36.45]) {
       beams.push({
         start: new THREE.Vector3(x, -95, z),
-        end: new THREE.Vector3(x, -0.3, z),
-        thickness: 0.58,
-        color: NIGHT_SHIFT_NEON_COLORS.blue,
+        end: new THREE.Vector3(x, -0.58, z),
+        thickness: 0.48,
+        color: 0x3b638a,
       });
     }
   }
+  // Recessed cove trim tucked cleanly inside the below-grade cornice shadow reveal (y = -0.52).
   beams.push(
-    { start: new THREE.Vector3(-36, -0.2, 36.35), end: new THREE.Vector3(36, -0.2, 36.35), thickness: 0.36, color: NIGHT_SHIFT_NEON_COLORS.cyan },
-    { start: new THREE.Vector3(-36, -0.2, -36.35), end: new THREE.Vector3(36, -0.2, -36.35), thickness: 0.36, color: NIGHT_SHIFT_NEON_COLORS.cyan },
-    { start: new THREE.Vector3(36.35, -0.2, -36), end: new THREE.Vector3(36.35, -0.2, 36), thickness: 0.36, color: NIGHT_SHIFT_NEON_COLORS.cyan },
-    { start: new THREE.Vector3(-36.35, -0.2, -36), end: new THREE.Vector3(-36.35, -0.2, 36), thickness: 0.36, color: NIGHT_SHIFT_NEON_COLORS.cyan },
+    { start: new THREE.Vector3(-36, -0.52, 36.22), end: new THREE.Vector3(36, -0.52, 36.22), thickness: 0.20, color: 0x30aec2 },
+    { start: new THREE.Vector3(-36, -0.52, -36.22), end: new THREE.Vector3(36, -0.52, -36.22), thickness: 0.20, color: 0x30aec2 },
+    { start: new THREE.Vector3(36.22, -0.52, -36), end: new THREE.Vector3(36.22, -0.52, 36), thickness: 0.20, color: 0x30aec2 },
+    { start: new THREE.Vector3(-36.22, -0.52, -36), end: new THREE.Vector3(-36.22, -0.52, 36), thickness: 0.20, color: 0x30aec2 },
   );
   const rimBraceStart = beams.length;
   for (const side of [-1, 1]) {

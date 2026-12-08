@@ -117,12 +117,12 @@ Live rows only. Shipped and closed cards live in
 | SHATTER-GFX-1 | Cart death explosion overhaul (plasma, shockwaves, sparks, smoke, scrap) | ✅ shipped `6745892b` (prod `c5419f61`, Worker `eb3bf56c`); **SHATTER-GFX-PT-1** owed |
 | DEATH-ARENA-GFX-1 | Sundial water-death + arena finishes | ✅ shipped `c5419f61` Worker `eb3bf56c` (`index-CdWvSYgr.js`, 29 refs, 0×404); **DEATH-ARENA-GFX-PT-1** owed |
 | NIGHT-SHIFT-GFX-COHESION-1 | Night Shift seamless city, aligned streets & club detail | ✅ local (pushed); **NIGHT-SHIFT-GFX-COHESION-1-PT-1** owed |
-| NIGHT-SHIFT-GFX-GRID/RIM/STAGE/METRO-1 | Night Shift 4-card pass (orthogonal grid/roof, marquee/rim/spawns, stages/turbines, metro/crane/traffic) | ✅ local (pushed); **NIGHT-SHIFT-GFX-*-1-PT-1** owed |
+| NIGHT-SHIFT-GFX-GRID/RIM/STAGE/METRO/NEON-1 | Night Shift 5-card pass (grid/roof, marquee/rim/spawns, stages/turbines, metro/crane, neon cleanup/trains) | ✅ local (pushed); **NIGHT-SHIFT-GFX-*-1-PT-1** owed |
 | BRAND-1 | Domain cutover | 🧊 frozen ([brand.md](./brand.md)) |
 
 ### Next actions
 
-1. **NIGHT-SHIFT-GFX-METRO-1**: playtest **NIGHT-SHIFT-GFX-METRO-1-PT-1** (plus **GRID/RIM/STAGE-1-PT-1**).
+1. **NIGHT-SHIFT-GFX-NEON-1**: playtest **NIGHT-SHIFT-GFX-NEON-1-PT-1** (plus **GRID/RIM/STAGE/METRO-1-PT-1**).
 2. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Owed: **DEATH-ARENA-GFX-PT-1**, **SHATTER-GFX-PT-1**, **RAVE-GFX-*-PT-1**, **STORE-GFX-*-PT-1**, **SUNDIAL-GFX-*-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
@@ -180,9 +180,9 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 
 ## Last updated
 
-2026-12-08 (**NIGHT-SHIFT-GFX-METRO-1** local) — added `z = -105` elevated metro viaduct + two animated 6-car transit trains, distant NE tower-crane silhouette + strobes (clear of moon), rooftop cooling-tower/water-tank clusters, and expanded orthogonal avenue traffic at `0` extra draw calls (`15` High / `12` Low). Owed: **NIGHT-SHIFT-GFX-METRO-1-PT-1**.
+2026-12-08 (**NIGHT-SHIFT-GFX-NEON-1** local) — replaced overlapping roof neon slabs with bolted conduit junctions, segmented troughs, and orthogonal hatches; aligned tower spandrel bands between window rows; upgraded metro trains to articulated cars (bodies, roof pods, 4 windows/car, couplers, lights) at `0` extra draw calls. Owed: **NIGHT-SHIFT-GFX-NEON-1-PT-1**.
 
-2026-12-08 (**NIGHT-SHIFT-GFX-GRID/RIM/STAGE-1** local) — 175-building orthogonal grid (`-2` draw calls), directional rolled-membrane roof, connected marquee diagonals, below-grade rim coping/corbels, spawn deck framing, Side A/B subwoofer/coping/LED upgrades, and circular AC turbine bellmouths/6-blade rotors. Owed: **NIGHT-SHIFT-GFX-GRID/RIM/STAGE-1-PT-1**.
+2026-12-08 (**NIGHT-SHIFT-GFX-GRID/RIM/STAGE/METRO-1** local) — 175-tower orthogonal grid (`-2` draw calls), directional roof, marquee, rim coping/corbels, spawn framing, Side A/B subwoofer/coping/LED upgrades, AC bellmouths/6-blade rotors, `z = -105` viaduct, NE crane, and rooftop HVAC/water tanks. Owed: **NIGHT-SHIFT-GFX-*-1-PT-1**.
 
 2026-12-01 (**NIGHT-SHIFT-STAGE-CLEAR-1** local) - six deck obstacles removed. RTX captures in `shots/night-shift-clear-after`. Skyline, landing markers and outer rig local; PT owed. 
 

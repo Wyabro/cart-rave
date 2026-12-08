@@ -753,7 +753,7 @@ describe("Night Shift city architecture", () => {
     expect(sprawl.material.uniforms.uAbyss.value.getHex())
       .toBe(skyMesh.material.uniforms.uAbyss.value.getHex());
     atmo.dispose();
-    const streetCarCount = ambient.traffic.count - ambient.diagnostics.metroCarCount;
+    const streetCarCount = ambient.traffic.count - ambient.diagnostics.metroPartCount;
     for (let i = 0; i < ambient.traffic.count; i++) {
       ambient.traffic.getMatrixAt(i, m);
       p.setFromMatrixPosition(m);
@@ -959,7 +959,23 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
     expect(architecture.diagnostics.metroViaductParts).toBeGreaterThan(15);
     expect(architecture.diagnostics.towerCraneParts).toBe(6);
     expect(architecture.diagnostics.ambientCity.metroCarCount).toBe(12);
+    expect(architecture.diagnostics.ambientCity.metroPartCount).toBeGreaterThan(80);
     expect(architecture.diagnostics.ambientCity.craneStrobeCount).toBe(2);
+
+    // Every tower horizontal spandrel band clears all 14 tower window rows (y = -8 - r*5.8, halfH = 1.3).
+    const structure = root.getObjectByName("night-shift-tower-structure");
+    const bandStart = architecture.diagnostics.deckBraceCount;
+    const bandEnd = bandStart + architecture.diagnostics.facadeBandCount;
+    const bandMat = new THREE.Matrix4();
+    const bandPos = new THREE.Vector3();
+    for (let i = bandStart; i < bandEnd; i += 1) {
+      structure.getMatrixAt(i, bandMat);
+      bandPos.setFromMatrixPosition(bandMat);
+      for (let row = 0; row < 14; row += 1) {
+        const winY = -8 - row * 5.8;
+        expect(Math.abs(bandPos.y - winY)).toBeGreaterThan(1.5);
+      }
+    }
 
     // Low tier gates off extended skyline trim (viaduct + crane + extended rooftop clusters) and traffic.
     architecture.applyQualityTier({ skyExtras: true });
@@ -974,7 +990,7 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
     expect(architecture.ambientCity.traffic.visible).toBe(true);
     const traffic = architecture.ambientCity.traffic;
     const totalTraffic = architecture.diagnostics.ambientCity.trafficCount;
-    const firstMetroIndex = totalTraffic - 12;
+    const firstMetroIndex = totalTraffic - architecture.diagnostics.ambientCity.metroPartCount;
     const matA = new THREE.Matrix4();
     const matB = new THREE.Matrix4();
     const posA = new THREE.Vector3();
