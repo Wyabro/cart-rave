@@ -1026,6 +1026,13 @@ function buildServiceHousing({ width, height, depth }) {
     addPaintedBox(parts, width * 0.371, height * 0.037, depth * 0.032,
       ventX, slat * height * 0.075, front + depth * 0.028, slat % 2 ? 0x49606c : 0x627682);
   }
+  // Front plinth kickplate hazard dashes & upper soffit bracket ribs (strictly inside housing box).
+  for (let dash = -2; dash <= 2; dash++) {
+    addPaintedBox(parts, width * 0.11, height * 0.068, depth * 0.014,
+      dash * width * 0.18, -height * 0.44, front + depth * 0.012, dash % 2 === 0 ? 0xb88f4c : 0x1a2430);
+  }
+  addPaintedBox(parts, width * 0.39, height * 0.042, depth * 0.038,
+    ventX, height * 0.36, front + depth * 0.026, 0x7b8f9b);
   for (const side of [-1, 1]) {
     const x = side * width * 0.467;
     addPaintedBox(parts, width * 0.057, height * 0.79, depth * 0.13, x, 0, front + depth * 0.075, 0x72848d);
@@ -1036,6 +1043,13 @@ function buildServiceHousing({ width, height, depth }) {
       addPaintedBox(parts, width * 0.048, height * 0.065, depth * 0.55,
         side * width * 0.473, railY * height, depth * 0.045, 0x72848d);
     }
+    // Recessed side electrical junction meter box + vertical conduit runs (strictly within +-width/2).
+    addPaintedBox(parts, width * 0.034, height * 0.22, depth * 0.18,
+      side * width * 0.481, height * 0.04, depth * 0.06, 0x263544);
+    addPaintedBox(parts, width * 0.016, height * 0.14, depth * 0.12,
+      side * width * 0.491, height * 0.04, depth * 0.06, 0x7c909c);
+    addPaintedBox(parts, width * 0.022, height * 0.62, depth * 0.032,
+      side * width * 0.486, -height * 0.06, -depth * 0.10, 0x5c717f);
     addPaintedBox(parts, width * 0.064, height * 0.77, depth * 0.11, x, 0, depth * 0.43, 0x687c87);
   }
   return parts;
@@ -1115,7 +1129,10 @@ export function createNightShiftPerimeter(root, supports, baffles, material) {
 }
 
 /**
- * A dot-matrix marquee built into the tower fascia, below the driving surface.
+ * A dot-matrix neon marquee built into the tower fascia, below the driving surface.
+ * Bridges orthogonal AND diagonal stroke neighbors so curved/slanted letters ("S", "G", "N")
+ * read as continuous neon tubing instead of broken horizontal bars.
+ *
  * @param {THREE.BufferGeometry[]} hardware
  * @param {THREE.BufferGeometry[]} lights
  * @param {number} facadeZ
@@ -1124,14 +1141,22 @@ function addNightShiftMarquee(hardware, lights, facadeZ) {
   const title = "NIGHT SHIFT";
   const pitch = 0.48;
   const titleWidth = (title.length * 6 - 1) * pitch;
+  const diagLen = pitch * Math.SQRT2;
   for (const side of [-1, 1]) {
     const z = side * (facadeZ + FACADE_THICKNESS / 2 + 0.12);
     addPaintedBox(hardware, titleWidth + 1.6, 3.26, 0.28, 0, -2.75, z, 0x101726);
     // A projecting rain hood and folded returns leave the lettering inset in shadow.
     addPaintedBox(hardware, titleWidth + 2.0, 0.22, 0.92, 0, -1.06, z + side * 0.22, 0x657788);
     addPaintedBox(hardware, titleWidth + 1.9, 0.16, 0.64, 0, -4.45, z + side * 0.16, 0x4c5867);
+    // Top hanger brackets anchoring the marquee rain hood into the tower cornice below the slab.
+    for (const bx of [-titleWidth * 0.44, -titleWidth * 0.15, titleWidth * 0.15, titleWidth * 0.44]) {
+      addPaintedBox(hardware, 0.24, 0.56, 0.48, bx, -0.78, z + side * 0.12, 0x4c5e6f);
+    }
     for (const end of [-1, 1]) {
       addPaintedBox(hardware, 0.28, 3.28, 0.78, end * (titleWidth / 2 + 0.78), -2.75, z + side * 0.19, 0x546576);
+      for (const boltY of [-1.45, -2.75, -4.05]) {
+        addPaintedBox(lights, 0.12, 0.12, 0.12, end * (titleWidth / 2 + 0.78), boltY, z + side * 0.56, 0x67d8e8);
+      }
     }
     for (const rail of [-1, 1]) {
       addPaintedBox(lights, titleWidth + 1.4, 0.07, 0.07, 0, -2.75 + rail * 1.53, z + side * 0.16, 0x387d8c);
@@ -1154,6 +1179,78 @@ function addNightShiftMarquee(hardware, lights, facadeZ) {
           if (glyph[row + 1]?.[column] === "1") {
             addPaintedBox(lights, 0.18, pitch, 0.09, x, y - pitch / 2, tubeZ, tint);
           }
+          // Bridge diagonal stroke turns (e.g. "S" upper/lower bends, "G" corners, "N" slash)
+          // when neither shared orthogonal corner cell is already lit.
+          for (const dCol of [-1, 1]) {
+            const nextCol = column + dCol;
+            if (glyph[row + 1]?.[nextCol] !== "1") continue;
+            if (bits[nextCol] === "1" || glyph[row + 1]?.[column] === "1") continue;
+            const dx = side * dCol * pitch;
+            const dy = -pitch;
+            const diagBox = new THREE.BoxGeometry(diagLen, 0.17, 0.09);
+            diagBox.rotateZ(Math.atan2(dy, dx)).translate(x + dx * 0.5, y + dy * 0.5, tubeZ);
+            lights.push(colorGeometry(diagBox, tint));
+          }
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Adds architectural below-grade perimeter cornice coping, drainage scupper spouts, and
+ * cantilevered steel corbel ribs around all four sides of the 72m tower slab. Strictly stays
+ * at y <= -0.02 and outside max(|x|, |z|) >= halfExtent so the playable roof drop is 100% open.
+ *
+ * @param {THREE.BufferGeometry[]} hardware
+ * @param {THREE.BufferGeometry[]} lights
+ * @param {number} halfExtent
+ */
+function addNightShiftTowerRim(hardware, lights, halfExtent) {
+  const span = halfExtent * 2;
+  const copingOut = halfExtent + 0.24;
+  const scupperOut = halfExtent + 0.44;
+  const corbelOut = halfExtent + 0.46;
+  const marqueeClearHalf = 16.5;
+
+  for (const axis of ["x", "z"]) {
+    const yaw = axis === "x" ? Math.PI / 2 : 0;
+    for (const side of [-1, 1]) {
+      const place = (w, h, d, along, y, out, color, target = hardware) => {
+        addPaintedBox(
+          target,
+          w,
+          h,
+          d,
+          axis === "x" ? side * out : along,
+          y,
+          axis === "z" ? side * out : along,
+          color,
+          yaw,
+        );
+      };
+
+      // Stepped architectural cornice coping & recessed shadow drip channel below the slab edge.
+      place(span + 0.85, 0.28, 0.46, 0, -0.18, copingOut, 0x3b4b5d);
+      place(span + 0.96, 0.14, 0.56, 0, -0.44, copingOut + 0.05, 0x5c6e7f);
+      place(span + 0.72, 0.22, 0.28, 0, -0.68, halfExtent + 0.14, 0x1a2433);
+
+      // Rainwater scupper drain spouts aligned to the perimeter drainage gutter on all four faces.
+      for (const along of [-24, -12, 12, 24]) {
+        place(1.05, 0.24, 0.34, along, -0.30, scupperOut, 0x263241);
+        place(0.82, 0.14, 0.44, along, -0.32, scupperOut + 0.08, 0x0d131d);
+        place(1.12, 0.07, 0.42, along, -0.17, scupperOut + 0.04, 0x6c7f8f);
+      }
+
+      // Cantilevered structural steel corbel ribs + fascia bolt plates every 6m (skipping N/S marquee span).
+      for (let along = -30; along <= 30; along += 6) {
+        if (axis === "z" && Math.abs(along) < marqueeClearHalf) continue;
+        place(0.36, 0.34, 0.52, along, -0.62, corbelOut, 0x4f6173);
+        place(0.28, 1.35, 0.42, along, -1.35, corbelOut - 0.06, 0x314052);
+        place(0.42, 0.20, 0.48, along, -2.08, corbelOut - 0.10, 0x5d7082);
+        // Subtle downward soffit wash pip on alternating structural corbels.
+        if (Math.abs(along) % 12 === 6) {
+          place(0.24, 0.06, 0.12, along, -0.82, corbelOut + 0.16, 0x5ec9df, lights);
         }
       }
     }
@@ -1315,6 +1412,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   // Paint the lip in broken runs and leave the spawn openings visible at the corners.
   const mainRoof = layout.mainRoofs[0];
   addNightShiftMarquee(hardware, lights, mainRoof.depth / 2);
+  addNightShiftTowerRim(hardware, lights, mainRoof.width / 2);
   for (const axis of ["x", "z"]) {
     const edge = (axis === "x" ? mainRoof.width : mainRoof.depth) / 2 - 0.85;
     for (const side of [-1, 1]) {
@@ -1400,17 +1498,47 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   }
 
   for (const deck of spawnPlatforms) {
-    const inwardX = -Math.sin(deck.yaw);
-    const inwardZ = -Math.cos(deck.yaw);
-    const frontX = deck.x + inwardX * (deck.depth / 2 - 0.16);
-    const frontZ = deck.z + inwardZ * (deck.depth / 2 - 0.16);
+    const cos = Math.cos(deck.yaw);
+    const sin = Math.sin(deck.yaw);
+    const placeOnDeck = (w, h, d, lx, y, lz, color, target = hardware) => {
+      addPaintedBox(
+        target,
+        w,
+        h,
+        d,
+        deck.x + lx * cos + lz * sin,
+        y,
+        deck.z - lx * sin + lz * cos,
+        color,
+        deck.yaw,
+      );
+    };
     const lipY = deck.y + deck.height / 2;
-    addPaintedBox(hardware, deck.width - 0.28, 0.019, 0.36, frontX, lipY + 0.012, frontZ, steel, deck.yaw);
+    const soffitY = deck.y - deck.height / 2;
+    const halfW = deck.width / 2;
+    const halfD = deck.depth / 2;
+
+    // Front launch lip + flush side/rear steel deck-edge coping frames (zero snag above lipY + 0.025).
+    placeOnDeck(deck.width - 0.24, 0.019, 0.36, 0, lipY + 0.012, -(halfD - 0.18), steel);
+    placeOnDeck(deck.width - 0.24, 0.016, 0.22, 0, lipY + 0.010, halfD - 0.12, 0x4c5d6e);
     for (const side of [-1, 1]) {
-      const across = side * deck.width * 0.31;
-      addPaintedBox(lights, 0.72, 0.022, 0.085,
-        frontX + across * Math.cos(deck.yaw), lipY + 0.024, frontZ - across * Math.sin(deck.yaw),
-        0x8fbed0, deck.yaw);
+      placeOnDeck(0.22, 0.016, deck.depth - 0.36, side * (halfW - 0.12), lipY + 0.010, 0, 0x4c5d6e);
+      placeOnDeck(0.72, 0.022, 0.085, side * deck.width * 0.31, lipY + 0.024, -(halfD - 0.16), 0x8fbed0, lights);
+    }
+
+    // Underside cantilever steel support brackets & recessed launch-edge soffit glow strip
+    // strictly tucked under the 0.5m slab overhang (never intruding onto the driveable deck).
+    placeOnDeck(deck.width - 0.45, 0.055, 0.09, 0, soffitY - 0.03, -(halfD - 0.22), NIGHT_SHIFT_NEON_COLORS.cyan, lights);
+    for (const bx of [-halfW + 0.65, 0, halfW - 0.65]) {
+      for (const sideZ of [-1, 1]) {
+        placeOnDeck(0.24, 0.24, 0.44, bx, soffitY - 0.12, sideZ * (halfD - 0.28), 0x495b6c);
+        placeOnDeck(0.18, 0.38, 0.22, bx, soffitY - 0.36, sideZ * (halfD - 0.40), 0x334252);
+      }
+    }
+    for (const bz of [-halfD + 0.65, halfD - 0.65]) {
+      for (const sideX of [-1, 1]) {
+        placeOnDeck(0.44, 0.24, 0.24, sideX * (halfW - 0.28), soffitY - 0.12, bz, 0x495b6c);
+      }
     }
   }
 

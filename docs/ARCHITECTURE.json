@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-08T07:43:47.586Z",
-    "commit": "a6822dab"
+    "at": "2026-12-08T15:18:11.653Z",
+    "commit": "661de433"
   },
-  "source_digest": "73bb240d",
+  "source_digest": "d225cad3",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -990,6 +990,12 @@
         "state": "done"
       },
       {
+        "id": "NIGHT-SHIFT-GFX-RIM-1",
+        "what": "Night Shift marquee fix, below-grade rim coping/corbels & spawn framing",
+        "status": "✅ local (pushed); NIGHT-SHIFT-GFX-RIM-1-PT-1 owed",
+        "state": "done"
+      },
+      {
         "id": "BRAND-1",
         "what": "Domain cutover",
         "status": "🧊 frozen ([brand.md](./brand.md))",
@@ -997,7 +1003,7 @@
       }
     ],
     "next_actions": [
-      "NIGHT-SHIFT-GFX-GRID-1: playtest NIGHT-SHIFT-GFX-GRID-1-PT-1 (and NIGHT-SHIFT-GFX-COHESION-1-PT-1).",
+      "NIGHT-SHIFT-GFX-RIM-1: playtest NIGHT-SHIFT-GFX-RIM-1-PT-1 (and NIGHT-SHIFT-GFX-GRID-1-PT-1).",
       "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: DEATH-ARENA-GFX-PT-1, SHATTER-GFX-PT-1, RAVE-GFX-*-PT-1, STORE-GFX-*-PT-1, SUNDIAL-GFX-*-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
@@ -1156,11 +1162,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 14,
+          "High": 15,
           "Medium": 33,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-GFX-RIM-1-PT-1 - Night Shift connected marquee tubing, below-grade rim coping/corbels, and corner spawn deck framing",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-RIM-1-PT-1 - Night Shift marquee reads cleanly as NIGHT SHIFT, the outer roof drop has thick below-grade rim architecture, and corner spawn structures look engineered.** Local build (pushed, not yet deployed).<br>1. View the North/South tower fascia on High from outside the edge or flyover: verify the glowing marquee reads cleanly as NIGHT SHIFT with continuous diagonal strokes on N, G, and S (no broken horizontal bars), anchored by top hanger brackets and end-cap accent bolts.<br>2. Pan along all four outer roof edges: verify stepped cornice coping, rainwater scupper spouts, and cantilevered steel corbel ribs strictly below the drop edge with zero obstruction to carts falling off.<br>3. Drive up to and circle all four corner spawn structures: verify the flush three-side deck trim, cyan underside soffit strip, cantilevered underside brackets, kickplate hazard dashes, and side electrical junction/conduit detail with unchanged bounce/clearance.<br>4. Repeat on `?preset=low` and verify crisp silhouettes, deep blacks, and smooth FPS.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "NIGHT-SHIFT-GFX-GRID-1-PT-1 - Night Shift orthogonal city-block grid, directional rolled-membrane roof, and clean building crowns",

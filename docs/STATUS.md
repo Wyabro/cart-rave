@@ -118,11 +118,12 @@ Live rows only. Shipped and closed cards live in
 | DEATH-ARENA-GFX-1 | Sundial water-death + arena finishes | ✅ shipped `c5419f61` Worker `eb3bf56c` (`index-CdWvSYgr.js`, 29 refs, 0×404); **DEATH-ARENA-GFX-PT-1** owed |
 | NIGHT-SHIFT-GFX-COHESION-1 | Night Shift seamless city, aligned streets & club detail | ✅ local (pushed); **NIGHT-SHIFT-GFX-COHESION-1-PT-1** owed |
 | NIGHT-SHIFT-GFX-GRID-1 | Night Shift orthogonal city grid, directional roof & clean crowns | ✅ local (pushed); **NIGHT-SHIFT-GFX-GRID-1-PT-1** owed |
+| NIGHT-SHIFT-GFX-RIM-1 | Night Shift marquee fix, below-grade rim coping/corbels & spawn framing | ✅ local (pushed); **NIGHT-SHIFT-GFX-RIM-1-PT-1** owed |
 | BRAND-1 | Domain cutover | 🧊 frozen ([brand.md](./brand.md)) |
 
 ### Next actions
 
-1. **NIGHT-SHIFT-GFX-GRID-1**: playtest **NIGHT-SHIFT-GFX-GRID-1-PT-1** (and **NIGHT-SHIFT-GFX-COHESION-1-PT-1**).
+1. **NIGHT-SHIFT-GFX-RIM-1**: playtest **NIGHT-SHIFT-GFX-RIM-1-PT-1** (and **NIGHT-SHIFT-GFX-GRID-1-PT-1**).
 2. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Owed: **DEATH-ARENA-GFX-PT-1**, **SHATTER-GFX-PT-1**, **RAVE-GFX-*-PT-1**, **STORE-GFX-*-PT-1**, **SUNDIAL-GFX-*-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
@@ -179,6 +180,8 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 - Local worker port is **8899** (`LOCAL_WORKER_PORT` in `src/config.js`). If it goes EACCES, re-check Windows HNS exclusions and move the port there.
 
 ## Last updated
+
+2026-12-08 (**NIGHT-SHIFT-GFX-RIM-1** local) — bridged marquee diagonal tubes (N/G/S), added below-grade tower cornice/scuppers/corbels, and added corner spawn underside brackets/soffit glow & enclosed housing hardware at 0 extra draw calls. Owed: **NIGHT-SHIFT-GFX-RIM-1-PT-1**.
 
 2026-12-08 (**NIGHT-SHIFT-GFX-GRID-1** local) — replaced 49 polar towers with 175 orthogonal grid-aligned city blocks, directional rolled-membrane roof deck, clean 4-sided crowns, `-2` draw calls (`17→15`), and restored Low Rule 3 blacks. Owed: **NIGHT-SHIFT-GFX-GRID-1-PT-1**.
 

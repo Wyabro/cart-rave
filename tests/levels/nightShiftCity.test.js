@@ -794,6 +794,78 @@ describe("Night Shift city architecture", () => {
   });
 });
 
+describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
+  it("bridges diagonal marquee neon strokes and keeps rim coping/corbels strictly outside or below the playable roof", () => {
+    const root = new THREE.Group();
+    const spawnPlatforms = [
+      { x: 29.7, y: 4.0, z: 29.7, yaw: Math.PI / 4, width: 7, height: 0.6, depth: 5 },
+      { x: -29.7, y: 4.0, z: 29.7, yaw: -Math.PI / 4, width: 7, height: 0.6, depth: 5 },
+      { x: -29.7, y: 4.0, z: -29.7, yaw: -3 * Math.PI / 4, width: 7, height: 0.6, depth: 5 },
+      { x: 29.7, y: 4.0, z: -29.7, yaw: 3 * Math.PI / 4, width: 7, height: 0.6, depth: 5 },
+    ];
+    const finish = createNightShiftArenaFinish(
+      root,
+      NIGHT_SHIFT_BLOCKOUT_LAYOUT,
+      3.4,
+      2.8,
+      spawnPlatforms,
+      { reducedMotion: false },
+    );
+    const hardware = root.getObjectByName("night-shift-stage-hardware");
+    const signals = root.getObjectByName("night-shift-stage-signals");
+    expect(hardware).toBeTruthy();
+    expect(signals).toBeTruthy();
+
+    // Valid finite positions and unit normals on both merged meshes.
+    for (const mesh of [hardware, signals]) {
+      const pos = mesh.geometry.getAttribute("position");
+      const norm = mesh.geometry.getAttribute("normal");
+      expect(pos.array.every(Number.isFinite)).toBe(true);
+      expect(norm.array.every(Number.isFinite)).toBe(true);
+      for (let i = 0; i < norm.count; i += 1) {
+        expect(Math.hypot(norm.getX(i), norm.getY(i), norm.getZ(i))).toBeCloseTo(1, 3);
+      }
+    }
+
+    // Marquee diagonal connectors have 45-degree rotated XY normals on the +-Z facades (y < 0).
+    const sigPos = signals.geometry.getAttribute("position");
+    const sigNorm = signals.geometry.getAttribute("normal");
+    let diagonalMarqueeVerts = 0;
+    let soffitGlowVerts = 0;
+    for (let i = 0; i < sigPos.count; i += 1) {
+      const x = sigPos.getX(i);
+      const y = sigPos.getY(i);
+      const z = sigPos.getZ(i);
+      if (Math.abs(z) > 36.2 && y < -0.5 && y > -4.6) {
+        const nx = Math.abs(sigNorm.getX(i));
+        const ny = Math.abs(sigNorm.getY(i));
+        if (nx > 0.5 && ny > 0.5) diagonalMarqueeVerts += 1;
+      }
+      if (Math.abs(x) > 25 && Math.abs(z) > 25 && y > 3.5 && y < 3.75) {
+        soffitGlowVerts += 1;
+      }
+    }
+    expect(diagonalMarqueeVerts).toBeGreaterThan(100);
+    expect(soffitGlowVerts).toBeGreaterThan(20);
+
+    // Every rim cornice, scupper, and corbel vertex outside +-36 stays strictly below y = 0.
+    const hwPos = hardware.geometry.getAttribute("position");
+    let rimCorbelVerts = 0;
+    for (let i = 0; i < hwPos.count; i += 1) {
+      const x = hwPos.getX(i);
+      const y = hwPos.getY(i);
+      const z = hwPos.getZ(i);
+      if (Math.max(Math.abs(x), Math.abs(z)) > 36.05) {
+        expect(y).toBeLessThanOrEqual(0.01);
+        if (y < -0.8 && y > -2.3) rimCorbelVerts += 1;
+      }
+    }
+    expect(rimCorbelVerts).toBeGreaterThan(100);
+
+    finish.dispose();
+  });
+});
+
 describe("Night Shift city sprawl shader", () => {
   it("never swizzles .z off the vec2 ground-plane coordinate (GLSL compile guard)", () => {
     const source = readFileSync("src/levels/nightShiftVisuals.js", "utf8");
