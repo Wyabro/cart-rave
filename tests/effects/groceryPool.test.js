@@ -79,14 +79,16 @@ function createMockWorld() {
       const rot = { x: 0, y: 0, z: 0, w: 1 };
       const body = {
         translationCalls: 0,
+        lastLinvel: null,
+        lastAngvel: null,
         setEnabled(v) { enabled = v; },
         isEnabled() { return enabled; },
         isSleeping() { return sleeping; },
         setSleeping(v) { sleeping = v; },
         wakeUp() { sleeping = false; },
         setTranslation(p) { pos = { ...p }; },
-        setLinvel() {},
-        setAngvel() {},
+        setLinvel(v) { body.lastLinvel = { ...v }; },
+        setAngvel(v) { body.lastAngvel = { ...v }; },
         translation() {
           body.translationCalls += 1;
           return pos;
@@ -171,15 +173,15 @@ describe("groceryPool QA & upgrades", () => {
     for (const im of spillMeshes) expect(im.visible).toBe(false);
   });
 
-  it("evicts oldest active slot instead of dropping when all 66 slots are active", () => {
-    for (let i = 0; i < 8; i += 1) {
+  it("evicts oldest active slot instead of dropping when all 84 slots are active", () => {
+    for (let i = 0; i < 9; i += 1) {
       GroceryPool.triggerSpill(String(i % 4), { x: i, y: 1, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: 0, z: 0 }, 10);
     }
     const enabledCount = world.bodies.filter((b) => b.isEnabled()).length;
-    expect(enabledCount).toBe(66);
+    expect(enabledCount).toBe(84);
   });
 
-  it("skips sleeping Rapier bodies after initial sync and handles NaN in setCargoFillCount", () => {
+  it("skips sleeping Rapier bodies after initial sync + pop-in and handles NaN in setCargoFillCount", () => {
     const bay = GroceryPool.createCargoBay(0.4, 0.5, 0.35);
     GroceryPool.setCargoFillCount(bay, Number.NaN);
     expect(bay.userData.cargoFillCount).toBe(0);
@@ -188,12 +190,50 @@ describe("groceryPool QA & upgrades", () => {
     const activeBody = world.bodies.find((b) => b.isEnabled());
     expect(activeBody).toBeTruthy();
 
-    const now = performance.now() + 50;
+    // * Past the 120 ms spawn pop-in window so sleeping bodies skip WASM reads.
+    const now = performance.now() + 200;
     GroceryPool.update(0.016, now);
     expect(activeBody.translationCalls).toBe(1);
 
     activeBody.setSleeping(true);
     GroceryPool.update(0.016, now + 16);
     expect(activeBody.translationCalls).toBe(1);
+  });
+
+  it("applies per-instance depth shading on cargo bay meshes and pops scale on fill step-up", () => {
+    const bay = GroceryPool.createCargoBay(0.45, 0.55, 0.4);
+    const ims = [];
+    bay.traverse((c) => {
+      if (c instanceof THREE.InstancedMesh) ims.push(c);
+    });
+    expect(ims.length).toBeGreaterThan(0);
+    for (const im of ims) {
+      expect(im.instanceColor).toBeTruthy();
+    }
+
+    // * Baseline reveal (0 → 10) does not pop; phase step-up (10 → 20) arms pop-in.
+    GroceryPool.setCargoFillCount(bay, 10);
+    expect(bay.userData.popStartMs ?? 0).toBe(0);
+
+    GroceryPool.setCargoFillCount(bay, 20);
+    expect(bay.userData.popStartMs).toBeGreaterThan(0);
+
+    // * Clearing to 0 resets pop and scale cleanly.
+    GroceryPool.setCargoFillCount(bay, 0);
+    expect(bay.userData.popStartMs).toBe(0);
+    expect(bay.scale.x).toBe(1);
+    expect(bay.scale.y).toBe(1);
+    expect(bay.scale.z).toBe(1);
+  });
+
+  it("launches spilled groceries with high comedic loft and lively tumble spin", () => {
+    GroceryPool.triggerSpill("1", { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, { x: 4, y: 0, z: -2 }, 6);
+    const activeBodies = world.bodies.filter((b) => b.isEnabled());
+    expect(activeBodies.length).toBe(6);
+    for (const b of activeBodies) {
+      expect(b.lastLinvel.y).toBeGreaterThanOrEqual(4.0);
+      const angSpeed = Math.hypot(b.lastAngvel.x, b.lastAngvel.y, b.lastAngvel.z);
+      expect(angSpeed).toBeGreaterThan(1.0);
+    }
   });
 });

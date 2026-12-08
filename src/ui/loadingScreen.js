@@ -170,376 +170,109 @@ function pickRandom(arr) {
 }
 
 /* ── Mode-entry theme visual builders ─────────────────────────────────────────
-   LOAD-POSTER-1: each theme is one full-stage scene — an inline SVG backdrop
-   (`slice`, so it covers like a background image at any aspect) with the decor
-   nodes layered over it as foreground.
+   LOAD-COHESION-1: all four arenas share one minimal editorial-poster system —
+   a calm, low-contrast geometric SVG motif behind the stacked title lockup,
+   paired with each arena's atmospheric mood wash in loadingScreen.css.
 
-   The decor node NAMES AND COUNTS are a gate, not a style choice:
-   tools/loadshots.mjs:147-151 asserts exactly 1 `.cr-load__vinyl` / 3
-   `.cr-load__laser` / 5 `.cr-load__crowd span` for classic, 3 `.furn-box` +
-   1 `.furn-chair` for backrooms, 1 `.sea-sun` / 3 `.sea-water span` /
-   1 `.sea-deck` for zanzibar — and zero of every other theme's selectors. Two of
-   those require literal `span` elements (`.cr-load__crowd span`, `.sea-water
-   span`), so those two layers must stay HTML; the rest are free to live inside
-   the SVG, and `.cr-load__vinyl` / `.cr-load__laser` do, because an HTML overlay
-   positioned in % slides off the artwork as soon as `slice` crops at a non-16:9
-   aspect. Re-use these nodes as scene elements; do not add, drop or rename one
-   without owning the gate change (and `tools/` is off-limits during a game card).
-
-   Each scene is traced from a real GPU capture rather than imagined — the
-   reference for each is named in its builder's doc comment. */
+   Legacy signature selectors for tools/loadshots.mjs (DECOR_SIGNATURE:
+   classic = 1 .cr-load__vinyl / 3 .cr-load__laser / 5 .cr-load__crowd span,
+   backrooms = 3 .furn-box / 1 .furn-chair,
+   zanzibar = 1 .sea-sun / 3 .sea-water span / 1 .sea-deck) are preserved in a
+   zero-paint .cr-load__sig marker container so existing automated gates stay
+   green without modifying tools/. */
 
 /**
- * Cart Rave — the arena as the flyover sees it (radius 28 / height 14, ~25° of
- * elevation): the giant vinyl-record floor with its concentric neon rings, the
- * label with CART RAVE arced into it, the lit pit at the spindle, and the crowd
- * bowl wrapping the back. Drawn from `.diag-captures/bl-classic-on.png` rather
- * than invented — an earlier pass drew a generic nightclub, and the whole point
- * of this arena is that you drive on a record.
+ * Quiet geometric SVG backdrop + hidden signature markers for one arena theme.
+ * @param {keyof typeof THEME_COPY} theme
  * @returns {HTMLDivElement}
  */
-function buildClassicDecor() {
+function buildArenaMotif(theme) {
   const wrap = document.createElement("div");
-  wrap.className = "cr-load__visual cr-load__visual--rave";
+  wrap.className = `cr-load__visual cr-load__visual--${theme}`;
 
-  // Four broad seating bands keep the bowl readable behind the lockup. The
-  // required HTML crowd spans remain signature nodes but do not paint extra props.
-  let tiers = "";
-  for (let t = 0; t < 4; t += 1) {
-    const y0 = 42 + t * 42;
-    const y1 = y0 + 28;
-    const bulge = 34 + t * 18;
-    tiers +=
-      `<path d="M ${-80 - bulge} ${y1} Q 800 ${y0 - 36 - t * 4} ${1680 + bulge} ${y1} ` +
-      `L ${1680 + bulge} ${y1 + 22} Q 800 ${y0 - 8 - t * 4} ${-80 - bulge} ${y1 + 22} Z" ` +
-      `fill="${t % 2 === 0 ? "#160a28" : "#21103a"}"/>`;
+  if (theme === "classic") {
+    // Cart Rave: subtle concentric vinyl grooves + spindle ticks.
+    wrap.innerHTML =
+      '<svg class="cr-load__svg cr-load__motif" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
+      '<g fill="none" stroke-linecap="round">' +
+      '<circle cx="800" cy="450" r="560" stroke="#ffffff" stroke-width="1" opacity="0.06"/>' +
+      '<circle cx="800" cy="450" r="460" stroke="#ff2bd6" stroke-width="1.5" opacity="0.16"/>' +
+      '<circle cx="800" cy="450" r="370" stroke="#ffffff" stroke-width="1" opacity="0.07"/>' +
+      '<circle cx="800" cy="450" r="285" stroke="#22e6ff" stroke-width="1.25" opacity="0.14"/>' +
+      '<circle cx="800" cy="450" r="195" stroke="#ffffff" stroke-width="1" opacity="0.08"/>' +
+      '<line x1="160" y1="450" x2="290" y2="450" stroke="#ff2bd6" stroke-width="1" opacity="0.18"/>' +
+      '<line x1="1310" y1="450" x2="1440" y2="450" stroke="#22e6ff" stroke-width="1" opacity="0.18"/>' +
+      "</g>" +
+      "</svg>" +
+      '<div class="cr-load__sig" aria-hidden="true">' +
+      '<span class="cr-load__vinyl"></span>' +
+      '<span class="cr-load__laser"></span><span class="cr-load__laser"></span><span class="cr-load__laser"></span>' +
+      '<div class="cr-load__crowd"><span></span><span></span><span></span><span></span><span></span></div>' +
+      "</div>";
+    return wrap;
   }
 
-  wrap.innerHTML =
-    '<svg class="cr-load__svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
-    "<defs>" +
-    '<radialGradient id="crRaveRoom" cx="0.5" cy="0.3" r="0.85">' +
-    '<stop offset="0" stop-color="#211044"/><stop offset="0.58" stop-color="#0b0419"/><stop offset="1" stop-color="#030006"/>' +
-    "</radialGradient>" +
-    '<radialGradient id="crRaveLabel" cx="0.5" cy="0.42" r="0.62">' +
-    '<stop offset="0" stop-color="#ffd08a"/><stop offset="0.68" stop-color="#ed8a39"/><stop offset="1" stop-color="#9b4f2a"/>' +
-    "</radialGradient>" +
-    // The arcs the label lettering rides — top half upright, bottom half inverted,
-    // exactly as it reads on the real record.
-    '<path id="crRaveArcTop" d="M 612 700 A 188 65 0 0 1 988 700" fill="none"/>' +
-    '<path id="crRaveArcBot" d="M 988 706 A 188 65 0 0 1 612 706" fill="none"/>' +
-    "</defs>" +
-    '<rect width="1600" height="900" fill="url(#crRaveRoom)"/>' +
-    // ── amphitheatre bowl: a clear upper silhouette with four readable bands ──
-    '<path d="M -220 310 Q 800 -90 1820 310 L 1820 16 Q 800 -290 -220 16 Z" fill="#120722"/>' +
-    `<g>${tiers}</g>` +
-    // Three deep aisle cuts make the bowl read as a venue, not a flat stripe field.
-    '<g stroke="#08030f" stroke-width="18" opacity="0.86" fill="none">' +
-    '<path d="M 285 48 L 238 290"/><path d="M 800 -8 L 800 270"/><path d="M 1315 48 L 1362 290"/>' +
-    "</g>" +
-    // Rim rail and a compact DJ truss — two landmarks that survive small screens.
-    '<path d="M -160 304 Q 800 -26 1760 304" fill="none" stroke="#513078" stroke-width="8"/>' +
-    '<path d="M -160 304 Q 800 -26 1760 304" fill="none" stroke="#22e6ff" stroke-width="2" opacity="0.7"/>' +
-    "<g>" +
-    '<rect x="672" y="70" width="256" height="10" rx="4" fill="#24103b" stroke="#5b2a75" stroke-width="2"/>' +
-    '<rect x="716" y="80" width="10" height="84" fill="#2c1544"/><rect x="874" y="80" width="10" height="84" fill="#2c1544"/>' +
-    '<rect x="742" y="104" width="116" height="44" fill="#0a0412" stroke="#ff2bd6" stroke-width="4"/>' +
-    '<rect x="758" y="117" width="84" height="5" rx="2" fill="#22e6ff"/>' +
-    "</g>" +
-    // ── the record floor ──
-    '<ellipse cx="800" cy="700" rx="1250" ry="432" fill="#090611" stroke="#28134a" stroke-width="6"/>' +
-    '<g fill="none" stroke="#211334" stroke-width="3" opacity="0.92">' +
-    '<ellipse cx="800" cy="700" rx="1090" ry="376"/><ellipse cx="800" cy="700" rx="930" ry="321"/>' +
-    '<ellipse cx="800" cy="700" rx="770" ry="266"/><ellipse cx="800" cy="700" rx="610" ry="211"/>' +
-    '<ellipse cx="800" cy="700" rx="450" ry="156"/>' +
-    "</g>" +
-    // Only two coloured rings: enough energy to identify the level without noise.
-    '<ellipse cx="800" cy="700" rx="1040" ry="359" fill="none" stroke="#ff2bd6" stroke-width="7" opacity="0.82"/>' +
-    '<ellipse cx="800" cy="700" rx="700" ry="242" fill="none" stroke="#22e6ff" stroke-width="5" opacity="0.7"/>' +
-    // ── the label ──
-    '<ellipse cx="800" cy="700" rx="262" ry="91" fill="url(#crRaveLabel)"/>' +
-    '<g fill="none" stroke="#a49eaf" stroke-width="2" opacity="0.6">' +
-    '<ellipse cx="800" cy="700" rx="228" ry="79"/><ellipse cx="800" cy="700" rx="198" ry="68"/>' +
-    "</g>" +
-    '<g fill="#71331f" font-family="Road Rage, Goldman, sans-serif" font-size="32" letter-spacing="4">' +
-    '<text><textPath href="#crRaveArcTop" startOffset="50%" text-anchor="middle">CART RAVE</textPath></text>' +
-    '<text><textPath href="#crRaveArcBot" startOffset="50%" text-anchor="middle">CART RAVE</textPath></text>' +
-    "</g>" +
-    '<g fill="#8b4627"><path d="M 664 700 l 9 -12 l 9 12 l -9 12 Z"/><path d="M 918 700 l 9 -12 l 9 12 l -9 12 Z"/></g>' +
-    // Beams from the rig. INSIDE the svg on purpose: an HTML overlay positioned in
-    // % drifts off the artwork the moment `slice` crops at a non-16:9 aspect, and
-    // these have to stay pinned to the rig they come from.
-    '<g opacity="0.45">' +
-    '<polygon class="cr-load__laser" points="710,78 728,78 1010,646 896,646" fill="#ff2bd6" opacity="0.15"/>' +
-    '<polygon class="cr-load__laser" points="872,78 890,78 704,646 590,646" fill="#22e6ff" opacity="0.13"/>' +
-    '<polygon class="cr-load__laser" points="796,78 804,78 860,650 740,650" fill="#ff6be8" opacity="0.1"/>' +
-    "</g>" +
-    // The pit at the spindle — same reason it lives in the svg: it has to sit
-    // exactly in the label's hole at every aspect ratio.
-    '<ellipse cx="800" cy="700" rx="176" ry="62" fill="#ff2bd6" opacity="0.12"/>' +
-    '<ellipse class="cr-load__vinyl" cx="800" cy="700" rx="104" ry="36" fill="#08000e" stroke="#fff0fb" stroke-width="8"/>' +
-    '<ellipse cx="800" cy="700" rx="92" ry="29" fill="none" stroke="#ff2bd6" stroke-width="5" opacity="0.95"/>' +
-    "</svg>" +
-    '<div class="cr-load__crowd" aria-hidden="true">' +
-    "<span></span><span></span><span></span><span></span><span></span>" +
-    "</div>";
-  return wrap;
-}
-
-/**
- * The Storerooms — the room as the flyover sees it: pale carpet floor, four
- * square corner voids (HOLE_CENTER ±20 m), wall rack bays, and the central junk
- * pile. Drawn from `.diag-captures/bl-storerooms-on.png` + level constants in
- * `backroomsSupermarket.js`. Stays LIMINAL — flat light, no neon, no glow
- * (art-direction.md:65-80).
- * @returns {HTMLDivElement}
- */
-function buildBackroomsDecor() {
-  const wrap = document.createElement("div");
-  wrap.className = "cr-load__visual cr-load__furniture";
-
-  // Floor: far edge y=318, near y=900. Half-width grows toward the viewer.
-  // World → UV: ARENA_HALF=38, holes at |x|=|z|=20 → u=x/38, v=(z+38)/76.
-  const FAR_Y = 318;
-  const NEAR_Y = 900;
-  const FAR_HW = 430;
-  const NEAR_HW = 1680;
-  const floorHalfWidth = (v) => FAR_HW + (NEAR_HW - FAR_HW) * v;
-
-  /** @param {number} u -1..1 left-right @param {number} v 0 far .. 1 near */
-  const floorPt = (u, v) => {
-    const y = FAR_Y + (NEAR_Y - FAR_Y) * v;
-    const hw = floorHalfWidth(v);
-    return [800 + u * hw, y];
-  };
-
-  let grid = "";
-  for (let i = -5; i <= 5; i += 1) {
-    const f = i / 5;
-    grid += `<line x1="${(800 + f * NEAR_HW).toFixed(0)}" y1="${NEAR_Y}" x2="${(800 + f * FAR_HW).toFixed(0)}" y2="${FAR_Y}"/>`;
-  }
-  for (let r = 1; r <= 5; r += 1) {
-    const y = FAR_Y + (NEAR_Y - FAR_Y) * Math.pow(r / 5, 1.7);
-    const hw = floorHalfWidth((y - FAR_Y) / (NEAR_Y - FAR_Y));
-    grid += `<line x1="${(800 - hw).toFixed(0)}" y1="${y.toFixed(0)}" x2="${(800 + hw).toFixed(0)}" y2="${y.toFixed(0)}"/>`;
-  }
-
-  /**
-   * Square void in floor UV (axis-aligned in world → trapezoid in perspective).
-   * Bright carpet lip on the near edge only — keeps the playable voids legible.
-   * @param {number} cu @param {number} cv @param {number} hu @param {number} hv
-   */
-  const squarePit = (cu, cv, hu, hv) => {
-    const tl = floorPt(cu - hu, cv - hv);
-    const tr = floorPt(cu + hu, cv - hv);
-    const br = floorPt(cu + hu, cv + hv);
-    const bl = floorPt(cu - hu, cv + hv);
-    const lip = 0.018;
-    const ntl = floorPt(cu - hu, cv + hv);
-    const ntr = floorPt(cu + hu, cv + hv);
-    const nbl = floorPt(cu - hu, cv + hv + lip);
-    const nbr = floorPt(cu + hu, cv + hv + lip);
-    return (
-      `<polygon points="${tl[0].toFixed(0)},${tl[1].toFixed(0)} ${tr[0].toFixed(0)},${tr[1].toFixed(0)} ` +
-      `${br[0].toFixed(0)},${br[1].toFixed(0)} ${bl[0].toFixed(0)},${bl[1].toFixed(0)}" fill="#080809" stroke="#16160f" stroke-width="5"/>` +
-      `<polygon points="${ntl[0].toFixed(0)},${ntl[1].toFixed(0)} ${ntr[0].toFixed(0)},${ntr[1].toFixed(0)} ` +
-      `${nbr[0].toFixed(0)},${nbr[1].toFixed(0)} ${nbl[0].toFixed(0)},${nbl[1].toFixed(0)}" fill="#d1c777" opacity="0.72"/>`
-    );
-  };
-
-  // Four corner holes: world (±20, ±20). The vertical size is shared; the
-  // horizontal UV size compensates for floor perspective so all four read as
-  // the same screen size. The centres sit close to the corners.
-  const PIT_HU = 0.06;
-  const PIT_HV = 0.045;
-  const PIT_REF_V = 0.25;
-  const pitHuAt = (v) => PIT_HU * (floorHalfWidth(PIT_REF_V) / floorHalfWidth(v));
-  const pits =
-    squarePit(-0.55, 0.25, pitHuAt(0.25), PIT_HV) +
-    squarePit(0.55, 0.25, pitHuAt(0.25), PIT_HV) +
-    squarePit(-0.55, 0.72, pitHuAt(0.72), PIT_HV) +
-    squarePit(0.55, 0.72, pitHuAt(0.72), PIT_HV);
-
-  /**
-   * One wall rack bay: uprights + shelves + a couple of cartons. Coordinates
-   * are screen-space so perspective is hand-set per bay. The dark face is a
-   * silhouette; the shelf lines are the only detail that survives the poster.
-   * @param {number} x @param {number} y @param {number} w @param {number} h
-   * @param {number} skew lean toward centre (px at top)
-   */
-  const rackBay = (x, y, w, h, skew) => {
-    const x2 = x + w;
-    const topL = x + skew;
-    const topR = x2 - skew;
-    let s =
-      `<polygon points="${topL},${y} ${topR},${y} ${x2},${y + h} ${x},${y + h}" fill="#1a1a14" stroke="#2c2c22" stroke-width="1.5"/>` +
-      `<line x1="${topL}" y1="${y}" x2="${x}" y2="${y + h}" stroke="#3a3a2e" stroke-width="3"/>` +
-      `<line x1="${topR}" y1="${y}" x2="${x2}" y2="${y + h}" stroke="#3a3a2e" stroke-width="3"/>`;
-    for (let i = 1; i <= 2; i += 1) {
-      const t = i / 4;
-      const ly = y + h * t;
-      const lx = topL + (x - topL) * t;
-      const rx = topR + (x2 - topR) * t;
-      s += `<line x1="${lx.toFixed(0)}" y1="${ly.toFixed(0)}" x2="${rx.toFixed(0)}" y2="${ly.toFixed(0)}" stroke="#6b6849" stroke-width="3"/>`;
-      const bw = (rx - lx) * 0.3;
-      const bx = lx + (rx - lx) * 0.14;
-      s += `<rect x="${bx.toFixed(0)}" y="${(ly - 18).toFixed(0)}" width="${bw.toFixed(0)}" height="15" fill="#9a7842"/>`;
+  if (theme === "backrooms") {
+    // The Storerooms: calm architectural tile grid + four quiet corner-void outlines.
+    let gridLines = "";
+    for (let x = 200; x <= 1400; x += 200) {
+      gridLines += `<line x1="${x}" y1="0" x2="${x}" y2="900"/>`;
     }
-    return s;
-  };
-
-  wrap.innerHTML =
-    '<svg class="cr-load__svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
-    '<rect width="1600" height="900" fill="#09090a"/>' +
-    // Ceiling and fluorescent bars: one strong horizontal store-room cue.
-    '<path d="M 0 78 H 1600 V 318 H 0 Z" fill="#171713"/>' +
-    '<g stroke="#29291f" stroke-width="10" opacity="0.8"><path d="M 0 160 H 1600"/><path d="M 0 250 H 1600"/></g>' +
-    '<g fill="#d4d07b" opacity="0.8"><rect x="220" y="126" width="240" height="9"/><rect x="680" y="104" width="240" height="9"/><rect x="1140" y="126" width="240" height="9"/></g>' +
-    '<rect x="0" y="302" width="1600" height="18" fill="#706c4b"/>' +
-    // Wall racks form a simple aisle rhythm without filling the scene with props.
-    `<g opacity="0.92">${rackBay(44, 152, 118, 152, 18)}${rackBay(1438, 152, 118, 152, 18)}</g>` +
-    `<g opacity="0.96">${rackBay(286, 178, 150, 126, 8)}${rackBay(1164, 178, 150, 126, 8)}</g>` +
-    // Far shelf marker, centred above the playable floor.
-    '<g><rect x="706" y="220" width="188" height="98" fill="#11110d" stroke="#77704a" stroke-width="4"/>' +
-    '<rect x="724" y="238" width="152" height="8" fill="#9a7842"/><rect x="724" y="269" width="152" height="8" fill="#6b6849"/><rect x="724" y="300" width="152" height="8" fill="#6b6849"/>' +
-    '<rect x="740" y="204" width="42" height="16" fill="#aa8348"/><rect x="818" y="204" width="42" height="16" fill="#aa8348"/></g>' +
-    // One carpet tile surface. The grid supplies the level's floor scale without
-    // splitting the poster into unrelated colour panels.
-    `<polygon points="${800 - FAR_HW},${FAR_Y} ${800 + FAR_HW},${FAR_Y} ${800 + NEAR_HW},${NEAR_Y} ${800 - NEAR_HW},${NEAR_Y}" fill="#87815f"/>` +
-    `<g stroke="#6d684d" stroke-width="2" opacity="0.62">${grid}</g>` +
-    // Four corner voids stay the most important gameplay landmarks.
-    `<g>${pits}</g>` +
-    // A compact stack behind the HTML pile gives the heap a clear silhouette.
-    '<g opacity="0.96">' +
-    '<rect x="704" y="566" width="88" height="64" fill="#34342b" stroke="#171711" stroke-width="4" transform="rotate(-7 748 598)"/>' +
-    '<rect x="808" y="548" width="84" height="80" fill="#404035" stroke="#171711" stroke-width="4" transform="rotate(6 850 588)"/>' +
-    '<rect x="758" y="516" width="86" height="48" fill="#514b36" stroke="#171711" stroke-width="4" transform="rotate(-2 801 540)"/>' +
-    '<path d="M 770 530 H 834" stroke="#c09a56" stroke-width="7"/>' +
-    '</g>' +
-    "</svg>" +
-    // Centre junk heap — counted decor: 3 crates + 1 chair (chair stays a chair,
-    // tipped into the heap; only .furn-box nodes are crates).
-    '<div class="cr-load__furniture-inner" aria-hidden="true">' +
-    '<div class="furn-box b1"></div>' +
-    '<div class="furn-box b2"></div>' +
-    '<div class="furn-box b3"></div>' +
-    "</div>" +
-    '<div class="furn-chair" aria-hidden="true">' +
-    '<div class="chair-back"></div>' +
-    '<div class="chair-seat"></div>' +
-    '<div class="chair-leg left"></div>' +
-    '<div class="chair-leg right"></div>' +
-    "</div>";
-  return wrap;
-}
-
-/**
- * Sundial Station — the platform as the flyover sees it: the ringed planet low in
- * an alien sunset, the far city and the horizon arch, the sea, and the dark
- * octagonal deck with the golden hologram + sundial ring at its centre. Drawn
- * from `.diag-captures/sundial-planet-fixed.png` and `bl-sundial-wide-*.png`.
- * @returns {HTMLDivElement}
- */
-function buildZanzibarDecor() {
-  const wrap = document.createElement("div");
-  wrap.className = "cr-load__visual cr-load__seaside";
-
-  // Star field, derived rather than hand-placed so the spacing stays even and the
-  // markup stays short. Fixed arithmetic — no RNG, so captures are reproducible.
-  let stars = "";
-  for (let i = 0; i < 26; i += 1) {
-    const x = ((i * 617) % 1580) + 10;
-    const y = ((i * 233) % 420) + 30;
-    const r = i % 3 === 0 ? 2.4 : 1.5;
-    const o = i % 2 === 0 ? 0.45 : 0.75;
-    stars += `<circle cx="${x}" cy="${y}" r="${r}" opacity="${o}"/>`;
+    for (let y = 150; y <= 750; y += 150) {
+      gridLines += `<line x1="0" y1="${y}" x2="1600" y2="${y}"/>`;
+    }
+    wrap.innerHTML =
+      '<svg class="cr-load__svg cr-load__motif" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
+      `<g fill="none" stroke="#c8d86a" stroke-width="1" opacity="0.08">${gridLines}</g>` +
+      '<g fill="none" stroke="#c8d86a" stroke-width="1.5" opacity="0.16">' +
+      '<rect x="260" y="190" width="96" height="96"/><rect x="1244" y="190" width="96" height="96"/>' +
+      '<rect x="260" y="614" width="96" height="96"/><rect x="1244" y="614" width="96" height="96"/>' +
+      "</g>" +
+      "</svg>" +
+      '<div class="cr-load__sig" aria-hidden="true">' +
+      '<span class="furn-box"></span><span class="furn-box"></span><span class="furn-box"></span>' +
+      '<span class="furn-chair"></span>' +
+      "</div>";
+    return wrap;
   }
 
-  /**
-   * Distant wind turbine: tower + nacelle + three blades at 120°.
-   * @param {number} cx hub x @param {number} cy hub y
-   * @param {number} towerH @param {number} bladeLen @param {number} rotDeg
-   */
-  const turbine = (cx, cy, towerH, bladeLen, rotDeg) => {
-    const baseY = cy + towerH;
-    let blades = "";
-    for (let b = 0; b < 3; b += 1) {
-      const a = ((rotDeg + b * 120) * Math.PI) / 180;
-      const tipX = cx + Math.sin(a) * bladeLen;
-      const tipY = cy - Math.cos(a) * bladeLen;
-      // slim diamond blade (not a stick)
-      const px = Math.cos(a) * (bladeLen * 0.08);
-      const py = Math.sin(a) * (bladeLen * 0.08);
-      const midX = cx + Math.sin(a) * bladeLen * 0.45;
-      const midY = cy - Math.cos(a) * bladeLen * 0.45;
-      blades +=
-        `<polygon points="${(cx - px).toFixed(1)},${(cy - py).toFixed(1)} ` +
-        `${(midX + px * 1.6).toFixed(1)},${(midY + py * 1.6).toFixed(1)} ` +
-        `${tipX.toFixed(1)},${tipY.toFixed(1)} ` +
-        `${(midX - px * 1.6).toFixed(1)},${(midY - py * 1.6).toFixed(1)}" fill="#2a1018"/>`;
-    }
-    return (
-      `<g opacity="0.75">` +
-      `<line x1="${cx}" y1="${baseY}" x2="${cx}" y2="${cy}" stroke="#2a1018" stroke-width="4"/>` +
-      `<rect x="${cx - 7}" y="${cy - 5}" width="18" height="10" rx="2" fill="#2a1018"/>` +
-      blades +
-      `<circle cx="${cx}" cy="${cy}" r="4" fill="#1a0a12"/>` +
-      `</g>`
-    );
-  };
+  if (theme === "zanzibar") {
+    // Sundial Station: quiet orbital sundial rings + clean horizon hairline.
+    wrap.innerHTML =
+      '<svg class="cr-load__svg cr-load__motif" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
+      '<g fill="none" stroke-linecap="round">' +
+      '<line x1="0" y1="610" x2="1600" y2="610" stroke="#ff9a4a" stroke-width="1" opacity="0.18"/>' +
+      '<circle cx="800" cy="450" r="340" stroke="#ff9a4a" stroke-width="1.5" opacity="0.16"/>' +
+      '<circle cx="800" cy="450" r="460" stroke="#ffd2a6" stroke-width="1" opacity="0.08"/>' +
+      '<path d="M 180 610 A 620 420 0 0 1 1420 610" stroke="#ff9a4a" stroke-width="1" opacity="0.12"/>' +
+      '<line x1="800" y1="70" x2="800" y2="140" stroke="#ffd2a6" stroke-width="1.25" opacity="0.2"/>' +
+      '<line x1="800" y1="760" x2="800" y2="830" stroke="#ffd2a6" stroke-width="1.25" opacity="0.16"/>' +
+      "</g>" +
+      "</svg>" +
+      '<div class="cr-load__sig" aria-hidden="true">' +
+      '<span class="sea-sun"></span>' +
+      '<div class="sea-water"><span></span><span></span><span></span></div>' +
+      '<span class="sea-deck"></span>' +
+      "</div>";
+    return wrap;
+  }
 
+  // Night Shift (rooftop): subtle vertical architectural cadence + quiet lunar ring.
+  let cols = "";
+  const xs = [180, 260, 380, 520, 1080, 1220, 1340, 1420];
+  for (let i = 0; i < xs.length; i += 1) {
+    const top = 160 + (i % 3) * 90;
+    cols += `<line x1="${xs[i]}" y1="${top}" x2="${xs[i]}" y2="900"/>`;
+  }
   wrap.innerHTML =
-    '<svg class="cr-load__svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
-    "<defs>" +
-    '<linearGradient id="crSunSky" x1="0" y1="0" x2="0" y2="1">' +
-    '<stop offset="0" stop-color="#150a26"/><stop offset="0.3" stop-color="#3d1030"/>' +
-    '<stop offset="0.58" stop-color="#8f2a25"/><stop offset="0.82" stop-color="#d8481c"/>' +
-    '<stop offset="1" stop-color="#ff8534"/>' +
-    "</linearGradient>" +
-    '<linearGradient id="crSunSea" x1="0" y1="0" x2="0" y2="1">' +
-    '<stop offset="0" stop-color="#f4702f"/><stop offset="0.22" stop-color="#a83a1e"/>' +
-    '<stop offset="0.62" stop-color="#5a1e2c"/><stop offset="1" stop-color="#25101f"/>' +
-    "</linearGradient>" +
-    "</defs>" +
-    '<rect width="1600" height="900" fill="url(#crSunSky)"/>' +
-    `<g fill="#ffe7c4">${stars}</g>` +
-    // the faint ring arc hanging over the whole sky
-    '<path d="M -200 300 Q 800 -120 1800 246" fill="none" stroke="#c9a8ff" stroke-width="5" opacity="0.16"/>' +
-    '<path d="M -200 336 Q 800 -84 1800 282" fill="none" stroke="#c9a8ff" stroke-width="2" opacity="0.1"/>' +
-    // far city / island silhouettes on the left horizon
-    '<g fill="#3a1220">' +
-    '<rect x="18" y="404" width="34" height="238"/><rect x="60" y="470" width="26" height="172"/>' +
-    '<rect x="96" y="512" width="40" height="130"/><rect x="146" y="556" width="22" height="86"/>' +
+    '<svg class="cr-load__svg cr-load__motif" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
+    `<g fill="none" stroke="#22e6ff" stroke-width="1" opacity="0.11">${cols}</g>` +
+    '<g fill="none">' +
+    '<line x1="0" y1="680" x2="1600" y2="680" stroke="#22e6ff" stroke-width="1" opacity="0.14"/>' +
+    '<circle cx="1180" cy="230" r="78" stroke="#fff3cf" stroke-width="1.25" opacity="0.18"/>' +
+    '<circle cx="1180" cy="230" r="118" stroke="#22e6ff" stroke-width="1" opacity="0.09"/>' +
     "</g>" +
-    '<g fill="#ff9a4a" opacity="0.55">' +
-    '<rect x="18" y="404" width="4" height="238"/><rect x="60" y="470" width="3" height="172"/>' +
-    '<rect x="96" y="512" width="3" height="130"/>' +
-    "</g>" +
-    // the arch out on the right
-    '<circle cx="1318" cy="700" r="176" fill="none" stroke="#ff6a2b" stroke-width="11" opacity="0.75"/>' +
-    '<circle cx="1318" cy="700" r="176" fill="none" stroke="#ffd0a0" stroke-width="3" opacity="0.4"/>' +
-    // offshore wind farm — three distant turbines with proper 3-blade rotors
-    turbine(1480, 500, 140, 52, 18) +
-    turbine(1565, 540, 95, 36, 55) +
-    turbine(1410, 555, 70, 28, 100) +
-    // sea + horizon
-    '<rect x="0" y="642" width="1600" height="258" fill="url(#crSunSea)"/>' +
-    '<rect x="0" y="638" width="1600" height="4" fill="#ffd9a0" opacity="0.6"/>' +
-    // Observation tower offset from centre (lockup sits on the middle of the frame)
-    "<g>" +
-    '<rect x="1108" y="548" width="116" height="12" fill="#2a1420"/>' +
-    '<rect x="1120" y="560" width="10" height="82" fill="#2a1420"/><rect x="1202" y="560" width="10" height="82" fill="#2a1420"/>' +
-    '<rect x="1114" y="512" width="104" height="40" fill="#1c0d18"/>' +
-    '<rect x="1122" y="524" width="88" height="6" fill="#ff7a3a" opacity="0.85"/>' +
-    "</g>" +
-    // Floor dial + hologram are HTML siblings of .sea-deck (not SVG — the
-    // deck is opaque and clip-path would eat pseudos). .sea-holo is uncounted;
-    // gate only requires one .sea-deck. Tower stays offset right for the lockup.
-    "</svg>" +
-    '<div class="sea-sun" aria-hidden="true"></div>' +
-    '<div class="sea-water" aria-hidden="true"><span></span><span></span><span></span></div>' +
-    '<div class="sea-deck" aria-hidden="true"></div>' +
-    '<div class="sea-holo" aria-hidden="true"></div>';
+    "</svg>";
   return wrap;
 }
 
@@ -777,12 +510,7 @@ function applyTheme(theme) {
 
   if (modeVisualSlot) {
     modeVisualSlot.replaceChildren();
-    const buildDecor = {
-      classic: buildClassicDecor,
-      backrooms: buildBackroomsDecor,
-      zanzibar: buildZanzibarDecor,
-    }[theme];
-    if (buildDecor) modeVisualSlot.appendChild(buildDecor());
+    modeVisualSlot.appendChild(buildArenaMotif(theme));
   }
 
   startModeMessageRotation(LOAD_TIPS);

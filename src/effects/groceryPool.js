@@ -28,7 +28,7 @@ import { publicUrl } from "../utils/publicUrl.js";
 const GROCERY_COLLISION_GROUPS = (0x0002 << 16) | 0xFFFE;
 
 /** @type {number} Instances per grocery model. */
-const PER_MODEL_POOL = 11;
+const PER_MODEL_POOL = 14;
 
 /** @type {number} Total pre-allocated grocery item slots. */
 const POOL_SIZE = GROCERY_DEFINITIONS.length * PER_MODEL_POOL;
@@ -39,11 +39,21 @@ const FADE_DELAY_MS = 8500;
 /** @type {number} Fade duration in milliseconds (scale ramps from 1 → 0). */
 const FADE_DURATION_MS = 1500;
 
+/** @type {number} Quick pop-in duration on spill launch (ms). */
+const SPAWN_POP_MS = 120;
+
+/** @type {number} Elastic pop-in duration when a cargo bay steps up a fill phase (ms). */
+const CARGO_POP_MS = 280;
+
 /** @type {number} Friction coefficient for grocery colliders. */
-const COLLIDER_FRICTION = 0.4;
+const COLLIDER_FRICTION = 0.32;
 
 /** @type {number} Restitution (bounciness) for grocery colliders. */
-const COLLIDER_RESTITUTION = 0.15;
+const COLLIDER_RESTITUTION = 0.34;
+
+/** @type {number} Extra bounce for round produce (oranges) so they roll & hop on impact. */
+const BALL_COLLIDER_FRICTION = 0.22;
+const BALL_COLLIDER_RESTITUTION = 0.48;
 
 /** @type {number} Minimum world-units for the shortest dimension after geometry normalization.
  * * Prevents extreme-aspect-ratio models (baguette) from being paper-thin. */
@@ -108,20 +118,6 @@ function groceryScaleFor(name) {
   return GROCERY_SCALES.perModel[name] ?? { sizeM: 0.5, cargoMul: 1.0 };
 }
 
-/**
- * * Local spawn offsets relative to the cart body (meters).
- * * Rotated by the cart quaternion before adding to cart position.
- * @type {Array<{ x: number, y: number, z: number }>}
- */
-const LOCAL_OFFSETS = [
-  { x: -0.2, y: 0.5, z: 0 },
-  { x: 0.2, y: 0.5, z: 0 },
-  { x: 0, y: 0.7, z: 0.1 },
-  { x: -0.3, y: 0.4, z: 0.2 },
-  { x: 0.3, y: 0.4, z: -0.2 },
-  { x: 0, y: 0.6, z: -0.3 },
-];
-
 // ---------------------------------------------------------------------------
 // Module-level state
 // ---------------------------------------------------------------------------
@@ -143,6 +139,7 @@ let worldRef = null;
  *   meshIndex: number,
  *   active: boolean,
  *   spawnTimeMs: number,
+ *   baseScale: number,
  *   cartId: string | null,
  *   fadeStartMs: number,
  *   fadePos: THREE.Vector3,
@@ -234,8 +231,8 @@ const _scratchPosition = new THREE.Vector3();
 const _scratchQuat = new THREE.Quaternion();
 const _scratchScale = new THREE.Vector3();
 const _scratchMatrix = new THREE.Matrix4();
+const _scratchColor = new THREE.Color();
 const _zeroScale = new THREE.Vector3(0, 0, 0);
-const _oneScale = new THREE.Vector3(1, 1, 1);
 
 /** * Reused across update() calls so idle frames don't allocate a Map. */
 /** @type {Map<THREE.InstancedMesh, boolean>} */
@@ -405,7 +402,10 @@ async function buildPool(scene, world) {
       } else {
         std.emissive = std.color.clone();
       }
-      std.emissiveIntensity = 0.28;
+      std.emissiveIntensity = 0.32;
+      if (Number.isFinite(std.roughness)) {
+        std.roughness = Math.min(std.roughness, 0.62);
+      }
       std.needsUpdate = true;
     }
 
@@ -454,9 +454,10 @@ async function buildPool(scene, world) {
       default:
         colliderDesc = RAPIER.ColliderDesc.cuboid(hx, hy, hz);
     }
+    const isBall = def.type === "ball";
     colliderDesc
-      .setFriction(COLLIDER_FRICTION)
-      .setRestitution(COLLIDER_RESTITUTION)
+      .setFriction(isBall ? BALL_COLLIDER_FRICTION : COLLIDER_FRICTION)
+      .setRestitution(isBall ? BALL_COLLIDER_RESTITUTION : COLLIDER_RESTITUTION)
       .setCollisionGroups(interactionGroups);
 
     material.userData = { ...material.userData, isSharedMaterial: true };
@@ -495,6 +496,7 @@ async function buildPool(scene, world) {
         meshIndex: i,
         active: false,
         spawnTimeMs: 0,
+        baseScale: 1,
         cartId: null,
         fadeStartMs: Number.POSITIVE_INFINITY,
         fadePos: new THREE.Vector3(),
@@ -691,8 +693,22 @@ function populateCargoBay(group, hw, hl, rimY) {
   // * mirrors GRID.length — keep them synced.
   const GRID = CARGO_GRID;
 
-  // * Step 1 — compute per-slot data (model, position, rotation, scale, footprint).
-  /** @type {{ gridIdx: number, modelIdx: number, pos: THREE.Vector3, rot: THREE.Euler, scale: number, horiz: number, layer: number }[]} */
+  // * Step 1 — compute average cargo half-height so layers sit on a cohesive mound
+  // * rather than jagged per-item heights (short oranges sinking while tall cartons float).
+  let sumHalfY = 0;
+  for (let m = 0; m < loadedGeometries.length; m += 1) {
+    const geo = loadedGeometries[m];
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    const scaleMul = groceryScaleFor(MODEL_DEFS[m].name).cargoMul;
+    const hy = bb ? Math.max(Math.abs(bb.min.y), Math.abs(bb.max.y)) * cargoScale * scaleMul : 0.1;
+    sumHalfY += hy;
+  }
+  const avgHalfY = loadedGeometries.length > 0 ? sumHalfY / loadedGeometries.length : 0.12;
+  const baseLayerStep = avgHalfY * 1.52 + 0.02;
+
+  // * Step 1b — compute per-slot data (model, position, rotation, scale, footprint, tint).
+  /** @type {{ gridIdx: number, modelIdx: number, pos: THREE.Vector3, rot: THREE.Euler, scale: number, horiz: number, layer: number, shade: number }[]} */
   const slotData = [];
 
   for (let i = 0; i < GRID.length; i += 1) {
@@ -702,48 +718,61 @@ function populateCargoBay(group, hw, hl, rimY) {
     const geo = loadedGeometries[modelIdx];
     if (!geo.boundingBox) geo.computeBoundingBox();
     if (!geo.boundingSphere) geo.computeBoundingSphere();
-    const s = cargoScale * scaleMul;
+    // * Subtle organic scale jitter (±12%) breaks up identical clone silhouettes.
+    const jitterScale = 0.88 + Math.random() * 0.24;
+    const s = cargoScale * scaleMul * jitterScale;
     const bb = geo.boundingBox;
-    // * Axis-aligned footprint after mild yaw-only tumble (full random spin made long
-    // * items clip the basket walls regardless of sphere insets).
     const halfX = Math.max(Math.abs(bb.min.x), Math.abs(bb.max.x)) * s;
     const halfY = Math.max(Math.abs(bb.min.y), Math.abs(bb.max.y)) * s;
     const halfZ = Math.max(Math.abs(bb.min.z), Math.abs(bb.max.z)) * s;
     const horiz = Math.max(halfX, halfZ);
 
-    // * Yaw free, pitch/roll tiny — reads as "tossed in" without wall-clipping diagonals.
+    const slot = GRID[i];
+    // * Layer-scaled tumble: floor stays grounded against wire walls, mid leans in,
+    // * crest overflows jauntily (baguettes poke diagonally out of the top!).
+    const pitchRange = slot.layer === 0 ? 0.44 : slot.layer === 1 ? 0.82 : 1.15;
+    const rollRange = slot.layer === 0 ? 0.36 : slot.layer === 1 ? 0.7 : 0.96;
+    let pitch = (Math.random() - 0.5) * pitchRange;
+    if (slot.layer === 2 && def.name === "baguette") {
+      pitch = (Math.random() < 0.5 ? 1 : -1) * (0.58 + Math.random() * 0.35);
+    }
     const rot = new THREE.Euler(
-      (Math.random() - 0.5) * 0.4,
+      pitch,
       Math.random() * Math.PI * 2,
-      (Math.random() - 0.5) * 0.3,
+      (Math.random() - 0.5) * rollRange,
     );
 
-    const slot = GRID[i];
     const reachX = Math.max(0.015, halfW - horiz);
     const reachZ = Math.max(0.015, halfL - horiz);
-    // * Layers 0/1 stack physically off item height. Layer 2 is the CARGO-VIS-1 overflow
-    // * crest: pull it up toward the rim (item centre at rimY + 0.6·halfY → most of the
-    // * item pokes above the rim), but never more than ~2.2·halfY above its natural
-    // * stack so deep baskets (procedural cart, rim ≫ pile) don't get floating groceries.
-    // * (1.4 → 2.2 in session 3: 1.4 capped the crest below the real rave rim.)
-    const stackLift = slot.layer * (halfY * 1.7 + 0.02);
+
+    // * Mound/dome profile: center of the basket heaps higher than the edges.
+    const r2 = Math.min(1, (slot.u * slot.u + slot.v * slot.v) * 0.5);
+    const domeBoost = (1 - r2) * (slot.layer === 0 ? 0.025 : slot.layer === 1 ? 0.055 : 0.075);
+
+    // * Layers 0/1 stack off the shared shelf step + mound; layer 2 crests the rim
+    // * (CARGO-VIS-1) while clamping against floating in deep procedural baskets.
+    const stackLift = slot.layer * baseLayerStep + domeBoost;
     const layerLift =
       slot.layer === 2 && Number.isFinite(rimY)
-        ? Math.max(stackLift, Math.min(rimY - halfY * 0.35, stackLift + halfY * 2.2))
+        ? Math.max(stackLift, Math.min(rimY - halfY * 0.25, stackLift + baseLayerStep * 1.15))
         : stackLift;
+
+    // * Baked basket-depth AO: floor reads tucked into the wire cavity, crest catches light.
+    const shade = slot.layer === 0 ? 0.78 : slot.layer === 1 ? 0.94 : 1.12;
 
     slotData.push({
       gridIdx: i,
       modelIdx,
       pos: new THREE.Vector3(
-        slot.u * reachX + (Math.random() - 0.5) * 0.03,
-        halfY * 0.95 + layerLift + Math.random() * 0.015,
-        slot.v * reachZ + (Math.random() - 0.5) * 0.03,
+        slot.u * reachX + (Math.random() - 0.5) * 0.035,
+        halfY * 0.88 + layerLift + Math.random() * 0.018,
+        slot.v * reachZ + (Math.random() - 0.5) * 0.035,
       ),
       rot,
       scale: s,
       horiz,
       layer: slot.layer,
+      shade,
     });
   }
 
@@ -778,12 +807,12 @@ function populateCargoBay(group, hw, hl, rimY) {
   }
 
   // * Step 3 — group slots by model index, sort each group by gridIdx for fill priority.
-  /** @type {Map<number, Array<{ gridIdx: number, pos: THREE.Vector3, rot: THREE.Euler, scale: number }>>} */
+  /** @type {Map<number, Array<{ gridIdx: number, pos: THREE.Vector3, rot: THREE.Euler, scale: number, shade: number }>>} */
   const byModel = new Map();
   for (const s of slotData) {
     let arr = byModel.get(s.modelIdx);
     if (!arr) { arr = []; byModel.set(s.modelIdx, arr); }
-    arr.push({ gridIdx: s.gridIdx, pos: s.pos, rot: s.rot, scale: s.scale });
+    arr.push({ gridIdx: s.gridIdx, pos: s.pos, rot: s.rot, scale: s.scale, shade: s.shade });
   }
 
   // * Step 4 — one InstancedMesh per model type present in this bay.
@@ -811,9 +840,16 @@ function populateCargoBay(group, hw, hl, rimY) {
       _scratchScale.setScalar(s.scale);
       _scratchMatrix.compose(_scratchPosition, _scratchQuat, _scratchScale);
       im.setMatrixAt(i, _scratchMatrix);
+      // * Depth shading + subtle warm/cool tint jitter breaks up repeated models.
+      const r = Math.min(1.22, s.shade * (0.95 + Math.random() * 0.1));
+      const g = Math.min(1.22, s.shade * (0.95 + Math.random() * 0.1));
+      const b = Math.min(1.22, s.shade * (0.95 + Math.random() * 0.1));
+      _scratchColor.setRGB(r, g, b);
+      im.setColorAt(i, _scratchColor);
     }
     im.count = 0; // start empty — fill level drives this
     im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
 
     group.add(im);
     cargoImSlots.push({
@@ -843,19 +879,45 @@ export function setCargoFillCount(cargoBay, count) {
   const totalSlots = /** @type {number} */ (cargoBay.userData.cargoSlotCount ?? 30);
   const safeCount = Number.isFinite(count) ? count : 0;
   const visibleCount = Math.max(0, Math.min(totalSlots, Math.round(safeCount)));
+  const prevCount = /** @type {number | undefined} */ (cargoBay.userData.cargoFillCount);
 
-  if (cargoBay.userData.cargoFillCount === visibleCount) return;
-  cargoBay.userData.cargoFillCount = visibleCount;
+  if (prevCount !== visibleCount) {
+    cargoBay.userData.cargoFillCount = visibleCount;
 
-  for (const { im, gridIndices } of slots) {
-    // * gridIndices is sorted ascending — count how many are < visibleCount.
-    let imCount = 0;
-    for (const gi of gridIndices) {
-      if (gi < visibleCount) imCount += 1;
-      else break;
+    for (const { im, gridIndices } of slots) {
+      // * gridIndices is sorted ascending — count how many are < visibleCount.
+      let imCount = 0;
+      for (const gi of gridIndices) {
+        if (gi < visibleCount) imCount += 1;
+        else break;
+      }
+      if (im.count !== imCount) {
+        im.count = imCount;
+      }
     }
-    if (im.count !== imCount) {
-      im.count = imCount;
+
+    // * Elastic pop-in when a stocked cart steps up a fill phase (10→20 or 20→30).
+    if (prevCount != null && prevCount > 0 && visibleCount > prevCount) {
+      cargoBay.userData.popStartMs = performance.now();
+    } else if (visibleCount === 0) {
+      cargoBay.userData.popStartMs = 0;
+      cargoBay.scale.set(1, 1, 1);
+    }
+  }
+
+  // * Advance active squash-and-stretch pop-in (early-outs when idle).
+  const popStartMs = /** @type {number} */ (cargoBay.userData.popStartMs ?? 0);
+  if (popStartMs > 0) {
+    const elapsed = performance.now() - popStartMs;
+    if (elapsed >= CARGO_POP_MS || elapsed < 0) {
+      cargoBay.userData.popStartMs = 0;
+      cargoBay.scale.set(1, 1, 1);
+    } else {
+      const t = elapsed / CARGO_POP_MS;
+      const pulse = Math.sin(t * Math.PI * 1.5) * Math.exp(-3.5 * t) * 0.22;
+      const sxz = 1 - pulse * 0.35;
+      const sy = 1 + pulse;
+      cargoBay.scale.set(sxz, sy, sxz);
     }
   }
 }
@@ -937,6 +999,10 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
     [modelOrder[i], modelOrder[j]] = [modelOrder[j], modelOrder[i]];
   }
 
+  const impactSpeed = Math.hypot(lvX, lvY, lvZ);
+  const speedBoost = Math.min(impactSpeed / 18, 1.0);
+  const ringBaseAngle = Math.random() * Math.PI * 2;
+
   for (let attempt = 0; attempt < safeCount; attempt += 1) {
     let slot = null;
 
@@ -983,9 +1049,20 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
 
     const wasActive = slot.active;
     const spawnedIdx = spawned;
-    const offset =
-      LOCAL_OFFSETS[spawnedIdx % LOCAL_OFFSETS.length];
-    _scratchPosition.set(offset.x, offset.y, offset.z);
+
+    // * Fan spilled items around a 360° ring at basket-rim height so they erupt outward
+    // * cleanly instead of stacking on a few fixed points.
+    const angle =
+      ringBaseAngle +
+      (spawnedIdx / Math.max(1, safeCount)) * Math.PI * 2 +
+      (Math.random() - 0.5) * 0.65;
+    const rimRadius = 0.16 + Math.random() * 0.24;
+    const rimHeight = 0.45 + Math.random() * 0.32;
+    _scratchPosition.set(
+      Math.cos(angle) * rimRadius,
+      rimHeight,
+      Math.sin(angle) * rimRadius,
+    );
 
     // * Rotate local offset by cart orientation, then add to cart world position.
     _scratchPosition.applyQuaternion(cartThreeQuat);
@@ -1001,24 +1078,27 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
     slot.body.setEnabled(true);
     slot.body.wakeUp();
 
-    // * Random outward velocity: inherit cart's direction with scatter.
-    const velX = lvX * 0.8 + (Math.random() - 0.5) * 4;
-    const velY = Math.random() * 3 + 1;
-    const velZ = lvZ * 0.8 + (Math.random() - 0.5) * 4;
+    // * Radial fountain burst: inherit cart momentum + outward halo + high comedic loft.
+    const outSpeed = (2.6 + Math.random() * 2.8) * (1 + speedBoost * 0.45);
+    const velX = lvX * 0.75 + Math.cos(angle) * outSpeed;
+    const velY = 4.2 + Math.random() * 4.2 + speedBoost * 2.2;
+    const velZ = lvZ * 0.75 + Math.sin(angle) * outSpeed;
     slot.body.setLinvel({ x: velX, y: velY, z: velZ }, true);
 
-    // * Random initial angular velocity for tumbling.
+    // * Snappy end-over-end tumble spin for cartons, cans, and baguettes.
+    const spinMag = 9 + Math.random() * 6;
     slot.body.setAngvel(
       {
-        x: (Math.random() - 0.5) * 6,
-        y: (Math.random() - 0.5) * 6,
-        z: (Math.random() - 0.5) * 6,
+        x: (Math.random() - 0.5) * 2 * spinMag,
+        y: (Math.random() - 0.5) * 2 * spinMag,
+        z: (Math.random() - 0.5) * 2 * spinMag,
       },
       true,
     );
 
     slot.active = true;
     slot.spawnTimeMs = now;
+    slot.baseScale = 0.9 + Math.random() * 0.22;
     slot.cartId = cartId;
     slot.fadeStartMs = now + FADE_DELAY_MS;
     slot.fadePoseCached = false;
@@ -1115,22 +1195,33 @@ export function update(_dt, now) {
         continue;
       }
 
-      // * Interpolate scale toward zero using cached frozen pose (zero WASM calls).
-      const s = 1 - fadeProgress;
+      // * Cubic ease-in shrink toward zero using cached frozen pose (zero WASM calls).
+      const easeOut = 1 - fadeProgress * fadeProgress * fadeProgress;
+      const s = easeOut * slot.baseScale;
       _scratchScale.set(s, s, s);
       _scratchMatrix.compose(slot.fadePos, slot.fadeQuat, _scratchScale);
       slot.meshRef.setMatrixAt(slot.meshIndex, _scratchMatrix);
       dirtyMeshes.set(slot.meshRef, true);
     } else if (slot.body.isEnabled()) {
-      // * Skip Rapier WASM reads & GPU uploads for settled sleeping bodies.
-      if (slot.hadInitialSync && slot.body.isSleeping?.()) continue;
+      const ageMs = now - slot.spawnTimeMs;
+      const popping = ageMs >= 0 && ageMs < SPAWN_POP_MS;
+      // * Skip Rapier WASM reads & GPU uploads for settled sleeping bodies (once pop-in ends).
+      if (slot.hadInitialSync && !popping && slot.body.isSleeping?.()) continue;
       // * Active and not fading — copy Rapier transform into instance matrix.
       const translation = slot.body.translation();
       const rotation = slot.body.rotation();
       _scratchPosition.set(translation.x, translation.y, translation.z);
       _scratchQuat.set(rotation.x, rotation.y, rotation.z, rotation.w);
 
-      _scratchMatrix.compose(_scratchPosition, _scratchQuat, _oneScale);
+      // * Crisp pop-in (0.62 → 1.08 → 1.0) over the first 120 ms of flight.
+      let s = slot.baseScale;
+      if (popping) {
+        const pt = ageMs / SPAWN_POP_MS;
+        const popMul = 0.62 + 0.38 * pt + Math.sin(pt * Math.PI) * 0.14;
+        s *= popMul;
+      }
+      _scratchScale.set(s, s, s);
+      _scratchMatrix.compose(_scratchPosition, _scratchQuat, _scratchScale);
       slot.meshRef.setMatrixAt(slot.meshIndex, _scratchMatrix);
       slot.hadInitialSync = true;
       dirtyMeshes.set(slot.meshRef, true);

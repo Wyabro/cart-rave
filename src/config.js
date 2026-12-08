@@ -521,6 +521,10 @@ export const CONFIG = {
     // * tracks only (menu music stays at full slider value). 0.4 = the old slider-20
     // * loudness now lands at the 50 default, so all three sliders ship at 50.
     gameMusicGain: 0.4,
+    // * MENU-MUSIC-GAIN-1: same idea for the menu bed — menu tracks were ~8 dB louder than
+    // * level tracks (full slider vs slider * 0.4). 0.6 narrows that to ~3.5 dB without
+    // * touching the tuned in-game mix. Menu keeps a small edge on purpose (no SFX/announcer).
+    menuMusicGain: 0.6,
   },
 
   scoring: {
@@ -566,10 +570,9 @@ export const CONFIG = {
     // ! decile. Check the luma floors recorded in art-direction.md before tuning.
     arenaExposure: {
       classicRecord: 0.42,
-      // * STORE-GFX-LIGHT-1: liminal fluorescent — brightest arena in the game
-      // * (art-direction.md / art-audit-storerooms.md). 0.4 crushed distant fog and
-      // * muted overhead diffusers below the 0.62 display-bloom threshold.
-      backrooms: 0.52,
+      // * STORE-GFX-FOG-1: middle ground between old 0.40 dark crush and STORE-GFX-LIGHT-1's
+      // * 0.52 lift — keeps overhead fluorescents/pile readable while restoring eerie gloom.
+      backrooms: 0.47,
       zanzibar: 0.528,
       testArena: 0.4,
     },
@@ -655,11 +658,11 @@ export const CONFIG = {
       color: 0x040112, // deep blue-violet void (matches renderer clear)
       density: 0.0065, // conservative — depth at distance without hiding gameplay
       backrooms: {
-        // * STORE-GFX-LIGHT-1: warm musty fluorescent haze (0x1a1510 crushed to #040302
-        // * pitch black through ACESFilmic @ 0.4 exposure; 0.026 density swallowed the
-        // * center pile and far half from the 38.15m SPAWN-BACKROOMS-2 ring).
-        color: 0x564e3c,
-        density: 0.0145,
+        // * STORE-GFX-FOG-1: middle ground between old dark 0x1a1510 @ 0.026-0.029 and
+        // * STORE-GFX-LIGHT-1's bright 0x564e3c @ 0.0145 — restores creepy dark fog that
+        // * heavily obscures the 56m perimeter walls while keeping the play floor/pile readable.
+        color: 0x28231b,
+        density: 0.021,
       },
       zanzibar: {
         color: 0xff5a22, // sunset ember — melts ocean seamlessly into sunset horizon

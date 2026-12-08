@@ -4324,7 +4324,7 @@ export function buildStoreroomsCeilingAirHazeGeometry() {
  *   spots: Array<{ gx: number, gz: number, light: THREE.SpotLight }>,
  * }}
  */
-function buildCeiling(scene, world, ceilingTex, diffuserTex, fogDensity = 0.0145) {
+function buildCeiling(scene, world, ceilingTex, diffuserTex, fogDensity = 0.021) {
   const group = new THREE.Group();
   const ownedGeometries = [];
   const ownedMaterials = [];

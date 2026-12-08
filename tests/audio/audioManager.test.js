@@ -157,6 +157,7 @@ import {
   getAudioDebugState,
 } from "../../src/audioManager.js";
 import { audioStore, AUDIO_VOLUME_MAX } from "../../src/stores/audioStore.js";
+import { CONFIG } from "../../src/config.js";
 
 describe("cart death audio layer", () => {
   it("plays the base death sound and explosion layer together", () => {
@@ -749,7 +750,8 @@ describe("volume clamp at the Howler boundary (MENU-MUSIC-VOL-1)", () => {
     const menu = MockHowl.instances.find((h) => (h.opts.src || []).includes("menu.opus"));
     expect(menu).toBeDefined();
     expect(menu.opts.volume).toBeLessThanOrEqual(1);
-    expect(menu.opts.volume).toBe(1);
+    // * MENU-MUSIC-GAIN-1: slider is clamped to 1 first, then scaled by menuMusicGain.
+    expect(menu.opts.volume).toBeCloseTo(Math.min(1, AUDIO_VOLUME_MAX) * CONFIG.audio.menuMusicGain, 6);
   });
 
   it("never WRITES a music volume above 1, even at max slider", () => {
@@ -769,7 +771,7 @@ describe("volume clamp at the Howler boundary (MENU-MUSIC-VOL-1)", () => {
     const menu = MockHowl.instances.find((h) => (h.opts.src || []).includes("menu.opus"));
     menu.volumeCalls.length = 0;
     audioStore.getState().setMusicVolume(0.5);
-    expect(menu.volumeCalls).toContain(0.5);
+    expect(menu.volumeCalls).toContain(0.5 * CONFIG.audio.menuMusicGain);
   });
 
   it("never constructs an SFX Howl above 1, even at max slider", () => {

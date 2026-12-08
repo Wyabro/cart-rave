@@ -43,6 +43,14 @@ let _isMuted = _initialAudio.isMuted;
 // * on the music-slider gain, applied only to gameMusicTracks (menu keeps full value).
 const GAME_MUSIC_GAIN = Math.max(0, Math.min(1, CONFIG.audio?.gameMusicGain ?? 1));
 
+// * MENU-MUSIC-GAIN-1: authored multiplier on the music-slider gain for MENU tracks.
+const MENU_MUSIC_GAIN = Math.max(0, Math.min(1, CONFIG.audio?.menuMusicGain ?? 1));
+
+/** Final Howler volume for a menu music track (mute is applied by callers). */
+function menuMusicVol() {
+  return Math.min(1, _musicVol * MENU_MUSIC_GAIN);
+}
+
 /** Final Howler volume for an in-game music track. */
 function gameMusicVol() {
   return _isMuted ? 0 : Math.min(1, _musicVol * GAME_MUSIC_GAIN);
@@ -472,7 +480,7 @@ function applyAllVolumes() {
     const h = menuMusicTracks[i];
     if (!h) continue;
     const live = _menuMusicShouldPlay && !gameMusicPlaying && i === currentMenuTrackIdx;
-    h.volume(_isMuted || !live ? 0 : _musicVol);
+    h.volume(_isMuted || !live ? 0 : menuMusicVol());
   }
   for (const t of gameMusicTracks) {
     if (t) t.volume(gameMusicPlaying ? gameMusicVol() : 0);
@@ -523,7 +531,7 @@ export function duckMusic(depth = 0.4, holdMs = 800) {
   // * Per-howl full level: game tracks sit at the authored in-game gain, menu at
   // * the raw slider value (AUDIO-MIX-BALANCE-1).
   const trackIdx = currentGameTrackIdx;
-  const fullFor = (h) => (h === gameMusicTracks[trackIdx] ? gameMusicVol() : _musicVol);
+  const fullFor = (h) => (h === gameMusicTracks[trackIdx] ? gameMusicVol() : menuMusicVol());
   for (const h of activeMusicHowls()) {
     try {
       const current = /** @type {number} */ (h.volume());
@@ -558,7 +566,7 @@ function materializeMenuTracks(urls, opts) {
   menuMusicTracks = urls.map((url, i) => new Howl({
     src: Array.isArray(url) ? url : [url],
     loop,
-    volume: _isMuted ? 0 : _musicVol,
+    volume: _isMuted ? 0 : menuMusicVol(),
     // * Boot only fetches track 0. Later tracks warm after the current one starts.
     preload: i === 0,
     html5: true,
@@ -574,7 +582,7 @@ function materializeMenuTracks(urls, opts) {
         && track
         && !track.playing()
       ) {
-        track.volume(_isMuted ? 0 : _musicVol);
+        track.volume(_isMuted ? 0 : menuMusicVol());
         track.play();
       }
     },
@@ -645,7 +653,7 @@ function startMenuTrack(track) {
     return;
   }
   if (track.state() === "unloaded") track.load();
-  track.volume(_isMuted ? 0 : _musicVol);
+  track.volume(_isMuted ? 0 : menuMusicVol());
   track.play();
 }
 

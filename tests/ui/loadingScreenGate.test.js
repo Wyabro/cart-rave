@@ -126,6 +126,59 @@ describe("loadingScreen — progress floor + ambient ticker", () => {
     }, { levelId: "classicRecord", minVisibleMs: 0 });
   });
 
+  // * LOAD-COHESION-1: all four arenas share the unified motif SVG while keeping
+  // * the legacy loadshots DECOR_SIGNATURE counts isolated per theme.
+  it("mounts unified motif SVG and isolated signature counts for all four arenas", async () => {
+    const overlay = document.getElementById("cr-mode-load");
+    const cases = [
+      {
+        levelId: "classicRecord",
+        theme: "classic",
+        title: "CART RAVE",
+        meta: "AISLE 01",
+        sig: { vinyl: 1, laser: 3, crowdSpan: 5, furnBox: 0, furnChair: 0, seaSun: 0, seaWaterSpan: 0, seaDeck: 0 },
+      },
+      {
+        levelId: "backrooms",
+        theme: "backrooms",
+        title: "THE STOREROOMS",
+        meta: "AISLE 02",
+        sig: { vinyl: 0, laser: 0, crowdSpan: 0, furnBox: 3, furnChair: 1, seaSun: 0, seaWaterSpan: 0, seaDeck: 0 },
+      },
+      {
+        levelId: "zanzibar",
+        theme: "zanzibar",
+        title: "SUNDIAL STATION",
+        meta: "AISLE 03",
+        sig: { vinyl: 0, laser: 0, crowdSpan: 0, furnBox: 0, furnChair: 0, seaSun: 1, seaWaterSpan: 3, seaDeck: 1 },
+      },
+      {
+        levelId: "rooftop",
+        theme: "rooftop",
+        title: "NIGHT SHIFT",
+        meta: "AISLE 04",
+        sig: { vinyl: 0, laser: 0, crowdSpan: 0, furnBox: 0, furnChair: 0, seaSun: 0, seaWaterSpan: 0, seaDeck: 0 },
+      },
+    ];
+
+    for (const c of cases) {
+      await withModeEntryLoading(() => {
+        expect(overlay.classList.contains(`cr-load--${c.theme}`)).toBe(true);
+        expect(overlay.querySelector(".cr-load__title")?.textContent).toBe(c.title);
+        expect(overlay.querySelector(".cr-load__meta")?.textContent).toBe(c.meta);
+        expect(overlay.querySelectorAll(".cr-load__svg.cr-load__motif")).toHaveLength(1);
+        expect(overlay.querySelectorAll(".cr-load__vinyl")).toHaveLength(c.sig.vinyl);
+        expect(overlay.querySelectorAll(".cr-load__laser")).toHaveLength(c.sig.laser);
+        expect(overlay.querySelectorAll(".cr-load__crowd span")).toHaveLength(c.sig.crowdSpan);
+        expect(overlay.querySelectorAll(".furn-box")).toHaveLength(c.sig.furnBox);
+        expect(overlay.querySelectorAll(".furn-chair")).toHaveLength(c.sig.furnChair);
+        expect(overlay.querySelectorAll(".sea-sun")).toHaveLength(c.sig.seaSun);
+        expect(overlay.querySelectorAll(".sea-water span")).toHaveLength(c.sig.seaWaterSpan);
+        expect(overlay.querySelectorAll(".sea-deck")).toHaveLength(c.sig.seaDeck);
+      }, { levelId: c.levelId, minVisibleMs: 0 });
+    }
+  });
+
   it("clears the ambient ticker when the task throws, not only on success", async () => {
     const boom = new Error("play bootstrap exploded");
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
