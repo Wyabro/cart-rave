@@ -12,6 +12,11 @@ Chronological record of shipped work, newest first.
 > **Convention:** As items ship, move their completed writeup here (out of ROADMAP.md / project-state.md).
 
 ---
+### December 8, 2026 — BUNDLE-KEY-1 (Orchestration Bundle Key Parity Tests — CLOSED)
+
+- *(Tech Debt · Low · Routine)* **BUNDLE-KEY-1** — ✅ **CLOSED 12-08**. Added `tests/orchestration/bundleKeyContracts.test.js` (7/7 passing) asserting exact bidirectional key parity between caller-supplied objects and consumer-read keys across all lazily-loaded orchestration boundaries: `gameBootCtx ↔ bootGameSystems(ctx)`, `createMenuPlayEntry`, `createLevelOrchestration`, `createCartOrchestration`, `createRoundLifecycle`, `createLoopDeps`, and `loop.attachPhaseDeps`.
+
+---
 ### December 8, 2026 — DEMOTE-COUNTDOWN-1 (Verified Landed + Pinned by Unit Test — CLOSED)
 
 - *(Engineering · Low · Routine)* **DEMOTE-COUNTDOWN-1** — ✅ **CLOSED 12-08**. Verified both halves already landed in code (`src/netcode.js` `applyHostMigration` invokes `callbacks.onHostDemoted?.()` on `previousHostId === youConnId && !nextIsHost` → `gameBoot.js` `clearRoundCountdownTimeout()`; `src/orchestration/roundLifecycle.js` `startRunningAt` guards with `if (!Netcode.getIsHost()) return;`) and pinned the demotion-only callback contract in `tests/netcode/hostMigration.test.js`.

@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-08T21:33:07.923Z",
-    "commit": "70fd3e08"
+    "at": "2026-12-08T21:35:02.816Z",
+    "commit": "8a650e6c"
   },
-  "source_digest": "1e0d6e77",
+  "source_digest": "0f6baf66",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1077,11 +1077,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 1,
+          "Medium": 2,
           "High": 1,
           "Low": 2
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "GROCERY-SPILL-GFX-1-PT-1 — upgraded in-cart grocery pile & hit spill eruption",
+            "notes": "**Owed: Wyatt playtest — GROCERY-SPILL-GFX-1-PT-1 — in-cart groceries read as a layered, dome-mounded overflowing pile (with depth shading, tilted crest/baguettes, and pop-in on phase step-up) and cart-hit spills erupt in a high radial arc with lively floor bounce, splash droplets, and lingering fluttering receipts.** Local build (not yet deployed).<br>1. Start a Solo round locally (`npm run dev:local`) and inspect carts at baseline (10), mid (20), and boss (30) cargo fill: verify mounded layering, depth contrast, organic tilt, and elastic pop-in on step-up with no ugly wall clipping.<br>2. Ram or tip a stocked/boss cart to trigger a grocery spill: verify the high radial fountain arc, bouncing/rolling floor groceries, milk/juice splash droplets, and fluttering receipts hanging in the air.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "DEPS-ANIME-1-PT-1 — UI/HUD & cart pulse animations after animejs 5.0.1 upgrade",
@@ -1112,7 +1118,7 @@
         "title": "Tech Debt",
         "counts": {
           "Medium": 3,
-          "Low": 10
+          "Low": 9
         },
         "rows": [
           {
@@ -1134,13 +1140,6 @@
             "id": "DIR-1",
             "item": "Directive modifiers without mutating `CONFIG`",
             "notes": "",
-            "ship1": null
-          },
-          {
-            "pri": "Low",
-            "id": "BUNDLE-KEY-1",
-            "item": "Assert remaining lazily-loaded orchestration bundle keys",
-            "notes": "**Filed 08-16 from the fragile-system audit.** BUNDLE-1 Levers C–E put gameBoot / menuPlayEntry / levelOrchestration / netcode+cartOrchestration behind dynamic imports. CB-SEAM-1 plus `DEFERRED_GAME_CALLBACK_KEYS` cover the netcode table only. A missing key on the rest of those bundles is still a silent no-op. Inventory the live context/deps objects those loaders supply and assert each key on both sides. Not a reopen of BUNDLE-1.",
             "ship1": null
           },
           {
