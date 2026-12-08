@@ -515,8 +515,148 @@ function compileBuildingMasses(building) {
       building.depth * building.setbackScale * 0.42,
       0x344254,
     ));
+  } else if (
+    building.band === "mid"
+    && !building.landmark
+    && building.roofY > -28
+    && building.roofY < 20
+    && building.width >= 16
+    && building.depth >= 16
+  ) {
+    // Cohesive rooftop HVAC cooling-tower or elevated water-tank clusters on select flat-roof blocks,
+    // strictly centered inside the roof footprint (zero random wall attachments).
+    let hash = 0;
+    for (let i = 0; i < building.id.length; i += 1) {
+      hash = (hash * 31 + building.id.charCodeAt(i)) >>> 0;
+    }
+    const mode = hash % 5;
+    const c = Math.cos(building.yaw);
+    const s = Math.sin(building.yaw);
+    const placeOnRoof = (dx, dz, y, w, h, d, col) => {
+      trim.push(massBox(
+        building,
+        building.x + dx * c + dz * s,
+        building.roofY + y,
+        building.z - dx * s + dz * c,
+        w,
+        h,
+        d,
+        col,
+      ));
+    };
+    if (mode === 0) {
+      // Twin industrial HVAC cooling-tower modules with galvanized intake hoods.
+      for (const side of [-1, 1]) {
+        placeOnRoof(side * 3.1, 0, 1.3, 4.2, 2.6, 5.2, 0x3b495b);
+        placeOnRoof(side * 3.1, 0, 2.85, 3.4, 0.55, 4.4, 0x677788);
+      }
+    } else if (mode === 1) {
+      // Compact urban wooden water tower on four steel legs.
+      for (const lx of [-1.6, 1.6]) {
+        for (const lz of [-1.6, 1.6]) {
+          placeOnRoof(lx, lz, 1.4, 0.45, 2.8, 0.45, 0x596573);
+        }
+      }
+      placeOnRoof(0, 0, 2.95, 4.2, 0.35, 4.2, 0x7a8591);
+      placeOnRoof(0, 0, 4.7, 3.8, 3.2, 3.8, 0x6e544a);
+      placeOnRoof(0, 0, 6.55, 4.3, 0.5, 4.3, 0x4b5768);
+    }
   }
   return { shafts, trim };
+}
+
+const METRO_VIADUCT_Z = -105;
+const METRO_VIADUCT_Y = -24;
+const METRO_VIADUCT_HALF_SPAN = 232;
+
+/**
+ * Picks the deterministic mid-ring tower hosting the distant construction tower crane,
+ * strictly clear of the moon corridor and inner canyon.
+ *
+ * @param {ReturnType<typeof createNightShiftCityPlan>} plan
+ */
+function selectTowerCraneHost(plan) {
+  const candidates = plan.buildings
+    .filter((b) => (
+      b.band === "mid"
+      && !b.landmark
+      && b.silhouette !== "crown"
+      && b.x > 55
+      && b.z < 45
+      && b.roofY > -2
+      && angularAbs(Math.atan2(b.z, b.x) - MOON_AZIMUTH) > 0.75
+    ))
+    .sort((a, b) => b.roofY - a.roofY || a.id.localeCompare(b.id));
+  return candidates[0] ?? null;
+}
+
+/**
+ * Compiles the orthogonal elevated metro rail viaduct along z = -105 (between the z = -78
+ * and z = -132 city blocks) plus the distant tower-crane silhouette into skylineTrim instances
+ * (0 extra draw calls; automatically gated off on Low).
+ *
+ * @param {ReturnType<typeof createNightShiftCityPlan>} plan
+ */
+function compileMetroHorizonTrim(plan) {
+  const viaduct = [];
+  const crane = [];
+
+  // 1. Elevated metro viaduct: concrete box-girder deck, twin side parapets, and avenue-aligned piers.
+  const span = METRO_VIADUCT_HALF_SPAN * 2;
+  viaduct.push(
+    { x: 0, y: METRO_VIADUCT_Y, z: METRO_VIADUCT_Z, yaw: 0, width: span, height: 1.8, depth: 5.2, color: 0x384556 },
+    { x: 0, y: METRO_VIADUCT_Y + 1.35, z: METRO_VIADUCT_Z - 2.35, yaw: 0, width: span, height: 0.95, depth: 0.45, color: 0x566678 },
+    { x: 0, y: METRO_VIADUCT_Y + 1.35, z: METRO_VIADUCT_Z + 2.35, yaw: 0, width: span, height: 0.95, depth: 0.45, color: 0x566678 },
+  );
+  const pierHeight = METRO_VIADUCT_Y - 0.9 - STREET_GROUND_Y;
+  const pierMidY = STREET_GROUND_Y + pierHeight * 0.5;
+  for (const pierX of [-213, -159, -105, -51, 0, 51, 105, 159, 213]) {
+    viaduct.push(
+      { x: pierX, y: pierMidY, z: METRO_VIADUCT_Z, yaw: 0, width: 2.6, height: pierHeight, depth: 3.4, color: 0x2f3b4b },
+      { x: pierX, y: METRO_VIADUCT_Y - 1.5, z: METRO_VIADUCT_Z, yaw: 0, width: 4.8, height: 1.4, depth: 5.4, color: 0x485668 },
+    );
+  }
+
+  // 2. Distant lattice construction crane atop one tall East/NE mid-ring tower.
+  const host = selectTowerCraneHost(plan);
+  let craneStrobes = [];
+  if (host) {
+    const baseY = host.roofY;
+    const mastH = 26;
+    const jibY = baseY + mastH;
+    const jibLen = 30;
+    const counterLen = 11;
+    const jibYaw = -Math.PI / 6;
+    const cos = Math.cos(jibYaw);
+    const sin = Math.sin(jibYaw);
+    const placeCrane = (along, y, width, height, depth, color) => {
+      crane.push({
+        x: host.x + along * cos,
+        y,
+        z: host.z - along * sin,
+        yaw: jibYaw,
+        width,
+        height,
+        depth,
+        color,
+      });
+    };
+    // Base collar, vertical mast, operator cab, apex cathead, main jib boom, and counterweight.
+    crane.push(
+      { x: host.x, y: baseY + 1.1, z: host.z, yaw: 0, width: 4.6, height: 2.2, depth: 4.6, color: 0x4d5b6c },
+      { x: host.x, y: baseY + mastH * 0.5, z: host.z, yaw: 0, width: 1.9, height: mastH, depth: 1.9, color: 0x7d8b98 },
+      { x: host.x, y: jibY + 3.4, z: host.z, yaw: 0, width: 1.35, height: 6.8, depth: 1.35, color: 0x929fa8 },
+    );
+    placeCrane(2.0, jibY - 1.4, 2.4, 2.2, 2.2, 0xb88644);
+    placeCrane((jibLen - counterLen) * 0.5, jibY + 0.6, jibLen + counterLen, 1.45, 1.35, 0x8b99a6);
+    placeCrane(-counterLen + 1.8, jibY - 0.1, 3.6, 2.4, 2.6, 0x4d5966);
+    craneStrobes = [
+      { x: host.x, y: jibY + 7.2, z: host.z },
+      { x: host.x + jibLen * cos, y: jibY + 1.6, z: host.z - jibLen * sin },
+    ];
+  }
+
+  return { viaduct, crane, craneStrobes };
 }
 
 /** @param {ReturnType<typeof createNightShiftCityPlan>["buildings"][number]} building */
@@ -2796,16 +2936,17 @@ const SEARCHLIGHT_FRAGMENT = /* glsl */ `
  *
  * @param {THREE.Group} root
  * @param {ReturnType<typeof createNightShiftCityPlan>} plan
- * @param {{ reducedMotion?: boolean }} [options]
+ * @param {{ reducedMotion?: boolean, craneStrobes?: Array<{ x: number, y: number, z: number }> }} [options]
  */
 function createNightShiftAmbientCity(root, plan, options = {}) {
   const reducedMotion = options.reducedMotion ?? (
     typeof window !== "undefined"
       && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true
   );
+  const extraStrobes = options.craneStrobes ?? [];
   const random = makeRng(plan.seed ^ 0x6a09e667);
 
-  // 1. Pulsing aviation warning strobes atop the tallest skyline towers above the horizon.
+  // 1. Pulsing aviation warning strobes atop the tallest skyline towers + distant tower crane.
   const strobeTargets = plan.buildings
     .filter((b) => (
       b.id !== NIGHT_SHIFT_MAST_BUILDING_ID
@@ -2822,6 +2963,15 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
       phase: index * 1.13 + random() * 2.0,
       rate: 0.0014 + random() * 0.0007,
     }));
+  for (const [index, pt] of extraStrobes.entries()) {
+    strobeTargets.push({
+      x: pt.x,
+      y: pt.y,
+      z: pt.z,
+      phase: 0.5 + index * 1.4,
+      rate: 0.0021,
+    });
+  }
   const strobeGeometry = new THREE.SphereGeometry(0.55, 6, 4);
   const strobeMaterial = new THREE.MeshBasicMaterial({
     color: 0xffffff,
@@ -2890,24 +3040,52 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
   }
   if (searchlights.instanceColor) searchlights.instanceColor.needsUpdate = true;
 
-  // 3. Lively street-level traffic glints along the aligned -94m orthogonal avenue grid (+-51, +-105, +-159).
+  // 3. Lively street-level traffic glints along the aligned -94m orthogonal avenue grid (+-51, +-105, +-159)
+  // plus two 6-car elevated metro trains gliding along the z = -105 transit viaduct (same 1 InstancedMesh).
   const roadOffsets = [-159, -105, -51, 51, 105, 159];
   const trafficSpecs = [];
   for (const offset of roadOffsets) {
     for (const alongX of [false, true]) {
       for (const dir of [-1, 1]) {
-        for (let car = 0; car < 3; car += 1) {
+        for (let car = 0; car < 4; car += 1) {
           trafficSpecs.push({
+            kind: "street",
             offset: offset + dir * 2.25,
+            y: -93.45,
             alongX,
             dir,
-            start: -180 + random() * 360,
+            start: -185 + random() * 370,
             speed: 14 + random() * 14,
-            span: 360,
-            isHeadlight: car % 2 === 0,
+            span: 370,
+            scale: [1, 1, 1],
+            color: car % 2 === 0 ? 0xfff0c2 : 0xff3b6b,
           });
         }
       }
+    }
+  }
+  // Two opposing 6-car elevated metro trains gliding along the orthogonal z = -105 viaduct.
+  let metroCarCount = 0;
+  for (const [trainIdx, dir] of [-1, 1].entries()) {
+    const trainStart = trainIdx === 0 ? -95 : 80;
+    const trainSpeed = 28;
+    const carSpacing = 8.4;
+    for (let car = 0; car < 6; car += 1) {
+      const isLead = car === 0;
+      const isTail = car === 5;
+      trafficSpecs.push({
+        kind: "metro",
+        offset: METRO_VIADUCT_Z + dir * 1.05,
+        y: METRO_VIADUCT_Y + 2.05,
+        alongX: true,
+        dir,
+        start: trainStart - dir * car * carSpacing,
+        speed: trainSpeed,
+        span: METRO_VIADUCT_HALF_SPAN * 2 - 12,
+        scale: [1.65, 3.4, 4.2],
+        color: isLead ? 0xfff3c4 : isTail ? 0xff466e : 0x7ceeff,
+      });
+      metroCarCount += 1;
     }
   }
   const trafficGeometry = new THREE.BoxGeometry(0.76, 0.32, 1.75);
@@ -2920,7 +3098,7 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
   traffic.name = "night-shift-street-traffic";
   const trafficColor = new THREE.Color();
   for (const [index, car] of trafficSpecs.entries()) {
-    traffic.setColorAt(index, trafficColor.setHex(car.isHeadlight ? 0xfff0c2 : 0xff3b6b));
+    traffic.setColorAt(index, trafficColor.setHex(car.color));
   }
   if (traffic.instanceColor) traffic.instanceColor.needsUpdate = true;
 
@@ -2960,12 +3138,14 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
     for (const [index, car] of trafficSpecs.entries()) {
       const span = car.span ?? 360;
       const raw = ((car.start + car.dir * car.speed * t + span * 0.5) % span + span) % span - span * 0.5;
-      pos.set(car.alongX ? raw : car.offset, -93.45, car.alongX ? car.offset : raw);
+      pos.set(car.alongX ? raw : car.offset, car.y, car.alongX ? car.offset : raw);
       euler.set(0, car.alongX ? Math.PI / 2 : 0, 0);
       quat.setFromEuler(euler);
+      scale.set(car.scale[0], car.scale[1], car.scale[2]);
       matrix.compose(pos, quat, scale);
       traffic.setMatrixAt(index, matrix);
     }
+    scale.set(1, 1, 1);
     traffic.instanceMatrix.needsUpdate = true;
   }
   writeAmbientState(0);
@@ -2983,8 +3163,10 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
     traffic,
     diagnostics: Object.freeze({
       strobeCount: strobeTargets.length,
+      craneStrobeCount: extraStrobes.length,
       searchlightCount: searchlightAnchors.length,
       trafficCount: trafficSpecs.length,
+      metroCarCount,
       hasGameplayCollider: false,
       reducedMotion,
     }),
@@ -3145,6 +3327,8 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
       extendedTrimSpecs.push(...trim);
     }
   }
+  const metroHorizon = compileMetroHorizonTrim(plan);
+  extendedTrimSpecs.push(...metroHorizon.viaduct, ...metroHorizon.crane);
 
   const coreSkyline = new THREE.InstancedMesh(unitBox, materials.skylineCore, coreSpecs.length);
   coreSkyline.name = "night-shift-skyline-core";
@@ -3212,7 +3396,10 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   const telecomMast = createNightShiftTelecomMast(root, plan, materials, options);
   const roofDressing = createNightShiftRoofDressing(root, plan, materials);
   const streets = createNightShiftStreetGrid(root, plan);
-  const ambientCity = createNightShiftAmbientCity(root, plan, options);
+  const ambientCity = createNightShiftAmbientCity(root, plan, {
+    ...options,
+    craneStrobes: metroHorizon.craneStrobes,
+  });
 
   function applyQualityTier(knobs) {
     const fullCity = knobs.skyExtras !== false;
@@ -3246,6 +3433,8 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     telecomMast: telecomMast.diagnostics,
     roofDressing: roofDressing.diagnostics,
     ambientCity: ambientCity.diagnostics,
+    metroViaductParts: metroHorizon.viaduct.length,
+    towerCraneParts: metroHorizon.crane.length,
   });
   root.userData.nightShiftCity = diagnostics;
 

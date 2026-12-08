@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-08T15:31:20.830Z",
-    "commit": "095014e3"
+    "at": "2026-12-08T15:38:30.410Z",
+    "commit": "42626522"
   },
-  "source_digest": "ca6593ad",
+  "source_digest": "3b3fa8c9",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -984,9 +984,9 @@
         "state": "done"
       },
       {
-        "id": "NIGHT-SHIFT-GFX-GRID/RIM/STAGE-1",
-        "what": "Night Shift 3-card pass (orthogonal grid/roof, marquee/rim/spawns, stages/turbines)",
-        "status": "✅ local (pushed); NIGHT-SHIFT-GFX-GRID/RIM/STAGE-1-PT-1 owed",
+        "id": "NIGHT-SHIFT-GFX-GRID/RIM/STAGE/METRO-1",
+        "what": "Night Shift 4-card pass (orthogonal grid/roof, marquee/rim/spawns, stages/turbines, metro/crane/traffic)",
+        "status": "✅ local (pushed); NIGHT-SHIFT-GFX-*-1-PT-1 owed",
         "state": "done"
       },
       {
@@ -997,7 +997,7 @@
       }
     ],
     "next_actions": [
-      "NIGHT-SHIFT-GFX-STAGE-1: playtest NIGHT-SHIFT-GFX-STAGE-1-PT-1 (plus GRID/RIM-1-PT-1).",
+      "NIGHT-SHIFT-GFX-METRO-1: playtest NIGHT-SHIFT-GFX-METRO-1-PT-1 (plus GRID/RIM/STAGE-1-PT-1).",
       "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: DEATH-ARENA-GFX-PT-1, SHATTER-GFX-PT-1, RAVE-GFX-*-PT-1, STORE-GFX-*-PT-1, SUNDIAL-GFX-*-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
@@ -1160,13 +1160,13 @@
           {
             "pri": "High",
             "item": "LOBBY-OPT-1 — Optimistic READY UP!, staged P2P handshake states & debounced menu writes",
-            "notes": "**Pulled forward 12-08 (Wyatt).** Instant Optimistic UI flip on `READY UP!` → `READY!` with Spring confirmation (reconciles on server snapshot), staged Perceived Latency micro-states on Friends lobby lanes (`JOINING AISLE` → `LINKING PEER` → `READY`), Optimistic copy-invite feedback, and Debounced player-name (`180ms`) / custom-hue (`80ms`) persistence. Files: `src/hud.js`, `src/ui/cart-rave-menu.js`, `src/ui/styles/hud.css`. Lane: **Standard**.",
+            "notes": "**Implemented locally 12-08.** Instant Optimistic UI flip on `READY UP!` → `READY!` (`resolveOptimisticReadyState`, 1500ms timeout/reconcile on server snapshot) across Quickplay & Friends CHECKOUT LINE, staged Perceived Latency lane/link micro-states (`resolveLobbyLaneStatus`, `LINKING PEER…`, `JOINING AISLE…`, `READY · SYNCING`) with staggered lane entry, Optimistic `COPIED!` overshoot pop on invite copy, and debounced player-name (`180ms`) & custom-hue (`80ms`) persistence. Unit tests: `tests/ui/lobbyOpt.test.js` (2/2). Review in **LOBBY-OPT-1-PT-1**.",
             "ship1": null
           },
           {
             "pri": "High",
             "item": "HUD-FEED-FLIP-1 — Kill-feed FLIP stack reflow + Overshoot/Glitch emphasis on combos & spills",
-            "notes": "**Pulled forward 12-08 (Wyatt).** Smooth transform-only FLIP reflow when new transaction-log rows prepend (no jarring snap), Overshoot + Halftone pop on `+N` score floats and combo tier-ups (`RAMPAGE`/`SAVAGE`/`CARNAGE`), and subtle Glitch emphasis on marquee/spill rows. Files: `src/hud.js`, `src/animations.js`, `src/ui/styles/hud.css`. Lane: **Standard**. `prefers-reduced-motion` uses instant prepend without glitch.",
+            "notes": "**Implemented locally 12-08.** Added transform-only WAAPI FLIP stack reflow in `addKillFeedEntry()` (`computeFlipDeltas`), SAVAGE/CARNAGE Glitch + SPILLED Halftone emphasis (`classifyKillFeedEmphasis`, `data-emphasis`), and Overshoot + Halftone backing on marquee `+N` score floats (`data-marquee=\"1\"`), all gated for `prefers-reduced-motion`. Unit tests: `tests/ui/hudFeedFlip.test.js` (2/2). Review in **HUD-FEED-FLIP-1-PT-1**.",
             "ship1": null
           },
           {
@@ -1210,15 +1210,33 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 17,
+          "High": 20,
           "Medium": 33,
           "Low": 4
         },
         "rows": [
           {
             "pri": "High",
+            "item": "HUD-FEED-FLIP-1-PT-1 — Kill-feed smooth stack slide, combo glitch & marquee score pop",
+            "notes": "**Owed: Wyatt playtest — HUD-FEED-FLIP-1-PT-1 — new transaction-log entries smoothly slide older rows down instead of snapping, combo/spill rows stand out, and big score floats pop with a halftone stamp.** Local build (not yet deployed).<br>1. Start Solo on any arena and score 2–3 KOs in quick succession: verify existing rows in the top-right transaction log smoothly slide downward when a new entry appears (no hard snap) and the list stays capped at 4 rows.<br>2. Chain into SAVAGE or CARNAGE (or trigger a Spill Bonus): verify the marquee feed row shows its accent bar + quick glitch/halftone punch and the center `+N` score float pops cleanly with a halftone backing.<br>3. Verify readability stays crisp and nothing overlaps the center announcer or boost meter.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "LOBBY-OPT-1-PT-1 — Optimistic READY UP!, staged lobby link states & debounced name/hue saves",
+            "notes": "**Owed: Wyatt playtest — LOBBY-OPT-1-PT-1 — clicking READY UP! and COPY responds instantly without lag, lobby lanes show clear syncing/joining status, and typing a name or dragging custom hue stays smooth.** Local build (not yet deployed).<br>1. Open Friends mode in two tabs and click READY UP! in either tab: verify the button and your lane flip immediately to READY without waiting for the round-trip, then settle cleanly once confirmed.<br>2. Click COPY on the room code: verify it pops to COPIED! right away (and still reveals the manual link box if clipboard permission is denied).<br>3. Watch the lobby status text while joining or toggling ready: verify lane rows animate in cleanly and show clear syncing/linking feedback instead of freezing.<br>4. On the main menu, type rapidly in the player name box and drag the custom hue slider: verify the 3D cart preview updates live without stutter and the final name/hue sticks after reload.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
             "item": "TOUCH-SLAB-1-PT-1 — Mobile Fight Night slab controls, boost charge pop & joystick edge pull",
             "notes": "**Owed: Wyatt playtest — TOUCH-SLAB-1-PT-1 — mobile controls read as crisp opaque slabs with smooth FPS, charged Boost pops on release, and the stick ring pulls slightly at max tilt.** Local build (not yet deployed).<br>1. Open Cart Clash on a phone (or mobile touch emulator) and start a Solo round: verify BOOST, HOP, and the joystick ring read as crisp dark-ink slabs with sharp borders and zero blurry glass halo over the arena.<br>2. Hold BOOST to charge and then release: verify the button compresses while charging, fills cleanly behind the label, and gives a quick pop when released.<br>3. Drag the joystick all the way past its outer rim and let go: verify the outer ring nudges slightly toward your thumb and springs smoothly back to center on release without affecting steering.<br>4. Verify FPS stays smooth and controls sit cleanly above the bottom score bar in both portrait and short landscape.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-GFX-METRO-1-PT-1 - Night Shift elevated metro viaduct/trains, distant tower crane, rooftop cooling/water-tank clusters, and expanded avenue traffic",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-METRO-1-PT-1 - Night Shift downtown skyline feels alive with a grid-aligned elevated metro line, distant construction crane, purposeful rooftop mechanicals, and smooth Low-tier gating.** Local build (pushed, not yet deployed).<br>1. Start Solo on Night Shift on High and look North over the rooftop edge: verify the elevated concrete rail viaduct along the outer avenue (`z = -105`) with two opposing 6-car glowing metro trains gliding cleanly between the orthogonal city blocks.<br>2. Pan across the East/North-East skyline: verify the distant construction tower-crane silhouette with red aviation warning strobes sits cleanly clear of the moon vista.<br>3. Inspect surrounding flat-roof mid-rise buildings and the street canyons below: verify twin HVAC cooling-tower clusters, elevated water tanks, and lively orthogonal avenue traffic aligned to the streets (zero crooked or floating wall props).<br>4. Reload with `?preset=low` and verify the extended metro/crane/traffic gate off cleanly with deep Rule 3 blacks and smooth FPS.",
             "ship1": null
           },
           {

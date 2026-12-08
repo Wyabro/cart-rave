@@ -753,10 +753,16 @@ describe("Night Shift city architecture", () => {
     expect(sprawl.material.uniforms.uAbyss.value.getHex())
       .toBe(skyMesh.material.uniforms.uAbyss.value.getHex());
     atmo.dispose();
+    const streetCarCount = ambient.traffic.count - ambient.diagnostics.metroCarCount;
     for (let i = 0; i < ambient.traffic.count; i++) {
       ambient.traffic.getMatrixAt(i, m);
       p.setFromMatrixPosition(m);
-      expect(p.y).toBeLessThan(-90);
+      if (i < streetCarCount) {
+        expect(p.y).toBeLessThan(-90);
+      } else {
+        expect(p.y).toBeLessThan(-18);
+        expect(Math.abs(p.z + 105)).toBeLessThan(2.5);
+      }
     }
 
     const beforeTraffic = Float32Array.from(ambient.traffic.instanceMatrix.array);
@@ -934,6 +940,73 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
     expect(subConeVerts).toBeGreaterThan(200);
 
     finish.dispose();
+  });
+
+  it("adds elevated metro viaduct, animated transit trains, rooftop mechanicals, and distant crane at 0 extra draw calls", () => {
+    const root = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial();
+    const plan = createNightShiftCityPlan();
+    const architecture = createNightShiftCityArchitecture(
+      root,
+      plan,
+      [],
+      createTestMaterials(material),
+      { reducedMotion: false },
+    );
+
+    expect(architecture.diagnostics.lowDrawCalls).toBe(12);
+    expect(architecture.diagnostics.fullDrawCalls).toBe(15);
+    expect(architecture.diagnostics.metroViaductParts).toBeGreaterThan(15);
+    expect(architecture.diagnostics.towerCraneParts).toBe(6);
+    expect(architecture.diagnostics.ambientCity.metroCarCount).toBe(12);
+    expect(architecture.diagnostics.ambientCity.craneStrobeCount).toBe(2);
+
+    // Low tier gates off extended skyline trim (viaduct + crane + extended rooftop clusters) and traffic.
+    architecture.applyQualityTier({ skyExtras: true });
+    const fullTrimCount = architecture.skylineTrim.count;
+    architecture.applyQualityTier({ skyExtras: false });
+    const lowTrimCount = architecture.skylineTrim.count;
+    expect(lowTrimCount).toBeLessThan(fullTrimCount);
+    expect(architecture.ambientCity.traffic.visible).toBe(false);
+
+    // High tier animates the 12 metro cars smoothly along the z = -105 viaduct without leaving the avenue.
+    architecture.applyQualityTier({ skyExtras: true });
+    expect(architecture.ambientCity.traffic.visible).toBe(true);
+    const traffic = architecture.ambientCity.traffic;
+    const totalTraffic = architecture.diagnostics.ambientCity.trafficCount;
+    const firstMetroIndex = totalTraffic - 12;
+    const matA = new THREE.Matrix4();
+    const matB = new THREE.Matrix4();
+    const posA = new THREE.Vector3();
+    const posB = new THREE.Vector3();
+
+    architecture.update(0);
+    traffic.getMatrixAt(firstMetroIndex, matA);
+    posA.setFromMatrixPosition(matA);
+    architecture.update(2500);
+    traffic.getMatrixAt(firstMetroIndex, matB);
+    posB.setFromMatrixPosition(matB);
+
+    expect(Math.abs(posA.z + 105)).toBeLessThan(2.5);
+    expect(Math.abs(posB.z + 105)).toBeLessThan(2.5);
+    expect(posA.y).toBeLessThan(-18);
+    expect(Math.abs(posB.x - posA.x)).toBeGreaterThan(40);
+
+    // Crane strobes sit clear of the moon azimuth corridor.
+    const moonAzimuth = Math.atan2(NIGHT_SHIFT_MOON.z, NIGHT_SHIFT_MOON.x);
+    const strobes = architecture.ambientCity.strobes;
+    const strobeCount = architecture.diagnostics.ambientCity.strobeCount;
+    const strobePos = new THREE.Vector3();
+    for (let i = strobeCount - 2; i < strobeCount; i += 1) {
+      strobes.getMatrixAt(i, matA);
+      strobePos.setFromMatrixPosition(matA);
+      const angle = Math.atan2(strobePos.z, strobePos.x);
+      const delta = Math.abs((((angle - moonAzimuth) + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI);
+      expect(delta).toBeGreaterThan(0.65);
+    }
+
+    architecture.dispose();
+    material.dispose();
   });
 });
 
