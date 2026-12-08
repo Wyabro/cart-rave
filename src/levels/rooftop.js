@@ -342,7 +342,13 @@ export function initRooftop(scene, world, config) {
   roofKey.position.set(-20, 32, 18);
   const cityUplight = new THREE.PointLight(0xff7855, 42, 220, 2);
   cityUplight.position.set(0, -28, 0);
-  root.add(moonHemi, roofKey, cityUplight);
+  // Colored club bounce: Side A (cyan) and Side B (violet) throw neon light across the wet deck.
+  // High/Med only (toggled in applyQualityTier); keeps cart/launcher contrast intact.
+  const stageBounceWest = new THREE.PointLight(0x35d9e8, 26, 34, 2);
+  stageBounceWest.position.set(-17, 4.6, 0);
+  const stageBounceEast = new THREE.PointLight(0xa35cff, 26, 34, 2);
+  stageBounceEast.position.set(17, 4.6, 0);
+  root.add(moonHemi, roofKey, cityUplight, stageBounceWest, stageBounceEast);
 
   for (const roof of NIGHT_SHIFT_BLOCKOUT_LAYOUT.mainRoofs) {
     addBox(root, world, {
@@ -444,6 +450,8 @@ export function initRooftop(scene, world, config) {
     partyDressing.applyQualityTier(knobs);
     atmosphere.applyQualityTier(knobs);
     cityUplight.visible = knobs.skyExtras !== false;
+    stageBounceWest.visible = knobs.skyExtras !== false;
+    stageBounceEast.visible = knobs.skyExtras !== false;
   }
   applyQualityTier(getQualityKnobs());
 

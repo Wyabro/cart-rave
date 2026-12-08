@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-07T08:27:08.523Z",
-    "commit": "28b301ad"
+    "at": "2026-12-08T06:10:44.694Z",
+    "commit": "34b8a044"
   },
-  "source_digest": "0b5ab89e",
+  "source_digest": "8d79603c",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1150,7 +1150,7 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 12,
+          "High": 13,
           "Medium": 33,
           "Low": 4
         },
@@ -1177,6 +1177,12 @@
             "pri": "High",
             "item": "NIGHT-SHIFT-GFX-COHESION-1-PT-1 - Night Shift seamless fade-to-black city sprawl, aligned streets/plinths, and crafted rooftop club detail",
             "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-COHESION-1-PT-1 - Night Shift seamless horizon fade, aligned 27m concrete jungle + skyscraper plinths, and cohesive backlit LED rooftop club detail.** Local build (pushed, not yet deployed).<br>1. Pan around the horizon and look down over every roof edge on High: verify the concrete jungle fades smoothly off to deep nocturnal black with zero visible skybox edge or seam.<br>2. Look down at the 3D roads below (`±51`, `±78`) and the surrounding near/mid skyscraper bases: verify the 3D streets flow seamlessly into the aligned 27m shader avenues and skyscrapers sit cleanly on dark sidewalk/podium pads.<br>3. Inspect the roof deck and Side A / Side B stages: verify the backlit LED dance-floor panels, flush steel cable-tray conduits with thin cyan/violet neon pinstriping, stage-anchored gobo club washes, and warm-tungsten + club-accent festoons.<br>4. Repeat on `?preset=low` and verify smooth FPS, clean cart/launcher contrast, and zero roof z-fighting.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-GFX-POLISH-1-PT-1 - Night Shift neon-lit deck, smog-lit horizon, brighter skyline, and a working city-sprawl ground",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-POLISH-1-PT-1 - Night Shift overall visual polish.** Local build (not yet pushed or deployed). Also fixes a GLSL compile error that kept the city-sprawl ground from rendering, so COHESION-1-PT-1 step 1-2 can now be judged.<br>1. Run `npm run dev:local`, open Night Shift (`?level=rooftop`) on High, then look down over every roof edge: verify warm sodium-lit city blocks and 27m avenues glow below and fade to black with no seam.<br>2. Look at the horizon and sky from the deck: verify a thin violet/amber smog glow sits above the skyline, with brighter stars and no banding.<br>3. Stand near Side A and Side B: verify cyan and violet neon bounce on the deck and stronger club washes, with the cart and launchers still clearly readable.<br>4. Repeat on `?preset=low` and verify smooth FPS, no bounce lights, and no new shader errors in the console.",
             "ship1": null
           },
           {

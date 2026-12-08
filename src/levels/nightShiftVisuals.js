@@ -24,7 +24,7 @@ const SKYLINE_CORE_PALETTE = Object.freeze([0x6b7c96, 0x838b99, 0x4f6380, 0x5c66
 const SKYLINE_EXTENDED_PALETTE = Object.freeze([0x3e4b66, 0x344059, 0x47526d, 0x2f3952]);
 const LANDMARK_CROWN_COLOR = 0x2a4556;
 const LANDMARK_CORNICE_COLOR = 0x3b485b;
-const NIGHT_SHIFT_HORIZON_COLOR = 0x0c1c3a;
+const NIGHT_SHIFT_HORIZON_COLOR = 0x0f2145;
 const NIGHT_SHIFT_ABYSS_COLOR = 0x040814;
 
 const BAND_SPECS = Object.freeze([
@@ -1228,12 +1228,12 @@ const CLUB_WASH_FRAGMENT = /* glsl */ `
     vec3 cPink = vec3(1.0, 0.25, 0.64);
     vec3 cBlue = vec3(0.29, 0.66, 1.0);
 
-    vec3 col = cCyan * bWest * 0.18
-      + cViolet * bEast * 0.18
-      + cPink * bNorth * 0.13
-      + cBlue * bSouth * 0.13;
+    vec3 col = cCyan * bWest * 0.28
+      + cViolet * bEast * 0.28
+      + cPink * bNorth * 0.2
+      + cBlue * bSouth * 0.2;
 
-    float alpha = clamp((bWest + bEast) * 0.17 + (bNorth + bSouth) * 0.13, 0.0, 0.22) * edgeMask;
+    float alpha = clamp((bWest + bEast) * 0.24 + (bNorth + bSouth) * 0.18, 0.0, 0.32) * edgeMask;
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -1871,13 +1871,13 @@ const CITY_SPRAWL_FRAGMENT = /* glsl */ `
     float atIntersection = onRoadX * onRoadZ * outsideTower;
 
     // Subtle sodium streetlamp pools spaced every 18m along the aligned 27m avenues.
-    float lampAlongX = 1.0 - smoothstep(1.2, 5.2, abs(fract(xz.z / 18.0 + 0.5) - 0.5) * 18.0);
+    float lampAlongX = 1.0 - smoothstep(1.2, 5.2, abs(fract(xz.y / 18.0 + 0.5) - 0.5) * 18.0);
     float lampAlongZ = 1.0 - smoothstep(1.2, 5.2, abs(fract(xz.x / 18.0 + 0.5) - 0.5) * 18.0);
     float lampPool = max(onRoadX * lampAlongX, onRoadZ * lampAlongZ) * outsideTower;
 
     // Center dashed lane glow along the aligned avenues.
     float laneX = (1.0 - smoothstep(0.25, 0.75, roadPhase.x)) * step(40.0, ax.x)
-      * step(0.42, fract(xz.z / 9.0));
+      * step(0.42, fract(xz.y / 9.0));
     float laneZ = (1.0 - smoothstep(0.25, 0.75, roadPhase.y)) * step(40.0, ax.y)
       * step(0.42, fract(xz.x / 9.0));
     float laneGlow = max(laneX, laneZ) * outsideTower;
@@ -1909,7 +1909,7 @@ const CITY_SPRAWL_FRAGMENT = /* glsl */ `
     col += vec3(0.62, 0.46, 0.26) * laneGlow * 0.12 * detailFade;
 
     vec3 lotColor = lotHue < 0.66 ? sodium : (lotHue < 0.90 ? coolOffice : clubAccent);
-    col += lotColor * lotRect * blockMask * (0.16 + 0.24 * lotSeed) * district * detailFade;
+    col += lotColor * lotRect * blockMask * (0.2 + 0.3 * lotSeed) * district * detailFade;
 
     // Fade completely to uAbyss well before the 900m disc edge so zero skybox seam can ever appear.
     col = mix(col, uAbyss, abyssFade);
@@ -3172,10 +3172,13 @@ const NIGHT_SHIFT_SKY_FRAGMENT = /* glsl */ `
 
     // Soft nocturnal urban horizon glow just above the skyline to separate dark tower silhouettes.
     float azimuth = atan(ray.z, ray.x);
-    float horizonBand = exp(-max(0.0, ray.y) * 9.0) * smoothstep(-0.04, 0.025, ray.y);
+    float horizonBand = exp(-max(0.0, ray.y) * 7.0) * smoothstep(-0.04, 0.025, ray.y);
     float cityWave = 0.72 + 0.28 * sin(azimuth * 2.0 + 0.9) * cos(azimuth * 3.0 - 0.5);
-    vec3 neonHaze = mix(vec3(0.06, 0.14, 0.26), vec3(0.18, 0.08, 0.22), 0.5 + 0.5 * sin(azimuth * 3.0 - 0.8));
-    color += (uCityGlow + neonHaze * 0.24) * horizonBand * cityWave;
+    vec3 neonHaze = mix(vec3(0.07, 0.20, 0.34), vec3(0.30, 0.10, 0.30), 0.5 + 0.5 * sin(azimuth * 3.0 - 0.8));
+    color += (uCityGlow + neonHaze * 0.36) * horizonBand * cityWave;
+    // Thin warm smog line hugging the skyline so tower silhouettes pop against it.
+    float smog = exp(-pow(max(0.0, ray.y - 0.012) * 30.0, 2.0)) * smoothstep(-0.02, 0.012, ray.y);
+    color += vec3(0.20, 0.09, 0.07) * smog * (0.55 + 0.45 * cityWave) * uCloudStrength;
 
     // Moon direction for atmospheric scatter & rim-lit cloud wisps.
     vec3 toMoon = uMoonPosition - cameraPosition;
@@ -3208,7 +3211,7 @@ const NIGHT_SHIFT_SKY_FRAGMENT = /* glsl */ `
     float point = 1.0 - smoothstep(size * 0.28, size + pixel * 0.42, length(offset));
     float visible = step(uStarThreshold, star.b) * smoothstep(0.06, 0.29, ray.y) * (1.0 - cloudMask * 0.78);
     vec3 starlight = mix(vec3(0.62, 0.76, 1.0), vec3(1.0, 0.82, 0.65), star.a);
-    color += starlight * point * visible * star.b * 0.67;
+    color += starlight * point * visible * star.b * 0.85;
 
     // Intersect the actual world-space moon so its size and skyline gap track the camera.
     float along = dot(toMoon, ray);
@@ -3243,7 +3246,7 @@ const NIGHT_SHIFT_SKY_FRAGMENT = /* glsl */ `
  */
 export function createNightShiftAtmosphere(scene, root, options = {}) {
   const previousFog = scene.fog;
-  scene.fog = new THREE.FogExp2(0x0a1833, 0.00115);
+  scene.fog = new THREE.FogExp2(0x0c1b3a, 0.00115);
 
   const reducedMotion = options.reducedMotion ?? (
     typeof window !== "undefined"

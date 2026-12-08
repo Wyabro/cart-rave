@@ -739,3 +739,15 @@ describe("Night Shift city architecture", () => {
     material.dispose();
   });
 });
+
+describe("Night Shift city sprawl shader", () => {
+  it("never swizzles .z off the vec2 ground-plane coordinate (GLSL compile guard)", () => {
+    const source = readFileSync("src/levels/nightShiftVisuals.js", "utf8");
+    const start = source.indexOf("const CITY_SPRAWL_FRAGMENT");
+    const end = source.indexOf("`;", start + 40);
+    const fragment = source.slice(start, end);
+    expect(start).toBeGreaterThan(-1);
+    expect(fragment).toContain("vec2 xz = vWorldPos.xz;");
+    expect(fragment).not.toMatch(/\bxz\.z\b/);
+  });
+});

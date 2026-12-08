@@ -452,7 +452,7 @@ export function createNightShiftMaterialBundle() {
   });
   applySkylineFacadeShader(skylineCore, {
     cacheKey: "night-shift-skyline-arch-core-v2",
-    emissiveGain: 0.72,
+    emissiveGain: 0.9,
     coolTint: [1.0, 0.98, 0.95],
   });
   const skylineExtended = createPhysicalMaterial({
@@ -466,7 +466,7 @@ export function createNightShiftMaterialBundle() {
   });
   applySkylineFacadeShader(skylineExtended, {
     cacheKey: "night-shift-skyline-arch-extended-v2",
-    emissiveGain: 0.40,
+    emissiveGain: 0.52,
     coolTint: [0.82, 0.88, 1.0],
   });
   const skylineTrim = createPhysicalMaterial({
@@ -479,7 +479,7 @@ export function createNightShiftMaterialBundle() {
   });
 
   const materials = {
-    roof: createPhysicalMaterial({ ...roofMaps, color: 0xdbe9ff, metalness: 0.13, roughness: 0.78, normalScale: new THREE.Vector2(0.48, 0.48) }),
+    roof: createPhysicalMaterial({ ...roofMaps, color: 0xdbe9ff, metalness: 0.2, roughness: 0.58, normalScale: new THREE.Vector2(0.48, 0.48) }),
     highRoof: createPhysicalMaterial({ ...highRoofMaps, color: 0xe5edff, metalness: 0.1, roughness: 1, normalScale: new THREE.Vector2(0.32, 0.32) }),
     utility: createPhysicalMaterial({
       color: 0x1d293b,
@@ -489,7 +489,7 @@ export function createNightShiftMaterialBundle() {
       normalMap: antennaMaps.normalMap,
       normalScale: new THREE.Vector2(0.24, 0.24),
     }),
-    spawnPlatform: createPhysicalMaterial({ ...deckMaps, color: 0xcce9ff, metalness: 0.2, roughness: 1, normalScale: new THREE.Vector2(0.3, 0.3) }),
+    spawnPlatform: createPhysicalMaterial({ ...deckMaps, color: 0xcce9ff, metalness: 0.24, roughness: 0.72, normalScale: new THREE.Vector2(0.3, 0.3) }),
     spawnSupport: createPhysicalMaterial({
       color: 0xffffff,
       vertexColors: true,
