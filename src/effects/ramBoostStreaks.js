@@ -352,7 +352,7 @@ function acquireStreakEntry(maxActive) {
 }
 
 /**
- * @param {object} cart
+ * @param {any} cart
  * @param {number} birthMs
  * @param {{ lateral?: number, lengthMul?: number }} [variant]
  */
@@ -446,7 +446,7 @@ function spawnRamBoostStreakForCart(cart, birthMs, variant = {}) {
 
 /**
  * Spawns ram-boost streak meshes for carts currently in nitro.
- * @param {object[]} allCarts All slot carts.
+ * @param {any[]} allCarts All slot carts.
  * @param {number} nowMs Current time (ms).
  * @param {number} dtSec Frame delta (seconds).
  */

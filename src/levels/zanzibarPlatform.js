@@ -3896,7 +3896,7 @@ function buildSeascape(scene, circumR) {
  *
  * @param {THREE.Scene} scene
  * @param {import("@dimforge/rapier3d").World} world
- * @param {object} config
+ * @param {any} config
  * @param {number} circumR
  * @returns {{ group: THREE.Group, body: import("@dimforge/rapier3d").RigidBody,
  *   floorColliderHandles: number[], clangHandles: number[], deckTex: THREE.CanvasTexture,
@@ -5313,7 +5313,7 @@ function buildDeck(scene, world, config, circumR) {
  *
  * @param {THREE.Scene} scene
  * @param {import("@dimforge/rapier3d").World} world
- * @param {object} config
+ * @param {any} config
  * @param {number[]} boothColliderHandles
  * @param {THREE.Mesh[]} boothNeonMeshes
  * @param {THREE.Material} railNeonMat Caution-yellow rail material (shared with the deck).
@@ -5522,7 +5522,7 @@ function buildZanzibarBooths(
  *
  * @param {THREE.Scene} scene Root Three.js scene.
  * @param {import("@dimforge/rapier3d").World} world Active Rapier physics world.
- * @param {object} config Full game CONFIG.
+ * @param {any} config Full game CONFIG.
  * @returns {{
  *   recordMesh: THREE.Object3D,
  *   recordCollider: import("@dimforge/rapier3d").Collider | undefined,
@@ -5534,7 +5534,7 @@ function buildZanzibarBooths(
  *   spindleLight: THREE.PointLight,
  *   pitInnerRadius: number,
  *   recordLabelMat: null,
- *   aiHazards: object,
+ *   aiHazards: any,
  *   update: (timeMs: number) => void,
  *   dispose: () => void,
  * }}

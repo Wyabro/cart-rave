@@ -103,7 +103,7 @@ export function prepareLocalCartDisplayPose(cart, alpha, visualOffset, dt, predi
 }
 
 // * Living Cargo per-frame context scratch (no per-frame object literal).
-const _cargoCtx = { localSlotIndex: -1, netSlots: /** @type {Array<object>} */ ([]), roundPhase: "" };
+const _cargoCtx = { localSlotIndex: -1, netSlots: /** @type {Array<any>} */ ([]), roundPhase: "" };
 
 // * Arcade-pass Sudden Death juice smoothing — avoids hard on/off pops.
 let _arcadeSuddenDeathSmoothed = 0;
@@ -133,7 +133,7 @@ export function armRoundStartRenderProbe(frames = 8) {
  * * Fetches a cart body's translation/rotation/linvel/angvel ONCE into the module
  * * visual-scratch cache. Called at the top of each per-cart sync iteration.
  *
- * @param {object} cart
+ * @param {any} cart
  * @returns {void}
  */
 function readBodyStateIntoVisScratch(cart) {
@@ -163,7 +163,7 @@ function readBodyStateIntoVisScratch(cart) {
  * Reads pos/rot from the module visual-scratch cache (populated by the caller via
  * {@link readBodyStateIntoVisScratch}); avoids redundant Rapier getter allocations.
  *
- * @param {object} cart
+ * @param {any} cart
  * @param {number} alpha
  * @param {number} visualOffset
  * @returns {{ bodyY: number }}
@@ -187,27 +187,27 @@ function syncCartMeshFromPhysics(cart, alpha, visualOffset) {
 }
 
 /**
- * @typedef {object} FrameVisualDeps
- * @property {() => Array<object>} getAllCarts
+ * @typedef {any} FrameVisualDeps
+ * @property {() => Array<any>} getAllCarts
  * @property {() => number} getLocalSlotIndex
- * @property {() => Array<object>} getNetSlots
+ * @property {() => Array<any>} getNetSlots
  * @property {() => boolean} isHost
  * @property {() => { phase: string, isSuddenDeath?: boolean }} getRoundState
  * @property {() => number[]} getRoundScores
- * @property {object} CONFIG
+ * @property {any} CONFIG
  * @property {import("three").Vector3} netTargetPosScratch
  * @property {import("three").Vector3} cartLinvelScratch
  * @property {import("three").Vector3} cartAngvelScratch
  * @property {(mesh: import("three").Object3D, linvel: import("three").Vector3, dt: number, now: number, angvel?: import("three").Vector3) => void} updateCartVisuals
- * @property {(mesh: import("three").Object3D) => object} buildCartMaterialCache
- * @property {(slot: object | null | undefined) => number} colorHexForSlot
+ * @property {(mesh: import("three").Object3D) => any} buildCartMaterialCache
+ * @property {(slot: any | null | undefined) => number} colorHexForSlot
  * @property {() => boolean} isMuted
  * @property {() => number} getSfxVolume
  * @property {() => boolean} isMenuVisible
  * @property {() => { turn?: number }} getAxis
- * @property {object | null | undefined} hud
- * @property {object | null | undefined} leaderHum
- * @property {object} HUD
+ * @property {any | null | undefined} hud
+ * @property {any | null | undefined} leaderHum
+ * @property {any} HUD
  * @property {() => string | null} getYouConnId
  * @property {() => void} updateResultsOverlay
  * @property {() => void} positionNameLabels

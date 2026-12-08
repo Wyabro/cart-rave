@@ -42,7 +42,7 @@ function readToggle(args) {
 }
 
 /**
- * @param {ReturnType<import("../commandRegistry.js").createCommandRegistry>} registry
+ * @param {ReturnType<typeof import("../commandRegistry.js").createCommandRegistry>} registry
  */
 export function registerSystemsModule(registry) {
   registry.register({

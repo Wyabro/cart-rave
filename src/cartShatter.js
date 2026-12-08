@@ -730,7 +730,7 @@ function bounceLocalParticleInShaft(ox, oy, oz, p, restitution) {
  * @param {THREE.Scene} scene
  * @param {{ x: number, y: number, z: number }} origin World position.
  * @param {number} neonHex Player neon color for the explosion tint.
- * @returns {object} Explosion state bag consumed by updateShatterEffect / cleanupShatter.
+ * @returns {any} Explosion state bag consumed by updateShatterEffect / cleanupShatter.
  */
 function spawnExplosion(scene, origin, neonHex) {
   const lowQ = isLowQualityMode();
@@ -1311,7 +1311,7 @@ function spawnExplosion(scene, origin, neonHex) {
  * * Per-instance geometries are disposed on cleanup; shared source geometries
  * * (rave GLTF, procedural shared wheel/hub) are never disposed here.
  *
- * @param {object} cart Cart entity from {@link createCart}.
+ * @param {any} cart Cart entity from {@link createCart}.
  * @param {THREE.Scene} scene Active Three.js scene (parts + explosion are reparented here).
  * @param {number} [neonHex=0xffffff] Player neon color for the explosion tint.
  * @returns {void}
@@ -1446,7 +1446,7 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
 /**
  * * True while a cart's shatter animation is still playing (elapsed < duration).
  *
- * @param {object} cart Cart entity.
+ * @param {any} cart Cart entity.
  * @param {number} now Current time in milliseconds (performance.now() clock).
  * @returns {boolean}
  */
@@ -1460,7 +1460,7 @@ export function isShatterAnimating(cart, now) {
  * * explosion shaders, instanced velocity sparks, billowing smoke, cooling scrap,
  * * and optional shaft-wall neon flare.
  *
- * @param {object} cart Cart entity with `_shatterState`.
+ * @param {any} cart Cart entity with `_shatterState`.
  * @param {number} dt Frame delta in seconds.
  * @param {number} now Current time in milliseconds.
  * @returns {void}
@@ -1800,7 +1800,7 @@ export function updateShatterEffect(cart, dt, now) {
  *
  * * Called by {@link doRespawn} when the cart teleports back to spawn.
  *
- * @param {object} cart Cart entity with `_shatterState`.
+ * @param {any} cart Cart entity with `_shatterState`.
  * @param {THREE.Scene | null | undefined} scene Active Three.js scene.
  * @returns {void}
  */

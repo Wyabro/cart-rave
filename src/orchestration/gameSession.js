@@ -178,15 +178,15 @@ export function buildSessionBridgeContext(deps) {
  *
  * @param {object} deps
  * @param {{ getAxis: () => { forward: number, turn: number }, isNitroHeld: () => boolean } | null | undefined} deps.input
- * @param {(refs: object) => void} deps.setRefs
+ * @param {(refs: any) => void} deps.setRefs
  * @param {() => unknown} deps.getAllCartsRef
  * @param {{ current: unknown }} deps.resetSimTimingRef
- * @param {(cart: unknown, nowMs: number, opts?: object) => void} deps.triggerRamBoost
+ * @param {(cart: unknown, nowMs: number, opts?: any) => void} deps.triggerRamBoost
  * @param {(cart: unknown, nowMs: number, opts?: { presentationOnly?: boolean }) => void} deps.triggerHop
  * @param {Function} deps.triggerCartShatter
  * @param {Function} deps.doRespawn
  * @param {((axis: () => { forward: number, turn: number }) => void)=} deps.assignLocalAxisRef
- * @param {((fn: (cart: unknown, nowMs: number, opts?: object) => void) => void)=} deps.assignLocalRamBoostRef
+ * @param {((fn: (cart: unknown, nowMs: number, opts?: any) => void) => void)=} deps.assignLocalRamBoostRef
  */
 export function wireNetcodeRuntimeRefs(deps) {
   const {
@@ -219,8 +219,8 @@ export function wireNetcodeRuntimeRefs(deps) {
 /**
  * Builds the callback bundle consumed by {@link import("../netcode.js").registerGameCallbacks}.
  *
- * @param {() => object | null} getContext Live main/session context (null before main() wires handlers).
- * @param {{ returnToMenu: (opts?: object) => void }} session
+ * @param {() => any | null} getContext Live main/session context (null before main() wires handlers).
+ * @param {{ returnToMenu: (opts?: any) => void }} session
  * @param {(() => Promise<void>) | null} [onFirstHello] BUNDLE-1 Lever C trigger 5. Every
  *   lambda below live-reads `getContext()`, and `sessionBridgeCtx.current` is assigned
  *   inside the deferred `gameBoot` chunk — so a lobby reached before the latch resolves
@@ -355,7 +355,7 @@ export function buildNetcodeGameBridge(getContext, session, onFirstHello = null)
 /**
  * Creates the game-session controller used for teardown and in-tab menu return.
  *
- * @param {() => object | null} getContext Supplies live handlers and module state from main().
+ * @param {() => any | null} getContext Supplies live handlers and module state from main().
  */
 export function createGameSessionController(getContext) {
   let tearingDown = false;

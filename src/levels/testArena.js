@@ -17,7 +17,7 @@ const TEST_ARENA_FOG_DENSITY = 0.0032;
  *
  * @param {THREE.Scene} scene
  * @param {import("@dimforge/rapier3d").World} world
- * @param {object} config
+ * @param {any} config
  */
 export function initTestArena(scene, world, config) {
   const floorTopY = 0;

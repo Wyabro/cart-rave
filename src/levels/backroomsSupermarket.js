@@ -1623,7 +1623,7 @@ export function computeFloorPhysicsY(x, z) {
  * @param {import("@dimforge/rapier3d").World} world
  * @param {number} friction Matches the flat floor.
  * @param {number} restitution Matches the flat floor.
- * @returns {object[]} Rigid bodies to remove on dispose.
+ * @returns {any[]} Rigid bodies to remove on dispose.
  */
 function buildChamferColliders(world, friction, restitution) {
   const TUCK = CHAMFER_TUCK; // meters — hull top sits this far below the flat floor top
@@ -1729,7 +1729,7 @@ export function getBackroomsPitWallSpec() {
  * FALL_Y_THRESHOLD gameplay-wise — this is presentation for the fall, not play space.
  *
  * @param {import("@dimforge/rapier3d").World} world
- * @returns {object[]} Rigid bodies to remove on dispose.
+ * @returns {any[]} Rigid bodies to remove on dispose.
  */
 function buildFallContainment(world) {
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, 0, 0));
@@ -2264,7 +2264,7 @@ export function buildWallpaperPlaneGeometry(
  * @param {import("@dimforge/rapier3d").World} world
  * @returns {{
  *   group: THREE.Group,
- *   bodies: object[],
+ *   bodies: any[],
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[],
  *   ownedTextures: THREE.Texture[],
@@ -2893,7 +2893,7 @@ function buildFurniturePileSpotlight(scene, diffuserTex) {
  * @param {THREE.Texture} wallpaperTex
  * @returns {{
  *   group: THREE.Group,
- *   wallBodies: object[],
+ *   wallBodies: any[],
  *   wallColliderHandles: number[],
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[],
@@ -3543,7 +3543,7 @@ export function buildStoreroomsPitDressingGeometry() {
  * @param {import("@dimforge/rapier3d").World} world
  * @returns {{
  *   group: THREE.Group,
- *   bodies: object[],
+ *   bodies: any[],
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[],
  * }}
@@ -3618,7 +3618,7 @@ function buildPitRingDressing(scene, world) {
  * @param {import("@dimforge/rapier3d").World} world
  * @returns {{
  *   group: THREE.Group,
- *   bodies: object[],
+ *   bodies: any[],
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[],
  *   ownedTextures: THREE.Texture[],
@@ -4316,7 +4316,7 @@ export function buildStoreroomsCeilingAirHazeGeometry() {
  * @param {number} [fogDensity]
  * @returns {{
  *   group: THREE.Group,
- *   body: object,
+ *   body: any,
  *   airHazeMesh: THREE.Mesh,
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[],
@@ -4810,11 +4810,11 @@ function buildCeiling(scene, world, ceilingTex, diffuserTex, fogDensity = 0.0145
  *
  * @param {THREE.Scene} scene
  * @param {import("@dimforge/rapier3d").World} world
- * @param {object} config Full game CONFIG.
+ * @param {any} config Full game CONFIG.
  * @param {number[]} boothColliderHandles Out param — platform collider handles.
  * @returns {{
  *   group: THREE.Group,
- *   bodies: object[],
+ *   bodies: any[],
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[],
  *   ownedTextures: THREE.Texture[],
@@ -5614,7 +5614,7 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
  *
  * @param {THREE.Scene} scene Root Three.js scene.
  * @param {import("@dimforge/rapier3d").World} world Active Rapier physics world.
- * @param {object} config Full game CONFIG.
+ * @param {any} config Full game CONFIG.
  * @returns {{
  *   recordMesh: THREE.Object3D,
  *   recordCollider: import("@dimforge/rapier3d").Collider,
@@ -5627,7 +5627,7 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
  *   spindleLightColorCyan: THREE.Color,
  *   pitInnerRadius: number,
  *   recordLabelMat: null,
- *   aiHazards: object,
+ *   aiHazards: any,
  *   update: (timeMs: number) => void,
  *   applyQualityTier: (knobs: import("../utils/qualityTiers.js").QualityKnobs) => void,
  *   dispose: () => void,
@@ -5900,7 +5900,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   // ===== Atmosphere dressing (pit silhouettes, uncanny props, doorways) =====
   // * Menu preview skips these — they allocate merged geos + fixed colliders and dominate
   // * menu level-flip hitch. Play entry force-rebuilds full quality (previewNeedsFullRebuild).
-  /** @returns {{ group: THREE.Group, bodies: object[], ownedGeometries: THREE.BufferGeometry[], ownedMaterials: THREE.Material[], ownedTextures: THREE.Texture[] }} */
+  /** @returns {{ group: THREE.Group, bodies: any[], ownedGeometries: THREE.BufferGeometry[], ownedMaterials: THREE.Material[], ownedTextures: THREE.Texture[] }} */
   const emptyDressing = () => {
     const group = new THREE.Group();
     scene.add(group);

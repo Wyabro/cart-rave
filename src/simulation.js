@@ -44,7 +44,7 @@ export function setSoloRubberbandActive(active) {
 
 /**
  * Live solo rubberband factors for NPC chase + nitro (neutral when inactive).
- * @param {Array<object> | null | undefined} netSlots
+ * @param {Array<any> | null | undefined} netSlots
  * @returns {import("./utils/soloRubberband.js").SoloRubberbandFactors}
  */
 export function getSoloRubberbandFactors(netSlots) {
@@ -79,8 +79,8 @@ const _collisionCallbacks = { localCart: null, isReconcileReplay: false };
  * Replaces `_collisionCallbacks` contents for the current step so optional flags
  * (such as `isReconcileReplay` or replay-only hooks) never leak across steps.
  *
- * @param {object | null | undefined} callbacks
- * @param {object | null | undefined} localCart
+ * @param {any | null | undefined} callbacks
+ * @param {any | null | undefined} localCart
  */
 function syncCollisionCallbacks(callbacks, localCart) {
   for (const key in _collisionCallbacks) {
@@ -145,7 +145,7 @@ const _ramImpulseState = { pos: { x: 0, y: 0, z: 0 }, linvel: { x: 0, y: 0, z: 0
  * * {@link rereadLinvelIntoScratch} after each impulse-applying sub-helper because
  * * Rapier applyImpulse immediately mutates the body's live linvel.
  *
- * @param {object | null | undefined} cart
+ * @param {any | null | undefined} cart
  * @returns {void}
  */
 function readBodyStateIntoScratch(cart) {
@@ -173,7 +173,7 @@ function readBodyStateIntoScratch(cart) {
 /**
  * * Fetches a cart body's translation + linvel into a ramming state buffer.
  *
- * @param {object} cart
+ * @param {any} cart
  * @param {{ pos: { x: number, y: number, z: number }, linvel: { x: number, y: number, z: number } }} out
  * @returns {void}
  */
@@ -202,7 +202,7 @@ function readRamStateInto(cart, out) {
  * (`_preStepLinvel`, populated at the top of runSimulationStep). Position stays post-step
  * (current translation) so rammer→victim direction is measured at the contact.
  *
- * @param {object} cart
+ * @param {any} cart
  * @param {{ pos: { x: number, y: number, z: number }, linvel: { x: number, y: number, z: number } }} out
  * @returns {void}
  */
@@ -348,7 +348,7 @@ function getRecordFloorInnerR() {
  * * Overhang state for center-hole response. Uses oriented footprint projection so tipped
  * * carts (V1 pitch/roll) trigger low-friction + assist only when an edge crosses the lip.
  *
- * @param {object} out Reused output object — mutated in place.
+ * @param {any} out Reused output object — mutated in place.
  */
 function writeCenterHoleOverhangState(cart, pos, out) {
   const floorInnerR = getRecordFloorInnerR();
@@ -411,7 +411,7 @@ function writeCenterHoleOverhangState(cart, pos, out) {
  * * Re-reads only linvel into the module scratch. Used between sub-helpers that apply
  * * impulses (which mutate the body's live linvel) so the next helper sees fresh velocity.
  *
- * @param {object} cart
+ * @param {any} cart
  * @returns {void}
  */
 function rereadLinvelIntoScratch(cart) {
@@ -467,7 +467,7 @@ function frictionCombineRuleForMode(mode) {
  * Cache lives on `cart._frictionMode` — every other setFriction site must clear it
  * or go through this helper (see applyGeometryUnstick).
  *
- * @param {object | null | undefined} cart
+ * @param {any | null | undefined} cart
  * @param {"normal" | "hole"} mode
  * @returns {void}
  */
@@ -506,7 +506,7 @@ export function applyCartFrictionMode(cart, mode) {
  * Reads pos/rot from the module scratch cache (populated by the caller via
  * {@link readBodyStateIntoScratch}); avoids redundant Rapier getter allocations.
  *
- * @param {object} cart Cart entity with Rapier body/collider.
+ * @param {any} cart Cart entity with Rapier body/collider.
  * @param {number} dtFixed Fixed physics timestep in seconds (drives hole assist impulses).
  */
 function applyEnvironmentResponse(cart, dtFixed) {
@@ -556,7 +556,7 @@ function applyEnvironmentResponse(cart, dtFixed) {
 
 /**
  * @param {number} nowMs
- * @param {object} [callbacks] Injected helpers (FX, audio, local-cart identity). Optional
+ * @param {any} [callbacks] Injected helpers (FX, audio, local-cart identity). Optional
  *   but required for Auto-Charge Boost auto-release FX (onBoostRelease).
  *
  * Caller invariant: {@link readBodyStateIntoScratch} has been called for `cart` so that
@@ -897,9 +897,9 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
  * Hard-cancels a host NPC charge when its target or path becomes unsafe. This differs
  * from the human early-release branch: it never applies a burst or opens nitro.
  *
- * @param {object} cart
+ * @param {any} cart
  * @param {number} nowMs
- * @param {{ onBoostCancel?: (cart: object) => void }} [callbacks]
+ * @param {{ onBoostCancel?: (cart: any) => void }} [callbacks]
  * @returns {boolean} true when a live charge was cancelled
  */
 export function cancelNpcBoostCharge(cart, nowMs, callbacks) {
@@ -965,7 +965,7 @@ export function computeSquareHoleSuction(px, pz, vx, vz) {
  * simulated (host: all carts; client: its predicted local cart) so prediction stays consistent;
  * the kill-credit refresh is host-gated via `_stepIsHost`.
  *
- * @param {object} cart
+ * @param {any} cart
  * @param {number} dtFixed
  * @param {number} nowMs
  */
@@ -1133,7 +1133,7 @@ export function resolveWallKeepOutDeltaV(vx, vz, bounce, dtFixed) {
  * the module scratch cache (populated by the caller). Runs wherever the cart's physics is
  * simulated (host: all carts; client: its predicted local cart) so prediction stays consistent.
  *
- * @param {object} cart
+ * @param {any} cart
  * @param {number} dtFixed
  */
 function applyWallKeepOutBounce(cart, dtFixed) {
@@ -1167,7 +1167,7 @@ function applyWallKeepOutBounce(cart, dtFixed) {
  * Reads pos + linvel from the module scratch cache (populated by the caller); avoids
  * redundant Rapier getter allocations.
  *
- * @param {object} cart
+ * @param {any} cart
  * @param {number} dtFixed
  */
 function applySquareHoleLipAssist(cart, dtFixed, nowMs) {
@@ -1218,7 +1218,7 @@ function applySquareHoleLipAssist(cart, dtFixed, nowMs) {
  * Reads pos + linvel from the module scratch cache (populated by the caller); avoids
  * redundant Rapier getter allocations.
  *
- * @param {object} cart
+ * @param {any} cart
  * @param {number} dtFixed
  * @param {number} nowMs
  */
@@ -1312,9 +1312,9 @@ export function getRammingQualificationScore(rammerState, victimState) {
  * them with {@link getRammingQualificationScore} (both directions) and the downstream
  * {@link applyRammingImpulse}. Collapses ~12 Rapier getter allocs per pair down to 4.
  *
- * @param {object} c1
- * @param {object} c2
- * @returns {{ rammer: object, victim: object, rammerState: object, victimState: object } | null}
+ * @param {any} c1
+ * @param {any} c2
+ * @returns {{ rammer: any, victim: any, rammerState: any, victimState: any } | null}
  */
 export function resolveCartRamCollision(c1, c2) {
   readRamStateIntoPreStep(c1, _ramStateA);
@@ -1338,11 +1338,11 @@ export function resolveCartRamCollision(c1, c2) {
  * fail independently of the upstream pre-step qualification — that failure is exactly
  * the "attribution without knockback" path a reverse shove takes.
  *
- * @param {object} rammer Attacking cart entity.
- * @param {object} victim Target cart entity.
+ * @param {any} rammer Attacking cart entity.
+ * @param {any} victim Target cart entity.
  * @param {{ pos: { x: number, y: number, z: number }, linvel: { x: number, y: number, z: number } }} rammerState
  * @param {{ pos: { x: number, y: number, z: number }, linvel: { x: number, y: number, z: number } }} victimState
- * @param {object} callbacks Injected helpers (FX, local cart, host broadcast).
+ * @param {any} callbacks Injected helpers (FX, local cart, host broadcast).
  * @param {boolean} isHost Whether this client is the room host.
  */
 /**
@@ -1610,12 +1610,12 @@ const AI_CAUTIOUS_MS = 8000;
  *     x: number, z: number, radius: number, margin?: number,
  *     solid?: boolean, wall?: boolean,
  *   }[],
- *   acLaunchers?: readonly object[],
+ *   acLaunchers?: readonly any[],
  * } | null}
  */
 let _levelHazards = null;
 
-/** @type {readonly object[] | null} */
+/** @type {readonly any[] | null} */
 let _levelAcLaunchers = null;
 
 /**
@@ -1623,7 +1623,7 @@ let _levelAcLaunchers = null;
  * center from the cart's live position; the chaos unit cancels planar travel and fires straight
  * up. Exported so the authored route and strength contract can be tested without Rapier.
  *
- * @param {object} launcher
+ * @param {any} launcher
  * @param {{ x: number, y?: number, z: number }} position
  * @returns {{ x: number, y: number, z: number } | null}
  */
@@ -1656,7 +1656,7 @@ export function computeAcLauncherVelocity(launcher, position) {
  * its footprint, which prevents the vertical unit from re-firing as the same airborne cart
  * descends. The independent cooldowns still allow deliberate chains across different units.
  *
- * @param {object} cart
+ * @param {any} cart
  * @param {number} nowMs
  * @returns {string | null} Fired launcher id.
  */
@@ -1731,7 +1731,7 @@ let _octagonHazards = null;
  *     x: number, z: number, hx: number, hz: number,
  *     margin?: number, maxY?: number, solid?: boolean, wall?: boolean, isHighRoof?: boolean,
  *   }[],
- *   acLaunchers?: readonly object[],
+ *   acLaunchers?: readonly any[],
  * } | null}
  */
 let _squareArenaHazards = null;
@@ -2696,7 +2696,7 @@ export function applyBoxKeepOutAvoidance(px, pz, py, dir, targetX, targetZ) {
  * @param {number} px
  * @param {number} pz
  * @param {number} py
- * @returns {{ box: object, dist: number } | null}
+ * @returns {{ box: any, dist: number } | null}
  */
 function nearestLevelBoxKeepOut(px, pz, py) {
   const boxes = _squareArenaHazards?.boxKeepOuts;
@@ -2727,7 +2727,7 @@ function nearestLevelBoxKeepOut(px, pz, py) {
  * @param {number} bz
  * @param {number} [py=0]
  * @param {number} [extraMargin=0.3]
- * @returns {object | null}
+ * @returns {any | null}
  */
 function findBlockingBoxKeepOut(ax, az, bx, bz, py = 0, extraMargin = 0.3) {
   const boxes = _squareArenaHazards?.boxKeepOuts;
@@ -2867,7 +2867,7 @@ export function boostSegmentExitsSquareArena(ax, az, bx, bz, py = 0, marginM = 1
  *
  * @param {number} targetX
  * @param {number} targetZ
- * @returns {object | null}
+ * @returns {any | null}
  */
 export function findRouteAcLauncherForTarget(targetX, targetZ) {
   const launchers = _levelAcLaunchers;
@@ -3488,7 +3488,7 @@ function pickAiRandomWanderTarget(fromPos, cautious, slotIndex = 0) {
 }
 
 /**
- * @param {object} cart
+ * @param {any} cart
  */
 function ensureAiBehaviorState(cart) {
   if (cart.aiPauseUntilMs == null) cart.aiPauseUntilMs = 0;
@@ -3517,8 +3517,8 @@ function ensureAiBehaviorState(cart) {
  * Picks a world-space XZ target for one NPC cart.
  *
  * @param {{ x: number, y: number, z: number }} fromPos Current cart position.
- * @param {object[]|null} allCarts All slot carts.
- * @param {object[]|null} netSlots Network slot metadata.
+ * @param {any[]|null} allCarts All slot carts.
+ * @param {any[]|null} netSlots Network slot metadata.
  * @param {number} nowMs Current time in milliseconds.
  * @param {number} [slotIndex] Cart slot for corner-sweep variety.
  * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol" }}
@@ -3668,8 +3668,8 @@ function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
  *
  * @param {number} now Current time in milliseconds.
  * @param {any} cart Active cart object.
- * @param {object[]|null} allCarts All slot carts.
- * @param {object[]|null} netSlots Network slot metadata.
+ * @param {any[]|null} allCarts All slot carts.
+ * @param {any[]|null} netSlots Network slot metadata.
  * @returns {{ forward: number, turn: number, boostHeld?: boolean, boostCancel?: boolean }}
  */
 export function getAiAxis(now, cart, allCarts, netSlots) {
@@ -4251,7 +4251,7 @@ function getEnvironmentContactPosition(envType, impacts, state, out) {
  * ever qualifying (the playtest "hits do nothing" / unattributed-fall report; a 100 s
  * 3-NPC soak produced 6 falls and ZERO attributed rams). Pairs in this map are re-offered
  * to {@link resolveCartRamCollision} each substep, on a per-pair cooldown.
- * @type {Map<string, { a: object, b: object, lastRamAtMs: number, lastSoftTapAtMs?: number }>}
+ * @type {Map<string, { a: any, b: any, lastRamAtMs: number, lastSoftTapAtMs?: number }>}
  */
 const _activeCartContacts = new Map();
 
@@ -4270,8 +4270,8 @@ const SOFT_TAP_MIN_CLOSING = 1e-4;
 
 /**
  * * Planar closing speed (m/s) between two carts along their center-line, clamped ≥ 0.
- * @param {{ body: object }} a
- * @param {{ body: object }} b
+ * @param {{ body: any }} a
+ * @param {{ body: any }} b
  * @returns {number}
  */
 function planarClosingSpeedBetween(a, b) {
@@ -4292,12 +4292,12 @@ function planarClosingSpeedBetween(a, b) {
  * * Fire the soft contact tap for an unqualified cart-cart touch, cooldown-guarded per pair.
  * * Host hears every pair; a non-host only hears pairs involving its own cart (remote-vs-remote
  * * taps arrive via nothing today — acceptable: those are far away and out of ram range).
- * @param {object} a
- * @param {object} b
- * @param {object | null | undefined} callbacks
+ * @param {any} a
+ * @param {any} b
+ * @param {any | null | undefined} callbacks
  * @param {boolean} isHost
  * @param {number} nowMs
- * @param {{ a: object, b: object, lastRamAtMs: number, lastSoftTapAtMs?: number }} rec
+ * @param {{ a: any, b: any, lastRamAtMs: number, lastSoftTapAtMs?: number }} rec
  *        Live _activeCartContacts record for this pair
  */
 function fireSoftContactTap(a, b, callbacks, isHost, nowMs, rec) {
@@ -4320,7 +4320,7 @@ function fireSoftContactTap(a, b, callbacks, isHost, nowMs, rec) {
 const RAM_SUSTAINED_MAX_SEPARATION_M = CONFIG.cart.size.z * 4;
 const RAM_SUSTAINED_MAX_SEPARATION_SQ = RAM_SUSTAINED_MAX_SEPARATION_M ** 2;
 
-/** @param {object} c1 @param {object} c2 @returns {string} */
+/** @param {any} c1 @param {any} c2 @returns {string} */
 function cartPairKey(c1, c2) {
   const s1 = c1.slotIndex ?? -1;
   const s2 = c2.slotIndex ?? -1;
@@ -4502,7 +4502,7 @@ function processCollisionEvents(world, eventQueue, allCarts, callbacks, isHost, 
  * (RAM-CONTACT-STALE-1). The separation guard in {@link processCollisionEvents} is the
  * backstop for pairs no code path resets.
  *
- * @param {object} cart
+ * @param {any} cart
  * @returns {void}
  */
 export function clearActiveCartContactsForCart(cart) {
@@ -4529,7 +4529,7 @@ const PIT_PROBE_OPEN_Y = -2;
 
 /**
  * Open fall episodes keyed by cart. WeakMap so a destroyed cart cannot leak an episode.
- * @type {WeakMap<object, { rMax: number, yAtRMax: number, thetaAtRMax: number,
+ * @type {WeakMap<any, { rMax: number, yAtRMax: number, thetaAtRMax: number,
  *   yawAtRMax: number, vRadial: number, vy: number, grip: number, minY: number,
  *   startMs: number }>}
  */
@@ -4587,7 +4587,7 @@ function colliderHandleParts(handle) {
 
 /**
  * Pose/shape identity that survives JSON. Serialized `.handle` values do not.
- * @param {object} collider
+ * @param {any} collider
  */
 function colliderPoseIdentity(collider) {
   const translation = collider?.translation?.();
@@ -4607,7 +4607,7 @@ function colliderPoseIdentity(collider) {
  * contact, and not after the KO: tracking through the shatter + respawn delay would let
  * post-KO ricochets dominate `rMax` and measure the wrong thing.
  *
- * @param {object[]} allCarts
+ * @param {any[]} allCarts
  * @param {number} nowMs
  */
 function samplePitProbe(allCarts, nowMs) {
@@ -4687,7 +4687,7 @@ const CART_POP_PROBE_RISE_VY = 0.75;
 const CART_POP_PROBE_RESET_VY = 0.25;
 const CART_POP_PROBE_RECORD_DETAIL_CAP = 8;
 const CART_POP_PROBE_TIMELINE_CAP = 60;
-/** @type {WeakMap<object, { rising: boolean, supportTimeline?: object[] }>} */
+/** @type {WeakMap<any, { rising: boolean, supportTimeline?: any[] }>} */
 let _cartPopProbeState = new WeakMap();
 
 /** Test seam — drops per-cart rising latches between cases. */
@@ -4699,10 +4699,10 @@ export function __resetCartPopProbeForTest() {
  * Records the last pre-solver floor-support frames. It runs only with diagnostics active;
  * the later rise event snapshots this bounded history so we can find the frame support vanishes.
  *
- * @param {object} world
- * @param {object[]} allCarts
+ * @param {any} world
+ * @param {any[]} allCarts
  * @param {number} nowMs
- * @param {object} callbacks
+ * @param {any} callbacks
  */
 function sampleCartPopSupportTimeline(world, allCarts, nowMs, callbacks) {
   if (typeof window === "undefined" || !window.__ccDiagActive) return;
@@ -4748,8 +4748,8 @@ function sampleCartPopSupportTimeline(world, allCarts, nowMs, callbacks) {
 }
 
 /**
- * @param {object} world
- * @param {object[]} allCarts
+ * @param {any} world
+ * @param {any[]} allCarts
  * @param {number} nowMs
  */
 function sampleCartPopProbe(world, allCarts, nowMs) {
@@ -4918,17 +4918,17 @@ function sampleCartPopProbe(world, allCarts, nowMs) {
  * Runs one fixed-timestep physics update: controls, pending rams, world step, and collisions.
  *
  * @param {object} params
- * @param {object} params.world Rapier physics world.
- * @param {object} params.eventQueue Rapier event queue for collision draining.
- * @param {object[]} params.allCarts All cart entities in slot order.
- * @param {object|null} params.localCart Local human cart (may be null on non-host observers).
+ * @param {any} params.world Rapier physics world.
+ * @param {any} params.eventQueue Rapier event queue for collision draining.
+ * @param {any[]} params.allCarts All cart entities in slot order.
+ * @param {any|null} params.localCart Local human cart (may be null on non-host observers).
  * @param {Map|null} params.remoteInputs Host-side remote input map (connId → input).
- * @param {object[]} [params.npcs] NPC cart entities controlled by host AI.
+ * @param {any[]} [params.npcs] NPC cart entities controlled by host AI.
  * @param {number} params.dt Fixed timestep in seconds.
  * @param {number} params.now Current time in milliseconds.
  * @param {boolean} params.isHost Whether this client runs authoritative physics.
- * @param {object} [params.callbacks] Injected helpers (getAxis, FX, collider handles, etc.).
- * @param {object|null} [params.localInputOverride] Optional input override for client-side prediction replay.
+ * @param {any} [params.callbacks] Injected helpers (getAxis, FX, collider handles, etc.).
+ * @param {any|null} [params.localInputOverride] Optional input override for client-side prediction replay.
  */
 export function runFixedPhysicsStep({
   world,

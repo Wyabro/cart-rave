@@ -55,7 +55,7 @@ function quatFromYaw(yaw) {
 
 /**
  * * Copies a cart body's current pose into its reusable prevPosition / prevRotation fields.
- * @param {object | null | undefined} cart
+ * @param {any | null | undefined} cart
  * @returns {void}
  */
 function copyBodyPoseToCartPrev(cart) {
@@ -73,7 +73,7 @@ function copyBodyPoseToCartPrev(cart) {
 
 /**
  * * Snapshots every cart body pose before a fixed physics substep (visual interpolation).
- * @param {Array<object | null | undefined> | null | undefined} allCarts
+ * @param {Array<any | null | undefined> | null | undefined} allCarts
  * @returns {void}
  */
 export function captureCartsPhysicsPrevPoses(allCarts) {
@@ -205,7 +205,7 @@ function buildCartVisualMesh(color, themeId, sunglassesStyle) {
  * @param {number} color
  * @param {string} themeId
  * @param {string} [sunglassesStyle] - sunglasses style id for the rave GLTF face assembly (defaults to silver mirror when omitted)
- * @returns {{ mesh: THREE.Object3D, materialCache: ReturnType<typeof buildCartThemeMaterialCache>, contactShadow: object | null, themeId: string }}
+ * @returns {{ mesh: THREE.Object3D, materialCache: ReturnType<typeof buildCartThemeMaterialCache>, contactShadow: any | null, themeId: string }}
  */
 function setupCartVisuals(scene, color, themeId, sunglassesStyle) {
   const { mesh, materialCache } = buildCartVisualMesh(color, themeId, sunglassesStyle);
@@ -222,7 +222,7 @@ function setupCartVisuals(scene, color, themeId, sunglassesStyle) {
  * and disposed the original children. Preserves the root reference (so physics sync,
  * name labels, and camera tracking keep working) and refreshes the material cache.
  *
- * @param {object} cart Cart entity — `cart.mesh` is the empty root to repopulate.
+ * @param {any} cart Cart entity — `cart.mesh` is the empty root to repopulate.
  * @param {THREE.Scene} scene Active scene (contact shadow re-parented here).
  * @returns {void}
  */
@@ -407,7 +407,7 @@ function getBasketCargoParams(mesh) {
  *   label: string,
  *   slotIndex: number,
  * }} params
- * @returns {object}
+ * @returns {any}
  */
 export function createCart({ scene, world, color, themeId, sunglassesStyle, spawn, spawnYaw, label, slotIndex }) {
   const spawnFrozen = { x: spawn.x, y: spawn.y, z: spawn.z };
@@ -699,6 +699,7 @@ export function destroyCarts(options = {}) {
  * Teleports a cart to its spawn pose and clears transient combat / boost state.
  *
  * @param {ReturnType<typeof createCart>} cart
+ * @param {any} [callbacks]
  */
 export function doRespawn(cart, callbacks) {
   if (!cart?.body) return;
@@ -835,15 +836,15 @@ export function rematchResetWorld() {
  * @param {{
  *   scene: THREE.Scene,
  *   world: import("@dimforge/rapier3d").World,
- *   ramBoostStreaks: Array<object>,
- *   netSlots: Array<object | null | undefined>,
+ *   ramBoostStreaks: Array<any>,
+ *   netSlots: Array<any | null | undefined>,
  *   youConnId: string | null | undefined,
  *   CART_COLORS: Record<string, { hex: number }>,
- *   colorHexForSlot: (slot: object | null | undefined) => number,
- *   themeForSlot?: (slot: object | null | undefined) => string,
- *   sunglassesStyleForSlot?: (slot: object | null | undefined) => string,
+ *   colorHexForSlot: (slot: any | null | undefined) => number,
+ *   themeForSlot?: (slot: any | null | undefined) => string,
+ *   sunglassesStyleForSlot?: (slot: any | null | undefined) => string,
  *   pendingMidRoundJoinRespawnConnId: string | null | undefined,
- *   spawnForSlot?: (slotIndex: number, slot: object | null | undefined) => { x: number, y: number, z: number },
+ *   spawnForSlot?: (slotIndex: number, slot: any | null | undefined) => { x: number, y: number, z: number },
  *   spawnYawForSlot?: (slotIndex: number, spawn: { x: number, y: number, z: number }) => number,
  * }} params
  */

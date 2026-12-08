@@ -10,8 +10,8 @@
  * Mutates in place. Ids are scoped per hostSeq epoch (clients clear seen-sets on migrate).
  *
  * @param {number} seq Host snapshot sequence (already incremented for this tick).
- * @param {object[] | null | undefined} falls
- * @param {object[] | null | undefined} collisions
+ * @param {any[] | null | undefined} falls
+ * @param {any[] | null | undefined} collisions
  * @returns {void}
  */
 export function stampTailEventIds(seq, falls, collisions) {

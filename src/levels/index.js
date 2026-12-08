@@ -70,7 +70,7 @@ export function resolveLevelId(raw) {
  * @param {string | null | undefined} levelId Level id override (optional).
  * @param {THREE.Scene} scene Root Three.js scene.
  * @param {import("@dimforge/rapier3d").World} world Active Rapier physics world.
- * @param {object} config Full game CONFIG passed through to the level init.
+ * @param {any} config Full game CONFIG passed through to the level init.
  * @param {{ menuPreview?: boolean, reflectorTextureSize?: number, onProgress?: (pct: number, label: string) => void }} [options]
  * @returns {Promise<{
  *   recordMesh: import("three").Object3D,
@@ -85,7 +85,7 @@ export function resolveLevelId(raw) {
  *   spindleLightColorCyan?: import("three").Color | null,
  *   pitInnerRadius?: number,
  *   recordLabelMat?: import("three").Material | null,
- *   aiHazards?: object | null,
+ *   aiHazards?: any | null,
  *   update?: (timeMs: number) => void,
  *   upgradeRecordReflector?: ((size: number) => void) | null,
  *   setReflectorVisible?: ((visible: boolean) => void) | null,

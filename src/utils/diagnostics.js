@@ -62,7 +62,7 @@ const AUTO_CAPTURE_DEBOUNCE_MS = 5000;
 /** @typedef {"round"|"score"|"ko"|"announcer"|"unlock"|"challenge"|"boot"|"error"|"scenario"|string} DiagChannel */
 
 /**
- * @typedef {object} DiagEvent
+ * @typedef {any} DiagEvent
  * @property {number} seq   Monotonic sequence id (drivers poll `events(sinceSeq)`).
  * @property {number} t     performance.now() at record time (ms).
  * @property {DiagChannel} ch
@@ -385,7 +385,7 @@ export function registerDiagProbe(ns, snapshotFn) {
 }
 
 /**
- * @typedef {object} DiagControl Host-gated scenario levers (gameplayDiagnostics.js / devControl.js).
+ * @typedef {any} DiagControl Host-gated scenario levers (gameplayDiagnostics.js / devControl.js).
  *   Each reuses an existing, proven production path — nothing here is a new mutation route.
  *   Present on __ccDiag when ?diag=1 and createDevControl succeeded (DEV or prod).
  * @property {(remainMs?: number) => { ok: boolean, message: string, reason?: string }} [rewindRoundClock] Fast-end a running round by
@@ -612,7 +612,7 @@ export function resetSelfKoTally(meta = {}) {
 /**
  * Record one finalized KO into the running tally. No-op when diag is off.
  *
- * @param {object} koEvent
+ * @param {any} koEvent
  * @param {{ levelId?: string | null }} [meta]
  */
 export function noteSelfKo(koEvent, meta = {}) {
@@ -654,7 +654,7 @@ export function noteSelfKo(koEvent, meta = {}) {
   if (tally.sample.length > SELFKO_SAMPLE_MAX) tally.sample.shift();
 }
 
-/** @returns {object} */
+/** @returns {any} */
 export function snapshotSelfKoTally() {
   return {
     levelId: tally.levelId,

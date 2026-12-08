@@ -8,7 +8,7 @@ import { rebuildKOEvent } from "../scoring/koEvent.js";
 import { killFeedReactor } from "../scoring/koReactors.js";
 
 /**
- * @typedef {object} DevControlDeps
+ * @typedef {any} DevControlDeps
  * @property {() => boolean} getIsHost
  * @property {() => { phase: string }} getRoundState
  * @property {() => Array<{ kind?: string } | null | undefined>} getNetSlots
@@ -29,9 +29,9 @@ import { killFeedReactor } from "../scoring/koReactors.js";
  *   `import.meta.env` here, because vitest runs with DEV === true and an internal read would
  *   make the production branch untestable. Gates `grantKos` and `forceKillFeed` off entirely,
  *   and disarms the public-quickplay refusal so the harnesses keep working.
- * @property {() => object | null | undefined} [getHud]  Live HUD facade (addKillFeedEntry, colorHexToCss).
- * @property {(slot: object | null | undefined) => number | string} [colorHexForSlot]
- * @property {() => Array<object> | null | undefined} [getAllCarts]
+ * @property {() => any | null | undefined} [getHud]  Live HUD facade (addKillFeedEntry, colorHexToCss).
+ * @property {(slot: any | null | undefined) => number | string} [colorHexForSlot]
+ * @property {() => Array<any> | null | undefined} [getAllCarts]
  */
 
 /**

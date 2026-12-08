@@ -12,6 +12,11 @@ Chronological record of shipped work, newest first.
 > **Convention:** As items ship, move their completed writeup here (out of ROADMAP.md / project-state.md).
 
 ---
+### December 8, 2026 — TS-1 (TypeScript 6.0.3 → 7.0.2)
+
+- *(Tech Debt · Low · Critical)* **TS-1** — ✅ **CLOSED 12-08**. Upgraded `typescript` `6.0.3` → `7.0.2` (`tsgo`). Migrated JSDoc-only `{object}` bag annotations to `{any}` across 44 files (preserving `@param {object}` on the 6 dotted-param sites), updated `ReturnType<import(...)>` / `import("@dimforge/rapier3d")` to `typeof import(...)`, marked `doRespawn`'s optional `callbacks` JSDoc param, and removed 1 unused `@ts-expect-error` in `src/levels/arena.js`. Zero runtime JS changes. Verified `npm run typecheck` (0 errors), `npm run build` (324 modules), and full `npm run qa` (268/268 test files, 2,759/2,759 tests, all 7 stages green).
+
+---
 ### December 8, 2026 — NIGHT-SHIFT-QP-1, PERF-WATCH-1 (Wave 2), HOST-PRESENT-ORDER-1
 
 - *(Design · High · Critical)* **NIGHT-SHIFT-QP-1** — ✅ **IMPLEMENTED LOCALLY 12-08**. Added `"rooftop"` (Night Shift) to `QUICKPLAY_ARENA_IDS` (`shared/arenaPool.js`) and flipped `rooftop.quickplay: true` (`src/levels/arenaCatalog.js`), keeping catalog order synced with the Worker pool (`QP-ORDER-1`) and idle prefetch. Updated `tests/levels/arenaPool.test.js` (47/47 arena/music/ambience tests green). Playtest seeded: `NIGHT-SHIFT-QP-PT-1` (do not deploy ahead of Night Shift picker/playtests).

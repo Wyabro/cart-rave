@@ -4,7 +4,7 @@
  * @param {{
  *   pane: any,
  *   allFolders: any[],
- *   registry: ReturnType<import("./commandRegistry.js").createCommandRegistry>,
+ *   registry: ReturnType<typeof import("./commandRegistry.js").createCommandRegistry>,
  *   sections: Array<{ title: string, wire: (folder: any, run: (line: string) => unknown) => void }>,
  * }} options
  */

@@ -1,6 +1,6 @@
 // hostCollisionBatch.js — host-side collision FX queue (flushed with host_transform)
 
-/** @type {Map<string, object>} */
+/** @type {Map<string, any>} */
 const pendingByPair = new Map();
 
 /**
@@ -52,7 +52,7 @@ export function queueHostCollisionEvent(event) {
 }
 
 /**
- * @returns {object[]}
+ * @returns {any[]}
  */
 export function drainHostCollisionBatch() {
   if (pendingByPair.size === 0) return [];

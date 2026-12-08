@@ -3,7 +3,7 @@
 import { commandFail, commandOk } from "../commandRegistry.js";
 
 /**
- * @param {ReturnType<import("../commandRegistry.js").createCommandRegistry>} registry
+ * @param {ReturnType<typeof import("../commandRegistry.js").createCommandRegistry>} registry
  * @param {{ getStatus: () => { isHost: boolean, phase: string, remainMs: number | null, unlockOverride: string | null } }} deps
  */
 export function registerMetaModule(registry, deps) {

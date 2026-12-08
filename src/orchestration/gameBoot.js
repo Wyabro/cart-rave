@@ -291,7 +291,7 @@ export function bootGameSystems(ctx) {
   /** @type {ReturnType<typeof runGameLoop> | null} */
   let gameLoopDriver = null;
   let isNewPersonalBest = false;
-  /** @type {((msg: object) => void) | null} */
+  /** @type {((msg: any) => void) | null} */
   let onGameStartHandler = null;
   /**
    * Monotonic generation for the deferred solo countdown. Each solo game-start bumps it and

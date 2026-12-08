@@ -37,7 +37,7 @@ import { publicUrl } from "../utils/publicUrl.js";
 
 /**
  * Independent runtime state for one cartrave4 caster corner.
- * @typedef {object} RaveGltfCasterRuntime
+ * @typedef {any} RaveGltfCasterRuntime
  * @property {number} id Fork group id.
  * @property {THREE.Group} swivelPivot Y-axis steer pivot at fork attach (basket stance + pivot offsets).
  * @property {THREE.Group | null} [kingpinPivot] Legacy nested pivot; collapsed on next layout.
@@ -355,7 +355,7 @@ const RAVE_GLTF_V4_STATIC_ANIM_EXCLUSIONS = new Set([
 
 /**
  * One cartrave4 caster — fork legs, connector hub, and wheel.
- * @typedef {object} RaveGltfForkGroupDef
+ * @typedef {any} RaveGltfForkGroupDef
  * @property {number} id
  * @property {string} label Corner label for dev logging.
  * @property {string} swivelHub Connector mesh (tripo_part_12/17/18/19).
@@ -843,7 +843,7 @@ function computeRaveGltfRearSteerScale(absOmega) {
 /**
  * Low-pass |yaw rate| for straight/turn engagement — rejects brief physics spikes.
  *
- * @param {object} data `root.userData.cartVisual`
+ * @param {any} data `root.userData.cartVisual`
  * @param {number} absOmega Raw |scaled yaw rate| (rad/s).
  * @param {number} dtSec Frame delta (s).
  * @returns {number} Filtered |yaw rate| (rad/s).
@@ -3205,7 +3205,7 @@ function getRaveGltfSwivelMaxAngle() {
  * @param {number} bodySpeed
  * @param {number} scaledOmegaY Signed scaled yaw rate (rad/s).
  * @param {number} turnBlend Turn engagement [0 = rest, 1 = full steer].
- * @param {object} data `root.userData.cartVisual`
+ * @param {any} data `root.userData.cartVisual`
  * @param {number} dtSec
  * @returns {{
  *   frontSteerDelta: number,
@@ -3337,7 +3337,7 @@ function applyRaveGltfRigidAxleSteer(caster, pivotSteerOffset, sharedHeading) {
 /**
  * Updates shared front/rear axle pivot-steer state (one smoothed angle per axle).
  *
- * @param {object} data `root.userData.cartVisual`
+ * @param {any} data `root.userData.cartVisual`
  * @param {{ frontSteerDelta: number, rearSteerDelta: number } | null} axleSteer
  * @param {number} turnBlend
  * @param {boolean} cartTurning

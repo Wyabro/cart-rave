@@ -254,10 +254,10 @@ window.exportPhysicsGeometry = function () {
  * resolveArenaExposure() in scene.js). The dump emits the live value keyed by the current
  * arena id, so pasting the snippet back is a real config change, not a silent no-op.
  *
- * @param {object} params Live panel snapshot (exposure, bloom, arcade, shadows, ...).
+ * @param {any} params Live panel snapshot (exposure, bloom, arcade, shadows, ...).
  * @param {string} levelId Current arena id — getCurrentLevelId() at the call site.
- * @param {object} fogColor Live scene fog color — getFogColor() at the call site.
- * @returns {object} Payload object; JSON.stringify happens in the caller.
+ * @param {any} fogColor Live scene fog color — getFogColor() at the call site.
+ * @returns {any} Payload object; JSON.stringify happens in the caller.
  */
 export function buildPostFxDump(params, levelId, fogColor) {
   return {

@@ -558,7 +558,7 @@ function setArenaSplashVisible(visible) {
  * Match point: rounds are timer-decided (no target score), so the tension case is the
  * final 15 seconds with the top two scores within one KO of each other — any fall can
  * flip the result. Sudden Death has its own banner and wins over this.
- * @param {object} roundState
+ * @param {any} roundState
  * @returns {boolean}
  */
 function isMatchPointState(roundState) {
@@ -691,7 +691,7 @@ export function triggerGoBeat({ resetGate = false } = {}) {
 
 /**
  * Updates the center status line (GO!, countdown).
- * @param {object} roundState
+ * @param {any} roundState
  */
 /**
  * COUNTDOWN-KINETIC-1: Pure countdown beat classifier for escalating 3-2-1-GO stamps.
@@ -854,7 +854,7 @@ function updateStatus(roundState) {
 
 /**
  * Updates the round timer display and progress bar.
- * @param {object} roundState
+ * @param {any} roundState
  */
 function updateTimer(roundState) {
   if (_options.detectGameMode?.() === "testdrive") {
@@ -1160,15 +1160,15 @@ function syncRowIndicators(entry, isLeader) {
 
 /**
  * Updates the score boxes during a running round.
- * @param {object} roundState
- * @param {Array<object>|null} netSlots
+ * @param {any} roundState
+ * @param {Array<any>|null} netSlots
  * @param {string|null} youConnId
  */
 /**
  * One slot→row model for every roster surface. The compact in-corner scoreboard
  * and the full-screen Friends CHECKOUT LINE both read this, so ready/kind/color
  * state is derived in exactly one place (null-safe on every slot field).
- * @param {Array<object>|null} netSlots
+ * @param {Array<any>|null} netSlots
  * @param {Record<number, number>|null|undefined} roundScores
  * @param {boolean} isLobbyRoster When true, `score` carries ready state (1/0/-1) instead of points.
  * @returns {Array<{ slotIndex: number, score: number, slotName: string, slotColor: string|null, kind: string, connId: string|null, isReady: boolean }>}
@@ -1195,7 +1195,7 @@ function buildRosterRows(netSlots, roundScores, isLobbyRoster) {
 /**
  * Compact roster meta for change detection — includes lookHex so neon glow
  * updates when cosmetics change without a name/color/ready flip.
- * @param {object | null | undefined} slot
+ * @param {any | null | undefined} slot
  * @param {number} i
  */
 function scoreSlotMeta(slot, i) {
@@ -1418,7 +1418,7 @@ function updateScores(roundState, netSlots, youConnId) {
 /**
  * Shows or hides the lobby ready-up button for the local player.
  * @param {string|null|undefined} roundPhase
- * @param {Array<object>|null} netSlots
+ * @param {Array<any>|null} netSlots
  * @param {string|null} youConnId
  * @param {boolean} menuVisible
  */
@@ -1514,7 +1514,7 @@ function paintLobbyDiffButtons() {
  * human is ready, so both host and guests only ever press READY.
  *
  * @param {string|null|undefined} roundPhase
- * @param {Array<object>|null} netSlots
+ * @param {Array<any>|null} netSlots
  * @param {string|null} youConnId
  * @param {boolean} menuVisible
  */
@@ -1686,8 +1686,8 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
 
 /**
  * Builds HUD DOM, injects styles, and wires event listeners.
- * @param {object} options Callbacks and getters from the game layer.
- * @returns {object} HUD element references and helpers for legacy callers.
+ * @param {any} options Callbacks and getters from the game layer.
+ * @returns {any} HUD element references and helpers for legacy callers.
  */
 export function init(options) {
   _options = options || {};
@@ -2452,8 +2452,8 @@ export function init(options) {
  * Refreshes all HUD widgets from current game and network state.
  * @param {object} params
  * @param {string|null} params.youConnId
- * @param {Array<object>|null} params.netSlots
- * @param {object} params.roundState
+ * @param {Array<any>|null} params.netSlots
+ * @param {any} params.roundState
  * @param {boolean} params.menuVisible
  */
 export function update({
@@ -2527,7 +2527,7 @@ let _boostFillHalfPct = -1;
  * Reads the locally simulated cart's charge state each frame — valid on host and
  * non-host alike because client prediction simulates the local cart's boost fields.
  *
- * @param {object} roundState
+ * @param {any} roundState
  */
 function updateBoostWidget(roundState) {
   const cfg = _options.getBoostChargeCfg ? _options.getBoostChargeCfg() : null;

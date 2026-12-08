@@ -84,30 +84,30 @@ export function consumeClutchSlowMoDue(roundNowMs, startedAtMs) {
 
 
 /**
- * @typedef {object} GameFlowDeps
- * @property {() => Array<object>} getAllCarts
- * @property {() => Array<object>} getNetSlots
+ * @typedef {any} GameFlowDeps
+ * @property {() => Array<any>} getAllCarts
+ * @property {() => Array<any>} getNetSlots
  * @property {() => boolean} isHost
  * @property {() => { phase: string, startedAtMs: number, countdownStartedAtMs: number, winnerSlotIndex: number | string | null, endReason: "timer" | "lastStanding" | null, scores: Record<number, number>, isSuddenDeath: boolean }} getRoundState
  * @property {() => Record<number, number> | number[]} getRoundScores
- * @property {() => Map<number, object>} getLastHitBy
- * @property {object} CONFIG
+ * @property {() => Map<number, any>} getLastHitBy
+ * @property {any} CONFIG
  * @property {() => number} getLocalSlotIndex
- * @property {() => object | null} getLocalCart
- * @property {(cart: object, now: number) => void} scheduleRespawn
- * @property {(cart: object) => void} scheduleStuckRespawn
- * @property {(cart: object, callbacks?: object) => void} doRespawn
- * @property {(slotIndex: number, pos: object, quat: object, vel: object, cargoBay: object | null) => void} [onSpill]
+ * @property {() => any | null} getLocalCart
+ * @property {(cart: any, now: number) => void} scheduleRespawn
+ * @property {(cart: any) => void} scheduleStuckRespawn
+ * @property {(cart: any, callbacks?: any) => void} doRespawn
+ * @property {(slotIndex: number, pos: any, quat: any, vel: any, cargoBay: any | null) => void} [onSpill]
  * @property {(slotIndex: number) => void} [onCartRespawn]
- * @property {(nowMs: number, npc: object) => void} maybeTriggerNpcOpportunisticRamBoost
- * @property {(nowMs: number, npc: object) => void} [maybeTriggerNpcOpportunisticHop]
+ * @property {(nowMs: number, npc: any) => void} maybeTriggerNpcOpportunisticRamBoost
+ * @property {(nowMs: number, npc: any) => void} [maybeTriggerNpcOpportunisticHop]
  * @property {(scoringSlot?: number | null) => void} endRound
- * @property {(slot: object | null | undefined) => number} colorHexForSlot
+ * @property {(slot: any | null | undefined) => number} colorHexForSlot
  * @property {(active: boolean) => void} [setSlowMoActive] CLUTCH-SLOMO-1: host slow-mo flag (gameCtx).
  * @property {(startMs: number) => void} [setSlowMoStartMs] CLUTCH-SLOMO-1: slow-mo window start (performance.now domain).
- * @property {object | null | undefined} hud
+ * @property {any | null | undefined} hud
  * @property {() => void} sendHostRound
- * @property {() => object | null} getPartySocket
+ * @property {() => any | null} getPartySocket
  * @property {(attackerSlotIndex: number, points: number, suppressSuddenDeathWin?: boolean) => boolean} addScore
  * @property {(p: { x: number, y: number, z: number }) => string | null} [classifyKillZone]
  * @property {() => boolean} isScoreTied
@@ -118,12 +118,12 @@ export function consumeClutchSlowMoDue(roundNowMs, startedAtMs) {
  * @property {(koEvent: import("./scoring/koEvent.js").KOEvent) => void} [onArenaKoFlash]
  * @property {() => string} [detectGameMode]
  * @property {() => THREE.Scene | null | undefined} [getScene]
- * @property {(cart: object, scene: object, neonHex: number) => void} [triggerCartShatter]
+ * @property {(cart: any, scene: any, neonHex: number) => void} [triggerCartShatter]
  * @property {() => string | null} [getYouConnId]
  * @property {(tier: number, multiplier: number) => void} [setLocalCombo]
- * @property {(eventData: object) => void} [queueHostFallEvent]
+ * @property {(eventData: any) => void} [queueHostFallEvent]
  * @property {(fall: { victimSlotIndex: number, attackerSlotIndex: number | null, comboTier: number, wasCritical?: boolean, victimWasLeader?: boolean }) => void} [onAnnouncerFall]
- * @property {(cart: object) => void} [onCartOutOfPlay] Stop charge SFX / clear local charge state when a
+ * @property {(cart: any) => void} [onCartOutOfPlay] Stop charge SFX / clear local charge state when a
  *   cart leaves play (fall start, Sudden Death spectator park). Does not schedule respawn.
  */
 
@@ -135,7 +135,7 @@ let _hostMissingCartWarned = false;
  *
  * @param {GameFlowDeps} deps
  * @param {number} nowMs performance.now() from the frame loop
- * @param {object} cart
+ * @param {any} cart
  * @param {{ x: number, y: number, z: number }} pos body translation
  */
 function updateCartIdleWatch(deps, nowMs, cart, pos) {
@@ -195,7 +195,7 @@ function updateCartIdleWatch(deps, nowMs, cart, pos) {
  * Runs once per frame after ambient visuals and before physics substeps.
  *
  * @param {GameFlowDeps} deps Wiring from main — closures for mutable round/slow-mo state.
- * @param {{ now: number, dt: number, loopState: object, roundNowMs?: number }} context
+ * @param {{ now: number, dt: number, loopState: any, roundNowMs?: number }} context
  *   Frame timing from the loop. `now` is rAF/performance.now(); `roundNowMs` is the
  *   round-clock domain ({@link getRoundClockNowMs}) for timer expiry vs startedAtMs.
  */
@@ -629,7 +629,7 @@ export function updateGameFlow(deps, context) {
  * Used by both ram-kill and self-fall SD paths so multi-way suppressed kills never
  * drop remaining fighters who now trail the score leader.
  *
- * @param {Array<object | null | undefined> | null | undefined} allCarts
+ * @param {Array<any | null | undefined> | null | undefined} allCarts
  * @param {number} fallYThreshold
  * @param {number} [excludeSlotIndex=-1]
  * @returns {{ count: number, lastSurvivorSlot: number }}
@@ -684,7 +684,7 @@ export function scoresAreTiedAtTop(scores) {
  * Prefers the highest-scoring cart still standing on the arena; if nobody is standing
  * (sole-leader wipeout), the highest score among non-victim slots (second place).
  *
- * @param {Array<object | null | undefined> | null | undefined} allCarts
+ * @param {Array<any | null | undefined> | null | undefined} allCarts
  * @param {Record<number | string, number> | ArrayLike<number> | null | undefined} scores
  * @param {number} victimSlotIndex Falling cart (excluded).
  * @param {number} [fallYThreshold=-10]
@@ -745,7 +745,7 @@ export function hasHumanTiedAtTop(scores, netSlots) {
 /**
  * True if any cart already looks parked out of the arena (mid–Sudden Death geometry).
  * Used on host promote to avoid re-teleporting everyone when only the SD flag was missed.
- * @param {Array<object | null | undefined> | null | undefined} allCarts
+ * @param {Array<any | null | undefined> | null | undefined} allCarts
  * @param {number} [fallYThreshold=-10]
  * @returns {boolean}
  */
@@ -766,12 +766,12 @@ export function anyCartLooksSuddenDeathOutOfPlay(allCarts, fallYThreshold = -10)
  * Teleport layout for Sudden Death entry: tied → spawn drop-in; others → y=-50 spectators.
  * Shared by the normal timer path and host-promote inference.
  *
- * @param {Array<object | null | undefined>} allCarts
+ * @param {Array<any | null | undefined>} allCarts
  * @param {Record<number | string, number> | ArrayLike<number> | null | undefined} scores
  * @param {number} topScore
  * @param {number} nowMs performance.now() for idle-watch anchors
- * @param {(cart: object) => void} [onCartOutOfPlay]
- * @param {(cart: object) => void} [doRespawn] Entities.doRespawn-style teardown for mid-shatter carts
+ * @param {(cart: any) => void} [onCartOutOfPlay]
+ * @param {(cart: any) => void} [doRespawn] Entities.doRespawn-style teardown for mid-shatter carts
  */
 function layoutSuddenDeathArena(allCarts, scores, topScore, nowMs, onCartOutOfPlay, doRespawn) {
   const tiedSlots = [];
@@ -837,13 +837,13 @@ function layoutSuddenDeathArena(allCarts, scores, topScore, nowMs, onCartOutOfPl
  * @param {number} opts.durationMs
  * @param {Record<number | string, number> | null | undefined} opts.scores
  * @param {Array<{ kind?: string } | null | undefined> | null | undefined} opts.netSlots
- * @param {Array<object | null | undefined> | null | undefined} opts.allCarts
+ * @param {Array<any | null | undefined> | null | undefined} opts.allCarts
  * @param {number} [opts.fallYThreshold]
  * @param {number} [opts.nowPerfMs] performance.now() for idle anchors on full layout
  * @param {(val: boolean) => void} opts.setSuddenDeath
  * @param {() => void} [opts.sendHostRound]
- * @param {(cart: object) => void} [opts.onCartOutOfPlay]
- * @param {(cart: object) => void} [opts.doRespawn] Shatter teardown for tied carts entering SD mid-death
+ * @param {(cart: any) => void} [opts.onCartOutOfPlay]
+ * @param {(cart: any) => void} [opts.doRespawn] Shatter teardown for tied carts entering SD mid-death
  * @returns {"none" | "reconstruct" | "infer_mid" | "infer_enter"}
  */
 export function ensureSuddenDeathOnHostPromote(opts) {
@@ -902,7 +902,7 @@ export function ensureSuddenDeathOnHostPromote(opts) {
  * Clears Sudden Death spectator state on all carts.
  * Call when Sudden Death ends or a new round begins.
  *
- * @param {Array<object>} allCarts
+ * @param {Array<any>} allCarts
  */
 export function cleanupSuddenDeathState(allCarts) {
   for (const cart of allCarts || []) {
@@ -926,7 +926,7 @@ export function cleanupSuddenDeathState(allCarts) {
  * Flag-only: positions/bodies already match host snapshots; the fall-loop guard
  * only needs the boolean to treat them as inert.
  *
- * @param {Array<object | null | undefined> | null | undefined} allCarts
+ * @param {Array<any | null | undefined> | null | undefined} allCarts
  * @param {Record<number | string, number> | null | undefined} scores
  * @param {number} [fallYThreshold=-10]
  */

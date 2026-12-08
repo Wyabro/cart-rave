@@ -79,7 +79,7 @@ export function resolveCinematicCountdownOverrides() {
 /**
  * Countdown / running / podium / rematch orchestration.
  * Owns round-lifecycle mutable state; returns bound methods for sessionBridge + loop deps.
- * @param {object} deps
+ * @param {any} deps
  */
 export function createRoundLifecycle(deps) {
   const {

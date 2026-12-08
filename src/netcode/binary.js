@@ -33,7 +33,7 @@ function toFiniteNumber(v, fallback = 0) {
 
 /**
  * Encodes a host state snapshot object into a hybrid binary payload.
- * @param {object} state
+ * @param {any} state
  * @returns {ArrayBuffer}
  */
 export function encodeHostStateSnapshot(state) {
@@ -211,7 +211,7 @@ function getSafeFloat64(view, offset, littleEndian) {
 /**
  * Decodes a hybrid binary payload back into a host state snapshot object.
  * @param {ArrayBuffer} buffer
- * @returns {object | null} Decoded snapshot, or null if the buffer is truncated/malformed.
+ * @returns {any | null} Decoded snapshot, or null if the buffer is truncated/malformed.
  */
 export function decodeHostStateSnapshot(buffer) {
   if (!buffer || buffer.byteLength < HEADER_BYTES) {

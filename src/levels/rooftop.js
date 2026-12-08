@@ -111,13 +111,13 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
  * solid box keep-outs for the two raised stage plinths, ground props, and corner spawn
  * supports, plus AC launcher definitions for host physics and AI elevation routing.
  *
- * @param {object} [config]
+ * @param {any} [config]
  * @returns {{
  *   isSquareArena: true,
  *   arenaHalf: number,
  *   squareHoles: never[],
- *   boxKeepOuts: ReadonlyArray<object>,
- *   acLaunchers: readonly object[],
+ *   boxKeepOuts: ReadonlyArray<any>,
+ *   acLaunchers: readonly any[],
  * }}
  */
 export function getNightShiftBlockoutHazards(config = null) {
@@ -190,7 +190,7 @@ export function getNightShiftBlockoutHazards(config = null) {
  * Builds the four data-only rooftop spawn structures from the same live radius, angle, and
  * height inputs as cart spawning. Each platform rotates so its short axis stays radial.
  *
- * @param {object} config
+ * @param {any} config
  * @returns {Array<{ x: number, y: number, z: number, yaw: number, width: number, height: number,
  *   depth: number, supportY: number, supportHeight: number, supportWidth: number,
  *   supportDepth: number }>}
@@ -283,7 +283,7 @@ function addBox(
  *
  * @param {THREE.Scene} scene
  * @param {import("@dimforge/rapier3d").World} world
- * @param {object} config
+ * @param {any} config
  */
 export function initRooftop(scene, world, config) {
   const root = new THREE.Group();

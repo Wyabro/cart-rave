@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-08T20:19:20.213Z",
-    "commit": "2dab6ac1"
+    "at": "2026-12-08T20:41:53.708Z",
+    "commit": "67bd6d5b"
   },
-  "source_digest": "22733bcd",
+  "source_digest": "df9da90a",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1298,7 +1298,7 @@
         "title": "Tech Debt",
         "counts": {
           "Medium": 3,
-          "Low": 15
+          "Low": 14
         },
         "rows": [
           {
@@ -1362,13 +1362,6 @@
             "id": "DUAL-1",
             "item": "Delete leftover dual-era paths",
             "notes": "",
-            "ship1": null
-          },
-          {
-            "pri": "Low",
-            "id": "TS-1",
-            "item": "TypeScript 6.0.3 → 7.0.2 (latest major)",
-            "notes": "**Lane: Critical** (compiler major jump; updated 12-08). Upgrade `typescript` from `6.0.3` to `7.0.2` (latest), resolve any `tsc --noEmit` / JS-check / config breaking changes, and verify `npm run build` + `npm run qa`.",
             "ship1": null
           },
           {

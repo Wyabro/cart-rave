@@ -13,14 +13,14 @@ import {
 } from "./debugParams.js";
 
 /**
- * @typedef {object} HarnessDeps
+ * @typedef {any} HarnessDeps
  * @property {() => boolean} isReady
  * @property {() => boolean} isWorldReady
  * @property {() => string | null} getError
  * @property {() => import("three").WebGLRenderer | null} getRenderer
  * @property {() => import("three").PerspectiveCamera | null} getCamera
  * @property {() => HTMLCanvasElement | null} getCanvas
- * @property {() => { bloomPass?: object | null, arcadePass?: object | null, fxaaPass?: object | null, outputPass?: object | null }} getPasses
+ * @property {() => { bloomPass?: any | null, arcadePass?: any | null, fxaaPass?: any | null, outputPass?: any | null }} getPasses
  * @property {() => Promise<void>} [ensureWorld]
  * @property {() => void} [onSettleFrame]
  */

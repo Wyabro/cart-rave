@@ -17,7 +17,7 @@ import { recordMatchFrameForTelemetry } from "./analytics/matchFrameTelemetry.js
 
 export { updateVisualsAndEffects, armRoundStartRenderProbe, prepareLocalCartDisplayPose } from "./frameVisuals.js";
 
-/** @type {object[] | null} */
+/** @type {any[] | null} */
 let _npcCache = null;
 /**
  * Integer fingerprint of slot kinds — avoids per-frame `map`+`join` string allocs.
@@ -176,9 +176,9 @@ function slotKindsCacheKey(slots) {
 /**
  * Returns NPC carts for the current slot layout, reusing a cache when slot kinds are unchanged.
  *
- * @param {Array<object>} allCarts
+ * @param {Array<any>} allCarts
  * @param {Array<{ kind?: string }>} slots
- * @returns {object[]}
+ * @returns {any[]}
  */
 function resolveNpcCarts(allCarts, slots) {
   if (!Array.isArray(allCarts) || !Array.isArray(slots)) {
@@ -247,7 +247,7 @@ function settlePhysicsDebt(loopState, substeps, config) {
 }
 
 /**
- * @typedef {object} SlowMoDeps
+ * @typedef {any} SlowMoDeps
  * @property {() => boolean} isHost
  * @property {() => boolean} isSlowMoActive
  * @property {() => number} getSlowMoStartMs
@@ -276,35 +276,35 @@ export function applySlowMoToDt(deps, dt) {
 }
 
 /**
- * @typedef {object} PhysicsStepDeps
- * @property {object} CONFIG
- * @property {object} world Rapier world.
- * @property {object} eventQueue Rapier event queue.
- * @property {() => Array<object>} getAllCartsRef Host physics cart array.
- * @property {() => Array<object>} getAllCarts All slot carts (fallback path).
- * @property {() => object | null} getLocalCart
- * @property {() => Array<object>} getNetSlots
+ * @typedef {any} PhysicsStepDeps
+ * @property {any} CONFIG
+ * @property {any} world Rapier world.
+ * @property {any} eventQueue Rapier event queue.
+ * @property {() => Array<any>} getAllCartsRef Host physics cart array.
+ * @property {() => Array<any>} getAllCarts All slot carts (fallback path).
+ * @property {() => any | null} getLocalCart
+ * @property {() => Array<any>} getNetSlots
  * @property {() => number} getLocalSlotIndex
  * @property {() => boolean} isHost
  * @property {() => boolean} shouldUseClientPrediction
  * @property {() => { phase: string }} getRoundState
  * @property {() => boolean} getSkipNextPhysicsStep
  * @property {(skip: boolean) => void} setSkipNextPhysicsStep
- * @property {() => object} getRemoteInputsByConnId
+ * @property {() => any} getRemoteInputsByConnId
  * @property {() => number} getHostMigrationFreezeUntilMs
  * @property {(localSlotIndex: number) => void} updateRemoteCartNetTargets
- * @property {(localSlotIndex: number, snapshot: object) => void} syncRemoteCartBodiesForPrediction
- * @property {(slotIndex: number) => object | null} sampleAuthoritativeCartState
- * @property {(isHost: boolean) => object} getSimulationCallbacks
- * @property {(args: object) => void} runFixedPhysicsStep
- * @property {() => Array<object>} [getPendingInputs]
+ * @property {(localSlotIndex: number, snapshot: any) => void} syncRemoteCartBodiesForPrediction
+ * @property {(slotIndex: number) => any | null} sampleAuthoritativeCartState
+ * @property {(isHost: boolean) => any} getSimulationCallbacks
+ * @property {(args: any) => void} runFixedPhysicsStep
+ * @property {() => Array<any>} [getPendingInputs]
  * @property {(ackSeq: number, options?: { recordAck?: boolean }) => void} [prunePendingInputs]
- * @property {() => object | null} [getLatestSnap]
- * @property {(cart: object, snap: object) => void} [applySnapshotToCartBody]
- * @property {(cart: object) => void} [doRespawn]
- * @property {(cart: object) => void} [stopChargeSfxForCart] Stop chargeUp loop (reconcile release/cancel).
+ * @property {() => any | null} [getLatestSnap]
+ * @property {(cart: any, snap: any) => void} [applySnapshotToCartBody]
+ * @property {(cart: any) => void} [doRespawn]
+ * @property {(cart: any) => void} [stopChargeSfxForCart] Stop chargeUp loop (reconcile release/cancel).
  * @property {(nowMs?: number) => boolean} [drainBufferedLocalHop] Fire a buffered local hop on the first eligible grounded tick.
- * @property {object} netcode Netcode module.
+ * @property {any} netcode Netcode module.
  */
 
 /**
@@ -722,7 +722,7 @@ export function resetGameLoopTiming(loopState) {
 }
 
 /**
- * @typedef {object} GameLoopCallbacks
+ * @typedef {any} GameLoopCallbacks
  * @property {() => boolean} [shouldSkipTiming] When true, skips dt/accumulator updates and
  *   both frame phases for this tick but keeps the loop running (menu overlay).
  * @property {(ctx: FrameContext) => void} onFrame Simulation + game logic: physics substeps,
@@ -795,7 +795,7 @@ const RESUME_GAP_S = 0.25;
 const HOST_PUMP_FRAME_MS = 1000 / 60;
 
 /**
- * @typedef {object} GameLoopDriver
+ * @typedef {any} GameLoopDriver
  * @property {() => void} refresh Re-evaluates hidden-host authority immediately.
  * @property {() => boolean} isPumping Reports whether the scoped MessageChannel owns ticks.
  * @property {() => number} getPumpTickCount Monotonic count used to distinguish a live pump

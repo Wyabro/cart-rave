@@ -41,7 +41,7 @@ function makeRng(seed) {
 
 /**
  * @param {Array<[number, string]>} stops
- * @param {{ disposables: object[] }} ctx
+ * @param {{ disposables: any[] }} ctx
  * @returns {THREE.CanvasTexture}
  */
 function createRadialTexture(stops, ctx) {
@@ -63,7 +63,7 @@ function createRadialTexture(stops, ctx) {
 /**
  * Soft multi-lobe cloud puff texture (fades cleanly to zero well before canvas edge
  * so nebula sprites never show a circular rim).
- * @param {{ disposables: object[] }} ctx
+ * @param {{ disposables: any[] }} ctx
  * @returns {THREE.CanvasTexture}
  */
 function createNebulaCloudTexture(ctx) {
@@ -106,7 +106,7 @@ function createNebulaCloudTexture(ctx) {
 
 /**
  * Banded gas-giant procedural albedo texture (deep plum/magenta/violet bands + storm).
- * @param {{ disposables: object[] }} ctx
+ * @param {{ disposables: any[] }} ctx
  * @returns {THREE.CanvasTexture}
  */
 function createPlanetTexture(ctx) {
@@ -171,7 +171,7 @@ function createPlanetTexture(ctx) {
 
 /**
  * Multi-band planetary ring radial texture (mapped along radius on RingGeometry).
- * @param {{ disposables: object[] }} ctx
+ * @param {{ disposables: any[] }} ctx
  * @returns {THREE.CanvasTexture}
  */
 function createPlanetRingTexture(ctx) {
@@ -210,7 +210,7 @@ function createPlanetRingTexture(ctx) {
 
 /**
  * Cratered dim moon texture so the distant moon reads as a sculpted body, not a flat disc.
- * @param {{ disposables: object[] }} ctx
+ * @param {{ disposables: any[] }} ctx
  * @returns {THREE.CanvasTexture}
  */
 function createMoonTexture(ctx) {
@@ -248,7 +248,7 @@ function createMoonTexture(ctx) {
 
 /**
  * Brushed dark-gunmetal panel texture for UFO saucer hulls & overhead moving-head fixtures.
- * @param {{ disposables: object[] }} ctx
+ * @param {{ disposables: any[] }} ctx
  * @returns {THREE.CanvasTexture}
  */
 function createHullMetalTexture(ctx) {
@@ -299,7 +299,7 @@ function createHullMetalTexture(ctx) {
  *
  * @param {{
  *   addTo: (obj: THREE.Object3D) => unknown,
- *   disposables: object[],
+ *   disposables: any[],
  * }} ctx
  * @param {{
  *   count: number,
@@ -367,7 +367,7 @@ function createStarShell(ctx, shell) {
  *   addToFar: (obj: THREE.Object3D) => unknown,
  *   addToMid: (obj: THREE.Object3D) => unknown,
  *   addToNear: (obj: THREE.Object3D) => unknown,
- *   disposables: object[],
+ *   disposables: any[],
  *   createRadialTexture: (stops: Array<[number, string]>) => THREE.CanvasTexture,
  * }} ctx
  */
@@ -391,7 +391,7 @@ function createStarfield(ctx) {
  * slow volumetric ribbons. Keeps Rule 3 dark pockets while giving the chase-visible
  * band above the stadium parapet subtle club-smoke depth.
  *
- * @param {{ addToFar: Function, disposables: object[] }} ctx
+ * @param {{ addToFar: Function, disposables: any[] }} ctx
  * @returns {THREE.ShaderMaterial} Material (uTime driven from extras update).
  */
 function createNeonVoidSky(ctx) {
@@ -512,7 +512,7 @@ function createNeonVoidSky(ctx) {
 /**
  * Soft additive nebula clouds — radial-masked wispy sprites (replaces the old flat-opacity
  * spheres that printed hard circular silhouettes).
- * @param {{ addToFar: Function, disposables: object[] }} ctx
+ * @param {{ addToFar: Function, disposables: any[] }} ctx
  */
 function createNebulaClouds(ctx) {
   const rng = makeRng(0x4a77f902);
@@ -551,7 +551,7 @@ function createNebulaClouds(ctx) {
 /**
  * Hero ringed planet (textured + terminator + soft Fresnel atmosphere + multi-band rings),
  * cratered distant moon, and sculpted neon club station landmark.
- * @param {{ addToFar: Function, addToMid: Function, addToNear: Function, disposables: object[] }} ctx
+ * @param {{ addToFar: Function, addToMid: Function, addToNear: Function, disposables: any[] }} ctx
  */
 function createPlanets(ctx) {
   const sharedGeo = new THREE.SphereGeometry(1, 32, 24);
@@ -801,7 +801,7 @@ function createPlanets(ctx) {
 }
 
 /**
- * @param {{ addToFar: Function, disposables: object[], createRadialTexture: Function }} ctx
+ * @param {{ addToFar: Function, disposables: any[], createRadialTexture: Function }} ctx
  */
 function createGalaxies(ctx) {
   const galaxyConfigs = [
@@ -836,7 +836,7 @@ function createGalaxies(ctx) {
  * Two sculpted metallic UFO cruisers (replaces the old flat-grey 0x888888 12-seg domes).
  * Lathe saucer profile + brushed panel texture + glowing cockpit + equatorial nav ring.
  *
- * @param {{ addToNear: Function, disposables: object[] }} ctx
+ * @param {{ addToNear: Function, disposables: any[] }} ctx
  * @param {THREE.CanvasTexture} hullTex
  * @returns {{ update: (timeMs: number) => void }}
  */
@@ -1030,7 +1030,7 @@ function buildOverheadFixtureGeometry() {
 
 /**
  * Soft gobo-textured floor light pool (subtle prism breakup + smooth zero-alpha perimeter).
- * @param {{ disposables: object[] }} ctx
+ * @param {{ disposables: any[] }} ctx
  * @returns {THREE.CanvasTexture}
  */
 function createSpotlightPoolTexture(ctx) {
@@ -1152,7 +1152,7 @@ function createVolumetricBeamMaterial(baseColor, baseOpacity) {
  * and soft gobo floor pools.
  *
  * @param {{ platformTopY: number, recordSurfaceGlowY: number }} yRefs
- * @param {{ addToScene: Function, disposables: object[] }} ctx
+ * @param {{ addToScene: Function, disposables: any[] }} ctx
  * @param {THREE.CanvasTexture} hullTex
  * @returns {{
  *   update: (
@@ -1397,7 +1397,7 @@ function createSpotlightSystem(yRefs, ctx, hullTex) {
  * Rule 3 dancefloor blacks or touching the floor.
  *
  * @param {number} pitInnerRadius
- * @param {{ addToScene: Function, disposables: object[] }} ctx
+ * @param {{ addToScene: Function, disposables: any[] }} ctx
  * @returns {{ update: (timeMs: number) => void }}
  */
 function createMoatClubHaze(pitInnerRadius, ctx) {
@@ -1480,7 +1480,7 @@ function createMoatClubHaze(pitInnerRadius, ctx) {
  * @returns {{
  *   scene: THREE.Scene,
  *   sceneRoots: THREE.Object3D[],
- *   disposables: object[],
+ *   disposables: any[],
  *   disposed: boolean,
  *   update: (timeMs: number, camera?: THREE.Camera | null) => void,
  * }}

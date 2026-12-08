@@ -77,7 +77,7 @@ export function createLoopDeps(deps) {
 
   /**
    * Build visual / gameFlow / physics bundles and attach them to gameContext.
-   * @param {object} phase
+   * @param {any} phase
    */
   function attachPhaseDeps(phase) {
     const {

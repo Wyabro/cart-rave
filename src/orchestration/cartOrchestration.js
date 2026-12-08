@@ -210,8 +210,8 @@ function npcAbortBurstIsAllowed(npc, carts) {
  * Keep holding while the locked target is still a legal ram; abort-burst only for a
  * live floor target whose cart-yaw runway is clear; otherwise hard-cancel.
  *
- * @param {object} npc
- * @param {object[]|null|undefined} carts
+ * @param {any} npc
+ * @param {any[]|null|undefined} carts
  * @returns {{ boostHeld: boolean, boostCancel?: boolean } | null}
  */
 export function resolveNpcChargeHold(npc, carts) {
@@ -238,7 +238,7 @@ export function killConfirmRateForComboTier(comboTier = 1) {
 /**
  * Cart spawn/teardown, name labels, boost/hop/ram, NPC opportunistic helpers, juice/FX.
  * Owns juice mutable state + nameLabels + allCarts; syncs allCartsRef via deps.
- * @param {object} deps
+ * @param {any} deps
  */
 /**
  * INPUT-COYOTE-1: Pure gate deciding whether a local hop is permitted via direct

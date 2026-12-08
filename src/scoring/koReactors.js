@@ -12,11 +12,11 @@ import { recordDiagEvent, noteSelfKo } from "../utils/diagnostics.js";
 import { PROGRESSION_EVENTS } from "../progression/eventIds.js";
 
 /**
- * @typedef {object} KOReactorCtx
- * @property {Array<object>} netSlots Slot table (name/kind/color) indexed by slot.
+ * @typedef {any} KOReactorCtx
+ * @property {Array<any>} netSlots Slot table (name/kind/color) indexed by slot.
  * @property {number} localSlotIndex Local player's slot this frame.
- * @property {object | null | undefined} hud HUD facade (addKillFeedEntry, colorHexToCss).
- * @property {(slot: object | null | undefined) => number | string} colorHexForSlot Resolves a slot
+ * @property {any | null | undefined} hud HUD facade (addKillFeedEntry, colorHexToCss).
+ * @property {(slot: any | null | undefined) => number | string} colorHexForSlot Resolves a slot
  *   color (host returns a hex number; the client facade may return a css string — colorHexToCss handles both).
  * @property {(fall: { victimSlotIndex: number, attackerSlotIndex: number | null, comboTier: number, wasCritical?: boolean, victimWasLeader?: boolean }) => void} [onAnnouncerFall]
  * @property {(victimSlotIndex: number, comboTier: number, koEvent?: import('./koEvent.js').KOEvent) => void} [onLocalKillConfirm]
@@ -29,7 +29,7 @@ import { PROGRESSION_EVENTS } from "../progression/eventIds.js";
 
 /**
  * @param {KOReactorCtx} ctx
- * @param {object | null | undefined} slot
+ * @param {any | null | undefined} slot
  * @returns {string | null}
  */
 function colorForSlot(ctx, slot) {
@@ -195,7 +195,7 @@ export const DEFAULT_KO_REACTORS = [
  * Fans a finalized KO Event out to each reactor in order.
  * @param {import('./koEvent.js').KOEvent} koEvent
  * @param {KOReactorCtx} ctx
- * @param {Array<(koEvent: object, ctx: KOReactorCtx) => void>} [reactors]
+ * @param {Array<(koEvent: any, ctx: KOReactorCtx) => void>} [reactors]
  */
 export function dispatchKOEvent(koEvent, ctx, reactors = DEFAULT_KO_REACTORS) {
   for (const reactor of reactors) reactor(koEvent, ctx);

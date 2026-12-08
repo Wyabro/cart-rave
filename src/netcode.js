@@ -105,7 +105,7 @@ function cloneCartsSnapshot(carts) {
   if (Array.isArray(carts)) {
     return carts.map((c) => cloneCartSnap(c));
   }
-  /** @type {Record<string, object | null>} */
+  /** @type {Record<string, any | null>} */
   const out = {};
   for (const key of Object.keys(carts)) {
     out[key] = cloneCartSnap(carts[key]);
@@ -253,7 +253,7 @@ let skipNextPhysicsStep = false;
 
 let _suppressRetry = false;
 
-/** @type {(() => Array<object> | null) | null} */
+/** @type {(() => Array<any> | null) | null} */
 let getAllCartsRefFn = null;
 let getAxisRef = null;
 let isNitroHeldRef = null;
@@ -261,7 +261,7 @@ let triggerRamBoostRef = null;
 let triggerHopRef = null;
 let triggerCartShatterRef = null;
 let resetSimTimingRef = null;
-/** @type {((cart: object) => void) | null} Entities.doRespawn — local respawn (shatter teardown + visual rebuild + transient reset). */
+/** @type {((cart: any) => void) | null} Entities.doRespawn — local respawn (shatter teardown + visual rebuild + transient reset). */
 let doRespawnRef = null;
 
 let netSlots = [];
@@ -325,8 +325,8 @@ export const CONN_TOAST_COOLDOWN_MS = 5000;
  * Events fire only on connId presence changes; cosmetics, ready state, and
  * NPC swaps produce none. The name is captured from the slot that carried it
  * (the leaving slot's name is the last one other players saw).
- * @param {Array<object> | null | undefined} prevSlots
- * @param {Array<object> | null | undefined} nextSlots
+ * @param {Array<any> | null | undefined} prevSlots
+ * @param {Array<any> | null | undefined} nextSlots
  * @returns {{ joined: Array<{connId: string, name: string}>, left: Array<{connId: string, name: string}> }}
  */
 export function diffHumanSlots(prevSlots, nextSlots) {
@@ -536,7 +536,7 @@ let callbacks = {
   /**
    * * Wired implementations may return either a numeric hex (0xff00ff) or a CSS
    * * hex string ("#ff00ff") — the falls[] tail replay (processHostFallEvent) narrows on typeof.
-   * @type {(slot: object | null | undefined) => number | string}
+   * @type {(slot: any | null | undefined) => number | string}
    */
   colorHexForSlot: (slot) => 0x888888,
 
@@ -614,7 +614,7 @@ let callbacks = {
    * directives/directiveEngine.js — active directive for the host snapshot payload.
    * Default `null` is inert: the caller omits `payload.dir` when falsy, which is exactly
    * the "no active directive" wire state.
-   * @returns {object | null}
+   * @returns {any | null}
    */
   getDirectiveWireState: () => null,
   /** cargoLoad.js — spill drive-surge window. */
@@ -760,7 +760,7 @@ export function isFriendsHostHello(mode, msgHostId, msgYouConnId) {
 /**
  * Binds main-game hooks into netcode message handlers (slots, collisions, color pick, podium, etc.).
  * Call once during bootstrap before initNetcode(); deps supply live refs to main.js state.
- * @param {object} deps
+ * @param {any} deps
  */
 export function registerGameCallbacks(deps) {
   registerCallbacks({
@@ -886,7 +886,7 @@ export function registerGameCallbacks(deps) {
 }
 
 /**
- * @returns {Array<object> | null}
+ * @returns {Array<any> | null}
  */
 function getAllCarts() {
   return getAllCartsRefFn?.() ?? null;
@@ -1822,7 +1822,7 @@ function sampleCartSnapshotFromPair(before, after, alpha, slotIndex) {
  *
  * @param {number} slotIndex
  * @param {number} [customTargetServerNowMs]
- * @returns {object|null}
+ * @returns {any|null}
  */
 export function sampleAuthoritativeCartState(slotIndex, customTargetServerNowMs) {
   const targetServerNowMs = customTargetServerNowMs ?? getInterpTargetServerNowMs();
@@ -1896,8 +1896,8 @@ function writeInterpolatedRemoteTargets(cart, b, a, alpha) {
  * Applies authoritative cart snapshot state (transforms, velocities, VFX flags).
  * Shared by both interpolated updates (updateRemoteCartNetTargets) and direct snaps (applyCartsSnapshotToBodies).
  *
- * @param {object} cart Target cart entity.
- * @param {object} snap Cart transform snapshot payload from host.
+ * @param {any} cart Target cart entity.
+ * @param {any} snap Cart transform snapshot payload from host.
  * @param {{ interpolate?: boolean }} [options] Options object; `interpolate: true` updates target vectors, `false` snaps Rapier body.
  */
 export function applyCartState(cart, snap, options = {}) {
@@ -2154,7 +2154,7 @@ export function updateRemoteCartNetTargets(localSlotIndex) {
  * prediction world advances together instead of repeating stale contacts.
  *
  * @param {number} localSlotIndex Slot index of the local human player (skipped).
- * @param {object} snapshot Replay origin. Does not change delayed render targets.
+ * @param {any} snapshot Replay origin. Does not change delayed render targets.
  */
 export function syncRemoteCartBodiesForPrediction(localSlotIndex, snapshot) {
   // * NET-MIG-3: remotes stay collider-disabled until first post-epoch snap; do not
@@ -2185,7 +2185,7 @@ export function syncRemoteCartBodiesForPrediction(localSlotIndex, snapshot) {
  * Hard-applies each host-authoritative cart snapshot to its Rapier body (no interpolation).
  * Used on host promotion to seed bodies from the last cached snapshot.
  *
- * @param {Array<object>|Record<string, object>} carts Per-slot transform snapshot.
+ * @param {Array<any>|Record<string, any>} carts Per-slot transform snapshot.
  */
 function applyCartsSnapshotToBodies(carts) {
   const allCarts = getAllCarts();
@@ -2233,7 +2233,7 @@ export function signalPlayReadyNow() {
  * @param {number} serverNowMs HOST-domain timestamp (snapshot tHost / hostSpawn tHost —
  *   NET-CLK-1; the Party/Worker clock never feeds this buffer despite the legacy name).
  * @param {number} seq Monotonic sequence number from the host.
- * @param {Array<object>|Record<string, object>} carts Per-slot transform snapshot (array preferred).
+ * @param {Array<any>|Record<string, any>} carts Per-slot transform snapshot (array preferred).
  * @param {number} epoch Host epoch (increments on host migration).
  * @param {number} [decodeGen] Decode-ring generation (binary path only; JSON snaps omit it).
  */
@@ -2268,8 +2268,8 @@ function bufferAuthoritativeState(serverNowMs, seq, carts, epoch, decodeGen) {
 /**
  * Replays one host collision FX event on non-host clients.
  *
- * @param {object} msg Collision payload (single or batched entry).
- * @param {object} callbacks Injected FX helpers from main.
+ * @param {any} msg Collision payload (single or batched entry).
+ * @param {any} callbacks Injected FX helpers from main.
  * @returns {void}
  */
 /** @type {Map<string, number>} NET-PRES-1 collision FX pair dedupe (performance.now). */
@@ -2415,8 +2415,8 @@ function replayHostCollisionFx(msg, callbacks) {
 }
 
 /**
- * @param {object} msg Fall wire record
- * @param {object[] | null | undefined} [cartsSnap] Same-snapshot cart poses (optional).
+ * @param {any} msg Fall wire record
+ * @param {any[] | null | undefined} [cartsSnap] Same-snapshot cart poses (optional).
  *   When present, the victim body is hard-snapped to host death pose BEFORE shatter so the
  *   pop is not at the non-host's predicted "where I was still driving" pose (run-7 combat).
  */
@@ -2661,8 +2661,8 @@ function resetNetcodeReconnectState() {
 /**
  * Assembles host-authoritative cart state into the 40Hz wire snapshot format.
  *
- * @param {object} c Cart entity.
- * @returns {object|null}
+ * @param {any} c Cart entity.
+ * @returns {any|null}
  */
 export function serializeCartToWire(c) {
   if (!c?.body) return null;
@@ -3416,7 +3416,7 @@ export function initNetcode(roomOverride) {
 
     callbacks.markFirstHelloReceived();
     const readyPromise = callbacks.ensureSessionReady();
-    const safeReady = (/** @type {any} */ (readyPromise)) instanceof Promise ? readyPromise : Promise.resolve();
+    const safeReady = /** @type {Promise<unknown>} */ ((/** @type {any} */ (readyPromise)) instanceof Promise ? readyPromise : Promise.resolve());
 
     safeReady.then(() => {
       const startHandler = callbacks.getOnGameStartHandler();
@@ -4797,7 +4797,7 @@ export const __netcodeTestHooks = {
  * advertise that seq so non-hosts prune `pendingInputs` only after the host has
  * actually simulated the input (avoids ~jitterBufferMs systematic mis-acks).
  *
- * @param {object} input
+ * @param {any} input
  * @param {string} fromConnId
  * @param {number} [seq]
  */

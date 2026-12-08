@@ -7,7 +7,7 @@ import { commandFail, commandOk } from "../commandRegistry.js";
 const ANNOUNCER_IDS = Object.keys(ANNOUNCER_EVENTS);
 
 /**
- * @param {ReturnType<import("../commandRegistry.js").createCommandRegistry>} registry
+ * @param {ReturnType<typeof import("../commandRegistry.js").createCommandRegistry>} registry
  */
 export function registerEventsModule(registry) {
   registry.register({

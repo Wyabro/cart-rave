@@ -34,7 +34,7 @@ const _overflowAnnounced = new Set();
 /** Local spill-boost deadline last seen — rising edge triggers "spill_rush". */
 let _lastLocalSpillBoostUntilMs = 0;
 
-/** @type {Array<object | null | undefined> | null} Latest carts for the DEV debug handle. */
+/** @type {Array<any | null | undefined> | null} Latest carts for the DEV debug handle. */
 let _debugCarts = null;
 
 /**
@@ -50,7 +50,7 @@ export function baselineLifeCargoPoints() {
 /**
  * Arms the spill VFX / spill_rush announce window. Drive surge comes from the
  * stripped weight curve (spillBoost speed/accel muls stay 1.0).
- * @param {object | null | undefined} cart
+ * @param {any | null | undefined} cart
  */
 export function armSpillBoost(cart) {
   if (!cart || !CONFIG.cargo?.spillBoost) return;
@@ -59,7 +59,7 @@ export function armSpillBoost(cart) {
 
 /**
  * Strip life cargo to glass/fast (survive spill). Host + remote spill paths.
- * @param {object | null | undefined} cart
+ * @param {any | null | undefined} cart
  */
 export function stripLifeCargo(cart) {
   if (!cart) return;
@@ -68,7 +68,7 @@ export function stripLifeCargo(cart) {
 
 /**
  * Host: add points to this life's cargo (KO / SD award / Spill Bonus). Caps at fullScore.
- * @param {object | null | undefined} cart
+ * @param {any | null | undefined} cart
  * @param {number} points
  */
 export function grantLifeCargo(cart, points) {
@@ -81,7 +81,7 @@ export function grantLifeCargo(cart, points) {
 
 /**
  * Host helper: grant by slot index against an allCarts array.
- * @param {Array<object | null | undefined> | null | undefined} allCarts
+ * @param {Array<any | null | undefined> | null | undefined} allCarts
  * @param {number} slotIndex
  * @param {number} points
  */
@@ -175,7 +175,7 @@ export function cargoTierFor(lifeCargoPoints) {
 
 /**
  * Living Cargo — fuller (boss) carts drop a bigger mess.
- * @param {object | null | undefined} cart
+ * @param {any | null | undefined} cart
  * @returns {number} Grocery count for this cart's spill.
  */
 export function spillCountForCart(cart) {
@@ -223,7 +223,7 @@ function cargoMassMul(weight01) {
 /**
  * * Re-applies mass properties when weight moved enough. Uses the same collider dims
  * * formula as entities.createCartCollider. massMul always; comRaise still gated.
- * @param {object} cart
+ * @param {any} cart
  * @param {number} weight01
  */
 function maybeApplyCargoMassProps(cart, weight01) {
@@ -261,7 +261,7 @@ function maybeApplyCargoMassProps(cart, weight01) {
 /**
  * Per-frame Living Cargo sync. Cheap: 4 carts, integer-compare visibility writes.
  *
- * @param {Array<object | null | undefined>} allCarts Slot carts (entities.createCart).
+ * @param {Array<any | null | undefined>} allCarts Slot carts (entities.createCart).
  * @param {number} nowMs performance.now() timestamp for this frame.
  * @param {{
  *   localSlotIndex: number,

@@ -12,7 +12,7 @@ import { registerSystemsModule } from "./modules/systems.js";
  * Registers the fixed Cart Clash v1 command pack.
  * @param {ReturnType<typeof createCommandRegistry>} registry
  * @param {{
- *   control: ReturnType<import("./devControl.js").createDevControl>,
+ *   control: ReturnType<typeof import("./devControl.js").createDevControl>,
  *   getStatus: () => { isHost: boolean, phase: string, remainMs: number | null, unlockOverride: string | null },
  * }} deps
  */
@@ -30,7 +30,7 @@ export function registerCartClashModules(registry, deps) {
  * @param {{
  *   pane: any,
  *   allFolders: any[],
- *   control: ReturnType<import("./devControl.js").createDevControl>,
+ *   control: ReturnType<typeof import("./devControl.js").createDevControl>,
  *   getStatus: () => { isHost: boolean, phase: string, remainMs: number | null, unlockOverride: string | null },
  * }} options
  */

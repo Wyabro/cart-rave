@@ -1551,7 +1551,7 @@ const CLUB_WASH_FRAGMENT = /* glsl */ `
  * @param {typeof import("./rooftop.js").NIGHT_SHIFT_BLOCKOUT_LAYOUT} layout
  * @param {number} stageTop
  * @param {number} plinthHeight
- * @param {ReturnType<import("./rooftop.js").getNightShiftSpawnPlatforms>} spawnPlatforms
+ * @param {ReturnType<typeof import("./rooftop.js").getNightShiftSpawnPlatforms>} spawnPlatforms
  * @param {{ reducedMotion?: boolean }} [options]
  */
 export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight, spawnPlatforms, options = {}) {
@@ -3256,7 +3256,7 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
  *
  * @param {THREE.Group} root
  * @param {ReturnType<typeof createNightShiftCityPlan>} plan
- * @param {ReturnType<import("./rooftop.js").getNightShiftSpawnPlatforms>} spawnPlatforms
+ * @param {ReturnType<typeof import("./rooftop.js").getNightShiftSpawnPlatforms>} spawnPlatforms
  * @param {{ tower: THREE.Material, brace: THREE.Material,
  *   skylineCore: THREE.Material, skylineExtended: THREE.Material,
  *   skylineTrim?: THREE.Material,

@@ -13,15 +13,15 @@ const SELF_DEATH_VERB_FALLBACK = "FELL OFF";
  * The subset of GameFlowDeps that buildKOEvent reads. Kept minimal so the leaf module has no
  * dependency on the full gameFlow wiring.
  *
- * @typedef {object} KOEventDeps
+ * @typedef {any} KOEventDeps
  * @property {() => { startedAtMs: number, isSuddenDeath: boolean }} getRoundState
  * @property {() => Record<number, number>} getRoundScores
  * @property {() => Map<number, { attackerSlotIndex: number, wasCritical: boolean, impactSpeed: number, fromPodium?: boolean, timestamp: number }>} getLastHitBy
- * @property {() => Array<object>} getAllCarts
- * @property {() => Array<object>} [getNetSlots]
+ * @property {() => Array<any>} getAllCarts
+ * @property {() => Array<any>} [getNetSlots]
  * @property {() => number} getLocalSlotIndex
- * @property {object} CONFIG
- * @property {object | null | undefined} [hud]
+ * @property {any} CONFIG
+ * @property {any | null | undefined} [hud]
  * @property {(tier: number, expiryMs: number) => void} [setLocalCombo]
  * @property {(p: { x: number, y: number, z: number }) => string | null} [classifyKillZone]
  *   Active-level kill-zone classifier ("corner_void" on Storerooms void footprints).
@@ -36,7 +36,7 @@ const SELF_DEATH_VERB_FALLBACK = "FELL OFF";
  * downstream reactor (score, kill feed, announcer, challenges, VFX, stats) consumes. Points are
  * one output (`reward.total`), not the whole story.
  *
- * @typedef {object} KOEvent
+ * @typedef {any} KOEvent
  * @property {number} victimSlotIndex Slot of the cart that fell.
  * @property {number | null} attackerSlotIndex Crediting attacker slot, or null for a
  *   self/environmental fall (no qualifying recent ram).
@@ -238,7 +238,7 @@ export function buildKOEvent(deps, slotIndex, p, nowMs, options = {}) {
  * shared no-return rim. This intentionally does not call buildKOEvent: final KO
  * scoring refreshes combo expiry and must remain at the existing death threshold.
  *
- * @param {{ getLastHitBy: () => Map<number, { attackerSlotIndex: number, timestamp: number }>, CONFIG: object }} deps
+ * @param {{ getLastHitBy: () => Map<number, { attackerSlotIndex: number, timestamp: number }>, CONFIG: any }} deps
  * @param {number} victimSlotIndex
  * @param {number} creditTimeMs
  * @returns {{ victimSlotIndex: number, attackerSlotIndex: number } | null}
@@ -264,7 +264,7 @@ export function buildKOConfirmPreview(deps, victimSlotIndex, creditTimeMs) {
  * (victim classification) are recomputed from this client's own slot/cart state.
  *
  * @param {{ slotId?: number, victimSlotIndex?: number, attackerSlot?: number | null, attackerSlotIndex?: number | null, verb?: string, comboTier?: number, comboMultiplier?: number, cause?: string, zone?: string, wasCritical?: boolean, victimWasLeader?: boolean, isFinalBlow?: boolean, isSuddenDeath?: boolean, reward?: { base: number, critical: number, leader: number, multiplier: number, total: number } }} msg
- * @param {{ getNetSlots?: () => Array<object>, getAllCarts?: () => Array<object> }} deps
+ * @param {{ getNetSlots?: () => Array<any>, getAllCarts?: () => Array<any> }} deps
  * @returns {KOEvent}
  */
 export function rebuildKOEvent(msg, deps) {

@@ -110,7 +110,7 @@ function simdRequested() {
  * Dynamically loads Rapier on first call (SIMD when available) and returns it.
  * Idempotent — subsequent calls return the cached instance.
  *
- * @returns {Promise<import("@dimforge/rapier3d")>}
+ * @returns {Promise<typeof import("@dimforge/rapier3d")>}
  */
 export async function initRapier() {
   if (RAPIER) return RAPIER;

@@ -2025,7 +2025,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
  * splashes) and advances all live effects. No-ops instantly when the active level
  * has no water. Call once per rendered frame.
  *
- * @param {object[]} allCarts Slot carts (entries may be null).
+ * @param {any[]} allCarts Slot carts (entries may be null).
  * @param {number} now Current time in milliseconds (performance.now() clock).
  * @param {number} dt Frame delta in seconds.
  * @returns {void}

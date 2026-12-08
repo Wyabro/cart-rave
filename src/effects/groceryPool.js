@@ -200,7 +200,7 @@ const MAX_PENDING_QUEUE = 32;
 /**
  * * Spill calls that arrive before init() resolves are queued here and replayed
  * * once instancedMeshes and pool are fully populated.
- * @type {Array<[string, object, object, object, number, THREE.Object3D | null]>}
+ * @type {Array<[string, any, any, any, number, THREE.Object3D | null]>}
  */
 let pendingSpills = [];
 

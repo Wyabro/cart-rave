@@ -35,8 +35,8 @@ function setUnlockMode(mode) {
 }
 
 /**
- * @param {ReturnType<import("../commandRegistry.js").createCommandRegistry>} registry
- * @param {{ control: ReturnType<import("../devControl.js").createDevControl> }} deps
+ * @param {ReturnType<typeof import("../commandRegistry.js").createCommandRegistry>} registry
+ * @param {{ control: ReturnType<typeof import("../devControl.js").createDevControl> }} deps
  */
 export function registerProgressionModule(registry, deps) {
   registry.register({

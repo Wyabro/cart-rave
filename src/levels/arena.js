@@ -1160,7 +1160,7 @@ function buildRecordSurfaceGrooves(parentMesh, config, visualRecordThickness) {
  * Vinyl material + Reflector carry the surface; neon is accent only (not groove filler).
  *
  * @param {THREE.Mesh} recordMesh
- * @param {object} config
+ * @param {any} config
  * @param {number} visualRecordThickness
  * @returns {{
  *   group: THREE.Group,
@@ -2277,7 +2277,7 @@ export function getClassicRecordColliderSpec(record) {
  *
  * @param {THREE.Scene} scene Root Three.js scene.
  * @param {import("@dimforge/rapier3d").World} world Active Rapier physics world.
- * @param {object} config Full game CONFIG (record, booth, debug sections).
+ * @param {any} config Full game CONFIG (record, booth, debug sections).
  * @returns {Promise<{
  *   recordMesh: THREE.Mesh,
  *   recordColliderHandles: number[],
@@ -3465,7 +3465,6 @@ export async function initArena(scene, world, config, options = {}) {
     recordSolidFloor,
   ];
   if (debugMesh) {
-    // @ts-expect-error THREE duck-typing suppress
     sceneRoots.push(debugMesh);
   }
 

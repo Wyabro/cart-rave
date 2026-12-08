@@ -8,8 +8,8 @@ import { getRoundState } from "../../stores/gameStore.js";
 import { commandFail, commandOk } from "../commandRegistry.js";
 
 /**
- * @param {ReturnType<import("../commandRegistry.js").createCommandRegistry>} registry
- * @param {{ control: ReturnType<import("../devControl.js").createDevControl> }} deps
+ * @param {ReturnType<typeof import("../commandRegistry.js").createCommandRegistry>} registry
+ * @param {{ control: ReturnType<typeof import("../devControl.js").createDevControl> }} deps
  */
 export function registerGameStateModule(registry, deps) {
   registry.register({

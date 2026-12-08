@@ -7,18 +7,18 @@ import { gameStore, RoundPhase } from "../stores/gameStore.js";
 import { resetAnnouncerRound, stopAnnouncer } from "./announcerManager.js";
 
 /**
- * @typedef {object} AnnouncerDirectorDeps
- * @property {(eventId: string, data?: object) => { type: string } | void} announce
+ * @typedef {any} AnnouncerDirectorDeps
+ * @property {(eventId: string, data?: any) => { type: string } | void} announce
  *   Returns played/queued/discarded from the manager. Void/unknown is treated as discarded
  *   so a dropped combo line does not burn the tier (PA-COMBO-1).
- * @property {() => Array<object>} getNetSlots
+ * @property {() => Array<any>} getNetSlots
  * @property {() => number} getLocalSlotIndex
  * @property {() => number | null} getRemainingRoundMs Milliseconds left in the round, or
  *   null when not in a normal countdown-driven running state (e.g. Sudden Death).
  */
 
 /**
- * @typedef {object} AnnouncerDirectorFall
+ * @typedef {any} AnnouncerDirectorFall
  * @property {number} victimSlotIndex
  * @property {number | null} attackerSlotIndex
  * @property {number} comboTier
@@ -243,7 +243,7 @@ export function announcerDirectorOnFall(fall) {
  * then fires close_call ("you dodged that"). Edge-detected per opponent so one pass
  * fires at most once; the close_call event's own cooldown/maxPerRound caps spam.
  *
- * @param {Array<object>} allCarts Slot carts (entries may be null).
+ * @param {Array<any>} allCarts Slot carts (entries may be null).
  * @param {number} localSlotIndex Local player's slot, or -1.
  * @param {number} nowMs performance.now().
  * @returns {void}
@@ -292,7 +292,7 @@ export function announcerDirectorNearMissScan(allCarts, localSlotIndex, nowMs) {
 /**
  * Confirmation timer: the dodge only counts if no ram lands on the local cart
  * before it expires.
- * @param {object} localCart
+ * @param {any} localCart
  */
 function armCloseCall(localCart) {
   if (_closeCallTimer !== null) return;
