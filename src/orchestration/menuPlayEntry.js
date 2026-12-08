@@ -5,7 +5,7 @@ import * as AudioManager from "../audioManager.js";
 import * as GameState from "../stores/gameStore.js";
 import * as Input from "../input.js";
 import { ensureNetcode, getNetcode, requireNetcode } from "../netcode/load.js";
-import { resolveLevelMusic } from "../music/levelMusic.js";
+import { resolveLevelMusic, shuffleLevelMusic } from "../music/levelMusic.js";
 import { getCurrentLevelId, scheduleMenuLevelPreview } from "../levels/levelManager.js";
 import { enterPlayMode, ensureSessionCartsReady } from "../bootstrap.js";
 // * BUNDLE-1 Lever D Edge 1: HUD / directiveEngine / announcerManager / arenaAmbience are
@@ -163,6 +163,35 @@ export function createMenuPlayEntry(deps) {
   let menuNameSyncWired = false;
   let menuJoinWired = false;
   let quickplayAutoRejoinAttempted = false;
+  /** @type {Map<string, string>} Last opening track per level id (avoids back-to-back repeats). */
+  const lastOpeningTrackByLevel = new Map();
+  const LAST_TRACK_STORAGE_PREFIX = "cartRaveLastTrack:";
+
+  /** @param {string} levelId */
+  function readLastOpeningTrack(levelId) {
+    const cached = lastOpeningTrackByLevel.get(levelId);
+    if (cached) return cached;
+    try {
+      const stored = window.sessionStorage?.getItem(LAST_TRACK_STORAGE_PREFIX + levelId);
+      if (stored) {
+        lastOpeningTrackByLevel.set(levelId, stored);
+        return stored;
+      }
+    } catch { /* restricted iframe / storage unavailable */ }
+    return null;
+  }
+
+  /**
+   * @param {string} levelId
+   * @param {string | undefined} track
+   */
+  function rememberOpeningTrack(levelId, track) {
+    if (!track) return;
+    lastOpeningTrackByLevel.set(levelId, track);
+    try {
+      window.sessionStorage?.setItem(LAST_TRACK_STORAGE_PREFIX + levelId, track);
+    } catch { /* restricted iframe / storage unavailable */ }
+  }
 
   /**
    * Shuffle + register (+ materialize) the arena playlist without starting playback.
@@ -174,13 +203,11 @@ export function createMenuPlayEntry(deps) {
     if (preparedLevelMusicId === levelId && AudioManager.hasMaterializedGamePlaylist()) {
       return;
     }
-    const files = resolveLevelMusic(levelId);
-    // * Shuffle a multi-song level so the same track doesn't always open. Single-song
-    // * levels are unaffected. RNG lives here (menuPlayEntry), not the resolvable/testable module.
-    for (let i = files.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [files[i], files[j]] = [files[j], files[i]];
-    }
+    const files = shuffleLevelMusic(
+      resolveLevelMusic(levelId),
+      readLastOpeningTrack(levelId),
+    );
+    rememberOpeningTrack(levelId, files[0]);
     AudioManager.setGamePlaylist(files.map((f) => [soundUrl(f)]));
     AudioManager.materializeGamePlaylistIfPending();
     preparedLevelMusicId = levelId;

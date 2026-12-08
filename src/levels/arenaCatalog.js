@@ -81,7 +81,7 @@ export const ARENA_CATALOG = Object.freeze([
     displayName: "Night Shift",
     menuTheme: "classic",
     quickplay: false,
-    music: Object.freeze(["music.opus", "song2.opus"]),
+    music: Object.freeze(["nightshift.opus", "nightshift2.opus"]),
     ambience: Object.freeze({ bed: "classic_crowd_bed" }),
     unlock: Object.freeze({
       free: true,

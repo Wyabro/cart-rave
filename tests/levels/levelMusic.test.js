@@ -9,7 +9,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-import { LEVEL_MUSIC, resolveLevelMusic } from "../../src/music/levelMusic.js";
+import { LEVEL_MUSIC, resolveLevelMusic, shuffleLevelMusic } from "../../src/music/levelMusic.js";
 import { QUICKPLAY_ARENA_IDS } from "../../shared/arenaPool.js";
 
 const SOUNDS_DIR = path.resolve(
@@ -32,10 +32,11 @@ describe("LEVEL_MUSIC", () => {
     }
   });
 
-  it("keeps the intended assignments (Cart Rave 2, Storerooms 2, Sundial 2)", () => {
+  it("keeps the intended assignments (Cart Rave 2, Storerooms 2, Sundial 2, Night Shift 2)", () => {
     expect(LEVEL_MUSIC.classicRecord).toEqual(["music.opus", "song2.opus"]);
     expect(LEVEL_MUSIC.backrooms).toEqual(["storerooms.opus", "storerooms2.opus"]);
     expect(LEVEL_MUSIC.zanzibar).toEqual(["song3.opus", "song4.opus"]);
+    expect(LEVEL_MUSIC.rooftop).toEqual(["nightshift.opus", "nightshift2.opus"]);
   });
 });
 
@@ -54,5 +55,34 @@ describe("resolveLevelMusic", () => {
     expect(resolveLevelMusic("testArena").length).toBeGreaterThan(0);
     expect(resolveLevelMusic(null).length).toBeGreaterThan(0);
     expect(resolveLevelMusic(undefined).length).toBeGreaterThan(0);
+  });
+});
+
+describe("shuffleLevelMusic", () => {
+  it("never mutates the input array and preserves all tracks", () => {
+    const input = ["nightshift.opus", "nightshift2.opus"];
+    const result = shuffleLevelMusic(input, null, () => 0);
+    expect(input).toEqual(["nightshift.opus", "nightshift2.opus"]);
+    expect([...result].sort()).toEqual([...input].sort());
+  });
+
+  it("never repeats the previous opening track on multi-song levels", () => {
+    const twoSongs = ["nightshift.opus", "nightshift2.opus"];
+    for (const r of [0, 0.25, 0.5, 0.75, 0.999]) {
+      expect(shuffleLevelMusic(twoSongs, "nightshift.opus", () => r)[0]).toBe("nightshift2.opus");
+      expect(shuffleLevelMusic(twoSongs, "nightshift2.opus", () => r)[0]).toBe("nightshift.opus");
+    }
+
+    const threeSongs = ["a.opus", "b.opus", "c.opus"];
+    for (const r of [0, 0.3, 0.6, 0.999]) {
+      const next = shuffleLevelMusic(threeSongs, "a.opus", () => r);
+      expect(next[0]).not.toBe("a.opus");
+      expect([...next].sort()).toEqual(threeSongs);
+    }
+  });
+
+  it("handles single-track and empty lists safely", () => {
+    expect(shuffleLevelMusic(["only.opus"], "only.opus", () => 0)).toEqual(["only.opus"]);
+    expect(shuffleLevelMusic([], "only.opus", () => 0)).toEqual([]);
   });
 });

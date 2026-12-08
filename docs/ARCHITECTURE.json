@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-08T15:48:57.440Z",
-    "commit": "f1b7e32a"
+    "at": "2026-12-08T16:16:43.018Z",
+    "commit": "4dda8337"
   },
-  "source_digest": "20b607eb",
+  "source_digest": "48ecbf63",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -944,49 +944,49 @@
       {
         "id": "SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1",
         "what": "Sundial 4-card pass (ocean/sky, booths, gnomon, horizon)",
-        "status": "✅ shipped `4c93db67` Worker `a0cc6273` (`index-BpxDiQPb.js`, 0×404); SUNDIAL-GFX-*-PT-1 owed",
+        "status": "✅ CLOSED 12-08 — shipped `4c93db67`; Wyatt PASS via visual-review",
         "state": "done"
       },
       {
         "id": "STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1",
         "what": "Storerooms 4-card pass (ceiling, booths, pile, perimeter/carpet)",
-        "status": "✅ shipped `39157b24` Worker `05e0595e` (`index-iXzeI-Rt.js`, 0×404); STORE-GFX-*-PT-1 owed",
+        "status": "✅ CLOSED 12-08 — shipped `39157b24`; Wyatt PASS via visual-review",
         "state": "done"
       },
       {
         "id": "STORE-GFX-LIGHT-1",
-        "what": "Storerooms dark fog/exposure/spotlight fix (`0x564e3c` @ `0.0145`, exp `0.52`, void `fog:false`)",
-        "status": "✅ local; STORE-GFX-LIGHT-1-PT-1 owed",
+        "what": "Storerooms dark fog/exposure/spotlight fix",
+        "status": "✅ CLOSED 12-08 — local; Wyatt PASS via visual-review",
         "state": "done"
       },
       {
         "id": "RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1",
         "what": "Cart Rave 4-card pass (atmo, booths/pit, center, bowl/crowd)",
-        "status": "✅ shipped `f007ed4b` Worker `317ddd75` (`index-Dq2cXrXH.js`, 28 refs, 0×404); RAVE-GFX-*-PT-1 owed",
+        "status": "✅ CLOSED 12-08 — shipped `f007ed4b`; Wyatt PASS via visual-review",
         "state": "done"
       },
       {
         "id": "SHATTER-GFX-1",
-        "what": "Cart death explosion overhaul (plasma, shockwaves, sparks, smoke, scrap)",
-        "status": "✅ shipped `6745892b` (prod `c5419f61`, Worker `eb3bf56c`); SHATTER-GFX-PT-1 owed",
+        "what": "Cart death explosion overhaul",
+        "status": "✅ CLOSED 12-08 — shipped `6745892b`; Wyatt PASS via visual-review",
         "state": "done"
       },
       {
         "id": "DEATH-ARENA-GFX-1",
         "what": "Sundial water-death + arena finishes",
-        "status": "✅ shipped `c5419f61` Worker `eb3bf56c` (`index-CdWvSYgr.js`, 29 refs, 0×404); DEATH-ARENA-GFX-PT-1 owed",
+        "status": "✅ CLOSED 12-08 — shipped `c5419f61`; Wyatt PASS via visual-review",
         "state": "done"
       },
       {
         "id": "NIGHT-SHIFT-GFX-COHESION-1",
         "what": "Night Shift seamless city, aligned streets & club detail",
-        "status": "✅ local (pushed); NIGHT-SHIFT-GFX-COHESION-1-PT-1 owed",
+        "status": "✅ CLOSED 12-08 — local; Wyatt PASS via visual-review",
         "state": "done"
       },
       {
         "id": "NIGHT-SHIFT-GFX-GRID/RIM/STAGE/METRO/NEON-1",
-        "what": "Night Shift 5-card pass (grid/roof, marquee/rim/spawns, stages/turbines, metro/crane, neon cleanup/trains)",
-        "status": "✅ local (pushed); NIGHT-SHIFT-GFX-*-1-PT-1 owed",
+        "what": "Night Shift 5-card pass (grid, rim, stages, metro, neon)",
+        "status": "✅ CLOSED 12-08 — local; Wyatt PASS via visual-review",
         "state": "done"
       },
       {
@@ -997,8 +997,7 @@
       }
     ],
     "next_actions": [
-      "NIGHT-SHIFT-GFX-NEON-1: playtest NIGHT-SHIFT-GFX-NEON-1-PT-1 (plus GRID/RIM/STAGE/METRO-1-PT-1).",
-      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: DEATH-ARENA-GFX-PT-1, SHATTER-GFX-PT-1, RAVE-GFX-*-PT-1, STORE-GFX-*-PT-1, SUNDIAL-GFX-*-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
+      "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Remaining owed: AI-QA-PT-1, FEEL-POLISH-1-PT-1, NIGHT-SHIFT-PLAY-1/2-PT-1, NIGHT-SHIFT-STAGE-CLEAR-1-PT-1, HUD-STANDINGS-PT-1, GLITCH-TECH-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
       {
@@ -1184,7 +1183,7 @@
           {
             "pri": "Medium",
             "item": "INPUT-COYOTE-1 — 100ms Coyote Time hop forgiveness after leaving arena/pit edges",
-            "notes": "**Pulled forward 12-08 (Wyatt).** Pair `hopBufferUntilMs` with a `100ms` Coyote Time grace window after `lastGroundedAtMs` (gated on `vy <= 0.5` and `!hoppedSinceGrounded` so air/chain-hops stay impossible), validated consistently on host and predicting client. Files: `src/orchestration/cartOrchestration.js`, `src/config.js` (`CONFIG.cart.hopCoyoteMs`). Lane: **Critical** (physics & host/client hop authority).",
+            "notes": "**Implemented locally 12-08 (Critical Lane).** Added `CONFIG.cart.hop.coyoteMs = 100` (`src/config.js`) and `canExecuteCoyoteHop()` + per-tick `lastGroundedAtMs` / `hoppedSinceGrounded` tracking in `src/orchestration/cartOrchestration.js` (gated on `vy <= 0.5`, `!hoppedSinceGrounded`, and below spawn booth; reset on hop, death, respawn, and non-running phases so double-hops and booth-drop exploits stay impossible). Unit tests: `tests/physics/hopCoyote.test.js` (4/4). Review in **INPUT-COYOTE-1-PT-1**.",
             "ship1": null
           },
           {
@@ -1196,13 +1195,13 @@
           {
             "pri": "Medium",
             "item": "SETTINGS-SHEET-1 — Progressive Disclosure for advanced settings + mobile Bottom Sheet / Drawer",
-            "notes": "**Pulled forward 12-08 (Wyatt).** Group advanced graphics/debug controls under Progressive Disclosure and render Pause/Settings on narrow/mobile viewports as a thumb-reachable Bottom Sheet / Drawer with Spring transition, keeping primary actions visible without scroll. Preserves `PAUSE-SLIDER-DELAY-1`. Files: `src/ui/pauseOverlay.js`, `src/ui/cart-rave-menu.js`, `src/ui/styles/pauseOverlay.css`. Lane: **Standard**.",
+            "notes": "**Implemented locally 12-08.** Wrapped secondary Pause toggles (Quality, Post-FX, Announcer, Callouts, and new `IMPACT FLASH` toggle wired to `settingsStore`) in a collapsed `<details class=\"esc-disclosure\">` (`ADVANCED DISPLAY & PA`) so primary AUDIO sliders and Resume/Restart/Quit actions stay scannable; added `@media (max-width: 640px)` Bottom Sheet docking with grab-bar accent and Spring slide-up (`prefers-reduced-motion` safe). Preserves `PAUSE-SLIDER-DELAY-1`. Unit tests: `tests/ui/settingsSheet.test.js` (2/2). Review in **SETTINGS-SHEET-1-PT-1**.",
             "ship1": null
           },
           {
             "pri": "Medium",
             "item": "COUNTDOWN-KINETIC-1 — Kinetic 3–2–1–GO beat choreography with Overshoot & Text Stroke",
-            "notes": "**Pulled forward 12-08 (Wyatt).** Authoritative-clock-locked Kinetic Scale + Overshoot stamp choreography for 3–2–1–GO beats with crisp Text Stroke so launch timing reads in peripheral vision without altering `MSG.gameStart` or `COUNTDOWN-SYNC-1`. Files: `src/hud.js`, `src/animations.js`, `src/ui/styles/hud.css`. Lane: **Standard**.",
+            "notes": "**Implemented locally 12-08.** Added authoritative-clock-locked `data-beat=\"3\"",
             "ship1": null
           }
         ]
@@ -1210,75 +1209,27 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 36,
-          "High": 21,
-          "Low": 4
+          "High": 7,
+          "Medium": 5,
+          "Low": 2
         },
         "rows": [
           {
-            "pri": "Medium",
-            "item": "MENU-TACTILE-1-PT-1 — Desktop magnetic CTAs, 3D arena card tilt & mobile How-To-Play swipe",
-            "notes": "**Owed: Wyatt playtest — MENU-TACTILE-1-PT-1 — desktop menu buttons subtly pull toward the cursor, arena cards tilt cleanly on hover, and swiping left/right pages through How-To-Play on touch.** Local build (not yet deployed).<br>1. On desktop with a mouse, hover across the main menu command buttons and arena cards: verify a subtle magnetic pull on primary buttons and crisp 3D tilt on arena cards that snaps cleanly back to flat on mouse leave.<br>2. Resize to short desktop (1077×606) and verify the main menu hero and SETTINGS button stay cleanly spaced above the hint bar.<br>3. On a phone or touch emulator, open HOW TO PLAY and swipe left/right across the panel: verify slides advance/rewind cleanly without sticky hover states.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "RESULTS-RECEIPT-1-PT-1 — Results thermal receipt typewriter, verdict scramble & 1ST badge stamp",
-            "notes": "**Owed: Wyatt playtest — RESULTS-RECEIPT-1-PT-1 — post-round verdict scrambles cleanly into place, receipt lines print briskly one after another, and Play Again stays clickable immediately.** Local build (not yet deployed).<br>1. Finish a Solo round and watch the Results overlay open: verify the PA verdict line scrambles briefly into its final text with zero leftover symbols or width jitter.<br>2. Watch the right-hand receipt panel: verify lines wipe in briskly like a thermal till slip and the 1ST badge stamps in with a crisp pop.<br>3. Click PLAY AGAIN immediately as the overlay appears: verify it responds without waiting for the receipt animation to finish.",
+            "pri": "High",
+            "item": "INPUT-COYOTE-1-PT-1 — 100ms Coyote Time edge-save hop forgiveness & anti-double-hop check",
+            "notes": "**Owed: Wyatt playtest — INPUT-COYOTE-1-PT-1 — pressing Hop a split second after rolling off an edge still fires a clean save hop, while mid-air double-hops and spawn-booth air hops remain impossible.** Local build (not yet deployed).<br>1. Start Solo on Cart Rave or Sundial and drive straight toward the rim, pressing Hop right as your front wheels clear the edge: verify the hop registers cleanly instead of being eaten.<br>2. Hop once on flat ground and mash Hop while airborne: verify you still CANNOT double-hop or chain-hop mid-air.<br>3. Respawn from the overhead spawn booth and press Hop while dropping in: verify no mid-air hop fires before you touch the arena floor.<br>4. Verify in a 2-tab Friends room that edge-save hops stay in sync between host and guest with no rubber-band snap.",
             "ship1": null
           },
           {
             "pri": "Medium",
-            "item": "FEEL-IMPACT-1-PT-1 — Marquee KO impact frame, heavy-ram rim flash & doomed chip glitch",
-            "notes": "**Owed: Wyatt playtest — FEEL-IMPACT-1-PT-1 — big KOs and full-charge rams deliver a crisp split-second impact flash without blinding the center cart, and falling off glitches your score chip cleanly.** Local build (not yet deployed).<br>1. Start Solo on any arena, charge Boost to full, and slam a rival hard: verify a subtle split-second white rim flash at the screen edges while your cart stays clear in the center (light bumps should NOT flash).<br>2. Chain into SAVAGE/CARNAGE or knock out the leader: verify a crisp 1-frame duotone impact flash pairs with the KO freeze without sticking on screen or leaving stray tint afterward.<br>3. Drive off an edge: verify your HUD score chip briefly glitches alongside the red edge pulse and returns cleanly on respawn.<br>4. Verify returning to the main menu clears any active flash immediately.",
+            "item": "COUNTDOWN-KINETIC-1-PT-1 — Escalating 3-2-1-GO kinetic countdown stamps",
+            "notes": "**Owed: Wyatt playtest — COUNTDOWN-KINETIC-1-PT-1 — countdown digits escalate crisply from 3 to 2 to 1 into an explosive GO! stamp without shifting round start timing.** Local build (not yet deployed).<br>1. Start a Solo round and watch the 3–2–1–GO sequence: verify each digit stamps in with escalating punch and GO! lands with a clear overshoot pop.<br>2. Restart a round or return to menu mid-countdown: verify no stale beat animation sticks onto the next banner or menu.",
             "ship1": null
           },
           {
-            "pri": "High",
-            "item": "HUD-FEED-FLIP-1-PT-1 — Kill-feed smooth stack slide, combo glitch & marquee score pop",
-            "notes": "**Owed: Wyatt playtest — HUD-FEED-FLIP-1-PT-1 — new transaction-log entries smoothly slide older rows down instead of snapping, combo/spill rows stand out, and big score floats pop with a halftone stamp.** Local build (not yet deployed).<br>1. Start Solo on any arena and score 2–3 KOs in quick succession: verify existing rows in the top-right transaction log smoothly slide downward when a new entry appears (no hard snap) and the list stays capped at 4 rows.<br>2. Chain into SAVAGE or CARNAGE (or trigger a Spill Bonus): verify the marquee feed row shows its accent bar + quick glitch/halftone punch and the center `+N` score float pops cleanly with a halftone backing.<br>3. Verify readability stays crisp and nothing overlaps the center announcer or boost meter.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "LOBBY-OPT-1-PT-1 — Optimistic READY UP!, staged lobby link states & debounced name/hue saves",
-            "notes": "**Owed: Wyatt playtest — LOBBY-OPT-1-PT-1 — clicking READY UP! and COPY responds instantly without lag, lobby lanes show clear syncing/joining status, and typing a name or dragging custom hue stays smooth.** Local build (not yet deployed).<br>1. Open Friends mode in two tabs and click READY UP! in either tab: verify the button and your lane flip immediately to READY without waiting for the round-trip, then settle cleanly once confirmed.<br>2. Click COPY on the room code: verify it pops to COPIED! right away (and still reveals the manual link box if clipboard permission is denied).<br>3. Watch the lobby status text while joining or toggling ready: verify lane rows animate in cleanly and show clear syncing/linking feedback instead of freezing.<br>4. On the main menu, type rapidly in the player name box and drag the custom hue slider: verify the 3D cart preview updates live without stutter and the final name/hue sticks after reload.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "TOUCH-SLAB-1-PT-1 — Mobile Fight Night slab controls, boost charge pop & joystick edge pull",
-            "notes": "**Owed: Wyatt playtest — TOUCH-SLAB-1-PT-1 — mobile controls read as crisp opaque slabs with smooth FPS, charged Boost pops on release, and the stick ring pulls slightly at max tilt.** Local build (not yet deployed).<br>1. Open Cart Clash on a phone (or mobile touch emulator) and start a Solo round: verify BOOST, HOP, and the joystick ring read as crisp dark-ink slabs with sharp borders and zero blurry glass halo over the arena.<br>2. Hold BOOST to charge and then release: verify the button compresses while charging, fills cleanly behind the label, and gives a quick pop when released.<br>3. Drag the joystick all the way past its outer rim and let go: verify the outer ring nudges slightly toward your thumb and springs smoothly back to center on release without affecting steering.<br>4. Verify FPS stays smooth and controls sit cleanly above the bottom score bar in both portrait and short landscape.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-GFX-NEON-1-PT-1 - Night Shift roof/tower cyan & magenta overlap cleanup and detailed articulated metro trains",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-NEON-1-PT-1 - Roof conduits/junctions, perimeter troughs, and tower spandrel bands have zero overlaps and crisp hardware detail, and distant metro trains show distinct lit passenger windows, dark roofs, and headlights/taillights.** Local build (pushed, not yet deployed).<br>1. Inspect all four AC launcher approaches on Night Shift (High): verify dark-steel bolted junction hatches sit cleanly in the gap between the clamped floor conduits and AC turbine bases with zero overlapping neon slabs.<br>2. Inspect the outer roof flanks beside Side A/B and behind the N/S baffles: verify segmented dark-steel floor troughs with narrow accent inlays and orthogonal corner access hatches (no giant solid cyan/magenta bars or crooked patches).<br>3. Look over the tower edges at the facade below the NIGHT SHIFT marquee: verify every horizontal cyan/violet spandrel band sits cleanly between window rows with zero lines slicing through lit office windows and zero overlap with the cornice coping.<br>4. Look North toward the elevated metro viaduct (`z = -105`) on High: verify the two opposing 6-car trains show dark steel shells, roof pods, 4 distinct lit passenger windows per car, couplers, and headlights/taillights; verify `?preset=low` stays clean and fast.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-GFX-METRO-1-PT-1 - Night Shift elevated metro viaduct/trains, distant tower crane, rooftop cooling/water-tank clusters, and expanded avenue traffic",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-METRO-1-PT-1 - Night Shift downtown skyline feels alive with a grid-aligned elevated metro line, distant construction crane, purposeful rooftop mechanicals, and smooth Low-tier gating.** Local build (pushed, not yet deployed).<br>1. Start Solo on Night Shift on High and look North over the rooftop edge: verify the elevated concrete rail viaduct along the outer avenue (`z = -105`) with two opposing 6-car glowing metro trains gliding cleanly between the orthogonal city blocks.<br>2. Pan across the East/North-East skyline: verify the distant construction tower-crane silhouette with red aviation warning strobes sits cleanly clear of the moon vista.<br>3. Inspect surrounding flat-roof mid-rise buildings and the street canyons below: verify twin HVAC cooling-tower clusters, elevated water tanks, and lively orthogonal avenue traffic aligned to the streets (zero crooked or floating wall props).<br>4. Reload with `?preset=low` and verify the extended metro/crane/traffic gate off cleanly with deep Rule 3 blacks and smooth FPS.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-GFX-STAGE-1-PT-1 - Night Shift club stage plinths (subwoofers, coping, LED dancefloor) and AC turbine wells (bellmouths, 6-blade rotors)",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-STAGE-1-PT-1 - Side A/B stages read as engineered touring concert platforms and AC launchers read as recessed circular industrial turbines with zero collider or clearance changes.** Local build (pushed, not yet deployed).<br>1. Inspect the West (Side A) and East (Side B) stage plinths from all sides on High: verify recessed dual-18\" subwoofer arrays, vertical backlit acrylic channels, base kick-plates/latches, cliff-facing service ribs, and flush steel perimeter coping on the 12m×12m top.<br>2. Launch onto both stage tops: verify the 4×4 diode LED floor tiles read crisply without bloom glare and the 12m×12m deck remains 100% open with zero snagging.<br>3. Drive up to and launch off all four AC turbine wells (route amber + vertical magenta): verify circular steel bellmouth collars, 4-spoke guard frames, recessed slats, beveled neon chevrons/diamonds, and smooth 6-blade spinning rotors underneath with zero z-fighting or launch physics change.<br>4. Repeat on `?preset=low` and verify crisp stage/turbine readability, deep blacks, and smooth FPS.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-GFX-RIM-1-PT-1 - Night Shift connected marquee tubing, below-grade rim coping/corbels, and corner spawn deck framing",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-RIM-1-PT-1 - Night Shift marquee reads cleanly as NIGHT SHIFT, the outer roof drop has thick below-grade rim architecture, and corner spawn structures look engineered.** Local build (pushed, not yet deployed).<br>1. View the North/South tower fascia on High from outside the edge or flyover: verify the glowing marquee reads cleanly as NIGHT SHIFT with continuous diagonal strokes on N, G, and S (no broken horizontal bars), anchored by top hanger brackets and end-cap accent bolts.<br>2. Pan along all four outer roof edges: verify stepped cornice coping, rainwater scupper spouts, and cantilevered steel corbel ribs strictly below the drop edge with zero obstruction to carts falling off.<br>3. Drive up to and circle all four corner spawn structures: verify the flush three-side deck trim, cyan underside soffit strip, cantilevered underside brackets, kickplate hazard dashes, and side electrical junction/conduit detail with unchanged bounce/clearance.<br>4. Repeat on `?preset=low` and verify crisp silhouettes, deep blacks, and smooth FPS.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-GFX-GRID-1-PT-1 - Night Shift orthogonal city-block grid, directional rolled-membrane roof, and clean building crowns",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-GRID-1-PT-1 - Night Shift skyscrapers sit on an orthogonal downtown street grid, random mid-wall blocks are gone, and the playable roof has directional rolled-membrane detail.** Local build (pushed, not yet deployed).<br>1. Start Solo on Night Shift on High and pan 360° around the skyline and down over all four edges: verify buildings sit squarely inside orthogonal X/Z city blocks aligned with the avenues below, with zero crooked towers straddling roads, zero bare yellow waffle floor, and the moon vista cleanly framed.<br>2. Inspect the surrounding building walls and rooftops: verify random mid-wall neon blocks and one-sided protruding rods are gone, replaced by clean four-sided crown trim and centered rooftop mechanical penthouses.<br>3. Look across the playable rooftop, raised stages, and corner spawn decks: verify directional East-West rolled roofing sheets, staggered cross-seams, structural expansion battens, and scuffed tire wear lanes (no uniform bathroom-tile squares and no white corner glare).<br>4. Reload with `?preset=low` and verify deep night blacks, crisp grid-aligned city silhouettes, and smooth FPS.",
+            "pri": "Medium",
+            "item": "SETTINGS-SHEET-1-PT-1 — Pause progressive disclosure, Impact Flash toggle & mobile bottom sheet",
+            "notes": "**Owed: Wyatt playtest — SETTINGS-SHEET-1-PT-1 — Pause keeps audio sliders and main actions clean on first open, advanced toggles expand smoothly, and mobile Pause docks as a bottom sheet.** Local build (not yet deployed).<br>1. Press Esc in Solo to open Pause on desktop: verify AUDIO sliders and RESUME / RESTART / MAIN MENU are immediately visible while ADVANCED DISPLAY & PA starts collapsed.<br>2. Expand ADVANCED DISPLAY & PA and toggle IMPACT FLASH: verify it switches between ON/OFF cleanly and persists.<br>3. Open Pause on a phone or narrow viewport (≤640px): verify the panel slides up from the bottom edge as a bottom sheet with a grab bar and thumb-reachable buttons.",
             "ship1": null
           },
           {
@@ -1288,33 +1239,9 @@
             "ship1": null
           },
           {
-            "pri": "High",
-            "item": "STORE-GFX-LIGHT-1-PT-1 — Storerooms warm musty fog, exposure (`0.52`), and ceiling/pile spotlight reach",
-            "notes": "**Owed: Wyatt playtest — STORE-GFX-LIGHT-1-PT-1 — The Storerooms reads as bright liminal fluorescent haze instead of pitch black, with readable center pile/far walls and genuine-black void holes.** Local build (pushed, not yet deployed).<br>1. Open Solo → The Storerooms menu preview and enter a Solo match (High, POST-FX ON): verify the center furniture pile, bots, opposite booths, and far perimeter walls/shelves recede into warm musty fluorescent haze rather than disappearing into pitch black.<br>2. Look up at the ceiling grid: verify lit fluorescent troffers carry a subtle warm glow all the way across the room while dead/dim fixtures remain visibly darker.<br>3. Check all four square floor void holes from both near and far angles: verify their shafts stay genuinely pitch black (Rule 3, not washed-out grey).<br>4. Reload with `?preset=low` and verify clean readability and smooth FPS.",
-            "ship1": null
-          },
-          {
             "pri": "Medium",
             "item": "FEEL-POLISH-1-PT-1 — Hop input buffer, heavy-ram micro-hitstop, combo pitch & heavy-hit BGM dip",
             "notes": "**Owed: Wyatt playtest — FEEL-POLISH-1-PT-1 — buffered hops never get eaten, heavy boosted rams feel punchy, combo KO stings climb in pitch, and heavy hits taken briefly muffle the music.** Local build (not yet deployed).<br>1. Start Solo on any arena and hop repeatedly, tapping Hop slightly before you touch down: verify the next hop fires crisply on landing without feeling eaten, and verify you cannot double-hop mid-air or hop immediately after respawning.<br>2. Charge boost and slam an opponent hard: verify a crisp split-second impact pause on heavy boosted rams (lighter than a KO freeze, absent on light bumps) without rubber-banding or physics stutter.<br>3. Chain two or more KOs in quick succession: verify the kill-confirm chime climbs noticeably in pitch with each consecutive KO.<br>4. Let a boosting bot slam you hard: verify the music briefly muffles and snaps back cleanly, and confirm Sudden Death music stays muffled normally if triggered.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-GFX-COHESION-1-PT-1 - Night Shift seamless fade-to-black city sprawl, aligned streets/plinths, and crafted rooftop club detail",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-COHESION-1-PT-1 - Night Shift seamless horizon fade, aligned 27m concrete jungle + skyscraper plinths, and cohesive backlit LED rooftop club detail.** Local build (pushed, not yet deployed).<br>1. Pan around the horizon and look down over every roof edge on High: verify the concrete jungle fades smoothly off to deep nocturnal black with zero visible skybox edge or seam.<br>2. Look down at the 3D roads below (`±51`, `±78`) and the surrounding near/mid skyscraper bases: verify the 3D streets flow seamlessly into the aligned 27m shader avenues and skyscrapers sit cleanly on dark sidewalk/podium pads.<br>3. Inspect the roof deck and Side A / Side B stages: verify the backlit LED dance-floor panels, flush steel cable-tray conduits with thin cyan/violet neon pinstriping, stage-anchored gobo club washes, and warm-tungsten + club-accent festoons.<br>4. Repeat on `?preset=low` and verify smooth FPS, clean cart/launcher contrast, and zero roof z-fighting.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-GFX-POLISH-1-PT-1 - Night Shift neon-lit deck, smog-lit horizon, brighter skyline, and a working city-sprawl ground",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-POLISH-1-PT-1 - Night Shift overall visual polish.** Local build (not yet pushed or deployed). Also fixes a GLSL compile error that kept the city-sprawl ground from rendering, so COHESION-1-PT-1 step 1-2 can now be judged.<br>1. Run `npm run dev:local`, open Night Shift (`?level=rooftop`) on High, then look down over every roof edge: verify warm sodium-lit city blocks and 27m avenues glow below and fade to black with no seam.<br>2. Look at the horizon and sky from the deck: verify a thin violet/amber smog glow sits above the skyline, with brighter stars and no banding.<br>3. Stand near Side A and Side B: verify cyan and violet neon bounce on the deck and stronger club washes, with the cart and launchers still clearly readable.<br>4. Repeat on `?preset=low` and verify smooth FPS, no bounce lights, and no new shader errors in the console.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-GFX-LIFE-1-PT-1 - Night Shift unobstructed spotlights, roof z-fight fix, endless city below, and rooftop club life",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-LIFE-1-PT-1 - Night Shift underground rooftop club visuals, endless city below, clean searchlights, and zero roof z-fighting.** Local build (pushed, not yet deployed).<br>1. Start Solo on Night Shift on High and look around the skyline: verify the four sweeping neon searchlights clear every building, spire, water tank, and mast with zero beam clipping.<br>2. Drive around the roof perimeter, AC launchers, puddles, and raised stages: verify zero roof or edge z-fighting, crisp flush neon club court markings & runway dashes, animated Side A/B stage floor light tiles, slow-drifting colored club washes, twinkling multicolored festoons, and rising perimeter party motes.<br>3. Look over the edge at the city below: verify the glowing infinite concrete-jungle street grid, busier traffic streams, and lower-hemisphere urban sprawl light carpet extending to the horizon.<br>4. Repeat on `?preset=low` and verify smooth FPS, clean cart/launcher readability, and zero visual glitches.",
             "ship1": null
           },
           {
@@ -1330,183 +1257,9 @@
             "ship1": null
           },
           {
-            "pri": "Medium",
-            "item": "NIGHT-SHIFT-GFX-SKYLINE-2-PT-1 - 3-style meter-scale skyscrapers and windowless trim",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-SKYLINE-2-PT-1 - Night Shift skyscraper architectural variety & clean trim.** Local build (pushed, not yet deployed).<br>1. Pan 360° around Night Shift on High: verify three distinct skyscraper styles (modern glass curtain-wall, Art-Deco limestone piers, horizontal ribbon-window) at consistent meter scale with unique per-building office lighting.<br>2. Confirm crowns, parapets, cornices, penthouses, water tanks, and billboard frames carry zero windows and zero old overlapping square window stickers appear on tower shafts.<br>3. Repeat on `?preset=low` and confirm crisp downtown silhouettes and smooth FPS.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "NIGHT-SHIFT-GFX-SKYLINE-1-PT-1 - realistic skyscraper curtain-wall facades and silhouettes",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-SKYLINE-1-PT-1 - Night Shift realistic skyline buildings.** Local build (pushed, not yet deployed).<br>1. Pan 360° around Night Shift on High: verify all four sides of surrounding towers show crisp glass/steel curtain walls, spandrel bands, dark mechanical floors, and coherent warm/cool office lighting with zero lit windows on flat rooftops.<br>2. Verify the left spire and near landmarks read as grounded downtown high-rises with parapets/stepped crowns and that the skyline stays secondary to the playable roof and cart neon.<br>3. Repeat on `?preset=low` and confirm sharp downtown building silhouettes at smooth FPS.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "NIGHT-SHIFT-GFX-HORIZON-1-PT-1 - skyline strobes, sweeping searchlights, and street traffic",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-HORIZON-1-PT-1 - Night Shift horizon storytelling & ambient city life.** Local build (pushed, not yet deployed).<br>1. Pan around the Night Shift skyline on High: verify pulsing red aviation strobes on distant tower crowns, four soft sweeping rooftop searchlights clear of the moon gap, and framed neon billboards.<br>2. Look over the drop-off toward the street grid below: verify subtle moving headlight/taillight glints along the road grid with zero collider impact.<br>3. Switch to `?preset=low` and verify ambient strobes/searchlights/traffic gate off cleanly at smooth FPS.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "NIGHT-SHIFT-GFX-CENTER-1-PT-1 - animated AC launchers and stage plinth landmarks",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-CENTER-1-PT-1 - Night Shift centerpiece launchers & stages.** Local build (pushed, not yet deployed).<br>1. Drive across center on High: verify spinning turbine rotors under all four AC grilles, subtle amber/pink rising updraft shimmer (no glare/clutter), and unchanged launch trajectories.<br>2. Sight Side A and Side B plinths: verify beveled corner ribs, worn plinth texture, smoothly animating equalizer bars, and completely open/flush stage tops.<br>3. Switch to `?preset=low` and verify updraft shimmer hides cleanly while rotors and animated EQ bars remain sharp at smooth FPS.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "NIGHT-SHIFT-GFX-ARCH-1-PT-1 - rim stanchions, corner braces, and speaker/AC props",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-ARCH-1-PT-1 - Night Shift foreground architecture & props.** Local build (pushed, not yet deployed).<br>1. Inspect all four corner spawn housings from outside the rim: confirm zero cyan braces clip through the walls and steel festoon stanchions + lantern shades read cleanly.<br>2. Drive past the flanking PA speaker stacks and AC units beside Side A & Side B: verify weathered cabinet textures, top condenser fan shrouds, speaker fly-bars/clip-meter LEDs, and zero collider change.<br>3. Repeat on `?preset=low` and verify crisp rim/baffle silhouettes at smooth FPS.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "NIGHT-SHIFT-GFX-ATMO-1-PT-1 - sky clouds, moon halo, and wet roof",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-ATMO-1-PT-1 - Night Shift atmosphere & roof wetness.** Local build (pushed, not yet deployed).<br>1. Load Night Shift on High: verify drifting moonlit cloud wisps, smooth moon corona, urban horizon glow behind skyline towers, and Rule 3 dark zenith.<br>2. Inspect the four wet roof puddles and flush utility mats while driving: verify organic feathered rain-sheen edges (no blue ovals) and zero z-fighting.<br>3. Switch to `?preset=low` and verify clean moon halo (no cutoff ring), crisp sky depth, and smooth FPS.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-CROWNS-1-PT-1 - recognize skyline",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-CROWNS-1-PT-1 - skyline orientation.** Local build.<br>1. Turn from each spawn and locate the tank and stepped office.<br>2. Cross center on Low and High and follow a rival against the skyline.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-LANDING-PT-1 - read the landing span",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-LANDING-PT-1 - read the landing span.** Local build.<br>1. Approach each amber launcher and sight its matching amber jambs.<br>2. Land, turn across the platform and repeat on Low.",
-            "ship1": null
-          },
-          {
-            "pri": "High",
-            "item": "NIGHT-SHIFT-RIG-PT-1 - read the outer rim",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-RIG-PT-1 - read the outer rim.** Local build.<br>1. Follow the perimeter cable from spawn to spawn on High and Low.<br>2. Approach each corner and verify the drop is clear of visual obstructions.",
-            "ship1": null
-          },
-          {
             "pri": "High",
             "item": "NIGHT-SHIFT-STAGE-CLEAR-1-PT-1 - fight on both open decks",
             "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-STAGE-CLEAR-1-PT-1 - land, turn, and fight on both open decks.** Local build.<br>1. In Solo, hit each amber AC launcher and land on its raised deck.<br>2. Drive diagonally, turn near the former speaker and crate spots, and ram a rival when available. Check for snags along the flush deck sides and compare the opposite equipment positions.<br>3. Drop back to the roof from each deck, then fall off the outer roof and confirm respawn. Repeat the deck driving check on Low.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "NIGHT-SHIFT-STAGE-1-PT-1 - stage faces and exterior string lights",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-STAGE-1-PT-1 - stage identities and the four exterior light spans read in Solo.** Local build.<br>1. Drive by the cyan Side A and violet Side B stages from both directions. Check the face lighting and under-deck labels.<br>2. Turn past each spawn corner and follow the lights between corners. Check that the cords and bulbs hang outside the roof and that the drops are clear.<br>3. Repeat on Low. Check that all four spans and both stage faces still read.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "NIGHT-SHIFT-ARCH-1-PT-1 — Night Shift service housings and rim readability",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-ARCH-1-PT-1 - the spawn casings and rim baffles read clearly at driving speed.** Local build.<br>1. On High, drop from spawn and circle the base of a service housing. Check that the door, louvers, and corner posts read against the deck.<br>2. Steer into the existing mid-edge baffle, then drive alongside it toward the open drop. Check that the baffle ends are clear and that the open edge still reads as a drop.<br>3. Repeat on Low. Check that the darker recessed panels and amber baffle ends stay distinct through a quick turn.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "NIGHT-SHIFT-ATMO-1-PT-1 — Night Shift moon, stars, and sky contrast",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-ATMO-1-PT-1 - the moon and stars read on High and Low during a Solo round.** Local build.<br>1. Start Solo on Night Shift on High. Drive from spawn through the AC grilles and turn toward the open skyline. Check that the moon keeps visible markings and that its halo stays tight.<br>2. Turn along two exposed edges. Check that distant stars sit above the horizon and that cart neon, launcher symbols, and the roof drop remain clear.<br>3. Repeat on Low. Verify visible moon markings, sparse stars, dark building silhouettes, and smooth turns.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "NIGHT-SHIFT-DETAIL-PT-1 — Night Shift art and arena readability",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-DETAIL-PT-1 - Night Shift reads as a rooftop party above a city during play.** Local build until deployed.<br>1. Start Solo on Night Shift and check that the carts, launchers, raised stages, and roof edge are easy to pick out at driving speed.<br>2. Drive across an amber arrow grille toward a stage, then across a magenta diamond grille. Verify that the symbols match the two launch directions and the stage lights leave the landing zone clear.<br>3. Repeat on Low. Look for readable roofs, clear launch arrows, a visible skyline, and smooth play through a fall and respawn.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "NIGHT-SHIFT-PICKER-PT-1 — Night Shift is fourth and playable from the arena picker",
-            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-PICKER-PT-1 - Night Shift is fourth and playable from Solo and Friends.** Local build until deployed.<br>1. Start from the main menu with a fresh profile. Confirm Sundial Station shows 1/4. Page left to Night Shift and confirm it shows 4/4 and is available.<br>2. Start Solo on Night Shift. Check the loading screen, countdown name, music, and crowd ambience. Finish one round.<br>3. Return to the menu, select Night Shift in Friends, and create a lobby. Invite someone and start a round. Both players should load Night Shift.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "MENU-CONTROLS-PT-1 - arena pager, Solo difficulty, and input hints are easy to see",
-            "notes": "**Owed: Wyatt playtest - MENU-CONTROLS-PT-1 - menu controls and hints remain legible on a short desktop.** Local build until deployed.<br>1. Open the menu at 1077x606 with Solo selected. Check that both arena arrows and all three difficulty labels stand out, with the yellow fill marking the current difficulty.<br>2. Tab to the arena arrows and difficulty buttons. Look for a cyan focus ring and use Enter to change the arena or difficulty.<br>3. PASS if the input hints are easy to scan and the settings row and right-side controls clear the footer.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "DEATH-ARENA-GFX-PT-1 — Sundial water-death plume/crown/arcs overhaul & per-arena death finishes (Cart Rave, Storerooms, Night Shift)",
-            "notes": "**Owed: Wyatt playtest — DEATH-ARENA-GFX-PT-1 — Sundial's sculpted splash crown, curved aerated geyser shader, and velocity water arcs plus arena-specific death finishes on Cart Rave, Storerooms, and Night Shift read sharply on High and Low with zero first-KO hitch.** *Prod `c5419f61` (Worker `eb3bf56c`, hard-refresh https://www.cartclash.lol/).*<br>1. Start Solo on Sundial Station (High) and knock a cart (or drive) into the ocean: verify the sculpted flared 3D entry splash crown with sunset rim glint, velocity-aligned bouncing water-spray arcs, and then on underwater detonation the curved flaring aerated geyser column breaking into frothy ribbons over the plasma shockwave and concentric ocean ripples.<br>2. Score KOs in Cart Rave's pit (verify rising neon club-haze updraft plumes + buoyant embers drifting up toward the pit lip), The Storerooms (verify warm fluorescent dust billows + fluttering flat acoustic-tile/cardboard chips), and Night Shift (verify crosswind-sheared smoke/sparks + cool skyline vapor wisps streaming downwind).<br>3. Reload with `?preset=low` across Sundial and one other arena to confirm clean Low-tier particle scaling, smooth FPS, zero first-splash/first-KO hitch, and unchanged collisions/floors — PASS if every arena's death finish feels custom-crafted for its world.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "SHATTER-GFX-PT-1 — upgraded neon-plasma cart death explosion, velocity sparks, billowing soot & shaft flare",
-            "notes": "**Owed: Wyatt playtest — SHATTER-GFX-PT-1 — upgraded cart death explosions read sharply across arenas on High and Low with zero first-KO hitch and preserved Rule 3 blacks.** *Prod `c5419f61` (Worker `eb3bf56c`, hard-refresh https://www.cartclash.lol/).*<br>1. Start Solo on Cart Rave (High) and knock a cart (or drop) into the center pit: verify the starburst flash, turbulent Fresnel neon-plasma fireball tearing open into glowing fissures, horizontal + angled 3D shockwave rings, long velocity-aligned dual-tone spark needles ricocheting inside the pit, billowing dark soot + inner glow smoke, sculpted bent scrap bars & broken neon rods, and the brief neon bounce flare lighting up the pit shaft wall.<br>2. Repeat a KO on The Storerooms, Sundial Station (verify waterline clamp + blend with ocean splash/burst), and Night Shift — confirm explosions read crisply against both dark and bright arenas without blowing out bloom or lifting Rule 3 blacks.<br>3. Reload with `?preset=low` and score KOs to verify clean Low-tier fallback (single shockwave ring, reduced sparks/smoke, zero shaft flare, smooth FPS) and zero first-KO shader hitch — PASS if death explosions match the upgraded arena craft with unchanged gameplay/physics.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "RAVE-GFX-BOWL-1-PT-1 — Cart Rave coliseum bowl, 4-leg lattice masts, festoon bulbs & sculpted reactive crowd",
-            "notes": "**Owed: Wyatt playtest — RAVE-GFX-BOWL-1-PT-1 — upgraded Cart Rave coliseum bowl, 4-leg lattice truss masts, hoisted parapet beacons/moat spokes, unburied festoon bulbs, and sculpted spectators with blooming twin glowsticks read cleanly on High and Low with lower draw calls.** Prod `f007ed4b` (Worker `317ddd75`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on Cart Rave (High) and pan around the 3-tier coliseum bowl: verify textured dark concrete/steel bowl walls and scuffed stadium seating with aisle steps, and confirm the crowd reads as wire-basket carts mixed with sculpted arms-up cheering spectators and paired blooming twin glowsticks that stay locked in hand as they bounce (and surge on KOs).<br>2. Look up at the 12 stadium light masts (4 mid-gap searchlight towers + 8 upper-rim skyline towers) and parapet: verify open 4-leg lattice truss towers with inward-facing searchlight yokes and faceted lantern caps (all 8 sky lasers launching dead-center from the outer rim tips), plus tapered parapet beacon stanchions around the skyline.<br>3. Inspect the festoon club lights ringing the lower and mid seating decks: confirm every bulb hangs visibly above the crowd with a dark pendant fixture cap (zero buried bulbs, zero speckle in the vinyl mirror).<br>4. Reload with `?preset=low` and verify smooth FPS, proportional crowd scaling (paired glowsticks stay synced to ravers), preserved Rule 3 blacks, and unchanged gameplay/collisions — PASS if the coliseum bowl and crowd read as a packed concert arena at lower draw cost.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "RAVE-GFX-CENTER-1-PT-1 — Cart Rave center-hung jumbotron underside/rigging & main stage LED wall, truss, line arrays & deck dressing",
-            "notes": "**Owed: Wyatt playtest — RAVE-GFX-CENTER-1-PT-1 — upgraded Cart Rave center-hung jumbotron and main stage focal landmarks read sharply on High and Low with preserved Rule 3 blacks and unchanged collisions.** Prod `f007ed4b` (Worker `317ddd75`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on Cart Rave (High) and look up at the center-hung jumbotron: verify plated dark-steel housing with armored vertical corner truss bumpers, sculpted underside belly (perimeter girders, diagonal X-ribs, octagonal hub with concentric glowing magenta/cyan rings, 4 corner under-slung speaker/strobe pods), overhead square rigging truss cradle with 4 hoist blocks, suspension chains & guy cables, and crisp blooming borders/screens with live stereo EQ bars flanking `\"CART RAVE\"`.<br>2. Drive toward the south main stage (`+Z`) and inspect the backdrop & deck: verify the matte scuffed stage-ply deck with gaffer-tape X-marks, blooming `16 × 8 m` LED wall with dark perspective grid & live 16-band EQ bars, diagonal lattice X-braced 18 m truss towers + overhead box-truss span with 6 moving-head fixtures and sweeping live stage spotlights, raised ground-stacked dual subwoofers (sitting cleanly on the deck), and 5-cabinet angled flying line-array hangs per side.<br>3. Check the performance deck dressing: verify the hero DJ booth with 9-bar front EQ & glowing jog wheels, stylized arms-up headliner DJ with yellow visor & cyan headphones, 4 downstage wedge monitors, and stacked touring flight cases — plus crisp vinyl-mirror reflection of the stage (and zero jumbotron in the vinyl mirror).<br>4. Reload with `?preset=low` and verify clean Low-tier fallback and smooth FPS — PASS if both landmarks read as concert-grade focal hardware with preserved Rule 3 blacks and unchanged gameplay/collisions.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "RAVE-GFX-BOOTH-1-PT-1 — Cart Rave foreground DJ spawn booths, lattice truss, DJ console/speakers & instanced pit shaft hardware",
-            "notes": "**Owed: Wyatt playtest — RAVE-GFX-BOOTH-1-PT-1 — upgraded Cart Rave spawn booths and pit shaft hardware read sharply on High and Low with unchanged launch/pit physics.** Prod `f007ed4b` (Worker `317ddd75`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on Cart Rave (High) and inspect your launch booth before driving off: verify the bolted diamond-plate steel deck with glowing recessed booth-colored seams (no flat plastic color wash), beveled under-deck chassis/corner bumpers, diagonal X-braced corner truss towers with angled par-can beacon housings & breathing lenses, and framed acoustic equalizer scrim side panels.<br>2. Look behind spawn at the DJ gear cluster: verify the backlit mixer console (rainbow VU ladders, hot-cue pads, EQ knobs, faders), dual turntable plinths with tonearms over the 12\" vinyl records, and pebbled black tolex speaker stacks with corner guards, front-only perforated grilles, and recessed woofer/mid driver cones.<br>3. Drive off the launch booth and drop into the pit to inspect the flanged vertical I-beam ribs, merged horizontal ring beams, collared service pipes, and mid-bay graphic-only club neon EQ light panels (zero text) — confirm launch clearances, booth colliders, pit wall ricochets, and floor feel are completely unchanged.<br>4. Reload with `?preset=low` and verify sharp booth geometry and smooth FPS — PASS if booths and pit hardware read as handcrafted club gear with preserved Rule 3 blacks and unchanged physics.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "RAVE-GFX-ATMO-1-PT-1 — Cart Rave Fresnel volumetric spotlights, tapered mast-aligned lasers, moat haze & sculpted sky craft",
-            "notes": "**Owed: Wyatt playtest — RAVE-GFX-ATMO-1-PT-1 — upgraded Cart Rave overhead spotlights, tapered sky/stage/moat lasers, club haze, and ringed planet/UFOs read cleanly with preserved Rule 3 blacks.** Prod `f007ed4b` (Worker `317ddd75`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on Cart Rave (High) and drive around the vinyl: verify the 5 overhead spotlights sweep diagonally with soft Fresnel edges and zero vertical stair-stepped stripe artifacts, and their floor pools stay on the groove band without blowing out the `CART RAVE` center label.<br>2. Look up past the jumbotron and upper rim: confirm the 8 sky lasers launch directly from the 8 upper-rim mast beacon tips and arc inward cleanly, all 46 lasers show smooth tapered cores with glowing aperture hotspots and zero hard chopped ends, and overhead moving-head lamp housings/drop pipes sit above the spotlight cones.<br>3. Check the sky backdrop above the parapet: verify the banded ringed planet has a soft Fresnel glow (no hard pink ring edge), the two UFO cruisers read as sculpted dark-metal saucers with neon rings (not flat grey domes), and subtle moat haze drifts above the outer rim without lifting floor blacks or showing up in the vinyl Reflector.<br>4. Reload with `?preset=low` and verify smooth FPS and intact Low-tier budget — PASS if atmosphere/sky/lasers read sharply with preserved Rule 3 blacks and zero floor/physics changes.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "STORE-GFX-PERIMETER-1-PT-1 — Storerooms perimeter walls, shelves, doorways, pit-ring silhouettes & broadloom carpet",
-            "notes": "**Owed: Wyatt playtest — STORE-GFX-PERIMETER-1-PT-1 — upgraded Storerooms perimeter walls, shelving bays, recessed doorways, pit-ring silhouettes, and tufted broadloom carpet read cleanly on High and Low.** Prod `39157b24` (Worker `05e0595e`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on The Storerooms (High) and drive across the arena floor: verify it reads as continuous worn tufted commercial broadloom carpet with subtle fabric sheen and zero checkerboard tiles or moiré rings.<br>2. Inspect all four perimeter walls from the arena edge: check de-latticed yellowed damask wallpaper with natural ceiling-down damp stains, concrete pillars with plinths, capitals & drab storage bay placards, twin upper electrical conduits, painted wood shelves with jittered cartons & edge ticket strips, and the grounded slumped endcap.<br>3. Inspect the unobstructed recessed wall doorways (including the `\"STAFF ONLY\"` lit hallway door and dark corridor door) plus the pit-ring silhouettes: multi-tier supermarket gondolas, double-stacked wooden pallets, and the dead checkout lane (conveyor belt, CRT register, lane-number cube pole, leaning stanchion).<br>4. Drop into the pit and scrape along the perimeter edges to confirm floor physics, chamfer lips, pit corridor clearances, and wall slide feel are completely unchanged.<br>5. Reload with `?preset=low` and verify sharp carpet, walls, doorways, and smooth FPS — PASS if the carpet reads as authentic Backrooms broadloom carpet, perimeter/pit architecture reads cleanly with preserved Rule 3 blacks, and collisions/feel are unchanged.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "STORE-GFX-PILE-1-PT-1 — Storerooms centerpiece office furniture pile (5-star chairs, pedestal desks, filing cabinets, 3-cushion couches, CRT monitors)",
-            "notes": "**Owed: Wyatt playtest — STORE-GFX-PILE-1-PT-1 — upgraded Storerooms centerpiece furniture pile reads as sculpted worn office furniture and leaves pile collisions unchanged.** Prod `39157b24` (Worker `05e0595e`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on The Storerooms (High) and circle the center furniture pile: verify the filing cabinets show readable charcoal drawers with metallic label frames & pull bars, desks have modesty panels and drawer pedestals, couches have 3 segmented cushions & feet, chairs have 5-star swivel caster bases & armrests, and the peak CRT monitors show recessed dark-glass screens.<br>2. Ram and scrape around the base and sides of the pile to confirm the convex-hull collision feel and slide-off behavior are unchanged (no wedging or new invisible snags).<br>3. Reload with `?preset=low` and verify sharp silhouettes, readable drawers/CRTs, and smooth FPS.<br>4. PASS if the pile reads as authentic worn office furniture with deep crevice shadows, preserved Rule 3 blacks, and unchanged collisions.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "STORE-GFX-BOOTH-1-PT-1 — Storerooms grounded mezzanine booths, H-columns, guardrails, fabric dividers & wood pallets",
-            "notes": "**Owed: Wyatt playtest — STORE-GFX-BOOTH-1-PT-1 — upgraded Storerooms spawn booths read as grounded industrial mezzanines and leave spawn/pit clearances unchanged.** Prod `39157b24` (Worker `05e0595e`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on The Storerooms (High) and inspect your launch booth before driving off: verify bolted steel deck plate, faded diagonal caution lip stripe, multi-rail guardrails with toe-boards, woven acoustic cubicle divider, and corrugated crates on slatted wood pallets.<br>2. Drive along the arena edge and look at all four booths from the play floor: confirm twin steel H-columns, pit X-bracing, and high-clearance cantilevered knee-braces ground every deck into the pit cleanly with zero cart clipping under the overhang.<br>3. Check booth 2's missing rear post anomaly is preserved and drop off the edge into the pit to verify pit-band clearances feel identical.<br>4. Reload with `?preset=low` and verify sharp booth geometry and smooth FPS.<br>5. PASS if all 4 spawn booths read as grounded warehouse mezzanines with preserved Rule 3 blacks and unchanged spawn/floor/pit physics.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "STORE-GFX-CEILING-1-PT-1 — Storerooms troffers, working center ceiling light, recessed 3D plenum gaps, exhaust fan & baked ceiling",
-            "notes": "**Owed: Wyatt playtest — STORE-GFX-CEILING-1-PT-1 — upgraded Storerooms ceiling, recessed troffers, working center fixture (2,2), 3D plenum cavities, and anchored hero lights read cleanly on High and Low.** Prod `39157b24` (Worker `05e0595e`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on The Storerooms (High) and look up across the room: verify every fluorescent troffer sits flush with clean 3-bay louver ribs (no protruding 4.8 m end-rail ears) and twin-tube prismatic diffusers.<br>2. Check the center ceiling light directly over the furniture pile: confirm the original full-size ceiling fixture works and flickers cleanly with no mini hanging work-light underneath.<br>3. Inspect the dead corner (-X/+Z), sick-green fixture (+X/-Z), recessed ceiling gaps (plenum joists/ducts, cool skylight plenum, 4-blade spinning fan), and bowed water-stained sagging tiles.<br>4. Reload with `?preset=low` and confirm sharp troffers/plenums, zero milky wash, and smooth FPS.<br>5. PASS if the ceiling reads as a cohesive worn commercial grid with preserved Rule 3 blacks and unchanged gameplay/floor/ceiling collisions.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "SUNDIAL-GFX-HORIZON-PT-1 — Sundial sculpted islands, arcology skyline, ringed planet, orbital gate & ships",
-            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-HORIZON-PT-1 — upgraded 360° Sundial horizon landmarks read cleanly on High and Low.** Prod `4c93db67` (Worker `a0cc6273`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on Sundial Station (High) and pan 360° around the horizon: check the basalt sea-stacks & coastal harbor lighthouse flanking the sun, the stepped arcology skyline with lit window ribbons, the swirled ringed planet with Cassini gap & moon, the framed orbital gate, and orbiting swept-wing shuttles.<br>2. Reload with `?preset=low` and verify smooth FPS and intact horizon landmarks.<br>3. PASS if all horizon landmarks read cleanly without fog clipping, planet/ring z-fighting, or backwards ships.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "SUNDIAL-GFX-CENTER-PT-1 — Sundial machined gnomon, crown emitter & astrolabe hologram",
-            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-CENTER-PT-1 — upgraded Sundial centerpiece reads cleanly and leaves podium/gnomon collisions unchanged.** Prod `4c93db67` (Worker `a0cc6273`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on Sundial Station (High) and drive up onto the center podium to inspect the machined dark-steel gnomon with amber bevel rails, octagonal projector emitter collar, and sharper hologram bands/ticks.<br>2. Bump the gnomon blade and score a KO to confirm the metallic clang, slide feel, and KO hologram shudder/flash still trigger cleanly.<br>3. Reload with `?preset=low` and confirm the machined gnomon, emitter collar, and reduced hologram render cleanly.<br>4. PASS if the centerpiece reads as a precision instrument with zero podium snagging or excess bloom glare.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "SUNDIAL-GFX-ARCH-PT-1 — Sundial launch-bay booths, lattice masts, bollards & rim hardware",
-            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-ARCH-PT-1 — upgraded Sundial foreground architecture reads cleanly and leaves collisions unchanged.** Prod `4c93db67` (Worker `a0cc6273`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on Sundial Station (High) and check the launch-bay booth canopy, under-canopy amber light, X-bracing, rooftop comms dish, lattice beacon masts, and corner bollards.<br>2. Drive off the launch bay, bump a corner bollard, and drive over a conduit junction box to confirm colliders/clearances feel unchanged.<br>3. Reload with `?preset=low` and confirm booths, masts, and bollards render cleanly with smooth FPS.<br>4. PASS if foreground silhouettes read sharply against the sunset with zero collision snags or sightline clutter.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "SUNDIAL-GFX-SEA-PT-1 — Sundial ocean swells, golden-hour clouds, gulls, and sea-mist",
-            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-SEA-PT-1 — upgraded Sundial Station ocean, sunset clouds, V-wing gulls, and waterline mist read cleanly on High and Low.** Prod `4c93db67` (Worker `a0cc6273`, hard-refresh https://www.cartclash.lol/).<br>1. Start Solo on Sundial Station (High) and pan/drive around the perimeter looking toward and away from the sun.<br>2. Knock a cart (or drive) into the ocean to verify water-death splashes and concentric ripple crests still trigger cleanly.<br>3. Reload with `?preset=low` and verify smooth FPS, sculpted cloud sky, and non-striped ocean reflections.<br>4. PASS if the ocean sparkles naturally without tile striping, sunset clouds blend seamlessly at the waterline, deck blacks stay crisp, and water splashes/ripples work cleanly.",
             "ship1": null
           },
           {
@@ -1516,45 +1269,9 @@
             "ship1": null
           },
           {
-            "pri": "Medium",
-            "item": "MENU-QUALIFIER-PT-1 - selected mode qualifier stays readable",
-            "notes": "**Owed: Wyatt playtest - MENU-QUALIFIER-PT-1 - the selected mode label has clear contrast.** Prod `ee6d6e1b` (Worker `9992d075`, hard-refresh https://www.cartclash.lol/).<br>1. Open the menu at 1077×606.<br>2. Highlight Solo, Quickplay, and Friends in turn with the keyboard.<br>3. PASS if VS BOTS, ONLINE, and PRIVATE are readable and fit their rows.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "TUTORIAL-HUD-PT-1 - the HUD reference matches a round",
-            "notes": "**Owed: Wyatt playtest - TUTORIAL-HUD-PT-1 - Aisle 4 matches the desktop HUD.** Prod `ee6d6e1b` (Worker `9992d075`, hard-refresh https://www.cartclash.lol/).<br>1. Open How to Play and advance to Aisle 4.<br>2. Compare the clock, standings, KO feed, boost, and cargo labels with a Solo round.<br>3. PASS if the labels match the positions shown and cargo is identified on player nameplates.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "TUTORIAL-PAGER-PT-1 - tutorial controls work as one group",
-            "notes": "**Owed: Wyatt playtest - TUTORIAL-PAGER-PT-1 - the tutorial can be paged with the new footer.** Prod `ee6d6e1b` (Worker `9992d075`, hard-refresh https://www.cartclash.lol/).<br>1. Open How to Play with keyboard or gamepad and advance through the deck.<br>2. Page back to Aisle 1 and confirm focus lands on Next. Page through to Let's Roll and exit.<br>3. PASS if Previous, the count, and Next stay visible together and Menu exits without paging.",
-            "ship1": null
-          },
-          {
-            "pri": "Low",
-            "item": "TUTORIAL-CUE-PT-1 - first-run cue reads without a glow",
-            "notes": "**Owed: Wyatt playtest - TUTORIAL-CUE-PT-1 - How to Play is discoverable on first run.** Prod `ee6d6e1b` (Worker `9992d075`, hard-refresh https://www.cartclash.lol/).<br>1. Open the menu in a fresh browser profile.<br>2. Check with default and reduced motion. Open How to Play and return to the menu.<br>3. PASS if the cyan edge is visible before opening the tutorial, the selected mode still leads, and the first-run cue clears afterward.",
-            "ship1": null
-          },
-          {
-            "pri": "Low",
-            "item": "CHALLENGE-READABILITY-PT-1 - goal text reads clearly",
-            "notes": "**Owed: Wyatt playtest - CHALLENGE-READABILITY-PT-1 - challenge goals and completion state are easy to scan.** Prod `ee6d6e1b` (Worker `9992d075`, hard-refresh https://www.cartclash.lol/).<br>1. Open Challenges in a desktop and phone-size viewport.<br>2. Check the Daily and Weekly groups and a completed challenge if available.<br>3. PASS if goals are readable, each cadence is labeled at the section, and completed goals still say REDEEMED.",
-            "ship1": null
-          },
-          {
             "pri": "High",
             "item": "NET-LAG-PT-2 — non-host stays visually stable `[2pc]`",
             "notes": "**Owed: Wyatt playtest — NET-LAG-PT-2 — prod `22608488`, Worker `02874c29`, input/boost/hop follow-up.** Assets verified; production Friends 14/14. Human feel is not yet verified.<br>1. Hard-refresh https://www.cartclash.lol/?diag=1&nettest=1 on both machines. Play Friends for two minutes.<br>2. Change steering direction quickly. Charge and release boost, then keep driving until the boost ends.<br>3. Hop near the other cart while both players move. Repeat with the other machine as host.<br>4. FAIL if the non-host snaps, loses current steering, gains extra hop motion, or changes speed after boost should end. Press F8 on both machines.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "JOIN-LOAD-PT-1 — second player joins a live round and can drive `[2pc]`",
-            "notes": "**Owed: Wyatt playtest — JOIN-LOAD-PT-1 — a second player can join a live Quickplay round and drive.** Prod `a29736a1` Worker `241bb329-6ef1-444a-ab1c-82fbd47114c7` (entry `index-CEplJ-zV.js`, hard-refresh https://www.cartclash.lol/). Local battery 8/8 before ship.<br>1. Host starts Quickplay and waits until the round is running.<br>2. Second machine joins that same room mid-round.<br>3. FAIL if the joiner stays on the loading overlay, never gets a cart, or the tab dies.<br>4. PASS if the joiner seats, drives off spawn, and the host still drives.",
             "ship1": null
           },
           {
