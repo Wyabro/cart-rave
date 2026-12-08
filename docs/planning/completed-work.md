@@ -12,6 +12,11 @@ Chronological record of shipped work, newest first.
 > **Convention:** As items ship, move their completed writeup here (out of ROADMAP.md / project-state.md).
 
 ---
+### December 8, 2026 — DEMOTE-COUNTDOWN-1 (Verified Landed + Pinned by Unit Test — CLOSED)
+
+- *(Engineering · Low · Routine)* **DEMOTE-COUNTDOWN-1** — ✅ **CLOSED 12-08**. Verified both halves already landed in code (`src/netcode.js` `applyHostMigration` invokes `callbacks.onHostDemoted?.()` on `previousHostId === youConnId && !nextIsHost` → `gameBoot.js` `clearRoundCountdownTimeout()`; `src/orchestration/roundLifecycle.js` `startRunningAt` guards with `if (!Netcode.getIsHost()) return;`) and pinned the demotion-only callback contract in `tests/netcode/hostMigration.test.js`.
+
+---
 ### December 8, 2026 — ZOMBIE-ROOM-RESET-1 & CB-SEAM-2 (Verified Already Landed & Tested — CLOSED)
 
 - *(Engineering · Low)* **ZOMBIE-ROOM-RESET-1** — ✅ **CLOSED 12-08 (verified in code & DO tests)**. `party/index.ts` `onConnect` already runs `#reapSilentConnections()` and `#reconcileOrphanSlots(liveConnIds)` before the empty-room phase reset (`party/index.ts:1202-1223`), and is pinned by `tests/party-do/bundle3Fixes.test.js` (`resets stale round and carts onConnect when the last human silently crashed`).

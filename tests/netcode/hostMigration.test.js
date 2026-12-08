@@ -19,6 +19,9 @@ import {
   getHostMigrationFreezeUntilMs,
   isHostMigrationAwaitingFirstSnap,
   getPendingInputs,
+  getRegisteredGameCallbacksForTest,
+  registerGameCallbacks,
+  restoreGameCallbacksForTest,
   sendHostAway,
   sendHostPresent,
 } from "../../src/netcode.js";
@@ -618,6 +621,36 @@ describe("applyHostMigration (client authority handoff)", () => {
 
     hooks.applyHostMigration({ hostId: "me" });
     expect(GameState.getLastHitBy().size).toBe(0);
+  });
+
+  it("fires callbacks.onHostDemoted only when the local host is demoted (DEMOTE-COUNTDOWN-1)", () => {
+    const prevCallbacks = getRegisteredGameCallbacksForTest();
+    const onHostDemoted = vi.fn();
+    registerGameCallbacks({ onHostDemoted });
+    try {
+      hooks.setHostStateForTest({
+        youConnId: "me",
+        netSlots: [
+          { kind: "human", connId: "me", name: "ME" },
+          { kind: "human", connId: "peer", name: "PEER" },
+        ],
+      });
+
+      // Promote (peer -> me): not a demotion.
+      hooks.setHostIdForTest("peer");
+      hooks.applyHostMigration({ hostId: "me" });
+      expect(onHostDemoted).toHaveBeenCalledTimes(0);
+
+      // Demote (me -> peer): must clear armed countdown timer on old host.
+      hooks.applyHostMigration({ hostId: "peer" });
+      expect(onHostDemoted).toHaveBeenCalledTimes(1);
+
+      // Non-host peer-to-peer handoff (peer -> peer2): local client was not host.
+      hooks.applyHostMigration({ hostId: "peer2" });
+      expect(onHostDemoted).toHaveBeenCalledTimes(1);
+    } finally {
+      restoreGameCallbacksForTest(prevCallbacks);
+    }
   });
 });
 
