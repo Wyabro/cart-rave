@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-08T06:10:44.694Z",
-    "commit": "34b8a044"
+    "at": "2026-12-08T07:43:47.586Z",
+    "commit": "a6822dab"
   },
-  "source_digest": "8d79603c",
+  "source_digest": "73bb240d",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -984,6 +984,12 @@
         "state": "done"
       },
       {
+        "id": "NIGHT-SHIFT-GFX-GRID-1",
+        "what": "Night Shift orthogonal city grid, directional roof & clean crowns",
+        "status": "✅ local (pushed); NIGHT-SHIFT-GFX-GRID-1-PT-1 owed",
+        "state": "done"
+      },
+      {
         "id": "BRAND-1",
         "what": "Domain cutover",
         "status": "🧊 frozen ([brand.md](./brand.md))",
@@ -991,7 +997,7 @@
       }
     ],
     "next_actions": [
-      "NIGHT-SHIFT-GFX-COHESION-1: playtest NIGHT-SHIFT-GFX-COHESION-1-PT-1.",
+      "NIGHT-SHIFT-GFX-GRID-1: playtest NIGHT-SHIFT-GFX-GRID-1-PT-1 (and NIGHT-SHIFT-GFX-COHESION-1-PT-1).",
       "NET-LAG-PT-2 `[2pc]`: retest prod `22608488`; F8 both machines. Owed: DEATH-ARENA-GFX-PT-1, SHATTER-GFX-PT-1, RAVE-GFX-*-PT-1, STORE-GFX-*-PT-1, SUNDIAL-GFX-*-PT-1, SNAP-FINITE-PT-1, CLUTCH-SLOMO-PT-1. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
@@ -1150,11 +1156,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 13,
+          "High": 14,
           "Medium": 33,
           "Low": 4
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-GFX-GRID-1-PT-1 - Night Shift orthogonal city-block grid, directional rolled-membrane roof, and clean building crowns",
+            "notes": "**Owed: Wyatt playtest - NIGHT-SHIFT-GFX-GRID-1-PT-1 - Night Shift skyscrapers sit on an orthogonal downtown street grid, random mid-wall blocks are gone, and the playable roof has directional rolled-membrane detail.** Local build (pushed, not yet deployed).<br>1. Start Solo on Night Shift on High and pan 360° around the skyline and down over all four edges: verify buildings sit squarely inside orthogonal X/Z city blocks aligned with the avenues below, with zero crooked towers straddling roads, zero bare yellow waffle floor, and the moon vista cleanly framed.<br>2. Inspect the surrounding building walls and rooftops: verify random mid-wall neon blocks and one-sided protruding rods are gone, replaced by clean four-sided crown trim and centered rooftop mechanical penthouses.<br>3. Look across the playable rooftop, raised stages, and corner spawn decks: verify directional East-West rolled roofing sheets, staggered cross-seams, structural expansion battens, and scuffed tire wear lanes (no uniform bathroom-tile squares and no white corner glare).<br>4. Reload with `?preset=low` and verify deep night blacks, crisp grid-aligned city silhouettes, and smooth FPS.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "AI-QA-PT-1 — NPC AI deep QA pass (Storerooms void/pit safety, Hard tactics & charge cone, booth/reverse/vertical boost & hop guards, stall watchdog)",

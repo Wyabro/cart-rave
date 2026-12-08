@@ -117,11 +117,12 @@ Live rows only. Shipped and closed cards live in
 | SHATTER-GFX-1 | Cart death explosion overhaul (plasma, shockwaves, sparks, smoke, scrap) | ✅ shipped `6745892b` (prod `c5419f61`, Worker `eb3bf56c`); **SHATTER-GFX-PT-1** owed |
 | DEATH-ARENA-GFX-1 | Sundial water-death + arena finishes | ✅ shipped `c5419f61` Worker `eb3bf56c` (`index-CdWvSYgr.js`, 29 refs, 0×404); **DEATH-ARENA-GFX-PT-1** owed |
 | NIGHT-SHIFT-GFX-COHESION-1 | Night Shift seamless city, aligned streets & club detail | ✅ local (pushed); **NIGHT-SHIFT-GFX-COHESION-1-PT-1** owed |
+| NIGHT-SHIFT-GFX-GRID-1 | Night Shift orthogonal city grid, directional roof & clean crowns | ✅ local (pushed); **NIGHT-SHIFT-GFX-GRID-1-PT-1** owed |
 | BRAND-1 | Domain cutover | 🧊 frozen ([brand.md](./brand.md)) |
 
 ### Next actions
 
-1. **NIGHT-SHIFT-GFX-COHESION-1**: playtest **NIGHT-SHIFT-GFX-COHESION-1-PT-1**.
+1. **NIGHT-SHIFT-GFX-GRID-1**: playtest **NIGHT-SHIFT-GFX-GRID-1-PT-1** (and **NIGHT-SHIFT-GFX-COHESION-1-PT-1**).
 2. **NET-LAG-PT-2** `[2pc]`: retest prod `22608488`; F8 both machines. Owed: **DEATH-ARENA-GFX-PT-1**, **SHATTER-GFX-PT-1**, **RAVE-GFX-*-PT-1**, **STORE-GFX-*-PT-1**, **SUNDIAL-GFX-*-PT-1**, **SNAP-FINITE-PT-1**, **CLUTCH-SLOMO-PT-1**. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
@@ -179,6 +180,8 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 
 ## Last updated
 
+2026-12-08 (**NIGHT-SHIFT-GFX-GRID-1** local) — replaced 49 polar towers with 175 orthogonal grid-aligned city blocks, directional rolled-membrane roof deck, clean 4-sided crowns, `-2` draw calls (`17→15`), and restored Low Rule 3 blacks. Owed: **NIGHT-SHIFT-GFX-GRID-1-PT-1**.
+
 2026-12-01 (**NIGHT-SHIFT-STAGE-CLEAR-1** local) - six deck obstacles removed. RTX captures in `shots/night-shift-clear-after`. Skyline, landing markers and outer rig local; PT owed. 
 
 2026-12-01 (**NIGHT-SHIFT-PICKER-1** local) — Night Shift is fourth in Solo and Friends,
@@ -192,22 +195,5 @@ and desktop input hints. Added keyboard focus rings. Owed: **MENU-CONTROLS-PT-1*
 In managed Work, QA gate 3 died at Workers startup. A minimal Miniflare worker reproduced the
 blocked loopback connection (`EACCES`). Git index writes returned `EPERM` and GitHub DNS failed.
 
-2026-11-30 (**SHATTER-GFX-1 + DEATH-ARENA-GFX-1** ship) — prod `c5419f61` Worker
-`eb3bf56c-1290-4e0b-8915-d441b6357a21`. VERIFY_OK `index-CdWvSYgr.js`
-(attempt 2, 29 refs, 0×404); `cartShatter` + `waterDeathFx` chunk symbols live.
-QA 253/253 files, 2,627/2,627 tests. Cart death explosion + Sundial water death +
-Cart Rave / Storerooms / Night Shift finishes. Rollback target: Worker `9992d075`.
-Owed: **SHATTER-GFX-PT-1**, **DEATH-ARENA-GFX-PT-1** on prod.
-
-2026-11-30 (**UI-POLISH-1** ship) — prod `ee6d6e1b` Worker
-`9992d075-6d36-44df-a977-93f8d3e7f5bb`. VERIFY_OK `index-jXGXN1Bc.js`
-(attempt 1, 28 refs, 0×404). Desktop HUD spacing, menu qualifier contrast,
-challenges, tutorial. Owed: 6 UI-POLISH-1 PT cards on prod.
-
-2026-09-14 (**RAM-ARREST-1** ship) — commit `6c5c139b` Worker
-`8476ccfb-660b-4d67-a9bc-ba902c4516f4`. VERIFY_OK `index-BQxMmoL7.js`
-(attempt 1, 28 refs, 0×404). Presentation fallback on solver-arrested
-contact; physics live-gated. Owed: **SNAP-FINITE-PT-1** retest `[2pc]` + F8.
-
-Older session logs (2026-09-08 and earlier): [archive/README.md](./archive/README.md)
-([status-log-2026-09-01-to-08.md](./archive/status-log-2026-09-01-to-08.md)).
+Older session logs (2026-11-30 and earlier): [archive/README.md](./archive/README.md)
+([status-log-2026-09-14-to-11-30.md](./archive/status-log-2026-09-14-to-11-30.md)).

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  sampleNightShiftRoofDeck,
   sampleNightShiftSkylineFacade,
   sampleNightShiftSurface,
 } from "../../src/levels/nightShiftMaterials.js";
@@ -79,5 +80,43 @@ describe("Night Shift procedural materials", () => {
       expect(litCount / total).toBeLessThan(0.45);
     }
     expect(stylesSeen).toEqual(new Set([0, 1, 2]));
+  });
+
+  it("authors a deterministic directional full-roof deck with staggered courses, batten rails, and wear", () => {
+    expect(sampleNightShiftRoofDeck(0.35, 0.42)).toEqual(sampleNightShiftRoofDeck(0.35, 0.42));
+    expect(sampleNightShiftRoofDeck(0.35, 0.42)).not.toEqual(sampleNightShiftRoofDeck(0.35, 0.62));
+
+    // Verify staggered running-bond roof seams instead of continuous vertical grid lines.
+    const continuousVerticalSeams = [];
+    for (let x = 0; x < 256; x += 1) {
+      let seamCourses = 0;
+      for (let course = 0; course < 8; course += 1) {
+        if (sampleNightShiftSurface("roof", x, course * 32 + 16).seam === 1) seamCourses += 1;
+      }
+      if (seamCourses === 8) continuousVerticalSeams.push(x);
+    }
+    expect(continuousVerticalSeams).toHaveLength(0);
+
+    // Verify structural expansion battens, traffic scuff lanes, and bounded roughness across the 72m roof.
+    let sawBatten = false;
+    let maxScuff = 0;
+    let maxDamp = 0;
+    for (let iy = 0; iy < 48; iy += 1) {
+      for (let ix = 0; ix < 48; ix += 1) {
+        const s = sampleNightShiftRoofDeck((ix + 0.5) / 48, (iy + 0.5) / 48);
+        expect(s.r).toBeGreaterThanOrEqual(0);
+        expect(s.r).toBeLessThanOrEqual(255);
+        expect(s.roughness).toBeGreaterThanOrEqual(0.36);
+        expect(s.roughness).toBeLessThanOrEqual(0.97);
+        if (s.isBattenZ) sawBatten = true;
+        if (s.scuff > maxScuff) maxScuff = s.scuff;
+        if (s.damp > maxDamp) maxDamp = s.damp;
+      }
+    }
+    // Sample directly on the z = 13.5m expansion batten rail (v = 0.5 - 13.5 / 72 = 0.3125).
+    expect(sampleNightShiftRoofDeck(0.5, 0.3125).isBattenZ).toBe(true);
+    expect(sawBatten || sampleNightShiftRoofDeck(0.5, 0.3125).isBattenZ).toBe(true);
+    expect(maxScuff).toBeGreaterThan(0.45);
+    expect(maxDamp).toBeGreaterThan(0.2);
   });
 });

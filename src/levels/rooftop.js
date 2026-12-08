@@ -337,9 +337,10 @@ export function initRooftop(scene, world, config) {
     frictionCombineRule: minCombine,
   };
 
-  const moonHemi = new THREE.HemisphereLight(0xa8c6ff, 0x151b2b, 2.15);
-  const roofKey = new THREE.DirectionalLight(0xe8f0ff, 4.6);
-  roofKey.position.set(-20, 32, 18);
+  const moonHemi = new THREE.HemisphereLight(0xa8c6ff, 0x101624, 2.3);
+  const roofKey = new THREE.DirectionalLight(0xe4eeff, 3.35);
+  // Align key light with the NNW moon quadrant (-82, 58, -235) to sculpt deck relief without SE glare.
+  roofKey.position.set(-26, 42, -36);
   const cityUplight = new THREE.PointLight(0xff7855, 42, 220, 2);
   cityUplight.position.set(0, -28, 0);
   // Colored club bounce: Side A (cyan) and Side B (violet) throw neon light across the wet deck.

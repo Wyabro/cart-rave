@@ -32,24 +32,46 @@ function hashNoise(x, y, seed) {
  */
 export function sampleNightShiftSurface(kind, x, y, seed = SURFACE_SEED) {
   const fine = hashNoise(x, y, seed);
+  // Roof sheets carry an East-West rolled mineral grain (stretched along X) rather than isotropic noise.
+  const directionalGrain = kind === "roof"
+    ? hashNoise(Math.floor(x / 6), y, seed ^ 0x517cc1b7)
+    : fine;
   const coarse = hashNoise(Math.floor(x / 13), Math.floor(y / 13), seed ^ 0x91e10da5);
   const broad = hashNoise(Math.floor(x / 41), Math.floor(y / 41), seed ^ 0x6a09e667);
-  const seam = kind === "roof"
-    ? (x % 64 < 2 || y % 64 < 2 ? 1 : 0)
-    : kind === "facade"
-      ? (x % 48 < 2 || y % 72 < 2 ? 1 : 0)
-      : 0;
+
+  let seam = 0;
+  let lapRidge = 0;
+  let batten = 0;
+  if (kind === "roof") {
+    // East-West rolled SBS membrane courses (every 32px) with staggered running-bond cross-welds
+    // instead of a uniform 64x64 square tile grid. Course 2 aligns a cross-weld at x=64.
+    const course = Math.floor(y / 32);
+    const inCourseY = ((y % 32) + 32) % 32;
+    const stagger = ((course * 96) + 128) % 256;
+    const crossX = (((x + stagger) % 192) + 192) % 192;
+    const longSeam = inCourseY < 2 ? 1 : 0;
+    const crossSeam = crossX < 2 ? 1 : 0;
+    seam = Math.max(longSeam, crossSeam);
+    lapRidge = inCourseY >= 2 && inCourseY < 5 ? 1 : 0;
+    batten = (((y % 128) + 128) % 128) >= 125 ? 1 : 0;
+  } else if (kind === "facade") {
+    seam = x % 48 < 2 || y % 72 < 2 ? 1 : 0;
+  }
+
   const streak = kind === "facade" || kind === "metal"
     ? Math.max(0, 1 - Math.abs((x % (kind === "metal" ? 23 : 31)) - (kind === "metal" ? 11.5 : 15.5)) / 4)
       * (0.25 + 0.75 * coarse)
     : 0;
   const damp = Math.max(0, broad * 0.92 + coarse * 0.32 - 0.68);
-  const aggregate = fine * 0.55 + coarse * 0.3 + broad * 0.15;
+  const aggregate = (kind === "roof" ? directionalGrain * 0.42 + fine * 0.23 : fine * 0.55)
+    + coarse * (kind === "roof" ? 0.22 : 0.3)
+    + broad * (kind === "roof" ? 0.13 : 0.15);
   const height = aggregate * (kind === "metal" ? 0.12 : 0.2)
+    + lapRidge * 0.14 + batten * 0.22
     - seam * 0.62 - damp * 0.12 - streak * (kind === "metal" ? 0.1 : 0.18);
   const roughness = Math.max(0.34, Math.min(0.98,
-    (kind === "metal" ? 0.58 : 0.78)
-      + aggregate * 0.16 + seam * 0.12
+    (kind === "metal" ? 0.58 : kind === "roof" ? 0.82 : 0.78)
+      + aggregate * 0.14 + seam * 0.12 - batten * 0.1
       - damp * (kind === "metal" ? 0.28 : 0.38) + streak * 0.1,
   ));
   return { aggregate, damp, seam, streak, height, roughness };
@@ -155,6 +177,194 @@ function cloneSurface(source, x, y) {
 }
 
 /**
+ * Samples the full-arena 72m x 72m directional roof deck surface (u, v in [0, 1], where u spans
+ * West->East -36..+36m along the stage-to-stage fight axis and v spans +36..-36m North->South).
+ * Replaces repetitive uniform square tiles with directional East-West rolled bitumen membrane
+ * courses, staggered cross-welds, galvanized expansion-batten rails, perimeter scupper drainage
+ * troughs, tar repair patches, and cart tire-scuff wear lanes.
+ *
+ * @param {number} u
+ * @param {number} v
+ * @param {number} [seed]
+ */
+export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED) {
+  const xM = (u - 0.5) * 72;
+  const zM = (0.5 - v) * 72;
+  const absX = Math.abs(xM);
+  const absZ = Math.abs(zM);
+
+  // 1. Directional East-West rolled SBS membrane sheets (1.5m course width, matching 6x normal repeat).
+  const courseFloat = (zM + 36) / 1.5;
+  const courseIdx = Math.floor(courseFloat);
+  const courseFrac = courseFloat - courseIdx;
+  const sheetTone = (hashNoise(courseIdx, 19, seed ^ 0x243f6a88) - 0.5) * 7.5;
+  const rollGrain = hashNoise(Math.floor((xM + 36) * 3.2), Math.floor((zM + 36) * 21.0), seed ^ 0x13198a2e);
+  const fineGrain = hashNoise(Math.floor((xM + 36) * 14.0), Math.floor((zM + 36) * 14.0), seed ^ 0x85a308d3);
+
+  // Staggered cross-lap welds every ~9m along each 1.5m sheet so seams never form squares.
+  const staggerM = ((courseIdx * 3.7) % 9 + 9) % 9;
+  const alongRoll = ((xM + 36 + staggerM) % 9 + 9) % 9;
+  const isLongWeld = courseFrac < 0.055;
+  const isLapHighlight = courseFrac >= 0.055 && courseFrac < 0.115;
+  const isCrossWeld = alongRoll < 0.11;
+  const tarSeam = isLongWeld || isCrossWeld ? 1 : 0;
+
+  // 2. Galvanized structural expansion-joint batten rails framing the central fight bay (z = +-13.5m, +-27m)
+  // plus subtle longitudinal structural rib joints at x = +-16.5m (outside center launchers, inside stages).
+  const distBattenZ = Math.min(Math.abs(absZ - 13.5), Math.abs(absZ - 27.0));
+  const isBattenZ = distBattenZ < 0.14 && absX < 34.2;
+  const isFastenerZ = distBattenZ < 0.07 && Math.abs((((xM + 36) % 1.2) - 0.6)) < 0.08 && absX < 34.0;
+  const isSubJointX = Math.abs(absX - 16.5) < 0.08 && absZ < 34.2;
+
+  // 3. Perimeter scupper drainage gutter apron (33.8m..35.4m) & damp rainwater runoff pockets.
+  const rimMax = Math.max(absX, absZ);
+  const inGutter = rimMax > 33.7 && rimMax < 35.35;
+  const gutterGroove = Math.abs(rimMax - 33.75) < 0.11 || Math.abs(rimMax - 35.3) < 0.11;
+  const macroDamp = Math.max(
+    0,
+    hashNoise(Math.floor((xM + 40) / 5.5), Math.floor((zM + 40) / 4.2), seed ^ 0x6a09e667) * 0.8
+      + hashNoise(Math.floor((xM + 40) / 1.9), Math.floor((zM + 40) / 1.6), seed ^ 0xbb67ae85) * 0.42
+      - 0.72,
+  );
+  const damp = Math.min(1, macroDamp + (inGutter ? 0.24 : 0));
+
+  // 4. Deterministic torched-bitumen repair patches (asymmetric rectangular patches aligned to X/Z).
+  const patchCellX = Math.floor((xM + 36) / 12);
+  const patchCellZ = Math.floor((zM + 36) / 6);
+  const patchRoll = hashNoise(patchCellX + 7, patchCellZ + 13, seed ^ 0x3c6ef372);
+  const localPX = ((xM + 36) / 12) - patchCellX;
+  const localPZ = ((zM + 36) / 6) - patchCellZ;
+  const inPatch = patchRoll > 0.78
+    && localPX > 0.18 && localPX < 0.74
+    && localPZ > 0.22 && localPZ < 0.76;
+  const patchBorder = inPatch && (
+    localPX < 0.22 || localPX > 0.70 || localPZ < 0.27 || localPZ > 0.71
+  );
+
+  // 5. Directional gameplay wear: pale scuffed mineral aggregate + burnished tire lanes along the
+  // East-West stage fight corridor, the diagonal corner spawn run-ins, and a combat drift ring.
+  const stageCorridorWear = Math.exp(-((zM / 4.8) ** 2)) * (absX < 20 ? 1 : 0) * (0.45 + 0.55 * rollGrain);
+  const diagDistA = Math.abs(xM - zM) * 0.7071;
+  const diagDistB = Math.abs(xM + zM) * 0.7071;
+  const cornerRunIn = (Math.exp(-((diagDistA / 2.2) ** 2)) + Math.exp(-((diagDistB / 2.2) ** 2)))
+    * (rimMax > 13 && rimMax < 31 ? 0.75 : 0);
+  const radial = Math.hypot(xM, zM);
+  const driftRing = Math.exp(-(((radial - 13.5) / 2.4) ** 2)) * (0.35 + 0.65 * fineGrain);
+  const scuff = Math.min(1, stageCorridorWear * 0.65 + cornerRunIn * 0.55 + driftRing * 0.48);
+
+  let r = 34 + sheetTone + (rollGrain - 0.5) * 8 + (fineGrain - 0.5) * 6;
+  let g = 43 + sheetTone + (rollGrain - 0.5) * 9 + (fineGrain - 0.5) * 6;
+  let b = 56 + sheetTone * 1.1 + (rollGrain - 0.5) * 10 + (fineGrain - 0.5) * 7;
+
+  if (isLapHighlight) {
+    r += 5;
+    g += 6;
+    b += 8;
+  }
+  if (inPatch) {
+    r -= 6;
+    g -= 7;
+    b -= 8;
+    if (patchBorder) {
+      r -= 5;
+      g -= 5;
+      b -= 5;
+    }
+  }
+  if (inGutter) {
+    r -= 5;
+    g -= 5;
+    b -= 4;
+  }
+  if (tarSeam || gutterGroove || isSubJointX) {
+    r -= 10;
+    g -= 11;
+    b -= 12;
+  }
+  if (isBattenZ) {
+    r = 66 + (fineGrain - 0.5) * 8;
+    g = 77 + (fineGrain - 0.5) * 8;
+    b = 91 + (fineGrain - 0.5) * 9;
+    if (isFastenerZ) {
+      r -= 24;
+      g -= 26;
+      b -= 28;
+    }
+  }
+
+  // Pale mineral scuff along traffic lanes, offset by dark damp pockets.
+  r += scuff * 11 - damp * 11;
+  g += scuff * 12 - damp * 10;
+  b += scuff * 14 - damp * 7;
+
+  const roughness = Math.max(
+    0.36,
+    Math.min(
+      0.97,
+      0.84
+        + (fineGrain - 0.5) * 0.08
+        + tarSeam * 0.08
+        - (isBattenZ ? 0.24 : 0)
+        - scuff * 0.12
+        - damp * 0.30,
+    ),
+  );
+
+  return {
+    r: clampByte(r),
+    g: clampByte(g),
+    b: clampByte(b),
+    roughness,
+    courseIdx,
+    isBattenZ,
+    scuff,
+    damp,
+  };
+}
+
+/**
+ * Builds the non-repeating 512x512 full-roof albedo and roughness DataTextures so the 72m main
+ * roof reads as directional rolled membrane + structural bays + traffic wear (and works in
+ * headless tests without a DOM 2D canvas).
+ *
+ * @param {number} seed
+ */
+function buildRoofDeckTextures(seed) {
+  const size = 512;
+  const albedoBytes = new Uint8Array(size * size * 4);
+  const roughBytes = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    const v = (y + 0.5) / size;
+    for (let x = 0; x < size; x += 1) {
+      const u = (x + 0.5) / size;
+      const sample = sampleNightShiftRoofDeck(u, v, seed);
+      const o = (y * size + x) * 4;
+      albedoBytes[o] = sample.r;
+      albedoBytes[o + 1] = sample.g;
+      albedoBytes[o + 2] = sample.b;
+      albedoBytes[o + 3] = 255;
+      const rb = clampByte(sample.roughness * 255);
+      roughBytes[o] = rb;
+      roughBytes[o + 1] = rb;
+      roughBytes[o + 2] = rb;
+      roughBytes[o + 3] = 255;
+    }
+  }
+  const map = new THREE.DataTexture(albedoBytes, size, size, THREE.RGBAFormat);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const roughnessMap = new THREE.DataTexture(roughBytes, size, size, THREE.RGBAFormat);
+  for (const tex of [map, roughnessMap]) {
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+  }
+  return { map, roughnessMap };
+}
+
+/**
  * Samples one meter-scale point of the 3-style procedural skyscraper facade (used by unit tests
  * to verify determinism, glass/pier roughness contrast, mechanical bands, and bounded lighting).
  *
@@ -225,6 +435,8 @@ function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint }
         "#include <common>",
         `#include <common>
         varying vec2 vSkylineMeters;
+        varying vec2 vSkylineCapMeters;
+        varying vec2 vSkylineFootprint;
         varying float vSkylineWallMask;
         varying float vSkylineSeed;
         varying float vSkylineRoofDist;`,
@@ -246,8 +458,10 @@ function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint }
         float nsAlong = abs(objectNormal.x) > 0.5 ? position.z * nsScale.z : position.x * nsScale.x;
         float nsUp = (position.y + 0.5) * nsScale.y;
         vSkylineMeters = vec2(nsAlong, nsUp);
+        vSkylineCapMeters = vec2(position.x * nsScale.x, position.z * nsScale.z);
+        vSkylineFootprint = nsScale.xz;
         vSkylineWallMask = 1.0 - smoothstep(0.35, 0.65, abs(objectNormal.y));
-        vSkylineSeed = fract(sin(dot(floor(nsOrigin * 0.5 + 0.25), vec2(127.1, 311.7))) * 43758.5453);
+        vSkylineSeed = fract(sin(dot(floor(nsOrigin * 0.73 + nsScale.xz * 1.31 + 0.25), vec2(127.1, 311.7))) * 43758.5453);
         vSkylineRoofDist = (0.5 - position.y) * nsScale.y;`,
       );
 
@@ -258,6 +472,8 @@ function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint }
         uniform float uSkylineEmissiveGain;
         uniform vec3 uSkylineCoolTint;
         varying vec2 vSkylineMeters;
+        varying vec2 vSkylineCapMeters;
+        varying vec2 vSkylineFootprint;
         varying float vSkylineWallMask;
         varying float vSkylineSeed;
         varying float vSkylineRoofDist;
@@ -303,8 +519,17 @@ function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint }
         vec3 nsMechColor = vec3(0.045, 0.06, 0.09) * nsLouver;
         vec3 nsArchAlbedo = mix(nsWallColor, nsMechColor, nsIsMech * vSkylineWallMask);
         nsArchAlbedo = mix(nsArchAlbedo, nsGlassColor, nsGlassMask);
-        // Dark rooftop tar membrane on horizontal caps.
-        nsArchAlbedo = mix(vec3(0.055, 0.072, 0.105), nsArchAlbedo, vSkylineWallMask);
+        // Authored rooftop cap detail on visible midrise roofs: raised perimeter parapet curb,
+        // recessed dark gravel/tar membrane, and directional rolled roofing seam bays.
+        vec2 nsEdgeClear = vSkylineFootprint * 0.5 - abs(vSkylineCapMeters);
+        float nsMinClear = min(nsEdgeClear.x, nsEdgeClear.y);
+        float nsParapetBand = 1.0 - smoothstep(0.85, 1.15, nsMinClear);
+        float nsCapRoll = 0.88 + 0.12 * step(0.12, fract(vSkylineCapMeters.x / 2.2));
+        float nsCapWell = smoothstep(1.15, 2.2, nsMinClear);
+        vec3 nsCapMembrane = vec3(0.036, 0.048, 0.074) * nsCapRoll * mix(1.0, 0.82, nsCapWell);
+        vec3 nsCapParapet = mix(vec3(0.085, 0.105, 0.145), nsWallColor * 0.82, 0.5);
+        vec3 nsRoofCapColor = mix(nsCapMembrane, nsCapParapet, nsParapetBand);
+        nsArchAlbedo = mix(nsRoofCapColor, nsArchAlbedo, vSkylineWallMask);
         diffuseColor.rgb *= nsArchAlbedo * 2.4;`,
       )
       .replace(
@@ -424,19 +649,21 @@ function buildPuddleTextures(seed) {
  */
 export function createNightShiftMaterialBundle() {
   const roofSource = buildSurfaceTextures("roof", SURFACE_SEED);
+  const roofDeckSource = buildRoofDeckTextures(SURFACE_SEED ^ 0x524f4f46);
   const facadeSource = buildSurfaceTextures("facade", SURFACE_SEED ^ 0x3c6ef372);
   const metalSource = buildSurfaceTextures("metal", SURFACE_SEED ^ 0xbb67ae85);
   const puddleMaps = buildPuddleTextures(SURFACE_SEED ^ 0x9e3779b9);
-  const roofMaps = cloneSurface(roofSource, 7, 7);
-  const highRoofMaps = cloneSurface(roofSource, 1.5, 1.5);
-  const deckMaps = cloneSurface(roofSource, 1, 0.75);
+  const roofMicroMaps = cloneSurface(roofSource, 6, 6);
+  const highRoofMaps = cloneSurface(roofSource, 2.2, 1.4);
+  const deckMaps = cloneSurface(roofSource, 1.4, 0.85);
   const facadeMaps = cloneSurface(facadeSource, 5, 12);
   const mastMaps = cloneSurface(metalSource, 3, 10);
   const antennaMaps = cloneSurface(metalSource, 2, 3);
   const allTextures = [
-    ...Object.values(roofSource), ...Object.values(facadeSource), ...Object.values(metalSource),
+    ...Object.values(roofSource), ...Object.values(roofDeckSource),
+    ...Object.values(facadeSource), ...Object.values(metalSource),
     ...Object.values(puddleMaps),
-    ...Object.values(roofMaps), ...Object.values(highRoofMaps),
+    ...Object.values(roofMicroMaps), ...Object.values(highRoofMaps),
     ...Object.values(deckMaps), ...Object.values(facadeMaps),
     ...Object.values(mastMaps), ...Object.values(antennaMaps),
   ];
@@ -451,7 +678,7 @@ export function createNightShiftMaterialBundle() {
     normalScale: new THREE.Vector2(0.16, 0.16),
   });
   applySkylineFacadeShader(skylineCore, {
-    cacheKey: "night-shift-skyline-arch-core-v2",
+    cacheKey: "night-shift-skyline-arch-core-v3",
     emissiveGain: 0.9,
     coolTint: [1.0, 0.98, 0.95],
   });
@@ -465,8 +692,8 @@ export function createNightShiftMaterialBundle() {
     normalScale: new THREE.Vector2(0.12, 0.12),
   });
   applySkylineFacadeShader(skylineExtended, {
-    cacheKey: "night-shift-skyline-arch-extended-v2",
-    emissiveGain: 0.52,
+    cacheKey: "night-shift-skyline-arch-extended-v3",
+    emissiveGain: 0.56,
     coolTint: [0.82, 0.88, 1.0],
   });
   const skylineTrim = createPhysicalMaterial({
@@ -479,8 +706,16 @@ export function createNightShiftMaterialBundle() {
   });
 
   const materials = {
-    roof: createPhysicalMaterial({ ...roofMaps, color: 0xdbe9ff, metalness: 0.2, roughness: 0.58, normalScale: new THREE.Vector2(0.48, 0.48) }),
-    highRoof: createPhysicalMaterial({ ...highRoofMaps, color: 0xe5edff, metalness: 0.1, roughness: 1, normalScale: new THREE.Vector2(0.32, 0.32) }),
+    roof: createPhysicalMaterial({
+      map: roofDeckSource.map,
+      roughnessMap: roofDeckSource.roughnessMap,
+      normalMap: roofMicroMaps.normalMap,
+      color: 0xd8e6ff,
+      metalness: 0.11,
+      roughness: 0.78,
+      normalScale: new THREE.Vector2(0.46, 0.46),
+    }),
+    highRoof: createPhysicalMaterial({ ...highRoofMaps, color: 0xc2d2ea, metalness: 0.12, roughness: 0.84, normalScale: new THREE.Vector2(0.32, 0.32) }),
     utility: createPhysicalMaterial({
       color: 0x1d293b,
       metalness: 0.34,
@@ -489,7 +724,7 @@ export function createNightShiftMaterialBundle() {
       normalMap: antennaMaps.normalMap,
       normalScale: new THREE.Vector2(0.24, 0.24),
     }),
-    spawnPlatform: createPhysicalMaterial({ ...deckMaps, color: 0xcce9ff, metalness: 0.24, roughness: 0.72, normalScale: new THREE.Vector2(0.3, 0.3) }),
+    spawnPlatform: createPhysicalMaterial({ ...deckMaps, color: 0xb6c8e0, metalness: 0.14, roughness: 0.80, normalScale: new THREE.Vector2(0.3, 0.3) }),
     spawnSupport: createPhysicalMaterial({
       color: 0xffffff,
       vertexColors: true,

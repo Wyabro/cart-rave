@@ -6,6 +6,7 @@ import {
   createNightShiftCityPlan,
   createNightShiftPartyDressing,
   createNightShiftPerimeter,
+  NIGHT_SHIFT_AVENUE_OFFSETS,
   NIGHT_SHIFT_CITY_SEED,
   NIGHT_SHIFT_MAST_BUILDING_ID,
   NIGHT_SHIFT_MOON,
@@ -194,36 +195,71 @@ describe("Night Shift city architecture", () => {
     expect(createNightShiftCityPlan(12)).not.toEqual(createNightShiftCityPlan(13));
   });
 
-  it("allocates all three depth bands and keeps a lean Low silhouette", () => {
+  it("allocates a dense orthogonal city-block grid across all three depth bands and keeps a lean Low silhouette", () => {
     const plan = createNightShiftCityPlan();
-    expect(plan.bandCounts).toEqual({ near: 5, mid: 16, far: 28 });
-    expect(plan.buildings).toHaveLength(49);
-    expect(plan.lowBuildingCount).toBe(15);
-    expect(plan.buildings.filter((building) => building.detail === "extended")).toHaveLength(34);
+    expect(plan.bandCounts.near).toBe(5);
+    expect(plan.bandCounts.mid).toBeGreaterThanOrEqual(55);
+    expect(plan.bandCounts.far).toBeGreaterThanOrEqual(85);
+    expect(plan.buildings.length).toBeGreaterThanOrEqual(150);
+    expect(plan.lowBuildingCount).toBeGreaterThanOrEqual(30);
+    expect(plan.lowBuildingCount).toBeLessThanOrEqual(45);
+    expect(plan.buildings.filter((building) => building.detail === "extended").length)
+      .toBe(plan.buildings.length - plan.lowBuildingCount);
     expect(new Set(plan.buildings.map((building) => building.silhouette)))
       .toEqual(new Set(["slab", "setback", "crown"]));
     const neonBuildings = plan.buildings.filter((building) => building.neonAccent);
-    expect(neonBuildings.length).toBeGreaterThanOrEqual(3);
-    expect(neonBuildings.length).toBeLessThanOrEqual(14);
+    expect(neonBuildings.length).toBeGreaterThanOrEqual(6);
+    expect(neonBuildings.length).toBeLessThanOrEqual(32);
     expect(neonBuildings.every((building) => building.neonAccent in NIGHT_SHIFT_NEON_COLORS))
       .toBe(true);
+
+    // Every building aligns orthogonally (0 / +-90 / 180 deg) to the X/Z street grid and clears all avenues.
+    const halfPi = Math.PI / 2;
+    for (const building of plan.buildings) {
+      const steps = Math.round(building.yaw / halfPi);
+      expect(Math.abs(building.yaw - steps * halfPi)).toBeLessThan(0.002);
+      const rotated90 = Math.abs(Math.sin(building.yaw)) > 0.5;
+      const halfWorldX = (rotated90 ? building.depth : building.width) * 0.5;
+      const halfWorldZ = (rotated90 ? building.width : building.depth) * 0.5;
+
+      for (const avenue of NIGHT_SHIFT_AVENUE_OFFSETS) {
+        if (avenue === 0) {
+          if (Math.abs(building.z) >= 48) {
+            expect(Math.abs(building.x) - halfWorldX).toBeGreaterThanOrEqual(4.8);
+          }
+          if (Math.abs(building.x) >= 48) {
+            expect(Math.abs(building.z) - halfWorldZ).toBeGreaterThanOrEqual(4.8);
+          }
+        } else {
+          expect(Math.abs(building.x - avenue) - halfWorldX).toBeGreaterThanOrEqual(4.8);
+          expect(Math.abs(building.z - avenue) - halfWorldZ).toBeGreaterThanOrEqual(4.8);
+        }
+      }
+    }
   });
 
-  it("authors 4-6 near landmarks and leaves a moon gap in the skyline", () => {
+  it("authors 5 near hero landmarks and keeps a low-rise boulevard moon vista clear in the skyline", () => {
     const plan = createNightShiftCityPlan();
     const near = plan.buildings.filter((building) => building.band === "near");
-    expect(near.length).toBeGreaterThanOrEqual(4);
-    expect(near.length).toBeLessThanOrEqual(6);
+    expect(near).toHaveLength(5);
     expect(near.every((building) => typeof building.landmark === "string")).toBe(true);
     expect(near.some((building) => building.id === NIGHT_SHIFT_MAST_BUILDING_ID)).toBe(true);
     const moonAngle = Math.atan2(NIGHT_SHIFT_MOON.z, NIGHT_SHIFT_MOON.x);
+    let corridorBlocks = 0;
     for (const building of plan.buildings) {
       const angle = Math.atan2(building.z, building.x);
       const delta = Math.abs(
         ((angle - moonAngle + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI,
       );
-      expect(delta).toBeGreaterThan(0.18);
+      if (building.band === "near") {
+        expect(delta).toBeGreaterThan(0.30);
+      } else if (delta < 0.25) {
+        // Moon vista corridor blocks stay strictly below the roof horizon while grounding downward views.
+        corridorBlocks += 1;
+        expect(building.roofY).toBeLessThanOrEqual(-20);
+      }
     }
+    expect(corridorBlocks).toBeGreaterThan(0);
   });
 
   it("runs tiered festoons along all four exterior edges, clear of the playable roof", () => {
@@ -297,31 +333,38 @@ describe("Night Shift city architecture", () => {
     expect(source).not.toMatch(/new RAPIER|RAPIER\./);
   });
 
-  it("keeps every skyline mass outside the playable tower", () => {
+  it("keeps every skyline mass outside the playable tower and clears inner roof sightlines", () => {
     const plan = createNightShiftCityPlan();
-    const risingMidrises = plan.buildings.filter((building) => building.band === "mid" && building.roofY > -10);
-    expect(risingMidrises).toHaveLength(5);
-    expect(risingMidrises.every((building) => building.detail === "core")).toBe(true);
+    const risingMidrises = plan.buildings.filter((building) => building.band === "mid" && building.roofY > -5);
+    expect(risingMidrises.length).toBeGreaterThanOrEqual(18);
     for (const building of plan.buildings) {
-      const radius = Math.hypot(building.x, building.z);
-      expect(radius).toBeGreaterThanOrEqual(93.99);
+      const rotated90 = Math.abs(Math.sin(building.yaw)) > 0.5;
+      const halfWorldX = (rotated90 ? building.depth : building.width) * 0.5;
+      const halfWorldZ = (rotated90 ? building.width : building.depth) * 0.5;
+      const outerBoxClear = Math.max(
+        Math.abs(building.x) - halfWorldX,
+        Math.abs(building.z) - halfWorldZ,
+      );
+      expect(outerBoxClear).toBeGreaterThanOrEqual(55);
       expect(building.bottomY).toBeLessThan(building.roofY);
       if (building.band === "near") {
         expect(building.roofY).toBeLessThan(48);
-      } else if (risingMidrises.includes(building)) {
-        expect(building.roofY).toBeLessThan(15);
+      } else if (Math.max(Math.abs(building.blockX), Math.abs(building.blockZ)) <= 80) {
+        // Immediate inner-canyon blocks across the +-51m street stay below the y=0 deck horizon.
+        expect(building.roofY).toBeLessThanOrEqual(-7);
       } else {
-        expect(building.roofY).toBeLessThanOrEqual(-10);
+        expect(building.roofY).toBeLessThan(34);
       }
     }
   });
 
-  it("keeps the core city on Low and enables extended depth on Medium and High", () => {
+  it("keeps the core city on Low and enables extended depth on Medium and High with reduced draw calls", () => {
     const root = new THREE.Group();
     const material = new THREE.MeshBasicMaterial();
+    const plan = createNightShiftCityPlan();
     const architecture = createNightShiftCityArchitecture(
       root,
-      createNightShiftCityPlan(),
+      plan,
       [
         { x: 30, y: 4, z: 30, height: 0.6 },
         { x: -30, y: 4, z: 30, height: 0.6 },
@@ -333,10 +376,10 @@ describe("Night Shift city architecture", () => {
 
     architecture.applyQualityTier({ skyExtras: false });
     expect(architecture.extendedSkyline.visible).toBe(false);
-    expect(architecture.extendedWindows.visible).toBe(false);
-    expect(architecture.extendedNeon.visible).toBe(false);
-    expect(architecture.diagnostics.lowTowerCount).toBe(15);
-    const tankRoof = createNightShiftCityPlan().buildings.find(b => b.landmark === "wide-midrise");
+    expect(architecture.skylineWindows.count).toBe(architecture.diagnostics.lowWindowCount);
+    expect(architecture.skylineNeon.count).toBe(architecture.diagnostics.lowNeonSignCount);
+    expect(architecture.diagnostics.lowTowerCount).toBe(plan.lowBuildingCount);
+    const tankRoof = plan.buildings.find((b) => b.landmark === "wide-midrise");
     const skylineTrim = root.getObjectByName("night-shift-skyline-trim");
     const matrix = new THREE.Matrix4();
     const legs = [];
@@ -347,7 +390,7 @@ describe("Night Shift city architecture", () => {
     }
     expect(legs).toHaveLength(4);
     for (const leg of legs) expect(Math.max(Math.abs(leg.x), Math.abs(leg.z))).toBeGreaterThan(36);
-    expect(architecture.diagnostics.lowBuildingCount).toBeGreaterThan(15);
+    expect(architecture.diagnostics.lowBuildingCount).toBeGreaterThan(plan.lowBuildingCount);
     expect(architecture.diagnostics.lowWindowCount).toBeGreaterThan(0);
     expect(architecture.diagnostics.lowNeonSignCount).toBeGreaterThan(0);
     expect(architecture.diagnostics.lowDrawCalls).toBe(12);
@@ -375,22 +418,23 @@ describe("Night Shift city architecture", () => {
 
     architecture.applyQualityTier({ skyExtras: true });
     expect(architecture.extendedSkyline.visible).toBe(true);
-    expect(architecture.extendedWindows.visible).toBe(true);
-    expect(architecture.extendedNeon.visible).toBe(true);
-    expect(architecture.diagnostics.fullTowerCount).toBe(49);
-    expect(architecture.diagnostics.fullBuildingCount).toBeGreaterThan(49);
+    expect(architecture.skylineWindows.count).toBe(architecture.diagnostics.fullWindowCount);
+    expect(architecture.skylineNeon.count).toBe(architecture.diagnostics.fullNeonSignCount);
+    expect(architecture.diagnostics.fullTowerCount).toBe(plan.buildings.length);
+    expect(architecture.diagnostics.fullBuildingCount).toBeGreaterThan(plan.buildings.length);
     expect(architecture.diagnostics.fullWindowCount)
       .toBeGreaterThan(architecture.diagnostics.lowWindowCount);
     expect(architecture.diagnostics.fullNeonSignCount)
       .toBeGreaterThan(architecture.diagnostics.lowNeonSignCount);
-    expect(architecture.diagnostics.fullDrawCalls).toBe(17);
+    // Unified .count-tiered window + crown-neon InstancedMeshes cut 2 draw calls (17 -> 15).
+    expect(architecture.diagnostics.fullDrawCalls).toBe(15);
 
     architecture.dispose();
     expect(root.getObjectByName("night-shift-street-grid")).toBeUndefined();
     material.dispose();
   });
 
-  it("binds every skyline window and neon sign to a rotated facade face", () => {
+  it("binds every 4-sided penthouse clerestory window and crown cove neon trim to an orthogonal facade face", () => {
     const root = new THREE.Group();
     const material = new THREE.MeshBasicMaterial();
     const plan = createNightShiftCityPlan();
@@ -406,8 +450,12 @@ describe("Night Shift city architecture", () => {
     const windowMatrix = new THREE.Matrix4();
     const windowRotation = new THREE.Quaternion();
     const windowScale = new THREE.Vector3();
-    for (let index = 0; index < architecture.extendedWindows.count; index += 1) {
-      architecture.extendedWindows.getMatrixAt(index, windowMatrix);
+    for (
+      let index = architecture.diagnostics.lowWindowCount;
+      index < architecture.diagnostics.fullWindowCount;
+      index += 1
+    ) {
+      architecture.skylineWindows.getMatrixAt(index, windowMatrix);
       windowMatrix.decompose(point, windowRotation, windowScale);
       if (!extendedBuildings.some((building) => touchesFacade(point, building))) {
         detachedWindows.push(index);
@@ -418,10 +466,16 @@ describe("Night Shift city architecture", () => {
     const matrix = new THREE.Matrix4();
     const rotation = new THREE.Quaternion();
     const scale = new THREE.Vector3();
-    for (let index = 0; index < architecture.extendedNeon.count; index += 1) {
-      architecture.extendedNeon.getMatrixAt(index, matrix);
+    for (
+      let index = architecture.diagnostics.lowNeonSignCount;
+      index < architecture.diagnostics.fullNeonSignCount;
+      index += 1
+    ) {
+      architecture.skylineNeon.getMatrixAt(index, matrix);
       matrix.decompose(point, rotation, scale);
-      if (!extendedBuildings.some((building) => touchesFacade(point, building))) {
+      // Verify crown cove trim sits cleanly at the upper parapet (never mid-wall random bricks).
+      const matching = extendedBuildings.find((building) => touchesFacade(point, building));
+      if (!matching || point.y < matching.roofY - 0.8) {
         detachedNeon.push(index);
       }
     }
@@ -474,7 +528,7 @@ describe("Night Shift city architecture", () => {
     material.dispose();
   });
 
-  it("keeps solid roof dressing flush in the arena and reserves raised props for an unreachable roof", () => {
+  it("keeps solid roof dressing flush in the arena with zero loose clutter on distant roofs", () => {
     const root = new THREE.Group();
     const material = new THREE.MeshBasicMaterial();
     const architecture = createNightShiftCityArchitecture(
@@ -491,7 +545,7 @@ describe("Night Shift city architecture", () => {
     expect(dressing.diagnostics).toMatchObject({
       fullDrawCalls: 2,
       flushPlayablePartCount: 16,
-      unreachableSolidPropCount: 2,
+      unreachableSolidPropCount: 0,
       hasGameplayCollider: false,
     });
     expect(dressing.diagnostics.fullTriangles).toBeLessThan(1000);
