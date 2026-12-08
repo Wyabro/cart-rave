@@ -13,6 +13,7 @@ const CART_HANDLE = 9_001;
 const RECORD_HANDLE = 100;
 const PIT_HANDLE = 200;
 const BOOTH_HANDLE = 300;
+const BOLLARD_HANDLE = 400;
 
 /**
  * Mutable handle store mirroring levelOrchestration's arena-load state. The phase getters read
@@ -63,21 +64,29 @@ describe("clientSimCallbacks handle getters stay live (SIM-CALLBACK-FREEZE-1)", 
     const cb = buildClientSimCallbacks(buildPhase(getters));
 
     // * The non-host bundle must expose these as getters, not plain copies of spread results.
-    for (const key of ["recordColliderHandles", "pitWallColliderHandle", "boothColliderHandles"]) {
+    for (const key of [
+      "recordColliderHandles",
+      "pitWallColliderHandle",
+      "boothColliderHandles",
+      "bollardColliderHandles",
+    ]) {
       expect(typeof Object.getOwnPropertyDescriptor(cb, key).get).toBe("function");
     }
     expect(cb.recordColliderHandles).toEqual([]);
     expect(cb.pitWallColliderHandle).toBeUndefined();
     expect(cb.boothColliderHandles).toEqual([]);
+    expect(cb.bollardColliderHandles).toEqual([]);
 
     // * Arena load populates the source objects after this bundle was built.
     store.recordHandles = [RECORD_HANDLE];
     store.pitWallHandle = PIT_HANDLE;
     store.boothHandles = [BOOTH_HANDLE];
+    store.bollardHandles = [BOLLARD_HANDLE];
 
     expect(cb.recordColliderHandles).toEqual([RECORD_HANDLE]);
     expect(cb.pitWallColliderHandle).toBe(PIT_HANDLE);
     expect(cb.boothColliderHandles).toEqual([BOOTH_HANDLE]);
+    expect(cb.bollardColliderHandles).toEqual([BOLLARD_HANDLE]);
   });
 
   it("built after arena load: sees populated values and stays live to later changes", () => {

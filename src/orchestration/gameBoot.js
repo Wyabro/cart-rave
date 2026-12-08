@@ -316,6 +316,10 @@ export function bootGameSystems(ctx) {
    * can invalidate the waiter (Cap-59 hold — local phase never left lobby).
    */
   let nonHostCountdownApplyPending = false;
+  /** Target round start timestamp while nonHostCountdownApplyPending is true (for host migration). */
+  let pendingNonHostStartsAtLocalMs = 0;
+  /** Non-null when the solo 2s pre-roll expired while ESC pause overlay was open. */
+  let soloPrerollPausedDeferGen = null;
   /**
    * CAM-PT-MP-1: host-MP fly-over hold is armed (game_start received, pre-roll
    * timeout live, phase still lobby). Mirror of nonHostCountdownApplyPending so a
@@ -549,6 +553,17 @@ export function bootGameSystems(ctx) {
       // * Solo/testdrive: real pause (freeze sim + round clock). Online modes leave
       // * authority running — host can't pause everyone from one client's ESC.
       handleSoloPauseOverlay(open);
+      if (
+        !open
+        && soloPrerollPausedDeferGen != null
+        && soloPrerollPausedDeferGen === soloCountdownDeferGen
+      ) {
+        soloPrerollPausedDeferGen = null;
+        if (!refs.menuVisible && GameState.getRoundState().phase === "lobby") {
+          HUD.clearReadyHold();
+          startCountdown(getRoundClockNowMs() + CONFIG.round.countdownMs);
+        }
+      }
     },
     onQuitToMenu: () => gameSession.returnToMenu({ reason: "esc" }),
     // * CHECKOUT LINE "LEAVE ROOM" rides the same teardown as the pause menu's
@@ -875,6 +890,12 @@ export function bootGameSystems(ctx) {
             if (deferGen !== soloCountdownDeferGen) return;
             if (refs.menuVisible) return;
             if (GameState.getRoundState().phase === "running") return;
+            if (HUD.isEscOverlayVisible()) {
+              // * Player opened ESC during the 2s pre-roll: defer countdown until unpause
+              // * instead of starting the round behind the pause overlay.
+              soloPrerollPausedDeferGen = deferGen;
+              return;
+            }
             // * Drop pulse class before digits; startCountdown path rebuilds the banner.
             HUD.clearReadyHold();
             startCountdown(getRoundClockNowMs() + CONFIG.round.countdownMs);
@@ -958,6 +979,7 @@ export function bootGameSystems(ctx) {
       nonHostCountdownApplyGen += 1;
       const applyGen = nonHostCountdownApplyGen;
       nonHostCountdownApplyPending = true;
+      pendingNonHostStartsAtLocalMs = startsAtLocalMs;
       void (async () => {
         try {
           await whenArenaRotationSettled();
@@ -1061,10 +1083,17 @@ export function bootGameSystems(ctx) {
     palette: PALETTE,
     initialNpcNames,
     detectGameMode: () => Netcode.detectGameMode(),
+    getLevelId: () => getCurrentLevelId(),
     markFirstHelloReceived,
     getOnGameStartHandler: () => onGameStartHandler,
     getOnHostMigratedHandler: () => onHostMigratedHandler,
-    onHostDemoted: () => { clearRoundCountdownTimeout(); },
+    onHostDemoted: () => {
+      clearRoundCountdownTimeout();
+      hostMpCountdownDeferGen += 1;
+      hostMpHoldPending = false;
+      hostHiddenAtMs = null;
+      HUD.clearReadyHold();
+    },
     onCountdownCancelled: () => { onCountdownCancelledRef?.(); },
     endCinematicCountdown: () => { CameraMod.endCinematicCountdown(camera); },
     // * Cap-59: netcode holds host_round countdown phase until carts/shaders ready.
@@ -1212,12 +1241,22 @@ export function bootGameSystems(ctx) {
       // * pending solo defer, which now owns a 2s pre-roll timeout that would otherwise
       // * start a countdown after the player is back on the menu.
       soloCountdownDeferGen += 1;
+      soloPrerollPausedDeferGen = null;
       // * CAM-PT-MP-1: the MP pre-roll holds are pre-phase timeouts too — quit mid-hold
       // * must not start a countdown behind the menu. Cancel alone does not cover quit.
       hostMpCountdownDeferGen += 1;
       hostMpHoldPending = false;
       nonHostCountdownApplyGen += 1;
       nonHostCountdownApplyPending = false;
+      pendingNonHostStartsAtLocalMs = 0;
+      hostHiddenAtMs = null;
+      // * SD-MUSIC-LPF-1: onFrame is skipped while menuVisible is true, so clear SD
+      // * tension/low-pass explicitly on teardown so menu music isn't left muffled.
+      if (sdTensionLatched) {
+        sdTensionLatched = false;
+        ArenaAmbience.setSuddenDeathTension(false);
+        AudioManager.setMusicLowPass(false);
+      }
       // * CAM-READY-1: no stuck GET READY after quit mid-hold.
       HUD.clearReadyHold();
     },
@@ -1332,7 +1371,26 @@ export function bootGameSystems(ctx) {
     }
   };
   onHostMigratedHandler = () => {
-    resumeCountdownAsNewHost();
+    if (nonHostCountdownApplyPending) {
+      const targetStartsAt = pendingNonHostStartsAtLocalMs;
+      nonHostCountdownApplyGen += 1;
+      nonHostCountdownApplyPending = false;
+      pendingNonHostStartsAtLocalMs = 0;
+      HUD.clearReadyHold();
+      const now = getRoundClockNowMs();
+      if (targetStartsAt > 0 && now >= targetStartsAt) {
+        startRunningAt(targetStartsAt);
+        HUD.triggerGoBeat({ resetGate: true });
+      } else {
+        const clampedStarts =
+          targetStartsAt > 0
+            ? Math.min(targetStartsAt, now + CONFIG.round.countdownMs)
+            : now + CONFIG.round.countdownMs;
+        startCountdown(clampedStarts);
+      }
+    } else {
+      resumeCountdownAsNewHost();
+    }
     ensureSuddenDeathStateAsNewHost();
     loop.clearHostAwayTimer();
     loop.refreshHiddenHostLifecycle();
@@ -1349,6 +1407,7 @@ export function bootGameSystems(ctx) {
   });
 
   let hostHiddenAtMs = null;
+  let hostHiddenPhaseAtHide = null;
   let hostPumpTickCountAtHide = 0;
 
   document.addEventListener("visibilitychange", () => {
@@ -1363,6 +1422,7 @@ export function bootGameSystems(ctx) {
         && (st.phase === "running" || st.phase === "countdown")
       ) {
         hostHiddenAtMs = getRoundClockNowMs();
+        hostHiddenPhaseAtHide = st.phase;
       }
       return;
     }
@@ -1376,17 +1436,26 @@ export function bootGameSystems(ctx) {
       Netcode.sendHostPresent();
     }
     if (hostHiddenAtMs == null) return;
-    const delta = getRoundClockNowMs() - hostHiddenAtMs;
+    const now = getRoundClockNowMs();
+    const delta = now - hostHiddenAtMs;
+    const hiddenPhase = hostHiddenPhaseAtHide;
     const pumpRan = (gameLoopDriver?.getPumpTickCount() ?? 0) > hostPumpTickCountAtHide;
     hostHiddenAtMs = null;
+    hostHiddenPhaseAtHide = null;
     if (pumpRan) return;
     if (!(delta > 0) || !Netcode.getIsHost()) return;
     const state = GameState.getRoundState();
     if (state.phase === "running" && state.startedAtMs > 0) {
-      GameState.setRoundStartedAtMs(state.startedAtMs + delta);
-      shiftDirectiveTimersBy(delta);
-      shiftCargoLatchBy(delta);
-      Netcode.sendHostRound();
+      // * If the tab was hidden during countdown and the timeout transitioned to running
+      // * while hidden, only shift by the time spent running (never push startedAtMs > now).
+      const effectiveDelta =
+        hiddenPhase === "countdown" ? Math.max(0, now - state.startedAtMs) : delta;
+      if (effectiveDelta > 0) {
+        GameState.setRoundStartedAtMs(Math.min(now, state.startedAtMs + effectiveDelta));
+        shiftDirectiveTimersBy(effectiveDelta);
+        shiftCargoLatchBy(effectiveDelta);
+        Netcode.sendHostRound();
+      }
     }
     if (state.phase === "countdown" && state.countdownStartedAtMs > 0) {
       GameState.setRoundCountdownStartedAtMs(state.countdownStartedAtMs + delta);

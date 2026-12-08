@@ -205,6 +205,15 @@ export function createRoundLifecycle(deps) {
   let soloPauseCountdownRemainingMs = null;
   /** @type {Set<string>} */
   let challengesCompleteAtRoundStart = new Set();
+  function snapshotChallengesAtRoundStart() {
+    const chState = challengeStore.getState();
+    challengesCompleteAtRoundStart = new Set(
+      [...(chState.dailyChallenges || []), ...(chState.weeklyChallenges || [])]
+        .filter((c) => c?.isComplete)
+        .map((c) => c.id),
+    );
+  }
+  snapshotChallengesAtRoundStart();
   let lastResultsOverlayKey = null;
   let lastPodiumCelebratedRound = null;
   let podiumConfettiFiredKey = null;
@@ -361,6 +370,11 @@ function beginPodiumPresentation() {
       }
     }
   }
+  // * Arm host auto-continue on podium entry (with winner-cam budget) so a hidden
+  // * host tab whose rAF is suspended never deadlocks guests in post-match limbo.
+  if (Netcode.getIsHost()) {
+    maybeScheduleAutoContinuePodium(CameraMod.PODIUM_WINNER_CAM_MS);
+  }
 }
 
 function clearPodiumPresentation() {
@@ -368,9 +382,17 @@ function clearPodiumPresentation() {
   podiumPhaseEnteredAtMs = 0;
   podiumConfettiFiredKey = null;
   podiumWinnerCamSkipped = false;
+  lastPodiumCelebratedRound = null;
   removePodiumSkipListeners();
   if (CameraMod.getCameraMode(camera) === CameraMod.CameraMode.CINEMATIC_PODIUM) {
     CameraMod.endCinematicCountdown(camera);
+  }
+  // * When leaving podium for a new round / lobby (not a mid-round podium rejection),
+  // * reset per-round latches so non-host guests don't carry stale PB / SD / challenge state.
+  if (GameState.getRoundState().phase !== "running") {
+    setIsNewPersonalBest(false);
+    lastRoundEndedInSuddenDeath = false;
+    snapshotChallengesAtRoundStart();
   }
 }
 
@@ -822,14 +844,7 @@ function startCountdown(startsAtLocalMs = getRoundClockNowMs() + CONFIG.round.co
   clearRoundCountdownTimeout();
   // * Fresh match-stat spine for the receipt this round.
   resetMatchStats();
-  {
-    const chState = challengeStore.getState();
-    challengesCompleteAtRoundStart = new Set(
-      [...(chState.dailyChallenges || []), ...(chState.weeklyChallenges || [])]
-        .filter((c) => c?.isComplete)
-        .map((c) => c.id)
-    );
-  }
+  snapshotChallengesAtRoundStart();
   setMatchStatsLocalSlot(Netcode.strictSlotIndexForConn(Netcode.getYouConnId()));
   syncRoundPhase("countdown");
   refreshHiddenHostLifecycle();
@@ -864,11 +879,20 @@ function resumeCountdownAsNewHost() {
   if (roundState.phase !== "countdown") return;
 
   clearRoundCountdownTimeout();
-  const startsAtLocalMs = (roundState.countdownStartedAtMs || getRoundClockNowMs()) + CONFIG.round.countdownMs;
-  const delayMs = Math.max(0, startsAtLocalMs - getRoundClockNowMs());
+  const now = getRoundClockNowMs();
+  const hasAnchor = Number(roundState.countdownStartedAtMs) > 0;
+  const rawStartsAtMs = hasAnchor
+    ? roundState.countdownStartedAtMs + CONFIG.round.countdownMs
+    : now + CONFIG.round.countdownMs;
+  // * Clamp against prior-host clock skew (new host cannot stall longer than one full countdown).
+  const delayMs = Math.min(CONFIG.round.countdownMs, Math.max(0, rawStartsAtMs - now));
+  const startsAtLocalMs = now + delayMs;
+  if (!hasAnchor || rawStartsAtMs - now > CONFIG.round.countdownMs) {
+    GameState.setRoundCountdownStartedAtMs(startsAtLocalMs - CONFIG.round.countdownMs);
+  }
 
   if (delayMs === 0) {
-    if (GameState.getRoundState().phase === "countdown") startRunningAt(getRoundClockNowMs());
+    if (GameState.getRoundState().phase === "countdown") startRunningAt(now);
     return;
   }
 
@@ -986,13 +1010,13 @@ function currentPodiumAutoContinueKey() {
   return `${GameState.getRoundState().startedAtMs}:${GameState.getRoundState().winnerSlotIndex}:${getMatchHistory().length}`;
 }
 
-function maybeScheduleAutoContinuePodium() {
+function maybeScheduleAutoContinuePodium(extraDelayMs = 0) {
   if (!Netcode.getIsHost() || GameState.getRoundState().phase !== "podium") return;
   const mode = detectGameMode();
   // * Friends parties get the auto-advance too (longer window — the host can still
   // * bail to the menu or change arenas before it fires). Kills post-match limbo.
   if (mode !== "quickplay" && mode !== "friends") return;
-  const delayMs = mode === "friends" ? 10000 : 5000;
+  const delayMs = (mode === "friends" ? 10000 : 5000) + Math.max(0, extraDelayMs);
 
   const key = currentPodiumAutoContinueKey();
   if (autoContinuePodiumTimeoutId != null || autoContinuePodiumKey === key) return;
@@ -1033,7 +1057,15 @@ function updatePlayAgainCountdownLabel(playAgain) {
  */
 function handleSoloPauseOverlay(open) {
   const mode = detectGameMode();
-  if (mode !== "solo" && mode !== "testdrive") return;
+  if (mode !== "solo" && mode !== "testdrive") {
+    // * Teardown disconnects netcode (mode falls back to "quickplay") before hiding the
+    // * ESC overlay — clear any latched solo pause state so it never leaks across sessions.
+    if (!open) {
+      soloPauseStartedAtMs = null;
+      soloPauseCountdownRemainingMs = null;
+    }
+    return;
+  }
   if (open) {
     if (soloPauseStartedAtMs != null) return;
     soloPauseStartedAtMs = getRoundClockNowMs();
@@ -1107,6 +1139,8 @@ function onHostRestartRoundClick() {
 
 function onHostPlayAgainClick() {
   if (!Netcode.getIsHost()) return;
+  // * Guard against double-click or Enter/Space during the 120ms results dismiss fade.
+  if (GameState.getRoundState().phase !== "podium") return;
   const mode = detectGameMode();
   // * Re-entrancy guard (quickplay + friends): both modes auto-continue
   // * (maybeScheduleAutoContinuePodium) and can double-fire click + auto-continue.
@@ -1196,6 +1230,10 @@ function onHostPlayAgainClick() {
     autoContinuePodiumKey = null;
     clientPodiumAutoContinueDeadlineMs = 0;
     lastResultsOverlayKey = null;
+    soloPauseStartedAtMs = null;
+    soloPauseCountdownRemainingMs = null;
+    lastRoundEndedInSuddenDeath = false;
+    setIsNewPersonalBest(false);
     clearPodiumPresentation();
   }
 

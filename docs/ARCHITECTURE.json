@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-08T21:35:02.816Z",
-    "commit": "8a650e6c"
+    "at": "2026-12-08T22:15:46.025Z",
+    "commit": "075170af"
   },
-  "source_digest": "0f6baf66",
+  "source_digest": "4957e499",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -960,6 +960,12 @@
         "state": "done"
       },
       {
+        "id": "STORE-GFX-FOG-1",
+        "what": "Storerooms dark fog middle ground (`0x28231b` @ `0.021`, exp `0.47`)",
+        "status": "✅ local; STORE-GFX-FOG-1-PT-1 owed",
+        "state": "done"
+      },
+      {
         "id": "RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1",
         "what": "Cart Rave 4-card pass (atmo, booths/pit, center, bowl/crowd)",
         "status": "✅ CLOSED 12-08 — shipped `f007ed4b`; Wyatt PASS via visual-review",
@@ -1077,11 +1083,29 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 2,
+          "Medium": 5,
           "High": 1,
           "Low": 2
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "ORCH-QA-1-PT-1 — orchestration QA fixes (Rooftop upper-deck hop, Solo ESC→Menu clock, SD menu music LPF)",
+            "notes": "**Owed: Wyatt playtest — ORCH-QA-1-PT-1 — Rooftop upper deck allows hopping, Solo ESC→Main Menu leaves next round clock accurate, and quitting during Sudden Death restores clear menu music.** Local build (not yet deployed).<br>1. Start locally (`npm run dev:local`) and load Solo → Night Shift (Rooftop): drive onto the upper roof deck and press Hop — verify hopping, hop buffering, and Coyote Time work normally (while spawn booths still block hopping).<br>2. In Solo, press ESC mid-round and click MAIN MENU, then start another Solo round, press ESC for ~2s, and resume: verify the round clock only pauses for the new ~2s pause (no multi-minute jump).<br>3. Quit to Main Menu during Sudden Death (or verify after SD): verify menu music is crisp and not stuck behind the Sudden Death low-pass filter.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "STORE-GFX-FOG-1-PT-1 — Storerooms dark fog middle ground (`0x28231b` @ `0.021`, exposure `0.47`)",
+            "notes": "**Owed: Wyatt playtest — STORE-GFX-FOG-1-PT-1 — The Storerooms restores creepy dark fog that heavily obscures the far perimeter walls while keeping the play floor, carts, and center furniture pile readable.** Local build (pushed, not yet deployed).<br>1. Start locally (`npm run dev:local`) and load into Solo → The Storerooms (High, POST-FX ON): verify the perimeter walls at 56 m recede heavily into dark musty fog rather than standing out in bright khaki haze.<br>2. Drive around the ring and past the center furniture pile: verify carts, void holes (genuine black), and the center pile stay clearly readable under the overhead fluorescents.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "LOAD-COHESION-PT-1 — unified editorial-poster level loading screens across all 4 arenas",
+            "notes": "**Owed: Wyatt playtest — LOAD-COHESION-PT-1 — Cart Rave, The Storerooms, Sundial Station, and Night Shift loading screens share one cohesive minimal layout (dark mood wash, quiet geometric motif, crisp white stacked title, header bar, and bottom STOCKING meter + tip strip) with zero clutter or contrast clashes.** Local build (not yet deployed).<br>1. Start locally (`npm run dev:local`) and load into each of the 4 arenas (Cart Rave, The Storerooms, Sundial Station, Night Shift) from Solo.<br>2. Confirm all 4 feel cohesive, legible, and clean on desktop and narrow/mobile viewport (no flicker on Storerooms, no dark-on-orange contrast clash on Sundial, clean Night Shift motif, smooth progress bar and exit fade).",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "GROCERY-SPILL-GFX-1-PT-1 — upgraded in-cart grocery pile & hit spill eruption",

@@ -40,9 +40,10 @@ export function createLoopDeps(deps) {
 
   function shouldPumpHiddenHost() {
     const phase = GameState.getRoundState().phase;
+    const mode = detectGameMode();
     return (
       Netcode.getIsHost()
-      && detectGameMode() !== "testdrive"
+      && (mode === "quickplay" || mode === "friends")
       && (phase === "countdown" || phase === "running")
     );
   }
@@ -300,7 +301,7 @@ export function createLoopDeps(deps) {
       },
       resolveCartForConn: (connId) => {
         const idx = Netcode.strictSlotIndexForConn(connId);
-        return idx >= 0 ? getAllCartsRef()[idx] : null;
+        return idx >= 0 ? (getAllCartsRef()?.[idx] ?? null) : null;
       },
     };
 

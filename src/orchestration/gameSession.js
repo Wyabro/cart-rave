@@ -46,11 +46,15 @@ export function createHelloGate() {
   function reset() {
     generation += 1;
     received = false;
+    // * Wake any orphaned waiter from the previous generation so its post-await
+    // * generation check can abort cleanly instead of leaking promises/locks forever.
+    const prevResolve = resolveFirst;
     resolveFirst = null;
     firstPromise = new Promise((resolve) => {
       resolveFirst = resolve;
     });
     pendingBootstrap = false;
+    prevResolve?.(null);
   }
 
   /**
@@ -90,12 +94,17 @@ export function createHelloBootstrapFlush(helloGate, getBridge) {
     if (!helloGate.isReceived()) return;
     const ensureReady = getBridge()?.ensureSessionReady;
     if (!ensureReady) return;
+    const flushGen = helloGate.getGeneration();
     try {
       await ensureReady();
     } catch (err) {
       console.warn("[session] cart bootstrap flush failed", err);
     } finally {
-      helloGate.clearPendingBootstrap();
+      // * Only clear pendingBootstrap if we are still in the same hello generation;
+      // * a teardown + new hello during await must not have its flag wiped by a stale flush.
+      if (helloGate.getGeneration() === flushGen) {
+        helloGate.clearPendingBootstrap();
+      }
     }
   }
 
@@ -359,6 +368,7 @@ export function buildNetcodeGameBridge(getContext, session, onFirstHello = null)
  */
 export function createGameSessionController(getContext) {
   let tearingDown = false;
+  let returningToMenu = false;
 
   /**
    * Tears down an active multiplayer/solo session while keeping the Three.js world alive.
@@ -415,39 +425,45 @@ export function createGameSessionController(getContext) {
    * @param {{ reason?: string }} [opts]
    */
   function returnToMenu(opts = {}) {
-    // * Quit-location analytics: stamp the phase BEFORE teardown resets it to lobby.
-    // * "esc"/"results" are chosen exits; "simError"/"joinRejected" are forced ones.
-    const quitReason = opts.reason ?? "menu";
-    const quitPhase = GameState.getRoundState()?.phase ?? null;
-    const preCtx = getContext();
-    const quitMode = getNetcode()?.detectGameMode?.() ?? preCtx?.detectGameMode?.() ?? null;
-    const quitArena = preCtx?.getLevelId?.() ?? preCtx?.getCurrentLevelId?.() ?? null;
-    trackEvent("player_quit", {
-      reason: quitReason,
-      phase: quitPhase,
-      arena: quitArena,
-      mode: quitMode,
-    });
-    trackGlitchEvent("engagement", "player_quit", {
-      reason: quitReason,
-      phase: quitPhase,
-      mode: quitMode,
-    });
-    teardownGameSession();
-    stripRoomFromUrl();
-
-    const ctx = getContext();
+    if (returningToMenu) return;
+    returningToMenu = true;
     try {
-      ctx?.initMenu?.();
-      const notice = MENU_RETURN_NOTICES[opts.reason ?? ""];
-      if (notice) window.CartRave?.showToast?.(notice, 6000);
-    } catch (err) {
-      // ! Last-resort fallback if in-tab return fails — same behavior as legacy quit paths.
-      console.warn("[gameSession] returnToMenu initMenu failed, reloading", opts.reason, err);
-      if (typeof window !== "undefined") {
-        // * Carry ?diag (never `room`) so F8 stays armed after a fallback reload.
-        window.location.href = menuReturnHref(window.location.href);
+      // * Quit-location analytics: stamp the phase BEFORE teardown resets it to lobby.
+      // * "esc"/"results" are chosen exits; "simError"/"joinRejected" are forced ones.
+      const quitReason = opts.reason ?? "menu";
+      const quitPhase = GameState.getRoundState()?.phase ?? null;
+      const preCtx = getContext();
+      const quitMode = getNetcode()?.detectGameMode?.() ?? preCtx?.detectGameMode?.() ?? null;
+      const quitArena = preCtx?.getLevelId?.() ?? preCtx?.getCurrentLevelId?.() ?? null;
+      trackEvent("player_quit", {
+        reason: quitReason,
+        phase: quitPhase,
+        arena: quitArena,
+        mode: quitMode,
+      });
+      trackGlitchEvent("engagement", "player_quit", {
+        reason: quitReason,
+        phase: quitPhase,
+        mode: quitMode,
+      });
+      teardownGameSession();
+      stripRoomFromUrl();
+
+      const ctx = getContext();
+      try {
+        ctx?.initMenu?.();
+        const notice = MENU_RETURN_NOTICES[opts.reason ?? ""];
+        if (notice) window.CartRave?.showToast?.(notice, 6000);
+      } catch (err) {
+        // ! Last-resort fallback if in-tab return fails — same behavior as legacy quit paths.
+        console.warn("[gameSession] returnToMenu initMenu failed, reloading", opts.reason, err);
+        if (typeof window !== "undefined") {
+          // * Carry ?diag (never `room`) so F8 stays armed after a fallback reload.
+          window.location.href = menuReturnHref(window.location.href);
+        }
       }
+    } finally {
+      returningToMenu = false;
     }
   }
 

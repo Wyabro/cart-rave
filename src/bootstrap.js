@@ -334,7 +334,6 @@ export async function ensureSessionCartsReady() {
   if (existing?.length) return existing;
 
   if (!sessionCartBootstrapPromise) {
-    beginRapierExclusive();
     sessionCartBootstrapPromise = (async () => {
       if (import.meta.env.DEV) {
         // eslint-disable-next-line no-console
@@ -351,68 +350,75 @@ export async function ensureSessionCartsReady() {
         return null;
       }
       if (d.getAllCartsRef()?.length) return d.getAllCartsRef();
-      await ensureWorldBootstrapped();
-      // * WARM-QP-ROTATE-1: hello already latched the room arena, but play-entry warmed
-      // * the local menu pick. Swap under the still-up overlay BEFORE carts/shader warm.
-      // * WARM-CLASSIC-JUICE-1: warm the adopted arena (no flyover) so juice/arena
-      // * programs link before carts spawn. Consume juiceFresh here — the post-cart
-      // * warm then uses the short budget + flyover instead of a second full 451 compile.
-      const roomLevel = d.getRoomLevelId?.() ?? getNetcode()?.getAuthoritativeRoomLevelId?.() ?? null;
-      const adoptId = resolvePlayEntryLevelId(d.getLoadedLevelId?.(), roomLevel);
-      if (adoptId) {
-        lastPlayEntryWarm = false;
-        markBootPhase("play-arena-adopt", {
-          from: d.getLoadedLevelId?.() ?? null,
-          to: adoptId,
-        });
-        await d.rebuildLevelIfNeeded(adoptId, undefined, { skipFlyover: true });
-        if (d.getLoadedLevelId?.() === adoptId) {
-          if (typeof d.consumeRaveJuiceJustBuilt === "function") d.consumeRaveJuiceJustBuilt();
-          lastPlayEntryWarm = true;
+      // * Acquire Rapier exclusive lock only after hello arrives and generation matches —
+      // * waiting on the network hello does not touch Rapier, and holding the lock across
+      // * idle menu / aborted joins risks leaking _exclusiveDepth.
+      beginRapierExclusive();
+      try {
+        await ensureWorldBootstrapped();
+        // * WARM-QP-ROTATE-1: hello already latched the room arena, but play-entry warmed
+        // * the local menu pick. Swap under the still-up overlay BEFORE carts/shader warm.
+        // * WARM-CLASSIC-JUICE-1: warm the adopted arena (no flyover) so juice/arena
+        // * programs link before carts spawn. Consume juiceFresh here — the post-cart
+        // * warm then uses the short budget + flyover instead of a second full 451 compile.
+        const roomLevel = d.getRoomLevelId?.() ?? getNetcode()?.getAuthoritativeRoomLevelId?.() ?? null;
+        const adoptId = resolvePlayEntryLevelId(d.getLoadedLevelId?.(), roomLevel);
+        if (adoptId) {
+          lastPlayEntryWarm = false;
+          markBootPhase("play-arena-adopt", {
+            from: d.getLoadedLevelId?.() ?? null,
+            to: adoptId,
+          });
+          await d.rebuildLevelIfNeeded(adoptId, undefined, { skipFlyover: true });
+          if (d.getLoadedLevelId?.() === adoptId) {
+            if (typeof d.consumeRaveJuiceJustBuilt === "function") d.consumeRaveJuiceJustBuilt();
+            lastPlayEntryWarm = true;
+          }
         }
-      }
-      await prefetchRaveGltf().catch((err) => {
-        console.warn(
-          "[bootstrap] Rave GLTF prefetch failed — rave carts will use procedural fallback.",
-          err,
-        );
-      });
-      if (typeof d.waitForGroceryPool === "function") {
-        await d.waitForGroceryPool().catch((err) => {
-          console.warn("[bootstrap] grocery pool init failed before carts — continuing.", err);
+        await prefetchRaveGltf().catch((err) => {
+          console.warn(
+            "[bootstrap] Rave GLTF prefetch failed — rave carts will use procedural fallback.",
+            err,
+          );
         });
+        if (typeof d.waitForGroceryPool === "function") {
+          await d.waitForGroceryPool().catch((err) => {
+            console.warn("[bootstrap] grocery pool init failed before carts — continuing.", err);
+          });
+        }
+        if (import.meta.env.DEV) {
+          // eslint-disable-next-line no-console
+          console.log("[bootstrap] Hello received, creating carts from slots", {
+            slotCount: getNetcode()?.getNetSlots()?.length,
+          });
+        }
+        const created = d.bootstrapSessionCarts(bootstrapGen);
+        if (bootstrapGen === helloGate.getGeneration()) {
+          lastSuccessfulHelloGen = bootstrapGen;
+        }
+        if (created) markBootPhase("play-carts-spawned");
+        // * Warm-compile everything now in scene (carts, arena, VFX anchors) BEFORE this
+        // * promise resolves — netcode's solo path fires game start off this resolution,
+        // * so the countdown must not begin while shader compiles would freeze the frame.
+        // * Warm play-entry passes warm:true → short compileAsync budget (see scene.js)
+        // * UNLESS juice first-built this entry (FV-LOAD-1b) — full budget then.
+        if (created && typeof d.warmupBeforeRoundStart === "function") {
+          const juiceFresh =
+            typeof d.consumeRaveJuiceJustBuilt === "function"
+              ? d.consumeRaveJuiceJustBuilt()
+              : false;
+          const warm = lastPlayEntryWarm && !juiceFresh;
+          markBootPhase("play-shader-start", { warm, juiceFresh });
+          await d.warmupBeforeRoundStart({ warm: lastPlayEntryWarm, juiceFresh });
+          markBootPhase("play-shader-end", { warm, juiceFresh });
+        }
+        // * Boot timeline: carts seated + shaders warmed — the round can truly start.
+        if (created) markBootPhase("carts-ready");
+        return created;
+      } finally {
+        endRapierExclusive();
       }
-      if (import.meta.env.DEV) {
-        // eslint-disable-next-line no-console
-        console.log("[bootstrap] Hello received, creating carts from slots", {
-          slotCount: getNetcode()?.getNetSlots()?.length,
-        });
-      }
-      const created = d.bootstrapSessionCarts(bootstrapGen);
-      if (bootstrapGen === helloGate.getGeneration()) {
-        lastSuccessfulHelloGen = bootstrapGen;
-      }
-      if (created) markBootPhase("play-carts-spawned");
-      // * Warm-compile everything now in scene (carts, arena, VFX anchors) BEFORE this
-      // * promise resolves — netcode's solo path fires game start off this resolution,
-      // * so the countdown must not begin while shader compiles would freeze the frame.
-      // * Warm play-entry passes warm:true → short compileAsync budget (see scene.js)
-      // * UNLESS juice first-built this entry (FV-LOAD-1b) — full budget then.
-      if (created && typeof d.warmupBeforeRoundStart === "function") {
-        const juiceFresh =
-          typeof d.consumeRaveJuiceJustBuilt === "function"
-            ? d.consumeRaveJuiceJustBuilt()
-            : false;
-        const warm = lastPlayEntryWarm && !juiceFresh;
-        markBootPhase("play-shader-start", { warm, juiceFresh });
-        await d.warmupBeforeRoundStart({ warm: lastPlayEntryWarm, juiceFresh });
-        markBootPhase("play-shader-end", { warm, juiceFresh });
-      }
-      // * Boot timeline: carts seated + shaders warmed — the round can truly start.
-      if (created) markBootPhase("carts-ready");
-      return created;
     })().finally(() => {
-      endRapierExclusive();
       if (bootstrapGen === helloGate.getGeneration()) {
         sessionCartBootstrapPromise = null;
       }

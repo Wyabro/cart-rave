@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { CSS2DObject } from "three/examples/jsm/renderers/CSS2DRenderer.js";
-import { RAPIER } from "../physics/rapierInstance.js";
+import { RAPIER, isRapierExclusive } from "../physics/rapierInstance.js";
 import * as Simulation from "../simulation.js";
 import * as Entities from "../entities.js";
 import * as Netcode from "../netcode.js";
@@ -847,7 +847,7 @@ function stopAllChargeSfx() {
 }
 
 function scheduleRespawn(cart, now) {
-  if (cart.respawnAtMs !== null) return;
+  if (!cart || cart.respawnAtMs !== null) return;
   cart.respawnAtMs = now + (CONFIG.fall?.respawnDelayMs ?? 1000); // * respawn after shatter VFX plays out
   // * Charge SFX already stopped via gameFlow onCartOutOfPlay at fall start.
   if (cart === localCartForConnId()) {
@@ -884,6 +884,14 @@ function updateNameLabels() {
     const slot = Netcode.getNetSlots()[i];
     const cart = allCarts[i];
     if (!slot || !cart || !cart.mesh) continue;
+    const isHiddenCart =
+      slot.kind === "empty" ||
+      cart.mesh.visible === false ||
+      cart.isSuddenDeathSpectator === true;
+    if (isHiddenCart) {
+      if (nameLabels[i]) nameLabels[i].visible = false;
+      continue;
+    }
 
     const name = slot.name || `P${i + 1}`;
     const colorCSS = displayCssColorForSlot(slot);
@@ -904,6 +912,7 @@ function updateNameLabels() {
     const contentHtml = nametagHtml(name, meta, introMode, isHostSlot, i === leaderSlot, cargo);
 
     if (nameLabels[i]) {
+      nameLabels[i].visible = true;
       if (
         nameLabels[i]._labelHtml !== contentHtml ||
         nameLabels[i]._labelColor !== colorCSS
@@ -940,7 +949,7 @@ function positionNameLabels() {
   for (let i = 0; i < nameLabels.length; i++) {
     const label = nameLabels[i];
     const cart = allCarts[i];
-    if (!label || !cart || !cart.body) continue;
+    if (!label || !label.visible || !cart || !cart.body || !cart.mesh) continue;
     const pos = cart.mesh.position;
     label.position.set(pos.x, pos.y + 3.0, pos.z);
     const distance = Math.max(0.001, camera.position.distanceTo(label.position));
@@ -961,6 +970,7 @@ function bootstrapSessionCarts(expectedGen) {
   // * nulls the in-flight ensureSessionCartsReady promise mid-warm so isSessionCartsReady
   // * flipped true as soon as carts existed (before play-shader / carts-ready). Tear down
   // * cart bodies only; leave the bootstrap promise latch intact.
+  stopAllChargeSfx();
   Entities.destroyCarts({ scene, nameLabels });
   clearNpcCartCache();
   allCarts = [];
@@ -985,7 +995,8 @@ function bootstrapSessionCarts(expectedGen) {
       : {}),
   });
   if (expectedGen != null && expectedGen !== helloGate.getGeneration()) {
-    Entities.destroyCarts({ scene, nameLabels });
+    stopAllChargeSfx();
+  Entities.destroyCarts({ scene, nameLabels });
     return null;
   }
   setPendingMidRoundJoinRespawnConnId(nextPendingMidRoundJoinRespawnConnId);
@@ -1019,6 +1030,7 @@ function bootstrapSessionCarts(expectedGen) {
 }
 
 function destroySessionCarts() {
+  stopAllChargeSfx();
   Entities.destroyCarts({ scene, nameLabels });
   clearNpcCartCache();
   allCarts = [];
@@ -1133,6 +1145,7 @@ function triggerRamBoost(cart, nowMs, opts = {}) {
  * @param {ReturnType<typeof createCart>} cart
  */
 function onBoostRelease(cart) {
+  if (!cart) return;
   cart.npcBoostChargeTargetSlotIndex = null;
   const isLocal = cart === localCartForConnId();
   if (cart.chargeUpSfxId != null) {
@@ -1159,6 +1172,7 @@ function onBoostRelease(cart) {
  * @param {ReturnType<typeof createCart>} cart
  */
 function onBoostCancel(cart) {
+  if (!cart) return;
   cart.npcBoostChargeTargetSlotIndex = null;
   // * Always stop by id when present — only the local cart ever sets chargeUpSfxId.
   // * Gating on localCartForConnId() first left orphan loops when identity briefly
@@ -1180,6 +1194,7 @@ function onBoostCancel(cart) {
 // * post-landing rebound. Do NOT exclude kinematic bodies: the Classic Record floor is
 // * kinematicVelocityBased.
 function isCartGrounded(cart) {
+  if (isRapierExclusive()) return false;
   if (!getWorld() || !RAPIER || !cart?.body) return true; // no physics yet — don't eat input
   const p = cart.body.translation();
   if (!_hopGroundRay) _hopGroundRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
@@ -1207,7 +1222,7 @@ function isCartGrounded(cart) {
 function tryExecuteLocalHop(cart, nowMs) {
   if (!cart?.body || cart._shatterState || cart.respawnAtMs != null) return false;
   const p = cart.body.translation();
-  if (p.y > (CONFIG.booth?.platformY ?? 6) - 0.5) return false; // still on the spawn booth
+  if (Simulation.isOnSpawnBooth(p)) return false; // still on the spawn booth
   if (nowMs - cart.lastHopAtMs < CONFIG.cart.hop.cooldownMs) return false;
   const grounded = isCartGrounded(cart);
   const vy = cart.body.linvel?.()?.y ?? 0;
@@ -1235,7 +1250,7 @@ function attemptLocalHop(nowMs = performance.now()) {
   const cart = localCartForConnId();
   if (!cart?.body || cart._shatterState || cart.respawnAtMs != null) return false;
   const p = cart.body.translation();
-  if (p.y > (CONFIG.booth?.platformY ?? 6) - 0.5) return false; // still on the spawn booth
+  if (Simulation.isOnSpawnBooth(p)) return false; // still on the spawn booth
   if (tryExecuteLocalHop(cart, nowMs)) return true;
   const bufferMs = CONFIG.cart.hop.bufferMs ?? 110;
   if (bufferMs > 0) {
@@ -1256,7 +1271,7 @@ function drainBufferedLocalHop(nowMs = performance.now()) {
   }
   // * INPUT-COYOTE-1: track last grounded tick while on the play surface (below spawn booth).
   const p = cart.body.translation();
-  if (p.y <= (CONFIG.booth?.platformY ?? 6) - 0.5) {
+  if (!Simulation.isOnSpawnBooth(p)) {
     const grounded = isCartGrounded(cart);
     const vy = cart.body.linvel?.()?.y ?? 0;
     if (grounded && vy <= 0.5) {

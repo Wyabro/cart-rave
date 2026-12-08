@@ -144,6 +144,7 @@ export function createLevelOrchestration(deps) {
 
     // * Physics substep cap + streak budget for the new tier (mirrors config.js boot logic).
     CONFIG.physics.maxSubsteps = knobs.maxSubsteps;
+    CONFIG.maxSubsteps = knobs.maxSubsteps;
     CONFIG.physics.cart.ramBoost.streakMaxActive = knobs.streakCap;
 
     // * Post-processing: apply tier passes + renderer pixel ratio + FBO size
@@ -658,6 +659,24 @@ export function createLevelOrchestration(deps) {
     const lap = (name) => { if (perfOn) { const t = pnow(); perfPhase[name] = +(t - pMark).toFixed(1); pMark = t; } };
 
     if (typeof disposeLevel === "function") disposeLevel();
+    // * Clear disposed level references immediately before async yields / loadLevel so
+    // * attract loops cannot call a disposed levelUpdate and a failed loadLevel cannot
+    // * double-dispose or leave stale Three.js / Rapier handles alive.
+    disposeLevel = null;
+    levelUpdate = null;
+    recordMesh = null;
+    recordCollider = null;
+    recordColliderHandles = [];
+    pitWallColliderHandle = null;
+    boothColliderHandles = [];
+    bollardColliderHandles = [];
+    boothNeonMeshes = [];
+    spindleLight = null;
+    recordLabelMat = null;
+    levelHazards = null;
+    upgradeRecordReflector = null;
+    setReflectorVisible = null;
+    levelApplyQualityTier = null;
     releaseArenaEnvironment(scene);
     lap("dispose");
     // * Let the menu UI / attract hold paint once after dispose so the main thread
@@ -694,13 +713,16 @@ export function createLevelOrchestration(deps) {
       recordColliderHandles = ringHandles;
     } else if (recordCollider) {
       recordColliderHandles = [recordCollider.handle];
+    } else {
+      recordColliderHandles = [];
     }
     // * Groceries are cosmetic and unneeded until the first hit — don't block the level
     // * swap on their ~3 MB of GLBs. Fetch stays parallel; cart bootstrap awaits
     // * waitForGroceryPool so Rapier body creates cannot overlap initCarts (joiner
     // * wasm-bindgen aliasing panic after a warm Vite cache).
-    groceryInitPromise = GroceryPool.init(scene, world);
-    if (import.meta.env.DEV) groceryInitPromise.catch((err) => console.warn("[GroceryPool] init failed:", err));
+    groceryInitPromise = GroceryPool.init(scene, world).catch((err) => {
+      console.warn("[GroceryPool] init failed:", err);
+    });
     applyLoadedLevelSideEffects(selected);
     lap("sideEffects");
     // * Levels build for the legacy low/high split internally; re-apply the active
@@ -809,9 +831,17 @@ export function createLevelOrchestration(deps) {
       // * Slower than the play-entry crossfade on purpose — the reveal is the transition.
       await crossfadeElement(canvas, runSwap, { fadeOutMs: 380, fadeInMs: 520 });
       await swapPromise;
+      // * Player may have disconnected or returned to menu mid-swap — abort post-swap
+      // * gameplay warmup/reset so we don't mutate the menu camera or an empty session.
+      if (deps.getMenuVisible() || !Array.isArray(deps.getAllCartsRef()) || deps.getAllCartsRef().length === 0) {
+        return;
+      }
       // * Compile the rotated arena's programs before the host re-seats carts —
       // * otherwise the first post-rotation frame stalls on shader compiles mid-MP.
       await warmupActiveSceneShaders({ forPlay: true });
+      if (deps.getMenuVisible() || !Array.isArray(deps.getAllCartsRef()) || deps.getAllCartsRef().length === 0) {
+        return;
+      }
       Entities.refreshCartSpawnPositions();
       // * Stop charge loops BEFORE rematchResetWorld nulls chargeUpSfxId (orphans Howler).
       deps.stopAllChargeSfx();
@@ -834,19 +864,23 @@ export function createLevelOrchestration(deps) {
     } finally {
       setLevelSwapping(false);
       arenaRotationInFlight = false;
-      // * WARM-IGPU-1 Lever A: the rotation warm above held clientPlayReady (see
-      // * isSessionPlayReady). Re-signal now that the compile is done so the server arms
-      // * game_start immediately — otherwise a quiet lobby waits out the 12s ceiling.
-      Netcode.signalPlayReadyNow();
       // * menuVisible guard: a disconnect mid-swap returns to the menu (which stops
-      // * ambience + music) — don't restart a bed/track under the menu music.
+      // * ambience + music) — don't signal play-ready or restart a bed/track under menu music.
       if (!deps.getMenuVisible()) {
+        // * WARM-IGPU-1 Lever A: the rotation warm above held clientPlayReady (see
+        // * isSessionPlayReady). Re-signal now that the compile is done so the server arms
+        // * game_start immediately — otherwise a quiet lobby waits out the 12s ceiling.
+        Netcode.signalPlayReadyNow();
         ArenaAmbience.startArenaAmbience(getCurrentLevelId());
         // * Music is per-arena — swap to the rotated arena's playlist. stopGameMusic
         // * first so the new playlist starts from its own track 0 (startLevelMusic →
         // * setGamePlaylist → playGameMusic, which no-ops if not stopped).
         AudioManager.stopGameMusic();
         deps.startLevelMusic(getCurrentLevelId());
+        // * Drain any room level change that arrived while this rotation was in flight.
+        if (pendingArenaRotationLevelId && pendingArenaRotationLevelId !== getCurrentLevelId()) {
+          void drainPendingArenaRotation();
+        }
       }
     }
   }

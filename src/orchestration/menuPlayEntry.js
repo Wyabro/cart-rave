@@ -235,7 +235,9 @@ export function createMenuPlayEntry(deps) {
       void ctx.resume();
     }
     if (getMenuVisible()) startMenuBed();
-    if (!getMenuVisible()) AudioManager.playGameMusic();
+    if (!getMenuVisible() && getNetcode()?.detectGameMode?.() !== "testdrive") {
+      AudioManager.playGameMusic();
+    }
   }
   window.addEventListener("pointerdown", unlockAudio, { capture: true, once: true });
   window.addEventListener("keydown", unlockAudio, { capture: true, once: true });
@@ -252,7 +254,10 @@ export function createMenuPlayEntry(deps) {
     Input.setTouchControlsVisible(show);
   }
 
+  let playEntryInFlight = false;
+
   function onMenuBootstrapError(mode, err) {
+    if (err && typeof err === "object" && "__menuBootstrapHandled" in err) return;
     console.error(`[menu] ${mode} bootstrap failed:`, err);
     dismissAllLoadingOverlays();
     // * The player is dropped back at the menu — say why instead of failing silently.
@@ -285,6 +290,7 @@ export function createMenuPlayEntry(deps) {
     // * Always run preparePlayNetworking so netcode callbacks exist before connect,
     // * even when game systems were already idle-warmed (Choice 3 may have loaded
     // * netcode as a gameBoot dep without registering callbacks).
+    playEntryInFlight = true;
     return withModeEntryLoading(
       async (report) => {
         if (!isGameSystemsReady() || !getNetcode()) {
@@ -294,12 +300,16 @@ export function createMenuPlayEntry(deps) {
         await enterPlayMode(opts);
       },
       { gameMode: opts?.gameMode ?? null, levelId: opts?.levelId ?? null },
-    ).catch((err) => {
-      // ! Re-thrown so each call site's own .catch(onMenuBootstrapError) still runs
-      // ! exactly once; this branch only names the mode for the console line.
-      console.warn(`[menu] ${modeLabel} deferred play-networking boot failed`, err);
-      throw err;
-    });
+    )
+      .catch((err) => {
+        // ! Re-thrown so each call site's own .catch(onMenuBootstrapError) still runs
+        // ! exactly once; this branch only names the mode for the console line.
+        console.warn(`[menu] ${modeLabel} deferred play-networking boot failed`, err);
+        throw err;
+      })
+      .finally(() => {
+        playEntryInFlight = false;
+      });
   }
 
   /** @returns {Promise<boolean>} true when initNetcode was invoked without throwing. */
@@ -314,6 +324,14 @@ export function createMenuPlayEntry(deps) {
     }
   }
 
+  /** @param {string} modeLabel @returns {Error} */
+  function makeMenuBootstrapAbortError(modeLabel) {
+    const err = new Error(`[menu] ${modeLabel} netcode bootstrap failed`);
+    // @ts-ignore — internal sentinel so outer .catch(onMenuBootstrapError) doesn't double-toast
+    err.__menuBootstrapHandled = true;
+    return err;
+  }
+
   /**
    * Solo/test-drive arena-ready hook for enterPlayMode: kicks netcode under the
    * loading overlay and holds the overlay until carts exist and shader warm-up is
@@ -325,7 +343,9 @@ export function createMenuPlayEntry(deps) {
   function makeSoloArenaReadyHook(modeLabel) {
     return async (report) => {
       report?.(96, "Rolling out carts…");
-      if (!(await bootstrapNetcodeFromMenu(modeLabel))) return;
+      if (!(await bootstrapNetcodeFromMenu(modeLabel))) {
+        throw makeMenuBootstrapAbortError(modeLabel);
+      }
       await ensureSessionCartsReady();
     };
   }
@@ -340,7 +360,9 @@ export function createMenuPlayEntry(deps) {
   function makeMultiplayerArenaReadyHook(modeLabel, roomOverride) {
     return async (report) => {
       report?.(94, "Connecting…");
-      if (!(await bootstrapNetcodeFromMenu(modeLabel, roomOverride))) return;
+      if (!(await bootstrapNetcodeFromMenu(modeLabel, roomOverride))) {
+        throw makeMenuBootstrapAbortError(modeLabel);
+      }
       report?.(97, "Rolling out carts…");
       await ensureSessionCartsReady();
       requireNetcode().reapplyCachedCartsSnapshot?.();
@@ -507,8 +529,15 @@ export function createMenuPlayEntry(deps) {
       menuActionListenerWired = true;
       window.addEventListener("cartrave:menu", (e) => {
       const action = e.detail.action;
-      if (action === "solo" || action === "quickplay" || action === "friends" || action === "testdrive") {
+      if (
+        action === "solo" ||
+        action === "quickplay" ||
+        action === "friends" ||
+        action === "testdrive" ||
+        action === "joinroom"
+      ) {
         if (!window.__cartRaveBootstrapped) return;
+        if (playEntryInFlight) return;
       }
       if (action === "joinroom") {
         const inviteRoom = getPendingInviteRoomFromUrl();
