@@ -12,6 +12,12 @@ Chronological record of shipped work, newest first.
 > **Convention:** As items ship, move their completed writeup here (out of ROADMAP.md / project-state.md).
 
 ---
+### December 8, 2026 — ZOMBIE-ROOM-RESET-1 & CB-SEAM-2 (Verified Already Landed & Tested — CLOSED)
+
+- *(Engineering · Low)* **ZOMBIE-ROOM-RESET-1** — ✅ **CLOSED 12-08 (verified in code & DO tests)**. `party/index.ts` `onConnect` already runs `#reapSilentConnections()` and `#reconcileOrphanSlots(liveConnIds)` before the empty-room phase reset (`party/index.ts:1202-1223`), and is pinned by `tests/party-do/bundle3Fixes.test.js` (`resets stale round and carts onConnect when the last human silently crashed`).
+- *(Tech Debt · Low)* **CB-SEAM-2** — ✅ **CLOSED 12-08 (covered by `SEAM-GUARD-1` `27e10ed8`)**. `tests/netcode/netcodeDeferredCallbacks.test.js` (`describe("CB-SEAM-1 — renamed & composed adapter delegation (SEAM-GUARD-1)")`) invokes every renamed and composed adapter in `registerGameCallbacks` and asserts each delegates to its declared `deps` key(s).
+
+---
 ### December 8, 2026 — Wyatt Playtest Export (15 Playtest Cards + 14 Parent Cards CLOSED PASS)
 
 - *(Playtest · Batch)* **15 playtest cards** — ✅ **CLOSED PASS 12-08** (Wyatt playtest export on HEAD `27e10ed8`; 15 pass / 1 fail / 3 skip):
