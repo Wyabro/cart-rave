@@ -314,6 +314,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   const $ = (id) => document.getElementById(id);
   const root = $("cr-root");
   const titleEl = $("cr-title");
+  const title3dHost = $("cr-title-3d-host");
   const customizeColorRow = $("cr-customize-color-row");
   const customizeSunglassesRow = $("cr-customize-sunglasses-row");
   const customizePatternRow = $("cr-customize-pattern-row");
@@ -1229,6 +1230,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     // * Pause the menu cart. Do not dispose it — each preview keeps its context
     // * for the menu session (CUSTOMIZE-SPAM-1).
     window.CartRave?.setMenuCartPreviewSuspended?.(true);
+    setMenuLogo3dSuspended(true);
     // * Mark open before mount so fail-only SVG may paint only while this
     // * screen is actually shown (CUSTOMIZE-SVG-FLASH-1 close guard).
     customizeScreen.style.display = 'flex';
@@ -1289,6 +1291,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     applyPalette();
     if (!release) {
       window.CartRave?.setMenuCartPreviewSuspended?.(false);
+      setMenuLogo3dSuspended(false);
     }
     restoreOverlayFocus();
   }
@@ -2352,6 +2355,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       chip.addEventListener("click", () => {
         applyQualityTier(/** @type {import("../utils/qualityMode.js").QualityTier} */ (chip.dataset.tier));
         syncGfxButtonStates();
+        syncMenuLogo3d({ playSlam: false });
         animateTogglePop(chip);
       });
     });
@@ -2676,12 +2680,133 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     if (titleEl) {
       titleEl.style.setProperty("--cr-title-beat", String(1 + state.beat * CONFIG.titleBeatScale));
     }
+    if (lastLogoQualityTier !== getQualityTier()) {
+      syncMenuLogo3d({ playSlam: false });
+    } else if (!menuLogo3d && !menuLogo3dMountPromise && isMenuLogo3dAllowed()) {
+      syncMenuLogo3d({ playSlam: false });
+    }
+    menuLogo3d?.setBeat(state.beat);
     animFrameId = requestAnimationFrame(animLoop);
   }
+
+  // ─── 3D Animated Logo (MENU-LOGO-3D-1) ───────────────────────────────────
+  // Mounted dynamically on medium/high quality; low quality + reduced-motion
+  // keep the exact flat HTML/CSS #cr-title lockup.
+  /** @type {InstanceType<typeof import("./menuLogo3d.js").MenuLogo3D> | null} */
+  let menuLogo3d = null;
+  /** @type {Promise<void> | null} */
+  let menuLogo3dMountPromise = null;
+  let menuLogo3dSuspended = false;
+  let menuLogo3dPendingSlam = false;
+  let lastLogoQualityTier = getQualityTier();
+
+  function disposeMenuLogo3d() {
+    menuLogo3d?.dispose();
+    menuLogo3d = null;
+    titleEl?.classList.remove("cr-title--3d-active");
+    if (title3dHost) title3dHost.replaceChildren();
+  }
+
+  function isMenuLogo3dAllowed() {
+    if (menuHidden || menuLogo3dSuspended) return false;
+    if (!(title3dHost instanceof HTMLElement)) return false;
+    if (getQualityTier() === "low") return false;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true) return false;
+    return true;
+  }
+
+  /** @param {{ playSlam?: boolean }} [opts] */
+  function syncMenuLogo3d({ playSlam = false } = {}) {
+    lastLogoQualityTier = getQualityTier();
+    if (!isMenuLogo3dAllowed()) {
+      menuLogo3dPendingSlam = false;
+      disposeMenuLogo3d();
+      return;
+    }
+    if (menuLogo3d) {
+      if (playSlam) menuLogo3d.triggerSlam();
+      return;
+    }
+    if (playSlam) menuLogo3dPendingSlam = true;
+    if (menuLogo3dMountPromise) return;
+    menuLogo3dMountPromise = import("./menuLogo3d.js")
+      .then(({ MenuLogo3D, isMenuLogo3dEligible }) => {
+        if (menuLogo3d) return;
+        if (!isMenuLogo3dAllowed() || !(title3dHost instanceof HTMLElement)) return;
+        const rect = title3dHost.getBoundingClientRect();
+        const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+        if (!isMenuLogo3dEligible({
+          qualityTier: getQualityTier(),
+          reducedMotion,
+          menuVisible: !menuHidden,
+          suspended: menuLogo3dSuspended,
+          containerWidth: rect.width,
+          containerHeight: rect.height,
+        })) {
+          return;
+        }
+        const instance = new MenuLogo3D();
+        const shouldSlam = menuLogo3dPendingSlam;
+        menuLogo3dPendingSlam = false;
+        const ok = instance.init(title3dHost, {
+          qualityTier: getQualityTier(),
+          playSlam: shouldSlam,
+        });
+        if (!ok) {
+          instance.dispose();
+          return;
+        }
+        menuLogo3d = instance;
+        titleEl?.classList.add("cr-title--3d-active");
+        recordDiagEvent("attract", "menuLogo3dMount", { tier: getQualityTier() });
+      })
+      .catch((err) => {
+        console.warn("[menuLogo3d] load failed, keeping flat title:", err);
+      })
+      .finally(() => {
+        menuLogo3dMountPromise = null;
+      });
+  }
+
+  /** @param {boolean} suspended */
+  function setMenuLogo3dSuspended(suspended) {
+    menuLogo3dSuspended = Boolean(suspended);
+    if (menuLogo3dSuspended) {
+      // Dispose while Customize is open or menu is hidden so peak WebGL contexts stay <= 3.
+      disposeMenuLogo3d();
+    } else {
+      syncMenuLogo3d({ playSlam: false });
+    }
+  }
+
+  if (root instanceof HTMLElement) {
+    root.addEventListener("pointermove", (e) => {
+      const pe = /** @type {PointerEvent} */ (e);
+      if (pe.pointerType === "touch" || !menuLogo3d) return;
+      const rect = root.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nx = ((pe.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = ((pe.clientY - rect.top) / rect.height) * 2 - 1;
+      menuLogo3d.setPointerParallax(nx, ny);
+    }, { passive: true });
+    root.addEventListener("pointerleave", () => {
+      menuLogo3d?.resetPointerParallax();
+    });
+  }
+  title3dHost?.addEventListener("click", () => {
+    menuLogo3d?.triggerBonk();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!menuLogo3d) return;
+    if (document.visibilityState === "hidden") menuLogo3d.pause();
+    else if (!menuHidden && !menuLogo3dSuspended) menuLogo3d.resume();
+  });
+
   animFrameId = requestAnimationFrame(animLoop);
 
   let menuHidden = false;
   let menuEntranceTimeoutId = null;
+  syncMenuLogo3d({ playSlam: true });
 
   const clearMenuEntranceTimeout = () => {
     if (menuEntranceTimeoutId != null) {
@@ -2913,9 +3038,13 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     });
 
     t += 24;
-    const titleWords = Array.from(document.querySelectorAll(".cr-title-word")).filter((el) => el instanceof HTMLElement);
-    if (titleWords.length > 0) {
-      animateMenuCardEnter(titleWords, { delay: stagger(24, { start: t }), duration: 280, y: 14 });
+    if (isMenuLogo3dAllowed()) {
+      syncMenuLogo3d({ playSlam: true });
+    } else {
+      const titleWords = Array.from(document.querySelectorAll(".cr-title-word")).filter((el) => el instanceof HTMLElement);
+      if (titleWords.length > 0) {
+        animateMenuCardEnter(titleWords, { delay: stagger(24, { start: t }), duration: 280, y: 14 });
+      }
     }
 
     t += 90;
@@ -3199,6 +3328,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       closeSettingsScreen();
       window.CartRave?.releaseMenuCartPreview?.();
       window.CartRave?.setMenuCartPreviewSuspended?.(true);
+      disposeMenuLogo3d();
       if (root) root.style.display = 'none';
     },
     show() {
@@ -3220,6 +3350,8 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       startMenuAnimations();
       applyHowToAttract();
       window.CartRave?.setMenuCartPreviewSuspended?.(false);
+      setMenuLogo3dSuspended(false);
+      syncMenuLogo3d({ playSlam: true });
     },
     /** Shows menu shell without entrance animation (quit-to-menu, post-bootstrap). */
     revealShell() {
@@ -3238,6 +3370,8 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       startMenuAnimations();
       applyHowToAttract();
       window.CartRave?.setMenuCartPreviewSuspended?.(false);
+      setMenuLogo3dSuspended(false);
+      syncMenuLogo3d({ playSlam: false });
     },
     wireMenuButton(btn, entranceOptions) {
       registerMenuButton(btn, entranceOptions);

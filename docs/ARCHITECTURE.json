@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-08T22:15:46.025Z",
-    "commit": "075170af"
+    "at": "2026-12-08T22:23:07.183Z",
+    "commit": "331428a2"
   },
-  "source_digest": "4957e499",
+  "source_digest": "1ba3af61",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -489,6 +489,8 @@
         "src/ui/lobbyRosterOrder.js",
         "src/ui/menuAttract.js",
         "src/ui/menuCartShowcase.js",
+        "src/ui/menuLogo3d.js",
+        "src/ui/menuLogoGlyphs.js",
         "src/ui/menuStats.js",
         "src/ui/pauseOverlay.js",
         "src/ui/playingNow.js",
@@ -504,7 +506,7 @@
         "src/ui/styles/tokens.css",
         "src/utils/edgeDanger.js"
       ],
-      "file_count": 33,
+      "file_count": 35,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -1083,11 +1085,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 5,
+          "Medium": 6,
           "High": 1,
           "Low": 2
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "MENU-LOGO-3D-PT-1 — 3D animated Three.js main menu logo (medium/high; flat DOM on low)",
+            "notes": "**Owed: Wyatt playtest — MENU-LOGO-3D-PT-1 — Main menu CART CLASH logo renders as an animated 3D beveled neon mesh with slam + spark entrance, beat kick, cursor tilt, and click bonk on Medium/High, while Low quality keeps the exact flat HTML/CSS logo.** Local build (not yet deployed).<br>1. Start locally (`npm run dev:local`) on Medium or High graphics: verify CART and CLASH slam in from opposite sides with a neon spark burst, pulse/rock to the beat, tilt with the mouse cursor, and spin-bonk with sparks when clicked.<br>2. Open Settings → switch Quality to Low: verify the 3D canvas disappears immediately and the original flat HTML/CSS logo renders cleanly. Switch back to Medium/High and confirm 3D returns.<br>3. Open and close Customize, and enter/exit a Solo round: verify zero layout shift on the command list and zero WebGL context errors in console.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "ORCH-QA-1-PT-1 — orchestration QA fixes (Rooftop upper-deck hop, Solo ESC→Menu clock, SD menu music LPF)",
