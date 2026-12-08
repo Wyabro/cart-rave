@@ -699,6 +699,23 @@ export function getGameCallbackKeys() {
   return Object.keys(callbacks);
 }
 
+/**
+ * Shallow snapshot of the live game-callback table. Test-only seam for CB-SEAM-1
+ * adapter delegation tests (`tests/netcode/netcodeDeferredCallbacks.test.js`).
+ * @returns {Record<string, any>}
+ */
+export function getRegisteredGameCallbacksForTest() {
+  return { ...callbacks };
+}
+
+/**
+ * Restore a snapshot returned by {@link getRegisteredGameCallbacksForTest} in test teardown.
+ * @param {Record<string, any>} snapshot
+ */
+export function restoreGameCallbacksForTest(snapshot) {
+  callbacks = /** @type {any} */ ({ ...snapshot });
+}
+
 function registerCallbacks(cb) {
   callbacks = { ...callbacks, ...cb };
 }

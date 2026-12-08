@@ -17,8 +17,8 @@
 // ⚠ THE RISK OF THIS SEAM IS SILENT. A hook that is registered but never called (or wired
 // to the wrong function) does not throw: it leaves gameplay HUD elements, announcer audio,
 // an active directive or an arena ambience bed running over the title screen after a round
-// ends. No automated gate catches that. Both ends of every hook are enumerated in the
-// Lever D commit body; keep them in step.
+// ends. Key parity with `gameBoot.js` and full registration in DEV are gated by
+// `GAME_TEARDOWN_HOOK_KEYS` + `tests/orchestration/gameTeardownHooks.test.js`.
 
 /**
  * @typedef {object} GameTeardownHooks
@@ -68,10 +68,30 @@ export const gameTeardownHooks = {
 };
 
 /**
+ * Frozen key list of the teardown hook table. Used by the DEV registration check
+ * and `tests/orchestration/gameTeardownHooks.test.js` to prevent silent drift.
+ * @type {readonly (keyof GameTeardownHooks)[]}
+ */
+export const GAME_TEARDOWN_HOOK_KEYS = Object.freeze(
+  /** @type {(keyof GameTeardownHooks)[]} */ (Object.keys(gameTeardownHooks)),
+);
+
+/**
  * Called ONCE from `orchestration/gameBoot.js`. Mutates the shared table in place so any
  * closure that already captured `gameTeardownHooks` picks the real implementations up live.
- * @param {Partial<GameTeardownHooks>} impls
+ * In DEV, rejects unknown or missing keys so a silent no-op cannot slip through boot.
+ * @param {GameTeardownHooks} impls
  */
 export function registerGameTeardownHooks(impls) {
+  if (import.meta.env?.DEV) {
+    const known = new Set(GAME_TEARDOWN_HOOK_KEYS);
+    const unknown = Object.keys(impls).filter((k) => !known.has(/** @type {keyof GameTeardownHooks} */ (k)));
+    const missing = GAME_TEARDOWN_HOOK_KEYS.filter((k) => typeof impls[k] !== "function");
+    if (unknown.length > 0 || missing.length > 0) {
+      throw new Error(
+        `[gameTeardownHooks] invalid registration — unknown: [${unknown.join(", ")}], missing: [${missing.join(", ")}]`,
+      );
+    }
+  }
   Object.assign(gameTeardownHooks, impls);
 }

@@ -20,7 +20,7 @@
  *
  * See docs/planning/bundle-1.md §11.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import * as Netcode from "../../src/netcode.js";
 import { buildNetcodeGameBridge } from "../../src/orchestration/gameSession.js";
 
@@ -146,5 +146,137 @@ describe("CB-SEAM-1 — full bridge ↔ adapter ↔ literal parity", () => {
     const bridge = buildNetcodeGameBridge(() => null, { returnToMenu: () => {} });
     const bad = Object.keys(bridge).filter((k) => typeof bridge[k] !== "function");
     expect(bad).toEqual([]);
+  });
+});
+
+describe("CB-SEAM-1 — renamed & composed adapter delegation (SEAM-GUARD-1)", () => {
+  const ORIGINAL_CALLBACKS = Netcode.getRegisteredGameCallbacksForTest();
+
+  afterEach(() => {
+    Netcode.restoreGameCallbacksForTest(ORIGINAL_CALLBACKS);
+    vi.restoreAllMocks();
+  });
+
+  it("every renamed and composed adapter delegates to its declared deps key(s)", () => {
+    const rafCallbacks = [];
+    vi.stubGlobal("requestAnimationFrame", (cb) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+    const cancelRaf = vi.fn();
+    vi.stubGlobal("cancelAnimationFrame", cancelRaf);
+
+    const calls = new Map();
+    const record = (name, value) => {
+      calls.set(name, (calls.get(name) ?? 0) + 1);
+      return value;
+    };
+
+    const innerLabelUpdate = vi.fn();
+    const innerRespawn = vi.fn();
+    const innerPlayCollision = vi.fn();
+    const innerSpawnTrash = vi.fn();
+    const innerRamShake = vi.fn();
+    const innerHitTaken = vi.fn();
+    const innerCartShatter = vi.fn();
+    const sfx = {
+      playFloorImpact: vi.fn(),
+      playEdgeImpact: vi.fn(),
+    };
+    const hud = {
+      addKillFeedEntry: vi.fn(),
+    };
+
+    // Start from the real bridge shape so every non-renamed key is also present, then
+    // spy on every renamed + composed key to verify the adapter body reads the right deps key.
+    const spyDeps = {
+      ...buildNetcodeGameBridge(() => null, { returnToMenu: () => {} }),
+      getPalette: () => record("getPalette", ["#fff"]),
+      invokeHideMenu: () => record("invokeHideMenu"),
+      getNameLabelUpdatePending: () => record("getNameLabelUpdatePending", 42),
+      setNameLabelUpdatePending: (id) => record("setNameLabelUpdatePending", id),
+      getUpdateNameLabelsRef: () => record("getUpdateNameLabelsRef", { current: innerLabelUpdate }),
+      getRespawnLocalMidRoundJoinRef: () => record("getRespawnLocalMidRoundJoinRef", { current: innerRespawn }),
+      getPlayCollisionRef: () => record("getPlayCollisionRef", innerPlayCollision),
+      getSpawnTrashBurstRef: () => record("getSpawnTrashBurstRef", innerSpawnTrash),
+      getTriggerLocalRamShake: () => record("getTriggerLocalRamShake", innerRamShake),
+      getTriggerLocalHitTaken: () => record("getTriggerLocalHitTaken", innerHitTaken),
+      onHopLand: () => record("onHopLand"),
+      onCartImpactSquash: () => record("onCartImpactSquash"),
+      getSfx: () => record("getSfx", sfx),
+      getTriggerCartShatterRef: () => record("getTriggerCartShatterRef", innerCartShatter),
+      getHud: () => record("getHud", hud),
+    };
+
+    Netcode.registerGameCallbacks(spyDeps);
+    const live = Netcode.getRegisteredGameCallbacksForTest();
+
+    /** @type {Record<string, () => void>} */
+    const invokers = {
+      getPALETTE: () => {
+        expect(live.getPALETTE()).toEqual(["#fff"]);
+      },
+      hideMenuRef: () => live.hideMenuRef(),
+      scheduleNameLabelUpdate: () => {
+        live.scheduleNameLabelUpdate();
+        expect(cancelRaf).toHaveBeenCalledWith(42);
+        expect(rafCallbacks.length).toBe(1);
+        rafCallbacks[0](0);
+        expect(innerLabelUpdate).toHaveBeenCalledTimes(1);
+      },
+      respawnLocalMidRoundJoinRef: () => {
+        live.respawnLocalMidRoundJoinRef();
+        expect(innerRespawn).toHaveBeenCalledTimes(1);
+      },
+      playCollisionRef: () => {
+        live.playCollisionRef(0.5, {});
+        expect(innerPlayCollision).toHaveBeenCalledWith(0.5, {});
+      },
+      spawnTrashBurstRef: () => {
+        live.spawnTrashBurstRef([0, 0, 0], 1, "hit", {});
+        expect(innerSpawnTrash).toHaveBeenCalledWith([0, 0, 0], 1, "hit", {});
+      },
+      triggerLocalRamShakeRef: () => {
+        live.triggerLocalRamShakeRef(0.8, true);
+        expect(innerRamShake).toHaveBeenCalledWith(0.8, true);
+      },
+      triggerLocalHitTakenRef: () => {
+        live.triggerLocalHitTakenRef(0.7, false, 1, -1);
+        expect(innerHitTaken).toHaveBeenCalledWith(0.7, false, 1, -1);
+      },
+      onHopLandRef: () => live.onHopLandRef({}, 0.6),
+      onCartImpactSquashRef: () => live.onCartImpactSquashRef({}, {}, 0.9),
+      playFloorImpactRef: () => {
+        live.playFloorImpactRef(0.4);
+        expect(sfx.playFloorImpact).toHaveBeenCalledWith(0.4);
+      },
+      playEdgeImpactRef: () => {
+        live.playEdgeImpactRef(0.3);
+        expect(sfx.playEdgeImpact).toHaveBeenCalledWith(0.3);
+      },
+      triggerCartShatterRef: () => {
+        live.triggerCartShatterRef({}, {}, 0xff00ff);
+        expect(innerCartShatter).toHaveBeenCalledWith({}, {}, 0xff00ff);
+      },
+      addKillFeedEntry: () => {
+        live.addKillFeedEntry("A", "#f00", "KO", "B", "#0f0", 1, 1.5, 0, 1);
+        expect(hud.addKillFeedEntry).toHaveBeenCalledWith("A", "#f00", "KO", "B", "#0f0", 1, 1.5, 0, 1);
+      },
+    };
+
+    // Guard against future additions to GAME_CALLBACK_RENAMES going untested here.
+    expect(Object.keys(invokers).sort()).toEqual(Object.keys(RENAMES).sort());
+
+    for (const [literalKey, invoke] of Object.entries(invokers)) {
+      invoke();
+      const primaryBridgeKey = RENAMES[literalKey];
+      expect(calls.get(primaryBridgeKey) ?? 0, `${literalKey} → deps.${primaryBridgeKey}`).toBeGreaterThan(0);
+      const extras = COMPOSED[literalKey];
+      if (extras) {
+        for (const extraKey of extras) {
+          expect(calls.get(extraKey) ?? 0, `${literalKey} + deps.${extraKey}`).toBeGreaterThan(0);
+        }
+      }
+    }
   });
 });
