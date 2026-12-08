@@ -217,6 +217,8 @@ let hostSendLoopArmed = false;
 let keepaliveTimer = null;
 /** @type {ReturnType<typeof setTimeout> | null} */
 let hostPresentRetryTimer = null;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let hostAwayRetryTimer = null;
 
 /** @type {Map<string, number>} connId → earliest monotonic ms we may re-offer WebRTC. */
 let peerReconnectNotBeforeMs = new Map();
@@ -2547,6 +2549,12 @@ function clearHostPresentRetry() {
   hostPresentRetryTimer = null;
 }
 
+function clearHostAwayRetry() {
+  if (hostAwayRetryTimer == null) return;
+  clearTimeout(hostAwayRetryTimer);
+  hostAwayRetryTimer = null;
+}
+
 /**
  * Closes the PartyKit socket and clears authoritative networking state.
  * Safe to call when returning to the menu in-tab or before a new room join.
@@ -2556,6 +2564,7 @@ export function disconnectPartySession() {
   stopHostSendLoop();
   stopKeepaliveLoop();
   clearHostPresentRetry();
+  clearHostAwayRetry();
   clearHostCollisionBatch();
   // * Re-enable remote bodies if quitting mid-migration ghost guard before clearing youConnId.
   clearHostMigrationFirstSnapWait();
@@ -2620,6 +2629,7 @@ export function disconnectPartySession() {
 function resetNetcodeReconnectState() {
   stopHostSendLoop();
   clearHostPresentRetry();
+  clearHostAwayRetry();
   clearHostCollisionBatch();
   clearHostMigrationFirstSnapWait();
   hostMigrationFreezeUntilMs = 0;
@@ -3096,6 +3106,7 @@ function applyHostMigration(msg) {
   hostId = typeof msg.hostId === "string" ? msg.hostId : null;
   const nextIsHost = Boolean(hostId && youConnId && hostId === youConnId);
   clearHostPresentRetry();
+  clearHostAwayRetry();
   // * DEMOTE-COUNTDOWN-1: the demoted old host must not keep an armed countdown
   // * timer — a stale tick would locally flip it to running ~a clock-skew early.
   // * roundLifecycle clears its timer through this callback.
@@ -3252,10 +3263,26 @@ export function sendColorPick(color) {
   partySocket.send(JSON.stringify({ type: MSG.colorPick, color, lookHex, patternId, sunglassesStyle }));
 }
 
-/** Reports that the current multiplayer host stayed hidden past the AFK threshold. */
-export function sendHostAway() {
+/**
+ * Reports that the current multiplayer host stayed hidden past the AFK threshold
+ * and retries once after the shared migration cooldown so a hide inside cooldown
+ * cannot leave a starved hidden host in charge (HOST-PRESENT-ORDER-1).
+ *
+ * @param {{ retry?: boolean }} [options]
+ */
+export function sendHostAway({ retry = true } = {}) {
   if (!partySocket || partySocket.readyState !== WebSocket.OPEN || !isHost) return;
+  clearHostPresentRetry();
   partySocket.send(JSON.stringify({ type: MSG.hostAway }));
+  if (!retry) return;
+
+  clearHostAwayRetry();
+  hostAwayRetryTimer = setTimeout(() => {
+    hostAwayRetryTimer = null;
+    const phase = GameState.getRoundState().phase;
+    if (!document.hidden || !isHost || (phase !== "countdown" && phase !== "running")) return;
+    sendHostAway({ retry: false });
+  }, HOST_MIGRATION_COOLDOWN_MS);
 }
 
 /**
@@ -3265,6 +3292,7 @@ export function sendHostAway() {
  * @param {{ retry?: boolean }} [options]
  */
 export function sendHostPresent({ retry = true } = {}) {
+  clearHostAwayRetry();
   if (!partySocket || partySocket.readyState !== WebSocket.OPEN || !youConnId) return;
   const isLiveHuman = Array.isArray(netSlots) && netSlots.some(
     (slot) => slot?.kind === "human" && slot.connId === youConnId,
@@ -4590,6 +4618,7 @@ export const __netcodeTestHooks = {
   bufferState: (serverNowMs, seq, carts) => bufferAuthoritativeState(serverNowMs, seq, carts, hostEpoch),
   resetNetState: () => {
     clearHostPresentRetry();
+    clearHostAwayRetry();
     stopHostSendLoop();
     partySocket = null;
     connectedRoom = null;

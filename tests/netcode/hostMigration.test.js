@@ -19,6 +19,7 @@ import {
   getHostMigrationFreezeUntilMs,
   isHostMigrationAwaitingFirstSnap,
   getPendingInputs,
+  sendHostAway,
   sendHostPresent,
 } from "../../src/netcode.js";
 import * as GameState from "../../src/stores/gameStore.js";
@@ -104,6 +105,65 @@ describe("host presence retry", () => {
     expect(sent).toHaveLength(1);
     vi.advanceTimersByTime(1);
     expect(sent.map(({ type }) => type)).toEqual(["host_present", "host_present"]);
+  });
+
+  it("retries host_away once after cooldown while host stays hidden (HOST-PRESENT-ORDER-1)", () => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    const sent = [];
+    hooks.setPartySocketForTest({
+      readyState: WebSocket.OPEN,
+      send: (payload) => sent.push(JSON.parse(payload)),
+    });
+    hooks.setHostStateForTest({
+      isHost: true,
+      youConnId: "me",
+      netSlots: [{ kind: "human", connId: "me", name: "ME" }],
+    });
+
+    sendHostAway();
+    expect(sent.map(({ type }) => type)).toEqual(["host_away"]);
+
+    vi.advanceTimersByTime(4_999);
+    expect(sent).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(sent.map(({ type }) => type)).toEqual(["host_away", "host_away"]);
+
+    // * One retry only — no unbounded timer loop.
+    vi.advanceTimersByTime(10_000);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("cancels pending host_away retry when host returns or loses authority", () => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    const sent = [];
+    hooks.setPartySocketForTest({
+      readyState: WebSocket.OPEN,
+      send: (payload) => sent.push(JSON.parse(payload)),
+    });
+    hooks.setHostStateForTest({
+      isHost: true,
+      youConnId: "me",
+      netSlots: [{ kind: "human", connId: "me", name: "ME" }],
+    });
+
+    sendHostAway();
+    expect(sent.map(({ type }) => type)).toEqual(["host_away"]);
+
+    // * Returning to foreground cancels the pending host_away retry.
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    sendHostPresent({ retry: false });
+    vi.advanceTimersByTime(5_000);
+    expect(sent.map(({ type }) => type)).toEqual(["host_away", "host_present"]);
+
+    // * Losing host via migration also cancels a pending host_away retry.
+    sent.length = 0;
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    sendHostAway();
+    hooks.applyHostMigration({ hostId: "peer", reason: "host_afk" });
+    vi.advanceTimersByTime(5_000);
+    expect(
+      sent.filter(({ type }) => type === "host_away" || type === "host_present").map(({ type }) => type),
+    ).toEqual(["host_away"]);
   });
 });
 

@@ -375,4 +375,92 @@ describe("Bundle 3 PartyServer, Auth & Lobby Lifecycle", () => {
     const internalList = new Request("https://do/list");
     expect(denyLogAdminIfConfigured(internalList, undefined)).toBeNull();
   });
+
+  it("preserves #awayHostIds across cooldown so host_present and host_away retries succeed (HOST-PRESENT-ORDER-1)", async () => {
+    const room = uniqueRoom("host-present-order");
+    const host = await connectAndSeat(room, {
+      name: "HOST",
+      color: "pink",
+      clientId: "cid-hpo-1",
+      ip: "10.20.8.1",
+    });
+    const guest = await connectAndSeat(room, {
+      name: "GUEST",
+      color: "blue",
+      clientId: "cid-hpo-2",
+      ip: "10.20.8.2",
+    });
+    expect(host.hello.hostId).toBe(host.youConnId);
+
+    // Move round lobby -> countdown -> running so mid-round away/present handlers are active.
+    host.client.sendJson({
+      type: MSG.hostRound,
+      round: {
+        phase: "countdown",
+        countdownStartedAtMs: 1000,
+        startedAtMs: 0,
+        winnerSlotIndex: null,
+        scores: { 0: 0, 1: 0, 2: 0, 3: 0 },
+      },
+    });
+    await guest.client.awaitMessage((m) => m.type === MSG.round && m.round?.phase === "countdown");
+    host.client.sendJson({
+      type: MSG.hostRound,
+      round: {
+        phase: "running",
+        countdownStartedAtMs: 1000,
+        startedAtMs: 2000,
+        winnerSlotIndex: null,
+        scores: { 0: 0, 1: 0, 2: 0, 3: 0 },
+      },
+    });
+    await guest.client.awaitMessage((m) => m.type === MSG.round && m.round?.phase === "running");
+
+    // 1. Original host goes away -> migrates to guest.
+    const migAwayP = guest.client.awaitMessage(
+      (m) => m.type === MSG.hostMigrated && m.hostId === guest.youConnId && m.reason === "host_afk",
+    );
+    host.client.sendJson({ type: MSG.hostAway });
+    expect((await migAwayP).hostId).toBe(guest.youConnId);
+
+    // 2. Original host returns INSIDE 5s cooldown -> ignored, must NOT delete #awayHostIds.
+    host.client.sendJson({ type: MSG.hostPresent });
+    await sleep(60);
+    expect(
+      guest.client.messages.filter((m) => m.type === MSG.hostMigrated && m.reason === "host_return"),
+    ).toHaveLength(0);
+
+    // 3. 5s retry of host_present AFTER cooldown -> reclaims hostship cleanly.
+    await sleep(5_100);
+    const migReturnP = host.client.awaitMessage(
+      (m) => m.type === MSG.hostMigrated && m.hostId === host.youConnId && m.reason === "host_return",
+    );
+    host.client.sendJson({ type: MSG.hostPresent });
+    expect((await migReturnP).hostId).toBe(host.youConnId);
+
+    // 4. Symmetric: host hides INSIDE 5s cooldown -> deferred; 5s retry migrates to guest.
+    host.client.sendJson({ type: MSG.hostAway });
+    await sleep(60);
+    expect(
+      guest.client.messages.filter((m) => m.type === MSG.hostMigrated && m.reason === "host_afk"),
+    ).toHaveLength(1);
+
+    await sleep(5_100);
+    const beforeCount = guest.client.messages.filter(
+      (m) => m.type === MSG.hostMigrated && m.reason === "host_afk",
+    ).length;
+    const migAway2P = guest.client.awaitMessage(
+      (m) =>
+        m.type === MSG.hostMigrated &&
+        m.hostId === guest.youConnId &&
+        m.reason === "host_afk" &&
+        guest.client.messages.filter((x) => x.type === MSG.hostMigrated && x.reason === "host_afk").length >=
+          beforeCount,
+    );
+    host.client.sendJson({ type: MSG.hostAway });
+    expect((await migAway2P).hostId).toBe(guest.youConnId);
+
+    host.client.close();
+    guest.client.close();
+  }, 15_000);
 });
