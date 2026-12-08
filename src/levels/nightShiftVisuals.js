@@ -1313,19 +1313,37 @@ const STAGE_LED_FRAGMENT = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vColor;
   void main() {
-    // Recessed dark brushed-metal outer bezel + 4x4 backlit club LED sub-cell matrix.
+    // Touring concert LED floor panel: dark anodized outer frame, corner lock-screw recesses,
+    // high-contrast 4x4 sub-cell matrix with crisp black mullions and focused diode cores.
     vec2 edge = min(vUv, 1.0 - vUv);
-    float outerFrame = smoothstep(0.04, 0.09, min(edge.x, edge.y));
+    float minEdge = min(edge.x, edge.y);
+    float outerFrame = smoothstep(0.055, 0.095, minEdge);
+    float innerGroove = smoothstep(0.032, 0.055, minEdge) * (1.0 - outerFrame);
+
     vec2 subUv = fract(vUv * 4.0);
     vec2 subEdge = min(subUv, 1.0 - subUv);
-    float cellMask = smoothstep(0.08, 0.16, min(subEdge.x, subEdge.y));
-    float cellCore = 1.0 - smoothstep(0.18, 0.56, length(subUv - vec2(0.5)));
-    float rimLine = (1.0 - outerFrame) * smoothstep(0.015, 0.04, min(edge.x, edge.y));
+    float cellMask = smoothstep(0.11, 0.19, min(subEdge.x, subEdge.y));
+    float dCenter = length(subUv - vec2(0.5));
+    float cellGlow = 1.0 - smoothstep(0.10, 0.44, dCenter);
+    float diodeHotspot = 1.0 - smoothstep(0.03, 0.16, dCenter);
 
-    vec3 bezel = vec3(0.04, 0.055, 0.085);
-    vec3 led = vColor * (0.48 + 0.65 * cellCore);
-    vec3 col = mix(bezel, led, outerFrame * cellMask) + vColor * rimLine * 0.42;
-    float alpha = mix(0.62, 0.88, outerFrame * cellMask);
+    // Subtle 2x2 micro-pitch grid inside each sub-cell so tiles read as real LED arrays up close.
+    vec2 microUv = fract(subUv * 2.0);
+    vec2 microEdge = min(microUv, 1.0 - microUv);
+    float microMask = 0.78 + 0.22 * smoothstep(0.06, 0.16, min(microEdge.x, microEdge.y));
+
+    // Corner fastener pins in the outer metal bezel.
+    vec2 cornerPos = abs(vUv - vec2(0.5)) - vec2(0.455);
+    float fastener = (1.0 - smoothstep(0.012, 0.024, length(cornerPos))) * (1.0 - outerFrame);
+
+    vec3 bezel = vec3(0.018, 0.025, 0.042);
+    vec3 grooveCol = vec3(0.055, 0.072, 0.105);
+    vec3 led = vColor * (0.34 + 0.56 * cellGlow + 0.38 * diodeHotspot) * microMask;
+    vec3 col = mix(bezel, led, outerFrame * cellMask)
+      + grooveCol * innerGroove * 0.85
+      + vColor * innerGroove * 0.28
+      + vec3(0.24, 0.30, 0.38) * fastener;
+    float alpha = mix(0.76, 0.92, outerFrame * cellMask);
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -1558,9 +1576,27 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     for (const side of [-1, 1]) {
       addPaintedBox(hardware, 0.115, 0.14, 8.65, faceX, panelY + side * 0.78, stage.z, 0x46525d);
       addPaintedBox(hardware, 0.115, 1.62, 0.16, faceX, panelY, stage.z + side * 4.24, 0x46525d);
+      // Recessed vertical backlit acrylic channel framing the EQ bay.
+      addPaintedBox(hardware, 0.10, 1.46, 0.14, faceX, panelY, stage.z + side * 4.52, 0x161f2b);
+      addPaintedBox(lights, 0.036, 1.24, 0.045, faceX + inward * 0.055, panelY, stage.z + side * 4.52, accent);
+    }
+    // Lower touring base kick-plate & recessed amplifier vents beneath the EQ frame.
+    addPaintedBox(hardware, 0.11, 0.34, 9.4, faceX, 0.20, stage.z, 0x263140);
+    for (const ventZ of [-2.8, 0, 2.8]) {
+      addPaintedBox(hardware, 0.125, 0.18, 2.1, faceX, 0.21, stage.z + ventZ, 0x101620);
+      addPaintedBox(hardware, 0.132, 0.035, 1.95, faceX, 0.21, stage.z + ventZ, 0x4b5968);
     }
     addPaintedBox(lights, 0.05, 0.055, 8.1, faceX + inward * 0.05, panelY - 0.65, stage.z, accent);
     addPaintedBox(lights, 0.05, 0.055, 8.1, faceX + inward * 0.05, panelY + 0.65, stage.z, accent);
+    // Outer (cliff-facing) stage plinth service fascia: ballast ribs, cable box, and accent trim.
+    const backFaceX = stage.x - inward * (stage.width / 2 + 0.025);
+    addPaintedBox(hardware, 0.09, 1.56, 9.2, backFaceX, plinthHeight * 0.54, stage.z, 0x161f2a);
+    addPaintedBox(hardware, 0.11, 0.14, 9.5, backFaceX, plinthHeight * 0.84, stage.z, 0x566472);
+    addPaintedBox(hardware, 0.11, 0.14, 9.5, backFaceX, 0.24, stage.z, 0x3b4856);
+    for (const ribZ of [-3.6, -1.2, 1.2, 3.6]) {
+      addPaintedBox(hardware, 0.13, plinthHeight - 0.45, 0.22, backFaceX, plinthHeight * 0.52, stage.z + ribZ, 0x455362);
+    }
+    addPaintedBox(lights, 0.04, 0.05, 7.6, backFaceX - inward * 0.045, plinthHeight * 0.78, stage.z, accent);
     // Beveled structural corner bumper ribs on each raised stage plinth (strictly below deck top).
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
@@ -1598,6 +1634,11 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
         stage.x, plinthHeight * 0.585, front(0.031), 0x151d27);
       addPaintedBox(hardware, 9.84, 0.16, 0.091, stage.x, topRail, front(0.05), 0x5a656e);
       addPaintedBox(hardware, 9.84, 0.12, 0.091, stage.x, bottomRail, front(0.05), 0x3e4753);
+      // Heavy steel base kick-plate + recessed road-case tie-down latches along bottom of flank.
+      addPaintedBox(hardware, 9.84, 0.28, 0.082, stage.x, 0.18, front(0.042), 0x283342);
+      for (const latchX of [-3.9, -1.65, 1.65, 3.9]) {
+        addPaintedBox(hardware, 0.24, 0.14, 0.095, stage.x + latchX, 0.18, front(0.052), 0x647585);
+      }
       addPaintedBox(hardware, 2.64, 0.75, 0.044,
         stage.x, plinthHeight * 0.58, front(0.068), 0x2f3b48);
       addPaintedBox(hardware, 2.41, 0.51, 0.015,
@@ -1607,24 +1648,49 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       for (const side of [-1, 1]) {
         addPaintedBox(hardware, 0.18, 1.46, 0.083,
           stage.x + side * 4.8, plinthHeight * 0.585, front(0.055), 0x56636d);
-        const x = stage.x + side * 2.94;
-        addPaintedBox(hardware, 2.61, 0.54, 0.02, x, plinthHeight * 0.55, front(0.063), 0x10151d);
-        for (const row of [-1, 0, 1]) {
-          addPaintedBox(hardware, 2.46, 0.051, 0.032,
-            x, plinthHeight * 0.55 + row * 0.137, front(0.08), 0x3e4955);
+        // Vertical backlit acrylic channel accent flanking the SIDE A / SIDE B nameplate.
+        addPaintedBox(hardware, 0.12, 0.94, 0.064,
+          stage.x + side * 1.48, plinthHeight * 0.58, front(0.056), 0x121924);
+        addPaintedBox(lights, 0.042, 0.78, 0.022,
+          stage.x + side * 1.48, plinthHeight * 0.58, front(0.088), accent);
+
+        // Recessed dual-18" touring subwoofer driver array with steel surround rings & dust caps.
+        const x = stage.x + side * 3.16;
+        const subY = plinthHeight * 0.55;
+        addPaintedBox(hardware, 2.74, 0.74, 0.032, x, subY, front(0.056), 0x0e131b);
+        for (const subOffset of [-0.66, 0.66]) {
+          const sx = x + subOffset;
+          for (const [radius, depthOffset, col] of [
+            [0.31, 0.072, 0x5a6a79],
+            [0.255, 0.082, 0x121822],
+            [0.105, 0.092, 0x3b4858],
+          ]) {
+            const cone = new THREE.CylinderGeometry(radius, radius, 0.022, 16);
+            cone.rotateX(Math.PI / 2).translate(sx, subY, front(depthOffset));
+            hardware.push(colorGeometry(cone, col));
+          }
+        }
+        // Protective touring grille crossbars across the subwoofer bay.
+        for (const row of [-1, 1]) {
+          addPaintedBox(hardware, 2.66, 0.032, 0.026, x, subY + row * 0.25, front(0.096), 0x4a5866);
         }
         for (const section of [-1, 0, 1]) {
           addPaintedBox(lights, 0.73, 0.052, 0.014,
-            x + section * 0.82, topRail - 0.145, front(0.083), accent);
+            stage.x + side * 2.94 + section * 0.82, topRail - 0.145, front(0.083), accent);
         }
       }
     }
 
+    // Flush touring stage-edge coping rails around the 12m x 12m top perimeter (strictly < 3.43).
     for (const side of [-1, 1]) {
       const x = stage.x + side * 5.69;
+      addPaintedBox(hardware, 0.24, 0.014, 11.72, stage.x + side * 5.84, stageTop + 0.011, stage.z, 0x4d5c6c);
+      addPaintedBox(hardware, 11.72, 0.014, 0.24, stage.x, stageTop + 0.011, stage.z + side * 5.84, 0x4d5c6c);
       addPaintedBox(lights, 0.063, 0.012, 7.5, x, stageTop + 0.018, stage.z, accent);
       for (const end of [-1, 1]) {
-        // These brackets frame the landing from above without covering its center.
+        // Corner tie-down plates + inner landing brackets framing the stage without covering its center.
+        addPaintedBox(hardware, 0.56, 0.016, 0.56,
+          stage.x + side * 5.64, stageTop + 0.013, stage.z + end * 5.64, 0x67798a);
         addPaintedBox(hardware, 1.24, 0.014, 0.12,
           stage.x + side * 2.85, stageTop + 0.016, stage.z + end * 2.8, steel);
         addPaintedBox(hardware, 0.12, 0.014, 1.24,
@@ -1701,37 +1767,79 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     const border = halfWidth - 0.13;
     const diameter = border * 2;
     const color = launcher.kind === "route" ? route : vertical;
-    // Recessed dark fan intake well strictly above acBases top (0.13) to prevent z-fighting.
-    addPaintedBox(hardware, diameter - 0.22, 0.014, diameter - 0.22, x, 0.138, z, 0x0b1018);
+    // Recessed dark fan intake well strictly above acBases top (0.13) and below 0.185 clearance.
+    addPaintedBox(hardware, diameter - 0.18, 0.012, diameter - 0.18, x, 0.136, z, 0x090e16);
+    // Flush circular turbine bellmouth shroud collar + inner brushed intake ring.
+    const bellRadius = border - 0.18;
+    const segments = 16;
+    for (let s = 0; s < segments; s += 1) {
+      const angle = (s / segments) * Math.PI * 2;
+      const segLen = (2 * Math.PI * bellRadius) / segments + 0.05;
+      addPaintedBox(
+        hardware,
+        segLen,
+        0.026,
+        0.16,
+        x + Math.sin(angle) * bellRadius,
+        0.146,
+        z + Math.cos(angle) * bellRadius,
+        0x364454,
+        angle,
+      );
+      addPaintedBox(
+        hardware,
+        segLen * 0.92,
+        0.022,
+        0.055,
+        x + Math.sin(angle) * (bellRadius - 0.09),
+        0.151,
+        z + Math.cos(angle) * (bellRadius - 0.09),
+        0x6c7e90,
+        angle,
+      );
+    }
+    // Outer steel curb frame + corner bolted tie-down plates.
     for (const side of [-1, 1]) {
-      addPaintedBox(hardware, 0.14, 0.028, diameter, x + side * border, 0.144, z, steel);
-      addPaintedBox(hardware, diameter, 0.028, 0.14, x, 0.144, z + side * border, steel);
+      addPaintedBox(hardware, 0.16, 0.028, diameter, x + side * border, 0.145, z, steel);
+      addPaintedBox(hardware, diameter, 0.028, 0.16, x, 0.145, z + side * border, steel);
       for (const end of [-1, 1]) {
-        addPaintedBox(hardware, 0.46, 0.034, 0.46, x + side * (border - 0.14), 0.148,
-          z + end * (border - 0.14), 0x3b4958);
-        addPaintedBox(lights, 0.27, 0.024, 0.27, x + side * (border - 0.25), 0.162,
+        addPaintedBox(hardware, 0.50, 0.034, 0.50, x + side * (border - 0.15), 0.149,
+          z + end * (border - 0.15), 0x3b4958);
+        addPaintedBox(hardware, 0.12, 0.036, 0.12, x + side * (border - 0.06), 0.151,
+          z + end * (border - 0.06), 0x778899);
+        addPaintedBox(lights, 0.26, 0.022, 0.26, x + side * (border - 0.25), 0.164,
           z + end * (border - 0.25), color);
       }
     }
+    // Structural louver cross-frame (4-spoke guard spider + recessed intake slats).
+    addPaintedBox(hardware, diameter - 0.28, 0.018, 0.09, x, 0.156, z, 0x485869);
+    addPaintedBox(hardware, 0.09, 0.018, diameter - 0.28, x, 0.156, z, 0x485869);
     for (let slat = -4; slat <= 4; slat++) {
-      addPaintedBox(hardware, diameter - 0.32, 0.025, 0.15, x, 0.149, z + slat * 0.375, dark);
+      if (slat === 0) continue;
+      addPaintedBox(hardware, diameter - 0.42, 0.016, 0.095, x, 0.153, z + slat * 0.375, dark);
     }
 
     if (launcher.kind === "route") {
       const direction = Math.sign(launcher.targetX - x);
       for (const offset of [-0.56, 0.56]) {
         for (const side of [-1, 1]) {
-          addPaintedBox(lights, 1.31, 0.03, 0.19, x + offset * direction, 0.167,
+          // Dark housing bevel beneath each chevron light pipe for crisp contrast.
+          addPaintedBox(hardware, 1.38, 0.018, 0.25, x + offset * direction, 0.159,
+            z + side * 0.43, 0x101620, side * direction * Math.PI / 4);
+          addPaintedBox(lights, 1.28, 0.022, 0.16, x + offset * direction, 0.171,
             z + side * 0.43, color, side * direction * Math.PI / 4);
         }
       }
     } else {
       const diamond = Math.PI / 4;
       for (const side of [-1, 1]) {
-        addPaintedBox(lights, 1.27, 0.03, 0.17, x + side * 0.45, 0.167, z + side * 0.45, color, diamond);
-        addPaintedBox(lights, 1.27, 0.03, 0.17, x + side * 0.45, 0.167, z - side * 0.45, color, -diamond);
+        addPaintedBox(hardware, 1.34, 0.018, 0.23, x + side * 0.45, 0.159, z + side * 0.45, 0x101620, diamond);
+        addPaintedBox(hardware, 1.34, 0.018, 0.23, x + side * 0.45, 0.159, z - side * 0.45, 0x101620, -diamond);
+        addPaintedBox(lights, 1.24, 0.022, 0.145, x + side * 0.45, 0.171, z + side * 0.45, color, diamond);
+        addPaintedBox(lights, 1.24, 0.022, 0.145, x + side * 0.45, 0.171, z - side * 0.45, color, -diamond);
       }
-      addPaintedBox(lights, 0.42, 0.03, 0.42, x, 0.167, z, color, diamond);
+      addPaintedBox(hardware, 0.50, 0.018, 0.50, x, 0.159, z, 0x101620, diamond);
+      addPaintedBox(lights, 0.38, 0.022, 0.38, x, 0.171, z, color, diamond);
     }
   }
 
@@ -1784,6 +1892,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -4,
   });
+  stageTileMaterial.customProgramCacheKey = () => "night-shift-stage-led-v2";
   const stageTiles = new THREE.InstancedMesh(stageTileGeometry, stageTileMaterial, stageTileSpecs.length);
   stageTiles.name = "night-shift-stage-floor-tiles";
   const tileMatrix = new THREE.Matrix4();
@@ -1860,21 +1969,27 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   const eqBars = new THREE.InstancedMesh(eqGeometry, eqMaterial, eqSpecs.length);
   eqBars.name = "night-shift-stage-eq";
 
-  // Spinning turbine rotors recessed beneath the 4 AC launcher louvers (1 instanced draw call).
+  // Spinning 6-blade dual-vane turbine rotors recessed strictly beneath the AC louver slats (y <= 0.148).
   const rotorParts = [];
-  const hub = new THREE.CylinderGeometry(0.32, 0.36, 0.022, 10);
+  const hub = new THREE.CylinderGeometry(0.28, 0.36, 0.014, 12);
   rotorParts.push(hub);
-  for (let blade = 0; blade < 4; blade += 1) {
-    const angle = blade * (Math.PI / 2);
-    const fin = new THREE.BoxGeometry(1.56, 0.016, 0.28);
+  const hubRing = new THREE.CylinderGeometry(0.46, 0.48, 0.008, 12);
+  hubRing.translate(0, -0.002, 0);
+  rotorParts.push(hubRing);
+  for (let blade = 0; blade < 6; blade += 1) {
+    const angle = blade * (Math.PI / 3);
+    const fin = new THREE.BoxGeometry(1.52, 0.008, 0.22);
     fin.rotateY(angle);
     rotorParts.push(fin);
+    const innerVane = new THREE.BoxGeometry(0.88, 0.008, 0.13);
+    innerVane.rotateY(angle + Math.PI / 6);
+    rotorParts.push(innerVane);
   }
   const rotorGeometry = mergeOwnedGeometries(rotorParts);
   const rotorMaterial = new THREE.MeshStandardMaterial({
-    color: 0x67798a,
-    metalness: 0.64,
-    roughness: 0.36,
+    color: 0x526476,
+    metalness: 0.48,
+    roughness: 0.46,
   });
   const rotors = new THREE.InstancedMesh(rotorGeometry, rotorMaterial, layout.acLaunchers.length);
   rotors.name = "night-shift-ac-rotors";
@@ -1931,7 +2046,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     for (const [index, launcher] of layout.acLaunchers.entries()) {
       const speed = launcher.kind === "route" ? 2.4 : 3.6;
       const yaw = (timeSeconds * speed + index * 0.8) % (Math.PI * 2);
-      animPos.set(launcher.x, 0.145, launcher.z);
+      animPos.set(launcher.x, 0.143, launcher.z);
       animQuat.setFromAxisAngle(yAxis, yaw);
       animScale.set(1, 1, 1);
       animMatrix.compose(animPos, animQuat, animScale);

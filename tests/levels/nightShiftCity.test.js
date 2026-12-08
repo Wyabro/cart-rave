@@ -864,6 +864,77 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
 
     finish.dispose();
   });
+
+  it("upgrades club stage plinths, AC turbine bellmouths/rotors, and LED tiles without adding draw calls or breaking clearance", () => {
+    const root = new THREE.Group();
+    const finish = createNightShiftArenaFinish(
+      root,
+      NIGHT_SHIFT_BLOCKOUT_LAYOUT,
+      3.4,
+      2.8,
+      [],
+      { reducedMotion: false },
+    );
+    // Exact mesh count stays flat (8 arena finish meshes: hardware, signals, eq, rotors, updraft, stageTiles, clubWashes, partyMotes).
+    expect(root.children).toHaveLength(8);
+
+    const hardware = root.getObjectByName("night-shift-stage-hardware");
+    const signals = root.getObjectByName("night-shift-stage-signals");
+    const rotors = root.getObjectByName("night-shift-ac-rotors");
+    const stageTiles = root.getObjectByName("night-shift-stage-floor-tiles");
+    expect(rotors).toBeTruthy();
+    expect(stageTiles).toBeTruthy();
+    expect(stageTiles.material.customProgramCacheKey?.()).toBe("night-shift-stage-led-v2");
+    expect(stageTiles.material.fragmentShader).toContain("diodeHotspot");
+    expect(stageTiles.material.fragmentShader).toContain("microMask");
+
+    // 6-blade dual-vane rotor has valid unit normals and stays compact inside the bellmouth.
+    const rPos = rotors.geometry.getAttribute("position");
+    const rNorm = rotors.geometry.getAttribute("normal");
+    expect(rPos.count).toBeGreaterThan(250);
+    expect(rPos.array.every(Number.isFinite)).toBe(true);
+    expect(rNorm.array.every(Number.isFinite)).toBe(true);
+    for (let i = 0; i < rNorm.count; i += 1) {
+      expect(Math.hypot(rNorm.getX(i), rNorm.getY(i), rNorm.getZ(i))).toBeCloseTo(1, 3);
+    }
+
+    // Stage top clearance (< 3.43) and AC turbine well clearance (< 0.19) hold on both hardware & signals.
+    for (const mesh of [hardware, signals]) {
+      const pos = mesh.geometry.getAttribute("position");
+      for (let i = 0; i < pos.count; i += 1) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        if (Math.abs(Math.abs(x) - 23) < 6 && Math.abs(z) < 6) {
+          expect(y).toBeLessThan(3.43);
+        }
+        for (const launcher of NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers) {
+          if (Math.abs(x - launcher.x) < launcher.halfWidth - 0.05
+            && Math.abs(z - launcher.z) < launcher.halfWidth - 0.05) {
+            expect(y).toBeLessThan(0.19);
+          }
+        }
+      }
+    }
+
+    // Verify cylindrical subwoofer cones exist on stage flanks (N/S faces have non-axis-aligned X/Y cylinder normals).
+    const hwPos = hardware.geometry.getAttribute("position");
+    const hwNorm = hardware.geometry.getAttribute("normal");
+    let subConeVerts = 0;
+    for (let i = 0; i < hwPos.count; i += 1) {
+      const x = hwPos.getX(i);
+      const y = hwPos.getY(i);
+      const z = hwPos.getZ(i);
+      if (Math.abs(Math.abs(x) - 23) < 5.5 && Math.abs(Math.abs(z) - 6.08) < 0.05 && y > 1.0 && y < 2.2) {
+        const nx = Math.abs(hwNorm.getX(i));
+        const ny = Math.abs(hwNorm.getY(i));
+        if (nx > 0.2 && ny > 0.2) subConeVerts += 1;
+      }
+    }
+    expect(subConeVerts).toBeGreaterThan(200);
+
+    finish.dispose();
+  });
 });
 
 describe("Night Shift city sprawl shader", () => {
