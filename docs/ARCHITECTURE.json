@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-08T20:45:43.344Z",
-    "commit": "bce4e91d"
+    "at": "2026-12-08T20:48:59.194Z",
+    "commit": "ac34c44c"
   },
-  "source_digest": "e348c4cb",
+  "source_digest": "a34bdb9e",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1191,11 +1191,17 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "Medium": 7,
+          "Medium": 8,
           "High": 8,
           "Low": 2
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "DEPS-THREE-1-PT-1 — 4-arena rendering, postFX, and cart materials on Three.js 0.187.0",
+            "notes": "**Owed: Wyatt playtest — DEPS-THREE-1-PT-1 — all four arenas, bloom/postFX, shadows, and cart neon/shades materials render cleanly with zero WebGL/shader errors on Three.js 0.187.0.** Local build (not yet deployed).<br>1. Launch locally (`npm run dev:local`) and inspect the menu cart showcase + Customize preview: verify cart chrome, neon trim, patterns, and shades look unchanged with zero console/WebGL errors.<br>2. Load a quick Solo round on Cart Rave, Sundial, Storerooms, and Night Shift: verify lighting, bloom, custom sky/ocean/spotlight shaders, and Low-tier toggle render cleanly without black frames or artifacts.",
+            "ship1": null
+          },
           {
             "pri": "Medium",
             "item": "DEPS-ANIME-1-PT-1 — UI/HUD & cart pulse animations after animejs 5.0.1 upgrade",
@@ -1304,7 +1310,7 @@
         "title": "Tech Debt",
         "counts": {
           "Medium": 3,
-          "Low": 13
+          "Low": 12
         },
         "rows": [
           {
@@ -1375,13 +1381,6 @@
             "id": "DEPS-RAPIER-2",
             "item": "Upgrade `@dimforge/rapier3d` + `@dimforge/rapier3d-simd` `0.20.0` → `0.21.0`",
             "notes": "**Lane: Critical** (physics & WASM invariant; filed 12-08). Upgrade both `@dimforge/rapier3d` and `@dimforge/rapier3d-simd` to `0.21.0` (latest). Verify Rapier WASM boot, SIMD fallback, determinism, `npm run build`, `npm run qa`, and full battery + physics playtest. Do not reopen `RAPIER-MAJOR-1` or `DEPS-MAJOR-1`.",
-            "ship1": null
-          },
-          {
-            "pri": "Low",
-            "id": "DEPS-THREE-1",
-            "item": "Upgrade `three` `0.185.1` → `0.187.0` + `@types/three` `0.185.4` → `0.187.0`",
-            "notes": "**Lane: Critical** (renderer, shaders, postFX, cart material traverse; filed 12-08). Upgrade `three` and `@types/three` together to `0.187.0` (latest). Check Three.js r186/r187 migration notes (materials, postprocessing, WebGLRenderer), verify `npm run build`, `npm run qa`, and `npm run qa:visual` (zero black frames).",
             "ship1": null
           },
           {

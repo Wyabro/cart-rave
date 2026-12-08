@@ -12,6 +12,11 @@ Chronological record of shipped work, newest first.
 > **Convention:** As items ship, move their completed writeup here (out of ROADMAP.md / project-state.md).
 
 ---
+### December 8, 2026 — DEPS-THREE-1 (three + @types/three 0.185.1 → 0.187.0)
+
+- *(Tech Debt · Low · Critical)* **DEPS-THREE-1** — ✅ **IMPLEMENTED LOCALLY 12-08**. Upgraded `three` and `@types/three` from `0.185.1` to `0.187.0` (cart material traverse untouched). Verified `npm run typecheck` (0 errors under TS 7.0.2), `npm run build` (326 modules; `three` chunk `689.70 → 709.42 kB` raw / `+3.07 kB` gzip), `npm run qa` (269/269 test files, 2,763/2,763 tests, all 7 stages green), and headless WebGL `blackframes` across all 4 arenas (`maxFullRun=0`: Classic 30f `0.5430`, Sundial 10f `0.2011`, Storerooms 10f `0.1285`, Night Shift 10f `0.1279`). Playtest seeded: `DEPS-THREE-1-PT-1`.
+
+---
 ### December 8, 2026 — DEPS-ANIME-1 (animejs 4.5.0 → 5.0.1)
 
 - *(Tech Debt · Low · Critical)* **DEPS-ANIME-1** — ✅ **IMPLEMENTED LOCALLY 12-08**. Upgraded `animejs` `4.5.0` → `5.0.1`. Audited `src/animations.js` call sites, confirmed `animejs/adapters/three` auto-registers on import and `engine.js` still binds `requestAnimationFrame` (compatible with `perfPump.js`). Added unmocked v5 runtime compatibility suite `tests/ui/animejsV5Compat.test.js` (4/4 passing alongside `tests/ui/animations.test.js` 8/8). Verified `npm run build` (326 modules; `animejs` chunk 48.31 → 59.42 kB raw), `npm run qa:visual` (PASS, `maxFullRun=0`), and full `npm run qa` (269/269 test files, 2,763/2,763 tests, all 7 stages green). Playtest seeded: `DEPS-ANIME-1-PT-1`.
