@@ -18,7 +18,7 @@ const ENDPOINT = "/api/captures";
  * @param {string} text
  * @returns {Promise<string|null>}
  */
-export async function gzipUtf8ToBase64(text) {
+async function gzipUtf8ToBase64(text) {
   if (typeof CompressionStream !== "function") return null;
   try {
     const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));

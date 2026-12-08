@@ -9,8 +9,8 @@ const FLOOR_THICKNESS = 0.4;
 const WALL_HEIGHT = 1.2;
 const WALL_THICKNESS = 0.5;
 /** Muted overcast sky — readable, not blown out. */
-export const TEST_ARENA_SKY = 0x586274;
-export const TEST_ARENA_FOG_DENSITY = 0.0032;
+const TEST_ARENA_SKY = 0x586274;
+const TEST_ARENA_FOG_DENSITY = 0.0032;
 
 /**
  * Minimal flat arena: soft daylight, grid floor, low boundary walls.
