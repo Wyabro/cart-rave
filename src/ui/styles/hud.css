@@ -1697,21 +1697,7 @@
   margin-top: 2px;
 }
 
-/* HUD-FEED-FLIP-1: Halftone backing on marquee score floats + Glitch/Halftone kill-feed emphasis */
-#hud .hud-score-float[data-marquee="1"] {
-  isolation: isolate;
-}
-#hud .hud-score-float[data-marquee="1"]::before {
-  content: "";
-  position: absolute;
-  inset: -8px -18px;
-  z-index: -1;
-  border-radius: 6px;
-  background-image: radial-gradient(rgba(255, 229, 61, 0.28) 1.25px, transparent 1.25px);
-  background-size: 6px 6px;
-  opacity: 0.72;
-  pointer-events: none;
-}
+/* HUD-FEED-FLIP-1: Glitch/Halftone kill-feed emphasis */
 #hud .hud-feed-row[data-emphasis="savage"],
 #hud .hud-feed-row[data-emphasis="carnage"] {
   border-left: 3px solid var(--color-combo-t2, #ff3366);

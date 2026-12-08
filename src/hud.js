@@ -2797,7 +2797,6 @@ export function showScoreFloat(reward, cause) {
   const el = document.createElement("div");
   el.className = "hud-score-float";
   const isMarquee = Boolean(reward.leader > 0 || reward.multiplier >= 2 || cause === "spill_bonus");
-  if (isMarquee) el.dataset.marquee = "1";
 
   const amount = document.createElement("div");
   amount.className = "hud-score-float-amt";
