@@ -195,7 +195,7 @@ Offline Solo reached results. Owed: **NIGHT-SHIFT-DETAIL-PT-1**, Friends **NIGHT
 
 2026-12-08 (**Wyatt playtest export**) — closed 15 playtests and 14 parent cards. The export and the original score-float failure are in completed-work.
 
-2026-12-10 (**SLICKROCK-DISTANCE-1** · **PAN-1** · **FACES-1** · **GROUND-1** · **BIRDS-1** local) — tiered aerial perspective and four distant silhouettes; a 7-20 m meso field, three-lane wear network and flank rock on the pan; 3-8 m ledges, 2-3 m bedding and non-extruded fins on the faces; grounded props with a hash cadence; and birds whose wing outline survives a 10 px silhouette because the feather notches moved into vertex colour. Frame luma holds within 6. Owed: SLICKROCK-{DISTANCE,PAN-1,FACES,GROUND,LIFE}-PT-1. Earlier logs: [2026-12-09 → 12-10](./archive/status-log-2026-12-09-to-10.md).
+2026-12-10 (**SLICKROCK-DISTANCE-1** · **PAN-1** · **FACES-1** · **GROUND-1** · **BIRDS-1** · **FOLK-1** local) — tiered aerial perspective and four distant silhouettes; a 7-20 m meso field, three-lane wear network and flank rock on the pan; 3-8 m ledges, 2-3 m bedding and non-extruded fins on the faces; grounded props with a hash cadence; birds whose wing outline survives a 10 px silhouette; and folk props off the toy palette (highliner balance pose, raft wake, dusty jeeps). Frame luma holds within 6. Owed: SLICKROCK-{DISTANCE,PAN-1,FACES,GROUND,LIFE}-PT-1. Earlier logs: [2026-12-09 → 12-10](./archive/status-log-2026-12-09-to-10.md).
 
 Older session logs (2026-11-30 and earlier): [archive/README.md](./archive/README.md)
 ([status-log-2026-09-14-to-11-30.md](./archive/status-log-2026-09-14-to-11-30.md)).

@@ -174,7 +174,9 @@ function createRafts(material, riverX, waterY, routeEndZ) {
   const flotilla = [
     { gap: 0, drift: 0, color: 0xdf6b28 },
     { gap: 26, drift: 0.9, color: 0xe5bb37 },
-    { gap: 55, drift: -0.9, color: 0x8d6bdd },
+    // Third raft was a saturated violet, which read as a bath toy against the river. Faded
+    // red keeps the three hulls distinguishable without leaving the raft palette.
+    { gap: 55, drift: -0.9, color: 0xb14a35 },
   ];
   const outline = [[0, -2.62], [0.85, -2.31], [1.12, -1.33], [1.12, 1.33], [0.84, 2.42],
     [0, 2.72], [-0.84, 2.42], [-1.12, 1.33], [-1.12, -1.33], [-0.85, -2.31]];
@@ -206,10 +208,12 @@ function createRafts(material, riverX, waterY, routeEndZ) {
       rod([x + side * 0.14, 1.10, z], [x + side * 0.35, 0.95, z + 0.26], 0.066, 0xb27858),
     );
   }
-  // Small foam curls break the river surface at the stern as the raft drifts.
+  // Foam wake off the stern: two curls was a hint, four with a longer trail reads as a wake
+  // from the rim 460 ft above, and it rides the existing crew geometry so it costs no draw.
   for (const side of [-1, 1]) {
-    parts.push(oval(side * 0.81, -0.07, -2.43, 0.10, 0.025, 0.82, 0xc5d8cb));
-    parts.push(oval(side * 0.58, -0.08, -3.50, 0.064, 0.023, 0.55, 0xaec8c3));
+    parts.push(oval(side * 0.83, -0.07, -2.55, 0.115, 0.026, 1.25, 0xd2e2d6));
+    parts.push(oval(side * 0.70, -0.08, -3.85, 0.086, 0.024, 0.95, 0xc3d8d0));
+    parts.push(oval(side * 0.52, -0.09, -5.05, 0.060, 0.022, 0.72, 0xb3cac4));
   }
   const crews = batch("slickrock-raft-crews", mergeParts(parts), material, flotilla.length);
 

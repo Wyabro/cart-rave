@@ -497,8 +497,10 @@ function createCanyonHighline(start, end) {
       const part = 5 + i * 6;
       const lift = side * balance * 0.23;
       jointA.set(shoulderX + side * 0.17, 1.51 + bob, 0.04 + side * 0.11);
-      jointB.set(shoulderX + side * 0.43, 1.56 + bob + lift, 0.08 + side * 0.34);
-      jointC.set(shoulderX + side * 0.65, 1.59 + bob + lift * 1.65, 0.02 + side * 0.59);
+      // Balance arms hang down and out from the shoulder with the hands flexed back up — the
+      // shipped pose went out and *up*, a straight T that read as a mannequin at 90 m.
+      jointB.set(shoulderX + side * 0.33, 1.335 + bob + lift * 0.55, 0.06 + side * 0.30);
+      jointC.set(shoulderX + side * 0.575, 1.405 + bob + lift * 1.4, -0.02 + side * 0.52);
       limb(part, jointA, jointB, 0.085);
       limb(part + 1, jointB, jointC, 0.064);
       oval(part + 2, jointC.x, jointC.y, jointC.z, 0.08, 0.057, 0.054);
@@ -1754,8 +1756,10 @@ export function dressCanyon(root, ctx) {
     geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
     return geo;
   };
-  const bodyGeo = paintVertexColor(new THREE.BoxGeometry(1.45, 0.65, 3.2).translate(0, 0.5, 0), 0xd93824);
-  const cabGeo = paintVertexColor(new THREE.BoxGeometry(1.32, 0.56, 1.25).translate(0, 1.05, 0.35), 0xf4ecdc);
+  // Faded oxide red over dusty cream: the shipped bright red + cream at roughness 0.45 read as
+  // a product-lit toy at 460 ft down the canyon.
+  const bodyGeo = paintVertexColor(new THREE.BoxGeometry(1.45, 0.65, 3.2).translate(0, 0.5, 0), 0xa8452c);
+  const cabGeo = paintVertexColor(new THREE.BoxGeometry(1.32, 0.56, 1.25).translate(0, 1.05, 0.35), 0xdfd6c2);
   const glassGeo = paintVertexColor(new THREE.BoxGeometry(1.35, 0.34, 1.05).translate(0, 1.0, 0.4), 0x1b2630);
   const truckMergedGeo = mergeGeometries([bodyGeo, cabGeo, glassGeo], false);
   bodyGeo.dispose();
@@ -1768,7 +1772,7 @@ export function dressCanyon(root, ctx) {
   axleWheelR.dispose();
   ownedGeometries.push(truckMergedGeo, axleGeo);
 
-  const truckChassisMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.08 });
+  const truckChassisMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.03 });
   extras.push(truckChassisMat);
   const tireMat = material(0x18181a, 0.9);
   truckGroup.add(new THREE.Mesh(truckMergedGeo, truckChassisMat));
@@ -2104,7 +2108,9 @@ export function dressCanyon(root, ctx) {
   const jeepCanvasMat = material(0xcdb78c, 0.97);
   const jeepWheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.1 });
   extras.push(jeepTrimMat, jeepWheelMat);
-  const jeepPaintHexes = [0xc9441f, 0x3f6a8a, 0xd8b23a, 0x4e6b3a, 0xb02a2a, 0xe8e4d8, 0x6a4a8a, 0x2f2f33];
+  // Dusty desert tones: the shipped roster carried pure blue, violet and bright white, which
+  // read as toy cars at the 200 m these crawl at across the mesa tops.
+  const jeepPaintHexes = [0xc9441f, 0x6d7361, 0xd8b23a, 0x4e6b3a, 0xb02a2a, 0xb8ad97, 0x9a6b4a, 0x2f2f33];
 
   const crawlers = new THREE.Group();
   crawlers.name = "slickrock-rock-crawlers";
