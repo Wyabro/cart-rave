@@ -60,23 +60,14 @@ describe("Night Shift blockout", () => {
     }
   });
 
-  it("aims two route units outward and keeps two stronger vertical units", () => {
-    const [west, east, north, south] = NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers;
-    expect(west).toMatchObject({
-      kind: "route", x: -5, z: 0, targetX: -23, targetZ: 0,
-      halfWidth: 2.1, cooldownMs: 750, horizontalSpeed: 20, verticalSpeed: 22.5,
-    });
-    expect(east).toMatchObject({ ...west, id: "east-route", x: 5, targetX: 23 });
-    expect(north).toMatchObject({ kind: "vertical", x: 0, z: 11, cooldownMs: 750, verticalSpeed: 29.25 });
-    expect(south).toMatchObject({ kind: "vertical", x: 0, z: -11, cooldownMs: 750, verticalSpeed: 29.25 });
-    expect(north.verticalSpeed).toBeGreaterThan(west.verticalSpeed);
-    expect(south.verticalSpeed).toBeGreaterThan(east.verticalSpeed);
-  });
-
-  it("keeps elevated roofs as AC-launch targets, not driveable ramps", () => {
-    const source = readFileSync(new URL("../../src/levels/rooftop.js", import.meta.url), "utf8");
-    expect(source).not.toContain("addRamp(");
-    expect(source).not.toContain("RAMP_");
+  it("keeps both aimed vents clear of the four diagonal spawn lanes", () => {
+    for (const vent of NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers) {
+      if (vent.kind !== "route") continue;
+      const clearance = Math.abs(Math.abs(vent.x) - Math.abs(vent.z)) / Math.SQRT2;
+      expect(clearance).toBeGreaterThan(vent.halfWidth * Math.SQRT2 + CONFIG.cart.size.x);
+      expect(vent.targetX).toBe(Math.sign(vent.x) * 23);
+      expect(Math.abs(vent.targetZ)).toBeLessThan(3);
+    }
   });
 
   it("matches four supported platforms to the exact diagonal spawn poses", () => {
@@ -115,6 +106,8 @@ describe("Night Shift blockout", () => {
     const previousRigidBodyDesc = rapier.RigidBodyDesc;
     const previousColliderDesc = rapier.ColliderDesc;
     const previousCombineRule = rapier.CoefficientCombineRule;
+    const previousTriMeshFlags = rapier.TriMeshFlags;
+    rapier.TriMeshFlags ??= { FIX_INTERNAL_EDGES: 1, ORIENTED: 2 };
     if (!rapier.CoefficientCombineRule) {
       rapier.CoefficientCombineRule = { Average: 0, Min: 1, Multiply: 2, Max: 3 };
     }
@@ -126,14 +119,18 @@ describe("Night Shift blockout", () => {
         },
       }),
     };
+    const describeCollider = (shape) => ({
+      ...shape,
+      setTranslation(x, y, z) { this.offset = { x, y, z }; return this; },
+      setFriction(value) { this.friction = value; return this; },
+      setRestitution(value) { this.restitution = value; return this; },
+      setFrictionCombineRule(rule) { this.frictionCombineRule = rule; return this; },
+      setRestitutionCombineRule(rule) { this.restitutionCombineRule = rule; return this; },
+    });
     rapier.ColliderDesc = {
-      cuboid: (x, y, z) => ({
-        halfExtents: { x, y, z },
-        setFriction(value) { this.friction = value; return this; },
-        setRestitution(value) { this.restitution = value; return this; },
-        setFrictionCombineRule(rule) { this.frictionCombineRule = rule; return this; },
-        setRestitutionCombineRule(rule) { this.restitutionCombineRule = rule; return this; },
-      }),
+      cuboid: (x, y, z) => describeCollider({ halfExtents: { x, y, z } }),
+      convexHull: (vertices) => describeCollider({ vertices }),
+      trimesh: (vertices, indices, flags) => describeCollider({ vertices, indices, flags }),
     };
     let nextHandle = 1;
     const bodies = new Map();
@@ -184,16 +181,74 @@ describe("Night Shift blockout", () => {
       const colliders = level.recordColliderHandles
         .map((handle) => world.getCollider(handle))
         .filter(Boolean);
-      // 1 mainRoof + 2 highRoofs + 4 spawnPlatforms = 7 floor colliders.
-      expect(colliders).toHaveLength(7);
+      // 1 mainRoof + 2 highRoofs + 2 ramps + 4 spawnPlatforms = 9 floor colliders.
+      expect(colliders).toHaveLength(9);
+      const roofSize = NIGHT_SHIFT_BLOCKOUT_LAYOUT.mainRoofs[0];
+      const mainRoof = scene.getObjectByName("night-shift-blockout").children.find((object) =>
+        object.geometry?.parameters?.width === roofSize.width && object.position.y < 0);
+      for (const ramp of NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps) {
+        const name = ramp.x < 0 ? "west" : "east";
+        const mesh = scene.getObjectByName(`night-shift-prop-${name}-ramp`);
+        const positions = mesh.geometry.getAttribute("position");
+        const normals = mesh.geometry.getAttribute("normal");
+        const uv = mesh.geometry.getAttribute("uv");
+        const topGroups = mesh.geometry.groups.filter(({ materialIndex }) => mesh.material[materialIndex] === mainRoof.material);
+        expect(topGroups).toHaveLength(1);
+        const [{ start, count }] = topGroups;
+        for (let vertex = 0; vertex < positions.count; vertex++) {
+          const isTop = vertex >= start && vertex < start + count;
+          expect(isTop).toBe(normals.getY(vertex) > 0.5);
+          if (isTop) {
+            expect(uv.getX(vertex)).toBeCloseTo(0.5 + positions.getX(vertex) / roofSize.width);
+            expect(uv.getY(vertex)).toBeCloseTo(0.5 - positions.getZ(vertex) / roofSize.depth);
+          }
+        }
+        const surface = colliders.find(({ desc }) => desc.indices
+          && Math.abs(desc.vertices[0] - ramp.x) === ramp.halfWidth);
+        const crestLeft = (ramp.heights.length - 1) * 2;
+        const deckStart = (ramp.heights.length - 1) * 6;
+        const deckEnd = deckStart + 18;
+        const deckIndices = surface.desc.indices.slice(deckStart, deckEnd);
+        const entryIndices = surface.desc.indices.slice(deckEnd);
+        const uphill = Math.sign(ramp.crestZ - ramp.toeZ);
+        const inward = -uphill;
+        expect(entryIndices.includes(0)).toBe(true);
+        expect(entryIndices.includes(ramp.sideEntry.endSegment * 2)).toBe(true);
+        for (const index of entryIndices) {
+          const [x, y, z] = surface.desc.vertices.slice(index * 3, index * 3 + 3);
+          const offset = inward * (x - ramp.x);
+          expect(offset).toBeGreaterThanOrEqual(ramp.halfWidth);
+          expect(offset).toBeLessThanOrEqual(ramp.halfWidth + ramp.sideEntry.width);
+          expect(uphill * (z - ramp.toeZ)).toBeGreaterThanOrEqual(0);
+          if (offset === ramp.halfWidth + ramp.sideEntry.width) expect(y).toBe(0);
+        }
+        const entryMesh = scene.getObjectByName(`night-shift-${name}-side-entry`);
+        expect(entryMesh.material).toBe(mainRoof.material);
+        expect(deckIndices.includes(crestLeft)).toBe(true);
+        expect(deckIndices.includes(crestLeft + 1)).toBe(true);
+        expect(ramp.heights.at(-1) - ramp.heights.at(-2)).toBeLessThan(0.01);
+        expect(ramp.halfWidth).toBeGreaterThan(CONFIG.cart.size.x);
+
+        for (const [z, surfaceY] of [[ramp.toeZ, ramp.heights[0]], [ramp.crestZ, ramp.heights.at(-1)]]) {
+          for (const x of [ramp.x - ramp.halfWidth, ramp.x + ramp.halfWidth]) {
+            const ys = [];
+            for (let i = 0; i < positions.count; i++) {
+              if (positions.getX(i) === x && positions.getZ(i) === z) ys.push(positions.getY(i));
+            }
+            expect(Math.min(...ys)).toBeCloseTo(surfaceY - 0.18);
+            expect(Math.max(...ys)).toBeCloseTo(surfaceY);
+          }
+        }
+      }
       const minCombine = rapier.CoefficientCombineRule?.Min;
       for (const x of [-23, 23]) {
         const deck = colliders.find((collider) => {
           const center = collider.translation();
           return center.x === x && center.z === 0 && center.y > 2.8;
         });
-        expect(deck.translation().y + deck.desc.halfExtents.y).toBeCloseTo(3.4);
-        expect(deck.desc.halfExtents).toEqual({ x: 6, y: 0.3, z: 6 });
+        expect(deck.translation().y + deck.desc.offset.y + deck.desc.halfExtents.y).toBeCloseTo(3.35);
+        expect(deck.desc.halfExtents.x).toBe(6);
+        expect(deck.desc.halfExtents.z).toBe(6);
         expect(deck.desc).toMatchObject({
           friction: config.record.friction,
           restitution: config.record.restitution,
@@ -206,8 +261,9 @@ describe("Night Shift blockout", () => {
         .filter(Boolean);
       expect(propColliders).toHaveLength(NIGHT_SHIFT_BLOCKOUT_LAYOUT.propBoxes.length);
       for (const collider of [...colliders, ...propColliders]) {
-        const { x, y, z } = collider.translation();
         const half = collider.desc.halfExtents;
+        if (!half) continue;
+        const { x, y, z } = collider.translation();
         const overlapsDeck = Math.abs(Math.abs(x) - 23) < 6 + half.x
           && Math.abs(z) < 6 + half.z;
         if (overlapsDeck) expect(y + half.y).toBeLessThanOrEqual(3.4 + 1e-6);
@@ -242,6 +298,8 @@ describe("Night Shift blockout", () => {
         for (let index = 0; index < vertices.count; index++) {
           if (Math.abs(Math.abs(vertices.getX(index)) - 23) < 6
             && Math.abs(vertices.getZ(index)) < 6) {
+            if (NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.some(v => v.kind === "vertical"
+              && Math.abs(vertices.getX(index) - v.x) <= v.halfWidth && Math.abs(vertices.getZ(index) - v.z) <= v.halfWidth)) continue;
             raisedDeckVertices.push(vertices.getY(index));
           }
         }
@@ -250,7 +308,10 @@ describe("Night Shift blockout", () => {
       }
       const allEdgeColliders = level.boothColliderHandles.map((handle) => world.getCollider(handle));
       // 2 highRoofPlinths + 4 spawn supports + 2 north/south edge baffles = 8 edge colliders.
-      expect(allEdgeColliders).toHaveLength(8);
+      expect(allEdgeColliders).toHaveLength(14);
+      for (const collider of allEdgeColliders.slice(8)) {
+        expect(collider.desc.frictionCombineRule).toBe(rapier.CoefficientCombineRule.Min);
+      }
       const plinthColliders = allEdgeColliders.slice(0, 2);
       for (const [index, plinth] of NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths.entries()) {
         expect(plinthColliders[index].translation()).toEqual({ x: plinth.x, y: 1.4, z: plinth.z });
@@ -260,7 +321,7 @@ describe("Night Shift blockout", () => {
           frictionCombineRule: minCombine,
         });
       }
-      const perimeterColliders = allEdgeColliders.slice(2);
+      const perimeterColliders = allEdgeColliders.slice(2, 8);
       const expected = [
         ...getNightShiftSpawnPlatforms(config).map((platform) => ({
           x: platform.x, y: 1.85, z: platform.z, yaw: platform.yaw, halfSize: [3, 1.85, 2],
@@ -327,7 +388,8 @@ describe("Night Shift blockout", () => {
           }
         }
         expect(centerVertices.length, launcher.id).toBeGreaterThan(0);
-        expect(Math.max(...centerVertices), launcher.id).toBeLessThan(0.19);
+        expect(Math.max(...centerVertices), launcher.id).toBeLessThan(launcher.surfaceY + 0.19);
+        expect(Math.max(...centerVertices)).toBeGreaterThan(launcher.surfaceY + 0.15);
       }
       level.applyQualityTier({ skyExtras: false });
       expect(signals.visible).toBe(true);
@@ -348,6 +410,7 @@ describe("Night Shift blockout", () => {
     } finally {
       rapier.RigidBodyDesc = previousRigidBodyDesc;
       rapier.ColliderDesc = previousColliderDesc;
+      rapier.TriMeshFlags = previousTriMeshFlags;
       rapier.CoefficientCombineRule = previousCombineRule;
     }
   });

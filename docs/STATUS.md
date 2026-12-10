@@ -63,7 +63,7 @@ Wyatt advances the marker.
 **BOOT-TBT-1 join-load ship 09-14:** prod `a29736a1` Worker
 `241bb329-6ef1-444a-ab1c-82fbd47114c7`. VERIFY_OK `index-CEplJ-zV.js`, 28 refs,
 0×404, exclusive-lock symbol live. Battery 8/8. **JOIN-LOAD-PT-1** CLOSED PASS 12-08.
-**ORCH-QA-1** landed locally 12-08 (Rapier lock/raycast, pause/podium/rotation/hop fixes + runtime tests); **ORCH-QA-1-PT-1** owed.
+**ORCH-QA-1** landed locally 12-08 (Rapier lock/raycast, pause/podium/rotation/hop fixes + runtime tests); **ORCH-QA-1-PT-1** Wyatt PASS 12-09.
 
 **Closed cards keep their narrative in their own docs, not here** — Sundial
 ([handover](./planning/art-pass-sundial-handover.md); read its "Traps that cost time" before any
@@ -114,7 +114,7 @@ Live rows only. Shipped and closed cards live in
 | SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1 | Sundial 4-card pass (ocean/sky, booths, gnomon, horizon) | ✅ CLOSED 12-08 — shipped `4c93db67`; Wyatt PASS via visual-review |
 | STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1 | Storerooms 4-card pass (ceiling, booths, pile, perimeter/carpet) | ✅ CLOSED 12-08 — shipped `39157b24`; Wyatt PASS via visual-review |
 | STORE-GFX-LIGHT-1 | Storerooms dark fog/exposure/spotlight fix | ✅ CLOSED 12-08 — local; Wyatt PASS via visual-review |
-| STORE-GFX-FOG-1 | Storerooms dark fog middle ground (`0x28231b` @ `0.021`, exp `0.47`) | ✅ local; **STORE-GFX-FOG-1-PT-1** owed |
+| STORE-GFX-FOG-1 | Storerooms dark fog middle ground (`0x28231b` @ `0.021`, exp `0.47`) | ✅ **STORE-GFX-FOG-1-PT-1** Wyatt PASS 12-09 on local export HEAD `c4abef83` |
 | RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1 | Cart Rave 4-card pass (atmo, booths/pit, center, bowl/crowd) | ✅ CLOSED 12-08 — shipped `f007ed4b`; Wyatt PASS via visual-review |
 | SHATTER-GFX-1 | Cart death explosion overhaul | ✅ CLOSED 12-08 — shipped `6745892b`; Wyatt PASS via visual-review |
 | DEATH-ARENA-GFX-1 | Sundial water-death + arena finishes | ✅ CLOSED 12-08 — shipped `c5419f61`; Wyatt PASS via visual-review |
@@ -124,7 +124,7 @@ Live rows only. Shipped and closed cards live in
 
 ### Next actions
 
-1. **DEPS-ANIME-1-PT-1** (FAIL 12-08: weird dots around marquee `+6` score floats — halftone backing). Remaining owed: **NET-LAG-PT-2** `[2pc]` (retest prod `22608488`; F8 both machines), **SNAP-FINITE-PT-1** `[2pc]`. Deferred: **SHARD-PT-2** (launch day).
+1. Local playtests owed: **NIGHT-SHIFT-POLISH-PT-1**, **SLICKROCK-GRAYBOX-PT-1**, and **MENU-LOGO-SPARK-CLIP-PT-1**. Two-PC playtests owed: **NET-LAG-PT-2** `[2pc]` (retest prod `22608488`; F8 both machines), **SNAP-FINITE-PT-1** `[2pc]`. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
 
@@ -193,7 +193,11 @@ with its own loading and countdown labels and the existing Cart Rave music and c
 midrise silhouettes, and street lighting. High and Low browser captures are in `.diag-captures`.
 Offline Solo reached results. Owed: **NIGHT-SHIFT-DETAIL-PT-1**, Friends **NIGHT-SHIFT-PICKER-PT-1**.
 
-2026-12-08 (**Playtest export sweep**) — closed 15 Wyatt PASSed playtest cards (`AI-QA-PT-1`, `CLUTCH-SLOMO-PT-1`, `COUNTDOWN-KINETIC-1-PT-1`, `DEPS-RAPIER-2-PT-1`, `DEPS-THREE-1-PT-1`, `FEEL-POLISH-1-PT-1`, `GLITCH-TECH-PT-1`, `HUD-STANDINGS-PT-1`, `INPUT-COYOTE-1-PT-1`, `NIGHT-SHIFT-PLAY-1-PT-1`, `NIGHT-SHIFT-PLAY-2-PT-1`, `NIGHT-SHIFT-QP-PT-1`, `NIGHT-SHIFT-STAGE-CLEAR-1-PT-1`, `PERF-WATCH-PT-1`, `SETTINGS-SHEET-1-PT-1`) + 14 covered parent cards. Triaged `DEPS-ANIME-1-PT-1` FAIL (halftone dots on marquee score floats).
+2026-12-08 (**Wyatt playtest export**) — closed 15 playtests and 14 parent cards. The export and the original score-float failure are in completed-work.
+
+Local graybox: SLICKROCK-GRAYBOX-PT-1.
+
+2026-12-09 (**Wyatt playtest export**) — 7 local passes recorded in completed-work, including the anime.js score-float retest and Night Shift side-deck routes. Three multiplayer checks were skipped.
 
 Older session logs (2026-11-30 and earlier): [archive/README.md](./archive/README.md)
 ([status-log-2026-09-14-to-11-30.md](./archive/status-log-2026-09-14-to-11-30.md)).

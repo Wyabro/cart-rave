@@ -29,6 +29,7 @@ import * as CameraMod from "../camera.js";
 import * as Entities from "../entities.js";
 import * as Netcode from "../netcode.js";
 import { loadLevel, resolveLevelId, LEVEL_STORAGE_KEY } from "../levels/index.js";
+import { isSlickrockPreview } from "../levels/slickrockPreview.js";
 import { nextQuickplayArenaId } from "../../shared/arenaPool.js";
 import { LEVEL_UNLOCKS } from "../unlockConfig.js";
 import { registerMirrorExclude, clearMirrorExcludes } from "../utils/cheapMirror.js";
@@ -57,6 +58,10 @@ import { STAGE_PRIORITY } from "../ui/centerStage.js";
 // * testArena constants inlined (same as main.js — avoid static import of heavy level module).
 const TEST_ARENA_SKY = 0x586274;
 const TEST_ARENA_FOG_DENSITY = 0.0032;
+const SLICKROCK_PREVIEW_HAZE = 0xb6cee0;
+const SLICKROCK_PREVIEW_FOG_DENSITY = 0.00072;
+const SLICKROCK_PREVIEW_EXPOSURE = 0.54;
+const SLICKROCK_SUN_AZIMUTH = 2.45;
 
 /**
  * Mutable level/arena state shared with main()'s loop and session bridge.
@@ -126,6 +131,8 @@ export function createLevelOrchestration(deps) {
   let setReflectorVisible = null;
   /** @type {((knobs: import("../utils/qualityTiers.js").QualityKnobs) => void) | null} */
   let levelApplyQualityTier = null;
+  /** @type {((launcherId: string) => void) | null} */
+  let levelTriggerLauncherPulse = null;
   let raveShellInitialized = false;
   let raveJuiceInitialized = false;
   let raveJuiceJustBuilt = false;
@@ -252,7 +259,10 @@ export function createLevelOrchestration(deps) {
     // * ART-EXPO-1: each arena carries its own absolute exposure budget (config.postFx
     // * arenaExposure) — no global lock to ride. Same tone-map curve everywhere; only the
     // * exposure scalar moves, so no program-cache rebuild on arena swap.
-    renderer.toneMappingExposure = resolveArenaExposure(resolved);
+    const slickrockPreview = resolved === "testArena" && isSlickrockPreview();
+    renderer.toneMappingExposure = slickrockPreview
+      ? SLICKROCK_PREVIEW_EXPOSURE
+      : resolveArenaExposure(resolved);
     // * ART-FILTER-2: the CRT layer (aberration/scanlines/vignette) applies to ALL
     // * arenas. VHS is still Storerooms-only (below). Seed uniforms from global config.
     if (arcadePass?.uniforms?.uAberration) {
@@ -291,7 +301,13 @@ export function createLevelOrchestration(deps) {
     // * through the setBloomPipeline call above — the old HDR-space save/restore
     // * override is gone (it read as no bloom under the display pipeline on entry,
     // * and its restore stomped the next arena's knobs with HDR values on exit).
-    if (resolved === "testArena") {
+    if (resolved === "testArena" && isSlickrockPreview()) {
+      Effects.setAmbientDustStyle("sunset", CART_COLORS, SLICKROCK_SUN_AZIMUTH);
+      setSceneFog(scene, renderer, {
+        color: SLICKROCK_PREVIEW_HAZE,
+        density: SLICKROCK_PREVIEW_FOG_DENSITY,
+      });
+    } else if (resolved === "testArena") {
       Effects.clearAmbientDust();
       setSceneFog(scene, renderer, { color: TEST_ARENA_SKY, density: TEST_ARENA_FOG_DENSITY });
     } else {
@@ -677,6 +693,7 @@ export function createLevelOrchestration(deps) {
     upgradeRecordReflector = null;
     setReflectorVisible = null;
     levelApplyQualityTier = null;
+    levelTriggerLauncherPulse = null;
     releaseArenaEnvironment(scene);
     lap("dispose");
     // * Let the menu UI / attract hold paint once after dispose so the main thread
@@ -701,6 +718,7 @@ export function createLevelOrchestration(deps) {
       upgradeRecordReflector,
       setReflectorVisible,
       applyQualityTier: levelApplyQualityTier = null,
+      triggerLauncherPulse: levelTriggerLauncherPulse = null,
     } = await loadLevel(selected, scene, world, CONFIG, {
       menuPreview: opts.menuPreview === true,
       reflectorTextureSize: opts.reflectorTextureSize,
@@ -919,6 +937,7 @@ export function createLevelOrchestration(deps) {
     get boothNeonMeshes() { return boothNeonMeshes; },
     get recordLabelMat() { return recordLabelMat; },
     get levelUpdate() { return levelUpdate; },
+    get triggerLauncherPulse() { return levelTriggerLauncherPulse; },
     get sceneExtras() { return sceneExtras; },
     get pendingArenaRotationLevelId() { return pendingArenaRotationLevelId; },
     set pendingArenaRotationLevelId(v) { pendingArenaRotationLevelId = v; },

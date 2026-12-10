@@ -14,12 +14,47 @@ import {
 import { createNightShiftMaterialBundle } from "./nightShiftMaterials.js";
 import { setShatterEnvironment } from "../cartShatter.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
+import { sampleArenaReactive } from "./arenaReactiveLights.js";
 
 const FLOOR_TOP_Y = 0;
 const FLOOR_THICKNESS = 0.6;
 const ARM_HALF_LENGTH = 36;
 const HIGH_ROOF_TOP_Y = 3.4;
 const HIGH_ROOF_SIZE = 12;
+const STAGE_RAMP_RUN = 19;
+const STAGE_RAMP_TOE_EASE = 2;
+const STAGE_RAMP_CREST_EASE = 9;
+const STAGE_RAMP_SEGMENTS = 38;
+const STAGE_RAMP_HALF_WIDTH = 4;
+const STAGE_RAMP_THICKNESS = 0.18;
+const STAGE_DECK_COLLIDER_INSET = 0.05;
+const STAGE_RAMP_GUARD_RUN = 7;
+const STAGE_RAMP_GUARD_SEGMENT = STAGE_RAMP_GUARD_RUN * STAGE_RAMP_SEGMENTS / STAGE_RAMP_RUN;
+const STAGE_RAMP_SIDE_ENTRY = Object.freeze({
+  width: 8,
+  endSegment: STAGE_RAMP_GUARD_SEGMENT,
+  // 0 is the roof at midfield; 1 meets the existing ramp tangentially.
+  weights: Object.freeze(Array.from({ length: 17 }, (_, i) => {
+    const t = i / 16;
+    return t * t * (3 - 2 * t);
+  })),
+});
+const stageRampHeights = Object.freeze(Array.from({ length: STAGE_RAMP_SEGMENTS + 1 }, (_, index) => {
+  const distance = index * STAGE_RAMP_RUN / STAGE_RAMP_SEGMENTS;
+  const grade = HIGH_ROOF_TOP_Y / (STAGE_RAMP_RUN - (STAGE_RAMP_TOE_EASE + STAGE_RAMP_CREST_EASE) / 2);
+  if (distance < STAGE_RAMP_TOE_EASE) {
+    return grade * distance ** 2 / (2 * STAGE_RAMP_TOE_EASE);
+  }
+  const toCrest = STAGE_RAMP_RUN - distance;
+  if (toCrest < STAGE_RAMP_CREST_EASE) {
+    return HIGH_ROOF_TOP_Y - grade * toCrest ** 2 / (2 * STAGE_RAMP_CREST_EASE);
+  }
+  return grade * (distance - STAGE_RAMP_TOE_EASE / 2);
+}));
+const NIGHT_SHIFT_HIGH_ROOFS = Object.freeze([
+  Object.freeze({ x: -23, z: 0 }),
+  Object.freeze({ x: 23, z: 0 }),
+]);
 
 const HIGH_ROOF_PLINTH_HEIGHT = HIGH_ROOF_TOP_Y - FLOOR_THICKNESS;
 const AC_HALF_WIDTH = 2.1;
@@ -42,65 +77,46 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
   mainRoofs: Object.freeze([
     Object.freeze({ x: 0, z: 0, width: ARM_HALF_LENGTH * 2, depth: ARM_HALF_LENGTH * 2 }),
   ]),
-  highRoofs: Object.freeze([
-    Object.freeze({ x: -23, z: 0 }),
-    Object.freeze({ x: 23, z: 0 }),
-  ]),
-  highRoofPlinths: Object.freeze([
-    Object.freeze({ x: -23, z: 0, width: HIGH_ROOF_SIZE, depth: HIGH_ROOF_SIZE }),
-    Object.freeze({ x: 23, z: 0, width: HIGH_ROOF_SIZE, depth: HIGH_ROOF_SIZE }),
-  ]),
+  highRoofs: NIGHT_SHIFT_HIGH_ROOFS,
+  highRoofPlinths: Object.freeze(NIGHT_SHIFT_HIGH_ROOFS.map((deck) => Object.freeze({
+    ...deck, width: HIGH_ROOF_SIZE, depth: HIGH_ROOF_SIZE,
+  }))),
+  stageRamps: Object.freeze(NIGHT_SHIFT_HIGH_ROOFS.map((deck) => Object.freeze({
+    x: deck.x,
+    halfWidth: STAGE_RAMP_HALF_WIDTH,
+    crestZ: -Math.sign(deck.x) * HIGH_ROOF_SIZE / 2,
+    toeZ: -Math.sign(deck.x) * (HIGH_ROOF_SIZE / 2 + STAGE_RAMP_RUN),
+    heights: stageRampHeights,
+    sideEntry: STAGE_RAMP_SIDE_ENTRY,
+  }))),
   acLaunchers: Object.freeze([
-    Object.freeze({
-      id: "west-route",
+    ...[-1, 1].map((side) => Object.freeze({
+      id: side < 0 ? "west-route" : "east-route",
       kind: "route",
-      x: -5,
-      z: 0,
+      x: 13 * side,
+      z: 23 * side,
       halfWidth: AC_HALF_WIDTH,
       maxBodyY: AC_MAX_BODY_Y,
       maxVerticalSpeed: AC_MAX_VERTICAL_SPEED,
       cooldownMs: AC_COOLDOWN_MS,
-      targetX: -23,
-      targetZ: 0,
-      horizontalSpeed: 20,
-      verticalSpeed: 22.5,
-    }),
-    Object.freeze({
-      id: "east-route",
-      kind: "route",
-      x: 5,
-      z: 0,
-      halfWidth: AC_HALF_WIDTH,
-      maxBodyY: AC_MAX_BODY_Y,
-      maxVerticalSpeed: AC_MAX_VERTICAL_SPEED,
-      cooldownMs: AC_COOLDOWN_MS,
-      targetX: 23,
-      targetZ: 0,
-      horizontalSpeed: 20,
-      verticalSpeed: 22.5,
-    }),
-    Object.freeze({
-      id: "north-chaos",
+      targetX: 23 * side,
+      targetZ: side,
+      horizontalSpeed: 27,
+      verticalSpeed: 20,
+      surfaceY: FLOOR_TOP_Y,
+    })),
+    ...[-1, 1].map((side) => Object.freeze({
+      id: side < 0 ? "west-dodge" : "east-dodge",
       kind: "vertical",
-      x: 0,
-      z: 11,
-      halfWidth: AC_HALF_WIDTH,
-      maxBodyY: AC_MAX_BODY_Y,
+      x: 26.6 * side,
+      z: 0,
+      surfaceY: HIGH_ROOF_TOP_Y,
+      halfWidth: 1.55,
+      maxBodyY: HIGH_ROOF_TOP_Y + AC_MAX_BODY_Y,
       maxVerticalSpeed: AC_MAX_VERTICAL_SPEED,
       cooldownMs: AC_COOLDOWN_MS,
-      verticalSpeed: 29.25,
-    }),
-    Object.freeze({
-      id: "south-chaos",
-      kind: "vertical",
-      x: 0,
-      z: -11,
-      halfWidth: AC_HALF_WIDTH,
-      maxBodyY: AC_MAX_BODY_Y,
-      maxVerticalSpeed: AC_MAX_VERTICAL_SPEED,
-      cooldownMs: AC_COOLDOWN_MS,
-      verticalSpeed: 29.25,
-    }),
+      verticalSpeed: 12,
+    })),
   ]),
   // Flanking speakers and ground AC vents removed (NIGHT-SHIFT-PLAY-2) so carts never wedge beside stages.
   propBoxes: Object.freeze([]),
@@ -118,6 +134,7 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
  *   squareHoles: never[],
  *   boxKeepOuts: ReadonlyArray<any>,
  *   acLaunchers: readonly any[],
+ *   stageRamps: typeof NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps,
  * }}
  */
 export function getNightShiftBlockoutHazards(config = null) {
@@ -183,6 +200,7 @@ export function getNightShiftBlockoutHazards(config = null) {
     squareHoles: [],
     boxKeepOuts,
     acLaunchers: NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers,
+    stageRamps: NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps,
   };
 }
 
@@ -232,7 +250,7 @@ function disposeMaterial(material) {
  * @param {THREE.Group} root
  * @param {import("@dimforge/rapier3d").World} world
  * @param {{ id?: string, x: number, y: number, z: number, width: number, height: number,
- *   depth: number, yaw?: number }} spec
+ *   depth: number, yaw?: number, topColliderInset?: number }} spec
  * @param {THREE.Material} material
  * @param {THREE.BufferGeometry[]} ownedGeometries
  * @param {THREE.Material[]} ownedMaterials
@@ -262,9 +280,11 @@ function addBox(
     const halfYaw = spec.yaw / 2;
     body.setRotation({ x: 0, y: Math.sin(halfYaw), z: 0, w: Math.cos(halfYaw) }, true);
   }
-  const desc = RAPIER.ColliderDesc.cuboid(spec.width / 2, spec.height / 2, spec.depth / 2)
+  const topInset = spec.topColliderInset ?? 0;
+  const desc = RAPIER.ColliderDesc.cuboid(spec.width / 2, (spec.height - topInset) / 2, spec.depth / 2)
     .setFriction(surface.friction)
     .setRestitution(surface.restitution);
+  if (topInset) desc.setTranslation(0, -topInset / 2, 0);
   if (surface.frictionCombineRule != null && desc.setFrictionCombineRule) {
     desc.setFrictionCombineRule(surface.frictionCombineRule);
   }
@@ -315,6 +335,7 @@ export function initRooftop(scene, world, config) {
   const bodies = [];
   const recordColliderHandles = [];
   const edgeColliderHandles = [];
+  const rampGuardHandles = [];
   const bollardColliderHandles = [];
   const spawnPlatforms = getNightShiftSpawnPlatforms(config);
 
@@ -345,6 +366,8 @@ export function initRooftop(scene, world, config) {
   cityUplight.position.set(0, -28, 0);
   // Colored club bounce: Side A (cyan) and Side B (violet) throw neon light across the wet deck.
   // High/Med only (toggled in applyQualityTier); keeps cart/launcher contrast intact.
+  const stageBounceWestBase = new THREE.Color(0x35d9e8);
+  const stageBounceEastBase = new THREE.Color(0xa35cff);
   const stageBounceWest = new THREE.PointLight(0x35d9e8, 26, 34, 2);
   stageBounceWest.position.set(-17, 4.6, 0);
   const stageBounceEast = new THREE.PointLight(0xa35cff, 26, 34, 2);
@@ -371,11 +394,184 @@ export function initRooftop(scene, world, config) {
     addBox(root, world, {
       x: roof.x,
       y: HIGH_ROOF_TOP_Y - FLOOR_THICKNESS / 2,
+      topColliderInset: STAGE_DECK_COLLIDER_INSET,
       z: roof.z,
       width: HIGH_ROOF_SIZE,
       height: FLOOR_THICKNESS,
       depth: HIGH_ROOF_SIZE,
     }, highRoofMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles, floorSurface);
+  }
+
+  const rampGuardSurface = { ...wallSurface, restitution: floorSurface.restitution };
+  for (const ramp of NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps) {
+    const run = ramp.crestZ - ramp.toeZ;
+    const direction = Math.sign(run);
+    const zAt = (index) => ramp.toeZ + run * index / STAGE_RAMP_SEGMENTS;
+    const section = new THREE.Shape().moveTo(-ramp.toeZ, ramp.heights[0]);
+    const vertices = [];
+    const indices = [];
+    const addQuad = (nearLeft, nearRight, farLeft, farRight) => {
+      indices.push(nearLeft, farLeft, nearRight, nearRight, farLeft, farRight);
+    };
+    for (const [index, height] of ramp.heights.entries()) {
+      const z = zAt(index);
+      if (index) section.lineTo(-z, height);
+      vertices.push(ramp.x - direction * ramp.halfWidth, height, z,
+        ramp.x + direction * ramp.halfWidth, height, z);
+      if (index) {
+        const left = (index - 1) * 2;
+        addQuad(left, left + 1, left + 2, left + 3);
+      }
+    }
+    for (let index = STAGE_RAMP_SEGMENTS; index >= 0; index--) {
+      section.lineTo(-zAt(index), ramp.heights[index] - STAGE_RAMP_THICKNESS);
+    }
+    section.closePath();
+    const geometry = new THREE.ExtrudeGeometry(section, { depth: ramp.halfWidth * 2, bevelEnabled: false });
+    geometry.rotateY(Math.PI / 2);
+    geometry.translate(ramp.x - ramp.halfWidth, 0, 0);
+    // Match the main roof's top-face UVs in world X/Z so the membrane
+    // courses and wear meet the ramp toe at the same scale and position.
+    const { width: roofWidth, depth: roofDepth } = NIGHT_SHIFT_BLOCKOUT_LAYOUT.mainRoofs[0];
+    const positions = geometry.getAttribute("position");
+    const normals = geometry.getAttribute("normal");
+    const uv = geometry.getAttribute("uv");
+    const [endCaps, contour] = geometry.groups;
+    geometry.clearGroups();
+    geometry.addGroup(endCaps.start, endCaps.count, 0);
+    let groupStart = contour.start;
+    let materialIndex = normals.getY(groupStart) > 0.5 ? 2 : 1;
+    const contourEnd = contour.start + contour.count;
+    for (let face = contour.start; face < contourEnd; face += 3) {
+      const faceMaterial = normals.getY(face) > 0.5 ? 2 : 1;
+      if (faceMaterial !== materialIndex) {
+        geometry.addGroup(groupStart, face - groupStart, materialIndex);
+        groupStart = face;
+        materialIndex = faceMaterial;
+      }
+      if (faceMaterial === 2) {
+        for (let vertex = face; vertex < face + 3; vertex++) {
+          uv.setXY(vertex, 0.5 + positions.getX(vertex) / roofWidth, 0.5 - positions.getZ(vertex) / roofDepth);
+        }
+      }
+    }
+    geometry.addGroup(groupStart, contourEnd - groupStart, materialIndex);
+    const mesh = new THREE.Mesh(geometry, [utilityPlinthMaterial, highRoofMaterial, roofMaterial]);
+    mesh.name = ramp.x < 0 ? "night-shift-prop-west-ramp" : "night-shift-prop-east-ramp";
+    mesh.receiveShadow = true;
+    root.add(mesh);
+    ownedGeometries.push(geometry);
+
+    // The ramp and stage share crest vertices in a single collision surface.
+    // This removes the raised box edge that could catch the cart at speed.
+    const crestLeft = STAGE_RAMP_SEGMENTS * 2;
+    const deckLeft = crestLeft + 2;
+    const deckHalf = HIGH_ROOF_SIZE / 2;
+    const farZ = ramp.crestZ + direction * HIGH_ROOF_SIZE;
+    vertices.push(ramp.x - direction * deckHalf, HIGH_ROOF_TOP_Y, ramp.crestZ,
+      ramp.x + direction * deckHalf, HIGH_ROOF_TOP_Y, ramp.crestZ);
+    for (const offset of [-deckHalf, -ramp.halfWidth, ramp.halfWidth, deckHalf]) {
+      vertices.push(ramp.x + direction * offset, HIGH_ROOF_TOP_Y, farZ);
+    }
+    addQuad(deckLeft, crestLeft, deckLeft + 2, deckLeft + 3);
+    addQuad(crestLeft, crestLeft + 1, deckLeft + 3, deckLeft + 4);
+    addQuad(crestLeft + 1, deckLeft + 1, deckLeft + 4, deckLeft + 5);
+
+    // Bank the inner edge of the low approach out onto the roof. Reuse the
+    // ramp's inner row so the two driving surfaces meet without a collider lip.
+    const inward = -direction;
+    const { weights, width: entryWidth, endSegment } = ramp.sideEntry;
+    const entryColumns = weights.length - 1;
+    const entryStart = vertices.length / 3;
+    const entryTriangles = [];
+    for (let row = 0; row <= endSegment; row++) {
+      for (let column = 0; column < entryColumns; column++) {
+        const x = ramp.x + inward * (ramp.halfWidth + entryWidth * (1 - column / entryColumns));
+        vertices.push(x, ramp.heights[row] * weights[column], zAt(row));
+      }
+      if (!row) continue;
+      const last = entryStart + (row - 1) * entryColumns;
+      const next = last + entryColumns;
+      for (let column = 0; column < entryColumns; column++) {
+        const atSeam = column === entryColumns - 1;
+        const nearInner = atSeam ? (row - 1) * 2 : last + column + 1;
+        const farInner = atSeam ? row * 2 : next + column + 1;
+        entryTriangles.push(last + column, next + column, nearInner, nearInner, next + column, farInner);
+      }
+    }
+    indices.push(...entryTriangles);
+    const entryGeometry = new THREE.BufferGeometry();
+    entryGeometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+    entryGeometry.setIndex(entryTriangles);
+    const entryUVs = [];
+    for (let i = 0; i < vertices.length; i += 3) {
+      entryUVs.push(0.5 + vertices[i] / roofWidth, 0.5 - vertices[i + 2] / roofDepth);
+    }
+    entryGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(entryUVs, 2));
+    entryGeometry.computeVertexNormals();
+    const entryMesh = new THREE.Mesh(entryGeometry, roofMaterial);
+    entryMesh.name = ramp.x < 0 ? "night-shift-west-side-entry" : "night-shift-east-side-entry";
+    entryMesh.receiveShadow = true;
+    root.add(entryMesh);
+    ownedGeometries.push(entryGeometry);
+
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    const desc = RAPIER.ColliderDesc.trimesh(
+      new Float32Array(vertices), new Uint32Array(indices),
+      RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES | RAPIER.TriMeshFlags.ORIENTED,
+    ).setFriction(floorSurface.friction)
+      .setRestitution(floorSurface.restitution)
+      .setRestitutionCombineRule(minCombine);
+    const collider = world.createCollider(desc, body);
+    bodies.push(body);
+    recordColliderHandles.push(collider.handle);
+
+    // Only guard the low section where the cart would pinch against the
+    // underside. The full-width opening at the high end is still driveable.
+    const guardIndex = STAGE_RAMP_GUARD_SEGMENT;
+    const guardZ = zAt(guardIndex);
+    const guardHeight = ramp.heights[guardIndex] - STAGE_RAMP_THICKNESS;
+    const guardDepth = 0.18;
+    addBox(root, world, {
+      x: ramp.x, y: guardHeight / 2, z: guardZ,
+      width: ramp.halfWidth * 2, height: guardHeight, depth: guardDepth,
+    }, utilityPlinthMaterial, ownedGeometries, ownedMaterials, bodies, rampGuardHandles, rampGuardSurface);
+
+    // Close the underside at the high end of the bank, where the roof-facing
+    // entry meets the cross brace. The upper portion of the original ramp stays open.
+    const entryGuard = new THREE.Shape();
+    const entryEdgeX = ramp.x + inward * (ramp.halfWidth + entryWidth);
+    entryGuard.moveTo(entryEdgeX, FLOOR_TOP_Y);
+    for (let column = 1; column <= entryColumns; column++) {
+      entryGuard.lineTo(entryEdgeX - inward * entryWidth * column / entryColumns,
+        ramp.heights[guardIndex] * weights[column]);
+    }
+    entryGuard.lineTo(ramp.x + inward * ramp.halfWidth, FLOOR_TOP_Y).closePath();
+    const entryGuardGeometry = new THREE.ExtrudeGeometry(entryGuard, { depth: guardDepth, bevelEnabled: false });
+    entryGuardGeometry.translate(0, 0, guardZ + Math.min(0, direction * guardDepth));
+
+    // The opposite side still needs its original low skirt.
+    const skirt = new THREE.Shape().moveTo(-ramp.toeZ, FLOOR_TOP_Y);
+    for (let index = 1; index <= guardIndex; index++) {
+      skirt.lineTo(-zAt(index), ramp.heights[index]);
+    }
+    skirt.lineTo(-guardZ, FLOOR_TOP_Y).closePath();
+    const outerSkirt = new THREE.ExtrudeGeometry(skirt, { depth: guardDepth, bevelEnabled: false });
+    outerSkirt.rotateY(Math.PI / 2);
+    outerSkirt.translate(ramp.x - inward * (ramp.halfWidth - guardDepth / 2) - guardDepth / 2, 0, 0);
+    for (const skirtGeometry of [outerSkirt, entryGuardGeometry]) {
+      const skirtMesh = new THREE.Mesh(skirtGeometry, utilityPlinthMaterial);
+      skirtMesh.receiveShadow = true;
+      root.add(skirtMesh);
+      ownedGeometries.push(skirtGeometry);
+      const skirtDesc = RAPIER.ColliderDesc.convexHull(new Float32Array(skirtGeometry.getAttribute("position").array))
+        .setFriction(rampGuardSurface.friction)
+        .setFrictionCombineRule(minCombine)
+        .setRestitution(rampGuardSurface.restitution)
+        .setRestitutionCombineRule(minCombine);
+      const skirtCollider = world.createCollider(skirtDesc, body);
+      rampGuardHandles.push(skirtCollider.handle);
+    }
   }
 
   const supportShells = [];
@@ -423,7 +619,7 @@ export function initRooftop(scene, world, config) {
   const acBaseQuat = new THREE.Quaternion();
   for (const [index, launcher] of NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.entries()) {
     const width = launcher.halfWidth * 2;
-    acBasePos.set(launcher.x, 0.07, launcher.z);
+    acBasePos.set(launcher.x, launcher.surfaceY + 0.07, launcher.z);
     acBaseScale.set(width, 1, width);
     acBaseMatrix.compose(acBasePos, acBaseQuat, acBaseScale);
     acBases.setMatrixAt(index, acBaseMatrix);
@@ -480,7 +676,7 @@ export function initRooftop(scene, world, config) {
     recordCollider: null,
     recordColliderHandles,
     pitWallColliderHandle: edgeColliderHandles[0] ?? null,
-    boothColliderHandles: edgeColliderHandles,
+    boothColliderHandles: [...edgeColliderHandles, ...rampGuardHandles],
     bollardColliderHandles,
     boothNeonMeshes: [],
     spindleLight: null,
@@ -491,7 +687,18 @@ export function initRooftop(scene, world, config) {
     upgradeRecordReflector: null,
     aiHazards: getNightShiftBlockoutHazards(config),
     nightShiftDiagnostics: cityArchitecture.diagnostics,
+    triggerLauncherPulse: (launcherId) => arenaFinish.triggerLauncherPulse(launcherId),
     update: (timeMs) => {
+      const reactive = sampleArenaReactive(timeMs);
+      const bounceIntensity = 26 * reactive.intensityMul;
+      stageBounceWest.intensity = bounceIntensity;
+      stageBounceEast.intensity = bounceIntensity;
+      stageBounceWest.color.copy(stageBounceWestBase);
+      stageBounceEast.color.copy(stageBounceEastBase);
+      if (reactive.koT > 0) {
+        stageBounceWest.color.lerp(reactive.accentColor, reactive.koT * 0.5);
+        stageBounceEast.color.lerp(reactive.accentColor, reactive.koT * 0.5);
+      }
       cityArchitecture.update(timeMs);
       arenaFinish.update(timeMs);
       partyDressing.update(timeMs);

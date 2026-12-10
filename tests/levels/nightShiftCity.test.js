@@ -267,7 +267,6 @@ describe("Night Shift city architecture", () => {
     const dressing = createNightShiftPartyDressing(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT);
     expect(root.getObjectByName("night-shift-party-bulbs")).toBeTruthy();
     expect(root.getObjectByName("night-shift-party-cables")).toBeTruthy();
-    expect(root.getObjectByName("night-shift-party-strips")).toBeTruthy();
     expect(root.getObjectByName("night-shift-party-tape")).toBeFalsy();
     const { width, depth } = NIGHT_SHIFT_BLOCKOUT_LAYOUT.mainRoofs[0];
     const beyondRoof = (x, z) => Math.abs(x) > width / 2 || Math.abs(z) > depth / 2;
@@ -316,9 +315,9 @@ describe("Night Shift city architecture", () => {
     expect(repeat.bulbs.instanceMatrix.array).toEqual(dressing.bulbs.instanceMatrix.array);
     expect(repeat.bulbs.instanceColor.array).toEqual(dressing.bulbs.instanceColor.array);
     repeat.dispose();
-    const geometryDisposals = [dressing.bulbs, dressing.cables, dressing.strips]
+    const geometryDisposals = [dressing.bulbs, dressing.cables]
       .map((mesh) => vi.spyOn(mesh.geometry, "dispose"));
-    const materialDisposals = [dressing.bulbs, dressing.cables, dressing.strips]
+    const materialDisposals = [dressing.bulbs, dressing.cables]
       .map((mesh) => vi.spyOn(mesh.material, "dispose"));
     dressing.dispose();
     expect(root.children).toHaveLength(0);
@@ -544,7 +543,7 @@ describe("Night Shift city architecture", () => {
     expect(dressing.wet.name).toBe("night-shift-roof-dressing-wet");
     expect(dressing.diagnostics).toMatchObject({
       fullDrawCalls: 2,
-      flushPlayablePartCount: 16,
+      flushPlayablePartCount: 12,
       unreachableSolidPropCount: 0,
       hasGameplayCollider: false,
     });
@@ -636,9 +635,9 @@ describe("Night Shift city architecture", () => {
     expect(finish.eqBars.name).toBe("night-shift-stage-eq");
     expect(finish.eqBars.count).toBe(36);
     expect(finish.rotors.name).toBe("night-shift-ac-rotors");
-    expect(finish.rotors.count).toBe(4);
+    expect(finish.rotors.count).toBe(NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.length);
     expect(finish.updraft.name).toBe("night-shift-ac-updraft");
-    expect(finish.updraft.count).toBe(4);
+    expect(finish.updraft.count).toBe(NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.length);
     expect(finish.stageTiles.name).toBe("night-shift-stage-floor-tiles");
     expect(finish.stageTiles.count).toBe(16);
     expect(finish.stageTiles.material.isShaderMaterial).toBe(true);
@@ -904,21 +903,20 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
       expect(Math.hypot(rNorm.getX(i), rNorm.getY(i), rNorm.getZ(i))).toBeCloseTo(1, 3);
     }
 
-    // Stage top clearance (< 3.43) and AC turbine well clearance (< 0.19) hold on both hardware & signals.
+    // Check stage clearance outside the vents and each turbine against its own surface.
     for (const mesh of [hardware, signals]) {
       const pos = mesh.geometry.getAttribute("position");
       for (let i = 0; i < pos.count; i += 1) {
         const x = pos.getX(i);
         const y = pos.getY(i);
         const z = pos.getZ(i);
-        if (Math.abs(Math.abs(x) - 23) < 6 && Math.abs(z) < 6) {
+        const vent = NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.find((launcher) =>
+          Math.abs(x - launcher.x) <= launcher.halfWidth
+          && Math.abs(z - launcher.z) <= launcher.halfWidth);
+        if (vent) {
+          expect(y).toBeLessThan(vent.surfaceY + 0.19);
+        } else if (Math.abs(Math.abs(x) - 23) < 6 && Math.abs(z) < 6) {
           expect(y).toBeLessThan(3.43);
-        }
-        for (const launcher of NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers) {
-          if (Math.abs(x - launcher.x) < launcher.halfWidth - 0.05
-            && Math.abs(z - launcher.z) < launcher.halfWidth - 0.05) {
-            expect(y).toBeLessThan(0.19);
-          }
         }
       }
     }

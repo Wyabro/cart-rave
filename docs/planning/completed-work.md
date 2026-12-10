@@ -2,7 +2,7 @@
 
 > Historical log. Past entries may still say "Cart Rave" / `next-level` — that is intentional. Living naming rules: [brand.md](../brand.md).
 
-**Last Updated:** December 8, 2026
+**Last Updated:** December 9, 2026
 
 > **This doc = the past** — the single home for historical/completed items. For what works
 > *today* see [project-state.md](./project-state.md); for forward plans see [ROADMAP.md](./ROADMAP.md).
@@ -12,6 +12,22 @@ Chronological record of shipped work, newest first.
 > **Convention:** As items ship, move their completed writeup here (out of ROADMAP.md / project-state.md).
 
 ---
+### December 9, 2026 — Wyatt Playtest Export (7 Cards Closed PASS)
+
+Wyatt reported **7 PASS / 0 FAIL / 3 SKIP** in the local playtest export generated at `c4abef83`.
+
+- **DEPS-ANIME-1-PT-1** — Menu and HUD animations, marquee score floats, and cart pulses passed. This closes the December 8 halftone-dot failure.
+- **GROCERY-SPILL-GFX-1-PT-1** — In-cart grocery layering and hit spill effects passed.
+- **LOAD-COHESION-PT-1** — Loading screens passed across all four tested arenas.
+- **MENU-LOGO-3D-PT-1** — Animated logo and Low-quality fallback passed. Click sparks visibly cut off at the canvas edge. Tracked as **MENU-LOGO-SPARK-CLIP-1**.
+- **NIGHT-SHIFT-ROUTES-PT-1** — The exported side-deck vent and ramp checklist passed. The extra signage and midfield ramp-entry checks remain in **NIGHT-SHIFT-POLISH-PT-1**.
+- **ORCH-QA-1-PT-1** — Upper-deck hopping, the Solo round clock after returning to the menu, and menu music after Sudden Death passed.
+- **STORE-GFX-FOG-1-PT-1** — Darker perimeter fog passed with the play floor, carts, and center furniture still readable.
+
+Skipped and still open: **NET-LAG-PT-2**, **SNAP-FINITE-PT-1**, and **SHARD-PT-2**.
+
+---
+
 ### December 8, 2026 — BUNDLE-KEY-1 (Orchestration Bundle Key Parity Tests — CLOSED)
 
 - *(Tech Debt · Low · Routine)* **BUNDLE-KEY-1** — ✅ **CLOSED 12-08**. Added `tests/orchestration/bundleKeyContracts.test.js` (7/7 passing) asserting exact bidirectional key parity between caller-supplied objects and consumer-read keys across all lazily-loaded orchestration boundaries: `gameBootCtx ↔ bootGameSystems(ctx)`, `createMenuPlayEntry`, `createLevelOrchestration`, `createCartOrchestration`, `createRoundLifecycle`, `createLoopDeps`, and `loop.attachPhaseDeps`.

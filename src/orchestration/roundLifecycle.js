@@ -13,6 +13,7 @@ import * as SfxSynth from "../sfxSynth.js";
 import { CONFIG } from "../config.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { getCurrentLevelId } from "../levels/levelManager.js";
+import { isSlickrockPreview } from "../levels/slickrockPreview.js";
 import { getRoundClockNowMs } from "../roundClock.js";
 import { armRoundStartRenderProbe } from "../gameLoop.js";
 import { resetAiStallWatchdog } from "../utils/aiStallWatchdog.js";
@@ -72,6 +73,9 @@ export function resolveCinematicCountdownOverrides() {
   if (getCurrentLevelId() === "rooftop") {
     // * NIGHT-SHIFT-BLOCKOUT-1: frame the outer cross and both high roofs before final art.
     return { radius: 48, height: 19 };
+  }
+  if (getCurrentLevelId() === "testArena" && isSlickrockPreview()) {
+    return { radius: 41, height: 15.5 };
   }
   return undefined;
 }

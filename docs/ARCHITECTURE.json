@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-08T22:23:07.183Z",
-    "commit": "331428a2"
+    "at": "2026-12-10T02:20:43.138Z",
+    "commit": "c4abef83"
   },
-  "source_digest": "1ba3af61",
+  "source_digest": "1783caee",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -322,11 +322,14 @@
         "src/levels/nightShiftMaterials.js",
         "src/levels/nightShiftVisuals.js",
         "src/levels/rooftop.js",
+        "src/levels/slickrockArt.js",
+        "src/levels/slickrockDivide.js",
+        "src/levels/slickrockPreview.js",
         "src/levels/testArena.js",
         "src/levels/zanzibarPlatform.js",
         "src/sceneExtras.js"
       ],
-      "file_count": 13,
+      "file_count": 16,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -964,7 +967,7 @@
       {
         "id": "STORE-GFX-FOG-1",
         "what": "Storerooms dark fog middle ground (`0x28231b` @ `0.021`, exp `0.47`)",
-        "status": "✅ local; STORE-GFX-FOG-1-PT-1 owed",
+        "status": "✅ STORE-GFX-FOG-1-PT-1 Wyatt PASS 12-09 on local export HEAD `c4abef83`",
         "state": "done"
       },
       {
@@ -1005,7 +1008,7 @@
       }
     ],
     "next_actions": [
-      "DEPS-ANIME-1-PT-1 (FAIL 12-08: weird dots around marquee `+6` score floats — halftone backing). Remaining owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)."
+      "Local playtests owed: NIGHT-SHIFT-POLISH-PT-1, SLICKROCK-GRAYBOX-PT-1, and MENU-LOGO-SPARK-CLIP-PT-1. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
       {
@@ -1083,47 +1086,42 @@
         ]
       },
       {
-        "title": "Playtest owed",
+        "title": "Art",
         "counts": {
-          "Medium": 6,
-          "High": 1,
-          "Low": 2
+          "Low": 1
         },
         "rows": [
           {
-            "pri": "Medium",
-            "item": "MENU-LOGO-3D-PT-1 — 3D animated Three.js main menu logo (medium/high; flat DOM on low)",
-            "notes": "**Owed: Wyatt playtest — MENU-LOGO-3D-PT-1 — Main menu CART CLASH logo renders as an animated 3D beveled neon mesh with slam + spark entrance, beat kick, cursor tilt, and click bonk on Medium/High, while Low quality keeps the exact flat HTML/CSS logo.** Local build (not yet deployed).<br>1. Start locally (`npm run dev:local`) on Medium or High graphics: verify CART and CLASH slam in from opposite sides with a neon spark burst, pulse/rock to the beat, tilt with the mouse cursor, and spin-bonk with sparks when clicked.<br>2. Open Settings → switch Quality to Low: verify the 3D canvas disappears immediately and the original flat HTML/CSS logo renders cleanly. Switch back to Medium/High and confirm 3D returns.<br>3. Open and close Customize, and enter/exit a Solo round: verify zero layout shift on the command list and zero WebGL context errors in console.",
+            "pri": "Low",
+            "item": "MENU-LOGO-SPARK-CLIP-1 — click sparks disappear at the canvas edge",
+            "notes": "Local fix fades whole shards before they touch the edge. Visual confirmation is queued as **MENU-LOGO-SPARK-CLIP-PT-1**.",
+            "ship1": null
+          }
+        ]
+      },
+      {
+        "title": "Playtest owed",
+        "counts": {
+          "High": 3,
+          "Low": 3
+        },
+        "rows": [
+          {
+            "pri": "High",
+            "item": "SLICKROCK-GRAYBOX-PT-1 - Canyon shelf",
+            "notes": "**Owed: Wyatt playtest - SLICKROCK-GRAYBOX-PT-1 - Judge the lateral shove in offline Solo.** Local dev only.<br>1. Open the local game with ?room=soloSlickrock and drive either shoulder under boost.<br>2. Shove a bot across the lip and check the visible edge matches the fall.",
             "ship1": null
           },
           {
-            "pri": "Medium",
-            "item": "ORCH-QA-1-PT-1 — orchestration QA fixes (Rooftop upper-deck hop, Solo ESC→Menu clock, SD menu music LPF)",
-            "notes": "**Owed: Wyatt playtest — ORCH-QA-1-PT-1 — Rooftop upper deck allows hopping, Solo ESC→Main Menu leaves next round clock accurate, and quitting during Sudden Death restores clear menu music.** Local build (not yet deployed).<br>1. Start locally (`npm run dev:local`) and load Solo → Night Shift (Rooftop): drive onto the upper roof deck and press Hop — verify hopping, hop buffering, and Coyote Time work normally (while spawn booths still block hopping).<br>2. In Solo, press ESC mid-round and click MAIN MENU, then start another Solo round, press ESC for ~2s, and resume: verify the round clock only pauses for the new ~2s pause (no multi-minute jump).<br>3. Quit to Main Menu during Sudden Death (or verify after SD): verify menu music is crisp and not stuck behind the Sudden Death low-pass filter.",
+            "pri": "High",
+            "item": "NIGHT-SHIFT-POLISH-PT-1 — Night Shift audio, launcher VFX, stage high-ground, AI ramps, & visual polish",
+            "notes": "**Owed: Wyatt playtest — NIGHT-SHIFT-POLISH-PT-1 — Verify rooftop wind/city ambience loop, AC vent whoosh + updraft pulse + local shake, HIGH GROUND KO credit from SIDE A/B stages, bots climbing ramps as well as vents, and new ramp/center-deck dressing + KO/SD reactive lights.** Local build (not yet deployed).<br>1. Load Solo → Night Shift (`npm run dev:local`): listen for the new rooftop wind/city ambience bed (seamless loop, balanced under music) and inspect the center-deck ring, cable mats, ramp steel plates/caution curb/trusses, and banked side-entry merge ticks. Check spawn chevrons, amber launch arrows, and colored ramp lines from the driving camera. Drive up each ramp from the midfield side and check that it merges smoothly onto the deck.<br>2. Drive over both amber route vents and purple stage vents: verify the vent whoosh SFX plays cleanly with pitch variety, the updraft column + rotor visibly surge, and local launches give a crisp camera punch.<br>3. Hold a raised SIDE A/B stage: confirm bots contest you via both the ramps and the route vents, and ramming a bot off from the stage awards the HIGH GROUND scoring bonus while KOs flash the stage lights/EQ/festoons.",
             "ship1": null
           },
           {
-            "pri": "Medium",
-            "item": "STORE-GFX-FOG-1-PT-1 — Storerooms dark fog middle ground (`0x28231b` @ `0.021`, exposure `0.47`)",
-            "notes": "**Owed: Wyatt playtest — STORE-GFX-FOG-1-PT-1 — The Storerooms restores creepy dark fog that heavily obscures the far perimeter walls while keeping the play floor, carts, and center furniture pile readable.** Local build (pushed, not yet deployed).<br>1. Start locally (`npm run dev:local`) and load into Solo → The Storerooms (High, POST-FX ON): verify the perimeter walls at 56 m recede heavily into dark musty fog rather than standing out in bright khaki haze.<br>2. Drive around the ring and past the center furniture pile: verify carts, void holes (genuine black), and the center pile stay clearly readable under the overhead fluorescents.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "LOAD-COHESION-PT-1 — unified editorial-poster level loading screens across all 4 arenas",
-            "notes": "**Owed: Wyatt playtest — LOAD-COHESION-PT-1 — Cart Rave, The Storerooms, Sundial Station, and Night Shift loading screens share one cohesive minimal layout (dark mood wash, quiet geometric motif, crisp white stacked title, header bar, and bottom STOCKING meter + tip strip) with zero clutter or contrast clashes.** Local build (not yet deployed).<br>1. Start locally (`npm run dev:local`) and load into each of the 4 arenas (Cart Rave, The Storerooms, Sundial Station, Night Shift) from Solo.<br>2. Confirm all 4 feel cohesive, legible, and clean on desktop and narrow/mobile viewport (no flicker on Storerooms, no dark-on-orange contrast clash on Sundial, clean Night Shift motif, smooth progress bar and exit fade).",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "GROCERY-SPILL-GFX-1-PT-1 — upgraded in-cart grocery pile & hit spill eruption",
-            "notes": "**Owed: Wyatt playtest — GROCERY-SPILL-GFX-1-PT-1 — in-cart groceries read as a layered, dome-mounded overflowing pile (with depth shading, tilted crest/baguettes, and pop-in on phase step-up) and cart-hit spills erupt in a high radial arc with lively floor bounce, splash droplets, and lingering fluttering receipts.** Local build (not yet deployed).<br>1. Start a Solo round locally (`npm run dev:local`) and inspect carts at baseline (10), mid (20), and boss (30) cargo fill: verify mounded layering, depth contrast, organic tilt, and elastic pop-in on step-up with no ugly wall clipping.<br>2. Ram or tip a stocked/boss cart to trigger a grocery spill: verify the high radial fountain arc, bouncing/rolling floor groceries, milk/juice splash droplets, and fluttering receipts hanging in the air.",
-            "ship1": null
-          },
-          {
-            "pri": "Medium",
-            "item": "DEPS-ANIME-1-PT-1 — UI/HUD & cart pulse animations after animejs 5.0.1 upgrade",
-            "notes": "**Owed: Wyatt playtest — DEPS-ANIME-1-PT-1 — menu transitions, countdown stamps, kill-feed, and 3D cart boost/impact pulse animations play smoothly with zero console errors on animejs 5.0.1 (FAIL 12-08: weird dots around marquee +6 score floats — halftone backing).** Local build (not yet deployed).<br>1. Open the menu locally (`npm run dev:local`), hover/click mode and arena cards, open Customize and Settings: verify smooth transitions and zero console errors.<br>2. Start a Solo round: verify 3–2–1–GO countdown stamps, HUD kill-feed entries, marquee `+N` score floats (clean with no dot box around them), and cart boost/ram scale pulses animate cleanly and reset properly on respawn/menu return.",
+            "pri": "Low",
+            "item": "MENU-LOGO-SPARK-CLIP-PT-1 — 3D logo spark fade",
+            "notes": "**Owed: Wyatt playtest — MENU-LOGO-SPARK-CLIP-PT-1 — logo sparks fade before reaching the rectangular canvas edge.** Local build.<br>1. Open the main menu on High. Watch the entrance, then click the 3D logo several times. Pass if the burst stays bright near the logo and shards fade before any straight cutoff line appears.<br>2. Repeat in a shorter window on Medium, then switch to Low and confirm the flat logo appears.",
             "ship1": null
           },
           {

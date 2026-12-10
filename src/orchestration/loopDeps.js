@@ -136,6 +136,7 @@ export function createLoopDeps(deps) {
       onBoostRelease,
       onBoostCancel,
       onHopLand,
+      onAcLauncherFired,
       triggerSpillNetcode,
       stopChargeSfxForCart,
     } = phase;
@@ -259,6 +260,7 @@ export function createLoopDeps(deps) {
       onBoostRelease,
       onBoostCancel,
       onHopLand,
+      onAcLauncherFired,
       onSpill: (spillCart) => {
         if (!spillCart?.body) return;
         const pos = spillCart.body.translation();

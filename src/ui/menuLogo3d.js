@@ -14,6 +14,7 @@ import { ROAD_RAGE_LOGO_FONT } from "./menuLogoGlyphs.js";
 const MIN_CONTAINER_WIDTH = 140;
 const MIN_CONTAINER_HEIGHT = 60;
 const SPARK_COUNT = 26;
+const SPARK_EDGE_FADE = 0.28;
 const SLAM_DURATION = 0.72;
 const SLAM_IMPACT_T = 0.24;
 const BONK_DURATION = 0.56;
@@ -98,6 +99,7 @@ export class MenuLogo3D {
     this.flashRing = null;
     /** @type {Array<{ mesh: THREE.Mesh, vel: THREE.Vector3, rotVel: THREE.Vector3, life: number, maxLife: number }>} */
     this.sparks = [];
+    this.sparkViewPosition = new THREE.Vector3();
     /** @type {Array<{ dispose: () => void }>} */
     this.disposables = [];
 
@@ -376,6 +378,7 @@ export class MenuLogo3D {
     const sparkGeom = new THREE.OctahedronGeometry(0.085, 0);
     // Elongate into snappy comic speed-shards
     sparkGeom.scale(0.55, 2.2, 0.55);
+    sparkGeom.computeBoundingSphere();
     this.disposables.push(sparkGeom);
 
     for (let i = 0; i < SPARK_COUNT; i++) {
@@ -425,7 +428,6 @@ export class MenuLogo3D {
       s.life = s.maxLife;
       const sc = (0.65 + Math.random() * 0.85) * intensity;
       s.mesh.scale.setScalar(sc);
-      s.mesh.visible = true;
     }
   }
 
@@ -445,6 +447,7 @@ export class MenuLogo3D {
     const distForWidth = (this.logoWorldWidth * 0.55) / Math.max(0.2, hFovHalfTan);
     this.camera.position.z = Math.max(distForHeight, distForWidth, 4.4);
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
   }
 
   resize() {
@@ -679,6 +682,8 @@ export class MenuLogo3D {
     }
 
     // Update 3D spark shards
+    const projection = this.camera.projectionMatrix.elements;
+    const aspect = this.camera.aspect;
     for (let i = 0; i < this.sparks.length; i++) {
       const s = this.sparks[i];
       if (s.life <= 0) continue;
@@ -694,7 +699,17 @@ export class MenuLogo3D {
       s.mesh.rotation.z += s.rotVel.z * dt;
       const frac = s.life / s.maxLife;
       const mat = /** @type {THREE.MeshBasicMaterial} */ (s.mesh.material);
-      mat.opacity = Math.min(1, frac * 1.4);
+      // Fade the whole rotating shard before its nearest possible edge reaches the canvas.
+      const view = this.sparkViewPosition.copy(s.mesh.position).applyMatrix4(this.camera.matrixWorldInverse);
+      const radius = (s.mesh.geometry.boundingSphere?.radius ?? 0) * s.mesh.scale.x;
+      const depth = Math.max(this.camera.near, -view.z - radius);
+      const edgeX = (Math.abs(view.x) + radius) * projection[0] / depth;
+      const edgeY = (Math.abs(view.y) + radius) * projection[5] / depth;
+      // Measure the fade band against the shorter canvas dimension on both axes.
+      const clearance = Math.min((1 - edgeX) * aspect, 1 - edgeY) / Math.min(1, aspect);
+      const edgeFade = THREE.MathUtils.smoothstep(clearance, 0, SPARK_EDGE_FADE);
+      mat.opacity = Math.min(1, frac * 1.4) * edgeFade;
+      s.mesh.visible = mat.opacity > 0;
     }
 
     this.renderer.render(this.scene, this.camera);

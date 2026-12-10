@@ -454,6 +454,7 @@ export function bootGameSystems(ctx) {
   // * and the hop thump was a stopgap — the bollard/gnomon/booth clang now has its
   // * own metallic voice.
   AudioManager.registerSfx("clang", [soundUrl("clang.opus")], { pool: 3 });
+  AudioManager.registerSfx("ventWhoosh", [soundUrl("vent-whoosh.opus")], { pool: 4 });
   AudioManager.registerSfx("chargeUp", [soundUrl("Charge_up.opus")], { pool: 2, loop: true });
   AudioManager.registerSfx("countdown_3", [soundUrl("countdown_3.opus")], { pool: 1 });
   AudioManager.registerSfx("countdown_2", [soundUrl("countdown_2.opus")], { pool: 1 });
@@ -1541,6 +1542,15 @@ export function bootGameSystems(ctx) {
     onBoostRelease,
     onBoostCancel,
     onHopLand,
+    onAcLauncherFired: (launcherId, firedCart) => {
+      const isLocal = firedCart === localCartForConnIdBound();
+      AudioManager.playSfx("ventWhoosh", undefined, {
+        volume: isLocal ? 0.85 : 0.42,
+        rate: 0.94 + Math.random() * 0.14,
+      });
+      level.triggerLauncherPulse?.(launcherId);
+      if (isLocal) triggerLocalRamShake(0.28, false);
+    },
     triggerSpillNetcode,
     stopChargeSfxForCart,
   });

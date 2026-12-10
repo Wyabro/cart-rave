@@ -41,6 +41,7 @@ const BASE_VOLUMES = {
   // * too loud → down 0.32→0.24 (surf also pulled down inside the loop).
   backrooms_bed: 0.45,
   zanzibar_bed: 0.24,
+  rooftop_bed: 0.28,
   sd_tension: 0.4,
 };
 

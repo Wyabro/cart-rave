@@ -21,9 +21,10 @@ let sharedBlobTexture = null;
  * variant was always passed but never typed — the `isOctagon` branch below read it through
  * a `Record<string, any>` cast.
  *
- * @typedef {{ squareHoles: Array<{ x: number, z: number }>, half: number, arenaHalf?: number, isOctagon?: false }} SquareHoleHazards
- * @typedef {{ isOctagon: true, arenaHalf?: number, squareHoles?: undefined, half?: undefined }} OctagonHazards
- * @typedef {SquareHoleHazards | OctagonHazards} ContactShadowHazards
+ * @typedef {{ squareHoles: Array<{ x: number, z: number }>, half: number, arenaHalf?: number, isOctagon?: false, isOnSurface?: (x: number, z: number) => boolean, sampleFloorY?: (x: number, z: number) => number }} SquareHoleHazards
+ * @typedef {{ isOctagon: true, arenaHalf?: number, squareHoles?: undefined, half?: undefined, isOnSurface?: (x: number, z: number) => boolean, sampleFloorY?: (x: number, z: number) => number }} OctagonHazards
+ * @typedef {{ arenaHalf?: number, squareHoles?: undefined, half?: undefined, isOctagon?: false, isOnSurface?: (x: number, z: number) => boolean, sampleFloorY?: (x: number, z: number) => number }} CustomSurfaceHazards
+ * @typedef {SquareHoleHazards | OctagonHazards | CustomSurfaceHazards} ContactShadowHazards
  */
 
 /** @type {ContactShadowHazards | null} */
@@ -107,6 +108,9 @@ export function octagonEdgeDistance(x, z) {
  */
 function isOnSolidPlaySurface(x, z, hazardsOverride) {
   const hz = hazardsOverride ?? shadowHazards;
+  if (typeof hz?.isOnSurface === "function") {
+    return hz.isOnSurface(x, z);
+  }
   if (hz?.squareHoles) {
     const arenaHalf = hz.arenaHalf ?? 34;
     if (Math.abs(x) > arenaHalf || Math.abs(z) > arenaHalf) return false;
@@ -366,8 +370,12 @@ export function updateCartContactShadow(shadowMesh, pose) {
 
   const cfg = shadowCfg();
   const cart = cfg.cart;
-  const floorY = cfg.floorY + cfg.floorEpsilon;
-  const height = Math.max(0, pose.heightAboveFloor);
+  const surfaceBaseY = typeof shadowHazards?.sampleFloorY === "function"
+    ? shadowHazards.sampleFloorY(pose.x, pose.z)
+    : cfg.floorY;
+  const floorY = surfaceBaseY + cfg.floorEpsilon;
+  const bodyY = cfg.floorY + pose.heightAboveFloor;
+  const height = Math.max(0, bodyY - surfaceBaseY);
   const fade = 1 - clamp(
     (height - cart.heightFadeStart) / Math.max(0.001, cart.heightFadeEnd - cart.heightFadeStart),
     0,

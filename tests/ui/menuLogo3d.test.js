@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { PerspectiveCamera, Scene } from "three";
 import { Font } from "three/examples/jsm/loaders/FontLoader.js";
 import { TextGeometry } from "three/examples/jsm/geometries/TextGeometry.js";
 import { ROAD_RAGE_LOGO_FONT } from "../../src/ui/menuLogoGlyphs.js";
@@ -51,6 +52,44 @@ describe("MENU-LOGO-3D-1: Road Rage 3D glyph data & gating", () => {
     expect(isMenuLogo3dEligible({ ...base, suspended: true })).toBe(false);
     expect(isMenuLogo3dEligible({ ...base, containerWidth: 80 })).toBe(false);
     expect(isMenuLogo3dEligible({ ...base, containerHeight: 30 })).toBe(false);
+  });
+
+  it("fades click sparks before their rotating shards hit the canvas edges", () => {
+    const logo = new MenuLogo3D();
+    const scene = new Scene();
+    const camera = new PerspectiveCamera(34, 1, 0.1, 40);
+    logo.scene = scene;
+    logo.camera = camera;
+    logo.renderer = { render() {}, domElement: { remove() {} }, dispose() {} };
+    logo._buildLogoMeshes(scene);
+    logo._buildSparkPool(scene);
+    try {
+      for (const [width, height] of [[420, 220], [240, 320]]) {
+        logo._fitCamera(width, height);
+        logo.triggerBonk();
+        const { mesh } = logo.sparks[0];
+        mesh.scale.setScalar(1);
+        mesh.position.set(0, 0, 0);
+        logo._renderFrame(0);
+        expect(mesh.material.opacity).toBe(1);
+
+        for (const [axis, projectionIndex] of [["x", 0], ["y", 5]]) {
+          const viewHalfSize = camera.position.z / camera.projectionMatrix.elements[projectionIndex];
+          mesh.position.set(0, 0, 0);
+          mesh.position[axis] = viewHalfSize * 0.8;
+          logo._renderFrame(0);
+          expect(mesh.material.opacity).toBeGreaterThan(0);
+          expect(mesh.material.opacity).toBeLessThan(1);
+
+          mesh.position[axis] = viewHalfSize * 0.98;
+          logo._renderFrame(0);
+          expect(mesh.material.opacity).toBe(0);
+          expect(mesh.visible).toBe(false);
+        }
+      }
+    } finally {
+      logo.dispose();
+    }
   });
 
   it("handles lifecycle methods and double-dispose cleanly", () => {

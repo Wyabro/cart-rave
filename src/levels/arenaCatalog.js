@@ -83,7 +83,7 @@ export const ARENA_CATALOG = Object.freeze([
     menuTheme: "classic",
     quickplay: true,
     music: Object.freeze(["nightshift.opus", "nightshift2.opus"]),
-    ambience: Object.freeze({ bed: "classic_crowd_bed" }),
+    ambience: Object.freeze({ bed: "rooftop_bed" }),
     unlock: Object.freeze({
       roundsOnLevel: "classicRecord",
       goal: 1,

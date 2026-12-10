@@ -1,3 +1,4 @@
+import { isSlickrockPreview } from "./slickrockPreview.js";
 // levels/index.js — Central level loader (dynamic imports for code-splitting)
 
 import { computeSpawnRingRadius } from "../config.js";
@@ -87,6 +88,7 @@ export function resolveLevelId(raw) {
  *   recordLabelMat?: import("three").Material | null,
  *   aiHazards?: any | null,
  *   update?: (timeMs: number) => void,
+ *   triggerLauncherPulse?: ((launcherId: string) => void) | null,
  *   upgradeRecordReflector?: ((size: number) => void) | null,
  *   setReflectorVisible?: ((visible: boolean) => void) | null,
  *   applyQualityTier?: ((knobs: import("../utils/qualityTiers.js").QualityKnobs) => void) | null,
@@ -103,7 +105,9 @@ export async function loadLevel(levelId, scene, world, config, options = {}) {
   const importer = Object.hasOwn(LEVEL_IMPORTERS, resolved)
     ? LEVEL_IMPORTERS[resolved]
     : LEVEL_IMPORTERS[DEFAULT_LEVEL_ID];
-  const initFn = await importer();
+  const initFn = import.meta.env.DEV && resolved === "testArena" && isSlickrockPreview()
+    ? (await import("./slickrockDivide.js")).initSlickrockDivide
+    : await importer();
 
   // * Per-level overrides (radius, booth gap, spawn ring, and spawn angle).
   // * Applied before the level builds — levels read them live — and restored on dispose so

@@ -1,3 +1,4 @@
+import { isSlickrockPreview } from "../levels/slickrockPreview.js";
 // menuPlayEntry.js — menu / play entry, music unlock, touch visibility (MAIN-1 Lever G)
 // Mechanical extract from main(); bootstrap hooks + initMenu / commitMenuHiddenForGame unchanged.
 
@@ -453,6 +454,7 @@ export function createMenuPlayEntry(deps) {
     if (
       room
       && /^(solo|testdrive)/i.test(room)
+      && !isSlickrockPreview()
       && sessionGet(SESSION_KEYS.engagedRoom) === room
     ) {
       sessionRemove(SESSION_KEYS.engagedRoom);
@@ -475,6 +477,7 @@ export function createMenuPlayEntry(deps) {
 
     if (room && room.toLowerCase().startsWith("solo")) {
       void startPlay("Solo", {
+        ...(isSlickrockPreview() ? { levelId: "testArena" } : {}),
         gameMode: "solo",
         onArenaReady: makeSoloArenaReadyHook("Solo"),
       })

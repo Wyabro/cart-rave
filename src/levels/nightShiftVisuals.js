@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { sampleArenaReactive } from "./arenaReactiveLights.js";
 
 export const NIGHT_SHIFT_CITY_SEED = 0x4e534331;
 export const NIGHT_SHIFT_MAST_BUILDING_ID = "near-1";
@@ -1512,7 +1513,7 @@ const CLUB_WASH_FRAGMENT = /* glsl */ `
 
   void main() {
     // Anchor washes to the actual Side A (west, cyan) & Side B (east, violet) stage aprons
-    // plus the north/south chaos corridors so lighting feels physically motivated.
+    // plus the north/south lanes so lighting feels physically motivated.
     vec2 westStage = vec2(0.24 + 0.04 * sin(uTime * 0.36), 0.50 + 0.08 * cos(uTime * 0.31));
     vec2 eastStage = vec2(0.76 + 0.04 * cos(uTime * 0.34), 0.50 + 0.08 * sin(uTime * 0.33));
     vec2 northLane = vec2(0.50 + 0.09 * sin(uTime * 0.28 + 1.2), 0.28 + 0.04 * cos(uTime * 0.41));
@@ -1542,6 +1543,41 @@ const CLUB_WASH_FRAGMENT = /* glsl */ `
   }
 `;
 
+const ROOF_MARKING_PAINT = 0xa59c85;
+const STAGE_LANE_OFFSET = 3.52;
+
+function stageLaneColor(x) {
+  return x < 0 ? NIGHT_SHIFT_NEON_COLORS.cyan : NIGHT_SHIFT_NEON_COLORS.violet;
+}
+
+/** Draw an open chevron with its point in the supplied direction. */
+function addRoofChevron(parts, x, y, z, dx, dz, color, scale = 1) {
+  const angle = Math.atan2(-dz, dx);
+  for (const side of [-1, 1]) {
+    addPaintedBox(parts, 0.82 * scale, 0.012, 0.10 * scale,
+      x + side * dz * 0.28 * scale, y, z - side * dx * 0.28 * scale,
+      color, angle - side * Math.PI / 4);
+  }
+}
+
+/** @param {typeof import("./rooftop.js").NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps[number]} ramp */
+function addRampLaneStripe(parts, ramp, x, color, startSegment = 0) {
+  const segments = ramp.heights.length - 1;
+  const run = ramp.crestZ - ramp.toeZ;
+  const toeZ = ramp.toeZ + run * startSegment / segments;
+  const stripeRun = ramp.crestZ - toeZ;
+  const stripeSegments = segments - startSegment;
+  const geometry = new THREE.BoxGeometry(0.13, 0.012, Math.abs(stripeRun), 1, 1, stripeSegments);
+  const positions = geometry.getAttribute("position");
+  for (let i = 0; i < positions.count; i++) {
+    const index = startSegment + Math.round((positions.getZ(i) / stripeRun + 0.5) * stripeSegments);
+    positions.setY(i, positions.getY(i) + ramp.heights[index]);
+  }
+  geometry.translate(x, 0.023, (toeZ + ramp.crestZ) / 2);
+  geometry.computeVertexNormals();
+  parts.push(colorGeometry(geometry, color));
+}
+
 /**
  * Detail shared by both graphics tiers. Hardware hugs existing prop faces and stage
  * plinths. Wayfinding is painted into the deck or onto the AC grilles. Animated EQ bars,
@@ -1567,97 +1603,142 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   const route = 0xffbb4f;
   const vertical = 0xf458db;
 
-  // Paint the lip in broken runs and leave the spawn openings visible at the corners.
+  // Quiet warm paint marks the safe side of the roof edge. Color is reserved
+  // for stage access and the two kinds of launcher.
   const mainRoof = layout.mainRoofs[0];
   addNightShiftMarquee(hardware, lights, mainRoof.depth / 2);
   addNightShiftTowerRim(hardware, lights, mainRoof.width / 2);
   for (const axis of ["x", "z"]) {
     const edge = (axis === "x" ? mainRoof.width : mainRoof.depth) / 2 - 0.85;
     for (const side of [-1, 1]) {
-      for (const run of [-25, -19, -13, 13, 19, 25]) {
-        addPaintedBox(hardware, 3.6, 0.018, 0.17,
-          axis === "x" ? side * edge : run, 0.024, axis === "z" ? side * edge : run,
-          0x99845e, axis === "x" ? Math.PI / 2 : 0);
-      }
-      // Subtle club-neon edge accent pips between the painted hazard runs.
-      const edgeNeon = axis === "x"
-        ? (side < 0 ? NIGHT_SHIFT_NEON_COLORS.cyan : NIGHT_SHIFT_NEON_COLORS.violet)
-        : (side < 0 ? NIGHT_SHIFT_NEON_COLORS.pink : NIGHT_SHIFT_NEON_COLORS.blue);
-      for (const pip of [-22, -16, 16, 22]) {
-        addPaintedBox(lights, 1.35, 0.014, 0.09,
-          axis === "x" ? side * edge : pip, 0.027, axis === "z" ? side * edge : pip,
-          edgeNeon, axis === "x" ? Math.PI / 2 : 0);
+      for (const run of [-25, -19, -13, -7, 7, 13, 19, 25]) {
+        addPaintedBox(hardware, 3.6, 0.012, 0.18,
+          axis === "x" ? side * edge : run, 0.020, axis === "z" ? side * edge : run,
+          ROOF_MARKING_PAINT, axis === "x" ? Math.PI / 2 : 0);
       }
     }
   }
 
-  // Cohesive architectural deck layout: recessed flush steel cable-tray channels linking
-  // the center crest to both raised stages and all 4 AC launchers, paired with crisp
-  // double-line neon pinstriping (Side A west = cyan, Side B east = violet, N/S = pink/blue).
-  const courtHalf = 15.2;
-  const courtCornerLen = 4.8;
-  for (const sx of [-1, 1]) {
-    const sideAccent = sx < 0 ? NIGHT_SHIFT_NEON_COLORS.cyan : NIGHT_SHIFT_NEON_COLORS.violet;
-    // Flush cable-tray conduit linking center crest to west/east stage plinths with steel cross-clamps.
-    addPaintedBox(hardware, 8.6, 0.014, 0.68, sx * 12.2, 0.021, 0, 0x1a2333);
-    for (const clampX of [8.8, 10.6, 12.4, 14.2, 16.0]) {
-      addPaintedBox(hardware, 0.14, 0.017, 0.76, sx * clampX, 0.022, 0, 0x3b4a5c);
+  // Each ramp has a matched pair of lines that follow its actual curvature.
+  // Carry those lines onto the stage, with a gap through the vent zone.
+  for (const ramp of layout.stageRamps) {
+    const uphill = Math.sign(ramp.crestZ - ramp.toeZ);
+    const accent = stageLaneColor(ramp.x);
+    for (const side of [-1, 1]) {
+      const x = ramp.x + side * STAGE_LANE_OFFSET;
+      addRampLaneStripe(lights, ramp, x, accent, side === -uphill ? ramp.sideEntry.endSegment : 0);
+      addPaintedBox(lights, 0.13, 0.012, 3.8, x, stageTop + 0.023, ramp.crestZ + uphill * 1.9, accent);
+      addPaintedBox(lights, 0.13, 0.012, 2.6, x, stageTop + 0.023, ramp.crestZ + uphill * 9.8, accent);
     }
-    for (const railZ of [-0.26, 0.26]) {
-      addPaintedBox(lights, 8.2, 0.014, 0.055, sx * 12.2, 0.026, railZ, sideAccent);
+    const sideEntryX = ramp.x - uphill * (ramp.halfWidth + ramp.sideEntry.width);
+    const sideEntryZ = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment
+      / (2 * (ramp.heights.length - 1));
+    addRoofChevron(hardware, sideEntryX - uphill * 1.1, 0.025, sideEntryZ,
+      uphill, 0, ROOF_MARKING_PAINT, 1.4);
+    for (const distance of [1.3, 3.2]) {
+      addRoofChevron(hardware, ramp.x, 0.025, ramp.toeZ - uphill * distance,
+        0, uphill, ROOF_MARKING_PAINT, 1.6);
     }
-    for (const sz of [-1, 1]) {
-      // Layered corner court brackets: dark backing plate + thin dual neon inlays.
-      addPaintedBox(hardware, courtCornerLen + 0.3, 0.014, 0.42,
-        sx * (courtHalf - courtCornerLen * 0.5), 0.021, sz * courtHalf, 0x1a2333);
-      addPaintedBox(hardware, 0.42, 0.014, courtCornerLen + 0.3,
-        sx * courtHalf, 0.021, sz * (courtHalf - courtCornerLen * 0.5), 0x1a2333);
-      addPaintedBox(lights, courtCornerLen, 0.014, 0.075,
-        sx * (courtHalf - courtCornerLen * 0.5), 0.026, sz * (courtHalf - 0.08), sideAccent);
-      addPaintedBox(lights, 0.075, 0.014, courtCornerLen,
-        sx * (courtHalf - 0.08), 0.026, sz * (courtHalf - courtCornerLen * 0.5), sideAccent);
-      // Outer diagonal spawn-approach marker plate with subtle neon pinstripe.
-      addPaintedBox(hardware, 3.6, 0.014, 0.44,
-        sx * 21.8, 0.021, sz * 21.8, 0x1f2b3d, sx * sz * Math.PI / 4);
-      addPaintedBox(lights, 2.5, 0.014, 0.065,
-        sx * 21.8, 0.026, sz * 21.8, sideAccent, sx * sz * Math.PI / 4);
-    }
-  }
-  // North/south flush cable-tray conduits terminating cleanly before the z = +-8.35 junction hatches.
-  for (const sz of [-1, 1]) {
-    addPaintedBox(hardware, 0.62, 0.014, 4.5, 0, 0.021, sz * 5.55, 0x1a2333);
-    for (const clampZ of [3.9, 5.55, 7.2]) {
-      addPaintedBox(hardware, 0.70, 0.017, 0.14, 0, 0.022, sz * clampZ, 0x3b4a5c);
-    }
-    for (const railX of [-0.24, 0.24]) {
-      addPaintedBox(lights, 0.055, 0.014, 4.3, railX, 0.026, sz * 5.55, vertical);
-    }
-  }
 
-  // Layered center club crest: matte dark inset pad framed by crisp split cyan/violet neon lines.
-  addPaintedBox(hardware, 3.1, 0.014, 3.1, 0, 0.021, 0, 0x151e2c, Math.PI / 4);
-  for (const side of [-1, 1]) {
-    const crestColor = side < 0 ? NIGHT_SHIFT_NEON_COLORS.cyan : NIGHT_SHIFT_NEON_COLORS.violet;
-    addPaintedBox(lights, 2.6, 0.014, 0.065, side * 0.96, 0.026, 0.96, crestColor, -side * Math.PI / 4);
-    addPaintedBox(lights, 2.6, 0.014, 0.065, side * 0.96, 0.026, -0.96, crestColor, side * Math.PI / 4);
-  }
+    // Flush steel transition plates at the ramp toe and crest (strictly < stageTop + 0.024).
+    const plateWidth = ramp.halfWidth * 2 - 0.16;
+    addPaintedBox(hardware, plateWidth, 0.012, 0.62, ramp.x, 0.014, ramp.toeZ - uphill * 0.24, 0x4b5b6c);
+    addPaintedBox(hardware, plateWidth, 0.012, 0.54, ramp.x, stageTop + 0.012, ramp.crestZ + uphill * 0.22, 0x4b5b6c);
+    for (const boltX of [-ramp.halfWidth + 0.55, -1.6, 1.6, ramp.halfWidth - 0.55]) {
+      addPaintedBox(hardware, 0.14, 0.014, 0.14, ramp.x + boltX, 0.017, ramp.toeZ - uphill * 0.24, 0x7d8f9f);
+      addPaintedBox(hardware, 0.14, 0.014, 0.14, ramp.x + boltX, stageTop + 0.015, ramp.crestZ + uphill * 0.22, 0x7d8f9f);
+    }
 
-  // Flush neon runway lead-in dashes guiding carts toward each AC launcher.
-  for (const launcher of layout.acLaunchers) {
-    const dashColor = launcher.kind === "route" ? route : vertical;
-    if (launcher.kind === "route") {
-      const dir = Math.sign(launcher.targetX - launcher.x);
-      for (const dist of [3.5, 5.3, 7.1]) {
-        const cx = launcher.x + dir * dist;
+    // Outer non-entry edge curb rail + caution dashes following the ramp curve, so players
+    // read the outer drop-off vs. the banked midfield side-entry at driving speed.
+    const segments = ramp.heights.length - 1;
+    const run = ramp.crestZ - ramp.toeZ;
+    const outerEdgeX = ramp.x + uphill * (ramp.halfWidth - 0.16);
+    for (let seg = 1; seg < segments; seg += 2) {
+      const z0 = ramp.toeZ + run * (seg / segments);
+      const z1 = ramp.toeZ + run * (Math.min(segments, seg + 1) / segments);
+      const y0 = ramp.heights[seg];
+      const y1 = ramp.heights[Math.min(segments, seg + 1)];
+      const segLen = Math.hypot(z1 - z0, y1 - y0);
+      const pitch = Math.atan2(y1 - y0, (z1 - z0) * uphill);
+      const dash = new THREE.BoxGeometry(0.18, 0.016, segLen * 0.78);
+      dash.rotateX(-pitch * uphill);
+      dash.translate(outerEdgeX, (y0 + y1) * 0.5 + 0.018, (z0 + z1) * 0.5);
+      hardware.push(colorGeometry(dash, seg % 4 === 1 ? 0xd9a84e : 0x394756));
+    }
+
+    // Banked midfield side-entry contour ticks: quiet warm-paint merge dashes along the
+    // outer edge of the banked entry so the slope transition reads from the driving camera.
+    const entryEndSeg = ramp.sideEntry.endSegment;
+    for (let seg = 2; seg <= entryEndSeg; seg += 3) {
+      const z = ramp.toeZ + run * (seg / segments);
+      addPaintedBox(hardware, 0.14, 0.012, 0.65, sideEntryX, 0.017, z, ROOF_MARKING_PAINT);
+    }
+
+    // Open touring-truss support legs + diagonal cross-bracing under the unguarded high span
+    // (purely visual, strictly tucked below the ramp soffit; zero colliders).
+    for (const frac of [0.56, 0.78]) {
+      const seg = Math.round(frac * segments);
+      const z = ramp.toeZ + run * (seg / segments);
+      const soffitY = ramp.heights[seg] - 0.22;
+      if (soffitY > 0.6) {
+        const legOffset = ramp.halfWidth - 0.55;
         for (const side of [-1, 1]) {
-          addPaintedBox(lights, 0.82, 0.014, 0.085, cx, 0.026, launcher.z + side * 0.34, dashColor, side * dir * Math.PI / 4);
+          addPaintedBox(hardware, 0.16, soffitY, 0.16, ramp.x + side * legOffset, soffitY * 0.5, z, 0x3b4958);
+          addPaintedBox(hardware, 0.34, 0.06, 0.34, ramp.x + side * legOffset, 0.03, z, 0x5c6e7f);
         }
+        addPaintedBox(hardware, legOffset * 2, 0.12, 0.12, ramp.x, soffitY - 0.12, z, 0x4b5a6a);
       }
-    } else {
-      const dirZ = Math.sign(launcher.z);
-      for (const dist of [3.6, 5.4]) {
-        addPaintedBox(lights, 1.35, 0.014, 0.085, launcher.x, 0.026, launcher.z + dirZ * dist, dashColor);
-      }
+    }
+  }
+
+  // Center-deck visual anchor: weathered rooftop service/party ring + gaffer-taped cable mats
+  // linking SIDE A and SIDE B (strictly flush <= 0.020m, zero colliders).
+  const centerRingRadius = 7.4;
+  const centerRingSegments = 16;
+  for (let s = 0; s < centerRingSegments; s += 1) {
+    const a = (s / centerRingSegments) * Math.PI * 2;
+    const segLen = (2 * Math.PI * centerRingRadius) / centerRingSegments;
+    addPaintedBox(
+      hardware,
+      segLen * 0.86,
+      0.011,
+      0.24,
+      Math.sin(a) * centerRingRadius,
+      0.014,
+      Math.cos(a) * centerRingRadius,
+      s % 2 === 0 ? ROOF_MARKING_PAINT : 0x3b4a5b,
+      a,
+    );
+  }
+  // Inner hub plate + cardinal cross-ticks at (0, 0).
+  addPaintedBox(hardware, 1.8, 0.011, 1.8, 0, 0.014, 0, 0x263140, Math.PI / 4);
+  addPaintedBox(hardware, 1.2, 0.012, 1.2, 0, 0.016, 0, 0x49596b, Math.PI / 4);
+  for (const dir of [-1, 1]) {
+    addPaintedBox(hardware, 1.9, 0.011, 0.18, dir * 5.1, 0.014, 0, ROOF_MARKING_PAINT);
+    addPaintedBox(hardware, 0.18, 0.011, 1.9, 0, 0.014, dir * 5.1, ROOF_MARKING_PAINT);
+    // Gaffer-taped power cable mats connecting the center ring to SIDE A (west) and SIDE B (east).
+    const matX = dir * 12.1;
+    const accent = stageLaneColor(dir);
+    addPaintedBox(hardware, 8.6, 0.011, 0.68, matX, 0.014, 0, 0x1b222e);
+    for (const tapeX of [-3.2, -1.1, 1.1, 3.2]) {
+      addPaintedBox(hardware, 0.24, 0.012, 0.72, matX + tapeX, 0.016, 0, 0x627385);
+    }
+    addPaintedBox(lights, 7.8, 0.010, 0.055, matX, 0.018, 0.26, accent);
+    addPaintedBox(lights, 7.8, 0.010, 0.055, matX, 0.018, -0.26, accent);
+  }
+
+  // Put amber lead-in arrows before each corner launcher in the direction of flight.
+  for (const launcher of layout.acLaunchers) {
+    if (launcher.kind !== "route") continue;
+    const dx = launcher.targetX - launcher.x;
+    const dz = launcher.targetZ - launcher.z;
+    const distanceToDeck = Math.hypot(dx, dz);
+    const fx = dx / distanceToDeck;
+    const fz = dz / distanceToDeck;
+    for (const distance of [3.1, 4.7, 6.3]) {
+      addRoofChevron(lights, launcher.x - fx * distance, 0.026, launcher.z - fz * distance,
+        fx, fz, route);
     }
   }
 
@@ -1687,7 +1768,12 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     placeOnDeck(deck.width - 0.24, 0.016, 0.22, 0, lipY + 0.010, halfD - 0.12, 0x4c5d6e);
     for (const side of [-1, 1]) {
       placeOnDeck(0.22, 0.016, deck.depth - 0.36, side * (halfW - 0.12), lipY + 0.010, 0, 0x4c5d6e);
-      placeOnDeck(0.72, 0.022, 0.085, side * deck.width * 0.31, lipY + 0.024, -(halfD - 0.16), 0x8fbed0, lights);
+    }
+
+    for (const offset of [0.65, 1.65]) {
+      const z = -halfD + offset;
+      addRoofChevron(hardware, deck.x + z * sin, lipY + 0.024, deck.z + z * cos,
+        -sin, -cos, ROOF_MARKING_PAINT, 1.12);
     }
 
     // Underside cantilever steel support brackets & recessed launch-edge soffit glow strip
@@ -1912,9 +1998,10 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     const { x, z, halfWidth } = launcher;
     const border = halfWidth - 0.13;
     const diameter = border * 2;
+    const surfaceY = launcher.surfaceY ?? 0;
     const color = launcher.kind === "route" ? route : vertical;
     // Recessed dark fan intake well strictly above acBases top (0.13) and below 0.185 clearance.
-    addPaintedBox(hardware, diameter - 0.18, 0.012, diameter - 0.18, x, 0.136, z, 0x090e16);
+    addPaintedBox(hardware, diameter - 0.18, 0.012, diameter - 0.18, x, surfaceY + 0.136, z, 0x090e16);
     // Flush circular turbine bellmouth shroud collar + inner brushed intake ring.
     const bellRadius = border - 0.18;
     const segments = 16;
@@ -1927,7 +2014,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
         0.026,
         0.16,
         x + Math.sin(angle) * bellRadius,
-        0.146,
+        surfaceY + 0.146,
         z + Math.cos(angle) * bellRadius,
         0x364454,
         angle,
@@ -1938,7 +2025,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
         0.022,
         0.055,
         x + Math.sin(angle) * (bellRadius - 0.09),
-        0.151,
+        surfaceY + 0.151,
         z + Math.cos(angle) * (bellRadius - 0.09),
         0x6c7e90,
         angle,
@@ -1946,46 +2033,48 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     }
     // Outer steel curb frame + corner bolted tie-down plates.
     for (const side of [-1, 1]) {
-      addPaintedBox(hardware, 0.16, 0.028, diameter, x + side * border, 0.145, z, steel);
-      addPaintedBox(hardware, diameter, 0.028, 0.16, x, 0.145, z + side * border, steel);
+      addPaintedBox(hardware, 0.16, 0.028, diameter, x + side * border, surfaceY + 0.145, z, steel);
+      addPaintedBox(hardware, diameter, 0.028, 0.16, x, surfaceY + 0.145, z + side * border, steel);
       for (const end of [-1, 1]) {
-        addPaintedBox(hardware, 0.50, 0.034, 0.50, x + side * (border - 0.15), 0.149,
+        addPaintedBox(hardware, 0.50, 0.034, 0.50, x + side * (border - 0.15), surfaceY + 0.149,
           z + end * (border - 0.15), 0x3b4958);
-        addPaintedBox(hardware, 0.12, 0.036, 0.12, x + side * (border - 0.06), 0.151,
+        addPaintedBox(hardware, 0.12, 0.036, 0.12, x + side * (border - 0.06), surfaceY + 0.151,
           z + end * (border - 0.06), 0x778899);
-        addPaintedBox(lights, 0.26, 0.022, 0.26, x + side * (border - 0.25), 0.164,
+        addPaintedBox(lights, 0.26, 0.022, 0.26, x + side * (border - 0.25), surfaceY + 0.164,
           z + end * (border - 0.25), color);
       }
     }
     // Structural louver cross-frame (4-spoke guard spider + recessed intake slats).
-    addPaintedBox(hardware, diameter - 0.28, 0.018, 0.09, x, 0.156, z, 0x485869);
-    addPaintedBox(hardware, 0.09, 0.018, diameter - 0.28, x, 0.156, z, 0x485869);
+    addPaintedBox(hardware, diameter - 0.28, 0.018, 0.09, x, surfaceY + 0.156, z, 0x485869);
+    addPaintedBox(hardware, 0.09, 0.018, diameter - 0.28, x, surfaceY + 0.156, z, 0x485869);
     for (let slat = -4; slat <= 4; slat++) {
       if (slat === 0) continue;
-      addPaintedBox(hardware, diameter - 0.42, 0.016, 0.095, x, 0.153, z + slat * 0.375, dark);
+      addPaintedBox(hardware, diameter - 0.42, 0.016, 0.095, x, surfaceY + 0.153, z + slat * (border * 0.19), dark);
     }
 
     if (launcher.kind === "route") {
-      const direction = Math.sign(launcher.targetX - x);
+      const yaw = Math.atan2(z - launcher.targetZ, launcher.targetX - x);
       for (const offset of [-0.56, 0.56]) {
         for (const side of [-1, 1]) {
+          const cx = x + offset * Math.cos(yaw) + side * 0.43 * Math.sin(yaw);
+          const cz = z - offset * Math.sin(yaw) + side * 0.43 * Math.cos(yaw);
           // Dark housing bevel beneath each chevron light pipe for crisp contrast.
-          addPaintedBox(hardware, 1.38, 0.018, 0.25, x + offset * direction, 0.159,
-            z + side * 0.43, 0x101620, side * direction * Math.PI / 4);
-          addPaintedBox(lights, 1.28, 0.022, 0.16, x + offset * direction, 0.171,
-            z + side * 0.43, color, side * direction * Math.PI / 4);
+          addPaintedBox(hardware, 1.38, 0.018, 0.25, cx, surfaceY + 0.159,
+            cz, 0x101620, yaw + side * Math.PI / 4);
+          addPaintedBox(lights, 1.28, 0.022, 0.16, cx, surfaceY + 0.171,
+            cz, color, yaw + side * Math.PI / 4);
         }
       }
     } else {
       const diamond = Math.PI / 4;
       for (const side of [-1, 1]) {
-        addPaintedBox(hardware, 1.34, 0.018, 0.23, x + side * 0.45, 0.159, z + side * 0.45, 0x101620, diamond);
-        addPaintedBox(hardware, 1.34, 0.018, 0.23, x + side * 0.45, 0.159, z - side * 0.45, 0x101620, -diamond);
-        addPaintedBox(lights, 1.24, 0.022, 0.145, x + side * 0.45, 0.171, z + side * 0.45, color, diamond);
-        addPaintedBox(lights, 1.24, 0.022, 0.145, x + side * 0.45, 0.171, z - side * 0.45, color, -diamond);
+        addPaintedBox(hardware, 1.34, 0.018, 0.23, x + side * 0.45, surfaceY + 0.159, z + side * 0.45, 0x101620, diamond);
+        addPaintedBox(hardware, 1.34, 0.018, 0.23, x + side * 0.45, surfaceY + 0.159, z - side * 0.45, 0x101620, -diamond);
+        addPaintedBox(lights, 1.24, 0.022, 0.145, x + side * 0.45, surfaceY + 0.171, z + side * 0.45, color, diamond);
+        addPaintedBox(lights, 1.24, 0.022, 0.145, x + side * 0.45, surfaceY + 0.171, z - side * 0.45, color, -diamond);
       }
-      addPaintedBox(hardware, 0.50, 0.018, 0.50, x, 0.159, z, 0x101620, diamond);
-      addPaintedBox(lights, 0.38, 0.022, 0.38, x, 0.171, z, color, diamond);
+      addPaintedBox(hardware, 0.50, 0.018, 0.50, x, surfaceY + 0.159, z, 0x101620, diamond);
+      addPaintedBox(lights, 0.38, 0.022, 0.38, x, surfaceY + 0.171, z, color, diamond);
     }
   }
 
@@ -2010,23 +2099,22 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   // Animated flush dance-floor light tiles on Side A (cyan) & Side B (violet) raised stages.
   const stageTileSpecs = [];
   for (const stage of layout.highRoofPlinths) {
-    const accent = stage.x < 0 ? NIGHT_SHIFT_NEON_COLORS.cyan : NIGHT_SHIFT_NEON_COLORS.violet;
+    const accent = stageLaneColor(stage.x);
     const alt = stage.x < 0 ? NIGHT_SHIFT_NEON_COLORS.blue : NIGHT_SHIFT_NEON_COLORS.pink;
-    for (const gx of [-1, 0, 1]) {
-      for (const gz of [-1, 0, 1]) {
-        if (gx === 0 && gz === 0) continue;
+    for (const side of [-1, 1]) {
+      for (const offset of [-4.6, -2.75, 2.75, 4.6]) {
         stageTileSpecs.push({
-          x: stage.x + gx * 3.25,
+          x: stage.x + side * (STAGE_LANE_OFFSET + 0.44),
           y: stageTop + 0.019,
-          z: stage.z + gz * 3.25,
-          phase: (gx + 2) * 0.9 + (gz + 2) * 1.2 + (stage.x < 0 ? 0 : 1.8),
+          z: stage.z + offset,
+          phase: Math.abs(offset) * 0.48 + (stage.x < 0 ? 0 : 1.8),
           accent,
           alt,
         });
       }
     }
   }
-  const stageTileGeometry = new THREE.PlaneGeometry(1.9, 1.9);
+  const stageTileGeometry = new THREE.PlaneGeometry(0.42, 1.18);
   stageTileGeometry.rotateX(-Math.PI / 2);
   const stageTileMaterial = new THREE.ShaderMaterial({
     vertexShader: STAGE_LED_VERTEX,
@@ -2158,7 +2246,9 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   const updraftMatrix = new THREE.Matrix4();
   const updraftColor = new THREE.Color();
   for (const [index, launcher] of layout.acLaunchers.entries()) {
-    updraftMatrix.makeTranslation(launcher.x, 0.16, launcher.z);
+    const plumeScale = Math.min(1, (launcher.halfWidth - 0.13) / 1.62);
+    updraftMatrix.makeScale(plumeScale, 1, plumeScale);
+    updraftMatrix.setPosition(launcher.x, (launcher.surfaceY ?? 0) + 0.16, launcher.z);
     updraft.setMatrixAt(index, updraftMatrix);
     updraft.setColorAt(index, updraftColor.setHex(launcher.kind === "route" ? route : vertical));
   }
@@ -2171,40 +2261,78 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   const animScale = new THREE.Vector3();
   const animColor = new THREE.Color();
   const peakColor = new THREE.Color(0xf2ae5a);
+  const pulseFlashColor = new THREE.Color(0xfff4d6);
   const baseColor = new THREE.Color();
   const yAxis = new THREE.Vector3(0, 1, 0);
 
+  // Per-launcher burst pulse state triggered when a cart fires off an AC vent.
+  const LAUNCHER_PULSE_SEC = 0.55;
+  const launcherIndexById = new Map(layout.acLaunchers.map((l, idx) => [l.id, idx]));
+  const launcherPulseStartSec = new Float32Array(layout.acLaunchers.length).fill(-10);
+  let lastAnimTimeSec = 0;
+
   function writeAnimatedState(timeSeconds) {
+    lastAnimTimeSec = timeSeconds;
+    const reactive = sampleArenaReactive(timeSeconds * 1000);
+    const koBoost = 1 + reactive.koT * 0.45;
+    const sdMix = reactive.koT > 0 ? reactive.koT * 0.42 : (reactive.intensityMul > 1.05 ? 0.18 : 0);
+
     for (const [index, spec] of eqSpecs.entries()) {
       const wave = 0.5 + 0.5 * Math.sin(timeSeconds * 4.2 + spec.phase) * Math.cos(timeSeconds * 1.9 + spec.phase * 0.5);
-      const height = THREE.MathUtils.clamp(spec.baseHeight * (0.45 + 0.72 * wave), 0.12, 0.96);
+      const height = THREE.MathUtils.clamp(spec.baseHeight * (0.45 + 0.72 * wave) * koBoost, 0.12, 0.98);
       animPos.set(spec.x, spec.baseY + height * 0.5, spec.z);
       animScale.set(1, height, 1);
       animMatrix.compose(animPos, animQuat.identity(), animScale);
       eqBars.setMatrixAt(index, animMatrix);
       baseColor.setHex(spec.accent);
       animColor.copy(baseColor).lerp(peakColor, THREE.MathUtils.smoothstep(height, 0.56, 0.92));
+      if (sdMix > 0) animColor.lerp(reactive.accentColor, sdMix);
       eqBars.setColorAt(index, animColor);
     }
     eqBars.instanceMatrix.needsUpdate = true;
     if (eqBars.instanceColor) eqBars.instanceColor.needsUpdate = true;
 
+    let updraftDirty = false;
     for (const [index, launcher] of layout.acLaunchers.entries()) {
+      const elapsed = timeSeconds - launcherPulseStartSec[index];
+      const pulseT = elapsed >= 0 && elapsed < LAUNCHER_PULSE_SEC
+        ? 1 - elapsed / LAUNCHER_PULSE_SEC
+        : 0;
+      const pulseEnv = pulseT * pulseT;
       const speed = launcher.kind === "route" ? 2.4 : 3.6;
-      const yaw = (timeSeconds * speed + index * 0.8) % (Math.PI * 2);
-      animPos.set(launcher.x, 0.143, launcher.z);
+      const yaw = (timeSeconds * speed + index * 0.8 + pulseEnv * 7.5) % (Math.PI * 2);
+      animPos.set(launcher.x, (launcher.surfaceY ?? 0) + 0.143, launcher.z);
       animQuat.setFromAxisAngle(yAxis, yaw);
       animScale.set(1, 1, 1);
       animMatrix.compose(animPos, animQuat, animScale);
       rotors.setMatrixAt(index, animMatrix);
+
+      if (pulseEnv > 0 || (elapsed >= LAUNCHER_PULSE_SEC && elapsed < LAUNCHER_PULSE_SEC + 0.15)) {
+        const plumeScale = Math.min(1, (launcher.halfWidth - 0.13) / 1.62);
+        const xz = plumeScale * (1 + 0.24 * pulseEnv);
+        const sy = 1 + 1.85 * pulseEnv;
+        updraftMatrix.makeScale(xz, sy, xz);
+        updraftMatrix.setPosition(launcher.x, (launcher.surfaceY ?? 0) + 0.16, launcher.z);
+        updraft.setMatrixAt(index, updraftMatrix);
+        updraftColor.setHex(launcher.kind === "route" ? route : vertical);
+        if (pulseEnv > 0) updraftColor.lerp(pulseFlashColor, pulseEnv * 0.72);
+        updraft.setColorAt(index, updraftColor);
+        updraftDirty = true;
+      }
     }
     rotors.instanceMatrix.needsUpdate = true;
+    if (updraftDirty) {
+      updraft.instanceMatrix.needsUpdate = true;
+      if (updraft.instanceColor) updraft.instanceColor.needsUpdate = true;
+    }
 
     for (const [index, tile] of stageTileSpecs.entries()) {
       const pulse = 0.5 + 0.5 * Math.sin(timeSeconds * 3.1 + tile.phase);
       baseColor.setHex(tile.accent);
       animColor.setHex(tile.alt);
-      baseColor.lerp(animColor, pulse * 0.65).multiplyScalar(0.45 + 0.55 * pulse);
+      baseColor.lerp(animColor, pulse * 0.65);
+      if (reactive.koT > 0) baseColor.lerp(reactive.accentColor, reactive.koT * 0.45);
+      baseColor.multiplyScalar((0.45 + 0.55 * pulse) * (1 + reactive.koT * 0.35));
       stageTiles.setColorAt(index, baseColor);
     }
     if (stageTiles.instanceColor) stageTiles.instanceColor.needsUpdate = true;
@@ -2252,6 +2380,11 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     update(timeMs) {
       if (reducedMotion) return;
       writeAnimatedState(timeMs * 0.001);
+    },
+    triggerLauncherPulse(launcherId) {
+      const idx = launcherIndexById.get(launcherId);
+      if (idx == null) return;
+      launcherPulseStartSec[idx] = lastAnimTimeSec;
     },
     dispose() {
       root.remove(fixtures, signals, eqBars, rotors, updraft, stageTiles, clubWashes, partyMotes);
@@ -2470,62 +2603,22 @@ function createNightShiftRoofDressing(root, _plan, materials) {
     solidParts.push(colorGeometry(placeGeometry(geometry, position, rotation), color));
   };
 
-  // 1. Segmented dark-steel perimeter drainage/cable-trough grates (replaces flat solid neon bars).
-  const markings = [
-    { x: 0, z: 31.7, length: 13.6, alongX: true, color: 0xd49642 },
-    { x: 0, z: -31.7, length: 13.6, alongX: true, color: NIGHT_SHIFT_NEON_COLORS.cyan },
-    { x: 31.7, z: 0, length: 13.6, alongX: false, color: NIGHT_SHIFT_NEON_COLORS.violet },
-    { x: -31.7, z: 0, length: 13.6, alongX: false, color: NIGHT_SHIFT_NEON_COLORS.pink },
-  ];
-  for (const marking of markings) {
-    const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, marking.alongX ? 0 : Math.PI / 2, 0));
-    const placeTrough = (w, h, d, lx, y, lz, col) => {
-      const wx = marking.alongX ? marking.x + lx : marking.x + lz;
-      const wz = marking.alongX ? marking.z + lz : marking.z - lx;
-      addSolid(new THREE.BoxGeometry(w, h, d), new THREE.Vector3(wx, y, wz), col, rot);
-    };
-    // Dark recessed steel channel + twin outer curbs + spaced grate ribs + narrow accent inlay.
-    placeTrough(marking.length, 0.016, 0.64, 0, 0.020, 0, 0x161f2c);
-    placeTrough(marking.length - 0.6, 0.016, 0.065, 0, 0.026, 0, marking.color);
+  // Flush perimeter drain grates read as roof hardware beneath the painted edge marks.
+  const drainAxes = ["x", "z"];
+  for (const axis of drainAxes) {
+    const yaw = axis === "x" ? Math.PI / 2 : 0;
     for (const side of [-1, 1]) {
-      placeTrough(marking.length + 0.16, 0.020, 0.08, 0, 0.024, side * 0.30, 0x4b5b6e);
-    }
-    for (const rib of [-1, 0, 1]) {
-      placeTrough(0.18, 0.020, 0.56, rib * 3.8, 0.025, 0, 0x354354);
-    }
-    for (const end of [-1, 1]) {
-      placeTrough(0.32, 0.022, 0.68, end * (marking.length * 0.5 + 0.08), 0.025, 0, 0x5c6d80);
-    }
-  }
-
-  // 2. Detailed dark-steel AC conduit junction hatches positioned cleanly between conduits & AC bases.
-  const servicePlates = [
-    { x: -7.50, z: 0, yaw: 0, color: 0xd49642 },
-    { x: 7.50, z: 0, yaw: 0, color: 0xd49642 },
-    { x: 0, z: 8.35, yaw: Math.PI / 2, color: NIGHT_SHIFT_NEON_COLORS.pink },
-    { x: 0, z: -8.35, yaw: Math.PI / 2, color: NIGHT_SHIFT_NEON_COLORS.violet },
-  ];
-  for (const plate of servicePlates) {
-    const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, plate.yaw, 0));
-    const cos = Math.cos(plate.yaw);
-    const sin = Math.sin(plate.yaw);
-    const placePlate = (w, h, d, lx, y, lz, col) => {
-      addSolid(
-        new THREE.BoxGeometry(w, h, d),
-        new THREE.Vector3(plate.x + lx * cos + lz * sin, y, plate.z - lx * sin + lz * cos),
-        col,
-        rot,
-      );
-    };
-    placePlate(0.72, 0.018, 1.16, 0, 0.022, 0, 0x1c2635);
-    placePlate(0.58, 0.020, 1.00, 0, 0.025, 0, 0x2e3c4e);
-    placePlate(0.08, 0.018, 0.72, -0.22, 0.028, 0, plate.color);
-    for (const bz of [-0.46, 0.46]) {
-      placePlate(0.62, 0.022, 0.08, 0, 0.027, bz, 0x5e7083);
+      const x = axis === "x" ? side * 33.4 : 0;
+      const z = axis === "z" ? side * 33.4 : 0;
+      addPaintedBox(solidParts, 13.6, 0.016, 0.54, x, 0.020, z, 0x182330, yaw);
+      for (const rib of [-5.4, -3.6, -1.8, 0, 1.8, 3.6, 5.4]) {
+        addPaintedBox(solidParts, 0.12, 0.016, 0.48,
+          x + (axis === "z" ? rib : 0), 0.023, z + (axis === "x" ? rib : 0), 0x384654, yaw);
+      }
     }
   }
 
-  // 3. Orthogonal flush steel rooftop access hatches aligned cleanly to the rolled-membrane seams.
+  // Orthogonal flush steel rooftop access hatches aligned cleanly to the rolled-membrane seams.
   const flushProps = [
     { x: -28.4, z: 16.5, width: 3.4, depth: 2.1 },
     { x: 28.4, z: -16.5, width: 3.4, depth: 2.1 },
@@ -2587,7 +2680,7 @@ function createNightShiftRoofDressing(root, _plan, materials) {
   const diagnostics = Object.freeze({
     fullDrawCalls: 2,
     fullTriangles: triangleCount(solidGeometry) + triangleCount(wetGeometry),
-    flushPlayablePartCount: markings.length + servicePlates.length + flushProps.length + puddles.length,
+    flushPlayablePartCount: drainAxes.length * 2 + flushProps.length + puddles.length,
     unreachableSolidPropCount: 0,
     hasGameplayCollider: false,
   });
@@ -2764,8 +2857,6 @@ export function createNightShiftPartyDressing(root, layout, options = {}) {
   const coreBulbs = [];
   const extraBulbs = [];
   const cableParts = [];
-  const stripParts = [];
-  const identity = new THREE.Quaternion();
 
   const addCable = (start, end, radius = 0.045, color = 0x26313e) => {
     cableParts.push(colorGeometry(createBeamGeometry(start, end, radius, 4), color));
@@ -2774,13 +2865,6 @@ export function createNightShiftPartyDressing(root, layout, options = {}) {
     const shade = new THREE.CylinderGeometry(0.065, 0.23, 0.13, 6);
     shade.translate(point.x, point.y - 0.11, point.z);
     cableParts.push(colorGeometry(shade, 0x3b4a58));
-  };
-  const addStrip = (width, height, depth, x, y, z) => {
-    stripParts.push(placeGeometry(
-      new THREE.BoxGeometry(width, height, depth),
-      new THREE.Vector3(x, y, z),
-      identity,
-    ));
   };
   const lightAlong = (a, b) => {
     const divisions = 14;
@@ -2830,16 +2914,8 @@ export function createNightShiftPartyDressing(root, layout, options = {}) {
     lightAlong(anchor, anchors[(index + 1) % anchors.length]);
   }
 
-  for (const stage of layout.highRoofs) {
-    const inward = Math.sign(stage.x) * -1;
-    addStrip(0.16, 0.018, 11, stage.x + inward * 6.35, 0.028, stage.z);
-    addStrip(5.6, 0.018, 0.16, stage.x + inward * 3.55, 0.028, stage.z + 6.15);
-    addStrip(5.6, 0.018, 0.16, stage.x + inward * 3.55, 0.028, stage.z - 6.15);
-  }
-
   const bulbGeometry = new THREE.SphereGeometry(0.175, 6, 4);
   const cableGeometry = mergeOwnedGeometries(cableParts);
-  const stripGeometry = mergeOwnedGeometries(stripParts);
   const bulbMaterial = new THREE.MeshBasicMaterial({
     fog: true,
     toneMapped: false,
@@ -2850,14 +2926,6 @@ export function createNightShiftPartyDressing(root, layout, options = {}) {
     metalness: 0.54,
     roughness: 0.48,
     fog: true,
-  });
-  const stripMaterial = new THREE.MeshBasicMaterial({
-    color: 0xc9a168,
-    fog: true,
-    toneMapped: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -4,
   });
   const points = [...coreBulbs, ...extraBulbs];
   const bulbs = new THREE.InstancedMesh(bulbGeometry, bulbMaterial, points.length);
@@ -2889,9 +2957,7 @@ export function createNightShiftPartyDressing(root, layout, options = {}) {
   if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true;
   const cables = new THREE.Mesh(cableGeometry, cableMaterial);
   cables.name = "night-shift-party-cables";
-  const strips = new THREE.Mesh(stripGeometry, stripMaterial);
-  strips.name = "night-shift-party-strips";
-  for (const mesh of [bulbs, cables, strips]) {
+  for (const mesh of [bulbs, cables]) {
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     mesh.frustumCulled = true;
@@ -2901,29 +2967,29 @@ export function createNightShiftPartyDressing(root, layout, options = {}) {
   return {
     bulbs,
     cables,
-    strips,
     applyQualityTier(knobs) {
       bulbs.count = knobs.skyExtras === false ? coreBulbs.length : points.length;
     },
     update(timeMs) {
       if (reducedMotion) return;
       const t = timeMs * 0.001;
+      const reactive = sampleArenaReactive(timeMs);
       for (let index = 0; index < bulbs.count; index += 1) {
         const entry = baseBulbColors[index];
-        const chase = 0.72 + 0.28 * Math.sin(t * 2.6 + entry.phase);
-        bulbs.setColorAt(index, bulbColor.copy(entry.base).multiplyScalar(chase));
+        const chase = (0.72 + 0.28 * Math.sin(t * 2.6 + entry.phase)) * (1 + reactive.koT * 0.35);
+        bulbColor.copy(entry.base);
+        if (reactive.koT > 0) bulbColor.lerp(reactive.accentColor, reactive.koT * 0.35);
+        bulbs.setColorAt(index, bulbColor.multiplyScalar(chase));
       }
       if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true;
     },
     dispose() {
-      root.remove(bulbs, cables, strips);
+      root.remove(bulbs, cables);
       bulbs.dispose();
       bulbGeometry.dispose();
       cableGeometry.dispose();
-      stripGeometry.dispose();
       bulbMaterial.dispose();
       cableMaterial.dispose();
-      stripMaterial.dispose();
     },
   };
 }

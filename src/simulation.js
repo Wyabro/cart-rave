@@ -576,7 +576,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
   // * smoothstep over [1.5, 2.5] fades ground grip (1.0) into air control
   // * (airControlFactor). The yThreshold gate still drops authority fully
   // * once the cart is below the arena floor (fallen).
-  const vertVel = Math.abs(linvel.y);
+  const vertVel = Math.abs(linvel.y - getRampTravelVelocityY(pos, linvel));
   const groundBlend = pos.y > CONFIG.fall.yThreshold
     ? THREE.MathUtils.smoothstep(vertVel, 1.5, 2.5)
     : 1;
@@ -1532,9 +1532,9 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     // * never critical (matches its gentle feel).
     const impactSpeed = speed;
     const wasCritical = impactSpeed >= (CONFIG.scoring?.criticalVelocityThreshold ?? Infinity);
-    // * High-ground credit (Sundial podium): captured at contact time — the attacker
-    // * may roll off the podium before the victim actually splashes down.
-    const fromPodium = isOnPodiumHighGround(rp.x, rp.z);
+    // * High-ground credit (Sundial podium + Night Shift raised stages): captured at contact
+    // * time — the attacker may roll off the high ground before the victim falls.
+    const fromPodium = isOnPodiumHighGround(rp.x, rp.z, rp.y);
     GameState.recordHit(victimSlotIndex, attackerSlotIndex, wasCritical, impactSpeed, fromPodium);
     // * Stamped for applySquareHoleLipAssist: a just-rammed cart is being deliberately
     // * shoved, and the lip assist must not fight the shover's kill. Set here (not at
@@ -1618,6 +1618,12 @@ let _levelHazards = null;
 /** @type {readonly any[] | null} */
 let _levelAcLaunchers = null;
 
+/** @type {((x: number, z: number) => { y: number, onCap: boolean }) | null} */
+let _sampleDriveSurface = null;
+
+/** @type {((cart: any) => void) | null} */
+let _resolveCliffContact = null;
+
 /**
  * Computes the fixed launch velocity for a Night Shift AC unit. Route units aim at a roof
  * center from the cart's live position; the chaos unit cancels planar travel and fires straight
@@ -1672,15 +1678,18 @@ function applyLevelAcLauncher(cart, nowMs) {
 
   for (const launcher of launchers) {
     const halfWidth = launcher.halfWidth ?? 2.1;
-    const insideXz =
-      Math.abs(position.x - launcher.x) <= halfWidth
-      && Math.abs(position.z - launcher.z) <= halfWidth;
-    if (!insideXz) {
-      state.latched[launcher.id] = false;
+    const dx = Math.abs(position.x - launcher.x);
+    const dz = Math.abs(position.z - launcher.z);
+    if (dx > halfWidth || dz > halfWidth) {
+      // A vertical launch can settle a few centimeters outside its trigger
+      // after firing at the lip. Rearm only after the cart clears that rim.
+      const releaseHalfWidth = halfWidth + (launcher.kind === "vertical" ? 0.25 : 0);
+      if (dx > releaseHalfWidth || dz > releaseHalfWidth) state.latched[launcher.id] = false;
       continue;
     }
     if (
       state.latched[launcher.id]
+      || (launcher.surfaceY != null && position.y < launcher.surfaceY)
       || position.y > (launcher.maxBodyY ?? 1.55)
       || nowMs < (state.cooldownUntilMs[launcher.id] ?? Number.NEGATIVE_INFINITY)
     ) {
@@ -1732,9 +1741,70 @@ let _octagonHazards = null;
  *     margin?: number, maxY?: number, solid?: boolean, wall?: boolean, isHighRoof?: boolean,
  *   }[],
  *   acLaunchers?: readonly any[],
+ *   stageRamps?: readonly { x: number, halfWidth: number, crestZ: number, toeZ: number, heights: readonly number[],
+ *     sideEntry?: { width: number, endSegment: number, weights: readonly number[] } }[],
  * } | null}
  */
 let _squareArenaHazards = null;
+
+/**
+ * Vertical travel that follows a drivable ramp should keep ground authority.
+ * Check the cart's clearance over the surface so hops still use air control.
+ *
+ * @param {{x: number, y: number, z: number}} pos
+ * @param {{x: number, z: number}} velocity
+ */
+function getRampTravelVelocityY(pos, velocity) {
+  if (_sampleDriveSurface) {
+    const surface = _sampleDriveSurface(pos.x, pos.z);
+    const clearance = pos.y - surface.y;
+    if (surface.onCap && clearance > 0 && clearance <= CONFIG.cart.size.y / 2 + 0.4) {
+      // Estimate the climb over a fixed planar distance so full-speed bank
+      // travel does not look like airborne motion to the grip blend.
+      const speed = Math.hypot(velocity.x, velocity.z);
+      if (speed > 0.01) {
+        const halfSpan = 0.5 / speed;
+        const dx = velocity.x * halfSpan;
+        const dz = velocity.z * halfSpan;
+        const ahead = _sampleDriveSurface(pos.x + dx, pos.z + dz);
+        const behind = _sampleDriveSurface(pos.x - dx, pos.z - dz);
+        return (ahead.y - behind.y) * speed;
+      }
+    }
+    return 0;
+  }
+  const ramps = _squareArenaHazards?.stageRamps;
+  if (!ramps) return 0;
+  for (const ramp of ramps) {
+    const run = ramp.crestZ - ramp.toeZ;
+    const inward = -Math.sign(run);
+    const lateralOffset = (pos.x - ramp.x) * inward;
+    if (lateralOffset < -ramp.halfWidth) continue;
+    const progress = (pos.z - ramp.toeZ) / run;
+    if (progress < 0 || progress > 1) continue;
+    const segmentCount = ramp.heights.length - 1;
+    const sample = progress * segmentCount;
+    const index = Math.min(Math.floor(sample), segmentCount - 1);
+    const rise = ramp.heights[index + 1] - ramp.heights[index];
+    const height = ramp.heights[index] + rise * (sample - index);
+    let surfaceY = height;
+    let travelY = velocity.z * rise * segmentCount / run;
+    if (lateralOffset > ramp.halfWidth) {
+      const entry = ramp.sideEntry;
+      if (!entry || sample > entry.endSegment || lateralOffset > ramp.halfWidth + entry.width) continue;
+      const columns = entry.weights.length - 1;
+      const u = (1 - (lateralOffset - ramp.halfWidth) / entry.width) * columns;
+      const column = Math.min(Math.floor(u), columns - 1);
+      const weightChange = entry.weights[column + 1] - entry.weights[column];
+      const weight = entry.weights[column] + weightChange * (u - column);
+      surfaceY *= weight;
+      travelY = travelY * weight - velocity.x * inward * height * weightChange * columns / entry.width;
+    }
+    const clearance = pos.y - surfaceY;
+    if (clearance > 0 && clearance <= CONFIG.cart.size.y / 2 + 0.25) return travelY;
+  }
+  return 0;
+}
 
 /**
  * Classifies a fall position against the active level's high-value scoring kill zones.
@@ -1758,21 +1828,33 @@ export function classifyLevelKillZone(p) {
 }
 
 /**
- * True when an XZ position sits on the podium high ground (Sundial's center keep-out
- * zone). Used at ram time to credit the HIGH GROUND scoring bonus.
+ * True when a position sits on arena high ground (Sundial's center podium or a Night Shift
+ * raised stage at y >= 2.8m). Used at ram time to credit the HIGH GROUND scoring bonus.
  *
  * @param {number} x
  * @param {number} z
+ * @param {number} [y=0]
  * @returns {boolean}
  */
-function isOnPodiumHighGround(x, z) {
+export function isOnPodiumHighGround(x, z, y = 0) {
   const zones = _octagonHazards?.circularKeepOuts;
-  if (!zones || zones.length === 0) return false;
-  for (let i = 0; i < zones.length; i += 1) {
-    const dx = x - zones[i].x;
-    const dz = z - zones[i].z;
-    const r = zones[i].radius + 0.5;
-    if (dx * dx + dz * dz <= r * r) return true;
+  if (zones && zones.length > 0) {
+    for (let i = 0; i < zones.length; i += 1) {
+      const dx = x - zones[i].x;
+      const dz = z - zones[i].z;
+      const r = zones[i].radius + 0.5;
+      if (dx * dx + dz * dz <= r * r) return true;
+    }
+  }
+  const boxes = _squareArenaHazards?.boxKeepOuts;
+  if (boxes && boxes.length > 0 && y >= 2.8) {
+    for (let i = 0; i < boxes.length; i += 1) {
+      const box = boxes[i];
+      if (!box.isHighRoof) continue;
+      if (Math.abs(x - box.x) <= box.hx + 0.5 && Math.abs(z - box.z) <= box.hz + 0.5) {
+        return true;
+      }
+    }
   }
   return false;
 }
@@ -1784,6 +1866,9 @@ function isOnPodiumHighGround(x, z) {
  * @param {(typeof _levelHazards & {
  *   isOctagon?: boolean,
  *   isSquareArena?: boolean,
+ *   sampleDriveSurface?: NonNullable<typeof _sampleDriveSurface>,
+ *   resolveCliffContact?: NonNullable<typeof _resolveCliffContact>,
+ *   stageRamps?: NonNullable<typeof _squareArenaHazards>["stageRamps"],
  *   boxKeepOuts?: readonly {
  *     x: number, z: number, hx: number, hz: number,
  *     margin?: number, maxY?: number, solid?: boolean, wall?: boolean, isHighRoof?: boolean,
@@ -1791,6 +1876,8 @@ function isOnPodiumHighGround(x, z) {
  * }) | null} hazards
  */
 export function setLevelHazards(hazards) {
+  _sampleDriveSurface = hazards?.sampleDriveSurface ?? null;
+  _resolveCliffContact = hazards?.resolveCliffContact ?? null;
   _levelAcLaunchers = hazards?.acLaunchers?.length ? hazards.acLaunchers : null;
   _levelHazards =
     hazards && Array.isArray(hazards.squareHoles) && hazards.squareHoles.length > 0
@@ -2889,6 +2976,78 @@ export function findRouteAcLauncherForTarget(targetX, targetZ) {
 }
 
 /**
+ * Chooses the best ground-to-stage elevation waypoint for a Night Shift bot chasing an
+ * elevated target: either the matching stage ramp (climbing straight if already on it,
+ * or entering via its closer toe/midfield side-entry apron) or the matching route AC
+ * launcher, whichever is closer from `(fromX, fromZ)`.
+ *
+ * @param {number} fromX
+ * @param {number} fromZ
+ * @param {number} targetX
+ * @param {number} targetZ
+ * @returns {{ x: number, z: number, kind: "ramp" | "launcher" } | null}
+ */
+export function findElevationWaypointForTarget(fromX, fromZ, targetX, targetZ) {
+  const launcher = findRouteAcLauncherForTarget(targetX, targetZ);
+  /** @type {{ x: number, z: number, kind: "ramp" | "launcher" } | null} */
+  let best = launcher
+    ? { x: launcher.x, z: launcher.z, kind: "launcher" }
+    : null;
+  let bestD2 = best
+    ? (best.x - fromX) ** 2 + (best.z - fromZ) ** 2
+    : Infinity;
+
+  const ramps = _squareArenaHazards?.stageRamps;
+  if (ramps?.length) {
+    let ramp = null;
+    let bestRampDx = Infinity;
+    for (let i = 0; i < ramps.length; i += 1) {
+      const dx = Math.abs(targetX - ramps[i].x);
+      if (dx < bestRampDx) {
+        bestRampDx = dx;
+        ramp = ramps[i];
+      }
+    }
+    if (ramp) {
+      const run = ramp.crestZ - ramp.toeZ;
+      const uphill = Math.sign(run) || 1;
+      const progress = (fromZ - ramp.toeZ) / run;
+      const onRampLane = Math.abs(fromX - ramp.x) <= ramp.halfWidth + 0.6
+        && progress >= -0.05 && progress <= 1.05;
+      if (onRampLane) {
+        return { x: ramp.x, z: ramp.crestZ + uphill * 2.5, kind: "ramp" };
+      }
+
+      const toeX = ramp.x;
+      const toeZ = ramp.toeZ - uphill * 3.0;
+      const toeD2 = (toeX - fromX) ** 2 + (toeZ - fromZ) ** 2;
+      if (toeD2 < bestD2) {
+        bestD2 = toeD2;
+        best = { x: toeX, z: toeZ, kind: "ramp" };
+      }
+
+      if (ramp.sideEntry) {
+        const inward = -uphill;
+        const segments = Math.max(1, ramp.heights.length - 1);
+        const sideMidZ = ramp.toeZ + run * (ramp.sideEntry.endSegment * 0.5) / segments;
+        const sideX = ramp.x + inward * (ramp.halfWidth + ramp.sideEntry.width * 0.65);
+        const sideD2 = (sideX - fromX) ** 2 + (sideZDiff(sideMidZ, fromZ)) ** 2;
+        if (sideD2 < bestD2) {
+          bestD2 = sideD2;
+          best = { x: sideX, z: sideMidZ, kind: "ramp" };
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/** @param {number} a @param {number} b */
+function sideZDiff(a, b) {
+  return a - b;
+}
+
+/**
  * Clamps a target point into the safe open-square roof and out of solid box keep-outs.
  *
  * @param {number} x
@@ -3798,14 +3957,14 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     }
   }
 
-  // * Night Shift: if chasing an elevated target on a high roof from the ground, route
-  // * through the matching route AC launcher; otherwise proactively route around any
-  // * blocking stage plinth or spawn support before hitting its flat wall.
+  // * Night Shift: if chasing an elevated target on a high roof from the ground, pick
+  // * the closer elevation route (stage ramp or route AC launcher); otherwise proactively
+  // * route around any blocking stage plinth or spawn support before hitting its flat wall.
   if (_squareArenaHazards && !onSpawnPlatform) {
     const targetY = cart.aiTarget?.y ?? 0;
     if (p.y < 2.2 && targetY > 2.4) {
-      const launcher = findRouteAcLauncherForTarget(cart.aiTarget.x, cart.aiTarget.z);
-      cart._aiWorkingTarget = launcher ? { x: launcher.x, z: launcher.z } : null;
+      const waypoint = findElevationWaypointForTarget(p.x, p.z, cart.aiTarget.x, cart.aiTarget.z);
+      cart._aiWorkingTarget = waypoint ? { x: waypoint.x, z: waypoint.z } : null;
     } else if (cart.aiTarget) {
       cart._aiWorkingTarget = routeAroundBlockingBox(p.x, p.z, cart.aiTarget.x, cart.aiTarget.z, p.y);
     } else {
@@ -5074,7 +5233,30 @@ export function runFixedPhysicsStep({
   // launch vector wins this step; ordinary host snapshots carry the result to remote clients.
   if (isHost && GameState.getRoundState().phase === "running") {
     for (const cart of allCarts || []) {
-      if (cart?.body && !cart.isSuddenDeathSpectator) applyLevelAcLauncher(cart, now);
+      if (cart?.body && !cart.isSuddenDeathSpectator) {
+        const firedId = applyLevelAcLauncher(cart, now);
+        if (firedId && !callbacks?.isReconcileReplay) {
+          callbacks?.onAcLauncherFired?.(firedId, cart);
+        }
+      }
+    }
+  } else if (!isHost && _levelAcLaunchers?.length && localCart?.body && !callbacks?.isReconcileReplay
+    && GameState.getRoundState().phase === "running") {
+    // Non-host client presentation-only edge trigger: detect when host snapshot lifts the
+    // local cart off a launcher footprint so remote players hear/see their own launch too.
+    const lp = localCart.body.translation();
+    const lv = localCart.body.linvel();
+    const prevVy = localCart._prevAcLauncherVy ?? 0;
+    localCart._prevAcLauncherVy = lv.y;
+    if (lv.y > 7.5 && prevVy <= 2.5 && now >= (localCart._clientAcFxCooldownUntilMs ?? 0)) {
+      for (const launcher of _levelAcLaunchers) {
+        const hw = (launcher.halfWidth ?? 2.1) + 0.8;
+        if (Math.abs(lp.x - launcher.x) <= hw && Math.abs(lp.z - launcher.z) <= hw) {
+          localCart._clientAcFxCooldownUntilMs = now + (launcher.cooldownMs ?? 750);
+          callbacks?.onAcLauncherFired?.(launcher.id, localCart);
+          break;
+        }
+      }
     }
   }
 
@@ -5105,6 +5287,9 @@ export function runFixedPhysicsStep({
     // * Named span so a KO-adjacent host freeze can be attributed to (or ruled out of)
     // * the Rapier step vs shatter VFX / PA audio (perfSpans → longframe.spans).
     mark("physics.step", () => world.step(eventQueue));
+    if (isHost && _resolveCliffContact && !isRapierExclusive()) {
+      for (const cart of allCarts || []) _resolveCliffContact(cart);
+    }
     syncCollisionCallbacks(callbacks, localCart);
     processCollisionEvents(world, eventQueue, allCarts, _collisionCallbacks, isHost, now);
     // * PIT-PT-1 probe (temporary, ?diag only) — post-step pose, so it sees where the

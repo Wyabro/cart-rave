@@ -29,7 +29,7 @@ function makeCart(x, z, velocity = { x: 0, y: 0, z: 0 }) {
   return cart;
 }
 
-function step(cart, { now = 1000, isHost = true } = {}) {
+function step(cart, { now = 1000, isHost = true, callbacks = undefined } = {}) {
   runFixedPhysicsStep({
     world: { step: vi.fn() },
     eventQueue: { drainCollisionEvents: vi.fn() },
@@ -39,6 +39,7 @@ function step(cart, { now = 1000, isHost = true } = {}) {
     dt: 1 / 60,
     now,
     isHost,
+    callbacks,
   });
 }
 
@@ -53,47 +54,62 @@ describe("NIGHT-SHIFT-VENT-1", () => {
     const hazards = getNightShiftBlockoutHazards();
     expect(hazards.squareHoles).toEqual([]);
     setLevelHazards(hazards);
-    const cart = makeCart(0, 11);
+    const cart = makeCart(-13, -23);
 
     step(cart);
 
     expect(cart.body.applyImpulse).toHaveBeenCalledTimes(1);
   });
 
-  it("aims route launches at lateral roofs and sends both chaos units straight up", () => {
-    const [west, east, north, south] = getNightShiftBlockoutHazards().acLaunchers;
-    const westVelocity = computeAcLauncherVelocity(west, { x: west.x, z: west.z });
-    const eastVelocity = computeAcLauncherVelocity(east, { x: east.x, z: east.z });
-    const northVelocity = computeAcLauncherVelocity(north, { x: north.x, z: north.z });
-    const southVelocity = computeAcLauncherVelocity(south, { x: south.x, z: south.z });
-
-    expect(westVelocity).toEqual({ x: -west.horizontalSpeed, y: west.verticalSpeed, z: 0 });
-    expect(eastVelocity).toEqual({ x: east.horizontalSpeed, y: east.verticalSpeed, z: 0 });
-    expect(northVelocity).toEqual({ x: 0, y: north.verticalSpeed, z: 0 });
-    expect(southVelocity).toEqual({ x: 0, y: south.verticalSpeed, z: 0 });
-    expect(northVelocity.y).toBeGreaterThan(westVelocity.y);
-    expect(southVelocity.y).toBeGreaterThan(eastVelocity.y);
+  it("fires each deck vent once per visit at deck height and rearms after driving clear", () => {
+    const hazards = getNightShiftBlockoutHazards();
+    setLevelHazards(hazards);
+    GameState.setRoundPhase("running");
+    const vents = hazards.acLaunchers.filter(v => v.kind === "vertical");
+    expect(vents).toHaveLength(2);
+    for (const vent of vents) {
+      const cart = makeCart(vent.x, vent.z);
+      step(cart);
+      expect(cart.body.applyImpulse).not.toHaveBeenCalled();
+      cart.position.y += vent.surfaceY;
+      step(cart);
+      expect(cart.velocity).toEqual({ x: 0, y: 12, z: 0 });
+      cart.velocity.y = 0;
+      cart.position.z = vent.z + vent.halfWidth + 0.05;
+      step(cart, { now: 2400 });
+      cart.position.z = vent.z;
+      step(cart, { now: 2500 });
+      expect(cart.body.applyImpulse).toHaveBeenCalledTimes(1);
+      cart.position.z += 3;
+      step(cart, { now: 2600 });
+      cart.position.z = vent.z;
+      step(cart, { now: 2700 });
+      expect(cart.body.applyImpulse).toHaveBeenCalledTimes(2);
+    }
   });
 
   it("fires instantly on the host during running and cancels incoming velocity", () => {
     GameState.setRoundPhase("running");
     setLevelHazards(getNightShiftBlockoutHazards());
-    const cart = makeCart(0, 11, { x: 4, y: -2, z: -3 });
+    const cart = makeCart(-13, -23, { x: 4, y: -2, z: -3 });
 
     step(cart);
 
     expect(cart.body.applyImpulse).toHaveBeenCalledTimes(1);
-    expect(cart.velocity).toEqual({ x: 0, y: 29.25, z: 0 });
+    const expected = computeAcLauncherVelocity(getNightShiftBlockoutHazards().acLaunchers[0], cart.position);
+    expect(cart.velocity.x).toBeCloseTo(expected.x);
+    expect(cart.velocity.y).toBeCloseTo(expected.y);
+    expect(cart.velocity.z).toBeCloseTo(expected.z);
   });
 
   it("does not fire on a client or outside the running phase", () => {
     setLevelHazards(getNightShiftBlockoutHazards());
-    const clientCart = makeCart(-5, 0);
+    const clientCart = makeCart(-13, -23);
     GameState.setRoundPhase("running");
     step(clientCart, { isHost: false });
     expect(clientCart.body.applyImpulse).not.toHaveBeenCalled();
 
-    const lobbyCart = makeCart(-5, 0);
+    const lobbyCart = makeCart(-13, -23);
     GameState.resetRoundToLobby();
     step(lobbyCart, { isHost: true });
     expect(lobbyCart.body.applyImpulse).not.toHaveBeenCalled();
@@ -102,37 +118,53 @@ describe("NIGHT-SHIFT-VENT-1", () => {
   it("latches one unit until exit while allowing a different unit to chain", () => {
     GameState.setRoundPhase("running");
     setLevelHazards(getNightShiftBlockoutHazards());
-    const cart = makeCart(-5, 0);
+    const cart = makeCart(-13, -23);
 
     step(cart, { now: 1000 });
     step(cart, { now: 2000 });
     expect(cart.body.applyImpulse).toHaveBeenCalledTimes(1);
 
-    cart.position.x = 5;
+    cart.position.x = 13;
+    cart.position.z = 23;
     cart.velocity = { x: 0, y: 0, z: 0 };
     step(cart, { now: 2050 });
     expect(cart.body.applyImpulse).toHaveBeenCalledTimes(2);
     expect(cart.velocity.x).toBeGreaterThan(0);
-    expect(cart.velocity.z).toBe(0);
+    expect(cart.velocity.z).toBeLessThan(0);
   });
 
   it("requires the same unit cooldown to expire after the cart exits", () => {
     GameState.setRoundPhase("running");
     setLevelHazards(getNightShiftBlockoutHazards());
-    const cart = makeCart(-5, 0);
+    const cart = makeCart(-13, -23);
 
     step(cart, { now: 1000 });
     cart.position.x = -10;
     cart.velocity = { x: 0, y: 0, z: 0 };
     step(cart, { now: 1100 });
-    cart.position.x = -5;
+    cart.position.x = -13;
     step(cart, { now: 1200 });
     expect(cart.body.applyImpulse).toHaveBeenCalledTimes(1);
 
     cart.position.x = -10;
     step(cart, { now: 1700 });
-    cart.position.x = -5;
+    cart.position.x = -13;
     step(cart, { now: 1800 });
     expect(cart.body.applyImpulse).toHaveBeenCalledTimes(2);
+  });
+
+  it("notifies onAcLauncherFired on host launch and suppresses it during reconcile replay", () => {
+    GameState.setRoundPhase("running");
+    setLevelHazards(getNightShiftBlockoutHazards());
+    const onAcLauncherFired = vi.fn();
+
+    const replayCart = makeCart(-13, -23);
+    step(replayCart, { now: 1000, callbacks: { isReconcileReplay: true, onAcLauncherFired } });
+    expect(onAcLauncherFired).not.toHaveBeenCalled();
+
+    const liveCart = makeCart(-13, -23);
+    step(liveCart, { now: 1000, callbacks: { isReconcileReplay: false, onAcLauncherFired } });
+    expect(onAcLauncherFired).toHaveBeenCalledTimes(1);
+    expect(onAcLauncherFired).toHaveBeenCalledWith("west-route", liveCart);
   });
 });

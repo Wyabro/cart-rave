@@ -7,9 +7,11 @@ import {
   boxKeepOutTangentEscape,
   clampSquareArenaAiTarget,
   computeWallKeepOutBounce,
+  findElevationWaypointForTarget,
   findRouteAcLauncherForTarget,
   getEdgeVictimBias,
   isNpcNearHazardEdge,
+  isOnPodiumHighGround,
   isSquareArenaActive,
   resolveWallKeepOutDeltaV,
   routeAroundBlockingBox,
@@ -133,5 +135,33 @@ describe("Night Shift square-arena AI & obstacle physics", () => {
     const westPlinth = hazards.boxKeepOuts[0];
     const esc = boxKeepOutTangentEscape(-16, 1, westPlinth, -25, 10);
     expect(esc.z).toBeGreaterThan(0.5);
+  });
+
+  it("credits HIGH GROUND on raised Night Shift stages only when elevated (y >= 2.8)", () => {
+    setLevelHazards(getNightShiftBlockoutHazards());
+
+    expect(isOnPodiumHighGround(-23, 0, 3.4)).toBe(true);
+    expect(isOnPodiumHighGround(23, 2, 3.4)).toBe(true);
+    expect(isOnPodiumHighGround(-23, 0, 0.7)).toBe(false);
+    expect(isOnPodiumHighGround(0, 0, 3.4)).toBe(false);
+  });
+
+  it("routes bots up the closer stage ramp or route AC launcher for elevated targets", () => {
+    setLevelHazards(getNightShiftBlockoutHazards());
+
+    // Near the west ramp toe (+z): pick the ramp approach rather than the north-west vent.
+    const nearWestRamp = findElevationWaypointForTarget(-22, 26, -23, 0);
+    expect(nearWestRamp?.kind).toBe("ramp");
+
+    // Already on the west ramp lane: climb straight toward the crest.
+    const onWestRamp = findElevationWaypointForTarget(-23, 14, -23, 0);
+    expect(onWestRamp?.kind).toBe("ramp");
+    expect(onWestRamp?.z).toBeLessThan(6);
+
+    // Near the west route AC launcher (-13, -23): pick the launcher.
+    const nearWestVent = findElevationWaypointForTarget(-12, -21, -23, 0);
+    expect(nearWestVent?.kind).toBe("launcher");
+    expect(nearWestVent?.x).toBe(-13);
+    expect(nearWestVent?.z).toBe(-23);
   });
 });

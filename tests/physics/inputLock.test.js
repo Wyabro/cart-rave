@@ -2,7 +2,9 @@
 // INPUT-LOCK-1 lever A — apply gate: no local boost / remote drive outside running.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { runFixedPhysicsStep } from "../../src/simulation.js";
+import { sampleSlickrockCapSurface } from "../../src/levels/slickrockDivide.js";
+import { getNightShiftBlockoutHazards } from "../../src/levels/rooftop.js";
+import { runFixedPhysicsStep, setLevelHazards } from "../../src/simulation.js";
 import * as GameState from "../../src/stores/gameStore.js";
 
 function makeCart(slotIndex = 0) {
@@ -62,6 +64,7 @@ function step({ localCart = null, remoteCart = null, phase, getAxis, triggerRamB
 }
 
 afterEach(() => {
+  setLevelHazards(null);
   GameState.resetRoundToLobby();
 });
 
@@ -126,4 +129,50 @@ describe("INPUT-LOCK-1 apply gate", () => {
     });
     expect(triggerRamBoost).toHaveBeenCalledWith(cart, 1000, expect.any(Object));
   });
+});
+
+it("keeps normal throttle on a Night Shift ramp while a hop over it uses air control", () => {
+  const hazards = getNightShiftBlockoutHazards();
+  setLevelHazards(hazards);
+  const ramp = hazards.stageRamps[0];
+  const midpoint = (ramp.heights.length - 1) / 2;
+  const rise = ramp.heights[midpoint + 1] - ramp.heights[midpoint];
+  const driveImpulse = (x, clearance, verticalVelocity) => {
+    const cart = makeCart();
+    cart.pos = { x, y: ramp.heights[midpoint] + clearance, z: (ramp.toeZ + ramp.crestZ) / 2 };
+    cart.vel = { x: 0, y: verticalVelocity, z: -16 };
+    const forwardImpulses = [];
+    cart.body.applyImpulse.mockImplementation(({ z }) => forwardImpulses.push(-z));
+    step({ localCart: cart, phase: "running", getAxis: () => ({ forward: 1, turn: 0 }) });
+    return Math.max(...forwardImpulses);
+  };
+
+  const ascentSpeed = -16 * rise * (ramp.heights.length - 1) / (ramp.crestZ - ramp.toeZ);
+  const flatThrottle = driveImpulse(0, 0.4, 0);
+  expect(driveImpulse(ramp.x, 0.4, ascentSpeed)).toBeCloseTo(flatThrottle);
+  expect(driveImpulse(ramp.x, 2, ascentSpeed)).toBeLessThan(flatThrottle / 2);
+});
+
+it("keeps full throttle on Slickrock's shoulder without extending ground grip to an airborne cart", () => {
+  const x = 22;
+  const speed = 18;
+  const floor = sampleSlickrockCapSurface(x, 0).y;
+  const riseSpeed = speed * (sampleSlickrockCapSurface(x + 0.5, 0).y
+    - sampleSlickrockCapSurface(x - 0.5, 0).y);
+  expect(riseSpeed).toBeGreaterThan(2.5);
+  setLevelHazards({ sampleDriveSurface: sampleSlickrockCapSurface });
+  const throttle = (positionX, y, vy) => {
+    const cart = makeCart();
+    cart.pos = { x: positionX, y, z: 0 };
+    cart.quat = { x: 0, y: -Math.SQRT1_2, z: 0, w: Math.SQRT1_2 };
+    cart.vel = { x: speed, y: vy, z: 0 };
+    const impulses = [];
+    cart.body.applyImpulse.mockImplementation(({ x: impulseX }) => impulses.push(impulseX));
+    step({ localCart: cart, phase: "running", getAxis: () => ({ forward: 1, turn: 0 }) });
+    return Math.max(...impulses);
+  };
+  const flatThrottle = throttle(0, 0.45, 0);
+  expect(flatThrottle).toBeGreaterThan(0);
+  expect(throttle(x, floor + 0.45, riseSpeed)).toBeCloseTo(flatThrottle);
+  expect(throttle(x, floor + 2, riseSpeed)).toBeLessThan(flatThrottle / 2);
 });
