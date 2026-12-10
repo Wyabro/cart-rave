@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-10T09:22:12.017Z",
-    "commit": "014e034f"
+    "at": "2026-12-10T09:25:31.250Z",
+    "commit": "646d697a"
   },
-  "source_digest": "0d00e95e",
+  "source_digest": "24f95522",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1131,10 +1131,16 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 7,
+          "High": 8,
           "Low": 3
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "SLICKROCK-FACES-PT-1 - Tower face and fins",
+            "notes": "**Owed: Wyatt playtest - SLICKROCK-FACES-PT-1 - Judge the rock faces in offline Solo.** Local dev only.<br>1. Open ?room=soloSlickrock and look across the arena at the tower wall under the lip. It should show layered ledges and alcoves, not a smooth sheet.<br>2. Look at the fin spires to the southwest. They should read as stacked, stepped rock, not flat blades cut from a sheet.<br>3. Walk to the drop and look down the face. Check the rock is continuous, with no gaps, holes, or spikes where new relief meets the lip.<br>4. Look down into the river canyon. The walls should show horizontal bedding bands rather than one airbrushed colour.<br>5. Confirm the fall, the lip read, and the arena floor are unchanged.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "SLICKROCK-PAN-1-PT-1 - Pan and shoulder read",

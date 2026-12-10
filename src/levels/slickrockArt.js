@@ -668,7 +668,15 @@ export function dressCanyon(root, ctx) {
           // Undercut overhang crevice occlusion.
           float overhangShade = mix(mix(0.72, 0.60, capBlend), 1.0, smoothstep(-0.42, 0.24, wn.y));
 
-          vec3 geo = triAlbedo * microGrain * strataTint * varnishTint * mineralRimTint * overhangShade;
+          // Mid-frequency bedding on sheer faces: 2-3 m bands that survive the mip chain, so a
+          // wall reads as stacked rock at 10-60 m instead of one airbrushed field. Suppressed on
+          // the drivable pan (capBlend), which has its own meso field.
+          float faceStrata = pow(0.5 + 0.5 * sin(layer * 6.28318 * 2.1
+            + 0.6 * sin(p.x * 0.09 + p.z * 0.07)), 3.0);
+          vec3 faceTint = mix(vec3(1.0), vec3(0.84, 0.78, 0.74),
+            faceStrata * steep * (1.0 - capBlend) * 0.55);
+          vec3 geo = triAlbedo * microGrain * strataTint * varnishTint * mineralRimTint
+            * overhangShade * faceTint;
           float capTirePolish = 0.0;
           float flank = 0.0;
           ${isCap || isTower ? `
@@ -1038,7 +1046,7 @@ export function dressCanyon(root, ctx) {
    */
   function buildSandstoneFin(fx, fy, fz, length, thick, height, yaw, tint, seedOffset) {
     const segL = 12;
-    const rows = 5;
+    const rows = 7;
     const xyz = [];
     const idx = [];
     const ring = segL * 2;
@@ -1046,7 +1054,9 @@ export function dressCanyon(root, ctx) {
       const vt = r / (rows - 1);
       const yBase = r === 0 ? -1.0 : vt * height;
       const halfThick = thick * (0.55 - 0.18 * vt + 0.06 * Math.sin(vt * 7 + seedOffset));
-      const halfLen = length * (0.52 - 0.14 * Math.pow(vt, 1.8));
+      // Per-row lateral step plus a wobble along the blade: a blade milled from two flat sheets
+      // reads as an extrusion at 20-40 m, which is exactly the distance these are framed at.
+      const halfLen = length * (0.52 - 0.14 * Math.pow(vt, 1.8)) * (1 + 0.045 * Math.sin(r * 2.3 + seedOffset));
       for (let side = 0; side < 2; side++) {
         const sSign = side === 0 ? -1 : 1;
         for (let i = 0; i < segL; i++) {
@@ -1057,7 +1067,8 @@ export function dressCanyon(root, ctx) {
             ? (1.8 * Math.sin(u * 4.5 + seedOffset) + 1.2 * Math.cos(u * 8.2 - seedOffset)) * (vt - 0.78) * 4.5
             : 0;
           const endDrop = vt > 0.7 ? -Math.pow(Math.abs(u), 2.4) * height * 0.22 : 0;
-          const zLoc = sSign * halfThick * (0.85 + 0.22 * Math.sin(u * 5 + r + seedOffset));
+          const zLoc = sSign * halfThick * (0.85 + 0.22 * Math.sin(u * 5 + r + seedOffset)
+            + 0.16 * Math.sin(u * 9 + r * 1.7 + seedOffset));
           xyz.push(xLoc, yBase + crestNotch + endDrop, zLoc);
         }
       }

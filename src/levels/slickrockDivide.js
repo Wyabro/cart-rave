@@ -231,7 +231,16 @@ function buildButteSkin(cliff, cap, rimCount, capColor) {
       const flutes = 0.52 * Math.cos(19 * angle + 0.7 * Math.sin(depth * 0.15))
         + 0.26 * Math.sin(33 * angle - depth * 0.11) + 0.13 * Math.sin(9 * angle + depth * 0.19);
       const talus = smoothstep(depth, 101, 145) ** 2;
-      const scale = 1 + (shoulder * flutes + talus * (8 + 1.5 * Math.sin(7 * angle))) / radius;
+      // Meso relief: ledges and alcoves at 3-8 m, so the tower face is a stack of eroded rock
+      // rather than a smooth shell carrying only 0.4 m flutes. Fades in below the lip (the
+      // first ring stays welded to the cap rim, which the rim-weld test pins) and out again
+      // before the talus fan takes over.
+      const meso = smoothstep(depth, 1.2, 4.0) * (1 - smoothstep(depth, 34, 62));
+      const mesoOffset = meso * (0.42 * (0.62 * Math.sin(11 * angle + depth * 0.42)
+        + 0.34 * Math.cos(23 * angle - depth * 0.27))
+        + 0.55 * Math.sin(5 * angle + 0.8) * Math.cos(depth * 0.19));
+      const scale = 1 + (shoulder * flutes + talus * (8 + 1.5 * Math.sin(7 * angle))) / radius
+        + mesoOffset / radius;
       positions.push(x * scale, y - 2.5 * talus, z * scale);
 
       const lip = 1 - smoothstep(depth, 0, 4.5);
