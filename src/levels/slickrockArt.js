@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { createCanyonActivities } from "./slickrockActivities.js";
+import { SLICKROCK_AERIAL } from "./slickrockPreview.js";
 
 const BASIN_Y = -140;
 
@@ -21,18 +22,23 @@ const AERIAL_PERSPECTIVE = `
   ${DESERT_SKY_GRADIENT}
   vec3 canyonAerialPerspective(vec3 color, vec3 p) {
     float dist = length(p - cameraPosition);
+    // Dustier air sits in the gorge; the cap breathes clear desert air. Linear + quadratic
+    // optical depth (constants in slickrockPreview.js): the near field stays clean while the
+    // 100 / 300 / 700 m tiers separate monotonically instead of landing on one value.
     float dust = 1.0 - smoothstep(-135.0, -14.0, p.y);
-    float density = mix(0.00124, 0.0019, dust);
-    float scatter = 1.0 - exp(-pow(max(0.0, dist - 22.0) * density, 2.0));
+    float d = max(0.0, dist - ${SLICKROCK_AERIAL.near.toFixed(1)});
+    float air = mix(1.0, ${SLICKROCK_AERIAL.dustBoost.toFixed(2)}, dust);
+    float scatter = 1.0 - exp(-(d * air * ${SLICKROCK_AERIAL.linear.toFixed(5)}
+      + pow(d * air * ${SLICKROCK_AERIAL.quad.toFixed(5)}, 2.0)));
     vec3 ray = normalize(p - cameraPosition + vec3(0.0, 0.001, 0.0));
     vec3 highHaze = mix(vec3(0.49, 0.60, 0.70), vec3(0.35, 0.49, 0.64),
       smoothstep(0.0, 0.55, ray.y));
     vec3 gorgeHaze = vec3(0.61, 0.42, 0.29);
     vec3 hazed = mix(color, mix(highHaze, gorgeHaze, dust * 0.85), scatter);
-    // Match the sky at the far clip so the outer terrain never shows a hard border.
-    if (dist > 660.0) {
-      hazed = mix(hazed, desertSkyGradient(ray), smoothstep(660.0, 940.0, dist));
-    }
+    // Melt the outermost ring into the sky so the horizon never shows a hard border. The
+    // tiered scatter above now does the depth work; this only takes the last 45% off the
+    // formations parked at 700-1300 m.
+    hazed = mix(hazed, desertSkyGradient(ray), smoothstep(700.0, 1500.0, dist) * 0.55);
     return hazed;
   }
 `;
@@ -55,6 +61,52 @@ function makeRng(seed) {
     value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
     return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/**
+ * Distant-formation silhouettes. The horizon used to be one flat-topped trapezoid repeated
+ * eighteen times, which is what made 300-1000 m read as a row of cardboard cutouts. Four
+ * archetypes here — pedestal, blade-fin cluster, stepped bench, and a talus cone carrying a
+ * caprock knob — and the scatter loops below assign one per site from a dedicated PRNG.
+ *
+ * Rows are `[height, radius]` in metres from the formation's own base, ascending in height
+ * with positive finite radii. `buildFormation` depends on both: a non-ascending row inverts
+ * one side's winding and opens a hole straight through the silhouette.
+ *
+ * @param {number} kind
+ * @param {{ height: number, radius: number, rand: () => number }} spec
+ * @returns {{ rows: Array<[number, number]>, stretchZ: number, flute: number }}
+ */
+export function distantSilhouette(kind, { height: h, radius: r, rand }) {
+  // ±8% per-site radius jitter so repeated archetypes never line up as a rank.
+  /** @param {number} frac @param {number} scale @returns {[number, number]} */
+  const at = (frac, scale) => [h * frac, r * scale * (1 + (rand() - 0.5) * 0.16)];
+  switch (((kind % 4) + 4) % 4) {
+    case 1: // Blade-fin cluster: narrow and tall, with a stepped spur on one flank.
+      return {
+        rows: [at(0, 1.10), at(0.18, 0.86), at(0.52, 0.62), at(0.56, 0.68), at(0.90, 0.42), at(1, 0.30)],
+        stretchZ: 0.34 + rand() * 0.16,
+        flute: 0.24,
+      };
+    case 2: // Stepped bench: wide, two ledges, a hard shoulder break partway up.
+      return {
+        rows: [at(0, 1.22), at(0.30, 1.02), at(0.52, 1.06), at(0.64, 0.80), at(0.84, 0.84), at(1, 0.58)],
+        stretchZ: 0.46 + rand() * 0.22,
+        flute: 0.15,
+      };
+    case 3: // Talus cone under a caprock knob — a rounded base, not a slab.
+      return {
+        rows: [at(0, 1.25), at(0.45, 0.78), at(0.72, 0.46), at(0.80, 0.52), at(1, 0.34)],
+        stretchZ: 0.62 + rand() * 0.24,
+        flute: 0.11,
+      };
+    default: // Pedestal: the shipped profile, kept as the majority shape.
+      return {
+        rows: [at(0, 1.32), at(0.35, 1.00), at(0.62, 0.83), at(0.76, 0.90), at(0.96, 0.73), at(1, 0.68)],
+        stretchZ: 0.52 + rand() * 0.20,
+        flute: 0.18,
+      };
+  }
 }
 
 /**
@@ -1135,10 +1187,14 @@ export function dressCanyon(root, ctx) {
           skyCol = mix(skyCol, cloudCol, density * horizonFade * 0.85 * cloudStrength);
         }
 
-        // Crisp desert sun disc + controlled warm atmospheric aureole.
+        // Warm aureole with a tight inner ring, then the disc itself. The core only adds
+        // 0.30 over the sky so ACES rolls it to a warm white instead of clipping flat —
+        // the old single 0.42 step landed every pixel of the disc at the same clipped value,
+        // which is why it read as a white blob rather than a sun.
         float sunDot = max(dot(d, sunDir), 0.0);
-        float mie = 0.04 * pow(sunDot, 7.0) + 0.12 * pow(sunDot, 75.0);
-        skyCol += vec3(0.74, 0.61, 0.43) * (mie + 0.42 * smoothstep(0.9994, 0.9999, sunDot));
+        float mie = 0.05 * pow(sunDot, 9.0) + 0.14 * pow(sunDot, 90.0) + 0.10 * pow(sunDot, 380.0);
+        skyCol += vec3(0.80, 0.62, 0.40) * mie;
+        skyCol += vec3(0.30, 0.28, 0.24) * smoothstep(0.9994, 0.99988, sunDot);
 
         gl_FragColor = vec4(skyCol, 1.0);
         #include <tonemapping_fragment>
@@ -1381,34 +1437,38 @@ export function dressCanyon(root, ctx) {
   farWestHorizon.name = "slickrock-west-canyon-horizon";
 
   // Small mesas and fins in the exposed desert beyond the rim give each
-  // opening several distinct silhouettes, with room between them.
-  for (const [x, z, baseY, height, radius, stretch, yaw] of [
-    [237, 356, -45, 59, 44, 0.57, 0.4], [311, 363, -52, 74, 39, 0.68, -0.2],
-    [287, 412, -41, 63, 23, 0.42, -0.44], [255, 443, -45, 50, 15, 0.6, 0.35],
-    [-414, -62, -49, 64, 46, 0.65, -0.25], [-475, 31, -35, 61, 30, 0.72, 0.4],
-    [-449, 110, -42, 53, 35, 0.55, 0.14],
-  ]) {
-    buildFormation(x, baseY, z, [
-      [0, radius * 1.32], [height * 0.35, radius],
-      [height * 0.62, radius * 0.83], [height * 0.76, radius * 0.9],
-      [height * 0.96, radius * 0.73], [height, radius * 0.68],
-    ], { stretchZ: stretch, rotY: yaw, tint: navajoBuff, sides: 14, flute: 0.18 });
+  // opening several distinct silhouettes, with room between them. Shapes come from
+  // distantSilhouette() on their own PRNG, and the shared `rand` stream is advanced exactly
+  // as before (one draw for the phase) so the foliage and activities below, which are
+  // seeded after this, keep their shipped layout.
+  const silhouetteRand = makeRng(90210);
+  for (const [i, [x, z, baseY, height, radius, yaw]] of [
+    [237, 356, -45, 59, 44, 0.4], [311, 363, -52, 74, 39, -0.2],
+    [287, 412, -41, 63, 23, -0.44], [255, 443, -45, 50, 15, 0.35],
+    [-414, -62, -49, 64, 46, -0.25], [-475, 31, -35, 61, 30, 0.4],
+    [-449, 110, -42, 53, 35, 0.14],
+  ].entries()) {
+    const shape = distantSilhouette(i, { height, radius, rand: silhouetteRand });
+    buildFormation(x, baseY, z, shape.rows, {
+      stretchZ: shape.stretchZ, rotY: yaw, tint: navajoBuff, sides: 14,
+      flute: shape.flute, phase: rand() * 6.28,
+    });
   }
 
   // Low mesas across the openings give the washes and river corridors a layered horizon.
-  for (const [x, z, top, radius, stretch, yaw] of [
-    [416, 407, 35, 78, 0.46, 0.42], [525, 365, 21, 48, 0.68, -0.26],
-    [496, 497, 30, 59, 0.51, 0.73], [297, 555, 16, 65, 0.52, -0.27],
-    [43, 716, 4, 69, 0.66, 0.27], [-87, 751, 27, 97, 0.52, -0.3],
-    [30, -721, 22, 76, 0.56, -0.46], [232, -687, 12, 61, 0.65, 0.49],
-    [-596, -123, 32, 81, 0.61, -0.22], [-680, 68, 20, 88, 0.5, 0.48],
-    [-583, 230, 43, 67, 0.54, 0.23],
-  ]) {
-    const height = top - BASIN_Y;
-    buildFormation(x, BASIN_Y, z, [
-      [0, radius * 1.22], [height * 0.64, radius], [height * 0.78, radius * 0.89],
-      [height * 0.83, radius * 0.93], [height * 0.98, radius * 0.74], [height, radius * 0.71],
-    ], { stretchZ: stretch, rotY: yaw, tint: navajoBuff, sides: 12, flute: 0.13 });
+  for (const [i, [x, z, top, radius, yaw]] of [
+    [416, 407, 35, 78, 0.42], [525, 365, 21, 48, -0.26],
+    [496, 497, 30, 59, 0.73], [297, 555, 16, 65, -0.27],
+    [43, 716, 4, 69, 0.27], [-87, 751, 27, 97, -0.3],
+    [30, -721, 22, 76, -0.46], [232, -687, 12, 61, 0.49],
+    [-596, -123, 32, 81, -0.22], [-680, 68, 20, 88, 0.48],
+    [-583, 230, 43, 67, 0.23],
+  ].entries()) {
+    const shape = distantSilhouette(i + 1, { height: top - BASIN_Y, radius, rand: silhouetteRand });
+    buildFormation(x, BASIN_Y, z, shape.rows, {
+      stretchZ: shape.stretchZ, rotY: yaw, tint: navajoBuff, sides: 12,
+      flute: shape.flute, phase: rand() * 6.28,
+    });
   }
 
   // Carry the formation colors on the vertices so all sandstone draws together.

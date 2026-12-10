@@ -195,11 +195,7 @@ Offline Solo reached results. Owed: **NIGHT-SHIFT-DETAIL-PT-1**, Friends **NIGHT
 
 2026-12-08 (**Wyatt playtest export**) — closed 15 playtests and 14 parent cards. The export and the original score-float failure are in completed-work.
 
-Local graybox: SLICKROCK-GRAYBOX-PT-1.
-
-2026-12-09 (**Wyatt playtest export**) — 7 local passes recorded in completed-work, including the anime.js score-float retest and Night Shift side-deck routes. Three multiplayer checks were skipped.
-
-2026-12-10 (**SLICKROCK-EDGE-READ-1** local, `4894111a`) — the arena lip now reads: crust/apron bands follow the lobed rim polyline instead of a pure ellipse (rim luma step 109 → 70-88 on the flush N/S arcs, which sit at y = 0 out to the edge), an eroded undercut shadow band sits under the lip on the butte skin, the centre pan is a sun-polished dome, tinaja pockets are dark wet rock, and La Sal snow is luminance-capped with aerial haze. Lands the pending local Slickrock pass it sits on (butte skin, cacti, canyon activities, `slickrock_bed`). `npm run qa` green by number. Owed: SLICKROCK-GRAYBOX-PT-1, SLICKROCK-CACTI-PT-1. Shading only — the flush N/S lip is still flat geometry; a berm is a separate Critical card.
+2026-12-10 (**SLICKROCK-DISTANCE-1** local) — aerial perspective is a two-term optical depth (`SLICKROCK_AERIAL`), replacing the Gaussian that left the 100 m and 400 m tiers at one value: 2.2% haze at 100 m, 11.2% at 300 m, 39.6% at 700 m, then a 700-1500 m melt into the sky. Distant formations get four silhouette archetypes on their own PRNG, so the shared `rand` stream and the foliage layout are unchanged. Sun disc no longer clips. Gameplay frames hold their luma (median ±1, floor ±3). Owed: SLICKROCK-DISTANCE-PT-1. Earlier logs: [2026-12-09 → 12-10](./archive/status-log-2026-12-09-to-10.md).
 
 Older session logs (2026-11-30 and earlier): [archive/README.md](./archive/README.md)
 ([status-log-2026-09-14-to-11-30.md](./archive/status-log-2026-09-14-to-11-30.md)).

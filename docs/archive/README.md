@@ -19,6 +19,7 @@ match the date first, then grep inside.
 | Date range | File |
 |---|---|
 | 2026-12-01 → present | **live** in [STATUS.md](../STATUS.md) (short current-session summary only) |
+| 2026-12-09 → 12-10 (Slickrock local pass · SLICKROCK-EDGE-READ-1 · playtest export) | [status-log-2026-12-09-to-10.md](./status-log-2026-12-09-to-10.md) |
 | 2026-09-14 → 11-30 (RAM-ARREST · UI-POLISH · SHATTER-GFX + DEATH-ARENA-GFX) | [status-log-2026-09-14-to-11-30.md](./status-log-2026-09-14-to-11-30.md) |
 | 2026-09-01 → 09-08 (SOFTGL/RESTART/PAUSE/MENU-SHORTWIN/CG-ZIP/ONBOARD-COPY) | [status-log-2026-09-01-to-08.md](./status-log-2026-09-01-to-08.md) |
 | 2026-08-16 → 08-26 (MENU-MUSIC-FIRST ship · ONBOARD-WEBP · CART-POP) | [status-log-2026-08-16-to-26.md](./status-log-2026-08-16-to-26.md) |

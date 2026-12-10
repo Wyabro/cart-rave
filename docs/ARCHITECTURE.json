@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-10T08:40:30.596Z",
-    "commit": "fa9c8e87"
+    "at": "2026-12-10T09:14:15.647Z",
+    "commit": "af840f86"
   },
-  "source_digest": "b4059620",
+  "source_digest": "19364cc1",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1091,13 +1091,19 @@
         "title": "Art",
         "counts": {
           "Medium": 1,
-          "Low": 1
+          "Low": 2
         },
         "rows": [
           {
             "pri": "Medium",
             "item": "NIGHT-SHIFT-DECK-LIGHT-1 — deck shading response, moon discipline, coping practicals",
             "notes": "**Implemented locally 12-10, uncommitted (unacked).** The deck's only legible feature at the gameplay camera was a uniform square lattice: the roof's `normalMap` was the generic 256² surface tiled 6×6, so membrane courses, welds, patches, gutters and the drift ring authored in `sampleNightShiftRoofDeck` never survived to the frame, and the roof had no light source of its own. Fix: `buildRoofDeckTextures` now derives a 512² normal map from the deck's own height field (~14cm/texel) so welds read as grooves and battens stand proud; the tiled micro normal is deleted. Baked perimeter string-light band + stage LED wash + stage-footprint/parapet occlusion go into the deck albedo (0 draw calls, 0 triangles); four coping `PointLight`s provide the physical warm pools (`rooftop.js`, High/Med only); `STAGE_BOUNCE_INTENSITY`/`_DISTANCE` are now single-sourced because the reactive per-frame pass rewrote intensity behind the constructor. Moon: `fullMoonGain` 1.32 → 0.75, aureole/wideGlow cut, tint cooled — the disc no longer clipped to white (chase `max` 255 → 132) and the player surface, not the sky, is the focal point. Evidence: `shots/night-shift-deck-light/{before,after}-{wide,chase}.png`, `shots/perf-{base,deck-light}.json`. QA 277 files / 2,811 tests green; draws and triangles unchanged (4,304 / 8,323,816 both arms). Playtest owed: **NIGHT-SHIFT-DECK-LIGHT-PT-1**. Residual: mid-bay deck still reads even from a flat chase camera — the pools sit at the coping, so a mid-deck work-lamp pair is the next lever if it still reads flat.",
+            "ship1": null
+          },
+          {
+            "pri": "Low",
+            "item": "SUNDIAL-GFX-READABILITY-1 — deck/cart separation from gameplay cameras",
+            "notes": "**Planned 12-10 from the current High/Low visual review; Block 7 parked. Standard lane + Wyatt ack and an explicit lift of the current Sundial-floor do-not before source.** Goal: keep the golden-hour octagon but replace the “neon outline over a black void” read with clear deck/cart separation at normal play distance. **Levers:** (1) sparse amber emissive radial guides, broken arcs and panel-seam light leaks, not painted grime; (2) split the hologram into dim structural rings, selective glyph highlights and a smaller hot core; (3) selective amber practical/edge lights on booths, bollards and masts, never an outline on everything. Low keeps the same guide placement plus a simplified ring, blade and core. **Capture contract:** real-GPU 1280×720 before/after pairs on High and Low, `--require-gpu --t 1000`, saved as `shots/sundial-readability/{before,after}-{wide,chase}-{high,low}.png`. Wide: `npm run shoot -- --shot sundial --cam \"0,17,32,0,1.2,0\" --require-gpu --t 1000 --out <out>`; chase: same with `--cam \"0,2.4,26,0,1.4,0\"`. Low uses `--url \"http://127.0.0.1:5173/?preset=low&level=zanzibar&\"` because shoot has no preset flag. **Acceptance:** deck guides and the kill edge remain legible in all four after shots; in the High wide fixed center ROI (`x=500,y=120,w=300,h=220`), near-white pixels (all RGB ≥250) fall ≥30% while the ring and blade remain readable; intended-region differences exceed the ~1.2% same-phase construction-noise floor and the amplified diff shows no global exposure lift; zero pure-black accepted frames; no new post pass or Low dynamic lights; report draw/triangle deltas and re-scope if either rises >5%. Seed **SUNDIAL-GFX-READABILITY-PT-1** after implementation for a High/Low solo cart-readability check. **Do not:** change exposure, fog, sun/disc angles, camera, octagon/podium shape, cart shadows or physics; no pink/cyan; do not reopen closed Sundial cards.",
             "ship1": null
           },
           {
@@ -1125,10 +1131,16 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 5,
+          "High": 6,
           "Low": 3
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "SLICKROCK-DISTANCE-PT-1 - Canyon depth read",
+            "notes": "**Owed: Wyatt playtest - SLICKROCK-DISTANCE-PT-1 - Judge the horizon depth in offline Solo.** Local dev only.<br>1. Open ?room=soloSlickrock and drive to the north lip. Look out over the canyon: the near butte, the mid mesas and the far ranges should read as three separate distance steps, not one flat plane of rock.<br>2. Look at the far range where it meets the sky — it should melt into haze with no hard cut edge or visible bottom line.<br>3. Check the sun with the camera facing it: it should read as a warm disc, not a flat white blob.<br>4. Turn the camera along the horizon and check the distant mesas are not a row of the same box shape.<br>5. Confirm the arena itself is unchanged: same pan, same lip read, same fall, no new pop-in or frame-time drop.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "SLICKROCK-CACTI-PT-1 - Cactus bounce and desert audio",

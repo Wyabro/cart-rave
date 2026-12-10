@@ -13,6 +13,7 @@ import {
   slickrockRiverX,
   slickrockRoadX,
 } from "../../src/levels/slickrockDivide.js";
+import { distantSilhouette } from "../../src/levels/slickrockArt.js";
 
 function cloneLevelConfig() {
   return {
@@ -137,6 +138,42 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       expect(riverX).toBeGreaterThan(50);
       expect(roadX - riverX).toBeGreaterThan(13);
     }
+  });
+
+  it("gives the horizon silhouette archetypes whose profile rows stay ascending and finite", () => {
+    // `buildFormation` walks these rows as stacked rings and relies on strictly ascending
+    // heights: a flat or descending row inverts one side's winding and leaves a hole in the
+    // merged formation mesh. NaN or a non-positive radius silently collapses the ring too,
+    // and both are invisible to `npm run qa` without this.
+    let seed = 7;
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const rowCounts = new Set();
+    for (let kind = 0; kind < 4; kind += 1) {
+      const shape = distantSilhouette(kind, { height: 60, radius: 40, rand });
+      rowCounts.add(shape.rows.length);
+      expect(shape.stretchZ).toBeGreaterThan(0);
+      expect(shape.flute).toBeGreaterThan(0);
+      let previousHeight = -Infinity;
+      for (const [height, radius] of shape.rows) {
+        expect(Number.isFinite(height)).toBe(true);
+        expect(Number.isFinite(radius)).toBe(true);
+        expect(radius).toBeGreaterThan(0);
+        expect(height).toBeGreaterThan(previousHeight);
+        previousHeight = height;
+      }
+      expect(shape.rows.at(-1)[0]).toBeCloseTo(60, 5);
+    }
+    // The archetypes must not all be the same shape, or the horizon is one rank again.
+    expect(rowCounts.size).toBeGreaterThan(1);
+    // Deterministic for a given stream, and kind wraps instead of throwing.
+    const a = distantSilhouette(2, { height: 60, radius: 40, rand: () => 0.5 });
+    const b = distantSilhouette(2, { height: 60, radius: 40, rand: () => 0.5 });
+    expect(a).toEqual(b);
+    expect(distantSilhouette(-1, { height: 60, radius: 40, rand: () => 0.5 }).rows)
+      .toEqual(distantSilhouette(3, { height: 60, radius: 40, rand: () => 0.5 }).rows);
   });
 
   it("builds vertical canyon depth (~460 ft), asymmetric La Sal range, finite geometry, and disposes cleanly", async () => {
