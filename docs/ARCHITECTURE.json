@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-10T09:14:15.647Z",
-    "commit": "af840f86"
+    "at": "2026-12-10T09:22:12.017Z",
+    "commit": "014e034f"
   },
-  "source_digest": "19364cc1",
+  "source_digest": "0d00e95e",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1090,8 +1090,8 @@
       {
         "title": "Art",
         "counts": {
-          "Medium": 1,
-          "Low": 2
+          "Medium": 2,
+          "Low": 1
         },
         "rows": [
           {
@@ -1101,9 +1101,9 @@
             "ship1": null
           },
           {
-            "pri": "Low",
+            "pri": "Medium",
             "item": "SUNDIAL-GFX-READABILITY-1 — deck/cart separation from gameplay cameras",
-            "notes": "**Planned 12-10 from the current High/Low visual review; Block 7 parked. Standard lane + Wyatt ack and an explicit lift of the current Sundial-floor do-not before source.** Goal: keep the golden-hour octagon but replace the “neon outline over a black void” read with clear deck/cart separation at normal play distance. **Levers:** (1) sparse amber emissive radial guides, broken arcs and panel-seam light leaks, not painted grime; (2) split the hologram into dim structural rings, selective glyph highlights and a smaller hot core; (3) selective amber practical/edge lights on booths, bollards and masts, never an outline on everything. Low keeps the same guide placement plus a simplified ring, blade and core. **Capture contract:** real-GPU 1280×720 before/after pairs on High and Low, `--require-gpu --t 1000`, saved as `shots/sundial-readability/{before,after}-{wide,chase}-{high,low}.png`. Wide: `npm run shoot -- --shot sundial --cam \"0,17,32,0,1.2,0\" --require-gpu --t 1000 --out <out>`; chase: same with `--cam \"0,2.4,26,0,1.4,0\"`. Low uses `--url \"http://127.0.0.1:5173/?preset=low&level=zanzibar&\"` because shoot has no preset flag. **Acceptance:** deck guides and the kill edge remain legible in all four after shots; in the High wide fixed center ROI (`x=500,y=120,w=300,h=220`), near-white pixels (all RGB ≥250) fall ≥30% while the ring and blade remain readable; intended-region differences exceed the ~1.2% same-phase construction-noise floor and the amplified diff shows no global exposure lift; zero pure-black accepted frames; no new post pass or Low dynamic lights; report draw/triangle deltas and re-scope if either rises >5%. Seed **SUNDIAL-GFX-READABILITY-PT-1** after implementation for a High/Low solo cart-readability check. **Do not:** change exposure, fog, sun/disc angles, camera, octagon/podium shape, cart shadows or physics; no pink/cyan; do not reopen closed Sundial cards.",
+            "notes": "**Pulled forward by Wyatt 12-10; Block 2. The Sundial-floor freeze is lifted for this card only. Standard implementation plan pending one Wyatt ack before source.** Goal: keep the golden-hour octagon but replace the “neon outline over a black void” read with clear deck/cart separation at normal play distance. **Levers:** (1) sparse amber emissive radial guides, broken arcs and panel-seam light leaks, not painted grime; (2) split the hologram into dim structural rings, selective glyph highlights and a smaller hot core; (3) selective amber practical/edge lights on booths, bollards and masts, never an outline on everything. Low keeps the same guide placement plus a simplified ring, blade and core. **Capture contract:** real-GPU 1280×720 before/after pairs on High and Low, `--require-gpu --t 1000`, saved as `shots/sundial-readability/{before,after}-{wide,chase}-{high,low}.png`. Wide: `npm run shoot -- --shot sundial --cam \"0,17,32,0,1.2,0\" --require-gpu --t 1000 --out <out>`; chase: same with `--cam \"0,2.4,26,0,1.4,0\"`. Low uses `--url \"http://127.0.0.1:5173/?preset=low&level=zanzibar&\"` because shoot has no preset flag. **Acceptance:** deck guides and the kill edge remain legible in all four after shots; in the High wide fixed center ROI (`x=500,y=120,w=300,h=220`), near-white pixels (all RGB ≥250) fall ≥30% while the ring and blade remain readable; intended-region differences exceed the ~1.2% same-phase construction-noise floor and the amplified diff shows no global exposure lift; zero pure-black accepted frames; no new post pass or Low dynamic lights; report draw/triangle deltas and re-scope if either rises >5%. Seed **SUNDIAL-GFX-READABILITY-PT-1** after implementation for a High/Low solo cart-readability check. **Do not:** change exposure, fog, sun/disc angles, camera, octagon/podium shape, cart shadows or physics; no pink/cyan; do not reopen closed Sundial cards.",
             "ship1": null
           },
           {
@@ -1131,10 +1131,16 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 6,
+          "High": 7,
           "Low": 3
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "SLICKROCK-PAN-1-PT-1 - Pan and shoulder read",
+            "notes": "**Owed: Wyatt playtest - SLICKROCK-PAN-1-PT-1 - Judge the drivable pan in offline Solo.** Local dev only.<br>1. Open ?room=soloSlickrock and drive the arena floor. The pan should show scoured channels, benches and gravel patches at cart distance — not a flat pale sheet.<br>2. Look for the tyre wear: a darker polished ring around the fight centre, wear spokes off the spawn, and a running line along each shoulder crest.<br>3. Drive up either banked shoulder and look down it. It should read as worn rock with bedding planes, not a sand dune.<br>4. Check the lip still reads exactly as before (pale crust, dark scoured apron, visible drop) and that the arena is not brighter or darker overall to your eye.<br>5. Confirm no corduroy striping, speckle noise, or glare on the pan at any camera angle.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "SLICKROCK-DISTANCE-PT-1 - Canyon depth read",

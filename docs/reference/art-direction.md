@@ -255,6 +255,12 @@ Every material on the hero-surface allowlist carries at least one authored or pr
 - Carts — chrome, basket/frame, tires, face trim
 - Cart Rave — vinyl record floor, pit wall, booth deck, **turntable platters**
 - Sundial Station — deck plate, center podium
+- Slickrock Divide — cap pan and banked shoulders, butte face (SLICKROCK-PAN-1, 12-10). Neither is
+  a bare `color + roughness` call: `weather()` in
+  [`slickrockArt.js`](../../src/levels/slickrockArt.js) injects a triplanar sandstone shader over
+  one baked 1024² macro map (cross-bedding laminae, joint fractures, caliche halos, varnish) plus a
+  256² micro map, and carries the meso field and wear network that make the pan read at chase
+  distance. Authored maps alone were not enough here — the level's detail is shader-driven.
 
 **Ruling 2026-08-01 (Wyatt), turntable platters are hero, not dressing.** By size they look
 like booth clutter and the exemption below would cover them. It does not apply: in a

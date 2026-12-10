@@ -296,7 +296,7 @@ function sandstoneTextureSet() {
       const g3 = noise(u, v, 64);
       const quartz = random();
       // Subtle eolian sand micro-ripples + cemented quartz sand grains.
-      const ripple = 0.5 + 0.5 * Math.sin((v * 11 + u * 3 + 0.35 * g1) * twoPi);
+      const ripple = 0.5 + 0.5 * Math.sin((v * 11 + u * 3 + 1.6 * g1 + 0.8 * g2) * twoPi);
       const idx = y * mSize + x;
       microH[idx] = ripple * 0.28 + g2 * 0.32 + g3 * 0.26 + quartz * 0.14;
       const i = idx * 4;
@@ -611,7 +611,7 @@ export function dressCanyon(root, ctx) {
             wn *= gl_FrontFacing ? 1.0 : -1.0;
           #endif
           float camDist = length(p - cameraPosition);
-          float microFade = 1.0 - smoothstep(9.0, 44.0, camDist);
+          float microFade = 1.0 - smoothstep(6.0, 48.0, camDist);
           float capBlend = ${isCap ? "1.0" : isTower ? "canyonLip" : "0.0"};
           ${!isCap && !isBasin ? `
           float sandHeight = 3.5 * sin(p.x * 0.16) * cos(p.z * 0.13);
@@ -670,6 +670,7 @@ export function dressCanyon(root, ctx) {
 
           vec3 geo = triAlbedo * microGrain * strataTint * varnishTint * mineralRimTint * overhangShade;
           float capTirePolish = 0.0;
+          float flank = 0.0;
           ${isCap || isTower ? `
           // Controlled pale caliche mineral rim at the drop-off lip + banked shoulder crests,
           // paired with restrained combat drift-ring & approach tire wear (kept highlight-safe for neon carts).
@@ -687,14 +688,31 @@ export function dressCanyon(root, ctx) {
           float rimApron = smoothstep(0.72, 0.86, capR) * (1.0 - lipMineral);
           float rimBand = smoothstep(0.83, 0.875, capR) * (1.0 - lipMineral);
           float shoulderCrest = smoothstep(1.35, 3.05, p.y);
-          // Broad patches of exposed buff rock keep the drivable surface legible at chase distance.
-          float capMottle = sin(p.x * 0.15 + 1.4 * cos(p.z * 0.12)) * cos(p.z * 0.17 - p.x * 0.045)
-            + 0.55 * sin(p.x * 0.052 - p.z * 0.031 + 1.3) * cos(p.z * 0.045 + p.x * 0.028);
-          vec3 capRock = triAlbedo * microGrain * (1.0 + capMottle * 0.10);
+          // Meso value structure, not a wash. The 0.4 m micro grain has already mipped out at
+          // chase distance, so the pan needs a 7-20 m field to carry it: scoured channels and
+          // benches on two octaves plus a 7 m gravel lag. The shipped field moved geo by ±10%
+          // and was invisible. Periods stay under ~20 m on purpose: a wider field put one lobe
+          // across the whole arena and swung the frame's median 5 luma with the camera.
+          float scourChannel = sin(p.x * 0.31 + 1.7 * sin(p.z * 0.19)) * cos(p.z * 0.27 - 0.9 * cos(p.x * 0.14));
+          float benchStep = sin(p.z * 0.44 - 0.8 * sin(p.x * 0.21)) * cos(p.x * 0.38 + 0.6 * sin(p.z * 0.33));
+          float gravelLag = sin(p.x * 0.92 - p.z * 0.74 + 2.1 * sin(p.z * 0.25)) * cos(p.z * 0.86 + p.x * 0.23);
+          float capMottle = scourChannel + 0.52 * benchStep + 0.34 * gravelLag;
+          vec3 capRock = triAlbedo * microGrain * (1.0 + capMottle * 0.16);
           geo = mix(geo, capRock, smoothstep(0.42, 0.82, wn.y) * 0.94 * capBlend);
+          // Where the pan rolls into the banked shoulders the sand cover thins and the bedding
+          // planes show. Without this a shoulder reads as a dune under the chase camera — the
+          // largest single surface failure in the arena, and the one nobody sees from above.
+          flank = smoothstep(0.997, 0.905, wn.y) * capBlend;
+          vec3 flankRock = capRock * (1.0 + 0.14 * sin(p.x * 0.34 + p.z * 0.29 + layer * 2.0));
+          geo = mix(geo, flankRock * vec3(0.95, 0.91, 0.87), flank * 0.58);
+          // Wear network: the combat drift ring, the spawn approach spokes, and a running line
+          // along each shoulder crest. Rubber burnishing was authored at ×0.28 under a 0.65
+          // ceiling — a 9% albedo shift, below the visible threshold, so no lane ever read. At
+          // ×0.42 it lands ~17% and also drops roughness, so lanes read as polished rock.
           float driftRing = exp(-pow(abs(capR - 0.58) * 5.2, 2.0));
           float approachLane = exp(-pow(min(abs(p.x), abs(p.z)) * 0.20, 2.0)) * (1.0 - smoothstep(7.0, 27.0, length(p.xz)));
-          capTirePolish = clamp(driftRing * 0.65 + approachLane * 0.45, 0.0, 1.0) * capBlend;
+          float crestLane = exp(-pow((capR - 0.865) * 11.0, 2.0));
+          capTirePolish = clamp(driftRing * 0.66 + approachLane * 0.52 + crestLane * 0.46, 0.0, 1.0) * capBlend;
           geo *= mix(vec3(1.0), vec3(1.11, 1.06, 0.98), shoulderCrest * 0.16 * capBlend);
           geo *= mix(vec3(1.0), vec3(0.78, 0.66, 0.58), rimApron * 0.5 * capBlend);
           geo *= mix(vec3(1.0), vec3(0.66, 0.50, 0.42), rimBand * capBlend);
@@ -702,8 +720,9 @@ export function dressCanyon(root, ctx) {
           // Sun-polished bare dome at the arena heart — where the sand has been shorn off.
           float capDome = (1.0 - smoothstep(0.20, 0.42, capR)) * capBlend;
           geo = mix(geo, geo * vec3(1.14, 1.09, 1.01), capDome);
-          // Subtle rubber-burnished warm darkening in heavy traffic lanes so pale mineral edges frame the arena.
-          geo *= mix(vec3(1.0), vec3(0.94, 0.91, 0.89), capTirePolish * 0.28);
+          // Rubber-burnished warm darkening in the traffic lanes, so the pale mineral edges frame
+          // the arena and the cart still reads against a darker pan (art-direction Rule 5).
+          geo *= mix(vec3(1.0), vec3(0.91, 0.88, 0.86), capTirePolish * 0.44);
           ` : ""}
           ${isBasin ? `
           // Blend alluvial canyon floor gently toward top-projected sand & gravel grain.
@@ -723,14 +742,17 @@ export function dressCanyon(root, ctx) {
           float triRough = dot(vec3(sampleX.b, sampleY.b, sampleZ.b), triW);
           // Micro-silica sparkle up close, satin mineral sheen on desert varnish, and rubber polish in tire lanes.
           float microRough = mix(1.0, 0.78 + 0.36 * microSample.b, microFade * 0.75);
-          roughnessFactor = clamp(${isTower ? "mix(roughness, 0.88, capBlend)" : "roughness"} * triRough * microRough - varnish * 0.16 - capTirePolish * 0.13${isCap || isTower ? " - capDome * 0.12" : ""}, 0.32, 0.99);
+          roughnessFactor = clamp(${isTower ? "mix(roughness, 0.88, capBlend)" : "roughness"} * triRough * microRough - varnish * 0.16 - capTirePolish * 0.15 + flank * 0.10${isCap || isTower ? " - capDome * 0.12" : ""}, 0.32, 0.99);
         `)
           .replace("#include <normal_fragment_maps>", `
           vec2 nX = sampleX.xy * 2.0 - 1.0;
           vec2 nY = sampleY.xy * 2.0 - 1.0;
           vec2 nZ = sampleZ.xy * 2.0 - 1.0;
-          vec2 microN = (microSample.xy * 2.0 - 1.0) * (0.52 * microFade);
-          nY *= mix(1.0, 0.26, capBlend);
+          // The micro map carries regular eolian ripples; over the near-planar pan at a grazing
+          // chase angle they read as corduroy, so the drivable surface takes less of it and
+          // leans on the 4-12 m field above instead.
+          vec2 microN = (microSample.xy * 2.0 - 1.0) * (0.52 * microFade * (1.0 - 0.62 * capBlend));
+          nY *= mix(1.0, 0.26 + 0.16 * flank, capBlend);
           nY += microN;
           nX += microN * 0.45;
           nZ += microN * 0.45;

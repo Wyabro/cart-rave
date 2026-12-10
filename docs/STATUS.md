@@ -195,7 +195,7 @@ Offline Solo reached results. Owed: **NIGHT-SHIFT-DETAIL-PT-1**, Friends **NIGHT
 
 2026-12-08 (**Wyatt playtest export**) — closed 15 playtests and 14 parent cards. The export and the original score-float failure are in completed-work.
 
-2026-12-10 (**SLICKROCK-DISTANCE-1** local) — aerial perspective is a two-term optical depth (`SLICKROCK_AERIAL`), replacing the Gaussian that left the 100 m and 400 m tiers at one value: 2.2% haze at 100 m, 11.2% at 300 m, 39.6% at 700 m, then a 700-1500 m melt into the sky. Distant formations get four silhouette archetypes on their own PRNG, so the shared `rand` stream and the foliage layout are unchanged. Sun disc no longer clips. Gameplay frames hold their luma (median ±1, floor ±3). Owed: SLICKROCK-DISTANCE-PT-1. Earlier logs: [2026-12-09 → 12-10](./archive/status-log-2026-12-09-to-10.md).
+2026-12-10 (**SLICKROCK-DISTANCE-1** · **SLICKROCK-PAN-1** local) — aerial perspective is a two-term optical depth, so the 100 m / 300 m / 700 m tiers separate instead of reading as one plane, and distant formations draw four silhouette archetypes on a private PRNG so the foliage layout is unchanged. The cap pan and banked shoulders carry a 7-20 m meso field, a three-lane wear network, and rock exposure where the pan rolls into the shoulders. Frame luma holds within 6. Owed: SLICKROCK-DISTANCE-PT-1, SLICKROCK-PAN-PT-1. Earlier logs: [2026-12-09 → 12-10](./archive/status-log-2026-12-09-to-10.md).
 
 Older session logs (2026-11-30 and earlier): [archive/README.md](./archive/README.md)
 ([status-log-2026-09-14-to-11-30.md](./archive/status-log-2026-09-14-to-11-30.md)).
