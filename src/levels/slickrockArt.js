@@ -2221,12 +2221,16 @@ export function dressCanyon(root, ctx) {
     [0, 0.34, 0, 0], [0.55, 0.36, 0, 0.02], [1.0, 0.3, 0.1, 0.03], [1.0, -0.32, 0.55, 0.03],
     [0.7, -0.5, 0.7, 0.02], [0.35, -0.52, 0.55, 0.01], [0, -0.42, 0.2, 0],
   ];
-  // Outer wing = hand with splayed primaries; pivots at the wrist.
+  // Outer wing = hand with splayed primaries; pivots at the wrist. The trailing edge is a
+  // smooth swept arc on purpose: the shipped outline zigzagged four times with ~0.2-unit
+  // notches, which at hawk scale is 0.17 m — 1.2 px at 90 m — and aliased into a bent claw
+  // instead of a bird. Primary separation is carried by these vertex-colour wedges (alternating
+  // dark value), which read at close range and never touch the silhouette.
   const outerOutline = [
-    [0, 0.3, 0, 0], [0.5, 0.31, 0.1, 0], [0.95, 0.22, 0.5, -0.02], [1.2, 0.02, 1, -0.05],
-    [1.0, -0.08, 0.7, -0.03], [1.12, -0.28, 1, -0.05], [0.88, -0.16, 0.7, -0.03],
-    [0.96, -0.42, 1, -0.04], [0.72, -0.26, 0.65, -0.02], [0.78, -0.5, 1, -0.03],
-    [0.52, -0.32, 0.6, -0.01], [0, -0.32, 0.4, 0],
+    [0, 0.30, 0, 0], [0.52, 0.33, 0.15, -0.01], [1.00, 0.25, 0.45, -0.03],
+    [1.26, 0.06, 0.90, -0.05], [1.12, -0.12, 0.55, -0.04], [1.00, -0.26, 1.00, -0.03],
+    [0.82, -0.35, 0.50, -0.02], [0.60, -0.41, 0.95, -0.01], [0.38, -0.44, 0.50, 0],
+    [0.18, -0.40, 0.90, 0], [0, -0.32, 0.40, 0],
   ];
 
   const stripToPosNormColor = (geo) => {
@@ -2256,9 +2260,14 @@ export function dressCanyon(root, ctx) {
   const sharedOuterWingGeo = featherFan(outerOutline, [0.5, -0.06], 0xffffff, 0x352b26);
   ownedGeometries.push(birdBodyMergedGeo, sharedInnerWingGeo, sharedOuterWingGeo);
 
+  // Size is per-axis, not a scalar: at 15 px the only species cue that survives is proportion.
+  // The hawk is a compact buteo with a long tail and a 1.9 m span (a red-tail is 1.4 m; the
+  // extra is for legibility at the 80-100 m the flock orbits at). The raven gets a wider,
+  // shallower wing and a heavier body, so it reads as a different animal rather than a
+  // dark-coloured hawk.
   const species = {
     hawk: {
-      scale: 0.85,
+      size: [1.35, 1.35, 1.35],
       bodyTint: 0x9e7d62,
       wingTint: 0xd8c4a4,
       flapRate: 4.2,
@@ -2266,7 +2275,7 @@ export function dressCanyon(root, ctx) {
       bursty: true,
     },
     raven: {
-      scale: 0.66,
+      size: [1.2, 0.94, 1.05],
       bodyTint: 0x24242c,
       wingTint: 0x2c2c34,
       flapRate: 8.5,
@@ -2287,7 +2296,7 @@ export function dressCanyon(root, ctx) {
     const sp = species[kind];
     const g = new THREE.Group();
     g.rotation.order = "YXZ";
-    g.scale.setScalar(sp.scale);
+    g.scale.set(sp.size[0], sp.size[1], sp.size[2]);
     const wings = [];
     for (const side of [1, -1]) {
       const wingRoot = new THREE.Group();
@@ -2375,9 +2384,12 @@ export function dressCanyon(root, ctx) {
       // Fly along the orbit tangent, banking into the turn.
       const heading = Math.atan2(-dir * radiusX * Math.sin(a), dir * radiusZ * Math.cos(a));
       const climb = Math.cos(a * 2) * 0.08;
+      // Raised band: the low end used to graze 12 m over the pan, which put a dark bird
+      // straight onto the lit canyon walls on part of every orbit. 15-30 m keeps most of each
+      // circuit sky-backed from a cart at pan height.
       group.position.set(
         orbitCenterX + radiusX * Math.cos(a),
-        12 + (i % 4) * 3.8 + Math.sin(a * 2) * 1.6,
+        15 + (i % 4) * 4.2 + Math.sin(a * 2) * 1.8,
         orbitCenterZ + radiusZ * Math.sin(a),
       );
       group.rotation.set(-climb, heading, dir * (0.3 + 0.06 * Math.sin(a * 2 + i)));

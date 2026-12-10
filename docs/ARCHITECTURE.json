@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-10T09:31:04.213Z",
-    "commit": "9b16b976"
+    "at": "2026-12-10T09:40:45.966Z",
+    "commit": "b154d02e"
   },
-  "source_digest": "824d78ac",
+  "source_digest": "81203cde",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1131,10 +1131,16 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 9,
+          "High": 10,
           "Low": 3
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "SLICKROCK-LIFE-PT-1 - Birds and canyon folk",
+            "notes": "**Owed: Wyatt playtest - SLICKROCK-LIFE-PT-1 - Judge the ambient life in offline Solo.** Local dev only.<br>1. Open ?room=soloSlickrock and watch the sky over the canyon for a minute. Hawks and ravens should read as birds in flight at that distance — a clean winged shape, not a spiky dark blob.<br>2. Check a bird that passes in front of the canyon wall: it should still read as a bird, not a hole cut in the rock.<br>3. Check the two species look different in silhouette, not just brightness.<br>4. Look over the west shoulder at the highliner: the walker should stand in a balance pose rather than a stiff T.<br>5. Look down at the river: check the rafts read as river rafts with a wake, and the paddlers are visible.<br>6. Confirm nothing clips the arena or pops in and out as birds circle.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "SLICKROCK-GROUND-PT-1 - Grounding and prop scatter",
