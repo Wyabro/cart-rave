@@ -1840,13 +1840,24 @@ export function dressCanyon(root, ctx) {
     }
   }
 
+  // Deterministic aperiodic gate for prop scatter. The shipped cadence was `i % 3` on the
+  // upper ledge and `i % 4` on the lower, which is what drew a machined green ring around the
+  // butte base at 300 m — every third ledge column planted, in order, all the way round.
+  // Hashing the site keeps it reproducible without a period while leaving the shared PRNG
+  // stream to the individual plant, not the decision to plant.
+  const scatterUnit = (x, z, salt) => {
+    const v = Math.sin(x * 12.9898 + z * 78.233 + salt * 37.719) * 43758.5453;
+    return v - Math.floor(v);
+  };
+
   // Plant Utah junipers & angular talus boulders naturally on the upper cliff ledge pockets.
   for (let i = 0; i < upperLedgeSpots.length; i++) {
     const spot = upperLedgeSpots[i];
     const bScale = 0.48 + rand() * 0.85;
     stamp(stones, spot.x, spot.y + bScale * 0.28, spot.z, bScale * 1.35, bScale * 0.55, bScale, rand() * 6.28);
-    if (i % 3 === 0) {
-      addJuniper(spot.x, spot.y - 0.12, spot.z, 0.68 + rand() * 0.48);
+    const unit = scatterUnit(spot.x, spot.z, 1);
+    if (unit < 0.34) {
+      addJuniper(spot.x, spot.y - 0.12, spot.z, 0.58 + unit * 1.5);
     }
   }
 
@@ -1855,8 +1866,9 @@ export function dressCanyon(root, ctx) {
     const spot = lowerLedgeSpots[i];
     const bScale = 0.72 + rand() * 1.2;
     stamp(stones, spot.x, spot.y + bScale * 0.28, spot.z, bScale * 1.35, bScale * 0.58, bScale * 1.05, rand() * 6.28);
-    if (i % 4 === 0) {
-      addJuniper(spot.x, spot.y - 0.12, spot.z, 0.78 + rand() * 0.52);
+    const unit = scatterUnit(spot.x, spot.z, 2);
+    if (unit < 0.27) {
+      addJuniper(spot.x, spot.y - 0.12, spot.z, 0.66 + unit * 1.9);
     }
   }
 
@@ -1882,7 +1894,8 @@ export function dressCanyon(root, ctx) {
         deckProbe.ray.origin.set(px, by + 2, pz);
         perch = deckProbe.intersectObject(formations)[0]?.point.y ?? by;
       }
-      if (j % 3 === 0) addJuniper(px, perch, pz, 0.8 + rand() * 0.9);
+      const unit = scatterUnit(px, pz, 3);
+      if (unit < 0.42) addJuniper(px, perch, pz, 0.62 + unit * 2.1);
       else stamp(stones, px, perch + 0.22, pz, 0.95 + rand() * 1.7, 0.4 + rand() * 0.75, 0.85 + rand() * 1.4, a);
     }
   }

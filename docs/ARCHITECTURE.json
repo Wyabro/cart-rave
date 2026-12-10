@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-10T09:25:31.250Z",
-    "commit": "646d697a"
+    "at": "2026-12-10T09:31:04.213Z",
+    "commit": "9b16b976"
   },
-  "source_digest": "24f95522",
+  "source_digest": "824d78ac",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1131,10 +1131,16 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 8,
+          "High": 9,
           "Low": 3
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "SLICKROCK-GROUND-PT-1 - Grounding and prop scatter",
+            "notes": "**Owed: Wyatt playtest - SLICKROCK-GROUND-PT-1 - Judge that props sit on the world.** Local dev only.<br>1. Open ?room=soloSlickrock and drive up to each of the three cacti. Each should have a soft dark patch at its foot and a shadow thrown away from the sun — not float on the pan.<br>2. Ram a cactus and confirm the bounce still behaves exactly as before, one boing per hit.<br>3. Look at the butte base from the arena. The junipers and boulders should be clumped unevenly, with bare stretches — not a ring of evenly spaced plants.<br>4. Sweep the camera along the whole base and check no cluster repeats at a regular interval.<br>5. Confirm frame rate is unchanged and nothing pops in or out as you move.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "SLICKROCK-FACES-PT-1 - Tower face and fins",

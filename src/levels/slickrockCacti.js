@@ -49,6 +49,9 @@ export function createSlickrockCacti(world, body, sampleFloor, onImpact) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
   const mesh = new THREE.InstancedMesh(geometry, material, SITES.length);
   mesh.name = "slickrock-arena-cacti";
+  // The only hero props standing on the pan. They cast nothing, so with the sun key at 2.12
+  // they read as decals; the shadow map is already on for this arena at high/medium.
+  mesh.castShadow = true;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const byHandle = new Map();
   const up = new THREE.Vector3(0, 1, 0);

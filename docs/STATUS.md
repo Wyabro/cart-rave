@@ -195,7 +195,7 @@ Offline Solo reached results. Owed: **NIGHT-SHIFT-DETAIL-PT-1**, Friends **NIGHT
 
 2026-12-08 (**Wyatt playtest export**) — closed 15 playtests and 14 parent cards. The export and the original score-float failure are in completed-work.
 
-2026-12-10 (**SLICKROCK-DISTANCE-1** · **PAN-1** · **FACES-1** local) — aerial perspective is a two-term optical depth, so the 100/300/700 m tiers separate instead of reading as one plane. The cap pan and shoulders carry a 7-20 m meso field, a three-lane wear network, and rock exposure where the pan rolls into the shoulders. The tower face gains 3-8 m ledges and alcoves, sheer faces carry 2-3 m bedding bands, and the fins are no longer flat extrusions. Frame luma holds within 6. Owed: SLICKROCK-DISTANCE-PT-1, SLICKROCK-PAN-1-PT-1, SLICKROCK-FACES-PT-1. Earlier logs: [2026-12-09 → 12-10](./archive/status-log-2026-12-09-to-10.md).
+2026-12-10 (**SLICKROCK-DISTANCE-1** · **PAN-1** · **FACES-1** · **GROUND-1** local) — tiered aerial perspective and four distant silhouette archetypes; a 7-20 m meso field, three-lane wear network and flank rock exposure on the pan; 3-8 m ledges and alcoves on the tower face, 2-3 m bedding on sheer faces, fins no longer flat extrusions; and grounded props — contact shadows under the cacti, cacti cast shadows, and the `i % 3` / `i % 4` juniper cadence replaced by a site hash. Frame luma holds within 6. Owed: SLICKROCK-{DISTANCE,PAN-1,FACES,GROUND}-PT-1. Earlier logs: [2026-12-09 → 12-10](./archive/status-log-2026-12-09-to-10.md).
 
 Older session logs (2026-11-30 and earlier): [archive/README.md](./archive/README.md)
 ([status-log-2026-09-14-to-11-30.md](./archive/status-log-2026-09-14-to-11-30.md)).

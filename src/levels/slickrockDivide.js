@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { dressCanyon } from "./slickrockArt.js";
 import { createSlickrockCacti } from "./slickrockCacti.js";
 import { SLICKROCK_FOG_COLOR, SLICKROCK_FOG_DENSITY, SLICKROCK_SUN_DIR } from "./slickrockPreview.js";
+import { createStaticContactShadowCluster } from "../contactShadows.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 
 export { SLICKROCK_SUN_DIR } from "./slickrockPreview.js";
@@ -573,6 +574,32 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
   root.add(cacti.mesh);
   ownedGeometries.push(cacti.mesh.geometry);
   ownedMaterials.push(cacti.mesh.material);
+
+  // Level-prop contact shadows (art-direction: a level-prop affordance, carts keep their flat
+  // circle). Slickrock shipped with none, so every cactus, boulder and tree in the arena sat
+  // on the pan with no grounding. Placements ride the cacti keep-out circles, which are already
+  // the collider footprint; the cluster drops anything off the play surface itself.
+  // The blob texture is drawn on a canvas, so this only runs where there is a DOM — the level
+  // is otherwise constructible headless (tests build it with a Rapier stub).
+  const propShadows = typeof document === "undefined"
+    ? { group: new THREE.Group(), ownedGeometries: [], ownedMaterials: [] }
+    : createStaticContactShadowCluster(
+      cacti.keepOuts.map((keepOut) => ({
+        x: keepOut.x,
+        z: keepOut.z,
+        radiusX: keepOut.radius * 0.9,
+        radiusZ: keepOut.radius * 0.9,
+      })),
+      { hazards: { isOnSurface: (x, z) => sampleSlickrockCapSurface(x, z).onCap } },
+    );
+  // The cluster seats every blob at CONFIG.contactShadows.floorY, which is 0 for the ring
+  // arenas. This pan is a domed cap, so re-seat each blob on the surface under it.
+  for (const blob of propShadows.group.children) {
+    blob.position.y = sampleSlickrockCapSurface(blob.position.x, blob.position.z).y + 0.015;
+  }
+  root.add(propShadows.group);
+  ownedGeometries.push(...propShadows.ownedGeometries);
+  ownedMaterials.push(...propShadows.ownedMaterials);
 
   function resolveCliffContact(cart) {
     if (!cart?.body || !cart.collider || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) return;
