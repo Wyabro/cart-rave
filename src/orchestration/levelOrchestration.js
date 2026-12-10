@@ -29,7 +29,7 @@ import * as CameraMod from "../camera.js";
 import * as Entities from "../entities.js";
 import * as Netcode from "../netcode.js";
 import { loadLevel, resolveLevelId, LEVEL_STORAGE_KEY } from "../levels/index.js";
-import { isSlickrockPreview } from "../levels/slickrockPreview.js";
+import { isSlickrockPreview, SLICKROCK_FOG_COLOR, SLICKROCK_FOG_DENSITY, SLICKROCK_SUN_DIR } from "../levels/slickrockPreview.js";
 import { nextQuickplayArenaId } from "../../shared/arenaPool.js";
 import { LEVEL_UNLOCKS } from "../unlockConfig.js";
 import { registerMirrorExclude, clearMirrorExcludes } from "../utils/cheapMirror.js";
@@ -58,10 +58,7 @@ import { STAGE_PRIORITY } from "../ui/centerStage.js";
 // * testArena constants inlined (same as main.js — avoid static import of heavy level module).
 const TEST_ARENA_SKY = 0x586274;
 const TEST_ARENA_FOG_DENSITY = 0.0032;
-const SLICKROCK_PREVIEW_HAZE = 0xb6cee0;
-const SLICKROCK_PREVIEW_FOG_DENSITY = 0.00072;
-const SLICKROCK_PREVIEW_EXPOSURE = 0.54;
-const SLICKROCK_SUN_AZIMUTH = 2.45;
+const SLICKROCK_PREVIEW_EXPOSURE = 0.62;
 
 /**
  * Mutable level/arena state shared with main()'s loop and session bridge.
@@ -292,20 +289,20 @@ export function createLevelOrchestration(deps) {
     // * Bloom pipeline: default ?bloompipe=display keeps UnsignedByte + post-tonemap
     // * bloom on every level (no float↔byte mip rebuild when swapping into Storerooms).
     // * ?bloompipe=hdr restores the old split (Classic/Sundial HDR, Storerooms display).
-    const bloomPipeMode =
-      getDebugParams().bloomPipe === "display" || resolved === "backrooms" ? "display" : "hdr";
-    setBloomPipeline({ composer, bloomPass, outputPass }, bloomPipeMode, { levelId: resolved });
+    const bloomPipeMode = slickrockPreview || getDebugParams().bloomPipe === "display" || resolved === "backrooms"
+      ? "display" : "hdr";
+    setBloomPipeline({ composer, bloomPass, outputPass }, bloomPipeMode, { levelId: slickrockPreview ? "slickrock" : resolved });
     // * ?ablate=vhs / postmin must still win after level VHS turn-on.
     applyPostFxAblation({ bloomPass, arcadePass, fxaaPass, outputPass });
     // * Test Drive bloom rides resolveDisplayBloomConfig (BLOOM_DISPLAY_TESTDRIVE)
     // * through the setBloomPipeline call above — the old HDR-space save/restore
     // * override is gone (it read as no bloom under the display pipeline on entry,
     // * and its restore stomped the next arena's knobs with HDR values on exit).
-    if (resolved === "testArena" && isSlickrockPreview()) {
-      Effects.setAmbientDustStyle("sunset", CART_COLORS, SLICKROCK_SUN_AZIMUTH);
+    if (slickrockPreview) {
+      Effects.setAmbientDustStyle("sunset", CART_COLORS, Math.atan2(SLICKROCK_SUN_DIR.z, SLICKROCK_SUN_DIR.x));
       setSceneFog(scene, renderer, {
-        color: SLICKROCK_PREVIEW_HAZE,
-        density: SLICKROCK_PREVIEW_FOG_DENSITY,
+        color: SLICKROCK_FOG_COLOR,
+        density: SLICKROCK_FOG_DENSITY,
       });
     } else if (resolved === "testArena") {
       Effects.clearAmbientDust();
@@ -723,6 +720,13 @@ export function createLevelOrchestration(deps) {
       menuPreview: opts.menuPreview === true,
       reflectorTextureSize: opts.reflectorTextureSize,
       onProgress: opts.onProgress,
+      renderer,
+      onCactusImpact(index, intensity, cart) {
+        const position = cart.body.translation();
+        const distance = Math.hypot(position.x - camera.position.x, position.z - camera.position.z);
+        const gain = 1 - THREE.MathUtils.smoothstep(distance, 10, 42) * 0.82;
+        AudioManager.playSfx("cactusBounce", `cactus${index}`, { volume: gain * (0.63 + intensity * 0.34) });
+      },
     }));
     lap("loadLevel");
 

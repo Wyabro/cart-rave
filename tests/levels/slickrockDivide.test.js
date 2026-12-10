@@ -6,6 +6,7 @@ import { initRapier } from "../../src/physics/rapierInstance.js";
 import {
   SLICKROCK_BASIN_Y,
   SLICKROCK_FALL_Y,
+  SLICKROCK_SUN_DIR,
   buildSlickrockCap,
   initSlickrockDivide,
   sampleSlickrockCapSurface,
@@ -45,6 +46,13 @@ function makeRapierWorldStub(rapier) {
       setFrictionCombineRule(rule) { this.frictionCombineRule = rule; return this; },
       setRestitution(value) { this.restitution = value; return this; },
       setRestitutionCombineRule(rule) { this.restitutionCombineRule = rule; return this; },
+    }),
+    cylinder: () => ({
+      setTranslation() { return this; },
+      setFriction() { return this; },
+      setFrictionCombineRule() { return this; },
+      setRestitution() { return this; },
+      setRestitutionCombineRule() { return this; },
     }),
   };
 
@@ -137,13 +145,19 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
     const scene = new THREE.Scene();
     const previousBackground = new THREE.Color(0x111111);
     scene.background = previousBackground;
+    const previousFog = new THREE.FogExp2(0x445566, 0.003);
+    const previousEnvironment = new THREE.Texture();
+    scene.fog = previousFog;
+    scene.environment = previousEnvironment;
+    scene.environmentIntensity = 0.72;
+    const renderer = { shadowMap: { enabled: false, type: THREE.BasicShadowMap } };
     const config = cloneLevelConfig();
     const origThreshold = config.fall.yThreshold;
     const origRing = config.cart.spawnRingRadius;
     const origHole = config.record.centerHole;
 
     try {
-      const level = initSlickrockDivide(scene, stub.world, config);
+      const level = initSlickrockDivide(scene, stub.world, config, { renderer });
 
       expect(SLICKROCK_FALL_Y).toBe(-60.96);
       expect(SLICKROCK_BASIN_Y).toBe(-140);
@@ -164,6 +178,7 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
 
       const requiredNames = [
         "slickrock-arena-cap",
+        "slickrock-arena-cacti",
         "slickrock-butte-cliff",
         "slickrock-canyon-floor",
         "slickrock-river",
@@ -179,12 +194,58 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
         "slickrock-far-east-escarpment",
         "slickrock-west-canyon-horizon",
         "slickrock-lasal-mountains",
+        "slickrock-highline-webbing",
+        "slickrock-highline-walker",
+        "slickrock-base-jumpers",
+        "slickrock-base-canopies",
+        "slickrock-river-rafts",
+        "slickrock-raft-crews",
+        "slickrock-raft-paddles",
         "slickrock-tinajas",
         "slickrock-canyon-birds",
       ];
       for (const name of requiredNames) {
         expect(scene.getObjectByName(name), `expected ${name} in scene`).toBeDefined();
       }
+      const floor = scene.getObjectByName("slickrock-arena-cap");
+      expect(scene.getObjectByName("slickrock-arena-cacti").count).toBe(3);
+      expect(level.aiHazards.circularKeepOuts).toHaveLength(3);
+      const cap = buildSlickrockCap();
+      expect(floor.geometry.getAttribute("position").array).toEqual(cap.positions);
+      expect(floor.geometry.index.array).toEqual(cap.indices);
+
+      const tower = scene.getObjectByName("slickrock-butte-cliff");
+      const towerPositions = tower.geometry.getAttribute("position");
+      const lipWeights = tower.geometry.getAttribute("towerLip");
+      const rimPoint = new THREE.Vector3();
+      const skinPoint = new THREE.Vector3();
+      for (let i = 0; i < cap.rim.length; i++) {
+        for (let step = 0; step < 3; step++) {
+          const vertex = 3 * i + step;
+          rimPoint.copy(cap.rim[i]).lerp(cap.rim[(i + 1) % cap.rim.length], step / 3);
+          expect(skinPoint.fromBufferAttribute(towerPositions, vertex).distanceTo(rimPoint)).toBeLessThan(0.00001);
+          expect(lipWeights.getX(vertex)).toBe(1);
+        }
+      }
+      expect(lipWeights.getX(lipWeights.count - 1)).toBe(0);
+
+      const sun = scene.getObjectByName("slickrock-sun");
+      const sky = scene.getObjectByName("slickrock-sky-dome");
+      expect(sun.position.clone().normalize().distanceTo(SLICKROCK_SUN_DIR)).toBeLessThan(1e-10);
+      expect(sky.material.uniforms.sunDir.value).toBe(SLICKROCK_SUN_DIR);
+      expect(scene.environment.mapping).toBe(THREE.EquirectangularReflectionMapping);
+      expect(scene.fog).not.toBe(previousFog);
+      const captureUniforms = (material, source) => {
+        const shader = { ...source, uniforms: {} };
+        material.onBeforeCompile(shader, renderer);
+        return shader.uniforms;
+      };
+      const rockUniforms = captureUniforms(floor.material, THREE.ShaderLib.standard);
+      expect(rockUniforms.uMacroMap.value.image.width).toBe(1024);
+      expect(rockUniforms.uMicroMap.value.image.width).toBe(256);
+      const river = scene.getObjectByName("slickrock-river");
+      expect(captureUniforms(river.material, THREE.ShaderLib.standard).uSlickrockSun.value).toBe(SLICKROCK_SUN_DIR);
+      expect(river.material.customProgramCacheKey()).toBe("slickrock-river-current");
 
       // Verify finite geometry across all scene meshes and check 460-ft basin depth.
       let basinMinY = Infinity;
@@ -202,9 +263,57 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       });
       expect(basinMinY).toBeLessThanOrEqual(SLICKROCK_BASIN_Y);
 
+      // Beyond the sculpted canyon walls, every opening looks out over continuous desert.
+      const desert = scene.getObjectByName("slickrock-far-east-escarpment");
+      const down = new THREE.Vector3(0, -1, 0);
+      const ray = new THREE.Raycaster();
+      for (const azimuth of [0.68, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+        for (const radius of [535, 755, 1050]) {
+          ray.set(new THREE.Vector3(radius * Math.cos(azimuth), 50, radius * Math.sin(azimuth)), down);
+          expect(ray.intersectObject(desert)[0]).toBeDefined();
+        }
+      }
+      // The extension stays below the water and road as both routes leave the canyon.
+      for (const z of [-550, 550]) {
+        for (const x of [slickrockRiverX(z), slickrockRoadX(z)]) {
+          ray.set(new THREE.Vector3(x, 50, z), down);
+          expect(ray.intersectObject(desert)[0]?.point.y).toBeLessThan(SLICKROCK_BASIN_Y - 1.35);
+        }
+      }
+
+      const formations = scene.getObjectByName("slickrock-formations");
+      const scarp = scene.getObjectByName("slickrock-canyon-escarpment");
+      // The lower aprons must stay under the water and road through the gorge.
+      for (let z = -220; z <= 220; z += 20) {
+        for (const [x, height] of [[slickrockRiverX(z), -141.35], [slickrockRoadX(z), -139.49]]) {
+          ray.set(new THREE.Vector3(x, -105, z), down);
+          const hit = ray.intersectObjects([formations, scarp])[0];
+          expect(hit?.point.y ?? -Infinity, `route at x=${x.toFixed(1)}, z=${z}`).toBeLessThan(height);
+        }
+      }
+
+      // A ray through the arch opening stays clear, with solid rock beneath it.
+      const arch = scene.getObjectByName("slickrock-hero-arch");
+      const { x: archX, z: archZ } = arch.position;
+      const throughArch = new THREE.Vector3(Math.sin(0.58), 0, -Math.cos(0.58));
+      const entrance = new THREE.Vector3(archX, 14, archZ).addScaledVector(throughArch, -35);
+      ray.set(entrance, throughArch);
+      ray.far = 50;
+      expect(ray.intersectObject(formations)).toHaveLength(0);
+      ray.set(new THREE.Vector3(archX, 16, archZ), down);
+      const deck = ray.intersectObject(formations)[0]?.point.y;
+      expect(deck).toBeGreaterThan(3);
+      expect(deck).toBeLessThan(7);
+      ray.far = Infinity;
+
       // Directional asymmetry: La Sal Mountains stay on the East/ENE side and within camera far clip (600 m).
       const laSal = scene.getObjectByName("slickrock-lasal-mountains");
       const laSalPos = laSal.geometry.getAttribute("position");
+      const alpineUniforms = captureUniforms(laSal.material, THREE.ShaderLib.basic);
+      expect(alpineUniforms.uSlickrockSun.value).toBe(SLICKROCK_SUN_DIR);
+      expect(alpineUniforms.uAlpineGrain.value.format).toBe(THREE.RedFormat);
+      expect(laSal.material.side).toBe(THREE.FrontSide);
+      expect(laSal.geometry.index.count / 3).toBeLessThan(28_000);
       let laSalMaxY = -Infinity;
       for (let i = 0; i < laSalPos.count; i++) {
         const x = laSalPos.getX(i);
@@ -221,16 +330,64 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
         const mesa = scene.getObjectByName(`slickrock-west-mesa-${mi}`);
         expect(mesa).toBeDefined();
         expect(mesa.position.x).toBeLessThan(-180);
+        expect(mesa.userData.bounds.isEmpty()).toBe(false);
       }
 
       // Dynamic update animates pickup truck along the river road.
       const truck = scene.getObjectByName("slickrock-pickup-truck");
       level.update(0);
       const truckStartZ = truck.position.z;
+      const walker = scene.getObjectByName("slickrock-highline-walker");
+      const webbing = scene.getObjectByName("slickrock-highline-webbing").geometry.getAttribute("position");
+      const walkerStart = walker.position.clone();
+      const lineStartY = webbing.getY(0);
+      const lineEndY = webbing.getY(webbing.count - 4);
+      expect(webbing.getY((webbing.count - 4) / 2)).toBeLessThan(lineStartY - 3);
       expect(truck.position.y).toBeCloseTo(SLICKROCK_BASIN_Y + 0.56, 2);
       expect(Math.abs(truck.position.x - (slickrockRoadX(truckStartZ) + 0.85))).toBeLessThan(0.01);
       level.update(4000);
       expect(truck.position.z).not.toBeCloseTo(truckStartZ, 1);
+      expect(walker.position.distanceTo(walkerStart)).toBeGreaterThan(3);
+      expect(webbing.getY(0)).toBe(lineStartY);
+      expect(webbing.getY(webbing.count - 4)).toBe(lineEndY);
+
+      const rafts = scene.getObjectByName("slickrock-river-rafts");
+      const paddles = scene.getObjectByName("slickrock-raft-paddles");
+      const paddlePose = new THREE.Matrix4();
+      paddles.getMatrixAt(0, paddlePose);
+      const instance = new THREE.Matrix4();
+      function instancePosition(mesh, index) {
+        mesh.getMatrixAt(index, instance);
+        return new THREE.Vector3().setFromMatrixPosition(instance);
+      }
+      const raftStartZ = instancePosition(rafts, 0).z;
+      const jumpers = scene.getObjectByName("slickrock-base-jumpers");
+      const canopies = scene.getObjectByName("slickrock-base-canopies");
+      // The blended spire must still meet the jumper's launch ledge.
+      ray.set(new THREE.Vector3(160.5, -5, 71), down);
+      expect(ray.intersectObject(formations)[0]?.point.y).toBeCloseTo(-10, 0);
+      level.update(29_500);
+      expect(canopies.count).toBe(0);
+      const freefallY = instancePosition(jumpers, 0).y;
+      level.update(30_900);
+      expect(canopies.count).toBe(1);
+      expect(instancePosition(jumpers, 0).y).toBeLessThan(freefallY);
+      expect(rafts.count).toBe(3);
+      expect(paddles.count).toBe(12);
+      const flotilla = [0, 1, 2].map((index) => instancePosition(rafts, index));
+      expect(flotilla[0].z).toBeGreaterThan(raftStartZ + 80);
+      expect(flotilla[0].z - flotilla[1].z).toBeGreaterThan(20);
+      expect(flotilla[1].z - flotilla[2].z).toBeGreaterThan(20);
+      for (const raft of flotilla) expect(Math.abs(raft.x - slickrockRiverX(raft.z))).toBeLessThan(1.6);
+      const nextPaddlePose = new THREE.Matrix4();
+      paddles.getMatrixAt(0, nextPaddlePose);
+      expect(nextPaddlePose.equals(paddlePose)).toBe(false);
+      level.update(9000);
+      expect(jumpers.count).toBe(3);
+      expect(canopies.count).toBe(3);
+      const gliders = [0, 1, 2].map((index) => instancePosition(canopies, index));
+      expect(gliders[1].y - gliders[0].y).toBeGreaterThan(15);
+      expect(gliders[2].y - gliders[1].y).toBeGreaterThan(15);
 
       // Rock crawlers stay on flat mesa tops and move; birds are articulated and face their flight path.
       const crawlers = scene.getObjectByName("slickrock-rock-crawlers");
@@ -243,8 +400,10 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       for (const jeep of crawlers.children) {
         expect(Number.isFinite(jeep.position.x + jeep.position.y + jeep.position.z)).toBe(true);
         expect(jeep.position.y).toBeGreaterThan(SLICKROCK_BASIN_Y + 100);
-        expect(jeep.children.length).toBeGreaterThan(15);
+        expect(jeep.children.length).toBeGreaterThanOrEqual(2);
       }
+      expect(scene.getObjectByName("slickrock-jeep-bodies")?.isInstancedMesh).toBe(true);
+      expect(scene.getObjectByName("slickrock-jeep-wheels")?.isInstancedMesh).toBe(true);
       const jeepStart = crawlers.children.map((j) => j.position.clone());
       level.update(30000);
       crawlers.children.forEach((j, i) => {
@@ -255,9 +414,12 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       });
       const flock = scene.getObjectByName("slickrock-canyon-birds");
       expect(flock.children).toHaveLength(8);
+      expect(scene.getObjectByName("slickrock-bird-bodies")?.isInstancedMesh).toBe(true);
+      expect(scene.getObjectByName("slickrock-bird-inner-wings")?.isInstancedMesh).toBe(true);
+      expect(scene.getObjectByName("slickrock-bird-outer-wings")?.isInstancedMesh).toBe(true);
       level.update(10000);
       for (const bird of flock.children) {
-        expect(bird.children.length).toBeGreaterThanOrEqual(6);
+        expect(bird.children.length).toBeGreaterThanOrEqual(2);
         const heading = new THREE.Vector3(0, 0, 1).applyEuler(bird.rotation);
         const before = bird.position.clone();
         level.update(10250);
@@ -267,18 +429,52 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
         level.update(10000);
       }
 
+      // Include the three cacti as one batch alongside the existing 38 arena draws.
+      let drawCalls = 0;
+      scene.traverseVisible((obj) => {
+        if ((obj.isMesh || obj.isLineSegments) && obj.count !== 0) {
+          drawCalls += 1;
+        }
+      });
+      expect(drawCalls).toBeLessThanOrEqual(39);
+
       // Quality tier scaling downshifts instanced foliage/boulders cleanly.
       const boulders = scene.getObjectByName("slickrock-talus-boulders");
       const fullBoulders = boulders.count;
+      const birdBodies = scene.getObjectByName("slickrock-bird-bodies");
+      const jeepBodies = scene.getObjectByName("slickrock-jeep-bodies");
+      level.applyQualityTier(QUALITY_KNOBS.medium);
+      expect(renderer.shadowMap).toEqual({ enabled: true, type: THREE.PCFShadowMap });
+      expect(sun.shadow.mapSize.toArray()).toEqual([1024, 1024]);
       level.applyQualityTier(QUALITY_KNOBS.low);
       expect(boulders.count).toBeLessThan(fullBoulders);
+      expect(birdBodies.count).toBe(4);
+      expect(jeepBodies.visible).toBe(false);
+      expect(truck.visible).toBe(false);
+      expect(sun.castShadow).toBe(false);
+      expect(renderer.shadowMap.enabled).toBe(false);
       level.applyQualityTier(QUALITY_KNOBS.high);
       expect(boulders.count).toBe(fullBoulders);
+      expect(birdBodies.count).toBe(8);
+      expect(jeepBodies.visible).toBe(true);
+      expect(truck.visible).toBe(true);
+      expect(sun.castShadow).toBe(true);
+      expect(sun.shadow.mapSize.toArray()).toEqual([2048, 2048]);
+      let disposed = 0;
+      jeepBodies.addEventListener("dispose", () => disposed++);
+      for (const { value } of [rockUniforms.uMacroMap, rockUniforms.uMicroMap, alpineUniforms.uAlpineGrain]) {
+        value.addEventListener("dispose", () => disposed++);
+      }
 
       // Dispose removes scene children, physics bodies, and restores config cleanly.
       level.dispose();
       expect(scene.children).toHaveLength(0);
       expect(scene.background).toBe(previousBackground);
+      expect(scene.fog).toBe(previousFog);
+      expect(scene.environment).toBe(previousEnvironment);
+      expect(scene.environmentIntensity).toBe(0.72);
+      expect(renderer.shadowMap).toEqual({ enabled: false, type: THREE.BasicShadowMap });
+      expect(disposed).toBe(4);
       expect(config.fall.yThreshold).toBe(origThreshold);
       expect(config.cart.spawnRingRadius).toBe(origRing);
       expect(config.record.centerHole).toBe(origHole);

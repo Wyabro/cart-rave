@@ -133,6 +133,22 @@ describe("lifecycle", () => {
     expect(AudioManager.playAmbience).not.toHaveBeenCalled();
   });
 
+  it("loads and stops the desert bed for Slickrock's local preview", () => {
+    vi.stubGlobal("location", new URL("http://127.0.0.1:4000/?room=soloSlickrock"));
+    try {
+      initArenaAmbience((name) => name);
+      expect(AudioManager.registerAmbience).toHaveBeenCalledWith("slickrock_bed", "ambience/slickrock_bed.opus", 0.31);
+      expect(ambienceKeysForArena("testArena")).toEqual(["slickrock_bed"]);
+      startArenaAmbience("testArena");
+      expect(AudioManager.playAmbience).toHaveBeenCalledWith("slickrock_bed", expect.anything());
+      vi.clearAllMocks();
+      stopArenaAmbience();
+      expect(AudioManager.stopAllAmbience).toHaveBeenCalledWith(700);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("crowd excitement drives the classic hype layer with a fast attack", () => {
     startArenaAmbience("classicRecord");
     bumpCrowdExcitement(0.5);

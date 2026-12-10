@@ -1,6 +1,6 @@
 import { registerHooks } from "node:module";
 import assert from "node:assert/strict";
-import { Scene } from "three";
+import { Matrix4, Scene } from "three";
 
 import { initRapier } from "../../src/physics/rapierInstance.js";
 import { buildSlickrockCap, initSlickrockDivide } from "../../src/levels/slickrockDivide.js";
@@ -13,7 +13,8 @@ import { buildSlickrockCap, initSlickrockDivide } from "../../src/levels/slickro
   const world = new R.World({ x: 0, y: -24, z: 0 });
   const scene = new Scene();
   const config = { fall: { yThreshold: -10 }, record: { friction: 0.8, centerHole: { enabled: true } }, cart: { spawnRingRadius: 30 } };
-  const arena = initSlickrockDivide(scene, world, config);
+  const cactusHits = [];
+  const arena = initSlickrockDivide(scene, world, config, { onCactusImpact: (index) => cactusHits.push(index) });
   world.step();
   const hit = (x, z) => world.castRay(new R.Ray({ x, y: 5, z }, { x: 0, y: -1, z: 0 }), 7, true);
   for (let slot = 0; slot < 4; slot++) {
@@ -59,6 +60,50 @@ import { buildSlickrockCap, initSlickrockDivide } from "../../src/levels/slickro
   assert.ok(peakOutwardSpeed > 8, `wall strike should kick back hard, got ${peakOutwardSpeed} m/s`);
   assert.ok(peakSpin > 0.2, "wall strike induces tumble");
   world.removeRigidBody(falling.body);
+
+  const cactusMesh = scene.getObjectByName("slickrock-arena-cacti");
+  const cactusQueue = new R.EventQueue(true);
+  const plant = arena.aiHazards.circularKeepOuts[0];
+  const baseY = arena.aiHazards.sampleFloorY(plant.x, plant.z);
+  const staticPose = new Matrix4();
+  cactusMesh.getMatrixAt(0, staticPose);
+  const stepCactus = (cart, nowMs) => {
+    cart._preStepLinvel = cart.body.linvel();
+    world.step(cactusQueue);
+    cactusQueue.drainCollisionEvents((a, b, started) => {
+      if (!started) return;
+      if (a === cart.collider.handle) arena.aiHazards.handleEnvironmentContact(b, cart, nowMs);
+      if (b === cart.collider.handle) arena.aiHazards.handleEnvironmentContact(a, cart, nowMs);
+    });
+  };
+  for (const [index, speed, offset] of [[0, 9, 0], [1, 23, 0], [2, 11, 0.88]]) {
+    const cart = dropCart({ x: plant.x + offset, y: baseY + 0.62, z: plant.z - 2.3 }, { x: 0, y: 0, z: speed }, 0);
+    cart.collider.setActiveEvents(R.ActiveEvents.COLLISION_EVENTS);
+    const hitsBefore = cactusHits.length;
+    let peakRebound = 0;
+    let peakRise = 0;
+    let contactMs = 0;
+    for (let frame = 0; frame < 34; frame++) {
+      stepCactus(cart, index * 2000 + frame * 16.7);
+      const velocity = cart.body.linvel();
+      peakRebound = Math.max(peakRebound, -velocity.z);
+      peakRise = Math.max(peakRise, velocity.y);
+      if (!contactMs && cactusHits.length > hitsBefore) contactMs = index * 2000 + frame * 16.7;
+      if (contactMs && offset === 0) cart.body.applyImpulse({ x: 0, y: 0, z: cart.body.mass() * 0.18 }, true);
+    }
+    assert.equal(cactusHits.length, hitsBefore + 1, `one boing at ${speed} m/s, offset ${offset}`);
+    assert.ok(peakRebound > (offset ? 0 : 1.3), `cactus should rebound at ${speed} m/s, got ${peakRebound}`);
+    assert.ok(peakRise < 3.8, `cactus should not launch a grounded cart, got ${peakRise}`);
+    const movedPose = new Matrix4();
+    arena.update(contactMs + 52);
+    cactusMesh.getMatrixAt(0, movedPose);
+    assert.ok(!movedPose.equals(staticPose), "plant jiggles on impact");
+    arena.update(contactMs + 800);
+    cactusMesh.getMatrixAt(0, movedPose);
+    assert.ok(movedPose.equals(staticPose), "plant settles at its original pose");
+    world.removeRigidBody(cart.body);
+  }
+  cactusQueue.free();
 
   // Drop onto protruding shelves from varied headings. These are the cases
   // a straight horizontal shot at the wall misses.

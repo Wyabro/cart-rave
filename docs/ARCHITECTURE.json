@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-10T02:20:43.138Z",
-    "commit": "c4abef83"
+    "at": "2026-12-10T08:40:30.596Z",
+    "commit": "fa9c8e87"
   },
-  "source_digest": "1783caee",
+  "source_digest": "b4059620",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -322,14 +322,16 @@
         "src/levels/nightShiftMaterials.js",
         "src/levels/nightShiftVisuals.js",
         "src/levels/rooftop.js",
+        "src/levels/slickrockActivities.js",
         "src/levels/slickrockArt.js",
+        "src/levels/slickrockCacti.js",
         "src/levels/slickrockDivide.js",
         "src/levels/slickrockPreview.js",
         "src/levels/testArena.js",
         "src/levels/zanzibarPlatform.js",
         "src/sceneExtras.js"
       ],
-      "file_count": 16,
+      "file_count": 18,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -1088,9 +1090,16 @@
       {
         "title": "Art",
         "counts": {
+          "Medium": 1,
           "Low": 1
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "NIGHT-SHIFT-DECK-LIGHT-1 — deck shading response, moon discipline, coping practicals",
+            "notes": "**Implemented locally 12-10, uncommitted (unacked).** The deck's only legible feature at the gameplay camera was a uniform square lattice: the roof's `normalMap` was the generic 256² surface tiled 6×6, so membrane courses, welds, patches, gutters and the drift ring authored in `sampleNightShiftRoofDeck` never survived to the frame, and the roof had no light source of its own. Fix: `buildRoofDeckTextures` now derives a 512² normal map from the deck's own height field (~14cm/texel) so welds read as grooves and battens stand proud; the tiled micro normal is deleted. Baked perimeter string-light band + stage LED wash + stage-footprint/parapet occlusion go into the deck albedo (0 draw calls, 0 triangles); four coping `PointLight`s provide the physical warm pools (`rooftop.js`, High/Med only); `STAGE_BOUNCE_INTENSITY`/`_DISTANCE` are now single-sourced because the reactive per-frame pass rewrote intensity behind the constructor. Moon: `fullMoonGain` 1.32 → 0.75, aureole/wideGlow cut, tint cooled — the disc no longer clipped to white (chase `max` 255 → 132) and the player surface, not the sky, is the focal point. Evidence: `shots/night-shift-deck-light/{before,after}-{wide,chase}.png`, `shots/perf-{base,deck-light}.json`. QA 277 files / 2,811 tests green; draws and triangles unchanged (4,304 / 8,323,816 both arms). Playtest owed: **NIGHT-SHIFT-DECK-LIGHT-PT-1**. Residual: mid-bay deck still reads even from a flat chase camera — the pools sit at the coping, so a mid-deck work-lamp pair is the next lever if it still reads flat.",
+            "ship1": null
+          },
           {
             "pri": "Low",
             "item": "MENU-LOGO-SPARK-CLIP-1 — click sparks disappear at the canvas edge",
@@ -1100,22 +1109,48 @@
         ]
       },
       {
+        "title": "Design / Gameplay",
+        "counts": {
+          "High": 1
+        },
+        "rows": [
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-CENTER-ROUTE-1 — center-bay obstacle and route budget",
+            "notes": "**Planned 12-10 (Wyatt's scope pick: look pass + play pass, two cards). Plan only — not acked, no source.** Problem: **NIGHT-SHIFT-STAGE-CLEAR-1** (12-01) removed six deck obstacles for lane clarity and nothing replaced them, so Night Shift's center is the emptiest of the four arenas — a 24m×27m bay with four decals and no cover, no sightline break, and one shape (stage ramps at x=±23) doing all the work. Levers, in order: (1) restore **two** collision-readable obstacles that are not ramp-shaped (offset the pair off the z=0 fight axis so the SIDE A↔B ram lane stays open — the reason STAGE-CLEAR-1 landed); (2) give the four center marks ownership value so the ring is worth fighting over rather than decoration; (3) audit the vent-launcher route set against the new obstacles so AI pathing keeps its ramps (bots already climb vents + ramps per POLISH-1). Do **not** reuse the six removed props wholesale, and do not narrow the z=0 corridor that CP-playtests cleared. Acceptance: no KO lane narrower than the cart at any point, AI finishes a solo round with ≥1 ramp and ≥1 vent route, and center-bay contact events rise versus the 12-01 baseline. Playtest seeded after: **NIGHT-SHIFT-CENTER-ROUTE-PT-1**.",
+            "ship1": null
+          }
+        ]
+      },
+      {
         "title": "Playtest owed",
         "counts": {
-          "High": 3,
+          "High": 5,
           "Low": 3
         },
         "rows": [
           {
             "pri": "High",
+            "item": "SLICKROCK-CACTI-PT-1 - Cactus bounce and desert audio",
+            "notes": "**Owed: Wyatt playtest - SLICKROCK-CACTI-PT-1 - Check the three arena cacti in offline Solo.** Local dev only.<br>1. Open ?room=soloSlickrock and check that all three taller cacti read clearly at cart height. Drive into each one at normal speed and under boost. The cart should spring away, and each cactus should wobble and play one boing per hit.<br>2. Clip a cactus at an angle and keep throttle held after a head-on hit. Look for a clean rebound with no sticking or unexpected launch.<br>3. Listen for wind and crickets under the match audio. Return to the main menu and confirm the bed fades out.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
             "item": "SLICKROCK-GRAYBOX-PT-1 - Canyon shelf",
-            "notes": "**Owed: Wyatt playtest - SLICKROCK-GRAYBOX-PT-1 - Judge the lateral shove in offline Solo.** Local dev only.<br>1. Open the local game with ?room=soloSlickrock and drive either shoulder under boost.<br>2. Shove a bot across the lip and check the visible edge matches the fall.",
+            "notes": "**Owed: Wyatt playtest - SLICKROCK-GRAYBOX-PT-1 - Judge the lateral shove in offline Solo.** Local dev only.<br>1. Open the local game with ?room=soloSlickrock and drive either shoulder under boost. Check that carts and the lip read clearly against the new sandstone under daylight.<br>2. Shove a bot across the lip and check the visible edge matches the fall.<br>3. Check that the distant desert continues into the haze and the highliner walks between the western ledges. Look southeast for staggered BASE jumpers and down into the river for the three rafts.<br>4. Watch the rim and tower face during a drop. Look for continuous rock across the cap edge and at the northeast arch and its ledge. Check that the foot of the canyon walls grades into the sand from river level.",
             "ship1": null
           },
           {
             "pri": "High",
             "item": "NIGHT-SHIFT-POLISH-PT-1 — Night Shift audio, launcher VFX, stage high-ground, AI ramps, & visual polish",
             "notes": "**Owed: Wyatt playtest — NIGHT-SHIFT-POLISH-PT-1 — Verify rooftop wind/city ambience loop, AC vent whoosh + updraft pulse + local shake, HIGH GROUND KO credit from SIDE A/B stages, bots climbing ramps as well as vents, and new ramp/center-deck dressing + KO/SD reactive lights.** Local build (not yet deployed).<br>1. Load Solo → Night Shift (`npm run dev:local`): listen for the new rooftop wind/city ambience bed (seamless loop, balanced under music) and inspect the center-deck ring, cable mats, ramp steel plates/caution curb/trusses, and banked side-entry merge ticks. Check spawn chevrons, amber launch arrows, and colored ramp lines from the driving camera. Drive up each ramp from the midfield side and check that it merges smoothly onto the deck.<br>2. Drive over both amber route vents and purple stage vents: verify the vent whoosh SFX plays cleanly with pitch variety, the updraft column + rotor visibly surge, and local launches give a crisp camera punch.<br>3. Hold a raised SIDE A/B stage: confirm bots contest you via both the ramps and the route vents, and ramming a bot off from the stage awards the HIGH GROUND scoring bonus while KOs flash the stage lights/EQ/festoons.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-DECK-LIGHT-PT-1 — rooftop deck reads lit, moon stops blowing out",
+            "notes": "**Owed: Wyatt playtest — NIGHT-SHIFT-DECK-LIGHT-PT-1 — rooftop deck lighting/moon pass (n/a 12-10).** Local build (`npm run dev:local`), not deployed.<br>1. Solo → Night Shift on **High**. Look down the deck: it should read as welded black membrane sheets with cross-lap welds and darker torch patches — NOT a uniform square grid, and not planks.<br>2. Look at the moon: craters/maria legible, no flat white core, no big halo washing the sky.<br>3. Drive the coping: four warm pools should sit on the deck under the string lights, one per side, around the midpoint of each run.<br>4. Stand mid-deck at the center ring and look at SIDE A (cyan LED) and SIDE B (violet LED): the stage face should throw a colored wash onto the deck near its base.<br>5. Switch to **Low** and confirm the roof still reads (coping pools are High/Med only) and nothing goes black.",
             "ship1": null
           },
           {

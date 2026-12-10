@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import * as AudioManager from "../audioManager.js";
 import * as ArenaAmbience from "../ambience/arenaAmbience.js";
+import { isSlickrockPreview } from "../levels/slickrockPreview.js";
 import * as CameraMod from "../camera.js";
 import * as Effects from "../effects.js";
 import * as Entities from "../entities.js";
@@ -455,6 +456,12 @@ export function bootGameSystems(ctx) {
   // * own metallic voice.
   AudioManager.registerSfx("clang", [soundUrl("clang.opus")], { pool: 3 });
   AudioManager.registerSfx("ventWhoosh", [soundUrl("vent-whoosh.opus")], { pool: 4 });
+  if (isSlickrockPreview()) {
+    AudioManager.registerSfx("cactusBounce", soundUrl("cactus-bounce.opus"), {
+      pool: 3,
+      sprite: { cactus0: [0, 680], cactus1: [680, 680], cactus2: [1360, 680] },
+    });
+  }
   AudioManager.registerSfx("chargeUp", [soundUrl("Charge_up.opus")], { pool: 2, loop: true });
   AudioManager.registerSfx("countdown_3", [soundUrl("countdown_3.opus")], { pool: 1 });
   AudioManager.registerSfx("countdown_2", [soundUrl("countdown_2.opus")], { pool: 1 });

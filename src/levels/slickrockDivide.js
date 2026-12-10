@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import { dressCanyon } from "./slickrockArt.js";
+import { createSlickrockCacti } from "./slickrockCacti.js";
+import { SLICKROCK_FOG_COLOR, SLICKROCK_FOG_DENSITY, SLICKROCK_SUN_DIR } from "./slickrockPreview.js";
 import { RAPIER } from "../physics/rapierInstance.js";
+
+export { SLICKROCK_SUN_DIR } from "./slickrockPreview.js";
 
 export const SLICKROCK_BASIN_Y = -140; // ~460 ft below arena rim (0 m)
 export const SLICKROCK_FALL_Y = -60.96; // 200 ft below arena floor
@@ -194,12 +198,116 @@ function buildButteCliff(rim) {
   return { geometry, upperLedgeSpots, lowerLedgeSpots };
 }
 
+// Render a continuous rock skin over the coarse collision mesh. The first row
+// sits on the exact cap edge and inherits its color and lighting normals.
+function buildButteSkin(cliff, cap, rimCount, capColor) {
+  const { lerp, smoothstep } = THREE.MathUtils;
+  const ringSize = rimCount * 3;
+  const subdivisions = 4;
+  const source = cliff.getAttribute("position");
+  const sourceColor = cliff.getAttribute("color");
+  const sourceUv = cliff.getAttribute("uv");
+  const rowCount = (source.count / ringSize - 1) * subdivisions + 1;
+  const positions = [];
+  const colors = [];
+  const uvs = [];
+  const lipWeights = [];
+  const indices = [];
+
+  for (let row = 0; row < rowCount; row++) {
+    const sourceRow = Math.floor(row / subdivisions);
+    const f = (row % subdivisions) / subdivisions;
+    const colorBlend = smoothstep(f, 0, 1);
+    for (let i = 0; i < ringSize; i++) {
+      const a = sourceRow * ringSize + i;
+      const b = Math.min(a + ringSize, source.count - ringSize + i);
+      const x = lerp(source.getX(a), source.getX(b), f);
+      const y = lerp(source.getY(a), source.getY(b), f);
+      const z = lerp(source.getZ(a), source.getZ(b), f);
+      const depth = source.getY(i) - y;
+      const angle = i * Math.PI * 2 / ringSize;
+      const radius = Math.hypot(x, z);
+      const shoulder = smoothstep(depth, 0.5, 4.5) * (1 - smoothstep(depth, 18, 25));
+      const flutes = 0.52 * Math.cos(19 * angle + 0.7 * Math.sin(depth * 0.15))
+        + 0.26 * Math.sin(33 * angle - depth * 0.11) + 0.13 * Math.sin(9 * angle + depth * 0.19);
+      const talus = smoothstep(depth, 101, 145) ** 2;
+      const scale = 1 + (shoulder * flutes + talus * (8 + 1.5 * Math.sin(7 * angle))) / radius;
+      positions.push(x * scale, y - 2.5 * talus, z * scale);
+
+      const lip = 1 - smoothstep(depth, 0, 4.5);
+      // Weld the seam in cap color for the first ~0.4 m only, then drop into an eroded
+      // undercut shadow band. The lip steps back ~0.25 m over it, so the dark band is
+      // what separates drivable pan from empty air once the wall is seen edge-on.
+      const contact = 1 - smoothstep(depth, 0, 0.4);
+      const undercut = smoothstep(depth, 0.4, 1.3) * (1 - smoothstep(depth, 2.6, 5.2));
+      const topR = lerp(sourceColor.getX(a), sourceColor.getX(b), colorBlend);
+      const topG = lerp(sourceColor.getY(a), sourceColor.getY(b), colorBlend);
+      const topB = lerp(sourceColor.getZ(a), sourceColor.getZ(b), colorBlend);
+      colors.push(
+        lerp(topR, capColor.r, contact) * (1 - 0.5 * undercut),
+        lerp(topG, capColor.g, contact) * (1 - 0.47 * undercut),
+        lerp(topB, capColor.b, contact) * (1 - 0.4 * undercut),
+      );
+      lipWeights.push(lip);
+      uvs.push(sourceUv.getX(a), lerp(sourceUv.getY(a), sourceUv.getY(b), f));
+      if (row > 0) {
+        const here = row * ringSize + i;
+        const next = row * ringSize + (i + 1) % ringSize;
+        indices.push(here - ringSize, next - ringSize, here, next - ringSize, next, here);
+      }
+    }
+  }
+
+  const skin = new THREE.BufferGeometry();
+  skin.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  skin.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  skin.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  skin.setAttribute("towerLip", new THREE.Float32BufferAttribute(lipWeights, 1));
+  skin.setIndex(indices);
+  skin.computeVertexNormals();
+
+  const capNormals = cap.getAttribute("normal");
+  const normals = skin.getAttribute("normal");
+  const start = capNormals.count - rimCount;
+  const rimNormal = new THREE.Vector3();
+  const nextNormal = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  for (let i = 0; i < normals.count; i++) {
+    if (lipWeights[i] === 0) continue;
+    const column = i % ringSize;
+    const rimIndex = Math.floor(column / 3);
+    rimNormal.fromBufferAttribute(capNormals, start + rimIndex);
+    nextNormal.fromBufferAttribute(capNormals, start + (rimIndex + 1) % rimCount);
+    rimNormal.lerp(nextNormal, (column % 3) / 3).normalize();
+    normal.fromBufferAttribute(normals, i).lerp(rimNormal, lipWeights[i]).normalize();
+    normals.setXYZ(i, normal.x, normal.y, normal.z);
+  }
+  return skin;
+}
+
 /**
  * Builds the sculpted canyon floor (depressed river channel, alluvial gravel bars,
  * SE wash trench, and gentle badland benches out to 490 m) plus the continuous river ribbon.
  */
 function slickrockRiverHalfWidth(z) {
   return 7.4 + 1.4 * Math.sin(z * 0.037);
+}
+
+function basinHeight(x, z, channel, roadPad, beyondBank) {
+  const plain = 1.15 * Math.sin(x * 0.027 + z * 0.016) * Math.cos(z * 0.033 - x * 0.014);
+  const badlands = 5 * THREE.MathUtils.smoothstep(Math.hypot(x, z), 150, 440)
+    * (0.35 + 0.65 * Math.sin(z * 0.02 + x * 0.013) ** 2);
+  return THREE.MathUtils.lerp(SLICKROCK_BASIN_Y - 2.8 * channel + (plain + badlands) * beyondBank,
+    SLICKROCK_BASIN_Y + 0.30, roadPad);
+}
+
+function sampleBasinHeight(x, z) {
+  const distRiver = Math.abs(x - slickrockRiverX(z));
+  const distRoad = Math.abs(x - slickrockRoadX(z));
+  const halfWidth = slickrockRiverHalfWidth(z);
+  const channel = 1 - THREE.MathUtils.smoothstep(distRiver, halfWidth - 1, halfWidth + 2);
+  const roadPad = 1 - THREE.MathUtils.smoothstep(distRoad, 3, 7);
+  return basinHeight(x, z, channel, roadPad, THREE.MathUtils.smoothstep(distRiver, 8, 37));
 }
 
 function buildCanyonBasinAndRiver() {
@@ -232,12 +340,8 @@ function buildCanyonBasinAndRiver() {
       const distRoad = Math.abs(offset - roadOffset);
       const channel = 1 - THREE.MathUtils.smoothstep(distRiver, waterHalfWidth - 1, waterHalfWidth + 2);
       const roadPad = 1 - THREE.MathUtils.smoothstep(distRoad, 3, 7);
-      const plain = 1.15 * Math.sin(x * 0.027 + z * 0.016) * Math.cos(z * 0.033 - x * 0.014);
-      const badlands = 5 * THREE.MathUtils.smoothstep(Math.hypot(x, z), 150, 440)
-        * (0.35 + 0.65 * Math.sin(z * 0.02 + x * 0.013) ** 2);
       const beyondBank = THREE.MathUtils.smoothstep(distRiver, 8, 37);
-      const y = THREE.MathUtils.lerp(SLICKROCK_BASIN_Y - 2.8 * channel + (plain + badlands) * beyondBank,
-        SLICKROCK_BASIN_Y + 0.30, roadPad);
+      const y = basinHeight(x, z, channel, roadPad, beyondBank);
       xyz.push(x, y, z);
       color.copy(sand).lerp(cobble, 0.5 * channel + 0.22 * Math.exp(-(((distRiver - 10) / 4) ** 2)))
         .lerp(roadShoulder, roadPad * 0.55).multiplyScalar(0.96 + 0.08 * Math.sin(x * 0.04 + z * 0.075));
@@ -281,7 +385,46 @@ function buildCanyonBasinAndRiver() {
   return { basinGeo, waterGeo, waterY };
 }
 
-export function initSlickrockDivide(scene, world, config) {
+/** Session-owned equirectangular probe. Three generates and caches the PMREM per renderer. */
+let desertEnvironment;
+function getDesertEnvironment() {
+  if (desertEnvironment) return desertEnvironment;
+  const width = 128;
+  const height = 64;
+  const pixels = new Uint8Array(width * height * 4);
+  const horizon = new THREE.Color().setRGB(0.49, 0.60, 0.70);
+  const zenith = new THREE.Color().setRGB(0.048, 0.17, 0.52);
+  const sandstone = new THREE.Color().setRGB(0.36, 0.19, 0.11);
+  const sunColor = new THREE.Color().setRGB(1.0, 0.85, 0.62);
+  const color = new THREE.Color();
+  const direction = new THREE.Vector3();
+  for (let y = 0; y < height; y++) {
+    const latitude = ((y + 0.5) / height - 0.5) * Math.PI;
+    for (let x = 0; x < width; x++) {
+      const azimuth = ((x + 0.5) / width - 0.5) * Math.PI * 2;
+      direction.set(Math.cos(latitude) * Math.cos(azimuth), Math.sin(latitude), Math.cos(latitude) * Math.sin(azimuth));
+      color.copy(horizon).lerp(
+        direction.y >= 0 ? zenith : sandstone,
+        THREE.MathUtils.smoothstep(Math.abs(direction.y), 0, direction.y >= 0 ? 0.75 : 0.65),
+      );
+      color.lerp(sunColor, Math.pow(Math.max(0, direction.dot(SLICKROCK_SUN_DIR)), 28) * 0.82);
+      const i = (y * width + x) * 4;
+      pixels[i] = Math.round(color.r * 255);
+      pixels[i + 1] = Math.round(color.g * 255);
+      pixels[i + 2] = Math.round(color.b * 255);
+      pixels[i + 3] = 255;
+    }
+  }
+  desertEnvironment = new THREE.DataTexture(pixels, width, height);
+  desertEnvironment.mapping = THREE.EquirectangularReflectionMapping;
+  desertEnvironment.minFilter = desertEnvironment.magFilter = THREE.LinearFilter;
+  desertEnvironment.needsUpdate = true;
+  return desertEnvironment;
+}
+
+/** @param {{renderer?: THREE.WebGLRenderer, onCactusImpact?: (index: number, intensity: number, cart: any) => void}} [options] */
+export function initSlickrockDivide(scene, world, config, options = {}) {
+  const { renderer, onCactusImpact } = options;
   const root = new THREE.Group();
   root.name = "Slickrock Divide";
   const ownedGeometries = [];
@@ -310,21 +453,25 @@ export function initSlickrockDivide(scene, world, config) {
   ownedMaterials.push(floorMat);
   const floor = new THREE.Mesh(surface, floorMat);
   floor.name = "slickrock-arena-cap";
+  floor.castShadow = true;
   floor.receiveShadow = true;
   root.add(floor);
 
-  // 6-tier stratified sandstone butte cliff beneath the physics rim.
+  // Keep the drivable rim and the coarse cliff used by Rapier.
   const cliffData = buildButteCliff(rim);
-  ownedGeometries.push(cliffData.geometry);
+  const cliffSkin = buildButteSkin(cliffData.geometry, surface, rim.length, floorMat.color);
+  ownedGeometries.push(cliffData.geometry, cliffSkin);
   const cliffMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
     roughness: 0.94,
-    metalness: 0.02,
+    metalness: 0.03,
   });
   ownedMaterials.push(cliffMat);
-  const butteCliff = new THREE.Mesh(cliffData.geometry, cliffMat);
+  const butteCliff = new THREE.Mesh(cliffSkin, cliffMat);
   butteCliff.name = "slickrock-butte-cliff";
+  butteCliff.castShadow = true;
+  butteCliff.receiveShadow = true;
   root.add(butteCliff);
 
   // Sculpted canyon floor & winding Colorado-style river.
@@ -360,18 +507,26 @@ export function initSlickrockDivide(scene, world, config) {
     waterY,
     upperLedgeSpots: cliffData.upperLedgeSpots,
     lowerLedgeSpots: cliffData.lowerLedgeSpots,
-    sampleCapY: (x, z) => sampleSlickrockCapSurface(x, z).y,
     riverX: slickrockRiverX,
     roadX: slickrockRoadX,
+    sampleBasinHeight,
     routeEndZ: SLICKROCK_ROUTE_END_Z,
+    sunDirection: SLICKROCK_SUN_DIR,
   });
 
   // Bright Moab high-desert daylight rig: strong warm sun sculpting shoulders & rims,
   // deep cool shadow fill below the canyon walls, and subtle sky rim for neon carts (Rule 5).
-  const sunKey = new THREE.DirectionalLight(0xfff0d2, 2.45);
-  sunKey.position.set(-58, 56, 46);
-  const canyonHemi = new THREE.HemisphereLight(0xaad6ff, 0x5c3624, 0.92);
-  const skyRimFill = new THREE.DirectionalLight(0x6496cc, 0.42);
+  const sunKey = new THREE.DirectionalLight(0xfff0d2, 2.12);
+  sunKey.name = "slickrock-sun";
+  sunKey.position.copy(SLICKROCK_SUN_DIR).multiplyScalar(93);
+  const shadow = sunKey.shadow;
+  Object.assign(shadow.camera, { left: -38, right: 38, top: 34, bottom: -34, near: 36, far: 160 });
+  shadow.camera.updateProjectionMatrix();
+  shadow.bias = -0.00018;
+  shadow.normalBias = 0.055;
+  shadow.autoUpdate = false;
+  const canyonHemi = new THREE.HemisphereLight(0xb9dcff, 0x94684f, 1.08);
+  const skyRimFill = new THREE.DirectionalLight(0x6496cc, 0.32);
   skyRimFill.position.set(52, 22, -40);
   skyRimFill.target.position.set(0, 1.2, 0);
   const desertBounce = new THREE.AmbientLight(0x523426, 0.24);
@@ -405,6 +560,10 @@ export function initSlickrockDivide(scene, world, config) {
       .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max),
     body,
   );
+  const cacti = createSlickrockCacti(world, body, sampleSlickrockCapSurface, onCactusImpact);
+  root.add(cacti.mesh);
+  ownedGeometries.push(cacti.mesh.geometry);
+  ownedMaterials.push(cacti.mesh.material);
 
   function resolveCliffContact(cart) {
     if (!cart?.body || !cart.collider || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) return;
@@ -434,18 +593,39 @@ export function initSlickrockDivide(scene, world, config) {
   }
 
   const previousSky = scene.background;
+  const previousFog = scene.fog;
+  const previousEnvironment = scene.environment;
+  const previousIntensity = scene.environmentIntensity;
+  const previousShadowEnabled = renderer?.shadowMap.enabled;
+  const previousShadowType = renderer?.shadowMap.type;
   const previousHole = config.record.centerHole;
   const previousFallDepth = config.fall.yThreshold;
   const previousRing = config.cart.spawnRingRadius;
 
   config.fall.yThreshold = SLICKROCK_FALL_Y;
   scene.background = new THREE.Color(0x9bc4e2);
+  scene.fog = new THREE.FogExp2(SLICKROCK_FOG_COLOR, SLICKROCK_FOG_DENSITY);
+  scene.environment = getDesertEnvironment();
+  scene.environmentIntensity = 0.44;
   config.record.centerHole = { enabled: false };
   config.cart.spawnRingRadius = 21;
   scene.add(root);
 
   function applyQualityTier(knobs) {
     art.applyQualityTier?.(knobs);
+    if (!renderer) return;
+    const enabled = knobs.skyExtras;
+    renderer.shadowMap.enabled = enabled;
+    // Current Three.js PCF uses hardware filtering. PCFSoftShadowMap now aliases to PCF.
+    renderer.shadowMap.type = enabled ? THREE.PCFShadowMap : previousShadowType;
+    sunKey.castShadow = enabled;
+    const size = knobs.reflector ? 2048 : 1024;
+    if (shadow.mapSize.x !== size || !enabled) {
+      shadow.dispose();
+      shadow.map = null;
+      shadow.mapSize.set(size, size);
+    }
+    shadow.needsUpdate = enabled;
   }
 
   return {
@@ -460,16 +640,30 @@ export function initSlickrockDivide(scene, world, config) {
       sampleFloorY: (x, z) => sampleSlickrockCapSurface(x, z).y,
       sampleDriveSurface: sampleSlickrockCapSurface,
       resolveCliffContact,
+      circularKeepOuts: cacti.keepOuts,
+      handleEnvironmentContact: cacti.handleContact,
     },
     applyQualityTier,
-    update: art.update,
+    update(nowMs) {
+      art.update(nowMs);
+      cacti.update(nowMs);
+    },
     dispose() {
       art.dispose();
       scene.remove(root);
       scene.background = previousSky;
+      scene.fog = previousFog;
+      scene.environment = previousEnvironment;
+      scene.environmentIntensity = previousIntensity;
+      shadow.dispose();
+      if (renderer) {
+        renderer.shadowMap.enabled = previousShadowEnabled;
+        renderer.shadowMap.type = previousShadowType;
+      }
       config.record.centerHole = previousHole;
       config.cart.spawnRingRadius = previousRing;
       config.fall.yThreshold = previousFallDepth;
+      cacti.mesh.dispose();
       for (const geo of new Set(ownedGeometries)) geo.dispose();
       for (const mat of new Set(ownedMaterials)) mat.dispose();
       if (world.getRigidBody(body.handle)) world.removeRigidBody(body);

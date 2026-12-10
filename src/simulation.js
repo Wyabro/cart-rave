@@ -1624,6 +1624,12 @@ let _sampleDriveSurface = null;
 /** @type {((cart: any) => void) | null} */
 let _resolveCliffContact = null;
 
+/** @type {NonNullable<typeof _levelHazards>["circularKeepOuts"] | null} */
+let _surfaceKeepOuts = null;
+
+/** @type {((handle: number, cart: any, nowMs: number) => boolean) | null} */
+let _handleEnvironmentContact = null;
+
 /**
  * Computes the fixed launch velocity for a Night Shift AC unit. Route units aim at a roof
  * center from the cart's live position; the chaos unit cancels planar travel and fires straight
@@ -1868,6 +1874,7 @@ export function isOnPodiumHighGround(x, z, y = 0) {
  *   isSquareArena?: boolean,
  *   sampleDriveSurface?: NonNullable<typeof _sampleDriveSurface>,
  *   resolveCliffContact?: NonNullable<typeof _resolveCliffContact>,
+ *   handleEnvironmentContact?: NonNullable<typeof _handleEnvironmentContact>,
  *   stageRamps?: NonNullable<typeof _squareArenaHazards>["stageRamps"],
  *   boxKeepOuts?: readonly {
  *     x: number, z: number, hx: number, hz: number,
@@ -1878,6 +1885,8 @@ export function isOnPodiumHighGround(x, z, y = 0) {
 export function setLevelHazards(hazards) {
   _sampleDriveSurface = hazards?.sampleDriveSurface ?? null;
   _resolveCliffContact = hazards?.resolveCliffContact ?? null;
+  _surfaceKeepOuts = _sampleDriveSurface ? hazards?.circularKeepOuts ?? null : null;
+  _handleEnvironmentContact = hazards?.handleEnvironmentContact ?? null;
   _levelAcLaunchers = hazards?.acLaunchers?.length ? hazards.acLaunchers : null;
   _levelHazards =
     hazards && Array.isArray(hazards.squareHoles) && hazards.squareHoles.length > 0
@@ -2183,7 +2192,7 @@ const WALL_TANGENT_GAIN = 2.1; // tangent weight at a fully head-on approach
  * @param {number} [targetZ] Chase target Z.
  */
 export function applyCircularKeepOutAvoidance(px, pz, dir, targetX, targetZ) {
-  const zones = (_levelHazards ?? _octagonHazards)?.circularKeepOuts;
+  const zones = (_levelHazards ?? _octagonHazards)?.circularKeepOuts ?? _surfaceKeepOuts;
   if (!zones?.length) return;
   let rx = 0;
   let rz = 0;
@@ -4121,6 +4130,8 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     // * Open square roof: steer away from all four exposed edges and around solid box obstacles.
     applyBoxKeepOutAvoidance(p.x, p.z, p.y, toTarget, activeTarget.x, activeTarget.z);
     applySquareArenaRimAvoidance(p.x, p.z, lv, toTarget);
+  } else if (_surfaceKeepOuts) {
+    applyCircularKeepOutAvoidance(p.x, p.z, toTarget, activeTarget.x, activeTarget.z);
   } else if (CONFIG.record.centerHole?.enabled !== false) {
     // * Classic Record: reactive radial push away from the center hole + the rim.
     applyClassicCenterHoleAvoidance(p.x, p.z, lv, toTarget);
@@ -4534,6 +4545,9 @@ function processCollisionEvents(world, eventQueue, allCarts, callbacks, isHost, 
     } else if (c1 || c2) {
       const cart = c1 || c2;
       const otherHandle = c1 ? h2 : h1;
+      // Custom props can consume the contact without falling through to floor / wall effects.
+      const authoritativeCart = isHost && !callbacks?.isReconcileReplay ? cart : null;
+      if (_handleEnvironmentContact?.(otherHandle, authoritativeCart, nowMs)) return;
       const envType = classifyEnvironmentCollision(otherHandle, callbacks);
       // * Fetch this cart's pos + linvel ONCE; shared by impact + contact-pos math.
       readRamStateInto(cart, _ramStateA);

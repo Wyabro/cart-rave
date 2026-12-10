@@ -1,3 +1,9 @@
+import { Vector3 } from "three";
+
+export const SLICKROCK_SUN_DIR = Object.freeze(new Vector3(-58, 56, 46).normalize());
+export const SLICKROCK_FOG_COLOR = 0xb6cee0;
+export const SLICKROCK_FOG_DENSITY = 0.00085;
+
 /** Local Solo preview uses the test arena slot so public arena IDs stay stable. */
 export function isSlickrockPreview() {
   if (!import.meta.env.DEV || typeof location === "undefined") return false;

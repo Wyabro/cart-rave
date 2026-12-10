@@ -1,0 +1,122 @@
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { RAPIER } from "../physics/rapierInstance.js";
+
+const SITES = [
+  { x: -12, z: 7, size: 1.06, yaw: 0.32 },
+  { x: 9, z: -10, size: 0.93, yaw: -0.48 },
+  { x: 11, z: 8, size: 1.02, yaw: 0.95 },
+];
+
+function oval(x, y, z, sx, sy, sz, roll, tint) {
+  const geo = new THREE.SphereGeometry(1, 12, 8)
+    .scale(sx, sy, sz).rotateZ(roll).translate(x, y, z);
+  const color = new THREE.Color(tint);
+  const colors = new Float32Array(geo.getAttribute("position").count * 3);
+  for (let i = 0; i < colors.length; i += 3) color.toArray(colors, i);
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
+function cactusGeometry() {
+  const parts = [
+    oval(0, 0.51, 0, 0.47, 0.57, 0.32, 0.04, 0x477344),
+    oval(-0.37, 0.86, 0.015, 0.30, 0.39, 0.19, 0.62, 0x639454),
+    oval(0.33, 1.01, -0.02, 0.29, 0.44, 0.21, -0.52, 0x74a060),
+    oval(0.49, 1.37, -0.025, 0.095, 0.105, 0.08, -0.35, 0xd77d65),
+    oval(-0.59, 1.10, 0.009, 0.073, 0.075, 0.06, 0.27, 0xd5ac65),
+  ];
+  // Areoles are painted onto the pad surfaces as tiny pale specks.
+  for (const side of [-1, 1]) {
+    for (const [x, y, z] of [
+      [-0.23, 0.56, 0.276], [0.11, 0.38, 0.30], [0.04, 0.75, 0.29],
+      [-0.43, 0.86, 0.199], [-0.51, 1.01, 0.171], [0.32, 0.98, 0.189], [0.45, 1.18, 0.15],
+    ]) parts.push(oval(x, y, z * side, 0.029, 0.032, 0.021, 0, 0xbfc88a));
+  }
+  const geometry = mergeGeometries(parts);
+  for (const part of parts) part.dispose();
+  return geometry;
+}
+
+/**
+ * @param {import("@dimforge/rapier3d").World} world
+ * @param {import("@dimforge/rapier3d").RigidBody} body
+ * @param {(x: number, z: number) => {y: number}} sampleFloor
+ * @param {(index: number, intensity: number, cart: any) => void} [onImpact]
+ */
+export function createSlickrockCacti(world, body, sampleFloor, onImpact) {
+  const geometry = cactusGeometry();
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+  const mesh = new THREE.InstancedMesh(geometry, material, SITES.length);
+  mesh.name = "slickrock-arena-cacti";
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const byHandle = new Map();
+  const up = new THREE.Vector3(0, 1, 0);
+  const plants = SITES.map((site, index) => {
+    const { x, z, size, yaw } = site;
+    const y = sampleFloor(x, z).y;
+    const radius = 0.56 * size;
+    const collider = world.createCollider(
+      RAPIER.ColliderDesc.cylinder(0.72 * size, radius)
+        .setTranslation(x, y + 0.66 * size, z)
+        .setFriction(0.04)
+        .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+        .setRestitution(0.76)
+        .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max),
+      body,
+    );
+    const plant = {
+      index, x, y, z, size, radius, hitAt: -Infinity, strength: 0,
+      leanAxis: new THREE.Vector3(0, 0, 1),
+      heading: new THREE.Quaternion().setFromAxisAngle(up, yaw),
+    };
+    byHandle.set(collider.handle, plant);
+    return plant;
+  });
+  const keepOuts = plants.map(({ x, z, radius }) => ({ x, z, radius, margin: 2.1, wall: true }));
+  const pose = new THREE.Object3D();
+  const reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  let moving = true;
+
+  function update(nowMs) {
+    if (!moving) return;
+    moving = false;
+    for (const plant of plants) {
+      const elapsed = Math.max(0, nowMs - plant.hitAt) / 1000;
+      const wobbling = !reducedMotion && elapsed < 0.68;
+      const angle = wobbling ? Math.sin(elapsed * 31) * Math.exp(-elapsed * 6.7) * plant.strength : 0;
+      pose.position.set(plant.x, plant.y, plant.z);
+      pose.scale.set(plant.size, plant.size * 1.25, plant.size);
+      pose.quaternion.setFromAxisAngle(plant.leanAxis, angle).multiply(plant.heading);
+      pose.updateMatrix();
+      mesh.setMatrixAt(plant.index, pose.matrix);
+      moving ||= wobbling;
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  update(0);
+
+  function handleContact(handle, cart, nowMs) {
+    const plant = byHandle.get(handle);
+    if (!plant) return false;
+    if (!cart?.body || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) return true;
+    if (nowMs - plant.hitAt < 135) return true;
+    const position = cart.body.translation();
+    const dx = position.x - plant.x;
+    const dz = position.z - plant.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance < 1e-4) return true;
+    const incoming = cart._preStepLinvel ?? cart.body.linvel();
+    const approach = -(dx * incoming.x + dz * incoming.z) / distance;
+    if (approach < 0.85) return true;
+    const intensity = THREE.MathUtils.clamp(approach / 13, 0.16, 1);
+    plant.hitAt = nowMs;
+    plant.strength = 0.18 + intensity * 0.31;
+    plant.leanAxis.set(-dz / distance, 0, dx / distance);
+    moving = !reducedMotion;
+    onImpact?.(plant.index, intensity, cart);
+    return true;
+  }
+
+  return { mesh, keepOuts, update, handleContact };
+}

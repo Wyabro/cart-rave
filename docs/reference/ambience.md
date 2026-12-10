@@ -13,10 +13,12 @@ atmosphere — no code changes.**
 | `classic_crowd_hype` | Cart Rave | cheers/claps/whistles — level rides the excitement meter, idles at 0 | 0.5 |
 | `backrooms_bed` | The Storerooms | fluorescent ballast hum + HVAC rumble + flicker sizzle | 0.45 |
 | `zanzibar_bed` | Sundial Station | ocean wash + wind + sparse gulls | 0.24 |
+| `slickrock_bed` | Slickrock Divide (local Solo) | desert wind and crickets | 0.31 |
 | `sd_tension` | any | beatless dark drone, fades in under Sudden Death | 0.4 |
 
-Files: `public/sounds/ambience/<key>.opus`. `testArena` is silent by design; every
-quickplay arena must have a bed (contract-tested against `shared/arenaPool.js`).
+Files: `public/sounds/ambience/<key>.opus`. The standard test arena is silent. The local
+Slickrock preview has its own bed. Every quickplay arena has a bed, contract-tested against
+`shared/arenaPool.js`.
 
 ## Architecture
 

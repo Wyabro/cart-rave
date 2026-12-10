@@ -127,11 +127,14 @@ const BLOOM_DISPLAY_TESTDRIVE = {
   smoothWidth: 0.05,
 };
 
+const BLOOM_DISPLAY_SLICKROCK = { ...BLOOM_DISPLAY_TESTDRIVE, threshold: 0.78 };
+
 /**
  * @param {string | null | undefined} levelId
  * @returns {{ strength: number, radius: number, threshold: number, smoothWidth: number }}
  */
 function resolveDisplayBloomConfig(levelId) {
+  if (levelId === "slickrock") return BLOOM_DISPLAY_SLICKROCK;
   if (levelId === "backrooms") return BLOOM_DISPLAY_STOREROOMS;
   if (levelId === "testArena") return BLOOM_DISPLAY_TESTDRIVE;
   if (levelId === "zanzibar") return BLOOM_DISPLAY_SUNDIAL;

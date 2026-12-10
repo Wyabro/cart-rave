@@ -12,6 +12,7 @@
 
 import * as AudioManager from "../audioManager.js";
 import { ARENA_CATALOG } from "../levels/arenaCatalog.js";
+import { isSlickrockPreview } from "../levels/slickrockPreview.js";
 
 /**
  * Arena id → ambience layer keys. Every quickplay arena needs a bed here —
@@ -26,6 +27,12 @@ export const ARENA_AMBIENCE = Object.fromEntries(
 
 /** Shared Sudden Death tension layer (any arena). */
 const SD_TENSION_KEY = "sd_tension";
+const SLICKROCK_BED = "slickrock_bed";
+
+function layersForArena(arenaId) {
+  if (arenaId === "testArena" && isSlickrockPreview()) return { bed: SLICKROCK_BED };
+  return arenaId ? ARENA_AMBIENCE[arenaId] : null;
+}
 
 /**
  * Authored mix levels relative to the SFX category. Beds are RMS-matched at -18dB
@@ -42,6 +49,7 @@ const BASE_VOLUMES = {
   backrooms_bed: 0.45,
   zanzibar_bed: 0.24,
   rooftop_bed: 0.28,
+  [SLICKROCK_BED]: 0.31,
   sd_tension: 0.4,
 };
 
@@ -100,7 +108,7 @@ const HYPE_TICK_MS = 600;
  * @returns {string[]}
  */
 export function ambienceKeysForArena(arenaId) {
-  const layers = arenaId ? ARENA_AMBIENCE[arenaId] : null;
+  const layers = layersForArena(arenaId);
   if (!layers) return [];
   return [layers.bed, layers.hype].filter(Boolean);
 }
@@ -113,6 +121,7 @@ export function ambienceKeysForArena(arenaId) {
 export function initArenaAmbience(soundUrl) {
   const keys = new Set([
     ...Object.values(ARENA_AMBIENCE).flatMap((a) => [a.bed, a.hype]).filter(Boolean),
+    ...(isSlickrockPreview() ? [SLICKROCK_BED] : []),
     SD_TENSION_KEY,
   ]);
   for (const key of keys) {
@@ -127,12 +136,12 @@ export function initArenaAmbience(soundUrl) {
 /**
  * Start the beds for an arena (fades in). Stops any previous arena's beds first,
  * so quickplay rotation swaps can call this directly. No-op for unknown ids
- * (testArena stays silent by design).
+ * The normal test arena stays silent, while the Slickrock preview has its own bed.
  * @param {string | null | undefined} arenaId
  */
 export function startArenaAmbience(arenaId) {
   stopArenaAmbience();
-  const layers = arenaId ? ARENA_AMBIENCE[arenaId] : null;
+  const layers = layersForArena(arenaId);
   if (!layers) return;
   activeArenaId = arenaId ?? null;
   AudioManager.playAmbience(layers.bed, { fadeMs: 1600 });
