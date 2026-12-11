@@ -201,6 +201,7 @@ export function createMenuPlayEntry(deps) {
    */
   function prepareLevelMusic(levelId) {
     if (!levelId) return;
+    if (levelId === "testArena" && isSlickrockPreview()) levelId = "slickrockDivide";
     if (preparedLevelMusicId === levelId && AudioManager.hasMaterializedGamePlaylist()) {
       return;
     }

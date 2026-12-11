@@ -30,9 +30,6 @@ const SD_TENSION_KEY = "sd_tension";
 const SLICKROCK_BED = "slickrock_bed";
 
 function layersForArena(arenaId) {
-  // * slickrockDivide's catalog entry has no bed (it must stay out of the quickplay-audio
-  // * contract), so its own id gets the bed here, same as the ?room=soloSlickrock alias.
-  if (arenaId === "slickrockDivide") return { bed: SLICKROCK_BED };
   if (arenaId === "testArena" && isSlickrockPreview()) return { bed: SLICKROCK_BED };
   return arenaId ? ARENA_AMBIENCE[arenaId] : null;
 }
@@ -105,7 +102,7 @@ const HYPE_TICK_MS = 600;
 
 /**
  * Ambience registry keys to warm for an arena (bed + optional hype). Empty for
- * unknown / silent arenas (testArena). Slickrock Divide resolves to its own bed
+ * unknown / silent arenas (testArena). Red Rock Rim resolves to its own bed
  * by level id, same as the preview alias. Used by play-entry warm so first
  * {@link startArenaAmbience} does not decode on the countdown frame.
  * @param {string | null | undefined} arenaId
@@ -125,8 +122,6 @@ export function ambienceKeysForArena(arenaId) {
 export function initArenaAmbience(soundUrl) {
   const keys = new Set([
     ...Object.values(ARENA_AMBIENCE).flatMap((a) => [a.bed, a.hype]).filter(Boolean),
-    // * slickrockDivide is not in ARENA_AMBIENCE (no catalog bed), so register by hand.
-    SLICKROCK_BED,
     SD_TENSION_KEY,
   ]);
   for (const key of keys) {
@@ -141,7 +136,7 @@ export function initArenaAmbience(soundUrl) {
 /**
  * Start the beds for an arena (fades in). Stops any previous arena's beds first,
  * so quickplay rotation swaps can call this directly. No-op for unknown ids
- * The normal test arena stays silent, while Slickrock Divide (own id or preview
+ * The normal test arena stays silent, while Red Rock Rim (own id or preview
  * alias) has its own bed.
  * @param {string | null | undefined} arenaId
  */

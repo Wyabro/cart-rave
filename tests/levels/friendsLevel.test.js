@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 
 describe("FRIENDS-LEVEL-1 host level latch", () => {
-  it.each(["backrooms", "rooftop"])("uses the host's saved %s pick over the hello-stamped latch", (arenaId) => {
+  it.each(["backrooms", "rooftop", "slickrockDivide"])("uses the host's saved %s pick over the hello-stamped latch", (arenaId) => {
     hooks.setHostStateForTest({ isHost: true });
     // * Simulate MSG.hello adopting the room's default level before host logic runs.
     hooks.setAuthoritativeRoomLevelForTest("classicRecord");

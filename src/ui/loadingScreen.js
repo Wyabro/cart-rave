@@ -62,6 +62,12 @@ const THEME_COPY = {
     meta: "AISLE 03",
     kicker: "OPENING THE SUNDECK",
   },
+  slickrockDivide: {
+    title: "RED ROCK RIM",
+    titleLines: ["RED ROCK", "RIM"],
+    meta: "AISLE 05",
+    kicker: "CLEARING THE CANYON",
+  },
   rooftop: {
     title: "NIGHT SHIFT",
     titleLines: ["NIGHT", "SHIFT"],
@@ -498,12 +504,11 @@ function setTitleLines(lines) {
 /**
  * @param {keyof typeof THEME_COPY} theme
  */
-function applyTheme(theme) {
+function applyTheme(theme, copy = THEME_COPY[theme] || THEME_COPY.classic) {
   ensureModeOverlay();
   modeOverlayEl.classList.remove("cr-load--solo", ...ARENA_THEME_CLASSES);
   modeOverlayEl.classList.add(`cr-load--${theme}`);
 
-  const copy = THEME_COPY[theme] || THEME_COPY.classic;
   setTitleLines(copy.titleLines || [copy.title]);
   if (modeKickerEl) modeKickerEl.textContent = copy.kicker;
   if (modeMetaEl) modeMetaEl.textContent = copy.meta || "";
@@ -645,14 +650,10 @@ function showModeEntryLoading(opts = {}) {
   const resolvedLevel = resolveLevelId(
     opts.levelId ?? (storageGet(LEVEL_STORAGE_KEY)),
   );
-  // * Slickrock Divide is registered but out of rotation; it borrows the classic loading theme
-  // * (the catalog gives it `menuTheme: "classic"`), so it does not need a new theme key.
   const theme = resolvedLevel === "classicRecord" || resolvedLevel === "testArena"
-    || resolvedLevel === "slickrockDivide"
-    ? "classic"
-    : resolvedLevel;
-
-  applyTheme(theme);
+    ? "classic" : resolvedLevel;
+  if (theme === "slickrockDivide") applyTheme("classic", THEME_COPY.slickrockDivide);
+  else applyTheme(theme);
   modeEntryVisible = true;
   modeEntryShowGen += 1;
   modeOverlayEl.classList.remove("cr-load--hidden", "cr-load--exit");

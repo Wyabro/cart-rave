@@ -32,7 +32,7 @@
  * * keep matching shared/arenaPool.js QUICKPLAY_ARENA_IDS (QP-ORDER-1, asserted in
  * * tests/arenaCatalog.test.js). Progression lives entirely in each arena's `unlock`
  * * block: Sundial Station is free, and playing 1 round on each arena unlocks the next
- * * (Sundial Station → The Storerooms → Cart Rave → Night Shift).
+ * * (Sundial Station → The Storerooms → Cart Rave → Night Shift → Red Rock Rim).
  * @type {readonly Readonly<ArenaDefinition>[]}
  */
 export const ARENA_CATALOG = Object.freeze([
@@ -92,15 +92,16 @@ export const ARENA_CATALOG = Object.freeze([
   }),
   Object.freeze({
     id: "slickrockDivide",
-    displayName: "Slickrock Divide",
+    displayName: "Red Rock Rim",
     menuTheme: "classic",
-    // * SLICKROCK-PROMOTE-1: registered and loadable by its own id, but NOT in the rotation —
-    // * `quickplay: false` keeps `QUICKPLAY_ARENA_IDS` (and the Worker's initial-arena pool)
-    // * untouched until the unlock path is a product decision rather than an accident.
-    quickplay: false,
-    music: Object.freeze([]),
-    ambience: Object.freeze({ bed: "" }),
-    unlock: Object.freeze({ free: false, hint: "Dev arena" }),
+    quickplay: true,
+    music: Object.freeze(["red-rock-rim.opus", "red-rock-rim-2.opus"]),
+    ambience: Object.freeze({ bed: "slickrock_bed" }),
+    unlock: Object.freeze({
+      roundsOnLevel: "rooftop",
+      goal: 1,
+      hint: "Play 1 round on Night Shift",
+    }),
   }),
   Object.freeze({
     id: "testArena",

@@ -18,7 +18,7 @@ const CONTOUR_EASE = 0.2;
 const SLICKROCK_ROUTE_END_Z = 650;
 
 /**
- * Closed-form height & membership on the approved Slickrock Divide cap surface.
+ * Closed-form height & membership on the approved Red Rock Rim cap surface.
  * Matches buildSlickrockCap() exactly without per-frame raycasts.
  *
  * @param {number} x
@@ -46,7 +46,7 @@ export function sampleSlickrockCapSurface(x, z) {
 }
 
 /**
- * Winding centerline of the canyon river East of Slickrock Divide (meters).
+ * Winding centerline of the canyon river East of Red Rock Rim (meters).
  * @param {number} z
  * @returns {number}
  */
@@ -458,7 +458,7 @@ function getDesertEnvironment() {
 export function initSlickrockDivide(scene, world, config, options = {}) {
   const { renderer, onCactusImpact } = options;
   const root = new THREE.Group();
-  root.name = "Slickrock Divide";
+  root.name = "Red Rock Rim";
   const ownedGeometries = [];
   const ownedMaterials = [];
 

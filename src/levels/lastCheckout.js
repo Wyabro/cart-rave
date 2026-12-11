@@ -9,6 +9,13 @@ import { buildCheckoutArt } from "./lastCheckoutArt.js";
 const EDGE = 27;
 const LANE = 6;
 const CORNER_RADIUS = 4;
+export function isOnCheckoutDeck(x, z) {
+  const straight = EDGE - CORNER_RADIUS;
+  const dx = Math.max(0, Math.abs(x) - straight);
+  const dz = Math.max(0, Math.abs(z) - straight);
+  return dx * dx + dz * dz <= CORNER_RADIUS * CORNER_RADIUS;
+}
+
 const COUNTER_DEPTH = 1.8;
 const SPAWN_RING_RADIUS = Math.SQRT2 * 16;
 const SPEED = 6;
@@ -429,7 +436,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
     cart.body.applyImpulse(impulseVector, true);
   }
   return {recordMesh: new T.Object3D(), recordCollider: collider, recordColliderHandles: [collider.handle],
-    pitInnerRadius: 0, aiHazards: {isSquareArena: true, arenaHalf: EDGE, applySurfaceMotion, getSurfaceVelocity}, update,
+    pitInnerRadius: 0, aiHazards: {isSquareArena: true, arenaHalf: EDGE, isOnSurface: isOnCheckoutDeck, applySurfaceMotion, getSurfaceVelocity}, update,
     dispose() {
       config.record.centerHole = previousHole;
       scene.background = previousBackground;

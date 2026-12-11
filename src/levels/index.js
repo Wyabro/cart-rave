@@ -23,11 +23,6 @@ export const LEVEL_IMPORTERS = {
   zanzibar: () => import("./zanzibarPlatform.js").then((m) => m.initZanzibarPlatform),
   rooftop: () => import("./rooftop.js").then((m) => m.initRooftop),
   testArena: () => import("./testArena.js").then((m) => m.initTestArena),
-  // * SLICKROCK-PROMOTE-1: Slickrock Divide used to be reachable only by aliasing the `testArena`
-  // * slot under a dev-only room flag, which meant `?level=slickrockDivide` fell through
-  // * `resolveLevelId` to Classic Record and the two dev rooms could not coexist. It has its own
-  // * importer now; `quickplay: false` in the catalog keeps it out of the rotation until the
-  // * unlock path is designed, and the `testArena` aliases still work for the existing rooms.
   slickrockDivide: () => import("./slickrockDivide.js").then((m) => m.initSlickrockDivide),
 };
 

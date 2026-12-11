@@ -3,7 +3,7 @@
  * Normalize all SFX files in public/sounds/ to a consistent perceived loudness
  * using FFmpeg's loudnorm filter (EBU R128).
  *
- * Music files (menu, menu2, music, song2–4, storerooms, storerooms2, nightshift, nightshift2) are intentionally skipped.
+ * Music files (menu, menu2, music, song2–4, storerooms, storerooms2, nightshift, nightshift2, red-rock-rim, red-rock-rim-2) are intentionally skipped.
  *
  * Usage:
  *   node scripts/normalize-sfx.mjs
@@ -30,6 +30,8 @@ const MUSIC_FILES = new Set([
   "storerooms2.opus",
   "nightshift.opus",
   "nightshift2.opus",
+  "red-rock-rim.opus",
+  "red-rock-rim-2.opus",
 ]);
 
 if (!existsSync(soundsDir)) {

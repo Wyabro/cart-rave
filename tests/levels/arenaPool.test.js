@@ -11,6 +11,7 @@ import {
 describe("isAllowedHostLevelId", () => {
   it("accepts production arenas and rooftop in any room", () => {
     expect(isAllowedHostLevelId("classicRecord", "KALE7")).toBe(true);
+    expect(isAllowedHostLevelId("slickrockDivide", "quickplay")).toBe(true);
     expect(isAllowedHostLevelId("rooftop", "quickplay")).toBe(true);
   });
 
@@ -24,11 +25,12 @@ describe("isAllowedHostLevelId", () => {
 });
 
 describe("nextQuickplayArenaId", () => {
-  it("advances classicRecord → backrooms → zanzibar → rooftop → classicRecord", () => {
+  it("advances classicRecord → backrooms → zanzibar → rooftop → slickrockDivide → classicRecord", () => {
     expect(nextQuickplayArenaId("classicRecord")).toBe("backrooms");
     expect(nextQuickplayArenaId("backrooms")).toBe("zanzibar");
     expect(nextQuickplayArenaId("zanzibar")).toBe("rooftop");
-    expect(nextQuickplayArenaId("rooftop")).toBe("classicRecord");
+    expect(nextQuickplayArenaId("rooftop")).toBe("slickrockDivide");
+    expect(nextQuickplayArenaId("slickrockDivide")).toBe("classicRecord");
   });
 
   it("returns the first entry when current is unknown", () => {

@@ -101,6 +101,8 @@ Fallbacks only (not shipped): system-ui, Archivo Black (CSS fallback for Bungee)
 | `song2.opus` | Music | Created with Suno | Licensed to project author via Suno |
 | `song3.opus` | Music | Created with Suno | Licensed to project author via Suno |
 | `song4.opus` | Music | Created with Suno | Licensed to project author via Suno |
+| `red-rock-rim.opus` | Red Rock Rim music | `Slickrock (4).mp3` | Supplied by project author |
+| `red-rock-rim-2.opus` | Red Rock Rim music | `Slickrock (1).mp3` | Supplied by project author |
 | `cactus-bounce.opus` | SFX | [Cartoon_boing.aif by vrodge](https://freesound.org/people/vrodge/sounds/119518/) | CC0, trimmed and leveled |
 | `ambience/slickrock_bed.opus` | Ambient bed | [Wind light desert day steady eerie with crickets by kyles](https://freesound.org/people/kyles/sounds/454361/) | CC0, excerpted and crossfaded |
 | `cart-crash`, `cart-crash-2`, `cart-crash-3`, `kill-confirm`, `storerooms`, `water-splash`, `Boost`, `Death`, `Hop`, `Floor`, `Charge_up`, `countdown_1/2/3`, `countdown_go` | SFX | Project / recorded | Shipped as `.opus`; source not individually recorded in repo |

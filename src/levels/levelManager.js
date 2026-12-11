@@ -20,9 +20,6 @@ const PLAY_ENTRY_REFLECTOR_SIZE = 256;
 let deps = null;
 
 /**
- * The loader-key union. `slickrockDivide` is registered in the catalog with `quickplay: false`,
- * so it resolves and loads by id without entering the rotation.
- *
  * @typedef {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena" | "slickrockDivide"} ResolvedLevelId
  */
 /** @type {ResolvedLevelId} */

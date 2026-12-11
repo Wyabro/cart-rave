@@ -32,6 +32,14 @@ describe("LEVEL_MUSIC", () => {
     }
   });
 
+  it("alternates Red Rock Rim openers when a new playlist is prepared", () => {
+    const tracks = resolveLevelMusic("slickrockDivide");
+    expect(tracks).toEqual(["red-rock-rim.opus", "red-rock-rim-2.opus"]);
+    for (const previous of tracks) {
+      expect(shuffleLevelMusic(tracks, previous)[0]).not.toBe(previous);
+    }
+  });
+
   it("keeps the intended assignments (Cart Rave 2, Storerooms 2, Sundial 2, Night Shift 2)", () => {
     expect(LEVEL_MUSIC.classicRecord).toEqual(["music.opus", "song2.opus"]);
     expect(LEVEL_MUSIC.backrooms).toEqual(["storerooms.opus", "storerooms2.opus"]);

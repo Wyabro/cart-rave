@@ -186,7 +186,7 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 
 2026-12-11 (**STABILIZE-1**) — Node 22 build and bundle budget passed. Battery 8/8 (`battery-2026-12-11T22-46-50-868Z.json`).
 
-2026-12-10 (**KNIP-MEM-1** local).
+2026-12-11 (**RED-ROCK-RIM-1**) — Solo/Friends unlock after one Night Shift round. Quickplay rotates through Red Rock Rim. Added two music tracks. Fixed cactus audio and Checkout shadows.
 
 2026-12-10 (**SUNDIAL-GFX-READABILITY-1** local) — sparse amber deck guides on both tiers, quieter additive hologram overlap, bollard foot rings and booth canopy side returns. High/Low visual comparisons and focused 26/26 green; 60-frame black-frame check PASS. Owed: **SUNDIAL-GFX-READABILITY-PT-1**.
 

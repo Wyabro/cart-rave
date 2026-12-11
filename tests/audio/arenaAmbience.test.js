@@ -62,10 +62,7 @@ describe("arena coverage", () => {
       Object.values(ARENA_AMBIENCE)
         .flatMap((a) => [a.bed, a.hype])
         .filter(Boolean)
-        // * SLICKROCK-PROMOTE-1: the canyon bed has no catalog entry — its `ambience.bed` is
-        // * empty so the quickplay audio contract keeps ignoring it — but it is registered
-        // * unconditionally so loading `?level=slickrockDivide` is not silent.
-        .concat("slickrock_bed", "sd_tension"),
+        .concat("sd_tension"),
     );
     expect(AudioManager.registerAmbience).toHaveBeenCalledTimes(expected.size);
     for (const key of expected) {

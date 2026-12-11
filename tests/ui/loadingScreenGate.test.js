@@ -111,6 +111,12 @@ describe("loadingScreen — progress floor + ambient ticker", () => {
     );
   }, 10000);
 
+  it("shows Red Rock Rim when entering the canyon", async () => {
+    await withModeEntryLoading(() => {
+      expect(document.querySelector("#cr-mode-load .cr-load__title").textContent).toBe("RED ROCK RIM");
+    }, { levelId: "slickrockDivide", minVisibleMs: 0 });
+  });
+
   it("labels Night Shift correctly and removes its theme on the next load", async () => {
     const overlay = document.getElementById("cr-mode-load");
     const title = overlay.querySelector(".cr-load__title");

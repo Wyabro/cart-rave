@@ -46,8 +46,9 @@ function progressionOrder() {
 }
 
 describe("arena menu order (UNLOCK-ORDER-1 follow-up)", () => {
-  it("lists all four playable arenas in progression unlock order", () => {
+  it("lists all five playable arenas in progression unlock order", () => {
     expect(menuOrder()).toEqual(progressionOrder());
+    expect(menuOrder()[4]).toBe("slickrockDivide");
     expect(menuOrder()[3]).toBe("rooftop");
     expect(LEVEL_UNLOCKS.rooftop.roundsOnLevel).toBe("classicRecord");
   });

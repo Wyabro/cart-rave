@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkoutLaneVelocity, checkoutPhase } from "../../src/levels/lastCheckout.js";
+import { checkoutLaneVelocity, checkoutPhase, isOnCheckoutDeck } from "../../src/levels/lastCheckout.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 
 // * The belt is the only arithmetic in level 6 that fails silently. `checkoutPhase` is a
@@ -12,6 +12,13 @@ import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 const FINAL = ROUND_DURATION_MS / 1000 - 30;
 const PRE_FINAL_PERIOD = 15;
 const ENDGAME_PERIOD = 7.5;
+
+it("keeps contact shadows on the deck and clips the rounded corners", () => {
+  expect(isOnCheckoutDeck(21, -21)).toBe(true);
+  expect(isOnCheckoutDeck(-27, 0)).toBe(true);
+  expect(isOnCheckoutDeck(26, 26)).toBe(false);
+  expect(isOnCheckoutDeck(0, -27.1)).toBe(false);
+});
 
 describe("checkoutPhase", () => {
   it("keeps the tread offset continuous over the whole round", () => {
