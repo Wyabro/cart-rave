@@ -7,6 +7,7 @@ import {
   buildSundialEmitterGlowGeometry,
   buildSundialHoloSpokesGeometry,
   buildSundialHoloTicksGeometry,
+  buildSundialDeckGuideGeometry,
 } from "../../src/levels/zanzibarPlatform.js";
 
 const src = readFileSync(new URL("../../src/levels/zanzibarPlatform.js", import.meta.url), "utf8");
@@ -71,6 +72,29 @@ describe("Sundial Station centerpiece builders (SUNDIAL-GFX-CENTER-1)", () => {
     const tickBox = assertCenterGeometry(ticks);
     expect(tickBox.max.x).toBeGreaterThan(3.2);
     ticks.dispose();
+  });
+
+  it("builds 32 low-profile midfield dashes inside the deck on both tiers (SUNDIAL-GFX-READABILITY-1)", () => {
+    const geo = buildSundialDeckGuideGeometry(31.7);
+    const box = assertCenterGeometry(geo);
+    const pos = geo.getAttribute("position");
+    let maxRadius = 0;
+    for (let i = 0; i < pos.count; i += 1) {
+      maxRadius = Math.max(maxRadius, Math.hypot(pos.getX(i), pos.getZ(i)));
+    }
+    expect(maxRadius).toBeGreaterThan(26);
+    expect(maxRadius).toBeLessThan(27.5);
+    // Dashes sit ON the deck plate (top face y 0), not floating above it.
+    expect(box.min.y).toBeCloseTo(0, 3);
+    expect(box.max.y).toBeCloseTo(0.025, 3);
+    geo.dispose();
+
+    const guideBuild = src.slice(
+      src.indexOf("const deckGuideMat ="),
+      src.indexOf("// * The standing gnomon."),
+    );
+    expect(guideBuild).toContain("buildSundialDeckGuideGeometry(apothem)");
+    expect(guideBuild).not.toContain("lowQ");
   });
 
   it("seeds buildHologlyphTexture deterministically without Math.random()", () => {

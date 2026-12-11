@@ -2,6 +2,7 @@
 
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { setShatterEnvironment } from "../cartShatter.js";
@@ -13,6 +14,7 @@ import { installCheapMirrorPass } from "../utils/cheapMirror.js";
 import { getDebugParams, applySceneAblation } from "../utils/debugParams.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
+import { CART_COLORS } from "../../shared/palette.js";
 
 /** DEV + `?perf=1` — same gate as `commitLevelLoad` / `loadLevel`. */
 function isArenaPerfOn() {
@@ -26,7 +28,13 @@ function isArenaPerfOn() {
 const REFLECTOR_TEXTURE_SIZE_FULL = 512;
 const REFLECTOR_TEXTURE_SIZE_BOOT = 256;
 
-const VISUAL_RECORD_THICKNESS = 0.28;
+// * RAVE-SILHOUETTE-1: the visual slab's section. It used to be 0.28 m with its top 0.30 m BELOW
+// * the play plane — the plane the mirror, label, grooves and neon rim are all authored on — so
+// * the arena's outer silhouette had open air inside it. From the fall / spectator cameras, which
+// * sit below the play plane, the FrontSide-only Reflector is invisible and all that showed was
+// * the slab's underside with a 30 cm gap above it. 0.58 puts the top face on the plane
+// * (0.29 local) while the underside stays at the old −0.60 world.
+const VISUAL_RECORD_THICKNESS = 0.58;
 
 /**
  * Deterministic PRNG (mulberry32) so procedural booth/pit textures and fog puff
@@ -54,6 +62,55 @@ function makeArenaRng(seed) {
  *   roughnessMap: THREE.CanvasTexture,
  * }}
  */
+/**
+ * Bakes a vertical value gradient into a geometry's vertex colours.
+ *
+ * The pit's ribs, ring beams and pipe runs carried normal and roughness maps but no colour of
+ * their own, so forty metres of structure read as one flat purple against a wall that DOES have
+ * an authored depth gradient — the one surface they are supposed to sit in front of.
+ *
+ * @param {THREE.BufferGeometry} geometry Mutated in place; no reallocation of positions.
+ * @param {number} topHex Colour at the top of the geometry's own bounds.
+ * @param {number} bottomHex Colour at the bottom.
+ * @returns {THREE.BufferGeometry} The same geometry, for chaining.
+ */
+export function bakeVerticalValueGradient(geometry, topHex, bottomHex) {
+  geometry.computeBoundingBox();
+  const box = /** @type {THREE.Box3} */ (geometry.boundingBox);
+  const span = Math.max(1e-6, box.max.y - box.min.y);
+  const top = new THREE.Color(topHex);
+  const bottom = new THREE.Color(bottomHex);
+  const pos = geometry.getAttribute("position");
+  const colors = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i += 1) {
+    const t = THREE.MathUtils.clamp((pos.getY(i) - box.min.y) / span, 0, 1);
+    c.copy(bottom).lerp(top, t);
+    colors[i * 3] = c.r;
+    colors[i * 3 + 1] = c.g;
+    colors[i * 3 + 2] = c.b;
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geometry;
+}
+
+/**
+ * Clones a texture and gives it its own repeat, so one authored canvas can serve parts of very
+ * different sizes without every consumer inheriting the biggest surface's tiling.
+ *
+ * @param {THREE.Texture} tex
+ * @param {number} repeatX
+ * @param {number} repeatY
+ * @returns {THREE.Texture}
+ */
+export function cloneTextureWithRepeat(tex, repeatX, repeatY) {
+  const clone = tex.clone();
+  clone.wrapS = clone.wrapT = THREE.RepeatWrapping;
+  clone.repeat.set(repeatX, repeatY);
+  clone.needsUpdate = true;
+  return clone;
+}
+
 function buildPitSurfaceTextures() {
   const size = 512;
   const panelsU = 6; // * around-cylinder repeats come from texture.repeat
@@ -1070,9 +1127,12 @@ function buildRecordRingGeometry({
     ],
   };
 
+  // Three adds the bevel beyond both ends of the extrusion depth. Keep the
+  // finished slab within the thickness used to position the floor overlays.
+  const coreDepth = thickness - 2 * bevelThickness;
   const geo = new THREE.ExtrudeGeometry(shape, {
     steps: 1,
-    depth: thickness,
+    depth: coreDepth,
     bevelEnabled: true,
     bevelThickness,
     bevelSize,
@@ -1082,16 +1142,15 @@ function buildRecordRingGeometry({
     UVGenerator: recordUVGenerator,
   });
 
-  // ExtrudeGeometry extrudes along +Z; center it and rotate so thickness becomes Y (floor height).
-  geo.translate(0, 0, -thickness / 2);
+  // Center the extrusion and rotate its depth onto the vertical axis.
+  geo.translate(0, 0, -coreDepth / 2);
   geo.rotateX(Math.PI / 2);
   return geo;
 }
 
-function buildRecordSurfaceGrooves(parentMesh, config, visualRecordThickness) {
+function buildRecordSurfaceGrooves(parentMesh, config, surfaceLocalY) {
   const surf = config.record.surface;
-  const th = visualRecordThickness;
-  const yBase = th / 2;
+  const yBase = surfaceLocalY;
 
   const rings = surf.concentricRings;
   const rMin = rings.innerRadius;
@@ -1149,7 +1208,9 @@ function buildRecordSurfaceGrooves(parentMesh, config, visualRecordThickness) {
   });
   const ringMesh = new THREE.Mesh(mergedGrooves, ringMat);
   ringMesh.userData.recordSurfacePart = "groove";
-  ringMesh.position.y = yBase + rings.yOffset + 0.007;
+  // * Measured from the record's top face (`surfaceLocalY`), never from a config "height above
+  // * floor" — concentricRings.yOffset is a groove spacing value, not a plane height.
+  ringMesh.position.y = yBase + 0.007;
   ringMesh.renderOrder = 1;
   parentMesh.add(ringMesh);
   return { ringMesh, ringMat, mergedGrooves };
@@ -1161,16 +1222,17 @@ function buildRecordSurfaceGrooves(parentMesh, config, visualRecordThickness) {
  *
  * @param {THREE.Mesh} recordMesh
  * @param {any} config
- * @param {number} visualRecordThickness
+ * @param {number} surfaceLocalY The record's top face in record-local space — the play plane.
  * @returns {{
  *   group: THREE.Group,
+ *   wearGroup: THREE.Group | null,
  *   geos: THREE.BufferGeometry[],
  *   mats: THREE.Material[],
  *   textures: THREE.Texture[],
  *   update: (timeMs: number) => void,
  * }}
  */
-function buildDancefloorRaveDecor(recordMesh, config, visualRecordThickness) {
+export function buildDancefloorRaveDecor(recordMesh, config, surfaceLocalY) {
   const group = new THREE.Group();
   group.name = "raveDancefloorDecor";
   /** @type {THREE.BufferGeometry[]} */
@@ -1182,10 +1244,7 @@ function buildDancefloorRaveDecor(recordMesh, config, visualRecordThickness) {
   /** @type {THREE.Material[]} */
   const pulseMats = [];
 
-  const y =
-    visualRecordThickness / 2 +
-    (config.record.surface?.concentricRings?.yOffset ?? 0.3) +
-    0.018;
+  const y = surfaceLocalY + 0.018;
   // --- Two neon race tracks (mid + outer) — vinyl grooves fill the rest ---
   const raceRadii = [14.2, 22.6];
   const raceRingColors = [0xff2bd6, 0x22e6ff];
@@ -1250,10 +1309,174 @@ function buildDancefloorRaveDecor(recordMesh, config, visualRecordThickness) {
     }
   }
 
+  // --- Authored playfield structure: segmented EQ inlays + booth approach ticks ---
+  // These are flush vinyl lighting, not pads or pickups. One merged mesh carries all of the
+  // colored geometry, so the extra orientation cues cost one draw call on every quality tier.
+  const ledParts = [];
+  const colorPart = (geometry, hex, intensity = 1) => {
+    const color = new THREE.Color(hex).multiplyScalar(intensity);
+    const positions = geometry.getAttribute("position");
+    const colors = new Float32Array(positions.count * 3);
+    for (let i = 0; i < positions.count; i += 1) {
+      colors[i * 3] = color.r;
+      colors[i * 3 + 1] = color.g;
+      colors[i * 3 + 2] = color.b;
+    }
+    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    return geometry;
+  };
+
+  const EQ_INLAY_SEGMENTS = 24;
+  for (let i = 0; i < EQ_INLAY_SEGMENTS; i += 1) {
+    const sector = (Math.PI * 2) / EQ_INLAY_SEGMENTS;
+    const geometry = new THREE.RingGeometry(
+      17.75,
+      18.16,
+      5,
+      1,
+      i * sector + sector * 0.12,
+      sector * 0.76,
+    );
+    geometry.rotateX(-Math.PI / 2);
+    geometry.translate(0, y + 0.016, 0);
+    const accent = i % 4 < 2 ? CART_COLORS.pink.hex : CART_COLORS.blue.hex;
+    ledParts.push(colorPart(geometry, accent, i % 3 === 0 ? 0.62 : 0.42));
+  }
+
+  // Three short radial ticks lead in from each booth. Their colors come from the same roster
+  // as the booth/cart neon; the gaps and low intensity keep them from reading as boost arrows.
+  const boothColors = [
+    CART_COLORS.pink.hex,
+    CART_COLORS.blue.hex,
+    CART_COLORS.green.hex,
+    CART_COLORS.yellow.hex,
+  ];
+  for (let booth = 0; booth < 4; booth += 1) {
+    const angle = booth * Math.PI * 0.5 + (config.cart.spawnAngleOffset ?? 0);
+    for (let tick = 0; tick < 3; tick += 1) {
+      const radius = 23.55 + tick * 0.72;
+      const geometry = new THREE.BoxGeometry(0.48, 0.009, 0.095);
+      geometry.rotateY(-angle);
+      geometry.translate(Math.cos(angle) * radius, y + 0.024, Math.sin(angle) * radius);
+      ledParts.push(colorPart(geometry, boothColors[booth], 0.64 - tick * 0.1));
+    }
+  }
+
+  const ledGeometry = BufferGeometryUtils.mergeGeometries(ledParts, false);
+  ledParts.forEach((geometry) => geometry.dispose());
+  if (ledGeometry) {
+    const ledMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+    });
+    ledMaterial.userData.baseOpacity = 0.34;
+    ledMaterial.userData.pulsePhase = 0.65;
+    const ledMesh = new THREE.Mesh(ledGeometry, ledMaterial);
+    ledMesh.name = "raveDancefloorEqInlays";
+    ledMesh.renderOrder = 2;
+    ledMesh.userData.inlaySegments = EQ_INLAY_SEGMENTS;
+    ledMesh.userData.approachTicks = 12;
+    group.add(ledMesh);
+    geos.push(ledGeometry);
+    mats.push(ledMaterial);
+    pulseMats.push(ledMaterial);
+  }
+
+  // * RAVE-WORLDWEAR-1 — the floor's wear, in its own group so it can be WORLD-locked.
+  // * It used to hang off `recordMesh`, which spins at CONFIG.record.rotationSpeedRadPerSec
+  // * (0.35 rad/s), so every skid and stain crawled out from under the carts that made it: a
+  // * one-off event became a smear travelling 8.8 cm/s across a floor where carts read 24 m/s
+  // * speeds as motion. Wear belongs to the world, not to the pressing.
+  // * Everything here is one merged vertex-coloured mesh (one draw call, non-additive, all of
+  // * it below the brightness of any cart), and its radii are anchored to the two neon race
+  // * tracks (14.2 / 22.6 m) instead of an arbitrary 10.4 + 3.05 n ladder.
+  const wearParts = [];
+  const WEAR_RACE_INNER = 14.2;
+  const WEAR_RACE_OUTER = 22.6;
+  for (let i = 0; i < 14; i += 1) {
+    const radius = WEAR_RACE_INNER + (i % 5) * ((WEAR_RACE_OUTER - WEAR_RACE_INNER) / 4);
+    const width = 0.025 + (i % 3) * 0.012;
+    const start = i * 2.399963 + (i % 2) * 0.18;
+    const geometry = new THREE.RingGeometry(
+      radius,
+      radius + width,
+      9,
+      1,
+      start,
+      0.2 + (i % 4) * 0.09,
+    );
+    geometry.rotateX(-Math.PI / 2);
+    geometry.translate(0, y + 0.009, 0);
+    wearParts.push(colorPart(geometry, i % 3 === 0 ? 0x75677f : 0x51495c, 0.8));
+  }
+  // Six spilled-drink rings inside the inner race track: closed, thin, and much fainter than a
+  // skid — the difference between rubber and dried sugar water is that one has a hard edge.
+  for (let i = 0; i < 6; i += 1) {
+    const radius = 6.2 + i * 1.28;
+    const geometry = new THREE.RingGeometry(radius, radius + 0.03 + (i % 3) * 0.01, 40, 1);
+    geometry.rotateX(-Math.PI / 2);
+    geometry.translate(0, y + 0.008, 0);
+    wearParts.push(colorPart(geometry, 0x6b5a56, 0.55));
+  }
+  // Three damp patches hugging the outer rim: the arena's edge is where a mop never reaches.
+  for (let i = 0; i < 3; i += 1) {
+    const radius = 24.1 + i * 0.62;
+    const geometry = new THREE.RingGeometry(radius, radius + 1.1, 22, 1, i * 2.1, 1.5);
+    geometry.rotateX(-Math.PI / 2);
+    geometry.translate(0, y + 0.007, 0);
+    wearParts.push(colorPart(geometry, 0x2f3a44, 0.6));
+  }
+  // Four gaffer strips running in from the rim, where cable was taped down and lifted again.
+  for (let i = 0; i < 4; i += 1) {
+    const angle = 0.7 + i * 1.63;
+    const strip = new THREE.PlaneGeometry(0.055, 1.5);
+    strip.rotateX(-Math.PI / 2);
+    strip.rotateY(-angle);
+    strip.translate(
+      Math.cos(angle) * 23.4,
+      y + 0.008,
+      Math.sin(angle) * 23.4,
+    );
+    wearParts.push(colorPart(strip, 0x8a8478, 0.5));
+  }
+  const wearGeometry = BufferGeometryUtils.mergeGeometries(wearParts, false);
+  wearParts.forEach((geometry) => geometry.dispose());
+  /** @type {THREE.Group | null} */
+  let wearGroup = null;
+  if (wearGeometry) {
+    const wearMaterial = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+      toneMapped: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const wearMesh = new THREE.Mesh(wearGeometry, wearMaterial);
+    wearMesh.name = "raveDancefloorTrafficScuffs";
+    wearMesh.renderOrder = 1;
+    wearGroup = new THREE.Group();
+    wearGroup.name = "raveDancefloorWear";
+    wearGroup.add(wearMesh);
+    geos.push(wearGeometry);
+    mats.push(wearMaterial);
+  }
+
   recordMesh.add(group);
 
   return {
     group,
+    /** World-locked wear — the caller adds this to the scene, NOT to the spinning record. */
+    wearGroup,
     geos,
     mats,
     textures,
@@ -1323,6 +1546,70 @@ function buildSpeakerDriverGeometry(radius) {
   return merged ?? new THREE.CylinderGeometry(radius, radius, 0.05, 16);
 }
 
+/** Molded PA cabinet with a wide baffle and a narrower rear shell. */
+function buildSpeakerCabinetGeometry() {
+  const depth = 0.9;
+  const geometry = new RoundedBoxGeometry(0.9, 1.6, depth, 2, 0.075);
+  const { position, normal } = geometry.attributes;
+  const n = new THREE.Vector3();
+  const taper = 0.27 / depth;
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const scale = 1 - taper * (position.getZ(i) + depth / 2);
+    position.setX(i, x * scale);
+    const nx = normal.getX(i) / scale;
+    n.set(nx, normal.getY(i), normal.getZ(i) + nx * taper * x).normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
+  return geometry;
+}
+
+/** A touring cabinet's recessed side handle and the tape used to mark its channel. */
+function buildSpeakerSideTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#687184";
+    ctx.beginPath();
+    ctx.roundRect(13, 52, 102, 91, 15);
+    ctx.fill();
+    const inset = ctx.createLinearGradient(0, 62, 0, 134);
+    inset.addColorStop(0, "#090a12");
+    inset.addColorStop(1, "#353a4b");
+    ctx.fillStyle = inset;
+    ctx.beginPath();
+    ctx.roundRect(20, 59, 88, 77, 12);
+    ctx.fill();
+    ctx.fillStyle = "#838b9d";
+    ctx.beginPath();
+    ctx.roundRect(27, 91, 74, 13, 6);
+    ctx.fill();
+    ctx.fillStyle = "#c7b79b";
+    ctx.beginPath();
+    ctx.moveTo(20, 171);
+    ctx.lineTo(108, 166);
+    ctx.lineTo(104, 195);
+    ctx.lineTo(17, 200);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#34303d";
+    ctx.textAlign = "center";
+    ctx.font = "bold 19px monospace";
+    ctx.fillText("SUB", 63, 190);
+    ctx.fillStyle = "#c0a388";
+    for (const x of [21, 102]) {
+      ctx.fillRect(x, 65, 4, 2);
+      ctx.fillRect(x, 128, 4, 2);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
 /**
  * Sculpted DJ turntable tonearm assembly (gimbal base + counterweight + S-arm + headshell).
  * Local origin sits at turntable center on the plinth top.
@@ -1383,21 +1670,36 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
   const platterWearTex = buildPlatterWearTexture();
   const boothRng = makeArenaRng(0x88f06a1d);
 
+  // * RAVE-TEXEL-1: the truss gets its OWN clones of the plate maps. On the shared set every
+  // * consumer inherited `repeat.set(2, 2)`, and the truss is built from unit boxes scaled to
+  // * real size: a 0.18 m leg face 6.2 m tall drew two plate cells over 0.18 m and two over
+  // * 6.2 m — a ~50:1 cell stretch with bolts below a pixel. 0.18 m ÷ 0.5 m per cell across and
+  // * 6.2 m ÷ 0.5 m up puts the cells within 30% of square, which is the best one clone set can
+  // * do for a truss whose braces and legs differ in length (a per-instance UV scale would need
+  // * per-instance geometry).
+  const trussPlateRepeatX = 0.36; // 0.18 m leg face / 0.5 m plate cell
+  const trussPlateRepeatY = 12.4; // 6.2 m leg / 0.5 m plate cell
+  const trussMetal = {
+    map: cloneTextureWithRepeat(boothMetal.map, trussPlateRepeatX, trussPlateRepeatY),
+    normalMap: cloneTextureWithRepeat(boothMetal.normalMap, trussPlateRepeatX, trussPlateRepeatY),
+    roughnessMap: cloneTextureWithRepeat(boothMetal.roughnessMap, trussPlateRepeatX, trussPlateRepeatY),
+  };
+
   // * Booth truss & structural chassis — full normal + roughness steel PBR.
   const trussLegMat = createPhysicalMaterial({
-    map: boothMetal.map,
-    normalMap: boothMetal.normalMap,
+    map: trussMetal.map,
+    normalMap: trussMetal.normalMap,
     normalScale: new THREE.Vector2(0.55, 0.55),
-    roughnessMap: boothMetal.roughnessMap,
+    roughnessMap: trussMetal.roughnessMap,
     color: 0xaab0c6,
     roughness: 0.42,
     metalness: 0.85,
   });
   const trussCrossMat = createPhysicalMaterial({
-    map: boothMetal.map,
-    normalMap: boothMetal.normalMap,
+    map: trussMetal.map,
+    normalMap: trussMetal.normalMap,
     normalScale: new THREE.Vector2(0.5, 0.5),
-    roughnessMap: boothMetal.roughnessMap,
+    roughnessMap: trussMetal.roughnessMap,
     color: 0x8e94aa,
     roughness: 0.48,
     metalness: 0.78,
@@ -1414,7 +1716,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
   const parCanGeo = buildTrussParCanGeometry();
   const trussLensGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.04, 14);
   trussLensGeo.rotateX(Math.PI * 0.42);
-  const mixerGeo = new THREE.BoxGeometry(3.0, 0.5, 1.2);
+  const mixerGeo = new RoundedBoxGeometry(3.0, 0.5, 1.2, 1, 0.065);
   const mixerMat = createPhysicalMaterial({
     map: boothMetal.map,
     normalMap: boothMetal.normalMap,
@@ -1438,7 +1740,12 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     metalness: 0.82,
   });
   // * Touring speaker enclosures — pebbled black tolex body + front-only perforated steel grille.
-  const spkGeo = new THREE.BoxGeometry(0.9, 1.6, 0.9);
+  const spkGeo = buildSpeakerCabinetGeometry();
+  const spkSideGeo = new THREE.PlaneGeometry(0.72, 1.38);
+  const spkSideTexture = buildSpeakerSideTexture();
+  const spkSideMat = new THREE.MeshStandardMaterial({
+    map: spkSideTexture, alphaTest: 0.5, roughness: 0.75,
+  });
   const spkTolexMat = createPhysicalMaterial({
     map: speakerTolex.map,
     roughnessMap: speakerTolex.roughnessMap,
@@ -1487,8 +1794,16 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
   });
   const sidePanelGeo = new THREE.PlaneGeometry(B.platformDepth * 0.84, 1.15);
   const platGeo = new THREE.BoxGeometry(B.platformWidth, B.platformThickness, B.platformDepth);
-  const chassisBellyGeo = new THREE.BoxGeometry(B.platformWidth * 0.94, 0.36, B.platformDepth * 0.92);
-  const gussetGeo = new THREE.BoxGeometry(0.22, 0.56, 0.95);
+  const chassisBellyGeo = new RoundedBoxGeometry(B.platformWidth * 0.94, 0.36, B.platformDepth * 0.92, 1, 0.14);
+  const gussetProfile = new THREE.Shape();
+  gussetProfile.moveTo(-0.46, 0.22);
+  gussetProfile.lineTo(0.46, 0.22);
+  gussetProfile.lineTo(0.29, 0.035);
+  gussetProfile.lineTo(-0.33, -0.27);
+  gussetProfile.lineTo(-0.46, -0.27);
+  gussetProfile.closePath();
+  const gussetGeo = new THREE.ExtrudeGeometry(gussetProfile, { depth: 0.22, bevelEnabled: false });
+  gussetGeo.rotateY(-Math.PI / 2).translate(0.11, 0, 0);
   const bumperGeo = new THREE.BoxGeometry(0.34, B.platformThickness + 0.14, 0.34);
   const spkCornerGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
   const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -1742,7 +2057,6 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     for (const gx of [-pw * 0.72, -pw * 0.25, pw * 0.25, pw * 0.72]) {
       const gusset = new THREE.Mesh(gussetGeo, chassisMat);
       gusset.position.set(gx, topY - B.platformThickness * 0.5 - 0.36, -pd * 0.38);
-      gusset.rotation.x = 0.34;
       boothGroup.add(gusset);
     }
     for (const [bx, bz] of [[-pw, -pd], [pw, -pd], [-pw, pd], [pw, pd]]) {
@@ -2053,6 +2367,14 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
         spk.position.set(sx, 0.8, 0.2);
         gearGroup.add(spk);
 
+        // Match the side panel to the cabinet's taper so it sits flush with the tolex.
+        for (const side of [-1, 1]) {
+          const panel = new THREE.Mesh(spkSideGeo, spkSideMat);
+          panel.rotation.y = side * Math.atan2(1, 0.135);
+          panel.position.set(sx + side * 0.394, 0.8, 0.2);
+          gearGroup.add(panel);
+        }
+
         // * Front-face perforated steel grille inset (no cloth wrapping back/sides/top!).
         const grille = new THREE.Mesh(spkGrilleGeo, spkGrilleMat);
         grille.position.set(sx, 0.8, -0.255);
@@ -2182,14 +2504,15 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     sharedGeometries: [
       UNIT_BOX, UNIT_CYL, parCanGeo, trussLensGeo, platGeo, chassisBellyGeo, gussetGeo,
       bumperGeo, spkCornerGeo, sidePanelGeo, dotGeo, mixerGeo, mixerPanelGeo, deckPlinthGeo,
-      deckGeo, tonearmGeo, spkGeo, spkGrilleGeo, coneGeo, wooferGeo, platterGeo, knobGeo,
+      deckGeo, tonearmGeo, spkGeo, spkSideGeo, spkGrilleGeo, coneGeo, wooferGeo, platterGeo, knobGeo,
       faderCapGeo, deckRecordGeo,
     ],
     sharedMaterials: [
-      trussLegMat, trussCrossMat, chassisMat, mixerMat, deckMat, spkTolexMat, spkGrilleMat,
+      trussLegMat, trussCrossMat, chassisMat, mixerMat, deckMat, spkTolexMat, spkSideMat, spkGrilleMat,
       coneMat, platterMat, knobMat, deckRecordMat,
       fogPuffTex, boothMetal.map, boothMetal.normalMap, boothMetal.roughnessMap,
-      boothMetal.emissiveMap, boothGrilleTex, speakerTolex.map, speakerTolex.roughnessMap,
+      trussMetal.map, trussMetal.normalMap, trussMetal.roughnessMap,
+      boothMetal.emissiveMap, boothGrilleTex, speakerTolex.map, speakerTolex.roughnessMap, spkSideTexture,
       mixerTex.map, mixerTex.emissiveMap, scrimTex, deckRecordTex, platterWearTex,
       ...fogPuffMats, ...neonMats, ...trussLightMats, ...platMats, ...sidePanelMats,
       ...panelMats, ...dotMats,
@@ -2324,7 +2647,8 @@ export async function initArena(scene, world, config, options = {}) {
   pMark = pnow();
 
   // --- Record platform (visual rotates; physics ring collider stays world-fixed) ---
-  const visualRecordY = -0.46;
+  // * Centre: top face on the play plane, underside at the old −0.60 (see VISUAL_RECORD_THICKNESS).
+  const visualRecordY = -0.31;
   const recordGeo = buildRecordRingGeometry({
     outerRadius: config.record.radius,
     innerRadius: config.record.innerRadius,
@@ -2419,9 +2743,12 @@ export async function initArena(scene, world, config, options = {}) {
   spindleLight.position.set(0, 1.5, 0);
   scene.add(spindleLight);
 
+  // * The play plane in record-local space: the slab's top face. It used to be spelled
+  // * `visualRecordTopY + concentricRings.yOffset`, which is exactly how a groove height (0.3 m
+  // * "above floor top") came to be read as a floor-plane height and produced the 0.30 m gap.
+  // * Everything decorative now measures from the surface itself.
   const visualRecordTopY = visualRecordThickness / 2;
-  const reflectorYOffset =
-    visualRecordTopY + config.record.surface.concentricRings.yOffset + 0.001;
+  const reflectorYOffset = visualRecordTopY + 0.001;
 
   function createRecordReflector(textureSize) {
     const geo = new THREE.RingGeometry(
@@ -2738,7 +3065,7 @@ export async function initArena(scene, world, config, options = {}) {
   recordLabelMat.depthTest = true;
   const recordLabelMesh = new THREE.Mesh(recordLabelGeo, recordLabelMat);
   recordLabelMesh.rotation.x = -Math.PI / 2;
-  recordLabelMesh.position.y = visualRecordTopY + config.record.surface.concentricRings.yOffset + 0.012;
+  recordLabelMesh.position.y = visualRecordTopY + 0.012;
   recordLabelMesh.renderOrder = -1;
   recordMesh.add(recordLabelMesh);
 
@@ -2769,14 +3096,20 @@ export async function initArena(scene, world, config, options = {}) {
     });
     spindleRingMesh = new THREE.Mesh(spindleRingGeo, spindleRingMat);
     spindleRingMesh.rotation.x = -Math.PI / 2;
-    spindleRingMesh.position.y =
-      visualRecordTopY + (spindleCfg?.yOffset ?? config.record.surface.concentricRings.yOffset) + 0.014;
+    spindleRingMesh.position.y = visualRecordTopY + 0.014;
     spindleRingMesh.renderOrder = 0;
     recordMesh.add(spindleRingMesh);
   }
 
-  const grooveResult = buildRecordSurfaceGrooves(recordMesh, config, visualRecordThickness);
-  const raveDecor = buildDancefloorRaveDecor(recordMesh, config, visualRecordThickness);
+  const grooveResult = buildRecordSurfaceGrooves(recordMesh, config, visualRecordTopY);
+  const raveDecor = buildDancefloorRaveDecor(recordMesh, config, visualRecordTopY);
+  // * RAVE-WORLDWEAR-1: the floor wear goes into the SCENE at the record's height, not into the
+  // * record — the record spins, and wear that spins with it crawls away from the carts that
+  // * made it. The group carries the record's y offset so the marks sit on the same surface.
+  if (raveDecor.wearGroup) {
+    raveDecor.wearGroup.position.y = recordMesh.position.y;
+    scene.add(raveDecor.wearGroup);
+  }
 
   // Neon rim (visual only).
   // * Record neon rim — Physical emissive: emissiveIntensity 2.2, metalness 0, roughness 0.45
@@ -3008,9 +3341,18 @@ export async function initArena(scene, world, config, options = {}) {
     const hazeFadeTex = makePitFadeTex(true);
     const throatFadeTex = makePitFadeTex(false);
 
+    // * RAVE-PIT-ALBEDO-1: the three pit structures had normal + roughness maps and no colour of
+    // * their own, so 40 m of ribbing read as one flat purple in front of a wall that has an
+    // * authored depth gradient. Albedo now comes from the same plated-steel canvas the wall
+    // * uses — cloned so the ribs are not forced onto the wall's 8.7 m panel tiling — and a
+    // * vertical value gradient is baked into the merged geometry (see bakeVerticalValueGradient).
+    const ribTex = cloneTextureWithRepeat(pitSurfaceTex.map, 0.6, 5);
+    pitDetailTextures.push(ribTex);
     const ribMat = createPhysicalMaterial({
-      color: 0x261d38,
+      color: 0x8f7fbb, // lightened: the albedo map multiplies, so the authored purple must survive it
+      map: ribTex,
       normalMap: pitSurfaceTex.normalMap,
+      vertexColors: true,
       normalScale: new THREE.Vector2(0.55, 0.55),
       roughnessMap: pitSurfaceTex.roughnessMap,
       metalness: 0.78,
@@ -3021,26 +3363,34 @@ export async function initArena(scene, world, config, options = {}) {
     ribMat.userData.envMapIntensityScale = 1.2;
     pitDetailMats.push(ribMat);
 
+    const ringBeamTex = cloneTextureWithRepeat(pitSurfaceTex.map, 28, 0.8);
+    pitDetailTextures.push(ringBeamTex);
     const ringBeamMat = createPhysicalMaterial({
-      color: 0x2b2040,
+      color: 0x9a86c4,
+      map: ringBeamTex,
       normalMap: pitSurfaceTex.normalMap,
       normalScale: new THREE.Vector2(0.5, 0.5),
       roughnessMap: pitSurfaceTex.roughnessMap,
       metalness: 0.82,
       roughness: 0.44,
+      vertexColors: true,
       side: THREE.DoubleSide,
       fog: false,
     });
     ringBeamMat.userData.envMapIntensityScale = 1.25;
     pitDetailMats.push(ringBeamMat);
 
+    const pipeTex = cloneTextureWithRepeat(pitSurfaceTex.map, 1.6, 7);
+    pitDetailTextures.push(pipeTex);
     const pipeMat = createPhysicalMaterial({
-      color: 0x34224a,
+      color: 0x9b86b8,
+      map: pipeTex,
       normalMap: pitSurfaceTex.normalMap,
       normalScale: new THREE.Vector2(0.45, 0.45),
       roughnessMap: pitSurfaceTex.roughnessMap,
       metalness: 0.82,
       roughness: 0.46,
+      vertexColors: true,
       side: THREE.DoubleSide,
       fog: false,
     });
@@ -3063,6 +3413,8 @@ export async function initArena(scene, world, config, options = {}) {
     ribParts.push(ribTopCap);
     const ribGeo = BufferGeometryUtils.mergeGeometries(ribParts, false) ?? new THREE.BoxGeometry(0.55, ribH, 0.35);
     ribParts.forEach((g) => g.dispose());
+    // * Top of the shaft catches the mouth glow; 40 m down there is nothing but fog.
+    bakeVerticalValueGradient(ribGeo, 0x6a5a92, 0x120d1e);
     pitDetailGeos.push(ribGeo);
 
     const ribR = pitInnerRadius - 0.3;
@@ -3096,6 +3448,7 @@ export async function initArena(scene, world, config, options = {}) {
     }
     const mergedRingBeams = BufferGeometryUtils.mergeGeometries(ringBeamParts, false);
     ringBeamParts.forEach((g) => g.dispose());
+    if (mergedRingBeams) bakeVerticalValueGradient(mergedRingBeams, 0x6a5a92, 0x120d1e);
     if (mergedRingBeams) {
       pitDetailGeos.push(mergedRingBeams);
       const pitRingBeamMesh = new THREE.Mesh(mergedRingBeams, ringBeamMat);
@@ -3127,6 +3480,7 @@ export async function initArena(scene, world, config, options = {}) {
     const pipeAssemblyGeo = BufferGeometryUtils.mergeGeometries(pipeParts, false)
       ?? new THREE.CylinderGeometry(0.12, 0.12, pipeH, 10);
     pipeParts.forEach((g) => g.dispose());
+    bakeVerticalValueGradient(pipeAssemblyGeo, 0x6a5a92, 0x120d1e);
     pitDetailGeos.push(pipeAssemblyGeo);
 
     const pipeR = pitInnerRadius - 0.45;
@@ -3466,6 +3820,11 @@ export async function initArena(scene, world, config, options = {}) {
   ];
   if (debugMesh) {
     sceneRoots.push(debugMesh);
+  }
+  // * The wear group is added to the SCENE (not the record), so it is not reachable from any
+  // * other scene root — dispose() only removes sceneRoots entries, so it must be listed here.
+  if (raveDecor.wearGroup) {
+    sceneRoots.push(raveDecor.wearGroup);
   }
 
   /** @type {THREE.BufferGeometry[]} */

@@ -1598,8 +1598,14 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     // * The primary is slide-aware, NOT an unconditional close — see showHowToSlide().
     // * Wiring a close here as well would make a NEXT click page AND dismiss.
     howtoDoneBtn?.addEventListener('click', () => {
-      if (howtoSlideIndex < howtoSlides.length - 1) pageHowTo(1);
-      else closeHowToScreen({ userDismissed: true });
+      if (howtoSlideIndex < howtoSlides.length - 1) {
+        pageHowTo(1);
+        return;
+      }
+      closeHowToScreen({ userDismissed: true });
+      // * ONBOARD-PLAY-1: the final CTA enters play through the real SOLO button so
+      // * arena unlocks, play-entry locking, and round initialization stay canonical.
+      document.getElementById("cr-solo")?.click();
     });
     howtoPrevBtn?.addEventListener('click', () => pageHowTo(-1));
     howtoBackBtn?.addEventListener('click', () => closeHowToScreen({ userDismissed: true }));

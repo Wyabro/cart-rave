@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { createPhysicalMaterial } from "../scene.js";
 import { mergeStaticMeshesByMaterial } from "../utils/mergeStaticMeshes.js";
+import { BEAT_MS, beatAt, beatPulse, offbeatPulse } from "./beatClock.js";
 
 /** @typedef {import("../effects/ambientParticles.js").CartColorMap} CartColorMap */
 
@@ -27,6 +28,13 @@ let ledCtx = null;
 let ledTex = null;
 
 let lastLedUpdate = 0;
+
+/**
+ * Every additive stage-neon material, each carrying `userData.baseOpacity` (authored strength)
+ * and `userData.beatLag` (ms the beat pulse is delayed, for per-bar meter phase).
+ * @type {THREE.MeshBasicMaterial[]}
+ */
+let stageNeonMats = [];
 
 /**
  * Deterministic PRNG (mulberry32) for procedural stage deck & touring-case maps.
@@ -212,8 +220,10 @@ function makeStageStrut(a, b, thickness, mat) {
  * @param {number} nowMs
  */
 function paintStageLedCanvas(ctx, nowMs) {
-  const pulse = 0.72 + Math.sin(nowMs * 0.0024) * 0.28;
-  const pulse2 = 0.72 + Math.sin(nowMs * 0.0024 + 1.5) * 0.28;
+  // * Downbeat drives CART, offbeat drives RAVE — the old pair was a 1.5 rad sine offset.
+  // * Same 0.44..1.0 ink alpha as before (0.72 ± 0.28), so the wall is no dimmer.
+  const pulse = 0.72 + 0.28 * (beatPulse(nowMs, 2) * 2 - 1);
+  const pulse2 = 0.72 + 0.28 * (offbeatPulse(nowMs, 2) * 2 - 1);
 
   // * Keep backdrop deep dark indigo so the 16×8 m wall never blooms into a flat bright box.
   const ledGrad = ctx.createLinearGradient(0, 0, 512, 256);
@@ -245,7 +255,9 @@ function paintStageLedCanvas(ctx, nowMs) {
   const barGap = 8;
   const startX = (512 - (barCount * barW + (barCount - 1) * barGap)) * 0.5;
   for (let i = 0; i < barCount; i += 1) {
-    const wave = 0.5 + 0.5 * Math.sin(nowMs * 0.0065 + i * 0.65 + Math.cos(i * 1.3));
+    // * One beat sweeps across all 16 bands (29.3 ms lag each), so the strip reads as a
+    // * left-to-right meter locked to the kick instead of 16 independent free sines.
+    const wave = beatPulse(nowMs - i * (BEAT_MS / barCount), 2);
     const bh = 16 + Math.round(wave * 56);
     const bx = startX + i * (barW + barGap);
     ctx.fillStyle = i % 3 === 0 ? "rgba(34, 230, 255, 0.65)" : (i % 3 === 1 ? "rgba(255, 43, 214, 0.65)" : "rgba(255, 229, 61, 0.6)");
@@ -339,21 +351,42 @@ export function initStage(scene, pitInnerRadius, cartColors) {
     metalness: 0.78,
     roughness: 0.36,
   });
-  const stageFrameMat = new THREE.MeshBasicMaterial({ color: 0x0b0b18 });
+  // * toneMapped: false — the only neon-family surface in the level still passing through ACES;
+  // * every laser and the LED wall already bypass it, so the frame box washed out against them.
+  const stageFrameMat = new THREE.MeshBasicMaterial({ color: 0x0b0b18, toneMapped: false });
 
-  // * toneMapped: false so stage neon framing bars punch cleanly under bloom.
-  const neonMagentaMat = new THREE.MeshBasicMaterial({
-    color: 0xff2bd6,
-    toneMapped: false,
-  });
-  const neonCyanMat = new THREE.MeshBasicMaterial({
-    color: 0x22e6ff,
-    toneMapped: false,
-  });
-  const neonYellowMat = new THREE.MeshBasicMaterial({
-    color: 0xffe53d,
-    toneMapped: false,
-  });
+  // * Cleared before the neon materials are made: initStage can run twice, and a stale second
+  // * set in the pulse list would keep writing to materials from the previous stage build.
+  stageNeonMats = [];
+
+  /**
+   * Builds one stage-neon material and registers it for the per-frame beat pulse.
+   * @param {number} hex
+   * @returns {THREE.MeshBasicMaterial}
+   */
+  const makeNeonMat = (hex) => {
+    const mat = new THREE.MeshBasicMaterial({
+      color: hex,
+      toneMapped: false,
+      // * Additive + no depth write so the 0.16 m framing bars read as emitted light laid over
+      // * the grille rather than as painted boxes; baseOpacity holds them at authored strength.
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    mat.userData.baseOpacity = 1;
+    mat.userData.beatLag = 0;
+    stageNeonMats.push(mat);
+    return mat;
+  };
+
+  // * The three neon colours carry a third of a beat of lag each, so the booth EQ facade steps
+  // * magenta → cyan → yellow per beat without needing nine materials.
+  const neonMagentaMat = makeNeonMat(0xff2bd6);
+  const neonCyanMat = makeNeonMat(0x22e6ff);
+  const neonYellowMat = makeNeonMat(0xffe53d);
+  neonCyanMat.userData.beatLag = BEAT_MS / 3;
+  neonYellowMat.userData.beatLag = (BEAT_MS * 2) / 3;
 
   const stageLightPalette = Object.values(cartColors).map((entry) => entry.hex);
   stageLightEntries = [];
@@ -561,10 +594,14 @@ export function initStage(scene, pitInnerRadius, cartColors) {
     // * Glowing front neon equalizer bars on the hero DJ booth facade.
     const eqHeights = [0.42, 0.72, 0.96, 0.82, 1.05, 0.82, 0.96, 0.72, 0.42];
     for (let e = 0; e < eqHeights.length; e += 1) {
-      const eqBar = new THREE.Mesh(
-        new THREE.BoxGeometry(0.24, eqHeights[e], 0.06),
-        e % 3 === 1 ? neonCyanMat : (e % 3 === 2 ? neonYellowMat : neonMagentaMat),
-      );
+      // * The nine bars cycle the three authored neon materials rather than cloning one per bar.
+      // * A per-bar clone would read as a true nine-step sweep, but each clone lands in its own
+      // * one-mesh bucket that mergeStaticMeshesByMaterial cannot touch — nine extra draws, which
+      // * breaks the stage's 14-mesh budget (classicCenter.test.js). Each colour carries its own
+      // * third-of-a-beat lag instead, so the facade still advances in three visible steps per
+      // * beat at zero extra materials.
+      const eqMat = e % 3 === 1 ? neonCyanMat : (e % 3 === 2 ? neonYellowMat : neonMagentaMat);
+      const eqBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, eqHeights[e], 0.06), eqMat);
       eqBar.position.set((e - 4) * 0.48, DECK_TOP_Y + 0.42 + eqHeights[e] * 0.5, 2.6);
       stageGroup.add(eqBar);
     }
@@ -679,19 +716,45 @@ export function initStage(scene, pitInnerRadius, cartColors) {
 }
 
 /**
+ * Drives stage neon opacity from the shared beat clock.
+ *
+ * Lives in the lights update because `updateStageLights` is stage.js's only per-frame callback,
+ * and re-registering a second one would put two entries in the orchestration tick for one stage.
+ * Material opacity is a straight multiply, so this is 12 scalar writes per frame.
+ *
+ * @param {number} nowMs Current time (ms).
+ */
+function updateStageNeon(nowMs) {
+  for (let i = 0; i < stageNeonMats.length; i += 1) {
+    const mat = stageNeonMats[i];
+    // * 0.70 → 1.00 of authored strength: the framing bars surge on the downbeat and bottom out
+    // * at 70%, so the stage never reads darker than it was authored — the beat shows as a
+    // * bloom lift, not as the neon switching off.
+    const env = 0.7 + 0.3 * beatPulse(nowMs - mat.userData.beatLag, 2);
+    mat.opacity = mat.userData.baseOpacity * env;
+  }
+}
+
+/**
  * Sweeps stage spot targets over the dressed performance deck with subtle intensity chase.
  * @param {number} nowMs Current time (ms).
  */
 export function updateStageLights(nowMs) {
-  if (stageLightEntries.length === 0 || (stageGroup && !stageGroup.visible)) return;
-  const nowSec = nowMs * 0.001;
+  if (stageGroup && !stageGroup.visible) return;
+  updateStageNeon(nowMs);
+  if (stageLightEntries.length === 0) return;
+  // * Beat position, not a free sine: one full left-right sweep per 2 beats (937 ms) and one
+  // * depth pass per 4, so the six cans fan in time with the room instead of drifting.
+  const beat = beatAt(nowMs);
   for (const entry of stageLightEntries) {
     if (!entry.light.visible) continue;
-    entry.target.position.x = entry.baseX + Math.sin(nowSec * 0.55 + entry.index * 1.1) * 4.5;
+    entry.target.position.x = entry.baseX + Math.sin(beat * Math.PI + entry.index * 1.1) * 4.5;
     entry.target.position.y = 1.55;
-    entry.target.position.z = 1.6 + Math.cos(nowSec * 0.42 + entry.index) * 1.8;
+    entry.target.position.z = 1.6 + Math.cos(beat * (Math.PI / 2) + entry.index) * 1.8;
     entry.target.updateMatrix();
-    const chase = 0.72 + 0.28 * Math.sin(nowSec * 1.8 + entry.index * 1.05);
+    // * Authored intensity swing was 0.72 ± 0.28 (0.44..1.0); the sine becomes a downbeat
+    // * envelope with a 78 ms lag per light, which turns the six into a chase.
+    const chase = 0.72 + 0.28 * (beatPulse(nowMs - entry.index * (BEAT_MS / 6), 2) * 2 - 1);
     entry.light.intensity = entry.baseIntensity * chase;
   }
 }

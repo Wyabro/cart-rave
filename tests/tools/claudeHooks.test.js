@@ -6,7 +6,7 @@
 // * tools/verify-head.mjs, and AGENTS.md § Enforcement.
 import { describe, it, expect, afterAll } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path, { join } from "node:path";
 import { offends, walkGitSegments, evaluateGitCommand } from "../../.claude/hooks/guard-git-add.mjs";
@@ -674,6 +674,10 @@ describe("guard-git-add: GIT-INDEX-2 content-drift checks", () => {
       expect(verdict).toContain("GIT-INDEX-2");
       expect(verdict).toContain("Src/Netcode.js");
     } finally {
+      // Git marks loose objects read-only; Windows cannot recursively remove them as-is.
+      for (const entry of readdirSync(repo, { recursive: true, withFileTypes: true })) {
+        if (entry.isFile()) chmodSync(join(entry.parentPath, entry.name), 0o666);
+      }
       rmSync(repo, { recursive: true, force: true });
     }
   });

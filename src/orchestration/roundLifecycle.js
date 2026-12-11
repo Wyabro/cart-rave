@@ -13,7 +13,7 @@ import * as SfxSynth from "../sfxSynth.js";
 import { CONFIG } from "../config.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { getCurrentLevelId } from "../levels/levelManager.js";
-import { isSlickrockPreview } from "../levels/slickrockPreview.js";
+import { isCheckoutPreview, isSlickrockPreview } from "../levels/slickrockPreview.js";
 import { getRoundClockNowMs } from "../roundClock.js";
 import { armRoundStartRenderProbe } from "../gameLoop.js";
 import { resetAiStallWatchdog } from "../utils/aiStallWatchdog.js";
@@ -66,16 +66,22 @@ const FEEDBACK_FORM_URL =
  * @returns {{ radius: number, height: number } | undefined}
  */
 export function resolveCinematicCountdownOverrides() {
-  if (getCurrentLevelId() === "zanzibar") {
+  const levelId = getCurrentLevelId();
+  if (levelId === "zanzibar") {
     const circumR = CONFIG.record.radius / Math.cos(Math.PI / 8);
     return { radius: circumR + 4, height: 16 };
   }
-  if (getCurrentLevelId() === "rooftop") {
+  if (levelId === "rooftop") {
     // * NIGHT-SHIFT-BLOCKOUT-1: frame the outer cross and both high roofs before final art.
     return { radius: 48, height: 19 };
   }
-  if (getCurrentLevelId() === "testArena" && isSlickrockPreview()) {
+  // * Slickrock fly-over frames the arena when it loads by its own id or via the
+  // * ?room=soloSlickrock preview alias.
+  if (levelId === "slickrockDivide" || (levelId === "testArena" && isSlickrockPreview())) {
     return { radius: 41, height: 15.5 };
+  }
+  if (levelId === "testArena" && isCheckoutPreview()) {
+    return { radius: 49, height: 30 };
   }
   return undefined;
 }

@@ -31,6 +31,7 @@ import {
 } from "./utils/hostCapability.js";
 import { probeGpu } from "./utils/gpuCaps.js";
 import { getQualityTier } from "./utils/qualityMode.js";
+import { STORAGE_KEYS, storageGet, storageSet } from "./utils/storage.js";
 import { HOST_MIGRATION_COOLDOWN_MS } from "../shared/protocol.js";
 import { MAX_QUICKPLAY_SHARDS, isQuickplayRoom } from "../shared/roomCodes.js";
 
@@ -3370,18 +3371,14 @@ export function initNetcode(roomOverride) {
   resetClockState(partyClock);
   resetClockState(hostClock);
   lastAttributionCache = null;
-  let clientId = localStorage.getItem("cartRaveClientId");
+  let clientId = storageGet(STORAGE_KEYS.clientId);
   if (!clientId) {
     try {
       clientId = crypto.randomUUID();
     } catch {
       clientId = `cr-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
     }
-    try {
-      localStorage.setItem("cartRaveClientId", clientId);
-    } catch {
-      // ignore
-    }
+    storageSet(STORAGE_KEYS.clientId, clientId);
   }
   const modeAtConnect = callbacks.detectGameMode();
   if (partySocket) {
@@ -3397,12 +3394,10 @@ export function initNetcode(roomOverride) {
     isHost = true;
     setAuthorityMode(true);
 
-    let savedUsername = (localStorage.getItem("cartRaveUsername") || "").trim();
+    let savedUsername = (storageGet(STORAGE_KEYS.username) || "").trim();
     if (!savedUsername) {
       savedUsername = "PLAYER" + Math.floor(Math.random() * 9000 + 1000);
-      try {
-        localStorage.setItem("cartRaveUsername", savedUsername);
-      } catch {}
+      storageSet(STORAGE_KEYS.username, savedUsername);
     }
     const colorToSend = resolveServerColorPick();
     const { hex: lookHex, pattern: patternId, sunglassesStyle } = loadPlayerCustomization();
@@ -3507,14 +3502,9 @@ export function initNetcode(roomOverride) {
   // * CLIENT-ID-AUTH-1: per-room + per-clientId secret minted by the room server on first join.
   // * Keyed per room so hopping quickplay -> quickplay2 does not overwrite Room 1's token.
   const sessionTokenKey = `cartRaveSessionToken:${resolvedRoom}`;
-  let sessionToken = "";
-  try {
-    sessionToken = localStorage.getItem(sessionTokenKey)
-      || localStorage.getItem("cartRaveSessionToken")
-      || "";
-  } catch {
-    sessionToken = "";
-  }
+  let sessionToken = storageGet(sessionTokenKey)
+    || storageGet("cartRaveSessionToken")
+    || "";
   partySocket = new PartySocket({
     host: partyHostFromWindowLocation(),
     party: "cart-rave-server",
@@ -3558,10 +3548,10 @@ export function initNetcode(roomOverride) {
 
   partySocket.addEventListener("open", () => {
     connectionState = "ok";
-    let savedUsername = (localStorage.getItem("cartRaveUsername") || "").trim();
+    let savedUsername = (storageGet(STORAGE_KEYS.username) || "").trim();
     if (!savedUsername) {
       savedUsername = "PLAYER" + Math.floor(Math.random() * 9000 + 1000);
-      localStorage.setItem("cartRaveUsername", savedUsername);
+      storageSet(STORAGE_KEYS.username, savedUsername);
     }
     // * NH-HIT lever 3 / HOST-ROLE-1: report host capability so lobby can rebalance
     // * toward a clearly stronger peer (not a hard ban on weak hosts).
@@ -3609,11 +3599,7 @@ export function initNetcode(roomOverride) {
       // * join from this browser can claim its clientId (and exorcise its own ghost).
       if (typeof msg.sessionToken === "string" && msg.sessionToken) {
         sessionToken = msg.sessionToken;
-        try {
-          localStorage.setItem(sessionTokenKey, sessionToken);
-        } catch {
-          // ignore
-        }
+        storageSet(sessionTokenKey, sessionToken);
       }
       return;
     }

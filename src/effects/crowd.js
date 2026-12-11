@@ -15,12 +15,102 @@ import { sampleArenaReactive } from "../levels/arenaReactiveLights.js";
 import { mergeStaticMeshesByMaterial } from "../utils/mergeStaticMeshes.js";
 import { registerMirrorExclude } from "../utils/cheapMirror.js";
 import { disposeObject3D } from "./meshHelpers.js";
+import { BEAT_MS, beatPhase } from "./beatClock.js";
 
 /** @typedef {import("../effects/ambientParticles.js").CartColorMap} CartColorMap */
 
 let crowdInstanceCount = 5000;
 const CROWD_SEARCHLIGHT_SPEEDS = [0.2, 0.35, 0.5, 0.25];
 const CROWD_SEARCHLIGHT_COLORS = [0xff2bd6, 0x22e6ff, 0xffe53d, 0x2bff7a];
+// * Per-spectator lag on the beat bounce. The dance used to offset each instance by 0.7
+// * rad of a free-running sine; one beat is a full 2π turn of that wave at ARENA_BPM, so
+// * the same 0.7 rad is 0.7 / 2π ≈ 0.111 beat ≈ 52.2 ms of lag — the stands ripple
+// * across the bowl instead of heaving as one mass.
+const CROWD_BOUNCE_LAG_MS = (0.7 / (Math.PI * 2)) * BEAT_MS;
+const CROWD_BOUNCE_LAG_BEATS = CROWD_BOUNCE_LAG_MS / BEAT_MS;
+
+// * CROWD-BEAT-1: the beat bounce runs on the GPU. It used to be folded into the instance
+// * matrices inside the round-robin batcher — 50 instances per layer per frame, so with 2,600
+// * carts in layer 0 each spectator was re-solved once every 52 frames (~1.15 Hz). Band-limiting
+// * a 2.13 Hz envelope to 1.15 Hz froze every instance on a stale pulse and stepped it on the
+// * next visit, which is why the stands twitched in clumps instead of landing on the kick. The
+// * envelope is now evaluated per vertex from two instance attributes, so every spectator hits
+// * every beat and the per-frame CPU cost is two uniform writes.
+/** Beat phase 0 → 1 for the whole crowd, written once per frame by `updateCrowd`. */
+const crowdBeatPhase = { value: 0 };
+/** Host-scaled bounce multiplier (KO flare), written once per frame by `updateCrowd`. Starts at
+ * 0 so a crowd whose animation is off (Low tier, `crowdAnimate: false`, or a paused round)
+ * sits on the deck instead of holding the downbeat lift. */
+const crowdBeatAmp = { value: 0 };
+
+/**
+ * Amplitude the dance gives one spectator, from the same deterministic energy hash the CPU
+ * path used: 18% of the crowd drives hard, 30% barely moves, the rest bounces between.
+ *
+ * @param {number} index Instance index, stable across frames.
+ * @param {number} layerIndex Energy-hash layer key.
+ * @returns {number} Metres at full pulse.
+ */
+function crowdBeatAmplitude(index, layerIndex) {
+  const energy = ((index * 7919 + layerIndex * 104729) % 100) / 100;
+  if (energy > 0.7) return 0.3 * 1.8;
+  if (energy < 0.3) return 0.3 * 0.12;
+  return 0.3;
+}
+
+/**
+ * Installs the shared beat-bounce vertex offset on one crowd layer.
+ *
+ * Carries the per-spectator amplitude and the per-spectator lag the old code spelled as
+ * `beatPulse(nowMs - i * CROWD_BOUNCE_LAG_MS, 2)`, so the ripple across the bowl survives;
+ * only the sampling rate changes. The offset is divided by the instance scale because
+ * `transformed` is pre-instance-matrix, i.e. pre-`dummy.scale`.
+ *
+ * @param {THREE.InstancedMesh} mesh
+ * @param {number} capacity Instance capacity of the layer.
+ * @param {number} layerIndex Energy-hash layer key — the HOST layer for a synced glowstick
+ *   layer, so the sticks keep bouncing with the hand that holds them.
+ */
+function attachCrowdBeatBounce(mesh, capacity, layerIndex) {
+  const amp = new Float32Array(capacity);
+  const lag = new Float32Array(capacity);
+  for (let i = 0; i < capacity; i += 1) {
+    amp[i] = crowdBeatAmplitude(i, layerIndex);
+    // * Fractional beat only: `fract` in the shader drops whole turns, which carry no phase.
+    lag[i] = (i * CROWD_BOUNCE_LAG_BEATS) % 1;
+  }
+  mesh.geometry.setAttribute("aCrowdBeatAmp", new THREE.InstancedBufferAttribute(amp, 1));
+  mesh.geometry.setAttribute("aCrowdBeatLag", new THREE.InstancedBufferAttribute(lag, 1));
+  const mat = /** @type {THREE.Material & { onBeforeCompile: Function }} */ (mesh.material);
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uCrowdBeatPhase = crowdBeatPhase;
+    shader.uniforms.uCrowdBeatAmp = crowdBeatAmp;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+attribute float aCrowdBeatAmp;
+attribute float aCrowdBeatLag;
+uniform float uCrowdBeatPhase;
+uniform float uCrowdBeatAmp;`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+{
+  // * Same curve as beatPulse(timeMs, 2): 1 on the downbeat, decaying to 0 at the next.
+  float crowdPhase = fract(uCrowdBeatPhase - aCrowdBeatLag);
+  float crowdBounce = aCrowdBeatAmp * uCrowdBeatAmp * (1.0 - crowdPhase) * (1.0 - crowdPhase);
+  #ifdef USE_INSTANCING
+  // * The CPU path wrote this in world metres; undo the per-spectator scale bias.
+  crowdBounce /= max(length(vec3(instanceMatrix[1].xyz)), 0.001);
+  #endif
+  transformed.y += crowdBounce;
+}`,
+      );
+  };
+}
+
 /** @type {THREE.InstancedMesh | null} */
 let crowdCarts = null;
 
@@ -88,6 +178,8 @@ const crowdAnimDummy = new THREE.Object3D();
 const crowdWiggleAxisY = new THREE.Vector3(0, 1, 0);
 const crowdWiggleQuat = new THREE.Quaternion();
 const _crowdColorScratch = new THREE.Color();
+/** Cool near-black the crowd silhouettes are pulled toward, so the bowl reads as one mass. */
+const _crowdMassTint = new THREE.Color(0x14121f);
 
 /**
  * Deterministic PRNG (mulberry32) so crowd placement, bowl wear, and festoon
@@ -213,6 +305,12 @@ function buildBowlSurfaceTextures() {
   return { map, roughnessMap };
 }
 
+// * Lattice mast cross-section: four corner chord legs of `MAST_LEG_SIZE` inset
+// * `MAST_SPREAD` from each axis, so the tower's face is 2·0.28 + 0.085 = 0.645 wide.
+// * Module scope because the mast material derives its plate repeat from these numbers.
+const MAST_SPREAD = 0.28;
+const MAST_LEG_SIZE = 0.085;
+
 /**
  * Sculpted 4-leg lattice truss tower with base collar and inward-facing
  * searchlight yoke head — replaces the bare BoxGeometry(0.5, 17, 0.5) mast.
@@ -224,8 +322,6 @@ function buildLatticeMastGeometry(height) {
   /** @type {THREE.BufferGeometry[]} */
   const parts = [];
   const halfH = height * 0.5;
-  const spread = 0.28;
-  const legSize = 0.085;
 
   const addBox = (w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => {
     const g = new THREE.BoxGeometry(w, h, d);
@@ -240,42 +336,42 @@ function buildLatticeMastGeometry(height) {
   // * 4 vertical corner chord legs.
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      addBox(legSize, height, legSize, sx * spread, 0, sz * spread);
+      addBox(MAST_LEG_SIZE, height, MAST_LEG_SIZE, sx * MAST_SPREAD, 0, sz * MAST_SPREAD);
     }
   }
 
   // * Base mounting flange plinth.
-  addBox(spread * 2.9, 0.42, spread * 2.9, 0, -halfH + 0.21, 0);
+  addBox(MAST_SPREAD * 2.9, 0.42, MAST_SPREAD * 2.9, 0, -halfH + 0.21, 0);
 
   // * Horizontal batten frames + alternating diagonal lattice X-bracing along bays.
   const bays = 8;
   const bayH = (height - 0.8) / bays;
-  const spanW = spread * 2;
+  const spanW = MAST_SPREAD * 2;
   const diagLen = Math.hypot(spanW, bayH);
   const diagAngle = Math.atan2(spanW, bayH);
   for (let b = 0; b <= bays; b += 1) {
     const y = -halfH + 0.4 + b * bayH;
-    addBox(spanW + legSize, 0.07, 0.07, 0, y, -spread);
-    addBox(spanW + legSize, 0.07, 0.07, 0, y, spread);
-    addBox(0.07, 0.07, spanW + legSize, -spread, y, 0);
-    addBox(0.07, 0.07, spanW + legSize, spread, y, 0);
+    addBox(spanW + MAST_LEG_SIZE, 0.07, 0.07, 0, y, -MAST_SPREAD);
+    addBox(spanW + MAST_LEG_SIZE, 0.07, 0.07, 0, y, MAST_SPREAD);
+    addBox(0.07, 0.07, spanW + MAST_LEG_SIZE, -MAST_SPREAD, y, 0);
+    addBox(0.07, 0.07, spanW + MAST_LEG_SIZE, MAST_SPREAD, y, 0);
     if (b < bays) {
       const midY = y + bayH * 0.5;
       const sign = b % 2 === 0 ? 1 : -1;
-      // * Front/back faces (Z = ±spread), tilted in XY.
-      addBox(0.055, diagLen, 0.055, 0, midY, spread, 0, 0, sign * diagAngle);
-      addBox(0.055, diagLen, 0.055, 0, midY, -spread, 0, 0, -sign * diagAngle);
-      // * Side faces (X = ±spread), tilted in YZ.
-      addBox(0.055, diagLen, 0.055, spread, midY, 0, sign * diagAngle, 0, 0);
-      addBox(0.055, diagLen, 0.055, -spread, midY, 0, -sign * diagAngle, 0, 0);
+      // * Front/back faces (Z = ±MAST_SPREAD), tilted in XY.
+      addBox(0.055, diagLen, 0.055, 0, midY, MAST_SPREAD, 0, 0, sign * diagAngle);
+      addBox(0.055, diagLen, 0.055, 0, midY, -MAST_SPREAD, 0, 0, -sign * diagAngle);
+      // * Side faces (X = ±MAST_SPREAD), tilted in YZ.
+      addBox(0.055, diagLen, 0.055, MAST_SPREAD, midY, 0, sign * diagAngle, 0, 0);
+      addBox(0.055, diagLen, 0.055, -MAST_SPREAD, midY, 0, -sign * diagAngle, 0, 0);
     }
   }
 
   // * Top service head platform + twin searchlight yoke brackets facing -X (inward).
-  addBox(spread * 3.1, 0.2, spread * 3.1, 0, halfH - 0.1, 0);
-  addBox(0.14, 0.72, 0.14, -spread * 0.6, halfH - 0.52, -spread * 1.15);
-  addBox(0.14, 0.72, 0.14, -spread * 0.6, halfH - 0.52, spread * 1.15);
-  addBox(0.55, 0.42, 0.9, -spread * 1.15, halfH - 0.58, 0, 0, 0, 0.28);
+  addBox(MAST_SPREAD * 3.1, 0.2, MAST_SPREAD * 3.1, 0, halfH - 0.1, 0);
+  addBox(0.14, 0.72, 0.14, -MAST_SPREAD * 0.6, halfH - 0.52, -MAST_SPREAD * 1.15);
+  addBox(0.14, 0.72, 0.14, -MAST_SPREAD * 0.6, halfH - 0.52, MAST_SPREAD * 1.15);
+  addBox(0.55, 0.42, 0.9, -MAST_SPREAD * 1.15, halfH - 0.58, 0, 0, 0, 0.28);
 
   const merged = mergeGeometries(parts, false);
   for (const g of parts) g.dispose();
@@ -496,6 +592,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     // * Out of the vinyl mirror so carts read cleanly (not drowned by 5k silhouettes).
     registerMirrorExclude(mesh);
+    attachCrowdBeatBounce(mesh, capacities[v], v);
     crowdLayers.push({
       mesh,
       baseY: new Float32Array(capacities[v]),
@@ -522,6 +619,9 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   glowPropMesh.frustumCulled = true;
   glowPropMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   registerMirrorExclude(glowPropMesh);
+  // * Host layer 2's amplitudes and lags: the CPU path copied the host matrices, so the
+  // * sticks have always shared the body's bounce.
+  attachCrowdBeatBounce(glowPropMesh, capacities[2], 2);
   crowdLayers.push({
     mesh: glowPropMesh,
     baseY: new Float32Array(capacities[2]),
@@ -701,10 +801,16 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     layer.baseY[li] = y;
     dummy.quaternion.toArray(layer.baseQuat, li * 4);
     _crowdColorScratch.setHex(crowdPalette[Math.floor(rng() * crowdPalette.length)]);
-    // * Tempered audience tint so silhouettes read as a cohesive club crowd while the
-    // * dedicated blooming glowstick layer carries crisp pinpoint neon highlights.
-    const highlightChance = variant === 2 ? 0.16 : 0.1;
-    _crowdColorScratch.multiplyScalar(rng() < highlightChance ? 1.16 : 0.72 + rng() * 0.22);
+    // Preserve the seeded draws so changing the tint keeps every spectator in the same seat.
+    const highlightRoll = rng();
+    const spectatorHighlight = highlightRoll < (variant === 2 ? 0.12 : 0.05);
+    const shade = spectatorHighlight ? 0 : rng();
+    if (variant === 0) {
+      _crowdColorScratch.multiplyScalar(highlightRoll < 0.12 ? 1.45 : 0.88 + shade * 0.22);
+    } else {
+      _crowdColorScratch.multiplyScalar(spectatorHighlight ? 0.88 : 0.62 + shade * 0.16);
+      _crowdColorScratch.lerp(_crowdMassTint, 0.12);
+    }
     layer.mesh.setColorAt(li, _crowdColorScratch);
 
     // * Pair blooming twin glowsticks 1:1 with each raver body (layer 2 -> layer 3).
@@ -741,12 +847,16 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     // * Kept off y=-3 so it never coplanar-fights the outer void ground disc.
     const moatFloorY = -2.92;
     const bowlSurf = buildBowlSurfaceTextures();
+    // A little reflected club light between fixtures keeps the panel seams readable.
     const shellMat = new THREE.MeshStandardMaterial({
       color: 0x1a1630,
       map: bowlSurf.map,
       roughnessMap: bowlSurf.roughnessMap,
       metalness: 0.35,
       roughness: 0.78,
+      emissive: 0x3b3457,
+      emissiveMap: bowlSurf.map,
+      emissiveIntensity: 0.78,
       side: THREE.DoubleSide,
     });
     const moatMat = new THREE.MeshStandardMaterial({
@@ -844,8 +954,9 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       color: 0xe8e0f0,
       metalness: 0.12,
       roughness: 0.68,
-      emissive: 0x1a1028,
-      emissiveIntensity: 0.06,
+      emissive: 0xe0d5fa,
+      emissiveMap: seatTex,
+      emissiveIntensity: 0.95,
       side: THREE.DoubleSide,
     });
 
@@ -1300,8 +1411,24 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       });
     }
     const mastGeo = buildLatticeMastGeometry(mastHeight);
+    // * Bare mastMat read as flat dark bars at close range, so the towers borrow the
+    // * bowl's precast plate set. One tile carries 4 plates per axis, so a tile must
+    // * span equal world size in U and V for the plates to stay square. The lattice
+    // * face is MAST_SPREAD*2 + MAST_LEG_SIZE = 0.645 wide against 17 tall, so one tile
+    // * across the width takes mastHeight / mastWidth = 26.36 tiles up the height —
+    // * 0.645 / 4 = 0.161 m plates. Clones keep the bowl's own 28x6 repeat untouched,
+    // * and the set ships no normal map, so plates read from albedo + roughness alone.
+    const mastPlateRepeat = mastHeight / (MAST_SPREAD * 2 + MAST_LEG_SIZE);
+    const mastMap = bowlSurf.map.clone();
+    mastMap.repeat.set(1, mastPlateRepeat);
+    mastMap.needsUpdate = true;
+    const mastRoughnessMap = bowlSurf.roughnessMap.clone();
+    mastRoughnessMap.repeat.set(1, mastPlateRepeat);
+    mastRoughnessMap.needsUpdate = true;
     const mastMat = new THREE.MeshStandardMaterial({
       color: 0x201d30,
+      map: mastMap,
+      roughnessMap: mastRoughnessMap,
       metalness: 0.78,
       roughness: 0.42,
     });
@@ -1400,6 +1527,9 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
         map: panelTex,
         metalness: 0.55,
         roughness: 0.45,
+        emissive: 0xb8a9d5,
+        emissiveMap: panelTex,
+        emissiveIntensity: 1.05,
         side: THREE.DoubleSide,
       });
 
@@ -1752,6 +1882,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   // * the shell. Only 4 evenly spaced real PointLights remain for balanced bowl fill.
   crowdPointLightEntries = [];
   const CROWD_BULB_COUNT = 24;
+  const POWERED_BULB_STRIDE = 6;
   const crowdBulbGeo = new THREE.SphereGeometry(0.32, 8, 8);
   const crowdBulbMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
@@ -1774,7 +1905,10 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   bulbCaps.name = "classicCrowdBulbCaps";
   const bulbSpanAngle = Math.PI * 2 - stageWedgeHalf * 2.3;
   for (let i = 0; i < CROWD_BULB_COUNT; i += 1) {
-    const deck = decks[i % 2];
+    // Advance the starting tier in each six-bulb section. The powered bulbs
+    // sit at those section starts, so they cover the upper seats as well.
+    const section = Math.floor(i / POWERED_BULB_STRIDE);
+    const deck = decks[(i + section) % decks.length];
     const angle = stageWedgeHalf * 1.15 + ((i + 0.5) / CROWD_BULB_COUNT) * bulbSpanAngle;
     const innerR = deck.r0 + DECK_EDGE_INSET + 1.5;
     const outerR = deck.r1 - DECK_EDGE_INSET - 1.5;
@@ -1789,7 +1923,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
 
     /** @type {THREE.PointLight | null} */
     let light = null;
-    if (i % 6 === 0) {
+    if (i % POWERED_BULB_STRIDE === 0) {
       // * 4 evenly spaced PointLights (90° apart) for balanced 360° club bowl fill.
       light = new THREE.PointLight(color, 7, 55, 2);
       light.position.set(x, y, z);
@@ -1939,6 +2073,10 @@ export function updateCrowd(nowMs) {
   if (crowdLayers.length > 0) {
     const nowSec = nowMs * 0.001;
     const koBounceMul = 1 + koT * 0.65;
+    // * The bounce rides the vertex shader, so the only per-frame cost of a tempo-locked
+    // * crowd is these two writes — see attachCrowdBeatBounce.
+    crowdBeatPhase.value = beatPhase(nowMs);
+    crowdBeatAmp.value = koBounceMul;
     // * Round-robin a batch across each layer so multi-mesh crowds stay lively
     // * without rewriting every instance every frame. Paired prop layers (syncLayer)
     // * copy their host layer's exact mutated slice so glowsticks stay locked in hand.
@@ -1980,25 +2118,19 @@ export function updateCrowd(nowMs) {
         );
 
         const energy = ((i * 7919 + li * 104729) % 100) / 100;
-        const baseFreq = 3;
-        const baseAmp = 0.3 * koBounceMul;
-
-        let bounce = 0;
+        // * Beat-locked: the vertical bounce is `aCrowdBeatAmp`/`aCrowdBeatLag` on the GPU
+        // * (attachCrowdBeatBounce), which is the only way every spectator can land on the
+        // * kick. This pass carries what the batcher does sample fast enough: the slow yaw
         let wiggleYaw = 0;
         if (energy > 0.7) {
-          bounce = Math.abs(Math.sin(nowSec * baseFreq * 1.5 + i * 0.7)) * (baseAmp * 1.8);
           wiggleYaw = Math.sin(nowSec * 6.0 + i * 0.9) * (0.18 * ((energy - 0.7) / 0.3));
         } else if (energy < 0.3) {
-          // * Always ≥ 0 — a signed sin bounce drove feet/wheels into the shell.
-          bounce = Math.abs(Math.sin(nowSec * baseFreq * 0.5 + i * 0.45)) * (baseAmp * 0.12);
           wiggleYaw = Math.sin(nowSec * 0.8 + i * 0.6) * 0.04;
-        } else {
-          bounce = Math.abs(Math.sin(nowSec * baseFreq + i * 0.7)) * baseAmp;
         }
 
         // * Restore saved deck height & base orientation before applying wiggle so
         // * yaw never accumulates drift across frames.
-        crowdAnimDummy.position.y = layer.baseY[i] + bounce;
+        crowdAnimDummy.position.y = layer.baseY[i];
         crowdAnimDummy.quaternion.fromArray(layer.baseQuat, i * 4);
         if (wiggleYaw !== 0) {
           crowdWiggleQuat.setFromAxisAngle(crowdWiggleAxisY, wiggleYaw);

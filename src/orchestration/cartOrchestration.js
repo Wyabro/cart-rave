@@ -1492,6 +1492,7 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
     && !Simulation.isBackroomsArenaActive?.()
     && !Simulation.isSquareArenaActive?.()
     && !Simulation.isOctagonArenaActive?.()
+    && !Simulation.isRoundArenaActive?.()
     && CONFIG.record?.radius != null
   ) {
     const outer = CONFIG.record.radius - edgeProx;

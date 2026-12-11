@@ -1,4 +1,4 @@
-import { isSlickrockPreview } from "./slickrockPreview.js";
+import { isCheckoutPreview, isSlickrockPreview } from "./slickrockPreview.js";
 // levels/index.js — Central level loader (dynamic imports for code-splitting)
 
 import { computeSpawnRingRadius } from "../config.js";
@@ -23,6 +23,12 @@ export const LEVEL_IMPORTERS = {
   zanzibar: () => import("./zanzibarPlatform.js").then((m) => m.initZanzibarPlatform),
   rooftop: () => import("./rooftop.js").then((m) => m.initRooftop),
   testArena: () => import("./testArena.js").then((m) => m.initTestArena),
+  // * SLICKROCK-PROMOTE-1: Slickrock Divide used to be reachable only by aliasing the `testArena`
+  // * slot under a dev-only room flag, which meant `?level=slickrockDivide` fell through
+  // * `resolveLevelId` to Classic Record and the two dev rooms could not coexist. It has its own
+  // * importer now; `quickplay: false` in the catalog keeps it out of the rotation until the
+  // * unlock path is designed, and the `testArena` aliases still work for the existing rooms.
+  slickrockDivide: () => import("./slickrockDivide.js").then((m) => m.initSlickrockDivide),
 };
 
 /**
@@ -55,11 +61,11 @@ export function prefetchLevelChunks() {
  * Resolves a raw level id from storage or menu to a supported loader key.
  *
  * @param {string | null | undefined} raw
- * @returns {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena"}
+ * @returns {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena" | "slickrockDivide"}
  */
 export function resolveLevelId(raw) {
   if (raw && Object.hasOwn(ARENA_BY_ID, raw)) {
-    return /** @type {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena"} */ (raw);
+    return /** @type {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena" | "slickrockDivide"} */ (raw);
   }
   return DEFAULT_LEVEL_ID;
 }
@@ -72,7 +78,7 @@ export function resolveLevelId(raw) {
  * @param {THREE.Scene} scene Root Three.js scene.
  * @param {import("@dimforge/rapier3d").World} world Active Rapier physics world.
  * @param {any} config Full game CONFIG passed through to the level init.
- * @param {{ menuPreview?: boolean, reflectorTextureSize?: number, onProgress?: (pct: number, label: string) => void, renderer?: THREE.WebGLRenderer, onCactusImpact?: (index: number, intensity: number, cart: any) => void }} [options]
+ * @param {{ menuPreview?: boolean, reflectorTextureSize?: number, onProgress?: (pct: number, label: string) => void, renderer?: THREE.WebGLRenderer, onCactusImpact?: (index: number, intensity: number, cart: any) => void, getCarts?: () => Array<unknown> | null | undefined, getCartName?: (slot: number) => string | undefined, getBagGain?: (x: number, z: number) => number }} [options]
  * @returns {Promise<{
  *   recordMesh: import("three").Object3D,
  *   recordCollider?: import("@dimforge/rapier3d").Collider,
@@ -107,7 +113,9 @@ export async function loadLevel(levelId, scene, world, config, options = {}) {
     : LEVEL_IMPORTERS[DEFAULT_LEVEL_ID];
   const initFn = import.meta.env.DEV && resolved === "testArena" && isSlickrockPreview()
     ? (await import("./slickrockDivide.js")).initSlickrockDivide
-    : await importer();
+    : import.meta.env.DEV && resolved === "testArena" && isCheckoutPreview()
+      ? (await import("./lastCheckout.js")).initLastCheckout
+      : await importer();
 
   // * Per-level overrides (radius, booth gap, spawn ring, and spawn angle).
   // * Applied before the level builds — levels read them live — and restored on dispose so

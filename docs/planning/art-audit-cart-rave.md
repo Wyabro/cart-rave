@@ -18,14 +18,14 @@ authored, several of them with recorded iteration against named playtest failure
 gap is different and more embarrassing: **a large fraction of the authoring that exists
 never reaches the screen.** The record body's maps resolve to a flat border colour because
 ExtrudeGeometry hands out UVs in metres and the textures are ClampToEdge
-([`arena.js:439`](../../src/arena.js:439), [`:298`](../../src/arena.js:298)). The pit wall's
+([`arena.js:439`](../../src/levels/arena.js:439), [`:298`](../../src/levels/arena.js:298)). The pit wall's
 rivets render as 6:1 ovals because `repeat.set(16, 200)` stretches every panel 5.8×
-([`arena.js:162`](../../src/arena.js:162)). The cladding's cart-silhouette motif — real
+([`arena.js:162`](../../src/levels/arena.js:162)). The cladding's cart-silhouette motif — real
 identity work — renders as a 3.57 m × 0.18 m yellow smear because one `repeat(24, 3)` is
 shared by three decks of different circumference ([`effects.js:1441`](../../src/effects.js:1441)).
 And the arena's own namesake, the CART RAVE record label, draws its wordmark, its hole cut
 and 3 of its 7 runout grooves entirely inside the RingGeometry's inner edge, so what ships
-is a blank tinted disc ([`arena.js:1632`](../../src/arena.js:1632)).
+is a blank tinted disc ([`arena.js:1632`](../../src/levels/arena.js:1632)).
 
 The second gap is a genuine absence rather than a delivery failure: there is no light in the
 air anywhere the player looks. Every haze system in the level is localised — booth pads,
@@ -39,6 +39,59 @@ a dozen props that currently exist as placeholder primitives beside well-authore
 
 ---
 
+
+## Status — verified 12-10
+
+Every item below was re-adjudicated against the tree on 12-10, by reading the code rather than
+trusting this document. **The line numbers cited throughout this file are stale** (the file grew,
+and `src/effects.js` was split), so map each item by the code it quotes and by material/function
+name. Tally: **16 closed, 14 partial, 2 open.**
+
+| # | Item | Status | Evidence (current) |
+|---|---|---|---|
+| 1 | Record body UVs | **closed** | custom `UVGenerator` projects the extruded shape into 0..1 over the outer diameter, `src/levels/arena.js` `buildRecordRingGeometry`. Rim art still plain. |
+| 2 | Pit wall tiling aspect | **closed** | `repeat.set(32, 8)` = square 8.70 m tiles on both maps. The shaft is **69.6 m** deep, not 600. `roughnessMap` still has no anisotropy. |
+| 3 | Per-deck cladding repeat | **closed** | CLAD-REPEAT-1 normalises in UV space per deck (`src/effects/crowd.js`), constant world size on all three cylinders. `cladMat` is still map-only. |
+| 4 | CART RAVE label vs visible band | **closed** | canvas laid out from the ring's inner edge; wordmark is now arc text, bold 34 px at r 196. `vinylDetailMat` still paints over it at 0.38–0.42. |
+| 5 | Records on the platters | **closed** | platter `roughness 0.12 → 0.3` + `buildPlatterWearTexture`, plus `buildDeckRecordTexture` on a disc. |
+| 6 | Four tone-mapping omissions | **partial** | three fixed + LED wall; `stageFrameMat` still missing `toneMapped:false`, and the neon bars were opaque/`NormalBlending` in no pulse list. |
+| 7 | Sky laser ring indexing | **closed** | phase `(i + 0.5) * PI/4` and base y `SKY_LASER_MAST_TIP_Y` 50.35, matching the rim masts. |
+| 8 | Dress the stage | **closed** | DJ booth, CDJs, headliner silhouette, 4 wedges, 4 flight cases, ground subs, two J-arrays. Cable runs are drawn into the deck albedo, not modelled. |
+| 9 | Dancefloor haze + beams terminating in it | **partial** | `createMoatClubHaze` covers the pit rim only (additive 0.072, mirror-excluded). **The dancefloor volume (r < 26.4, y 0.1–1.5) still has no haze at all.** |
+| 10 | Floor wear decals | **partial** | 14 skid arcs shipped, but they were parented to the spinning record, so the wear smeared away from the carts; damp patches, drink rings, gaffer and cable runs absent. |
+| 11 | Booth metal maps | **partial** | maps on all six consumers; repeat is still a shared `repeat.set(2, 2)`. |
+| 12 | Booth truss texel density + diagonals | **partial** | diagonals on booth and stage; legs still unit boxes on a shared repeat (~50:1 stretch). |
+| 13 | Pit's three bare structures | **partial** | normal + roughness maps and instancing; no albedo, no depth gradient. |
+| 14 | Stage deck slab | **closed** | `stageBaseMat` carries the deck map/roughness; skirt uses the speaker material. |
+| 15 | Stadium's four structural materials | **closed** | `buildBowlSurfaceTextures` on shell, moat, bays, bay accent. |
+| 16 | Jumbotron underside | **closed** | `bbSteelMat` map/normal/roughness + sculpted belly. Spine still tops out in open air. |
+| 17 | Light masts | **partial** | lattice geometry + instancing shipped; material still map-less (`0x201d30`). |
+| 18 | Crowd bulbs inside the shell | **closed** | bulb y keyed off the deck surface at the sampled radius + 2.6–4.2 m, sockets added. |
+| 19 | Crowd never responds | **partial** | KO bounce landed; no `intensityMul`, no searchlight-proximity shading. |
+| 20 | One beat clock | **open** | no `beat`/`tempo` symbol existed anywhere; three free-running sines. `ARENA_LEADER_TINT_ENABLED = false` still disables the tuned leader mixes. |
+| 21 | Laser beam primitive | **closed** | shared tapered cylinder + Fresnel `ShaderMaterial`, one draw per beam. |
+| 22 | Fixture bodies | **partial** | stage cans + overhead fixtures have bodies; the 20 deck-ring and 12 moat beams still emit from empty air. |
+| 23 | Stage spotlights dead | **closed** | intensity 16 with recorded reason, chase added. |
+| 24 | Crowd bowling pins / glowsticks | **partial** | sculpted person + glowsticks on their own additive layer; palette still raw. |
+| 25 | DJ gear cluster | **closed** | full driver stack, tonearm, knobs/faders, mixer face maps. |
+| 26 | Booth deck slab albedo-only | **partial** | maps + emissive on `platMats`; no placement-specific wear. |
+| 27 | Speakers / sunk bottom row | **closed** | booth boxes with grille + protectors + drivers; stage subs on the deck with a J-curve array. |
+| 28 | Vinyl floor delivery | **partial** | anisotropy 4 on all three maps, 1024 on High; no tiling detail tile, still one composited pass. |
+| 29 | 0.30 m gap in the edge silhouette | **open** | `reflectorYOffset` read the groove height `concentricRings.yOffset` 0.3 as a floor-plane height; slab top −0.32 vs mirror −0.019. |
+| 30 | Seat wear / pit depth ticks | **partial** | pit ticks became 16 instanced EQ panels; seat roughness + scuffs shipped but layout is still perfectly periodic. |
+| 31 | Booth dressing | **partial** | scrim has weave/grommets, diamond deleted, spindle dot rebuilt; the 40 fog sprites still share one symmetric gradient. |
+| 32 | Truss beacon tips | **closed** | `buildTrussParCanGeometry` housing + emissive lens in the breathe list. |
+
+### Numbers in this document that are now wrong
+
+- Pit shaft "600 m deep" → **69.6 m** (`pitWallDepth`); circumference 278.4 m at r 44.3.
+- Sky beam base "y 33.2" → **50.35** (`SKY_LASER_MAST_TIP_Y`).
+- Cladding deck radii "124.55 / wall 9.8" → **73 / 100 / 124 m**, wall 12.2 / 10.6 / 9.8.
+- Platter "roughness 0.12, no texture" → **0.3 with a roughness map**.
+- Label wordmark "bold 54 px, max glyph radius ~90 px" → **arc text, bold 34 px at r 196**.
+- The stage `stageGroup` inventory is superseded by a full dressing kit (see item 8).
+- `src/effects.js` no longer exists as a monolith: it is a barrel over `src/effects/{crowd,stage,lasers,billboard,...}.js`, and `src/arena.js` is `src/levels/arena.js`. Item 21–23's "port the recipe from sceneExtras" instruction is obsolete — both rigs are single-pass Fresnel shaders now.
+
 ## Do not touch — this IS Cart Rave
 
 About 70 elements carry `is_identity`, so a line each would be noise. They cluster into
@@ -49,23 +102,23 @@ identity *slots* whose delivery is thin — the slot is sacred, the surface is n
 
 - **The dual-tone rim system** — magenta rim torus at r 26.80, cyan edge ring at 27.14, magenta
   inner rim at 3.70, hot-yellow inner lip at 3.83, all animated on deliberately different rates
-  so the two edges never beat together ([`arena.js:1797-1849`](../../src/arena.js:1797)). This is
+  so the two edges never beat together ([`arena.js:1797-1849`](../../src/levels/arena.js:1797)). This is
   the kill edge, and the verifier confirmed it survives thresholding to pure black and white —
   it is the arena's Rule 4 compliance.
 - **The four-colour booth neon system** — `boothEmissiveIntensity`'s Rec.709 luma cap at refLuma
   0.42 (pink 1.500 / green 0.806 / cyan 0.890 / orange 1.200) plus 90°-out-of-phase breathing
-  ([`arena.js:837`](../../src/arena.js:837), [`:849`](../../src/arena.js:849)). Replacing this
+  ([`arena.js:837`](../../src/levels/arena.js:837), [`:849`](../../src/levels/arena.js:849)). Replacing this
   collapses all four corners into one wash — a documented past regression — and players lose the
   instant read of which booth is theirs.
 - **The cart-first mirror** — the Reflector at 512², clipBias 0.003, 0x111111 tint, with crowd,
-  stadium, lasers and sky excluded ([`arena.js:1504`](../../src/arena.js:1504),
+  stadium, lasers and sky excluded ([`arena.js:1504`](../../src/levels/arena.js:1504),
   [`cheapMirror.js:22`](../../src/utils/cheapMirror.js:22)). The verifier proved the exclusion is
   a level-wide documented policy with a stated reason, not neglect. Un-excluding the beams
   reintroduces the shipped green-booth white sheet.
 - **The pit as a lit shaft** — the 0.34→0.05 glow-ring opacity ladder with the single cyan break
   at -18 m, the four haze discs with their radial alpha fade, the symmetric-fade throat cylinder
-  at 0.09 ([`arena.js:2136`](../../src/arena.js:2136), [`:2170`](../../src/arena.js:2170),
-  [`:2202`](../../src/arena.js:2202)). Every one of these exists because a previous version drew a
+  at 0.09 ([`arena.js:2136`](../../src/levels/arena.js:2136), [`:2170`](../../src/levels/arena.js:2170),
+  [`:2202`](../../src/levels/arena.js:2202)). Every one of these exists because a previous version drew a
   hard purple rim line. Deleting any of them brings that back.
 - **The crowd is shopping carts** — ~45 merged primitives fit-scaled onto the real `buildCart()`
   AABB ([`effects.js:537`](../../src/effects.js:537)). Best-authored asset in the level and the
@@ -82,7 +135,7 @@ identity *slots* whose delivery is thin — the slot is sacred, the surface is n
   ([`sceneExtras.js:140`](../../src/sceneExtras.js:140)). This is the one sky element that is not
   space at all, and it is on-direction. **[unverified]**
 - **The spindle light, the KO flash, the bloom profile and the fog colour** — a hot magenta
-  PointLight in the record's centre hole ([`arena.js:1494`](../../src/arena.js:1494)); the 340/240 ms
+  PointLight in the record's centre hole ([`arena.js:1494`](../../src/levels/arena.js:1494)); the 340/240 ms
   multi-fixture KO punch that every consumer explicitly restores from
   ([`arenaReactiveLights.js:84`](../../src/arenaReactiveLights.js:84)); `BLOOM_DISPLAY_NEON` at
   0.25/0.67/0.5/0.025, owner-approved 2026-07-13 ([`scene.js:84`](../../src/scene.js:84)); and
@@ -124,12 +177,12 @@ Ranked by visual impact per unit of effort, highest first.
 `ExtrudeGeometry`'s default `WorldUVGenerator.generateTopUV` returns raw shape coordinates as
 UV — in metres — so the record body's caps and its 0.28 m outer rim band get UVs spanning
 roughly ±26.44 ([`ExtrudeGeometry.js:810`](../../node_modules/three/src/geometries/ExtrudeGeometry.js:810),
-geometry at [`arena.js:439`](../../src/arena.js:439)). `buildVinylSurfaceTextures` never sets
-`wrapS`/`wrapT` ([`arena.js:298`](../../src/arena.js:298)), so they stay ClampToEdge and every
+geometry at [`arena.js:439`](../../src/levels/arena.js:439)). `buildVinylSurfaceTextures` never sets
+`wrapS`/`wrapT` ([`arena.js:298`](../../src/levels/arena.js:298)), so they stay ClampToEdge and every
 texel outside a 1 m × 1 m patch samples the canvas border — flat `#0c0818` albedo and flat
 `#8080ff` normal. The record body renders as an untextured colour while carrying two maps.
 **The pass:** set `RepeatWrapping` and give `recordMat` its own texture clones with repeat scaled
-to metres — the pit set already does exactly this at [`arena.js:150`](../../src/arena.js:150) —
+to metres — the pit set already does exactly this at [`arena.js:150`](../../src/levels/arena.js:150) —
 or pass a custom UVGenerator that normalises by outerRadius. Then author the rim band as pressed
 vinyl edge: matte micro-ribbing, whitened stress marks where carts hit it, grime in the bevel.
 
@@ -137,13 +190,13 @@ vinyl edge: matte micro-ribbing, whitened stress marks where carts hit it, grime
 
 `repeat.set(16, 200)` on a 44.304 m-radius cylinder 600 m deep gives world panels of
 2.90 × 0.375 m against a canvas cell of 85.33 × 64 px — a 7.73:1 panel against a 1.33:1 cell,
-i.e. **5.8× horizontal stretch** ([`arena.js:162`](../../src/arena.js:162), [`:35`](../../src/arena.js:35)).
+i.e. **5.8× horizontal stretch** ([`arena.js:162`](../../src/levels/arena.js:162), [`:35`](../../src/levels/arena.js:35)).
 The rivets drawn with `arc(..., 1.6, ...)` render as 6:1 ovals; the 12 px bevel gradients are 6×
-wider on vertical seams than horizontal. The comment at [`arena.js:161`](../../src/arena.js:161)
+wider on vertical seams than horizontal. The comment at [`arena.js:161`](../../src/levels/arena.js:161)
 claims "~3 m panel height" when the actual height is 0.375 m — 8× off, which is how it went
 unnoticed. **The pass:** `repeat.set(16, 25)` yields 2.90 × 3.0 m panels, close to the canvas cell
 ratio, and every rivet, bevel and grime streak already authored starts reading. Set anisotropy on
-the roughnessMap too ([`:158`](../../src/arena.js:158) omits it).
+the roughnessMap too ([`:158`](../../src/levels/arena.js:158) omits it).
 
 ### 3. Per-deck cladding repeat — one line, restores an identity motif (small)
 
@@ -159,7 +212,7 @@ under the seams.
 ### 4. Redraw the CART RAVE record label against its visible band (medium — highest identity payoff)
 
 `RingGeometry(3.7, 7.0, 96)` maps UV by outerRadius, so the mesh's inner edge lands at uv radius
-0.2643 = **135.3 px on the 512 px canvas** ([`arena.js:1747`](../../src/arena.js:1747)). Everything
+0.2643 = **135.3 px on the 512 px canvas** ([`arena.js:1747`](../../src/levels/arena.js:1747)). Everything
 drawn inside that is off-mesh: the entire bold-54px "CART" / bold-50px "RAVE" wordmark (max glyph
 radius ~90 px), the divider rule, the destination-out hole cut at 69.1 px, the hole-lip highlight
 at 72.1 px, and 3 of the 7 runout grooves (87.1 / 109.8 / 132.5 px). The three stars orbit at
@@ -175,10 +228,10 @@ that read is the crown-jewel gameplay signal.
 ### 5. Put records on the turntable platters (medium — strongest identity echo available)
 
 `platterMat = createPhysicalMaterial({ color: 0x222222, roughness: 0.12, metalness: 0.9 })`
-([`arena.js:814`](../../src/arena.js:814)) — verified bare through `createPhysicalMaterial`, which
+([`arena.js:814`](../../src/levels/arena.js:814)) — verified bare through `createPhysicalMaterial`, which
 injects only `envMapIntensity`. A pristine untextured roughness-0.12 mirror disc, which is the
 "pristine untextured PBR" anti-reference by construction. And the platters are **empty**: in the
-arena whose entire identity is a giant worn vinyl record, [`:1257-1264`](../../src/arena.js:1257)
+arena whose entire identity is a giant worn vinyl record, [`:1257-1264`](../../src/levels/arena.js:1257)
 places exactly one platter and one dot per deck, and no record mesh exists anywhere. **The pass:**
 a slipmat plus a scuffed vinyl disc reusing `buildVinylSurfaceTextures`' own groove/wear language
 at small scale, with a paper label; the platter rim underneath gets strobe dots and brushed-metal
@@ -244,7 +297,7 @@ Verified absent exhaustively: a case-insensitive search for skid|decal|spill|gaf
 across `arena.js` and `levels/classicRecord.js` returns zero hits, and classicRecord.js is 16 lines that
 only call `initArena`. The only floor wear that exists is the generic set inside
 `buildVinylSurfaceTextures` — 36 radial scratches, 28 dust blotches, one sheen band, four run-in grooves
-([`arena.js:246`](../../src/arena.js:246), [`:266`](../../src/arena.js:266)). None of it is use-specific.
+([`arena.js:246`](../../src/levels/arena.js:246), [`:266`](../../src/levels/arena.js:266)). None of it is use-specific.
 **The pass:** a separate transparent ring layer above `vinylDetailMesh` (renderOrder between 1 and 2) so
 it composites independently of the mirror-safety clamp. In priority order: cart skid arcs concentric with
 the two race radii (14.2 / 22.6 m); damp patches as roughness-only darkening near the pit rim; 4–6 spilled-
@@ -257,26 +310,26 @@ the record smears away from where carts actually drive. World-locked decal geome
 
 `buildBoothMetalTexture` returns **one** CanvasTexture — no normal or roughness sibling — and it is
 consumed as `map:` by trussLegMat, trussCrossMat, mixerMat, deckMat, coneMat, platMats and panelMats
-([`arena.js:320-403`](../../src/arena.js:320), consumers at :768, :774, :782, :791, :806, :877, :903).
+([`arena.js:320-403`](../../src/levels/arena.js:320), consumers at :768, :774, :782, :791, :806, :877, :903).
 Every consumer is a metal (metalness 0.4–0.88), and albedo on a metal barely reads: with no roughnessMap
 the specular response is perfectly uniform, so painted-on bolts and seams never catch a passing laser.
 Its two neighbours in the same file both carry the full stack — the pit wall has map + normalMap 0.85 +
-roughnessMap + vertexColors + clearcoat 0.45 ([`:1982`](../../src/arena.js:1982)), the vinyl detail ring
-has map + normalMap + roughnessMap ([`:1542`](../../src/arena.js:1542)). `repeat.set(2,2)` is also baked
-onto the shared object at [`:400`](../../src/arena.js:400), so per-prop tiling is impossible without
+roughnessMap + vertexColors + clearcoat 0.45 ([`:1982`](../../src/levels/arena.js:1982)), the vinyl detail ring
+has map + normalMap + roughnessMap ([`:1542`](../../src/levels/arena.js:1542)). `repeat.set(2,2)` is also baked
+onto the shared object at [`:400`](../../src/levels/arena.js:400), so per-prop tiling is impossible without
 cloning. **The pass:** return `{map, normalMap, roughnessMap}` like `buildPitSurfaceTextures` does — the
 seam/bolt/plate draw calls are already positioned, re-render them to a height buffer — and clone per prop
 family so repeat is tunable.
 
 ### 12. Booth truss: texel density and the missing diagonals (medium)
 
-Truss legs are `UNIT_BOX` instance-scaled to 0.12 × 6 × 0.12 ([`arena.js:1132`](../../src/arena.js:1132));
+Truss legs are `UNIT_BOX` instance-scaled to 0.12 × 6 × 0.12 ([`arena.js:1132`](../../src/levels/arena.js:1132));
 BoxGeometry UVs are 0..1 per face and instance scale does not touch UV, so with repeat 2×2 over a 4×4 plate
 grid each leg face shows plate cells of **~1.5 cm × 75 cm — 50:1** and bolts ~1 px wide. This is why the
 archived "truss is untextured" impression keeps recurring: it *is* textured, it just does not resolve.
 Separately, `TRUSS_BRACE_LEVELS` = 4 emits four axis-aligned horizontal boxes per level and there is **no
 diagonal member anywhere in `buildBooths`** — 16 towers of byte-identical ladder, not truss
-([`arena.js:1137-1167`](../../src/arena.js:1137)). The same defect exists on the stage: six braces per
+([`arena.js:1137-1167`](../../src/levels/arena.js:1137)). The same defect exists on the stage: six braces per
 tower, each a `BoxGeometry(1, 0.1, 0.1)` **and** a `BoxGeometry(0.1, 0.1, 1)` both positioned at the tower
 centre axis — an axis-aligned plus, never a diagonal between poles
 ([`effects.js:2885`](../../src/effects.js:2885)). **The pass:** add diagonal web members as extra matrices
@@ -288,8 +341,8 @@ by world dimensions at build time for the small-cross-section props. On the stag
 
 `ribMat` (0x1c1528, metalness 0.88, roughness 0.32), `ringBeamMat` (0x221830, 0.9, 0.28) and `pipeMat`
 (0x2a1838, 0.95, 0.2) carry **no maps of any kind** and no vertexColors, bolted directly onto a wall that
-carries map + normalMap + roughnessMap + vertexColors ([`arena.js:2046`](../../src/arena.js:2046),
-[`:2056`](../../src/arena.js:2056), [`:2066`](../../src/arena.js:2066)). Because the wall consumes an
+carries map + normalMap + roughnessMap + vertexColors ([`arena.js:2046`](../../src/levels/arena.js:2046),
+[`:2056`](../../src/levels/arena.js:2056), [`:2066`](../../src/levels/arena.js:2066)). Because the wall consumes an
 authored depth gradient and the ribs do not, the ribs stay flat 0x1c1528 all the way down while the wall
 fades to black — the un-authored surface gets *more* conspicuous with depth. The pipes at metalness 0.95 /
 roughness 0.2 are mirror-polished, in the arena whose brief is "lived in after countless chaotic nights".
@@ -297,7 +350,7 @@ roughness 0.2 are mirror-polished, in the arena whose brief is "lived in after c
 tighter repeat rather than authoring new art. Then paint chipped to bare metal on rib faces where carts
 strike, rust below each ring-beam intersection, condensation on the pipes, flange geometry where pipes
 cross beams. Raise pipe `radialSegments` 6 → 10 and roughness 0.2 → ~0.5. Instance the 16 ribs, 8 pipes
-and 8 stubs while you are in there (~30 of 52 draw calls). Note [`:2123`](../../src/arena.js:2123)
+and 8 stubs while you are in there (~30 of 52 draw calls). Note [`:2123`](../../src/levels/arena.js:2123)
 allocates `stubGeo` inside the loop — 8 identical geometries.
 
 ### 14. Stage deck slab — flip the material, then author it (medium)
@@ -321,7 +374,7 @@ offset below the tread so they never show), but the genuinely visible bare shell
 mid-deck front wall (~7.3k m², [`:1017`](../../src/effects.js:1017)), both riser faces, the parapet, the two
 deck-break floors, the cheeks, and the stage-bay lathe ([`:1132`](../../src/effects.js:1132)) — the
 highest-traffic architecture in the level, a bare lathe. **The pass:** one shared procedural concrete/painted-
-steel canvas set (albedo + roughness) authored the way [`arena.js:33`](../../src/arena.js:33) already does the
+steel canvas set (albedo + roughness) authored the way [`arena.js:33`](../../src/levels/arena.js:33) already does the
 pit panels — form-tie marks and pour seams on the moat and bay, powder-coat chipping and rust bleed on the
 risers and parapet, boot polish on the bay apron. Reuse across all four with different tiling; no new geometry.
 
@@ -444,16 +497,16 @@ the body stays dark.
 ### 25. The DJ gear cluster — 2 m from the spawn camera every round (medium)
 
 `deckGeo = CylinderGeometry(0.5, 0.5, 0.08, 16)` — a hockey puck with no tonearm, pitch fader, start button or
-target light anywhere in the entire gear block ([`arena.js:788`](../../src/arena.js:788), block read at
-[`:1203-1281`](../../src/arena.js:1203)). `coneGeo = CylinderGeometry(0.3, 0.3, 0.04, 12)` is a flat 12-sided
+target light anywhere in the entire gear block ([`arena.js:788`](../../src/levels/arena.js:788), block read at
+[`:1203-1281`](../../src/levels/arena.js:1203)). `coneGeo = CylinderGeometry(0.3, 0.3, 0.04, 12)` is a flat 12-sided
 disc wearing the truss's plate-metal grid — not a cone, no dust cap, no surround, no basket, no bolts
-([`:804`](../../src/arena.js:804)); the woofers are the same defect one size down and share the material
-([`:811`](../../src/arena.js:811)). `knobMat` is the one booth material that skips `createPhysicalMaterial`
+([`:804`](../../src/levels/arena.js:804)); the woofers are the same defect one size down and share the material
+([`:811`](../../src/levels/arena.js:811)). `knobMat` is the one booth material that skips `createPhysicalMaterial`
 entirely — `MeshStandardMaterial({ color: 0xcccccc, roughness: 0.2, metalness: 0.8 })`, five octagonal chrome
 posts spanning 1.0 m of a 2.6 m panel, leaving 62% of the mixer face empty
-([`:818`](../../src/arena.js:818), [`:1266`](../../src/arena.js:1266)). The mixer face itself wears the generic
+([`:818`](../../src/levels/arena.js:818), [`:1266`](../../src/levels/arena.js:1266)). The mixer face itself wears the generic
 4×4 plate grid where channel strips, faders, VU ladders and a crossfader belong, plus a flat unmapped emissive
-washing booth hue evenly across 2.6 m ([`:902`](../../src/arena.js:902)). **The pass:** one authored driver
+washing booth hue evenly across 2.6 m ([`:902`](../../src/levels/arena.js:902)). **The pass:** one authored driver
 geometry and material reused at two scales; a low box deck body with a recessed platter well plus a coarse
 tonearm silhouette (that alone transforms the read at gameplay distance); real knob shapes spread across the full
 panel; and one canvas builder for the mixer face with an emissiveMap so only the LEDs glow. The merge pass is
@@ -463,7 +516,7 @@ affordable.
 ### 26. Booth deck slab — the only Rule 1 allowlist entry running albedo-only (large)
 
 `platMats` = map + booth hue + scalar roughness 0.48 + metalness 0.55 + unmapped emissive
-([`arena.js:875`](../../src/arena.js:875)). It passes Rule 1 (it has a map) but it is the one allowlisted
+([`arena.js:875`](../../src/levels/arena.js:875)). It passes Rule 1 (it has a map) but it is the one allowlisted
 Cart Rave surface without normal or roughness — the pit wall has the full stack, the vinyl detail ring has all
 three. One uniform gloss across 7 × 5 m, and the flat emissive lifts the whole slab uniformly, flattening the
 plate detail under it. Carts spawn on this every round and every player looks at it from 3 m. The generic scuffs
@@ -475,7 +528,7 @@ cable runs, a chipped front edge, grime pooled at the rail feet. Do not change s
 ### 27. Speaker cabinets, stacks, and the sunk bottom row (medium–large)
 
 Booth cabinets are a single `BoxGeometry(0.9, 1.6, 0.9)` with `boothGrilleTex` as the one map, so **back, sides,
-top and bottom all render speaker cloth** ([`arena.js:796`](../../src/arena.js:796)); the weave is correctly
+top and bottom all render speaker cloth** ([`arena.js:796`](../../src/levels/arena.js:796)); the weave is correctly
 scaled at ~4.4 mm cells but `buildBoothGrilleTexture` never sets `anisotropy`, so it filters at 1 while the plate
 texture uses 4 — grazing-angle shimmer. No feet, tilt, corner caps, handle recess or connector plate. On the
 stage, 12 identical `BoxGeometry(2, 2, 2)` cubes with a flat unlit 0x222222 disc glued on
@@ -502,12 +555,12 @@ detail rather than into flat grey. Then split the display layer: keep the ~0.38 
 interaction and add a second pass carrying **only roughness + normal** at full strength — roughness breakup is
 what makes worn vinyl read and it carries no blowout risk. Do not raise opacity blindly; 0.38 and the 0x111111
 tint exist together to kill the documented white-pool blowout in front of the green booth
-([`arena.js:1458`](../../src/arena.js:1458)). Re-shoot that angle with `npm run shoot` before and after.
+([`arena.js:1458`](../../src/levels/arena.js:1458)). Re-shoot that angle with `npm run shoot` before and after.
 
 ### 29. Close the 0.30 m gap in the arena's edge silhouette (medium)
 
 The mirror plane sits at local y 0.441 because `reflectorYOffset` = visualRecordTopY 0.14 + **`concentricRings.yOffset` 0.3** + 0.001 — a groove-height constant being read as a floor-plane height
-([`arena.js:1502`](../../src/arena.js:1502), [`config.js:44`](../../src/config.js:44)). So the play plane floats
+([`arena.js:1502`](../../src/levels/arena.js:1502), [`config.js:44`](../../src/config.js:44)). So the play plane floats
 0.301 m above the slab top with open air between, and the arena's outer silhouette is a 4 cm-thick mirror disc
 with a separate 0.28 m slab hanging 30 cm below it. From any camera below the play plane — the fall/KO cam, the
 spectator orbit — the FrontSide-only Reflector vanishes and the slab's top cap is exposed, which is the face with
@@ -526,20 +579,20 @@ a rainbow version was rejected for reading as a cartoon LED wall, and that restr
 
 **Pit depth ticks (small):** five `BoxGeometry(0.8, 0.12, 0.08)` dashes spread 72° apart, one per depth, on a
 278.4 m circumference — 0.287% each, none repeating around the ring, so any camera sees one or two floating
-dashes ([`arena.js:2233`](../../src/arena.js:2233)). The comment names "depth marker numerals" and the geometry
+dashes ([`arena.js:2233`](../../src/levels/arena.js:2233)). The comment names "depth marker numerals" and the geometry
 delivers none. Either finish it — actual stencilled numerals on a painted plate, repeated 8–12 times around each
 ring, paint half worn off, lower ones barely legible — or cut it. Cutting costs nothing visually.
 
 ### 31. Booth dressing: side panels, diamonds, spindle dots, fog puffs (small–medium)
 
 `sidePanelMats` is a plain `MeshBasicMaterial` at opacity 0.14 additive on a 4.0 × 1.0 m quad with no map, no
-gradient and no falloff, never pulsed ([`arena.js:886`](../../src/arena.js:886)). `diamondGeo` is
+gradient and no falloff, never pulsed ([`arena.js:886`](../../src/levels/arena.js:886)). `diamondGeo` is
 `PlaneGeometry(0.5, 0.8).rotateZ(π/4)` — a rotated rectangle with four straight edges — sitting 2 cm proud of it,
-additive with uniform coverage to the polygon edge ([`:915`](../../src/arena.js:915)). `dotMats` is
+additive with uniform coverage to the polygon edge ([`:915`](../../src/levels/arena.js:915)). `dotMats` is
 `MeshBasicMaterial({ color })` and nothing else, an unlit 16 cm chip standing in for a spindle target light
-([`:910`](../../src/arena.js:910)). And all 160 fog puffs share one perfectly symmetric three-stop radial
+([`:910`](../../src/levels/arena.js:910)). And all 160 fog puffs share one perfectly symmetric three-stop radial
 gradient with no noise or edge structure, so overlapping puffs stack into a soft even ellipse rather than smoke
-([`:976`](../../src/arena.js:976)). **The pass:** turn the side panel into a tensioned scrim or printed banner
+([`:976`](../../src/levels/arena.js:976)). **The pass:** turn the side panel into a tensioned scrim or printed banner
 with weave, sag, creases and grommets (the three neon strips built over it already pulse, so the region is
 animated — only the panel is flat). Delete the diamond or promote it to a real LED sign panel with a dark bezel
 and an emissiveMap glyph. Fold the spindle dot into the platter rebuild. Give the fog 3–4 noise-based puff
@@ -555,8 +608,8 @@ direction doc explicitly forbids. What survives is real but smaller: `trussLight
 `BoxGeometry(0.5, 0.3, 0.5)` with no child housing, lens, yoke or clamp, and `buildBooths` contains **zero light
 constructors** — the only lights in arena.js are the spindle and the two pit lights, all outside the booth
 builder, and booths sit 30.4 m out, beyond the spindle light's 30 m range
-([`arena.js:779`](../../src/arena.js:779), [`:1168`](../../src/arena.js:1168)). Also note
-[`:1168`](../../src/arena.js:1168) records this as a deliberate choice, not an unfinished stub. **The pass:** the
+([`arena.js:779`](../../src/levels/arena.js:779), [`:1168`](../../src/levels/arena.js:1168)). Also note
+[`:1168`](../../src/levels/arena.js:1168) records this as a deliberate choice, not an unfinished stub. **The pass:** the
 fixture *slot* is identity; author a moving-head/par-can with a dark housing on a yoke and an emissive lens face
 only, using the shared plate map on the shell, clamped to the truss. Push the lens into `boothNeonMeshes` so it
 breathes.

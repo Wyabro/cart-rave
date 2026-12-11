@@ -91,6 +91,18 @@ export const ARENA_CATALOG = Object.freeze([
     }),
   }),
   Object.freeze({
+    id: "slickrockDivide",
+    displayName: "Slickrock Divide",
+    menuTheme: "classic",
+    // * SLICKROCK-PROMOTE-1: registered and loadable by its own id, but NOT in the rotation —
+    // * `quickplay: false` keeps `QUICKPLAY_ARENA_IDS` (and the Worker's initial-arena pool)
+    // * untouched until the unlock path is a product decision rather than an accident.
+    quickplay: false,
+    music: Object.freeze([]),
+    ambience: Object.freeze({ bed: "" }),
+    unlock: Object.freeze({ free: false, hint: "Dev arena" }),
+  }),
+  Object.freeze({
     id: "testArena",
     displayName: "Test Arena",
     menuTheme: "classic",

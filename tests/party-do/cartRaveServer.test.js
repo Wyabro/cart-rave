@@ -4,6 +4,7 @@
 // silent-reap migration / same-clientId ghost exorcism.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { env, runInDurableObject } from "cloudflare:test";
 import {
   RATE_LIMIT_MAX_PER_SEC,
   REAP_THROTTLE_MS,
@@ -1214,6 +1215,47 @@ describe("CartRaveServer DO harness", () => {
 
       host.client.close();
       spoof.close();
+    });
+
+    it("rejects a reused connection id while its socket is closing, then allows it after close", async () => {
+      const room = uniqueRoom("pk-closing");
+      const id = env.CartRaveServer.idFromName(room);
+      const stub = env.CartRaveServer.get(id);
+      await runInDurableObject(stub, async (server) => {
+        const makeConnection = (connId, ip) => ({
+          id: connId,
+          readyState: 1,
+          closeCode: null,
+          messages: [],
+          send(message) {
+            this.messages.push(JSON.parse(message));
+          },
+          close(code) {
+            this.closeCode = code;
+            this.readyState = 3;
+          },
+          request: new Request(`http://example.com/${room}`, {
+            headers: { "cf-connecting-ip": ip },
+          }),
+        });
+        const first = makeConnection("closing-id", "10.0.4.10");
+        server.onConnect(first, { request: first.request });
+
+        // The platform has already dropped the closing socket from getConnections().
+        // It must still own the id until onClose finishes its departure cleanup.
+        first.readyState = 2;
+        const spoof = makeConnection(first.id, "10.0.4.11");
+        server.onConnect(spoof, { request: spoof.request });
+        expect(spoof.closeCode).toBe(4030);
+        expect(spoof.messages.some((m) => m.type === "hello")).toBe(false);
+
+        first.readyState = 3;
+        server.onClose(first);
+        const successor = makeConnection(first.id, "10.0.4.12");
+        server.onConnect(successor, { request: successor.request });
+        const hello = successor.messages.find((m) => m.type === "hello");
+        expect(hello?.youConnId).toBe(first.id);
+      });
     });
 
     it("does not migrate host on join hostScore:100", async () => {

@@ -8,6 +8,17 @@ const SITES = [
   { x: 11, z: 8, size: 1.02, yaw: 0.95 },
 ];
 
+// * CACTUS-FIT-1 — measured geometry bounds at size 1: x −0.703…+0.663 (the rolled pads reach
+// * further than their scale radii), y −0.060…+1.474. A cylinder of r 0.703, half-height 0.767
+// * centred at +0.707 bounds exactly that, so collider and render share one outline. The ×1.25 Y
+// * stretch that used to sit on the instance therefore goes: it drew to +1.844 against a collider
+// * topping out at +1.38, leaving the crown 0.46 m pass-through and 0.14 m of pad outside the wall.
+// * The bounce itself is untouched — restitution 0.76 and the min/max combine rules are unchanged,
+// * the cart simply meets the whole cactus instead of its lower three quarters.
+const CACTUS_RADIUS = 0.703;
+const CACTUS_HALF_HEIGHT = 0.767;
+const CACTUS_CENTER_Y = 0.707;
+
 function oval(x, y, z, sx, sy, sz, roll, tint) {
   const geo = new THREE.SphereGeometry(1, 12, 8)
     .scale(sx, sy, sz).rotateZ(roll).translate(x, y, z);
@@ -58,10 +69,10 @@ export function createSlickrockCacti(world, body, sampleFloor, onImpact) {
   const plants = SITES.map((site, index) => {
     const { x, z, size, yaw } = site;
     const y = sampleFloor(x, z).y;
-    const radius = 0.56 * size;
+    const radius = CACTUS_RADIUS * size;
     const collider = world.createCollider(
-      RAPIER.ColliderDesc.cylinder(0.72 * size, radius)
-        .setTranslation(x, y + 0.66 * size, z)
+      RAPIER.ColliderDesc.cylinder(CACTUS_HALF_HEIGHT * size, radius)
+        .setTranslation(x, y + CACTUS_CENTER_Y * size, z)
         .setFriction(0.04)
         .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
         .setRestitution(0.76)
@@ -69,7 +80,7 @@ export function createSlickrockCacti(world, body, sampleFloor, onImpact) {
       body,
     );
     const plant = {
-      index, x, y, z, size, radius, hitAt: -Infinity, strength: 0,
+      index, x, y, z, size, radius, hitAt: -Infinity, lastHitMs: -Infinity, pendingHit: false, strength: 0,
       leanAxis: new THREE.Vector3(0, 0, 1),
       heading: new THREE.Quaternion().setFromAxisAngle(up, yaw),
     };
@@ -85,11 +96,23 @@ export function createSlickrockCacti(world, body, sampleFloor, onImpact) {
     if (!moving) return;
     moving = false;
     for (const plant of plants) {
+      // * CLOCK-1 — contact lands on the fixed-step physics clock, this runs on the render clock
+      // * the level is handed (host-synced in gameBoot). Stamping hitAt from the physics path left
+      // * the two offsets apart, and Math.max(0, …) then held the wobble at zero for that whole
+      // * offset — invisible solo, silently frozen in a networked pool. So contact only marks the
+      // * hit pending; the 0.68 s envelope starts on the first frame that can measure it, and
+      // * decays in the same time base it was started in.
+      if (plant.pendingHit) {
+        plant.pendingHit = false;
+        plant.hitAt = nowMs;
+      }
       const elapsed = Math.max(0, nowMs - plant.hitAt) / 1000;
       const wobbling = !reducedMotion && elapsed < 0.68;
       const angle = wobbling ? Math.sin(elapsed * 31) * Math.exp(-elapsed * 6.7) * plant.strength : 0;
       pose.position.set(plant.x, plant.y, plant.z);
-      pose.scale.set(plant.size, plant.size * 1.25, plant.size);
+      // * CACTUS-FIT-1 — uniform scale: the geometry is authored at the height the collider now
+      // * bounds, so the ×1.25 Y stretch was the only thing putting the render above it.
+      pose.scale.setScalar(plant.size);
       pose.quaternion.setFromAxisAngle(plant.leanAxis, angle).multiply(plant.heading);
       pose.updateMatrix();
       mesh.setMatrixAt(plant.index, pose.matrix);
@@ -103,7 +126,9 @@ export function createSlickrockCacti(world, body, sampleFloor, onImpact) {
     const plant = byHandle.get(handle);
     if (!plant) return false;
     if (!cart?.body || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) return true;
-    if (nowMs - plant.hitAt < 135) return true;
+    // * CLOCK-1 — the 135 ms re-hit guard compares two physics-clock samples, so it stays here
+    // * on its own stamp rather than borrowing the render-clock hitAt the wobble uses.
+    if (nowMs - plant.lastHitMs < 135) return true;
     const position = cart.body.translation();
     const dx = position.x - plant.x;
     const dz = position.z - plant.z;
@@ -113,7 +138,8 @@ export function createSlickrockCacti(world, body, sampleFloor, onImpact) {
     const approach = -(dx * incoming.x + dz * incoming.z) / distance;
     if (approach < 0.85) return true;
     const intensity = THREE.MathUtils.clamp(approach / 13, 0.16, 1);
-    plant.hitAt = nowMs;
+    plant.lastHitMs = nowMs;
+    plant.pendingHit = true;
     plant.strength = 0.18 + intensity * 0.31;
     plant.leanAxis.set(-dz / distance, 0, dx / distance);
     moving = !reducedMotion;

@@ -2,15 +2,15 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-10T09:40:45.966Z",
-    "commit": "b154d02e"
+    "at": "2026-12-11T22:29:12.778Z",
+    "commit": "d0b4cdc1"
   },
-  "source_digest": "81203cde",
+  "source_digest": "0e9b06e3",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
     "production_url": "https://www.cartclash.lol/",
-    "mission": "Playtesting and stabilization — External playtest is gated on BACKLOG Block 1. NIGHT-SHIFT-CITY-2 closed PASS 09-18 (`47ad5d80`). NIGHT-SHIFT-PICKER-1 and NIGHT-SHIFT-DETAIL-1 are implemented locally. NIGHT-SHIFT-QP-1 follows the Night Shift playtests. SNAP-FINITE-PT-1 and NET-LAG-1 wait. CG-COVERS-1 closed 09-14 (Wyatt). CAM-COMFORT-1 closed 09-14 (Wyatt, no lever). SITE-TRUST-1 closed 09-14 — prod `c58c96ff` Worker `aed9d44e-7139-4af7-92ee-1625307d7147`. SITE-TRUST-PT-1 Wyatt PASS on prod. SOFTGL-DISMISS-1 closed 09-01 — PLAY ANYWAY is one-shot per tab. SOFTGL-DISMISS-PT-1 PASS (local `?forcegpu=sw`; Wyatt authorized). RESTART-ROUND-1 closed 09-01 — RESTART-ROUND-PT-1 PASS (local Playwright; Wyatt authorized). PAUSE-SLIDER-DELAY-1 closed 09-01 — PAUSE-SLIDER-DELAY-PT-1 PASS (local Playwright; Wyatt authorized). MENU-SHORTWIN-1 closed 09-02 — short-desktop hero spacing. MENU-SHORTWIN-PT-1 PASS (local Playwright 1077×606). CG-ZIP-1 closed 09-02 — `tmp/cart-clash-crazygames.zip` 23.96 MB / 182 files. CG-ZIP-PT-1 PASS (local Playwright unzip + `lvh.me`). ONBOARD-COPY-1 closed 09-14 — prod `39010c93` Worker `0c962927-fae5-49ba-877e-19b814190ec8`. ONBOARD-COPY-PT-1 Wyatt PASS. MENU-MUSIC-FIRST-PT-1 Wyatt PASS 09-01 on prod `d16fd523`. NET-LAG-1-PT-1 PASS 09-14 (trail gone). NET-LAG-PT-2 FAIL 09-24. NET-LAG-1 shipped 09-28: `22608488`, Worker `02874c29`. Ordered input, boost-end timer ownership, and presentation-only remote hops. Smoothing/replay budgets unchanged. Full QA: 2,500/2,500 tests, all seven stages green. Full battery: 8/8, 118/118 checks (`battery-2026-09-28T06-04-20-766Z.json`, identical source before commit). Production Friends: 14/14. Live `index-dLCpaKQI.js`: 28 refs, zero missing; netcode/gameplay bytes match the build. Jev: no priorities. Rollback target: Worker `314dff9d`. Human NET-LAG-PT-2 remains open; prior build felt better, but captures 407/408 retained two hard corrections. Do not retouch Classic / Sundial / Storerooms floors. Do not reopen CART-POP-1. Stay in this phase until Wyatt advances the marker. GLITCH-TECH-1 shipped 09-18 — prod `4ab166a8` Worker `57c54d38-5a8c-4660-aa1f-4e4c2b1eb934`. VERIFY_OK `index-B5xOzF-P.js`, 28 refs, 0×404, `/installs/` + `/validate` live. GLITCH-TECH-PT-1 Wyatt PASS 12-08.",
+    "mission": "STABILIZE-1 Local QA + battery green — External playtest needs BACKLOG Block 1. Level 6 nine-zone checkout and receipt/mascot polish: `?room=soloCheckout`; Final Sale shortens reversals only. NIGHT-SHIFT-CITY-2 closed PASS 09-18 (`47ad5d80`). NIGHT-SHIFT-PICKER-1 and NIGHT-SHIFT-DETAIL-1 are implemented locally. NIGHT-SHIFT-QP-1 follows the Night Shift playtests. SNAP-FINITE-PT-1 and NET-LAG-1 wait. CG-COVERS-1 closed 09-14 (Wyatt). CAM-COMFORT-1 closed 09-14 (Wyatt, no lever). SITE-TRUST-1 closed 09-14 — prod `c58c96ff` Worker `aed9d44e-7139-4af7-92ee-1625307d7147`. SITE-TRUST-PT-1 Wyatt PASS on prod. SOFTGL-DISMISS-1 closed 09-01 — PLAY ANYWAY is one-shot per tab. SOFTGL-DISMISS-PT-1 PASS (local `?forcegpu=sw`; Wyatt authorized). RESTART-ROUND-1 closed 09-01 — RESTART-ROUND-PT-1 PASS (local Playwright; Wyatt authorized). PAUSE-SLIDER-DELAY-1 closed 09-01 — PAUSE-SLIDER-DELAY-PT-1 PASS (local Playwright; Wyatt authorized). MENU-SHORTWIN-1 closed 09-02 — short-desktop hero spacing. MENU-SHORTWIN-PT-1 PASS (local Playwright 1077×606). CG-ZIP-1 closed 09-02 — `tmp/cart-clash-crazygames.zip` 23.96 MB / 182 files. CG-ZIP-PT-1 PASS (local Playwright unzip + `lvh.me`). ONBOARD-COPY-1 closed 09-14 — prod `39010c93` Worker `0c962927-fae5-49ba-877e-19b814190ec8`. ONBOARD-COPY-PT-1 Wyatt PASS. MENU-MUSIC-FIRST-PT-1 Wyatt PASS 09-01 on prod `d16fd523`. NET-LAG-1-PT-1 PASS 09-14 (trail gone). NET-LAG-PT-2 FAIL 09-24. NET-LAG-1 shipped 09-28: `22608488`, Worker `02874c29`. Ordered input, boost-end timer ownership, and presentation-only remote hops. Smoothing/replay budgets unchanged. Full QA: 2,500/2,500 tests, all seven stages green. Full battery: 8/8, 118/118 checks (`battery-2026-09-28T06-04-20-766Z.json`, identical source before commit). Production Friends: 14/14. Live `index-dLCpaKQI.js`: 28 refs, zero missing; netcode/gameplay bytes match the build. Jev: no priorities. Rollback target: Worker `314dff9d`. Human NET-LAG-PT-2 remains open; prior build felt better, but captures 407/408 retained two hard corrections. Do not retouch Classic / Sundial / Storerooms floors. Do not reopen CART-POP-1. Stay in this phase until Wyatt advances the marker. GLITCH-TECH-1 shipped 09-18 — prod `4ab166a8` Worker `57c54d38-5a8c-4660-aa1f-4e4c2b1eb934`. VERIFY_OK `index-B5xOzF-P.js`, 28 refs, 0×404, `/installs/` + `/validate` live. GLITCH-TECH-PT-1 Wyatt PASS 12-08.",
     "phase": "Playtesting & stabilization — stabilize after Run 7; prove residuals; no auto-advance to RC",
     "phases": [
       {
@@ -318,6 +318,8 @@
         "src/levels/backroomsSupermarket.js",
         "src/levels/classicRecord.js",
         "src/levels/index.js",
+        "src/levels/lastCheckout.js",
+        "src/levels/lastCheckoutArt.js",
         "src/levels/levelManager.js",
         "src/levels/nightShiftMaterials.js",
         "src/levels/nightShiftVisuals.js",
@@ -331,7 +333,7 @@
         "src/levels/zanzibarPlatform.js",
         "src/sceneExtras.js"
       ],
-      "file_count": 18,
+      "file_count": 20,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -397,6 +399,7 @@
         "src/cartShatter.js",
         "src/effects.js",
         "src/effects/ambientParticles.js",
+        "src/effects/beatClock.js",
         "src/effects/billboard.js",
         "src/effects/crowd.js",
         "src/effects/groceryDefinitions.js",
@@ -410,7 +413,7 @@
         "src/effects/visuals.js",
         "src/effects/waterDeathFx.js"
       ],
-      "file_count": 16,
+      "file_count": 17,
       "edges": [
         {
           "to": "rendering-and-postfx",
@@ -949,6 +952,12 @@
         "state": "done"
       },
       {
+        "id": "SUNDIAL-GFX-READABILITY-1",
+        "what": "Sundial deck/cart separation from gameplay cameras",
+        "status": "Implemented locally 12-10 with Wyatt ack; High/Low visual evidence and focused 26/26 green. SUNDIAL-GFX-READABILITY-PT-1 owed; local only, not committed or deployed.",
+        "state": "waiting"
+      },
+      {
         "id": "SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1",
         "what": "Sundial 4-card pass (ocean/sky, booths, gnomon, horizon)",
         "status": "✅ CLOSED 12-08 — shipped `4c93db67`; Wyatt PASS via visual-review",
@@ -971,6 +980,12 @@
         "what": "Storerooms dark fog middle ground (`0x28231b` @ `0.021`, exp `0.47`)",
         "status": "✅ STORE-GFX-FOG-1-PT-1 Wyatt PASS 12-09 on local export HEAD `c4abef83`",
         "state": "done"
+      },
+      {
+        "id": "STORE-LANDMARKS-1",
+        "what": "Storerooms quadrant signs + suction drift",
+        "status": "Local 12-10, Wyatt ack; High/Low green, full QA 2847/2847. STORE-LANDMARKS-PT-1 + STORE-SUCTION-DRIFT-PT-1 owed; uncommitted.",
+        "state": "waiting"
       },
       {
         "id": "RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1",
@@ -1010,7 +1025,7 @@
       }
     ],
     "next_actions": [
-      "Local playtests owed: NIGHT-SHIFT-POLISH-PT-1, SLICKROCK-GRAYBOX-PT-1, and MENU-LOGO-SPARK-CLIP-PT-1. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)."
+      "Local playtests owed: SUNDIAL-GFX-READABILITY-PT-1, NIGHT-SHIFT-POLISH-PT-1, SLICKROCK-GRAYBOX-PT-1, and MENU-LOGO-SPARK-CLIP-PT-1. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
       {
@@ -1090,8 +1105,9 @@
       {
         "title": "Art",
         "counts": {
-          "Medium": 2,
-          "Low": 1
+          "Medium": 23,
+          "Low": 8,
+          "High": 7
         },
         "rows": [
           {
@@ -1103,7 +1119,217 @@
           {
             "pri": "Medium",
             "item": "SUNDIAL-GFX-READABILITY-1 — deck/cart separation from gameplay cameras",
-            "notes": "**Pulled forward by Wyatt 12-10; Block 2. The Sundial-floor freeze is lifted for this card only. Standard implementation plan pending one Wyatt ack before source.** Goal: keep the golden-hour octagon but replace the “neon outline over a black void” read with clear deck/cart separation at normal play distance. **Levers:** (1) sparse amber emissive radial guides, broken arcs and panel-seam light leaks, not painted grime; (2) split the hologram into dim structural rings, selective glyph highlights and a smaller hot core; (3) selective amber practical/edge lights on booths, bollards and masts, never an outline on everything. Low keeps the same guide placement plus a simplified ring, blade and core. **Capture contract:** real-GPU 1280×720 before/after pairs on High and Low, `--require-gpu --t 1000`, saved as `shots/sundial-readability/{before,after}-{wide,chase}-{high,low}.png`. Wide: `npm run shoot -- --shot sundial --cam \"0,17,32,0,1.2,0\" --require-gpu --t 1000 --out <out>`; chase: same with `--cam \"0,2.4,26,0,1.4,0\"`. Low uses `--url \"http://127.0.0.1:5173/?preset=low&level=zanzibar&\"` because shoot has no preset flag. **Acceptance:** deck guides and the kill edge remain legible in all four after shots; in the High wide fixed center ROI (`x=500,y=120,w=300,h=220`), near-white pixels (all RGB ≥250) fall ≥30% while the ring and blade remain readable; intended-region differences exceed the ~1.2% same-phase construction-noise floor and the amplified diff shows no global exposure lift; zero pure-black accepted frames; no new post pass or Low dynamic lights; report draw/triangle deltas and re-scope if either rises >5%. Seed **SUNDIAL-GFX-READABILITY-PT-1** after implementation for a High/Low solo cart-readability check. **Do not:** change exposure, fog, sun/disc angles, camera, octagon/podium shape, cart shadows or physics; no pink/cyan; do not reopen closed Sundial cards.",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed. The Sundial-floor freeze was lifted for this card only.** Goal: keep the golden-hour octagon but replace the “neon outline over a black void” read with clear deck/cart separation at normal play distance. **Levers:** (1) sparse amber emissive radial guides, broken arcs and panel-seam light leaks, not painted grime; (2) split the hologram into dim structural rings, selective glyph highlights and a smaller hot core; (3) selective amber practical/edge lights on booths, bollards and masts, never an outline on everything. Low keeps the same guide placement plus a simplified ring, blade and core. **Capture contract:** real-GPU 1280×720 before/after pairs on High and Low, `--require-gpu --t 1000`, saved as `shots/sundial-readability/{before,after}-{wide,chase}-{high,low}.png`. Wide: `npm run shoot -- --shot sundial --cam \"0,17,32,0,1.2,0\" --require-gpu --t 1000 --out <out>`; chase: same with `--cam \"0,2.4,26,0,1.4,0\"`. Low uses `--url \"http://127.0.0.1:5173/?preset=low&level=zanzibar&\"` because shoot has no preset flag. **Acceptance:** deck guides and the kill edge remain legible in all four after shots; in the High wide fixed center ROI (`x=500,y=120,w=300,h=220`), near-white pixels (all RGB ≥250) fall ≥30% while the ring and blade remain readable; intended-region differences exceed the ~1.2% same-phase construction-noise floor and the amplified diff shows no global exposure lift; zero pure-black accepted frames; no new post pass or Low dynamic lights; report draw/triangle deltas and re-scope if either rises >5%. Seed **SUNDIAL-GFX-READABILITY-PT-1** after implementation for a High/Low solo cart-readability check. **Implemented:** 32 diagonal-lane dashes in one static merged mesh on both tiers, positioned clear of High's raised conduits; smaller warm hologram core/spark with quieter additive layers and unchanged KO multiplier; bollard foot rings and booth light side returns inside existing instanced draws. **Evidence:** `shots/sundial-readability/`, real-GPU High/Low captures at `t=1000`; review-baseline diffs 4.93% / 6.41% / 2.27% / 2.15% against the ~1.2% construction-noise floor; fixed-ROI near-white pixels 300 → 5 High and 120 → 0 Low; blackframes 60-frame PASS, maxFullRun 0; focused 26/26 + typecheck green. Baseline is the 12-08 visual review; the only later Sundial source delta was verified JSDoc-only, so this is not represented as a fresh same-HEAD baseline. Authored geometry delta: +1 static mesh, +1,632 triangles, no new dynamic light or post pass. **Do not:** change exposure, fog, sun/disc angles, camera, octagon/podium shape, cart shadows or physics; no pink/cyan; do not reopen closed Sundial cards.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SUNDIAL-SHADOW-1 — gnomon shadow derived from the blade and the key",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Audit item 8. The decal was a fixed `PlaneGeometry(2.8, 19.7)` — no map, flat 0.22 opacity, hard rectangular ends, `polygonOffsetFactor -1` with no units, starting 1.2 m clear of the podium and stopping 1.3 m short of the rim. Now derived: `computeSundialShadowExtent` takes the blade tip (`GNOMON_TIP_Y` 6.75 m) over `tan(atan2(SUN_HEIGHT 14, SUN_KEY_DISTANCE 80))` = 9.93°, so the true shadow is 38.6 m and the 31.7 m apothem clips it; the strip starts 0.35 m off the podium base, widens 0.85 m → 3.7 m, and fades to nothing at the rim via a new alpha envelope. Bias/renderOrder now match the contact blobs (-4/-32, renderOrder -2). **Measured: it is photometrically inert** — a 0.26-opacity ablation moved 0.70% of the frame against a ~1.2% construction-noise floor, and a white fully-opaque probe proved the strip renders, so this is item 34's deck-value ruling (plate median 2.6/255), not a geometry bug. A shadow that reads here has to be drawn in amber emissive line-work — new device, Wyatt's call. **SUNDIAL-CENTER-PT-1** owed.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SUNDIAL-HOLO-GLITCH-1 — the projection never failed",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Audit item 22d. Every temporal term in the hologram was a pure sine, which is why it read as a glass sculpture rather than a projection. `sundialHoloGlitch(timeMs)` hashes 1.1 s buckets (never `Math.random()`, so a pinned `--t` phase still reproduces) and opens a 0.05 s collapse at 9% of them — roughly a three-frame dropout every 12 s, during which band/core/dial go to 15% and the beam to 40%, and the slip multiplies ×6 so the image jumps as it fails. High only, matching the build (Low has no projector and no instability). **Captured:** `--t 2220` (inside a window) vs `--t 2400` (steady) at the podium camera = `pctDiff>2 11.5%`, visible collapse. **SUNDIAL-CENTER-PT-1** owed.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SUNDIAL-HOLO-REGISTER-1 — inner band duplicated the outer band's callsigns",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Audit item 24, the last fully open item in the audit. The inner band was `holoBandMat.map.clone()`, so `SUNDIAL`/`SOL-07`/`AZIMUTH`/`GNOMON`/`SYNC` ran past the camera twice 0.7 m apart at a 3.5× stretch. New `buildHoloTelemetryTexture()` is its own register — ephemeris index, tide trace and table, numeric ruler, per-row readings — at 1024×128 for a 9.74 m × 0.7 m band (105 px/m across, 183 px/m up vs 105 × 366 for the 256-tall clone), anisotropy 8. The outer band still says who the station is; the inner one now reads out what it measures. **SUNDIAL-CENTER-PT-1** owed.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "STORE-LANDMARKS-1 — Storerooms quadrant navigation and suction direction",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not committed or deployed.** Four weathered, double-sided department landmarks (RECEIVING 01, RETURNS 02, OVERSTOCK 03, CLEARANCE 04) hang above the outer corner approaches and face the arena centre, giving each otherwise identical quadrant a persistent identity. One interleaved, non-additive particle system drifts inward on the exact square suction footprint; signs stay on every tier and only mote density follows `dustMul`. No colliders, force changes, floor edits, lighting changes, or new dependencies. Real-GPU High overview/chase and Low overview captures: `shots/store-landmarks-{after,chase,low}.png`; focused Storerooms tests 44/44 and typecheck green. Full QA reached 2841/2846: two Cart Rave assertions, two `beatClock.js` architecture-taxonomy assertions, and one Windows temp-cleanup EPERM; knip separately hit a Node array-buffer allocation failure. Briefing/architecture freshness, health, and diff checks green. Owed: **STORE-LANDMARKS-PT-1** + **STORE-SUCTION-DRIFT-PT-1**.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "STOREROOMS-WETFLOOR-1 — the wet-floor story was untold and floating",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Audit item 10, the last untouched art item on the Storerooms. Three defects in one 40-line block: (1) stains were placed at a hardcoded `y = 0.018` while `getFloorSurfaceY(gx, gz)` was called on the line above and thrown away as a null test — the (−15, 24) stain sits at Chebyshev 5.00 m from the (−20, 20) void, inside the 4.25–5.30 m chamfer where the carpet is at −0.157, so it floated 0.175 m with its 3.2 m quad overhanging the hole; (2) the material was `MeshBasicMaterial`, and wetness is a ROUGHNESS phenomenon, so the one thing the element is about was structurally unrepresentable; (3) no tide line, and no sign. Now: `getWetStainPlacements()` samples the real surface, the material is `MeshStandardMaterial` with an inverted roughnessMap (0.34 wet core against the carpet's 0.98, so the troffers throw a moving sheen), a 256² albedo with a hard mineral tide line, and a fallen dirty A-frame (`buildWetFloorSignGeometry`, print authored, laid over 10° short of flat and re-seated so it rests at y≈0) beside the (26, −6) stain. Visual only — no collider, so physics is unchanged. **STOREROOMS-FLOOR-PT-1** owed.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "STOREROOMS-EDGE-1 — the kill edge had no edge condition",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Audit item 15, both halves. The carpet ran to the chamfer lip and terminated against black at the perimeter and at all four void mouths — the one line that kills players was a texture that simply ended. `buildFloorSlabEdgeGeometry()` now carries an exposed 0.12 m slab section (4 perimeter + 16 void-mouth faces, world UVs at 2 m, inset 0.02 m so nothing is coplanar with the pit cliff) with a dark carpet-backing line along its top: the floor finally has thickness at the commit point. Plus `getHoleApproachScuff` measured distance with `Math.hypot` — a CIRCULAR ring around a SQUARE void, hugging the corners and bowing ~2.2 m off every face midpoint — and it now uses `distToSquareHole` (the same L∞ metric as the floor, collider and suction band), with the applied weight raised 0.12 → 0.3 (`1 − 0.3 × ring` ≈ 25% at the peak) so the approach band renders at all. Captures at cart height show the slab line along the far lip. **STOREROOMS-FLOOR-PT-1** owed.",
+            "ship1": null
+          },
+          {
+            "pri": "Low",
+            "item": "STOREROOMS-IBL-NOTE-1 — the inert IBL scale claimed to be live",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Audit item 12, comment only. `carpetEnvScale = 0.08` and its \"minimal IBL\" comment claimed a clamp that three discards (it overwrites `envMapIntensity` with `scene.environmentIntensity` whenever `envMap` is null, and this material owns none). The audit's fix — clamp the level to 0.2–0.3 — was **reversed by measurement** and must not be re-applied (`config.js:604-606`: the fluorescent fill IS the neutral probe; cutting it more than halved aisle luminance). Both facts are now in the code so the next pass does not \"fix\" the wrong one. No PT.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "RAVE-FLOOR-READABILITY-1 — vinyl playfield scale and booth orientation",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; visual only, not deployed.** Adds 24 segmented pink/cyan EQ inlays and 12 booth-roster approach ticks in one merged mesh, plus 14 faint non-additive traffic scuffs. No colliders, impulses, lights, config keys, or gameplay changes. Real-GPU High capture: `.diag-captures/rave-floor-pass/classic-high-after.png`; focused Cart Rave tests 16/16. Full QA reached 2,836/2,837 tests, blocked by the unrelated `claudeHooks.test.js` Windows temp-directory EPERM cleanup. Playtest: **RAVE-FLOOR-READABILITY-PT-1**.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "RAVE-SILHOUETTE-1 — 0.30 m of open air inside the arena's own edge",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Audit item 29. `reflectorYOffset` was `visualRecordTopY + config.record.surface.concentricRings.yOffset + 0.001` — a *groove* height (`0.3, \"meters above floor top\"`) read as a floor-plane height. The mirror therefore sat at world −0.019 while the 0.28 m slab's top landed at −0.32: 0.30 m of open air inside the arena's outer silhouette, and from any camera below the play plane (fall/KO, spectator orbit) the `FrontSide`-only Reflector vanishes and only the slab's underside showed. The slab is now 0.58 m with its centre at −0.31, so the top face lands on the plane at −0.02 and the underside stays at the old −0.60. Every decorative offset (mirror, label, grooves, spindle ring, race tracks, EQ inlays) is measured from the surface itself, so nothing else moved. Physics plane y=0 untouched. **RAVE-FLOOR-PT-1** owed.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "RAVE-WORLDWEAR-1 — the floor wear rotated with the floor",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Audit item 10. The 14 traffic scuff arcs were parented to `recordMesh`, which spins at `rotationSpeedRadPerSec 0.35` — the marks crawled out from under the carts that made them at 8.8 cm/s, so a one-off event became a moving smear. The wear is now its own group added to the SCENE at the record's height, and its radii are anchored to the two neon race tracks (14.2 / 22.6 m) instead of a 10.4 + 3.05 m ladder. Added, in the same merged vertex-coloured mesh (one draw call, no new materials): 6 spilled-drink rings inside the inner track, 3 damp patches hugging the outer rim, 4 gaffer strips where cable was taped and lifted. **RAVE-FLOOR-PT-1** owed.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "RAVE-STAGE-NEON-1 — the stage was the one lit thing in the room that never moved",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Audit item 6 remainder. `stageFrameMat` was the last neon-family material missing `toneMapped: false` while every laser and the LED wall bypass ACES. The three neon bars were thickened to 0.16 m but still opaque `NormalBlending` in no pulse list: they are now additive, carry `userData.baseOpacity`, and pulse on the beat. The 9 DJ-booth EQ bars each take a per-bar material clone with a 52 ms lag so the meter sweeps once per beat instead of flashing as one block. **RAVE-FLOOR-PT-1** owed.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "RAVE-BEAT-1 — nothing in the arena was tempo-locked",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Audit item 20. A grep of the whole tree found no `beat`/`tempo` symbol: the crowd bounced on a free-running 0.207 Hz sine, the stage ran its own sines and the booth neon a third, so the room read as \"lit\" rather than \"playing\". New `src/utils/beatClock.js` (128 BPM, `beatAt`/`beatPhase`/`beatPulse`/`offbeatPulse`, pure and allocation-free) is now the single clock: crowd bounce, stage EQ bars, LED wordmark, spectrum strip and the six-can chase all run on it, with per-instance/per-bar phase lags carrying the old offsets. Amplitudes and palette unchanged. **RAVE-FLOOR-PT-1** owed.",
+            "ship1": null
+          },
+          {
+            "pri": "Low",
+            "item": "RAVE-TEXEL-1 — truss plate cells were stretched ~50:1",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Audit items 11/12. Booth metal maps shipped long ago, but every consumer inherited one shared `repeat.set(2, 2)` while the truss is built from unit boxes scaled to real size — a 0.18 m leg face 6.2 m tall drew two plate cells across 0.18 m and two across 6.2 m, bolts below a pixel. The truss now has its own cloned map/normal/roughness at `repeat (0.36, 12.4)`, i.e. 0.5 m plate cells within 30% of square. A per-instance UV scale would need per-instance geometry; braces and legs differ in length, so one clone set is the honest ceiling here. Residual: the other five booth-metal consumers keep the shared repeat.",
+            "ship1": null
+          },
+          {
+            "pri": "Low",
+            "item": "RAVE-PIT-ALBEDO-1 — 40 m of pit structure in one flat purple",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Audit item 13. The ribs, ring beams and pipe runs had normal + roughness maps and no colour of their own, in front of a wall that has an authored depth gradient. They now carry their own clones of the plated-steel albedo (ribs 0.6 × 5, beams 28 × 0.8, pipes 1.6 × 7 — one canvas, three tilings) plus a vertical value gradient baked into the merged geometry by the new `bakeVerticalValueGradient` (`0x6a5a92` at the mouth → `0x120d1e` 40 m down). Material colours lightened so the map multiplies rather than crushes the authored purple. **RAVE-FLOOR-PT-1** owed.",
+            "ship1": null
+          },
+          {
+            "pri": "Low",
+            "item": "RAVE-MASTS-1 — 12 lattice masts read as flat dark bars",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Audit item 17. The lattice conversion shipped but `mastMat` stayed `0x201d30 / metalness 0.78 / roughness 0.42` with no maps, next to a booth truss carrying a full plated-steel stack. It now takes cloned `map`/`roughnessMap` from the module's own bowl-surface set at `repeat (1, 26.36)` — 0.161 m plates, derived from the 0.645 m lattice face and 17 m mast height — with colour, metalness and roughness untouched. No normal map exists in that set, so none was invented.",
+            "ship1": null
+          },
+          {
+            "pri": "Low",
+            "item": "RAVE-AUDIT-DOC-1 — the Cart Rave audit was working from stale paths and numbers",
+            "notes": "**Implemented locally 12-10 with Wyatt ack.** `docs/planning/art-audit-cart-rave.md` cited `src/arena.js` and a monolithic `src/effects.js`, both gone, and a dozen numbers that had moved. Added a verified status table (16 closed / 14 partial / 2 open), re-pointed the file links, and listed the corrected figures: pit depth 600 m → 69.6 m, sky beam base 33.2 → 50.35, cladding radii → 73/100/124 m, platter roughness 0.12 → 0.3 + map, label wordmark → arc text bold 34 px at r 196. No PT.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-PRACTICALS-1 — the deck's own lights were wrong, floating, frozen and absent on Low",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** The four coping practicals hung at `y 1.1` with **nothing modelled there** (nearest fixture is a festoon 4.2 m outboard, 2.5 m up), and at 1.1 m with decay 2 an intensity of 40 delivered `40/1.1² = 33.1` against the key's 3.35 — a ~10× hotter disc than the sun, disagreeing with the permanent pools baked into the deck albedo. They now sit on the festoon ring anchors (radius 37.24, y 3.5) at intensity 12, breathe with `koT` in the same pass as the stage bounces and the festoons (they used to be frozen at 40 forever), and survive Low at 60% — `skyExtras` is the Classic SKY rig's flag, and using it here deleted both stage washes *and* all four practicals, i.e. the entire authored playfield rig, on the touch-device default tier. `cityUplight` (42 at y −28, 28 m under the deck, N·L ≤ 0 above it, 0.6% of key at the edge) is deleted rather than moved: no centre-anchored point light lights a 72 m square's fascia. **NIGHT-SHIFT-LOOK-PT-1** owed.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-BEAM-GRADE-1 — the searchlights were the darkest thing in the skyline",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** `SEARCHLIGHT_FRAGMENT` was one of only two shaders in the file missing `#include <colorspace_fragment>` (the sky and sprawl have it), so the linear cyan from `setColorAt` was displayed as sRGB — 0.036/0.687/0.791 instead of 0.21/0.85/0.91, ~57% dark — while every `MeshBasicMaterial` neighbour converted correctly. Added to the searchlight, AC updraft, stage LED and club wash shaders. Fog added by restructuring (`fog_pars_vertex`/`fog_vertex`/`fog_pars_fragment` + `material.fog`); stock `fog_fragment` is unusable under `AdditiveBlending` — it mixes toward `fogColor` and *adds* a haze slab where the beam is — so the fragment scales RGB by transmittance and leaves the 0.24 alpha envelope untouched. GLSL cannot compile under vitest: verified statically (include nesting depth, brace balance, `USE_FOG`/`FOG_EXP2` in both prefixes, uniforms merged).",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-METRO-1 — the consist tore in half every 16 s, behind a parapet",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** The span modulo was applied per *part*, so a 49.66 m consist on a 452 m span at 28 m/s existed as two 3-car fragments for 11% of every 16.1 s cycle. Now one wrapped head per train per direction, parts derived from it with no second modulo (nose-to-tail span constant to 1.3e-5 m across a 28 s sweep), and the wrap window uses the last pier at ±213 instead of the deck edge at ±232, so a consist never runs past its support (212.95 m measured). Parapet top dropped +1.825 → +1.42, anchored on the deck so its visible top stays put — the window band had 9 mm of clearance and read as ~6 px at 105 m; it now shows the full window plus 0.44 m of body.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "NIGHT-SHIFT-SKYLINE-WINDOWS-1 — the 360° city was one glowing strip per building",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** A single 0.42 m window band at `roofY − 1.35` on all four faces meant buildings read as solid masses with a lit cap edge, and ≥25% of the batch was self-occluded. Now 4 rows at 3.1 m pitch, and only the faces whose normal dots positive against building→origin: 576 → 1152 instances. Two placement items: the spire's upper collar was **100% buried** inside the generic antenna pedestal (3.6 m collar inside a 5.24 m pedestal spanning +0…+3.52) and is now a 6.9 m cap 0.83 m proud per side; and `getBuildingClearTopY`'s non-landmark branch was raised 2.8 → 3.5 for the `roofY + 3.5` penthouse. **Premise corrected:** replaying the selection over the real plan showed no selected anchor lands on a core-mid penthouse — all four sit on crowns or landmarks clearing their hardware by ≥1.4 m, so zero anchors moved with this seed; the embed was latent, not live.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "NIGHT-SHIFT-CITY-GROUNDING-1 — traffic floated and the depth cue was inverted",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Street glints sat at `y −93.45` with a 0.32 m box over a pavement top of −93.97 — a 0.36 m hover — and their material was `fog: false`, so a car 262 m away was as bright as one at 46 m while the skyline behind it was 8% fogged. Both traffic and the skyline strobes now take fog (1.2% at 95 m, 18.9% at 398 m, shifting toward the haze colour — haze-limited, not 1/d², is what an emissive sphere's brightness actually is).",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "NIGHT-SHIFT-LOW-BUDGET-1 — Low paid full price for meshes it never drew",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** `applyQualityTier` hides strobes/searchlights/traffic on Low but `update` gated only on `reducedMotion`, so ~194 matrices were composed and a 12.4 KB `instanceMatrix` re-uploaded every frame (~745 KB/s) for meshes three.js skips. The tier is now held in the closure and `update` early-returns. Also removed the `frustumCulled = false` overrides on all three batches (plus `partyMotes`): bounds are now computed once — an exact envelope sphere for traffic (±185 m grid, ±213 m metro) and anchor-centroid + 155 m reach for the beams.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "NIGHT-SHIFT-PLINTH-1 — the largest vertical surfaces on the play surface had no albedo",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** `utility` painted the two 12 × 2.8 m plinth walls and every ramp side profile as flat `0x1d293b` with only metal-streak roughness, next to neighbours carrying full triplets — and the palette already contained a `masonry` brick-bond generator that nothing instantiated. `buildSurfaceTextures(\"masonry\")` is now a real source, cool-tinted through `0x93a2b8`, on a 6 m tile (`repeat 2 × 0.47`, square in metres). Ramp end caps kept ExtrudeGeometry's **raw-metre** UVs, so a 19 × 3.4 m wall tiled at 0.50 × 0.33 m while the plinth 4 m away tiled at 6.0 × 0.93 m — a 12× mismatch across one corner; rewritten in 6 m tile units. Course-pitch parity too: `highRoof` 2.2 × 1.4 → **1 × 1** and the spawn deck 1.4 × 0.85 → **7/12 × 5/12**, both now landing the same 12 m / 1.5 m-course tile as the roof bake (the spawn deck's old repeat was 17.6% anisotropic on the one surface carts spawn on).",
+            "ship1": null
+          },
+          {
+            "pri": "Low",
+            "item": "NIGHT-SHIFT-SLAB-EDGE-1 — the slab's faces sampled the whole plan-view bake",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** The main roof is 72 m square and 0.6 m thick; every face sampled UV 0..1 of the 512² plan bake — 141 mm per texel across against 1.17 mm up, a **120:1** smear of 1.5 m courses into the fascia band you look along with a cart on the lip. The roof box now carries per-face materials (BoxGeometry order +X, −X, +Y, −Y, +Z, −Z): the top keeps the bake, the sides and underside take the tiled roof surface at a 5 m tile. Also deleted the dead `materials.beacon` entry — an emissive palette entry referenced nowhere, contradicting the instanced beacon the mast actually builds.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "SLICKROCK-HAZARDS-1 — the whole hazard block was unclassified",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** `setLevelHazards` only keeps a hazard object carrying `squareHoles`, `isOctagon` or `isSquareArena`; Slickrock's elliptical cap publishes none of them, so `arenaHalf: 27` was never classified and every rim consumer was unreachable — bot keep-out never ran and **nitro never aborted at the lip**. Added an `isRoundArena` branch (radius test instead of Chebyshev) used by `isNpcNearHazardEdge` and `boostSegmentExitsBackrooms`. **Premise corrected:** the audit also said the `wall: true` cactus zones never bounce — they should not. `tests/physics/wallKeepOutBounce.test.js` pins that surface levels STEER around solid props (`applyCircularKeepOutAvoidance`) and that `computeWallKeepOutBounce` returns null for a zone published with a `sampleDriveSurface`; the fallback failed that test and was reverted with a comment so nobody re-adds it. **SLICKROCK-PLAY-PT-1** owed.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "SLICKROCK-SPAWN-1 — every cart spawned 3.75–5.02 m in mid-air",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** `CONFIG.cart.spawnHeight` is one global 5.025 m built for a flat floor, but Slickrock's spawn ring is a *circle* on a 33 × 29 m *ellipse*: at r 21 the cap is at y 1.273 on +X and y 0.000 on +Z, so carts dropped 3.75 m (8.6 m/s) and 5.02 m (9.9 m/s) onto a 7° shoulder at round start and on every respawn. New `sampleLevelFloorY(x, z)` in simulation.js exposes the active drive surface; the spawner adds half the cart height on top when a level publishes one, and keeps the global constant everywhere else.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "SLICKROCK-PROMOTE-1 — the arena could not be loaded by its own id",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** It was reachable only by aliasing the `testArena` slot under a dev-only room flag, so `?level=slickrockDivide` fell through `resolveLevelId` to Classic Record, the two dev rooms could not coexist, and a production build had no path at all. Added the `LEVEL_IMPORTERS` key and a catalog entry with **`quickplay: false`** (registered and loadable, deliberately out of rotation — the unlock path is a product decision, not an accident), unified the loader-key union in levelManager, and — the part that mattered — widened the orchestration gate so `applyLoadedLevelSideEffects` stops overwriting the level's own grade: it was replacing fog `0xb6cee0 @ 0.0018` with the rave void `0x040112 @ 0.0065` over a 700 m canyon and dropping exposure **0.62 → 0.40 (−35%)**, one frame after the level set both.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "SLICKROCK-FAR-BUDGET-1 — a third of the authored far field was past the camera's far plane",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** The gameplay camera is `far 600`, and 10 of the 11 \"layered horizon\" mesas sit at **609–756 m** — entirely clipped, with the lone survivor bisected by the plane; the `desertProfile` rows at 668–1320 m are dead, ~25% of the `farEastRim` grid never rasterises yet is uploaded and vertex-shaded every frame, and the horizon \"melt\" `smoothstep(700, 1500, dist)` **can never execute** (`dist ≤ 600`), so its per-fragment cost multiplied by zero on every rock, basin, alpine and river fragment. Re-budgeted inside 560 m and the melt moved to a band that happens.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SLICKROCK-SKIN-ALIGN-1 — the rock skin was 3.75° out of phase with the shelf it skins",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** The skin runs 3 columns per cap vertex and used `i * 2π/ringSize`, which is a constant `0.5 × 2π/48 = 3.75°` short of the cap vertex's own azimuth — **2.16 m of arc at the rim**. Every angular field in the skin (flutes, meso relief, upper/lower erosion cuts, joints) was rotated against the coarse shelf it erodes, which is what made ledge breaks fail to follow the rock. Now derived from `(floor(i/3) + 0.5) * 2π/rimCount`.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SLICKROCK-READ-1 — three dialled-below-threshold numbers on the pan",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Tire-wear lane map landed at **2.6% albedo** (~2 luma on a 0.76 pan) because the polish term peaks at 0.66, not 1.0; the pan's macro normal relief was cut to **26%** on every cap fragment (`nY *= 0.26`) while the cliff runs 125%; and micro detail faded at 48 m on a **66 m** pan while the fetch still ran unconditionally to 600 m. Wear retargeted, attenuation confined to the micro term, fade extended to the pan diagonal.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SLICKROCK-GROUND-CAST-1 — nothing on the level cast a shadow",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Slickrock is the only arena with shadow maps enabled, and `makeInstanced` set neither `castShadow` nor `receiveShadow` — only `floor` and `butteCliff` did, so ~300 boulders, ~120 juniper lobes, trunks and posts landed ungrounded under a 2.12 sun while the contact-blob cluster covered cacti only. Two flags; the shadow map is static, so it costs one bake.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SLICKROCK-HORIZON-LUMA-1 — aerial perspective was inverted at the horizon",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** `rimColors` Rec.709 luma *rises* with radius (0.575 at 292 m → **0.641 at 370 m**) while haze over that span adds only +0.03, so the far crest was the brightest band on the skyline. Re-ordered monotone-decreasing in the same palette family.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SLICKROCK-PROP-SCALE-1 — five props authored at the wrong size",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Highline webbing was a *horizontal* plank (0.17 m broad face) → **0.2 px** from the pan, so the walker stood on a line that never resolved; birds were **6.48 m** across against the 1.9 m their own comment documents (3.4×); 38 road posts at 0.12 m were **0.58 px**; raft crews and the six-piece wake were **1–3 px** at 145–350 m; the sun disc was **1.78°** against the real 0.53° and summed to a cyan disc (B/R 1.51).",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SLICKROCK-ROAD-1 — 5,460 m² of the river road was one flat colour",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** The road is 4.2 × 1,300 m through the bare `material()` helper — no `weather()` pass, so no map and no in-shader aerial (it kept `scene.fog` while the rock either side used the aerial), and its built `roadUvs` were never sampled. Its centre line was a 1-px WebGL line, which can only flicker.",
+            "ship1": null
+          },
+          {
+            "pri": "Low",
+            "item": "SLICKROCK-CLOCK-1 — the cactus wobble mixed two clocks; jumpers froze pre-launch",
+            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** `handleContact` stamped `hitAt` from the physics clock while `update` sampled the render clock, and `Math.max(0, …)` then froze the wobble for the whole host-clock offset — invisible in solo, silently wrong under netcode. Also: BASE jumpers hung rigid in mid-air for **1.8 s** before launch (always, at `t = 0`), five `computeBoundingSphere()` calls ran per frame for props 200–800 m away, and cacti rendered **25% taller than their collider** (~0.47 m of pass-through).",
             "ship1": null
           },
           {
@@ -1131,10 +1357,47 @@
       {
         "title": "Playtest owed",
         "counts": {
-          "High": 10,
+          "High": 18,
+          "Medium": 8,
           "Low": 3
         },
         "rows": [
+          {
+            "pri": "High",
+            "item": "JOIN-STORAGE-PT-1 — Join with site storage unavailable",
+            "notes": "**Owed: Wyatt playtest — JOIN-STORAGE-PT-1 — Quickplay should still join when the browser denies persistent site storage.** Local build, not deployed.<br>1. Open local Quickplay in a browser session configured to block persistent site storage.<br>2. Join a room. PASS if the lobby accepts you with a generated PLAYER name instead of hanging or showing an error.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "ONBOARD-PLAY-PT-1 — LET'S ROLL starts Solo `[solo]`",
+            "notes": "**Owed: Wyatt playtest — ONBOARD-PLAY-PT-1 — the completed tutorial should lead directly into one Solo round.** Local build, not deployed.<br>1. Open the local game with fresh site data, choose HOW TO PLAY, and use NEXT through all eight pages. Confirm no round starts while paging.<br>2. Click LET'S ROLL. PASS if Solo loading and the countdown begin without another menu click, and only one round starts.<br>3. After returning to the menu, reopen HOW TO PLAY and choose MENU. It should close the tutorial without starting a round.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "ARENA-FORMS-PT-1 - Read the remade arena models",
+            "notes": "**Owed: Wyatt playtest - ARENA-FORMS-PT-1 - Judge the new silhouettes in Solo.** Local previews.<br>1. In Cart Rave and The Storerooms, look at the speaker stacks and furniture pile from cart height.<br>2. In Sundial Station and Night Shift, check the booth roofs and their rooftop landmarks.<br>3. In Slickrock Divide and The Last Checkout, check the rock profiles and compare the bag mouths and register in the opening flyover.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "CHECKOUT-FINALE-PT-1 - Bagging drops and Final Sale",
+            "notes": "**Owed: Wyatt playtest - CHECKOUT-FINALE-PT-1 - Read the checkout hazards from cart height.** Local Solo preview.<br>1. Open ?room=soloCheckout and find each corner by its grocery print.<br>2. Drop through a bag mouth and look for the paper puff, chirp, and receipt entry.<br>3. In the final 30 seconds, watch one lane reverse more often without exceeding its earlier speed. Try getting clear sideways.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "CHECKOUT-REGISTER-PT-1 - Reversal warning",
+            "notes": "**Owed: Wyatt playtest - CHECKOUT-REGISTER-PT-1 - Read the belt reversal while driving.** Local Solo preview.<br>1. Open ?room=soloCheckout. Listen for the register bell and watch for amber lights on the two inbound lanes.<br>2. Verify the lights run toward the drops and the arrows flip as those lanes turn outbound.<br>3. In the final 30 seconds, check that the register reads FINAL SALE and the bell rings more often.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "CHECKOUT-GRAYBOX-PT-1 - Belt carry and floor contact",
+            "notes": "**Owed: Wyatt playtest - CHECKOUT-GRAYBOX-PT-1 - Check that the belts carry a stopped cart and the stationary floor stays steady.** Local Solo preview.<br>1. Park at the scanner or on an island and watch for bouncing or rocking.<br>2. Stop with your cart facing across an inbound belt and let it carry you toward the scanner.<br>3. Drive sideways off an outbound belt onto a packing island and check that the transition feels smooth.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "SLICKROCK-LIFE-PT-1 - Birds and canyon folk",
@@ -1166,6 +1429,12 @@
             "ship1": null
           },
           {
+            "pri": "Medium",
+            "item": "SLICKROCK-SPINDRIFT-PT-1 - Rim sand readability",
+            "notes": "**Owed: Wyatt playtest - SLICKROCK-SPINDRIFT-PT-1 - Judge the wind-blown rim sand in offline Solo.** Local dev only.<br>1. Open ?room=soloSlickrock and drive a circuit near the lip. Sparse sand streamers should peel outward from the exposed rim and fade cleanly.<br>2. Fight near the edge and confirm the translucent wisps never hide a cart, cactus, or the drop-off read.<br>3. Compare High and Low quality: Low should keep fewer, fainter wisps without pop-in, clipping, or a frame-rate hitch.",
+            "ship1": null
+          },
+          {
             "pri": "High",
             "item": "SLICKROCK-CACTI-PT-1 - Cactus bounce and desert audio",
             "notes": "**Owed: Wyatt playtest - SLICKROCK-CACTI-PT-1 - Check the three arena cacti in offline Solo.** Local dev only.<br>1. Open ?room=soloSlickrock and check that all three taller cacti read clearly at cart height. Drive into each one at normal speed and under boost. The cart should spring away, and each cactus should wobble and play one boing per hit.<br>2. Clip a cactus at an angle and keep throttle held after a head-on hit. Look for a clean rebound with no sticking or unexpected launch.<br>3. Listen for wind and crickets under the match audio. Return to the main menu and confirm the bed fades out.",
@@ -1190,6 +1459,24 @@
             "ship1": null
           },
           {
+            "pri": "Medium",
+            "item": "RAVE-FLOOR-READABILITY-PT-1 — vinyl scale and booth orientation",
+            "notes": "**Owed: Wyatt playtest — RAVE-FLOOR-READABILITY-PT-1 — Cart Rave floor readability.** Local build (`npm run dev:local`), not deployed.<br>1. Open Solo → Cart Rave on High. From spawn and the center, confirm the segmented EQ arcs and booth-color ticks give the vinyl scale and direction without resembling pickups, launch pads, or extra kill edges.<br>2. Drive and ram across the floor: cart neon should remain the brightest read, scuffs should stay subtle, and nothing should clip or wash out the center label as the record rotates.<br>3. Repeat on Low. The markings should remain readable with no black frame or obvious frame-rate regression.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SUNDIAL-GFX-READABILITY-PT-1 — Sundial deck/cart readability",
+            "notes": "**Owed: Wyatt playtest — SUNDIAL-GFX-READABILITY-PT-1 — Sundial deck/cart readability.** Local build (`npm run dev:local`), not deployed.<br>1. Open Solo → Sundial Station on High. Drive from spawn to the center and around the rim: faint amber dashes should give the deck scale without looking like extra kill edges, and carts should stay separated from the deck.<br>2. Look at the center from spawn and the podium: rings, glyphs and gnomon should remain readable, with no large flat white core.<br>3. Drive past the bollards and launch booths: base rings and U-shaped canopy lights should reveal the props without extra glare.<br>4. Repeat on Low. The same dash placement and simplified ring/blade/core should remain; FAIL if anything goes black or the center disappears.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SUNDIAL-CENTER-PT-1 — centrepiece: shadow, dropout, inner register",
+            "notes": "**Owed: Wyatt playtest — SUNDIAL-CENTER-PT-1 — the Sundial centrepiece (SUNDIAL-SHADOW-1, SUNDIAL-HOLO-GLITCH-1, SUNDIAL-HOLO-REGISTER-1).** Local build (`npm run dev:local`), not deployed.<br>1. Solo → Sundial Station on High, drive to the podium and look at the deck on the sun's far side: the blade's shadow should run from the podium base to the rim with soft edges. Judgement call — it very likely will not read on the black plate; say so and the follow-up is an amber emissive edge, not more opacity.<br>2. Stand at the podium for ~30 s and watch the hologram: expect a rare, brief flicker where the whole projection cuts and snaps back with a small jump. If it reads as a strobe or as a bug, it is too often or too deep.<br>3. Look at the two glyph bands against the sky: the outer one should carry the station callsigns and the inner one should read as instrument numbers, not the same words again.<br>4. Repeat 2–3 on Low: the reduced hologram should show no dropout at all, and no popping.",
+            "ship1": null
+          },
+          {
             "pri": "Low",
             "item": "MENU-LOGO-SPARK-CLIP-PT-1 — 3D logo spark fade",
             "notes": "**Owed: Wyatt playtest — MENU-LOGO-SPARK-CLIP-PT-1 — logo sparks fade before reaching the rectangular canvas edge.** Local build.<br>1. Open the main menu on High. Watch the entrance, then click the 3D logo several times. Pass if the burst stays bright near the logo and shards fade before any straight cutoff line appears.<br>2. Repeat in a shorter window on Medium, then switch to Low and confirm the flat logo appears.",
@@ -1205,6 +1492,42 @@
             "pri": "Low",
             "item": "SHARD-PT-2 — fifth human overflows to quickplay2 `[2pc]`",
             "notes": "**Owed: Wyatt playtest — SHARD-PT-2 — the 5th concurrent Quickplay human lands on quickplay2 instead of \"couldn't join\".** Launch-day / public-post check — needs five real humans (Wyatt deferred 08-05). Rig already 5/5; SHARD-PT-1 PASSed on prod `9c333d1`. Prefer analytics: any `quickplay_shard_assigned` with `hops > 0` or `shard !== quickplay` counts.<br>1. When five humans can join Quickplay at once (public post), watch the 5th seat.<br>2. FAIL if they get the dead-end couldn't-join toast with no hop. PASS if they seat on an overflow shard (or analytics shows hops greater than 0).<br>3. Skip / leave open until launch day — do not FAIL for lack of five people.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "STORE-LANDMARKS-PT-1 — Storerooms quadrant signs",
+            "notes": "**Owed: Wyatt playtest — STORE-LANDMARKS-PT-1 — the four department signs should make the room easier to navigate.** Local build (`npm run dev:local`), not deployed.<br>1. Open Solo → The Storerooms on High. Drive through all four quadrants and look toward the outer corner: each should show a hanging RECEIVING, RETURNS, OVERSTOCK, or CLEARANCE sign with its own number.<br>2. Approach from both sides and confirm the wording is readable rather than mirrored, and the sign does not hide carts or the void lip.<br>3. Repeat one approach on Low. The same sign should remain, with no black frame, flicker, or obvious frame-rate regression.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "STORE-SUCTION-DRIFT-PT-1 — inward dust at the voids",
+            "notes": "**Owed: Wyatt playtest — STORE-SUCTION-DRIFT-PT-1 — the drifting motes should clarify suction without becoming visual noise.** Local build (`npm run dev:local`), not deployed.<br>1. Open Solo → The Storerooms on High. Stop just outside a corner void and watch the sparse motes: they should drift inward toward the opening, then fade rather than stream outward or hang motionless.<br>2. Drive and ram near the band. The motes should remain subtle and must not resemble pickups, obscure carts, or replace the existing amber hazard ring.<br>3. Repeat on Low and check all four voids retain some inward drift with no popping or shader artifacts.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "SLICKROCK-PLAY-PT-1 — Slickrock loads by id, spawns on the rock, hazards live",
+            "notes": "**Owed: Wyatt playtest — SLICKROCK-PLAY-PT-1 — the Slickrock promotion/spawn/hazard batch (SLICKROCK-PROMOTE-1, SPAWN-1, HAZARDS-1, SKIN-ALIGN-1).** Local build (`npm run dev:local?level=slickrockDivide`), not deployed.<br>1. Load the arena by its own id (not the old `?room=soloSlickrock` alias) and confirm the grade looks like the level authored it: warm desert haze, **not** the dark rave void, and the same overall brightness as before.<br>2. Start a solo round and watch spawn: carts must sit ON the cap at all four slots — no visible drop, no bounce on landing — and the same on every respawn after a fall.<br>3. Boost straight at the rim: nitro should abort before it carries you over the lip. Ram a cactus head-on and at an angle: one clean bounce per hit, no clipping through the top.<br>4. Drive a bot-heavy round and watch whether bots still walk/charge themselves off the rim — they should now keep clear.<br>5. Look at the tower ledges: rock breaks and the props standing on them should agree — nothing hanging in air or buried in the face.",
+            "ship1": null
+          },
+          {
+            "pri": "High",
+            "item": "NIGHT-SHIFT-LOOK-PT-1 — deck lighting, beams, metro, city grounding",
+            "notes": "**Owed: Wyatt playtest — NIGHT-SHIFT-LOOK-PT-1 — the Night Shift look batch (NIGHT-SHIFT-PRACTICALS-1, BEAM-GRADE-1, METRO-1, SKYLINE-WINDOWS-1, CITY-GROUNDING-1, LOW-BUDGET-1, PLINTH-1, SLAB-EDGE-1).** Local build (`npm run dev:local`), not deployed.<br>1. Solo → Night Shift on High. Drive a lap: the deck should read lit by its own warm wash on all four coping runs without any hot disc on the membrane — if a bright circle appears where no fixture is, the practicals are back at the wrong height.<br>2. Get KO'd and watch the deck: the warm wash should flare with the stage washes and the string lights, not stay frozen.<br>3. Look at the skyline: the four searchlight beams should read as bright cyan cones against the city, and the city should show window rows below the rooflines, not one glowing cap edge.<br>4. Watch a metro train cross for a full pass: it must never split into two pieces or run past the last pier, and its lit windows should clear the parapet.<br>5. Look at the stage plinths and ramp sides: blockwork/panel detail, not flat navy — and the ramp side should not have visibly finer grain than the plinth next to it.<br>6. Repeat on Low (touch default): the deck must still be lit — the practicals and one stage wash stay — while the skyline extras drop. Report frame rate if anything stutters.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "RAVE-FLOOR-PT-1 — Cart Rave edge, wear, stage neon, beat",
+            "notes": "**Owed: Wyatt playtest — RAVE-FLOOR-PT-1 — the Cart Rave floor and tempo batch (RAVE-SILHOUETTE-1, RAVE-WORLDWEAR-1, RAVE-STAGE-NEON-1, RAVE-BEAT-1, RAVE-PIT-ALBEDO-1).** Local build (`npm run dev:local`), not deployed.<br>1. Solo → Cart Rave. Let a cart fall (or watch from the spectator orbit) and look at the arena from below the floor: the disc should read as solid slab from the neon edge downward, with no open air inside its silhouette.<br>2. Watch the dancefloor for 30 s while driving: the faint skid arcs must stay where they were made — if they crawl around the arena, the wear is spinning again. Check the drink rings near the middle, damp patches at the rim and gaffer strips at the edge read as wear, not as glow.<br>3. Look at the stage: the neon frame and the three bars should sit at the same brightness as the lasers, and the 9 EQ bars should sweep left→right on a beat rather than flash as one block.<br>4. Stand in the crowd: the bounce should land on the same beat as the stage bars. If anything reads as a strobe or the room feels faster than the music, the tempo is wrong — say so.<br>5. Glance down a pit edge: the ribs and pipes should have plate detail and darken with depth, not read as one flat purple.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "STOREROOMS-FLOOR-PT-1 — wet floor, fallen sign, kill-edge read",
+            "notes": "**Owed: Wyatt playtest — STOREROOMS-FLOOR-PT-1 — the Storerooms floor story (STOREROOMS-WETFLOOR-1, STOREROOMS-EDGE-1).** Local build (`npm run dev:local`), not deployed.<br>1. Solo → The Storerooms. Drive to the stain under the ceiling gap near the east shelves: it should read as a DARK wet patch with a moving sheen and a hard tide line — not a flat grey decal. Check the fallen yellow sign beside it reads as a knocked-over A-frame at cart distance.<br>2. Look at the stain that sits on the void ramp (north-west void, west side): it must sit ON the ramp, not hover over the hole.<br>3. Drive up to any void lip and stop: there should be a hard light line where the floor's slab section is exposed, then darkness — the edge should look like a floor that has thickness.<br>4. Drive a full lap 3–5 m outside a void and check the worn approach band is a SQUARE halo hugging the hole, not a circle ballooning off the face midpoints.<br>5. Confirm nothing about cart handling changed at the lip (no new bumps, no new colliders) and frame rate is unchanged.",
             "ship1": null
           },
           {
@@ -1489,7 +1812,7 @@
       "Commit coherent changes. Do not split one behavior into ceremonial levers. Abort the wave if",
       "Game-card freeze: no commits to `tools/`, `.claude/hooks/`, `.agents/`, or Command Center styling.",
       "Timebox: ~45 min or 3 failed approaches → STATUS findings (5 lines) →",
-      "Done: Routine has focused checks green; Standard has focused checks plus `npm run qa` green",
+      "Done: Routine has focused checks green; Standard has focused checks plus `npm run qa` green;",
       "Post-lever: no notification-driven follow-ups, no baseline worktrees, no `npm run states` gate"
     ],
     "routing": [
@@ -1506,7 +1829,7 @@
       "`CART_COLORS` / `PALETTE` in `shared/palette.js` (re-exported from `src/config.js`, imported by `party/index.ts`) are the single source of truth for cart neon; keep them brand-aligned to the 2D roster — art-direction palette rule.",
       "The cart material traverse stays frozen.",
       "Rounds start only via `MSG.gameStart`. Round length: `ROUND_DURATION_MS` in",
-      "No camera lerp/slerp. `index.html` is menu markup (do not recreate `cart-rave-menu.html`).",
+      "No fixed-alpha per-frame camera lerp/slerp; dt-based damping is allowed. `index.html` is menu markup (do not recreate `cart-rave-menu.html`).",
       "Null-guard all cart access. Host migration: oldest connection; clear buffers / re-init P2P.",
       "Naming freeze for Worker / DO / `cartRave*` keys — docs/brand.md."
     ],

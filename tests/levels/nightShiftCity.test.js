@@ -388,11 +388,15 @@ describe("Night Shift city architecture", () => {
       if (Math.abs(p.y - tankRoof.roofY - 5.2) < 0.001 && Math.hypot(p.x - tankRoof.x, p.z - tankRoof.z) < 6) legs.push(p);
     }
     expect(legs).toHaveLength(4);
+    const cisterns = root.getObjectByName("night-shift-rooftop-cisterns");
+    const cisternCount = plan.buildings.filter(building => building.landmark === "wide-midrise").length;
+    expect(cisterns.geometry.type).toBe("LatheGeometry");
+    expect(cisterns.count).toBe(cisternCount);
     for (const leg of legs) expect(Math.max(Math.abs(leg.x), Math.abs(leg.z))).toBeGreaterThan(36);
     expect(architecture.diagnostics.lowBuildingCount).toBeGreaterThan(plan.lowBuildingCount);
     expect(architecture.diagnostics.lowWindowCount).toBeGreaterThan(0);
     expect(architecture.diagnostics.lowNeonSignCount).toBeGreaterThan(0);
-    expect(architecture.diagnostics.lowDrawCalls).toBe(12);
+    expect(architecture.diagnostics.lowDrawCalls).toBe(13);
     expect(architecture.streets.visible).toBe(true);
     const streetBounds = new THREE.Box3().setFromObject(architecture.streets);
     expect(streetBounds.max.y).toBeLessThan(-85);
@@ -425,8 +429,8 @@ describe("Night Shift city architecture", () => {
       .toBeGreaterThan(architecture.diagnostics.lowWindowCount);
     expect(architecture.diagnostics.fullNeonSignCount)
       .toBeGreaterThan(architecture.diagnostics.lowNeonSignCount);
-    // Unified .count-tiered window + crown-neon InstancedMeshes cut 2 draw calls (17 -> 15).
-    expect(architecture.diagnostics.fullDrawCalls).toBe(15);
+    // The cylindrical cisterns occupy one shared batch on both tiers.
+    expect(architecture.diagnostics.fullDrawCalls).toBe(16);
 
     architecture.dispose();
     expect(root.getObjectByName("night-shift-street-grid")).toBeUndefined();
@@ -952,8 +956,8 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
       { reducedMotion: false },
     );
 
-    expect(architecture.diagnostics.lowDrawCalls).toBe(12);
-    expect(architecture.diagnostics.fullDrawCalls).toBe(15);
+    expect(architecture.diagnostics.lowDrawCalls).toBe(13);
+    expect(architecture.diagnostics.fullDrawCalls).toBe(16);
     expect(architecture.diagnostics.metroViaductParts).toBeGreaterThan(15);
     expect(architecture.diagnostics.towerCraneParts).toBe(6);
     expect(architecture.diagnostics.ambientCity.metroCarCount).toBe(12);

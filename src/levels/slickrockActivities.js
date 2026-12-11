@@ -37,6 +37,11 @@ function batch(name, geometry, material, count) {
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.name = name;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  // * PERF-1 — all five of these props are 145–350 m out and rewrite their matrices every
+  // * frame, so the per-frame computeBoundingSphere() (5 calls plus a throwaway 3-element array
+  // * in each update) bought nothing: props that far out never leave the frustum and the test
+  // * is per-object, not per-instance anyway. Same call the bird flock already makes.
+  mesh.frustumCulled = false;
   return mesh;
 }
 
@@ -125,7 +130,11 @@ function createJumpers(material, riverX, waterY) {
     let canopyCount = 0;
     for (const flight of flights) {
       const elapsed = THREE.MathUtils.euclideanModulo(t + 5 - flight.delay, 32) - 1.8;
-      if (elapsed >= landingTime + 1.7) continue;
+      // * JUMPER-PRELAUNCH-1 — elapsed < 0 is the 1.8 s of each 32 s loop before the exit. Every
+      // * term is clamped there, so the jumper drew rigid and motionless in mid-air with the
+      // * canopy shut: always true at t = 0 for one flight, permanently true under reduced motion.
+      // * The exit is the first honest frame; nothing is drawn before it.
+      if (elapsed < 0 || elapsed >= landingTime + 1.7) continue;
       const fall = THREE.MathUtils.clamp(elapsed / freefallTime, 0, 1);
       const glide = THREE.MathUtils.clamp((elapsed - freefallTime) / glideTime, 0, 1);
       const glideX = glide * (1 + 1.30 * (1 - glide) ** 2);
@@ -162,8 +171,6 @@ function createJumpers(material, riverX, waterY) {
     bodies.instanceMatrix.needsUpdate = true;
     canopies.instanceMatrix.needsUpdate = true;
     if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
-    bodies.computeBoundingSphere();
-    canopies.computeBoundingSphere();
   }
 
   return { group, update };
@@ -197,23 +204,19 @@ function createRafts(material, riverX, waterY, routeEndZ) {
     oval(0, 0.045, 0, 1.11, 0.18, 2.55, 0x565055),
     oval(0, 0.53, -1.45, 0.36, 0.28, 0.43, 0x514d3b),
   ];
+  // * RAFT-SCALE-1 — the rim looks down from ~140 m at rafts 145–350 m away, roughly 8 px per
+  // * metre. At that size the crew were 1–3 px of lap, head, hat and two arms each: only the
+  // * 0.46 × 0.62 m vest block still carries colour, so that is all four paddlers keep.
   for (const [side, z, vest] of seats) {
-    const x = side * 0.73;
-    parts.push(
-      oval(x, 0.69, z + 0.18, 0.18, 0.13, 0.34, 0x39474b),
-      oval(x, 0.98, z, 0.23, 0.31, 0.155, vest),
-      oval(x, 1.29, z + 0.06, 0.12, 0.15, 0.12, 0xae7456),
-      oval(x, 1.37, z + 0.06, 0.148, 0.118, 0.149, 0xf1d8ad),
-      rod([x - side * 0.12, 1.10, z + 0.08], [x + side * 0.14, 1.00, z + 0.3], 0.066, 0x9e694e),
-      rod([x + side * 0.14, 1.10, z], [x + side * 0.35, 0.95, z + 0.26], 0.066, 0xb27858),
-    );
+    parts.push(oval(side * 0.73, 0.98, z, 0.23, 0.31, 0.155, vest));
   }
-  // Foam wake off the stern: two curls was a hint, four with a longer trail reads as a wake
-  // from the rim 460 ft above, and it rides the existing crew geometry so it costs no draw.
+  // * RAFT-SCALE-1 — same arithmetic for the wake: the old 0.23 m wide strips were a 2 px
+  // * smear from the rim. Two ~2 m wide bands trailing the stern are the smallest thing that
+  // * still reads as disturbed water from up there, and they ride the crew geometry, so the
+  // * whole flotilla's foam costs no extra draw call.
   for (const side of [-1, 1]) {
-    parts.push(oval(side * 0.83, -0.07, -2.55, 0.115, 0.026, 1.25, 0xd2e2d6));
-    parts.push(oval(side * 0.70, -0.08, -3.85, 0.086, 0.024, 0.95, 0xc3d8d0));
-    parts.push(oval(side * 0.52, -0.09, -5.05, 0.060, 0.022, 0.72, 0xb3cac4));
+    parts.push(oval(side * 1.0, -0.07, -2.9, 1.0, 0.026, 1.5, 0xd2e2d6));
+    parts.push(oval(side * 0.82, -0.08, -4.9, 0.9, 0.024, 1.2, 0xc3d8d0));
   }
   const crews = batch("slickrock-raft-crews", mergeParts(parts), material, flotilla.length);
 
@@ -224,6 +227,8 @@ function createRafts(material, riverX, waterY, routeEndZ) {
   ]);
   const paddles = batch("slickrock-raft-paddles", paddleGeo, material, flotilla.length * seats.length);
   group.add(hulls, crews, paddles);
+  // * PERF-1 — hoisted out of update: this list only flags the three uploads once per frame.
+  const raftMeshes = [hulls, crews, paddles];
 
   const raftPose = new THREE.Object3D();
   const paddlePose = new THREE.Object3D();
@@ -253,10 +258,7 @@ function createRafts(material, riverX, waterY, routeEndZ) {
         paddles.setMatrixAt(index * seats.length + i, matrix.multiplyMatrices(raftPose.matrix, paddlePose.matrix));
       }
     }
-    for (const mesh of [hulls, crews, paddles]) {
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.computeBoundingSphere();
-    }
+    for (const mesh of raftMeshes) mesh.instanceMatrix.needsUpdate = true;
   }
 
   return { group, update };

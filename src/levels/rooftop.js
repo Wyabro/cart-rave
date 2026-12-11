@@ -67,6 +67,10 @@ const DEFAULT_ROOFTOP_SPAWN_ANGLE_OFFSET = Math.PI / 4;
 const DEFAULT_SPAWN_SUPPORT_HALF_EXTENT = 3.55;
 const WALL_SLIDE_FRICTION = 0.15;
 const WALL_RESTITUTION = 0.75;
+// Single source for the stage LED wash: the lights are constructed with it AND the per-frame
+// reactive pass rewrites intensity from it, so the two can never disagree.
+const STAGE_BOUNCE_INTENSITY = 40;
+const STAGE_BOUNCE_DISTANCE = 40;
 
 /**
  * Blockout dimensions stay data-only so the geometry, Rapier colliders, and focused tests
@@ -251,7 +255,7 @@ function disposeMaterial(material) {
  * @param {import("@dimforge/rapier3d").World} world
  * @param {{ id?: string, x: number, y: number, z: number, width: number, height: number,
  *   depth: number, yaw?: number, topColliderInset?: number }} spec
- * @param {THREE.Material} material
+ * @param {THREE.Material | THREE.Material[]} material One material, or the six BoxGeometry groups.
  * @param {THREE.BufferGeometry[]} ownedGeometries
  * @param {THREE.Material[]} ownedMaterials
  * @param {any[]} bodies
@@ -263,7 +267,9 @@ function addBox(
   root, world, spec, material, ownedGeometries, ownedMaterials, bodies, handles, surface,
 ) {
   const geometry = new THREE.BoxGeometry(spec.width, spec.height, spec.depth);
-  const mesh = new THREE.Mesh(geometry, material);
+  // * The parameter accepts one material or the six BoxGeometry groups; the Mesh type stays
+  // * single-material so downstream consumers (perimeter shells, tests) keep their contract.
+  const mesh = new THREE.Mesh(geometry, /** @type {THREE.Material} */ (material));
   mesh.position.set(spec.x, spec.y, spec.z);
   mesh.rotation.y = spec.yaw ?? 0;
   mesh.castShadow = false;
@@ -271,7 +277,10 @@ function addBox(
   if (spec.id) mesh.name = `night-shift-prop-${spec.id}`;
   root.add(mesh);
   ownedGeometries.push(geometry);
-  if (!ownedMaterials.includes(material)) ownedMaterials.push(material);
+  // * A material array carries one entry per box face; each has to be owned for disposal.
+  for (const entry of Array.isArray(material) ? material : [material]) {
+    if (!ownedMaterials.includes(entry)) ownedMaterials.push(entry);
+  }
 
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.fixed().setTranslation(spec.x, spec.y, spec.z),
@@ -327,6 +336,7 @@ export function initRooftop(scene, world, config) {
     spawnPlatform: spawnPlatformMaterial,
     spawnSupport: spawnSupportMaterial,
     antennaPaint: ventMaterial,
+    fascia: slabSideMaterial,
   } = materialBundle.materials;
   const ownedGeometries = [];
   const ownedMaterials = [
@@ -362,24 +372,57 @@ export function initRooftop(scene, world, config) {
   const roofKey = new THREE.DirectionalLight(0xe4eeff, 3.35);
   // Align key light with the NNW moon quadrant (-82, 58, -235) to sculpt deck relief without SE glare.
   roofKey.position.set(-26, 42, -36);
-  const cityUplight = new THREE.PointLight(0xff7855, 42, 220, 2);
-  cityUplight.position.set(0, -28, 0);
+  // * NIGHT-SHIFT-PRACTICALS-1: `cityUplight` used to sit at y −28 with intensity 42 and range 220,
+  // * 28 m under the deck it was named for. Directly above it N·L is negative (the deck faces +Y),
+  // * and at the deck edge (36 m out, 28 m down, 45.6 m away) it delivered 42/45.6² = 0.020 against
+  // * the key's 3.35 — 0.6%, on faces no gameplay camera sees — while still occupying a light slot
+  // * in every opaque material's fragment loop. There is no position at which one centre-anchored
+  // * point light lights a 72 m square's fascia, so it is deleted rather than moved.
   // Colored club bounce: Side A (cyan) and Side B (violet) throw neon light across the wet deck.
   // High/Med only (toggled in applyQualityTier); keeps cart/launcher contrast intact.
   const stageBounceWestBase = new THREE.Color(0x35d9e8);
   const stageBounceEastBase = new THREE.Color(0xa35cff);
-  const stageBounceWest = new THREE.PointLight(0x35d9e8, 26, 34, 2);
+  const stageBounceWest = new THREE.PointLight(0x35d9e8, STAGE_BOUNCE_INTENSITY, STAGE_BOUNCE_DISTANCE, 2);
   stageBounceWest.position.set(-17, 4.6, 0);
-  const stageBounceEast = new THREE.PointLight(0xa35cff, 26, 34, 2);
+  const stageBounceEast = new THREE.PointLight(0xa35cff, STAGE_BOUNCE_INTENSITY, STAGE_BOUNCE_DISTANCE, 2);
   stageBounceEast.position.set(17, 4.6, 0);
-  root.add(moonHemi, roofKey, cityUplight, stageBounceWest, stageBounceEast);
+  // * Playing-surface practicals — one warm wash per coping run, hung on the festoon ring that IS
+  // * modelled there. They used to float at y 1.1, 4.2 m inboard of the nearest bulb and 2.5 m below
+  // * it, with nothing modelled at all: at 1.1 m and decay 2, intensity 40 delivered 40/1.1² = 33.1
+  // * against the key's 3.35 — a ~10× hotter disc than the sun on a light nobody could see, and one
+  // * that disagreed with the permanent pools baked into the deck albedo. On the festoon anchors
+  // * (radius 37.24, y 3.5) the same wash costs 12.
+  const copingWarm = 0xffb069;
+  const COPING_PRACTICAL_INTENSITY = 12;
+  const COPING_PRACTICAL_LOW_MUL = 0.6; // Low keeps the playfield lit; it just pays less for it
+  const copingPracticalAnchorR = 37.24; // festoon ring radius, nightShiftVisuals 2900
+  const copingPracticalY = 3.5; // festoon sag height, just inside the deck coping
+  const copingPracticals = [
+    [0, copingPracticalY, -copingPracticalAnchorR],
+    [0, copingPracticalY, copingPracticalAnchorR],
+    [-copingPracticalAnchorR, copingPracticalY, 0],
+    [copingPracticalAnchorR, copingPracticalY, 0],
+  ].map(([px, py, pz]) => {
+    const light = new THREE.PointLight(copingWarm, COPING_PRACTICAL_INTENSITY, 34, 2);
+    light.position.set(px, py, pz);
+    return light;
+  });
+  root.add(
+    moonHemi, roofKey, stageBounceWest, stageBounceEast, ...copingPracticals,
+  );
 
   for (const roof of NIGHT_SHIFT_BLOCKOUT_LAYOUT.mainRoofs) {
+    // * NIGHT-SHIFT-SLAB-EDGE-1: BoxGeometry group order is +X, -X, +Y, -Y, +Z, -Z. Only the top
+    // * face can use the 72 m plan bake; the four 72 x 0.6 m sides and the underside get the tiled
+    // * roof surface, which is the band a player looks along with a cart on the lip.
     addBox(root, world, {
       ...roof,
       y: FLOOR_TOP_Y - FLOOR_THICKNESS / 2,
       height: FLOOR_THICKNESS,
-    }, roofMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles, floorSurface);
+    }, [
+      slabSideMaterial, slabSideMaterial, roofMaterial, slabSideMaterial,
+      slabSideMaterial, slabSideMaterial,
+    ], ownedGeometries, ownedMaterials, bodies, recordColliderHandles, floorSurface);
   }
 
   for (const plinth of NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths) {
@@ -456,6 +499,14 @@ export function initRooftop(scene, world, config) {
       }
     }
     geometry.addGroup(groupStart, contourEnd - groupStart, materialIndex);
+    // * NIGHT-SHIFT-PLINTH-1: ExtrudeGeometry's WorldUVGenerator emits RAW METRES and the end caps
+    // * kept them — so a 19 x 3.4 m ramp wall tiled at 0.50 x 0.33 m through `utility` while the
+    // * plinth 4 m away tiled at 6.0 x 0.93 m: a 12x mismatch on the same map across a corner the
+    // * player drives past. Rewritten in 6 m tile units, matching the plinth face.
+    for (let vertex = endCaps.start; vertex < endCaps.start + endCaps.count; vertex += 1) {
+      uv.setXY(vertex, positions.getZ(vertex) / 6, positions.getY(vertex) / 6);
+    }
+    uv.needsUpdate = true;
     const mesh = new THREE.Mesh(geometry, [utilityPlinthMaterial, highRoofMaterial, roofMaterial]);
     mesh.name = ramp.x < 0 ? "night-shift-prop-west-ramp" : "night-shift-prop-east-ramp";
     mesh.receiveShadow = true;
@@ -641,14 +692,27 @@ export function initRooftop(scene, world, config) {
   const atmosphere = createNightShiftAtmosphere(scene, root);
   setShatterEnvironment({ arenaTheme: "rooftop" });
 
+  /** @type {boolean} */
+  let lowTier = false;
+
   function applyQualityTier(knobs) {
     cityArchitecture.applyQualityTier(knobs);
     arenaFinish.applyQualityTier(knobs);
     partyDressing.applyQualityTier(knobs);
     atmosphere.applyQualityTier(knobs);
-    cityUplight.visible = knobs.skyExtras !== false;
-    stageBounceWest.visible = knobs.skyExtras !== false;
+    // * `skyExtras` is the Classic SKY rig's flag. Using it for the deck's own lights meant Low —
+    // * which is the touch-device default — lost both stage washes AND all four practicals at once,
+    // * i.e. the entire authored playfield rig, over a 0.84-roughness deck whose albedo is ~0.10
+    // * sRGB. Only the second bounce is genuinely a sky extra; the rest degrade instead of dying,
+    // * the way `arenaFillLights` already does two knobs up in qualityTiers.
+    lowTier = knobs.skyExtras === false;
+    stageBounceWest.visible = true;
     stageBounceEast.visible = knobs.skyExtras !== false;
+    for (const practical of copingPracticals) practical.visible = true;
+    stageBounceWest.intensity = STAGE_BOUNCE_INTENSITY * (lowTier ? COPING_PRACTICAL_LOW_MUL : 1);
+    for (const practical of copingPracticals) {
+      practical.intensity = COPING_PRACTICAL_INTENSITY * (lowTier ? COPING_PRACTICAL_LOW_MUL : 1);
+    }
   }
   applyQualityTier(getQualityKnobs());
 
@@ -659,6 +723,7 @@ export function initRooftop(scene, world, config) {
     arenaFinish.dispose();
     partyDressing.dispose();
     cityArchitecture.dispose();
+    acBases.dispose();
     scene.remove(root);
     config.record.centerHole = previousCenterHole;
     scene.background = previousBackground;
@@ -690,9 +755,15 @@ export function initRooftop(scene, world, config) {
     triggerLauncherPulse: (launcherId) => arenaFinish.triggerLauncherPulse(launcherId),
     update: (timeMs) => {
       const reactive = sampleArenaReactive(timeMs);
-      const bounceIntensity = 26 * reactive.intensityMul;
-      stageBounceWest.intensity = bounceIntensity;
-      stageBounceEast.intensity = bounceIntensity;
+      const bounceBase = STAGE_BOUNCE_INTENSITY * (lowTier ? COPING_PRACTICAL_LOW_MUL : 1);
+      stageBounceWest.intensity = bounceBase * reactive.intensityMul;
+      stageBounceEast.intensity = bounceBase * reactive.intensityMul;
+      // * The practicals breathe with the same pass as the stages and the festoons. They used to be
+      // * frozen at 40 forever while everything around them chased a beat, and their pools are baked
+      // * permanently into the deck albedo — so the bake is the baseline and this rides on top.
+      const practicalBase = COPING_PRACTICAL_INTENSITY * (lowTier ? COPING_PRACTICAL_LOW_MUL : 1);
+      const practicalIntensity = practicalBase * (1 + reactive.koT * 0.5);
+      for (const practical of copingPracticals) practical.intensity = practicalIntensity;
       stageBounceWest.color.copy(stageBounceWestBase);
       stageBounceEast.color.copy(stageBounceEastBase);
       if (reactive.koT > 0) {

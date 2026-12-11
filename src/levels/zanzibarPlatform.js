@@ -20,6 +20,7 @@
 //   wins over the cart's 0.3 (Rapier's default Average produced a phantom ~0.175 bounce).
 
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
 // * SAMPLE ONLY. This module reads intensityMul and koT and never writes back, and it
 // * deliberately never reads `accentColor` — that is the cycling hue driving arena.js's
@@ -105,7 +106,7 @@ const BEAM_TOP_Y = 4.1; // meters — the dial plate's resting height (holoGroup
 // * value for months because a constructor was raised and the animator kept writing the old
 // * number. One value, one home, read back through userData.
 const BEAM_OPACITY = 0.13;
-const HOLO_SCAN_OPACITY = 0.34;
+const HOLO_SCAN_OPACITY = 0.26;
 // * Baseline lateral slip of the whole projection. Item 24 scales this with koT; on its own
 // * it is the idle instability that stops the holo reading as a solid object bolted to the air.
 const HOLO_JITTER_BASE = 0.012; // meters
@@ -117,6 +118,17 @@ const HOLO_JITTER_BASE = 0.012; // meters
 // * 11.5 cm, since the two sine products rarely peak together. A clear shudder, still a
 // * projection rather than an explosion.
 const HOLO_KO_JITTER_MUL = 12;
+// * Projection dropout. Every temporal term in this hologram is periodic, which is what made
+// * it read as a glass sculpture rather than a projection. These four values schedule a rare,
+// * short collapse: one window every ~12 s, ~3 rendered frames at 60 fps, 85% of the light
+// * gone and the slip multiplied up so the image jumps as it fails.
+const HOLO_GLITCH_BUCKET_S = 1.1; // seconds per hash bucket
+const HOLO_GLITCH_RATE = 0.09; // fraction of buckets that carry a dropout
+const HOLO_GLITCH_DURATION_S = 0.05; // length of one collapse
+const HOLO_GLITCH_DEPTH = 0.85; // fraction of opacity lost at the bottom of it
+// * Slip multiplier during a dropout. The image does not just dim — it jumps, which is what
+// * reads as electronics rather than as someone turning a lamp down.
+const HOLO_GLITCH_JITTER_MUL = 6;
 
 const BOLT_PITCH_M = 2.4; // meters between deck bolts along a seam — fixed pitch, not count
 const PODIUM_PANEL_TILE_M = 1.5; // meters of real steel per panelTex tile on the podium crown
@@ -1529,6 +1541,107 @@ function buildHologlyphTexture() {
 }
 
 /**
+ * Inner band — the SECOND register: live instrument data, not station identity.
+ *
+ * The two bands sit 0.7 m apart on the same axis and counter-rotate, so when the inner one was
+ * `glyphTex.clone()` it carried the identical SUNDIAL / SOL-07 / AZIMUTH / GNOMON / SYNC calls,
+ * histogram and packet grids at a 3.5× stretch — two copies of one instrument 0.7 m apart. This
+ * register is what a station band would actually scroll *under* its own name: ephemeris index,
+ * tide table, a numeric ruler, a solar-altitude readout.
+ *
+ * 1024 × 128 against a 9.74 m × 0.7 m band is 105 px/m across and 183 px/m up. A 256-tall
+ * clone gives 105 × 366 on the same surface, i.e. 3.5× anisotropic smear on the only
+ * self-describing text in the arena.
+ *
+ * @returns {THREE.CanvasTexture}
+ */
+export function buildHoloTelemetryTexture() {
+  const w = 1024;
+  const h = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, w, h);
+  const rng = makeCityRng(0x7c2e5b91);
+
+  // Same wash vocabulary as the outer band, thinner — this register is data, not signage.
+  const wash = ctx.createLinearGradient(0, 0, 0, h);
+  wash.addColorStop(0, "rgba(255,178,44,0)");
+  wash.addColorStop(0.5, "rgba(255,200,90,0.09)");
+  wash.addColorStop(1, "rgba(255,178,44,0)");
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, 0, w, h);
+
+  // Numeric ruler rails, top and bottom.
+  ctx.strokeStyle = "rgba(255,224,148,0.7)";
+  ctx.lineWidth = 1.5;
+  for (const y of [12, h - 12]) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+
+  // Ruler ticks off both rails: 8 px minor, 32 px major.
+  for (let x = 0; x < w; x += 8) {
+    const major = x % 32 === 0;
+    ctx.fillStyle = major ? "rgba(255,240,196,0.8)" : "rgba(255,185,65,0.34)";
+    ctx.fillRect(x, 12, major ? 2 : 1, major ? 10 : 5);
+    ctx.fillRect(x, h - 12 - (major ? 10 : 5), major ? 2 : 1, major ? 10 : 5);
+  }
+
+  // Tide trace — a low, slow wave in the middle of the band, periodic over w so the seam hides.
+  ctx.strokeStyle = "rgba(255,206,110,0.5)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let x = 0; x <= w; x += 6) {
+    const a = (x / w) * Math.PI * 2;
+    const y = h * 0.5 + Math.sin(a * 2) * 9 + Math.sin(a * 5 + 1.7) * 3;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Ephemeris row: signed four-figure readings, the instrument's own numbers only.
+  ctx.font = "12px monospace";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i < 26; i += 1) {
+    const x = 10 + i * 39 + rng() * 5;
+    const v = (rng() * 1.8 - 0.9).toFixed(2);
+    ctx.fillStyle = `rgba(255,${196 + Math.floor(rng() * 44)},${96 + Math.floor(rng() * 48)},${0.4 + rng() * 0.34})`;
+    ctx.fillText(v, x, rng() < 0.5 ? 30 : h - 30);
+  }
+
+  // Tide table columns: short stacked bars, the depth-of-water reading under the trace.
+  for (let x = 18; x < w; x += 46) {
+    const cols = 3 + Math.floor(rng() * 3);
+    for (let c = 0; c < cols; c += 1) {
+      const bh = 6 + rng() * 22;
+      ctx.fillStyle = `rgba(255,${168 + Math.floor(rng() * 56)},52,${0.18 + rng() * 0.3})`;
+      ctx.fillRect(x + c * 5, h * 0.5 - bh * 0.5, 3, bh);
+    }
+  }
+
+  // Sparse bit packets on the lower rail, same vocabulary as the outer band at half density.
+  for (let i = 0; i < 10; i += 1) {
+    const bx = Math.floor(rng() * (w - 40));
+    ctx.fillStyle = "rgba(255,242,202,0.45)";
+    for (let c = 0; c < 5; c += 1) {
+      if (rng() < 0.45) continue;
+      ctx.fillRect(bx + c * 6, h - 30, 4, 4);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  // * The most grazing-angle surface in the hologram, and the only one carrying characters.
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
  * Radial astrolabe dial face for the hologram gnomon plate — 512×512 with 64-degree
  * vernier ticks, segmented orbital arcs, concentric rings, and octagonal station frame.
  * @returns {THREE.CanvasTexture}
@@ -1988,6 +2101,147 @@ function makeStationStrut(x0, y0, z0, x1, y1, z1, w, d = w) {
 }
 
 /**
+ * Builds sparse radial deck dashes that give carts a readable steel surface beneath them.
+ * Four short marks per vertex lane leave the podium apron and kill edge visually distinct,
+ * and clear the raised conduits occupying every flat-mid lane on High. One merged mesh serves
+ * both quality tiers; these are visual-only deck markings.
+ *
+ * @param {number} apothem Deck apothem in meters.
+ * @param {number} podiumR Podium base circumradius in meters.
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialDeckGuideGeometry(apothem, podiumR = PODIUM_BASE_R) {
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [];
+  const startR = podiumR + 3.4;
+  const endR = apothem - 4.4;
+  for (let lane = 0; lane < OCT_SIDES; lane += 1) {
+    const a = VERTEX_OFFSET + lane * (Math.PI / 4);
+    for (let dash = 0; dash < 4; dash += 1) {
+      const r = startR + ((endR - startR) * (dash + 0.5)) / 4;
+      const mark = new THREE.BoxGeometry(1.25, 0.025, 0.11);
+      mark.rotateY(-a);
+      // * Half the slab height, so the mark's underside is the deck plate's top face (y 0
+      // * in level space — deckMesh sits at -DECK_THICKNESS / 2). At the old 0.035 the slab
+      // * spanned 0.0225→0.0475 and hung 2.25 cm of air under every dash.
+      mark.translate(Math.cos(a) * r, 0.0125, Math.sin(a) * r);
+      parts.push(mark);
+    }
+  }
+  return mergeStationParts(parts);
+}
+
+/**
+ * Derives the gnomon's cast shadow from the blade and the key light instead of authoring a
+ * length. The key sits at `atan2(SUN_HEIGHT, SUN_KEY_DISTANCE)` = 9.93°, so the blade tip at
+ * `GNOMON_TIP_Y` throws its shadow `GNOMON_TIP_Y / tan(9.93°)` ≈ 38.6 m from the blade axis —
+ * longer than the deck apothem (31.7 m). The real shadow is therefore clipped by the deck
+ * edge, not by a number. The decal this replaces was a fixed 19.7 m: it started 1.2 m clear of
+ * the podium base and stopped 1.3 m short of the rim, so the arena's title concept read as a
+ * rectangle floating in the middle of the apron.
+ *
+ * Width grows with distance because a penumbra widens; the strip starts at the blade's own
+ * 0.85 m section (`GNOMON_BASE_R · √2`) and ends roughly 3.5× wider.
+ *
+ * @param {number} apothem Deck apothem in meters.
+ * @param {number} podiumR Podium base circumradius in meters.
+ * @returns {{ nearR: number, farR: number, widthNear: number, widthFar: number,
+ *   azimuth: number, lengthM: number }}
+ */
+export function computeSundialShadowExtent(apothem, podiumR = PODIUM_BASE_R) {
+  // Away from the sun — the side a blade standing at the podium centre throws onto.
+  const azimuth = SUN_AZIMUTH + Math.PI;
+  // * Deck edge radius along an arbitrary azimuth is `apothem / cos(δ)`, δ measured off the
+  // * nearest flat's normal. Same relationship the dial's own octagon edge uses.
+  const edgeR = apothem / Math.cos(((azimuth + HALF_ANGLE) % (Math.PI / 4)) - HALF_ANGLE);
+  const tipReach = GNOMON_TIP_Y / Math.tan(Math.atan2(SUN_HEIGHT, SUN_KEY_DISTANCE));
+  // * 0.35 m of pad off the podium base, not the old 1.2 m gap. The frustum's own ~2.9 m
+  // * shadow at 9.93° is what the dark near end also stands in for.
+  const nearR = podiumR + 0.35;
+  const farR = Math.max(nearR + 1, Math.min(tipReach, edgeR));
+  const lengthM = farR - nearR;
+  const widthNear = GNOMON_BASE_R * Math.SQRT2;
+  return { nearR, farR, widthNear, widthFar: widthNear + lengthM * 0.13, azimuth, lengthM };
+}
+
+/**
+ * Flat taper strip in deck coordinates (`y = 0`) from `extent.nearR` to `extent.farR` along
+ * `extent.azimuth`, u across / v along. Built in deck space like the guide dashes above, so
+ * no mesh rotation is involved — the quad this replaces encoded its long axis as local +Y
+ * after `Rx(-90°)`, a convention that shipped 180° reversed once already.
+ *
+ * @param {{ nearR: number, farR: number, widthNear: number, widthFar: number, azimuth: number }} extent
+ * @param {number} [segments] Length subdivisions for the width ramp.
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialShadowGeometry(extent, segments = 8) {
+  const { nearR, farR, widthNear, widthFar, azimuth } = extent;
+  const ca = Math.cos(azimuth);
+  const sa = Math.sin(azimuth);
+  /** @type {number[]} */
+  const positions = [];
+  /** @type {number[]} */
+  const uvs = [];
+  /** @type {number[]} */
+  const indices = [];
+  for (let i = 0; i <= segments; i += 1) {
+    const t = i / segments;
+    const r = nearR + (farR - nearR) * t;
+    const halfW = (widthNear + (widthFar - widthNear) * t) * 0.5;
+    positions.push(ca * r - sa * halfW, 0, sa * r + ca * halfW);
+    positions.push(ca * r + sa * halfW, 0, sa * r - ca * halfW);
+    uvs.push(0, t, 1, t);
+    if (i < segments) {
+      const a = i * 2;
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  return geo;
+}
+
+/**
+ * Alpha envelope for the gnomon shadow decal: solid at the podium end (v 0) fading to nothing
+ * at the rim (v 1), multiplied by a cross-axis falloff so the strip has no straight sides —
+ * the defect the old flat-opacity quad shipped. White RGB so the material's `0x06080e` owns
+ * the colour.
+ *
+ * @returns {THREE.CanvasTexture}
+ */
+function buildSundialShadowTexture() {
+  const w = 64;
+  const h = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  // * Canvas y runs top-down and flipY maps v 0 to the bottom row, so stop 0 is the podium end.
+  const length = ctx.createLinearGradient(0, h, 0, 0);
+  length.addColorStop(0, "rgba(255,255,255,0.95)");
+  length.addColorStop(0.4, "rgba(255,255,255,0.78)");
+  length.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = length;
+  ctx.fillRect(0, 0, w, h);
+  // Cross-axis falloff, multiplied into what is already drawn.
+  const cross = ctx.createLinearGradient(0, 0, w, 0);
+  cross.addColorStop(0, "rgba(255,255,255,0)");
+  cross.addColorStop(0.22, "rgba(255,255,255,0.72)");
+  cross.addColorStop(0.5, "rgba(255,255,255,1)");
+  cross.addColorStop(0.78, "rgba(255,255,255,0.72)");
+  cross.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.fillStyle = cross;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = "source-over";
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
  * Builds the merged offshore navigation lattice-mast geometry for Sundial's four
  * perimeter aviation beacons. Local origin sits at fascia level `y = 0` (spanning
  * `-0.45 m` mount bracket up to `5.18 m` strobe guard cage); local `-Z` faces inward
@@ -2119,6 +2373,55 @@ export function buildSundialBollardHardwareGeometry() {
 }
 
 /**
+ * Amber crown collar, top stud and a fine flange-level foot ring. The foot ring reveals the
+ * post's base at chase height without adding a light or another draw call; all pieces share
+ * the existing instanced bollard LED mesh and stay inside the authored flange silhouette.
+ *
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialBollardLedGeometry() {
+  const crownRing = new THREE.CylinderGeometry(
+    BOLLARD_RADIUS * 1.005, BOLLARD_RADIUS * 1.005, 0.09, 18,
+  );
+  crownRing.translate(0, 1.495, 0);
+  const stud = new THREE.CylinderGeometry(BOLLARD_RADIUS * 0.34, BOLLARD_RADIUS * 0.42, 0.05, 12);
+  stud.translate(0, 1.665, 0);
+  // * Foot ring, seated ON the base flange rather than hung in the air above it. The flange
+  // * is a frustum 0.11 m tall running r 0.792 (deck) → 0.682 (top face at y 0.11), so the
+  // * ring's own outer edge has to stay inside 0.682: 0.55 · 1.18 = 0.649 centre + 0.026 tube
+  // * = 0.675 outer, a 7 mm inset from the top rim. Centre y 0.125 puts the tube bottom at
+  // * 0.099 — 11 mm into the flange face, so the ring reads as bedded into the chamfer — and
+  // * its crown 41 mm proud of that face, where a foot ring at chase height should be. The old
+  // * 1.38 / 0.135 pair was 77 mm outboard of the top rim at its centre line (outer edge
+  // * 0.785, i.e. 103 mm past 0.682) with its underside 76 mm of air above the flange at that
+  // * radius: floating, not seated.
+  const footRing = new THREE.TorusGeometry(BOLLARD_RADIUS * 1.18, 0.026, 4, 18);
+  footRing.rotateX(Math.PI / 2);
+  footRing.translate(0, 0.125, 0);
+  return mergeStationParts([crownRing, stud, footRing]);
+}
+
+/**
+ * Builds one under-canopy amber practical with two short side returns. The shallow U makes
+ * the launch bay readable from oblique chase views while retaining one instanced draw call.
+ * Local origin matches the original light bar at `(0, canopyY - 0.14, -1.15)` in booth space.
+ *
+ * @param {{ platformWidth: number }} B Booth config dimensions.
+ * @returns {THREE.BufferGeometry}
+ */
+export function buildSundialBoothBayLightGeometry(B) {
+  const front = new THREE.BoxGeometry(B.platformWidth * 0.72, 0.08, 0.16);
+  /** @type {THREE.BufferGeometry[]} */
+  const parts = [front];
+  for (const sx of [-B.platformWidth * 0.34, B.platformWidth * 0.34]) {
+    const side = new THREE.BoxGeometry(0.08, 0.08, 1.1);
+    side.translate(sx, 0, 0.47);
+    parts.push(side);
+  }
+  return mergeStationParts(parts);
+}
+
+/**
  * Builds the merged sculpted canopy hood for Sundial's spawn booths (wearing `slabMat`).
  * Local origin sits at `(0, canopyY, 0)` in booth space (`-Z` faces the arena deck).
  *
@@ -2136,10 +2439,19 @@ export function buildSundialBoothCanopyGeometry(B) {
   deck.translate(0, 0.0, 0.22);
   parts.push(deck);
 
-  // Angled forward visor brow overhanging the launch lip (-Z).
-  const visor = new THREE.BoxGeometry(cw * 0.98, 0.12, 0.92);
-  visor.rotateX(0.24);
-  visor.translate(0, -0.06, 0.22 - cd * 0.5 - 0.36);
+  // Folded leading edge: sunlit upper face, pitched nose and a return below it.
+  const visorProfile = new THREE.Shape();
+  visorProfile.moveTo(-0.14, 0.085);
+  visorProfile.lineTo(0.27, 0.075);
+  visorProfile.lineTo(0.79, -0.078);
+  visorProfile.lineTo(0.90, -0.165);
+  visorProfile.lineTo(0.74, -0.196);
+  visorProfile.lineTo(0.24, -0.056);
+  visorProfile.lineTo(-0.14, -0.065);
+  visorProfile.closePath();
+  const visorWidth = cw * 0.98;
+  const visor = new THREE.ExtrudeGeometry(visorProfile, { depth: visorWidth, bevelEnabled: false });
+  visor.rotateY(Math.PI / 2).translate(-visorWidth / 2, 0, 0.22 - cd * 0.5);
   parts.push(visor);
 
   // Tapered side fascia cheeks wrapping the canopy edges.
@@ -2157,13 +2469,47 @@ export function buildSundialBoothCanopyGeometry(B) {
   }
 
   // Rooftop HVAC / telemetry equipment module with angled housing + louver fins.
-  const pod = new THREE.BoxGeometry(cw * 0.42, 0.44, cd * 0.38);
+  const pod = new RoundedBoxGeometry(cw * 0.42, 0.44, cd * 0.38, 2, 0.11);
   pod.translate(-cw * 0.16, 0.3, 0.72);
   parts.push(pod);
   const podCap = new THREE.BoxGeometry(cw * 0.38, 0.08, cd * 0.34);
   podCap.translate(-cw * 0.16, 0.55, 0.72);
   parts.push(podCap);
 
+  return mergeStationParts(parts);
+}
+
+/** Salt-dulled hardware on the booth canopy, inside the existing roof overhang. */
+function buildSundialBoothFittingsGeometry(B) {
+  const parts = [];
+  const podX = -B.platformWidth * 0.98 * 0.16;
+  const podFront = 0.72 - B.platformDepth * 0.82 * 0.19;
+  const junctionX = B.platformWidth * 0.15;
+  const junctionZ = podFront + 0.12;
+  const box = (w, h, d, x, y, z, color) => {
+    const geo = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+    const tint = new THREE.Color(color);
+    const values = new Float32Array(geo.getAttribute("position").count * 3);
+    for (let i = 0; i < values.length; i += 3) tint.toArray(values, i);
+    geo.setAttribute("color", new THREE.BufferAttribute(values, 3));
+    parts.push(geo);
+  };
+
+  // Chalky deposits on the exposed lip, with darker recesses behind the louver blades.
+  box(1.46, 0.27, 0.07, podX, 0.32, podFront + 0.014, 0x3a4447);
+  for (const y of [0.23, 0.31, 0.39]) {
+    box(1.21, 0.034, 0.08, podX, y, podFront - 0.025, 0x9b9d8c);
+  }
+  box(0.64, 0.29, 0.49, junctionX, 0.245, junctionZ, 0x627b7a);
+  box(0.70, 0.063, 0.54, junctionX, 0.39, junctionZ, 0x9d9c83);
+  const cableLength = junctionX - podX - 0.9;
+  const cableX = junctionX - 0.33 - cableLength / 2;
+  for (const offset of [0, 0.13]) {
+    box(cableLength, 0.073, 0.073, cableX, 0.15, junctionZ + offset, 0x4e5046);
+  }
+  for (const x of [cableX - cableLength * 0.25, cableX + cableLength * 0.25]) {
+    box(0.09, 0.10, 0.28, x, 0.15, junctionZ + 0.065, 0xada68d);
+  }
   return mergeStationParts(parts);
 }
 
@@ -2269,13 +2615,15 @@ export function buildSundialBoothCommsGeometry() {
   parts.push(armLow);
 
   // Small angled telemetry dish aimed inward (-Z) toward the podium hologram.
-  const dishBack = new THREE.CylinderGeometry(0.42, 0.14, 0.16, 12);
-  dishBack.rotateX(Math.PI / 2 - 0.26);
-  dishBack.translate(0, 1.18, -0.18);
-  parts.push(dishBack);
-  const feedHorn = new THREE.CylinderGeometry(0.03, 0.04, 0.28, 6);
-  feedHorn.rotateX(Math.PI / 2 - 0.26);
-  feedHorn.translate(0, 1.12, -0.34);
+  // A concave reflector, rolled edge and solid backing read in silhouette against the sky.
+  const dish = new THREE.LatheGeometry([
+    [0, -0.065], [0.19, -0.055], [0.36, 0.045], [0.49, 0.18],
+    [0.49, 0.226], [0.465, 0.226], [0.35, 0.135], [0.20, 0.061], [0, 0.034],
+  ].map(([r, y]) => new THREE.Vector2(r, y)), 20);
+  dish.rotateX(-Math.PI / 2 + 0.26).translate(0, 1.24, -0.15);
+  parts.push(dish);
+  const feedHorn = new THREE.CylinderGeometry(0.06, 0.024, 0.28, 8);
+  feedHorn.rotateX(-Math.PI / 2 + 0.26).translate(0, 1.28, -0.34);
   parts.push(feedHorn);
 
   return mergeStationParts(parts);
@@ -2493,6 +2841,28 @@ export function buildSundialHoloTicksGeometry() {
     }
   }
   return mergeStationParts(parts);
+}
+
+/**
+ * Deterministic hologram dropout envelope: `0` while the projection is steady, up to `1` at the
+ * bottom of a collapse. The schedule is a hash of the time bucket, NOT `Math.random()` — a
+ * pinned `--t` capture phase has to reproduce frame for frame, or every diff against the
+ * arena's ~1.2% construction-noise floor measures the hash instead of the change.
+ *
+ * Buckets of `HOLO_GLITCH_BUCKET_S` are rolled once each; a roll under `HOLO_GLITCH_RATE`
+ * opens a `HOLO_GLITCH_DURATION_S` collapse at the head of that bucket. At 60 fps that is a
+ * three-frame dropout roughly every 12 s — rare enough to stay a malfunction, not a strobe.
+ *
+ * @param {number} timeMs Level update clock in milliseconds.
+ * @returns {number} 0 → 1 dropout depth.
+ */
+export function sundialHoloGlitch(timeMs) {
+  const t = timeMs * 0.001;
+  const bucket = Math.floor(t / HOLO_GLITCH_BUCKET_S);
+  const roll = Math.sin(bucket * 12.9898) * 43758.5453;
+  if (roll - Math.floor(roll) >= HOLO_GLITCH_RATE) return 0;
+  const phase = t - bucket * HOLO_GLITCH_BUCKET_S;
+  return phase >= HOLO_GLITCH_DURATION_S ? 0 : 1;
 }
 
 /**
@@ -4280,6 +4650,23 @@ function buildDeck(scene, world, config, circumR) {
   neonYellowMat.userData.baseEmissiveIntensity = 0.92;
   ownedMaterials.push(neonYellowMat);
 
+  // * Quiet midfield scale cues, deliberately separate from the brighter shared kill-edge /
+  // * podium material. One static merged mesh on BOTH tiers adds no animation, dynamic light,
+  // * post pass or per-frame update; the dashed radial rhythm reads as deck, not another rim.
+  const deckGuideMat = new THREE.MeshStandardMaterial({
+    color: 0x8f4c12,
+    emissive: 0xff9f2e,
+    emissiveIntensity: 0.48,
+    roughness: 0.58,
+    metalness: 0.1,
+  });
+  ownedMaterials.push(deckGuideMat);
+  const deckGuideGeo = buildSundialDeckGuideGeometry(apothem);
+  ownedGeometries.push(deckGuideGeo);
+  const deckGuides = new THREE.Mesh(deckGuideGeo, deckGuideMat);
+  deckGuides.userData.readabilityGuide = true;
+  group.add(deckGuides);
+
   // * The standing gnomon. It lives OUTSIDE holoGroup, on the level group, and all three
   // * consequences are deliberate — do not "fix" any of them:
   // *   1. IT DOES NOT BOB. holoGroup sines ±0.16 m every frame in update(); the blade never
@@ -4409,34 +4796,45 @@ function buildDeck(scene, world, config, circumR) {
     group.add(rimClamps);
   }
 
-  // * Gnomon shadow — long soft radial stripe opposite the sun so the podium sells "sundial".
-  // * Visual-only; does not track sun drift (subtle enough that static is fine at ±0.9°).
+  // * Gnomon shadow — the arena's title concept: the blade's shadow lying across the dial.
+  // * Length and azimuth are DERIVED (`computeSundialShadowExtent`), so the shadow cannot stop
+  // * short of where the blade actually throws it: the geometric reach is 38.6 m against a
+  // * 31.7 m apothem, so the deck edge clips it. Visual only; it does not track the ±0.9° sun
+  // * drift, which moves the tip <0.4 m — inside the soft far end, never a visible pop.
+  // * MEASURED 12-10, and it is the same ruling as item 34: this decal is photometrically
+  // * inert. A/B at the wide camera against a 0.26-opacity ablation moved 0.70% of the frame
+  // * and 0.76% of the deck band — indistinguishable from the ~1.2% construction-noise floor.
+  // * A white, fully opaque probe proved the strip DOES render (podium base → rim, anti-sun),
+  // * so the geometry is right and the value structure is the problem: the plate sits at
+  // * median 2.6/255, and 0.26 of 0x06080e over it is ~1 luma. A shadow that READS on this
+  // * deck has to be drawn in the one family that measures bright (amber emissive line-work),
+  // * which is a new device and Wyatt's call — do not "fix" this by raising the opacity.
   {
-    const shadowLen = apothem - PODIUM_BASE_R - 2.5;
-    const shadowGeo = new THREE.PlaneGeometry(2.8, shadowLen, 1, 1);
+    const extent = computeSundialShadowExtent(apothem);
+    const shadowGeo = buildSundialShadowGeometry(extent);
     ownedGeometries.push(shadowGeo);
+    const shadowTex = buildSundialShadowTexture();
+    ownedTextures.push(shadowTex);
     const shadowMat = new THREE.MeshBasicMaterial({
       color: 0x06080e,
+      map: shadowTex,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.26,
       depthWrite: false,
+      // * Bias and renderOrder now match the contact blobs (contactShadows.js:336-341). The
+      // * old -1 factor with no units was half the tuned bias on a near-0.1/far-1000 buffer,
+      // * and the deck's own quad dropped out in patches at 10-30 m without it.
       polygonOffset: true,
-      polygonOffsetFactor: -1,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -32,
+      toneMapped: false,
+      side: THREE.DoubleSide,
     });
     ownedMaterials.push(shadowMat);
     const shadow = new THREE.Mesh(shadowGeo, shadowMat);
-    shadow.rotation.x = -Math.PI / 2;
-    // Away from sun azimuth. Long axis is PlaneGeometry local +Y; after Rx(-π/2),
-    // rotation.z = -shadowAz - π/2 maps that axis onto (cos shadowAz, 0, sin shadowAz).
-    // (+π/2 was 180° reversed — long axis pointed back at the sun.)
-    const shadowAz = SUN_AZIMUTH + Math.PI;
-    const midR = PODIUM_BASE_R + 1.2 + shadowLen * 0.5;
-    shadow.position.set(
-      Math.cos(shadowAz) * midR,
-      0.025,
-      Math.sin(shadowAz) * midR,
-    );
-    shadow.rotation.z = -shadowAz - Math.PI / 2;
+    shadow.name = "SundialGnomonShadow"; // probe handle for the A/B above
+    shadow.position.y = 0.025;
+    shadow.renderOrder = -2;
     group.add(shadow);
   }
   const edgeLen = 2 * circumR * Math.sin(HALF_ANGLE);
@@ -4614,6 +5012,25 @@ function buildDeck(scene, world, config, circumR) {
   let holoCoreMat = null;
   /** @type {THREE.MeshBasicMaterial | null} */
   let holoDialMat = null;
+  // * The rest of the image: rings, octagon wire, spokes, ticks, spark and the dial's noon
+  // * line. Held here so the dropout in update() can take the WHOLE projection down, not just
+  // * the core and bands — see the holoDrop block for why a partial blackout reads as a bug.
+  /** @type {THREE.MeshBasicMaterial | null} */
+  let holoRingMatA = null;
+  /** @type {THREE.MeshBasicMaterial | null} */
+  let holoRingMatB = null;
+  /** @type {THREE.MeshBasicMaterial | null} */
+  let holoRingMatC = null;
+  /** @type {THREE.MeshBasicMaterial | null} */
+  let holoSpokeMat = null;
+  /** @type {THREE.MeshBasicMaterial | null} */
+  let holoTickMat = null;
+  /** @type {THREE.LineBasicMaterial | null} */
+  let holoOctMat = null;
+  /** @type {THREE.MeshBasicMaterial | null} */
+  let holoSparkMat = null;
+  /** @type {THREE.MeshBasicMaterial | null} */
+  let holoNoonLineMat = null;
   // * Projector + instability are High-only and stay null on Low (see the Low path below),
   // * so every read of these in update() must be null-guarded — same as the refs above.
   /** @type {THREE.Mesh | null} */
@@ -4661,14 +5078,17 @@ function buildDeck(scene, world, config, circumR) {
         side: THREE.DoubleSide,
         toneMapped: false,
       });
+      // * The authored value, stashed once so per-frame modulation (dropout, KO) can always
+      // * start from the same number instead of from whatever the previous frame wrote.
+      mat.userData.baseOpacity = opacity;
       ownedMaterials.push(mat);
       return mat;
     };
 
-    // --- Crystal core --- (both tiers; refined faceted octahedron + inner clarity)
-    const coreGeo = new THREE.OctahedronGeometry(0.46, 0);
+    // --- Crystal core --- (both tiers; compact warm facet, not a white billboard)
+    const coreGeo = new THREE.OctahedronGeometry(0.36, 0);
     ownedGeometries.push(coreGeo);
-    holoCoreMat = holoAdd(0xffe0a0, 0.62);
+    holoCoreMat = holoAdd(0xffe0a0, 0.46);
     holoCore = new THREE.Mesh(coreGeo, holoCoreMat);
     holoCore.position.y = 0.15;
     holoGroup.add(holoCore);
@@ -4679,7 +5099,7 @@ function buildDeck(scene, world, config, circumR) {
     holoBandMat = new THREE.MeshBasicMaterial({
       map: glyphTex,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.62,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -4694,12 +5114,12 @@ function buildDeck(scene, world, config, circumR) {
     holoGroup.add(holoBand);
 
     // --- Primary ring --- (both tiers, reduced segments on Low)
-    const ringMatA = holoAdd(0xffc25e, 0.7);
+    holoRingMatA = holoAdd(0xffc25e, 0.56);
     const holoRingGeo = new THREE.TorusGeometry(
       2.7, 0.055, lowQ ? 6 : 8, lowQ ? 24 : 48,
     );
     ownedGeometries.push(holoRingGeo);
-    holoRing = new THREE.Mesh(holoRingGeo, ringMatA);
+    holoRing = new THREE.Mesh(holoRingGeo, holoRingMatA);
     holoRing.rotation.x = Math.PI / 2;
     holoRing.position.y = 0.55;
     holoRing.userData.holoPart = "holoRing";
@@ -4717,15 +5137,18 @@ function buildDeck(scene, world, config, circumR) {
         side: THREE.DoubleSide,
         toneMapped: false,
       });
+      // * The authored value, stashed once so per-frame modulation (dropout, KO) can always
+      // * start from the same number instead of from whatever the previous frame wrote.
+      mat.userData.baseOpacity = opacity;
       ownedMaterials.push(mat);
       return mat;
     };
 
-    // Inner spark.
-    const sparkGeo = new THREE.SphereGeometry(0.18, 10, 8);
+    // Inner spark — a small warm glint, not a second white core stacked over the first.
+    const sparkGeo = new THREE.SphereGeometry(0.1, 10, 8);
     ownedGeometries.push(sparkGeo);
-    const sparkMat = holoAdd(0xffffff, 0.75);
-    const spark = new THREE.Mesh(sparkGeo, sparkMat);
+    holoSparkMat = holoAdd(0xffd9a0, 0.42);
+    const spark = new THREE.Mesh(sparkGeo, holoSparkMat);
     spark.position.y = 0.15;
     holoGroup.add(spark);
 
@@ -4735,7 +5158,7 @@ function buildDeck(scene, world, config, circumR) {
     holoDialMat = new THREE.MeshBasicMaterial({
       map: dialTex,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.58,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -4757,8 +5180,8 @@ function buildDeck(scene, world, config, circumR) {
     // * one casts, one is cast upon. Keep it flat and keep it radial.
     const noonLineGeo = new THREE.PlaneGeometry(0.12, 2.4);
     ownedGeometries.push(noonLineGeo);
-    const noonLineMat = holoAdd(0xffd090, 0.7);
-    const noonLine = new THREE.Mesh(noonLineGeo, noonLineMat);
+    holoNoonLineMat = holoAdd(0xffd090, 0.7);
+    const noonLine = new THREE.Mesh(noonLineGeo, holoNoonLineMat);
     noonLine.rotation.x = -Math.PI / 2;
     noonLine.position.set(
       Math.cos(SUN_AZIMUTH) * 1.1,
@@ -4770,16 +5193,17 @@ function buildDeck(scene, world, config, circumR) {
     holoGroup.add(noonLine);
 
     // --- Second glyph band (High only) ---
-    // * Clone so outer/inner bands can scroll UVs in opposite directions independently.
-    // * Cloned off the primary band's own map rather than rebuilding the canvas, since the
-    // * primary is built on both tiers above.
-    const glyphTexInner = holoBandMat.map.clone();
-    glyphTexInner.needsUpdate = true;
+    // * ITS OWN REGISTER, never a clone of the outer band (audit item 24). The two bands sit
+    // * 0.7 m apart and counter-rotate; when the inner one was `holoBandMat.map.clone()` it
+    // * scrolled the same station name, histogram and packet grid past the camera at a 3.5×
+    // * stretch, which turned the choreography into duplicated wallpaper. The outer band says
+    // * who the station is; this one reads out what it measures.
+    const glyphTexInner = buildHoloTelemetryTexture();
     ownedTextures.push(glyphTexInner);
     holoBandInnerMat = new THREE.MeshBasicMaterial({
       map: glyphTexInner,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.38,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -4793,12 +5217,12 @@ function buildDeck(scene, world, config, circumR) {
     holoGroup.add(holoBandInner);
 
     // --- Counter-rotating rings 2 and 3 (High only; ring 1 is built on both tiers above) ---
-    const ringMatB = holoAdd(0xff9a40, 0.55);
-    const ringMatC = holoAdd(0xffe0a0, 0.45);
+    holoRingMatB = holoAdd(0xff9a40, 0.46);
+    holoRingMatC = holoAdd(0xffe0a0, 0.34);
 
     const outerRingGeo = new THREE.TorusGeometry(3.25, 0.04, 8, 48);
     ownedGeometries.push(outerRingGeo);
-    holoRingOuter = new THREE.Mesh(outerRingGeo, ringMatB);
+    holoRingOuter = new THREE.Mesh(outerRingGeo, holoRingMatB);
     holoRingOuter.rotation.x = Math.PI / 2;
     holoRingOuter.position.y = -0.45;
     holoGroup.add(holoRingOuter);
@@ -4806,7 +5230,7 @@ function buildDeck(scene, world, config, circumR) {
     // Tilted orbital ring for 3D silhouette (not just stacked flat discs).
     const tiltRingGeo = new THREE.TorusGeometry(2.95, 0.035, 8, 40);
     ownedGeometries.push(tiltRingGeo);
-    holoRingTilt = new THREE.Mesh(tiltRingGeo, ringMatC);
+    holoRingTilt = new THREE.Mesh(tiltRingGeo, holoRingMatC);
     holoRingTilt.rotation.x = Math.PI / 2.6;
     holoRingTilt.rotation.z = 0.35;
     holoRingTilt.position.y = 0.1;
@@ -4820,30 +5244,31 @@ function buildDeck(scene, world, config, circumR) {
     }
     const octGeo = new THREE.BufferGeometry().setFromPoints(octPts);
     ownedGeometries.push(octGeo);
-    const octMat = new THREE.LineBasicMaterial({
+    holoOctMat = new THREE.LineBasicMaterial({
       color: 0xffd080,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.5,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
     });
-    ownedMaterials.push(octMat);
-    const octLine = new THREE.Line(octGeo, octMat);
+    holoOctMat.userData.baseOpacity = 0.5;
+    ownedMaterials.push(holoOctMat);
+    const octLine = new THREE.Line(octGeo, holoOctMat);
     octLine.position.y = 0.55;
     holoGroup.add(octLine);
 
     // Floating radial spokes (8 tapered astrolabe vanes merged into 1 draw call).
     const spokeGeo = buildSundialHoloSpokesGeometry();
     ownedGeometries.push(spokeGeo);
-    const spokeMat = holoAdd(0xffc070, 0.54);
-    holoGroup.add(new THREE.Mesh(spokeGeo, spokeMat));
+    holoSpokeMat = holoAdd(0xffc070, 0.44);
+    holoGroup.add(new THREE.Mesh(spokeGeo, holoSpokeMat));
 
     // Slender needle-tapered vertical degree ticks + cardinal brackets (1 draw call).
     const tickGeo = buildSundialHoloTicksGeometry();
     ownedGeometries.push(tickGeo);
-    const tickMat = holoAdd(0xffb454, 0.56);
-    holoGroup.add(new THREE.Mesh(tickGeo, tickMat));
+    holoTickMat = holoAdd(0xffb454, 0.46);
+    holoGroup.add(new THREE.Mesh(tickGeo, holoTickMat));
 
     // * SCAN PLANE — the projection's refresh sweeping through itself. Parented INTO
     // * holoGroup, unlike the beam, because it belongs to the image rather than to the
@@ -4959,21 +5384,7 @@ function buildDeck(scene, world, config, circumR) {
   );
   bollardDrumGeo.translate(0, 0.11 + (BOLLARD_HEIGHT - 0.22) * 0.5, 0);
   const bollardHardwareGeo = buildSundialBollardHardwareGeometry();
-  const bollardLedParts = [
-    (() => {
-      const ring = new THREE.CylinderGeometry(
-        BOLLARD_RADIUS * 1.005, BOLLARD_RADIUS * 1.005, 0.09, BOLLARD_SEGMENTS,
-      );
-      ring.translate(0, 1.495, 0);
-      return ring;
-    })(),
-    (() => {
-      const stud = new THREE.CylinderGeometry(BOLLARD_RADIUS * 0.34, BOLLARD_RADIUS * 0.42, 0.05, 12);
-      stud.translate(0, 1.665, 0);
-      return stud;
-    })(),
-  ];
-  const bollardLedGeo = mergeStationParts(bollardLedParts);
+  const bollardLedGeo = buildSundialBollardLedGeometry();
   ownedGeometries.push(bollardDrumGeo, bollardHardwareGeo, bollardLedGeo);
 
   const bollardDrums = new THREE.InstancedMesh(bollardDrumGeo, bollardMat, OCT_SIDES);
@@ -5206,6 +5617,9 @@ function buildDeck(scene, world, config, circumR) {
       const reactive = sampleArenaReactive(timeMs);
       const koMul = reactive.intensityMul;
       const koT = reactive.koT;
+      // * Dropout depth, 0 → 1. High only, matching the build: Low's reduced hologram has no
+      // * projector and no instability, so it does not get a malfunction either.
+      let holoGlitch = 0;
       holoGroup.position.y = PODIUM_HEIGHT + HOLO_HOVER_Y + Math.sin(t * 1.15) * 0.16;
       // * Instability. A projection that never slips reads as a solid object hung in the
       // * air. Products of two mismatched sines give an unpredictable few-millimetre slip
@@ -5216,7 +5630,9 @@ function buildDeck(scene, world, config, circumR) {
       // * not what costs Low its frames, but a reduced tier that quietly runs the full
       // * animation set is how a "reduced" path stops being one.
       if (!lowQ) {
-        const slip = HOLO_JITTER_BASE * (1 + koT * HOLO_KO_JITTER_MUL);
+        holoGlitch = sundialHoloGlitch(timeMs);
+        const slip =
+          HOLO_JITTER_BASE * (1 + koT * HOLO_KO_JITTER_MUL + holoGlitch * HOLO_GLITCH_JITTER_MUL);
         holoGroup.position.x = Math.sin(t * 37.0) * Math.sin(t * 11.3) * slip;
         holoGroup.position.z = Math.sin(t * 29.0) * Math.sin(t * 7.7) * slip;
       }
@@ -5250,22 +5666,54 @@ function buildDeck(scene, world, config, circumR) {
       // Opacity breathe — hot core, readable bands, soft rings.
       // * Each is the existing sine baseline × koMul. The sine is what animates outside a KO
       // * and stays the author of the look; koMul only lifts the whole curve during one.
-      if (holoBandMat) holoBandMat.opacity = (0.68 + 0.14 * Math.sin(t * 1.7)) * koMul;
-      if (holoBandInnerMat) holoBandInnerMat.opacity = (0.4 + 0.12 * Math.sin(t * 2.1 + 1.0)) * koMul;
-      if (holoCoreMat) holoCoreMat.opacity = (0.75 + 0.18 * Math.sin(t * 2.6)) * koMul;
-      if (holoDialMat) holoDialMat.opacity = (0.62 + 0.12 * Math.sin(t * 1.1)) * koMul;
+      // * `holoDrop` is applied last so a dropout cannot be cancelled by a KO flash: during
+      // * one the whole image goes to 15% for ~3 frames and snaps back. The beam only dips to
+      // * 40% — a source that fails completely reads as a broken arena, one that stutters
+      // * reads as electronics.
+      const holoDrop = 1 - holoGlitch * HOLO_GLITCH_DEPTH;
+      if (holoBandMat) holoBandMat.opacity = (0.5 + 0.1 * Math.sin(t * 1.7)) * koMul * holoDrop;
+      if (holoBandInnerMat) {
+        holoBandInnerMat.opacity = (0.32 + 0.08 * Math.sin(t * 2.1 + 1.0)) * koMul * holoDrop;
+      }
+      if (holoCoreMat) holoCoreMat.opacity = (0.46 + 0.1 * Math.sin(t * 2.6)) * koMul * holoDrop;
+      if (holoDialMat) holoDialMat.opacity = (0.48 + 0.08 * Math.sin(t * 1.1)) * koMul * holoDrop;
       if (holoBeamMat) {
         // * The projector flares with its projection, or the beam visibly detaches from the
         // * hologram at exactly the moment a player is looking at it.
         const beamBase = holoBeamMat.userData.baseOpacity ?? BEAM_OPACITY;
-        holoBeamMat.opacity = beamBase * koMul;
+        holoBeamMat.opacity = beamBase * koMul * (1 - holoGlitch * 0.6);
       }
+      // * The structural layers take the dropout too. Until this existed only the core, the
+      // * two bands and the dial dimmed, so a glitch read as two bands blinking while the
+      // * rings, octagon wire, spokes, ticks, spark and noon line kept their authored opacity
+      // * at full brightness — a projection that fails has to fail as a whole. No koMul here:
+      // * these layers were never KO-reactive (the sine breathe above animates on its own),
+      // * so multiplying them by the KO flash would change the shipped look, which is not what
+      // * the dropout fix is allowed to do. Base opacity is the authored value stashed in
+      // * holoAdd at construction — same convention as the beam and scan above, and the reason
+      // * a dropout cannot be cancelled by a previous frame's write.
+      const ringABase = holoRingMatA?.userData.baseOpacity ?? 0.56;
+      const ringBBase = holoRingMatB?.userData.baseOpacity ?? 0.46;
+      const ringCBase = holoRingMatC?.userData.baseOpacity ?? 0.34;
+      const spokeBase = holoSpokeMat?.userData.baseOpacity ?? 0.44;
+      const tickBase = holoTickMat?.userData.baseOpacity ?? 0.46;
+      const octBase = holoOctMat?.userData.baseOpacity ?? 0.5;
+      const sparkBase = holoSparkMat?.userData.baseOpacity ?? 0.42;
+      const noonBase = holoNoonLineMat?.userData.baseOpacity ?? 0.7;
+      if (holoRingMatA) holoRingMatA.opacity = ringABase * holoDrop;
+      if (holoRingMatB) holoRingMatB.opacity = ringBBase * holoDrop;
+      if (holoRingMatC) holoRingMatC.opacity = ringCBase * holoDrop;
+      if (holoSpokeMat) holoSpokeMat.opacity = spokeBase * holoDrop;
+      if (holoTickMat) holoTickMat.opacity = tickBase * holoDrop;
+      if (holoOctMat) holoOctMat.opacity = octBase * holoDrop;
+      if (holoSparkMat) holoSparkMat.opacity = sparkBase * holoDrop;
+      if (holoNoonLineMat) holoNoonLineMat.opacity = noonBase * holoDrop;
       // Scroll glyph UV for living data stream.
       // * No `needsUpdate` here, deliberately. `offset` reaches the shader through the
       // * texture's own matrix (matrixAutoUpdate) as the `uvTransform` uniform — the
       // * image never changes, only where it is sampled. `needsUpdate = true` re-uploads
-      // * all 512x128 RGBA pixels of BOTH bands (they are separate textures, the inner
-      // * one is a clone) every update tick, ~30 MB/s at 60fps, to move two floats.
+      // * every RGBA pixel of BOTH band canvases (1024×256 identity + 1024×128 telemetry)
+      // * every update tick, ~30 MB/s at 60fps, to move two floats.
       // * Measured: 44 re-uploads per 90 rAF frames before this was removed. Do not add
       // * it back — the scroll still runs without it.
       // * Rates stay non-harmonic (8:11) so the two bands never re-phase into a visible
@@ -5378,13 +5826,18 @@ function buildZanzibarBooths(
   // Instanced offshore launch-bay canopy, structural frame + X-bracing, under-canopy
   // warm amber light bar, and braced comms mast + telemetry dish shared across all 4 booths.
   const canopyGeo = buildSundialBoothCanopyGeometry(B);
+  const fittingsGeo = buildSundialBoothFittingsGeometry(B);
+  const fittingsMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.76, metalness: 0.2 });
   const frameGeo = buildSundialBoothFrameGeometry(B);
-  const bayLightGeo = new THREE.BoxGeometry(B.platformWidth * 0.72, 0.08, 0.16);
+  const bayLightGeo = buildSundialBoothBayLightGeometry(B);
   const antennaGeo = buildSundialBoothCommsGeometry();
   const antennaTipGeo = new THREE.SphereGeometry(0.12, 8, 6);
-  ownedGeometries.push(canopyGeo, frameGeo, bayLightGeo, antennaGeo, antennaTipGeo);
+  ownedGeometries.push(canopyGeo, fittingsGeo, frameGeo, bayLightGeo, antennaGeo, antennaTipGeo);
+  ownedMaterials.push(fittingsMat);
 
   const canopies = new THREE.InstancedMesh(canopyGeo, slabMat, 4);
+  const fittings = new THREE.InstancedMesh(fittingsGeo, fittingsMat, 4);
+  fittings.name = "sundial-booth-electrical-fittings";
   const boothFrames = new THREE.InstancedMesh(frameGeo, legMat, 4);
   const bayLights = new THREE.InstancedMesh(bayLightGeo, railNeonMat, 4);
   const antennas = new THREE.InstancedMesh(antennaGeo, legMat, 4);
@@ -5490,6 +5943,7 @@ function buildZanzibarBooths(
 
     place(0, canopyY, 0);
     canopies.setMatrixAt(i, _dummy.matrix);
+    fittings.setMatrixAt(i, _dummy.matrix);
     place(0, 0, 0);
     boothFrames.setMatrixAt(i, _dummy.matrix);
     place(0, canopyY - 0.14, -1.15);
@@ -5501,11 +5955,13 @@ function buildZanzibarBooths(
   }
 
   canopies.instanceMatrix.needsUpdate = true;
+  fittings.instanceMatrix.needsUpdate = true;
   boothFrames.instanceMatrix.needsUpdate = true;
   bayLights.instanceMatrix.needsUpdate = true;
   antennas.instanceMatrix.needsUpdate = true;
   antennaTips.instanceMatrix.needsUpdate = true;
   group.add(canopies);
+  group.add(fittings);
   group.add(boothFrames);
   group.add(bayLights);
   group.add(antennas);

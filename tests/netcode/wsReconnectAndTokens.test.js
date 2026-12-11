@@ -117,10 +117,32 @@ describe("WS reconnect cleanup, per-room tokens, and migration teardown", () => 
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     disconnectPartySession();
     P2P.closeAllConnections();
     registerGameCallbacks({});
     setRefs({ getAllCartsRef: () => null });
+  });
+
+  it("still sends MSG.join when persistent storage reads and writes are denied", () => {
+    vi.stubGlobal("localStorage", {
+      getItem() {
+        throw new DOMException("Storage denied", "SecurityError");
+      },
+      setItem() {
+        throw new DOMException("Storage denied", "SecurityError");
+      },
+    });
+
+    expect(() => initNetcode("quickplay")).not.toThrow();
+    const ws = socketInstances[socketInstances.length - 1];
+    expect(() => ws._emit("open")).not.toThrow();
+    const join = ws.sent.find((m) => m.type === MSG.join);
+    expect(join).toMatchObject({ type: MSG.join, sessionToken: "" });
+    expect(join.clientId).toEqual(expect.any(String));
+    expect(join.clientId.length).toBeGreaterThan(0);
+    expect(join.name).toMatch(/^PLAYER\d{4}$/);
   });
 
   it("keys cartRaveSessionToken per room so hopping quickplay -> quickplay2 preserves Room 1 token", () => {

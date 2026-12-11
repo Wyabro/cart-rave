@@ -1,0 +1,453 @@
+import * as T from "three";
+import { RAPIER } from "../physics/rapierInstance.js";
+import { gameStore, RoundPhase } from "../stores/gameStore.js";
+import { getRoundElapsedMs } from "../roundClock.js";
+import { playCheckoutBag, playCheckoutBell } from "../sfxSynth.js";
+import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
+import { buildCheckoutArt } from "./lastCheckoutArt.js";
+
+const EDGE = 27;
+const LANE = 6;
+const CORNER_RADIUS = 4;
+const COUNTER_DEPTH = 1.8;
+const SPAWN_RING_RADIUS = Math.SQRT2 * 16;
+const SPEED = 6;
+const BELT_GRIP = 6.5;
+const LENGTH = EDGE - LANE;
+const FINAL = ROUND_DURATION_MS / 1000 - 30;
+const WARNING_SECONDS = 2;
+const ARROW_FLIP_HALF_SECONDS = 0.16;
+const LAMPS_PER_SIDE = 8;
+const FINAL_PERIOD = 7.5;
+const LANE_OUTWARD = [-1, 1, -1, 1];
+const BAG_MOUTH_Y = -2.65;
+
+// The tread displacement is the integral of the same speed curve used by physics.
+// Each reversal brakes for one second, then accelerates in the other direction.
+export function checkoutPhase(seconds) {
+  const t = Math.max(0, seconds);
+  const endgame = t >= FINAL;
+  const period = endgame ? FINAL_PERIOD : 15;
+  const local = endgame ? t - FINAL : t;
+  const index = Math.floor(local / period);
+  const age = local - index * period;
+  const sign = (index + (endgame ? FINAL / 15 : 0)) % 2 === 0 ? 1 : -1;
+  const remaining = period - age;
+  const ramp = Math.min(1, age, remaining);
+  const distance = age < 1 ? age * age / 2 : remaining < 1
+    ? period - 1 - remaining * remaining / 2 : age - 0.5;
+  const base = index % 2 ? period - 1 : 0;
+  return { speed: SPEED * sign * ramp, offset: SPEED * (base + sign * distance),
+    direction: sign, remaining, age, endgame };
+}
+
+// Positive speed travels from the scanner toward that lane's bag. FINAL SALE
+// shortens the same reversal cycle; it never introduces a faster belt to unlearn.
+export function checkoutLaneVelocity(seconds, lane) {
+  return checkoutPhase(seconds).speed * LANE_OUTWARD[lane];
+}
+
+function elapsed() {
+  return (getRoundElapsedMs(gameStore.getState().roundStartedAtMs) ?? 0) / 1000;
+}
+
+export function initLastCheckout(scene, world, config, options = {}) {
+  const root = new T.Group();
+  root.name = "The Last Checkout";
+  const materials = new Map();
+  function material(color) {
+    if (!materials.has(color)) materials.set(color, new T.MeshStandardMaterial({ color, roughness: 0.63 }));
+    return materials.get(color);
+  }
+  // * One geometry per (w, h, d): the level is ~200 boxes over six distinct shapes — 84 identical
+  // * lane bars, 64 identical lamps — and a fresh `BoxGeometry` each was 200 uploads per load.
+  const geometries = new Map();
+  function boxGeometry(w, h, d) {
+    const key = `${w},${h},${d}`;
+    let geometry = geometries.get(key);
+    if (!geometry) {
+      geometry = new T.BoxGeometry(w, h, d);
+      geometries.set(key, geometry);
+    }
+    return geometry;
+  }
+  function box(parent, x, y, z, w, h, d, color) {
+    const mesh = new T.Mesh(boxGeometry(w, h, d), material(color));
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+    return mesh;
+  }
+  const lampOff = material(0x53595a);
+  const lampAmber = new T.MeshStandardMaterial({
+    color: 0xce5e09, emissive: 0xe66a09, emissiveIntensity: 0.7,
+  });
+  const lampBright = new T.MeshStandardMaterial({
+    color: 0xffd280, emissive: 0xff9d24, emissiveIntensity: 2.1,
+  });
+  const footprint = [];
+  const shape = new T.Shape();
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2;
+    for (let j = 0; j <= 6; j++) {
+      const angle = a + j * Math.PI / 12;
+      const x = Math.sign(Math.cos(a + Math.PI / 4)) * (EDGE - CORNER_RADIUS)
+        + CORNER_RADIUS * Math.cos(angle);
+      const z = Math.sign(Math.sin(a + Math.PI / 4)) * (EDGE - CORNER_RADIUS)
+        + CORNER_RADIUS * Math.sin(angle);
+      if (!i && !j) shape.moveTo(x, -z); else shape.lineTo(x, -z);
+      footprint.push(x, 0, z, x, -COUNTER_DEPTH, z);
+    }
+  }
+  shape.closePath();
+  const counter = new T.Mesh(
+    new T.ExtrudeGeometry(shape, { depth: COUNTER_DEPTH, bevelEnabled: false }),
+    material(0x4e9692),
+  );
+  counter.rotation.x = -Math.PI / 2;
+  counter.position.y = -COUNTER_DEPTH;
+  root.add(counter);
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  // Use the same rim as the visible counter, with a welded, coplanar top.
+  // The convex hull yielded unstable contact normals under parked round cuboids.
+  const triangles = [];
+  const topCenter = footprint.length / 3;
+  const bottomCenter = topCenter + 1;
+  for (let a = 0; a < topCenter; a += 2) {
+    const b = (a + 2) % topCenter;
+    triangles.push(topCenter, b, a, bottomCenter, a + 1, b + 1);
+    triangles.push(a, b, b + 1, a, b + 1, a + 1);
+  }
+  footprint.push(0, 0, 0, 0, -COUNTER_DEPTH, 0);
+  const floorFlags = RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES | RAPIER.TriMeshFlags.ORIENTED;
+  const collider = world.createCollider(RAPIER.ColliderDesc.trimesh(
+    new Float32Array(footprint), new Uint32Array(triangles), floorFlags,
+  ).setFriction(config.cart.friction), body);
+  const art = buildCheckoutArt(root, shape, EDGE, LANE);
+  const scanner = art.buildScanner(LANE * 2);
+  // * The direction arrows live on hinged plates in the cream edge trim, never painted on the
+  // * tread: a painted arrow points the old way while the rubber rolls it backwards, and the
+  // * snap-over is half the machine's performance at a reversal.
+  const plateTexture = (() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#22333c";
+    ctx.fillRect(0, 0, 128, 256);
+    ctx.strokeStyle = "#f5ce89";
+    ctx.lineWidth = 7;
+    ctx.strokeRect(4, 4, 120, 248);
+    ctx.fillStyle = "#ffeec4";
+    for (const top of [26, 132]) {
+      ctx.beginPath();
+      ctx.moveTo(64, top);
+      ctx.lineTo(114, top + 92);
+      ctx.lineTo(84, top + 92);
+      ctx.lineTo(64, top + 50);
+      ctx.lineTo(44, top + 92);
+      ctx.lineTo(14, top + 92);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const map = new T.CanvasTexture(canvas);
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 4;
+    return map;
+  })();
+  const plateMaterial = new T.MeshStandardMaterial({
+    map: plateTexture, side: T.DoubleSide, roughness: 0.52,
+  });
+  const plateGeometry = new T.PlaneGeometry(0.58, 1.5);
+  const lanes = [];
+  for (let i = 0; i < 4; i++) {
+    const group = new T.Group();
+    group.rotation.y = i * Math.PI / 2;
+    root.add(group);
+    const mid = LANE + LENGTH / 2;
+    box(group, 0, 0.008, mid, LANE * 2, 0.016, LENGTH, 0x2d3942);
+    for (const side of [-1, 1]) {
+      box(group, side * (LANE - 0.30), 0.026, mid, 0.60, 0.030, LENGTH, 0xf5ce89);
+    }
+    const bars = Array.from({ length: Math.round(LENGTH) }, () =>
+      box(group, 0, 0.024, mid, LANE * 2 - 1.56, 0.020, 0.075, 0xefe3c6));
+    const plates = [];
+    for (const fraction of [0.30, 0.70]) {
+      for (const side of [-1, 1]) {
+        const plate = new T.Mesh(plateGeometry, plateMaterial);
+        plate.position.set(side * (LANE - 0.30), 0.049, LANE + LENGTH * fraction);
+        plate.rotation.x = -Math.PI / 2;
+        group.add(plate);
+        plates.push(plate);
+      }
+    }
+    // * The amber row sits on the deck beside the belt, not on the tread, so the two inbound
+    // * lanes still read when three carts are parked on the glass.
+    const lamps = [];
+    for (const side of [-1, 1]) {
+      box(group, side * (LANE + 0.42), 0.010, mid, 0.52, 0.020, LENGTH, 0x39484c);
+    }
+    for (let step = 0; step < LAMPS_PER_SIDE; step++) {
+      const z = LANE + LENGTH * (step + 0.5) / LAMPS_PER_SIDE;
+      lamps.push([-1, 1].map(side =>
+        box(group, side * (LANE + 0.42), 0.030, z, 0.36, 0.030, 1.30, 0x53595a)));
+    }
+    const chute = art.makeChute(group);
+    lanes.push({ bars, lamps, plates, chute, mouth: 0, bagHitAt: -Infinity, outward: LANE_OUTWARD[i] });
+  }
+  // Cash register behind the back chute, with an illuminated sign and a mechanical bell.
+  const registerZ = -EDGE - 13;
+  art.buildRegister(registerZ);
+  const signCanvas = document.createElement("canvas");
+  signCanvas.width = 512;
+  signCanvas.height = 96;
+  const signContext = signCanvas.getContext("2d");
+  signContext.font = "bold 64px sans-serif";
+  signContext.textAlign = "center";
+  signContext.textBaseline = "middle";
+  signContext.fillStyle = "#ffbc43";
+  signContext.fillText("FINAL SALE", 256, 50);
+  const signTexture = new T.CanvasTexture(signCanvas);
+  signTexture.colorSpace = T.SRGBColorSpace;
+  const signMaterial = new T.MeshBasicMaterial({
+    map: signTexture, transparent: true, depthWrite: false, toneMapped: false,
+  });
+  const sign = new T.Mesh(new T.PlaneGeometry(12.8, 2.4), signMaterial);
+  sign.position.set(0, 3.5, registerZ + 0.53);
+  root.add(sign);
+  const bell = new T.Group();
+  bell.position.set(0, 5.4, registerZ + 0.3);
+  root.add(bell);
+  const brass = new T.MeshStandardMaterial({ color: 0xe7a637, metalness: 0.48, roughness: 0.3 });
+  const dome = new T.Mesh(new T.LatheGeometry([
+    new T.Vector2(0, 1.9), new T.Vector2(0.43, 1.88), new T.Vector2(0.84, 1.7),
+    new T.Vector2(1.17, 1.37), new T.Vector2(1.33, 0.84), new T.Vector2(1.42, 0.27),
+    new T.Vector2(1.64, 0.12), new T.Vector2(1.64, 0), new T.Vector2(0, 0),
+  ].reverse(), 32), brass);
+  bell.add(dome);
+  const striker = new T.Group();
+  striker.position.set(2.85, 1.2, 0);
+  bell.add(striker);
+  box(striker, -0.63, 0, 0, 1.26, 0.16, 0.16, 0x37434d);
+  box(striker, -1.33, 0, 0, 0.42, 0.48, 0.48, 0x37434d);
+  const light = new T.HemisphereLight(0xfff1d8, 0x91b8c9, 1.1);
+  root.add(light);
+  const sun = new T.DirectionalLight(0xffe2b1, 1.45);
+  sun.position.set(-12, 23, 9);
+  root.add(sun);
+  const previousHole = config.record.centerHole;
+  config.record.centerHole = {enabled: false};
+  config.cart.spawnAngleOffset = Math.PI / 4;
+  config.cart.spawnRingRadius = SPAWN_RING_RADIUS;
+  const previousBackground = scene.background;
+  scene.background = new T.Color(0x94becb);
+  scene.add(root);
+  let warnedDirection = 0;
+  // * One phase solve per distinct round second. `update` asks for it once a frame and
+  // * `applySurfaceMotion` asks once per cart per physics step — solving it per cart was an
+  // * object literal per cart per step on the hottest path in the level.
+  let phaseSeconds = Number.NaN;
+  let phaseState = checkoutPhase(0);
+  function phaseAt(seconds) {
+    if (seconds !== phaseSeconds) {
+      phaseSeconds = seconds;
+      phaseState = checkoutPhase(seconds);
+    }
+    return phaseState;
+  }
+  const contactNormal = new T.Vector3();
+  const impulseVector = { x: 0, y: 0, z: 0 };
+  const supportedLane = new WeakMap();
+  const surfaceVelocity = new T.Vector3();
+  const previousFallPoses = new Map();
+  let wasRunning = false;
+  function trackBagDrops(now) {
+    for (const cart of options.getCarts?.() ?? []) {
+      if (!cart?.body || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) continue;
+      const p = cart.body.translation();
+      const previous = previousFallPoses.get(cart.slotIndex);
+      previousFallPoses.set(cart.slotIndex, p);
+      if (!previous || previous.y <= BAG_MOUTH_Y || p.y > BAG_MOUTH_Y) continue;
+      const t = (BAG_MOUTH_Y - previous.y) / (p.y - previous.y);
+      const x = T.MathUtils.lerp(previous.x, p.x, t);
+      const z = T.MathUtils.lerp(previous.z, p.z, t);
+      const side = Math.abs(x) > Math.abs(z);
+      const across = side ? z : x;
+      const outward = side ? x : z;
+      if (Math.abs(across) > LANE + 0.25 || Math.abs(outward) < EDGE || Math.abs(outward) > EDGE + 7.5) continue;
+      const index = side ? (x > 0 ? 1 : 3) : (z > 0 ? 0 : 2);
+      lanes[index].bagHitAt = now;
+      art.ringUp(options.getCartName?.(cart.slotIndex) ?? `P${cart.slotIndex + 1}`, now);
+      playCheckoutBag(options.getBagGain?.(x, z) ?? 1);
+    }
+  }
+
+  // * The read line under the glass flares when a cart crosses it at speed. Presentation only:
+  // * nothing in the sim reads this, and the audible chirp stays reserved for ring-outs.
+  let scannerFlash = 0;
+  function trackScannerPass() {
+    let target = 0;
+    for (const cart of options.getCarts?.() ?? []) {
+      if (!cart?.body || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) continue;
+      const p = cart.body.translation();
+      if (Math.abs(p.x) > LANE || Math.abs(p.z) > LANE) continue;
+      const v = cart.body.linvel();
+      target = Math.max(target, Math.min(1, Math.hypot(v.x, v.z) / 9));
+    }
+    scannerFlash += (target - scannerFlash) * (target > scannerFlash ? 0.55 : 0.07);
+    scanner.beam.material.color.setRGB(1, 0.35 + scannerFlash * 0.5, 0.33 + scannerFlash * 0.42);
+    scanner.glow.material.opacity = scannerFlash * 0.5;
+  }
+
+  function update() {
+    const round = gameStore.getState();
+    const running = round.roundPhase === RoundPhase.RUNNING;
+    const seconds = running ? elapsed() : 0;
+    const phase = phaseAt(seconds);
+    const now = performance.now();
+    if (running && !wasRunning) {
+      previousFallPoses.clear();
+      art.resetReceipt();
+      for (const lane of lanes) lane.bagHitAt = -Infinity;
+    }
+    wasRunning = running;
+    if (running) {
+      trackBagDrops(now);
+      trackScannerPass();
+    }
+    art.update(now);
+    scanner.beam.position.z = Math.sin(seconds * 1.35) * (LANE - 0.9);
+    scanner.glow.position.z = scanner.beam.position.z;
+    const warningTime = WARNING_SECONDS - phase.remaining;
+    if (warningTime < 0) {
+      warnedDirection = 0;
+    } else if (warnedDirection !== phase.direction) {
+      warnedDirection = phase.direction;
+      if (warningTime < 0.45) playCheckoutBell();
+    }
+    // Strike at the start of the warning, then spring back as the bell rings.
+    const strike = Math.max(0, 1 - warningTime / 0.4);
+    striker.rotation.z = warningTime >= 0 ? -0.26 + strike * 0.62 : -0.26;
+    dome.rotation.z = warningTime >= 0 ? Math.sin(warningTime * 42) * strike * 0.075 : 0;
+    lanes.forEach(lane => {
+      const shift = phase.offset * lane.outward;
+      lane.bars.forEach((bar, i) => {
+        const distance = i * LENGTH / lane.bars.length + shift;
+        bar.position.z = LANE + T.MathUtils.euclideanModulo(distance, LENGTH);
+      });
+      const pointsOutward = phase.direction * lane.outward > 0;
+      const arrowRotation = pointsOutward ? 0 : Math.PI;
+      const rollIn = seconds >= 15
+        ? 1 - T.MathUtils.smoothstep(phase.age, 0, ARROW_FLIP_HALF_SECONDS) : 0;
+      const rollOut = 1 - T.MathUtils.smoothstep(phase.remaining, 0, ARROW_FLIP_HALF_SECONDS);
+      const fold = (rollOut - rollIn) * Math.PI / 2;
+      for (const plate of lane.plates) plate.rotation.x = -Math.PI / 2 + arrowRotation + fold;
+      const signal = warningTime >= 0 && !pointsOutward;
+      const head = warningTime * LAMPS_PER_SIDE * 2 / WARNING_SECONDS;
+      lane.lamps.forEach((pair, marker) => {
+        const chase = T.MathUtils.euclideanModulo(head - marker, LAMPS_PER_SIDE);
+        const lighting = signal ? (chase < 2 ? lampBright : lampAmber) : lampOff;
+        for (const lamp of pair) lamp.material = lighting;
+      });
+      const { bag, dust, roller, mouthLight } = lane.chute;
+      roller.rotation.x = shift / 0.68;
+      // * Only the lane the machine is feeding into a bag lights its mouth: that is the one
+      // * cue that sits where the danger is, and it is readable with the sound off.
+      const mouthTarget = pointsOutward ? 0.40 : 0;
+      lane.mouth += (mouthTarget - lane.mouth) * 0.11;
+      mouthLight.material.opacity = lane.mouth;
+      const pop = Math.min(1, (now - lane.bagHitAt) / 570);
+      const bounce = Math.sin(pop * Math.PI * 2.3) * (1 - pop) * Math.exp(-2 * pop);
+      bag.scale.set(1 + bounce * 0.17, 1 - bounce * 0.15, 1 + bounce * 0.22);
+      dust.visible = pop < 1;
+      if (dust.visible) dust.children.forEach((piece, i) => {
+        const angle = i * 2.399;
+        const spread = pop * (2.3 + i % 4 * 0.35);
+        piece.position.set(Math.cos(angle) * spread, 15 * pop - 17 * pop * pop, Math.sin(angle) * spread);
+        piece.rotation.z = i + pop * 7;
+        piece.scale.setScalar(1 - pop * 0.8);
+      });
+    });
+    sign.visible = phase.endgame;
+    signMaterial.opacity = 0.72 + 0.28 * Math.cos((seconds - FINAL) * Math.PI * 2);
+  }
+  update();
+
+  function laneAt(x, z) {
+    const absX = Math.abs(x), absZ = Math.abs(z);
+    if ((absX <= LANE) === (absZ <= LANE)) return -1;
+    return absX > LANE ? (x > 0 ? 1 : 3) : (z > 0 ? 0 : 2);
+  }
+
+  function laneSpeed(index) {
+    return checkoutLaneVelocity(elapsed(), index);
+  }
+
+  function getSurfaceVelocity(cart, position, verticalSpeed) {
+    const lane = supportedLane.get(cart);
+    if (lane == null || verticalSpeed > 1.5 || laneAt(position.x, position.z) !== lane
+      || gameStore.getState().roundPhase !== RoundPhase.RUNNING) return null;
+    const speed = laneSpeed(lane);
+    return surfaceVelocity.set(
+      lane === 1 ? speed : lane === 3 ? -speed : 0, 0,
+      lane === 0 ? speed : lane === 2 ? -speed : 0,
+    );
+  }
+
+  function applySurfaceMotion(cart, dt) {
+    if (!cart) return;
+    supportedLane.delete(cart);
+    if (!cart.body || !cart.collider || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) return;
+    const position = cart.body.translation();
+    const lane = laneAt(position.x, position.z);
+    if (lane === -1 || position.y <= 0) return;
+    const velocity = cart.body.linvel();
+    if (velocity.y > 1.5) return;
+    let grounded = false;
+    world.contactPair(cart.collider, collider, manifold => {
+      if (grounded || manifold.numContacts() === 0 || Math.abs(manifold.normal(contactNormal).y) <= 0.7) return;
+      // Trimeshes can retain the live contact points after the solver-contact
+      // list is emptied. Only accept contacts touching the deck.
+      for (let i = 0; i < manifold.numContacts(); i++) {
+        if (manifold.contactDist(i) <= 0.01) {
+          grounded = true;
+          break;
+        }
+      }
+    });
+    if (!grounded) return;
+    supportedLane.set(cart, lane);
+    const axis = lane % 2 ? "x" : "z";
+    const speed = Math.sign(position[axis]) * laneSpeed(lane);
+    const direction = Math.sign(speed);
+    const along = velocity[axis] * direction;
+    const dv = Math.max(0, Math.min(Math.abs(speed) - along, BELT_GRIP * Math.abs(speed) * dt));
+    if (dv === 0) return;
+    const impulse = dv * direction * cart.body.mass();
+    impulseVector.x = axis === "x" ? impulse : 0;
+    impulseVector.y = 0;
+    impulseVector.z = axis === "z" ? impulse : 0;
+    cart.body.applyImpulse(impulseVector, true);
+  }
+  return {recordMesh: new T.Object3D(), recordCollider: collider, recordColliderHandles: [collider.handle],
+    pitInnerRadius: 0, aiHazards: {isSquareArena: true, arenaHalf: EDGE, applySurfaceMotion, getSurfaceVelocity}, update,
+    dispose() {
+      config.record.centerHole = previousHole;
+      scene.background = previousBackground;
+      scene.remove(root);
+      // * Cached box geometries are shared by dozens of meshes, so dispose the unique set
+      // * (traverse alone would fire dispose() on the same geometry many times).
+      const disposable = new Set(geometries.values());
+      const disposableMaterials = new Set([...materials.values(), lampAmber, lampBright]);
+      root.traverse(child => {
+        if (!(child instanceof T.Mesh)) return;
+        disposable.add(child.geometry);
+        disposableMaterials.add(child.material);
+      });
+      for (const geometry of disposable) geometry.dispose();
+      for (const mat of disposableMaterials) mat.dispose();
+      signTexture.dispose();
+      plateTexture.dispose();
+      art.disposeTextures();
+      world.removeRigidBody(body);
+    }};
+}

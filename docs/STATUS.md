@@ -25,7 +25,8 @@ report phase-exit eligibility; they must not move the marker.
 
 ## Current focus
 
-**Playtesting and stabilization.** External playtest is gated on BACKLOG Block 1.
+**STABILIZE-1** Local QA + battery green. External playtest needs BACKLOG Block 1.
+Level 6 nine-zone checkout and receipt/mascot polish: `?room=soloCheckout`; Final Sale shortens reversals only.
 **NIGHT-SHIFT-CITY-2** closed PASS 09-18 (`47ad5d80`).
 **NIGHT-SHIFT-PICKER-1** and **NIGHT-SHIFT-DETAIL-1** are implemented locally.
 **NIGHT-SHIFT-QP-1** follows the Night Shift playtests.
@@ -111,10 +112,12 @@ Live rows only. Shipped and closed cards live in
 | ONBOARD-WEBP-1 | HOW TO PLAY WebP playback + fallback | ✅ CLOSED 08-23 — Wyatt PASS **ONBOARD-WEBP-PT-1** on prod `14658bf8` (Worker `e14acbd4`) |
 | CLIENT-ID-AUTH-1 | clientId claim hijack guard (session-token proof of ownership) | shipped `e5ca329b` Worker `c789f236`; Wyatt PASS **CID-AUTH-PT-1** 08-22 |
 | CLUTCH-SLOMO-1 | SD-deciding KO slow-mo before podium | ✅ CLOSED 12-08 — Wyatt PASS **CLUTCH-SLOMO-PT-1** on prod `c214c758` |
+| SUNDIAL-GFX-READABILITY-1 | Sundial deck/cart separation from gameplay cameras | Implemented locally 12-10 with Wyatt ack; High/Low visual evidence and focused 26/26 green. **SUNDIAL-GFX-READABILITY-PT-1** owed; local only, not committed or deployed. |
 | SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1 | Sundial 4-card pass (ocean/sky, booths, gnomon, horizon) | ✅ CLOSED 12-08 — shipped `4c93db67`; Wyatt PASS via visual-review |
 | STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1 | Storerooms 4-card pass (ceiling, booths, pile, perimeter/carpet) | ✅ CLOSED 12-08 — shipped `39157b24`; Wyatt PASS via visual-review |
 | STORE-GFX-LIGHT-1 | Storerooms dark fog/exposure/spotlight fix | ✅ CLOSED 12-08 — local; Wyatt PASS via visual-review |
 | STORE-GFX-FOG-1 | Storerooms dark fog middle ground (`0x28231b` @ `0.021`, exp `0.47`) | ✅ **STORE-GFX-FOG-1-PT-1** Wyatt PASS 12-09 on local export HEAD `c4abef83` |
+| STORE-LANDMARKS-1 | Storerooms quadrant signs + suction drift | Local 12-10, Wyatt ack; High/Low green, full QA 2847/2847. **STORE-LANDMARKS-PT-1** + **STORE-SUCTION-DRIFT-PT-1** owed; uncommitted. |
 | RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1 | Cart Rave 4-card pass (atmo, booths/pit, center, bowl/crowd) | ✅ CLOSED 12-08 — shipped `f007ed4b`; Wyatt PASS via visual-review |
 | SHATTER-GFX-1 | Cart death explosion overhaul | ✅ CLOSED 12-08 — shipped `6745892b`; Wyatt PASS via visual-review |
 | DEATH-ARENA-GFX-1 | Sundial water-death + arena finishes | ✅ CLOSED 12-08 — shipped `c5419f61`; Wyatt PASS via visual-review |
@@ -124,7 +127,7 @@ Live rows only. Shipped and closed cards live in
 
 ### Next actions
 
-1. Local playtests owed: **NIGHT-SHIFT-POLISH-PT-1**, **SLICKROCK-GRAYBOX-PT-1**, and **MENU-LOGO-SPARK-CLIP-PT-1**. Two-PC playtests owed: **NET-LAG-PT-2** `[2pc]` (retest prod `22608488`; F8 both machines), **SNAP-FINITE-PT-1** `[2pc]`. Deferred: **SHARD-PT-2** (launch day).
+1. Local playtests owed: **SUNDIAL-GFX-READABILITY-PT-1**, **NIGHT-SHIFT-POLISH-PT-1**, **SLICKROCK-GRAYBOX-PT-1**, and **MENU-LOGO-SPARK-CLIP-PT-1**. Two-PC playtests owed: **NET-LAG-PT-2** `[2pc]` (retest prod `22608488`; F8 both machines), **SNAP-FINITE-PT-1** `[2pc]`. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
 
@@ -181,21 +184,16 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 
 ## Last updated
 
-2026-12-08 (**NIGHT-SHIFT-GFX-NEON-1** local) — replaced overlapping roof neon slabs with bolted conduit junctions, segmented troughs, and orthogonal hatches; aligned tower spandrel bands between window rows; upgraded metro trains to articulated cars (bodies, roof pods, 4 windows/car, couplers, lights) at `0` extra draw calls. Owed: **NIGHT-SHIFT-GFX-NEON-1-PT-1**.
+2026-12-11 (**STABILIZE-1**) — Node 22 build and bundle budget passed. Battery 8/8 (`battery-2026-12-11T22-46-50-868Z.json`).
 
-2026-12-08 (**NIGHT-SHIFT-GFX-GRID/RIM/STAGE/METRO-1** local) — 175-tower orthogonal grid (`-2` draw calls), directional roof, marquee, rim coping/corbels, spawn framing, Side A/B subwoofer/coping/LED upgrades, AC bellmouths/6-blade rotors, `z = -105` viaduct, NE crane, and rooftop HVAC/water tanks. Owed: **NIGHT-SHIFT-GFX-*-1-PT-1**.
+2026-12-10 (**KNIP-MEM-1** local).
 
-2026-12-01 (**NIGHT-SHIFT-STAGE-CLEAR-1** local) - six deck obstacles removed. RTX captures in `shots/night-shift-clear-after`. Skyline, landing markers and outer rig local; PT owed. 
+2026-12-10 (**SUNDIAL-GFX-READABILITY-1** local) — sparse amber deck guides on both tiers, quieter additive hologram overlap, bollard foot rings and booth canopy side returns. High/Low visual comparisons and focused 26/26 green; 60-frame black-frame check PASS. Owed: **SUNDIAL-GFX-READABILITY-PT-1**.
 
-2026-12-01 (**NIGHT-SHIFT-PICKER-1** local) — Night Shift is fourth in Solo and Friends,
-with its own loading and countdown labels and the existing Cart Rave music and crowd bed.
-**NIGHT-SHIFT-DETAIL-1** adds staged lighting, marked AC grilles, deck and facade trim,
-midrise silhouettes, and street lighting. High and Low browser captures are in `.diag-captures`.
-Offline Solo reached results. Owed: **NIGHT-SHIFT-DETAIL-PT-1**, Friends **NIGHT-SHIFT-PICKER-PT-1**.
+2026-12-08 (**NIGHT-SHIFT-GFX** local) — orthogonal city/grid, roof and stage detailing, articulated metro cars, and utility silhouettes; no extra train draw calls. Owed: **NIGHT-SHIFT-GFX-*-1-PT-1**.
 
 2026-12-08 (**Wyatt playtest export**) — closed 15 playtests and 14 parent cards. The export and the original score-float failure are in completed-work.
 
-2026-12-10 (**SLICKROCK-DISTANCE-1** · **PAN-1** · **FACES-1** · **GROUND-1** · **BIRDS-1** · **FOLK-1** local) — tiered aerial perspective and four distant silhouettes; a 7-20 m meso field, three-lane wear network and flank rock on the pan; 3-8 m ledges, 2-3 m bedding and non-extruded fins on the faces; grounded props with a hash cadence; birds whose wing outline survives a 10 px silhouette; and folk props off the toy palette (highliner balance pose, raft wake, dusty jeeps). Frame luma holds within 6. Owed: SLICKROCK-{DISTANCE,PAN-1,FACES,GROUND,LIFE}-PT-1. Earlier logs: [2026-12-09 → 12-10](./archive/status-log-2026-12-09-to-10.md).
+2026-12-10 (**SLICKROCK-DISTANCE-1** · **PAN-1** · **FACES-1** · **GROUND-1** · **BIRDS-1** · **FOLK-1**) — canyon depth, rock wear, props, birds, and activity art. Frame luma holds within 6. Owed: SLICKROCK-{DISTANCE,PAN-1,FACES,GROUND,LIFE}-PT-1. See the [12-09 → 12-10 log](./archive/status-log-2026-12-09-to-10.md).
 
-Older session logs (2026-11-30 and earlier): [archive/README.md](./archive/README.md)
-([status-log-2026-09-14-to-11-30.md](./archive/status-log-2026-09-14-to-11-30.md)).
+Older session logs: [2026-12-01](./archive/status-log-2026-12-01.md) · [2026-11-30 and earlier](./archive/status-log-2026-09-14-to-11-30.md) · [archive index](./archive/README.md).

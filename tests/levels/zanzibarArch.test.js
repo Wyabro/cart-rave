@@ -3,6 +3,8 @@ import { describe, it, expect } from "vitest";
 import {
   buildSundialMastGeometry,
   buildSundialBollardHardwareGeometry,
+  buildSundialBollardLedGeometry,
+  buildSundialBoothBayLightGeometry,
   buildSundialBoothCanopyGeometry,
   buildSundialBoothFrameGeometry,
   buildSundialBoothCommsGeometry,
@@ -69,6 +71,23 @@ describe("Sundial Station foreground architecture builders (SUNDIAL-GFX-ARCH-1)"
     expect(commsBox.max.y).toBeGreaterThan(2.4);
     expect(commsBox.min.z).toBeLessThan(-0.3); // dish aims inward (-Z)
     commsGeo.dispose();
+  });
+
+  it("adds base and launch-bay practicals inside existing instanced meshes (SUNDIAL-GFX-READABILITY-1)", () => {
+    const led = buildSundialBollardLedGeometry();
+    const ledBox = assertValidMergedGeometry(led);
+    expect(ledBox.min.y).toBeLessThan(0.14); // flange-level foot ring
+    expect(ledBox.min.y).toBeGreaterThan(0.09);
+    expect(ledBox.max.y).toBeGreaterThan(1.6);
+    expect(ledBox.max.x).toBeLessThan(0.8); // no wider than the authored base flange
+    led.dispose();
+
+    const bay = buildSundialBoothBayLightGeometry({ platformWidth: 7.0 });
+    const bayBox = assertValidMergedGeometry(bay);
+    expect(bayBox.max.x - bayBox.min.x).toBeGreaterThan(5.0);
+    expect(bayBox.max.z - bayBox.min.z).toBeGreaterThan(1.0); // two side returns
+    expect(bayBox.max.y - bayBox.min.y).toBeCloseTo(0.08, 3);
+    bay.dispose();
   });
 
   it("seeds buildHazardStripeTexture deterministically without Math.random()", () => {

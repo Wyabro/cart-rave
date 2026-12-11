@@ -128,12 +128,14 @@ const BLOOM_DISPLAY_TESTDRIVE = {
 };
 
 const BLOOM_DISPLAY_SLICKROCK = { ...BLOOM_DISPLAY_TESTDRIVE, threshold: 0.78 };
+const BLOOM_DISPLAY_CHECKOUT = { ...BLOOM_DISPLAY_TESTDRIVE, strength: 0.10, threshold: 0.93 };
 
 /**
  * @param {string | null | undefined} levelId
  * @returns {{ strength: number, radius: number, threshold: number, smoothWidth: number }}
  */
 function resolveDisplayBloomConfig(levelId) {
+  if (levelId === "lastCheckout") return BLOOM_DISPLAY_CHECKOUT;
   if (levelId === "slickrock") return BLOOM_DISPLAY_SLICKROCK;
   if (levelId === "backrooms") return BLOOM_DISPLAY_STOREROOMS;
   if (levelId === "testArena") return BLOOM_DISPLAY_TESTDRIVE;

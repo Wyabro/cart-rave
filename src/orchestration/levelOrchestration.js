@@ -29,7 +29,7 @@ import * as CameraMod from "../camera.js";
 import * as Entities from "../entities.js";
 import * as Netcode from "../netcode.js";
 import { loadLevel, resolveLevelId, LEVEL_STORAGE_KEY } from "../levels/index.js";
-import { isSlickrockPreview, SLICKROCK_FOG_COLOR, SLICKROCK_FOG_DENSITY, SLICKROCK_SUN_DIR } from "../levels/slickrockPreview.js";
+import { isCheckoutPreview, isSlickrockPreview, SLICKROCK_FOG_COLOR, SLICKROCK_FOG_DENSITY, SLICKROCK_SUN_DIR } from "../levels/slickrockPreview.js";
 import { nextQuickplayArenaId } from "../../shared/arenaPool.js";
 import { LEVEL_UNLOCKS } from "../unlockConfig.js";
 import { registerMirrorExclude, clearMirrorExcludes } from "../utils/cheapMirror.js";
@@ -256,10 +256,17 @@ export function createLevelOrchestration(deps) {
     // * ART-EXPO-1: each arena carries its own absolute exposure budget (config.postFx
     // * arenaExposure) — no global lock to ride. Same tone-map curve everywhere; only the
     // * exposure scalar moves, so no program-cache rebuild on arena swap.
-    const slickrockPreview = resolved === "testArena" && isSlickrockPreview();
+    // * SLICKROCK-PROMOTE-1: the Slickrock branches used to key on the borrowed `testArena` slot.
+    // * Now that it has its own id they must fire for BOTH, or loading `?level=slickrockDivide`
+    // * would overwrite the level's own grade — fog 0xb6cee0 @ 0.0018 replaced by the rave void
+    // * 0x040112 @ 0.0065 over a 700 m canyon, exposure 0.62 → 0.40 (−35%), plus dust and bloom
+    // * switches — one frame after `initSlickrockDivide` set them.
+    const slickrockPreview = resolved === "slickrockDivide"
+      || (resolved === "testArena" && isSlickrockPreview());
+    const checkoutPreview = resolved === "testArena" && isCheckoutPreview();
     renderer.toneMappingExposure = slickrockPreview
       ? SLICKROCK_PREVIEW_EXPOSURE
-      : resolveArenaExposure(resolved);
+      : checkoutPreview ? 0.40 : resolveArenaExposure(resolved);
     // * ART-FILTER-2: the CRT layer (aberration/scanlines/vignette) applies to ALL
     // * arenas. VHS is still Storerooms-only (below). Seed uniforms from global config.
     if (arcadePass?.uniforms?.uAberration) {
@@ -289,9 +296,11 @@ export function createLevelOrchestration(deps) {
     // * Bloom pipeline: default ?bloompipe=display keeps UnsignedByte + post-tonemap
     // * bloom on every level (no float↔byte mip rebuild when swapping into Storerooms).
     // * ?bloompipe=hdr restores the old split (Classic/Sundial HDR, Storerooms display).
-    const bloomPipeMode = slickrockPreview || getDebugParams().bloomPipe === "display" || resolved === "backrooms"
+    const bloomPipeMode = slickrockPreview || checkoutPreview || getDebugParams().bloomPipe === "display" || resolved === "backrooms"
       ? "display" : "hdr";
-    setBloomPipeline({ composer, bloomPass, outputPass }, bloomPipeMode, { levelId: slickrockPreview ? "slickrock" : resolved });
+    setBloomPipeline({ composer, bloomPass, outputPass }, bloomPipeMode, {
+      levelId: slickrockPreview ? "slickrock" : checkoutPreview ? "lastCheckout" : resolved,
+    });
     // * ?ablate=vhs / postmin must still win after level VHS turn-on.
     applyPostFxAblation({ bloomPass, arcadePass, fxaaPass, outputPass });
     // * Test Drive bloom rides resolveDisplayBloomConfig (BLOOM_DISPLAY_TESTDRIVE)
@@ -304,6 +313,9 @@ export function createLevelOrchestration(deps) {
         color: SLICKROCK_FOG_COLOR,
         density: SLICKROCK_FOG_DENSITY,
       });
+    } else if (checkoutPreview) {
+      Effects.clearAmbientDust();
+      setSceneFog(scene, renderer, { color: 0xe1bd8f, density: 0.0045 });
     } else if (resolved === "testArena") {
       Effects.clearAmbientDust();
       setSceneFog(scene, renderer, { color: TEST_ARENA_SKY, density: TEST_ARENA_FOG_DENSITY });
@@ -721,6 +733,11 @@ export function createLevelOrchestration(deps) {
       reflectorTextureSize: opts.reflectorTextureSize,
       onProgress: opts.onProgress,
       renderer,
+      getCarts: deps.getAllCartsRef,
+      getCartName: slot => Netcode.getNetSlots()?.[slot]?.name,
+      getBagGain: (x, z) => 1 - 0.75 * THREE.MathUtils.smoothstep(
+        Math.hypot(x - camera.position.x, z - camera.position.z), 7, 49,
+      ),
       onCactusImpact(index, intensity, cart) {
         const position = cart.body.translation();
         const distance = Math.hypot(position.x - camera.position.x, position.z - camera.position.z);

@@ -151,14 +151,13 @@ describe("ONBOARD-SLIDES-1 — the deck cannot be skipped by the default action"
     }
   });
 
-  it("wires the primary to page forward and only close on the last slide", () => {
+  it("wires the primary to page forward before the final CTA enters Solo", () => {
     const body = fnBody(menu, "initHowToScreen");
     expect(body).not.toBe("");
     // * The pre-slides listener closed unconditionally. Left in place beside the new
     // * handler, a NEXT click would page AND dismiss — so assert the close is guarded.
     const done = body.slice(body.indexOf("howtoDoneBtn?.addEventListener"));
-    expect(done).toMatch(/howtoSlideIndex\s*<\s*howtoSlides\.length\s*-\s*1/);
-    expect(done).toMatch(/pageHowTo\(1\)/);
+    expect(done).toMatch(/if\s*\(howtoSlideIndex\s*<\s*howtoSlides\.length\s*-\s*1\)\s*\{\s*pageHowTo\(1\);\s*return;/);
     expect(done).toMatch(/closeHowToScreen\(\{ userDismissed: true \}\)/);
   });
 
@@ -169,6 +168,28 @@ describe("ONBOARD-SLIDES-1 — the deck cannot be skipped by the default action"
     expect(body).not.toBe("");
     expect(body).toMatch(/Math\.max\(\s*0\s*,\s*Math\.min\(/);
     expect(body).not.toMatch(/%\s*howtoSlides\.length/);
+  });
+});
+
+describe("ONBOARD-PLAY-1 — LET'S ROLL enters Solo through the canonical menu action", () => {
+  it("closes before clicking the real SOLO button exactly once", () => {
+    const body = fnBody(menu, "initHowToScreen");
+    const done = body.slice(body.indexOf("howtoDoneBtn?.addEventListener"));
+    const close = done.indexOf("closeHowToScreen({ userDismissed: true })");
+    const solo = done.indexOf('document.getElementById("cr-solo")?.click()');
+
+    expect(close).toBeGreaterThan(-1);
+    expect(solo).toBeGreaterThan(close);
+    expect(done.match(/document\.getElementById\("cr-solo"\)\?\.click\(\)/g)).toHaveLength(1);
+  });
+
+  it("keeps BACK as a dismiss-only action", () => {
+    const body = fnBody(menu, "initHowToScreen");
+    const start = body.indexOf("howtoBackBtn?.addEventListener");
+    const back = body.slice(start, body.indexOf("wireMenuPressFeedback", start));
+
+    expect(back).toMatch(/closeHowToScreen\(\{ userDismissed: true \}\)/);
+    expect(back).not.toMatch(/cr-solo|pageHowTo/);
   });
 });
 

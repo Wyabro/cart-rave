@@ -11,8 +11,9 @@
 // gated on the ERROR_LOG_TOKEN secret, which is absent in CI.
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { ANALYTICS_MAX_PER_WINDOW, BEACON_MAX_PER_WINDOW } from "../../party/constants.ts";
-import { clearAllLogs, getCapture, listFrom, postBeacon } from "./beaconClient.js";
+import { ANALYTICS_MAX_PER_WINDOW, BEACON_MAX_PER_WINDOW, CAPTURE_REQUEST_MAX_CHARS } from "../../party/constants.ts";
+import { readRequestTextCapped } from "../../party/logUtil.ts";
+import { clearAllLogs, getCapture, listFrom, postBeacon, requestPath } from "./beaconClient.js";
 
 const CAP = BEACON_MAX_PER_WINDOW;
 
@@ -162,6 +163,63 @@ describe("SEC-BEACON-1 open beacon rate limit", () => {
     );
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ ok: false, error: "bad_gzip" });
+  });
+
+  it("BODY-CAP-1 allows the exact character cap, including multibyte UTF-8", async () => {
+    const atCap = new Request("https://example.com", { method: "POST", body: "a🛒b" });
+    expect(await readRequestTextCapped(atCap, 4)).toBe("a🛒b");
+
+    const overCap = new Request("https://example.com", { method: "POST", body: "a🛒b" });
+    expect(await readRequestTextCapped(overCap, 3)).toBeNull();
+
+    const empty = new Request("https://example.com", { method: "POST" });
+    expect(await readRequestTextCapped(empty, 4)).toBe("");
+  });
+
+  it("BODY-CAP-1 cancels an over-cap stream without relying on Content-Length", async () => {
+    const encoder = new TextEncoder();
+    let cancelled = false;
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode("ab"));
+        controller.enqueue(encoder.encode("cd"));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const request = new Request("https://example.com", { method: "POST", body: stream });
+
+    expect(request.headers.get("content-length")).toBeNull();
+    expect(await readRequestTextCapped(request, 3)).toBeNull();
+    expect(cancelled).toBe(true);
+  });
+
+  it("BODY-CAP-1 rejects oversized route posts before DO storage", async () => {
+    const cases = [
+      {
+        path: "/api/log-error", limit: 100_000, binding: "ERROR_LOG", key: "errors",
+        headers: {},
+      },
+      {
+        path: "/api/captures", limit: CAPTURE_REQUEST_MAX_CHARS, binding: "CAPTURE_LOG", key: "captures",
+        headers: { "content-length": "not-a-number" },
+      },
+      {
+        path: "/api/analytics", limit: 64_000, binding: "ANALYTICS_LOG", key: "events",
+        headers: { "content-length": "1" },
+      },
+    ];
+
+    for (const c of cases) {
+      const res = await requestPath(c.path, {
+        method: "POST",
+        headers: c.headers,
+        body: "x".repeat(c.limit + 1),
+      });
+      expect(res.status, c.path).toBe(413);
+      expect((await listFrom(c.binding, c.key)).count, c.path).toBe(0);
+    }
   });
 
   it("leaves the normal path unchanged", async () => {

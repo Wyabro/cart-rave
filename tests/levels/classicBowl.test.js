@@ -220,7 +220,9 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
     const decks = [
       { r0: pitR + 2.7, r1: pitR + 28.7, y0: -2.9 },
       { r0: pitR + 33.7, r1: pitR + 55.7, y0: 12 },
+      { r0: pitR + 59.7, r1: pitR + 79.7, y0: 25 },
     ];
+    const litDecks = new Set();
     expect(crowdPointLightEntries.length).toBe(24);
     expect(crowdBulbInstancedMesh && crowdBulbInstancedMesh.count === 24).toBe(true);
     let realLights = 0;
@@ -230,11 +232,15 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
       crowdBulbInstancedMesh.getMatrixAt(entry.index, m);
       p.setFromMatrixPosition(m);
       const r = Math.hypot(p.x, p.z);
-      const deck = decks[i % 2];
+      // Infer the supporting deck from geometry, independently of placement order.
+      const deck = decks.find(({ r0, r1 }) => r >= r0 && r <= r1);
+      expect(deck, `bulb ${i} at radius ${r} must sit over a deck`).toBeDefined();
+      if (entry.light) litDecks.add(deck);
       const deckSurfaceY = deck.y0 + (r - deck.r0) * 0.4;
       expect(p.y).toBeGreaterThan(deckSurfaceY + 2.0);
     }
     expect(realLights).toBe(4);
+    expect(litDecks.size).toBe(decks.length);
 
     disposeObject3D(scene);
   });

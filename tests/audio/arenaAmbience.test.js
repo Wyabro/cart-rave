@@ -62,7 +62,10 @@ describe("arena coverage", () => {
       Object.values(ARENA_AMBIENCE)
         .flatMap((a) => [a.bed, a.hype])
         .filter(Boolean)
-        .concat("sd_tension"),
+        // * SLICKROCK-PROMOTE-1: the canyon bed has no catalog entry — its `ambience.bed` is
+        // * empty so the quickplay audio contract keeps ignoring it — but it is registered
+        // * unconditionally so loading `?level=slickrockDivide` is not silent.
+        .concat("slickrock_bed", "sd_tension"),
     );
     expect(AudioManager.registerAmbience).toHaveBeenCalledTimes(expected.size);
     for (const key of expected) {
@@ -131,6 +134,16 @@ describe("lifecycle", () => {
     expect(AudioManager.playAmbience).not.toHaveBeenCalled();
     startArenaAmbience(null);
     expect(AudioManager.playAmbience).not.toHaveBeenCalled();
+  });
+
+  it("plays the desert bed when Slickrock is loaded by its own level id", () => {
+    // * SLICKROCK-PROMOTE-1: the canyon used to be reachable only through the `testArena`
+    // * alias, so every ambience branch keyed on the alias and `?level=slickrockDivide` ran
+    // * silent with the bed unregistered. No location stub here — this must work outside DEV.
+    initArenaAmbience((name) => name);
+    expect(ambienceKeysForArena("slickrockDivide")).toEqual(["slickrock_bed"]);
+    startArenaAmbience("slickrockDivide");
+    expect(AudioManager.playAmbience).toHaveBeenCalledWith("slickrock_bed", expect.anything());
   });
 
   it("loads and stops the desert bed for Slickrock's local preview", () => {

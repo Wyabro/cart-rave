@@ -226,7 +226,12 @@ function buildButteSkin(cliff, cap, rimCount, capColor) {
       const y = lerp(source.getY(a), source.getY(b), f);
       const z = lerp(source.getZ(a), source.getZ(b), f);
       const depth = source.getY(i) - y;
-      const angle = i * Math.PI * 2 / ringSize;
+      // * SLICKROCK-SKIN-ALIGN-1: the skin runs 3 columns per cap vertex, and the cap's own
+      // * azimuth is `(floor(i/3) + 0.5) * 2π/rimCount` — using `i * 2π/ringSize` put every
+      // * angular field (flutes, meso relief, upper/lower cuts, joints) 0.5 * 2π/48 =
+      // * 3.75° out of phase with the shelf it erodes, which is 2.16 m of arc at the rim. That
+      // * phase error is what made the ledge breaks fail to follow the rock.
+      const angle = (Math.floor(i / 3) + 0.5) * Math.PI * 2 / rimCount;
       const radius = Math.hypot(x, z);
       const shoulder = smoothstep(depth, 0.5, 4.5) * (1 - smoothstep(depth, 18, 25));
       const flutes = 0.52 * Math.cos(19 * angle + 0.7 * Math.sin(depth * 0.15))
@@ -240,8 +245,24 @@ function buildButteSkin(cliff, cap, rimCount, capColor) {
       const mesoOffset = meso * (0.42 * (0.62 * Math.sin(11 * angle + depth * 0.42)
         + 0.34 * Math.cos(23 * angle - depth * 0.27))
         + 0.55 * Math.sin(5 * angle + 0.8) * Math.cos(depth * 0.19));
-      const scale = 1 + (shoulder * flutes + talus * (8 + 1.5 * Math.sin(7 * angle))) / radius
-        + mesoOffset / radius;
+      // Erosion cuts through each shelf at different columns. Carry the
+      // joints through the adjacent beds so the ledge breaks follow the rock.
+      const bent = angle + 0.13 * Math.sin(angle * 3 + 0.5) + 0.043 * Math.sin(angle * 7 - 0.8);
+      const upperCut = smoothstep(Math.sin(bent * 4 - 0.6) + 0.38 * Math.sin(angle * 7 + 1.2), -0.16, 0.83);
+      const lowerCut = smoothstep(Math.sin(bent * 3 + 1.65) + 0.41 * Math.sin(angle * 8 - 0.4), -0.10, 0.80);
+      const upperLedge = smoothstep(depth, 21, 24.7) * (1 - smoothstep(depth, 27.1, 31));
+      const lowerLedge = smoothstep(depth, 55, 59.0) * (1 - smoothstep(depth, 64, 70));
+      const ledgeCut = upperCut * upperLedge + lowerCut * lowerLedge;
+      const joint = smoothstep(Math.cos(bent * 8 + 0.42 * Math.sin(depth * 0.115)), 0.61, 0.99);
+      const jointDepth = joint * smoothstep(depth, 6, 14) * (1 - smoothstep(depth, 77, 100));
+      const belowFall = 1 - smoothstep(y, SLICKROCK_FALL_Y - 9, SLICKROCK_FALL_Y);
+      const shelfRecess = ledgeCut * lerp(0.44, 2.7, belowFall);
+      const oldRelief = shoulder * flutes + mesoOffset + talus * (8 + 1.5 * Math.sin(7 * angle));
+      // Keep the new surface inside the existing impact envelope. Below
+      // the KO plane the visual shelf has room to erode farther inward.
+      const availableRock = Math.max(0, oldRelief + 0.66 + 2.2 * lowerLedge * belowFall);
+      const recess = Math.min(shelfRecess + 0.28 * jointDepth, availableRock);
+      const scale = 1 + (oldRelief - recess) / radius;
       positions.push(x * scale, y - 2.5 * talus, z * scale);
 
       const lip = 1 - smoothstep(depth, 0, 4.5);
@@ -253,10 +274,11 @@ function buildButteSkin(cliff, cap, rimCount, capColor) {
       const topR = lerp(sourceColor.getX(a), sourceColor.getX(b), colorBlend);
       const topG = lerp(sourceColor.getY(a), sourceColor.getY(b), colorBlend);
       const topB = lerp(sourceColor.getZ(a), sourceColor.getZ(b), colorBlend);
+      const erosionShade = 1 - 0.53 * ledgeCut - 0.32 * jointDepth;
       colors.push(
-        lerp(topR, capColor.r, contact) * (1 - 0.5 * undercut),
-        lerp(topG, capColor.g, contact) * (1 - 0.47 * undercut),
-        lerp(topB, capColor.b, contact) * (1 - 0.4 * undercut),
+        lerp(topR, capColor.r, contact) * (1 - 0.5 * undercut) * erosionShade,
+        lerp(topG, capColor.g, contact) * (1 - 0.47 * undercut) * erosionShade,
+        lerp(topB, capColor.b, contact) * (1 - 0.4 * undercut) * erosionShade,
       );
       lipWeights.push(lip);
       uvs.push(sourceUv.getX(a), lerp(sourceUv.getY(a), sourceUv.getY(b), f));
@@ -671,6 +693,11 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
     recordColliderHandles: [collider.handle],
     pitInnerRadius: 0,
     aiHazards: {
+      // * SLICKROCK-HAZARDS-1: without this flag `setLevelHazards` classified nothing (it only
+      // * recognises the square-hole, octagon and square-arena shapes), so `arenaHalf` was inert:
+      // * bots never kept off the rim and nitro never aborted at the lip. 27 m is the inscribed
+      // * radius of the 33 x 29 m cap minus a margin, so the circle stays inside the ellipse.
+      isRoundArena: true,
       arenaHalf: 27,
       isOnSurface: (x, z) => sampleSlickrockCapSurface(x, z).onCap,
       sampleFloorY: (x, z) => sampleSlickrockCapSurface(x, z).y,

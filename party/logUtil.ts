@@ -55,3 +55,44 @@ export function clampJsonObject(obj: Record<string, unknown>, max: number): stri
   }
   return s;
 }
+
+/**
+ * BODY-CAP-1: read at most `maxChars` UTF-16 characters from an untrusted POST.
+ * Content-Length is optional and caller-controlled, so stream and cancel instead
+ * of trusting it. Null means over cap; an absent body matches Request.text().
+ */
+export async function readRequestTextCapped(
+  request: Request,
+  maxChars: number,
+): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      const chunk = decoder.decode(value, { stream: true });
+      total += chunk.length;
+      if (total > maxChars) return null;
+      text += chunk;
+    }
+    const tail = decoder.decode();
+    if (total + tail.length > maxChars) return null;
+    return text + tail;
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      /* already closed */
+    }
+    try {
+      reader.releaseLock();
+    } catch {
+      /* lock already released */
+    }
+  }
+}

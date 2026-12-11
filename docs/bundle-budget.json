@@ -1,103 +1,108 @@
 {
   "_doc": "Committed byte budget for the INITIAL DOWNLOAD SET (entry module + all modulepreloads) of dist/index.html. Keys are hash-stripped chunk names. gzip is a stable proxy only — Cloudflare serves brotli, so it is NOT wire bytes. Regenerate with `npm run size:update`. Tool + gate rules: tools/bundle-budget.mjs.",
   "_membership": "`deferredModules` is the membership gate: any of these appearing in the initial set is a re-eagering and fails. `entryFamily` is the entry chunk plus the shared chunks rolldown split out of it — compared as one total, so a rename/re-split is not a regression.",
-  "generatedAt": "2026-08-15T03:04:03.736Z",
+  "generatedAt": "2026-12-10T20:04:30.086Z",
   "toleranceFraction": 0.02,
   "toleranceFloorBytes": 20000,
   "initialSet": {
-    "count": 23,
-    "raw": 1100404,
-    "gzip": 317356
+    "count": 24,
+    "raw": 1168035,
+    "gzip": 337402
   },
   "entryFamily": {
     "keys": [
       "audioManager",
+      "autoQuality",
       "bootstrap",
       "cartThemeConfig",
-      "config",
       "eventIds",
       "gameStore",
       "index",
+      "loadingScreen",
       "matchStats",
       "rapierInstance",
       "rendererInfo",
       "roomCodes"
     ],
-    "raw": 242249,
-    "gzip": 82558
+    "raw": 260987,
+    "gzip": 88742
   },
   "chunks": {
     "three": {
-      "raw": 688957,
-      "gzip": 174890
+      "raw": 715044,
+      "gzip": 180128
     },
     "index": {
-      "raw": 92683,
-      "gzip": 30710
+      "raw": 107119,
+      "gzip": 35246
     },
     "roomCodes": {
-      "raw": 89701,
-      "gzip": 28880
+      "raw": 63388,
+      "gzip": 19716
     },
     "animejs": {
-      "raw": 48372,
-      "gzip": 18003
+      "raw": 59424,
+      "gzip": 22451
     },
     "errorReporter": {
-      "raw": 42745,
-      "gzip": 15954
+      "raw": 44389,
+      "gzip": 16478
     },
     "howler": {
-      "raw": 35984,
-      "gzip": 9550
+      "raw": 35909,
+      "gzip": 9525
     },
-    "config": {
-      "raw": 22800,
-      "gzip": 8910
+    "autoQuality": {
+      "raw": 22859,
+      "gzip": 9191
+    },
+    "loadingScreen": {
+      "raw": 22392,
+      "gzip": 8178
     },
     "scene": {
-      "raw": 17795,
-      "gzip": 6799
+      "raw": 20532,
+      "gzip": 7857
     },
     "animations": {
-      "raw": 11804,
-      "gzip": 3550
-    },
-    "audioManager": {
-      "raw": 11303,
-      "gzip": 4239
-    },
-    "bootstrap": {
-      "raw": 11251,
-      "gzip": 4495
+      "raw": 13290,
+      "gzip": 3972
     },
     "cartThemeConfig": {
-      "raw": 6557,
-      "gzip": 2032
+      "raw": 12604,
+      "gzip": 3709
+    },
+    "audioManager": {
+      "raw": 12474,
+      "gzip": 4584
+    },
+    "bootstrap": {
+      "raw": 12098,
+      "gzip": 4780
     },
     "diagnostics": {
-      "raw": 6044,
-      "gzip": 2941
+      "raw": 11452,
+      "gzip": 4888
     },
     "gameStore": {
-      "raw": 5165,
-      "gzip": 1761
+      "raw": 5172,
+      "gzip": 1769
     },
     "sfxSynth": {
       "raw": 3414,
       "gzip": 1334
     },
-    "utils": {
-      "raw": 1207,
-      "gzip": 599
-    },
     "captureUpload": {
-      "raw": 1074,
-      "gzip": 622
+      "raw": 1551,
+      "gzip": 835
+    },
+    "utils": {
+      "raw": 1212,
+      "gzip": 602
     },
     "rapierInstance": {
-      "raw": 1049,
-      "gzip": 589
+      "raw": 1141,
+      "gzip": 627
     },
     "matchStats": {
       "raw": 1022,
@@ -105,7 +110,7 @@
     },
     "levelLod": {
       "raw": 532,
-      "gzip": 362
+      "gzip": 358
     },
     "rendererInfo": {
       "raw": 400,
@@ -116,8 +121,8 @@
       "gzip": 251
     },
     "rolldown-runtime": {
-      "raw": 227,
-      "gzip": 194
+      "raw": 299,
+      "gzip": 232
     }
   },
   "deferredModules": [
@@ -138,6 +143,8 @@
     "node_modules/@dimforge/rapier3d/dynamics/multibody_joint_set.js",
     "node_modules/@dimforge/rapier3d/dynamics/rigid_body.js",
     "node_modules/@dimforge/rapier3d/dynamics/rigid_body_set.js",
+    "node_modules/@dimforge/rapier3d/dynamics/soft_body.js",
+    "node_modules/@dimforge/rapier3d/dynamics/soft_body_set.js",
     "node_modules/@dimforge/rapier3d/exports.js",
     "node_modules/@dimforge/rapier3d/geometry/broad_phase.js",
     "node_modules/@dimforge/rapier3d/geometry/collider.js",
@@ -182,6 +189,7 @@
     "src/carts/cartPatterns.js",
     "src/carts/cartRaveGltf.js",
     "src/carts/cartThemes.js",
+    "src/carts/cartWear.js",
     "src/contactShadows.js",
     "src/dev/commandRegistry.js",
     "src/dev/devControl.js",
@@ -189,6 +197,7 @@
     "src/directives/directives.js",
     "src/effects.js",
     "src/effects/ambientParticles.js",
+    "src/effects/beatClock.js",
     "src/effects/billboard.js",
     "src/effects/crowd.js",
     "src/effects/groceryDefinitions.js",
@@ -218,6 +227,7 @@
     "src/loaders/sharedDracoLoader.js",
     "src/netcode.js",
     "src/netcode/binary.js",
+    "src/netcode/displayPoseFollow.js",
     "src/netcode/p2p.js",
     "src/netcode/p2pLimits.js",
     "src/netcode/presentationDedupe.js",
@@ -231,6 +241,7 @@
     "src/sceneExtras.js",
     "src/scoring/koEvent.js",
     "src/scoring/koReactors.js",
+    "src/scoring/spillCredit.js",
     "src/simulation.js",
     "src/stores/cartTuningStore.js",
     "src/ui/announcerDisplay.js",
@@ -238,6 +249,9 @@
     "src/ui/cartPreviewGltf.js",
     "src/ui/centerStage.js",
     "src/ui/icons.js",
+    "src/ui/lobbyRosterOrder.js",
+    "src/ui/menuLogo3d.js",
+    "src/ui/menuLogoGlyphs.js",
     "src/ui/pauseOverlay.js",
     "src/ui/resultsOverlay.js",
     "src/ui/styles/announcer.css",

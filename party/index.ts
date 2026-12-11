@@ -83,6 +83,7 @@ import { HOST_MIGRATION_COOLDOWN_MS, MSG } from '../shared/protocol.js';
 import { COUNTDOWN_MS, FLYOVER_PREROLL_MS } from '../shared/roundConstants.js';
 import { PALETTE } from '../shared/palette.js';
 import { requireAdminToken } from './adminAuth';
+import { readRequestTextCapped } from './logUtil';
 import { GunzipCapError, gunzipBase64Utf8 } from './gunzip';
 import { UNKNOWN_IP } from './beaconLimit';
 import {
@@ -371,6 +372,9 @@ export class CartRaveServer extends Server {
     const liveIds = this.#platformLiveConnIds();
     for (const connId of [...this.#connToIp.keys()]) {
       if (liveIds.has(connId)) continue;
+      // * A CLOSING socket still owns its id until onClose. Keep it tracked so a
+      // * simultaneous ?_pk= collision is rejected instead of inheriting the id.
+      if (this.#connections.get(connId)?.readyState === 2) continue;
       this.#forgetConnectionTracking(connId);
     }
   }
@@ -1166,9 +1170,10 @@ export class CartRaveServer extends Server {
     this.#prunePlatformDeadTracking();
 
     // * DEEPSEC-1: partyserver takes connection.id from client ?_pk=. Refuse to
-    // * displace a still-open socket. Close the new one before any tracking.
+    // * displace any socket not fully CLOSED. CLOSING still owns the id until its
+    // * close completes; admitting a newcomer here would transfer that identity.
     const prior = this.#connections.get(conn.id);
-    if (prior && prior !== conn && this.#isSocketOpen(prior)) {
+    if (prior && prior !== conn && prior.readyState !== 3) {
       conn.close(4030, "id in use");
       return;
     }
@@ -1953,9 +1958,10 @@ export default {
     if (url.pathname === "/api/log-error") {
       if (request.method !== "POST") return new Response(null, { status: 405 });
       try {
-        const body = await request.text();
+        const body = await readRequestTextCapped(request, 100_000);
+        if (body === null) return new Response(null, { status: 413 });
         // * Cap the beacon body so a runaway client can't wedge the DO fetch.
-        if (body.length <= 100_000 && env.ERROR_LOG) {
+        if (env.ERROR_LOG) {
           const stub = env.ERROR_LOG.get(env.ERROR_LOG.idFromName("v1"));
           const res = await stub.fetch("https://do/store", {
             method: "POST",
@@ -2006,9 +2012,10 @@ export default {
     if (url.pathname === "/api/captures") {
       if (request.method === "POST") {
         try {
-          const body = await request.text();
+          const body = await readRequestTextCapped(request, CAPTURE_REQUEST_MAX_CHARS);
+          if (body === null) return new Response(null, { status: 413 });
           // * Raw envelope cap. Wave G timelines are gzip-base64 inside this envelope.
-          if (body.length > 0 && body.length <= CAPTURE_REQUEST_MAX_CHARS && env.CAPTURE_LOG) {
+          if (body.length > 0 && env.CAPTURE_LOG) {
             let parsed: Record<string, unknown> = {};
             try {
               parsed = JSON.parse(body) as Record<string, unknown>;
@@ -2133,8 +2140,9 @@ export default {
     if (url.pathname === "/api/analytics") {
       if (request.method === "POST") {
         try {
-          const body = await request.text();
-          if (body.length <= 64_000 && env.ANALYTICS_LOG) {
+          const body = await readRequestTextCapped(request, 64_000);
+          if (body === null) return new Response(null, { status: 413 });
+          if (env.ANALYTICS_LOG) {
             const stub = env.ANALYTICS_LOG.get(env.ANALYTICS_LOG.idFromName("v1"));
             const res = await stub.fetch("https://do/ingest", {
               method: "POST",

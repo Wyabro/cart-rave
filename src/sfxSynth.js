@@ -145,6 +145,28 @@ export function playKillConfirm() {
   spawnTone(ctx, dest, "triangle", 1320, 1320, 0.07, g, now + 0.055);
 }
 
+/** Mechanical checkout bell with a bright strike and a longer metallic ring. */
+export function playCheckoutBell() {
+  const playback = resolvePlayback();
+  if (!playback) return;
+  const { ctx, dest, vol, now } = playback;
+  spawnTone(ctx, dest, "sine", 940, 940, 0.84, 0.26 * vol, now, 0.004);
+  spawnTone(ctx, dest, "sine", 1512, 1512, 0.48, 0.14 * vol, now, 0.003);
+  spawnTone(ctx, dest, "sine", 2690, 2690, 0.21, 0.08 * vol, now, 0.002);
+  spawnNoise(ctx, dest, "bandpass", 1750, 1050, 0.05, 0.07 * vol, now, 0.002, 1.6);
+}
+
+/** Barcode chirp over the paper bag folding around a falling cart. */
+export function playCheckoutBag(gain = 1) {
+  const playback = resolvePlayback();
+  if (!playback) return;
+  const { ctx, dest, vol, now } = playback;
+  const level = vol * gain;
+  spawnTone(ctx, dest, "sine", 1350, 1800, 0.13, 0.18 * level, now, 0.004);
+  spawnTone(ctx, dest, "sine", 110, 43, 0.25, 0.26 * level, now, 0.007);
+  spawnNoise(ctx, dest, "bandpass", 1380, 640, 0.28, 0.31 * level, now + 0.014, 0.018, 0.75);
+}
+
 // * Victory fanfare, defeat sting, and Sudden Death tension hit moved to
 // * src/announcer/announcerStings.js — those moments are announcer-owned now.
 

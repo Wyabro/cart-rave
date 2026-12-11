@@ -24,6 +24,7 @@ import {
   applyCartFrictionMode,
   applyCartMassPropertiesOverride,
   clearActiveCartContactsForCart,
+  sampleLevelFloorY,
 } from "./simulation.js";
 import {
   baselineLifeCargoPoints,
@@ -741,10 +742,18 @@ export function doRespawn(cart, callbacks) {
 function spawnOnRingForSlot(slotIndex) {
   const ringR = CONFIG.cart.spawnRingRadius;
   const angle = computeSpawnAngleForSlot(CONFIG, slotIndex);
+  const x = ringR * Math.cos(angle);
+  const z = ringR * Math.sin(angle);
+  // * SLICKROCK-SPAWN-1: `CONFIG.cart.spawnHeight` is one global number (5.025 m) built for a
+  // * flat floor. A level that publishes its own drive surface is not flat under the ring — on
+  // * Slickrock's elliptical cap the 21 m ring sits at y 1.273 on +X and y 0.000 on +Z, so every
+  // * cart dropped 3.75–5.02 m in mid-air at round start and on every respawn, landing at
+  // * 8.6–9.9 m/s on a 7° shoulder. Levels without a surface keep the global value.
+  const floorY = sampleLevelFloorY(x, z);
   return {
-    x: ringR * Math.cos(angle),
-    y: CONFIG.cart.spawnHeight,
-    z: ringR * Math.sin(angle),
+    x,
+    y: floorY === null ? CONFIG.cart.spawnHeight : floorY + CONFIG.cart.size.y / 2 + 0.05,
+    z,
   };
 }
 

@@ -589,8 +589,14 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
   const yaw = yawFromQuaternion(rot);
   setForwardRightFromYaw(yaw, _forward, _right);
 
-  const vForward = _forward.x * linvel.x + _forward.y * linvel.y + _forward.z * linvel.z;
-  const vRight = _right.x * linvel.x + _right.y * linvel.y + _right.z * linvel.z;
+  // Steering grip and throttle act relative to the ground beneath the cart.
+  // A stationary floor supplies no velocity. On a belt, grip preserves carry
+  // even when the cart is facing across the belt.
+  const surface = _getSurfaceVelocity?.(cart, pos, linvel.y);
+  const vx = linvel.x - (surface?.x ?? 0);
+  const vz = linvel.z - (surface?.z ?? 0);
+  const vForward = _forward.x * vx + _forward.y * linvel.y + _forward.z * vz;
+  const vRight = _right.x * vx + _right.y * linvel.y + _right.z * vz;
 
   if (axis.forward !== 0 || axis.turn !== 0) {
     cart.body.wakeUp();
@@ -1048,6 +1054,10 @@ export function computeWallKeepOutBounce(px, pz, _vx, _vz, py = 0) {
   let best = null;
   let bestDepth = 0;
 
+  // * Surface levels (Slickrock) deliberately STEER around their solid props with
+  // * `applyCircularKeepOutAvoidance` instead of bouncing off them — tests/physics/
+  // * wallKeepOutBounce.test.js pins that: a `wall: true` zone published with a
+  // * `sampleDriveSurface` must return null here. Do not add `_surfaceKeepOuts` to this lookup.
   const zones = (_levelHazards ?? _octagonHazards)?.circularKeepOuts;
   if (zones?.length) {
     for (let i = 0; i < zones.length; i += 1) {
@@ -1620,9 +1630,17 @@ let _levelAcLaunchers = null;
 
 /** @type {((x: number, z: number) => { y: number, onCap: boolean }) | null} */
 let _sampleDriveSurface = null;
+/** @type {{ arenaHalf?: number, circularKeepOuts?: Array<{ x: number, z: number, radius: number, margin?: number, wall?: boolean }> } | null} */
+let _roundArenaHazards = null;
 
 /** @type {((cart: any) => void) | null} */
 let _resolveCliffContact = null;
+
+/** @type {((cart: any, dt: number) => void) | null} */
+let _applySurfaceMotion = null;
+
+/** @type {((cart: any, position: { x: number, z: number }, verticalSpeed: number) => { x: number, z: number } | null) | null} */
+let _getSurfaceVelocity = null;
 
 /** @type {NonNullable<typeof _levelHazards>["circularKeepOuts"] | null} */
 let _surfaceKeepOuts = null;
@@ -1872,7 +1890,10 @@ export function isOnPodiumHighGround(x, z, y = 0) {
  * @param {(typeof _levelHazards & {
  *   isOctagon?: boolean,
  *   isSquareArena?: boolean,
+ *   isRoundArena?: boolean,
  *   sampleDriveSurface?: NonNullable<typeof _sampleDriveSurface>,
+ *   applySurfaceMotion?: NonNullable<typeof _applySurfaceMotion>,
+ *   getSurfaceVelocity?: NonNullable<typeof _getSurfaceVelocity>,
  *   resolveCliffContact?: NonNullable<typeof _resolveCliffContact>,
  *   handleEnvironmentContact?: NonNullable<typeof _handleEnvironmentContact>,
  *   stageRamps?: NonNullable<typeof _squareArenaHazards>["stageRamps"],
@@ -1884,6 +1905,8 @@ export function isOnPodiumHighGround(x, z, y = 0) {
  */
 export function setLevelHazards(hazards) {
   _sampleDriveSurface = hazards?.sampleDriveSurface ?? null;
+  _applySurfaceMotion = hazards?.applySurfaceMotion ?? null;
+  _getSurfaceVelocity = hazards?.getSurfaceVelocity ?? null;
   _resolveCliffContact = hazards?.resolveCliffContact ?? null;
   _surfaceKeepOuts = _sampleDriveSurface ? hazards?.circularKeepOuts ?? null : null;
   _handleEnvironmentContact = hazards?.handleEnvironmentContact ?? null;
@@ -1900,6 +1923,30 @@ export function setLevelHazards(hazards) {
     hazards && hazards.isSquareArena === true && hazards.arenaHalf != null && !_levelHazards && !_octagonHazards
       ? hazards
       : null;
+  // * SLICKROCK-HAZARDS-1: a level can publish a drive surface that is neither a square hole
+  // * field, an octagon nor a square arena — Slickrock's cap is an ellipse. Without this branch
+  // * its `arenaHalf` was never classified at all, so the bot rim keep-out, the boost abort at
+  // * the lip and the wall keep-out bounce all silently did nothing on that level.
+  _roundArenaHazards =
+    hazards && hazards.isRoundArena === true && hazards.arenaHalf != null
+      && !_levelHazards && !_octagonHazards && !_squareArenaHazards
+      ? hazards
+      : null;
+}
+
+/**
+ * Floor height of the active level's drive surface at (x, z), or null when the level has no
+ * surface of its own. Additive surface (Slickrock) pays one closed-form call per spawn.
+ *
+ * @param {number} x
+ * @param {number} z
+ * @returns {number | null}
+ */
+export function sampleLevelFloorY(x, z) {
+  if (!_sampleDriveSurface) return null;
+  const surface = _sampleDriveSurface(x, z);
+  const y = typeof surface === "number" ? surface : surface?.y;
+  return Number.isFinite(y) ? y : null;
 }
 
 /**
@@ -2042,6 +2089,19 @@ export function isNpcNearHazardEdge(px, pz, extraProximityM = 3.2) {
     if (_octagonHazards.circularKeepOuts?.length > 0) {
       for (let i = 0; i < _octagonHazards.circularKeepOuts.length; i += 1) {
         const ko = _octagonHazards.circularKeepOuts[i];
+        if (Math.hypot(px - ko.x, pz - ko.z) < ko.radius + (ko.margin ?? 1.5) + prox * 0.75) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  if (_roundArenaHazards) {
+    if (Math.hypot(px, pz) > _roundArenaHazards.arenaHalf - prox) return true;
+    const zones = _roundArenaHazards.circularKeepOuts;
+    if (zones?.length > 0) {
+      for (let i = 0; i < zones.length; i += 1) {
+        const ko = zones[i];
         if (Math.hypot(px - ko.x, pz - ko.z) < ko.radius + (ko.margin ?? 1.5) + prox * 0.75) {
           return true;
         }
@@ -2596,6 +2656,16 @@ export function isSquareArenaActive() {
 }
 
 /**
+ * True when a round-cap arena (Slickrock) is active. Publishes the same rim/boost/bot
+ * contract as the square and octagon shapes, so callers must not fall back to Classic's
+ * circular `CONFIG.record` numbers when this is true.
+ * @returns {boolean}
+ */
+export function isRoundArenaActive() {
+  return !!_roundArenaHazards;
+}
+
+/**
  * True when Backrooms/Storerooms square-void hazards are active.
  * @returns {boolean}
  */
@@ -2615,12 +2685,19 @@ export function isBackroomsArenaActive() {
  * @returns {boolean}
  */
 export function boostSegmentExitsBackrooms(ax, az, bx, bz, marginM = 1.5) {
-  if (_levelHazards?.arenaHalf == null) return false;
+  // * The square-hole level uses the Chebyshev rim; a round cap publishes `isRoundArena` and
+  // * the same test becomes a radius, so a boost still aborts before it carries a cart over the
+  // * lip. Slickrock had neither, so nitro never aborted there at all.
+  const rim = _levelHazards ?? _roundArenaHazards;
+  if (rim?.arenaHalf == null) return false;
   const margin = Number.isFinite(marginM) ? marginM : 1.5;
-  const safe = _levelHazards.arenaHalf - margin;
-  if (Math.max(Math.abs(ax), Math.abs(az)) > safe) return true;
-  if (Math.max(Math.abs(bx), Math.abs(bz)) > safe) return true;
-  const zones = _levelHazards.circularKeepOuts;
+  const safe = rim.arenaHalf - margin;
+  const outside = _roundArenaHazards && rim === _roundArenaHazards
+    ? (x, z) => Math.hypot(x, z) > safe
+    : (x, z) => Math.max(Math.abs(x), Math.abs(z)) > safe;
+  if (outside(ax, az)) return true;
+  if (outside(bx, bz)) return true;
+  const zones = rim.circularKeepOuts;
   if (zones?.length > 0) {
     const abX = bx - ax;
     const abZ = bz - az;
@@ -4079,6 +4156,12 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       // * Solid box keep-outs (plinths, props, spawn supports) are excluded so wedged bots can reverse off.
       const rimCheb = Math.max(Math.abs(p.x), Math.abs(p.z));
       nearHazard = rimCheb > _squareArenaHazards.arenaHalf - 3.5;
+    } else if (_roundArenaHazards) {
+      // * Round cap (Slickrock): the lip is the death edge and it is a radius, not a Chebyshev
+      // * rim — a stuck bot that reverses 600-1500 ms there backs straight off the cap. Without
+      // * this branch the chain fell through to Classic's `CONFIG.record.radius` numbers and
+      // * reported "safe" everywhere on the 33 m cap.
+      nearHazard = Math.hypot(p.x, p.z) > _roundArenaHazards.arenaHalf - 3.5;
     } else if (CONFIG.record.centerHole?.enabled !== false) {
       // * Classic: check distance to center-hole physics lip AND the outer rim —
       // * both are death edges, and blind 600-1500ms reverses walked bots straight
@@ -5301,6 +5384,9 @@ export function runFixedPhysicsStep({
     // * Named span so a KO-adjacent host freeze can be attributed to (or ruled out of)
     // * the Rapier step vs shatter VFX / PA audio (perfSpans → longframe.spans).
     mark("physics.step", () => world.step(eventQueue));
+    if (isHost && _applySurfaceMotion && GameState.getRoundState().phase === "running") {
+      for (const cart of allCarts || []) _applySurfaceMotion(cart, dt);
+    }
     if (isHost && _resolveCliffContact && !isRapierExclusive()) {
       for (const cart of allCarts || []) _resolveCliffContact(cart);
     }

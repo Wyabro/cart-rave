@@ -27,8 +27,11 @@ export const SLICKROCK_FOG_DENSITY = 0.0018;
 export const SLICKROCK_AERIAL = Object.freeze({ linear: 0.00018, quad: 0.0009, dustBoost: 1.16, near: 12 });
 
 /** Local Solo preview uses the test arena slot so public arena IDs stay stable. */
-export function isSlickrockPreview() {
+function isPreviewRoom(room) {
   if (!import.meta.env.DEV || typeof location === "undefined") return false;
   return ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
-    && new URLSearchParams(location.search).get("room") === "soloSlickrock";
+    && new URLSearchParams(location.search).get("room") === room;
 }
+
+export function isSlickrockPreview() { return isPreviewRoom("soloSlickrock"); }
+export function isCheckoutPreview() { return isPreviewRoom("soloCheckout"); }

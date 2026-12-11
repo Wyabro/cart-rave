@@ -192,7 +192,10 @@ describe("Night Shift blockout", () => {
         const positions = mesh.geometry.getAttribute("position");
         const normals = mesh.geometry.getAttribute("normal");
         const uv = mesh.geometry.getAttribute("uv");
-        const topGroups = mesh.geometry.groups.filter(({ materialIndex }) => mesh.material[materialIndex] === mainRoof.material);
+        // * The main roof now carries per-face materials (+X, -X, +Y, -Y, +Z, -Z): index 2 is the
+        // * top face, which is the material and the UV convention the ramp crest must join.
+        const roofTopMaterial = Array.isArray(mainRoof.material) ? mainRoof.material[2] : mainRoof.material;
+        const topGroups = mesh.geometry.groups.filter(({ materialIndex }) => mesh.material[materialIndex] === roofTopMaterial);
         expect(topGroups).toHaveLength(1);
         const [{ start, count }] = topGroups;
         for (let vertex = 0; vertex < positions.count; vertex++) {
@@ -223,7 +226,7 @@ describe("Night Shift blockout", () => {
           if (offset === ramp.halfWidth + ramp.sideEntry.width) expect(y).toBe(0);
         }
         const entryMesh = scene.getObjectByName(`night-shift-${name}-side-entry`);
-        expect(entryMesh.material).toBe(mainRoof.material);
+        expect(entryMesh.material).toBe(roofTopMaterial);
         expect(deckIndices.includes(crestLeft)).toBe(true);
         expect(deckIndices.includes(crestLeft + 1)).toBe(true);
         expect(ramp.heights.at(-1) - ramp.heights.at(-2)).toBeLessThan(0.01);
@@ -398,11 +401,24 @@ describe("Night Shift blockout", () => {
       const disposeHardware = vi.spyOn(hardware.geometry, "dispose");
       const disposeSignals = vi.spyOn(signals.material, "dispose");
       const disposeCasings = vi.spyOn(casings.geometry, "dispose");
+      const disposeInstances = [
+        "night-shift-ac-bases",
+        "night-shift-stage-floor-tiles",
+        "night-shift-party-motes",
+        "night-shift-stage-eq",
+        "night-shift-ac-rotors",
+        "night-shift-ac-updraft",
+      ].map((name) => {
+        const mesh = scene.getObjectByName(name);
+        expect(mesh?.isInstancedMesh, name).toBe(true);
+        return vi.spyOn(mesh, "dispose");
+      });
 
       level.dispose();
       expect(disposeHardware).toHaveBeenCalledOnce();
       expect(disposeSignals).toHaveBeenCalledOnce();
       expect(disposeCasings).toHaveBeenCalledOnce();
+      for (const disposeInstance of disposeInstances) expect(disposeInstance).toHaveBeenCalledOnce();
       expect(scene.getObjectByName("night-shift-blockout")).toBeUndefined();
       for (const collider of [...colliders, ...allEdgeColliders, ...propColliders]) {
         expect(world.getCollider(collider.handle)).toBeNull();

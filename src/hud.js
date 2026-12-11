@@ -36,6 +36,7 @@ import { announce } from "./announcer/announcerManager.js";
 import { gameStore } from "./stores/gameStore.js";
 import { settingsStore } from "./stores/settingsStore.js";
 import { ARENA_BY_ID } from "./levels/arenaCatalog.js";
+import { isCheckoutPreview } from "./levels/slickrockPreview.js";
 import { emblemForSlot, slotGlyphForIndex } from "./npcNames.js";
 import { isWorldBootstrapped } from "./bootstrap.js";
 import {
@@ -549,7 +550,9 @@ function setArenaSplashVisible(visible) {
   if (!elements.arenaSplash) return;
   if (visible) {
     const levelId = _options.getLevelId?.();
-    elements.arenaSplash.textContent = ARENA_BY_ID[levelId]?.displayName?.toUpperCase() ?? "";
+    elements.arenaSplash.textContent = levelId === "testArena" && isCheckoutPreview()
+      ? "THE LAST CHECKOUT"
+      : ARENA_BY_ID[levelId]?.displayName?.toUpperCase() ?? "";
   }
   elements.arenaSplash.classList.toggle("hud-arena-splash-visible", visible);
 }

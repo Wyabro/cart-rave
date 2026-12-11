@@ -19,7 +19,13 @@ const PLAY_ENTRY_REFLECTOR_SIZE = 256;
 /** @type {import("./levelManager.js").LevelManagerDeps | null} */
 let deps = null;
 
-/** @type {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena"} */
+/**
+ * The loader-key union. `slickrockDivide` is registered in the catalog with `quickplay: false`,
+ * so it resolves and loads by id without entering the rotation.
+ *
+ * @typedef {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena" | "slickrockDivide"} ResolvedLevelId
+ */
+/** @type {ResolvedLevelId} */
 let loadedLevelId = resolveLevelId(
   storageGet(LEVEL_STORAGE_KEY),
 );
@@ -90,7 +96,7 @@ import { settingsStore } from "../stores/settingsStore.js";
 
 /**
  * @param {string | null | undefined} [levelId]
- * @returns {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena"}
+ * @returns {ResolvedLevelId}
  */
 function resolveTargetLevelId(levelId) {
   if (levelId != null) return resolveLevelId(levelId);
@@ -131,7 +137,7 @@ export function setMenuBrowseLevel(levelId) {
  * * INSIDE the swap loop, and a second schedule early-returns while one is in flight. A frozen
  * * value would strand a stale load — Storerooms finishing after the cursor moved back to
  * * Sundial, with the corrective schedule short-circuited.
- * @returns {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena"}
+ * @returns {ResolvedLevelId}
  */
 function resolvePreviewTargetLevelId() {
   if (menuBrowseLevelId != null) return resolveLevelId(menuBrowseLevelId);

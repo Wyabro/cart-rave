@@ -23,7 +23,7 @@
     "compress:rave-gltf": "node scripts/compress-rave-gltf.mjs",
     "compress:groceries": "node scripts/compress-groceries.mjs",
     "fonts:fetch": "node scripts/fetch-fonts.mjs",
-    "knip": "knip",
+    "knip": "node -e \"process.env.KNIP_DISABLE_RAW_TRANSFER='1';import('./node_modules/knip/bin/knip.js')\" --",
     "prepare:party-do": "node scripts/prepare-party-do.mjs",
     "test:party-do": "npm run prepare:party-do && vitest run --project party-do",
     "test": "npm run prepare:party-do && node tools/test-count.mjs",

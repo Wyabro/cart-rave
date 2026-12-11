@@ -645,7 +645,10 @@ function showModeEntryLoading(opts = {}) {
   const resolvedLevel = resolveLevelId(
     opts.levelId ?? (storageGet(LEVEL_STORAGE_KEY)),
   );
+  // * Slickrock Divide is registered but out of rotation; it borrows the classic loading theme
+  // * (the catalog gives it `menuTheme: "classic"`), so it does not need a new theme key.
   const theme = resolvedLevel === "classicRecord" || resolvedLevel === "testArena"
+    || resolvedLevel === "slickrockDivide"
     ? "classic"
     : resolvedLevel;
 
