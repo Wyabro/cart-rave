@@ -1,8 +1,8 @@
 # Cart Clash — Agent Briefing
 
 > **GENERATED — do not hand-edit.** Regenerate: `npm run briefing` (the pre-commit hook does this on every commit; `npm run qa` only *checks* freshness, read-only).
-> Generated 2026-12-11 at commit `d0b4cdc1` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
-> Source digest: `96ac6e8d`
+> Generated 2026-12-11 at commit `cdd06fca` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
+> Source digest: `d2c15f25`
 
 **Read order (every tool, cold start):** this file → [AGENTS.md](../AGENTS.md) (canonical rules + how work is executed) → [docs/STATUS.md](./STATUS.md) top sections → `npm run dashboard` for observed evidence (git/gates/captures) when you can run npm → deeper docs only as needed.
 
@@ -18,15 +18,15 @@ STABILIZE-1 Local QA + battery green — External playtest needs BACKLOG Block 1
 
 ## ACTIVE CARD
 
-Local playtests owed: SUNDIAL-GFX-READABILITY-PT-1, NIGHT-SHIFT-POLISH-PT-1, SLICKROCK-GRAYBOX-PT-1, and MENU-LOGO-SPARK-CLIP-PT-1. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)
+Local failures: Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and wet floor sign. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)
 
 Assess and state the lane before editing. This heading names the card; it is **not** a lane assessment or permission to edit.
 
 Self-directed queue (one at a time, within the declared phase):
 - **NET-LAG-1** Friends/QP lag + rubber-band (F8 both machines) — Shipped `22608488`, Worker `02874c29`; QA green, battery 8/8, production Friends 14/14. Human NET-LAG-PT-2…
 - **CLIENT-ID-AUTH-1** clientId claim hijack guard (session-token proof of ownership) — shipped `e5ca329b` Worker `c789f236`; Wyatt PASS CID-AUTH-PT-1 08-22
-- **SUNDIAL-GFX-READABILITY-1** Sundial deck/cart separation from gameplay cameras — Implemented locally 12-10 with Wyatt ack; High/Low visual evidence and focused 26/26 green.…
-- **STORE-LANDMARKS-1** Storerooms quadrant signs + suction drift — Local 12-10, Wyatt ack; High/Low green, full QA 2847/2847. STORE-LANDMARKS-PT-1 + STORE-SUCTION-DRIFT-PT-1…
+- **SUNDIAL-GFX-READABILITY-1** Deck and cart separation — Wyatt PASS 12-11
+- **STORE-LANDMARKS-1** Storerooms — Signs passed. Suction drift failed 12-11.
 
 ## Do not
 

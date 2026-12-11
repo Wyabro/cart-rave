@@ -112,12 +112,12 @@ Live rows only. Shipped and closed cards live in
 | ONBOARD-WEBP-1 | HOW TO PLAY WebP playback + fallback | ✅ CLOSED 08-23 — Wyatt PASS **ONBOARD-WEBP-PT-1** on prod `14658bf8` (Worker `e14acbd4`) |
 | CLIENT-ID-AUTH-1 | clientId claim hijack guard (session-token proof of ownership) | shipped `e5ca329b` Worker `c789f236`; Wyatt PASS **CID-AUTH-PT-1** 08-22 |
 | CLUTCH-SLOMO-1 | SD-deciding KO slow-mo before podium | ✅ CLOSED 12-08 — Wyatt PASS **CLUTCH-SLOMO-PT-1** on prod `c214c758` |
-| SUNDIAL-GFX-READABILITY-1 | Sundial deck/cart separation from gameplay cameras | Implemented locally 12-10 with Wyatt ack; High/Low visual evidence and focused 26/26 green. **SUNDIAL-GFX-READABILITY-PT-1** owed; local only, not committed or deployed. |
+| SUNDIAL-GFX-READABILITY-1 | Deck and cart separation | Wyatt PASS 12-11 |
 | SUNDIAL-GFX-SEA/ARCH/CENTER/HORIZON-1 | Sundial 4-card pass (ocean/sky, booths, gnomon, horizon) | ✅ CLOSED 12-08 — shipped `4c93db67`; Wyatt PASS via visual-review |
 | STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1 | Storerooms 4-card pass (ceiling, booths, pile, perimeter/carpet) | ✅ CLOSED 12-08 — shipped `39157b24`; Wyatt PASS via visual-review |
 | STORE-GFX-LIGHT-1 | Storerooms dark fog/exposure/spotlight fix | ✅ CLOSED 12-08 — local; Wyatt PASS via visual-review |
 | STORE-GFX-FOG-1 | Storerooms dark fog middle ground (`0x28231b` @ `0.021`, exp `0.47`) | ✅ **STORE-GFX-FOG-1-PT-1** Wyatt PASS 12-09 on local export HEAD `c4abef83` |
-| STORE-LANDMARKS-1 | Storerooms quadrant signs + suction drift | Local 12-10, Wyatt ack; High/Low green, full QA 2847/2847. **STORE-LANDMARKS-PT-1** + **STORE-SUCTION-DRIFT-PT-1** owed; uncommitted. |
+| STORE-LANDMARKS-1 | Storerooms | Signs passed. Suction drift failed 12-11. |
 | RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1 | Cart Rave 4-card pass (atmo, booths/pit, center, bowl/crowd) | ✅ CLOSED 12-08 — shipped `f007ed4b`; Wyatt PASS via visual-review |
 | SHATTER-GFX-1 | Cart death explosion overhaul | ✅ CLOSED 12-08 — shipped `6745892b`; Wyatt PASS via visual-review |
 | DEATH-ARENA-GFX-1 | Sundial water-death + arena finishes | ✅ CLOSED 12-08 — shipped `c5419f61`; Wyatt PASS via visual-review |
@@ -127,7 +127,7 @@ Live rows only. Shipped and closed cards live in
 
 ### Next actions
 
-1. Local playtests owed: **SUNDIAL-GFX-READABILITY-PT-1**, **NIGHT-SHIFT-POLISH-PT-1**, **SLICKROCK-GRAYBOX-PT-1**, and **MENU-LOGO-SPARK-CLIP-PT-1**. Two-PC playtests owed: **NET-LAG-PT-2** `[2pc]` (retest prod `22608488`; F8 both machines), **SNAP-FINITE-PT-1** `[2pc]`. Deferred: **SHARD-PT-2** (launch day).
+1. Local failures: Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and wet floor sign. Two-PC playtests owed: **NET-LAG-PT-2** `[2pc]` (retest prod `22608488`; F8 both machines), **SNAP-FINITE-PT-1** `[2pc]`. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
 
@@ -184,16 +184,18 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 
 ## Last updated
 
+2026-12-11 — Wyatt at cdd06fca passed 25 checks, failed 5 and skipped 3. See [results](./planning/completed-work.md).
+
 2026-12-11 (**STABILIZE-1**) — Node 22 build and bundle budget passed. Battery 8/8 (`battery-2026-12-11T22-46-50-868Z.json`).
 
 2026-12-11 (**RED-ROCK-RIM-1**) — Solo/Friends unlock after one Night Shift round. Quickplay rotates through Red Rock Rim. Added two music tracks. Fixed cactus audio and Checkout shadows.
 
-2026-12-10 (**SUNDIAL-GFX-READABILITY-1** local) — sparse amber deck guides on both tiers, quieter additive hologram overlap, bollard foot rings and booth canopy side returns. High/Low visual comparisons and focused 26/26 green; 60-frame black-frame check PASS. Owed: **SUNDIAL-GFX-READABILITY-PT-1**.
+2026-12-10 (**SUNDIAL-GFX-READABILITY-1** local) — sparse amber deck guides on both tiers, quieter additive hologram overlap, bollard foot rings and booth canopy side returns. High/Low visual comparisons and focused 26/26 green; 60-frame black-frame check PASS.
 
-2026-12-08 (**NIGHT-SHIFT-GFX** local) — orthogonal city/grid, roof and stage detailing, articulated metro cars, and utility silhouettes; no extra train draw calls. Owed: **NIGHT-SHIFT-GFX-*-1-PT-1**.
+2026-12-08 (**NIGHT-SHIFT-GFX** local) — orthogonal city/grid, roof and stage detailing, articulated metro cars, and utility silhouettes; no extra train draw calls.
 
 2026-12-08 (**Wyatt playtest export**) — closed 15 playtests and 14 parent cards. The export and the original score-float failure are in completed-work.
 
-2026-12-10 (**SLICKROCK-DISTANCE-1** · **PAN-1** · **FACES-1** · **GROUND-1** · **BIRDS-1** · **FOLK-1**) — canyon depth, rock wear, props, birds, and activity art. Frame luma holds within 6. Owed: SLICKROCK-{DISTANCE,PAN-1,FACES,GROUND,LIFE}-PT-1. See the [12-09 → 12-10 log](./archive/status-log-2026-12-09-to-10.md).
+2026-12-10 (**SLICKROCK-DISTANCE-1** · **PAN-1** · **FACES-1** · **GROUND-1** · **BIRDS-1** · **FOLK-1**) — canyon depth, rock wear, props, birds, and activity art. Frame luma holds within 6. Owed: SLICKROCK-FACES-PT-1. See the [12-09 → 12-10 log](./archive/status-log-2026-12-09-to-10.md).
 
 Older session logs: [2026-12-01](./archive/status-log-2026-12-01.md) · [2026-11-30 and earlier](./archive/status-log-2026-09-14-to-11-30.md) · [archive index](./archive/README.md).
