@@ -301,7 +301,7 @@ describe("Night Shift blockout", () => {
         for (let index = 0; index < vertices.count; index++) {
           if (Math.abs(Math.abs(vertices.getX(index)) - 23) < 6
             && Math.abs(vertices.getZ(index)) < 6) {
-            if (NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.some(v => v.kind === "vertical"
+            if (NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.some(v => v.kind === "stage"
               && Math.abs(vertices.getX(index) - v.x) <= v.halfWidth && Math.abs(vertices.getZ(index) - v.z) <= v.halfWidth)) continue;
             raisedDeckVertices.push(vertices.getY(index));
           }

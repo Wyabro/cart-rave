@@ -184,7 +184,9 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 
 ## Last updated
 
-2026-12-11 — Wyatt at cdd06fca passed 25 checks, failed 5 and skipped 3. See [results](./planning/completed-work.md).
+2026-12-11 (**NIGHT-SHIFT-POLISH-PT-1**) — Night Shift stage vents now launch toward the lower roof from the edge opposite each ramp. Retest NIGHT-SHIFT-POLISH-PT-1.
+
+2026-12-11 (**STABILIZE-1**) — Wyatt at cdd06fca passed 25 checks, failed 5 and skipped 3. See [results](./planning/completed-work.md).
 
 2026-12-11 (**STABILIZE-1**) — Node 22 build and bundle budget passed. Battery 8/8 (`battery-2026-12-11T22-46-50-868Z.json`).
 

@@ -1659,11 +1659,8 @@ let _handleEnvironmentContact = null;
  */
 export function computeAcLauncherVelocity(launcher, position) {
   if (!launcher || !position || !Number.isFinite(launcher.verticalSpeed)) return null;
-  if (launcher.kind === "vertical") {
-    return { x: 0, y: launcher.verticalSpeed, z: 0 };
-  }
   if (
-    launcher.kind !== "route"
+    (launcher.kind !== "route" && launcher.kind !== "stage")
     || !Number.isFinite(launcher.targetX)
     || !Number.isFinite(launcher.targetZ)
     || !Number.isFinite(launcher.horizontalSpeed)
@@ -1707,7 +1704,7 @@ function applyLevelAcLauncher(cart, nowMs) {
     if (dx > halfWidth || dz > halfWidth) {
       // A vertical launch can settle a few centimeters outside its trigger
       // after firing at the lip. Rearm only after the cart clears that rim.
-      const releaseHalfWidth = halfWidth + (launcher.kind === "vertical" ? 0.25 : 0);
+      const releaseHalfWidth = halfWidth + (launcher.kind === "stage" ? 0.25 : 0);
       if (dx > releaseHalfWidth || dz > releaseHalfWidth) state.latched[launcher.id] = false;
       continue;
     }

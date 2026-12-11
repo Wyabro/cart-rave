@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-11T23:30:21.377Z",
-    "commit": "cdd06fca"
+    "at": "2026-12-11T23:33:18.302Z",
+    "commit": "685262ad"
   },
-  "source_digest": "d8d25201",
+  "source_digest": "5380119a",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1298,8 +1298,8 @@
           },
           {
             "pri": "High",
-            "item": "NIGHT-SHIFT-POLISH-PT-1 — Night Shift audio, launcher VFX, stage high-ground, AI ramps, & visual polish",
-            "notes": "**Owed: Wyatt playtest — NIGHT-SHIFT-POLISH-PT-1 — Verify rooftop wind/city ambience loop, AC vent whoosh + updraft pulse + local shake, HIGH GROUND KO credit from SIDE A/B stages, bots climbing ramps as well as vents, and new ramp/center-deck dressing + KO/SD reactive lights.** Local build (not yet deployed).<br>Wyatt FAIL 12-11 — the launchers on the stage need to be placed on the edge farthest from the ramp in the middle and need to be adjusted to actually boost players up and off the platform. other than that its gtg.<br>1. Load Solo → Night Shift (`npm run dev:local`): listen for the new rooftop wind/city ambience bed (seamless loop, balanced under music) and inspect the center-deck ring, cable mats, ramp steel plates/caution curb/trusses, and banked side-entry merge ticks. Check spawn chevrons, amber launch arrows, and colored ramp lines from the driving camera. Drive up each ramp from the midfield side and check that it merges smoothly onto the deck.<br>2. Drive over both amber route vents and purple stage vents: verify the vent whoosh SFX plays cleanly with pitch variety, the updraft column + rotor visibly surge, and local launches give a crisp camera punch.<br>3. Hold a raised SIDE A/B stage: confirm bots contest you via both the ramps and the route vents, and ramming a bot off from the stage awards the HIGH GROUND scoring bonus while KOs flash the stage lights/EQ/festoons.",
+            "item": "NIGHT-SHIFT-POLISH-PT-1 — Night Shift stage launches",
+            "notes": "**Owed: Wyatt playtest — NIGHT-SHIFT-POLISH-PT-1 — Check both stage exits.** Previous checks passed except stage launches.<br>1. In Solo, drive up each Night Shift ramp. Check for a vent centered on the opposite edge.<br>2. Enter each vent slowly. Confirm one boost lifts the cart clear of the stage and lands it on the lower roof.<br>3. Use the lower vents. Confirm they still launch you onto the stages.",
             "ship1": null
           },
           {

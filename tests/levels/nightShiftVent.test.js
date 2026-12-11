@@ -65,7 +65,7 @@ describe("NIGHT-SHIFT-VENT-1", () => {
     const hazards = getNightShiftBlockoutHazards();
     setLevelHazards(hazards);
     GameState.setRoundPhase("running");
-    const vents = hazards.acLaunchers.filter(v => v.kind === "vertical");
+    const vents = hazards.acLaunchers.filter(v => v.kind === "stage");
     expect(vents).toHaveLength(2);
     for (const vent of vents) {
       const cart = makeCart(vent.x, vent.z);
@@ -73,7 +73,21 @@ describe("NIGHT-SHIFT-VENT-1", () => {
       expect(cart.body.applyImpulse).not.toHaveBeenCalled();
       cart.position.y += vent.surfaceY;
       step(cart);
-      expect(cart.velocity).toEqual({ x: 0, y: 12, z: 0 });
+      const side = Math.sign(vent.x);
+      expect(vent.x).toBe(23 * side);
+      expect(vent.z * side + vent.halfWidth).toBeCloseTo(6);
+      expect(cart.velocity).toEqual({ x: 0, y: 12, z: 12 * side });
+      // Check entry at each corner, including the edge closest to the ramp.
+      for (const dx of [-vent.halfWidth, vent.halfWidth]) {
+        for (const dz of [-vent.halfWidth, vent.halfWidth]) {
+          const pos = { x: vent.x + dx, z: vent.z + dz };
+          const velocity = computeAcLauncherVelocity(vent, pos);
+          const flight = (velocity.y + Math.sqrt(velocity.y ** 2 + 48 * vent.surfaceY)) / 24;
+          expect(side * (pos.z + velocity.z * flight)).toBeGreaterThan(8);
+          expect(Math.abs(pos.z + velocity.z * flight)).toBeLessThan(34);
+          expect(Math.abs(pos.x + velocity.x * flight)).toBeLessThan(34);
+        }
+      }
       cart.velocity.y = 0;
       cart.position.z = vent.z + vent.halfWidth + 0.05;
       step(cart, { now: 2400 });

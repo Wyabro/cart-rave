@@ -21,6 +21,7 @@ const FLOOR_THICKNESS = 0.6;
 const ARM_HALF_LENGTH = 36;
 const HIGH_ROOF_TOP_Y = 3.4;
 const HIGH_ROOF_SIZE = 12;
+const STAGE_VENT_HALF_WIDTH = 1.55;
 const STAGE_RAMP_RUN = 19;
 const STAGE_RAMP_TOE_EASE = 2;
 const STAGE_RAMP_CREST_EASE = 9;
@@ -109,13 +110,16 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
       verticalSpeed: 20,
       surfaceY: FLOOR_TOP_Y,
     })),
-    ...[-1, 1].map((side) => Object.freeze({
-      id: side < 0 ? "west-dodge" : "east-dodge",
-      kind: "vertical",
-      x: 26.6 * side,
-      z: 0,
+    ...NIGHT_SHIFT_HIGH_ROOFS.map((deck) => Object.freeze({
+      id: deck.x < 0 ? "west-dodge" : "east-dodge",
+      kind: "stage",
+      x: deck.x,
+      z: Math.sign(deck.x) * (HIGH_ROOF_SIZE / 2 - STAGE_VENT_HALF_WIDTH),
+      targetX: deck.x,
+      targetZ: Math.sign(deck.x) * 18,
+      horizontalSpeed: 12,
       surfaceY: HIGH_ROOF_TOP_Y,
-      halfWidth: 1.55,
+      halfWidth: STAGE_VENT_HALF_WIDTH,
       maxBodyY: HIGH_ROOF_TOP_Y + AC_MAX_BODY_Y,
       maxVerticalSpeed: AC_MAX_VERTICAL_SPEED,
       cooldownMs: AC_COOLDOWN_MS,
