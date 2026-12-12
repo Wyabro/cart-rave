@@ -29,6 +29,8 @@ describe("Storerooms department landmarks and suction drift (STORE-LANDMARKS-1)"
     for (const sign of layout) {
       expect(Math.abs(sign.x)).toBeCloseTo(27, 6);
       expect(Math.abs(sign.z)).toBeCloseTo(27, 6);
+      expect(sign.width).toBeCloseTo(6.72);
+      expect(sign.height).toBeCloseTo(1.44);
       expect(sign.y - sign.height * 0.5).toBeGreaterThan(6);
       // PlaneGeometry +Z after rotateY(yaw) points directly from the sign toward the origin.
       const length = Math.hypot(sign.x, sign.z);
@@ -74,8 +76,8 @@ describe("Storerooms department landmarks and suction drift (STORE-LANDMARKS-1)"
       expect(Math.hypot(nx, nz)).toBe(1);
       expect(nx === 0).not.toBe(nz === 0);
       expect(Math.abs(lane.getX(i))).toBeLessThanOrEqual(0.92);
-      expect(speed.getX(i)).toBeGreaterThanOrEqual(0.09);
-      expect(speed.getX(i)).toBeLessThanOrEqual(0.16 + Number.EPSILON);
+      expect(speed.getX(i)).toBeGreaterThanOrEqual(0.24);
+      expect(speed.getX(i)).toBeLessThanOrEqual(0.40 + Number.EPSILON);
       expect(lift.getX(i)).toBeGreaterThanOrEqual(0.30);
       expect(lift.getX(i)).toBeLessThanOrEqual(1.0 + Number.EPSILON);
       if (i < 4) firstCentres.add(`${pos.getX(i)},${pos.getZ(i)}`);
@@ -111,7 +113,7 @@ describe("Storerooms department landmarks and suction drift (STORE-LANDMARKS-1)"
   it("scales only the drift on dustMul and never drops a department sign", () => {
     // The four signs are tier-independent: the layout is fixed and every sign's faces are
     // built unconditionally. Only the suction motes respond to dustMul, and their draw range
-    // is floored at one mote per void — so lowering the tier can thin the drift but can never
+    // is floored at 24 motes per void — so lowering the tier can thin the drift but can never
     // hide a gameplay landmark.
     const layout = getStoreroomsDepartmentLayout();
     expect(layout.length).toBe(4);
@@ -122,10 +124,10 @@ describe("Storerooms department landmarks and suction drift (STORE-LANDMARKS-1)"
     expect(moteCount).toBeGreaterThan(4 * layout.length);
     expect(moteCount % layout.length).toBe(0);
 
-    const lowDrawn = Math.max(layout.length, Math.floor(moteCount * QUALITY_KNOBS.low.dustMul));
-    const highDrawn = Math.max(layout.length, Math.floor(moteCount * QUALITY_KNOBS.high.dustMul));
+    const lowDrawn = Math.max(24 * layout.length, Math.floor(moteCount * QUALITY_KNOBS.low.dustMul));
+    const highDrawn = Math.max(24 * layout.length, Math.floor(moteCount * QUALITY_KNOBS.high.dustMul));
     expect(lowDrawn).toBeLessThan(highDrawn);
-    expect(lowDrawn).toBeGreaterThanOrEqual(layout.length);
+    expect(lowDrawn).toBeGreaterThanOrEqual(24 * layout.length);
     drift.dispose();
   });
 });

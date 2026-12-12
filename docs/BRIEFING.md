@@ -1,8 +1,8 @@
 # Cart Clash — Agent Briefing
 
 > **GENERATED — do not hand-edit.** Regenerate: `npm run briefing` (the pre-commit hook does this on every commit; `npm run qa` only *checks* freshness, read-only).
-> Generated 2026-12-11 at commit `cdd06fca` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
-> Source digest: `d2c15f25`
+> Generated 2026-12-12 at commit `e2ee5556` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
+> Source digest: `3ec0afbb`
 
 **Read order (every tool, cold start):** this file → [AGENTS.md](../AGENTS.md) (canonical rules + how work is executed) → [docs/STATUS.md](./STATUS.md) top sections → `npm run dashboard` for observed evidence (git/gates/captures) when you can run npm → deeper docs only as needed.
 
@@ -18,7 +18,7 @@ STABILIZE-1 Local QA + battery green — External playtest needs BACKLOG Block 1
 
 ## ACTIVE CARD
 
-Local failures: Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and wet floor sign. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)
+Local retests: Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and sign changes. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)
 
 Assess and state the lane before editing. This heading names the card; it is **not** a lane assessment or permission to edit.
 
@@ -26,7 +26,7 @@ Self-directed queue (one at a time, within the declared phase):
 - **NET-LAG-1** Friends/QP lag + rubber-band (F8 both machines) — Shipped `22608488`, Worker `02874c29`; QA green, battery 8/8, production Friends 14/14. Human NET-LAG-PT-2…
 - **CLIENT-ID-AUTH-1** clientId claim hijack guard (session-token proof of ownership) — shipped `e5ca329b` Worker `c789f236`; Wyatt PASS CID-AUTH-PT-1 08-22
 - **SUNDIAL-GFX-READABILITY-1** Deck and cart separation — Wyatt PASS 12-11
-- **STORE-LANDMARKS-1** Storerooms — Signs passed. Suction drift failed 12-11.
+- **STORE-LANDMARKS-1** Storerooms — Retest sign size and suction drift.
 
 ## Do not
 

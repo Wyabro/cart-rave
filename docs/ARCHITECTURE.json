@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-11T23:33:18.302Z",
-    "commit": "685262ad"
+    "at": "2026-12-12T03:35:48.910Z",
+    "commit": "e2ee5556"
   },
-  "source_digest": "5380119a",
+  "source_digest": "129c064b",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -984,7 +984,7 @@
       {
         "id": "STORE-LANDMARKS-1",
         "what": "Storerooms",
-        "status": "Signs passed. Suction drift failed 12-11.",
+        "status": "Retest sign size and suction drift.",
         "state": "waiting"
       },
       {
@@ -1025,7 +1025,7 @@
       }
     ],
     "next_actions": [
-      "Local failures: Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and wet floor sign. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)."
+      "Local retests: Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and sign changes. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
       {
@@ -1112,14 +1112,14 @@
         "rows": [
           {
             "pri": "Medium",
-            "item": "STORE-LANDMARKS-1 — Storerooms quadrant navigation and suction direction",
-            "notes": "Signs passed 12-11. The inward dust over the suction zones was hard to see. Retest **STORE-SUCTION-DRIFT-PT-1**.",
+            "item": "STORE-LANDMARKS-1 — Storerooms navigation",
+            "notes": "Signs are 20% smaller. Dust moves faster toward each void. Retest **STORE-SIGN-SIZE-PT-1** and **STORE-SUCTION-DRIFT-PT-1**.",
             "ship1": null
           },
           {
             "pri": "Medium",
-            "item": "STOREROOMS-WETFLOOR-1 — the wet-floor story was untold and floating",
-            "notes": "**Implemented locally 12-10 with Wyatt ack; not deployed.** Audit item 10, the last untouched art item on the Storerooms. Three defects in one 40-line block: (1) stains were placed at a hardcoded `y = 0.018` while `getFloorSurfaceY(gx, gz)` was called on the line above and thrown away as a null test — the (−15, 24) stain sits at Chebyshev 5.00 m from the (−20, 20) void, inside the 4.25–5.30 m chamfer where the carpet is at −0.157, so it floated 0.175 m with its 3.2 m quad overhanging the hole; (2) the material was `MeshBasicMaterial`, and wetness is a ROUGHNESS phenomenon, so the one thing the element is about was structurally unrepresentable; (3) no tide line, and no sign. Now: `getWetStainPlacements()` samples the real surface, the material is `MeshStandardMaterial` with an inverted roughnessMap (0.34 wet core against the carpet's 0.98, so the troffers throw a moving sheen), a 256² albedo with a hard mineral tide line, and a fallen dirty A-frame (`buildWetFloorSignGeometry`, print authored, laid over 10° short of flat and re-seated so it rests at y≈0) beside the (26, −6) stain. Visual only — no collider, so physics is unchanged. **STOREROOMS-FLOOR-PT-1** owed.",
+            "item": "STOREROOMS-WETFLOOR-1 — Wet patches",
+            "notes": "The sign was removed after the 12-11 playtest. The stains still follow the carpet surface and use a roughness map for reflections. Retest **STOREROOMS-FLOOR-PT-1**.",
             "ship1": null
           },
           {
@@ -1280,20 +1280,20 @@
         "title": "Playtest owed",
         "counts": {
           "High": 3,
-          "Medium": 3,
+          "Medium": 4,
           "Low": 2
         },
         "rows": [
           {
             "pri": "High",
-            "item": "SLICKROCK-FACES-PT-1 - Tower face and fins",
-            "notes": "**Owed: Wyatt playtest - SLICKROCK-FACES-PT-1 - Judge the rock faces in offline Solo.** Local dev only.<br>Wyatt FAIL 12-11 — the fins need to blend with spire they are located on better.<br>1. Open ?room=soloSlickrock and look across the arena at the tower wall under the lip. It should show layered ledges and alcoves, not a smooth sheet.<br>2. Look at the fin spires to the southwest. They should read as stacked, stepped rock, not flat blades cut from a sheet.<br>3. Walk to the drop and look down the face. Check the rock is continuous, with no gaps, holes, or spikes where new relief meets the lip.<br>4. Look down into the river canyon. The walls should show horizontal bedding bands rather than one airbrushed colour.<br>5. Confirm the fall, the lip read, and the arena floor are unchanged.",
+            "item": "SLICKROCK-FACES-PT-1 — Sandstone fin bases",
+            "notes": "**Owed: Wyatt playtest — SLICKROCK-FACES-PT-1 — Sandstone fin bases.** Local build.<br>1. In Solo, load Red Rock Rim. Look southwest at the four rock fins.<br>2. Drive along the rim. Check that the fins merge into the spire without gaps or a sharp color change.",
             "ship1": null
           },
           {
             "pri": "Medium",
-            "item": "SLICKROCK-SPINDRIFT-PT-1 - Rim sand readability",
-            "notes": "**Owed: Wyatt playtest - SLICKROCK-SPINDRIFT-PT-1 - Judge the wind-blown rim sand in offline Solo.** Local dev only.<br>Wyatt FAIL 12-11 — if you mean the persistent lines all the way off the arena then they look bad and need to be replaced with puffs of smoke coming off the carts to make it seem like they are driving on a dusty surface.<br>1. Open ?room=soloSlickrock and drive a circuit near the lip. Sparse sand streamers should peel outward from the exposed rim and fade cleanly.<br>2. Fight near the edge and confirm the translucent wisps never hide a cart, cactus, or the drop-off read.<br>3. Compare High and Low quality: Low should keep fewer, fainter wisps without pop-in, clipping, or a frame-rate hitch.",
+            "item": "SLICKROCK-SPINDRIFT-PT-1 — Cart dust",
+            "notes": "**Owed: Wyatt playtest — SLICKROCK-SPINDRIFT-PT-1 — Cart dust.** Local build.<br>1. Drive across Red Rock Rim and slide through a turn. Check for short dust puffs behind moving carts.<br>2. Stop. Check that the dust clears quickly and no lines extend from the rim.",
             "ship1": null
           },
           {
@@ -1316,14 +1316,20 @@
           },
           {
             "pri": "Medium",
-            "item": "STORE-SUCTION-DRIFT-PT-1 — inward dust at the voids",
-            "notes": "**Owed: Wyatt playtest — STORE-SUCTION-DRIFT-PT-1 — the drifting motes should clarify suction without becoming visual noise.** Local build (`npm run dev:local`), not deployed.<br>Wyatt FAIL 12-11 — if its there i haven't noticed it.<br>1. Open Solo → The Storerooms on High. Stop just outside a corner void and watch the sparse motes: they should drift inward toward the opening, then fade rather than stream outward or hang motionless.<br>2. Drive and ram near the band. The motes should remain subtle and must not resemble pickups, obscure carts, or replace the existing amber hazard ring.<br>3. Repeat on Low and check all four voids retain some inward drift with no popping or shader artifacts.",
+            "item": "STORE-SUCTION-DRIFT-PT-1 — Inward dust",
+            "notes": "**Owed: Wyatt playtest — STORE-SUCTION-DRIFT-PT-1 — Inward dust.** Local build.<br>1. In Storerooms, approach a void at normal speed.<br>2. Check that dust clearly moves toward the hole before you reach the edge.",
             "ship1": null
           },
           {
             "pri": "Medium",
-            "item": "STOREROOMS-FLOOR-PT-1 — wet floor, fallen sign, kill-edge read",
-            "notes": "**Owed: Wyatt playtest — STOREROOMS-FLOOR-PT-1 — the Storerooms floor story (STOREROOMS-WETFLOOR-1, STOREROOMS-EDGE-1).** Local build (`npm run dev:local`), not deployed.<br>Wyatt FAIL 12-11 — the wet floor sign needs to go but the rest if it is gtg.<br>1. Solo → The Storerooms. Drive to the stain under the ceiling gap near the east shelves: it should read as a DARK wet patch with a moving sheen and a hard tide line — not a flat grey decal. Check the fallen yellow sign beside it reads as a knocked-over A-frame at cart distance.<br>2. Look at the stain that sits on the void ramp (north-west void, west side): it must sit ON the ramp, not hover over the hole.<br>3. Drive up to any void lip and stop: there should be a hard light line where the floor's slab section is exposed, then darkness — the edge should look like a floor that has thickness.<br>4. Drive a full lap 3–5 m outside a void and check the worn approach band is a SQUARE halo hugging the hole, not a circle ballooning off the face midpoints.<br>5. Confirm nothing about cart handling changed at the lip (no new bumps, no new colliders) and frame rate is unchanged.",
+            "item": "STOREROOMS-FLOOR-PT-1 — Wet floor without the sign",
+            "notes": "**Owed: Wyatt playtest — STOREROOMS-FLOOR-PT-1 — Wet floor without the sign.** Local build.<br>1. Drive past the large wet patch in Storerooms. Check that the yellow sign is gone.<br>2. Turn the camera. Check that the reflection and floor markings remain visible.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "STORE-SIGN-SIZE-PT-1 — Department sign size",
+            "notes": "**Owed: Wyatt playtest — STORE-SIGN-SIZE-PT-1 — Department sign size.** Local build.<br>1. Drive between two Storerooms corners.<br>2. Check that the smaller signs leave the view clear and you can read both names.",
             "ship1": null
           },
           {

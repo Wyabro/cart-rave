@@ -3938,122 +3938,6 @@ export function getWetStainPlacements() {
 }
 
 /**
- * Faded A-frame wet-floor placard face: a warm yellow field gone chalky, chipped edges, black
- * stencilled CAUTION / WET FLOOR, and the dirt a sign collects lying on an industrial carpet.
- * Unlit paper and stencil paint — the one piece of authored lettering at cart height.
- *
- * @returns {THREE.CanvasTexture}
- */
-function buildWetFloorSignTexture() {
-  const w = 320;
-  const h = 448;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#bfa03a";
-  ctx.fillRect(0, 0, w, h);
-  // Chalky fade across the face — a sign left in a lit room for years.
-  const fade = ctx.createLinearGradient(0, 0, 0, h);
-  fade.addColorStop(0, "rgba(210, 196, 150, 0.35)");
-  fade.addColorStop(0.6, "rgba(190, 176, 132, 0.12)");
-  fade.addColorStop(1, "rgba(120, 108, 74, 0.3)");
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = "#1b1a16";
-  ctx.lineWidth = 12;
-  ctx.strokeRect(6, 6, w - 12, h - 12);
-  ctx.fillStyle = "#15140f";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = "bold 46px sans-serif";
-  ctx.fillText("CAUTION", w / 2, 110);
-  ctx.font = "bold 40px sans-serif";
-  ctx.fillText("WET", w / 2, 232);
-  ctx.fillText("FLOOR", w / 2, 288);
-  // Stencilled hazard bars framing the message.
-  for (const y of [160, 352]) {
-    ctx.fillStyle = "#15140f";
-    for (let i = 0; i < 8; i += 1) {
-      ctx.save();
-      ctx.translate(24 + i * 34, y);
-      ctx.rotate(-0.35);
-      ctx.fillRect(0, 0, 16, 42);
-      ctx.restore();
-    }
-  }
-  // Wear: scuffed edges, dirt pooled at the bottom rail, one chipped corner.
-  const rng = makeRng(0x5b17d0c3);
-  for (let i = 0; i < 90; i += 1) {
-    const v = rng() < 0.5 ? "rgba(40, 38, 30, 0.5)" : "rgba(196, 190, 170, 0.35)";
-    ctx.fillStyle = v;
-    ctx.fillRect(rng() * w, rng() * h, 2 + rng() * 9, 1 + rng() * 3);
-  }
-  const dirt = ctx.createLinearGradient(0, h - 140, 0, h);
-  dirt.addColorStop(0, "rgba(24, 22, 18, 0)");
-  dirt.addColorStop(1, "rgba(24, 22, 18, 0.55)");
-  ctx.fillStyle = dirt;
-  ctx.fillRect(0, h - 140, w, 140);
-  ctx.fillStyle = "rgba(126, 120, 104, 0.85)"; // chipped corner, bare substrate
-  ctx.beginPath();
-  ctx.moveTo(w, h);
-  ctx.lineTo(w - 58, h);
-  ctx.lineTo(w, h - 74);
-  ctx.closePath();
-  ctx.fill();
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}
-
-/**
- * The fallen A-frame beside the biggest flat-floor stain: two printed panels hinged at the apex,
- * lying over on their side. Built standing in local space, then laid down and re-seated so the
- * lowest vertex sits at `y = 0` — a prop that rests on the floor instead of sinking into it or
- * hovering over it.
- *
- * Visual only, no collider: every floor-story element in this file is visual-only, and a
- * collider here would change cart physics on host and clients alike.
- *
- * @returns {THREE.BufferGeometry}
- */
-export function buildWetFloorSignGeometry() {
-  const panelW = 0.64;
-  const panelH = 0.9;
-  const splay = 0.14; // radians — half the A-frame opening
-  /** @type {THREE.BufferGeometry[]} */
-  const parts = [];
-  for (const side of [-1, 1]) {
-    const panel = new THREE.PlaneGeometry(panelW, panelH);
-    panel.translate(0, -panelH / 2, 0); // hang from the hinge at y = 0
-    panel.rotateX(side * splay);
-    parts.push(panel);
-  }
-  const bar = new THREE.BoxGeometry(panelW * 1.04, 0.05, 0.05);
-  parts.push(bar);
-  for (const sx of [-panelW * 0.44, panelW * 0.44]) {
-    const foot = new THREE.BoxGeometry(0.09, 0.04, 0.11);
-    foot.translate(sx, -panelH + 0.02, 0.03);
-    parts.push(foot);
-  }
-  const geo = BufferGeometryUtils.mergeGeometries(parts, false);
-  // * Lay it over: rotate about the panel-plane X axis, so the 0.9 m height goes horizontal and
-  // * the standing splay becomes the height. Stopped ~10° short of flat, which is how a real
-  // * A-frame comes to rest — hinged panels propping each other off the carpet.
-  geo.rotateX(Math.PI / 2 - 0.18);
-  geo.computeBoundingBox();
-  const box = /** @type {THREE.Box3} */ (geo.boundingBox);
-  geo.translate(
-    -(box.min.x + box.max.x) / 2,
-    -box.min.y + 0.002,
-    -(box.min.z + box.max.z) / 2,
-  );
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/**
  * World-space carpet decals: wet patches under ceiling gaps, caster tracks toward voids,
  * and faded hazard tape near hole lips. Pure visual, no physics.
  *
@@ -4170,35 +4054,6 @@ function buildFloorStoryDecals(scene) {
     m.position.set(stain.x, stain.y, stain.z);
     m.scale.set(stain.sx, 1, stain.sz);
     group.add(m);
-  }
-
-  // --- Fallen wet-floor sign ---
-  // * "Somebody put it out, it fell over, nobody came back" is the whole arena in one prop, and
-  // * it is the only beat in the floor story with a human decision behind it. Sited beside the
-  // * stain under the (26, -6) ceiling gap — the biggest blotch on flat carpet, not on a ramp.
-  // * Visual only; nothing collides.
-  {
-    const signX = 26.9;
-    const signZ = -6.9;
-    const signY = getFloorSurfaceY(signX, signZ);
-    if (signY !== null) {
-      const signTex = buildWetFloorSignTexture();
-      ownedTextures.push(signTex);
-      const signGeo = buildWetFloorSignGeometry();
-      ownedGeometries.push(signGeo);
-      const signMat = new THREE.MeshStandardMaterial({
-        map: signTex,
-        color: 0xd8d4c8,
-        roughness: 0.86,
-        metalness: 0.02,
-        side: THREE.DoubleSide,
-      });
-      ownedMaterials.push(signMat);
-      const sign = new THREE.Mesh(signGeo, signMat);
-      sign.position.set(signX, signY + 0.004, signZ);
-      sign.rotation.y = 1.05;
-      group.add(sign);
-    }
   }
 
   // --- Caster wheel tracks (thin dark strips between center and holes) ---
@@ -6055,8 +5910,8 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
 
 // ===== Department landmarks + suction drift (STORE-LANDMARKS-1) =====
 
-const DEPARTMENT_SIGN_WIDTH = 8.4;
-const DEPARTMENT_SIGN_HEIGHT = 1.8;
+const DEPARTMENT_SIGN_WIDTH = 6.72;
+const DEPARTMENT_SIGN_HEIGHT = 1.44;
 const DEPARTMENT_SIGN_Y = 7.1;
 const SUCTION_DRIFT_PER_HOLE = 40;
 
@@ -6235,9 +6090,9 @@ export function buildStoreroomsSuctionDriftGeometry(perHole = SUCTION_DRIFT_PER_
       normals[ptr * 2 + 1] = nz;
       lanes[ptr] = (rng() * 2 - 1) * 0.92;
       phases[ptr] = rng();
-      speeds[ptr] = 0.09 + rng() * 0.07;
+      speeds[ptr] = 0.24 + rng() * 0.16;
       lifts[ptr] = 0.30 + rng() * 0.70;
-      sizes[ptr] = 0.08 + rng() * 0.08;
+      sizes[ptr] = 0.19 + rng() * 0.12;
       ptr += 1;
     }
   }
@@ -6332,6 +6187,7 @@ function buildStoreroomsDepartmentLandmarks(scene) {
       attribute float aLift;
       attribute float aSize;
       varying float vAlpha;
+      varying vec2 vOutward;
 
       void main() {
         float travel = fract(aPhase + uTime * aSpeed);
@@ -6342,17 +6198,26 @@ function buildStoreroomsDepartmentLandmarks(scene) {
         float y = aLift + sin(uTime * 0.9 + aPhase * 12.56636) * 0.07;
         vec4 mvPosition = modelViewMatrix * vec4(xz.x, y, xz.y, 1.0);
         gl_Position = projectionMatrix * mvPosition;
-        gl_PointSize = clamp(aSize * (300.0 / max(1.0, -mvPosition.z)), 1.0, 6.0);
+        // Project the outward path so the faint tail trails the bright inward tip.
+        vec2 radial = aFlowNormal + tangent * aLane;
+        vec4 delta = projectionMatrix * modelViewMatrix * vec4(radial.x, 0.0, radial.y, 0.0);
+        vec2 axis = (delta.xy * gl_Position.w - gl_Position.xy * delta.w) * vec2(1.0, -1.0);
+        vOutward = length(axis) > 0.0001 ? normalize(axis) : vec2(1.0, 0.0);
+        gl_PointSize = clamp(aSize * (840.0 / max(1.0, -mvPosition.z)), 5.0, 24.0);
         vAlpha = smoothstep(0.0, 0.18, travel) * (1.0 - smoothstep(0.72, 1.0, travel));
       }
     `,
     fragmentShader: /* glsl */ `
       varying float vAlpha;
+      varying vec2 vOutward;
       void main() {
-        float d = length(gl_PointCoord - vec2(0.5)) * 2.0;
-        float soft = 1.0 - smoothstep(0.12, 1.0, d);
+        vec2 uv = gl_PointCoord * 2.0 - 1.0;
+        float along = dot(uv, vOutward);
+        float across = dot(uv, vec2(-vOutward.y, vOutward.x));
+        float d = length(vec2(along, across * 2.5));
+        float soft = (1.0 - smoothstep(0.22, 1.0, d)) * (1.0 - smoothstep(-0.28, 0.95, along));
         if (soft <= 0.01) discard;
-        gl_FragColor = vec4(vec3(0.48, 0.45, 0.34), soft * vAlpha * 0.34);
+        gl_FragColor = vec4(vec3(1.5, 1.12, 0.48), soft * vAlpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -6375,7 +6240,7 @@ function buildStoreroomsDepartmentLandmarks(scene) {
     applyQualityTier: (knobs) => {
       // Signs are gameplay landmarks and never drop out. Only the supplementary motes scale.
       const moteCount = Math.floor(driftGeo.attributes.position.count * knobs.dustMul);
-      driftGeo.setDrawRange(0, Math.max(HOLE_CENTERS.length, moteCount));
+      driftGeo.setDrawRange(0, Math.max(HOLE_CENTERS.length * 24, moteCount));
     },
   };
 }

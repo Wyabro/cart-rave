@@ -1,11 +1,10 @@
 // backroomsWetFloor.test.js — STORE-WETFLOOR-1: the wet stains sit on the floor they are painted
-// on, and the fallen A-frame sign rests on it.
+// on.
 
 import { describe, it, expect } from "vitest";
 import {
   getWetStainPlacements,
   getFloorSurfaceY,
-  buildWetFloorSignGeometry,
 } from "../../src/levels/backroomsSupermarket.js";
 
 const STAIN_CLEARANCE = 0.012; // the decal's own offset above the sampled surface
@@ -67,37 +66,5 @@ describe("Storerooms wet stains (STORE-WETFLOOR-1)", () => {
       expect(Math.abs(s.z)).toBeLessThan(38);
       expect(getFloorSurfaceY(s.x, s.z)).not.toBeNull();
     }
-  });
-});
-
-describe("Fallen wet-floor sign (STORE-WETFLOOR-1)", () => {
-  it("rests on the floor instead of sinking into it or hovering over it", () => {
-    const geo = buildWetFloorSignGeometry();
-    geo.computeBoundingBox();
-    const box = /** @type {import("three").Box3} */ (geo.boundingBox);
-    expect(box.min.y).toBeGreaterThanOrEqual(0);
-    expect(box.min.y).toBeLessThan(0.01);
-    geo.dispose();
-  });
-
-  it("is human-scaled and lying over, not standing", () => {
-    const geo = buildWetFloorSignGeometry();
-    geo.computeBoundingBox();
-    const box = /** @type {import("three").Box3} */ (geo.boundingBox);
-    const height = box.max.y - box.min.y;
-    const footprintX = box.max.x - box.min.x;
-    const footprintZ = box.max.z - box.min.z;
-    // A standing 0.9 m A-frame is ~0.9 tall on a ~0.25 m footprint; laid over, the height is
-    // the splay plus the lean, and the 0.9 m panel dimension lies along the floor.
-    expect(height).toBeLessThan(0.4);
-    expect(Math.max(footprintX, footprintZ)).toBeGreaterThan(0.85);
-    const pos = geo.getAttribute("position");
-    for (let i = 0; i < pos.count; i += 1) {
-      expect(Number.isFinite(pos.getX(i))).toBe(true);
-      expect(Number.isFinite(pos.getY(i))).toBe(true);
-      expect(Number.isFinite(pos.getZ(i))).toBe(true);
-    }
-    expect(geo.getAttribute("uv").count).toBe(pos.count);
-    geo.dispose();
   });
 });

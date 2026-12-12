@@ -117,7 +117,7 @@ Live rows only. Shipped and closed cards live in
 | STORE-GFX-CEILING/BOOTH/PILE/PERIMETER-1 | Storerooms 4-card pass (ceiling, booths, pile, perimeter/carpet) | ✅ CLOSED 12-08 — shipped `39157b24`; Wyatt PASS via visual-review |
 | STORE-GFX-LIGHT-1 | Storerooms dark fog/exposure/spotlight fix | ✅ CLOSED 12-08 — local; Wyatt PASS via visual-review |
 | STORE-GFX-FOG-1 | Storerooms dark fog middle ground (`0x28231b` @ `0.021`, exp `0.47`) | ✅ **STORE-GFX-FOG-1-PT-1** Wyatt PASS 12-09 on local export HEAD `c4abef83` |
-| STORE-LANDMARKS-1 | Storerooms | Signs passed. Suction drift failed 12-11. |
+| STORE-LANDMARKS-1 | Storerooms | Retest sign size and suction drift. |
 | RAVE-GFX-ATMO/BOOTH/CENTER/BOWL-1 | Cart Rave 4-card pass (atmo, booths/pit, center, bowl/crowd) | ✅ CLOSED 12-08 — shipped `f007ed4b`; Wyatt PASS via visual-review |
 | SHATTER-GFX-1 | Cart death explosion overhaul | ✅ CLOSED 12-08 — shipped `6745892b`; Wyatt PASS via visual-review |
 | DEATH-ARENA-GFX-1 | Sundial water-death + arena finishes | ✅ CLOSED 12-08 — shipped `c5419f61`; Wyatt PASS via visual-review |
@@ -127,7 +127,7 @@ Live rows only. Shipped and closed cards live in
 
 ### Next actions
 
-1. Local failures: Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and wet floor sign. Two-PC playtests owed: **NET-LAG-PT-2** `[2pc]` (retest prod `22608488`; F8 both machines), **SNAP-FINITE-PT-1** `[2pc]`. Deferred: **SHARD-PT-2** (launch day).
+1. Local retests: Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and sign changes. Two-PC playtests owed: **NET-LAG-PT-2** `[2pc]` (retest prod `22608488`; F8 both machines), **SNAP-FINITE-PT-1** `[2pc]`. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
 
@@ -183,6 +183,8 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 - Local worker port is **8899** (`LOCAL_WORKER_PORT` in `src/config.js`). If it goes EACCES, re-check Windows HNS exclusions and move the port there.
 
 ## Last updated
+
+2026-12-11 (**SLICKROCK-FACES-PT-1**) — Blended fins and added cart dust. Storerooms has brighter inward dust, smaller signs and no wet floor sign. Local retests queued.
 
 2026-12-11 (**NIGHT-SHIFT-POLISH-PT-1**) — Night Shift stage vents now launch toward the lower roof from the edge opposite each ramp. Retest NIGHT-SHIFT-POLISH-PT-1.
 

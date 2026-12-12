@@ -13,7 +13,7 @@ import {
   slickrockRiverX,
   slickrockRoadX,
 } from "../../src/levels/slickrockDivide.js";
-import { createSlickrockSpindrift, distantSilhouette } from "../../src/levels/slickrockArt.js";
+import { createCartDust, distantSilhouette } from "../../src/levels/slickrockArt.js";
 
 function cloneLevelConfig() {
   return {
@@ -229,62 +229,43 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       .toEqual(distantSilhouette(3, { height: 60, radius: 40, rand: () => 0.5 }).rows);
   });
 
-  it("keeps rim spindrift deterministic, outside the cap, quality-scaled, and reduced-motion safe", () => {
-    const rim = buildSlickrockCap().rim;
-    const drift = createSlickrockSpindrift(rim);
-    const repeat = createSlickrockSpindrift(rim);
-    const dispose = (effect) => {
-      effect.mesh.dispose();
-      effect.mesh.geometry.dispose();
-      effect.mesh.material.dispose();
-    };
-    try {
-      drift.update(2.75);
-      repeat.update(2.75);
-      expect(drift.mesh.isInstancedMesh).toBe(true);
-      expect(drift.mesh.material.transparent).toBe(true);
-      expect(drift.mesh.material.depthWrite).toBe(false);
-      expect(repeat.mesh.instanceMatrix.array).toEqual(drift.mesh.instanceMatrix.array);
-      expect(repeat.mesh.geometry.getAttribute("instanceAlpha").array)
-        .toEqual(drift.mesh.geometry.getAttribute("instanceAlpha").array);
+  it("raises short dust puffs only from moving carts on the cap", () => {
+    const dust = createCartDust(sampleSlickrockCapSurface);
+    const cart = { mesh: new THREE.Object3D() };
+    dust.update(0, [null, cart]);
+    dust.update(0.1, [cart]);
+    expect(dust.mesh.visible).toBe(false);
+    cart.mesh.position.z = 1;
+    dust.update(0.2, [cart]);
+    expect(dust.mesh.visible).toBe(true);
+    expect(dust.mesh.geometry.attributes.position.getZ(0)).toBeCloseTo(0.15);
+    dust.update(0.7, []);
+    expect(dust.mesh.visible).toBe(false);
+    cart.mesh.position.set(0, 5, 2);
+    dust.update(0.8, [cart]);
+    expect(dust.mesh.visible).toBe(false);
+    dust.mesh.geometry.dispose();
+    dust.mesh.material.dispose();
+  });
 
-      const matrix = new THREE.Matrix4();
-      const position = new THREE.Vector3();
-      const alpha = drift.mesh.geometry.getAttribute("instanceAlpha");
-      for (let i = 0; i < drift.mesh.count; i++) {
-        drift.mesh.getMatrixAt(i, matrix);
-        expect(matrix.elements.every(Number.isFinite)).toBe(true);
-        position.setFromMatrixPosition(matrix);
-        expect(sampleSlickrockCapSurface(position.x, position.z).onCap).toBe(false);
-        expect(alpha.getX(i)).toBeGreaterThanOrEqual(0);
-        expect(alpha.getX(i)).toBeLessThanOrEqual(0.34);
+  it("scales dust with speed, slip, quality and reduced motion", () => {
+    function count(speed, sideways = false, density = 1, reducedMotion = false) {
+      const dust = createCartDust(sampleSlickrockCapSurface, { reducedMotion });
+      dust.applyQualityTier({ dustMul: density });
+      const cart = { mesh: new THREE.Object3D() };
+      for (let i = 0; i <= 60; i++) {
+        cart.mesh.position[sideways ? "x" : "z"] = speed * i / 60;
+        dust.update(i / 60, [cart]);
       }
-      drift.mesh.getMatrixAt(0, matrix);
-      const before = matrix.clone();
-      drift.update(4);
-      drift.mesh.getMatrixAt(0, matrix);
-      expect(matrix.equals(before)).toBe(false);
-
-      drift.applyQualityTier(QUALITY_KNOBS.low);
-      expect(drift.mesh.count).toBe(10);
-      expect(drift.mesh.material.uniforms.strength.value).toBe(0.65);
-      drift.applyQualityTier(QUALITY_KNOBS.high);
-      expect(drift.mesh.count).toBe(32);
-      expect(drift.mesh.material.uniforms.strength.value).toBe(1);
-    } finally {
-      dispose(drift);
-      dispose(repeat);
+      const emitted = dust.mesh.geometry.attributes.birth.array.filter(t => t >= 0).length;
+      dust.mesh.geometry.dispose();
+      dust.mesh.material.dispose();
+      return emitted;
     }
-
-    const still = createSlickrockSpindrift(rim, { reducedMotion: true });
-    try {
-      const before = still.mesh.instanceMatrix.array.slice();
-      still.update(8);
-      expect(still.mesh.visible).toBe(false);
-      expect(still.mesh.instanceMatrix.array).toEqual(before);
-    } finally {
-      dispose(still);
-    }
+    expect(count(14)).toBeGreaterThan(count(5));
+    expect(count(5, true)).toBeGreaterThan(count(5));
+    expect(count(14, false, 0.4)).toBeLessThan(count(14));
+    expect(count(14, false, 1, true)).toBe(0);
   });
 
   it("buries irregular talus toes and leaves both route ribbons clear", async () => {
@@ -425,7 +406,7 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
         "slickrock-raft-paddles",
         "slickrock-tinajas",
         "slickrock-canyon-birds",
-        "slickrock-rim-spindrift",
+        "slickrock-cart-dust",
       ];
       for (const name of requiredNames) {
         expect(scene.getObjectByName(name), `expected ${name} in scene`).toBeDefined();
@@ -736,7 +717,7 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
         level.update(10000);
       }
 
-      // One instanced spindrift batch joins the three cacti and existing 38 arena draws.
+      // Cart dust uses one point batch, separate from the mesh budget.
       let drawCalls = 0;
       scene.traverseVisible((obj) => {
         if ((obj.isMesh || obj.isLineSegments) && obj.count !== 0) {

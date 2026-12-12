@@ -531,6 +531,7 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
   root.add(river);
 
   const art = dressCanyon(root, {
+    sampleSurface: sampleSlickrockCapSurface,
     floor,
     butteCliff,
     basin,
@@ -707,8 +708,8 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
       handleEnvironmentContact: cacti.handleContact,
     },
     applyQualityTier,
-    update(nowMs) {
-      art.update(nowMs);
+    update(nowMs, carts) {
+      art.update(nowMs, carts);
       cacti.update(nowMs);
     },
     dispose() {

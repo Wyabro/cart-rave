@@ -130,113 +130,96 @@ export function distantSilhouette(kind, { height: h, radius: r, rand }) {
   }
 }
 
-/**
- * Wind-combed sand streamers lifting off the exposed cap. One instanced draw, with all motion
- * outside the drivable rim. The authored anchors are deterministic so captures and quality-tier
- * switches never reshuffle the effect.
- *
- * @param {THREE.Vector3[]} rim
- * @param {{ reducedMotion?: boolean }} [options]
+/** A bounded pool of soft, world-space puffs. Sample rendered motion so remote carts
+ * and bots use the same visual path without reading or changing physics bodies.
+ * @param {(x:number,z:number)=>{onCap:boolean,y:number}} sample
+ * @param {{reducedMotion?:boolean}} options
  */
-export function createSlickrockSpindrift(rim, { reducedMotion = false } = {}) {
-  const count = 32;
-  const lowCount = 10;
-  const rand = makeRng(83017);
-  const geometry = new THREE.PlaneGeometry(1, 1, 4, 1).rotateX(-Math.PI / 2);
-  const alpha = new THREE.InstancedBufferAttribute(new Float32Array(count), 1);
-  alpha.setUsage(THREE.DynamicDrawUsage);
-  geometry.setAttribute("instanceAlpha", alpha);
+export function createCartDust(sample, { reducedMotion = false } = {}) {
+  const capacity = 48;
+  const geometry = new THREE.BufferGeometry();
+  const positions = new THREE.BufferAttribute(new Float32Array(capacity * 3), 3);
+  const births = new THREE.BufferAttribute(new Float32Array(capacity).fill(-1), 1);
+  geometry.setAttribute("position", positions);
+  geometry.setAttribute("birth", births);
   const material = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    uniforms: {
-      tint: { value: new THREE.Color(0xeac49b) },
-      strength: { value: 1 },
-    },
+    transparent: true, depthWrite: false,
+    uniforms: { elapsed: { value: 0 } },
     vertexShader: `
-      attribute float instanceAlpha;
-      varying vec2 vUv;
-      varying float vAlpha;
+      attribute float birth;
+      uniform float elapsed;
+      varying float age;
       void main() {
-        vUv = uv;
-        vAlpha = instanceAlpha;
-        vec4 worldPosition = modelMatrix * instanceMatrix * vec4(position, 1.0);
-        gl_Position = projectionMatrix * viewMatrix * worldPosition;
-      }
-    `,
+        age = (elapsed - birth) / 0.46;
+        vec3 p = position;
+        p.y += 0.48 * clamp(age, 0.0, 1.0);
+        vec4 view = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * view;
+        gl_PointSize = clamp((0.38 + age) * 480.0 / max(1.0, -view.z), 1.0, 88.0);
+      }`,
     fragmentShader: `
-      uniform vec3 tint;
-      uniform float strength;
-      varying vec2 vUv;
-      varying float vAlpha;
+      varying float age;
       void main() {
-        float ends = smoothstep(0.0, 0.16, vUv.x) * (1.0 - smoothstep(0.66, 1.0, vUv.x));
-        float across = (vUv.y - 0.5) * 2.0;
-        float feather = exp(-across * across * 4.5);
-        float filament = 0.82 + 0.18 * sin(vUv.x * 19.0 + vUv.y * 7.0);
-        float opacity = ends * feather * filament * vAlpha * strength;
-        if (opacity < 0.002) discard;
-        gl_FragColor = vec4(tint, opacity);
+        if (age < 0.0 || age >= 1.0) discard;
+        vec2 uv = gl_PointCoord * 2.0 - 1.0;
+        float cloud = 1.0 - smoothstep(0.0, 1.0, dot(uv, uv));
+        gl_FragColor = vec4(0.89, 0.57, 0.32, cloud * (1.0 - age) * 0.47);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-      }
-    `,
+      }`,
   });
-  const mesh = new THREE.InstancedMesh(geometry, material, count);
-  mesh.name = "slickrock-rim-spindrift";
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const mesh = new THREE.Points(geometry, material);
+  mesh.name = "slickrock-cart-dust";
   mesh.frustumCulled = false;
-  mesh.renderOrder = 2;
-  mesh.visible = !reducedMotion;
+  mesh.visible = false;
+  const tracks = new WeakMap();
+  const right = new THREE.Vector3();
+  let cursor = 0;
+  let lastBirth = -1;
+  let density = 1;
 
-  const specs = Array.from({ length: count }, (_, i) => {
-    const anchor = rim[Math.floor(i * rim.length / count) % rim.length];
-    const radial = new THREE.Vector3(anchor.x, 0, anchor.z).normalize();
-    const tangent = new THREE.Vector3(-radial.z, 0, radial.x);
-    const direction = radial.clone().addScaledVector(tangent, (rand() - 0.5) * 0.7).normalize();
-    return {
-      anchor: anchor.clone().addScaledVector(radial, 0.4),
-      direction,
-      phase: rand(),
-      rate: 0.12 + rand() * 0.09,
-      drift: 2.8 + rand() * 3.2,
-      length: 2.8 + rand() * 3.0,
-      width: 0.42 + rand() * 0.46,
-      lift: 0.22 + rand() * 0.52,
-      opacity: 0.20 + rand() * 0.14,
-      yaw: Math.atan2(-direction.z, direction.x),
-    };
-  });
-  const pose = new THREE.Object3D();
-  let lastTime = 0;
-
-  function update(t) {
-    lastTime = t;
+  function update(t, carts) {
     if (reducedMotion) return;
-    for (const [i, spec] of specs.entries()) {
-      const age = THREE.MathUtils.euclideanModulo(t * spec.rate + spec.phase, 1);
-      const envelope = Math.sin(age * Math.PI) ** 1.4;
-      pose.position.copy(spec.anchor).addScaledVector(spec.direction, age * spec.drift);
-      pose.position.y += 0.16 + Math.sin(age * Math.PI) * spec.lift + age * 0.18;
-      pose.rotation.set(0, spec.yaw, 0);
-      pose.scale.set(spec.length * (0.62 + age * 0.65), 1, spec.width * (0.72 + age * 0.5));
-      pose.updateMatrix();
-      mesh.setMatrixAt(i, pose.matrix);
-      alpha.setX(i, envelope * spec.opacity);
+    material.uniforms.elapsed.value = t;
+    for (const cart of carts ?? []) {
+      const model = cart?.mesh;
+      if (!model?.visible || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) continue;
+      const { x, y, z } = model.position;
+      const prev = tracks.get(model);
+      if (!prev) {
+        tracks.set(model, { x, z, t, next: t, side: 1 });
+        continue;
+      }
+      const dt = t - prev.t;
+      const dx = x - prev.x;
+      const dz = z - prev.z;
+      prev.x = x;
+      prev.z = z;
+      prev.t = t;
+      if (dt <= 0 || dt > 0.2 || t < prev.next) continue;
+      const distance = Math.hypot(dx, dz);
+      const speed = distance / dt;
+      if (speed < 2 || speed > 60) continue;
+      right.set(1, 0, 0).applyQuaternion(model.quaternion);
+      const slip = Math.abs(dx * right.x + dz * right.z) / distance;
+      const px = x - dx / distance * 0.85 + right.x * prev.side * 0.48;
+      const pz = z - dz / distance * 0.85 + right.z * prev.side * 0.48;
+      const ground = sample(px, pz);
+      if (!ground.onCap || y < ground.y - 0.4 || y > ground.y + 1.25) continue;
+      prev.next = t + 1 / (density * Math.min(22, 3 + speed * 0.58 + slip * 7));
+      prev.side *= -1;
+      positions.setXYZ(cursor, px, ground.y + 0.16, pz);
+      births.setX(cursor, t);
+      positions.needsUpdate = births.needsUpdate = true;
+      cursor = (cursor + 1) % capacity;
+      lastBirth = t;
     }
-    mesh.instanceMatrix.needsUpdate = true;
-    alpha.needsUpdate = true;
+    mesh.visible = t >= lastBirth && t - lastBirth < 0.46;
   }
 
   function applyQualityTier(knobs) {
-    const low = knobs?.skyExtras === false;
-    mesh.count = low ? lowCount : count;
-    material.uniforms.strength.value = low ? 0.65 : 1;
-    update(lastTime);
+    density = THREE.MathUtils.clamp(knobs?.dustMul ?? 1, 0.45, 1);
   }
-
-  update(0);
   return { mesh, update, applyQualityTier };
 }
 
@@ -671,6 +654,7 @@ function createCanyonHighline(start, end) {
  *   basin: THREE.Mesh,
  *   river: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>,
  *   rim: THREE.Vector3[],
+ *   sampleSurface: (x:number,z:number)=>{onCap:boolean,y:number},
  *   waterY: number,
  *   upperLedgeSpots: Array<{ x: number, y: number, z: number, angle: number }>,
  *   lowerLedgeSpots: Array<{ x: number, y: number, z: number, angle: number }>,
@@ -1266,15 +1250,17 @@ export function dressCanyon(root, ctx) {
    */
   function buildSandstoneFin(fx, fy, fz, length, thick, height, yaw, tint, seedOffset) {
     const segL = 12;
-    const rows = [0, 0.16, 0.30, 0.34, 0.50, 0.64, 0.68, 0.83, 0.92, 1];
+    const rows = [0, 0.08, 0.18, 0.30, 0.34, 0.50, 0.64, 0.68, 0.83, 0.92, 1];
     const xyz = [];
     const idx = [];
     const ring = segL * 2;
     for (let r = 0; r < rows.length; r++) {
       const vt = rows[r];
-      const yBase = r === 0 ? -1.0 : vt * height;
-      const ledge = r === 3 || r === 6 ? 0.11 : 0;
-      const halfThick = thick * (0.55 - 0.18 * vt + ledge + 0.06 * Math.sin(vt * 7 + seedOffset));
+      // Sink the foot below the eroded bench, then taper the sandstone apron.
+      const foot = 1 - THREE.MathUtils.smoothstep(vt, 0, 0.34);
+      const yBase = vt * height - (r === 0 ? 4 : 0);
+      const ledge = vt === 0.34 || vt === 0.68 ? 0.11 : 0;
+      const halfThick = thick * (0.55 + 1.22 * foot * foot - 0.18 * vt + ledge + 0.06 * Math.sin(vt * 7 + seedOffset));
       // Per-row lateral step plus a wobble along the blade: a blade milled from two flat sheets
       // reads as an extrusion at 20-40 m, which is exactly the distance these are framed at.
       const halfLen = length * (0.52 - 0.14 * Math.pow(vt, 1.8)) * (1 + 0.045 * Math.sin(r * 2.3 + seedOffset));
@@ -1316,7 +1302,7 @@ export function dressCanyon(root, ctx) {
     geo.setIndex(idx);
     geo.rotateY(yaw);
     geo.computeVertexNormals();
-    ensureWorldUvs(geo, 0.05);
+    ensureWorldUvs(geo, 0.04);
     return placeBatchedFormation(geo, tint, fx, fy, fz, height * 0.34);
   }
 
@@ -1328,8 +1314,8 @@ export function dressCanyon(root, ctx) {
   ];
   const finAngle = 0.46;
   for (const [fi, f] of finSpecs.entries()) {
-    const fx = -128 + Math.cos(finAngle) * f.offsetAlong - Math.sin(finAngle) * f.offsetAcross;
-    const fz = 76 + Math.sin(finAngle) * f.offsetAlong + Math.cos(finAngle) * f.offsetAcross;
+    const fx = -128 + Math.cos(finAngle) * f.offsetAlong + Math.sin(finAngle) * f.offsetAcross * 0.78;
+    const fz = 76 - Math.sin(finAngle) * f.offsetAlong + Math.cos(finAngle) * f.offsetAcross * 0.78;
     const finMesh = buildSandstoneFin(
       fx,
       -9.5,
@@ -1338,7 +1324,7 @@ export function dressCanyon(root, ctx) {
       f.thick,
       f.topH,
       finAngle,
-      fi % 2 === 0 ? wingateRed : navajoBuff,
+      wingateRed.clone().lerp(navajoBuff, fi % 2 ? 0.22 : 0.08),
       fi * 1.9 + 0.7,
     );
     finMesh.name = `slickrock-fin-${fi}`;
@@ -2660,14 +2646,14 @@ export function dressCanyon(root, ctx) {
 
   const reducedMotion = typeof window !== "undefined"
     && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
-  const spindrift = createSlickrockSpindrift(rim, { reducedMotion });
-  root.add(spindrift.mesh);
-  ownedGeometries.push(spindrift.mesh.geometry);
-  extras.push(spindrift.mesh.material);
+  const cartDust = createCartDust(ctx.sampleSurface, { reducedMotion });
+  root.add(cartDust.mesh);
+  ownedGeometries.push(cartDust.mesh.geometry);
+  extras.push(cartDust.mesh.material);
 
   const pose = new THREE.Object3D();
   let lastTime = 0;
-  function update(ms) {
+  function update(ms, carts = undefined) {
     lastTime = ms;
     const t = reducedMotion ? 0 : ms * 0.001;
     flow.value = (t * 0.9) % (Math.PI * 20);
@@ -2692,9 +2678,9 @@ export function dressCanyon(root, ctx) {
       truckWheelInst.instanceMatrix.needsUpdate = true;
     }
 
-    // Slow desert cloud drift and sand lifting clear of the exposed outer rim.
+    // Slow desert cloud drift and short puffs at moving wheels.
     skyMat.uniforms.drift.value = (t * 0.0045) % 4096;
-    spindrift.update(t);
+    cartDust.update(t, carts);
 
     // Hawks and ravens circling on thermal loops above the gorge & arch.
     const activeBirds = lowTier ? 4 : flock.length;
@@ -2794,7 +2780,7 @@ export function dressCanyon(root, ctx) {
 
   function applyQualityTier(knobs) {
     const low = knobs?.skyExtras === false;
-    spindrift.applyQualityTier(knobs);
+    cartDust.applyQualityTier(knobs);
     const tierChanged = lowTier !== low;
     lowTier = low;
     if (tierChanged) {

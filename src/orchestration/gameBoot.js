@@ -1645,7 +1645,7 @@ export function bootGameSystems(ctx) {
     const syncedNow = (offset && !Number.isNaN(offset)) ? (now - offset) : now;
 
     /** @type {any} */ (level.sceneExtras)?.update?.(syncedNow, camera);
-    level.levelUpdate?.(syncedNow);
+    level.levelUpdate?.(syncedNow, refs.allCartsRef);
     // * LOD throttle is local wall time — syncedNow can jump backward on a host-clock
     // * correction and park _lastUpdateMs in the future (LOD-CLOCK-1).
     if (frameBudgetAllow("level_lod", now)) {
