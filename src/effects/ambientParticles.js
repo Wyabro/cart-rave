@@ -13,6 +13,7 @@ import { CONFIG } from "../config.js";
 import { clamp } from "../utils.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import * as GameState from "../stores/gameStore.js";
+import { spawnRamClashFx } from "./koHitmarkerFx.js";
 
 // * Ambient dust weight straight downsun, relative to 1 straight at the sun. Not 0 — dust on
 // * the far side still exists, it is just unlit, and zeroing it leaves a visible bald arc.
@@ -398,6 +399,17 @@ export function getAmbientParticles() {
 export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
   const isBoosting = Boolean(opts.isBoosting);
   const clampedI = clamp(intensity, 0, 1.35);
+  if (type === "cart" && clampedI >= 0.25 && sceneRef && position) {
+    spawnRamClashFx(
+      sceneRef,
+      position.x,
+      (position.y ?? 0) + 0.45,
+      position.z,
+      isBoosting ? 0xffb020 : 0x22e6ff,
+      clampedI,
+      isBoosting,
+    );
+  }
   const fx = /** @type {Record<string, any>} */ (CONFIG.ramming?.fx ?? {});
   const isBackroomsFloor = type === "floor" && currentEffectStyle === "backrooms";
 

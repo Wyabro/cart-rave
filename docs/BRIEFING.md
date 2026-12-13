@@ -1,8 +1,8 @@
 # Cart Clash — Agent Briefing
 
 > **GENERATED — do not hand-edit.** Regenerate: `npm run briefing` (the pre-commit hook does this on every commit; `npm run qa` only *checks* freshness, read-only).
-> Generated 2026-12-12 at commit `e2ee5556` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
-> Source digest: `3ec0afbb`
+> Generated 2026-12-12 at commit `8b90b0ae` on `cart-clash`. If docs/STATUS.md's digested sections have changed since, `npm run briefing:check` (inside `npm run qa`) fails until this is regenerated.
+> Source digest: `25d2f1a7`
 
 **Read order (every tool, cold start):** this file → [AGENTS.md](../AGENTS.md) (canonical rules + how work is executed) → [docs/STATUS.md](./STATUS.md) top sections → `npm run dashboard` for observed evidence (git/gates/captures) when you can run npm → deeper docs only as needed.
 
@@ -18,7 +18,7 @@ STABILIZE-1 Local QA + battery green — External playtest needs BACKLOG Block 1
 
 ## ACTIVE CARD
 
-Local retests: Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and sign changes. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)
+Local retests: SUNDIAL-COAST-1, Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and sign changes. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)
 
 Assess and state the lane before editing. This heading names the card; it is **not** a lane assessment or permission to edit.
 

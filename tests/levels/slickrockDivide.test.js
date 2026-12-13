@@ -311,8 +311,21 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
           }
         }
 
-        const boulders = scene.getObjectByName("slickrock-talus-boulders");
         const matrix = new THREE.Matrix4();
+        const trunks = scene.getObjectByName("slickrock-trunks");
+        const trunk = new THREE.Vector3();
+        let bankTrees = 0;
+        for (let i = 0; i < trunks.count; i++) {
+          trunks.getMatrixAt(i, matrix);
+          trunk.setFromMatrixPosition(matrix);
+          if (trunk.y > SLICKROCK_BASIN_Y + 6) continue;
+          bankTrees++;
+          expect(Math.abs(trunk.x - slickrockRiverX(trunk.z))).toBeGreaterThan(9);
+          expect(Math.abs(trunk.x - slickrockRoadX(trunk.z))).toBeGreaterThan(4);
+        }
+        expect(bankTrees).toBeGreaterThan(0);
+
+        const boulders = scene.getObjectByName("slickrock-talus-boulders");
         const stone = new THREE.Vector3();
         level.applyQualityTier(QUALITY_KNOBS.low);
         let visibleFanStones = 0;

@@ -1493,9 +1493,41 @@
 /* Short landscape — slightly tighter, still legible */
 @media (orientation: landscape) and (max-height: 600px) {
   .cart-nametag {
-    font-size: 12px;
+    font-size: 11px;
     padding: 2px 7px;
-    border-width: 2px;
+    border-width: 1px;
+  }
+}
+
+/* Phone landscape — compact chips so clustered carts never wall off the play path */
+@media (orientation: landscape) and (max-height: 460px) {
+  .cart-nametag {
+    font-size: 10px;
+    padding: 2px 6px;
+    gap: 4px;
+    border-width: 1px;
+    letter-spacing: 0.03em;
+  }
+  .cart-nametag svg {
+    width: 0.85em;
+    height: 0.85em;
+  }
+}
+
+/* FPS readout — bottom-left on desktop; centered between thumb zones on touch/mobile */
+.cr-fps-canvas {
+  position: fixed;
+  bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  left: max(10px, env(safe-area-inset-left, 0px));
+  z-index: 100;
+  pointer-events: none;
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  .cr-fps-canvas {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: max(6px, env(safe-area-inset-bottom, 0px));
   }
 }
 

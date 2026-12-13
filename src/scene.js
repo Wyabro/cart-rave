@@ -105,12 +105,12 @@ const BLOOM_DISPLAY_NEON = {
  * Threshold laddered at 0.50 / 0.60 / 0.68 / 0.76 / 0.84. 0.68 puts the whole-frame load at
  * +3.84 over 18.4% — parity with Classic — while the sun band still carries +28.44 at peak
  * 192, so the sun keeps its glow and only the sky stops blooming. 0.76 drops the sun band to
- * +11.16, which loses the hero. Threshold is the ONLY knob moved: strength, radius and knee
- * are deliberately untouched, since one number carries the evidence.
+ * +11.16, which loses the hero. Keep that cutoff. A tighter radius and lower strength preserve
+ * the dial lines against the brighter steel and water.
  */
 const BLOOM_DISPLAY_SUNDIAL = {
-  strength: 0.25,
-  radius: 0.67,
+  strength: 0.215,
+  radius: 0.54,
   threshold: 0.68,
   smoothWidth: 0.025,
 };
@@ -127,7 +127,7 @@ const BLOOM_DISPLAY_TESTDRIVE = {
   smoothWidth: 0.05,
 };
 
-const BLOOM_DISPLAY_SLICKROCK = { ...BLOOM_DISPLAY_TESTDRIVE, threshold: 0.78 };
+const BLOOM_DISPLAY_SLICKROCK = { ...BLOOM_DISPLAY_TESTDRIVE, strength: 0.12, radius: 0.35, threshold: 0.89 };
 const BLOOM_DISPLAY_CHECKOUT = { ...BLOOM_DISPLAY_TESTDRIVE, strength: 0.10, threshold: 0.93 };
 
 /**

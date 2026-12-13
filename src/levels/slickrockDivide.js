@@ -261,7 +261,10 @@ function buildButteSkin(cliff, cap, rimCount, capColor) {
       // Keep the new surface inside the existing impact envelope. Below
       // the KO plane the visual shelf has room to erode farther inward.
       const availableRock = Math.max(0, oldRelief + 0.66 + 2.2 * lowerLedge * belowFall);
-      const recess = Math.min(shelfRecess + 0.28 * jointDepth, availableRock);
+      // Follow the joints down into the scree below the fall plane. Leave the
+      // collision shell and both landing shelves at their original radii.
+      const gully = joint * smoothstep(depth, 72, 92) * (1 - smoothstep(depth, 114, 138));
+      const recess = Math.min(shelfRecess + 0.28 * jointDepth, availableRock) + 2.4 * gully;
       const scale = 1 + (oldRelief - recess) / radius;
       positions.push(x * scale, y - 2.5 * talus, z * scale);
 
@@ -274,7 +277,7 @@ function buildButteSkin(cliff, cap, rimCount, capColor) {
       const topR = lerp(sourceColor.getX(a), sourceColor.getX(b), colorBlend);
       const topG = lerp(sourceColor.getY(a), sourceColor.getY(b), colorBlend);
       const topB = lerp(sourceColor.getZ(a), sourceColor.getZ(b), colorBlend);
-      const erosionShade = 1 - 0.53 * ledgeCut - 0.32 * jointDepth;
+      const erosionShade = 1 - 0.53 * ledgeCut - 0.32 * jointDepth - 0.23 * gully;
       colors.push(
         lerp(topR, capColor.r, contact) * (1 - 0.5 * undercut) * erosionShade,
         lerp(topG, capColor.g, contact) * (1 - 0.47 * undercut) * erosionShade,
@@ -375,8 +378,12 @@ function buildCanyonBasinAndRiver() {
       const beyondBank = THREE.MathUtils.smoothstep(distRiver, 8, 37);
       const y = basinHeight(x, z, channel, roadPad, beyondBank);
       xyz.push(x, y, z);
-      color.copy(sand).lerp(cobble, 0.5 * channel + 0.22 * Math.exp(-(((distRiver - 10) / 4) ** 2)))
-        .lerp(roadShoulder, roadPad * 0.55).multiplyScalar(0.96 + 0.08 * Math.sin(x * 0.04 + z * 0.075));
+      const barWidth = 4 + 2.5 * Math.sin(z * 0.049) * Math.sign(offset);
+      const gravel = Math.exp(-(((distRiver - waterHalfWidth - 2) / barWidth) ** 2));
+      const wash = Math.sin(x * 0.15 + z * 0.053 + 1.3 * Math.cos(z * 0.08));
+      color.copy(sand).lerp(cobble, 0.44 * channel + 0.48 * gravel)
+        .lerp(roadShoulder, roadPad * 0.68)
+        .multiplyScalar(0.96 + 0.08 * Math.sin(x * 0.04 + z * 0.075) + 0.10 * wash * beyondBank);
       rgb.push(color.r, color.g, color.b);
       uvs.push(x * 0.02, z * 0.02);
       if (row > 0 && col > 0) {
@@ -549,7 +556,7 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
 
   // Bright Moab high-desert daylight rig: strong warm sun sculpting shoulders & rims,
   // deep cool shadow fill below the canyon walls, and subtle sky rim for neon carts (Rule 5).
-  const sunKey = new THREE.DirectionalLight(0xfff0d2, 2.12);
+  const sunKey = new THREE.DirectionalLight(0xffe5be, 2.52);
   sunKey.name = "slickrock-sun";
   sunKey.position.copy(SLICKROCK_SUN_DIR).multiplyScalar(93);
   const shadow = sunKey.shadow;
@@ -558,8 +565,8 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
   shadow.bias = -0.00018;
   shadow.normalBias = 0.055;
   shadow.autoUpdate = false;
-  const canyonHemi = new THREE.HemisphereLight(0xb9dcff, 0x94684f, 1.08);
-  const skyRimFill = new THREE.DirectionalLight(0x6496cc, 0.32);
+  const canyonHemi = new THREE.HemisphereLight(0xb3d6ff, 0x995c44, 0.86);
+  const skyRimFill = new THREE.DirectionalLight(0x749ed4, 0.37);
   skyRimFill.position.set(52, 22, -40);
   skyRimFill.target.position.set(0, 1.2, 0);
   const desertBounce = new THREE.AmbientLight(0x523426, 0.24);

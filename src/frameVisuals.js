@@ -594,9 +594,10 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     const fpsVal = Math.round((fpsState.frames * 1000) / (fpsNow - fpsState.last));
     if (!fpsState.canvas) {
       fpsState.canvas = document.createElement("canvas");
+      fpsState.canvas.id = "cr-fps-canvas";
+      fpsState.canvas.className = "cr-fps-canvas";
       fpsState.canvas.width = 90;
       fpsState.canvas.height = 24;
-      fpsState.canvas.style.cssText = "position:fixed;bottom:8px;left:10px;z-index:100;pointer-events:none;";
       document.body.appendChild(fpsState.canvas);
       fpsState.ctx = fpsState.canvas.getContext("2d");
     }

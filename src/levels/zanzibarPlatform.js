@@ -19,6 +19,7 @@
 //   Floor colliders use RestitutionCombineRule.Min so the deck's tuned 0.05 restitution
 //   wins over the cart's 0.3 (Rapier's default Average produced a phantom ~0.175 bounce).
 
+import { buildStationServices, buildSundialCoast } from "./sundialArt.js";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -105,7 +106,7 @@ const BEAM_TOP_Y = 4.1; // meters — the dial plate's resting height (holoGroup
 // * already paid for that mistake once: the god-ray shafts shipped at ~47% of their authored
 // * value for months because a constructor was raised and the animator kept writing the old
 // * number. One value, one home, read back through userData.
-const BEAM_OPACITY = 0.13;
+const BEAM_OPACITY = 0.085;
 const HOLO_SCAN_OPACITY = 0.26;
 // * Baseline lateral slip of the whole projection. Item 24 scales this with koT; on its own
 // * it is the idle instability that stops the holo reading as a solid object bolted to the air.
@@ -257,6 +258,7 @@ function walkOctPerimeter(circumRadiusM, pitchM, visit) {
  * @returns {THREE.CanvasTexture}
  */
 function buildDeckTexture(circumR) {
+  const rand = makeCityRng(931);
   const size = isLowQualityMode() ? 512 : 1024;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -267,26 +269,27 @@ function buildDeckTexture(circumR) {
   const apothem = circumR * COS_HALF;
 
   // Base steel.
-  ctx.fillStyle = "#262a31";
+  ctx.fillStyle = "#667388";
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle grime blotches.
+  // Salt and polished steel. Fade the edges of each patch.
   for (let i = 0; i < 90; i += 1) {
-    const r = 8 + Math.random() * 42;
-    ctx.fillStyle = `rgba(${10 + Math.random() * 18}, ${12 + Math.random() * 16}, ${16 + Math.random() * 14}, 0.16)`;
-    ctx.beginPath();
-    ctx.arc(Math.random() * size, Math.random() * size, r, 0, Math.PI * 2);
-    ctx.fill();
+    const x = rand() * size, y = rand() * size, r = (0.012 + rand() * 0.065) * size;
+    const patch = ctx.createRadialGradient(x, y, 0, x, y, r);
+    patch.addColorStop(0, i % 3 ? "rgba(15,26,39,0.23)" : "rgba(231,214,192,0.2)");
+    patch.addColorStop(1, "rgba(55,64,75,0)");
+    ctx.fillStyle = patch;
+    ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
 
   // Traffic wear — pale scuff arcs in the main driving band between podium and rim.
   for (let i = 0; i < 46; i += 1) {
-    const rM = PODIUM_BASE_R + 2.5 + Math.random() * (apothem - PODIUM_BASE_R - 7);
-    const a0 = Math.random() * Math.PI * 2;
-    ctx.strokeStyle = `rgba(196, 202, 214, ${0.03 + Math.random() * 0.05})`;
-    ctx.lineWidth = (0.12 + Math.random() * 0.24) * pxPerM;
+    const rM = PODIUM_BASE_R + 2.5 + rand() * (apothem - PODIUM_BASE_R - 7);
+    const a0 = rand() * Math.PI * 2;
+    ctx.strokeStyle = `rgba(196, 202, 214, ${0.03 + rand() * 0.05})`;
+    ctx.lineWidth = (0.12 + rand() * 0.24) * pxPerM;
     ctx.beginPath();
-    ctx.arc(c, c, rM * pxPerM, a0, a0 + 0.15 + Math.random() * 0.5);
+    ctx.arc(c, c, rM * pxPerM, a0, a0 + 0.15 + rand() * 0.5);
     ctx.stroke();
   }
 
@@ -303,11 +306,40 @@ function buildDeckTexture(circumR) {
     ctx.closePath();
   };
 
+  // Painted maintenance bays follow the octagon. Keep the central driving
+  // lanes clear and put the heaviest salt deposits by the drains.
+  for (let i = 0; i < OCT_SIDES; i++) {
+    ctx.save();
+    ctx.translate(c, c);
+    ctx.rotate(i * Math.PI / 4);
+    ctx.scale(pxPerM, pxPerM);
+    for (let band = 0; band < 3; band++) {
+      const r = (14.5 + 6 * band) * COS_HALF;
+      const half = r * Math.tan(HALF_ANGLE);
+      ctx.fillStyle = rand() > 0.5 ? "rgba(200,218,249,0.09)" : "rgba(14,30,48,0.11)";
+      ctx.fillRect(r + 0.15, -half, 5.2, half * 2);
+    }
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(apothem - 3.6, side * 6.3);
+      ctx.fillStyle = "#374456";
+      ctx.fillRect(-0.55, -2.5, 1.1, 5);
+      ctx.fillStyle = "#909bac";
+      for (let j = 0; j < 14; j++) ctx.fillRect(-0.46, j * 0.35 - 2.4, 0.92, 0.14);
+      for (let j = 0; j < 56; j++) {
+        ctx.fillStyle = j % 3 ? "rgba(232,218,185,0.23)" : "rgba(125,59,29,0.29)";
+        ctx.fillRect(0.56, rand() * 5 - 2.5, rand() ** 3 * 1.65, 0.04 + rand() * 0.11);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   // Plate seams: concentric octagon rings + radial spokes to each vertex.
   // Ring list adapts to the deck size so plate density stays even after the +20% pass.
   const seamRings = [8.5, 14.5, 20.5, 26.5].filter((rM) => rM < apothem - 2.5);
   ctx.strokeStyle = "rgba(0,0,0,0.42)";
-  ctx.lineWidth = Math.max(2, size * 0.004);
+  ctx.lineWidth = Math.max(1, size * 0.0015);
   for (const rM of seamRings) {
     octPath(rM);
     ctx.stroke();
@@ -334,12 +366,12 @@ function buildDeckTexture(circumR) {
       const by = c + bzM * pxPerM;
       ctx.fillStyle = "rgba(0,0,0,0.5)";
       ctx.beginPath();
-      ctx.arc(bx, by, size * 0.0035, 0, Math.PI * 2);
+      ctx.arc(bx, by, size * 0.0021, 0, Math.PI * 2);
       ctx.fill();
       // Occasional rust bleed running radially outward from a bolt.
-      if (Math.random() < 0.3) {
+      if (rand() < 0.3) {
         const outward = Math.atan2(bzM, bxM);
-        const len = (0.35 + Math.random() * 0.6) * pxPerM;
+        const len = (0.35 + rand() * 0.6) * pxPerM;
         ctx.strokeStyle = "rgba(112, 58, 30, 0.22)";
         ctx.lineWidth = size * 0.0026;
         ctx.beginPath();
@@ -381,6 +413,33 @@ function buildDeckTexture(circumR) {
     }
   }
 
+  // The booth number is also the count of dark cuts on its front fascia.
+  // Cylinder cap UVs put world +Z down the canvas after flipY.
+  for (let i = 0; i < 4; i++) {
+    ctx.save();
+    ctx.translate(c, c);
+    ctx.rotate(i * Math.PI / 2 - Math.PI / 2);
+    ctx.scale(pxPerM, pxPerM);
+    ctx.translate(0, 21.7);
+    ctx.fillStyle = "rgba(240,225,183,0.72)";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "900 4.6px Arial";
+    for (const s of [-1, 1]) {
+      ctx.fillText(s === -1 ? "0" : String(i + 1), s * 1.56, 0);
+      ctx.fillRect(3.55 * s - 0.08, -1.65, 0.16, 3.3);
+      ctx.fillRect(3.55 * s, -1.65, s * 1.26, 0.16);
+      ctx.fillRect(3.55 * s, 1.49, s * 1.26, 0.16);
+    }
+    // Broken stencil bridges, abrasion across the paint in the driving direction.
+    ctx.fillStyle = "#667388";
+    ctx.fillRect(-3.1, -0.12, 6.2, 0.16);
+    for (let j = 0; j < 160; j++) {
+      ctx.fillRect(rand() * 7 - 3.5, rand() * 3.4 - 1.7, 0.08 + rand() ** 3 * 0.6, 0.06);
+    }
+    ctx.restore();
+  }
+
   // Station name decals on two opposite flats, inside the hazard band (helipad read).
   ctx.fillStyle = "rgba(235, 220, 200, 0.30)";
   ctx.font = `600 ${Math.round(1.05 * pxPerM)}px monospace`;
@@ -392,6 +451,13 @@ function buildDeckTexture(circumR) {
     ctx.rotate(flatAngle - Math.PI / 2);
     ctx.fillText("SUNDIAL STATION", 0, 0);
     ctx.restore();
+  }
+
+  // Cold-rolled plate grain. Bake into the existing map, with no transparent
+  // overlay or additional shader sample.
+  for (let j = 0; j < size * 8; j++) {
+    ctx.fillStyle = j % 2 ? "rgba(216,226,236,0.12)" : "rgba(26,32,43,0.16)";
+    ctx.fillRect(rand() * size, rand() * size, 1 + rand() ** 3 * 25, 0.8);
   }
 
   // Hazard-yellow edge band (readability: the rim IS the kill zone).
@@ -422,21 +488,21 @@ function buildDeckTexture(circumR) {
   const rubDashes = (count, onLo, onHi, offLo, offHi) => {
     const d = [];
     for (let i = 0; i < count; i += 1) {
-      d.push((onLo + Math.random() * (onHi - onLo)) * pxPerM);
-      d.push((offLo + Math.random() * (offHi - offLo)) * pxPerM);
+      d.push((onLo + rand() * (onHi - onLo)) * pxPerM);
+      d.push((offLo + rand() * (offHi - offLo)) * pxPerM);
     }
     return d;
   };
   ctx.strokeStyle = "rgba(38, 42, 49, 0.42)";
   ctx.lineWidth = BAND_WIDTH_M * pxPerM;
   ctx.setLineDash(rubDashes(24, 0.5, 2.2, 1.8, 5.5));
-  ctx.lineDashOffset = Math.random() * 30 * pxPerM;
+  ctx.lineDashOffset = rand() * 30 * pxPerM;
   octPath(bandCircumR);
   ctx.stroke();
   ctx.strokeStyle = "rgba(34, 38, 45, 0.72)";
   ctx.lineWidth = BAND_WIDTH_M * 0.45 * pxPerM;
   ctx.setLineDash(rubDashes(20, 0.2, 1.0, 3.0, 9.0));
-  ctx.lineDashOffset = Math.random() * 30 * pxPerM;
+  ctx.lineDashOffset = rand() * 30 * pxPerM;
   octPath(bandCircumR);
   ctx.stroke();
   ctx.setLineDash([]);
@@ -475,6 +541,7 @@ function buildDeckTexture(circumR) {
  * @returns {THREE.CanvasTexture}
  */
 function buildDeckRoughnessTexture(circumR) {
+  const rand = makeCityRng(932);
   const size = isLowQualityMode() ? 256 : 512;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -490,15 +557,15 @@ function buildDeckRoughnessTexture(circumR) {
 
   // Brushed-metal strokes — fine value noise in one dominant direction.
   for (let i = 0; i < 900; i += 1) {
-    const v = 128 + Math.floor(Math.random() * 56);
+    const v = 128 + Math.floor(rand() * 56);
     ctx.strokeStyle = `rgba(${v},${v},${v},0.30)`;
     ctx.lineWidth = 1;
-    const x = Math.random() * size;
-    const y = Math.random() * size;
-    const len = 6 + Math.random() * 30;
+    const x = rand() * size;
+    const y = rand() * size;
+    const len = 6 + rand() * 30;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + len, y + (Math.random() - 0.5) * 3);
+    ctx.lineTo(x + len, y + (rand() - 0.5) * 3);
     ctx.stroke();
   }
 
@@ -517,11 +584,11 @@ function buildDeckRoughnessTexture(circumR) {
 
   // Rough weathered speckle.
   for (let i = 0; i < 320; i += 1) {
-    const v = 175 + Math.floor(Math.random() * 60);
+    const v = 175 + Math.floor(rand() * 60);
     ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
-    const r = 1 + Math.random() * 3;
+    const r = 1 + rand() * 3;
     ctx.beginPath();
-    ctx.arc(Math.random() * size, Math.random() * size, r, 0, Math.PI * 2);
+    ctx.arc(rand() * size, rand() * size, r, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -627,7 +694,7 @@ function buildDeckNormalTexture(circumR) {
   // Plate seams + radial spokes — recessed.
   const seamRings = [8.5, 14.5, 20.5, 26.5].filter((rM) => rM < apothem - 2.5);
   ctx.strokeStyle = "#4a4a4a";
-  ctx.lineWidth = Math.max(2, size * 0.004);
+  ctx.lineWidth = Math.max(1, size * 0.0015);
   for (const rM of seamRings) {
     octPath(rM);
     ctx.stroke();
@@ -648,7 +715,7 @@ function buildDeckNormalTexture(circumR) {
   for (const boltR of boltRings) {
     walkOctPerimeter(boltR, BOLT_PITCH_M, (bxM, bzM) => {
       ctx.beginPath();
-      ctx.arc(c + bxM * pxPerM, c + bzM * pxPerM, size * 0.0038, 0, Math.PI * 2);
+      ctx.arc(c + bxM * pxPerM, c + bzM * pxPerM, size * 0.0021, 0, Math.PI * 2);
       ctx.fill();
     });
   }
@@ -668,7 +735,7 @@ function buildDeckNormalTexture(circumR) {
   }
   ctx.lineCap = "butt";
 
-  return buildNormalMapFromCanvas(canvas, 2.4);
+  return buildNormalMapFromCanvas(canvas, 1.45);
 }
 
 /**
@@ -677,19 +744,20 @@ function buildDeckNormalTexture(circumR) {
  * @returns {THREE.CanvasTexture}
  */
 function buildPanelTexture() {
+  const rand = makeCityRng(933);
   const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#272b33";
+  ctx.fillStyle = "#8492a7";
   ctx.fillRect(0, 0, size, size);
 
   for (let i = 0; i < 120; i += 1) {
-    const v = 26 + Math.floor(Math.random() * 26);
+    const v = 92 + Math.floor(rand() * 38);
     ctx.fillStyle = `rgba(${v},${v + 3},${v + 8},0.35)`;
     ctx.beginPath();
-    ctx.arc(Math.random() * size, Math.random() * size, 4 + Math.random() * 18, 0, Math.PI * 2);
+    ctx.arc(rand() * size, rand() * size, 4 + rand() * 18, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -749,7 +817,7 @@ function buildRampTexture() {
   // * the size for BOTH axes, so the old 256x64 grille could never have produced a normal.
   // * Canvas y runs top-down and UV v bottom-up (CanvasTexture flipY), so canvas TOP is the
   // * crown and canvas BOTTOM is where the frustum meets the deck.
-  ctx.fillStyle = "#2a2e36";
+  ctx.fillStyle = "#535d70";
   ctx.fillRect(0, 0, S, S);
 
   const SKIRT_TOP = Math.round(S * 0.8); // lowest 20% = the machine band
@@ -758,7 +826,7 @@ function buildRampTexture() {
   // * i.e. across the direction of travel, which is what tread is for — carts climb this
   // * radially. Height variation between bars keeps it from reading as a printed stripe.
   for (let y = 6; y < SKIRT_TOP - 4; y += 13) {
-    const v = 62 + ((y / 13) % 3) * 7;
+    const v = 108 + ((y / 13) % 3) * 7;
     ctx.fillStyle = `rgb(${v},${v + 3},${v + 9})`;
     ctx.fillRect(0, y, S, 7);
     // Chamfer on the leading edge so the normal pass gets a real slope, not a step.
@@ -931,7 +999,7 @@ function buildSkyTexture() {
   // * frame keeps its plum and indigo — bright horizon, dark sky, which is the point.
   const grad = ctx.createLinearGradient(0, 0, 0, h);
   grad.addColorStop(0.0, "#060318"); // zenith — near-black indigo
-  grad.addColorStop(0.3, "#1a0a32");
+  grad.addColorStop(0.3, "#2d2150");
   grad.addColorStop(0.395, "#4a1538");
   grad.addColorStop(0.44, "#8a2848");
   grad.addColorStop(0.47, "#c94a32");
@@ -1019,9 +1087,9 @@ function buildSkyTexture() {
       // Stretch horizontally more than vertically so clouds read as windswept ocean strata.
       const x = u * 8.0;
       const y = v * 4.5;
-      // Domain warp for billowing wind-sheared cloud edges.
-      const wx = samplePeriodic(x * 1.3 + 4.1, y * 1.4 + 2.3, 16, 16) - 0.5;
-      const wy = samplePeriodic(x * 1.3 + 9.7, y * 1.4 + 6.8, 16, 16) - 0.5;
+      // Two grid cells per x unit close the 16-cell warp exactly at the sky seam.
+      const wx = samplePeriodic(x * 2.0 + 4.1, y * 1.4 + 2.3, 16, 16) - 0.5;
+      const wy = samplePeriodic(x * 2.0 + 9.7, y * 1.4 + 6.8, 16, 16) - 0.5;
       const px = x + wx * 1.15;
       const py = y + wy * 0.55;
       let val = 0;
@@ -1049,12 +1117,12 @@ function buildSkyTexture() {
         const sunAlign = Math.cos(du * Math.PI * 2) * 0.5 + 0.5;
         const n = cloudFbm(u, vPersp);
         // Sculpt crisp cloud silhouettes with open sky gaps between decks.
-        const density = Math.min(1, Math.max(0, (n - 0.48) / 0.30)) * vEnv;
+        const density = Math.min(1, Math.max(0, (n - 0.43) / 0.24)) * vEnv;
         if (density <= 0.004) continue;
 
         // Directional self-shadowing: sample slightly toward the sun and downward to find
         // sunlit undersides vs shaded cloud tops (real sunset rim-lighting).
-        const stepU = -Math.sign(du || 1) * 0.0045;
+        const stepU = -Math.sin(du * Math.PI * 2) * 0.0045;
         const nLower = cloudFbm((u + stepU + 1) % 1, vPersp + 0.055);
         const nUpper = cloudFbm(u, Math.max(0, vPersp - 0.065));
         const rimEdge = Math.min(1, Math.max(0, (n - nLower) * 3.8 + 0.28));
@@ -1073,7 +1141,7 @@ function buildSkyTexture() {
 
         // Thin hot gold silver-lining strictly on cloud edges facing the low sun.
         const silver = Math.pow(Math.max(0, rimEdge - 0.52) / 0.48, 2.0) * Math.pow(sunAlign, 2.8) * (0.4 + 0.6 * v);
-        const litMix = Math.min(1, rimEdge * (0.22 + 0.62 * rimPower) * (1.0 - topShade * 0.42));
+        const litMix = Math.min(1, rimEdge * (0.46 + 0.52 * rimPower) * (1.0 - topShade * 0.42));
 
         let r = bodyR + (litR - bodyR) * litMix + silver * 75;
         let g = bodyG + (litG - bodyG) * litMix + silver * 82;
@@ -1194,12 +1262,12 @@ function buildSunsetEnvTexture() {
   const ctx = canvas.getContext("2d");
 
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0.0, "#140a2a"); // zenith
-  grad.addColorStop(0.34, "#4a1c4e");
+  grad.addColorStop(0.0, "#40385f"); // zenith
+  grad.addColorStop(0.34, "#815289");
   grad.addColorStop(0.46, "#a03a52");
   grad.addColorStop(0.5, "#ff7a36"); // horizon line
   grad.addColorStop(0.56, "#7a3a30"); // near water catching ember
-  grad.addColorStop(0.75, "#123240"); // teal water
+  grad.addColorStop(0.75, "#31526c"); // teal water
   grad.addColorStop(1.0, "#081a22"); // nadir
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
@@ -1229,6 +1297,7 @@ function buildSunsetEnvTexture() {
  * @returns {THREE.CanvasTexture}
  */
 function buildWaterNormalTexture() {
+  const rand = makeCityRng(934);
   const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -1239,10 +1308,10 @@ function buildWaterNormalTexture() {
   ctx.fillStyle = "rgb(128,128,128)";
   ctx.fillRect(0, 0, size, size);
   for (let i = 0; i < 110; i += 1) {
-    const bx = Math.random() * size;
-    const by = Math.random() * size;
-    const r = 10 + Math.random() * 34;
-    const up = Math.random() < 0.5;
+    const bx = rand() * size;
+    const by = rand() * size;
+    const r = 10 + rand() * 34;
+    const up = rand() < 0.5;
     for (const [ox, oy] of [[0, 0], [-size, 0], [size, 0], [0, -size], [0, size]]) {
       const g = ctx.createRadialGradient(bx + ox, by + oy, 0, bx + ox, by + oy, r);
       g.addColorStop(0, up ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.10)");
@@ -1292,6 +1361,7 @@ function buildWaterNormalTexture() {
  * @returns {THREE.CanvasTexture}
  */
 function buildFoamTexture() {
+  const rand = makeCityRng(935);
   // * Sized in WORLD metres, not texels. The ring's outer radius is ~58 m, so the texture
   // * spans a ~117 m square: at 512² that is 0.23 m per texel. The old 256²/420-blob build
   // * drew blobs of radius 1.5–6 texels = 0.7–2.7 m ACROSS — metre-wide discs, which read
@@ -1306,13 +1376,13 @@ function buildFoamTexture() {
   ctx.clearRect(0, 0, size, size);
   const c = size / 2;
   for (let i = 0; i < 7000; i += 1) {
-    const a = Math.random() * Math.PI * 2;
+    const a = rand() * Math.PI * 2;
     // Band roughly matching the RingGeometry's inner/outer proportion.
-    const rFrac = 0.46 + Math.random() * 0.28;
+    const rFrac = 0.46 + rand() * 0.28;
     const r = rFrac * c;
-    const blob = 0.8 + Math.random() * 1.6; // 0.18–0.55 m radius in world space
+    const blob = 0.8 + rand() * 1.6; // 0.18–0.55 m radius in world space
     const fade = 1 - Math.abs(rFrac - 0.58) / 0.16;
-    ctx.fillStyle = `rgba(255, 236, 220, ${Math.max(0, fade) * (0.06 + Math.random() * 0.12)})`;
+    ctx.fillStyle = `rgba(255, 236, 220, ${Math.max(0, fade) * (0.06 + rand() * 0.12)})`;
     ctx.beginPath();
     ctx.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, blob, 0, Math.PI * 2);
     ctx.fill();
@@ -1982,8 +2052,8 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius }
           "\treflectedLight.indirectDiffuse *= mix( 0.34, 0.68, oceanFresnel ) * mix( 0.55, 1.0, crestFactor );",
           "\treflectedLight.indirectSpecular *= mix( 0.62, 1.05, crestFactor );",
           "\t// Saturated grazing sunset reflection (deep plum off-axis, burnt amber toward sun).",
-          "\tvec3 duskSkyRefl = mix( vec3( 0.055, 0.016, 0.042 ), vec3( 0.58, 0.17, 0.05 ), pow( oceanSunAlign, 2.6 ) );",
-          "\treflectedLight.indirectSpecular += duskSkyRefl * oceanFresnel * ( 0.18 + 0.14 * crestFactor );",
+          "\tvec3 duskSkyRefl = mix( vec3( 0.085, 0.066, 0.148 ), vec3( 0.58, 0.17, 0.05 ), pow( oceanSunAlign, 2.6 ) );",
+          "\treflectedLight.indirectSpecular += duskSkyRefl * oceanFresnel * ( 0.21 + 0.26 * crestFactor );",
           "\t// Tight, crisp broken golden sun-path specular punching cleanly off dark water.",
           "\tvec3 oceanSunL = normalize( vec3( oceanSunXZ.x, 0.135, oceanSunXZ.y ) );",
           "\tvec3 oceanH = normalize( oceanSunL + oceanVw );",
@@ -2560,8 +2630,12 @@ export function buildSundialBoothFrameGeometry(B) {
     collar.translate(lx, underY - 0.16, lz);
     parts.push(collar);
   }
+  // The gussets terminate on the lower chord between the two front legs.
+  const chord = new THREE.BoxGeometry(legX * 2, 0.18, 0.24);
+  chord.translate(0, underY - 0.75, -legZ);
+  parts.push(chord);
   for (const gx of [-pw * 0.55, 0, pw * 0.55]) {
-    parts.push(makeStationStrut(gx, underY - 0.75, -legZ + 0.25, gx, underY - 0.05, -pd + 0.08, 0.12, 0.14));
+    parts.push(makeStationStrut(gx, underY - 0.75, -legZ, gx, underY, -pd + 0.08, 0.12, 0.14));
   }
 
   // Structural X-bracing across left, right, and rear leg bays below the slab.
@@ -3197,6 +3271,12 @@ function buildSeascape(scene, circumR) {
   const ownedMaterials = [];
   /** @type {THREE.Texture[]} */
   const ownedTextures = [];
+
+  const coast = buildSundialCoast(SUN_AZIMUTH, WATER_Y, lowQ, makeCityRng(0x541a));
+  const coastMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  ownedGeometries.push(coast);
+  ownedMaterials.push(coastMat);
+  group.add(new THREE.Mesh(coast, coastMat));
 
   // Shared live sun direction — mutated in place in update() and read by the ocean shader.
   const sunDir = new THREE.Vector3(Math.cos(SUN_AZIMUTH), 0, Math.sin(SUN_AZIMUTH));
@@ -4288,6 +4368,14 @@ function buildDeck(scene, world, config, circumR) {
   const ownedTextures = [];
   const apothem = circumR * COS_HALF;
 
+  const services = buildStationServices(apothem, config.booth, lowQ);
+  const serviceMat = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.48, metalness: 0.38,
+  });
+  ownedGeometries.push(services);
+  ownedMaterials.push(serviceMat);
+  group.add(new THREE.Mesh(services, serviceMat));
+
   // --- Visual: deck slab ---
   const deckTex = buildDeckTexture(circumR);
   const deckRoughTex = buildDeckRoughnessTexture(circumR);
@@ -4304,7 +4392,7 @@ function buildDeck(scene, world, config, circumR) {
     // * Restrained: the deck is a machined plate, not a rock face. This is enough to catch
     // * the low sun on a bolt head and lose it in a seam, and no more.
     normalScale: new THREE.Vector2(0.55, 0.55),
-    metalness: 0.62,
+    metalness: 0.5,
   });
   // * NO per-material envMapIntensity scale here, and none on any opaque surface in this
   // * file. Nine of them used to exist (deckTop 0.45, deckSide 0.35, fascia 0.6, struct 0.4,
@@ -4334,7 +4422,7 @@ function buildDeck(scene, world, config, circumR) {
     roughness: 0.5,
     metalness: 0.7,
   });
-  const deckBottomMat = new THREE.MeshStandardMaterial({ color: 0x0b0d12, roughness: 0.95, metalness: 0.2 });
+  const deckBottomMat = new THREE.MeshStandardMaterial({ color: 0x404b5e, roughness: 0.95, metalness: 0.2 });
   ownedMaterials.push(deckTopMat, deckSideMat, deckBottomMat);
 
   const deckGeo = new THREE.CylinderGeometry(
@@ -4344,31 +4432,6 @@ function buildDeck(scene, world, config, circumR) {
   const deckMesh = new THREE.Mesh(deckGeo, [deckSideMat, deckTopMat, deckBottomMat]);
   deckMesh.position.y = -DECK_THICKNESS / 2;
   group.add(deckMesh);
-
-  // * ITEM 34 IS CLOSED BY MEASUREMENT. DO NOT ADD SURFACE DETAIL TO THIS DECK.
-  // *
-  // * The audit's largest single item wanted a tiling detail layer, salt bloom, spray
-  // * staining, skid arcs, re-authored seams and re-blitted decals here. A relief-only
-  // * version was built and measured on 08-02, then removed: a tiling steel-grain normal at
-  // * 1 m repeat on a transparent overlay, the arena.js:1719 vinyl-detail-ring pattern, with
-  // * normalScale deliberately over-strong at 1.4 so a null result could only mean "no".
-  // *
-  // * Toggling ONLY normalScale (0.0 vs 1.4, tint identical in both, same camera, pinned
-  // * phase) moved the deck region by:
-  // *     median 2.43 -> 2.43   (0%)
-  // *     p75    5.06 -> 5.06   (0%)
-  // *     whole frame 0.86% of pixels — BELOW Sundial's ~1.2% construction-noise floor
-  // *
-  // * Relief does not read here, and the reason also explains Wave 4's paint result: a normal
-  // * map modulates SHADING, and this plate is lit to a median of 2.4/255. Modulating almost
-  // * no light still gives almost no light. Paint measured 16.4 against emissive's 153 for the
-  // * same reason.
-  // * (The overlay did change the frame by 8.3% — but that was its own dark albedo tinting the
-  // * plate 8% DARKER, which fails this pass's additive-only rule. Easy to mistake for a win.)
-  // *
-  // * What DOES read on this deck is light and emissive — the god rays (item 16) moved the
-  // * median 82%, where the best material lever ever measured here reached 7.2 by making the
-  // * plate eight times more reflective. Spend effort there, not on the surface.
 
   // Shared engineered-panel texture (booth slabs, pillars, pylons, podium bottom trim).
   const panelTex = buildPanelTexture();
@@ -4439,7 +4502,7 @@ function buildDeck(scene, world, config, circumR) {
     map: fasciaTex,
     normalMap: fasciaNormalTex,
     normalScale: new THREE.Vector2(0.8, 0.8),
-    // * WHITE, not the old 0x2e333d. `map` MULTIPLIES `color`, and panelTex's own base is
+    // * WHITE, not the old 0x2e333d. `map` MULTIPLIES `color`, and panelTex's original base was
     // * #272b33 — already dark steel of almost exactly the value this fascia had. Keeping
     // * both cost 70% of the band's luminance (measured 8.8 -> 2.6 on the sun-side rim),
     // * which is the "make the raking light read" -> "take light away" failure the handover
@@ -4463,45 +4526,13 @@ function buildDeck(scene, world, config, circumR) {
   skirt.position.y = -DECK_THICKNESS - 1.1;
   group.add(skirt);
 
-  // Perimeter truss ring — instanced diagonal struts between the deck rim and the skirt
-  // base, one X-brace pair per half-edge. Reads as engineered offshore construction.
+  // Exposed steel on the masts, dial and rim hardware.
   const structMat = createPhysicalMaterial({
-    color: 0x30353f,
+    color: 0x8493a3,
     roughness: 0.55,
     metalness: 0.75,
   });
   ownedMaterials.push(structMat);
-  {
-    const strutLen = 2.6;
-    const strutGeo = new THREE.BoxGeometry(0.16, strutLen, 0.16);
-    ownedGeometries.push(strutGeo);
-    const strutCount = OCT_SIDES * 4;
-    const truss = new THREE.InstancedMesh(strutGeo, structMat, strutCount);
-    const edgeLen = 2 * circumR * Math.sin(HALF_ANGLE);
-    let idx = 0;
-    for (let i = 0; i < OCT_SIDES; i += 1) {
-      const mid = i * (Math.PI / 4);
-      const yaw = -mid + Math.PI / 2;
-      for (let s = 0; s < 4; s += 1) {
-        // Along-edge offset: four struts alternating lean (X-brace pattern).
-        const t = (s + 0.5) / 4 - 0.5;
-        const along = t * (edgeLen - 2.2);
-        const lean = (s % 2 === 0 ? 1 : -1) * 0.62;
-        _dummy.position.set(
-          Math.cos(mid) * (apothem - 0.75) - Math.sin(mid) * along,
-          -DECK_THICKNESS - 1.15,
-          Math.sin(mid) * (apothem - 0.75) + Math.cos(mid) * along,
-        );
-        _dummy.rotation.set(0, yaw, lean);
-        _dummy.scale.set(1, 1, 1);
-        _dummy.updateMatrix();
-        truss.setMatrixAt(idx, _dummy.matrix);
-        idx += 1;
-      }
-    }
-    truss.instanceMatrix.needsUpdate = true;
-    group.add(truss);
-  }
 
   // Corner pylons — one at each octagon vertex, dropping from the skirt to below the
   // waterline so the platform visibly stands on legs instead of floating.
@@ -4615,22 +4646,48 @@ function buildDeck(scene, world, config, circumR) {
   const capPlateCircumR = (PODIUM_TOP_R * COS_HALF - CAP_PLATE_INSET_M) / COS_HALF;
   const capPlateGeo = new THREE.CircleGeometry(capPlateCircumR, OCT_SIDES, VERTEX_OFFSET);
   ownedGeometries.push(capPlateGeo);
-  // * Second Rule 1 defect on this allowlisted surface — bare color + roughness + metalness.
-  // * A polished plate gets RELIEF, not an albedo grid: the panel normal at a tight repeat
-  // * reads as machined steel, where painting a panel grid onto a 0.22-roughness disc would
-  // * just look like a decal on a mirror.
-  const capPlateNormalTex = panelNormalTex.clone();
-  capPlateNormalTex.wrapS = THREE.RepeatWrapping;
-  capPlateNormalTex.wrapT = THREE.RepeatWrapping;
-  capPlateNormalTex.repeat.set(6, 6);
-  capPlateNormalTex.needsUpdate = true;
-  ownedTextures.push(capPlateNormalTex);
+  // One instrument face, referenced to the same azimuth as the gnomon.
+  // Reuse its artwork for the machined relief so every graduation registers.
+  const dialCanvas = document.createElement("canvas");
+  dialCanvas.width = dialCanvas.height = lowQ ? 256 : 512;
+  const dial = dialCanvas.getContext("2d");
+  dial.scale(dialCanvas.width / 512, dialCanvas.height / 512);
+  dial.translate(256, 256);
+  dial.fillStyle = "#657385";
+  dial.fillRect(-256, -256, 512, 512);
+  dial.rotate(SUN_AZIMUTH);
+  for (const radius of [62, 69, 140, 186, 212, 216]) {
+    dial.strokeStyle = radius === 212 || radius === 69 ? "#d6ad71" : "#2c3544";
+    dial.lineWidth = radius === 140 ? 1 : 3;
+    dial.beginPath();
+    dial.arc(0, 0, radius, 0, Math.PI * 2);
+    dial.stroke();
+  }
+  for (let i = 0; i < 96; i++) {
+    const major = i % 12 === 0;
+    const length = major ? 42 : i % 4 === 0 ? 21 : 8;
+    dial.fillStyle = major ? "#ffe2a0" : "#caa675";
+    dial.fillRect(207 - length, major ? -3 : -1, length, major ? 6 : 2);
+    if (major) {
+      dial.fillStyle = "#303946";
+      dial.fillRect(76, -1, 84, 2);
+      dial.beginPath();
+      dial.arc(152, 0, 5, 0, Math.PI * 2);
+      dial.fill();
+    }
+    dial.rotate(Math.PI / 48);
+  }
+  const dialTex = new THREE.CanvasTexture(dialCanvas);
+  dialTex.colorSpace = THREE.SRGBColorSpace;
+  dialTex.anisotropy = 4;
+  const capPlateNormalTex = buildNormalMapFromCanvas(dialCanvas, 1.1);
+  ownedTextures.push(dialTex, capPlateNormalTex);
   const capPlateMat = createPhysicalMaterial({
+    map: dialTex,
     normalMap: capPlateNormalTex,
-    normalScale: new THREE.Vector2(0.35, 0.35),
-    color: 0x1d2027,
-    roughness: 0.22,
-    metalness: 0.9,
+    normalScale: new THREE.Vector2(0.32, 0.32),
+    roughness: 0.36,
+    metalness: 0.56,
   });
   ownedMaterials.push(capPlateMat);
   const capPlate = new THREE.Mesh(capPlateGeo, capPlateMat);
@@ -4819,7 +4876,7 @@ function buildDeck(scene, world, config, circumR) {
       color: 0x06080e,
       map: shadowTex,
       transparent: true,
-      opacity: 0.26,
+      opacity: 0.39,
       depthWrite: false,
       // * Bias and renderOrder now match the contact blobs (contactShadows.js:336-341). The
       // * old -1 factor with no units was half the tuned bias on a near-0.1/far-1000 buffer,
@@ -5114,7 +5171,7 @@ function buildDeck(scene, world, config, circumR) {
     holoGroup.add(holoBand);
 
     // --- Primary ring --- (both tiers, reduced segments on Low)
-    holoRingMatA = holoAdd(0xffc25e, 0.56);
+    holoRingMatA = holoAdd(0xffc25e, 0.46);
     const holoRingGeo = new THREE.TorusGeometry(
       2.7, 0.055, lowQ ? 6 : 8, lowQ ? 24 : 48,
     );
@@ -5803,7 +5860,7 @@ function buildZanzibarBooths(
     roughness: 0.55,
     metalness: 0.65,
   });
-  const legMat = createPhysicalMaterial({ color: 0x262b34, roughness: 0.52, metalness: 0.68 });
+  const legMat = createPhysicalMaterial({ color: 0x687689, roughness: 0.52, metalness: 0.68 });
   const trimMat = new THREE.MeshStandardMaterial({ color: 0xd9a614, roughness: 0.6, metalness: 0.25 });
 
   const platGeo = new THREE.BoxGeometry(B.platformWidth, B.platformThickness, B.platformDepth);
@@ -6037,9 +6094,9 @@ export function initZanzibarPlatform(scene, world, config) {
   const sunLight = new THREE.DirectionalLight(0xff9440, 1.95);
   sunLight.position.copy(seascape.sunDir).multiplyScalar(SUN_KEY_DISTANCE).setY(SUN_HEIGHT);
   scene.add(sunLight);
-  const hemiLight = new THREE.HemisphereLight(0xff8a50, 0x061018, 0.78);
+  const hemiLight = new THREE.HemisphereLight(0xffc39a, 0x627697, 0.92);
   scene.add(hemiLight);
-  const ambient = new THREE.AmbientLight(0x2e2438, 0.48);
+  const ambient = new THREE.AmbientLight(0x67769e, 0.55);
   scene.add(ambient);
 
   // * Soft fill from the anti-sun side (cool teal) so carts get a moody rim without
@@ -6052,7 +6109,7 @@ export function initZanzibarPlatform(scene, world, config) {
   // * the one aim that grazes nothing. Pointing it 1.2 m up and off-centre, the same shape
   // * the precedent uses, holds a grazing angle across the deck instead of a flat-on wash.
   // * Both halves ADD light. Nothing here removes any.
-  const coolFill = new THREE.DirectionalLight(0x3a6088, 0.3);
+  const coolFill = new THREE.DirectionalLight(0x739ad9, 0.52);
   coolFill.position.copy(seascape.sunDir).multiplyScalar(-50).setY(18);
   // * The target has to be IN THE SCENE or its matrixWorld never updates and the light keeps
   // * aiming at the origin — three does not add it for you. Same two lines as the precedent,

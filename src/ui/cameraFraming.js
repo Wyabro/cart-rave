@@ -79,9 +79,7 @@ export function createCameraFraming({
     updateCameraFraming();
     const fpsCanvas = getFpsCanvas();
     if (fpsCanvas) {
-      fpsCanvas.style.position = "fixed";
-      fpsCanvas.style.bottom = "8px";
-      fpsCanvas.style.left = "10px";
+      fpsCanvas.classList.add("cr-fps-canvas");
     }
   }
 

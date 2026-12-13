@@ -112,10 +112,10 @@ function ensureStreakGeometries(rb) {
   const tipScale = rb.streakTipRadiusScale ?? 0.12;
   const glowMul = rb.streakGlowRadiusMul ?? 3.6;
   if (!streakCoreUnitGeo) {
-    streakCoreUnitGeo = new THREE.CylinderGeometry(tipScale, 1, 1, 6, 1);
+    streakCoreUnitGeo = new THREE.CylinderGeometry(tipScale, 1, 1, 8, 1);
   }
   if (!streakGlowUnitGeo) {
-    streakGlowUnitGeo = new THREE.CylinderGeometry(tipScale * 1.15, glowMul, 1, 6, 1);
+    streakGlowUnitGeo = new THREE.CylinderGeometry(tipScale * 1.2, glowMul * 1.15, 1, 8, 1);
   }
 }
 
@@ -221,24 +221,27 @@ function createRamBoostStreakMaterial(isCore) {
         float ends = smoothstep(0.0, 0.1, along) * smoothstep(1.0, 0.82, along);
         float lifeFade = 1.0 - uLife * uLife;
 
-        // --- Instant / NPC: calm solid cart neon (no energy packets, no gold path) ---
+        // --- Instant / NPC: sculpted plasma slipstream in cart neon (NaN-safe) ---
         if (uCharged < 0.5) {
-          float body = ends * lifeFade;
-          float gain = mix(0.85, 1.0, isCore);
+          float tFast = uTime * 14.0 + uSeed;
+          float slip = 0.68 + 0.32 * sin(along * 10.0 - tFast + around * 6.28318);
+          float tailFade = smoothstep(0.0, 0.22, along) * smoothstep(1.0, 0.72, along);
+          float body = tailFade * lifeFade;
+          float gain = mix(0.88, 1.08, isCore) * (0.82 + 0.28 * slip);
           vec3 col = uColor * gain;
-          float alpha = clamp(uOpacity * body * mix(0.95, 1.15, isCore), 0.0, 1.0);
+          float alpha = clamp(uOpacity * body * mix(0.95, 1.18, isCore) * (0.78 + 0.22 * slip), 0.0, 1.0);
           gl_FragColor = vec4(col, alpha);
           return;
         }
 
-        // --- Charge-release: scrolling energy on cart/gold color ---
+        // --- Charge-release: scrolling energy on cart/gold color (NaN-safe pow) ---
         float t = uTime * 18.0 + uSeed;
         float band = 0.5 + 0.5 * sin(along * 14.0 - t * 1.35 + uSeed * 0.4);
-        band = pow(clamp(band, 0.0, 1.0), 1.6);
+        band = pow(max(0.0001, clamp(band, 0.0, 1.0)), 1.6);
         float band2 = 0.5 + 0.5 * sin(along * 7.0 - t * 0.7 + around * 6.28318);
-        band2 = pow(clamp(band2, 0.0, 1.0), 2.2);
+        band2 = pow(max(0.0001, clamp(band2, 0.0, 1.0)), 2.2);
         float crackle = 0.5 + 0.5 * sin(along * 55.0 - t * 2.8 + around * 18.0 + uSeed);
-        crackle = pow(clamp(crackle, 0.0, 1.0), 5.0);
+        crackle = pow(max(0.0001, clamp(crackle, 0.0, 1.0)), 5.0);
 
         float body = ends * lifeFade;
         float energy = body * (0.6 + band * 0.7 + band2 * 0.35 + crackle * 0.85);

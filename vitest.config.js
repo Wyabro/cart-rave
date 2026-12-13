@@ -19,6 +19,7 @@ export default defineConfig({
         },
         test: {
           name: "unit",
+          setupFiles: ["./tests/setup-localstorage.js"],
           include: ["tests/**/*.test.js"],
           exclude: [
             "**/node_modules/**",

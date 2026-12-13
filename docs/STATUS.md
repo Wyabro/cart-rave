@@ -127,7 +127,7 @@ Live rows only. Shipped and closed cards live in
 
 ### Next actions
 
-1. Local retests: Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and sign changes. Two-PC playtests owed: **NET-LAG-PT-2** `[2pc]` (retest prod `22608488`; F8 both machines), **SNAP-FINITE-PT-1** `[2pc]`. Deferred: **SHARD-PT-2** (launch day).
+1. Local retests: SUNDIAL-COAST-1, Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and sign changes. Two-PC playtests owed: **NET-LAG-PT-2** `[2pc]` (retest prod `22608488`; F8 both machines), **SNAP-FINITE-PT-1** `[2pc]`. Deferred: **SHARD-PT-2** (launch day).
 
 ## Open issues (top)
 
@@ -183,6 +183,8 @@ or a suspected blocker (TS 7 · `cartrave4` UVs).
 - Local worker port is **8899** (`LOCAL_WORKER_PORT` in `src/config.js`). If it goes EACCES, re-check Windows HNS exclusions and move the port there.
 
 ## Last updated
+
+2026-12-11 (**SLICKROCK-ART-1**, **SLICKROCK-LIGHT-1**, **SLICKROCK-WALLS-1**, **SLICKROCK-GEOLOGY-1**) — Updated cliffs, lighting, landmarks and banks. Local tests queued.
 
 2026-12-11 (**SLICKROCK-FACES-PT-1**) — Blended fins and added cart dust. Storerooms has brighter inward dust, smaller signs and no wet floor sign. Local retests queued.
 

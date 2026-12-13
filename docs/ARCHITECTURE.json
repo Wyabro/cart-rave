@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-12T03:35:48.910Z",
-    "commit": "e2ee5556"
+    "at": "2026-12-13T01:26:51.362Z",
+    "commit": "8b90b0ae"
   },
-  "source_digest": "129c064b",
+  "source_digest": "46c0aeab",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -329,11 +329,12 @@
         "src/levels/slickrockCacti.js",
         "src/levels/slickrockDivide.js",
         "src/levels/slickrockPreview.js",
+        "src/levels/sundialArt.js",
         "src/levels/testArena.js",
         "src/levels/zanzibarPlatform.js",
         "src/sceneExtras.js"
       ],
-      "file_count": 20,
+      "file_count": 21,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -1025,7 +1026,7 @@
       }
     ],
     "next_actions": [
-      "Local retests: Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and sign changes. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)."
+      "Local retests: SUNDIAL-COAST-1, Night Shift launchers, Red Rock Rim fins and dust, Storerooms suction drift and sign changes. Two-PC playtests owed: NET-LAG-PT-2 `[2pc]` (retest prod `22608488`; F8 both machines), SNAP-FINITE-PT-1 `[2pc]`. Deferred: SHARD-PT-2 (launch day)."
     ],
     "open_issues": [
       {
@@ -1279,11 +1280,47 @@
       {
         "title": "Playtest owed",
         "counts": {
+          "Medium": 10,
           "High": 3,
-          "Medium": 4,
           "Low": 2
         },
         "rows": [
+          {
+            "pri": "Medium",
+            "item": "PREMIUM-UPGRADE-1 — AAA impact/boost VFX + mobile HUD",
+            "notes": "**Owed: Wyatt playtest — PREMIUM-UPGRADE-1 — AAA impact/boost VFX + mobile HUD.** Local build.<br>1. In Solo (Classic & Red Rock Rim), boost and ram bots: verify smooth plasma boost streaks, snappy 3D spark-arc ram clash bursts, and pooled KO starburst + velocity-aligned spark needles (no hitches or black frames).<br>2. Check phone landscape (or DevTools 844×390 touch): verify FPS readout sits bottom-center clear of the joystick and nametags stay compact without walling off the center play path.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SUNDIAL-COAST-1 — Sunset station",
+            "notes": "**Owed: Wyatt playtest — SUNDIAL-COAST-1 — Sunset station.** Local build.<br>1. In Solo, circle Sundial Station. Check cart and rim visibility toward the sun, cargo pier and city.<br>2. Jump from a booth. Check the gap, ramp and edge markings on Low and High.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SLICKROCK-GEOLOGY-PT-1 — Full canyon",
+            "notes": "**Owed: Wyatt playtest — SLICKROCK-GEOLOGY-PT-1 — Full canyon.** Local build.<br>1. Circle Red Rock Rim in Solo. Check the cliff layers from the arch to the fins and both river openings.<br>2. Look down from the rim. Check the road, trees and river for buried vehicles or floating rocks.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SLICKROCK-WALLS-PT-1 — Canyon walls",
+            "notes": "**Owed: Wyatt playtest — SLICKROCK-WALLS-PT-1 — Canyon walls.** Local build.<br>1. In Solo, drive to each end of Red Rock Rim where the river leaves the canyon.<br>2. Turn along the rim. Check that the ledges overlap naturally and that rock stays clear of the river and road.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SLICKROCK-LIGHT-PT-1 — Desert daylight",
+            "notes": "**Owed: Wyatt playtest — SLICKROCK-LIGHT-PT-1 — Desert daylight.** Local build.<br>1. In Solo, face the snowy peaks on Red Rock Rim. Check peak contrast and look for blue glare on the sandstone.<br>2. Drive a full circle. Check cloud edges and cart visibility in sunlight.",
+            "ship1": null
+          },
+          {
+            "pri": "Medium",
+            "item": "SLICKROCK-ART-PT-1 — West canyon",
+            "notes": "**Owed: Wyatt playtest — SLICKROCK-ART-PT-1 — West canyon.** Local build.<br>1. In Solo, load Red Rock Rim. Face the highline between the two west ledges.<br>2. Drive along the rim. Check that the cart and rim stay clear against the pale ledges and trees. Check that the jeeps stay on the mesa tops.",
+            "ship1": null
+          },
           {
             "pri": "High",
             "item": "SLICKROCK-FACES-PT-1 — Sandstone fin bases",

@@ -58,7 +58,7 @@ import { STAGE_PRIORITY } from "../ui/centerStage.js";
 // * testArena constants inlined (same as main.js — avoid static import of heavy level module).
 const TEST_ARENA_SKY = 0x586274;
 const TEST_ARENA_FOG_DENSITY = 0.0032;
-const SLICKROCK_PREVIEW_EXPOSURE = 0.62;
+const SLICKROCK_PREVIEW_EXPOSURE = 0.65;
 
 /**
  * Mutable level/arena state shared with main()'s loop and session bridge.
