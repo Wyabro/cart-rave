@@ -9,6 +9,7 @@ Use Blocked with a reason or Passed with a build ID and evidence. Keep one activ
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| STEAM-ART-PLAN | Codex | Passed | Checked [Steam graphics scope](ROADMAP.md#steam-graphics-upgrade) and exclusions. Performance remains unmeasured. Gemini Neon starts with the Cart Rave renderer comparison at milestone 4. |
 | PROJECT-01 | Codex | Passed | Local QA passed all 2,873 tests on fa669765 plus PROJECT-01. All 15 legacy checks mapped. Separate battery results await QA-01. |
 | ART-01 | Codex | Passed | Wyatt accepted both local capsule studies as placeholders. |
 | ART-04 | Codex | In review | [Eight animated baskets](art/models/baskets/README.md) loaded in Three.js. Loop and spill checks passed. Local video in .diag-captures/art-04/Cart-Clash-Baskets.mp4. Gemini owns runtime integration after the port decision. |

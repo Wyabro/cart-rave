@@ -1,5 +1,5 @@
 # Cart Clash  |  Steam 1.0
-Working roadmap · December 12, 2026 · Windows first
+Working roadmap · December 13, 2026 · Windows first
 
 **Pick your groceries. Knock your friends off the roof. Watch somebody’s entire breakfast go over the edge.**
 
@@ -10,7 +10,8 @@ See [assignments](TASKS.md), [human tests](PLAYTEST.md) and [Steam art direction
 ## Release scope
 
 - **Commit to 1.0** — Six polished arenas, Classic, solo and friends play, browser–Steam rooms, controller support throughout, custom baskets, saved settings, Steam invites and a short playable introduction.
-- **Earn a spot through testing** — Power-ups in private matches and a WebGPU graphics preset. Either can ship later without moving launch.
+- **Graphics for 1.0** — Improve lighting, materials and effects across all six arenas. Keep the stylized arcade look and a complete WebGL path. Judge each change from the driving camera.
+- **Earn a spot through testing** — Power-ups in private matches and the WebGPU Ultra preset. Either can ship later without moving launch.
 - **Decide before the store page** — Price or free-to-play, what the browser edition includes, and whether unlocks transfer. Keep shared rooms accessible across editions. If charging, show the desktop benefits clearly before asking for a purchase.
 - **After launch candidates** — Couch multiplayer, more grocery collections, Steam Deck optimization and a seventh arena. Prioritize using player feedback.
 
@@ -48,7 +49,7 @@ Treat these as regression checks from earlier playtests. Verify each in the curr
 
 - [ ] **Pass** when each arena survives a full room, repeated falls, a rematch and a controller-only playthrough. Capture matching Low and High views for future checks.
 
-### 4 · Run two bounded experiments
+### 4 · Test Specials and upgrade graphics
 
 **Specials · optional friends-room rule.** Use one familiar arena first. Place a visible pickup in a contested lane. Show which item is available before anyone commits. Allow one held item and one activation button. Authority is unresolved. The original proposal assigns pickups to the server. Keep the current host model until Wyatt approves a design for ownership, timing and effects. Basket choices stay cosmetic.
 
@@ -60,9 +61,33 @@ Treat these as regression checks from earlier playtests. Verify each in the curr
 
 Start with Espresso alone. Alternate Classic and Specials with the same group, then reverse the order for another group. Ask who earned the last knockout and why. Track disputed pickups, unexplained falls and voluntary rematches. Ship the toggle only if both groups request another round and can explain the decisive hits. Keep one public queue at launch.
 
-**Graphics · optional Ultra preset.** Start with the existing WebGL baseline. Match Cart Rave’s materials and post-processing before testing WebGPU sparks and lit haze. Compare identical camera paths and full-room impacts. Target steady 60 fps at 1080p on a named midrange PC using the recommended preset. Record 1% lows and worst hitches. Keep Ultra only if the improvement is obvious during play and the fallback survives restart and adapter failure.
+#### Steam graphics upgrade
+
+Start shared art improvements during milestone 3. Use Cart Rave to test the renderer first. Extend successful changes to all six arenas. The techniques below are candidates. Keep the ones that improve play at the target frame rate. **Exclude real-time global illumination, ray tracing and Nanite-style virtual geometry.**
+
+1. **Match the current renderer.** Record WebGL reference runs. Audit custom shaders, mirrors and post-processing. Port required effects to Three.js Shading Language (TSL). Match cart colors, basket wire, reflections and bloom on WebGPU before adding effects. Keep the cart material traversal unchanged.
+2. **Light the arenas.** Bake global illumination (GI) into lightmaps for fixed surfaces. Test multiple light bounces and color transfer. Let moving carts sample that same baked light from a grid of probes. Check for light leaking through walls. Test wheel contact shadows, softer sun shadows and ground-truth ambient occlusion (GTAO) for corners and gaps.
+3. **Improve surfaces and reflections.** Add fine surface detail, roughness variation, beveled edges, wear and decals. Blend terrain textures to hide repetition. Test local reflection captures aligned to room walls. Compare selective screen-space reflections against existing mirrors. Use captures when reflected objects leave the screen.
+4. **Add atmosphere and impact effects.** Test illuminated haze, GPU sparks, soft dust, debris and brief impact lights. Test grouping nearby lights by screen region if many lights slow the game. Keep decorative particles local. Preserve host physics, hitboxes and network outcomes.
+5. **Stabilize the image and frame rate.** Compare ACES and AgX tone mapping with arena-specific color grading. Test temporal anti-aliasing and upscaling with motion vectors. Check for trails after impacts and respawns. Measure GPU time, memory, draw calls and shader compilation. Test shader warm-up, batching, visibility checks and dynamic resolution where measurements show a need.
+
+| Arena | First comparison from the driving camera |
+|---|---|
+| Cart Rave | Neon light spills onto scratched floors. Moving reflections and light beams preserve cart colors. |
+| Storerooms | Fluorescent light reaches shelf interiors. Dust catches the light without hiding exits. |
+| Sundial | Compare wave shapes, shoreline foam, water depth, refraction and spray against the existing sunset. Keep the edge visible through glare. |
+| Night Shift | Separate rooftop silhouettes with moonlight and distant haze. Keep ramp entrances clear. |
+| Slickrock Divide | Blend rock and sand. Test airborne dust, distant heat shimmer and cloud shadows without hiding the crest. |
+| The Last Checkout | Use worn belt surfaces and local reflections to show belt direction and stationary tiles. |
+
+**Proposed presets.** Preserve Low for compatibility. Test baked lighting and improved materials on Medium. Test richer shadows, reflections and occlusion on High. Reserve the most expensive lighting and particle effects for optional WebGPU Ultra. Consider Cinematic for captures only. Keep driving views sharp and honor reduced flashes.
+
+- [ ] **Pass** at a steady 60 fps at 1080p on a named midrange PC with the recommended preset. Compare identical camera paths and full-room impacts across WebGL and WebGPU. Record the slowest 1% of frames, worst hitches and actual render resolution. Check first spills, repeated knockouts, respawns and rematches.
+- [ ] **Keep Ultra** only if players can see the improvement while driving. Verify saved settings after restart and automatic recovery to WebGL if WebGPU is unavailable or fails. Ship shared improvements independently if Ultra needs more time.
 
 ### 5 · Make Steam play effortless
+
+- [ ] Test spatial audio, sound obstruction, room reverb, surface-specific wheel sounds and music levels during collisions. Compare directional camera shake, controller rumble and secondary cart motion. Keep impact cues clear with shake and rumble disabled. These tests work with either renderer.
 
 - [ ] From a clean install, teach steering, recovery and one ring-out in under a minute. Support keyboard and controller through every menu, including settings and exit.
 - [ ] Test an invite with the game closed and again mid-session. Keep room codes for browser friends. Test overlay, focus return, saved baskets, volume, resolution, remapping and reduced flashes.
