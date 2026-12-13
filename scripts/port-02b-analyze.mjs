@@ -2,7 +2,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const out = resolve(process.cwd(), "shots/port-02b");
+const outArg = process.argv.slice(2).find((arg) => arg.startsWith("--out="));
+const out = resolve(process.cwd(), outArg ? outArg.slice("--out=".length) : "shots/port-03b");
+const frozen = JSON.parse(readFileSync(resolve(out, "frozen-manifest.json"), "utf8"));
 const trials = JSON.parse(readFileSync(resolve(out, "performance-trials.json"), "utf8"));
 const round = (value, digits = 2) => Number(value.toFixed(digits));
 const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -104,8 +106,8 @@ for (const runtime of ["chrome", "electron"]) {
 }
 
 const report = {
-  id: "PORT-02B-performance-summary",
-  bundle: "ZvTwKZkp",
+  id: "PORT-03B-performance-summary",
+  bundle: frozen.bundle,
   method: "Three headed 60-second Solo Cart Rave trials per runtime, alternating runtimes; 1920x1080 canvas, DPR 1, High, hard NPCs, muted, RTX 4090. One-percent low is 1000 / mean frame time of slowest 1% of frames.",
   steadyStateNote: "After-5s values are a secondary sensitivity analysis; primary trial values retain startup and all measured frames.",
   runtimes,

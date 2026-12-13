@@ -55,7 +55,7 @@ export const SYSTEMS = [
     responsibility:
       "The wiring spine: main.js boots the game, builds the callbacks/deps bundles that connect every other system, and owns the render loop entry. gameSession authors the netcode bridge.",
     entry: ["src/main.js"],
-    members: ["src/main.js", "src/bootstrap.js", "src/orchestration/", "src/config.js", "src/utils.js"],
+    members: ["src/main.js", "src/bootstrap.js", "src/orchestration/", "src/config.js", "src/utils.js", "src/utils/desktopBridge.js", "src/utils/inviteUrl.js"],
     notes: [
       "src/main.js is the composition root — ~1,275 lines after MAIN-1's carve (08-04) and BUNDLE-1 Lever B, down from ~2,582. `async function main()` still spans most of the file, but it now holds composition wiring rather than domain logic: the old inner functions moved into src/orchestration/ (gameBoot, menuPlayEntry, levelOrchestration, cartOrchestration, roundLifecycle, loopDeps, …). What is left inside still escapes ONLY via the callbacks/deps bundles.",
       "buildNetcodeGameBridge (gameSession.js) is the authoring site for the netcode callbacks seam — the real place to learn which main.js impl backs a callbacks.* name.",

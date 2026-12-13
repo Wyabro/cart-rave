@@ -20,6 +20,7 @@ let lastFocusedRow = /** @type {HTMLElement|null} */ (null);
 // * hidden attribute + CSS display:grid instead. Keep this list in sync when
 // * adding an overlay, or a pad will reach buttons under it.
 const OVERLAY_SCOPE_SELECTORS = [
+  "#cr-update-prompt",
   "#cr-gamepad-text-entry",
   "#esc-overlay",
   "#results-overlay",

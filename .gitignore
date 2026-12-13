@@ -20,6 +20,7 @@ Thumbs.db
 # Node / Vite
 node_modules/
 dist/
+release/
 
 # Visual QA screenshots (regenerate with npm run shoot)
 shots/

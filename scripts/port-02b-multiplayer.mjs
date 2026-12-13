@@ -3,9 +3,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { generateRoomCode } from "../shared/roomCodes.js";
-import { launchRuntime, startDistServer, holdKey, releaseKey } from "./port-02b-qa.mjs";
+import { launchRuntime, startDistServer, holdKey, releaseKey, EXPECTED_BUNDLE, FROZEN_MANIFEST } from "./port-02b-qa.mjs";
 
-const OUT = resolve(process.cwd(), "shots/port-02b");
+const outArg = process.argv.slice(2).find((arg) => arg.startsWith("--out="));
+const OUT = resolve(process.cwd(), outArg ? outArg.slice("--out=".length) : "shots/port-03b");
 const WORKER = "http://127.0.0.1:8899/parties/main/preflight";
 const checks = [];
 const evidence = { room: null, states: {}, errors: {} };
@@ -107,6 +108,12 @@ async function main() {
       guest.page.evaluate(() => window.__ccDiag.snapshot("round")),
     ]);
     evidence.states.rounds = { hostRound, guestRound };
+    const [hostBuild, guestBuild] = await Promise.all([
+      host.page.evaluate(() => window.__ccBuild ?? null),
+      guest.page.evaluate(() => window.__ccBuild ?? null),
+    ]);
+    evidence.builds = { electron: hostBuild, chrome: guestBuild };
+    check("Both runtimes match the frozen manifest bundle", hostBuild?.bundle === EXPECTED_BUNDLE && guestBuild?.bundle === EXPECTED_BUNDLE, { expected: EXPECTED_BUNDLE, electron: hostBuild?.bundle, chrome: guestBuild?.bundle });
     check("Host and guest agree on arena and four-cart simulation", hostRound.levelId === guestRound.levelId && hostRunning.carts.length === 4 && guestRunning.carts.length === 4, { hostLevel: hostRound.levelId, guestLevel: guestRound.levelId, hostCarts: hostRunning.carts.length, guestCarts: guestRunning.carts.length });
 
     await host.page.screenshot({ path: resolve(OUT, "multiplayer-electron-host.png") });
@@ -177,7 +184,7 @@ async function main() {
     if (host) evidence.errors.electron = host.errors;
     if (guest) evidence.errors.chrome = guest.errors;
     const report = {
-      id: "PORT-02B-same-pc-multiplayer", bundle: "ZvTwKZkp", capturedAt: new Date().toISOString(),
+      id: "PORT-03B-same-pc-multiplayer", bundle: EXPECTED_BUNDLE, manifest: FROZEN_MANIFEST, capturedAt: new Date().toISOString(),
       topology: "Packaged Electron host + isolated Chrome process + local Wrangler signaling + WebRTC DataChannels",
       limitation: "Same PC and loopback signaling; this does not prove two-PC NAT traversal, invite handling, or human input feel.",
       checks, evidence, fatal,

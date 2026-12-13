@@ -6,6 +6,7 @@ import { SESSION_KEYS, sessionRemove } from "../utils/storage.js";
 import { trackEvent, trackGlitchEvent } from "../analytics/analytics.js";
 import { invalidateActivePlayEntry } from "../bootstrap.js";
 import { menuReturnHref } from "../utils/captureUpload.js";
+import { showOutdatedClientPrompt } from "../ui/updatePrompt.js";
 
 /**
  * Mutable callback refs shared between main(), netcode, and the game loop.
@@ -257,6 +258,10 @@ export function buildNetcodeGameBridge(getContext, session, onFirstHello = null)
     onCountdownCancelled: () => getContext()?.onCountdownCancelled?.(),
     invokeHideMenu: () => getContext()?.invokeHideMenu?.(),
     onJoinRejected: () => session.returnToMenu({ reason: "joinRejected" }),
+    onOutdatedClient: (info) => {
+      session.returnToMenu({ reason: "outdatedClient" });
+      showOutdatedClientPrompt(info);
+    },
     updateCartMaterialsFromSlots: (slots) => getContext()?.updateCartMaterialsFromSlots?.(slots),
     updateHudColorsFromSlots: (slots) => getContext()?.updateHudColorsFromSlots?.(slots),
     getUpdateNameLabelsRef: () => getContext()?.updateNameLabelsRef ?? { current: null },

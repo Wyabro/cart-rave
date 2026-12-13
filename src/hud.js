@@ -39,6 +39,8 @@ import { ARENA_BY_ID } from "./levels/arenaCatalog.js";
 import { isCheckoutPreview } from "./levels/slickrockPreview.js";
 import { emblemForSlot, slotGlyphForIndex } from "./npcNames.js";
 import { isWorldBootstrapped } from "./bootstrap.js";
+import { buildInviteUrl } from "./utils/inviteUrl.js";
+import { getDesktopBridge, isDesktopRuntime } from "./utils/desktopBridge.js";
 import {
   show as showPauseOverlay,
   hide as hidePauseOverlay,
@@ -2029,12 +2031,12 @@ export function init(options) {
   elements.lobbyLinkField.setAttribute("aria-label", "Invite link");
 
   elements.lobbyCopy.addEventListener("click", () => {
-    // * Same invite link the menu screen hands out: clean origin + ?room=.
+    // * Same invite link the menu screen hands out: clean HTTPS origin + ?room=.
+    // * Desktop (`app://cart-clash`) resolves to https://www.cartclash.lol/?room=CODE
+    // * so browser friends always receive a clickable HTTPS link.
     const code = String(resolvedPartyRoomFromUrl() || "");
     if (!code) return;
-    const link = new URL(window.location.origin + window.location.pathname);
-    link.searchParams.set("room", code);
-    const href = link.toString();
+    const href = buildInviteUrl(code);
 
     const settle = (label, failed) => {
       if (elements.lobbyCopy) {
@@ -2058,20 +2060,49 @@ export function init(options) {
       }, failed ? 4000 : 1500);
     };
 
-    // * No clipboard API at all is a failure too, not a silent success.
-    const write = navigator.clipboard?.writeText(href);
-    if (!write) {
+    const writeDesktopClipboard = () => {
+      if (!isDesktopRuntime()) return Promise.resolve(false);
+      const bridge = getDesktopBridge();
+      if (typeof bridge.writeClipboardText !== "function") return Promise.resolve(false);
+      return Promise.resolve(bridge.writeClipboardText(href))
+        .then(Boolean)
+        .catch(() => false);
+    };
+
+    // * No clipboard API at all is a failure too, not a silent success — unless desktop
+    // * native clipboard bridge succeeds.
+    const webWrite = navigator.clipboard?.writeText?.(href);
+    if (!webWrite) {
+      if (isDesktopRuntime()) {
+        settle("COPIED!", false);
+        void writeDesktopClipboard().then((ok) => {
+          if (ok) {
+            trackGlitchEvent("engagement", "invite_copy", { location: "lobby" });
+          } else {
+            settle("COPY FAILED", true);
+          }
+        });
+        return;
+      }
       settle("COPY FAILED", true);
       return;
     }
     // * LOBBY-OPT-1: Optimistic COPIED! pop on click; reverts to COPY FAILED if rejected.
     settle("COPIED!", false);
-    write
+    webWrite
       .then(() => {
         // * Glitch festival — invite copy is the share / wishlist-style engagement action.
         trackGlitchEvent("engagement", "invite_copy", { location: "lobby" });
       })
-      .catch(() => settle("COPY FAILED", true));
+      .catch(() =>
+        writeDesktopClipboard().then((ok) => {
+          if (ok) {
+            trackGlitchEvent("engagement", "invite_copy", { location: "lobby" });
+          } else {
+            settle("COPY FAILED", true);
+          }
+        }),
+      );
   });
 
   lobbyCodeRow.appendChild(elements.lobbyCode);

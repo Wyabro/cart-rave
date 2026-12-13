@@ -1,0 +1,45 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+describe("PORT-02B-SHADER / PORT-03A warm-up RT, mirror pass & respawn cache parity", () => {
+  const sceneSrc = readFileSync(resolve(process.cwd(), "src/scene.js"), "utf8");
+  const levelOrchSrc = readFileSync(
+    resolve(process.cwd(), "src/orchestration/levelOrchestration.js"),
+    "utf8",
+  );
+  const groceryPoolSrc = readFileSync(
+    resolve(process.cwd(), "src/effects/groceryPool.js"),
+    "utf8",
+  );
+  const shatterSrc = readFileSync(resolve(process.cwd(), "src/cartShatter.js"), "utf8");
+  const entitiesSrc = readFileSync(resolve(process.cwd(), "src/entities.js"), "utf8");
+
+  it("keeps renderer.debug.checkShaderErrors enabled (no production diagnostic tradeoff)", () => {
+    expect(sceneSrc).toMatch(/renderer\.debug\.checkShaderErrors\s*=\s*true/);
+    expect(levelOrchSrc).not.toMatch(/checkShaderErrors\s*=\s*false/);
+  });
+
+  it("keeps flyover compileSceneAsync on a scratch RenderTarget when composer is active", () => {
+    expect(levelOrchSrc).toContain("flyScratchRT");
+    expect(levelOrchSrc).toMatch(/if\s*\(!isComposerBypassActive\(\)\)\s*\{[\s\S]*?setRenderTarget\(flyScratchRT\)[\s\S]*?await\s+compileSceneAsync\(\)/);
+  });
+
+  it("reveals idle groceryPool InstancedMeshes, cart cargoImSlots, and VFX warmup anchors during play-entry warm.render.default so main + mirror passes pre-warm them", () => {
+    expect(groceryPoolSrc).toContain("export function setPoolMeshesVisibleForWarmup");
+    expect(levelOrchSrc).toContain("GroceryPool.setPoolMeshesVisibleForWarmup(true)");
+    expect(levelOrchSrc).toContain("GroceryPool.setPoolMeshesVisibleForWarmup(false)");
+    expect(levelOrchSrc).toContain("cargoImSlots");
+    expect(levelOrchSrc).toContain("revealedCargoBays");
+    expect(levelOrchSrc).toContain("shatterProgramWarmup");
+    expect(levelOrchSrc).toContain("koHitmarkerProgramWarmup");
+    expect(levelOrchSrc).toContain("waterFxProgramWarmup");
+    expect(levelOrchSrc).toContain("ramStreakProgramWarmup");
+  });
+
+  it("defers cart-part material disposal and keeps classic pattern cache-key parity across shatter respawn so WebGLProgram.usedTimes never drops to 0 mid-round (PORT-03A)", () => {
+    expect(shatterSrc).toContain("deferPartMaterialDispose");
+    expect(entitiesSrc).toContain("cleanupShatter(cart, sceneRef, { deferPartMaterialDispose: true })");
+    expect(entitiesSrc).toContain('applyCartPattern(cart.mesh, cart.cartPatternId || "classic"');
+  });
+});

@@ -2,6 +2,7 @@
 // Upgrades via the Worker fetch handler (routePartykitRequest → CartRaveServer).
 
 import { exports } from "cloudflare:workers";
+import { PROTOCOL_VERSION } from "../../shared/protocol.js";
 
 /**
  * @typedef {{ type: string, [key: string]: unknown }} PartyMsg
@@ -173,6 +174,7 @@ export async function connectAndSeat(room, opts = {}) {
   const youConnId = /** @type {string} */ (hello.youConnId);
 
   client.sendJson({
+    v: PROTOCOL_VERSION,
     type: "join",
     name: opts.name ?? "TEST",
     clientId: opts.clientId ?? `cid-${youConnId}`,

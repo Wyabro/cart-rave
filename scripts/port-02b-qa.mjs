@@ -7,7 +7,7 @@
  * node scripts/port-02b-qa.mjs arenas
  */
 import http from "node:http";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -17,8 +17,10 @@ import { chromium, _electron } from "playwright";
 
 const ROOT = resolve(process.cwd());
 const DIST = resolve(ROOT, "dist");
-const EXE = resolve(ROOT, "release/CartClash-ZvTwKZkp-win32-x64/CartClash.exe");
-const EXPECTED_BUNDLE = "ZvTwKZkp";
+const MANIFEST_PATH = resolve(ROOT, "release/FROZEN_COMPARISON.json");
+export const FROZEN_MANIFEST = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
+const EXE = resolve(ROOT, FROZEN_MANIFEST.artifacts.executable);
+export const EXPECTED_BUNDLE = FROZEN_MANIFEST.bundle;
 const WIDTH = 1920;
 const HEIGHT = 1080;
 const ARENAS = ["classicRecord", "backrooms", "zanzibar", "rooftop", "slickrockDivide", "testArena"];
@@ -190,7 +192,7 @@ export async function launchRuntime(runtime, { baseUrl, level = "classicRecord",
   };
 }
 
-export async function waitRunning(page, level) {
+export async function waitRunning(page, level, outDir = resolve(ROOT, "shots/port-02b")) {
   try {
     await page.waitForFunction((expected) => {
       const round = window.__ccDiag?.snapshot?.("round");
@@ -204,7 +206,7 @@ export async function waitRunning(page, level) {
       build: window.__ccBuild ?? null,
     })).catch(() => null);
     console.error(`[PORT-02B] waitRunning(${level}) last state: ${JSON.stringify(state)}`);
-    const failureShot = resolve(ROOT, `shots/port-02b/wait-failure-${level}-${Date.now()}.png`);
+    const failureShot = resolve(outDir, `wait-failure-${level}-${Date.now()}.png`);
     await mkdir(resolve(failureShot, ".."), { recursive: true });
     await page.screenshot({ path: failureShot, fullPage: false }).catch(() => {});
     throw error;
@@ -364,7 +366,7 @@ async function perfTrial(runtime, trial, durationMs, outDir, baseUrl) {
   console.log(`[PORT-02B] ${runtime} ${label}: ${durationMs}ms`);
   const client = await launchRuntime(runtime, { baseUrl, label });
   try {
-    await waitRunning(client.page, "classicRecord");
+    await waitRunning(client.page, "classicRecord", outDir);
     await sleep(800);
     const memoryBefore = processMemory(client.token, runtime);
     await beginRecorder(client.page);
@@ -411,11 +413,11 @@ async function perfTrial(runtime, trial, durationMs, outDir, baseUrl) {
   } finally { await client.close(); }
 }
 
-async function arenaTrial(runtime, level, outDir, baseUrl) {
-  console.log(`[PORT-02B] arena ${runtime}/${level}`);
-  const client = await launchRuntime(runtime, { baseUrl, level, label: `arena-${level}` });
+async function arenaTrial(runtime, level, outDir, baseUrl, attempt) {
+  console.log(`[PORT-02B] arena ${runtime}/${level} attempt ${attempt}`);
+  const client = await launchRuntime(runtime, { baseUrl, level, label: `arena-${level}-attempt-${attempt}` });
   try {
-    await waitRunning(client.page, level);
+    await waitRunning(client.page, level, outDir);
     await sleep(1000);
     const before = await client.page.evaluate(() => window.__ccTest.getState());
     await drive(client.page, 5000);
@@ -423,23 +425,23 @@ async function arenaTrial(runtime, level, outDir, baseUrl) {
       state: window.__ccTest.getState(), round: window.__ccDiag.snapshot("round"),
       build: window.__ccBuild, contextLosses: window.__port02bContextLosses || [],
     }));
-    const screenshot = `${runtime}-${level}.png`;
+    const screenshot = `${runtime}-${level}-attempt-${attempt}.png`;
     await client.page.screenshot({ path: join(outDir, screenshot), fullPage: false });
     const selfBefore = before.carts.find((cart) => cart.slot === before.localSlotIndex);
     const selfAfter = after.state.carts.find((cart) => cart.slot === after.state.localSlotIndex);
     const displacement = selfBefore && selfAfter ? Math.hypot(selfAfter.x - selfBefore.x, selfAfter.z - selfBefore.z) : 0;
     const result = {
-      runtime, level, passed: after.round?.phase === "running" && after.round?.levelId === level && after.state.carts.length === 4 && after.contextLosses.length === 0 && client.errors.pageErrors.length === 0,
+      runtime, level, attempt, passed: after.build?.bundle === EXPECTED_BUNDLE && after.round?.phase === "running" && after.round?.levelId === level && after.state.carts.length === 4 && after.contextLosses.length === 0 && client.errors.pageErrors.length === 0,
       build: after.build, round: after.round, cartCount: after.state.carts.length,
       displacementM: displacement, contextLosses: after.contextLosses, errors: client.errors, screenshot,
     };
-    await writeFile(join(outDir, `${runtime}-${level}.json`), `${JSON.stringify(result, null, 2)}\n`);
-    console.log(`[PORT-02B] ${runtime}/${level}: ${result.passed ? "PASS" : "FAIL"}, carts=${result.cartCount}, errors=${client.errors.pageErrors.length}`);
+    await writeFile(join(outDir, `${runtime}-${level}-attempt-${attempt}.json`), `${JSON.stringify(result, null, 2)}\n`);
+    console.log(`[PORT-02B] ${runtime}/${level} attempt ${attempt}: ${result.passed ? "PASS" : "FAIL"}, carts=${result.cartCount}, errors=${client.errors.pageErrors.length}`);
     return result;
   } catch (error) {
-    const result = { runtime, level, passed: false, error: error instanceof Error ? error.message : String(error), errors: client.errors };
-    await writeFile(join(outDir, `${runtime}-${level}.json`), `${JSON.stringify(result, null, 2)}\n`);
-    console.error(`[PORT-02B] ${runtime}/${level}: ERROR ${result.error}`);
+    const result = { runtime, level, attempt, passed: false, error: error instanceof Error ? error.message : String(error), errors: client.errors };
+    await writeFile(join(outDir, `${runtime}-${level}-attempt-${attempt}.json`), `${JSON.stringify(result, null, 2)}\n`);
+    console.error(`[PORT-02B] ${runtime}/${level} attempt ${attempt}: ERROR ${result.error}`);
     return result;
   } finally { await client.close(); }
 }
@@ -448,8 +450,9 @@ async function main() {
   const [command = "perf", ...rest] = process.argv.slice(2);
   const args = parseArgs(rest);
   if (!existsSync(join(DIST, "index.html")) || !existsSync(EXE)) throw new Error("Existing dist/ or packaged CartClash.exe is missing");
-  const outDir = resolve(ROOT, typeof args.out === "string" ? args.out : "shots/port-02b");
+  const outDir = resolve(ROOT, typeof args.out === "string" ? args.out : "shots/port-03b");
   await mkdir(outDir, { recursive: true });
+  await writeFile(join(outDir, "frozen-manifest.json"), `${JSON.stringify(FROZEN_MANIFEST, null, 2)}\n`);
   const { server, baseUrl } = await startDistServer();
   try {
     if (command === "perf") {
@@ -463,10 +466,22 @@ async function main() {
       }
       await writeFile(join(outDir, "performance-trials.json"), `${JSON.stringify(reports, null, 2)}\n`);
     } else if (command === "arenas") {
+      const retries = Number(args.retries ?? 1);
       const results = [];
+      const attempts = [];
       for (const runtime of ["chrome", "electron"]) {
-        for (const level of ARENAS) results.push(await arenaTrial(runtime, level, outDir, baseUrl));
+        for (const level of ARENAS) {
+          let result;
+          for (let attempt = 1; attempt <= retries + 1; attempt += 1) {
+            result = await arenaTrial(runtime, level, outDir, baseUrl, attempt);
+            attempts.push(result);
+            if (result.passed) break;
+            if (attempt <= retries) console.log(`[PORT-02B] retrying ${runtime}/${level}`);
+          }
+          results.push({ ...result, attempts: attempts.filter((row) => row.runtime === runtime && row.level === level).length });
+        }
       }
+      await writeFile(join(outDir, "arena-attempts.json"), `${JSON.stringify(attempts, null, 2)}\n`);
       await writeFile(join(outDir, "arena-results.json"), `${JSON.stringify(results, null, 2)}\n`);
       if (results.some((result) => !result.passed)) process.exitCode = 1;
     } else throw new Error(`Unknown command ${command}`);

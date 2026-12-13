@@ -269,11 +269,12 @@ function rebuildCartVisualsIntoRoot(cart, scene) {
   // * CartFrame material and no slots broadcast follows a respawn, so the entity
   // * cache (set in updateCartMaterialsFromSlots) is the only carrier. Without
   // * this, patterns vanished after the first KO (playtest 2026-07-15).
-  if (cart.cartPatternId && cart.cartPatternId !== "classic") {
-    applyCartPattern(cart.mesh, cart.cartPatternId, cart.cartColor, {
-      allowFoil: cart.cartFoilAllowed === true,
-    });
-  }
+  // * PORT-03A: Call unconditionally (including "classic") so rebuilt carts keep
+  // * the exact same `customProgramCacheKey` as initial spawn instead of creating
+  // * an unwarmed `"cart-wear"` variant that recompiles 111 KB HLSL on respawn.
+  applyCartPattern(cart.mesh, cart.cartPatternId || "classic", cart.cartColor, {
+    allowFoil: cart.cartFoilAllowed === true,
+  });
   // * FIX-EMISSIVE — unconditional, unlike the pattern re-apply above: the fresh build was born
   // * "classic" (prepareRaveGltfCart takes no patternId here), so a patterned cart must be
   // * restored to 1 as well as a classic one held at the trim. No recolor needed — the caller
@@ -717,7 +718,7 @@ export function doRespawn(cart, callbacks) {
   // * Rebuilds the cart visual mesh into the existing root so camera / labels keep
   // * their references. No-op when the cart was not shattering.
   if (cart.isShattering || cart._shatterState) {
-    cleanupShatter(cart, sceneRef);
+    cleanupShatter(cart, sceneRef, { deferPartMaterialDispose: true });
     if (cart.mesh && sceneRef) {
       rebuildCartVisualsIntoRoot(cart, sceneRef);
     }
@@ -804,7 +805,7 @@ export function rematchResetWorld() {
     // * Tear down any active shatter + explosion VFX between rounds (e.g. a cart was
     // * mid-fall when the round ended). Rebuilds the visual mesh into the existing root.
     if (cart.isShattering || cart._shatterState) {
-      cleanupShatter(cart, sceneRef);
+      cleanupShatter(cart, sceneRef, { deferPartMaterialDispose: true });
       if (cart.mesh && sceneRef) {
         rebuildCartVisualsIntoRoot(cart, sceneRef);
       }

@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { MAX_TRACKED_CLIENT_IDS } from "../../party/clientIdAuth.ts";
+import { PROTOCOL_VERSION } from "../../shared/protocol.js";
 import { openPartyClient } from "./wsClient.js";
 
 const ROOM = `hijack-${Math.random().toString(16).slice(2)}`;
@@ -40,7 +41,7 @@ describe("CLIENT-ID-AUTH-1 clientId claim hijack", () => {
     const cid = freshCid();
     const victim = await openPartyClient(ROOM);
     const hello = await victim.awaitType("hello");
-    victim.sendJson({ type: "join", name: "VICTIM", clientId: cid });
+    victim.sendJson({ v: PROTOCOL_VERSION, type: "join", name: "VICTIM", clientId: cid });
     const mint = await victim.awaitType("session_token");
     expect(typeof mint.sessionToken).toBe("string");
     expect(mint.sessionToken.length).toBeGreaterThan(0);
@@ -52,12 +53,12 @@ describe("CLIENT-ID-AUTH-1 clientId claim hijack", () => {
     const cid = freshCid();
     const victim = await openPartyClient(ROOM);
     await victim.awaitType("hello");
-    victim.sendJson({ type: "join", name: "VICTIM", clientId: cid });
+    victim.sendJson({ v: PROTOCOL_VERSION, type: "join", name: "VICTIM", clientId: cid });
     const { sessionToken } = await victim.awaitType("session_token");
 
     const attacker = await openPartyClient(ROOM);
     await attacker.awaitType("hello");
-    attacker.sendJson({ type: "join", name: "HIJACKER", clientId: cid });
+    attacker.sendJson({ v: PROTOCOL_VERSION, type: "join", name: "HIJACKER", clientId: cid });
 
     await expectStillOpen(victim, "victim");
     // No mint for the attacker — the clientId is already claimed.
@@ -88,12 +89,13 @@ describe("CLIENT-ID-AUTH-1 clientId claim hijack", () => {
     const cid = freshCid();
     const victim = await openPartyClient(ROOM);
     await victim.awaitType("hello");
-    victim.sendJson({ type: "join", name: "VICTIM", clientId: cid });
+    victim.sendJson({ v: PROTOCOL_VERSION, type: "join", name: "VICTIM", clientId: cid });
     await victim.awaitType("session_token");
 
     const attacker = await openPartyClient(ROOM);
     await attacker.awaitType("hello");
     attacker.sendJson({
+      v: PROTOCOL_VERSION,
       type: "join",
       name: "HIJACKER",
       clientId: cid,
@@ -109,12 +111,13 @@ describe("CLIENT-ID-AUTH-1 clientId claim hijack", () => {
     const cid = freshCid();
     const first = await openPartyClient(ROOM);
     await first.awaitType("hello");
-    first.sendJson({ type: "join", name: "OWNER", clientId: cid });
+    first.sendJson({ v: PROTOCOL_VERSION, type: "join", name: "OWNER", clientId: cid });
     const { sessionToken } = await first.awaitType("session_token");
 
     const second = await openPartyClient(ROOM);
     await second.awaitType("hello");
     second.sendJson({
+      v: PROTOCOL_VERSION,
       type: "join",
       name: "OWNER",
       clientId: cid,
@@ -136,7 +139,7 @@ describe("CLIENT-ID-AUTH-1 clientId claim hijack", () => {
     const victimCid = freshCid();
     const victim = await openPartyClient(room, { ip: "10.10.0.1" });
     await victim.awaitType("hello");
-    victim.sendJson({ type: "join", name: "VICTIM", clientId: victimCid });
+    victim.sendJson({ v: PROTOCOL_VERSION, type: "join", name: "VICTIM", clientId: victimCid });
     await victim.awaitType("session_token");
     victim.sendJson({ type: "color_pick", color: "pink" });
     const victimYou = (await victim.awaitType("hello")).youConnId;
@@ -152,7 +155,7 @@ describe("CLIENT-ID-AUTH-1 clientId claim hijack", () => {
     for (let i = 0; i < MAX_TRACKED_CLIENT_IDS + 4; i += 1) {
       const filler = await openPartyClient(room, { ip: `10.11.${Math.floor(i / 250)}.${(i % 250) + 1}` });
       await filler.awaitType("hello");
-      filler.sendJson({ type: "join", name: `F${i}`, clientId: `filler-${i}-${Math.random().toString(16).slice(2)}` });
+      filler.sendJson({ v: PROTOCOL_VERSION, type: "join", name: `F${i}`, clientId: `filler-${i}-${Math.random().toString(16).slice(2)}` });
       await filler.awaitType("session_token");
       filler.close();
       await filler.awaitClose();
@@ -161,7 +164,7 @@ describe("CLIENT-ID-AUTH-1 clientId claim hijack", () => {
     // Attacker now tries to claim victimCid without a token: must STILL be unverified!
     const attacker = await openPartyClient(room, { ip: "10.10.0.2" });
     await attacker.awaitType("hello");
-    attacker.sendJson({ type: "join", name: "HIJACKER", clientId: victimCid });
+    attacker.sendJson({ v: PROTOCOL_VERSION, type: "join", name: "HIJACKER", clientId: victimCid });
 
     await expectStillOpen(victim, "victim after 128+ join flood");
     expect(attacker.messages.some((m) => m.type === "session_token")).toBe(false);
@@ -177,18 +180,18 @@ describe("CLIENT-ID-AUTH-1 clientId claim hijack", () => {
     const spammer = await openPartyClient(room, { ip: "10.10.1.1" });
     await spammer.awaitType("hello");
 
-    spammer.sendJson({ type: "join", name: "SPAM", clientId: cid1 });
+    spammer.sendJson({ v: PROTOCOL_VERSION, type: "join", name: "SPAM", clientId: cid1 });
     await spammer.awaitType("session_token");
 
     // Attempt to cycle to a second clientId on the same socket.
-    spammer.sendJson({ type: "join", name: "SPAM", clientId: cid2 });
+    spammer.sendJson({ v: PROTOCOL_VERSION, type: "join", name: "SPAM", clientId: cid2 });
     await new Promise((r) => setTimeout(r, 80));
     expect(spammer.messages.filter((m) => m.type === "session_token")).toHaveLength(1);
 
     // cid2 must remain unclaimed because the cycling join was ignored.
     const legitimate = await openPartyClient(room, { ip: "10.10.1.2" });
     await legitimate.awaitType("hello");
-    legitimate.sendJson({ type: "join", name: "LEGIT", clientId: cid2 });
+    legitimate.sendJson({ v: PROTOCOL_VERSION, type: "join", name: "LEGIT", clientId: cid2 });
     const mint2 = await legitimate.awaitType("session_token");
     expect(typeof mint2.sessionToken).toBe("string");
 

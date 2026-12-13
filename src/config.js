@@ -752,6 +752,9 @@ export { MSG } from '../shared/protocol.js';
 
 export const WORKER_PUBLIC_HOST = "cart-rave.wyabro.workers.dev";
 
+/** Canonical HTTPS origin for player-facing invite links when running outside HTTP(S) (e.g. Electron `app://`). */
+export const PUBLIC_INVITE_ORIGIN = "https://www.cartclash.lol";
+
 /**
  * Local dev worker port (wrangler dev). NOT 8787: Windows Hyper-V/HNS dynamic
  * port exclusions cover 8751–8850 on some machines (bind fails EACCES and

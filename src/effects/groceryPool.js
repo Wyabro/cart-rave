@@ -1292,6 +1292,24 @@ function dispose(scene, world) {
   worldRef = null;
 }
 
+/**
+ * Temporarily reveals idle grocery InstancedMeshes (all instances parked at scale 0,
+ * y = -999) during warm-up renders so BOTH the main composer pass and planar mirror
+ * (`Reflector`) pass compile + finalize their shader programs under the loading overlay
+ * instead of stalling ~490 ms on the first live-play collision/spill (PORT-02B-SHADER).
+ * @param {boolean} visible
+ */
+export function setPoolMeshesVisibleForWarmup(visible) {
+  for (const im of instancedMeshes) {
+    if (!im) continue;
+    if (visible) {
+      im.visible = true;
+    } else if ((im.userData?.activeSlots ?? 0) === 0) {
+      im.visible = false;
+    }
+  }
+}
+
 // ─── DEV tuning aid ──────────────────────────────────────────────────────────
 // * `window.CartClashGrocery.sizes()` prints the ACTUAL effective dimensions of
 // * every loaded grocery (spill world size and basket-cargo size) so scale-tuning

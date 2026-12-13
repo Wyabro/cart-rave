@@ -10,6 +10,7 @@ import {
   setupTouchControls,
   syncTouchLayout,
 } from "./touchControls.js";
+import { getDesktopBridge, isDesktopRuntime } from "./utils/desktopBridge.js";
 
 const keys = new Set();
 const movementCodes = new Set([
@@ -174,11 +175,11 @@ export function updateControlsPanelUI(mode = currentInputMode, palette = null) {
  */
 export function getActiveGamepad() {
   const pads = typeof navigator.getGamepads === "function" ? navigator.getGamepads() : [];
-  if (gamepadIndex !== null && pads[gamepadIndex]) {
+  if (gamepadIndex !== null && pads[gamepadIndex] && pads[gamepadIndex].connected !== false) {
     return pads[gamepadIndex];
   }
   for (let i = 0; i < pads.length; i++) {
-    if (pads[i]) {
+    if (pads[i] && pads[i].connected !== false) {
       gamepadIndex = i;
       return pads[i];
     }
@@ -278,12 +279,15 @@ if (typeof window !== "undefined") {
   window.addEventListener("gamepadconnected", (e) => {
     if (import.meta.env.DEV) console.log("[CartRave] Gamepad connected:", e.gamepad.id);
     gamepadIndex = e.gamepad.index;
+    resetGamepadInput();
   });
   window.addEventListener("gamepaddisconnected", (e) => {
     if (e.gamepad.index === gamepadIndex) {
       gamepadIndex = null;
       gamepadAxis = { forward: 0, turn: 0 };
       gamepadBoostHeld = false;
+      prevBtnStates = {};
+      suppressGamepadBoostUntilRelease = false;
     }
   });
 }
@@ -519,6 +523,11 @@ export function setupInput(canvas, onEscape, onMute, onHop, onBoost) {
   window.addEventListener("blur", () => {
     resetHeldInput();
   });
+  if (isDesktopRuntime()) {
+    getDesktopBridge().onFocusChange((focused) => {
+      if (!focused) resetHeldInput();
+    });
+  }
 
   // * Tab-hide is the same reset as blur. Gamepad polling is rAF-bound, so a hidden
   // * tab freezes the last sampled pad state; without this reset, the hidden-host

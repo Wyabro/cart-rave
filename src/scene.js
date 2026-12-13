@@ -1016,6 +1016,9 @@ export function createRenderer(canvas) {
 
   // * Must run before any compileAsync (menu attract finalize / quality warm / play entry).
   patchSafeCompileAsync(renderer);
+  // * Always start with shader error checking enabled (dev + initial warm-up).
+  // * Production disables it only after play-entry warm-up settles (PORT-02B-SHADER).
+  renderer.debug.checkShaderErrors = true;
 
   const gl = renderer.getContext();
   const rendererString = readRendererString(gl);

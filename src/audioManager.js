@@ -4,6 +4,7 @@
 import { Howl, Howler } from "howler";
 
 import { CONFIG } from "./config.js";
+import { getDesktopBridge, isDesktopRuntime } from "./utils/desktopBridge.js";
 
 // === Volume state (single source of truth for main.js + procedural SFX) ===
 
@@ -402,8 +403,10 @@ export function initAudioManager(audioContext, opts = {}) {
 function installPageVisibilityAudioGuard() {
   if (typeof document === "undefined") return;
 
+  let _windowBlurred = false;
+
   const applyTabAudioState = () => {
-    _tabHidden = document.hidden;
+    _tabHidden = document.hidden || _windowBlurred;
 
     if (_tabHidden) {
       // * Remember intent even if decode hadn't started playing yet.
@@ -463,6 +466,25 @@ function installPageVisibilityAudioGuard() {
   };
 
   document.addEventListener("visibilitychange", applyTabAudioState);
+  // * Desktop (Electron): Alt-Tab / window blur does not always flip document.hidden
+  // * (windowed or borderless fullscreen stays visible behind another app). Mute/pause
+  // * on focus loss and restore cleanly on focus return without touching user mute.
+  if (isDesktopRuntime()) {
+    getDesktopBridge().onFocusChange((focused) => {
+      _windowBlurred = !focused;
+      applyTabAudioState();
+    });
+    if (typeof window !== "undefined") {
+      window.addEventListener("blur", () => {
+        _windowBlurred = true;
+        applyTabAudioState();
+      });
+      window.addEventListener("focus", () => {
+        _windowBlurred = false;
+        applyTabAudioState();
+      });
+    }
+  }
   // * Sync once in case we boot while backgrounded (rare).
   applyTabAudioState();
 }

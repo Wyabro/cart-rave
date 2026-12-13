@@ -2,6 +2,7 @@
   "name": "cart-clash",
   "private": true,
   "type": "module",
+  "main": "electron/main.cjs",
   "scriptsMeta": {
     "_doc": "Script guide — see docs/brand.md for naming. Worker host remains cart-rave until domain cutover.",
     "dev:local": "Vite + Wrangler local multiplayer (preferred)",
@@ -64,11 +65,16 @@
     "captures:pull": "node tools/pull-captures.mjs",
     "analytics:pull": "node tools/pull-analytics.mjs",
     "analytics": "node tools/pull-analytics.mjs",
-    "perf:profile": "node tools/perf-profile.mjs"
+    "perf:profile": "node tools/perf-profile.mjs",
+    "port:baseline": "node scripts/port-baseline.mjs",
+    "desktop:dev": "electron .",
+    "desktop:pack": "npm run build && node scripts/pack-electron.mjs"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.21.2",
+    "@electron/packager": "^20.3.1",
     "@types/three": "^0.187.0",
+    "electron": "^45.7.0",
     "happy-dom": "^20.10.6",
     "knip": "^6.53.0",
     "playwright": "^1.65.2",

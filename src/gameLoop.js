@@ -14,6 +14,7 @@ import { Quaternion } from "three";
 // * FREEZE-TELEMETRY-1 counters live in analytics/matchFrameTelemetry.js (eager leaf) so
 // * gameplayAnalytics never static-imports this file (CHUNK-MEMBER-1 L1 re-eager cut).
 import { recordMatchFrameForTelemetry } from "./analytics/matchFrameTelemetry.js";
+import { getDesktopBridge, isDesktopRuntime } from "./utils/desktopBridge.js";
 
 export { updateVisualsAndEffects, armRoundStartRenderProbe, prepareLocalCartDisplayPose } from "./frameVisuals.js";
 
@@ -920,6 +921,13 @@ export function runGameLoop(loopState, callbacks) {
     }
     scheduleNextFrame();
   });
+  if (isDesktopRuntime()) {
+    getDesktopBridge().onFocusChange((focused) => {
+      if (focused) {
+        resetGameLoopTiming(loopState);
+      }
+    });
+  }
 
   function step(now) {
     if (shouldSkipTiming?.()) {

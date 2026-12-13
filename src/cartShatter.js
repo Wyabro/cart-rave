@@ -1804,7 +1804,7 @@ export function updateShatterEffect(cart, dt, now) {
  * @param {THREE.Scene | null | undefined} scene Active Three.js scene.
  * @returns {void}
  */
-export function cleanupShatter(cart, scene) {
+export function cleanupShatter(cart, scene, opts = {}) {
   const state = cart?._shatterState;
   if (!state) return;
 
@@ -1821,8 +1821,27 @@ export function cleanupShatter(cart, scene) {
       for (const m of mats) {
         if (!m || disposedMats.has(m) || m.userData?.isSharedMaterial) continue;
         disposedMats.add(m);
+      }
+    }
+  }
+  // * PORT-03A: When called right before rebuildCartVisualsIntoRoot (respawn/rematch),
+  // * disposing cart-part materials synchronously drops Three.js WebGLProgram.usedTimes
+  // * to 0 for unique/all-shattered cart shaders (Material_tripo_part_0/1/7/15), causing
+  // * gl.deleteProgram() followed 1 frame later by a 800-1315 ms synchronous HLSL recompile.
+  // * Deferring disposal by 2 animation frames lets the rebuilt cart render first (cache hit,
+  // * usedTimes 1 -> 2) before the old materials are freed cleanly (usedTimes 2 -> 1).
+  if (disposedMats.size > 0) {
+    const disposeAll = () => {
+      for (const m of disposedMats) {
         m.dispose?.();
       }
+    };
+    if (opts?.deferPartMaterialDispose && typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(disposeAll);
+      });
+    } else {
+      disposeAll();
     }
   }
 

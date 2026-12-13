@@ -20,6 +20,7 @@
  */
 
 import { readBuildInfo } from "./buildInfo.js";
+import { getDesktopBridge, getSteamInterface, isDesktopRuntime } from "./desktopBridge.js";
 
 /** Content-hashed prod entry: `.../assets/index-C1uycOJX.js` → capture group `C1uycOJX`. */
 const BUNDLE_RE = /index-([A-Za-z0-9_-]{6,})\.js/;
@@ -116,10 +117,29 @@ export function logBuildBanner() {
   const sha = b?.sha ?? "unknown";
   const builtAt = b?.builtAt ?? "?";
   const loaded = loadedBundleHash();
+  const runtime = isDesktopRuntime() ? "electron" : "browser";
   try {
-    /** @type {any} */ (window).__ccBuild = { sha, builtAt, bundle: loaded, freshness: () => getCachedFreshness() };
+    /** @type {any} */ (window).__ccBuild = {
+      sha,
+      builtAt,
+      bundle: loaded,
+      runtime,
+      freshness: () => getCachedFreshness(),
+    };
   } catch {
     /* no window */
+  }
+  if (runtime === "electron") {
+    void Promise.all([getDesktopBridge().getInfo(), getSteamInterface().getStatus()])
+      .then(([info, steam]) => {
+        // eslint-disable-next-line no-console
+        console.info(
+          `%c[desktop]%c ${info.runtime} (${info.platform}/${info.arch}) steam=${steam.available ? "ready" : steam.reason ?? "off"}`,
+          "font-weight:bold;color:#4ec9b0",
+          "color:inherit",
+        );
+      })
+      .catch(() => {});
   }
   // eslint-disable-next-line no-console
   console.info(

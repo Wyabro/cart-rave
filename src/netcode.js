@@ -32,7 +32,7 @@ import {
 import { probeGpu } from "./utils/gpuCaps.js";
 import { getQualityTier } from "./utils/qualityMode.js";
 import { STORAGE_KEYS, storageGet, storageSet } from "./utils/storage.js";
-import { HOST_MIGRATION_COOLDOWN_MS } from "../shared/protocol.js";
+import { HOST_MIGRATION_COOLDOWN_MS, PROTOCOL_VERSION } from "../shared/protocol.js";
 import { MAX_QUICKPLAY_SHARDS, isQuickplayRoom } from "../shared/roomCodes.js";
 
 import { getRoundClockNowMs } from "./roundClock.js";
@@ -480,6 +480,7 @@ let callbacks = {
   onHostDemoted: () => {},
   onCountdownCancelled: () => {},
   onJoinRejected: () => {},
+  onOutdatedClient: (_info) => {},
   // CONN-TOASTS-1: presentation of join/leave events (friends lobby + in-match).
   onPlayerConnectionEvents: (events) => {},
 
@@ -793,6 +794,7 @@ export function registerGameCallbacks(deps) {
     onHostDemoted: () => deps.onHostDemoted?.(),
     onCountdownCancelled: () => deps.onCountdownCancelled?.(),
     onJoinRejected: () => deps.onJoinRejected?.(),
+    onOutdatedClient: (info) => deps.onOutdatedClient?.(info),
     onPlayerConnectionEvents: (events) => deps.onPlayerConnectionEvents?.(events),
     hideMenuRef: () => deps.invokeHideMenu(),
     updateCartMaterialsFromSlots: (slots) => deps.updateCartMaterialsFromSlots(slots),
@@ -1516,6 +1518,22 @@ export function getHostSendTimer() { return hostSendLoopArmed; }
 // * On cartclash.lol / workers.dev (same Worker), use location.host for same-origin WS.
 // * Unknown hosts fall back to WORKER_PUBLIC_HOST so a stray mirror still reaches signaling.
 function partyHostFromWindowLocation() {
+  // * Loopback / private-LAN signaling override (`?party=127.0.0.1:8899` or
+  // * `?party=192.168.x.x:8899`) so packaged Electron (`app://cart-clash`) can run
+  // * local 1-PC or 2-PC LAN verification against wrangler dev without allowing
+  // * arbitrary external host redirects.
+  try {
+    const partyOverride = new URLSearchParams(window.location.search || "").get("party")?.trim() || "";
+    if (
+      /^(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}):(\d{2,5})$/.test(
+        partyOverride,
+      )
+    ) {
+      return partyOverride;
+    }
+  } catch {
+    /* ignore malformed search */
+  }
   const hostname = window.location.hostname;
   const isLocal =
     hostname === "localhost" ||
@@ -3567,8 +3585,8 @@ export function initNetcode(roomOverride) {
     }
     localHostScore = hostScore;
     weakHostWarnedThisHostship = false;
-    devLog("[netcode] Sending MSG.join", { name: savedUsername, clientId, hostScore });
-    partySocket?.send(JSON.stringify({ type: MSG.join, name: savedUsername, clientId, sessionToken, hostScore }));
+    devLog("[netcode] Sending MSG.join", { name: savedUsername, clientId, hostScore, v: PROTOCOL_VERSION });
+    partySocket?.send(JSON.stringify({ type: MSG.join, v: PROTOCOL_VERSION, name: savedUsername, clientId, sessionToken, hostScore }));
     didSendJoin = true;
     sendColorPick(resolveServerColorPick());
     startKeepaliveLoop();
@@ -3619,7 +3637,26 @@ export function initNetcode(roomOverride) {
       return;
     }
 
+    const isServerVersionNewer =
+      typeof msg.v === "number" && Number.isFinite(msg.v) && msg.v > PROTOCOL_VERSION;
+
     if (type === MSG.joinRejected) {
+      if (msg?.reason === "outdated_client" || isServerVersionNewer) {
+        _suppressRetry = true;
+        const serverVersion =
+          typeof msg?.minVersion === "number"
+            ? msg.minVersion
+            : (typeof msg?.v === "number" ? msg.v : null);
+        try { partySocket?.close(4009, "Client outdated"); } catch {}
+        try {
+          callbacks.onOutdatedClient({
+            clientVersion: PROTOCOL_VERSION,
+            serverVersion,
+            reason: "outdated_client",
+          });
+        } catch {}
+        return;
+      }
       // * QUICKPLAY-SHARD-1. A full PUBLIC shard names the next one in `retryRoom`, and we hop
       // * instead of bouncing to the menu. Absent/null — friends rooms, harness rooms, an old
       // * server, or a chain that hit the cap — falls through to the original behaviour.
@@ -3629,6 +3666,18 @@ export function initNetcode(roomOverride) {
     }
 
     if (type === MSG.hello) {
+      if (isServerVersionNewer) {
+        _suppressRetry = true;
+        try { partySocket?.close(4009, "Client outdated"); } catch {}
+        try {
+          callbacks.onOutdatedClient({
+            clientVersion: PROTOCOL_VERSION,
+            serverVersion: msg.v,
+            reason: "outdated_client",
+          });
+        } catch {}
+        return;
+      }
       const isReconnectHello = helloReceivedThisSession || youConnId !== null;
       if (isReconnectHello) {
         P2P.closeAllConnections();

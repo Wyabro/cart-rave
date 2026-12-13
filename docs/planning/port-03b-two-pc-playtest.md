@@ -1,0 +1,38 @@
+# PORT-03B — Wyatt two-PC playtest
+
+**Target:** about 10 minutes on two Windows PCs. **Build:** `TF3VuAJR` from `release/FROZEN_COMPARISON.json`; do not rebuild during the session.
+
+## Setup — 2 minutes
+
+Use PC 1 as the Electron host and PC 2 as the Chrome guest. Connect both to the same private LAN and allow Node/CartClash through the private Windows firewall if prompted.
+
+On PC 1, start two terminals without rebuilding `dist/`:
+
+```powershell
+npm run preview -- --host 0.0.0.0 --port 4000
+node node_modules/wrangler/wrangler-dist/cli.js dev --ip 0.0.0.0 --port 8899
+```
+
+On PC 1, launch the executable named by the frozen manifest:
+
+```powershell
+.\release\CartClash-TF3VuAJR-win32-x64\CartClash.exe --party=<PC1-LAN-IP>:8899
+```
+
+On PC 2, open Chrome:
+
+```text
+http://<PC1-LAN-IP>:4000/?party=<PC1-LAN-IP>:8899&diag=1&nettest=1
+```
+
+## Checks — 8 minutes
+
+1. **Join:** PC 1 opens Friends and creates a room. PC 2 joins by code. Both show **2/4**, correct names/colors, and the same bundle in diagnostics.
+2. **Drive:** Both ready. In Cart Rave, drive and boost for 60 seconds. PC 2 judges guest smoothness and input response; PC 1 watches countdown and first-spill/first-KO shader stalls.
+3. **Rematch:** Finish the round. Compare podium winner/scores, choose PLAY AGAIN on PC 1, and confirm both enter the same rematch and countdown.
+4. **Migrate:** During the rematch, quit CartClash on PC 1. PC 2 must become host within 30 seconds, retain control, and show moving NPCs. Drive for 30 seconds and check scoring still advances.
+5. **Capture:** Press F8 on PC 2 after migration and save the capture. Record any PC 1 errors before quitting. Note the first failed step, time, room code, and approximate stall duration.
+
+**Pass:** same room/build and 2/4 lobby; both ready starts one round; responsive driving; matching podium; successful rematch; guest migration with control/NPCs/scoring; no uncaught error or WebGL context loss.
+
+**Not covered by this short session:** all-arena human visual review, real Steam, controller reconnect, Alt-Tab/audio focus, and low-end GPU performance. Automated protocol and six-arena results are reported separately.

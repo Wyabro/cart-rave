@@ -10,19 +10,28 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 3. Finish all six arenas together. Disconnect the host, check control and score after migration, then rematch.
 4. Report stalls and lost input. Kimi compares frame times to Chrome before Wyatt decides on Electron.
 
-## B · Browser checks pending QA-01 triage
+## B · Browser checks · QA-01 triage
 
-Keep the [original steps](docs/planning/BACKLOG.md) until Kimi confirms coverage.
+Triaged on `b0c49777`: **14 human, 1 automated, 0 exact duplicates, 0 obsolete**.
+Keep the [original steps](docs/planning/BACKLOG.md). Shared setup does not merge verdicts.
 The optional console also includes PREFLIGHT and EXPORT. Neither is a gameplay check.
 
-| Setup | What to judge | Existing checks |
-|---|---|---|
-| Solo | Launcher feel, impact and boost clarity, sunset contrast | NIGHT-SHIFT-POLISH-PT-1, PREMIUM-UPGRADE-1, SUNDIAL-COAST-1 |
-| Mobile | HUD readability during boosts | PREMIUM-UPGRADE-1 |
-| Slickrock | Canyon depth, fin bases, wall shapes, daylight and dust at speed | SLICKROCK-ART-PT-1, SLICKROCK-FACES-PT-1, SLICKROCK-GEOLOGY-PT-1, SLICKROCK-LIGHT-PT-1, SLICKROCK-SPINDRIFT-PT-1, SLICKROCK-WALLS-PT-1 |
-| Storerooms | Sign size, inward dust and wet floor visibility | STORE-SIGN-SIZE-PT-1, STORE-SUCTION-DRIFT-PT-1, STOREROOMS-FLOOR-PT-1 |
-| Two PCs | Check the guest view for jumps. Capture F8 on both PCs. | NET-LAG-PT-2, SNAP-FINITE-PT-1 |
-| Five players, deferred | Fifth player enters another room | SHARD-PT-2 |
+| Setup | Disposition | What to judge | Existing checks |
+|---|---|---|---|
+| Solo | Human | Launcher feel, impact and boost clarity, sunset contrast | NIGHT-SHIFT-POLISH-PT-1, PREMIUM-UPGRADE-1, SUNDIAL-COAST-1 |
+| Mobile | Human | HUD readability during boosts | PREMIUM-UPGRADE-1 |
+| Slickrock | Human | Canyon depth, fin bases, wall shapes, daylight and dust at speed | SLICKROCK-ART-PT-1, SLICKROCK-FACES-PT-1, SLICKROCK-GEOLOGY-PT-1, SLICKROCK-LIGHT-PT-1, SLICKROCK-SPINDRIFT-PT-1, SLICKROCK-WALLS-PT-1 |
+| Storerooms | Human | Sign size, inward dust and wet floor visibility | STORE-SIGN-SIZE-PT-1, STORE-SUCTION-DRIFT-PT-1, STOREROOMS-FLOOR-PT-1 |
+| Two PCs | Human | Check the guest view for jumps. Capture F8 on both PCs. Batch the session; record separate verdicts. | NET-LAG-PT-2, SNAP-FINITE-PT-1 |
+| Launch day | Automated; defer production confirmation | Fifth player enters another room | SHARD-PT-2 |
+
+- Split **PREMIUM-UPGRADE-1** into desktop VFX and mobile HUD verdicts. **SUNDIAL-COAST-1** is a parent implementation ID, not a PT-style ID.
+- Geometry and unit coverage supplement the driving-camera checks; they do not replace visual judgment.
+- **SHARD-PT-2** has unit/PartyDO overflow coverage and previous 5/5 rig evidence. Confirm launch-day `quickplay_shard_assigned` analytics; do not require a five-human session now.
+
+## C · Two PCs · PORT-03B
+
+Run the [short frozen-build LAN session](docs/planning/port-03b-two-pc-playtest.md): room join, 60-second drive, one podium/rematch, host migration, and F8 evidence. Record the actual manifest bundle on both PCs.
 
 ## Results
 

@@ -79,7 +79,7 @@ type Slot = {
   isPlayReady: boolean;
 };
 
-import { HOST_MIGRATION_COOLDOWN_MS, MSG } from '../shared/protocol.js';
+import { HOST_MIGRATION_COOLDOWN_MS, MSG, PROTOCOL_VERSION } from '../shared/protocol.js';
 import { COUNTDOWN_MS, FLYOVER_PREROLL_MS } from '../shared/roundConstants.js';
 import { PALETTE } from '../shared/palette.js';
 import { requireAdminToken } from './adminAuth';
@@ -135,7 +135,7 @@ export { AnalyticsLog } from './analyticsLog';
 // * pull without emailing JSONs (migration v4).
 export { CaptureLog } from './captureLog';
 
-const PROTOCOL_VERSION = 2;
+// * PROTOCOL_VERSION lives in shared/protocol.js (single source of truth for client + server).
 
 // * Host collision/fall events travel in the WebRTC binary snapshot's collisions[]/falls[]
 // * JSON tail (host-authored, client-replayed) — there is no server relay for them, so the
@@ -935,9 +935,9 @@ export class CartRaveServer extends Server {
    * MAX_QUICKPLAY_SHARDS. Null or absent means "no hop" — a client that does not understand
    * the field, or one that has run out of shards, gets exactly today's behaviour.
    */
-  #rejectPendingConn(conn: Connection, code: number, reason: string) {
-    const retryRoom = isQuickplayRoom(this.name) ? nextQuickplayShard(this.name) : null;
-    this.#sendJson(conn, { v: PROTOCOL_VERSION, type: MSG.joinRejected, retryRoom });
+  #rejectPendingConn(conn: Connection, code: number, reason: string, extra?: { reason?: string; minVersion?: number; skipRetryRoom?: boolean }) {
+    const retryRoom = !extra?.skipRetryRoom && isQuickplayRoom(this.name) ? nextQuickplayShard(this.name) : null;
+    this.#sendJson(conn, { v: PROTOCOL_VERSION, type: MSG.joinRejected, retryRoom, ...(extra?.reason ? { reason: extra.reason } : {}), ...(typeof extra?.minVersion === "number" ? { minVersion: extra.minVersion } : {}) });
     try {
       conn.close(code, reason);
     } catch {
@@ -1366,6 +1366,20 @@ export class CartRaveServer extends Server {
 
     try {
       if (type === MSG.join) {
+        // * Outdated-client guard (PORT-02A / PORT-03A): reject clients omitting `v`
+        // * (pre-PORT-02A builds did not send a protocol version) or reporting a lower
+        // * protocol version so desktop/cached builds receive an actionable update prompt
+        // * instead of failing silently on mismatched wire payloads.
+        const clientVersion =
+          typeof data?.v === "number" && Number.isFinite(data.v) ? data.v : 0;
+        if (clientVersion < PROTOCOL_VERSION) {
+          this.#rejectPendingConn(connection, 4009, "Client outdated", {
+            reason: "outdated_client",
+            minVersion: PROTOCOL_VERSION,
+            skipRetryRoom: true,
+          });
+          return;
+        }
         // Optional client metadata; server already assigned a slot on connect.
         const name = typeof data?.name === "string" ? data.name.trim() : "";
         // * CLIENT-ID-AUTH-1: reset to "" when the session-token claim fails, so the

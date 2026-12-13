@@ -562,10 +562,94 @@ export function createLevelOrchestration(deps) {
       // * frame (Run-7 caps 45–51: LT start ≈ world-ready + 5ms). Always prime here.
       // * PERF-WARM-1: first composer.render can finalize freshly-linked programs on the
       // * driver — named so a round-start freeze attributes to compile vs first-render.
-      mark(`warm.render.default${warmTag}`, () => {
-        if (isComposerBypassActive()) renderer.render(scene, camera);
-        else composer.render();
-      });
+      /** @type {Array<{ obj: THREE.Object3D, visible: boolean, scale: THREE.Vector3, children: Array<{ obj: THREE.Object3D, frustumCulled: boolean }> }>} */
+      const revealedWarmupAnchors = [];
+      /** @type {Array<{ obj: THREE.Object3D, visible: boolean, scale: THREE.Vector3, ims: Array<{ im: THREE.InstancedMesh, count: number, visible: boolean }> }>} */
+      const revealedCargoBays = [];
+      if (forPlay) {
+        GroceryPool.setPoolMeshesVisibleForWarmup(true);
+        // * PORT-03A: Living Cargo bays on each cart use cloned cargoMat with per-instance
+        // * colors (`#define USE_INSTANCING_COLOR`) and start at `im.count = 0`, so Three.js
+        // * skips them during warm.render.default. On the first live-play KO/score gain,
+        // * compiling the 111 KB `Material_tripo_part_0` USE_INSTANCING_COLOR variant for
+        // * both main + Reflector mirror passes stalled Chrome Trial 1 for 1,315 ms.
+        // * Temporarily reveal them at scale 0 with count >= 1 so both passes warm up now.
+        scene.traverse((obj) => {
+          const slots = obj.userData?.cargoImSlots;
+          if (!Array.isArray(slots) || slots.length === 0) return;
+          /** @type {Array<{ im: THREE.InstancedMesh, count: number, visible: boolean }>} */
+          const savedIms = [];
+          for (const slot of slots) {
+            const im = slot?.im;
+            if (!im) continue;
+            savedIms.push({ im, count: im.count, visible: im.visible });
+            if (im.count === 0) im.count = 1;
+            im.visible = true;
+          }
+          if (savedIms.length === 0) return;
+          revealedCargoBays.push({
+            obj,
+            visible: obj.visible,
+            scale: obj.scale.clone(),
+            ims: savedIms,
+          });
+          obj.scale.setScalar(0);
+          obj.visible = true;
+        });
+        // * PORT-02B-SHADER: VFX program warmup groups are parked invisible at y=-500 so
+        // * compileAsync compiles them for the main RT, but warm.render.default skipped
+        // * them — leaving BOTH onFirstUse() and Reflector mirror-pass shader variants
+        // * uncompiled until the first live-play KO/shatter (1.6–1.9s freeze). Temporarily
+        // * reveal them at scale 0 with frustumCulled=false so main + mirror passes pre-warm
+        // * every shader under the loading overlay with zero visible pixels.
+        for (const groupName of [
+          "shatterProgramWarmup",
+          "koHitmarkerProgramWarmup",
+          "waterFxProgramWarmup",
+          "ramStreakProgramWarmup",
+        ]) {
+          const group = scene.getObjectByName(groupName);
+          if (!group) continue;
+          const savedChildren = [];
+          group.traverse((child) => {
+            if (child !== group) {
+              savedChildren.push({ obj: child, frustumCulled: child.frustumCulled });
+              child.frustumCulled = false;
+            }
+          });
+          revealedWarmupAnchors.push({
+            obj: group,
+            visible: group.visible,
+            scale: group.scale.clone(),
+            children: savedChildren,
+          });
+          group.scale.setScalar(0);
+          group.visible = true;
+        }
+      }
+      try {
+        mark(`warm.render.default${warmTag}`, () => {
+          if (isComposerBypassActive()) renderer.render(scene, camera);
+          else composer.render();
+        });
+      } finally {
+        for (const entry of revealedCargoBays) {
+          entry.obj.visible = entry.visible;
+          entry.obj.scale.copy(entry.scale);
+          for (const ch of entry.ims) {
+            ch.im.count = ch.count;
+            ch.im.visible = ch.visible;
+          }
+        }
+        for (const entry of revealedWarmupAnchors) {
+          entry.obj.visible = entry.visible;
+          entry.obj.scale.copy(entry.scale);
+          for (const ch of entry.children) {
+            ch.obj.frustumCulled = ch.frustumCulled;
+          }
+        }
+        if (forPlay) GroceryPool.setPoolMeshesVisibleForWarmup(false);
+      }
 
       // * MENU-WARM-1: the default gameplay camera does not cover the menu's
       // * shot-list. Compile/render each attract framing while world-ready is
@@ -613,11 +697,24 @@ export function createLevelOrchestration(deps) {
         };
         try {
           seatWarmupPose();
-          // * await yields to the event loop — the main rAF loop's follow-camera update
-          // * could run in between and overwrite camera.position/quaternion before the
-          // * render call below, so re-seat the pose right after each await rather than
-          // * trusting it survived the wait.
-          await compileSceneAsync();
+          // * PORT-02B-SHADER: keep the flyover compileAsync on the same RT color-space
+          // * path as the composer (PROBE-WARM-RT-1). Running compileAsync with null RT
+          // * compiled 92 duplicate canvas-RT programs (6.6s budget-expired settle) and
+          // * overwrote currentProgram on invisible pooled meshes (groceryPool InstancedMesh),
+          // * causing ~490ms synchronous getProgramInfoLog stalls on first spill.
+          if (!isComposerBypassActive()) {
+            const flyPrevTarget = renderer.getRenderTarget();
+            const flyScratchRT = new THREE.WebGLRenderTarget(1, 1);
+            try {
+              renderer.setRenderTarget(flyScratchRT);
+              await compileSceneAsync();
+            } finally {
+              renderer.setRenderTarget(flyPrevTarget);
+              flyScratchRT.dispose();
+            }
+          } else {
+            await compileSceneAsync();
+          }
           seatWarmupPose();
           mark(`warm.render.flyover${warmTag}`, () => {
             if (isComposerBypassActive()) renderer.render(scene, camera);

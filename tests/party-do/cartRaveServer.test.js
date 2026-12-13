@@ -15,7 +15,7 @@ import {
   setPlayReadyTimeoutOverride,
   setReapOverrides,
 } from "../../party/constants.ts";
-import { MSG } from "../../shared/protocol.js";
+import { MSG, PROTOCOL_VERSION } from "../../shared/protocol.js";
 import { NPC_NAME_PERSONALITY } from "../../shared/npcNames.js";
 import { QUICKPLAY_ARENA_IDS } from "../../shared/arenaPool.js";
 import { COUNTDOWN_MS, FLYOVER_PREROLL_MS } from "../../shared/roundConstants.js";
@@ -566,6 +566,7 @@ describe("CartRaveServer DO harness", () => {
     expect(joiner.client.messages.filter((m) => m.reason === "host_return")).toHaveLength(0);
 
     host.client.sendJson({
+      v: PROTOCOL_VERSION,
       type: MSG.join,
       name: "HOST",
       clientId: "cid-present-host",
@@ -744,6 +745,7 @@ describe("CartRaveServer DO harness", () => {
     const replacement = await openPartyClient(room, { ip: "10.0.2.3" });
     await replacement.awaitType(MSG.hello);
     replacement.sendJson({
+      v: PROTOCOL_VERSION,
       type: MSG.join,
       name: "HOST2",
       clientId: "cid-ghost-host",
@@ -1074,7 +1076,7 @@ describe("CartRaveServer DO harness", () => {
         const hello = await fifth.awaitType("hello");
         expect(hello.slots.filter((s) => s && s.kind === "human")).toHaveLength(4);
 
-        fifth.sendJson({ type: "join", name: "FIFTH", clientId: "cid-shard-5", hostScore: 50 });
+        fifth.sendJson({ v: PROTOCOL_VERSION, type: "join", name: "FIFTH", clientId: "cid-shard-5", hostScore: 50 });
         const rejected = await fifth.awaitType(MSG.joinRejected, 3000);
         expect(rejected.retryRoom).toBe("quickplay20");
 
@@ -1097,7 +1099,7 @@ describe("CartRaveServer DO harness", () => {
         }
         const fifth = await openPartyClient(room, { ip: "10.9.8.5" });
         await fifth.awaitType("hello");
-        fifth.sendJson({ type: "join", name: "CAPX", clientId: "cid-cap-5", hostScore: 50 });
+        fifth.sendJson({ v: PROTOCOL_VERSION, type: "join", name: "CAPX", clientId: "cid-cap-5", hostScore: 50 });
         const rejected = await fifth.awaitType(MSG.joinRejected, 3000);
         // * Null means "no hop" — the client falls back to today's room-full toast, so the
         // * worst case at the cap is exactly the behaviour that shipped before this card.
@@ -1123,7 +1125,7 @@ describe("CartRaveServer DO harness", () => {
         }
         const fifth = await openPartyClient(room, { ip: "10.9.7.5" });
         await fifth.awaitType("hello");
-        fifth.sendJson({ type: "join", name: "HARNX", clientId: "cid-harn-5", hostScore: 50 });
+        fifth.sendJson({ v: PROTOCOL_VERSION, type: "join", name: "HARNX", clientId: "cid-harn-5", hostScore: 50 });
         const rejected = await fifth.awaitType(MSG.joinRejected, 3000);
         expect(rejected.retryRoom).toBeNull();
         fifth.close();
