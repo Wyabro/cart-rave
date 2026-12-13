@@ -33,6 +33,13 @@ The optional console also includes PREFLIGHT and EXPORT. Neither is a gameplay c
 
 Run the [short frozen-build LAN session](docs/planning/port-03b-two-pc-playtest.md): room join, 60-second drive, one podium/rematch, host migration, and F8 evidence. Record the actual manifest bundle on both PCs.
 
+## D · Themed baskets · BASKET-QA · waits for Gemini
+
+1. Select Groceries and Rave Crew using only a controller. Reload and confirm the selected chip and preview remain correct.
+2. From the normal driving camera, drive and boost with each collection. Check that the cargo is recognizable, the cart/edge/rivals remain readable, and no basket geometry blocks forward sight lines.
+3. Knock out each collection in a four-player Friends room. Confirm every detached item belongs to the victim's selected collection and the old cargo is gone after respawn/rematch.
+4. Compare the automated driving-camera captures in `shots/basket-qa/`; attach a clip for clipping, visibility, animation, or spill-motion defects. Record build ID, GPU, resolution, and quality tier.
+
 ## Results
 
 Append one line per session with date, build, setup, passed IDs, failed IDs and owner.
