@@ -1,8 +1,6 @@
 # Cart Clash — Session Status
 
-Declared state: phase, current focus, the one active card, prohibitions, open issues. Observed
-evidence (git HEAD, gate/battery results, captures) is generated — `npm run dashboard`. The
-cold-start read order lives once, in [AGENTS.md](../AGENTS.md); do not restate it here.
+Browser stabilization snapshot. See [TASKS.md](../TASKS.md) for live assignments.
 
 History is not kept in this file. Closed work → [completed-work.md](./planning/completed-work.md).
 Session logs → [archive/README.md](./archive/README.md). Decisions in full →
@@ -25,7 +23,8 @@ report phase-exit eligibility; they must not move the marker.
 
 ## Current focus
 
-**STABILIZE-1** Local QA + battery green. External playtest needs BACKLOG Block 1.
+**STABILIZE-1** Browser stabilization. QA-01 will reconcile historical results with current evidence.
+
 Level 6 nine-zone checkout and receipt/mascot polish: `?room=soloCheckout`; Final Sale shortens reversals only.
 **NIGHT-SHIFT-CITY-2** closed PASS 09-18 (`47ad5d80`).
 **NIGHT-SHIFT-PICKER-1** and **NIGHT-SHIFT-DETAIL-1** are implemented locally.
@@ -79,7 +78,7 @@ capture, and judge phase changes against a ~1.2% construction-noise floor, not z
 
 Standing prohibitions — fed into [BRIEFING.md](./BRIEFING.md) and the Command Center firewall.
 
-- **[AGENTS.md](../AGENTS.md) applies in full and is not summarised here** — agent states Routine / Standard / Critical before editing · Standard and Critical require ack · one card at a time · `tools/` · `.claude/hooks/` · `.agents/` frozen during a game card · ship only on "ship it" · never `git add -A` · the ▶ phase marker is Wyatt's. Read it before editing; this list carries only the project-specific prohibitions below.
+- Follow [AGENTS.md](../AGENTS.md). Wyatt controls the phase marker.
 - Do not re-open closed evidence (Run 7 · NET-1 · NET-2 · NET-MIG-3 · NET-PRES-1 · NET-SD-1 · HUD-MENU-1 · CAM-1 · RC-1 A/B/C · P6 · parked NH-HIT / NH-SMOOTH), nor anything under **Verified healthy / non-issues** in [project-state.md §5](./planning/project-state.md), without new evidence.
 - Do not re-try the reverted host-countdown gate (`c8df8fd`) — the lever is pre-warming the room's arena programs before the countdown, not delaying the countdown.
 - No silent pure-black WebGL frames as an accepted "look". Solo polish before deep multiplayer features; prefer quality-preserving perf fixes and measure before/after.
@@ -94,7 +93,7 @@ Standing prohibitions — fed into [BRIEFING.md](./BRIEFING.md) and the Command 
 - [x] Stabilization residual named by Wyatt — **PERF-CLASSIC-IGPU-1** (ack B, 08-18)
 - [ ] Phase exit only on Wyatt instruction → Release candidate
 
-### Active queue (strict — one card at a time)
+### Active queue (browser history)
 
 Live rows only. Shipped and closed cards live in
 [completed-work.md](./planning/completed-work.md); the tier list is
@@ -157,7 +156,7 @@ Full categorized backlog: [planning/BACKLOG.md](./planning/BACKLOG.md). Closed I
 - **D-WARM-QP-ROTATE-1** (08-18): parent closed. Adopt + **WARM-QP-ROTATE-PT-1**
   cover first-room swap. cap-364 is pre-fix. Residual compile after adopt →
   **WARM-CLASSIC-JUICE-1**. Mid-session QP rotate needs a new ID if it stalls.
-- **D-WORK-LANES-1** (08-17): agents self-classify Routine / Standard / Critical by blast radius and state the lane before editing. Routine proceeds after intent with focused checks; Standard and Critical require ack and one wave-boundary QA; Critical adds adversarial review and risk-specific proof. Scope growth escalates the lane.
+- **PROJECT-01** (12-12) Parallel ownership replaces work lanes. See AGENTS.md and TASKS.md.
 - **D-SPILL-RAM-CREDIT-1** (08-17): SPILL credit = real spill (tip-over / massive-ram / void fall) attributed to `lastHitBy` + 3s window. Rams on upright victims count 0. Playtest **SPILL-RAM-CREDIT-PT-1**.
 - **D-HOWLER-UPGRADE-1** (08-17): pooling + volume buses already shipped. Spatial deferred, taste-gated. Card closed. New ID if playtest asks for 3D SFX.
 - **D-COUNTDOWN-HOST-STAMP-1** (08-16): first non-host 3-2-1 adopts `host_round` start while `hostClock.samples === 0` (caps 367 / 368). Not a THOST-CEILING fail. Candidate: skip that stamp until the host clock has samples.

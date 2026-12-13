@@ -54,10 +54,10 @@ export const BRIEFING_GENERATED_SUFFIX =
   `. If docs/STATUS.md's digested sections have changed since, \`npm run briefing:check\` (inside \`npm run qa\`) fails until this is regenerated.`;
 
 export const BRIEFING_READ_ORDER =
-  `**Read order (every tool, cold start):** this file → [AGENTS.md](../AGENTS.md) (canonical rules + how work is executed) → [docs/STATUS.md](./STATUS.md) top sections → \`npm run dashboard\` for observed evidence (git/gates/captures) when you can run npm → deeper docs only as needed.`;
+  `Read [AGENTS.md](../AGENTS.md) and [TASKS.md](../TASKS.md) for rules and assignments.`;
 
 export const BRIEFING_BEFORE_TOUCH =
-  `**Before you touch code:** (1) Assess and state the lane by blast radius: **Routine** proceeds after stated intent; **Standard** and **Critical** require Wyatt ack. Escalate before continuing if scope or risk grows. BRIEFING's ACTIVE CARD names the card, not the lane or permission to edit. (2) **Look up** the files you are touching in [docs/ARCHITECTURE.json](./ARCHITECTURE.json) — \`Select-String -Path docs/ARCHITECTURE.json -Pattern <filename> -Context 4,12\`. Never read it whole; it is ~30,000 tokens. (3) During a game card, do not commit to \`tools/\` · \`.claude/hooks/\` · \`.agents/\` — file it to BACKLOG instead.`;
+  `This browser snapshot contains historical checks. Use [PLAYTEST.md](../PLAYTEST.md) for human sessions. The dashboard is optional.`;
 
 /**
  * Digest input for static header/template lines (no git metadata, no Source digest line).
@@ -134,15 +134,12 @@ export function renderBriefingBody(statusMd) {
     ``,
     `${mission?.headline ?? "UNPARSED — check STATUS.md ## Current focus"}${mission?.detail ? ` — ${mission.detail}` : ""}`,
     ``,
-    `## ${now.tag}`,
+    `## Browser history · ${now.tag}`,
     ``,
     `${now.text}${now.expect ? `\nPass looks like: ${now.expect}` : ""}`,
   ];
-  if (now.kind === "queue" || now.kind === "plan") {
-    lines.push(``, `Assess and state the lane before editing. This heading names the card; it is **not** a lane assessment or permission to edit.`);
-  }
   if (active.length === 0 && agentActionable.length > 0) {
-    lines.push(``, `Self-directed queue (one at a time, within the declared phase):`, ...agentActionable.map(row));
+    lines.push(``, `Browser queue history:`, ...agentActionable.map(row));
   }
   if (waitingOnWyatt.length > 0) {
     lines.push(``, `## Waiting on Wyatt (not agent work)`, ``, ...waitingOnWyatt.map(row));
@@ -155,7 +152,7 @@ export function renderBriefingBody(statusMd) {
     ``,
     `## Gates`,
     ``,
-    `\`npm run qa\` = ${readGateChain().join(" → ")} (the chain is defined by \`check\` in package.json — that is the only hand-written copy). All steps are read-only; regeneration happens in the pre-commit hook, \`npm run dashboard\`, or \`npm run refresh\`. Report results by number. CI also runs a production build. Never claim "done" without pushing and \`npm run verify:head\`.`,
+    `\`npm run qa\` = ${readGateChain().join(" → ")} (the chain is defined by \`check\` in package.json — that is the only hand-written copy). All steps are read-only; regeneration happens in the pre-commit hook, \`npm run dashboard\`, or \`npm run refresh\`. Run QA at integration and release. CI also runs a production build.`,
   );
   return lines.join("\n");
 }

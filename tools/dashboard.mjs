@@ -567,7 +567,7 @@ ${phaseStrip ? `<nav class="phases" aria-label="release phases">${phaseStrip}</n
     <div><h4>Recent regressions / rollbacks</h4>${digestList(digest.recentRegressions)}</div>
     <div><h4>Symbols in play</h4>${symbolChips || `<div class="empty">none</div>`}</div>
   </div>
-  <div class="note">Read order: <a href="../docs/BRIEFING.md">BRIEFING.md</a> → <a href="../AGENTS.md">AGENTS.md</a> → <a href="../docs/STATUS.md">STATUS.md</a> → <a href="health.json">health.json</a> (observed evidence) · gates by number · ship <b>only</b> on Wyatt's "ship it". Declared phase ≠ release readiness.</div>
+  <div class="note">See <a href="../AGENTS.md">AGENTS.md</a> and <a href="../TASKS.md">TASKS.md</a> for assignments. This dashboard shows browser diagnostics.</div>
 </div></details>
 
 <details class="ref"><summary>Battery detail &amp; history ${latest ? `(${esc(latest.file)})` : "(never run)"}</summary><div class="inner">

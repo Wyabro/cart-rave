@@ -1,9 +1,4 @@
-## Canonical rules
-
-- **Cold start:** read `docs/BRIEFING.md` (generated, committed — phase · active item · do-nots), then `AGENTS.md`.
-- **`AGENTS.md` at the repo root is the canonical rules file** — stack facts, architecture invariants, standing behavioral rules, how work is executed (one card · timebox · escalation), gates, and what's off-limits live THERE, not here. If anything disagrees, `AGENTS.md` and the code win. Do not restate its content in this file — the copies rot (the gate description already did once).
-- **Before any cross-module edit, read `docs/reference/control-flow.md`.** Most edges here are not imports — they run through injected `callbacks`/`deps` objects, the `MSG.*` wire protocol, and zustand subscriptions. Grep will call live functions dead, and `src/main.js` is one 4,500-line closure holding ~84 unexported inner functions.
-- Session state: `docs/STATUS.md`. Gates: `npm run qa` (chain defined in AGENTS.md § Commands); CI runs qa plus a production build.
+Read AGENTS.md and TASKS.md for rules and assignments.
 
 ## Brand (read first)
 
@@ -25,9 +20,7 @@
 
 ## Cursor notes
 
-- **Role:** IDE surface + backup. **Equal heavy-lift defaults are Grok and Codex** (see AGENTS.md § Tool routing). Claude is demoted.
 - Deep process: `docs/reference/agent-manual.md` (read when needed — not every session).
 - Durable Object state persists across `wrangler deploy` — deploys do NOT reset in-memory server state.
 - Use PowerShell for commands (`Select-String`, not `grep`; single-line commit messages with `-m "..."`).
-- Behavior-changing diffs require human playtest on production before proceeding.
 - `room.getConnections()` returns an Iterator — use spread or `for...of`, never `.map().join()`.

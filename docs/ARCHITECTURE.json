@@ -2,15 +2,15 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-13T01:26:51.362Z",
-    "commit": "8b90b0ae"
+    "at": "2026-12-13T01:41:59.422Z",
+    "commit": "fa669765"
   },
-  "source_digest": "46c0aeab",
+  "source_digest": "d96b93b0",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
     "production_url": "https://www.cartclash.lol/",
-    "mission": "STABILIZE-1 Local QA + battery green — External playtest needs BACKLOG Block 1. Level 6 nine-zone checkout and receipt/mascot polish: `?room=soloCheckout`; Final Sale shortens reversals only. NIGHT-SHIFT-CITY-2 closed PASS 09-18 (`47ad5d80`). NIGHT-SHIFT-PICKER-1 and NIGHT-SHIFT-DETAIL-1 are implemented locally. NIGHT-SHIFT-QP-1 follows the Night Shift playtests. SNAP-FINITE-PT-1 and NET-LAG-1 wait. CG-COVERS-1 closed 09-14 (Wyatt). CAM-COMFORT-1 closed 09-14 (Wyatt, no lever). SITE-TRUST-1 closed 09-14 — prod `c58c96ff` Worker `aed9d44e-7139-4af7-92ee-1625307d7147`. SITE-TRUST-PT-1 Wyatt PASS on prod. SOFTGL-DISMISS-1 closed 09-01 — PLAY ANYWAY is one-shot per tab. SOFTGL-DISMISS-PT-1 PASS (local `?forcegpu=sw`; Wyatt authorized). RESTART-ROUND-1 closed 09-01 — RESTART-ROUND-PT-1 PASS (local Playwright; Wyatt authorized). PAUSE-SLIDER-DELAY-1 closed 09-01 — PAUSE-SLIDER-DELAY-PT-1 PASS (local Playwright; Wyatt authorized). MENU-SHORTWIN-1 closed 09-02 — short-desktop hero spacing. MENU-SHORTWIN-PT-1 PASS (local Playwright 1077×606). CG-ZIP-1 closed 09-02 — `tmp/cart-clash-crazygames.zip` 23.96 MB / 182 files. CG-ZIP-PT-1 PASS (local Playwright unzip + `lvh.me`). ONBOARD-COPY-1 closed 09-14 — prod `39010c93` Worker `0c962927-fae5-49ba-877e-19b814190ec8`. ONBOARD-COPY-PT-1 Wyatt PASS. MENU-MUSIC-FIRST-PT-1 Wyatt PASS 09-01 on prod `d16fd523`. NET-LAG-1-PT-1 PASS 09-14 (trail gone). NET-LAG-PT-2 FAIL 09-24. NET-LAG-1 shipped 09-28: `22608488`, Worker `02874c29`. Ordered input, boost-end timer ownership, and presentation-only remote hops. Smoothing/replay budgets unchanged. Full QA: 2,500/2,500 tests, all seven stages green. Full battery: 8/8, 118/118 checks (`battery-2026-09-28T06-04-20-766Z.json`, identical source before commit). Production Friends: 14/14. Live `index-dLCpaKQI.js`: 28 refs, zero missing; netcode/gameplay bytes match the build. Jev: no priorities. Rollback target: Worker `314dff9d`. Human NET-LAG-PT-2 remains open; prior build felt better, but captures 407/408 retained two hard corrections. Do not retouch Classic / Sundial / Storerooms floors. Do not reopen CART-POP-1. Stay in this phase until Wyatt advances the marker. GLITCH-TECH-1 shipped 09-18 — prod `4ab166a8` Worker `57c54d38-5a8c-4660-aa1f-4e4c2b1eb934`. VERIFY_OK `index-B5xOzF-P.js`, 28 refs, 0×404, `/installs/` + `/validate` live. GLITCH-TECH-PT-1 Wyatt PASS 12-08.",
+    "mission": "STABILIZE-1 Browser stabilization — QA-01 will reconcile historical results with current evidence.",
     "phase": "Playtesting & stabilization — stabilize after Run 7; prove residuals; no auto-advance to RC",
     "phases": [
       {
@@ -1637,27 +1637,24 @@
   },
   "agent_instructions": {
     "read_order": [
-      "docs/BRIEFING.md — generated + committed cold-start door (phase · the one active item · do-nots).",
-      "AGENTS.md — canonical rules, invariants, and how work is executed.",
-      "docs/STATUS.md — declared phase / mission / blockers / gotchas.",
-      "docs/ARCHITECTURE.json — this manifest: system map, important files, safe-modification boundaries.",
-      "npm run dashboard — observed evidence (git HEAD, gates, captures) when you can run npm."
+      "AGENTS.md — project rules and technical constraints.",
+      "TASKS.md — assignments, evidence and dependencies.",
+      "ROADMAP.md and PLAYTEST.md — scope and human checks as needed.",
+      "docs/BRIEFING.md and npm run dashboard — optional browser history and diagnostics."
     ],
     "execution_loop": [
-      "Agents assess and state the lane before editing. Wyatt does not classify work for them.",
-      "Routine: reversible, localized, non-player-visible work that does not touch an architecture",
-      "Standard: localized player-visible behavior or a coherent multi-file change without Critical",
-      "Critical: physics, netcode, architecture invariants, shared production infrastructure,",
-      "Commit coherent changes. Do not split one behavior into ceremonial levers. Abort the wave if",
-      "Game-card freeze: no commits to `tools/`, `.claude/hooks/`, `.agents/`, or Command Center styling.",
-      "Timebox: ~45 min or 3 failed approaches → STATUS findings (5 lines) →",
-      "Done: Routine has focused checks green; Standard has focused checks plus `npm run qa` green;",
-      "Post-lever: no notification-driven follow-ups, no baseline worktrees, no `npm run states` gate"
+      "Take one assigned task at a time. Independent owners can work in parallel.",
+      "Mark your row active. Edit only your files and your row. Check git status first.",
+      "Proceed with reversible work in scope. Ask Wyatt before major design or architecture",
+      "Run focused checks. Record the result, remaining risk and next owner in your row.",
+      "Commit related work together. Stage explicit paths only. Never use git add -A."
     ],
     "routing": [
-      "Routing / skills: Grok and Codex are equal primaries. Cursor is IDE / backup. Claude is",
-      "`loop:`: `.cursor/rules/self-improving-loop.mdc`.",
-      "Windows / commits / token budget: agent-manual.md § STANDING BEHAVIORAL RULES"
+      "Wyatt decides product scope, game feel, major art changes and releases.",
+      "Codex owns art, UI design, visual specifications and project coordination.",
+      "Gemini Neon owns game code, desktop integration, networking and performance.",
+      "Kimi K3.1 owns independent tests, reproductions and review.",
+      "DeepSeek investigates specific hard problems on request."
     ]
   },
   "do_not_break": {
@@ -1673,13 +1670,11 @@
       "Naming freeze for Worker / DO / `cartRave*` keys — docs/brand.md."
     ],
     "off_limits": [
-      "Do not edit `docs/archive/handovers/` or `docs/archive/audits/`.",
-      "Do not hand-edit `docs/BRIEFING.md` (edit STATUS → `npm run briefing`).",
-      "Do not recreate deleted menu/partykit files; no open-world WebGPU engine ports.",
-      "Diff quality: delete old paths in the same commit; no speculative knobs; no stopgaps —"
+      "Keep tools, hooks, agent settings and dashboard styling separate from game changes.",
+      "Git hooks generate docs/BRIEFING.md and docs/ARCHITECTURE.json. Never edit them by hand."
     ],
     "do_nots": [
-      "AGENTS.md applies in full and is not summarised here — agent states Routine / Standard / Critical before editing · Standard and Critical require ack · one card at a time · `tools/` · `.claude/hooks/` · `.agents/` frozen during a game card · ship only on \"ship it\" · never `git add -A` · the ▶ phase marker is Wyatt's. Read it before editing; this list carries only the project-specific prohibitions below.",
+      "Follow AGENTS.md. Wyatt controls the phase marker.",
       "Do not re-open closed evidence (Run 7 · NET-1 · NET-2 · NET-MIG-3 · NET-PRES-1 · NET-SD-1 · HUD-MENU-1 · CAM-1 · RC-1 A/B/C · P6 · parked NH-HIT / NH-SMOOTH), nor anything under Verified healthy / non-issues in project-state.md §5, without new evidence.",
       "Do not re-try the reverted host-countdown gate (`c8df8fd`) — the lever is pre-warming the room's arena programs before the countdown, not delaying the countdown.",
       "No silent pure-black WebGL frames as an accepted \"look\". Solo polish before deep multiplayer features; prefer quality-preserving perf fixes and measure before/after."
@@ -1721,10 +1716,10 @@
       "Trusted a local grep as 'verified' — the remote is authoritative; pull cart-clash and confirm HEAD before claiming done."
     ],
     "required_validation": [
-      "npm run qa — report results BY NUMBER (never hardcode stale totals); it self-heals BRIEFING + fails on doc/arch drift.",
+      "Run focused checks for the task. Run npm run qa at integration and release.",
       "npm run build when the change touches the client bundle.",
-      "Pull cart-clash and confirm the change is in origin HEAD before saying 'done' — a local grep is not proof.",
-      "Behavior-changing work needs a human playtest on production after deploy. Seed a BACKLOG ## Playtest owed row (Owed: Wyatt playtest — ID — check + <br>1. steps) and run npm run playtest:console before Wyatt's turn. STATUS prose is not a seed.",
+      "Use npm run verify:head after pushing to origin/cart-clash.",
+      "Group human checks in PLAYTEST.md. Confirm changed behavior after deployment.",
       "Cross-module change? Read docs/reference/control-flow.md first — most edges are not imports."
     ],
     "settled_decisions": [
@@ -1747,11 +1742,6 @@
         "id": "D-WARM-QP-ROTATE-1",
         "date": "08-18",
         "text": "parent closed. Adopt + WARM-QP-ROTATE-PT-1"
-      },
-      {
-        "id": "D-WORK-LANES-1",
-        "date": "08-17",
-        "text": "agents self-classify Routine / Standard / Critical by blast radius and state the lane before editing. Routine proceeds after intent with focused checks; Standard and Critical require ack and one wave-boundary QA; Critical adds adversarial review and risk-specific proof. Scope growth escalates the lane."
       },
       {
         "id": "D-SPILL-RAM-CREDIT-1",

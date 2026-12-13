@@ -1,3 +1,5 @@
+> Historical browser phases. Use the [Steam roadmap](../../ROADMAP.md) for 1.0.
+
 # Cart Clash — Roadmap
 
 **Branch:** `cart-clash` · **Naming freeze:** [brand.md](../brand.md) · **Last reviewed:** 2026-07-20

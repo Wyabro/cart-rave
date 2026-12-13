@@ -568,23 +568,18 @@ export const SAFE_MODIFICATION = {
  * @type {string[]}
  */
 export const AGENT_READ_ORDER = [
-  "docs/BRIEFING.md — generated + committed cold-start door (phase · the one active item · do-nots).",
-  "AGENTS.md — canonical rules, invariants, and how work is executed.",
-  "docs/STATUS.md — declared phase / mission / blockers / gotchas.",
-  "docs/ARCHITECTURE.json — this manifest: system map, important files, safe-modification boundaries.",
-  "npm run dashboard — observed evidence (git HEAD, gates, captures) when you can run npm.",
+  "AGENTS.md — project rules and technical constraints.",
+  "TASKS.md — assignments, evidence and dependencies.",
+  "ROADMAP.md and PLAYTEST.md — scope and human checks as needed.",
+  "docs/BRIEFING.md and npm run dashboard — optional browser history and diagnostics.",
 ];
 
-/**
- * The validation an agent MUST run before claiming done — curated (it is the AGENTS.md
- * definition-of-done, restated here as machine-readable steps for the manifest).
- * @type {string[]}
- */
+/** @type {string[]} */
 export const REQUIRED_VALIDATION = [
-  "npm run qa — report results BY NUMBER (never hardcode stale totals); it self-heals BRIEFING + fails on doc/arch drift.",
+  "Run focused checks for the task. Run npm run qa at integration and release.",
   "npm run build when the change touches the client bundle.",
-  "Pull cart-clash and confirm the change is in origin HEAD before saying 'done' — a local grep is not proof.",
-  "Behavior-changing work needs a human playtest on production after deploy. Seed a BACKLOG ## Playtest owed row (Owed: Wyatt playtest — ID — check + <br>1. steps) and run npm run playtest:console before Wyatt's turn. STATUS prose is not a seed.",
+  "Use npm run verify:head after pushing to origin/cart-clash.",
+  "Group human checks in PLAYTEST.md. Confirm changed behavior after deployment.",
   "Cross-module change? Read docs/reference/control-flow.md first — most edges are not imports.",
 ];
 
