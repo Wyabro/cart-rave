@@ -20,10 +20,14 @@ Use the code for current behavior. Older process notes are historical.
    changes, destructive actions, spending, publishing or changing the release phase.
 - Run focused checks. Record the result, remaining risk and next owner in your row.
    If blocked, name the missing decision or dependency. Leave unrelated edits intact.
-- Commit related work together. Stage explicit paths only. Never use git add -A.
-   Use docs: for documentation and the task ID for implementation commits.
-   Push approved batches to origin/cart-clash. Use npm run verify:head to confirm remote state.
-   Report local, committed, pushed and deployed states separately.
+- Commit related work together in checkpoint commits per verified wave (do not stack
+   unrelated completed milestones in one dirty working tree). Stage explicit paths only.
+   Never use git add -A. Use docs: for documentation and the task ID for implementation
+   commits. Push approved batches to origin/cart-clash. Use npm run verify:head to
+   confirm remote state. Report local, committed, pushed and deployed states separately.
+- Keep [TASKS.md](TASKS.md) concise: when checkpointing a completed wave, archive
+   `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/planning/tasks-archive.md)
+   and keep `## Next` current.
 
 ## Checks
 
