@@ -98,6 +98,13 @@ describe("spillCountForCart", () => {
   it("a missing cart falls back to the base count", () => {
     expect(spillCountForCart(null)).toBe(CONFIG.cargo.spillCountBase);
   });
+
+  it("BASKET-SYNC-01: stripped cargo (lifeCargoPoints 0) emits 0 while loaded points 3/5/8 emit 6/9/12", () => {
+    expect(spillCountForCart(makeCart(0, { lifeCargoPoints: 0, cargoFullness01: 0 }))).toBe(0);
+    expect(spillCountForCart(makeCart(0, { lifeCargoPoints: 3, cargoFullness01: 3 / 8 }))).toBe(6);
+    expect(spillCountForCart(makeCart(0, { lifeCargoPoints: 5, cargoFullness01: 5 / 8 }))).toBe(9);
+    expect(spillCountForCart(makeCart(0, { lifeCargoPoints: 8, cargoFullness01: 1 }))).toBe(12);
+  });
 });
 
 describe("armSpillBoost", () => {
@@ -120,6 +127,16 @@ describe("armSpillBoost", () => {
 });
 
 describe("life cargo grant / strip", () => {
+  it("re-arms a surviving cart after a refill without reviving a shattered cart", () => {
+    const cart = makeCart(0, { lifeCargoPoints: 0, hasSpilled: true });
+    grantLifeCargo(cart, 2);
+    expect(cart.hasSpilled).toBe(false);
+    expect(cargoFillLevelFor(cart.lifeCargoPoints)).toBe(1);
+    const dead = makeCart(1, { lifeCargoPoints: 0, hasSpilled: true, isShattering: true, respawnAtMs: 5000 });
+    grantLifeCargo(dead, 2);
+    expect(dead.hasSpilled).toBe(true);
+  });
+
   it("grantLifeCargo adds points and caps at fullScore", () => {
     const cart = makeCart(0, { lifeCargoPoints: 0 });
     grantLifeCargo(cart, 3);

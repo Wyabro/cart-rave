@@ -65,6 +65,7 @@ const UNLOCKABLE_LEVELS = ["backrooms", "zanzibar"];
  * @property {() => string | null} [getLevelId]        Current arena id.
  * @property {() => number} [getLocalSlot]             Local player's slot index (-1 if unseated).
  * @property {() => Record<string, unknown>} [getNetDebug]  Main-closure netcode state (rotation gate, menu flag, …).
+ * @property {() => Array<any>} [getBasketSpillHistory]     Bounded production spill log (BASKET-QA contract).
  */
 
 /**
@@ -292,6 +293,92 @@ function registerProbes(deps) {
 
   // * NPC-SELFKO-3: running self-KO counts. Snapshot at podium; do not mine the event ring.
   registerDiagProbe("selfKo", () => snapshotSelfKoTally());
+
+  // * BASKET-QA diagnostics contract: read-only per-cart basketId, live Rapier body/collider
+  // * signatures (actual runtime values, never constants), and bounded real spill history.
+  const RAPIER_SHAPE_NAMES = {
+    0: "ball",
+    1: "cuboid",
+    2: "capsule",
+    3: "segment",
+    4: "triangle",
+    5: "trimesh",
+    6: "polyline",
+    7: "halfspace",
+    8: "heightfield",
+    9: "convexPolyhedron",
+    10: "cylinder",
+    11: "cone",
+    12: "roundCuboid",
+    13: "roundTriangle",
+    14: "roundCylinder",
+    15: "roundCone",
+    16: "roundConvexPolyhedron",
+  };
+  registerDiagProbe("baskets", () => {
+    const rawCarts = deps.getCarts ? deps.getCarts() || [] : [];
+    const slots = deps.getNetSlots ? deps.getNetSlots() || [] : [];
+    const carts = [];
+    for (let i = 0; i < rawCarts.length; i += 1) {
+      const c = rawCarts[i];
+      if (!c) continue;
+      const slot = slots[i];
+      const basketId = c.cartBasketId ?? slot?.basketId ?? "groceries";
+      const body = c.body ?? null;
+      const bodySnap = body
+        ? {
+            mass: safeCall(() => body.mass()) ?? null,
+            linearDamping: safeCall(() => body.linearDamping()) ?? null,
+            angularDamping: safeCall(() => body.angularDamping()) ?? null,
+          }
+        : null;
+      /** @type {Array<Record<string, unknown>>} */
+      const colliders = [];
+      const colList = [];
+      const numCols = body ? (safeCall(() => body.numColliders()) ?? 0) : 0;
+      if (numCols > 0) {
+        for (let k = 0; k < numCols; k += 1) {
+          const col = safeCall(() => body.collider(k));
+          if (col) colList.push(col);
+        }
+      } else if (c.collider) {
+        colList.push(c.collider);
+      }
+      for (const col of colList) {
+        const shapeId = safeCall(() => col.shapeType());
+        const shape = (typeof shapeId === "number" && RAPIER_SHAPE_NAMES[shapeId])
+          ? RAPIER_SHAPE_NAMES[shapeId]
+          : (typeof shapeId === "string" ? shapeId : "unknown");
+        const entry = /** @type {Record<string, unknown>} */ ({
+          shape,
+          friction: safeCall(() => col.friction()) ?? null,
+        });
+        const he = safeCall(() => col.halfExtents?.());
+        if (he && typeof he.x === "number" && typeof he.y === "number" && typeof he.z === "number") {
+          entry.halfExtents = [he.x, he.y, he.z];
+        }
+        const radius = safeCall(() => col.radius?.());
+        if (typeof radius === "number" && Number.isFinite(radius)) {
+          entry.radius = radius;
+        }
+        const halfHeight = safeCall(() => col.halfHeight?.());
+        if (typeof halfHeight === "number" && Number.isFinite(halfHeight)) {
+          entry.halfHeight = halfHeight;
+        }
+        colliders.push(entry);
+      }
+      carts.push({
+        slot: typeof c.slotIndex === "number" ? c.slotIndex : i,
+        basketId,
+        physics: {
+          body: bodySnap,
+          colliders,
+        },
+      });
+    }
+    const spills = safeCall(() => deps.getBasketSpillHistory?.()) ?? [];
+    return { carts, spills };
+  });
 
   registerDiagProbe("unlocks", () => {
     /** @type {Record<string, unknown>} */

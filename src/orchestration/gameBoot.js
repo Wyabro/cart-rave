@@ -98,6 +98,12 @@ import { isShatterAnimating, triggerCartShatter } from "../cartShatter.js";
 // * which held the whole gameplay/render graph on the eager side of the gameBoot split.
 // * They now arrive here and are merged into `sessionBridgeCtx.current` below.
 import * as GroceryPool from "../effects/groceryPool.js";
+import {
+  getBasketSpillHistory,
+  setThemedBasketVisible,
+  spillViewPosition,
+  triggerThemedBasketSpill,
+} from "../effects/basketVisuals.js";
 import { dispatchKOEvent } from "../scoring/koReactors.js";
 import { armSpillBoost, shiftCargoLatchBy, stripLifeCargo } from "../cargoLoad.js";
 import {
@@ -674,6 +680,8 @@ export function bootGameSystems(ctx) {
   const loop = createLoopDeps({
     getGameLoopDriver: () => gameLoopDriver,
   });
+  refs.forceBasketSpill = (slotIndex) => loop.forceBasketSpill(slotIndex);
+  refs.getBasketSpillHistory = getBasketSpillHistory;
 
   // * MAIN-1 Lever D: countdown → running → podium → rematch lives in roundLifecycle.
   const round = createRoundLifecycle({
@@ -1307,9 +1315,27 @@ export function bootGameSystems(ctx) {
     // * lambdas exactly; the bridge live-reads this object, so nothing re-registers.
     clearNpcCartCache,
     resetReconciliationState,
-    hideCargoBay: (cart) => GroceryPool.hideCargoBay(cart),
+    hideCargoBay: (cart) => {
+      GroceryPool.hideCargoBay(cart);
+      setThemedBasketVisible(cart, false);
+    },
     triggerGrocerySpill: (slotKey, pos, quat, vel, count, cargoBay) => {
-      GroceryPool.triggerSpill(slotKey, pos, quat, vel, count, cargoBay);
+      const idx = Number(slotKey);
+      const cartRef = Number.isInteger(idx) ? (refs.allCartsRef?.[idx] ?? null) : null;
+      const viewPos = spillViewPosition(cartRef, localCartForConnId(), pos);
+      const handledThemed = triggerThemedBasketSpill({
+        scene,
+        cartId: String(slotKey),
+        basketId: cartRef?.cartBasketId,
+        cart: cartRef,
+        pos: viewPos,
+        quat,
+        vel,
+        count,
+      });
+      if (!handledThemed) {
+        GroceryPool.triggerSpill(slotKey, viewPos, quat, vel, count, cargoBay);
+      }
     },
     isShatterAnimating: (cart, nowMs) => isShatterAnimating(cart, nowMs),
     dispatchKOEvent: (koEvent, koCtx) => dispatchKOEvent(koEvent, koCtx),

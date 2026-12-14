@@ -26,6 +26,7 @@
  */
 
 import { CART_COLORS, PALETTE } from "../config.js";
+import { DEFAULT_BASKET_ID, normalizeBasketId } from "../../shared/baskets.js";
 import { DEFAULT_CART_PATTERN, normalizePatternId } from "./cartPatternConfig.js";
 import {
   DEFAULT_CART_THEME,
@@ -76,6 +77,7 @@ function getDefaultCustomization() {
     customHue: DEFAULT_CUSTOM_HUE,
     pattern: DEFAULT_CART_PATTERN,
     sunglassesStyle: DEFAULT_SUNGLASSES_STYLE,
+    basketId: DEFAULT_BASKET_ID,
   });
 }
 
@@ -84,7 +86,8 @@ function getDefaultCustomization() {
  * @typedef {import("./cartPatternConfig.js").CartPatternId} CartPatternId
  * @typedef {import("./cartThemeConfig.js").CartThemeId} CartThemeId
  * @typedef {import("./cartThemeConfig.js").SunglassesStyleId} SunglassesStyleId
- * @typedef {{ colorMode: ColorMode, color: string, customHue: number, pattern: CartPatternId, sunglassesStyle: SunglassesStyleId, hex: number, cssHex: string }} PlayerCustomization
+ * @typedef {import("../../shared/baskets.js").BasketId} BasketId
+ * @typedef {{ colorMode: ColorMode, color: string, customHue: number, pattern: CartPatternId, sunglassesStyle: SunglassesStyleId, basketId: BasketId, hex: number, cssHex: string }} PlayerCustomization
  */
 
 /**
@@ -238,6 +241,7 @@ function normalizeCustomization(raw) {
   let customHue = DEFAULT_CUSTOM_HUE;
   let pattern = DEFAULT_CART_PATTERN;
   let sunglassesStyle = DEFAULT_SUNGLASSES_STYLE;
+  let basketId = DEFAULT_BASKET_ID;
 
   if (raw && typeof raw === "object") {
     const obj = /** @type {Record<string, unknown>} */ (raw);
@@ -247,6 +251,9 @@ function normalizeCustomization(raw) {
     // * Legacy `theme` field is intentionally ignored — "rave" is the sole permanent theme.
     if (typeof obj.sunglassesStyle === "string") {
       sunglassesStyle = normalizeSunglassesStyleId(obj.sunglassesStyle);
+    }
+    if (typeof obj.basketId === "string") {
+      basketId = normalizeBasketId(obj.basketId);
     }
     if (obj.colorMode === "custom") colorMode = "custom";
     if (typeof obj.customHue === "number" && Number.isFinite(obj.customHue)) {
@@ -280,6 +287,7 @@ function normalizeCustomization(raw) {
     customHue,
     pattern,
     sunglassesStyle,
+    basketId,
     hex,
     cssHex: `#${hex.toString(16).padStart(6, "0")}`,
   };
@@ -296,6 +304,7 @@ function buildStoragePayload(normalized) {
     customHue: normalized.customHue,
     pattern: normalized.pattern,
     sunglassesStyle: normalized.sunglassesStyle,
+    basketId: normalized.basketId,
   };
 }
 
@@ -347,7 +356,7 @@ export function wireCustomizationStorageSync() {
 }
 
 /**
- * @param {{ colorMode?: ColorMode, color?: string, customHue?: number, pattern?: string, sunglassesStyle?: string }} input
+ * @param {{ colorMode?: ColorMode, color?: string, customHue?: number, pattern?: string, sunglassesStyle?: string, basketId?: string }} input
  * @returns {PlayerCustomization}
  */
 export function savePlayerCustomization(input = {}) {
@@ -362,6 +371,7 @@ export function savePlayerCustomization(input = {}) {
   let customHue = safeInput.customHue ?? current.customHue;
   let pattern = normalizePatternId(safeInput.pattern ?? current.pattern);
   let sunglassesStyle = normalizeSunglassesStyleId(safeInput.sunglassesStyle ?? current.sunglassesStyle);
+  const basketId = normalizeBasketId(safeInput.basketId ?? current.basketId);
 
   // * Reject locked cosmetics (menu should not offer them; belt-and-suspenders).
   const clamped = clampCustomizationToUnlocks({ colorMode, pattern, sunglassesStyle });
@@ -382,6 +392,7 @@ export function savePlayerCustomization(input = {}) {
     customHue,
     pattern,
     sunglassesStyle,
+    basketId,
   });
 
   writeCustomizationToStorage(normalized);
@@ -490,6 +501,20 @@ export function resolveCartSunglassesStyleForSlot(slot, ctx = {}) {
     return SUNGLASSES_STYLES[idx].id;
   }
   return normalizeSunglassesStyleId(slot?.sunglassesStyle);
+}
+
+/**
+ * Local humans use their saved basket. Other carts use the roster's basket,
+ * with Groceries as the fallback for old or unknown selections.
+ *
+ * @param {{ kind?: string, connId?: string, basketId?: string | null } | null | undefined} slot
+ * @param {{ youConnId?: string | null, isLocalHuman?: boolean }} [ctx]
+ * @returns {BasketId}
+ */
+export function resolveCartBasketForSlot(slot, ctx = {}) {
+  const isLocal = ctx.isLocalHuman ?? isLocalHumanSlot(slot, ctx.youConnId);
+  if (isLocal) return loadPlayerCustomization().basketId;
+  return normalizeBasketId(slot?.basketId);
 }
 
 /**

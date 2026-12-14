@@ -296,6 +296,8 @@ export function applySlowMoToDt(deps, dt) {
  * @property {(localSlotIndex: number) => void} updateRemoteCartNetTargets
  * @property {(localSlotIndex: number, snapshot: any) => void} syncRemoteCartBodiesForPrediction
  * @property {(slotIndex: number) => any | null} sampleAuthoritativeCartState
+ * @property {() => void} [pauseSpillsForReplay]
+ * @property {() => void} [resumeSpillsAfterReplay]
  * @property {(isHost: boolean) => any} getSimulationCallbacks
  * @property {(args: any) => void} runFixedPhysicsStep
  * @property {() => Array<any>} [getPendingInputs]
@@ -630,21 +632,26 @@ export function runPhysicsStep(loopState, deps, context) {
                 },
               };
 
-              for (let i = 0; i < replayInputs.length; i++) {
-                const input = replayInputs[i];
-                deps.runFixedPhysicsStep({
-                  world: deps.world,
-                  eventQueue: deps.eventQueue,
-                  allCarts,
-                  localCart,
-                  remoteInputs: null,
-                  npcs: [],
-                  dt: deps.CONFIG.fixedTimeStep,
-                  now: input.tClient,
-                  isHost: false,
-                  callbacks: replayCallbacks,
-                  localInputOverride: input.input,
-                });
+              try {
+                if (replayInputs.length) deps.pauseSpillsForReplay?.();
+                for (let i = 0; i < replayInputs.length; i++) {
+                  const input = replayInputs[i];
+                  deps.runFixedPhysicsStep({
+                    world: deps.world,
+                    eventQueue: deps.eventQueue,
+                    allCarts,
+                    localCart,
+                    remoteInputs: null,
+                    npcs: [],
+                    dt: deps.CONFIG.fixedTimeStep,
+                    now: input.tClient,
+                    isHost: false,
+                    callbacks: replayCallbacks,
+                    localInputOverride: input.input,
+                  });
+                }
+              } finally {
+                if (replayInputs.length) deps.resumeSpillsAfterReplay?.();
               }
 
               // * Post-replay: fold the correction delta into the eased visual offset.

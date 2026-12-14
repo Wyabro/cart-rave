@@ -7,7 +7,6 @@ import * as Netcode from "../netcode.js";
 import * as GameState from "../stores/gameStore.js";
 import * as Entities from "../entities.js";
 import * as HUD from "../hud.js";
-import * as GroceryPool from "../effects/groceryPool.js";
 import * as ArenaAmbience from "../ambience/arenaAmbience.js";
 import * as SfxSynth from "../sfxSynth.js";
 import { CONFIG } from "../config.js";
@@ -932,11 +931,7 @@ function ensureSuddenDeathStateAsNewHost() {
     setSuddenDeath: GameState.setSuddenDeath,
     sendHostRound: () => Netcode.sendHostRound(),
     onCartOutOfPlay: stopChargeSfxForCart,
-    // * Match the in-round SD entry path (updateGameFlow deps): release the torn-down
-    // * cart's spilled groceries too, or the promoted host keeps them on the floor.
-    doRespawn: (c) => Entities.doRespawn(c, {
-      onCartRespawn: (slotIndex) => GroceryPool.releaseByCartId(String(slotIndex)),
-    }),
+    doRespawn: Entities.doRespawn,
   });
 }
 

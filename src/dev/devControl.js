@@ -32,6 +32,7 @@ import { killFeedReactor } from "../scoring/koReactors.js";
  * @property {() => any | null | undefined} [getHud]  Live HUD facade (addKillFeedEntry, colorHexToCss).
  * @property {(slot: any | null | undefined) => number | string} [colorHexForSlot]
  * @property {() => Array<any> | null | undefined} [getAllCarts]
+ * @property {(slotIndex: number) => boolean} [forceBasketSpill]
  */
 
 /**
@@ -188,6 +189,28 @@ export function createDevControl(deps) {
       }
       deps.returnToMenu(String(reason));
       return commandOk(`Returned to menu (reason: ${reason}).`);
+    },
+
+    /**
+     * Triggers the real production basket spill route on `slot` (host + running,
+     * Friends/solo-gated in prod — BASKET-QA diagnostics contract).
+     * @param {number} slot
+     */
+    forceBasketSpill(slot) {
+      const blocked = requireHostRunningRound();
+      if (blocked) return blocked;
+      const slotIdx = Number(slot);
+      if (!Number.isInteger(slotIdx) || slotIdx < 0 || slotIdx > 3) {
+        return commandFail("bad-args", "Slot must be an integer 0–3.");
+      }
+      if (typeof deps.forceBasketSpill !== "function") {
+        return commandFail("unknown", "forceBasketSpill is not wired.");
+      }
+      const triggered = deps.forceBasketSpill(slotIdx);
+      if (!triggered) {
+        return commandFail("unknown", `Cart ${slotIdx} is unavailable for spill.`);
+      }
+      return commandOk(`Triggered basket spill on slot ${slotIdx}.`);
     },
   };
 

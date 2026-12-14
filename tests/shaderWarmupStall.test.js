@@ -32,14 +32,19 @@ describe("PORT-02B-SHADER / PORT-03A warm-up RT, mirror pass & respawn cache par
     expect(levelOrchSrc).toContain("cargoImSlots");
     expect(levelOrchSrc).toContain("revealedCargoBays");
     expect(levelOrchSrc).toContain("shatterProgramWarmup");
+    expect(levelOrchSrc).toContain("cartProgramWarmup");
+    expect(levelOrchSrc).toContain("installCartProgramWarmup");
     expect(levelOrchSrc).toContain("koHitmarkerProgramWarmup");
     expect(levelOrchSrc).toContain("waterFxProgramWarmup");
     expect(levelOrchSrc).toContain("ramStreakProgramWarmup");
   });
 
-  it("defers cart-part material disposal and keeps classic pattern cache-key parity across shatter respawn so WebGLProgram.usedTimes never drops to 0 mid-round (PORT-03A)", () => {
+  it("defers cart-part material disposal and keeps classic pattern cache-key parity across shatter respawn so WebGLProgram.usedTimes never drops to 0 mid-round (PORT-03A / BASKET-PERF-02)", () => {
+    const cartRaveGltfSrc = readFileSync(resolve(process.cwd(), "src/carts/cartRaveGltf.js"), "utf8");
     expect(shatterSrc).toContain("deferPartMaterialDispose");
     expect(entitiesSrc).toContain("cleanupShatter(cart, sceneRef, { deferPartMaterialDispose: true })");
     expect(entitiesSrc).toContain('applyCartPattern(cart.mesh, cart.cartPatternId || "classic"');
+    expect(cartRaveGltfSrc).toContain("export function installCartProgramWarmup");
+    expect(cartRaveGltfSrc).toContain('group.name = "cartProgramWarmup"');
   });
 });

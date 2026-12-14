@@ -3,12 +3,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   __netcodeTestHooks as hooks,
+  applySnapshotToCartBody,
   noteOptimisticSpill,
   clearOptimisticSpillForSlot,
   getHostSeq,
   registerGameCallbacks,
+  sendP2PEvent,
   setRefs,
 } from "../../src/netcode.js";
+import * as P2P from "../../src/netcode/p2p.js";
 import { MSG } from "../../shared/protocol.js";
 
 describe("SPILL-DOUBLE-VFX-1 — optimistic spill deduplication and wire eid dedupe", () => {
@@ -184,5 +187,114 @@ describe("SPILL-DOUBLE-VFX-1 — optimistic spill deduplication and wire eid ded
     }, "hostConn");
 
     expect(triggerGrocerySpillMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("queues host MSG.spill while peer DataChannel is not open and flushes on peer open", () => {
+    hooks.setHostStateForTest({
+      isHost: true,
+      youConnId: "guest-new-host",
+      netSlots: [
+        { slotId: 0, kind: "human", connId: "guest-new-host" },
+        { slotId: 1, kind: "human", connId: "late-peer" },
+        { slotId: 2, kind: "npc", connId: null },
+      ],
+    });
+
+    const delivered = [];
+    let peerOpen = false;
+    const sendSpy = vi.spyOn(P2P, "sendEventToPeer").mockImplementation((connId, data) => {
+      if (!peerOpen) return false;
+      delivered.push({ connId, data });
+      return true;
+    });
+
+    const spillPayload = {
+      type: MSG.spill,
+      eid: "s12.0.1",
+      slotId: 0,
+      pos: { x: 0, y: 1, z: 0 },
+      quat: { x: 0, y: 0, z: 0, w: 1 },
+      vel: { x: 1, y: 0, z: 0 },
+      count: 6,
+    };
+
+    // Immediate post-migration spill before peer DataChannel opens -> queued
+    sendP2PEvent(spillPayload);
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+    expect(delivered).toHaveLength(0);
+
+    // Peer DataChannel opens -> queued spill flushes cleanly
+    peerOpen = true;
+    hooks.flushPendingHostP2PEventsForTest("late-peer");
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0]).toEqual({ connId: "late-peer", data: spillPayload });
+
+    // Flushing again does not re-send already-delivered events
+    hooks.flushPendingHostP2PEventsForTest("late-peer");
+    expect(delivered).toHaveLength(1);
+
+    // Subsequent spill while already open delivers immediately
+    const secondSpill = { ...spillPayload, eid: "s45.0.2" };
+    sendP2PEvent(secondSpill);
+    expect(delivered).toHaveLength(2);
+    expect(delivered[1].data.eid).toBe("s45.0.2");
+  });
+
+  it("BASKET-SYNC-01: applySnapshotToCartBody syncs host lifeCargoPoints/hasSpilled onto owning non-host cart", () => {
+    const body = {
+      setTranslation: vi.fn(),
+      setRotation: vi.fn(),
+      setLinvel: vi.fn(),
+      setAngvel: vi.fn(),
+    };
+    const localCart = {
+      slotIndex: 0,
+      body,
+      lifeCargoPoints: 3,
+      cargoFullness01: 3 / 8,
+      hasSpilled: false,
+    };
+
+    applySnapshotToCartBody(localCart, {
+      p: [1, 2, 3],
+      q: [0, 0, 0, 1],
+      lv: [0, 0, 0],
+      av: [0, 0, 0],
+      lc: 8,
+      s: false,
+    });
+    expect(localCart.lifeCargoPoints).toBe(8);
+    expect(localCart.cargoFullness01).toBe(1);
+    expect(localCart.hasSpilled).toBe(false);
+
+    applySnapshotToCartBody(localCart, {
+      p: [1, 2, 3],
+      q: [0, 0, 0, 1],
+      lv: [0, 0, 0],
+      av: [0, 0, 0],
+      lc: 0,
+      s: true,
+    });
+    expect(localCart.lifeCargoPoints).toBe(0);
+    expect(localCart.cargoFullness01).toBe(0);
+    expect(localCart.hasSpilled).toBe(true);
+  });
+
+  it("BASKET-SYNC-01: remote MSG.spill with count 0 or fillLevel 0 emits no phantom spill", () => {
+    hooks.setAuthorityModeForTest(false);
+    hooks.dispatchP2P({
+      type: MSG.spill,
+      eid: "s103.0.1",
+      slotId: 0,
+      pos: { x: 0, y: 0.5, z: 0 },
+      quat: { x: 0, y: 0, z: 0, w: 1 },
+      vel: { x: 0, y: 0, z: 0 },
+      count: 0,
+      fillLevel: 0,
+    }, "hostConn");
+
+    expect(triggerGrocerySpillMock).not.toHaveBeenCalled();
+    expect(hideCargoBayMock).toHaveBeenCalledTimes(1);
+    expect(stripLifeCargoMock).toHaveBeenCalledTimes(1);
   });
 });

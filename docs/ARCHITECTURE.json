@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-13T04:36:54.414Z",
-    "commit": "b0c49777"
+    "at": "2026-12-14T19:58:25.505Z",
+    "commit": "4cb4e31e"
   },
-  "source_digest": "910fb5fc",
+  "source_digest": "766b4294",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -402,6 +402,7 @@
         "src/cartShatter.js",
         "src/effects.js",
         "src/effects/ambientParticles.js",
+        "src/effects/basketVisuals.js",
         "src/effects/beatClock.js",
         "src/effects/billboard.js",
         "src/effects/crowd.js",
@@ -416,7 +417,7 @@
         "src/effects/visuals.js",
         "src/effects/waterDeathFx.js"
       ],
-      "file_count": 17,
+      "file_count": 18,
       "edges": [
         {
           "to": "rendering-and-postfx",
@@ -708,6 +709,7 @@
         "shared/analyticsConstants.js",
         "shared/arenaPool.js",
         "shared/assetCache.js",
+        "shared/baskets.js",
         "shared/npcNames.js",
         "shared/palette.js",
         "shared/protocol.js",
@@ -717,7 +719,7 @@
         "shared/wsMessageLimits.js",
         "src/npcNames.js"
       ],
-      "file_count": 11,
+      "file_count": 12,
       "edges": [
         {
           "to": "networking-client",
@@ -1650,7 +1652,8 @@
       "Mark your row active. Edit only your files and your row. Check git status first.",
       "Proceed with reversible work in scope. Ask Wyatt before major design or architecture",
       "Run focused checks. Record the result, remaining risk and next owner in your row.",
-      "Commit related work together. Stage explicit paths only. Never use git add -A."
+      "Commit related work together in checkpoint commits per verified wave (do not stack",
+      "Keep TASKS.md concise: when checkpointing a completed wave, archive"
     ],
     "routing": [
       "Wyatt decides product scope, game feel, major art changes and releases.",

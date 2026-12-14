@@ -13,6 +13,7 @@ import {
 import { isShatterAnimating, updateShatterEffect } from "./cartShatter.js";
 import * as GroceryPool from "./effects/groceryPool.js";
 import { updateCargoLoad } from "./cargoLoad.js";
+import { updateBasketVisuals } from "./effects/basketVisuals.js";
 import { updateDirectiveEngine, getActiveDirective } from "./directives/directiveEngine.js";
 import { updateWaterDeathFx } from "./effects/waterDeathFx.js";
 import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
@@ -264,6 +265,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     Effects.updateRamBoostStreaks(now);
 
     GroceryPool.update(dt, now);
+    updateBasketVisuals(allCarts, dt, now);
 
     // * Living Cargo — sync cargo-bay fullness (the cart IS the scoreboard), post-spill
     // * restock, top-heavy fullness state, and cargo announcer moments from round scores.

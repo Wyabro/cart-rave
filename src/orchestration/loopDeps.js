@@ -9,13 +9,19 @@ import * as HUD from "../hud.js";
 import * as Input from "../input.js";
 import * as AudioManager from "../audioManager.js";
 import * as GroceryPool from "../effects/groceryPool.js";
+import {
+  pauseBasketSpillsForReplay,
+  setThemedBasketVisible,
+  spillViewPosition,
+  triggerThemedBasketSpill,
+} from "../effects/basketVisuals.js";
 import { updateCartVisuals } from "../carts/cart.js";
 import { triggerCartShatter } from "../cartShatter.js";
 import {
   getDirectiveKoRewardMultiplier,
   onHostSpill as directiveOnHostSpill,
 } from "../directives/directiveEngine.js";
-import { armSpillBoost, spillCountForCart, stripLifeCargo } from "../cargoLoad.js";
+import { armSpillBoost, cargoFillLevelFor, spillCountForCart, stripLifeCargo } from "../cargoLoad.js";
 import { announcerDirectorOnFall } from "../announcer/announcerDirector.js";
 import { recordDiagEvent } from "../utils/diagnostics.js";
 import { MSG } from "../config.js";
@@ -37,6 +43,9 @@ export function createLoopDeps(deps) {
 
   /** @type {ReturnType<typeof setTimeout> | null} */
   let hostAwayTimerId = null;
+  let spillEventSeq = 0;
+  /** @type {((slotIndex: number) => boolean) | null} */
+  let forceBasketSpillImpl = null;
 
   function shouldPumpHiddenHost() {
     const phase = GameState.getRoundState().phase;
@@ -224,18 +233,36 @@ export function createLoopDeps(deps) {
       onSpill: (slotIndex, pos, quat, vel, cargoBay) => {
         const carts = getAllCartsRef();
         const cartRef = carts?.[slotIndex];
-        const spillCount = spillCountForCart(cartRef);
-        GroceryPool.triggerSpill(String(slotIndex), pos, quat, vel, spillCount, cargoBay || cartRef?.cargoBay || null);
+        const fillLevel = cargoFillLevelFor(cartRef?.lifeCargoPoints);
+        const spillCount = fillLevel <= 0 ? 0 : spillCountForCart(cartRef);
+        const hostSeq = typeof Netcode.getHostSeq === "function" ? Netcode.getHostSeq() : 0;
+        const eventId = `s${hostSeq}.${slotIndex}.${++spillEventSeq}`;
+        const viewPos = spillViewPosition(cartRef, getLocalCart(), pos);
+        const handledThemed = triggerThemedBasketSpill({
+          scene,
+          cartId: String(slotIndex),
+          basketId: cartRef?.cartBasketId,
+          cart: cartRef,
+          pos: viewPos,
+          quat,
+          vel,
+          count: spillCount,
+          fillLevel,
+          eventId,
+        });
+        if (!handledThemed) {
+          GroceryPool.triggerSpill(String(slotIndex), viewPos, quat, vel, spillCount, cargoBay || cartRef?.cargoBay || null, eventId);
+        }
         // * Always clear every cargoBay under the cart mesh (ref can be stale after rebuild).
         GroceryPool.hideCargoBay(cartRef || cargoBay);
+        setThemedBasketVisible(cartRef, false);
         stripLifeCargo(cartRef);
         armSpillBoost(cartRef);
         // * Living Store "Spill Bonus" — host awards the recent rammer while active.
         directiveOnHostSpill(slotIndex);
-        triggerSpillNetcode(slotIndex, pos, quat, vel, cargoBay, spillCount);
+        triggerSpillNetcode(slotIndex, pos, quat, vel, cargoBay, spillCount, eventId, fillLevel);
       },
       onCartRespawn: (slotIndex) => {
-        GroceryPool.releaseByCartId(String(slotIndex));
         Netcode.clearOptimisticSpillForSlot?.(slotIndex);
       },
       getWorld,
@@ -267,14 +294,32 @@ export function createLoopDeps(deps) {
         const quat = spillCart.body.rotation();
         const vel = spillCart.body.linvel();
         const cargoBay = spillCart.cargoBay;
-        const spillCount = spillCountForCart(spillCart);
-        GroceryPool.triggerSpill(String(spillCart.slotIndex), pos, quat, vel, spillCount, cargoBay);
+        const fillLevel = cargoFillLevelFor(spillCart.lifeCargoPoints);
+        const spillCount = fillLevel <= 0 ? 0 : spillCountForCart(spillCart);
+        const hostSeq = typeof Netcode.getHostSeq === "function" ? Netcode.getHostSeq() : 0;
+        const eventId = `s${hostSeq}.${spillCart.slotIndex}.${++spillEventSeq}`;
+        const handledThemed = triggerThemedBasketSpill({
+          scene,
+          cartId: String(spillCart.slotIndex),
+          basketId: spillCart.cartBasketId,
+          cart: spillCart,
+          pos,
+          quat,
+          vel,
+          count: spillCount,
+          fillLevel,
+          eventId,
+        });
+        if (!handledThemed) {
+          GroceryPool.triggerSpill(String(spillCart.slotIndex), pos, quat, vel, spillCount, cargoBay, eventId);
+        }
         GroceryPool.hideCargoBay(spillCart);
+        setThemedBasketVisible(spillCart, false);
         stripLifeCargo(spillCart);
         armSpillBoost(spillCart);
         // * Living Store "Spill Bonus" — host awards the recent rammer while active.
         directiveOnHostSpill(spillCart.slotIndex);
-        triggerSpillNetcode(spillCart.slotIndex, pos, quat, vel, cargoBay, spillCount);
+        triggerSpillNetcode(spillCart.slotIndex, pos, quat, vel, cargoBay, spillCount, eventId, fillLevel);
       },
       get partySocket() { return Netcode.getPartySocket(); },
       get recordColliderHandles() { return getRecordColliderHandles(); },
@@ -329,7 +374,18 @@ export function createLoopDeps(deps) {
       },
     };
 
+    // Replay shares the live Rapier world. Only live steps should move cosmetic debris.
+    /** @type {any[]} */
+    const pausedDebris = [];
     const physicsDeps = {
+      pauseSpillsForReplay() {
+        GroceryPool.pauseSpillsForReplay(pausedDebris);
+        pauseBasketSpillsForReplay(pausedDebris);
+      },
+      resumeSpillsAfterReplay() {
+        for (const body of pausedDebris) body.setEnabled(true);
+        pausedDebris.length = 0;
+      },
       ...sharedLoopGetters,
       get world() { return getWorld(); },
       get eventQueue() { return getEventQueue(); },
@@ -357,6 +413,16 @@ export function createLoopDeps(deps) {
       netcode: Netcode,
     };
 
+    // * Expose real production spill route for host-gated __ccDiag.control.forceBasketSpill.
+    forceBasketSpillImpl = (slotIndex) => {
+      const carts = getAllCartsRef();
+      const cartRef = carts?.[slotIndex];
+      if (!cartRef?.body) return false;
+      cartRef.hasSpilled = true;
+      hostSimCallbacks.onSpill(cartRef);
+      return true;
+    };
+
     gameCtx.attachDeps({
       visual: visualDeps,
       gameFlow: gameFlowDeps,
@@ -372,5 +438,6 @@ export function createLoopDeps(deps) {
     armHostAwayTimerIfNeeded,
     refreshHiddenHostLifecycle,
     attachPhaseDeps,
+    forceBasketSpill: (slotIndex) => (forceBasketSpillImpl ? forceBasketSpillImpl(slotIndex) : false),
   };
 }

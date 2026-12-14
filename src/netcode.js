@@ -34,6 +34,12 @@ import { getQualityTier } from "./utils/qualityMode.js";
 import { STORAGE_KEYS, storageGet, storageSet } from "./utils/storage.js";
 import { HOST_MIGRATION_COOLDOWN_MS, PROTOCOL_VERSION } from "../shared/protocol.js";
 import { MAX_QUICKPLAY_SHARDS, isQuickplayRoom } from "../shared/roomCodes.js";
+import { assignNpcBaskets, isGlbBasket } from "../shared/baskets.js";
+import {
+  setPendingSpillEventId,
+  setPendingSpillFillLevel,
+  setThemedBasketVisible,
+} from "./effects/basketVisuals.js";
 
 import { getRoundClockNowMs } from "./roundClock.js";
 import { getPodiumEndLatchState } from "./utils/podiumEndLatch.js";
@@ -246,6 +252,11 @@ const seenFallPresentationEids = new Map();
 const seenCollisionPresentationEids = new Map();
 /** @type {Map<string, number>} NET-PRES-1 / SPILL-DOUBLE-VFX-1 spill eid → last-seen ms */
 const seenSpillPresentationEids = new Map();
+/** Bounded per-peer queue for host one-shot P2P events (e.g. MSG.spill) fired while a peer's DataChannel is still opening (e.g. post-migration). */
+const MAX_PENDING_HOST_P2P_EVENTS_PER_PEER = 16;
+const PENDING_HOST_P2P_EVENT_TTL_MS = 10000;
+/** @type {Map<string, Array<{ payload: object, queuedAtMs: number }>>} */
+const pendingHostP2PEventsByConnId = new Map();
 /** @type {Map<number, number>} SPILL-DOUBLE-VFX-1 optimistic local spill slot → performance.now() */
 const recentOptimisticSpillBySlot = new Map();
 const SPILL_OPTIMISTIC_DEDUPE_MS = 2500;
@@ -309,6 +320,7 @@ export function slotsFingerprint(slots) {
       + `:${s.lookHex ?? ""}`
       + `:${s.patternId ?? ""}`
       + `:${s.sunglassesStyle ?? ""}`
+      + `:${s.basketId ?? ""}`
       + `:${s.isReady ? 1 : 0}`
       + `:${s.isPlayReady ? 1 : 0}`;
   }
@@ -1793,6 +1805,18 @@ export function applySnapshotToCartBody(cart, snap) {
     cart.isRamBoosting = false;
     cart.isBoosting = false;
   }
+
+  // * Life-scoped cargo authority (BASKET-SYNC-01): mirror applyCartState so the
+  // * owning non-host's mounted basket fill + mass curve stay synced with host truth
+  // * without disturbing predicted pose/velocity replay.
+  if (typeof snap.s === "boolean") {
+    cart.hasSpilled = snap.s;
+  }
+  if (typeof snap.lc === "number" && Number.isFinite(snap.lc)) {
+    const full = Math.max(1, CONFIG.cargo?.fullScore ?? 8);
+    cart.lifeCargoPoints = Math.max(0, Math.min(full, snap.lc | 0));
+    cart.cargoFullness01 = cart.lifeCargoPoints / full;
+  }
 }
 
 /**
@@ -2082,6 +2106,10 @@ export function applyCartState(cart, snap, options = {}) {
     // * Host-authoritative spill flag: if the cart has spilled, basket cargo must go.
     if (snap.s) {
       callbacks.hideCargoBay(cart);
+      setThemedBasketVisible(cart, false);
+    } else if (isGlbBasket(cart.cartBasketId)) {
+      if (cart.cargoBay) cart.cargoBay.visible = false;
+      setThemedBasketVisible(cart, typeof snap.c === "boolean" ? snap.c : true);
     } else if (cart.cargoBay) {
       // * Respect snap.c when provided so snap.c === false && snap.s === false stays hidden.
       cart.cargoBay.visible = typeof snap.c === "boolean" ? snap.c : true;
@@ -2095,10 +2123,15 @@ export function applyCartState(cart, snap, options = {}) {
     if (!snap.s && cart._shatterState && !callbacks.isShatterAnimating(cart, performance.now())) {
       doRespawnRef?.(cart);
     }
-  } else if (typeof snap.c === "boolean" && cart.cargoBay && !cart.hasSpilled) {
+  } else if (typeof snap.c === "boolean" && !cart.hasSpilled) {
     // Only update visibility if the cart has NOT spilled locally.
     // Once spilled, the local VFX manages visibility until respawn.
-    cart.cargoBay.visible = snap.c;
+    if (isGlbBasket(cart.cartBasketId)) {
+      if (cart.cargoBay) cart.cargoBay.visible = false;
+      setThemedBasketVisible(cart, snap.c);
+    } else if (cart.cargoBay) {
+      cart.cargoBay.visible = snap.c;
+    }
   }
 
   // * Life-scoped cargo weight (CARGO-WT-1) — host padding byte; drives bay/handling.
@@ -2572,6 +2605,7 @@ function stopHostSendLoop() {
   lastHostSendTickMs = 0;
   clearHostCollisionBatch();
   pendingHostFallEvents = [];
+  pendingHostP2PEventsByConnId.clear();
 }
 
 function stopKeepaliveLoop() {
@@ -2732,7 +2766,9 @@ export function serializeCartToWire(c) {
     ch: Boolean(c.isChargingBoost),
     // * Carries the release mode while `b` is true; charge state is false by then.
     bc: Boolean(c.nitroStreakCharged),
-    c: c.cargoBay ? Boolean(c.cargoBay.visible) : true,
+    c: isGlbBasket(c.cartBasketId)
+      ? Boolean(c.mesh?.userData?.themedBasketState?.wrapper?.visible ?? !c.hasSpilled)
+      : (c.cargoBay ? Boolean(c.cargoBay.visible) : true),
     s: Boolean(c.hasSpilled),
     lc: Math.max(0, Math.min(255, Number(c.lifeCargoPoints) || 0)) | 0,
   };
@@ -3164,7 +3200,8 @@ function applyHostMigration(msg) {
         }
       },
       onInput: handleRemoteClientInput,
-      onState: handleP2PMessage
+      onState: handleP2PMessage,
+      onPeerOpen: flushPendingHostP2PEvents,
     });
     // * New host starts hostSeq at 0 — every client must clear the reconcile gate
     // * and pending prediction inputs or seq > lastReconciledSnapSeq never fires.
@@ -3182,6 +3219,7 @@ function applyHostMigration(msg) {
   lastAttributionCache = null;
   clearHostCollisionBatch();
   pendingHostFallEvents = [];
+  pendingHostP2PEventsByConnId.clear();
   remoteInputsByConnId.clear();
   remoteInputQueuesByConnId.clear();
   remoteNitroLatchedByConnId.clear();
@@ -3295,8 +3333,8 @@ function applyHostMigration(msg) {
  */
 export function sendColorPick(color) {
   if (!partySocket || partySocket.readyState !== WebSocket.OPEN) return;
-  const { hex: lookHex, pattern: patternId, sunglassesStyle } = loadPlayerCustomization();
-  partySocket.send(JSON.stringify({ type: MSG.colorPick, color, lookHex, patternId, sunglassesStyle }));
+  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId } = loadPlayerCustomization();
+  partySocket.send(JSON.stringify({ type: MSG.colorPick, color, lookHex, patternId, sunglassesStyle, basketId }));
 }
 
 /**
@@ -3349,19 +3387,20 @@ export function sendHostPresent({ retry = true } = {}) {
 /** Pushes updated cosmetics to the server (Customize menu mid-session). */
 export function syncCartLookToServer() {
   if (!partySocket || partySocket.readyState !== WebSocket.OPEN) return;
-  const { hex: lookHex, pattern: patternId, sunglassesStyle } = loadPlayerCustomization();
-  partySocket.send(JSON.stringify({ type: MSG.cartLook, lookHex, patternId, sunglassesStyle }));
+  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId } = loadPlayerCustomization();
+  partySocket.send(JSON.stringify({ type: MSG.cartLook, lookHex, patternId, sunglassesStyle, basketId }));
 }
 
 /** Solo / offline path: patch cosmetics on the local human slot in netSlots. */
 export function syncLocalSlotLookHex() {
   if (!youConnId) return;
-  const { hex: lookHex, pattern: patternId, sunglassesStyle } = loadPlayerCustomization();
+  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId } = loadPlayerCustomization();
   const idx = strictSlotIndexForConn(youConnId);
   if (idx < 0 || !netSlots[idx]) return;
   netSlots[idx].lookHex = lookHex;
   netSlots[idx].patternId = patternId;
   netSlots[idx].sunglassesStyle = sunglassesStyle;
+  netSlots[idx].basketId = basketId;
 }
 
 /**
@@ -3418,11 +3457,11 @@ export function initNetcode(roomOverride) {
       storageSet(STORAGE_KEYS.username, savedUsername);
     }
     const colorToSend = resolveServerColorPick();
-    const { hex: lookHex, pattern: patternId, sunglassesStyle } = loadPlayerCustomization();
+    const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId } = loadPlayerCustomization();
 
     if (modeAtConnect === "testdrive") {
       netSlots = declashNpcSlotColors([
-        { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle },
+        { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle, basketId },
         { slotId: 1, kind: "empty", connId: null, name: "", color: "blue" },
         { slotId: 2, kind: "empty", connId: null, name: "", color: "green" },
         { slotId: 3, kind: "empty", connId: null, name: "", color: "yellow" },
@@ -3437,11 +3476,12 @@ export function initNetcode(roomOverride) {
         [npcColors[i], npcColors[j]] = [npcColors[j], npcColors[i]];
       }
       netSlots = declashNpcSlotColors([
-        { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle },
+        { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle, basketId },
         { slotId: 1, kind: "npc", connId: null, name: npcNames[1], color: npcColors[0] },
         { slotId: 2, kind: "npc", connId: null, name: npcNames[2], color: npcColors[1] },
         { slotId: 3, kind: "npc", connId: null, name: npcNames[3], color: npcColors[2] },
       ]);
+      assignNpcBaskets(netSlots);
     }
 
     callbacks.markFirstHelloReceived();
@@ -3728,7 +3768,8 @@ export function initNetcode(roomOverride) {
             }
           },
           onInput: handleRemoteClientInput,
-          onState: handleP2PMessage
+          onState: handleP2PMessage,
+          onPeerOpen: flushPendingHostP2PEvents,
         });
         // * Gate WebRTC PC creation on TURN credentials (or timeout) so offers/answers
         // * are not built STUN-only while credentials are still in flight.
@@ -3875,7 +3916,8 @@ export function initNetcode(roomOverride) {
           const old = netSlots[i];
           return (old?.lookHex ?? null) !== (s?.lookHex ?? null)
             || (old?.patternId ?? null) !== (s?.patternId ?? null)
-            || (old?.sunglassesStyle ?? null) !== (s?.sunglassesStyle ?? null);
+            || (old?.sunglassesStyle ?? null) !== (s?.sunglassesStyle ?? null)
+            || (old?.basketId ?? null) !== (s?.basketId ?? null);
         });
 
         const kindsChanged = merged.some(
@@ -3982,6 +4024,9 @@ export function initNetcode(roomOverride) {
         }
         for (const id of peerReconnectAttemptCountByConnId.keys()) {
           if (!liveConnIds.has(id)) peerReconnectAttemptCountByConnId.delete(id);
+        }
+        for (const id of pendingHostP2PEventsByConnId.keys()) {
+          if (!liveConnIds.has(id)) pendingHostP2PEventsByConnId.delete(id);
         }
         // * Terminate WebRTC peer connections that are no longer in live slots
         P2P.prunePeers(liveConnIds);
@@ -4404,6 +4449,9 @@ export function getAuthoritativeRoomLevelId() {
 export function sendHostRound() {
   if (!partySocket || !isHost) return;
   const state = GameState.getRoundState();
+  if (state.phase === "lobby" || state.phase === "countdown") {
+    pendingHostP2PEventsByConnId.clear();
+  }
   // * Prefer room latch over menu preference so host migration rematch keeps the
   // * arena everyone was playing (new host's localStorage may differ).
   const currentLevelId =
@@ -4438,8 +4486,65 @@ export function sendPlayAgain() {
   }
 }
 
+function queuePendingHostP2PEvent(connId, payload, nowMs) {
+  let queue = pendingHostP2PEventsByConnId.get(connId);
+  if (!queue) {
+    queue = [];
+    pendingHostP2PEventsByConnId.set(connId, queue);
+  }
+  // Evict expired events first so a quiet reconnect never overflows on stale entries.
+  while (queue.length > 0 && nowMs - queue[0].queuedAtMs > PENDING_HOST_P2P_EVENT_TTL_MS) {
+    queue.shift();
+  }
+  while (queue.length >= MAX_PENDING_HOST_P2P_EVENTS_PER_PEER) {
+    queue.shift();
+  }
+  queue.push({ payload, queuedAtMs: nowMs });
+}
+
+function flushPendingHostP2PEvents(connId) {
+  if (!isHost || !connId) return;
+  const queue = pendingHostP2PEventsByConnId.get(connId);
+  if (!queue || queue.length === 0) return;
+  pendingHostP2PEventsByConnId.delete(connId);
+  const nowMs = getMonotonicNow();
+  for (let i = 0; i < queue.length; i += 1) {
+    const entry = queue[i];
+    if (nowMs - entry.queuedAtMs > PENDING_HOST_P2P_EVENT_TTL_MS) continue;
+    if (!P2P.sendEventToPeer(connId, entry.payload)) {
+      // Channel closed mid-flush — re-queue remaining unexpired events.
+      const remaining = queue
+        .slice(i)
+        .filter((item) => nowMs - item.queuedAtMs <= PENDING_HOST_P2P_EVENT_TTL_MS);
+      if (remaining.length > 0) {
+        pendingHostP2PEventsByConnId.set(connId, remaining);
+      }
+      return;
+    }
+  }
+}
+
 export function sendP2PEvent(payload) {
-  P2P.sendToAll(payload);
+  if (!isHost) {
+    P2P.sendToAll(payload);
+    return;
+  }
+  const remoteHumanIds = [];
+  for (const slot of netSlots) {
+    if (slot && slot.kind === "human" && slot.connId && slot.connId !== youConnId) {
+      remoteHumanIds.push(slot.connId);
+    }
+  }
+  if (remoteHumanIds.length === 0) {
+    P2P.sendToAll(payload);
+    return;
+  }
+  const nowMs = getMonotonicNow();
+  for (const connId of remoteHumanIds) {
+    if (!P2P.sendEventToPeer(connId, payload)) {
+      queuePendingHostP2PEvent(connId, payload, nowMs);
+    }
+  }
 }
 
 /**
@@ -4715,6 +4820,7 @@ export const __netcodeTestHooks = {
     sparseCartHoleConsecutiveTicks.clear();
     sparseCartHoleWarned.clear();
   },
+  flushPendingHostP2PEventsForTest: (connId) => flushPendingHostP2PEvents(connId),
   setPartySocketForTest: (socket) => { partySocket = socket; },
   /** HOST-SNAP-PUMP-1: arm/disarm + frame tick without a live game loop. */
   setGetAllCartsForTest: (fn) => {
@@ -5058,6 +5164,16 @@ function handleRemoteSpill(msg) {
     if (markPresentationEid(seenSpillPresentationEids, msg.eid, nowFx)) return;
   }
 
+  // * Capture pre-strip fill level for themed basket knockouts (prefer host-stamped wire value).
+  let wireFillLevel = null;
+  if (typeof msg.fillLevel === "number" && Number.isFinite(msg.fillLevel)) {
+    wireFillLevel = Math.max(0, Math.min(3, Math.floor(msg.fillLevel)));
+  } else if (cart && typeof cart.lifeCargoPoints === "number" && Number.isFinite(cart.lifeCargoPoints)) {
+    const full = Math.max(1, CONFIG.cargo?.fullScore ?? 8);
+    const life = Math.max(0, Math.min(full, cart.lifeCargoPoints));
+    wireFillLevel = life <= 0 ? 0 : (life >= full ? 3 : (life / full < 0.5 ? 1 : 2));
+  }
+
   // * Do NOT early return if cart.hasSpilled is true.
   // * The host sends this exactly once. If snap.s arrived first, we still need the VFX.
   // * We only set hasSpilled if it wasn't already, to avoid stepping on respawn logic.
@@ -5073,19 +5189,27 @@ function handleRemoteSpill(msg) {
   const optimisticTime = isLocalVictim ? recentOptimisticSpillBySlot.get(idx) : null;
   const alreadyOptimisticallySpilled = optimisticTime != null && (nowFx - optimisticTime < SPILL_OPTIMISTIC_DEDUPE_MS);
 
+  const wireCount = typeof msg.count === "number" && Number.isFinite(msg.count)
+    ? Math.max(0, Math.floor(msg.count))
+    : 6;
+
   if (alreadyOptimisticallySpilled) {
     // * SPILL-DOUBLE-VFX-1: local prediction already fired GroceryPool.triggerSpill ~1 RTT
     // * ago. Consume the optimistic token and skip re-triggering grocery physics/VFX/SFX.
     recentOptimisticSpillBySlot.delete(idx);
-  } else {
+  } else if (wireCount > 0 && wireFillLevel !== 0) {
+    setPendingSpillEventId(typeof msg.eid === "string" && msg.eid.length > 0 ? msg.eid : null);
+    setPendingSpillFillLevel(wireFillLevel);
     callbacks.triggerGrocerySpill(
       String(idx),
       msg.pos,
       msg.quat,
       msg.vel,
-      typeof msg.count === "number" && msg.count > 0 ? msg.count : 6,
+      wireCount,
       cart?.cargoBay ?? null,
     );
+    setPendingSpillEventId(null);
+    setPendingSpillFillLevel(null);
   }
 
   if (shouldCreditLocalSpill(msg.attackerSlotIndex, localSlot)) {

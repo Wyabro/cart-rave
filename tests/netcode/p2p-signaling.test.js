@@ -923,4 +923,31 @@ describe("P2P Bundle 2 robustness fixes", () => {
     expect(createdPCs).toHaveLength(2);
     expect(sent.filter((m) => m.type === MSG.sdpOffer)).toHaveLength(1);
   });
+
+  it("sendEventToPeer returns false until DC opens and fires onPeerOpen on host", async () => {
+    const opened = [];
+    P2P.initP2P({
+      host: true,
+      sendSignal: () => {},
+      onInput: () => {},
+      onState: () => {},
+      onPeerOpen: (connId) => opened.push(connId),
+    });
+
+    // Before PC exists
+    expect(P2P.sendEventToPeer("late1", { type: MSG.spill, eid: "s12.0.1" })).toBe(false);
+
+    await P2P.initiateP2PConnection("late1");
+    const dc = createdPCs[0].dataChannels[0];
+    expect(dc.readyState).toBe("connecting");
+    expect(P2P.sendEventToPeer("late1", { type: MSG.spill, eid: "s12.0.1" })).toBe(false);
+    expect(opened).toEqual([]);
+
+    // Opening the DataChannel notifies host and allows immediate delivery
+    dc._open();
+    expect(opened).toEqual(["late1"]);
+    expect(P2P.sendEventToPeer("late1", { type: MSG.spill, eid: "s12.0.1" })).toBe(true);
+    expect(dc.sent).toHaveLength(1);
+    expect(JSON.parse(dc.sent[0])).toEqual({ type: MSG.spill, eid: "s12.0.1" });
+  });
 });

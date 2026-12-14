@@ -19,6 +19,7 @@ import { spawnTrashBurst } from "../effects.js";
 import { playGrocerySpill } from "../sfxSynth.js";
 import { GROCERY_DEFINITIONS } from "./groceryDefinitions.js";
 import { publicUrl } from "../utils/publicUrl.js";
+import { peekPendingSpillEventId, recordBasketSpillEvent } from "./basketVisuals.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -138,6 +139,7 @@ let worldRef = null;
  *   meshRef: THREE.InstancedMesh,
  *   meshIndex: number,
  *   active: boolean,
+ *   recycleY?: number,
  *   spawnTimeMs: number,
  *   baseScale: number,
  *   cartId: string | null,
@@ -197,7 +199,7 @@ const MAX_PENDING_QUEUE = 32;
 /**
  * * Spill calls that arrive before init() resolves are queued here and replayed
  * * once instancedMeshes and pool are fully populated.
- * @type {Array<[string, any, any, any, number, THREE.Object3D | null]>}
+ * @type {Array<[string, any, any, any, number, THREE.Object3D | null, (string | null)?]>}
  */
 let pendingSpills = [];
 
@@ -229,6 +231,7 @@ let initInFlight = null;
 
 const _scratchPosition = new THREE.Vector3();
 const _scratchQuat = new THREE.Quaternion();
+const _cartSpillQuat = new THREE.Quaternion();
 const _scratchScale = new THREE.Vector3();
 const _scratchMatrix = new THREE.Matrix4();
 const _scratchColor = new THREE.Color();
@@ -719,7 +722,9 @@ function populateCargoBay(group, hw, hl, rimY) {
     if (!geo.boundingBox) geo.computeBoundingBox();
     if (!geo.boundingSphere) geo.computeBoundingSphere();
     // * Subtle organic scale jitter (±12%) breaks up identical clone silhouettes.
-    const jitterScale = 0.88 + Math.random() * 0.24;
+    // * ART-13 approved grocery read: scale up slightly so cresting items read clearly
+    // * above the rear handle bar from the driving camera.
+    const jitterScale = (0.88 + Math.random() * 0.24) * 1.22;
     const s = cargoScale * scaleMul * jitterScale;
     const bb = geo.boundingBox;
     const halfX = Math.max(Math.abs(bb.min.x), Math.abs(bb.max.x)) * s;
@@ -749,23 +754,24 @@ function populateCargoBay(group, hw, hl, rimY) {
     const r2 = Math.min(1, (slot.u * slot.u + slot.v * slot.v) * 0.5);
     const domeBoost = (1 - r2) * (slot.layer === 0 ? 0.025 : slot.layer === 1 ? 0.055 : 0.075);
 
-    // * Layers 0/1 stack off the shared shelf step + mound; layer 2 crests the rim
-    // * (CARGO-VIS-1) while clamping against floating in deep procedural baskets.
-    const stackLift = slot.layer * baseLayerStep + domeBoost;
+    // * ART-13 approved height: sit the progressive pile atop the 3-layer decorative
+    // * foundation so START/MEDIUM/FULL groceries peek cleanly above the rear handle bar.
+    const topLiftY = Number.isFinite(rimY) ? Math.min(0.56, Math.max(0.24, rimY * 0.56)) : 0.42;
+    const stackLift = slot.layer * baseLayerStep * 0.78 + domeBoost + topLiftY;
     const layerLift =
       slot.layer === 2 && Number.isFinite(rimY)
-        ? Math.max(stackLift, Math.min(rimY - halfY * 0.25, stackLift + baseLayerStep * 1.15))
+        ? Math.max(stackLift, rimY + halfY * 0.22)
         : stackLift;
 
     // * Baked basket-depth AO: floor reads tucked into the wire cavity, crest catches light.
-    const shade = slot.layer === 0 ? 0.78 : slot.layer === 1 ? 0.94 : 1.12;
+    const shade = slot.layer === 0 ? 0.92 : slot.layer === 1 ? 1.06 : 1.18;
 
     slotData.push({
       gridIdx: i,
       modelIdx,
       pos: new THREE.Vector3(
-        slot.u * reachX + (Math.random() - 0.5) * 0.035,
-        halfY * 0.88 + layerLift + Math.random() * 0.018,
+        (slot.u * reachX + (Math.random() - 0.5) * 0.035) * 0.88,
+        halfY * 0.72 + layerLift + Math.random() * 0.018,
         slot.v * reachZ + (Math.random() - 0.5) * 0.035,
       ),
       rot,
@@ -858,10 +864,71 @@ function populateCargoBay(group, hw, hl, rimY) {
     });
   }
 
+  // * Step 5 — ART-13 decorative lower grocery foundation (batched 1 InstancedMesh/model,
+  // * sharing loadedGeometries + loadedMaterials so zero extra shader programs compile).
+  // * Hidden when stripped (visibleCount === 0) and never counted in spill IDs.
+  const supportGroup = new THREE.Group();
+  supportGroup.name = "cargoSupport";
+  supportGroup.visible = false;
+  /** @type {Map<number, Array<{ mat: THREE.Matrix4, shade: number }>>} */
+  const supportBins = new Map();
+  const supportDims = new THREE.Vector3();
+  const supportSpanX = Math.max(0.22, halfW * 0.78);
+  const supportSpanZ = Math.max(0.28, halfL * 0.82);
+  const supportMaxY = Number.isFinite(rimY) ? Math.max(0.45, rimY * 0.76) : 0.56;
+  const supportStepY = supportMaxY / 3;
+  const modelCount = Math.min(loadedGeometries.length, loadedMaterials.length);
+  if (modelCount > 0) {
+    for (let layer = 0; layer < 3; layer += 1) {
+      for (let j = 0; j < 5; j += 1) {
+        for (let i = 0; i < 4; i += 1) {
+          const k = layer * 20 + j * 4 + i;
+          const mIdx = (k * 13 + layer * 3) % modelCount;
+          const geo = loadedGeometries[mIdx];
+          if (!geo.boundingBox) geo.computeBoundingBox();
+          geo.boundingBox?.getSize(supportDims);
+          const maxDim = Math.max(supportDims.x, supportDims.y, supportDims.z, 0.001);
+          const defScale = groceryScaleFor(MODEL_DEFS[mIdx]?.name ?? "").cargoMul;
+          const s = Math.min(0.406 / maxDim, Math.max(0.34 / maxDim, cargoScale * defScale));
+          _scratchPosition.set(
+            ((i - 1.5) / 1.5) * supportSpanX + 0.014 * Math.sin(k * 2),
+            0.08 + layer * supportStepY + 0.02 * Math.sin(5 * k),
+            ((2 - j) / 2) * supportSpanZ + 0.014 * Math.cos(7 * k),
+          );
+          _scratchQuat.setFromEuler(
+            new THREE.Euler(0.27 * Math.sin(k * 7), k * 0.91, 0.35 * Math.cos(k)),
+          );
+          _scratchScale.setScalar(s);
+          const mat = new THREE.Matrix4().compose(_scratchPosition, _scratchQuat, _scratchScale);
+          let arr = supportBins.get(mIdx);
+          if (!arr) { arr = []; supportBins.set(mIdx, arr); }
+          arr.push({ mat, shade: layer === 0 ? 0.76 : layer === 1 ? 0.88 : 1.0 });
+        }
+      }
+    }
+    for (const [mIdx, parts] of supportBins) {
+      const im = new THREE.InstancedMesh(loadedGeometries[mIdx], loadedMaterials[mIdx], parts.length);
+      im.userData.isSharedGeometry = true;
+      im.userData.isSharedMaterial = true;
+      im.userData.isCargoSupport = true;
+      im.frustumCulled = false;
+      for (let i = 0; i < parts.length; i += 1) {
+        im.setMatrixAt(i, parts[i].mat);
+        _scratchColor.setRGB(parts[i].shade, parts[i].shade, parts[i].shade);
+        im.setColorAt(i, _scratchColor);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      supportGroup.add(im);
+    }
+    group.add(supportGroup);
+  }
+
   // * Living Cargo: expose the per-model InstancedMesh map and start empty.
   // * cargoLoad.js drives per-frame fullness from the synced round scores.
   group.userData.cargoImSlots = cargoImSlots;
   group.userData.cargoSlotCount = GRID.length;
+  group.userData.cargoSupport = supportGroup;
   setCargoFillCount(group, 0);
 }
 
@@ -894,6 +961,11 @@ export function setCargoFillCount(cargoBay, count) {
       if (im.count !== imCount) {
         im.count = imCount;
       }
+    }
+
+    const supportGroup = cargoBay.userData.cargoSupport;
+    if (supportGroup) {
+      supportGroup.visible = visibleCount > 0;
     }
 
     // * Elastic pop-in when a stocked cart steps up a fill phase (10→20 or 20→30).
@@ -939,6 +1011,41 @@ export function setCargoFill(cargoBay, fullness01) {
 }
 
 /**
+ * Builds a deterministic Fisher-Yates permutation of `[0..modelCount-1]` seeded from
+ * `seedStr` (FNV-1a 32-bit → Mulberry32) so host and every remote client emit the exact
+ * same ordered grocery model sequence for a given spill eventId (BASKET-SYNC-01).
+ *
+ * @param {number} modelCount
+ * @param {string | null | undefined} seedStr
+ * @returns {number[]}
+ */
+export function buildDeterministicGroceryModelOrder(modelCount, seedStr) {
+  const n = Math.max(0, Math.floor(Number(modelCount) || 0));
+  const order = Array.from({ length: n }, (_, k) => k);
+  if (n <= 1) return order;
+  let rand = Math.random;
+  if (typeof seedStr === "string" && seedStr.length > 0) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < seedStr.length; i += 1) {
+      h ^= seedStr.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    let state = h >>> 0;
+    rand = () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  for (let i = order.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+/**
  * * Spawns up to `count` grocery items at the cart's position with velocity
  * * derived from the cart's linear velocity plus random scatter. Models are
  * * randomly selected; if a model's pool is full, another is picked.
@@ -949,13 +1056,26 @@ export function setCargoFill(cargoBay, fullness01) {
  * @param {{ x: number, y: number, z: number }} cartLinvelParam Cart's current linear velocity.
  * @param {number} [count=6] Number of grocery items to spawn (clamped to available slots).
  * @param {THREE.Object3D} [cargoBay=null] Optional cargo bay group to hide on spill.
+ * @param {string | null} [eventId=null] Optional host-stamped spill event ID for diagnostics.
  */
-export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelParam, count = 6, cargoBay = null) {
+export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelParam, count = 6, cargoBay = null, eventId = null) {
+  const safeCount = Number.isFinite(count) ? Math.max(0, Math.min(POOL_SIZE, Math.floor(count))) : 6;
+  // * Despawn in-basket groceries immediately; stripped/empty spills (count <= 0) emit nothing.
+  if (cargoBay) {
+    hideCargoBay(cargoBay);
+    if (cargoBay.parent) hideCargoBay(cargoBay.parent);
+  }
+  if (safeCount <= 0) return;
+
+  const resolvedEventId = (typeof eventId === "string" && eventId.length > 0)
+    ? eventId
+    : peekPendingSpillEventId();
+
   if (instancedMeshes.length === 0 || !worldRef) {
     // * Queue the call — init() hasn't finished loading GLTF models yet.
     // * The args are replayed verbatim once init() resolves.
     if (pendingSpills.length >= MAX_PENDING_QUEUE) pendingSpills.shift();
-    pendingSpills.push([cartId, cartPosParam, cartQuatParam, cartLinvelParam, count, cargoBay]);
+    pendingSpills.push([cartId, cartPosParam, cartQuatParam, cartLinvelParam, safeCount, cargoBay, resolvedEventId]);
     return;
   }
 
@@ -969,15 +1089,8 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
   const lvX = rawLinvel && Number.isFinite(rawLinvel.x) ? rawLinvel.x : 0;
   const lvY = rawLinvel && Number.isFinite(rawLinvel.y) ? rawLinvel.y : 0;
   const lvZ = rawLinvel && Number.isFinite(rawLinvel.z) ? rawLinvel.z : 0;
-  const safeCount = Number.isFinite(count) ? Math.max(0, Math.min(POOL_SIZE, Math.floor(count))) : 6;
 
-  // * Despawn in-basket groceries the moment physics groceries fly (all bays under parent).
-  if (cargoBay) {
-    hideCargoBay(cargoBay);
-    if (cargoBay.parent) hideCargoBay(cargoBay.parent);
-  }
-
-  const cartThreeQuat = _scratchQuat.set(
+  const cartThreeQuat = _cartSpillQuat.set(
     rawQuat && Number.isFinite(rawQuat.x) ? rawQuat.x : 0,
     rawQuat && Number.isFinite(rawQuat.y) ? rawQuat.y : 0,
     rawQuat && Number.isFinite(rawQuat.z) ? rawQuat.z : 0,
@@ -990,14 +1103,13 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
   }
   const now = performance.now();
   let spawned = 0;
+  /** @type {Array<{ id: string, collectionId: string }>} */
+  const spawnedDiagItems = [];
 
-  // * Build a shuffled list of loaded model indices for per-attempt pool assignment.
+  // * Build a deterministic ordered list of loaded model indices per spill eventId so
+  // * host and every remote peer emit the exact same grocery model sequence (BASKET-SYNC-01).
   const modelCount = instancedMeshes.length;
-  const modelOrder = Array.from({ length: modelCount }, (_, k) => k);
-  for (let i = modelOrder.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [modelOrder[i], modelOrder[j]] = [modelOrder[j], modelOrder[i]];
-  }
+  const modelOrder = buildDeterministicGroceryModelOrder(modelCount, resolvedEventId);
 
   const impactSpeed = Math.hypot(lvX, lvY, lvZ);
   const speedBoost = Math.min(impactSpeed / 18, 1.0);
@@ -1006,7 +1118,7 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
   for (let attempt = 0; attempt < safeCount; attempt += 1) {
     let slot = null;
 
-    // * Target a specific model pool first for variety, then fallback if full.
+    // * Target a specific model pool first for exact cross-client model parity.
     const targetModelIdx = modelOrder[attempt % modelOrder.length];
     const baseIdx = targetModelIdx * PER_MODEL_POOL;
     const baseEnd = Math.min(baseIdx + PER_MODEL_POOL, pool.length);
@@ -1017,7 +1129,20 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
       }
     }
 
-    // * Fallback: target pool full — try any other pool.
+    // * If target model pool is full on an eventId-synchronized spill, evict the
+    // * earliest-fading slot within that SAME model pool before falling back to another
+    // * model so ordered model IDs stay aligned across clients.
+    if (!slot && resolvedEventId && baseIdx < baseEnd) {
+      let oldestSame = pool[baseIdx];
+      for (let i = baseIdx + 1; i < baseEnd; i += 1) {
+        if (pool[i].fadeStartMs < oldestSame.fadeStartMs) {
+          oldestSame = pool[i];
+        }
+      }
+      slot = oldestSame;
+    }
+
+    // * Fallback: target pool slice empty — try any other pool.
     if (!slot) {
       for (let m = 0; m < modelOrder.length; m += 1) {
         if (modelOrder[m] === targetModelIdx) continue;
@@ -1097,6 +1222,7 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
     );
 
     slot.active = true;
+    slot.recycleY = Math.min(-45, posY - 20);
     slot.spawnTimeMs = now;
     slot.baseScale = 0.9 + Math.random() * 0.22;
     slot.cartId = cartId;
@@ -1104,12 +1230,24 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
     slot.fadePoseCached = false;
     slot.hadInitialSync = false;
 
+    // A remote spill can arrive between visual updates. Publish the starting
+    // transform before making the instance visible, including on slot reuse.
+    const rotation = slot.body.rotation();
+    _scratchQuat.set(rotation.x, rotation.y, rotation.z, rotation.w);
+    _scratchScale.setScalar(slot.baseScale * 0.62);
+    _scratchMatrix.compose(_scratchPosition, _scratchQuat, _scratchScale);
+    slot.meshRef.setMatrixAt(slot.meshIndex, _scratchMatrix);
+    slot.meshRef.instanceMatrix.needsUpdate = true;
+
     if (!wasActive) {
       activeSlotCount += 1;
       slot.meshRef.userData.activeSlots = (slot.meshRef.userData.activeSlots ?? 0) + 1;
       slot.meshRef.visible = true;
     }
 
+    const assignedModelIdx = Math.floor(pool.indexOf(slot) / PER_MODEL_POOL);
+    const modelName = MODEL_DEFS[assignedModelIdx]?.name ?? "grocery";
+    spawnedDiagItems.push({ id: `${modelName}-${spawned}`, collectionId: "groceries" });
     spawned += 1;
   }
 
@@ -1117,6 +1255,13 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
   // * spill. Fired here — the sole choke point for host, P2P `MSG.spill` replay, and the
   // * pending-init replay — so every peer gets identical feedback with no divergence risk.
   if (spawned > 0) {
+    recordBasketSpillEvent({
+      eventId: resolvedEventId,
+      slot: Number(cartId),
+      basketId: "groceries",
+      collectionId: "groceries",
+      items: spawnedDiagItems,
+    });
     const linSpeed = Math.hypot(lvX, lvY, lvZ);
     const spillIntensity = Math.min(0.35 + spawned / 10 + linSpeed / 30, 1.2);
     spawnTrashBurst({ x: posX, y: posY, z: posZ }, spillIntensity, "grocery");
@@ -1160,6 +1305,10 @@ export function update(_dt, now) {
     if (!slot.active) continue;
 
     // * Fade-out: scale ramps from 1 → 0 over FADE_DURATION_MS.
+    // Recycle debris lost over an edge before it accelerates far below the arena.
+    if (slot.hadInitialSync && slot.meshRef.instanceMatrix.array[slot.meshIndex * 16 + 13] < (slot.recycleY ?? -45)) {
+      slot.fadeStartMs = now - FADE_DURATION_MS;
+    }
     if (now > slot.fadeStartMs) {
       if (!slot.fadePoseCached) {
         const translation = slot.body.translation();
@@ -1344,4 +1493,14 @@ if (import.meta.env.DEV && typeof window !== "undefined") {
       console.table(rows);
     },
   };
+}
+
+/** @param {any[]} paused Bodies to re-enable after the synchronous prediction replay. */
+export function pauseSpillsForReplay(paused) {
+  if (!activeSlotCount) return;
+  for (const slot of pool) {
+    if (!slot.active || !slot.body?.isEnabled()) continue;
+    paused.push(slot.body);
+    slot.body.setEnabled(false);
+  }
 }

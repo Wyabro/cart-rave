@@ -37,15 +37,31 @@ async function detectBundleHash(distDir) {
   }
 }
 
+function parseArgValue(flagName) {
+  const prefix = `--${flagName}=`;
+  for (let i = 2; i < process.argv.length; i += 1) {
+    const arg = process.argv[i];
+    if (arg.startsWith(prefix)) return arg.slice(prefix.length);
+    if (arg === `--${flagName}` && process.argv[i + 1] && !process.argv[i + 1].startsWith("--")) {
+      return process.argv[i + 1];
+    }
+  }
+  return null;
+}
+
 async function main() {
   const rootDir = process.cwd();
-  const distDir = resolve(rootDir, "dist");
+  const distArg = parseArgValue("dist");
+  const manifestArg = parseArgValue("manifest");
+  const distDir = resolve(rootDir, distArg || "dist");
+  const distLabel = distArg || "dist/";
   const electronDir = resolve(rootDir, "electron");
   const outDir = resolve(rootDir, "release");
+  const manifestPath = resolve(rootDir, manifestArg || join("release", "FROZEN_COMPARISON.json"));
   const stageDir = resolve(rootDir, "tmp", "electron-stage");
 
   if (!existsSync(join(distDir, "index.html"))) {
-    console.error("[pack-electron] dist/index.html missing — run `npm run build` first.");
+    console.error(`[pack-electron] ${join(distDir, "index.html")} missing — run \`npm run build\` or pass --dist=<dir>.`);
     process.exit(2);
   }
 
@@ -80,7 +96,7 @@ async function main() {
     "utf8",
   );
 
-  console.log(`[pack-electron] packaging dist/ (sha=${sha}, bundle=${bundle ?? "n/a"}) with Electron ${electronPkg.version}...`);
+  console.log(`[pack-electron] packaging ${distLabel} (sha=${sha}, bundle=${bundle ?? "n/a"}) with Electron ${electronPkg.version}...`);
 
   let targetName = baseAppName;
   let appPaths;
@@ -172,12 +188,22 @@ async function main() {
     `Packaged At:     ${packagedAt}`,
     "",
     "HOW TO RUN ON A SECOND WINDOWS PC",
-    "1. Extract the entire CartClash-win32-x64 folder anywhere (e.g. Desktop or USB).",
+    `1. Extract the entire ${folderName} folder anywhere (e.g. Desktop or USB).`,
     "2. Double-click CartClash.exe (no installer or Node.js required).",
     "3. Fullscreen toggle: F11 or Alt+Enter (or launch with --fullscreen).",
     "4. Friends rooms: click COPY in the Friends lobby to copy a valid",
     "   https://www.cartclash.lol/?room=CODE link for browser friends.",
     "5. Steamworks is isolated/stubbed in this test build (no Steam client needed).",
+    "",
+    "LOCAL MULTIPLAYER WORKER (SAME PC OR 2-PC LAN, NO DEPLOYMENT)",
+    "1. Start the matching local PartyServer worker from the repo checkout:",
+    "   Same PC:  node node_modules/wrangler/wrangler-dist/cli.js dev --port 8899",
+    "   2-PC LAN: node node_modules/wrangler/wrangler-dist/cli.js dev --ip 0.0.0.0 --port 8899",
+    "2. Launch CartClash.exe pointed at that worker (clear ELECTRON_RUN_AS_NODE in IDE shells):",
+    `   Same PC:  .\\${folderName}\\CartClash.exe --party=127.0.0.1:8899`,
+    `   2-PC LAN: .\\${folderName}\\CartClash.exe --party=<PC1-LAN-IP>:8899`,
+    "3. For a Chrome peer on the exact same frozen build, serve the frozen dist dir and open:",
+    "   http://127.0.0.1:<PORT>/?party=127.0.0.1:8899 (or http://<PC1-LAN-IP>:<PORT>/?party=<PC1-LAN-IP>:8899)",
     "",
     "CLI EXAMPLES (PowerShell / cmd)",
     "  .\\CartClash.exe",
@@ -206,10 +232,13 @@ async function main() {
 
   const frozenComparison = {
     schema: "cart-clash-frozen-comparison/v1",
-    purpose: "PORT-02 side-by-side Electron vs Chrome parity & 2-PC verification (Kimi + Wyatt)",
+    purpose: distArg
+      ? `Frozen portable Windows build from ${distLabel} (bundle ${bundle ?? "n/a"})`
+      : "PORT-02 side-by-side Electron vs Chrome parity & 2-PC verification (Kimi + Wyatt)",
     frozenAt: packagedAt,
     gitSha: sha,
     bundle,
+    sourceDist: distLabel,
     electronVersion: electronPkg.version,
     steamworksIsolated: true,
     artifacts: {
@@ -219,20 +248,26 @@ async function main() {
       portableZipBytes,
       portableZipSha256,
     },
+    localWorker: {
+      samePcCommand: "node node_modules/wrangler/wrangler-dist/cli.js dev --port 8899",
+      lanCommand: "node node_modules/wrangler/wrangler-dist/cli.js dev --ip 0.0.0.0 --port 8899",
+      electronSamePc: `.\\release\\${folderName}\\CartClash.exe --party=127.0.0.1:8899`,
+      electronLan: `.\\release\\${folderName}\\CartClash.exe --party=<PC1-LAN-IP>:8899`,
+    },
     comparisonCommands: {
       chromeBaseline: "npm run port:baseline",
       electronCartRaveHigh: `.\\release\\${folderName}\\CartClash.exe --room=solo --level=classic --preset=high`,
       electronLocalMulti: `.\\release\\${folderName}\\CartClash.exe --party=127.0.0.1:8899`,
     },
     notes: [
-      "Both Chrome (`dist/`) and Electron (`app://cart-clash/` from the same `dist/`) share identical bundle hash, simulation, and P2P netcode.",
-      "Do not rebuild `dist/` mid-comparison without updating this manifest.",
+      `Both Chrome (${distLabel}) and Electron (app://cart-clash/ from the same ${distLabel}) share identical bundle hash, simulation, and P2P netcode.`,
+      "Do not rebuild the frozen dist directory mid-comparison without updating this manifest.",
       "Clear ELECTRON_RUN_AS_NODE in IDE shells before launching CartClash.exe.",
     ],
   };
 
   await writeFile(
-    join(outDir, "FROZEN_COMPARISON.json"),
+    manifestPath,
     `${JSON.stringify(frozenComparison, null, 2)}\n`,
     "utf8",
   );
@@ -244,7 +279,7 @@ async function main() {
       `[pack-electron] portable zip → ${portableZipPath} (${(portableZipBytes / (1024 * 1024)).toFixed(1)} MB, sha256=${portableZipSha256.slice(0, 12)})`,
     );
   }
-  console.log(`[pack-electron] frozen manifest → ${join(outDir, "FROZEN_COMPARISON.json")}`);
+  console.log(`[pack-electron] frozen manifest → ${manifestPath}`);
 }
 
 main().catch((err) => {

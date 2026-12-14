@@ -1365,14 +1365,47 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
   /** @type {{ mesh: THREE.Mesh, vel: THREE.Vector3, angVel: THREE.Vector3, sharedGeometry: boolean }[]} */
   const parts = [];
 
-  // * Phase 1 — read-only traversal: collect all target meshes into a flat array.
+  // * Phase 1 — read-only traversal: collect all target meshes into a flat array,
+  // * pruning entire cargoBay / cargoSupport / themedBasket subtrees so hidden
+  // * grocery support instances or themed basket props never detach on death.
   /** @type {THREE.Mesh[]} */
   const meshesToShatter = [];
-  mesh.traverse((child) => {
-    if (child.isMesh && child.geometry) {
-      meshesToShatter.push(child);
+  const isExcludedShatterNode = (node) => Boolean(
+    node.name === "cargoBay"
+    || node.name === "cargoSupport"
+    || node.name === "themedBasket"
+    || node.name === "themedBasketBase"
+    || node.userData?.isThemedBasket
+    || node.userData?.isCargoSupport,
+  );
+  if (Array.isArray(mesh.children)) {
+    /** @type {THREE.Object3D[]} */
+    const stack = [mesh];
+    while (stack.length > 0) {
+      const node = stack.pop();
+      if (!node) continue;
+      if (node !== mesh && isExcludedShatterNode(node)) continue;
+      if (/** @type {any} */ (node).isMesh && /** @type {any} */ (node).geometry) {
+        meshesToShatter.push(/** @type {THREE.Mesh} */ (node));
+      }
+      if (Array.isArray(node.children)) {
+        for (let i = node.children.length - 1; i >= 0; i -= 1) {
+          stack.push(node.children[i]);
+        }
+      }
     }
-  });
+  } else {
+    mesh.traverse((child) => {
+      let cur = child;
+      while (cur && cur !== mesh) {
+        if (isExcludedShatterNode(cur)) return;
+        cur = cur.parent;
+      }
+      if (child.isMesh && child.geometry) {
+        meshesToShatter.push(child);
+      }
+    });
+  }
 
   // * Phase 2 — reparent each mesh to the scene at its captured world pose and
   // * assign random outward + angular velocity.

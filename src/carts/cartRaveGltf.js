@@ -3699,3 +3699,97 @@ export function disposeRaveGltfInstance(root) {
     disposeMaterialOnce(c.material, disposedMats);
   });
 }
+
+/** @type {THREE.Group | null} */
+let _cartProgramWarmupGroup = null;
+
+/**
+ * Parks one live scale-0 anchor per distinct `cartRaveGltf` shader archetype
+ * (classic unpatterned + patterned body, wheel/fork/handle wear, visor/trim) in `scene`
+ * so `cleanupShatter` / `disposeRaveGltfInstance` can never drop Three.js
+ * `WebGLProgram.usedTimes` to 0 and trigger mid-round `gl.deleteProgram()` + synchronous
+ * 600–730 ms HLSL recompiles (BASKET-PERF-01 / BASKET-PERF-02).
+ *
+ * Reuses the existing shared GLTF geometries (`isSharedGeometry`) and keeps only one
+ * material per distinct shader signature (~6 lightweight meshes). Idempotent across
+ * rematches and level swaps — zero growth in geometries, textures, or scene nodes.
+ *
+ * @param {THREE.Scene | null | undefined} scene
+ * @returns {boolean} True when the anchor group is installed in `scene`.
+ */
+export function installCartProgramWarmup(scene) {
+  if (!scene) return false;
+  if (_cartProgramWarmupGroup) {
+    if (_cartProgramWarmupGroup.parent !== scene) scene.add(_cartProgramWarmupGroup);
+    return true;
+  }
+  if (!_sourceScene) return false;
+
+  const group = new THREE.Group();
+  group.name = "cartProgramWarmup";
+  group.visible = false;
+  group.position.set(0, -500, 0);
+
+  /** @type {Set<string>} */
+  const seenKeys = new Set();
+
+  const collectArchetypes = (patternId, neonHex) => {
+    const inst = createRaveGltfCartInstance("classic");
+    if (!inst) return;
+    prepareRaveGltfCart(inst, neonHex, patternId);
+    /** @type {Set<THREE.Material>} */
+    const keepMats = new Set();
+    inst.traverse((child) => {
+      const c = /** @type {any} */ (child);
+      if (!c.isMesh || !c.material || !c.geometry) return;
+      const mats = Array.isArray(c.material) ? c.material : [c.material];
+      for (const mat of mats) {
+        if (!mat) continue;
+        const customKey = typeof mat.customProgramCacheKey === "function"
+          ? String(mat.customProgramCacheKey() ?? "")
+          : "";
+        const sig = [
+          mat.type,
+          customKey,
+          mat.map ? "M" : "-",
+          mat.normalMap ? "N" : "-",
+          mat.emissiveMap ? "E" : "-",
+          mat.envMap ? "V" : "-",
+          mat.transparent ? "T" : "O",
+          mat.clearcoat > 0 ? "C" : "-",
+          c.geometry.attributes?.uv1 ? "U1" : "-",
+          c.geometry.attributes?.color ? "VC" : "-",
+        ].join("|");
+        if (seenKeys.has(sig)) continue;
+        seenKeys.add(sig);
+        keepMats.add(mat);
+        const anchor = new THREE.Mesh(c.geometry, mat);
+        anchor.name = `cartProgramAnchor_${seenKeys.size}`;
+        anchor.frustumCulled = false;
+        anchor.userData.isSharedGeometry = true;
+        group.add(anchor);
+      }
+    });
+    // Dispose temporary materials that were not kept as archetypes (leaves shared textures intact).
+    /** @type {Set<THREE.Material>} */
+    const disposed = new Set();
+    inst.traverse((child) => {
+      const c = /** @type {any} */ (child);
+      if (!c.isMesh || !c.material) return;
+      const mats = Array.isArray(c.material) ? c.material : [c.material];
+      for (const mat of mats) {
+        if (!mat || keepMats.has(mat) || disposed.has(mat)) continue;
+        disposed.add(mat);
+        mat.dispose?.();
+      }
+    });
+  };
+
+  collectArchetypes("classic", 0xff2bd6);
+  collectArchetypes("checker", 0x00f0ff);
+
+  if (group.children.length === 0) return false;
+  _cartProgramWarmupGroup = group;
+  scene.add(group);
+  return true;
+}

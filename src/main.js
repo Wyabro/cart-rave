@@ -846,6 +846,7 @@ async function main() {
         isDev: Boolean(import.meta.env.DEV),
         getHud: () => gameRefs.hud,
         getAllCarts: () => gameRefs.allCartsRef,
+        forceBasketSpill: (slot) => gameRefs.forceBasketSpill?.(slot) ?? false,
         colorHexForSlot: displayColorHexForSlot,
       });
     } catch (error) {
@@ -1171,6 +1172,7 @@ async function main() {
         m.installGameplayDiagnostics({
           getCarts: () => gameRefs.allCartsRef,
           getNetSlots: () => getNetcode()?.getNetSlots(),
+          getBasketSpillHistory: () => gameRefs.getBasketSpillHistory?.() ?? [],
           getCamera: () => camera,
           getMode: () => getNetcode()?.detectGameMode() ?? "solo",
           getLevelId: () => getCurrentLevelId(),

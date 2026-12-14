@@ -1,5 +1,7 @@
 /** Pure, browser-independent oracles for BASKET-QA. No gameplay imports. */
 
+import { ART13_BASKET_LAYOUTS, expectedBasketStage } from "./basketArt13Expectations.mjs";
+
 export const DEFAULT_BASKET_ID = "groceries";
 
 export function normalizeBasketId(value) {
@@ -104,6 +106,113 @@ export function validateKnockoutCollection(event, expectedBasketId) {
   return { passed: errors.length === 0, errors };
 }
 
+export function validateCargoFill(cart, expectedBasketId, points) {
+  const errors = [];
+  if (!cart || typeof cart !== "object") return { passed: false, errors: ["Missing cart cargo snapshot"] };
+  const basketId = normalizeBasketId(expectedBasketId);
+  const expected = expectedBasketStage(basketId, points);
+  const expectedLevel = expected.level;
+  const expectedCount = expected.count;
+  if (normalizeBasketId(cart.basketId) !== basketId) errors.push(`Basket ${cart.basketId} does not match ${basketId}`);
+  if (cart.lifeCargoPoints !== points) errors.push(`lifeCargoPoints ${cart.lifeCargoPoints} does not match ${points}`);
+  if (cart.hasSpilled) errors.push("Cart remains hasSpilled during a fresh stage");
+  if (basketId === DEFAULT_BASKET_ID) {
+    if (cart.groceryVisibleCount !== expectedCount) errors.push(`Grocery count ${cart.groceryVisibleCount} does not match ${expectedCount}`);
+    if (cart.bayVisible !== (expectedLevel > 0)) errors.push(`Bay visibility ${cart.bayVisible} does not match fill ${expectedLevel}`);
+    const instanceCount = Array.isArray(cart.groceryInstanceCounts)
+      ? cart.groceryInstanceCounts.reduce((sum, entry) => sum + (Number(entry?.count) || 0), 0)
+      : null;
+    if (instanceCount !== expectedCount) errors.push(`Rendered grocery instances ${instanceCount} do not match ${expectedCount}`);
+  } else {
+    const ids = Array.isArray(cart.visibleItemIds) ? cart.visibleItemIds : [];
+    if (JSON.stringify(ids) !== JSON.stringify(expected.items)) {
+      errors.push(`Visible ${basketId} IDs ${JSON.stringify(ids)} do not match ART-13 ${JSON.stringify(expected.items)}`);
+    }
+    if (cart.themedAppliedFillLevel !== expectedLevel) errors.push(`Applied fill ${cart.themedAppliedFillLevel} does not match ${expectedLevel}`);
+    if (cart.themedVisible !== (expectedLevel > 0)) errors.push(`Themed visibility ${cart.themedVisible} does not match fill ${expectedLevel}`);
+    if (expected.offsetY !== null) {
+      if (typeof cart.themedOffsetY !== "number" || Math.abs(cart.themedOffsetY - expected.offsetY) > 1e-6) {
+        errors.push(`Themed offsetY ${cart.themedOffsetY} does not match ART-13 ${expected.offsetY}`);
+      }
+    }
+    if (expected.showBase !== null && cart.themedBaseVisible !== expected.showBase) {
+      errors.push(`Decorative base visibility ${cart.themedBaseVisible} does not match ART-13 ${expected.showBase}`);
+    }
+  }
+  return { passed: errors.length === 0, errors, expectedLevel, expectedCount, expectedIds: expected.items };
+}
+
+export function validateBasketPreview(preview, expectedBasketId) {
+  const errors = [];
+  if (!preview || typeof preview !== "object") return { passed: false, errors: ["Missing live Customize preview snapshot"] };
+  const basketId = normalizeBasketId(expectedBasketId);
+  const collection = ART13_BASKET_LAYOUTS[basketId];
+  const expected = expectedBasketStage(basketId, 8);
+  if (normalizeBasketId(preview.basketId) !== basketId) errors.push(`Preview basket ${preview.basketId} does not match ${basketId}`);
+  if (preview.themedVisible !== true) errors.push("Selected full preview is not visible");
+  if (collection.kind === "groceries") {
+    if (!(Number(preview.renderedItemCount) > 0)) errors.push("Groceries preview has no rendered items");
+  } else {
+    const ids = Array.isArray(preview.visibleItemIds) ? preview.visibleItemIds : [];
+    if (JSON.stringify(ids) !== JSON.stringify(expected.items)) {
+      errors.push(`Preview ${basketId} IDs ${JSON.stringify(ids)} do not match ART-13 ${JSON.stringify(expected.items)}`);
+    }
+    if (preview.themedAppliedFillLevel !== 3) errors.push(`Preview fill ${preview.themedAppliedFillLevel} does not match full fill 3`);
+    if (expected.offsetY !== null) {
+      if (typeof preview.themedOffsetY !== "number" || Math.abs(preview.themedOffsetY - expected.offsetY) > 1e-6) {
+        errors.push(`Preview offsetY ${preview.themedOffsetY} does not match ART-13 ${expected.offsetY}`);
+      }
+    }
+  }
+  if (collection.previewShowBase && preview.themedBaseVisible !== true) {
+    errors.push(`Preview decorative base visibility ${preview.themedBaseVisible} does not match true`);
+  }
+  if (preview.wrapperCount !== 1) errors.push(`Preview has ${preview.wrapperCount} mounted basket wrappers instead of one`);
+  return { passed: errors.length === 0, errors, expectedIds: expected.items, expectedCount: expected.count };
+}
+
+export function compareSpillEvents(reference, remote, { basketId, points } = {}) {
+  const errors = [];
+  const expectedBasketId = normalizeBasketId(basketId);
+  if (!reference || typeof reference !== "object") return { passed: false, errors: ["Missing host spill event"] };
+  if (typeof reference.eventId !== "string" || !reference.eventId) errors.push("Host spill has no event ID");
+  if (normalizeBasketId(reference.basketId) !== expectedBasketId || normalizeBasketId(reference.collectionId) !== expectedBasketId) {
+    errors.push(`Host spill collection does not match ${expectedBasketId}`);
+  }
+  const referenceItems = Array.isArray(reference.items) ? reference.items : [];
+  const expected = expectedBasketStage(expectedBasketId, points);
+  if (expected.items) {
+    const ids = referenceItems.map((item) => item?.id);
+    if (JSON.stringify(ids) !== JSON.stringify(expected.items)) {
+      errors.push(`Host spill IDs ${JSON.stringify(ids)} do not match ART-13 ${JSON.stringify(expected.items)}`);
+    }
+  } else {
+    const expectedSpillCount = [0, 6, 9, 12][expected.level];
+    if (referenceItems.length !== expectedSpillCount) {
+      errors.push(`Loaded Groceries spill emitted ${referenceItems.length} items instead of ${expectedSpillCount}`);
+    }
+  }
+  for (const [index, item] of referenceItems.entries()) {
+    if (!item?.id || normalizeBasketId(item?.collectionId) !== expectedBasketId) errors.push(`Host item ${index} has an invalid ID or collection`);
+  }
+  if (!remote || typeof remote !== "object") {
+    errors.push("Missing remote spill event");
+    return { passed: false, errors };
+  }
+  if (remote.eventId !== reference.eventId) errors.push(`Remote event ${remote.eventId} does not match ${reference.eventId}`);
+  if (remote.slot !== reference.slot) errors.push(`Remote slot ${remote.slot} does not match ${reference.slot}`);
+  if (normalizeBasketId(remote.basketId) !== expectedBasketId || normalizeBasketId(remote.collectionId) !== expectedBasketId) {
+    errors.push(`Remote spill collection does not match ${expectedBasketId}`);
+  }
+  const remoteItems = Array.isArray(remote.items) ? remote.items : [];
+  const referenceSignature = referenceItems.map((item) => `${item?.id}:${normalizeBasketId(item?.collectionId)}`);
+  const remoteSignature = remoteItems.map((item) => `${item?.id}:${normalizeBasketId(item?.collectionId)}`);
+  if (JSON.stringify(remoteSignature) !== JSON.stringify(referenceSignature)) {
+    errors.push(`Remote item IDs ${JSON.stringify(remoteSignature)} do not match host ${JSON.stringify(referenceSignature)}`);
+  }
+  return { passed: errors.length === 0, errors };
+}
+
 function finite(value) {
   return typeof value === "number" && Number.isFinite(value);
 }
@@ -191,22 +300,45 @@ export function summarizeShaderCalls(events) {
   };
 }
 
+export function splitShaderCalls(events, gameplayStartedAtMs) {
+  const startup = [];
+  const gameplay = [];
+  for (const event of events) {
+    if (finite(event?.at) && finite(gameplayStartedAtMs) && event.at < gameplayStartedAtMs) startup.push(event);
+    else gameplay.push(event);
+  }
+  return {
+    gameplayStartedAtMs,
+    startup: summarizeShaderCalls(startup),
+    gameplay: summarizeShaderCalls(gameplay),
+  };
+}
+
 export function compareShaderStalls(baselineReports, candidateReports) {
   const comparisons = [];
   for (const baseline of baselineReports) {
-    const candidate = candidateReports.find((report) => report.runtime === baseline.runtime);
+    const trial = baseline.trial ?? 1;
+    const candidate = candidateReports.find((report) => report.runtime === baseline.runtime && (report.trial ?? 1) === trial);
     if (!candidate?.shader || !baseline?.shader) {
-      comparisons.push({ runtime: baseline.runtime, passed: false, reason: "Missing shader probe evidence" });
+      comparisons.push({ runtime: baseline.runtime, trial, passed: false, reason: "Missing matched-trial shader probe evidence" });
       continue;
     }
-    const before = baseline.shader;
-    const after = candidate.shader;
+    const before = baseline.shaderPhases?.gameplay || baseline.shader;
+    const after = candidate.shaderPhases?.gameplay || candidate.shader;
     const regressions = [];
-    if (after.over50ms > before.over50ms) regressions.push({ metric: "over50ms", baseline: before.over50ms, candidate: after.over50ms });
-    if (after.over100ms > before.over100ms) regressions.push({ metric: "over100ms", baseline: before.over100ms, candidate: after.over100ms });
+    if (after.over50ms > before.over50ms) regressions.push({ metric: "gameplayOver50ms", baseline: before.over50ms, candidate: after.over50ms });
+    if (after.over100ms > before.over100ms) regressions.push({ metric: "gameplayOver100ms", baseline: before.over100ms, candidate: after.over100ms });
     const allowedMax = Math.max(100, before.maxStallMs * 1.25 + 10);
-    if (after.maxStallMs > allowedMax) regressions.push({ metric: "maxStallMs", baseline: before.maxStallMs, candidate: after.maxStallMs, allowed: allowedMax });
-    comparisons.push({ runtime: baseline.runtime, passed: regressions.length === 0, regressions, worst: after.worst });
+    if (after.maxStallMs > allowedMax) regressions.push({ metric: "gameplayMaxStallMs", baseline: before.maxStallMs, candidate: after.maxStallMs, allowed: allowedMax });
+    comparisons.push({
+      runtime: baseline.runtime,
+      trial,
+      passed: regressions.length === 0,
+      regressions,
+      startup: { baseline: baseline.shaderPhases?.startup ?? null, candidate: candidate.shaderPhases?.startup ?? null },
+      gameplay: { baseline: before, candidate: after },
+      worst: after.worst,
+    });
   }
   return { passed: comparisons.length > 0 && comparisons.every((comparison) => comparison.passed), comparisons };
 }

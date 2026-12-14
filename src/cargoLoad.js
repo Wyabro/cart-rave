@@ -21,6 +21,8 @@
 import { CONFIG } from "./config.js";
 import { clamp } from "./utils.js";
 import * as GroceryPool from "./effects/groceryPool.js";
+import { isGlbBasket } from "../shared/baskets.js";
+import { setThemedBasketFillLevel, setThemedBasketVisible } from "./effects/basketVisuals.js";
 import { gameStore } from "./stores/gameStore.js";
 import { announce } from "./announcer/announcerManager.js";
 import { applyCartMassPropertiesOverride } from "./simulation.js";
@@ -77,6 +79,10 @@ export function grantLifeCargo(cart, points) {
   const cur = Number(cart.lifeCargoPoints);
   const base = Number.isFinite(cur) ? cur : baselineLifeCargoPoints();
   cart.lifeCargoPoints = clamp(base + points, 0, full);
+  // A surviving cart can spill its next load. Keep the death flag during respawn.
+  if (cart.hasSpilled && cart.lifeCargoPoints > 0 && !cart.isShattering && cart.respawnAtMs == null) {
+    cart.hasSpilled = false;
+  }
 }
 
 /**
@@ -181,6 +187,15 @@ export function cargoTierFor(lifeCargoPoints) {
 export function spillCountForCart(cart) {
   const cargoCfg = CONFIG.cargo;
   if (!cargoCfg) return 6;
+  // * Stripped/empty cargo emits zero items — no phantom groceries on cargo-0 spills (BASKET-SYNC-01).
+  if (
+    cart
+    && typeof cart.lifeCargoPoints === "number"
+    && Number.isFinite(cart.lifeCargoPoints)
+    && cart.lifeCargoPoints <= 0
+  ) {
+    return 0;
+  }
   const base = cargoCfg.spillCountBase ?? 6;
   const max = cargoCfg.spillCountMax ?? base;
   return Math.round(base + (max - base) * (cart?.cargoFullness01 ?? 0));
@@ -301,7 +316,16 @@ export function updateCargoLoad(allCarts, nowMs, ctx) {
     cart.cargoFullness01 = weight01;
 
     const bay = cart.cargoBay;
-    if (bay) {
+    if (isGlbBasket(cart.cartBasketId)) {
+      if (bay) {
+        if (bay.visible) bay.visible = false;
+        GroceryPool.setCargoFillCount(bay, 0);
+      }
+      const fillLevel = cargoFillLevelFor(life);
+      const showThemed = fillLevel > 0 && !cart.isShattering && cart.respawnAtMs == null && !cart.hasSpilled;
+      setThemedBasketFillLevel(cart, showThemed ? fillLevel : 0);
+      setThemedBasketVisible(cart, showThemed);
+    } else if (bay) {
       const fillCount = lifeCargoVisibleCount(life);
       if (life <= 0) {
         if (bay.visible) bay.visible = false;

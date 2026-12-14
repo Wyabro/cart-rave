@@ -504,7 +504,9 @@ describe("non-host reconcile trace", () => {
       getPendingInputs: () => pending,
       getAllCartsRef: () => [cart],
       getSimulationCallbacks: () => ({}),
-      runFixedPhysicsStep: () => { position.x += 1; },
+      pauseSpillsForReplay: vi.fn(),
+      resumeSpillsAfterReplay: vi.fn(),
+      runFixedPhysicsStep: vi.fn(() => { position.x += 1; }),
       CONFIG: { fixedTimeStep: 1 / 60, maxSubsteps: 2, net: { prediction: { reconcileReplayMaxSteps: 12, maxCorrectionM: 6 } } },
       netcode: {
         getSnapshotSilenceMs: () => 0,
@@ -514,6 +516,13 @@ describe("non-host reconcile trace", () => {
     };
     runPhysicsStep(state, deps, { now: 1000, dt: 0.016 });
 
+    // Both historical inputs share one pause. Cosmetic bodies advance on live steps only.
+    expect(deps.pauseSpillsForReplay).toHaveBeenCalledTimes(1);
+    expect(deps.resumeSpillsAfterReplay).toHaveBeenCalledTimes(1);
+    const steps = deps.runFixedPhysicsStep.mock.invocationCallOrder;
+    expect(steps).toHaveLength(2);
+    expect(deps.pauseSpillsForReplay.mock.invocationCallOrder[0]).toBeLessThan(steps[0]);
+    expect(deps.resumeSpillsAfterReplay.mock.invocationCallOrder[0]).toBeGreaterThan(steps[1]);
     expect(noteReconcileError).toHaveBeenCalledTimes(1);
     const [correctionM, teleported, trace] = noteReconcileError.mock.calls[0];
     expect(correctionM).toBe(12);

@@ -10,7 +10,16 @@ import {
   setEmissiveTrimMul,
 } from "./carts/cartRaveGltf.js";
 import { CONFIG, computeSpawnAngleForSlot } from "./config.js";
-import { resolveCartThemeForSlot, resolveCartSunglassesStyleForSlot } from "./carts/customization.js";
+import { resolveCartThemeForSlot, resolveCartSunglassesStyleForSlot, resolveCartBasketForSlot } from "./carts/customization.js";
+import { isGlbBasket, normalizeBasketId } from "../shared/baskets.js";
+import {
+  removeThemedBasketFromCart,
+  resetBasketSpills,
+  releaseBasketSpillByCartId,
+  setThemedBasketFillLevel,
+  setThemedBasketVisible,
+  syncThemedBasketOnCart,
+} from "./effects/basketVisuals.js";
 import {
   applyCartTheme,
   buildCartThemeMaterialCache,
@@ -28,6 +37,7 @@ import {
 } from "./simulation.js";
 import {
   baselineLifeCargoPoints,
+  cargoFillLevelFor,
   clearCargoOverflowForSlot,
 } from "./cargoLoad.js";
 import { cleanupShatter } from "./cartShatter.js";
@@ -281,13 +291,15 @@ function rebuildCartVisualsIntoRoot(cart, scene) {
   // * repaints from slots right after a respawn.
   setEmissiveTrimMul(materialCache, cart.cartPatternId, cart.mesh);
 
-  // * Drop any pre-shatter cargo bays first — leaving them caused double piles and
-  // * spill hide only clearing the stale ref while groceries stayed visible.
+  // * Drop any pre-shatter cargo bays & themed baskets first — leaving them caused double piles
+  // * and spill hide only clearing the stale ref while cargo stayed visible.
   GroceryPool.removeCargoBaysFromMesh(cart.mesh);
+  removeThemedBasketFromCart(cart.mesh);
 
   // * Recreate cargoBay visual inside the basket and update cart.cargoBay ref.
   const cargoParams = getBasketCargoParams(cart.mesh);
   const cargoBay = GroceryPool.createCargoBay(cargoParams.hw, cargoParams.hl, cargoParams.rimY);
+  const usesGlbBasket = isGlbBasket(cart.cartBasketId);
   if (cargoBay) {
     cargoBay.name = "cargoBay";
     cargoBay.position.set(
@@ -297,11 +309,17 @@ function rebuildCartVisualsIntoRoot(cart, scene) {
     );
     cart.mesh.add(cargoBay);
     cart.cargoBay = cargoBay;
-    cart.cargoBay.visible = true;
+    cart.cargoBay.visible = !usesGlbBasket;
   } else {
     cart.cargoBay = null;
     // eslint-disable-next-line no-console
     console.warn("[entities] rebuildCartVisualsIntoRoot: cargoBay object not found in cart mesh");
+  }
+  if (usesGlbBasket) {
+    syncThemedBasketOnCart(cart.mesh, cart.cartBasketId, {
+      visible: true,
+      fillLevel: cargoFillLevelFor(cart.lifeCargoPoints ?? baselineLifeCargoPoints()),
+    });
   }
 
   // * Contact shadow persists across shatter (it was never detached); leave it as-is.
@@ -404,6 +422,7 @@ function getBasketCargoParams(mesh) {
  *   color: number,
  *   themeId: string,
  *   sunglassesStyle?: string,
+ *   basketId?: string,
  *   spawn: { x: number, y: number, z: number },
  *   spawnYaw: number,
  *   label: string,
@@ -411,7 +430,9 @@ function getBasketCargoParams(mesh) {
  * }} params
  * @returns {any}
  */
-export function createCart({ scene, world, color, themeId, sunglassesStyle, spawn, spawnYaw, label, slotIndex }) {
+export function createCart({ scene, world, color, themeId, sunglassesStyle, basketId, spawn, spawnYaw, label, slotIndex }) {
+  const resolvedBasketId = normalizeBasketId(basketId);
+  const usesGlbBasket = isGlbBasket(resolvedBasketId);
   const spawnFrozen = { x: spawn.x, y: spawn.y, z: spawn.z };
   const { mesh, materialCache, contactShadow } = setupCartVisuals(scene, color, themeId, sunglassesStyle);
 
@@ -429,7 +450,14 @@ export function createCart({ scene, world, color, themeId, sunglassesStyle, spaw
       cargoParams.floorY + 0.02,
       cargoParams.centerZ ?? 0,
     );
+    cargoBay.visible = !usesGlbBasket;
     mesh.add(cargoBay);
+  }
+  if (usesGlbBasket) {
+    syncThemedBasketOnCart(mesh, resolvedBasketId, {
+      visible: true,
+      fillLevel: cargoFillLevelFor(baselineLifeCargoPoints()),
+    });
   }
 
   const spawnQuat = quatFromYaw(spawnYaw);
@@ -453,6 +481,7 @@ export function createCart({ scene, world, color, themeId, sunglassesStyle, spaw
     cartColor: color,
     cartThemeId: themeId,
     cartSunglassesStyle: sunglassesStyle,
+    cartBasketId: resolvedBasketId,
     _materialCache: materialCache,
     _lastNetLinvel: { x: 0, y: 0, z: 0 },
     // * Host snapshot yaw/pitch/roll rates — remote present path reads this instead of
@@ -603,12 +632,17 @@ export function resetCartTransientState(cart) {
     cart.lifeCargoPoints / Math.max(1, CONFIG.cargo?.fullScore ?? 8);
   cart._cargoWeightApplied = undefined;
   clearCargoOverflowForSlot(cart.slotIndex);
-  // * Restore cargoBay mesh visibility on respawn (hidden during spill VFX).
+  // * Restore basket visibility on respawn (hidden during spill VFX).
   // * Prefer the live child on the mesh so a stale ref can't leave groceries gone.
+  const usesGlbBasket = isGlbBasket(cart.cartBasketId);
   const liveBay = cart.mesh?.getObjectByName?.("cargoBay") || cart.cargoBay;
   if (liveBay) {
     cart.cargoBay = liveBay;
-    cart.cargoBay.visible = true;
+    cart.cargoBay.visible = !usesGlbBasket;
+  }
+  if (usesGlbBasket) {
+    setThemedBasketFillLevel(cart, cargoFillLevelFor(cart.lifeCargoPoints));
+    setThemedBasketVisible(cart, true);
   }
 }
 
@@ -621,6 +655,7 @@ export function resetCartTransientState(cart) {
  */
 function disposeCartMeshResources(mesh, materialCache) {
   if (!mesh) return;
+  removeThemedBasketFromCart(mesh);
 
   if (mesh.userData?.isRaveGltf) {
     disposeRaveGltfInstance(mesh);
@@ -724,6 +759,10 @@ export function doRespawn(cart, callbacks) {
     }
   }
 
+  // Snapshot-driven guest respawns have no game-flow callbacks.
+  const spillOwner = String(cart.slotIndex);
+  GroceryPool.releaseByCartId(spillOwner);
+  releaseBasketSpillByCartId(spillOwner);
   callbacks?.onCartRespawn?.(cart.slotIndex);
 
   cart.body.setTranslation({ x: cart.spawn.x, y: cart.spawn.y, z: cart.spawn.z }, true);
@@ -785,6 +824,7 @@ export function rematchResetWorld() {
 
   Visuals.disposeAllRamBoostStreaks(ramBoostStreaksRef, sceneRef);
   GroceryPool.resetSpills();
+  resetBasketSpills();
   GameState.clearAllHits();
   // * Drop stale prediction / reconcile seq so the next host snaps are not ignored.
   try {
@@ -883,6 +923,7 @@ export function initCarts({
     ?? ((slot) => resolveCartThemeForSlot(slot, { youConnId }));
   const resolveSunglassesStyle = sunglassesStyleForSlot
     ?? ((slot) => resolveCartSunglassesStyleForSlot(slot, { youConnId }));
+  const resolveBasket = (slot) => resolveCartBasketForSlot(slot, { youConnId });
 
   for (let slotIndex = 0; slotIndex < 4; slotIndex += 1) {
     const slot = netSlots[slotIndex];
@@ -893,6 +934,7 @@ export function initCarts({
     const cartColorHex = colorHexForSlot(slot);
     const cartThemeId = resolveTheme(slot);
     const cartSunglassesStyle = resolveSunglassesStyle(slot);
+    const cartBasketId = resolveBasket(slot);
 
     const cart = createCart({
       scene,
@@ -900,6 +942,7 @@ export function initCarts({
       color: cartColorHex,
       themeId: cartThemeId,
       sunglassesStyle: cartSunglassesStyle,
+      basketId: cartBasketId,
       spawn,
       spawnYaw: spawnYawForSlot ? spawnYawForSlot(slotIndex, spawn) : yawToCenter(spawn),
       label: slot?.name ?? `slot-${slotIndex}`,

@@ -23,6 +23,8 @@ import { RAPIER, initRapier, getRapierBuild, beginRapierExclusive, endRapierExcl
 import * as Simulation from "../simulation.js";
 import * as Effects from "../effects.js";
 import * as GroceryPool from "../effects/groceryPool.js";
+import { initBasketSpillPool, prefetchBasketModels } from "../effects/basketVisuals.js";
+import { loadPlayerCustomization } from "../carts/customization.js";
 import * as AudioManager from "../audioManager.js";
 import * as ArenaAmbience from "../ambience/arenaAmbience.js";
 import * as CameraMod from "../camera.js";
@@ -36,6 +38,7 @@ import { registerMirrorExclude, clearMirrorExcludes } from "../utils/cheapMirror
 import { setContactShadowHazards } from "../contactShadows.js";
 import { initSceneExtras, disposeSceneExtras } from "../sceneExtras.js";
 import { installShatterProgramWarmup } from "../cartShatter.js";
+import { installCartProgramWarmup } from "../carts/cartRaveGltf.js";
 import { installKoHitmarkerProgramWarmup } from "../effects/koHitmarkerFx.js";
 import { installWaterFxProgramWarmup } from "../effects/waterDeathFx.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
@@ -507,6 +510,7 @@ export function createLevelOrchestration(deps) {
           // * every play-entry (forPlay). Names it in longframe.spans if it's the cost.
           mark("warm.anchors", () => {
             installShatterProgramWarmup(scene);
+            installCartProgramWarmup(scene);
             installKoHitmarkerProgramWarmup(scene);
             installWaterFxProgramWarmup(scene);
             Effects.installRamStreakProgramWarmup(scene);
@@ -604,6 +608,7 @@ export function createLevelOrchestration(deps) {
         // * every shader under the loading overlay with zero visible pixels.
         for (const groupName of [
           "shatterProgramWarmup",
+          "cartProgramWarmup",
           "koHitmarkerProgramWarmup",
           "waterFxProgramWarmup",
           "ramStreakProgramWarmup",
@@ -856,9 +861,22 @@ export function createLevelOrchestration(deps) {
     // * swap on their ~3 MB of GLBs. Fetch stays parallel; cart bootstrap awaits
     // * waitForGroceryPool so Rapier body creates cannot overlap initCarts (joiner
     // * wasm-bindgen aliasing panic after a warm Vite cache).
-    groceryInitPromise = GroceryPool.init(scene, world).catch((err) => {
-      console.warn("[GroceryPool] init failed:", err);
-    });
+    initBasketSpillPool(world);
+    const activeBasketIds = [loadPlayerCustomization().basketId];
+    const netSlots = Netcode.getNetSlots?.();
+    if (Array.isArray(netSlots)) {
+      for (const s of netSlots) {
+        if (s?.basketId) activeBasketIds.push(s.basketId);
+      }
+    }
+    groceryInitPromise = Promise.all([
+      GroceryPool.init(scene, world).catch((err) => {
+        console.warn("[GroceryPool] init failed:", err);
+      }),
+      prefetchBasketModels(activeBasketIds).catch((err) => {
+        console.warn("[basketVisuals] prefetch failed:", err);
+      }),
+    ]).then(() => undefined);
     applyLoadedLevelSideEffects(selected);
     lap("sideEffects");
     // * Levels build for the legacy low/high split internally; re-apply the active

@@ -37,6 +37,12 @@ import {
   preparePreviewCartGltf,
 } from "./cartPreviewGltf.js";
 import { gameStore, RoundPhase } from "../stores/gameStore.js";
+import { DEFAULT_BASKET_ID, normalizeBasketId } from "../../shared/baskets.js";
+import {
+  removeThemedBasketFromCart,
+  syncPreviewBasketOnCart,
+  tickPreviewBasket,
+} from "../effects/basketVisuals.js";
 
 const ROTATION_SPEED_RAD_PER_SEC = 0.45;
 
@@ -56,6 +62,9 @@ const FRAME_PADDING = 1.16;
 const LOOK_AT_Y_RATIO = 0.36;
 /** Camera elevation above the look-at target, in radians. */
 const CAMERA_ELEVATION = 0.2;
+/** Raised elevation + look-at height for the BASKET tab so basket contents read clearly. */
+const BASKET_CAMERA_ELEVATION = 0.65;
+const BASKET_LOOK_AT_Y_RATIO = 0.56;
 /** Camera azimuth around the cart, in radians (~49° — balances perspective foreshortening). */
 const CAMERA_AZIMUTH = 0.85;
 
@@ -118,11 +127,11 @@ function centerCartGroup(root) {
  * @param {number} [zoomMultiplier=1] - >1 moves camera closer (divides distance)
  * @returns {THREE.Vector3} look-at target used for this frame
  */
-function frameCartInCamera(camera, cartGroup, viewportAspect, zoomMultiplier = 1) {
+function frameCartInCamera(camera, cartGroup, viewportAspect, zoomMultiplier = 1, elevation = CAMERA_ELEVATION, lookAtYRatio = LOOK_AT_Y_RATIO) {
   const bounds = new THREE.Box3().setFromObject(cartGroup);
   const size = bounds.getSize(new THREE.Vector3());
 
-  const target = new THREE.Vector3(0, size.y * LOOK_AT_Y_RATIO, 0);
+  const target = new THREE.Vector3(0, size.y * lookAtYRatio, 0);
 
   const spinRadius = Math.hypot(size.x, size.z) * 0.5;
   const spinHalfHeight = size.y * 0.5;
@@ -133,10 +142,10 @@ function frameCartInCamera(camera, cartGroup, viewportAspect, zoomMultiplier = 1
   const fitWidthDistance = orbitRadius / (Math.tan(fovRad * 0.5) * Math.max(viewportAspect, 0.01));
   const distance = Math.max(fitHeightDistance, fitWidthDistance) / Math.max(zoomMultiplier, 0.01);
 
-  const cosElev = Math.cos(CAMERA_ELEVATION);
+  const cosElev = Math.cos(elevation);
   camera.position.set(
     target.x + Math.sin(CAMERA_AZIMUTH) * distance * cosElev,
-    target.y + Math.sin(CAMERA_ELEVATION) * distance,
+    target.y + Math.sin(elevation) * distance,
     target.z + Math.cos(CAMERA_AZIMUTH) * distance * cosElev,
   );
   camera.lookAt(target);
@@ -190,6 +199,8 @@ export class CartPreview {
 
     /** @type {string} */
     this._sunglassesStyle = DEFAULT_SUNGLASSES_STYLE;
+    /** @type {string} */
+    this._basketId = DEFAULT_BASKET_ID;
 
     /** @type {number} */
     this._neonHex = 0xff2bd6;
@@ -232,6 +243,12 @@ export class CartPreview {
 
     /** @type {{ from: number, to: number, elapsedMs: number } | null} */
     this._zoomTransition = null;
+    /** @type {number} Camera elevation in radians (raised on the BASKET tab). */
+    this._cameraElevation = CAMERA_ELEVATION;
+    /** @type {number} Look-at Y ratio along cart height. */
+    this._lookAtYRatio = LOOK_AT_Y_RATIO;
+    /** @type {{ fromElev: number, toElev: number, fromY: number, toY: number, elapsedMs: number } | null} */
+    this._elevationTransition = null;
 
     /** Rest transform after centering; feint offsets are always relative to this. */
     this._showroomRestPosition = new THREE.Vector3();
@@ -413,7 +430,7 @@ export class CartPreview {
 
     if (this.camera && this.renderer) {
       const { width, height } = this._getContentSize();
-      frameCartInCamera(this.camera, group, width / height, this._zoomMultiplier);
+      frameCartInCamera(this.camera, group, width / height, this._zoomMultiplier, this._cameraElevation, this._lookAtYRatio);
     }
   }
 
@@ -550,11 +567,77 @@ export class CartPreview {
     this.setZoom(1.35, options);
   }
 
+  /**
+   * Raises or restores the preview camera elevation (e.g. BASKET tab vs default tabs).
+   *
+   * @param {number} [elevation=CAMERA_ELEVATION]
+   * @param {{ animate?: boolean, lookAtYRatio?: number }} [options]
+   */
+  setCameraElevation(elevation = CAMERA_ELEVATION, { animate = false, lookAtYRatio } = {}) {
+    const nextElev = Number.isFinite(elevation) ? elevation : CAMERA_ELEVATION;
+    const nextY = Number.isFinite(lookAtYRatio) ? lookAtYRatio : LOOK_AT_Y_RATIO;
+    const targetElev = this._elevationTransition?.toElev ?? this._cameraElevation;
+    const targetY = this._elevationTransition?.toY ?? this._lookAtYRatio;
+    if (animate && Math.abs(targetElev - nextElev) < 0.0001 && Math.abs(targetY - nextY) < 0.0001) return;
+
+    this._elevationTransition = null;
+    const canAnimate = animate
+      && !prefersReducedMotion()
+      && this.cartGroup
+      && this.camera
+      && this.renderer
+      && (Math.abs(this._cameraElevation - nextElev) >= 0.0001 || Math.abs(this._lookAtYRatio - nextY) >= 0.0001);
+
+    if (canAnimate) {
+      this._elevationTransition = {
+        fromElev: this._cameraElevation,
+        toElev: nextElev,
+        fromY: this._lookAtYRatio,
+        toY: nextY,
+        elapsedMs: 0,
+      };
+      return;
+    }
+
+    this._cameraElevation = nextElev;
+    this._lookAtYRatio = nextY;
+    this._frameCartAtZoom(this._zoomMultiplier);
+  }
+
+  /**
+   * Raised, slightly closer rotating pose for the BASKET customization tab so the
+   * full basket interior reads clearly without changing other tabs.
+   *
+   * @param {{ animate?: boolean }} [options]
+   */
+  setBasketPose(options = {}) {
+    this.setAutoRotate(true);
+    this.setCameraElevation(BASKET_CAMERA_ELEVATION, { ...options, lookAtYRatio: BASKET_LOOK_AT_Y_RATIO });
+    this.setZoom(1.22, options);
+  }
+
+  /** @param {number} elapsedMs @private */
+  _advanceElevationTransition(elapsedMs) {
+    const transition = this._elevationTransition;
+    if (!transition) return;
+    transition.elapsedMs = Math.min(transition.elapsedMs + Math.max(elapsedMs, 0), ZOOM_TRANSITION_MS);
+    const progress = easeInOutCubic(transition.elapsedMs / ZOOM_TRANSITION_MS);
+    this._cameraElevation = THREE.MathUtils.lerp(transition.fromElev, transition.toElev, progress);
+    this._lookAtYRatio = THREE.MathUtils.lerp(transition.fromY, transition.toY, progress);
+    this._frameCartAtZoom(this._zoomMultiplier);
+    if (transition.elapsedMs >= ZOOM_TRANSITION_MS) {
+      this._cameraElevation = transition.toElev;
+      this._lookAtYRatio = transition.toY;
+      this._elevationTransition = null;
+      this._frameCartAtZoom(this._zoomMultiplier);
+    }
+  }
+
   /** @private */
   _frameCartAtZoom(multiplier) {
     if (!this.cartGroup || !this.camera || !this.renderer) return;
     const { width, height } = this._getContentSize();
-    frameCartInCamera(this.camera, this.cartGroup, width / height, multiplier);
+    frameCartInCamera(this.camera, this.cartGroup, width / height, multiplier, this._cameraElevation, this._lookAtYRatio);
   }
 
   /**
@@ -714,6 +797,7 @@ export class CartPreview {
     if (!this.cartGroup) return;
 
     if (this._usesRaveGltf) {
+      removeThemedBasketFromCart(this.cartGroup);
       disposePreviewCartGltf(this.cartGroup);
     } else {
       disposeCartThemeResources(this.cartGroup);
@@ -776,7 +860,7 @@ export class CartPreview {
 
     if (this.camera && this.renderer) {
       const { width, height } = this._getContentSize();
-      frameCartInCamera(this.camera, cart, width / height, this._zoomMultiplier);
+      frameCartInCamera(this.camera, cart, width / height, this._zoomMultiplier, this._cameraElevation, this._lookAtYRatio);
     }
   }
 
@@ -852,9 +936,11 @@ export class CartPreview {
       );
       centerCartGroup(cart);
       this._captureShowroomRestPosition(cart);
+      syncPreviewBasketOnCart(cart, this._basketId);
 
       this._clearPlaceholder();
       if (retiringCart) {
+        removeThemedBasketFromCart(retiringCart);
         this.scene.remove(retiringCart);
         disposePreviewCartGltf(retiringCart);
       }
@@ -868,7 +954,7 @@ export class CartPreview {
 
       if (this.camera && this.renderer) {
         const { width, height } = this._getContentSize();
-        frameCartInCamera(this.camera, cart, width / height, this._zoomMultiplier);
+        frameCartInCamera(this.camera, cart, width / height, this._zoomMultiplier, this._cameraElevation, this._lookAtYRatio);
       }
 
       this._isBuilding = false;
@@ -982,6 +1068,19 @@ export class CartPreview {
   /**
    * @returns {import("../carts/cartThemeConfig.js").CartThemeDef}
    */
+  /**
+   * Sets the themed basket collection shown inside the preview cart.
+   * Unknown ids fall back to Groceries.
+   *
+   * @param {string | null | undefined} basketId
+   */
+  setBasket(basketId) {
+    this._basketId = normalizeBasketId(basketId);
+    if (this._gltfReady && this.cartGroup) {
+      syncPreviewBasketOnCart(this.cartGroup, this._basketId);
+    }
+  }
+
   getCurrentTheme() {
     return getCartTheme(this._themeId);
   }
@@ -1009,6 +1108,7 @@ export class CartPreview {
     this._resizeObserver = null;
 
     if (this._usesRaveGltf && this.cartGroup) {
+      removeThemedBasketFromCart(this.cartGroup);
       disposePreviewCartGltf(this.cartGroup);
       this.scene?.remove(this.cartGroup);
     } else {
@@ -1119,7 +1219,7 @@ export class CartPreview {
     if (this._ownsRenderer) this.renderer.setSize(w, h, false);
 
     if (this.cartGroup) {
-      const target = frameCartInCamera(this.camera, this.cartGroup, w / h, this._zoomMultiplier);
+      const target = frameCartInCamera(this.camera, this.cartGroup, w / h, this._zoomMultiplier, this._cameraElevation, this._lookAtYRatio);
       if (this._showroomCameraPush !== 0) {
         this.camera.position.sub(target).multiplyScalar(1 - this._showroomCameraPush).add(target);
       }
@@ -1179,7 +1279,9 @@ export class CartPreview {
     }
 
     this._advanceZoomTransition(dt * 1000);
+    this._advanceElevationTransition(dt * 1000);
     this._advancePointerParallax(dt);
+    tickPreviewBasket(this.cartGroup, dt);
 
     if (this.renderer && this.scene && this.camera) {
       this.renderer.render(this.scene, this.camera);

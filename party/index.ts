@@ -71,6 +71,8 @@ type Slot = {
   patternId?: string | null;
   /** Client-synced sunglasses style id (NET-LOOK-ACC-1); client normalizes unknown ids. */
   sunglassesStyle?: string | null;
+  /** Client-synced themed basket collection id (BASKET-01); server validates against shared/baskets.js. */
+  basketId?: string | null;
   isReady: boolean;
   /**
    * COUNTDOWN-ARM-1: carts + play-shader warm acknowledged via MSG.clientPlayReady.
@@ -82,6 +84,7 @@ type Slot = {
 import { HOST_MIGRATION_COOLDOWN_MS, MSG, PROTOCOL_VERSION } from '../shared/protocol.js';
 import { COUNTDOWN_MS, FLYOVER_PREROLL_MS } from '../shared/roundConstants.js';
 import { PALETTE } from '../shared/palette.js';
+import { assignNpcBaskets, normalizeBasketId } from '../shared/baskets.js';
 import { requireAdminToken } from './adminAuth';
 import { readRequestTextCapped } from './logUtil';
 import { GunzipCapError, gunzipBase64Utf8 } from './gunzip';
@@ -437,6 +440,7 @@ export class CartRaveServer extends Server {
       isReady: false,
       isPlayReady: false,
     }));
+    assignNpcBaskets(this.#slots);
   }
 
   #shuffleNpcNames() {
@@ -677,6 +681,7 @@ export class CartRaveServer extends Server {
     if (!npcSlot) return null;
 
     npcSlot.kind = "human";
+    npcSlot.basketId = null;
     npcSlot.connId = connId;
     // * COUNTDOWN-ABORT-1: continuous mode (quickplay) has no ready-up → seated = ready;
     // * other modes restore readiness if this connId was ready before a reseat blip (B).
@@ -717,6 +722,8 @@ export class CartRaveServer extends Server {
     slot.lookHex = null;
     slot.patternId = null;
     slot.sunglassesStyle = null;
+    slot.basketId = null;
+    assignNpcBaskets(slots);
   }
 
   #getAvailableColors(excludeConnId?: string): string[] {
@@ -1554,6 +1561,8 @@ export class CartRaveServer extends Server {
         if (patternId !== null) slot.patternId = patternId;
         const sunglassesStyle = this.#normalizeLookId(data?.sunglassesStyle);
         if (sunglassesStyle !== null) slot.sunglassesStyle = sunglassesStyle;
+        // * BASKET-01: validate against enabled basket collections; unknown/missing → "groceries".
+        slot.basketId = normalizeBasketId(data?.basketId);
 
         // Displace any NPC holding the picked color to the unused 5th color.
         const npcWithColor = this.#slots?.find(
@@ -1637,6 +1646,13 @@ export class CartRaveServer extends Server {
         if (sunglassesStyle !== null) {
           slot.sunglassesStyle = sunglassesStyle;
           changed = true;
+        }
+        if (data?.basketId !== undefined) {
+          const basketId = normalizeBasketId(data.basketId);
+          if (slot.basketId !== basketId) {
+            slot.basketId = basketId;
+            changed = true;
+          }
         }
         if (!changed) return;
         this.#broadcastSlots();

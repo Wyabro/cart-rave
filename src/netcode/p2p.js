@@ -33,6 +33,7 @@ let iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
 let signalingSend = null;
 let onInputCallback = null;
 let onStateCallback = null;
+let onPeerOpenCallback = null;
 
 /**
  * Last-wins buffer for client→host input while the host DataChannel is not open.
@@ -74,13 +75,15 @@ let sessionGeneration = 0;
  * @param {function} params.sendSignal
  * @param {function} params.onInput
  * @param {function} params.onState
+ * @param {function | null} [params.onPeerOpen]
  */
-export function initP2P({ localId, host, hostId = null, sendSignal, onInput, onState }) {
+export function initP2P({ localId, host, hostId = null, sendSignal, onInput, onState, onPeerOpen = null }) {
   isHost = host;
   p2pHostId = typeof hostId === "string" && hostId ? hostId : null;
   signalingSend = sendSignal;
   onInputCallback = onInput;
   onStateCallback = onState;
+  onPeerOpenCallback = typeof onPeerOpen === "function" ? onPeerOpen : null;
 }
 
 /** @param {number} gen */
@@ -610,6 +613,13 @@ function setupDataChannel(dc, connId) {
       pendingInputPayload = null;
       pendingInputTarget = null;
     }
+    if (isHost && onPeerOpenCallback) {
+      try {
+        onPeerOpenCallback(connId);
+      } catch (e) {
+        console.error("[p2p] onPeerOpen callback failed", e);
+      }
+    }
   };
 
   dc.onclose = () => devLog(`[p2p] DataChannel closed with ${connId}`);
@@ -706,6 +716,28 @@ export function sendToPeer(targetConnId, data) {
   // * Buffer the latest input frame only. Older unsent frames are intentionally dropped.
   pendingInputPayload = data;
   pendingInputTarget = targetConnId;
+}
+
+/**
+ * Sends a single host->peer event payload if that peer's DataChannel is currently open.
+ * Does not touch `pendingInputPayload` (which is reserved for client->host input).
+ * @param {string} targetConnId
+ * @param {object | ArrayBuffer | string} data
+ * @returns {boolean} True if sent immediately, false if channel is unavailable/backpressured.
+ */
+export function sendEventToPeer(targetConnId, data) {
+  const dc = dataChannels.get(targetConnId);
+  if (!dc || dc.readyState !== "open") return false;
+  if (typeof dc.bufferedAmount === "number" && dc.bufferedAmount > MAX_P2P_BUFFERED_AMOUNT) {
+    return false;
+  }
+  const payload = data instanceof ArrayBuffer ? data : (typeof data === "string" ? data : JSON.stringify(data));
+  try {
+    dc.send(payload);
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 /**

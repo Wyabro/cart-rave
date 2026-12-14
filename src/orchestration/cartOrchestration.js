@@ -26,8 +26,11 @@ import { cargoFillLevelFor, cargoTierFor } from "../cargoLoad.js";
 import {
   resolveCartPatternForSlot,
   resolveCartSunglassesStyleForSlot,
+  resolveCartBasketForSlot,
   resolveCartThemeForSlot,
 } from "../carts/customization.js";
+import { isGlbBasket } from "../../shared/baskets.js";
+import { syncThemedBasketOnCart } from "../effects/basketVisuals.js";
 // * BUNDLE-1 Lever E: the three slot-identity helpers moved to the leaf module
 // * cartIdentity.js so main.js can import them WITHOUT pulling this module's heavy
 // * graph (simulation/entities/hud/effects) onto the eager side of the gameBoot split.
@@ -433,6 +436,16 @@ export function createCartOrchestration(deps) {
       // * (entities.js), so a peer's new style lands on that cart's next KO respawn instead
       // * of never.
       cart.cartSunglassesStyle = resolveCartSunglassesStyleForSlot(slot, { youConnId });
+      const basketId = resolveCartBasketForSlot(slot, { youConnId });
+      if (cart.cartBasketId !== basketId) {
+        cart.cartBasketId = basketId;
+        const fillLevel = cargoFillLevelFor(cart.lifeCargoPoints);
+        const basketVisible = !cart.hasSpilled && !cart.isShattering && cart.respawnAtMs == null && fillLevel > 0;
+        syncThemedBasketOnCart(cart.mesh, basketId, { visible: basketVisible, fillLevel });
+        if (cart.cargoBay) {
+          cart.cargoBay.visible = !isGlbBasket(basketId) && basketVisible;
+        }
+      }
     }
     scheduleSlotsMaterialWarmup();
   }
@@ -743,7 +756,7 @@ function onArenaKoFlash(koEvent) {
   );
 }
 
-function triggerSpillNetcode(slotIndex, pos, quat, vel, cargoBay, count) {
+function triggerSpillNetcode(slotIndex, pos, quat, vel, cargoBay, count, eventId = null, fillLevel = null) {
   if (!Netcode.getIsHost()) return;
   // * Host-computed rammer for progression. Clients never derive lastHitBy. Host does
   // * not receive its own sendToAll, so local credit runs here when the attacker is us.
@@ -754,9 +767,11 @@ function triggerSpillNetcode(slotIndex, pos, quat, vel, cargoBay, count) {
     CONFIG.scoring?.hitWindowMs ?? 3000,
   );
   const hostSeq = typeof Netcode.getHostSeq === "function" ? Netcode.getHostSeq() : 0;
-  Netcode.sendP2PEvent({
+  const eid = typeof eventId === "string" && eventId.length > 0 ? eventId : `s${hostSeq}.${slotIndex}`;
+  /** @type {Record<string, unknown>} */
+  const spillPayload = {
     type: MSG.spill,
-    eid: `s${hostSeq}.${slotIndex}`,
+    eid,
     slotId: slotIndex,
     pos,
     quat,
@@ -764,7 +779,11 @@ function triggerSpillNetcode(slotIndex, pos, quat, vel, cargoBay, count) {
     cargoBay: !!cargoBay,
     count,
     attackerSlotIndex,
-  });
+  };
+  if (typeof fillLevel === "number" && Number.isFinite(fillLevel)) {
+    spillPayload.fillLevel = Math.max(0, Math.min(3, Math.floor(fillLevel)));
+  }
+  Netcode.sendP2PEvent(spillPayload);
   const localSlot = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
   if (shouldCreditLocalSpill(attackerSlotIndex, localSlot)) {
     creditLocalSpillCause();

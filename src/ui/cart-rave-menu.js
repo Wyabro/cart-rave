@@ -22,8 +22,14 @@ import {
   DEFAULT_SUNGLASSES_STYLE,
   SUNGLASSES_STYLES,
 } from "../carts/cartThemeConfig.js";
+import {
+  BASKET_COLLECTIONS,
+  DEFAULT_BASKET_ID,
+  normalizeBasketId,
+} from "../../shared/baskets.js";
 // * CHUNK-DEFER-1 L1b: CartPreview + cartPreviewGltf pull cartRaveGltf — dynamic only.
 import { isTouchDevice } from "../utils.js";
+import { publicUrl } from "../utils/publicUrl.js";
 import { getQualityTier } from "../utils/qualityMode.js";
 import { recordDiagEvent } from "../utils/diagnostics.js";
 import { settingsStore } from "../stores/settingsStore.js";
@@ -278,6 +284,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     customHue: DEFAULT_CUSTOM_HUE,
     pattern: DEFAULT_CART_PATTERN,
     sunglassesStyle: DEFAULT_SUNGLASSES_STYLE,
+    basketId: DEFAULT_BASKET_ID,
   };
 
   /**
@@ -318,6 +325,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   const customizeColorRow = $("cr-customize-color-row");
   const customizeSunglassesRow = $("cr-customize-sunglasses-row");
   const customizePatternRow = $("cr-customize-pattern-row");
+  const customizeBasketRow = $("cr-customize-basket-row");
   const customizeScreen = $("cr-customize-screen");
   const customizeCartHolder = $("cr-customize-cart-holder");
   const customizeCartShadow = $("cr-customize-cart-shadow");
@@ -772,6 +780,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     state.customHue = normalizeHue(saved.customHue);
     state.pattern = saved.pattern || DEFAULT_CART_PATTERN;
     state.sunglassesStyle = saved.sunglassesStyle || DEFAULT_SUNGLASSES_STYLE;
+    state.basketId = normalizeBasketId(saved.basketId);
     if (state.colorMode === 'preset') {
       const presetId = saved.color === CUSTOM_COLOR_ID ? PALETTE_GAME[0] : saved.color;
       state.playerIdx = colorIdxFromGameId(presetId);
@@ -780,7 +789,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   /**
    * Saves menu customization state through the shared store and syncs local UI state.
-   * @param {{ colorMode?: 'preset'|'custom', color?: string, customHue?: number, pattern?: string, sunglassesStyle?: string }} customization
+   * @param {{ colorMode?: 'preset'|'custom', color?: string, customHue?: number, pattern?: string, sunglassesStyle?: string, basketId?: string }} customization
    */
   function saveCustomization(customization) {
     const saved = savePlayerCustomization(customization);
@@ -818,6 +827,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     buildColorChips();
     buildPatternChips();
     buildSunglassesChips();
+    buildBasketChips();
     updateCustomHueUi();
   }
 
@@ -1053,7 +1063,82 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     renderCustomizePreview();
   }
 
+  // ─── Build basket chips (BASKET tab) ─────────────────────────────────────
+  function buildBasketChips() {
+    if (!customizeBasketRow) return;
+    customizeBasketRow.setAttribute('role', 'radiogroup');
+    let html = '';
+    for (const basket of BASKET_COLLECTIONS) {
+      const isActive = state.basketId === basket.id;
+      const thumbSrc = publicUrl(basket.thumbPath || `brand/baskets/${basket.id}.webp`);
+      html += `<button type="button" class="cr-basket-chip ${isActive ? 'active' : ''}" data-basket="${basket.id}" role="radio" aria-checked="${isActive}" aria-label="${basket.label} — ${basket.description}" title="${basket.description}" style="--bc:${basket.accentHex};--bc-edge:${basket.accentEdge}">
+        <img class="cr-basket-chip-icon" src="${thumbSrc}" alt="" width="48" height="48" decoding="async" draggable="false" aria-hidden="true" />
+        <span class="cr-basket-chip-text">
+          <span class="cr-basket-chip-label">${basket.label}</span>
+        </span>
+      </button>`;
+    }
+    customizeBasketRow.innerHTML = html;
+    customizeBasketRow.querySelectorAll('.cr-basket-chip').forEach((chip) => {
+      wireMenuPressFeedback(chip);
+      chip.addEventListener('click', () => {
+        const basketId = chip.dataset.basket;
+        if (!basketId) return;
+        if (basketId === state.basketId) {
+          if (chip instanceof HTMLElement) chip.focus({ preventScroll: true });
+          return;
+        }
+        selectBasket(basketId);
+        const updatedChip = customizeBasketRow.querySelector(`.cr-basket-chip[data-basket="${basketId}"]`);
+        if (updatedChip instanceof HTMLElement) animateColorChipSelect(updatedChip);
+      });
+    });
+  }
+
+  /**
+   * Applies a themed basket selection: persists locally, updates the 3D preview,
+   * preserves keyboard/gamepad focus on the selected chip, and broadcasts over
+   * multiplayer via the `cartrave:customization-changed` event.
+   * @param {string} basketId
+   */
+  function selectBasket(basketId) {
+    if (getRoundState().phase === "countdown" || getRoundState().phase === "running") return;
+    const id = normalizeBasketId(basketId);
+    if (id === state.basketId) return;
+    const hadFocusInsideRow = Boolean(
+      customizeBasketRow
+      && document.activeElement
+      && customizeBasketRow.contains(document.activeElement),
+    );
+    saveCustomization({ basketId: id });
+    buildBasketChips();
+    if (hadFocusInsideRow && customizeBasketRow) {
+      const activeChip = customizeBasketRow.querySelector(`.cr-basket-chip[data-basket="${id}"]`);
+      if (activeChip instanceof HTMLElement) {
+        activeChip.focus({ preventScroll: true });
+      }
+    }
+    if (cartPreview) cartPreview.setBasket(state.basketId);
+  }
+
+  let activeCustomizeTab = 'body';
+
+  function applyCustomizeTabCameraPose(animate = true) {
+    if (!cartPreview) return;
+    if (activeCustomizeTab === 'sunglasses') {
+      cartPreview.setCameraElevation(undefined, { animate });
+      cartPreview.setHeroPose({ animate });
+    } else if (activeCustomizeTab === 'basket') {
+      cartPreview.setBasketPose({ animate });
+    } else {
+      cartPreview.setAutoRotate(true);
+      cartPreview.setCameraElevation(undefined, { animate });
+      cartPreview.setZoom(1.0, { animate });
+    }
+  }
+
   function switchCustomizeTab(tabId) {
+    activeCustomizeTab = tabId || 'body';
     const tabs = document.querySelectorAll('.cr-customize-tab[data-tab]');
     const sections = document.querySelectorAll('.cr-customize-section[data-section]');
     tabs.forEach((tab) => {
@@ -1071,15 +1156,9 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
         animateMenuReveal(section, { duration: 200, y: 8, ease: "outQuad" });
       }
     });
-    // * Freeze auto-rotation on the Sunglasses tab so the mirror finish is readable.
-    if (cartPreview) {
-      if (tabId === 'sunglasses') {
-        cartPreview.setHeroPose({ animate: true });
-      } else {
-        cartPreview.setAutoRotate(true);
-        cartPreview.setZoom(1.0, { animate: true });
-      }
-    }
+    // * Freeze auto-rotation on the Sunglasses tab so the mirror finish is readable;
+    // * raise the camera on the Basket tab so the basket contents read clearly.
+    applyCustomizeTabCameraPose(true);
   }
 
   /** Syncs neon color, pattern, and sunglasses style to the live 3D cart preview. */
@@ -1096,6 +1175,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       cartPreview.setSunglassesStyle(state.sunglassesStyle);
     }
     cartPreview.setPattern(state.pattern);
+    cartPreview.setBasket(state.basketId);
   }
 
   /** Tears down the 3D preview and releases WebGL resources. */
@@ -1121,6 +1201,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     if (cartPreview) {
       cartPreview.resume();
       syncCartPreviewLook(false);
+      applyCustomizeTabCameraPose(false);
       return;
     }
     if (cartPreviewMountPromise) return;
@@ -1138,6 +1219,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
         cartPreview.init(holder);
         recordDiagEvent("attract", "customizePreviewMount", { tier: getQualityTier() });
         syncCartPreviewLook(true);
+        applyCustomizeTabCameraPose(false);
         if (!isCustomizeScreenOpen()) cartPreview.pause();
       })
       .catch((err) => {
@@ -1240,6 +1322,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     buildColorChips();
     buildPatternChips();
     buildSunglassesChips();
+    buildBasketChips();
     customizeDoneBtn?.focus();
     const panel = customizeScreen.querySelector('.cr-customize-panel');
     if (panel instanceof HTMLElement) {
@@ -1275,6 +1358,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       customHue: state.customHue,
       pattern: state.pattern,
       sunglassesStyle: state.sunglassesStyle,
+      basketId: state.basketId,
     });
     customizeScreen.setAttribute('aria-hidden', 'true');
     if (release) {
@@ -3170,6 +3254,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     buildColorChips();
     buildPatternChips();
     buildSunglassesChips();
+    buildBasketChips();
     updateCustomHueUi();
     renderCustomizePreview();
     applyPalette();

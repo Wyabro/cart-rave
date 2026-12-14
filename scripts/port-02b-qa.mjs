@@ -16,8 +16,8 @@ import { fileURLToPath } from "node:url";
 import { chromium, _electron } from "playwright";
 
 const ROOT = resolve(process.cwd());
-const DIST = resolve(ROOT, "dist");
-const MANIFEST_PATH = resolve(ROOT, "release/FROZEN_COMPARISON.json");
+const DIST = resolve(ROOT, process.env.CART_QA_DIST || "dist");
+const MANIFEST_PATH = resolve(ROOT, process.env.CART_QA_MANIFEST || "release/FROZEN_COMPARISON.json");
 export const FROZEN_MANIFEST = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
 const EXE = resolve(ROOT, FROZEN_MANIFEST.artifacts.executable);
 export const EXPECTED_BUNDLE = FROZEN_MANIFEST.bundle;
