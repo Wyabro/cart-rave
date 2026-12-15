@@ -1,0 +1,32 @@
+{
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "node_modules": true,
+      "dist": true,
+      "release": true,
+      ".diag-captures": true,
+      ".wrangler": true,
+      ".partykit": true,
+      "tmp": true,
+      "shots": true,
+      "NVIDIA Corporation": true,
+      ".codex-remote-attachments": true
+    },
+    "search.exclude": {
+      "dist": false,
+      "release": false,
+      ".diag-captures": false,
+      ".wrangler": false,
+      ".partykit": false,
+      "tmp": false,
+      "shots": false,
+      "NVIDIA Corporation": false,
+      ".codex-remote-attachments": false
+    }
+  }
+}

@@ -36,6 +36,8 @@ Progress stays in your browser. You can also unlock cart patterns, sunglasses, a
 2. Check [assignments](TASKS.md) and [project rules](AGENTS.md) before editing.
 3. Use the [command guide](docs/README.md#commands) for automated checks and [PLAYTEST.md](PLAYTEST.md) for human checks.
 
+**Optional VS Code view** — Choose **File → Open Workspace from File** and select [Cart-Clash.code-workspace](Cart-Clash.code-workspace). Explorer hides local builds, dependencies, captures and temporary folders. Open the repository with **File → Open Folder** to see the full tree again. Search still respects Git ignore rules.
+
 ## Run locally
 
 Use Node.js 22, the version used by GitHub Actions. From the repository root, run
