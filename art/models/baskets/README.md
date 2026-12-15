@@ -1,5 +1,7 @@
 # Cart Clash basket prototypes
 
+For the game, see the [basket definitions](../../../shared/baskets.js), [visuals](../../../src/effects/basketVisuals.js) and [integration tests](../../../tests/basketIntegration.test.js).
+
 These GLBs contain the cargo only. Each uses the original cartrave4 model coordinates.
 Parent the scene to the model root before applying the cart transform. Keep the authored offsets and scale.
 

@@ -1,4 +1,6 @@
-# Cart Clash — Playtest Plan (V2 validation)
+# Cart Clash — Browser validation plan
+
+> For current checks, open [PLAYTEST.md](../../PLAYTEST.md). This kit covers the earlier browser validation phase.
 
 **What is this?** The master plan for the first serious manual playtesting phase — what to
 test, in what order, and how to turn play hours into actionable findings. **Why does it
@@ -10,7 +12,7 @@ controls. **Who runs it?** Wyatt first, then external testers.
 
 | Doc | Use it when |
 |-----|-------------|
-| **Playtest console** | **Primary — generated.** Run `npm run dashboard` (or `npm run playtest:console`), then open [`.diag-captures/playtest-console.html`](../../.diag-captures/playtest-console.html). Cards auto-seed from STATUS (needs Wyatt playtest) + BACKLOG (`Owed: Wyatt playtest`). One active card; structured FAIL export for agents. [console.html](./console.html) is a redirect stub only. |
+| **Playtest console** | **Primary — generated.** Run `npm run dashboard` (or `npm run playtest:console`), then open `.diag-captures/playtest-console.html`. Cards auto-seed from STATUS (needs Wyatt playtest) + BACKLOG (`Owed: Wyatt playtest`). One active card; structured FAIL export for agents. [console.html](./console.html) is a redirect stub only. |
 | This file | Planning a session; deciding what to test next |
 | [solo-checklist.md](./solo-checklist.md) | Any solo session (Sessions 0–4) |
 | [multiplayer-smoke.md](./multiplayer-smoke.md) | The NET-1 session (Session 5) — wraps the existing [living-store](../planning/living-store-test-plan.md) + [host-migration](../planning/host-migration-test-plan.md) plans |

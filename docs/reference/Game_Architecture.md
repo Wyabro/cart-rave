@@ -1,5 +1,7 @@
 # Cart Clash — Game Architecture & Design Notes (Consolidated)
 
+> This snapshot describes the July browser build. See the [current file map](../README.md), [control flow](control-flow.md) and [Steam roadmap](../../ROADMAP.md).
+
 > **For the live, per-file view use the generated layer, not this doc.**
 > [`docs/ARCHITECTURE.json`](../ARCHITECTURE.json) (agent-readable manifest: every file's
 > owning system, dependency edges, fragile systems, pitfalls, `do_not_break`) and the

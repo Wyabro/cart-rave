@@ -71,7 +71,7 @@ capture, and judge phase changes against a ~1.2% construction-noise floor, not z
 ([handover](./planning/fight-night-ui-handover.md)), Cart Rave and Storerooms
 ([audits](./planning/art-audit-storerooms.md)). Owed human checks are BACKLOG rows under
 `## Playtest owed`. Playtest console: `npm run dashboard` →
-[.diag-captures/playtest-console.html](../.diag-captures/playtest-console.html). F8 +
+`.diag-captures/playtest-console.html`. F8 +
 `npm run captures:pull`.
 
 ### Do not

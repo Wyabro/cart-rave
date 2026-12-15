@@ -1,8 +1,7 @@
 # Cart Clash — Backlog (open work only)
 
-**What is this?** Every known **open** item, deduplicated — grouped by discipline, prioritized.
-**Why does it exist?** So open work lives in one place instead of scattered tables.
-**Who should read it?** Whoever is picking the next piece of work.
+This backlog tracks browser stabilization. Use [TASKS.md](../../TASKS.md) for current assignments and the [Steam roadmap](../../ROADMAP.md) for release scope.
+
 **Related:** [STATUS.md](../STATUS.md) (declared phase + focus), [ROADMAP.md](./ROADMAP.md)
 (phase definitions), [completed-work.md](./completed-work.md) (shipped),
 [netcode-deep-dive.md](./netcode-deep-dive.md) (hazard writeups).

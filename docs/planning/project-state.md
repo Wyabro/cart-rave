@@ -1,4 +1,6 @@
-# Cart Clash — Project State (as-built)
+# Cart Clash — July 2026 project snapshot
+
+> Use the [current assignments](../../TASKS.md) and [deployment guide](../guides/deploy-urls.md) for current work.
 
 **Last updated:** July 20, 2026  
 **Branch:** `cart-clash` (active development) · `main` (production mirror)  
@@ -40,7 +42,7 @@ freeze in [brand.md](../brand.md).
 | Fonts | Self-hosted under `public/fonts/` (`npm run fonts:fetch`) |
 | Cart models | Draco GLBs under `public/models/` (masters under `art/`) |
 
-Full version table + licenses: [CREDITS.md](../reference/CREDITS.md) and [docs/README.md § Tech stack](../README.md#tech-stack).
+See the [technology overview](../README.md#tech-stack), [dependency versions](../../package.json) and [licenses](../reference/CREDITS.md).
 
 **No server-side physics.** The Durable Object relays messages only. Host snapshots stream at ~**40 Hz** on the DataChannel when P2P is up.
 

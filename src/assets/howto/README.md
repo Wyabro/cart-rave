@@ -1,6 +1,6 @@
 # HOW TO PLAY art — drop-in slots
 
-The five HOW TO PLAY slides each have an art slot wired to a **token**. Drop a file in
+Five of the eight [HOW TO PLAY slides](../../../index.html) have an art slot. The token identifies the image for [playback](../../ui/howToArtPlayback.js). Drop a file in
 this folder and that slot turns on at the next build — no HTML edit, no CSS edit, no
 follow-up card. Drop nothing and the deck reads exactly like the playtested text-only
 deck: single column of text + chips, no empty frame.

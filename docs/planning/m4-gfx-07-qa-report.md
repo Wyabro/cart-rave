@@ -6,9 +6,9 @@
 
 ## Evidence index
 
-- [Matched side-by-side review](../../.diag-captures/gfx07-qa/review.html) — WebGL High is always left; WebGPU Ultra is always right.
-- [Machine-readable captures and diagnostics](../../.diag-captures/gfx07-qa/results.json)
-- [Capture and inventory verification](../../.diag-captures/gfx07-qa/verification.json)
+- Matched side-by-side review (local `.diag-captures/gfx07-qa/review.html`) — WebGL High is always left; WebGPU Ultra is always right.
+- Machine-readable captures and diagnostics (local `.diag-captures/gfx07-qa/results.json`)
+- Capture and inventory verification (local `.diag-captures/gfx07-qa/verification.json`)
 - Capture directory: `.diag-captures/gfx07-qa/`
 - **Coverage:** 27 primary matched views per backend (**54 captures**) plus five matched-procedure post-input action pairs: **64 full-resolution PNGs** and **32 side-by-side pairs** in the review.
 - Every primary/action PNG referenced by `results.json` exists and is **1920×1080**. No missing images, wrong dimensions, or `fatalError` results were found.

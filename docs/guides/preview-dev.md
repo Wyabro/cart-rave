@@ -1,6 +1,6 @@
 # Local Development and Preview Workflow
 
-Use **local Wrangler dev** for day-to-day multiplayer and physics testing. Deploy to Cloudflare only when you need a public shareable URL.
+Use **local Wrangler dev** for day-to-day multiplayer and physics testing. Deploy only after Wyatt says “ship it”. Follow the [deployment checks](deploy-urls.md).
 
 Active branch: **`cart-clash`**. Naming rules: [brand.md](../brand.md).
 
@@ -34,7 +34,7 @@ npm run dev:party
 
 | Component | Technology / Config | Role |
 |-----------|---------------------|------|
-| **Multiplayer backend** | [partyserver](https://github.com/threepointone/partyserver) | Durable Object WebSocket relay and room coordinator |
+| **Multiplayer backend** | [partyserver](https://github.com/cloudflare/partykit/tree/main/packages/partyserver) | Room coordination, signaling and host selection. WebRTC carries live gameplay. |
 | **Local worker runner** | [Wrangler CLI](https://developers.cloudflare.com/workers/wrangler/) | Simulates Cloudflare Workers and Durable Objects locally |
 | **Build & Dev server** | Vite | Bundles client code (`src/`) and serves static assets |
 | **Config definition** | `wrangler.jsonc` | Declares Durable Object bindings, assets directory, and DO migrations |
@@ -53,7 +53,7 @@ npm run ship
 
 This runs `npm run build` (bundling Vite into `dist/`) followed by `npx wrangler deploy`.
 
-- **Deployed URL:** `https://cart-rave.wyabro.workers.dev/` (Worker name remains `cart-rave` until domain cutover — see [brand.md](../brand.md))
+- **Player URL** [Cart Clash](https://www.cartclash.lol/). The [Worker name](../brand.md) remains `cart-rave`.
 - **Real-time Tail logs:** To watch production server console logs in real time, run:
 
 ```bash
@@ -68,4 +68,4 @@ Since the migration to Cloudflare Workers, we use a single unified deployment ta
 - For local testing, Wrangler isolates SQLite / Durable Object storage to your local `.wrangler/` cache directory.
 - Deploys to Cloudflare publish to the production worker (`cart-rave`). Avoid deploying untested worker code to prevent interrupting active matches.
 
-For the latest release priorities, see [ROADMAP.md](../planning/ROADMAP.md).
+For the latest release priorities, see [ROADMAP.md](../../ROADMAP.md).

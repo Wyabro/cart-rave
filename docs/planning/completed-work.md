@@ -1863,7 +1863,7 @@ Three export cards remain open as SKIP: **CARGO-BAY-INSTANCE-PT-3**, **CONN-TRAC
   already roled `fork` but sat in **no** `RAVE_GLTF_V4_FORK_GROUPS` entry, so it stayed model-static
   while its caster swiveled. Mirror twin `tripo_part_22` was already in BR `forkParts`. Lever:
   BL `forkParts` → `["tripo_part_5", "tripo_part_21", "tripo_part_23"]` in
-  [cartRaveGltf.js](../../src/cartRaveGltf.js). Source pin in `tests/cartForkRole.test.js` (membership
+  [cartRaveGltf.js](../../src/carts/cartRaveGltf.js). Source pin in `tests/cartForkRole.test.js` (membership
   + twin corners). Attract path does not exercise caster swivel — verified by live match steer.
   Kingpin side-effect (all listed fork tops re-score attach) checked at playtest: no crooked BL rest
   vs BR.
@@ -2054,7 +2054,7 @@ Desk work landed (one commit); **Wyatt playtest owed** — row filed under `## P
   one tip per show is the value); reduced-motion static; dropped `"Starting..."` label that
   stomped the tip on every show. Subtitle CSS: 2-line clamp (instructional lines longer than
   gags). `tools/loadshots.mjs` tip mirror synced (Decision A gate exception). Test:
-  [loadingScreenGate.test.js](../../tests/loadingScreenGate.test.js) seeds ∈ `LOAD_TIPS`.
+  [loadingScreenGate.test.js](../../tests/ui/loadingScreenGate.test.js) seeds ∈ `LOAD_TIPS`.
   `npm run qa` 7/7. Not deployed until ship.
 
 ---
@@ -2104,7 +2104,7 @@ STORE-WALL-SLIDE-1, on the **cart** while overhanging the center hole rather tha
   while hole mode owns friction. WASM writes are transition-cached (`cart._frictionMode`).
   **Collider-wide Min while overhanging accepted for v1** (cart–cart on the lip may feel slipperier;
   not a contact-mod / split-collider scope). Tests:
-  [holeFrictionCombine.test.js](../../tests/holeFrictionCombine.test.js) (13). `npm run qa` 7/7.
+  [holeFrictionCombine.test.js](../../tests/physics/holeFrictionCombine.test.js) (13). `npm run qa` 7/7.
   Not deployed until ship.
 
 ---
@@ -2166,7 +2166,7 @@ closed 08-08** — residual dynamic-import is **CHUNK-DEFER-1** (see Aug 8 write
   Classic-style self-KO stack ported to the two arenas that still lost bots unforced.
   **L1 Sundial:** TTE panic on `computeOctagonRimStrength` / `applyOctagonRimAvoidance` (max with
   static band, not sum) + null-safe `boostSegmentExitsOctagon` (margin 1.25, bot→target) in
-  opportunistic NPC boost. Units: [octagonRimSafety.test.js](../../tests/octagonRimSafety.test.js).
+  opportunistic NPC boost. Units: [octagonRimSafety.test.js](../../tests/physics/octagonRimSafety.test.js).
   **L2 Storerooms:** `applySquareHoleAvoidance` takes linvel; radial-from-hole with gutter radial
   0.15 only when diving, lip radial 0.60; opportunistic boost hole margin 0.6 (chase stays 0.04).
   Did **not** retune FEEL-DAY / AI-DAY / AI-DAY-SELFKO-1. Host-sim NPCs in Friends/Quickplay share
@@ -2200,54 +2200,54 @@ UI/UX row).
   `classifyEnvironmentCollision` fell through to `"floor"` for every pit-wall/booth graze (early
   hop-land detection on non-hosts). Re-declared the four getters on the client bundle instead of
   spreading; `partySocket` stays dead there. Test in
-  [simCallbackFreeze.test.js](../../tests/simCallbackFreeze.test.js).
+  [simCallbackFreeze.test.js](../../tests/orchestration/simCallbackFreeze.test.js).
 - *(Engineering · Low)* **REMATCH-NULLGUARD-1** — ✅ **CLOSED 08-07** (`5d24436`). Two bare
   `allCartsRef` loops in `rematchResetWorld` (the `for...of` and the `.length` index loop) gained
   the `|| []` guard their sibling loops already had — a rematch racing session teardown no longer
-  throws into the game-loop tripwire. Test in [rematchNullguard.test.js](../../tests/rematchNullguard.test.js).
+  throws into the game-loop tripwire. Test in [rematchNullguard.test.js](../../tests/netcode/rematchNullguard.test.js).
 - *(Engineering · Medium)* **CROWD-INSTANCE-RANGE-1** — ✅ **CLOSED 08-07** (`1bca251`). Crowd
   `InstancedMesh` matrices now use `DynamicDrawUsage` + per-frame `addUpdateRange`/`clearUpdateRanges`
   bounded to the mutated batch instead of a full-buffer `needsUpdate` — cuts ~25× over-upload on
-  HIGH (≈19MB/s → ~1MB/s of `glBufferSubData`). Test in [crowdInstanceRange.test.js](../../tests/crowdInstanceRange.test.js).
+  HIGH (≈19MB/s → ~1MB/s of `glBufferSubData`). Test in [crowdInstanceRange.test.js](../../tests/effects/crowdInstanceRange.test.js).
 - *(UI/UX · Low)* **PAUSE-CTRL-CHART-1** — ✅ **CLOSED 08-07** (`414afe6`). The pause-overlay
   CONTROLS card froze on the init-time `touchDevice` flag with no gamepad branch; it now
   live-subscribes to the same `onInputModeChange` the main menu uses and renders a real GAMEPAD
   chart (L-STICK/D-PAD move, A/LT boost, B/RT hop, SELECT mute, START menu). Test in
-  [pauseCtrlChart.test.js](../../tests/pauseCtrlChart.test.js).
+  [pauseCtrlChart.test.js](../../tests/input/pauseCtrlChart.test.js).
 - *(UI/UX · Medium)* **PODIUM-FOCUS-1** — ✅ **CLOSED 08-07** (`2faa829`). `playAgain.disabled =
   !isHost` dropped the control out of gamepadNav's focusables, leaving MAIN MENU as a guest's only
   pad-reachable podium button (A-mash = silent room-leave). Guests now get a focusable-but-inert
   rematch target (`cc-btn--disabled` + `aria-disabled`, guarded `onHostPlayAgainClick` swallows the
-  press); host behavior unchanged. Test in [podiumFocus.test.js](../../tests/podiumFocus.test.js).
+  press); host behavior unchanged. Test in [podiumFocus.test.js](../../tests/orchestration/podiumFocus.test.js).
 - *(Art · Low)* **ART-EXPO-DUMP-1** — ✅ **CLOSED 08-07** (`0c1167e`). The postFxDebug config dump
   emitted the retired `toneMappingExposure` key (paste-back was a silent no-op); it now emits
   `arenaExposure[levelId]` from the live panel snapshot via `buildPostFxDump`. Test in
-  [artExpoDump.test.js](../../tests/artExpoDump.test.js).
+  [artExpoDump.test.js](../../tests/tools/artExpoDump.test.js).
 - *(UI/UX · Medium)* **ONBOARD-SCROLL-1** — ✅ **CLOSED 08-07** (`23405f6`, test-only — the CSS fix
   was already in `49299de`). Regression test pins `overflow: hidden` on `#cr-howto-screen` and the
   negative `outline-offset` on `.cr-howto-page:focus-visible`. Test in
-  [onboardScroll.test.js](../../tests/onboardScroll.test.js).
+  [onboardScroll.test.js](../../tests/ui/onboardScroll.test.js).
 - *(UI/UX · Medium)* **RESULTS-CRAMP-1** — ✅ **CLOSED 08-07** (`802c4c1`). The 1101–1299px band
   between the mobile-landscape and desktop rules had the 53.75rem podium overflowing a ~499px
   column, sliding 4th place under the action buttons; gated media query shrinks columns + gap
-  (9.25rem / 0.75rem) to fit. Test in [resultsCramp.test.js](../../tests/resultsCramp.test.js).
+  (9.25rem / 0.75rem) to fit. Test in [resultsCramp.test.js](../../tests/ui/resultsCramp.test.js).
 - *(Engineering · Medium)* **RAM-CONTACT-STALE-1** — ✅ **CLOSED 08-07** (`5257294`, +`8af97f4`
   encoding fix). The `_activeCartContacts` sweep gained a max-separation guard (planar, same as ram)
   and `resetCartTransientState` now calls `clearActiveCartContactsForCart` — a missed Rapier
   stopped-event (respawn teleport, SD `setEnabled(false)`) can no longer re-fire an attributed ram
-  from across the arena. Tests in [ramContactStale.test.js](../../tests/ramContactStale.test.js).
+  from across the arena. Tests in [ramContactStale.test.js](../../tests/physics/ramContactStale.test.js).
 - *(Engineering · Low)* **SD-SPECTATOR-WIRE-1** — ✅ **CLOSED 08-07** (`ba061c6`). The migration
   attribution tail now names parked Sudden-Death spectator slots (`sds`), and the promoted host
   restores `isSuddenDeathSpectator` from it — a re-enabled remote body after mid-SD migration no
-  longer re-fires as a phantom fall. Test in [sdSpectatorWire.test.js](../../tests/sdSpectatorWire.test.js).
+  longer re-fires as a phantom fall. Test in [sdSpectatorWire.test.js](../../tests/netcode/sdSpectatorWire.test.js).
 - *(UI/UX · Medium)* **RESULTS-UNLOCK-TOAST-1** — ✅ **CLOSED 08-07** (`3f398bc`). While the results
   overlay is visible the unlock toast lifts clear of the podium (34vh + 9rem, with coarse/phone and
   short-desktop bands) instead of sitting across the rank blocks / PLAY AGAIN. Test in
-  [resultsUnlockToast.test.js](../../tests/resultsUnlockToast.test.js).
+  [resultsUnlockToast.test.js](../../tests/ui/resultsUnlockToast.test.js).
 - *(Engineering · Medium)* **NET-P2P-DIAG-1** — ✅ **CLOSED 08-07** (`7131f40`). WebRTC recovery is
   now visible in `?diag` captures: `p2p_reconnect_attempt` / `p2p_reconnect_offer_failed` net diag
   events on each re-offer, rate-limited by the existing per-peer cooldown. Instrument-only — no
-  retune of `p2pReconnectCooldownMs`/`p2pConnectingTimeoutMs`. Test in [netP2pDiag.test.js](../../tests/netP2pDiag.test.js).
+  retune of `p2pReconnectCooldownMs`/`p2pConnectingTimeoutMs`. Test in [netP2pDiag.test.js](../../tests/netcode/netP2pDiag.test.js).
 
 **H1 remaining (0 playtest-open):** GAMEPAD-LOBBY-1 closed PASS in the playtest export; HOLE-FRICTION-COMBINE-1
 PASS 08-07 (`519d905`) — see entry above. **H2 remaining (1):** ARENA-BUMPER-HINT-1 (product call). **H3 remaining (1):** CAPTURE-RING-LIMIT-1 — see
@@ -2284,7 +2284,7 @@ live code before implementation, not assumed from the original audit.
   condition into a pure `shouldMarkReconnecting({ suppressRetry, helloReceived })`
   ([netcode.js](../../src/netcode.js)) rather than reaching for a new test-hook seam
   (`__netcodeTestHooks` exists but is explicitly read-only, for the 2-client E2E rig — wrong tool
-  here); 4-case truth table in [netcode.test.js](../../tests/netcode.test.js).
+  here); 4-case truth table in [netcode.test.js](../../tests/netcode/netcode.test.js).
 - *(Engineering · Medium)* **LASTHITBY-MUTATE-1** — ✅ **CLOSED 08-07** (`f5a8420`). The
   KO-attribution clear (`gameFlow.js`) mutated `gameStore`'s live `lastHitBy` Map directly via the
   getter's return value, bypassing `set()` — silently unobservable to any future selector-based
@@ -2294,7 +2294,7 @@ live code before implementation, not assumed from the original audit.
   right call is a direct `GameState.*` call (`gameFlow.js` had zero prior `GameState` coupling —
   added the same `import * as GameState` all 11 other consumer files already use), not routed
   through the `deps` injection pattern, since writes were never injected there. Subscribe-based
-  test in [gameState.test.js](../../tests/gameState.test.js) proves the clear is now observable.
+  test in [gameState.test.js](../../tests/stores/gameState.test.js) proves the clear is now observable.
 - *(Engineering · Medium)* **FREEZE-TELEMETRY-1** — ✅ **CLOSED 08-07** (`5469880`). The open
   "host 1-8s freeze" investigation (Run 7) had zero production signal — all forensics gate behind
   `?diag=1`/`window.__ccDiagActive`, so nothing distinguishes "nobody hit it" from "we stopped
@@ -2303,8 +2303,8 @@ live code before implementation, not assumed from the original audit.
   read into the `match_ended` analytics payload — deliberately separate from the heavier
   `__ccLoopDbg` diag block (sample, don't stream), zero-allocation (two mutated primitives, resume
   frames excluded so alt-tab can't read as a freeze). Accumulation math unit-tested directly in
-  [gameLoopResilience.test.js](../../tests/gameLoopResilience.test.js); wiring/unconditional
-  presence proven in [analyticsGating.test.js](../../tests/analyticsGating.test.js).
+  [gameLoopResilience.test.js](../../tests/orchestration/gameLoopResilience.test.js); wiring/unconditional
+  presence proven in [analyticsGating.test.js](../../tests/analytics/analyticsGating.test.js).
 
 **H1 remaining (2):** GAMEPAD-LOBBY-1 (High, deployed — owed its two-PC playtest),
 HOLE-FRICTION-COMBINE-1 — see [BACKLOG.md Block H](./BACKLOG.md).
@@ -2665,7 +2665,7 @@ netcode's 1 s event rate-limit stacks underneath). A one-comparison boolean is t
 already-gated path, so prod without `?diag=1` pays nothing. No `netcode.js` timing touched; no
 `tools/` edit, so no freeze conflict.
 
-**Tests** ([diagnostics.test.js](../../tests/diagnostics.test.js), +3): severe gap (1500) assembles
+**Tests** ([diagnostics.test.js](../../tests/diagnostics/diagnostics.test.js), +3): severe gap (1500) assembles
 one bundle with reason `net/host_send_gap`; sub-floor (500), at-floor (1000), `snap_gap` (5000), and
 a gap-less payload all stay silent; 7 mixed net+error triggers exhaust exactly the shared 5-bundle
 session cap (via a `performance.now` mock that cannot wedge `__drainAutoCapturesForTest`).
@@ -2706,7 +2706,7 @@ Block F1 — the desk-only tier of the sweep-day batch, one commit per card, no 
   calls inside `montagePage()` (the `<title>` and `<h1>` lines) threw `ReferenceError` — breaking
   `states`/`sheet`/`podium`/`loadshots` after their checks reported. Fixed by importing `esc` too,
   then re-exporting it, keeping CC-ESC-1's single-source intent. Added
-  [tests/montagePage.test.js](../../tests/montagePage.test.js), the first test to actually call
+  [tests/montagePage.test.js](../../tests/ui/montagePage.test.js), the first test to actually call
   `montagePage()` — it also caught that `.toUpperCase()` upcases escaped entity text
   (`&lt;` → `&LT;`), which is correct behavior, not a bug.
 - *(Engineering · Low)* **RAPIER-DEFAULT-MAX-1** — ✅ **CLOSED 08-06** (`2b70201`). Corrected four
@@ -2715,14 +2715,14 @@ Block F1 — the desk-only tier of the sweep-day batch, one commit per card, no 
   ([arena.js:2548](../../src/arena.js:2548)) and the lip comment
   ([arena.js:2611](../../src/arena.js:2611)) (the card's own row only named the staves comment;
   the lip comment carried the identical claim and was caught during execution), the last test's
-  name/rationale in [classicPitWalls.test.js](../../tests/classicPitWalls.test.js), and this file's
+  name/rationale in [classicPitWalls.test.js](../../tests/levels/classicPitWalls.test.js), and this file's
   own WALL-SLIDE-CLASSIC-1 bullet below. Corrected effective values: lip 0.40, staves 0.45 — the
   real numbers WALL-SLIDE-CLASSIC-1 passed playtest at on prod `a028cb8a`, so the feel stays
   signed off. Prose only; every collider value and the test's assertion are byte-identical.
 - *(UI/UX + Tech Debt · Low)* **STATES-DEAD-1 (partial) + KBM-TOAST-1** — ✅ **KBM-TOAST-1 CLOSED,
   STATES-DEAD-1 subjects (1)+(2) CLOSED, 08-06** (`38f4472`). Deleted `.cr-kbm-toast`/`-text`/
   `-close` and `.cr-touch-btns`/`.cr-touch-btn*` from
-  [cart-rave-menu.css](../../src/cart-rave-menu.css) — both had zero JS/HTML references
+  [cart-rave-menu.css](../../src/ui/styles/cart-rave-menu.css) — both had zero JS/HTML references
   repo-wide, confirmed by a fresh repo-wide grep including a dynamic-class-construction check
   (the only templated `cr-` string in `src/` is a client-id in `netcode.js`, unrelated). Also
   removed the two now-stale `DECLARED_UNREACHABLE` entries in
@@ -2739,7 +2739,7 @@ Block F1 — the desk-only tier of the sweep-day batch, one commit per card, no 
   JS/HTML references — a candidate for a future card, not folded into this one.
 - *(Tech Debt · Low)* **SPINDLE-COLOR-DEAD-1** — ✅ **CLOSED 08-06** (`316b017`). Deleted
   Classic's `spindleLightColorPink`/`Cyan` declarations, return lines, and typedef entries from
-  [arena.js](../../src/arena.js) — nothing read them through the shared level-result shape;
+  [arena.js](../../src/levels/arena.js) — nothing read them through the shared level-result shape;
   Classic's live reactive path uses `reactive.accentColor` instead. `backroomsSupermarket.js`'s
   own deliberate inert pair (it carries its own separate typedef), `testArena.js`'s `null` stubs,
   and the optional `levels/index.js` typedef are untouched — the shared shape keeps both fields
@@ -2890,7 +2890,7 @@ game card was active, so the `tools/`/`.claude/hooks/` freeze was lifted for the
   split has to happen in BACKLOG, where PASS bookkeeping is anchored). **Verified against the live
   queue:** regenerated at HEAD, 8 real cards, `warnings: []` — 0 false positives, including the
   UI-P2-PAUSE-PT-1 near-miss staying correctly under the bar. Tests: 8 new cases in
-  [playtestQueue.test.js](../../tests/playtestQueue.test.js).
+  [playtestQueue.test.js](../../tests/tools/playtestQueue.test.js).
 - *(Tech Debt · Medium)* **PT-CONSOLE-READY-1** — the export only ever reminded agents to close
   PASSes, never to check that remaining owed cards still have steps — exactly how PERF-9CELL-1
   shipped stepless on 08-05 — ✅ **CLOSED 08-06** (reminder, not prevention — an honest scope, not
@@ -2912,7 +2912,7 @@ game card was active, so the `tools/`/`.claude/hooks/` freeze was lifted for the
   wrapper, so the two functions can no longer drift because there is only one. The four consumers
   (`sheet.mjs`, `podium.mjs`, `loadshots.mjs`, `states.mjs`) import `esc` from montage unchanged.
   Behaviour delta is exactly the apostrophe (`'` → `&#39;`, identical rendered result). Tests in
-  [ccStyle.test.js](../../tests/ccStyle.test.js) assert all five reserved characters escape, and
+  [ccStyle.test.js](../../tests/tools/ccStyle.test.js) assert all five reserved characters escape, and
   that montage's `esc` is reference-identical (`toBe`) to ccStyle's — not just behaviourally
   matching, which a wrapper could pass and still re-diverge later.
 
@@ -2991,7 +2991,7 @@ levers:
    (`software` / `igpu-basic` / `igpu-modern` / `discrete-entry` / `discrete` / `unknown`) via an
    ordered regex table in [gpuCaps.js](../../src/utils/gpuCaps.js), and extracted the decision into
    a pure `defaultTierForCaps()` — unit-testable without owning six machines
-   ([tests/gpuCaps.test.js](../../tests/gpuCaps.test.js), ~40 renderer strings + the ordering traps
+   ([tests/gpuCaps.test.js](../../tests/diagnostics/gpuCaps.test.js), ~40 renderer strings + the ordering traps
    an adversarial review named: RX 5500 XT vs RX 550, GTX 1060 vs 1050, Apple M3 Max, AMD Radeon
    780M, Meteor Lake `Intel(R) Arc(TM) Graphics`).
 2. **One-shot stored-tier migration** (`83c584e`) — the auto-quality watchdog never writes to
@@ -3703,7 +3703,7 @@ byte-identical to the local ship). BUNDLE-1 is unblocked.
   session. **The lesson is the seam, not the symbol:** when an extraction introduces late binding,
   every by-value consumer registered before the assignment silently keeps the stub. Fix is a
   wrapper (`() => localCartForConnId()`); regression test pins both directions
-  ([hudBoostLateBind.test.js](../../tests/hudBoostLateBind.test.js)).
+  ([hudBoostLateBind.test.js](../../tests/ui/hudBoostLateBind.test.js)).
 - *(Gameplay · Medium)* **FIX-DIRPAUSE** (`e7dd92e`) — **pre-existing, not from the extract**
   (the mechanism dates to run-6's `shiftDirectiveTimersBy`; every timing path in the MAIN-1 diffs
   was verified byte-identical or a pure move). Solo ESC pause and host tab-return both compensate
@@ -4044,7 +4044,7 @@ references `var(--ease-slap)`, a **game** token that does not exist in the Comma
 
 ### August 2, 2026 — CART-FORK-1: the fork piece that was wearing the basket's paint
 
-- *(Art · High, `[pre-ship]`)* **CART-FORK-1** — a fork piece rendered in basket colour instead of fork metal — ✅ **CLOSED 08-02**, one line in [cartRaveGltf.js](../../src/cartRaveGltf.js): `tripo_part_23: "trim"` → `"fork"`. **Mechanism, not a guess:** `cloneRaveGltfMaterial`'s `role === "trim" && srcMat.map` branch means "small neon wire segment on the basket" and hands the part the **body bloom mask** (`emissiveMap = srcMat.map`, `hasEmissiveAccent = true`); `fork` instead gets `metalness 0.45 / roughness 0.5 / clearcoat 0.2` and is forced dark. `tripo_part_23` is a 29-vert caster-level piece that was sitting in the trim bucket, so it glowed basket-pink down among the white forks — the same treatment as parts 15/16, which are the tall pink panels flanking the basket and are *supposed* to have it. **Identified geometrically** from the uncompressed master `art/models/cartrave4.glb` by reading POSITION accessor min/max (no buffer decode needed): part_23 at centre `[-0.148, 0.197, +0.236]` is the **mirror twin** of part_22 at `[-0.148, 0.181, -0.235]` — same x, mirrored z, 29 vs 26 verts — and part_22 was already `fork`. It was the only caster-level part in the whole 21-mesh model on a basket role. **Verified at runtime**, not by reading code: in a live solo match, part_23 now reports `role fork / metal 0.45 / rough 0.5 / clear 0.2 / emissiveMap false / accent false` — identical to part_22 — while part_15 still reports `trim / emissiveMap true / accent true`, proving the panels were not over-corrected. Tests: `tests/cartForkRole.test.js` ×5 (null-arm: 3 fail on the old value; the other 2 are the don't-over-correct guards). **Naming note:** the card said "back right"; in the code's own convention (`backRight = sx:-1, sz:-1`) this piece is back-**left** — viewed from the front, as in Wyatt's screenshot, the cart's left reads as the viewer's right. Same piece. **Split out:** CART-FORK-SWIVEL-1 (part_23 is in no fork group, so it stays static while its caster steers).
+- *(Art · High, `[pre-ship]`)* **CART-FORK-1** — a fork piece rendered in basket colour instead of fork metal — ✅ **CLOSED 08-02**, one line in [cartRaveGltf.js](../../src/carts/cartRaveGltf.js): `tripo_part_23: "trim"` → `"fork"`. **Mechanism, not a guess:** `cloneRaveGltfMaterial`'s `role === "trim" && srcMat.map` branch means "small neon wire segment on the basket" and hands the part the **body bloom mask** (`emissiveMap = srcMat.map`, `hasEmissiveAccent = true`); `fork` instead gets `metalness 0.45 / roughness 0.5 / clearcoat 0.2` and is forced dark. `tripo_part_23` is a 29-vert caster-level piece that was sitting in the trim bucket, so it glowed basket-pink down among the white forks — the same treatment as parts 15/16, which are the tall pink panels flanking the basket and are *supposed* to have it. **Identified geometrically** from the uncompressed master `art/models/cartrave4.glb` by reading POSITION accessor min/max (no buffer decode needed): part_23 at centre `[-0.148, 0.197, +0.236]` is the **mirror twin** of part_22 at `[-0.148, 0.181, -0.235]` — same x, mirrored z, 29 vs 26 verts — and part_22 was already `fork`. It was the only caster-level part in the whole 21-mesh model on a basket role. **Verified at runtime**, not by reading code: in a live solo match, part_23 now reports `role fork / metal 0.45 / rough 0.5 / clear 0.2 / emissiveMap false / accent false` — identical to part_22 — while part_15 still reports `trim / emissiveMap true / accent true`, proving the panels were not over-corrected. Tests: `tests/cartForkRole.test.js` ×5 (null-arm: 3 fail on the old value; the other 2 are the don't-over-correct guards). **Naming note:** the card said "back right"; in the code's own convention (`backRight = sx:-1, sz:-1`) this piece is back-**left** — viewed from the front, as in Wyatt's screenshot, the cart's left reads as the viewer's right. Same piece. **Split out:** CART-FORK-SWIVEL-1 (part_23 is in no fork group, so it stays static while its caster steers).
 
 ### August 2, 2026 — QP-ORDER-1: Quickplay advances catalog order
 
@@ -4238,7 +4238,7 @@ Stability pass on hybrid WebSocket + WebRTC netcode (architecture notes: [Game_A
 
 Focused bug sweep of Stability Pass 1 + uncommitted solo-polish tree (no feature work, no large refactors). Gate at audit: `npm run check` green — tsc, **174** Vitest tests, knip.
 
-**Verified healthy / non-issues** (logged so they are not re-triaged as open defects) — full table in [project-state.md §5](./project-state.md#5-known-issues):
+**Verified healthy / non-issues** (logged so they are not re-triaged as open defects) — full table in [project-state.md §5](./project-state.md#5-verified-healthy--non-issues):
 
 - SD fall-loop spectator guard (flagged spectators), music playlist rollover fix, lobby non-host leave → all-ready, customization hue partial-save, cart scale after shatter
 - Solo rubberband double-gated (solo only); hop-land host broadcast suppress + prediction `onHopLand: null`; NPC hop host-only by design
@@ -4291,7 +4291,7 @@ Narrative snapshot of the major refactors that shaped the current module structu
 - **Gameplay feel pass (July 9)** — juice, arena kill-zone scoring, match-point, haptics, remote FX parity
 - **Boot/load + render perf (July 9–10)** — lazy game music, Draco-only cart models, half-res bloom, level prop LOD
 - **Living Store (July 10)** — Living Cargo (cart = scoreboard) + PA directives (game-master mini-mutators); as-built [living-store.md](../reference/living-store.md)
-- **Stability Pass 1 (July 10)** — seven root-cause fixes (`77d5a52`): Sudden Death fall-loop spectator guard (fake per-frame KO events could spam the feed/announcer and end SD early with a misattributed winner — solo and MP); spectator-flag re-derivation on host migration mid-SD; gameplay playlist fix (Howler never load()s a `preload:false` track — playlist died after track 1 and stayed dead all session) + track-index reset per match; `hideGameplayElements()` consolidated as the single gameplay-HUD hide (combo badge, boost meter, conn pill, feed — replaces `initMenu`'s inline block); customization partial-save no longer downgrades custom-hue to preset (the "sunglasses reset my color to magenta" bug); cart scale tween reset at shatter + canonical baseScale on respawn rebuild (carts permanently changing size); server re-checks all-ready when a *non-host* leaves/reaps (lobby stuck on READY!). 12 regression tests added (`customization`, `audioManager`, `gameFlowSuddenDeath`) — SD + music suites verified to fail against pre-fix code. Non-bugs documented, not changed: "random arena rotation" doesn't exist (feature, not bug); customize-tab "resize" is the deliberate 1.35× sunglasses camera zoom. Deferred follow-ups: ROADMAP Phase 4. **Re-confirmed healthy** in the July 10 regression audit (see entry above + [project-state §5](./project-state.md#5-known-issues)).
+- **Stability Pass 1 (July 10)** — seven root-cause fixes (`77d5a52`): Sudden Death fall-loop spectator guard (fake per-frame KO events could spam the feed/announcer and end SD early with a misattributed winner — solo and MP); spectator-flag re-derivation on host migration mid-SD; gameplay playlist fix (Howler never load()s a `preload:false` track — playlist died after track 1 and stayed dead all session) + track-index reset per match; `hideGameplayElements()` consolidated as the single gameplay-HUD hide (combo badge, boost meter, conn pill, feed — replaces `initMenu`'s inline block); customization partial-save no longer downgrades custom-hue to preset (the "sunglasses reset my color to magenta" bug); cart scale tween reset at shatter + canonical baseScale on respawn rebuild (carts permanently changing size); server re-checks all-ready when a *non-host* leaves/reaps (lobby stuck on READY!). 12 regression tests added (`customization`, `audioManager`, `gameFlowSuddenDeath`) — SD + music suites verified to fail against pre-fix code. Non-bugs documented, not changed: "random arena rotation" doesn't exist (feature, not bug); customize-tab "resize" is the deliberate 1.35× sunglasses camera zoom. Deferred follow-ups: ROADMAP Phase 4. **Re-confirmed healthy** in the July 10 regression audit (see entry above + [project-state §5](./project-state.md#5-verified-healthy--non-issues)).
 
 ---
 

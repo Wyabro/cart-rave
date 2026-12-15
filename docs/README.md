@@ -46,6 +46,8 @@ All builder paths below start in src/levels/. Keep the internal IDs stable. Save
 
 For separate terminals, run `npm run dev` for Vite and `npm run dev:party` for the local Worker. Use [the local game](http://127.0.0.1:4000/). See [player controls](../README.md#how-to-play) for driving. Arrow keys also steer. M controls sound and Esc opens the in-game menu.
 
+## Tech stack
+
 The client uses Three.js for rendering, Rapier for physics and Zustand for state. The Cloudflare Worker uses PartyServer for rooms. WebRTC carries live play. Vitest runs automated tests. Git hooks generate the briefing and architecture files.
 
 ## Other common changes
@@ -111,7 +113,7 @@ These documents describe earlier browser work. Use the root [task board](../TASK
 
 | Doc | Purpose |
 |-----|---------|
-| [playtest/README.md](./playtest/README.md) | **Master playtest plan** — session order, category guide, blind-spot register |
+| [playtest/README.md](./playtest/README.md) | **Browser validation plan** — session order, category guide, blind-spot register |
 | [playtest/solo-checklist.md](./playtest/solo-checklist.md) | Solo sessions (stability, queue drain, FTUE, edge cases, soak) |
 | [playtest/multiplayer-smoke.md](./playtest/multiplayer-smoke.md) | NET-1 live smoke — wraps the two deferred plans above |
 | [playtest/polish-checklist.md](./playtest/polish-checklist.md) | Screen-by-screen presentation sweep |
@@ -122,7 +124,10 @@ These documents describe earlier browser work. Use the root [task board](../TASK
 
 | Doc | Topic | Purpose |
 |-----|-------|---------|
-| [reference/Game_Architecture.md](./reference/Game_Architecture.md) | Architecture / Networking | Consolidated architecture & design reference (incl. the multiplayer/netcode model) |
+| [Control flow](reference/control-flow.md) | Architecture | Trace calls between modules |
+| [Known pitfalls](reference/gotchas.md) | Development | Check past issues before editing |
+| [Announcer script](reference/announcer-recording-script.md) | Audio | Recording lines |
+| [reference/Game_Architecture.md](./reference/Game_Architecture.md) | Architecture / Networking | July browser architecture snapshot |
 | [reference/art-direction.md](./reference/art-direction.md) | Art / Rendering | **Canonical look doc** — the direction, per-arena budgets, the cart material contract, and five falsifiable rules |
 | [reference/living-store.md](./reference/living-store.md) | Gameplay systems | Living Cargo + PA directives (as-built) |
 | [reference/scoring-event-system.md](./reference/scoring-event-system.md) | Gameplay systems | Scoring & KO event fan-out (as-built) |
@@ -135,6 +140,10 @@ These documents describe earlier browser work. Use the root [task board](../TASK
 
 | Doc | Topic | Purpose |
 |-----|-------|---------|
+| [Content authoring](guides/content-authoring.md) | Game content | Add an arena, hazard or announcement |
+| [Developer tools](guides/dev-toolkit.md) | Development | Local tools and shortcuts |
+| [Diagnostics](guides/diagnostics.md) | Testing | Investigate game behavior |
+| [Observability](guides/observability.md) | Testing | Review logs and captures |
 | [guides/preview-dev.md](./guides/preview-dev.md) | Dev workflow | Local multiplayer dev workflow |
 | [guides/visual-qa.md](./guides/visual-qa.md) | Dev workflow | Screenshot harness, ablation flags, black-frame battery; `npm run qa` / `qa:visual` |
 | [guides/netcode-harness.md](./guides/netcode-harness.md) | Dev workflow | 2-client netcode E2E rig (`tools/netharness.mjs` + `?nettest` hook) for P2P prediction/reconciliation bugs |
@@ -142,7 +151,9 @@ These documents describe earlier browser work. Use the root [task board](../TASK
 | [guides/hook-enforcement.md](./guides/hook-enforcement.md) | Dev workflow | What each Claude Code hook blocks, its escape hatch, and its known false positives |
 | [guides/cart-pattern-reuv.md](./guides/cart-pattern-reuv.md) | Art pipeline | Cart body second UV for pattern masks (Blender + compress) |
 
-### `archive/` — frozen historical
+### Historical archive
+
+See the [archive index](archive/README.md) for older records. Some links use paths from the original build. Use the [file map](#find-a-feature) to find current files.
 
 | Doc | Purpose |
 |-----|---------|

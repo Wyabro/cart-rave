@@ -32,7 +32,7 @@ Prep baseline locked at `f1ec6d1` (qa 109 files / 1,350 tests · battery 6/6 · 
 
 `main.js` is the orchestration spine. Most cross-module edges are **not imports** — they run through:
 
-1. **`buildNetcodeGameBridge`** → `sessionBridgeCtx.current` ([`gameSession.js`](../../src/gameSession.js))
+1. **`buildNetcodeGameBridge`** → `sessionBridgeCtx.current` ([`gameSession.js`](../../src/orchestration/gameSession.js))
 2. **`LevelManagerDeps`** → `initLevelManager({ … })` ([`levelManager.js`](../../src/levels/levelManager.js))
 3. **`runGameLoop(loopState, callbacks)`** + **`gameContext` phase deps** ([`gameLoop.js`](../../src/gameLoop.js), [`gameContext.js`](../../src/gameContext.js))
 4. **`initBootstrap`** play-entry deps ([`bootstrap.js`](../../src/bootstrap.js))
@@ -70,7 +70,7 @@ MAIN-1 extracts implementations **along those existing seams**, not by inventing
 | Netcode hooks | Still **three sites**: `netcode.js` stub → adapter → `buildNetcodeGameBridge` key |
 | Wire protocol | **No** `MSG.*` shape changes mid-wave |
 | New modules | Files under **`src/orchestration/`**; claimed by arch system **`boot-and-orchestration`** (see §5). `archMap.mjs` entry in the **same commit** as each new file — never pre-seed missing paths (`ARCH_MISSING_FILE`). **Ack carves this wave out of the tools/ freeze** for those same-commit claims only (AGENTS.md freeze otherwise applies) |
-| Session bridge home | **`buildSessionBridgeContext` in [`gameSession.js`](../../src/gameSession.js)** — already owns the bridge. New `src/orchestration/sessionBridge.js` only if Lever A proves a circular import. |
+| Session bridge home | **`buildSessionBridgeContext` in [`gameSession.js`](../../src/orchestration/gameSession.js)** — already owns the bridge. New `src/orchestration/sessionBridge.js` only if Lever A proves a circular import. |
 | Shadow hazard seam | **Out of this wave.** Hoisting `setContactShadowHazards` “before the builder returns” is circular (`levelHazards` is output of `loadLevel`). Booths already pass explicit hazards (`6560552`). File a separate BACKLOG card if a generic pre-build hazard API is wanted. |
 | Line budget | `main.js` ≤ **1,500 lines** by lever H (**soft** target; clarity > number) |
 | Tests | Every lever: `npm run qa` green by number. **B and C always run their named battery steps.** **Full 6/6 required on F and H.** D/E may skip battery when B+C already green and qa is clean (prefer partial over skip; keep `spawnlock` on E if touching mid-round join). |
@@ -133,7 +133,7 @@ Run the lever's asserts; report gate numbers; stop. Do not start the next lever.
 
 **Existing assets to extend (do not duplicate):**
 
-- [`gameSession.js`](../../src/gameSession.js) — `buildNetcodeGameBridge`, `createGameSessionController`, **`buildSessionBridgeContext` (Lever B)**, `wireNetcodeRuntimeRefs`
+- [`gameSession.js`](../../src/orchestration/gameSession.js) — `buildNetcodeGameBridge`, `createGameSessionController`, **`buildSessionBridgeContext` (Lever B)**, `wireNetcodeRuntimeRefs`
 - [`gameContext.js`](../../src/gameContext.js) — loop phase registry
 - Top-level helpers already **outside** `main()` (~20 fns): `updateCartMaterialsFromSlots`, `teleportCartToSpawn`, `displayColorHexForSlot`, … — move with their domain, not left orphaned
 
@@ -153,7 +153,7 @@ Every symbol has **exactly one** target module — full checklist in [Appendix A
 | Round lifecycle | 21 | `src/orchestration/roundLifecycle.js` | D |
 | Cart / combat / NPC / juice / FX | 31 | `src/orchestration/cartOrchestration.js` | E |
 | Host-tab lifecycle | 4 | `src/orchestration/loopDeps.js` | F |
-| Misc wiring | 1 | [`gameSession.js`](../../src/gameSession.js) (`wireNetcodeRuntimeRefs`) | B |
+| Misc wiring | 1 | [`gameSession.js`](../../src/orchestration/gameSession.js) (`wireNetcodeRuntimeRefs`) | B |
 | **Total** | **88** | | |
 
 **Locks that closed draft “or” rows:**
@@ -187,12 +187,12 @@ Every symbol has **exactly one** target module — full checklist in [Appendix A
 
 ### Lever B — Session bridge factory
 
-**Goal:** collapse **both** `sessionBridgeCtx` write sites into `buildSessionBridgeContext(deps)` in [`gameSession.js`](../../src/gameSession.js) (preferred home). New `src/orchestration/sessionBridge.js` only if Lever A proves a circular import.
+**Goal:** collapse **both** `sessionBridgeCtx` write sites into `buildSessionBridgeContext(deps)` in [`gameSession.js`](../../src/orchestration/gameSession.js) (preferred home). New `src/orchestration/sessionBridge.js` only if Lever A proves a circular import.
 
 Must merge both source sites (grep confirms exactly two):
 
 - [`sessionBridgeCtx.current = {`](../../src/main.js) — netcode/gameplay bridge surface (includes `destroySessionCarts`, etc.)
-- [`Object.assign(sessionBridgeCtx.current, {`](../../src/main.js) — teardown patch surface used by [`createGameSessionController`](../../src/gameSession.js)
+- [`Object.assign(sessionBridgeCtx.current, {`](../../src/main.js) — teardown patch surface used by [`createGameSessionController`](../../src/orchestration/gameSession.js)
 
 **Includes:** `wireNetcodeRuntimeRefs` (misc wiring — owns with this lever)
 
@@ -204,7 +204,7 @@ Preserve these patched teardown keys explicitly:
 
 Call the factory **once** after all referenced handlers exist (or pass already-bound deps) — no partial extract.
 
-**Files:** [`src/gameSession.js`](../../src/gameSession.js) · `src/main.js`
+**Files:** [`src/orchestration/gameSession.js`](../../src/orchestration/gameSession.js) · `src/main.js`
 
 **Asserts:**
 
@@ -353,8 +353,8 @@ Automated prep baseline (local, already green at `f1ec6d1`):
 | Gate | Result |
 |------|--------|
 | `npm run qa` | 109 files / 1,350 tests |
-| `npm run battery` | 6/6 rigs · 93/93 checks · [report](../../.diag-captures/battery-2026-08-04T06-46-47-754Z.json) |
-| `npm run shoot` | [shots/2026-08-04-main1-prep/](../../shots/2026-08-04-main1-prep/) |
+| `npm run battery` | 6/6 rigs · 93/93 checks · report (local `.diag-captures/battery-2026-08-04T06-46-47-754Z.json`) |
+| `npm run shoot` | `shots/2026-08-04-main1-prep/` |
 
 Re-run battery + compare after lever H before deploy.
 
@@ -408,7 +408,7 @@ Required full battery runs are **F + H ≈ ~26 min** wait, not 1.3 h. Partials o
 - [x] **C2 cut** — shadow-hazard generic hoist out of wave; SHADOW-HAZARD-SEAM-1 already filed
 - [x] `archMap.mjs` same-commit claims are **in scope this wave** (tools-freeze carve-out for new orchestration files only)
 - [x] `main.js` ≤ 1,500 soft line target OK
-- [x] Lever B factory home = [`gameSession.js`](../../src/gameSession.js) unless A proves circular import
+- [x] Lever B factory home = [`gameSession.js`](../../src/orchestration/gameSession.js) unless A proves circular import
 - [x] Lever B covers both `sessionBridgeCtx` write sites (initial + `Object.assign`); teardown keys as deps only; `wireNetcodeRuntimeRefs` in B
 - [x] Do not start B until A’s full symbol checklist is committed
 - [x] Production playtest §8 (incl. audio row) + `playtest:console` owed on lever H deploy

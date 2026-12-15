@@ -1,71 +1,30 @@
-# Agent operating manual — Cart Clash
+# Agent reference for browser stabilization
 
-> **Deep reference. Not always-on.** Always-on rules live in root [`AGENTS.md`](../../AGENTS.md)
-> (~2k tokens). Agents load **this file on demand** when the task needs stack detail,
-> full process, playtest authoring, enforcement internals, or skill-routing depth.
->
-> **Read when:** multi-file wave planning · debugging process/gates/hooks · playtest console
-> authoring · cross-module architecture work · anything the slim AGENTS points here for.
->
-> **Do not** restate this whole file into the system prompt. Progressive disclosure:
-> BRIEFING → slim AGENTS → this manual only as needed.
->
-> **Tool defaults (2026-08):** Grok and Codex are **equal** heavy-lift drivers. Cursor =
-> IDE/backup. Claude is demoted. If older prose below still says "Claude first," slim
-> AGENTS.md routing wins.
+Use [AGENTS.md](../../AGENTS.md) for current rules and [TASKS.md](../../TASKS.md) for assignments. Start with the [file map](../README.md).
 
----
+The procedures, roles and approval steps below describe an earlier phase. The [briefing](../BRIEFING.md) and [status report](../STATUS.md) cover browser stabilization.
 
-# Full rules body (expanded)
-
-**Canonical always-on rules:** root `AGENTS.md`. **This file** is the on-demand expansion.
-Pointer files must not restate stack/invariants/gates. If any other doc disagrees about how
-the stack works, **AGENTS.md and the code win** — verify against the tree, then fix the other doc.
-**Product name is Cart Clash.** Deploy host, Worker name, and some code IDs still say
-`cart-rave` until domain cutover — see [docs/brand.md](docs/brand.md). All wording —
-player copy, announcer lines, docs — follows [docs/style-guide.md](docs/style-guide.md).
-
-**Session rehydration (read first when cold):** read [docs/BRIEFING.md](docs/BRIEFING.md) —
-generated from STATUS.md, **committed to git so every tool sees it without running anything**:
-phase, the one active item, waiting-on-Wyatt vs agent work, do-nots, gates. Then this file,
-then [docs/STATUS.md](docs/STATUS.md) for full context and gotchas. If you can run npm,
-**`npm run dashboard`** adds the observed-evidence Command Center (git HEAD, gate/battery
-results, captures) — see Commands below. **This paragraph is the rehydration protocol** — it
-lives here, once. Do not restate it in STATUS.md or anywhere else.
-**Codebase map:** [docs/ARCHITECTURE.json](docs/ARCHITECTURE.json) — generated + committed
+**Codebase map:** [docs/ARCHITECTURE.json](../ARCHITECTURE.json) — generated + committed
 machine-readable manifest: every file's owning system, dependency edges, fragile systems,
 pitfalls, and a `do_not_break` block. **Look files up in it; never read it whole — it is
 ~30,000 tokens.** For the file you are about to touch:
 `Select-String -Path docs/ARCHITECTURE.json -Pattern <filename> -Context 4,12`.
 `npm run dashboard` also renders the human-facing architecture map (link on the Command
 Center). Regenerate with `npm run arch` after structural changes — `health:check` fails if it drifts.
-Architecture snapshot: [docs/planning/project-state.md](docs/planning/project-state.md).
-Deep reference: [docs/reference/Game_Architecture.md](docs/reference/Game_Architecture.md).
-Art direction: [docs/reference/art-direction.md](docs/reference/art-direction.md) — canonical
+Architecture snapshot: [docs/planning/project-state.md](../planning/project-state.md).
+Deep reference: [docs/reference/Game_Architecture.md](Game_Architecture.md).
+Art direction: [docs/reference/art-direction.md](art-direction.md) — canonical
 look doc (per-arena budgets, cart material contract, five falsifiable rules). Read before any
 material, lighting, or postFX change.
 
-**Paste-able session opener** — for any tool that does not auto-read repo files (Grok Build,
-fresh web chats), paste this verbatim to start a session:
-
-```text
-You are working on Cart Clash (repo cart-rave, branch cart-clash). Read docs/BRIEFING.md,
-then AGENTS.md, then the top of docs/STATUS.md, and follow them. Assess and state the lane
-before editing: Routine proceeds after stated intent; Standard and Critical require Wyatt ack.
-ACTIVE CARD names the card, not the lane or permission to code. One card at a time. Do not
-touch tools/ or .claude/hooks/ during a game card. Match gates to the lane and report results
-by number. Ship only on Wyatt's explicit "ship it"; never git add -A. Never claim "done"
-without pulling cart-clash and verifying HEAD.
-```
-
-**History lives in [docs/archive/](docs/archive/README.md), not in STATUS.md.** STATUS.md
+**History lives in [docs/archive/](../archive/README.md), not in STATUS.md.** STATUS.md
 carries only the current session window; older session logs and full-text decisions are rolled
-into dated archive files indexed by [archive/README.md](docs/archive/README.md). When you need
+into dated archive files indexed by [archive/README.md](../archive/README.md). When you need
 the *why* behind past work, grep the archive for the symbol or date — do not read those files
 whole, and do not assume STATUS.md is the complete record.
 
 **Before any cross-module change, read
-[docs/reference/control-flow.md](docs/reference/control-flow.md).** Most high-traffic edges in this
+[docs/reference/control-flow.md](control-flow.md).** Most high-traffic edges in this
 codebase are *not* imports — they run through injected `callbacks`/`deps` objects, the string-keyed
 `MSG.*` wire protocol, and zustand subscriptions. Grep alone will tell you a live function is
 dead, but it will not show you those wired edges — control-flow.md is the map for those.
@@ -119,12 +78,12 @@ toward Version 2.
   gate CI or offline QA); it runs inside `release:check` and in the Stop hook below.
 - **Visual QA:** `npm run shoot`, `npm run compare`, `npm run blackframes`,
   `npm run qa:visual` (short black-frame battery) — see
-  [docs/guides/visual-qa.md](docs/guides/visual-qa.md). URL flags: `?ablate=`, `?postmin=`,
+  [docs/guides/visual-qa.md](../guides/visual-qa.md). URL flags: `?ablate=`, `?postmin=`,
   `?shot=`, `?cam=`, `?freeze=`, `?harness=1`, `?hud=0`.
 - **Headless regression sweep:** `npm run battery` — every diagnostic rig (gameplay +
   netcode scenarios) against one dev stack, one tally, JSON report in `.diag-captures/`.
   Individual rigs: `npm run gameharness` / `npm run netharness` / `npm run perf:profile`.
-  Toolkit map + extension contract: [docs/guides/dev-toolkit.md](docs/guides/dev-toolkit.md).
+  Toolkit map + extension contract: [docs/guides/dev-toolkit.md](../guides/dev-toolkit.md).
 - **Command Center:** `npm run dashboard` — regenerates `docs/BRIEFING.md` then
   `.diag-captures/dashboard.html` (+ `health.json`, the same model for agents) from git +
   battery reports + capture bundles + STATUS/BACKLOG. Read-only, never hand-edited; leads
@@ -132,7 +91,7 @@ toward Version 2.
   dashboard adds observed evidence** — the markdown it reads stays canonical.
   `npm run briefing` alone refreshes BRIEFING.md; `briefing:check` / `health:check` fail when it lags STATUS.md. Bug
   capture (F8 / auto on error+assert) + production analytics (`/api/analytics`) live in the
-  same layer: [docs/guides/observability.md](docs/guides/observability.md).
+  same layer: [docs/guides/observability.md](../guides/observability.md).
 - **Architecture layer:** `npm run arch` — regenerates the committed `docs/ARCHITECTURE.json`
   manifest (write-only-on-change; agents read it) and `.diag-captures/architecture.html` (the
   human map, linked from the dashboard). The system taxonomy is curated in
@@ -184,7 +143,7 @@ toward Version 2.
   the new host receives the last cached snapshot and resumes NPC control. `#lastSeq` resets to
   `-1` server-side; the receiving client clears its state buffer and tears down + re-inits P2P.
 - **Naming freeze:** do not rename Worker/host/`cartRave*` storage keys without a deliberate
-  cutover plan ([docs/brand.md](docs/brand.md)).
+  cutover plan ([docs/brand.md](../brand.md)).
 
 ---
 
@@ -199,7 +158,7 @@ falsifiable against a diff: if you cannot point at the line that violates it, it
   commit** as its replacement. There is exactly one deployed bundle — there is no old client to
   stay compatible with. **Three carve-outs, where compat is real:** `cartRave*` **localStorage
   keys** (persisted on players' machines), **Worker / DO names** (naming freeze,
-  [docs/brand.md](docs/brand.md)), and **`MSG.*` wire shapes mid-round** (a host and its clients
+  [docs/brand.md](../brand.md)), and **`MSG.*` wire shapes mid-round** (a host and its clients
   can straddle a deploy). Everywhere else, delete it.
 - **Simplest implementation that fully meets the current requirement.** No speculative
   abstraction, no indirection with a single caller, no knob "for later". **A `CONFIG` key or a
@@ -212,7 +171,7 @@ falsifiable against a diff: if you cannot point at the line that violates it, it
   file only when there is a clear system home for it, not by default. **Never default to
   `main.js`** — even at its post-BUNDLE-1 size (1,287 lines) it is still the shared boot
   composition root every system threads through
-  ([docs/reference/control-flow.md](docs/reference/control-flow.md)). A new file no system claims
+  ([docs/reference/control-flow.md](control-flow.md)). A new file no system claims
   red-gates `health:check` with `ARCH_UNMAPPED_FILE`, and the mapping lives in
   `tools/lib/archMap.mjs`, which is **frozen during a game card** — so do not invent a home
   mid-card; file the `archMap` entry to BACKLOG.
@@ -223,7 +182,7 @@ falsifiable against a diff: if you cannot point at the line that violates it, it
   engines — see off-limits.)
 - **No stopgaps.** "Temporary", "for now", and "we'll replace this later" do not belong in
   committed code. If the right fix is out of scope, **do not ship the wrong one** — file it to
-  [BACKLOG.md](docs/planning/BACKLOG.md) and leave the code alone. A diagnostic probe is the one
+  [BACKLOG.md](../planning/BACKLOG.md) and leave the code alone. A diagnostic probe is the one
   exception, and the commit that removes it is planned in the same wave.
 
 ---
@@ -257,7 +216,7 @@ falsifiable against a diff: if you cannot point at the line that violates it, it
   decisions). One STATUS edit per wave, not one per commit — a docs-only commit between every
   lever is how 137 of 374 commits in a fortnight came to touch nothing but `docs/`.
 - **Visual bugs:** use ablation + shoot/blackframes before large postFX rewrites
-  ([docs/guides/visual-qa.md](docs/guides/visual-qa.md)).
+  ([docs/guides/visual-qa.md](../guides/visual-qa.md)).
 - **Never hand Wyatt a URL before the thing it exercises is in the deployed bundle.** Deploy →
   fetch the production chunk → `Select-String` for the new symbol → *then* give him the link. A
   flag that does not exist fails **silently** (`debugParams` ignores unknown `?ablate=` tokens by
@@ -271,7 +230,7 @@ falsifiable against a diff: if you cannot point at the line that violates it, it
   and deploy context that matches reality (`DEPLOYED` + SHA/Worker — never "unpushed" / "after
   ship" once it is live). A card that only links to a plan doc is **not** ready — put the
   checklist in the BACKLOG Playtest-owed Notes as `<br>1.` / `<br>2.` steps
-  ([docs/playtest/README.md](docs/playtest/README.md)). `health:check` fails
+  ([docs/playtest/README.md](../playtest/README.md)). `health:check` fails
   `PLAYTEST_STEPLESS` (owed, no steps) and `PLAYTEST_PARENT_UNSEEDED` (STATUS ✅ CLOSED still
   says playtest owed, no covering card). Do not hand him the console path until that check passes.
 - **One issue per playtest card — his rule, 08-05.** A card id is one thing he can pass or fail on
@@ -281,7 +240,7 @@ falsifiable against a diff: if you cannot point at the line that violates it, it
   regression sweep, a look judgement and a hitch hunt onto one id, so a real defect (the toast
   drawn under the boost slab, now HUD-TOAST-Z-1) came back buried inside an overall PASS and never
   reached the tally. His words: he does not want to *"pass most of a card while having issues with
-  a few here and there"*. Full authoring rule: [BACKLOG.md § Playtest console seed](docs/planning/BACKLOG.md).
+  a few here and there"*. Full authoring rule: [BACKLOG.md § Playtest console seed](../planning/BACKLOG.md).
 - **His time and the context window are both budgets, and neither is yours to spend quietly.**
   Concretely: **move files with shell commands, never re-emit a document you already have**
   (relocating a 350-line plan by retyping it was this session's single largest spend); **never
@@ -300,7 +259,7 @@ Bypass docs hooks with `SKIP_DOCS_HOOK=1`.
 **Claude PreToolUse hooks** (`.claude/hooks/`, `.claude/settings.json`) are **optional
 leftover for Claude only** — not the source of process authority. Grok / Codex / Cursor
 do not depend on them. They fail open and are covered by `tests/claudeHooks.test.js`.
-Details: [docs/guides/hook-enforcement.md](docs/guides/hook-enforcement.md).
+Details: [docs/guides/hook-enforcement.md](../guides/hook-enforcement.md).
 
 - **Claude escape hatches (that runtime only):** `CART_CLASH_SKIP_HOOKS=1`,
   `SKIP_GIT_GUARD=1`, `SKIP_PATH_GUARD=1`, `SKIP_STOP_GUARD=1` — read from the Claude
@@ -333,7 +292,7 @@ because a full day was once lost grinding one task; the loop caps that at ~45 mi
   - **Commit coherent changes.** Do not split one behavior into ceremonial levers. If a lever
     fails its asserts or Wyatt stops the wave, stop the wave.
 - **One card at a time.** Exactly one active item. New ideas go to
-  [BACKLOG.md](docs/planning/BACKLOG.md) — recording an idea ≠ changing priorities.
+  [BACKLOG.md](../planning/BACKLOG.md) — recording an idea ≠ changing priorities.
 - **Reachability gate — a target number is not a card.** Before a card whose done-condition is a
   *measurement* rather than something Wyatt can look at (fps bars, memory ceilings, load budgets),
   answer two questions in the plan: **"is this reachable on the target hardware, and what evidence

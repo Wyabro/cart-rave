@@ -8,9 +8,9 @@ Gemini Neon completed `ARENA-PERF-01` (`docs/planning/arena-perf-01.md`, candida
 
 ## Five-arena feedback · 14 Dec
 
-Latest revision for new runs is `.diag-captures/five/fog-build/` (index-DPJKJ7fR). Ring mist and uniform skyline scale passed 89 focused tests and build. See [horizon comparison](.diag-captures/five/horizons.png).
+Latest revision for new runs is `.diag-captures/five/fog-build/` (index-DPJKJ7fR). Ring mist and uniform skyline scale passed 89 focused tests and build. See horizon comparison (local `.diag-captures/five/horizons.png`).
 
-Earlier revision `.diag-captures/five/fix-build/` (index-Ciw9KEKY) restored the outer wallpaper and made the skyline opaque. Build and 75 focused tests passed. The previous build index-CD4ZfrNn passed all 2,951 tests. Keep measurements separate by build. The [local review](.diag-captures/five/review.html) contains 17 High comparisons. Check movement in the game.
+Earlier revision `.diag-captures/five/fix-build/` (index-Ciw9KEKY) restored the outer wallpaper and made the skyline opaque. Build and 75 focused tests passed. The previous build index-CD4ZfrNn passed all 2,951 tests. Keep measurements separate by build. The local review (local `.diag-captures/five/review.html`) contains 17 High comparisons. Check movement in the game.
 
 Wyatt approved the ring fade and skyline proportions. Preserve the current art and gameplay during the break. Review Gemini's measurements and Kimi's findings with Wyatt when Codex returns.
 
