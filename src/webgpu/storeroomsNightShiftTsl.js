@@ -27,10 +27,11 @@ import {
   vec4,
   mat3,
   varying,
+  positionGeometry,
   positionLocal,
   positionView,
   positionWorld,
-  normalLocal,
+  normalGeometry,
   normalWorld,
   normalView,
   positionViewDirection,
@@ -319,19 +320,21 @@ export function createNightShiftSkylineTsl(srcMat, { emissiveGain, coolTint }) {
   const nsScale = attribute("aNsScale", "vec3");
   const nsOrigin = attribute("aNsOrigin", "vec2");
 
+  // InstanceNode already transforms positionLocal and normalLocal. The facade
+  // math needs the original unit box, as in the WebGL vertex shader.
   const nsAlongAttr = select(
-    abs(normalLocal.x).greaterThan(0.5),
-    positionLocal.z.mul(nsScale.z),
-    positionLocal.x.mul(nsScale.x),
+    abs(normalGeometry.x).greaterThan(0.5),
+    positionGeometry.z.mul(nsScale.z),
+    positionGeometry.x.mul(nsScale.x),
   );
-  const nsUpAttr = positionLocal.y.add(0.5).mul(nsScale.y);
+  const nsUpAttr = positionGeometry.y.add(0.5).mul(nsScale.y);
   const vSkylineMeters = varying(vec2(nsAlongAttr, nsUpAttr));
-  const vSkylineCapMeters = varying(vec2(positionLocal.x.mul(nsScale.x), positionLocal.z.mul(nsScale.z)));
+  const vSkylineCapMeters = varying(vec2(positionGeometry.x.mul(nsScale.x), positionGeometry.z.mul(nsScale.z)));
   const vSkylineFootprint = varying(vec2(nsScale.x, nsScale.z));
-  const wallMaskV = varying(float(1.0).sub(smoothstep(0.35, 0.65, abs(normalLocal.y))));
+  const wallMaskV = varying(float(1.0).sub(smoothstep(0.35, 0.65, abs(normalGeometry.y))));
   const seedGrid = floor(nsOrigin.mul(0.73).add(vec2(nsScale.x, nsScale.z).mul(1.31)).add(0.25));
   const towerSeed = varying(fract(sin(dot(seedGrid, vec2(127.1, 311.7))).mul(43758.5453)));
-  const vSkylineRoofDist = varying(float(0.5).sub(positionLocal.y).mul(nsScale.y));
+  const vSkylineRoofDist = varying(float(0.5).sub(positionGeometry.y).mul(nsScale.y));
 
   // * Shared facade evaluation helper so colorNode, roughnessNode, and emissiveNode stay in lockstep.
   const evalFacade = () => {

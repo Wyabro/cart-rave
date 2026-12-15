@@ -280,6 +280,12 @@ function initAmbientParticles(scene, style, cartColors, sunAzimuth) {
     "color",
     new THREE.BufferAttribute(ambientParticleColors, 3),
   );
+  // WebGPU point primitives sample the center of the dust sprite. Reflections
+  // can draw this geometry before the main pass fills missing UV attributes.
+  ambientParticleGeometry.setAttribute(
+    "uv",
+    new THREE.BufferAttribute(new Float32Array(ambientParticleCount * 2).fill(0.5), 2),
+  );
   const ambientParticleTextureCanvas = document.createElement("canvas");
   ambientParticleTextureCanvas.width = 64;
   ambientParticleTextureCanvas.height = 64;

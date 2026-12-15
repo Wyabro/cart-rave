@@ -75,6 +75,36 @@ describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
     }
   });
 
+  it("boots the real Three.js WebGPU renderer without overwriting its compile getter", async () => {
+    const { WebGPURenderer } = await import("three/webgpu");
+    const { createWebGpuRenderer } = await import("../../src/webgpu/webgpuBackend.js");
+    // Only skip hardware initialization. Keep Three's renderer and property descriptors.
+    const init = vi.spyOn(WebGPURenderer.prototype, "init").mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { gpu: {} });
+    try {
+      const renderer = await createWebGpuRenderer(document.createElement("canvas"), {
+        pixelRatio: 1, width: 320, height: 180, clearColor: 0,
+        toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1,
+      });
+      expect(renderer.backend.isWebGPUBackend).toBe(true);
+      expect(renderer.compile).toBe(renderer.compileAsync);
+      await expect(renderer.compileAsync(new THREE.Scene(), new THREE.Camera())).resolves.toBeUndefined();
+    } finally {
+      init.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("uses a native node material for the Last Checkout sky on Ultra", async () => {
+    const { tsl } = await import("../../src/webgpu/webgpuBackend.js");
+    const sky = tsl.createCheckoutSkyTsl(new THREE.Color(0xc7e5d7), new THREE.Color(0x68bacd));
+    expect(sky.isMeshBasicNodeMaterial).toBe(true);
+    expect(sky.colorNode).toBeTruthy();
+    expect(sky.side).toBe(THREE.BackSide);
+    expect(sky.depthWrite).toBe(false);
+    sky.dispose();
+  });
+
   it("routes createComposer and setBloomPipeline through the TSL pipeline when WebGPU succeeds", async () => {
     const fakeGpuRenderer = {
       _isCartClashWebGpu: true,

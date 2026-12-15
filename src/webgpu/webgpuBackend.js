@@ -13,12 +13,13 @@
  */
 
 import * as THREE from "three";
-import { WebGPURenderer, RenderPipeline, PMREMGenerator, BlendMode } from "three/webgpu";
+import { WebGPURenderer, RenderPipeline, PMREMGenerator, BlendMode, MeshBasicNodeMaterial } from "three/webgpu";
 import {
   pass,
   mrt,
   output,
   normalView,
+  positionGeometry,
   renderOutput,
   uniform,
   Fn,
@@ -63,6 +64,13 @@ export const tsl = {
   ...cartRaveTsl,
   ...storeroomsNightShiftTsl,
   ...redRockSundialTsl,
+  /** @param {THREE.Color} horizon @param {THREE.Color} zenith */
+  createCheckoutSkyTsl(horizon, zenith) {
+    const sky = new MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
+    const height = normalize(positionGeometry).y;
+    sky.colorNode = mix(uniform(horizon), uniform(zenith), smoothstep(-0.11, 0.26, height)).mul(0.63);
+    return sky;
+  },
 };
 
 /** Lazy Cart Rave WebGPU Ultra FX (GI bounce, neon underglow, GPU motes & sparks — M4 GFX-06). */
@@ -330,8 +338,8 @@ export async function createWebGpuRenderer(canvas, opts) {
   // * ReflectorNode sub-pass. Direct `renderer.compileAsync(scene, camera)` builds non-MRT
   // * descriptors against uninitialized sub-targets (undefined depthStencil.format / mismatched
   // * bind-group layout). Let RenderPipeline compile exact MRT pipelines on first render.
+  // Three.js exposes compile as a read-only alias of compileAsync.
   /** @type {any} */ (renderer).compileAsync = async () => {};
-  /** @type {any} */ (renderer).compile = () => new Set();
   return renderer;
 }
 

@@ -339,6 +339,8 @@ function createStarShell(ctx, shell) {
 
   starGeo.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
   starGeo.setAttribute("color", new THREE.BufferAttribute(starColors, 3));
+  // The WebGPU mirror can sample these point sprites before the first scene pass.
+  starGeo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(count * 2).fill(0.5), 2));
 
   const starTexture = createRadialTexture([
     [0, "rgba(255,255,255,1)"],

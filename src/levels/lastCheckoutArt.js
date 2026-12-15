@@ -1,4 +1,5 @@
 import * as T from "three";
+import { getWebGpuTsl } from "../scene.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 const CREAM = 0xffe6af;
@@ -194,9 +195,11 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   });
 
   // Soft, hand-painted gradient sky behind the toy skyline.
-  const skyMat = new T.ShaderMaterial({
+  const horizon = new T.Color(0xc7e5d7);
+  const zenith = new T.Color(0x68bacd);
+  const skyMat = getWebGpuTsl()?.createCheckoutSkyTsl(horizon, zenith) ?? new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, fog: false,
-    uniforms: { zenith: { value: new T.Color(0x68bacd) }, horizon: { value: new T.Color(0xc7e5d7) } },
+    uniforms: { zenith: { value: zenith }, horizon: { value: horizon } },
     vertexShader: `varying vec3 direction;
       void main() { direction = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `varying vec3 direction; uniform vec3 zenith; uniform vec3 horizon;
