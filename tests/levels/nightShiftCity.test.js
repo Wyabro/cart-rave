@@ -12,6 +12,7 @@ import {
   NIGHT_SHIFT_MOON,
   NIGHT_SHIFT_NEON_COLORS,
 } from "../../src/levels/nightShiftVisuals.js";
+import { buildNeonSignSpecs, buildWindowBuffers } from "../../src/levels/nightShiftCityPlan.js";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { NIGHT_SHIFT_BLOCKOUT_LAYOUT } from "../../src/levels/rooftop.js";
@@ -197,6 +198,16 @@ describe("Night Shift city architecture", () => {
     expect(createNightShiftCityPlan(12)).not.toEqual(createNightShiftCityPlan(13));
   });
 
+  it("keeps the default window and neon counts in each skyline detail group", () => {
+    const plan = createNightShiftCityPlan();
+    const windows = buildWindowBuffers(plan);
+    const signs = buildNeonSignSpecs(plan);
+    expect(windows.core).toHaveLength(576);
+    expect(windows.extended).toHaveLength(576);
+    expect(signs.core).toHaveLength(24);
+    expect(signs.extended).toHaveLength(16);
+  });
+
   it("allocates a dense orthogonal city-block grid across all three depth bands and keeps a lean Low silhouette", () => {
     const plan = createNightShiftCityPlan();
     expect(plan.bandCounts.near).toBe(5);
@@ -328,8 +339,8 @@ describe("Night Shift city architecture", () => {
     }
   });
 
-  it("keeps city visuals free of Rapier colliders", () => {
-    const source = readFileSync(new URL("../../src/levels/nightShiftVisuals.js", import.meta.url), "utf8");
+  it.each(["nightShiftVisuals.js", "nightShiftCityPlan.js"])("keeps %s free of Rapier colliders", (file) => {
+    const source = readFileSync(new URL(`../../src/levels/${file}`, import.meta.url), "utf8");
     expect(source).not.toMatch(/from ["'][^"']*rapier/i);
     expect(source).not.toMatch(/new RAPIER|RAPIER\./);
   });

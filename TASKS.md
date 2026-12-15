@@ -38,6 +38,8 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 ## Next
 
+- GFX-07 review finding from NAV-04: both be5d7d08 and index-DZhp4BmJ fall back to WebGL on Night Shift. Gemini Neon should check the assignment to the read-only renderer.compile property in src/webgpu/webgpuBackend.js before Ultra review.
+
 - [Approved plan](ROADMAP.md#three-modes-and-shift-cups) starts with RAVE-PERF-02, then MODE-01, MODE-02 and CAMP-01. No implementation started. Keep The Last Checkout on hold.
 - Kimi repeats GFX-07-QA on 2e577a7d. Wyatt reviews the driving views. Keep older performance captures separate.
 
