@@ -151,6 +151,27 @@ it("keeps normal throttle on a Night Shift ramp while a hop over it uses air con
   const flatThrottle = driveImpulse(0, 0.4, 0);
   expect(driveImpulse(ramp.x, 0.4, ascentSpeed)).toBeCloseTo(flatThrottle);
   expect(driveImpulse(ramp.x, 2, ascentSpeed)).toBeLessThan(flatThrottle / 2);
+
+  // Climbing the curved rear entrance at the midpoint of its radius.
+  const bank = ramp.sideEntry;
+  const h = ramp.heights[bank.endSegment];
+  const direction = Math.sign(ramp.crestZ - ramp.toeZ);
+  const cols = bank.weights.length - 1;
+  const dw = bank.weights[cols/2 + 1] - bank.weights[cols/2];
+  const radius = bank.width / 2;
+  const pivot = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * bank.endSegment / (ramp.heights.length - 1);
+  const wallX = ramp.x - direction * (ramp.halfWidth + radius * 0.6);
+  const wallZ = pivot + direction * radius * 0.8;
+  const w = bank.weights[cols/2];
+  const lateralClimbVy = 20 * h * dw * cols / bank.width;
+  const wallCart = makeCart();
+  wallCart.pos = { x: wallX, y: h * w + 0.4, z: wallZ };
+  wallCart.quat = { x: 0, y: -Math.SQRT1_2, z: 0, w: Math.SQRT1_2 };
+  wallCart.vel = { x: 12 * direction, y: lateralClimbVy, z: -16 * direction };
+  const wallImpulses = [];
+  wallCart.body.applyImpulse.mockImplementation(({ x }) => wallImpulses.push(x));
+  step({ localCart: wallCart, phase: "running", getAxis: () => ({ forward: 1, turn: 0 }) });
+  expect(Math.max(...wallImpulses)).toBeCloseTo(flatThrottle);
 });
 
 it("keeps full throttle on Slickrock's shoulder without extending ground grip to an airborne cart", () => {

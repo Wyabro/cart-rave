@@ -28,23 +28,23 @@ Work in order except for the Steam track below. Timing depends on the first pack
 
 ### 2 · Make the basket memorable
 
-- [ ] Prototype three visible slots and six items. Start with a baguette, cereal box, watermelon, milk carton, egg carton and frozen pizza. Preview from the driving camera with a controller.
-- [ ] Try a themed preset called Breakfast of Champions. Give the cereal box a ridiculous mascot and let the eggs rattle on hard turns. On a knockout, spill the losing cart’s actual selections in a short, readable burst.
-- [ ] Save item IDs locally. Validate choices on the server, replicate them to late joiners and use a default for unknown IDs. Animate loose groceries locally. Keep mass, handling, hitboxes and visibility consistent.
-- [ ] **Pass** when friends recognize each other’s baskets in motion, see the correct spill, and can change items between rounds. Compare identical impacts with empty and full baskets.
-- [ ] Expand to a proposed 12 items only after that test. Give everyone starter choices. Try one arena souvenir per stage, such as a vinyl-shaped pizza from Cart Rave or prickly pear soda from Slickrock.
+- [ ] Add BASKET to the existing Customize screen. Choose one complete collection. Preview it in the current cart with keyboard and controller.
+- [ ] Test Groceries (default) and [Rave Crew](art/models/baskets/rave-crew.glb) in play. The prototype uses the native cartrave4 model coordinates. Loop Dance at 120 BPM. On knockout, detach the crew at the cart transform and play Knockout once. These clips are visual references. Keep spill motion local.
+- [ ] Save the collection ID locally. Validate it on the server and send it to late joiners. Use Groceries for unknown IDs. Keep mass, handling and hitboxes unchanged.
+- [ ] **Pass** when friends can recognize baskets from the driving camera, see the correct spill and change collections between rounds. Check sight lines, performance and identical impacts with both collections.
+- [ ] After the first two pass in play, integrate the remaining [basket prototypes](art/models/baskets/README.md). These are Breakfast of Champions, Desert Loot, Night Shift, Clean Up, Claw Machine and Jackpot. Decide unlock conditions later.
 
 ### 3 · Finish the six arenas
 
-Treat these as regression checks from earlier playtests. Verify each in the current build before scheduling repairs.
+Use the [six-arena visual review](docs/planning/arena-polish-review.md) and [playtest routes](PLAYTEST.md#e--arena-polish). Verify each in the current build before scheduling repairs. The Last Checkout is a local Solo preview. Test Arena covers the sixth port slot only.
 
 | Arena | What to prove from cart height |
 |---|---|
 | Storerooms | First-time players can spot a ring-out opportunity and learn how to line up a hit. |
 | Cart Rave | Stands stay readable, grooves catch light and bloom preserves distinct cart colors. |
-| Sundial | Carts and the edge stay distinct against bright sand and glare from every spawn. |
+| Sundial Station | Carts and the edge stay distinct against bright sand and glare from every spawn. |
 | Night Shift | Side decks reward a good approach. Drive every ramp from both sides and test the underside for traps. |
-| Slickrock Divide | Crest hills at speed, bounce clear of the spire and follow a fall past the arch to the river. Profile distant props. |
+| Red Rock Rim | Crest hills at speed, bounce clear of the spire and follow a fall past the arch to the river. Profile distant props. |
 | The Last Checkout | Belts carry carts consistently on both clients. Park on a stationary tile and cross moving seams without jitter. |
 
 - [ ] **Pass** when each arena survives a full room, repeated falls, a rematch and a controller-only playthrough. Capture matching Low and High views for future checks.
@@ -75,9 +75,9 @@ Start shared art improvements during milestone 3. Use Cart Rave to test the rend
 |---|---|
 | Cart Rave | Neon light spills onto scratched floors. Moving reflections and light beams preserve cart colors. |
 | Storerooms | Fluorescent light reaches shelf interiors. Dust catches the light without hiding exits. |
-| Sundial | Compare wave shapes, shoreline foam, water depth, refraction and spray against the existing sunset. Keep the edge visible through glare. |
+| Sundial Station | Compare wave shapes, shoreline foam, water depth, refraction and spray against the existing sunset. Keep the edge visible through glare. |
 | Night Shift | Separate rooftop silhouettes with moonlight and distant haze. Keep ramp entrances clear. |
-| Slickrock Divide | Blend rock and sand. Test airborne dust, distant heat shimmer and cloud shadows without hiding the crest. |
+| Red Rock Rim | Blend rock and sand. Test airborne dust, distant heat shimmer and cloud shadows without hiding the crest. |
 | The Last Checkout | Use worn belt surfaces and local reflections to show belt direction and stationary tiles. |
 
 **Proposed presets.** Preserve Low for compatibility. Test baked lighting and improved materials on Medium. Test richer shadows, reflections and occlusion on High. Reserve the most expensive lighting and particle effects for optional WebGPU Ultra. Consider Cinematic for captures only. Keep driving views sharp and honor reduced flashes.

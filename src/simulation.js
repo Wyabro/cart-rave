@@ -1670,7 +1670,7 @@ export function computeAcLauncherVelocity(launcher, position) {
   const dx = launcher.targetX - position.x;
   const dz = launcher.targetZ - position.z;
   const distance = Math.hypot(dx, dz);
-  if (distance < 1e-4) return { x: 0, y: launcher.verticalSpeed, z: 0 };
+  if (launcher.horizontalSpeed === 0 || distance < 1e-4) return { x: 0, y: launcher.verticalSpeed, z: 0 };
   return {
     x: (dx / distance) * launcher.horizontalSpeed,
     y: launcher.verticalSpeed,
@@ -1800,7 +1800,6 @@ function getRampTravelVelocityY(pos, velocity) {
     const run = ramp.crestZ - ramp.toeZ;
     const inward = -Math.sign(run);
     const lateralOffset = (pos.x - ramp.x) * inward;
-    if (lateralOffset < -ramp.halfWidth) continue;
     const progress = (pos.z - ramp.toeZ) / run;
     if (progress < 0 || progress > 1) continue;
     const segmentCount = ramp.heights.length - 1;
@@ -1812,14 +1811,22 @@ function getRampTravelVelocityY(pos, velocity) {
     let travelY = velocity.z * rise * segmentCount / run;
     if (lateralOffset > ramp.halfWidth) {
       const entry = ramp.sideEntry;
-      if (!entry || sample > entry.endSegment || lateralOffset > ramp.halfWidth + entry.width) continue;
+      if (!entry) continue;
+      const across = lateralOffset - ramp.halfWidth;
+      const beyond = Math.max(0, sample - entry.endSegment) * Math.abs(run) / segmentCount;
+      const radius = Math.hypot(across, beyond);
+      if (radius > entry.width) continue;
       const columns = entry.weights.length - 1;
-      const u = (1 - (lateralOffset - ramp.halfWidth) / entry.width) * columns;
+      const u = (1 - radius / entry.width) * columns;
       const column = Math.min(Math.floor(u), columns - 1);
       const weightChange = entry.weights[column + 1] - entry.weights[column];
       const weight = entry.weights[column] + weightChange * (u - column);
-      surfaceY *= weight;
-      travelY = travelY * weight - velocity.x * inward * height * weightChange * columns / entry.width;
+      const profile = beyond > 0 ? ramp.heights[entry.endSegment] : height;
+      const radialSpeed = (velocity.x * inward * across + velocity.z * Math.sign(run) * beyond) / radius;
+      surfaceY = profile * weight;
+      travelY = (beyond > 0 ? 0 : travelY * weight) - radialSpeed * profile * weightChange * columns / entry.width;
+    } else if (lateralOffset < -ramp.halfWidth) {
+      continue;
     }
     const clearance = pos.y - surfaceY;
     if (clearance > 0 && clearance <= CONFIG.cart.size.y / 2 + 0.25) return travelY;

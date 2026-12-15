@@ -146,6 +146,8 @@ let crowdBaseY = null;
 // * Coliseum bowl architecture (seating shell + fascia neon) built with the crowd.
 /** @type {THREE.Group | null} */
 let stadiumGroup = null;
+/** @type {THREE.Mesh | null} */
+let crowdExtras = null;
 
 // * Additive stadium bands (fascia/parapet) whose opacity pulses with the music vibe.
 /** @type {THREE.MeshBasicMaterial[]} */
@@ -402,8 +404,8 @@ function buildCrowdPersonGeometry() {
   // * Raised arms (asymmetric cheering pose).
   addPart(new THREE.BoxGeometry(0.12, 0.46, 0.12), -0.34, 1.24, 0.04, -0.22, 0.28);
   addPart(new THREE.BoxGeometry(0.12, 0.5, 0.12), 0.35, 1.3, 0.06, -0.28, -0.22);
-  // * Head (faceted low-poly sphere).
-  addPart(new THREE.SphereGeometry(0.18, 7, 5), 0, 1.32, 0);
+  // * Head — 20-tri icosahedron (ARENA-PERF-01: indistinguishable from 56-tri sphere at 45–110 m).
+  addPart(new THREE.IcosahedronGeometry(0.18, 0), 0, 1.32, 0);
 
   const merged = mergeGeometries(parts, false);
   for (const g of parts) g.dispose();
@@ -432,7 +434,7 @@ function buildCrowdRaverBodyGeometry() {
   // * Twin arms lifted high into a V.
   addPart(new THREE.BoxGeometry(0.11, 0.5, 0.11), -0.33, 1.28, 0.05, -0.18, 0.34);
   addPart(new THREE.BoxGeometry(0.11, 0.5, 0.11), 0.33, 1.28, 0.05, -0.18, -0.34);
-  addPart(new THREE.SphereGeometry(0.175, 7, 5), 0, 1.3, 0);
+  addPart(new THREE.IcosahedronGeometry(0.175, 0), 0, 1.3, 0);
 
   const merged = mergeGeometries(parts, false);
   for (const g of parts) g.dispose();
@@ -483,47 +485,28 @@ function buildCrowdCartSilhouetteGeometry(refBox) {
     parts.push(geo);
   };
   const bar = (w, h, l) => new THREE.BoxGeometry(w, h, l);
+  // * ARENA-PERF-01: ~192-tri distant silhouette (down from 528 tris / 36 sub-pixel wire bars +
+  // * 4 cylinders). At 45–110 m bleacher distance the 0.04 m vertical wires were <0.5 px wide;
+  // * keeping rim, corner posts, floor pan, rear child-seat gate, handle, tray, and 4 wheel
+  // * blocks preserves the exact cart silhouette and refBox bounds while saving ~874K tris/frame.
   // * Basket rim (open rectangle).
-  add(bar(0.08, 0.08, 2.14), -0.68, 0.66, 0.08);
-  add(bar(0.08, 0.08, 2.14), 0.68, 0.66, 0.08);
-  add(bar(1.42, 0.08, 0.08), 0, 0.66, 1.14);
-  add(bar(1.42, 0.08, 0.08), 0, 0.66, -0.98);
-  // * Mid band (slightly inset — fakes the taper).
-  add(bar(0.06, 0.06, 1.98), -0.62, 0.12, 0.08);
-  add(bar(0.06, 0.06, 1.98), 0.62, 0.12, 0.08);
-  add(bar(1.26, 0.06, 0.06), 0, 0.12, 1.06);
-  // * Basket floor pan.
-  add(bar(1.04, 0.06, 1.7), 0, -0.42, 0.08);
-  // * Solid rear gate (child-seat panel) — anchors the cart read from behind.
-  add(bar(1.26, 0.85, 0.06), 0, 0.02, -0.94, 0.12);
+  add(bar(0.09, 0.09, 2.14), -0.68, 0.66, 0.08);
+  add(bar(0.09, 0.09, 2.14), 0.68, 0.66, 0.08);
+  add(bar(1.42, 0.09, 0.09), 0, 0.66, 1.14);
+  add(bar(1.42, 0.09, 0.09), 0, 0.66, -0.98);
+  // * Basket floor pan + solid rear gate (child-seat panel).
+  add(bar(1.04, 0.08, 1.7), 0, -0.42, 0.08);
+  add(bar(1.26, 0.85, 0.08), 0, 0.02, -0.94, 0.12);
   // * Corner posts, tilted inward toward the floor.
   for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-    add(bar(0.07, 1.12, 0.07), sx * 0.64, 0.12, 0.08 + sz * 1.02, sz * 0.12, -sx * 0.09);
+    add(bar(0.08, 1.12, 0.08), sx * 0.64, 0.12, 0.08 + sz * 1.02, sz * 0.12, -sx * 0.09);
   }
-  // * Vertical wires: 6 per long side + 3 across the front (the "wire basket" read).
-  for (let i = 0; i < 6; i += 1) {
-    const z = -0.7 + i * 0.335;
-    add(bar(0.04, 1.1, 0.04), -0.645, 0.11, z, 0, -0.09);
-    add(bar(0.04, 1.1, 0.04), 0.645, 0.11, z, 0, 0.09);
-  }
-  for (const x of [-0.32, 0, 0.32]) {
-    add(bar(0.04, 1.1, 0.04), x, 0.11, 1.09, 0.11);
-  }
-  // * Handle: short stubs above the rear rim + grip bar.
-  add(bar(0.07, 0.3, 0.07), -0.64, 0.72, -1.08, -0.4);
-  add(bar(0.07, 0.3, 0.07), 0.64, 0.72, -1.08, -0.4);
-  add(bar(1.44, 0.1, 0.1), 0, 0.82, -1.16);
-  // * Rear legs, undercarriage tray, front diagonal struts.
-  add(bar(0.08, 1.3, 0.08), -0.58, -0.4, -0.94, -0.05);
-  add(bar(0.08, 1.3, 0.08), 0.58, -0.4, -0.94, -0.05);
-  add(bar(0.95, 0.06, 1.4), 0, -0.78, 0);
-  add(bar(0.07, 0.65, 0.07), -0.5, -0.72, 0.8, 0.5);
-  add(bar(0.07, 0.65, 0.07), 0.5, -0.72, 0.8, 0.5);
-  // * Caster wheels (6-seg cylinders).
+  // * Handle grip bar + undercarriage tray.
+  add(bar(1.44, 0.11, 0.11), 0, 0.82, -1.16);
+  add(bar(0.95, 0.08, 1.4), 0, -0.78, 0);
+  // * Caster wheel blocks (4 × 12 tris vs 4 × 24-tri cylinders).
   for (const [wx, wz] of [[-0.55, 0.9], [0.55, 0.9], [-0.55, -0.9], [0.55, -0.9]]) {
-    const wheel = new THREE.CylinderGeometry(0.19, 0.19, 0.12, 6);
-    wheel.rotateZ(Math.PI / 2);
-    add(wheel, wx, -0.94, wz);
+    add(bar(0.14, 0.34, 0.34), wx, -0.94, wz);
   }
   const merged = mergeGeometries(parts, false);
   for (const g of parts) g.dispose();
@@ -834,11 +817,110 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     if (layer.mesh.instanceColor) layer.mesh.instanceColor.needsUpdate = true;
     scene.add(layer.mesh);
   }
-  applyCrowdBudget(getQualityKnobs().crowdCount);
-
   // * Seating shell — modest stepped rows + muted club-plastic seats (readable
   // * grandstand, not a rainbow lathe). Crowd Y is keyed to SHELL_SURFACE_Y + cushion.
   stadiumGroup = new THREE.Group();
+  // Three poses share a texture. Bake separate cards into one static mesh so
+  // neighbours can vary in height, colour and spacing without extra draws.
+  {
+    const canvas = document.createElement("canvas");
+    canvas.width = 192;
+    canvas.height = 128;
+    const ctx = canvas.getContext("2d");
+    for (let i = 0; i < 3; i++) {
+      const x = 32 + i * 64;
+      const y = [48, 35, 55][i];
+      ctx.lineCap = "round";
+      for (const side of [-1, 1]) {
+        const hand = (i === 0 ? side < 0 : i === 1) ? y - 20 : y + 29;
+        ctx.strokeStyle = "#8676ba";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(x, y + 18);
+        ctx.lineTo(x + side * 18, y + 23);
+        ctx.lineTo(x + side * 25, hand);
+        ctx.stroke();
+        ctx.fillStyle = "#fffaff";
+        ctx.fillRect(x + side * 25 - 4, hand, 8, 6);
+        ctx.fillStyle = "#493667";
+        ctx.fillRect(x + side * 7 - 5, y + 46, 10, 128 - y - 46);
+      }
+      ctx.fillStyle = "#a890d4";
+      ctx.fillRect(x - 13, y + 12, 26, 38);
+      ctx.fillStyle = "#dccfff";
+      ctx.beginPath();
+      ctx.arc(x, y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#312244";
+      ctx.fillRect(x - 11, y - 3, 22, 6);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x - 8, y + 18, 16, 5);
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const count = 5400;
+    const positions = new Float32Array(count * 12);
+    const colors = new Float32Array(count * 12);
+    const uvs = new Float32Array(count * 8);
+    const indices = new Uint16Array(count * 6);
+    const rand = makeCrowdRng(0x51de);
+    // Visit 3 decks x 10 rows x 200 seats in a coprime stride. Lower quality
+    // draws a prefix that still covers the whole bowl. Leave gaps at the rigs.
+    let placed = 0;
+    for (let i = 0; i < 6000 && placed < count; i++) {
+      const slot = (i * 2293) % 6000;
+      const tier = slot % 3;
+      const row = Math.floor(slot / 3) % 10;
+      const column = Math.floor(slot / 30);
+      const deck = decks[tier];
+      const wedge = tier === 0 ? stageWedgeHalf : tier === 1 ? stageWedgeHalf * 0.45 : 0;
+      const a = wedge + (column + 0.25 + rand() * 0.5) / 200 * (Math.PI * 2 - 2 * wedge);
+      const r = deck.r0 + 2 + (row + 0.25 + rand() * 0.5) / 10 * (deck.r1 - deck.r0 - 4);
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      const x = r * cos;
+      const z = r * sin;
+      if (isInCrowdKeepOut(x, z)) continue;
+      const y = deck.y0 + (r - deck.r0) * CROWD_RAKE;
+      const height = 1.5 + rand() * 0.6;
+      const pose = Math.floor(rand() * 3);
+      const tint = (column + row * 3 + tier + Math.floor(rand() * 3) * 2) % crowdPalette.length;
+      _crowdColorScratch.setHex(crowdPalette[tint]).multiplyScalar(1.25 + rand() * 1.25);
+      const base = placed * 4;
+      for (let j = 0; j < 4; j++) {
+        const side = j % 2;
+        const top = j >> 1;
+        const offset = (side - 0.5) * height * 0.5;
+        positions.set([x - sin * offset, y + height * top, z + cos * offset], (base + j) * 3);
+        _crowdColorScratch.toArray(colors, (base + j) * 3);
+        uvs.set([(pose + side) / 3, top], (base + j) * 2);
+      }
+      indices.set([base, base + 1, base + 2, base + 2, base + 1, base + 3], placed * 6);
+      placed++;
+    }
+    const cards = new THREE.BufferGeometry();
+    cards.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    cards.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    cards.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    cards.setIndex(new THREE.BufferAttribute(indices.subarray(0, placed * 6), 1));
+    const extras = new THREE.Mesh(cards, new THREE.MeshBasicMaterial({ map, alphaTest: 0.32, vertexColors: true }));
+    extras.material.onBeforeCompile = shader => {
+      shader.uniforms.uFanBeat = crowdBeatPhase;
+      shader.uniforms.uFanAmp = crowdBeatAmp;
+      shader.vertexShader = "uniform float uFanBeat, uFanAmp;\n" + shader.vertexShader.replace(
+        "#include <begin_vertex>", `#include <begin_vertex>
+        float fan = floor(float(gl_VertexID) * 0.25);
+        float beat = uFanBeat * 6.283185 + sin(fan * 13.71) * 0.85;
+        transformed.y += uFanAmp * (0.18 + 0.08 * sin(fan)) * (1.0 - cos(beat));
+        transformed.x += uFanAmp * uv.y * 0.16 * sin(beat + fan);
+        `);
+    };
+    extras.name = "classicCrowdSilhouettes";
+    extras.userData.noMerge = true;
+    stadiumGroup.add(extras);
+    crowdExtras = extras;
+    applyCrowdBudget(getQualityKnobs().crowdCount);
+  }
   {
     const shellSurfaceY = SHELL_SURFACE_Y;
     const topDeck = decks[decks.length - 1];
@@ -1967,6 +2049,12 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
  */
 function applyCrowdBudget(budget) {
   const safeBudget = Number.isNaN(budget) ? crowdInstanceCount : budget;
+  if (crowdExtras) {
+    const ratio = THREE.MathUtils.clamp(safeBudget / crowdInstanceCount, 0, 1);
+    const cards = Math.round(crowdExtras.geometry.index.count / 6 * ratio);
+    crowdExtras.geometry.setDrawRange(0, cards * 6);
+    crowdExtras.visible = cards > 0;
+  }
   if (safeBudget <= 0 || crowdInstanceCount <= 0) {
     for (const layer of crowdLayers) layer.mesh.count = 0;
     return;

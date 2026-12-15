@@ -9,7 +9,7 @@ export const NIGHT_SHIFT_CITY_SEED = 0x4e534331;
 export const NIGHT_SHIFT_MAST_BUILDING_ID = "near-1";
 export const NIGHT_SHIFT_MOON = Object.freeze({
   x: -82,
-  y: 58,
+  y: 43,
   z: -235,
   radius: 26,
 });
@@ -559,7 +559,7 @@ function compileBuildingMasses(building) {
         }
       }
       placeOnRoof(0, 0, 2.95, 4.2, 0.35, 4.2, 0x7a8591);
-      placeOnRoof(0, 0, 4.7, 3.8, 3.2, 3.8, 0x6e544a);
+      placeOnRoof(0, 0, 4.7, 3.8, 3.2, 3.8, 0x50627b);
       placeOnRoof(0, 0, 6.55, 4.3, 0.5, 4.3, 0x4b5768);
     }
   }
@@ -1593,7 +1593,6 @@ function addRoofChevron(parts, x, y, z, dx, dz, color, scale = 1) {
   }
 }
 
-/** @param {typeof import("./rooftop.js").NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps[number]} ramp */
 function addRampLaneStripe(parts, ramp, x, color, startSegment = 0) {
   const segments = ramp.heights.length - 1;
   const run = ramp.crestZ - ramp.toeZ;
@@ -1659,15 +1658,36 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     const accent = stageLaneColor(ramp.x);
     for (const side of [-1, 1]) {
       const x = ramp.x + side * STAGE_LANE_OFFSET;
-      addRampLaneStripe(lights, ramp, x, accent, side === -uphill ? ramp.sideEntry.endSegment : 0);
+      addRampLaneStripe(lights, ramp, x, accent, side === uphill ? 0 : ramp.sideEntry.endSegment);
       addPaintedBox(lights, 0.13, 0.012, 3.8, x, stageTop + 0.023, ramp.crestZ + uphill * 1.9, accent);
       addPaintedBox(lights, 0.13, 0.012, 2.6, x, stageTop + 0.023, ramp.crestZ + uphill * 9.8, accent);
+    }
+    // Follow the open entry perimeter with short reflective paint strokes.
+    const bendZ = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment / (ramp.heights.length - 1);
+    const edgeX = ramp.x - uphill * ramp.halfWidth;
+    const paintRadius = ramp.sideEntry.width + 0.14;
+    for (let i = 0; i < 12; i++) {
+      const a = (i + 0.5) * Math.PI / 24;
+      const paint = new THREE.BoxGeometry(0.14, 0.012, 0.72);
+      paint.rotateY(a);
+      paint.translate(edgeX - uphill * paintRadius * Math.cos(a), 0.02,
+        bendZ + uphill * paintRadius * Math.sin(a));
+      hardware.push(colorGeometry(paint, ROOF_MARKING_PAINT));
+    }
+    for (let i = 0; i < 6; i++) {
+      const along = (i + 0.5) / 6;
+      addPaintedBox(hardware, 0.14, 0.012, 0.76, edgeX - uphill * paintRadius, 0.02,
+        ramp.toeZ + along * (bendZ - ramp.toeZ), ROOF_MARKING_PAINT);
+      addPaintedBox(hardware, 0.84, 0.012, 0.14, edgeX - uphill * paintRadius * along,
+        0.02, ramp.toeZ - uphill * 0.14, ROOF_MARKING_PAINT);
     }
     const sideEntryX = ramp.x - uphill * (ramp.halfWidth + ramp.sideEntry.width);
     const sideEntryZ = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment
       / (2 * (ramp.heights.length - 1));
     addRoofChevron(hardware, sideEntryX - uphill * 1.1, 0.025, sideEntryZ,
       uphill, 0, ROOF_MARKING_PAINT, 1.4);
+    addRoofChevron(hardware, sideEntryX + uphill * 3, 0.025,
+      2 * sideEntryZ - ramp.toeZ + uphill * 7.5, uphill, -uphill, ROOF_MARKING_PAINT, 1.4);
     for (const distance of [1.3, 3.2]) {
       addRoofChevron(hardware, ramp.x, 0.025, ramp.toeZ - uphill * distance,
         0, uphill, ROOF_MARKING_PAINT, 1.6);
@@ -1682,8 +1702,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       addPaintedBox(hardware, 0.14, 0.014, 0.14, ramp.x + boltX, stageTop + 0.015, ramp.crestZ + uphill * 0.22, 0x7d8f9f);
     }
 
-    // Outer non-entry edge curb rail + caution dashes following the ramp curve, so players
-    // read the outer drop-off vs. the banked midfield side-entry at driving speed.
+    // Warn only along the raised edge beyond the driveable bank.
     const segments = ramp.heights.length - 1;
     const run = ramp.crestZ - ramp.toeZ;
     const outerEdgeX = ramp.x + uphill * (ramp.halfWidth - 0.16);
@@ -1700,10 +1719,8 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       hardware.push(colorGeometry(dash, seg % 4 === 1 ? 0xd9a84e : 0x394756));
     }
 
-    // Banked midfield side-entry contour ticks: quiet warm-paint merge dashes along the
-    // outer edge of the banked entry so the slope transition reads from the driving camera.
-    const entryEndSeg = ramp.sideEntry.endSegment;
-    for (let seg = 2; seg <= entryEndSeg; seg += 3) {
+    // Only midfield needs ticks. The outer bank already borders the safety stripe.
+    for (let seg = 2; seg <= ramp.sideEntry.endSegment; seg += 3) {
       const z = ramp.toeZ + run * (seg / segments);
       addPaintedBox(hardware, 0.14, 0.012, 0.65, sideEntryX, 0.017, z, ROOF_MARKING_PAINT);
     }
@@ -2080,21 +2097,23 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     // Structural louver cross-frame (4-spoke guard spider + recessed intake slats).
     addPaintedBox(hardware, diameter - 0.28, 0.018, 0.09, x, surfaceY + 0.156, z, 0x485869);
     addPaintedBox(hardware, 0.09, 0.018, diameter - 0.28, x, surfaceY + 0.156, z, 0x485869);
-    for (let slat = -4; slat <= 4; slat++) {
+    for (let slat = -6; slat <= 6; slat++) {
       if (slat === 0) continue;
-      addPaintedBox(hardware, diameter - 0.42, 0.016, 0.095, x, surfaceY + 0.153, z + slat * (border * 0.19), dark);
+      const offset = slat * bellRadius / 7;
+      const span = 2 * Math.sqrt(bellRadius ** 2 - offset ** 2);
+      addPaintedBox(hardware, span, 0.009, 0.054, x, surfaceY + 0.156, z + offset, 0x718497);
     }
 
     if (launcher.kind === "route") {
       const yaw = Math.atan2(z - launcher.targetZ, launcher.targetX - x);
-      for (const offset of [-0.56, 0.56]) {
+      for (const offset of [-1.13, 1.13]) {
         for (const side of [-1, 1]) {
-          const cx = x + offset * Math.cos(yaw) + side * 0.43 * Math.sin(yaw);
-          const cz = z - offset * Math.sin(yaw) + side * 0.43 * Math.cos(yaw);
+          const cx = x + offset * Math.cos(yaw) + side * 0.24 * Math.sin(yaw);
+          const cz = z - offset * Math.sin(yaw) + side * 0.24 * Math.cos(yaw);
           // Dark housing bevel beneath each chevron light pipe for crisp contrast.
-          addPaintedBox(hardware, 1.38, 0.018, 0.25, cx, surfaceY + 0.159,
+          addPaintedBox(hardware, 0.80, 0.018, 0.18, cx, surfaceY + 0.159,
             cz, 0x101620, yaw + side * Math.PI / 4);
-          addPaintedBox(lights, 1.28, 0.022, 0.16, cx, surfaceY + 0.171,
+          addPaintedBox(lights, 0.74, 0.022, 0.10, cx, surfaceY + 0.171,
             cz, color, yaw + side * Math.PI / 4);
         }
       }
@@ -2111,7 +2130,30 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     }
   }
 
+  // Brushed zinc grain on the casings and impeller. The lamps have a separate diffuser.
+  const finishMap = (diffuser) => {
+    const grain = makeRng(0x414354);
+    const pixels = new Uint8Array(64 * 64 * 4);
+    for (let row = 0; row < 64; row++) {
+      const stripe = grain() * 25;
+      for (let col = 0; col < 64; col++) {
+        const i = (row * 64 + col) * 4;
+        const value = diffuser ? (col % 4 && row % 4 ? 255 : 193) : 205 + stripe + grain() * 25;
+        pixels.fill(value, i, i + 3);
+        pixels[i + 3] = 255;
+      }
+    }
+    const map = new THREE.DataTexture(pixels, 64, 64);
+    map.generateMipmaps = true;
+    map.minFilter = THREE.LinearMipmapLinearFilter;
+    map.magFilter = THREE.LinearFilter;
+    map.needsUpdate = true;
+    return map;
+  };
+  const zinc = finishMap(false);
+  const lens = finishMap(true);
   const fixtures = new THREE.Mesh(mergeOwnedGeometries(hardware), new THREE.MeshStandardMaterial({
+    map: zinc,
     vertexColors: true,
     metalness: 0.22,
     roughness: 0.72,
@@ -2121,6 +2163,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   }));
   fixtures.name = "night-shift-stage-hardware";
   const signals = new THREE.Mesh(mergeOwnedGeometries(lights), new THREE.MeshBasicMaterial({
+    map: lens,
     vertexColors: true,
     toneMapped: false,
     polygonOffset: true,
@@ -2245,18 +2288,25 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   rotorParts.push(hubRing);
   for (let blade = 0; blade < 6; blade += 1) {
     const angle = blade * (Math.PI / 3);
-    const fin = new THREE.BoxGeometry(1.52, 0.008, 0.22);
+    const fin = new THREE.BoxGeometry(1.22, 0.008, 0.36);
+    fin.translate(0.96, 0, 0.12);
     fin.rotateY(angle);
     rotorParts.push(fin);
-    const innerVane = new THREE.BoxGeometry(0.88, 0.008, 0.13);
-    innerVane.rotateY(angle + Math.PI / 6);
+    const innerVane = new THREE.BoxGeometry(0.87, 0.006, 0.15);
+    innerVane.translate(1.03, -0.001, 0.36);
+    innerVane.rotateY(angle);
     rotorParts.push(innerVane);
   }
   const rotorGeometry = mergeOwnedGeometries(rotorParts);
   const rotorMaterial = new THREE.MeshStandardMaterial({
-    color: 0x526476,
-    metalness: 0.48,
-    roughness: 0.46,
+    map: zinc,
+    // Match the housing's depth bias. At shallow angles its intake otherwise hides the fan.
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2,
+    color: 0x526478,
+    metalness: 0.24,
+    roughness: 0.78,
   });
   const rotors = new THREE.InstancedMesh(rotorGeometry, rotorMaterial, layout.acLaunchers.length);
   rotors.name = "night-shift-ac-rotors";
@@ -2336,7 +2386,8 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       const yaw = (timeSeconds * speed + index * 0.8 + pulseEnv * 7.5) % (Math.PI * 2);
       animPos.set(launcher.x, (launcher.surfaceY ?? 0) + 0.143, launcher.z);
       animQuat.setFromAxisAngle(yAxis, yaw);
-      animScale.set(1, 1, 1);
+      const fanScale = (launcher.halfWidth - 0.31) / 1.79;
+      animScale.set(fanScale, 1, fanScale);
       animMatrix.compose(animPos, animQuat, animScale);
       rotors.setMatrixAt(index, animMatrix);
 
@@ -2429,6 +2480,8 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     },
     dispose() {
       root.remove(fixtures, signals, eqBars, rotors, updraft, stageTiles, clubWashes, partyMotes);
+      zinc.dispose();
+      lens.dispose();
       for (const mesh of [fixtures, signals, eqBars, rotors, updraft, stageTiles, clubWashes, partyMotes]) {
         if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
         mesh.geometry.dispose();
@@ -3610,9 +3663,20 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     [5.36, 15.12], [5.6, 15.25], [5.6, 15.56], [5.34, 15.74],
     [4.1, 16.58], [2.05, 17.32], [0.93, 17.48], [0.83, 17.83], [0, 17.83],
   ].map(([r, y]) => new THREE.Vector2(r, y)), 24);
+  // Galvanized shell, raised steel hoops and a dark cap under the city lights.
+  const tankBands = new Float32Array(tankGeometry.attributes.position.count * 3);
+  const steel = new THREE.Color();
+  for (let i = 0; i < tankGeometry.attributes.position.count; i++) {
+    const y = tankGeometry.attributes.position.getY(i);
+    const hoop = Math.abs(y - 12.3) < 0.2 || Math.abs(y - 9.33) < 0.18 || Math.abs(y - 15.4) < 0.2;
+    steel.setHex(hoop ? 0xe1f4ff : y > 15.7 ? 0x4a5269 : 0x8399ae).toArray(tankBands, i*3);
+  }
+  tankGeometry.setAttribute("color", new THREE.BufferAttribute(tankBands, 3));
+  const tankSteel = (materials.skylineTrim ?? materials.skylineCore).clone();
+  tankSteel.vertexColors = true;
   const tankSpecs = plan.buildings.filter(building => building.landmark === "wide-midrise")
-    .map(building => massBox(building, building.x, building.roofY, building.z, 1, 1, 0.79, 0xb39a87));
-  const rooftopTanks = new THREE.InstancedMesh(tankGeometry, materials.skylineTrim ?? materials.skylineCore, tankSpecs.length);
+    .map(building => massBox(building, building.x, building.roofY, building.z, 1, 1, 0.79, 0x839db4));
+  const rooftopTanks = new THREE.InstancedMesh(tankGeometry, tankSteel, tankSpecs.length);
   rooftopTanks.name = "night-shift-rooftop-cisterns";
   writeColoredBoxInstances(rooftopTanks, tankSpecs);
 
@@ -3741,6 +3805,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
       );
       unitBox.dispose();
       tankGeometry.dispose();
+      tankSteel.dispose();
       windowMap.dispose();
       windowMaterial.dispose();
       neonMaterial.dispose();
@@ -3761,11 +3826,51 @@ const LUNAR_MARIA = [
   [-0.47, -0.32, 0.21, 0.29, 0.22],
 ];
 
+// Distant blocks beyond the modeled city. Two silhouettes share the sky draw call.
+function createDistantBlocks() {
+  const w = 2048, h = 64;
+  const pixels = new Uint8Array(w * h * 4);
+  const random = makeRng(0x6e696768);
+  for (const far of [true, false]) {
+    for (let left = 0; left < w;) {
+      const width = (far ? 5 : 9) + Math.floor(random() * 12);
+      const height = Math.floor(15 + random() ** 2 * (far ? 40 : 25));
+      const warm = random() < 0.55;
+      for (let y = 0; y < height; y++) {
+        const setback = y > height - 5 ? 2 : 0;
+        const occupied = random() > 0.38;
+        for (let x = setback; x < width - setback; x++) {
+          const i = (y * w + (left + x) % w) * 4;
+          const lit = occupied && y % 3 === 1 && x % 2 && random() > 0.43;
+          pixels[i] = lit ? (warm ? 106 : 43) : 4;
+          pixels[i + 1] = lit ? 69 : 6;
+          pixels[i + 2] = lit ? (warm ? 37 : 113) : 15;
+          // Bake distance haze into the facade. Only gaps admit sky light.
+          if (far) {
+            pixels[i] = 6 + pixels[i] * 0.55;
+            pixels[i + 1] = 8 + pixels[i + 1] * 0.55;
+            pixels[i + 2] = 17 + pixels[i + 2] * 0.55;
+          }
+          pixels[i + 3] = 255;
+        }
+      }
+      left += width + 1 + Math.floor(random() * 5);
+    }
+  }
+  const map = new THREE.DataTexture(pixels, w, h);
+  map.wrapS = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
+}
+
 function createNightShiftStarMap() {
   const random = makeRng(0x4e53534b);
   const cells = new Uint8Array(STAR_GRID_WIDTH * STAR_GRID_HEIGHT * 4);
   for (let i = 0; i < cells.length; i += 4) {
-    if (random() > 0.20) continue;
+    if (random() > 0.34) continue;
     cells[i] = 62 + Math.floor(random() * 132);
     cells[i + 1] = 62 + Math.floor(random() * 132);
     cells[i + 2] = 38 + Math.floor(random() ** 1.75 * 218);
@@ -3835,6 +3940,7 @@ const NIGHT_SHIFT_SKY_VERTEX = /* glsl */ `
 
 const NIGHT_SHIFT_SKY_FRAGMENT = /* glsl */ `
   uniform sampler2D uStars;
+  uniform sampler2D uDistrict;
   uniform sampler2D uMoonMap;
   uniform vec2 uStarGrid;
   uniform vec3 uZenith;
@@ -3896,7 +4002,7 @@ const NIGHT_SHIFT_SKY_FRAGMENT = /* glsl */ `
     color += vec3(0.20, 0.09, 0.07) * smog * (0.55 + 0.45 * cityWave) * uCloudStrength;
 
     // Moon direction for atmospheric scatter & rim-lit cloud wisps.
-    vec3 toMoon = uMoonPosition - cameraPosition;
+    vec3 toMoon = uMoonPosition;
     vec3 moonDir = normalize(toMoon);
     float moonAlign = max(0.0, dot(ray, moonDir));
 
@@ -3924,11 +4030,12 @@ const NIGHT_SHIFT_SKY_FRAGMENT = /* glsl */ `
     float pixel = length(fwidth(ray)) * uStarGrid.y / PI;
     float size = mix(0.020, 0.056, star.b);
     float point = 1.0 - smoothstep(size * 0.28, size + pixel * 0.42, length(offset));
-    float visible = step(uStarThreshold, star.b) * smoothstep(0.06, 0.29, ray.y) * (1.0 - cloudMask * 0.78);
+    float visible = step(uStarThreshold, star.b) * smoothstep(0.045, 0.23, ray.y) * (1.0 - cloudMask * 0.78);
     vec3 starlight = mix(vec3(0.62, 0.76, 1.0), vec3(1.0, 0.82, 0.65), star.a);
-    color += starlight * point * visible * star.b * 0.85;
-
-    // Intersect the actual world-space moon so its size and skyline gap track the camera.
+    color += starlight * point * visible * star.b * 1.08;
+    // Uniform angular scale keeps rooflines and windows straight across the skyline.
+    vec4 district = texture2D(uDistrict, vec2(uv.x, (ray.y + 0.036) / 0.19));
+    // The moon stays fixed on the sky behind every district.
     float along = dot(toMoon, ray);
     vec3 closest = (along * ray - toMoon) / uMoonRadius;
     float radial = length(closest);
@@ -3947,6 +4054,7 @@ const NIGHT_SHIFT_SKY_FRAGMENT = /* glsl */ `
       }
     }
 
+    color = mix(color, district.rgb, district.a * smoothstep(-0.036, 0.0, ray.y));
     gl_FragColor = vec4(color, 1.0);
     #include <colorspace_fragment>
   }
@@ -3968,6 +4076,7 @@ export function createNightShiftAtmosphere(scene, root, options = {}) {
       && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true
   );
   const stars = createNightShiftStarMap();
+  const district = createDistantBlocks();
   const moonMap = createNightShiftMoonMap();
   const { x, y, z, radius } = NIGHT_SHIFT_MOON;
   const moonPosition = new THREE.Vector3(x, y, z);
@@ -3987,6 +4096,7 @@ export function createNightShiftAtmosphere(scene, root, options = {}) {
   const skyMaterial = new THREE.ShaderMaterial({
     uniforms: {
       uStars: { value: stars },
+      uDistrict: { value: district },
       uMoonMap: { value: moonMap },
       uStarGrid: { value: new THREE.Vector2(STAR_GRID_WIDTH, STAR_GRID_HEIGHT) },
       uZenith: { value: highZenith.clone() },
@@ -4035,6 +4145,7 @@ export function createNightShiftAtmosphere(scene, root, options = {}) {
       skyGeometry.dispose();
       skyMaterial.dispose();
       stars.dispose();
+      district.dispose();
       moonMap.dispose();
     },
   };

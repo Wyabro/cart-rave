@@ -33,12 +33,20 @@ The optional console also includes PREFLIGHT and EXPORT. Neither is a gameplay c
 
 Run the [short frozen-build LAN session](docs/planning/port-03b-two-pc-playtest.md): room join, 60-second drive, one podium/rematch, host migration, and F8 evidence. Record the actual manifest bundle on both PCs.
 
-## D · Themed baskets · BASKET-QA · waits for Gemini
+## D · Eight baskets · Xl4k0eBF · Wyatt review pending
 
-1. Select Groceries and Rave Crew using only a controller. Reload and confirm the selected chip and preview remain correct.
-2. From the normal driving camera, drive and boost with each collection. Check that the cargo is recognizable, the cart/edge/rivals remain readable, and no basket geometry blocks forward sight lines.
-3. Knock out each collection in a four-player Friends room. Confirm every detached item belongs to the victim's selected collection and the old cargo is gone after respawn/rematch.
-4. Compare the automated driving-camera captures in `shots/basket-qa/`; attach a clip for clipping, visibility, animation, or spill-motion defects. Record build ID, GPU, resolution, and quality tier.
+1. Open Customize → Basket. Select Night Shift. Check the full wrench angle. Use a controller to switch collections and reload to check the saved choice.
+2. Check that the three Solo opponents have different baskets and spill their own items. Drive and boost with each basket. Check the view of rivals and edges as cargo changes. Compare the starting and full loads.
+3. As a Friends guest, take a hard hit, tip over and fall with loaded and empty carts. Check that the selected items bounce and tumble. Check respawn and rematch for leftover items or default groceries.
+4. On a physical phone, check the cart preview, all eight choices, Back and Done. QA-08 tested six browser sizes.
+5. Record the build, device, quality setting and a clip for any issue. Check the death camera on a loaded fall and a second hard hit after earning more cargo. See shots/basket-12b/night-shift/ for the focused retest.
+
+## E · Arena polish
+
+1. Use the [six routes](docs/planning/arena-polish-review.md). Start with The Storerooms and Night Shift. Keep this session separate from the short PORT-03B network test.
+2. Use a full room and controller only. Drive each route with a full basket. Repeat falls and rematch. Capture the same approach on Low and High from the driving camera. Keep the spawn, cart color and camera direction the same.
+3. Record one result per arena with build, hardware, input, player count, route, both views and the first failed step. Attach a short clip for motion issues. Send visual issues to Codex and gameplay issues to Gemini. Kimi verifies fixes.
+4. Record The Last Checkout Solo preview separately. Leave its full-room result open until both clients show the register and moving belts. A gray Test Arena run counts only for port coverage.
 
 ## Results
 

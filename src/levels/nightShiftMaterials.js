@@ -188,6 +188,18 @@ function poolFalloff(dx, dz) {
   return d2 >= 1 ? 0 : (1 - d2) ** 2;
 }
 
+// Continuous runoff follows the roof pitch. Interpolate across drainage cells so
+// wet areas do not end in square steps across the membrane.
+function runoffNoise(x, z, seed) {
+  const i = Math.floor(x), j = Math.floor(z);
+  const dx = x - i, dz = z - j;
+  const u = dx * dx * (3 - 2 * dx);
+  const v = dz * dz * (3 - 2 * dz);
+  const a = hashNoise(i, j, seed) * (1 - u) + hashNoise(i + 1, j, seed) * u;
+  const b = hashNoise(i, j + 1, seed) * (1 - u) + hashNoise(i + 1, j + 1, seed) * u;
+  return a * (1 - v) + b * v;
+}
+
 /**
  * Rounded-box occlusion: 1 inside the footprint, smoothstepped to 0 `feather` metres outside.
  *
@@ -254,11 +266,11 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED) {
   const gutterGroove = Math.abs(rimMax - 33.75) < 0.11 || Math.abs(rimMax - 35.3) < 0.11;
   const macroDamp = Math.max(
     0,
-    hashNoise(Math.floor((xM + 40) / 5.5), Math.floor((zM + 40) / 4.2), seed ^ 0x6a09e667) * 0.8
-      + hashNoise(Math.floor((xM + 40) / 1.9), Math.floor((zM + 40) / 1.6), seed ^ 0xbb67ae85) * 0.42
-      - 0.72,
+    runoffNoise(xM / 5.5, zM / 3.8, seed ^ 0x6a09e667) * 0.86
+      + runoffNoise(xM / 1.8, zM / 0.82, seed ^ 0xbb67ae85) * 0.42
+      + (fineGrain - 0.5) * 0.09 - 0.73,
   );
-  const damp = Math.min(1, macroDamp + (inGutter ? 0.24 : 0));
+  const damp = Math.min(1, macroDamp * 1.55 + (inGutter ? 0.24 : 0));
 
   // 4. Deterministic torched-bitumen repair patches (asymmetric rectangular patches aligned to X/Z).
   const patchCellX = Math.floor((xM + 36) / 12);
@@ -341,7 +353,13 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED) {
     * Math.exp(-(((rimDist - 32.6) / 2.2) ** 2)) * 0.9;
   const rimPool = rimBandPool + bulbHotspot;
   const stageFlood = poolFalloff((absX - 15.4) / 11.5, absZ / 13.5) * 1.15;
-  const stageWashPool = poolFalloff((absX - 17.4) / 5.6, absZ / 8.4);
+  // Paired light streaks from the equalizer panels. Damp mineral grains catch
+  // more light along the line of sight. Leave the central fighting area clear.
+  const stageWashPool = poolFalloff((absX - 20.4) / 9.7, absZ / 9.2);
+  const stageStreak = poolFalloff((absX - 21.4) / 8, (absZ - 2.7) / 2.6);
+  const reflected = (stageWashPool * 0.65 + stageStreak) * (0.42 + damp + rollGrain * 0.36);
+  const ventDist = Math.max(Math.abs(xM - Math.sign(zM) * 13), Math.abs(absZ - 23));
+  const amber = Math.max(0, 1 - Math.abs(ventDist - 2) / 1.65) ** 2;
 
   // 7. Occlusion: the two 12m stage plinths sit on their own shadow, the parapet shades the coping
   // edge, and the open centre stays the darkest band so the pools above it read as light.
@@ -354,9 +372,12 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED) {
   b *= occlusion;
 
   const poolLight = rimPool * 0.9 + stageFlood;
-  r += poolLight * 24 + stageWashPool * (xM < 0 ? 6 : 24);
-  g += poolLight * 17 + stageWashPool * (xM < 0 ? 30 : 9);
-  b += poolLight * 10 + stageWashPool * (xM < 0 ? 33 : 31);
+  r += poolLight * 24 + stageWashPool * (xM < 0 ? 5 : 48);
+  g += poolLight * 17 + stageWashPool * (xM < 0 ? 52 : 10);
+  b += poolLight * 10 + stageWashPool * (xM < 0 ? 61 : 64);
+  r += reflected * (xM < 0 ? 4 : 41) + amber * 46;
+  g += reflected * (xM < 0 ? 41 : 8) + amber * 26;
+  b += reflected * 52 + amber * 6;
 
   // Membrane relief for the deck's own normal map: welds are grooves, battens stand proud, lap
   // edges catch the key. Replaces the tiled 6x6 micro normal that read as a uniform grid.
@@ -380,7 +401,7 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED) {
         + tarSeam * 0.08
         - (isBattenZ ? 0.24 : 0)
         - scuff * 0.12
-        - damp * 0.30
+        - damp * 0.46
         - rimPool * 0.03
         - stageFlood * 0.03
         - stageWashPool * 0.05,
@@ -403,7 +424,7 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED) {
 }
 
 /**
- * Builds the non-repeating 512x512 full-roof albedo, roughness, and normal DataTextures so the
+ * Builds the non-repeating 1024x1024 full-roof albedo, roughness, and normal DataTextures so the
  * 72m main roof reads as directional rolled membrane + structural bays + traffic wear (and works
  * in headless tests without a DOM 2D canvas).
  *
@@ -414,7 +435,7 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED) {
  * @param {number} seed
  */
 function buildRoofDeckTextures(seed) {
-  const size = 512;
+  const size = 1024;
   const albedoBytes = new Uint8Array(size * size * 4);
   const roughBytes = new Uint8Array(size * size * 4);
   const normalBytes = new Uint8Array(size * size * 4);
@@ -500,7 +521,7 @@ export function sampleNightShiftSkylineFacade(uMeters, vMeters, buildingSeed = 0
   const floorRoll = hashNoise(story + seedInt, 11, SURFACE_SEED ^ 0x243f6a88);
   const clusterRoll = hashNoise(Math.floor(bay / 3) + seedInt, story, SURFACE_SEED ^ 0x85a308d3);
   const bayRoll = hashNoise(bay + seedInt, story, SURFACE_SEED ^ 0x13198a2e);
-  const lit = isGlass && floorRoll > 0.38 && (clusterRoll > 0.62 || bayRoll > 0.84);
+  const lit = isGlass && floorRoll > 0.31 && (clusterRoll > 0.51 || bayRoll > 0.78);
 
   const roughness = isGlass ? 0.16 : isMechanicalFloor ? 0.78 : 0.85;
   const height = isGlass ? -0.45 : isMechanicalFloor ? -0.20 : 0.35;
@@ -651,9 +672,13 @@ function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint }
         float nsFloorOcc = nsHash21(vec2(nsCell.y + nsSeedOffset, 7.3));
         float nsSuiteOcc = nsHash21(vec2(floor(nsCell.x / 3.0) + nsSeedOffset, nsCell.y * 1.37));
         float nsBayOcc = nsHash21(vec2(nsCell.x + nsSeedOffset * 1.7, nsCell.y + 3.1));
-        float nsLit = step(0.38, nsFloorOcc) * max(step(0.62, nsSuiteOcc), step(0.84, nsBayOcc));
+        float nsLit = step(0.31, nsFloorOcc) * max(step(0.51, nsSuiteOcc), step(0.78, nsBayOcc));
         float nsInteriorShade = mix(0.55, 1.0, 1.0 - (nsLocal.y - nsSpandrelH) / max(0.2, 0.95 - nsSpandrelH));
-        float nsBlinds = (nsLocal.x > 0.62 && nsBayOcc > 0.58) ? 0.55 : 1.0;
+        // Lowered shades and office partitions. Fade fine detail before it shimmers.
+        float nsDetail = 1.0 - smoothstep(0.08, 0.26, max(nsFW.x, nsFW.y));
+        float nsShade = smoothstep(0.0, 0.09, nsLocal.y - (0.98 - 0.51 * nsBayOcc));
+        float nsDivider = 1.0 - smoothstep(0.01, 0.08, abs(nsLocal.x - 0.73));
+        float nsBlinds = 1.0 - nsDetail * (0.52 * nsShade + 0.32 * nsDivider);
         float nsTemp = nsHash21(vec2(nsCell.x * 1.3 + nsSeedOffset, nsCell.y * 2.1 + 19.0));
         vec3 nsWarm = vec3(1.0, 0.79, 0.44);
         vec3 nsNeutral = vec3(0.84, 0.91, 1.0);
@@ -661,8 +686,12 @@ function applySkylineFacadeShader(material, { cacheKey, emissiveGain, coolTint }
         vec3 nsWindowHue = nsStyle > 0.5 && nsStyle < 1.5
           ? mix(nsWarm, nsNeutral, step(0.76, nsTemp))
           : (nsTemp < 0.52 ? nsWarm : (nsTemp < 0.82 ? nsNeutral : nsCool));
-        float nsLum = (0.58 + 0.42 * nsBayOcc) * nsInteriorShade * nsBlinds;
-        totalEmissiveRadiance = nsWindowHue * uSkylineCoolTint * nsLit * nsGlassMask * nsLum * uSkylineEmissiveGain;`,
+        float nsLum = (0.64 + 0.50 * nsBayOcc) * nsInteriorShade * nsBlinds;
+        // Distinct cool reflections in unlit glazing under the roof cap.
+        vec3 nsSky = mix(vec3(0.008, 0.018, 0.046), vec3(0.058, 0.035, 0.085), nsLocal.y);
+        vec3 nsReflection = nsSky * (1.0 - nsLit) * (0.35 + 0.65 * nsSuiteOcc);
+        totalEmissiveRadiance = (nsWindowHue * uSkylineCoolTint * nsLit * nsLum + nsReflection)
+          * nsGlassMask * uSkylineEmissiveGain;`,
       );
   };
 }

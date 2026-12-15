@@ -61,31 +61,22 @@ describe("NIGHT-SHIFT-VENT-1", () => {
     expect(cart.body.applyImpulse).toHaveBeenCalledTimes(1);
   });
 
-  it("fires each deck vent once per visit at deck height and rearms after driving clear", () => {
+  it("fires a single vertical vent at midfield once per visit and rearms after driving clear", () => {
     const hazards = getNightShiftBlockoutHazards();
     setLevelHazards(hazards);
     GameState.setRoundPhase("running");
     const vents = hazards.acLaunchers.filter(v => v.kind === "stage");
-    expect(vents).toHaveLength(2);
+    expect(vents).toHaveLength(1);
     for (const vent of vents) {
-      const cart = makeCart(vent.x, vent.z);
+      expect(vent).toMatchObject({ x: 0, z: 0, surfaceY: 0 });
+      const cart = makeCart(0, 0);
       step(cart);
-      expect(cart.body.applyImpulse).not.toHaveBeenCalled();
-      cart.position.y += vent.surfaceY;
-      step(cart);
-      const side = Math.sign(vent.x);
-      expect(vent.x).toBe(23 * side);
-      expect(vent.z * side + vent.halfWidth).toBeCloseTo(6);
-      expect(cart.velocity).toEqual({ x: 0, y: 12, z: 12 * side });
-      // Check entry at each corner, including the edge closest to the ramp.
+      expect(cart.velocity).toEqual({ x: 0, y: 24, z: 0 });
       for (const dx of [-vent.halfWidth, vent.halfWidth]) {
         for (const dz of [-vent.halfWidth, vent.halfWidth]) {
           const pos = { x: vent.x + dx, z: vent.z + dz };
           const velocity = computeAcLauncherVelocity(vent, pos);
-          const flight = (velocity.y + Math.sqrt(velocity.y ** 2 + 48 * vent.surfaceY)) / 24;
-          expect(side * (pos.z + velocity.z * flight)).toBeGreaterThan(8);
-          expect(Math.abs(pos.z + velocity.z * flight)).toBeLessThan(34);
-          expect(Math.abs(pos.x + velocity.x * flight)).toBeLessThan(34);
+          expect(velocity).toEqual({ x: 0, y: 24, z: 0 });
         }
       }
       cart.velocity.y = 0;

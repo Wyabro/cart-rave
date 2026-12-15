@@ -163,5 +163,15 @@ describe("Night Shift square-arena AI & obstacle physics", () => {
     expect(nearWestVent?.kind).toBe("launcher");
     expect(nearWestVent?.x).toBe(-13);
     expect(nearWestVent?.z).toBe(-23);
+
+    // On the wall side of the west ramp (-33, 21): return to the straight approach.
+    const nearWestWallEntry = findElevationWaypointForTarget(-33, 21, -23, 0);
+    expect(nearWestWallEntry?.kind).toBe("ramp");
+    expect(nearWestWallEntry?.x).toBe(-23);
+
+    // On the wall side of the east ramp (33, -21): return to the straight approach.
+    const nearEastWallEntry = findElevationWaypointForTarget(33, -21, 23, 0);
+    expect(nearEastWallEntry?.kind).toBe("ramp");
+    expect(nearEastWallEntry?.x).toBe(23);
   });
 });

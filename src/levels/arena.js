@@ -10,7 +10,7 @@ import { createPhysicalMaterial, getMaterialEnvMapIntensity } from "../scene.js"
 import { isLowQualityMode } from "../utils.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
 import { mergeStaticMeshesByMaterial } from "../utils/mergeStaticMeshes.js";
-import { installCheapMirrorPass } from "../utils/cheapMirror.js";
+import { installCheapMirrorPass, registerMirrorExclude } from "../utils/cheapMirror.js";
 import { getDebugParams, applySceneAblation } from "../utils/debugParams.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
@@ -3044,6 +3044,8 @@ export async function initArena(scene, world, config, options = {}) {
   }
 
   const recordLabelTex = new THREE.CanvasTexture(recordLabelCanvas);
+  // Keep the print legible at shallow camera angles, like the adjoining vinyl.
+  recordLabelTex.anisotropy = 4;
   recordLabelTex.needsUpdate = true;
   recordLabelTex.colorSpace = THREE.SRGBColorSpace;
   const recordLabelGeo = new THREE.RingGeometry(LABEL_RING_INNER_M, LABEL_RING_OUTER_M, 96);
@@ -3055,6 +3057,9 @@ export async function initArena(scene, world, config, options = {}) {
   const labelSolidBloom = !labelKnobs.reflector && labelKnobs.postFx;
   const recordLabelMat = new THREE.MeshBasicMaterial({
     map: recordLabelTex,
+    polygonOffset: true,
+    polygonOffsetFactor: 0,
+    polygonOffsetUnits: -2,
     transparent: true,
     depthWrite: !labelKnobs.reflector,
     opacity: labelKnobs.reflector ? 0.72 : labelSolidBloom ? 0.92 : 1.0,
@@ -3272,11 +3277,42 @@ export async function initArena(scene, world, config, options = {}) {
   }
 
   const pitSurfaceTex = buildPitSurfaceTextures();
+  // One service bay per pair of ribs. Bake the spill and lamp slats together
+  // so the shaft needs no extra lights or transparent geometry.
+  const bay = document.createElement("canvas");
+  bay.width = 512;
+  bay.height = 1024;
+  const lights = bay.getContext("2d");
+  lights.fillStyle = "#000";
+  lights.fillRect(0, 0, bay.width, bay.height);
+  for (const [row, height] of [-5.5, -11, -18, -27, -38].entries()) {
+    const y = (pitWallTopY - height) / pitWallDepth * bay.height + 9;
+    lights.globalAlpha = Math.pow(0.69, row);
+    for (const x of [64, 192, 320, 448]) {
+      const cool = (x < 256) !== (row % 2 === 0);
+      const wash = lights.createRadialGradient(x, y, 0, x, y, 63);
+      wash.addColorStop(0, cool ? "#3574b8" : "#aa338c");
+      wash.addColorStop(1, "#000000");
+      lights.fillStyle = wash;
+      lights.fillRect(x - 63, y - 6, 126, 70);
+      lights.fillStyle = "#0a0619";
+      lights.fillRect(x - 23, y - 5, 46, 12);
+      lights.fillStyle = cool ? "#6beaff" : "#ff6cbf";
+      for (let j = -2; j <= 2; j++) lights.fillRect(x + j * 8 - 3, y - 2, 6, 5);
+    }
+  }
+  const bayMap = new THREE.CanvasTexture(bay);
+  bayMap.colorSpace = THREE.SRGBColorSpace;
+  bayMap.wrapS = THREE.RepeatWrapping;
+  bayMap.repeat.x = 8;
   // * Reflective plated shaft — panel maps break up the smooth-tube silhouette;
   // * metal + clearcoat catch arena neon as warped reflections.
   const pitWallMat = createPhysicalMaterial({
     color: 0xffffff,
     map: pitSurfaceTex.map,
+    emissiveMap: bayMap,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.85,
     normalMap: pitSurfaceTex.normalMap,
     normalScale: new THREE.Vector2(0.85, 0.85),
     roughnessMap: pitSurfaceTex.roughnessMap,
@@ -3291,6 +3327,9 @@ export async function initArena(scene, world, config, options = {}) {
   pitWallMat.userData.envMapIntensityScale = 1.45;
   const pitWall = new THREE.Mesh(pitWallGeo, pitWallMat);
   pitWall.position.y = pitWallCenterY;
+  // * ARENA-PERF-01: pitWall and all its shaft/haze children live at y <= -3 m (strictly below
+  // * the y = +0.001 m floor Reflector plane), so excluding it from the mirror pass is pixel-identical.
+  registerMirrorExclude(pitWall);
   scene.add(pitWall);
   lap("pitWall");
   await yieldForPaint();
@@ -3303,6 +3342,23 @@ export async function initArena(scene, world, config, options = {}) {
   /** @type {THREE.Texture[]} */
   const pitDetailTextures = [];
   {
+    // Extinguish the shaft details before the physics backstop comes into view.
+    const fadeGeo = new THREE.CylinderGeometry(pitInnerRadius - 1, pitInnerRadius - 1, 48, 72, 24);
+    const pos = fadeGeo.attributes.position;
+    const rgba = new Float32Array(pos.count * 4);
+    for (let i = 0; i < pos.count; i++) {
+      rgba[4*i+3] = THREE.MathUtils.smoothstep(24 - pos.getY(i), 0, 23);
+    }
+    fadeGeo.setAttribute("color", new THREE.BufferAttribute(rgba, 4));
+    const fadeMat = new THREE.MeshBasicMaterial({
+      vertexColors: true, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+    });
+    const fade = new THREE.Mesh(fadeGeo, fadeMat);
+    fade.position.y = -30 - pitWallCenterY;
+    fade.renderOrder = 5;
+    pitWall.add(fade);
+    pitDetailGeos.push(fadeGeo);
+    pitDetailMats.push(fadeMat);
     const rimLocalY = pitWallDepth * 0.5;
     const worldToLocalY = (worldY) => worldY - pitWallCenterY;
 
@@ -3862,6 +3918,7 @@ export async function initArena(scene, world, config, options = {}) {
   /** @type {THREE.Texture[]} */
   const ownedTextures = [
     pitSurfaceTex.map,
+    bayMap,
     pitSurfaceTex.normalMap,
     pitSurfaceTex.roughnessMap,
     vinylTex.map,

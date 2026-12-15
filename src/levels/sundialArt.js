@@ -3,7 +3,7 @@ import * as THREE from "three";
 // One static batch per distance range. Local +Z points offshore, +X follows the shore.
 // Bake the transforms once so railings, cables and individual rock faces cost no updates.
 function batch() {
-  const positions = [], colors = [], indices = [];
+  const positions = [], colors = [], indices = [], uvs = [];
   const frame = new THREE.Matrix4();
   const point = new THREE.Vector3();
   const tint = new THREE.Color();
@@ -24,6 +24,7 @@ function batch() {
     tint.set(color);
     for (const v of [a, b, c]) {
       point.fromArray(v);
+      uvs.push((point.x + point.z * 0.6) / 8, point.y / 8);
       vertex();
     }
     indices.push(start, start + 1, start + 2);
@@ -36,6 +37,9 @@ function batch() {
     const pos = cube.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       point.fromBufferAttribute(pos, i).applyMatrix4(transform);
+      const side = Math.floor(i / 8);
+      uvs.push(cube.attributes.uv.getX(i) * (side === 0 ? d : w) / 8,
+        cube.attributes.uv.getY(i) * (side === 1 ? d : h) / 8);
       vertex();
     }
     for (const i of cube.index.array) indices.push(start + i);
@@ -64,6 +68,7 @@ function batch() {
     cube.dispose();
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
@@ -181,7 +186,7 @@ const iron = 0x241c30, paint = 0x984635, concrete = 0x705263, glass = 0xffbc74;
 
 // A single luffing crane. The cable runs from the backstay over the head
 // sheave to the boom tip. Keep the hook over open water beside the quay.
-function cargoPier({ box, beam }, low) {
+function cargoPier({ box, beam, face }, low) {
   box(-9, 3.5, 0, 54, 2.3, 11, iron);
   box(-9, 4.7, 0, 55, 0.48, 11.5, concrete);
   for (let i = -34; i <= 16; i += 5) box(i, 0.6, -4, 1.4, 5.6, 1.8, iron);
@@ -191,6 +196,28 @@ function cargoPier({ box, beam }, low) {
   box(-3.5, 15.4, -2, 4, 4.4, 5, iron);
   box(8.3, 16, -3.4, 3.9, 4.4, 3.5, iron);
   box(8.3, 16.8, -5.2, 3.2, 1.6, 0.2, glass);
+  // The pier is always viewed from inland. Flat details face local -Z and
+  // stay in the coast batch, including on Low.
+  function panel(x, y, z, w, h, color) {
+    const a = [x, y, z], b = [x, y + h, z];
+    const c = [x + w, y + h, z], d = [x + w, y, z];
+    face(a, b, c, color);
+    face(a, c, d, color);
+  }
+  panel(-2, 13.6, -4.58, 8.2, 0.42, 0xe08c50);
+  panel(6.1, 18.05, -5.45, 4.5, 0.35, 0xb26544);
+  panel(8.05, 15.9, -5.38, 0.32, 1.85, iron);
+  panel(-5.4, 16.4, -4.65, 3.8, 0.46, 0xd99458);
+  for (let i = 0; i < 5; i++) panel(-0.9 + i * 0.74, 15, -4.46, 0.39, 1.62, iron);
+  for (let i = 0; i < 6; i++) {
+    panel(-30.5 + i * 4, 9.88, -4.3, 3.3, 0.33, paint);
+    panel(-30.5 + i * 4, 5.2, -4.3, 0.35, 4.6, 0xb16d49);
+  }
+  // Cable drums and a cross-braced travelling carriage.
+  beam(-0.3, 5, 6.6, 12.4, -3, 0.52, paint);
+  beam(10.8, 5, 3.4, 12.4, -3, 0.48, paint);
+  box(3, 27, -2, 1.8, 1.8, 1.2, paint, Math.PI / 4);
+  box(34, 23.7, -2, 1.6, 1.6, 1, iron, Math.PI / 4);
   beam(0, 17, 3, 27, -2, 0.78, iron);
   beam(6, 17, 3, 27, -2, 0.78, iron);
   beam(-4, 17, 3, 27, -2, 0.23, iron);
@@ -206,6 +233,10 @@ function cargoPier({ box, beam }, low) {
   for (const x of [33.4, 34]) box(x, 16.5, -2, 0.15, 14, 0.16, iron);
   box(33.7, 9.5, -2, 1.65, 1.6, 1, paint);
   box(33.7, 8.4, -2, 4.5, 0.65, 1, iron);
+  if (!low) {
+    for (const x of [32, 33.4, 34.8]) panel(x, 8.17, -2.58, 0.66, 0.48, glass);
+    for (const x of [-28, -22, -16, -10]) panel(x, 5.2, -4.36, 0.75, 1.12, 0xd78b50);
+  }
   // Freight shed, stepped loading doors and clerestory.
   box(-19, 8.4, 0, 25, 7, 8, concrete);
   box(-19, 12, 0, 27, 0.5, 9, iron);

@@ -6,6 +6,8 @@
 
 ## The law
 
+Wyatt's material rule for all six arenas (14 Dec 2026). Give every visible environment object a material. Give each material a texture that suits the object. Match the grain, scale, wear, roughness and response to light to the actual surface. Check all visible sides, including undersides and surfaces seen during falls. Use authored maps, procedural textures or shared texture atlases. A flat tint alone does not pass. Check both Low and High from the driving camera.
+
 **A frame fails if a surface reads as untouched — clean, generic, and machine-made.**
 
 Every hero surface in this game is a real object that has survived a lot of nights. If you can

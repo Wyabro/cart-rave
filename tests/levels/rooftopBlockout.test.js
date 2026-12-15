@@ -46,7 +46,7 @@ describe("Night Shift blockout", () => {
   it("supports two lateral elevated roofs with flush-sided plinths and four active AC launchers", () => {
     expect(NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofs).toHaveLength(2);
     expect(NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths).toHaveLength(2);
-    expect(NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers).toHaveLength(4);
+    expect(NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers).toHaveLength(3);
     expect(NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofs).toEqual([
       { x: -23, z: 0 },
       { x: 23, z: 0 },
@@ -225,8 +225,19 @@ describe("Night Shift blockout", () => {
           expect(uphill * (z - ramp.toeZ)).toBeGreaterThanOrEqual(0);
           if (offset === ramp.halfWidth + ramp.sideEntry.width) expect(y).toBe(0);
         }
+        const turnZ = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment / (ramp.heights.length - 1);
+        const reach = Math.max(...Array.from(entryIndices, index =>
+          uphill * (surface.desc.vertices[index * 3 + 2] - turnZ)));
+        expect(reach).toBeCloseTo(ramp.sideEntry.width);
+        expect(scene.getObjectByName(`night-shift-${name}-outer-side-entry`)).toBeUndefined();
         const entryMesh = scene.getObjectByName(`night-shift-${name}-side-entry`);
         expect(entryMesh.material).toBe(roofTopMaterial);
+        const entryUV = entryMesh.geometry.getAttribute("uv");
+        const pos = entryMesh.geometry.getAttribute("position");
+        for (const index of entryIndices) {
+          expect(entryUV.getX(index)).toBeCloseTo(0.5 + pos.getX(index) / roofSize.width);
+          expect(entryUV.getY(index)).toBeCloseTo(0.5 - pos.getZ(index) / roofSize.depth);
+        }
         expect(deckIndices.includes(crestLeft)).toBe(true);
         expect(deckIndices.includes(crestLeft + 1)).toBe(true);
         expect(ramp.heights.at(-1) - ramp.heights.at(-2)).toBeLessThan(0.01);
@@ -310,8 +321,8 @@ describe("Night Shift blockout", () => {
         expect(Math.max(...raisedDeckVertices)).toBeLessThan(3.43);
       }
       const allEdgeColliders = level.boothColliderHandles.map((handle) => world.getCollider(handle));
-      // 2 highRoofPlinths + 4 spawn supports + 2 north/south edge baffles = 8 edge colliders.
-      expect(allEdgeColliders).toHaveLength(14);
+      // 2 highRoofPlinths + 4 spawn supports + 2 north/south edge baffles + 2 ramp braces.
+      expect(allEdgeColliders).toHaveLength(10);
       for (const collider of allEdgeColliders.slice(8)) {
         expect(collider.desc.frictionCombineRule).toBe(rapier.CoefficientCombineRule.Min);
       }

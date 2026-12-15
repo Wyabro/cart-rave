@@ -31,6 +31,8 @@ describe("Night Shift atmosphere", () => {
     expect(sky.material.uniforms.uMoonPosition.value.toArray())
       .toEqual([NIGHT_SHIFT_MOON.x, NIGHT_SHIFT_MOON.y, NIGHT_SHIFT_MOON.z]);
     expect(sky.material.uniforms.uMoonRadius.value).toBe(NIGHT_SHIFT_MOON.radius);
+    const pixels = sky.material.uniforms.uDistrict.value.image.data;
+    expect(new Set(pixels.filter((_, i) => i % 4 === 3))).toEqual(new Set([0, 255]));
     sky.geometry.computeBoundingSphere();
     expect(sky.geometry.boundingSphere.radius).toBeCloseTo(1);
     for (const name of ["position", "normal"]) {

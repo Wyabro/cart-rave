@@ -249,6 +249,68 @@ function walkOctPerimeter(circumRadiusM, pitchM, visit) {
 
 // ===== Canvas texture builders =====
 
+/** @param {"glass"|"window"|"weathering"} kind */
+function buildCoastalFinish(kind) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  const rand = makeCityRng(0x710a);
+  ctx.fillStyle = "#fffaf6";
+  ctx.fillRect(0, 0, 128, 128);
+  if (kind === "weathering") {
+    for (let i = 0; i < 850; i++) {
+      ctx.fillStyle = i % 4 ? "rgba(44,35,55,0.10)" : "rgba(161,63,27,0.28)";
+      ctx.fillRect(rand() * 128, rand() * 128, 1 + rand() * 4, 2 + rand() ** 3 * 18);
+    }
+  } else {
+    for (let x = 0; x < 128; x += 16) {
+      ctx.fillStyle = kind === "window" ? "#391f32" : "#877787";
+      ctx.fillRect(x, 0, kind === "window" ? 4 : 2, 128);
+      if (kind === "glass") {
+        for (let y = 0; y < 128; y += 8) {
+          ctx.fillStyle = rand() < 0.6 ? "#bdadbe" : "#efe0d7";
+          ctx.fillRect(x + 2, y, 14, 6);
+        }
+      }
+    }
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  return map;
+}
+
+// Use the same outlines on the color and roughness maps at either resolution.
+function paintDeckRunoff(ctx, size, circumR, roughness) {
+  const rand = makeCityRng(0x5a17);
+  const scale = size / (2 * circumR);
+  ctx.save();
+  ctx.translate(size / 2, size / 2);
+  ctx.scale(scale, scale);
+  for (let sector = 0; sector < 8; sector++) {
+    ctx.rotate(Math.PI / 4);
+    for (let i = 0; i < 8; i++) {
+      const x = i < 2 ? circumR * COS_HALF - 4.6 : 11 + rand() * 15;
+      const y = i < 2 ? (i ? 6.3 : -6.3) : (rand() - 0.5) * x * 0.65;
+      const width = 0.34 + rand() * 1.16;
+      const length = 1.0 + rand() * 2.4;
+      ctx.beginPath();
+      for (let k = 0; k < 40; k++) {
+        const a = k * Math.PI / 20;
+        const edge = 0.82 + 0.18 * Math.sin(5 * a + i) + rand() * 0.27;
+        ctx.lineTo(x + Math.cos(a) * width * edge, y + Math.sin(a) * length * edge);
+      }
+      ctx.closePath();
+      ctx.fillStyle = roughness ? "rgba(42,42,42,0.79)" : "rgba(12,29,54,0.26)";
+      ctx.fill();
+      ctx.strokeStyle = roughness ? "#aaa" : "rgba(214,187,147,0.25)";
+      ctx.lineWidth = 0.07;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 /**
  * Steel deck top: plate seams, bolt rings, wear scuffs, rust streaks, amber energy-conduit
  * traces, hazard-yellow perimeter band traced as a true octagon (aligned to the collider
@@ -306,6 +368,7 @@ function buildDeckTexture(circumR) {
     ctx.closePath();
   };
 
+  paintDeckRunoff(ctx, size, circumR, false);
   // Painted maintenance bays follow the octagon. Keep the central driving
   // lanes clear and put the heaviest salt deposits by the drains.
   for (let i = 0; i < OCT_SIDES; i++) {
@@ -372,8 +435,8 @@ function buildDeckTexture(circumR) {
       if (rand() < 0.3) {
         const outward = Math.atan2(bzM, bxM);
         const len = (0.35 + rand() * 0.6) * pxPerM;
-        ctx.strokeStyle = "rgba(112, 58, 30, 0.22)";
-        ctx.lineWidth = size * 0.0026;
+        ctx.strokeStyle = "rgba(155, 66, 26, 0.64)";
+        ctx.lineWidth = size * 0.0036;
         ctx.beginPath();
         ctx.moveTo(bx, by);
         ctx.lineTo(bx + Math.cos(outward) * len, by + Math.sin(outward) * len);
@@ -582,6 +645,7 @@ function buildDeckRoughnessTexture(circumR) {
   ctx.arc(c, c, bandOuter, 0, Math.PI * 2);
   ctx.fill();
 
+  paintDeckRunoff(ctx, size, circumR, true);
   // Rough weathered speckle.
   for (let i = 0; i < 320; i += 1) {
     const v = 175 + Math.floor(rand() * 60);
@@ -1356,49 +1420,40 @@ function buildWaterNormalTexture() {
   return tex;
 }
 
-/**
- * Soft annular foam band where the station structure disturbs the water.
- * @returns {THREE.CanvasTexture}
- */
+// Periodic foam cells. Store the distance between the two closest bubble
+// centres in red and their radius in green. Mipmaps soften distant froth.
 function buildFoamTexture() {
   const rand = makeCityRng(935);
-  // * Sized in WORLD metres, not texels. The ring's outer radius is ~58 m, so the texture
-  // * spans a ~117 m square: at 512² that is 0.23 m per texel. The old 256²/420-blob build
-  // * drew blobs of radius 1.5–6 texels = 0.7–2.7 m ACROSS — metre-wide discs, which read
-  // * as lily pads the moment they were opaque enough to see. Foam has to be authored at
-  // * decimetre scale, so: quarter-size blobs, ~17× as many, lower per-blob alpha, and the
-  // * density carries the read instead of the opacity.
-  const size = 512;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  ctx.clearRect(0, 0, size, size);
-  const c = size / 2;
-  for (let i = 0; i < 7000; i += 1) {
-    const a = rand() * Math.PI * 2;
-    // Band roughly matching the RingGeometry's inner/outer proportion.
-    const rFrac = 0.46 + rand() * 0.28;
-    const r = rFrac * c;
-    const blob = 0.8 + rand() * 1.6; // 0.18–0.55 m radius in world space
-    const fade = 1 - Math.abs(rFrac - 0.58) / 0.16;
-    ctx.fillStyle = `rgba(255, 236, 220, ${Math.max(0, fade) * (0.06 + rand() * 0.12)})`;
-    ctx.beginPath();
-    ctx.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, blob, 0, Math.PI * 2);
-    ctx.fill();
+  const size = 128;
+  const seeds = Float32Array.from({ length: 16 * 16 * 2 }, () => 0.1 + rand() * 0.8);
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / 8, v = y / 8;
+      let first = Infinity, second = Infinity;
+      for (let j = Math.floor(v) - 1; j <= Math.floor(v) + 1; j++) {
+        for (let i = Math.floor(u) - 1; i <= Math.floor(u) + 1; i++) {
+          const k = ((j & 15) * 16 + (i & 15)) * 2;
+          const d = (i + seeds[k] - u) ** 2 + (j + seeds[k + 1] - v) ** 2;
+          if (d < first) {
+            second = first;
+            first = d;
+          } else if (d < second) second = d;
+        }
+      }
+      const index = (y * size + x) * 4;
+      data[index] = Math.min(255, 430 * (Math.sqrt(second) - Math.sqrt(first)));
+      data[index + 1] = Math.min(255, 290 * Math.sqrt(first));
+      data[index + 2] = rand() * 255;
+      data[index + 3] = 255;
+    }
   }
-  // * The blobs are hard-edged arcs, which read as gravel up close. One filtered blit turns
-  // * them into spray — far cheaper than 7000 per-blob radial gradients. Drawn through a
-  // * second canvas because self-drawImage under a filter is not reliably defined; a browser
-  // * without ctx.filter support just keeps the crisp dots, which degrades gracefully.
-  const soft = document.createElement("canvas");
-  soft.width = size;
-  soft.height = size;
-  const softCtx = soft.getContext("2d");
-  softCtx.filter = "blur(1.5px)";
-  softCtx.drawImage(canvas, 0, 0);
-
-  const tex = new THREE.CanvasTexture(soft);
+  const tex = new THREE.DataTexture(data, size, size);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.generateMipmaps = true;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.needsUpdate = true;
   return tex;
 }
 
@@ -1925,6 +1980,8 @@ export function getZanzibarFloorColliderSpec(circumR) {
  *   sunDir: THREE.Vector3,
  *   detail: number,
  *   stationRadius: number,
+ *   foamMap?: THREE.Texture,
+ *   boothLegs?: THREE.Vector3,
  * }} options
  * @returns {{
  *   uOceanTime: { value: number },
@@ -1933,12 +1990,14 @@ export function getZanzibarFloorColliderSpec(circumR) {
  *   uOceanStationRadius: { value: number },
  * }}
  */
-export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius }) {
+export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius, foamMap, boothLegs }) {
   const oceanUniforms = {
     uOceanTime: { value: 0 },
     uOceanSunDir: { value: sunDir },
     uOceanDetail: { value: detail },
     uOceanStationRadius: { value: stationRadius },
+    uFoamCells: { value: foamMap ?? null },
+    uBoothLegs: { value: boothLegs ?? new THREE.Vector3() },
   };
   mat.userData.sundialOceanPatched = true;
   mat.userData.sundialOceanUniforms = oceanUniforms;
@@ -1947,6 +2006,8 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius }
   mat.onBeforeCompile = (shader, renderer) => {
     if (typeof prevOnBeforeCompile === "function") prevOnBeforeCompile(shader, renderer);
 
+    shader.uniforms.uFoamCells = oceanUniforms.uFoamCells;
+    shader.uniforms.uBoothLegs = oceanUniforms.uBoothLegs;
     shader.uniforms.uOceanTime = oceanUniforms.uOceanTime;
     shader.uniforms.uOceanSunDir = oceanUniforms.uOceanSunDir;
     shader.uniforms.uOceanDetail = oceanUniforms.uOceanDetail;
@@ -1955,11 +2016,17 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius }
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vOceanWorldPos;",
+        "#include <common>\nuniform float uOceanTime;\nvarying vec3 vOceanWorldPos;",
       )
       .replace(
         "#include <project_vertex>",
         [
+          // The plane's local +Z becomes world +Y. Match the two primary fragment swells.
+          "vec2 seaP = vec2(transformed.x, -transformed.y);",
+          "vec2 seaWarp = seaP + 3.7 * vec2(sin(dot(seaP,vec2(0.041,0.085)) + uOceanTime * 0.42), cos(dot(seaP,vec2(0.078,-0.023)) - uOceanTime * 0.37));",
+          "float swell = 0.31 * sin(dot(seaWarp, vec2(0.8602, 0.5099)) * 0.19 + uOceanTime * 1.02)",
+          "            + 0.19 * sin(dot(seaWarp, vec2(-0.4195, 0.9078)) * 0.31 - uOceanTime * 1.24);",
+          "transformed.z += swell * (1.0 - smoothstep(52.0, 102.0, length(seaP)));",
           "#include <project_vertex>",
           "\tvOceanWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;",
         ].join("\n"),
@@ -1974,10 +2041,14 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius }
           "uniform vec3 uOceanSunDir;",
           "uniform float uOceanDetail;",
           "uniform float uOceanStationRadius;",
+          "uniform sampler2D uFoamCells;",
+          "uniform vec3 uBoothLegs;",
           "varying vec3 vOceanWorldPos;",
           "vec3 evalSundialOceanWave( vec2 p, float t, float camDist, float detail ) {",
           "\t// Gentle domain warp bends linear wave fronts so open water never forms parallel zebra stripes.",
-          "\tvec2 pw = p + vec2( sin( p.y * 0.085 + t * 0.42 ), cos( p.x * 0.078 - t * 0.37 ) ) * 2.4;",
+          "\tvec2 pw = p + 3.7 * vec2(sin(dot(p,vec2(0.041,0.085)) + t*0.42), cos(dot(p,vec2(0.078,-0.023)) - t*0.37));",
+          "vec2 chop = texture2D(uFoamCells, (p + vec2(t * 0.7, -t * 0.31)) / 79.0).rg - 0.5;",
+          "pw += 1.35 * chop;",
           "\tvec2 slope = vec2( 0.0 );",
           "\tfloat crest = 0.0;",
           "\tfloat farDamp = 1.0 - smoothstep( 130.0, 420.0, camDist );",
@@ -1989,14 +2060,14 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius }
           "\t}",
           "\t{",
           "\t\tvec2 d2 = vec2( -0.4195, 0.9078 );",
-          "\t\tfloat ph2 = dot( pw, d2 ) * 0.31 - t * 1.24;",
+          "\t\tfloat ph2 = dot( pw, d2 ) * 0.31 - t * 1.24 + 1.6 * sin(dot(p, vec2(0.136, 0.047)) - t * 0.24);",
           "\t\tslope += d2 * ( cos( ph2 ) * 0.115 );",
           "\t\tcrest += sin( ph2 ) * 0.32;",
           "\t}",
           "\t{",
           "\t\t// Third oblique swell runs on every tier (incl. Low) to break 2-wave striping at grazing angles.",
           "\t\tvec2 d3 = vec2( 0.2810, -0.9597 );",
-          "\t\tfloat ph3 = dot( pw, d3 ) * 0.54 + t * 1.56;",
+          "\t\tfloat ph3 = dot( pw, d3 ) * 0.54 + t * 1.56 + 2.5 * chop.x;",
           "\t\tfloat midFade = 1.0 - smoothstep( 120.0, 340.0, camDist );",
           "\t\tslope += d3 * ( cos( ph3 ) * 0.095 * midFade );",
           "\t\tcrest += sin( ph3 ) * 0.22 * midFade;",
@@ -2027,10 +2098,10 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius }
           "{",
           "\tfloat oceanCamDist = length( cameraPosition - vOceanWorldPos );",
           "\tvec3 oceanWave = evalSundialOceanWave( vOceanWorldPos.xz, uOceanTime, oceanCamDist, uOceanDetail );",
-          "\tsundialOceanWorldN = normalize( vec3( -oceanWave.x, 1.0, -oceanWave.y ) );",
           "\tsundialOceanCrest = oceanWave.z;",
           "\tvec3 oceanWorldTilt = vec3( -oceanWave.x, 0.0, -oceanWave.y );",
           "\tnormal = normalize( normal + mat3( viewMatrix ) * oceanWorldTilt );",
+          "\tsundialOceanWorldN = transformDirectionByInverseViewMatrix(normal, viewMatrix);",
           "}",
         ].join("\n"),
       )
@@ -2055,24 +2126,50 @@ export function patchSundialOceanMaterial(mat, { sunDir, detail, stationRadius }
           "\tvec3 duskSkyRefl = mix( vec3( 0.085, 0.066, 0.148 ), vec3( 0.58, 0.17, 0.05 ), pow( oceanSunAlign, 2.6 ) );",
           "\treflectedLight.indirectSpecular += duskSkyRefl * oceanFresnel * ( 0.21 + 0.26 * crestFactor );",
           "\t// Tight, crisp broken golden sun-path specular punching cleanly off dark water.",
-          "\tvec3 oceanSunL = normalize( vec3( oceanSunXZ.x, 0.135, oceanSunXZ.y ) );",
+          "\tvec3 oceanSunL = normalize( uOceanSunDir * " + SUN_DISTANCE.toFixed(1) + " + vec3(0.0, " + SUN_HEIGHT.toFixed(1) + ", 0.0) - cameraPosition );",
           "\tvec3 oceanH = normalize( oceanSunL + oceanVw );",
           "\tfloat oceanNdotH = max( dot( sundialOceanWorldN, oceanH ), 0.0 );",
           "\tfloat sunFade = 1.0 - smoothstep( 260.0, 445.0, oceanDist );",
           "\tfloat broadGlint = pow( oceanNdotH, 80.0 ) * 0.15;",
-          "\tfloat sharpGlint = pow( oceanNdotH, 260.0 ) * ( 1.15 + 0.55 * uOceanDetail );",
-          "\tfloat microSpark = pow( oceanNdotH, 680.0 ) * ( 1.05 + 0.85 * max( sundialOceanCrest, 0.0 ) ) * uOceanDetail;",
+          "\tfloat sharpGlint = pow( oceanNdotH, 310.0 ) * ( 0.75 + 0.40 * uOceanDetail );",
+          "\tfloat microSpark = pow( oceanNdotH, 820.0 ) * ( 0.85 + 0.7 * max( sundialOceanCrest, 0.0 ) ) * uOceanDetail;",
           "\tvec3 sunSpecular = vec3( 1.0, 0.44, 0.10 ) * broadGlint",
           "\t\t+ vec3( 1.0, 0.72, 0.30 ) * sharpGlint",
           "\t\t+ vec3( 1.0, 0.90, 0.68 ) * microSpark;",
           "\treflectedLight.directSpecular += sunSpecular * sunFade;",
-          "\t// Subtle animated wave-lap foam lace around the platform waterline (High/Medium).",
-          "\tif ( uOceanDetail > 0.5 ) {",
-          "\t\tfloat rStation = length( vOceanWorldPos.xz );",
-          "\t\tfloat collar = smoothstep( uOceanStationRadius * 0.86, uOceanStationRadius * 1.01, rStation )",
-          "\t\t\t* ( 1.0 - smoothstep( uOceanStationRadius * 1.06, uOceanStationRadius * 1.30, rStation ) );",
-          "\t\tfloat lap = smoothstep( 0.28, 0.82, sundialOceanCrest + 0.36 * sin( rStation * 0.62 - uOceanTime * 1.35 ) );",
-          "\t\treflectedLight.indirectDiffuse += vec3( 0.30, 0.18, 0.11 ) * collar * lap * 0.34;",
+          "\t// Fold the eight corner piles and four groups of booth legs into one sector.",
+          "\tvec2 p = vOceanWorldPos.xz;",
+          "\tvec2 sector = vec2(max(abs(p.x),abs(p.y)), min(abs(p.x),abs(p.y)));",
+          "\tvec2 axis = vec2(0.92387953, 0.38268343);",
+          "\tvec2 pile = vec2(dot(sector,axis) - (uOceanStationRadius - 1.8), dot(sector,vec2(-axis.y,axis.x)));",
+          "\tvec2 leg = vec2(abs(sector.x - uBoothLegs.x) - uBoothLegs.y, sector.y - uBoothLegs.z);",
+          "\tfloat d = min(length(max(abs(pile)-0.75,0.0)), 1.45 * length(max(abs(leg)-0.25,0.0)));",
+          "\tfloat shade = 1.0 - smoothstep(29.0, 33.0, sector.x);",
+          "\treflectedLight.indirectSpecular *= 1.0 - 0.68 * shade;",
+          "\treflectedLight.directSpecular *= 1.0 - 0.86 * shade;",
+          "\treflectedLight.indirectDiffuse += vec3(0.006,0.020,0.034) * (0.42 + crestFactor) * (1.0 - 0.64 * shade);",
+          "\tif (d < 8.0) {",
+          "\t\tvec2 flow = vec2(-0.33,0.21) * uOceanTime;",
+          "\t\tvec3 eddy = texture2D(uFoamCells, (p + flow + sundialOceanWorldN.xz) / 18.0).rgb;",
+          "\t\tvec3 bubbles = texture2D(uFoamCells, (p - flow * 0.55 + eddy.rg * 0.28) / 2.6).rgb;",
+          "\t\t// Stretch remnants down-current from the nearest solid face.",
+          "\t\tvec2 pileDelta = pile.x * axis + pile.y * vec2(-axis.y,axis.x);",
+          "\t\tvec2 legDelta = vec2(leg.x * sign(sector.x - uBoothLegs.x),leg.y);",
+          "\t\tvec2 local = length(pileDelta) < length(legDelta) ? pileDelta : legDelta;",
+          "\t\tlocal = (abs(p.x) > abs(p.y) ? local : local.yx) * sign(p);",
+          "\t\tfloat drift = dot(local,vec2(0.84,-0.54));",
+          "\t\tfloat across = dot(local,vec2(0.54,0.84)) + (eddy.g - 0.5) * 1.7;",
+          "\t\tfloat trail = smoothstep(0.0,1.5,drift) * (1.0 - smoothstep(1.4,5.4,drift));",
+          "\t\ttrail *= (1.0 - smoothstep(0.15,1.55,abs(across))) * (0.38 + eddy.r);",
+          "\t\tfloat breaker = 0.5 + 0.5 * sin(4.1*d - 2.65*uOceanTime + 3.4*eddy.g + sundialOceanCrest);",
+          "\t\tfloat reach = 1.1 + 2.8*crestFactor + 1.6*eddy.g;",
+          "\t\tfloat wake = (1.0 - smoothstep(0.0,reach,d)) * (0.24 + 0.70*breaker + 0.34*eddy.r);",
+          "\t\tfloat lace = 1.0 - smoothstep(0.05,0.54,bubbles.r);",
+          "\t\tfloat froth = smoothstep(0.31,1.18,wake + 0.60*exp(-3.8*d) + 0.24*lace + 0.74*trail);",
+          "\t\tfroth *= (0.22 + 0.39*lace + 0.39*bubbles.b) * (1.0 - smoothstep(5.6,8.0,d));",
+          "\t\treflectedLight.indirectDiffuse += vec3(0.026,0.060,0.072) * (wake + trail);",
+          "\t\treflectedLight.directSpecular *= 1.0 - froth;",
+          "\t\treflectedLight.indirectDiffuse += mix(vec3(0.94,0.69,0.48),vec3(0.34,0.31,0.39),shade) * froth;",
           "\t}",
           "}",
         ].join("\n"),
@@ -2526,25 +2623,18 @@ export function buildSundialBoothCanopyGeometry(B) {
 
   // Tapered side fascia cheeks wrapping the canopy edges.
   for (const sx of [-cw * 0.5 + 0.09, cw * 0.5 - 0.09]) {
-    const cheek = new THREE.BoxGeometry(0.18, 0.36, cd + 0.36);
+    const cheek = new THREE.BoxGeometry(0.185, 0.36, cd + 0.36);
     cheek.translate(sx, -0.06, 0.12);
     parts.push(cheek);
   }
 
-  // Three structural roof stiffener ribs.
-  for (const rx of [-cw * 0.34, 0, cw * 0.34]) {
-    const rib = new THREE.BoxGeometry(0.16, 0.14, cd * 0.94);
-    rib.translate(rx, 0.15, 0.22);
-    parts.push(rib);
-  }
-
-  // Rooftop HVAC / telemetry equipment module with angled housing + louver fins.
-  const pod = new RoundedBoxGeometry(cw * 0.42, 0.44, cd * 0.38, 2, 0.11);
-  pod.translate(-cw * 0.16, 0.3, 0.72);
-  parts.push(pod);
-  const podCap = new THREE.BoxGeometry(cw * 0.38, 0.08, cd * 0.34);
-  podCap.translate(-cw * 0.16, 0.55, 0.72);
-  parts.push(podCap);
+  // One pressed shell and a recessed service spine across the rear edge.
+  const shell = new RoundedBoxGeometry(cw - 0.42, 0.35, cd - 0.28, 2, 0.16);
+  shell.translate(0, 0.228, 0.22);
+  parts.push(shell);
+  const spine = new RoundedBoxGeometry(cw - 0.72, 0.29, 0.94, 2, 0.125);
+  spine.translate(0, 0.51, 1.34);
+  parts.push(spine);
 
   return mergeStationParts(parts);
 }
@@ -2552,10 +2642,7 @@ export function buildSundialBoothCanopyGeometry(B) {
 /** Salt-dulled hardware on the booth canopy, inside the existing roof overhang. */
 function buildSundialBoothFittingsGeometry(B) {
   const parts = [];
-  const podX = -B.platformWidth * 0.98 * 0.16;
-  const podFront = 0.72 - B.platformDepth * 0.82 * 0.19;
-  const junctionX = B.platformWidth * 0.15;
-  const junctionZ = podFront + 0.12;
+  const span = B.platformWidth * 0.98;
   const box = (w, h, d, x, y, z, color) => {
     const geo = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
     const tint = new THREE.Color(color);
@@ -2565,20 +2652,13 @@ function buildSundialBoothFittingsGeometry(B) {
     parts.push(geo);
   };
 
-  // Chalky deposits on the exposed lip, with darker recesses behind the louver blades.
-  box(1.46, 0.27, 0.07, podX, 0.32, podFront + 0.014, 0x3a4447);
-  for (const y of [0.23, 0.31, 0.39]) {
-    box(1.21, 0.034, 0.08, podX, y, podFront - 0.025, 0x9b9d8c);
-  }
-  box(0.64, 0.29, 0.49, junctionX, 0.245, junctionZ, 0x627b7a);
-  box(0.70, 0.063, 0.54, junctionX, 0.39, junctionZ, 0x9d9c83);
-  const cableLength = junctionX - podX - 0.9;
-  const cableX = junctionX - 0.33 - cableLength / 2;
-  for (const offset of [0, 0.13]) {
-    box(cableLength, 0.073, 0.073, cableX, 0.15, junctionZ + offset, 0x4e5046);
-  }
-  for (const x of [cableX - cableLength * 0.25, cableX + cableLength * 0.25]) {
-    box(0.09, 0.10, 0.28, x, 0.15, junctionZ + 0.065, 0xada68d);
+  // Inset air return, brass edge and mast flange on a single service rail.
+  box(span - 1.17, 0.29, 0.06, 0, 0.493, 0.87, 0x283d48);
+  for (const y of [0.46, 0.53, 0.60]) box(span - 1.28, 0.029, 0.048, 0, y, 0.827, 0xa4aa9f);
+  box(span - 1.1, 0.05, 0.135, 0, 0.65, 1.08, 0xe7a746);
+  for (const side of [-1, 1]) {
+    box(0.18, 0.05, 2.31, side * (span / 2 - 0.53), 0.416, -0.36, 0xe7a746);
+    box(0.63, 0.075, 0.58, side * (span / 2 - 0.84), 0.68, 1.39, 0x697887);
   }
   return mergeStationParts(parts);
 }
@@ -3116,25 +3196,28 @@ export function buildSundialCityGeometry() {
       beaconPositions.push(t.x, t.h + 5.5 + t.spire + 0.6, t.z);
     }
 
-    // Horizontal lit window ribbons across the arena-facing (-Z) facade.
-    const floorStep = 7.5;
-    const faceZ = t.z - t.d * 0.5 - 0.65;
-    const upperFaceZ = t.z - upperD * 0.5 - 0.65;
-    for (let fy = 12; fy < t.h - 4; fy += floorStep) {
-      if (rng() < 0.38) continue;
-      const inUpper = fy > t.h * 0.7;
-      const spanW = inUpper ? upperW : t.w;
-      const fz = inUpper ? upperFaceZ : faceZ;
-      const segCount = 1 + Math.floor(rng() * 3);
-      for (let s = 0; s < segCount; s += 1) {
-        const bw = spanW * (0.2 + rng() * 0.38);
-        const ox = (rng() - 0.5) * Math.max(1, spanW * 0.84 - bw);
-        addBox(windowParts, t.x + ox, fy, fz, bw, 1.45, 0.5, 0);
-      }
+    // Rotate each bank of windows with its wall. The wider podium and
+    // narrower crown each need a different setback.
+    const facade = (list, dx, y, depth, width, height) => {
+      const z = -depth * 0.5 - (width < 1 ? 0.62 : 0.38);
+      addBox(list, t.x + dx * Math.cos(t.yaw) + z * Math.sin(t.yaw), y,
+        t.z + z * Math.cos(t.yaw) - dx * Math.sin(t.yaw), width, height, 0.14, t.yaw);
+    };
+    for (let fy = 5; fy < t.h - 2; fy += 4.6) {
+      const top = fy > t.h * 0.72;
+      const base = fy < t.h * 0.24;
+      const width = top ? upperW : base ? t.w * 1.28 : t.w;
+      const depth = top ? upperD : base ? t.d * 1.24 : t.d;
+      if (rng() < 0.23) continue;
+      const side = rng() < 0.5 ? -1 : 1;
+      facade(windowParts, side * width * 0.22, fy, depth, width * 0.36, 1.25);
+      if (rng() < 0.44) facade(windowParts, -side * width * 0.22, fy, depth, width * 0.32, 1.25);
     }
-    // Thin vertical elevator-core light strip on tall towers.
+    facade(solidParts, 0, t.h * 0.72, upperD, upperW * 1.25, 1.6);
+    facade(windowParts, 0, t.h - 1.1, upperD, upperW * 0.87, 0.86);
     if (t.h >= 85) {
-      addBox(windowParts, t.x + t.w * 0.22, 18, faceZ - 0.1, 1.0, t.h * 0.48, 0.45, 0);
+      facade(windowParts, 0, t.h * 0.26, t.d, 0.72, t.h * 0.42);
+      addBox(solidParts, t.x + upperW * 0.43, t.h - 8, t.z, 1.5, 17, 1.8);
     }
   }
 
@@ -3180,6 +3263,16 @@ export function buildSundialOrbitalGateGeometry() {
     rib.rotateZ(a);
     rib.translate(Math.cos(a) * (R + 2.2), Math.sin(a) * (R + 2.2), 0);
     parts.push(rib);
+  }
+
+  // Segmented inner navigation rail and diagonal truss braces.
+  for (let i = 0; i < 24; i++) {
+    const a = i * Math.PI / 24;
+    const b = a + Math.PI / 24;
+    parts.push(makeStationStrut(43 * Math.cos(a), 43 * Math.sin(a), 2,
+      43 * Math.cos(b - 0.028), 43 * Math.sin(b - 0.028), 2, 0.86, 1.1));
+    parts.push(makeStationStrut(49 * Math.cos(a), 49 * Math.sin(a), 1,
+      53 * Math.cos(b), 53 * Math.sin(b), 1, 0.74, 0.88));
   }
 
   // 4 inner docking fins projecting inward from the upper arch.
@@ -3253,16 +3346,17 @@ export function buildSundialShipGeometry() {
  * Ocean (with multi-directional crossing swells, golden-hour Fresnel reflection, and
  * broken sun-path specular), sun disc + halo, sculpted cloud sky dome, island silhouettes
  * with settlement lights, distant wind turbines, V-wing gulls, waterline sea-mist, and
- * the foam ring around the station's waterline.
+ * wave contact at the station supports.
  *
  * @param {THREE.Scene} scene
- * @param {number} circumR Deck circumradius (sizes the foam ring).
+ * @param {number} circumR Deck circumradius.
+ * @param {typeof CONFIG.booth} booth
  * @returns {{ group: THREE.Group, sunDir: THREE.Vector3,
  *   update: (timeMs: number) => void, waterMat: THREE.Material | null,
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[], ownedTextures: THREE.Texture[] }}
  */
-function buildSeascape(scene, circumR) {
+function buildSeascape(scene, circumR, booth) {
   const lowQ = isLowQualityMode();
   const group = new THREE.Group();
   /** @type {THREE.BufferGeometry[]} */
@@ -3273,7 +3367,9 @@ function buildSeascape(scene, circumR) {
   const ownedTextures = [];
 
   const coast = buildSundialCoast(SUN_AZIMUTH, WATER_Y, lowQ, makeCityRng(0x541a));
-  const coastMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const coastalWear = buildCoastalFinish("weathering");
+  ownedTextures.push(coastalWear);
+  const coastMat = new THREE.MeshBasicMaterial({ vertexColors: true, map: coastalWear });
   ownedGeometries.push(coast);
   ownedMaterials.push(coastMat);
   group.add(new THREE.Mesh(coast, coastMat));
@@ -3282,7 +3378,20 @@ function buildSeascape(scene, circumR) {
   const sunDir = new THREE.Vector3(Math.cos(SUN_AZIMUTH), 0, Math.sin(SUN_AZIMUTH));
 
   // Ocean plane — multi-octave crossing swell shader + subtle drifting micro-normal texture.
-  const waterGeo = new THREE.PlaneGeometry(WATER_SIZE, WATER_SIZE, 1, 1);
+  // Concentrate vertices inside the tidal zone. Keep the distant horizon flat.
+  const segments = lowQ ? 64 : 112;
+  const waterGeo = new THREE.PlaneGeometry(WATER_SIZE, WATER_SIZE, segments, segments);
+  const positions = waterGeo.attributes.position;
+  const stretch = (n) => {
+    const t = n / (WATER_SIZE / 2);
+    return 65 * t + (WATER_SIZE / 2 - 65) * t ** 7;
+  };
+  for (let i = 0; i < positions.count; i++) {
+    positions.setXY(i, stretch(positions.getX(i)), stretch(positions.getY(i)));
+    waterGeo.attributes.uv.setXY(i, positions.getX(i) / WATER_SIZE + 0.5, positions.getY(i) / WATER_SIZE + 0.5);
+  }
+  const foamMap = buildFoamTexture();
+  ownedTextures.push(foamMap);
   const waterNormalTex = buildWaterNormalTexture();
   ownedTextures.push(waterNormalTex);
   // * Deep ink ocean with a warm bias — pure teal under the platform read as a cold blue
@@ -3313,6 +3422,11 @@ function buildSeascape(scene, circumR) {
     sunDir,
     detail: lowQ ? 0.0 : 1.0,
     stationRadius: circumR,
+    foamMap,
+    boothLegs: new THREE.Vector3(
+      circumR * COS_HALF + booth.gapDistance + booth.rampLength + booth.platformDepth / 2,
+      booth.platformDepth / 2 - 0.4, booth.platformWidth / 2 - 0.4,
+    ),
   });
   const water = new THREE.Mesh(waterGeo, waterMat);
   water.rotation.x = -Math.PI / 2;
@@ -3427,7 +3541,7 @@ function buildSeascape(scene, circumR) {
      * * from 0.045 + i*0.012 to 0.085 + i*0.02, but never touched the animator, which kept
      * * writing the pre-rebalance 0.04 + i*0.01 — so the shafts have shipped at roughly 47%
      * * of their authored value ever since, and raising the constructor again would lose to
-     * * the same line. Same lesson the foam pairing already carries two hundred lines down.
+     * * the same line.
      */
     const addShaft = (geo, baseOpacity, yaw, tiltX, pos, rollZ = 0) => {
       const shaftMat = new THREE.MeshBasicMaterial({
@@ -3528,69 +3642,6 @@ function buildSeascape(scene, circumR) {
     group.add(haze);
     ownedGeometries.push(hazeGeo);
     ownedMaterials.push(hazeMat);
-  }
-
-  // * Soft sun-path bloom on the water (replaces hard rectangular glint strips that read
-  // * as a flat "wave patch"). Single radial-fade disc, no scrolling streak noise.
-  // * Built on every tier including Low (D-SUNDIAL-OQ6) — one additive quad, and it is one
-  // * of the two golden-hour signatures Low was stripping.
-  let glintMat = null;
-  {
-    const glintCanvas = document.createElement("canvas");
-    glintCanvas.width = glintCanvas.height = 256;
-    {
-      const gctx = glintCanvas.getContext("2d");
-      const g = gctx.createRadialGradient(128, 128, 8, 128, 128, 128);
-      g.addColorStop(0, "rgba(255, 220, 160, 0.55)");
-      g.addColorStop(0.25, "rgba(255, 170, 80, 0.22)");
-      g.addColorStop(0.55, "rgba(255, 120, 40, 0.08)");
-      g.addColorStop(1, "rgba(255, 100, 30, 0)");
-      gctx.fillStyle = g;
-      gctx.fillRect(0, 0, 256, 256);
-
-      // * Distance attenuation has to live in ALPHA, because fog cannot supply it here.
-      // * three runs <fog_fragment> after <tonemapping_fragment> and fog only mixes .rgb —
-      // * so toneMapped:false is downstream of the problem and flipping it changes nothing.
-      // * Worse: the fog colour IS the ember hex (0xff5a22), so at the far end fog replaced
-      // * ~70% of this quad's colour with the brightest thing in the palette, and
-      // * AdditiveBlending then added it at full alpha, straight into bloom above 1.0.
-      // * This ramp bakes FogExp2 transmittance exp(-(d*density)^2) across the plane's
-      // * 90 m → 310 m span along the sun axis: 0.90 near, 0.60 mid, 0.30 far.
-      // * Canvas y=0 is the NEAR end — measured, not assumed: the plane's v axis reaches
-      // * world through rotation.x = -PI/2 AND rotation.z, and the first build had the ramp
-      // * backwards (it dimmed the near end 18% and left the far end alone).
-      const fade = gctx.createLinearGradient(0, 0, 0, 256);
-      fade.addColorStop(0, "rgba(0,0,0,0.90)");
-      fade.addColorStop(0.5, "rgba(0,0,0,0.60)");
-      fade.addColorStop(1, "rgba(0,0,0,0.30)");
-      gctx.globalCompositeOperation = "destination-in";
-      gctx.fillStyle = fade;
-      gctx.fillRect(0, 0, 256, 256);
-      gctx.globalCompositeOperation = "source-over";
-    }
-    const glintTex = new THREE.CanvasTexture(glintCanvas);
-    glintTex.colorSpace = THREE.SRGBColorSpace;
-    ownedTextures.push(glintTex);
-    glintMat = new THREE.MeshBasicMaterial({
-      map: glintTex,
-      transparent: true,
-      // * Softened now that patchSundialOceanMaterial drives the live broken sun-path
-      // * specular across crossing swells; this quad provides subtle far-horizon warmth.
-      opacity: 0.1,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      toneMapped: false,
-    });
-    // * Elongated toward the sun so it reads as a light path, not a hard rectangle.
-    const glintGeo = new THREE.PlaneGeometry(95, 220, 1, 1);
-    const glint = new THREE.Mesh(glintGeo, glintMat);
-    glint.rotation.x = -Math.PI / 2;
-    glint.rotation.z = -SUN_AZIMUTH + Math.PI / 2;
-    glint.position.copy(sunDir.clone().multiplyScalar(200));
-    glint.position.y = WATER_Y + 0.12;
-    group.add(glint);
-    ownedGeometries.push(glintGeo);
-    ownedMaterials.push(glintMat);
   }
 
   // Sculpted volcanic island silhouettes & jagged basalt sea-stacks — each cluster is
@@ -3760,7 +3811,27 @@ function buildSeascape(scene, circumR) {
     gateGroup.lookAt(0, WATER_Y + 10, 0);
 
     const gateGeo = buildSundialOrbitalGateGeometry();
-    const gateMat = new THREE.MeshBasicMaterial({ color: 0x241019 });
+    const gateMap = buildCoastalFinish("weathering");
+    ownedTextures.push(gateMap);
+    const gateTint = new Float32Array(gateGeo.attributes.position.count * 4);
+    const seaMist = new THREE.Color(0xe17952);
+    const steel = new THREE.Color();
+    for (let i = 0; i < gateGeo.attributes.position.count; i++) {
+      const p = gateGeo.attributes.position;
+      const a = Math.atan2(p.getY(i), p.getX(i));
+      steel.setHex(p.getZ(i) > 2.35 ? 0xf69c56 : 0x79465b);
+      steel.multiplyScalar(0.78 + 0.3 * gateGeo.attributes.normal.getY(i) + 0.17 * Math.cos(a * 24));
+      // The gate origin sits ten metres above the water. Let the actual
+      // horizon show through the lower steel while keeping the crown solid.
+      const height = p.getY(i) + 10;
+      steel.lerp(seaMist, 1 - THREE.MathUtils.smoothstep(height, 0, 26));
+      steel.toArray(gateTint, 4 * i);
+      gateTint[4 * i + 3] = THREE.MathUtils.smoothstep(height, 0, 24);
+    }
+    gateGeo.setAttribute("color", new THREE.BufferAttribute(gateTint, 4));
+    const gateMat = new THREE.MeshBasicMaterial({
+      map: gateMap, vertexColors: true, transparent: true, fog: false,
+    });
     ownedGeometries.push(gateGeo);
     ownedMaterials.push(gateMat);
     gateGroup.add(new THREE.Mesh(gateGeo, gateMat));
@@ -3800,14 +3871,47 @@ function buildSeascape(scene, circumR) {
     cityGroup.rotation.y = Math.PI / 2 - cityAz;
 
     const { silhouetteGeo, windowGeo, beaconPositions } = buildSundialCityGeometry();
-    const cityMat = new THREE.MeshBasicMaterial({ color: 0x1d0f1a });
+    // The horizon fog turns a tower at 380 m almost entirely orange. Bake
+    // its warm sea haze and cooler upper floors into the merged skyline.
+    const cityPos = silhouetteGeo.attributes.position;
+    const cityNormal = silhouetteGeo.attributes.normal;
+    const colors = new Float32Array(cityPos.count * 3);
+    const haze = new THREE.Color(0xde6645);
+    const high = new THREE.Color(0x67304c);
+    const tint = new THREE.Color();
+    for (let i = 0; i < cityPos.count; i++) {
+      tint.copy(haze).lerp(high, Math.min(1, cityPos.getY(i) / 95));
+      tint.multiplyScalar(0.88 + cityNormal.getX(i) * 0.26 + cityNormal.getY(i) * 0.12);
+      tint.toArray(colors, i * 3);
+    }
+    silhouetteGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    const facadeMap = buildCoastalFinish("glass");
+    const windowMap = buildCoastalFinish("window");
+    ownedTextures.push(facadeMap, windowMap);
+    const cityMat = new THREE.MeshBasicMaterial({ vertexColors: true, map: facadeMap, fog: false });
     const winMat = new THREE.MeshBasicMaterial({
       color: 0xffe2b2,
+      map: windowMap,
       transparent: true,
       opacity: 0.42,
       fog: false,
       depthWrite: false,
     });
+    // Feather the waterfront into the sunset. Keep upper floors opaque.
+    for (const mat of [cityMat, winMat]) {
+      mat.onBeforeCompile = shader => {
+        shader.vertexShader = "varying vec2 coast;\n" + shader.vertexShader.replace("#include <begin_vertex>",
+          "#include <begin_vertex>\ncoast = position.xy;");
+        shader.fragmentShader = "varying vec2 coast;\n" + shader.fragmentShader.replace("#include <opaque_fragment>",
+          `float mist = smoothstep(-1.0, 19.0, coast.y + 3.1*sin(coast.x*0.18) + 1.7*cos(coast.x*0.37));
+          diffuseColor.a *= mist;
+          #include <opaque_fragment>`);
+      };
+    }
+    cityMat.transparent = true;
+    cityMat.alphaTest = 0.01;
+    winMat.polygonOffset = true;
+    winMat.polygonOffsetUnits = -2;
     ownedGeometries.push(silhouetteGeo, windowGeo);
     ownedMaterials.push(cityMat, winMat);
     cityGroup.add(new THREE.Mesh(silhouetteGeo, cityMat));
@@ -3879,7 +3983,8 @@ function buildSeascape(scene, circumR) {
       bctx.lineWidth = thick;
       bctx.beginPath();
       for (let x = 0; x <= pSize; x += 6) {
-        const y = yBase + Math.sin(x * freq + phase) * amp + Math.cos(x * freq * 2.1) * (amp * 0.35);
+        const bend = 1 - ((x - 128) / 128) ** 2;
+        const y = yBase + bend * (8 + Math.sin(x * freq + phase) * amp * 0.54 + Math.cos(x * freq * 2.1) * amp * 0.19);
         if (x === 0) bctx.moveTo(x, y);
         else bctx.lineTo(x, y);
       }
@@ -3967,14 +4072,14 @@ function buildSeascape(scene, circumR) {
     rctx.fillStyle = ringBandGrad;
     rctx.fillRect(0, 0, 256, 256);
 
-    // Cast the planet's eclipse shadow wedge across the back-left arc (anti-sun side).
-    rctx.globalCompositeOperation = "multiply";
-    rctx.fillStyle = "rgba(42,26,38,0.82)";
-    rctx.beginPath();
-    rctx.moveTo(rc, rc);
-    rctx.arc(rc, rc, rc, Math.PI * 0.92, Math.PI * 1.42);
-    rctx.closePath();
-    rctx.fill();
+    // Only tint existing ring dust. Multiplying a filled wedge also wrote
+    // opacity into the Cassini gap and left a hard triangle across the limb.
+    rctx.globalCompositeOperation = "source-atop";
+    const eclipse = rctx.createLinearGradient(16, 44, 96, 132);
+    eclipse.addColorStop(0, "rgba(58,32,66,0.68)");
+    eclipse.addColorStop(0.85, "rgba(58,32,66,0)");
+    rctx.fillStyle = eclipse;
+    rctx.fillRect(0, 0, 256, 256);
     rctx.globalCompositeOperation = "source-over";
 
     const ringTex = new THREE.CanvasTexture(ringCanvas);
@@ -3994,7 +4099,8 @@ function buildSeascape(scene, circumR) {
     ownedGeometries.push(ringGeo);
     ownedMaterials.push(ringMat);
     const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.rotation.x = 1.25; // tilt the ring plane out of the disc plane
+    ring.rotation.x = 1.27;
+    planetGroup.rotateZ(-0.19); // Roll around the local viewing axis established by lookAt.
     planetGroup.add(ring);
 
     // 96×96 cratered companion moon with matching right-side sunset terminator.
@@ -4170,30 +4276,6 @@ function buildSeascape(scene, circumR) {
     group.add(seaMist);
   }
 
-  // Foam wake at the station waterline — warm cream (not cool blue) so it melts into sunset.
-  // * Built on every tier including Low (D-SUNDIAL-OQ6): one draw call and a 48-segment ring,
-  // * and it is the waterline read that sells the station sitting IN the water, not on it.
-  let foamMat = null;
-  let foam = null;
-  {
-    const foamTex = buildFoamTexture();
-    foamMat = new THREE.MeshBasicMaterial({
-      map: foamTex,
-      color: 0xffd2a8, // warm multiply — avoids icy blue ring under the deck
-      transparent: true,
-      opacity: 0.34,
-      depthWrite: false,
-    });
-    const foamGeo = new THREE.RingGeometry(circumR * 0.78, circumR * 1.7, 48);
-    foam = new THREE.Mesh(foamGeo, foamMat);
-    foam.rotation.x = -Math.PI / 2;
-    foam.position.y = WATER_Y + 0.08;
-    group.add(foam);
-    ownedGeometries.push(foamGeo);
-    ownedMaterials.push(foamMat);
-    ownedTextures.push(foamTex);
-  }
-
   // * Stepped sunset budget — continuous sunDir/water; sun color + far decor stepped.
   let _lastSunStepMs = -1e9;
   let _lastDecorStepMs = -1e9;
@@ -4202,7 +4284,7 @@ function buildSeascape(scene, circumR) {
 
   // Per-frame seascape animation — sun drift (mutates sunDir/sun/halo in place, zero
   // allocations; initZanzibarPlatform reads sunDir afterward to keep sunLight coherent),
-  // ocean wave phase, glint pulse, ripple-normal drift, rotor spin, gull orbits, mist & foam.
+  // ocean wave phase, ripple-normal drift, rotor spin, gull orbits, mist.
   function update(timeMs) {
     const azimuth = SUN_AZIMUTH + Math.sin(timeMs * SUN_DRIFT_SPEED) * SUN_DRIFT_AMPLITUDE_RAD;
     sunDir.set(Math.cos(azimuth), 0, Math.sin(azimuth));
@@ -4228,10 +4310,6 @@ function buildSeascape(scene, circumR) {
         const base = shaftMats[i].userData.baseOpacity ?? 0.04;
         shaftMats[i].opacity = base * (0.85 + 0.15 * Math.sin(timeMs * 0.0006 + i));
       }
-      if (glintMat) glintMat.opacity = 0.09 + 0.03 * Math.sin(timeMs * 0.0007);
-      // * This line OVERWRITES the constructor opacity every 500 ms — raising only the
-      // * constructor loses to it, which is why both move together.
-      if (foamMat) foamMat.opacity = 0.26 + Math.sin(timeMs * 0.00055) * 0.08;
       if (seaMistMat) seaMistMat.opacity = 0.055 + 0.015 * Math.sin(timeMs * 0.0005);
     }
 
@@ -4322,7 +4400,6 @@ function buildSeascape(scene, circumR) {
         }
         seaMist.instanceMatrix.needsUpdate = true;
       }
-      if (foam) foam.rotation.z = timeMs * 0.000012;
     }
   }
 
@@ -4369,7 +4446,10 @@ function buildDeck(scene, world, config, circumR) {
   const apothem = circumR * COS_HALF;
 
   const services = buildStationServices(apothem, config.booth, lowQ);
+  const serviceWear = buildCoastalFinish("weathering");
+  ownedTextures.push(serviceWear);
   const serviceMat = new THREE.MeshStandardMaterial({
+    map: serviceWear,
     vertexColors: true, roughness: 0.48, metalness: 0.38,
   });
   ownedGeometries.push(services);
@@ -5884,7 +5964,7 @@ function buildZanzibarBooths(
   // warm amber light bar, and braced comms mast + telemetry dish shared across all 4 booths.
   const canopyGeo = buildSundialBoothCanopyGeometry(B);
   const fittingsGeo = buildSundialBoothFittingsGeometry(B);
-  const fittingsMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.76, metalness: 0.2 });
+  const fittingsMat = new THREE.MeshStandardMaterial({ map: slabTex, vertexColors: true, roughness: 0.76, metalness: 0.2 });
   const frameGeo = buildSundialBoothFrameGeometry(B);
   const bayLightGeo = buildSundialBoothBayLightGeometry(B);
   const antennaGeo = buildSundialBoothCommsGeometry();
@@ -6005,9 +6085,9 @@ function buildZanzibarBooths(
     boothFrames.setMatrixAt(i, _dummy.matrix);
     place(0, canopyY - 0.14, -1.15);
     bayLights.setMatrixAt(i, _dummy.matrix);
-    place(pw - 0.75, canopyY + 0.09, pd - 0.75);
+    place(B.platformWidth * 0.49 - 0.84, canopyY + 0.71, 1.39);
     antennas.setMatrixAt(i, _dummy.matrix);
-    place(pw - 0.75, canopyY + 2.62, pd - 0.75);
+    place(B.platformWidth * 0.49 - 0.84, canopyY + 3.24, 1.39);
     antennaTips.setMatrixAt(i, _dummy.matrix);
   }
 
@@ -6077,7 +6157,7 @@ export function initZanzibarPlatform(scene, world, config) {
     scene.environment = _sunsetEnvTex;
   }
 
-  const seascape = buildSeascape(scene, circumR);
+  const seascape = buildSeascape(scene, circumR, config.booth);
   const deck = buildDeck(scene, world, config, circumR);
 
   // Water-death FX: entry splashes + surface-clamped underwater detonations + ocean
@@ -6174,7 +6254,7 @@ export function initZanzibarPlatform(scene, world, config) {
   // *     saves nothing. The per-frame matrix math is the only real cost and it is ALREADY
   // *     gated by `if (gulls && gulls.visible !== false)` in the seascape update — that hook
   // *     stays, so gating the whole flock later needs no new machinery.
-  // *   foam — a ring spanning circumR·0.78 → 1.7 that the camera is permanently inside.
+  // *   foam now shades the water surface directly.
   // *
   // * Do not re-add this loop. A gate that cannot fire is worse than no gate: it reads as
   // * handled. Pinned by tests/levelLod.test.js.

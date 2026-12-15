@@ -233,7 +233,9 @@ function paintStageLedCanvas(ctx, nowMs) {
   ctx.fillStyle = ledGrad;
   ctx.fillRect(0, 0, 512, 256);
 
-  // * Subtle perspective horizon grid behind the wordmark.
+  // Scroll one grid cell every two beats. The wrap falls on a grid line.
+  const beat = beatAt(nowMs);
+  const scroll = (beat * 16) % 32;
   ctx.strokeStyle = "rgba(34, 230, 255, 0.14)";
   ctx.lineWidth = 1.5;
   for (let gx = 32; gx < 512; gx += 32) {
@@ -242,11 +244,35 @@ function paintStageLedCanvas(ctx, nowMs) {
     ctx.lineTo(gx, 256);
     ctx.stroke();
   }
-  for (let gy = 32; gy < 256; gy += 32) {
+  for (let gy = scroll; gy < 256; gy += 32) {
     ctx.beginPath();
     ctx.moveTo(0, gy);
     ctx.lineTo(512, gy);
     ctx.stroke();
+  }
+
+  // Two counter-rotating records flank the type. Use the existing LED upload.
+  for (const side of [-1, 1]) {
+    const x = 256 + side * 186;
+    const phase = side * beat * Math.PI / 4;
+    ctx.fillStyle = "#08041b";
+    ctx.beginPath();
+    ctx.arc(x, 101, 51, 0, Math.PI * 2);
+    ctx.fill();
+    for (let ring = 0; ring < 3; ring++) {
+      const start = phase + ring * 1.4;
+      ctx.strokeStyle = ring === 1 ? "#ff2bd6" : "#22e6ff";
+      ctx.lineWidth = ring === 0 ? 5 : 3;
+      ctx.beginPath();
+      ctx.arc(x, 101, 48 - ring * 9, start, start + Math.PI * 1.4);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#ffe53d";
+    ctx.beginPath();
+    ctx.arc(x, 101, 9 + 8 * (side < 0 ? pulse : pulse2), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#08041b";
+    ctx.fillRect(x - 4, 97, 8, 8);
   }
 
   // * Live animated 16-band spectrum equalizer along bottom strip.

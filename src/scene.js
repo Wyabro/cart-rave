@@ -653,6 +653,14 @@ const ArcadeFxShader = {
         color.rgb += (n - 0.5) * uVhsNoise * uVhsAmount;
         color.rgb += trackBand * 0.06;
         color.rgb += tear * 0.08;
+        float mono = dot(color.rgb, vec3(0.299,0.587,0.114));
+        color.rgb = mix(color.rgb, mono * vec3(0.86,1.07,0.98), 0.24 * uVhsAmount);
+        vec2 frame = (min(vUv, 1.0-vUv) - 0.054) * uResolution;
+        float bracket = step(0.0,min(frame.x,frame.y)) *
+          (1.0-smoothstep(1.0,2.0,min(frame.x,frame.y))) * step(max(frame.x,frame.y),24.0);
+        color.rgb = mix(color.rgb,vec3(0.87,0.98,0.91),bracket*0.6*uVhsAmount);
+        float rec = 1.0-smoothstep(3.0,4.0,length((vUv-vec2(0.073,0.923))*uResolution));
+        color.rgb = mix(color.rgb,vec3(0.98,0.12,0.06),rec*uVhsAmount*(0.75+0.25*sin(uTime*4.0)));
       }
 
       // * KO static burst on Storerooms — only while kill-flash is live (not always-on noise).

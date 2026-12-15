@@ -1480,7 +1480,9 @@ function buildFloorGeometry(cells = FLOOR_GRID_CELLS_PLAY) {
       // * the approach ring is a read, not a rumour, and it is the band that warns a player the
       // * floor is about to stop.
       const scuffMul = 1 - 0.3 * holeApproach;
-      const poolMul = 1 + 0.09 * pool;
+      // Leave the outer aisles alone. Deepen the gaps between the center fluorescents.
+      const center = 1 - smooth01(Math.hypot(x, z) / 14);
+      const poolMul = 1 + 0.09 * pool + center * (0.68 * pool - 0.24);
       const mul = wearMul * dripMul * deadMul * scuffMul * poolMul;
       // * Slight cool bias in light pools so warm carts get a cooler ground plate under them.
       colors[idx * 3] = (baseR * mul * (1 - 0.03 * pool)) * (1 - darken) + lipR * darken;
@@ -1913,10 +1915,6 @@ function buildFallContainment(world) {
  * @param {number} cz Void center Z.
  * @param {THREE.Material} shaftMat Shared black shaft material.
  * @param {{
- *   floor: THREE.Material,
- *   glow: THREE.Material,
- *   glowHot: THREE.Material,
- *   silhouette: THREE.Material,
  *   nearSilhouette: THREE.Material,
  * }} subRoomMats Shared sub-room materials.
  * @param {number} [variant=0] 0–3
@@ -1932,102 +1930,12 @@ function buildSquareVoid(cx, cz, shaftMat, subRoomMats, variant = 0) {
   // below the chamfer lip so black never bleeds over the carpet at grazing angles.
   const shaftOuter = HOLE_SIZE + 0.1;
   const shaftTopY = FLOOR_BOTTOM_Y + 0.01;
-  const shaftGeo = new THREE.BoxGeometry(shaftOuter, HOLE_DEPTH, shaftOuter);
+  const shaftGeo = new THREE.BoxGeometry(shaftOuter, HOLE_DEPTH, shaftOuter, 1, 16, 1);
+  shadeDrop(shaftGeo, shaftOuter, HOLE_DEPTH, 0.075);
   geometries.push(shaftGeo);
   const shaft = new THREE.Mesh(shaftGeo, shaftMat);
   shaft.position.set(cx, shaftTopY - HOLE_DEPTH / 2, cz);
   group.add(shaft);
-
-  const bottomY = FLOOR_TOP_Y - HOLE_DEPTH;
-  const inner = shaftOuter - 0.12;
-
-  const subFloorGeo = new THREE.PlaneGeometry(inner, inner);
-  geometries.push(subFloorGeo);
-  const subFloor = new THREE.Mesh(subFloorGeo, subRoomMats.floor);
-  subFloor.rotation.x = -Math.PI / 2;
-  subFloor.position.set(cx, bottomY + 0.06, cz);
-  group.add(subFloor);
-
-  // --- Deep sub-room beats (visible during KO fall) ---
-  if (v === 0) {
-    const glowGeo = new THREE.PlaneGeometry(2.4, 0.16);
-    geometries.push(glowGeo);
-    const glow = new THREE.Mesh(glowGeo, subRoomMats.glow);
-    glow.position.set(cx, bottomY + 3.4, cz - inner / 2 + 0.1);
-    group.add(glow);
-
-    const shelfGeo = new THREE.BoxGeometry(1.0, 2.1, 0.5);
-    const stubGeo = new THREE.BoxGeometry(0.8, 3.2, 0.8);
-    geometries.push(shelfGeo, stubGeo);
-    const shelf = new THREE.Mesh(shelfGeo, subRoomMats.silhouette);
-    shelf.position.set(cx - 1.6, bottomY + 1.05, cz + 1.2);
-    shelf.rotation.y = 0.35;
-    group.add(shelf);
-    const stub = new THREE.Mesh(stubGeo, subRoomMats.silhouette);
-    stub.position.set(cx + 1.7, bottomY + 1.6, cz - 1.4);
-    group.add(stub);
-  } else if (v === 1) {
-    // Endless aisle: stacked shelves receding toward −Z of the shaft.
-    const shelfGeo = new THREE.BoxGeometry(2.8, 2.4, 0.45);
-    geometries.push(shelfGeo);
-    for (let i = 0; i < 5; i += 1) {
-      const s = new THREE.Mesh(shelfGeo, subRoomMats.silhouette);
-      const depth = -inner * 0.15 - i * 0.85;
-      s.position.set(cx - 1.5 + (i % 2) * 3.0, bottomY + 1.2, cz + depth);
-      s.scale.set(1, 1, 1 - i * 0.08);
-      group.add(s);
-    }
-    const glowGeo = new THREE.PlaneGeometry(1.6, 0.12);
-    geometries.push(glowGeo);
-    const glow = new THREE.Mesh(glowGeo, subRoomMats.glow);
-    glow.position.set(cx, bottomY + 4.2, cz - inner / 2 + 0.08);
-    group.add(glow);
-  } else if (v === 2) {
-    // Floating dead cart — basket silhouette mid-shaft.
-    const bodyGeo = new THREE.BoxGeometry(1.4, 0.85, 1.9);
-    const basketGeo = new THREE.BoxGeometry(1.15, 0.55, 1.5);
-    const wheelGeo = new THREE.BoxGeometry(0.22, 0.22, 0.08);
-    geometries.push(bodyGeo, basketGeo, wheelGeo);
-    const floatY = bottomY + 8.5;
-    const body = new THREE.Mesh(bodyGeo, subRoomMats.silhouette);
-    body.position.set(cx + 0.3, floatY, cz - 0.2);
-    body.rotation.set(0.35, 0.6, 0.15);
-    group.add(body);
-    const basket = new THREE.Mesh(basketGeo, subRoomMats.nearSilhouette);
-    basket.position.set(cx + 0.3, floatY + 0.35, cz - 0.2);
-    basket.rotation.copy(body.rotation);
-    group.add(basket);
-    for (const [ox, oz] of [[-0.5, -0.7], [0.5, -0.7], [-0.5, 0.7], [0.5, 0.7]]) {
-      const w = new THREE.Mesh(wheelGeo, subRoomMats.silhouette);
-      w.position.set(cx + 0.3 + ox, floatY - 0.5, cz - 0.2 + oz);
-      group.add(w);
-    }
-    const glowGeo = new THREE.PlaneGeometry(2.0, 0.14);
-    geometries.push(glowGeo);
-    const glow = new THREE.Mesh(glowGeo, subRoomMats.glow);
-    glow.position.set(cx - inner / 2 + 0.1, floatY + 1.2, cz);
-    glow.rotation.y = Math.PI / 2;
-    group.add(glow);
-  } else {
-    // Broken escalator: staggered steps + one hot lonely tube.
-    const stepGeo = new THREE.BoxGeometry(2.6, 0.22, 0.55);
-    geometries.push(stepGeo);
-    for (let i = 0; i < 7; i += 1) {
-      const step = new THREE.Mesh(stepGeo, subRoomMats.silhouette);
-      step.position.set(
-        cx - 0.4,
-        bottomY + 0.4 + i * 0.55,
-        cz + 1.6 - i * 0.7,
-      );
-      step.rotation.x = -0.12;
-      group.add(step);
-    }
-    const glowGeo = new THREE.PlaneGeometry(3.2, 0.22);
-    geometries.push(glowGeo);
-    const glow = new THREE.Mesh(glowGeo, subRoomMats.glowHot);
-    glow.position.set(cx, bottomY + 5.5, cz - inner / 2 + 0.1);
-    group.add(glow);
-  }
 
   // Near-lip silhouettes — variant-tinted so looking *down* from play level previews the beat.
   const nearY = FLOOR_TOP_Y - 2.4;
@@ -2072,6 +1980,19 @@ function buildSquareVoid(cx, cz, shaftMat, subRoomMats, variant = 0) {
 
 // ===== Surrounding void pit (fills the floor → wall gap with darkness) =====
 
+function shadeDrop(geometry, width, height, strength) {
+  // The first few metres catch spill from the room. Avoid a visible floor in the haze.
+  const { position, uv, normal } = geometry.attributes;
+  const colors = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const depth = height / 2 - position.getY(i);
+    const light = normal.getY(i) === 0 ? strength * Math.exp(-depth / 3.8) : 0;
+    colors.fill(light, i * 3, i * 3 + 3);
+    uv.setXY(i, uv.getX(i) * width / 3, uv.getY(i) * height / 3);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+}
+
 /**
  * Builds the black pit that surrounds the play floor: a deep dark floor plane, an inner
  * cliff dropping from the floor edge, and an outer skirt rising to the perimeter walls.
@@ -2084,16 +2005,20 @@ function buildSquareVoid(cx, cz, shaftMat, subRoomMats, variant = 0) {
  * * comment said "entirely visual" and it was true — a cart on the pit floor drove straight
  * * through the side of the arena. Do not re-file that; do keep the two rings in lockstep.
  *
+ * @param {THREE.Texture} concreteTex
  * @returns {{ group: THREE.Group, geometries: THREE.BufferGeometry[], materials: THREE.Material[] }}
  */
-function buildPit() {
+function buildPit(concreteTex) {
   const group = new THREE.Group();
   const geometries = [];
 
-  const darkMat = new THREE.MeshStandardMaterial({
-    color: 0x070708, roughness: 1.0, metalness: 0.0, side: THREE.DoubleSide,
+  const darkMat = new THREE.MeshBasicMaterial({
+    color: 0x000000, map: concreteTex, fog: false, side: THREE.DoubleSide,
   });
-  const materials = [darkMat];
+  const cliffMat = new THREE.MeshBasicMaterial({
+    map: concreteTex, vertexColors: true, fog: false, side: THREE.DoubleSide,
+  });
+  const materials = [darkMat, cliffMat];
 
   // Deep dark pit floor spanning the whole room footprint.
   const floorGeo = new THREE.PlaneGeometry(WALL_HALF * 2, WALL_HALF * 2);
@@ -2113,7 +2038,15 @@ function buildPit() {
   const cliffTop = FLOOR_BOTTOM_Y;
   const cliffHeight = cliffTop - PIT_FLOOR_Y;
   const cliffMidY = (cliffTop + PIT_FLOOR_Y) / 2;
-  const cliffGeo = new THREE.BoxGeometry(1, cliffHeight, skirtThickness);
+  const cliffGeo = new THREE.BoxGeometry(1, cliffHeight, skirtThickness, 1, 16, 1);
+  shadeDrop(cliffGeo, ARENA_HALF * 2 + skirtThickness * 2, cliffHeight, 0.32);
+  // A worn ochre coping replaces the unlit strip at the carpet edge.
+  for (let i = 0; i < cliffGeo.attributes.normal.count; i++) {
+    if (cliffGeo.attributes.normal.getY(i) > 0) {
+      cliffGeo.attributes.color.setXYZ(i, 0.78, 0.51, 0.19);
+      cliffGeo.attributes.uv.setY(i, cliffGeo.attributes.uv.getY(i) / cliffHeight);
+    }
+  }
   geometries.push(cliffGeo);
 
   const addCliffRing = (half) => {
@@ -2126,7 +2059,7 @@ function buildPit() {
       { x: -(half + sideOff), z: 0, sx: lenAlong, rot: Math.PI / 2 },
     ];
     for (const e of edges) {
-      const m = new THREE.Mesh(cliffGeo, darkMat);
+      const m = new THREE.Mesh(cliffGeo, cliffMat);
       m.scale.set(e.sx, 1, 1);
       m.position.set(e.x, cliffMidY, e.z);
       m.rotation.y = e.rot;
@@ -2135,7 +2068,6 @@ function buildPit() {
   };
 
   addCliffRing(ARENA_HALF);
-
   return { group, geometries, materials };
 }
 
@@ -2702,7 +2634,7 @@ export function buildStoreroomsFurniturePileGeometries() {
       const r = Math.hypot(x, z);
       const envR = Math.max(0.8, 3.2 - y * 0.44);
       const exposed = Math.min(1, r / envR);
-      const creviceAo = 0.62 + 0.38 * smooth01(exposed);
+      const creviceAo = 0.49 + 0.51 * smooth01(exposed);
       // Upward-facing dust settling on desk tops, cabinet roofs, and cushions.
       const ny = norm ? Math.max(0, norm.getY(i)) : 0;
       const dust = isScreen ? 0 : 0.065 * ny * ny;
@@ -2766,7 +2698,7 @@ function buildPileInventoryTexture() {
   return texture;
 }
 
-function buildCenterFurniturePile(scene, world) {
+function buildCenterFurniturePile(scene, metalTex, world) {
   const group = new THREE.Group();
   const pileVisualGroup = new THREE.Group();
   pileVisualGroup.scale.setScalar(1);
@@ -2840,7 +2772,6 @@ function buildCenterFurniturePile(scene, world) {
   // ----- Materials + per-material merge (UVs already world-scaled in geometry) -----
   const woodTex = buildFurnitureTexture("wood");
   const fabricTex = buildFurnitureTexture("fabric");
-  const metalTex = buildFurnitureTexture("metal");
   const plasticTex = buildFurnitureTexture("plastic");
   const screenTex = buildCrtScreenTexture();
   const inventoryTex = buildPileInventoryTexture();
@@ -2895,7 +2826,7 @@ function buildCenterFurniturePile(scene, world) {
     pileGeos.wood, pileGeos.fabric, pileGeos.metal, pileGeos.dark, pileGeos.screen, pileGeos.labels,
   ];
   const ownedMaterials = [woodMat, fabricMat, metalMat, darkMat, screenMat, inventoryMat];
-  const ownedTextures = [woodTex, fabricTex, metalTex, plasticTex, screenTex, inventoryTex];
+  const ownedTextures = [woodTex, fabricTex, plasticTex, screenTex, inventoryTex];
 
   pileVisualGroup.add(new THREE.Mesh(pileGeos.wood, woodMat));
   pileVisualGroup.add(new THREE.Mesh(pileGeos.fabric, fabricMat));
@@ -2906,7 +2837,7 @@ function buildCenterFurniturePile(scene, world) {
 
   const pileShadows = createStaticContactShadowCluster(
     [
-      { x: 0, z: 0.1, radiusX: 2.975, radiusZ: 2.635 },
+      { x: 0, z: 0.1, radiusX: 3.42, radiusZ: 3.1, opacity: 0.55 },
       { x: -0.68, z: -0.425, radiusX: 2.21, radiusZ: 1.955, opacity: 0.36 },
     ],
     { hazards: CONTACT_SHADOW_HAZARDS },
@@ -2950,13 +2881,13 @@ function buildFurniturePileSpotlight(scene, diffuserTex) {
   const panelY = CEILING_FIXTURE_Y - 0.06;
   // * STORE-GFX-LIGHT-1: reach the center pile (~9.3m down) and surrounding carpet (~14.1m)
   // * from the 14.5m ceiling (decay 2.4 + distance 17 starved the pile to <0.14 irradiance).
-  const baseIntensity = 58;
+  const baseIntensity = 148;
 
   const spot = new THREE.SpotLight(
     0xfff0cf,
     baseIntensity,
     22,
-    Math.PI / 6.2,
+    Math.PI / 7.2,
     0.68,
     1.8,
   );
@@ -3046,8 +2977,10 @@ function buildFurniturePileSpotlight(scene, diffuserTex) {
  * geometry is merged per-material; thin tall cuboid colliders back the inner face.
  *
  * @param {THREE.Scene} scene
+ * @param {THREE.Texture} metalTex
  * @param {import("@dimforge/rapier3d").World} world
  * @param {THREE.Texture} wallpaperTex
+ * @param {THREE.Texture} concreteTex
  * @returns {{
  *   group: THREE.Group,
  *   wallBodies: any[],
@@ -3057,7 +2990,7 @@ function buildFurniturePileSpotlight(scene, diffuserTex) {
  *   ownedTextures: THREE.Texture[],
  * }}
  */
-function buildWalls(scene, world, wallpaperTex) {
+function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex) {
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   const shelfRng = makeRng(0x54e1f001);
 
@@ -3088,7 +3021,6 @@ function buildWalls(scene, world, wallpaperTex) {
   const wallCenterY = (WALL_HEIGHT + WALL_BOTTOM_Y) / 2;
   const wallFullHeight = WALL_HEIGHT - WALL_BOTTOM_Y;
 
-  const concreteTex = buildConcreteTexture();
   ownedTextures.push(concreteTex);
   const cartonTex = buildPropSurfaceTexture("carton");
   cartonTex.repeat.set(1, 1);
@@ -3388,10 +3320,10 @@ function buildWalls(scene, world, wallpaperTex) {
 
   unitBox.dispose();
 
-  const baseboardMat = new THREE.MeshStandardMaterial({
+  const baseboardMat = new THREE.MeshStandardMaterial({ map: metalTex,
     color: 0x2c2820, roughness: 0.85, metalness: 0.05,
   });
-  const voidLipMat = new THREE.MeshStandardMaterial({
+  const voidLipMat = new THREE.MeshStandardMaterial({ map: concreteTex,
     color: 0x12110f, roughness: 0.95, metalness: 0.0,
   });
   const pillarMat = new THREE.MeshStandardMaterial({
@@ -3454,7 +3386,7 @@ function buildWalls(scene, world, wallpaperTex) {
       metalness: 0.02,
       side: THREE.DoubleSide,
     });
-    const slabBackingMat = new THREE.MeshStandardMaterial({
+    const slabBackingMat = new THREE.MeshStandardMaterial({ map: concreteTex,
       color: 0x0d0c0b,
       roughness: 1.0,
       metalness: 0.0,
@@ -3543,13 +3475,33 @@ export function buildStoreroomsPitDressingGeometry() {
   // True silhouettes — dark enough that they read as shapes in the fog, not lit walls.
   const gondolaBaseRgb = /** @type {[number, number, number]} */ ([0.155, 0.15, 0.135]);
   const gondolaShelfRgb = /** @type {[number, number, number]} */ ([0.215, 0.205, 0.185]);
-  const gondolaBoxRgb = /** @type {[number, number, number]} */ ([0.135, 0.13, 0.118]);
+  const gondolaBoxRgb = /** @type {[number, number, number]} */ ([0.52, 0.36, 0.21]);
   const palletWoodRgb = /** @type {[number, number, number]} */ ([0.23, 0.195, 0.15]);
   const palletWrapRgb = /** @type {[number, number, number]} */ ([0.20, 0.22, 0.26]);
   const checkoutRgb = /** @type {[number, number, number]} */ ([0.15, 0.145, 0.135]);
   const beltRgb = /** @type {[number, number, number]} */ ([0.095, 0.095, 0.10]);
   const registerRgb = /** @type {[number, number, number]} */ ([0.40, 0.36, 0.29]);
   const metalRgb = /** @type {[number, number, number]} */ ([0.22, 0.22, 0.21]);
+
+  const endRgb = /** @type {[number, number, number]} */ ([0.62, 0.55, 0.38]);
+  const surfaces = new Map([
+    [gondolaBaseRgb, 0], [gondolaShelfRgb, 0], [checkoutRgb, 0], [metalRgb, 0],
+    [gondolaBoxRgb, 1], [palletWoodRgb, 2], [palletWrapRgb, 3],
+    [beltRgb, 4], [registerRgb, 5], [endRgb, 6],
+  ]);
+  const mapPart = (g, rgb) => {
+    const tile = surfaces.get(rgb) ?? 0;
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      // Four texels of inset keep the neighbouring surface out of small mip levels.
+      uv.setXY(i, (tile % 4 + (4 + 120 * uv.getX(i)) / 128) / 4,
+        1 - (Math.floor(tile / 4) + (124 - 120 * uv.getY(i)) / 128) / 2);
+    }
+  };
+  const addPart = (sx, sy, sz, px, py, pz, rgb) => {
+    pushFadeBox(parts, sx, sy, sz, px, py, pz, unitBox, rgb);
+    mapPart(parts[parts.length - 1], rgb);
+  };
 
   const pushTitledFadeBox = (sx, sy, sz, px, py, pz, rx, ry, rz, rgb) => {
     _pushV.set(px, py, pz);
@@ -3567,6 +3519,7 @@ export function buildStoreroomsPitDressingGeometry() {
       cols[i * 3 + 2] = dark + (rgb[2] - dark) * br;
     }
     g.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+    mapPart(g, rgb);
     parts.push(g);
   };
 
@@ -3582,23 +3535,40 @@ export function buildStoreroomsPitDressingGeometry() {
       const gLen = PIT_DRESSING_GONDOLA_LEN;
       const [px, , pz] = toWorld(gondolaA, 0, o);
 
-      // Dark base plinth reaching down into pit blackness.
+      // Recess the solid core behind the steel uprights. Keep the collision envelope solid.
       const [bsx, bsz] = dim(1.12, gLen - 0.04);
-      pushFadeBox(parts, bsx, 0.34 - BOTTOM, bsz, px, (0.34 + BOTTOM) / 2, pz, unitBox, gondolaBaseRgb);
+      addPart(bsx, 0.34, bsz, px, 0.17, pz, gondolaBaseRgb);
+      const [coreX, coreZ] = dim(0.77, gLen - 0.46);
+      addPart(coreX, -BOTTOM, coreZ, px, BOTTOM / 2, pz, gondolaBaseRgb);
+      const [beamX, beamZ] = dim(1.14, gLen - 0.02);
+      for (const y of [-0.13, -2.7, -5.4, -8.1, -10.8, -13.5]) {
+        addPart(beamX, 0.16, beamZ, px, y, pz, metalRgb);
+      }
+      for (const wing of [-1, 1]) {
+        for (const bay of [-3.38, 0, 3.38]) {
+          const [x, , z] = toWorld(gondolaA + wing * 0.47, 0, o + bay);
+          addPart(0.16, -BOTTOM, 0.16, x, BOTTOM / 2, z, metalRgb);
+        }
+      }
+      // Twin service risers on the end facing the aisle, held by each cross member.
+      for (const offset of [-0.24, -0.08]) {
+        const [x, , z] = toWorld(gondolaA + offset, 0, o - 3.36);
+        addPart(0.09, -BOTTOM, 0.09, x, BOTTOM / 2, z, gondolaShelfRgb);
+      }
 
       // Central pegboard spine rising to y = 2.02.
       const [ssx, ssz] = dim(0.18, gLen - 0.12);
-      pushFadeBox(parts, ssx, 1.66, ssz, px, 0.34 + 0.83, pz, unitBox, gondolaBaseRgb);
+      addPart(ssx, 1.66, ssz, px, 0.34 + 0.83, pz, gondolaBaseRgb);
 
       // Top fascia header rail along the spine.
       const [hsx, hsz] = dim(0.32, gLen - 0.04);
-      pushFadeBox(parts, hsx, 0.11, hsz, px, 2.02, pz, unitBox, gondolaShelfRgb);
+      addPart(hsx, 0.11, hsz, px, 2.02, pz, gondolaShelfRgb);
 
       // Endcap upright frames & caps at both radial ends (innermost 43.25, outermost 50.15).
       for (const endOff of [-(gLen / 2 - 0.06), gLen / 2 - 0.06]) {
         const [ex, , ez] = toWorld(gondolaA, 0, o + endOff);
         const [esx, esz] = dim(1.12, 0.1);
-        pushFadeBox(parts, esx, 1.72, esz, ex, 0.34 + 0.86, ez, unitBox, gondolaShelfRgb);
+        addPart(esx, 1.72, esz, ex, 0.34 + 0.86, ez, endRgb);
       }
 
       // 4 stepped retail shelf decks (tapered bottom→top like real store gondolas).
@@ -3610,7 +3580,7 @@ export function buildStoreroomsPitDressingGeometry() {
       ];
       for (const tier of tierSpecs) {
         const [tsx, tsz] = dim(tier.w, gLen - 0.06);
-        pushFadeBox(parts, tsx, 0.07, tsz, px, tier.y, pz, unitBox, gondolaShelfRgb);
+        addPart(tsx, 0.07, tsz, px, tier.y, pz, gondolaShelfRgb);
 
         // Sparse looted silhouette cartons resting on both sides of the central spine.
         for (const wing of [-1, 1]) {
@@ -3623,17 +3593,7 @@ export function buildStoreroomsPitDressingGeometry() {
             const aOff = wing * (0.12 + bW * 0.5);
             const [bx, , bz] = toWorld(gondolaA + aOff, 0, o + rOff);
             const [boxSx, boxSz] = dim(bW, bLen);
-            pushFadeBox(
-              parts,
-              boxSx,
-              bH,
-              boxSz,
-              bx,
-              tier.y + 0.035 + bH * 0.5,
-              bz,
-              unitBox,
-              gondolaBoxRgb,
-            );
+            addPart(boxSx, bH, boxSz, bx, tier.y + 0.035 + bH * 0.5, bz, gondolaBoxRgb);
           }
         }
       }
@@ -3645,28 +3605,28 @@ export function buildStoreroomsPitDressingGeometry() {
       const [px, , pz] = toWorld(palA, 0, o);
       // Dark pit plinth beneath the skid.
       const [csx, csz] = dim(1.22, 1.22);
-      pushFadeBox(parts, csx, 0.0 - BOTTOM, csz, px, (0.0 + BOTTOM) / 2, pz, unitBox, gondolaBaseRgb);
+      addPart(csx, 0.0 - BOTTOM, csz, px, (0.0 + BOTTOM) / 2, pz, gondolaBaseRgb);
 
       // Lower slatted wooden skid (3 runners + top deck).
       for (const rOff of [-0.52, 0, 0.52]) {
         const [rx, , rz] = toWorld(palA + rOff, 0, o);
         const [rsx, rsz] = dim(0.12, 1.24);
-        pushFadeBox(parts, rsx, 0.12, rsz, rx, 0.06, rz, unitBox, palletWoodRgb);
+        addPart(rsx, 0.12, rsz, rx, 0.06, rz, palletWoodRgb);
       }
       const [d1x, d1z] = dim(1.25, 1.25);
-      pushFadeBox(parts, d1x, 0.05, d1z, px, 0.145, pz, unitBox, palletWoodRgb);
+      addPart(d1x, 0.05, d1z, px, 0.145, pz, palletWoodRgb);
 
       // Lower shrink-wrapped cargo tier + waist strapping band.
       const [s1x, s1z] = dim(1.2, 1.2);
-      pushFadeBox(parts, s1x, 1.14, s1z, px, 0.17 + 0.57, pz, unitBox, palletWrapRgb);
+      addPart(s1x, 1.14, s1z, px, 0.17 + 0.57, pz, palletWrapRgb);
       const [b1x, b1z] = dim(1.24, 1.24);
-      pushFadeBox(parts, b1x, 0.06, b1z, px, 0.74, pz, unitBox, gondolaBaseRgb);
+      addPart(b1x, 0.06, b1z, px, 0.74, pz, gondolaBaseRgb);
 
       // Mid wooden divider skid + upper narrower cargo tier.
       const [d2x, d2z] = dim(1.14, 1.14);
-      pushFadeBox(parts, d2x, 0.08, d2z, px, 1.35, pz, unitBox, palletWoodRgb);
+      addPart(d2x, 0.08, d2z, px, 1.35, pz, palletWoodRgb);
       const [s2x, s2z] = dim(1.06, 1.06);
-      pushFadeBox(parts, s2x, 0.98, s2z, px, 1.39 + 0.49, pz, unitBox, palletWrapRgb);
+      addPart(s2x, 0.98, s2z, px, 1.39 + 0.49, pz, palletWrapRgb);
 
       // Small skewed lone box resting atop the stack.
       pushTitledFadeBox(0.56, 0.28, 0.48, px + 0.08, 2.51, pz - 0.06, 0, 0.22, 0, gondolaBoxRgb);
@@ -3681,32 +3641,32 @@ export function buildStoreroomsPitDressingGeometry() {
     const [cx, , cz] = toWorld(30, 0, o);
 
     // Conveyor cabinet base (reaches down to BOTTOM).
-    pushFadeBox(parts, 3.2, 0.90 - BOTTOM, 0.80, cx, (0.90 + BOTTOM) / 2, cz, unitBox, checkoutRgb);
+    addPart(3.2, 0.90 - BOTTOM, 0.80, cx, (0.90 + BOTTOM) / 2, cz, checkoutRgb);
     // Dark recessed conveyor belt deck + raised side curb rails.
-    pushFadeBox(parts, 2.08, 0.06, 0.60, cx + 0.48, 0.93, cz, unitBox, beltRgb);
+    addPart(2.08, 0.06, 0.60, cx + 0.48, 0.93, cz, beltRgb);
     for (const zOff of [-0.36, 0.36]) {
-      pushFadeBox(parts, 2.16, 0.09, 0.07, cx + 0.48, 0.945, cz + zOff, unitBox, metalRgb);
+      addPart(2.16, 0.09, 0.07, cx + 0.48, 0.945, cz + zOff, metalRgb);
     }
     // Scanner / bagging deck at the checkout end (-X) + metallic bag-rack loop.
-    pushFadeBox(parts, 0.98, 0.08, 0.78, cx - 1.08, 0.94, cz, unitBox, gondolaShelfRgb);
+    addPart(0.98, 0.08, 0.78, cx - 1.08, 0.94, cz, gondolaShelfRgb);
     for (const zOff of [-0.28, 0.28]) {
-      pushFadeBox(parts, 0.05, 0.42, 0.05, cx - 1.50, 1.19, cz + zOff, unitBox, metalRgb);
+      addPart(0.05, 0.42, 0.05, cx - 1.50, 1.19, cz + zOff, metalRgb);
     }
-    pushFadeBox(parts, 0.05, 0.05, 0.60, cx - 1.50, 1.40, cz, unitBox, metalRgb);
+    addPart(0.05, 0.05, 0.60, cx - 1.50, 1.40, cz, metalRgb);
 
     // Pole-mounted CRT register: neck, CRT housing, keyboard deck, dark screen recess.
-    pushFadeBox(parts, 0.14, 0.26, 0.14, cx - 1.12, 1.10, cz - 0.10, unitBox, metalRgb);
-    pushFadeBox(parts, 0.48, 0.42, 0.44, cx - 1.12, 1.42, cz - 0.10, unitBox, registerRgb);
-    pushFadeBox(parts, 0.36, 0.28, 0.04, cx - 1.12, 1.44, cz + 0.11, unitBox, beltRgb);
-    pushFadeBox(parts, 0.44, 0.09, 0.26, cx - 1.12, 1.03, cz + 0.18, unitBox, registerRgb);
+    addPart(0.14, 0.26, 0.14, cx - 1.12, 1.10, cz - 0.10, metalRgb);
+    addPart(0.48, 0.42, 0.44, cx - 1.12, 1.42, cz - 0.10, registerRgb);
+    addPart(0.36, 0.28, 0.04, cx - 1.12, 1.44, cz + 0.11, beltRgb);
+    addPart(0.44, 0.09, 0.26, cx - 1.12, 1.03, cz + 0.18, registerRgb);
 
     // Dead supermarket lane-number pole + frosted cube beacon on top.
-    pushFadeBox(parts, 0.06, 1.45, 0.06, cx - 1.46, 1.70, cz - 0.28, unitBox, metalRgb);
-    pushFadeBox(parts, 0.24, 0.26, 0.24, cx - 1.46, 2.52, cz - 0.28, unitBox, registerRgb);
+    addPart(0.06, 1.45, 0.06, cx - 1.46, 1.70, cz - 0.28, metalRgb);
+    addPart(0.24, 0.26, 0.24, cx - 1.46, 2.52, cz - 0.28, registerRgb);
 
     // Leaning queue stanchion with weighted base disc + top retractable-belt reel cap
     // (rotateZ(+0.55) leans the top toward -X against the conveyor edge: dx = -sin(0.55)*0.54).
-    pushFadeBox(parts, 0.28, 0.08, 0.28, cx + 2.16, 0.04, cz + 0.30, unitBox, metalRgb);
+    addPart(0.28, 0.08, 0.28, cx + 2.16, 0.04, cz + 0.30, metalRgb);
     pushTitledFadeBox(0.07, 1.08, 0.07, cx + 1.88, 0.48, cz + 0.30, 0, 0, 0.55, metalRgb);
     pushTitledFadeBox(0.13, 0.15, 0.13, cx + 1.60, 0.94, cz + 0.30, 0, 0, 0.55, gondolaBaseRgb);
   }
@@ -3732,6 +3692,7 @@ export function buildStoreroomsPitDressingGeometry() {
  *   bodies: any[],
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[],
+ *   ownedTextures: THREE.Texture[],
  * }}
  */
 function buildPitRingDressing(scene, world) {
@@ -3784,14 +3745,67 @@ function buildPitRingDressing(scene, world) {
     addCollider(1.6, 1.5, 0.4, cx, cz);
   }
 
+  const map = buildPitSurfaceAtlas();
   const mat = new THREE.MeshStandardMaterial({
-    color: 0xffffff, roughness: 0.92, metalness: 0.05, vertexColors: true,
+    map, roughness: 0.86, metalness: 0.02, vertexColors: true,
   });
   const merged = buildStoreroomsPitDressingGeometry();
   group.add(new THREE.Mesh(merged, mat));
 
   scene.add(group);
-  return { group, bodies: [body], ownedGeometries: [merged], ownedMaterials: [mat] };
+  return { group, bodies: [body], ownedGeometries: [merged], ownedMaterials: [mat], ownedTextures: [map] };
+}
+
+// One sheet for the entire perimeter. Keep the shelf ends legible from the floor.
+function buildPitSurfaceAtlas() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  const rng = makeRng(0x5a1e);
+  const rect = (color, x, y, w, h) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  };
+  for (let tile = 0; tile < 7; tile++) {
+    ctx.save();
+    ctx.translate(tile % 4 * 128, Math.floor(tile / 4) * 128);
+    rect("#eee9df", 0, 0, 128, 128);
+    if (tile === 0) { // Rolled steel edges and rust chips
+      for (const y of [7, 120]) rect("#756a58", 0, y, 128, 2);
+      for (let i = 0; i < 40; i++) rect("#91573288", rng() * 120, 6 + rng() * 6, 3, 1);
+    } else if (tile === 1) { // Packing tape, shipping label and barcode
+      rect("#cab283", 54, 0, 20, 128);
+      rect("#fffefa", 15, 53, 36, 28);
+      for (let x = 19; x < 47; x += 3) rect("#312a24", x, 62, 1 + rng(), 13);
+    } else if (tile === 2) {
+      for (let i = 0; i < 90; i++) rect("#80511d33", rng() * 120, rng() * 128, rng() * 72, 1);
+    } else if (tile === 3) {
+      for (let y = 4; y < 124; y += 9) {
+        rect("#83919f66", 0, y, 128, 2);
+        rect("#ffffff", 0, y + 2, 128, 2);
+      }
+    } else if (tile === 4) {
+      for (let x = 0; x < 128; x += 4) rect("#989898", x, 0, 1, 128);
+    } else if (tile === 5) {
+      for (let y = 81; y < 106; y += 5) rect("#3e372c", 25, y, 78, 2);
+    } else { // Repeated, obsolete aisle marker on a perforated end panel
+      for (let y = 8; y < 124; y += 5) {
+        for (let x = 9; x < 124; x += 7) rect("#594f41", x, y, 2, 1.5);
+      }
+      rect("#44392a", 9, 12, 110, 34);
+      rect("#d89437", 9, 46, 110, 4);
+      ctx.font = "bold 32px sans-serif";
+      ctx.fillStyle = "#fff5cf";
+      ctx.fillText("07", 44, 40);
+      for (const y of [68, 96, 119]) rect("#66594a", 5, y, 118, 3);
+    }
+    for (let i = 0; i < 1600; i++) rect("#392e2326", rng() * 128, rng() * 128, 1, 1);
+    ctx.restore();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 // ===== Quiet uncanny details (EXIT to nowhere, stopped clock, painted arrows) =====
@@ -4057,7 +4071,18 @@ function buildFloorStoryDecals(scene) {
   }
 
   // --- Caster wheel tracks (thin dark strips between center and holes) ---
-  const trackMat = new THREE.MeshBasicMaterial({
+  const trackCanvas = document.createElement("canvas");
+  trackCanvas.width = 32;
+  trackCanvas.height = 128;
+  const ink = trackCanvas.getContext("2d");
+  const rubber = makeRng(0xc457);
+  for (let y = 0; y < 128; y++) {
+    ink.fillStyle = "rgba(255,255,255," + (0.4 + rubber() * 0.6) + ")";
+    ink.fillRect(rubber() * 4, y, 25 + rubber() * 3, 1);
+  }
+  const trackTex = new THREE.CanvasTexture(trackCanvas);
+  ownedTextures.push(trackTex);
+  const trackMat = new THREE.MeshBasicMaterial({ map: trackTex,
     color: 0x1a1814,
     transparent: true,
     opacity: 0.22,
@@ -4159,6 +4184,8 @@ function buildFloorStoryDecals(scene) {
  * merged per material (5 draw calls total, down from 13). Pure visuals; nothing collides.
  *
  * @param {THREE.Scene} scene
+ * @param {THREE.Texture} metalTex
+ * @param {THREE.Texture} diffuserTex
  * @param {THREE.Texture} wallpaperTex Shared wallpaper map for the sealed door fill.
  * @returns {{
  *   group: THREE.Group,
@@ -4167,7 +4194,7 @@ function buildFloorStoryDecals(scene) {
  *   ownedTextures: THREE.Texture[],
  * }}
  */
-function buildDoorways(scene, wallpaperTex) {
+function buildDoorways(scene, metalTex, diffuserTex, wallpaperTex) {
   const group = new THREE.Group();
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
 
@@ -4192,7 +4219,7 @@ function buildDoorways(scene, wallpaperTex) {
 
   const staffSignTex = buildStaffOnlySignTexture();
 
-  const openingMat = new THREE.MeshBasicMaterial({ color: 0x050506 });
+  const openingMat = new THREE.MeshBasicMaterial({ map: wallpaperTex, color: 0x050506 });
   // Sealed fill uses the real wallpaper so it reads as plastered/papered over.
   const sealedMat = new THREE.MeshStandardMaterial({
     map: wallpaperTex,
@@ -4200,13 +4227,13 @@ function buildDoorways(scene, wallpaperTex) {
     roughness: 0.96,
     metalness: 0.0,
   });
-  const frameMat = new THREE.MeshStandardMaterial({
+  const frameMat = new THREE.MeshStandardMaterial({ map: metalTex,
     color: 0x4a4339,
     roughness: 0.78,
     metalness: 0.22,
   });
   // Warm recessed fluorescent strip — MeshBasic so it punches through fog as a "hallway continues".
-  const stripMat = new THREE.MeshBasicMaterial({ color: 0xffe9b0 });
+  const stripMat = new THREE.MeshBasicMaterial({ map: diffuserTex, color: 0xffe9b0 });
   const staffSignMat = new THREE.MeshStandardMaterial({
     map: staffSignTex,
     color: 0xd4cebc,
@@ -4614,6 +4641,7 @@ export function buildStoreroomsCeilingAirHazeGeometry() {
  * glow and downward SpotLights so active fluorescents wash the arena below.
  *
  * @param {THREE.Scene} scene
+ * @param {THREE.Texture} metalTex
  * @param {import("@dimforge/rapier3d").World} world
  * @param {THREE.Texture} ceilingTex
  * @param {THREE.Texture} diffuserTex
@@ -4628,7 +4656,7 @@ export function buildStoreroomsCeilingAirHazeGeometry() {
  *   spots: Array<{ gx: number, gz: number, light: THREE.SpotLight }>,
  * }}
  */
-function buildCeiling(scene, world, ceilingTex, diffuserTex, fogDensity = 0.021) {
+function buildCeiling(scene, metalTex, world, ceilingTex, diffuserTex, fogDensity = 0.021) {
   const group = new THREE.Group();
   const ownedGeometries = [];
   const ownedMaterials = [];
@@ -4654,7 +4682,7 @@ function buildCeiling(scene, world, ceilingTex, diffuserTex, fogDensity = 0.021)
   group.add(ceiling);
 
   // Recessed commercial troffer frame & prismatic diffuser materials.
-  const frameMat = new THREE.MeshStandardMaterial({
+  const frameMat = new THREE.MeshStandardMaterial({ map: metalTex,
     color: 0x3a382f, roughness: 0.7, metalness: 0.3,
   });
   const litMat = new THREE.MeshStandardMaterial({
@@ -4798,7 +4826,7 @@ function buildCeiling(scene, world, ceilingTex, diffuserTex, fogDensity = 0.021)
 
   // ----- Decay dressing: recessed 3D plenum openings (joists, HVAC ducts, conduit, cables)
   // ----- and water-stained textured sagging tiles. All merged into shared buckets.
-  const gapMat = new THREE.MeshBasicMaterial({
+  const gapMat = new THREE.MeshBasicMaterial({ map: metalTex,
     color: 0xffffff,
     vertexColors: true,
     side: THREE.FrontSide,
@@ -4984,7 +5012,7 @@ function buildCeiling(scene, world, ceilingTex, diffuserTex, fogDensity = 0.021)
   panelGeo.dispose();
 
   // ----- Sculpted 4-blade exhaust impeller in the first ceiling gap (1 draw call, was 3) -----
-  const fanMat = new THREE.MeshStandardMaterial({
+  const fanMat = new THREE.MeshStandardMaterial({ map: metalTex,
     color: 0x22201b, roughness: 0.78, metalness: 0.28,
   });
   ownedMaterials.push(fanMat);
@@ -5987,9 +6015,19 @@ function buildDepartmentSignTexture(department) {
     fontSize -= 2;
   } while (ctx.measureText(department.label).width > 690 && fontSize > 48);
   ctx.fillText(department.label, 292, 105);
-  ctx.font = "600 30px monospace";
-  ctx.fillStyle = "rgba(43,43,37,0.58)";
+  if (department.label === "CLEARANCE") {
+    ctx.fillStyle = "#862621";
+    ctx.fillRect(285, 150, 510, 55);
+    ctx.fillStyle = "#c33525";
+    ctx.fillRect(312, 141, 454, 58);
+    ctx.fillStyle = "#fff4cf";
+    ctx.font = "italic 900 40px Arial, sans-serif";
+    ctx.fillText("Everything must go!", 339, 183);
+  } else {
+    ctx.font = "600 30px monospace";
+    ctx.fillStyle = "rgba(43,43,37,0.58)";
   ctx.fillText(`STOREROOMS  /  DEPARTMENT ${department.code}`, 296, 170);
+  }
 
   // Chipped enamel, drag scratches, and fastener shadows. Seeded for identical client renders.
   for (let i = 0; i < 150; i += 1) {
@@ -6116,6 +6154,7 @@ export function buildStoreroomsSuctionDriftGeometry(perHole = SUCTION_DRIFT_PER_
 
 /**
  * @param {THREE.Scene} scene
+ * @param {THREE.Texture} metalTex
  * @returns {{
  *   group: THREE.Group,
  *   ownedGeometries: THREE.BufferGeometry[],
@@ -6125,13 +6164,13 @@ export function buildStoreroomsSuctionDriftGeometry(perHole = SUCTION_DRIFT_PER_
  *   applyQualityTier: (knobs: import("../utils/qualityTiers.js").QualityKnobs) => void,
  * }}
  */
-function buildStoreroomsDepartmentLandmarks(scene) {
+function buildStoreroomsDepartmentLandmarks(scene, metalTex) {
   const group = new THREE.Group();
   const layout = getStoreroomsDepartmentLayout();
   const ownedTextures = [];
   const ownedGeometries = [];
   const frameGeo = buildStoreroomsDepartmentFrameGeometry();
-  const frameMat = new THREE.MeshStandardMaterial({
+  const frameMat = new THREE.MeshStandardMaterial({ map: metalTex,
     color: 0x3d3d36,
     roughness: 0.78,
     metalness: 0.30,
@@ -6505,20 +6544,12 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
 
   // ===== Square voids (black shafts w/ dim repeating sub-rooms at the bottom) =====
   // * fog: false preserves Rule 3 genuine-black void shafts even when distant warm haze is active.
-  const voidShaftMat = new THREE.MeshBasicMaterial({ color: 0x040406, side: THREE.BackSide, fog: false });
-  // Dim copy of the carpet — ~18% brightness so the room below reads, but stays a hint.
-  // Cloned texture: the sub-floor planes use 0–1 UVs, so tiling lives on the texture.
-  const subCarpetTex = carpetTex.clone();
-  subCarpetTex.repeat.set(3.6, 3.6);
-  subCarpetTex.needsUpdate = true;
+  const metalTex = buildFurnitureTexture("metal");
+  const diffuserTex = buildFluorescentDiffuserTexture();
+  const concreteTex = buildConcreteTexture(); // Shared by the drops and pillars. Walls own disposal.
+  const voidShaftMat = new THREE.MeshBasicMaterial({ map: concreteTex, vertexColors: true, side: THREE.BackSide, fog: false });
   const subRoomMats = {
-    floor: new THREE.MeshBasicMaterial({ map: subCarpetTex, color: 0x2e2a20 }),
-    glow: new THREE.MeshBasicMaterial({ color: 0x5c5544, side: THREE.DoubleSide }),
-    // * Hot lonely tube (escalator hole) — brighter than the shared dim glow.
-    glowHot: new THREE.MeshBasicMaterial({ color: 0xd4c8a0, side: THREE.DoubleSide }),
-    silhouette: new THREE.MeshBasicMaterial({ color: 0x0b0a09 }),
-    // Slightly lighter than deep silhouettes so looking-down hints read before a KO fall.
-    nearSilhouette: new THREE.MeshBasicMaterial({ color: 0x12110f }),
+    nearSilhouette: new THREE.MeshBasicMaterial({ map: metalTex, color: 0x12110f }),
   };
   const voidGroup = new THREE.Group();
   const voidGeometries = [];
@@ -6535,21 +6566,20 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   scene.add(suctionRings.group);
 
   // Quadrant landmarks + inward dust — visual navigation only, no colliders or force changes.
-  const departmentLandmarks = buildStoreroomsDepartmentLandmarks(scene);
+  const departmentLandmarks = buildStoreroomsDepartmentLandmarks(scene, metalTex);
 
   // ===== Surrounding void pit (fills floor → wall gap with darkness) =====
-  const pit = buildPit();
+  const pit = buildPit(concreteTex);
   scene.add(pit.group);
 
   // ===== Walls (drywall + baseboards + pillars + aged shelves) =====
   const wallpaperTex = buildWallpaperTexture();
   wallpaperTex.repeat.set(1, 1);
-  const walls = buildWalls(scene, world, wallpaperTex);
+  const walls = buildWalls(scene, metalTex, world, wallpaperTex, concreteTex);
 
   // ===== Dropped ceiling + fluorescent panels =====
   const ceilingTex = buildCeilingTexture();
-  const diffuserTex = buildFluorescentDiffuserTexture();
-  const ceiling = buildCeiling(scene, world, ceilingTex, diffuserTex, backroomsFog.density);
+  const ceiling = buildCeiling(scene, metalTex, world, ceilingTex, diffuserTex, backroomsFog.density);
 
   // ===== Atmosphere dressing (pit silhouettes, uncanny props, doorways) =====
   // * Menu preview skips these — they allocate merged geos + fixed colliders and dominate
@@ -6568,7 +6598,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   };
   const pitDressing = menuPreview ? emptyDressing() : buildPitRingDressing(scene, world);
   const uncanny = menuPreview ? emptyDressing() : buildUncannyDetails(scene, world);
-  const doorways = menuPreview ? emptyDressing() : buildDoorways(scene, wallpaperTex);
+  const doorways = menuPreview ? emptyDressing() : buildDoorways(scene, metalTex, diffuserTex, wallpaperTex);
   const floorDecals = menuPreview ? emptyDressing() : buildFloorStoryDecals(scene);
 
   // * Runtime distance LOD — atmosphere props only (no physics rebuild).
@@ -6625,7 +6655,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   const booths = buildBackroomsBooths(scene, world, config, boothColliderHandles);
 
   // ===== Center furniture pile (Backrooms-only obstacle) =====
-  const furniturePile = buildCenterFurniturePile(scene, world);
+  const furniturePile = buildCenterFurniturePile(scene, metalTex, world);
   const furnitureSpotlight = buildFurniturePileSpotlight(scene, diffuserTex);
   let spotlightUpdateFn = furnitureSpotlight.update;
   let ceilingUpdateFn = ceiling.update;
@@ -6717,8 +6747,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   ];
   const ownedMaterials = [
     floorMat, voidShaftMat, ...suctionRings.ownedMaterials,
-    subRoomMats.floor, subRoomMats.glow, subRoomMats.glowHot,
-    subRoomMats.silhouette, subRoomMats.nearSilhouette,
+    subRoomMats.nearSilhouette,
     ...pit.materials,
     ...walls.ownedMaterials, ...ceiling.ownedMaterials, ...booths.ownedMaterials,
     ...pitDressing.ownedMaterials, ...uncanny.ownedMaterials, ...doorways.ownedMaterials,
@@ -6726,8 +6755,8 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
     ...furniturePile.ownedMaterials, ...furnitureSpotlight.ownedMaterials,
   ];
   const ownedTextures = [
-    carpetTex, carpetNormalTex, subCarpetTex, wallpaperTex, ceilingTex, diffuserTex,
-    ...uncanny.ownedTextures, ...departmentLandmarks.ownedTextures,
+    carpetTex, carpetNormalTex, wallpaperTex, ceilingTex, diffuserTex, metalTex,
+    ...pitDressing.ownedTextures, ...uncanny.ownedTextures, ...departmentLandmarks.ownedTextures,
     ...(floorDecals.ownedTextures ?? []),
     ...(walls.ownedTextures ?? []),
     ...(booths.ownedTextures ?? []),

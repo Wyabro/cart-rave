@@ -21,7 +21,6 @@ const FLOOR_THICKNESS = 0.6;
 const ARM_HALF_LENGTH = 36;
 const HIGH_ROOF_TOP_Y = 3.4;
 const HIGH_ROOF_SIZE = 12;
-const STAGE_VENT_HALF_WIDTH = 1.55;
 const STAGE_RAMP_RUN = 19;
 const STAGE_RAMP_TOE_EASE = 2;
 const STAGE_RAMP_CREST_EASE = 9;
@@ -110,21 +109,14 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
       verticalSpeed: 20,
       surfaceY: FLOOR_TOP_Y,
     })),
-    ...NIGHT_SHIFT_HIGH_ROOFS.map((deck) => Object.freeze({
-      id: deck.x < 0 ? "west-dodge" : "east-dodge",
-      kind: "stage",
-      x: deck.x,
-      z: Math.sign(deck.x) * (HIGH_ROOF_SIZE / 2 - STAGE_VENT_HALF_WIDTH),
-      targetX: deck.x,
-      targetZ: Math.sign(deck.x) * 18,
-      horizontalSpeed: 12,
-      surfaceY: HIGH_ROOF_TOP_Y,
-      halfWidth: STAGE_VENT_HALF_WIDTH,
-      maxBodyY: HIGH_ROOF_TOP_Y + AC_MAX_BODY_Y,
-      maxVerticalSpeed: AC_MAX_VERTICAL_SPEED,
+    Object.freeze({
+      id: "center-dodge", kind: "stage",
+      x: 0, z: 0, targetX: 0, targetZ: 0,
+      horizontalSpeed: 0, verticalSpeed: 24,
+      surfaceY: FLOOR_TOP_Y, halfWidth: AC_HALF_WIDTH,
+      maxBodyY: AC_MAX_BODY_Y, maxVerticalSpeed: AC_MAX_VERTICAL_SPEED,
       cooldownMs: AC_COOLDOWN_MS,
-      verticalSpeed: 12,
-    })),
+    }),
   ]),
   // Flanking speakers and ground AC vents removed (NIGHT-SHIFT-PLAY-2) so carts never wedge beside stages.
   propBoxes: Object.freeze([]),
@@ -539,19 +531,26 @@ export function initRooftop(scene, world, config) {
     const entryColumns = weights.length - 1;
     const entryStart = vertices.length / 3;
     const entryTriangles = [];
-    for (let row = 0; row <= endSegment; row++) {
+    // Sweep the final bank profile through 90 degrees. The back approach
+    // reaches the roof without a vertical guard or a separate collision seam.
+    const sectors = 16;
+    for (let row = 0; row <= endSegment + sectors; row++) {
+      const angle = Math.max(0, row - endSegment) * Math.PI / (2 * sectors);
+      const baseRow = Math.min(row, endSegment);
       for (let column = 0; column < entryColumns; column++) {
-        const x = ramp.x + inward * (ramp.halfWidth + entryWidth * (1 - column / entryColumns));
-        vertices.push(x, ramp.heights[row] * weights[column], zAt(row));
+        const radius = entryWidth * (1 - column / entryColumns);
+        const x = ramp.x + inward * (ramp.halfWidth + radius * Math.cos(angle));
+        vertices.push(x, ramp.heights[baseRow] * weights[column], zAt(baseRow) + direction * radius * Math.sin(angle));
       }
       if (!row) continue;
       const last = entryStart + (row - 1) * entryColumns;
       const next = last + entryColumns;
       for (let column = 0; column < entryColumns; column++) {
         const atSeam = column === entryColumns - 1;
-        const nearInner = atSeam ? (row - 1) * 2 : last + column + 1;
-        const farInner = atSeam ? row * 2 : next + column + 1;
-        entryTriangles.push(last + column, next + column, nearInner, nearInner, next + column, farInner);
+        const nearInner = atSeam ? Math.min(row - 1, endSegment) * 2 : last + column + 1;
+        const farInner = atSeam ? baseRow * 2 : next + column + 1;
+        entryTriangles.push(last + column, next + column, nearInner);
+        if (nearInner !== farInner) entryTriangles.push(nearInner, next + column, farInner);
       }
     }
     indices.push(...entryTriangles);
@@ -592,41 +591,6 @@ export function initRooftop(scene, world, config) {
       width: ramp.halfWidth * 2, height: guardHeight, depth: guardDepth,
     }, utilityPlinthMaterial, ownedGeometries, ownedMaterials, bodies, rampGuardHandles, rampGuardSurface);
 
-    // Close the underside at the high end of the bank, where the roof-facing
-    // entry meets the cross brace. The upper portion of the original ramp stays open.
-    const entryGuard = new THREE.Shape();
-    const entryEdgeX = ramp.x + inward * (ramp.halfWidth + entryWidth);
-    entryGuard.moveTo(entryEdgeX, FLOOR_TOP_Y);
-    for (let column = 1; column <= entryColumns; column++) {
-      entryGuard.lineTo(entryEdgeX - inward * entryWidth * column / entryColumns,
-        ramp.heights[guardIndex] * weights[column]);
-    }
-    entryGuard.lineTo(ramp.x + inward * ramp.halfWidth, FLOOR_TOP_Y).closePath();
-    const entryGuardGeometry = new THREE.ExtrudeGeometry(entryGuard, { depth: guardDepth, bevelEnabled: false });
-    entryGuardGeometry.translate(0, 0, guardZ + Math.min(0, direction * guardDepth));
-
-    // The opposite side still needs its original low skirt.
-    const skirt = new THREE.Shape().moveTo(-ramp.toeZ, FLOOR_TOP_Y);
-    for (let index = 1; index <= guardIndex; index++) {
-      skirt.lineTo(-zAt(index), ramp.heights[index]);
-    }
-    skirt.lineTo(-guardZ, FLOOR_TOP_Y).closePath();
-    const outerSkirt = new THREE.ExtrudeGeometry(skirt, { depth: guardDepth, bevelEnabled: false });
-    outerSkirt.rotateY(Math.PI / 2);
-    outerSkirt.translate(ramp.x - inward * (ramp.halfWidth - guardDepth / 2) - guardDepth / 2, 0, 0);
-    for (const skirtGeometry of [outerSkirt, entryGuardGeometry]) {
-      const skirtMesh = new THREE.Mesh(skirtGeometry, utilityPlinthMaterial);
-      skirtMesh.receiveShadow = true;
-      root.add(skirtMesh);
-      ownedGeometries.push(skirtGeometry);
-      const skirtDesc = RAPIER.ColliderDesc.convexHull(new Float32Array(skirtGeometry.getAttribute("position").array))
-        .setFriction(rampGuardSurface.friction)
-        .setFrictionCombineRule(minCombine)
-        .setRestitution(rampGuardSurface.restitution)
-        .setRestitutionCombineRule(minCombine);
-      const skirtCollider = world.createCollider(skirtDesc, body);
-      rampGuardHandles.push(skirtCollider.handle);
-    }
   }
 
   const supportShells = [];
