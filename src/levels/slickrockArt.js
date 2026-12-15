@@ -659,7 +659,7 @@ function createCanyonHighline(start, end) {
 /**
  * Builds the carved 3D canyon escarpment, directional La Sal Mountains,
  * open western red canyon country, hero Moab formations, river road + pickup,
- * riparian cottonwoods, cliff junipers, tinaja potholes, soaring birds, and Moab sky.
+ * riparian cottonwoods, cliff junipers, soaring birds, and Moab sky.
  *
  * @param {THREE.Group} root
  * @param {{
@@ -2601,78 +2601,7 @@ export function dressCanyon(root, ctx) {
   const fullCottonCount = cottonwoodFoliage.length;
   const fullTrunkCount = trunks.length;
 
-  // ===== 9. Close-Range Cap Tinajas (Potholes) with Damp Silt Basins & Pale Caliche Mineral Rims =====
-  const marks = [];
-  const tint = [];
-  const patches = [];
-  const pColor = new THREE.Color();
-  const capRay = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
-  const capHits = [];
-  for (let group = 0; group < 14; group++) {
-    const a = group * 2.39996;
-    const r = group % 4 === 0 ? 10 : 16.5 + rand() * 9.5;
-    const gx = Math.cos(a) * r;
-    const gz = Math.sin(a) * r * 0.86;
-    for (let j = 0; j < 2; j++) {
-      const cx = gx + (rand() - 0.5) * 2.2;
-      const cz = gz + (rand() - 0.5) * 1.9;
-      const len = 0.48 + rand() * 1.05;
-      const wid = len * (0.46 + 0.24 * rand());
-      const phase = rand() * 6.28;
-      const start = marks.length / 3;
-      const steps = 20;
-      const rings = [
-        [0, 0.04, 0.68, 0x24302b],
-        [1, 0.56, 0.62, 0x33403a],
-        [2, 0.74, 0.70, 0x4a5a50],
-        [3, 0.87, 0.48, 0xead8bb],
-        [4, 1.0, 0.0, 0xd8ad88],
-      ];
-      for (const [band, radFrac, alpha, hex] of rings) {
-        pColor.setHex(hex);
-        for (let k = 0; k < steps; k++) {
-          const ang = (k * Math.PI * 2) / steps;
-          const wobble = 1 + 0.13 * Math.sin(ang * 3 + phase) + 0.08 * Math.cos(ang * 5 - phase);
-          const xx = cx + len * Math.cos(ang) * radFrac * wobble;
-          const zz = cz + wid * Math.sin(ang) * radFrac * wobble;
-          capRay.ray.origin.set(xx, 8, zz);
-          capHits.length = 0;
-          capRay.intersectObject(floor, false, capHits);
-          const yy = capHits[0]?.point.y ?? 0;
-          marks.push(xx, yy, zz);
-          tint.push(pColor.r, pColor.g, pColor.b, alpha * 0.66);
-          if (band > 0) {
-            const here = start + band * steps + k;
-            const next = start + band * steps + ((k + 1) % steps);
-            patches.push(here - steps, next, here, here - steps, next - steps, next);
-          }
-        }
-      }
-    }
-  }
-  const pocketGeo = new THREE.BufferGeometry();
-  pocketGeo.setAttribute("position", new THREE.Float32BufferAttribute(marks, 3));
-  pocketGeo.setAttribute("color", new THREE.Float32BufferAttribute(tint, 4));
-  pocketGeo.setIndex(patches);
-  pocketGeo.computeVertexNormals();
-  const mineralMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false,
-    // Matte on purpose: the pockets sit in the desert environment map, and a wet sheen
-    // here mirrors the blue sky into pale slate blobs instead of reading as water.
-    roughness: 0.68,
-    metalness: 0.03,
-    polygonOffset: true,
-    polygonOffsetFactor: -4,
-    polygonOffsetUnits: -10,
-  });
-  const tinajasMat = weather(mineralMat, { isCap: true, normalScale: 0.55 });
-  extras.push(mineralMat);
-  const tinajas = place(pocketGeo, tinajasMat);
-  tinajas.name = "slickrock-tinajas";
-
-  // ===== 10. River Current Shader (Longitudinal Flow Streaks + Gentle Sun Glint) =====
+  // ===== 9. River Current Shader (Longitudinal Flow Streaks + Gentle Sun Glint) =====
   let flow = { value: 0 };
   if (webGpuTsl?.createSlickrockRiverTsl) {
     const riverTslMat = webGpuTsl.createSlickrockRiverTsl(river.material, { sunDirection });
@@ -2803,6 +2732,8 @@ export function dressCanyon(root, ctx) {
     cx: m.x, cz: m.z, y: m.topY, rx: m.rx * 0.85 * 0.5, rz: m.rz * 0.85 * 0.5, rot: m.rot,
   }));
   jeepSites.push({ cx: 200, cz: 172, y: BASIN_Y + 160, rx: 23 * 1.24 * 0.5, rz: 23 * 0.8 * 0.5, rot: -0.4 });
+  // Preserve the jeep positions and speeds after removing 10 group radii and 28 × 5 pocket samples.
+  for (let i = 0; i < 150; i++) rand();
   const jeepSpecs = [];
   for (const [si, site] of jeepSites.entries()) {
     const convoy = si === 0 || si === 1 ? 2 : 1;

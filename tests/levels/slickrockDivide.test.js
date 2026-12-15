@@ -417,13 +417,13 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
         "slickrock-river-rafts",
         "slickrock-raft-crews",
         "slickrock-raft-paddles",
-        "slickrock-tinajas",
         "slickrock-canyon-birds",
         "slickrock-cart-dust",
       ];
       for (const name of requiredNames) {
         expect(scene.getObjectByName(name), `expected ${name} in scene`).toBeDefined();
       }
+      expect(scene.getObjectByName("slickrock-tinajas")).toBeUndefined();
       const floor = scene.getObjectByName("slickrock-arena-cap");
       expect(scene.getObjectByName("slickrock-arena-cacti").count).toBe(3);
       expect(level.aiHazards.circularKeepOuts).toHaveLength(3);
