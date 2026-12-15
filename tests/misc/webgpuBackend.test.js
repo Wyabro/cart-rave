@@ -1,0 +1,205 @@
+// @vitest-environment happy-dom
+import * as THREE from "three";
+import { describe, expect, it, vi } from "vitest";
+
+const {
+  createRendererAsync,
+  createComposer,
+  setBloomPipeline,
+  applySceneTextureAnisotropy,
+  getActiveRendererBackend,
+  getWebGpuFallbackReason,
+  getWebGpuTsl,
+} = await import("../../src/scene.js");
+
+describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
+  it("parses ?renderer=webgpu and defaults to webgl in debugParams", async () => {
+    vi.resetModules();
+    window.history.replaceState({}, "", "/?renderer=webgpu");
+    const modGpu = await import("../../src/utils/debugParams.js");
+    expect(modGpu.getDebugParams().renderer).toBe("webgpu");
+
+    vi.resetModules();
+    window.history.replaceState({}, "", "/?renderer=unknown");
+    const modDef = await import("../../src/utils/debugParams.js");
+    expect(modDef.getDebugParams().renderer).toBe("webgl");
+
+    window.history.replaceState({}, "", "/");
+  });
+
+  it("stays on WebGL without loading the WebGPU chunk when webgl is requested", async () => {
+    const loadWebGpuBackend = vi.fn();
+    const fakeWebGl = { isWebGLRenderer: true };
+    const createWebGlFallback = vi.fn(() => fakeWebGl);
+    const canvas = document.createElement("canvas");
+
+    const renderer = await createRendererAsync(canvas, {
+      requestedBackend: "webgl",
+      loadWebGpuBackend,
+      createWebGlFallback,
+    });
+
+    expect(renderer).toBe(fakeWebGl);
+    expect(loadWebGpuBackend).not.toHaveBeenCalled();
+    expect(createWebGlFallback).toHaveBeenCalledTimes(1);
+    expect(getActiveRendererBackend()).toBe("webgl");
+    expect(getWebGpuFallbackReason()).toBeNull();
+  });
+
+  it("falls back automatically to WebGL when WebGPU init fails or navigator.gpu is absent", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fakeWebGl = { isWebGLRenderer: true };
+    const createWebGlFallback = vi.fn(() => fakeWebGl);
+    const loadWebGpuBackend = vi.fn(async () => ({
+      createWebGpuRenderer: async () => {
+        throw new Error("WebGPU unavailable: navigator.gpu is not supported");
+      },
+      createWebGpuPipeline: vi.fn(),
+    }));
+    const canvas = document.createElement("canvas");
+
+    try {
+      const renderer = await createRendererAsync(canvas, {
+        requestedBackend: "webgpu",
+        loadWebGpuBackend,
+        createWebGlFallback,
+      });
+
+      expect(renderer).toBe(fakeWebGl);
+      expect(loadWebGpuBackend).toHaveBeenCalledTimes(1);
+      expect(createWebGlFallback).toHaveBeenCalledTimes(1);
+      expect(getActiveRendererBackend()).toBe("webgl");
+      expect(getWebGpuFallbackReason()).toContain("navigator.gpu");
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("routes createComposer and setBloomPipeline through the TSL pipeline when WebGPU succeeds", async () => {
+    const fakeGpuRenderer = {
+      _isCartClashWebGpu: true,
+      getPixelRatio: () => 1,
+      setPixelRatio: vi.fn(),
+      setSize: vi.fn(),
+      getMaxAnisotropy: () => 8,
+      info: { autoReset: true },
+    };
+    const fakePipelineParts = {
+      composer: { isWebGpuPipeline: true, render: vi.fn(), setSize: vi.fn(), setPixelRatio: vi.fn(), dispose: vi.fn(), passes: [] },
+      bloomPass: { enabled: true, strength: 0.25, radius: 0.67, threshold: 0.5, userData: { bloomScale: 0.5, isWebGpu: true } },
+      arcadePass: { enabled: true, uniforms: { uResolution: { value: new THREE.Vector2(1280, 720) } } },
+      fxaaPass: { enabled: false, material: { uniforms: { resolution: { value: new THREE.Vector2() } } } },
+      outputPass: { enabled: true, isWebGpu: true },
+    };
+    const createWebGpuPipeline = vi.fn(() => fakePipelineParts);
+    const loadWebGpuBackend = vi.fn(async () => ({
+      createWebGpuRenderer: async () => fakeGpuRenderer,
+      createWebGpuPipeline,
+    }));
+    const createWebGlFallback = vi.fn();
+    const canvas = document.createElement("canvas");
+
+    const renderer = await createRendererAsync(canvas, {
+      requestedBackend: "webgpu",
+      loadWebGpuBackend,
+      createWebGlFallback,
+    });
+
+    expect(renderer).toBe(fakeGpuRenderer);
+    expect(createWebGlFallback).not.toHaveBeenCalled();
+    expect(getActiveRendererBackend()).toBe("webgpu");
+    expect(getWebGpuFallbackReason()).toBeNull();
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera();
+    const parts = createComposer(renderer, scene, camera);
+    expect(createWebGpuPipeline).toHaveBeenCalledTimes(1);
+    expect(parts.composer).toBe(fakePipelineParts.composer);
+
+    // * Per-level bloom re-tune on WebGPU pipeline updates strength/radius/threshold without WebGL mip rebuild.
+    setBloomPipeline(parts, "display", { levelId: "backrooms" });
+    expect(parts.bloomPass.threshold).toBeCloseTo(0.62, 5);
+    expect(parts.bloomPass.radius).toBeCloseTo(0.4, 5);
+
+    // * applySceneTextureAnisotropy supports WebGPURenderer's top-level getMaxAnisotropy().
+    const tex = new THREE.Texture();
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = 1;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ map: tex }));
+    scene.add(mesh);
+    applySceneTextureAnisotropy(renderer, scene, { anisotropy: 8 });
+    expect(tex.anisotropy).toBe(8);
+  });
+
+  it("exposes Cart Rave TSL builders & ReflectorNode mirror parity cleanly (M4 GFX-03)", async () => {
+    const tsl = await import("../../src/webgpu/cartRaveTsl.js");
+
+    // * Verify WebGL mode never exposes getWebGpuTsl()
+    await createRendererAsync(document.createElement("canvas"), {
+      requestedBackend: "webgl",
+      createWebGlFallback: () => ({ isWebGLRenderer: true }),
+    });
+    expect(getWebGpuTsl()).toBeNull();
+
+    // * Verify all Cart Rave & shared FX TSL material factories build NodeMaterials with uniform proxies
+    const laser = tsl.createLaserBeamTsl(0xff2bd6, 0.45, 1.2);
+    expect(laser.uniforms.uOpacity.value).toBeCloseTo(0.45, 5);
+    laser.uniforms.uTime.value = 3.5;
+    expect(laser.uniforms.uTime.value).toBeCloseTo(3.5, 5);
+
+    const streak = tsl.createRamBoostStreakTsl(true);
+    expect(streak.uniforms.uIsCore.value).toBe(1);
+
+    const ring = tsl.createKoRingTsl(new THREE.Color(0x22e6ff));
+    const core = tsl.createKoCoreFlashTsl(new THREE.Color(0xff2bd6));
+    expect(ring.uniforms.uIntensity.value).toBe(1);
+    expect(core.uniforms.uIntensity.value).toBe(1);
+
+    const plasma = tsl.createPlasmaFireballTsl(new THREE.Color(0xffffff), new THREE.Color(0xff2bd6), new THREE.Color(0xff6600), 1, 0);
+    const shock = tsl.createShockwaveTsl(new THREE.Color(0xffffff), new THREE.Color(0x22e6ff), 2, 1.1);
+    const flare = tsl.createShaftFlareTsl(new THREE.Color(0xffffff), new THREE.Color(0xff2bd6), new THREE.Vector2(1, 0), 0.8);
+    expect(plasma.uniforms.uSeed.value).toBe(1);
+    expect(shock.uniforms.uIntensity.value).toBeCloseTo(1.1, 5);
+    expect(flare.uniforms.uBlastBias.value).toBeCloseTo(0.8, 5);
+
+    const sky = tsl.createNeonVoidSkyTsl({ pink: 0xff2bd6, cyan: 0x22e6ff, violet: 0x7a2bff, yellow: 0xffe53d, voidHex: 0x0a0520 }, false);
+    const beam = tsl.createVolumetricBeamTsl(new THREE.Color(0xff2bd6), 0.3);
+    const haze = tsl.createMoatClubHazeTsl({ pink: 0xff2bd6, cyan: 0x22e6ff, violet: 0x6b22d6 });
+    expect(sky.uniforms.uQuality.value).toBe(1);
+    expect(beam.uniforms.uOpacity.value).toBeCloseTo(0.3, 5);
+    expect(haze.uniforms.uTime.value).toBe(0);
+
+    // * ReflectorNode vinyl floor preserves cheapMirror metadata
+    const refl = tsl.createRecordReflectorTsl(new THREE.RingGeometry(4, 24, 16, 1), {
+      textureSize: 512,
+      colorHex: 0x111111,
+      yOffset: 0.251,
+      getExcludeRoots: () => [],
+    });
+    expect(refl.userData.cheapMirror).toBe(true);
+    expect(refl.userData.isWebGpuReflector).toBe(true);
+    expect(refl.position.y).toBeCloseTo(0.251, 5);
+
+    // * Cart pattern/wear TSL adapter upgrades MeshPhysicalMaterial without touching cartRaveGltf.js
+    const cartMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshPhysicalMaterial({ color: 0xff2bd6, roughness: 0.35 }),
+    );
+    const patternUniforms = {
+      uPatternMask: { value: null },
+      uPatternRepeat: { value: 2 },
+      uPatternStrength: { value: 0.7 },
+      uPatternMulticolor: { value: 0 },
+      uPatternTint: { value: new THREE.Color(0xff2bd6) },
+      uPatternEmissive: { value: new THREE.Color(0xff2bd6) },
+      uPatternAccentA: { value: new THREE.Color(0xff2bd6) },
+      uPatternAccentB: { value: new THREE.Color(0x22e6ff) },
+      uPatternAccentC: { value: new THREE.Color(0xffe53d) },
+      uFoilStrength: { value: 1 },
+      uFoilNeon: { value: new THREE.Color(0xff2bd6) },
+    };
+    const upgraded = tsl.upgradeCartMaterialToTsl(cartMesh, patternUniforms, false);
+    expect(/** @type {any} */ (upgraded)._isCartTslUpgraded).toBe(true);
+    expect(cartMesh.material).toBe(upgraded);
+  });
+});

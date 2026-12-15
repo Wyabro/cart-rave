@@ -23,6 +23,7 @@
 import * as THREE from "three";
 
 import { resetCartPulseScale } from "./animations.js";
+import { getWebGpuTsl } from "./scene.js";
 import { getWaterDeathSurfaceY, spawnWaterDeathBurst } from "./effects/waterDeathFx.js";
 import { isLowQualityMode } from "./utils.js";
 
@@ -559,6 +560,8 @@ const SHAFT_FLARE_FRAGMENT_SHADER = /* glsl */ `
  * @returns {THREE.ShaderMaterial}
  */
 function makePlasmaFireballMaterial(hotColor, neonColor, emberColor, seed, shellMode) {
+  const tsl = getWebGpuTsl();
+  if (tsl) return /** @type {any} */ (tsl.createPlasmaFireballTsl(hotColor, neonColor, emberColor, seed, shellMode));
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -588,6 +591,8 @@ function makePlasmaFireballMaterial(hotColor, neonColor, emberColor, seed, shell
  * @returns {THREE.ShaderMaterial}
  */
 function makeShockwaveMaterial(hotColor, neonColor, seed, intensity) {
+  const tsl = getWebGpuTsl();
+  if (tsl) return /** @type {any} */ (tsl.createShockwaveTsl(hotColor, neonColor, seed, intensity));
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -615,6 +620,8 @@ function makeShockwaveMaterial(hotColor, neonColor, seed, intensity) {
  * @returns {THREE.ShaderMaterial}
  */
 function makeShaftFlareMaterial(hotColor, neonColor, blastDir, blastBias) {
+  const tsl = getWebGpuTsl();
+  if (tsl) return /** @type {any} */ (tsl.createShaftFlareTsl(hotColor, neonColor, blastDir, blastBias));
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,

@@ -38,6 +38,8 @@
  *                                               use post-tonemap UnsignedByte mips (no rebuild
  *                                               hitch on Storerooms swap). hdr = prior split
  *                                               (Classic/Sundial HDR HalfFloat, Storerooms display)
+ *   ?renderer=webgl|webgpu                    — opt-in renderer backend (M4 GFX-02). Default webgl.
+ *                                               webgpu falls back automatically to webgl if unavailable.
  *
  * Inspired by LAAS (fable5-world-demo) process tooling — process only, not their engine.
  */
@@ -71,6 +73,7 @@
  * @property {"og" | "v2"} floor Classic High vinyl profile (see ?floor=)
  * @property {"v2" | "mid" | "og"} bloom Bloom knob profile (see ?bloom=)
  * @property {"display" | "hdr"} bloomPipe Unified display-referred vs split HDR (see ?bloompipe=)
+ * @property {"webgl" | "webgpu"} renderer Requested renderer backend (see ?renderer=)
  */
 
 /** Named review poses — consumed via ?shot= (tools/shoot.mjs passes the key through the URL). */
@@ -233,6 +236,12 @@ function parseDebugParams(search) {
   /** @type {"display" | "hdr"} */
   const bloomPipe = bloomPipeRaw === "hdr" ? "hdr" : "display";
 
+  // * Renderer backend opt-in (M4 GFX-02) — default webgl; ?renderer=webgpu requests
+  // * WebGPURenderer with automatic fallback to WebGLRenderer if unavailable or init fails.
+  const rendererRaw = (params.get("renderer") || "").trim().toLowerCase();
+  /** @type {"webgl" | "webgpu"} */
+  const renderer = rendererRaw === "webgpu" ? "webgpu" : "webgl";
+
   return {
     ablate,
     postmin,
@@ -249,6 +258,7 @@ function parseDebugParams(search) {
     floor,
     bloom,
     bloomPipe,
+    renderer,
   };
 }
 

@@ -1,0 +1,486 @@
+/**
+ * webgpuBackend.js — Optional Three.js 0.187 WebGPU renderer & TSL RenderPipeline (M4 GFX-02).
+ *
+ * Loaded strictly via dynamic `import()` when `?renderer=webgpu` is requested so
+ * WebGL players pay 0 KB of WebGPU/TSL bundle cost (isolated in Vite's `three-webgpu` chunk).
+ *
+ * Contract:
+ *   - `createWebGpuRenderer()` verifies a genuine WebGPU backend (not Three's internal
+ *     WebGL fallback) so any unavailable/failed init falls back cleanly to Cart Clash's
+ *     shipping `THREE.WebGLRenderer` path.
+ *   - `createWebGpuPipeline()` builds `pass -> renderOutput -> BloomNode -> arcadeFxNode -> FXAANode`
+ *     and returns a composer-compatible adapter matching `createComposer()`'s return shape.
+ */
+
+import * as THREE from "three";
+import { WebGPURenderer, RenderPipeline, PMREMGenerator } from "three/webgpu";
+import {
+  pass,
+  renderOutput,
+  uniform,
+  Fn,
+  If,
+  vec2,
+  vec3,
+  vec4,
+  float,
+  uv,
+  screenCoordinate,
+  convertToTexture,
+  length,
+  abs,
+  exp,
+  floor,
+  fract,
+  sin,
+  cos,
+  mod,
+  smoothstep,
+  step,
+  dot,
+  mix,
+  clamp,
+  max,
+  min,
+  pow,
+  atan,
+  normalize,
+  select,
+} from "three/tsl";
+import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
+import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
+import * as cartRaveTsl from "./cartRaveTsl.js";
+
+/** Lazy Cart Rave TSL material & ReflectorNode factories (M4 GFX-03). */
+export const tsl = cartRaveTsl;
+
+/**
+ * Deterministic 1D hash matching `ArcadeFxShader` (`fract(sin(n) * 43758.5453)`).
+ * @param {any} n
+ */
+function tslHash(n) {
+  return fract(sin(n).mul(43758.5453));
+}
+
+/**
+ * Builds the TSL port of `ArcadeFxShader` (src/scene.js) operating on a display-referred
+ * texture node. Preserves every uniform name and visual rule (KO/hit shockwaves, chromatic
+ * aberration, scanlines, Storerooms VHS, ART-FILTER-1 smooth vignette, kill flash, Sudden
+ * Death edge heat, and ±1 LSB triangular-PDF dither).
+ *
+ * @param {any} inputTexNode TextureNode (from `convertToTexture(bloomed)`).
+ * @param {Record<string, any>} u Uniform nodes map.
+ * @param {any} uEnabled Uniform float (0 or 1) gating the arcade pass live.
+ */
+function buildArcadeFxNode(inputTexNode, u, uEnabled) {
+  return Fn(() => {
+    const baseUv = uv();
+    const baseColor = inputTexNode.sample(baseUv);
+
+    const sampleUv = baseUv.toVar();
+    const center = vec2(0.5, 0.5);
+    const aspect = vec2(u.uResolution.x.div(max(u.uResolution.y, float(1.0))), float(1.0));
+    const dirA = baseUv.sub(center).mul(aspect);
+    const distA = length(dirA);
+    const dir = baseUv.sub(center);
+    const dist = length(dir);
+    const dirN = select(distA.greaterThan(1e-4), dirA.div(max(distA, float(1e-4))), vec2(0.0, 1.0));
+
+    // * KO shockwave ring UV warp
+    const shockRing = float(0.0).toVar();
+    If(u.uFlash.greaterThan(0.001).and(u.uShock.lessThan(0.999)), () => {
+      const radius = u.uShock.mul(u.uShock).mul(0.92);
+      const band = abs(distA.sub(radius));
+      const width = float(0.028).add(u.uShock.mul(0.04));
+      shockRing.assign(exp(band.mul(band).negate().div(width.mul(width))));
+      const shockWarp = shockRing.mul(u.uFlash).mul(float(0.012).mul(float(1.0).sub(u.uShock.mul(0.55))));
+      sampleUv.addAssign(dirN.mul(shockWarp).div(aspect));
+    });
+
+    // * Hard-hit mini-shock UV warp
+    const hitRing = float(0.0).toVar();
+    If(u.uHitStrength.greaterThan(0.001).and(u.uHitShock.lessThan(0.999)), () => {
+      const radius = u.uHitShock.mul(u.uHitShock).mul(0.58);
+      const band = abs(distA.sub(radius));
+      const width = float(0.022).add(u.uHitShock.mul(0.03));
+      hitRing.assign(exp(band.mul(band).negate().div(width.mul(width))));
+      const hitWarp = hitRing.mul(u.uHitStrength).mul(float(0.006).mul(float(1.0).sub(u.uHitShock.mul(0.5))));
+      sampleUv.addAssign(dirN.mul(hitWarp).div(aspect));
+    });
+
+    // * VHS jitter, tracking band, and rare tear (Storerooms)
+    const trackBand = float(0.0).toVar();
+    const tear = float(0.0).toVar();
+    If(u.uVhsAmount.greaterThan(0.001), () => {
+      const line = floor(baseUv.y.mul(u.uResolution.y));
+      const lineNoise = tslHash(line.mul(0.137).add(floor(u.uTime.mul(47.0)).mul(3.117)));
+      sampleUv.x.addAssign(lineNoise.sub(0.5).mul(float(1.4).div(max(u.uResolution.x, float(1.0)))).mul(u.uVhsAmount));
+
+      const phase = mod(u.uTime, max(u.uVhsTrackPeriod, float(0.001)));
+      If(phase.lessThan(1.1), () => {
+        const bandY = float(1.0).sub(phase.div(1.1));
+        trackBand.assign(float(1.0).sub(smoothstep(0.0, 0.035, abs(baseUv.y.sub(bandY)))).mul(u.uVhsAmount));
+        sampleUv.x.addAssign(trackBand.mul(float(7.0).div(max(u.uResolution.x, float(1.0)))));
+      });
+
+      const tearClock = mod(u.uTime.mul(0.31).add(7.3), max(u.uVhsTrackPeriod.mul(1.65), float(0.001)));
+      If(tearClock.lessThan(0.28), () => {
+        const tearY = fract(sin(floor(u.uTime.mul(0.31).add(7.3)).mul(12.9898)).mul(43758.5453));
+        const tearW = float(0.045).add(float(0.03).mul(tslHash(floor(u.uTime.mul(2.0)))));
+        tear.assign(float(1.0).sub(smoothstep(0.0, tearW, abs(baseUv.y.sub(tearY)))).mul(u.uVhsAmount));
+        const tearAge = tearClock.div(0.28);
+        sampleUv.x.addAssign(
+          tear.mul(float(22.0).div(max(u.uResolution.x, float(1.0)))).mul(float(1.0).sub(tearAge.mul(0.7))),
+        );
+        sampleUv.y.addAssign(
+          tear.mul(float(3.0).div(max(u.uResolution.y, float(1.0)))).mul(sin(u.uTime.mul(40.0))),
+        );
+      });
+    });
+
+    // * Chromatic aberration
+    const aberration = u.uAberration
+      .mul(float(1.0).add(u.uVhsAmount.mul(0.35).mul(sin(u.uTime.mul(1.05)))))
+      .add(shockRing.mul(u.uFlash).mul(0.018))
+      .add(hitRing.mul(u.uHitStrength).mul(0.01))
+      .add(tear.mul(0.012));
+
+    const offset = /** @type {any} */ (
+      select(dist.greaterThan(1e-4), normalize(dir).mul(dist).mul(aberration), vec2(0.0, 0.0))
+    );
+    const r = inputTexNode.sample(sampleUv.add(offset)).r;
+    const g = inputTexNode.sample(sampleUv).g;
+    const b = inputTexNode.sample(sampleUv.sub(offset)).b;
+    const rgb = vec3(r, g, b).toVar();
+
+    // * Scanlines
+    const scanline = sin(screenCoordinate.y.mul(u.uScanlineDensity)).mul(0.018);
+    rgb.subAssign(scanline);
+
+    // * VHS tape noise, green-tinted monochrome mix, security-cam bracket & REC dot
+    If(u.uVhsAmount.greaterThan(0.001), () => {
+      const n = tslHash(dot(baseUv.mul(u.uResolution), vec2(0.129898, 0.78233)).add(u.uTime.mul(60.0)));
+      rgb.addAssign(n.sub(0.5).mul(u.uVhsNoise).mul(u.uVhsAmount));
+      rgb.addAssign(trackBand.mul(0.06));
+      rgb.addAssign(tear.mul(0.08));
+      const mono = dot(rgb, vec3(0.299, 0.587, 0.114));
+      rgb.assign(mix(rgb, vec3(0.86, 1.07, 0.98).mul(mono), u.uVhsAmount.mul(0.24)));
+
+      const frame = min(baseUv, vec2(1.0, 1.0).sub(baseUv)).sub(0.054).mul(u.uResolution);
+      const minFrame = min(frame.x, frame.y);
+      const maxFrame = max(frame.x, frame.y);
+      const bracket = step(0.0, minFrame)
+        .mul(float(1.0).sub(smoothstep(1.0, 2.0, minFrame)))
+        .mul(step(maxFrame, 24.0));
+      rgb.assign(mix(rgb, vec3(0.87, 0.98, 0.91), bracket.mul(0.6).mul(u.uVhsAmount)));
+
+      const rec = float(1.0).sub(smoothstep(3.0, 4.0, length(baseUv.sub(vec2(0.073, 0.923)).mul(u.uResolution))));
+      rgb.assign(
+        mix(rgb, vec3(0.98, 0.12, 0.06), rec.mul(u.uVhsAmount).mul(float(0.75).add(float(0.25).mul(sin(u.uTime.mul(4.0)))))),
+      );
+    });
+
+    // * KO static burst on Storerooms
+    If(u.uVhsAmount.greaterThan(0.001).and(u.uFlash.greaterThan(0.001)), () => {
+      const sn = tslHash(dot(baseUv.mul(u.uResolution), vec2(0.271, 0.593)).add(floor(u.uTime.mul(90.0))));
+      const lineSn = tslHash(floor(baseUv.y.mul(u.uResolution.y).mul(0.5)).add(floor(u.uTime.mul(30.0)).mul(1.7)));
+      const staticMix = u.uFlash.mul(u.uVhsAmount).mul(0.72);
+      rgb.assign(mix(rgb, vec3(sn, sn, sn), staticMix.mul(0.55)));
+      rgb.addAssign(lineSn.sub(0.5).mul(staticMix).mul(0.12));
+      const luma = dot(rgb, vec3(0.299, 0.587, 0.114));
+      rgb.assign(mix(rgb, vec3(luma, luma, luma), staticMix.mul(0.35)));
+    });
+
+    // * ART-FILTER-1 smooth vignette ramp
+    const vigOn = clamp(u.uVignette.mul(2.0), 0.0, 1.0);
+    const vigRaw = smoothstep(float(0.8), u.uVignette.mul(0.5), dist.mul(u.uVignette.mul(0.5).add(0.5)));
+    const vig = /** @type {any} */ (
+      select(vigOn.greaterThan(0.001), mix(float(1.0), vigRaw, vigOn), float(1.0))
+    );
+    rgb.mulAssign(vig);
+
+    // * Kill-confirm flash
+    const flashFalloff = float(1.0).sub(smoothstep(0.15, 0.75, dist));
+    rgb.assign(mix(rgb, vec3(1.0, 1.0, 1.0), u.uFlash.mul(0.2).mul(flashFalloff)));
+
+    // * Expanding KO prism edge
+    If(shockRing.greaterThan(0.01), () => {
+      const prism = mix(vec3(1.0, 0.25, 0.85), vec3(0.25, 0.9, 1.0), fract(distA.mul(3.0).add(u.uShock)));
+      rgb.addAssign(prism.mul(shockRing).mul(u.uFlash).mul(0.55).mul(float(1.0).sub(u.uShock.mul(0.35))));
+    });
+
+    // * Hard-hit prism edge
+    If(hitRing.greaterThan(0.01), () => {
+      const hitPrism = mix(vec3(0.85, 0.95, 1.0), vec3(0.35, 0.85, 1.0), fract(distA.mul(4.0).add(u.uHitShock)));
+      rgb.addAssign(hitPrism.mul(hitRing).mul(u.uHitStrength).mul(0.42).mul(float(1.0).sub(u.uHitShock.mul(0.4))));
+    });
+
+    // * Sudden Death edge heat
+    If(u.uSuddenDeath.greaterThan(0.001), () => {
+      const edgeDist = min(min(baseUv.x, float(1.0).sub(baseUv.x)), min(baseUv.y, float(1.0).sub(baseUv.y)));
+      const edgeGlow = float(1.0).sub(smoothstep(0.0, 0.16, edgeDist));
+      const pulse = float(0.55).add(float(0.45).mul(sin(u.uTime.mul(3.4))));
+      const ang = atan(dirA.y, dirA.x);
+      const raysRaw = float(0.5).add(float(0.5).mul(sin(ang.mul(10.0).add(u.uTime.mul(2.2)))));
+      const rays = pow(clamp(raysRaw, 0.0, 1.0), float(3.0));
+      const heat = edgeGlow.mul(float(0.55).add(float(0.45).mul(rays))).mul(pulse).mul(u.uSuddenDeath);
+      rgb.addAssign(vec3(1.0, 0.1, 0.32).mul(heat).mul(0.28));
+      rgb.assign(mix(rgb, rgb.mul(vec3(1.05, 0.92, 0.95)), u.uSuddenDeath.mul(0.08).mul(float(1.0).sub(edgeGlow))));
+    });
+
+    // * Deterministic ±1 LSB triangular-PDF dither (gated off on true black)
+    const d0 = fract(sin(dot(screenCoordinate.xy, vec2(12.9898, 78.233))).mul(43758.5453));
+    const d1 = fract(sin(dot(screenCoordinate.xy, vec2(39.3468, 11.1353))).mul(24634.6345));
+    const maxCh = /** @type {any} */ (max(rgb.r, max(rgb.g, rgb.b)));
+    const ditherGate = step(float(1.0 / 255.0), maxCh);
+    rgb.addAssign(d0.sub(d1).div(255.0).mul(ditherGate));
+
+    const fxOut = vec4(rgb, float(1.0));
+    return mix(baseColor, fxOut, uEnabled);
+  })();
+}
+
+/**
+ * Creates a WebGPU-compatible PMREMGenerator for RoomEnvironment and arena IBL captures.
+ * @param {any} renderer
+ */
+export function createPmremGenerator(renderer) {
+  return new PMREMGenerator(renderer);
+}
+
+/**
+ * Initializes a genuine Three.js `WebGPURenderer` on `canvas`.
+ * Throws if `navigator.gpu` is unavailable, `init()` rejects, or Three.js fell back
+ * internally to WebGL2 — so the caller can fall back cleanly to our shipping WebGLRenderer.
+ *
+ * @param {HTMLCanvasElement} canvas
+ * @param {{
+ *   pixelRatio: number,
+ *   width: number,
+ *   height: number,
+ *   clearColor: number,
+ *   toneMapping: THREE.ToneMapping,
+ *   toneMappingExposure: number,
+ *   onDeviceLost?: (info: any) => void,
+ * }} opts
+ * @returns {Promise<any>}
+ */
+export async function createWebGpuRenderer(canvas, opts) {
+  if (typeof navigator === "undefined" || !("gpu" in navigator) || !navigator.gpu) {
+    throw new Error("WebGPU unavailable: navigator.gpu is not supported in this environment.");
+  }
+
+  const renderer = new WebGPURenderer({
+    canvas,
+    antialias: false,
+    powerPreference: "high-performance",
+    forceWebGL: false,
+  });
+
+  try {
+    await renderer.init();
+  } catch (err) {
+    try {
+      renderer.dispose();
+    } catch {
+      /* best-effort cleanup */
+    }
+    throw err;
+  }
+
+  const backend = /** @type {any} */ (renderer.backend);
+  if (!backend?.isWebGPUBackend) {
+    try {
+      renderer.dispose();
+    } catch {
+      /* best-effort cleanup */
+    }
+    throw new Error("WebGPURenderer did not acquire a native WebGPU backend.");
+  }
+
+  if (backend.device?.lost && typeof opts.onDeviceLost === "function") {
+    backend.device.lost.then((info) => {
+      opts.onDeviceLost?.(info);
+    }).catch(() => {
+      /* ignore */
+    });
+  }
+
+  renderer.setPixelRatio(opts.pixelRatio);
+  renderer.setSize(opts.width, opts.height);
+  renderer.setClearColor(opts.clearColor, 1);
+  renderer.toneMapping = opts.toneMapping;
+  renderer.toneMappingExposure = opts.toneMappingExposure;
+  /** @type {any} */ (renderer)._isCartClashWebGpu = true;
+  return renderer;
+}
+
+/**
+ * Builds the TSL `RenderPipeline` post-processing stack matching `createComposer()`'s
+ * display-referred pipeline order: `pass -> renderOutput -> BloomNode -> arcadeFxNode -> FXAANode`.
+ * Returns a composer-compatible adapter so `main.js` and `scene.js` drive WebGL and WebGPU
+ * through the same interface.
+ *
+ * @param {any} renderer Initialized `WebGPURenderer`.
+ * @param {THREE.Scene} scene
+ * @param {THREE.PerspectiveCamera} camera
+ * @param {{
+ *   bloomCfg: { strength: number, radius: number, threshold: number, smoothWidth?: number },
+ *   bloomScale: number,
+ *   bloomStrengthMul: number,
+ *   arcadeCfg: { aberration: number, scanlineDensity: number, vignette: number },
+ *   bloomEnabled: boolean,
+ *   arcadeEnabled: boolean,
+ *   fxaaEnabled: boolean,
+ *   width: number,
+ *   height: number,
+ *   pixelRatio: number,
+ * }} opts
+ */
+export function createWebGpuPipeline(renderer, scene, camera, opts) {
+  const pipeline = new RenderPipeline(renderer);
+  const scenePass = pass(scene, camera);
+  const sceneColor = scenePass.getTextureNode("output");
+
+  // * Display-referred grading (matches WebGL OutputPass before bloom).
+  const graded = renderOutput(sceneColor);
+
+  const initialStrength = opts.bloomCfg.strength * opts.bloomStrengthMul;
+  const bloomNode = bloom(graded, initialStrength, opts.bloomCfg.radius, opts.bloomCfg.threshold);
+  const uBloomEnabled = uniform(opts.bloomEnabled ? 1.0 : 0.0);
+  const bloomed = graded.add(bloomNode.mul(uBloomEnabled));
+
+  // * Arcade FX uniforms (identical names & defaults to WebGL ArcadeFxShader).
+  const resVec = new THREE.Vector2(opts.width, opts.height);
+  const arcadeUniformNodes = {
+    uTime: uniform(0.0),
+    uResolution: uniform(resVec),
+    uAberration: uniform(opts.arcadeCfg.aberration),
+    uScanlineDensity: uniform(opts.arcadeCfg.scanlineDensity),
+    uVignette: uniform(opts.arcadeCfg.vignette),
+    uFlash: uniform(0.0),
+    uShock: uniform(1.0),
+    uHitStrength: uniform(0.0),
+    uHitShock: uniform(1.0),
+    uSuddenDeath: uniform(0.0),
+    uVhsAmount: uniform(0.0),
+    uVhsNoise: uniform(0.035),
+    uVhsTrackPeriod: uniform(9.5),
+  };
+  const uArcadeEnabled = uniform(opts.arcadeEnabled ? 1.0 : 0.0);
+  const arcadeOut = buildArcadeFxNode(convertToTexture(bloomed), arcadeUniformNodes, uArcadeEnabled);
+
+  // * FXAA toggleable live via uniform blend.
+  const uFxaaEnabled = uniform(opts.fxaaEnabled ? 1.0 : 0.0);
+  const fxaaOut = /** @type {any} */ (fxaa(arcadeOut));
+  pipeline.outputNode = mix(/** @type {any} */ (arcadeOut), fxaaOut, uFxaaEnabled);
+
+  // * Composer-compatible adapter returned to scene.js / main.js.
+  const bloomResolution = new THREE.Vector2(
+    Math.max(1, Math.floor(opts.width * opts.bloomScale)),
+    Math.max(1, Math.floor(opts.height * opts.bloomScale)),
+  );
+  const bloomPass = {
+    isWebGpu: true,
+    resolution: bloomResolution,
+    userData: {
+      bloomScale: opts.bloomScale,
+      bloomPipelineMode: "display",
+      bloomMipType: THREE.UnsignedByteType,
+      isWebGpu: true,
+    },
+    get enabled() {
+      return uBloomEnabled.value > 0.5;
+    },
+    set enabled(v) {
+      uBloomEnabled.value = v ? 1.0 : 0.0;
+    },
+    get strength() {
+      return bloomNode.strength.value;
+    },
+    set strength(v) {
+      bloomNode.strength.value = v;
+    },
+    get radius() {
+      return bloomNode.radius.value;
+    },
+    set radius(v) {
+      bloomNode.radius.value = v;
+    },
+    get threshold() {
+      return bloomNode.threshold.value;
+    },
+    set threshold(v) {
+      bloomNode.threshold.value = v;
+    },
+  };
+
+  /** @type {Record<string, { value: any }>} */
+  const arcadeUniformsProxy = {};
+  for (const [key, node] of Object.entries(arcadeUniformNodes)) {
+    arcadeUniformsProxy[key] = {
+      get value() {
+        return node.value;
+      },
+      set value(v) {
+        node.value = v;
+      },
+    };
+  }
+  const arcadePass = {
+    isWebGpu: true,
+    uniforms: arcadeUniformsProxy,
+    get enabled() {
+      return uArcadeEnabled.value > 0.5;
+    },
+    set enabled(v) {
+      uArcadeEnabled.value = v ? 1.0 : 0.0;
+    },
+  };
+
+  const fxaaResVec = new THREE.Vector2(
+    1 / Math.max(1, opts.width * opts.pixelRatio),
+    1 / Math.max(1, opts.height * opts.pixelRatio),
+  );
+  const fxaaPass = {
+    isWebGpu: true,
+    material: {
+      uniforms: {
+        resolution: { value: fxaaResVec },
+      },
+    },
+    get enabled() {
+      return uFxaaEnabled.value > 0.5;
+    },
+    set enabled(v) {
+      uFxaaEnabled.value = v ? 1.0 : 0.0;
+    },
+  };
+
+  const outputPass = {
+    isWebGpu: true,
+    enabled: true,
+  };
+
+  const composer = {
+    isWebGpuPipeline: true,
+    pipeline,
+    passes: [],
+    renderTarget1: null,
+    renderTarget2: null,
+    render() {
+      pipeline.render();
+    },
+    setPixelRatio(pr) {
+      renderer.setPixelRatio(pr);
+    },
+    setSize(w, h) {
+      renderer.setSize(w, h);
+    },
+    dispose() {
+      pipeline.dispose();
+    },
+  };
+
+  return { composer, bloomPass, arcadePass, fxaaPass, outputPass };
+}

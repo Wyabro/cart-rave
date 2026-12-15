@@ -284,26 +284,31 @@ export function setEnvironmentIntensity(scene, intensity) {
  * @returns {{ envTexture: THREE.Texture, dispose: () => void }}
  */
 export function setupSceneEnvironment(renderer, scene) {
-  // * Suppress ANGLE/HLSL X4122 precision warnings from the PMREM convolution shader.
-  // * These are harmless float-to-double warnings on Windows/DirectX (Three.js issue #32692).
-  // * The patch filters only X4122; real shader compile/link errors are still logged.
-  const gl = /** @type {(WebGLRenderingContext | WebGL2RenderingContext) & { _x4122Suppressed?: boolean }} */ (renderer.getContext());
-  if (gl && !gl._x4122Suppressed) {
-    const origGetProgramInfoLog = gl.getProgramInfoLog.bind(gl);
-    gl.getProgramInfoLog = function (program) {
-      const log = origGetProgramInfoLog(program);
-      if (!log || !log.includes('warning X4122')) return log;
-      return log
-        .split('\n')
-        .filter((l) => !l.includes('warning X4122'))
-        .join('\n')
-        .trim();
-    };
-    gl._x4122Suppressed = true;
+  const isWebGpu = isWebGpuRenderer(renderer);
+  if (!isWebGpu) {
+    // * Suppress ANGLE/HLSL X4122 precision warnings from the PMREM convolution shader.
+    // * These are harmless float-to-double warnings on Windows/DirectX (Three.js issue #32692).
+    // * The patch filters only X4122; real shader compile/link errors are still logged.
+    const gl = /** @type {(WebGLRenderingContext | WebGL2RenderingContext) & { _x4122Suppressed?: boolean }} */ (renderer.getContext());
+    if (gl && typeof gl.getProgramInfoLog === "function" && !gl._x4122Suppressed) {
+      const origGetProgramInfoLog = gl.getProgramInfoLog.bind(gl);
+      gl.getProgramInfoLog = function (program) {
+        const log = origGetProgramInfoLog(program);
+        if (!log || !log.includes('warning X4122')) return log;
+        return log
+          .split('\n')
+          .filter((l) => !l.includes('warning X4122'))
+          .join('\n')
+          .trim();
+      };
+      gl._x4122Suppressed = true;
+    }
   }
 
-  const pmremGenerator = new THREE.PMREMGenerator(renderer);
-  pmremGenerator.compileEquirectangularShader();
+  const pmremGenerator = isWebGpu && webgpuBackendModule
+    ? webgpuBackendModule.createPmremGenerator(renderer)
+    : new THREE.PMREMGenerator(renderer);
+  pmremGenerator.compileEquirectangularShader?.();
 
   const roomEnvironment = new RoomEnvironment();
   const envTexture = pmremGenerator.fromScene(roomEnvironment).texture;
@@ -335,7 +340,7 @@ export function setupSceneEnvironment(renderer, scene) {
 
 /** @type {THREE.Texture | null} Startup RoomEnvironment PMREM (the fallback probe). */
 let roomEnvTexture = null;
-/** @type {THREE.WebGLRenderTarget | null} Current arena capture, owned by this module. */
+/** @type {THREE.RenderTarget | null} Current arena capture, owned by this module. */
 let arenaEnvTarget = null;
 const _arenaProbePosition = new THREE.Vector3();
 
@@ -397,7 +402,9 @@ export function captureArenaEnvironment(renderer, scene, levelId) {
   }
   if (!wanted || !cfg) return false;
 
-  const generator = new THREE.PMREMGenerator(renderer);
+  const generator = isWebGpuRenderer(renderer) && webgpuBackendModule
+    ? webgpuBackendModule.createPmremGenerator(renderer)
+    : new THREE.PMREMGenerator(renderer);
   const prevTarget = renderer.getRenderTarget();
   try {
     _arenaProbePosition.set(0, cfg.probeHeight, 0);
@@ -991,6 +998,40 @@ function patchSafeCompileAsync(renderer) {
   };
 }
 
+/** @type {"webgl" | "webgpu"} Active renderer backend for diagnostics and tests (M4 GFX-02). */
+let activeRendererBackend = "webgl";
+/** @type {string | null} Reason WebGPU fell back to WebGL, or null when WebGL was requested / WebGPU succeeded. */
+let webgpuFallbackReason = null;
+/** @type {typeof import("./webgpu/webgpuBackend.js") | null} Cached dynamic WebGPU module once loaded. */
+let webgpuBackendModule = null;
+
+/**
+ * @param {any} renderer
+ * @returns {boolean}
+ */
+function isWebGpuRenderer(renderer) {
+  return Boolean(renderer && renderer._isCartClashWebGpu === true);
+}
+
+/** @returns {"webgl" | "webgpu"} */
+export function getActiveRendererBackend() {
+  return activeRendererBackend;
+}
+
+/** @returns {string | null} */
+export function getWebGpuFallbackReason() {
+  return webgpuFallbackReason;
+}
+
+/**
+ * Returns the Cart Rave TSL material/mirror factory table when WebGPU is active,
+ * or `null` on the default WebGL path (0 KB WebGPU bundle overhead for WebGL).
+ * @returns {typeof import("./webgpu/cartRaveTsl.js") | null}
+ */
+export function getWebGpuTsl() {
+  return activeRendererBackend === "webgpu" ? (webgpuBackendModule?.tsl ?? null) : null;
+}
+
 /**
  * Creates the WebGL renderer bound to the game canvas.
  *
@@ -1003,7 +1044,7 @@ function patchSafeCompileAsync(renderer) {
  * @param {HTMLCanvasElement} canvas Target canvas element.
  * @returns {THREE.WebGLRenderer}
  */
-export function createRenderer(canvas) {
+function createRenderer(canvas) {
   /** @type {THREE.WebGLRenderer} */
   let renderer;
   try {
@@ -1100,7 +1141,70 @@ export function createRenderer(canvas) {
     // * Dev-only perf probe: lets console tooling read renderer.info (draw calls, textures, programs).
     /** @type {any} */ (window).__cartRavePerf = { renderer };
   }
+  activeRendererBackend = "webgl";
   return renderer;
+}
+
+/**
+ * Creates the active game renderer: WebGL by default, or opt-in WebGPU (`?renderer=webgpu`,
+ * M4 GFX-02) with automatic fallback to the shipping WebGLRenderer if `navigator.gpu` is
+ * unavailable or WebGPU initialization fails.
+ *
+ * @param {HTMLCanvasElement} canvas Target canvas element.
+ * @param {{
+ *   requestedBackend?: "webgl" | "webgpu",
+ *   loadWebGpuBackend?: () => Promise<typeof import("./webgpu/webgpuBackend.js")>,
+ *   createWebGlFallback?: (canvas: HTMLCanvasElement) => any,
+ * }} [opts]
+ * @returns {Promise<any>}
+ */
+export async function createRendererAsync(canvas, opts = {}) {
+  const requested = opts.requestedBackend ?? getDebugParams().renderer;
+  const fallbackFactory = opts.createWebGlFallback ?? createRenderer;
+  webgpuFallbackReason = null;
+
+  if (requested !== "webgpu") {
+    activeRendererBackend = "webgl";
+    return fallbackFactory(canvas);
+  }
+
+  try {
+    const loader = opts.loadWebGpuBackend ?? (() => import("./webgpu/webgpuBackend.js"));
+    const mod = await loader();
+    const width = typeof window !== "undefined" ? window.innerWidth : 1280;
+    const height = typeof window !== "undefined" ? window.innerHeight : 720;
+    const pixelRatio = effectivePixelRatio(width, height, false);
+    const renderer = await mod.createWebGpuRenderer(canvas, {
+      pixelRatio,
+      width,
+      height,
+      clearColor: FOG_CONFIG.color,
+      toneMapping: THREE.ACESFilmicToneMapping,
+      toneMappingExposure: resolveArenaExposure(),
+      onDeviceLost: (info) => {
+        const msg = info?.message || info?.reason || "unknown";
+        recordDiagEvent("perf", "webgpudevicelost", { reason: msg });
+        // eslint-disable-next-line no-console
+        console.warn("[CartRave] WebGPU device LOST —", msg);
+      },
+    });
+    webgpuBackendModule = mod;
+    activeRendererBackend = "webgpu";
+    setRendererRef(renderer);
+    if (import.meta.env.DEV && typeof window !== "undefined") {
+      /** @type {any} */ (window).__cartRavePerf = { renderer };
+    }
+    return renderer;
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    webgpuFallbackReason = reason;
+    webgpuBackendModule = null;
+    activeRendererBackend = "webgl";
+    recordDiagEvent("perf", "webgpu_fallback", { reason });
+    // eslint-disable-next-line no-console
+    console.warn(`[CartRave] WebGPU unavailable (${reason}) — falling back to WebGLRenderer.`);
+    return fallbackFactory(canvas);
+  }
 }
 
 /**
@@ -1151,7 +1255,7 @@ export function resolveComposerAntialias(knobs, pixelRatio) {
  * @param {number} samples
  */
 function applyComposerMsaa(composer, samples) {
-  if (!composer) return;
+  if (!composer || /** @type {any} */ (composer).isWebGpuPipeline) return;
   for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
     if (!rt || rt.samples === samples) continue;
     rt.samples = samples;
@@ -1169,7 +1273,12 @@ function applyComposerMsaa(composer, samples) {
  */
 export function applySceneTextureAnisotropy(renderer, scene, knobs = getQualityKnobs()) {
   if (!renderer || !scene || !(knobs.anisotropy > 0)) return;
-  const target = Math.min(knobs.anisotropy, renderer.capabilities.getMaxAnisotropy());
+  const maxAniso = typeof renderer.capabilities?.getMaxAnisotropy === "function"
+    ? renderer.capabilities.getMaxAnisotropy()
+    : typeof /** @type {any} */ (renderer).getMaxAnisotropy === "function"
+      ? /** @type {any} */ (renderer).getMaxAnisotropy()
+      : 1;
+  const target = Math.min(knobs.anisotropy, maxAniso);
   if (!(target > 1)) return;
   /** @type {Set<THREE.Texture>} */
   const seen = new Set();
@@ -1281,9 +1390,25 @@ export function setBloomPipeline(parts, mode, opts = {}) {
   const { composer, bloomPass, outputPass } = parts;
   if (!composer || !bloomPass || !outputPass) return;
   const display = mode === "display";
-  const targetType = display ? THREE.UnsignedByteType : THREE.HalfFloatType;
   const bp = /** @type {any} */ (bloomPass);
   const levelId = opts.levelId ?? null;
+
+  if (/** @type {any} */ (composer).isWebGpuPipeline) {
+    const tune = getDebugParams().bloomTune;
+    const base = resolveDisplayBloomConfig(levelId);
+    const cfg = tune
+      ? { ...base, ...Object.fromEntries(Object.entries(tune).filter(([, v]) => v !== undefined)) }
+      : base;
+    applyBloomSettings(bloomPass, cfg);
+    const bloomScale = bp.userData?.bloomScale ?? 1;
+    if (bloomScale < 1) {
+      bloomPass.strength = cfg.strength * (CONFIG.postFx?.bloomHalfResStrengthMul ?? 1.2);
+    }
+    bp.userData = { ...(bp.userData || {}), bloomPipelineMode: "display", bloomLevelId: levelId };
+    return;
+  }
+
+  const targetType = display ? THREE.UnsignedByteType : THREE.HalfFloatType;
 
   if (bp.userData?.bloomMipType !== targetType) {
     rebuildBloomMipType(bloomPass, targetType);
@@ -1363,6 +1488,27 @@ export function createComposer(renderer, scene, camera) {
       },
     );
   }
+  const bloomScale = CONFIG.postFx?.bloomHalfRes === false ? 1 : 0.5;
+  const bloomStrengthMul = bloomScale < 1 ? (CONFIG.postFx?.bloomHalfResStrengthMul ?? 1.2) : 1;
+
+  if (isWebGpuRenderer(renderer) && webgpuBackendModule) {
+    const pixelRatio = renderer.getPixelRatio();
+    const aa = resolveComposerAntialias(getQualityKnobs(), pixelRatio);
+    const knobs = getQualityKnobs();
+    return /** @type {any} */ (webgpuBackendModule.createWebGpuPipeline(renderer, scene, camera, {
+      bloomCfg,
+      bloomScale,
+      bloomStrengthMul,
+      arcadeCfg: CONFIG.postFx.arcade,
+      bloomEnabled: knobs.postFx,
+      arcadeEnabled: knobs.postFx,
+      fxaaEnabled: aa.fxaa,
+      width: window.innerWidth,
+      height: window.innerHeight,
+      pixelRatio,
+    }));
+  }
+
   const composer = new EffectComposer(renderer);
   const renderPass = new RenderPass(scene, camera);
   renderPass.clearColor = new THREE.Color(getFogColor());
@@ -1370,8 +1516,6 @@ export function createComposer(renderer, scene, camera) {
 
   // * Half-res bloom RTs (major bandwidth win). Strength compensated so the composite
   // * still reads like full-res neon. Arcade/VHS/flash already share one ShaderPass.
-  const bloomScale = CONFIG.postFx?.bloomHalfRes === false ? 1 : 0.5;
-  const bloomStrengthMul = bloomScale < 1 ? (CONFIG.postFx?.bloomHalfResStrengthMul ?? 1.2) : 1;
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(
       Math.max(1, Math.floor(window.innerWidth * bloomScale)),

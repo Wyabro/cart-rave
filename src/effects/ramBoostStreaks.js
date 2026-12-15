@@ -11,6 +11,7 @@ import * as Simulation from "../simulation.js";
 import * as GameState from "../stores/gameStore.js";
 import { CONFIG } from "../config.js";
 import { clamp } from "../utils.js";
+import { getWebGpuTsl } from "../scene.js";
 
 /** @typedef {{
  *   enabled: boolean,
@@ -180,6 +181,8 @@ function getStreakColorForBoost(hex, rb, charged, chargeMul = 1) {
  * @returns {THREE.ShaderMaterial}
  */
 function createRamBoostStreakMaterial(isCore) {
+  const tsl = getWebGpuTsl();
+  if (tsl) return /** @type {any} */ (tsl.createRamBoostStreakTsl(isCore));
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,

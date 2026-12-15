@@ -159,6 +159,15 @@ export default defineConfig(({ mode }) => ({
         // * mislabeled "animejs". Ordered groups here keep three in its own cache line.
         codeSplitting: {
           groups: [
+            // * Shared Three.js core must stay in the WebGL `three` chunk so `three`
+            // * never statically imports the lazy `three-webgpu` chunk.
+            { name: "three", test: /node_modules[/\\]three[/\\]build[/\\]three\.core\.js/ },
+            // * M4 GFX-02: keep optional WebGPU/TSL runtime out of the default WebGL `three`
+            // * chunk so WebGL players pay 0 KB when WebGPU is not selected.
+            {
+              name: "three-webgpu",
+              test: /node_modules[/\\]three[/\\](build[/\\]three\.(webgpu|tsl)|examples[/\\]jsm[/\\]tsl)/,
+            },
             // * One honest "three" chunk: core + examples/jsm addons version together and
             // * rolldown merges them regardless, so a single group keeps the name accurate.
             { name: "three", test: /node_modules[/\\]three[/\\]/ },

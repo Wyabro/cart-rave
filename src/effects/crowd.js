@@ -16,6 +16,7 @@ import { mergeStaticMeshesByMaterial } from "../utils/mergeStaticMeshes.js";
 import { registerMirrorExclude } from "../utils/cheapMirror.js";
 import { disposeObject3D } from "./meshHelpers.js";
 import { BEAT_MS, beatPhase } from "./beatClock.js";
+import { getWebGpuTsl } from "../scene.js";
 
 /** @typedef {import("../effects/ambientParticles.js").CartColorMap} CartColorMap */
 
@@ -81,6 +82,11 @@ function attachCrowdBeatBounce(mesh, capacity, layerIndex) {
   }
   mesh.geometry.setAttribute("aCrowdBeatAmp", new THREE.InstancedBufferAttribute(amp, 1));
   mesh.geometry.setAttribute("aCrowdBeatLag", new THREE.InstancedBufferAttribute(lag, 1));
+  const tsl = getWebGpuTsl();
+  if (tsl) {
+    tsl.applyCrowdBeatTsl(mesh, crowdBeatPhase, crowdBeatAmp);
+    return;
+  }
   const mat = /** @type {THREE.Material & { onBeforeCompile: Function }} */ (mesh.material);
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uCrowdBeatPhase = crowdBeatPhase;
@@ -903,18 +909,28 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     cards.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     cards.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
     cards.setIndex(new THREE.BufferAttribute(indices.subarray(0, placed * 6), 1));
-    const extras = new THREE.Mesh(cards, new THREE.MeshBasicMaterial({ map, alphaTest: 0.32, vertexColors: true }));
-    extras.material.onBeforeCompile = shader => {
-      shader.uniforms.uFanBeat = crowdBeatPhase;
-      shader.uniforms.uFanAmp = crowdBeatAmp;
-      shader.vertexShader = "uniform float uFanBeat, uFanAmp;\n" + shader.vertexShader.replace(
-        "#include <begin_vertex>", `#include <begin_vertex>
+    const tsl = getWebGpuTsl();
+    const extrasMat = tsl
+      ? tsl.createFanCardBeatTsl(map, crowdBeatPhase, crowdBeatAmp)
+      : new THREE.MeshBasicMaterial({ map, alphaTest: 0.32, vertexColors: true });
+    const extras = new THREE.Mesh(cards, extrasMat);
+    if (tsl) {
+      extras.onBeforeRender = () => {
+        /** @type {any} */ (extrasMat)._syncBeat?.();
+      };
+    } else {
+      extras.material.onBeforeCompile = shader => {
+        shader.uniforms.uFanBeat = crowdBeatPhase;
+        shader.uniforms.uFanAmp = crowdBeatAmp;
+        shader.vertexShader = "uniform float uFanBeat, uFanAmp;\n" + shader.vertexShader.replace(
+          "#include <begin_vertex>", `#include <begin_vertex>
         float fan = floor(float(gl_VertexID) * 0.25);
         float beat = uFanBeat * 6.283185 + sin(fan * 13.71) * 0.85;
         transformed.y += uFanAmp * (0.18 + 0.08 * sin(fan)) * (1.0 - cos(beat));
         transformed.x += uFanAmp * uv.y * 0.16 * sin(beat + fan);
         `);
-    };
+      };
+    }
     extras.name = "classicCrowdSilhouettes";
     extras.userData.noMerge = true;
     stadiumGroup.add(extras);

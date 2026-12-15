@@ -6,11 +6,11 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { setShatterEnvironment } from "../cartShatter.js";
-import { createPhysicalMaterial, getMaterialEnvMapIntensity } from "../scene.js";
+import { createPhysicalMaterial, getMaterialEnvMapIntensity, getWebGpuTsl } from "../scene.js";
 import { isLowQualityMode } from "../utils.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
 import { mergeStaticMeshesByMaterial } from "../utils/mergeStaticMeshes.js";
-import { installCheapMirrorPass, registerMirrorExclude } from "../utils/cheapMirror.js";
+import { installCheapMirrorPass, registerMirrorExclude, getMirrorExcludeRoots } from "../utils/cheapMirror.js";
 import { getDebugParams, applySceneAblation } from "../utils/debugParams.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
@@ -2757,13 +2757,23 @@ export async function initArena(scene, world, config, options = {}) {
       128,
       1,
     );
+    const tintHex = useOgFloor ? 0x111111 : 0x1c1528;
+    const tsl = getWebGpuTsl();
+    if (tsl) {
+      return /** @type {Reflector} */ (/** @type {unknown} */ (tsl.createRecordReflectorTsl(geo, {
+        textureSize,
+        colorHex: tintHex,
+        yOffset: reflectorYOffset,
+        getExcludeRoots: getMirrorExcludeRoots,
+      })));
+    }
     const reflector = new Reflector(geo, {
       clipBias: 0.003,
       textureWidth: textureSize,
       textureHeight: textureSize,
       // * og: jam 0x111111 dark tint (crushes hot spindle/IBL in the mirror).
       // * v2: slightly lifted purple so booths/carts read a bit brighter.
-      color: useOgFloor ? 0x111111 : 0x1c1528,
+      color: tintHex,
     });
     reflector.rotation.x = -Math.PI / 2;
     reflector.position.y = reflectorYOffset;

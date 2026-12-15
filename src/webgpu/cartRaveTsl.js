@@ -1,0 +1,878 @@
+/**
+ * cartRaveTsl.js — Lazy TSL material & ReflectorNode builders for Cart Rave WebGPU parity (M4 GFX-03).
+ *
+ * Imported ONLY by `src/webgpu/webgpuBackend.js` so it lives inside the lazy WebGPU chunk graph
+ * and adds 0 KB to the default WebGL build. Every builder returns a Three.js NodeMaterial with a
+ * WebGL-compatible `.uniforms` proxy so existing per-frame update loops remain unchanged.
+ */
+
+import * as THREE from "three";
+import {
+  MeshBasicNodeMaterial,
+  MeshStandardNodeMaterial,
+  MeshPhysicalNodeMaterial,
+} from "three/webgpu";
+import {
+  Fn,
+  If,
+  uniform,
+  uv,
+  attribute,
+  texture,
+  reflector,
+  color as tslColor,
+  float,
+  vec2,
+  vec3,
+  vec4,
+  normalView,
+  positionViewDirection,
+  positionLocal,
+  positionWorld,
+  normalWorld,
+  vertexIndex,
+  abs,
+  atan,
+  clamp,
+  cos,
+  dot,
+  exp,
+  floor,
+  fract,
+  length,
+  max,
+  min,
+  mix,
+  normalize,
+  pow,
+  select,
+  sin,
+  smoothstep,
+  step,
+} from "three/tsl";
+
+/**
+ * Wraps a dictionary of TSL `uniform()` nodes in a WebGL-ShaderMaterial-compatible
+ * `{ key: { get value(), set value() } }` proxy.
+ * @param {Record<string, any>} nodes
+ * @returns {Record<string, { value: any }>}
+ */
+function makeUniformProxy(nodes) {
+  /** @type {Record<string, { value: any }>} */
+  const proxy = {};
+  for (const [k, node] of Object.entries(nodes)) {
+    proxy[k] = {
+      get value() {
+        return node.value;
+      },
+      set value(v) {
+        node.value = v;
+      },
+    };
+  }
+  return proxy;
+}
+
+/**
+ * Copies standard PBR properties from a Three.js `MeshStandardMaterial` / `MeshPhysicalMaterial`
+ * onto a `NodeMaterial` without mutating the source's traverse or palette invariants.
+ * @param {any} dst
+ * @param {any} src
+ */
+function copyPbrProps(dst, src) {
+  const keys = [
+    "name", "color", "emissive", "emissiveIntensity", "roughness", "metalness",
+    "map", "normalMap", "normalScale", "roughnessMap", "metalnessMap", "emissiveMap",
+    "aoMap", "aoMapIntensity", "alphaMap", "envMap", "envMapIntensity",
+    "clearcoat", "clearcoatRoughness", "clearcoatMap", "clearcoatRoughnessMap", "clearcoatNormalMap",
+    "ior", "reflectivity", "sheen", "sheenRoughness", "sheenColor", "specularIntensity", "specularColor",
+    "transparent", "opacity", "alphaTest", "side", "depthWrite", "depthTest",
+    "blending", "fog", "toneMapped", "vertexColors", "wireframe", "flatShading",
+  ];
+  for (const k of keys) {
+    if (src[k] === undefined) continue;
+    if (src[k] && typeof src[k].clone === "function" && (src[k].isColor || src[k].isVector2)) {
+      dst[k] = src[k].clone();
+    } else {
+      dst[k] = src[k];
+    }
+  }
+  dst.userData = { ...(src.userData || {}) };
+}
+
+// ---------------------------------------------------------------------------
+// 1. Lasers (src/effects/lasers.js)
+// ---------------------------------------------------------------------------
+
+/**
+ * @param {number | THREE.Color} colorHex
+ * @param {number} opacity
+ * @param {number} phase
+ */
+export function createLaserBeamTsl(colorHex, opacity, phase) {
+  const u = {
+    uColor: uniform(new THREE.Color(colorHex)),
+    uOpacity: uniform(opacity),
+    uCoreBoost: uniform(1.0),
+    uTime: uniform(0.0),
+    uPhase: uniform(phase),
+  };
+
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false,
+  });
+
+  const outNode = Fn(() => {
+    const vUv = uv();
+    const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
+    const sheath = pow(ndv, float(1.65));
+    const core = pow(ndv, float(6.0));
+    const lenFade = pow(smoothstep(1.0, 0.04, vUv.y), float(0.95));
+    const shimmer = float(0.9).add(float(0.1).mul(sin(vUv.y.mul(18.0).sub(u.uTime.mul(4.5)).add(u.uPhase))));
+    const aperture = exp(vUv.y.mul(-58.0)).mul(pow(ndv, float(1.35))).mul(1.25);
+
+    const sheathAlpha = sheath.mul(lenFade).mul(shimmer).mul(u.uOpacity);
+    const coreAlpha = core.mul(lenFade).mul(u.uOpacity).mul(0.95).mul(u.uCoreBoost);
+    const flareAlpha = aperture.mul(u.uOpacity);
+
+    const alpha = clamp(sheathAlpha.mul(0.92).add(coreAlpha.mul(0.62)).add(flareAlpha.mul(0.6)), 0.0, 1.0);
+    const coreMix = clamp(core.mul(0.75).add(aperture.mul(0.5)), 0.0, 1.0);
+    const col = mix(u.uColor, vec3(1.0, 1.0, 1.0), coreMix);
+    return vec4(col, alpha);
+  })();
+
+  mat.colorNode = outNode.rgb;
+  mat.opacityNode = outNode.a;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+// ---------------------------------------------------------------------------
+// 2. Ram Boost Streaks (src/effects/ramBoostStreaks.js)
+// ---------------------------------------------------------------------------
+
+/** @param {boolean} isCore */
+export function createRamBoostStreakTsl(isCore) {
+  const u = {
+    uColor: uniform(new THREE.Color(1, 1, 1)),
+    uOpacity: uniform(1.0),
+    uLife: uniform(0.0),
+    uTime: uniform(0.0),
+    uSeed: uniform(0.0),
+    uIsCore: uniform(isCore ? 1.0 : 0.0),
+    uCharged: uniform(0.0),
+  };
+
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+
+  const outNode = Fn(() => {
+    const vUv = uv();
+    const along = vUv.y;
+    const around = vUv.x;
+    const coreFlag = step(0.5, u.uIsCore);
+    const lifeFade = float(1.0).sub(u.uLife.mul(u.uLife));
+
+    const tFast = u.uTime.mul(14.0).add(u.uSeed);
+    const slip = float(0.68).add(float(0.32).mul(sin(along.mul(10.0).sub(tFast).add(around.mul(6.28318)))));
+    const tailFade = smoothstep(0.0, 0.22, along).mul(smoothstep(1.0, 0.72, along));
+    const body = tailFade.mul(lifeFade);
+
+    const chargedFlag = step(0.5, u.uCharged);
+    const goldTint = vec3(1.0, 0.86, 0.42);
+    const baseCol = mix(u.uColor, mix(u.uColor, goldTint, float(0.45)), chargedFlag);
+    const gain = mix(float(0.88), float(1.15), coreFlag).mul(float(0.82).add(float(0.28).mul(slip)));
+    const col = baseCol.mul(gain);
+    const alpha = clamp(u.uOpacity.mul(body).mul(mix(float(0.95), float(1.18), coreFlag)).mul(float(0.78).add(float(0.22).mul(slip))), 0.0, 1.0);
+    return vec4(col, alpha);
+  })();
+
+  mat.colorNode = outNode.rgb;
+  mat.opacityNode = outNode.a;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+// ---------------------------------------------------------------------------
+// 3. KO Hitmarker FX (src/effects/koHitmarkerFx.js)
+// ---------------------------------------------------------------------------
+
+/** @param {THREE.Color} color */
+export function createKoRingTsl(color) {
+  const u = {
+    uProgress: uniform(0.0),
+    uColor: uniform(color.clone()),
+    uIntensity: uniform(1.0),
+    uSeed: uniform(0.0),
+  };
+
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+
+  const outNode = Fn(() => {
+    const p = uv().sub(0.5);
+    const d = length(p).mul(2.0);
+    const angle = atan(p.y, p.x);
+    const disc = float(1.0).sub(smoothstep(0.9, 1.0, d));
+
+    const rays = float(0.72).add(float(0.28).mul(sin(angle.mul(12.0).add(u.uSeed.mul(6.28318)))));
+    const fineRays = float(0.82).add(float(0.18).mul(sin(angle.mul(28.0).sub(u.uProgress.mul(6.0)).add(u.uSeed.mul(13.0)))));
+    const striation = rays.mul(fineRays);
+
+    const r = clamp(u.uProgress.mul(1.04), 0.0, 1.0);
+    const band = abs(d.sub(r));
+    const width = float(0.036).add(u.uProgress.mul(0.032));
+    const crest = exp(band.mul(band).negate().div(max(float(0.0001), width.mul(width))));
+    const trailDist = max(float(0.0), r.sub(d));
+    const trail = exp(trailDist.mul(trailDist).negate().div(max(float(0.0001), width.mul(width).mul(4.5)))).mul(0.42).mul(step(d, r));
+    const core = exp(d.mul(d).mul(-20.0)).mul(float(1.0).sub(u.uProgress)).mul(0.75);
+
+    const fadeOut = float(1.0).sub(u.uProgress.mul(0.55)).mul(float(1.0).sub(smoothstep(0.76, 1.0, u.uProgress)));
+    const a = crest.mul(striation).add(trail.mul(rays)).add(core).mul(disc).mul(u.uIntensity).mul(fadeOut);
+    const col = mix(u.uColor, vec3(1.0, 1.0, 1.0), clamp(crest.mul(0.55).add(core.mul(0.5)), 0.0, 1.0));
+    return vec4(col.mul(float(0.78).add(crest.mul(0.75))), clamp(a, 0.0, 1.0));
+  })();
+
+  mat.colorNode = outNode.rgb;
+  mat.opacityNode = outNode.a;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+/** @param {THREE.Color} color */
+export function createKoCoreFlashTsl(color) {
+  const u = {
+    uProgress: uniform(0.0),
+    uColor: uniform(color.clone()),
+    uIntensity: uniform(1.0),
+  };
+
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+
+  const outNode = Fn(() => {
+    const p = uv().sub(0.5).mul(2.0);
+    const d = length(p);
+    const edge = float(1.0).sub(smoothstep(0.85, 1.0, d));
+
+    const core = exp(d.mul(d).mul(-14.0));
+    const hBar = exp(abs(p.y).mul(-14.0)).mul(exp(abs(p.x).mul(-2.4))).mul(0.92);
+    const vBar = exp(abs(p.x).mul(-16.0)).mul(exp(abs(p.y).mul(-4.2))).mul(0.55);
+    const diagX = p.x.add(p.y).mul(0.7071);
+    const diagY = p.x.sub(p.y).mul(0.7071);
+    const diagStar = exp(abs(diagX).mul(-18.0)).add(exp(abs(diagY).mul(-18.0))).mul(exp(d.mul(-3.8))).mul(0.35);
+
+    const life = float(1.0).sub(smoothstep(0.0, 1.0, u.uProgress));
+    const punch = life.mul(life);
+    const shape = core.add(hBar).add(vBar).add(diagStar).mul(edge);
+    const alpha = clamp(shape.mul(punch).mul(u.uIntensity), 0.0, 1.0);
+    const col = mix(u.uColor, vec3(1.0, 1.0, 1.0), clamp(core.mul(0.85).add(hBar.mul(0.4)), 0.0, 1.0));
+    return vec4(col.mul(float(0.9).add(core.mul(0.8))), alpha);
+  })();
+
+  mat.colorNode = outNode.rgb;
+  mat.opacityNode = outNode.a;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+// ---------------------------------------------------------------------------
+// 4. Cart Shatter FX (src/cartShatter.js)
+// ---------------------------------------------------------------------------
+
+/**
+ * @param {THREE.Color} hotColor
+ * @param {THREE.Color} neonColor
+ * @param {THREE.Color} emberColor
+ * @param {number} seed
+ * @param {number} shellMode
+ */
+export function createPlasmaFireballTsl(hotColor, neonColor, emberColor, seed, shellMode) {
+  const u = {
+    uProgress: uniform(0.0),
+    uSeed: uniform(seed),
+    uShellMode: uniform(shellMode),
+    uOpacity: uniform(1.0),
+    uHotColor: uniform(hotColor.clone()),
+    uNeonColor: uniform(neonColor.clone()),
+    uEmberColor: uniform(emberColor.clone()),
+  };
+
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+
+  const outNode = Fn(() => {
+    const ndotv = abs(dot(normalize(normalView), normalize(positionViewDirection)));
+    const fresnel = pow(max(float(1.0).sub(ndotv), float(1e-5)), mix(float(1.6), float(2.2), u.uShellMode));
+    const softEdge = smoothstep(float(0.0), mix(float(0.28), float(0.42), u.uShellMode), ndotv);
+
+    const p = normalize(positionLocal.add(vec3(1e-4, 1e-4, 1e-4)))
+      .mul(mix(float(4.2), float(5.4), u.uShellMode))
+      .add(vec3(u.uSeed.mul(0.37), u.uProgress.mul(-3.4), u.uSeed.mul(0.61)));
+    const n1 = sin(p.x.mul(1.7).add(cos(p.y.mul(1.9)))).mul(cos(p.z.mul(1.6).sub(sin(p.x.mul(1.3)))));
+    const n2 = sin(p.y.mul(3.1).add(p.z.mul(2.7))).mul(0.5);
+    const field = clamp(n1.mul(0.45).add(n2.mul(0.35)).add(0.55), 0.0, 1.0);
+    const energy = clamp(smoothstep(0.18, 0.88, field), 0.0, 1.0);
+
+    const erodeStart = mix(float(0.08), float(0.02), u.uShellMode);
+    const threshold = smoothstep(erodeStart, float(0.92), u.uProgress).mul(0.94);
+    const mask = smoothstep(threshold.sub(0.12), threshold.add(0.16), energy);
+    const crackEdge = smoothstep(threshold.sub(0.05), threshold.add(0.06), energy)
+      .mul(float(1.0).sub(smoothstep(threshold.add(0.06), threshold.add(0.22), energy)));
+
+    const heat = clamp(float(1.0).sub(u.uProgress.mul(2.6)).mul(float(0.4).add(energy.mul(0.7))), 0.0, 1.0);
+    const body1 = mix(u.uNeonColor.mul(1.25), u.uHotColor.mul(1.45), heat.mul(mix(float(0.88), float(0.42), u.uShellMode)));
+    const bodyCol = mix(body1, u.uEmberColor.mul(1.35), clamp(u.uProgress.mul(0.6).add(crackEdge.mul(0.72)), 0.0, 0.85));
+
+    const rimBoost = mix(float(0.55).add(fresnel.mul(1.15)), float(0.35).add(fresnel.mul(1.55)), u.uShellMode);
+    const hotBoost = mix(float(1.35), float(1.05), u.uShellMode).mul(float(1.0).sub(u.uProgress.mul(0.48)));
+    const col = min(bodyCol.mul(rimBoost.mul(hotBoost).add(crackEdge.mul(1.25))), vec3(2.4, 2.4, 2.4));
+    const alpha = clamp(mask.mul(softEdge).mul(u.uOpacity).mul(mix(float(0.85), float(0.68), u.uShellMode)), 0.0, 1.0);
+    return vec4(col, alpha);
+  })();
+
+  mat.colorNode = outNode.rgb;
+  mat.opacityNode = outNode.a;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+/**
+ * @param {THREE.Color} hotColor
+ * @param {THREE.Color} neonColor
+ * @param {number} seed
+ * @param {number} intensity
+ */
+export function createShockwaveTsl(hotColor, neonColor, seed, intensity) {
+  const u = {
+    uProgress: uniform(0.0),
+    uSeed: uniform(seed),
+    uIntensity: uniform(intensity),
+    uHotColor: uniform(hotColor.clone()),
+    uNeonColor: uniform(neonColor.clone()),
+  };
+
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+
+  const outNode = Fn(() => {
+    const p = uv().sub(0.5);
+    const d = length(p).mul(2.0);
+    const disc = float(1.0).sub(smoothstep(0.88, 1.0, d));
+    const ang = /** @type {any} */ (select(d.greaterThan(1e-4), atan(p.y, p.x), float(0.0)));
+    const rays = float(0.68)
+      .add(float(0.2).mul(sin(ang.mul(13.0).add(u.uSeed.mul(3.1)).sub(u.uProgress.mul(6.0)))))
+      .add(float(0.12).mul(cos(ang.mul(23.0).sub(u.uSeed.mul(2.3)).add(d.mul(8.0)))));
+
+    const ringR = mix(float(0.14), float(0.92), u.uProgress);
+    const band = d.sub(ringR);
+    const width = float(0.045).add(u.uProgress.mul(0.055));
+    const crest = exp(band.mul(band).negate().div(max(width.mul(width), float(1e-4))));
+    const wakeDist = max(band.negate(), float(0.0));
+    const wake = exp(wakeDist.mul(wakeDist).negate().div(max(width.mul(width).mul(7.5), float(1e-4)))).mul(step(band, 0.02)).mul(0.42);
+
+    const wave = crest.mul(float(0.85).add(rays.mul(0.3))).add(wake.mul(rays)).mul(disc).mul(smoothstep(0.0, 0.14, d));
+    const fade = float(1.0).sub(u.uProgress).mul(float(1.0).sub(u.uProgress.mul(0.3)));
+    const alpha = clamp(wave.mul(fade).mul(u.uIntensity), 0.0, 1.0);
+    const col = min(
+      mix(u.uNeonColor.mul(1.15), u.uHotColor.mul(1.55), clamp(crest.mul(float(1.0).sub(u.uProgress.mul(0.45))), 0.0, 1.0)),
+      vec3(2.4, 2.4, 2.4),
+    );
+    return vec4(col, alpha);
+  })();
+
+  mat.colorNode = outNode.rgb;
+  mat.opacityNode = outNode.a;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+/**
+ * @param {THREE.Color} hotColor
+ * @param {THREE.Color} neonColor
+ * @param {THREE.Vector2} blastDir
+ * @param {number} blastBias
+ */
+export function createShaftFlareTsl(hotColor, neonColor, blastDir, blastBias) {
+  const u = {
+    uIntensity: uniform(0.0),
+    uBlastDir: uniform(blastDir.clone()),
+    uBlastBias: uniform(blastBias),
+    uHotColor: uniform(hotColor.clone()),
+    uNeonColor: uniform(neonColor.clone()),
+  };
+
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.BackSide,
+    toneMapped: false,
+  });
+
+  const outNode = Fn(() => {
+    const vUv = uv();
+    const vy = vUv.y.mul(2.0).sub(1.0);
+    const vert = exp(vy.mul(vy).mul(-3.8)).mul(float(1.0).sub(smoothstep(0.75, 1.0, abs(vy))));
+    const xz = vec2(positionLocal.x, positionLocal.z);
+    const xzLen = length(xz);
+    const wallDir = /** @type {any} */ (select(xzLen.greaterThan(1e-4), xz.div(max(xzLen, float(1e-4))), vec2(1.0, 0.0)));
+    const facing = dot(wallDir, u.uBlastDir).mul(0.5).add(0.5);
+    const angular = mix(float(1.0), float(0.08).add(float(1.05).mul(pow(max(facing, float(1e-5)), float(8.0)))), u.uBlastBias);
+    const ribs = float(0.86).add(float(0.14).mul(sin(vUv.x.mul(6.2831853 * 16.0))));
+    const energy = vert.mul(angular).mul(ribs).mul(u.uIntensity);
+    const col = min(mix(u.uNeonColor, u.uHotColor, clamp(energy.mul(0.55), 0.0, 0.65)).mul(1.25), vec3(2.0, 2.0, 2.0));
+    return vec4(col, clamp(energy, 0.0, 0.95));
+  })();
+
+  mat.colorNode = outNode.rgb;
+  mat.opacityNode = outNode.a;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+// ---------------------------------------------------------------------------
+// 5. Cart Rave Sky & Club Atmosphere (src/sceneExtras.js)
+// ---------------------------------------------------------------------------
+
+/**
+ * @param {{ pink: number, cyan: number, violet: number, yellow: number, voidHex: number }} colors
+ * @param {boolean} lowQ
+ */
+export function createNeonVoidSkyTsl(colors, lowQ) {
+  const u = {
+    uTime: uniform(0.0),
+    uPink: uniform(new THREE.Color(colors.pink)),
+    uCyan: uniform(new THREE.Color(colors.cyan)),
+    uViolet: uniform(new THREE.Color(colors.violet)),
+    uYellow: uniform(new THREE.Color(colors.yellow)),
+    uVoid: uniform(new THREE.Color(colors.voidHex)),
+    uQuality: uniform(lowQ ? 0.0 : 1.0),
+  };
+
+  const mat = new MeshBasicNodeMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+  });
+
+  const smoke = (/** @type {any} */ p) => {
+    const a = sin(p.x.mul(1.31).add(p.y.mul(0.77)).add(cos(p.z.mul(1.09))));
+    const b = sin(p.y.mul(1.67).sub(p.z.mul(0.91)).add(cos(p.x.mul(1.23).add(1.7))));
+    const c = sin(p.z.mul(1.41).add(p.x.mul(0.83)).add(cos(p.y.mul(1.17).sub(0.9))));
+    return a.mul(b).add(c.mul(0.65)).mul(0.35).add(0.5);
+  };
+
+  const outNode = Fn(() => {
+    const rd = normalize(positionLocal);
+    const t = u.uTime.mul(0.07);
+    const cs = cos(t.mul(0.35));
+    const sn = sin(t.mul(0.35));
+    const rx = rd.x.mul(cs).sub(rd.z.mul(sn));
+    const rz = rd.x.mul(sn).add(rd.z.mul(cs));
+    const d = vec3(rx, rd.y, rz);
+
+    const elev = smoothstep(-0.18, 0.55, d.y);
+    const p1 = d.mul(2.4).add(vec3(t.mul(0.6), t.mul(-0.3), t.mul(0.4)));
+    const p2 = d.mul(4.9).add(vec3(t.mul(-0.4), t.mul(0.5), t.mul(-0.3)));
+    const n1 = smoke(p1);
+    const n2 = smoke(p2);
+    const neb = clamp(n1.mul(0.62).add(n2.mul(0.38)), 0.0, 1.0);
+
+    const bandA = /** @type {any} */ (smoothstep(0.35, 0.9, neb).mul(elev));
+    const bandB = /** @type {any} */ (smoothstep(0.45, 0.95, n2).mul(elev));
+    const bandC = /** @type {any} */ (smoothstep(0.55, 0.98, n1).mul(elev));
+    const col = /** @type {any} */ (u.uVoid)
+      .add(/** @type {any} */ (u.uViolet).mul(bandA).mul(0.34))
+      .add(/** @type {any} */ (u.uPink).mul(bandB).mul(0.18))
+      .add(/** @type {any} */ (u.uCyan).mul(bandC).mul(0.14));
+    return vec4(col, float(1.0));
+  })();
+
+  mat.colorNode = outNode.rgb;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+/** @param {THREE.Texture} map @param {THREE.Vector3} lightDir */
+export function createMoonTsl(map, lightDir) {
+  const u = { uLightDir: uniform(lightDir.clone()) };
+  const mat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
+  const outNode = Fn(() => {
+    const ndl = smoothstep(-0.25, 0.75, dot(normalize(normalWorld), u.uLightDir));
+    const base = texture(map, uv()).rgb;
+    return vec4(base.mul(float(0.14).add(ndl.mul(0.86))), float(0.72));
+  })();
+  mat.colorNode = outNode.rgb;
+  mat.opacityNode = outNode.a;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+/** @param {THREE.Texture} map @param {THREE.Vector3} lightDir @param {THREE.Color} rimColor */
+export function createPlanetTsl(map, lightDir, rimColor) {
+  const u = { uLightDir: uniform(lightDir.clone()), uRimColor: uniform(rimColor.clone()) };
+  const mat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: true, fog: false });
+  const outNode = Fn(() => {
+    const ndl = smoothstep(-0.22, 0.78, dot(normalize(normalWorld), u.uLightDir));
+    const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
+    const fres = pow(float(1.0).sub(ndv), float(2.8));
+    const base = texture(map, uv()).rgb;
+    const col = base.mul(float(0.12).add(ndl.mul(0.88))).add(u.uRimColor.mul(fres).mul(0.38).mul(float(0.25).add(ndl.mul(0.75))));
+    return vec4(col, float(0.95));
+  })();
+  mat.colorNode = outNode.rgb;
+  mat.opacityNode = outNode.a;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+/** @param {THREE.Color} rimColor */
+export function createAtmoTsl(rimColor) {
+  const u = { uColor: uniform(rimColor.clone()) };
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.BackSide,
+    fog: false,
+  });
+  const outNode = Fn(() => {
+    const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
+    const halo = pow(ndv, float(2.6)).mul(0.42);
+    return vec4(u.uColor, halo);
+  })();
+  mat.colorNode = outNode.rgb;
+  mat.opacityNode = outNode.a;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+/** @param {THREE.Texture} map @param {THREE.Vector3} lightDir @param {THREE.Color} rimTint */
+export function createUfoHullTsl(map, lightDir, rimTint) {
+  const u = { uLightDir: uniform(lightDir.clone()), uRimTint: uniform(rimTint.clone()) };
+  const mat = new MeshBasicNodeMaterial({ fog: false });
+  const outNode = Fn(() => {
+    const ndl = float(0.25).add(float(0.75).mul(max(float(0.0), dot(normalize(normalWorld), u.uLightDir))));
+    const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
+    const fres = pow(float(1.0).sub(ndv), float(2.4));
+    const base = texture(map, uv()).rgb;
+    return vec4(base.mul(ndl).add(u.uRimTint.mul(fres).mul(0.45)), float(1.0));
+  })();
+  mat.colorNode = outNode.rgb;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+/** @param {THREE.Color} baseColor @param {number} baseOpacity */
+export function createVolumetricBeamTsl(baseColor, baseOpacity) {
+  const u = {
+    uColor: uniform(baseColor.clone()),
+    uOpacity: uniform(baseOpacity),
+    uTime: uniform(0.0),
+    uPhase: uniform(0.0),
+  };
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false,
+  });
+  const outNode = Fn(() => {
+    const vUv = uv();
+    const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
+    const edge = pow(ndv, float(1.85));
+    const footFade = smoothstep(0.0, 0.15, vUv.y);
+    const topFade = smoothstep(1.0, 0.9, vUv.y);
+    const distFalloff = float(0.56).add(vUv.y.mul(0.44));
+    const wisp = float(0.84).add(float(0.16).mul(sin(vUv.y.mul(12.0).sub(u.uTime.mul(1.8)).add(u.uPhase))));
+    const alpha = clamp(edge.mul(footFade).mul(topFade).mul(distFalloff).mul(wisp).mul(u.uOpacity), 0.0, 1.0);
+    return vec4(u.uColor, alpha);
+  })();
+  mat.colorNode = outNode.rgb;
+  mat.opacityNode = outNode.a;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+/** @param {{ pink: number, cyan: number, violet: number }} colors */
+export function createMoatClubHazeTsl(colors) {
+  const u = {
+    uTime: uniform(0.0),
+    uPink: uniform(new THREE.Color(colors.pink)),
+    uCyan: uniform(new THREE.Color(colors.cyan)),
+    uViolet: uniform(new THREE.Color(colors.violet)),
+  };
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false,
+  });
+  const outNode = Fn(() => {
+    const vUv = uv();
+    const ang = atan(positionWorld.z, positionWorld.x);
+    const vEnv = smoothstep(0.0, 0.34, vUv.y).mul(smoothstep(1.0, 0.38, vUv.y));
+    const w1 = float(0.5).add(float(0.5).mul(sin(ang.mul(5.0).add(u.uTime.mul(0.18)).add(sin(ang.mul(3.0).sub(u.uTime.mul(0.11)))))));
+    const w2 = float(0.5).add(float(0.5).mul(cos(ang.mul(9.0).sub(u.uTime.mul(0.24)).add(vUv.y.mul(4.5)))));
+    const puff = smoothstep(0.22, 0.92, w1.mul(0.6).add(w2.mul(0.4)));
+    const tint = mix(u.uViolet, mix(u.uPink, u.uCyan, float(0.5).add(float(0.5).mul(sin(ang.mul(2.0).add(u.uTime.mul(0.14)))))), float(0.45));
+    return vec4(tint, vEnv.mul(puff).mul(0.072));
+  })();
+  mat.colorNode = outNode.rgb;
+  mat.opacityNode = outNode.a;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+// ---------------------------------------------------------------------------
+// 6. Crowd Beat Bounce (src/effects/crowd.js)
+// ---------------------------------------------------------------------------
+
+/**
+ * Replaces an instanced crowd mesh's material with a TSL NodeMaterial carrying the
+ * exact `aCrowdBeatAmp` / `aCrowdBeatLag` downbeat bounce in `positionNode`.
+ * @param {THREE.InstancedMesh} mesh
+ * @param {{ value: number }} crowdBeatPhase
+ * @param {{ value: number }} crowdBeatAmp
+ */
+export function applyCrowdBeatTsl(mesh, crowdBeatPhase, crowdBeatAmp) {
+  const srcMat = /** @type {any} */ (mesh.material);
+  const dstMat = srcMat?.isMeshBasicMaterial
+    ? new MeshBasicNodeMaterial()
+    : new MeshStandardNodeMaterial();
+  copyPbrProps(dstMat, srcMat);
+
+  const uPhase = uniform(crowdBeatPhase.value);
+  const uAmp = uniform(crowdBeatAmp.value);
+  const aAmp = attribute("aCrowdBeatAmp", "float");
+  const aLag = attribute("aCrowdBeatLag", "float");
+
+  dstMat.positionNode = Fn(() => {
+    const p = fract(uPhase.sub(aLag));
+    const oneMinusP = float(1.0).sub(p);
+    const bounce = aAmp.mul(uAmp).mul(oneMinusP).mul(oneMinusP);
+    return positionLocal.add(vec3(0.0, bounce, 0.0));
+  })();
+
+  const prevBeforeRender = mesh.onBeforeRender;
+  mesh.onBeforeRender = function syncCrowdBeatUniforms(renderer, scene, camera, geometry, material, group) {
+    uPhase.value = crowdBeatPhase.value;
+    uAmp.value = crowdBeatAmp.value;
+    if (typeof prevBeforeRender === "function") {
+      prevBeforeRender.call(this, renderer, scene, camera, geometry, material, group);
+    }
+  };
+  mesh.material = dstMat;
+  srcMat?.dispose?.();
+}
+
+/**
+ * Builds the background fan-card billboard TSL material with vertex-ID beat bounce.
+ * @param {THREE.Texture} map
+ * @param {{ value: number }} crowdBeatPhase
+ * @param {{ value: number }} crowdBeatAmp
+ */
+export function createFanCardBeatTsl(map, crowdBeatPhase, crowdBeatAmp) {
+  const mat = new MeshBasicNodeMaterial({ map, alphaTest: 0.32, vertexColors: true });
+  const uPhase = uniform(crowdBeatPhase.value);
+  const uAmp = uniform(crowdBeatAmp.value);
+
+  mat.positionNode = Fn(() => {
+    const fan = floor(float(vertexIndex).mul(0.25));
+    const beat = uPhase.mul(6.283185).add(sin(fan.mul(13.71)).mul(0.85));
+    const dy = uAmp.mul(float(0.18).add(float(0.08).mul(sin(fan)))).mul(float(1.0).sub(cos(beat)));
+    const dx = uAmp.mul(uv().y).mul(0.16).mul(sin(beat.add(fan)));
+    return positionLocal.add(vec3(dx, dy, 0.0));
+  })();
+
+  /** @type {any} */ (mat)._syncBeat = () => {
+    uPhase.value = crowdBeatPhase.value;
+    uAmp.value = crowdBeatAmp.value;
+  };
+  return mat;
+}
+
+// ---------------------------------------------------------------------------
+// 7. Cart Rave Vinyl Floor Mirror (ReflectorNode — src/levels/arena.js)
+// ---------------------------------------------------------------------------
+
+/**
+ * Builds a WebGPU `ReflectorNode`-backed vinyl floor reflector matching `createRecordReflector()`
+ * (RingGeometry, dark tint, cart-first décor exclusion via `cheapMirror.js`).
+ *
+ * @param {THREE.BufferGeometry} geo
+ * @param {{
+ *   textureSize: number,
+ *   colorHex: number,
+ *   yOffset: number,
+ *   getExcludeRoots: () => THREE.Object3D[],
+ * }} opts
+ */
+export function createRecordReflectorTsl(geo, opts) {
+  const resolutionScale = Math.max(0.25, Math.min(1, opts.textureSize / 1024));
+  const reflection = reflector({ resolutionScale, bounces: false });
+  const mat = new MeshBasicNodeMaterial();
+  mat.colorNode = reflection.mul(tslColor(opts.colorHex));
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = opts.yOffset;
+  mesh.renderOrder = 0;
+  mesh.add(reflection.target);
+  mesh.userData._cartRaveTextureSize = opts.textureSize;
+  mesh.userData.cheapMirror = true;
+  mesh.userData.isWebGpuReflector = true;
+
+  // * Preserve cheapMirror.js cart-first culling around ReflectorNode's internal render.
+  const baseUpdateBefore = reflection.updateBefore.bind(reflection);
+  reflection.updateBefore = function cartFirstReflectorUpdate(frame) {
+    const roots = opts.getExcludeRoots();
+    /** @type {THREE.Object3D[]} */
+    const hidden = [];
+    for (let i = 0; i < roots.length; i += 1) {
+      const root = roots[i];
+      if (!root || !root.visible) continue;
+      root.visible = false;
+      hidden.push(root);
+    }
+    try {
+      return baseUpdateBefore(frame);
+    } finally {
+      for (let i = 0; i < hidden.length; i += 1) {
+        hidden[i].visible = true;
+      }
+    }
+  };
+
+  return mesh;
+}
+
+// ---------------------------------------------------------------------------
+// 8. Cart Pattern & Wear TSL Adapter (preserves frozen cartRaveGltf.js traverse)
+// ---------------------------------------------------------------------------
+
+/**
+ * Upgrades a cart `MeshPhysicalMaterial` to `MeshPhysicalNodeMaterial` on WebGPU,
+ * preserving PBR props, `CART_COLORS`, `cartWearUniforms`, and `cartPatternUniforms`
+ * (UV/UV1 pattern mask, multi-accent tint/emissive, and holographic foil Fresnel sheen)
+ * without touching `src/carts/cartRaveGltf.js`.
+ *
+ * @param {THREE.Mesh} mesh
+ * @param {Record<string, { value: any }>} patternUniforms
+ * @param {boolean} useUv1
+ * @returns {THREE.Material}
+ */
+export function upgradeCartMaterialToTsl(mesh, patternUniforms, useUv1) {
+  const srcMat = /** @type {any} */ (mesh.material);
+  if (!srcMat || srcMat._isCartTslUpgraded) return srcMat;
+
+  const dstMat = new MeshPhysicalNodeMaterial();
+  copyPbrProps(dstMat, srcMat);
+  /** @type {any} */ (dstMat)._isCartTslUpgraded = true;
+
+  const uRepeat = uniform(Number(patternUniforms.uPatternRepeat.value) || 1);
+  const uStrength = uniform(Number(patternUniforms.uPatternStrength.value) || 0);
+  const uMulticolor = uniform(Number(patternUniforms.uPatternMulticolor.value) || 0);
+  const uTint = uniform(/** @type {THREE.Color} */ (patternUniforms.uPatternTint.value).clone());
+  const uEmissive = uniform(/** @type {THREE.Color} */ (patternUniforms.uPatternEmissive.value).clone());
+  const uAccentA = uniform(/** @type {THREE.Color} */ (patternUniforms.uPatternAccentA.value).clone());
+  const uAccentB = uniform(/** @type {THREE.Color} */ (patternUniforms.uPatternAccentB.value).clone());
+  const uAccentC = uniform(/** @type {THREE.Color} */ (patternUniforms.uPatternAccentC.value).clone());
+  const uFoilStrength = uniform(Number(patternUniforms.uFoilStrength.value) || 0);
+  const uFoilNeon = uniform(/** @type {THREE.Color} */ (patternUniforms.uFoilNeon.value).clone());
+
+  const maskTex = patternUniforms.uPatternMask.value;
+  const baseColorNode = srcMat.map
+    ? texture(srcMat.map, uv()).rgb.mul(tslColor(srcMat.color))
+    : tslColor(srcMat.color);
+
+  const patUv = (useUv1 ? uv(1) : uv()).mul(uRepeat);
+  const maskSample = maskTex ? texture(maskTex, patUv) : vec4(0.0, 0.0, 0.0, 0.0);
+
+  // * Single-color pattern tint or 3-channel multicolor accent blend
+  dstMat.colorNode = Fn(() => {
+    const m = maskSample.r.mul(uStrength);
+    const monoCol = mix(baseColorNode, uTint, clamp(m, 0.0, 1.0));
+    const multiCol = baseColorNode
+      .mul(float(1.0).sub(clamp(maskSample.r.add(maskSample.g).add(maskSample.b).mul(uStrength), 0.0, 1.0)))
+      .add(uAccentA.mul(maskSample.r).mul(uStrength))
+      .add(uAccentB.mul(maskSample.g).mul(uStrength))
+      .add(uAccentC.mul(maskSample.b).mul(uStrength));
+    const blended = mix(monoCol, multiCol, step(0.5, uMulticolor));
+
+    // * Holographic foil Fresnel sheen when foil is active
+    const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
+    const foilRim = pow(float(1.0).sub(ndv), float(2.2)).mul(uFoilStrength);
+    return blended.add(uFoilNeon.mul(foilRim).mul(0.35));
+  })();
+
+  const baseEmissive = tslColor(srcMat.emissive ?? 0x000000).mul(float(srcMat.emissiveIntensity ?? 1.0));
+  dstMat.emissiveNode = Fn(() => {
+    const m = maskSample.r.mul(uStrength);
+    return baseEmissive.add(uEmissive.mul(m));
+  })();
+
+  // * Subtle wear roughness lift if cartWearUniforms exist on the material
+  const wearU = srcMat.userData?.cartWearUniforms;
+  if (wearU) {
+    const baseRough = float(srcMat.roughness ?? 0.5);
+    const scuffAmt = float((wearU.uWearScuff?.value ?? 0) * 0.18 + (wearU.uWearGrime?.value ?? 0) * 0.12);
+    dstMat.roughnessNode = clamp(baseRough.add(scuffAmt), 0.04, 1.0);
+  }
+
+  // * Keep live uniform values in sync when applyCartPattern mutates patternUniforms later
+  const prevBeforeRender = mesh.onBeforeRender;
+  mesh.onBeforeRender = function syncCartPatternTsl(renderer, scene, camera, geometry, material, group) {
+    uRepeat.value = patternUniforms.uPatternRepeat.value;
+    uStrength.value = patternUniforms.uPatternStrength.value;
+    uMulticolor.value = patternUniforms.uPatternMulticolor.value;
+    uTint.value.copy(patternUniforms.uPatternTint.value);
+    uEmissive.value.copy(patternUniforms.uPatternEmissive.value);
+    uAccentA.value.copy(patternUniforms.uPatternAccentA.value);
+    uAccentB.value.copy(patternUniforms.uPatternAccentB.value);
+    uAccentC.value.copy(patternUniforms.uPatternAccentC.value);
+    uFoilStrength.value = patternUniforms.uFoilStrength.value;
+    uFoilNeon.value.copy(patternUniforms.uFoilNeon.value);
+    if (typeof prevBeforeRender === "function") {
+      prevBeforeRender.call(this, renderer, scene, camera, geometry, material, group);
+    }
+  };
+
+  mesh.material = dstMat;
+  return dstMat;
+}

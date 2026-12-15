@@ -13,6 +13,7 @@
  */
 
 import * as THREE from "three";
+import { getWebGpuTsl } from "../scene.js";
 import {
   cartEmissiveIntensityForHex,
   emissiveRefHexForNeonHex,
@@ -818,4 +819,11 @@ export function applyCartPattern(root, patternId, neonHex, opts) {
     useUv1,
     opts?.allowFoil === true,
   );
+
+  // * M4 GFX-03: on WebGPU, upgrade CartFrame's MeshPhysicalMaterial to a TSL NodeMaterial
+  // * carrying the same wear + pattern + foil uniforms without touching cartRaveGltf.js.
+  const tsl = getWebGpuTsl();
+  if (tsl && mat.userData?.cartPatternUniforms) {
+    tsl.upgradeCartMaterialToTsl(/** @type {THREE.Mesh} */ (frameMesh), mat.userData.cartPatternUniforms, useUv1);
+  }
 }

@@ -6,6 +6,7 @@
 
 import * as THREE from "three";
 import { isLowQualityMode } from "../utils.js";
+import { getWebGpuTsl } from "../scene.js";
 
 const MAX_ACTIVE = 10;
 const MAX_SPARKS_PER_SLOT = 20;
@@ -49,6 +50,8 @@ function createSeededRng(seed) {
  * @returns {THREE.ShaderMaterial}
  */
 function makeRingMaterial(color) {
+  const tsl = getWebGpuTsl();
+  if (tsl) return /** @type {any} */ (tsl.createKoRingTsl(color));
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -110,6 +113,8 @@ function makeRingMaterial(color) {
  * @returns {THREE.ShaderMaterial}
  */
 function makeCoreFlashMaterial(color) {
+  const tsl = getWebGpuTsl();
+  if (tsl) return /** @type {any} */ (tsl.createKoCoreFlashTsl(color));
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,

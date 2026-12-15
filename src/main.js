@@ -32,7 +32,7 @@ import "./ui/styles/cart-rave-menu.css";
 import "./ui/styles/global.css";
 import * as THREE from "three";
 import {
-  createRenderer,
+  createRendererAsync,
   createScene,
   createComposer,
   isSoftwareRendererActive,
@@ -601,7 +601,7 @@ async function main() {
   startGamepadUiNav();
 
   // --- Renderer & scene ---
-  const renderer = createRenderer(canvas);
+  const renderer = await createRendererAsync(canvas);
   idleWarmRenderer = renderer;
 
   // * WebGL context loss (iOS Safari reclaims contexts aggressively under memory

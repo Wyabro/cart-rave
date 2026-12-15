@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { registerMirrorExclude } from "../utils/cheapMirror.js";
 import { sampleArenaReactive } from "../levels/arenaReactiveLights.js";
 import { stageGroup } from "./stage.js";
+import { getWebGpuTsl } from "../scene.js";
 
 /** @typedef {import("../effects/ambientParticles.js").CartColorMap} CartColorMap */
 
@@ -66,6 +67,8 @@ function getSharedLaserGeometry() {
  * @returns {THREE.ShaderMaterial}
  */
 function createLaserBeamMaterial(color, opacity, phase) {
+  const tsl = getWebGpuTsl();
+  if (tsl) return /** @type {any} */ (tsl.createLaserBeamTsl(color, opacity, phase));
   const baseColor = new THREE.Color(color);
   const mat = new THREE.ShaderMaterial({
     transparent: true,

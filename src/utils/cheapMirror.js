@@ -35,6 +35,11 @@ export function getMirrorExcludeCount() {
   return mirrorExcludeRoots.length;
 }
 
+/** @returns {import("three").Object3D[]} */
+export function getMirrorExcludeRoots() {
+  return mirrorExcludeRoots;
+}
+
 /**
  * Wraps a three.js Reflector's onBeforeRender so the reflection pass hides
  * registered décor for the duration of the sub-render, then restores it.

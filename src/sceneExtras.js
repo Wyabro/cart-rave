@@ -10,6 +10,7 @@ import { CONFIG, CART_COLORS } from "./config.js";
 import { sampleArenaReactive } from "./levels/arenaReactiveLights.js";
 import { isLowQualityMode } from "./utils.js";
 import { registerMirrorExclude } from "./utils/cheapMirror.js";
+import { getWebGpuTsl } from "./scene.js";
 
 /** Slow sky yaw (rad/s) — full turn ~7 min; reads as living void without spinning hard. */
 const SKY_YAW_RAD_PER_SEC = 0.015;
@@ -397,7 +398,16 @@ function createStarfield(ctx) {
 function createNeonVoidSky(ctx) {
   const lowQ = isLowQualityMode();
   const geo = new THREE.SphereGeometry(260, lowQ ? 24 : 40, lowQ ? 16 : 28);
-  const mat = new THREE.ShaderMaterial({
+  const tsl = getWebGpuTsl();
+  const mat = tsl
+    ? /** @type {any} */ (tsl.createNeonVoidSkyTsl({
+        pink: CART_COLORS.pink.hex,
+        cyan: CART_COLORS.blue.hex,
+        violet: 0x7a2bff,
+        yellow: CART_COLORS.yellow.hex,
+        voidHex: CONFIG.postFx.fog.color,
+      }, lowQ))
+    : new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
@@ -559,13 +569,17 @@ function createPlanets(ctx) {
   // * Far moon — cratered texture with directional terminator shading (not a flat disc).
   {
     const moonTex = createMoonTexture(ctx);
-    const mat = new THREE.ShaderMaterial({
+    const moonLightDir = new THREE.Vector3(-0.65, 0.55, 0.52).normalize();
+    const tsl = getWebGpuTsl();
+    const mat = tsl
+      ? /** @type {any} */ (tsl.createMoonTsl(moonTex, moonLightDir))
+      : new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       fog: false,
       uniforms: {
         uMap: { value: moonTex },
-        uLightDir: { value: new THREE.Vector3(-0.65, 0.55, 0.52).normalize() },
+        uLightDir: { value: moonLightDir },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -601,14 +615,19 @@ function createPlanets(ctx) {
   // * Mid hero planet — banded gas-giant shader + terminator + true Fresnel atmosphere + ring plane.
   {
     const planetTex = createPlanetTexture(ctx);
-    const planetMat = new THREE.ShaderMaterial({
+    const planetLightDir = new THREE.Vector3(-0.55, 0.62, 0.56).normalize();
+    const planetRimColor = new THREE.Color(0xff55bb);
+    const tsl = getWebGpuTsl();
+    const planetMat = tsl
+      ? /** @type {any} */ (tsl.createPlanetTsl(planetTex, planetLightDir, planetRimColor))
+      : new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: true,
       fog: false,
       uniforms: {
         uMap: { value: planetTex },
-        uLightDir: { value: new THREE.Vector3(-0.55, 0.62, 0.56).normalize() },
-        uRimColor: { value: new THREE.Color(0xff55bb) },
+        uLightDir: { value: planetLightDir },
+        uRimColor: { value: planetRimColor },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -682,7 +701,9 @@ function createPlanets(ctx) {
 
     // * Soft Fresnel atmosphere halo — fades smoothly to zero at outer silhouette (no hard pink rim!).
     const atmoGeo = new THREE.SphereGeometry(1, 24, 20);
-    const atmoMat = new THREE.ShaderMaterial({
+    const atmoMat = tsl
+      ? /** @type {any} */ (tsl.createAtmoTsl(new THREE.Color(0xff55bb)))
+      : new THREE.ShaderMaterial({
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
@@ -877,11 +898,15 @@ function createUfos(ctx, hullTex) {
   ringParts.forEach((g) => g.dispose());
 
   // * Shaded metallic hull material (dark gunmetal + directional rim highlight, never flat grey).
-  const hullMat = new THREE.ShaderMaterial({
+  const ufoTsl = getWebGpuTsl();
+  const hullLightDir = new THREE.Vector3(0.4, 0.8, 0.45).normalize();
+  const hullMat = ufoTsl
+    ? /** @type {any} */ (ufoTsl.createUfoHullTsl(hullTex, hullLightDir, new THREE.Color(0x99ccff)))
+    : new THREE.ShaderMaterial({
     fog: false,
     uniforms: {
       uMap: { value: hullTex },
-      uLightDir: { value: new THREE.Vector3(0.4, 0.8, 0.45).normalize() },
+      uLightDir: { value: hullLightDir },
       uRimTint: { value: new THREE.Color(0x6644aa) },
     },
     vertexShader: /* glsl */ `
@@ -1078,6 +1103,8 @@ function createSpotlightPoolTexture(ctx) {
  * @returns {THREE.ShaderMaterial}
  */
 function createVolumetricBeamMaterial(baseColor, baseOpacity) {
+  const tsl = getWebGpuTsl();
+  if (tsl) return /** @type {any} */ (tsl.createVolumetricBeamTsl(baseColor, baseOpacity));
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     blending: THREE.AdditiveBlending,
@@ -1404,7 +1431,14 @@ function createMoatClubHaze(pitInnerRadius, ctx) {
   const hazeRadius = pitInnerRadius - 0.6;
   const hazeHeight = 5.4;
   const geo = new THREE.CylinderGeometry(hazeRadius + 2.2, hazeRadius - 1.2, hazeHeight, 64, 1, true);
-  const mat = new THREE.ShaderMaterial({
+  const hazeTsl = getWebGpuTsl();
+  const mat = hazeTsl
+    ? /** @type {any} */ (hazeTsl.createMoatClubHazeTsl({
+        pink: CART_COLORS.pink.hex,
+        cyan: CART_COLORS.blue.hex,
+        violet: 0x6b22d6,
+      }))
+    : new THREE.ShaderMaterial({
     transparent: true,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
