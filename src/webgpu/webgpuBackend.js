@@ -54,9 +54,13 @@ import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
 import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import * as cartRaveTsl from "./cartRaveTsl.js";
+import * as cartRaveUltraFx from "./cartRaveUltraFx.js";
 
 /** Lazy Cart Rave TSL material & ReflectorNode factories (M4 GFX-03). */
 export const tsl = cartRaveTsl;
+
+/** Lazy Cart Rave WebGPU Ultra FX (GI bounce, neon underglow, GPU motes & sparks — M4 GFX-06). */
+export const ultraFx = cartRaveUltraFx;
 
 /**
  * Deterministic 1D hash matching `ArcadeFxShader` (`fract(sin(n) * 43758.5453)`).

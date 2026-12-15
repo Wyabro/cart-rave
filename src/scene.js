@@ -1036,6 +1036,14 @@ export function getWebGpuTsl() {
 }
 
 /**
+ * Returns the Cart Rave WebGPU Ultra FX module when WebGPU is active, or `null` on WebGL.
+ * @returns {typeof import("./webgpu/cartRaveUltraFx.js") | null}
+ */
+export function getWebGpuUltraFx() {
+  return activeRendererBackend === "webgpu" ? (webgpuBackendModule?.ultraFx ?? null) : null;
+}
+
+/**
  * Creates the WebGL renderer bound to the game canvas.
  *
  * Hard floor: when the context comes back as a software rasterizer (Chrome

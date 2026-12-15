@@ -17,6 +17,7 @@ import { updateBasketVisuals } from "./effects/basketVisuals.js";
 import { updateDirectiveEngine, getActiveDirective } from "./directives/directiveEngine.js";
 import { updateWaterDeathFx } from "./effects/waterDeathFx.js";
 import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
+import { getWebGpuUltraFx } from "./scene.js";
 import { setArenaReactiveLeaderHex, setArenaSuddenDeathMode } from "./levels/arenaReactiveLights.js";
 import { tickAutoQuality } from "./utils/autoQuality.js";
 import { tickBlackFrameMonitor } from "./utils/blackFrameMonitor.js";
@@ -409,6 +410,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     updateWaterDeathFx(allCarts, now, dt);
   }
   updateKoHitmarkers(now, dt);
+  getWebGpuUltraFx()?.updateCartRaveUltraFx(allCarts, now, dt);
 
   // Leader glow: neon cart color at rest, brief white emissive flash at pulse peak.
   {

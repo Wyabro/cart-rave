@@ -6,7 +6,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { setShatterEnvironment } from "../cartShatter.js";
-import { createPhysicalMaterial, getMaterialEnvMapIntensity, getWebGpuTsl } from "../scene.js";
+import { createPhysicalMaterial, getMaterialEnvMapIntensity, getWebGpuTsl, getWebGpuUltraFx } from "../scene.js";
 import { isLowQualityMode } from "../utils.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
 import { mergeStaticMeshesByMaterial } from "../utils/mergeStaticMeshes.js";
@@ -3952,6 +3952,7 @@ export async function initArena(scene, world, config, options = {}) {
   }
 
   function dispose() {
+    getWebGpuUltraFx()?.disposeCartRaveUltraFx();
     const sharedGeos = new Set(boothBuild.sharedGeometries);
     const sharedMats = new Set(boothBuild.sharedMaterials);
     const ownedGeoSet = new Set(ownedGeometries);
@@ -4115,6 +4116,7 @@ export async function initArena(scene, world, config, options = {}) {
     }
   }
   applyQualityTier(getQualityKnobs());
+  getWebGpuUltraFx()?.initCartRaveUltraFx(scene);
   lap("qualityTier");
   if (perfOn) {
     const total = +Object.values(perfPhase).reduce((a, b) => a + b, 0).toFixed(1);

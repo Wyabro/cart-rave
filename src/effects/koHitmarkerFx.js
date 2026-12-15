@@ -6,7 +6,7 @@
 
 import * as THREE from "three";
 import { isLowQualityMode } from "../utils.js";
-import { getWebGpuTsl } from "../scene.js";
+import { getWebGpuTsl, getWebGpuUltraFx } from "../scene.js";
 
 const MAX_ACTIVE = 10;
 const MAX_SPARKS_PER_SLOT = 20;
@@ -393,7 +393,10 @@ export function spawnKoWorldHitmarker(scene, x, y, z, neonHex = 0xff2bd6, intens
 
   scene.add(slot.group);
   activeSlots.push(slot);
-  if (!lowQ) triggerImpactFlashLight(scene, x, y + 0.8, z, _color, 42 * I, 260);
+  if (!lowQ) {
+    triggerImpactFlashLight(scene, x, y + 0.8, z, _color, 42 * I, 260);
+    getWebGpuUltraFx()?.emitCartRaveUltraSparks(x, y + 0.3, z, neonHex, 28, 1.25);
+  }
 }
 
 /**
@@ -460,7 +463,10 @@ export function spawnRamClashFx(scene, x, y, z, neonHex = 0x22e6ff, intensity = 
 
   scene.add(slot.group);
   activeSlots.push(slot);
-  if (!lowQ && isBoosting) triggerImpactFlashLight(scene, x, y + 0.6, z, _color, 26 * I, 180);
+  if (!lowQ && isBoosting) {
+    triggerImpactFlashLight(scene, x, y + 0.6, z, _color, 26 * I, 180);
+    getWebGpuUltraFx()?.emitCartRaveUltraSparks(x, y + 0.2, z, neonHex, 14, 1.0);
+  }
 }
 
 /**
