@@ -1,5 +1,5 @@
 # Cart Clash  |  Steam 1.0
-Working roadmap · December 13, 2026 · Windows first
+Working roadmap · December 15, 2026 · Windows first
 
 **Pick your groceries. Knock your friends off the roof. Watch somebody’s entire breakfast go over the edge.**
 
@@ -9,11 +9,23 @@ See [assignments](TASKS.md), [human tests](PLAYTEST.md) and [Steam art direction
 
 ## Release scope
 
-- **Commit to 1.0** — Six polished arenas, Classic, solo and friends play, browser–Steam rooms, controller support throughout, custom baskets, saved settings, Steam invites and a short playable introduction.
+- **Commit to 1.0** — Six polished arenas, three modes in Solo and friends rooms, Solo Shift Cups with mastery unlocks, browser–Steam rooms, controller support throughout, custom baskets, saved settings, Steam invites and a short playable introduction.
 - **Graphics for 1.0** — Improve lighting, materials and effects across all six arenas. Keep the stylized arcade look and a complete WebGL path. Judge each change from the driving camera.
 - **Earn a spot through testing** — Power-ups in private matches and the WebGPU Ultra preset. Either can ship later without moving launch.
 - **Decide before the store page** — Price or free-to-play, what the browser edition includes, and whether unlocks transfer. Keep shared rooms accessible across editions. If charging, show the desktop benefits clearly before asking for a purchase.
 - **After launch candidates** — Couch multiplayer, more grocery collections, Steam Deck optimization and a seventh arena. Prioritize using player feedback.
+
+## Three modes and Shift Cups
+
+- [ ] **RAVE-PERF-02** Keep Ultra available. Measure time from arena selection to control and frame times during a busy four-cart round. Compare before and after on the same hardware at every WebGL and WebGPU preset. Check the driving view for lost detail.
+- [ ] **Classic** Keep the current ring-out rules. Offer Classic, Blue Light Special and Checkout Rush in both Solo and friends rooms. Target all six arenas. Test the five active arenas first. The Last Checkout stays on hold.
+- [ ] **MODE-01 · Blue Light Special** Mark a scoring zone near a hazard. Only carts inside score. Warn players before the zone moves. Show the next target and teach bots to contest it.
+- [ ] **MODE-02 · Checkout Rush** Collect groceries and show the load in the basket. A ram spills unbanked items for anyone to steal. Reach the active checkout to score. Bots must collect, intercept and bank.
+- [ ] **CAMP-01 · Arcade Shift Cups** Mix all three modes in a Solo campaign. Carry points across rounds and show standings between matches. Increase difficulty with distinct rivals and a final boss. Show which cup wins and arena feats earn baskets, patterns and foil finishes. Keep a starter basket available. Test that progress and rewards survive a restart. Decide exact goals for the eight baskets during playtests.
+
+For each mode, check bot play, controller selection, scoring, host changes and rematches. Start through `MSG.gameStart`. The host controls objectives and scores. Check that guests see the same results. Keep optional Specials separate.
+
+**MODE-03 · Aisle Sprint** is a post-launch option. Test short lap races on one or two dedicated tracks with turns where carts can push rivals off the track.
 
 ## Milestones
 
