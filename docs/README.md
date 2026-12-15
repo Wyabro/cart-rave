@@ -10,6 +10,10 @@
 | How do I run the game? | [Setup and controls](../README.md#run-locally) and [preview guide](guides/preview-dev.md) |
 | What needs a human check? | [Playtest list](../PLAYTEST.md) |
 
+## Match rules and Shift Cups
+
+Use the [match rules guide](../src/modes/README.md) for scoring, objectives and multiplayer. Use the [Shift Cups guide](../src/progression/README.md) for Solo standings, saves and mastery rewards. Both guides separate current code from proposed work.
+
 ## Find a feature
 
 Paths start at the repository root. The game starts in [`src/main.js`](../src/main.js). For changes across systems, read the [control flow guide](reference/control-flow.md).

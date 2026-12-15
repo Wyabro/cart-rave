@@ -17,6 +17,8 @@ See [assignments](TASKS.md), [human tests](PLAYTEST.md) and [Steam art direction
 
 ## Three modes and Shift Cups
 
+[Round flow and mode ownership](src/modes/README.md) · [Cup progression and rewards](src/progression/README.md)
+
 - [ ] **RAVE-PERF-02** Keep Ultra available. Measure time from arena selection to control and frame times during a busy four-cart round. Compare before and after on the same hardware at every WebGL and WebGPU preset. Check the driving view for lost detail.
 - [ ] **Classic** Keep the current ring-out rules. Offer Classic, Blue Light Special and Checkout Rush in both Solo and friends rooms. Target all six arenas. Test the five active arenas first. The Last Checkout stays on hold.
 - [ ] **MODE-01 · Blue Light Special** Mark a scoring zone near a hazard. Only carts inside score. Warn players before the zone moves. Show the next target and teach bots to contest it.
