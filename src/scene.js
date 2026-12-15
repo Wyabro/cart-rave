@@ -10,7 +10,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
 import { CONFIG } from "./config.js";
 import { QUALITY_KNOBS, getQualityKnobs, effectivePixelRatio } from "./utils/qualityTiers.js";
-import { setSessionQualityTier } from "./utils/qualityMode.js";
+import { setSessionQualityTier, getQualityTier } from "./utils/qualityMode.js";
 import { setAutoQualitySoftwareFloor } from "./utils/autoQuality.js";
 import { classifyGpuRendererString, probeGpu, readRendererString } from "./utils/gpuCaps.js";
 import { recordDiagEvent } from "./utils/diagnostics.js";
@@ -755,8 +755,11 @@ const ArcadeFxShader = {
  * @param {string} [levelId] Arena whose exposure budget to apply; omit for no-arena renderers.
  */
 export function applyRendererColorGrading(renderer, levelId) {
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = resolveArenaExposure(levelId);
+  const tonemap = getDebugParams().tonemap;
+  const useAgX = tonemap === "agx";
+  renderer.toneMapping = useAgX ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+  const baseExposure = resolveArenaExposure(levelId);
+  renderer.toneMappingExposure = useAgX ? Number((baseExposure * 1.06).toFixed(3)) : baseExposure;
 }
 
 /**
@@ -1159,7 +1162,11 @@ function createRenderer(canvas) {
  * @returns {Promise<any>}
  */
 export async function createRendererAsync(canvas, opts = {}) {
-  const requested = opts.requestedBackend ?? getDebugParams().renderer;
+  const dbg = getDebugParams();
+  const explicitWebGl = typeof window !== "undefined"
+    && new URLSearchParams(window.location.search || "").get("renderer")?.trim().toLowerCase() === "webgl";
+  const wantWebGpuByTier = !explicitWebGl && getQualityTier() === "ultra";
+  const requested = opts.requestedBackend ?? (dbg.renderer === "webgpu" || wantWebGpuByTier ? "webgpu" : "webgl");
   const fallbackFactory = opts.createWebGlFallback ?? createRenderer;
   webgpuFallbackReason = null;
 
@@ -1174,13 +1181,15 @@ export async function createRendererAsync(canvas, opts = {}) {
     const width = typeof window !== "undefined" ? window.innerWidth : 1280;
     const height = typeof window !== "undefined" ? window.innerHeight : 720;
     const pixelRatio = effectivePixelRatio(width, height, false);
+    const useAgX = dbg.tonemap === "agx";
+    const baseExposure = resolveArenaExposure();
     const renderer = await mod.createWebGpuRenderer(canvas, {
       pixelRatio,
       width,
       height,
       clearColor: FOG_CONFIG.color,
-      toneMapping: THREE.ACESFilmicToneMapping,
-      toneMappingExposure: resolveArenaExposure(),
+      toneMapping: useAgX ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping,
+      toneMappingExposure: useAgX ? Number((baseExposure * 1.06).toFixed(3)) : baseExposure,
       onDeviceLost: (info) => {
         const msg = info?.message || info?.reason || "unknown";
         recordDiagEvent("perf", "webgpudevicelost", { reason: msg });
@@ -1200,6 +1209,10 @@ export async function createRendererAsync(canvas, opts = {}) {
     webgpuFallbackReason = reason;
     webgpuBackendModule = null;
     activeRendererBackend = "webgl";
+    // * Automatic recovery: if saved tier was "ultra", step session tier to "high" on WebGL.
+    if (getQualityTier() === "ultra") {
+      setSessionQualityTier("high");
+    }
     recordDiagEvent("perf", "webgpu_fallback", { reason });
     // eslint-disable-next-line no-console
     console.warn(`[CartRave] WebGPU unavailable (${reason}) — falling back to WebGLRenderer.`);
@@ -1495,6 +1508,7 @@ export function createComposer(renderer, scene, camera) {
     const pixelRatio = renderer.getPixelRatio();
     const aa = resolveComposerAntialias(getQualityKnobs(), pixelRatio);
     const knobs = getQualityKnobs();
+    const gtaoEnabled = knobs.postFx && !dbg.postmin && !dbg.ablate.has("gtao") && !dbg.ablate.has("all");
     return /** @type {any} */ (webgpuBackendModule.createWebGpuPipeline(renderer, scene, camera, {
       bloomCfg,
       bloomScale,
@@ -1503,6 +1517,7 @@ export function createComposer(renderer, scene, camera) {
       bloomEnabled: knobs.postFx,
       arcadeEnabled: knobs.postFx,
       fxaaEnabled: aa.fxaa,
+      gtaoEnabled,
       width: window.innerWidth,
       height: window.innerHeight,
       pixelRatio,

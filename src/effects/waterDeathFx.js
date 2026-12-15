@@ -22,6 +22,7 @@
 // which also tears down any effects still running.
 
 import * as THREE from "three";
+import { getActiveRendererBackend } from "../scene.js";
 import { CONFIG } from "../config.js";
 import { playWaterSplash, playWaterDeathBoom } from "../sfxSynth.js";
 import * as AudioManager from "../audioManager.js";
@@ -2087,6 +2088,9 @@ let _programWarmupGroup = null;
  */
 export function installWaterFxProgramWarmup(scene) {
   if (!scene) return;
+  // * M4 GFX-05: skip WebGL-only water ShaderMaterial warmup anchors on WebGPU (prevents
+  // * NodeBuilder incompatibility warnings on Cart Rave before Sundial water TSL port).
+  if (getActiveRendererBackend() === "webgpu") return;
   if (_programWarmupGroup) {
     if (_programWarmupGroup.parent !== scene) scene.add(_programWarmupGroup);
     return;

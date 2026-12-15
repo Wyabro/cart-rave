@@ -417,7 +417,7 @@ export function createCartOrchestration(deps) {
       if (theme.patternPolicy !== "disable") {
         const patternId = resolveCartPatternForSlot(slot, { youConnId });
         const allowFoil = slot.kind === "human";
-        applyCartPattern(cart.mesh, patternId, finalHex, { allowFoil });
+        applyCartPattern(cart.mesh, patternId, finalHex, { allowFoil, allowWebGpuTsl: true });
         cart.cartPatternId = patternId;
         cart.cartFoilAllowed = allowFoil;
         // * FIX-EMISSIVE — THE live match path. Carts are built by prepareRaveGltfCart with no

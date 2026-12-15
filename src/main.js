@@ -33,6 +33,7 @@ import "./ui/styles/global.css";
 import * as THREE from "three";
 import {
   createRendererAsync,
+  getActiveRendererBackend,
   createScene,
   createComposer,
   isSoftwareRendererActive,
@@ -940,6 +941,15 @@ async function main() {
     // * Close Esc overlay first so it doesn't persist across the rebuild.
     gameTeardownHooks.hideEscOverlay();
     if (persist) setQualityTier(tier);
+    // * M4 GFX-05: switching between WebGPU ("ultra") and WebGL tiers requires a fresh
+    // * canvas context (browsers prohibit binding both webgl2 and webgpu to one <canvas>).
+    // * Persist the new tier and reload cleanly into the requested backend.
+    const onWebGpu = getActiveRendererBackend() === "webgpu";
+    const wantsWebGpu = tier === "ultra";
+    if (persist && onWebGpu !== wantsWebGpu) {
+      window.location.reload();
+      return;
+    }
     // * setQualityTier clears the session override so user choices beat the auto-quality
     // * watchdog — but the SwiftShader hard floor rides that same override. Re-clamp:
     // * picking HIGH on software WebGL rebuilds the DPR×2 HalfFloat RT chain in system

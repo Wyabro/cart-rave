@@ -44,7 +44,7 @@
  * Inspired by LAAS (fable5-world-demo) process tooling — process only, not their engine.
  */
 
-/** @typedef {"low" | "medium" | "high-lite" | "high"} QualityTier */
+/** @typedef {"low" | "medium" | "high-lite" | "high" | "ultra"} QualityTier */
 
 /**
  * @typedef {object} DebugCam
@@ -74,6 +74,7 @@
  * @property {"v2" | "mid" | "og"} bloom Bloom knob profile (see ?bloom=)
  * @property {"display" | "hdr"} bloomPipe Unified display-referred vs split HDR (see ?bloompipe=)
  * @property {"webgl" | "webgpu"} renderer Requested renderer backend (see ?renderer=)
+ * @property {"auto" | "agx" | "aces"} tonemap Tone mapping override (see ?tonemap=)
  */
 
 /** Named review poses — consumed via ?shot= (tools/shoot.mjs passes the key through the URL). */
@@ -192,7 +193,7 @@ function parseDebugParams(search) {
   /** @type {QualityTier | null} */
   let preset = null;
   const presetRaw = (params.get("preset") || "").trim().toLowerCase();
-  if (presetRaw === "low" || presetRaw === "medium" || presetRaw === "high-lite" || presetRaw === "high") {
+  if (presetRaw === "low" || presetRaw === "medium" || presetRaw === "high-lite" || presetRaw === "high" || presetRaw === "ultra") {
     preset = presetRaw;
   }
 
@@ -242,6 +243,10 @@ function parseDebugParams(search) {
   /** @type {"webgl" | "webgpu"} */
   const renderer = rendererRaw === "webgpu" ? "webgpu" : "webgl";
 
+  const tonemapRaw = (params.get("tonemap") || "").trim().toLowerCase();
+  /** @type {"auto" | "agx" | "aces"} */
+  const tonemap = tonemapRaw === "agx" || tonemapRaw === "aces" ? tonemapRaw : "auto";
+
   return {
     ablate,
     postmin,
@@ -259,6 +264,7 @@ function parseDebugParams(search) {
     bloom,
     bloomPipe,
     renderer,
+    tonemap,
   };
 }
 

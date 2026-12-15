@@ -151,7 +151,9 @@ describe("debugParams — ablation and implied harness", () => {
   it("?preset validates the tier — junk becomes null", async () => {
     const ok = await load("?preset=high");
     expect(ok.getDebugParams().preset).toBe("high");
-    const junk = await load("?preset=ultra");
+    const ultra = await load("?preset=ultra");
+    expect(ultra.getDebugParams().preset).toBe("ultra");
+    const junk = await load("?preset=bogus");
     expect(junk.getDebugParams().preset).toBeNull();
   });
 });

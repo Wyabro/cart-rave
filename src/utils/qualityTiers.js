@@ -159,6 +159,30 @@ export const QUALITY_KNOBS = {
     maxSubsteps: 4,
     ceilingSpots: 8,
   },
+  // * M4 GFX-05: Optional WebGPU Ultra preset (AgX tone mapping, GTAO, sharper Fresnel
+  // * groove reflections, illuminated club haze). Falls back automatically to WebGL High
+  // * when WebGPU is unavailable or fails initialization.
+  ultra: {
+    pixelRatioCap: 2,
+    renderScale: 1,
+    postFx: true,
+    fxaa: true,
+    msaaSamples: 4,
+    anisotropy: 8,
+    arenaEnvironment: true,
+    composerBypass: false,
+    reflector: true,
+    crowdCount: Infinity,
+    crowdAnimate: true,
+    extrasLasers: true,
+    arenaFillLights: true,
+    skyExtras: true,
+    laserBudget: "full",
+    dustMul: 1,
+    streakCap: 80,
+    maxSubsteps: 4,
+    ceilingSpots: 8,
+  },
 };
 
 /**

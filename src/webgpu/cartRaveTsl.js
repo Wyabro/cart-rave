@@ -651,7 +651,8 @@ export function createMoatClubHazeTsl(colors) {
     const w2 = float(0.5).add(float(0.5).mul(cos(ang.mul(9.0).sub(u.uTime.mul(0.24)).add(vUv.y.mul(4.5)))));
     const puff = smoothstep(0.22, 0.92, w1.mul(0.6).add(w2.mul(0.4)));
     const tint = mix(u.uViolet, mix(u.uPink, u.uCyan, float(0.5).add(float(0.5).mul(sin(ang.mul(2.0).add(u.uTime.mul(0.14)))))), float(0.45));
-    return vec4(tint, vEnv.mul(puff).mul(0.072));
+    // * M4 GFX-05: slightly richer illuminated club rim haze on WebGPU Ultra.
+    return vec4(tint, vEnv.mul(puff).mul(0.105));
   })();
   mat.colorNode = outNode.rgb;
   mat.opacityNode = outNode.a;
@@ -744,10 +745,25 @@ export function createFanCardBeatTsl(map, crowdBeatPhase, crowdBeatAmp) {
  * }} opts
  */
 export function createRecordReflectorTsl(geo, opts) {
-  const resolutionScale = Math.max(0.25, Math.min(1, opts.textureSize / 1024));
+  // * M4 GFX-05: sharper 0.75× reflection buffer + Fresnel grazing boost + concentric
+  // * vinyl groove specular shimmer on the outer vinyl deck (r > 7.2 m). Keep the inner
+  // * label zone (r <= 7.2 m) at the dark 0x111111 tint so spindle glare never washes out
+  // * the semi-transparent CART RAVE center label.
+  const resolutionScale = Math.max(0.5, Math.min(0.85, (opts.textureSize / 1024) * 1.5));
   const reflection = reflector({ resolutionScale, bounces: false });
   const mat = new MeshBasicNodeMaterial();
-  mat.colorNode = reflection.mul(tslColor(opts.colorHex));
+  const darkTint = new THREE.Color(opts.colorHex);
+  const outerTint = darkTint.clone().lerp(new THREE.Color(0x3a2a54), 0.68);
+  mat.colorNode = Fn(() => {
+    const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
+    const fresnel = pow(float(1.0).sub(ndv), float(2.2));
+    const r = length(vec2(positionLocal.x, positionLocal.y));
+    const outerMask = smoothstep(7.2, 10.2, r);
+    const groove = float(0.88).add(float(0.12).mul(sin(r.mul(16.0))));
+    const tint = mix(tslColor(darkTint), tslColor(outerTint), outerMask);
+    const gain = mix(float(1.0), mix(float(0.62), float(1.35), fresnel).mul(groove), outerMask);
+    return /** @type {any} */ (reflection).rgb.mul(tint).mul(gain);
+  })();
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.rotation.x = -Math.PI / 2;

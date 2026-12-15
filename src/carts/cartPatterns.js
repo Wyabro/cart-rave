@@ -795,7 +795,7 @@ function removeLegacyPatternMeshes(root) {
  * @param {THREE.Object3D | null | undefined} root
  * @param {CartPatternId | string} patternId
  * @param {number} [neonHex] Cart neon hex for the valley tint (independent of base glow).
- * @param {{ allowFoil?: boolean }} [opts] `allowFoil` is human-only (menu + human slots).
+ * @param {{ allowFoil?: boolean, allowWebGpuTsl?: boolean }} [opts] `allowFoil` is human-only; `allowWebGpuTsl` opts live gameplay carts into WebGPU NodeMaterial (preview carts stay WebGL).
  */
 export function applyCartPattern(root, patternId, neonHex, opts) {
   if (!root) return;
@@ -820,9 +820,9 @@ export function applyCartPattern(root, patternId, neonHex, opts) {
     opts?.allowFoil === true,
   );
 
-  // * M4 GFX-03: on WebGPU, upgrade CartFrame's MeshPhysicalMaterial to a TSL NodeMaterial
-  // * carrying the same wear + pattern + foil uniforms without touching cartRaveGltf.js.
-  const tsl = getWebGpuTsl();
+  // * M4 GFX-03: only upgrade live gameplay carts (explicit opt-in) to WebGPU NodeMaterial;
+  // * Menu & Customize CartPreview own a WebGLRenderer and must stay MeshPhysicalMaterial.
+  const tsl = opts?.allowWebGpuTsl === true ? getWebGpuTsl() : null;
   if (tsl && mat.userData?.cartPatternUniforms) {
     tsl.upgradeCartMaterialToTsl(/** @type {THREE.Mesh} */ (frameMesh), mat.userData.cartPatternUniforms, useUv1);
   }

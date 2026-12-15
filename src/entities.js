@@ -284,6 +284,7 @@ function rebuildCartVisualsIntoRoot(cart, scene) {
   // * an unwarmed `"cart-wear"` variant that recompiles 111 KB HLSL on respawn.
   applyCartPattern(cart.mesh, cart.cartPatternId || "classic", cart.cartColor, {
     allowFoil: cart.cartFoilAllowed === true,
+    allowWebGpuTsl: true,
   });
   // * FIX-EMISSIVE — unconditional, unlike the pattern re-apply above: the fresh build was born
   // * "classic" (prepareRaveGltfCart takes no patternId here), so a patterned cart must be

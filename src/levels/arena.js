@@ -3068,8 +3068,8 @@ export async function initArena(scene, world, config, options = {}) {
   const recordLabelMat = new THREE.MeshBasicMaterial({
     map: recordLabelTex,
     polygonOffset: true,
-    polygonOffsetFactor: 0,
-    polygonOffsetUnits: -2,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -4,
     transparent: true,
     depthWrite: !labelKnobs.reflector,
     opacity: labelKnobs.reflector ? 0.72 : labelSolidBloom ? 0.92 : 1.0,
@@ -3080,9 +3080,12 @@ export async function initArena(scene, world, config, options = {}) {
   recordLabelMat.depthTest = true;
   const recordLabelMesh = new THREE.Mesh(recordLabelGeo, recordLabelMat);
   recordLabelMesh.rotation.x = -Math.PI / 2;
-  recordLabelMesh.position.y = visualRecordTopY + 0.012;
+  recordLabelMesh.position.y = visualRecordTopY + 0.022;
   recordLabelMesh.renderOrder = -1;
   recordMesh.add(recordLabelMesh);
+  // * Never reflect the coplanar paper label into the floor mirror (prevents oblique
+  // * clip-plane slicing from bleeding through the semi-transparent label at far angles).
+  registerMirrorExclude(recordLabelMesh);
 
   // * Spindle ring — bright lip at the hole edge (config.surface.spindleRing; was dead).
   /** @type {THREE.Mesh | null} */
@@ -3111,9 +3114,10 @@ export async function initArena(scene, world, config, options = {}) {
     });
     spindleRingMesh = new THREE.Mesh(spindleRingGeo, spindleRingMat);
     spindleRingMesh.rotation.x = -Math.PI / 2;
-    spindleRingMesh.position.y = visualRecordTopY + 0.014;
+    spindleRingMesh.position.y = visualRecordTopY + 0.026;
     spindleRingMesh.renderOrder = 0;
     recordMesh.add(spindleRingMesh);
+    registerMirrorExclude(spindleRingMesh);
   }
 
   const grooveResult = buildRecordSurfaceGrooves(recordMesh, config, visualRecordTopY);

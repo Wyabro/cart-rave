@@ -16,6 +16,9 @@ import * as THREE from "three";
 import { WebGPURenderer, RenderPipeline, PMREMGenerator } from "three/webgpu";
 import {
   pass,
+  mrt,
+  output,
+  normalView,
   renderOutput,
   uniform,
   Fn,
@@ -49,6 +52,7 @@ import {
 } from "three/tsl";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
 import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
+import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import * as cartRaveTsl from "./cartRaveTsl.js";
 
 /** Lazy Cart Rave TSL material & ReflectorNode factories (M4 GFX-03). */
@@ -332,6 +336,7 @@ export async function createWebGpuRenderer(canvas, opts) {
  *   bloomEnabled: boolean,
  *   arcadeEnabled: boolean,
  *   fxaaEnabled: boolean,
+ *   gtaoEnabled?: boolean,
  *   width: number,
  *   height: number,
  *   pixelRatio: number,
@@ -340,10 +345,35 @@ export async function createWebGpuRenderer(canvas, opts) {
 export function createWebGpuPipeline(renderer, scene, camera, opts) {
   const pipeline = new RenderPipeline(renderer);
   const scenePass = pass(scene, camera);
+  // * M4 GFX-05: Supply real view-space normals via MRT so GTAONode never reconstructs
+  // * normals from quantized depth (which caused stairstep cracks on the flat vinyl label
+  // * at shallow grazing angles).
+  scenePass.setMRT(mrt({ output, normal: normalView }));
   const sceneColor = scenePass.getTextureNode("output");
 
-  // * Display-referred grading (matches WebGL OutputPass before bloom).
-  const graded = renderOutput(sceneColor);
+  // * M4 GFX-05: Ground-Truth Ambient Occlusion (GTAO) from scene depth + MRT view normals.
+  // * Grounds carts, wheels, booths, and arena seams before tone mapping; toggleable live.
+  const uGtaoEnabled = uniform(opts.gtaoEnabled !== false ? 1.0 : 0.0);
+  let litSceneColor = /** @type {any} */ (sceneColor);
+  try {
+    const sceneDepth = scenePass.getTextureNode("depth");
+    const sceneNormal = scenePass.getTextureNode("normal");
+    if (sceneDepth && sceneNormal) {
+      const aoPass = ao(sceneDepth, sceneNormal, camera);
+      aoPass.resolutionScale = 0.5;
+      aoPass.radius.value = 0.48;
+      aoPass.thickness.value = 0.9;
+      aoPass.scale.value = 0.85;
+      const aoFactor = mix(float(1.0), /** @type {any} */ (aoPass).r, uGtaoEnabled);
+      litSceneColor = vec4(sceneColor.rgb.mul(aoFactor), sceneColor.a);
+    }
+  } catch {
+    // * Safe degradation if depth/normal MRT is unavailable in a test stub.
+    litSceneColor = sceneColor;
+  }
+
+  // * Display-referred grading (AgX on Ultra / ACES fallback, matches WebGL OutputPass order).
+  const graded = renderOutput(litSceneColor);
 
   const initialStrength = opts.bloomCfg.strength * opts.bloomStrengthMul;
   const bloomNode = bloom(graded, initialStrength, opts.bloomCfg.radius, opts.bloomCfg.threshold);

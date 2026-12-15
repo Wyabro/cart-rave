@@ -12,10 +12,10 @@
 
 import { settingsStore } from "../stores/settingsStore.js";
 
-/** @typedef {"low" | "medium" | "high-lite" | "high"} QualityTier */
+/** @typedef {"low" | "medium" | "high-lite" | "high" | "ultra"} QualityTier */
 
 /** Ordered worst→best; used by the auto-quality watchdog to step down. */
-const QUALITY_TIER_ORDER = /** @type {QualityTier[]} */ (["low", "medium", "high-lite", "high"]);
+const QUALITY_TIER_ORDER = /** @type {QualityTier[]} */ (["low", "medium", "high-lite", "high", "ultra"]);
 
 /** @type {boolean} */
 let menuPreviewVisualLod = false;
@@ -102,11 +102,13 @@ export function stepDownQualityTier(tier) {
 }
 
 /**
- * One tier up ("low"→"medium"→"high-lite"→"high"); returns null when already at "high".
+ * One tier up ("low"→"medium"→"high-lite"→"high"); returns null when already at "high" or "ultra"
+ * ("ultra" is strictly opt-in WebGPU — auto-quality never auto-promotes into it).
  * @param {QualityTier} tier
  * @returns {QualityTier | null}
  */
 export function stepUpQualityTier(tier) {
+  if (tier === "high" || tier === "ultra") return null;
   const idx = QUALITY_TIER_ORDER.indexOf(tier);
   return idx >= 0 && idx < QUALITY_TIER_ORDER.length - 1 ? QUALITY_TIER_ORDER[idx + 1] : null;
 }

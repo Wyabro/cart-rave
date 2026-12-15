@@ -393,6 +393,7 @@ export function spawnKoWorldHitmarker(scene, x, y, z, neonHex = 0xff2bd6, intens
 
   scene.add(slot.group);
   activeSlots.push(slot);
+  if (!lowQ) triggerImpactFlashLight(scene, x, y + 0.8, z, _color, 42 * I, 260);
 }
 
 /**
@@ -459,6 +460,7 @@ export function spawnRamClashFx(scene, x, y, z, neonHex = 0x22e6ff, intensity = 
 
   scene.add(slot.group);
   activeSlots.push(slot);
+  if (!lowQ && isBoosting) triggerImpactFlashLight(scene, x, y + 0.6, z, _color, 26 * I, 180);
 }
 
 /**
@@ -548,12 +550,46 @@ function stepSlot(slot, now, dt) {
   return true;
 }
 
+/** @type {THREE.PointLight | null} Pooled brief impact flash light (M4 GFX-05, zero recompile). */
+let _impactFlashLight = null;
+let _impactFlashStartMs = 0;
+let _impactFlashDurationMs = 220;
+let _impactFlashPeak = 0;
+
+/**
+ * Triggers the pooled dynamic impact light at a collision/KO site (client-local, non-Low).
+ * @param {THREE.Scene} scene
+ * @param {number} x
+ * @param {number} y
+ * @param {number} z
+ * @param {THREE.Color} color
+ * @param {number} peakIntensity
+ * @param {number} durationMs
+ */
+function triggerImpactFlashLight(scene, x, y, z, color, peakIntensity, durationMs) {
+  if (!scene || isLowQualityMode()) return;
+  // * Only fire when pre-attached by installKoHitmarkerProgramWarmup so mid-round impacts
+  // * never add a new PointLight to the scene graph (zero shader recompile).
+  if (!_impactFlashLight || _impactFlashLight.parent !== scene) return;
+  _impactFlashLight.position.set(x, y, z);
+  _impactFlashLight.color.copy(color);
+  _impactFlashLight.intensity = peakIntensity;
+  _impactFlashStartMs = performance.now();
+  _impactFlashDurationMs = durationMs;
+  _impactFlashPeak = peakIntensity;
+}
+
 /**
  * Advance hitmarkers & ram clash FX. Call once per frame from frameVisuals.
  * @param {number} now
  * @param {number} dt
  */
 export function updateKoHitmarkers(now, dt) {
+  if (_impactFlashLight && _impactFlashLight.intensity > 0) {
+    const t = Math.min(1, Math.max(0, (now - _impactFlashStartMs) / Math.max(1, _impactFlashDurationMs)));
+    const falloff = (1 - t) * (1 - t);
+    _impactFlashLight.intensity = t >= 1 ? 0 : _impactFlashPeak * falloff;
+  }
   for (let i = activeSlots.length - 1; i >= 0; i -= 1) {
     if (!stepSlot(activeSlots[i], now, dt)) {
       releaseSlot(activeSlots[i]);
@@ -566,6 +602,7 @@ export function updateKoHitmarkers(now, dt) {
  * Return all live hitmarkers to the pool (level dispose / menu).
  */
 export function clearKoHitmarkers() {
+  if (_impactFlashLight) _impactFlashLight.intensity = 0;
   for (let i = activeSlots.length - 1; i >= 0; i -= 1) {
     releaseSlot(activeSlots[i]);
   }
@@ -612,4 +649,12 @@ export function installKoHitmarkerProgramWarmup(scene) {
 
   _programWarmupGroup = group;
   scene.add(group);
+  // * Pre-attach pooled impact flash light at intensity 0 so first ram/KO never recompiles shaders.
+  if (!isLowQualityMode()) {
+    if (!_impactFlashLight) {
+      _impactFlashLight = new THREE.PointLight(0xffffff, 0, 22, 1.8);
+      _impactFlashLight.name = "koImpactFlashLight";
+    }
+    if (_impactFlashLight.parent !== scene) scene.add(_impactFlashLight);
+  }
 }
