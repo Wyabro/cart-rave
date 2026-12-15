@@ -19,7 +19,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RAPIER } from "../physics/rapierInstance.js";
-import { createPhysicalMaterial, getMaterialEnvMapIntensity } from "../scene.js";
+import { createPhysicalMaterial, getMaterialEnvMapIntensity, getWebGpuTsl } from "../scene.js";
 import { createStaticContactShadowCluster } from "../contactShadows.js";
 import { setShatterEnvironment } from "../cartShatter.js";
 import { registerLevelLodNode } from "../utils/levelLod.js";
@@ -4666,7 +4666,7 @@ function buildCeiling(scene, metalTex, world, ceilingTex, diffuserTex, fogDensit
   const ceilSpan = WALL_HALF * 2;
   const ceilGeo = buildStoreroomsCeilingGeometry();
   ceilingTex.repeat.set(ceilSpan / 2, ceilSpan / 2); // ~2m acoustic tiles
-  const ceilMat = new THREE.MeshStandardMaterial({
+  const ceilMatRaw = new THREE.MeshStandardMaterial({
     map: ceilingTex,
     color: 0xd8d2be, // SRGBColorSpace albedo-parity with prior untagged canvas
     roughness: 0.95,
@@ -4674,7 +4674,15 @@ function buildCeiling(scene, metalTex, world, ceilingTex, diffuserTex, fogDensit
     vertexColors: true,
     side: THREE.FrontSide,
   });
-  patchStoreroomsCeilingGapCutout(ceilMat);
+  const webGpuTsl = getWebGpuTsl();
+  let ceilMat;
+  if (webGpuTsl?.createStoreroomsCeilingTsl) {
+    ceilMat = webGpuTsl.createStoreroomsCeilingTsl(ceilMatRaw, CEILING_GAP_SPOTS, CEILING_GAP_SIZE * 0.5);
+    ceilMatRaw.dispose();
+  } else {
+    ceilMat = ceilMatRaw;
+    patchStoreroomsCeilingGapCutout(ceilMat);
+  }
   ownedGeometries.push(ceilGeo);
   ownedMaterials.push(ceilMat);
   const ceiling = new THREE.Mesh(ceilGeo, ceilMat);
@@ -5025,7 +5033,9 @@ function buildCeiling(scene, metalTex, world, ceilingTex, diffuserTex, fogDensit
 
   // ----- Subtle fluorescent air-haze cones (NormalBlending, toneMapped, non-blooming) -----
   const airHazeGeo = buildStoreroomsCeilingAirHazeGeometry();
-  const airHazeMat = new THREE.ShaderMaterial({
+  const airHazeMat = webGpuTsl?.createStoreroomsAirHazeTsl
+    ? webGpuTsl.createStoreroomsAirHazeTsl(fogDensity)
+    : new THREE.ShaderMaterial({
     transparent: true,
     blending: THREE.NormalBlending,
     depthWrite: false,
@@ -6205,7 +6215,10 @@ function buildStoreroomsDepartmentLandmarks(scene, metalTex) {
   }
 
   const driftGeo = buildStoreroomsSuctionDriftGeometry();
-  const driftMat = new THREE.ShaderMaterial({
+  const driftTsl = getWebGpuTsl();
+  const driftMat = driftTsl?.createStoreroomsSuctionDriftTsl
+    ? driftTsl.createStoreroomsSuctionDriftTsl(HOLE_HALF + 0.12, HOLE_HALF + HOLE_SUCTION_BAND)
+    : new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     blending: THREE.NormalBlending,
@@ -6374,7 +6387,10 @@ function buildSuctionHazardRings() {
   // * band reads as "pull", with the motion carrying the danger signal at a lower overall
   // * brightness. Pure fragment math — no textures, cheap enough for Low tier (4 small
   // * annulus meshes). Chebyshev band mask matches the square suction band exactly.
-  const mat = new THREE.ShaderMaterial({
+  const vortexTsl = getWebGpuTsl();
+  const mat = vortexTsl?.createStoreroomsSuctionVortexTsl
+    ? vortexTsl.createStoreroomsSuctionVortexTsl(inner, outer)
+    : new THREE.ShaderMaterial({
     transparent: true,
     blending: THREE.AdditiveBlending,
     depthWrite: false,

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { createCanyonActivities } from "./slickrockActivities.js";
 import { SLICKROCK_AERIAL } from "./slickrockPreview.js";
+import { getWebGpuTsl } from "../scene.js";
 
 const BASIN_Y = -140;
 
@@ -140,7 +141,10 @@ export function createCartDust(sample, { reducedMotion = false } = {}) {
   const births = new THREE.BufferAttribute(new Float32Array(capacity).fill(-1), 1);
   geometry.setAttribute("position", positions);
   geometry.setAttribute("birth", births);
-  const material = new THREE.ShaderMaterial({
+  const dustTsl = getWebGpuTsl();
+  const material = dustTsl?.createSlickrockCartDustTsl
+    ? dustTsl.createSlickrockCartDustTsl()
+    : new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
     uniforms: { elapsed: { value: 0 } },
     vertexShader: `
@@ -709,7 +713,18 @@ export function dressCanyon(root, ctx) {
    * UVs, so the graded river road keeps its asphalt tone and gains the depth cue the rock
    * already had. Everything shared — fog off, the aerial-perspective output — still applies.
    */
+  const webGpuTsl = getWebGpuTsl();
   function weather(material, opts = {}) {
+    if (webGpuTsl?.createSlickrockRockTsl) {
+      const tslMat = webGpuTsl.createSlickrockRockTsl(material, {
+        ...opts,
+        microMap: texSet.microMap,
+        macroMap: texSet.macroMap,
+        sunDirection,
+      });
+      extras.push(tslMat);
+      return tslMat;
+    }
     const isCap = opts.isCap === true;
     const isBasin = opts.isBasin === true;
     const isTower = opts.isTower === true;
@@ -1042,11 +1057,12 @@ export function dressCanyon(root, ctx) {
           normal = normalize((viewMatrix * vec4(triWorldN, 0.0)).xyz);
         `);
     };
+    return material;
   }
 
-  weather(floor.material, { isCap: true, normalScale: 1.0 });
-  weather(butteCliff.material, { isTower: true, normalScale: 1.25 });
-  weather(basin.material, { isBasin: true, normalScale: 0.75 });
+  floor.material = weather(floor.material, { isCap: true, normalScale: 1.0 });
+  butteCliff.material = weather(butteCliff.material, { isTower: true, normalScale: 1.25 });
+  basin.material = weather(basin.material, { isBasin: true, normalScale: 0.75 });
 
   function material(color, roughness = 0.94) {
     const m = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02 });
@@ -1057,9 +1073,9 @@ export function dressCanyon(root, ctx) {
   const wingateRed = new THREE.Color(0xc67855);
   const navajoBuff = new THREE.Color(0xe0a57c);
   const chinleVar = new THREE.Color(0xb1674c);
-  const formationMaterial = material(0xffffff, 0.93);
+  let formationMaterial = material(0xffffff, 0.93);
   formationMaterial.vertexColors = true;
-  weather(formationMaterial, { normalScale: 1.2, hasTalus: true, hasMineralWash: true });
+  formationMaterial = weather(formationMaterial, { normalScale: 1.2, hasTalus: true, hasMineralWash: true });
 
   /** @type {THREE.BufferGeometry[]} */
   const staticFormations = [];
@@ -1484,7 +1500,9 @@ export function dressCanyon(root, ctx) {
 
   // ===== 3. Moab Daytime Sky Dome + Sun Halo + Drifting Clouds =====
   // Outputs linear RGB so EffectComposer's OutputPass applies ACES + sRGB once (zero bloom blowout).
-  const skyMat = new THREE.ShaderMaterial({
+  const skyMat = webGpuTsl?.createSlickrockSkyTsl
+    ? webGpuTsl.createSlickrockSkyTsl(sunDirection)
+    : new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthTest: true,
     depthWrite: false,
@@ -1679,14 +1697,14 @@ export function dressCanyon(root, ctx) {
   }
 
   // ===== 5. Connected Red Rock Canyon Escarpment + Wash + Behind-Butte + Open West =====
-  const scarpMat = material(0xffffff, 0.94);
+  let scarpMat = material(0xffffff, 0.94);
   scarpMat.vertexColors = true;
   scarpMat.side = THREE.DoubleSide;
-  weather(scarpMat, { normalScale: 1.25 });
-  const innerScarpMat = material(0xffffff, 0.94);
+  scarpMat = weather(scarpMat, { normalScale: 1.25 });
+  let innerScarpMat = material(0xffffff, 0.94);
   innerScarpMat.vertexColors = true;
   innerScarpMat.side = THREE.DoubleSide;
-  weather(innerScarpMat, { normalScale: 1.25, hasTalus: true });
+  innerScarpMat = weather(innerScarpMat, { normalScale: 1.25, hasTalus: true });
 
   // Multi-tier Colorado Plateau escarpment profile: Chinle talus -> vertical Wingate cliff -> Kayenta cap.
   const scarpProfile = [
@@ -2074,17 +2092,24 @@ export function dressCanyon(root, ctx) {
   alpineDetail.needsUpdate = true;
   ownedTextures.push(alpineDetail);
 
-  const alpineMat = new THREE.MeshBasicMaterial({
+  const alpineMatRaw = new THREE.MeshBasicMaterial({
     vertexColors: true,
     side: THREE.FrontSide,
     fog: false,
   });
-  alpineMat.defines = { USE_UV: "", SLICKROCK_ALPINE_SCREE: 1 };
-  extras.push(alpineMat);
-  // The snow / timber line is resolved per pixel: vertices carry a coarse snow amount,
-  // and the fine rock grain texture breaks the edge into ragged patches and streaks.
-  alpineMat.customProgramCacheKey = () => `slickrock-alpine-aerial-${alpineMat.defines.SLICKROCK_ALPINE_SCREE}`;
-  alpineMat.onBeforeCompile = (shader) => {
+  let alpineMat;
+  if (webGpuTsl?.createSlickrockAlpineTsl) {
+    alpineMat = webGpuTsl.createSlickrockAlpineTsl(alpineMatRaw, { alpineDetail, sunDirection });
+    alpineMatRaw.dispose();
+    extras.push(alpineMat);
+  } else {
+    alpineMat = alpineMatRaw;
+    alpineMat.defines = { USE_UV: "", SLICKROCK_ALPINE_SCREE: 1 };
+    extras.push(alpineMat);
+    // The snow / timber line is resolved per pixel: vertices carry a coarse snow amount,
+    // and the fine rock grain texture breaks the edge into ragged patches and streaks.
+    alpineMat.customProgramCacheKey = () => `slickrock-alpine-aerial-${alpineMat.defines.SLICKROCK_ALPINE_SCREE}`;
+    alpineMat.onBeforeCompile = (shader) => {
     shader.uniforms.uAlpineGrain = { value: alpineDetail };
     shader.uniforms.uSlickrockSun = { value: sunDirection };
     shader.vertexShader = `attribute float snow;
@@ -2135,7 +2160,8 @@ export function dressCanyon(root, ctx) {
         float valleyAir = 1.0 - smoothstep(0.0, 65.0, canyonPoint.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.44, 0.55, 0.66), 0.06 + 0.12 * valleyAir);`,
       );
-  };
+    };
+  }
   // Bearing, height, span and shoulder direction for each summit.
   const laSalPeaks = [
     [-0.68, 65, 0.24, 0.76],
@@ -2248,8 +2274,8 @@ export function dressCanyon(root, ctx) {
   // either side used the in-shader aerial, so road and rock parted company with distance; and
   // it was a flat 0x524c47 with no map even though it carries real UVs. `weather` fixes both —
   // same haze, and the shared macro map sampled through those UVs at road scale.
-  const asphaltMat = material(0x524c47, 0.92);
-  weather(asphaltMat, { isRoad: true });
+  let asphaltMat = material(0x524c47, 0.92);
+  asphaltMat = weather(asphaltMat, { isRoad: true });
   const asphalt = place(roadGeo, asphaltMat, 0, 0, 0);
   asphalt.name = "slickrock-river-road";
   // The centre dashes are gone: a WebGL `LineSegments` is always one device pixel wide, so at
@@ -2641,17 +2667,23 @@ export function dressCanyon(root, ctx) {
     polygonOffsetFactor: -4,
     polygonOffsetUnits: -10,
   });
-  weather(mineralMat, { isCap: true, normalScale: 0.55 });
+  const tinajasMat = weather(mineralMat, { isCap: true, normalScale: 0.55 });
   extras.push(mineralMat);
-  const tinajas = place(pocketGeo, mineralMat);
+  const tinajas = place(pocketGeo, tinajasMat);
   tinajas.name = "slickrock-tinajas";
 
   // ===== 10. River Current Shader (Longitudinal Flow Streaks + Gentle Sun Glint) =====
-  const flow = { value: 0 };
-  const riverMat = river.material;
-  riverMat.fog = false;
-  riverMat.customProgramCacheKey = () => "slickrock-river-current";
-  riverMat.onBeforeCompile = (shader) => {
+  let flow = { value: 0 };
+  if (webGpuTsl?.createSlickrockRiverTsl) {
+    const riverTslMat = webGpuTsl.createSlickrockRiverTsl(river.material, { sunDirection });
+    river.material = riverTslMat;
+    extras.push(riverTslMat);
+    flow = riverTslMat.uniforms.riverFlow;
+  } else {
+    const riverMat = river.material;
+    riverMat.fog = false;
+    riverMat.customProgramCacheKey = () => "slickrock-river-current";
+    riverMat.onBeforeCompile = (shader) => {
     shader.uniforms.riverFlow = flow;
     shader.uniforms.uSlickrockSun = { value: sunDirection };
     shader.vertexShader = "varying vec2 channelUv;\nvarying vec3 canyonPoint;\n"
@@ -2685,7 +2717,8 @@ export function dressCanyon(root, ctx) {
         outgoingLight = mix(outgoingLight, vec3(0.44, 0.58, 0.68), fresnel);
         outgoingLight += vec3(0.63, 0.48, 0.30) * (glint * bank * 0.48);
         ${AERIAL_OUTPUT}`);
-  };
+    };
+  }
 
   const activities = createCanyonActivities({ riverX, waterY, routeEndZ });
   root.add(activities.group);

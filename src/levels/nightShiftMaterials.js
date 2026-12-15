@@ -1,7 +1,7 @@
 // nightShiftMaterials.js — authored procedural surface identity for Night Shift.
 
 import * as THREE from "three";
-import { createPhysicalMaterial } from "../scene.js";
+import { createPhysicalMaterial, getWebGpuTsl } from "../scene.js";
 
 const SURFACE_SIZE = 256;
 const SURFACE_SEED = 0x4e534d31;
@@ -817,7 +817,8 @@ export function createNightShiftMaterialBundle() {
     ...Object.values(masonrySource), ...Object.values(utilityMaps), ...Object.values(fasciaMaps),
   ];
 
-  const skylineCore = createPhysicalMaterial({
+  const webGpuTsl = getWebGpuTsl();
+  const skylineCoreRaw = createPhysicalMaterial({
     color: 0xffffff,
     emissive: 0xffffff,
     emissiveIntensity: 1,
@@ -826,12 +827,22 @@ export function createNightShiftMaterialBundle() {
     normalMap: facadeSource.normalMap,
     normalScale: new THREE.Vector2(0.16, 0.16),
   });
-  applySkylineFacadeShader(skylineCore, {
-    cacheKey: "night-shift-skyline-arch-core-v3",
-    emissiveGain: 0.9,
-    coolTint: [1.0, 0.98, 0.95],
-  });
-  const skylineExtended = createPhysicalMaterial({
+  let skylineCore;
+  if (webGpuTsl?.createNightShiftSkylineTsl) {
+    skylineCore = webGpuTsl.createNightShiftSkylineTsl(skylineCoreRaw, {
+      emissiveGain: 0.9,
+      coolTint: [1.0, 0.98, 0.95],
+    });
+    skylineCoreRaw.dispose();
+  } else {
+    skylineCore = skylineCoreRaw;
+    applySkylineFacadeShader(skylineCore, {
+      cacheKey: "night-shift-skyline-arch-core-v3",
+      emissiveGain: 0.9,
+      coolTint: [1.0, 0.98, 0.95],
+    });
+  }
+  const skylineExtendedRaw = createPhysicalMaterial({
     color: 0xffffff,
     emissive: 0xffffff,
     emissiveIntensity: 1,
@@ -840,11 +851,21 @@ export function createNightShiftMaterialBundle() {
     normalMap: facadeSource.normalMap,
     normalScale: new THREE.Vector2(0.12, 0.12),
   });
-  applySkylineFacadeShader(skylineExtended, {
-    cacheKey: "night-shift-skyline-arch-extended-v3",
-    emissiveGain: 0.56,
-    coolTint: [0.82, 0.88, 1.0],
-  });
+  let skylineExtended;
+  if (webGpuTsl?.createNightShiftSkylineTsl) {
+    skylineExtended = webGpuTsl.createNightShiftSkylineTsl(skylineExtendedRaw, {
+      emissiveGain: 0.56,
+      coolTint: [0.82, 0.88, 1.0],
+    });
+    skylineExtendedRaw.dispose();
+  } else {
+    skylineExtended = skylineExtendedRaw;
+    applySkylineFacadeShader(skylineExtended, {
+      cacheKey: "night-shift-skyline-arch-extended-v3",
+      emissiveGain: 0.56,
+      coolTint: [0.82, 0.88, 1.0],
+    });
+  }
   const skylineTrim = createPhysicalMaterial({
     color: 0xffffff,
     metalness: 0.26,

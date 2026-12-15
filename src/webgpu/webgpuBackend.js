@@ -13,7 +13,7 @@
  */
 
 import * as THREE from "three";
-import { WebGPURenderer, RenderPipeline, PMREMGenerator } from "three/webgpu";
+import { WebGPURenderer, RenderPipeline, PMREMGenerator, BlendMode } from "three/webgpu";
 import {
   pass,
   mrt,
@@ -55,9 +55,15 @@ import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import * as cartRaveTsl from "./cartRaveTsl.js";
 import * as cartRaveUltraFx from "./cartRaveUltraFx.js";
+import * as storeroomsNightShiftTsl from "./storeroomsNightShiftTsl.js";
+import * as redRockSundialTsl from "./redRockSundialTsl.js";
 
-/** Lazy Cart Rave TSL material & ReflectorNode factories (M4 GFX-03). */
-export const tsl = cartRaveTsl;
+/** Lazy TSL material & ReflectorNode factories for all 5 WebGPU Ultra arenas (M4 GFX-03 / GFX-07). */
+export const tsl = {
+  ...cartRaveTsl,
+  ...storeroomsNightShiftTsl,
+  ...redRockSundialTsl,
+};
 
 /** Lazy Cart Rave WebGPU Ultra FX (GI bounce, neon underglow, GPU motes & sparks — M4 GFX-06). */
 export const ultraFx = cartRaveUltraFx;
@@ -320,6 +326,12 @@ export async function createWebGpuRenderer(canvas, opts) {
   renderer.toneMapping = opts.toneMapping;
   renderer.toneMappingExposure = opts.toneMappingExposure;
   /** @type {any} */ (renderer)._isCartClashWebGpu = true;
+  // * GFX-07-QA (CR-02 / ST-03): RenderPipeline owns a 2-target MRT + depth pass and
+  // * ReflectorNode sub-pass. Direct `renderer.compileAsync(scene, camera)` builds non-MRT
+  // * descriptors against uninitialized sub-targets (undefined depthStencil.format / mismatched
+  // * bind-group layout). Let RenderPipeline compile exact MRT pipelines on first render.
+  /** @type {any} */ (renderer).compileAsync = async () => {};
+  /** @type {any} */ (renderer).compile = () => new Set();
   return renderer;
 }
 
@@ -349,10 +361,20 @@ export async function createWebGpuRenderer(canvas, opts) {
 export function createWebGpuPipeline(renderer, scene, camera, opts) {
   const pipeline = new RenderPipeline(renderer);
   const scenePass = pass(scene, camera);
-  // * M4 GFX-05: Supply real view-space normals via MRT so GTAONode never reconstructs
-  // * normals from quantized depth (which caused stairstep cracks on the flat vinyl label
-  // * at shallow grazing angles).
-  scenePass.setMRT(mrt({ output, normal: normalView }));
+  // * M4 GFX-05 + GFX-07-QA (ST-01 / ST-02 / NS-01 / SZ-02): Supply real view-space normals
+  // * via MRT for opaque surfaces while preventing transparent / non-depth-writing meshes
+  // * (air haze, suction vortex, AC updrafts, sundial hologram, sky domes) from overwriting
+  // * the normal attachment (`MRTNode` defaults non-output targets to `NoBlending`!).
+  const normalMrtNode = Fn((/** @type {any} */ builder) => {
+    const mat = builder?.material;
+    if (mat && (mat.transparent === true || mat.depthWrite === false)) {
+      return vec4(0.0, 0.0, 0.0, 0.0);
+    }
+    return vec4(normalView, 1.0);
+  })();
+  const sceneMrt = mrt({ output, normal: normalMrtNode });
+  sceneMrt.setBlendMode("normal", new BlendMode(THREE.NormalBlending));
+  scenePass.setMRT(sceneMrt);
   const sceneColor = scenePass.getTextureNode("output");
 
   // * M4 GFX-05: Ground-Truth Ambient Occlusion (GTAO) from scene depth + MRT view normals.
@@ -368,7 +390,10 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       aoPass.radius.value = 0.48;
       aoPass.thickness.value = 0.9;
       aoPass.scale.value = 0.85;
-      const aoFactor = mix(float(1.0), /** @type {any} */ (aoPass).r, uGtaoEnabled);
+      // * GFX-07-QA (SZ-02): never let AO dim hot emissives / additive hologram cores / lamps.
+      const maxCh = /** @type {any} */ (max(sceneColor.r, max(sceneColor.g, sceneColor.b)));
+      const emissiveKeep = smoothstep(0.75, 1.6, maxCh);
+      const aoFactor = mix(float(1.0), mix(/** @type {any} */ (aoPass).r, float(1.0), emissiveKeep), uGtaoEnabled);
       litSceneColor = vec4(sceneColor.rgb.mul(aoFactor), sceneColor.a);
     }
   } catch {
@@ -408,6 +433,22 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   const uFxaaEnabled = uniform(opts.fxaaEnabled ? 1.0 : 0.0);
   const fxaaOut = /** @type {any} */ (fxaa(arcadeOut));
   pipeline.outputNode = mix(/** @type {any} */ (arcadeOut), fxaaOut, uFxaaEnabled);
+
+  // * GFX-07-QA: ensure custom procedural BufferGeometries (e.g. Points, lattice masts,
+  // * structural braces) carry a fallback 2D `uv` attribute before NodeBuilder compiles
+  // * textured or Points materials against them (eliminates AttributeNode uv warnings).
+  const checkedGeos = new WeakSet();
+  function ensureSceneUvs() {
+    scene.traverse((obj) => {
+      const geo = /** @type {any} */ (obj).geometry;
+      if (!geo || checkedGeos.has(geo)) return;
+      checkedGeos.add(geo);
+      if (!geo.hasAttribute?.("uv") && geo.attributes?.position) {
+        const count = geo.attributes.position.count;
+        geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+      }
+    });
+  }
 
   // * Composer-compatible adapter returned to scene.js / main.js.
   const bloomResolution = new THREE.Vector2(
@@ -503,6 +544,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     renderTarget1: null,
     renderTarget2: null,
     render() {
+      ensureSceneUvs();
       pipeline.render();
     },
     setPixelRatio(pr) {

@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
+import { getWebGpuTsl } from "../scene.js";
 
 export const NIGHT_SHIFT_CITY_SEED = 0x4e534331;
 export const NIGHT_SHIFT_MAST_BUILDING_ID = "near-1";
@@ -2192,17 +2193,22 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   }
   const stageTileGeometry = new THREE.PlaneGeometry(0.42, 1.18);
   stageTileGeometry.rotateX(-Math.PI / 2);
-  const stageTileMaterial = new THREE.ShaderMaterial({
-    vertexShader: STAGE_LED_VERTEX,
-    fragmentShader: STAGE_LED_FRAGMENT,
-    transparent: true,
-    depthWrite: false,
-    toneMapped: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -4,
-  });
-  stageTileMaterial.customProgramCacheKey = () => "night-shift-stage-led-v2";
+  const stageTsl = getWebGpuTsl();
+  const stageTileMaterial = stageTsl?.createNightShiftStageLedTsl
+    ? stageTsl.createNightShiftStageLedTsl()
+    : new THREE.ShaderMaterial({
+      vertexShader: STAGE_LED_VERTEX,
+      fragmentShader: STAGE_LED_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4,
+    });
+  if (!stageTsl?.createNightShiftStageLedTsl) {
+    stageTileMaterial.customProgramCacheKey = () => "night-shift-stage-led-v2";
+  }
   const stageTiles = new THREE.InstancedMesh(stageTileGeometry, stageTileMaterial, stageTileSpecs.length);
   stageTiles.name = "night-shift-stage-floor-tiles";
   const tileMatrix = new THREE.Matrix4();
@@ -2216,7 +2222,9 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   const clubWashGeometry = new THREE.PlaneGeometry(70, 70);
   clubWashGeometry.rotateX(-Math.PI / 2);
   clubWashGeometry.translate(0, 0.026, 0);
-  const clubWashMaterial = new THREE.ShaderMaterial({
+  const clubWashMaterial = stageTsl?.createNightShiftClubWashTsl
+    ? stageTsl.createNightShiftClubWashTsl()
+    : new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
     vertexShader: CLUB_WASH_VERTEX,
     fragmentShader: CLUB_WASH_FRAGMENT,
@@ -2314,7 +2322,9 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   // Subtle rising updraft air-shimmer columns above each launcher (High/Med only, 1 draw call).
   const updraftGeometry = new THREE.CylinderGeometry(1.52, 1.62, 1.35, 16, 1, true);
   updraftGeometry.translate(0, 0.675, 0);
-  const updraftMaterial = new THREE.ShaderMaterial({
+  const updraftMaterial = stageTsl?.createNightShiftUpdraftTsl
+    ? stageTsl.createNightShiftUpdraftTsl()
+    : new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
     vertexShader: AC_UPDRAFT_VERTEX,
     fragmentShader: AC_UPDRAFT_FRAGMENT,
@@ -2586,7 +2596,10 @@ function createNightShiftStreetGrid(root, plan = null) {
   group.name = "night-shift-street-grid";
 
   const sprawlGeometry = new THREE.CircleGeometry(900, 64).rotateX(-Math.PI / 2).translate(0, STREET_GROUND_Y, 0);
-  const sprawlMaterial = new THREE.ShaderMaterial({
+  const sprawlTsl = getWebGpuTsl();
+  const sprawlMaterial = sprawlTsl?.createNightShiftCitySprawlTsl
+    ? sprawlTsl.createNightShiftCitySprawlTsl(NIGHT_SHIFT_ABYSS_COLOR)
+    : new THREE.ShaderMaterial({
     uniforms: {
       uAbyss: { value: new THREE.Color(NIGHT_SHIFT_ABYSS_COLOR) },
     },
@@ -3245,7 +3258,10 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
     });
   const beamGeometry = new THREE.CylinderGeometry(7.8, 0.55, beamHeight, 12, 1, true);
   beamGeometry.translate(0, beamHeight * 0.5, 0);
-  const beamMaterial = new THREE.ShaderMaterial({
+  const beamTsl = getWebGpuTsl();
+  const beamMaterial = beamTsl?.createNightShiftSearchlightTsl
+    ? beamTsl.createNightShiftSearchlightTsl(0.00115)
+    : new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog]),
     vertexShader: SEARCHLIGHT_VERTEX,
     fragmentShader: SEARCHLIGHT_FRAGMENT,
@@ -3642,10 +3658,29 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   const metroHorizon = compileMetroHorizonTrim(plan);
   extendedTrimSpecs.push(...metroHorizon.viaduct, ...metroHorizon.crane);
 
-  const coreSkyline = new THREE.InstancedMesh(unitBox, materials.skylineCore, coreSpecs.length);
+  const attachSkylineFacadeAttrs = (baseGeo, specs) => {
+    if (!getWebGpuTsl()?.createNightShiftSkylineTsl) return baseGeo;
+    const g = baseGeo.clone();
+    const scales = new Float32Array(specs.length * 3);
+    const origins = new Float32Array(specs.length * 2);
+    for (let i = 0; i < specs.length; i += 1) {
+      const s = specs[i];
+      scales[i * 3] = s.width;
+      scales[i * 3 + 1] = s.height;
+      scales[i * 3 + 2] = s.depth;
+      origins[i * 2] = s.x;
+      origins[i * 2 + 1] = s.z;
+    }
+    g.setAttribute("aNsScale", new THREE.InstancedBufferAttribute(scales, 3));
+    g.setAttribute("aNsOrigin", new THREE.InstancedBufferAttribute(origins, 2));
+    return g;
+  };
+  const coreSkylineGeo = attachSkylineFacadeAttrs(unitBox, coreSpecs);
+  const coreSkyline = new THREE.InstancedMesh(coreSkylineGeo, materials.skylineCore, coreSpecs.length);
   coreSkyline.name = "night-shift-skyline-core";
   writeColoredBoxInstances(coreSkyline, coreSpecs);
-  const extendedSkyline = new THREE.InstancedMesh(unitBox, materials.skylineExtended, extendedSpecs.length);
+  const extendedSkylineGeo = attachSkylineFacadeAttrs(unitBox, extendedSpecs);
+  const extendedSkyline = new THREE.InstancedMesh(extendedSkylineGeo, materials.skylineExtended, extendedSpecs.length);
   extendedSkyline.name = "night-shift-skyline-extended";
   writeColoredBoxInstances(extendedSkyline, extendedSpecs);
   const allTrimSpecs = [...coreTrimSpecs, ...extendedTrimSpecs];
@@ -3804,6 +3839,8 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
         skylineNeon,
       );
       unitBox.dispose();
+      if (coreSkylineGeo !== unitBox) coreSkylineGeo.dispose();
+      if (extendedSkylineGeo !== unitBox) extendedSkylineGeo.dispose();
       tankGeometry.dispose();
       tankSteel.dispose();
       windowMap.dispose();
@@ -4093,7 +4130,24 @@ export function createNightShiftAtmosphere(scene, root, options = {}) {
   // aureole bloomed over the deck, so the moon — not the roof — was the frame's focal point.
   const fullMoonGain = 0.75;
   const skyGeometry = new THREE.SphereGeometry(1, 24, 12);
-  const skyMaterial = new THREE.ShaderMaterial({
+  const skyTsl = getWebGpuTsl();
+  const skyMaterial = skyTsl?.createNightShiftSkyTsl
+    ? skyTsl.createNightShiftSkyTsl({
+      stars,
+      district,
+      moonMap,
+      starGrid: new THREE.Vector2(STAR_GRID_WIDTH, STAR_GRID_HEIGHT),
+      zenith: highZenith,
+      horizon: new THREE.Color(NIGHT_SHIFT_HORIZON_COLOR),
+      abyss: new THREE.Color(NIGHT_SHIFT_ABYSS_COLOR),
+      cityGlow: highCityGlow,
+      moonPosition,
+      moonRight,
+      moonUp: moonFacing.clone().cross(moonRight),
+      moonTint: moonTint.clone().multiplyScalar(fullMoonGain),
+      moonRadius: radius,
+    })
+    : new THREE.ShaderMaterial({
     uniforms: {
       uStars: { value: stars },
       uDistrict: { value: district },

@@ -833,12 +833,15 @@ export function upgradeCartMaterialToTsl(mesh, patternUniforms, useUv1) {
   const uFoilNeon = uniform(/** @type {THREE.Color} */ (patternUniforms.uFoilNeon.value).clone());
 
   const maskTex = patternUniforms.uPatternMask.value;
-  const baseColorNode = srcMat.map
+  const hasUv0 = Boolean(mesh.geometry?.hasAttribute?.("uv"));
+  const hasPatUv = Boolean(maskTex && mesh.geometry?.hasAttribute?.(useUv1 ? "uv1" : "uv"));
+  const baseColorNode = srcMat.map && hasUv0
     ? texture(srcMat.map, uv()).rgb.mul(tslColor(srcMat.color))
     : tslColor(srcMat.color);
 
-  const patUv = (useUv1 ? uv(1) : uv()).mul(uRepeat);
-  const maskSample = maskTex ? texture(maskTex, patUv) : vec4(0.0, 0.0, 0.0, 0.0);
+  const maskSample = hasPatUv
+    ? texture(maskTex, (useUv1 ? uv(1) : uv()).mul(uRepeat))
+    : vec4(0.0, 0.0, 0.0, 0.0);
 
   // * Single-color pattern tint or 3-channel multicolor accent blend
   dstMat.colorNode = Fn(() => {

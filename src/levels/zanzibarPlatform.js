@@ -32,7 +32,7 @@ import { CONFIG } from "../config.js";
 import { createStaticContactShadowCluster } from "../contactShadows.js";
 import { setWaterDeathEnvironment } from "../effects/waterDeathFx.js";
 import { RAPIER } from "../physics/rapierInstance.js";
-import { createPhysicalMaterial, getMaterialEnvMapIntensity } from "../scene.js";
+import { createPhysicalMaterial, getMaterialEnvMapIntensity, getWebGpuTsl } from "../scene.js";
 import { isLowQualityMode } from "../utils.js";
 
 // ===== Layout constants =====
@@ -3399,7 +3399,7 @@ function buildSeascape(scene, circumR, booth) {
   // * Water is a DIELECTRIC. metalness 0.82 gave it F0 (0.0129, 0.0217, 0.0279) — below the
   // * 0.04 dielectric floor in every channel, so it reflected less than glass while metalness
   // * simultaneously killed its diffuse. ior 1.333 is water's real value (F0 ≈ 0.0203).
-  const waterMat = createPhysicalMaterial({
+  const waterMatRaw = createPhysicalMaterial({
     color: 0x071118,
     // * Glossy wet ocean (tighter roughness on Low too so grazing reflections stay crisp, not milky).
     roughness: lowQ ? 0.3 : 0.16,
@@ -3410,24 +3410,44 @@ function buildSeascape(scene, circumR, booth) {
     // * structure without 26x26 repeating tile stripes, while waterNormalTex adds fine grain.
     ...(waterNormalTex ? { normalMap: waterNormalTex, normalScale: new THREE.Vector2(0.22, 0.22) } : {}),
   });
-  waterMat.userData.envMapIntensityScale = 0.44;
+  waterMatRaw.userData.envMapIntensityScale = 0.44;
   // * Own the envMap, the clampFloorEnv pattern from arena.js. Materials that merely inherit
   // * scene.environment ignore envMapIntensity (three r152+, see scene.js), so the 0.58 above
   // * was inert design intent. Assigning it here makes that scale a live knob.
   // * This is a ONE-SHOT: refreshSceneEnvironmentMaterials reapplies intensity but never
   // * assigns envMap, so a miss here fails silently forever. Safe because the caller sets
   // * scene.environment (:2705) before it calls buildSeascape (:2708).
-  if (scene.environment) waterMat.envMap = scene.environment;
-  const oceanUniforms = patchSundialOceanMaterial(waterMat, {
-    sunDir,
-    detail: lowQ ? 0.0 : 1.0,
-    stationRadius: circumR,
-    foamMap,
-    boothLegs: new THREE.Vector3(
-      circumR * COS_HALF + booth.gapDistance + booth.rampLength + booth.platformDepth / 2,
-      booth.platformDepth / 2 - 0.4, booth.platformWidth / 2 - 0.4,
-    ),
-  });
+  if (scene.environment) waterMatRaw.envMap = scene.environment;
+  const boothLegsVec = new THREE.Vector3(
+    circumR * COS_HALF + booth.gapDistance + booth.rampLength + booth.platformDepth / 2,
+    booth.platformDepth / 2 - 0.4, booth.platformWidth / 2 - 0.4,
+  );
+  const webGpuTsl = getWebGpuTsl();
+  let waterMat;
+  let oceanUniforms;
+  if (webGpuTsl?.createSundialOceanTsl) {
+    const built = webGpuTsl.createSundialOceanTsl(waterMatRaw, {
+      sunDir,
+      detail: lowQ ? 0.0 : 1.0,
+      stationRadius: circumR,
+      foamMap,
+      boothLegs: boothLegsVec,
+      sunDistance: SUN_DISTANCE,
+      sunHeight: SUN_HEIGHT,
+    });
+    waterMat = built.material;
+    oceanUniforms = built.oceanUniforms;
+    waterMatRaw.dispose();
+  } else {
+    waterMat = waterMatRaw;
+    oceanUniforms = patchSundialOceanMaterial(waterMat, {
+      sunDir,
+      detail: lowQ ? 0.0 : 1.0,
+      stationRadius: circumR,
+      foamMap,
+      boothLegs: boothLegsVec,
+    });
+  }
   const water = new THREE.Mesh(waterGeo, waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.y = WATER_Y;
@@ -3898,24 +3918,37 @@ function buildSeascape(scene, circumR, booth) {
       depthWrite: false,
     });
     // Feather the waterfront into the sunset. Keep upper floors opaque.
-    for (const mat of [cityMat, winMat]) {
-      mat.onBeforeCompile = shader => {
-        shader.vertexShader = "varying vec2 coast;\n" + shader.vertexShader.replace("#include <begin_vertex>",
-          "#include <begin_vertex>\ncoast = position.xy;");
-        shader.fragmentShader = "varying vec2 coast;\n" + shader.fragmentShader.replace("#include <opaque_fragment>",
-          `float mist = smoothstep(-1.0, 19.0, coast.y + 3.1*sin(coast.x*0.18) + 1.7*cos(coast.x*0.37));
-          diffuseColor.a *= mist;
-          #include <opaque_fragment>`);
-      };
+    let cityMatFinal = /** @type {any} */ (cityMat);
+    let winMatFinal = /** @type {any} */ (winMat);
+    if (webGpuTsl?.createSundialWaterfrontMistTsl) {
+      cityMat.transparent = true;
+      cityMat.alphaTest = 0.01;
+      winMat.polygonOffset = true;
+      winMat.polygonOffsetUnits = -2;
+      cityMatFinal = webGpuTsl.createSundialWaterfrontMistTsl(cityMat);
+      winMatFinal = webGpuTsl.createSundialWaterfrontMistTsl(winMat);
+      cityMat.dispose();
+      winMat.dispose();
+    } else {
+      for (const mat of [cityMat, winMat]) {
+        mat.onBeforeCompile = shader => {
+          shader.vertexShader = "varying vec2 coast;\n" + shader.vertexShader.replace("#include <begin_vertex>",
+            "#include <begin_vertex>\ncoast = position.xy;");
+          shader.fragmentShader = "varying vec2 coast;\n" + shader.fragmentShader.replace("#include <opaque_fragment>",
+            `float mist = smoothstep(-1.0, 19.0, coast.y + 3.1*sin(coast.x*0.18) + 1.7*cos(coast.x*0.37));
+            diffuseColor.a *= mist;
+            #include <opaque_fragment>`);
+        };
+      }
+      cityMat.transparent = true;
+      cityMat.alphaTest = 0.01;
+      winMat.polygonOffset = true;
+      winMat.polygonOffsetUnits = -2;
     }
-    cityMat.transparent = true;
-    cityMat.alphaTest = 0.01;
-    winMat.polygonOffset = true;
-    winMat.polygonOffsetUnits = -2;
     ownedGeometries.push(silhouetteGeo, windowGeo);
-    ownedMaterials.push(cityMat, winMat);
-    cityGroup.add(new THREE.Mesh(silhouetteGeo, cityMat));
-    cityGroup.add(new THREE.Mesh(windowGeo, winMat));
+    ownedMaterials.push(cityMatFinal, winMatFinal);
+    cityGroup.add(new THREE.Mesh(silhouetteGeo, cityMatFinal));
+    cityGroup.add(new THREE.Mesh(windowGeo, winMatFinal));
 
     const beaconGeo = new THREE.BufferGeometry();
     beaconGeo.setAttribute("position", new THREE.Float32BufferAttribute(beaconPositions, 3));

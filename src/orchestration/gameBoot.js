@@ -141,7 +141,7 @@ import {
   onPodiumEndRejected,
 } from "../utils/podiumEndLatch.js";
 import { recordDiagEvent } from "../utils/diagnostics.js";
-import { applyDebugCameraPose, isDebugCameraLocked } from "../utils/debugParams.js";
+import { applyDebugCameraPose, getDebugAnimTimeMs, isDebugCameraLocked } from "../utils/debugParams.js";
 import { tickVisualHarnessFrame } from "../utils/visualHarness.js";
 import { menuReturnHref } from "../utils/captureUpload.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
@@ -1669,9 +1669,10 @@ export function bootGameSystems(ctx) {
 
     const offset = Netcode.getHostClockOffsetMs();
     const syncedNow = (offset && !Number.isNaN(offset)) ? (now - offset) : now;
+    const animNow = getDebugAnimTimeMs() ?? syncedNow;
 
-    /** @type {any} */ (level.sceneExtras)?.update?.(syncedNow, camera);
-    level.levelUpdate?.(syncedNow, refs.allCartsRef);
+    /** @type {any} */ (level.sceneExtras)?.update?.(animNow, camera);
+    level.levelUpdate?.(animNow, refs.allCartsRef);
     // * LOD throttle is local wall time — syncedNow can jump backward on a host-clock
     // * correction and park _lastUpdateMs in the future (LOD-CLOCK-1).
     if (frameBudgetAllow("level_lod", now)) {
@@ -1683,7 +1684,7 @@ export function bootGameSystems(ctx) {
     // * tiers with crowdAnimate off (Low renders the stands frozen). Yield under
     // * frame pressure so host physics keeps the full budget.
     if (raveDressingWanted() && frameBudgetAllow("rave_anim", now)) {
-      tickRaveDressing(syncedNow);
+      tickRaveDressing(animNow);
     }
 
     // * Spindle/rims driven by arenaReactiveLights inside Classic Record levelUpdate.
@@ -1692,13 +1693,13 @@ export function bootGameSystems(ctx) {
     // * Sole leader leans the vinyl label toward their color (crown-jewel read).
     if (level.recordLabelMat) {
       const segMs = 2000;
-      const idx = Math.floor(now / segMs) % recordLabelCycleColors.length;
+      const idx = Math.floor(animNow / segMs) % recordLabelCycleColors.length;
       const nextIdx = (idx + 1) % recordLabelCycleColors.length;
-      const f = (now % segMs) / segMs;
+      const f = ((animNow % segMs) + segMs) % segMs / segMs;
       level.recordLabelMat.color
         .copy(recordLabelCycleColors[idx])
         .lerp(recordLabelCycleColors[nextIdx], f);
-      const reactive = sampleArenaReactive(syncedNow);
+      const reactive = sampleArenaReactive(animNow);
       if (reactive.hasLeader || reactive.koT > 0) {
         level.recordLabelMat.color.lerp(reactive.accentColor, reactive.hasLeader ? 0.55 : 0.35 * reactive.koT);
       }

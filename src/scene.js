@@ -1027,9 +1027,9 @@ export function getWebGpuFallbackReason() {
 }
 
 /**
- * Returns the Cart Rave TSL material/mirror factory table when WebGPU is active,
+ * Returns the TSL material/mirror factory table when WebGPU is active,
  * or `null` on the default WebGL path (0 KB WebGPU bundle overhead for WebGL).
- * @returns {typeof import("./webgpu/cartRaveTsl.js") | null}
+ * @returns {typeof import("./webgpu/webgpuBackend.js").tsl | null}
  */
 export function getWebGpuTsl() {
   return activeRendererBackend === "webgpu" ? (webgpuBackendModule?.tsl ?? null) : null;

@@ -22,7 +22,7 @@
 // which also tears down any effects still running.
 
 import * as THREE from "three";
-import { getActiveRendererBackend } from "../scene.js";
+import { getWebGpuTsl } from "../scene.js";
 import { CONFIG } from "../config.js";
 import { playWaterSplash, playWaterDeathBoom } from "../sfxSynth.js";
 import * as AudioManager from "../audioManager.js";
@@ -522,6 +522,10 @@ const WATER_PLUME_FRAGMENT_SHADER = /* glsl */ `
  * @returns {THREE.ShaderMaterial}
  */
 function makeWaterPlumeMaterial(baseColor, rimColor, seed, mode) {
+  const tsl = getWebGpuTsl();
+  if (tsl?.createWaterPlumeTsl) {
+    return tsl.createWaterPlumeTsl(baseColor, rimColor, seed, mode);
+  }
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -765,7 +769,8 @@ function updateRippleUniforms(nowMs) {
     const live = age >= 0 && age < s.durationMs && s.strength > 0;
     // * Smooth linear decay to 0 so the shader envelope never hard-cuts at durationMs.
     const fade = live ? s.strength * (1 - age / s.durationMs) : 0;
-    rippleDataVecs[i].set(s.x, s.z, s.startMs * 0.001, fade);
+    const vec = waterRippleUniforms.uRippleData?.value?.[i] ?? rippleDataVecs[i];
+    vec.set(s.x, s.z, s.startMs * 0.001, fade);
   }
 }
 
@@ -774,6 +779,7 @@ function clearRippleSlots() {
     rippleSlots[i].startMs = -1e9;
     rippleSlots[i].strength = 0;
     rippleDataVecs[i].set(0, 0, -1000, 0);
+    waterRippleUniforms?.uRippleData?.value?.[i]?.set(0, 0, -1000, 0);
   }
   delayedRipples.length = 0;
   if (waterRippleUniforms) waterRippleUniforms.uRippleTime.value = 0;
@@ -829,6 +835,10 @@ function flushDelayedRipples(nowMs) {
  * @returns {THREE.ShaderMaterial}
  */
 function makeRippleOverlayMaterial(lowQ, intensity, color) {
+  const tsl = getWebGpuTsl();
+  if (tsl?.createWaterRippleOverlayTsl) {
+    return tsl.createWaterRippleOverlayTsl(lowQ, intensity, color);
+  }
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -2088,9 +2098,6 @@ let _programWarmupGroup = null;
  */
 export function installWaterFxProgramWarmup(scene) {
   if (!scene) return;
-  // * M4 GFX-05: skip WebGL-only water ShaderMaterial warmup anchors on WebGPU (prevents
-  // * NodeBuilder incompatibility warnings on Cart Rave before Sundial water TSL port).
-  if (getActiveRendererBackend() === "webgpu") return;
   if (_programWarmupGroup) {
     if (_programWarmupGroup.parent !== scene) scene.add(_programWarmupGroup);
     return;
