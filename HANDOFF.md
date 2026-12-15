@@ -1,6 +1,8 @@
 # Cart Clash handoff · 2026-12-14
 
-## Current assignment
+> Historical snapshot. See [TASKS.md](TASKS.md) for current assignments and build references.
+
+## Assignment on 14 December
 
 Gemini Neon completed `ARENA-PERF-01` (`docs/planning/arena-perf-01.md`, candidate `release/dist-arena-perf-01/` `index-CnEQOBQW.js` SHA-256 `999c9cd5...`). Kimi owns the Night Shift ramp rerun (with throttle held per `NIGHT-RAMP-TRIAGE`) and independent QA on the five-arena + `ARENA-PERF-01` candidate. Codex pauses art and UI work until Wyatt returns. The Last Checkout is deferred. Keep all work local.
 

@@ -1,35 +1,108 @@
-# Cart Clash
+# Cart Clash developer guide
 
-**Cart Clash** is a neon-soaked **4-player shopping-cart brawler**: slam, boost-ram, and hop your way around arena floors — and try not to get yeeted off the edge or through a void. Rounds are **2.5 minutes** of physics chaos (with Sudden Death on ties), and the cart with the **most points** takes the podium.
+[Find a feature](#find-a-feature) · [Arena names](#arena-name-guide) · [Commands](#commands) · [Reference library](#reference-library)
 
-**Pitch:** *Physics sumo… with shopping carts… on a spinning record.*
+| Question | Open |
+|---|---|
+| What should I work on? | [Current tasks and owners](../TASKS.md) |
+| What are we building? | [Steam roadmap](../ROADMAP.md) |
+| What rules apply? | [Project rules](../AGENTS.md), [naming](brand.md) and [writing](style-guide.md) |
+| How do I run the game? | [Setup and controls](../README.md#run-locally) and [preview guide](guides/preview-dev.md) |
+| What needs a human check? | [Playtest list](../PLAYTEST.md) |
 
-**Status (Aug 2026):** Playtesting & stabilization. Five production passes are in tree alongside three elevated arenas, the HUD redesign, lifetime unlocks, and **Living Store** (cargo scoreboard + PA directives). Current health, blockers, and the next milestone: [STATUS.md](./STATUS.md). Open priorities: [ROADMAP.md](./planning/ROADMAP.md) + [BACKLOG.md](./planning/BACKLOG.md). Naming freeze: [brand.md](./brand.md).
+## Find a feature
 
----
+Paths start at the repository root. The game starts in [`src/main.js`](../src/main.js). For changes across systems, read the [control flow guide](reference/control-flow.md).
 
-## Documentation index
+| I want to change | Start here | Follow this path if needed |
+|---|---|---|
+| Main menu | [`index.html`](../index.html) | [`src/ui/cart-rave-menu.js`](../src/ui/cart-rave-menu.js) and [`src/ui/styles/cart-rave-menu.css`](../src/ui/styles/cart-rave-menu.css) |
+| Start a match | [`src/orchestration/menuPlayEntry.js`](../src/orchestration/menuPlayEntry.js) | [`src/orchestration/gameBoot.js`](../src/orchestration/gameBoot.js) and [`src/orchestration/roundLifecycle.js`](../src/orchestration/roundLifecycle.js) |
+| Arena selection or loading | [`src/levels/arenaCatalog.js`](../src/levels/arenaCatalog.js) | [`src/levels/index.js`](../src/levels/index.js) loads the arena. [`shared/arenaPool.js`](../shared/arenaPool.js) controls multiplayer eligibility. |
+| Loading speed | [`src/orchestration/levelOrchestration.js`](../src/orchestration/levelOrchestration.js) | [`src/utils/bootTimeline.js`](../src/utils/bootTimeline.js) and the arena builder below. Measure loading separately from frame time. |
+| Graphics quality | [`src/utils/qualityTiers.js`](../src/utils/qualityTiers.js) | [`src/scene.js`](../src/scene.js) and [`src/webgpu/webgpuBackend.js`](../src/webgpu/webgpuBackend.js). Check shared effects before changing Ultra. |
+| Steering or boost | [`src/input.js`](../src/input.js) | [`src/simulation.js`](../src/simulation.js), especially applyArcadeControls. Check tests/physics and tests/rapier-live. |
+| Knockout credit | [`src/scoring/spillCredit.js`](../src/scoring/spillCredit.js) | [`src/scoring/koEvent.js`](../src/scoring/koEvent.js) and [`src/scoring/koReactors.js`](../src/scoring/koReactors.js). Check tests/scoring. |
+| In-game score display | [`src/hud.js`](../src/hud.js) | Check the scoring source before changing displayed values. |
+| Rewards | [`src/unlockConfig.js`](../src/unlockConfig.js) | [`src/stores/unlockStore.js`](../src/stores/unlockStore.js) and [`src/progression/roundEvents.js`](../src/progression/roundEvents.js). Check arena-specific unlocks in the catalog. |
+| Multiplayer | [`src/netcode.js`](../src/netcode.js) | [`src/netcode/p2p.js`](../src/netcode/p2p.js) carries live play. [`party/index.ts`](../party/index.ts) manages rooms. The host client decides outcomes. |
+| Desktop support | [electron/](../electron/) | [`src/utils/desktopBridge.js`](../src/utils/desktopBridge.js) connects the game to the desktop app. |
+| Build or test command | [`package.json`](../package.json) | Follow the exact command into scripts/ or tools/. Both contain active commands. |
 
-Docs are grouped by kind. Three entry points live at the `docs/` root: this index,
-[brand.md](./brand.md) (the canonical naming freeze — prefer it when docs disagree), and
-[style-guide.md](./style-guide.md) (writing & terminology standard for all copy and docs).
+## Arena name guide
 
-**Read first:** [BRIEFING.md](./BRIEFING.md) — generated, committed cold-start briefing (phase · active item · do-nots), then [STATUS.md](./STATUS.md), the session source of truth (health, blockers, current focus, next milestone; the full read order lives in its rehydration block). For the generated all-at-once evidence view (gates · captures · queue), run `npm run dashboard` — the **Command Center** (`.diag-captures/dashboard.html`).
+All builder paths below start in src/levels/. Keep the internal IDs stable. Saved progress and room selection use them.
 
-### `planning/` — status & forward-looking
+| Player name | Internal ID | Where to look |
+|---|---|---|
+| Cart Rave | classicRecord | [`classicRecord.js`](../src/levels/classicRecord.js) calls [`arena.js`](../src/levels/arena.js). The crowd uses [`src/effects/crowd.js`](../src/effects/crowd.js). |
+| The Storerooms | backrooms | [`backroomsSupermarket.js`](../src/levels/backroomsSupermarket.js) |
+| Sundial Station | zanzibar | [`zanzibarPlatform.js`](../src/levels/zanzibarPlatform.js) and [`sundialArt.js`](../src/levels/sundialArt.js) |
+| Night Shift | rooftop | [`rooftop.js`](../src/levels/rooftop.js) for ramp layout, [`nightShiftVisuals.js`](../src/levels/nightShiftVisuals.js) for scenery, [`nightShiftMaterials.js`](../src/levels/nightShiftMaterials.js) for surfaces |
+| Red Rock Rim | slickrockDivide | [`slickrockDivide.js`](../src/levels/slickrockDivide.js), [`slickrockArt.js`](../src/levels/slickrockArt.js) and [`slickrockCacti.js`](../src/levels/slickrockCacti.js) |
+| The Last Checkout | Deferred preview | [`lastCheckout.js`](../src/levels/lastCheckout.js) and [`lastCheckoutArt.js`](../src/levels/lastCheckoutArt.js). Keep it out of the current five-arena rotation. |
 
-Core docs split by time — **past / present / future**:
+## Local development
+
+For separate terminals, run `npm run dev` for Vite and `npm run dev:party` for the local Worker. Use [the local game](http://127.0.0.1:4000/). See [player controls](../README.md#how-to-play) for driving. Arrow keys also steer. M controls sound and Esc opens the in-game menu.
+
+The client uses Three.js for rendering, Rapier for physics and Zustand for state. The Cloudflare Worker uses PartyServer for rooms. WebRTC carries live play. Vitest runs automated tests. Git hooks generate the briefing and architecture files.
+
+## Other common changes
+
+- [Cart models and materials](../src/carts/) and [basket visuals](../src/effects/basketVisuals.js)
+- [Music](../src/music/), [sound effects](../src/audioManager.js) and [announcements](../src/announcer/)
+- [Cargo display](../src/cargoLoad.js) and [round directives](../src/directives/)
+- [Source art](../art/) and [assets served by the game](../public/)
+
+## Find a test
+
+Start in [tests](../tests/). Check [arena tests](../tests/levels/), [menu tests](../tests/ui/), [round flow](../tests/orchestration/) or [multiplayer](../tests/netcode/). For example, check [Night Shift scenery](../tests/levels/nightShiftCity.test.js) when changing the skyline. Search for the file name before moving code. Some tests read source files by path.
+
+## Commands
+
+Run commands from the repository root. Start both local servers with `npm run dev:local`. Run `npm run qa` for the standard checks. Use `npm run build` for the client and `npm run battery` for browser tests.
+
+<details>
+<summary>All npm scripts by purpose</summary>
+
+Use `npm run NAME` with a name below. Check [package.json](../package.json) for the exact command. Some scripts write files or contact external services. Publishing requires Wyatt’s explicit “ship it” and the [deployment checks](guides/deploy-urls.md).
+
+| Purpose | Script names |
+|---|---|
+| Run the game and local server | `dev:local`, `dev`, `dev:party`, `dev:party:preview`, `dev:cart-clash`, `dev:next-level`, `desktop:dev` |
+| Build, preview or package locally | `build`, `preview`, `desktop:pack`, `zip:cg` |
+| Check code and run tests | `qa`, `check`, `test`, `typecheck`, `knip`, `prepare:party-do`, `test:party-do`, `health:check` |
+| Test gameplay and performance | `battery`, `gameharness`, `netharness`, `tabhidden`, `perf:profile`, `port:baseline` |
+| Capture and compare frames | `qa:visual`, `shoot`, `sheet`, `podium`, `states`, `loadshots`, `compare`, `blackframes` |
+| Open local reports | `dashboard`, `cc`, `playtest:console` |
+| Check release state and bundle size | `release:check`, `verify:head`, `size:check` |
+| Check generated documents | `status:size`, `briefing:check`, `arch:check`, `backlog:check`, `backlog:audit` |
+| Update generated files or size limits | `briefing`, `arch`, `backlog`, `size:update` |
+| Set up tools and prepare assets | `setup`, `skills:sync`, `fonts:fetch`, `compress:rave-gltf`, `compress:groceries` |
+| Fetch remote data | `refresh`, `captures:pull`, `analytics:pull`, `analytics` |
+| **Publish externally** | `ship`, `ship:glitch`, `glitch:deploy` |
+
+</details>
+
+## Reference library
+
+Use [package.json](../package.json) for dependency versions and [credits](reference/CREDITS.md) for licenses. See [completed tasks](planning/tasks-archive.md) for past work.
+
+### Browser stabilization records
+
+These documents describe earlier browser work. Use the root [task board](../TASKS.md) for current assignments and the root [roadmap](../ROADMAP.md) for release scope.
 
 | Doc | Purpose |
 |-----|---------|
-| [BRIEFING.md](./BRIEFING.md) | **Generated cold-start briefing** (`npm run briefing`) — phase, active item, do-nots; never hand-edit |
+| [BRIEFING.md](BRIEFING.md) | Generated browser stabilization notes |
 | [ARCHITECTURE.json](./ARCHITECTURE.json) | **Generated codebase manifest** (`npm run arch`) — per-file system map, edges, pitfalls, `do_not_break`; human map on the Command Center; never hand-edit |
-| [STATUS.md](./STATUS.md) | **Dashboard + session source of truth** — health, focus, next actions, decision index |
+| [STATUS.md](STATUS.md) | Browser stabilization history and dashboard data |
 | [planning/completed-work.md](./planning/completed-work.md) | **Past** — historical log of shipped work |
 | [planning/production-passes.md](./planning/production-passes.md) | **Past** — one-page index of the July 2026 production passes |
-| [planning/project-state.md](./planning/project-state.md) | **Present** — architecture snapshot, known issues, verified non-issues |
-| [planning/ROADMAP.md](./planning/ROADMAP.md) | **Future** — phased plan (V2 blockers, future, stretch) |
-| [planning/BACKLOG.md](./planning/BACKLOG.md) | **Future** — every open item, categorized + prioritized |
+| [planning/project-state.md](./planning/project-state.md) | **Historical** — architecture snapshot, known issues, verified non-issues |
+| [planning/ROADMAP.md](./planning/ROADMAP.md) | **Earlier browser plan** — phased plan (V2 blockers, future, stretch) |
+| [planning/BACKLOG.md](./planning/BACKLOG.md) | **Earlier browser plan** — every open item, categorized + prioritized |
 | [planning/netcode-deep-dive.md](./planning/netcode-deep-dive.md) | Open netcode hazards (clocks, host migrate, buffers) + smoke add-ons for NET-1 |
 | [planning/living-store-test-plan.md](./planning/living-store-test-plan.md) | Deferred two-browser checklist for Living Store |
 | [planning/host-migration-test-plan.md](./planning/host-migration-test-plan.md) | Deferred live 2–3-client host-migration checklist |
@@ -77,156 +150,3 @@ Core docs split by time — **past / present / future**:
 | [archive/handovers/](./archive/handovers/) | Session handover notes (jam-era) |
 | [archive/audits/](./archive/audits/) | Code audits (jam-era & July 2026 passes) |
 | [archive/session-notes/](./archive/session-notes/) | Shipped/superseded July 2026 session plans (HUD, Zanzibar, production passes, flicker investigation, etc.) |
-
----
-
-## Tech stack
-
-Versions are the `package.json` ranges. Full credits, licenses, and services: [reference/CREDITS.md](./reference/CREDITS.md).
-
-### Client
-
-| Layer | Technology | Version |
-|-------|------------|---------|
-| 3D Rendering | Three.js (`three`) | `^0.185.1` |
-| Physics | Rapier3D (`@dimforge/rapier3d` + `@dimforge/rapier3d-simd`, native WASM) | `^0.19.3` |
-| Build | Vite | `^8.1.4` |
-| State | Zustand (`zustand/vanilla`) | `^5.0.14` |
-| Audio | Howler.js (`howler`) | `^2.2.4` |
-| Animation | anime.js (`animejs`) | `^4.5.0` |
-| Debug UI | Tweakpane | `^4.0.5` |
-| Touch | nipplejs | `^1.0.4` |
-| Language | JSDoc + TypeScript for `tsc --noEmit` | `^6.0.3` (stay on 6.x; 7.x deferred) |
-
-### Server & infrastructure
-
-| Layer | Technology | Version |
-|-------|------------|---------|
-| Runtime | Cloudflare Workers | Paid plan (since 2026-07-19 — capture/analytics DO SQL reads exceed the free tier) |
-| Stateful server | Durable Objects via `partyserver` | `^0.5.8` |
-| WebSocket client | `partysocket` | `^1.3.0` |
-| P2P transport | WebRTC DataChannels | Browser native |
-| TURN relay | Cloudflare Calls (API-minted) | Account secrets |
-| WASM bundling | `vite-plugin-wasm` | `^3.6.0` |
-| Deployment | Wrangler | `^4.110.0` |
-| Static assets | Worker `ASSETS` → `dist/` | `wrangler.jsonc` |
-
-### Testing & quality
-
-| Layer | Technology | Version |
-|-------|------------|---------|
-| Test runner | Vitest | `^4.1.10` |
-| DOM environment | happy-dom | `^20.10.6` |
-| Dead code | knip | `^6.26.0` |
-| Type checking | `tsc --noEmit` | via TypeScript `^6.0.3` |
-
-**Notes:** Physics is **host-authoritative on the client** (Rapier does not run in the Worker). `partyserver` still pulls `@cloudflare/workers-types@4` while Wrangler 4.108+ optional-peers v5 — installs use `.npmrc` `legacy-peer-deps=true`.
-
-Client code lives in `src/`. `src/main.js` is the live entry point and wiring hub; core systems are modular (`netcode.js`, `simulation.js`, `bootstrap.js`, `levelManager.js`, etc.).
-
----
-
-## Run locally
-
-### Prerequisites
-
-- **Node.js + npm**
-
-### Daily development (`cart-clash` branch)
-
-One command — Vite client + local partyserver worker via Wrangler:
-
-```bash
-npm run dev:local
-```
-
-(`dev:cart-clash` and legacy `dev:next-level` are aliases.)
-
-Open **http://127.0.0.1:4000/**. See [preview-dev.md](./guides/preview-dev.md) for the full preview workflow.
-
-### Two-terminal alternative
-
-```bash
-# Terminal 1 — Vite
-npm run dev
-
-# Terminal 2 — partyserver via Wrangler
-npm run dev:party
-```
-
-### Deploy
-
-```bash
-npm run build         # Vite → dist/
-npm run ship          # CF prod (cartclash.lol + workers.dev twin) — “ship it”
-npm run ship:glitch   # Glitch festival build — only after prod is good
-npm run zip:cg        # CrazyGames Basic Launch zip → tmp/cart-clash-crazygames.zip
-```
-
-Lanes: [deploy-urls.md](./guides/deploy-urls.md).
-
----
-
-## Player controls
-
-- **WASD / Arrow keys**: drive (tank steering)
-- **Shift**: boost / ram boost
-- **Space**: hop
-- **M**: mute audio
-- **Esc**: in-game overlay (settings + quit to menu; simulation continues)
-- **Touch** (mobile): virtual joystick + Boost/Hop buttons via `nipplejs`
-
----
-
-## Gameplay basics
-
-- **Modes**: Solo (private room + NPCs), Quickplay (public room), Friends (share a `?room=` link)
-- **Levels** (display names; level ids in code — see [brand.md](./brand.md)):
-  - **CART RAVE** / Classic Record (`classicRecord`) — vinyl ring + center hole; jam tribute
-  - **THE STOREROOMS** (`backrooms`) — square floor + corner voids
-  - **SUNDIAL STATION** (`zanzibar`) — floating sundeck + sunset seascape
-- **Scoring**: knock carts off the **edge** or into **voids/holes** for points (crit / leader / kill-zone / combo / directive bonuses stack). Living Cargo fills the bay from round score so standings read off the field.
-- **Living Store**: mid-round PA **directives** bend the rules for ~18s windows (Flash Sale, Double Bag, Express Lane, Spill Bonus, Rush Hour) — see [living-store.md](./reference/living-store.md).
-- **Progression**: lifetime unlocks for patterns (incl. Bolt), sunglasses, custom color, and levels
-- **Multiplayer**: one player becomes **host** and runs authoritative physics; non-host clients send input and interpolate snapshots (with client-side prediction for the local cart)
-- **Round length**: 2.5 minutes standard + Sudden Death on ties
-
----
-
-## Useful scripts
-
-| Script | Purpose |
-|--------|---------|
-| `npm run dev` | Vite dev server (port 4000) |
-| `npm run dev:local` | Vite + local Wrangler worker (preferred daily) |
-| `npm run dev:party` | Local wrangler worker (Durable Object) |
-| `npm run build` | Production build to `dist/` |
-| `npm run ship` | Build + deploy Worker to Cloudflare (lol + workers.dev) |
-| `npm run ship:glitch` | Build + upload Glitch festival build |
-| `npm run zip:cg` | Build + zip `dist/` for CrazyGames Basic Launch |
-| `npm run knip` | Unused export analysis |
-| `npm run typecheck` | Typecheck codebase with tsc |
-| `npm test` | Run Vitest unit tests |
-
----
-
-## Repo layout (high level)
-
-```
-index.html          # Static shell, menu markup
-src/main.js         # Entry point + game wiring
-src/bootstrap.js    # Menu → gameplay flow
-src/levels/levelManager.js # Level preview + swapping
-src/netcode.js      # Multiplayer + prediction
-src/simulation.js   # Host Rapier physics
-src/scoring/        # KO events, reactors, match stats
-src/cargoLoad.js    # Living Cargo (cart = scoreboard)
-src/directives/     # Living Store PA mini-mutators
-src/stores/         # Zustand (game, unlocks, challenges, …)
-src/ui/styles/      # HUD / pause / results / tokens CSS
-party/index.ts      # partyserver Durable Object
-docs/               # Project docs (start here)
-docs/brand.md       # Naming freeze
-```
-
-For architecture detail, see [Game_Architecture.md](./reference/Game_Architecture.md). For naming rules, see [brand.md](./brand.md).

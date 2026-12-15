@@ -2,7 +2,7 @@
 
 **Cart Clash is a four-player shopping-cart brawler that runs in your browser.** Charge a boost, line up a hit, and knock another cart off the arena. A rival who falls on their own gives you no points.
 
-[Play Cart Clash](https://www.cartclash.lol/) · [Playtest status](./docs/STATUS.md) · [Open issues](./docs/planning/BACKLOG.md)
+[Play Cart Clash](https://www.cartclash.lol/) · [File map](./docs/README.md) · [Current work](TASKS.md) · [Steam roadmap](ROADMAP.md)
 
 ## How to play
 
@@ -29,6 +29,12 @@ The public game has four arenas. The `cart-clash` branch adds **Red Rock Rim** a
 Quickplay uses a separate rotation. On this branch it goes **Cart Rave → The Storerooms → Sundial Station → Night Shift → Red Rock Rim**, then returns to Cart Rave. Red Rock Rim has two music tracks and desert ambience.
 
 Progress stays in your browser. You can also unlock cart patterns, sunglasses, and custom colors.
+
+## Start development
+
+1. Find the feature in the [file map](docs/README.md) or [arena guide](docs/README.md#arena-name-guide).
+2. Check [assignments](TASKS.md) and [project rules](AGENTS.md) before editing.
+3. Use the [command guide](docs/README.md#commands) for automated checks and [PLAYTEST.md](PLAYTEST.md) for human checks.
 
 ## Run locally
 
@@ -59,21 +65,3 @@ Three.js renders the arenas. The host runs Rapier physics and decides round outc
 GitHub Actions runs QA and the production build on pushes to `cart-clash`. Deployment is a separate step. See the [deployment guide](./docs/guides/deploy-urls.md).
 
 The repository and Worker still use the original name `cart-rave`. See the [naming guide](./docs/brand.md).
-
-## Documentation
-
-All project docs live in [`docs/`](./docs/):
-
-| Doc | Purpose |
-|-----|---------|
-| [docs/BRIEFING.md](./docs/BRIEFING.md) | Generated cold-start briefing — phase, active item, do-nots |
-| [docs/STATUS.md](./docs/STATUS.md) | Session source of truth — health, focus, next milestone |
-| [docs/README.md](./docs/README.md) | Project overview, setup, controls, full doc index |
-| [docs/brand.md](./docs/brand.md) | Naming freeze — Cart Clash vs legacy cart-rave IDs |
-| [docs/style-guide.md](./docs/style-guide.md) | Writing standard — brand voice, terminology |
-| [docs/planning/ROADMAP.md](./docs/planning/ROADMAP.md) | Future — phased plan |
-| [docs/planning/BACKLOG.md](./docs/planning/BACKLOG.md) | Future — open items, categorized + prioritized |
-| [docs/planning/project-state.md](./docs/planning/project-state.md) | Present — architecture snapshot, known issues |
-| [docs/planning/completed-work.md](./docs/planning/completed-work.md) | Past — shipped work log |
-| [docs/reference/Game_Architecture.md](./docs/reference/Game_Architecture.md) | Consolidated architecture reference |
-| [docs/reference/CREDITS.md](./docs/reference/CREDITS.md) | Third-party libraries, fonts, and assets |

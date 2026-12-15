@@ -1,6 +1,7 @@
 # Cart Clash
 
 Read [TASKS.md](TASKS.md) for assignments. This file governs work in this repo.
+Use the [file map](docs/README.md) to find code and tests. Update the relevant row when an entry point moves.
 Use the code for current behavior. Older process notes are historical.
 
 ## MODEL / TOOL ROUTING
