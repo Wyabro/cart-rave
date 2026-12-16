@@ -1,6 +1,6 @@
 // classicBowl.test.js — RAVE-GFX-BOWL-1 unit checks for Cart Rave coliseum bowl,
 // 4-leg lattice truss masts, hoisted/instanced parapet beacons & moat spokes,
-// unburied festoon bulbs, sculpted spectators, paired blooming glowsticks, and determinism.
+// unburied festoon bulbs, spectator silhouettes, paired blooming glowsticks, and determinism.
 
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
@@ -130,7 +130,7 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
     expect(bulbPosA).toEqual(bulbPosB);
   });
 
-  it("builds 4 mirror-excluded crowd layers (carts, sculpted spectators, ravers, blooming glowsticks) with valid bounds & sync", () => {
+  it("builds 4 mirror-excluded crowd layers (carts, spectators, ravers, blooming glowsticks) with valid bounds & sync", () => {
     const pitR = 44.3;
     const scene = new THREE.Scene();
     clearMirrorExcludes();
@@ -150,6 +150,18 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
     expect(getMirrorExcludeCount()).toBe(6);
     for (const layer of crowdLayers) {
       assertFiniteGeometry(layer.mesh);
+    }
+
+    // Unlit instances share corners without changing any triangles or their winding.
+    expect(crowdLayers.map(({ mesh }) => mesh.geometry.attributes.position.count))
+      .toEqual([128, 8, 8, 16]);
+    for (const [index, size] of [[1, [0.45, 1.35, 0.3]], [2, [0.35, 1.3, 0.25]]]) {
+      const reference = new THREE.BoxGeometry(...size);
+      const positions = (geo) => Array.from(geo.index.array, (i) => (
+        new THREE.Vector3().fromBufferAttribute(geo.attributes.position, i).toArray()
+      ));
+      expect(positions(crowdLayers[index].mesh.geometry)).toEqual(positions(reference));
+      reference.dispose();
     }
 
     // * Budget scaling keeps paired layers locked in count.

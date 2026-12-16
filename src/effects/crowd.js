@@ -182,7 +182,13 @@ let crowdPointLightEntries = [];
 /** @type {THREE.InstancedMesh | null} */
 let crowdBulbInstancedMesh = null;
 
-const crowdAnimDummy = new THREE.Object3D();
+// Plain math objects avoid syncing unused Euler angles on every yaw update.
+const crowdAnimDummy = {
+  matrix: new THREE.Matrix4(),
+  position: new THREE.Vector3(),
+  scale: new THREE.Vector3(),
+  quaternion: new THREE.Quaternion(),
+};
 const crowdWiggleAxisY = new THREE.Vector3(0, 1, 0);
 const crowdWiggleQuat = new THREE.Quaternion();
 const _crowdColorScratch = new THREE.Color();
@@ -387,77 +393,38 @@ function buildLatticeMastGeometry(height) {
 }
 
 /**
- * Sculpted rave spectator silhouette (stance legs, hoodie torso, shoulders,
- * raised cheering arms, head) — replaces the 2-primitive box+sphere pin.
- * @returns {THREE.BufferGeometry}
+ * The four unlit crowd layers use positions and per-instance attributes only.
+ * Share each corner across three faces while keeping BoxGeometry triangle order.
+ * @param {number} w
+ * @param {number} h
+ * @param {number} d
  */
-function buildCrowdPersonGeometry() {
-  /** @type {THREE.BufferGeometry[]} */
-  const parts = [];
-  const addPart = (geo, x, y, z, rx = 0, rz = 0) => {
-    if (rx || rz) {
-      geo.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, 0, rz)));
-    }
-    geo.translate(x, y, z);
-    parts.push(geo);
-  };
-  // * Legs (planted stance, min.y = 0).
-  addPart(new THREE.BoxGeometry(0.16, 0.56, 0.18), -0.14, 0.28, 0, 0, -0.05);
-  addPart(new THREE.BoxGeometry(0.16, 0.56, 0.18), 0.14, 0.28, 0, 0, 0.05);
-  // * Tapered hoodie torso + shoulder yoke.
-  addPart(new THREE.BoxGeometry(0.46, 0.56, 0.28), 0, 0.8, 0);
-  addPart(new THREE.BoxGeometry(0.58, 0.18, 0.3), 0, 1.04, 0);
-  // * Raised arms (asymmetric cheering pose).
-  addPart(new THREE.BoxGeometry(0.12, 0.46, 0.12), -0.34, 1.24, 0.04, -0.22, 0.28);
-  addPart(new THREE.BoxGeometry(0.12, 0.5, 0.12), 0.35, 1.3, 0.06, -0.28, -0.22);
-  // * Head — 20-tri icosahedron (ARENA-PERF-01: indistinguishable from 56-tri sphere at 45–110 m).
-  addPart(new THREE.IcosahedronGeometry(0.18, 0), 0, 1.32, 0);
-
-  const merged = mergeGeometries(parts, false);
-  for (const g of parts) g.dispose();
-  return merged ?? new THREE.BoxGeometry(0.45, 1.35, 0.3);
-}
-
-/**
- * Raver body with both arms raised overhead to hold the paired blooming
- * twin-glowstick prop layer (layer 3).
- * @returns {THREE.BufferGeometry}
- */
-function buildCrowdRaverBodyGeometry() {
-  /** @type {THREE.BufferGeometry[]} */
-  const parts = [];
-  const addPart = (geo, x, y, z, rx = 0, rz = 0) => {
-    if (rx || rz) {
-      geo.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, 0, rz)));
-    }
-    geo.translate(x, y, z);
-    parts.push(geo);
-  };
-  addPart(new THREE.BoxGeometry(0.15, 0.55, 0.17), -0.13, 0.275, 0);
-  addPart(new THREE.BoxGeometry(0.15, 0.55, 0.17), 0.13, 0.275, 0);
-  addPart(new THREE.BoxGeometry(0.44, 0.55, 0.26), 0, 0.79, 0);
-  addPart(new THREE.BoxGeometry(0.54, 0.16, 0.28), 0, 1.02, 0);
-  // * Twin arms lifted high into a V.
-  addPart(new THREE.BoxGeometry(0.11, 0.5, 0.11), -0.33, 1.28, 0.05, -0.18, 0.34);
-  addPart(new THREE.BoxGeometry(0.11, 0.5, 0.11), 0.33, 1.28, 0.05, -0.18, -0.34);
-  addPart(new THREE.IcosahedronGeometry(0.175, 0), 0, 1.3, 0);
-
-  const merged = mergeGeometries(parts, false);
-  for (const g of parts) g.dispose();
-  return merged ?? new THREE.BoxGeometry(0.35, 1.3, 0.25);
+function crowdBox(w, h, d) {
+  const x = w / 2, y = h / 2, z = d / 2;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute([
+    -x, -y, -z,  x, -y, -z,  -x, y, -z,  x, y, -z,
+    -x, -y,  z,  x, -y,  z,  -x, y,  z,  x, y,  z,
+  ], 3));
+  geometry.setIndex([
+    7, 5, 3, 5, 1, 3,  2, 0, 6, 0, 4, 6,
+    2, 6, 3, 6, 7, 3,  4, 0, 5, 0, 1, 5,
+    6, 4, 7, 4, 5, 7,  3, 1, 2, 1, 0, 2,
+  ]);
+  return geometry;
 }
 
 /**
  * Twin blooming glowsticks positioned at the raised hand tips of
- * buildCrowdRaverBodyGeometry() so they sit on a dedicated toneMapped:false
+ * the raver silhouette so they sit on a dedicated toneMapped:false
  * additive InstancedMesh layer and genuinely bloom above the stands.
  * @returns {THREE.BufferGeometry}
  */
 function buildCrowdGlowstickPropGeometry() {
-  const leftStick = new THREE.BoxGeometry(0.085, 0.62, 0.085);
+  const leftStick = crowdBox(0.085, 0.62, 0.085);
   leftStick.rotateZ(0.45);
   leftStick.translate(-0.5, 1.66, 0.1);
-  const rightStick = new THREE.BoxGeometry(0.085, 0.62, 0.085);
+  const rightStick = crowdBox(0.085, 0.62, 0.085);
   rightStick.rotateZ(-0.45);
   rightStick.translate(0.5, 1.66, 0.1);
   const merged = mergeGeometries([leftStick, rightStick], false);
@@ -467,7 +434,7 @@ function buildCrowdGlowstickPropGeometry() {
 }
 
 /**
- * Low-poly wire-basket shopping-cart silhouette for crowd instancing (~480 tris),
+ * Low-poly wire-basket shopping-cart silhouette for crowd instancing (192 tris),
  * sized to the real cart's AABB. The previous approach merged the full 5,190-tri
  * gameplay cart mesh — at 2,600 instances that was 13.5M triangles (95% of the
  * Classic scene's vertex load, doubled again inside the floor Reflector). This
@@ -490,7 +457,7 @@ function buildCrowdCartSilhouetteGeometry(refBox) {
     geo.applyMatrix4(_m);
     parts.push(geo);
   };
-  const bar = (w, h, l) => new THREE.BoxGeometry(w, h, l);
+  const bar = crowdBox;
   // * ARENA-PERF-01: ~192-tri distant silhouette (down from 528 tris / 36 sub-pixel wire bars +
   // * 4 cylinders). At 45–110 m bleacher distance the 0.04 m vertical wires were <0.5 px wide;
   // * keeping rim, corner posts, floor pan, rear child-seat gate, handle, tray, and 4 wheel
@@ -538,15 +505,16 @@ function buildCrowdCartSilhouetteGeometry(refBox) {
  */
 export function initCrowd(scene, cartColors, pitInnerRadius) {
   const rng = makeCrowdRng(0xca27b001);
-  // * Build the real cart once only to measure its bounds, then instance a ~100-tri
+  // * Build the real cart once only to measure its bounds, then instance a 192-triangle
   // * silhouette in its place (see buildCrowdCartSilhouetteGeometry for the why).
   const crowdSourceCart = buildCart(0xffffff);
   crowdSourceCart.updateMatrixWorld(true);
   const crowdCartBox = new THREE.Box3().setFromObject(crowdSourceCart);
   disposeObject3D(crowdSourceCart);
   const cartGeo = buildCrowdCartSilhouetteGeometry(crowdCartBox);
-  const personGeo = buildCrowdPersonGeometry();
-  const raverBodyGeo = buildCrowdRaverBodyGeometry();
+  // Preserve the exact boxes previously drawn after the mixed-index merges failed.
+  const personGeo = crowdBox(0.45, 1.35, 0.3);
+  const raverBodyGeo = crowdBox(0.35, 1.3, 0.25);
   const glowstickPropGeo = buildCrowdGlowstickPropGeometry();
 
   // * Always allocate full capacity (5000) so the quality toggle can draw all instances.
@@ -564,7 +532,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     if (geo && !geo.boundingBox) geo.computeBoundingBox();
   }
   if (!glowstickPropGeo.boundingBox) glowstickPropGeo.computeBoundingBox();
-  // * Scale bias — sculpted spectators stand tall above carts so the stands read lively.
+  // * Scale bias — spectators stand tall above carts so the stands read lively.
   const variantScaleMul = [1.0, 1.18, 1.24];
   const rawPalette = Object.values(cartColors ?? {}).map((entry) => entry.hex);
   const crowdPalette = rawPalette.length > 0 ? rawPalette : CROWD_SEARCHLIGHT_COLORS;
@@ -2215,11 +2183,10 @@ export function updateCrowd(nowMs) {
       layer.lastBatchEnd = end;
       for (let i = start; i < end; i += 1) {
         layer.mesh.getMatrixAt(i, crowdAnimDummy.matrix);
-        crowdAnimDummy.matrix.decompose(
-          crowdAnimDummy.position,
-          crowdAnimDummy.quaternion,
-          crowdAnimDummy.scale,
-        );
+        // Seat scales are positive. Read only translation and scale because yaw
+        // always starts from baseQuat, never from the previous frame's rotation.
+        crowdAnimDummy.position.setFromMatrixPosition(crowdAnimDummy.matrix);
+        crowdAnimDummy.scale.setFromMatrixScale(crowdAnimDummy.matrix);
 
         const energy = ((i * 7919 + li * 104729) % 100) / 100;
         // * Beat-locked: the vertical bounce is `aCrowdBeatAmp`/`aCrowdBeatLag` on the GPU
@@ -2240,7 +2207,7 @@ export function updateCrowd(nowMs) {
           crowdWiggleQuat.setFromAxisAngle(crowdWiggleAxisY, wiggleYaw);
           crowdAnimDummy.quaternion.multiply(crowdWiggleQuat);
         }
-        crowdAnimDummy.updateMatrix();
+        crowdAnimDummy.matrix.compose(crowdAnimDummy.position, crowdAnimDummy.quaternion, crowdAnimDummy.scale);
         layer.mesh.setMatrixAt(i, crowdAnimDummy.matrix);
       }
       // * Partial upload bounded to the mutated batch instead of the whole buffer.

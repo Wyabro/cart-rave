@@ -21,7 +21,7 @@ See [assignments](TASKS.md), [human tests](PLAYTEST.md) and [Steam art direction
 
 ### Current order and open work
 
-1. **Cart Rave performance · RAVE-PERF-02.** First open priority. Ultra is available locally. Matched load and frame-time measurements across presets remain open. Check the crowd geometry warning and preserve the driving view.
+1. **Cart Rave performance · RAVE-PERF-02.** First open priority. [Matched runs on all five presets](docs/planning/rave-perf-02.md) confirmed Ultra and the crowd fix. Investigate Ultra startup and occasional long frames before closing this task.
 2. **Blue Light Special · MODE-01.** The local Solo prototype reached review ahead of schedule. Zone bots and the Spill Bonus fix exist. A local Quickplay test reproduced conflicting rules after host selection. Keep the prototype in local Solo tests. Start repairs with shared-room isolation, then validate placement, scoring, player guidance, bot balance and Friends support. See the [audit and pass criteria](docs/planning/mode-01-audit.md).
 3. **Checkout Rush · MODE-02.** Planned after MODE-01. Reuse the verified room selection and recovery behavior.
 4. **Solo Shift Cups · CAMP-01.** Planned after all three modes. Settle standings, rivals, saves and mastery rewards with Wyatt.
