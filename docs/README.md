@@ -129,6 +129,7 @@ These documents describe earlier browser work. Use the root [task board](../TASK
 | Doc | Topic | Purpose |
 |-----|-------|---------|
 | [Control flow](reference/control-flow.md) | Architecture | Trace calls between modules |
+| [Physics and multiplayer](reference/physics-and-networking.md) | Architecture | Follow an input from steering through host correction |
 | [Known pitfalls](reference/gotchas.md) | Development | Check past issues before editing |
 | [Announcer script](reference/announcer-recording-script.md) | Audio | Recording lines |
 | [reference/Game_Architecture.md](./reference/Game_Architecture.md) | Architecture / Networking | July browser architecture snapshot |

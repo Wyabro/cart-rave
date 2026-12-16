@@ -12,7 +12,7 @@
 
 import { describe, it, expect } from "vitest";
 import { Quaternion, Euler, Vector3 } from "three";
-import { headingYawFromQuat, wrapAngleRad } from "../../src/simulation.js";
+import { yawFromQuaternion, headingYawFromQuat, wrapAngleRad } from "../../src/simulation.js";
 import { yawFromQuaternion as visualYawYXZ } from "../../src/contactShadows.js";
 
 /** Heading of the cart's -Z nose projected onto the floor plane. */
@@ -53,12 +53,15 @@ describe("headingYawFromQuat", () => {
       1 - 2 * (q.y * q.y + q.z * q.z),
     );
     // * ~14° apart on this fixture — if these ever converge the fixture is wrong.
-    expect(Math.abs(wrapAngleRad(steeringStyle - headingYawFromQuat(q)))).toBeGreaterThan(0.1);
+    expect(yawFromQuaternion(q)).toBe(steeringStyle);
+    expect(Math.abs(wrapAngleRad(yawFromQuaternion(q) - headingYawFromQuat(q)))).toBeGreaterThan(0.1);
   });
 });
 
 describe("wrapAngleRad", () => {
   it("wraps into [-PI, PI]", () => {
+    expect(wrapAngleRad(-Math.PI)).toBe(-Math.PI);
+    expect(wrapAngleRad(-0)).toBe(-0);
     expect(wrapAngleRad(3 * Math.PI)).toBeCloseTo(Math.PI, 10);
     expect(wrapAngleRad(-3 * Math.PI)).toBeCloseTo(-Math.PI, 10);
     expect(wrapAngleRad(0.5)).toBeCloseTo(0.5, 10);
