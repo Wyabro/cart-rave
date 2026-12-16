@@ -1,98 +1,157 @@
-// blueLightVisuals.js — the world side of MODE-01: a cyan floor ring while the zone scores,
-// an amber ghost ring on the NEXT target during the warn lead.
-//
-// Two meshes, built once on the first Blue Light frame and reused for the rest of the
-// session (no per-frame allocation, no per-round rebuild). The ring is a plain
-// MeshBasicMaterial — it is not part of the cart material traverse (frozen by AGENTS.md)
-// and it takes no lighting, so an arena's exposure budget cannot swallow it.
-//
-// Wave 1 verifies the WebGL path only; the WebGPU Ultra pipeline renders this as a regular
-// scene mesh and is unverified until a parity capture exists.
-
+// MODE-01 floor decals. The scoring boundary is the centre of the bright rim.
+// Draw textures once. Only terrain or target changes resample the grid.
 import * as THREE from "three";
 
-const ZONE_COLOR = 0x22e6ff; // --color-cyan, the Living Store's default accent
-const WARN_COLOR = 0xffb020; // charged-boost gold, already used for "about to happen"
-const RING_LIFT_M = 0.06; // above the sampled floor so it never z-fights the deck
-const RING_SEGMENTS = 96;
+const RING_LIFT_M = 0.06;
+const RIM = 448;
 
-/** @type {THREE.Group | null} */
-let _group = null;
-/** @type {THREE.Mesh | null} */
-let _edge = null;
-/** @type {THREE.Mesh | null} */
-let _disc = null;
-/** @type {THREE.Mesh | null} */
-let _next = null;
-/** @type {THREE.MeshBasicMaterial | null} */
-let _edgeMat = null;
-/** @type {THREE.MeshBasicMaterial | null} */
-let _discMat = null;
-/** @type {THREE.MeshBasicMaterial | null} */
-let _nextMat = null;
-let _builtRadius = -1;
-
-/**
- * @param {THREE.Scene | null | undefined} scene
- * @param {number} radiusM
- * @returns {void}
- */
-function build(scene, radiusM) {
-  if (_group || !scene) return;
-  const outer = radiusM;
-  const inner = Math.max(0.1, radiusM - 0.22);
-
-  _group = new THREE.Group();
-  _group.name = "blueLightZone";
-  _group.visible = false;
-  _group.renderOrder = 3;
-
-  _edgeMat = new THREE.MeshBasicMaterial({
-    color: ZONE_COLOR,
-    transparent: true,
-    opacity: 0.95,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    toneMapped: false,
-  });
-  _edge = new THREE.Mesh(new THREE.RingGeometry(inner, outer, RING_SEGMENTS), _edgeMat);
-  _edge.rotation.x = -Math.PI / 2;
-
-  _discMat = new THREE.MeshBasicMaterial({
-    color: ZONE_COLOR,
-    transparent: true,
-    opacity: 0.07,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    toneMapped: false,
-  });
-  _disc = new THREE.Mesh(new THREE.CircleGeometry(inner, RING_SEGMENTS), _discMat);
-  _disc.rotation.x = -Math.PI / 2;
-
-  _nextMat = new THREE.MeshBasicMaterial({
-    color: WARN_COLOR,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    toneMapped: false,
-  });
-  _next = new THREE.Mesh(
-    new THREE.RingGeometry(Math.max(0.1, inner), outer, RING_SEGMENTS),
-    _nextMat,
-  );
-  _next.rotation.x = -Math.PI / 2;
-  _next.visible = false;
-
-  _group.add(_edge);
-  _group.add(_disc);
-  _group.add(_next);
-  scene.add(_group);
-  _builtRadius = radiusM;
+function decal(preview) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1024;
+  const ctx = canvas.getContext("2d");
+  ctx.translate(512, 512);
+  ctx.beginPath();
+  ctx.arc(0, 0, RIM, 0, Math.PI * 2);
+  if (preview) {
+    ctx.setLineDash([RIM * Math.PI / 24, RIM * Math.PI / 40]);
+    ctx.strokeStyle = "#ffb020";
+    ctx.lineWidth = 12;
+    ctx.shadowColor = "#ff9500";
+    ctx.shadowBlur = 12;
+    ctx.stroke();
+  } else {
+    const fill = ctx.createRadialGradient(0, 0, 0, 0, 0, RIM);
+    fill.addColorStop(0, "rgba(0,203,226,.20)");
+    fill.addColorStop(.82, "rgba(0,222,245,.27)");
+    fill.addColorStop(1, "rgba(0,248,255,.52)");
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.shadowColor = "#00ffff";
+    ctx.shadowBlur = 28;
+    ctx.lineWidth = 15;
+    ctx.strokeStyle = "#00faff";
+    ctx.stroke();
+    ctx.shadowBlur = 9;
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#d6ffff";
+    ctx.stroke();
+    ctx.fillStyle = "#49ffff";
+    for (let i = 0; i < 8; i++) {
+      ctx.rotate(Math.PI / 4);
+      for (const x of [-28, -7, 14]) {
+        ctx.beginPath();
+        ctx.moveTo(x, -426);
+        ctx.lineTo(x + 13, -426);
+        ctx.lineTo(x + 26, -405);
+        ctx.lineTo(x + 13, -384);
+        ctx.lineTo(x, -384);
+        ctx.lineTo(x + 13, -405);
+        ctx.fill();
+      }
+    }
+  }
+  return texture(canvas);
 }
 
+function texture(canvas) {
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+
+function marker(preview) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  const accent = preview ? "#ffb020" : "#22efff";
+  if (preview) {
+    ctx.beginPath();
+    ctx.roundRect(10, 5, 236, 78, 14);
+    ctx.fillStyle = "#100b19";
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.fillStyle = accent;
+    ctx.font = "italic 900 62px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("NEXT", 128, 66);
+  }
+  ctx.beginPath();
+  ctx.moveTo(92, 86);
+  ctx.lineTo(164, 86);
+  ctx.lineTo(128, 124);
+  ctx.closePath();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = preview ? "#100b19" : "#ffffff";
+  ctx.stroke();
+  ctx.fillStyle = accent;
+  ctx.fill();
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texture(canvas), depthWrite: false, toneMapped: false,
+  }));
+  sprite.scale.set(3.6, 1.8, 1);
+  sprite.center.y = 0;
+  return sprite;
+}
+
+function floorMesh(radius, preview) {
+  const size = radius * 1024 / RIM;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 32, 32),
+    new THREE.MeshBasicMaterial({
+      map: decal(preview), transparent: true, depthWrite: false, toneMapped: false,
+    }));
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+// One transparent strip around the rim. The vertical fade leaves the road visible.
+function lightShafts(radius) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  const fade = ctx.createLinearGradient(0, 0, 0, 128);
+  fade.addColorStop(0, "rgba(0,255,255,0)");
+  fade.addColorStop(1, "rgba(0,255,255,.55)");
+  ctx.fillStyle = fade;
+  ctx.fillRect(58, 0, 12, 128);
+  ctx.globalAlpha = .25;
+  ctx.fillRect(48, 0, 32, 128);
+  const map = texture(canvas);
+  map.wrapS = THREE.RepeatWrapping;
+  map.repeat.x = 16;
+  const geo = new THREE.CylinderGeometry(radius, radius, 2.4, 96, 1, true);
+  geo.translate(0, 1.2, 0);
+  geo.rotateX(Math.PI / 2);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    map, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+    forceSinglePass: true, blending: THREE.AdditiveBlending,
+  }));
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+function build(scene, radius) {
+  const beams = lightShafts(radius);
+  const active = floorMesh(radius, false);
+  const next = floorMesh(radius, true);
+  const pointer = marker(false);
+  const label = marker(true);
+  const group = new THREE.Group();
+  group.name = "blueLightZone";
+  group.renderOrder = 3;
+  group.add(active, beams, next, pointer, label);
+  scene.add(group);
+  return { group, beams, active, next, pointer, label, radius };
+}
+
+/** @type {ReturnType<typeof build> | null} */
+let zone = null;
+
 /**
- * Conform a horizontal Ring/Circle geometry to the sampled drive surface. Local +Z becomes
+ * Conform a horizontal decal geometry to the sampled drive surface. Local +Z becomes
  * world +Y after the mesh's -90° X rotation, so only the position attribute needs updating.
  * Terrain is static; recompute only when the target, centre height or sampler changes.
  *
@@ -114,7 +173,9 @@ function conformToFloor(mesh, centreX, centreZ, centreY, getFloorY) {
     const localX = attr.getX(i);
     const localY = attr.getY(i);
     const floorY = getFloorY(centreX + localX, centreZ - localY);
-    attr.setZ(i, Number.isFinite(floorY) ? floorY - centreY : 0);
+    // Cylinder UVs run from zero at the deck to one at the top.
+    const lift = mesh.geometry.type === "CylinderGeometry" ? mesh.geometry.attributes.uv.getY(i) * 2.4 : 0;
+    attr.setZ(i, lift + (Number.isFinite(floorY) ? floorY - centreY : 0));
   }
   attr.needsUpdate = true;
   mesh.geometry.computeBoundingSphere();
@@ -126,7 +187,7 @@ function conformToFloor(mesh, centreX, centreZ, centreY, getFloorY) {
 
 /**
  * Per-frame ring update. `view` is the engine's scratch view (blueLightSpecial.js) or null.
- * @param {{ zoneX: number, zoneY: number, zoneZ: number, warnRemainingMs: number | null,
+ * @param {{ personalInside?: boolean, zoneX: number, zoneY: number, zoneZ: number, warnRemainingMs: number | null,
  *   nextX: number, nextY?: number, nextZ: number } | null} view
  * @param {THREE.Scene | null | undefined} scene
  * @param {number} nowMs performance.now()
@@ -136,68 +197,40 @@ function conformToFloor(mesh, centreX, centreZ, centreY, getFloorY) {
  */
 export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY) {
   if (!view || !scene) {
-    if (_group) _group.visible = false;
+    if (zone) zone.group.visible = false;
     return;
   }
-  build(scene, radiusM);
-  if (!_group) return;
-  // * An arena swap can hand us a fresh scene; keep the ring parented to the live one.
-  if (_group.parent !== scene) scene.add(_group);
-
-  // * A live arena swap rebuilds the ring at the new radius (one-shot, not per frame).
-  if (Math.abs(_builtRadius - radiusM) > 0.01) {
-    disposeBlueLightVisuals(scene);
-    build(scene, radiusM);
-    if (!_group) return;
-  }
-
-  _group.visible = true;
-  _edge.position.set(view.zoneX, view.zoneY + RING_LIFT_M, view.zoneZ);
-  _disc.position.copy(_edge.position);
-  conformToFloor(_edge, view.zoneX, view.zoneZ, view.zoneY, getFloorY);
-  conformToFloor(_disc, view.zoneX, view.zoneZ, view.zoneY, getFloorY);
-
-  // * Gentle breathing so a stationary ring still reads as "live".
-  const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.004);
-  if (_edgeMat) _edgeMat.opacity = 0.72 + pulse * 0.28;
-  if (_discMat) _discMat.opacity = 0.05 + pulse * 0.04;
-  if (_edgeMat) _edgeMat.color.setHex(ZONE_COLOR);
-  if (_discMat) _discMat.color.setHex(ZONE_COLOR);
-
-  const hasNext = view.warnRemainingMs != null;
-  if (_next) {
-    _next.visible = hasNext;
-    if (hasNext) {
-      const nextY = view.nextY ?? view.zoneY;
-      _next.position.set(view.nextX, nextY + RING_LIFT_M, view.nextZ);
-      conformToFloor(_next, view.nextX, view.nextZ, nextY, getFloorY);
-      // * Fast blink for the last seconds of the lead — urgency without a new sound.
-      const blink = 0.5 + 0.5 * Math.sin(nowMs * 0.012);
-      if (_nextMat) _nextMat.opacity = 0.25 + blink * 0.45;
+  if (zone && Math.abs(zone.radius - radiusM) > 0.01) {
+    zone.group.removeFromParent();
+    for (const item of [zone.active, zone.beams, zone.next, zone.pointer, zone.label]) {
+      item.material.map.dispose();
+      item.material.dispose();
     }
+    zone.beams.geometry.dispose();
+    zone.active.geometry.dispose();
+    zone.next.geometry.dispose();
+    zone = null;
   }
-}
+  zone ??= build(scene, radiusM);
+  const { group, beams, active, next, pointer, label } = zone;
+  if (group.parent !== scene) scene.add(group);
+  group.visible = true;
+  active.position.set(view.zoneX, view.zoneY + RING_LIFT_M, view.zoneZ);
+  conformToFloor(active, view.zoneX, view.zoneZ, view.zoneY, getFloorY);
+  active.material.opacity = 0.96 + 0.04 * Math.sin(nowMs * 0.004);
+  beams.visible = pointer.visible = !view.personalInside;
+  if (beams.visible) {
+    beams.position.copy(active.position);
+    conformToFloor(beams, view.zoneX, view.zoneZ, view.zoneY, getFloorY);
+  }
+  pointer.position.set(view.zoneX, view.zoneY + 1.7, view.zoneZ);
 
-/**
- * Remove the ring from the scene and free its geometry (called on a radius change).
- * @param {THREE.Scene | null | undefined} scene
- * @returns {void}
- */
-function disposeBlueLightVisuals(scene) {
-  if (!_group) return;
-  if (scene) scene.remove(_group);
-  _edge?.geometry.dispose();
-  _disc?.geometry.dispose();
-  _next?.geometry.dispose();
-  _edgeMat?.dispose();
-  _discMat?.dispose();
-  _nextMat?.dispose();
-  _group = null;
-  _edge = null;
-  _disc = null;
-  _next = null;
-  _edgeMat = null;
-  _discMat = null;
-  _nextMat = null;
-  _builtRadius = -1;
+  label.visible = next.visible = view.warnRemainingMs != null;
+  if (next.visible) {
+    const y = view.nextY ?? view.zoneY;
+    next.position.set(view.nextX, y + RING_LIFT_M, view.nextZ);
+    conformToFloor(next, view.nextX, view.nextZ, y, getFloorY);
+    label.position.set(view.nextX, y + 0.8, view.nextZ);
+    next.material.opacity = 0.86 + 0.14 * Math.sin(nowMs * 0.008);
+  }
 }

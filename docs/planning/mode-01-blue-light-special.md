@@ -2,7 +2,7 @@
 
 Scope: [ROADMAP.md](../../ROADMAP.md#three-modes-and-shift-cups) · Rules placement: [src/modes/README.md](../../src/modes/README.md) · Board row: [TASKS.md](../../TASKS.md)
 
-**Local prototype under review.** Solo rules, the ring, player display, bot targeting and the Spill Bonus fix exist. Friends and the picker remain open. Follow the [audit and repair order](mode-01-audit.md). Keep the URL option in local Solo tests. It currently affects Quickplay.
+**Local prototype under review.** Solo rules, the ring, player display, bot targeting and the Spill Bonus fix exist. In the Solo panel, select **Blue Light Special (King of the Hill)** and start Solo. Classic is the default. The selector uses the existing local URL option. Quickplay and Friends ignore this option. Friends support remains open. See the [audit and repair order](mode-01-audit.md).
 
 ## Intended rule
 
@@ -10,8 +10,9 @@ One movable floor zone scores the round — **it is the only score**. A cart ins
 earns **1 point per 2.5 s** of time in it, and presence is **cumulative for the whole zone**:
 driving through the ring still pays, holding it pays fastest. The accumulator only clears
 when the zone moves. The round is split into **3 zones** (`roundDurationMs / zoneCount` =
-50 s each). **5 s** before a move the next target is announced — a ghost ring in the world
-and `MOVES · NE` on the HUD chip.
+50 s each). **5 s** before a move the next target is announced — a dashed amber ring with a NEXT marker appears.
+The ticket shows the move countdown and points to the next site. The cyan ring still scores until the move.
+The bar above boost shows personal progress toward the next point while inside.
 
 Ring-outs are unchanged in every way except points: `getRulesetKoRewardMultiplier()` returns
 0 for the round, so a ram still launches, spills and feeds, but pays nothing (ROADMAP MODE-01:
@@ -29,7 +30,7 @@ zone (`simulation.js` `pickAiZoneTarget`).
 | KOs during a Blue Light round | **0 points** | ROADMAP: "Only carts inside score" (round 1 kept Classic KO points — wrong) |
 | Sudden Death | **zone stays live** | KO points are 0, so SD must be decided by the zone; the award ends the round |
 | Leaving the zone | **presence accumulates** | round 1 reset the partial accrual — playtest 2026-12: "I was in the zone and got nothing" |
-| Quickplay | Classic only by design | Local testing reproduced a rule mismatch. Fix isolation first. |
+| Quickplay | Classic only by design | Shared rooms ignore the local Solo selection. |
 | Living Store directives | Spill Bonus excluded | Review Double Bag and combo messages during zone scoring. |
 | `grantsCargo` | on, as a config flag | leader-turns-boss tension; flip the flag if a playtest disagrees |
 
@@ -47,7 +48,7 @@ random idle pause is suppressed while a zone is live.
 | `shared/rulesets.js` | ruleset ids + `normalizeRulesetId` (unknown ⇒ classic). Wave 2 puts these on `host_round`. |
 | `src/modes/ruleset.js` | active ruleset for this client — wave 1 reads `?rules=blueLight`, wave 2 swaps in the room latch. |
 | `src/modes/blueLightSpecial.js` | host-authoritative rules: zone schedule, occupancy accrual, HUD view. Ticked from `frameVisuals` beside `updateDirectiveEngine`. |
-| `src/modes/blueLightVisuals.js` | one cyan floor ring + an amber ghost ring for the next target. Standard material, no shader work. |
+| `src/modes/blueLightVisuals.js` | Cyan floor decal with chevrons and light shafts. The next zone uses an amber dashed decal and marker. |
 | `src/levels/zoneCandidates.js` | pure placement geometry: four candidates on the diagonals between spawns, rejected against the level's hole, edge and hazard descriptor. |
 | `src/simulation.js` | new `getLevelHazards()` — the consolidated forbidden-region view zone placement needs. |
 | `src/stores/gameStore.js` | new batched `addScores(entries)` — one commit for several slots in one zone tick. |

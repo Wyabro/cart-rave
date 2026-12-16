@@ -13,8 +13,8 @@ names below for it are placeholders.
 | File | Role |
 |---|---|
 | [blueLightSpecial.js](./blueLightSpecial.js) | Host-authoritative zone rules: 3 zones × `roundDurationMs / 3`, 1 pt / 2.5 s of **cumulative** presence inside an 8 m ring, 5 s warned move, HUD view. Ticked from [frameVisuals](../frameVisuals.js) beside `updateDirectiveEngine`. Also exports `getRulesetKoRewardMultiplier()` — **0** for the round, because the zone is the only score. |
-| [blueLightVisuals.js](./blueLightVisuals.js) | Cyan floor ring + amber ghost ring on the next target. |
-| [ruleset.js](./ruleset.js) | Solo reads `?rules=blueLight` when a round opens; Quickplay, Friends and Test Drive fail closed to Classic. Wave 2 adds host-owned room selection and wire state. |
+| [blueLightVisuals.js](./blueLightVisuals.js) | A cyan rim, chevrons and light shafts mark the active zone. A dashed amber ring and NEXT marker show the next target. |
+| [ruleset.js](./ruleset.js) | The Solo selector sets or clears `?rules=blueLight`. Solo reads it when a round opens. Quickplay, Friends and Test Drive fail closed to Classic. Wave 2 adds host-owned room selection and wire state. |
 | [../levels/zoneCandidates.js](../levels/zoneCandidates.js) | Pure placement geometry — four candidates on the diagonals between spawn angles, clamped into the legal band and rejected against the level's hole, edge and hazard descriptor. |
 | [../../shared/rulesets.js](../../shared/rulesets.js) | Ruleset ids + `normalizeRulesetId` (unknown ⇒ classic). Wave 2 puts these on `host_round`. |
 
@@ -40,7 +40,7 @@ Quickplay on its existing rules until Wyatt approves a change.
 
 | Step | Current code | Still to do |
 |---|---|---|
-| Select | `?rules=blueLight` in wave 1 ([ruleset.js](./ruleset.js)) | Select rules separately from the arena in Solo and friends rooms. Default existing rooms to Classic. Reject unsupported rules before play so clients cannot disagree. |
+| Select | Choose Classic or Blue Light Special (King of the Hill) in the Solo panel ([ruleset.js](./ruleset.js)) | Select rules separately from the arena in Solo and friends rooms. Default existing rooms to Classic. Reject unsupported rules before play so clients cannot disagree. |
 | Start | [blueLightSpecial.js](./blueLightSpecial.js) `startRound` on the first RUNNING frame; the candidate list comes from `getArenaZoneParams` in [gameBoot](../orchestration/gameBoot.js) | Carry `rulesetId` on `host_round` → Party allowlist → `hello` / `MSG.round` (the `aiDifficulty` path in [party/index.ts](../../party/index.ts)). |
 | Play | `updateBlueLight` accumulates RUNNING time, moves the zone on the dwell boundary, credits occupancy through the batched host [addScores](../stores/gameStore.js) | Send `MSG.zone` at the **start of the warn lead** so a guest's next target is never a round trip late; add `getZoneWireState()` to the host snapshot keyframe for late join and host migration. |
 | Score | `getRulesetKoRewardMultiplier()` returns 0 so ring-outs pay nothing ([koEvent.js](../scoring/koEvent.js)); zone points also grant life cargo | Check every score source again when Checkout Rush lands. In objective rounds a knockout may cause a spill or clear a zone without also awarding Classic points. |

@@ -197,6 +197,8 @@ const elements = {
   zoneSub: null,
   zoneFill: null,
   zoneObjective: null,
+  zoneMeter: null,
+  zoneArrow: null,
   zonePersonal: null,
   zonePersonalFill: null,
   scores: null,
@@ -1085,15 +1087,19 @@ let _zoneScoringActive = false;
  *
  * @param {{ zoneLabel: string, index: number, count: number, remainingMs: number, dwellMs: number,
  *   warnRemainingMs: number | null, nextLabel: string | null, personalInside: boolean,
- *   personalProgress01: number, personalRemainingMs: number } | null} view
+ *   personalProgress01: number, personalRemainingMs: number, zoneX: number, zoneZ: number,
+ *   nextX: number, nextZ: number } | null} view
+ * @param {import("three").Camera} [camera]
+ * @param {{x:number, z:number}} [cart]
  * @returns {void}
  */
-export function setHudZone(view) {
+export function setHudZone(view, camera, cart) {
   _zoneScoringActive = Boolean(view && view.count > 0);
   const el = elements.zone;
   if (!el) return;
 
   if (!view || !(view.count > 0)) {
+    elements.zoneMeter.hidden = true;
     el.classList.remove("hud-zone--active", "hud-zone--warn", "hud-zone--scoring");
     _hudZoneKey = "";
     _hudZoneFillTenths = -1;
@@ -1103,6 +1109,26 @@ export function setHudZone(view) {
   }
 
   el.classList.add("hud-zone--active");
+  const inside = Boolean(view.personalInside);
+  if (elements.zoneMeter.hidden === inside) elements.zoneMeter.hidden = !inside;
+
+  // Point from the cart relative to the camera, even when the target is behind it.
+  const warn = view.warnRemainingMs != null;
+  const basis = camera?.matrixWorld?.elements;
+  const arrow = elements.zoneArrow;
+  const showArrow = Boolean(basis && cart && (warn || !inside));
+  if (arrow.hidden === showArrow) arrow.hidden = !showArrow;
+  if (showArrow) {
+    const dx = (warn ? view.nextX : view.zoneX) - cart.x;
+    const dz = (warn ? view.nextZ : view.zoneZ) - cart.z;
+    const bearing = Math.atan2(dx, -dz) - Math.atan2(-basis[8], basis[10]);
+    const angle = Math.round(bearing * 180 / Math.PI);
+    if (arrow.dataset.angle !== String(angle)) {
+      arrow.dataset.angle = String(angle);
+      arrow.style.transform = `rotate(${angle}deg)`;
+    }
+  }
+
   el.classList.toggle("hud-zone--warn", view.warnRemainingMs != null);
   el.classList.toggle("hud-zone--scoring", Boolean(view.personalInside));
   // * Do not leave a Classic coupon visible until the next general HUD update.
@@ -1114,11 +1140,12 @@ export function setHudZone(view) {
     _hudZoneKey = key;
     elements.zoneName.textContent = "BLUE LIGHT";
     elements.zoneSub.textContent = view.nextLabel
-      ? `MOVES · ${view.nextLabel}`
+      ? `NEXT · ${view.nextLabel}`
       : `ZONE ${view.index + 1}/${view.count} · ${view.zoneLabel}`;
   }
 
-  const secsText = `${Math.ceil(view.remainingMs / 1000)}s`;
+  const seconds = Math.ceil((view.warnRemainingMs ?? view.remainingMs) / 1000);
+  const secsText = view.warnRemainingMs != null ? `MOVES IN ${seconds}s` : `${seconds}s`;
   if (elements.zoneSecs.textContent !== secsText) {
     elements.zoneSecs.textContent = secsText;
   }
@@ -1134,15 +1161,17 @@ export function setHudZone(view) {
   // * Personal accrual is a second, independent bar: the zone clock drains while this fills.
   // * Ceil to tenths so the final 100 ms never reads "0.0S" before the award commits.
   const remainingTenths = Math.ceil(Math.max(0, view.personalRemainingMs || 0) / 100);
-  const personalKey = `${Boolean(view.personalInside)}|${remainingTenths}`;
+  const personalKey = `${inside}|${warn}|${remainingTenths}`;
   if (personalKey !== _hudZonePersonalKey) {
     _hudZonePersonalKey = personalKey;
-    const status = view.personalInside ? "SCORING" : "ENTER RING";
-    elements.zonePersonal.textContent = `YOU · ${status} · ${(remainingTenths / 10).toFixed(1)}S TO +1`;
+    elements.zoneObjective.textContent = warn ? "CYAN RING SCORES" : "ENTER THE RING";
+    const status = inside ? "SCORING" : "ENTER RING";
+    elements.zoneMeter.setAttribute("aria-label", `${status} · ${(remainingTenths / 10).toFixed(1)}s to +1`);
   }
   const personalFillTenths = Math.round(Math.max(0, Math.min(1, view.personalProgress01 || 0)) * 1000);
   if (personalFillTenths !== _hudZonePersonalFillTenths) {
     _hudZonePersonalFillTenths = personalFillTenths;
+    elements.zonePersonalFill.parentElement.dataset.progress = `${Math.floor(personalFillTenths / 10)}%`;
     elements.zonePersonalFill.style.width = `${personalFillTenths / 10}%`;
   }
 }
@@ -1939,20 +1968,30 @@ export function init(options) {
   elements.zoneFill = document.createElement("i");
   zoneBar.appendChild(elements.zoneFill);
   elements.zone.appendChild(zoneRow);
-  elements.zone.appendChild(elements.zoneSub);
+  const direction = document.createElement("div");
+  direction.className = "hud-zone-direction";
+  elements.zoneArrow = document.createElement("span");
+  elements.zoneArrow.className = "hud-zone-arrow";
+  elements.zoneArrow.setAttribute("aria-hidden", "true");
+  direction.append(elements.zoneSub, elements.zoneArrow);
+  elements.zone.appendChild(direction);
   elements.zone.appendChild(zoneBar);
   elements.zoneObjective = document.createElement("span");
   elements.zoneObjective.className = "hud-zone-objective";
-  elements.zoneObjective.textContent = "SCORE IN THE CYAN RING · RING-OUTS PAY 0";
+  elements.zoneObjective.textContent = "ENTER THE RING";
   elements.zone.appendChild(elements.zoneObjective);
   elements.zonePersonal = document.createElement("span");
   elements.zonePersonal.className = "hud-zone-personal";
+  elements.zonePersonal.textContent = "✓ SCORING";
   const zonePersonalBar = document.createElement("div");
   zonePersonalBar.className = "hud-zone-bar hud-zone-personal-bar";
   elements.zonePersonalFill = document.createElement("i");
   zonePersonalBar.appendChild(elements.zonePersonalFill);
-  elements.zone.appendChild(elements.zonePersonal);
-  elements.zone.appendChild(zonePersonalBar);
+  elements.zoneMeter = document.createElement("div");
+  elements.zoneMeter.className = "hud-zone-meter";
+  elements.zoneMeter.hidden = true;
+  elements.zoneMeter.setAttribute("role", "group");
+  elements.zoneMeter.append(elements.zonePersonal, zonePersonalBar);
 
   elements.scores = document.createElement("div");
   elements.scores.className = "hud-scores";
@@ -2501,6 +2540,7 @@ export function init(options) {
   boostInner.appendChild(boostTrack);
   boostInner.appendChild(elements.boostValue);
   elements.boost.appendChild(boostInner);
+  regions.pod.insertBefore(elements.zoneMeter, elements.readyBtn);
   regions.pod.insertBefore(elements.boost, elements.readyBtn);
 
   // * Challenge-complete / unlock toast (top center, auto-hides).

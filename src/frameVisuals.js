@@ -292,7 +292,9 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     // * until wave 2 carries the ruleset over host_round.
     updateBlueLight(now, localSlotIndexThisFrame);
     _blueLightView = getBlueLightView();
-    deps.HUD?.setHudZone?.(_blueLightView);
+    deps.HUD?.setHudZone?.(
+      _blueLightView, deps.camera, allCarts?.[localSlotIndexThisFrame]?.mesh?.position,
+    );
     updateBlueLightVisuals(
       _blueLightView,
       deps.scene,

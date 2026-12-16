@@ -55,11 +55,13 @@ describe("Blue Light objective HUD", () => {
     expect(document.querySelector(".hud-zone-secs").textContent).toBe("42s");
     expect(document.querySelector(".hud-zone-sub").textContent).toBe("ZONE 1/3 · SE");
     expect(document.querySelector(".hud-zone-objective").textContent).toBe(
-      "SCORE IN THE CYAN RING · RING-OUTS PAY 0",
+      "ENTER THE RING",
     );
     expect(document.querySelector(".hud-zone-personal").textContent).toBe(
-      "YOU · SCORING · 1.3S TO +1",
+      "✓ SCORING",
     );
+    expect(document.querySelector(".hud-zone-meter").hidden).toBe(false);
+    expect(document.querySelector(".hud-zone-personal-bar").dataset.progress).toBe("52%");
     expect(document.querySelector(".hud-zone-personal-bar i").style.width).toBe("52%");
     expect(document.querySelector(".hud-zone-bar:not(.hud-zone-personal-bar) i").style.width).toBe("84%");
   });
@@ -76,11 +78,24 @@ describe("Blue Light objective HUD", () => {
     const zone = document.querySelector(".hud-zone");
     expect(zone.classList.contains("hud-zone--warn")).toBe(true);
     expect(zone.classList.contains("hud-zone--scoring")).toBe(false);
-    expect(document.querySelector(".hud-zone-sub").textContent).toBe("MOVES · NW");
-    expect(document.querySelector(".hud-zone-objective").textContent).toContain("RING-OUTS PAY 0");
-    expect(document.querySelector(".hud-zone-personal").textContent).toBe(
-      "YOU · ENTER RING · 2.0S TO +1",
-    );
+    expect(document.querySelector(".hud-zone-sub").textContent).toBe("NEXT · NW");
+    expect(document.querySelector(".hud-zone-objective").textContent).toBe("CYAN RING SCORES");
+    expect(document.querySelector(".hud-zone-secs").textContent).toBe("MOVES IN 5s");
+    expect(document.querySelector(".hud-zone-meter").hidden).toBe(true);
+    expect(document.querySelector(".hud-zone-meter").getAttribute("aria-label")).toContain("2.0s to +1");
+  });
+
+  it("points at the current ring, switches to the preview, then clears for Classic", () => {
+    const camera = { matrixWorld: { elements: { 8: 0, 10: 1 } } };
+    const cart = { x: 0, z: 0 };
+    HUD.setHudZone(zoneView({ personalInside: false, zoneX: 10, zoneZ: 0 }), camera, cart);
+    const arrow = document.querySelector(".hud-zone-arrow");
+    expect(arrow.style.transform).toBe("rotate(90deg)");
+    HUD.setHudZone(zoneView({ warnRemainingMs: 4000, nextLabel: "W", nextX: -10, nextZ: 0 }), camera, cart);
+    expect(arrow.style.transform).toBe("rotate(-90deg)");
+    HUD.setHudZone(null);
+    expect(document.querySelector(".hud-zone-meter").hidden).toBe(true);
+    expect(document.querySelector(".hud-zone--active")).toBeNull();
   });
 
   it("hides combo badge and feed multipliers only while zone scoring is active", () => {

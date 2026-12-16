@@ -4126,6 +4126,25 @@ html, body {
 .cr-context-kicker {
   display: none;
 }
+#cr-solo-rules:not([hidden]) {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+#cr-solo-rules button {
+  flex: 1;
+  border: 1px solid #ffffff40;
+  border-radius: 5px;
+  background: #100d1c;
+  color: white;
+  padding: 5px;
+  font: 800 clamp(12px, 1.05vw, 16px)/1.15 var(--ui);
+  cursor: pointer;
+}
+#cr-solo-rules button + button { flex: 2; }
+#cr-solo-rules small { display: block; font-size: .85em; font-weight: 600; }
+#cr-solo-rules button[aria-pressed="true"] { background: var(--color-cyan); color: #100d1c; }
+#cr-solo-rules button:is(:hover, :focus-visible) { outline: 2px solid white; }
 .cr-context-desc {
   font-size: 0.9375rem; color: var(--color-text-secondary); line-height: 1.5; margin-top: 0;
 }

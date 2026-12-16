@@ -98,6 +98,7 @@ import { FREE_LEVEL, LEVEL_UNLOCKS } from "../unlockConfig.js";
 import { challengeStore, CHALLENGE_POOL, CHALLENGE_ROTATION_MS } from "../stores/challengeStore.js";
 import { NPC_NAME_POOL } from "../npcNames.js";
 import { ARENA_CATALOG } from "../levels/arenaCatalog.js";
+import { getActiveRulesetId } from "../modes/ruleset.js";
 import { MULTIPLAYER_LEVEL_IDS } from "../../shared/arenaPool.js";
 import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.js";
 
@@ -2528,13 +2529,37 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     playUiClick();
   }
 
+  // Use the same Solo selection as deep links. Shared rooms resolve their own rules.
+  const soloRules = $("cr-solo-rules");
+  soloRules?.querySelectorAll("button").forEach((button) => {
+    button.addEventListener("click", () => {
+      const url = new URL(window.location.href);
+      if (button.dataset.rule === "blueLightSpecial") url.searchParams.set("rules", "blueLight");
+      else url.searchParams.delete("rules");
+      window.history.replaceState(window.history.state, "", url);
+      updateContextPanel("solo");
+      playUiClick();
+    });
+  });
+
   function updateContextPanel(cmd) {
     const meta = MENU_ITEMS[cmd] || { kicker: "", desc: "", arena: false, diff: false };
     const kickerEl = $("cr-context-kicker");
     const descEl = $("cr-context-desc");
     const arenaWrap = $("cr-context-arena");
     if (kickerEl) kickerEl.textContent = meta.kicker;
-    if (descEl) descEl.textContent = meta.desc;
+    if (soloRules) {
+      soloRules.hidden = cmd !== "solo";
+      if (cmd === "solo") {
+        const rule = getActiveRulesetId("solo");
+        soloRules.querySelectorAll("button").forEach((button) => {
+          button.setAttribute("aria-pressed", String(button.dataset.rule === rule));
+        });
+      }
+    }
+    if (descEl) descEl.textContent = cmd === "solo" && getActiveRulesetId("solo") === "blueLightSpecial"
+      ? "Stay in the cyan ring to score. Ring-outs pay 0."
+      : meta.desc;
     if (arenaWrap) arenaWrap.hidden = !meta.arena;
     if (diffRow) diffRow.hidden = !meta.diff;
   }
