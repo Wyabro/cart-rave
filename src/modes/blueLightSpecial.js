@@ -157,6 +157,7 @@ function firstAwardMs(c, slotIndex) {
 /** @param {BlueLightCfg} c @returns {void} */
 function resetAccrual(c) {
   for (let i = 0; i < 4; i += 1) {
+    _occupants[i] = false;
     _msInside[i] = 0;
     _nextAtMs[i] = firstAwardMs(c, i);
   }
@@ -217,6 +218,10 @@ function startRound(nowMs) {
     _schedule.push(candidates[pick]);
   }
 
+  // Sundial's solid center is a driveable ramp. Reserve the middle rotation for it.
+  if (arena.hazards?.hasDrivablePodium && arena.spawnRingRadius > c.radiusM) {
+    _schedule[Math.floor(count / 2)] = { x: 0, z: 0, label: "CENTER" };
+  }
   _active = true;
   resetAccrual(c);
   openZone(0, c);

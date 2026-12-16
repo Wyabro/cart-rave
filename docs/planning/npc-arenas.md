@@ -1,5 +1,31 @@
 # NPC-ARENAS Solo review
 
+## Local changes and retest
+
+Red Rock Rim uses a radial target limit, speed-sensitive rim steering and outward braking. Night Shift checks displacement across target changes before reversing. The existing reverse safety gate still applies. Zone placement checks all four spawn centers. The middle rotation on Sundial Station uses the drivable podium. NPCs can drive onto it and challenge rivals. The ring follows the ramp. A soft floor reflection replaces the upright light strips.
+
+Each cell shows **Classic / Blue Light Special** NPC falls without opponent credit. One full 150-second round per cell and mode, three bots, five maps, three difficulty levels. The test read the live AI difficulty directly. It used Chrome, Low graphics, 800 × 480, seed 31 and scripted driving. These counts include some late falls after contact.
+
+| Arena | Easy | Medium | Hard |
+| --- | --- | --- | --- |
+| Red Rock Rim | 2 / 4 | 1 / 2 | 2 / 5 |
+| Night Shift | 1 / 1 | 2 / 2 | 4 / 0 |
+| Cart Rave | 4 / 2 | 10 / 3 | 10 / 2 |
+| The Storerooms | 1 / 2 | 2 / 4 | 5 / 3 |
+| Sundial Station | 0 / 2 | 3 / 1 | 1 / 4 |
+
+All 30 rounds reached the podium. Bots entered all 45 zone periods. All three bots scored in each Blue Light round. A separate ten-round Hard control used the same maps, seed, input script and graphics. Scheduling and frame rates varied. Zone positions changed by design. Treat one round per combination as a check for large problems.
+
+- Red Rock Rim Hard fell from 47 to 2 in Classic and 30 to 5 in Blue Light.
+- Night Shift Hard Classic had two stall flags before the change, lasting 4 and 13 seconds. No such flags appeared in the retest on Hard. A flag means an active NPC remained within 2 m of its initial sample for at least three seconds outside the zone.
+- Watch Cart Rave Classic outer-edge falls and Sundial Classic stalls. The latter included a seven-second flag near (30.73, 10.95) on Medium. Review more seeds before further changes.
+
+The steering tests used a frozen instrumented build. The final client also clears stale occupancy at the exact zone change and softens the floor reflection. The production build and npm run qa passed all 3,045 tests. The final driving camera check used Chrome WebGPU Ultra on Sundial. No multiplayer playtest. The local preview lacked analytics and external services.
+
+Local files under .diag-captures/npc-arenas include matrix.html, pre and post JSON captures, center-0.jpg, final.log and final-qa.log.
+
+## Earlier baseline before tuning
+
 2026-12-16. Local Chrome build index-KH3SGab1. Three Medium bots, Low graphics, 800 x 480. Each map and mode had one idle round (seed 17) and one scripted driving round (seed 31). The driver held W and alternated turns on a 13-second loop. All 20 rounds reached the podium with no recorded page errors. These are separate samples. Input and seed both changed.
 
 ## Bot falls with no credited opponent

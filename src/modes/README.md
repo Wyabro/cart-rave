@@ -13,9 +13,9 @@ names below for it are placeholders.
 | File | Role |
 |---|---|
 | [blueLightSpecial.js](./blueLightSpecial.js) | Host-authoritative zone rules: 3 zones × `roundDurationMs / 3`, 1 pt / 2.5 s of **cumulative** presence inside an 8 m ring, 5 s warned move, HUD view. Ticked from [frameVisuals](../frameVisuals.js) beside `updateDirectiveEngine`. Also exports `getRulesetKoRewardMultiplier()` — **0** for the round, because the zone is the only score. |
-| [blueLightVisuals.js](./blueLightVisuals.js) | A glowing cyan rim, chevrons and light shafts mark the active zone. A projected strip reflects the shafts on the floor as the camera moves. A dashed amber ring and NEXT marker show the next target. |
+| [blueLightVisuals.js](./blueLightVisuals.js) | A glowing cyan rim and chevrons mark the active zone. The floor reflection follows the camera. A dashed amber ring and NEXT marker show the next target. |
 | [ruleset.js](./ruleset.js) | The Solo selector sets or clears `?rules=blueLight`. Solo reads it when a round opens. Quickplay, Friends and Test Drive fail closed to Classic. Wave 2 adds host-owned room selection and wire state. |
-| [../levels/zoneCandidates.js](../levels/zoneCandidates.js) | Pure placement geometry — four candidates on the diagonals between spawn angles, clamped into the legal band and rejected against the level's hole, edge and hazard descriptor. |
+| [../levels/zoneCandidates.js](../levels/zoneCandidates.js) | Pure placement geometry — four candidates on the diagonals between spawn angles, clamped into the legal band and checked against spawns, holes, edges and hazards. Sundial Station uses its drivable podium for the middle rotation. |
 | [../../shared/rulesets.js](../../shared/rulesets.js) | Ruleset ids + `normalizeRulesetId` (unknown ⇒ classic). Wave 2 puts these on `host_round`. |
 
 Bots contest the zone from [simulation.js](../simulation.js) `pickAiZoneTarget`; the engine

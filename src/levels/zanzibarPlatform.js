@@ -6377,6 +6377,12 @@ export function initZanzibarPlatform(scene, world, config) {
       arenaHalf: config.record.radius,
       isOctagon: true,
       circumRadius: circumR,
+      // The scoring decal follows the eight flats of the drivable podium.
+      podiumFloorY(x, z) {
+        const flat = Math.max(Math.abs(x), Math.abs(z), (Math.abs(x) + Math.abs(z)) * Math.SQRT1_2);
+        const slope = (PODIUM_BASE_R - flat / COS_HALF) / (PODIUM_BASE_R - PODIUM_TOP_R);
+        return PODIUM_HEIGHT * Math.min(1, Math.max(0, slope));
+      },
       // * solid: the podium is a drivable frustum, not a death void — bots may
       // * reverse off it when wedged (simulation.js no-reverse gate skips solid).
       circularKeepOuts: [{ x: 0, z: 0, radius: PODIUM_BASE_R, margin: 1.2, solid: true }],

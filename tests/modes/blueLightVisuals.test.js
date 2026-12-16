@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { updateBlueLightVisuals } from "../../src/modes/blueLightVisuals.js";
 
-it("reflects the shafts toward the camera without moving the rim or resampling terrain", () => {
+it("reflects the rim toward the camera without moving the rim or resampling terrain", () => {
   const noop = () => {};
   const gradient = () => ({ addColorStop: noop });
   const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
@@ -20,6 +20,7 @@ it("reflects the shafts toward the camera without moving the rim or resampling t
     updateBlueLightVisuals(view, scene, 0, 8, floor, eye);
     const group = scene.getObjectByName("blueLightZone");
     const reflected = group.children.find(m => m.geometry.attributes.position.usage === THREE.DynamicDrawUsage);
+    expect(group.children.filter(m => m.geometry.type === "CylinderGeometry")).toEqual([reflected]);
     const pos = reflected.geometry.attributes.position;
     const base = pos.count / 2;
     expect(Math.hypot(pos.getX(base), pos.getY(base))).toBeCloseTo(8);

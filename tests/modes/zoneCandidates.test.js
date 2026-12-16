@@ -151,6 +151,9 @@ describe("square arenas and hazards", () => {
     expect(out.length).toBeGreaterThanOrEqual(2);
     for (const c of out) {
       expect(sampleSlickrockCapSurface(c.x, c.z).onCap).toBe(true);
+      for (const [x, z] of [[21, 0], [0, 21], [-21, 0], [0, -21]]) {
+        expect(Math.hypot(c.x - x, c.z - z)).toBeGreaterThan(8);
+      }
     }
   });
 

@@ -4,7 +4,7 @@ import * as THREE from "three";
 
 const RING_LIFT_M = 0.06;
 const RIM = 356;
-const SHAFT_HEIGHT = 2.4;
+const REFLECTION_HEIGHT = 0.85;
 
 function decal(preview) {
   const canvas = document.createElement("canvas");
@@ -118,24 +118,21 @@ function floorMesh(radius, preview) {
   return mesh;
 }
 
-// One transparent strip around the rim. The vertical fade leaves the road visible.
-function lightShafts(radius) {
+// A continuous fade avoids drawing individual streaks across the road.
+function reflectionStrip(radius) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext("2d");
   const fade = ctx.createLinearGradient(0, 0, 0, 128);
   fade.addColorStop(0, "rgba(0,255,255,0)");
-  fade.addColorStop(1, "rgba(0,255,255,.55)");
+  fade.addColorStop(1, "rgba(0,255,255,.17)");
   ctx.fillStyle = fade;
-  ctx.fillRect(58, 0, 12, 128);
-  ctx.globalAlpha = .35;
-  ctx.fillRect(48, 0, 32, 128);
+  ctx.fillRect(0, 0, 128, 128);
   const map = texture(canvas);
-  map.wrapS = THREE.RepeatWrapping;
-  map.repeat.x = 16;
-  const geo = new THREE.CylinderGeometry(radius, radius, SHAFT_HEIGHT, 96, 1, true);
-  geo.translate(0, SHAFT_HEIGHT / 2, 0);
+  // The bottom row stays on the rim. Project the free row toward the camera.
+  const geo = new THREE.CylinderGeometry(radius, radius, 1, 96, 1, true);
   geo.rotateX(Math.PI / 2);
+  for (let i = 0; i < geo.attributes.position.count; i++) geo.attributes.position.setZ(i, 0);
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
     map, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
     forceSinglePass: true, blending: THREE.AdditiveBlending,
@@ -144,27 +141,23 @@ function lightShafts(radius) {
   return mesh;
 }
 
-// Project the virtual image of each shaft onto the deck. The reflected strip
-// shares its UVs and texture with the source. Limit the length on rough floors
-// so the reflection fades out close to the scoring boundary.
-function updateReflection(reflection, beams, eye, active) {
-  const src = beams.geometry.attributes.position;
+function updateReflection(reflection, eye, active) {
   const dst = reflection.geometry.attributes.position;
-  const centre = beams.position;
-  const row = src.count / 2;
+  const centre = reflection.position;
+  const row = dst.count / 2;
   // Read the floor grid already fitted to the arena, never resample physics per frame.
   const grid = active.geometry.attributes.position;
   const { widthSegments: cells, width } = active.geometry.parameters;
   const stride = cells + 1;
   for (let i = 0; i < row; i++) {
     const bottom = i + row;
-    const x = src.getX(bottom);
-    const y = src.getY(bottom);
-    const h = src.getZ(bottom);
+    const x = dst.getX(bottom);
+    const y = dst.getY(bottom);
+    const h = dst.getZ(bottom);
     const dx = eye.x - centre.x - x;
     const dy = centre.z - eye.z - y;
-    const scale = Math.min(SHAFT_HEIGHT / (SHAFT_HEIGHT + Math.max(0, eye.y - centre.y - h)),
-      3.3 / Math.max(0.01, Math.hypot(dx, dy)));
+    const scale = Math.min(REFLECTION_HEIGHT / (REFLECTION_HEIGHT + Math.max(0, eye.y - centre.y - h)),
+      2.1 / Math.max(0.01, Math.hypot(dx, dy)));
     const endX = x + dx * scale;
     const endY = y + dy * scale;
     const u = THREE.MathUtils.clamp(endX / width + 0.5, 0, 1) * cells;
@@ -175,23 +168,18 @@ function updateReflection(reflection, beams, eye, active) {
     const b = a + stride;
     const near = THREE.MathUtils.lerp(grid.getZ(a), grid.getZ(a + 1), u - col);
     const far = THREE.MathUtils.lerp(grid.getZ(b), grid.getZ(b + 1), u - col);
-    dst.setXYZ(bottom, x, y, h);
     dst.setXYZ(i, endX, endY, THREE.MathUtils.lerp(near, far, v - line));
   }
   dst.needsUpdate = true;
 }
 
 function build(scene, radius) {
-  const beams = lightShafts(radius);
-  const reflection = new THREE.Mesh(beams.geometry.clone(), beams.material.clone());
+  const reflection = reflectionStrip(radius);
   const positions = reflection.geometry.attributes.position;
   if (positions instanceof THREE.BufferAttribute) positions.setUsage(THREE.DynamicDrawUsage);
-  reflection.rotation.x = beams.rotation.x;
   reflection.frustumCulled = false;
   reflection.renderOrder = 2;
   reflection.material.color.setRGB(1, 2.2, 2.4);
-  beams.renderOrder = 1;
-  beams.material.color.setRGB(1, 1.8, 2);
   const active = floorMesh(radius, false);
   const next = floorMesh(radius, true);
   const pointer = marker(false);
@@ -199,9 +187,9 @@ function build(scene, radius) {
   const group = new THREE.Group();
   group.name = "blueLightZone";
   group.renderOrder = 3;
-  group.add(active, beams, reflection, next, pointer, label);
+  group.add(active, reflection, next, pointer, label);
   scene.add(group);
-  return { group, beams, reflection, active, next, pointer, label, radius };
+  return { group, reflection, active, next, pointer, label, radius };
 }
 
 /** @type {ReturnType<typeof build> | null} */
@@ -230,9 +218,7 @@ function conformToFloor(mesh, centreX, centreZ, centreY, getFloorY) {
     const localX = attr.getX(i);
     const localY = attr.getY(i);
     const floorY = getFloorY(centreX + localX, centreZ - localY);
-    // Cylinder UVs run from zero at the deck to one at the top.
-    const lift = mesh.geometry.type === "CylinderGeometry" ? mesh.geometry.attributes.uv.getY(i) * SHAFT_HEIGHT : 0;
-    attr.setZ(i, lift + (Number.isFinite(floorY) ? floorY - centreY : 0));
+    attr.setZ(i, Number.isFinite(floorY) ? floorY - centreY : 0);
   }
   attr.needsUpdate = true;
   mesh.geometry.computeBoundingSphere();
@@ -260,33 +246,29 @@ export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY, e
   }
   if (zone && Math.abs(zone.radius - radiusM) > 0.01) {
     zone.group.removeFromParent();
-    for (const item of [zone.active, zone.beams, zone.next, zone.pointer, zone.label]) {
+    for (const item of [zone.active, zone.reflection, zone.next, zone.pointer, zone.label]) {
       item.material.map.dispose();
       item.material.dispose();
     }
     zone.reflection.geometry.dispose();
-    zone.reflection.material.dispose();
-    zone.beams.geometry.dispose();
     zone.active.geometry.dispose();
     zone.next.geometry.dispose();
     zone = null;
   }
   zone ??= build(scene, radiusM);
-  const { group, beams, reflection, active, next, pointer, label } = zone;
+  const { group, reflection, active, next, pointer, label } = zone;
   if (group.parent !== scene) scene.add(group);
   group.visible = true;
   active.position.set(view.zoneX, view.zoneY + RING_LIFT_M, view.zoneZ);
   conformToFloor(active, view.zoneX, view.zoneZ, view.zoneY, getFloorY);
   active.material.opacity = 0.96 + 0.04 * Math.sin(nowMs * 0.004);
   pointer.visible = !view.personalInside;
-  beams.material.opacity = view.personalInside ? 0.18 : 0.72;
-  beams.position.copy(active.position);
-  conformToFloor(beams, view.zoneX, view.zoneZ, view.zoneY, getFloorY);
   reflection.visible = Boolean(eye);
   if (eye) {
     reflection.position.copy(active.position);
     reflection.material.opacity = view.personalInside ? 0.28 : 0.95;
-    updateReflection(reflection, beams, eye, active);
+    conformToFloor(reflection, view.zoneX, view.zoneZ, view.zoneY, getFloorY);
+    updateReflection(reflection, eye, active);
   }
   pointer.position.set(view.zoneX, view.zoneY + 1.7, view.zoneZ);
 

@@ -54,6 +54,30 @@ afterEach(() => {
 });
 
 describe("AI-QA-1 regressions", () => {
+  it.each(["easy", "medium", "hard"])("recovers on Night Shift across repeated %s target changes", tier => {
+    setLevelHazards({ isSquareArena: true, arenaHalf: 38 });
+    setActiveAiDifficulty(tier);
+    GameState.setRoundPhase("running");
+    const npc = makeFakeNpc({ x: -25, z: 16 });
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.4);
+    try {
+      for (let now = 1000; now <= 3000 && !npc.aiReverseUntilMs; now += 250) {
+        npc.aiNextDecisionMs = now;
+        runFixedPhysicsStep({
+          world: { step: vi.fn() }, eventQueue: { drainCollisionEvents: vi.fn() },
+          allCarts: [npc], npcs: [npc], localCart: null, remoteInputs: null,
+          dt: 1 / 60, now, isHost: true,
+          callbacks: { getAiAxis: (t, cart) => getAiAxis(t, cart, [npc], [{ kind: "npc" }]) },
+        });
+      }
+      expect(npc.aiReverseUntilMs).toBeGreaterThan(0);
+      resetCartTransientState(npc);
+      expect(npc.aiRoofAnchorMs).toBeNull();
+    } finally {
+      random.mockRestore();
+    }
+  });
+
   it("resetCartTransientState clears aiAvoidanceCommitUntilMs, aiContestPodiumUntilMs, and _aiWorkingTarget", () => {
     const cart = makeFakeNpc();
     cart.aiAvoidanceCommitUntilMs = 5000;

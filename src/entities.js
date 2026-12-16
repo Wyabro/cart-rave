@@ -621,6 +621,7 @@ export function resetCartTransientState(cart) {
   cart.aiReverseUntilMs = 0;
   cart.aiSteerGain = 1.1;
   cart.aiLastProgressMs = 0;
+  cart.aiRoofAnchorMs = null;
   cart.aiLastDistToTarget = Infinity;
   cart.aiAvoidanceCommitUntilMs = 0;
   cart.aiContestPodiumUntilMs = 0;

@@ -7,7 +7,7 @@
 
 import { describe, it, expect, beforeEach } from "vitest";
 import { CONFIG } from "../../src/config.js";
-import { pickAiZoneTarget, aiZoneContestChance, setAiZoneObjective } from "../../src/simulation.js";
+import { pickAiZoneTarget, aiZoneContestChance, setAiZoneObjective, setLevelHazards } from "../../src/simulation.js";
 
 const RADIUS = CONFIG.modes.blueLightSpecial.radiusM;
 const ZONE = { count: 3, zoneX: 10, zoneZ: 10 };
@@ -28,6 +28,31 @@ beforeEach(() => {
 });
 
 describe("pickAiZoneTarget — approach", () => {
+  it("keeps Red Rock chase targets inside the round rim", () => {
+    setLevelHazards({ isRoundArena: true, arenaHalf: 27 });
+    try {
+      const target = pickAiZoneTarget(npc, { x: 0, z: 0 }, [npc], { count: 3, zoneX: 24, zoneZ: -24 }, false);
+      expect(Math.hypot(target.x, target.z)).toBeCloseTo(23);
+    } finally {
+      setLevelHazards(null);
+    }
+  });
+
+  it("drives onto the Sundial podium and contests opponents on it", () => {
+    setLevelHazards({
+      isOctagon: true, arenaHalf: 26.4, podiumFloorY: () => 0.5,
+      circularKeepOuts: [{ x: 0, z: 0, radius: 9.5, solid: true }],
+    });
+    try {
+      const zone = { count: 3, zoneX: 0, zoneZ: 0 };
+      const carts = [npc, cartAt(2, 1)];
+      expect(pickAiZoneTarget(npc, { x: 20, z: 0 }, carts, zone, false)).toMatchObject({ x: 0, z: 0 });
+      expect(pickAiZoneTarget(npc, { x: 0, z: 0 }, carts, zone, false)).toMatchObject({ x: 2, z: 1 });
+    } finally {
+      setLevelHazards(null);
+    }
+  });
+
   it("drives for the zone centre when outside it", () => {
     const from = { x: 0, y: 0, z: 0 };
     const target = pickAiZoneTarget(npc, from, [npc], ZONE, false);

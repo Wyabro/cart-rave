@@ -168,7 +168,7 @@ export function createLoopDeps(deps) {
       leaderHum,
       HUD,
       getYouConnId: () => Netcode.getYouConnId(),
-      getFloorY: Simulation.sampleLevelFloorY,
+      getFloorY: Simulation.sampleZoneFloorY,
       updateResultsOverlay,
       positionNameLabels,
       composer,

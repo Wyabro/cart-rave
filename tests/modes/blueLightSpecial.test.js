@@ -129,6 +129,22 @@ afterEach(() => {
 });
 
 describe("round open", () => {
+  it("previews and scores the drivable Sundial center only on the middle rotation", () => {
+    initBlueLight(makeDeps({
+      getArenaZoneParams: () => ({ ...FLAT_DECK, hazards: { hasDrivablePodium: true } }),
+      getFloorY: (x, z) => x === 0 && z === 0 ? 0.5 : 0,
+    }));
+    placeCart(0, 0, 0, 0.5);
+    updateBlueLight(0);
+    updateBlueLight(DWELL_MS - 1000);
+    expect(getBlueLightView()).toMatchObject({ nextX: 0, nextZ: 0, nextY: 0.5, personalInside: false });
+    runTicks(DWELL_MS, ACCRUAL_MS + 100, 50);
+    expect(getBlueLightView()).toMatchObject({ zoneLabel: "CENTER", zoneY: 0.5, personalInside: true });
+    expect(totalPoints()).toBe(1);
+    updateBlueLight(2 * DWELL_MS);
+    expect(getBlueLightView().personalInside).toBe(false);
+  });
+
   it("opens the first zone on the first RUNNING frame with a full dwell", () => {
     updateBlueLight(0);
     const view = getBlueLightView();

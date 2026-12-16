@@ -96,6 +96,12 @@ export function buildZoneCandidates(params) {
 
   /** @param {number} x @param {number} z @returns {boolean} */
   function isLegal(x, z) {
+    // Spawn and respawn use these four positions, including on fallback searches.
+    for (let slot = 0; slot < 4; slot++) {
+      const angle = spawnAngleOffset + slot * Math.PI / 2;
+      if (Math.hypot(x - spawnRingRadius * Math.cos(angle),
+        z - spawnRingRadius * Math.sin(angle)) <= radiusM) return false;
+    }
     // * Square / octagon arenas publish `arenaHalf`: a zone must be inside the deck in both axes.
     if (hazards?.arenaHalf != null) {
       if (Math.abs(x) + radiusM + clearFromEdgeM > hazards.arenaHalf) return false;

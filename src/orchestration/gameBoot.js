@@ -473,7 +473,7 @@ export function bootGameSystems(ctx) {
     onInvalidLayout: () => {
       window.CartRave?.showToast?.("This arena can't host Blue Light Special. Classic rules are on.", 6000);
     },
-    getFloorY: (x, z) => Simulation.sampleLevelFloorY(x, z),
+    getFloorY: Simulation.sampleZoneFloorY,
   });
   // * NPCs contest the zone: the host bot AI reads the same scratch view the ring and HUD do.
   Simulation.setAiZoneObjective(() => getBlueLightView());

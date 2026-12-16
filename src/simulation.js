@@ -1735,6 +1735,7 @@ function applyLevelAcLauncher(cart, nowMs) {
  * @type {{
  *   arenaHalf?: number,
  *   circumRadius?: number,
+ *   podiumFloorY?: (x: number, z: number) => number,
  *   circularKeepOuts?: {
  *     x: number, z: number, radius: number, margin?: number,
  *     solid?: boolean, wall?: boolean,
@@ -1886,6 +1887,7 @@ export function isOnPodiumHighGround(x, z, y = 0) {
  *
  * @param {(typeof _levelHazards & {
  *   isOctagon?: boolean,
+ *   podiumFloorY?: (x: number, z: number) => number,
  *   isSquareArena?: boolean,
  *   isRoundArena?: boolean,
  *   sampleDriveSurface?: NonNullable<typeof _sampleDriveSurface>,
@@ -1959,6 +1961,7 @@ export function sampleLevelFloorY(x, z) {
  *   circularKeepOuts: ReadonlyArray<{ x: number, z: number, radius: number, margin?: number }> | null,
  *   boxKeepOuts: ReadonlyArray<{ x: number, z: number, hx: number, hz: number, margin?: number }> | null,
  *   isOnSurface: ((x: number, z: number) => boolean) | null,
+ *   hasDrivablePodium: boolean,
  *   sampleFloorY: ((x: number, z: number) => number | null) | null,
  * } | null}
  */
@@ -1974,8 +1977,16 @@ export function getLevelHazards() {
     circularKeepOuts: h.circularKeepOuts ?? null,
     boxKeepOuts: h.boxKeepOuts ?? null,
     isOnSurface: h.isOnSurface ?? null,
+    hasDrivablePodium: Boolean(_octagonHazards?.podiumFloorY),
     sampleFloorY: h.sampleFloorY ?? null,
   };
+}
+
+/**
+ * Sample the Blue Light decal without changing cart spawn or surface physics.
+ */
+export function sampleZoneFloorY(x, z) {
+  return _octagonHazards?.podiumFloorY?.(x, z) ?? sampleLevelFloorY(x, z);
 }
 
 /**
@@ -2552,12 +2563,12 @@ function applyClassicCenterHoleAvoidance(px, pz, lv, dir) {
  * @param {{ x: number, z: number }} lv Planar linvel (module scratch).
  * @param {THREE.Vector3} dir Heading to adjust in place.
  */
-function applyClassicOuterRimAvoidance(px, pz, lv, dir) {
+function applyClassicOuterRimAvoidance(px, pz, lv, dir, radius = CONFIG.record.radius) {
   const dist = Math.hypot(px, pz);
   if (dist < 1e-3) return;
   const rx = px / dist;
   const rz = pz / dist;
-  const gap = CONFIG.record.radius - dist;
+  const gap = radius - dist;
 
   // * Thin static band so idle drift at the lip still gets a nudge…
   let strength = clamp((1.6 - gap) / 1.6, 0, 1);
@@ -3487,6 +3498,13 @@ function clampAiTargetAwayFromHazards(x, z, cautious, opts = {}) {
     return clampBackroomsAiTarget(x, z, cautious);
   }
 
+  if (_roundArenaHazards) {
+    const margin = cautious ? 5 : opts.reachOuter ? 2 : 4;
+    const limit = _roundArenaHazards.arenaHalf - margin;
+    const scale = limit / Math.max(limit, Math.hypot(x, z));
+    return { x: x * scale, z: z * scale };
+  }
+
   // * Flat square arenas (e.g. Test Arena): clamp to safe inner square bounds.
   if (CONFIG.record.centerHole?.enabled === false) {
     const maxCoord = cautious ? 20 : 24;
@@ -3822,9 +3840,11 @@ export function aiZoneContestChance(difficulty) {
  */
 export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
   const radiusM = CONFIG.modes?.blueLightSpecial?.radiusM ?? 6.5;
+  const podium = _octagonHazards?.podiumFloorY && zone.zoneX === 0 && zone.zoneZ === 0;
   const toZoneX = zone.zoneX - fromPos.x;
   const toZoneZ = zone.zoneZ - fromPos.z;
   if (Math.hypot(toZoneX, toZoneZ) > radiusM * AI_ZONE_HOLD_FRACTION) {
+    if (podium) return { x: 0, z: 0, aiDriveIntent: "chase" };
     return { ...clampAiTargetAwayFromHazards(zone.zoneX, zone.zoneZ, cautious), aiDriveIntent: "chase" };
   }
 
@@ -3850,7 +3870,8 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
   }
   if (best) {
     return {
-      ...clampAiTargetAwayFromHazards(best.x, best.z, cautious, { reachOuter: true }),
+      ...(podium ? clampOctagonAiTarget(best.x, best.z, cautious, { allowPodium: true })
+        : clampAiTargetAwayFromHazards(best.x, best.z, cautious, { reachOuter: true })),
       aiDriveIntent: "chase",
     };
   }
@@ -4034,6 +4055,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   if (now < cart.aiPauseUntilMs) {
     cart.aiDriveIntent = "patrol";
     cart.aiLastProgressMs = now;
+    cart.aiRoofAnchorMs = null;
     const idleWobble = Math.sin(now * 0.002 + (cart.slotIndex || 0)) * 0.12;
     return { forward: 0, turn: clamp(idleWobble, -0.18, 0.18) };
   }
@@ -4204,7 +4226,15 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   }
   cart.aiLastDistToTarget = distToTarget;
 
-  const stuckForMs = now - cart.aiLastProgressMs;
+  // On Night Shift, frequent target changes reset distance progress even against a wall.
+  // Measure actual displacement across decisions. Ignore spawn drops and recovery.
+  if (_squareArenaHazards && (cart.aiRoofAnchorMs == null || onSpawnPlatform
+    || now < cart.aiReverseUntilMs || Math.hypot(p.x - cart.aiRoofX, p.z - cart.aiRoofZ) > 1.5)) {
+    cart.aiRoofAnchorMs = now;
+    cart.aiRoofX = p.x;
+    cart.aiRoofZ = p.z;
+  }
+  const stuckForMs = now - (_squareArenaHazards ? cart.aiRoofAnchorMs : cart.aiLastProgressMs);
   const isStuck = speed < 1.4 && stuckForMs > getStuckWindowMs(getActiveAiDifficulty());
 
   // * Hard: after a failed close-range ram grind, disengage via short tangent escape
@@ -4298,6 +4328,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       cart.aiTarget = pickAiTarget(cart, p, allCarts, netSlots, now, slotIndex);
       toTarget.set(cart.aiTarget.x - p.x, 0, cart.aiTarget.z - p.z);
       cart.aiLastProgressMs = now;
+      cart.aiRoofAnchorMs = null;
       cart.aiNextDecisionMs = Math.max(cart.aiNextDecisionMs, now + 450);
     }
   }
@@ -4316,7 +4347,8 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   } else if (_octagonHazards) {
     // * Open octagon: steer away from the outer kill rim always, and around the center
     // * podium keep-out UNLESS this bot is actively contesting a camper on the high ground.
-    if (now < cart.aiContestPodiumUntilMs) {
+    const zone = _aiZoneObjective?.();
+    if (now < cart.aiContestPodiumUntilMs || (zone?.count && zone.zoneX === 0 && zone.zoneZ === 0)) {
       applyOctagonRimAvoidance(p.x, p.z, lv, toTarget);
     } else {
       applyCircularKeepOutAvoidance(p.x, p.z, toTarget);
@@ -4326,6 +4358,9 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     // * Open square roof: steer away from all four exposed edges and around solid box obstacles.
     applyBoxKeepOutAvoidance(p.x, p.z, p.y, toTarget, activeTarget.x, activeTarget.z);
     applySquareArenaRimAvoidance(p.x, p.z, lv, toTarget);
+  } else if (_roundArenaHazards) {
+    applyCircularKeepOutAvoidance(p.x, p.z, toTarget, activeTarget.x, activeTarget.z);
+    applyClassicOuterRimAvoidance(p.x, p.z, lv, toTarget, _roundArenaHazards.arenaHalf);
   } else if (_surfaceKeepOuts) {
     applyCircularKeepOutAvoidance(p.x, p.z, toTarget, activeTarget.x, activeTarget.z);
   } else if (CONFIG.record.centerHole?.enabled !== false) {
@@ -4513,6 +4548,11 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
         forward = -0.85;
       }
     }
+  } else if (_roundArenaHazards) {
+    const r = Math.hypot(p.x, p.z);
+    const outward = (p.x * lv.x + p.z * lv.z) / Math.max(0.001, r);
+    const noseOut = -Math.sin(currentYaw) * p.x - Math.cos(currentYaw) * p.z;
+    if (outward > 1 && _roundArenaHazards.arenaHalf - r < outward * 0.38 && noseOut > 0) forward = -0.85;
   } else if (_squareArenaHazards) {
     // * Open-square roof time-to-death brake across all four exposed edges.
     const secondsToEdge = squareArenaSecondsToEdge(
