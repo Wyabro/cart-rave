@@ -2,15 +2,15 @@
  * arena-perf-baseline.mjs — Repeatable five-arena performance baseline for ARENA-PERF-01.
  *
  * Serves a frozen Vite build (default: `.diag-captures/five/fog-build`) read-only over local HTTP,
- * runs a matched busy 4-cart Solo match (3 hard NPCs + deterministic drive/steer/boost workload)
+ * runs a matched busy 4-cart Solo match (3 hard NPCs + deterministic drive/steer/hop workload)
  * across all five polished arenas (Cart Rave, Storerooms, Sundial Station, Night Shift, Red Rock Rim)
  * at both High and Low presets, and records frame times, draw calls, triangles, CPU/render breakdown,
- * memory, shader stalls, and errors.
+ * memory, startup markers, long animation frames, and errors.
  *
  * Usage:
  *   node scripts/arena-perf-baseline.mjs
  *   node scripts/arena-perf-baseline.mjs --dist .diag-captures/five/fog-build --out shots/arena-perf-01/baseline.json
- *   node scripts/arena-perf-baseline.mjs --dist dist --arenas classic,zanzibar --presets high --duration 15000
+ *   node scripts/arena-perf-baseline.mjs --dist dist --arenas classicRecord --presets high --duration 15000
  */
 
 import http from "node:http";
@@ -171,6 +171,7 @@ function summarizeFrameTimes(samples) {
     maxHitchMs: Number(sorted[sorted.length - 1].toFixed(2)),
     over16_7ms: samples.filter((ms) => ms > 16.7).length,
     over33_3ms: samples.filter((ms) => ms > 33.3).length,
+    over50ms: samples.filter((ms) => ms > 50).length,
     over66_7ms: samples.filter((ms) => ms > 66.7).length,
   };
 }
@@ -214,6 +215,19 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
           /* ignore */
         }
         window.__arenaPerfContextLosses = [];
+        // Browser frame duration includes time outside the game's JS callbacks.
+        window.__arenaLongFrames = [];
+        if (PerformanceObserver.supportedEntryTypes.includes("long-animation-frame")) {
+          new PerformanceObserver((list) => {
+            for (const frame of list.getEntries()) {
+              window.__arenaLongFrames.push({
+                startMs: frame.startTime,
+                durationMs: frame.duration,
+                scriptDurationsMs: frame.scripts.map((script) => script.duration),
+              });
+            }
+          }).observe({ type: "long-animation-frame" });
+        }
         document.addEventListener(
           "webglcontextlost",
           (e) => window.__arenaPerfContextLosses.push({ at: performance.now(), msg: e.statusMessage || "" }),
@@ -265,6 +279,20 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
       { timeout: 60000 },
     );
 
+    const startup = await page.evaluate(() => {
+      const runningMs = performance.now();
+      const timeline = window.__ccDiag.snapshot("boot")?.timeline ?? [];
+      const elapsed = (name) => {
+        const marker = timeline.findLast((entry) => entry.name === name);
+        return marker ? runningMs - marker.tMs : null;
+      };
+      return {
+        runningMs,
+        playToRunningMs: elapsed("play-entry"),
+        readyToRunningMs: elapsed("carts-ready"),
+        timeline,
+      };
+    });
     const loadedLevel = await page.evaluate(() => window.__ccDiag.snapshot("round")?.levelId ?? null);
     if (loadedLevel !== arena.id) {
       throw new Error(`Expected level ${arena.id}, got ${loadedLevel}`);
@@ -279,16 +307,21 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
       const state = {
         active: true,
         frames: /** @type {number[]} */ ([]),
-        last: performance.now(),
+        hitches: [],
+        startMs: performance.now(),
+        firstRafMs: null,
+        firstCallbackDelayMs: null,
+        last: null,
         startHeapMB: mem ? Number((mem.usedJSHeapSize / 1048576).toFixed(2)) : null,
         peakHeapMB: mem ? Number((mem.usedJSHeapSize / 1048576).toFixed(2)) : null,
       };
       /** @type {any} */ (window).__arenaPerfRec = state;
       function tick(now) {
         if (!state.active) return;
-        const dt = now - state.last;
+        const dt = state.last === null ? 0 : now - state.last;
+        if (dt > 50) state.hitches.push({ startMs: state.last, durationMs: dt });
         state.last = now;
-        if (dt > 0 && dt < 5000) state.frames.push(dt);
+        if (dt > 0) state.frames.push(dt);
         if (mem) {
           const used = mem.usedJSHeapSize / 1048576;
           if (state.peakHeapMB === null || used > state.peakHeapMB) {
@@ -297,10 +330,21 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
         }
         requestAnimationFrame(tick);
       }
-      requestAnimationFrame(tick);
+      // A blocked first frame can consume most of the drive on Ultra. Start
+      // the input clock only after the recorder has a frame timestamp.
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("No animation frame within 60 s")), 60000);
+        requestAnimationFrame((now) => {
+          clearTimeout(timer);
+          state.firstRafMs = now;
+          state.firstCallbackDelayMs = performance.now() - state.startMs;
+          tick(now);
+          resolve(true);
+        });
+      });
     });
 
-    // Deterministic busy 4-cart driving workload (zero screenshots during timing window).
+    // Repeat steering and hop inputs. Bot paths and impacts can vary.
     const phases = [
       { keys: ["KeyW", "KeyD"], ms: 1600 },
       { keys: ["KeyW", "KeyD", "Space"], ms: 1200 },
@@ -336,8 +380,20 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
       const runtime = diag?.snapshot?.("runtime") ?? null;
       const round = diag?.snapshot?.("round") ?? null;
       const build = /** @type {any} */ (window).__ccBuild ?? null;
-      const mainCanvas = document.querySelector("canvas");
+      const mainCanvas = document.querySelector("canvas#game");
+      // The game already owns this canvas. Only the bound context can be returned.
+      const backend = mainCanvas?.getContext("webgl2") ? "webgl2"
+        : mainCanvas?.getContext("webgpu") ? "webgpu" : null;
       return {
+        botCount: diag?.snapshot?.("ai")?.count ?? null,
+        sample: {
+          startMs: rec?.startMs,
+          firstRafMs: rec?.firstRafMs,
+          firstCallbackDelayMs: rec?.firstCallbackDelayMs,
+          lastRafMs: rec?.last,
+          hitches: rec?.hitches,
+        },
+        longAnimationFrames: window.__arenaLongFrames,
         frames: rec?.frames ?? [],
         memory: {
           startHeapMB: rec?.startHeapMB ?? null,
@@ -350,7 +406,7 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
         runtime,
         round,
         build,
-        canvas: { width: mainCanvas?.width ?? null, height: mainCanvas?.height ?? null },
+        canvas: { backend, width: mainCanvas?.width ?? null, height: mainCanvas?.height ?? null },
         contextLosses: /** @type {any} */ (window).__arenaPerfContextLosses ?? [],
       };
     });
@@ -362,6 +418,10 @@ async function runSingle(chromium, baseUrl, arena, preset, durationMs, headed) {
       preset,
       durationMs,
       frameSummary: summary,
+      startup,
+      botCount: captured.botCount,
+      sample: captured.sample,
+      longAnimationFrames: captured.longAnimationFrames,
       loopRound: captured.loopRound,
       memory: captured.memory,
       resources: captured.resources,

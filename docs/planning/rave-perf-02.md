@@ -14,7 +14,7 @@ The crowd uses fewer vertices and less CPU time. Full-game results vary. Keep st
 
 ## Matched browser samples
 
-Frozen builds `index-BnRFiw6r` and `index-mOxJUGYz` included the same local work before the later MODE-01 checkpoint. Chrome used an RTX 4090 at a 1920 × 1080 viewport. Low rendered at 1440 × 810. Other presets rendered at 1920 × 1080. Ultra used WebGPU and all other tiers used WebGL 2. Each sample requested three hard bots and used the same steering and boost sequence. Bot paths, collisions and camera positions vary.
+Frozen builds `index-BnRFiw6r` and `index-mOxJUGYz` included the same local work before the later MODE-01 checkpoint. Chrome used an RTX 4090 at a 1920 × 1080 viewport. Low rendered at 1440 × 810. Other presets rendered at 1920 × 1080. Ultra used WebGPU and all other tiers used WebGL 2. Each sample requested three hard bots and used the same steering and hop sequence. Bot paths, collisions and camera positions vary.
 
 Two runs per build and tier. Order was original, optimized, optimized, original. The second pair ran presets in reverse. Each timed window lasted 8.5 seconds after settling. Numbers are the arithmetic means of the two runs. Lower is better. The 99th percentile is the frame time that 99% of sampled frames met or beat.
 
@@ -34,4 +34,45 @@ The full build with MODE-01 at `396a999b` produced `index-DASzc4Y8`. All 3,037 t
 
 For repeats, use [the arena benchmark](../../scripts/arena-perf-baseline.mjs) with `--arenas classicRecord --presets low,medium,high-lite,high,ultra --duration 8500` and separate frozen build folders. Local copies in `.diag-captures/rave-perf02/` also recorded play-entry timestamps, the canvas backend and screenshots outside the timed window. See `base.json`, `next.json`, `next2.json`, `base2.json` and `current.json`. The capture folder is ignored by Git.
 
-Next, trace the interval between carts ready and player control, and capture long frames during repeated impacts. Compare longer samples on a midrange machine. Keep shader warm-up, quality settings and gameplay intact until that evidence identifies a safe change.
+## Follow-up at 4545f908
+
+The game stayed on frozen build `index-DASzc4Y8`. Chrome used the same RTX 4090, viewport and resolutions as above. This investigation changed only the benchmark and records. It measured variation on one build. No speedup claim.
+
+**Input correction.** The original benchmark and all runs here use W, A, D and Space. Space triggers a hop. The earlier description called this boost in error. The script does not press Shift. Bot routes, impacts and falls vary.
+
+### Ultra startup and hitches
+
+- In `traceA.json`, idle shader warm-up took 7.66 s and play warm-up took 1.62 s. Another 13.58 s elapsed from carts ready to the first observed running state. Chrome reported an 8.97 s animation frame in that interval. Its recorded animation callback lasted 19 ms.
+- The running state can precede a usable driving view. The first Ultra screenshot after the poll already showed 2:19 on the 2:30 clock. Screenshot capture itself can wait for the browser. Do not treat the poll or screenshot as an exact first input time.
+- A separate diagnostic run (`probeA.json`) counted WebGPU render pipeline requests between queue submissions. It sampled `onSubmittedWorkDone()` after new requests and at roughly 100 ms intervals otherwise. This adds work. The delay includes browser scheduling and previously queued work. It is not GPU execution time.
+- The probe counted 324 requests before carts ready and 28 during the 18 s drive. Four browser frames over 200 ms began 30, 14, 26 and 6 ms after submissions with new pipelines. The frames lasted 375, 371, 214 and 488 ms. Their recorded callbacks lasted 6.5–13.7 ms. Queue completion callbacks for those submissions took 396, 396, 223 and 507 ms. First use of pipelines is a lead. Neither compilation alone nor collisions are proven causes.
+- A separate label capture (`labels.json`) recorded 24 new pipeline requests in play. Two browser frames of 109 and 130 ms followed `MeshBasicNodeMaterial` requests. Both involved two color targets. The first also involved a single target. Material IDs are local to a run. The longest recorder gap (399 ms) was the partial first frame. Do not assign every gap to pipeline creation.
+- [The Ultra backend](../../src/webgpu/webgpuBackend.js) relies on the first real render to build its two-target and reflection pipelines. A direct scene compile uses different targets. Keep this safeguard. Next, match these material labels to visible objects and Chrome GPU process timings before changing warm-up.
+
+### Low and Medium
+
+The first Low, Medium and High-Lite stalls over 50 ms began 3.11, 3.06 and 3.11 s into the drive. In a WebGL probe, Low stalled at 2.44 s without program links or texture uploads during the first seven seconds. Medium uploaded textures near its 2.53 s stall. Neither linked a new program during that interval.
+
+With controls delayed by 3 s (`probeDelay.json`, 9.5 s window), Low still stalled at 2.33 s for 60.7 ms. Medium peaked at 50.0 ms at 6.20 s. Local input was unnecessary for the Low stall. These tests do not establish a common cause. Repeat on midrange hardware with browser and GPU process tracing before changing either preset.
+
+### Repeat procedure
+
+Run `node scripts/arena-perf-baseline.mjs --dist dist --arenas classicRecord --presets ultra,low,medium,high-lite,high --duration 18000 --out .diag-captures/rave-perf02/repeat.json`. Use separate build and output paths for each candidate. Reverse the order for the second pair. Check bot count, actual tier, backend and canvas dimensions before comparing.
+
+The reverse-order check (`verifyTrace.json`) exposed a timing error. Ultra waited about 9.42 s for the first frame timestamp. Only 8.59 s of frame intervals remained. Exclude this sample from performance comparisons. The script now waits for the first callback before starting the input clock. It reports that initial wait separately in `sample.firstCallbackDelayMs` and retains stalls of five seconds or more.
+
+The benchmark records boot markers, frame gaps over 50 ms and browser long animation frames on the same navigation clock. Filter browser entries from `sample.firstRafMs` through `sample.lastRafMs` for driving analysis. The optional local probes and screenshots are in the ignored capture folder. They are separate from the standard benchmark.
+
+### Verified window
+
+`verifiedWindow.json` used the corrected recorder. Each run recorded 18.01–18.04 s with three bots. All five presets retained the requested tier and backend. No page exceptions, missing game assets or context losses were recorded. DNS and HTTP console errors persisted. GPU load varied across the investigation. Treat this as a diagnostic sample.
+
+| Preset | Play to running (s) | Carts ready to running (s) | First callback wait (ms) | Mean (ms) | 99th percentile (ms) | Worst (ms) | Over 50 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Low | 14.16 | 6.03 | 5 | 4.33 | 8.8 | 75.4 | 1 |
+| Medium | 15.16 | 7.54 | 7 | 4.88 | 10.8 | 57.1 | 1 |
+| High-Lite | 16.09 | 7.93 | 9 | 5.52 | 14.3 | 75.1 | 2 |
+| High | 28.04 | 7.52 | 12 | 7.42 | 17.9 | 71.4 | 2 |
+| Ultra | 18.67 | 10.16 | 9948 | 13.16 | 47.7 | 2670.7 | 12 |
+
+The callback wait starts when the recorder arms after the 1.2 s settling period. Ultra's worst interval was the first full frame after that wait. Chrome reported a 2.71 s animation frame with 56 ms of recorded script. The startup problem extends into play. Ultra round counters were unavailable in this sample. Do not infer playable time from the running flag alone.
