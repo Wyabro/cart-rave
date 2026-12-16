@@ -48,6 +48,32 @@ Run the [short frozen-build LAN session](docs/planning/port-03b-two-pc-playtest.
 3. Record one result per arena with build, hardware, input, player count, route, both views and the first failed step. Attach a short clip for motion issues. Send visual issues to Codex and gameplay issues to Gemini. Kimi verifies fixes.
 4. Record The Last Checkout Solo preview separately. Leave its full-room result open until both clients show the register and moving belts. A gray Test Arena run counts only for port coverage.
 
+## F · Blue Light Special · MODE-01 wave 1 (Solo only)
+
+Start with `?room=solo&level=zanzibar&rules=blueLight` (dev unlocks arenas; `?rules=blueLight`
+also resolves as `bls`, and any unknown value plays Classic). Wave 1 is Solo only — friends
+rooms drive Classic until the room picker lands.
+
+1. Drive into the cyan ring and stop. A point should land after roughly 2.5 s inside; the
+   `BLUE LIGHT` chip counts down the zone and reads `ZONE 1/3 · <side>`. Check that driving
+   *through* the ring still pays a little (presence accumulates for the whole zone).
+2. Watch the bots: all three should drive for the ring, ram whoever is in it, and score on it.
+   Report whether they are too aggressive or too passive on Easy and Hard.
+3. Confirm the zone is the **only** score: ram a rival off the deck and check that no points
+   are awarded and the score float does not appear. The kill feed still logs the launch.
+4. Let the zone reach its 5 s warning: the chip turns amber, reads `MOVES · <side>`, and an
+   amber ghost ring marks the next target. Check that the ring is readable from the driving
+   camera before the move, not only after it.
+5. Play a round to the timer. Two carts sharing a zone accrue at the same rate, so a contested
+   round usually ends tied → Sudden Death → the next zone point wins. Report whether that
+   ending reads clearly.
+6. Repeat on The Storerooms, Cart Rave, Night Shift and Red Rock Rim (the ring radius is
+   clamped per arena — check the ring sits on solid deck and looks right on each). Record one
+   line per arena with build, arena, first failed step and a clip for anything visual.
+7. With `?diag=1`, the `zone` probe and the DEV `window.__cartClashZone()` handle report zone
+   position, per-slot presence ms and next-award thresholds — attach those numbers to any
+   "I was in the zone and got nothing" report.
+
 ## Results
 
 Append one line per session with date, build, setup, passed IDs, failed IDs and owner.

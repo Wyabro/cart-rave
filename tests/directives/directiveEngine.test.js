@@ -345,6 +345,73 @@ describe("remote apply + scoring hooks", () => {
     expect(directiveSends.length).toBe(0);
   });
 
+  it.each([
+    { roll: 0.3, classicId: "double_bag" },
+    { roll: 0.7, classicId: "spill_bonus" },
+  ])("keeps $classicId out of zone-scoring selections", ({ roll, classicId }) => {
+    for (const zone of [false, true]) {
+      deps.isZoneScoringActive = () => zone;
+      const random = vi.spyOn(Math, "random").mockReturnValue(roll);
+      try {
+        setRound(30000 + (zone ? 1 : 0));
+        updateDirectiveEngine(performance.now());
+        const id = getActiveDirective()?.id;
+        expect(id).toBeTruthy();
+        expect(id === classicId).toBe(!zone);
+      } finally {
+        random.mockRestore();
+      }
+      deps.isZoneScoringActive = () => false;
+      setRound(40000 + (zone ? 1 : 0));
+      updateDirectiveEngine(performance.now() + 20000);
+    }
+  });
+
+  it("clears and rejects Double Bag during zone scoring without changing Classic behavior", () => {
+    deps.isHost = false;
+    setRound(30000);
+    updateDirectiveEngine(performance.now());
+    applyRemoteDirective({ id: "double_bag", durationMs: 10000 });
+    expect(getActiveDirective()?.id).toBe("double_bag");
+    expect(getDirectiveKoRewardMultiplier()).toBe(2);
+
+    deps.isZoneScoringActive = () => true;
+    updateDirectiveEngine(performance.now() + 100);
+    expect(getActiveDirective()).toBeNull();
+    expect(getDirectiveKoRewardMultiplier()).toBe(1);
+
+    applyRemoteDirective({ id: "double_bag", durationMs: 10000 });
+    expect(getActiveDirective()).toBeNull();
+    expect(calls.announce.filter(([id]) => id === "directive_double_bag")).toHaveLength(1);
+
+    // Driving-only directives remain valid in the objective mode.
+    applyRemoteDirective({ id: "express_lane", durationMs: 10000 });
+    expect(getActiveDirective()?.id).toBe("express_lane");
+  });
+
+  it("blocks an existing Spill Bonus during zone scoring and restores Classic rewards", () => {
+    deps.isHost = false;
+    setRound(30000);
+    updateDirectiveEngine(performance.now());
+    applyRemoteDirective({ id: "spill_bonus", durationMs: 10000 });
+    deps.isHost = true;
+    let zone = true;
+    deps.isZoneScoringActive = () => zone;
+    deps.getAllCarts = vi.fn(() => []);
+    lastHitBy.set(2, { attackerSlotIndex: 0, timestamp: getRoundClockNowMs() });
+    onHostSpill(2);
+    expect(calls.scores).toEqual([]);
+    expect(calls.spillAwards).toEqual([]);
+    expect(calls.sent).toEqual([]);
+    expect(deps.getAllCarts).not.toHaveBeenCalled();
+
+    zone = false;
+    onHostSpill(2);
+    expect(calls.scores).toEqual([[0, 1]]);
+    expect(calls.spillAwards).toHaveLength(1);
+    expect(calls.sent).toContainEqual(expect.objectContaining({ type: "spill_bonus" }));
+  });
+
   it("Spill Bonus pays the recent rammer, never a self-spill", () => {
     deps.isHost = false;
     setRound(30000);

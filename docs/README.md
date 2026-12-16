@@ -28,6 +28,8 @@ Paths start at the repository root. The game starts in [`src/main.js`](../src/ma
 | Steering or boost | [`src/input.js`](../src/input.js) | [`src/simulation.js`](../src/simulation.js), especially applyArcadeControls. Check tests/physics and tests/rapier-live. |
 | Knockout credit | [`src/scoring/spillCredit.js`](../src/scoring/spillCredit.js) | [`src/scoring/koEvent.js`](../src/scoring/koEvent.js) and [`src/scoring/koReactors.js`](../src/scoring/koReactors.js). Check tests/scoring. |
 | In-game score display | [`src/hud.js`](../src/hud.js) | Check the scoring source before changing displayed values. |
+| Match rules (how a round is scored) | [`src/modes/README.md`](../src/modes/README.md) | [`src/modes/blueLightSpecial.js`](../src/modes/blueLightSpecial.js) for the zone, [`src/levels/zoneCandidates.js`](../src/levels/zoneCandidates.js) for placement, [`shared/rulesets.js`](../shared/rulesets.js) for the ids. Classic is the default — `?rules=blueLight` in Solo. |
+| Bot goals | [`src/simulation.js`](../src/simulation.js) `pickAiTarget` | Objectives arrive through `setAiZoneObjective`; the objective owner is [`src/modes/`](../src/modes/). |
 | Rewards | [`src/unlockConfig.js`](../src/unlockConfig.js) | [`src/stores/unlockStore.js`](../src/stores/unlockStore.js) and [`src/progression/roundEvents.js`](../src/progression/roundEvents.js). Check arena-specific unlocks in the catalog. |
 | Multiplayer | [`src/netcode.js`](../src/netcode.js) | [`src/netcode/p2p.js`](../src/netcode/p2p.js) carries live play. [`party/index.ts`](../party/index.ts) manages rooms. The host client decides outcomes. |
 | Desktop support | [electron/](../electron/) | [`src/utils/desktopBridge.js`](../src/utils/desktopBridge.js) connects the game to the desktop app. |

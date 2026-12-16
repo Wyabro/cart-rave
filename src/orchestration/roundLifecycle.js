@@ -37,6 +37,7 @@ import {
   setMatchStatsLocalSlot,
   snapshotMatchStats,
 } from "../scoring/matchStats.js";
+import { shiftBlueLightTimersBy } from "../modes/blueLightSpecial.js";
 import { shiftDirectiveTimersBy } from "../directives/directiveEngine.js";
 import { shiftCargoLatchBy } from "../cargoLoad.js";
 import { announce, stopAnnouncer } from "../announcer/announcerManager.js";
@@ -1095,6 +1096,7 @@ function handleSoloPauseOverlay(open) {
       }
       // * Run-6: the PA directive window rides performance.now(), not the round
       // * clock — shift it too or the chip drains/expires behind the Esc menu.
+      shiftBlueLightTimersBy(delta);
       shiftDirectiveTimersBy(delta);
       shiftCargoLatchBy(delta);
     }

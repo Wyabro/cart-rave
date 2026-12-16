@@ -44,6 +44,7 @@ import { resolveRecentRammer } from "../scoring/spillCredit.js";
 /**
  * @typedef {object} DirectiveEngineDeps
  * @property {() => boolean} getIsHost
+ * @property {() => boolean} [isZoneScoringActive] Only zone time earns points while true.
  * @property {(payload: object) => void} sendP2PEvent
  * @property {(eventId: string, data?: object) => void} announce
  * @property {(slotIndex: number, points: number) => void} addScore Host-authoritative score path.
@@ -192,10 +193,21 @@ export function clearActiveDirective() {
   if (active) restoreActive();
 }
 
+/** True for directives whose advertising promises Classic KO/spill points. */
+function isPointRewardDirective(def) {
+  return (def?.spillBonusPoints ?? 0) > 0 || (def?.koRewardMul ?? 1) !== 1;
+}
+
+/** @param {import("./directives.js").DirectiveDef | null | undefined} def */
+function isBlockedByZoneScoring(def) {
+  return Boolean(def && deps?.isZoneScoringActive?.() && isPointRewardDirective(def));
+}
+
 /** Weighted random pick from DIRECTIVES, avoiding a back-to-back repeat. */
 function pickDirective() {
   const defs = Object.values(DIRECTIVES).filter(
-    (d) => d.id !== lastDirectiveId || Object.keys(DIRECTIVES).length === 1,
+    (d) => !isBlockedByZoneScoring(d) &&
+      (d.id !== lastDirectiveId || Object.keys(DIRECTIVES).length === 1),
   );
   let totalWeight = 0;
   for (const d of defs) totalWeight += d.weight ?? 1;
@@ -247,6 +259,11 @@ export function updateDirectiveEngine(nowMs) {
   if (active && nowMs >= active.untilMs) {
     restoreActive();
   }
+  // * A forced/dev window or a mode transition must not keep advertising points that the
+  // * active ruleset multiplies to zero. Non-scoring driving directives remain mode-safe.
+  if (active && isBlockedByZoneScoring(active.def)) {
+    restoreActive();
+  }
 
   if (!deps.getIsHost() || active || scheduleIdx >= fireSchedule.length) return;
 
@@ -285,7 +302,7 @@ export function updateDirectiveEngine(nowMs) {
 export function applyRemoteDirective(msg) {
   if (!CONFIG.directives?.enabled || !deps || deps.getIsHost()) return;
   const def = msg?.id ? DIRECTIVES[msg.id] : null;
-  if (!def) return;
+  if (!def || isBlockedByZoneScoring(def)) return;
   if (active?.def.id === def.id) return;
   // * Late/stray packet guard: never apply outside a live running phase (a directive
   // * landing during Sudden Death or podium would mutate CONFIG with no restore tick).
@@ -314,7 +331,7 @@ export function getDirectiveKoRewardMultiplier() {
 export function onHostSpill(victimSlotIndex) {
   if (!deps || !deps.getIsHost()) return;
   const points = active?.def.spillBonusPoints ?? 0;
-  if (points <= 0) return;
+  if (points <= 0 || deps.isZoneScoringActive?.()) return;
 
   const state = gameStore.getState();
   if (state.roundPhase !== RoundPhase.RUNNING || state.isSuddenDeath) return;
@@ -428,7 +445,7 @@ export function getDirectiveIdsForTest() {
  */
 export function forceDirectiveForTest(id, durationMs) {
   const def = DIRECTIVES[id];
-  if (!def || !deps) return false;
+  if (!def || !deps || isBlockedByZoneScoring(def)) return false;
   applyDirective(def, performance.now(), durationMs ?? CONFIG.directives?.durationMs ?? 18000);
   return true;
 }

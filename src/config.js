@@ -333,6 +333,31 @@ const physics = {
     quietFinaleMs: 30000, // ms — no directive may run inside this tail of the round clock
   },
 
+  // * MODE-01 Blue Light Special — the host scores a movable floor zone instead of ring-outs.
+  // * Dwell is derived from the round length (see modes.zoneCount) so the last zone always
+  // * lands on the closing horn; there is no per-arena timing to keep in sync.
+  modes: {
+    blueLightSpecial: {
+      enabled: true,
+      zoneCount: 3, // count — zones per round; dwellMs = roundDurationMs / zoneCount
+      warnLeadMs: 5000, // ms — the next target is announced this long before the move
+      accrualMs: 2500, // ms — one point per this much time inside the zone
+      // * Per-slot stagger: slot i's first award lands staggerMs × i after accrualMs. Enough
+      // * to keep lastScoringHitAt (the timer-end tiebreak) a real "who earned it last" instead
+      // * of a same-millisecond coin flip, small enough that no slot is meaningfully punished.
+      staggerMs: 250, // ms — per-slot first-award offset
+      // * Wide enough that a 20 m/s ram-orbit does not clear it by accident, and that a
+      // * zone still reads as "the middle of the deck" rather than a pinprick.
+      radiusM: 8.0, // meters — zone radius
+      grantsCargo: true, // bool — a zone point also grants life cargo (boss weight), like Spill Bonus
+      // * Candidate ring: centers sit at this fraction of the level's spawn ring, on the
+      // * diagonals between spawn angles. Validated against the level's hazards at pick time.
+      candidateRingFraction: 0.55,
+      clearFromHoleM: 1.0, // meters — extra margin outside innerRadius + radiusM
+      clearFromEdgeM: 1.0, // meters — extra margin inside the deck edge
+    },
+  },
+
   environmentImpacts: {
     floorFallSpeedThreshold: 3.0, // m/s — min downward pre-step speed for floor impact FX
     // * ZAN-BOLLARD-PT-1: measured with the real Rapier build — a cart slammed into a

@@ -109,6 +109,7 @@ export function consumeClutchSlowMoDue(roundNowMs, startedAtMs) {
  * @property {() => void} sendHostRound
  * @property {() => any | null} getPartySocket
  * @property {(attackerSlotIndex: number, points: number, suppressSuddenDeathWin?: boolean) => boolean} addScore
+ * @property {() => boolean} [isZoneScoringActive] Objective rounds forbid Classic fallback awards.
  * @property {(p: { x: number, y: number, z: number }) => string | null} [classifyKillZone]
  * @property {() => boolean} isScoreTied
  * @property {(val: boolean) => void} setSuddenDeath
@@ -206,6 +207,7 @@ export function updateGameFlow(deps, context) {
   const roundState = deps.getRoundState();
   const isHost = deps.isHost();
   const isTestDrive = deps.detectGameMode?.() === "testdrive";
+  const isZoneScoringActive = deps.isZoneScoringActive?.() ?? false;
 
   if (isHost && roundState.phase === "running") {
     const netSlots = deps.getNetSlots();
@@ -383,7 +385,9 @@ export function updateGameFlow(deps, context) {
                 slotIndex,
               );
 
-              if (survivingFighters === 1 && survivorSlot >= 0) {
+              // * Objective rounds may eliminate a fallen cart, but never mint a Classic
+              // * survivor/fallback point. The next zone award remains the only SD decider.
+              if (!isZoneScoringActive && survivingFighters === 1 && survivorSlot >= 0) {
                 deps.addScore(survivorSlot, 1);
                 grantLifeCargoForSlot(allCarts, survivorSlot, 1);
                 suddenDeathResolvedThisFrame = true;
@@ -395,7 +399,8 @@ export function updateGameFlow(deps, context) {
                 // * agree with non-host falls[] replay. Verb stays "SUDDEN DEATH".
                 koEvent.isKill = true;
               } else if (
-                survivingFighters === 0
+                !isZoneScoringActive
+                && survivingFighters === 0
                 && !scoresAreTiedAtTop(scores)
               ) {
                 // * NET-SD-1: suppress-kill can leave a sole score leader while SD stays
@@ -538,7 +543,7 @@ export function updateGameFlow(deps, context) {
           // * NET-SD-1: if scores are already untied (sole leader wiped themselves with
           // * nobody else up), re-seating would loop forever — crown second place instead.
           const sdScores = deps.getRoundScores();
-          if (!suddenDeathResolvedThisFrame && !scoresAreTiedAtTop(sdScores)) {
+          if (!isZoneScoringActive && !suddenDeathResolvedThisFrame && !scoresAreTiedAtTop(sdScores)) {
             const fallbackSlot = pickSuddenDeathFallbackWinner(
               allCarts,
               sdScores,

@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addScore,
+  addScores,
   getLastScoringHitAt,
   getRoundScores,
   getRoundState,
@@ -113,6 +114,75 @@ describe("addScore Sudden Death win (SD-SCORE-STALE-1)", () => {
 
     expect(ended).toBe(false);
     expect(cb).not.toHaveBeenCalled();
+    expect(getRoundScores()).toEqual({ 0: 0, 1: 0, 2: 0, 3: 0 });
+  });
+});
+
+describe("addScores batched commit (MODE-01 zone awards)", () => {
+  it("commits every slot in ONE store notification", () => {
+    let notifications = 0;
+    const unsubscribe = gameStore.subscribe(() => {
+      notifications += 1;
+    });
+
+    const ended = addScores([[0, 1], [1, 1]]);
+    unsubscribe();
+
+    expect(ended).toBe(false);
+    expect(notifications).toBe(1);
+    expect(getRoundScores()).toEqual({ 0: 1, 1: 1, 2: 0, 3: 0 });
+  });
+
+  it("stamps a scoring-hit time for each awarded slot", () => {
+    addScores([[0, 1], [3, 2]]);
+    const hitAt = getLastScoringHitAt();
+    expect(hitAt[0]).toBeGreaterThan(0);
+    expect(hitAt[3]).toBeGreaterThan(0);
+    expect(hitAt[1]).toBe(0);
+  });
+
+  it("ignores non-positive entries and reports no commit when nothing scored", () => {
+    let notifications = 0;
+    const unsubscribe = gameStore.subscribe(() => {
+      notifications += 1;
+    });
+    const ended = addScores([[2, 0], [3, -1]]);
+    unsubscribe();
+
+    expect(ended).toBe(false);
+    expect(notifications).toBe(0);
+    expect(getRoundScores()).toEqual({ 0: 0, 1: 0, 2: 0, 3: 0 });
+  });
+
+  it("ends Sudden Death once, naming the first scored slot", () => {
+    setSuddenDeath(true);
+    const cb = vi.fn();
+    setSuddenDeathWinCallback(cb);
+
+    const ended = addScores([[2, 1], [0, 1]]);
+
+    expect(ended).toBe(true);
+    expect(cb).toHaveBeenCalledTimes(1);
+    expect(cb).toHaveBeenCalledWith(2);
+    // * SD-SCORE-STALE-1: the commit is visible to the callback.
+    expect(getRoundScores()).toEqual({ 0: 1, 1: 0, 2: 1, 3: 0 });
+  });
+
+  it("suppressSuddenDeathWin commits without ending Sudden Death", () => {
+    setSuddenDeath(true);
+    const cb = vi.fn();
+    setSuddenDeathWinCallback(cb);
+
+    const ended = addScores([[1, 1]], true);
+
+    expect(ended).toBe(false);
+    expect(cb).not.toHaveBeenCalled();
+    expect(getRoundScores()).toEqual({ 0: 0, 1: 1, 2: 0, 3: 0 });
+  });
+
+  it("tolerates an empty or malformed batch without touching state", () => {
+    expect(addScores([])).toBe(false);
+    expect(addScores(undefined)).toBe(false);
     expect(getRoundScores()).toEqual({ 0: 0, 1: 0, 2: 0, 3: 0 });
   });
 });

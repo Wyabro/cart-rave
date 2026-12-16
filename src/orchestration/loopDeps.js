@@ -21,6 +21,7 @@ import {
   getDirectiveKoRewardMultiplier,
   onHostSpill as directiveOnHostSpill,
 } from "../directives/directiveEngine.js";
+import { getBlueLightView, getRulesetKoRewardMultiplier } from "../modes/blueLightSpecial.js";
 import { armSpillBoost, cargoFillLevelFor, spillCountForCart, stripLifeCargo } from "../cargoLoad.js";
 import { announcerDirectorOnFall } from "../announcer/announcerDirector.js";
 import { recordDiagEvent } from "../utils/diagnostics.js";
@@ -167,6 +168,7 @@ export function createLoopDeps(deps) {
       leaderHum,
       HUD,
       getYouConnId: () => Netcode.getYouConnId(),
+      getFloorY: Simulation.sampleLevelFloorY,
       updateResultsOverlay,
       positionNameLabels,
       composer,
@@ -196,6 +198,9 @@ export function createLoopDeps(deps) {
       // * Living Store directive KO-reward boost (Double Bag). Dep-injected so koEvent.js
       // * stays a leaf module; the falls[] wire carries the boosted reward to clients.
       getDirectiveKoRewardMultiplier,
+      // * MODE-01: 0 under Blue Light Special — the zone is the only score (ROADMAP).
+      getRulesetKoRewardMultiplier,
+      isZoneScoringActive: () => getBlueLightView() !== null,
       getLocalCart,
       scheduleRespawn,
       scheduleStuckRespawn,

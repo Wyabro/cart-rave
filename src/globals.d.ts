@@ -153,6 +153,17 @@ declare global {
       spillBoostMsLeft: number;
       hasSpilled: boolean;
     } | null>;
+    /**
+     * DEV-only MODE-01 Blue Light Special handle — why a cart is or is not banking points.
+     * See `updateBlueLight()` in `src/modes/blueLightSpecial.js`.
+     */
+    __cartClashZone?: () => {
+      active: boolean;
+      zone: { x: number; z: number; label: string } | null;
+      runningMs: number;
+      msInside: number[];
+      nextAtMs: number[];
+    };
     recordMesh?: Three.Mesh;
     exportArenaFloorGLB?: () => void;
     exportPhysicsGeometry?: () => void;

@@ -29,6 +29,9 @@ const SELF_DEATH_VERB_FALLBACK = "FELL OFF";
  *   Living Store directive KO-reward multiplier (1 when no directive is active).
  *   Injected as a dep to keep this module a leaf; the falls[] wire carries the boosted
  *   reward to clients, so non-hosts never need directive state for scoring display.
+ * @property {() => number} [getRulesetKoRewardMultiplier]
+ *   Match-rules KO-reward multiplier. 0 under MODE-01 Blue Light Special — "Only carts inside
+ *   score" — so a ring-out still launches, spills and feeds but pays nothing. 1 otherwise.
  */
 
 /**
@@ -194,10 +197,15 @@ export function buildKOEvent(deps, slotIndex, p, nowMs, options = {}) {
   // * top of the combo multiplier. 1 when no directive is active or the dep is unwired.
   const directiveMultiplier = deps.getDirectiveKoRewardMultiplier?.() ?? 1;
 
+  // * Match rules on top of the directive boost: MODE-01 Blue Light Special pays nothing for
+  // * a ring-out because the zone is the only score.
+  const rulesetMultiplier = deps.getRulesetKoRewardMultiplier?.() ?? 1;
+
   const rewardTotal = Math.round(
     (rewardBase + rewardCritical + rewardLeader + rewardHighGround)
       * comboMultiplier
-      * directiveMultiplier,
+      * directiveMultiplier
+      * rulesetMultiplier,
   );
   const verb = deps.hud?.pickKillFeedVerb ? deps.hud.pickKillFeedVerb(hit) : "RAMMED";
 

@@ -193,6 +193,18 @@ describe("Sudden Death fall loop", () => {
     expect(dispatchKOEvent).toHaveBeenCalledTimes(1);
   });
 
+  it("does not award a Classic survivor point during zone-scored Sudden Death", () => {
+    const { carts, deps } = makeSuddenDeathWorld();
+    deps.isZoneScoringActive = () => true;
+    carts[1].body._pos.y = -20;
+
+    runFrame(deps);
+
+    expect(deps.addScore).not.toHaveBeenCalled();
+    expect(deps.endRound).not.toHaveBeenCalled();
+    expect(carts[1].isSuddenDeathSpectator).toBe(true);
+  });
+
   it("re-seats the tied carts instead of wedging when the last two fall on the same frame with no attacker", () => {
     // * Deadlock regression: both remaining tied carts cross the fall line in ONE frame
     // * with no kill credited (buildKOEvent mock → isKill:false). Each parks as a

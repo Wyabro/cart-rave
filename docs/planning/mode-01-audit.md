@@ -2,7 +2,33 @@
 
 [Steam roadmap](../../ROADMAP.md#three-modes-and-shift-cups) · [Task board](../../TASKS.md) · [Match rules](../../src/modes/README.md)
 
-**December 15, 2026 · Solo prototype under review.** The audit used local MODE-01 and Spill Bonus changes on top of `2d49b7f4`. That commit alone does not contain the prototype. Keep playtests local and in Solo. A URL option can currently change Quickplay scoring. Friends support is incomplete.
+**December 15, 2026 · Solo prototype under review.** The audit used local MODE-01 and Spill Bonus changes on top of `2d49b7f4`. That commit alone does not contain the prototype. At audit time, a URL option could change Quickplay scoring. The repair update below supersedes that behavior. Keep playtests local and in Solo; Friends support remains incomplete.
+
+## Local repair update
+
+Build `index-BqBU0I0S` repairs the established shared-room, timing, placement and Classic-fallback defects:
+
+- Quickplay, Friends and Test Drive always resolve to Classic. Only a newly latched Solo round reads the URL prototype flag; session switches do not reuse a cached rule.
+- The zone schedule advances through slow frames while occupancy credit stays capped at 100 ms. Frame time is split at target boundaries, and Solo pause compensation excludes the paused span.
+- Arenas with fewer than two valid diagonals use a constrained, distributed fallback search. Storerooms yields four targets across its quadrants; Red Rock yields multiple targets against its actual surface and cactus data. Surface-aware placement checks the centre and full perimeter. Current and next rings sample independent elevations and conform to terrain. Invalid layouts announce the Classic fallback.
+- Zone-scored Sudden Death no longer creates survivor or wipeout-fallback Classic points. Falls can still eliminate carts; only a zone award decides the score.
+
+Focused verification: **97 tests passed**, typecheck passed and the client build passed. The checks cover session switching, 200 ms frames, exact move boundaries, pause resume, Storerooms distribution, actual Red Rock terrain and zone-scored self-falls. No browser driving-camera comparison or full QA run was performed in this repair pass.
+
+Still open: equal first-point timing, airborne credit and simultaneous overtime awards require Wyatt's decisions. Bot balance and Friends synchronization remain unfinished. Verify the repaired rings from the driving camera on WebGL and Ultra before treating the arena work as visually accepted.
+
+### Guidance and messaging update
+
+Build `index-cpfq8U61` implements the established objective-guidance and knockout-messaging repairs:
+
+- The HUD retains the current/next target and zone countdown, adds persistent `SCORE IN THE CYAN RING · RING-OUTS PAY 0` copy, and shows a separate local progress bar with inside/outside state and time to the next point. First-award stagger, later award segments and zone-move resets use the existing host accrual state without per-frame allocation.
+- How to Play now distinguishes Classic ring-outs from cumulative Blue Light scoring, labels combo rewards and the Price Check table as Classic, and keeps the existing eight-slide controller pager unchanged.
+- Blue Light hides combo badges, scoreboard pips, kill-feed multipliers/emphasis and combo PA tier-ups while retaining ordinary KO feedback. Classic presentation is unchanged.
+- Double Bag and Spill Bonus cannot be selected, remotely applied or forced during zone scoring. A stale point-reward window is cleared when zone scoring becomes active; driving-only directives remain available.
+
+Focused verification: **140 tests passed across 10 files**, typecheck passed and the client build passed. New regressions cover first/subsequent personal progress, outside/zone-move behavior, HUD and announcer suppression, Double Bag/Spill Bonus selection and stale-window cleanup, and Classic passthrough. Narrow local headless-Chromium visual acceptance also passed at **1440 × 900** and **390 × 844**: tutorial slides 3, 5 and 7 fit without clipping or obstructed pager controls, and the live driving HUD showed correct outside/scoring states with real host accrual reaching **66.7%** on the personal bar. No page errors occurred; evidence is in `.diag-captures/mode01-guidance/`. This was not full QA, a physical-controller pass, a broad arena/WebGL/Ultra comparison or a production test.
+
+## Original audit
 
 ## What works
 

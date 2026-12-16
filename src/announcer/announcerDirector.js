@@ -15,6 +15,7 @@ import { resetAnnouncerRound, stopAnnouncer } from "./announcerManager.js";
  * @property {() => number} getLocalSlotIndex
  * @property {() => number | null} getRemainingRoundMs Milliseconds left in the round, or
  *   null when not in a normal countdown-driven running state (e.g. Sudden Death).
+ * @property {() => boolean} [isZoneScoringActive] Suppresses Classic combo-reward lines.
  */
 
 /**
@@ -152,6 +153,8 @@ function isAnnounceAccepted(outcome) {
  * @returns {boolean} True when this fall announced a combo line.
  */
 function trackComboTierUp(attackerSlotIndex, comboTier) {
+  // * Zone ring-outs still deserve ordinary KO feedback, but never a Classic reward line.
+  if (_deps?.isZoneScoringActive?.()) return false;
   if (comboTier <= 0) return false;
   const lastAnnounced = _comboLastAnnouncedTier[attackerSlotIndex] ?? 0;
   if (comboTier <= lastAnnounced) return false;

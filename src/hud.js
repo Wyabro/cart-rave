@@ -190,6 +190,15 @@ const elements = {
   timerNum: null,
   timerRd: null,
   timerFill: null,
+  /** @type {HTMLElement | null} MODE-01 Blue Light Special chip (its own slot beside the directive tag) */
+  zone: null,
+  zoneName: null,
+  zoneSecs: null,
+  zoneSub: null,
+  zoneFill: null,
+  zoneObjective: null,
+  zonePersonal: null,
+  zonePersonalFill: null,
   scores: null,
   feed: null,
   feedRows: null,
@@ -1061,6 +1070,83 @@ export function setHudDirective(directive, nowMs) {
   }
 }
 
+/** Change-detection caches for the per-frame Blue Light chip writes. */
+let _hudZoneKey = "";
+let _hudZoneFillTenths = -1;
+let _hudZonePersonalKey = "";
+let _hudZonePersonalFillTenths = -1;
+/** Shared presentation gate: Classic combo rewards must not advertise in zone scoring. */
+let _zoneScoringActive = false;
+
+/**
+ * MODE-01 Blue Light Special chip — seconds left in the current zone, where it is, and
+ * the next target once the warn lead opens. `view` is the engine's scratch view
+ * (modes/blueLightSpecial.js) or null when the mode is not scoring this frame.
+ *
+ * @param {{ zoneLabel: string, index: number, count: number, remainingMs: number, dwellMs: number,
+ *   warnRemainingMs: number | null, nextLabel: string | null, personalInside: boolean,
+ *   personalProgress01: number, personalRemainingMs: number } | null} view
+ * @returns {void}
+ */
+export function setHudZone(view) {
+  _zoneScoringActive = Boolean(view && view.count > 0);
+  const el = elements.zone;
+  if (!el) return;
+
+  if (!view || !(view.count > 0)) {
+    el.classList.remove("hud-zone--active", "hud-zone--warn", "hud-zone--scoring");
+    _hudZoneKey = "";
+    _hudZoneFillTenths = -1;
+    _hudZonePersonalKey = "";
+    _hudZonePersonalFillTenths = -1;
+    return;
+  }
+
+  el.classList.add("hud-zone--active");
+  el.classList.toggle("hud-zone--warn", view.warnRemainingMs != null);
+  el.classList.toggle("hud-zone--scoring", Boolean(view.personalInside));
+  // * Do not leave a Classic coupon visible until the next general HUD update.
+  elements.comboBadge?.classList.remove("active", "tier-1", "tier-2", "tier-3");
+
+  // * Copy is fixed for the zone's life — write it only when the zone or warn state changes.
+  const key = `${view.index}|${view.count}|${view.zoneLabel}|${view.nextLabel ?? ""}`;
+  if (key !== _hudZoneKey) {
+    _hudZoneKey = key;
+    elements.zoneName.textContent = "BLUE LIGHT";
+    elements.zoneSub.textContent = view.nextLabel
+      ? `MOVES · ${view.nextLabel}`
+      : `ZONE ${view.index + 1}/${view.count} · ${view.zoneLabel}`;
+  }
+
+  const secsText = `${Math.ceil(view.remainingMs / 1000)}s`;
+  if (elements.zoneSecs.textContent !== secsText) {
+    elements.zoneSecs.textContent = secsText;
+  }
+
+  // * Drain the dwell, quantized to 0.1% — equal values skip the style write (60fps caller).
+  const dwellMs = Math.max(1, view.dwellMs || 1);
+  const fillTenths = Math.round((Math.max(0, view.remainingMs) / dwellMs) * 1000);
+  if (fillTenths !== _hudZoneFillTenths) {
+    _hudZoneFillTenths = fillTenths;
+    elements.zoneFill.style.width = `${fillTenths / 10}%`;
+  }
+
+  // * Personal accrual is a second, independent bar: the zone clock drains while this fills.
+  // * Ceil to tenths so the final 100 ms never reads "0.0S" before the award commits.
+  const remainingTenths = Math.ceil(Math.max(0, view.personalRemainingMs || 0) / 100);
+  const personalKey = `${Boolean(view.personalInside)}|${remainingTenths}`;
+  if (personalKey !== _hudZonePersonalKey) {
+    _hudZonePersonalKey = personalKey;
+    const status = view.personalInside ? "SCORING" : "ENTER RING";
+    elements.zonePersonal.textContent = `YOU · ${status} · ${(remainingTenths / 10).toFixed(1)}S TO +1`;
+  }
+  const personalFillTenths = Math.round(Math.max(0, Math.min(1, view.personalProgress01 || 0)) * 1000);
+  if (personalFillTenths !== _hudZonePersonalFillTenths) {
+    _hudZonePersonalFillTenths = personalFillTenths;
+    elements.zonePersonalFill.style.width = `${personalFillTenths / 10}%`;
+  }
+}
+
 /**
  * Display-order tier: local human, other humans, then NPCs.
  * @param {{ kind?: string, connId?: string|null }} row
@@ -1138,7 +1224,7 @@ function syncRowIndicators(entry, isLeader) {
   const slotIndex = entry.slotIndex ?? -1;
   let tier = 0;
   let multiplier = 1;
-  if (slotIndex >= 0) {
+  if (slotIndex >= 0 && !_zoneScoringActive) {
     if (slotIndex === _lastLocalIdx) {
       const state = gameStore.getState();
       if ((state.localComboTier || 0) > 0 && performance.now() < (state.localComboExpiryMs || 0)) {
@@ -1723,6 +1809,11 @@ export function init(options) {
   _lastTimeBeatSecond = null;
   _wasSuddenDeath = false;
   _boostDisplay = null;
+  _zoneScoringActive = false;
+  _hudZoneKey = "";
+  _hudZoneFillTenths = -1;
+  _hudZonePersonalKey = "";
+  _hudZonePersonalFillTenths = -1;
   if (_toastTimeoutId) {
     clearTimeout(_toastTimeoutId);
     _toastTimeoutId = null;
@@ -1826,6 +1917,42 @@ export function init(options) {
   elements.directive.appendChild(directiveRow);
   elements.directive.appendChild(elements.directiveBlurb);
   elements.directive.appendChild(directiveBar);
+
+  // * MODE-01 Blue Light Special chip — its own slot under the directive tag because the
+  // * Living Store keeps running during a Blue Light round and both can be on screen.
+  // * Driven per frame by setHudZone() (frameVisuals → blueLightSpecial view).
+  elements.zone = document.createElement("div");
+  elements.zone.className = "hud-zone";
+  const zoneRow = document.createElement("div");
+  zoneRow.className = "hud-zone-row";
+  elements.zoneName = document.createElement("span");
+  elements.zoneName.className = "hud-zone-name";
+  elements.zoneName.textContent = "BLUE LIGHT";
+  elements.zoneSecs = document.createElement("span");
+  elements.zoneSecs.className = "hud-zone-secs";
+  zoneRow.appendChild(elements.zoneName);
+  zoneRow.appendChild(elements.zoneSecs);
+  elements.zoneSub = document.createElement("span");
+  elements.zoneSub.className = "hud-zone-sub";
+  const zoneBar = document.createElement("div");
+  zoneBar.className = "hud-zone-bar";
+  elements.zoneFill = document.createElement("i");
+  zoneBar.appendChild(elements.zoneFill);
+  elements.zone.appendChild(zoneRow);
+  elements.zone.appendChild(elements.zoneSub);
+  elements.zone.appendChild(zoneBar);
+  elements.zoneObjective = document.createElement("span");
+  elements.zoneObjective.className = "hud-zone-objective";
+  elements.zoneObjective.textContent = "SCORE IN THE CYAN RING · RING-OUTS PAY 0";
+  elements.zone.appendChild(elements.zoneObjective);
+  elements.zonePersonal = document.createElement("span");
+  elements.zonePersonal.className = "hud-zone-personal";
+  const zonePersonalBar = document.createElement("div");
+  zonePersonalBar.className = "hud-zone-bar hud-zone-personal-bar";
+  elements.zonePersonalFill = document.createElement("i");
+  zonePersonalBar.appendChild(elements.zonePersonalFill);
+  elements.zone.appendChild(elements.zonePersonal);
+  elements.zone.appendChild(zonePersonalBar);
 
   elements.scores = document.createElement("div");
   elements.scores.className = "hud-scores";
@@ -2289,6 +2416,7 @@ export function init(options) {
   regions.stage.appendChild(elements.arenaSplash);
   regions.match.appendChild(elements.timer);
   regions.match.appendChild(elements.directive);
+  regions.match.appendChild(elements.zone);
   regions.standings.appendChild(elements.scores);
   regions.events.appendChild(elements.feed);
   regions.pod.appendChild(elements.readyBtn);
@@ -3153,7 +3281,7 @@ function updateComboWidget() {
   const multiplier = state.localComboMultiplier || 1.0;
   const now = performance.now();
 
-  if (tier <= 0 || now >= expiryMs) {
+  if (_zoneScoringActive || tier <= 0 || now >= expiryMs) {
     if (elements.comboBadge.classList.contains("active")) {
       elements.comboBadge.classList.remove("active", "tier-1", "tier-2", "tier-3");
     }
@@ -3268,7 +3396,9 @@ export function addKillFeedEntry(actorName, actorColor, verb, targetName, target
   if (!elements.feed) return;
   const row = document.createElement("div");
   row.className = "hud-feed-row";
-  const emphasis = classifyKillFeedEmphasis(verb, comboTier);
+  const visibleComboTier = _zoneScoringActive ? 0 : comboTier;
+  const visibleComboMultiplier = _zoneScoringActive ? 1 : comboMultiplier;
+  const emphasis = classifyKillFeedEmphasis(verb, visibleComboTier);
   if (emphasis) row.dataset.emphasis = emphasis;
   // * Same luminance floor as the chips — dark custom cart colors must stay
   // * readable on the opaque ink plate (clamp is a no-op for non-hex strings).
@@ -3279,12 +3409,12 @@ export function addKillFeedEntry(actorName, actorColor, verb, targetName, target
   // * Mock 6a prints the streak as its own orange pip between actor and victim,
   // * not as "[3.0x CARNAGE]" glued onto the verb.
   let comboPip = null;
-  if (comboTier > 0 && comboMultiplier > 1.0) {
+  if (visibleComboTier > 0 && visibleComboMultiplier > 1.0) {
     comboPip = document.createElement("span");
     comboPip.className = "hud-feed-pip";
-    comboPip.dataset.tier = String(comboTier);
-    comboPip.textContent = `${comboMultiplier.toFixed(1)}X`;
-    const tierName = comboTier === 1 ? "RAMPAGE" : comboTier === 2 ? "SAVAGE" : "CARNAGE";
+    comboPip.dataset.tier = String(visibleComboTier);
+    comboPip.textContent = `${visibleComboMultiplier.toFixed(1)}X`;
+    const tierName = visibleComboTier === 1 ? "RAMPAGE" : visibleComboTier === 2 ? "SAVAGE" : "CARNAGE";
     comboPip.title = tierName;
   }
 

@@ -149,6 +149,25 @@ function registerProbes(deps) {
   });
 
   registerDiagProbe("announcer", () => gameTeardownHooks.getAnnouncerDebugState());
+  // * MODE-01 Blue Light Special: where the scoring zone is, what it is worth and who is in
+  // * it. Null outside a Blue Light round — a harness steering into the zone reads this.
+  registerDiagProbe("zone", () => {
+    const v = /** @type {any} */ (gameTeardownHooks.getActiveZone());
+    if (!v || !(v.count > 0)) return null;
+    return {
+      zoneLabel: v.zoneLabel,
+      zoneX: round2(v.zoneX),
+      zoneZ: round2(v.zoneZ),
+      index: v.index,
+      count: v.count,
+      remainingMs: Math.round(v.remainingMs),
+      warnRemainingMs: v.warnRemainingMs == null ? null : Math.round(v.warnRemainingMs),
+      nextLabel: v.nextLabel,
+      nextX: round2(v.nextX),
+      nextZ: round2(v.nextZ),
+      occupantsMask: v.occupantsMask,
+    };
+  });
 
   // * Added alongside the net probe (07-17 run 2): "the splash isn't audible" class
   // * of reports needs the audio stack's actual state in the bundle, not a guess.

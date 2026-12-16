@@ -1601,6 +1601,23 @@ const AI_CAUTIOUS_MS = 8000;
  */
 let _levelHazards = null;
 
+/**
+ * MODE-01 Blue Light Special: the scoring-zone objective NPCs contest. Injected by gameBoot
+ * from the Blue Light engine (`getBlueLightView`) so simulation keeps no import edge into
+ * src/modes/. Returns the scratch view (`{ count, zoneX, zoneZ }`) or null when no zone is
+ * scoring this round.
+ * @type {(() => { count: number, zoneX: number, zoneZ: number } | null) | null}
+ */
+let _aiZoneObjective = null;
+
+/**
+ * @param {(() => { count: number, zoneX: number, zoneZ: number } | null) | null} getter
+ * @returns {void}
+ */
+export function setAiZoneObjective(getter) {
+  _aiZoneObjective = typeof getter === "function" ? getter : null;
+}
+
 /** @type {readonly any[] | null} */
 let _levelAcLaunchers = null;
 
@@ -1927,6 +1944,38 @@ export function sampleLevelFloorY(x, z) {
   const surface = _sampleDriveSurface(x, z);
   const y = typeof surface === "number" ? surface : surface?.y;
   return Number.isFinite(y) ? y : null;
+}
+
+/**
+ * Consolidated hazard view of the active level for consumers that only need the *forbidden
+ * regions* — currently MODE-01 zone placement, which must not drop a scoring ring into a
+ * square void, on a podium keep-out, or past the deck edge. Read-only; `null` means the level
+ * published no hazard descriptor (Classic Record's circular annulus, handled by the callee).
+ *
+ * @returns {{
+ *   arenaHalf: number | null,
+ *   squareHoles: ReadonlyArray<{ x: number, z: number }> | null,
+ *   squareHalf: number | null,
+ *   circularKeepOuts: ReadonlyArray<{ x: number, z: number, radius: number, margin?: number }> | null,
+ *   boxKeepOuts: ReadonlyArray<{ x: number, z: number, hx: number, hz: number, margin?: number }> | null,
+ *   isOnSurface: ((x: number, z: number) => boolean) | null,
+ *   sampleFloorY: ((x: number, z: number) => number | null) | null,
+ * } | null}
+ */
+export function getLevelHazards() {
+  // * The four hazard descriptors are separate unions (square voids / octagon / square
+  // * arena / round arena); reading across them needs the loose view.
+  const h = /** @type {any} */ (_levelHazards ?? _octagonHazards ?? _squareArenaHazards ?? _roundArenaHazards);
+  if (!h) return null;
+  return {
+    arenaHalf: h.arenaHalf ?? null,
+    squareHoles: h.squareHoles ?? null,
+    squareHalf: h.half ?? null,
+    circularKeepOuts: h.circularKeepOuts ?? null,
+    boxKeepOuts: h.boxKeepOuts ?? null,
+    isOnSurface: h.isOnSurface ?? null,
+    sampleFloorY: h.sampleFloorY ?? null,
+  };
 }
 
 /**
@@ -3738,9 +3787,80 @@ function ensureAiBehaviorState(cart) {
   }
 }
 
+/** Fraction of the zone radius a bot treats as "comfortably inside" when holding it. */
+const AI_ZONE_HOLD_FRACTION = 0.55;
+/** Rivals within this multiple of the radius are worth shoving while holding the zone. */
+const AI_ZONE_CONTEST_RANGE_MUL = 1.6;
+
+/**
+ * MODE-01 Blue Light Special: per-difficulty chance that a bot commits to the zone instead
+ * of its usual human/patrol roll. Easy drifts in and out, Hard rarely gives it up.
+ * @param {string} difficulty
+ * @returns {number}
+ */
+export function aiZoneContestChance(difficulty) {
+  if (difficulty === "easy") return 0.45;
+  if (difficulty === "hard") return 0.95;
+  return 0.75;
+}
+
+/**
+ * The zone objective for one NPC decision — same `{ x, z, aiDriveIntent }` shape as
+ * {@link pickAiTarget} so every downstream route/clamp/boost path is unchanged.
+ *
+ *   1. Outside the hold margin → drive for the zone centre (bot boost logic then commits at
+ *      rivals within range on the way in).
+ *   2. Inside, with a rival near the zone → ram that rival out of it.
+ *   3. Inside alone → hold the centre until the zone moves.
+ *
+ * @param {any} cart
+ * @param {{ x: number, y: number, z: number }} fromPos
+ * @param {any[] | null} allCarts
+ * @param {{ count: number, zoneX: number, zoneZ: number }} zone Engine view (scratch object).
+ * @param {boolean} cautious
+ * @returns {{ x: number, z: number, aiDriveIntent: "chase" | "patrol" }}
+ */
+export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
+  const radiusM = CONFIG.modes?.blueLightSpecial?.radiusM ?? 6.5;
+  const toZoneX = zone.zoneX - fromPos.x;
+  const toZoneZ = zone.zoneZ - fromPos.z;
+  if (Math.hypot(toZoneX, toZoneZ) > radiusM * AI_ZONE_HOLD_FRACTION) {
+    return { ...clampAiTargetAwayFromHazards(zone.zoneX, zone.zoneZ, cautious), aiDriveIntent: "chase" };
+  }
+
+  const all = allCarts ?? [];
+  const fallY = CONFIG.fall?.yThreshold ?? -10;
+  const nearZone = radiusM * AI_ZONE_CONTEST_RANGE_MUL;
+  let best = null;
+  let bestD2 = Infinity;
+  for (let i = 0; i < all.length; i += 1) {
+    const other = all[i];
+    if (!other || other === cart || other.respawnAtMs != null || other.isSuddenDeathSpectator) continue;
+    if (typeof other.body?.translation !== "function") continue;
+    const op = other.body.translation();
+    if (op.y < fallY) continue;
+    const dzx = op.x - zone.zoneX;
+    const dzz = op.z - zone.zoneZ;
+    if (dzx * dzx + dzz * dzz > nearZone * nearZone) continue;
+    const d2 = (op.x - fromPos.x) ** 2 + (op.z - fromPos.z) ** 2;
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      best = op;
+    }
+  }
+  if (best) {
+    return {
+      ...clampAiTargetAwayFromHazards(best.x, best.z, cautious, { reachOuter: true }),
+      aiDriveIntent: "chase",
+    };
+  }
+  return { x: zone.zoneX, z: zone.zoneZ, aiDriveIntent: "patrol" };
+}
+
 /**
  * Picks a world-space XZ target for one NPC cart.
  *
+ * @param {any} cart
  * @param {{ x: number, y: number, z: number }} fromPos Current cart position.
  * @param {any[]|null} allCarts All slot carts.
  * @param {any[]|null} netSlots Network slot metadata.
@@ -3754,6 +3874,17 @@ function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   const cautious = isAiCautiousPhase(allCarts, netSlots);
   const humanTarget = findNearestHumanTarget(fromPos, allCarts, netSlots, slotIndex);
   const roll = Math.random();
+
+  // * MODE-01: a Blue Light zone outranks every other NPC goal — the zone IS the score.
+  // * Capped by a difficulty roll so bots still trade off hunting a rival nearby.
+  const zoneObjective = _aiZoneObjective?.();
+  if (
+    zoneObjective
+    && zoneObjective.count > 0
+    && Math.random() < aiZoneContestChance(getActiveAiDifficulty())
+  ) {
+    return pickAiZoneTarget(cart, fromPos, allCarts, zoneObjective, cautious);
+  }
 
   const roundState = GameState.getRoundState();
   const isSuddenDeath = roundState.isSuddenDeath;
@@ -3972,7 +4103,9 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       const humanDist = Math.hypot(nearHumanForPause.x - p.x, nearHumanForPause.z - p.z);
       if (humanDist < 9) allowPause = false;
     }
-    if (allowPause && Math.random() < getRandomStopChance(onBackrooms, getActiveAiDifficulty())) {
+    // * MODE-01: a bot idling inside a scoring zone reads as "not contesting it", so the
+    // * random stop is off for the whole round while a zone is live.
+    if (allowPause && !(_aiZoneObjective?.()?.count > 0) && Math.random() < getRandomStopChance(onBackrooms, getActiveAiDifficulty())) {
       cart.aiPauseUntilMs = now + (400 + Math.random() * 700);
       cart.aiLastProgressMs = now;
       // * Don't re-roll a pause the instant this one ends — commit to driving for a beat.

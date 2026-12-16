@@ -127,7 +127,7 @@ preference):
 | Plane | Transport | Carries |
 |---|---|---|
 | Control | WebSocket (`party/index.ts`) | lobby, slots, round lifecycle, WebRTC signaling, `hostSpawn` |
-| Gameplay | WebRTC DataChannel (`src/netcode/p2p.js`) | `hostTransform` (40Hz binary), `clientInput`, `spill`, `directive`, `spillBonus` |
+| Gameplay | WebRTC DataChannel (`src/netcode/p2p.js`) | `hostTransform` (40Hz binary), `clientInput`, `spill`, `directive`, `spillBonus` (MODE-01 adds `MSG.zone` in wave 2 — the enum already has room) |
 
 Kill-feed falls/collisions ride the **JSON tail of the host snapshot**, not a message of their own.
 
@@ -148,17 +148,19 @@ each cell links the subscribing file and anchors on its actual `subscribe` call:
 
 | Store | Subscribers |
 |---|---|
-| `gameStore` | [`gameStore.subscribe`](../../src/analytics/gameplayAnalytics.js) · [`gameStore.subscribe`](../../src/announcer/announcerDirector.js) · [`gameStore.subscribe`](../../src/directives/directiveEngine.js) · [`gameStore.subscribe`](../../src/utils/gameplayDiagnostics.js) |
+| `gameStore` | [`gameStore.subscribe`](../../src/analytics/gameplayAnalytics.js) · [`gameStore.subscribe`](../../src/announcer/announcerDirector.js) · [`gameStore.subscribe`](../../src/directives/directiveEngine.js) · [`gameStore.subscribe`](../../src/modes/blueLightSpecial.js) · [`gameStore.subscribe`](../../src/utils/gameplayDiagnostics.js) |
 | `challengeStore` | [`challengeStore.subscribe`](../../src/analytics/gameplayAnalytics.js) · [`challengeStore.subscribe`](../../src/ui/cart-rave-menu.js) · [`challengeStore.subscribe`](../../src/orchestration/gameBoot.js) · [`challengeStore.subscribe`](../../src/utils/gameplayDiagnostics.js) |
 | `audioStore` | [`audioStore.subscribe`](../../src/audioManager.js) |
 | `unlockStore` | [`unlockStore.subscribe`](../../src/ui/cart-rave-menu.js) · [`unlockStore.subscribe`](../../src/utils/gameplayDiagnostics.js) |
 | `settingsStore`, `cartTuningStore` | read via `getState()`; no subscribers |
 
-(The four `gameStore` cells are four different files — hover the link to see which.)
+(The five `gameStore` cells are five different files — hover the link to see which.
+`blueLightSpecial` only watches `roundPhase` to clear its round latch; it never scores off the
+store.)
 
 **Consequence:** changing what a `gameStore` field means silently changes announcer behavior,
-directive scheduling, and analytics. Those four are the blast radius of every `gameStore` shape
-change. Round-state commands import from `stores/gameStore.js` only (**STORE-1** closed).
+directive scheduling, MODE-01 zone state, and analytics. Those five are the blast radius of
+every `gameStore` shape change. Round-state commands import from `stores/gameStore.js` only (**STORE-1** closed).
 
 ---
 

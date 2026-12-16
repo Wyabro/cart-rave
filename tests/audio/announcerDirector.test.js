@@ -12,6 +12,7 @@ let gameStore;
 let RoundPhase;
 /** @type {import("vitest").Mock} */
 let announce;
+let zoneScoringActive = false;
 
 function announcedIds() {
   return announce.mock.calls.map((call) => call[0]);
@@ -34,6 +35,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ now: 0, toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
 
   announce = vi.fn(() => ({ type: "played" }));
+  zoneScoringActive = false;
   ({ gameStore, RoundPhase } = await import("../../src/stores/gameStore.js"));
   director = await import("../../src/announcer/announcerDirector.js");
 
@@ -42,6 +44,7 @@ beforeEach(async () => {
     announce,
     getNetSlots: () => [{ name: "P1" }, { name: "P2" }, { name: "P3" }, { name: "P4" }],
     getLocalSlotIndex: () => 0,
+    isZoneScoringActive: () => zoneScoringActive,
     getRemainingRoundMs: () => 120000,
   });
   gameStore.setState({ roundPhase: RoundPhase.RUNNING });
@@ -138,6 +141,29 @@ describe("combo tier-up last-announced (PA-COMBO-1)", () => {
     vi.advanceTimersByTime(1500);
     fall({ victimSlotIndex: 3, comboTier: 2 });
     expect(announcedIds()).toEqual([]);
+  });
+});
+
+describe("zone-scoring combo suppression", () => {
+  it("suppresses multiplier lines but preserves ordinary KO feedback and Classic passthrough", () => {
+    zoneScoringActive = true;
+    fall({ comboTier: 0, wasCritical: true });
+    expect(announcedIds()).toEqual(["first_spill"]);
+
+    announce.mockClear();
+    vi.advanceTimersByTime(1500);
+    fall({ victimSlotIndex: 2, comboTier: 3, wasCritical: true });
+    expect(announcedIds()).toEqual(["critical_ko"]); // ordinary hit feedback remains
+
+    announce.mockClear();
+    vi.advanceTimersByTime(1500);
+    fall({ victimSlotIndex: 3, comboTier: 3 });
+    expect(announcedIds()).toEqual([]);
+
+    zoneScoringActive = false;
+    vi.advanceTimersByTime(1500);
+    fall({ victimSlotIndex: 1, comboTier: 3 });
+    expect(announcedIds()).toEqual(["carnage"]);
   });
 });
 

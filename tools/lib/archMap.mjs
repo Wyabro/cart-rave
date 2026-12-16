@@ -79,12 +79,14 @@ export const SYSTEMS = [
       "src/gameContext.js",
       "src/roundClock.js",
       "src/directives/",
+      "src/modes/",
       "src/utils/frameBudget.js",
       "src/utils/podiumEndLatch.js",
     ],
     notes: [
       "runGameLoop receives a deps bundle (GameLoopState / PhysicsStepDeps typedefs) rather than importing main.js — the call graph is main.js → runGameLoop → deps.* → back into main.js.",
       "directiveEngine subscribes to gameStore; a gameStore shape change silently changes directive scheduling.",
+      "src/modes/ holds the match-rules engines (MODE-01 blueLightSpecial = host-scored movable zone, ticked from frameVisuals next to updateDirectiveEngine). It runs on its own accumulated RUNNING time, never roundStartedAtMs, because a Solo pause shifts that value.",
     ],
     edges: [
       { to: "physics-simulation", via: "deps-object", detail: "deps.runFixedPhysicsStep({…}) / deps.getSimulationCallbacks(true) drive the host sim each fixed step." },
@@ -344,7 +346,7 @@ export const SYSTEMS = [
     entry: ["src/stores/gameStore.js"],
     members: ["src/stores/", "src/utils/storage.js"],
     notes: [
-      "gameStore blast radius (grep `gameStore.subscribe`): analytics/gameplayAnalytics, announcer/announcerDirector, directives/directiveEngine, utils/gameplayDiagnostics — changing a gameStore field's meaning changes all four.",
+      "gameStore blast radius (grep `gameStore.subscribe`): analytics/gameplayAnalytics, announcer/announcerDirector, directives/directiveEngine, modes/blueLightSpecial, utils/gameplayDiagnostics — changing a gameStore field's meaning changes all five.",
       "STORE-1 closed: src/gameState.js deleted; named command functions live on stores/gameStore.js.",
       "settingsStore / cartTuningStore are read via getState() only — no subscribers.",
     ],
@@ -478,7 +480,7 @@ export const IMPORTANT_FILES = [
   { path: "src/carts/cartRaveGltf.js", role: "userData state-machine hub (raveGltfPartRole/cartVisual/deathState/followState) — grep the userData key, there are no call edges." },
   { path: "src/config.js", role: "CART_COLORS/PALETTE re-export from shared/palette.js (invariant, do not modify) + the CONFIG knob table incl. CONFIG.round.durationMs (imports ROUND_DURATION_MS)." },
   { path: "src/hud.js", role: "In-game HUD; updateStatus() owns the countdown beat display (COUNTDOWN-SYNC-1). No unit tests — visual-QA gated." },
-  { path: "src/stores/gameStore.js", role: "The highest-blast-radius store: 4 subscribers (analytics, announcer, directives, diagnostics) react to every shape change, all keyed off roundPhase. Named command functions (addScore, syncRoundPhase, pickTimerWinner) live here after STORE-1. The diagnostics subscriber is ?diag-gated, so fewer run in an ordinary session; many more modules poll getState() instead." },
+  { path: "src/stores/gameStore.js", role: "The highest-blast-radius store: 5 subscribers (analytics, announcer, directives, modes/blueLightSpecial, diagnostics) react to every shape change, all keyed off roundPhase. Named command functions (addScore, addScores, syncRoundPhase, pickTimerWinner) live here after STORE-1. addScores is the batched commit MODE-01 zone awards use so a multi-slot tick fires one subscriber pass. The diagnostics subscriber is ?diag-gated, so fewer run in an ordinary session; many more modules poll getState() instead." },
   { path: "party/index.ts", role: "partyserver Durable Object CartRaveServer; onMessage flat MSG.* chain (~801). Relay/room state only — never physics. Pure helpers unit-tested (A5a); DO harness in tests/party-do/ (A5b)." },
   { path: "shared/roundConstants.js", role: "ROUND_DURATION_MS single source (150_000) imported by both config.js and roundValidation.ts." },
   { path: "shared/protocol.js", role: "MSG.* wire keys — the single cross-plane contract; the only shared function surface is these constants." },
@@ -495,7 +497,7 @@ export const FRAGILE_SYSTEMS = [
   { system: "physics-simulation", why: "Rapier is host-AUTHORITATIVE — the host is sole authority for NPCs and remote inputs, but every predicting client steps the same world locally (gameLoop.js client-prediction branch); do not assume the host is the sole peer running physics. castRay exclude wants the object not the .handle (silent exclusion disable — sites: cartOrchestration.js, camera.js; now statically gated across src/ by tests/physics/castRayExcludeGuard.test.js, SEAM-GUARD-1 `27e10ed8`); collision logic must not move server-side." },
   { system: "boot-and-orchestration", why: "STILL FRAGILE (updated SEAM-GUARD-1 `27e10ed8`). The old main.js-closure hazard is gone — MAIN-1 carved it (closed 08-04) and BUNDLE-1 Lever B cut main.js 2,582 → ~1,275 lines, with domain bodies now in src/orchestration/. Those bodies reach the spine through LATE-BOUND slots. FIX-BOOST (`39939e0`) was a hoisted function turned into a `let` stub that `createCartOrchestration` assigns AFTER `HUD.init` — HUD now gets `getLocalCart: () => localCartForConnId()`, which is the required idiom; a by-value capture of the stub still fails silently (boost meter never shows). Hand consumers a wrapper (`() => fn()`), never the binding. Second seam, from BUNDLE-1 Levers C–E: gameBoot / menuPlayEntry / levelOrchestration / netcode+cartOrchestration are behind dynamic imports, so a missing bundle key is a silent no-op inside a lazily-loaded path. The 12 deferred netcode keys plus the full CB-SEAM-1 table (including renamed/composed adapter bodies) are asserted by tests/netcode/netcodeDeferredCallbacks.test.js, and `gameTeardownHooks` parity with `gameBoot.js` (plus DEV missing/unknown key rejection and zero-import guard) is now gated by `GAME_TEARDOWN_HOOK_KEYS` + tests/orchestration/gameTeardownHooks.test.js; other lazily-loaded bundle keys outside those tables are not." },
   { system: "rendering-and-postfx", why: "The composer pass ORDER is load-bearing (toneMapping no-ops without OutputPass; envMapIntensity no-ops against scene.environment — use scene.environmentIntensity). Low-tier `composerBypass` skips the whole stack and tone-maps on the renderer, so a pass-order edit does not affect that path. Ablate + shoot/blackframes before postFX rewrites." },
-  { system: "state-stores", why: "A gameStore field's meaning is depended on by 4 subscribers with no syntactic link, all keyed off roundPhase — changing it silently changes announcer/directive/analytics behavior. The diagnostics subscriber is ?diag-gated (and CHUNK-DEFER-1 loads gameplayDiagnostics only under ?diag), so fewer are live in an ordinary session; many more modules poll getState(), which widens the blast radius of a rename." },
+  { system: "state-stores", why: "A gameStore field's meaning is depended on by 5 subscribers with no syntactic link, all keyed off roundPhase — changing it silently changes announcer/directive/analytics/zone behavior. The diagnostics subscriber is ?diag-gated (and CHUNK-DEFER-1 loads gameplayDiagnostics only under ?diag), so fewer are live in an ordinary session; many more modules poll getState(), which widens the blast radius of a rename." },
 ];
 
 /**
@@ -548,7 +550,7 @@ export const SAFE_MODIFICATION = {
     "physics-simulation": "Host-authoritative — clients predict with the same world; the host owns NPCs + remote inputs. castRay exclude takes the object not .handle (sites: cartOrchestration.js, camera.js). Do not move collision logic server-side. Bot logic edits live here (no bots module).",
     "arenas-levels": "Change level swaps only through the LevelManagerDeps contract; add levels to LEVEL_IMPORTERS (not a barrel import). Arena content is data in arenaCatalog.js.",
     "rendering-and-postfx": "Preserve composer pass order (OutputPass before Arcade; toneMapping depends on it). Bloom's position varies by ?bloompipe — after OutputPass on the default display pipe, before it under hdr. Low-tier composerBypass skips the stack and tone-maps on the renderer. Ablate + shoot/blackframes before large postFX changes. The look is governed by docs/reference/art-direction.md — per-arena exposure/bloom budgets, no global 'keep it dark' number; screen filters are Storerooms-only.",
-    "state-stores": "Treat a gameStore field's meaning as a public contract — its 4 subscribers (all keyed off roundPhase; the diagnostics one is ?diag-gated and CHUNK-DEFER-1-loaded) are the blast radius, and more modules poll getState() on top. Import round-state commands from stores/gameStore.js only (STORE-1 closed).",
+    "state-stores": "Treat a gameStore field's meaning as a public contract — its 5 subscribers (all keyed off roundPhase; the diagnostics one is ?diag-gated and CHUNK-DEFER-1-loaded) are the blast radius, and more modules poll getState() on top. Import round-state commands from stores/gameStore.js only (STORE-1 closed).",
     "audio-music-announcer": "No loudnorm on loops; respect the per-bus loudness targets. Announcer voice assets are data-driven drop-ins. SD music low-pass is shared-Howler-bus surgery.",
     "ui-hud-menu": "index.html is canonical menu markup — never recreate cart-rave-menu.html. hud.js countdown display is presentational; gameplay unlock is gated on phase, not the banner.",
     "input-camera": "No lerp/slerp camera smoothing. Keyboard axis easing must match the analog stick deflection simulation.js reads.",

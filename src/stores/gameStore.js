@@ -69,6 +69,47 @@ export const gameStore = createStore((set, get) => ({
     return endedSuddenDeath;
   },
 
+  /**
+   * Batched {@link addScore}: one commit, one subscriber pass, one leader evaluation.
+   * MODE-01 Blue Light Special awards several slots inside one zone tick, and two separate
+   * `set()` calls made the announcer director evaluate the leaderboard twice per tick.
+   *
+   * Same contract as addScore otherwise: `entries` is a list of `[slotIndex, points]` pairs,
+   * entries with points <= 0 are ignored, and in Sudden Death the FIRST scored slot wins.
+   *
+   * @param {Array<[number, number]>} entries
+   * @param {boolean} [suppressSuddenDeathWin=false]
+   * @returns {boolean} True if this batch ended Sudden Death.
+   */
+  addScores: (entries, suppressSuddenDeathWin = false) => {
+    if (!Array.isArray(entries) || entries.length === 0) return false;
+    const state = get();
+    const currentScores = { ...state.roundScores };
+    const currentHits = { ...state.lastScoringHitAt };
+    const nowMs = getRoundClockNowMs();
+    let winningSlot = null;
+    for (const entry of entries) {
+      if (!Array.isArray(entry)) continue;
+      const slotIndex = entry[0];
+      const points = Number(entry[1]);
+      if (!(points > 0)) continue;
+      if (currentScores[slotIndex] == null) currentScores[slotIndex] = 0;
+      currentScores[slotIndex] += points;
+      currentHits[slotIndex] = nowMs;
+      if (winningSlot === null) winningSlot = slotIndex;
+    }
+    if (winningSlot === null) return false;
+
+    const endedSuddenDeath =
+      state.isSuddenDeath && Boolean(state.suddenDeathWinCallback) && !suppressSuddenDeathWin;
+    // * Same SD-SCORE-STALE-1 ordering as addScore: commit first, callback second.
+    set({ roundScores: currentScores, lastScoringHitAt: currentHits });
+    if (endedSuddenDeath) {
+      state.suddenDeathWinCallback(winningSlot);
+    }
+    return endedSuddenDeath;
+  },
+
   recordHit: (victimSlot, attackerSlotIndex, wasCritical, impactSpeed = 0, fromPodium = false) => {
     const map = new Map(get().lastHitBy);
     map.set(victimSlot, {
@@ -199,6 +240,16 @@ export function syncRoundPhase(phase) {
  */
 export function addScore(slotIndex, points, suppressSuddenDeathWin = false) {
   return gameStore.getState().addScore(slotIndex, points, suppressSuddenDeathWin);
+}
+
+/**
+ * Batched {@link addScore} — one store commit for several slots (MODE-01 zone awards).
+ * @param {Array<[number, number]>} entries
+ * @param {boolean} [suppressSuddenDeathWin=false]
+ * @returns {boolean} True if this batch ended Sudden Death.
+ */
+export function addScores(entries, suppressSuddenDeathWin = false) {
+  return gameStore.getState().addScores(entries, suppressSuddenDeathWin);
 }
 
 /**

@@ -1,0 +1,476 @@
+// blueLightSpecial.test.js — MODE-01 Blue Light Special rules engine.
+//
+// Covers the invariants the mode is built on: elapsed-time accrual that is immune to frame
+// rate and to a frozen loop, per-slot award stagger, leave-to-reset, the zone move cadence
+// and its warn lead, the Sudden Death freeze, and the Classic / no-legal-zone fallbacks.
+
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { CONFIG } from "../../src/config.js";
+import { gameStore } from "../../src/stores/gameStore.js";
+import {
+  initBlueLight,
+  updateBlueLight,
+  getBlueLightView,
+  getBlueLightAccrualForTest,
+  getRulesetKoRewardMultiplier,
+  shiftBlueLightTimersBy,
+  resetBlueLightForTest,
+} from "../../src/modes/blueLightSpecial.js";
+
+const ACCRUAL_MS = 2500;
+const STAGGER_MS = 250;
+const ZONE_COUNT = 3;
+const ROUND_MS = 150000;
+const DWELL_MS = ROUND_MS / ZONE_COUNT;
+const WARN_LEAD_MS = 5000;
+
+/** A flat round deck with four legal candidates (see zoneCandidates.test.js for the math). */
+const FLAT_DECK = {
+  spawnRingRadius: 26.4,
+  spawnAngleOffset: 0,
+  innerRadius: 3.63,
+  deckRadius: 26.4,
+  hazards: null,
+};
+
+/** Candidate ring position for angle index k (matches buildZoneCandidates). */
+function candidateSpot(k) {
+  const ringR = FLAT_DECK.spawnRingRadius * CONFIG.modes.blueLightSpecial.candidateRingFraction;
+  const angle = Math.PI / 4 + (k * Math.PI) / 2;
+  return { x: ringR * Math.cos(angle), z: ringR * Math.sin(angle) };
+}
+
+let calls;
+let carts;
+let deps;
+
+function makeDeps(overrides = {}) {
+  calls = { addScores: [], grantCargo: [] };
+  carts = [null, null, null, null];
+  deps = {
+    getIsHost: () => true,
+    addScores: (entries) => calls.addScores.push(entries.map((e) => [...e])),
+    grantCargo: (entries) => calls.grantCargo.push(entries.map((e) => [...e])),
+    getAllCarts: () => carts,
+    getRulesetId: () => "blueLightSpecial",
+    getArenaZoneParams: () => FLAT_DECK,
+    getFloorY: () => 0,
+    ...overrides,
+  };
+  return deps;
+}
+
+/** Puts a cart at an XZ position (y above the fall plane). */
+function placeCart(slot, x, z, y = 0) {
+  carts[slot] = { body: { translation: () => ({ x, y, z }) } };
+}
+
+function removeCart(slot) {
+  carts[slot] = null;
+}
+
+function totalPoints() {
+  let sum = 0;
+  for (const batch of calls.addScores) for (const [, pts] of batch) sum += pts;
+  return sum;
+}
+
+/** Distinct zone centres the schedule will use — read off the live view over a round. */
+function zoneAt(zeroBasedIndex) {
+  return candidateSpot(zeroBasedIndex);
+}
+
+function setRunning() {
+  gameStore.setState({
+    roundPhase: "running",
+    roundStartedAtMs: 1000,
+    isSuddenDeath: false,
+    // Fresh scores so a previous case cannot leak into this one.
+    roundScores: { 0: 0, 1: 0, 2: 0, 3: 0 },
+    lastScoringHitAt: { 0: 0, 1: 0, 2: 0, 3: 0 },
+  });
+}
+
+/** Runs `ms` of ticks at a fixed frame interval, returning the last nowMs. */
+function runTicks(fromMs, ms, stepMs, localSlotIndex = 0) {
+  let now = fromMs;
+  const end = fromMs + ms;
+  // The first tick only opens the round/computes the initial state.
+  updateBlueLight(now, localSlotIndex);
+  while (now < end) {
+    now = Math.min(end, now + stepMs);
+    updateBlueLight(now, localSlotIndex);
+  }
+  return now;
+}
+
+beforeEach(() => {
+  // * Fixed jitter so the schedule is deterministic: pick 0, then 1, then 0 (avoid-repeat).
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  resetBlueLightForTest();
+  initBlueLight(makeDeps());
+  CONFIG.modes.blueLightSpecial = {
+    ...CONFIG.modes.blueLightSpecial,
+    enabled: true,
+    zoneCount: ZONE_COUNT,
+    warnLeadMs: WARN_LEAD_MS,
+    accrualMs: ACCRUAL_MS,
+    staggerMs: STAGGER_MS,
+    grantsCargo: true,
+  };
+  CONFIG.round = { ...CONFIG.round, durationMs: ROUND_MS };
+  setRunning();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  resetBlueLightForTest();
+  gameStore.setState({ roundPhase: "lobby", roundStartedAtMs: 0, isSuddenDeath: false });
+});
+
+describe("round open", () => {
+  it("opens the first zone on the first RUNNING frame with a full dwell", () => {
+    updateBlueLight(0);
+    const view = getBlueLightView();
+    expect(view).not.toBeNull();
+    expect(view.index).toBe(0);
+    expect(view.count).toBe(ZONE_COUNT);
+    expect(view.remainingMs).toBe(DWELL_MS);
+    expect(view.warnRemainingMs).toBeNull();
+  });
+
+  it("scores nothing before anyone is in the zone", () => {
+    runTicks(0, 20000, 16);
+    expect(calls.addScores).toEqual([]);
+  });
+
+  it("clears the view outside the RUNNING phase", () => {
+    updateBlueLight(0);
+    expect(getBlueLightView()).not.toBeNull();
+    gameStore.setState({ roundPhase: "podium" });
+    updateBlueLight(16);
+    expect(getBlueLightView()).toBeNull();
+  });
+});
+
+describe("accrual", () => {
+  it("awards a slot's first point at accrualMs and staggers the next slot by staggerMs", () => {
+    const zone = zoneAt(0);
+    placeCart(0, zone.x, zone.z);
+    placeCart(1, zone.x, zone.z);
+
+    let now = runTicks(0, ACCRUAL_MS, 50);
+    expect(calls.addScores).toEqual([[[0, 1]]]); // slot 0 only
+
+    now = runTicks(now, STAGGER_MS, 50);
+    expect(calls.addScores).toEqual([[[0, 1]], [[1, 1]]]);
+  });
+
+  it("is frame-interval invariant: a 12s stay is worth 4 points at 30, 60 and 144 Hz", () => {
+    for (const stepMs of [1000 / 30, 1000 / 60, 1000 / 144]) {
+      resetBlueLightForTest();
+      calls.addScores.length = 0;
+      setRunning();
+      const zone = zoneAt(0);
+      placeCart(0, zone.x, zone.z);
+      runTicks(0, 12000, stepMs);
+      expect(totalPoints()).toBe(4); // 12s / 2.5s
+    }
+  });
+
+  it("never credits more than MAX_TICK (100 ms) after a frozen-loop gap", () => {
+    const zone = zoneAt(0);
+    placeCart(0, zone.x, zone.z);
+    updateBlueLight(0); // opens the round
+    // A 10 second gap (backgrounded tab) must not bank 10s of accrual.
+    updateBlueLight(10000);
+    expect(getBlueLightAccrualForTest().msInside[0]).toBe(100);
+    expect(calls.addScores).toEqual([]);
+  });
+
+  it("keeps the accrual when a cart leaves and comes back (presence is cumulative)", () => {
+    // * Playtest 2026-12: driving through the ring has to pay. Only the zone MOVE clears it.
+    const zone = zoneAt(0);
+    placeCart(0, zone.x, zone.z);
+    let now = runTicks(0, ACCRUAL_MS - 200, 50);
+    expect(calls.addScores).toEqual([]);
+    removeCart(0);
+    now = runTicks(now, 5000, 50); // long gone, no reset
+    placeCart(0, zone.x, zone.z);
+    now = runTicks(now, 600, 50);
+    expect(totalPoints()).toBe(1); // the earlier 2.3s still counted
+  });
+
+  it("accumulates presence across several short visits", () => {
+    const zone = zoneAt(0);
+    let now = 0;
+    updateBlueLight(0);
+    // * Five 600 ms visits spread over the same zone: 3 s total → one point at 2.5 s.
+    for (let i = 0; i < 5; i += 1) {
+      placeCart(0, zone.x, zone.z);
+      now = runTicks(now, 600, 50);
+      removeCart(0);
+      now = runTicks(now, 400, 50);
+    }
+    expect(totalPoints()).toBe(1);
+  });
+
+  it("does not score a cart below the fall plane", () => {
+    const zone = zoneAt(0);
+    placeCart(0, zone.x, zone.z, -50);
+    runTicks(0, ACCRUAL_MS + 500, 50);
+    expect(calls.addScores).toEqual([]);
+  });
+
+  it("does not score a cart outside the radius", () => {
+    const zone = zoneAt(0);
+    placeCart(0, zone.x + CONFIG.modes.blueLightSpecial.radiusM + 0.5, zone.z);
+    runTicks(0, ACCRUAL_MS * 2, 50);
+    expect(calls.addScores).toEqual([]);
+  });
+
+  it("mirrors every award into life cargo while grantsCargo is on", () => {
+    const zone = zoneAt(0);
+    placeCart(0, zone.x, zone.z);
+    runTicks(0, ACCRUAL_MS * 2, 50);
+    expect(calls.grantCargo).toEqual(calls.addScores);
+  });
+
+  it("leaves life cargo alone when grantsCargo is off", () => {
+    CONFIG.modes.blueLightSpecial.grantsCargo = false;
+    const zone = zoneAt(0);
+    placeCart(0, zone.x, zone.z);
+    runTicks(0, ACCRUAL_MS * 2, 50);
+    expect(totalPoints()).toBeGreaterThan(0);
+    expect(calls.grantCargo).toEqual([]);
+  });
+
+  it("awards through the injected addScores only on the host", () => {
+    deps.getIsHost = () => false;
+    const zone = zoneAt(0);
+    placeCart(0, zone.x, zone.z);
+    runTicks(0, ACCRUAL_MS * 2, 50);
+    expect(calls.addScores).toEqual([]);
+  });
+});
+
+describe("personal HUD progress", () => {
+  it("tracks the selected slot's staggered first award, then each full accrual segment", () => {
+    const zone = zoneAt(0);
+    placeCart(1, zone.x, zone.z);
+    let now = runTicks(0, 1000, 50, 1);
+    let view = getBlueLightView();
+    expect(view.personalInside).toBe(true);
+    expect(view.personalRemainingMs).toBe(1750); // 2500 ms + slot 1's 250 ms stagger
+    expect(view.personalProgress01).toBeCloseTo(1000 / 2750, 5);
+
+    now = runTicks(now, 1750, 50, 1);
+    view = getBlueLightView();
+    expect(totalPoints()).toBe(1);
+    expect(view.personalRemainingMs).toBe(ACCRUAL_MS);
+    expect(view.personalProgress01).toBe(0);
+
+    runTicks(now, 1000, 50, 1);
+    view = getBlueLightView();
+    expect(view.personalRemainingMs).toBe(1500);
+    expect(view.personalProgress01).toBeCloseTo(0.4, 5);
+  });
+
+  it("keeps accumulated progress while the local cart is outside, without advancing it", () => {
+    const zone = zoneAt(0);
+    placeCart(2, zone.x, zone.z);
+    let now = runTicks(0, 1000, 50, 2);
+    expect(getBlueLightView().personalInside).toBe(true);
+
+    removeCart(2);
+    now = runTicks(now, 500, 50, 2);
+    const view = getBlueLightView();
+    expect(view.personalInside).toBe(false);
+    expect(view.personalRemainingMs).toBe(2000); // first threshold for slot 2 is 3000 ms
+    expect(view.personalProgress01).toBeCloseTo(1 / 3, 5);
+    expect(getBlueLightAccrualForTest().msInside[0]).toBe(0); // no cross-slot HUD leakage
+  });
+
+  it("resets personal progress and remaining time when the zone moves", () => {
+    const zone = zoneAt(0);
+    placeCart(3, zone.x, zone.z);
+    let now = runTicks(0, 1000, 50, 3);
+    expect(getBlueLightView().personalProgress01).toBeGreaterThan(0);
+
+    removeCart(3);
+    runTicks(now, DWELL_MS - 1000, 100, 3);
+    const view = getBlueLightView();
+    expect(view.index).toBe(1);
+    expect(view.personalInside).toBe(false);
+    expect(view.personalProgress01).toBe(0);
+    expect(view.personalRemainingMs).toBe(ACCRUAL_MS + 3 * STAGGER_MS);
+  });
+});
+
+describe("zone movement", () => {
+  it("keeps the schedule aligned with the round through 200 ms frames", () => {
+    runTicks(0, DWELL_MS, 200);
+    expect(getBlueLightAccrualForTest().runningMs).toBe(DWELL_MS);
+    expect(getBlueLightView().index).toBe(1);
+    expect(getBlueLightView().remainingMs).toBe(DWELL_MS);
+  });
+
+  it("assigns no pre-boundary time to a cart already standing at the next target", () => {
+    const next = zoneAt(1);
+    placeCart(0, next.x, next.z);
+    let now = runTicks(0, DWELL_MS - 50, 50);
+    now = runTicks(now, 50, 50);
+    expect(getBlueLightView().index).toBe(1);
+    expect(getBlueLightAccrualForTest().msInside[0]).toBe(0);
+    runTicks(now, 100, 50);
+    expect(getBlueLightAccrualForTest().msInside[0]).toBe(100);
+  });
+
+  it("warns warnLeadMs before the move and teleports exactly on the dwell boundary", () => {
+    let now = runTicks(0, DWELL_MS - WARN_LEAD_MS - 100, 50);
+    expect(getBlueLightView().warnRemainingMs).toBeNull();
+    expect(getBlueLightView().index).toBe(0);
+
+    now = runTicks(now, 200, 50);
+    expect(getBlueLightView().warnRemainingMs).not.toBeNull();
+    expect(getBlueLightView().nextLabel).not.toBeNull();
+    expect(getBlueLightView().index).toBe(0); // still the old zone
+
+    now = runTicks(now, WARN_LEAD_MS + 100, 50);
+    expect(getBlueLightView().index).toBe(1);
+    expect(getBlueLightView().warnRemainingMs).toBeNull();
+  });
+
+  it("moves to a different candidate and never repeats back-to-back", () => {
+    // * Math.random() is pinned to 0, so the avoid-repeat rule pins the schedule to
+    // * candidate 0 → 1 → 0: SE, SW, SE (candidate k sits at 45° + k·90°).
+    const zones = [];
+    let now = 0;
+    updateBlueLight(0);
+    zones.push(getBlueLightView().zoneLabel);
+    for (let i = 1; i < ZONE_COUNT; i += 1) {
+      now = runTicks(now, DWELL_MS, 100);
+      zones.push(getBlueLightView().zoneLabel);
+    }
+    expect(zones).toEqual(["SE", "SW", "SE"]);
+  });
+
+  it("keeps the last zone open through the closing horn (no phantom move)", () => {
+    runTicks(0, DWELL_MS * 3 + 5000, 100);
+    const view = getBlueLightView();
+    expect(view.index).toBe(ZONE_COUNT - 1);
+    expect(view.warnRemainingMs).toBeNull();
+  });
+
+  it("resets accrual on the move so a cart standing in the new zone starts from zero", () => {
+    // * A cart parked on candidate 1, which is the second zone in the pinned schedule.
+    const next = zoneAt(1);
+    placeCart(0, next.x, next.z);
+    let now = runTicks(0, DWELL_MS - 100, 50); // zone 0 open, cart elsewhere
+    expect(calls.addScores).toEqual([]);
+    now = runTicks(now, 200 + ACCRUAL_MS - 500, 50); // zone 1 just opened
+    expect(calls.addScores).toEqual([]); // not instant: the dwell paid nothing retroactively
+    now = runTicks(now, 600, 50);
+    expect(totalPoints()).toBe(1);
+  });
+});
+
+describe("Sudden Death stays a zone race", () => {
+  it("keeps accruing in Sudden Death so the next zone point can end the round", () => {
+    // * KO points are 0 under Blue Light (getRulesetKoRewardMultiplier), so SD cannot be
+    // * decided by a ring-out — the zone has to keep scoring or the round would stall.
+    const zone = zoneAt(0);
+    placeCart(0, zone.x, zone.z);
+    let now = runTicks(0, 3000, 50);
+    gameStore.setState({ isSuddenDeath: true });
+    now = runTicks(now, 1500, 50);
+    expect(totalPoints()).toBe(1);
+    expect(getBlueLightView().index).toBe(0);
+  });
+
+  it("keeps the zone schedule running through Sudden Death", () => {
+    updateBlueLight(0);
+    gameStore.setState({ isSuddenDeath: true });
+    runTicks(0, DWELL_MS + 500, 100);
+    expect(getBlueLightView().index).toBe(1);
+  });
+});
+
+describe("KO reward gate", () => {
+  it("pays nothing for a ring-out while the zone is live", () => {
+    updateBlueLight(0);
+    expect(getRulesetKoRewardMultiplier()).toBe(0);
+  });
+
+  it("leaves Classic KO rewards alone", () => {
+    deps.getRulesetId = () => "classic";
+    updateBlueLight(0);
+    expect(getRulesetKoRewardMultiplier()).toBe(1);
+  });
+
+  it("leaves KO rewards alone when the arena offered no legal zone", () => {
+    deps.getArenaZoneParams = () => ({ ...FLAT_DECK, deckRadius: 6 });
+    updateBlueLight(0);
+    expect(getRulesetKoRewardMultiplier()).toBe(1);
+  });
+});
+
+describe("frozen states", () => {
+  it("excludes the paused span while preserving full slow-frame schedule deltas", () => {
+    let now = runTicks(0, 30000, 50);
+    shiftBlueLightTimersBy(10000);
+    now += 10050;
+    updateBlueLight(now);
+    expect(getBlueLightAccrualForTest().runningMs).toBe(30050);
+    expect(getBlueLightView().index).toBe(0);
+  });
+
+  it("a Solo pause/resume round clock shift does not restart the round", () => {
+    // * roundLifecycle.handleSoloPauseOverlay shifts roundStartedAtMs by the paused time.
+    const zone = zoneAt(0);
+    placeCart(0, zone.x, zone.z);
+    let now = runTicks(0, 30000, 50);
+    expect(getBlueLightView().index).toBe(0);
+    gameStore.setState({ roundStartedAtMs: 30000 });
+    now = runTicks(now, 100, 50);
+    expect(getBlueLightView().index).toBe(0); // same zone, not back to a fresh round
+    expect(getBlueLightAccrualForTest().runningMs).toBeGreaterThan(30000);
+  });
+
+  it("starts a fresh round when the phase re-enters RUNNING", () => {
+    let now = runTicks(0, DWELL_MS + 500, 100);
+    expect(getBlueLightView().index).toBe(1);
+    gameStore.setState({ roundPhase: "podium" });
+    updateBlueLight(now);
+    expect(getBlueLightView()).toBeNull();
+    setRunning();
+    updateBlueLight(now + 16);
+    expect(getBlueLightView().index).toBe(0);
+  });
+});
+
+describe("fallbacks", () => {
+  it("does nothing under the Classic ruleset", () => {
+    deps.getRulesetId = () => "classic";
+    const zone = zoneAt(0);
+    placeCart(0, zone.x, zone.z);
+    runTicks(0, ACCRUAL_MS * 2, 50);
+    expect(getBlueLightView()).toBeNull();
+    expect(calls.addScores).toEqual([]);
+  });
+
+  it("falls back to Classic when the arena yields no legal zone", () => {
+    deps.getArenaZoneParams = () => ({ ...FLAT_DECK, deckRadius: 6 });
+    const zone = zoneAt(0);
+    placeCart(0, zone.x, zone.z);
+    runTicks(0, ACCRUAL_MS * 2, 50);
+    expect(getBlueLightView()).toBeNull();
+    expect(calls.addScores).toEqual([]);
+  });
+
+  it("does nothing when the mode is disabled in config", () => {
+    CONFIG.modes.blueLightSpecial.enabled = false;
+    runTicks(0, 5000, 50);
+    expect(getBlueLightView()).toBeNull();
+  });
+});

@@ -115,6 +115,12 @@ No client reactor reads a field that isn't available to it today.
 hole / Storerooms corner voids at 2; perimeter edge at 1; Sundial **high ground** +1 when the
 crediting ram was from the podium). `reward.total` is what the host's `addScore` adds.
 
+Two optional injected multipliers ride on top of the combo multiplier, so this leaf module keeps
+no imports: `getDirectiveKoRewardMultiplier` (Living Store **Double Bag**) and
+`getRulesetKoRewardMultiplier` — **0** during a MODE-01 Blue Light Special round, where the zone
+is the only score and a ring-out still launches, spills and feeds but pays nothing. Both default
+to 1 when unwired or inactive.
+
 ## Reactor catalog
 
 Reactors run in `DEFAULT_KO_REACTORS` order: **match stats → challenge → local kill-confirm →
@@ -149,7 +155,7 @@ Full Living Store writeup: [`living-store.md`](./living-store.md).
   after groceries update. Overflow / spill-rush PA lines fire from cargoLoad, not from KO reactors.
 - **PA Directives** (`src/directives/`) — host mini-mutators. **Double Bag** multiplies KO
   `reward.total` via `getDirectiveKoRewardMultiplier` injected into `buildKOEvent` (leaf stays pure);
-  effective `reward.multiplier` reports combo × directive. **Spill Bonus** awards +1 on the host
+  effective `reward.multiplier` reports combo × directive. **Spill Bonus** is excluded while a Blue Light zone is active. Classic awards +1 on the host
   `addScore` path for attributed forced spills (window-checked); float/feed presentation for that
   bonus is a known follow-up.
 - **Lifetime unlocks** — challenge/unlock progression listens to KO-derived events via existing

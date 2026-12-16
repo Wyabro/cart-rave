@@ -105,7 +105,9 @@ import {
   triggerThemedBasketSpill,
 } from "../effects/basketVisuals.js";
 import { dispatchKOEvent } from "../scoring/koReactors.js";
-import { armSpillBoost, shiftCargoLatchBy, stripLifeCargo } from "../cargoLoad.js";
+import { armSpillBoost, grantLifeCargoForSlot, shiftCargoLatchBy, stripLifeCargo } from "../cargoLoad.js";
+import { initBlueLight, getBlueLightView } from "../modes/blueLightSpecial.js";
+import { getActiveRulesetId } from "../modes/ruleset.js";
 import {
   applyRemoteDirective,
   clearDirectiveOnHostMigration,
@@ -269,6 +271,8 @@ export function bootGameSystems(ctx) {
     stopArenaAmbience: () => ArenaAmbience.stopArenaAmbience(),
     // * BUNDLE-1 Lever E, third edge — F8 diag probes, read-only.
     getAnnouncerDebugState: () => getAnnouncerDebugState(),
+    // * MODE-01: same scratch view the ring/HUD read, for the ?diag zone probe.
+    getActiveZone: () => getBlueLightView(),
     getActiveDirective: () => getActiveDirective(),
   });
 
@@ -417,6 +421,7 @@ export function bootGameSystems(ctx) {
     announce,
     getNetSlots: () => Netcode.getNetSlots(),
     getLocalSlotIndex: () => Netcode.strictSlotIndexForConn(Netcode.getYouConnId()),
+    isZoneScoringActive: () => getBlueLightView() !== null,
     getRemainingRoundMs: () => {
       const rs = GameState.getRoundState();
       if (rs.phase !== "running" || rs.isSuddenDeath || !rs.startedAtMs) return null;
@@ -434,6 +439,7 @@ export function bootGameSystems(ctx) {
   // * one-shot over the DataChannel, and every peer applies/restores the same CONFIG
   // * overrides locally. Ticked per frame from frameVisuals.
   initDirectiveEngine({
+    isZoneScoringActive: () => getBlueLightView() !== null,
     getIsHost: () => Netcode.getIsHost(),
     sendP2PEvent: (payload) => Netcode.sendP2PEvent(payload),
     announce,
@@ -443,6 +449,34 @@ export function bootGameSystems(ctx) {
     // * Host-local presentation; non-hosts get the same path via MSG.spillBonus.
     onSpillBonusAward: (award) => cart.presentSpillBonusAward(award),
   });
+
+  // * MODE-01 Blue Light Special — the host scores a movable floor zone (wave 1: Solo).
+  // * Geometry comes from the active level's config + hazard descriptor, so a candidate that
+  // * would sit in a void, on a podium keep-out or past the deck edge is rejected at pick time.
+  initBlueLight({
+    getIsHost: () => Netcode.getIsHost(),
+    addScores: GameState.addScores,
+    grantCargo: (entries) => {
+      for (const [slotIndex, points] of entries) {
+        grantLifeCargoForSlot(refs.allCartsRef, slotIndex, points);
+      }
+    },
+    getAllCarts: () => refs.allCartsRef,
+    getRulesetId: () => getActiveRulesetId(Netcode.detectGameMode()),
+    getArenaZoneParams: () => ({
+      spawnRingRadius: CONFIG.cart.spawnRingRadius,
+      spawnAngleOffset: CONFIG.cart.spawnAngleOffset ?? 0,
+      innerRadius: CONFIG.record.innerRadius,
+      deckRadius: CONFIG.record.radius,
+      hazards: Simulation.getLevelHazards(),
+    }),
+    onInvalidLayout: () => {
+      window.CartRave?.showToast?.("This arena can't host Blue Light Special. Classic rules are on.", 6000);
+    },
+    getFloorY: (x, z) => Simulation.sampleLevelFloorY(x, z),
+  });
+  // * NPCs contest the zone: the host bot AI reads the same scratch view the ring and HUD do.
+  Simulation.setAiZoneObjective(() => getBlueLightView());
 
 
   // * Register all SFX via Howler (pooled, spatial-ready). Opus is the single

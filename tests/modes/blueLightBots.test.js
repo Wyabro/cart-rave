@@ -1,0 +1,97 @@
+// @vitest-environment happy-dom
+// blueLightBots.test.js — MODE-01: NPCs must be motivated to hold the zone.
+//
+// pickAiZoneTarget is the whole objective: drive to the zone from outside, shove a rival out
+// of it when one is near, otherwise hold the centre. Damage-free — only the returned target
+// and intent are asserted, so the physics/boost paths stay out of the unit.
+
+import { describe, it, expect, beforeEach } from "vitest";
+import { CONFIG } from "../../src/config.js";
+import { pickAiZoneTarget, aiZoneContestChance, setAiZoneObjective } from "../../src/simulation.js";
+
+const RADIUS = CONFIG.modes.blueLightSpecial.radiusM;
+const ZONE = { count: 3, zoneX: 10, zoneZ: 10 };
+
+function cartAt(x, z, extra = {}) {
+  return {
+    body: { translation: () => ({ x, y: 0, z }) },
+    respawnAtMs: null,
+    isSuddenDeathSpectator: false,
+    ...extra,
+  };
+}
+
+const npc = cartAt(0, 0);
+
+beforeEach(() => {
+  setAiZoneObjective(null);
+});
+
+describe("pickAiZoneTarget — approach", () => {
+  it("drives for the zone centre when outside it", () => {
+    const from = { x: 0, y: 0, z: 0 };
+    const target = pickAiZoneTarget(npc, from, [npc], ZONE, false);
+    expect(target.aiDriveIntent).toBe("chase");
+    expect(Math.hypot(target.x - ZONE.zoneX, target.z - ZONE.zoneZ)).toBeLessThan(0.5);
+  });
+
+  it("treats the rim band as still-outside so a bot on the edge commits inward", () => {
+    const from = { x: ZONE.zoneX + RADIUS * 0.8, y: 0, z: ZONE.zoneZ };
+    const target = pickAiZoneTarget(npc, from, [npc], ZONE, false);
+    expect(target.aiDriveIntent).toBe("chase");
+    expect(Math.hypot(target.x - ZONE.zoneX, target.z - ZONE.zoneZ)).toBeLessThan(0.5);
+  });
+});
+
+describe("pickAiZoneTarget — hold and contest", () => {
+  it("holds the centre when nothing else is in the zone", () => {
+    const from = { x: ZONE.zoneX + 1, y: 0, z: ZONE.zoneZ };
+    const target = pickAiZoneTarget(npc, from, [npc], ZONE, false);
+    expect(target.aiDriveIntent).toBe("patrol");
+    expect(target.x).toBeCloseTo(ZONE.zoneX, 5);
+    expect(target.z).toBeCloseTo(ZONE.zoneZ, 5);
+  });
+
+  it("rams the nearest rival that is contesting the zone", () => {
+    const from = { x: ZONE.zoneX + 1, y: 0, z: ZONE.zoneZ };
+    const nearRival = cartAt(ZONE.zoneX - 3, ZONE.zoneZ + 1);
+    const farRival = cartAt(ZONE.zoneX + 2, ZONE.zoneZ);
+    const target = pickAiZoneTarget(npc, from, [npc, farRival, nearRival], ZONE, false);
+    expect(target.aiDriveIntent).toBe("chase");
+    expect(Math.hypot(target.x - ZONE.zoneX, target.z - ZONE.zoneZ)).toBeLessThan(
+      Math.hypot(nearRival.body.translation().x - ZONE.zoneX, nearRival.body.translation().z - ZONE.zoneZ),
+    );
+  });
+
+  it("ignores a rival parked well outside the zone", () => {
+    const from = { x: ZONE.zoneX + 1, y: 0, z: ZONE.zoneZ };
+    const outsider = cartAt(ZONE.zoneX + RADIUS * 2.5, ZONE.zoneZ);
+    const target = pickAiZoneTarget(npc, from, [npc, outsider], ZONE, false);
+    expect(target.aiDriveIntent).toBe("patrol");
+    expect(target.x).toBeCloseTo(ZONE.zoneX, 5);
+  });
+
+  it("ignores a fallen or spectating rival", () => {
+    const from = { x: ZONE.zoneX + 1, y: 0, z: ZONE.zoneZ };
+    const fallen = cartAt(ZONE.zoneX - 2, ZONE.zoneZ, {
+      body: { translation: () => ({ x: ZONE.zoneX - 2, y: -50, z: ZONE.zoneZ }) },
+    });
+    const spectator = cartAt(ZONE.zoneX - 2, ZONE.zoneZ, { isSuddenDeathSpectator: true });
+    const target = pickAiZoneTarget(npc, from, [npc, fallen, spectator], ZONE, false);
+    expect(target.aiDriveIntent).toBe("patrol");
+  });
+});
+
+describe("aiZoneContestChance", () => {
+  it("scales with difficulty and stays a probability", () => {
+    const easy = aiZoneContestChance("easy");
+    const medium = aiZoneContestChance("medium");
+    const hard = aiZoneContestChance("hard");
+    expect(easy).toBeLessThan(medium);
+    expect(medium).toBeLessThan(hard);
+    for (const p of [easy, medium, hard]) {
+      expect(p).toBeGreaterThan(0);
+      expect(p).toBeLessThanOrEqual(1);
+    }
+  });
+});

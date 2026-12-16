@@ -15,6 +15,8 @@ import * as GroceryPool from "./effects/groceryPool.js";
 import { updateCargoLoad } from "./cargoLoad.js";
 import { updateBasketVisuals } from "./effects/basketVisuals.js";
 import { updateDirectiveEngine, getActiveDirective } from "./directives/directiveEngine.js";
+import { updateBlueLight, getBlueLightView } from "./modes/blueLightSpecial.js";
+import { updateBlueLightVisuals } from "./modes/blueLightVisuals.js";
 import { updateWaterDeathFx } from "./effects/waterDeathFx.js";
 import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
 import { getWebGpuUltraFx } from "./scene.js";
@@ -30,6 +32,9 @@ import { applyDisplayPoseFollow } from "./netcode/displayPoseFollow.js";
 
 /** Last round phase seen by results overlay — used to hide overlay once when leaving podium. */
 let lastResultsOverlayPhase = null;
+
+/** This frame's Blue Light view (module scratch — reassigned per frame, never retained). */
+let _blueLightView = null;
 
 const _interpPrevQuat = new THREE.Quaternion();
 const _interpCurrQuat = new THREE.Quaternion();
@@ -211,6 +216,7 @@ function syncCartMeshFromPhysics(cart, alpha, visualOffset) {
  * @property {any | null | undefined} leaderHum
  * @property {any} HUD
  * @property {() => string | null} getYouConnId
+ * @property {(x: number, z: number) => number | null} [getFloorY] Arena height sampler for zone rings.
  * @property {() => void} updateResultsOverlay
  * @property {() => void} positionNameLabels
  * @property {import("three/examples/jsm/postprocessing/EffectComposer.js").EffectComposer} composer
@@ -280,6 +286,20 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     updateDirectiveEngine(now);
     // * Directive countdown chip under the round timer (hides itself when none active).
     deps.HUD?.setHudDirective?.(getActiveDirective(), now);
+
+    // * MODE-01 Blue Light Special — host scores the zone; the ring, the next-target ghost
+    // * and the HUD chip all read the same scratch view. Non-Solo rounds resolve to Classic
+    // * until wave 2 carries the ruleset over host_round.
+    updateBlueLight(now, localSlotIndexThisFrame);
+    _blueLightView = getBlueLightView();
+    deps.HUD?.setHudZone?.(_blueLightView);
+    updateBlueLightVisuals(
+      _blueLightView,
+      deps.scene,
+      now,
+      deps.CONFIG.modes.blueLightSpecial.radiusM,
+      deps.getFloorY,
+    );
   });
 
   const usePhysicsInterp = physicsAlpha != null;

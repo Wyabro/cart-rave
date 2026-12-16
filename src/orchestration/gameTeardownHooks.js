@@ -34,6 +34,7 @@
  * @property {() => void} stopArenaAmbience ambience/arenaAmbience
  * @property {() => unknown} getAnnouncerDebugState announcer/announcerManager (F8 diag probe)
  * @property {() => unknown} getActiveDirective directives/directiveEngine (F8 diag probe)
+ * @property {() => unknown} getActiveZone modes/blueLightSpecial view (F8 diag probe, MODE-01)
  */
 
 /**
@@ -63,6 +64,8 @@ export const gameTeardownHooks = {
   // * probe already renders null as "absent" in the F8 bundle.
   getAnnouncerDebugState: () => null,
   getActiveDirective: () => null,
+  // * MODE-01 Blue Light Special scratch view, or null when no zone is scoring.
+  getActiveZone: () => null,
   // ⚠ Read these THROUGH the table (see the note above) — destructuring either one at
   // import time latches the null forever, which would silently blank the F8 probe.
 };
