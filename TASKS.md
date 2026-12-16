@@ -29,7 +29,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 | STORE-ART-01 | Codex | Review | [Six directions](docs/planning/arena-polish-review.md) and [material rule](docs/reference/art-direction.md) recorded. Local Storerooms chunk DYioMjKk built. QA 2951/2951 after permission retry. Four comparisons in .diag-captures/store14/review.html. Shelf ends, pit fade, center light and surface maps changed. Collision shapes retained. Wyatt reviews appearance. Kimi checks Low/High and frame times after basket QA. |
 | ARENA-ART-REVIEW | Codex | Reviewed | [Six saved-frame reviews](docs/planning/arena-polish-review.md) complete. PORT-03B TF3VuAJR shows gray Test Arena in slot six. Checkout is Solo preview only. Kimi checks build coverage before Wyatt runs [session E](PLAYTEST.md#e--arena-polish). All play verdicts open. |
 | RAVE-PERF-02 | Gemini Neon | Ready | Reduce Cart Rave load and frame times across all presets. Compare matched runs and preserve Ultra. |
-| MODE-01 | Gemini Neon | Ready | Add Blue Light Special, shared mode selection, objective display, zone bots and host scoring. Verify Classic still works in Solo and friends rooms. |
+| MODE-01 | Gemini Neon | Review | Local Solo prototype includes zone bots and the Spill Bonus fix. [Audit and acceptance checks](docs/planning/mode-01-audit.md). First repair the Quickplay rules mismatch. Friends support and full arena validation remain open. |
 | MODE-02 | Gemini Neon | Planned | Use MODE-01 for Checkout Rush in both formats. Test pickups, ram spills, theft, banking and bot decisions. |
 | CAMP-01 | Codex | Planned | Design Solo Shift Cups across all three modes. Specify standings, rival bosses, mastery rewards and saved progress for Gemini Neon. |
 | MODE-03 | Gemini Neon | Deferred | Consider Aisle Sprint and dedicated tracks after launch. |
@@ -40,7 +40,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 - GFX-08 restored Ultra on index-B9wwdvas. Use .diag-captures/gfx08/verified/review.html for the local driving views. Cart Rave can step down to High under load. Gemini Neon should check the existing crowd geometry merge fallback on both High and Ultra during RAVE-PERF-02.
 
-- [Approved plan](ROADMAP.md#three-modes-and-shift-cups) starts with RAVE-PERF-02, then MODE-01, MODE-02 and CAMP-01. See [match rules](src/modes/README.md) and [Cup progression](src/progression/README.md). No runtime changes yet. Keep The Last Checkout on hold.
+- [Approved sequence](ROADMAP.md#three-modes-and-shift-cups) — RAVE-PERF-02 remains open. Resume MODE-01 with [shared-room isolation](docs/planning/mode-01-audit.md#1-protect-shared-rooms), then verify arenas, scoring, guidance, bots and Friends. Keep Blue Light tests in local Solo until isolation passes. Follow with MODE-02 and CAMP-01. The Last Checkout stays on hold.
 - Kimi repeats GFX-07-QA on the GFX-08 checkpoint. Keep 2e577a7d for historical comparison. Wyatt reviews the driving views. Keep older performance captures separate.
 
 - **Next for Kimi K3.1 (`NIGHT-RAMP-QA` rerun):** `NIGHT-RAMP-TRIAGE` confirmed the 44 route stalls and 0/4 side-by-side climbs were caused by `scripts/night-ramp-qa.mjs` coasting with zero throttle (`axis.forward === 0`, `μ = 0.95`, `~30–37 m/s²` decel; max tilt `18.95°`, 0 snags/flips/shatters). Hold `KeyW` on the tested client(s) during `runRoute()` / `runSideBySide()` and rerun on unchanged `.diag-captures/ramp14/final-build/`.
