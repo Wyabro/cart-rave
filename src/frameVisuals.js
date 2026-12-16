@@ -301,6 +301,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       now,
       deps.CONFIG.modes.blueLightSpecial.radiusM,
       deps.getFloorY,
+      deps.camera?.position,
     );
   });
 

@@ -3,7 +3,8 @@
 import * as THREE from "three";
 
 const RING_LIFT_M = 0.06;
-const RIM = 448;
+const RIM = 356;
+const SHAFT_HEIGHT = 2.4;
 
 function decal(preview) {
   const canvas = document.createElement("canvas");
@@ -21,31 +22,40 @@ function decal(preview) {
     ctx.stroke();
   } else {
     const fill = ctx.createRadialGradient(0, 0, 0, 0, 0, RIM);
-    fill.addColorStop(0, "rgba(0,203,226,.20)");
-    fill.addColorStop(.82, "rgba(0,222,245,.27)");
-    fill.addColorStop(1, "rgba(0,248,255,.52)");
+    fill.addColorStop(0, "rgba(0,140,150,.22)");
+    fill.addColorStop(.82, "rgba(0,157,167,.25)");
+    fill.addColorStop(1, "rgba(0,190,205,.40)");
     ctx.fillStyle = fill;
     ctx.fill();
+    // A broad pool of light survives presets without bloom. The HDR core
+    // drives the existing bloom pass on presets that enable it.
+    const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 512);
+    for (const [offset, alpha] of [[-72, 0], [-25, .05], [-9, .28], [0, .75],
+      [10, .28], [30, .095], [62, .03], [95, 0]]) {
+      halo.addColorStop((RIM + offset) / 512, `rgba(0,245,255,${alpha})`);
+    }
+    ctx.fillStyle = halo;
+    ctx.fillRect(-512, -512, 1024, 1024);
     ctx.shadowColor = "#00ffff";
-    ctx.shadowBlur = 28;
-    ctx.lineWidth = 15;
+    ctx.shadowBlur = 16;
+    ctx.lineWidth = 10;
     ctx.strokeStyle = "#00faff";
     ctx.stroke();
-    ctx.shadowBlur = 9;
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = "#d6ffff";
+    ctx.shadowBlur = 5;
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#b4ffff";
     ctx.stroke();
     ctx.fillStyle = "#49ffff";
     for (let i = 0; i < 8; i++) {
       ctx.rotate(Math.PI / 4);
       for (const x of [-28, -7, 14]) {
         ctx.beginPath();
-        ctx.moveTo(x, -426);
-        ctx.lineTo(x + 13, -426);
-        ctx.lineTo(x + 26, -405);
-        ctx.lineTo(x + 13, -384);
-        ctx.lineTo(x, -384);
-        ctx.lineTo(x + 13, -405);
+        ctx.moveTo(x, 26 - RIM);
+        ctx.lineTo(x + 13, 26 - RIM);
+        ctx.lineTo(x + 26, 44 - RIM);
+        ctx.lineTo(x + 13, 62 - RIM);
+        ctx.lineTo(x, 62 - RIM);
+        ctx.lineTo(x + 13, 44 - RIM);
         ctx.fill();
       }
     }
@@ -103,6 +113,7 @@ function floorMesh(radius, preview) {
     new THREE.MeshBasicMaterial({
       map: decal(preview), transparent: true, depthWrite: false, toneMapped: false,
     }));
+  if (!preview) mesh.material.color.setRGB(1.25, 2.05, 2.22);
   mesh.rotation.x = -Math.PI / 2;
   return mesh;
 }
@@ -117,13 +128,13 @@ function lightShafts(radius) {
   fade.addColorStop(1, "rgba(0,255,255,.55)");
   ctx.fillStyle = fade;
   ctx.fillRect(58, 0, 12, 128);
-  ctx.globalAlpha = .25;
+  ctx.globalAlpha = .35;
   ctx.fillRect(48, 0, 32, 128);
   const map = texture(canvas);
   map.wrapS = THREE.RepeatWrapping;
   map.repeat.x = 16;
-  const geo = new THREE.CylinderGeometry(radius, radius, 2.4, 96, 1, true);
-  geo.translate(0, 1.2, 0);
+  const geo = new THREE.CylinderGeometry(radius, radius, SHAFT_HEIGHT, 96, 1, true);
+  geo.translate(0, SHAFT_HEIGHT / 2, 0);
   geo.rotateX(Math.PI / 2);
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
     map, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
@@ -133,8 +144,54 @@ function lightShafts(radius) {
   return mesh;
 }
 
+// Project the virtual image of each shaft onto the deck. The reflected strip
+// shares its UVs and texture with the source. Limit the length on rough floors
+// so the reflection fades out close to the scoring boundary.
+function updateReflection(reflection, beams, eye, active) {
+  const src = beams.geometry.attributes.position;
+  const dst = reflection.geometry.attributes.position;
+  const centre = beams.position;
+  const row = src.count / 2;
+  // Read the floor grid already fitted to the arena, never resample physics per frame.
+  const grid = active.geometry.attributes.position;
+  const { widthSegments: cells, width } = active.geometry.parameters;
+  const stride = cells + 1;
+  for (let i = 0; i < row; i++) {
+    const bottom = i + row;
+    const x = src.getX(bottom);
+    const y = src.getY(bottom);
+    const h = src.getZ(bottom);
+    const dx = eye.x - centre.x - x;
+    const dy = centre.z - eye.z - y;
+    const scale = Math.min(SHAFT_HEIGHT / (SHAFT_HEIGHT + Math.max(0, eye.y - centre.y - h)),
+      3.3 / Math.max(0.01, Math.hypot(dx, dy)));
+    const endX = x + dx * scale;
+    const endY = y + dy * scale;
+    const u = THREE.MathUtils.clamp(endX / width + 0.5, 0, 1) * cells;
+    const v = THREE.MathUtils.clamp(0.5 - endY / width, 0, 1) * cells;
+    const col = Math.min(cells - 1, Math.floor(u));
+    const line = Math.min(cells - 1, Math.floor(v));
+    const a = line * stride + col;
+    const b = a + stride;
+    const near = THREE.MathUtils.lerp(grid.getZ(a), grid.getZ(a + 1), u - col);
+    const far = THREE.MathUtils.lerp(grid.getZ(b), grid.getZ(b + 1), u - col);
+    dst.setXYZ(bottom, x, y, h);
+    dst.setXYZ(i, endX, endY, THREE.MathUtils.lerp(near, far, v - line));
+  }
+  dst.needsUpdate = true;
+}
+
 function build(scene, radius) {
   const beams = lightShafts(radius);
+  const reflection = new THREE.Mesh(beams.geometry.clone(), beams.material.clone());
+  const positions = reflection.geometry.attributes.position;
+  if (positions instanceof THREE.BufferAttribute) positions.setUsage(THREE.DynamicDrawUsage);
+  reflection.rotation.x = beams.rotation.x;
+  reflection.frustumCulled = false;
+  reflection.renderOrder = 2;
+  reflection.material.color.setRGB(1, 2.2, 2.4);
+  beams.renderOrder = 1;
+  beams.material.color.setRGB(1, 1.8, 2);
   const active = floorMesh(radius, false);
   const next = floorMesh(radius, true);
   const pointer = marker(false);
@@ -142,9 +199,9 @@ function build(scene, radius) {
   const group = new THREE.Group();
   group.name = "blueLightZone";
   group.renderOrder = 3;
-  group.add(active, beams, next, pointer, label);
+  group.add(active, beams, reflection, next, pointer, label);
   scene.add(group);
-  return { group, beams, active, next, pointer, label, radius };
+  return { group, beams, reflection, active, next, pointer, label, radius };
 }
 
 /** @type {ReturnType<typeof build> | null} */
@@ -174,7 +231,7 @@ function conformToFloor(mesh, centreX, centreZ, centreY, getFloorY) {
     const localY = attr.getY(i);
     const floorY = getFloorY(centreX + localX, centreZ - localY);
     // Cylinder UVs run from zero at the deck to one at the top.
-    const lift = mesh.geometry.type === "CylinderGeometry" ? mesh.geometry.attributes.uv.getY(i) * 2.4 : 0;
+    const lift = mesh.geometry.type === "CylinderGeometry" ? mesh.geometry.attributes.uv.getY(i) * SHAFT_HEIGHT : 0;
     attr.setZ(i, lift + (Number.isFinite(floorY) ? floorY - centreY : 0));
   }
   attr.needsUpdate = true;
@@ -193,9 +250,10 @@ function conformToFloor(mesh, centreX, centreZ, centreY, getFloorY) {
  * @param {number} nowMs performance.now()
  * @param {number} radiusM
  * @param {(x: number, z: number) => number | null} [getFloorY]
+ * @param {THREE.Vector3} [eye] Camera position in world space.
  * @returns {void}
  */
-export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY) {
+export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY, eye) {
   if (!view || !scene) {
     if (zone) zone.group.visible = false;
     return;
@@ -206,22 +264,29 @@ export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY) {
       item.material.map.dispose();
       item.material.dispose();
     }
+    zone.reflection.geometry.dispose();
+    zone.reflection.material.dispose();
     zone.beams.geometry.dispose();
     zone.active.geometry.dispose();
     zone.next.geometry.dispose();
     zone = null;
   }
   zone ??= build(scene, radiusM);
-  const { group, beams, active, next, pointer, label } = zone;
+  const { group, beams, reflection, active, next, pointer, label } = zone;
   if (group.parent !== scene) scene.add(group);
   group.visible = true;
   active.position.set(view.zoneX, view.zoneY + RING_LIFT_M, view.zoneZ);
   conformToFloor(active, view.zoneX, view.zoneZ, view.zoneY, getFloorY);
   active.material.opacity = 0.96 + 0.04 * Math.sin(nowMs * 0.004);
-  beams.visible = pointer.visible = !view.personalInside;
-  if (beams.visible) {
-    beams.position.copy(active.position);
-    conformToFloor(beams, view.zoneX, view.zoneZ, view.zoneY, getFloorY);
+  pointer.visible = !view.personalInside;
+  beams.material.opacity = view.personalInside ? 0.18 : 0.72;
+  beams.position.copy(active.position);
+  conformToFloor(beams, view.zoneX, view.zoneZ, view.zoneY, getFloorY);
+  reflection.visible = Boolean(eye);
+  if (eye) {
+    reflection.position.copy(active.position);
+    reflection.material.opacity = view.personalInside ? 0.28 : 0.95;
+    updateReflection(reflection, beams, eye, active);
   }
   pointer.position.set(view.zoneX, view.zoneY + 1.7, view.zoneZ);
 
