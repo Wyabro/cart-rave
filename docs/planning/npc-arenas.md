@@ -1,0 +1,36 @@
+# NPC-ARENAS Solo review
+
+2026-12-16. Local Chrome build index-KH3SGab1. Three Medium bots, Low graphics, 800 x 480. Each map and mode had one idle round (seed 17) and one scripted driving round (seed 31). The driver held W and alternated turns on a 13-second loop. All 20 rounds reached the podium with no recorded page errors. These are separate samples. Input and seed both changed.
+
+## Bot falls with no credited opponent
+
+Each cell lists idle / driving over 150 seconds per round. A late fall after contact can lose opponent credit. These counts cannot identify every steering error.
+
+| Arena | Classic | Blue Light Special |
+| --- | --- | --- |
+| Red Rock Rim | 36 / 41 | 28 / 35 |
+| Night Shift | 0 / 3 | 2 / 2 |
+| Cart Rave | 2 / 13 | 4 / 4 |
+| The Storerooms | 1 / 1 | 3 / 4 |
+| Sundial Station | 3 / 3 | 2 / 2 |
+
+At least one bot entered each of the 30 active zones. All three scored in every Blue Light round. Keep the current objective priority.
+
+## Tuning order
+
+1. Red Rock Rim has cactus avoidance. The target limit in src/simulation.js still allows square corners such as (24, -24), outside the 27 m safe radius. The round arena branch skips rim steering and braking. Separately, the east zone at (17.4, 0) covers the player spawn near (21.06, 0). The idle player scored eight points. Check all spawn positions before changing zone placement.
+2. Night Shift needs a recovery check in both modes. At about 74–84 s in Blue Light, bot 3 stayed near (-25.19, 16.67) while targeting (0, 17.4). In an extra Classic run with seed 53, bot 2 stayed near (-5.12, 34.78) for six seconds from about 67 s. Difficulty for this extra run was unclear. Inspect contacts and reverse steering at both sites before changing routes. A stall flag means an active bot stayed within 2 m of its initial sample for at least three seconds outside the zone. It does not prove a collision.
+3. Repeat Cart Rave Classic with more seeds. One driving run had 13 falls. Blue Light had a single 4.3 s stall flag. No immediate change for The Storerooms or Sundial Station.
+
+## Red Rock Rim experiment
+
+An isolated build limited target distance from center, reused rim steering with the 27 m radius and applied reverse input when facing and moving outward within 0.38 s of that limit. No game source changes were applied.
+
+| Mode and seeds | Original falls | Trial falls | Original / trial bot points combined |
+| --- | --- | --- | --- |
+| Classic 41, 71 | 43, 49 | 5, 2 | 36 / 55 |
+| Blue Light 53, 79 | 33, 32 | 1, 2 | 35 / 53 |
+
+Both builds used scripted driving. Blue Light used identical zone centers in order for each pair. Earlier tests with different zone orders were excluded. Frame rates varied, especially in Blue Light (about 50 versus 171 fps). One Classic control ran for 161 seconds of wall time. Treat the effect size as preliminary. Gemini Neon should repeat at equal frame rates and check whether bots still challenge players near the rim. Multiplayer and other difficulty levels remain untested.
+
+Local evidence in the ignored folder .diag-captures/npc-arenas includes review.html, red-rock.patch, run.mjs, drive.mjs, compare.mjs, fixedrun.mjs, matched.mjs and analyze.mjs. Use fixed and matched for Blue Light. Exclude fixedtrial because it loaded the control build. The two focused Blue Light test files passed all 40 tests.
