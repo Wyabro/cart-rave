@@ -37,6 +37,7 @@ import { LEVEL_UNLOCKS } from "../unlockConfig.js";
 import { registerMirrorExclude, clearMirrorExcludes } from "../utils/cheapMirror.js";
 import { setContactShadowHazards } from "../contactShadows.js";
 import { initSceneExtras, disposeSceneExtras } from "../sceneExtras.js";
+import { withDebrisWarmup } from "../effects/ambientParticles.js";
 import { installShatterProgramWarmup } from "../cartShatter.js";
 import { installCartProgramWarmup } from "../carts/cartRaveGltf.js";
 import { installKoHitmarkerProgramWarmup } from "../effects/koHitmarkerFx.js";
@@ -634,8 +635,12 @@ export function createLevelOrchestration(deps) {
       }
       try {
         mark(`warm.render.default${warmTag}`, () => {
-          if (isComposerBypassActive()) renderer.render(scene, camera);
-          else composer.render();
+          const render = () => {
+            if (isComposerBypassActive()) renderer.render(scene, camera);
+            else composer.render();
+          };
+          if (forPlay) withDebrisWarmup(scene, camera, render);
+          else render();
         });
       } finally {
         for (const entry of revealedCargoBays) {

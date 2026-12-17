@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-16T02:49:34.934Z",
-    "commit": "2d49b7f4"
+    "at": "2026-12-17T23:28:41.769Z",
+    "commit": "748b879d"
   },
-  "source_digest": "63812411",
+  "source_digest": "d495e37d",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1662,19 +1662,18 @@
       "docs/BRIEFING.md and npm run dashboard — optional browser history and diagnostics."
     ],
     "execution_loop": [
-      "Take one assigned task at a time. Independent owners can work in parallel.",
-      "Mark your row active. Edit only your files and your row. Check git status first.",
+      "Read git status and the active rows first. Take one assigned task per session.",
+      "Keep unrelated edits intact. For concurrent implementation use separate Git",
       "Proceed with reversible work in scope. Ask Wyatt before major design or architecture",
-      "Run focused checks. Record the result, remaining risk and next owner in your row.",
+      "Fix in-scope failures and repeat the checks. Record the result, remaining risk and next owner in your row.",
       "Commit related work together in checkpoint commits per verified wave (do not stack",
       "Keep TASKS.md concise: when checkpointing a completed wave, archive"
     ],
     "routing": [
       "Wyatt decides product scope, game feel, major art changes and releases.",
-      "Codex owns art, UI design, visual specifications and project coordination.",
-      "Gemini Neon owns game code, desktop integration, networking and performance.",
-      "Kimi K3.1 owns independent tests, reproductions and review.",
-      "DeepSeek investigates specific hard problems on request."
+      "Codex owns coordination, art, UI, game code, desktop, networking, performance,",
+      "Codex reviews its own changes in a separate pass. Identify self-review clearly.",
+      "Use other agents only when Wyatt requests them."
     ]
   },
   "do_not_break": {

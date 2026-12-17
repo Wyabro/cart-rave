@@ -93,6 +93,38 @@ let trashGeoDroplet = null;
 /** @type {THREE.MeshBasicMaterial | null} */
 let trashMat = null;
 
+/** @type {THREE.Group | null} */
+let debrisWarmup = null;
+
+/** @param {THREE.MeshBasicMaterial} mat @param {boolean} wire @param {boolean} shard */
+function setDebrisVariant(mat, wire, shard) {
+  mat.wireframe = wire;
+  mat.blending = shard ? THREE.AdditiveBlending : THREE.NormalBlending;
+  mat.depthWrite = !shard;
+}
+
+/**
+ * Use the existing play-entry render so the actual color, depth and reflection
+ * passes see both sides of debris before the first spill. Never spawn particles.
+ * @param {THREE.Scene} scene
+ * @param {THREE.Camera} camera
+ * @param {() => void} render
+ */
+export function withDebrisWarmup(scene, camera, render) {
+  const root = debrisWarmup;
+  if (!root || scene !== sceneRef) return render();
+  // Keep a non-singular transform inside the frustum, under the loading overlay.
+  camera.getWorldDirection(root.position);
+  root.position.multiplyScalar(2).add(camera.getWorldPosition(new THREE.Vector3()));
+  scene.worldToLocal(root.position);
+  scene.add(root);
+  try {
+    render();
+  } finally {
+    root.removeFromParent();
+  }
+}
+
 /** @type {Float32Array | null} */
 let ambientParticleDrift = null;
 
@@ -354,6 +386,9 @@ export function initAmbientParticlesSystem(scene) {
   trashGeoWire?.dispose();
   trashGeoShard?.dispose();
   trashGeoDroplet?.dispose();
+  debrisWarmup?.children.forEach(child => {
+    /** @type {THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>} */ (child).material.dispose();
+  });
   trashMat?.dispose();
 
   sceneRef = scene;
@@ -373,6 +408,20 @@ export function initAmbientParticlesSystem(scene) {
   trashGeoDroplet = new THREE.OctahedronGeometry(0.085, 0);
   // * DoubleSide so the flat receipt reads from both faces while it tumbles.
   trashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide });
+
+  // Retain the three program variants with the pool. Geometry belongs to the pool.
+  debrisWarmup = new THREE.Group();
+  debrisWarmup.name = "debrisProgramWarmup";
+  debrisWarmup.scale.setScalar(0.001);
+  for (const geometry of [trashGeoCan, trashGeoWire, trashGeoShard]) {
+    const material = trashMat.clone();
+    setDebrisVariant(material, geometry === trashGeoWire, geometry === trashGeoShard);
+    const anchor = new THREE.Mesh(geometry, material);
+    // The floor mirror uses a different frustum. Submit only these temporary
+    // anchors to both views so its single-target variants compile as well.
+    anchor.frustumCulled = false;
+    debrisWarmup.add(anchor);
+  }
 
   for (let i = 0; i < TRASH_POOL_SIZE; i++) {
     const m = new THREE.Mesh(trashGeo, trashMat.clone());
@@ -535,9 +584,7 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
       p.userData.flutterFreq = 5 + Math.random() * 4;
     }
     // * Per-silhouette material state — always reset (pool slots are reused across types).
-    mat.wireframe = isWire;
-    mat.blending = isShard ? THREE.AdditiveBlending : THREE.NormalBlending;
-    mat.depthWrite = !isShard;
+    setDebrisVariant(mat, isWire, isShard);
     if (type === "floor") {
       const angle = Math.random() * Math.PI * 2;
       if (isBackroomsFloor) {
