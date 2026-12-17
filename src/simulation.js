@@ -242,6 +242,26 @@ function getBodyMass(body) {
   return 1;
 }
 
+// Scale only the queued horizontal ram, after simultaneous contacts combine.
+// Keep the direction, vertical motion and any speed the cart already had.
+export function ramLaunchScale(velocity, impulse, mass) {
+  if (!(mass > 0)) return 1;
+  const dx = impulse.x / mass;
+  const dz = impulse.z / mass;
+  const speed = Math.hypot(velocity.x + dx, velocity.z + dz);
+  const { launchSoftStart: start, launchSoftLimit: limit } = CONFIG.ramming;
+  if (speed <= start || limit <= start) return 1;
+  const current = Math.hypot(velocity.x, velocity.z);
+  if (speed <= current) return 1;
+  const excess = speed - start;
+  const range = limit - start;
+  const target = Math.max(current, start + range * excess / (range + excess));
+  // Solve |v + scale * deltaV| = target for the outgoing intersection.
+  const a = dx * dx + dz * dz;
+  const b = velocity.x * dx + velocity.z * dz;
+  return (Math.sqrt(b * b + a * (target - current) * (target + current)) - b) / a;
+}
+
 function planarSpeed(v) {
   return Math.hypot(v.x, v.z);
 }
@@ -5495,6 +5515,9 @@ export function runFixedPhysicsStep({
     _pendingRamStepImpulse.x = impulse.x / denom;
     _pendingRamStepImpulse.y = impulse.y / denom;
     _pendingRamStepImpulse.z = impulse.z / denom;
+    const scale = ramLaunchScale(cart.body.linvel(), _pendingRamStepImpulse, getBodyMass(cart.body));
+    _pendingRamStepImpulse.x *= scale;
+    _pendingRamStepImpulse.z *= scale;
     cart.body.applyImpulse(_pendingRamStepImpulse, true);
     cart.pendingRam.remainingSteps--;
     // * Massive hit spills groceries even if the cart stays upright.

@@ -48,6 +48,10 @@ function loadInitialSettings() {
   const bloomEnabled = storageGet(STORAGE_KEYS.bloom) !== "off";
   const fxPassEnabled = storageGet(STORAGE_KEYS.fxPass) !== "off";
   const impactFlashesEnabled = storageGet(STORAGE_KEYS.impactFlashes) !== "off";
+  const steadyPreference = storageGet(STORAGE_KEYS.steadyCamera);
+  const steadyCamera = steadyPreference == null
+    ? Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
+    : steadyPreference === "on";
   const announcerVoiceEnabled = storageGet(STORAGE_KEYS.announcerVoice) !== "off";
   const announcerCalloutsEnabled = storageGet(STORAGE_KEYS.announcerCallouts) !== "off";
 
@@ -86,6 +90,7 @@ function loadInitialSettings() {
     bloomEnabled,
     fxPassEnabled,
     impactFlashesEnabled,
+    steadyCamera,
     qualityTier,
     selectedLevelId,
     aiDifficulty,
@@ -109,6 +114,11 @@ export const settingsStore = createStore((set) => ({
     const val = Boolean(enabled);
     set({ fxPassEnabled: val });
     storageSet(STORAGE_KEYS.fxPass, val ? "on" : "off");
+  },
+
+  setSteadyCamera: (enabled) => {
+    set({ steadyCamera: Boolean(enabled) });
+    storageSet(STORAGE_KEYS.steadyCamera, enabled ? "on" : "off");
   },
 
   setImpactFlashesEnabled: (enabled) => {

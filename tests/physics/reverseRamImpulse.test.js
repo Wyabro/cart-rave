@@ -13,7 +13,7 @@ vi.mock("../../src/stores/gameStore.js", async (importActual) => {
   return { ...actual, recordHit: vi.fn() };
 });
 
-import { applyRammingImpulse } from "../../src/simulation.js";
+import { applyRammingImpulse, ramLaunchScale } from "../../src/simulation.js";
 import * as GameState from "../../src/stores/gameStore.js";
 
 /** Cart whose body reports the given LIVE (post-step) linvel — what the impulse now reads. */
@@ -42,6 +42,30 @@ const VICTIM_POS = { x: 0, y: 0, z: 0 };
 
 beforeEach(() => {
   vi.mocked(GameState.recordHit).mockClear();
+});
+
+describe("combined ram impulse", () => {
+  it("preserves ordinary hits, stopping forces and vertical motion", () => {
+    for (const mass of [1, 2.5, 20]) {
+      for (let speed = 0; speed <= 65; speed++) {
+        expect(ramLaunchScale({ x: 10, y: 90, z: 0 }, { x: (speed - 10) * mass, z: 0 }, mass)).toBe(1);
+      }
+      expect(ramLaunchScale({ x: 90, z: 0 }, { x: -20 * mass, z: 0 }, mass)).toBe(1);
+    }
+  });
+
+  it("tapers extreme launches progressively and preserves hit direction", () => {
+    let previous = 65;
+    for (const speed of [66, 70, 100, 150, 224, 400]) {
+      const scale = ramLaunchScale({ x: 0, z: 0 }, { x: speed * 1.2, z: speed * 1.6 }, 2);
+      expect(speed * scale).toBeGreaterThan(previous);
+      expect(speed * scale).toBeLessThan(110);
+      previous = speed * scale;
+    }
+    const side = ramLaunchScale({ x: 30, z: 0 }, { x: 0, z: 200 }, 2);
+    expect(Math.hypot(30, 100 * side)).toBeCloseTo(86.01, 1);
+    expect(ramLaunchScale({ x: 125, z: 0 }, { x: 200, z: 0 }, 2)).toBe(0);
+  });
 });
 
 describe("applyRammingImpulse — decoupled attribution vs knockback", () => {

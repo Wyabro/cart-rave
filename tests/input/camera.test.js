@@ -43,6 +43,25 @@ it.each([30, 60, 120])("keeps a tumbling cart framed and returns behind it at %i
   expect(cam.position.z).toBeCloseTo(-CONFIG.camera.followBack, 1);
 });
 
+it("keeps the steady view level through banked circles without changing the cart pose", () => {
+  const cam = new PerspectiveCamera();
+  initCameraFollow(cam, CONFIG.camera);
+  const up = new Vector3(0, 1, 0);
+  const right = new Vector3(1, 0, 0);
+  const bank = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.45);
+  for (let i = 0; i < 360; i++) {
+    const yaw = i / 20;
+    const rot = new Quaternion().setFromAxisAngle(up, yaw).multiply(bank);
+    const before = rot.clone();
+    updateCamera(cam, null, 1 / 60, new Vector3(6 * Math.cos(yaw), 0, -6 * Math.sin(yaw)), rot, null, true);
+    expect(rot.equals(before)).toBe(true);
+    if (i > 100) {
+      expect(Math.abs(right.clone().applyQuaternion(cam.quaternion).y)).toBeLessThan(0.001);
+      expect(cam.position.y).toBeCloseTo(CONFIG.camera.followUp + 2.5, 2);
+    }
+  }
+});
+
 it("keeps the standard chase view at nitro speed and during a vertical fall", () => {
   const normal = new PerspectiveCamera();
   const moving = new PerspectiveCamera();

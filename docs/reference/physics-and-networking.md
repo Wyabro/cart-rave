@@ -17,6 +17,11 @@ with `CONFIG.maxSubsteps`. A render frame can contain several physics steps.
 3. [Simulation](../../src/simulation.js) runs `runFixedPhysicsStep`.
    It saves velocities for impacts, applies controls (including `getAiAxis`
    for computer drivers), then handles pending ram impulses and launchers.
+   The host combines pending rams before applying them. If a ram would
+   increase horizontal speed above 65 m/s, `ramLaunchScale` reduces the
+   added impulse progressively toward a 110 m/s speed limit. It preserves
+   the impulse direction and leaves vertical motion, arena launchers,
+   scoring and spill thresholds unchanged. Other forces can exceed 110 m/s.
    Rapier advances the world with `world.step` before collision processing.
 4. `tickHostSendFromFrame` checks when to send host state. A client receives
    it in `handleRemoteHostState`. The game loop uses `updateRemoteCartNetTargets`

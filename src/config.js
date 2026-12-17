@@ -241,8 +241,10 @@ const physics = {
     maxImpulse: 200.0, // N·s — per-frame impulse clamp (base only; boost mul is post-clamp)
     spreadSteps: 1, // count — fixed steps over which ram impulse is applied; 1 = full knockback on the next step (3 read as a hit→launch delay in playtests)
     alignmentDotMin: 0.18, // unitless — min rammer→victim alignment dot (~80° cone; eased 10% from 0.2/~78°)
-    // * FEEL-DAY-1 primary launch lever: boosted impulse is uncapped after the base clamp.
+    // Boost applies after the base clamp. Only extreme combined launches taper.
     boostImpulseMultiplier: 2.55, // unitless — nitro ram impulse scale
+    launchSoftStart: 65, // m/s horizontal speed, below which the original impulse is exact
+    launchSoftLimit: 110, // m/s asymptote for ram acceleration, not a global speed cap
     nitroAccelMultiplier: 1.72, // unitless — fallback drive accel when boostedAccel is null
     fx: {
       // * FEEL-DAY-1 lever 2: hedged juice — one non-boost gate + modest scale/floor.

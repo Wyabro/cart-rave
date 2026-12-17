@@ -1,6 +1,7 @@
 // frameVisuals.js — post-physics visual sync, effects, HUD, and render pass
 
 import * as THREE from "three";
+import { settingsStore } from "./stores/settingsStore.js";
 import * as Effects from "./effects.js";
 import * as ContactShadows from "./contactShadows.js";
 import { clamp } from "./utils.js";
@@ -556,13 +557,14 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   }
   });
 
+  const steady = settingsStore.getState().steadyCamera;
   timeLoopMs("visRenderMs", () => {
   // * Shake amplitudes are tuned in px (CONFIG.ramming.fx.shakePixelScale); convert to
   // * radians against viewport height so perceived amplitude matches the old DOM shake.
   const shakeUntil = deps.getShakeUntil();
   const shakeIntensity = deps.getShakeIntensity();
   let shakeApplied = false;
-  if (!_reducedMotionQuery?.matches && roundState.phase === "running" && performance.now() < shakeUntil) {
+  if (!steady && !_reducedMotionQuery?.matches && roundState.phase === "running" && performance.now() < shakeUntil) {
     const t = (shakeUntil - performance.now()) / 250;
     const px = (Math.random() - 0.5) * 2 * shakeIntensity * t;
     const py = (Math.random() - 0.5) * 2 * shakeIntensity * t;
@@ -641,14 +643,15 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   if (deps.canvas.style.transform) deps.canvas.style.transform = "";
 
   const fovPunchUntil = deps.getFovPunchUntil();
-  if (roundState.phase === "running" && performance.now() < fovPunchUntil) {
+  if (!steady && !_reducedMotionQuery?.matches && roundState.phase === "running" && performance.now() < fovPunchUntil) {
     const t = (fovPunchUntil - performance.now()) / 200;
     const punchDeg = deps.getFovPunchDeg?.() ?? 8;
     const targetFov = (deps.camera.userData.baseFov || 55) - (punchDeg * t);
     if (deps.camera.fov !== targetFov) deps.camera.fov = targetFov;
     deps.camera.updateProjectionMatrix();
   } else {
-    deps.camera.fov = deps.camera.userData.baseFov || 55;
+    const baseFov = deps.camera.userData.baseFov || 55;
+    deps.camera.fov = steady && roundState.phase === "running" ? Math.max(64, baseFov) : baseFov;
     deps.camera.updateProjectionMatrix();
   }
 

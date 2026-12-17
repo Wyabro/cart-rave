@@ -121,8 +121,9 @@ export function initCameraFollow(camera, cameraConfig) {
  * @param {{ x: number, y: number, z: number }} playerPos Pre-fetched cart translation for this frame.
  * @param {{ x: number, y: number, z: number, w: number }} playerRot Pre-fetched cart rotation for this frame.
  * @param {import("@dimforge/rapier3d").World | null | undefined} [physicsWorld] Rapier world for camera-wall raycasts.
+ * @param {boolean} [steady] Keep pitch and roll independent of the cart.
  */
-export function updateCamera(camera, localCart, dt, playerPos, playerRot, physicsWorld) {
+export function updateCamera(camera, localCart, dt, playerPos, playerRot, physicsWorld, steady = false) {
   const followState = camera.userData.followState;
   const followConfig = camera.userData.followConfig;
   if (!followState || !followConfig || !playerPos || !playerRot) return;
@@ -183,10 +184,17 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   }
   playerPosition.set(playerPos.x, playerPos.y, playerPos.z);
 
+  if (steady) {
+    // Use yaw only. Near vertical, retain the view heading instead of amplifying noise.
+    if (Math.abs(forwardWorld.y) > 0.95) forwardWorld.set(0, 0, -1).applyQuaternion(quat);
+    forwardWorld.y = 0;
+    forwardWorld.normalize();
+  }
+
   desiredPos
     .copy(playerPosition)
     .addScaledVector(forwardWorld, -followConfig.followBack);
-  desiredPos.y += followConfig.followUp;
+  desiredPos.y += followConfig.followUp + (steady ? 2.5 : 0);
 
   desiredLook
     .copy(playerPosition)
@@ -195,7 +203,7 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
 
   // Blend cart up with world up to avoid gimbal lock when airborne or inverted.
   up.copy(worldUp);
-  if (!heading.lengthSq()) up.lerp(cartUp, 0.2).normalize();
+  if (!steady && !heading.lengthSq()) up.lerp(cartUp, 0.2).normalize();
 
   // Pull camera in when arena geometry blocks the chase offset.
   if (physicsWorld && followConfig.followBack > 0) {

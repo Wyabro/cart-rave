@@ -5,9 +5,15 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 ## Group the next review by setup
 
-1. Codex checks the latest build and links short clips for GAME-01 through GAME-04 as available. Flag missing events.
+1. Codex checks the latest build and links short clips for GAME-01 through GAME-05 as available. Flag missing events.
 2. Wyatt uses one Solo Classic session to check scoring instructions, impact direction, launch and respawn comfort.
 3. Use session E for arena and controller feel. Keep remote hit timing in the multiplayer checks.
+
+### GAME-05 · Turning comfort and ram strength
+
+1. In Solo Classic, press Esc and open Advanced Display & PA. Start with Steady Camera on. The game saves the choice on this device.
+2. Try a short turn in each direction. Stop if uncomfortable. Compare with the setting off only if comfortable. Record the screen size, controls and setting. Note whether the turn, the impact or the return to driving caused discomfort.
+3. Check a normal side hit and a boosted hit near the rim. Check whether the side hit feels familiar and the boost still gives you a chance to knock a rival out.
 
 ## A · Windows and browser · waits for PORT-01 and a Steam test build
 

@@ -850,12 +850,29 @@ export function init(options = {}, hudContext = {}) {
   advancedSummary.textContent = "ADVANCED DISPLAY & PA";
   advancedDisclosure.appendChild(advancedSummary);
 
-  // * Grid order reads left→right, top→bottom: QUALITY · POST-FX / ANNOUNCER · CALLOUTS / IMPACT FLASH.
+  const steady = document.createElement("button");
+  steady.type = "button";
+  steady.className = "esc-btn cc-btn cc-btn--ghost";
+  steady.title = "Higher, wider view with a level horizon. No camera shake or impact zoom.";
+  function syncSteadyCamera() {
+    const enabled = settingsStore.getState().steadyCamera;
+    steady.textContent = enabled ? "STEADY CAMERA: ON" : "STEADY CAMERA: OFF";
+    steady.classList.toggle("is-active", enabled);
+    steady.setAttribute("aria-pressed", String(enabled));
+  }
+  syncSteadyCamera();
+  steady.addEventListener("click", () => {
+    settingsStore.getState().setSteadyCamera(!settingsStore.getState().steadyCamera);
+    syncSteadyCamera();
+  });
+  wireEscButtonFeedback(steady);
+
   togglesGrid.appendChild(elements.lowQualityBtn);
   togglesGrid.appendChild(elements.postFxBtn);
   togglesGrid.appendChild(elements.announcerVoiceBtn);
   togglesGrid.appendChild(elements.announcerCalloutsBtn);
   togglesGrid.appendChild(elements.impactFlashesBtn);
+  togglesGrid.appendChild(steady);
   advancedDisclosure.appendChild(togglesGrid);
   audioSection.body.appendChild(advancedDisclosure);
 

@@ -29,6 +29,14 @@ describe("SETTINGS-SHEET-1: Pause Progressive Disclosure & mobile Bottom Sheet",
     expect(impactBtn).toBeDefined();
     expect(impactBtn?.textContent).toBe("IMPACT FLASH: ON");
 
+    const steady = [...disclosure.querySelectorAll("button")].find(b => b.textContent.startsWith("STEADY CAMERA"));
+    const original = settingsStore.getState().steadyCamera;
+    steady.click();
+    expect(settingsStore.getState().steadyCamera).toBe(!original);
+    expect(steady.getAttribute("aria-pressed")).toBe(String(!original));
+    expect(localStorage.getItem("cartRaveSteadyCamera")).toBe(original ? "off" : "on");
+    steady.click();
+
     impactBtn?.click();
     expect(settingsStore.getState().impactFlashesEnabled).toBe(false);
     expect(impactBtn?.textContent).toBe("IMPACT FLASH: OFF");

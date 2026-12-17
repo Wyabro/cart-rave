@@ -1848,7 +1848,7 @@ export function bootGameSystems(ctx) {
       if (spectatorTarget) {
         const playerPos = spectatorTarget.body.translation();
         const playerRot = spectatorTarget.body.rotation();
-        CameraMod.updateCamera(camera, spectatorTarget, dt, playerPos, playerRot, level.world);
+        CameraMod.updateCamera(camera, spectatorTarget, dt, playerPos, playerRot, level.world, settingsStore.getState().steadyCamera);
       }
     } else if (localCart?.body) {
       if (CameraMod.getCameraMode(camera) === CameraMod.CameraMode.DEATH) {
@@ -1903,6 +1903,7 @@ export function bootGameSystems(ctx) {
           playerPos,
           playerRot,
           level.world,
+          settingsStore.getState().steadyCamera,
         );
       }
     }
