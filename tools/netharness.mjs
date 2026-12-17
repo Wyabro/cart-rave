@@ -11,6 +11,7 @@
  *   node tools/netharness.mjs                 # auto-starts `npm run dev:local`, headless
  *   node tools/netharness.mjs --headed        # visible browser (debug / if headless WebRTC flaky)
  *   node tools/netharness.mjs --url http://127.0.0.1:4000/   # reuse already-running dev stack
+ *   node tools/netharness.mjs --scenario ramCue              # local Vite, GPU Chrome, remote boost warning
  *   node tools/netharness.mjs --scenario spawnlock           # (default) mid-round joiner drives
  *   node tools/netharness.mjs --scenario hostReload          # mid-round host tab reload (A6b)
  *   node tools/netharness.mjs --scenario teardownRejoin      # menu-return teardown BEFORE join (07-17 freeze)
@@ -304,6 +305,48 @@ function inconclusive(name, detail) {
   results.push({ name, pass: false, inconclusive: true, detail });
   console.log(`  INCONCL  ${name}${detail ? ` — ${detail}` : ""}`);
 }
+
+// Exercise the real snapshot path without relying on a random bot collision.
+// The Vite module shares the running host's event queue.
+async function scenarioRamCue(browserHost, browserJoiner, baseUrl) {
+  const url = new URL(baseUrl);
+  url.searchParams.set("analytics", "off");
+  baseUrl = url.href;
+  const host = await makeClient(browserHost, { username: "RamHost", baseUrl, label: "host" });
+  const running = (s) => s.phase === "running" && s.localSlotIndex >= 0;
+  const owner = await waitForState(host.page, running, { timeout: 40000, label: "host-running" });
+  const joiner = await makeClient(browserJoiner, { username: "RamJoin", baseUrl, label: "joiner" });
+  const page = joiner.page;
+  const victim = await waitForState(page, (s) => running(s) && s.latestSnapSeq > 3,
+    { timeout: 40000, label: "victim-seated" });
+  await waitForColdLoadDone(page, { label: "victim-loop" });
+  check("remote victim", owner.isHost && !victim.isHost && owner.localSlotIndex !== victim.localSlotIndex);
+  if (await page.getByText(/graphics running in software mode/i).isVisible()) {
+    throw new Error("Timing requires GPU acceleration. Set PLAYWRIGHT_CHROME_CHANNEL=chrome.");
+  }
+  const cue = page.locator(".hud-incoming-ram");
+  await cue.waitFor({ state: "hidden", timeout: 5000 });
+  const sent = await host.page.evaluate(async ([slotA, slotB]) => {
+    const { queueHostCollisionEvent } = await import("/src/hostCollisionBatch.js");
+    const cart = window.__ccTest.getState().carts.find(c => c.slot === slotB);
+    queueHostCollisionEvent({ slotA, slotB, rammerSlot: slotA, intensity: 1, isBoosting: true, midpoint: cart });
+    return Date.now();
+  }, [owner.localSlotIndex, victim.localSlotIndex]);
+  await cue.waitFor({ state: "visible", timeout: 3000 });
+  const shown = await cue.evaluate(el => ({
+    at: Date.now(), name: el.firstElementChild.textContent, detail: el.lastElementChild.textContent,
+  }));
+  check("host name and boost side", shown.name === "RamHost" && /^BOOST RAM · (LEFT|RIGHT|FRONT|REAR)$/.test(shown.detail),
+    JSON.stringify(shown));
+  check("local delivery within 500 ms", shown.at - sent < 500, `${shown.at - sent} ms`);
+  await page.screenshot({ path: ".diag-captures/ram-cue.jpg" });
+  await cue.waitFor({ state: "hidden", timeout: 3000 });
+  const duration = await page.evaluate(() => Date.now()) - shown.at;
+  check("cue clears after about 1350 ms", duration >= 1100 && duration <= 1750, `${duration} ms`);
+  await joiner.context.close();
+  await host.context.close();
+}
+
 
 /**
  * Scenario: mid-round joiner must be able to drive its own cart off spawn.
@@ -1909,6 +1952,7 @@ async function main() {
   // * Default is spawnlock (unchanged behavior of `npm run netharness`); mpIntegration is opt-in.
   const scenario = str(args.scenario) || "spawnlock";
   const SCENARIOS = {
+    ramCue: scenarioRamCue,
     spawnlock: scenarioSpawnLock,
     mpIntegration: scenarioMpIntegration,
     hostMigration: scenarioHostMigration,
