@@ -10,6 +10,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| GAME-04 | Codex | Review | Camera only (src/camera.js, tests/input/camera.test.js). Local index-D34WVHjb. Codex self-review on Sundial, 10 launches, 0/68 samples under 4 m horizontal separation. Build and 3,075 tests passed. Knip passed on retry. Wyatt reviews .diag-captures/round04/full/compare.mp4. Remote clients untested. |
 | GAME-03 | Codex | Review | Local index-7dZDEchR. Build and QA passed (3,070 tests). Solo Classic showed attacker, ram type and side. Wyatt reviews .diag-captures/round03/full/combat.mp4. Codex checks remote victim timing. |
 | GAME-02 | Codex | Review | Local index-CYlQ7SjA. QA passed 3,060 tests. Solo Classic index-Dm0TBRfx returned at 8.36 m on 7/7 respawns. All 10 spill cues occurred in follow mode. Checked final sudden death label at two sizes. Wyatt reviews .diag-captures/round02/full/compare.mp4. |
 | GAME-01 | Codex | Review | [GAME.md](GAME.md) applied to Solo scoring text. Local index-UF_kcT68, 6 tests passed. Chrome switched modes twice and opened Solo. Wyatt checks clarity. |

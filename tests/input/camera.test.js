@@ -10,6 +10,67 @@ import { PerspectiveCamera, Quaternion, Vector3 } from "three";
 import { beginDeathCamera, endDeathCamera, initCameraFollow, updateCamera, getCinematicCountdownWarmupPose } from "../../src/camera.js";
 import { CONFIG } from "../../src/config.js";
 
+it.each([30, 60, 120])("keeps a tumbling cart framed and returns behind it at %i Hz", hz => {
+  const cam = new PerspectiveCamera(55, 16 / 9);
+  initCameraFollow(cam, CONFIG.camera);
+  const position = new Vector3();
+  const rotation = new Quaternion();
+  const velocity = new Vector3();
+  const cart = { body: { linvel: () => velocity } };
+  const tick = () => {
+    position.addScaledVector(velocity, 1 / hz);
+    updateCamera(cam, cart, 1 / hz, position, rotation);
+    cam.updateMatrixWorld();
+  };
+  for (let i = 0; i < hz; i++) tick();
+  velocity.x = 125;
+  for (let i = 0; i < hz / 2; i++) {
+    rotation.setFromAxisAngle(new Vector3(1, 0, 0), i * 14 / hz);
+    tick();
+    const screen = position.clone().project(cam);
+    expect(Math.abs(screen.x)).toBeLessThan(0.3);
+    expect(Math.abs(screen.y)).toBeLessThan(0.65);
+    expect(cam.position.y).toBeGreaterThan(3);
+  }
+  velocity.set(0, 0, 0);
+  rotation.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
+  for (let i = 0; i < 1.2 * hz; i++) {
+    const before = cam.quaternion.clone();
+    tick();
+    expect(before.angleTo(cam.quaternion)).toBeLessThan(10 / hz);
+    expect(cam.position.distanceTo(position)).toBeGreaterThan(7);
+  }
+  expect(cam.position.z).toBeCloseTo(-CONFIG.camera.followBack, 1);
+});
+
+it("keeps the standard chase view at nitro speed and during a vertical fall", () => {
+  const normal = new PerspectiveCamera();
+  const moving = new PerspectiveCamera();
+  for (const cam of [normal, moving]) initCameraFollow(cam, CONFIG.camera);
+  const cart = { body: { linvel: () => ({ x: 0, y: -55, z: -27 }) } };
+  for (let i = 0; i < 30; i++) {
+    const position = new Vector3(0, -i * 55 / 60, -i * 27 / 60);
+    const rotation = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), i / 50);
+    updateCamera(normal, null, 1 / 60, position, rotation);
+    updateCamera(moving, cart, 1 / 60, position, rotation);
+    expect(moving.position.equals(normal.position)).toBe(true);
+    expect(moving.quaternion.equals(normal.quaternion)).toBe(true);
+  }
+});
+
+it("drops the launch direction on respawn even while the hold is active", () => {
+  const cam = new PerspectiveCamera();
+  initCameraFollow(cam, CONFIG.camera);
+  const cart = { body: { linvel: () => ({ x: 120, z: 0 }) } };
+  updateCamera(cam, cart, 1 / 60, new Vector3(2, 0, 0), new Quaternion());
+  beginDeathCamera(cam, new Vector3(2, -10, 0), -6);
+  endDeathCamera(cam);
+  const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
+  updateCamera(cam, null, 1 / 60, new Vector3(), turn);
+  expect(cam.position.x).toBeCloseTo(CONFIG.camera.followBack);
+  expect(cam.position.z).toBeCloseTo(0);
+});
+
 it("resets the chase view once even for a short respawn", () => {
   const cam = new PerspectiveCamera();
   initCameraFollow(cam, CONFIG.camera);

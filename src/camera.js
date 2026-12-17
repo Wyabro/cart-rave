@@ -60,6 +60,8 @@ export const CameraMode = {
  *   lookMat: THREE.Matrix4,
  *   desiredQuat: THREE.Quaternion,
  *   resetOnFollow: boolean,
+ *   launchHold: number,
+ *   launchHeading: THREE.Vector3,
  * }} CameraFollowState */
 
 /**
@@ -81,6 +83,8 @@ function createCameraFollowState(camera) {
   return {
     pos: camera.position.clone(),
     resetOnFollow: false,
+    launchHold: 0,
+    launchHeading: new THREE.Vector3(),
     quat: camera.quaternion.clone(),
     playerQuat: new THREE.Quaternion(),
     playerPosition: new THREE.Vector3(),
@@ -112,7 +116,7 @@ export function initCameraFollow(camera, cameraConfig) {
 /**
  * Updates third-person chase camera behind the local cart using exponential damping and snap-on-teleport.
  * @param {THREE.PerspectiveCamera} camera
- * @param {{ collider?: { handle: number }, body?: { handle: number } } | null | undefined} localCart Used to exclude the cart from wall raycasts.
+ * @param {{ collider?: { handle: number }, body?: { handle: number, linvel?: () => {x:number,z:number} } } | null | undefined} localCart Provides speed and wall raycast exclusions.
  * @param {number} dt Frame delta (seconds).
  * @param {{ x: number, y: number, z: number }} playerPos Pre-fetched cart translation for this frame.
  * @param {{ x: number, y: number, z: number, w: number }} playerRot Pre-fetched cart rotation for this frame.
@@ -141,8 +145,43 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   } = followState;
 
   playerQuat.set(playerRot.x, playerRot.y, playerRot.z, playerRot.w);
-  playerPosition.set(playerPos.x, playerPos.y, playerPos.z);
   forwardWorld.set(0, 0, -1).applyQuaternion(playerQuat);
+  cartUp.set(0, 1, 0).applyQuaternion(playerQuat);
+
+  // Carry the chase offset with a launched cart. Ordinary driving and nitro
+  // stay below this threshold. Never derive the horizon from a tumbling cart.
+  const velocity = localCart?.body?.linvel?.();
+  const launched = velocity && velocity.x ** 2 + velocity.z ** 2 > 42 ** 2;
+  const heading = followState.launchHeading;
+  const teleported = playerPosition.distanceToSquared(playerPos) > followConfig.snapDistance ** 2;
+  if (followState.resetOnFollow || teleported) {
+    heading.set(0, 0, 0);
+    followState.launchHold = 0;
+  } else if (launched) {
+    if (!heading.lengthSq()) {
+      heading.set(0, 0, -1).applyQuaternion(quat);
+      heading.y = 0;
+      heading.normalize();
+    }
+    followState.launchHold = 0.18;
+  }
+  if (heading.lengthSq()) {
+    if (!launched) followState.launchHold = Math.max(0, followState.launchHold - dt);
+    if (followState.launchHold === 0 && cartUp.y > 0.8) {
+      // Orbit back along the short arc instead of cutting through the cart.
+      const yaw = Math.atan2(heading.z * forwardWorld.x - heading.x * forwardWorld.z,
+        heading.x * forwardWorld.x + heading.z * forwardWorld.z);
+      if (Math.abs(yaw) <= 7 * dt) heading.set(0, 0, 0);
+      else heading.applyAxisAngle(worldUp, Math.sign(yaw) * 7 * dt);
+    }
+    if (heading.lengthSq()) {
+      forwardWorld.copy(heading);
+      pos.x += playerPos.x - playerPosition.x;
+      pos.y += playerPos.y - playerPosition.y;
+      pos.z += playerPos.z - playerPosition.z;
+    }
+  }
+  playerPosition.set(playerPos.x, playerPos.y, playerPos.z);
 
   desiredPos
     .copy(playerPosition)
@@ -155,8 +194,8 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   desiredLook.y += followConfig.lookUp;
 
   // Blend cart up with world up to avoid gimbal lock when airborne or inverted.
-  cartUp.set(0, 1, 0).applyQuaternion(playerQuat);
-  up.copy(worldUp).lerp(cartUp, 0.2).normalize();
+  up.copy(worldUp);
+  if (!heading.lengthSq()) up.lerp(cartUp, 0.2).normalize();
 
   // Pull camera in when arena geometry blocks the chase offset.
   if (physicsWorld && followConfig.followBack > 0) {
