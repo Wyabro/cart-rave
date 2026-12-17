@@ -5,7 +5,7 @@
  * Keep in sync when adding new message types — update here only.
  */
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 export const HOST_MIGRATION_COOLDOWN_MS = 5_000;
 

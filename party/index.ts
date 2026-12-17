@@ -179,6 +179,8 @@ export class CartRaveServer extends Server {
 
   #hostId: string | null = null;
   #currentLevelId: string = "classicRecord";
+  #rulesetId = "classic";
+  #zoneSeed = 0;
   #currentAiDifficulty: string = "easy";
   #slots: Slot[] | null = null;
   #carts: (CartState | undefined)[] = [];
@@ -518,6 +520,8 @@ export class CartRaveServer extends Server {
       v: PROTOCOL_VERSION,
       roomId: this.name,
       levelId: this.#currentLevelId,
+      rulesetId: this.#rulesetId,
+      zoneSeed: this.#zoneSeed,
       aiDifficulty: this.#currentAiDifficulty,
       serverNowMs: this.#serverNowMs(),
       hostId: this.#hostId,
@@ -753,6 +757,8 @@ export class CartRaveServer extends Server {
       type: MSG.round,
       serverNowMs: this.#serverNowMs(),
       levelId: this.#currentLevelId,
+      rulesetId: this.#rulesetId,
+      zoneSeed: this.#zoneSeed,
       aiDifficulty: this.#currentAiDifficulty,
       round: this.#safeStructuredClone(this.#round),
     });
@@ -1014,10 +1020,13 @@ export class CartRaveServer extends Server {
     this.#clearPlayReadyWait();
     this.#rematchAwaitPlayReady = false;
     const startsAtMs = this.#serverNowMs() + FLYOVER_PREROLL_MS + COUNTDOWN_MS;
+    this.#zoneSeed = (Math.trunc(startsAtMs) >>> 0) || 1;
     this.#countdownArmed = true;
     this.#broadcastJson({
       v: PROTOCOL_VERSION,
       type: MSG.gameStart,
+      rulesetId: this.#rulesetId,
+      zoneSeed: this.#zoneSeed,
       serverNowMs: this.#serverNowMs(),
       startsAtMs,
     });
@@ -1225,6 +1234,8 @@ export class CartRaveServer extends Server {
     // silent or orphaned seats), nuke the stale match state ---
     const existingHumans = (this.#slots ?? []).filter(s => s.kind === "human");
     if (existingHumans.length === 0) {
+      this.#rulesetId = "classic";
+      this.#zoneSeed = 0;
       this.#round = this.#freshRoundLobby();
       this.#carts = []; // Nuke the stale physical positions
       this.#countdownArmed = false;
@@ -1839,6 +1850,8 @@ export class CartRaveServer extends Server {
             type: MSG.round,
             serverNowMs: this.#serverNowMs(),
             levelId: this.#currentLevelId,
+            rulesetId: this.#rulesetId,
+            zoneSeed: this.#zoneSeed,
             aiDifficulty: this.#currentAiDifficulty,
             round: this.#safeStructuredClone(this.#round),
             rejected: true,
@@ -1853,6 +1866,13 @@ export class CartRaveServer extends Server {
         const aiRaw = typeof data?.aiDifficulty === "string" ? data.aiDifficulty.trim().toLowerCase() : "";
         if (aiRaw === "easy" || aiRaw === "medium" || aiRaw === "hard") {
           this.#currentAiDifficulty = aiRaw;
+        }
+        // Only an explicit host choice in an unarmed private lobby changes scoring.
+        if (this.#round.phase === "lobby" && validated.phase === "lobby"
+          && !this.#countdownArmed && !isContinuousModeRoom(this.name)
+          && !/^(solo|testdrive)/i.test(this.name)
+          && (data.rulesetId === "classic" || data.rulesetId === "blueLightSpecial")) {
+          this.#rulesetId = data.rulesetId;
         }
         this.#round = validated;
         if (validated.phase === "countdown") this.#countdownArmed = false;

@@ -288,8 +288,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     deps.HUD?.setHudDirective?.(getActiveDirective(), now);
 
     // * MODE-01 Blue Light Special — host scores the zone; the ring, the next-target ghost
-    // * and the HUD chip all read the same scratch view. Non-Solo rounds resolve to Classic
-    // * until wave 2 carries the ruleset over host_round.
+    // * and the HUD chip all read the same scratch view in Solo and Friends.
     updateBlueLight(now, localSlotIndexThisFrame);
     _blueLightView = getBlueLightView();
     deps.HUD?.setHudZone?.(

@@ -27,8 +27,7 @@
 //   - Sudden Death stays a zone race: with KO points at 0 the KO cannot decide it, so the next
 //     zone award ends the round (an SD addScore ends it synchronously — gameStore SD-SCORE-STALE-1).
 //
-// Wave 1 scope: Solo. The wire (MSG.zone, snapshot keyframe) and the room picker are wave 2 —
-// see the MODE-01 plan. NPCs contest the zone (simulation.js pickAiZoneTarget).
+// Friends uses a shared schedule seed and accepted host snapshots. Solo keeps local timing.
 
 import { CONFIG } from "../config.js";
 import { gameStore, RoundPhase } from "../stores/gameStore.js";
@@ -44,7 +43,8 @@ const MAX_TICK_MS = 100;
  * @property {(entries: Array<[number, number]>) => void} addScores Batched host score commit.
  * @property {(entries: Array<[number, number]>) => void} [grantCargo] Life-cargo grant per award.
  * @property {() => Array<any> | null | undefined} getAllCarts
- * @property {() => string} getRulesetId Active match ruleset id (wave 1: `?rules=`).
+ * @property {() => string} getRulesetId Active match ruleset id.
+ * @property {() => number} [getZoneSeed] Nonzero for a shared objective round.
  * @property {() => { spawnRingRadius: number, spawnAngleOffset: number, innerRadius: number,
  *   deckRadius: number, hazards: any } | null} getArenaZoneParams Current level geometry.
  * @property {() => void} [onInvalidLayout] Explain a Classic fallback before the round plays.
@@ -80,6 +80,7 @@ let _runningMs = 0;
 let _lastTickMs = 0;
 /** @type {Array<{ x: number, z: number, label: string }>} */
 let _schedule = [];
+let _seed = 0;
 let _zoneIndex = -1;
 let _zoneOpenedMs = 0;
 let _warnIndex = -1;
@@ -184,6 +185,7 @@ function startRound(nowMs) {
   _view.count = 0;
 
   const c = cfg();
+  _seed = deps?.getZoneSeed?.() ?? 0;
   const rulesetId = normalizeRulesetId(deps?.getRulesetId?.());
   if (!c?.enabled || rulesetId !== RULESETS.blueLightSpecial.id) return;
 
@@ -210,9 +212,12 @@ function startRound(nowMs) {
 
   const count = Math.max(1, c.zoneCount ?? 3);
   _schedule = [];
+  let randomState = _seed;
   let last = -1;
   for (let i = 0; i < count; i += 1) {
-    let pick = Math.floor(Math.random() * candidates.length);
+    // Only Friends uses deterministic draws. Do not consume the global random stream.
+    randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
+    let pick = Math.floor((_seed ? randomState / 4294967296 : Math.random()) * candidates.length);
     if (candidates.length > 1 && pick === last) pick = (pick + 1) % candidates.length;
     last = pick;
     _schedule.push(candidates[pick]);
@@ -442,6 +447,12 @@ export function updateBlueLight(nowMs, localSlotIndex = 0) {
     return;
   }
 
+  // Guests display confirmed accrual. Promotion resumes from this same state.
+  if (_seed && !deps?.getIsHost()) {
+    _lastTickMs = nowMs;
+    refreshView(c);
+    return;
+  }
   const rawDt = nowMs - _lastTickMs;
   const elapsedMs = Math.max(0, Number.isFinite(rawDt) ? rawDt : 0);
   _lastTickMs = nowMs;
@@ -466,6 +477,45 @@ export function updateBlueLight(nowMs, localSlotIndex = 0) {
       nextAtMs: [..._nextAtMs],
     });
   }
+}
+
+// Compact, complete state on the existing ordered-by-sequence host snapshot.
+// No score deltas travel here. The regular score stream is authoritative.
+export function getZoneWireState() {
+  if (!_seed || !_active || !_roundActive || !deps?.getIsHost()) return null;
+  let mask = 0;
+  for (let i = 0; i < 4; i++) if (_occupants[i]) mask |= 1 << i;
+  return [_seed, Math.floor(_runningMs), mask, ..._msInside.map(Math.floor), ..._nextAtMs];
+}
+
+/** @param {number[]} data */
+export function applyZoneWireState(data) {
+  const c = cfg();
+  if (!c || !_seed || !_active || !_roundActive || deps?.getIsHost()
+    || !Array.isArray(data) || data.length !== 11 || data[0] !== _seed
+    || !data.every((n) => Number.isFinite(n) && n >= 0)
+    || data[1] < _runningMs || data[2] > 15) return;
+  const dwell = dwellMsFor(c);
+  const index = Math.min(_schedule.length - 1, Math.floor(data[1] / dwell));
+  const opened = index * dwell;
+  for (let i = 0; i < 4; i++) {
+    const inside = data[i + 3];
+    const next = data[i + 7];
+    if (inside > data[1] - opened + 1 || next <= inside ||
+        next < firstAwardMs(c, i) || (next - firstAwardMs(c, i)) % c.accrualMs !== 0) return;
+  }
+  _runningMs = data[1];
+  if (index !== _zoneIndex) {
+    openZone(index, c);
+    _zoneOpenedMs = opened;
+  }
+  for (let i = 0; i < 4; i++) {
+    _occupants[i] = Boolean(data[2] & (1 << i));
+    _msInside[i] = data[3 + i];
+    _nextAtMs[i] = data[7 + i];
+  }
+  refreshZoneWarning(c);
+  refreshView(c);
 }
 
 /**

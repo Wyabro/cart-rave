@@ -49,6 +49,7 @@ export function encodeHostStateSnapshot(state) {
   const hasTail =
     (state.collisions?.length ?? 0) > 0 ||
     (state.falls?.length ?? 0) > 0 ||
+    !!state.zone ||
     !!state.dir ||
     !!state.attr;
   /** @type {Uint8Array | null} */
@@ -61,6 +62,7 @@ export function encodeHostStateSnapshot(state) {
     // * joined mid-window self-heals from the next 40Hz frame.
     // * Assign undefined (not delete) so _tailScratch keeps a stable V8 shape;
     // * JSON.stringify omits undefined keys.
+    _tailScratch.zone = state.zone || undefined;
     _tailScratch.dir = state.dir || undefined;
     // * Compact kill-credit / combo ages for host migration (NET-MIG-1).
     _tailScratch.attr = state.attr || undefined;
@@ -186,6 +188,7 @@ function nextDecodeRingEntry() {
         carts: [],
         collisions: [],
         falls: [],
+        zone: null,
         dir: null,
         attr: null,
         decodeGen: 0,
@@ -292,6 +295,7 @@ export function decodeHostStateSnapshot(buffer) {
   // transforms above are fixed-size and always kept, so the sim still advances.
   let collisions = [];
   let falls = [];
+  let zone = null;
   let dir = null;
   let attr = null;
   if (offset < buffer.byteLength) {
@@ -306,6 +310,7 @@ export function decodeHostStateSnapshot(buffer) {
           ? parsed.collisions.slice(0, MAX_TAIL_COLLISIONS)
           : [];
         falls = Array.isArray(parsed.falls) ? parsed.falls.slice(0, MAX_TAIL_FALLS) : [];
+        zone = Array.isArray(parsed.zone) ? parsed.zone : null;
         dir = parsed.dir || null;
         attr = parsed.attr && typeof parsed.attr === "object" ? parsed.attr : null;
       } catch (e) {
@@ -322,6 +327,7 @@ export function decodeHostStateSnapshot(buffer) {
   snap.tHost = tHost;
   snap.collisions = collisions;
   snap.falls = falls;
+  snap.zone = zone;
   snap.dir = dir;
   snap.attr = attr;
   // * RING-ALIAS-1: generation stamp — consumers flush retained snapshots whose gen has

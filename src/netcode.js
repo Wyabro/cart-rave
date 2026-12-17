@@ -163,6 +163,29 @@ let authoritativeRoomLevelId = null;
  * @type {import("./aiDifficulty.js").AiDifficulty | null}
  */
 let authoritativeRoomAiDifficulty = null;
+let roomRuleset = "classic";
+let zoneSeed = 0;
+
+function adoptRoomRules(msg) {
+  roomRuleset = msg.rulesetId === "blueLightSpecial" ? "blueLightSpecial" : "classic";
+  zoneSeed = Number.isSafeInteger(msg.zoneSeed) && msg.zoneSeed > 0 ? msg.zoneSeed : 0;
+}
+
+export function getRoomRuleset() {
+  return detectGameMode() === "friends" ? roomRuleset : "classic";
+}
+
+export function getRoomZoneSeed() {
+  return getRoomRuleset() === "blueLightSpecial" ? zoneSeed : 0;
+}
+
+export function hostSetRoomRuleset(id) {
+  if (!isHost || detectGameMode() !== "friends" || GameState.getRoundState().phase !== "lobby"
+    || (id !== "classic" && id !== "blueLightSpecial") || partySocket?.readyState !== 1) return false;
+  // Wait for Party's round echo. Never start on a local preference.
+  sendHostRound(id);
+  return true;
+}
 
 let hostSeq = 0;
 let inputSeq = 0;
@@ -631,6 +654,8 @@ let callbacks = {
    * the "no active directive" wire state.
    * @returns {any | null}
    */
+  getZoneWireState: () => null,
+  applyZoneWireState: (data) => {},
   getDirectiveWireState: () => null,
   /** cargoLoad.js — spill drive-surge window. */
   armSpillBoost: (cart) => {},
@@ -656,6 +681,8 @@ export const DEFERRED_GAME_CALLBACK_KEYS = Object.freeze([
   "announce",
   "applyRemoteDirective",
   "clearDirectiveOnHostMigration",
+  "getZoneWireState",
+  "applyZoneWireState",
   "getDirectiveWireState",
   "armSpillBoost",
   "stripLifeCargo",
@@ -912,6 +939,8 @@ export function registerGameCallbacks(deps) {
     announce: (key, opts) => deps.announce?.(key, opts),
     applyRemoteDirective: (data) => deps.applyRemoteDirective?.(data),
     clearDirectiveOnHostMigration: () => deps.clearDirectiveOnHostMigration?.(),
+    getZoneWireState: () => deps.getZoneWireState?.() ?? null,
+    applyZoneWireState: (data) => deps.applyZoneWireState?.(data),
     getDirectiveWireState: () => deps.getDirectiveWireState?.() ?? null,
     armSpillBoost: (cart) => deps.armSpillBoost?.(cart),
     stripLifeCargo: (cart) => deps.stripLifeCargo?.(cart),
@@ -2803,6 +2832,8 @@ function hostSendTick(opts = {}) {
   }
   // * Active Living Store directive rides every snapshot — self-heal for a lost
   // * one-shot MSG.directive and the catch-up path for mid-window joiners.
+  const zone = callbacks.getZoneWireState();
+  if (zone) payload.zone = zone;
   const dir = callbacks.getDirectiveWireState();
   if (dir) {
     payload.dir = dir;
@@ -3686,6 +3717,7 @@ export function initNetcode(roomOverride) {
       if (msg.aiDifficulty != null) {
         adoptAuthoritativeRoomAiDifficulty(msg.aiDifficulty);
       }
+      adoptRoomRules(msg);
       helloReceivedThisSession = true;
       youConnId = typeof msg.youConnId === "string" ? msg.youConnId : null;
       hostId = typeof msg.hostId === "string" ? msg.hostId : null;
@@ -4087,6 +4119,7 @@ export function initNetcode(roomOverride) {
           });
           adoptAuthoritativeRoomLevel(msg.levelId, { notify: true, source: "round" });
         }
+        adoptRoomRules(msg);
         if (msg.aiDifficulty != null) {
           adoptAuthoritativeRoomAiDifficulty(msg.aiDifficulty);
         }
@@ -4138,6 +4171,7 @@ export function initNetcode(roomOverride) {
 
 
     if (type === MSG.gameStart) {
+      adoptRoomRules(msg);
       const startHandler = callbacks.getOnGameStartHandler();
       if (startHandler) startHandler(msg);
       return;
@@ -4379,7 +4413,7 @@ export function getAuthoritativeRoomLevelId() {
   return authoritativeRoomLevelId;
 }
 
-export function sendHostRound() {
+export function sendHostRound(rulesetId = undefined) {
   if (!partySocket || !isHost) return;
   const state = GameState.getRoundState();
   if (state.phase === "lobby" || state.phase === "countdown") {
@@ -4401,6 +4435,7 @@ export function sendHostRound() {
     type: MSG.hostRound,
     levelId: currentLevelId,
     aiDifficulty: currentAiDifficulty,
+    ...(typeof rulesetId === "string" ? { rulesetId } : {}),
     round: {
       phase: state.phase,
       startedAtMs: state.startedAtMs,
@@ -5180,6 +5215,7 @@ function handleRemoteHostState(state) {
     // * Directive self-heal: if the host has an active window this client doesn't
     // * (lost one-shot, mid-window join), apply it with the remaining duration.
     // * applyRemoteDirective no-ops when the same directive is already active.
+    if (state.zone) callbacks.applyZoneWireState(state.zone);
     if (state.dir && state.dir.id) {
       callbacks.applyRemoteDirective({ id: state.dir.id, durationMs: state.dir.r });
     }

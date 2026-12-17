@@ -26,6 +26,8 @@ import {
   resolvedPartyRoomFromUrl,
   getActiveRoomAiDifficulty,
   hostSetRoomAiDifficulty,
+  getRoomRuleset,
+  hostSetRoomRuleset,
 } from "./netcode.js";
 import { orderLobbyRosterRows } from "./ui/lobbyRosterOrder.js";
 import { normalizeDifficulty, DEFAULT_SOLO } from "./aiDifficulty.js";
@@ -218,6 +220,7 @@ const elements = {
   lobbyReadyLabel: null,
   /** @type {HTMLElement | null} DIFF-FRIENDS-1 host-only bot difficulty row */
   lobbyDiffRow: null,
+  lobbyRules: null,
   menuBtn: null,
   audio: null,
   comboBadge: null,
@@ -1741,6 +1744,15 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
   if (elements.lobbyCount) elements.lobbyCount.textContent = `${humans}/4`;
   // * DIFF-FRIENDS-1: host-only bot difficulty on the invite slab. Guests never see it.
   const localIsHost = Boolean(hostId && youConnId && hostId === youConnId);
+  if (elements.lobbyRules) {
+    const rule = getRoomRuleset();
+    for (const button of elements.lobbyRules.querySelectorAll("button")) {
+      button.disabled = !localIsHost;
+      const selected = String(button.dataset.rule === rule);
+      button.classList.toggle("active", selected === "true");
+      if (button.getAttribute("aria-pressed") !== selected) button.setAttribute("aria-pressed", selected);
+    }
+  }
   if (elements.lobbyDiffRow) {
     elements.lobbyDiffRow.hidden = !localIsHost;
     if (localIsHost) paintLobbyDiffButtons();
@@ -2325,6 +2337,34 @@ export function init(options) {
   }
   elements.lobbyDiffRow.appendChild(lobbyDiffLbl);
   elements.lobbyDiffRow.appendChild(lobbyDiffChips);
+  elements.lobbyRules = document.createElement("div");
+  elements.lobbyRules.className = "hud-lobby-diff";
+  const ruleLabel = document.createElement("span");
+  ruleLabel.className = "hud-lobby-diff-lbl";
+  ruleLabel.textContent = "MATCH RULES";
+  const ruleButtons = document.createElement("div");
+  ruleButtons.className = "cr-diff-row hud-lobby-diff-chips";
+  ruleButtons.setAttribute("role", "group");
+  ruleButtons.setAttribute("aria-label", "Match rules");
+  for (const [id, label] of [["classic", "CLASSIC"], ["blueLightSpecial", "BLUE LIGHT SPECIAL"]]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cr-diff-btn";
+    button.disabled = true;
+    button.dataset.rule = id;
+    button.dataset.colorkey = id === "classic" ? "secondary" : "primary";
+    const inner = document.createElement("span");
+    inner.className = "cr-diff-btn-inner";
+    const text = document.createElement("span");
+    text.className = "cr-diff-btn-label";
+    text.textContent = label;
+    inner.appendChild(text);
+    button.appendChild(inner);
+    button.addEventListener("click", () => hostSetRoomRuleset(id));
+    ruleButtons.appendChild(button);
+  }
+  elements.lobbyRules.append(ruleLabel, ruleButtons);
+  lobbyCodeCard.appendChild(elements.lobbyRules);
   lobbyCodeCard.appendChild(elements.lobbyDiffRow);
 
   // Right column: the roster itself.

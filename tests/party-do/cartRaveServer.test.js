@@ -41,6 +41,25 @@ describe("CartRaveServer DO harness", () => {
     setPlatformLiveIdsOverride(null);
   });
 
+  it("accepts private host rules only in the lobby and keeps public rooms Classic", async () => {
+    for (const [room, expected] of [[uniqueRoom("rules"), "blueLightSpecial"], [uniqueContinuousRoom("rules"), "classic"]]) {
+      const host = await connectAndSeat(room, { name: "HOST", color: "pink", clientId: "rules-host", ip: "10.3.0.1" });
+      const guest = await connectAndSeat(room, { name: "GUEST", color: "green", clientId: "rules-guest", ip: "10.3.0.2" });
+      const round = { phase: "lobby", startedAtMs: 0, countdownStartedAtMs: 0, scores: { 0: 0, 1: 0, 2: 0, 3: 0 }, winnerSlotIndex: null };
+      host.client.sendJson({ type: MSG.hostRound, round, rulesetId: "blueLightSpecial" });
+      await guest.client.awaitMessage(m => m.type === MSG.round && m.rulesetId === expected);
+      guest.client.sendJson({ type: MSG.hostRound, round, rulesetId: "classic" });
+      host.client.sendJson({ type: MSG.hostRound, round: { ...round, phase: "countdown", countdownStartedAtMs: 1000 }, rulesetId: "classic" });
+      const locked = await guest.client.awaitMessage(m => m.type === MSG.round && m.round.phase === "countdown");
+      expect(locked.rulesetId).toBe(expected);
+      const late = await openPartyClient(room, { ip: "10.3.0.3" });
+      expect((await late.awaitType(MSG.hello)).rulesetId).toBe(expected);
+      late.close();
+      guest.client.close();
+      host.client.close();
+    }
+  });
+
   it("sends hello with youConnId as host on first connect", async () => {
     const room = uniqueRoom("hello");
     const client = await openPartyClient(room, { ip: "10.0.0.1" });
@@ -48,7 +67,7 @@ describe("CartRaveServer DO harness", () => {
 
     expect(hello.youConnId).toEqual(expect.any(String));
     expect(hello.hostId).toBe(hello.youConnId);
-    expect(hello.v).toBe(2);
+    expect(hello.v).toBe(PROTOCOL_VERSION);
     expect(hello.joinOrder).toEqual([hello.youConnId]);
 
     client.close();

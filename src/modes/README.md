@@ -2,27 +2,22 @@
 
 [Developer guide](../../docs/README.md) · [Approved scope](../../ROADMAP.md#three-modes-and-shift-cups) · [Shift Cups](../progression/README.md) · [MODE-01 plan](../../docs/planning/mode-01-blue-light-special.md)
 
-Classic is the ring-out game. This directory holds the other match rules. **MODE-01 Blue
-Light Special exists as of wave 1 (Solo)**; Checkout Rush is still a proposal, and the file
-names below for it are placeholders.
+Classic is the ring-out game. This directory holds the other match rules. **Blue Light Special runs locally in Solo and Friends.** Quickplay and Test Drive use Classic. Checkout Rush is planned. The [original audit](../../docs/planning/mode-01-audit.md) predates the Friends implementation.
 
-**Local Solo testing only.** The [MODE-01 audit](../../docs/planning/mode-01-audit.md) records the original failures and the local shared-room, timing, placement and fallback-scoring repairs. Friends support remains unbuilt.
-
-## What exists today (wave 1 · Solo)
+## What exists today
 
 | File | Role |
 |---|---|
 | [blueLightSpecial.js](./blueLightSpecial.js) | Host-authoritative zone rules: 3 zones × `roundDurationMs / 3`, 1 pt / 2.5 s of **cumulative** presence inside an 8 m ring, 5 s warned move, HUD view. Ticked from [frameVisuals](../frameVisuals.js) beside `updateDirectiveEngine`. Also exports `getRulesetKoRewardMultiplier()` — **0** for the round, because the zone is the only score. |
 | [blueLightVisuals.js](./blueLightVisuals.js) | A glowing cyan rim and chevrons mark the active zone. The floor reflection follows the camera. A dashed amber ring and NEXT marker show the next target. |
-| [ruleset.js](./ruleset.js) | The Solo selector sets or clears `?rules=blueLight`. Solo reads it when a round opens. Quickplay, Friends and Test Drive fail closed to Classic. Wave 2 adds host-owned room selection and wire state. |
+| [ruleset.js](./ruleset.js) | The Solo selector sets or clears `?rules=blueLight`. Solo reads it when a round opens. Friends uses the private host selection from Party. A URL cannot change shared rules. |
 | [../levels/zoneCandidates.js](../levels/zoneCandidates.js) | Pure placement geometry — four candidates on the diagonals between spawn angles, clamped into the legal band and checked against spawns, holes, edges and hazards. Sundial Station uses its drivable podium for the middle rotation. |
-| [../../shared/rulesets.js](../../shared/rulesets.js) | Ruleset ids + `normalizeRulesetId` (unknown ⇒ classic). Wave 2 puts these on `host_round`. |
+| [../../shared/rulesets.js](../../shared/rulesets.js) | Ruleset ids + `normalizeRulesetId` (unknown ⇒ classic). Friends changes use `host_round`. |
 
 Bots contest the zone from [simulation.js](../simulation.js) `pickAiZoneTarget`; the engine
 hands them the same scratch view the ring and HUD read, via `Simulation.setAiZoneObjective`.
 
-**Not built yet:** friends rooms (`rulesetId` over `host_round`, `MSG.zone` at the start of
-the warn lead, snapshot keyframe), the room picker, Checkout Rush, Shift Cups.
+**Friends uses protocol version 3.** The host picks the rule before the countdown. Party accepts only Classic and Blue Light Special in private lobbies. It sends the accepted rule and a round seed with the start, room snapshot and round updates. The seed gives all clients the same target order. The host sends elapsed zone time, occupancy and all four accrual counters in each game snapshot. Guests use accepted snapshots from the current host. The seed excludes stale rounds. A promoted host continues from its last sample. The host sends scores separately through the existing round update. A sudden-death win sends the podium instead.
 
 ## Keep three choices separate
 
@@ -42,7 +37,7 @@ Quickplay on its existing rules until Wyatt approves a change.
 |---|---|---|
 | Select | Choose Classic or Blue Light Special (King of the Hill) in the Solo panel ([ruleset.js](./ruleset.js)) | Select rules separately from the arena in Solo and friends rooms. Default existing rooms to Classic. Reject unsupported rules before play so clients cannot disagree. |
 | Start | [blueLightSpecial.js](./blueLightSpecial.js) `startRound` on the first RUNNING frame; the candidate list comes from `getArenaZoneParams` in [gameBoot](../orchestration/gameBoot.js) | Carry `rulesetId` on `host_round` → Party allowlist → `hello` / `MSG.round` (the `aiDifficulty` path in [party/index.ts](../../party/index.ts)). |
-| Play | `updateBlueLight` accumulates RUNNING time, moves the zone on the dwell boundary, credits occupancy through the batched host [addScores](../stores/gameStore.js) | Send `MSG.zone` at the **start of the warn lead** so a guest's next target is never a round trip late; add `getZoneWireState()` to the host snapshot keyframe for late join and host migration. |
+| Play | `updateBlueLight` accumulates RUNNING time, moves the zone on the dwell boundary, credits occupancy through the batched host [addScores](../stores/gameStore.js) | The host snapshot supplies the current clock, warning and progress for late join and migration. |
 | Score | `getRulesetKoRewardMultiplier()` returns 0 so ring-outs pay nothing ([koEvent.js](../scoring/koEvent.js)); zone points also grant life cargo | Check every score source again when Checkout Rush lands. In objective rounds a knockout may cause a spill or clear a zone without also awarding Classic points. |
 | Finish | Leaving RUNNING resets the round latch; Sudden Death stays live so the next zone point ends the round | Restore the latest confirmed zone on host change and discard stale awards from an earlier round. |
 

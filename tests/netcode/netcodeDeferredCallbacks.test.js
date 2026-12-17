@@ -39,6 +39,8 @@ const CALL_ARGS = {
   announce: ["new_host", { name: "x" }],
   applyRemoteDirective: [{ id: "d", durationMs: 1 }],
   clearDirectiveOnHostMigration: [],
+  getZoneWireState: [],
+  applyZoneWireState: [[]],
   getDirectiveWireState: [],
   armSpillBoost: [{}],
   stripLifeCargo: [{}],

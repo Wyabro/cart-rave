@@ -106,7 +106,7 @@ import {
 } from "../effects/basketVisuals.js";
 import { dispatchKOEvent } from "../scoring/koReactors.js";
 import { armSpillBoost, grantLifeCargoForSlot, shiftCargoLatchBy, stripLifeCargo } from "../cargoLoad.js";
-import { initBlueLight, getBlueLightView } from "../modes/blueLightSpecial.js";
+import { initBlueLight, getBlueLightView, getZoneWireState, applyZoneWireState } from "../modes/blueLightSpecial.js";
 import { getActiveRulesetId } from "../modes/ruleset.js";
 import {
   applyRemoteDirective,
@@ -450,19 +450,28 @@ export function bootGameSystems(ctx) {
     onSpillBonusAward: (award) => cart.presentSpillBonusAward(award),
   });
 
-  // * MODE-01 Blue Light Special — the host scores a movable floor zone (wave 1: Solo).
+  // * MODE-01 Blue Light Special — the host scores a movable floor zone in Solo and Friends.
   // * Geometry comes from the active level's config + hazard descriptor, so a candidate that
   // * would sit in a void, on a podium keep-out or past the deck edge is rejected at pick time.
   initBlueLight({
     getIsHost: () => Netcode.getIsHost(),
-    addScores: GameState.addScores,
+    addScores: (entries) => {
+      const ended = GameState.addScores(entries);
+      // Unlike a knockout, zone awards bypass gameFlow. Publish each batch once.
+      // The sudden-death callback already sends the final podium.
+      if (!ended && Netcode.getIsHost() && Netcode.detectGameMode() === "friends") {
+        Netcode.sendHostRound();
+      }
+    },
     grantCargo: (entries) => {
       for (const [slotIndex, points] of entries) {
         grantLifeCargoForSlot(refs.allCartsRef, slotIndex, points);
       }
     },
     getAllCarts: () => refs.allCartsRef,
-    getRulesetId: () => getActiveRulesetId(Netcode.detectGameMode()),
+    getRulesetId: () => Netcode.detectGameMode() === "friends"
+      ? Netcode.getRoomRuleset() : getActiveRulesetId(Netcode.detectGameMode()),
+    getZoneSeed: Netcode.getRoomZoneSeed,
     getArenaZoneParams: () => ({
       spawnRingRadius: CONFIG.cart.spawnRingRadius,
       spawnAngleOffset: CONFIG.cart.spawnAngleOffset ?? 0,
@@ -1376,6 +1385,8 @@ export function bootGameSystems(ctx) {
     announce: (key, opts) => announce(key, opts),
     applyRemoteDirective: (data) => applyRemoteDirective(data),
     clearDirectiveOnHostMigration: () => clearDirectiveOnHostMigration(),
+    getZoneWireState,
+    applyZoneWireState,
     getDirectiveWireState: () => getDirectiveWireState(),
     armSpillBoost: (cart) => armSpillBoost(cart),
     stripLifeCargo: (cart) => stripLifeCargo(cart),

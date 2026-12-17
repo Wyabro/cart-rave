@@ -360,6 +360,8 @@ export function buildNetcodeGameBridge(getContext, session, onFirstHello = null)
     },
     applyRemoteDirective: (data) => getContext()?.applyRemoteDirective?.(data),
     clearDirectiveOnHostMigration: () => getContext()?.clearDirectiveOnHostMigration?.(),
+    getZoneWireState: () => getContext()?.getZoneWireState?.() ?? null,
+    applyZoneWireState: (data) => getContext()?.applyZoneWireState?.(data),
     getDirectiveWireState: () => getContext()?.getDirectiveWireState?.() ?? null,
     armSpillBoost: (cart) => getContext()?.armSpillBoost?.(cart),
     stripLifeCargo: (cart) => getContext()?.stripLifeCargo?.(cart),

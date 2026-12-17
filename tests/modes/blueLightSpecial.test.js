@@ -9,6 +9,8 @@ import { CONFIG } from "../../src/config.js";
 import { gameStore } from "../../src/stores/gameStore.js";
 import {
   initBlueLight,
+  getZoneWireState,
+  applyZoneWireState,
   updateBlueLight,
   getBlueLightView,
   getBlueLightAccrualForTest,
@@ -489,4 +491,32 @@ describe("fallbacks", () => {
     runTicks(0, 5000, 50);
     expect(getBlueLightView()).toBeNull();
   });
+});
+
+it("restores Friends progress from a host snapshot and continues after migration", async () => {
+  const { encodeHostStateSnapshot, decodeHostStateSnapshot } = await import("../../src/netcode/binary.js");
+  deps.getZoneSeed = () => 31337;
+  updateBlueLight(0);
+  updateBlueLight(DWELL_MS);
+  const { zoneX, zoneZ } = getBlueLightView();
+  placeCart(0, zoneX, zoneZ);
+  runTicks(DWELL_MS, ACCRUAL_MS - 50, 50);
+  const zone = getZoneWireState();
+  const packet = encodeHostStateSnapshot({ seq: 1, tHost: 10000, carts: [], zone });
+  const decoded = decodeHostStateSnapshot(packet);
+  expect(decoded.zone).toEqual(zone);
+  gameStore.setState({ roundPhase: "lobby" });
+  setRunning();
+  deps.getIsHost = () => false;
+  updateBlueLight(100);
+  applyZoneWireState([999, ...zone.slice(1)]);
+  expect(getBlueLightView().index).toBe(0);
+  applyZoneWireState(decoded.zone);
+  expect(getBlueLightView()).toMatchObject({ index: 1, zoneX, zoneZ, personalRemainingMs: 50 });
+  updateBlueLight(400);
+  expect(totalPoints()).toBe(0);
+  deps.getIsHost = () => true;
+  updateBlueLight(450);
+  expect(totalPoints()).toBe(1);
+  expect(getZoneWireState()[7]).toBe(2 * ACCRUAL_MS);
 });
