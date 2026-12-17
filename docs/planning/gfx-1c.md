@@ -1,6 +1,8 @@
 # GFX-1C · Night Shift and Red Rock Rim
 
-Build index-PaJmY-bP keeps ACES. Select `?bloompipe=hdr` to compare the candidate with the default display bloom in these arenas. Storerooms and Test Drive keep display bloom. The Red Rock preview and the playable arena have separate identifiers. Only the playable arena accepts the HDR override.
+Wyatt approved both HDR profiles after this review. High and Ultra now select them automatically.
+
+The original review build index-PaJmY-bP keeps ACES. Select `?bloompipe=hdr` to compare the candidate with the default display bloom in these arenas. Storerooms and Test Drive keep display bloom. The Red Rock preview and the playable arena have separate identifiers. Only the playable arena accepts the HDR override.
 
 | Arena | Threshold | Transition width | Strength before resolution adjustment | Radius |
 | --- | ---: | ---: | ---: | ---: |

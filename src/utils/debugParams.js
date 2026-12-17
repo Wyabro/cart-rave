@@ -34,7 +34,7 @@
  *                                               + dark Reflector; v2 = old clearcoat stack)
  *   ?bloom=v2|mid|og                          — UnrealBloom *knobs* A/B (mostly HDR path;
  *                                               display path has its own neon/storerooms sets)
- *   ?bloompipe=display|hdr                    — override arena defaults. Storerooms always uses display.
+ *   ?bloompipe=display|hdr                    — override arena defaults. Storerooms defaults to display.
  *   ?renderer=webgl|webgpu                    — opt-in renderer backend (M4 GFX-02). Default webgl.
  *                                               webgpu falls back automatically to webgl if unavailable.
  *

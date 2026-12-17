@@ -59,6 +59,7 @@ function rebuildBloomMipType(bloomPass, type) {
 const HDR_BLOOM_PROFILES = {
   classicRecord: { strength: 0.38, radius: 0.52, threshold: 1.05, smoothWidth: 0.18 },
   zanzibar: { strength: 0.24, radius: 0.4, threshold: 1.2, smoothWidth: 0.25 },
+  backrooms: { strength: 0.42, radius: 0.38, threshold: 1.12, smoothWidth: 0.32 },
   rooftop: { strength: 0.32, radius: 0.48, threshold: 1.05, smoothWidth: 0.16 },
   slickrockDivide: { strength: 0.13, radius: 0.32, threshold: 1.2, smoothWidth: 0.3 },
 };
@@ -77,15 +78,16 @@ function resolveBloomConfig(levelId = null) {
 
 function useHdrBloom(mode, levelId) {
   if (mode === "display") return false;
-  const approved = levelId === "classicRecord" || levelId === "zanzibar";
-  if (mode === "hdr") return Object.hasOwn(HDR_BLOOM_PROFILES, levelId);
+  if (!Object.hasOwn(HDR_BLOOM_PROFILES, levelId)) return false;
+  if (mode === "hdr") return true;
+  if (levelId === "backrooms") return false;
   const tier = getQualityTier();
-  return approved && (tier === "high" || tier === "ultra");
+  return tier === "high" || tier === "ultra";
 }
 
 /**
  * Display-referred bloom (after OutputPass, UnsignedByte mips) — VFX-1 stable path.
- * Used for Storerooms always under split mode, and for ALL levels when
+ * Used for Storerooms by default, and for ALL levels when
  * ?bloompipe=display is set.
  * Dial live with ?bloomthr/?bloomstr/?bloomrad/?bloomsmooth.
  */
@@ -1424,7 +1426,7 @@ function reorderBloomVsOutput(composer, bloomPass, outputPass, bloomAfter) {
  * mips, pre-tone-map, `resolveBloomConfig()`) and the display-referred pipeline
  * (UnsignedByte mips, post-tone-map, per-level display knobs).
  *
- * VFX-1: float bloom mips flicker on Storerooms; display-referred bytes fix it.
+ * VFX-1: retain the byte fallback for the historical Storerooms flicker.
  * Auto selects HDR on approved High and Ultra arenas. Display forces the fallback.
  * Cheap no-op when already in the requested mode.
  *

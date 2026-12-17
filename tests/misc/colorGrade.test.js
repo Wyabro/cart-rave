@@ -48,7 +48,7 @@ describe("GFX-1B automatic bloom", () => {
         setSessionQualityTier(tier);
         for (const levelId of ["classicRecord", "zanzibar", "backrooms", "rooftop", "slickrockDivide", "slickrock"]) {
           setBloomPipeline(parts, "auto", { levelId });
-          const hdr = ["high", "ultra"].includes(tier) && ["classicRecord", "zanzibar"].includes(levelId);
+          const hdr = ["high", "ultra"].includes(tier) && ["classicRecord", "zanzibar", "rooftop", "slickrockDivide"].includes(levelId);
           expect(parts.bloomPass.userData.bloomPipelineMode).toBe(hdr ? "hdr" : "display");
         }
       }
@@ -121,15 +121,15 @@ describe("GFX-1A scene smoothing before Arcade", () => {
     expect(pipeline.outputNode).toBe(hdr);
     expect(bloomPass.threshold).toBe(1.2);
     expect(bloomPass.highPassUniforms.smoothWidth.value).toBe(0.25);
-    for (const [levelId, threshold] of [["rooftop", 1.05], ["slickrockDivide", 1.2]]) {
+    for (const [levelId, threshold] of [["rooftop", 1.05], ["slickrockDivide", 1.2], ["backrooms", 1.12]]) {
       setBloomPipeline(parts, "hdr", { levelId });
       expect(pipeline.outputNode).toBe(hdr);
       expect(bloomPass.threshold).toBe(threshold);
       setBloomPipeline(parts, "display", { levelId });
       expect(pipeline.outputNode).toBe(smooth);
-      expect(bloomPass.threshold).toBe(levelId === "rooftop" ? 0.5 : 0.89);
+      expect(bloomPass.threshold).toBe({ rooftop: 0.5, slickrockDivide: 0.89, backrooms: 0.62 }[levelId]);
     }
-    for (const levelId of ["backrooms", "testArena", "slickrock", "lastCheckout"]) {
+    for (const levelId of ["testArena", "slickrock", "lastCheckout"]) {
       setBloomPipeline(parts, "hdr", { levelId });
       expect(pipeline.outputNode).toBe(smooth);
       expect(pipeline.outputColorTransform).toBe(true);

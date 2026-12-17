@@ -88,3 +88,7 @@ Codex passed [GFX-1A](gfx-1a.md) at c96cd6c5. Wyatt chose ACES. AgX stays option
 ## GFX-1B · HDR bloom
 
 Codex passed [GFX-1B](gfx-1b.md) on index-C2C5QIaF. Wyatt chose HDR. High and Ultra selected HDR on both approved arenas. QA passed with 3,057 tests. One Ultra stall remains under review.
+
+## GFX-1C · Night Shift and Red Rock Rim
+
+Wyatt approved [both HDR profiles](gfx-1c.md) after the local review at 7c109f8e. Codex enabled the High and Ultra defaults in GFX-1D.
