@@ -302,7 +302,7 @@ export function createLevelOrchestration(deps) {
       arcadePass.uniforms.uVhsTrackPeriod.value = vhsCfg.trackPeriodSec;
     }
     setBloomPipeline({ composer, bloomPass, outputPass }, getDebugParams().bloomPipe, {
-      levelId: slickrockPreview ? "slickrock" : checkoutPreview ? "lastCheckout" : resolved,
+      levelId: slickrockPreview && resolved === "testArena" ? "slickrock" : checkoutPreview ? "lastCheckout" : resolved,
     });
     // * ?ablate=vhs / postmin must still win after level VHS turn-on.
     applyPostFxAblation({ bloomPass, arcadePass, fxaaPass, outputPass });

@@ -54,6 +54,15 @@ function rebuildBloomMipType(bloomPass, type) {
   }
 }
 
+// Night Shift has small neon fixtures against a dark skyline. Keep the
+// sunlit stone and pale sky on Red Rock below the stronger highlights.
+const HDR_BLOOM_PROFILES = {
+  classicRecord: { strength: 0.38, radius: 0.52, threshold: 1.05, smoothWidth: 0.18 },
+  zanzibar: { strength: 0.24, radius: 0.4, threshold: 1.2, smoothWidth: 0.25 },
+  rooftop: { strength: 0.32, radius: 0.48, threshold: 1.05, smoothWidth: 0.16 },
+  slickrockDivide: { strength: 0.13, radius: 0.32, threshold: 1.2, smoothWidth: 0.3 },
+};
+
 /**
  * Active HDR bloom settings by arena.
  * Keep legacy mid and og profiles for comparisons.
@@ -63,15 +72,13 @@ function resolveBloomConfig(levelId = null) {
   const profile = getDebugParams().bloom;
   if (profile === "og" && CONFIG.postFx.bloomOg) return CONFIG.postFx.bloomOg;
   if (profile === "mid" && CONFIG.postFx.bloomMid) return CONFIG.postFx.bloomMid;
-  if (levelId === "classicRecord") return { strength: 0.38, radius: 0.52, threshold: 1.05, smoothWidth: 0.18 };
-  if (levelId === "zanzibar") return { strength: 0.24, radius: 0.4, threshold: 1.2, smoothWidth: 0.25 };
-  return CONFIG.postFx.bloom;
+  return HDR_BLOOM_PROFILES[levelId] ?? CONFIG.postFx.bloom;
 }
 
 function useHdrBloom(mode, levelId) {
   if (mode === "display") return false;
   const approved = levelId === "classicRecord" || levelId === "zanzibar";
-  if (mode === "hdr") return approved;
+  if (mode === "hdr") return Object.hasOwn(HDR_BLOOM_PROFILES, levelId);
   const tier = getQualityTier();
   return approved && (tier === "high" || tier === "ultra");
 }
@@ -146,7 +153,7 @@ const BLOOM_DISPLAY_CHECKOUT = { ...BLOOM_DISPLAY_TESTDRIVE, strength: 0.10, thr
  */
 function resolveDisplayBloomConfig(levelId) {
   if (levelId === "lastCheckout") return BLOOM_DISPLAY_CHECKOUT;
-  if (levelId === "slickrock") return BLOOM_DISPLAY_SLICKROCK;
+  if (levelId === "slickrock" || levelId === "slickrockDivide") return BLOOM_DISPLAY_SLICKROCK;
   if (levelId === "backrooms") return BLOOM_DISPLAY_STOREROOMS;
   if (levelId === "testArena") return BLOOM_DISPLAY_TESTDRIVE;
   if (levelId === "zanzibar") return BLOOM_DISPLAY_SUNDIAL;
@@ -1552,6 +1559,18 @@ export function createComposer(renderer, scene, camera) {
     bloomCfg.strength * bloomStrengthMul,
     bloomCfg.radius,
     bloomCfg.threshold,
+  );
+  // A single non-finite RGB sample on Night Shift spread across five blur
+  // levels. ANGLE still passed NaNs with isnan(), so test the exponent bits
+  // before the luminance calculation. Finite highlights retain their full range.
+  const highPass = bloomPass.materialHighPassFilter;
+  highPass.fragmentShader = highPass.fragmentShader.replace(
+    "float v = luminance",
+    `if ( any( greaterThanEqual( floatBitsToUint( abs( texel.rgb ) ), uvec3( 0x7f800000u ) ) ) ) {
+      gl_FragColor = vec4( 0.0 );
+      return;
+    }
+    float v = luminance`,
   );
   applyBloomSettings(bloomPass, bloomCfg);
   // * Re-apply strength with half-res compensation (applyBloomSettings overwrites strength).

@@ -46,7 +46,7 @@ describe("GFX-1B automatic bloom", () => {
     try {
       for (const tier of ["high", "medium", "low", "ultra"]) {
         setSessionQualityTier(tier);
-        for (const levelId of ["classicRecord", "zanzibar", "backrooms", "rooftop", "slickrock"]) {
+        for (const levelId of ["classicRecord", "zanzibar", "backrooms", "rooftop", "slickrockDivide", "slickrock"]) {
           setBloomPipeline(parts, "auto", { levelId });
           const hdr = ["high", "ultra"].includes(tier) && ["classicRecord", "zanzibar"].includes(levelId);
           expect(parts.bloomPass.userData.bloomPipelineMode).toBe(hdr ? "hdr" : "display");
@@ -67,6 +67,10 @@ describe("GFX-1A scene smoothing before Arcade", () => {
     const renderer = { getPixelRatio: () => 1, getSize: v => v.set(1280, 720) };
     const parts = createComposer(renderer, new THREE.Scene(), new THREE.PerspectiveCamera());
     const { composer, fxaaPass, arcadePass, outputPass, bloomPass } = parts;
+    // Guard against a Three.js shader update silently removing the NaN check.
+    expect(bloomPass.materialHighPassFilter.fragmentShader).toMatch(
+      /floatBitsToUint[\s\S]+0x7f800000u[\s\S]+return;[\s\S]+float v = luminance/,
+    );
     for (const mode of ["display", "hdr", "display"]) {
       const previous = bloomPass.renderTargetBright;
       const dispose = vi.spyOn(previous, "dispose");
@@ -117,7 +121,15 @@ describe("GFX-1A scene smoothing before Arcade", () => {
     expect(pipeline.outputNode).toBe(hdr);
     expect(bloomPass.threshold).toBe(1.2);
     expect(bloomPass.highPassUniforms.smoothWidth.value).toBe(0.25);
-    for (const levelId of ["backrooms", "rooftop", "slickrock", "lastCheckout"]) {
+    for (const [levelId, threshold] of [["rooftop", 1.05], ["slickrockDivide", 1.2]]) {
+      setBloomPipeline(parts, "hdr", { levelId });
+      expect(pipeline.outputNode).toBe(hdr);
+      expect(bloomPass.threshold).toBe(threshold);
+      setBloomPipeline(parts, "display", { levelId });
+      expect(pipeline.outputNode).toBe(smooth);
+      expect(bloomPass.threshold).toBe(levelId === "rooftop" ? 0.5 : 0.89);
+    }
+    for (const levelId of ["backrooms", "testArena", "slickrock", "lastCheckout"]) {
       setBloomPipeline(parts, "hdr", { levelId });
       expect(pipeline.outputNode).toBe(smooth);
       expect(pipeline.outputColorTransform).toBe(true);
