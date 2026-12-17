@@ -161,9 +161,9 @@ floors those values produce are recorded above.
 | Tone mapping | `applyRendererColorGrading()`, [`scene.js:632`](../../src/scene.js:632) | ACESFilmic |
 | Exposure (per arena) | [`config.js:519`](../../src/config.js:519) | `classicRecord 0.4` · `backrooms 0.4` · `zanzibar 0.528` · `testArena 0.4`. Absolute values — the global lock and its multiplier are both gone. Resolved by `resolveArenaExposure()`. |
 | Exposure (no arena) | [`config.js:527`](../../src/config.js:527) | `0.4` — customize cart preview, which grades its own renderer |
-| Bloom (`?bloompipe=hdr` only) | [`config.js:546`](../../src/config.js:546) | `0.34 / 0.34 / 0.76 / 0.14` |
-| Bloom — Cart Rave | `BLOOM_DISPLAY_NEON`, [`scene.js:86`](../../src/scene.js:86) | `0.25 / 0.67 / 0.5 / 0.025` |
-| Bloom — Sundial | `BLOOM_DISPLAY_SUNDIAL`, [`scene.js:109`](../../src/scene.js:109) | `0.25 / 0.67 / **0.68** / 0.025` — D-SUNDIAL-OQ5, split off NEON `93c3deb`; threshold is the only knob moved |
+| HDR bloom on High and Ultra | [Arena settings](../planning/gfx-1b.md) | Cart Rave and Sundial. Use `?bloompipe=display` for comparison. |
+| Display bloom — Cart Rave | `BLOOM_DISPLAY_NEON` | `0.25 / 0.67 / 0.5 / 0.025` |
+| Display bloom — Sundial | `BLOOM_DISPLAY_SUNDIAL` | `0.215 / 0.54 / 0.68 / 0.025` |
 | Bloom — Storerooms | `BLOOM_DISPLAY_STOREROOMS`, [`scene.js:73`](../../src/scene.js:73) | `0.62 / 0.4 / 0.62 / 0.1` |
 | Bloom — Test Drive | `BLOOM_DISPLAY_TESTDRIVE`, [`scene.js:121`](../../src/scene.js:121) | `0.2 / 0.5 / 0.7 / 0.05` |
 | Arcade (CRT) | [`config.js:573`](../../src/config.js:573) | aberration `0.003`, scanlines `1.8`, vignette `0.5` — **all arenas** (ART-FILTER-2) |

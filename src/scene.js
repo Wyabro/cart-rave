@@ -55,7 +55,7 @@ function rebuildBloomMipType(bloomPass, type) {
 }
 
 /**
- * Active HDR bloom knobs (Classic / Sundial when ?bloompipe=hdr).
+ * Active HDR bloom settings by arena.
  * Keep legacy mid and og profiles for comparisons.
  * @returns {{ strength: number, radius: number, threshold: number, smoothWidth: number }}
  */
@@ -69,13 +69,17 @@ function resolveBloomConfig(levelId = null) {
 }
 
 function useHdrBloom(mode, levelId) {
-  return mode === "hdr" && (levelId === "classicRecord" || levelId === "zanzibar");
+  if (mode === "display") return false;
+  const approved = levelId === "classicRecord" || levelId === "zanzibar";
+  if (mode === "hdr") return approved;
+  const tier = getQualityTier();
+  return approved && (tier === "high" || tier === "ultra");
 }
 
 /**
  * Display-referred bloom (after OutputPass, UnsignedByte mips) — VFX-1 stable path.
  * Used for Storerooms always under split mode, and for ALL levels when
- * ?bloompipe=display (default experiment: no float↔byte rebuild on arena swap).
+ * ?bloompipe=display is set.
  * Dial live with ?bloomthr/?bloomstr/?bloomrad/?bloomsmooth.
  */
 const BLOOM_DISPLAY_STOREROOMS = {
@@ -86,7 +90,7 @@ const BLOOM_DISPLAY_STOREROOMS = {
 };
 
 /**
- * Display-referred knobs for neon arenas when unified (?bloompipe=display, default).
+ * Display-referred knobs for neon arenas when using ?bloompipe=display.
  * Wyatt-approved live tune 2026-07-13. Classic falls here; Sundial split off 08-02 once its
  * sky stopped being dark (see BLOOM_DISPLAY_SUNDIAL), and Test Drive has never fallen here —
  * it has had BLOOM_DISPLAY_TESTDRIVE since the display pipeline became the default.
@@ -1414,12 +1418,11 @@ function reorderBloomVsOutput(composer, bloomPass, outputPass, bloomAfter) {
  * (UnsignedByte mips, post-tone-map, per-level display knobs).
  *
  * VFX-1: float bloom mips flicker on Storerooms; display-referred bytes fix it.
- * Unified `?bloompipe=display` (default) runs that path on every level so arena
- * swaps never rebuild float↔byte mips. `?bloompipe=hdr` restores the old split.
+ * Auto selects HDR on approved High and Ultra arenas. Display forces the fallback.
  * Cheap no-op when already in the requested mode.
  *
  * @param {{ composer: EffectComposer, bloomPass: UnrealBloomPass, outputPass: import("three/examples/jsm/postprocessing/Pass.js").Pass }} parts
- * @param {"hdr" | "display"} mode
+ * @param {"auto" | "hdr" | "display"} mode
  * @param {{ levelId?: string | null }} [opts] levelId picks neon vs Storerooms display knobs
  */
 export function setBloomPipeline(parts, mode, opts = {}) {
@@ -1482,9 +1485,7 @@ export function setBloomPipeline(parts, mode, opts = {}) {
  * @returns {{ composer: EffectComposer, bloomPass: UnrealBloomPass, arcadePass: ShaderPass, fxaaPass: ShaderPass, outputPass: OutputPass }}
  */
 export function createComposer(renderer, scene, camera) {
-  // * Unified display pipe (?bloompipe=display, default): bloom after OutputPass with
-  // * UnsignedByte mips on every level (the VFX-1 fix). ?bloompipe=hdr restores the old
-  // * split — HalfFloat mips, bloom pre-tonemap (per-level mode set via setBloomPipeline).
+  // Use the same arena rules at boot and on swaps.
   const dbg = getDebugParams();
   const bloomAfterOutput = !useHdrBloom(dbg.bloomPipe, dbg.level);
   const bloomType = bloomAfterOutput ? THREE.UnsignedByteType : null;
@@ -1581,7 +1582,7 @@ export function createComposer(renderer, scene, camera) {
 
   // * Pass order. HDR split (?bloompipe=hdr): bloom thresholds linear HDR, then
   // * tone-map+encode, then FXAA + arcade FX on the display-referred LDR image.
-  // * Display pipe (default, the VFX-1 fix): tone-map FIRST, then bloom on the
+  // * Display pipe (the VFX-1 fix): tone-map FIRST, then bloom on the
   // * already-0..1 image — so the UnsignedByte bloom mips (which fix the flicker)
   // * receive clamped values and don't blow HDR highlights into plastic halos the
   // * way pre-tonemap byte bloom does.

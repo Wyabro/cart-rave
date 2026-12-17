@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { applyRendererColorGrading, createComposer, resolveArenaExposure, resolveColorGrade, setBloomPipeline } from "../../src/scene.js";
+import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
 import { getDebugParams } from "../../src/utils/debugParams.js";
 import { createWebGpuPipeline } from "../../src/webgpu/webgpuBackend.js";
 
@@ -34,6 +35,29 @@ describe("GFX-1A shared color grading", () => {
       expect(resolveArenaExposure("zanzibar")).toBe(0.528);
     } finally {
       dbg.tonemap = original;
+    }
+  });
+});
+
+describe("GFX-1B automatic bloom", () => {
+  it("switches with the tier and keeps a display override", () => {
+    const renderer = { getPixelRatio: () => 1, getSize: v => v.set(1280, 720) };
+    const parts = createComposer(renderer, new THREE.Scene(), new THREE.PerspectiveCamera());
+    try {
+      for (const tier of ["high", "medium", "low", "ultra"]) {
+        setSessionQualityTier(tier);
+        for (const levelId of ["classicRecord", "zanzibar", "backrooms", "rooftop", "slickrock"]) {
+          setBloomPipeline(parts, "auto", { levelId });
+          const hdr = ["high", "ultra"].includes(tier) && ["classicRecord", "zanzibar"].includes(levelId);
+          expect(parts.bloomPass.userData.bloomPipelineMode).toBe(hdr ? "hdr" : "display");
+        }
+      }
+      setBloomPipeline(parts, "display", { levelId: "classicRecord" });
+      expect(parts.bloomPass.userData.bloomPipelineMode).toBe("display");
+    } finally {
+      setSessionQualityTier(null);
+      for (const pass of parts.composer.passes) pass.dispose();
+      parts.composer.dispose();
     }
   });
 });

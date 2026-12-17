@@ -71,7 +71,14 @@ export function installVisualHarness(dependencies) {
     stats() {
       const renderer = deps?.getRenderer?.() ?? null;
       const info = renderer?.info;
+      const bloom = deps?.getPasses?.()?.bloomPass;
       return {
+        backend: renderer?.backend?.isWebGPUBackend ? "webgpu" : renderer?.isWebGLRenderer ? "webgl" : null,
+        bloom: bloom ? {
+          enabled: bloom.enabled,
+          mode: bloom.userData?.bloomPipelineMode ?? null,
+          threshold: bloom.threshold,
+        } : null,
         frame: frameCount,
         ready: api.ready,
         worldReady: api.worldReady,

@@ -84,3 +84,7 @@ Completed (`Passed`) and superseded milestone rows archived from [TASKS.md](../.
 ## GFX-1A · Color and edge smoothing
 
 Codex passed [GFX-1A](gfx-1a.md) at c96cd6c5. Wyatt chose ACES. AgX stays optional.
+
+## GFX-1B · HDR bloom
+
+Codex passed [GFX-1B](gfx-1b.md) on index-C2C5QIaF. Wyatt chose HDR. High and Ultra selected HDR on both approved arenas. QA passed with 3,057 tests. One Ultra stall remains under review.

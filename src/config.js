@@ -627,9 +627,8 @@ export const CONFIG = {
 
     // * UnrealBloomPass tuning — see applyBloomSettings() in scene.js.
     // * bloomHalfRes: internal bloom RTs at 0.5× (fill-rate win); strength mul compensates.
-    // * Used when ?bloompipe=hdr (Classic/Sundial pre-tonemap path). Default experiment is
-    // * ?bloompipe=display — all levels use display-referred knobs in scene.js instead.
-    // * Default numbers = shipping emissive-biased stack. A/B: ?bloom=mid | og.
+    // * Arena defaults and display fallback live in scene.js. These legacy HDR
+    // * settings support comparisons with ?bloom=mid or ?bloom=og.
     bloomHalfRes: true,
     bloomHalfResStrengthMul: 1.2,
     bloom: {

@@ -25,7 +25,7 @@ describe("debugParams — defaults (no params)", () => {
   it("returns the production defaults", async () => {
     const { getDebugParams } = await load();
     const p = getDebugParams();
-    expect(p.bloomPipe).toBe("display");
+    expect(p.bloomPipe).toBe("auto");
     expect(p.bloomTune).toBeNull();
     expect(p.floor).toBe("og");
     expect(p.bloom).toBe("v2");
@@ -48,7 +48,7 @@ describe("debugParams — defaults (no params)", () => {
 });
 
 describe("debugParams — bloom pipeline", () => {
-  it("?bloompipe=hdr selects the legacy split", async () => {
+  it("?bloompipe=hdr requests HDR for eligible arenas", async () => {
     const { getDebugParams } = await load("?bloompipe=hdr");
     expect(getDebugParams().bloomPipe).toBe("hdr");
   });
@@ -63,7 +63,7 @@ describe("debugParams — bloom pipeline", () => {
     const p = getDebugParams();
     expect(p).not.toHaveProperty("rtmode");
     expect(p).not.toHaveProperty("rtmodeExplicit");
-    expect(p.bloomPipe).toBe("display");
+    expect(p.bloomPipe).toBe("auto");
   });
 
   it("?bloomthr/bloomstr live-tune: numeric keys land, junk is dropped", async () => {

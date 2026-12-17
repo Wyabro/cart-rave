@@ -160,6 +160,11 @@ export function createLevelOrchestration(deps) {
       bloomEnabled: deps.getBloomEnabled(),
       fxPassEnabled: deps.getFxPassEnabled(),
     });
+    // A live High/Medium change can change the arena's default bloom mode.
+    const bloomLevel = bloomPass?.userData?.bloomLevelId;
+    if (bloomLevel && getDebugParams().bloomPipe === "auto") {
+      setBloomPipeline({ composer, bloomPass, outputPass }, "auto", { levelId: bloomLevel });
+    }
     // * URL ablation wins over tier/user Post-FX re-enables (visual QA).
     applyPostFxAblation({ bloomPass, arcadePass, fxaaPass, outputPass });
     applySceneTextureAnisotropy(renderer, scene, knobs);
@@ -296,9 +301,6 @@ export function createLevelOrchestration(deps) {
       arcadePass.uniforms.uVhsNoise.value = vhsCfg.noise;
       arcadePass.uniforms.uVhsTrackPeriod.value = vhsCfg.trackPeriodSec;
     }
-    // * Bloom pipeline: default ?bloompipe=display keeps UnsignedByte + post-tonemap
-    // * bloom on every level (no float↔byte mip rebuild when swapping into Storerooms).
-    // * ?bloompipe=hdr restores the old split (Classic/Sundial HDR, Storerooms display).
     setBloomPipeline({ composer, bloomPass, outputPass }, getDebugParams().bloomPipe, {
       levelId: slickrockPreview ? "slickrock" : checkoutPreview ? "lastCheckout" : resolved,
     });

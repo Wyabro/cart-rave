@@ -34,10 +34,7 @@
  *                                               + dark Reflector; v2 = old clearcoat stack)
  *   ?bloom=v2|mid|og                          — UnrealBloom *knobs* A/B (mostly HDR path;
  *                                               display path has its own neon/storerooms sets)
- *   ?bloompipe=display|hdr                    — bloom pipeline. default display = all levels
- *                                               use post-tonemap UnsignedByte mips (no rebuild
- *                                               hitch on Storerooms swap). hdr = prior split
- *                                               (Classic/Sundial HDR HalfFloat, Storerooms display)
+ *   ?bloompipe=display|hdr                    — override arena defaults. Storerooms always uses display.
  *   ?renderer=webgl|webgpu                    — opt-in renderer backend (M4 GFX-02). Default webgl.
  *                                               webgpu falls back automatically to webgl if unavailable.
  *
@@ -72,7 +69,7 @@
  * @property {{ threshold?: number, strength?: number, radius?: number, smoothWidth?: number } | null} bloomTune
  * @property {"og" | "v2"} floor Classic High vinyl profile (see ?floor=)
  * @property {"v2" | "mid" | "og"} bloom Bloom knob profile (see ?bloom=)
- * @property {"display" | "hdr"} bloomPipe Unified display-referred vs split HDR (see ?bloompipe=)
+ * @property {"auto" | "display" | "hdr"} bloomPipe Arena default or explicit comparison
  * @property {"webgl" | "webgpu"} renderer Requested renderer backend (see ?renderer=)
  * @property {"auto" | "agx" | "aces"} tonemap Tone mapping override (see ?tonemap=)
  */
@@ -231,11 +228,9 @@ function parseDebugParams(search) {
   const bloom =
     bloomProfileRaw === "mid" || bloomProfileRaw === "og" ? bloomProfileRaw : "v2";
 
-  // * Pipeline A/B — default display (unified, no float↔byte rebuild on level swap).
-  // * ?bloompipe=hdr restores Classic/Sundial HDR + Storerooms-only display.
   const bloomPipeRaw = (params.get("bloompipe") || "").trim().toLowerCase();
-  /** @type {"display" | "hdr"} */
-  const bloomPipe = bloomPipeRaw === "hdr" ? "hdr" : "display";
+  /** @type {"auto" | "display" | "hdr"} */
+  const bloomPipe = !bloomPipeRaw ? "auto" : bloomPipeRaw === "hdr" ? "hdr" : "display";
 
   // * Renderer backend opt-in (M4 GFX-02) — default webgl; ?renderer=webgpu requests
   // * WebGPURenderer with automatic fallback to WebGLRenderer if unavailable or init fails.
