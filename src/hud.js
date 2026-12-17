@@ -294,6 +294,7 @@ let _lastUrgentTickSecond = null;
 let _lastTimeBeatSecond = null;
 /** Previous Sudden Death display state — plays the entry sting on the rising edge. */
 let _wasSuddenDeath = false;
+let _suddenDeathBannerUntilMs = 0;
 /** Auto-hide timeout for the challenge-complete toast. */
 let _toastTimeoutId = null;
 /** Previous local ready state — drives ready-button toggle animation. */
@@ -831,6 +832,15 @@ function updateStatus(roundState) {
     elements.status.textContent = "";
     _lastBannerKey = null;
   } else if (roundPhase === "running" && roundState?.isSuddenDeath) {
+    const now = performance.now();
+    if (!_wasSuddenDeath) _suddenDeathBannerUntilMs = now + 1200;
+    if (now >= _suddenDeathBannerUntilMs) {
+      setHudDisplay(elements.status, "none", "status");
+      elements.status.textContent = "";
+      _lastBannerKey = null;
+      setArenaSplashVisible(false);
+      return;
+    }
     setHudDisplay(elements.status, "block", "status");
     elements.status.style.color = "var(--color-alert)";
     elements.status.textContent = "SUDDEN DEATH";
@@ -913,7 +923,7 @@ function updateTimer(roundState) {
       ? `${minutes}:${String(secondsPart).padStart(2, "0")}`
       : `:${String(secondsPart).padStart(2, "0")}`;
     setHudDisplay(elements.timer, "flex", "timer");
-    if (elements.timerNum) elements.timerNum.textContent = text;
+    if (elements.timerNum) elements.timerNum.textContent = isSuddenDeath ? "SUDDEN DEATH" : text;
     if (elements.timerRd) {
       // * RD-COUNTER-1: guests only grow matchHistory on server-validated
       // * podiums, so the old length+1 label stalled after an unvalidated

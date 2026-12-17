@@ -340,6 +340,23 @@ describe("updateCargoLoad — CART OVERFLOW announce", () => {
 });
 
 describe("updateCargoLoad — FRESH START (spill_rush) announce", () => {
+  it("waits for control to return and skips expired spills", () => {
+    const cart = makeCart(0, { spillBoostUntilMs: 7000, isShattering: true, respawnAtMs: 6000 });
+    const tick = now => updateCargoLoad([cart], now, makeCtx({ localSlotIndex: 0 }));
+    tick(5000);
+    cart.isShattering = false;
+    tick(5500);
+    expect(announce).not.toHaveBeenCalledWith("spill_rush");
+    cart.respawnAtMs = null;
+    tick(6000);
+    expect(announce).toHaveBeenCalledWith("spill_rush");
+    cart.spillBoostUntilMs = 9000;
+    cart.isSuddenDeathSpectator = true;
+    tick(8000);
+    cart.isSuddenDeathSpectator = false;
+    tick(9500);
+    expect(announce.mock.calls.filter(([id]) => id === "spill_rush")).toHaveLength(1);
+  });
   it("fires on the rising edge of the local boost window, once per deadline", () => {
     const cart = makeCart(0);
     const nowMs = 5000;

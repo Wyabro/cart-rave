@@ -368,7 +368,9 @@ export function updateCargoLoad(allCarts, nowMs, ctx) {
   // * "FRESH START" — rising edge of the local player's spill window.
   const localCart = allCarts[ctx.localSlotIndex];
   const localBoostUntil = localCart?.spillBoostUntilMs ?? 0;
-  if (running && localBoostUntil > _lastLocalSpillBoostUntilMs) {
+  // Leave the deadline pending during a fall. Never replay an expired cue.
+  if (running && localCart && !localCart.isShattering && localCart.respawnAtMs == null
+      && !localCart.isSuddenDeathSpectator && localBoostUntil > _lastLocalSpillBoostUntilMs) {
     _lastLocalSpillBoostUntilMs = localBoostUntil;
     if (nowMs < localBoostUntil) {
       announce("spill_rush");

@@ -59,6 +59,7 @@ export const CameraMode = {
  *   rayOrigin: THREE.Vector3,
  *   lookMat: THREE.Matrix4,
  *   desiredQuat: THREE.Quaternion,
+ *   resetOnFollow: boolean,
  * }} CameraFollowState */
 
 /**
@@ -79,6 +80,7 @@ function dampFactor(lambda, dt) {
 function createCameraFollowState(camera) {
   return {
     pos: camera.position.clone(),
+    resetOnFollow: false,
     quat: camera.quaternion.clone(),
     playerQuat: new THREE.Quaternion(),
     playerPosition: new THREE.Vector3(),
@@ -207,7 +209,8 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   lookMat.lookAt(desiredPos, desiredLook, up);
   desiredQuat.setFromRotationMatrix(lookMat);
 
-  if (pos.distanceTo(desiredPos) > followConfig.snapDistance) {
+  if (followState.resetOnFollow || pos.distanceTo(desiredPos) > followConfig.snapDistance) {
+    followState.resetOnFollow = false;
     pos.copy(desiredPos);
     quat.copy(desiredQuat);
   } else {
@@ -463,16 +466,26 @@ export function updateCinematicPodium(camera, dt) {
  *
  * @param {THREE.PerspectiveCamera} camera
  * @param {{ x: number, y: number, z: number }} deathWorldPos World-space center of the explosion.
+ * @param {number | null} [waterY] Surface height for underwater knockouts.
  */
-export function beginDeathCamera(camera, deathWorldPos) {
+export function beginDeathCamera(camera, deathWorldPos, waterY = null) {
   if (!camera) return;
   const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-  const driftDistance = 2.5;
+  const lookTarget = new THREE.Vector3(deathWorldPos.x, deathWorldPos.y, deathWorldPos.z);
+  const driftEndPos = camera.position.clone().addScaledVector(forward, 2.5);
+  if (waterY != null && deathWorldPos.y < waterY) {
+    // Frame the surface splash from above, outside the expanding flash.
+    lookTarget.y = waterY;
+    driftEndPos.copy(camera.position).sub(lookTarget);
+    driftEndPos.y = 0;
+    driftEndPos.clampLength(10, 20).add(lookTarget);
+    driftEndPos.y = Math.max(camera.position.y, waterY + 8);
+  }
   camera.userData.cameraMode = CameraMode.DEATH;
   camera.userData.deathState = {
     startPos: camera.position.clone(),
-    driftEndPos: camera.position.clone().addScaledVector(forward, driftDistance),
-    lookTarget: new THREE.Vector3(deathWorldPos.x, deathWorldPos.y, deathWorldPos.z),
+    driftEndPos,
+    lookTarget,
     startQuat: camera.quaternion.clone(),
     startMs: performance.now(),
     driftDurationMs: 300,
@@ -511,9 +524,7 @@ export function updateDeathCamera(camera, dt) {
 }
 
 /**
- * Exits death camera mode and returns to follow mode. Seeds the follow state
- * with the current death camera pose so the damped lerp naturally blends from
- * the drift/death position back to the standard chase position.
+ * Reset on the next valid chase pose, after camera wall checks.
  *
  * Call when `isShattering` becomes false (doRespawn / cleanupShatter).
  *
@@ -522,10 +533,7 @@ export function updateDeathCamera(camera, dt) {
 export function endDeathCamera(camera) {
   if (!camera) return;
   const followState = camera.userData.followState;
-  if (followState) {
-    followState.pos.copy(camera.position);
-    followState.quat.copy(camera.quaternion);
-  }
+  if (followState) followState.resetOnFollow = true;
   camera.userData.cameraMode = CameraMode.FOLLOW;
   camera.userData.deathState = null;
 }

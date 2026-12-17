@@ -9,6 +9,7 @@ import * as THREE from "three";
 import * as AudioManager from "../audioManager.js";
 import * as ArenaAmbience from "../ambience/arenaAmbience.js";
 import * as CameraMod from "../camera.js";
+import { getWaterDeathSurfaceY } from "../effects/waterDeathFx.js";
 import * as Effects from "../effects.js";
 import * as Entities from "../entities.js";
 import * as GameState from "../stores/gameStore.js";
@@ -1826,7 +1827,7 @@ export function bootGameSystems(ctx) {
       if (CameraMod.getCameraMode(camera) !== CameraMod.CameraMode.DEATH) {
         const deathPos = localCart._shatterDeathPos;
         if (deathPos) {
-          CameraMod.beginDeathCamera(camera, deathPos);
+          CameraMod.beginDeathCamera(camera, deathPos, getWaterDeathSurfaceY());
         }
       }
       CameraMod.updateDeathCamera(camera, dt);

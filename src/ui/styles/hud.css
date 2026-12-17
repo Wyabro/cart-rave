@@ -1367,8 +1367,17 @@
   background: linear-gradient(90deg, var(--color-alert), #ff6666);
 }
 
-#hud.hud-sudden-death .hud-timer-num {
+#hud.hud-sudden-death .hud-timer-rd::after {
+  content: none;
+}
+
+#hud.hud-sudden-death .hud-timer .hud-timer-num {
   color: var(--color-alert);
+  font-size: 1rem;
+  line-height: 1.1;
+  width: 5.5em;
+  white-space: normal;
+  text-align: center;
 }
 
 @keyframes suddenDeathPulse {

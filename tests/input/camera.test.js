@@ -6,7 +6,26 @@
 
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
-import { getCinematicCountdownWarmupPose } from "../../src/camera.js";
+import { PerspectiveCamera, Quaternion, Vector3 } from "three";
+import { beginDeathCamera, endDeathCamera, initCameraFollow, updateCamera, getCinematicCountdownWarmupPose } from "../../src/camera.js";
+import { CONFIG } from "../../src/config.js";
+
+it("resets the chase view once even for a short respawn", () => {
+  const cam = new PerspectiveCamera();
+  initCameraFollow(cam, CONFIG.camera);
+  cam.position.set(25, -4, 0);
+  beginDeathCamera(cam, new Vector3(25, -10, -3), -6);
+  expect(cam.userData.deathState.lookTarget.y).toBe(-6);
+  expect(cam.userData.deathState.driftEndPos.y).toBeGreaterThan(0);
+  endDeathCamera(cam);
+  updateCamera(cam, null, 1 / 60, new Vector3(), new Quaternion());
+  expect(cam.position.x).toBeCloseTo(0);
+  expect(cam.position.z).toBeCloseTo(CONFIG.camera.followBack);
+  expect(cam.quaternion.angleTo(cam.userData.followState.desiredQuat)).toBeCloseTo(0);
+  updateCamera(cam, null, 1 / 60, new Vector3(5, 0, 0), new Quaternion());
+  expect(cam.position.x).toBeGreaterThan(0);
+  expect(cam.position.x).toBeLessThan(5);
+});
 
 describe("getCinematicCountdownWarmupPose", () => {
   it("matches the default fly-over config (radius 28, height 14, lookAt y 1.5)", () => {

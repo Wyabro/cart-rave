@@ -9,8 +9,9 @@ Use Blocked with a reason or Passed with a build ID and evidence. Keep one activ
 Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/planning/tasks-archive.md) when checkpointing a completed wave.
 
 | ID | Owner | State | Work and handoff |
-| GAME-01 | Codex | Review | [GAME.md](GAME.md) applied to Solo scoring text. Local index-UF_kcT68, 6 tests passed. Chrome switched modes twice and opened Solo. Wyatt checks clarity. |
 |---|---|---|---|
+| GAME-02 | Codex | Review | Local index-CYlQ7SjA. QA passed 3,060 tests. Solo Classic index-Dm0TBRfx returned at 8.36 m on 7/7 respawns. All 10 spill cues occurred in follow mode. Checked final sudden death label at two sizes. Wyatt reviews .diag-captures/round02/full/compare.mp4. |
+| GAME-01 | Codex | Review | [GAME.md](GAME.md) applied to Solo scoring text. Local index-UF_kcT68, 6 tests passed. Chrome switched modes twice and opened Solo. Wyatt checks clarity. |
 | GFX-2 | Codex | Active | Measure first nitro, KO and respawn. Verify live renderer warm-up. |
 | GFX-07 | Gemini Neon | Review | Local 2e577a7d (index-Bk7YoVWR). Build and QA passed (2,956 tests). Ported arena shaders to WebGPU. Gemini reports fixes for all 11 findings. The 12-camera rerun in .diag-captures/gfx07-fix-verify/ had no page errors, pipeline errors or UV warnings. Wyatt reviews visuals. |
 | GFX-07-QA | Kimi K3.1 | Review | GFX-08 `index-B9wwdvas` [repeat audit](docs/planning/m4-gfx-08-qa-report.md): 54/54 views, 64 PNGs verified; 10/11 original findings closed, `SZ-02` partial. 0 pipeline/UV/page/asset errors or fallbacks. Ranked remainder: shared Cart Rave crowd merge fallback (20 errors), Ultra white center-pit ring + dim Sundial lamp, Ultra frame pacing (Cart Rave 47.6 FPS 1% low; single-run diagnostic). Gemini next for crowd/emissive; `RAVE-PERF-02` for matched repeats. Local only. |

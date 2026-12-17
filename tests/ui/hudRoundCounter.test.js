@@ -37,6 +37,26 @@ describe("RD-COUNTER-1: HUD RD label from observed running rounds", () => {
     expect(rdText()).toBe("RD 1");
   });
 
+  it("clears the sudden death banner but keeps the timer label until play ends", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(5000);
+    try {
+      document.querySelector(".hud-status").animate = vi.fn();
+      const tick = () => HUD.update({ youConnId: "you", netSlots: [], menuVisible: false,
+        roundState: { phase: "running", startedAtMs: 1000, isSuddenDeath: true } });
+      tick();
+      const banner = document.querySelector(".hud-status");
+      expect(banner.textContent).toBe("SUDDEN DEATH");
+      clock.mockReturnValue(6300);
+      tick();
+      expect(banner.style.display).toBe("none");
+      expect(document.querySelector(".hud-timer-num").textContent).toBe("SUDDEN DEATH");
+      updateRunning(2000);
+      expect(document.querySelector(".hud-timer-num").textContent).not.toBe("SUDDEN DEATH");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("does not increment on later frames of the same round", () => {
     updateRunning(1000);
     updateRunning(1000);
