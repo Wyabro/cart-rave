@@ -513,8 +513,9 @@ function triggerLocalRamShake(intensity, isBoosting = false) {
  * @param {boolean} [isBoosting]
  * @param {number} [hitFromX] World-XZ direction the blow came from (attacker relative to you)
  * @param {number} [hitFromZ]
+ * @param {number} [rammerSlot]
  */
-function triggerLocalHitTaken(intensity, isBoosting = false, hitFromX = 0, hitFromZ = 0) {
+function triggerLocalHitTaken(intensity, isBoosting = false, hitFromX = 0, hitFromZ = 0, rammerSlot = -1) {
   const fx = /** @type {Record<string, any>} */ (CONFIG.ramming?.fx ?? {});
   const clampedI = Math.min(Math.max(Number(intensity) || 0, 0), 1.35);
 
@@ -522,7 +523,7 @@ function triggerLocalHitTaken(intensity, isBoosting = false, hitFromX = 0, hitFr
   // * fxIntensity is impulse/maxImpulse; typical non-boost rams often land ~0.1–0.35.
   const vignetteMin = fx.hitDirMinIntensity ?? 0.14;
   if (clampedI >= vignetteMin) {
-    pulseLocalHitDirectionVignette(clampedI, hitFromX, hitFromZ);
+    pulseLocalHitDirectionVignette(clampedI, hitFromX, hitFromZ, rammerSlot, isBoosting);
   }
 
   const minI = isBoosting
@@ -543,8 +544,10 @@ function triggerLocalHitTaken(intensity, isBoosting = false, hitFromX = 0, hitFr
  * @param {number} clampedI Raw collision intensity (often << 1 for normal rams).
  * @param {number} hitFromX
  * @param {number} hitFromZ
+ * @param {number} [rammerSlot]
+ * @param {boolean} [isBoosting]
  */
-function pulseLocalHitDirectionVignette(clampedI, hitFromX, hitFromZ) {
+function pulseLocalHitDirectionVignette(clampedI, hitFromX, hitFromZ, rammerSlot = -1, isBoosting = false) {
   const cart = localCartForConnId();
   if (!cart?.body || typeof HUD.pulseHitDirection !== "function") return;
 
@@ -589,10 +592,21 @@ function pulseLocalHitDirectionVignette(clampedI, hitFromX, hitFromZ) {
   }
 
   const localSlot = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
-  const slot = Netcode.getNetSlots()?.[localSlot];
-  const colorCss = getHud()?.colorHexToCss?.(displayColorHexForSlot(slot))
+  const slots = Netcode.getNetSlots();
+  const attacker = rammerSlot !== localSlot ? slots?.[rammerSlot] : null;
+  const colorCss = (attacker && displayCssColorForSlot(attacker))
+    || getHud()?.colorHexToCss?.(displayColorHexForSlot(slots?.[localSlot]))
     || _playerAccentFromHud()
     || "#22e6ff";
+
+  if (attacker && !cart.isShattering && cart.respawnAtMs == null && !cart.isSuddenDeathSpectator) {
+    const strongest = Math.max(top, right, bottom, left);
+    const side = len <= 1e-4 ? "" : strongest === top ? "FRONT" : strongest === right ? "RIGHT"
+      : strongest === bottom ? "REAR" : "LEFT";
+    HUD.showIncomingRam({
+      name: attacker.name || `P${rammerSlot + 1}`, colorCss, side, isBoosting, intensity: clampedI,
+    });
+  }
 
   HUD.pulseHitDirection({
     intensity: displayI,

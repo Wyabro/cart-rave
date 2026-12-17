@@ -535,7 +535,7 @@ let callbacks = {
   playCollisionRef: (midpoint, intensity) => {},
   spawnTrashBurstRef: (pos, vel, count) => {},
   triggerLocalRamShakeRef: (intensity) => {},
-  triggerLocalHitTakenRef: (_intensity, _isBoosting, _hitFromX, _hitFromZ) => {},
+  triggerLocalHitTakenRef: (_intensity, _isBoosting, _hitFromX, _hitFromZ, _rammerSlot) => {},
   // * Remote NPC charge start (rising `ch` edge from host snapshots) — local loop SFX.
   onRemoteNpcChargeStart: (cart) => {},
   // * Remote-cart boost start (rising edge from host snapshots) — attenuated SFX + pulse.
@@ -866,8 +866,8 @@ export function registerGameCallbacks(deps) {
     triggerLocalRamShakeRef: (intensity, isBoosting) => {
       deps.getTriggerLocalRamShake?.()?.(intensity, isBoosting);
     },
-    triggerLocalHitTakenRef: (intensity, isBoosting, hitFromX, hitFromZ) => {
-      deps.getTriggerLocalHitTaken?.()?.(intensity, isBoosting, hitFromX, hitFromZ);
+    triggerLocalHitTakenRef: (intensity, isBoosting, hitFromX, hitFromZ, rammerSlot) => {
+      deps.getTriggerLocalHitTaken?.()?.(intensity, isBoosting, hitFromX, hitFromZ, rammerSlot);
     },
     onRemoteNpcChargeStart: (cart) => deps.onRemoteNpcChargeStart?.(cart),
     onRemoteBoostStart: (cart, options) => deps.onRemoteBoostStart?.(cart, options),
@@ -2441,7 +2441,7 @@ function replayHostCollisionFx(msg, callbacks) {
       hitFromX = rp.x - vp.x;
       hitFromZ = rp.z - vp.z;
     }
-    callbacks.triggerLocalHitTakenRef(intensity, isBoosting, hitFromX, hitFromZ);
+    callbacks.triggerLocalHitTakenRef(intensity, isBoosting, hitFromX, hitFromZ, rammerSlot);
   }
 }
 

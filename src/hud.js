@@ -242,6 +242,7 @@ const elements = {
   escMusicVol: null,
   escSfxVol: null,
   hitmarker: null,
+  incomingRam: null,
   edgeDanger: null,
   boost: null,
   boostFill: null,
@@ -2544,6 +2545,11 @@ export function init(options) {
   elements.hitmarker.setAttribute("aria-hidden", "true");
   elements.hitmarker.innerHTML = svgIcon("burst", { size: "100%" });
   elements.root.appendChild(elements.hitmarker);
+  elements.incomingRam = document.createElement("div");
+  elements.incomingRam.className = "hud-incoming-ram";
+  elements.incomingRam.append(document.createElement("strong"), document.createElement("span"));
+  elements.root.appendChild(elements.incomingRam);
+  clearIncomingRam();
 
   // * FEEL-IMPACT-1: 1-frame Duotone KO / ram rim impact-frame overlay (presentation-only).
   elements.impactFrame = document.createElement("div");
@@ -2717,6 +2723,7 @@ export function update({
   const roundPhase = roundState?.phase;
   const escOpen = isEscOverlayVisible();
   const suppressHud = escOpen || roundPhase === "podium";
+  if (menuVisible || roundPhase !== "running") clearIncomingRam();
 
   updateMenuButtonVisibility(menuVisible);
   setHudSuppressed(suppressHud);
@@ -2984,6 +2991,7 @@ export function pulseLocalChipGlitch() {
  * that fires with the cart shatter on every graphics quality setting.
  */
 export function showDoomedFeedback() {
+  clearIncomingRam();
   pulseLocalChipGlitch();
   pulseHitDirection({
     intensity: 0.7,
@@ -3105,6 +3113,30 @@ let _edgeDangerLQ = -1;
 let _edgeDangerRgb = "";
 /** @type {boolean | null} */
 let _edgeDangerActive = null;
+
+let ramUntil = 0;
+let ramIntensity = 0;
+
+function clearIncomingRam() {
+  if (elements.incomingRam && !elements.incomingRam.hidden) elements.incomingRam.hidden = true;
+  ramUntil = 0;
+}
+
+/** A short label for the incoming impulse. No steering lock is implied. */
+export function showIncomingRam({ name, colorCss, side, isBoosting, intensity }) {
+  const el = elements.incomingRam;
+  if (!el) return;
+  const now = performance.now();
+  // Keep a pile-up's biggest blow readable through weaker follow-up contacts.
+  if (ramUntil - now > 650 && intensity < ramIntensity) return;
+  ramUntil = now + 1350;
+  ramIntensity = intensity;
+  const kind = isBoosting ? "BOOST RAM" : intensity >= 0.55 ? "HEAVY RAM" : "RAM";
+  el.firstElementChild.textContent = name;
+  el.lastElementChild.textContent = side ? `${kind} · ${side}` : kind;
+  el.style.setProperty("--ram-color", colorCss);
+  el.hidden = false;
+}
 
 /** Active directional hit flash (decays in {@link tickHitDirection}). */
 const _hitFlash = {
@@ -3297,6 +3329,7 @@ export function pulseHitDirection(sample) {
  * @param {number} [nowMs]
  */
 export function tickHitDirection(nowMs = performance.now()) {
+  if (ramUntil && nowMs >= ramUntil) clearIncomingRam();
   if (_hitFlash.untilMs <= 0) return;
   if (nowMs >= _hitFlash.untilMs) {
     _hitFlash.untilMs = 0;
@@ -3616,6 +3649,7 @@ export function addKillFeedEntry(actorName, actorColor, verb, targetName, target
  */
 export function hideGameplayElements() {
   clearImpactFrame();
+  clearIncomingRam();
   _optimisticReady = null;
   setHudDisplay(elements.timer, "none", "timer");
   setHudDisplay(elements.scores, "none", "scores");

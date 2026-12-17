@@ -62,6 +62,31 @@
 }
 
 /* ── Screen regions — each zone owns position + stacking; children stay static ── */
+#hud .hud-incoming-ram:not([hidden]) {
+  position: absolute;
+  top: 51%;
+  left: max(var(--hud-pad), env(safe-area-inset-left, 0px));
+  display: grid;
+  gap: 3px;
+  max-width: 33vw;
+  padding: 0.55rem 0.9rem;
+  border-left: 5px solid var(--ram-color);
+  border-radius: 4px;
+  background: var(--color-ink);
+  box-shadow: var(--slab-shadow);
+  color: var(--color-sticker-white);
+  font: 700 clamp(11px, 1.1vw, 17px)/1.15 var(--hud-mono);
+  text-transform: uppercase;
+  pointer-events: none;
+}
+#hud .hud-incoming-ram strong {
+  color: var(--ram-color);
+  font: 1.22em/1.15 var(--hud-ui);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 #hud .hud-region {
   position: absolute;
   pointer-events: none;

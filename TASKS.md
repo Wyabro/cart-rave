@@ -10,6 +10,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| GAME-03 | Codex | Review | Local index-7dZDEchR. Build and QA passed (3,070 tests). Solo Classic showed attacker, ram type and side. Wyatt reviews .diag-captures/round03/full/combat.mp4. Kimi checks remote victim timing. |
 | GAME-02 | Codex | Review | Local index-CYlQ7SjA. QA passed 3,060 tests. Solo Classic index-Dm0TBRfx returned at 8.36 m on 7/7 respawns. All 10 spill cues occurred in follow mode. Checked final sudden death label at two sizes. Wyatt reviews .diag-captures/round02/full/compare.mp4. |
 | GAME-01 | Codex | Review | [GAME.md](GAME.md) applied to Solo scoring text. Local index-UF_kcT68, 6 tests passed. Chrome switched modes twice and opened Solo. Wyatt checks clarity. |
 | GFX-2 | Codex | Active | Measure first nitro, KO and respawn. Verify live renderer warm-up. |

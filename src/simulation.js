@@ -1413,6 +1413,7 @@ function fireRamContactPresentation(rammer, victim, rp, vp, fxIntensity, isRamme
         isRammerBoosting,
         -_toVictim.x,
         -_toVictim.z,
+        rammer.slotIndex,
       );
     }
     if (callbacks?.onCartImpactSquash) {

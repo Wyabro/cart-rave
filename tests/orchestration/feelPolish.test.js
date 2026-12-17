@@ -5,6 +5,7 @@ import {
   killConfirmRateForComboTier,
 } from "../../src/orchestration/cartOrchestration.js";
 import * as Netcode from "../../src/netcode.js";
+import * as HUD from "../../src/hud.js";
 import * as AudioManager from "../../src/audioManager.js";
 import * as GameState from "../../src/stores/gameStore.js";
 import * as Input from "../../src/input.js";
@@ -140,6 +141,31 @@ describe("FEEL-POLISH-1", () => {
       );
       orch.triggerLocalRamShake(0.9, true);
       expect(orch.getHitStop().until).toBe(0);
+    });
+  });
+
+  describe("incoming ram feedback", () => {
+    it.each([[0, -1, "FRONT"], [0, 1, "REAR"], [-1, 0, "LEFT"], [1, 0, "RIGHT"], [0, 0, ""]])(
+      "labels a hit from %s, %s with the attacking slot",
+      (x, z, side) => {
+        vi.spyOn(Netcode, "getNetSlots").mockReturnValue([{ name: "Me" }, { name: "Rival", color: "p2" }]);
+        const cue = vi.spyOn(HUD, "showIncomingRam").mockImplementation(() => {});
+        orch.triggerLocalHitTaken(0.65, true, x, z, 1);
+        expect(cue).toHaveBeenCalledWith(expect.objectContaining({
+          name: "Rival", side, intensity: 0.65, isBoosting: true,
+        }));
+      },
+    );
+
+    it("ignores glancing hits, unknown attackers, self hits and respawn contacts", () => {
+      vi.spyOn(Netcode, "getNetSlots").mockReturnValue([{ name: "Me" }, { name: "Rival" }]);
+      const cue = vi.spyOn(HUD, "showIncomingRam").mockImplementation(() => {});
+      orch.triggerLocalHitTaken(0.01, false, 1, 0, 1);
+      orch.triggerLocalHitTaken(0.4, false, 1, 0, 0);
+      orch.triggerLocalHitTaken(0.4, false, 1, 0);
+      cart.respawnAtMs = 1800;
+      orch.triggerLocalHitTaken(0.4, false, 1, 0, 1);
+      expect(cue).not.toHaveBeenCalled();
     });
   });
 

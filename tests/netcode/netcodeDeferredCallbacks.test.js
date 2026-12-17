@@ -243,8 +243,8 @@ describe("CB-SEAM-1 — renamed & composed adapter delegation (SEAM-GUARD-1)", (
         expect(innerRamShake).toHaveBeenCalledWith(0.8, true);
       },
       triggerLocalHitTakenRef: () => {
-        live.triggerLocalHitTakenRef(0.7, false, 1, -1);
-        expect(innerHitTaken).toHaveBeenCalledWith(0.7, false, 1, -1);
+        live.triggerLocalHitTakenRef(0.7, false, 1, -1, 2);
+        expect(innerHitTaken).toHaveBeenCalledWith(0.7, false, 1, -1, 2);
       },
       onHopLandRef: () => live.onHopLandRef({}, 0.6),
       onCartImpactSquashRef: () => live.onCartImpactSquashRef({}, {}, 0.9),
