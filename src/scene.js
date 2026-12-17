@@ -753,13 +753,25 @@ const ArcadeFxShader = {
  *
  * @param {THREE.WebGLRenderer} renderer
  * @param {string} [levelId] Arena whose exposure budget to apply; omit for no-arena renderers.
+ * @param {number} [baseExposure] Preview override before tone mapping.
  */
-export function applyRendererColorGrading(renderer, levelId) {
-  const tonemap = getDebugParams().tonemap;
-  const useAgX = tonemap === "agx";
-  renderer.toneMapping = useAgX ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
-  const baseExposure = resolveArenaExposure(levelId);
-  renderer.toneMappingExposure = useAgX ? Number((baseExposure * 1.06).toFixed(3)) : baseExposure;
+export function applyRendererColorGrading(renderer, levelId, baseExposure = resolveArenaExposure(levelId)) {
+  const grade = resolveColorGrade(getDebugParams().tonemap, baseExposure);
+  renderer.toneMapping = grade.toneMapping;
+  renderer.toneMappingExposure = grade.toneMappingExposure;
+}
+
+/**
+ * Always start from an unadjusted exposure, including preview overrides.
+ * @param {string} selection
+ * @param {number} baseExposure
+ */
+export function resolveColorGrade(selection, baseExposure) {
+  const agx = selection === "agx";
+  return {
+    toneMapping: agx ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping,
+    toneMappingExposure: agx ? Number((baseExposure * 1.06).toFixed(3)) : baseExposure,
+  };
 }
 
 /**
@@ -1189,15 +1201,12 @@ export async function createRendererAsync(canvas, opts = {}) {
     const width = typeof window !== "undefined" ? window.innerWidth : 1280;
     const height = typeof window !== "undefined" ? window.innerHeight : 720;
     const pixelRatio = effectivePixelRatio(width, height, false);
-    const useAgX = dbg.tonemap === "agx";
-    const baseExposure = resolveArenaExposure();
     const renderer = await mod.createWebGpuRenderer(canvas, {
       pixelRatio,
       width,
       height,
       clearColor: FOG_CONFIG.color,
-      toneMapping: useAgX ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping,
-      toneMappingExposure: useAgX ? Number((baseExposure * 1.06).toFixed(3)) : baseExposure,
+      ...resolveColorGrade(dbg.tonemap, resolveArenaExposure()),
       onDeviceLost: (info) => {
         const msg = info?.message || info?.reason || "unknown";
         recordDiagEvent("perf", "webgpudevicelost", { reason: msg });
@@ -1462,10 +1471,10 @@ export function setBloomPipeline(parts, mode, opts = {}) {
 }
 
 /**
- * Builds the post-processing pipeline (render -> bloom -> arcade fx -> fxaa).
+ * Builds the post-processing pipeline (render -> output/bloom -> fxaa -> arcade fx).
  *
  * POST-PROCESSING — recommended starting values (lock in CONFIG.postFx after tuning):
- * Pipeline order: RenderPass → UnrealBloomPass → Arcade FX → FXAA
+ * Pipeline order: RenderPass → output/bloom → FXAA → Arcade FX
  * toneMappingExposure: 0.88
  * bloom.strength: 0.67 | bloom.radius: 0.34 | bloom.threshold: 0.86 | bloom.smoothWidth: 0.055
  * arcade.aberration: 0.003 | arcade.scanlineDensity: 1.8 | arcade.vignette: 0.5
@@ -1574,7 +1583,7 @@ export function createComposer(renderer, scene, camera) {
   const outputPass = new OutputPass();
 
   // * Pass order. HDR split (?bloompipe=hdr): bloom thresholds linear HDR, then
-  // * tone-map+encode, then arcade FX + FXAA on the display-referred LDR image.
+  // * tone-map+encode, then FXAA + arcade FX on the display-referred LDR image.
   // * Display pipe (default, the VFX-1 fix): tone-map FIRST, then bloom on the
   // * already-0..1 image — so the UnsignedByte bloom mips (which fix the flicker)
   // * receive clamped values and don't blow HDR highlights into plastic halos the
@@ -1594,7 +1603,6 @@ export function createComposer(renderer, scene, camera) {
   arcadePass.uniforms.uScanlineDensity.value = arcadeCfg.scanlineDensity;
   arcadePass.uniforms.uVignette.value = arcadeCfg.vignette;
   arcadePass.enabled = getQualityKnobs().postFx;
-  composer.addPass(arcadePass);
 
   const fxaaPass = new ShaderPass(FXAAShader);
   const pixelRatio = renderer.getPixelRatio();
@@ -1607,6 +1615,7 @@ export function createComposer(renderer, scene, camera) {
   applyComposerMsaa(composer, aa.msaaSamples);
   fxaaPass.enabled = aa.fxaa;
   composer.addPass(fxaaPass);
+  composer.addPass(arcadePass);
 
   return { composer, bloomPass, arcadePass, fxaaPass, outputPass };
 }

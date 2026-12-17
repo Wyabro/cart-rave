@@ -10,6 +10,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| GFX-1A | Codex | Review | [Color and edge smoothing](docs/planning/gfx-1a.md). Local index-DmznNlBg, 3,056 tests, five arenas. Keep ACES. Wyatt reviews AgX. Next compare HDR bloom on Cart Rave. |
 | GFX-07 | Gemini Neon | Review | Local 2e577a7d (index-Bk7YoVWR). Build and QA passed (2,956 tests). Ported arena shaders to WebGPU. Gemini reports fixes for all 11 findings. The 12-camera rerun in .diag-captures/gfx07-fix-verify/ had no page errors, pipeline errors or UV warnings. Wyatt reviews visuals. |
 | GFX-07-QA | Kimi K3.1 | Review | GFX-08 `index-B9wwdvas` [repeat audit](docs/planning/m4-gfx-08-qa-report.md): 54/54 views, 64 PNGs verified; 10/11 original findings closed, `SZ-02` partial. 0 pipeline/UV/page/asset errors or fallbacks. Ranked remainder: shared Cart Rave crowd merge fallback (20 errors), Ultra white center-pit ring + dim Sundial lamp, Ultra frame pacing (Cart Rave 47.6 FPS 1% low; single-run diagnostic). Gemini next for crowd/emissive; `RAVE-PERF-02` for matched repeats. Local only. |
 | ARENA-FEEDBACK-03 | Codex | Review | Wyatt approved the ring fade and skyline proportions. Local index-DPJKJ7fR in .diag-captures/five/fog-build passed build and 89 focused tests. Kimi motion checks remain. Gemini leads timing. |

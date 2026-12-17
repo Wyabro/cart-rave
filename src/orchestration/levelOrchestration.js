@@ -14,7 +14,7 @@ import {
   isComposerBypassActive,
   setComposerBypassActive,
   COMPILE_ASYNC_WARM_PLAY_MAX_WAIT_MS,
-  resolveArenaExposure,
+  applyRendererColorGrading,
 } from "../scene.js";
 import { applyPostFxAblation, getDebugParams } from "../utils/debugParams.js";
 import { mark } from "../utils/perfSpans.js";
@@ -262,14 +262,14 @@ export function createLevelOrchestration(deps) {
     // * SLICKROCK-PROMOTE-1: the Slickrock branches used to key on the borrowed `testArena` slot.
     // * Now that it has its own id they must fire for BOTH, or loading `?level=slickrockDivide`
     // * would overwrite the level's own grade — fog 0xb6cee0 @ 0.0018 replaced by the rave void
-    // * 0x040112 @ 0.0065 over a 700 m canyon, exposure 0.62 → 0.40 (−35%), plus dust and bloom
+    // * 0x040112 @ 0.0065 over a 700 m canyon, exposure 0.65 → 0.40, plus dust and bloom
     // * switches — one frame after `initSlickrockDivide` set them.
     const slickrockPreview = resolved === "slickrockDivide"
       || (resolved === "testArena" && isSlickrockPreview());
     const checkoutPreview = resolved === "testArena" && isCheckoutPreview();
-    renderer.toneMappingExposure = slickrockPreview
-      ? SLICKROCK_PREVIEW_EXPOSURE
-      : checkoutPreview ? 0.40 : resolveArenaExposure(resolved);
+    const exposureOverride = slickrockPreview ? SLICKROCK_PREVIEW_EXPOSURE
+      : checkoutPreview ? 0.40 : undefined;
+    applyRendererColorGrading(renderer, resolved, exposureOverride);
     // * ART-FILTER-2: the CRT layer (aberration/scanlines/vignette) applies to ALL
     // * arenas. VHS is still Storerooms-only (below). Seed uniforms from global config.
     if (arcadePass?.uniforms?.uAberration) {

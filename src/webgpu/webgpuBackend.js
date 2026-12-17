@@ -8,7 +8,7 @@
  *   - `createWebGpuRenderer()` verifies a genuine WebGPU backend (not Three's internal
  *     WebGL fallback) so any unavailable/failed init falls back cleanly to Cart Clash's
  *     shipping `THREE.WebGLRenderer` path.
- *   - `createWebGpuPipeline()` builds `pass -> renderOutput -> BloomNode -> arcadeFxNode -> FXAANode`
+ *   - `createWebGpuPipeline()` builds `pass -> renderOutput -> BloomNode -> optional FXAANode -> arcadeFxNode`
  *     and returns a composer-compatible adapter matching `createComposer()`'s return shape.
  */
 
@@ -345,7 +345,7 @@ export async function createWebGpuRenderer(canvas, opts) {
 
 /**
  * Builds the TSL `RenderPipeline` post-processing stack matching `createComposer()`'s
- * display-referred pipeline order: `pass -> renderOutput -> BloomNode -> arcadeFxNode -> FXAANode`.
+ * display-referred pipeline order: `pass -> renderOutput -> BloomNode -> optional FXAANode -> arcadeFxNode`.
  * Returns a composer-compatible adapter so `main.js` and `scene.js` drive WebGL and WebGPU
  * through the same interface.
  *
@@ -409,7 +409,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     litSceneColor = sceneColor;
   }
 
-  // * Display-referred grading (AgX on Ultra / ACES fallback, matches WebGL OutputPass order).
+  // * Display-referred grading (ACES by default, AgX by request, matches WebGL OutputPass order).
   const graded = renderOutput(litSceneColor);
 
   const initialStrength = opts.bloomCfg.strength * opts.bloomStrengthMul;
@@ -435,12 +435,21 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     uVhsTrackPeriod: uniform(9.5),
   };
   const uArcadeEnabled = uniform(opts.arcadeEnabled ? 1.0 : 0.0);
-  const arcadeOut = buildArcadeFxNode(convertToTexture(bloomed), arcadeUniformNodes, uArcadeEnabled);
-
-  // * FXAA toggleable live via uniform blend.
-  const uFxaaEnabled = uniform(opts.fxaaEnabled ? 1.0 : 0.0);
-  const fxaaOut = /** @type {any} */ (fxaa(arcadeOut));
-  pipeline.outputNode = mix(/** @type {any} */ (arcadeOut), fxaaOut, uFxaaEnabled);
+  // Smooth scene edges before drawing scanlines and VHS. Keep FXAA out of
+  // the active graph entirely on MSAA and dense displays.
+  const display = convertToTexture(bloomed);
+  const plainOutput = buildArcadeFxNode(display, arcadeUniformNodes, uArcadeEnabled);
+  let smoothedOutput;
+  let fxaaEnabled = false;
+  function selectOutput(enabled) {
+    if (enabled) {
+      smoothedOutput ??= buildArcadeFxNode(convertToTexture(fxaa(display)), arcadeUniformNodes, uArcadeEnabled);
+    }
+    fxaaEnabled = enabled;
+    pipeline.outputNode = enabled ? smoothedOutput : plainOutput;
+    pipeline.needsUpdate = true;
+  }
+  selectOutput(opts.fxaaEnabled);
 
   // * GFX-07-QA: ensure custom procedural BufferGeometries (e.g. Points, lattice masts,
   // * structural braces) carry a fallback 2D `uv` attribute before NodeBuilder compiles
@@ -533,10 +542,10 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       },
     },
     get enabled() {
-      return uFxaaEnabled.value > 0.5;
+      return fxaaEnabled;
     },
     set enabled(v) {
-      uFxaaEnabled.value = v ? 1.0 : 0.0;
+      if (Boolean(v) !== fxaaEnabled) selectOutput(Boolean(v));
     },
   };
 
