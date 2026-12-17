@@ -345,7 +345,7 @@ export async function createWebGpuRenderer(canvas, opts) {
 
 /**
  * Builds the TSL `RenderPipeline` post-processing stack matching `createComposer()`'s
- * display-referred pipeline order: `pass -> renderOutput -> BloomNode -> optional FXAANode -> arcadeFxNode`.
+ * display order (HDR moves bloom before renderOutput): `pass -> renderOutput -> BloomNode -> optional FXAANode -> arcadeFxNode`.
  * Returns a composer-compatible adapter so `main.js` and `scene.js` drive WebGL and WebGPU
  * through the same interface.
  *
@@ -353,6 +353,7 @@ export async function createWebGpuRenderer(canvas, opts) {
  * @param {THREE.Scene} scene
  * @param {THREE.PerspectiveCamera} camera
  * @param {{
+ *   hdrBloom?: boolean,
  *   bloomCfg: { strength: number, radius: number, threshold: number, smoothWidth?: number },
  *   bloomScale: number,
  *   bloomStrengthMul: number,
@@ -409,13 +410,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     litSceneColor = sceneColor;
   }
 
-  // * Display-referred grading (ACES by default, AgX by request, matches WebGL OutputPass order).
-  const graded = renderOutput(litSceneColor);
-
-  const initialStrength = opts.bloomCfg.strength * opts.bloomStrengthMul;
-  const bloomNode = bloom(graded, initialStrength, opts.bloomCfg.radius, opts.bloomCfg.threshold);
   const uBloomEnabled = uniform(opts.bloomEnabled ? 1.0 : 0.0);
-  const bloomed = graded.add(bloomNode.mul(uBloomEnabled));
+  let bloomNode;
 
   // * Arcade FX uniforms (identical names & defaults to WebGL ArcadeFxShader).
   const resVec = new THREE.Vector2(opts.width, opts.height);
@@ -437,16 +433,33 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   const uArcadeEnabled = uniform(opts.arcadeEnabled ? 1.0 : 0.0);
   // Smooth scene edges before drawing scanlines and VHS. Keep FXAA out of
   // the active graph entirely on MSAA and dense displays.
-  const display = convertToTexture(bloomed);
-  const plainOutput = buildArcadeFxNode(display, arcadeUniformNodes, uArcadeEnabled);
-  let smoothedOutput;
+  const graphs = new Map();
+  let hdr = !!opts.hdrBloom;
   let fxaaEnabled = false;
   function selectOutput(enabled) {
+    let graph = graphs.get(hdr);
+    if (!graph) {
+      const input = hdr ? litSceneColor : renderOutput(litSceneColor);
+      const glow = bloom(input, opts.bloomCfg.strength * opts.bloomStrengthMul, opts.bloomCfg.radius, opts.bloomCfg.threshold);
+      if (hdr) glow.smoothWidth.value = opts.bloomCfg.smoothWidth ?? 0.01;
+      const composite = input.add(glow.mul(uBloomEnabled));
+      // The intermediate texture needs an explicit grade before FXAA.
+      const display = convertToTexture(hdr
+        ? renderOutput(composite, renderer.toneMapping, renderer.outputColorSpace)
+        : composite);
+      graph = { glow, display };
+      graphs.set(hdr, graph);
+    }
+    bloomNode = graph.glow;
     if (enabled) {
-      smoothedOutput ??= buildArcadeFxNode(convertToTexture(fxaa(display)), arcadeUniformNodes, uArcadeEnabled);
+      graph.edges ??= convertToTexture(fxaa(graph.display));
+      graph.smooth ??= buildArcadeFxNode(graph.edges, arcadeUniformNodes, uArcadeEnabled);
+    } else {
+      graph.plain ??= buildArcadeFxNode(graph.display, arcadeUniformNodes, uArcadeEnabled);
     }
     fxaaEnabled = enabled;
-    pipeline.outputNode = enabled ? smoothedOutput : plainOutput;
+    pipeline.outputColorTransform = !hdr;
+    pipeline.outputNode = enabled ? graph.smooth : graph.plain;
     pipeline.needsUpdate = true;
   }
   selectOutput(opts.fxaaEnabled);
@@ -477,8 +490,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     resolution: bloomResolution,
     userData: {
       bloomScale: opts.bloomScale,
-      bloomPipelineMode: "display",
-      bloomMipType: THREE.UnsignedByteType,
+      bloomPipelineMode: hdr ? "hdr" : "display",
+      bloomMipType: THREE.HalfFloatType,
       isWebGpu: true,
     },
     get enabled() {
@@ -486,6 +499,14 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     },
     set enabled(v) {
       uBloomEnabled.value = v ? 1.0 : 0.0;
+    },
+    selectMode(mode) {
+      if (hdr === (mode === "hdr")) return;
+      hdr = mode === "hdr";
+      selectOutput(fxaaEnabled);
+    },
+    get highPassUniforms() {
+      return hdr ? { smoothWidth: bloomNode.smoothWidth } : undefined;
     },
     get strength() {
       return bloomNode.strength.value;
@@ -591,6 +612,12 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     },
     dispose() {
       pipeline.dispose();
+      for (const graph of graphs.values()) {
+        graph.edges?.dispose();
+        graph.display.dispose();
+        graph.glow.dispose();
+      }
+      graphs.clear();
     },
   };
 

@@ -56,14 +56,20 @@ function rebuildBloomMipType(bloomPass, type) {
 
 /**
  * Active HDR bloom knobs (Classic / Sundial when ?bloompipe=hdr).
- * Default = CONFIG.postFx.bloom (shipping). ?bloom=mid | og for A/B.
+ * Keep legacy mid and og profiles for comparisons.
  * @returns {{ strength: number, radius: number, threshold: number, smoothWidth: number }}
  */
-function resolveBloomConfig() {
+function resolveBloomConfig(levelId = null) {
   const profile = getDebugParams().bloom;
   if (profile === "og" && CONFIG.postFx.bloomOg) return CONFIG.postFx.bloomOg;
   if (profile === "mid" && CONFIG.postFx.bloomMid) return CONFIG.postFx.bloomMid;
+  if (levelId === "classicRecord") return { strength: 0.38, radius: 0.52, threshold: 1.05, smoothWidth: 0.18 };
+  if (levelId === "zanzibar") return { strength: 0.24, radius: 0.4, threshold: 1.2, smoothWidth: 0.25 };
   return CONFIG.postFx.bloom;
+}
+
+function useHdrBloom(mode, levelId) {
+  return mode === "hdr" && (levelId === "classicRecord" || levelId === "zanzibar");
 }
 
 /**
@@ -1419,34 +1425,22 @@ function reorderBloomVsOutput(composer, bloomPass, outputPass, bloomAfter) {
 export function setBloomPipeline(parts, mode, opts = {}) {
   const { composer, bloomPass, outputPass } = parts;
   if (!composer || !bloomPass || !outputPass) return;
-  const display = mode === "display";
   const bp = /** @type {any} */ (bloomPass);
   const levelId = opts.levelId ?? null;
-
-  if (/** @type {any} */ (composer).isWebGpuPipeline) {
-    const tune = getDebugParams().bloomTune;
-    const base = resolveDisplayBloomConfig(levelId);
-    const cfg = tune
-      ? { ...base, ...Object.fromEntries(Object.entries(tune).filter(([, v]) => v !== undefined)) }
-      : base;
-    applyBloomSettings(bloomPass, cfg);
-    const bloomScale = bp.userData?.bloomScale ?? 1;
-    if (bloomScale < 1) {
-      bloomPass.strength = cfg.strength * (CONFIG.postFx?.bloomHalfResStrengthMul ?? 1.2);
-    }
-    bp.userData = { ...(bp.userData || {}), bloomPipelineMode: "display", bloomLevelId: levelId };
-    return;
-  }
-
+  const display = !useHdrBloom(mode, levelId);
+  mode = display ? "display" : "hdr";
+  const gpu = /** @type {any} */ (composer).isWebGpuPipeline;
   const targetType = display ? THREE.UnsignedByteType : THREE.HalfFloatType;
 
-  if (bp.userData?.bloomMipType !== targetType) {
+  if (gpu) {
+    bp.selectMode(mode);
+  } else if (bp.userData?.bloomMipType !== targetType) {
     rebuildBloomMipType(bloomPass, targetType);
     bp.userData = { ...(bp.userData || {}), bloomMipType: targetType };
   }
 
   const tune = getDebugParams().bloomTune;
-  const base = display ? resolveDisplayBloomConfig(levelId) : resolveBloomConfig();
+  const base = display ? resolveDisplayBloomConfig(levelId) : resolveBloomConfig(levelId);
   const cfg = tune
     ? { ...base, ...Object.fromEntries(Object.entries(tune).filter(([, v]) => v !== undefined)) }
     : base;
@@ -1456,13 +1450,13 @@ export function setBloomPipeline(parts, mode, opts = {}) {
     bloomPass.strength = cfg.strength * (CONFIG.postFx?.bloomHalfResStrengthMul ?? 1.2);
   }
 
-  reorderBloomVsOutput(composer, bloomPass, outputPass, display);
+  if (!gpu) reorderBloomVsOutput(composer, bloomPass, outputPass, display);
   bp.userData = { ...(bp.userData || {}), bloomPipelineMode: mode, bloomLevelId: levelId };
 
   if (import.meta.env.DEV) {
     // eslint-disable-next-line no-console
     console.log(
-      `[bloomPipeline] ${mode} level=${levelId ?? "?"} — mips=${display ? "UnsignedByte" : "HalfFloat"}, bloom ${display ? "after" : "before"} tone-map`,
+      `[bloomPipeline] ${mode} level=${levelId ?? "?"} — mips=${display && !gpu ? "UnsignedByte" : "HalfFloat"}, bloom ${display ? "after" : "before"} tone-map`,
       display
         ? { ...cfg, set: levelId === "backrooms" ? "storerooms" : "neon" }
         : { ...cfg, profile: getDebugParams().bloom },
@@ -1492,13 +1486,13 @@ export function createComposer(renderer, scene, camera) {
   // * UnsignedByte mips on every level (the VFX-1 fix). ?bloompipe=hdr restores the old
   // * split — HalfFloat mips, bloom pre-tonemap (per-level mode set via setBloomPipeline).
   const dbg = getDebugParams();
-  const bloomAfterOutput = dbg.bloomPipe === "display";
+  const bloomAfterOutput = !useHdrBloom(dbg.bloomPipe, dbg.level);
   const bloomType = bloomAfterOutput ? THREE.UnsignedByteType : null;
   // * Boot level from URL/bookmark if present so neon vs Storerooms knobs start right.
   const bootLevel = dbg.level;
   const baseBloom = bloomAfterOutput
     ? resolveDisplayBloomConfig(bootLevel)
-    : resolveBloomConfig();
+    : resolveBloomConfig(bootLevel);
   const bloomTune = dbg.bloomTune;
   const bloomCfg = bloomTune
     ? {
@@ -1509,7 +1503,7 @@ export function createComposer(renderer, scene, camera) {
   if (import.meta.env.DEV) {
     // eslint-disable-next-line no-console
     console.log(
-      `[bloom] pipe=${dbg.bloomPipe} ${bloomAfterOutput ? "display-referred" : `HDR profile=${dbg.bloom}`}`,
+      `[bloom] pipe=${bloomAfterOutput ? "display" : "hdr"} ${bloomAfterOutput ? "display-referred" : `HDR profile=${dbg.bloom}`}`,
       {
         threshold: bloomCfg.threshold,
         strength: bloomCfg.strength,
@@ -1527,6 +1521,7 @@ export function createComposer(renderer, scene, camera) {
     const knobs = getQualityKnobs();
     const gtaoEnabled = knobs.postFx && !dbg.postmin && !dbg.ablate.has("gtao") && !dbg.ablate.has("all");
     return /** @type {any} */ (webgpuBackendModule.createWebGpuPipeline(renderer, scene, camera, {
+      hdrBloom: !bloomAfterOutput,
       bloomCfg,
       bloomScale,
       bloomStrengthMul,
@@ -1569,6 +1564,8 @@ export function createComposer(renderer, scene, camera) {
     ...(/** @type {any} */ (bloomPass).userData || {}),
     bloomScale,
     // * Track mip type so setBloomPipeline() can skip a rebuild when already correct.
+    bloomPipelineMode: bloomAfterOutput ? "display" : "hdr",
+    bloomLevelId: bootLevel,
     bloomMipType: initialMipType,
   };
   // * UnrealBloomPass constructs HalfFloat mips by default — rebuild when we need bytes.

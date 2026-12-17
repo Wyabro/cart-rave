@@ -116,7 +116,7 @@ describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
     };
     const fakePipelineParts = {
       composer: { isWebGpuPipeline: true, render: vi.fn(), setSize: vi.fn(), setPixelRatio: vi.fn(), dispose: vi.fn(), passes: [] },
-      bloomPass: { enabled: true, strength: 0.25, radius: 0.67, threshold: 0.5, userData: { bloomScale: 0.5, isWebGpu: true } },
+      bloomPass: { selectMode: vi.fn(), enabled: true, strength: 0.25, radius: 0.67, threshold: 0.5, userData: { bloomScale: 0.5, isWebGpu: true } },
       arcadePass: { enabled: true, uniforms: { uResolution: { value: new THREE.Vector2(1280, 720) } } },
       fxaaPass: { enabled: false, material: { uniforms: { resolution: { value: new THREE.Vector2() } } } },
       outputPass: { enabled: true, isWebGpu: true },

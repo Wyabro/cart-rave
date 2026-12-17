@@ -299,9 +299,7 @@ export function createLevelOrchestration(deps) {
     // * Bloom pipeline: default ?bloompipe=display keeps UnsignedByte + post-tonemap
     // * bloom on every level (no float↔byte mip rebuild when swapping into Storerooms).
     // * ?bloompipe=hdr restores the old split (Classic/Sundial HDR, Storerooms display).
-    const bloomPipeMode = slickrockPreview || checkoutPreview || getDebugParams().bloomPipe === "display" || resolved === "backrooms"
-      ? "display" : "hdr";
-    setBloomPipeline({ composer, bloomPass, outputPass }, bloomPipeMode, {
+    setBloomPipeline({ composer, bloomPass, outputPass }, getDebugParams().bloomPipe, {
       levelId: slickrockPreview ? "slickrock" : checkoutPreview ? "lastCheckout" : resolved,
     });
     // * ?ablate=vhs / postmin must still win after level VHS turn-on.

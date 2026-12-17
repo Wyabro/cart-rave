@@ -44,7 +44,15 @@ describe("GFX-1A scene smoothing before Arcade", () => {
     const parts = createComposer(renderer, new THREE.Scene(), new THREE.PerspectiveCamera());
     const { composer, fxaaPass, arcadePass, outputPass, bloomPass } = parts;
     for (const mode of ["display", "hdr", "display"]) {
+      const previous = bloomPass.renderTargetBright;
+      const dispose = vi.spyOn(previous, "dispose");
       setBloomPipeline(parts, mode, { levelId: "classicRecord" });
+      expect(dispose).toHaveBeenCalledTimes(previous === bloomPass.renderTargetBright ? 0 : 1);
+      expect(bloomPass.renderTargetBright.texture.type).toBe(mode === "hdr" ? THREE.HalfFloatType : THREE.UnsignedByteType);
+      dispose.mockRestore();
+      bloomPass.setSize(960, 540);
+      expect(bloomPass.renderTargetBright.width).toBe(480);
+      expect(bloomPass.compositeMaterial.uniforms.blurTexture1.value).toBe(bloomPass.renderTargetsVertical[0].texture);
       expect(composer.passes.at(-1)).toBe(arcadePass);
       expect(composer.passes.at(-2)).toBe(fxaaPass);
       expect(composer.passes.indexOf(outputPass) < composer.passes.indexOf(bloomPass)).toBe(mode === "display");
@@ -54,7 +62,7 @@ describe("GFX-1A scene smoothing before Arcade", () => {
   });
 
   it("reuses the WebGPU outputs and rebuilds only when FXAA changes", () => {
-    const { composer, fxaaPass } = createWebGpuPipeline(
+    const parts = createWebGpuPipeline(
       { dispose: vi.fn() }, new THREE.Scene(), new THREE.PerspectiveCamera(), {
         width: 1280, height: 720, pixelRatio: 1, fxaaEnabled: false,
         bloomCfg: { strength: 0.25, radius: 0.67, threshold: 0.5 },
@@ -62,6 +70,7 @@ describe("GFX-1A scene smoothing before Arcade", () => {
         arcadeCfg: { aberration: 0, scanlineDensity: 1, vignette: 0 }, arcadeEnabled: true,
       },
     );
+    const { composer, fxaaPass, bloomPass } = parts;
     const pipeline = composer.pipeline;
     const plain = pipeline.outputNode;
     pipeline.needsUpdate = false;
@@ -75,6 +84,20 @@ describe("GFX-1A scene smoothing before Arcade", () => {
     expect(pipeline.outputNode).toBe(plain);
     fxaaPass.enabled = true;
     expect(pipeline.outputNode).toBe(smooth);
+    setBloomPipeline(parts, "hdr", { levelId: "classicRecord" });
+    const hdr = pipeline.outputNode;
+    expect(hdr).not.toBe(smooth);
+    expect(pipeline.outputColorTransform).toBe(false);
+    expect(bloomPass.threshold).toBe(1.05);
+    setBloomPipeline(parts, "hdr", { levelId: "zanzibar" });
+    expect(pipeline.outputNode).toBe(hdr);
+    expect(bloomPass.threshold).toBe(1.2);
+    expect(bloomPass.highPassUniforms.smoothWidth.value).toBe(0.25);
+    for (const levelId of ["backrooms", "rooftop", "slickrock", "lastCheckout"]) {
+      setBloomPipeline(parts, "hdr", { levelId });
+      expect(pipeline.outputNode).toBe(smooth);
+      expect(pipeline.outputColorTransform).toBe(true);
+    }
     composer.dispose();
   });
 });
