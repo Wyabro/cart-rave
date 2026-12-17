@@ -15,6 +15,7 @@
  *   node tools/netharness.mjs --scenario hostReload          # mid-round host tab reload (A6b)
  *   node tools/netharness.mjs --scenario teardownRejoin      # menu-return teardown BEFORE join (07-17 freeze)
  *   node tools/netharness.mjs --scenario shardOverflow       # 5th human overflows a full shard (QUICKPLAY-SHARD-1)
+ *   node tools/netharness.mjs --scenario friendsBlueLight    # host rule, scoring, rematch and migration
  *   node tools/netharness.mjs --scenario friendsLobby        # friends room: CHECKOUT LINE, ready-up, rematch (HARNESS-FRIENDS-1)
  *   node tools/netharness.mjs --scenario hostFreeze          # host tab freezes without dying, then thaws (HARNESS-FREEZE-1)
  *
@@ -1381,8 +1382,8 @@ async function scenarioTeardownRejoin(browserHost, browserJoiner, baseUrl) {
  * in this toolkit"). Tooling only — complements, does not replace, the FV-WILT-1 manual
  * friends checks.
  */
-async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl) {
-  console.log("[scenario] friendsLobby — CHECKOUT LINE lobby, manual ready-up, countdown, rematch");
+async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl, blueLight = false) {
+  console.log(blueLight ? "[scenario] friendsBlueLight" : "[scenario] friendsLobby — CHECKOUT LINE lobby, manual ready-up, countdown, rematch");
   const mark = results.length;
 
   // Real production room-code funnel (shared/roomCodes.js) — same shape a player's link
@@ -1439,7 +1440,7 @@ async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl) {
   //    the host readying alone would start the game immediately, not stay in lobby. Bringing
   //    the joiner in first is what makes step 4 correct.
   const joiner = await makeClient(browserJoiner, {
-    username: "LobbyJoin", baseUrl, label: "joiner", room, menuEntry: true,
+    username: "LobbyJoin", baseUrl, label: "joiner", room, menuEntry: true, diag: blueLight,
   });
   await waitForState(
     joiner.page,
@@ -1453,6 +1454,24 @@ async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl) {
     { timeout: 15_000, label: "host-sees-both-seated" },
   ).catch(() => null);
   check("both clients seated in the lobby", bothSeated === "2/4", `host lobby count=${bothSeated}`);
+
+  if (blueLight) {
+    const button = '.hud-lobby [data-rule="blueLightSpecial"]';
+    await joiner.page.waitForSelector(button);
+    check("guest cannot select the rule", await joiner.page.locator(button).isDisabled());
+    await host.page.click(button);
+    await Promise.all([host, joiner].map(c => c.page.waitForSelector(button + '[aria-pressed="true"]')));
+  }
+
+  async function compareTargets(label) {
+    const zones = await Promise.all([host, joiner].map(c => pollDiag(
+      c.page, () => window.__ccDiag.snapshot("zone"),
+      z => z?.count > 0 && z.remainingMs < 49800, { timeout: 30000, label },
+    )));
+    const [a, b] = zones;
+    check(label, a.index === b.index && a.zoneX === b.zoneX && a.zoneZ === b.zoneZ
+      && Math.abs(a.remainingMs - b.remainingMs) < 1000, JSON.stringify(zones));
+  }
 
   // 4. Host readies alone — must NOT start (the joiner, the second live human, isn't ready).
   await host.page.click(".hud-lobby-btn--ready");
@@ -1482,6 +1501,20 @@ async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl) {
   );
 
   // 6. Sanity drive on the joiner (same bring-up/verdict-split pattern as spawnlock).
+  if (blueLight) {
+    await compareTargets("same target at start");
+    // Move only the host. Wait for a real award before the later forced podium.
+    const slot = hostRunning.localSlotIndex;
+    const initial = await host.page.evaluate(i => window.__ccDiag.snapshot("score").scores[i] ?? 0, slot);
+    const score = await pollDiag(host.page, () => {
+      const z = window.__ccDiag.snapshot("zone");
+      if (z) window.__ccDiag.control.setLocalCartXZ(z.zoneX, z.zoneZ);
+      return window.__ccDiag.snapshot("score").scores;
+    }, s => s[slot] > initial, { timeout: 20000, label: "host zone award" });
+    const echoed = await pollDiag(joiner.page, () => window.__ccDiag.snapshot("score").scores,
+      s => s[slot] >= score[slot], { timeout: 8000, label: "guest zone award" });
+    check("guest receives a live zone point", echoed[slot] >= score[slot], JSON.stringify(echoed));
+  }
   const snap0 = joinerRunning.latestSnapSeq ?? 0;
   await waitForState(joiner.page, (s) => (s.latestSnapSeq ?? 0) > snap0 + 3, {
     timeout: 15_000,
@@ -1565,6 +1598,7 @@ async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl) {
     `host=${hostRematch?.phase} joiner=${joinerRematch?.phase}`,
   );
 
+  if (blueLight) await compareTargets("same target after rematch");
   const roomAfter = await joiner.page.evaluate(() => new URL(window.location.href).searchParams.get("room"));
   check("friends keep the same room across rematch (no shard hop)", roomAfter === room, `room=${roomAfter} (expected ${room})`);
   const modeAfter = await joiner.page.evaluate(() => window.__ccTest.getState().mode);
@@ -1576,6 +1610,15 @@ async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl) {
   if (results.slice(mark).some((r) => !r.pass && !r.inconclusive)) {
     await dumpFailureBundle(host.page, { scenario: "friendsLobby", label: "host", log: nlog }).catch(() => {});
     await dumpFailureBundle(joiner.page, { scenario: "friendsLobby", label: "joiner", log: nlog }).catch(() => {});
+  }
+  if (blueLight) {
+    const before = await joiner.page.evaluate(() => window.__ccDiag.snapshot("zone"));
+    await host.context.close();
+    await waitForState(joiner.page, s => s.isHost, { timeout: 20000, label: "zone migration" });
+    await sleep(1200);
+    const after = await joiner.page.evaluate(() => window.__ccDiag.snapshot("zone"));
+    check("new host continues the zone", after?.zoneX === before.zoneX && after?.zoneZ === before.zoneZ
+      && after.remainingMs < before.remainingMs, JSON.stringify(after));
   }
   await joiner.context.close();
   await host.context.close();
@@ -1873,6 +1916,7 @@ async function main() {
     teardownRejoin: scenarioTeardownRejoin,
     shardOverflow: scenarioShardOverflow,
     friendsLobby: scenarioFriendsLobby,
+    friendsBlueLight: (a, b, url) => scenarioFriendsLobby(a, b, url, true),
     hostFreeze: scenarioHostFreeze,
   };
   const run = SCENARIOS[scenario];
