@@ -1,6 +1,25 @@
 # NPC-ARENAS Solo review
 
-## Local changes and retest
+## Classic follow-up on Cart Rave and Sundial Station
+
+Cart Rave bots start turning 1.6 m before the old rim threshold. They brake when moving and facing outward with less than 0.48 seconds to the edge. Slow bots near the rim steer inward. Sundial bots track movement across target changes. They allow 2.5 m of turn space before the rim. At the rim they check the nearest flat and back up only when facing out during escape. Both changes are limited to Classic play. Blue Light retains its earlier steering.
+
+Three Solo runs per difficulty and map before and after, in seed order 31, 53, 79. Each ran 150 seconds with three NPCs, Chrome Low at 800 × 480 and identical scripted player input. The harness read the active AI difficulty and checked the map and podium. Timing and collisions vary between runs. A fall has no credited opponent. A stall flags at least three seconds within two meters while active and unpaused.
+
+| Map | Difficulty | Original falls | Original stalls | New falls | New stalls |
+| --- | --- | --- | --- | --- | --- |
+| Cart Rave | Easy | 4, 7, 3 | 0 | 2, 1, 1 | 0 |
+| Cart Rave | Medium | 9, 5, 7 | 0 | 3, 2, 4 | 0 |
+| Cart Rave | Hard | 8, 14, 7 | 2 | 0, 2, 2 | 0 |
+| Sundial Station | Easy | 2, 1, 1 | 1 | 1, 0, 0 | 3 |
+| Sundial Station | Medium | 1, 0, 0 | 1 | 1, 0, 0 | 0 |
+| Sundial Station | Hard | 4, 1, 0 | 0 | 0, 0, 1 | 0 |
+
+Cart Rave self-falls dropped from 64 to 17. Rival knockouts stayed at 113. Sundial self-falls dropped from 10 to 3 and rival knockouts went from 77 to 72. Two Sundial stalls (8.5 and 10.2 s) became three shorter flags on Easy (3.2, 3.3 and 4.3 s). Total flagged time fell from 18.7 to 10.8 s, but Easy alone rose from 8.5 to 10.8 s. The final Sundial batch ran nine Sundial tabs together. The baseline mixed both arenas. The version with recovery alone still stalled for 9.7 s and is excluded.
+
+The local comparison replay is .diag-captures/npc-arenas/classic.html. The folder also contains classic.mjs, oldC baseline, newC Cart Rave and sunC Sundial captures, summaryC.py and qaSun.log. The client build and 3,049 tests passed. No multiplayer playtest.
+
+## Earlier five-map retest
 
 Red Rock Rim uses a radial target limit, speed-sensitive rim steering and outward braking. Night Shift checks displacement across target changes before reversing. The existing reverse safety gate still applies. Zone placement checks all four spawn centers. The middle rotation on Sundial Station uses the drivable podium. NPCs can drive onto it and challenge rivals. The ring follows the ramp. A soft floor reflection replaces the upright light strips.
 

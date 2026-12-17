@@ -2669,12 +2669,12 @@ export function computeOctagonRimStrength(px, pz, lvx, lvz, apothem, band = OCTA
  * @param {{ x: number, z: number }} lv Planar linear velocity.
  * @param {THREE.Vector3} dir Normalized planar heading (modified in place).
  */
-function applyOctagonRimAvoidance(px, pz, lv, dir) {
+function applyOctagonRimAvoidance(px, pz, lv, dir, inset = 0) {
   if (!_octagonHazards) return;
   const apothem = _octagonHazards.arenaHalf ?? CONFIG.record.radius;
   // * AI-3 band 5.25 + gain 1.26; SELFKO-1 adds speed-aware TTE via computeOctagonRimStrength.
   // * NPC-SELFKO-3: push along the true octagon-flat normal, not −position.
-  const strength = computeOctagonRimStrength(px, pz, lv.x, lv.z, apothem);
+  const strength = computeOctagonRimStrength(px, pz, lv.x, lv.z, apothem - inset);
   if (strength <= 0) return;
   const axis = octagonOutwardAxis(px, pz);
   dir.x += -axis.x * strength * 1.26;
@@ -4055,7 +4055,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   if (now < cart.aiPauseUntilMs) {
     cart.aiDriveIntent = "patrol";
     cart.aiLastProgressMs = now;
-    cart.aiRoofAnchorMs = null;
+    cart.aiMotionAnchorMs = null;
     const idleWobble = Math.sin(now * 0.002 + (cart.slotIndex || 0)) * 0.12;
     return { forward: 0, turn: clamp(idleWobble, -0.18, 0.18) };
   }
@@ -4226,15 +4226,20 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   }
   cart.aiLastDistToTarget = distToTarget;
 
-  // On Night Shift, frequent target changes reset distance progress even against a wall.
+  const classic = !_aiZoneObjective?.()?.count;
+  const sundialClassic = classic && !!_octagonHazards?.podiumFloorY;
+  const discClassic = classic && !_levelHazards && !_squareArenaHazards && !_octagonHazards
+    && !_roundArenaHazards && CONFIG.record.centerHole?.enabled !== false;
+  // Frequent target changes reset distance progress even against a wall or post.
   // Measure actual displacement across decisions. Ignore spawn drops and recovery.
-  if (_squareArenaHazards && (cart.aiRoofAnchorMs == null || onSpawnPlatform
-    || now < cart.aiReverseUntilMs || Math.hypot(p.x - cart.aiRoofX, p.z - cart.aiRoofZ) > 1.5)) {
-    cart.aiRoofAnchorMs = now;
-    cart.aiRoofX = p.x;
-    cart.aiRoofZ = p.z;
+  const trackMotion = _squareArenaHazards || sundialClassic;
+  if (trackMotion && (cart.aiMotionAnchorMs == null || onSpawnPlatform
+    || now < cart.aiReverseUntilMs || Math.hypot(p.x - cart.aiMotionX, p.z - cart.aiMotionZ) > 1.5)) {
+    cart.aiMotionAnchorMs = now;
+    cart.aiMotionX = p.x;
+    cart.aiMotionZ = p.z;
   }
-  const stuckForMs = now - (_squareArenaHazards ? cart.aiRoofAnchorMs : cart.aiLastProgressMs);
+  const stuckForMs = now - (trackMotion ? cart.aiMotionAnchorMs : cart.aiLastProgressMs);
   const isStuck = speed < 1.4 && stuckForMs > getStuckWindowMs(getActiveAiDifficulty());
 
   // * Hard: after a failed close-range ram grind, disengage via short tangent escape
@@ -4328,7 +4333,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       cart.aiTarget = pickAiTarget(cart, p, allCarts, netSlots, now, slotIndex);
       toTarget.set(cart.aiTarget.x - p.x, 0, cart.aiTarget.z - p.z);
       cart.aiLastProgressMs = now;
-      cart.aiRoofAnchorMs = null;
+      cart.aiMotionAnchorMs = null;
       cart.aiNextDecisionMs = Math.max(cart.aiNextDecisionMs, now + 450);
     }
   }
@@ -4348,12 +4353,11 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     // * Open octagon: steer away from the outer kill rim always, and around the center
     // * podium keep-out UNLESS this bot is actively contesting a camper on the high ground.
     const zone = _aiZoneObjective?.();
-    if (now < cart.aiContestPodiumUntilMs || (zone?.count && zone.zoneX === 0 && zone.zoneZ === 0)) {
-      applyOctagonRimAvoidance(p.x, p.z, lv, toTarget);
-    } else {
+    if (!(now < cart.aiContestPodiumUntilMs || (zone?.count && zone.zoneX === 0 && zone.zoneZ === 0))) {
       applyCircularKeepOutAvoidance(p.x, p.z, toTarget);
-      applyOctagonRimAvoidance(p.x, p.z, lv, toTarget);
     }
+    // Leave turning space before the corner posts, which sit inside the lip.
+    applyOctagonRimAvoidance(p.x, p.z, lv, toTarget, sundialClassic ? 2.5 : 0);
   } else if (_squareArenaHazards) {
     // * Open square roof: steer away from all four exposed edges and around solid box obstacles.
     applyBoxKeepOutAvoidance(p.x, p.z, p.y, toTarget, activeTarget.x, activeTarget.z);
@@ -4366,7 +4370,8 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   } else if (CONFIG.record.centerHole?.enabled !== false) {
     // * Classic Record: reactive radial push away from the center hole + the rim.
     applyClassicCenterHoleAvoidance(p.x, p.z, lv, toTarget);
-    applyClassicOuterRimAvoidance(p.x, p.z, lv, toTarget);
+    // Leave room for the cart body and a turn before its center crosses the rim.
+    applyClassicOuterRimAvoidance(p.x, p.z, lv, toTarget, discClassic ? CONFIG.record.radius - 1.6 : CONFIG.record.radius);
   }
 
   // * Avoidance commitment — when a bot is in the hazard avoidance band and its speed
@@ -4422,7 +4427,12 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   } else if (CONFIG.record.centerHole?.enabled !== false) {
     const holeLip = CONFIG.record.innerRadius + (CONFIG.record.physics?.holeClearance ?? 0.45);
     const band = 4.5;
-    inAvoidanceBand = Math.hypot(p.x, p.z) < holeLip + band;
+    const radius = Math.hypot(p.x, p.z);
+    inAvoidanceBand = radius < holeLip + band;
+    if (discClassic && radius > CONFIG.record.radius - 3) {
+      inAvoidanceBand = true;
+      escapeMode = "inward";
+    }
   }
 
   const lvScratch = _scratchLinvel;
@@ -4486,6 +4496,16 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   const steerWobble = Math.sin(now * 0.0022 + slotPhase) * 0.1;
   const turn = clamp(yawDiff * cart.aiSteerGain + steerWobble, -1, 1);
 
+  // At a Sundial corner, turn toward the deck. Only back up while the nose
+  // points out across the nearest flat. Recheck each step instead of timing a reverse.
+  if (sundialClassic && octagonEdgeDistance(p.x, p.z) > _octagonHazards.arenaHalf - 3.5
+    && now < cart.aiAvoidanceCommitUntilMs) {
+    const axis = octagonOutwardAxis(p.x, p.z);
+    const facingOut = -Math.sin(currentYaw) * axis.x - Math.cos(currentYaw) * axis.z;
+    if (facingOut > 0.35) return { forward: -0.65, turn };
+    if (facingOut > -0.2) return { forward: 0, turn };
+  }
+
   if (now < cart.aiReverseUntilMs) {
     cart.aiDriveIntent = "recover";
     return {
@@ -4544,7 +4564,12 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       // * edge with the nose still committed toward it (>~60° of yaw to recover),
       // * throttle-trim alone cannot bleed 20+ m/s — slam reverse. Nose-direction
       // * gate keeps this from backing a recovered cart over the edge it just left.
-      if (secondsToEdge < 0.38 && Math.abs(yawDiff) > 1.05) {
+      if (discClassic && radialSpeed > 0.5) {
+        // Yaw error measures the target, not the drop. Brake only while pointing
+        // out. Reversing a cart that has already turned inward pushes it off.
+        const noseOut = -Math.sin(currentYaw) * p.x - Math.cos(currentYaw) * p.z;
+        if (secondsToEdge < 0.48 && noseOut > 0) forward = -0.85;
+      } else if (secondsToEdge < 0.38 && Math.abs(yawDiff) > 1.05) {
         forward = -0.85;
       }
     }
@@ -4568,11 +4593,14 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     // * NPC-SELFKO-3: Classic time-to-death brake on the octagon. Wander/patrol bots
     // * held forward 1.0 off the flats (soak: 30 unforced NPC falls / 150 s).
     const apothem = _octagonHazards.arenaHalf ?? CONFIG.record.radius;
-    const secondsToEdge = octagonSecondsToEdge(p.x, p.z, lv.x, lv.z, apothem);
+    const secondsToEdge = octagonSecondsToEdge(p.x, p.z, lv.x, lv.z, apothem - (sundialClassic ? 2.5 : 0));
     if (secondsToEdge < 0.8) {
       forward *= clamp(secondsToEdge / 0.8, 0.3, 1);
     }
-    if (secondsToEdge < 0.38 && Math.abs(yawDiff) > 1.05) {
+    if (sundialClassic && secondsToEdge < 0.48) {
+      const axis = octagonOutwardAxis(p.x, p.z);
+      if (-Math.sin(currentYaw) * axis.x - Math.cos(currentYaw) * axis.z > 0) forward = -0.85;
+    } else if (secondsToEdge < 0.38 && Math.abs(yawDiff) > 1.05) {
       forward = -0.85;
     }
   }

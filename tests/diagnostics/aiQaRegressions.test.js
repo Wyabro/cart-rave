@@ -10,6 +10,7 @@ import {
   routeAroundBlockingBox,
   runFixedPhysicsStep,
   setLevelHazards,
+  setAiZoneObjective,
 } from "../../src/simulation.js";
 import * as GameState from "../../src/stores/gameStore.js";
 
@@ -49,8 +50,58 @@ function makeFakeNpc({ x = 14, y = 0.6, z = 0, vx = 0, vz = 0 } = {}) {
 
 afterEach(() => {
   setLevelHazards(null);
+  setAiZoneObjective(null);
   setActiveAiDifficulty("medium");
   GameState.resetRoundToLobby();
+});
+
+function sampleAxis(npc) {
+  GameState.setRoundPhase("running");
+  let axis;
+  runFixedPhysicsStep({
+    world: { step: vi.fn() }, eventQueue: { drainCollisionEvents: vi.fn() },
+    allCarts: [npc], npcs: [npc], localCart: null, remoteInputs: null,
+    dt: 1 / 60, now: 1000, isHost: true,
+    callbacks: { getAiAxis: (t, cart) => {
+      axis = getAiAxis(t, cart, [npc], [{ kind: "npc" }]);
+      return axis;
+    } },
+  });
+  return axis;
+}
+
+describe("Classic NPC rim recovery", () => {
+  it("brakes on Cart Rave before the lip only while facing out", () => {
+    const npc = makeFakeNpc({ x: 0, z: -23, vz: -8 });
+    npc.aiTarget = { x: 0, z: -12 };
+    expect(sampleAxis(npc).forward).toBeLessThan(0);
+    npc.quat = { x: 0, y: 1, z: 0, w: 0 };
+    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+  });
+
+  it("keeps the original braking window in Blue Light", () => {
+    setAiZoneObjective(() => ({ count: 3, zoneX: 0, zoneZ: -12 }));
+    const npc = makeFakeNpc({ x: 0, z: -23, vz: -8 });
+    npc.aiTarget = { x: 0, z: -12 };
+    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+  });
+
+  it("brakes before reaching the Sundial posts only in Classic", () => {
+    setLevelHazards({ isOctagon: true, arenaHalf: 31.7, podiumFloorY: () => 0 });
+    const npc = makeFakeNpc({ x: 9, z: -25, vz: -10 });
+    npc.aiTarget = { x: 0, z: -15 };
+    expect(sampleAxis(npc).forward).toBeLessThan(0);
+    setAiZoneObjective(() => ({ count: 3, zoneX: 0, zoneZ: -15 }));
+    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+  });
+
+  it("stops backing off a Sundial post when the nose turns inward", () => {
+    setLevelHazards({ isOctagon: true, arenaHalf: 31.7, podiumFloorY: () => 0 });
+    const npc = makeFakeNpc({ x: 11, z: -30 });
+    expect(sampleAxis(npc).forward).toBeLessThan(0);
+    npc.quat = { x: 0, y: 1, z: 0, w: 0 };
+    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+  });
 });
 
 describe("AI-QA-1 regressions", () => {
@@ -72,7 +123,7 @@ describe("AI-QA-1 regressions", () => {
       }
       expect(npc.aiReverseUntilMs).toBeGreaterThan(0);
       resetCartTransientState(npc);
-      expect(npc.aiRoofAnchorMs).toBeNull();
+      expect(npc.aiMotionAnchorMs).toBeNull();
     } finally {
       random.mockRestore();
     }
