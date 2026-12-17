@@ -72,3 +72,11 @@ Completed (`Passed`) and superseded milestone rows archived from [TASKS.md](../.
 | RIM-DRY-01 | Codex | Passed | Removed the 28 floor puddles only. Build index-W5jRPj0Z and 2,960 tests passed. Checked Solo driving views on Low, Medium, High-Lite, High and Ultra. Local comparison in .diag-captures/rim-dry/comparison.png. Wyatt owns release. |
 | NAV-06 | Codex | Passed | Phase 5 on 2223c72d. [Mapped physics and multiplayer](../reference/physics-and-networking.md). Moved heading and latency calculations. Matched 10,000 input sets. Build index-WbrNU-1_, QA (2,962 tests) and all eight local browser scenarios passed. Recheck after combining with Blue Light Special. Wyatt owns release. |
 | PLAN-01 | Codex | Passed | Reconciled the local prototype with the [roadmap](../../ROADMAP.md#three-modes-and-shift-cups) and [MODE-01 audit](mode-01-audit.md). Documentation only. Gemini Neon owns performance and the shared-room fix. Wyatt owns scoring decisions. |
+
+## December 17 · Superseded Solo checks and completed ramp verification
+
+| ID | Owner | State | Work and handoff |
+|---|---|---|---|
+| MODE-01-SPILL | Codex | Review | Fixed locally with MODE-01. Build index-DMKSsvDm and 3,022 tests passed. Forced spill awarded 0 in Solo Blue Light and 1 in Classic. All 114 browser checks passed including 11 host freeze checks. See .diag-captures/merge5/spillbattery.log. Keep with MODE-01 for integration. |
+| NAV-06-QA | Codex | Review | Merged 2d49b7f4 with local MODE-01. Build index-C4ktVPeP, 3,019 tests and 114 browser checks passed across two runs. Solo zone transition passed. Forced Spill Bonus awarded 1 point with all four carts outside. See .diag-captures/merge5/spill.log. Resolved by MODE-01-SPILL. |
+| NIGHT-RAMP-QA | Kimi K3.1 | Passed | Frozen `4cb4e31e` / `7YL3LhND` + `BJHviVb8`: throttle-held rerun passed 80/80 routes, 4/4 side-by-side climbs and 12/12 under-deck guards. Low/High driving views and frame windows clean; frozen build unchanged. Evidence: [triage](night-ramp-qa-triage.md), `shots/night-ramp-qa/routes.json`, `visual-high.json`, `visual-low.json`. Wyatt next for controller/driving-feel review. Local only. |
