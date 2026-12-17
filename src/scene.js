@@ -80,14 +80,13 @@ function useHdrBloom(mode, levelId) {
   if (mode === "display") return false;
   if (!Object.hasOwn(HDR_BLOOM_PROFILES, levelId)) return false;
   if (mode === "hdr") return true;
-  if (levelId === "backrooms") return false;
   const tier = getQualityTier();
   return tier === "high" || tier === "ultra";
 }
 
 /**
  * Display-referred bloom (after OutputPass, UnsignedByte mips) — VFX-1 stable path.
- * Used for Storerooms by default, and for ALL levels when
+ * Used on Medium and High Lite, and for all levels when
  * ?bloompipe=display is set.
  * Dial live with ?bloomthr/?bloomstr/?bloomrad/?bloomsmooth.
  */

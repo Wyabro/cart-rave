@@ -44,11 +44,11 @@ describe("GFX-1B automatic bloom", () => {
     const renderer = { getPixelRatio: () => 1, getSize: v => v.set(1280, 720) };
     const parts = createComposer(renderer, new THREE.Scene(), new THREE.PerspectiveCamera());
     try {
-      for (const tier of ["high", "medium", "low", "ultra"]) {
+      for (const tier of ["high", "medium", "high-lite", "low", "ultra"]) {
         setSessionQualityTier(tier);
         for (const levelId of ["classicRecord", "zanzibar", "backrooms", "rooftop", "slickrockDivide", "slickrock"]) {
           setBloomPipeline(parts, "auto", { levelId });
-          const hdr = ["high", "ultra"].includes(tier) && ["classicRecord", "zanzibar", "rooftop", "slickrockDivide"].includes(levelId);
+          const hdr = ["high", "ultra"].includes(tier) && ["classicRecord", "zanzibar", "rooftop", "slickrockDivide", "backrooms"].includes(levelId);
           expect(parts.bloomPass.userData.bloomPipelineMode).toBe(hdr ? "hdr" : "display");
         }
       }

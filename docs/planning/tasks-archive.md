@@ -92,3 +92,7 @@ Codex passed [GFX-1B](gfx-1b.md) on index-C2C5QIaF. Wyatt chose HDR. High and Ul
 ## GFX-1C · Night Shift and Red Rock Rim
 
 Wyatt approved [both HDR profiles](gfx-1c.md) after the local review at 7c109f8e. Codex enabled the High and Ultra defaults in GFX-1D.
+
+## GFX-1D · Storerooms HDR
+
+Wyatt approved [Storerooms HDR](gfx-1d.md). The local workspace build index-U4isSJXr selected HDR on High and Ultra. All 3,060 tests passed.

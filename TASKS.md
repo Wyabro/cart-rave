@@ -11,7 +11,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 | ID | Owner | State | Work and handoff |
 | GAME-01 | Codex | Review | [GAME.md](GAME.md) applied to Solo scoring text. Local index-UF_kcT68, 6 tests passed. Chrome switched modes twice and opened Solo. Wyatt checks clarity. |
 |---|---|---|---|
-| GFX-1D | Codex | Review | [Storerooms HDR](docs/planning/gfx-1d.md). Local index-CNZ6ya81. 3,057 tests passed. No bloom blackout reproduced. Wyatt reviews before promotion. |
+| GFX-2 | Codex | Active | Measure first nitro, KO and respawn. Verify live renderer warm-up. |
 | GFX-07 | Gemini Neon | Review | Local 2e577a7d (index-Bk7YoVWR). Build and QA passed (2,956 tests). Ported arena shaders to WebGPU. Gemini reports fixes for all 11 findings. The 12-camera rerun in .diag-captures/gfx07-fix-verify/ had no page errors, pipeline errors or UV warnings. Wyatt reviews visuals. |
 | GFX-07-QA | Kimi K3.1 | Review | GFX-08 `index-B9wwdvas` [repeat audit](docs/planning/m4-gfx-08-qa-report.md): 54/54 views, 64 PNGs verified; 10/11 original findings closed, `SZ-02` partial. 0 pipeline/UV/page/asset errors or fallbacks. Ranked remainder: shared Cart Rave crowd merge fallback (20 errors), Ultra white center-pit ring + dim Sundial lamp, Ultra frame pacing (Cart Rave 47.6 FPS 1% low; single-run diagnostic). Gemini next for crowd/emissive; `RAVE-PERF-02` for matched repeats. Local only. |
 | ARENA-FEEDBACK-03 | Codex | Review | Wyatt approved the ring fade and skyline proportions. Local index-DPJKJ7fR in .diag-captures/five/fog-build passed build and 89 focused tests. Kimi motion checks remain. Gemini leads timing. |
@@ -42,7 +42,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 ## Next
 
-- Keep ACES. High and Ultra use HDR on Cart Rave, Sundial, Night Shift and Red Rock Rim. Review optional Storerooms HDR. Multiplayer stabilization is on hold.
+- Keep ACES. All five arenas use HDR on High and Ultra. Check shader warm-up before directional shadows. Multiplayer stabilization is on hold.
 
 - [Arena checks](docs/planning/arena-checks-1216.md) cover 15 drives and 12 detail or confirmation views. Local 96e34302 corrects the Ultra pit ring and mast light. Performance remains a release check.
 

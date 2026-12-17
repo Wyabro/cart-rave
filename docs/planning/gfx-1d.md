@@ -2,7 +2,7 @@
 
 Night Shift and Red Rock Rim now use HDR automatically on High and Ultra. Chrome reported WebGL High and native WebGPU Ultra on both arenas without a bloom override. Medium, High Lite and Low retain their existing behavior. ACES is unchanged.
 
-Storerooms keeps display bloom by default during review. Select `?bloompipe=hdr` for the candidate. The threshold is 1.12, transition width 0.32, strength 0.42 and radius 0.38. The gradual transition limits changes as the ceiling lights dim. Their programmed flicker, the VHS effect, exposure, void lighting and cart materials are unchanged.
+Wyatt approved Storerooms HDR on High and Ultra. Select `?bloompipe=display` for the previous effect. The threshold is 1.12, transition width 0.32, strength 0.42 and radius 0.38. The gradual transition limits changes as the ceiling lights dim. Their programmed flicker, the VHS effect, exposure, void lighting and cart materials are unchanged.
 
 ## Results
 
