@@ -96,3 +96,9 @@ Wyatt approved [both HDR profiles](gfx-1c.md) after the local review at 7c109f8e
 ## GFX-1D · Storerooms HDR
 
 Wyatt approved [Storerooms HDR](gfx-1d.md). The local workspace build index-U4isSJXr selected HDR on High and Ultra. All 3,060 tests passed.
+
+## FLOW-01 · Codex work cycle and driving review
+
+| ID | Owner | State | Work and handoff |
+|---|---|---|---|
+| FLOW-01 | Codex | Passed | Local index-Bjfwntdb. Cart Rave High Solo, 12 s. [Work guide](../guides/work-cycle.md). Codex reviewed 12 frames in .diag-captures/drives/run-NWhQP1/review.jpg against report.json. Three falls, follow view back by 5.1 and 8.2 s. Third recovery outside clip. Dark views coincide with falls. Recorder verified, camera comfort remains with Wyatt. 3,075 tests passed. Knip and remaining QA checks passed separately after listing FFmpeg. Codex owns future runs. |

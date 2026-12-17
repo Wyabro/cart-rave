@@ -8,19 +8,23 @@ Use [GAME.md](GAME.md) for playtest and design guidance within these rules.
 ## MODEL / TOOL ROUTING
 
 - Wyatt decides product scope, game feel, major art changes and releases.
-- Codex owns art, UI design, visual specifications and project coordination.
-- Gemini Neon owns game code, desktop integration, networking and performance.
-- Kimi K3.1 owns independent tests, reproductions and review.
-- DeepSeek investigates specific hard problems on request.
+- Codex owns coordination, art, UI, game code, desktop, networking, performance,
+  reproduction and verification. Kimi is retired. Gemini is paused until Wyatt
+  restores availability. No work depends on either service.
+- Codex reviews its own changes in a separate pass. Identify self-review clearly.
+  Keep independent checks open until a separate reviewer performs them.
+- Use other agents only when Wyatt requests them.
 
 ## HOW WORK IS EXECUTED
 
-- Take one assigned task at a time. Independent owners can work in parallel.
-- Mark your row active. Edit only your files and your row. Check git status first.
-   Agree on shared interfaces and designate one editor before overlapping work.
+- Read git status and the active rows first. Take one assigned task per session.
+  Mark it Active. Record the outcome, owned files, constraints and proof in its
+  row or linked brief. Use [the work guide](docs/guides/work-cycle.md).
+- Keep unrelated edits intact. For concurrent implementation use separate Git
+  worktrees and one editor per shared file. Agree on interfaces before overlap.
 - Proceed with reversible work in scope. Ask Wyatt before major design or architecture
    changes, destructive actions, spending, publishing or changing the release phase.
-- Run focused checks. Record the result, remaining risk and next owner in your row.
+- Fix in-scope failures and repeat the checks. Record the result, remaining risk and next owner in your row.
    If blocked, name the missing decision or dependency. Leave unrelated edits intact.
 - Commit related work together in checkpoint commits per verified wave (do not stack
    unrelated completed milestones in one dirty working tree). Stage explicit paths only.

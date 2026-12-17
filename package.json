@@ -30,6 +30,7 @@
     "test": "npm run prepare:party-do && node tools/test-count.mjs",
     "typecheck": "tsc --noEmit",
     "check": "npm run status:size && npm run typecheck && npm run test && npm run knip && npm run briefing:check && npm run arch:check && npm run health:check",
+    "review:drive": "node scripts/review-drive.mjs",
     "qa": "npm run check",
     "briefing": "node tools/briefing.mjs",
     "briefing:check": "node tools/briefing.mjs --check",

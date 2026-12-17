@@ -4,5 +4,6 @@
   "vite": {
     "config": "vite.config.js"
   },
+  "ignoreBinaries": ["ffmpeg"],
   "ignore": ["src/effects/index.js"]
 }

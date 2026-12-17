@@ -33,6 +33,7 @@ Paths start at the repository root. The game starts in [`src/main.js`](../src/ma
 | Rewards | [`src/unlockConfig.js`](../src/unlockConfig.js) | [`src/stores/unlockStore.js`](../src/stores/unlockStore.js) and [`src/progression/roundEvents.js`](../src/progression/roundEvents.js). Check arena-specific unlocks in the catalog. |
 | Multiplayer | [`src/netcode.js`](../src/netcode.js) | [`src/netcode/p2p.js`](../src/netcode/p2p.js) carries live play. [`party/index.ts`](../party/index.ts) manages rooms. The host client decides outcomes. |
 | Desktop support | [electron/](../electron/) | [`src/utils/desktopBridge.js`](../src/utils/desktopBridge.js) connects the game to the desktop app. |
+| Assignment and driving review | [Work guide](guides/work-cycle.md) | [Local Solo recorder](../scripts/review-drive.mjs) |
 | Build or test command | [`package.json`](../package.json) | Follow the exact command into scripts/ or tools/. Both contain active commands. |
 
 ## Arena name guide
