@@ -2872,6 +2872,14 @@ export async function initArena(scene, world, config, options = {}) {
   function upgradeRecordReflector() {
     if (!recordReflector) return;
     if (recordReflector.userData._cartRaveTextureSize >= REFLECTOR_TEXTURE_SIZE_FULL) return;
+    if (recordReflector.userData.resizeReflection) {
+      recordReflector.userData.resizeReflection(Math.max(
+        0.5,
+        Math.min(0.85, (REFLECTOR_TEXTURE_SIZE_FULL / 1024) * 1.5),
+      ));
+      recordReflector.userData._cartRaveTextureSize = REFLECTOR_TEXTURE_SIZE_FULL;
+      return;
+    }
     // @ts-expect-error THREE duck-typing suppress
     if (recordReflector.renderTarget) recordReflector.renderTarget.dispose();
     if (recordReflector.material) disposeMaterial(recordReflector.material);

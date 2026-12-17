@@ -76,3 +76,23 @@ The benchmark records boot markers, frame gaps over 50 ms and browser long anima
 | Ultra | 18.67 | 10.16 | 9948 | 13.16 | 47.7 | 2670.7 | 12 |
 
 The callback wait starts when the recorder arms after the 1.2 s settling period. Ultra's worst interval was the first full frame after that wait. Chrome reported a 2.71 s animation frame with 56 ms of recorded script. The startup problem extends into play. Ultra round counters were unavailable in this sample. Do not infer playable time from the running flag alone.
+
+## December 16 local comparison
+
+Chrome at 1920 × 1080 on an RTX 4090. Each run used three bots and an 18-second drive. The order was Ultra, Low, Medium, High-Lite and High. The first candidate ran before the baseline. The final Ultra run checks the corrected mirror scale. Each row is one sample. The driving window starts after a 1.2-second settling period. The callback wait starts after that period.
+
+| Build | Preset | Play to running (s) | First callback (ms) | 99th percentile (ms) | Worst (ms) |
+|---|---|---:|---:|---:|---:|
+| index-DkszZhM0 | ultra | 22.23 | 1992 | 28.6 | 596.6 |
+| index-DkszZhM0 | low | 12.23 | 4 | 3.7 | 57.1 |
+| index-DkszZhM0 | medium | 11.99 | 5 | 7.2 | 46.4 |
+| index-DkszZhM0 | high-lite | 13.86 | 4 | 7.2 | 64.2 |
+| index-DkszZhM0 | high | 23.93 | 6 | 10.7 | 68 |
+| index-D5GQ58fR | ultra | 27.90 | 34 | 10.8 | 67.9 |
+| index-D5GQ58fR | low | 11.86 | 3 | 3.7 | 64.3 |
+| index-D5GQ58fR | medium | 12.06 | 5 | 7.2 | 49.9 |
+| index-D5GQ58fR | high-lite | 11.84 | 5 | 7.2 | 67.8 |
+| index-D5GQ58fR | high | 21.96 | 8 | 10.8 | 57.2 |
+| index-AX1n5TbN | ultra | 28.55 | 8 | 14.3 | 64.3 |
+
+Local evidence in `.diag-captures/take17/` includes base.json (d18a52e6), next.json (Gemini), and fixed.json (corrected mirror scale and bounded queue wait). No game asset 404s, page exceptions or context losses. External DNS errors remain. The queue wait moves work under the loading screen. A 25-second timeout limits this additional wait. The results cannot establish a midrange performance target.

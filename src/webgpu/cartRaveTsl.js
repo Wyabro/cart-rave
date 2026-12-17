@@ -771,6 +771,10 @@ export function createRecordReflectorTsl(geo, opts) {
   mesh.renderOrder = 0;
   mesh.add(reflection.target);
   mesh.userData._cartRaveTextureSize = opts.textureSize;
+  // The base node owns the render target. Keep circular references out of userData.
+  mesh.userData.resizeReflection = (/** @type {number} */ scale) => {
+    reflection.reflector.resolutionScale = scale;
+  };
   mesh.userData.cheapMirror = true;
   mesh.userData.isWebGpuReflector = true;
 

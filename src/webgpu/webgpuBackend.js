@@ -555,6 +555,25 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       ensureSceneUvs();
       pipeline.render();
     },
+    async waitForGpuIdle() {
+      try {
+        const queue = renderer?.backend?.device?.queue;
+        if (queue && typeof queue.onSubmittedWorkDone === "function") {
+          // A stalled device must not hold the loading screen indefinitely.
+          let timer;
+          try {
+            await Promise.race([
+              queue.onSubmittedWorkDone(),
+              new Promise((resolve) => { timer = setTimeout(resolve, 25000); }),
+            ]);
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+      } catch {
+        /* ignore device-lost / test stubs */
+      }
+    },
     setPixelRatio(pr) {
       renderer.setPixelRatio(pr);
     },

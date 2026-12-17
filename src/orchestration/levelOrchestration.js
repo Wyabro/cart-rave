@@ -43,7 +43,7 @@ import { installKoHitmarkerProgramWarmup } from "../effects/koHitmarkerFx.js";
 import { installWaterFxProgramWarmup } from "../effects/waterDeathFx.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
 import { getCurrentLevelId, setLevelSwapping, swapLoadedLevel } from "../levels/levelManager.js";
-import { isWorldBootstrapped } from "../bootstrap.js";
+import { isIdleWorldWarmSuppressed, isWorldBootstrapped } from "../bootstrap.js";
 import {
   getMenuAttractWarmupPoses,
   setMenuAttractRenderHold,
@@ -731,6 +731,13 @@ export function createLevelOrchestration(deps) {
           camera.updateMatrixWorld(true);
         }
       }
+      // * RAVE-PERF-02: WebGPU pipeline compilation executes asynchronously inside the
+      // * browser GPU process after queue submission. Hold play-shader-end / carts-ready
+      // * under the loading overlay until queued warmup pipelines finish so the fly-over,
+      // * countdown, and opening driving frames have less queued work.
+      if (typeof composer?.waitForGpuIdle === "function") {
+        await composer.waitForGpuIdle();
+      }
     } catch (err) {
       // * Warm-up is an optimization — never let it block play entry.
       console.warn("[CartRave] scene shader warm-up failed:", err);
@@ -903,10 +910,19 @@ export function createLevelOrchestration(deps) {
     // * composer.render compiling arena + postFX programs. Warm *before* the
     // * bootstrap promise resolves so isWorldBootstrapped stays false and attract
     // * keeps the gradient. Marks: idle-shader-start/end (world-ready − start = cost).
-    markBootPhase("idle-shader-start");
-    await warmupActiveSceneShaders({ forPlay: false });
-    markBootPhase("idle-shader-end");
-    await yieldForPaint();
+    // * RAVE-PERF-02: When play entry already claimed cold load (isIdleWorldWarmSuppressed),
+    // * menu attract is hidden behind the loading overlay and ensureSessionCartsReady is
+    // * about to run the full play-shader warm-up once carts spawn — skip the throwaway
+    // * menu-attract PMREM + 5-pose render pass while preserving progress-meter marks.
+    if (isIdleWorldWarmSuppressed()) {
+      markBootPhase("idle-shader-start", { skippedForPlay: true });
+      markBootPhase("idle-shader-end", { skippedForPlay: true });
+    } else {
+      markBootPhase("idle-shader-start");
+      await warmupActiveSceneShaders({ forPlay: false });
+      markBootPhase("idle-shader-end");
+      await yieldForPaint();
+    }
   }
 
   async function whenArenaRotationSettled(maxWaitMs = 10000) {
