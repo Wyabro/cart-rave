@@ -3112,9 +3112,11 @@ export async function initArena(scene, world, config, options = {}) {
     // * pink without white-washing the label (RECORD-MED-1). Low has no bloom → full 1.35.
     const spindleKnobs = getQualityKnobs();
     const spindleSolidBloom = !spindleKnobs.reflector && spindleKnobs.postFx;
+    // The white spindle washes out the WebGPU rim. Tint it with the same club pink.
+    const spindleColor = getWebGpuTsl() ? config.record.rimColor : (spindleCfg?.color ?? 0xffffff);
     spindleRingMat = createPhysicalMaterial({
-      color: spindleCfg?.color ?? 0xffffff,
-      emissive: spindleCfg?.color ?? 0xffffff,
+      color: spindleColor,
+      emissive: spindleColor,
       emissiveIntensity: spindleSolidBloom ? 0.85 : 1.35,
       roughness: 0.35,
       metalness: 0.55,

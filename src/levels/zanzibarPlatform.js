@@ -5509,7 +5509,13 @@ function buildDeck(scene, world, config, circumR) {
     const mastAngles = [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4];
     const masts = new THREE.InstancedMesh(mastGeo, structMat, mastAngles.length);
     const beacons = new THREE.InstancedMesh(beaconGeo, blinkMat, mastAngles.length);
-    const mastCollars = new THREE.InstancedMesh(mastCollarGeo, neonYellowMat, mastAngles.length);
+    // Boost only the four tiny mast lights. Keep deck markings at their authored level.
+    const collarMat = getWebGpuTsl() ? neonYellowMat.clone() : neonYellowMat;
+    if (collarMat !== neonYellowMat) {
+      collarMat.emissive.setHex(0xffdc36).multiplyScalar(2.8);
+      ownedMaterials.push(collarMat);
+    }
+    const mastCollars = new THREE.InstancedMesh(mastCollarGeo, collarMat, mastAngles.length);
     for (let i = 0; i < mastAngles.length; i += 1) {
       const a = mastAngles[i];
       const mx = Math.cos(a) * (apothem + 0.3);
