@@ -21,9 +21,9 @@ See [assignments](TASKS.md), [human tests](PLAYTEST.md) and [Steam art direction
 
 ### Current order and open work
 
-1. **Cart Rave performance · RAVE-PERF-02.** First open priority. [Matched runs on all five presets](docs/planning/rave-perf-02.md) confirmed Ultra and the crowd fix. Investigate Ultra startup and occasional long frames before closing this task.
-2. **Blue Light Special · MODE-01.** The local Solo prototype reached review ahead of schedule. Zone bots and the Spill Bonus fix exist. A local Quickplay test reproduced conflicting rules after host selection. Keep the prototype in local Solo tests. Start repairs with shared-room isolation, then validate placement, scoring, player guidance, bot balance and Friends support. See the [audit and pass criteria](docs/planning/mode-01-audit.md).
-3. **Checkout Rush · MODE-02.** Planned after MODE-01. Reuse the verified room selection and recovery behavior.
+1. **Performance and arenas · Local review.** [Cart Rave](docs/planning/rave-perf-02.md) has shorter opening stalls on Ultra. Loading still takes about 29 seconds on the test PC. [Five-arena checks](docs/planning/arena-checks-1216.md) cover Low, High and Ultra. Check full rooms and midrange hardware before release.
+2. **Blue Light Special · MODE-01.** Solo tuning is accepted for now. Friends has a private host selector, shared targets and score updates. Quickplay stays Classic. Before expanding modes, repeat Friends on the five active arenas with real controllers and two PCs. Check reconnects and host changes near scoring thresholds. See [match rules](src/modes/README.md).
+3. **Checkout Rush · MODE-02.** Next feature candidate. Start with one arena and one collect, spill, steal and bank cycle. Reuse the Friends selector and host recovery. Check pickup ownership and score agreement before expanding to all arenas.
 4. **Solo Shift Cups · CAMP-01.** Planned after all three modes. Settle standings, rivals, saves and mastery rewards with Wyatt.
 
 Keep The Last Checkout on hold. Continue the existing Windows, arena review and Steam work in parallel where assigned. Optional Specials are separate from Blue Light Special.
