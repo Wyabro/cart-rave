@@ -9,6 +9,7 @@ Use Blocked with a reason or Passed with a build ID and evidence. Keep one activ
 Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/planning/tasks-archive.md) when checkpointing a completed wave.
 
 | ID | Owner | State | Work and handoff |
+| GAME-01 | Codex | Review | [GAME.md](GAME.md) applied to Solo scoring text. Local index-UF_kcT68, 6 tests passed. Chrome switched modes twice and opened Solo. Wyatt checks clarity. |
 |---|---|---|---|
 | GFX-1C | Codex | Review | [Night Shift and Red Rock Rim](docs/planning/gfx-1c.md). Local index-PaJmY-bP, 3,057 tests. Wyatt reviews HDR. Codex tracks Ultra stalls. |
 | GFX-07 | Gemini Neon | Review | Local 2e577a7d (index-Bk7YoVWR). Build and QA passed (2,956 tests). Ported arena shaders to WebGPU. Gemini reports fixes for all 11 findings. The 12-camera rerun in .diag-captures/gfx07-fix-verify/ had no page errors, pipeline errors or UV warnings. Wyatt reviews visuals. |

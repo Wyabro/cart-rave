@@ -2497,7 +2497,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   // ─── Fight Night command-list selection controller ────────────────────────
   const MENU_ITEMS = {
-    solo:       { kicker: "SOLO · VS BOTS",         desc: "Brawl three bots. Most points when the store closes wins.", arena: true,  diff: true },
+    solo:       { kicker: "SOLO · VS BOTS",         desc: "Ram bots off the edge to score. Most points win.", arena: true,  diff: true },
     // * QUICKPLAY has no arena picker: matchmaking decides the arena, so offering
     // * the pager here promised a choice the mode does not honour.
     quickplay:  { kicker: "QUICKPLAY · ONLINE",     desc: "Jump into a public four-cart brawl.",                        arena: false, diff: false },
