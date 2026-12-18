@@ -133,4 +133,14 @@ Start shared art improvements during milestone 3. Use Cart Rave to test the rend
 4. Set a launch date after external testing establishes performance and hosting needs. Keep experimental features out of store promises until approved for release.
 5. When the paid Steam game goes live, disable public access to the browser game. Verify that public game links no longer start a match. Confirm that private browser tests and Steam multiplayer still work.
 
+## Free Steam wishlist campaign
+
+**MKT-01 · Start alongside STEAM-01.** Spend $0 on ads and paid placements. The Steam app fee is separate. Aim for the first 100 wishlists. Use this as a progress check, not a launch requirement. Wyatt approves public posts, creator messages and events.
+
+1. **Start now.** Capture 15 vertical clips of real matches. Show a rooftop hit, a grocery spill or a last-second Blue Light win in the first two seconds. Keep each clip 8–20 seconds. Get permission before using voice reactions. Save clean copies for reuse. List 25 creators who play physics games with friends.
+2. **When Coming Soon is public.** Test the Steam link from each profile. End clips with “Wishlist Cart Clash on Steam”. Add a wishlist link to the browser landing page, menu and match results. Keep rematches one click away. Use the browser game for public tests only until Steam launch.
+3. **Run a four-week trial.** Each week, share five clips across TikTok, YouTube Shorts and Instagram Reels. Share one or two posts in communities that allow promotion. Invite creators in small batches with a personal note, one clip and a play link. Host one multiplayer session each week to capture new footage.
+4. **Check results every week.** Use [Steam UTM links](https://partner.steamgames.com/doc/marketing/utm_analytics) to identify the source and clip. For example, append `?utm_source=youtube&utm_campaign=roof_hit` to the store URL. Record visits and wishlist additions by link. Record total wishlist growth separately because some visits cannot be attributed. Repeat clips that bring wishlists. If views bring few visits, test the link and closing message. If visits bring few wishlists, review the trailer and store page.
+5. **After four weeks.** Compare results by channel and clip. Keep the best performers and set the next target. Review suitable Steam festivals. Consider Next Fest if Wyatt approves a demo and external players have tested it.
+
 [Steam Direct](https://partner.steamgames.com/steamdirect) · [Steam build uploads](https://partner.steamgames.com/doc/sdk/uploading) · [Steam Playtest](https://partner.steamgames.com/doc/features/playtest) · [Three.js renderer migration](https://threejs.org/manual/pages/webgpurenderer)

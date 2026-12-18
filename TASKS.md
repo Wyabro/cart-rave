@@ -18,6 +18,8 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 **In parallel · STEAM-01 · Wyatt.** Start private Steamworks onboarding. Arrange the second PC. Target $5.99–$7.99 USD. Wyatt will choose the final price after external playtesting. No purchase or publication is scheduled here.
 
+**In parallel · MKT-01 · Wyatt + Codex.** Prepare 15 gameplay clips and a list of 25 creators now. Start the [free wishlist campaign](ROADMAP.md#free-steam-wishlist-campaign) when Coming Soon is public.
+
 ### Remaining release work
 
 | Order | ID | Owner | Required result |
@@ -91,6 +93,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 | MODE-02 | Codex | Planned | Use MODE-01 for Checkout Rush in both formats. Test pickups, ram spills, theft, banking and bot decisions. |
 | CAMP-01 | Codex | Planned | Design Solo Shift Cups across all three modes. Specify standings, rival bosses, mastery rewards and saved progress for implementation. |
 | MODE-03 | Codex | Deferred | Consider Aisle Sprint and dedicated tracks after launch. |
+| MKT-01 | Wyatt + Codex | Ready | Follow the [wishlist plan](ROADMAP.md#free-steam-wishlist-campaign). Wyatt approves outreach. Record four weekly reports of visits and wishlist additions. Choose which channels to keep. |
 | STEAM-01 | Wyatt | Ready | Start Steamworks onboarding privately. Arrange a second Windows PC. Target $5.99–$7.99 USD. Wyatt will choose the final price after external playtesting. At Steam launch, retire the public browser game and retain private browser builds for development and testing. |
 | REVIEW | DeepSeek | Standby | Take a specific reproduction or design question when requested. Return findings to the owner. |
 
