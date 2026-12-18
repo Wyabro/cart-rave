@@ -1848,7 +1848,7 @@ export function bootGameSystems(ctx) {
       if (spectatorTarget) {
         const playerPos = spectatorTarget.body.translation();
         const playerRot = spectatorTarget.body.rotation();
-        CameraMod.updateCamera(camera, spectatorTarget, dt, playerPos, playerRot, level.world, settingsStore.getState().steadyCamera);
+        CameraMod.updateCamera(camera, spectatorTarget, dt, playerPos, playerRot, level.world, settingsStore.getState().steadyCamera, getCurrentLevelId() === "zanzibar");
       }
     } else if (localCart?.body) {
       if (CameraMod.getCameraMode(camera) === CameraMod.CameraMode.DEATH) {
@@ -1904,10 +1904,12 @@ export function bootGameSystems(ctx) {
           playerRot,
           level.world,
           settingsStore.getState().steadyCamera,
+          getCurrentLevelId() === "zanzibar",
         );
       }
     }
 
+    level.updateCameraVisibility?.(camera);
     frameCtx.dt = dt;
     },
     onVisualUpdate(frameCtx) {

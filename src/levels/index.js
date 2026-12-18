@@ -89,6 +89,7 @@ export function resolveLevelId(raw) {
  *   recordLabelMat?: import("three").Material | null,
  *   aiHazards?: any | null,
  *   update?: (timeMs: number) => void,
+ *   updateCameraVisibility?: (camera: import("three").PerspectiveCamera) => void,
  *   triggerLauncherPulse?: ((launcherId: string) => void) | null,
  *   upgradeRecordReflector?: ((size: number) => void) | null,
  *   setReflectorVisible?: ((visible: boolean) => void) | null,

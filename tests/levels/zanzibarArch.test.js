@@ -1,6 +1,8 @@
+import { Box3, BoxGeometry, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PerspectiveCamera, Vector3 } from "three";
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import {
+  createBoothVisibility,
   buildSundialMastGeometry,
   buildSundialBollardHardwareGeometry,
   buildSundialBollardLedGeometry,
@@ -9,6 +11,41 @@ import {
   buildSundialBoothFrameGeometry,
   buildSundialBoothCommsGeometry,
 } from "../../src/levels/zanzibarPlatform.js";
+
+it("hides only the intervening booth and restores its original instances", () => {
+  const bounds = [10, -10].map(x => new Box3(new Vector3(x-2, 4, -3), new Vector3(x+2, 9, 3)));
+  const rails = [new Group(), new Group()];
+  const batch = new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial(), 2);
+  batch.setMatrixAt(0, new Matrix4().makeTranslation(10, 7, 0));
+  batch.setMatrixAt(1, new Matrix4().makeTranslation(-10, 7, 0));
+  const original = batch.instanceMatrix.array.slice();
+  const update = createBoothVisibility(bounds, rails, [batch]);
+  const camera = new PerspectiveCamera();
+  camera.userData.cameraMode = "follow";
+  camera.userData.followState = { playerPosition: new Vector3(0, 4, 0) };
+  camera.position.set(14, 8, 0);
+  update(camera);
+  expect(rails.map(r => r.visible)).toEqual([false, true]);
+  expect(batch.count).toBe(1);
+  expect(batch.instanceMatrix.array[12]).toBe(-10);
+  const version = batch.instanceMatrix.version;
+  update(camera);
+  expect(batch.instanceMatrix.version).toBe(version);
+  camera.position.x = -14;
+  update(camera);
+  expect(rails.map(r => r.visible)).toEqual([true, false]);
+  camera.position.x = -5;
+  update(camera);
+  expect(batch.count).toBe(2);
+  camera.position.x = 10;
+  update(camera);
+  expect(batch.count).toBe(1);
+  camera.userData.cameraMode = "death";
+  update(camera);
+  expect(batch.instanceMatrix.array).toEqual(original);
+  expect(batch.count).toBe(2);
+  expect(rails.every(r => r.visible)).toBe(true);
+});
 
 const src = readFileSync(new URL("../../src/levels/zanzibarPlatform.js", import.meta.url), "utf8");
 

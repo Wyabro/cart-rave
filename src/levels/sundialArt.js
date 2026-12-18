@@ -114,12 +114,10 @@ export function buildStationServices(radius, booth, low) {
       for (const s of [-1, 1]) box(s * 2.09, -1.54, 0.17, 0.14, 1.52, 0.1, oxide);
     }
   }
-  const { platformWidth: w, platformDepth: d, platformY: y, platformThickness: t } = booth;
+  const { platformWidth: w, platformDepth: d, platformY: y } = booth;
   for (let i = 0; i < 4; i++) {
     at(i * Math.PI / 2, radius + booth.gapDistance + booth.rampLength + d / 2, y);
-    const roof = t / 2 + 3;
     box(0, -0.18, -d / 2, w, 0.13, 0.13, steel);
-    box(0, roof + 0.1, -1.78, w * 0.98, 0.14, 0.17, enamel);
     for (const s of [-1, 1]) {
       const x = s * (w / 2 - 0.4);
       for (const z of [d / 2 - 0.4, -d / 2 + 0.4]) {
@@ -131,7 +129,6 @@ export function buildStationServices(radius, booth, low) {
         box(x, -y - 3.9, z, 0.72, 1.2, 0.72, steel);
       }
       beam(x, -2.55, x * 0.53, -0.34, -d / 2 + 0.38, 0.19, enamel);
-      box(x, roof + 0.16, 0.22, 0.19, 0.2, d * 0.8, oxide);
       box(s * w * 0.3, 0, -d / 2 - 0.015, 1.55, 0.32, 0.08, enamel);
       for (let j = 0; j <= i; j++) {
         // Painted on the plate. No back or side faces on these marks.
@@ -142,13 +139,24 @@ export function buildStationServices(radius, booth, low) {
         face(a, c, e, recess);
       }
     }
-    // Sloped solar laminates with pale aluminium mullions.
-    for (let j = -2; j <= 2; j++) {
-      box(j * 1.04, roof + 0.39, -0.28, 1, 0.09, 2.05, 0x475581, 0, -0.23);
-      box(j * 1.04 + 0.5, roof + 0.42, -0.28, 0.04, 0.08, 2.05, steel, 0, -0.23);
-    }
-    box(0, roof + 0.34, 0.69, 5.28, 0.54, 0.15, steel);
   }
+  return finish();
+}
+
+// Keep the roof equipment with the canopy when it blocks the chase camera.
+export function buildBoothRoofEquipment({ platformWidth: w, platformDepth: d }) {
+  const { box, finish } = batch();
+  const steel = 0x8495a6;
+  box(0, 0.1, -1.78, w * 0.98, 0.14, 0.17, 0xe0d5b6);
+  for (const s of [-1, 1]) {
+    box(s * (w / 2 - 0.4), 0.16, 0.22, 0.19, 0.2, d * 0.8, 0xc56631);
+  }
+  // Sloped solar laminates with pale aluminium mullions.
+  for (let j = -2; j <= 2; j++) {
+    box(j * 1.04, 0.39, -0.28, 1, 0.09, 2.05, 0x475581, 0, -0.23);
+    box(j * 1.04 + 0.5, 0.42, -0.28, 0.04, 0.08, 2.05, steel, 0, -0.23);
+  }
+  box(0, 0.34, 0.69, 5.28, 0.54, 0.15, steel);
   return finish();
 }
 

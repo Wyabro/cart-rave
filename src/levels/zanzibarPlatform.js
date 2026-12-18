@@ -19,7 +19,7 @@
 //   Floor colliders use RestitutionCombineRule.Min so the deck's tuned 0.05 restitution
 //   wins over the cart's 0.3 (Rapier's default Average produced a phantom ~0.175 bounce).
 
-import { buildStationServices, buildSundialCoast } from "./sundialArt.js";
+import { buildBoothRoofEquipment, buildStationServices, buildSundialCoast } from "./sundialArt.js";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -4462,7 +4462,7 @@ function buildSeascape(scene, circumR, booth) {
  *   floorColliderHandles: number[], clangHandles: number[], deckTex: THREE.CanvasTexture,
  *   neonStripMeshes: THREE.Mesh[],
  *   neonYellowMat: THREE.Material, panelTex: THREE.CanvasTexture,
- *   panelNormalTex: THREE.Texture, blinkMat: THREE.Material,
+ *   panelNormalTex: THREE.Texture, blinkMat: THREE.Material, serviceMat: THREE.Material,
  *   update: (timeMs: number) => void,
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[], ownedTextures: THREE.Texture[] }}
@@ -5921,7 +5921,7 @@ function buildDeck(scene, world, config, circumR) {
 
   return {
     group, body, floorColliderHandles, clangHandles, deckTex, neonStripMeshes,
-    neonYellowMat, panelTex, panelNormalTex, blinkMat, update,
+    neonYellowMat, panelTex, panelNormalTex, blinkMat, serviceMat, update,
     ownedGeometries, ownedMaterials, ownedTextures,
   };
 }
@@ -5944,13 +5944,14 @@ function buildDeck(scene, world, config, circumR) {
  * @param {THREE.Texture} panelTex Un-repeated panel steel — this function sets its own repeat.
  * @param {THREE.Texture} panelNormalTex Matching normal for panelTex, likewise un-repeated.
  * @param {THREE.Material} blinkTipMat Shared blinking beacon material (deck masts).
+ * @param {THREE.Material} serviceMat Shared weathered metal.
  * @returns {{ group: THREE.Group, bodies: import("@dimforge/rapier3d").RigidBody[],
  *   ownedGeometries: THREE.BufferGeometry[], ownedMaterials: THREE.Material[],
- *   ownedTextures: THREE.Texture[] }}
+ *   ownedTextures: THREE.Texture[], updateCameraVisibility: (camera: THREE.PerspectiveCamera) => void }}
  */
 function buildZanzibarBooths(
   scene, world, config, boothColliderHandles, boothNeonMeshes, railNeonMat,
-  panelTex, panelNormalTex, blinkTipMat,
+  panelTex, panelNormalTex, blinkTipMat, serviceMat,
 ) {
   const B = config.booth;
   const arenaR = config.record.radius;
@@ -6011,6 +6012,11 @@ function buildZanzibarBooths(
   ownedGeometries.push(canopyGeo, fittingsGeo, frameGeo, bayLightGeo, antennaGeo, antennaTipGeo);
   ownedMaterials.push(fittingsMat);
 
+  const rails = [];
+  const bounds = [];
+  const equipment = new THREE.InstancedMesh(buildBoothRoofEquipment(B), serviceMat, 4);
+  ownedGeometries.push(equipment.geometry);
+  group.add(equipment);
   const canopies = new THREE.InstancedMesh(canopyGeo, slabMat, 4);
   const fittings = new THREE.InstancedMesh(fittingsGeo, fittingsMat, 4);
   fittings.name = "sundial-booth-electrical-fittings";
@@ -6078,26 +6084,36 @@ function buildZanzibarBooths(
       boothColliderHandles.push(legCollider.handle);
     }
 
+    const railing = new THREE.Group();
+    boothGroup.add(railing);
+    rails.push(railing);
+    // Include the canopy overhang and a margin for the cart silhouette.
+    const halfX = (i % 2 ? pw : pd) + 0.5;
+    const halfZ = (i % 2 ? pd : pw) + 0.5;
+    bounds.push(new THREE.Box3(
+      new THREE.Vector3(cx - halfX, deckTopY, cz - halfZ),
+      new THREE.Vector3(cx + halfX, canopyY + 1.5, cz + halfZ),
+    ));
     for (const sx of [-pw + 0.1, pw - 0.1]) {
       const rail = new THREE.Mesh(railGeo, railNeonMat);
       rail.scale.set(1, B.platformDepth - 0.4, 1);
       rail.rotation.x = Math.PI / 2;
       rail.position.set(sx, deckTopY + B.railHeight, 0);
-      boothGroup.add(rail);
+      railing.add(rail);
       boothNeonMeshes.push(rail);
 
       for (const rz of [-pd + 0.2, pd - 0.2]) {
         const post = new THREE.Mesh(railGeo, legMat);
         post.scale.set(1, B.railHeight, 1);
         post.position.set(sx, deckTopY + B.railHeight / 2, rz);
-        boothGroup.add(post);
+        railing.add(post);
       }
     }
     const backRail = new THREE.Mesh(railGeo, railNeonMat);
     backRail.scale.set(1, B.platformWidth - 0.2, 1);
     backRail.rotation.z = Math.PI / 2;
     backRail.position.set(0, deckTopY + B.railHeight, pd - 0.2);
-    boothGroup.add(backRail);
+    railing.add(backRail);
     boothNeonMeshes.push(backRail);
 
     group.add(boothGroup);
@@ -6118,6 +6134,7 @@ function buildZanzibarBooths(
     };
 
     place(0, canopyY, 0);
+    equipment.setMatrixAt(i, _dummy.matrix);
     canopies.setMatrixAt(i, _dummy.matrix);
     fittings.setMatrixAt(i, _dummy.matrix);
     place(0, 0, 0);
@@ -6144,7 +6161,9 @@ function buildZanzibarBooths(
   group.add(antennaTips);
 
   scene.add(group);
-  return { group, bodies, ownedGeometries, ownedMaterials, ownedTextures };
+  const updateCameraVisibility = createBoothVisibility(bounds, rails,
+    [canopies, equipment, fittings, boothFrames, bayLights, antennas, antennaTips]);
+  return { group, bodies, ownedGeometries, ownedMaterials, ownedTextures, updateCameraVisibility };
 }
 
 // ===== Level entry point =====
@@ -6168,6 +6187,7 @@ function buildZanzibarBooths(
  *   recordLabelMat: null,
  *   aiHazards: any,
  *   update: (timeMs: number) => void,
+ *   updateCameraVisibility: (camera: THREE.PerspectiveCamera) => void,
  *   dispose: () => void,
  * }}
  */
@@ -6248,7 +6268,7 @@ export function initZanzibarPlatform(scene, world, config) {
   // rails share the deck's caution-yellow perimeter material.
   const booths = buildZanzibarBooths(
     scene, world, config, boothColliderHandles, boothNeonMeshes,
-    deck.neonYellowMat, deck.panelTex, deck.panelNormalTex, deck.blinkMat,
+    deck.neonYellowMat, deck.panelTex, deck.panelNormalTex, deck.blinkMat, deck.serviceMat,
   );
 
   // * Center light matches the arena's warm amber scheme (2026-07-09 feedback: the old
@@ -6394,6 +6414,56 @@ export function initZanzibarPlatform(scene, world, config) {
       circularKeepOuts: [{ x: 0, z: 0, radius: PODIUM_BASE_R, margin: 1.2, solid: true }],
     },
     update,
+    updateCameraVisibility: booths.updateCameraVisibility,
     dispose,
+  };
+}
+
+/**
+ * Keep the deck and supports visible. Skip only the upper assembly between
+ * the chase camera and cart. Each shared batch holds one instance per booth.
+ * @param {THREE.Box3[]} bounds
+ * @param {THREE.Group[]} rails
+ * @param {THREE.InstancedMesh[]} batches
+ */
+export function createBoothVisibility(bounds, rails, batches) {
+  const ray = new THREE.Ray();
+  const hit = new THREE.Vector3();
+  const original = batches.map(mesh => bounds.map((_, i) => {
+    const matrix = new THREE.Matrix4();
+    mesh.getMatrixAt(i, matrix);
+    return matrix;
+  }));
+  let hidden = -1;
+  return (camera) => {
+    let next = -1;
+    const target = camera.userData.followState?.playerPosition;
+    if (camera.userData.cameraMode === "follow" && target) {
+      ray.origin.copy(camera.position);
+      ray.direction.subVectors(target, ray.origin);
+      const lengthSq = ray.direction.lengthSq();
+      ray.direction.normalize();
+      for (let i = 0; i < bounds.length; i++) {
+        const box = bounds[i];
+        if (box.containsPoint(ray.origin) || (ray.intersectBox(box, hit) && hit.distanceToSquared(ray.origin) <= lengthSq)) {
+          next = i;
+          break;
+        }
+      }
+    }
+    if (next === hidden) return;
+    if (hidden >= 0) rails[hidden].visible = true;
+    if (next >= 0) rails[next].visible = false;
+    // Pack the visible instances without changing draw count or materials.
+    batches.forEach((mesh, batch) => {
+      let count = 0;
+      original[batch].forEach((matrix, i) => {
+        if (i !== next) mesh.setMatrixAt(count++, matrix);
+      });
+      mesh.count = count;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.boundingSphere = null;
+    });
+    hidden = next;
   };
 }

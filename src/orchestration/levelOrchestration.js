@@ -125,6 +125,7 @@ export function createLevelOrchestration(deps) {
   let levelHazards;
   let disposeLevel;
   let levelUpdate;
+  let updateCameraVisibility;
   // * SKYBOX-1: MUST start null (see ensureRaveAttractShell).
   /** @type {ReturnType<typeof initSceneExtras> | null} */
   let sceneExtras = null;
@@ -803,6 +804,7 @@ export function createLevelOrchestration(deps) {
     // * double-dispose or leave stale Three.js / Rapier handles alive.
     disposeLevel = null;
     levelUpdate = null;
+    updateCameraVisibility = null;
     recordMesh = null;
     recordCollider = null;
     recordColliderHandles = [];
@@ -837,6 +839,7 @@ export function createLevelOrchestration(deps) {
       recordLabelMat,
       aiHazards: levelHazards,
       update: levelUpdate,
+      updateCameraVisibility,
       dispose: disposeLevel,
       upgradeRecordReflector,
       setReflectorVisible,
@@ -1094,6 +1097,7 @@ export function createLevelOrchestration(deps) {
     get boothNeonMeshes() { return boothNeonMeshes; },
     get recordLabelMat() { return recordLabelMat; },
     get levelUpdate() { return levelUpdate; },
+    get updateCameraVisibility() { return updateCameraVisibility; },
     get triggerLauncherPulse() { return levelTriggerLauncherPulse; },
     get sceneExtras() { return sceneExtras; },
     get pendingArenaRotationLevelId() { return pendingArenaRotationLevelId; },
