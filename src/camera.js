@@ -122,8 +122,9 @@ export function initCameraFollow(camera, cameraConfig) {
  * @param {{ x: number, y: number, z: number, w: number }} playerRot Pre-fetched cart rotation for this frame.
  * @param {import("@dimforge/rapier3d").World | null | undefined} [physicsWorld] Rapier world for camera-wall raycasts.
  * @param {boolean} [steady] Keep pitch and roll independent of the cart.
+ * @param {boolean} [limitRampPitch] Keep the chase view above the Sundial podium.
  */
-export function updateCamera(camera, localCart, dt, playerPos, playerRot, physicsWorld, steady = false) {
+export function updateCamera(camera, localCart, dt, playerPos, playerRot, physicsWorld, steady = false, limitRampPitch = false) {
   const followState = camera.userData.followState;
   const followConfig = camera.userData.followConfig;
   if (!followState || !followConfig || !playerPos || !playerRot) return;
@@ -158,7 +159,7 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   if (followState.resetOnFollow || teleported) {
     heading.set(0, 0, 0);
     followState.launchHold = 0;
-  } else if (launched) {
+  } else if (launched || (limitRampPitch && !steady && cartUp.y < 0.5)) {
     if (!heading.lengthSq()) {
       heading.set(0, 0, -1).applyQuaternion(quat);
       heading.y = 0;
@@ -189,6 +190,13 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
     if (Math.abs(forwardWorld.y) > 0.95) forwardWorld.set(0, 0, -1).applyQuaternion(quat);
     forwardWorld.y = 0;
     forwardWorld.normalize();
+  } else if (limitRampPitch && forwardWorld.y > 0.18) {
+    // A nose-up cart otherwise puts the chase point below the podium.
+    // Keep yaw and the full boom length. Leave shallow slopes unchanged.
+    if (forwardWorld.y > 0.95) forwardWorld.set(0, 0, -1).applyQuaternion(quat);
+    forwardWorld.y = 0;
+    forwardWorld.setLength(Math.sqrt(1 - 0.18 ** 2));
+    forwardWorld.y = 0.18;
   }
 
   desiredPos

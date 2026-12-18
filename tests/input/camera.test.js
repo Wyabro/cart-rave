@@ -43,6 +43,36 @@ it.each([30, 60, 120])("keeps a tumbling cart framed and returns behind it at %i
   expect(cam.position.z).toBeCloseTo(-CONFIG.camera.followBack, 1);
 });
 
+it("keeps Sundial's chase point above the ramp without changing shallow slopes", () => {
+  const camera = new PerspectiveCamera();
+  const baseline = new PerspectiveCamera();
+  for (const c of [camera, baseline]) initCameraFollow(c, CONFIG.camera);
+  const pos = new Vector3(0, 1.5, 0);
+  const rot = new Quaternion();
+  for (let i = 0; i < 180; i++) {
+    rot.setFromAxisAngle(new Vector3(1, 0, 0), Math.min(i / 120, 0.75));
+    updateCamera(camera, null, 1 / 60, pos, rot, null, false, true);
+    updateCamera(baseline, null, 1 / 60, pos, rot);
+    if (i <= 20) expect(camera.position.equals(baseline.position)).toBe(true);
+    if (i > 30) expect(camera.position.y - pos.y).toBeGreaterThan(2);
+  }
+  expect(baseline.position.y).toBeLessThan(pos.y);
+});
+
+it("leaves Steady Camera unchanged on Sundial during a roll", () => {
+  const normal = new PerspectiveCamera();
+  const sundial = new PerspectiveCamera();
+  for (const c of [normal, sundial]) initCameraFollow(c, CONFIG.camera);
+  for (let i = 0; i < 100; i++) {
+    const rot = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), i / 20);
+    const pos = new Vector3(i / 10, 0, 0);
+    updateCamera(normal, null, 1 / 60, pos, rot, null, true);
+    updateCamera(sundial, null, 1 / 60, pos, rot, null, true, true);
+    expect(sundial.position.equals(normal.position)).toBe(true);
+    expect(sundial.quaternion.equals(normal.quaternion)).toBe(true);
+  }
+});
+
 it("keeps the steady view level through banked circles without changing the cart pose", () => {
   const cam = new PerspectiveCamera();
   initCameraFollow(cam, CONFIG.camera);
