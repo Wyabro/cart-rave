@@ -96,3 +96,19 @@ Chrome at 1920 × 1080 on an RTX 4090. Each run used three bots and an 18-second
 | index-AX1n5TbN | ultra | 28.55 | 8 | 14.3 | 64.3 |
 
 Local evidence in `.diag-captures/take17/` includes base.json (d18a52e6), next.json (Gemini), and fixed.json (corrected mirror scale and bounded queue wait). No game asset 404s, page exceptions or context losses. External DNS errors remain. The queue wait moves work under the loading screen. A 25-second timeout limits this additional wait. The results cannot establish a midrange performance target.
+
+## Ultra drive after the label merge
+
+Compare ad954ecd (index-D7qy3MQS) with index-BRnxTMAl. Start fresh Chrome for each run. Use 1280 × 720, Cart Rave Solo Hard, Ultra WebGPU. Hold W for six seconds from running. Log animation frame times and WebGPU pipeline creation without video. Local probe and logs are in .diag-captures/stalls/.
+
+| Run order | Navigation to running (s) | First gap (ms) | Worst gap starting 250–900 ms into play (ms) |
+| --- | ---: | ---: | ---: |
+| Fixed | 29.22 | 161 | 61 |
+| Baseline | 28.10 | 168 | 257 |
+| Fixed | 28.22 | 171 | 57 |
+
+The baseline requested main and mirror pipelines for Material_tripo_part_0_535 at 335 and 359 ms. The gap started at 369 ms. Earlier baseline drives showed the same sequence. Both fixed runs avoided those late requests. This comparison does not isolate driver compilation time or prove a loading time improvement.
+
+Self-review of src/orchestration/levelOrchestration.js confirmed that the existing hidden play render includes off-screen CartFrame meshes on Cart Rave WebGPU only. The finally block restores culling before play. No extra render, material edits, camera changes or physics changes. The first gap and occasional later spikes remain open. Repeat on midrange hardware before setting a target.
+
+The production build and npm run qa passed (3,093 tests). The separate 10-second recorded Ultra drive with --label passed with no reported errors. Self-review of .diag-captures/drives/run-ETkIez/review.jpg showed normal label crossings, falls and respawns. The 95th percentile was 17.9 ms. A 239 ms gap ended at 4.82 s. The cause of this later gap is unconfirmed.

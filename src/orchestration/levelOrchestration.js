@@ -573,6 +573,11 @@ export function createLevelOrchestration(deps) {
       /** @type {Array<{ obj: THREE.Object3D, visible: boolean, scale: THREE.Vector3, ims: Array<{ im: THREE.InstancedMesh, count: number, visible: boolean }> }>} */
       const revealedCargoBays = [];
       const finishKoWarmup = import.meta.env.DEV && forPlay ? await prepareKoExperiment(scene) : null;
+      // Cart Rave Ultra: each seated frame can need its own main and mirror
+      // pipeline. Include off-screen frames in the existing hidden render.
+      const warmCartFrames = typeof composer?.waitForGpuIdle === "function" && getCurrentLevelId() === "classicRecord";
+      /** @type {THREE.Object3D[]} */
+      const cartFrames = [];
       if (forPlay) {
         GroceryPool.setPoolMeshesVisibleForWarmup(true);
         // * PORT-03A: Living Cargo bays on each cart use cloned cargoMat with per-instance
@@ -582,6 +587,7 @@ export function createLevelOrchestration(deps) {
         // * both main + Reflector mirror passes stalled Chrome Trial 1 for 1,315 ms.
         // * Temporarily reveal them at scale 0 with count >= 1 so both passes warm up now.
         scene.traverse((obj) => {
+          if (warmCartFrames && obj.name === "CartFrame" && obj.frustumCulled) cartFrames.push(obj);
           const slots = obj.userData?.cargoImSlots;
           if (!Array.isArray(slots) || slots.length === 0) return;
           /** @type {Array<{ im: THREE.InstancedMesh, count: number, visible: boolean }>} */
@@ -636,6 +642,7 @@ export function createLevelOrchestration(deps) {
         }
       }
       try {
+        for (const mesh of cartFrames) mesh.frustumCulled = false;
         mark(`warm.render.default${warmTag}`, () => {
           const render = () => {
             if (isComposerBypassActive()) renderer.render(scene, camera);
@@ -646,6 +653,7 @@ export function createLevelOrchestration(deps) {
         });
       } finally {
         finishKoWarmup?.();
+        for (const mesh of cartFrames) mesh.frustumCulled = true;
         for (const entry of revealedCargoBays) {
           entry.obj.visible = entry.visible;
           entry.obj.scale.copy(entry.scale);
