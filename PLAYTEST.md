@@ -75,6 +75,8 @@ Run the [short frozen-build LAN session](docs/planning/port-03b-two-pc-playtest.
 
 ## E · Arena polish
 
+See the [five-arena browser results and open checks](docs/planning/arena-review-5f03ecf3.md). Use a physical controller for feel. Check both Night Shift banks before signing off. Keep the current Cart Rave crowd.
+
 1. Use the [six routes](docs/planning/arena-polish-review.md). Start with The Storerooms and Night Shift. Keep this session separate from the short PORT-03B network test.
 2. Use a full room and controller only. Drive each route with a full basket. Repeat falls and rematch. Capture the same approach on Low and High from the driving camera. Keep the spawn, cart color and camera direction the same.
 3. Record one result per arena with build, hardware, input, player count, route, both views and the first failed step. Attach a short clip for motion issues. Codex reproduces issues and checks fixes. Wyatt judges game feel.

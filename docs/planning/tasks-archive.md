@@ -122,3 +122,4 @@ Other High drives covered Sundial run-xEx6Yc, Night Shift run-SW3zZg, Cart Rave 
 | GAME-13 | Codex | Passed | [Combat evaluation](game-13-combat.md) on a101b36f. Four complete Solo rounds and 17 clips in .diag-captures/combat13/. GAME-14 followed. |
 | GAME-14 | Codex | Passed | Wyatt accepted the improvements in 655ffefb. Codex self-review index-B-XiJKXR. Attack and boost cues, knockout text, comeback names, live combo receipt, assists and leader direction. QA 3111, build, Solo receipt and five two-client checks passed. See .diag-captures/game14/. [Human checks](../../PLAYTEST.md) remain separate. |
 | PLAN-15 | Codex | Passed | Documentation review against 655ffefb. Consolidated the Steam work order and separated browser, playtest and deferred work. Removed the closed PERF-CLASSIC-IGPU-1 row. See the [August 18 record](completed-work.md). |
+| CR-SHARED-01 | Codex | Passed | Wyatt retained the current crowd. [Comparison](cr-shared-01.md). |
