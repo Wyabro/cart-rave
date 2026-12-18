@@ -345,7 +345,7 @@ export function spawnKoWorldHitmarker(scene, x, y, z, neonHex = 0xff2bd6, intens
   if (experiment) {
     const mode = new URLSearchParams(window.location.search).get("quarksKo");
     if (mode === "1") experiment.burst(scene, x, y, z);
-    if (mode === "2" && contact) experiment.burst(scene, x, y, z, contact);
+    if ((mode === "2" || mode === "3") && contact) experiment.burst(scene, x, y, z, contact);
   }
   const lowQ = isLowQualityMode();
   const I = Math.min(1.2, Math.max(0.35, intensity));
@@ -599,7 +599,8 @@ function triggerImpactFlashLight(scene, x, y, z, color, peakIntensity, durationM
  * @param {number} now
  * @param {number} dt
  */
-export function updateKoHitmarkers(now, dt) {
+export function updateKoHitmarkers(now, dt, scene = null, carts = null) {
+  if (experiment && scene && carts) experiment.updateImpacts(scene, carts, now);
   experiment?.step(dt);
   if (_impactFlashLight && _impactFlashLight.intensity > 0) {
     const t = Math.min(1, Math.max(0, (now - _impactFlashStartMs) / Math.max(1, _impactFlashDurationMs)));

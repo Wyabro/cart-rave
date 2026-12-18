@@ -3,6 +3,14 @@ import * as THREE from "three";
 import { BatchedRenderer, ParticleSystem, ConstantValue, IntervalValue, PointEmitter } from "three.quarks";
 import { getCurrentLevelId } from "../levels/levelManager.js";
 import { createKoPulse } from "./koPulse.js";
+import { updateSparks, clearSparks } from "./heavyRamSparks.js";
+
+const showImpacts = new URLSearchParams(window.location.search).get("quarksKo") === "3";
+export function updateImpacts(scene, carts, now) {
+  if (showImpacts && getCurrentLevelId() === "classicRecord" && getActiveRendererBackend() === "webgl") {
+    updateSparks(scene, carts, now);
+  }
+}
 
 // Development-only WebGL experiment. Share one atlas-free sprite batch across four KOs.
 let batch, material, cursor = 0, remaining = 0;
@@ -106,6 +114,7 @@ export function step(dt) {
 }
 
 export function clear() {
+  clearSparks();
   if (!batch) return;
   for (const system of systems) system?.dispose();
   systems.length = 0;

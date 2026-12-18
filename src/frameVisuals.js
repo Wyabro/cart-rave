@@ -432,7 +432,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   if (frameBudgetAllow("water_fx", now)) {
     updateWaterDeathFx(allCarts, now, dt);
   }
-  updateKoHitmarkers(now, dt);
+  updateKoHitmarkers(now, dt, deps.scene, allCarts);
   getWebGpuUltraFx()?.updateCartRaveUltraFx(allCarts, now, dt);
 
   // Leader glow: neon cart color at rest, brief white emissive flash at pulse peak.

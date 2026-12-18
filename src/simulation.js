@@ -1543,12 +1543,12 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     // * time — the attacker may roll off the high ground before the victim falls.
     const fromPodium = isOnPodiumHighGround(rp.x, rp.z, rp.y);
     GameState.recordHit(victimSlotIndex, attackerSlotIndex, wasCritical, impactSpeed, fromPodium);
-    if (import.meta.env?.DEV && typeof window !== "undefined" && window.location?.search?.includes("quarksKo=2")) {
+    if (import.meta.env?.DEV && typeof window !== "undefined" && /[?&]quarksKo=[23](&|$)/.test(window.location?.search)) {
       victim.koContact = {
         attackerSlotIndex, x: vp.x, z: vp.z,
         vx: rammerState.linvel.x - victimState.linvel.x,
         vz: rammerState.linvel.z - victimState.linvel.z,
-        time: nowMs,
+        time: nowMs, y: vp.y, dx: vp.x - rp.x, dz: vp.z - rp.z,
       };
     }
     // * Stamped for applySquareHoleLipAssist: a just-rammed cart is being deliberately

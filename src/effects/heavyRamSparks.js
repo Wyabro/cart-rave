@@ -1,0 +1,85 @@
+import * as THREE from "three";
+import { CONFIG } from "../config.js";
+
+// Keep four short sprays in one draw. Separate storage prevents an impact
+// from taking a slot away from a confirmed knockout.
+const COUNT = 26;
+const LIFE = 0.28;
+const seen = new WeakMap();
+const up = new THREE.Vector3(0, 1, 0);
+const direction = new THREE.Vector3();
+const transform = new THREE.Object3D();
+const amber = new THREE.Color(3.2, 1.1, .15);
+const hot = new THREE.Color(3.6, 2.6, 1.3);
+const sprays = [];
+let mesh, cursor = 0;
+
+function emit(scene, hit, now, speed) {
+  if (!mesh) {
+    mesh = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(.038, 1, 4),
+      new THREE.MeshBasicMaterial({
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+      }),
+      COUNT * 4,
+    );
+    mesh.name = "heavyRamSparks";
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, i % 4 ? amber : hot);
+    scene.add(mesh);
+  }
+  const spray = sprays[cursor] ??= { velocities: new Float32Array(COUNT * 3) };
+  cursor = (cursor + 1) % 4;
+  spray.hit = hit;
+  spray.start = now;
+  const angle = Math.atan2(hit.vz, hit.vx);
+  for (let i = 0; i < COUNT; i++) {
+    const a = angle + (i / COUNT - .5) * 1.65;
+    const v = Math.min(22, speed * .82) * (.52 + .48 * ((i * 13) % 23) / 22);
+    spray.velocities[i*3] = Math.cos(a) * v;
+    spray.velocities[i*3+1] = 1 + (i * 7 % 17) * .41;
+    spray.velocities[i*3+2] = Math.sin(a) * v;
+  }
+}
+
+export function updateSparks(scene, carts, now) {
+  for (const cart of carts) {
+    const hit = cart?.koContact;
+    if (!hit || seen.get(cart) === hit) continue;
+    seen.set(cart, hit);
+    const speed = (hit.vx * hit.dx + hit.vz * hit.dz) / Math.max(.001, Math.hypot(hit.dx, hit.dz));
+    if (speed >= CONFIG.scoring.criticalVelocityThreshold && now - hit.time < 150) {
+      emit(scene, hit, now, speed);
+    }
+  }
+  if (!mesh) return;
+  let count = 0;
+  for (const { start, hit, velocities } of sprays) {
+    const t = (now - start) / 1000;
+    if (t < 0 || t >= LIFE) continue;
+    const fade = 1 - t / LIFE;
+    for (let i = 0; i < COUNT; i++) {
+      direction.fromArray(velocities, i * 3);
+      transform.position.set(hit.x, hit.y + .55 - 11*t*t, hit.z).addScaledVector(direction, t);
+      direction.y -= 22*t;
+      transform.scale.set(fade, fade * direction.length() * .057, fade);
+      transform.quaternion.setFromUnitVectors(up, direction.normalize());
+      transform.updateMatrix();
+      mesh.setMatrixAt(count++, transform.matrix);
+    }
+  }
+  mesh.count = count;
+  mesh.visible = count > 0;
+  if (count) mesh.instanceMatrix.needsUpdate = true;
+}
+
+export function clearSparks() {
+  if (!mesh) return;
+  mesh.removeFromParent();
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+  mesh.dispose();
+  mesh = null;
+  cursor = sprays.length = 0;
+}
