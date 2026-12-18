@@ -16,7 +16,7 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 | 4 | PORT-03B | Wyatt + Codex | Run the [two-PC Windows and browser session](docs/planning/port-03b-two-pc-playtest.md). Needs a second PC. | Verify join, controls, focus, reconnect, host change and rematch. Save both logs. Keep the real Steam build check separate. |
 | 5 | MODE-01 | Codex + Wyatt | Before MODE-02, repeat [Friends Blue Light](docs/planning/friends-rules.md) with two PCs and controllers on all five arenas. | Resolve or document the missing guest zone. Verify scores across late join, lost packets, reconnect and host changes near awards. Keep Quickplay Classic. |
 
-**In parallel · STEAM-01 · Wyatt.** Start private Steamworks onboarding. Arrange the second PC. Decide price, browser scope and unlock transfer before the store page. No purchase or publication is scheduled here.
+**In parallel · STEAM-01 · Wyatt.** Start private Steamworks onboarding. Arrange the second PC. Set the Steam price before publishing the store page. No purchase or publication is scheduled here.
 
 ### Remaining release work
 
@@ -26,7 +26,7 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 | 7 | CAMP-01 | Wyatt + Codex | Agree on standings, bosses and unlocks. Complete a three-mode Shift Cup and restore progress and rewards after restart. |
 | 8 | ARENA-06 | Wyatt + Codex | **Hold.** Wyatt must reopen The Last Checkout. Verify belts and stationary tiles on both clients. Test all three modes on all six arenas. Test Arena only covers the port. |
 | 9 | GFX-RELEASE | Codex | After the stall checks, compare shadows, surfaces, reflections, effects and grading from the driving camera. Verify 1080p at 60 fps on a named midrange PC, WebGL fallback and saved presets. |
-| 10 | STEAM-PLAY | Codex + Wyatt | Complete the under-one-minute tutorial, controller menus, audio tests, invites, overlay, saves and old-client prompt. Finish a Steam–browser six-arena rotation with host changes. |
+| 10 | STEAM-PLAY | Codex + Wyatt | Complete the under-one-minute tutorial, controller menus, audio tests, invites, overlay, saves and old-client prompt. Finish a six-arena rotation on two PCs running the Steam build with host changes. |
 | 11 | STEAM-STORE | Wyatt + Codex | Prepare teaser, screenshots, capsule, copy, licenses and hardware targets. Wyatt approves claims and submission. Marketing prep can run alongside development. |
 | 12 | STEAM-TEST | Wyatt + Codex | Run private groups and Steam Playtest. Check real relay play, minimum hardware, crashes, disconnects and rematches. New players must complete a match without coaching. |
 | 13 | RELEASE | Wyatt + Codex | Freeze features, check upgrades and saves, rehearse rollback and prepare support. Wait for explicit release approval. Check live joins, 24-hour failures and first-week rematches. |
@@ -91,7 +91,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 | MODE-02 | Codex | Planned | Use MODE-01 for Checkout Rush in both formats. Test pickups, ram spills, theft, banking and bot decisions. |
 | CAMP-01 | Codex | Planned | Design Solo Shift Cups across all three modes. Specify standings, rival bosses, mastery rewards and saved progress for implementation. |
 | MODE-03 | Codex | Deferred | Consider Aisle Sprint and dedicated tracks after launch. |
-| STEAM-01 | Wyatt | Ready | Start Steamworks onboarding privately. Arrange a second Windows PC. Decide price, browser features and unlock transfer before store publication. |
+| STEAM-01 | Wyatt | Ready | Start Steamworks onboarding privately. Arrange a second Windows PC. Set the Steam price before store publication. At Steam launch, retire the public browser game and retain private browser builds for development and testing. |
 | REVIEW | DeepSeek | Standby | Take a specific reproduction or design question when requested. Return findings to the owner. |
 
 ## Review notes

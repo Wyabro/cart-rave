@@ -9,10 +9,10 @@ Use the [numbered work order](TASKS.md#next), [human tests](PLAYTEST.md) and [St
 
 ## Release scope
 
-- **Commit to 1.0** — Six polished arenas, three modes in Solo and friends rooms, Solo Shift Cups with mastery unlocks, browser–Steam rooms, controller support throughout, custom baskets, saved settings, Steam invites and a short playable introduction.
+- **Commit to 1.0** — Six polished arenas, three modes in Solo and friends rooms, Solo Shift Cups with mastery unlocks, controller support throughout, custom baskets, saved settings, Steam invites and a short playable introduction.
 - **Graphics for 1.0** — Improve lighting, materials and effects across all six arenas. Keep the stylized arcade look and a complete WebGL path. Judge each change from the driving camera.
 - **Earn a spot through testing** — Power-ups in private matches and the WebGPU Ultra preset. Either can ship later without moving launch.
-- **Decide before the store page** — Price or free-to-play, what the browser edition includes, and whether unlocks transfer. Keep shared rooms accessible across editions. If charging, show the desktop benefits clearly before asking for a purchase.
+- **Paid Steam release** — Set the price before publishing the store page. Keep the public browser game available until Steam launch. After launch, keep browser builds for development and private testing only. Public browser cross-play and unlock transfers are outside the 1.0 requirements.
 - **After launch candidates** — Couch multiplayer, more grocery collections, Steam Deck optimization and a seventh arena. Prioritize using player feedback.
 
 ## Three modes and Shift Cups
@@ -49,7 +49,7 @@ Work in order except for the Steam track below. Timing depends on the first pack
 - [ ] Run existing QA and capture one reproducible busy Cart Rave match in Chrome. Record frame times, memory, resolution and GPU.
 - [ ] Package local Vite assets with Electron for Windows x64. Share the game, simulation and network protocol. Keep Steam calls behind a small desktop interface.
 - [ ] Install on a second PC. Test fullscreen, Alt-Tab, controller reconnect, audio focus, room codes, disconnect and rematch. Handle outdated clients with an update prompt.
-- [ ] **Pass** when a Steam test build and browser client finish a six-arena rotation together, swap hosts and rematch. Review frame-time spikes against Chrome before approving Electron.
+- [ ] **Pass** when two PCs running the Steam test build finish a six-arena rotation together, swap hosts and rematch. Review frame-time spikes against Chrome before approving Electron.
 
 ### 2 · Make the basket memorable
 
@@ -115,7 +115,7 @@ Start shared art improvements during milestone 3. Use Cart Rave to test the rend
 - [ ] Test spatial audio, sound obstruction, room reverb, surface-specific wheel sounds and music levels during collisions. Compare directional camera shake, controller rumble and secondary cart motion. Keep impact cues clear with shake and rumble disabled. These tests work with either renderer.
 
 - [ ] From a clean install, teach steering, recovery and one ring-out in under a minute. Support keyboard and controller through every menu, including settings and exit.
-- [ ] Test an invite with the game closed and again mid-session. Keep room codes for browser friends. Test overlay, focus return, saved baskets, volume, resolution, remapping and reduced flashes.
+- [ ] Test an invite with the game closed and again mid-session. Test room codes with Steam players. Test overlay, focus return, saved baskets, volume, resolution, remapping and reduced flashes.
 - [ ] Run a private external test, then a larger Steam Playtest. Measure time to first match, match completion, rematches, disconnects and crashes. Test at twice the planned launch concurrency and record hosting cost.
 - [ ] **Pass** when new groups can install, invite, play and rematch without developer coaching. Resolve reproducible crashes, lost saves, desyncs and stuck matches before release.
 
@@ -131,5 +131,6 @@ Start shared art improvements during milestone 3. Use Cart Rave to test the rend
 2. After the basket prototype, cut a gameplay teaser. Open tight on eggs trembling in a cart. Pull wide as a rival lines up the hit. Cut the music on impact. Let one egg land back in the winning cart. Use the gag as a staged trailer beat only if the game can produce it.
 3. Prepare capsule art, real gameplay screenshots, description, supported features, hardware targets, content survey and asset licensing records. Submit the page early and allow time for revisions. Keep Coming Soon public for at least two weeks. Invite existing web players to wishlist and join scheduled tests.
 4. Set a launch date after external testing establishes performance and hosting needs. Keep experimental features out of store promises until approved for release.
+5. When the paid Steam game goes live, disable public access to the browser game. Verify that public game links no longer start a match. Confirm that private browser tests and Steam multiplayer still work.
 
 [Steam Direct](https://partner.steamgames.com/steamdirect) · [Steam build uploads](https://partner.steamgames.com/doc/sdk/uploading) · [Steam Playtest](https://partner.steamgames.com/doc/features/playtest) · [Three.js renderer migration](https://threejs.org/manual/pages/webgpurenderer)
