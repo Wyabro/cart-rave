@@ -18,6 +18,7 @@
  *   node tools/netharness.mjs --scenario teardownRejoin      # menu-return teardown BEFORE join (07-17 freeze)
  *   node tools/netharness.mjs --scenario shardOverflow       # 5th human overflows a full shard (QUICKPLAY-SHARD-1)
  *   node tools/netharness.mjs --scenario friendsBlueLight    # host rule, scoring, rematch and migration
+ *   node tools/netharness.mjs --scenario sundialCamera      # local Vite + GPU Chrome, add --steady for Steady Camera
  *   node tools/netharness.mjs --scenario friendsLobby        # friends room: CHECKOUT LINE, ready-up, rematch (HARNESS-FRIENDS-1)
  *   node tools/netharness.mjs --scenario hostFreeze          # host tab freezes without dying, then thaws (HARNESS-FREEZE-1)
  *
@@ -1499,6 +1500,60 @@ async function scenarioTeardownRejoin(browserHost, browserJoiner, baseUrl) {
   await host.context.close();
 }
 
+// Real Friends inputs, no teleport or synthetic impulse. Inspect the rendered
+// guest position because reconciliation can offset it from the physics body.
+async function driveSundial(client, steady) {
+  const { page, label } = client;
+  const prefix = ".diag-captures/sundial-" + (steady ? "steady-" : "standard-") + label;
+  await page.waitForFunction(() => {
+    const m = window.__ccDiag.snapshot("camera");
+    return m.mode === "follow" && (m.isHost || m.displayReady);
+  });
+  const start = await page.evaluate(() => {
+    const d = window.__ccDiag;
+    const fittings = window.__cartRavePerf.scene.getObjectByName("sundial-booth-electrical-fittings");
+    const log = window.sundialDrive = [];
+    const deadline = performance.now() + 8000;
+    function sample() {
+      const m = d.snapshot("camera");
+      const p = m.isHost ? m.bodyPos : m.displayPos;
+      if (m.mode === "follow" && p && !m.isShattering && p.y > 0) {
+        log.push({ radius: Math.hypot(p.x, p.z), height: m.position.y - p.y,
+          gap: Math.hypot(m.position.x-p.x, m.position.z-p.z), booths: fittings.count });
+      }
+      if (performance.now() < deadline) requestAnimationFrame(sample);
+    }
+    sample();
+    return { fov: d.snapshot("camera").fov, level: d.snapshot("round").levelId, host: d.snapshot("camera").isHost,
+      seq: window.__ccTest.getState().latestSnapSeq };
+  });
+  console.log(label, start);
+  check(label + " requested view", steady ? start.fov >= 64 : start.fov < 64);
+  check(label + " Sundial role", start.level === "zanzibar" && start.host === (label === "host"));
+  await page.screenshot({ path: prefix + "-spawn.jpg" });
+  await page.keyboard.down("w");
+  try {
+    for (const radius of [32, 6]) {
+      await page.waitForFunction(r => window.sundialDrive.some(s => s.radius < r), radius, { timeout: 5000 });
+      await page.screenshot({ path: prefix + "-" + radius + ".jpg" });
+    }
+    await sleep(600);
+  } finally {
+    await page.keyboard.up("w");
+  }
+  const { samples, seq } = await page.evaluate(() => ({
+    samples: window.sundialDrive, seq: window.__ccTest.getState().latestSnapSeq,
+  }));
+  const exit = samples.filter(s => s.radius > 32);
+  const center = samples.filter(s => s.radius < 9);
+  check(label + " local booth hidden", exit.length > 2 && exit.every(s => s.booths === 3), String(exit.length));
+  check(label + " booths restored", center.length > 2 && center.every(s => s.booths === 4), String(center.length));
+  const gap = Math.min(...center.map(s => s.gap));
+  const height = Math.min(...center.map(s => s.height));
+  check(label + " ramp clearance", center.length > 2 && gap >= 4 && height > 0, JSON.stringify({ gap, height }));
+  if (!start.host) check("guest receives live snapshots", seq > start.seq + 3, start.seq + " -> " + seq);
+}
+
 /**
  * Scenario: friends private room — CHECKOUT LINE lobby, manual ready-up (friends have no
  * auto-ready), countdown, and rematch. Automates the one surface the harness has never
@@ -1507,8 +1562,12 @@ async function scenarioTeardownRejoin(browserHost, browserJoiner, baseUrl) {
  * in this toolkit"). Tooling only — complements, does not replace, the FV-WILT-1 manual
  * friends checks.
  */
-async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl, blueLight = false) {
-  console.log(blueLight ? "[scenario] friendsBlueLight" : "[scenario] friendsLobby — CHECKOUT LINE lobby, manual ready-up, countdown, rematch");
+async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl, blueLight = false, sundial = null) {
+  const setup = sundial ? page => page.addInitScript(steady => Object.assign(localStorage, {
+    cartRaveLevel: "zanzibar", cartRaveDevUnlocks: "all", cartRaveAnalytics: "off",
+    cartRaveSteadyCamera: steady ? "on" : "off", cartRaveQualityTier: "high", cartRaveTierMigration: "2",
+  }), sundial.steady) : null;
+  console.log(sundial ? "[scenario] sundialCamera" : blueLight ? "[scenario] friendsBlueLight" : "[scenario] friendsLobby — CHECKOUT LINE lobby, manual ready-up, countdown, rematch");
   const mark = results.length;
 
   // Real production room-code funnel (shared/roomCodes.js) — same shape a player's link
@@ -1519,7 +1578,7 @@ async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl, blueLig
   // 1. Host loads first and wins the host seat — whichever client connects to the Durable
   //    Object first becomes host, the same as a real shared link nobody has "created" yet.
   const host = await makeClient(browserHost, {
-    username: "LobbyHost", baseUrl, label: "host", diag: true, room, menuEntry: true,
+    username: "LobbyHost", setup, baseUrl, label: "host", diag: true, room, menuEntry: true,
   });
   const hostSeated = await waitForState(
     host.page,
@@ -1565,7 +1624,7 @@ async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl, blueLig
   //    the host readying alone would start the game immediately, not stay in lobby. Bringing
   //    the joiner in first is what makes step 4 correct.
   const joiner = await makeClient(browserJoiner, {
-    username: "LobbyJoin", baseUrl, label: "joiner", room, menuEntry: true, diag: blueLight,
+    username: "LobbyJoin", setup, baseUrl, label: "joiner", room, menuEntry: true, diag: blueLight || Boolean(sundial),
   });
   await waitForState(
     joiner.page,
@@ -1624,6 +1683,11 @@ async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl, blueLig
     hostRunning.phase === "running" && joinerRunning.phase === "running",
     `host=${hostRunning.phase} joiner=${joinerRunning.phase}`,
   );
+
+  if (sundial) {
+    await Promise.all([host, joiner].map(c => driveSundial(c, sundial.steady)));
+    return;
+  }
 
   // 6. Sanity drive on the joiner (same bring-up/verdict-split pattern as spawnlock).
   if (blueLight) {
@@ -2042,6 +2106,7 @@ async function main() {
     hostReload: scenarioHostReload,
     teardownRejoin: scenarioTeardownRejoin,
     shardOverflow: scenarioShardOverflow,
+    sundialCamera: (a, b, url) => scenarioFriendsLobby(a, b, url, false, { steady: args.steady === true }),
     friendsLobby: scenarioFriendsLobby,
     friendsBlueLight: (a, b, url) => scenarioFriendsLobby(a, b, url, true),
     hostFreeze: scenarioHostFreeze,
