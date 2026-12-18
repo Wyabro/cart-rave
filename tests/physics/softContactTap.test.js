@@ -7,7 +7,7 @@
 // * mute exactly when the game reads "shopping carts bumping". Hop landings already solve this
 // * shape for floors ("fires even below the threshold so soft hops still thud"); carts get the
 // * same treatment: an unqualified contact-start fires a quiet contact tap via
-// * callbacks.playSoftContact(closingSpeed). No credit, no knockback, no particles — sound only.
+// * callbacks.onSoftContact(closingSpeed). No credit, no knockback, no particles — sound only.
 
 import { describe, it, expect, beforeEach } from "vitest";
 import { CONFIG } from "../../src/config.js";
@@ -50,8 +50,8 @@ function makeEventQueue() {
 
 function makeCallbacks(log) {
   return {
-    onRamContact: (intensity, isBoosting) => log.push(["crash", intensity, { isBoosting }]),
-    playSoftContact: (closingSpeed) => log.push(["soft", closingSpeed]),
+    onRamContact: ({ intensity, boosted: isBoosting }) => log.push(["crash", intensity, { isBoosting }]),
+    onSoftContact: (closingSpeed) => log.push(["soft", closingSpeed]),
   };
 }
 
@@ -142,4 +142,23 @@ describe("AUDIO-RAM-IMPACT-1 soft contact taps", () => {
     expect(hit.attackerSlotIndex).toBe(0);
     expect(log.some((e) => e[0] === "crash")).toBe(true);
   });
+});
+
+it("delivers one hit and one spill across three steps before render", () => {
+  const a = makeCart(0, 5, -30);
+  const b = makeCart(1, 0, 0);
+  const eq = makeEventQueue();
+  const events = [];
+  const callbacks = {
+    onRamContact: ({ midpoint }) => events.push(["hit", midpoint]),
+    onSpill: (cart) => events.push(["spill", cart.slotIndex]),
+  };
+  GameState.setRoundPhase("running");
+  try {
+    eq.queue(a.collider.handle, b.collider.handle, true);
+    for (const now of [10000, 10016, 10032]) step([a, b], eq, now, callbacks);
+    expect(events).toEqual([["hit", { x: 0, y: 0, z: 2.5 }], ["spill", 1]]);
+  } finally {
+    GameState.setRoundPhase("lobby");
+  }
 });

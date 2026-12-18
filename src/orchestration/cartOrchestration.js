@@ -1194,7 +1194,6 @@ function triggerRamBoost(cart, nowMs, opts = {}) {
  */
 function onBoostRelease(cart) {
   if (!cart) return;
-  cart.npcBoostChargeTargetSlotIndex = null;
   const isLocal = cart === localCartForConnId();
   if (cart.chargeUpSfxId != null) {
     AudioManager.stopSfx("chargeUp", cart.chargeUpSfxId);
@@ -1221,7 +1220,6 @@ function onBoostRelease(cart) {
  */
 function onBoostCancel(cart) {
   if (!cart) return;
-  cart.npcBoostChargeTargetSlotIndex = null;
   // * Always stop by id when present — only the local cart ever sets chargeUpSfxId.
   // * Gating on localCartForConnId() first left orphan loops when identity briefly
   // * mismatched after respawn/rebuild (charge cancelled, SFX kept looping).

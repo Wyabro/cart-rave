@@ -88,12 +88,6 @@ export function play(run, args, t, api, ai) {
         boothColliderHandles: args.callbacks.boothColliderHandles,
         pitWallColliderHandle: args.callbacks.pitWallColliderHandle,
         bollardColliderHandles: args.callbacks.bollardColliderHandles,
-        onBoostRelease(c) {
-          c.npcBoostChargeTargetSlotIndex = null;
-        },
-        onBoostCancel(c) {
-          c.npcBoostChargeTargetSlotIndex = null;
-        },
         onSpill(c) {
           f.spillOps?.[c.slotIndex]?.forEach(apply);
           stripLifeCargo(c);

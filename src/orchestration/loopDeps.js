@@ -1,3 +1,5 @@
+import { contactPresentation } from "./simPresentation.js";
+import { noteHit } from "../scoring/combatFeedback.js";
 // loopDeps.js — visual / gameFlow / physics deps + host-tab pump (MAIN-1 Lever F)
 // Mechanical extract from main(); attachDeps behavior unchanged.
 
@@ -22,7 +24,7 @@ import {
   onHostSpill as directiveOnHostSpill,
 } from "../directives/directiveEngine.js";
 import { getBlueLightView, getRulesetKoRewardMultiplier } from "../modes/blueLightSpecial.js";
-import { armSpillBoost, cargoFillLevelFor, spillCountForCart, stripLifeCargo } from "../cargoLoad.js";
+import { resolveCargoSpill } from "../cargoLoad.js";
 import { announcerDirectorOnFall } from "../announcer/announcerDirector.js";
 import { recordDiagEvent } from "../utils/diagnostics.js";
 import { MSG } from "../config.js";
@@ -189,6 +191,42 @@ export function createLoopDeps(deps) {
       updateTouchControlsVisibility,
     };
 
+    function presentSpill({ cartRef, slotIndex, viewPos, quat, vel, spillCount, fillLevel, cargoBay, eventId }) {
+      const handledThemed = triggerThemedBasketSpill({
+        scene,
+        cartId: String(slotIndex),
+        basketId: cartRef?.cartBasketId,
+        cart: cartRef,
+        pos: viewPos,
+        quat,
+        vel,
+        count: spillCount,
+        fillLevel,
+        eventId,
+      });
+      if (!handledThemed) {
+        GroceryPool.triggerSpill(String(slotIndex), viewPos, quat, vel, spillCount, cargoBay || cartRef?.cargoBay || null, eventId);
+      }
+      // * Always clear every cargoBay under the cart mesh (ref can be stale after rebuild).
+      GroceryPool.hideCargoBay(cartRef || cargoBay);
+      setThemedBasketVisible(cartRef, false);
+    }
+
+    function resolveSpill(cartRef, slotIndex, pos, quat, vel, cargoBay, fromFall) {
+      const hostSeq = typeof Netcode.getHostSeq === "function" ? Netcode.getHostSeq() : 0;
+      const eventId = `s${hostSeq}.${slotIndex}.${++spillEventSeq}`;
+      const viewPos = fromFall ? spillViewPosition(cartRef, getLocalCart(), pos) : pos;
+      // Preserve the recorded order of debris body operations and cargo changes.
+      const { count: spillCount, fillLevel } = resolveCargoSpill(
+        cartRef,
+        (count, level) => presentSpill({
+          cartRef, slotIndex, viewPos, quat, vel, spillCount: count, fillLevel: level, cargoBay, eventId,
+        }),
+        () => directiveOnHostSpill(slotIndex),
+      );
+      triggerSpillNetcode(slotIndex, pos, quat, vel, cargoBay, spillCount, eventId, fillLevel);
+    }
+
     const gameFlowDeps = {
       ...sharedLoopGetters,
       detectGameMode,
@@ -238,34 +276,7 @@ export function createLoopDeps(deps) {
       onSpill: (slotIndex, pos, quat, vel, cargoBay) => {
         const carts = getAllCartsRef();
         const cartRef = carts?.[slotIndex];
-        const fillLevel = cargoFillLevelFor(cartRef?.lifeCargoPoints);
-        const spillCount = fillLevel <= 0 ? 0 : spillCountForCart(cartRef);
-        const hostSeq = typeof Netcode.getHostSeq === "function" ? Netcode.getHostSeq() : 0;
-        const eventId = `s${hostSeq}.${slotIndex}.${++spillEventSeq}`;
-        const viewPos = spillViewPosition(cartRef, getLocalCart(), pos);
-        const handledThemed = triggerThemedBasketSpill({
-          scene,
-          cartId: String(slotIndex),
-          basketId: cartRef?.cartBasketId,
-          cart: cartRef,
-          pos: viewPos,
-          quat,
-          vel,
-          count: spillCount,
-          fillLevel,
-          eventId,
-        });
-        if (!handledThemed) {
-          GroceryPool.triggerSpill(String(slotIndex), viewPos, quat, vel, spillCount, cargoBay || cartRef?.cargoBay || null, eventId);
-        }
-        // * Always clear every cargoBay under the cart mesh (ref can be stale after rebuild).
-        GroceryPool.hideCargoBay(cartRef || cargoBay);
-        setThemedBasketVisible(cartRef, false);
-        stripLifeCargo(cartRef);
-        armSpillBoost(cartRef);
-        // * Living Store "Spill Bonus" — host awards the recent rammer while active.
-        directiveOnHostSpill(slotIndex);
-        triggerSpillNetcode(slotIndex, pos, quat, vel, cargoBay, spillCount, eventId, fillLevel);
+        resolveSpill(cartRef, slotIndex, pos, quat, vel, cargoBay, true);
       },
       onCartRespawn: (slotIndex) => {
         Netcode.clearOptimisticSpillForSlot?.(slotIndex);
@@ -278,15 +289,36 @@ export function createLoopDeps(deps) {
       isReconcileReplay: false,
       getAxis: Input.getAxis,
       getAiAxis,
-      onRamContact: (intensity, isBoosting) => AudioManager.playCartCrash(intensity, { isBoosting }),
-      // * AUDIO-RAM-IMPACT-1 — sub-threshold bumps still thud (quiet, lighter rate).
-      playSoftContact: (closing01) => AudioManager.playContactTap(closing01),
-      spawnTrashBurst: getSpawnTrashBurstRef(),
-      onLocalRamImpact: triggerLocalRamShake,
-      onLocalHitTaken: triggerLocalHitTaken,
-      onCartImpactSquash: squashCartsOnImpact,
-      // * NH-HIT: prediction rams on non-host stamp collision FX dedupe (see simulation.js).
-      noteOptimisticCollisionFx: (a, b, r) => Netcode.noteOptimisticCollisionFx(a, b, r),
+      onLocalHit: noteHit,
+      onSoftContact: (closing01) => AudioManager.playContactTap(closing01),
+      ...contactPresentation({
+        playCollision: (intensity, opts) => AudioManager.playCartCrash(intensity, opts),
+        spawnTrashBurst: getSpawnTrashBurstRef(),
+        onLocalRamImpact: triggerLocalRamShake,
+        onLocalHitTaken: triggerLocalHitTaken,
+        onCartImpactSquash: squashCartsOnImpact,
+        noteOptimisticCollisionFx: (a, b, r) => Netcode.noteOptimisticCollisionFx(a, b, r),
+        playFloorImpact: (i = 0.5) => {
+          const id = AudioManager.playSfx("floor", undefined, { volume: 0.45 + Math.min(Math.max(i, 0), 1) * 0.55 });
+          // * ZAN-BOLLARD-PT-1 diag (?diag only): did the impact sound actually play?
+          recordDiagEvent("sim", "impact_play", { key: "floor", id, intensity: i });
+          return id;
+        },
+        // * ZAN-BOLLARD-PT-1: the edge clang uses its own metallic sample (clang.opus,
+        // * Wyatt-supplied). The floor thud was inaudible in the mix and the hop thump
+        // * was a stopgap — the bollard/gnomon/booth clang now has a distinct voice.
+        playEdgeImpact: (i = 0.5) => {
+          const id = AudioManager.playSfx("clang", undefined, { volume: 0.45 + Math.min(Math.max(i, 0), 1) * 0.55 });
+          // * ZAN-BOLLARD-PT-1 diag (?diag only): play result + live howl/global state.
+          recordDiagEvent("sim", "impact_play", {
+            key: "clang",
+            id,
+            intensity: i,
+            ...AudioManager.getSfxPlayDiagnostics?.("clang"),
+          });
+          return id;
+        },
+      }),
       // * Sim re-arms charge while boostHeld after reconcile cancel (NH-BOOST).
       triggerRamBoost,
       onBoostRelease,
@@ -299,58 +331,13 @@ export function createLoopDeps(deps) {
         const quat = spillCart.body.rotation();
         const vel = spillCart.body.linvel();
         const cargoBay = spillCart.cargoBay;
-        const fillLevel = cargoFillLevelFor(spillCart.lifeCargoPoints);
-        const spillCount = fillLevel <= 0 ? 0 : spillCountForCart(spillCart);
-        const hostSeq = typeof Netcode.getHostSeq === "function" ? Netcode.getHostSeq() : 0;
-        const eventId = `s${hostSeq}.${spillCart.slotIndex}.${++spillEventSeq}`;
-        const handledThemed = triggerThemedBasketSpill({
-          scene,
-          cartId: String(spillCart.slotIndex),
-          basketId: spillCart.cartBasketId,
-          cart: spillCart,
-          pos,
-          quat,
-          vel,
-          count: spillCount,
-          fillLevel,
-          eventId,
-        });
-        if (!handledThemed) {
-          GroceryPool.triggerSpill(String(spillCart.slotIndex), pos, quat, vel, spillCount, cargoBay, eventId);
-        }
-        GroceryPool.hideCargoBay(spillCart);
-        setThemedBasketVisible(spillCart, false);
-        stripLifeCargo(spillCart);
-        armSpillBoost(spillCart);
-        // * Living Store "Spill Bonus" — host awards the recent rammer while active.
-        directiveOnHostSpill(spillCart.slotIndex);
-        triggerSpillNetcode(spillCart.slotIndex, pos, quat, vel, cargoBay, spillCount, eventId, fillLevel);
+        resolveSpill(spillCart, spillCart.slotIndex, pos, quat, vel, cargoBay, false);
       },
       get partySocket() { return Netcode.getPartySocket(); },
       get recordColliderHandles() { return getRecordColliderHandles(); },
       get pitWallColliderHandle() { return getPitWallColliderHandle(); },
       get boothColliderHandles() { return getBoothColliderHandles(); },
       get bollardColliderHandles() { return getBollardColliderHandles(); },
-      playFloorImpact: (i = 0.5) => {
-        const id = AudioManager.playSfx("floor", undefined, { volume: 0.45 + Math.min(Math.max(i, 0), 1) * 0.55 });
-        // * ZAN-BOLLARD-PT-1 diag (?diag only): did the impact sound actually play?
-        recordDiagEvent("sim", "impact_play", { key: "floor", id, intensity: i });
-        return id;
-      },
-      // * ZAN-BOLLARD-PT-1: the edge clang uses its own metallic sample (clang.opus,
-      // * Wyatt-supplied). The floor thud was inaudible in the mix and the hop thump
-      // * was a stopgap — the bollard/gnomon/booth clang now has a distinct voice.
-      playEdgeImpact: (i = 0.5) => {
-        const id = AudioManager.playSfx("clang", undefined, { volume: 0.45 + Math.min(Math.max(i, 0), 1) * 0.55 });
-        // * ZAN-BOLLARD-PT-1 diag (?diag only): play result + live howl/global state.
-        recordDiagEvent("sim", "impact_play", {
-          key: "clang",
-          id,
-          intensity: i,
-          ...AudioManager.getSfxPlayDiagnostics?.("clang"),
-        });
-        return id;
-      },
       resolveCartForConn: (connId) => {
         const idx = Netcode.strictSlotIndexForConn(connId);
         return idx >= 0 ? (getAllCartsRef()?.[idx] ?? null) : null;

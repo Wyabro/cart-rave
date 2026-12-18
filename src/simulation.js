@@ -1,6 +1,6 @@
+import { resolveCargoSpill } from "./cargoLoad.js";
 // simulation.js — core physics + arcade driving simulation (extracted)
 
-import { noteHit } from "./scoring/combatFeedback.js";
 import { yawFromQuaternion, wrapAngleRad } from "./physics/cartHeading.js";
 export { yawFromQuaternion, headingYawFromQuat, wrapAngleRad } from "./physics/cartHeading.js";
 import * as THREE from "three";
@@ -702,15 +702,13 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
         cart.body.applyImpulse(_impulse, true);
         cart.body.wakeUp();
 
-        if (callbacks?.onBoostRelease) {
-          callbacks.onBoostRelease(cart);
-        }
+        cart.npcBoostChargeTargetSlotIndex = null;
+        callbacks?.onBoostRelease?.(cart);
       } else {
         // * Released before 100ms — cancel charge silently, no boost.
         cart.isChargingBoost = false;
-        if (callbacks?.onBoostCancel) {
-          callbacks.onBoostCancel(cart);
-        }
+        cart.npcBoostChargeTargetSlotIndex = null;
+        callbacks?.onBoostCancel?.(cart);
       }
     } else if (axis.boostHeld && chargeElapsedMs >= chargeCfg.boostChargeTimeMs) {
       // * Full-charge auto-release: maximum burst.
@@ -735,9 +733,8 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
       cart.body.applyImpulse(_impulse, true);
       cart.body.wakeUp();
 
-      if (callbacks?.onBoostRelease) {
-        callbacks.onBoostRelease(cart);
-      }
+      cart.npcBoostChargeTargetSlotIndex = null;
+      callbacks?.onBoostRelease?.(cart);
     }
   }
 
@@ -936,7 +933,8 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
       if (!cart.tipOverStartMs) {
         cart.tipOverStartMs = nowMs;
       } else if (nowMs - cart.tipOverStartMs > 500) {
-        callbacks?.onSpill?.(cart);
+        if (callbacks?.onSpill) callbacks.onSpill(cart);
+        else if (_stepIsHost && !callbacks?.isReconcileReplay) resolveCargoSpill(cart);
         cart.hasSpilled = true;
         cart.tipOverStartMs = null;
       }
@@ -963,6 +961,7 @@ export function cancelNpcBoostCharge(cart, nowMs, callbacks) {
   cart.nitroStreakCharged = false;
   // * NPC instant, charged, and cancelled attempts share one cooldown family.
   cart.lastRamBoostTimeMs = nowMs;
+  cart.npcBoostChargeTargetSlotIndex = null;
   callbacks?.onBoostCancel?.(cart);
   return true;
 }
@@ -1449,52 +1448,17 @@ function ramKnockbackForClosing(closingSpeed, victim, isBoosting) {
  * physics, attribution, combo, or tail writes. Reconcile replay stays quiet via
  * the localRammerOptimistic gate, exactly as before.
  */
-function fireRamContactPresentation(rammer, victim, rp, vp, fxIntensity, isRammerBoosting, callbacks, isHost) {
-  const spawnTrashBurstRef = callbacks?.spawnTrashBurst;
-  const fxOpts = { isBoosting: isRammerBoosting };
-
-  // * Host plays FX locally; non-host normally replays from the snapshot collisions[] tail
-  // * so prediction did not double-spawn particles. NH-HIT: non-host still feels late
-  // * rams vs NPCs (RTT + input jitter + 40Hz snap) even with a strong host (cap-89/90).
-  // * When the local cart is the rammer on the live prediction path, fire presentation
-  // * immediately; note the pair into the collision FX dedupe so the host tail is quiet
-  // * for ~250ms (same window as NET-PRES-1). Reconcile replay keeps FX null.
-  const localRammerOptimistic =
-    !isHost
-    && !callbacks?.isReconcileReplay
-    && callbacks?.localCart === rammer
-    && fxIntensity > 0;
-  if (isHost || localRammerOptimistic) {
-    callbacks?.onRamContact?.(fxIntensity, isRammerBoosting);
-    if (spawnTrashBurstRef && GameState.getRoundState().phase === "running") {
-      const midpoint = { x: (rp.x + vp.x) / 2, y: (rp.y + vp.y) / 2, z: (rp.z + vp.z) / 2 };
-      spawnTrashBurstRef(midpoint, fxIntensity, "cart", fxOpts);
-    }
-    if (callbacks?.onLocalRamImpact && callbacks.localCart === rammer) {
-      callbacks.onLocalRamImpact(fxIntensity, isRammerBoosting);
-    } else if (isHost && callbacks?.onLocalHitTaken && callbacks.localCart === victim) {
-      // * Hit-from direction in world XZ: from victim toward rammer (where the blow came from).
-      // * HUD maps this into cart-local sides (left/right/front/rear → screen edges).
-      // * Host-only here — non-host victim feedback still comes from the collision tail.
-      callbacks.onLocalHitTaken(
-        fxIntensity,
-        isRammerBoosting,
-        -_toVictim.x,
-        -_toVictim.z,
-        rammer.slotIndex,
-      );
-    }
-    if (callbacks?.onCartImpactSquash) {
-      callbacks.onCartImpactSquash(rammer, victim, fxIntensity);
-    }
-    if (localRammerOptimistic) {
-      const slotA = rammer.slotIndex;
-      const slotB = victim.slotIndex;
-      if (typeof slotA === "number" && typeof slotB === "number") {
-        callbacks.noteOptimisticCollisionFx?.(slotA, slotB, slotA);
-      }
-    }
-  }
+function emitRamContact(rammer, victim, rp, vp, intensity, boosted, callbacks, isHost) {
+  if (!callbacks?.onRamContact) return;
+  const localCart = callbacks.localCart;
+  if (!isHost && (localCart !== rammer || intensity <= 0)) return;
+  callbacks.onRamContact({
+    rammer, victim, intensity, boosted, localCart, isHost,
+    fromX: -_toVictim.x, fromZ: -_toVictim.z,
+    midpoint: GameState.getRoundState().phase === "running"
+      ? { x: (rp.x + vp.x) / 2, y: (rp.y + vp.y) / 2, z: (rp.z + vp.z) / 2 }
+      : null,
+  });
 }
 
 export function applyRammingImpulse(rammer, victim, rammerState, victimState, callbacks, isHost, nowMs) {
@@ -1533,7 +1497,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
 
       const impulse = { x: _planarDir.x * impulseMag, y: 0, z: _planarDir.z * impulseMag };
 
-      fireRamContactPresentation(rammer, victim, rp, vp, fxIntensity, isRammerBoosting, callbacks, isHost);
+      emitRamContact(rammer, victim, rp, vp, fxIntensity, isRammerBoosting, callbacks, isHost);
 
       // Spread impulse
       const spread = CONFIG.ramming.spreadSteps;
@@ -1569,7 +1533,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     const preClosing = getRammingQualificationScore(rammerState, victimState);
     if (preClosing > 0) {
       const { fxIntensity: arrestedIntensity } = ramKnockbackForClosing(preClosing, victim, isRammerBoosting);
-      fireRamContactPresentation(rammer, victim, rp, vp, arrestedIntensity, isRammerBoosting, callbacks, isHost);
+      emitRamContact(rammer, victim, rp, vp, arrestedIntensity, isRammerBoosting, callbacks, isHost);
       victim.lastRamTimeMs = nowMs;
       rammer.lastRamTimeMs = nowMs;
     }
@@ -1641,7 +1605,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     const slotA = rammer.slotIndex;
     const slotB = victim.slotIndex;
     if (slotA >= 0 && slotB >= 0) {
-      if (callbacks?.localCart === rammer && !callbacks.isReconcileReplay) noteHit(slotB, isRammerBoosting);
+      if (callbacks?.localCart === rammer && !callbacks.isReconcileReplay) callbacks.onLocalHit?.(slotB, isRammerBoosting);
       queueHostCollisionEvent({
         slotA,
         slotB,
@@ -4777,7 +4741,7 @@ const RAM_SUSTAINED_REQUALIFY_MS = 500;
 // * (minSpeed + alignment cone), so sub-threshold bumps were resolved silently by raw contact
 // * response and rams felt mute exactly when carts "just bump". Mirror of hop-land's
 // * fires-even-below-threshold rule: an unqualified touch fires a quiet tap via
-// * callbacks.playSoftContact(closing01). No credit, no knockback, no particles.
+// * callbacks.onSoftContact(closing01). No credit, no knockback, no particles.
 const SOFT_TAP_COOLDOWN_MS = 250;
 const SOFT_TAP_MIN_CLOSING = 1e-4;
 
@@ -4814,13 +4778,13 @@ function planarClosingSpeedBetween(a, b) {
  *        Live _activeCartContacts record for this pair
  */
 function fireSoftContactTap(a, b, callbacks, isHost, nowMs, rec) {
-  if (!callbacks?.playSoftContact) return;
+  if (!callbacks?.onSoftContact) return;
   if (!(isHost || callbacks.localCart === a || callbacks.localCart === b)) return;
   if (nowMs - (rec.lastSoftTapAtMs || 0) < SOFT_TAP_COOLDOWN_MS) return;
   const closing = planarClosingSpeedBetween(a, b);
   if (closing <= SOFT_TAP_MIN_CLOSING) return;
   rec.lastSoftTapAtMs = nowMs;
-  callbacks.playSoftContact(Math.min(closing / CONFIG.ramming.minSpeed, 1));
+  callbacks.onSoftContact(Math.min(closing / CONFIG.ramming.minSpeed, 1));
 }
 
 /** * Max planar separation (m) for a tracked contact pair before it is dropped as stale.
@@ -4934,23 +4898,10 @@ function processCollisionEvents(world, eventQueue, allCarts, callbacks, isHost, 
       const contactPos = getEnvironmentContactPosition(envType, impacts, _ramStateA, _envContactPos);
 
       if (isHost) {
-        if (envType === "floor") {
-          if (!hopLandedThisContact) {
-            if (callbacks.playFloorImpact) callbacks.playFloorImpact(intensity);
-            if (callbacks.spawnTrashBurst) callbacks.spawnTrashBurst(contactPos, intensity, "floor");
-          }
-        } else if (envType === "clang") {
-          // * ZAN-BOLLARD-PT-1: only the Sundial posts clang. Pit wall / booth legs
-          // * ("edge") keep the FX but stay silent — the metallic clang was going off
-          // * on every vertical surface.
-          if (callbacks.playEdgeImpact) callbacks.playEdgeImpact(intensity);
-          if (callbacks.spawnTrashBurst) callbacks.spawnTrashBurst(contactPos, intensity, "edge");
-        } else {
-          if (callbacks.spawnTrashBurst) callbacks.spawnTrashBurst(contactPos, intensity, "edge");
-        }
-        if (callbacks.onCartImpactSquash) {
-          callbacks.onCartImpactSquash(null, cart, intensity);
-        }
+        callbacks.onEnvironmentImpact?.({
+          cart, intensity, type: envType, landed: hopLandedThisContact,
+          position: { x: contactPos.x, y: contactPos.y, z: contactPos.z },
+        });
       }
 
       if (isHost) {
@@ -5519,6 +5470,7 @@ export function runFixedPhysicsStep({
         if (localCart.isChargingBoost) {
           localCart.isChargingBoost = false;
           localCart.boostChargeStartedAtMs = 0;
+          localCart.npcBoostChargeTargetSlotIndex = null;
           callbacks?.onBoostCancel?.(localCart);
         }
       }
@@ -5591,7 +5543,8 @@ export function runFixedPhysicsStep({
       !cart.hasSpilled &&
       Math.hypot(impulse.x, impulse.y, impulse.z) > 50
     ) {
-      callbacks?.onSpill?.(cart);
+      if (callbacks?.onSpill) callbacks.onSpill(cart);
+      else if (isHost) resolveCargoSpill(cart);
       cart.hasSpilled = true;
     }
     if (cart.pendingRam.remainingSteps <= 0) cart.pendingRam = null;

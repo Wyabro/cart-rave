@@ -1,3 +1,4 @@
+import { contactPresentation } from "../../src/orchestration/simPresentation.js";
 // environmentImpact.test.js — ZAN-BOLLARD-PT-1.
 // The edge clang (wall/booth/bollard/gnomon impacts) computes the Δv the impact
 // produced in one substep: live post-step linvel minus the pre-step snapshot. The
@@ -56,9 +57,7 @@ function makeCallbacks({
     boothColliderHandles: [BOOTH_HANDLE],
     bollardColliderHandles: [BOLLARD_HANDLE],
     recordColliderHandles: [FLOOR_HANDLE],
-    playEdgeImpact,
-    playFloorImpact,
-    ...(spawnTrashBurst ? { spawnTrashBurst } : {}),
+    ...contactPresentation({ playEdgeImpact, playFloorImpact, spawnTrashBurst }),
   };
 }
 

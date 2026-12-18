@@ -377,3 +377,14 @@ export function updateCargoLoad(allCarts, nowMs, ctx) {
     }
   }
 }
+
+// Keep physical debris before the mass change. Scoring reads the stripped cart.
+export function resolveCargoSpill(cart, beforeStrip = null, award = null) {
+  const fillLevel = cargoFillLevelFor(cart?.lifeCargoPoints);
+  const count = fillLevel <= 0 ? 0 : spillCountForCart(cart);
+  beforeStrip?.(count, fillLevel);
+  stripLifeCargo(cart);
+  armSpillBoost(cart);
+  award?.();
+  return { count, fillLevel };
+}

@@ -602,11 +602,9 @@ export function runPhysicsStep(loopState, deps, context) {
                 // * / spill challenge progress on every reconcile.
                 isReconcileReplay: true,
                 onRamContact: null,
-                playSoftContact: null,
-                spawnTrashBurst: null,
-                onLocalRamImpact: null,
-                onLocalHitTaken: null,
-                onCartImpactSquash: null,
+                onSoftContact: null,
+                onLocalHit: null,
+                onEnvironmentImpact: null,
                 // * Re-arm charge silently during replay (no stacked chargeUp loops).
                 triggerRamBoost: (cart, nowMs) => {
                   liveSim.triggerRamBoost?.(cart, nowMs, { silent: true });

@@ -1,0 +1,31 @@
+// Consume contacts synchronously. Cart identity is live, vector samples are owned
+// by the event. Never defer physical debris creation past a physics step.
+export function contactPresentation(effects) {
+  return {
+    onRamContact({ rammer, victim, intensity, boosted, midpoint, fromX, fromZ, localCart, isHost }) {
+      const opts = { isBoosting: boosted };
+      effects.playCollision?.(intensity, opts);
+      if (midpoint) effects.spawnTrashBurst?.(midpoint, intensity, "cart", opts);
+      if (localCart === rammer) effects.onLocalRamImpact?.(intensity, boosted);
+      else if (isHost && localCart === victim) {
+        effects.onLocalHitTaken?.(intensity, boosted, fromX, fromZ, rammer.slotIndex);
+      }
+      effects.onCartImpactSquash?.(rammer, victim, intensity);
+      if (!isHost && typeof rammer.slotIndex === "number" && typeof victim.slotIndex === "number") {
+        effects.noteOptimisticCollisionFx?.(rammer.slotIndex, victim.slotIndex, rammer.slotIndex);
+      }
+    },
+    onEnvironmentImpact({ cart, intensity, position, type, landed }) {
+      if (type === "floor") {
+        if (!landed) {
+          effects.playFloorImpact?.(intensity);
+          effects.spawnTrashBurst?.(position, intensity, "floor");
+        }
+      } else {
+        if (type === "clang") effects.playEdgeImpact?.(intensity);
+        effects.spawnTrashBurst?.(position, intensity, "edge");
+      }
+      effects.onCartImpactSquash?.(null, cart, intensity);
+    },
+  };
+}
