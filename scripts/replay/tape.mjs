@@ -1,4 +1,4 @@
-// Only the dedicated Vite server loads this module.
+// Shared by the dedicated Vite server and the offline regression runner.
 const nested = new Set([
   "centerRecovery",
   "pendingRam",
@@ -11,7 +11,7 @@ const nested = new Set([
 function sameFields(a, b) {
   if (!a || !b) return a === b;
   for (const k in a) {
-    if (a[k] === b[k]) continue;
+    if (Object.is(a[k], b[k])) continue;
     if (k !== "impulse" || !sameFields(a[k], b[k])) return false;
   }
   for (const k in b) if (!(k in a)) return false;
@@ -21,7 +21,7 @@ export function state(cart, previous) {
   const out = {};
   for (const k in cart) {
     const v = cart[k];
-    if (previous && v === previous[k]) continue;
+    if (previous && Object.is(v, previous[k])) continue;
     if (
       typeof v === "number" ||
       typeof v === "string" ||
@@ -69,6 +69,7 @@ export const methods = [
   "setAdditionalMassProperties",
 ];
 export function encode(k, v) {
+  if (Object.is(v, -0)) return { $number: "-0" };
   return typeof v === "number" && !Number.isFinite(v)
     ? { $number: String(v) }
     : v;

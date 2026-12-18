@@ -23,7 +23,7 @@ describe("REPLAY-01", () => {
     expect(before).not.toHaveProperty("body");
   });
   it("preserves inactive timers and subnormal Rapier handles", () => {
-    const data = [-Infinity, Infinity, Number.MIN_VALUE, NaN];
+    const data = [-Infinity, Infinity, Number.MIN_VALUE, -0, NaN];
     expect(JSON.parse(JSON.stringify(data, encode), decode)).toEqual(data);
   });
   it("reports a one-bit velocity change without tolerance", () => {

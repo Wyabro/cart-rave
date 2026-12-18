@@ -242,6 +242,7 @@ try {
     console.log("Recorded positions", target);
   }
   if (result.error) throw Error(result.error);
+  if (!result.steps) throw Error("Empty replay");
   if (play && result.steps !== data.frames.length)
     throw Error("Incomplete verification");
   if (action === "benchmark")

@@ -16,7 +16,7 @@ export function observe(kind, fn) {
     return pair[1];
   }
   const value = fn?.();
-  if (frame)
+  if (frame && !api.done)
     guard(() =>
       frame.reads.push([kind, kind === "zone" && value ? { ...value } : value]),
     );
@@ -134,7 +134,12 @@ export function draw() {
   return observe("random", Math.random);
 }
 export function drive(run, args) {
-  if (!request || api.done) return run(args);
+  if (!request) return run(args);
+  if (api.done) {
+    // Never fall through to a live step after isolated verification.
+    if (!request.play) return run(args);
+    return;
+  }
   if (!args.isHost) {
     if (tape) stop("migration");
     return run(args);
@@ -148,6 +153,10 @@ export function drive(run, args) {
   const carts = args.allCarts.filter((c) => c?.body);
   if (request.play) {
     api.source = playback.build;
+    if (getCurrentLevelId() !== playback.level) {
+      stop("verification failed", new Error("Wrong playback arena"));
+      return;
+    }
     guard(() =>
       play(
         run,

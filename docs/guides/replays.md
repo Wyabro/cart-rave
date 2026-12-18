@@ -48,3 +48,23 @@ This starts a local Worker on port 8974 and two Chrome contexts. Use an availabl
 The fast regression uses the real standard Rapier WebAssembly module in Node and a 200-step Solo fixture and a 600-step host fixture. It runs without Chrome. Use browser playback for complete matches and level-specific hazards. A change to a fixture needs a reason, the old result and the new result. Never replace a failure with a different passing match.
 
 Scope is fixed-step simulation. The game supplies scoring, mode events, round transitions, frame inputs and other changes between steps. Test these systems separately. Keep the browser, Rapier version and variant matched. The runner rejects incompatible physics versions and timesteps. Cross-platform equality is unproven. Capture allocates per-step data in the developer process. Use normal sessions for frame-rate tests.
+
+## REPLAY-01 self-review
+
+The runner owns scripts/replay, tests/replays, the package scripts and the replay guides. No shipped game module imports the runner. The tests used local Chrome, the standard Rapier build and the developer server. Results span local development checkpoints through f8a36dc4. Each file stores the Git HEAD at capture time. Uncommitted recorder changes are not part of that identifier.
+
+| Arena | Classic steps | Blue Light steps |
+|---|---:|---:|
+| Cart Rave | 8,984 | 8,971 |
+| The Storerooms | 5,258 before a mismatch | 8,975 |
+| Sundial Station | 8,988 | 8,972 |
+| Night Shift | 8,986 | 8,975 |
+| Red Rock Rim | 8,985 | 8,970 |
+
+Full recordings cover 150 seconds each. Different frame loads affect the step counts. The Sundial recording first failed at step 3,063. Supplying the floor collider handles for hop detection fixed the original file. The Cart Rave Blue Light recording also passed with the NPC brain active. A deliberately changed throttle failed at the edited step 61.
+
+Keep the failed Storerooms capture in .diag-captures/replay01/.diag-captures/matrix/backrooms-classic-hash.ccr. At step 5,259 cart 3 Y was 1.4053353071212769 recorded and 1.4053351879119873 replayed. Both input playback and NPC recomputation reproduced the difference. Clearing respawn contact history did not fix it. An earlier independent 8,940-step run matched. Do not use a tolerance or a successful different file to close this issue. Codex owns the remaining check of solver inputs and contact order.
+
+The two-client local Friends recordings passed 450 and 600 steps. The second included 599 steps with a remote entry. The local Worker lacked relay credentials. Test physical devices, internet transport, migration and subjective handling separately. The replay tool never sends messages to production.
+
+QA passed 3,136 tests and both Node fixtures on the main checkout. The client build produced index-DilCQ7Pf.js. Recording time counters only cover work around the simulation. They exclude callback work, snapshot startup and export. The target of less than 1% additional CPU frame time remains unverified. Independent review remains open.

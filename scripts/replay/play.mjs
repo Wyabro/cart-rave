@@ -4,7 +4,11 @@ import { stripLifeCargo } from "../../src/cargoLoad.js";
 import { setRoundScores } from "../../src/stores/gameStore.js";
 import { RAPIER, getRapierBuild } from "../../src/physics/rapierInstance.js";
 import { setActiveAiDifficulty } from "../../src/aiDifficulty.js";
-import { setSoloRubberbandActive } from "../../src/simulation.js";
+import {
+  setSoloRubberbandActive,
+  clearActiveCartContactsForCart,
+  applyCartFrictionMode,
+} from "../../src/simulation.js";
 import { methods, check, pose, fingerprint } from "./tape.mjs";
 
 export function settings() {
@@ -64,6 +68,14 @@ export function play(run, args, t, api, ai) {
           c.body.recomputeMassPropertiesFromColliders(true);
       }
       f.ops.forEach(apply);
+      // resetCartTransientState also clears JS contact history and restores
+      // the collider friction when the respawn teleport completes.
+      for (const [slot, name, , kind] of f.ops) {
+        if (kind || name !== "setRotation") continue;
+        const cart = bySlot.get(slot);
+        clearActiveCartContactsForCart(cart);
+        applyCartFrictionMode(cart, "normal");
+      }
       carts.forEach((c, i) => Object.assign(c, f.delta[i]));
       setRoundScores(f.scores);
       if (ai) {
