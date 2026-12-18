@@ -20,6 +20,19 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 **In parallel · MKT-01 · Wyatt + Codex.** Prepare 15 gameplay clips and a list of 25 creators now. Start the [free wishlist campaign](ROADMAP.md#free-steam-wishlist-campaign) when Coming Soon is public.
 
+### Arena graphics queue
+
+Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Codex owns one arena at a time. Mark only the current row Active when implementation starts. Pass the [arena checks](ROADMAP.md#arena-graphics-checks) before advancing. Record the build, matched views, timing, verdict and open checks here or in a linked brief. Keep failures on the same ID.
+
+| ID | Arena and scope | Start | Required comparison |
+|---|---|---|---|
+| GFX-14 | [Cart Rave](ROADMAP.md#gfx-14-cart-rave) | First after GFX-13 | Compare vinyl, impact particles and beat lighting separately and together. Preserve crowd and cart colors. |
+| GFX-15 | [Night Shift](ROADMAP.md#gfx-15-night-shift) | After GFX-14 | Test window depth, rooftop reflections, steam and distant lights from both ramp approaches. |
+| GFX-16 | [The Storerooms](ROADMAP.md#gfx-16-the-storerooms) | After GFX-15 | Compare fixture aging, tile reflections and dust. Check exits and reduced flashes. |
+| GFX-17 | [Red Rock Rim](ROADMAP.md#gfx-17-red-rock-rim) | After GFX-16 | Test skid dust, sandstone and distant shimmer at speed over the crest. |
+| GFX-18 | [Sundial Station](ROADMAP.md#gfx-18-sundial-station) | After GFX-17 | Check golden dust, metal highlights and haze from every spawn. |
+| GFX-19 | [The Last Checkout](ROADMAP.md#gfx-19-the-last-checkout) | Hold after GFX-18 until Wyatt reopens ARENA-06 | Test receipt bursts and printed surfaces across moving belts and stationary tiles. |
+
 ### Remaining release work
 
 | Order | ID | Owner | Required result |

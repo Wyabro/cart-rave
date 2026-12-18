@@ -110,6 +110,70 @@ Start shared art improvements during milestone 3. Use Cart Rave to test the rend
 - [ ] **Pass** at a steady 60 fps at 1080p on a named midrange PC with the recommended preset. Compare identical camera paths and full-room impacts across WebGL and WebGPU. Record the slowest 1% of frames, worst hitches and actual render resolution. Check first spills, repeated knockouts, respawns and rematches.
 - [ ] **Keep Ultra** only if players can see the improvement while driving. Verify saved settings after restart and automatic recovery to WebGL if WebGPU is unavailable or fails. Ship shared improvements independently if Ultra needs more time.
 
+#### Arena graphics sequence
+
+Work through the [arena queue](TASKS.md#arena-graphics-queue) one arena at a time. Start with Cart Rave after the GFX-13 stall investigation. Record the baseline before changing visuals. Keep one signature effect per arena. Test each optional detail separately and remove it if it hides play or costs too much.
+
+**Tools and shared work**
+
+1. Use [shader-skills](https://github.com/gokayfem/shader-skills) during development to write, check and optimize WebGL shaders. Use [glsl-studies](https://github.com/gokayfem/glsl-studies) to select visual references. Record the study, revision and license for any adapted code. Use existing Three.js functions and local shader code for the math. Match the WebGPU version in TSL.
+2. Extend the installed [three.quarks](https://github.com/Alchemist0823/three.quarks) experiment in `src/effects/quarksKo.js`. Cap live particles by preset. Reuse batches and clear effects on rematch and arena change. Keep all effects local. Leave physics, scoring and network messages unchanged.
+3. Reuse surface detail, wear, reflection and atmosphere controls as a second arena needs them. Share impact and skid triggers. Limit reactive lighting to Cart Rave, Night Shift and The Storerooms. Preserve ACES, cart colors, the frozen cart material traversal, CRT on every arena and VHS only in The Storerooms.
+
+**Arena work** (paths start in `src/levels/` unless specified)
+
+##### GFX-14 Cart Rave
+
+Test three independent switches against the unchanged warehouse. Capture A, B, C and all three together on the same route.
+
+- **A. Reactive vinyl.** Study diffraction, holographic surfaces and brushed metal. Add fine circular grooves with highlights that move with the camera. Test neon reflections and speaker finishes in `arena.js` and `classicRecord.js`.
+- **B. Particles.** Use the existing knockout experiment for impact sparks and short bursts. Test bass-driven dust in light beams and occasional confetti. Check the first hit and simultaneous knockouts.
+- **C. Light waves.** Study light scattering. Use local radial gradients and soft masks for subtle waves on strong beats. Preserve approved light levels, crowd silhouettes and distinct cart colors.
+
+##### GFX-15 Night Shift
+
+- **Living city.** Study procedural cities, window interiors and night reflections. Add depth to selected windows. Vary small groups slowly. Separate distant buildings with haze. Test animated signs and reflections on selected roof surfaces.
+- Test distant moving aircraft lights, vent steam, wind-blown debris and rooftop dust. Keep both approaches to each ramp, landing zones and roof edges clear.
+- Work in `nightShiftMaterials.js`, `nightShiftVisuals.js` and `nightShiftCityPlan.js`. Preserve ramp geometry.
+
+##### GFX-16 The Storerooms
+
+- **Aging fluorescent lights.** Study fluorescent lighting, worn plastic, surface flaws and analog interference. Vary fixture covers and brightness. Test slow changes on distant fixtures with matching reflections in waxed tiles. Add worn grout and packaging detail in `backroomsSupermarket.js`.
+- Light dust beneath fixtures. Test loose paper, packaging fragments and rare electrical sparks. Avoid rapid flashes. Keep exits and ring-out lanes visible through the existing VHS effect.
+
+##### GFX-17 Red Rock Rim
+
+- **Skid dust.** Scale dust with wheel slip and speed on dusty ground. Use one wind direction for sand and distant dust. Test small rock fragments. Keep the crest, spire and fall route visible.
+- Study sedimentary layers, erosion and heat distortion. Add fine sandstone grain, worn edges and mineral bands. Limit heat shimmer to distant scenery. Preserve approved formations in `slickrockArt.js`, `slickrockDivide.js` and `slickrockCacti.js`.
+
+##### GFX-18 Sundial Station
+
+- **Golden-hour atmosphere.** Study sunset gradients, light scattering and weathered metal. Vary paint and metal finishes. Test restrained sun-facing highlights and haze between the platform and distant scenery in `zanzibarPlatform.js` and `sundialArt.js`.
+- Let dust catch sunlight. Test drifting particles and wind-blown debris. Preserve the existing sun direction and bright sky. Check every spawn for glare against the edge and carts.
+
+##### GFX-19 The Last Checkout
+
+- **Receipt storm.** Hold until Wyatt reopens ARENA-06. Keep the preview out of rotation. Test curling receipts on major impacts, drifting coupons, paper bags and small packaging fragments.
+- Study paper, fabric, ink and halftone dots. Add cardboard fibers, print imperfections, painted storefronts, enamel signs and glass in `lastCheckout.js` and `lastCheckoutArt.js`. Preserve cream, teal, red and gold. Keep belt direction, seams and stationary tiles clear.
+
+##### Arena graphics checks
+
+Proposed limits apply to the combined extra GPU time per frame against the same route with upgrades off. Measure them before adoption. The overall frame rate target still applies.
+
+| Preset | Material detail | Ambient particles | Reflections | Atmosphere | Impact debris | Distortion | Extra GPU time |
+|---|---|---|---|---|---|---|---|
+| Low | Baked | Minimal | Static | Basic | Minimal | Off | 0.5 ms |
+| Medium | Basic | Reduced | Approximate | Reduced | Limited | Off | 1 ms |
+| High | Detailed | Full | Enhanced | Full | Full | Selective | 2 ms |
+| Ultra | Full | Full | Enhanced | Full | Extended | Full | 3 ms |
+
+1. Save matching before and after driving views. Compare all supported presets on WebGL and WebGPU. Check WebGL fallback for WebGPU-only options. Honor reduced flashes.
+2. Run eight-cart matches with collisions, first spills, repeated knockouts, falls, respawns and a rematch. Check arena changes for lingering particles. Confirm carts, pickups, ramps and edges stay visible.
+3. Record build, hardware, backend, preset, resolution, load time, GPU time, memory, slowest 1% and worst first-use stalls. Check 60 fps at 1080p on the recommended midrange preset. Run the build and applicable replay checks. Repeat earlier routes after shared changes.
+4. Record evidence, retained effects, rejected variants and open human checks in the task row or linked brief. Separate self-review from independent review. Resolve regressions before advancing. Get Wyatt's decision on major visual changes.
+
+**Estimated effort in hours.** Allow 3-5 for references, licenses and compatibility, 8-12 for shared Cart Rave prototypes, 12-18 for Cart Rave and Night Shift in sequence, 12-18 for The Storerooms and Red Rock Rim in sequence, 6-10 for Sundial Station, 6-10 for The Last Checkout when reopened and 8-12 for final checks. Total 55-85 hours including the deferred arena. Excludes the existing stall investigation and extra art revisions.
+
 ### 5 · Make Steam play effortless
 
 - [ ] Test spatial audio, sound obstruction, room reverb, surface-specific wheel sounds and music levels during collisions. Compare directional camera shake, controller rumble and secondary cart motion. Keep impact cues clear with shake and rumble disabled. These tests work with either renderer.
