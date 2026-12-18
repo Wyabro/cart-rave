@@ -171,6 +171,21 @@ beforeEach(() => {
 });
 
 describe("timer expiry vs same-frame falls", () => {
+  it("does not warn about a missing cart after the round ends", () => {
+    const { deps } = makeTimedWorld({ 0: 5, 1: 0, 2: 0, 3: 0 });
+    const read = deps.getRoundState;
+    deps.getRoundState = () => ({ ...read() });
+    deps.getLocalCart = () => null;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      runExpiryFrame(deps);
+      expect(read().phase).toBe("podium");
+      expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("local cart is missing"), expect.anything());
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("recovers a stationary roof cart but leaves a booth cart alone", () => {
     const { carts, deps } = makeTimedWorld({});
     deps.CONFIG.fall.stuck = { respawnMs: 10000, positionRadiusM: 0.45 };

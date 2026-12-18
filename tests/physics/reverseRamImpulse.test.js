@@ -13,6 +13,7 @@ vi.mock("../../src/stores/gameStore.js", async (importActual) => {
   return { ...actual, recordHit: vi.fn() };
 });
 
+import { CONFIG } from "../../src/config.js";
 import { applyRammingImpulse, ramLaunchScale } from "../../src/simulation.js";
 import * as GameState from "../../src/stores/gameStore.js";
 
@@ -69,6 +70,23 @@ describe("combined ram impulse", () => {
 });
 
 describe("applyRammingImpulse — decoupled attribution vs knockback", () => {
+  it("keeps two queued hits finite when the spread setting is zero", () => {
+    const original = CONFIG.ramming.spreadSteps;
+    try {
+      CONFIG.ramming.spreadSteps = 0;
+      const victim = ramCart(1, VICTIM_POS, { x: 0, y: 0, z: 0 });
+      for (const slot of [0, 2]) {
+        const rammer = ramCart(slot, SHOVER_POS, { x: 0, y: 0, z: -8 });
+        applyRammingImpulse(rammer, victim, stateOf(SHOVER_POS), stateOf(VICTIM_POS), {}, true, 1000);
+      }
+      expect(Object.values(victim.pendingRam.impulse).every(Number.isFinite)).toBe(true);
+      expect(victim.pendingRam.totalSteps).toBe(1);
+      expect(victim.pendingRam.remainingSteps).toBe(1);
+    } finally {
+      CONFIG.ramming.spreadSteps = original;
+    }
+  });
+
   it("credits a reverse shove (live velocity ~0) with NO ram impulse", () => {
     // * Post-collision the reverse velocity is arrested (~0). The victim was already knocked off
     // * by raw contact; the ram impulse must NOT fire, but the KO must still be credited.

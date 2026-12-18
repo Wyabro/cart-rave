@@ -615,7 +615,7 @@ export function updateGameFlow(deps, context) {
   }
 
   const localCart = deps.getLocalCart();
-  if (deps.isHost() && roundState.phase === "running" && !localCart?.body) {
+  if (!localCart?.body && deps.isHost() && deps.getRoundState().phase === "running") {
     const youConnId = deps.getYouConnId?.();
     // * Suppress warning when no carts exist yet — transient bootstrap state (solo mode, host migration).
     const allCartsArr = deps.getAllCarts();

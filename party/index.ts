@@ -102,7 +102,7 @@ import { COUNTDOWN_ABORT_GRACE_MS, isContinuousModeRoom, seatReadyState } from '
 import { validateHostRound, type RoundState } from './roundValidation';
 import { ClientIdTokenRegistry } from './clientIdAuth';
 import { pickNextHostId } from './hostSelection';
-import { advanceRateLimit } from './rateLimit';
+import { advanceRateLimit, type RateLimitBucket } from './rateLimit';
 import { TURN_FAIL_RETRY_MS, TURN_TOKEN_TTL_MS, extractCacheableServers, isTurnCacheFresh, type TurnCache } from './turnCache';
 import {
   listSilentConnectionsToReap,
@@ -198,7 +198,7 @@ export class CartRaveServer extends Server {
   readonly #pendingPickers = new Set<string>();
   readonly #pendingPickerAtMs = new Map<string, number>();
   readonly #pendingNames = new Map<string, string>();
-  readonly #rateLimitWindows = new Map<string, { count: number; windowStart: number }>();
+  readonly #rateLimitWindows = new Map<string, RateLimitBucket>();
   // * TURN-CACHE-1: per-room mint-once for CF Calls TURN credentials. One token
   // * is valid for TURN_TOKEN_TTL_MS and shared by every client in the room —
   // * requests inside the fresh window are served from cache with no API call.
