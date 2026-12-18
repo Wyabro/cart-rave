@@ -5,6 +5,8 @@ import { chromium } from "playwright";
 import { preview } from "vite";
 
 const [dist = "dist", level = "classicRecord", preset = "high", length = "20"] = process.argv.slice(2);
+const horizon = process.argv.includes("--horizon");
+if (horizon && level !== "zanzibar") throw Error("--horizon requires zanzibar");
 const seconds = Number(length);
 if (!Number.isInteger(seconds) || seconds < 6 || seconds > 140) throw Error("Use 6 to 140 seconds");
 const root = resolve(dist);
@@ -40,14 +42,18 @@ try {
   const start = Date.now();
   await page.keyboard.down("KeyW");
   for (let i = 0; i < seconds; i++) {
-    const key = ["KeyD", null, "KeyA", null, "Space", null][i % 6];
+    const key = horizon ? (i === 0 ? null : "KeyA") : ["KeyD", null, "KeyA", null, "Space", null][i % 6];
     if (key) await page.keyboard.down(key);
-    await page.waitForTimeout(1000);
+    const steps = horizon ? 10 : 1;
+    for (let step = 0; step < steps; step++) {
+      await page.waitForTimeout(1000 / steps);
+
+      report.samples.push(await page.evaluate(ms => {
+        const d = window.__ccDiag;
+        return { ms, tier: d.snapshot("runtime").qualityTier, round: d.snapshot("round"), camera: d.snapshot("camera"), match: d.snapshot("score").match };
+      }, Date.now() - start));
+    }
     if (key) await page.keyboard.up(key);
-    report.samples.push(await page.evaluate(ms => {
-      const d = window.__ccDiag;
-      return { ms, tier: d.snapshot("runtime").qualityTier, round: d.snapshot("round"), camera: d.snapshot("camera"), match: d.snapshot("score").match };
-    }, Date.now() - start));
   }
   const duration = (Date.now() - start) / 1000;
   await page.close();
@@ -55,6 +61,15 @@ try {
   ffmpeg("-i", dir + "/drive.mp4", "-vf", "fps=" + (12/duration) + ",scale=384:-2,tile=3x4", "-frames:v", "1", dir + "/review.jpg");
   await readFile(dir + "/review.jpg");
   const follow = report.samples.filter(s => s.camera.mode === "follow" && s.camera.bodyPos);
+  if (horizon) {
+    // Sundial landmarks are hundreds of metres away. Use the chase heading
+    // as a coverage check. Review actual visibility in the recording.
+    const sun = Math.PI * 0.78;
+    const facing = angle => follow.filter(({ camera: { bodyPos: p, position: c } }) =>
+      p.y > 0 && Math.cos(Math.atan2(p.z - c.z, p.x - c.x) - angle) > Math.cos(0.35)).length;
+    report.horizon = { ring: facing(sun - 2), city: facing(sun + 3.05) };
+    if (Math.min(report.horizon.ring, report.horizon.city) < 3) report.errors.push("Insufficient horizon coverage");
+  }
   const origin = follow[0]?.camera.bodyPos;
   if (!follow.some(({camera: {bodyPos: p}}) => Math.hypot(p.x-origin.x, p.z-origin.z) > 3))
     report.errors.push("No follow-camera displacement over 3 m");
