@@ -46,7 +46,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
-| SIM-01 | Codex | Ready | [Item 3 handoff](docs/planning/sim-01-handoff.md). Separate simulation from presentation. Preserve handling and multiplayer. Compare the same replay files before and after each change. |
+| SIM-01 | Codex | Review | [Codex self-review and evidence](docs/planning/sim-01-handoff.md). Local e7f9b9ac. 9,000-step Node match, 3,138 tests, build and both live checks passed. All 11 replay outcomes unchanged. Storerooms step 5,259 remains open. Wyatt and independent reviewer next for two-PC feel and sound. |
 | REPLAY-01 | Codex | Review | [Replay guide and evidence](docs/guides/replays.md). Local tools only. Codex self-review cafe3ebc. QA 3136 plus two physics fixtures and build passed. One Classic Storerooms capture differs at 5259. Codex checks solver inputs and recorder cost. Independent review open. |
 | STAB-19 | Codex | Review | #19, 21–23. Server rolling limit, round-end warning, cart warmup cancellation and ram step guard. Codex self-review. Four regressions reproduced. QA 3131 and build index-hyfkgWHo passed. Chrome rematch timed out and Worker stopped responding. Isolated Chromium match and rejoin passed 26/26 (.diag-captures/stab19-iso.log). #20 has one boot. #24 stays with GFX-13 pending measurements. |
 | GFX-13 | Codex | Review | [Full match timings](docs/planning/ko-match-performance.md). Codex self-review ce9563e9. Four full matches and 12 launches. High first KO improved. Ultra stalled after scoring. Codex next to trace Ultra gaps on an idle PC. |

@@ -70,3 +70,16 @@ The two-client local Friends recordings passed 450 and 600 steps. The second inc
 QA passed 3,136 tests and both Node fixtures on the main checkout. The client build produced index-DilCQ7Pf.js. Recording time counters only cover work around the simulation. They exclude callback work, snapshot startup and export. The target of less than 1% additional CPU frame time remains unverified. Independent review remains open.
 
 A fresh Classic Storerooms run reached the podium and matched all 8,991 steps. The local file is backrooms-classic-confirm.ccr in the same matrix directory. The isolated timing counter recorded 819 ms around the steps across that match. This does not establish total recording cost. The failed file remains an open regression. Final QA passed on cafe3ebc. A separate 600-step Blue Light check also passed with NPC recomputation.
+
+## SIM-01 full match
+
+Run `npm run replay:regression`. After the two recorded fixtures, [match.mjs](../../scripts/replay/match.mjs)
+creates a new Rapier world with two carts on a flat deck. It uses no tape data.
+The host runs the fixed step and Blue Light scoring for 150 simulated seconds.
+The opening defender wins 20–0 at step 9,000. The test uses the same regulation
+check and winner selection as the game. It checks that the round stays live
+until expiry and enters the podium phase without a browser or presentation handlers.
+
+Use the browser CLI for full arena recordings. The Node fixture runner does
+not load the level, collider groups, surface motion or NPC decision context.
+Keep the direct Classic KO, sudden death and live networking checks.
