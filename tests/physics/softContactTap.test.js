@@ -50,7 +50,7 @@ function makeEventQueue() {
 
 function makeCallbacks(log) {
   return {
-    playCollision: (intensity, opts) => log.push(["crash", intensity, opts]),
+    onRamContact: (intensity, isBoosting) => log.push(["crash", intensity, { isBoosting }]),
     playSoftContact: (closingSpeed) => log.push(["soft", closingSpeed]),
   };
 }

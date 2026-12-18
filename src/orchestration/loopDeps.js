@@ -278,7 +278,7 @@ export function createLoopDeps(deps) {
       isReconcileReplay: false,
       getAxis: Input.getAxis,
       getAiAxis,
-      playCollision: (intensity, opts) => AudioManager.playCartCrash(intensity, opts),
+      onRamContact: (intensity, isBoosting) => AudioManager.playCartCrash(intensity, { isBoosting }),
       // * AUDIO-RAM-IMPACT-1 — sub-threshold bumps still thud (quiet, lighter rate).
       playSoftContact: (closing01) => AudioManager.playContactTap(closing01),
       spawnTrashBurst: getSpawnTrashBurstRef(),

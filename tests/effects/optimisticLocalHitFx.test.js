@@ -67,7 +67,7 @@ describe("applyRammingImpulse — NH-HIT optimistic local hit FX", () => {
       stateOf(VICTIM_POS),
       {
         localCart: rammer,
-        playCollision,
+        onRamContact: (intensity, isBoosting) => playCollision(intensity, { isBoosting }),
         spawnTrashBurst,
         onLocalRamImpact,
         noteOptimisticCollisionFx,
@@ -76,7 +76,9 @@ describe("applyRammingImpulse — NH-HIT optimistic local hit FX", () => {
       1000,
     );
 
-    expect(playCollision).toHaveBeenCalled();
+    expect(playCollision).toHaveBeenCalledTimes(1);
+    expect(playCollision).toHaveBeenCalledWith(expect.any(Number), { isBoosting: false });
+    expect(playCollision.mock.invocationCallOrder[0]).toBeLessThan(spawnTrashBurst.mock.invocationCallOrder[0]);
     expect(spawnTrashBurst).toHaveBeenCalled();
     expect(onLocalRamImpact).toHaveBeenCalled();
     expect(noteOptimisticCollisionFx).toHaveBeenCalledWith(0, 1, 0);
@@ -94,7 +96,7 @@ describe("applyRammingImpulse — NH-HIT optimistic local hit FX", () => {
       {
         localCart: rammer,
         isReconcileReplay: true,
-        playCollision,
+        onRamContact: (intensity, isBoosting) => playCollision(intensity, { isBoosting }),
         spawnTrashBurst,
         onLocalRamImpact,
         noteOptimisticCollisionFx,
@@ -121,7 +123,7 @@ describe("applyRammingImpulse — NH-HIT optimistic local hit FX", () => {
       stateOf(VICTIM_POS),
       {
         localCart: victim,
-        playCollision,
+        onRamContact: (intensity, isBoosting) => playCollision(intensity, { isBoosting }),
         spawnTrashBurst,
         onLocalRamImpact,
         noteOptimisticCollisionFx,
@@ -174,7 +176,7 @@ describe("applyRammingImpulse — RAM-ARREST-1 solver-arrest fallback", () => {
       victimState,
       {
         localCart: rammer,
-        playCollision,
+        onRamContact: (intensity, isBoosting) => playCollision(intensity, { isBoosting }),
         spawnTrashBurst,
         onLocalRamImpact,
         noteOptimisticCollisionFx,
@@ -204,7 +206,7 @@ describe("applyRammingImpulse — RAM-ARREST-1 solver-arrest fallback", () => {
       victimState,
       {
         localCart: rammer,
-        playCollision,
+        onRamContact: (intensity, isBoosting) => playCollision(intensity, { isBoosting }),
         spawnTrashBurst,
         onLocalRamImpact,
         noteOptimisticCollisionFx,
@@ -229,7 +231,7 @@ describe("applyRammingImpulse — RAM-ARREST-1 solver-arrest fallback", () => {
       {
         localCart: rammer,
         isReconcileReplay: true,
-        playCollision,
+        onRamContact: (intensity, isBoosting) => playCollision(intensity, { isBoosting }),
         spawnTrashBurst,
         onLocalRamImpact,
         noteOptimisticCollisionFx,

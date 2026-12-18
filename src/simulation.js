@@ -1450,7 +1450,6 @@ function ramKnockbackForClosing(closingSpeed, victim, isBoosting) {
  * the localRammerOptimistic gate, exactly as before.
  */
 function fireRamContactPresentation(rammer, victim, rp, vp, fxIntensity, isRammerBoosting, callbacks, isHost) {
-  const playCollisionRef = callbacks?.playCollision;
   const spawnTrashBurstRef = callbacks?.spawnTrashBurst;
   const fxOpts = { isBoosting: isRammerBoosting };
 
@@ -1466,9 +1465,7 @@ function fireRamContactPresentation(rammer, victim, rp, vp, fxIntensity, isRamme
     && callbacks?.localCart === rammer
     && fxIntensity > 0;
   if (isHost || localRammerOptimistic) {
-    if (playCollisionRef) {
-      playCollisionRef(fxIntensity, fxOpts);
-    }
+    callbacks?.onRamContact?.(fxIntensity, isRammerBoosting);
     if (spawnTrashBurstRef && GameState.getRoundState().phase === "running") {
       const midpoint = { x: (rp.x + vp.x) / 2, y: (rp.y + vp.y) / 2, z: (rp.z + vp.z) / 2 };
       spawnTrashBurstRef(midpoint, fxIntensity, "cart", fxOpts);

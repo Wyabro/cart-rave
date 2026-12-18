@@ -601,7 +601,7 @@ export function runPhysicsStep(loopState, deps, context) {
                 // * already counted them; replaying unacked inputs must not inflate combo_t2
                 // * / spill challenge progress on every reconcile.
                 isReconcileReplay: true,
-                playCollision: null,
+                onRamContact: null,
                 playSoftContact: null,
                 spawnTrashBurst: null,
                 onLocalRamImpact: null,
