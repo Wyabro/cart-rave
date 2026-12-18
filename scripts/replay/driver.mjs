@@ -17,8 +17,21 @@ export function observe(kind,fn){
   if(frame)guard(()=>frame.reads.push([kind,kind==="zone" && value?{...value}:value]));
   return value;
 }
+import {DIRECTIVES} from "/src/directives/directives.js";
+import {CONFIG} from "/src/config.js";
+import {stripLifeCargo} from "/src/cargoLoad.js";
+function settings(){
+  return Object.values(DIRECTIVES).flatMap(d=>d.overrides??[]).map(({path})=>{
+    const keys=path.split(".");
+    const key=keys.pop();
+    const obj=keys.reduce((o,k)=>o[k],CONFIG);
+    return {obj,key,base:obj[key]};
+  });
+}
+let config;
 const api=window.replay01={};
 const request=window.replayRequest;
+const playback=request?.play?JSON.parse(await (await fetch("/replay-input.ccr")).text(),decode):null;
 let tape, prior, inside=false, pending=[], restore=[], frame;
 function stop(reason,error) {
   for(const undo of restore) undo();
@@ -32,7 +45,8 @@ function guard(fn) {
 }
 function start(args,carts) {
   if(getCurrentLevelId()!==request.level)throw Error("Wrong arena "+getCurrentLevelId());
-  tape={format:1,level:request.level,rules:request.rules,build:request.build,
+  config=settings();
+  tape={format:2,multiplayer:request.multiplayer,level:request.level,rules:request.rules,build:request.build,
     variant:getRapierBuild(),version:RAPIER.version(),dt:args.dt,
     snapshot:Array.from(args.world.takeSnapshot()),
     roster:carts.map(c=>[c.slotIndex,c.body.handle,c.collider.handle]),
@@ -49,11 +63,14 @@ function start(args,carts) {
     };
     restore.push(()=>{if(own)body[name]=original;else delete body[name]});
   }
+  const begin=performance.now();
   const timer=setInterval(()=>guard(()=>{
     const round=getRoundState();
-    if(round.phase!=="running"){
+    api.phase=round.phase;
+    api.duration=performance.now()-begin;
+    if(round.phase!=="running"||api.duration>=150000){
       tape.finalScores=round.scores;
-      stop(round.phase);
+      stop(round.phase==="running"?"regulation":round.phase);
     }
   }),100);
   restore.push(()=>clearInterval(timer));
@@ -75,7 +92,7 @@ export function drive(run,args) {
   }
   const carts=args.allCarts.filter(c=>c?.body);
   if(request.play){
-    guard(()=>play(run,args,carts,JSON.parse(request.play,decode)));
+    guard(()=>play(run,args,carts,playback));
     stop("playback");
     return;
   }
@@ -85,10 +102,14 @@ export function drive(run,args) {
     if(carts.length!==prior.length||carts.some((c,i)=>c.body.handle!==tape.roster[i][1]||c.slotIndex!==tape.roster[i][0])){
       stop("roster boundary");return;
     }
-    frame={now:args.now,zone:getZoneWireState(),scores:round.scores,ops:pending,reads:[],ai:[],difficulty:getActiveAiDifficulty(),
+    frame={now:args.now,modifiers:config.map(({obj,key,base})=>obj[key]===base?null:obj[key]/base),spills:{},zone:getZoneWireState(),scores:round.scores,ops:pending,reads:[],ai:[],difficulty:getActiveAiDifficulty(),
       delta:carts.map((c,i)=>changes(prior[i],state(c))),remote:[]};
     pending=[];
     return {...args,callbacks:{...cb,
+      onSpill(c){
+        cb.onSpill(c);
+        guard(()=>frame.spills[c.slotIndex]=c.spillBoostUntilMs);
+      },
       getAxis(){
         const axis=cb.getAxis();
         guard(()=>frame.axis={...axis});
@@ -124,7 +145,7 @@ export function drive(run,args) {
 }
 
 function play(run,args,live,t) {
-  if(t.format!==1||!t.frames.length||t.variant!==getRapierBuild()||t.version!==RAPIER.version()||args.dt!==t.dt)
+  if(![1,2].includes(t.format)||!t.frames.length||t.variant!==getRapierBuild()||t.version!==RAPIER.version()||args.dt!==t.dt)
     throw Error("Incompatible replay");
   const world=RAPIER.World.restoreSnapshot(Uint8Array.from(t.snapshot));
   const eventQueue=new RAPIER.EventQueue(true);
@@ -132,11 +153,13 @@ function play(run,args,live,t) {
   const bySlot=new Map(carts.map(c=>[c.slotIndex,c]));
   const localCart=bySlot.get(t.local);
   const npcs=t.npcs.map(id=>bySlot.get(id));
+  const config=settings();
   const slots=carts.map(c=>({kind:npcs.includes(c)?"npc":"human",connId:String(c.slotIndex)}));
   if(request.ai)setSoloRubberbandActive(!t.multiplayer);
   const start=performance.now();
   try {
     for(const [index,f] of t.frames.entries()){
+      if(f.modifiers)config.forEach(({obj,key,base},i)=>obj[key]=base*(f.modifiers[i]??1));
       for(const [slot,name,params] of f.ops){
         if(!methods.includes(name))throw Error("Unexpected body operation");
         const c=bySlot.get(slot);
@@ -154,6 +177,10 @@ function play(run,args,live,t) {
         setActiveAiDifficulty(f.difficulty);
       }
       const callbacks={
+        onSpill(c){
+          stripLifeCargo(c);
+          c.spillBoostUntilMs=f.spills?.[c.slotIndex];
+        },
         getAxis:()=>({...f.axis}),
         resolveCartForConn:id=>bySlot.get(id),
         triggerRamBoost:(c,now)=>args.callbacks.triggerRamBoost(c,now,{silent:true}),
@@ -178,5 +205,5 @@ function play(run,args,live,t) {
       api.steps=index+1;
     }
     api.elapsedMs=performance.now()-start;
-  }finally{reading=null;eventQueue.free();world.free()}
+  }finally{for(const {obj,key,base} of config)obj[key]=base;reading=null;eventQueue.free();world.free()}
 }

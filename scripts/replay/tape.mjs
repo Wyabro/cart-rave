@@ -1,5 +1,5 @@
 // Only the dedicated Vite server loads this module.
-const nested = new Set(["centerRecovery","pendingRam","spawn","aiTarget","aiPersonality","aiPersonalityBase","_preStepLinvel"]);
+const nested = new Set(["centerRecovery","pendingRam","spawn","aiTarget","_preStepLinvel"]);
 export function state(cart) {
   const out = {};
   for (const k in cart) {
