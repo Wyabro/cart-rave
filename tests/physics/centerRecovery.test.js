@@ -15,6 +15,8 @@ function makeCart(slotIndex = 0) {
       angvel: () => ({ ...cart.angvel }),
       rotation: () => ({ ...cart.quat }),
       mass: () => 1,
+      wakeUp: () => {},
+      applyTorqueImpulse: v => { cart.angvel.y += v.y; },
       applyImpulse: v => {
         cart.vel.x += v.x;
         cart.vel.y += v.y;
@@ -41,11 +43,11 @@ function launch(radius, impulse) {
     contactPairsWith: () => {},
   };
   let frame = 0;
-  function advance(count) {
+  function advance(count, steer = null) {
     for (let i = 0; i < count; i++) {
       runFixedPhysicsStep({
         world, eventQueue: { drainCollisionEvents: () => {} }, allCarts: [cart],
-        localCart: null, remoteInputs: null, dt: 1 / 60, now: 1000 + frame++ * 1000 / 60,
+        localCart: steer == null ? null : cart, localInputOverride: steer == null ? null : { steer }, remoteInputs: null, dt: 1 / 60, now: 1000 + frame++ * 1000 / 60,
         isHost: true,
       });
     }
@@ -71,6 +73,8 @@ describe("center ram recovery", () => {
     expect(edge.advance(12)).toBe(peak);
     expect(center.cart.vel.y).toBe(3);
     expect(center.cart.pos.x - 11).toBeLessThan(edge.cart.pos.x - 16);
+    center.cart.vel.x = 42;
+    expect(center.advance(51)).toBe(42);
     expect(center.cart.centerRecovery).toBeNull();
   });
 
@@ -80,5 +84,44 @@ describe("center ram recovery", () => {
     mid.cart.vel.x = 20;
     mid.cart.pendingRam = { impulse: { x: 20, y: 0, z: 0 }, totalSteps: 1, remainingSteps: 1 };
     expect(mid.advance(10)).toBe(40);
+  });
+});
+
+// Sample the first steering step of a second bounce after braking ends.
+function bounce(impulse, { radius = 11, frames = 32, turn = 0.8, vy = 7, hop = false } = {}) {
+  const { cart, advance } = launch(radius, impulse);
+  advance(frames);
+  cart.pos = { x: 12, y: 3, z: 0 };
+  cart.vel = { x: 0, y: vy, z: -20 };
+  cart.hopAwaitingLand = hop;
+  if (hop) cart.lastHopAtMs = 1000 + frames * 1000 / 60;
+  advance(1, turn);
+  return { yaw: cart.angvel.y, velocity: cart.vel };
+}
+
+describe("airborne steering after an extreme launch", () => {
+  it("gives both steering directions more authority without changing linear impulses", () => {
+    const normal = bounce(65);
+    const assisted = bounce(110);
+    expect(normal.yaw).toBeGreaterThan(0);
+    expect(assisted.yaw).toBeGreaterThan(normal.yaw);
+    expect(bounce(110, { turn: -0.8 }).yaw).toBeCloseTo(-assisted.yaw);
+    expect(assisted.velocity).toEqual(normal.velocity);
+    expect(bounce(110, { turn: 0 }).yaw).toBe(0);
+  });
+
+  it("leaves normal hits, edge hits, ground steering and intentional hops alone", () => {
+    const normal = bounce(45);
+    expect(bounce(65)).toEqual(normal);
+    expect(bounce(110, { radius: 16 })).toEqual(normal);
+    expect(bounce(110, { hop: true })).toEqual(normal);
+    expect(bounce(110, { vy: 0 })).toEqual(bounce(45, { vy: 0 }));
+  });
+
+  it("preserves impact, fades back out and expires", () => {
+    const normal = bounce(45);
+    expect(bounce(110, { frames: 3 })).toEqual(normal);
+    expect(bounce(110, { frames: 58 }).yaw).toBeLessThan(bounce(110).yaw);
+    expect(bounce(110, { frames: 68 })).toEqual(normal);
   });
 });

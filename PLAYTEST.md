@@ -9,10 +9,10 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 2. Wyatt uses one Solo Classic session to check scoring instructions, impact direction, launch and respawn comfort.
 3. Use session E for arena and controller feel. Keep remote hit timing in the multiplayer checks.
 
-### GAME-11 · Center launch recovery
+### GAME-11 / GAME-12 · Center launch recovery
 
 1. On Sundial Station, use 80% turning and Steady Camera. Compare a normal ram with a boost ram near the center.
-2. After a strong launch, steer toward the platform. Check whether you can change course before the edge. Report a second airborne bounce separately.
+2. After a strong launch, steer toward the platform during the second bounce. Check whether the cart turns before landing. Repeat with the steering released and check for unwanted rotation.
 3. Repeat near the edge. Check that a clean hit can still knock a cart off.
 
 ### GAME-06 / GAME-07 · Turn sensitivity

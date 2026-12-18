@@ -271,27 +271,35 @@ function startCenterRecovery(cart, before, mass, impulse) {
   const pos = cart.body.translation();
   const center = Math.min(1, (16 - Math.hypot(pos.x, pos.z)) / 4);
   if (center > 0) {
-    cart.centerRecovery = { age: 0, rate: 9 * center * Math.min(1, excess / 15) };
+    const strength = center * Math.min(1, excess / 15);
+    cart.centerRecovery = { age: 0, strength, rate: 9 * strength };
   }
 }
 
 function stepCenterRecovery(cart, dt) {
   const recovery = cart.centerRecovery;
-  const v = cart.body.linvel();
-  const speed = planarSpeed(v);
-  const floor = CONFIG.cart.ramBoost.boostedMaxSpeed;
-  if (speed <= floor || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) {
+  if (cart.respawnAtMs != null || cart.isSuddenDeathSpectator) {
     cart.centerRecovery = null;
     return;
   }
   const from = Math.max(0.05, recovery.age);
   recovery.age += dt;
   const elapsed = Math.min(0.25, recovery.age) - from;
+  // The steering window outlasts the speed reduction. Never restart braking
+  // when the cart accelerates again on a second bounce.
+  if (recovery.age >= 1.1) cart.centerRecovery = null;
+  if (from >= 0.25 || !recovery.rate) return;
+  const v = cart.body.linvel();
+  const speed = planarSpeed(v);
+  const floor = CONFIG.cart.ramBoost.boostedMaxSpeed;
+  if (speed <= floor) {
+    recovery.rate = 0;
+    return;
+  }
   if (elapsed > 0) {
     const scale = Math.max(floor / speed, Math.exp(-recovery.rate * elapsed));
     cart.body.setLinvel({ x: v.x * scale, y: v.y, z: v.z * scale }, true);
   }
-  if (recovery.age >= 0.25) cart.centerRecovery = null;
 }
 
 function planarSpeed(v) {
@@ -847,7 +855,17 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
   if (axis.turn !== 0) {
     // * angvel is stable across linear impulses — safe to read from the cached scratch.
     const av = _scratchAngvel;
-    const desiredYawRate = axis.turn * CONFIG.driving.tankYawRate * controlFactor;
+    // Restore yaw only on launch bounces. Keep throttle, drift and the
+    // initial impact unchanged. Intentional hops use ordinary air control.
+    const recovery = cart.centerRecovery;
+    let steering = controlFactor;
+    if (recovery && groundBlend > 0 && !cart.hopAwaitingLand && !cart.pendingRam
+        && pos.y > CONFIG.fall.yThreshold) {
+      const fadeIn = THREE.MathUtils.smoothstep(recovery.age, 0.05, 0.15);
+      const fadeOut = 1 - THREE.MathUtils.smoothstep(recovery.age, 0.8, 1.1);
+      steering += (1 - steering) * 0.65 * recovery.strength * fadeIn * fadeOut;
+    }
+    const desiredYawRate = axis.turn * CONFIG.driving.tankYawRate * steering;
     const yawError = desiredYawRate - av.y;
     const torqueImpulseY = yawError * CONFIG.driving.yawResponsiveness * mass * dtFixed;
     _torqueImpulse.x = 0;
