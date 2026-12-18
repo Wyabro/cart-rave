@@ -71,8 +71,9 @@ try {
    window.recordKO=(s,x,y,z,contact)=>{
      kos.push({frame:frameNo,x,y,z,contact});
      if(drive) return;
+     const existing=s.getObjectByName("quarksKo");
      first.burst(s,x,y,z);
-     firstBatch??=scene.getObjectByName("quarksKo");
+     firstBatch??=s.children.find(o=>o.name==="quarksKo" && o!==existing);
      firstBatch.name="firstBatch";
      console.log("KO: "+JSON.stringify(kos.at(-1)));
    };

@@ -29,8 +29,17 @@ const _sparkColor = new THREE.Color();
 
 let _spawnCounter = 1;
 let experiment;
+let loadingExperiment;
 if (import.meta.env?.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).has("quarksKo")) {
-  import("./quarksKo.js").then((fx) => { experiment = fx; });
+  loadingExperiment = import("./quarksKo.js");
+}
+
+export async function prepareKoExperiment(scene) {
+  if (!loadingExperiment) return;
+  const fx = await loadingExperiment;
+  const finish = await fx.prepare(scene);
+  experiment = fx;
+  return finish;
 }
 
 /**

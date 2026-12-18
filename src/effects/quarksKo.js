@@ -7,12 +7,39 @@ import { updateSparks, clearSparks } from "./heavyRamSparks.js";
 
 const showImpacts = new URLSearchParams(window.location.search).get("quarksKo") === "3";
 export function updateImpacts(scene, carts, now) {
-  if (showImpacts && getCurrentLevelId() === "classicRecord" && getActiveRendererBackend() === "webgl") {
+  if (showImpacts && getCurrentLevelId() === "classicRecord") {
     updateSparks(scene, carts, now);
   }
 }
 
-// Development-only WebGL experiment. Share one atlas-free sprite batch across four KOs.
+// Development-only experiment. Share one sprite batch across four KOs.
+let gpu;
+export async function prepare(scene) {
+  if (getCurrentLevelId() !== "classicRecord") return;
+  if (getActiveRendererBackend() === "webgpu" && !gpu) {
+    const [quarks, { pulseUniforms, pulseMaterial }] = await Promise.all([
+      import("three.quarks/webgpu"), import("../webgpu/koPulseTsl.js"),
+    ]);
+    gpu = { quarks, tsl: { pulseUniforms, pulseMaterial } };
+  }
+  if (batch || new URLSearchParams(location.search).has("koCold")) return;
+  // Render the real resources in the loading pass, including the mirror.
+  const enhanced = ["2","3"].includes(new URLSearchParams(location.search).get("quarksKo"));
+  burst(scene, 0, -500, 0, enhanced ? { x: 0, z: 0, vx: 0, vz: 0, color: 0xffffff } : null);
+  systems[0].emitter.position.y = -500;
+  systems[0].emitter.updateMatrixWorld(true);
+  if (enhanced) accents[0].pulse.group.position.y = -500;
+  step(1/60);
+  const saved = batch.children.map(child => child.frustumCulled);
+  for (const child of batch.children) child.frustumCulled = false;
+  return () => {
+    batch.children.forEach((child, i) => { child.frustumCulled = saved[i]; });
+    systems[0].stop();
+    batch.visible = false;
+    if (enhanced) accents[0].pulse.group.visible = false;
+    cursor = remaining = 0;
+  };
+}
 let batch, material, cursor = 0, remaining = 0;
 const systems = [];
 const accents = [];
@@ -56,7 +83,7 @@ function createBurst(index) {
 }
 
 export function burst(scene, x, y, z, contact = null) {
-  if (getCurrentLevelId() !== "classicRecord" || getActiveRendererBackend() !== "webgl") return;
+  if (getCurrentLevelId() !== "classicRecord") return;
   if (!batch) {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 64;
@@ -73,7 +100,7 @@ export function burst(scene, x, y, z, contact = null) {
       map: new THREE.CanvasTexture(canvas), transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false,
     });
-    batch = new BatchedRenderer();
+    batch = getActiveRendererBackend() === "webgpu" ? new gpu.quarks.BatchedRenderer() : new BatchedRenderer();
     batch.name = "quarksKo";
     scene.add(batch);
   }
@@ -86,7 +113,7 @@ export function burst(scene, x, y, z, contact = null) {
   }
   const system = systems[cursor];
   if (contact) {
-    const accent = accents[cursor] ??= { pulse: createKoPulse(scene), color: new THREE.Color(), vx: 0, vz: 0 };
+    const accent = accents[cursor] ??= { pulse: createKoPulse(scene, getActiveRendererBackend() === "webgpu" ? gpu.tsl : null), color: new THREE.Color(), vx: 0, vz: 0 };
     accent.color.setHex(contact.color);
     const gain = Math.min(.36, 8 / Math.max(1, Math.hypot(contact.vx, contact.vz)));
     accent.vx = gain * contact.vx;
@@ -120,7 +147,8 @@ export function clear() {
   systems.length = 0;
   for (const accent of accents) accent?.pulse.dispose();
   accents.length = 0;
-  for (const child of batch.children) {
+  if (batch.dispose) batch.dispose();
+  else for (const child of batch.children) {
     child.dispose();
     child.material.dispose();
   }

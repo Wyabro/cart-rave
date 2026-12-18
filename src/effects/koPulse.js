@@ -1,13 +1,13 @@
 // One floor pulse and one camera-facing smoke sheet per pooled burst.
 import * as THREE from "three";
 
-export function createKoPulse(scene) {
+export function createKoPulse(scene, tsl = null) {
   const group = new THREE.Group();
   group.name = "koPulse";
   const geometry = new THREE.PlaneGeometry(1, 1);
-  const uniforms = { age: { value: 0 }, tint: { value: new THREE.Color() } };
+  const uniforms = tsl?.pulseUniforms() ?? { age: { value: 0 }, tint: { value: new THREE.Color() } };
   function layer(vertex, fragment) {
-    const mat = new THREE.ShaderMaterial({
+    const mat = tsl ? tsl.pulseMaterial(uniforms, group.children.length === 1) : new THREE.ShaderMaterial({
       uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `varying vec2 v; uniform float age;
         void main(){v=uv*2.-1.; ${vertex}}`,

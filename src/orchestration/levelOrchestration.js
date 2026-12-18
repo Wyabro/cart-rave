@@ -40,7 +40,7 @@ import { initSceneExtras, disposeSceneExtras } from "../sceneExtras.js";
 import { withDebrisWarmup } from "../effects/ambientParticles.js";
 import { installShatterProgramWarmup } from "../cartShatter.js";
 import { installCartProgramWarmup } from "../carts/cartRaveGltf.js";
-import { installKoHitmarkerProgramWarmup } from "../effects/koHitmarkerFx.js";
+import { installKoHitmarkerProgramWarmup, prepareKoExperiment } from "../effects/koHitmarkerFx.js";
 import { installWaterFxProgramWarmup } from "../effects/waterDeathFx.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
 import { getCurrentLevelId, setLevelSwapping, swapLoadedLevel } from "../levels/levelManager.js";
@@ -572,6 +572,7 @@ export function createLevelOrchestration(deps) {
       const revealedWarmupAnchors = [];
       /** @type {Array<{ obj: THREE.Object3D, visible: boolean, scale: THREE.Vector3, ims: Array<{ im: THREE.InstancedMesh, count: number, visible: boolean }> }>} */
       const revealedCargoBays = [];
+      const finishKoWarmup = import.meta.env.DEV && forPlay ? await prepareKoExperiment(scene) : null;
       if (forPlay) {
         GroceryPool.setPoolMeshesVisibleForWarmup(true);
         // * PORT-03A: Living Cargo bays on each cart use cloned cargoMat with per-instance
@@ -644,6 +645,7 @@ export function createLevelOrchestration(deps) {
           else render();
         });
       } finally {
+        finishKoWarmup?.();
         for (const entry of revealedCargoBays) {
           entry.obj.visible = entry.visible;
           entry.obj.scale.copy(entry.scale);
