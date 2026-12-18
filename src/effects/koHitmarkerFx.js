@@ -28,6 +28,10 @@ const _instMat = new THREE.Matrix4();
 const _sparkColor = new THREE.Color();
 
 let _spawnCounter = 1;
+let experiment;
+if (import.meta.env?.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).has("quarksKo")) {
+  import("./quarksKo.js").then((fx) => { experiment = fx; });
+}
 
 /**
  * Deterministic Mulberry32 PRNG for reproducible spark trajectories.
@@ -338,6 +342,9 @@ function seedSparks(slot, count, speedMin, speedMax, elevMin, elevMax, seed) {
  */
 export function spawnKoWorldHitmarker(scene, x, y, z, neonHex = 0xff2bd6, intensity = 1) {
   if (!scene) return;
+  if (experiment && new URLSearchParams(window.location.search).get("quarksKo") === "1") {
+    experiment.burst(scene, x, y, z);
+  }
   const lowQ = isLowQualityMode();
   const I = Math.min(1.2, Math.max(0.35, intensity));
   const seed = (_spawnCounter++ * 2654435761) >>> 0;
@@ -591,6 +598,7 @@ function triggerImpactFlashLight(scene, x, y, z, color, peakIntensity, durationM
  * @param {number} dt
  */
 export function updateKoHitmarkers(now, dt) {
+  experiment?.step(dt);
   if (_impactFlashLight && _impactFlashLight.intensity > 0) {
     const t = Math.min(1, Math.max(0, (now - _impactFlashStartMs) / Math.max(1, _impactFlashDurationMs)));
     const falloff = (1 - t) * (1 - t);
@@ -608,6 +616,7 @@ export function updateKoHitmarkers(now, dt) {
  * Return all live hitmarkers to the pool (level dispose / menu).
  */
 export function clearKoHitmarkers() {
+  experiment?.clear();
   if (_impactFlashLight) _impactFlashLight.intensity = 0;
   for (let i = activeSlots.length - 1; i >= 0; i -= 1) {
     releaseSlot(activeSlots[i]);
