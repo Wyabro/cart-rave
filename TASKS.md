@@ -10,6 +10,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| REPLAY-01 | Codex | Active | [Replay tools](docs/guides/replays.md). Preserve live controls, physics and networking. |
 | GAME-14 | Codex | Review | Classic attack and boost cues, feed, comeback text, combo receipt, assists and final 30 s leader arrow. No points or physics changes. Codex self-review index-B-XiJKXR. QA 3111, build, Solo receipt and two-client ram cues 5/5 passed. .diag-captures/game14/. Wyatt checks readability and assists in PLAYTEST.md. |
 | GAME-13 | Codex | Review | [Classic combat review](docs/planning/game-13-combat.md). Codex self-review a101b36f. Four Solo rounds and 17 clips in .diag-captures/combat13/. No gameplay changes. Wyatt reviews attack feedback. |
 | GFX-13 | Codex | Review | [Full match timings](docs/planning/ko-match-performance.md). Codex self-review ce9563e9. Four full matches and 12 launches. High first KO improved. Ultra stalled after scoring. Codex next to trace Ultra gaps on an idle PC. |
