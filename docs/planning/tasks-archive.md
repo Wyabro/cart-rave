@@ -102,3 +102,15 @@ Wyatt approved [Storerooms HDR](gfx-1d.md). The local workspace build index-U4is
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
 | FLOW-01 | Codex | Passed | Local index-Bjfwntdb. Cart Rave High Solo, 12 s. [Work guide](../guides/work-cycle.md). Codex reviewed 12 frames in .diag-captures/drives/run-NWhQP1/review.jpg against report.json. Three falls, follow view back by 5.1 and 8.2 s. Third recovery outside clip. Dark views coincide with falls. Recorder verified, camera comfort remains with Wyatt. 3,075 tests passed. Knip and remaining QA checks passed separately after listing FFmpeg. Codex owns future runs. |
+
+## Arena motion review
+
+| ID | Owner | State | Work and handoff |
+|---|---|---|---|
+| ARENA-FEEDBACK-03 | Codex | Passed | Preserved the approved Sundial ring fade and skyline. Added --horizon to scripts/review-drive.mjs. Local index-CtK4aqEy on 48b459f6. Nine Solo drives passed. Codex self-review below. |
+
+Run `npm run review:drive -- .diag-captures/motion-build zanzibar high 14 --horizon` and repeat with ultra. The route holds forward and turns left after one second. It requires at least three follow samples facing each landmark within about 20 degrees. Check actual visibility in the video.
+
+Local evidence under .diag-captures/drives in the arena-motion checkout. High run-JJlHWa recorded 12 ring and 11 city samples. Ultra run-IGAmhR recorded 13 and 14. In consecutive frames from 9.45 s on High and 7.65 s on Ultra, the ring crossed the view without a visible cut. Impact debris briefly crossed the Ultra view. No skyline defect was apparent in the sampled turns.
+
+Other High drives covered Sundial run-xEx6Yc, Night Shift run-SW3zZg, Cart Rave run-WHiRyK, Storerooms run-O3Xmdr and Red Rock Rim run-G6JtKz. Ultra covered Sundial run-IkAYg0 and Night Shift run-3Rnb5P. FFmpeg detected no black frames at a 98% picture threshold and 5% pixel threshold. Build and 3,085 tests passed. Regenerated the stale architecture map and passed the map and health checks. These runs do not measure release performance or replace independent review.
