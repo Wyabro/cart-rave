@@ -39,6 +39,13 @@ describe("PORT-02B-SHADER / PORT-03A warm-up RT, mirror pass & respawn cache par
     expect(levelOrchSrc).toContain("ramStreakProgramWarmup");
   });
 
+  it("keeps the Cart Rave WebGPU frame in both passes through deferred disposal", () => {
+    const rebuild = entitiesSrc.slice(entitiesSrc.indexOf("function rebuildCartVisualsIntoRoot"), entitiesSrc.indexOf("// * FIX-EMISSIVE — unconditional"));
+    expect(rebuild).toContain('getCurrentLevelId() === "classicRecord"');
+    expect(rebuild).toContain('getObjectByName?.("CartFrame")');
+    expect(rebuild).toContain("frame?.frustumCulled && frame.material?.isNodeMaterial");
+    expect(rebuild).toMatch(/frame\.frustumCulled = false;\s*requestAnimationFrame\(\(\) => requestAnimationFrame\(\(\) => \{ frame\.frustumCulled = true;/);
+  });
   it("defers cart-part material disposal and keeps classic pattern cache-key parity across shatter respawn so WebGLProgram.usedTimes never drops to 0 mid-round (PORT-03A / BASKET-PERF-02)", () => {
     const cartRaveGltfSrc = readFileSync(resolve(process.cwd(), "src/carts/cartRaveGltf.js"), "utf8");
     expect(shatterSrc).toContain("deferPartMaterialDispose");

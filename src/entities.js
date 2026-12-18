@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { getCurrentLevelId } from "./levels/levelManager.js";
 import { RAPIER } from "./physics/rapierInstance.js";
 import { buildCart } from "./carts/cart.js";
 import { normalizeThemeId } from "./carts/cartThemeConfig.js";
@@ -286,6 +287,13 @@ function rebuildCartVisualsIntoRoot(cart, scene) {
     allowFoil: cart.cartFoilAllowed === true,
     allowWebGpuTsl: true,
   });
+  // Keep the rebuilt frame in both passes until cleanupShatter releases
+  // the old material after two animation frames.
+  const frame = getCurrentLevelId() === "classicRecord" ? cart.mesh.getObjectByName?.("CartFrame") : null;
+  if (frame?.frustumCulled && frame.material?.isNodeMaterial && typeof requestAnimationFrame === "function") {
+    frame.frustumCulled = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => { frame.frustumCulled = true; }));
+  }
   // * FIX-EMISSIVE — unconditional, unlike the pattern re-apply above: the fresh build was born
   // * "classic" (prepareRaveGltfCart takes no patternId here), so a patterned cart must be
   // * restored to 1 as well as a classic one held at the trim. No recolor needed — the caller
