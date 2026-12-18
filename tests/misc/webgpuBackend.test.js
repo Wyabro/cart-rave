@@ -231,5 +231,15 @@ describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
     const upgraded = tsl.upgradeCartMaterialToTsl(cartMesh, patternUniforms, false);
     expect(/** @type {any} */ (upgraded)._isCartTslUpgraded).toBe(true);
     expect(cartMesh.material).toBe(upgraded);
+    const key = (color, mask = null) => {
+      const mesh = new THREE.Mesh(cartMesh.geometry, new THREE.MeshPhysicalMaterial({ color, roughness: 0.35 }));
+      const uniforms = { ...patternUniforms, uPatternMask: { value: mask } };
+      const material = tsl.upgradeCartMaterialToTsl(mesh, uniforms, false);
+      return /** @type {any} */ (material)._cartGraphKey;
+    };
+    const original = /** @type {any} */ (upgraded)._cartGraphKey;
+    expect(key(0xff2bd6)).toBe(original);
+    expect(key(0x22e6ff)).not.toBe(original);
+    expect(key(0xff2bd6, new THREE.Texture())).not.toBe(original);
   });
 });

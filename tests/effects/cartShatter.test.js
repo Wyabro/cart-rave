@@ -19,6 +19,21 @@ import { setQualityTier, getQualityTier } from "../../src/utils/qualityMode.js";
 
 const shatterSrc = readFileSync(new URL("../../src/cartShatter.js", import.meta.url), "utf8");
 
+it("retains only the frame selected for respawn and frees it on final cleanup", () => {
+  const frame = new THREE.MeshBasicMaterial();
+  const other = new THREE.MeshBasicMaterial();
+  const release = vi.spyOn(frame, "dispose");
+  const disposeOther = vi.spyOn(other, "dispose");
+  const part = material => ({ mesh: { material }, sharedGeometry: true });
+  const cart = { _shatterState: { parts: [part(frame), part(other)] } };
+  cleanupShatter(cart, null, { retainFrame: frame });
+  expect(release).not.toHaveBeenCalled();
+  expect(disposeOther).toHaveBeenCalledTimes(1);
+  cart._shatterState = { parts: [part(frame)] };
+  cleanupShatter(cart, null);
+  expect(release).toHaveBeenCalledTimes(1);
+});
+
 /** Minimal 2D canvas stub so procedural explosion texture builders run in Node Vitest. */
 function installCanvasStub() {
   const prevDoc = globalThis.document;

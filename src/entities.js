@@ -764,9 +764,28 @@ export function doRespawn(cart, callbacks) {
   // * Rebuilds the cart visual mesh into the existing root so camera / labels keep
   // * their references. No-op when the cart was not shattering.
   if (cart.isShattering || cart._shatterState) {
-    cleanupShatter(cart, sceneRef, { deferPartMaterialDispose: true });
+    // Keep only this cart's Ultra frame across the rebuild. A new TSL graph
+    // otherwise requests new main and mirror pipelines during driving.
+    const oldFrame = sceneRef && cart.mesh && getCurrentLevelId() === "classicRecord"
+      ? cart._shatterState?.parts?.find((/** @type {any} */ part) => part.mesh?.name === "CartFrame"
+        && part.mesh.material?._cartGraphKey)?.mesh
+      : null;
+    const retainFrame = oldFrame?.material;
+    cleanupShatter(cart, sceneRef, { deferPartMaterialDispose: true, retainFrame });
     if (cart.mesh && sceneRef) {
       rebuildCartVisualsIntoRoot(cart, sceneRef);
+      if (retainFrame) {
+        const frame = cart.mesh.getObjectByName?.("CartFrame");
+        const fresh = frame?.material;
+        if (fresh?._cartGraphKey === retainFrame._cartGraphKey && frame.geometry === oldFrame.geometry) {
+          retainFrame.userData = fresh.userData;
+          frame.material = retainFrame;
+          frame.onBeforeRender = oldFrame.onBeforeRender;
+          fresh.dispose();
+        } else {
+          retainFrame.dispose();
+        }
+      }
     }
   }
 

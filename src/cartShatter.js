@@ -1859,7 +1859,7 @@ export function cleanupShatter(cart, scene, opts = {}) {
     if (mat) {
       const mats = Array.isArray(mat) ? mat : [mat];
       for (const m of mats) {
-        if (!m || disposedMats.has(m) || m.userData?.isSharedMaterial) continue;
+        if (!m || m === opts?.retainFrame || disposedMats.has(m) || m.userData?.isSharedMaterial) continue;
         disposedMats.add(m);
       }
     }

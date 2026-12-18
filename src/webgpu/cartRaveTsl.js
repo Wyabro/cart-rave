@@ -878,9 +878,17 @@ export function upgradeCartMaterialToTsl(mesh, patternUniforms, useUv1) {
     dstMat.roughnessNode = clamp(baseRough.add(scuffAmt), 0.04, 1.0);
   }
 
-  // * Keep live uniform values in sync when applyCartPattern mutates patternUniforms later
+  // A respawn can reuse this graph only when its baked inputs still match.
+  // Dynamic pattern values come from the new cart's material cache.
+  /** @type {any} */ (dstMat)._cartGraphKey = JSON.stringify([
+    useUv1, hasUv0, hasPatUv, maskTex?.uuid, srcMat.map?.uuid,
+    srcMat.color?.toArray(), srcMat.emissive?.toArray(), srcMat.emissiveIntensity,
+    srcMat.roughness, wearU?.uWearScuff?.value, wearU?.uWearGrime?.value,
+  ]);
+  dstMat.userData.cartPatternUniforms = patternUniforms;
   const prevBeforeRender = mesh.onBeforeRender;
   mesh.onBeforeRender = function syncCartPatternTsl(renderer, scene, camera, geometry, material, group) {
+    const patternUniforms = dstMat.userData.cartPatternUniforms;
     uRepeat.value = patternUniforms.uPatternRepeat.value;
     uStrength.value = patternUniforms.uPatternStrength.value;
     uMulticolor.value = patternUniforms.uPatternMulticolor.value;

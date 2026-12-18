@@ -1,5 +1,31 @@
 # GFX-13 · Cart Rave match and loading tests
 
+## Ultra frame reuse · 0601d79a and local GFX-13 changes
+
+Respawn rebuilt the cart frame with a new Three.js shader graph. Chrome sometimes requested new render pipelines for the frame and its reflection. In the earlier 33086c5c diagnostic trace, two Material_tripo_part_0 requests followed a respawn. Chrome spent 708 ms in a WebGPU command flush within a 755 ms gap at 99.8 s. The trace measures GPU process time. It cannot isolate driver compilation from other queued work.
+
+The fix keeps the shattered frame material on the same cart in Cart Rave. It checks geometry and the shader inputs baked into the graph. It reads live pattern values from the rebuilt cart. A different graph or geometry uses the new material. Cleanup releases the unused material. WebGL, rematch cleanup, simulation, scoring and visual settings keep their existing paths.
+
+The current comparison used isolated 0601d79a before and after the change. Chrome 159 on a Ryzen 9 9900X and RTX 4090 ran at 1280 × 720 with quarksKo=3 and preparation enabled. Each condition used three complete 150 s Solo Classic rounds with three Hard bots and two extra launches. All rounds reached the podium with contacts, credited KOs and respawns. Fresh Chrome profiles used the same steering schedule. NPC encounters varied. The system and driver caches could persist. Separate video and profiler runs do not enter the table.
+
+| Median per run | Ultra before | Ultra after | High before | High after |
+|---|---:|---:|---:|---:|
+| FPS | 172.6 | 174.3 | 192.3 | 203.1 |
+| Slowest 1% FPS | 34.1 | 45.3 | 74.5 | 79.5 |
+| Slowest 0.1% FPS | 7.6 | 15.3 | 37.4 | 49.6 |
+| Worst gap (ms) | 707.1 | 144.2 | 171.3 | 144.7 |
+| Gaps above 50 / 100 ms | 24 / 7 | 24 / 3 | 2 / 2 | 1 / 1 |
+| First KO peak (ms) | 18.3 | 21.9 | 17.8 | 15.5 |
+| Median respawn peak (ms) | 48.2 | 50.3 | 11.3 | 10.8 |
+| Play to carts ready (s) | 14.32 | 14.36 | 12.38 | 10.82 |
+| Play to driving (s) | 20.36 | 20.38 | 19.24 | 17.57 |
+
+Ultra requested 24 frame pipelines across 120 returns before and zero across 123 returns after. The worst gaps were 380, 894 and 707 ms before and 154, 125 and 144 ms after. This supports the fix for long stalls. Average FPS and typical respawn times showed no clear improvement. The first driving frames and some later frames still exceeded 100 ms. Profile the opening HUD paint and remaining respawn CPU work separately. Keep midrange hardware, multiplayer graphics and long sessions open. Final minus initial JS heap samples varied from −12 to +37 MB after the change. Late sample minima were 140–151 MB versus 144–147 MB before. These samples cannot rule out leaks.
+
+Local evidence lives in .diag-captures/gfx13/. Open index.html for graphs, ranges and raw data. Only stock/accepted.txt and fixed/accepted.txt select runs. The monitor sampled every 10 s. The runner rejected competing automated jobs and CPU samples above 50%. See load.log, matrix.mjs, run.mjs and final.mjs. The profile directory contains the earlier diagnostic trace. The pre.ccr Solo Classic replay passed replay:verify with --ai on both versions at 8,983 steps with no difference. This Low WebGL check covers simulation only.
+
+## Earlier preparation comparison
+
 Codex self-review on ce9563e9. The isolated copy kept concurrent code edits out of the game. Other local capture work overlapped some tests. The results show what happened in these runs. They do not establish a causal FPS change.
 
 Each condition used a full 150-second Solo Classic match. One player used repeating steering and jump inputs. Three Hard bots chose their own actions. Chrome used the RTX 4090 at 1280 × 720. All four matches reached the podium. All 12 launches used the requested renderer and preset with four carts and no recorded page or console errors.
@@ -34,3 +60,7 @@ Run an isolated Vite copy on 127.0.0.1 port 5196. Use the current repo root for 
     node scripts/ko-match.mjs high cold 1 load
     node scripts/ko-match.mjs high cold 2 load
     node scripts/ko-match-summary.mjs
+
+## GFX-13 verification record
+
+Codex self-review checked frame ownership, graph inputs, live uniform binding, fallback disposal and the unchanged WebGL path. The integrated game sources matched the measured files after line ending normalization. Added cleanup and shader key checks. npm run qa passed 3,140 tests and npm run build passed (index-DB_2k7Cg). The separate Chrome recordings reached the podium. Local ultra.mp4 and high.mp4 align driving starts with the original on the left. The corresponding -sheet.jpg files sample driving, collisions, spills, destruction and returns. Encounters differ. Sampled views show intact carts, effects, crowds and lighting. Independent review remains open.
