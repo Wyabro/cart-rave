@@ -2205,6 +2205,7 @@ export function syncRemoteCartBodiesForPrediction(localSlotIndex, snapshot) {
     if (isFiniteVec3(snap.av)) cart.body.setAngvel({ x: snap.av[0], y: snap.av[1], z: snap.av[2] }, true);
     // A predicted impulse belongs to the discarded future, not this host pose.
     cart.pendingRam = null;
+    cart.centerRecovery = null;
   }
 }
 

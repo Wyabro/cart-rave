@@ -262,6 +262,38 @@ export function ramLaunchScale(velocity, impulse, mass) {
   return (Math.sqrt(b * b + a * (target - current) * (target + current)) - b) / a;
 }
 
+// Preserve impact for 50 ms, then shed only excess horizontal speed for
+// 200 ms. The host owns this transient, just like the queued ram itself.
+function startCenterRecovery(cart, before, mass, impulse) {
+  const after = Math.hypot(before.x + impulse.x / mass, before.z + impulse.z / mass);
+  const excess = after - Math.max(CONFIG.ramming.launchSoftStart, planarSpeed(before));
+  if (!(excess > 0)) return;
+  const pos = cart.body.translation();
+  const center = Math.min(1, (16 - Math.hypot(pos.x, pos.z)) / 4);
+  if (center > 0) {
+    cart.centerRecovery = { age: 0, rate: 9 * center * Math.min(1, excess / 15) };
+  }
+}
+
+function stepCenterRecovery(cart, dt) {
+  const recovery = cart.centerRecovery;
+  const v = cart.body.linvel();
+  const speed = planarSpeed(v);
+  const floor = CONFIG.cart.ramBoost.boostedMaxSpeed;
+  if (speed <= floor || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) {
+    cart.centerRecovery = null;
+    return;
+  }
+  const from = Math.max(0.05, recovery.age);
+  recovery.age += dt;
+  const elapsed = Math.min(0.25, recovery.age) - from;
+  if (elapsed > 0) {
+    const scale = Math.max(floor / speed, Math.exp(-recovery.rate * elapsed));
+    cart.body.setLinvel({ x: v.x * scale, y: v.y, z: v.z * scale }, true);
+  }
+  if (recovery.age >= 0.25) cart.centerRecovery = null;
+}
+
 function planarSpeed(v) {
   return Math.hypot(v.x, v.z);
 }
@@ -5517,15 +5549,23 @@ export function runFixedPhysicsStep({
 
   // 4. Pending ramming impulses
   for (const cart of allCarts || []) {
-    if (!cart?.body || !cart.pendingRam) continue;
+    if (!cart?.body) continue;
+    if (!cart.pendingRam) {
+      if (isHost && cart.centerRecovery) stepCenterRecovery(cart, dt);
+      continue;
+    }
+    cart.centerRecovery = null;
     const { impulse, totalSteps } = cart.pendingRam;
     const denom = Math.max(1, totalSteps);
     _pendingRamStepImpulse.x = impulse.x / denom;
     _pendingRamStepImpulse.y = impulse.y / denom;
     _pendingRamStepImpulse.z = impulse.z / denom;
-    const scale = ramLaunchScale(cart.body.linvel(), _pendingRamStepImpulse, getBodyMass(cart.body));
+    const before = cart.body.linvel();
+    const mass = getBodyMass(cart.body);
+    const scale = ramLaunchScale(before, _pendingRamStepImpulse, mass);
     _pendingRamStepImpulse.x *= scale;
     _pendingRamStepImpulse.z *= scale;
+    if (isHost && scale < 1) startCenterRecovery(cart, before, mass, _pendingRamStepImpulse);
     cart.body.applyImpulse(_pendingRamStepImpulse, true);
     cart.pendingRam.remainingSteps--;
     // * Massive hit spills groceries even if the cart stays upright.
@@ -5545,6 +5585,7 @@ export function runFixedPhysicsStep({
     for (const cart of allCarts || []) {
       if (cart?.body && !cart.isSuddenDeathSpectator) {
         const firedId = applyLevelAcLauncher(cart, now);
+        if (firedId) cart.centerRecovery = null;
         if (firedId && !callbacks?.isReconcileReplay) {
           callbacks?.onAcLauncherFired?.(firedId, cart);
         }

@@ -586,6 +586,7 @@ export function resetCartTransientState(cart) {
   cart.fallEntryPos = null;
   cart.fallEntryTimeMs = null;
   cart.pendingRam = null;
+  cart.centerRecovery = null;
   cart.ramBoostActiveUntilMs = 0;
   cart.ramBoostDurationMs = 0;
   cart.ramBoostStreakCarry = 0;
