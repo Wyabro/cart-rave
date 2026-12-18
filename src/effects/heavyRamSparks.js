@@ -14,7 +14,7 @@ const hot = new THREE.Color(3.6, 2.6, 1.3);
 const sprays = [];
 let mesh, cursor = 0;
 
-function emit(scene, hit, now, speed) {
+function ensureMesh(scene) {
   if (!mesh) {
     mesh = new THREE.InstancedMesh(
       new THREE.ConeGeometry(.038, 1, 4),
@@ -29,16 +29,34 @@ function emit(scene, hit, now, speed) {
     for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, i % 4 ? amber : hot);
     scene.add(mesh);
   }
+}
+
+// Compile the instanced spark material during the same hidden draw as the KO.
+export function prepareSparks(scene) {
+  ensureMesh(scene);
+  mesh.count = 1;
+  mesh.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -500, 0));
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.visible = true;
+  return () => {
+    if (mesh) mesh.visible = false;
+  };
+}
+
+function emit(scene, hit, now, speed) {
+  ensureMesh(scene);
   const spray = sprays[cursor] ??= { velocities: new Float32Array(COUNT * 3) };
   cursor = (cursor + 1) % 4;
   spray.hit = hit;
   spray.start = now;
   const angle = Math.atan2(hit.vz, hit.vx);
   for (let i = 0; i < COUNT; i++) {
-    const a = angle + (i / COUNT - .5) * 1.65;
-    const v = Math.min(22, speed * .82) * (.52 + .48 * ((i * 13) % 23) / 22);
+    // A narrow hot core leads the wider amber spray.
+    const core = i % 4 === 0;
+    const a = angle + (i / COUNT - .5) * (core ? .54 : 1.65);
+    const v = Math.min(22, speed * .82) * (core ? 1 : .42 + .42 * ((i * 13) % 23) / 22);
     spray.velocities[i*3] = Math.cos(a) * v;
-    spray.velocities[i*3+1] = 1 + (i * 7 % 17) * .41;
+    spray.velocities[i*3+1] = 1 + (i * 7 % 17) * (core ? .14 : .41);
     spray.velocities[i*3+2] = Math.sin(a) * v;
   }
 }

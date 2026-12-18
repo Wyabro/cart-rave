@@ -38,7 +38,7 @@ export function pulseMaterial({ age, tint }, ring) {
     const d = abs(r.sub(.95).add(fade.mul(fade).mul(.86)));
     const line = smoothstep(.005,fwidth(r).add(.012),d).oneMinus();
     mat.colorNode = tint.add(.18);
-    mat.opacityNode = line.add(exp(d.mul(-26)).mul(.42)).mul(fade);
+    mat.opacityNode = line.add(exp(d.mul(-26)).mul(.42)).mul(fade).mul(fade);
   } else {
     const center = modelViewMatrix.mul(vec4(0,0,0,1));
     const xy = positionLocal.xy.mul(age.mul(4).add(2.5)).add(vec2(0,age.mul(1.4).add(.7)));
@@ -46,8 +46,9 @@ export function pulseMaterial({ age, tint }, ring) {
     const p = v.mul(3).sub(vec2(age,age.mul(2)));
     const n = noise(p).mul(.6).add(noise(p.mul(2.4)).mul(.3)).add(noise(p.mul(5)).mul(.1));
     const cloud = smoothstep(.18,.65,n.sub(dot(v,v).mul(.45))).mul(smoothstep(.55,1,r).oneMinus());
-    mat.colorNode = tint.add(.32);
-    mat.opacityNode = cloud.mul(smoothstep(.02,.64,age).oneMinus()).mul(.62);
+    const heat = smoothstep(-.55,.45,v.y).oneMinus().mul(smoothstep(.04,.34,age).oneMinus());
+    mat.colorNode = tint.mul(heat.add(.72)).add(.14).add(heat.mul(.42));
+    mat.opacityNode = cloud.mul(smoothstep(.02,.54,age).oneMinus()).mul(.52);
   }
   return mat;
 }

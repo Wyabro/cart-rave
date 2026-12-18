@@ -3,12 +3,18 @@ import * as THREE from "three";
 import { BatchedRenderer, ParticleSystem, ConstantValue, IntervalValue, PointEmitter } from "three.quarks";
 import { getCurrentLevelId } from "../levels/levelManager.js";
 import { createKoPulse } from "./koPulse.js";
-import { updateSparks, clearSparks } from "./heavyRamSparks.js";
+import { updateSparks, clearSparks, prepareSparks } from "./heavyRamSparks.js";
+import { settingsStore } from "../stores/settingsStore.js";
 
-const showImpacts = new URLSearchParams(window.location.search).get("quarksKo") === "3";
+const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+function effectsEnabled() {
+  return settingsStore.getState().impactFlashesEnabled !== false && !reducedMotion?.matches;
+}
+let showImpacts = false;
 export function updateImpacts(scene, carts, now) {
   if (showImpacts && getCurrentLevelId() === "classicRecord") {
-    updateSparks(scene, carts, now);
+    if (effectsEnabled()) updateSparks(scene, carts, now);
+    else clearSparks();
   }
 }
 
@@ -16,6 +22,8 @@ export function updateImpacts(scene, carts, now) {
 let gpu;
 export async function prepare(scene) {
   if (getCurrentLevelId() !== "classicRecord") return;
+  const mode = new URLSearchParams(location.search).get("quarksKo");
+  showImpacts = mode === "3";
   if (getActiveRendererBackend() === "webgpu" && !gpu) {
     const [quarks, { pulseUniforms, pulseMaterial }] = await Promise.all([
       import("three.quarks/webgpu"), import("../webgpu/koPulseTsl.js"),
@@ -24,8 +32,9 @@ export async function prepare(scene) {
   }
   if (batch || new URLSearchParams(location.search).has("koCold")) return;
   // Render the real resources in the loading pass, including the mirror.
-  const enhanced = ["2","3"].includes(new URLSearchParams(location.search).get("quarksKo"));
-  burst(scene, 0, -500, 0, enhanced ? { x: 0, z: 0, vx: 0, vz: 0, color: 0xffffff } : null);
+  const enhanced = mode === "2" || showImpacts;
+  const finishSparks = showImpacts ? prepareSparks(scene) : null;
+  emitBurst(scene, 0, -500, 0, enhanced ? { x: 0, z: 0, vx: 0, vz: 0, color: 0xffffff } : null);
   systems[0].emitter.position.y = -500;
   systems[0].emitter.updateMatrixWorld(true);
   if (enhanced) accents[0].pulse.group.position.y = -500;
@@ -33,6 +42,7 @@ export async function prepare(scene) {
   const saved = batch.children.map(child => child.frustumCulled);
   for (const child of batch.children) child.frustumCulled = false;
   return () => {
+    finishSparks?.();
     batch.children.forEach((child, i) => { child.frustumCulled = saved[i]; });
     systems[0].stop();
     batch.visible = false;
@@ -63,7 +73,11 @@ function createBurst(index) {
           p.velocity.x = p.velocity.x * .58 + vx;
           p.velocity.z = p.velocity.z * .58 + vz;
           p.rotation = Math.atan2(p.velocity.y, p.velocity.x);
-          p.color.set(color.r * 3, color.g * 3, color.b * 3, 1);
+          // Short bright chips separate from the longer cart-colored fragments.
+          const chip = showImpacts && p.velocity.y > 6;
+          if (chip) p.life *= .56;
+          const heat = chip ? 1.15 : 0;
+          p.color.set(color.r * 3 + heat, color.g * 3 + heat, color.b * 3 + heat, 1);
           return;
         }
         p.rotation = Math.atan2(p.velocity.y, p.velocity.x);
@@ -83,7 +97,11 @@ function createBurst(index) {
 }
 
 export function burst(scene, x, y, z, contact = null) {
-  if (getCurrentLevelId() !== "classicRecord") return;
+  if (getCurrentLevelId() !== "classicRecord" || !effectsEnabled()) return;
+  emitBurst(scene, x, y, z, contact);
+}
+
+function emitBurst(scene, x, y, z, contact) {
   if (!batch) {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 64;

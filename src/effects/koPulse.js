@@ -36,7 +36,9 @@ export function createKoPulse(scene, tsl = null) {
       vec2 p=v*3.-vec2(age,age*2.);
       float n=.6*noise2(p)+.3*noise2(p*2.4)+.1*noise2(p*5.);
       float cloud=smoothstep(.18,.65,n-.45*dot(v,v))*(1.-smoothstep(.55,1.,length(v)));
-      gl_FragColor=vec4(tint+.32,cloud*(1.-smoothstep(.02,.64,age))*.62);
+      // Light the smoke from below, then let the upper wisps cool.
+      float heat=(1.-smoothstep(-.55,.45,v.y))*(1.-smoothstep(.04,.34,age));
+      gl_FragColor=vec4(tint*(.72+heat)+.14+.42*heat,cloud*(1.-smoothstep(.02,.54,age))*.52);
     }`);
   layer(`gl_Position=projectionMatrix*modelViewMatrix*vec4(position.x*12.,0.,-position.y*12.,1.);`, `
     void main(){
@@ -44,7 +46,7 @@ export function createKoPulse(scene, tsl = null) {
       float t=min(age/.65,1.);
       float d=abs(r-(.95-.86*(1.-t)*(1.-t)));
       float line=1.-smoothstep(.005,.012+fwidth(r),d);
-      gl_FragColor=vec4(tint+.18,(line+exp(-26.*d)*.42)*(1.-t));
+      gl_FragColor=vec4(tint+.18,(line+exp(-26.*d)*.42)*(1.-t)*(1.-t));
     }`);
   scene.add(group);
   return {
