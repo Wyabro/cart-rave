@@ -91,6 +91,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 | MODE-02 | Codex | Planned | Use MODE-01 for Checkout Rush in both formats. Test pickups, ram spills, theft, banking and bot decisions. |
 | CAMP-01 | Codex | Planned | Design Solo Shift Cups across all three modes. Specify standings, rival bosses, mastery rewards and saved progress for implementation. |
 | MODE-03 | Codex | Deferred | Consider Aisle Sprint and dedicated tracks after launch. |
+| STEAM-PLAY | Codex | Review | Codex self-review index-18WJqKmi. src/ui/updatePrompt.js and tests/desktopCompat.test.js. Chrome before and after with browser and simulated desktop prompts. Tab stays on the two buttons. Escape restores menu focus. No styling or gameplay changes. 268 UI and desktop tests, typecheck and build passed. Codex next for packaged desktop and controller checks. Independent review open. |
 | STEAM-01 | Wyatt | Ready | Start Steamworks onboarding privately. Arrange a second Windows PC. Decide price, browser features and unlock transfer before store publication. |
 | REVIEW | DeepSeek | Standby | Take a specific reproduction or design question when requested. Return findings to the owner. |
 
