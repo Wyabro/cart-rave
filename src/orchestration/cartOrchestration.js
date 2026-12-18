@@ -1,6 +1,7 @@
 // cartOrchestration.js — cart spawn/teardown, labels, boost/hop/ram, NPC, juice/FX (MAIN-1 Lever E)
 // Mechanical extract from main(); charge SFX + destroySessionCarts stay on teardown/bridge paths.
 
+import { noteSpill } from "../scoring/combatFeedback.js";
 import * as THREE from "three";
 import { CSS2DObject } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import { RAPIER, isRapierExclusive } from "../physics/rapierInstance.js";
@@ -803,6 +804,7 @@ function triggerSpillNetcode(slotIndex, pos, quat, vel, cargoBay, count, eventId
   Netcode.sendP2PEvent(spillPayload);
   const localSlot = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
   if (shouldCreditLocalSpill(attackerSlotIndex, localSlot)) {
+    noteSpill(slotIndex);
     creditLocalSpillCause();
   }
 }
@@ -982,6 +984,7 @@ function positionNameLabels() {
   // * frame is cheap and keeps phase-driven states live (countdown personality
   // * intro collapsing at GO, host glyph moving on migration).
   updateNameLabels();
+  HUD.updateLeaderDirection(camera, localCartForConnId(), allCarts[HUD.getLeaderSlotIndex()]);
   for (let i = 0; i < nameLabels.length; i++) {
     const label = nameLabels[i];
     const cart = allCarts[i];

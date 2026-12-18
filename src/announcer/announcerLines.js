@@ -77,9 +77,9 @@ export const ANNOUNCER_LINES = {
       "{name} HAS THE WHEEL!",
     ],
     comeback: [
-      "WHAT A COMEBACK!",
+      "{leader} TAKES THE LEAD!",
       "{leader} CAME BACK FROM THE DEAD!",
-      "NICE COMEBACK!",
+      "NICE COMEBACK, {leader}!",
     ],
     cleanup_aisle: [
       "CLEANUP ON AISLE 5!",

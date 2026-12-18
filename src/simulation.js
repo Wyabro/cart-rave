@@ -1,5 +1,6 @@
 // simulation.js — core physics + arcade driving simulation (extracted)
 
+import { noteHit } from "./scoring/combatFeedback.js";
 import { yawFromQuaternion, wrapAngleRad } from "./physics/cartHeading.js";
 export { yawFromQuaternion, headingYawFromQuat, wrapAngleRad } from "./physics/cartHeading.js";
 import * as THREE from "three";
@@ -1642,6 +1643,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     const slotA = rammer.slotIndex;
     const slotB = victim.slotIndex;
     if (slotA >= 0 && slotB >= 0) {
+      if (callbacks?.localCart === rammer && !callbacks.isReconcileReplay) noteHit(slotB, isRammerBoosting);
       queueHostCollisionEvent({
         slotA,
         slotB,

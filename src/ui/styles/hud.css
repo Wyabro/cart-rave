@@ -62,6 +62,7 @@
 }
 
 /* ── Screen regions — each zone owns position + stacking; children stay static ── */
+#hud .hud-outgoing-ram:not([hidden]),
 #hud .hud-incoming-ram:not([hidden]) {
   position: absolute;
   top: 51%;
@@ -79,6 +80,20 @@
   text-transform: uppercase;
   pointer-events: none;
 }
+#hud .hud-scoreCrown[data-bearing]:not([data-bearing=""])::after {
+  content: attr(data-bearing);
+  font: bold 1.15em/1 system-ui;
+  transform: rotate(8deg);
+}
+#hud .hud-outgoing-ram:not([hidden]) {
+  --ram-color: var(--color-cyan);
+  left: auto;
+  right: max(var(--hud-pad), env(safe-area-inset-right, 0px));
+  border-left: 0;
+  border-right: 5px solid var(--ram-color);
+  text-align: right;
+}
+#hud .hud-outgoing-ram strong,
 #hud .hud-incoming-ram strong {
   color: var(--ram-color);
   font: 1.22em/1.15 var(--hud-ui);

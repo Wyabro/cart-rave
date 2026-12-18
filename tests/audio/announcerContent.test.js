@@ -37,7 +37,7 @@ describe("announcer content contract", () => {
   });
 
   it("keeps the requested rerecord copy contract", () => {
-    expect(ANNOUNCER_LINES.en.comeback).toContain("NICE COMEBACK!");
+    expect(ANNOUNCER_LINES.en.comeback.every(line => line.includes("{leader}"))).toBe(true);
     expect(ANNOUNCER_LINES.en.leader_down).toContain("LEADER TOPPLED!");
     expect(ANNOUNCER_LINES.en.cleanup_aisle).toContain("CLEANUP ON AISLE 5!");
     expect(ANNOUNCER_LINES.en.directive_flash_sale).toEqual(["RAMS HIT 50% HARDER"]);

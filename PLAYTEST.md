@@ -9,12 +9,13 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 2. Wyatt uses one Solo Classic session to check scoring instructions, impact direction, launch and respawn comfort.
 3. Use session E for arena and controller feel. Keep remote hit timing in the multiplayer checks.
 
-### GAME-13 · Classic combat
+### GAME-13 / GAME-14 · Classic combat
 
 1. Use Solo Classic with 80% turning and Steady Camera. Keep the default settings unchanged for other profiles.
 2. On Sundial Station, ram a cart across the center. Repeat toward the edge. Before you check the score, say who lost cargo and how many points you expect.
 3. In The Storerooms, release Shift before a corner attack. Repeat with Shift held until contact. Say which hit used boost and why. Check the points and the match receipt.
 4. Repeat both attacks with sound. Record the first wrong prediction, a close miss and whether you want another round. Use a controller for the second set.
+5. Check the right-side hit and spill message against the left-side incoming warning. Let another cart finish your target within three seconds. Look for ASSIST without points. In the last 30 seconds, check the arrow beside the leader's crown from more than 8 m away. Check that the receipt includes the best multiplier even if that chain earned no knockout.
 
 ### GAME-11 / GAME-12 · Center launch recovery
 
@@ -110,3 +111,4 @@ rooms drive Classic until the room picker lands.
 Append one line per session with date, build, setup, passed IDs, failed IDs and owner.
 Return bugs to the responsible owner in [TASKS.md](TASKS.md).
 2026-12-17 · GAME-13 · a101b36f · Chrome Solo Classic, 80% turning, Steady Camera. Four automated rounds reached the receipt. Human verdict pending. Wyatt reviews [combat findings](docs/planning/game-13-combat.md).
+2026-12-17 · GAME-14 · index-B-XiJKXR · Chrome Solo Classic, The Storerooms, 80% turning, Steady Camera. Named boost spill and 2× receipt passed. Local two-client ram cue checks passed 5/5. Wyatt checks human readability. Independent review open.

@@ -1,3 +1,5 @@
+import { noteFall, resetCombatFeedback } from "./combatFeedback.js";
+
 /**
  * matchStats.js — per-match counters for KO/death/combo spine.
  *
@@ -47,6 +49,7 @@ let localSlotIndex = -1;
  * @returns {void}
  */
 export function resetMatchStats() {
+  resetCombatFeedback();
   stats = emptyStats();
 }
 
@@ -102,6 +105,7 @@ export function snapshotMatchStats() {
  */
 export function recordKoForMatchStats(koEvent, localSlot = localSlotIndex) {
   if (!koEvent) return;
+  noteFall(koEvent, localSlot);
   const victim = koEvent.victimSlotIndex;
   if (Number.isFinite(victim) && victim >= 0 && victim < 4) {
     stats.deaths += 1;

@@ -2,6 +2,7 @@
 // Mechanical extract from main(); round-lifecycle state lives here. Teardown/bridge
 // keys are returned as bound methods for buildSessionBridgeContext (gameSession does not own them).
 
+import { combatSummary } from "../scoring/combatFeedback.js";
 import * as CameraMod from "../camera.js";
 import * as Netcode from "../netcode.js";
 import * as GameState from "../stores/gameStore.js";
@@ -686,13 +687,8 @@ function updateResultsOverlay() {
     if (receipt) {
       receipt.replaceChildren();
       const snap = snapshotMatchStats();
-      const comboLabel = snap.maxComboTier >= 3
-        ? "CARNAGE"
-        : snap.maxComboTier >= 2
-          ? "RAMPAGE"
-          : snap.maxComboTier >= 1
-            ? "STREAK"
-            : "—";
+      const bestTier = Math.max(combatSummary.bestTier, snap.maxComboTier);
+      const comboLabel = bestTier ? CONFIG.combo.tiers[bestTier].multiplier.toFixed(1) + "×" : "—";
       const myScore = myPodiumSlotIdx >= 0 ? Number(scores[myPodiumSlotIdx] ?? 0) : 0;
 
       const hd = document.createElement("div");
@@ -710,6 +706,7 @@ function updateResultsOverlay() {
         ["BEST COMBO", comboLabel],
         ["TIMES BODIED", String(snap.localDeaths)],
       ];
+      if (combatSummary.assists) lines.push(["ASSISTS", String(combatSummary.assists)]);
       if (snap.leaderDowns > 0) lines.push(["LEADER DOWNS", String(snap.leaderDowns)]);
       if (snap.criticalKos > 0) lines.push(["CRITICALS", String(snap.criticalKos)]);
 

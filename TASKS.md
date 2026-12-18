@@ -10,6 +10,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| GAME-14 | Codex | Review | Classic attack and boost cues, feed, comeback text, combo receipt, assists and final 30 s leader arrow. No points or physics changes. Codex self-review index-B-XiJKXR. QA 3111, build, Solo receipt and two-client ram cues 5/5 passed. .diag-captures/game14/. Wyatt checks readability and assists in PLAYTEST.md. |
 | GAME-13 | Codex | Review | [Classic combat review](docs/planning/game-13-combat.md). Codex self-review a101b36f. Four Solo rounds and 17 clips in .diag-captures/combat13/. No gameplay changes. Wyatt reviews attack feedback. |
 | GFX-13 | Codex | Review | [Full match timings](docs/planning/ko-match-performance.md). Codex self-review ce9563e9. Four full matches and 12 launches. High first KO improved. Ultra stalled after scoring. Codex next to trace Ultra gaps on an idle PC. |
 | GFX-12 | Codex | Review | Cart Rave dev KO warmup, native Ultra pulse and scripts/ko-first-frame.mjs. Codex self-review. 3101 tests and build passed. 3 runs per condition at 720p, fixed Solo first KO median High 61.2 to 9.4 ms, Ultra 115.3 to 11.8 ms. No new KO programs or pipelines. .diag-captures/ko12/index.html. Wyatt reviews visuals. Loading cost and midrange open. |

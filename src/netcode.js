@@ -1,5 +1,6 @@
 // netcode.js — partyserver + WebRTC networking, interpolation, host/client authority (extracted)
 
+import { noteHit, noteSpill } from "./scoring/combatFeedback.js";
 import PartySocket from "partysocket";
 import * as THREE from "three";
 import * as GameState from "./stores/gameStore.js";
@@ -2383,6 +2384,8 @@ function replayHostCollisionFx(msg, callbacks) {
   if (markPresentationEid(seenCollisionPresentationEids, msg.eid, nowFx)) return;
   const slotA = Number.isFinite(msg.slotA) ? msg.slotA : -1;
   const rammerSlot = Number.isFinite(msg.rammerSlot) ? msg.rammerSlot : undefined;
+  if (rammerSlot >= 0 && rammerSlot === strictSlotIndexForConn(youConnId) && Number.isInteger(msg.slotB)
+      && GameState.getRoundState().phase === "running") noteHit(slotB, Boolean(msg.isBoosting));
   const pairKey = collisionFxPairKey(
     slotA,
     slotB,
@@ -5182,6 +5185,7 @@ function handleRemoteSpill(msg) {
   }
 
   if (shouldCreditLocalSpill(msg.attackerSlotIndex, localSlot)) {
+    noteSpill(idx);
     callbacks.onLocalSpillCredit?.();
   }
 }

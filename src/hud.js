@@ -1,3 +1,4 @@
+import { attackNotice, noteCombo } from "./scoring/combatFeedback.js";
 import "./ui/styles/tokens.css";
 import "./ui/styles/hud.css";
 import {
@@ -354,6 +355,26 @@ export function resolveLobbyLaneStatus(opts) {
  * place — the scoreboard's `isLeader` and the cart's crown can never disagree.
  */
 let _leaderSlotIndex = -1;
+let finalClassicSeconds = false;
+
+// Keep the compass attached to the sole leader's existing score box.
+export function updateLeaderDirection(camera, local, leader) {
+  const basis = camera?.matrixWorld?.elements;
+  const from = local?.mesh?.position;
+  const to = leader?.mesh?.position;
+  let arrow = "";
+  if (finalClassicSeconds && !_zoneScoringActive && basis && from && to && local !== leader
+      && !local.respawnAtMs && !leader.respawnAtMs && !local.isShattering && !leader.isShattering
+      && local.mesh.visible && leader.mesh.visible) {
+    const dx = to.x - from.x, dz = to.z - from.z;
+    const bearing = Math.atan2(dx, -dz) - Math.atan2(-basis[8], basis[10]);
+    if (dx * dx + dz * dz > 64) arrow = "↑↗→↘↓↙←↖"[(Math.round(bearing * 4 / Math.PI) + 8) % 8];
+  }
+  for (const entry of elements.scoreBoxes || []) {
+    const value = entry.slotIndex === _leaderSlotIndex ? arrow : "";
+    if (entry.crown && (entry.crown.dataset.bearing || "") !== value) entry.crown.dataset.bearing = value;
+  }
+}
 
 /** Watches the transaction-log rows so the receipt hides itself when empty. */
 let _feedRowObserver = null;
@@ -539,7 +560,7 @@ export function pickKillFeedVerb(hit) {
     const critVerbs = ["STEAMROLLED", "OBLITERATED", "FLATTENED"];
     return critVerbs[Math.floor(Math.random() * critVerbs.length)];
   }
-  const verbs = ["YEETED", "RAMMED", "BOOSTED OFF", "LAUNCHED", "BODIED", "PUNTED"];
+  const verbs = ["YEETED", "RAMMED", "LAUNCHED", "BODIED", "PUNTED"];
   return verbs[Math.floor(Math.random() * verbs.length)];
 }
 
@@ -887,6 +908,7 @@ function updateStatus(roundState) {
  * @param {any} roundState
  */
 function updateTimer(roundState) {
+  finalClassicSeconds = false;
   if (_options.detectGameMode?.() === "testdrive") {
     setHudDisplay(elements.timer, "none", "timer");
     if (elements.timerNum) elements.timerNum.textContent = "";
@@ -917,6 +939,7 @@ function updateTimer(roundState) {
     const remainingMs = isSuddenDeath
       ? 0
       : (getRoundRemainingMs(roundStartedAtMs || 0, totalRoundMs, adjustedNow() - hostStallMs) ?? totalRoundMs);
+    finalClassicSeconds = !isSuddenDeath && remainingMs > 0 && remainingMs <= 30000;
     const seconds = clampInt(Math.ceil(remainingMs / 1000), 0, Math.ceil(totalRoundMs / 1000));
     const minutes = Math.floor(seconds / 60);
     const secondsPart = seconds % 60;
@@ -2549,6 +2572,11 @@ export function init(options) {
   elements.incomingRam.className = "hud-incoming-ram";
   elements.incomingRam.append(document.createElement("strong"), document.createElement("span"));
   elements.root.appendChild(elements.incomingRam);
+  elements.attack = document.createElement("div");
+  elements.attack.className = "hud-outgoing-ram";
+  elements.attack.hidden = true;
+  elements.attack.append(document.createElement("strong"), document.createElement("span"));
+  elements.root.appendChild(elements.attack);
   clearIncomingRam();
 
   // * FEEL-IMPACT-1: 1-frame Duotone KO / ram rim impact-frame overlay (presentation-only).
@@ -2584,6 +2612,7 @@ export function init(options) {
   const boostLabel = document.createElement("span");
   boostLabel.className = "hud-boost-label";
   boostLabel.textContent = "BOOST";
+  elements.boostLabel = boostLabel;
   const boostTrack = document.createElement("div");
   boostTrack.className = "hud-boost-track";
   elements.boostFill = document.createElement("i");
@@ -2724,6 +2753,18 @@ export function update({
   const escOpen = isEscOverlayVisible();
   const suppressHud = escOpen || roundPhase === "podium";
   if (menuVisible || roundPhase !== "running") clearIncomingRam();
+  const attack = elements.attack;
+  if (attack) {
+    const notice = !menuVisible && !suppressHud && roundPhase === "running" && !_zoneScoringActive && attackNotice();
+    if (attack.hidden === Boolean(notice)) attack.hidden = !notice;
+    if (notice && attack.lastNotice !== notice) {
+      attack.lastNotice = notice;
+      attack.firstChild.textContent = netSlots?.[notice.slot]?.name || "P" + (notice.slot + 1);
+      const result = notice.boosted ? "BOOST HIT" : "HIT";
+      attack.lastChild.textContent = notice.assist ? "ASSIST" : notice.spill
+        ? (notice.hit ? result + " · SPILL" : "CARGO SPILLED") : result;
+    }
+  }
 
   updateMenuButtonVisibility(menuVisible);
   setHudSuppressed(suppressHud);
@@ -2831,6 +2872,9 @@ function updateBoostWidget(roundState) {
     return;
   }
   // * Quantize to 0.5% — skip the write when it wouldn't visibly change the bar.
+  const label = state === "charging" ? "RELEASE" : state === "charged" ? "FULL"
+    : cart.ramBoostActiveUntilMs > performance.now() ? "ACTIVE" : "BOOST";
+  if (elements.boostLabel && elements.boostLabel.textContent !== label) elements.boostLabel.textContent = label;
   const fillHalfPct = Math.round(fillPct * 2);
   if (fillHalfPct !== _boostFillHalfPct) {
     _boostFillHalfPct = fillHalfPct;
@@ -3412,6 +3456,7 @@ function updateComboWidget() {
     return;
   }
 
+  noteCombo(tier);
   const remainingMs = Math.max(0, expiryMs - now);
   const decayPct = (remainingMs / 5000) * 100;
 
