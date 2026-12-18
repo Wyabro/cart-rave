@@ -15,6 +15,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { execFileSync, execSync } from "node:child_process";
+import { desktopNotices } from "./desktop-notices.mjs";
 import { packager } from "@electron/packager";
 
 function gitSha() {
@@ -65,6 +66,7 @@ async function main() {
     process.exit(2);
   }
 
+  const notices = desktopNotices(distDir);
   const rootPkg = JSON.parse(await readFile(resolve(rootDir, "package.json"), "utf8"));
   const electronPkg = JSON.parse(
     await readFile(resolve(rootDir, "node_modules", "electron", "package.json"), "utf8"),
@@ -178,6 +180,7 @@ async function main() {
     "utf8",
   );
 
+  await writeFile(join(packagedDir, "THIRD-PARTY-NOTICES.txt"), notices, "utf8");
   const readmePortable = [
     "CART CLASH — PORTABLE WINDOWS x64 BUILD",
     "========================================",
@@ -187,6 +190,7 @@ async function main() {
     `Electron:        ${electronPkg.version}`,
     `Packaged At:     ${packagedAt}`,
     "",
+    "See THIRD-PARTY-NOTICES.txt for game libraries, fonts and audio credits.",
     "HOW TO RUN ON A SECOND WINDOWS PC",
     `1. Extract the entire ${folderName} folder anywhere (e.g. Desktop or USB).`,
     "2. Double-click CartClash.exe (no installer or Node.js required).",

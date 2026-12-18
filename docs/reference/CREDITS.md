@@ -39,8 +39,7 @@ Run `node scripts/check-credits.mjs` from the repository root. After a dependenc
 
 - Manifest sections describe how npm installs packages. The client imports `three.quarks` for knockout effects from `src/effects/quarksKo.js`. Electron runs the desktop app. Both appear in devDependencies.
 - The client uses Three.js, Rapier (SIMD and standard), Zustand, Howler, anime.js, Tweakpane, nipplejs and partysocket. The Worker uses partyserver. The browser supplies WebRTC. Cloudflare Calls supplies TURN relay credentials.
-- The table records package metadata. Before distribution, check the packaged files for indirect dependencies, decoder files, fonts, media and Electron/Chromium notices. Keep the applicable license texts with the distribution.
-- In the local install, nipplejs, tweakpane, partyserver, @cloudflare/vitest-pool-workers and wrangler have no top-level LICENSE file. Check their source notices if distributed.
+- The [Windows notice and media review](../planning/store-media.md) covers the portable ZIP, included licenses and unresolved source records. The desktop packager uses upstream notices for nipplejs and Tweakpane.
 
 ### Dev-only (not an npm dependency)
 
@@ -83,17 +82,20 @@ Fallbacks only (not shipped): system-ui, Archivo Black (CSS fallback for Bungee)
 
 | File | Type | Source | License / notes |
 |---|---|---|---|
-| `menu.opus` | Music | Created with [Suno](https://suno.com/) | Licensed to project author via Suno |
-| `menu2.opus` | Music | Created with [Suno](https://suno.com/) | Licensed to project author via Suno |
-| `music.opus` | Music | Created with Suno | Licensed to project author via Suno |
-| `song2.opus` | Music | Created with Suno | Licensed to project author via Suno |
-| `song3.opus` | Music | Created with Suno | Licensed to project author via Suno |
-| `song4.opus` | Music | Created with Suno | Licensed to project author via Suno |
+| `menu.opus` | Music | Created with [Suno](https://suno.com/) | Project credits identify Suno. Account evidence pending. |
+| `menu2.opus` | Music | Created with [Suno](https://suno.com/) | Project credits identify Suno. Account evidence pending. |
+| `music.opus` | Music | Created with Suno | Project credits identify Suno. Account evidence pending. |
+| `song2.opus` | Music | Created with Suno | Project credits identify Suno. Account evidence pending. |
+| `song3.opus` | Music | Created with Suno | Project credits identify Suno. Account evidence pending. |
+| `song4.opus` | Music | Created with Suno | Project credits identify Suno. Account evidence pending. |
 | `red-rock-rim.opus` | Red Rock Rim music | `Slickrock (4).mp3` | Supplied by project author |
 | `red-rock-rim-2.opus` | Red Rock Rim music | `Slickrock (1).mp3` | Supplied by project author |
+| `storerooms.opus`, `storerooms2.opus` | Music | Mixcraft exports, 3df86b8e | Track inputs pending |
+| `nightshift.opus`, `nightshift2.opus` | Music | 2dab6ac1, artist tag wyabro | Source records pending |
+| `clang.opus`, `vent-whoosh.opus`, `explosion-add.opus` | Effects | See media review | Source records pending |
 | `cactus-bounce.opus` | SFX | [Cartoon_boing.aif by vrodge](https://freesound.org/people/vrodge/sounds/119518/) | CC0, trimmed and leveled |
 | `ambience/slickrock_bed.opus` | Ambient bed | [Wind light desert day steady eerie with crickets by kyles](https://freesound.org/people/kyles/sounds/454361/) | CC0, excerpted and crossfaded |
-| `cart-crash`, `cart-crash-2`, `cart-crash-3`, `kill-confirm`, `storerooms`, `water-splash`, `Boost`, `Death`, `Hop`, `Floor`, `Charge_up`, `countdown_1/2/3`, `countdown_go` | SFX | Project / recorded | Shipped as `.opus`; source not individually recorded in repo |
+| `cart-crash`, `cart-crash-2`, `cart-crash-3`, `kill-confirm`, `water-splash`, `Boost`, `Death`, `Hop`, `Floor`, `Charge_up`, `countdown_1/2/3`, `countdown_go` | SFX | Project / recorded | Shipped as `.opus`; source not individually recorded in repo |
 
 Per-arena ambient beds and announcer stings live under `public/sounds/ambience/` and `public/sounds/announcer/` — see [ambience.md](./ambience.md) and [announcer.md](./announcer.md).
 

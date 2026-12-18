@@ -45,7 +45,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
-| STEAM-STORE | Codex | Review | [Direct npm credits](docs/reference/CREDITS.md) on 153046de. Codex self-review matched 24 installed versions and licenses. node scripts/check-credits.mjs rejected an incorrect license and passed after repair. Game and package files unchanged. Codex next checks packaged notices and media sources. Independent review open. |
+| STEAM-STORE | Codex | Review | [Windows notices and media](docs/planning/store-media.md). Codex self-review on 37da83ea plus packaging changes, index-l-hyjXuU. Direct credits, portable ZIP, 149 media hashes, negative checks, QA 3139 and replay passed. No game changes. Wyatt owns missing source records. Independent review open. |
 | NET-ACK-01 | Codex | Review | [Codex self-review](docs/planning/net-ack-01.md). Software rendering delayed the harness. GPU Chrome averaged 141–149 ms across both builds with 50 ms each way. QA and local Friends passed. No game edits. Independent two-PC review remains open. |
 | SIM-01 | Codex | Review | [Codex self-review and evidence](docs/planning/sim-01-handoff.md). Local e7f9b9ac. 9,000-step Node match, 3,138 tests, build and both live checks passed. All 11 replay outcomes unchanged. Storerooms step 5,259 remains open. Wyatt and independent reviewer next for two-PC feel and sound. |
 | REPLAY-01 | Codex | Review | [Replay guide and evidence](docs/guides/replays.md). Local tools only. Codex self-review cafe3ebc. QA 3136 plus two physics fixtures and build passed. One Classic Storerooms capture differs at 5259. Codex checks solver inputs and recorder cost. Independent review open. |
