@@ -18,7 +18,7 @@
  *   node tools/netharness.mjs --scenario teardownRejoin      # menu-return teardown BEFORE join (07-17 freeze)
  *   node tools/netharness.mjs --scenario shardOverflow       # 5th human overflows a full shard (QUICKPLAY-SHARD-1)
  *   node tools/netharness.mjs --scenario friendsBlueLight    # host rule, scoring, rematch and migration
- *   node tools/netharness.mjs --scenario sundialCamera      # local Vite + GPU Chrome, add --steady for Steady Camera
+ *   node tools/netharness.mjs --scenario sundialCamera      # local Vite + GPU Chrome, --steady, --delayMs 50 per direction
  *   node tools/netharness.mjs --scenario friendsLobby        # friends room: CHECKOUT LINE, ready-up, rematch (HARNESS-FRIENDS-1)
  *   node tools/netharness.mjs --scenario hostFreeze          # host tab freezes without dying, then thaws (HARNESS-FREEZE-1)
  *
@@ -1500,11 +1500,24 @@ async function scenarioTeardownRejoin(browserHost, browserJoiner, baseUrl) {
   await host.context.close();
 }
 
+// Delay outbound gameplay messages on both peers. Copy at send time because
+// snapshot encoders reuse their buffers. Lobby and signaling stay untouched.
+function delaySundialTraffic(ms) {
+  const send = RTCDataChannel.prototype.send;
+  RTCDataChannel.prototype.send = function (payload) {
+    if (this.readyState !== "open") return send.call(this, payload);
+    const copy = structuredClone(payload);
+    setTimeout(() => {
+      if (this.readyState === "open") send.call(this, copy);
+    }, ms);
+  };
+}
+
 // Real Friends inputs, no teleport or synthetic impulse. Inspect the rendered
 // guest position because reconciliation can offset it from the physics body.
-async function driveSundial(client, steady) {
+async function driveSundial(client, { steady, delayMs }) {
   const { page, label } = client;
-  const prefix = ".diag-captures/sundial-" + (steady ? "steady-" : "standard-") + label;
+  const prefix = ".diag-captures/sundial-" + (delayMs ? delayMs + "ms-" : "") + (steady ? "steady-" : "standard-") + label;
   await page.waitForFunction(() => {
     const m = window.__ccDiag.snapshot("camera");
     return m.mode === "follow" && (m.isHost || m.displayReady);
@@ -1551,7 +1564,12 @@ async function driveSundial(client, steady) {
   const gap = Math.min(...center.map(s => s.gap));
   const height = Math.min(...center.map(s => s.height));
   check(label + " ramp clearance", center.length > 2 && gap >= 4 && height > 0, JSON.stringify({ gap, height }));
-  if (!start.host) check("guest receives live snapshots", seq > start.seq + 3, start.seq + " -> " + seq);
+  if (!start.host) {
+    const ack = await page.evaluate(() => window.__ccTest.getState().flow.inputAck.active);
+    check("active input acknowledgement covers simulated round trip",
+      ack.samples > 0 && ack.avgMs >= 2 * delayMs, JSON.stringify(ack));
+  }
+  if (!start.host) check("guest receives live snapshots", seq > (start.seq ?? 0) + 3, start.seq + " -> " + seq);
 }
 
 /**
@@ -1563,10 +1581,15 @@ async function driveSundial(client, steady) {
  * friends checks.
  */
 async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl, blueLight = false, sundial = null) {
-  const setup = sundial ? page => page.addInitScript(steady => Object.assign(localStorage, {
-    cartRaveLevel: "zanzibar", cartRaveDevUnlocks: "all", cartRaveAnalytics: "off",
-    cartRaveSteadyCamera: steady ? "on" : "off", cartRaveQualityTier: "high", cartRaveTierMigration: "2",
-  }), sundial.steady) : null;
+  const setup = sundial ? async page => {
+    const { delayMs } = sundial;
+    if (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > 500) throw new Error("Use --delayMs 0 to 500");
+    if (delayMs) await page.addInitScript(delaySundialTraffic, delayMs);
+    await page.addInitScript(steady => Object.assign(localStorage, {
+      cartRaveLevel: "zanzibar", cartRaveDevUnlocks: "all", cartRaveAnalytics: "off",
+      cartRaveSteadyCamera: steady ? "on" : "off", cartRaveQualityTier: "high", cartRaveTierMigration: "2",
+    }), sundial.steady);
+  } : null;
   console.log(sundial ? "[scenario] sundialCamera" : blueLight ? "[scenario] friendsBlueLight" : "[scenario] friendsLobby — CHECKOUT LINE lobby, manual ready-up, countdown, rematch");
   const mark = results.length;
 
@@ -1685,7 +1708,7 @@ async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl, blueLig
   );
 
   if (sundial) {
-    await Promise.all([host, joiner].map(c => driveSundial(c, sundial.steady)));
+    await Promise.all([host, joiner].map(c => driveSundial(c, sundial)));
     return;
   }
 
@@ -2106,7 +2129,7 @@ async function main() {
     hostReload: scenarioHostReload,
     teardownRejoin: scenarioTeardownRejoin,
     shardOverflow: scenarioShardOverflow,
-    sundialCamera: (a, b, url) => scenarioFriendsLobby(a, b, url, false, { steady: args.steady === true }),
+    sundialCamera: (a, b, url) => scenarioFriendsLobby(a, b, url, false, { steady: args.steady === true, delayMs: Number(args.delayMs ?? 0) }),
     friendsLobby: scenarioFriendsLobby,
     friendsBlueLight: (a, b, url) => scenarioFriendsLobby(a, b, url, true),
     hostFreeze: scenarioHostFreeze,
