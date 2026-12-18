@@ -112,3 +112,20 @@ The baseline requested main and mirror pipelines for Material_tripo_part_0_535 a
 Self-review of src/orchestration/levelOrchestration.js confirmed that the existing hidden play render includes off-screen CartFrame meshes on Cart Rave WebGPU only. The finally block restores culling before play. No extra render, material edits, camera changes or physics changes. The first gap and occasional later spikes remain open. Repeat on midrange hardware before setting a target.
 
 The production build and npm run qa passed (3,093 tests). The separate 10-second recorded Ultra drive with --label passed with no reported errors. Self-review of .diag-captures/drives/run-ETkIez/review.jpg showed normal label crossings, falls and respawns. The 95th percentile was 17.9 ms. A 239 ms gap ended at 4.82 s. The cause of this later gap is unconfirmed.
+
+## Ultra start and respawn investigation
+
+Merge ce9563e9 combines the original CartFrame warmup with GFX-12. Compare index-CgC99txb with index-Se4yzpE2. Use fresh Chrome, WebGPU Ultra, Solo Hard on Cart Rave at 1280 × 720. Record video, hold W from running, and log animation frame gaps above 32 ms and GPUDevice.createRenderPipeline labels. Check 4.0–5.2 seconds and review the fall and respawn. Local logs are under .diag-captures/residual/.
+
+| Build | Start gaps (ms) | Worst gaps at 4.0–5.2 s (ms) | Late CartFrame requests in window |
+| --- | --- | --- | --- |
+| Merged (b1, b2) | 218, 175 | 50, 282 | 1, 1 |
+| Fixed (f1, f2) | 168, 172 | both at or below 32 | 0, 0 |
+
+The stall was intermittent. b2 requested Material_tripo_part_0 at 4580 ms, then stalled at 4586 ms. Extra traces with object names identified the one-target mirror pass on a rebuilt CartFrame. Its shader source matched the earlier warmup. Both final runs also used Chrome tracing. These small samples show that the late requests stopped. They cannot establish a general frame rate improvement.
+
+Codex self-review found that cleanupShatter defers material disposal for two animation frames. An off-screen replacement could miss that interval. In src/entities.js the rebuilt Cart Rave node material frame now bypasses frustum culling through that interval. Only previously culled frames change. Normal culling resumes on the second callback. No camera, simulation, material traversal or quality settings changed. tests/shaderWarmupStall.test.js checks the scope and restoration.
+
+The opening gap remains. Chrome spent 170 ms in a raster flush in one trace. Hiding GO, boost, scores or timer separately did not eliminate the gap. Delaying W alone did not help. Hiding the entire HUD with delayed input removed it in one trial. Codex should isolate individual paint operations before changing the HUD. A separate basket trial still requested graphics after respawn, so it was removed. Other hardware and multiplayer remain untested.
+
+Production build, 38 focused tests and npm run qa (3,102 tests) passed. Codex driving review in .diag-captures/drives/run-ppiLTu passed the label check and showed normal driving, falls and respawns. Its 95th percentile was 21.3 ms. A 511 ms gap ended during a fall at 6.77 s. A 12-second repeat (long.log) showed no late CartFrame requests, an 89 ms gap at 6.91 s and a 136 ms gap at 9.55 s. The 511 ms gap did not repeat. Codex should profile the fall separately before attributing it to a graphics request.
