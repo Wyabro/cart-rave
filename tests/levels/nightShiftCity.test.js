@@ -870,6 +870,23 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
     expect(diagonalMarqueeVerts).toBeGreaterThan(100);
     expect(soffitGlowVerts).toBeGreaterThan(20);
 
+    // The straight approach must have one row of paint leading into each quarter turn.
+    const paint = hardware.geometry.getAttribute("position");
+    for (const ramp of NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps) {
+      const side = Math.sign(ramp.x);
+      const edge = Math.abs(ramp.x) - ramp.halfWidth - ramp.sideEntry.width;
+      const rows = new Set();
+      for (let i = 0; i < paint.count; i++) {
+        const run = (paint.getZ(i) - ramp.toeZ) * side;
+        const x = paint.getX(i) * side;
+        if (run > 0 && run < 6 && Math.abs(x - edge) < 0.3 && paint.getY(i) > 0.01) {
+          rows.add(x.toFixed(3));
+        }
+      }
+      // Each box has two edges. A second set of ticks introduces a third edge.
+      expect(rows.size).toBe(2);
+    }
+
     // Every rim cornice, scupper, and corbel vertex outside +-36 stays strictly below y = 0.
     const hwPos = hardware.geometry.getAttribute("position");
     let rimCorbelVerts = 0;

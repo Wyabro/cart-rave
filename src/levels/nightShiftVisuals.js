@@ -1491,12 +1491,6 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       hardware.push(colorGeometry(dash, seg % 4 === 1 ? 0xd9a84e : 0x394756));
     }
 
-    // Only midfield needs ticks. The outer bank already borders the safety stripe.
-    for (let seg = 2; seg <= ramp.sideEntry.endSegment; seg += 3) {
-      const z = ramp.toeZ + run * (seg / segments);
-      addPaintedBox(hardware, 0.14, 0.012, 0.65, sideEntryX, 0.017, z, ROOF_MARKING_PAINT);
-    }
-
     // Open touring-truss support legs + diagonal cross-bracing under the unguarded high span
     // (purely visual, strictly tucked below the ramp soffit; zero colliders).
     for (const frac of [0.56, 0.78]) {

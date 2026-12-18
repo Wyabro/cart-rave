@@ -8,6 +8,7 @@
  */
 
 import * as THREE from "three";
+import { BatchedRenderer as WebGpuBatch } from "three.quarks/webgpu";
 import {
   MeshBasicNodeMaterial,
   MeshStandardNodeMaterial,
@@ -15,7 +16,7 @@ import {
   PointsNodeMaterial,
 } from "three/webgpu";
 import {
-  Fn,
+  reflector, screenUV, Fn,
   If,
   uniform,
   uv,
@@ -837,4 +838,70 @@ export function createNightShiftSkyTsl(init) {
 
   /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
   return mat;
+}
+
+// Keep the WebGPU particle implementation out of the WebGL module graph.
+export function createVentBatch() {
+  return new WebGpuBatch();
+}
+
+export function createNightRooms(clock) {
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+  });
+  const time = uniform(0);
+  time.onRenderUpdate(() => clock.value);
+  mat.colorNode = Fn(() => {
+    const face = normalWorld;
+    const axis = vec3(face.z, 0, face.x.negate());
+    const st = vec2(dot(positionWorld, axis), positionWorld.y).div(vec2(2.45, 3.15));
+    const id = floor(st);
+    const pane = fract(st);
+    const room = nsHash21(id);
+    const suite = nsHash21(floor(id.div(vec2(4, 1))));
+    const on = smoothstep(.43, .53, suite.add(sin(time.mul(.35).add(suite.mul(46))).mul(.09))).mul(step(.23, room));
+    const frame = smoothstep(vec2(.07, .21), vec2(.10, .25), min(pane, pane.oneMinus()));
+    const view = normalize(cameraPosition.sub(positionWorld));
+    const rear = pane.x.add(dot(view, axis).mul(.35));
+    const wall = smoothstep(.07, .13, min(rear, rear.oneMinus()));
+    const panes = smoothstep(.01, .034, abs(pane.x.sub(.5))).mul(.7).add(.3);
+    const sill = step(room.mul(.1).add(.32), pane.y);
+    const lum = frame.x.mul(frame.y).mul(panes).mul(wall.mul(.82).add(.18)).mul(sill.mul(.82).add(.18));
+    const lamp = mix(vec3(.15,.61,1), vec3(1,.54,.19), step(.57, nsHash21(id.add(8))));
+    const dist = length(positionWorld.xz);
+    const mist = vec3(.014,.023,.05).mul(smoothstep(100,310,dist));
+    const light = lamp.mul(lum).mul(on).mul(room.mul(.72).add(.23)).mul(exp(dist.mul(-.009)));
+    return mist.add(light).mul(step(-6,positionWorld.y)).mul(step(.5,abs(face.y)).oneMinus());
+  })();
+  return mat;
+}
+
+export function createNightDeck(geometry) {
+  const reflection = reflector({resolutionScale:.5, bounces:false, samples:0});
+  const mat = new MeshBasicNodeMaterial({
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false,
+  });
+  function noise(p) {
+    const i = floor(p);
+    const f = smoothstep(vec2(0), vec2(1), fract(p));
+    return mix(
+      mix(nsHash21(i), nsHash21(i.add(vec2(1,0))), f.x),
+      mix(nsHash21(i.add(vec2(0,1))), nsHash21(i.add(1)), f.x), f.y);
+  }
+  const deck = positionLocal.xy;
+  const damp = noise(deck.mul(.27)).mul(.56)
+    .add(noise(deck.mul(vec2(1,2.3))).mul(.29)).add(noise(deck.mul(5)).mul(.15));
+  const grain = noise(deck.mul(vec2(3,29)));
+  const mask = smoothstep(.34,.69,damp).mul(grain.mul(.45).add(.55));
+  const coord = screenUV.flipX().add(vec2(0,grain.sub(.5).mul(.033)));
+  const offset = vec2(.001,.006);
+  const sample = uvCoord => reflection.sample(uvCoord).rgb;
+  const reflected = sample(coord).mul(.5).add(sample(coord.add(offset)).add(sample(coord.sub(offset))).mul(.25));
+  mat.colorNode = min(reflected,vec3(1.6)).mul(vec3(.44,.55,.7)).mul(mask);
+  const mesh = new THREE.Mesh(geometry,mat);
+  mesh.rotation.x = -Math.PI/2;
+  mesh.position.y = .014;
+  mesh.renderOrder = 2;
+  mesh.add(reflection.target);
+  return Object.assign(mesh, {dispose(){reflection.dispose(); mat.dispose();}});
 }

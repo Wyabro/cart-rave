@@ -11,6 +11,7 @@ import {
   createNightShiftPartyDressing,
   createNightShiftPerimeter,
 } from "./nightShiftVisuals.js";
+import { createNightShiftEffects } from "./nightShiftEffects.js";
 import { createNightShiftMaterialBundle } from "./nightShiftMaterials.js";
 import { setShatterEnvironment } from "../cartShatter.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
@@ -647,9 +648,10 @@ export function initRooftop(scene, world, config) {
   root.add(acBases);
   ownedGeometries.push(acBaseGeometry);
 
+  const plan = createNightShiftCityPlan();
   const cityArchitecture = createNightShiftCityArchitecture(
     root,
-    createNightShiftCityPlan(),
+    plan,
     spawnPlatforms,
     materialBundle.materials,
   );
@@ -658,6 +660,7 @@ export function initRooftop(scene, world, config) {
   );
   const partyDressing = createNightShiftPartyDressing(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT);
   const atmosphere = createNightShiftAtmosphere(scene, root);
+  let effects;
   setShatterEnvironment({ arenaTheme: "rooftop" });
 
   /** @type {boolean} */
@@ -668,6 +671,10 @@ export function initRooftop(scene, world, config) {
     arenaFinish.applyQualityTier(knobs);
     partyDressing.applyQualityTier(knobs);
     atmosphere.applyQualityTier(knobs);
+    if (!effects && knobs.skyExtras && typeof document !== "undefined") {
+      effects = createNightShiftEffects(root, plan);
+    }
+    effects?.applyQualityTier(knobs);
     // * `skyExtras` is the Classic SKY rig's flag. Using it for the deck's own lights meant Low —
     // * which is the touch-device default — lost both stage washes AND all four practicals at once,
     // * i.e. the entire authored playfield rig, over a 0.84-roughness deck whose albedo is ~0.10
@@ -686,6 +693,7 @@ export function initRooftop(scene, world, config) {
 
   function dispose() {
     setShatterEnvironment(null);
+    effects?.dispose();
     atmosphere.dispose();
     perimeter.dispose();
     arenaFinish.dispose();
@@ -742,6 +750,7 @@ export function initRooftop(scene, world, config) {
       arenaFinish.update(timeMs);
       partyDressing.update(timeMs);
       atmosphere.update(timeMs);
+      effects?.update(timeMs);
     },
     dispose,
   };
