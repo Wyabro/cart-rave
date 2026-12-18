@@ -749,6 +749,9 @@ function onArenaKoFlash(koEvent) {
       pz,
       hex,
       presentation.hitmarkerIntensity,
+      import.meta.env?.DEV && koEvent.isKill && victim.koContact?.attackerSlotIndex === koEvent.attackerSlotIndex
+        ? { ...victim.koContact, color: displayColorHexForSlot(slots?.[koEvent.victimSlotIndex]) }
+        : null,
     );
   }
   // * Scoreboard rampage pips ride this reactor because it fires for every fall on

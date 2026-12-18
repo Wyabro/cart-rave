@@ -340,10 +340,12 @@ function seedSparks(slot, count, speedMin, speedMax, elevMin, elevMax, seed) {
  * @param {number} [intensity=1] 0.4..1.2
  * @returns {void}
  */
-export function spawnKoWorldHitmarker(scene, x, y, z, neonHex = 0xff2bd6, intensity = 1) {
+export function spawnKoWorldHitmarker(scene, x, y, z, neonHex = 0xff2bd6, intensity = 1, contact = null) {
   if (!scene) return;
-  if (experiment && new URLSearchParams(window.location.search).get("quarksKo") === "1") {
-    experiment.burst(scene, x, y, z);
+  if (experiment) {
+    const mode = new URLSearchParams(window.location.search).get("quarksKo");
+    if (mode === "1") experiment.burst(scene, x, y, z);
+    if (mode === "2" && contact) experiment.burst(scene, x, y, z, contact);
   }
   const lowQ = isLowQualityMode();
   const I = Math.min(1.2, Math.max(0.35, intensity));

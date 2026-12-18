@@ -10,6 +10,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| GFX-10 | Codex | Review | Cart Rave Solo WebGL dev ?quarksKo=2. Simulation contact, KO presentation and effects, scripts/ko-collision.mjs. Codex self-review. 3091 tests and build passed. Four carts and two credited KOs. RTX 4090 High 720p scored median 3.6/3.6/3.7 ms render only. .diag-captures/ko10-scored/comparison.mp4. Wyatt reviews delayed burst. Midrange and WebGPU open. |
 | GFX-09 | Codex | Review | Cart Rave WebGL dev only, ?quarksKo=1. Quarks KO, package files and scripts/ko-compare.mjs. Codex self-review, 3085 tests and build passed. High 720p RTX 4090, fixed view, mean +0.19 ms single and +0.24 ms four. .diag-captures/ko09/compare.mp4 and results.json. Wyatt reviews. Midrange untested. |
 | GAME-09 | Codex | Review | Local input and gameBoot. Codex self-review. W+D opening at 80% with Steady Camera fell once instead of twice. Full Solo third. See .diag-captures/round09/compare.mp4. Integrated build and QA passed 3,091 tests. Wyatt checks feel. |
 | GAME-08 | Codex | Review | Local 37597dec. Three full Solo Sundial rounds with Steady Camera. Median camera speed during held turns at 65/80/100% was 120/148/172 deg/s. Codex self-review of .diag-captures/round08/compare.mp4. No game changes. Wyatt checks comfort at 80%. |

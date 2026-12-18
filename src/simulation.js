@@ -1543,6 +1543,14 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     // * time — the attacker may roll off the high ground before the victim falls.
     const fromPodium = isOnPodiumHighGround(rp.x, rp.z, rp.y);
     GameState.recordHit(victimSlotIndex, attackerSlotIndex, wasCritical, impactSpeed, fromPodium);
+    if (import.meta.env?.DEV && typeof window !== "undefined" && window.location?.search?.includes("quarksKo=2")) {
+      victim.koContact = {
+        attackerSlotIndex, x: vp.x, z: vp.z,
+        vx: rammerState.linvel.x - victimState.linvel.x,
+        vz: rammerState.linvel.z - victimState.linvel.z,
+        time: nowMs,
+      };
+    }
     // * Stamped for applySquareHoleLipAssist: a just-rammed cart is being deliberately
     // * shoved, and the lip assist must not fight the shover's kill. Set here (not at
     // * the impulse) so solver-arrested reverse shoves count too (AI-1).
