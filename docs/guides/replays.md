@@ -68,3 +68,5 @@ Keep the failed Storerooms capture in .diag-captures/replay01/.diag-captures/mat
 The two-client local Friends recordings passed 450 and 600 steps. The second included 599 steps with a remote entry. The local Worker lacked relay credentials. Test physical devices, internet transport, migration and subjective handling separately. The replay tool never sends messages to production.
 
 QA passed 3,136 tests and both Node fixtures on the main checkout. The client build produced index-DilCQ7Pf.js. Recording time counters only cover work around the simulation. They exclude callback work, snapshot startup and export. The target of less than 1% additional CPU frame time remains unverified. Independent review remains open.
+
+A fresh Classic Storerooms run reached the podium and matched all 8,991 steps. The local file is backrooms-classic-confirm.ccr in the same matrix directory. The isolated timing counter recorded 819 ms around the steps across that match. This does not establish total recording cost. The failed file remains an open regression. Final QA passed on cafe3ebc. A separate 600-step Blue Light check also passed with NPC recomputation.
