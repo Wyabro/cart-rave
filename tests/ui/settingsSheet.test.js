@@ -65,6 +65,30 @@ describe("SETTINGS-SHEET-1: Pause Progressive Disclosure & mobile Bottom Sheet",
     root.remove();
   });
 
+  it("cycles past Ultra without reloading unless the player confirms", () => {
+    const root = document.body.appendChild(document.createElement("div"));
+    let tier = "high";
+    const { lowQualityBtn, escOverlay } = initPauseOverlay({
+      getQualityTier: () => tier, onQualityTierChange: next => { tier = next; },
+    }, { root });
+    showPauseOverlay();
+    lowQualityBtn.click();
+    expect(tier).toBe("high");
+    expect(lowQualityBtn.textContent).toContain("ULTRA");
+    lowQualityBtn.click();
+    expect(tier).toBe("low");
+    tier = "high";
+    lowQualityBtn.click();
+    escOverlay.querySelector('[data-tier="ultra"]').click();
+    expect(tier).toBe("ultra");
+    lowQualityBtn.click();
+    expect(tier).toBe("ultra");
+    escOverlay.querySelector('[data-tier="low"]').click();
+    expect(tier).toBe("low");
+    hidePauseOverlay();
+    root.remove();
+  });
+
   it("includes mobile Bottom Sheet CSS and reduced-motion override in pauseOverlay.css", () => {
     const css = readFileSync(resolve("src/ui/styles/pauseOverlay.css"), "utf8");
     expect(css).toContain("@media (max-width: 640px)");

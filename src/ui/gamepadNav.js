@@ -171,7 +171,7 @@ function isNavReachable(el) {
  * @param {HTMLElement|Document} scope
  */
 function getFocusables(scope) {
-  const elements = /** @type {HTMLElement[]} */ (Array.from(scope.querySelectorAll('button, a, [role="button"], [role="slider"], input, select, textarea')));
+  const elements = /** @type {HTMLElement[]} */ (Array.from(scope.querySelectorAll('button, summary, a, [role="button"], [role="slider"], input, select, textarea')));
   const pauseResume = scope instanceof HTMLElement && scope.id === "esc-overlay"
     ? /** @type {HTMLElement|null} */ (scope.querySelector(".esc-btn--resume"))
     : null;

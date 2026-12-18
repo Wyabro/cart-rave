@@ -1640,12 +1640,15 @@ function pruneConsumedSnapshots(beforeIndex) {
 function pruneAliasedDecodedSnapshots() {
   const headGen = getDecodeRingHeadGen();
   let flushed = 0;
-  while (
-    netStateBuffer.length > 0
-    && Number.isFinite(netStateBuffer[0].decodeGen)
-    && headGen - netStateBuffer[0].decodeGen >= DECODE_RING_SIZE
-  ) {
-    netStateBuffer.shift();
+  // Reliable spawns own their carts. Skip them while checking the binary entries.
+  for (let i = 0; i < netStateBuffer.length;) {
+    const gen = netStateBuffer[i].decodeGen;
+    if (!Number.isFinite(gen)) {
+      i += 1;
+      continue;
+    }
+    if (headGen - gen < DECODE_RING_SIZE) break;
+    netStateBuffer.splice(i, 1);
     flushed += 1;
   }
   if (flushed > 0) netFlowStats.ringAliasFlushes += flushed;
@@ -2457,6 +2460,9 @@ function replayHostCollisionFx(msg, callbacks) {
  */
 function processHostFallEvent(msg, cartsSnap) {
   if (isHost) return;
+  if (!msg || typeof msg !== "object" || Array.isArray(msg)) return;
+  const victim = typeof msg.slotId === "number" ? msg.slotId : msg.victimSlotIndex;
+  if (!Number.isInteger(victim) || victim < 0 || victim >= 4) return;
   // * NET-PRES-1: falls ride unreliable unordered DC. Prefer stamped eid (`f{seq}.{i}`) so
   // * late/reordered copies of the same KO do not re-fan reactors. Legacy hosts without eid
   // * keep the 600ms per-victim window (victim cannot legitimately fall twice inside respawn).
@@ -2690,6 +2696,7 @@ function resetNetcodeReconnectState() {
   remoteInputQueuesByConnId.clear();
   remoteNitroLatchedByConnId.clear();
   hostLastProcessedInputSeq.clear();
+  hostInputTimingByConnId.clear();
   pendingInputs = [];
   callbacks.resetReconciliationState();
 }
@@ -3408,8 +3415,9 @@ export function initNetcode(roomOverride) {
   const modeAtConnect = callbacks.detectGameMode();
   if (partySocket) {
     stopKeepaliveLoop();
-    partySocket.close();
+    const previous = partySocket;
     partySocket = null;
+    previous.close();
     resetNetcodeReconnectState();
   }
 
@@ -3537,10 +3545,12 @@ export function initNetcode(roomOverride) {
     room: resolvedRoom,
   });
 
+  const sessionSocket = partySocket;
   let didSendJoin = false;
   let helloReceivedThisSession = false;
 
-  partySocket.addEventListener("close", (ev) => {
+  sessionSocket.addEventListener("close", (ev) => {
+    if (partySocket !== sessionSocket) return;
     devLog("[netcode] Socket closed", {
       didSendJoin,
       helloReceivedThisSession,
@@ -3557,7 +3567,8 @@ export function initNetcode(roomOverride) {
     }
   });
 
-  partySocket.addEventListener("error", () => {
+  sessionSocket.addEventListener("error", () => {
+    if (partySocket !== sessionSocket) return;
     devLog("[netcode] Socket error", {
       didSendJoin,
       helloReceivedThisSession,
@@ -3572,7 +3583,8 @@ export function initNetcode(roomOverride) {
     }
   });
 
-  partySocket.addEventListener("open", () => {
+  sessionSocket.addEventListener("open", () => {
+    if (partySocket !== sessionSocket) return;
     connectionState = "ok";
     let savedUsername = (storageGet(STORAGE_KEYS.username) || "").trim();
     if (!savedUsername) {
@@ -3601,7 +3613,8 @@ export function initNetcode(roomOverride) {
   });
 
   // === MESSAGE HANDLING ===
-  partySocket.addEventListener("message", (ev) => {
+  sessionSocket.addEventListener("message", (ev) => {
+    if (partySocket !== sessionSocket) return;
     let msg = null;
     try {
       msg = JSON.parse(ev.data);
@@ -4246,7 +4259,13 @@ function applyHostSpawnSnapshot(msg) {
     // * domains mispairs findSnapshotPair at GO/rematch (NET-BUF-1). The server relays
     // * tHost: 0 for a malformed host message, so fall back to a local→host estimate.
     const bufferAtMs = tHost > 0 ? tHost : getMonotonicNow() - hostClock.offsetMs;
-    if (!bufferAuthoritativeState(bufferAtMs, seq, carts, hostEpoch)) {
+    const latest = netStateBuffer.at(-1);
+    // The binary copy can arrive first. Upgrade that exact frame once. The
+    // reliable carts own their storage and no longer refer to the decode ring.
+    if (latest?.seq === seq && latest.epoch === hostEpoch && Number.isFinite(latest.decodeGen)) {
+      latest.carts = carts;
+      latest.decodeGen = undefined;
+    } else if (!bufferAuthoritativeState(bufferAtMs, seq, carts, hostEpoch)) {
       return;
     }
     pendingInputs = [];
@@ -5102,6 +5121,7 @@ function handleP2PMessage(data, fromConnId) {
 }
 
 function handleRemoteP2PMessage(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return;
   if (data.type === MSG.hostTransform) {
     handleRemoteHostState(data);
   } else if (data.type === MSG.spill) {

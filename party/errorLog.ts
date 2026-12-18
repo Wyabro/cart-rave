@@ -79,7 +79,9 @@ export class ErrorLog {
   /** Insert one report and prune the ring buffer back down to MAX_ROWS. */
   #store(p: ErrorPayload): void {
     this.#ensureSchema();
-    const ts = typeof p.timestamp === "number" ? p.timestamp : Date.now();
+    const ts = typeof p.timestamp === "number" && Number.isFinite(p.timestamp)
+      && p.timestamp >= 0 && p.timestamp <= 8.64e15 // Maximum JavaScript Date in milliseconds.
+      ? Math.round(p.timestamp) : Date.now();
     this.#ctx.storage.sql.exec(
       `INSERT INTO errors (ts, received, message, stack, context, ua, url)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,

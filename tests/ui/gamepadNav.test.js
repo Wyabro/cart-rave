@@ -229,6 +229,20 @@ describe("modal scoping", () => {
     expect(document.activeElement).toBe(document.getElementById("esc-resume"));
   });
 
+  it("reaches and activates a closed pause disclosure", () => {
+    show("esc-overlay");
+    const resume = document.getElementById("esc-resume");
+    resume.insertAdjacentHTML("afterend", "<details><summary>Advanced</summary></details>");
+    const summary = document.querySelector("#esc-overlay summary");
+    const clicked = vi.fn();
+    summary.addEventListener("click", clicked);
+    resume.focus();
+    press(BTN.down);
+    expect(document.activeElement).toBe(summary);
+    press(BTN.a);
+    expect(clicked).toHaveBeenCalledOnce();
+  });
+
   it("paints the controller ring on pause's pre-focused RESUME button", () => {
     show("esc-overlay");
     const resume = document.getElementById("esc-resume");

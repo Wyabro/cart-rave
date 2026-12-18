@@ -305,9 +305,10 @@ describe("remote apply + scoring hooks", () => {
     expect(getDirectiveKoRewardMultiplier()).toBe(1);
   });
 
-  it("ignores unknown remote directive ids", () => {
+  it.each(["definitely_not_real", "__proto__", "constructor", "toString", { bad: true }])(
+    "ignores invalid remote directive id %j", (id) => {
     deps.isHost = false;
-    applyRemoteDirective({ id: "definitely_not_real", durationMs: 5000 });
+    applyRemoteDirective({ id, durationMs: 5000 });
     expect(getActiveDirective()).toBeNull();
   });
 

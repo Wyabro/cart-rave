@@ -22,6 +22,15 @@ const capture = (label) => ({ label, body: JSON.stringify({ phase: "running" }) 
 describe("SEC-BEACON-1 open beacon rate limit", () => {
   beforeEach(clearAllLogs);
 
+  it("stores valid integer error timestamps", async () => {
+    for (const timestamp of [-1, 1e100, 123.8]) {
+      await postBeacon("/api/log-error", { message: "time", timestamp }, "10.9.9.1");
+    }
+    const { rows: errors } = await listFrom("ERROR_LOG", "errors");
+    expect(errors.map(e => e.ts).sort((a, b) => a - b)[0]).toBe(124);
+    expect(errors.filter(e => Math.abs(e.ts - e.received) < 1000)).toHaveLength(2);
+  });
+
   it("caps a flooding IP and 429s the beacon past the cap", async () => {
     const ip = "10.9.9.1";
     for (let i = 0; i < CAP; i += 1) {

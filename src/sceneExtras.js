@@ -1244,7 +1244,7 @@ function createSpotlightSystem(yRefs, ctx, hullTex) {
   lensMesh.frustumCulled = false;
   ctx.addToScene(lensMesh);
   registerMirrorExclude(lensMesh);
-  ctx.disposables.push(fixtureGeo, fixtureMat, lensGeo, lensMat);
+  ctx.disposables.push(fixtureMesh, lensMesh, fixtureGeo, fixtureMat, lensGeo, lensMat);
 
   function positionSpotlightBeam(beamMesh, source, target, idx) {
     spotlightBeamDir.copy(source).sub(target);

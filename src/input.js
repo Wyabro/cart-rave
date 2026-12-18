@@ -508,6 +508,7 @@ export function setupInput(canvas, onEscape, onMute, onHop, onBoost) {
       return;
     }
     if (e.code === "Space") {
+      if (_isUiMode || e.target.closest?.("button, summary, select, textarea, [contenteditable=true]")) return;
       e.preventDefault();
       if (e.repeat) return;
       onHop?.();

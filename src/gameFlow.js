@@ -1,5 +1,6 @@
 // gameFlow.js — host-authoritative fall/scoring, respawns, round transitions
 
+import { isOnSpawnBooth } from "./simulation.js";
 import { resetCartTransientState } from "./entities.js";
 import * as GameState from "./stores/gameStore.js";
 import { mark } from "./utils/perfSpans.js";
@@ -148,7 +149,7 @@ function updateCartIdleWatch(deps, nowMs, cart, pos) {
   if (!stuckCfg) return;
 
   // * Booth deck — players may idle before jumping; not a geometry wedge.
-  if (pos.y > deps.CONFIG.booth.platformY - 1.0) {
+  if (isOnSpawnBooth(pos)) {
     cart.idleAnchorX = pos.x;
     cart.idleAnchorZ = pos.z;
     cart.idleStillSinceMs = nowMs;

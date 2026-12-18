@@ -171,6 +171,18 @@ beforeEach(() => {
 });
 
 describe("timer expiry vs same-frame falls", () => {
+  it("recovers a stationary roof cart but leaves a booth cart alone", () => {
+    const { carts, deps } = makeTimedWorld({});
+    deps.CONFIG.fall.stuck = { respawnMs: 10000, positionRadiusM: 0.45 };
+    carts[0].body._pos.y = 3.75;
+    carts[1].body._pos = { x: 40, y: 4.35, z: 0 };
+    for (const now of [100, 10200]) {
+      updateGameFlow(deps, { now, dt: 16, loopState: {}, roundNowMs: now + 1000 });
+    }
+    expect(deps.scheduleStuckRespawn).toHaveBeenCalledWith(carts[0]);
+    expect(deps.scheduleStuckRespawn).not.toHaveBeenCalledWith(carts[1]);
+  });
+
   it("confirms an attributed KO at the shared rim before the tuned death threshold", () => {
     const { carts, deps } = makeTimedWorld({ 0: 0, 1: 0, 2: 0, 3: 0 });
     carts[1].body._pos.y = -2.1; // shared entry threshold; final KO remains at -10.

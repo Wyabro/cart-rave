@@ -301,7 +301,8 @@ export function updateDirectiveEngine(nowMs) {
  */
 export function applyRemoteDirective(msg) {
   if (!CONFIG.directives?.enabled || !deps || deps.getIsHost()) return;
-  const def = msg?.id ? DIRECTIVES[msg.id] : null;
+  if (typeof msg?.id !== "string" || !Object.hasOwn(DIRECTIVES, msg.id)) return;
+  const def = DIRECTIVES[msg.id];
   if (!def || isBlockedByZoneScoring(def)) return;
   if (active?.def.id === def.id) return;
   // * Late/stray packet guard: never apply outside a live running phase (a directive

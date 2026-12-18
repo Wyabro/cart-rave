@@ -663,6 +663,7 @@ function setupDataChannel(dc, connId) {
       }
 
       const data = JSON.parse(event.data);
+      if (!data || typeof data !== "object" || Array.isArray(data)) return;
       if (isHost) {
         // * Host only consumes client input; everything else is host-authored.
         if (data.type === MSG.clientInput && onInputCallback) {

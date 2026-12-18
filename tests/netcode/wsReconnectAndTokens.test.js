@@ -181,6 +181,31 @@ describe("WS reconnect cleanup, per-room tokens, and migration teardown", () => 
     expect(join.sessionToken).toBe("legacy-tok");
   });
 
+  it("ignores delayed events from a replaced socket", () => {
+    initNetcode("quickplay");
+    const old = socketInstances.at(-1);
+    old._emit("open");
+    old._emitMessage({ type: MSG.hello, youConnId: "old", hostId: "old", slots: [] });
+    hooks.setHostStateForTest({ isHost: true, youConnId: "old", netSlots: [
+      { kind: "human", connId: "old" }, { kind: "human", connId: "peer" },
+    ] });
+    GameState.setRoundPhase("running");
+    vi.spyOn(performance, "now").mockReturnValueOnce(performance.now() - 100);
+    hooks.handleRemoteClientInput({ throttle: 1, steer: 0, nitro: false }, "peer", 1);
+    hooks.drainRemoteInputJitterBuffers();
+    expect(hooks.getHostInputTimingForTest("peer")).not.toBeNull();
+    initNetcode("quickplay2");
+    expect(hooks.getHostInputTimingForTest("peer")).toBeNull();
+    const current = socketInstances.at(-1);
+    current._emit("open");
+    current._emitMessage({ type: MSG.hello, youConnId: "new", hostId: "new", slots: [] });
+    old._emit("close");
+    old._emit("error");
+    old._emitMessage({ type: MSG.hello, youConnId: "old", hostId: "old", slots: [] });
+    expect(getConnectionState()).toBe("ok");
+    expect(getYouConnId()).toBe("new");
+  });
+
   it("tears down old P2P connections and resets netcode state on WS auto-reconnect MSG.hello", async () => {
     initNetcode("quickplay");
     const ws = socketInstances[socketInstances.length - 1];

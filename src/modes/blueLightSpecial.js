@@ -29,6 +29,7 @@
 //
 // Friends uses a shared schedule seed and accepted host snapshots. Solo keeps local timing.
 
+import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { CONFIG } from "../config.js";
 import { gameStore, RoundPhase } from "../stores/gameStore.js";
 import { buildZoneCandidates } from "../levels/zoneCandidates.js";
@@ -139,7 +140,7 @@ function cfg() {
 
 /** @param {BlueLightCfg} c @returns {number} */
 function dwellMsFor(c) {
-  const roundDurationMs = CONFIG.round?.durationMs ?? 150000;
+  const roundDurationMs = CONFIG.round?.durationMs ?? ROUND_DURATION_MS;
   const count = Math.max(1, c.zoneCount ?? 3);
   return roundDurationMs / count;
 }
