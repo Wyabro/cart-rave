@@ -5,14 +5,14 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 ## Group the next review by setup
 
-1. Codex checks the latest build and links short clips for GAME-01 through GAME-06 as available. Flag missing events.
+1. Codex checks the latest build and links short clips for GAME-01 through GAME-07 as available. Flag missing events.
 2. Wyatt uses one Solo Classic session to check scoring instructions, impact direction, launch and respawn comfort.
 3. Use session E for arena and controller feel. Keep remote hit timing in the multiplayer checks.
 
-### GAME-06 · Slow Turning
+### GAME-06 / GAME-07 · Turn sensitivity
 
-1. In Test Drive, keep Steady Camera unchanged. Drive a circle with Slow Turning off.
-2. Press Esc and enable Slow Turning under Controls. Repeat the circle. Stop if you feel discomfort.
+1. In Test Drive, keep Steady Camera unchanged. Press Esc and set Turn Sensitivity under Controls to 100%. Drive a circle.
+2. Repeat at 80% and 65% (the former Slow Turning setting). Stop if you feel discomfort. Return to 100% to restore default handling.
 3. Check if you can follow a nearby cart through a tight turn. Report comfort and control separately.
 
 ### GAME-05 · Turning comfort and ram strength

@@ -13,7 +13,7 @@ import {
 } from "../animations.js";
 import { getQualityTier } from "../utils/qualityMode.js";
 import { clamp, clampInt } from "../utils.js";
-import { settingsStore } from "../stores/settingsStore.js";
+import { settingsStore, TURN_MIN, TURN_STEP } from "../stores/settingsStore.js";
 import { getInputMode, onInputModeChange } from "../input.js";
 import { svgIcon } from "./icons.js";
 import { menuReturnHref } from "../utils/captureUpload.js";
@@ -640,22 +640,37 @@ export function init(options = {}, hudContext = {}) {
   controlsList.className = "esc-ctl-list";
   controlsSection.body.appendChild(controlsList);
 
-  const slowTurning = document.createElement("button");
-  slowTurning.type = "button";
-  slowTurning.className = "esc-btn cc-btn cc-btn--ghost esc-slow-turn";
-  slowTurning.title = "Reduce steering sensitivity for wider turns. Forward speed stays the same.";
-  const syncSlowTurning = () => {
-    const enabled = settingsStore.getState().slowTurning;
-    slowTurning.textContent = enabled ? "SLOW TURNING: ON" : "SLOW TURNING: OFF";
-    slowTurning.setAttribute("aria-pressed", String(enabled));
+  const turnRow = document.createElement("label");
+  turnRow.className = "esc-turn";
+  turnRow.textContent = "TURN SENSITIVITY";
+  const turn = document.createElement("input");
+  turn.type = "range";
+  turn.min = String(TURN_MIN);
+  turn.max = "100";
+  turn.step = String(TURN_STEP);
+  turn.value = String(settingsStore.getState().turnSensitivity);
+  turn.setAttribute("aria-label", "Turn sensitivity");
+  turn.title = "Lower values give wider turns. 100% restores default steering.";
+  const percent = document.createElement("span");
+  const showTurn = () => {
+    percent.textContent = turn.value + "%";
+    turn.setAttribute("aria-valuetext", percent.textContent);
   };
-  syncSlowTurning();
-  slowTurning.addEventListener("click", () => {
-    settingsStore.getState().setSlowTurning(!settingsStore.getState().slowTurning);
-    syncSlowTurning();
+  showTurn();
+  turn.addEventListener("input", () => {
+    settingsStore.getState().setTurnSensitivity(turn.valueAsNumber);
+    showTurn();
   });
-  wireEscButtonFeedback(slowTurning);
-  controlsSection.body.appendChild(slowTurning);
+  // Gamepad navigation sends synthetic arrows without native range behavior.
+  turn.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    if (event.key === "ArrowLeft") turn.stepDown();
+    else turn.stepUp();
+    turn.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  turnRow.append(turn, percent);
+  controlsSection.body.appendChild(turnRow);
 
   // * Key splits, casing and wording track the SETTINGS chart row for row — a
   // * player who reads the keys there and then pauses must see one chart. The

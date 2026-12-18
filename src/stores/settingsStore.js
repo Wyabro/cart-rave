@@ -5,6 +5,20 @@ import { isTouchLikeDevice } from "../utils/device.js";
 import { defaultTierForCaps, migrateStoredTierIfNeeded, probeGpu } from "../utils/gpuCaps.js";
 import { DEFAULT_SOLO, normalizeDifficulty } from "../aiDifficulty.js";
 
+export const TURN_MIN = 50;
+export const TURN_STEP = 5;
+
+function normalizeTurn(value) {
+  return Number.isFinite(value) && value >= TURN_MIN && value <= 100
+    ? Math.round(value / TURN_STEP) * TURN_STEP : 100;
+}
+
+function readTurnSensitivity() {
+  const saved = storageGet(STORAGE_KEYS.turnSensitivity);
+  if (saved == null) return storageGet(STORAGE_KEYS.slowTurning) === "on" ? 65 : 100;
+  return normalizeTurn(Number(saved));
+}
+
 /** @type {ReadonlyArray<string>} */
 const VALID_TIERS = ["low", "medium", "high-lite", "high", "ultra"];
 
@@ -91,7 +105,7 @@ function loadInitialSettings() {
     fxPassEnabled,
     impactFlashesEnabled,
     steadyCamera,
-    slowTurning: storageGet(STORAGE_KEYS.slowTurning) === "on",
+    turnSensitivity: readTurnSensitivity(),
     qualityTier,
     selectedLevelId,
     aiDifficulty,
@@ -117,9 +131,10 @@ export const settingsStore = createStore((set) => ({
     storageSet(STORAGE_KEYS.fxPass, val ? "on" : "off");
   },
 
-  setSlowTurning: (enabled) => {
-    set({ slowTurning: Boolean(enabled) });
-    storageSet(STORAGE_KEYS.slowTurning, enabled ? "on" : "off");
+  setTurnSensitivity: (value) => {
+    const turnSensitivity = normalizeTurn(value);
+    set({ turnSensitivity });
+    storageSet(STORAGE_KEYS.turnSensitivity, String(turnSensitivity));
   },
 
   setSteadyCamera: (enabled) => {

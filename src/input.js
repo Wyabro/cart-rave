@@ -606,7 +606,8 @@ export function getAxis() {
   }
 
   // Scale once after input selection. Prediction and the host receive the same turn.
-  if (settingsStore.getState().slowTurning) finalTurn *= 0.65;
+  const { turnSensitivity } = settingsStore.getState();
+  if (turnSensitivity !== 100) finalTurn *= turnSensitivity / 100;
   return { forward: finalForward, turn: finalTurn, boostHeld };
 }
 
