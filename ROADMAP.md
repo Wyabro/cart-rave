@@ -12,7 +12,7 @@ Use the [numbered work order](TASKS.md#next), [human tests](PLAYTEST.md) and [St
 - **Commit to 1.0** — Six polished arenas, three modes in Solo and friends rooms, Solo Shift Cups with mastery unlocks, controller support throughout, custom baskets, saved settings, Steam invites and a short playable introduction.
 - **Graphics for 1.0** — Improve lighting, materials and effects across all six arenas. Keep the stylized arcade look and a complete WebGL path. Judge each change from the driving camera.
 - **Earn a spot through testing** — Power-ups in private matches and the WebGPU Ultra preset. Either can ship later without moving launch.
-- **Paid Steam release** — Set the price before publishing the store page. Keep the public browser game available until Steam launch. After launch, keep browser builds for development and private testing only. Public browser cross-play and unlock transfers are outside the 1.0 requirements.
+- **Paid Steam release** — Target $5.99–$7.99 USD. Wyatt will choose the final price after external playtesting. Keep the public browser game available until Steam launch. After launch, keep browser builds for development and private testing only. Public browser cross-play and unlock transfers are outside the 1.0 requirements.
 - **After launch candidates** — Couch multiplayer, more grocery collections, Steam Deck optimization and a seventh arena. Prioritize using player feedback.
 
 ## Three modes and Shift Cups

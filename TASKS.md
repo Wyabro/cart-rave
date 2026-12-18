@@ -16,7 +16,7 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 | 4 | PORT-03B | Wyatt + Codex | Run the [two-PC Windows and browser session](docs/planning/port-03b-two-pc-playtest.md). Needs a second PC. | Verify join, controls, focus, reconnect, host change and rematch. Save both logs. Keep the real Steam build check separate. |
 | 5 | MODE-01 | Codex + Wyatt | Before MODE-02, repeat [Friends Blue Light](docs/planning/friends-rules.md) with two PCs and controllers on all five arenas. | Resolve or document the missing guest zone. Verify scores across late join, lost packets, reconnect and host changes near awards. Keep Quickplay Classic. |
 
-**In parallel · STEAM-01 · Wyatt.** Start private Steamworks onboarding. Arrange the second PC. Set the Steam price before publishing the store page. No purchase or publication is scheduled here.
+**In parallel · STEAM-01 · Wyatt.** Start private Steamworks onboarding. Arrange the second PC. Target $5.99–$7.99 USD. Wyatt will choose the final price after external playtesting. No purchase or publication is scheduled here.
 
 ### Remaining release work
 
@@ -91,7 +91,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 | MODE-02 | Codex | Planned | Use MODE-01 for Checkout Rush in both formats. Test pickups, ram spills, theft, banking and bot decisions. |
 | CAMP-01 | Codex | Planned | Design Solo Shift Cups across all three modes. Specify standings, rival bosses, mastery rewards and saved progress for implementation. |
 | MODE-03 | Codex | Deferred | Consider Aisle Sprint and dedicated tracks after launch. |
-| STEAM-01 | Wyatt | Ready | Start Steamworks onboarding privately. Arrange a second Windows PC. Set the Steam price before store publication. At Steam launch, retire the public browser game and retain private browser builds for development and testing. |
+| STEAM-01 | Wyatt | Ready | Start Steamworks onboarding privately. Arrange a second Windows PC. Target $5.99–$7.99 USD. Wyatt will choose the final price after external playtesting. At Steam launch, retire the public browser game and retain private browser builds for development and testing. |
 | REVIEW | DeepSeek | Standby | Take a specific reproduction or design question when requested. Return findings to the owner. |
 
 ## Review notes
