@@ -1,3 +1,4 @@
+import { startRamBoost } from "./physics/boost.js";
 import { resolveCargoSpill } from "./cargoLoad.js";
 // simulation.js — core physics + arcade driving simulation (extracted)
 
@@ -652,11 +653,12 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
     && !axis.chargeLocked
     && axis.boostHeld
     && !cart.isChargingBoost
-    && typeof callbacks?.triggerRamBoost === "function"
   ) {
-    callbacks.triggerRamBoost(cart, nowMs, {
-      silent: Boolean(callbacks.isReconcileReplay),
-    });
+    if (callbacks?.triggerRamBoost) {
+      callbacks.triggerRamBoost(cart, nowMs, { silent: Boolean(callbacks.isReconcileReplay) });
+    } else {
+      startRamBoost(cart, nowMs);
+    }
   }
 
   // * Auto-Charge Boost: while charging, standard nitro is suppressed. The cart still

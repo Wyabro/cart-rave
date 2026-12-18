@@ -1,3 +1,4 @@
+import { runMatch } from "./match.mjs";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { initRapier } from "../../src/physics/rapierInstance.js";
@@ -25,3 +26,5 @@ if (
 )
   throw Error("The host fixture lost guest input");
 console.log(process.argv[2], result);
+
+if (process.argv.includes("--match")) runMatch();

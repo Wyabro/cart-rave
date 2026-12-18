@@ -1,3 +1,4 @@
+import { recordTimerResult } from "../regulation.js";
 // roundLifecycle.js — countdown → running → podium → rematch (MAIN-1 Lever D)
 // Mechanical extract from main(); round-lifecycle state lives here. Teardown/bridge
 // keys are returned as bound methods for buildSessionBridgeContext (gameSession does not own them).
@@ -972,9 +973,7 @@ function endRound(scoringSlot = null) {
     GameState.setSuddenDeath(false);
     cleanupSuddenDeathState(getAllCartsRef() || []);
   } else {
-    GameState.setRoundEndReason("timer");
-    const scores = GameState.getRoundScores();
-    GameState.setRoundWinnerSlotIndex(GameState.pickTimerWinner(scores));
+    recordTimerResult(GameState);
   }
   // * PODIUM-DOUBLE-CREDIT-1: quickplay/friends wait for the validated MSG.round
   // * echo. Optimistic credit here survived a server reject and double-counted

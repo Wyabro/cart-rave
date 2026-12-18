@@ -1,3 +1,4 @@
+import { startRamBoost } from "../physics/boost.js";
 // cartOrchestration.js — cart spawn/teardown, labels, boost/hop/ram, NPC, juice/FX (MAIN-1 Lever E)
 // Mechanical extract from main(); charge SFX + destroySessionCarts stay on teardown/bridge paths.
 
@@ -1123,27 +1124,9 @@ function getAiAxis(now, cart) {
  *   silent — skip charge SFX (reconcile replay re-arms without stacking loops).
  */
 function triggerRamBoost(cart, nowMs, opts = {}) {
-  if (!cart?.body) return;
-  // * SD-SPECTATOR-CHARGE-1: parked SD spectators are inert — the sim never
-  // * reaches their release/cancel, so a charge started here would loop
-  // * chargeUp SFX until endRound's stopAllChargeSfx().
-  if (cart.isSuddenDeathSpectator) return;
-  const rb = CONFIG.cart.ramBoost;
-  if (!rb.enabled) return;
-  if (nowMs <= cart.ramBoostActiveUntilMs) return;
-  if (cart.isChargingBoost) return;
-
-  const chargeCfg = rb.boostCharge;
-  const useCharge = !opts.instant && chargeCfg?.enabled;
-
-  if (useCharge) {
-    // * Cooldown gate — block re-charging until boostCooldownMs passes after the last burst.
-    if (nowMs < cart.boostCooldownUntilMs) return;
-    cart.isChargingBoost = true;
-    cart.boostChargeStartedAtMs = nowMs;
-    cart.boostChargeMultiplier = chargeCfg.boostMaxMultiplier;
-    // * Trail style is only "charged" after release — not while holding charge.
-    cart.nitroStreakCharged = false;
+  const mode = startRamBoost(cart, nowMs, opts);
+  if (!mode) return;
+  if (mode === "charge") {
     const isLocal = cart === localCartForConnId();
     if (isLocal && !opts.silent) {
       // * Stop any orphaned charge loop before starting a new one (reconcile used to
@@ -1162,13 +1145,6 @@ function triggerRamBoost(cart, nowMs, opts = {}) {
     return;
   }
 
-  // * Instant path (NPCs, or when the charge mechanic is disabled): legacy behavior.
-  if (nowMs - cart.lastRamBoostTimeMs < rb.cooldownSec * 1000) return;
-  cart.ramBoostActiveUntilMs = nowMs + rb.durationSec * 1000;
-  cart.lastRamBoostTimeMs = nowMs;
-  // * Instant nitro = simple cart-color trail (charge release sets gold energy style).
-  cart.nitroStreakCharged = false;
-  cart.boostChargeMultiplier = 0;
   const isLocal = cart === localCartForConnId();
   if (isLocal) {
     AudioManager.playSfx("boost");
@@ -1180,7 +1156,6 @@ function triggerRamBoost(cart, nowMs, opts = {}) {
     AudioManager.playSfx("boost", undefined, { volume: 0.45 });
     if (cart.mesh) animateCartBoostPulse(cart.mesh);
   }
-  cart.ramBoostStreakCarry = 0;
 }
 
 /**

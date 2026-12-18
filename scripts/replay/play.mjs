@@ -95,8 +95,6 @@ export function play(run, args, t, api, ai) {
         },
         getAxis: () => ({ ...f.axis }),
         resolveCartForConn: (id) => bySlot.get(id),
-        triggerRamBoost: (c, now) =>
-          args.callbacks.triggerRamBoost(c, now, { silent: true }),
         getAiAxis(now, c) {
           const [, axis, patch] = f.ai.find(([slot]) => slot === c.slotIndex);
           if (ai) {

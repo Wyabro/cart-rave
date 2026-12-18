@@ -1,0 +1,38 @@
+import { CONFIG } from "../config.js";
+
+/** @param {{instant?: boolean}} [opts] */
+export function startRamBoost(cart, nowMs, opts = {}) {
+  if (!cart?.body) return;
+  // * SD-SPECTATOR-CHARGE-1: parked SD spectators are inert — the sim never
+  // * reaches their release/cancel, so a charge started here would loop
+  // * chargeUp SFX until endRound's stopAllChargeSfx().
+  if (cart.isSuddenDeathSpectator) return;
+  const rb = CONFIG.cart.ramBoost;
+  if (!rb.enabled) return;
+  if (nowMs <= cart.ramBoostActiveUntilMs) return;
+  if (cart.isChargingBoost) return;
+
+  const chargeCfg = rb.boostCharge;
+  const useCharge = !opts.instant && chargeCfg?.enabled;
+
+  if (useCharge) {
+    // * Cooldown gate — block re-charging until boostCooldownMs passes after the last burst.
+    if (nowMs < cart.boostCooldownUntilMs) return;
+    cart.isChargingBoost = true;
+    cart.boostChargeStartedAtMs = nowMs;
+    cart.boostChargeMultiplier = chargeCfg.boostMaxMultiplier;
+    // * Trail style is only "charged" after release — not while holding charge.
+    cart.nitroStreakCharged = false;
+    return "charge";
+  }
+
+  // * Instant path (NPCs, or when the charge mechanic is disabled): legacy behavior.
+  if (nowMs - cart.lastRamBoostTimeMs < rb.cooldownSec * 1000) return;
+  cart.ramBoostActiveUntilMs = nowMs + rb.durationSec * 1000;
+  cart.lastRamBoostTimeMs = nowMs;
+  // * Instant nitro = simple cart-color trail (charge release sets gold energy style).
+  cart.nitroStreakCharged = false;
+  cart.boostChargeMultiplier = 0;
+  cart.ramBoostStreakCarry = 0;
+  return "instant";
+}

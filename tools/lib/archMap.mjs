@@ -78,6 +78,7 @@ export const SYSTEMS = [
       "src/gameFlow.js",
       "src/gameContext.js",
       "src/roundClock.js",
+      "src/regulation.js",
       "src/directives/",
       "src/modes/",
       "src/utils/frameBudget.js",
