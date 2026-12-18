@@ -905,3 +905,41 @@ export function createNightDeck(geometry) {
   mesh.add(reflection.target);
   return Object.assign(mesh, {dispose(){reflection.dispose(); mat.dispose();}});
 }
+
+export function createStoreDustBatch() {
+  return new WebGpuBatch();
+}
+
+export function createStoreShaft(tint) {
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+  });
+  const view = normalize(cameraPosition.sub(positionWorld));
+  const d = max(dot(normalWorld, view), 0);
+  const h = uv().y;
+  mat.colorNode = vec3(tint.r, tint.g, tint.b);
+  mat.opacityNode = d.mul(d).mul(smoothstep(.02, .65, h)).mul(h.mul(.125).add(.039));
+  return mat;
+}
+
+export function createStoreReflection(geometry) {
+  const reflection = reflector({ resolutionScale: .5, bounces: false, samples: 0 });
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+  });
+  // Spread the reflected panels vertically to match the waxed finish on WebGL.
+  const coord = screenUV.flipX();
+  let sum = vec3(0).add(vec3(0));
+  for (let j = -3; j <= 3; j++) {
+    for (let k = -1; k <= 1; k++) {
+      sum = sum.add(reflection.sample(coord.add(vec2(k * .0025, j * .003))).rgb);
+    }
+  }
+  mat.colorNode = min(sum.div(21), vec3(1.8)).mul(.38);
+  const mesh = new THREE.Mesh(geometry, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = .002;
+  mesh.renderOrder = 3;
+  mesh.add(reflection.target);
+  return Object.assign(mesh, {dispose(){ reflection.dispose(); mat.dispose(); }});
+}

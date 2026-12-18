@@ -44,7 +44,7 @@ All builder paths below start in src/levels/. Keep the internal IDs stable. Save
 | Player name | Internal ID | Where to look |
 |---|---|---|
 | Cart Rave | classicRecord | [`classicRecord.js`](../src/levels/classicRecord.js) calls [`arena.js`](../src/levels/arena.js). The crowd uses [`src/effects/crowd.js`](../src/effects/crowd.js). |
-| The Storerooms | backrooms | [`backroomsSupermarket.js`](../src/levels/backroomsSupermarket.js) |
+| The Storerooms | backrooms | [`backroomsSupermarket.js`](../src/levels/backroomsSupermarket.js) for layout and fixture positions, [`storeEffects.js`](../src/levels/storeEffects.js) for waxed tile, reflections, fluorescent covers, particles and packaging |
 | Sundial Station | zanzibar | [`zanzibarPlatform.js`](../src/levels/zanzibarPlatform.js) and [`sundialArt.js`](../src/levels/sundialArt.js) |
 | Night Shift | rooftop | [`rooftop.js`](../src/levels/rooftop.js) for ramp layout, [`nightShiftCityPlan.js`](../src/levels/nightShiftCityPlan.js) for buildings, windows and neon, [`nightShiftVisuals.js`](../src/levels/nightShiftVisuals.js) for scenery, [`nightShiftEffects.js`](../src/levels/nightShiftEffects.js) for windows, reflections, vent steam and the marquee, [`nightShiftMaterials.js`](../src/levels/nightShiftMaterials.js) for surfaces |
 | Red Rock Rim | slickrockDivide | [`slickrockDivide.js`](../src/levels/slickrockDivide.js), [`slickrockArt.js`](../src/levels/slickrockArt.js) and [`slickrockCacti.js`](../src/levels/slickrockCacti.js) |

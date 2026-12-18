@@ -145,11 +145,11 @@ describe("Storerooms perimeter, pit-ring, doorways & carpet upgrades (STORE-GFX-
     texB.dispose();
   });
 
-  it("wires carpet normalMap + sheen, merges doorways, eliminates Math.random(), and preserves wall/pit colliders", () => {
+  it("wires waxed tile and its reflection mask, merges doorways, eliminates Math.random(), and preserves wall/pit colliders", () => {
     expect(src).not.toContain("Math.random()");
-    expect(src).toContain("const carpetNormalTex = buildCarpetNormalTexture();");
-    expect(src).toContain("normalMap: carpetNormalTex,");
-    expect(src).toContain("sheen: 0.30,");
+    expect(src).toContain("const tileTex = buildStoreTileTexture();");
+    expect(src).toContain("map: tileTex,");
+    expect(src).toContain("roughness: 0.45,");
     expect(src).toContain("DOORWAY_CUTOUTS");
     expect(src).toContain("...(doorways.ownedTextures ?? []),");
     expect(src).toContain("buildStaffOnlySignTexture()");

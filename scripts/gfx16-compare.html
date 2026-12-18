@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Storerooms | Graphics studies</title>
+<style>
+body{max-width:1440px;margin:3vh auto;padding:0 3%;background:#151610;color:#ecf6ff;font:16px system-ui}
+h1{margin:.2em 0}small{color:#e2d496;letter-spacing:.14em}nav{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;margin:1em 0}
+select,button{font:inherit;background:#22241d;color:white;border:1px solid #49526b;padding:.5em .8em;border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:#e2d496;color:#121626}figure{position:relative;aspect-ratio:16/9;margin:0;--pos:50%}
+img{position:absolute;width:100%;inset:0}
+#after{clip-path:inset(0 0 0 var(--pos))}
+input{position:absolute;inset:0;cursor:ew-resize;width:100%;height:100%;margin:0;opacity:0}
+figure:after{position:absolute;content:"";left:var(--pos);width:2px;background:#eff;top:0;bottom:0;pointer-events:none}
+footer{display:flex;justify-content:space-between;margin:.5em 0}a{color:#e2d496}
+</style>
+<small>CART CLASH &nbsp; / &nbsp; GFX-16 &nbsp; / &nbsp; HIGH · WEBGL</small>
+<h1>The Storerooms</h1>
+<nav><select id="route" aria-label="Camera view"><option value="center">Center</option><option value="lamps">Ceiling detail</option><option value="aisle">Aisle</option><option value="pit">Clearance pit</option><option value="returns">Returns lane</option><option value="shelf">Stock shelves</option></select>
+<button id="A">Fluorescents</button><button id="B">Waxed tile</button><button id="C">Dust and sparks</button><button id="D">Cartons and paper</button><button id="ABCD">All effects</button></nav>
+<footer><a id="left">Before · full size</a><span>Drag to compare</span><a id="right">After · full size</a></footer>
+<figure><img id="before" alt="Original arena"><img id="after" alt="Preview"><input type="range" aria-label="Comparison position" value="50"></figure>
+<p>The ceiling view looks up from the cart. All other views use the driving camera. The original surface is carpet.</p>
+<script>
+const by=id=>document.getElementById(id);
+let mode="ABCD";
+function view(){
+  const prefix=by("route").value+"-";
+  by("before").src=by("left").href=prefix+"before.png";
+  by("after").src=by("right").href=prefix+mode+".png";
+  document.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.id===mode));
+}
+by("route").onchange=view;
+document.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+  mode=b.id;
+
+  view();
+});
+document.querySelector("input").oninput=e=>document.querySelector("figure").style.setProperty("--pos",e.target.value+"%");
+view();
+</script></html>

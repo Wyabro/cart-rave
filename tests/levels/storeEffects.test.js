@@ -1,0 +1,84 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as T from "three";
+import { buildStoreTileTexture, createStoreEffects } from "../../src/levels/storeEffects.js";
+
+const options = vi.hoisted(() => ({impactFlashesEnabled:true}));
+vi.mock("../../src/stores/settingsStore.js", () => ({ settingsStore:{getState:()=>options} }));
+
+beforeEach(() => {
+  options.impactFlashesEnabled=true;
+  const gradient=()=>({ addColorStop(){} });
+  vi.spyOn(HTMLCanvasElement.prototype,"getContext").mockReturnValue({
+    createRadialGradient:gradient,createLinearGradient:gradient,fillRect(){},fillText(){},
+    beginPath(){},arc(){},stroke(){},
+  });
+});
+afterEach(()=>vi.restoreAllMocks());
+
+function setup(reduced=false) {
+  vi.spyOn(window,"matchMedia").mockReturnValue({matches:reduced});
+  const scene=new T.Scene();
+  const floor=new T.Mesh(new T.PlaneGeometry(6,6,2,2).rotateX(-Math.PI/2));
+  // Leave two triangles out, as the production mesh does over each shaft.
+  floor.geometry.setIndex(Array.from(floor.geometry.index.array.slice(6)));
+  const fx=createStoreEffects(scene,floor,{
+    size:2,CEILING_FIXTURE_Y:14.28,
+    fixtureWorldXZ:(i,j)=>({x:i*12,z:j*12}),
+    getCeilingPanelKind:(i,j)=>i===1?"dead":j===0?"buzz":"lit",
+  },null);
+  fx.applyQualityTier({reflector:true,skyExtras:true,dustMul:1});
+  return {scene,floor,fx,get:n=>scene.getObjectByName("store-"+n)};
+}
+
+it("keeps tile scale and reuses the exact openings in the reflection and light pools",()=>{
+  const map=buildStoreTileTexture();
+  expect(map.repeat.toArray()).toEqual([.75,.75]);
+  expect([map.wrapS,map.wrapT]).toEqual([T.RepeatWrapping,T.RepeatWrapping]);
+  map.dispose();
+  const {floor,fx,get,scene}=setup();
+  const mirror=get("reflection");
+  expect(mirror.geometry.index.array).toEqual(floor.geometry.index.array);
+  expect(get("lighting").children.at(-1).geometry.index.array).toEqual(floor.geometry.index.array);
+  const dispose=vi.spyOn(mirror.getRenderTarget(),"dispose");
+  for(let i=0;i<300;i++)fx.update(i*20);
+  const count=get("dust").children[0].geometry.instanceCount;
+  expect(count).toBeGreaterThan(0);
+  expect(count).toBeLessThan(315);
+  fx.applyQualityTier({reflector:false,skyExtras:false,dustMul:.35});
+  expect(get("reflection")).toBeUndefined();
+  expect(dispose).toHaveBeenCalledOnce();
+  expect(get("air").visible).toBe(false);
+  fx.dispose();
+  expect(scene.children).toHaveLength(0);
+});
+
+it("suppresses sparks and freezes the dim diffuser when flashes are disabled",()=>{
+  const {fx,get}=setup();
+  fx.update(100);
+  expect(get("sparks").visible).toBe(true);
+  options.impactFlashesEnabled=false;
+  expect(fx.steady).toBe(true);
+  expect(fx.reducedMotion).toBe(false);
+  fx.update(200);
+  expect(get("sparks").visible).toBe(false);
+  const panel=get("lighting").children[0];
+  const color=panel.material.color.clone();
+  fx.update(19200);
+  expect(panel.material.color).toEqual(color);
+  expect(get("sparks").visible).toBe(false);
+  fx.dispose();
+});
+
+it("keeps paper motion and sparks off under reduced motion",()=>{
+  const {fx,get}=setup(true);
+  expect(fx.reducedMotion).toBe(true);
+  expect(fx.steady).toBe(true);
+  fx.update(100);
+  const positions=()=>get("paper").children.map(mesh=>mesh.position.toArray());
+  const still=positions();
+  fx.update(19100);
+  expect(positions()).toEqual(still);
+  expect(get("sparks").visible).toBe(false);
+  fx.dispose();
+});

@@ -1,7 +1,7 @@
 // backroomsSupermarket.js — Backrooms Supermarket arena (reworked, liminal direction)
 //
 // A large, open square room dressed as classic "Backrooms" liminal space: yellowed
-// wallpaper walls set far back, worn industrial carpet, concrete support pillars, a few
+// wallpaper walls set far back, waxed industrial tile, concrete support pillars, a few
 // aged store shelves, and a dropped ceiling lit by overhead fluorescent panels (several
 // dead or dimmed). Four square voids near the corners drop straight into blackness, and a
 // fully-enclosed black pit surrounds the play floor on all sides — both are fall-kill
@@ -16,6 +16,7 @@
 // it unchanged.
 
 import * as THREE from "three";
+import { buildStoreCartonMap, buildStoreTileTexture, createStoreEffects } from "./storeEffects.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RAPIER } from "../physics/rapierInstance.js";
@@ -27,7 +28,7 @@ import { getQualityKnobs } from "../utils/qualityTiers.js";
 
 // ===== Tunable layout constants =====
 
-// * Floor: large worn-carpet play surface centered on the origin. The spawn booths
+// * Floor: large waxed tile play surface centered on the origin. The spawn booths
 // * (SPAWN-BACKROOMS-2 ring 38.15m) sit on the floor lip; the back of each deck
 // * hangs over the pit.
 const ARENA_HALF = 38; // meters — floor half-extent (full square = 76 x 76)
@@ -40,7 +41,7 @@ const FLOOR_GRID_CELLS_PLAY = 84;
  * one hole-cut trimesh (not this grid), so preview LOD only affects visuals.
  */
 const FLOOR_GRID_CELLS_PREVIEW = 44;
-const CARPET_TILE_M = 3.0; // meters — carpet texture world repeat (2×2 carpet tiles per repeat)
+const FLOOR_UV_METRES = 3.0; // The tile map scales the original UVs to four metres per repeat.
 
 // * Four square corner voids (interior fall hazards), inset from each corner.
 const HOLE_SIZE = 8.5; // meters — square void side length
@@ -1172,7 +1173,7 @@ export function getFloorSurfaceY(x, z) {
 }
 
 /**
- * Returns 0–1 darkening for chamfer/hazard zones (0 = full carpet, 1 = void lip).
+ * Returns 0–1 darkening for chamfer/hazard zones (0 = full tile, 1 = void lip).
  *
  * @param {number} x World X.
  * @param {number} z World Z.
@@ -1244,7 +1245,7 @@ function getTrafficWearFactor(x, z) {
 }
 
 /**
- * Ceiling-gap drip stains on the carpet (0–1). Continues the water-damage story from
+ * Ceiling-gap drip stains on the tile (0–1). Continues the water-damage story from
  * missing acoustic tiles down onto the play surface.
  *
  * @param {number} x
@@ -1328,7 +1329,7 @@ export function getHoleApproachScuff(x, z) {
 
 /**
  * The exposed slab edge — the thing every floor that ENDS has and this one did not: a section
- * of slab below the carpet lip, a dark carpet-backing line along its top, and therefore a hard
+ * of slab below the tile lip, a dark tile-backing line along its top, and therefore a hard
  * horizontal line at the exact commit point. Built for the perimeter and for all four void
  * mouths (20 faces total), with world-scaled UVs so the concrete tiles at the same 2 m as the
  * pillars. Both bands are inset 0.02 m toward the void so neither goes coplanar with the pit
@@ -1340,7 +1341,7 @@ export function getHoleApproachScuff(x, z) {
  */
 export function buildFloorSlabEdgeGeometry() {
   const BAND_H = 0.12; // meters of slab section visible below the chamfer lip
-  const BACKING_H = 0.035; // dark carpet-backing line along its top
+  const BACKING_H = 0.035; // dark tile-backing line along its top
   const INSET = 0.02; // meters toward the void, off the pit cliff plane
   const UV_METERS = 2.0; // matches CONCRETE_UV_METERS on the pillars
   const topY = FLOOR_BOTTOM_Y;
@@ -1431,7 +1432,7 @@ function buildFloorGeometry(cells = FLOOR_GRID_CELLS_PLAY) {
   const colors = new Float32Array(verts * verts * 3);
   const inVoid = new Uint8Array(verts * verts);
 
-  // Cooler khaki carpet tint (cart neon contrast) lerped toward worn concrete at hazard lips.
+  // Cooler khaki tile tint (cart neon contrast) lerped toward worn concrete at hazard lips.
   // Kept dim so ceiling spots don't read as a glowing floor at close range.
   const baseR = 0.76;
   const baseG = 0.74;
@@ -1464,8 +1465,8 @@ function buildFloorGeometry(cells = FLOOR_GRID_CELLS_PLAY) {
       positions[idx * 3] = x;
       positions[idx * 3 + 1] = surfaceY ?? FLOOR_BOTTOM_Y;
       positions[idx * 3 + 2] = z;
-      uvs[idx * 2] = x / CARPET_TILE_M;
-      uvs[idx * 2 + 1] = z / CARPET_TILE_M;
+      uvs[idx * 2] = x / FLOOR_UV_METRES;
+      uvs[idx * 2 + 1] = z / FLOOR_UV_METRES;
       const darken = getChamferDarkenFactor(x, z);
       // Traffic wear + ceiling drip + dead-zone murk + hole-approach scuffs, then light-pool lift.
       const wearMul = 1 - 0.14 * getTrafficWearFactor(x, z);
@@ -1476,7 +1477,7 @@ function buildFloorGeometry(cells = FLOOR_GRID_CELLS_PLAY) {
       const dripMul = 1 - 0.28 * drip;
       const deadMul = 1 - 0.14 * dead;
       // * STORE-EDGE-1: 0.12 was authored at the visibility threshold — a 0.12 × 0.85 peak is
-      // * ~10% darkening on a carpet whose own bake already spans 14% wear + 28% drip. At 0.3
+      // * ~10% darkening on a tile whose own bake already spans 14% wear + 28% drip. At 0.3
       // * the approach ring is a read, not a rumour, and it is the band that warns a player the
       // * floor is about to stop.
       const scuffMul = 1 - 0.3 * holeApproach;
@@ -1528,7 +1529,7 @@ const FLOOR_COLLIDER_THICKNESS = 0.6;
  * the sloped chamfer lips begin; the lips are covered by the convex-hull prisms from
  * buildChamferColliders(). Derived from the SAME constants the visual mesh uses (single
  * source of truth) — the original bug here was hand-written INNER/OUTER/EDGE numbers that
- * excluded the chamfer bands entirely, leaving visually-solid sloped carpet with no collider.
+ * excluded the chamfer bands entirely, leaving visually-solid sloped tile with no collider.
  *
  * @returns {Array<{ hx: number, hz: number, px: number, pz: number }>}
  */
@@ -1677,7 +1678,7 @@ export function getBackroomsFloorColliderSpec() {
  * Pure physics-floor support height at (x, z): the surface a cart stands on, combining
  * the flat slice rects with the sloped chamfer-prism tops. Exported for tests, which
  * assert this stays in lockstep with getFloorSurfaceY() everywhere — physics must cover
- * exactly what the carpet shows (within CHAMFER_TUCK).
+ * exactly what the tile shows (within CHAMFER_TUCK).
  *
  * @param {number} x World X.
  * @param {number} z World Z.
@@ -1710,7 +1711,7 @@ export function computeFloorPhysicsY(x, z) {
 // ===== Chamfer lip colliders (sloped lips are real ground, not empty air) =====
 
 /**
- * Registers convex-hull prisms backing every sloped chamfer lip, so the sloped carpet the
+ * Registers convex-hull prisms backing every sloped chamfer lip, so the sloped tile the
  * floor mesh renders is driveable ground: one mitered trapezoid prism per side of each
  * square void (sloping down into the shaft) and per arena edge (sloping down toward the
  * pit). The 45° mitered ends tile exactly with their neighbours (same tangent-fit-hull
@@ -1884,7 +1885,7 @@ function buildFallContainment(world) {
   // * Average "produced a phantom ~0.175 bounce" (zanzibarPlatform.js:25). With Min, the
   // * number written here is the number a cart feels.
   // *
-  // * FLOORS DELIBERATELY KEEP AVERAGE — the chamfer prisms, the backstop cap, the carpet
+  // * FLOORS DELIBERATELY KEEP AVERAGE — the chamfer prisms, the backstop cap, the tile
   // * slices and the booth decks are rest/drive surfaces whose grip is what makes driving
   // * feel right. Do not "make it consistent" by applying Min to those.
   for (const w of getBackroomsPitWallSpec().walls) {
@@ -1927,7 +1928,7 @@ function buildSquareVoid(cx, cz, shaftMat, subRoomMats, variant = 0) {
 
   // Shaft hugs the opening: floor vertices snap onto the exact hole square (see
   // buildFloorGeometry), so the shaft only needs a small margin — and its top tucks
-  // below the chamfer lip so black never bleeds over the carpet at grazing angles.
+  // below the chamfer lip so black never bleeds over the tile at grazing angles.
   const shaftOuter = HOLE_SIZE + 0.1;
   const shaftTopY = FLOOR_BOTTOM_Y + 0.01;
   const shaftGeo = new THREE.BoxGeometry(shaftOuter, HOLE_DEPTH, shaftOuter, 1, 16, 1);
@@ -2031,7 +2032,7 @@ function buildPit(concreteTex) {
   // * Shared with the collider ring — see getBackroomsPitWallSpec().
   const skirtThickness = PIT_CLIFF_SKIRT_THICKNESS;
 
-  // Vertical inner cliff below the carpet chamfer lip + outer skirt at the perimeter wall.
+  // Vertical inner cliff below the tile chamfer lip + outer skirt at the perimeter wall.
   // Slopes are rendered by the floor trimesh; only the drop below the lip is duplicated here.
   // * Flush with the lip bottom — the old 0.08 gap showed a sliver of pit floor
   // * through the seam at grazing angles.
@@ -2040,7 +2041,7 @@ function buildPit(concreteTex) {
   const cliffMidY = (cliffTop + PIT_FLOOR_Y) / 2;
   const cliffGeo = new THREE.BoxGeometry(1, cliffHeight, skirtThickness, 1, 16, 1);
   shadeDrop(cliffGeo, ARENA_HALF * 2 + skirtThickness * 2, cliffHeight, 0.32);
-  // A worn ochre coping replaces the unlit strip at the carpet edge.
+  // A worn ochre coping replaces the unlit strip at the tile edge.
   for (let i = 0; i < cliffGeo.attributes.normal.count; i++) {
     if (cliffGeo.attributes.normal.getY(i) > 0) {
       cliffGeo.attributes.color.setXYZ(i, 0.78, 0.51, 0.19);
@@ -2868,7 +2869,7 @@ function buildCenterFurniturePile(scene, metalTex, world) {
  *   fixture: THREE.Mesh,
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[],
- *   update: (timeMs: number) => void,
+ *   update: (timeMs: number, steady?: boolean) => void,
  * }}
  */
 function buildFurniturePileSpotlight(scene, diffuserTex) {
@@ -2879,7 +2880,7 @@ function buildFurniturePileSpotlight(scene, diffuserTex) {
   // * (cell 2,2) works directly inside its troffer frame and casts the spotlight down
   // * onto the pile — no mini work-light hanging underneath a dead panel.
   const panelY = CEILING_FIXTURE_Y - 0.06;
-  // * STORE-GFX-LIGHT-1: reach the center pile (~9.3m down) and surrounding carpet (~14.1m)
+  // * STORE-GFX-LIGHT-1: reach the center pile (~9.3m down) and surrounding tile (~14.1m)
   // * from the 14.5m ceiling (decay 2.4 + distance 17 starved the pile to <0.14 irradiance).
   const baseIntensity = 148;
 
@@ -2925,7 +2926,12 @@ function buildFurniturePileSpotlight(scene, diffuserTex) {
     nextEventAt = timeMs + 5000 + rng() * 9000;
   }
 
-  function update(timeMs) {
+  function update(timeMs, steady = false) {
+    if (steady) {
+      spot.intensity = baseIntensity;
+      fixtureMat.emissiveIntensity = 1.85;
+      return;
+    }
     // * syncedNow can jump backward on host-clock correction (LOD-CLOCK-1) — a negative
     // * dt makes exp(-k*dt) > 1, smooth < 0, and intensity overshoot. Floor at 0.
     const dt = lastTimeMs && timeMs >= lastTimeMs
@@ -3024,7 +3030,8 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex) {
   ownedTextures.push(concreteTex);
   const cartonTex = buildPropSurfaceTexture("carton");
   cartonTex.repeat.set(1, 1);
-  ownedTextures.push(cartonTex);
+  const cartonMaps = [0, 1, 2].map(i => buildStoreCartonMap(cartonTex, i));
+  ownedTextures.push(cartonTex, ...cartonMaps);
   const shelfWoodTex = buildShelfPaintedWoodTexture();
   ownedTextures.push(shelfWoodTex);
   const baySignTex = buildBaySignageAtlasTexture();
@@ -3340,7 +3347,7 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex) {
     color: 0xffffff, roughness: 0.92, metalness: 0.02, vertexColors: true,
   });
   // Bake the nearest outer fluorescent pool into each shelf before merging.
-  // Leave the carpet, wall and pit alone. Dim fixtures cast weaker spill.
+  // Leave the tile, wall and pit alone. Dim fixtures cast weaker spill.
   const spacing = CEILING_FIXTURE_SPAN / CEILING_FIXTURE_GRID;
   const last = CEILING_FIXTURE_GRID - 1;
   const cell = (v) => THREE.MathUtils.clamp(Math.round(v / spacing + last / 2), 0, last);
@@ -3386,15 +3393,15 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex) {
 
   const shelfRedMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    map: cartonTex, color: 0xb56a5c, roughness: 0.88, metalness: 0.05,
+    map: cartonMaps[0], color: 0xb56a5c, roughness: 0.88, metalness: 0.05,
   });
   const shelfBlueMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    map: cartonTex, color: 0x6a7a90, roughness: 0.88, metalness: 0.05,
+    map: cartonMaps[1], color: 0x6a7a90, roughness: 0.88, metalness: 0.05,
   });
   const shelfBeigeMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    map: cartonTex, color: 0xc4b998, roughness: 0.9, metalness: 0.03,
+    map: cartonMaps[2], color: 0xc4b998, roughness: 0.9, metalness: 0.03,
   });
   const signageMat = new THREE.MeshStandardMaterial({
     map: baySignTex,
@@ -3416,7 +3423,7 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex) {
     ownedGeometries.push(merged);
   };
 
-  // * STORE-EDGE-1 — the play floor used to just STOP. The carpet ran to the chamfer lip and
+  // * STORE-EDGE-1 — the play floor used to just STOP. The tile ran to the chamfer lip and
   // * terminated against black with no edge condition at the perimeter or at any of the four
   // * void mouths, so the one line that kills players was a texture that simply ended. A floor
   // * that ends has a slab section, an exposed backing and a bent edge strip: one merged
@@ -3860,7 +3867,7 @@ function buildPitSurfaceAtlas() {
 
 /**
  * Quiet wrongnesses: a failing EXIT on a freestanding post (readable in match) plus a
- * few faded carpet arrows at the edge band. Keeps the hole-side set clean.
+ * few faded tile arrows at the edge band. Keeps the hole-side set clean.
  *
  * @param {THREE.Scene} scene
  * @param {import("@dimforge/rapier3d").World} world
@@ -3882,10 +3889,10 @@ function buildUncannyDetails(scene, world) {
 
   // * The freestanding EXIT sign + post were removed entirely (run-5: "exit sign on
   // * storerooms needs to be removed"). History: it originally lived on drivable
-  // * carpet with a collider and wedged carts (playtest 2026-07-15), was demoted to
+  // * tile with a collider and wedged carts (playtest 2026-07-15), was demoted to
   // * background dressing past the floor edge, and never earned its keep.
 
-  // Faded painted arrows on the carpet edge band (away from the EXIT hole).
+  // Faded painted arrows on the tile edge band (away from the EXIT hole).
   const arrowCanvas = document.createElement("canvas");
   arrowCanvas.width = 128;
   arrowCanvas.height = 128;
@@ -3959,7 +3966,7 @@ const WET_STAIN_FLAT_EPS = 1e-3;
  * over a floor with chamfered lips, so its height has to come from `getFloorSurfaceY`, and its
  * whole footprint has to belong to one planar patch. The old code hardcoded `0.018` and sampled
  * the surface only as a `=== null` test, which floated the (−15, 24) stain 0.175 m over the
- * (−20, 20) void's chamfer ramp (carpet at −0.157 there) with its quad overhanging the hole;
+ * (−20, 20) void's chamfer ramp (tile at −0.157 there) with its quad overhanging the hole;
  * sampling the centre alone still allowed a quad to straddle the lip. A stain is now rejected
  * unless the centre and all four footprint corners (`sx`/`sz`-scaled) sample the same height
  * within `WET_STAIN_FLAT_EPS` — one flat patch, never a ramp and never a ramp plus a hole.
@@ -4000,7 +4007,7 @@ export function getWetStainPlacements() {
 }
 
 /**
- * World-space carpet decals: wet patches under ceiling gaps, caster tracks toward voids,
+ * World-space tile decals: wet patches under ceiling gaps, caster tracks toward voids,
  * and faded hazard tape near hole lips. Pure visual, no physics.
  *
  * @param {THREE.Scene} scene
@@ -4020,8 +4027,8 @@ function buildFloorStoryDecals(scene) {
   // --- Wet stain maps: albedo (mineral tide line) + roughness (the water itself) ---
   // * STORE-WETFLOOR-1. Two canvases, one footprint, because wetness is a ROUGHNESS phenomenon
   // * and the old single MeshBasicMaterial plate structurally could not express it: unlit at a
-  // * fixed alpha, a stain can even read BRIGHTER than the carpet in the dead quadrant. Core
-  // * roughness ~0.26 against the carpet's 0.98 lets the flickering troffers throw a moving
+  // * fixed alpha, a stain can even read BRIGHTER than the tile in the dead quadrant. Core
+  // * roughness ~0.26 against the tile's 0.45 lets the flickering troffers throw a moving
   // * sheen across it; the albedo stays a dark mineral ring with a hard tide line at the edge,
   // * which is the single detail that separates water damage from a spill.
   const WET_SIZE = 256;
@@ -4081,7 +4088,7 @@ function buildFloorStoryDecals(scene) {
       const cy = v * WET_SIZE;
       const rad = r * WET_SIZE;
       const g = ctx.createRadialGradient(cx, cy, rad * 0.1, cx, cy, rad);
-      // * Green channel is what three samples: 0.26 wet core → 1.0 dry carpet at the rim.
+      // * Green channel is what three samples: 0.26 wet core → 1.0 dry tile at the rim.
       const core = Math.round(255 * (1 - 0.66 * w));
       g.addColorStop(0, `rgb(${core}, ${core}, ${core})`);
       g.addColorStop(0.72, `rgb(${Math.min(255, core + 70)}, ${Math.min(255, core + 70)}, ${Math.min(255, core + 70)})`);
@@ -4198,7 +4205,7 @@ function buildFloorStoryDecals(scene) {
 
   // * Square voids: a circular offset from the hole center still lands INSIDE the square
   // * (Chebyshev edge is HOLE_HALF·√2 along the diagonal). Step axis-aligned past the
-  // * hole half-extent + chamfer lip onto flat carpet, on the two faces toward center.
+  // * hole half-extent + chamfer lip onto flat tile, on the two faces toward center.
   const tapeClear = HOLE_HALF + HOLE_CHAMFER_W + 0.45;
   for (const h of HOLE_CENTERS) {
     const sx = Math.sign(h.x) || 1;
@@ -4700,7 +4707,7 @@ export function buildStoreroomsCeilingAirHazeGeometry() {
  *   airHazeMesh: THREE.Mesh,
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[],
- *   update: (timeMs: number) => void,
+ *   update: (timeMs: number, steady?: boolean) => void,
  *   spots: Array<{ gx: number, gz: number, light: THREE.SpotLight }>,
  * }}
  */
@@ -4806,7 +4813,7 @@ function buildCeiling(scene, metalTex, world, ceilingTex, diffuserTex, fogDensit
 
   const grid = CEILING_FIXTURE_GRID;
   const fixtureY = CEILING_FIXTURE_Y;
-  // * Soft cones aimed lower so visible elliptical pools land on carpet and carts
+  // * Soft cones aimed lower so visible elliptical pools land on tile and carts
   // * from the 14.5m ceiling while dead quadrants stay darker (STORE-GFX-LIGHT-1).
   const spotIntensity = 28;
   const spotDistance = 34;
@@ -5151,9 +5158,9 @@ function buildCeiling(scene, metalTex, world, ceilingTex, diffuserTex, fogDensit
 
   // ----- Per-frame ceiling life: fan rotation + out-of-sync dim-panel flicker + hero buzz.
   const FAN_RAD_PER_SEC = (Math.PI * 2) / 5.2;
-  function update(timeMs) {
-    const t = timeMs * 0.001;
-    fanMesh.rotation.y = t * FAN_RAD_PER_SEC;
+  function update(timeMs, steady = false) {
+    fanMesh.rotation.y = timeMs * 0.001 * FAN_RAD_PER_SEC;
+    const t = steady ? 0 : timeMs * 0.001;
     // Arrhythmic slow LFOs (incommensurate frequencies) with rare near-dropouts.
     const a = 0.82 + 0.18 * Math.sin(t * 0.9) * Math.sin(t * 0.53 + 1.7);
     const b = 0.85 + 0.15 * Math.sin(t * 0.71 + 4.2) * Math.sin(t * 0.41);
@@ -5212,7 +5219,7 @@ function buildCeiling(scene, metalTex, world, ceilingTex, diffuserTex, fogDensit
  */
 /**
  * STORE-DECK-1 / STORE-GFX-BOOTH-1 — worn mezzanine steel plate for spawn booth slabs.
- * Same canvas-as-map+bump idiom as the carpet floor. The stripe is its own mesh
+ * Same canvas-as-map+bump idiom as the tile floor. The stripe is its own mesh
  * (BoxGeometry UVs would stamp it on every face).
  * @returns {THREE.CanvasTexture}
  */
@@ -5607,7 +5614,7 @@ export function buildStoreroomsBoothStructureGeometry(B) {
       addBox(0.36, segH, 0.07, sx, sy, colZ + 0.16);
     }
     // High-clearance cantilevered steel knee-brace supporting the arena-side deck overhang.
-    // Runs from (colZ, 0.95) up to (-1.85, deckBotY - 0.08): stays >= 2.35 m above carpet.
+    // Runs from (colZ, 0.95) up to (-1.85, deckBotY - 0.08): stays >= 2.35 m above tile.
     const z0 = colZ;
     const y0 = 0.95;
     const z1 = -pd + 0.65; // -1.85
@@ -6348,7 +6355,7 @@ function buildStoreroomsDepartmentLandmarks(scene, metalTex) {
 // ===== Level entry point =====
 
 /**
- * Builds the reworked Backrooms Supermarket arena: worn-carpet square floor with four
+ * Builds the reworked Backrooms Supermarket arena: waxed tile floor with four
  * square corner voids, a surrounding black pit, yellowed drywall + pillar + aged-shelf
  * walls set well back, a dropped fluorescent ceiling, and liminal office spawn booths.
  * Returns the standard level contract.
@@ -6378,7 +6385,7 @@ function buildStoreroomsDepartmentLandmarks(scene, metalTex) {
 /**
  * Danger telegraph for the void suction bands — a pulsing neon annulus on the floor around
  * each void, marking the zone where carts get dragged in (simulation.js applySquareHoleSuction).
- * Unlit + additive so it reads on Low tier and glows against the dark carpet; one shared
+ * Unlit + additive so it reads on Low tier and glows against the dark tile; one shared
  * geometry + material across the four voids. Play + preview (cheap: 4 meshes, no collider).
  *
  * @returns {{ group: THREE.Group, ownedGeometries: THREE.BufferGeometry[], ownedMaterials: THREE.Material[], update: (timeMs: number) => void }}
@@ -6389,7 +6396,7 @@ function buildSuctionHazardRings() {
   const inner = HOLE_HALF + 0.05; // hug the lip, a hair out so it never pokes into the open void
 
   // * Tessellated square annulus that FOLLOWS THE FLOOR. The old ShapeGeometry was 8 vertices
-  // * on one flat plane at a constant y, while the carpet ramps down across HOLE_CHAMFER_W to
+  // * on one flat plane at a constant y, while the tile ramps down across HOLE_CHAMFER_W to
   // * the lip — so the ring floated ~0.5 m over the surface it is painted on at its inner edge.
   // * That was invisible only because the inner fade zeroed the alpha exactly there; fixing the
   // * fade without this would have exposed the float. Baked ONCE in hole-local space and shared
@@ -6496,7 +6503,7 @@ function buildSuctionHazardRings() {
         float glow = band * (spiral * 0.6 + counter + 0.07) * breathe;
 
         // * Run-5: the magenta-red hazard read off-palette for the Storerooms (its
-        // * world is sodium fluorescents / sickly green / olive carpet — no rave
+        // * world is sodium fluorescents / sickly green / olive tile — no rave
         // * neon). Recolored into that family: dim sickly-olive base → hot sodium
         // * amber crest, and the whole effect pulled ~20% softer — the motion still
         // * carries the danger signal.
@@ -6513,7 +6520,7 @@ function buildSuctionHazardRings() {
     const ring = new THREE.Mesh(geo, mat);
     // * y = 0: the +0.03 float and the chamfer ramp are baked into the vertices now.
     ring.position.set(h.x, 0, h.z);
-    ring.renderOrder = 2; // over the baked carpet decals
+    ring.renderOrder = 2; // over the baked tile decals
     group.add(ring);
   }
 
@@ -6548,39 +6555,21 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
 
   // ===== Floor visual (grid LOD) + trimesh physics (always full precision) =====
   const floorGeo = buildFloorGeometry(floorCells);
-  const carpetTex = buildCarpetTexture();
-  carpetTex.repeat.set(1, 1); // 3.0 m seamless FBM broadloom carpet repeat
-  const carpetNormalTex = buildCarpetNormalTexture();
-  carpetNormalTex.repeat.set(1, 1);
-  // * Commercial broadloom tufted carpet — broadband FBM normal relief + soft grazing fabric
-  // * sheen, matte roughness 0.98.
-  // * STORE-IBL-NOTE-1: `carpetEnvScale` below is INERT, and the comment that used to sit here
-  // * ("minimal IBL") claimed otherwise. three overwrites `envMapIntensity` with
-  // * `scene.environmentIntensity` on every material whose `envMap` is null (scene.js:179-183),
-  // * and this material owns no envMap — so the carpet gets the full inherited probe, not 8% of
-  // * it. The scale stays only because `createPhysicalMaterial` reads the userData twin, and
-  // * paying for it would mean giving the carpet an owned envMap of its own.
-  // * The audit's fix here (clamp the level's IBL to 0.2-0.3) was REVERSED BY MEASUREMENT and
-  // * must not be re-applied: config.js:604-606 records that the Storerooms' fluorescent fill IS
-  // * the neutral probe, and cutting it more than halved aisle luminance. Do not "fix" the
-  // * inert scale by lowering `environment.intensity`.
-  const carpetEnvScale = 0.08;
+  // Preserve the neutral environment probe and the baked vertex shading.
+  const tileTex = buildStoreTileTexture();
+  const floorEnvScale = 0.08;
   const floorMat = createPhysicalMaterial({
-    map: carpetTex,
-    normalMap: carpetNormalTex,
-    normalScale: new THREE.Vector2(0.70, 0.70),
+    map: tileTex,
     color: 0xffffff,
-    roughness: 0.98,
-    metalness: 0.0,
-    sheen: 0.30,
-    sheenRoughness: 0.90,
-    sheenColor: 0xb6b092,
-    envMapIntensity: getMaterialEnvMapIntensity() * carpetEnvScale,
+    roughness: 0.45,
+    metalness: 0,
+    envMapIntensity: getMaterialEnvMapIntensity() * floorEnvScale,
     side: THREE.DoubleSide,
     vertexColors: true,
   });
-  floorMat.userData.envMapIntensityScale = carpetEnvScale;
+  floorMat.userData.envMapIntensityScale = floorEnvScale;
   const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+  floorMesh.name = "store-tiles";
   floorMesh.receiveShadow = false;
   scene.add(floorMesh);
 
@@ -6704,9 +6693,9 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   const ambient = new THREE.AmbientLight(0x6e6c58, 0.7);
   scene.add(ambient);
 
-  // * Steel-blue rim — stronger after cooler carpet/wallpaper retune so carts (esp. yellow/
+  // * Steel-blue rim — stronger after cooler tile/wallpaper retune so carts (esp. yellow/
   // * orange) keep a readable cool edge without washing the floor blue.
-  // * Near-grazing angle keeps the rim on vertical cart surfaces; carpet up-normal barely sees it.
+  // * Near-grazing angle keeps the rim on vertical cart surfaces; tile up-normal barely sees it.
   const coolRimLight = new THREE.DirectionalLight(0x8aa0c8, 0.28);
   coolRimLight.position.set(-ARENA_HALF * 0.6, 7, ARENA_HALF * 0.5);
   coolRimLight.target.position.set(ARENA_HALF * 0.3, 1.2, -ARENA_HALF * 0.2);
@@ -6723,6 +6712,9 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   const furnitureSpotlight = buildFurniturePileSpotlight(scene, diffuserTex);
   let spotlightUpdateFn = furnitureSpotlight.update;
   let ceilingUpdateFn = ceiling.update;
+  let storeEffects = menuPreview ? null : createStoreEffects(scene, floorMesh, {
+    fixtureWorldXZ, getCeilingPanelKind, CEILING_FIXTURE_Y, size: CEILING_FIXTURE_GRID,
+  }, getWebGpuTsl());
 
   // ===== Real-time SpotLight budget (quality tiers) =====
   // * This level's dominant GPU cost is its real-time SpotLights: the 7 lit ceiling-grid
@@ -6760,6 +6752,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
       ceiling.airHazeMesh.visible = budget >= 3;
     }
     departmentLandmarks.applyQualityTier(knobs);
+    storeEffects?.applyQualityTier(knobs);
   }
   applyQualityTier(getQualityKnobs());
 
@@ -6819,7 +6812,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
     ...furniturePile.ownedMaterials, ...furnitureSpotlight.ownedMaterials,
   ];
   const ownedTextures = [
-    carpetTex, carpetNormalTex, wallpaperTex, ceilingTex, diffuserTex, metalTex,
+    tileTex, wallpaperTex, ceilingTex, diffuserTex, metalTex,
     ...pitDressing.ownedTextures, ...uncanny.ownedTextures, ...departmentLandmarks.ownedTextures,
     ...(floorDecals.ownedTextures ?? []),
     ...(walls.ownedTextures ?? []),
@@ -6843,6 +6836,8 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
     // * preventing any captured material references from being resurrected.
     spotlightUpdateFn = () => { };
     ceilingUpdateFn = () => { };
+    storeEffects?.dispose();
+    storeEffects = null;
 
     for (const root of sceneRoots) {
       if (scene) scene.remove(root);
@@ -6935,8 +6930,10 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
       circularKeepOuts: [{ x: 0, z: 0, radius: 3.4, margin: 1.7, solid: true, wall: true }],
     },
     update: (timeMs) => {
-      spotlightUpdateFn(timeMs);
-      ceilingUpdateFn(timeMs);
+      const steady = storeEffects?.steady ?? false;
+      spotlightUpdateFn(timeMs, steady);
+      ceilingUpdateFn(storeEffects?.reducedMotion ? 0 : timeMs, steady);
+      storeEffects?.update(timeMs);
       suctionRings.update(timeMs);
       departmentLandmarks.update(timeMs);
     },
