@@ -10,6 +10,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| GAME-13 | Codex | Review | [Classic combat review](docs/planning/game-13-combat.md). Codex self-review a101b36f. Four Solo rounds and 17 clips in .diag-captures/combat13/. No gameplay changes. Wyatt reviews attack feedback. |
 | GFX-13 | Codex | Review | [Full match timings](docs/planning/ko-match-performance.md). Codex self-review ce9563e9. Four full matches and 12 launches. High first KO improved. Ultra stalled after scoring. Codex next to trace Ultra gaps on an idle PC. |
 | GFX-12 | Codex | Review | Cart Rave dev KO warmup, native Ultra pulse and scripts/ko-first-frame.mjs. Codex self-review. 3101 tests and build passed. 3 runs per condition at 720p, fixed Solo first KO median High 61.2 to 9.4 ms, Ultra 115.3 to 11.8 ms. No new KO programs or pipelines. .diag-captures/ko12/index.html. Wyatt reviews visuals. Loading cost and midrange open. |
 | GFX-11 | Codex | Review | Cart Rave Solo WebGL dev ?quarksKo=3. 16 m/s closing speed sparks, full pulse on credited KO. Simulation, frame visuals, effects, ko-collision --drive --capture. Codex self-review. Build and 3093 tests passed. .diag-captures/ko11-chain/drive.mp4 and slow.mp4. High 720p RTX 4090 median 8.4 to 8.5 ms. First KO render 47.1 ms needs investigation. Wyatt reviews timing. |

@@ -9,6 +9,13 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 2. Wyatt uses one Solo Classic session to check scoring instructions, impact direction, launch and respawn comfort.
 3. Use session E for arena and controller feel. Keep remote hit timing in the multiplayer checks.
 
+### GAME-13 · Classic combat
+
+1. Use Solo Classic with 80% turning and Steady Camera. Keep the default settings unchanged for other profiles.
+2. On Sundial Station, ram a cart across the center. Repeat toward the edge. Before you check the score, say who lost cargo and how many points you expect.
+3. In The Storerooms, release Shift before a corner attack. Repeat with Shift held until contact. Say which hit used boost and why. Check the points and the match receipt.
+4. Repeat both attacks with sound. Record the first wrong prediction, a close miss and whether you want another round. Use a controller for the second set.
+
 ### GAME-11 / GAME-12 · Center launch recovery
 
 1. On Sundial Station, use 80% turning and Steady Camera. Compare a normal ram with a boost ram near the center.
@@ -102,3 +109,4 @@ rooms drive Classic until the room picker lands.
 
 Append one line per session with date, build, setup, passed IDs, failed IDs and owner.
 Return bugs to the responsible owner in [TASKS.md](TASKS.md).
+2026-12-17 · GAME-13 · a101b36f · Chrome Solo Classic, 80% turning, Steady Camera. Four automated rounds reached the receipt. Human verdict pending. Wyatt reviews [combat findings](docs/planning/game-13-combat.md).
