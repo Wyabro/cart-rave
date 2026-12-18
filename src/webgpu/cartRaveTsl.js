@@ -758,7 +758,8 @@ export function createRecordReflectorTsl(geo, opts) {
   const darkTint = new THREE.Color(opts.colorHex);
   const outerTint = darkTint.clone().lerp(new THREE.Color(0x3a2a54), 0.68);
   const vinylGain = uniform(opts.vinylGain ?? 1);
-  Object.assign(mat, { uniforms: { vinylGain } });
+  const waveRadius = uniform(-1);
+  Object.assign(mat, { uniforms: { vinylGain, waveRadius } });
   mat.colorNode = Fn(() => {
     const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
     const fresnel = pow(float(1.0).sub(ndv), float(2.2));
@@ -775,8 +776,10 @@ export function createRecordReflectorTsl(geo, opts) {
     const ridge = cos(phase).mul(smoothstep(0.5, 3, fwidth(phase)).oneMinus()).mul(0.5).add(0.5);
     const gloss = pow(alignment, 12).mul(0.17).add(0.015).mul(ridge.mul(0.8).add(0.2));
     const hue = mix(vec3(0.08, 0.6, 1), vec3(0.94, 0.08, 0.6), radial.x.mul(0.5).add(0.5));
+    const distanceToWave = r.sub(waveRadius);
+    const wave = exp(distanceToWave.mul(distanceToWave).mul(-.68)).mul(smoothstep(22.5, 25.8, r).oneMinus());
     return /** @type {any} */ (reflection).rgb.mul(tint).mul(gain)
-      .add(hue.mul(gloss).mul(outerMask).mul(vinylGain));
+      .add(hue.mul(gloss.mul(vinylGain).add(wave.mul(.16))).mul(outerMask));
   })();
 
   const mesh = new THREE.Mesh(geo, mat);

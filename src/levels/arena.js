@@ -9,6 +9,8 @@ import { setShatterEnvironment } from "../cartShatter.js";
 import { createPhysicalMaterial, getMaterialEnvMapIntensity, getWebGpuTsl, getWebGpuUltraFx } from "../scene.js";
 import { isLowQualityMode } from "../utils.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
+import { vinylWaveRadius } from "../effects/beatClock.js";
+import { settingsStore } from "../stores/settingsStore.js";
 import { mergeStaticMeshesByMaterial } from "../utils/mergeStaticMeshes.js";
 import { installCheapMirrorPass, registerMirrorExclude, getMirrorExcludeRoots } from "../utils/cheapMirror.js";
 import { getDebugParams, applySceneAblation } from "../utils/debugParams.js";
@@ -2750,6 +2752,10 @@ export async function initArena(scene, world, config, options = {}) {
   const visualRecordTopY = visualRecordThickness / 2;
   const reflectorYOffset = visualRecordTopY + 0.001;
 
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  const waveEnabled = !(import.meta.env.DEV && typeof location !== "undefined" &&
+    new URLSearchParams(location.search).get("beatWave") === "0");
+
   function createRecordReflector(textureSize) {
     const geo = new THREE.RingGeometry(
       config.record.innerRadius,
@@ -2782,10 +2788,11 @@ export async function initArena(scene, world, config, options = {}) {
     // the label dark. Fade unresolved grooves before they shimmer in motion.
     const mirror = /** @type {THREE.ShaderMaterial} */ (reflector.material);
     mirror.uniforms.vinylGain = { value: vinylGain };
+    mirror.uniforms.waveRadius = { value: -1 };
     mirror.vertexShader = "varying vec2 vinylXZ;\n" + mirror.vertexShader.replace(
       "vUv = textureMatrix", "vinylXZ = (modelMatrix * vec4(position, 1.0)).xz;\n vUv = textureMatrix",
     );
-    mirror.fragmentShader = "varying vec2 vinylXZ; uniform float vinylGain;\n" + mirror.fragmentShader.replace(
+    mirror.fragmentShader = "varying vec2 vinylXZ; uniform float vinylGain, waveRadius;\n" + mirror.fragmentShader.replace(
       "#include <tonemapping_fragment>", `
       float radius = length(vinylXZ);
       vec2 radial = vinylXZ / max(radius, 0.001);
@@ -2795,7 +2802,9 @@ export async function initArena(scene, world, config, options = {}) {
       float ridge = 0.5 + 0.5 * cos(phase) * (1.0 - smoothstep(0.5, 3.0, fwidth(phase)));
       float gloss = (0.015 + 0.17 * pow(alignment, 12.0)) * (0.2 + 0.8 * ridge);
       vec3 hue = mix(vec3(0.08, 0.6, 1.0), vec3(0.94, 0.08, 0.6), 0.5 + 0.5 * radial.x);
-      gl_FragColor.rgb += vinylGain * hue * gloss * smoothstep(7.2, 10.2, radius);
+      float distanceToWave = radius - waveRadius;
+      float wave = exp(-0.68 * distanceToWave * distanceToWave) * (1.0 - smoothstep(22.5, 25.8, radius));
+      gl_FragColor.rgb += hue * (vinylGain * gloss + 0.16 * wave) * smoothstep(7.2, 10.2, radius);
       #include <tonemapping_fragment>`,
     );
     reflector.rotation.x = -Math.PI / 2;
@@ -4069,6 +4078,12 @@ export async function initArena(scene, world, config, options = {}) {
   function update(timeMs) {
     boothBuild.updateFog?.(timeMs);
     raveDecor.update?.(timeMs);
+    if (recordReflector.visible) {
+      const mirror = /** @type {THREE.ShaderMaterial} */ (recordReflector.material);
+      mirror.uniforms.waveRadius.value = vinylWaveRadius(
+        timeMs, reducedMotion?.matches, waveEnabled && settingsStore.getState().impactFlashesEnabled !== false,
+      );
+    }
 
     // * Ambient club pulse on dual rims (play-reactive leader/KO is disabled globally).
     const reactive = sampleArenaReactive(timeMs);

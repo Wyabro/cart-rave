@@ -5,12 +5,20 @@ import {
   ARENA_BPM,
   BEAT_MS,
   beatAt,
+  vinylWaveRadius,
   beatPhase,
   beatPulse,
   offbeatPulse,
 } from "../../src/effects/beatClock.js";
 
 describe("arena beat clock (RAVE-BEAT-1)", () => {
+  it("sweeps the vinyl once every four beats and respects both accessibility controls", () => {
+    expect([0, 1, 2, 3, 4].map(n => vinylWaveRadius(n * BEAT_MS, false, true)))
+      .toEqual([4, 10.5, 17, 23.5, 4]);
+    expect(vinylWaveRadius(-BEAT_MS, false, true)).toBe(23.5);
+    expect(vinylWaveRadius(2 * BEAT_MS, true, true)).toBe(-1);
+    expect(vinylWaveRadius(2 * BEAT_MS, false, false)).toBe(-1);
+  });
   it("runs at the shared BPM with one beat every 468.75 ms", () => {
     expect(ARENA_BPM).toBe(128);
     expect(BEAT_MS).toBeCloseTo(468.75, 6);

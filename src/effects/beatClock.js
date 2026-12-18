@@ -29,6 +29,13 @@ export function beatAt(timeMs) {
   return timeMs / BEAT_MS;
 }
 
+/** Cart Rave light radius in meters. Both ends of the sweep lie outside the lit band. */
+export function vinylWaveRadius(timeMs, reducedMotion, flashesEnabled) {
+  if (reducedMotion || !flashesEnabled) return -1;
+  const beat = beatAt(timeMs);
+  return 4 + 6.5 * (beat - 4 * Math.floor(beat / 4));
+}
+
 /**
  * Phase within the current beat, 0 → 1.
  *

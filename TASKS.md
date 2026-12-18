@@ -26,7 +26,7 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 
 | ID | Arena and scope | Start | Required comparison |
 |---|---|---|---|
-| GFX-14 | [Cart Rave](ROADMAP.md#gfx-14-cart-rave) | Review · B combat | A floor e9d6dda0. B dev ?quarksKo=3 only. Codex self-review of effects, koPulseTsl and koWarmup tests. QA 3141, build index-CQlKmE9V. .diag-captures/combat14 High and Ultra staged pairs at 720p. High Solo hit 10, credited KO 161, pulse sampled 162. Wyatt reviews. Independent, multiplayer, midrange, ambient particles, speakers, beats and combined checks open. |
+| GFX-14 | [Cart Rave](ROADMAP.md#gfx-14-cart-rave) | Review · C lighting | A floor e9d6dda0. B dev ?quarksKo=3 only, 113018ed. C beatClock, arena, cartRaveTsl and beatClock tests. Self-review index-CcwYEVUA, QA 3142. High and Ultra 720p pairs and staged KO in .diag-captures/wave14. Dev ?beatWave=0 hides sweep. Median draw off/on High 6.9/7.1 ms, Ultra 12.2/12.3 ms with same shader. Wyatt reviews. Independent timing, midrange, speakers, ambient particles and combined match open. |
 | GFX-15 | [Night Shift](ROADMAP.md#gfx-15-night-shift) | After GFX-14 | Test window depth, rooftop reflections, steam and distant lights from both ramp approaches. |
 | GFX-16 | [The Storerooms](ROADMAP.md#gfx-16-the-storerooms) | After GFX-15 | Compare fixture aging, tile reflections and dust. Check exits and reduced flashes. |
 | GFX-17 | [Red Rock Rim](ROADMAP.md#gfx-17-red-rock-rim) | After GFX-16 | Test skid dust, sandstone and distant shimmer at speed over the crest. |
