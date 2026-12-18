@@ -61,6 +61,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| STORE-ART-03 | Codex | Review | Shelf light only in src/levels/backroomsSupermarket.js. Kept dark bays. Self-review at 57d16644 plus edits. Build index-Bzszbwam and QA 3140 passed. .diag-captures/store15/ base vs fixed High and repeat Ultra, exit and stocked wall at 720p. Median 3.5–3.7 ms in short samples. Wyatt reviews lighting. Independent and midrange checks open. |
 | NET-ACK-01 | Codex | Review | [Codex self-review](docs/planning/net-ack-01.md). Software rendering delayed the harness. GPU Chrome averaged 141–149 ms across both builds with 50 ms each way. QA and local Friends passed. No game edits. Independent two-PC review remains open. |
 | SIM-01 | Codex | Review | [Codex self-review and evidence](docs/planning/sim-01-handoff.md). Local e7f9b9ac. 9,000-step Node match, 3,138 tests, build and both live checks passed. All 11 replay outcomes unchanged. Storerooms step 5,259 remains open. Wyatt and independent reviewer next for two-PC feel and sound. |
 | REPLAY-01 | Codex | Review | [Replay guide and evidence](docs/guides/replays.md). Local tools only. Codex self-review cafe3ebc. QA 3136 plus two physics fixtures and build passed. One Classic Storerooms capture differs at 5259. Codex checks solver inputs and recorder cost. Independent review open. |

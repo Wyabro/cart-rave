@@ -3339,13 +3339,61 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex) {
     bumpScale: 0.006,
     color: 0xffffff, roughness: 0.92, metalness: 0.02, vertexColors: true,
   });
+  // Bake the nearest outer fluorescent pool into each shelf before merging.
+  // Leave the carpet, wall and pit alone. Dim fixtures cast weaker spill.
+  const spacing = CEILING_FIXTURE_SPAN / CEILING_FIXTURE_GRID;
+  const last = CEILING_FIXTURE_GRID - 1;
+  const cell = (v) => THREE.MathUtils.clamp(Math.round(v / spacing + last / 2), 0, last);
+  /** @param {THREE.BufferGeometry} part */
+  function shadeShelf(part) {
+    const { position, normal, color } = part.attributes;
+    const tint = color ?? new THREE.BufferAttribute(new Float32Array(position.count * 3), 3);
+    let midY = 0;
+    if (!color) {
+      // Cartons have no previous tint. Shade the contact edge against the board.
+      part.setAttribute("color", tint);
+      let low = Infinity, high = -Infinity;
+      for (let i = 0; i < position.count; i++) {
+        low = Math.min(low, position.getY(i));
+        high = Math.max(high, position.getY(i));
+      }
+      midY = (low + high) / 2;
+    }
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+      if (y <= 0) continue;
+      const gx = cell(x), gz = cell(z);
+      const kind = getCeilingPanelKind(gx, gz);
+      const lamp = fixtureWorldXZ(gx, gz);
+      const offset = Math.abs(z) > Math.abs(x) ? x - lamp.x : z - lamp.z;
+      const strength = kind === "dead" ? 0 : kind === "lit" ? 1 : 0.42;
+      const light = strength * (1 - THREE.MathUtils.smoothstep(Math.abs(offset), 1, spacing / 2));
+      const top = normal.getY(i);
+      const gain = light * (0.55 + Math.min(1, y / 9));
+      if (color) {
+        // Keep the existing painted wood tint and fade into the void.
+        const edge = top < -0.5 ? 0.55 : 0.82 + gain * 1.65;
+        tint.setXYZ(i, color.getX(i) * edge, color.getY(i) * edge, color.getZ(i) * edge);
+      } else {
+        const face = y > midY ? 1 + gain * (top > 0.5 ? 6 : 4) : 0.48 + gain * 0.55;
+        tint.setXYZ(i, face, face * (1 + light * 0.12), face * (1 + light * 0.22));
+      }
+    }
+  }
+  for (const parts of [shelfWoodParts, shelfBoxRedParts, shelfBoxBlueParts, shelfBoxBeigeParts]) {
+    parts.forEach(shadeShelf);
+  }
+
   const shelfRedMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
     map: cartonTex, color: 0xb56a5c, roughness: 0.88, metalness: 0.05,
   });
   const shelfBlueMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
     map: cartonTex, color: 0x6a7a90, roughness: 0.88, metalness: 0.05,
   });
   const shelfBeigeMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
     map: cartonTex, color: 0xc4b998, roughness: 0.9, metalness: 0.03,
   });
   const signageMat = new THREE.MeshStandardMaterial({
