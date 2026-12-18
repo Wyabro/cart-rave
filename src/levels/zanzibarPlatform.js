@@ -19,6 +19,7 @@
 //   Floor colliders use RestitutionCombineRule.Min so the deck's tuned 0.05 restitution
 //   wins over the cart's 0.3 (Rapier's default Average produced a phantom ~0.175 bounce).
 
+import { finishStation, createStationWind } from "./sundialFinish.js";
 import { buildBoothRoofEquipment, buildStationServices, buildSundialCoast } from "./sundialArt.js";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -3351,7 +3352,7 @@ export function buildSundialShipGeometry() {
  * @param {THREE.Scene} scene
  * @param {number} circumR Deck circumradius.
  * @param {typeof CONFIG.booth} booth
- * @returns {{ group: THREE.Group, sunDir: THREE.Vector3,
+ * @returns {{ group: THREE.Group, sky: THREE.Mesh, sunDir: THREE.Vector3,
  *   update: (timeMs: number) => void, waterMat: THREE.Material | null,
  *   ownedGeometries: THREE.BufferGeometry[],
  *   ownedMaterials: THREE.Material[], ownedTextures: THREE.Texture[] }}
@@ -3460,6 +3461,7 @@ function buildSeascape(scene, circumR, booth) {
   const skyTex = buildSkyTexture();
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
   const sky = new THREE.Mesh(skyGeo, skyMat);
+  sky.name = "sundial-sky";
   group.add(sky);
   ownedGeometries.push(skyGeo);
   ownedMaterials.push(skyMat);
@@ -3633,35 +3635,6 @@ function buildSeascape(scene, circumR, booth) {
         addShaft(rakeGeo, 0.05 + i * 0.014, -SUN_AZIMUTH + Math.PI / 2 + lateral, Math.PI / 2 - sunElevation, pos);
       }
     }
-  }
-
-  // * Horizon mood band — soft ember cylinder hugging the waterline so sea→sky melts.
-  // * Alpha-graded vertically (hot at the waterline, melts upward) — the flat-opacity
-  // * cylinder's hard top edge was the run-2 "cross" horizontal arm ("the distant fog
-  // * ... needs to be blended like the sun is").
-  {
-    const hazeTex = buildSoftStripTexture([
-      [0.0, "rgba(255,255,255,1)"],
-      [0.35, "rgba(255,255,255,0.55)"],
-      [1.0, "rgba(255,255,255,0)"],
-    ]);
-    ownedTextures.push(hazeTex);
-    const hazeGeo = new THREE.CylinderGeometry(WATER_SIZE * 0.42, WATER_SIZE * 0.42, 28, 48, 1, true);
-    const hazeMat = new THREE.MeshBasicMaterial({
-      color: 0xff5a22,
-      map: hazeTex,
-      transparent: true,
-      opacity: 0.11,
-      side: THREE.BackSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      fog: false,
-    });
-    const haze = new THREE.Mesh(hazeGeo, hazeMat);
-    haze.position.y = WATER_Y + 8;
-    group.add(haze);
-    ownedGeometries.push(hazeGeo);
-    ownedMaterials.push(hazeMat);
   }
 
   // Sculpted volcanic island silhouettes & jagged basalt sea-stacks — each cluster is
@@ -3854,6 +3827,7 @@ function buildSeascape(scene, circumR, booth) {
     });
     ownedGeometries.push(gateGeo);
     ownedMaterials.push(gateMat);
+    gateMat.userData.stationCoast = true;
     gateGroup.add(new THREE.Mesh(gateGeo, gateMat));
 
     const dotPositions = [];
@@ -3946,6 +3920,7 @@ function buildSeascape(scene, circumR, booth) {
       winMat.polygonOffsetUnits = -2;
     }
     ownedGeometries.push(silhouetteGeo, windowGeo);
+    cityMatFinal.userData.stationCoast = winMatFinal.userData.stationCoast = true;
     ownedMaterials.push(cityMatFinal, winMatFinal);
     cityGroup.add(new THREE.Mesh(silhouetteGeo, cityMatFinal));
     cityGroup.add(new THREE.Mesh(windowGeo, winMatFinal));
@@ -4439,6 +4414,7 @@ function buildSeascape(scene, circumR, booth) {
   scene.add(group);
   return {
     group,
+    sky,
     sunDir,
     update,
     waterMat,
@@ -6187,6 +6163,7 @@ function buildZanzibarBooths(
  *   recordLabelMat: null,
  *   aiHazards: any,
  *   update: (timeMs: number) => void,
+ *   applyQualityTier: (knobs: import("../utils/qualityTiers.js").QualityKnobs) => void,
  *   updateCameraVisibility: (camera: THREE.PerspectiveCamera) => void,
  *   dispose: () => void,
  * }}
@@ -6318,8 +6295,15 @@ export function initZanzibarPlatform(scene, world, config) {
   // * Do not re-add this loop. A gate that cannot fire is worse than no gate: it reads as
   // * handled. Pinned by tests/levelLod.test.js.
 
+  const tsl = getWebGpuTsl();
+  const finishes = finishStation({seascape, deck, booths, tsl});
+  const wind = createStationWind(seascape.sunDir, tsl);
+  wind.applyQualityTier({skyExtras: !isLowQualityMode(), dustMul: 1});
+  scene.add(wind.air);
+
   function update(timeMs) {
     seascape.update(timeMs);
+    wind.update(timeMs);
     sunLight.position.copy(seascape.sunDir).multiplyScalar(SUN_KEY_DISTANCE).setY(SUN_HEIGHT);
     // * Key intensity breathes with the seascape sun pulse (same slow period).
     sunLight.intensity = 1.85 + 0.2 * Math.sin(timeMs * 0.00055);
@@ -6347,7 +6331,7 @@ export function initZanzibarPlatform(scene, world, config) {
     ...seascape.ownedGeometries, ...deck.ownedGeometries, ...booths.ownedGeometries,
   ];
   const ownedMaterials = [
-    ...seascape.ownedMaterials, ...deck.ownedMaterials, ...booths.ownedMaterials,
+    ...finishes, ...seascape.ownedMaterials, ...deck.ownedMaterials, ...booths.ownedMaterials,
   ];
   const ownedTextures = [
     ...seascape.ownedTextures, ...deck.ownedTextures, ...booths.ownedTextures,
@@ -6363,6 +6347,7 @@ export function initZanzibarPlatform(scene, world, config) {
   }
 
   function dispose() {
+    wind.dispose();
     // * sceneRoots already includes spindleLight + deck/booth groups (and thus neon meshes).
     for (const root of sceneRoots) {
       if (scene) scene.remove(root);
@@ -6414,6 +6399,7 @@ export function initZanzibarPlatform(scene, world, config) {
       circularKeepOuts: [{ x: 0, z: 0, radius: PODIUM_BASE_R, margin: 1.2, solid: true }],
     },
     update,
+    applyQualityTier: wind.applyQualityTier,
     updateCameraVisibility: booths.updateCameraVisibility,
     dispose,
   };

@@ -85,7 +85,9 @@ brightness. Each arena expresses it differently, and an arena is not broken for 
   VHS/CCTV layer and its near-silence are identity here, not deficiencies.
 - **Sundial Station (`zanzibar`)** — golden-hour mood arena, warm and open. It is *not dark*,
   and its exposure budget of `0.528` — the highest of the four — is correct behavior rather than
-  a violation of anything.
+  a violation of anything. GFX-18 keeps the sky, ocean, city, gate and islands in one haze
+  field at the waterline. Keep the deck and carts clear. Sunlight catches weathered steel,
+  airborne dust and scraps. Low and reduced motion disable the new wind effects.
 - **Night Shift (`rooftop`)** — mall-roof party over a night city. Fourside composition: navy
   sky, a large moon, window-lit towers with dark gaps, a few landmark silhouettes. The playable
   roof is the brightest, most worn surface. City neon stays secondary. Not a Smash walk-off,

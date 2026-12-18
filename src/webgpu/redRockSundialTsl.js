@@ -15,6 +15,7 @@ import {
   PointsNodeMaterial,
 } from "three/webgpu";
 import {
+  cameraWorldMatrix, viewportSize, output, materialColor, materialMetalness, materialRoughness, mod,
   Fn,
   If,
   uniform,
@@ -1303,5 +1304,111 @@ export function createWaterRippleOverlayTsl(lowQ, intensity, color) {
   mat.colorNode = outNode.rgb;
   mat.opacityNode = outNode.a;
   /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+// Value noise shared by the brush marks and the angular profile of the mist bank.
+/** @param {import("three/webgpu").Node<"vec2">} p */
+function stationGrain(p){
+  const h=fract(vec3(p.x,p.y,p.x).mul(vec3(.1031,.11369,.13787)));
+  const v=h.add(dot(h,h.yzx.add(19.19)));
+  return fract(v.x.add(v.y).mul(v.z));
+}
+/** @param {import("three/webgpu").Node<"vec2">} p */
+function stationNoise(p){
+  const i=floor(p), f=fract(p);
+  const w=f.mul(f).mul(float(3).sub(f.mul(2)));
+  return mix(mix(stationGrain(i),stationGrain(i.add(vec2(1,0))),w.x),
+    mix(stationGrain(i.add(vec2(0,1))),stationGrain(i.add(1)),w.x),w.y);
+}
+
+/**
+ * Keep the ocean displacement, splash uniforms and waterfront opacity on the existing nodes.
+ * @param {any} src
+ * @param {string} kind
+ * @param {THREE.Vector3} direction
+ */
+export function finishStationTsl(src,kind,direction){
+  const mat=src.isNodeMaterial?src:src.isMeshPhysicalMaterial?new MeshPhysicalNodeMaterial():
+    src.isMeshStandardMaterial?new MeshStandardNodeMaterial():new MeshBasicNodeMaterial();
+  if(mat!==src)copyPbrProps(mat,src);
+  const sun=uniform(direction);
+  const delta=positionWorld.sub(cameraPosition);
+  const ray=normalize(delta);
+  if(kind==="metal"){
+    const plate=positionWorld.xz.add(positionWorld.y.mul(vec2(.84,.63)));
+    const pit=stationNoise(plate.mul(23));
+    const brush=stationNoise(plate.mul(vec2(1.8,66)));
+    const oxide=smoothstep(.54,.78,stationNoise(plate.mul(1.32)).mul(.56).add(pit.mul(.25)).add(brush.mul(.19)));
+    const mask=float(1).sub(smoothstep(14,44,length(delta)));
+    const polish=smoothstep(.36,.8,brush.mul(.43).add(stationNoise(plate.mul(.72)).mul(.57)));
+    const tint=vec3(1.12,1.10,1.07).add(brush.sub(.5).mul(.27)).add(pit.sub(.5).mul(.28));
+    mat.colorNode=mix(materialColor.rgb.mul(mix(vec3(1),tint,mask)),vec3(.31,.104,.037),oxide.mul(mask).mul(.39));
+    const rough=mix(materialRoughness,clamp(materialRoughness.add(oxide.mul(.18)).sub(polish.mul(.23)),.26,.96),mask);
+    const metal=mix(materialMetalness,clamp(materialMetalness.add(polish.mul(.24)).sub(oxide.mul(.42)),.05,.93),mask);
+    mat.roughnessNode=rough;
+    mat.metalnessNode=metal;
+    mat.outputNode=Fn(()=>{
+      const normal=normalize(normalWorld);
+      const key=normalize(vec3(sun.x,.175,sun.z));
+      const nl=max(dot(normal,key),0);
+      const lobe=pow(max(dot(normal,normalize(key.sub(ray))),0),mix(float(99),float(15),rough));
+      const edge=pow(float(1).sub(clamp(dot(normal,ray.negate()),0,1)),3);
+      const gleam=nl.mul(.046).add(metal.mul(.48).add(.15).mul(lobe).mul(float(1).sub(rough.mul(.68)))).add(edge.mul(.19).mul(nl));
+      return vec4(output.rgb.add(vec3(1,.56,.21).mul(gleam)),output.a);
+    })();
+    return mat;
+  }
+  mat.outputNode=Fn(()=>{
+    let color=output.rgb;
+    if(kind==="sky"){
+      const horizon=exp(abs(ray.y.sub(.035)).mul(-6));
+      const light=pow(max(0,dot(ray,normalize(vec3(sun.x,.03256,sun.z)))),5);
+      const sunset=mix(vec3(.19,.42,.74),vec3(1,.37,.115),horizon);
+      const sky=color.mul(vec3(1.14,.96,1.04)).add(sunset.mul(.23)).add(vec3(1,.51,.145).mul(light).mul(horizon).mul(.35));
+      color=mix(color,sky,float(1).sub(pow(light,9).mul(.64)));
+    }
+    const range=length(delta.xz);
+    const bearing=delta.xz.div(max(range,.001));
+    const facing=max(0,dot(bearing,sun.xz));
+    const bank=stationNoise(bearing.mul(11)).sub(.5);
+    const height=ray.y.add(cameraPosition.y.add(6).div(415)).add(bank.mul(.008))
+      .add(stationNoise(bearing.mul(34)).sub(.5).mul(.003));
+    const low=exp(pow(abs(height).mul(bank.mul(6).add(29)),1.55).negate());
+    const dusk=mix(vec3(.88,.163,.083),vec3(1.41,.402,.12),pow(facing,5))
+      .add(vec3(.45,.21,.065).mul(pow(facing,42)));
+    const veil=mix(vec3(.51,.15,.155),dusk,low.mul(.52).add(.48));
+    const far=smoothstep(80,390,range), coast=smoothstep(50,205,range);
+    const blanket=low.mul(far.mul(.43).add(.48)).mul(coast);
+    const depth=far.mul(.17).add(coast.mul(.07));
+    const opacity=kind==="sky"?low.mul(.96).add(exp(abs(height).mul(-7.5)).mul(.04)):
+      kind==="water"?smoothstep(78,382,range).mul(low.mul(.64).add(.36)):
+        float(1).sub(float(1).sub(blanket).mul(float(1).sub(depth)));
+    return vec4(mix(color,veil,clamp(opacity,0,1)),output.a);
+  })();
+  return mat;
+}
+
+/** @param {THREE.Vector3} sun @param {{value:number}} clock */
+export function createStationDustTsl(sun,clock){
+  const mat=new MeshBasicNodeMaterial({transparent:true,depthWrite:false,
+    blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+  mat.forceSinglePass=true;
+  const t=uniform(0).onRenderUpdate(()=>clock.value);
+  const scale=attribute("particleScale","float");
+  const p=attribute("particleOrigin","vec3").add(vec3(.94,0,-.48).mul(t));
+  const wrapped=mod(p.xz.add(49),98).sub(49);
+  const center=vec3(wrapped.x,p.y.add(sin(wrapped.x.mul(1.6).add(t)).mul(.14)),wrapped.y);
+  const d=cameraViewMatrix.mul(vec4(center,1)).z.negate();
+  mat.positionNode=Fn(()=>{
+    const pixels=clamp(scale.mul(63).div(max(d,1)),1,10);
+    const worldSize=pixels.mul(max(d,0)).mul(2).div(viewportSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y));
+    return center.add(cameraWorldMatrix.mul(vec4(positionLocal.mul(worldSize),0)).xyz);
+  })();
+  const facing=max(dot(normalize(center.sub(cameraPosition)),uniform(sun)),0);
+  const strength=smoothstep(1.5,4,d).mul(float(1).sub(smoothstep(13,38,d)))
+    .mul(facing.mul(facing).mul(.55).add(.45)).mul(scale);
+  mat.colorNode=vec3(1,.69,.31);
+  mat.opacityNode=varying(strength).mul(float(1).sub(smoothstep(.04,.5,length(uv().sub(.5)))));
   return mat;
 }
