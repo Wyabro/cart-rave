@@ -1,6 +1,8 @@
 import {getRoundState, setRoundScores} from "/src/stores/gameStore.js";
 import {RAPIER,getRapierBuild} from "/src/physics/rapierInstance.js";
 import {changes,state,pose,methods,encode,decode,check} from "./tape.mjs";
+import {getZoneWireState} from "/src/modes/blueLightSpecial.js";
+import {getCurrentLevelId} from "/src/levels/levelManager.js";
 const api=window.replay01={};
 const request=window.replayRequest;
 let tape, prior, inside=false, pending=[], restore=[], frame;
@@ -15,6 +17,7 @@ function guard(fn) {
   try {return fn()} catch(error){stop("capture failed",error)}
 }
 function start(args,carts) {
+  if(getCurrentLevelId()!==request.level)throw Error("Wrong arena "+getCurrentLevelId());
   tape={format:1,level:request.level,rules:request.rules,build:request.build,
     variant:getRapierBuild(),version:RAPIER.version(),dt:args.dt,
     snapshot:Array.from(args.world.takeSnapshot()),
@@ -32,6 +35,14 @@ function start(args,carts) {
     };
     restore.push(()=>{if(own)body[name]=original;else delete body[name]});
   }
+  const timer=setInterval(()=>guard(()=>{
+    const round=getRoundState();
+    if(round.phase!=="running"){
+      tape.finalScores=round.scores;
+      stop(round.phase);
+    }
+  }),100);
+  restore.push(()=>clearInterval(timer));
   api.export=()=>JSON.stringify(tape,encode);
 }
 export function draw() {
@@ -62,7 +73,7 @@ export function drive(run,args) {
     if(carts.length!==prior.length||carts.some((c,i)=>c.body.handle!==tape.roster[i][1]||c.slotIndex!==tape.roster[i][0])){
       stop("roster boundary");return;
     }
-    frame={now:args.now,scores:round.scores,ops:pending,random:[],ai:[],
+    frame={now:args.now,zone:getZoneWireState(),scores:round.scores,ops:pending,random:[],ai:[],
       delta:carts.map((c,i)=>changes(prior[i],state(c))),remote:[]};
     pending=[];
     return {...args,callbacks:{...cb,
@@ -98,4 +109,41 @@ export function drive(run,args) {
     if(api.steps>=request.limit)stop("limit");
   });
   frame=null;
+}
+
+function play(run,args,live,t) {
+  if(t.format!==1||!t.frames.length||t.variant!==getRapierBuild()||t.version!==RAPIER.version()||args.dt!==t.dt)
+    throw Error("Incompatible replay");
+  const world=RAPIER.World.restoreSnapshot(Uint8Array.from(t.snapshot));
+  const eventQueue=new RAPIER.EventQueue(true);
+  const carts=t.roster.map(([slotIndex,b,c])=>({slotIndex,body:world.getRigidBody(b),collider:world.getCollider(c)}));
+  const bySlot=new Map(carts.map(c=>[c.slotIndex,c]));
+  const localCart=bySlot.get(t.local);
+  const npcs=t.npcs.map(id=>bySlot.get(id));
+  const start=performance.now();
+  try {
+    for(const [index,f] of t.frames.entries()){
+      for(const [slot,name,params] of f.ops){
+        if(!methods.includes(name))throw Error("Unexpected body operation");
+        bySlot.get(slot).body[name](...params);
+      }
+      carts.forEach((c,i)=>Object.assign(c,f.delta[i]));
+      setRoundScores(f.scores);
+      const callbacks={
+        getAxis:()=>({...f.axis}),
+        resolveCartForConn:id=>bySlot.get(id),
+        triggerRamBoost:(c,now)=>args.callbacks.triggerRamBoost(c,now,{silent:true}),
+        getAiAxis(now,c){
+          const [,axis,patch]=f.ai.find(([slot])=>slot===c.slotIndex);
+          Object.assign(c,patch);
+          return axis;
+        }
+      };
+      run({world,eventQueue,allCarts:carts,localCart,npcs,remoteInputs:new Map(f.remote),
+        dt:t.dt,now:f.now,isHost:true,callbacks});
+      for(const [i,c] of carts.entries())check(index+1,c.slotIndex,f.poses[i],pose(c));
+      api.steps=index+1;
+    }
+    api.elapsedMs=performance.now()-start;
+  }finally{eventQueue.free();world.free()}
 }

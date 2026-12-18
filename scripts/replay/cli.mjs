@@ -10,7 +10,7 @@ const data=play?JSON.parse(play,decode):null;
 const request={play,level:data?.level??level,rules:data?.rules??rules,limit:Number(steps),
  build:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim()};
 if(!Number.isInteger(request.limit)||request.limit<1||request.limit>20000)throw Error("Invalid step limit");
-const server=await createServer({server:{host:"127.0.0.1",port:5278,open:false},logLevel:"error",
+const server=await createServer({server:{host:"127.0.0.1",watch:null,port:5278,open:false},logLevel:"error",
  plugins:[{name:"replay-only",enforce:"pre",transform(code,id){
  if(!id.endsWith("/src/simulation.js"))return;
  if(!code.includes("export function runFixedPhysicsStep({"))throw Error("Replay hook needs review");
@@ -41,7 +41,9 @@ try{
  console.log(result);
  if(result.error)throw Error(result.error);
  if(!play){
-   const json=await page.evaluate(()=>window.replay01.export());
+   const length=await page.evaluate(()=>{window.output=window.replay01.export();return window.output.length});
+   let json="";
+   for(let i=0;i<length;i+=2000000)json+=await page.evaluate(i=>window.output.slice(i,i+2000000),i);
    writeFileSync(path,gzipSync(json),{flag:"wx"});
  }
 }finally{await browser?.close();await server.close()}
