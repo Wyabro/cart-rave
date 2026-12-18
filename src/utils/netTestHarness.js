@@ -69,6 +69,7 @@ export function installNetTestHarness(deps) {
       y: t.y,
       z: t.z,
       speed: speed3(v.x, v.y, v.z),
+      planarSpeed: Math.hypot(v.x, v.z),
       spectator: Boolean(cart.isSuddenDeathSpectator),
       shatter: Boolean(cart._shatterState),
       isNpc: Boolean(cart.isNpc),
