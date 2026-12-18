@@ -1,5 +1,5 @@
 import { startRamBoost } from "./physics/boost.js";
-import { resolveCargoSpill } from "./cargoLoad.js";
+import { resolveCargoSpill } from "./physics/spill.js";
 // simulation.js — core physics + arcade driving simulation (extracted)
 
 import { yawFromQuaternion, wrapAngleRad } from "./physics/cartHeading.js";

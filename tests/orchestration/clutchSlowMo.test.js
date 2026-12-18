@@ -298,7 +298,8 @@ describe("CLUTCH-SLOMO-1 Rapier accumulator slowdown (runGameLoop + runPhysicsSt
       const loopState = createGameLoopState();
       loopState.lastT = 1000;
       let slowMoActive = false;
-      const slowMoStartMs = 1000;
+      // applySlowMoToDt checks performance.now(), independent of the synthetic RAF timestamps.
+      let slowMoStartMs;
       const slowMoDeps = {
         isHost: () => true,
         isSlowMoActive: () => slowMoActive,
@@ -351,6 +352,7 @@ describe("CLUTCH-SLOMO-1 Rapier accumulator slowdown (runGameLoop + runPhysicsSt
       // Activate clutch slow-mo (0.25x): 4 frames of 1/60s accumulate 1/60s total -> 1 substep.
       runFixedPhysicsStep.mockClear();
       loopState.accumulator = 0;
+      slowMoStartMs = performance.now();
       slowMoActive = true;
       stepResults.length = 0;
 

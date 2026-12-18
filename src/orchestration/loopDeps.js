@@ -24,7 +24,7 @@ import {
   onHostSpill as directiveOnHostSpill,
 } from "../directives/directiveEngine.js";
 import { getBlueLightView, getRulesetKoRewardMultiplier } from "../modes/blueLightSpecial.js";
-import { resolveCargoSpill } from "../cargoLoad.js";
+import { resolveCargoSpill } from "../physics/spill.js";
 import { announcerDirectorOnFall } from "../announcer/announcerDirector.js";
 import { recordDiagEvent } from "../utils/diagnostics.js";
 import { MSG } from "../config.js";

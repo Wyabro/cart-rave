@@ -1,6 +1,6 @@
 import { DIRECTIVES } from "../../src/directives/directives.js";
 import { CONFIG } from "../../src/config.js";
-import { stripLifeCargo } from "../../src/cargoLoad.js";
+import { stripLifeCargo } from "../../src/physics/spill.js";
 import { setRoundScores } from "../../src/stores/gameStore.js";
 import { RAPIER, getRapierBuild } from "../../src/physics/rapierInstance.js";
 import { setActiveAiDifficulty } from "../../src/aiDifficulty.js";

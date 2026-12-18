@@ -91,6 +91,7 @@ describe("NPC-BOOST-1 hard charge cancel", () => {
       body: { applyImpulse: vi.fn() },
     };
 
+    cart.npcBoostChargeTargetSlotIndex = 2;
     expect(cancelNpcBoostCharge(cart, 1200, { onBoostCancel })).toBe(true);
     expect(cart.isChargingBoost).toBe(false);
     expect(cart.boostChargeStartedAtMs).toBe(0);
@@ -98,6 +99,7 @@ describe("NPC-BOOST-1 hard charge cancel", () => {
     expect(cart.nitroStreakCharged).toBe(false);
     expect(cart.lastRamBoostTimeMs).toBe(1200);
     expect(cart.body.applyImpulse).not.toHaveBeenCalled();
+    expect(cart.npcBoostChargeTargetSlotIndex).toBeNull();
     expect(onBoostCancel).toHaveBeenCalledWith(cart);
   });
 
