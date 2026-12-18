@@ -60,6 +60,8 @@ describe("cartOrchestration runtime guards & Rooftop hop (ORCH-QA-1)", () => {
     cart = makeCart();
     orch = createCartOrchestration({
       getAllCartsRef: () => [cart],
+      setAllCartsRef: vi.fn(),
+      sessionRefs: { clearSessionCallbackRefs: vi.fn() },
       getWorld: () => ({ castRay }),
       getFxPass: () => null,
       getHud: () => ({}),
@@ -70,6 +72,24 @@ describe("cartOrchestration runtime guards & Rooftop hop (ORCH-QA-1)", () => {
     while (isRapierExclusive()) endRapierExclusive();
     GameState.resetRoundToLobby();
     vi.restoreAllMocks();
+  });
+
+  it("cancels queued material compilation on quit and allows it on rejoin", () => {
+    vi.useFakeTimers();
+    try {
+      const compileAsync = vi.fn().mockResolvedValue(undefined);
+      orch.setSlotsWarmupCtx({ renderer: { compileAsync }, scene: {}, camera: {} });
+      orch.updateCartMaterialsFromSlots([]);
+      orch.destroySessionCarts();
+      vi.runOnlyPendingTimers();
+      expect(compileAsync).not.toHaveBeenCalled();
+      orch.updateCartMaterialsFromSlots([]);
+      orch.updateCartMaterialsFromSlots([]);
+      vi.runOnlyPendingTimers();
+      expect(compileAsync).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("allows local hop on Rooftop upper deck (high y inside arena) while still blocking spawn booths", () => {

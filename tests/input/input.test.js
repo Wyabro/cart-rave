@@ -96,6 +96,22 @@ describe("input.js getAxis", () => {
       expect(settle(80).turn).toBe(key === "KeyA" ? 1 : -1);
     });
 
+    it("preserves Space on buttons and blocks hops in menus", () => {
+      const hop = vi.fn();
+      setupInput(null, undefined, undefined, hop);
+      const button = document.body.appendChild(document.createElement("button"));
+      const e = new KeyboardEvent("keydown", { code: "Space", bubbles: true, cancelable: true });
+      button.dispatchEvent(e);
+      button.remove();
+      expect(e.defaultPrevented).toBe(false);
+      setUiMode(true);
+      keydown("Space");
+      expect(hop).not.toHaveBeenCalled();
+      setUiMode(false);
+      keydown("Space");
+      expect(hop).toHaveBeenCalledOnce();
+    });
+
     it("leaves new steering alone on a straight respawn", () => {
       keydown("KeyW");
       settle(200);

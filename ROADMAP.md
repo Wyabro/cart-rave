@@ -5,7 +5,7 @@ Working roadmap · December 15, 2026 · Windows first
 
 The release should deliver that joke in the first match and give players enough control over a collision to want a rematch. Keep Classic centered on the driving. Make the basket the place players express themselves.
 
-See [assignments](TASKS.md), [human tests](PLAYTEST.md) and [Steam art direction](docs/steam-art.md).
+Use the [numbered work order](TASKS.md#next), [human tests](PLAYTEST.md) and [Steam art direction](docs/steam-art.md).
 
 ## Release scope
 

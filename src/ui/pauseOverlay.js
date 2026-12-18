@@ -43,6 +43,7 @@ const elements = {
   quitBtn: null,
   postFxBtn: null,
   lowQualityBtn: null,
+  reloadQualityBtn: null,
   escMuteBtn: null,
   escMusicVol: null,
   escSfxVol: null,
@@ -501,6 +502,8 @@ export function show() {
     if (labelRenderer) labelRenderer.domElement.style.display = "none";
 
     // * Re-sync in case the auto-quality watchdog stepped the session tier down.
+    elements.reloadQualityBtn.style.display = "none";
+    delete elements.reloadQualityBtn.dataset.tier;
     syncQualityTierButtonState();
     // * Freeze-frame the round/time the player paused on.
     syncPauseContext();
@@ -853,13 +856,38 @@ export function init(options = {}, hudContext = {}) {
   elements.lowQualityBtn.type = "button";
   elements.lowQualityBtn.className = "esc-btn cc-btn cc-btn--ghost";
   syncQualityTierButtonState();
+  // Keep the cycle usable with a controller. A renderer switch leaves the
+  // match, so require a separate action and let players cycle past it.
+  const reload = document.createElement("button");
+  elements.reloadQualityBtn = reload;
+  reload.type = "button";
+  reload.className = elements.lowQualityBtn.className;
+  reload.style.gridColumn = "1 / -1";
+  reload.style.display = "none";
+  reload.addEventListener("click", () => {
+    const tier = reload.dataset.tier;
+    if (!tier) return;
+    delete reload.dataset.tier;
+    reload.style.display = "none";
+    _options.onQualityTierChange?.(tier);
+  });
+  wireEscButtonFeedback(reload);
   elements.lowQualityBtn.addEventListener("click", () => {
-    const order = ["low", "medium", "high-lite", "high"];
-    const current = _options.getQualityTier ? _options.getQualityTier() : getQualityTier();
-    const next = order[(order.indexOf(current) + 1) % order.length];
+    const order = ["low", "medium", "high-lite", "high", "ultra"];
+    const current = _options.getQualityTier?.() ?? getQualityTier();
+    const next = order[(order.indexOf(reload.dataset.tier ?? current) + 1) % order.length];
+    const webGpu = _options.isWebGpuActive?.() ?? (current === "ultra");
     syncQualityTierButtonState(next);
     animateTogglePop(elements.lowQualityBtn);
-    if (_options.onQualityTierChange) _options.onQualityTierChange(next);
+    if (next !== current && webGpu !== (next === "ultra")) {
+      reload.dataset.tier = next;
+      reload.textContent = `LEAVE MATCH & RELOAD: ${next.toUpperCase()}`;
+      reload.style.display = "";
+      return;
+    }
+    delete reload.dataset.tier;
+    reload.style.display = "none";
+    if (next !== current) _options.onQualityTierChange?.(next);
   });
 
   elements.impactFlashesBtn = document.createElement("button");
@@ -901,6 +929,7 @@ export function init(options = {}, hudContext = {}) {
 
   togglesGrid.appendChild(elements.lowQualityBtn);
   togglesGrid.appendChild(elements.postFxBtn);
+  togglesGrid.appendChild(reload);
   togglesGrid.appendChild(elements.announcerVoiceBtn);
   togglesGrid.appendChild(elements.announcerCalloutsBtn);
   togglesGrid.appendChild(elements.impactFlashesBtn);

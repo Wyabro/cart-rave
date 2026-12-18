@@ -981,6 +981,27 @@ describe("CartRaveServer DO harness", () => {
     }
   });
 
+  it("restarts the play-ready timeout after the host leaves during flyover", async () => {
+    const room = uniqueContinuousRoom("flyover");
+    const host = await connectAndSeat(room, {
+      name: "Host", color: "pink", clientId: "fly-h", ip: "10.0.3.3", hostScore: 90,
+    });
+    host.client.sendJson({ type: MSG.clientPlayReady });
+    await host.client.awaitType(MSG.gameStart, 3000);
+    const joiner = await connectAndSeat(room, {
+      name: "Next", color: "blue", clientId: "fly-j", ip: "10.0.3.4", hostScore: 40,
+    });
+    setPlayReadyTimeoutOverride(250);
+    try {
+      host.client.close();
+      await joiner.client.awaitType(MSG.hostMigrated, 3000);
+      await joiner.client.awaitType(MSG.gameStart, 3000);
+    } finally {
+      joiner.client.close();
+      setPlayReadyTimeoutOverride(null);
+    }
+  });
+
   it("waits for both humans' clientPlayReady before arming in continuous mode", async () => {
     const room = uniqueContinuousRoom("both");
     const host = await connectAndSeat(room, {

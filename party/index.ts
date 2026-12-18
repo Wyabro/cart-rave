@@ -102,7 +102,7 @@ import { COUNTDOWN_ABORT_GRACE_MS, isContinuousModeRoom, seatReadyState } from '
 import { validateHostRound, type RoundState } from './roundValidation';
 import { ClientIdTokenRegistry } from './clientIdAuth';
 import { pickNextHostId } from './hostSelection';
-import { advanceRateLimit } from './rateLimit';
+import { advanceRateLimit, type RateLimitBucket } from './rateLimit';
 import { TURN_FAIL_RETRY_MS, TURN_TOKEN_TTL_MS, extractCacheableServers, isTurnCacheFresh, type TurnCache } from './turnCache';
 import {
   listSilentConnectionsToReap,
@@ -198,7 +198,7 @@ export class CartRaveServer extends Server {
   readonly #pendingPickers = new Set<string>();
   readonly #pendingPickerAtMs = new Map<string, number>();
   readonly #pendingNames = new Map<string, string>();
-  readonly #rateLimitWindows = new Map<string, { count: number; windowStart: number }>();
+  readonly #rateLimitWindows = new Map<string, RateLimitBucket>();
   // * TURN-CACHE-1: per-room mint-once for CF Calls TURN credentials. One token
   // * is valid for TURN_TOKEN_TTL_MS and shared by every client in the room —
   // * requests inside the fresh window are served from cache with no API call.
@@ -281,13 +281,12 @@ export class CartRaveServer extends Server {
    *
    * Owned here: IP tracking (#releaseIp → #connToIp / #ipConnectionCounts),
    * #connections, #joinOrder, #lastSeenAtMs, #connClientId, #hostScores,
-   * #awayHostIds, #rateLimitWindows.
+   * #awayHostIds, #rateLimitWindows, #readyConnIds.
    *
    * NOT owned here (branch-sensitive, each caller handles its own branch):
    * - #pendingPickers / #pendingPickerAtMs / #pendingNames — onClose uses pending
    *   membership to choose slot conversion; the reaper branch and
    *   #reapStalePendingPickers own these.
-   * - #readyConnIds — owned by onClose only (COUNTDOWN-ABORT-1 B preservation rules).
    */
   #forgetConnectionTracking(connId: string) {
     this.#releaseIp(connId);
@@ -298,6 +297,7 @@ export class CartRaveServer extends Server {
     this.#hostScores.delete(connId);
     this.#awayHostIds.delete(connId);
     this.#rateLimitWindows.delete(connId);
+    this.#readyConnIds.delete(connId);
   }
 
   /**
@@ -647,14 +647,14 @@ export class CartRaveServer extends Server {
     this.#clearRematchGrace();
     if (plan.resetCountdownToLobby) {
       this.#round = this.#freshRoundLobby();
-      this.#countdownArmed = false;
       this.#broadcastRound();
     }
     if (this.#hostId) this.#checkAllReady();
   }
 
-  /** Drop the game_start arming timer if any (does not touch phase / countdownArmed). */
+  /** Disarm game_start even during the lobby flyover. The caller owns the phase. */
   #clearCountdownTimer() {
+    this.#countdownArmed = false;
     this.#clearCountdownAbortGrace();
     this.#clearPlayReadyWait();
     if (this.#countdownTimerHandle !== null) {
@@ -918,7 +918,6 @@ export class CartRaveServer extends Server {
       this.#countdownTimerHandle !== null || this.#countdownArmed;
     this.#clearCountdownTimer();
     this.#clearRematchGrace();
-    this.#countdownArmed = false;
     // * Grace-only abort: no game_start was broadcast, so don't spam countdownCancel.
     if (!hadArmedCountdown) return;
     if (this.#round.phase === "countdown") {
@@ -1238,7 +1237,6 @@ export class CartRaveServer extends Server {
       this.#zoneSeed = 0;
       this.#round = this.#freshRoundLobby();
       this.#carts = []; // Nuke the stale physical positions
-      this.#countdownArmed = false;
       this.#rematchAwaitPlayReady = false;
       this.#awayHostIds.clear();
       this.#clearCountdownTimer();
@@ -1299,8 +1297,6 @@ export class CartRaveServer extends Server {
     } else {
       this.#convertHumanSlotToNpc(conn.id);
     }
-    // * Genuine departure: forget this connId's ready memory (a reconnect gets a new connId).
-    this.#readyConnIds.delete(conn.id);
     this.#cancelCountdownIfNeeded();
 
     // * Host departure repair (pick successor + hostMigrated broadcast + countdown
@@ -1712,7 +1708,6 @@ export class CartRaveServer extends Server {
         this.#clearRematchGrace();
         this.#round = this.#freshRoundLobby();
         this.#awayHostIds.clear();
-        this.#countdownArmed = false;
         this.#carts = [];
         // * Host-initiated rematch: auto-ready all humans so the next countdown can start.
         // * COUNTDOWN-ARM-1: clear playReady so clients re-signal (usually instant — carts warm).

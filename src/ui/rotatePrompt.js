@@ -132,10 +132,6 @@ function injectStyles() {
   document.head.appendChild(style);
 }
 
-function isPortraitMobile() {
-  return isTouchDevice() && !window.matchMedia("(orientation: landscape)").matches;
-}
-
 function ensureDom() {
   injectStyles();
   if (rootEl) return rootEl;
@@ -161,15 +157,10 @@ function ensureDom() {
 
   document.body.appendChild(rootEl);
 
-  window.addEventListener("orientationchange", () => {
-    if (!window.matchMedia("(orientation: landscape)").matches) return;
-    hideRotatePrompt();
-  }, { passive: true });
-
   return rootEl;
 }
 
-function hideRotatePrompt() {
+export function hideRotatePrompt() {
   if (rootEl) rootEl.style.display = "none";
 }
 
@@ -177,7 +168,8 @@ function hideRotatePrompt() {
  * Shows the rotate prompt on portrait touch devices (once per session unless dismissed).
  */
 export function showRotatePromptIfNeeded() {
-  if (!isPortraitMobile() || dismissedSession) return;
+  // CSS handles both rotation directions while play is active.
+  if (!isTouchDevice() || dismissedSession) return;
   const el = ensureDom();
   el.style.display = "flex";
 }

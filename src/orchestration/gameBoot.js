@@ -631,6 +631,7 @@ export function bootGameSystems(ctx) {
     // * Do not call onHostPlayAgainClick — that is rematch and advances RD.
     onRestart: () => onHostRestartRoundClick(),
     onQualityTierChange: (tier) => handleQualityTierChange(tier),
+    isWebGpuActive: () => renderer.isWebGPURenderer === true,
     getQualityTier,
   });
   const resultsUi = initResultsOverlay({
@@ -963,6 +964,10 @@ export function bootGameSystems(ctx) {
         // * play-entry load is still up. Keep absolute startsAtLocalMs; defer apply
         // * until overlay + carts/shader warm so 3-2-1 is visible (or GO if past).
         hostMpCountdownDeferGen += 1;
+        if (hostMpHoldPending) {
+          hostMpHoldPending = false;
+          HUD.clearReadyHold();
+        }
         const deferGen = hostMpCountdownDeferGen;
         const starts = startsAtLocalMs;
         void (async () => {
@@ -1011,10 +1016,10 @@ export function bootGameSystems(ctx) {
               // * resetRoundState both bump hostMpCountdownDeferGen, so either kills this.
               if (deferGen !== hostMpCountdownDeferGen) return;
               hostMpHoldPending = false;
+              HUD.clearReadyHold();
               if (refs.menuVisible) return;
               const holdPhase = GameState.getRoundState().phase;
               if (holdPhase === "running" || holdPhase === "countdown") return;
-              HUD.clearReadyHold();
               startCountdown(starts);
             }, starts - CONFIG.round.countdownMs - now);
           } else {

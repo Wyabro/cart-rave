@@ -1539,7 +1539,8 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
       fireRamContactPresentation(rammer, victim, rp, vp, fxIntensity, isRammerBoosting, callbacks, isHost);
 
       // Spread impulse
-      const steps = CONFIG.ramming.spreadSteps;
+      const spread = CONFIG.ramming.spreadSteps;
+      const steps = Number.isSafeInteger(spread) && spread > 0 ? spread : 1;
       // Remote bodies are delayed in live client prediction. Repeated contacts
       // there must not invent knockback that the next host snapshot reverses.
       // Keep immediate contact effects above; only the host applies the force.

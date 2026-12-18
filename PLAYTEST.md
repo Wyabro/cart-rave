@@ -1,6 +1,6 @@
 # Human playtests
 
-No session is scheduled. Codex checks the build first. Group checks by setup.
+Use the [numbered work order](TASKS.md#next) to select a session. No session is scheduled. Codex checks the build first. Group checks by setup.
 Record build IDs, hardware, result and the first failed step. Attach a clip for visual issues.
 
 ## Group the next review by setup
@@ -35,7 +35,7 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 2. Try a short turn in each direction. Stop if uncomfortable. Compare with the setting off only if comfortable. Record the screen size, controls and setting. Note whether the turn, the impact or the return to driving caused discomfort.
 3. Check a normal side hit and a boosted hit near the rim. Check whether the side hit feels familiar and the boost still gives you a chance to knock a rival out.
 
-## A · Windows and browser · waits for PORT-01 and a Steam test build
+## A · Windows and browser · Steam test build and second PC
 
 1. Install on a second PC. Join a browser friend by code. Try an old client and check the update prompt.
 2. Switch fullscreen, Alt-Tab and return. Check audio focus. Reconnect the controller.
@@ -80,11 +80,14 @@ Run the [short frozen-build LAN session](docs/planning/port-03b-two-pc-playtest.
 3. Record one result per arena with build, hardware, input, player count, route, both views and the first failed step. Attach a short clip for motion issues. Codex reproduces issues and checks fixes. Wyatt judges game feel.
 4. Record The Last Checkout Solo preview separately. Leave its full-room result open until both clients show the register and moving belts. A gray Test Arena run counts only for port coverage.
 
-## F · Blue Light Special · MODE-01 wave 1 (Solo only)
+## F · Blue Light Special · MODE-01 Solo and Friends
 
 Start with `?room=solo&level=zanzibar&rules=blueLight` (dev unlocks arenas; `?rules=blueLight`
-also resolves as `bls`, and any unknown value plays Classic). Wave 1 is Solo only — friends
-rooms drive Classic until the room picker lands.
+also resolves as `bls`, and any unknown value plays Classic). Friends hosts can select Blue Light. Quickplay stays Classic.
+
+**Friends.** Use the [two-PC checks](docs/planning/friends-rules.md#remaining-checks) on all five active arenas. Record guest zone visibility and scores before and after reconnect, host loss and rematch.
+
+**Solo.**
 
 1. Drive into the cyan ring and stop. A point should land after roughly 2.5 s inside; the
    `BLUE LIGHT` chip counts down the zone and reads `ZONE 1/3 · <side>`. Check that driving
@@ -107,6 +110,8 @@ rooms drive Classic until the room picker lands.
    "I was in the zone and got nothing" report.
 
 ## Results
+
+Wyatt accepted the GAME-14 improvements on local commit `655ffefb`. Individual controller, comfort and assist checks remain open.
 
 Append one line per session with date, build, setup, passed IDs, failed IDs and owner.
 Return bugs to the responsible owner in [TASKS.md](TASKS.md).

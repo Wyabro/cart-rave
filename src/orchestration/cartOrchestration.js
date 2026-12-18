@@ -344,17 +344,24 @@ export function createCartOrchestration(deps) {
 
   /** @type {{ renderer: import("three").WebGLRenderer, scene: import("three").Scene, camera: import("three").Camera } | null} */
   let slotsWarmupCtx = null;
-  let slotsWarmupPending = false;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let slotsWarmupTimer = null;
+
+  // The renderer and scene survive a menu return. Only the queued work
+  // belongs to the departing carts.
+  function cancelSlotsMaterialWarmup() {
+    if (slotsWarmupTimer !== null) clearTimeout(slotsWarmupTimer);
+    slotsWarmupTimer = null;
+  }
 
   function setSlotsWarmupCtx(ctx) {
     slotsWarmupCtx = ctx;
   }
 
   function scheduleSlotsMaterialWarmup() {
-    if (!slotsWarmupCtx || slotsWarmupPending) return;
-    slotsWarmupPending = true;
-    setTimeout(() => {
-      slotsWarmupPending = false;
+    if (!slotsWarmupCtx || slotsWarmupTimer !== null) return;
+    slotsWarmupTimer = setTimeout(() => {
+      slotsWarmupTimer = null;
       const ctx = slotsWarmupCtx;
       if (!ctx) return;
       ctx.renderer.compileAsync(ctx.scene, ctx.camera).catch(() => {});
@@ -1009,6 +1016,7 @@ function bootstrapSessionCarts(expectedGen) {
   // * nulls the in-flight ensureSessionCartsReady promise mid-warm so isSessionCartsReady
   // * flipped true as soon as carts existed (before play-shader / carts-ready). Tear down
   // * cart bodies only; leave the bootstrap promise latch intact.
+  cancelSlotsMaterialWarmup();
   stopAllChargeSfx();
   Entities.destroyCarts({ scene, nameLabels });
   clearNpcCartCache();
@@ -1069,6 +1077,7 @@ function bootstrapSessionCarts(expectedGen) {
 }
 
 function destroySessionCarts() {
+  cancelSlotsMaterialWarmup();
   stopAllChargeSfx();
   Entities.destroyCarts({ scene, nameLabels });
   clearNpcCartCache();

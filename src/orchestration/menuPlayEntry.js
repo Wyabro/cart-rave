@@ -14,7 +14,7 @@ import { enterPlayMode, ensureSessionCartsReady } from "../bootstrap.js";
 // * the in-round graph eager; the hooks default to no-ops and gameBoot registers the real
 // * implementations. NEVER destructure a hook into a local — read through the object.
 import { gameTeardownHooks } from "./gameTeardownHooks.js";
-import { showRotatePromptIfNeeded } from "../ui/rotatePrompt.js";
+import { hideRotatePrompt, showRotatePromptIfNeeded } from "../ui/rotatePrompt.js";
 import {
   dismissAllLoadingOverlays,
   dismissInitialBootSplash,
@@ -385,6 +385,7 @@ export function createMenuPlayEntry(deps) {
 
   function initMenu() {
     noteBootMilestone(90);
+    hideRotatePrompt();
     setMenuVisible(true);
     // * Back at the title screen, nobody arrived by typed code any more — a stale flag
     // * would show "check the code" to the next room's host (FRIENDS-JOIN-1).

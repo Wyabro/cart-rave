@@ -207,11 +207,16 @@ describe("Cart Rave atmosphere, overhead spotlights, sky, and lasers (RAVE-GFX-A
     const beamAxis = new THREE.Vector3(0, 1, 0).applyQuaternion(beam0.quaternion);
     expect(Math.hypot(beamAxis.x, beamAxis.z)).toBeGreaterThan(0.08);
 
+    const released = [];
+    for (const name of ["classicOverheadSpotFixtures", "classicOverheadSpotLenses"]) {
+      scene.getObjectByName(name).addEventListener("dispose", () => released.push(name));
+    }
     // * Clean idempotent disposal removes every scene root.
     disposeSceneExtras(extras);
     expect(extras.disposed).toBe(true);
     expect(scene.children.length).toBe(0);
     expect(() => disposeSceneExtras(extras)).not.toThrow();
+    expect(released).toEqual(["classicOverheadSpotFixtures", "classicOverheadSpotLenses"]);
   });
 
   it("builds 46 single-pass tapered open-ended lasers aligned with the 8 upper-rim masts", () => {

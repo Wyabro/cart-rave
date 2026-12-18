@@ -9,42 +9,67 @@ import {
 import { advanceRateLimit } from "../../party/rateLimit.ts";
 
 describe("advanceRateLimit", () => {
-  it("starts a fresh window at count 1 when bucket is missing", () => {
-    const r = advanceRateLimit(undefined, 1000);
-    expect(r.allowed).toBe(true);
-    expect(r.nextBucket).toEqual({ count: 1, windowStart: 1000 });
-  });
-
-  it("increments within the same window", () => {
-    const r1 = advanceRateLimit(undefined, 1000);
-    const r2 = advanceRateLimit(r1.nextBucket, 1000 + 10);
-    expect(r2.nextBucket.count).toBe(2);
-    expect(r2.nextBucket.windowStart).toBe(1000);
-    expect(r2.allowed).toBe(true);
-  });
-
-  it("allows exactly RATE_LIMIT_MAX_PER_SEC messages in a window", () => {
+  it("expires each accepted frame separately across the old reset boundary", () => {
     let bucket;
-    let last;
-    for (let i = 0; i < RATE_LIMIT_MAX_PER_SEC; i += 1) {
-      last = advanceRateLimit(bucket, 5000);
-      bucket = last.nextBucket;
-      expect(last.allowed).toBe(true);
+    const send = (now) => {
+      const result = advanceRateLimit(bucket, now, 3, 1000);
+      bucket = result.nextBucket;
+      return result.allowed;
+    };
+    expect([0, 999, 999, 1000, 1000, 1998, 1999, 1999, 1999, 2000].map(send))
+      .toEqual([true, true, true, true, false, false, true, true, false, true]);
+  });
+
+  it("accepts the full cap, rejects excess and recovers at exact expiry", () => {
+    let bucket;
+    for (let i = 0; i < RATE_LIMIT_MAX_PER_SEC; i++) {
+      const result = advanceRateLimit(bucket, 5000);
+      expect(result.allowed).toBe(true);
+      bucket = result.nextBucket;
     }
-    expect(last.nextBucket.count).toBe(RATE_LIMIT_MAX_PER_SEC);
+    expect(advanceRateLimit(bucket, 5000).allowed).toBe(false);
+    expect(advanceRateLimit(bucket, 5000 + RATE_LIMIT_WINDOW_MS - 1).allowed).toBe(false);
+    expect(advanceRateLimit(bucket, 5000 + RATE_LIMIT_WINDOW_MS).allowed).toBe(true);
   });
 
-  it("rejects the message after the cap is exceeded", () => {
-    let bucket = { count: RATE_LIMIT_MAX_PER_SEC, windowStart: 0 };
-    const r = advanceRateLimit(bucket, 100);
-    expect(r.nextBucket.count).toBe(RATE_LIMIT_MAX_PER_SEC + 1);
-    expect(r.allowed).toBe(false);
+  it("matches a rolling count under irregular traffic", () => {
+    let bucket;
+    let recent = [];
+    let now = 0;
+    for (let i = 0; i < 2000; i++) {
+      now += (i * 17) % 18;
+      recent = recent.filter(t => now - t < RATE_LIMIT_WINDOW_MS);
+      const result = advanceRateLimit(bucket, now);
+      const allowed = recent.length < RATE_LIMIT_MAX_PER_SEC;
+      expect(result.allowed).toBe(allowed);
+      if (allowed) recent.push(now);
+      bucket = result.nextBucket;
+    }
   });
 
-  it("resets the window after RATE_LIMIT_WINDOW_MS elapses", () => {
-    const stale = { count: RATE_LIMIT_MAX_PER_SEC, windowStart: 0 };
-    const r = advanceRateLimit(stale, RATE_LIMIT_WINDOW_MS);
-    expect(r.allowed).toBe(true);
-    expect(r.nextBucket).toEqual({ count: 1, windowStart: RATE_LIMIT_WINDOW_MS });
+  it("bounds storage across repeated bursts without extending the block", () => {
+    let bucket;
+    for (let second = 0; second < 30; second++) {
+      for (let i = 0; i < 200; i++) {
+        const result = advanceRateLimit(bucket, second * 1000 + i);
+        expect(result.allowed).toBe(i < 100);
+        bucket = result.nextBucket;
+      }
+    }
+    expect(bucket.accepted).toHaveLength(RATE_LIMIT_MAX_PER_SEC);
+  });
+
+  it("keeps independent connection budgets", () => {
+    const a = advanceRateLimit(undefined, 0, 1);
+    const b = advanceRateLimit(undefined, 0, 1);
+    expect(a.allowed && b.allowed).toBe(true);
+    expect(advanceRateLimit(a.nextBucket, 1, 1).allowed).toBe(false);
+    expect(advanceRateLimit(b.nextBucket, 1, 1).allowed).toBe(false);
+  });
+
+  it("supports a custom window length", () => {
+    const { nextBucket } = advanceRateLimit(undefined, 100, 1, 50);
+    expect(advanceRateLimit(nextBucket, 149, 1, 50).allowed).toBe(false);
+    expect(advanceRateLimit(nextBucket, 150, 1, 50).allowed).toBe(true);
   });
 });

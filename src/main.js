@@ -571,7 +571,7 @@ async function main() {
       setAllAudioMuted(!getIsMuted());
     },
     () => {
-      if (gameRefs.menuVisible) return;
+      if (gameRefs.menuVisible || gameTeardownHooks.isEscOverlayVisible()) return;
       if (GameState.getRoundState().phase !== "running") return;
       gameRefs.cart?.attemptLocalHop();
     },
