@@ -7,6 +7,8 @@ import { preview } from "vite";
 const [dist = "dist", level = "classicRecord", preset = "high", length = "20"] = process.argv.slice(2);
 const horizon = process.argv.includes("--horizon");
 if (horizon && level !== "zanzibar") throw Error("--horizon requires zanzibar");
+const label = process.argv.includes("--label");
+if (label && level !== "classicRecord") throw Error("--label requires classicRecord");
 const seconds = Number(length);
 if (!Number.isInteger(seconds) || seconds < 6 || seconds > 140) throw Error("Use 6 to 140 seconds");
 const root = resolve(dist);
@@ -39,12 +41,31 @@ try {
   await page.waitForFunction(() => window.__ccDiag?.snapshot("round")?.phase === "running", null, {timeout: 60000});
   if (!await page.evaluate(id => [...document.scripts].some(s => s.src.endsWith("/" + id)), build))
     throw Error("Loaded a different bundle");
+  if (label) await page.evaluate(() => {
+    const frames = window.labelFrames = [];
+    const start = performance.now();
+    let prev;
+    function sample(t) {
+      if (prev !== undefined) {
+        const dt = t - prev;
+        frames.push(dt);
+        if (dt > (window.labelWorst?.ms ?? 0)) {
+          const { mode, bodyPos } = window.__ccDiag.snapshot("camera");
+          window.labelWorst = { ms: dt, endMs: t - start, mode, bodyPos };
+        }
+      }
+      prev = t;
+      requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  });
   const start = Date.now();
   await page.keyboard.down("KeyW");
   for (let i = 0; i < seconds; i++) {
-    const key = horizon ? (i === 0 ? null : "KeyA") : ["KeyD", null, "KeyA", null, "Space", null][i % 6];
+    // Approach the record label head-on. The normal route turns at spawn.
+    const key = label ? null : horizon ? (i === 0 ? null : "KeyA") : ["KeyD", null, "KeyA", null, "Space", null][i % 6];
     if (key) await page.keyboard.down(key);
-    const steps = horizon ? 10 : 1;
+    const steps = horizon || label ? 10 : 1;
     for (let step = 0; step < steps; step++) {
       await page.waitForTimeout(1000 / steps);
 
@@ -56,6 +77,16 @@ try {
     if (key) await page.keyboard.up(key);
   }
   const duration = (Date.now() - start) / 1000;
+  if (label) {
+    const { frames, worst } = await page.evaluate(() => ({ frames: window.labelFrames, worst: window.labelWorst }));
+    frames.sort((a, b) => a - b);
+    const near = report.samples.filter(({ camera: { mode, bodyPos: p } }) =>
+      mode === "follow" && p && p.y > 0 && Math.abs(Math.hypot(p.x, p.z) - 5.35) <= 1.65);
+    report.label = { crossingsMs: near.map(s => s.ms), frames: frames.length,
+      medianMs: frames[Math.floor(frames.length / 2)], p95Ms: frames[Math.floor(frames.length * 0.95)],
+      worst };
+    if (!near.length || frames.length < 2) report.errors.push("Missing label approach or frame data");
+  }
   await page.close();
   ffmpeg("-sseof", String(-duration), "-i", await video.path(), "-pix_fmt", "yuv420p", "-c:v", "libx264", dir + "/drive.mp4");
   ffmpeg("-i", dir + "/drive.mp4", "-vf", "fps=" + (12/duration) + ",scale=384:-2,tile=3x4", "-frames:v", "1", dir + "/review.jpg");
