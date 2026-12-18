@@ -334,7 +334,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     // * state (hasSpilled) never gates it. The root stays hidden until cleanup, so
     // * falling through after completion resumes pose sync invisibly.
     if (isShatterAnimating(c, now)) {
-      updateShatterEffect(c, dt, now);
+      updateShatterEffect(c, dt, now, deps.camera);
       // eslint-disable-next-line no-continue
       continue;
     }

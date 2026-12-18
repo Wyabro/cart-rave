@@ -24,6 +24,7 @@ import * as THREE from "three";
 
 import { resetCartPulseScale } from "./animations.js";
 import { getWebGpuTsl } from "./scene.js";
+import { settingsStore } from "./stores/settingsStore.js";
 import { getWaterDeathSurfaceY, spawnWaterDeathBurst } from "./effects/waterDeathFx.js";
 import { isLowQualityMode } from "./utils.js";
 
@@ -1503,9 +1504,10 @@ export function isShatterAnimating(cart, now) {
  * @param {any} cart Cart entity with `_shatterState`.
  * @param {number} dt Frame delta in seconds.
  * @param {number} now Current time in milliseconds.
+ * @param {THREE.Camera} [camera] Active view, including the death camera.
  * @returns {void}
  */
-export function updateShatterEffect(cart, dt, now) {
+export function updateShatterEffect(cart, dt, now, camera) {
   const state = cart?._shatterState;
   if (!state) return;
 
@@ -1550,6 +1552,11 @@ export function updateShatterEffect(cart, dt, now) {
   if (!ex) return;
 
   const elapsed = Math.max(0, now - ex.startMs);
+  // A falling camera can enter the additive blast. Fade the light at the
+  // actual explosion origin (including waterline clamping), not the debris.
+  const distance = camera ? camera.getWorldPosition(_worldPos).distanceTo(ex.group.position) : 6;
+  const light = THREE.MathUtils.smoothstep(distance, 0.75, 6);
+  const flash = settingsStore.getState().impactFlashesEnabled === false ? 0 : light;
   const progress = Math.min(1, elapsed / ex.durationMs);
   const eased = easeOutCubic(progress);
   const easedFast = easeOutQuart(Math.min(1, elapsed / 420));
@@ -1557,7 +1564,7 @@ export function updateShatterEffect(cart, dt, now) {
   // * 1. Primary starburst flash: crisp white-hot pop in first ~45ms, quick tail.
   const flashT = Math.min(1, elapsed / 220);
   const flashEnv = flashEnvelope(flashT, 0.14);
-  ex.flashMat.opacity = flashEnv * 0.98;
+  ex.flashMat.opacity = flashEnv * 0.98 * flash;
   const flashScale = 0.65 + flashEnv * EXPLOSION_FLASH_PEAK_SCALE * (1 - flashT * 0.25);
   ex.flash.scale.set(flashScale * 1.25, flashScale * 0.92, 1);
   ex.flash.material.rotation += 0.9 * dt;
@@ -1566,7 +1573,7 @@ export function updateShatterEffect(cart, dt, now) {
   if (ex.flash2 && ex.flash2Mat) {
     const f2 = Math.min(1, Math.max(0, (elapsed - 95) / 210));
     const f2Env = f2 > 0 ? flashEnvelope(f2, 0.2) : 0;
-    ex.flash2Mat.opacity = f2Env * 0.58;
+    ex.flash2Mat.opacity = f2Env * 0.58 * flash;
     const f2Scale = 0.75 + f2Env * 2.75;
     ex.flash2.scale.set(f2Scale * 1.15, f2Scale * 0.95, 1);
     ex.flash2.material.rotation -= 1.2 * dt;
@@ -1580,7 +1587,7 @@ export function updateShatterEffect(cart, dt, now) {
   ex.coreMesh.rotation.y += 1.4 * dt;
   ex.coreMesh.rotation.x += 0.7 * dt;
   ex.coreMat.uniforms.uProgress.value = coreT;
-  ex.coreMat.uniforms.uOpacity.value = Math.max(0, 1 - Math.pow(coreT, 0.7)) * 0.96;
+  ex.coreMat.uniforms.uOpacity.value = Math.max(0, 1 - Math.pow(coreT, 0.7)) * 0.96 * light;
 
   // * 3. Outer Fresnel plasma/ember shell (longer-lived billowing mantle).
   const shellT = Math.min(1, elapsed / 980);
@@ -1590,7 +1597,7 @@ export function updateShatterEffect(cart, dt, now) {
   ex.glowMesh.rotation.y -= 0.9 * dt;
   ex.glowMesh.rotation.z += 0.55 * dt;
   ex.glowMat.uniforms.uProgress.value = shellT;
-  ex.glowMat.uniforms.uOpacity.value = Math.max(0, 1 - Math.pow(shellT, 0.85)) * 0.85;
+  ex.glowMat.uniforms.uOpacity.value = Math.max(0, 1 - Math.pow(shellT, 0.85)) * 0.85 * light;
 
   // * 4. Multi-axis shader shockwaves.
   for (const ring of ex.rings) {
@@ -1605,6 +1612,7 @@ export function updateShatterEffect(cart, dt, now) {
     const scale = ring.startScale + (ring.endScale - ring.startScale) * re;
     ring.mesh.scale.setScalar(scale);
     ring.mat.uniforms.uProgress.value = lt;
+    ring.mat.uniforms.uIntensity.value = ring.peakOpacity * light;
   }
 
   // * 5. Dual-tone billowing smoke plumes (with optional rooftop crosswind shear).
@@ -1704,7 +1712,7 @@ export function updateShatterEffect(cart, dt, now) {
     ex.sparkMesh.instanceMatrix.needsUpdate = true;
     if (ex.sparkMesh.instanceColor) ex.sparkMesh.instanceColor.needsUpdate = true;
     const overallSparkT = Math.min(1, elapsed / 920);
-    ex.sparkMat.opacity = Math.max(0, 1 - overallSparkT * overallSparkT);
+    ex.sparkMat.opacity = Math.max(0, 1 - overallSparkT * overallSparkT) * light;
   }
 
   // * 6b. Slow curling ember motes (buoyant updraft in Cart Rave pit; crosswind drift on Night Shift).
@@ -1793,14 +1801,14 @@ export function updateShatterEffect(cart, dt, now) {
     const haloEnv = progress < 0.1
       ? progress / 0.1
       : Math.max(0, 1 - (progress - 0.1) / 0.9);
-    ex.haloMat.opacity = 0.42 * haloEnv * haloEnv;
+    ex.haloMat.opacity = 0.42 * haloEnv * haloEnv * light;
   }
 
   // * 8. Cart Rave knockout shaft wall neon bounce sleeve.
   if (ex.shaftFlareMat) {
     const sfT = Math.min(1, elapsed / 420);
     const sfEnv = flashEnvelope(sfT, 0.12);
-    ex.shaftFlareMat.uniforms.uIntensity.value = sfEnv * 0.72;
+    ex.shaftFlareMat.uniforms.uIntensity.value = sfEnv * 0.72 * flash;
   }
 
   // * 9. Storerooms fluttering acoustic-tile / cardboard chips (InstancedMesh).

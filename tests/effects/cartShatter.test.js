@@ -16,6 +16,7 @@ import {
 } from "../../src/cartShatter.js";
 import { setWaterDeathEnvironment } from "../../src/effects/waterDeathFx.js";
 import { setQualityTier, getQualityTier } from "../../src/utils/qualityMode.js";
+import { settingsStore } from "../../src/stores/settingsStore.js";
 
 const shatterSrc = readFileSync(new URL("../../src/cartShatter.js", import.meta.url), "utf8");
 
@@ -156,6 +157,47 @@ describe("Cart death shatter explosion VFX (SHATTER-GFX-1)", () => {
     if (restoreDoc) {
       restoreDoc();
       restoreDoc = null;
+    }
+  });
+
+  it("fades close flashes using the world camera and restores the full distant effect", () => {
+    const { cart } = makeMockCart(5, 2, -4);
+    scene.add(cart.mesh);
+    triggerCartShatter(cart, scene, 0xff2bd6);
+    const ex = cart._shatterState.explosion;
+    const rig = new THREE.Group();
+    rig.position.copy(ex.group.position);
+    const camera = new THREE.PerspectiveCamera();
+    rig.add(camera);
+    const sample = distance => {
+      camera.position.z = distance;
+      updateShatterEffect(cart, 0, ex.startMs + 40, camera);
+      return [ex.flashMat.opacity, ex.coreMat.uniforms.uOpacity.value,
+        ex.glowMat.uniforms.uOpacity.value, ex.rings[0].mat.uniforms.uIntensity.value,
+        ex.sparkMat.opacity, ex.haloMat.opacity];
+    };
+    const far = sample(8);
+    expect(far.every(v => v > 0)).toBe(true);
+    expect(sample(0)).toEqual(far.map(() => 0));
+    expect(sample(2).every((v, i) => v > 0 && v < far[i])).toBe(true);
+    expect(sample(6)).toEqual(far);
+    cleanupShatter(cart, scene);
+  });
+
+  it("suppresses both starbursts when impact flashes are off", () => {
+    const { cart } = makeMockCart();
+    scene.add(cart.mesh);
+    triggerCartShatter(cart, scene);
+    const ex = cart._shatterState.explosion;
+    const previous = settingsStore.getState().impactFlashesEnabled;
+    try {
+      settingsStore.setState({ impactFlashesEnabled: false });
+      updateShatterEffect(cart, 0, ex.startMs + 130);
+      expect(ex.flashMat.opacity).toBe(0);
+      expect(ex.flash2Mat.opacity).toBe(0);
+    } finally {
+      settingsStore.setState({ impactFlashesEnabled: previous });
+      cleanupShatter(cart, scene);
     }
   });
 
