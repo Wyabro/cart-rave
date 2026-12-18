@@ -75,7 +75,7 @@ Run the [short frozen-build LAN session](docs/planning/port-03b-two-pc-playtest.
 
 ## E · Arena polish
 
-See the [five-arena browser results and open checks](docs/planning/arena-review-5f03ecf3.md). Use a physical controller for feel. Check both Night Shift banks before signing off. Keep the current Cart Rave crowd.
+See the [five-arena browser results and open checks](docs/planning/arena-review-5f03ecf3.md). Use a physical controller for feel. On [the Night Shift fix](docs/planning/night-ramp-fix.md), cross from the wall onto both ramps with and without boost. Compare the straight climb, landing and return under the high end as host and guest. Keep the current Cart Rave crowd.
 
 1. Use the [six routes](docs/planning/arena-polish-review.md). Start with The Storerooms and Night Shift. Keep this session separate from the short PORT-03B network test.
 2. Use a full room and controller only. Drive each route with a full basket. Repeat falls and rematch. Capture the same approach on Low and High from the driving camera. Keep the spawn, cart color and camera direction the same.

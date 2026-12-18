@@ -214,12 +214,14 @@ describe("Night Shift blockout", () => {
         const deckIndices = surface.desc.indices.slice(deckStart, deckEnd);
         const entryIndices = surface.desc.indices.slice(deckEnd);
         const uphill = Math.sign(ramp.crestZ - ramp.toeZ);
-        const inward = -uphill;
-        expect(entryIndices.includes(0)).toBe(true);
-        expect(entryIndices.includes(ramp.sideEntry.endSegment * 2)).toBe(true);
+        // Both banks must share every low ramp vertex with the drive surface.
+        for (let row = 0; row <= ramp.sideEntry.endSegment; row++) {
+          expect(entryIndices.includes(row * 2)).toBe(true);
+          expect(entryIndices.includes(row * 2 + 1)).toBe(true);
+        }
         for (const index of entryIndices) {
           const [x, y, z] = surface.desc.vertices.slice(index * 3, index * 3 + 3);
-          const offset = inward * (x - ramp.x);
+          const offset = Math.abs(x - ramp.x);
           expect(offset).toBeGreaterThanOrEqual(ramp.halfWidth);
           expect(offset).toBeLessThanOrEqual(ramp.halfWidth + ramp.sideEntry.width);
           expect(uphill * (z - ramp.toeZ)).toBeGreaterThanOrEqual(0);
@@ -229,12 +231,34 @@ describe("Night Shift blockout", () => {
         const reach = Math.max(...Array.from(entryIndices, index =>
           uphill * (surface.desc.vertices[index * 3 + 2] - turnZ)));
         expect(reach).toBeCloseTo(ramp.sideEntry.width);
-        expect(scene.getObjectByName(`night-shift-${name}-outer-side-entry`)).toBeUndefined();
+        // The guard must block a cart below either bank without projecting
+        // through the curved driving surface or blocking the high opening.
+        const guard = level.boothColliderHandles.map(handle => world.getCollider(handle))
+          .find(c => c.body === surface.body && c.desc.indices);
+        const guardTop = new Map();
+        for (const index of guard.desc.indices) {
+          const [x, y, z] = guard.desc.vertices.slice(index * 3, index * 3 + 3);
+          expect(z).toBeCloseTo(turnZ);
+          guardTop.set(x, Math.max(y, guardTop.get(x) ?? 0));
+        }
+        for (const side of [-1, 1]) {
+          const { width, weights, endSegment } = ramp.sideEntry;
+          for (let i = 0; i < weights.length; i++) {
+            const x = ramp.x + side * (ramp.halfWidth + width * (1 - i / (weights.length - 1)));
+            const top = guardTop.get(x) ?? 0;
+            const bankY = ramp.heights[endSegment] * weights[i];
+            expect(top).toBeLessThanOrEqual(bankY);
+            expect(top).toBeGreaterThanOrEqual(bankY - 0.2);
+          }
+        }
+
         const entryMesh = scene.getObjectByName(`night-shift-${name}-side-entry`);
         expect(entryMesh.material).toBe(roofTopMaterial);
+        expect(Array.from(entryMesh.geometry.index.array)).toEqual(Array.from(entryIndices));
         const entryUV = entryMesh.geometry.getAttribute("uv");
         const pos = entryMesh.geometry.getAttribute("position");
         for (const index of entryIndices) {
+          expect(pos.getY(index)).toBe(surface.desc.vertices[index * 3 + 1]);
           expect(entryUV.getX(index)).toBeCloseTo(0.5 + pos.getX(index) / roofSize.width);
           expect(entryUV.getY(index)).toBeCloseTo(0.5 - pos.getZ(index) / roofSize.depth);
         }
@@ -321,8 +345,8 @@ describe("Night Shift blockout", () => {
         expect(Math.max(...raisedDeckVertices)).toBeLessThan(3.43);
       }
       const allEdgeColliders = level.boothColliderHandles.map((handle) => world.getCollider(handle));
-      // 2 highRoofPlinths + 4 spawn supports + 2 north/south edge baffles + 2 ramp braces.
-      expect(allEdgeColliders).toHaveLength(10);
+      // 2 highRoofPlinths + 4 spawn supports + 2 north/south edge baffles + 2 ramp braces + 2 bank guards.
+      expect(allEdgeColliders).toHaveLength(12);
       for (const collider of allEdgeColliders.slice(8)) {
         expect(collider.desc.frictionCombineRule).toBe(rapier.CoefficientCombineRule.Min);
       }
