@@ -1,58 +1,46 @@
 # Credits (Third‑Party)
 
-This document lists third‑party libraries, services, and assets used by **Cart Clash**.
+## Direct npm packages
 
-**Source of truth for versions:** `package.json` ranges (and the lockfile for exact installs). Update this file when those ranges change.
+Run `node scripts/check-credits.mjs` from the repository root. After a dependency change, review the locked licenses and run `node scripts/check-credits.mjs --write`. The command updates only the table between the markers.
 
-Runtime dependencies are bundled by Vite unless noted otherwise.
+<!-- npm-credits:start -->
 
----
+| Package | Manifest section | Range | Locked version | Declared license |
+|---|---|---|---|---|
+| [`@dimforge/rapier3d`](https://www.npmjs.com/package/@dimforge/rapier3d/v/0.21.0) | dependencies | `^0.21.0` | `0.21.0` | Apache-2.0 |
+| [`@dimforge/rapier3d-simd`](https://www.npmjs.com/package/@dimforge/rapier3d-simd/v/0.21.0) | dependencies | `^0.21.0` | `0.21.0` | Apache-2.0 |
+| [`animejs`](https://www.npmjs.com/package/animejs/v/5.0.1) | dependencies | `^5.0.1` | `5.0.1` | MIT |
+| [`howler`](https://www.npmjs.com/package/howler/v/2.2.4) | dependencies | `^2.2.4` | `2.2.4` | MIT |
+| [`nipplejs`](https://www.npmjs.com/package/nipplejs/v/1.0.4) | dependencies | `^1.0.4` | `1.0.4` | MIT |
+| [`partyserver`](https://www.npmjs.com/package/partyserver/v/0.5.10) | dependencies | `^0.5.8` | `0.5.10` | ISC |
+| [`partysocket`](https://www.npmjs.com/package/partysocket/v/1.3.0) | dependencies | `^1.3.0` | `1.3.0` | MIT |
+| [`three`](https://www.npmjs.com/package/three/v/0.187.0) | dependencies | `^0.187.0` | `0.187.0` | MIT |
+| [`tweakpane`](https://www.npmjs.com/package/tweakpane/v/4.0.5) | dependencies | `^4.0.5` | `4.0.5` | MIT |
+| [`zustand`](https://www.npmjs.com/package/zustand/v/5.1.0) | dependencies | `^5.1.0` | `5.1.0` | MIT |
+| [`@cloudflare/vitest-pool-workers`](https://www.npmjs.com/package/@cloudflare/vitest-pool-workers/v/0.21.2) | devDependencies | `^0.21.2` | `0.21.2` | MIT |
+| [`@electron/packager`](https://www.npmjs.com/package/@electron/packager/v/20.3.1) | devDependencies | `^20.3.1` | `20.3.1` | BSD-2-Clause |
+| [`@types/three`](https://www.npmjs.com/package/@types/three/v/0.187.0) | devDependencies | `^0.187.0` | `0.187.0` | MIT |
+| [`electron`](https://www.npmjs.com/package/electron/v/45.7.0) | devDependencies | `^45.7.0` | `45.7.0` | MIT |
+| [`happy-dom`](https://www.npmjs.com/package/happy-dom/v/20.11.2) | devDependencies | `^20.10.6` | `20.11.2` | MIT |
+| [`knip`](https://www.npmjs.com/package/knip/v/6.53.0) | devDependencies | `^6.53.0` | `6.53.0` | ISC |
+| [`playwright`](https://www.npmjs.com/package/playwright/v/1.65.2) | devDependencies | `^1.65.2` | `1.65.2` | Apache-2.0 |
+| [`sharp`](https://www.npmjs.com/package/sharp/v/0.35.6) | devDependencies | `^0.35.6` | `0.35.6` | Apache-2.0 |
+| [`three.quarks`](https://www.npmjs.com/package/three.quarks/v/0.18.0) | devDependencies | `0.18.0` | `0.18.0` | MIT |
+| [`typescript`](https://www.npmjs.com/package/typescript/v/7.0.2) | devDependencies | `^7.0.2` | `7.0.2` | Apache-2.0 |
+| [`vite`](https://www.npmjs.com/package/vite/v/8.4.2) | devDependencies | `^8.4.2` | `8.4.2` | MIT |
+| [`vite-plugin-wasm`](https://www.npmjs.com/package/vite-plugin-wasm/v/3.6.0) | devDependencies | `^3.6.0` | `3.6.0` | MIT |
+| [`vitest`](https://www.npmjs.com/package/vitest/v/4.1.10) | devDependencies | `^4.1.10` | `4.1.10` | MIT |
+| [`wrangler`](https://www.npmjs.com/package/wrangler/v/4.171.1) | devDependencies | `^4.171.1` | `4.171.1` | MIT OR Apache-2.0 |
 
-## Libraries (runtime + tooling)
+<!-- npm-credits:end -->
 
-### Client
+### Distribution notes
 
-| Category | Name (npm) | Where used | Version | License | Link |
-|---|---|---|---|---|---|
-| 3D Rendering | Three.js (`three`) | Client (`src/`, Vite-bundled) | `^0.185.1` | MIT | `https://github.com/mrdoob/three.js` |
-| Three types | `@types/three` | JSDoc / `tsc` typechecking | `^0.185.1` | MIT | `https://www.npmjs.com/package/@types/three` |
-| Physics | Rapier3D (`@dimforge/rapier3d`, native WASM) | Client — host-authoritative physics (`src/simulation.js`, etc.) | `^0.19.3` | Apache-2.0 | `https://github.com/dimforge/rapier` |
-| Physics (SIMD) | Rapier3D SIMD (`@dimforge/rapier3d-simd`, native WASM) | Client — preferred SIMD build with standard fallback (`src/physics/rapierInstance.js`) | `^0.19.3` | Apache-2.0 | `https://github.com/dimforge/rapier` |
-| State | Zustand (`zustand/vanilla`) | UI & settings stores (`src/stores/`) | `^5.0.14` | MIT | `https://github.com/pmndrs/zustand` |
-| Audio | Howler.js (`howler`) | Music/SFX, pooling, spatial groups (`src/audioManager.js`) | `^2.2.4` | MIT | `https://github.com/goldfire/howler.js` |
-| Animation | anime.js (`animejs`) | Client UI animations (`src/animations.js`) | `^4.5.0` | MIT | `https://github.com/juliangarnier/anime` |
-| Debug UI | Tweakpane (`tweakpane`) | Neon debug & settings pane (`src/postFxDebug.js`, etc.) | `^4.0.5` | MIT | `https://github.com/cocopon/tweakpane` |
-| Touch | nipplejs (`nipplejs`) | Mobile virtual analog joystick (`src/touchControls.js`) | `^1.0.4` | MIT | `https://github.com/yoannmoinet/nipplejs` |
-| Language | JavaScript (JSDoc) + TypeScript (`typescript`) for `tsc --noEmit` | Typecheck only — not a runtime transpile | `^6.0.3` | Apache-2.0 | `https://www.typescriptlang.org/` |
-
-> **TypeScript:** intentionally on **6.x**. npm may report 7.x as latest; major upgrade is deferred.
-
-### Server & infrastructure
-
-| Category | Name (npm / product) | Where used | Version | License | Link |
-|---|---|---|---|---|---|
-| Multiplayer DO | `partyserver` | Cloudflare Worker Durable Object (`party/index.ts`) | `^0.5.8` | MIT | `https://github.com/threepointone/partyserver` |
-| WebSocket client | `partysocket` | Client control-plane WebSocket (`src/netcode.js`) | `^1.3.0` | MIT | `https://www.npmjs.com/package/partysocket` |
-| P2P transport | WebRTC DataChannels | Browser-native gameplay plane (`src/netcode/p2p.js`) | Browser native | — | — |
-| TURN relay | Cloudflare Calls | API-minted TURN tokens (`party/index.ts` → Calls TURN keys) | Account API | — | `https://developers.cloudflare.com/calls/` |
-| WASM bundling | `vite-plugin-wasm` | Rapier WASM in Vite builds | `^3.6.0` | MIT | `https://www.npmjs.com/package/vite-plugin-wasm` |
-| Build | Vite (`vite`) | Dev server + production build (`dist/`) | `^8.1.4` | MIT | `https://github.com/vitejs/vite` |
-| Deploy CLI | Wrangler (`wrangler`) | Worker bundle, local DO, asset deploy | `^4.110.0` | MIT / Apache-2.0 | `https://github.com/cloudflare/workers-sdk` |
-| Static assets | Worker `ASSETS` binding | Serves Vite `dist/` from the same Worker | — | — | `wrangler.jsonc` → `assets.directory: "dist"` |
-
-> **Wrangler peer note:** `wrangler@4.108+` optional-peers `@cloudflare/workers-types@5`, while `partyserver` still depends on workers-types **v4**. Repo uses `.npmrc` `legacy-peer-deps=true` until partyserver updates.
-
-### Testing & quality
-
-| Category | Name (npm) | Where used | Version | License | Link |
-|---|---|---|---|---|---|
-| Test runner | Vitest (`vitest`) | Unit tests (`tests/`) | `^4.1.10` | MIT | `https://vitest.dev/` |
-| DOM env | happy-dom (`happy-dom`) | Vitest DOM environment | `^20.10.6` | MIT | `https://github.com/capricorn86/happy-dom` |
-| Dead code | Knip (`knip`) | Unused export analysis (`knip.json`) | `^6.26.0` | ISC | `https://github.com/webpro/knip` |
-| Typecheck | `tsc --noEmit` | `npm run typecheck` / `npm run check` | via TypeScript `^6.0.3` | — | — |
-| Workers test pool | `@cloudflare/vitest-pool-workers` | Durable Object tests (`vitest.party.config.js`, `npm run test:party-do`) | `^0.18.7` | MIT | `https://github.com/cloudflare/workers-sdk` |
-| Browser tooling | Playwright (`playwright`) | Screenshot / visual harnesses (`tools/`) | `^1.50.0` | Apache-2.0 | `https://playwright.dev/` |
-| Image tooling | Sharp (`sharp`) | Screenshot compare / image processing (`tools/`) | `^0.34.0` | Apache-2.0 | `https://sharp.pixelplumbing.com/` |
+- Manifest sections describe how npm installs packages. The client imports `three.quarks` for knockout effects from `src/effects/quarksKo.js`. Electron runs the desktop app. Both appear in devDependencies.
+- The client uses Three.js, Rapier (SIMD and standard), Zustand, Howler, anime.js, Tweakpane, nipplejs and partysocket. The Worker uses partyserver. The browser supplies WebRTC. Cloudflare Calls supplies TURN relay credentials.
+- The table records package metadata. Before distribution, check the packaged files for indirect dependencies, decoder files, fonts, media and Electron/Chromium notices. Keep the applicable license texts with the distribution.
+- In the local install, nipplejs, tweakpane, partyserver, @cloudflare/vitest-pool-workers and wrangler have no top-level LICENSE file. Check their source notices if distributed.
 
 ### Dev-only (not an npm dependency)
 
@@ -132,4 +120,4 @@ Bundled audio ships in a single `.opus` format under `public/sounds/` — Opus h
 
 ---
 
-**Last Updated:** August 12, 2026
+**Asset notes last updated:** August 12, 2026
