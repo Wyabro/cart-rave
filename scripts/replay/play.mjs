@@ -1,0 +1,144 @@
+import { DIRECTIVES } from "../../src/directives/directives.js";
+import { CONFIG } from "../../src/config.js";
+import { stripLifeCargo } from "../../src/cargoLoad.js";
+import { setRoundScores } from "../../src/stores/gameStore.js";
+import { RAPIER, getRapierBuild } from "../../src/physics/rapierInstance.js";
+import { setActiveAiDifficulty } from "../../src/aiDifficulty.js";
+import { setSoloRubberbandActive } from "../../src/simulation.js";
+import { methods, check, pose, fingerprint } from "./tape.mjs";
+
+export function settings() {
+  return Object.values(DIRECTIVES)
+    .flatMap((d) => d.overrides ?? [])
+    .map(({ path }) => {
+      const keys = path.split(".");
+      const key = keys.pop();
+      const obj = keys.reduce((o, k) => o[k], CONFIG);
+      return { obj, key, base: obj[key] };
+    });
+}
+
+export function play(run, args, t, api, ai) {
+  if (
+    ![1, 2, 3].includes(t.format) ||
+    !t.frames.length ||
+    t.variant !== getRapierBuild() ||
+    t.version !== RAPIER.version() ||
+    args.dt !== t.dt
+  )
+    throw Error("Incompatible replay");
+  const world = RAPIER.World.restoreSnapshot(Uint8Array.from(t.snapshot));
+  const eventQueue = new RAPIER.EventQueue(true);
+  const carts = t.roster.map(([slotIndex, b, c]) => ({
+    slotIndex,
+    body: world.getRigidBody(b),
+    collider: world.getCollider(c),
+  }));
+  const bySlot = new Map(carts.map((c) => [c.slotIndex, c]));
+  const localCart = bySlot.get(t.local);
+  const npcs = t.npcs.map((id) => bySlot.get(id));
+  const config = settings();
+  const slots = carts.map((c) => ({
+    kind: npcs.includes(c) ? "npc" : "human",
+    connId: String(c.slotIndex),
+  }));
+  if (ai) setSoloRubberbandActive(!t.multiplayer);
+  const start = performance.now();
+  try {
+    for (const [index, f] of t.frames.entries()) {
+      if (f.modifiers)
+        config.forEach(
+          ({ obj, key, base }, i) => (obj[key] = base * (f.modifiers[i] ?? 1)),
+        );
+      function apply([slot, name, params, kind]) {
+        if (kind === "shape" && name === "setHalfExtents")
+          return world.getCollider(slot).setHalfExtents(...params);
+        if (kind === "prop" && methods.includes(name))
+          return world.getRigidBody(slot)[name](...params);
+        if (!methods.includes(name)) throw Error("Unexpected body operation");
+        const c = bySlot.get(slot);
+        // Cart cargo updates always clear density and refresh mass in the same call.
+        if (name === "setAdditionalMassProperties") c.collider.setDensity(0);
+        c.body[name](...params);
+        if (name === "setAdditionalMassProperties")
+          c.body.recomputeMassPropertiesFromColliders(true);
+      }
+      f.ops.forEach(apply);
+      carts.forEach((c, i) => Object.assign(c, f.delta[i]));
+      setRoundScores(f.scores);
+      if (ai) {
+        if (!f.reads) throw Error("No AI reads");
+        ai.begin(f);
+        setActiveAiDifficulty(f.difficulty);
+      }
+      const callbacks = {
+        recordColliderHandles: args.callbacks.recordColliderHandles,
+        boothColliderHandles: args.callbacks.boothColliderHandles,
+        pitWallColliderHandle: args.callbacks.pitWallColliderHandle,
+        bollardColliderHandles: args.callbacks.bollardColliderHandles,
+        onBoostRelease(c) {
+          c.npcBoostChargeTargetSlotIndex = null;
+        },
+        onBoostCancel(c) {
+          c.npcBoostChargeTargetSlotIndex = null;
+        },
+        onSpill(c) {
+          f.spillOps?.[c.slotIndex]?.forEach(apply);
+          stripLifeCargo(c);
+          c.spillBoostUntilMs = f.spills?.[c.slotIndex];
+        },
+        getAxis: () => ({ ...f.axis }),
+        resolveCartForConn: (id) => bySlot.get(id),
+        triggerRamBoost: (c, now) =>
+          args.callbacks.triggerRamBoost(c, now, { silent: true }),
+        getAiAxis(now, c) {
+          const [, axis, patch] = f.ai.find(([slot]) => slot === c.slotIndex);
+          if (ai) {
+            const computed = ai.getAiAxis(now, c, carts, slots);
+            Object.assign(computed, ai.resolveNpcChargeHold(c, carts));
+            for (const field of new Set([
+              ...Object.keys(axis),
+              ...Object.keys(computed),
+            ])) {
+              if (axis[field] !== computed[field])
+                throw Error(
+                  `Step ${index + 1} cart ${c.slotIndex} AI ${field} expected ${axis[field]} got ${computed[field]}`,
+                );
+            }
+            return computed;
+          }
+          Object.assign(c, patch);
+          return axis;
+        },
+      };
+      run({
+        world,
+        eventQueue,
+        allCarts: carts,
+        localCart,
+        npcs,
+        remoteInputs: new Map(f.remote),
+        dt: t.dt,
+        now: f.now,
+        isHost: true,
+        callbacks,
+      });
+      const poses = carts.map(pose);
+      for (const [i, c] of carts.entries())
+        check(index + 1, c.slotIndex, f.poses[i], poses[i]);
+      if (
+        f.hash !== undefined &&
+        fingerprint(carts, poses, f.scores) !== f.hash
+      )
+        throw Error("Gameplay state differs at step " + (index + 1));
+      if (ai && ai.end() !== f.reads.length)
+        throw Error("Unused NPC reads at step " + (index + 1));
+      api.steps = index + 1;
+    }
+    api.elapsedMs = performance.now() - start;
+  } finally {
+    for (const { obj, key, base } of config) obj[key] = base;
+    eventQueue.free();
+    world.free();
+  }
+}

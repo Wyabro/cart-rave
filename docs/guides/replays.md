@@ -5,3 +5,46 @@
 The host loop in src/gameLoop.js takes a clock sample per batch. It drains hops before the step. Record the effective step time and external body changes. src/simulation.js reads local axes, remote inputs in Map order and NPC axes inside the step. Capture them at use. NPC decisions can change cart state and draw random values. Preserve the live random source. Keep client prediction and its correction replay separate.
 
 Use an isolated developer server. The release build and normal Vite sessions must contain no instrumentation. Test the same browser and Rapier variant first.
+
+## B. Record a local match
+
+Use Node with the project dependencies and Chrome. Run from the repository root. The runner starts a loopback Vite server with a development-only transform. It never edits the game source. The CLI refuses to overwrite a file. Keep local captures under .diag-captures. Use only trusted files. The format includes a Rapier snapshot, labels and gameplay data.
+
+    npm run replay:record -- .diag-captures/solo.ccr classicRecord classic
+    npm run replay:record -- .diag-captures/zone.ccr zanzibar blueLight 600
+    npm run replay:record -- .diag-captures/manual.ccr rooftop classic --manual
+
+The arguments are path, arena, rules and optional maximum physics steps. Use classicRecord, backrooms, zanzibar, rooftop or slickrockDivide. Use classic or blueLight. The default input holds W and A. Use --manual to drive the host. The first running step starts recording. The regulation timer, podium, step cap, change of host or change of roster ends it. Check the reason and duration before calling a run complete. A slow machine can process fewer steps.
+
+## C. Play and compare
+
+    npm run replay:verify -- .diag-captures/solo.ccr
+    npm run replay:play -- .diag-captures/solo.ccr
+    npm run replay:compare -- before.ccr after.ccr
+    npm run replay:benchmark -- .diag-captures/solo.ccr
+
+Playback starts a separate local Solo session for the arena setup. It restores the initial world in memory and runs the real fixed-step function with live input disconnected. It compares all 13 pose and velocity components for every cart after each step. New captures also check a hash of these values, cargo, score inputs, hop, boost, respawn and pending ram state. The first different step fails the command. Step numbers start at 1. A hash difference alone identifies the step. The pose comparison also identifies the cart and field.
+
+Play also writes a local .ccr.html file. Open it to inspect recorded X and Z positions, scores and trails. Use the slider to inspect a failed step. The diagram shows recorded data even if verification fails. Compare checks two recordings. To test a code change, run verify against the same file on both builds. Benchmark measures the verification loop including comparisons. It excludes loading, drawing and networking.
+
+## D. Check NPC decisions
+
+    npm run replay:verify -- .diag-captures/zone.ccr --ai
+
+By default the simulation uses recorded NPC controls and their state changes. The AI option runs the NPC brain and charge decision again. It consumes the original random draws, elapsed clock reads and zone observations in order. It checks the controls and the resulting physics. Gameplay still uses its normal random source. The runner captures temporary physics multipliers and external body operations such as respawns. Inspect the simulation transform if any of its source anchors change.
+
+## E. Check the host
+
+    npm run replay:host -- .diag-captures/host.ccr classicRecord classic 600
+    npm run replay:verify -- .diag-captures/host.ccr
+
+This starts a local Worker on port 8974 and two Chrome contexts. Use an available port. The guest drives forward. The runner checks guest snapshots and guest throttle at the host. The recorder stores the throttle, steering and boost in the order the host resolves them. External impulses include hops. The guest never runs the recorder. Replay restores the accepted inputs in an isolated Solo process. It cannot verify transport, packet ordering before acceptance, prediction, migration continuity or internet relay service.
+
+## F. Regression checks
+
+    npm run replay:regression
+    npm run qa
+
+The fast regression uses the real standard Rapier WebAssembly module in Node and a 200-step Solo fixture and a 600-step host fixture. It runs without Chrome. Use browser playback for complete matches and level-specific hazards. A change to a fixture needs a reason, the old result and the new result. Never replace a failure with a different passing match.
+
+Scope is fixed-step simulation. The game supplies scoring, mode events, round transitions, frame inputs and other changes between steps. Test these systems separately. Keep the browser, Rapier version and variant matched. The runner rejects incompatible physics versions and timesteps. Cross-platform equality is unproven. Capture allocates per-step data in the developer process. Use normal sessions for frame-rate tests.

@@ -47,6 +47,19 @@ Use [GAME.md](GAME.md) for playtest and design guidance within these rules.
   expected bundle symbol before sharing a live URL or running production playtests.
   Check changed behavior on production after deployment.
 
+## Replay checks
+
+- Read [the replay guide](docs/guides/replays.md) for simulation, AI, physics,
+  collision, scoring, host input and performance work.
+- Save a failing recording before a fix when the scenario is reproducible.
+  Run `npm run replay:verify -- file.ccr` before and after the change.
+  Add `--ai` for NPC decisions. Use the same file for timing comparisons.
+- Report the build, arena, mode, step count and first difference. Explain
+  intentional changes before replacing any baseline. Never silence a mismatch.
+- Run `npm run replay:regression` for shared simulation changes. Keep direct
+  scoring tests and live network, latency and host migration checks. Replay
+  consumes external scores and accepted inputs and cannot verify their origin.
+
 ## ARCHITECTURE INVARIANTS
 
 - **Host-authoritative** client Rapier; predicting clients never own the outcome.

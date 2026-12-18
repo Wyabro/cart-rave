@@ -1,40 +1,107 @@
 // Only the dedicated Vite server loads this module.
-const nested = new Set(["centerRecovery","pendingRam","spawn","aiTarget","_preStepLinvel"]);
-export function state(cart) {
+const nested = new Set([
+  "centerRecovery",
+  "pendingRam",
+  "spawn",
+  "aiTarget",
+  "_preStepLinvel",
+]);
+// Only pendingRam has a nested mutable vector. Avoid JSON and Rapier getters
+// while sampling the external cart changes on each host tick.
+function sameFields(a, b) {
+  if (!a || !b) return a === b;
+  for (const k in a) {
+    if (a[k] === b[k]) continue;
+    if (k !== "impulse" || !sameFields(a[k], b[k])) return false;
+  }
+  for (const k in b) if (!(k in a)) return false;
+  return true;
+}
+export function state(cart, previous) {
   const out = {};
   for (const k in cart) {
     const v = cart[k];
-    if (typeof v === "number" || typeof v === "string" || typeof v === "boolean" || v === null)
+    if (previous && v === previous[k]) continue;
+    if (
+      typeof v === "number" ||
+      typeof v === "string" ||
+      typeof v === "boolean" ||
+      v === null
+    )
       out[k] = v;
-    else if (nested.has(k) && v) out[k] = JSON.parse(JSON.stringify(v));
-  }
-  return out;
-}
-export function changes(before, after) {
-  const out = {};
-  for (const k in after) {
-    if (after[k] === before[k]) continue;
-    if (nested.has(k) && JSON.stringify(after[k]) === JSON.stringify(before[k])) continue;
-    out[k] = after[k];
+    else if (nested.has(k) && v && !sameFields(v, previous?.[k])) {
+      out[k] =
+        k === "pendingRam" ? { ...v, impulse: { ...v.impulse } } : { ...v };
+    }
   }
   return out;
 }
 const fields = "x y z qx qy qz qw vx vy vz wx wy wz".split(" ");
-export function pose({body}) {
-  const p=body.translation(), q=body.rotation(), v=body.linvel(), w=body.angvel();
-  return [p.x,p.y,p.z,q.x,q.y,q.z,q.w,v.x,v.y,v.z,w.x,w.y,w.z];
+export function pose({ body }) {
+  const p = body.translation(),
+    q = body.rotation(),
+    v = body.linvel(),
+    w = body.angvel();
+  return [p.x, p.y, p.z, q.x, q.y, q.z, q.w, v.x, v.y, v.z, w.x, w.y, w.z];
 }
-export function check(step,slot,expected,actual) {
-  for(let i=0;i<fields.length;i++) {
-    if(expected[i]!==actual[i] || !Number.isFinite(actual[i]))
-      throw Error(`Step ${step} cart ${slot} ${fields[i]} expected ${expected[i]} got ${actual[i]}`);
+export function check(step, slot, expected, actual) {
+  for (let i = 0; i < fields.length; i++) {
+    if (expected[i] !== actual[i] || !Number.isFinite(actual[i]))
+      throw Error(
+        `Step ${step} cart ${slot} ${fields[i]} expected ${expected[i]} got ${actual[i]}`,
+      );
   }
 }
-export const methods=["setTranslation","setRotation","setLinvel","setAngvel","setEnabled","applyImpulse","applyTorqueImpulse","wakeUp","sleep","setGravityScale","setBodyType","setLinearDamping","setAngularDamping","setAdditionalMassProperties"];
-export function encode(k,v) {
-  return typeof v==="number" && !Number.isFinite(v) ? {$number:String(v)} : v;
+export const methods = [
+  "setTranslation",
+  "setRotation",
+  "setLinvel",
+  "setAngvel",
+  "setEnabled",
+  "applyImpulse",
+  "applyTorqueImpulse",
+  "wakeUp",
+  "sleep",
+  "setGravityScale",
+  "setBodyType",
+  "setLinearDamping",
+  "setAngularDamping",
+  "setAdditionalMassProperties",
+];
+export function encode(k, v) {
+  return typeof v === "number" && !Number.isFinite(v)
+    ? { $number: String(v) }
+    : v;
 }
-export function decode(k,v) {
-  if(["__proto__","prototype","constructor"].includes(k)) throw Error("Unsafe replay key");
-  return v && typeof v==="object" && Object.hasOwn(v,"$number") ? Number(v.$number) : v;
+export function decode(k, v) {
+  if (["__proto__", "prototype", "constructor"].includes(k))
+    throw Error("Unsafe replay key");
+  return v && typeof v === "object" && Object.hasOwn(v, "$number")
+    ? Number(v.$number)
+    : v;
+}
+
+// Compare poses directly for field-level errors. Also check timers and pending impulses.
+export function fingerprint(carts, poses, scores) {
+  const bytes = new Uint8Array(8),
+    view = new DataView(bytes.buffer);
+  let hash = 2166136261;
+  function add(value) {
+    view.setFloat64(0, value ?? 0, true);
+    for (let i = 0; i < 8; i++) hash = Math.imul(hash ^ bytes[i], 16777619);
+  }
+  for (const [i, c] of carts.entries()) {
+    for (const value of poses[i]) add(value);
+    add(scores[c.slotIndex]);
+    add(c.cargoFullness01);
+    add(c.respawnAtMs);
+    add(c.hopAwaitingLand);
+    add(c.isChargingBoost);
+    add(c.ramBoostActiveUntilMs);
+    add(c.boostCooldownUntilMs);
+    add(c.pendingRam?.remainingSteps);
+    add(c.pendingRam?.impulse?.x);
+    add(c.pendingRam?.impulse?.z);
+  }
+  return hash >>> 0;
 }

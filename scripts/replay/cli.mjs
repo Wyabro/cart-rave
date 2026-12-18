@@ -1,90 +1,273 @@
-import {createServer} from "vite";
-import {chromium} from "playwright";
-import {readFileSync,writeFileSync} from "node:fs";
-import {gzipSync,gunzipSync} from "node:zlib";
-import {execFileSync} from "node:child_process";
-import {generateRoomCode} from "../../shared/roomCodes.js";
-import {decode} from "./tape.mjs";
-const [action,path="match.ccr",level="classicRecord",rules="classic",steps="15000"]=process.argv.slice(2);
-const multiplayer=action==="host";
-const play=action==="record"||multiplayer?null:gunzipSync(readFileSync(path)).toString();
-const data=play?JSON.parse(play,decode):null;
-const request={play,multiplayer,ai:process.argv.includes('--ai'),level:data?.level??level,rules:data?.rules??rules,limit:play?15000:Number(steps),
- build:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim()};
-if(!Number.isInteger(request.limit)||request.limit<1||request.limit>20000)throw Error("Invalid step limit");
-const server=await createServer({server:{hmr:false,host:"127.0.0.1",watch:null,port:5278,open:false},logLevel:"error",
- plugins:[{name:"replay-only",enforce:"pre",transform(code,id){
- if(!id.endsWith("/src/simulation.js"))return;
- if(!code.includes("export function runFixedPhysicsStep({"))throw Error("Replay hook needs review");
- return 'import {drive,draw,observe} from "/scripts/replay/driver.mjs";\n'+
- code.replace("export function runFixedPhysicsStep({","function fixedStep({").replaceAll("Math.random()","draw()")
- .replaceAll("_aiZoneObjective?.()", "observe('zone',_aiZoneObjective)")
- .replace("getRoundClockNowMs() - round.startedAtMs","observe('elapsed',()=>getRoundClockNowMs() - round.startedAtMs)")+
- "\nexport function runFixedPhysicsStep(args){return drive(fixedStep,args)}";
- }}]});
-let browser,worker;
-try{
- if(multiplayer){
-   const {unstable_dev}=await import("wrangler");
-   worker=await unstable_dev("party/index.ts",{ip:"127.0.0.1",port:8974,local:true,experimental:{disableExperimentalWarning:true}});
- }
- await server.listen();
- browser=await chromium.launch({channel:"chrome",args:["--enable-gpu","--ignore-gpu-blocklist"]});
- const page=await browser.newPage({viewport:{width:640,height:360}});
- page.on("console",msg=>{if(msg.type()==="error")console.error(msg.text().slice(0,160))});
- page.on("framenavigated",f=>{if(f===page.mainFrame())console.log(f.url())});
- page.on("pageerror",e=>console.error(e.message.slice(0,240)));
- await page.route("https://cloudflareinsights.com/**",r=>r.fulfill({status:204}));
- if(play)await page.route("**/replay-input.ccr",r=>r.fulfill({body:play,contentType:"application/json"}));
- await page.addInitScript(r=>{
-   window.replayRequest=r;
-   Object.assign(localStorage,{cartRaveUsername:"Replay",cartRaveHowToSeen:"1",cartRaveBootSeen:"1",cartRaveLevel:r.level,cartRaveAiDifficulty:"hard",cartRaveQualityTier:"low",cartRaveTierMigration:"2",cartRaveMuted:"true"});
- },{...request,play:!!play});
- const url=new URL(server.resolvedUrls.local[0]);
- url.search=new URLSearchParams({room:"solo",level:request.level,rules:request.rules,preset:"low",renderer:"webgl"});
- if(multiplayer){
-   url.searchParams.set("room",generateRoomCode());
-   url.searchParams.set("party","127.0.0.1:8974");
-   url.searchParams.set("nettest","1");url.searchParams.set("diag","1");
- }
- await page.goto(url.href,{waitUntil:"domcontentloaded"});
- if(multiplayer){
-   async function enterFriends(client){
-     await client.waitForFunction(()=>window.__cartRaveBootstrapped===true,null,{timeout:60000});
-     await client.evaluate(()=>window.dispatchEvent(new CustomEvent("cartrave:menu",{detail:{action:"joinroom"}})));
-   }
-   await enterFriends(page);
-   const ready=".hud-lobby-btn--ready";
-   page.on("websocket",ws=>console.log("Local connection",new URL(ws.url()).host));
-   await page.waitForSelector(ready,{timeout:60000}).catch(async error=>{
-     console.error(await page.evaluate(()=>document.body.innerText.slice(-450)));throw error;
-   });
-   const guest=await browser.newPage({viewport:{width:640,height:360}});
-   await guest.addInitScript(()=>Object.assign(localStorage,{cartRaveUsername:"Guest",cartRaveHowToSeen:"1",cartRaveBootSeen:"1",cartRaveMuted:"true"}));
-   await guest.goto(url.href,{waitUntil:"domcontentloaded"});
-   await enterFriends(guest);
-   await guest.waitForSelector(ready,{timeout:90000});
-   await page.waitForFunction(()=>document.querySelector(".hud-lobby-count")?.textContent==="2/4");
-   await page.click(ready);
-   await guest.click(ready);
-   await guest.waitForFunction(()=>window.__ccTest?.getState()?.phase==="running",null,{timeout:60000});
-   await guest.keyboard.down("w");
- }
- if(!play){
-   await page.waitForFunction(()=>window.replay01?.steps||window.replay01?.done,null,{timeout:90000});
-   await page.keyboard.down("w");
-   await page.keyboard.down("a");
- }
- const report=setInterval(()=>page.evaluate(()=>[window.replay01?.steps,window.replay01?.phase,window.replay01?.duration]).then(console.log).catch(()=>{}),20000);
- try{await page.waitForFunction(()=>window.replay01?.done,null,{polling:300,timeout:210000})}finally{clearInterval(report)}
- const result=await page.evaluate(()=>({...window.replay01,export:undefined}));
- console.log(result);
- if(result.error)throw Error(result.error);
- if(!play){
-   const length=await page.evaluate(()=>{window.output=window.replay01.export();return window.output.length});
-   let json="";
-   for(let i=0;i<length;i+=2000000)json+=await page.evaluate(i=>window.output.slice(i,i+2000000),i);
-   if(multiplayer&&!JSON.parse(json).frames.some(f=>f.remote.some(([,input])=>input.throttle>0)))throw Error("Missing guest throttle");
-   writeFileSync(path,gzipSync(json),{flag:"wx"});
- }
-}finally{await browser?.close();await server.close();await worker?.stop()}
+import { createServer } from "vite";
+import { chromium } from "playwright";
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { gzipSync, gunzipSync } from "node:zlib";
+import { execFileSync } from "node:child_process";
+import { generateRoomCode } from "../../shared/roomCodes.js";
+import { writeView } from "./view.mjs";
+import { decode } from "./tape.mjs";
+const [
+  action,
+  path = "match.ccr",
+  level = "classicRecord",
+  rules = "classic",
+  steps = "15000",
+] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
+const manual = process.argv.includes("--manual");
+const multiplayer = action === "host";
+const play =
+  action === "record" || multiplayer
+    ? null
+    : gunzipSync(readFileSync(path)).toString();
+if (!play && existsSync(path)) throw Error("Choose a new recording path");
+if (multiplayer) mkdirSync("dist", { recursive: true });
+const data = play ? JSON.parse(play, decode) : null;
+const request = {
+  play,
+  action,
+  multiplayer,
+  ai: process.argv.includes("--ai"),
+  level: data?.level ?? level,
+  rules: data?.rules ?? rules,
+  limit: play ? 15000 : Number(steps),
+  build: execFileSync("git", ["rev-parse", "HEAD"], {
+    encoding: "utf8",
+  }).trim(),
+};
+if (
+  !Number.isInteger(request.limit) ||
+  request.limit < 1 ||
+  request.limit > 20000
+)
+  throw Error("Invalid step limit");
+const server = await createServer({
+  server: {
+    hmr: false,
+    host: "127.0.0.1",
+    watch: null,
+    port: 5278,
+    open: false,
+  },
+  logLevel: "error",
+  plugins: [
+    {
+      name: "replay-only",
+      enforce: "pre",
+      transform(code, id) {
+        if (!id.endsWith("/src/simulation.js")) return;
+        if (!code.includes("export function runFixedPhysicsStep({"))
+          throw Error("Replay hook needs review");
+        return (
+          'import {drive,draw,observe} from "/scripts/replay/driver.mjs";\n' +
+          code
+            .replace(
+              "export function runFixedPhysicsStep({",
+              "function fixedStep({",
+            )
+            .replaceAll("Math.random()", "draw()")
+            .replaceAll(
+              "_aiZoneObjective?.()",
+              "observe('zone',_aiZoneObjective)",
+            )
+            .replace(
+              "getRoundClockNowMs() - round.startedAtMs",
+              "observe('elapsed',()=>getRoundClockNowMs() - round.startedAtMs)",
+            ) +
+          "\nexport function runFixedPhysicsStep(args){return drive(fixedStep,args)}"
+        );
+      },
+    },
+  ],
+});
+let browser, worker;
+try {
+  if (multiplayer) {
+    const { unstable_dev } = await import("wrangler");
+    worker = await unstable_dev("party/index.ts", {
+      ip: "127.0.0.1",
+      port: 8974,
+      local: true,
+      experimental: { disableExperimentalWarning: true },
+    });
+  }
+  await server.listen();
+  browser = await chromium.launch({
+    headless: !manual,
+    channel: "chrome",
+    args: ["--enable-gpu", "--ignore-gpu-blocklist"],
+  });
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+  page.on("console", (msg) => {
+    if (msg.type() === "error") console.error(msg.text().slice(0, 160));
+  });
+  page.on("framenavigated", (f) => {
+    if (f === page.mainFrame()) console.log(f.url());
+  });
+  page.on("pageerror", (e) => console.error(e.message.slice(0, 240)));
+  await page.route("https://cloudflareinsights.com/**", (r) =>
+    r.fulfill({ status: 204 }),
+  );
+  if (play)
+    await page.route("**/replay-input.ccr", (r) =>
+      r.fulfill({ body: play, contentType: "application/json" }),
+    );
+  await page.addInitScript(
+    (r) => {
+      window.replayRequest = r;
+      Object.assign(localStorage, {
+        cartRaveUsername: "Replay",
+        cartRaveHowToSeen: "1",
+        cartRaveBootSeen: "1",
+        cartRaveLevel: r.level,
+        cartRaveAiDifficulty: "hard",
+        cartRaveQualityTier: "low",
+        cartRaveTierMigration: "2",
+        cartRaveMuted: "true",
+      });
+    },
+    { ...request, play: !!play },
+  );
+  const url = new URL(server.resolvedUrls.local[0]);
+  url.search = new URLSearchParams({
+    room: "solo",
+    level: request.level,
+    rules: request.rules,
+    preset: "low",
+    renderer: "webgl",
+  });
+  if (multiplayer) {
+    url.searchParams.set("room", generateRoomCode());
+    url.searchParams.set("party", "127.0.0.1:8974");
+    url.searchParams.set("nettest", "1");
+    url.searchParams.set("diag", "1");
+  }
+  await page.goto(url.href, { waitUntil: "domcontentloaded" });
+  if (multiplayer) {
+    async function enterFriends(client) {
+      await client.waitForFunction(
+        () => window.__cartRaveBootstrapped === true,
+        null,
+        { timeout: 60000 },
+      );
+      await client.evaluate(() =>
+        window.dispatchEvent(
+          new CustomEvent("cartrave:menu", { detail: { action: "joinroom" } }),
+        ),
+      );
+    }
+    await enterFriends(page);
+    const ready = ".hud-lobby-btn--ready";
+    page.on("websocket", (ws) =>
+      console.log("Local connection", new URL(ws.url()).host),
+    );
+    await page
+      .waitForSelector(ready, { timeout: 60000 })
+      .catch(async (error) => {
+        console.error(
+          await page.evaluate(() => document.body.innerText.slice(-450)),
+        );
+        throw error;
+      });
+    const guest = await browser.newPage({
+      viewport: { width: 640, height: 360 },
+    });
+    await guest.addInitScript(() =>
+      Object.assign(localStorage, {
+        cartRaveUsername: "Guest",
+        cartRaveHowToSeen: "1",
+        cartRaveBootSeen: "1",
+        cartRaveMuted: "true",
+      }),
+    );
+    await guest.goto(url.href, { waitUntil: "domcontentloaded" });
+    await enterFriends(guest);
+    await guest.waitForSelector(ready, { timeout: 90000 });
+    await page.waitForFunction(
+      () => document.querySelector(".hud-lobby-count")?.textContent === "2/4",
+    );
+    await page.click(ready);
+    await guest.click(ready);
+    await guest.waitForFunction(
+      () => window.__ccTest?.getState()?.phase === "running",
+      null,
+      { timeout: 60000 },
+    );
+    await guest.keyboard.down("w");
+    await guest.waitForFunction(
+      () => window.__ccTest.getState().latestSnapSeq > 3,
+    );
+    if (await guest.evaluate(() => window.replay01?.steps))
+      throw Error("Guest recorded host data");
+  }
+  if (!play) {
+    await page.waitForFunction(
+      () => window.replay01?.steps || window.replay01?.done,
+      null,
+      { timeout: 90000 },
+    );
+    if (manual) await page.bringToFront();
+    else {
+      await page.keyboard.down("w");
+      await page.keyboard.down("a");
+    }
+  }
+  const report = setInterval(
+    () =>
+      page
+        .evaluate(() => [
+          window.replay01?.steps,
+          window.replay01?.phase,
+          window.replay01?.duration,
+        ])
+        .then(console.log)
+        .catch(() => {}),
+    20000,
+  );
+  try {
+    await page.waitForFunction(() => window.replay01?.done, null, {
+      polling: 300,
+      timeout: 210000,
+    });
+  } finally {
+    clearInterval(report);
+  }
+  const result = await page.evaluate(() => ({
+    ...window.replay01,
+    export: undefined,
+  }));
+  console.log(result);
+  if (action === "play") {
+    const target = path + ".html";
+    writeView(target, data);
+    console.log("Recorded positions", target);
+  }
+  if (result.error) throw Error(result.error);
+  if (play && result.steps !== data.frames.length)
+    throw Error("Incomplete verification");
+  if (action === "benchmark")
+    console.log("Verification ms per tick", result.elapsedMs / result.steps);
+  if (!play) {
+    const length = await page.evaluate(() => {
+      window.output = window.replay01.export();
+      return window.output.length;
+    });
+    let json = "";
+    for (let i = 0; i < length; i += 2000000)
+      json += await page.evaluate(
+        (i) => window.output.slice(i, i + 2000000),
+        i,
+      );
+    if (
+      multiplayer &&
+      !JSON.parse(json).frames.some((f) =>
+        f.remote.some(([, input]) => input.throttle > 0),
+      )
+    )
+      throw Error("Missing guest throttle");
+    writeFileSync(path, gzipSync(json), { flag: "wx" });
+  }
+} finally {
+  await browser?.close();
+  await server.close();
+  await worker?.stop();
+}

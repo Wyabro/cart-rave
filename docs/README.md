@@ -7,6 +7,7 @@
 | What should I work on? | [Current tasks and owners](../TASKS.md) |
 | What are we building? | [Steam roadmap](../ROADMAP.md) |
 | What rules apply? | [Project rules](../AGENTS.md), [naming](brand.md) and [writing](style-guide.md) |
+| How do I record or verify a match? | [Replay guide](guides/replays.md), [runner](../scripts/replay/cli.mjs), [tests](../tests/replays/) |
 | How do I run the game? | [Setup and controls](../README.md#run-locally) and [preview guide](guides/preview-dev.md) |
 | What needs a human check? | [Playtest list](../PLAYTEST.md) |
 
