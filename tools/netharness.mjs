@@ -11,6 +11,7 @@
  *   node tools/netharness.mjs                 # auto-starts `npm run dev:local`, headless
  *   node tools/netharness.mjs --headed        # visible browser (debug / if headless WebRTC flaky)
  *   node tools/netharness.mjs --url http://127.0.0.1:4000/   # reuse already-running dev stack
+ *   node tools/netharness.mjs --scenario launchCamera        # local Vite, GPU Chrome, remote camera clearance
  *   node tools/netharness.mjs --scenario ramCue              # local Vite, GPU Chrome, remote boost warning
  *   node tools/netharness.mjs --scenario spawnlock           # (default) mid-round joiner drives
  *   node tools/netharness.mjs --scenario hostReload          # mid-round host tab reload (A6b)
@@ -55,7 +56,7 @@ const nlog = (...a) => console.log("[netharness]", ...a);
  */
 async function makeClient(
   browser,
-  { username, baseUrl, label, diag = false, room = "quickplay", menuEntry = false },
+  { username, baseUrl, label, diag = false, room = "quickplay", menuEntry = false, setup = null },
 ) {
   const context = await browser.newContext({ viewport: { width: 900, height: 600 } });
   // * Seed identity + skip intro overlays BEFORE any page script runs, so the
@@ -71,6 +72,7 @@ async function makeClient(
   }, username);
 
   const page = await context.newPage();
+  if (setup) await setup(page);
   // * Force the page to always report focused/visible. Chromium throttles background pages
   // * to ~3fps (intensive wake-up throttling reaches even perfPump's MessageChannel), which
   // * starves the fixed-step sim loop. Belt-and-suspenders with per-client browser processes.
@@ -305,6 +307,86 @@ function inconclusive(name, detail) {
   results.push({ name, pass: false, inconclusive: true, detail });
   console.log(`  INCONCL  ${name}${detail ? ` — ${detail}` : ""}`);
 }
+
+// Vite only. Install the fixture in the host browser response, never in the
+// shipped client. The joining browser receives ordinary host snapshots.
+async function installLaunchFixture(page) {
+  await page.route("**/src/utils/netTestHarness.js*", async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const anchor = "const api = {";
+    if (!source.includes(anchor)) throw new Error("Missing net test API anchor");
+    await route.fulfill({ response, body: source.replace(anchor, `
+      window.launchForCameraTest = (slot, speed) => {
+        if (!deps.getIsHost() || deps.getPhase() !== "running") return false;
+        const cart = deps.getCarts()?.[slot];
+        if (!cart?.body || cart.isShattering || cart.respawnAtMs != null) return false;
+        const p = cart.body.translation();
+        const radius = Math.hypot(p.x, p.z);
+        if (p.y < 0 || radius < 1) return false;
+        // Launch across the arena with enough vertical speed to clear the floor.
+        cart.body.setLinvel({ x: -speed*p.x/radius, y: 6, z: -speed*p.z/radius }, true);
+        cart.body.setAngvel({ x: 5, y: 3, z: 4 }, true);
+        return true;
+      };
+      ${anchor}`) });
+  });
+}
+
+async function scenarioLaunchCamera(browserHost, browserJoiner, baseUrl) {
+  const url = new URL(baseUrl);
+  if (!["localhost", "127.0.0.1"].includes(url.hostname)) throw new Error("Use a local Vite server");
+  url.searchParams.set("analytics", "off");
+  const opts = { baseUrl: url.href, diag: true };
+  const host = await makeClient(browserHost, { ...opts, username: "Driver", label: "host", setup: installLaunchFixture });
+  const running = s => s.phase === "running" && s.localSlotIndex >= 0;
+  await waitForState(host.page, running, { timeout: 45000, label: "driver" });
+  const join = await makeClient(browserJoiner, { ...opts, username: "Camera", label: "joiner" });
+  const seated = await waitForState(join.page, s => running(s) && !s.isHost && s.latestSnapSeq > 3,
+    { timeout: 45000, label: "camera" });
+  await waitForColdLoadDone(join.page, { label: "camera" });
+  for (const speed of [55, 75, 95]) {
+    await join.page.waitForFunction(() => {
+      const m = window.__ccDiag.snapshot("camera");
+      const c = window.__ccTest.getState().carts.find(c => c.slot === m.localSlot);
+      return !m.isHost && m.displayReady && m.mode === "follow" && c && !c.shatter &&
+        c.respawnAtMs == null && c.y > 0 && c.planarSpeed < 10;
+    }, null, { timeout: 20000 });
+    await join.page.evaluate(() => {
+      const samples = window.launchSamples = [];
+      const start = performance.now();
+      function sample(t) {
+        const m = window.__ccDiag.snapshot("camera");
+        const state = window.__ccTest.getState();
+        const cart = state.carts.find(c => c.slot === m.localSlot);
+        const p = m.displayPos;
+        if (!m.isHost && m.mode === "follow" && m.displayReady && p && m.position &&
+            cart && !cart.shatter && !cart.spectator && cart.respawnAtMs == null &&
+            cart.y > -2 && cart.planarSpeed > 42 && state.phase === "running") {
+          samples.push({ t, speed: cart.planarSpeed, seq: state.latestSnapSeq,
+            gap: Math.hypot(m.position.x - p.x, m.position.z - p.z) });
+        }
+        if (t - start < 1600) requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
+    });
+    const fired = await host.page.evaluate(([slot, speed]) => window.launchForCameraTest(slot, speed),
+      [seated.localSlotIndex, speed]);
+    if (!fired) throw new Error("Host could not launch the remote cart");
+    await join.page.waitForFunction(() => window.launchSamples.length > 0, null, { timeout: 2500 });
+    await join.page.screenshot({ path: `.diag-captures/launch-${speed}.jpg` });
+    await sleep(1650);
+    const samples = await join.page.evaluate(() => window.launchSamples);
+    console.log("Launch", speed, JSON.stringify(samples));
+    check(`remote launch at ${speed} m/s spans multiple snapshots`, new Set(samples.map(s => s.seq)).size >= 2);
+    check("remote chase gap at least 4 m", samples.every(s => s.gap >= 4),
+      `${samples.length} samples, minimum ${Math.min(...samples.map(s => s.gap)).toFixed(2)} m`);
+    await sleep(3000);
+  }
+  await join.context.close();
+  await host.context.close();
+}
+
 
 // Exercise the real snapshot path without relying on a random bot collision.
 // The Vite module shares the running host's event queue.
@@ -1952,6 +2034,7 @@ async function main() {
   // * Default is spawnlock (unchanged behavior of `npm run netharness`); mpIntegration is opt-in.
   const scenario = str(args.scenario) || "spawnlock";
   const SCENARIOS = {
+    launchCamera: scenarioLaunchCamera,
     ramCue: scenarioRamCue,
     spawnlock: scenarioSpawnLock,
     mpIntegration: scenarioMpIntegration,
