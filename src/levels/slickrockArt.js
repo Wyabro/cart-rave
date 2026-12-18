@@ -1,3 +1,4 @@
+import { buildCanyonRelief } from "./slickrockRelief.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { createCanyonActivities } from "./slickrockActivities.js";
@@ -37,7 +38,13 @@ const AERIAL_PERSPECTIVE = `
     vec3 gorgeHaze = vec3(0.61, 0.42, 0.29);
     vec3 hazed = mix(color, mix(highHaze, gorgeHaze, dust * 0.85), scatter);
     // Retain the silhouettes of the last mesas inside the 600 m far plane.
-    return mix(hazed, desertSkyGradient(ray), smoothstep(460.0, 595.0, dist) * 0.16);
+    hazed = mix(hazed, desertSkyGradient(ray), smoothstep(460.0, 595.0, dist) * 0.16);
+    float valley = 1.0 - smoothstep(-75.,25.,p.y);
+    float glint = pow(max(0.,dot(ray,normalize(vec3(-58.,56.,46.)))),6.);
+    float layer = smoothstep(115.,385.,dist)*(.22+.09*glint)
+      + .14*valley*smoothstep(75.,215.,dist);
+    vec3 veil = mix(vec3(.34,.46,.61),vec3(.69,.42,.28),valley*.69+.29*glint);
+    return mix(hazed,veil,layer*.70);
   }
 `;
 
@@ -135,7 +142,7 @@ export function distantSilhouette(kind, { height: h, radius: r, rand }) {
  * @param {{reducedMotion?:boolean}} options
  */
 export function createCartDust(sample, { reducedMotion = false } = {}) {
-  const capacity = 48;
+  const capacity = 128;
   const geometry = new THREE.BufferGeometry();
   const positions = new THREE.BufferAttribute(new Float32Array(capacity * 3), 3);
   const births = new THREE.BufferAttribute(new Float32Array(capacity).fill(-1), 1);
@@ -153,16 +160,16 @@ export function createCartDust(sample, { reducedMotion = false } = {}) {
       varying float age;
       varying float eddy;
       void main() {
-        age = (elapsed - birth) / 0.46;
+        age = (elapsed - birth) / 0.58;
         eddy = fract(birth * 37.31);
         float lift = clamp(age, 0.0, 1.0);
         vec3 p = position;
         p.y += (0.56 + 0.35 * eddy) * lift;
-        p.xz += vec2(0.46, eddy - 0.5) * lift * lift;
+        p.xz += vec2(1.35, eddy - 0.5) * lift * lift;
         vec4 view = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * view;
         gl_PointSize = age >= 1.0 ? 1.0 :
-          clamp((0.85 + 2.45 * lift + 0.32 * eddy) * 480.0 / max(1.0, -view.z), 1.0, 88.0);
+          clamp((1.55 + 3.85 * lift + 0.32 * eddy) * 480.0 / max(1.0, -view.z), 1.0, 162.0);
       }`,
     fragmentShader: `
       varying float age;
@@ -176,7 +183,7 @@ export function createCartDust(sample, { reducedMotion = false } = {}) {
         float cloud = 1.0 - smoothstep(0.0, 1.0, dot(core, core));
         float veil = 1.0 - smoothstep(0.0, 1.0, dot(wisp, wisp));
         float breakup = sin(uv.x * 9.0 + eddy * 21.0 + age * 3.0) * sin(uv.y * 8.0 - age * 4.0);
-        float alpha = (0.42 * cloud + 0.21 * veil) * (1.0 - age * age) * (0.84 + 0.16 * breakup);
+        float alpha = (0.60 * cloud + 0.21 * veil) * (1.0 - age * age) * (0.84 + 0.16 * breakup);
         gl_FragColor = vec4(mix(vec3(0.66, 0.31, 0.13), vec3(0.92, 0.58, 0.31), veil), alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -186,6 +193,15 @@ export function createCartDust(sample, { reducedMotion = false } = {}) {
   mesh.name = "slickrock-cart-dust";
   mesh.frustumCulled = false;
   mesh.visible = false;
+  // Keep a bounded pool. Launch chips only when a tire skids on the cap.
+  const chips = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.038),
+    new THREE.MeshStandardMaterial({color:0x9d5533}), 48);
+  chips.name = "slickrock-rock-chips";
+  chips.frustumCulled = false;
+  chips.count = 0;
+  const fragments = Array.from({length:48}, () => ({birth:-1,x:0,y:0,z:0,vx:0,vz:0,vy:0}));
+  let fragmentIndex = 0;
+  const pose = new THREE.Object3D();
   const tracks = new WeakMap();
   const right = new THREE.Vector3();
   let cursor = 0;
@@ -220,7 +236,19 @@ export function createCartDust(sample, { reducedMotion = false } = {}) {
       const pz = z - dz / distance * 0.85 + right.z * prev.side * 0.48;
       const ground = sample(px, pz);
       if (!ground.onCap || y < ground.y - 0.4 || y > ground.y + 1.25) continue;
-      prev.next = t + 1 / (density * Math.min(22, 3 + speed * 0.58 + slip * 7));
+      prev.next = t + 1 / (density * Math.min(36, 3 + speed * 0.85 + slip * 14));
+      if (density > .5 && speed > 5 && slip > .19) {
+        const fragment = fragments[fragmentIndex];
+        const push = prev.side * (1.4 + 1.1 * Math.sin(fragmentIndex * 23));
+        fragmentIndex = (fragmentIndex + 1) % fragments.length;
+        fragment.birth = t;
+        fragment.x = px;
+        fragment.y = ground.y + .06;
+        fragment.z = pz;
+        fragment.vx = right.x * push + .35;
+        fragment.vz = right.z * push;
+        fragment.vy = 1.55 + Math.min(1, speed * slip * .13);
+      }
       prev.side *= -1;
       positions.setXYZ(cursor, px, ground.y + 0.16, pz);
       births.setX(cursor, t);
@@ -228,13 +256,26 @@ export function createCartDust(sample, { reducedMotion = false } = {}) {
       cursor = (cursor + 1) % capacity;
       lastBirth = t;
     }
-    mesh.visible = t >= lastBirth && t - lastBirth < 0.46;
+    chips.count = 0;
+    for (const f of fragments) {
+      const age = t - f.birth;
+      if (age < 0 || age >= .51 || density <= .5) continue;
+      const y = f.y + age * (f.vy - 4.905 * age);
+      if (y < f.y - .04) continue;
+      pose.position.set(f.x + f.vx * age, y, f.z + f.vz * age);
+      pose.rotation.set(age * 13, f.vx * 4, age * 17);
+      pose.scale.set(1.4, .64, 1);
+      pose.updateMatrix();
+      chips.setMatrixAt(chips.count++, pose.matrix);
+    }
+    if (chips.count) chips.instanceMatrix.needsUpdate = true;
+    mesh.visible = t >= lastBirth && t - lastBirth < 0.58;
   }
 
   function applyQualityTier(knobs) {
     density = THREE.MathUtils.clamp(knobs?.dustMul ?? 1, 0.45, 1);
   }
-  return { mesh, update, applyQualityTier };
+  return { mesh, chips, update, applyQualityTier };
 }
 
 /**
@@ -696,6 +737,8 @@ export function dressCanyon(root, ctx) {
     sunDirection,
   } = ctx;
 
+  const heat = new THREE.Vector2();
+  let relief;
   const texSet = sandstoneTextureSet();
   const extras = [];
   const ownedGeometries = [];
@@ -718,6 +761,7 @@ export function dressCanyon(root, ctx) {
     if (webGpuTsl?.createSlickrockRockTsl) {
       const tslMat = webGpuTsl.createSlickrockRockTsl(material, {
         ...opts,
+        heat,
         microMap: texSet.microMap,
         macroMap: texSet.macroMap,
         sunDirection,
@@ -735,6 +779,7 @@ export function dressCanyon(root, ctx) {
     material.fog = false;
     material.customProgramCacheKey = () => `slickrock-geo-${isCap ? "cap" : isTower ? "tower" : isBasin ? "basin" : isRoad ? "road" : hasMineralWash ? "landmark" : hasTalus ? "talus" : "cliff"}`;
     material.onBeforeCompile = (shader) => {
+      shader.uniforms.uHeat = {value: heat};
       shader.uniforms.uMicroMap = { value: texSet.microMap };
       shader.uniforms.uMacroMap = { value: texSet.macroMap };
       shader.uniforms.uRockNormalScale = { value: opts.normalScale ?? 1.15 };
@@ -748,7 +793,17 @@ export function dressCanyon(root, ctx) {
             + (isTower ? "canyonLip=towerLip;" : "")
             + (isRoad ? "canyonRoadUv=uv;" : ""),
         );
-      shader.fragmentShader = `uniform sampler2D uMicroMap, uMacroMap;
+      if (canyonWall) {
+        shader.vertexShader = "uniform vec2 uHeat;\n" + shader.vertexShader.replace("#include <project_vertex>", `
+          #include <project_vertex>
+          vec2 screen = gl_Position.xy / max(gl_Position.w, .01);
+          float wave = sin(screen.x*75.+screen.y*28.+uHeat.x*3.)
+            + .55*sin(screen.x*149.-screen.y*61.-uHeat.x*4.);
+          gl_Position.y += uHeat.y*smoothstep(95.,220.,-mvPosition.z)*gl_Position.w*.005*wave;
+        `);
+      }
+      shader.fragmentShader = `uniform vec2 uHeat;
+        uniform sampler2D uMicroMap, uMacroMap;
         uniform float uRockNormalScale;
         ${canyonWall ? "uniform vec3 uCliffSun;" : ""}
         varying vec3 canyonPoint, canyonNormal;
@@ -1014,6 +1069,42 @@ export function dressCanyon(root, ctx) {
           vec3 sandGrain = colY * microGrain * vec3(0.98, 0.95, 0.92);
           diffuseColor.rgb = mix(diffuseColor.rgb * geo, sandPigment * mix(geo, sandGrain, 0.52), sandCover);
           ` : "diffuseColor.rgb *= geo;"}
+          ${isCap ? `
+          float rim_n=texture2D(uMicroMap,p.xz*.39+p.y*.12).r;
+          float rim_h=p.y*.88+dot(p.xz,vec2(.19,.077))+.24*sin(p.z*.54+p.x*.35)+.08*sin(p.x*1.7)+.08*(rim_n-.5);
+          float rim_patch=.5+.5*sin(p.x*.51+sin(p.z*.6)*1.7+p.z*.27);
+          rim_h+=.11*sin(p.x*.77+p.z*.9)+.043*sin(p.z*2.2-p.x*1.33);
+          float rim_vein=abs(fract(rim_h)-.5);
+          float rim_fade=1.-smoothstep(.04,.36,fwidth(rim_h));
+          float rim_edge=(1.-smoothstep(.01,.055,rim_vein))*rim_fade;
+          float rim_bed=sin(rim_h*6.283)+.4*sin(rim_h*18.85);
+          vec3 rim_tint=vec3(.96,.89,.81)+vec3(.065,.097,.11)*rim_bed*rim_fade+
+            vec3(.24,.34,.4)*rim_edge*rim_patch+vec3((rim_n-.5)*.58)*(1.-smoothstep(5.,24.,distance(cameraPosition,p)));
+          diffuseColor.rgb*=mix(vec3(1.),rim_tint,(1.-smoothstep(38.,140.,distance(cameraPosition,p))));
+          ` : ""}
+          ${canyonWall ? `
+          // Follow existing shelf heights. Vary runoff with vertical fractures.
+          float rim_trace=dot(p.xz,vec2(.84,.57))+.06*p.y+fault*.32;
+          vec2 rim_face=vec2(rim_trace,bedY);
+          float rim_rough=texture2D(uMicroMap,rim_face*.053).r-.5;
+          float rim_streak=texture2D(uMacroMap,rim_face*vec2(.027,.002)).r;
+          float rim_warp=texture2D(uMicroMap,rim_face*vec2(.013,.002)).r;
+          float rim_wash=smoothstep(.26,.79,.48*rim_streak+.52*rim_warp+.15*rim_rough);
+          float seamHeight=bedY+.8*outcrop+.36*rim_rough;
+          float rim_phase=seamHeight*.203+.13*sin(seamHeight*.73);
+          float rim_seam=fract(rim_phase)-.5;
+          float rim_cutoff=1.-smoothstep(.12,.38,fwidth(rim_phase));
+          float rim_shade=exp(-abs(rim_seam+.055)*17.)*rim_cutoff;
+          float rim_light=exp(-abs(rim_seam-.04)*12.)*rim_cutoff;
+          float rim_joints=abs(sin(rim_trace*.32+rim_warp*2.1+rim_streak*.5+rim_rough*.14));
+          float rim_split=(1.-smoothstep(.02,.13+fwidth(rim_trace),rim_joints))*(1.-smoothstep(.25,1.,fwidth(rim_trace)));
+          vec3 rim_oxide=mix(vec3(1.19,1.04,.93),vec3(.55,.44,.51),rim_wash*(.48+.45*shale));
+          rim_oxide*=1.+.38*rim_light-.41*rim_shade-.24*rim_split+.48*rim_rough;
+          rim_oxide+=vec3(.12,.18,.21)*shelf;
+          diffuseColor.rgb*=mix(vec3(1.),rim_oxide,(1.-capBlend)*(1.-sandCover));
+          float drift = smoothstep(100.,220.,distance(cameraPosition,p))*exp(-abs(p.y+18.)*.022);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.97,.59,.32),drift*(.18+.06*sin(p.x*.08-uHeat.x)));
+          ` : ""}
         `)
           .replace("#include <roughnessmap_fragment>", isRoad ? `
           float roughnessFactor = clamp(roughness * (0.90 + 0.20 * roadSample.a), 0.5, 0.99);
@@ -2949,7 +3040,9 @@ export function dressCanyon(root, ctx) {
   const reducedMotion = typeof window !== "undefined"
     && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
   const cartDust = createCartDust(ctx.sampleSurface, { reducedMotion });
-  root.add(cartDust.mesh);
+  root.add(cartDust.mesh, cartDust.chips);
+  ownedGeometries.push(cartDust.chips.geometry);
+  extras.push(cartDust.chips.material);
   ownedGeometries.push(cartDust.mesh.geometry);
   extras.push(cartDust.mesh.material);
 
@@ -2958,6 +3051,7 @@ export function dressCanyon(root, ctx) {
   function update(ms, carts = undefined) {
     lastTime = ms;
     const t = reducedMotion ? 0 : ms * 0.001;
+    heat.set(t, reducedMotion || lowTier ? 0 : 1);
     flow.value = (t * 0.9) % (Math.PI * 20);
     highline.update(t);
     activities.update(t);
@@ -3082,6 +3176,9 @@ export function dressCanyon(root, ctx) {
 
   function applyQualityTier(knobs) {
     const low = knobs?.skyExtras === false;
+    const detailed = knobs?.dustMul >= 1 && knobs?.skyExtras !== false;
+    if (detailed && !relief) relief = buildCanyonRelief(root, sunDirection);
+    relief?.select(detailed);
     cartDust.applyQualityTier(knobs);
     const tierChanged = lowTier !== low;
     lowTier = low;
@@ -3111,6 +3208,7 @@ export function dressCanyon(root, ctx) {
     update,
     applyQualityTier,
     dispose() {
+      relief?.dispose();
       root.traverse((obj) => {
         if (obj instanceof THREE.InstancedMesh) obj.dispose();
       });

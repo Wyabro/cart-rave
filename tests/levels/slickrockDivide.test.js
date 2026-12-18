@@ -238,14 +238,18 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
     cart.mesh.position.z = 1;
     dust.update(0.2, [cart]);
     expect(dust.mesh.visible).toBe(true);
+    expect(dust.chips.count).toBe(0);
     expect(dust.mesh.geometry.attributes.position.getZ(0)).toBeCloseTo(0.15);
-    dust.update(0.7, []);
+    dust.update(0.79, []);
     expect(dust.mesh.visible).toBe(false);
     cart.mesh.position.set(0, 5, 2);
-    dust.update(0.8, [cart]);
+    dust.update(0.89, [cart]);
     expect(dust.mesh.visible).toBe(false);
     dust.mesh.geometry.dispose();
     dust.mesh.material.dispose();
+    dust.chips.dispose();
+    dust.chips.geometry.dispose();
+    dust.chips.material.dispose();
   });
 
   it("scales dust with speed, slip, quality and reduced motion", () => {
@@ -257,6 +261,13 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
         cart.mesh.position[sideways ? "x" : "z"] = speed * i / 60;
         dust.update(i / 60, [cart]);
       }
+      if (sideways && !reducedMotion && density === 1) expect(dust.chips.count).toBeGreaterThan(0);
+      else expect(dust.chips.count).toBe(0);
+      dust.update(2, []);
+      expect(dust.chips.count).toBe(0);
+      dust.chips.dispose();
+      dust.chips.geometry.dispose();
+      dust.chips.material.dispose();
       const emitted = dust.mesh.geometry.attributes.birth.array.filter(t => t >= 0).length;
       dust.mesh.geometry.dispose();
       dust.mesh.material.dispose();
@@ -265,7 +276,8 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
     expect(count(14)).toBeGreaterThan(count(5));
     expect(count(5, true)).toBeGreaterThan(count(5));
     expect(count(14, false, 0.4)).toBeLessThan(count(14));
-    expect(count(14, false, 1, true)).toBe(0);
+    expect(count(14, true, 1, true)).toBe(0);
+    expect(count(14, true, .5)).toBeGreaterThan(0);
   });
 
   it("buries irregular talus toes and leaves both route ribbons clear", async () => {
@@ -758,7 +770,27 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       expect(truck.visible).toBe(false);
       expect(sun.castShadow).toBe(false);
       expect(renderer.shadowMap.enabled).toBe(false);
+      const baseRock = formations.geometry;
+      const baseWall = scarp.geometry;
       level.applyQualityTier(QUALITY_KNOBS.high);
+      const enhanced = formations.geometry;
+      expect(enhanced).not.toBe(baseRock);
+      expect(scarp.geometry).not.toBe(baseWall);
+      expect((enhanced.index.count + scarp.geometry.index.count) / 3).toBeLessThan(210000);
+      for (const geo of [enhanced, scarp.geometry]) {
+        for (const attr of ["position", "normal", "color"]) {
+          expect(geo.attributes[attr].array.every(Number.isFinite)).toBe(true);
+        }
+      }
+      ray.set(entrance, throughArch);
+      ray.far = 50;
+      expect(ray.intersectObject(formations)).toHaveLength(0);
+      ray.far = Infinity;
+      level.applyQualityTier(QUALITY_KNOBS.medium);
+      expect(formations.geometry).toBe(baseRock);
+      expect(scarp.geometry).toBe(baseWall);
+      level.applyQualityTier(QUALITY_KNOBS.high);
+      expect(formations.geometry).toBe(enhanced);
       expect(laSal.material.defines.SLICKROCK_ALPINE_SCREE).toBe(1);
       expect(laSal.material.customProgramCacheKey()).toBe(alpineHighKey);
       expect(boulders.count).toBe(fullBoulders);

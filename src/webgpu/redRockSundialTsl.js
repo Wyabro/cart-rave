@@ -37,6 +37,7 @@ import {
   cameraPosition,
   cameraViewMatrix,
   cameraProjectionMatrix,
+  modelWorldMatrix,
   frontFacing,
   vertexColor,
   abs,
@@ -65,7 +66,7 @@ import {
   smoothstep,
   step,
 } from "three/tsl";
-import { SLICKROCK_AERIAL } from "../levels/slickrockPreview.js";
+import { SLICKROCK_AERIAL, SLICKROCK_SUN_DIR } from "../levels/slickrockPreview.js";
 
 /**
  * Wraps a dictionary of TSL `uniform()` nodes in a WebGL-ShaderMaterial-compatible
@@ -156,7 +157,13 @@ function evalCanyonAerialTsl(worldP) {
   const farSkyCol = desertSkyGradientTsl(ray);
   const totalScatter = clamp(scatter.add(farSkyAmt.mul(float(1.0).sub(scatter))), 0.0, 1.0);
   const combinedHaze = mix(hazeColor, farSkyCol, farSkyAmt.div(max(totalScatter, float(1e-4))).clamp(0.0, 1.0));
-  return { transmittance: float(1.0).sub(totalScatter), inScatter: combinedHaze.mul(totalScatter) };
+  const valley = float(1).sub(smoothstep(-75,25,worldP.y));
+  const glint = pow(max(0,dot(ray,vec3(SLICKROCK_SUN_DIR))),6);
+  const layer = smoothstep(115,385,dist).mul(glint.mul(.09).add(.22))
+    .add(valley.mul(.14).mul(smoothstep(75,215,dist))).mul(.70);
+  const veil = mix(vec3(.34,.46,.61),vec3(.69,.42,.28),valley.mul(.69).add(glint.mul(.29)));
+  return { transmittance: float(1).sub(totalScatter).mul(float(1).sub(layer)),
+    inScatter: mix(combinedHaze.mul(totalScatter),veil,layer) };
 }
 
 /**
@@ -192,13 +199,13 @@ export function createSlickrockCartDustTsl() {
   });
 
   const aBirth = attribute("birth", "float");
-  const ageNode = u.elapsed.sub(aBirth).div(0.46);
+  const ageNode = u.elapsed.sub(aBirth).div(0.58);
   const eddyNode = fract(aBirth.mul(37.31));
   const liftNode = clamp(ageNode, 0.0, 1.0);
 
   mat.positionNode = Fn(() => {
     const dy = float(0.56).add(eddyNode.mul(0.35)).mul(liftNode);
-    const dxz = vec2(float(0.46), eddyNode.sub(0.5)).mul(liftNode).mul(liftNode);
+    const dxz = vec2(float(1.35), eddyNode.sub(0.5)).mul(liftNode).mul(liftNode);
     return vec3(positionLocal.x.add(dxz.x), positionLocal.y.add(dy), positionLocal.z.add(dxz.y));
   })();
 
@@ -206,9 +213,9 @@ export function createSlickrockCartDustTsl() {
     ageNode.greaterThanEqual(1.0),
     float(1.0),
     clamp(
-      float(0.85).add(liftNode.mul(2.45)).add(eddyNode.mul(0.32)).mul(float(480.0).div(max(float(1.0), positionView.z.negate()))),
+      float(1.55).add(liftNode.mul(3.85)).add(eddyNode.mul(0.32)).mul(float(480.0).div(max(float(1.0), positionView.z.negate()))),
       1.0,
-      88.0,
+      162.0,
     ),
   );
 
@@ -223,7 +230,7 @@ export function createSlickrockCartDustTsl() {
     const cloud = float(1.0).sub(smoothstep(0.0, 1.0, dot(core, core)));
     const veil = float(1.0).sub(smoothstep(0.0, 1.0, dot(wisp, wisp)));
     const breakup = sin(pt.x.mul(9.0).add(vEddy.mul(21.0)).add(vAge.mul(3.0))).mul(sin(pt.y.mul(8.0).sub(vAge.mul(4.0))));
-    const alpha = cloud.mul(0.42).add(veil.mul(0.21)).mul(float(1.0).sub(vAge.mul(vAge))).mul(float(0.84).add(breakup.mul(0.16))).mul(alive);
+    const alpha = cloud.mul(0.60).add(veil.mul(0.21)).mul(float(1.0).sub(vAge.mul(vAge))).mul(float(0.84).add(breakup.mul(0.16))).mul(alive);
     const col = mix(vec3(0.66, 0.31, 0.13), vec3(0.92, 0.58, 0.31), veil);
     return vec4(col, clamp(alpha, 0.0, 1.0));
   })();
@@ -384,6 +391,7 @@ export function createSlickrockSkyTsl(sunDirection) {
  * 3. Red Rock Rim triplanar sandstone / cliff / cap / basin / road material (`weather()`).
  * @param {THREE.MeshStandardMaterial} srcMat
  * @param {{
+ *   heat?: THREE.Vector2,
  *   microMap: THREE.Texture,
  *   macroMap: THREE.Texture,
  *   sunDirection: THREE.Vector3,
@@ -432,6 +440,20 @@ export function createSlickrockRockTsl(srcMat, opts) {
       return clamp(baseRoughness.mul(float(0.90).add(roadSample.a.mul(0.20))), 0.5, 0.99);
     })();
     return mat;
+  }
+
+  const heat = uniform(opts.heat ?? new THREE.Vector2());
+  if (canyonWall) {
+    mat.positionNode = Fn(() => {
+      const world = modelWorldMatrix.mul(vec4(positionLocal,1));
+      const view = cameraViewMatrix.mul(world);
+      const clip = cameraProjectionMatrix.mul(view);
+      const screen = clip.xy.div(max(clip.w,.01));
+      const wave = sin(screen.x.mul(75).add(screen.y.mul(28)).add(heat.x.mul(3)))
+        .add(sin(screen.x.mul(149).sub(screen.y.mul(61)).sub(heat.x.mul(4))).mul(.55));
+      const offset = heat.y.mul(smoothstep(95,220,view.z.negate())).mul(clip.w).mul(.005).mul(wave);
+      return positionLocal.add(vec3(0,offset.div(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y),0));
+    })();
   }
 
   const capLipAttr = isTower ? varying(attribute("towerLip", "float")) : null;
@@ -570,7 +592,7 @@ export function createSlickrockRockTsl(srcMat, opts) {
     return {
       p, wn, microFade, capBlend, sandCover, talusRelief, triW, layer,
       sampleX, sampleY, sampleZ, microSample, steep, chuteA, chuteB, bandA, varnish,
-      outcrop, shelf, shale, relief, sunEdge, undercut, split, wallMask, capTirePolish, flank, capR,
+      bedY, fault, outcrop, shelf, shale, relief, sunEdge, undercut, split, wallMask, capTirePolish, flank, capR,
     };
   };
 
@@ -579,7 +601,7 @@ export function createSlickrockRockTsl(srcMat, opts) {
     const {
       p, wn, microFade, capBlend, sandCover, triW, layer,
       sampleX, sampleY, sampleZ, microSample, steep, chuteA, chuteB, bandA, varnish,
-      outcrop, shelf, shale, relief, sunEdge, undercut, split, wallMask, capTirePolish, flank, capR,
+      bedY, fault, outcrop, shelf, shale, relief, sunEdge, undercut, split, wallMask, capTirePolish, flank, capR,
     } = r;
 
     const colX = sandstoneColorTsl(sampleX.a);
@@ -671,6 +693,46 @@ export function createSlickrockRockTsl(srcMat, opts) {
       albedo = mix(albedo, sandPigment.mul(mix(geo, sandGrain, 0.52)), sandCover);
     }
 
+    const dist = length(p.sub(cameraPosition));
+    if (isCap) {
+      const grain = texture(opts.microMap,p.xz.mul(.39).add(p.y.mul(.12))).r.sub(.5);
+      const h = p.y.mul(.88).add(dot(p.xz,vec2(.19,.077)))
+        .add(sin(p.z.mul(.54).add(p.x.mul(.35))).mul(.24))
+        .add(sin(p.x.mul(1.7)).mul(.08)).add(grain.mul(.08))
+        .add(sin(p.x.mul(.77).add(p.z.mul(.9))).mul(.11))
+        .add(sin(p.z.mul(2.2).sub(p.x.mul(1.33))).mul(.043));
+      const patch = sin(p.x.mul(.51).add(sin(p.z.mul(.6)).mul(1.7)).add(p.z.mul(.27))).mul(.5).add(.5);
+      const fade = float(1).sub(smoothstep(.04,.36,fwidth(h)));
+      const edge = float(1).sub(smoothstep(.01,.055,abs(fract(h).sub(.5)))).mul(fade);
+      const bed = sin(h.mul(6.283)).add(sin(h.mul(18.85)).mul(.4));
+      const tint = vec3(.96,.89,.81).add(vec3(.065,.097,.11).mul(bed).mul(fade))
+        .add(vec3(.24,.34,.4).mul(edge).mul(patch))
+        .add(grain.mul(.58).mul(float(1).sub(smoothstep(5,24,dist))));
+      albedo = albedo.mul(mix(tint,vec3(1),smoothstep(38,140,dist)));
+    }
+    if (canyonWall) {
+      const trace = dot(p.xz,vec2(.84,.57)).add(p.y.mul(.06)).add(fault.mul(.32));
+      const face = vec2(trace,bedY);
+      const rough = texture(opts.microMap,face.mul(.053)).r.sub(.5);
+      const streak = texture(opts.macroMap,face.mul(vec2(.027,.002))).r;
+      const warp = texture(opts.microMap,face.mul(vec2(.013,.002))).r;
+      const wash = smoothstep(.26,.79,streak.mul(.48).add(warp.mul(.52)).add(rough.mul(.15)));
+      const h = bedY.add(outcrop.mul(.8)).add(rough.mul(.36));
+      const phase = h.mul(.203).add(sin(h.mul(.73)).mul(.13));
+      const seam = fract(phase).sub(.5);
+      const cutoff = float(1).sub(smoothstep(.12,.38,fwidth(phase)));
+      const shade = exp(abs(seam.add(.055)).mul(-17)).mul(cutoff);
+      const light = exp(abs(seam.sub(.04)).mul(-12)).mul(cutoff);
+      const joints = abs(sin(trace.mul(.32).add(warp.mul(2.1)).add(streak.mul(.5)).add(rough.mul(.14))));
+      const fissure = float(1).sub(smoothstep(.02,fwidth(trace).add(.13),joints))
+        .mul(float(1).sub(smoothstep(.25,1,fwidth(trace))));
+      const oxide = mix(vec3(1.19,1.04,.93),vec3(.55,.44,.51),wash.mul(shale.mul(.45).add(.48)))
+        .mul(light.mul(.38).add(1).sub(shade.mul(.41)).sub(fissure.mul(.24)).add(rough.mul(.48)))
+        .add(vec3(.12,.18,.21).mul(shelf));
+      albedo = albedo.mul(mix(vec3(1),oxide,float(1).sub(capBlend).mul(float(1).sub(sandCover))));
+      const drift = smoothstep(100,220,dist).mul(exp(abs(p.y.add(18)).mul(-.022)));
+      albedo = mix(albedo,vec3(.97,.59,.32),drift.mul(sin(p.x.mul(.08).sub(heat.x)).mul(.06).add(.18)));
+    }
     const { transmittance } = evalCanyonAerialTsl(p);
     return albedo.mul(transmittance);
   })();

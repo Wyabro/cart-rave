@@ -262,7 +262,11 @@ Every material on the hero-surface allowlist carries at least one authored or pr
   [`slickrockArt.js`](../../src/levels/slickrockArt.js) injects a triplanar sandstone shader over
   one baked 1024² macro map (cross-bedding laminae, joint fractures, caliche halos, varnish) plus a
   256² micro map, and carries the meso field and wear network that make the pan read at chase
-  distance. Authored maps alone were not enough here — the level's detail is shader-driven.
+  distance. GFX-17 adds mineral bands, wind-driven wheel spray, skid fragments and distant heat
+  shimmer. High and Ultra use [eroded scenery](../../src/levels/slickrockRelief.js) with static
+  sun shadows baked into vertex colors. Keep the driving mesh and collision shapes unchanged.
+  Both renderers use 70% of the approved atmosphere study. Reduced motion stops heat shimmer
+  and wheel particles. Visual references were glsl-studies fbd8580b, terrain studies 03 and 54.
 
 **Ruling 2026-08-01 (Wyatt), turntable platters are hero, not dressing.** By size they look
 like booth clutter and the exemption below would cover them. It does not apply: in a

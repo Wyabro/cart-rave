@@ -47,7 +47,7 @@ All builder paths below start in src/levels/. Keep the internal IDs stable. Save
 | The Storerooms | backrooms | [`backroomsSupermarket.js`](../src/levels/backroomsSupermarket.js) for layout and fixture positions, [`storeEffects.js`](../src/levels/storeEffects.js) for waxed tile, reflections, fluorescent covers, particles and packaging |
 | Sundial Station | zanzibar | [`zanzibarPlatform.js`](../src/levels/zanzibarPlatform.js) and [`sundialArt.js`](../src/levels/sundialArt.js) |
 | Night Shift | rooftop | [`rooftop.js`](../src/levels/rooftop.js) for ramp layout, [`nightShiftCityPlan.js`](../src/levels/nightShiftCityPlan.js) for buildings, windows and neon, [`nightShiftVisuals.js`](../src/levels/nightShiftVisuals.js) for scenery, [`nightShiftEffects.js`](../src/levels/nightShiftEffects.js) for windows, reflections, vent steam and the marquee, [`nightShiftMaterials.js`](../src/levels/nightShiftMaterials.js) for surfaces |
-| Red Rock Rim | slickrockDivide | [`slickrockDivide.js`](../src/levels/slickrockDivide.js), [`slickrockArt.js`](../src/levels/slickrockArt.js) and [`slickrockCacti.js`](../src/levels/slickrockCacti.js) |
+| Red Rock Rim | slickrockDivide | [`slickrockDivide.js`](../src/levels/slickrockDivide.js), [`slickrockArt.js`](../src/levels/slickrockArt.js), [`slickrockRelief.js`](../src/levels/slickrockRelief.js) and [`slickrockCacti.js`](../src/levels/slickrockCacti.js) |
 | The Last Checkout | Deferred preview | [`lastCheckout.js`](../src/levels/lastCheckout.js) and [`lastCheckoutArt.js`](../src/levels/lastCheckoutArt.js). Keep it out of the current five-arena rotation. |
 
 ## Local development
