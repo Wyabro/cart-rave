@@ -10,7 +10,7 @@ const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-saves-"));
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 
-async function launch(check) {
+async function launch(check, earlyPanel = null) {
   const app = await _electron.launch({
     executablePath: resolve(manifest.artifacts.executable),
     args: ["--user-data-dir=" + profile, "--party=127.0.0.1:8899", "--mute-audio"],
@@ -22,10 +22,39 @@ async function launch(check) {
     await page.waitForFunction(() => window.__cartRaveBootstrapped);
     assert.equal(await page.evaluate(async () => (await window.__cartClashDesktop.getInfo()).packaged), true);
     assert.ok(await page.evaluate(hash => Array.from(document.scripts).some(s => s.src.includes(hash)), manifest.bundle));
+    if (earlyPanel) {
+      // Click in the renderer during the 420 ms fade. A late click would
+      // miss the startup race and give a false pass.
+      await page.waitForFunction(name => {
+        const splash = document.getElementById("cr-boot-splash");
+        if (!splash) throw new Error(name + " missed the splash overlap");
+        if (!splash.classList.contains("cr-load--exit")) return false;
+        document.querySelector('[data-action="' + name + '"]').click();
+        if (document.getElementById("cr-" + name + "-screen").getAttribute("aria-hidden") !== "false") {
+          throw new Error(name + " did not open during splash exit");
+        }
+        return true;
+      }, earlyPanel);
+      await page.waitForSelector("#cr-boot-splash", { state: "detached" });
+    }
     await page.waitForFunction(() => performance.getEntriesByName("cr:world-ready").length > 0, null, { timeout: 45000 });
     await check(page);
   } finally {
     await app.close();
+  }
+}
+
+if (process.argv.includes("--early-panels")) {
+  for (const panel of ["customize", "settings", "howto", "challenges"]) {
+    await launch(async page => {
+      const screen = page.locator("#cr-" + panel + "-screen");
+      assert.equal(await screen.getAttribute("aria-hidden"), "false", panel);
+      assert.ok(await screen.isVisible(), panel);
+      await page.keyboard.press("Escape");
+      await screen.waitFor({ state: "hidden" });
+      await page.locator("#cr-solo").click({ trial: true });
+      console.log("Early panel passed", manifest.bundle, panel);
+    }, panel);
   }
 }
 
