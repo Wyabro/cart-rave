@@ -11,6 +11,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
 | GFX-09 | Codex | Review | Cart Rave WebGL dev only, ?quarksKo=1. Quarks KO, package files and scripts/ko-compare.mjs. Codex self-review, 3085 tests and build passed. High 720p RTX 4090, fixed view, mean +0.19 ms single and +0.24 ms four. .diag-captures/ko09/compare.mp4 and results.json. Wyatt reviews. Midrange untested. |
+| GAME-09 | Codex | Review | Local input and gameBoot. Codex self-review. W+D opening at 80% with Steady Camera fell once instead of twice. Full Solo third. See .diag-captures/round09/compare.mp4. Integrated build and QA passed 3,091 tests. Wyatt checks feel. |
 | GAME-08 | Codex | Review | Local 37597dec. Three full Solo Sundial rounds with Steady Camera. Median camera speed during held turns at 65/80/100% was 120/148/172 deg/s. Codex self-review of .diag-captures/round08/compare.mp4. No game changes. Wyatt checks comfort at 80%. |
 | GAME-07 | Codex | Review | Codex self-review. QA passed 3,082 tests. Solo Classic at 80% finished second with 8 points. Camera rotation 175/141/175 degrees per second at 100/80/100%. Final CSS build index-CePY-R-g checked in Chrome. Wyatt checks comfort. |
 | GAME-06 | Codex | Review | Local index-CoOGtBvr. Codex self-review. QA passed 3,082 tests. Camera rotation measured 175°/s by default, 113°/s with Slow Turning, 175°/s after reset. Full Solo Classic finished fourth. See .diag-captures/round06/full/compare.mp4. Wyatt checks comfort. |

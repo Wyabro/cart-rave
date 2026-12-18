@@ -16,7 +16,7 @@
 // 07-21: halved from the original 0.14s/0.09s — full ramp read as "too controller-y".
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { setupInput, getAxis, setUiMode, __pollGamepadForTest, __resetInputAxisEaseForTest } from "../../src/input.js";
+import { resumeSteeringAfterRespawn, setupInput, getAxis, setUiMode, __pollGamepadForTest, __resetInputAxisEaseForTest } from "../../src/input.js";
 import { settingsStore } from "../../src/stores/settingsStore.js";
 import * as touch from "../../src/touchControls.js";
 
@@ -69,6 +69,50 @@ describe("input.js getAxis", () => {
     setUiMode(false);
     Reflect.deleteProperty(navigator, "getGamepads");
     vi.restoreAllMocks();
+  });
+
+  describe("held steering on respawn", () => {
+    afterEach(() => setUiMode(true));
+
+    it.each([["KeyA", 1], ["KeyD", -1]])("clears the ramp then restores %s", (key, sign) => {
+      keydown("KeyW");
+      keydown(key);
+      const normal = settle(200);
+      resumeSteeringAfterRespawn();
+      expect(Math.abs(getAxis().turn)).toBe(0);
+      expect(settle(1300).forward).toBe(normal.forward);
+      expect(settle(175).turn).toBeCloseTo(sign * 0.5);
+      expect(settle(175)).toEqual(normal);
+    });
+
+    it.each(["KeyA", "KeyD"])("allows fresh %s immediately after releasing right", key => {
+      keydown("KeyW");
+      keydown("KeyD");
+      settle(200);
+      resumeSteeringAfterRespawn();
+      settle(100);
+      keyup("KeyD");
+      keydown(key);
+      expect(settle(80).turn).toBe(key === "KeyA" ? 1 : -1);
+    });
+
+    it("leaves new steering alone on a straight respawn", () => {
+      keydown("KeyW");
+      settle(200);
+      resumeSteeringAfterRespawn();
+      keydown("KeyD");
+      expect(settle(80).turn).toBe(-1);
+    });
+
+    it("allows immediate touch reversal and preserves boost", () => {
+      const stick = vi.spyOn(touch, "getTouchAxis").mockReturnValue({ forward: 1, turn: 0.8 });
+      vi.spyOn(touch, "isJoystickActive").mockReturnValue(true);
+      vi.spyOn(touch, "isBoostHeld").mockReturnValue(true);
+      resumeSteeringAfterRespawn();
+      expect(tick()).toEqual({ forward: 1, turn: 0, boostHeld: true });
+      stick.mockReturnValue({ forward: 1, turn: -0.5 });
+      expect(tick().turn).toBe(-0.5);
+    });
   });
 
   describe("turn sensitivity", () => {

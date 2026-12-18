@@ -202,6 +202,7 @@ export function setUiMode(enabled) {
     localNitroHeld = false;
     suppressGamepadBoostUntilRelease = false;
     resetTouchControls();
+    respawnTurnSign = 0;
     keyboardForwardEased = 0;
     keyboardTurnEased = 0;
   } else if (transitioningFromUi) {
@@ -426,6 +427,18 @@ const KEY_AXIS_RELEASE_S = 0.05; // time to ramp back to center after release â€
 const KEY_AXIS_MAX_DT_S = 0.05;
 let keyboardForwardEased = 0;
 let keyboardTurnEased = 0;
+let respawnTurnSign = 0;
+let respawnStartMs = 0;
+
+// Only the local death-to-drive transition arms this. Let the cart clear the
+// spawn ramp before easing the inherited turn back in. New input wins.
+export function resumeSteeringAfterRespawn() {
+  respawnTurnSign = 0;
+  const axis = getAxis();
+  if (axis.forward <= 0 || !axis.turn) return;
+  respawnTurnSign = Math.sign(axis.turn);
+  respawnStartMs = performance.now();
+}
 let lastAxisEaseMs = /** @type {number|null} */ (null);
 
 /**
@@ -510,6 +523,11 @@ export function setupInput(canvas, onEscape, onMute, onHop, onBoost) {
     // * preventDefault â€” typing in those fields still needs the key.
     if (e.code === "ShiftLeft" || e.code === "ShiftRight") localNitroHeld = false;
     keys.delete(e.code);
+    if ((respawnTurnSign === 1 && (e.code === "KeyA" || e.code === "ArrowLeft")) ||
+        (respawnTurnSign === -1 && (e.code === "KeyD" || e.code === "ArrowRight"))) {
+      respawnTurnSign = 0;
+      keyboardTurnEased = 0;
+    }
     if (e.target.tagName === "INPUT") return;
     if (e.code === "ShiftLeft" || e.code === "ShiftRight") e.preventDefault();
     if (movementCodes.has(e.code)) e.preventDefault();
@@ -603,6 +621,15 @@ export function getAxis() {
   } else if (Math.abs(touch.forward) > 0 || Math.abs(touch.turn) > 0) {
     finalForward = touch.forward;
     finalTurn = touch.turn;
+  }
+
+  if (respawnTurnSign) {
+    const elapsed = nowMs - respawnStartMs;
+    if (Math.sign(finalTurn) !== respawnTurnSign || finalForward <= 0 || elapsed >= 1650) {
+      respawnTurnSign = 0;
+    } else {
+      finalTurn *= Math.max(0, (elapsed - 1300) / 350);
+    }
   }
 
   // Scale once after input selection. Prediction and the host receive the same turn.

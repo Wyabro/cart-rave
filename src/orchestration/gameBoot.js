@@ -1853,6 +1853,7 @@ export function bootGameSystems(ctx) {
     } else if (localCart?.body) {
       if (CameraMod.getCameraMode(camera) === CameraMod.CameraMode.DEATH) {
         CameraMod.endDeathCamera(camera);
+        Input.resumeSteeringAfterRespawn();
       }
       // * KO hit-stop: hold the follow camera exactly where it is for the stop window
       // * (frameVisuals holds the cart poses; a moving camera would betray the freeze).
