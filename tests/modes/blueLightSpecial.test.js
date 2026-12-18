@@ -520,3 +520,93 @@ it("restores Friends progress from a host snapshot and continues after migration
   expect(totalPoints()).toBe(1);
   expect(getZoneWireState()[7]).toBe(2 * ACCRUAL_MS);
 });
+
+describe("Friends snapshot loss", () => {
+  it.each([0, 1, 2, 3])("recovers the rotation and award for slot %i before promotion", async (slot) => {
+    const { encodeHostStateSnapshot, decodeHostStateSnapshot } = await import("../../src/netcode/binary.js");
+    deps.getZoneSeed = () => 31337;
+    const tick = 25;
+    const award = DWELL_MS + ACCRUAL_MS + slot * STAGGER_MS;
+    const packets = new Map();
+    const start = DWELL_MS - 250;
+    updateBlueLight(0, slot);
+    for (let t = start; t <= award + tick; t += tick) {
+      updateBlueLight(t, slot);
+      if (t === DWELL_MS) {
+        const { zoneX, zoneZ } = getBlueLightView();
+        for (let i = 0; i < 4; i++) placeCart(i, zoneX, zoneZ);
+      }
+      packets.set(t, encodeHostStateSnapshot({
+        seq: t / tick, tHost: t, carts: [], zone: getZoneWireState(),
+      }));
+    }
+    const expected = getBlueLightAccrualForTest();
+    const { zoneX, zoneZ } = getBlueLightView();
+    expect(totalPoints()).toBe(slot + 1);
+
+    // Reuse the rules engine as a late guest with a separate clock.
+    gameStore.setState({ roundPhase: "lobby" });
+    updateBlueLight(0, slot);
+    setRunning();
+    deps.getIsHost = () => false;
+    calls.addScores.length = calls.grantCargo.length = 0;
+    const receive = t => applyZoneWireState(decodeHostStateSnapshot(packets.get(t)).zone);
+    updateBlueLight(10, slot);
+    receive(start);
+    expect(getBlueLightView().index).toBe(0);
+    // Drop the rotation and all updates until one tick before the award.
+    updateBlueLight(500, slot);
+    receive(award - tick);
+    expect(getBlueLightView()).toMatchObject({
+      index: 1, zoneX, zoneZ, occupantsMask: 15, personalRemainingMs: tick,
+    });
+    // Lose the award frame. Deliver the next snapshot twice, then an old one.
+    receive(award + tick);
+    receive(award + tick);
+    receive(award - tick);
+    expect(getBlueLightAccrualForTest()).toEqual(expected);
+    expect(getBlueLightView().personalRemainingMs).toBe(ACCRUAL_MS - tick);
+    expect(calls.addScores).toEqual([]);
+    expect(calls.grantCargo).toEqual([]);
+
+    deps.getIsHost = () => true;
+    runTicks(500, ACCRUAL_MS - 2 * tick, tick, slot);
+    const forSlot = batches => batches.flat().filter(([i]) => i === slot);
+    expect(forSlot(calls.addScores)).toEqual([]);
+    expect(forSlot(calls.grantCargo)).toEqual([]);
+    updateBlueLight(500 + ACCRUAL_MS - tick, slot);
+    expect(forSlot(calls.addScores)).toEqual([[slot, 1]]);
+    expect(forSlot(calls.grantCargo)).toEqual([[slot, 1]]);
+  });
+});
+
+describe("Friends promotion before an award", () => {
+  it.each([0, 1, 2, 3])("credits slot %i once from its last confirmed progress", async (slot) => {
+    const { encodeHostStateSnapshot, decodeHostStateSnapshot } = await import("../../src/netcode/binary.js");
+    deps.getZoneSeed = () => 31337;
+    updateBlueLight(0, slot);
+    const { zoneX, zoneZ } = getBlueLightView();
+    placeCart(slot, zoneX, zoneZ);
+    const last = ACCRUAL_MS + slot * STAGGER_MS - 25;
+    runTicks(0, last, 25, slot);
+    const packet = encodeHostStateSnapshot({ seq: last / 25, tHost: last, carts: [], zone: getZoneWireState() });
+    gameStore.setState({ roundPhase: "lobby" });
+    updateBlueLight(0, slot);
+    setRunning();
+    deps.getIsHost = () => false;
+    updateBlueLight(10, slot);
+    applyZoneWireState(decodeHostStateSnapshot(packet).zone);
+    updateBlueLight(510, slot);
+    expect(getBlueLightView().personalRemainingMs).toBe(25);
+    expect(totalPoints()).toBe(0);
+    deps.getIsHost = () => true;
+    updateBlueLight(534, slot);
+    expect(totalPoints()).toBe(0);
+    updateBlueLight(535, slot);
+    // A delayed pre-promotion packet must not rewind the new host.
+    applyZoneWireState(decodeHostStateSnapshot(packet).zone);
+    updateBlueLight(560, slot);
+    expect(calls.addScores).toEqual([[[slot, 1]]]);
+    expect(calls.grantCargo).toEqual([[[slot, 1]]]);
+  });
+});

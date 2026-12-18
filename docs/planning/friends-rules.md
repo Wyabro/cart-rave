@@ -20,3 +20,22 @@ The final local build and all 3,052 tests passed. Run `node tools/netharness.mjs
 ## Remaining checks
 
 Use two PCs and controllers on all five active arenas. Test a full room, reload, lost packets and host loss immediately before and after an award. Confirm that zone progress and the scoreboard agree. A guest promoted between snapshots can lose the last fraction of progress. Test outside the LAN with a real relay before release.
+
+## MODE-01 · Snapshot loss and promotion
+
+Codex self-review on 1b99045c. Only tests and notes changed. Run the Vitest suites for
+`tests/modes` and `tests/netcode`. All 547 tests passed. Replay regression matched
+200 Solo and 600 host steps. The separate 9,000-step Blue Light match ended 20–0.
+
+Eight cases in `tests/modes/blueLightSpecial.test.js` use the binary snapshot codec
+and a flat test deck. Each slot takes a turn as the local player. With four carts
+inside, the guest missed the rotation and recovered from the next delivered state.
+It missed the award packet, received the following packet twice and received an
+older packet last. Progress matched the host. After promotion, the next score and
+cargo grant occurred once at the expected threshold. In a separate run for each
+slot, promotion with 25 ms left also produced one award after 25 ms of host time.
+
+These tests switch roles in one rules engine. They do not exercise the live network,
+arena loading, rendering or the separate scoreboard stream. They did not reproduce
+the missing guest zone. Host loss after score delivery but before the matching zone
+update remains unverified. Check that order on two PCs and compare both score logs.
