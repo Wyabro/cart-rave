@@ -303,12 +303,12 @@ export async function ensurePlaywright(log = makeLogger("harness")) {
  * Anti-throttle launch args + channel — a backgrounded Chromium page throttles to ~3fps and
  * starves the fixed-step sim loop, so headless rigs must defeat it (see netcode-harness.md).
  * @param {import('playwright').BrowserType} chromium
- * @param {{ headed?: boolean }} [opts]
+ * @param {{ headed?: boolean, defaultChannel?: string }} [opts]
  */
 export function launchClientBrowser(chromium, opts = {}) {
   return chromium.launch({
     headless: opts.headed !== true,
-    channel: process.env.PLAYWRIGHT_CHROME_CHANNEL || undefined,
+    channel: process.env.PLAYWRIGHT_CHROME_CHANNEL || opts.defaultChannel,
     args: [
       "--disable-background-timer-throttling",
       "--disable-backgrounding-occluded-windows",

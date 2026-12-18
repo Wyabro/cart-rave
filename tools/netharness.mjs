@@ -47,6 +47,7 @@ import {
   CLIENT_PORT,
   killDevStack,
 } from "./lib/harness.mjs";
+import { classifyGpuRendererString, readRendererString } from "../src/utils/gpuCaps.js";
 import { generateRoomCode } from "../shared/roomCodes.js";
 
 const nlog = (...a) => console.log("[netharness]", ...a);
@@ -1506,9 +1507,16 @@ function delaySundialTraffic(ms) {
   const send = RTCDataChannel.prototype.send;
   RTCDataChannel.prototype.send = function (payload) {
     if (this.readyState !== "open") return send.call(this, payload);
+    const queuedAt = performance.now();
     const copy = structuredClone(payload);
     setTimeout(() => {
-      if (this.readyState === "open") send.call(this, copy);
+      if (this.readyState !== "open") return;
+      const timing = window.sundialDelay;
+      if (timing) {
+        timing.total += performance.now() - queuedAt;
+        timing.count++;
+      }
+      send.call(this, copy);
     }, ms);
   };
 }
@@ -1525,6 +1533,7 @@ async function driveSundial(client, { steady, delayMs }) {
   const start = await page.evaluate(() => {
     const d = window.__ccDiag;
     const fittings = window.__cartRavePerf.scene.getObjectByName("sundial-booth-electrical-fittings");
+    window.sundialDelay = { total: 0, count: 0 };
     const log = window.sundialDrive = [];
     const deadline = performance.now() + 8000;
     function sample() {
@@ -1554,9 +1563,14 @@ async function driveSundial(client, { steady, delayMs }) {
   } finally {
     await page.keyboard.up("w");
   }
-  const { samples, seq } = await page.evaluate(() => ({
-    samples: window.sundialDrive, seq: window.__ccTest.getState().latestSnapSeq,
+  const { samples, seq, delay } = await page.evaluate(() => ({
+    delay: window.sundialDelay, samples: window.sundialDrive, seq: window.__ccTest.getState().latestSnapSeq,
   }));
+  if (delayMs) {
+    console.log(label, "outbound delay (ms)", {
+      requested: delayMs, actual: delay.count ? delay.total / delay.count : null, samples: delay.count,
+    });
+  }
   const exit = samples.filter(s => s.radius > 32);
   const center = samples.filter(s => s.radius < 9);
   check(label + " local booth hidden", exit.length > 2 && exit.every(s => s.booths === 3), String(exit.length));
@@ -1708,6 +1722,18 @@ async function scenarioFriendsLobby(browserHost, browserJoiner, baseUrl, blueLig
   );
 
   if (sundial) {
+    // Software rendering delays both the injected timers and the game loop.
+    // Check the actual game contexts, since a Chrome launch can still fall back.
+    for (const { page, label } of [host, joiner]) {
+      const gl = await page.evaluateHandle(() => window.__cartRavePerf?.renderer?.getContext?.());
+      const renderer = await gl.evaluate(readRendererString);
+      await gl.dispose();
+      console.log(label, "renderer", renderer);
+      if (!renderer || classifyGpuRendererString(renderer) === "software") {
+        inconclusive("Sundial timing", label + " needs GPU WebGL and the development probe");
+        return;
+      }
+    }
     await Promise.all([host, joiner].map(c => driveSundial(c, sundial)));
     return;
   }
@@ -2114,12 +2140,21 @@ async function main() {
   // * browser throttles the non-focused page to ~3fps and starves its sim loop. The launch
   // * anti-throttle flags (see launchClientBrowser) plus per-page focus emulation keep both
   // * loops at full speed.
-  const headed = args.headed === true;
-  const browserHost = await launchClientBrowser(chromium, { headed });
-  const browserJoiner = await launchClientBrowser(chromium, { headed });
-
-  // * Default is spawnlock (unchanged behavior of `npm run netharness`); mpIntegration is opt-in.
   const scenario = str(args.scenario) || "spawnlock";
+  const launch = {
+    headed: args.headed === true,
+    defaultChannel: scenario === "sundialCamera" ? "chrome" : undefined,
+  };
+  let browserHost, browserJoiner;
+  try {
+    browserHost = await launchClientBrowser(chromium, launch);
+    browserJoiner = await launchClientBrowser(chromium, launch);
+  } catch (err) {
+    await browserHost?.close();
+    killDevStack(devProc);
+    console.error("[netharness] browser launch failed", err);
+    process.exit(2);
+  }
   const SCENARIOS = {
     launchCamera: scenarioLaunchCamera,
     ramCue: scenarioRamCue,

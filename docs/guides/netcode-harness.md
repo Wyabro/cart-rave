@@ -14,6 +14,22 @@ clients and a real WebRTC DataChannel.
 This is the automated complement to the manual **NET-1** two-browser smoke — it does not
 replace it (headless can't judge feel, and see the SwiftShader caveat below).
 
+## Measure input acknowledgement on Sundial
+
+Run `node tools/netharness.mjs --scenario sundialCamera --steady --delayMs 50` against the local development stack.
+Repeat with 0 and 100. The delay applies in each direction. This scenario uses installed
+Chrome by default. Set `PLAYWRIGHT_CHROME_CHANNEL` to choose another browser channel.
+Other scenarios retain their existing browser defaults.
+
+Check the renderer names for both peers. Software rendering or a missing development
+probe makes this timing check inconclusive (exit 3). The rig reports actual outbound
+waits because busy frames can delay the test timers. The active acknowledgement
+interval starts when the guest samples input. It ends when the guest processes a
+snapshot that acknowledges the applied input. It includes scheduling, the host
+input queue and snapshot cadence. Compare this interval with the zero-delay run.
+The check for at least twice the injected delay confirms that delay took effect.
+It does not enforce a maximum response time.
+
 ## Run it
 
 ```bash

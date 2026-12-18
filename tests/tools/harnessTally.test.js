@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  launchClientBrowser,
   cellId,
   dedupeCells,
   normalizeArgv,
@@ -132,5 +133,22 @@ describe("writeTallySync", () => {
     expect(t.passed).toBe(2);
     expect(t.failed).toBe(0);
     expect(t.inconclusive).toBe(0);
+  });
+});
+
+describe("network browser selection", () => {
+  const chromium = { launch: ({ channel }) => channel };
+  it("keeps the default browser for other scenarios and honors an explicit channel", () => {
+    const saved = process.env.PLAYWRIGHT_CHROME_CHANNEL;
+    try {
+      delete process.env.PLAYWRIGHT_CHROME_CHANNEL;
+      expect(launchClientBrowser(chromium)).toBeUndefined();
+      expect(launchClientBrowser(chromium, { defaultChannel: "chrome" })).toBe("chrome");
+      process.env.PLAYWRIGHT_CHROME_CHANNEL = "msedge";
+      expect(launchClientBrowser(chromium, { defaultChannel: "chrome" })).toBe("msedge");
+    } finally {
+      if (saved === undefined) delete process.env.PLAYWRIGHT_CHROME_CHANNEL;
+      else process.env.PLAYWRIGHT_CHROME_CHANNEL = saved;
+    }
   });
 });
