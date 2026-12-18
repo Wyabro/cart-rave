@@ -11,7 +11,7 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 | Order | ID | Owner | Action | Finish when |
 |---|---|---|---|---|
 | 1 | GFX-13 / RAVE-PERF-02 | Codex | Trace Cart Rave loading, first impact and later respawn stalls on an idle PC. | Compare High and Ultra on the same route. Identify the cause or record the next isolated test. Keep the midrange check open. |
-| 2 | CR-SHARED-01 | Codex | Check crowd silhouettes against the approved driving view. | Show Wyatt a measured comparison and record whether to retain or restore the detail. |
+| 2 | CR-SHARED-01 | Wyatt | [Review the driving comparison](docs/planning/cr-shared-01.md). | Retain current art unless Wyatt requests a change. |
 | 3 | ARENA-ART-REVIEW | Codex + Wyatt | Finish the five active arena checks in [sessions B, D and E](PLAYTEST.md). Include all eight baskets and Night Shift ramps. | Record one verdict per route, basket and open visual check. Compare Low and High in a full room with falls and a rematch. |
 | 4 | PORT-03B | Wyatt + Codex | Run the [two-PC Windows and browser session](docs/planning/port-03b-two-pc-playtest.md). Needs a second PC. | Verify join, controls, focus, reconnect, host change and rematch. Save both logs. Keep the real Steam build check separate. |
 | 5 | MODE-01 | Codex + Wyatt | Before MODE-02, repeat [Friends Blue Light](docs/planning/friends-rules.md) with two PCs and controllers on all five arenas. | Resolve or document the missing guest zone. Verify scores across late join, lost packets, reconnect and host changes near awards. Keep Quickplay Classic. |
@@ -46,6 +46,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| CR-SHARED-01 | Codex | Review | [Codex self-review](docs/planning/cr-shared-01.md). Retain current crowd. Original figures add 192,000 triangles on High and 30,720 on Low. Four matched views, build, bowl tests and replays passed. Wyatt owns art changes. |
 | NET-ACK-01 | Codex | Review | [Codex self-review](docs/planning/net-ack-01.md). Software rendering delayed the harness. GPU Chrome averaged 141–149 ms across both builds with 50 ms each way. QA and local Friends passed. No game edits. Independent two-PC review remains open. |
 | SIM-01 | Codex | Review | [Codex self-review and evidence](docs/planning/sim-01-handoff.md). Local e7f9b9ac. 9,000-step Node match, 3,138 tests, build and both live checks passed. All 11 replay outcomes unchanged. Storerooms step 5,259 remains open. Wyatt and independent reviewer next for two-PC feel and sound. |
 | REPLAY-01 | Codex | Review | [Replay guide and evidence](docs/guides/replays.md). Local tools only. Codex self-review cafe3ebc. QA 3136 plus two physics fixtures and build passed. One Classic Storerooms capture differs at 5259. Codex checks solver inputs and recorder cost. Independent review open. |
