@@ -10,6 +10,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| GAME-06 | Codex | Review | Local index-CoOGtBvr. Codex self-review. QA passed 3,082 tests. Camera rotation measured 175°/s by default, 113°/s with Slow Turning, 175°/s after reset. Full Solo Classic finished fourth. See .diag-captures/round06/full/compare.mp4. Wyatt checks comfort. |
 | GAME-05 | Codex | Review | Local index-D3HiT6L7. Ram taper above 65 m/s. Optional Steady Camera keeps steering unchanged. Codex self-review, two full Solo trials, final peak 96.5 m/s and 9 KOs. QA 3,078 tests and 6/6 local two-client checks passed. Wyatt checks comfort and hit feel in PLAYTEST.md. Clips in .diag-captures/round05/. |
 | GAME-04 | Codex | Review | Camera only (src/camera.js, tests/input/camera.test.js). Local index-D34WVHjb. Codex self-review on Sundial, 10 launches, 0/68 samples under 4 m horizontal separation. Build and 3,075 tests passed. Knip passed on retry. Wyatt reviews .diag-captures/round04/full/compare.mp4. Remote clients untested. |
 | GAME-03 | Codex | Review | Local index-7dZDEchR. Build and QA passed (3,070 tests). Solo Classic showed attacker, ram type and side. Wyatt reviews .diag-captures/round03/full/combat.mp4. Codex self-review on 1663b53f with tools/netharness.mjs --scenario ramCue and PLAYWRIGHT_CHROME_CHANNEL=chrome passed 4/4. Two local clients, injected host event, warning observed after 51 ms for about 1.41 s (.diag-captures/ram-cue.jpg). Physical impacts and internet latency untested. |

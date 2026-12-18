@@ -17,6 +17,8 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { setupInput, getAxis, setUiMode, __pollGamepadForTest, __resetInputAxisEaseForTest } from "../../src/input.js";
+import { settingsStore } from "../../src/stores/settingsStore.js";
+import * as touch from "../../src/touchControls.js";
 
 const ATTACK_S = 0.07;
 const RELEASE_S = 0.05;
@@ -67,6 +69,32 @@ describe("input.js getAxis", () => {
     setUiMode(false);
     Reflect.deleteProperty(navigator, "getGamepads");
     vi.restoreAllMocks();
+  });
+
+  describe("optional slow turning", () => {
+    afterEach(() => settingsStore.getState().setSlowTurning(false));
+
+    it.each([["KeyA", 1], ["KeyD", -1]])("scales only steering for %s and restores full lock", (key, sign) => {
+      expect(settingsStore.getState().slowTurning).toBe(false);
+      keydown("KeyW");
+      keydown(key);
+      const normal = settle(200);
+      expect(normal.turn).toBe(sign);
+      settingsStore.getState().setSlowTurning(true);
+      expect(tick()).toEqual({ ...normal, turn: sign * 0.65 });
+      settingsStore.getState().setSlowTurning(false);
+      expect(tick()).toEqual(normal);
+    });
+
+    it("scales the selected touch axis once, leaving throttle and boost alone", () => {
+      vi.spyOn(touch, "getTouchAxis").mockReturnValue({ forward: 0.75, turn: -0.5 });
+      vi.spyOn(touch, "isJoystickActive").mockReturnValue(true);
+      vi.spyOn(touch, "isBoostHeld").mockReturnValue(true);
+      settingsStore.getState().setSlowTurning(true);
+      expect(tick()).toEqual({ forward: 0.75, turn: -0.325, boostHeld: true });
+      setUiMode(true);
+      expect(tick()).toEqual({ forward: 0, turn: 0, boostHeld: false });
+    });
   });
 
   describe("UI-mode parity with gamepad", () => {
@@ -273,6 +301,19 @@ describe("GAMEPAD-FREEZE-1: blur / tab-hide reset of frozen gamepad input", () =
     // * (accumulated visibilitychange listeners would keep resetting input).
     Reflect.deleteProperty(document, "hidden");
     __resetInputAxisEaseForTest();
+  });
+
+  it("scales analog steering after the stick dead zone and preserves throttle", () => {
+    mockPad({ axes: [0.6, -0.8], boost: false, hop: false, menu: false });
+    __pollGamepadForTest();
+    const normal = getAxis();
+    expect(normal.turn).toBeLessThan(0);
+    try {
+      settingsStore.getState().setSlowTurning(true);
+      expect(getAxis()).toEqual({ ...normal, turn: normal.turn * 0.65 });
+    } finally {
+      settingsStore.getState().setSlowTurning(false);
+    }
   });
 
   it("blur clears a frozen pad axis + boost, suppressing the still-held boost", () => {

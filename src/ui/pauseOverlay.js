@@ -640,6 +640,23 @@ export function init(options = {}, hudContext = {}) {
   controlsList.className = "esc-ctl-list";
   controlsSection.body.appendChild(controlsList);
 
+  const slowTurning = document.createElement("button");
+  slowTurning.type = "button";
+  slowTurning.className = "esc-btn cc-btn cc-btn--ghost esc-slow-turn";
+  slowTurning.title = "Reduce steering sensitivity for wider turns. Forward speed stays the same.";
+  const syncSlowTurning = () => {
+    const enabled = settingsStore.getState().slowTurning;
+    slowTurning.textContent = enabled ? "SLOW TURNING: ON" : "SLOW TURNING: OFF";
+    slowTurning.setAttribute("aria-pressed", String(enabled));
+  };
+  syncSlowTurning();
+  slowTurning.addEventListener("click", () => {
+    settingsStore.getState().setSlowTurning(!settingsStore.getState().slowTurning);
+    syncSlowTurning();
+  });
+  wireEscButtonFeedback(slowTurning);
+  controlsSection.body.appendChild(slowTurning);
+
   // * Key splits, casing and wording track the SETTINGS chart row for row — a
   // * player who reads the keys there and then pauses must see one chart. The
   // * gamepad mapping mirrors updateSettingsControlsUI (input.js button indices

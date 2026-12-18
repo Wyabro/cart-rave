@@ -91,6 +91,7 @@ function loadInitialSettings() {
     fxPassEnabled,
     impactFlashesEnabled,
     steadyCamera,
+    slowTurning: storageGet(STORAGE_KEYS.slowTurning) === "on",
     qualityTier,
     selectedLevelId,
     aiDifficulty,
@@ -114,6 +115,11 @@ export const settingsStore = createStore((set) => ({
     const val = Boolean(enabled);
     set({ fxPassEnabled: val });
     storageSet(STORAGE_KEYS.fxPass, val ? "on" : "off");
+  },
+
+  setSlowTurning: (enabled) => {
+    set({ slowTurning: Boolean(enabled) });
+    storageSet(STORAGE_KEYS.slowTurning, enabled ? "on" : "off");
   },
 
   setSteadyCamera: (enabled) => {

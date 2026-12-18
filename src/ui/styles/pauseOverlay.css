@@ -297,6 +297,18 @@
   gap: 0.375rem;
 }
 
+#esc-overlay .esc-slow-turn {
+  margin-top: 0.5rem;
+  min-height: 36px;
+  padding: 7px 12px;
+  font: 700 0.75rem var(--esc-mono);
+  letter-spacing: 0.06em;
+}
+#esc-overlay .esc-slow-turn[aria-pressed="true"] {
+  color: var(--color-cyan);
+  border-color: currentColor;
+}
+
 #esc-overlay .esc-ctl-row {
   display: flex;
   align-items: center;

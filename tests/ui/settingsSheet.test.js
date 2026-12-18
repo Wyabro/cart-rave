@@ -31,6 +31,15 @@ describe("SETTINGS-SHEET-1: Pause Progressive Disclosure & mobile Bottom Sheet",
 
     const steady = [...disclosure.querySelectorAll("button")].find(b => b.textContent.startsWith("STEADY CAMERA"));
     const original = settingsStore.getState().steadyCamera;
+    const turn = document.querySelector("#esc-overlay .esc-section--controls .esc-slow-turn");
+    expect(turn.textContent).toBe("SLOW TURNING: OFF");
+    turn.click();
+    expect(turn.getAttribute("aria-pressed")).toBe("true");
+    expect(localStorage.getItem("cartRaveSlowTurning")).toBe("on");
+    expect(settingsStore.getState().steadyCamera).toBe(original);
+    turn.click();
+    expect(settingsStore.getState().slowTurning).toBe(false);
+    expect(localStorage.getItem("cartRaveSlowTurning")).toBe("off");
     steady.click();
     expect(settingsStore.getState().steadyCamera).toBe(!original);
     expect(steady.getAttribute("aria-pressed")).toBe(String(!original));

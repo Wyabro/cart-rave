@@ -11,6 +11,7 @@ import {
   syncTouchLayout,
 } from "./touchControls.js";
 import { getDesktopBridge, isDesktopRuntime } from "./utils/desktopBridge.js";
+import { settingsStore } from "./stores/settingsStore.js";
 
 const keys = new Set();
 const movementCodes = new Set([
@@ -604,6 +605,8 @@ export function getAxis() {
     finalTurn = touch.turn;
   }
 
+  // Scale once after input selection. Prediction and the host receive the same turn.
+  if (settingsStore.getState().slowTurning) finalTurn *= 0.65;
   return { forward: finalForward, turn: finalTurn, boostHeld };
 }
 
