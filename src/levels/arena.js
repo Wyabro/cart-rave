@@ -2758,11 +2758,14 @@ export async function initArena(scene, world, config, options = {}) {
       1,
     );
     const tintHex = useOgFloor ? 0x111111 : 0x1c1528;
+    const vinylGain = import.meta.env.DEV && typeof location !== "undefined" &&
+      new URLSearchParams(location.search).get("vinyl") === "0" ? 0 : 1;
     const tsl = getWebGpuTsl();
     if (tsl) {
       return /** @type {Reflector} */ (/** @type {unknown} */ (tsl.createRecordReflectorTsl(geo, {
         textureSize,
         colorHex: tintHex,
+        vinylGain,
         yOffset: reflectorYOffset,
         getExcludeRoots: getMirrorExcludeRoots,
       })));
@@ -2775,6 +2778,26 @@ export async function initArena(scene, world, config, options = {}) {
       // * v2: slightly lifted purple so booths/carts read a bit brighter.
       color: tintHex,
     });
+    // Use the existing mirror pass. Match createRecordReflectorTsl and keep
+    // the label dark. Fade unresolved grooves before they shimmer in motion.
+    const mirror = /** @type {THREE.ShaderMaterial} */ (reflector.material);
+    mirror.uniforms.vinylGain = { value: vinylGain };
+    mirror.vertexShader = "varying vec2 vinylXZ;\n" + mirror.vertexShader.replace(
+      "vUv = textureMatrix", "vinylXZ = (modelMatrix * vec4(position, 1.0)).xz;\n vUv = textureMatrix",
+    );
+    mirror.fragmentShader = "varying vec2 vinylXZ; uniform float vinylGain;\n" + mirror.fragmentShader.replace(
+      "#include <tonemapping_fragment>", `
+      float radius = length(vinylXZ);
+      vec2 radial = vinylXZ / max(radius, 0.001);
+      vec2 eye = cameraPosition.xz - vinylXZ;
+      float alignment = abs(dot(radial, eye / max(length(eye), 0.001)));
+      float phase = radius * 40.0;
+      float ridge = 0.5 + 0.5 * cos(phase) * (1.0 - smoothstep(0.5, 3.0, fwidth(phase)));
+      float gloss = (0.015 + 0.17 * pow(alignment, 12.0)) * (0.2 + 0.8 * ridge);
+      vec3 hue = mix(vec3(0.08, 0.6, 1.0), vec3(0.94, 0.08, 0.6), 0.5 + 0.5 * radial.x);
+      gl_FragColor.rgb += vinylGain * hue * gloss * smoothstep(7.2, 10.2, radius);
+      #include <tonemapping_fragment>`,
+    );
     reflector.rotation.x = -Math.PI / 2;
     reflector.position.y = reflectorYOffset;
     reflector.renderOrder = 0;

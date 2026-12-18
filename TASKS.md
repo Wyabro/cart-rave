@@ -26,7 +26,7 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 
 | ID | Arena and scope | Start | Required comparison |
 |---|---|---|---|
-| GFX-14 | [Cart Rave](ROADMAP.md#gfx-14-cart-rave) | First after GFX-13 | Compare vinyl, impact particles and beat lighting separately and together. Preserve crowd and cart colors. |
+| GFX-14 | [Cart Rave](ROADMAP.md#gfx-14-cart-rave) | Review · A floor only | Codex self-review of arena.js and cartRaveTsl.js. QA 3140, build index-DGDdPV0A. High test and Ultra live views in .diag-captures/vinyl14 at 720p. Short enabled medians 5.9–8.5 ms. Dev ?vinyl=0 hides glints but retains shader cost. Wyatt reviews. Independent timing, speakers, particles, beat lighting and combined checks open. |
 | GFX-15 | [Night Shift](ROADMAP.md#gfx-15-night-shift) | After GFX-14 | Test window depth, rooftop reflections, steam and distant lights from both ramp approaches. |
 | GFX-16 | [The Storerooms](ROADMAP.md#gfx-16-the-storerooms) | After GFX-15 | Compare fixture aging, tile reflections and dust. Check exits and reduced flashes. |
 | GFX-17 | [Red Rock Rim](ROADMAP.md#gfx-17-red-rock-rim) | After GFX-16 | Test skid dust, sandstone and distant shimmer at speed over the crest. |

@@ -29,6 +29,8 @@ import {
   positionViewDirection,
   positionLocal,
   positionWorld,
+  cameraPosition,
+  fwidth,
   normalWorld,
   vertexIndex,
   abs,
@@ -741,6 +743,7 @@ export function createFanCardBeatTsl(map, crowdBeatPhase, crowdBeatAmp) {
  *   textureSize: number,
  *   colorHex: number,
  *   yOffset: number,
+ *   vinylGain?: number,
  *   getExcludeRoots: () => THREE.Object3D[],
  * }} opts
  */
@@ -754,6 +757,8 @@ export function createRecordReflectorTsl(geo, opts) {
   const mat = new MeshBasicNodeMaterial();
   const darkTint = new THREE.Color(opts.colorHex);
   const outerTint = darkTint.clone().lerp(new THREE.Color(0x3a2a54), 0.68);
+  const vinylGain = uniform(opts.vinylGain ?? 1);
+  Object.assign(mat, { uniforms: { vinylGain } });
   mat.colorNode = Fn(() => {
     const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
     const fresnel = pow(float(1.0).sub(ndv), float(2.2));
@@ -762,7 +767,16 @@ export function createRecordReflectorTsl(geo, opts) {
     const groove = float(0.88).add(float(0.12).mul(sin(r.mul(16.0))));
     const tint = mix(tslColor(darkTint), tslColor(outerTint), outerMask);
     const gain = mix(float(1.0), mix(float(0.62), float(1.35), fresnel).mul(groove), outerMask);
-    return /** @type {any} */ (reflection).rgb.mul(tint).mul(gain);
+    // Same view-dependent groove response as the WebGL record mirror.
+    const radial = positionWorld.xz.div(max(r, 0.001));
+    const eye = cameraPosition.xz.sub(positionWorld.xz);
+    const alignment = abs(dot(radial, eye.div(max(length(eye), 0.001))));
+    const phase = r.mul(40);
+    const ridge = cos(phase).mul(smoothstep(0.5, 3, fwidth(phase)).oneMinus()).mul(0.5).add(0.5);
+    const gloss = pow(alignment, 12).mul(0.17).add(0.015).mul(ridge.mul(0.8).add(0.2));
+    const hue = mix(vec3(0.08, 0.6, 1), vec3(0.94, 0.08, 0.6), radial.x.mul(0.5).add(0.5));
+    return /** @type {any} */ (reflection).rgb.mul(tint).mul(gain)
+      .add(hue.mul(gloss).mul(outerMask).mul(vinylGain));
   })();
 
   const mesh = new THREE.Mesh(geo, mat);
