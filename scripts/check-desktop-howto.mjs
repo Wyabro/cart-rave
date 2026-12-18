@@ -32,10 +32,21 @@ try {
       axes: [0, 0, 0, 0],
       buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
     };
-    Object.defineProperty(navigator, "getGamepads", { value: () => [pad, null, null, null] });
-    const event = new Event("gamepadconnected");
-    Object.defineProperty(event, "gamepad", { value: pad });
-    window.dispatchEvent(event);
+    const pads = [pad, null, null, null];
+    Object.defineProperty(navigator, "getGamepads", { value: () => pads.slice() });
+    window.changePad = (index, connected) => {
+      const current = pads[index];
+      current.connected = connected;
+      const event = new Event(connected ? "gamepadconnected" : "gamepaddisconnected");
+      Object.defineProperty(event, "gamepad", { value: current });
+      window.dispatchEvent(event);
+    };
+    window.reconnectPad = index => {
+      // Leave the disconnected device in slot zero with its old inputs.
+      pads[index] = { ...structuredClone(pad), index, axes: [0, 1, 0, 0] };
+      window.changePad(index, true);
+    };
+    window.changePad(0, true);
   });
   const A = 0, B = 1, DOWN = 13;
   const press = index => page.evaluate(async button => {
@@ -78,21 +89,61 @@ try {
     return state.carts.find(c => c.slot === state.localSlotIndex);
   });
   assert.equal(start.isNpc, false);
-  const stick = y => page.evaluate(value => {
-    const pad = navigator.getGamepads()[0];
-    pad.axes[1] = value;
+  const drive = (index, x, y, held) => page.evaluate(({ index, x, y, held }) => {
+    const pad = navigator.getGamepads()[index];
+    pad.axes = [x, y, 0, 0];
+    pad.buttons[7] = { pressed: held, touched: held, value: Number(held) };
     pad.timestamp++;
-  }, y);
-  await stick(-1);
+  }, { index, x, y, held });
+  const waitNeutral = () => page.waitForFunction(() => {
+    const { forward, turn, boostHeld } = window.__ccTest.getState().axis;
+    return forward === 0 && turn === 0 && !boostHeld;
+  }, null, { timeout: 5000 });
+  await drive(0, 0, -1, false);
   await page.waitForFunction(origin => {
     const state = window.__ccTest.getState();
     const cart = state.carts.find(c => c.slot === origin.slot);
     return state.phase === "running" && state.axis.forward > 0.9 && cart &&
       Math.hypot(cart.x - origin.x, cart.z - origin.z) >= 2;
   }, start, { timeout: 5000 });
-  await stick(0);
-  await page.waitForFunction(() => window.__ccTest.getState().axis.forward === 0);
-  console.log("Controller passed", manifest.bundle, round.levelId, "Back, eight pages, Solo, drive and release");
+  await drive(0, 0, 0, false);
+  await waitNeutral();
+  // Hold the right trigger across disconnect. Reverse on the new device
+  // proves polling resumed before we check suppression of the held boost.
+  await drive(0, 0.6, -0.8, true);
+  await page.waitForFunction(() => {
+    const { forward, turn, boostHeld } = window.__ccTest.getState().axis;
+    return forward > 0 && turn < 0 && boostHeld;
+  }, null, { timeout: 5000 });
+  await page.evaluate(() => window.changePad(0, false));
+  await waitNeutral();
+  // Check subsequent polls too. A synchronous reset alone can hide a stale device.
+  const samples = await page.evaluate(async () => {
+    const axes = [];
+    for (let i = 0; i < 4; i++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      axes.push(window.__ccTest.getState().axis);
+    }
+    return axes;
+  });
+  for (const axis of samples) assert.deepEqual(axis, { forward: 0, turn: 0, boostHeld: false });
+  await page.evaluate(() => window.reconnectPad(1));
+  await page.waitForFunction(() => window.__ccTest.getState().axis.forward < -0.9);
+  assert.equal(await page.evaluate(() => window.__ccTest.getState().axis.boostHeld), false);
+  await drive(1, 0, 0, false);
+  await waitNeutral();
+  await drive(1, -0.6, -0.8, true);
+  await page.waitForFunction(() => {
+    const { forward, turn, boostHeld } = window.__ccTest.getState().axis;
+    return forward > 0 && turn > 0 && boostHeld;
+  }, null, { timeout: 5000 });
+  await drive(1, 0, 0, false);
+  await waitNeutral();
+  const after = await page.evaluate(() => window.__ccDiag.snapshot("round"));
+  assert.equal(after.phase, "running");
+  assert.equal(after.startedAtMs, round.startedAtMs);
+  assert.equal(after.localSlotIndex, round.localSlotIndex);
+  console.log("Controller passed", manifest.bundle, round.levelId, "Back, eight pages, Solo, drive, reconnect and boost release");
 } finally {
   await app.close();
 }
