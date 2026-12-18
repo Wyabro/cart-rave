@@ -2,6 +2,42 @@
 
 [Scope and pass criteria](ROADMAP.md) · [Human sessions](PLAYTEST.md) · [Completed archive](docs/planning/tasks-archive.md)
 
+## Next
+
+Use this order for Steam 1.0. Start the first unblocked item for your role. Work on one item per session. Keep the task ID when a check fails. Record the build, evidence and remaining blocker in the board below. A review row records evidence and does not start a second assignment.
+
+### Current work
+
+| Order | ID | Owner | Action | Finish when |
+|---|---|---|---|---|
+| 1 | GFX-13 / RAVE-PERF-02 | Codex | Trace Cart Rave loading, first impact and later respawn stalls on an idle PC. | Compare High and Ultra on the same route. Identify the cause or record the next isolated test. Keep the midrange check open. |
+| 2 | CR-SHARED-01 | Codex | Check crowd silhouettes against the approved driving view. | Show Wyatt a measured comparison and record whether to retain or restore the detail. |
+| 3 | ARENA-ART-REVIEW | Codex + Wyatt | Finish the five active arena checks in [sessions B, D and E](PLAYTEST.md). Include all eight baskets and Night Shift ramps. | Record one verdict per route, basket and open visual check. Compare Low and High in a full room with falls and a rematch. |
+| 4 | PORT-03B | Wyatt + Codex | Run the [two-PC Windows and browser session](docs/planning/port-03b-two-pc-playtest.md). Needs a second PC. | Verify join, controls, focus, reconnect, host change and rematch. Save both logs. Keep the real Steam build check separate. |
+| 5 | MODE-01 | Codex + Wyatt | Before MODE-02, repeat [Friends Blue Light](docs/planning/friends-rules.md) with two PCs and controllers on all five arenas. | Resolve or document the missing guest zone. Verify scores across late join, lost packets, reconnect and host changes near awards. Keep Quickplay Classic. |
+
+**In parallel · STEAM-01 · Wyatt.** Start private Steamworks onboarding. Arrange the second PC. Decide price, browser scope and unlock transfer before the store page. No purchase or publication is scheduled here.
+
+### Remaining release work
+
+| Order | ID | Owner | Required result |
+|---|---|---|---|
+| 6 | MODE-02 | Codex | Prove collect, spill, steal and bank on one arena. Verify bots, host ownership, score agreement and rematch in Solo and Friends before expanding. |
+| 7 | CAMP-01 | Wyatt + Codex | Agree on standings, bosses and unlocks. Complete a three-mode Shift Cup and restore progress and rewards after restart. |
+| 8 | ARENA-06 | Wyatt + Codex | **Hold.** Wyatt must reopen The Last Checkout. Verify belts and stationary tiles on both clients. Test all three modes on all six arenas. Test Arena only covers the port. |
+| 9 | GFX-RELEASE | Codex | After the stall checks, compare shadows, surfaces, reflections, effects and grading from the driving camera. Verify 1080p at 60 fps on a named midrange PC, WebGL fallback and saved presets. |
+| 10 | STEAM-PLAY | Codex + Wyatt | Complete the under-one-minute tutorial, controller menus, audio tests, invites, overlay, saves and old-client prompt. Finish a Steam–browser six-arena rotation with host changes. |
+| 11 | STEAM-STORE | Wyatt + Codex | Prepare teaser, screenshots, capsule, copy, licenses and hardware targets. Wyatt approves claims and submission. Marketing prep can run alongside development. |
+| 12 | STEAM-TEST | Wyatt + Codex | Run private groups and Steam Playtest. Check real relay play, minimum hardware, crashes, disconnects and rematches. New players must complete a match without coaching. |
+| 13 | RELEASE | Wyatt + Codex | Freeze features, check upgrades and saves, rehearse rollback and prepare support. Wait for explicit release approval. Check live joins, 24-hour failures and first-week rematches. |
+
+### Work outside the release order
+
+- **Browser stabilization remains on hold.** [Engineering](docs/planning/BACKLOG.md#engineering) covers guest lag, silent rams, startup, reduced motion and measured performance work. Collect NET-LAG-PT-2 and SNAP-FINITE-PT-1 separately during the two-PC session. Recheck the Storerooms dust before a public post. Confirm SHARD-PT-2 through launch analytics.
+- **Review before rebuilding.** [Art](docs/planning/BACKLOG.md#art) and [playtests](docs/planning/BACKLOG.md#playtest-owed) overlap sessions B–E. Keep each verdict separate. Check the [Night Shift center route](docs/planning/BACKLOG.md#design--gameplay) separately from the completed ramp tests. Keep [maintenance](docs/planning/BACKLOG.md#tech-debt) parked until its trigger.
+- **Optional.** Test Espresso first if Specials resume. Settle pickup authority first. Keep Ultra optional. After launch, consider Aisle Sprint, couch play, Steam Deck, more baskets and arena seven.
+- **Accepted.** Wyatt prefers GAME-14. Keep the combat changes. A repeat three-arena evaluation is a suggestion. Controller comfort and assist readability remain human checks in [PLAYTEST.md](PLAYTEST.md).
+
 ## 1 · Active & Review Board
 
 Ready means assigned on paper. The owner marks Active when work begins.
@@ -10,8 +46,6 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
-| GAME-14 | Codex | Review | Classic attack and boost cues, feed, comeback text, combo receipt, assists and final 30 s leader arrow. No points or physics changes. Codex self-review index-B-XiJKXR. QA 3111, build, Solo receipt and two-client ram cues 5/5 passed. .diag-captures/game14/. Wyatt checks readability and assists in PLAYTEST.md. |
-| GAME-13 | Codex | Review | [Classic combat review](docs/planning/game-13-combat.md). Codex self-review a101b36f. Four Solo rounds and 17 clips in .diag-captures/combat13/. No gameplay changes. Wyatt reviews attack feedback. |
 | GFX-13 | Codex | Review | [Full match timings](docs/planning/ko-match-performance.md). Codex self-review ce9563e9. Four full matches and 12 launches. High first KO improved. Ultra stalled after scoring. Codex next to trace Ultra gaps on an idle PC. |
 | GFX-12 | Codex | Review | Cart Rave dev KO warmup, native Ultra pulse and scripts/ko-first-frame.mjs. Codex self-review. 3101 tests and build passed. 3 runs per condition at 720p, fixed Solo first KO median High 61.2 to 9.4 ms, Ultra 115.3 to 11.8 ms. No new KO programs or pipelines. .diag-captures/ko12/index.html. Wyatt reviews visuals. Loading cost and midrange open. |
 | GFX-11 | Codex | Review | Cart Rave Solo WebGL dev ?quarksKo=3. 16 m/s closing speed sparks, full pulse on credited KO. Simulation, frame visuals, effects, ko-collision --drive --capture. Codex self-review. Build and 3093 tests passed. .diag-captures/ko11-chain/drive.mp4 and slow.mp4. High 720p RTX 4090 median 8.4 to 8.5 ms. First KO render 47.1 ms needs investigation. Wyatt reviews timing. |
@@ -56,18 +90,15 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 | STEAM-01 | Wyatt | Ready | Start Steamworks onboarding privately. Arrange a second Windows PC. Decide price, browser features and unlock transfer before store publication. |
 | REVIEW | DeepSeek | Standby | Take a specific reproduction or design question when requested. Return findings to the owner. |
 
-## Next
+## Review notes
 
 - Keep ACES. All five arenas use HDR on High and Ultra. Repeat Ultra startup and cart pipeline checks before directional shadows. Multiplayer stabilization is on hold.
 
 - [Arena checks](docs/planning/arena-checks-1216.md) cover 15 drives and 12 detail or confirmation views. Local 96e34302 corrects the Ultra pit ring and mast light. Performance remains a release check.
 
-- [Roadmap](ROADMAP.md#three-modes-and-shift-cups). Review Friends reliability before MODE-02. Keep Quickplay Classic. Checkout Rush is the next feature candidate, followed by Shift Cups. The Last Checkout stays on hold.
 - Keep the original GFX-08 audit as historical evidence. The new local checks cover the remaining lights and frame times.
 
 - **`NIGHT-RAMP-QA` passed:** Kimi's throttle-held rerun on unchanged frozen build `4cb4e31e` passed 80/80 routes, 4/4 side-by-side climbs and 12/12 under-deck guards, with clean Low/High visual and frame-window checks. [Evidence and reconciliation caveat](docs/planning/night-ramp-qa-triage.md) recorded. Wyatt next for controller/driving-feel review.
 - **Committed wave:** Windows port (`PORT-01..03B`) and all eight baskets (`BASKET-03..13`, `Xl4k0eBF`) are verified and archived. `release/CartClash-Xl4k0eBF-win32-x64` and `TF3VuAJR` remain available locally for Wyatt playtests and two-PC LAN checks.
-- Five arenas remain in local review. Use the current Git history and [driving checks](docs/planning/arena-checks-1216.md) before scheduling repairs. Wyatt checks controller feel.
-- Keep Specials and Ultra optional. Resolve pickup authority before implementing Specials.
 
 Codex owns all technical follow-up. Review rows credit the original contributor. Group Wyatt’s checks in [PLAYTEST.md](PLAYTEST.md). Keep captures local.

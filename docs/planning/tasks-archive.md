@@ -114,3 +114,11 @@ Run `npm run review:drive -- .diag-captures/motion-build zanzibar high 14 --hori
 Local evidence under .diag-captures/drives in the arena-motion checkout. High run-JJlHWa recorded 12 ring and 11 city samples. Ultra run-IGAmhR recorded 13 and 14. In consecutive frames from 9.45 s on High and 7.65 s on Ultra, the ring crossed the view without a visible cut. Impact debris briefly crossed the Ultra view. No skyline defect was apparent in the sampled turns.
 
 Other High drives covered Sundial run-xEx6Yc, Night Shift run-SW3zZg, Cart Rave run-WHiRyK, Storerooms run-O3Xmdr and Red Rock Rim run-G6JtKz. Ultra covered Sundial run-IkAYg0 and Night Shift run-3Rnb5P. FFmpeg detected no black frames at a 98% picture threshold and 5% pixel threshold. Build and 3,085 tests passed. Regenerated the stale architecture map and passed the map and health checks. These runs do not measure release performance or replace independent review.
+
+## Classic combat review and feedback
+
+| ID | Owner | State | Evidence |
+|---|---|---|---|
+| GAME-13 | Codex | Passed | [Combat evaluation](game-13-combat.md) on a101b36f. Four complete Solo rounds and 17 clips in .diag-captures/combat13/. GAME-14 followed. |
+| GAME-14 | Codex | Passed | Wyatt accepted the improvements in 655ffefb. Codex self-review index-B-XiJKXR. Attack and boost cues, knockout text, comeback names, live combo receipt, assists and leader direction. QA 3111, build, Solo receipt and five two-client checks passed. See .diag-captures/game14/. [Human checks](../../PLAYTEST.md) remain separate. |
+| PLAN-15 | Codex | Passed | Documentation review against 655ffefb. Consolidated the Steam work order and separated browser, playtest and deferred work. Removed the closed PERF-CLASSIC-IGPU-1 row. See the [August 18 record](completed-work.md). |
