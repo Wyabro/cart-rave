@@ -7,15 +7,17 @@ import {decode} from "./tape.mjs";
 const [action,path="match.ccr",level="classicRecord",rules="classic",steps="15000"]=process.argv.slice(2);
 const play=action==="record"?null:gunzipSync(readFileSync(path)).toString();
 const data=play?JSON.parse(play,decode):null;
-const request={play,level:data?.level??level,rules:data?.rules??rules,limit:Number(steps),
+const request={play,ai:process.argv.includes('--ai'),level:data?.level??level,rules:data?.rules??rules,limit:play?15000:Number(steps),
  build:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim()};
 if(!Number.isInteger(request.limit)||request.limit<1||request.limit>20000)throw Error("Invalid step limit");
 const server=await createServer({server:{host:"127.0.0.1",watch:null,port:5278,open:false},logLevel:"error",
  plugins:[{name:"replay-only",enforce:"pre",transform(code,id){
  if(!id.endsWith("/src/simulation.js"))return;
  if(!code.includes("export function runFixedPhysicsStep({"))throw Error("Replay hook needs review");
- return 'import {drive,draw} from "/scripts/replay/driver.mjs";\n'+
- code.replace("export function runFixedPhysicsStep({","function fixedStep({").replaceAll("Math.random()","draw()")+
+ return 'import {drive,draw,observe} from "/scripts/replay/driver.mjs";\n'+
+ code.replace("export function runFixedPhysicsStep({","function fixedStep({").replaceAll("Math.random()","draw()")
+ .replaceAll("_aiZoneObjective?.()", "observe('zone',_aiZoneObjective)")
+ .replace("getRoundClockNowMs() - round.startedAtMs","observe('elapsed',()=>getRoundClockNowMs() - round.startedAtMs)")+
  "\nexport function runFixedPhysicsStep(args){return drive(fixedStep,args)}";
  }}]});
 let browser;

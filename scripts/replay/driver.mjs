@@ -3,6 +3,20 @@ import {RAPIER,getRapierBuild} from "/src/physics/rapierInstance.js";
 import {changes,state,pose,methods,encode,decode,check} from "./tape.mjs";
 import {getZoneWireState} from "/src/modes/blueLightSpecial.js";
 import {getCurrentLevelId} from "/src/levels/levelManager.js";
+import {getAiAxis,setSoloRubberbandActive} from "/src/simulation.js";
+import {getActiveAiDifficulty,setActiveAiDifficulty} from "/src/aiDifficulty.js";
+import {resolveNpcChargeHold} from "/src/orchestration/cartOrchestration.js";
+let reading, cursor;
+export function observe(kind,fn){
+  if(reading){
+    const pair=reading[cursor++];
+    if(pair?.[0]!==kind)throw Error("Unexpected NPC read "+kind);
+    return pair[1];
+  }
+  const value=fn?.();
+  if(frame)guard(()=>frame.reads.push([kind,kind==="zone" && value?{...value}:value]));
+  return value;
+}
 const api=window.replay01={};
 const request=window.replayRequest;
 let tape, prior, inside=false, pending=[], restore=[], frame;
@@ -46,9 +60,7 @@ function start(args,carts) {
   api.export=()=>JSON.stringify(tape,encode);
 }
 export function draw() {
-  const value=Math.random();
-  if(frame)frame.random.push(value);
-  return value;
+  return observe("random",Math.random);
 }
 export function drive(run,args) {
   if(!request||api.done)return run(args);
@@ -73,7 +85,7 @@ export function drive(run,args) {
     if(carts.length!==prior.length||carts.some((c,i)=>c.body.handle!==tape.roster[i][1]||c.slotIndex!==tape.roster[i][0])){
       stop("roster boundary");return;
     }
-    frame={now:args.now,zone:getZoneWireState(),scores:round.scores,ops:pending,random:[],ai:[],
+    frame={now:args.now,zone:getZoneWireState(),scores:round.scores,ops:pending,reads:[],ai:[],difficulty:getActiveAiDifficulty(),
       delta:carts.map((c,i)=>changes(prior[i],state(c))),remote:[]};
     pending=[];
     return {...args,callbacks:{...cb,
@@ -120,21 +132,41 @@ function play(run,args,live,t) {
   const bySlot=new Map(carts.map(c=>[c.slotIndex,c]));
   const localCart=bySlot.get(t.local);
   const npcs=t.npcs.map(id=>bySlot.get(id));
+  const slots=carts.map(c=>({kind:npcs.includes(c)?"npc":"human",connId:String(c.slotIndex)}));
+  if(request.ai)setSoloRubberbandActive(!t.multiplayer);
   const start=performance.now();
   try {
     for(const [index,f] of t.frames.entries()){
       for(const [slot,name,params] of f.ops){
         if(!methods.includes(name))throw Error("Unexpected body operation");
-        bySlot.get(slot).body[name](...params);
+        const c=bySlot.get(slot);
+        // Cart cargo updates always clear density and refresh mass in the same call.
+        if(name==="setAdditionalMassProperties")c.collider.setDensity(0);
+        c.body[name](...params);
+        if(name==="setAdditionalMassProperties")c.body.recomputeMassPropertiesFromColliders(true);
       }
       carts.forEach((c,i)=>Object.assign(c,f.delta[i]));
       setRoundScores(f.scores);
+      if(request.ai){
+        if(!f.reads)throw Error("No AI reads");
+        reading=f.reads;
+        cursor=0;
+        setActiveAiDifficulty(f.difficulty);
+      }
       const callbacks={
         getAxis:()=>({...f.axis}),
         resolveCartForConn:id=>bySlot.get(id),
         triggerRamBoost:(c,now)=>args.callbacks.triggerRamBoost(c,now,{silent:true}),
         getAiAxis(now,c){
           const [,axis,patch]=f.ai.find(([slot])=>slot===c.slotIndex);
+          if(request.ai){
+            const computed=getAiAxis(now,c,carts,slots);
+            Object.assign(computed,resolveNpcChargeHold(c,carts));
+            for(const field of new Set([...Object.keys(axis),...Object.keys(computed)])){
+              if(axis[field]!==computed[field])throw Error(`Step ${index+1} cart ${c.slotIndex} AI ${field} expected ${axis[field]} got ${computed[field]}`);
+            }
+            return computed;
+          }
           Object.assign(c,patch);
           return axis;
         }
@@ -142,8 +174,9 @@ function play(run,args,live,t) {
       run({world,eventQueue,allCarts:carts,localCart,npcs,remoteInputs:new Map(f.remote),
         dt:t.dt,now:f.now,isHost:true,callbacks});
       for(const [i,c] of carts.entries())check(index+1,c.slotIndex,f.poses[i],pose(c));
+      if(request.ai && cursor!==reading.length)throw Error("Unused NPC reads at step "+(index+1));
       api.steps=index+1;
     }
     api.elapsedMs=performance.now()-start;
-  }finally{eventQueue.free();world.free()}
+  }finally{reading=null;eventQueue.free();world.free()}
 }
