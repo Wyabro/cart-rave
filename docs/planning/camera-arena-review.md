@@ -4,7 +4,7 @@
 
 ## CAM-01
 
-**Keep `056660eb` on `codex/cam01-spectator` for controller review.** It starts from `d0f7d75f`. The newer camera worktree has separate cinematics and local edits. Reconcile those and the main branch's cart face updates before merging.
+**Integrated for CINE-10.** The delivery branch includes `056660eb`, the later cinematic work and the new cart faces. See [the verification record](camera-feel.md#cine-10--replay-faces-victory-hop-and-finish-music). Two-PC controller comfort remains open.
 
 1. On Sundial Station, the Friends host and two bots tied. The guest sat out. After the host fell, the bots continued. The old guest camera followed the parked cart under the arena. The host camera stayed in the death view for all 206 sampled frames after the effect.
 2. Now the guest reads the latest spectator list from the host. Both cameras use the surviving driver's displayed position and rotation. The host switched 6 ms after the explosion. Both followed the same bot with zero target position error over 141 host and 143 guest frames after the fall.

@@ -136,7 +136,7 @@ All 13 live checks passed after the change. The camera target matched the displa
 
 The new cases in `tests/input/spectatorCamera.test.js`, `tests/netcode/sdSpectatorWire.test.js` and `tests/netcode/guestCameraImpact.test.js` cover the camera, slot lookup and impact replay. The build, type check and full QA passed with 3,219 tests in 319 files. Both Classic fixtures matched at 200 and 600 steps. Blue Light completed 9,000 steps. These replay checks do not test the spectator view.
 
-Keep the candidate separate. Check guest impacts, a rematch and comfort with two PCs and physical controllers. Recheck against the later cinematic changes and the cart face updates before integration.
+The CINE-10 delivery includes this candidate. Check guest impacts, a rematch and comfort with two PCs and physical controllers.
 
 ## CINE-09 · New carts and cinematics
 
@@ -148,3 +148,24 @@ Keep the candidate separate. Check guest impacts, a rematch and comfort with two
 6. The build and full QA passed with 3,354 tests in 332 files. The first run needed the three missing local skill copies in the new worktree. The repeat passed the health check, the Classic Solo and host replay checks at 200 and 600 steps, and Blue Light at 9,000 steps. See `.diag-captures/cine9-build.log` and `.diag-captures/impact/cine9-qa.log`. [Controller and two-PC checks](../../PLAYTEST.md#cine-09--integrated-carts-and-cinematics) and independent review remain open.
 7. The uncut local video uses keyboard automation in Red Rock Rim Solo High. The original 150-second match supplied the scores, replay and podium. Five KOs, four local spills and two local falls occurred. All 2,367 camera samples were finite. Both falls kept the camera within 13.5 m of the displayed cart. The longest capture gap during play was 89 ms. Two of 33 checks detected another automated browser. This is a recording check only.
 8. The 1600 × 900 video runs for 169.45 seconds at 60 fps with stereo audio. Checked all eight chapter buttons in Chrome and listened to the fall, final music, replay, podium and receipt. See `.diag-captures/showround/full-round/` for `audit.json`, `cue-log.json`, `audio-sync.json` and the MP4. The packaged build does not expose individual face weights. In a separate local development run with keyboard input, charge, boost, hop, hit and fall all reached full strength. All values were finite over 1,862 frames. See `.diag-captures/impact/faces.log`.
+
+## CINE-10 · Replay faces, victory hop and finish music
+
+Wyatt approved the three Night Shift previews on 19 December 2026. Delivery uses `codex/cinematic-delivery` from `origin/cart-clash` at `f3eb43ac`. Merges `05f581df` and `c522014e` include CAM-01 and CINE-01 through CINE-09. They leave out `110b9dd7` (FALL-01), the separate arena experiment and uncommitted work in the shared checkout.
+
+1. [Replay stage](../../src/effects/replayStage.js) drives the [mouth and visor copies](../../src/carts/cartFace.js) from the shared contact time for each cut. [The second cut](../../src/ui/replayShots.js) moves closer for the grin and follows the falling cart from outside the ledge. All three keep the existing wheel tracks and local skip behavior.
+2. [The podium](../../src/effects/podiumStage.js) animates the first place cart from the host result, including on the other drivers' screens. The cart takes off at 0.815 seconds, lands at 1.375 seconds and nods. The 1.89 second `victory-hop.opus` uses the existing Hop and Floor samples with a short synth accent. It follows the winner and spectator celebration rules. Steady Camera, reduced motion, a draw or a skip suppress the hop.
+3. [The HUD](../../src/hud.js) passes the shared score and signed clock to [the music mixer](../../src/audioManager.js). With a positive high score and a gap of two points or less, `close-finish.opus` enters at the correct time in the last 15 seconds. A tie lowers the arena track and leaves space for the announcement. `sudden-break.opus` plays the 10.11 second opening of sudden death. Both are stereo Opus layers from the preview synth arrangement. The music slider controls both layers. A guest can join late. No new game rules, network fields or physical movement are necessary for these three changes.
+
+### Codex self-review
+
+The local paths below start in `.diag-captures/` in the delivery worktree. Build `index-D7PX1Vlg.js` passed. Compare the 16 frames in each of `showround/finishing/ram-live.jpg` and `win-live.jpg` with the preview on the same replay and staged podium. These are game renders. The test supplies the replay and scores. The colors and contents depend on the active carts.
+
+- Focused tests passed 88 checks. Full QA passed 3,359 tests in 332 files, type checks, dependency checks, documentation and health checks. Classic Solo and host replay fixtures matched at 200 and 600 steps. Blue Light completed 9,000 steps. See `cine10-qa2.log`. The initial sandbox run had local Worker errors.
+- The packaged Friends test on Sundial Station passed 16 checks. The two sudden-death cues started 4 ms apart. Both clients followed the active carts after the host fell. See `cine10-spec50/report.json`. The first probe had set the saved music percentage to zero.
+- Quickplay passed 18 checks including scoring, announcements, the rematch and score reset. See `cine10-quick.log`. Quickplay uses the development server for the diagnostic score and clock controls.
+- Quickplay host migration passed seven checks. After the host closed its tab, the guest drove 24.67 m as host. The three bots remained active. See `cine10-migration.log`. This is a functional check on one PC.
+- Friends passed all 70 checks in three local rounds on Red Rock Rim with 50 ms added delay each way. The host set scores and shortened the clock. Both clients drove, received the same three cuts and saw the correct winner. Each client skipped a different replay. The last replay ran on both screens. The winner cue played once on the winning client. Each rematch cleared the previous sounds. See `cine10-friends5.log`.
+- Two earlier tests lost the room when another local check reloaded the Worker. A separate test tied and entered sudden death. Run one server at a time and keep the winner clear after checking the close score. Identify sounds by filename. The first spill voice and victory hop have equal durations.
+
+The [two-PC session](../../PLAYTEST.md#cine-10--replay-winner-and-music-on-two-pcs) still covers controllers and listening on separate devices. These tests use local peers. They do not establish Internet relay quality or independent review.

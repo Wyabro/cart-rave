@@ -10,7 +10,7 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 | Order | ID | Owner | Action | Finish when |
 |---|---|---|---|---|
-| 1 | CAM-01 / GFX-REG | Codex + Wyatt | [Camera and arena decisions](docs/planning/camera-arena-review.md). Test the integrated camera and new carts on c7ca266d. Keep the current crowd. Hold the combined graphics patch. | Check controller comfort and guest impacts on two PCs. Review motion and GPU timing before any separate arena change. |
+| 1 | CAM-01 / GFX-REG | Codex + Wyatt | [Camera and arena decisions](docs/planning/camera-arena-review.md). Test the integrated camera and new carts on a8571eac. Keep the current crowd. Hold the combined graphics patch. | Check controller comfort and guest impacts on two PCs. Review motion and GPU timing before any separate arena change. |
 | 2 | GFX-ROOM | Codex + Wyatt | [Repeat The Storerooms on a named midrange PC](PLAYTEST.md#g--camera-and-graphics-review) when available. Check High and Ultra at 1080p. | Record full rounds and rematches in Solo and Friends. Check grocery respawns. Trace any gap over 100 ms. |
 | 3 | ARENA-ART-REVIEW | Codex + Wyatt | Use the earlier four-client evidence and finish the five active arena checks in [sessions B, D and E](PLAYTEST.md). Include all eight baskets and Night Shift ramps. | Record one verdict per route, basket and open visual check. Compare Low and High in a full room with falls and a rematch. |
 | 4 | PORT-03B | Wyatt + Codex | Run the [two-PC Windows and browser session](docs/planning/port-03b-two-pc-playtest.md). Needs a second PC. | Verify join, controls, focus, reconnect, host change and rematch. Save both logs. Keep the real Steam build check separate. |
@@ -79,6 +79,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| CINE-10 | Codex | Review | [Replay faces, victory hop and finish music](docs/planning/camera-feel.md#cine-10--replay-faces-victory-hop-and-finish-music) on a8571eac. Build and QA passed (3,359). Local checks passed in Friends (70), sudden death (16), Quickplay (18) and host migration (7). Codex self-review. [Two PCs and controllers](PLAYTEST.md#cine-10--replay-winner-and-music-on-two-pcs) and independent review remain open. |
 | CINE-09 | Codex | Review | [New carts and cinematics](docs/planning/camera-feel.md#cine-09--new-carts-and-cinematics) on c7ca266d. Build, 3,354 tests, 55 Friends, 13 spectator and 18 Quickplay checks passed. Codex self-review. Full Solo recording in `.diag-captures/showround/full-round/`. Two-PC listening, controller and independent checks remain open. |
 | CINE-08 | Codex | Review | [Cinematic sound](docs/planning/camera-feel.md#cine-08--cinematic-sound) adds Canyon Fall, Final Ten and Replay & Receipt. Audio only. Build index-DQKeGtvZ.js, 3,279 tests, replays and 37 local Friends checks passed. Codex self-review and full Solo video in `.diag-captures/showround/round8b/`. Two-PC listening and independent review remain open. |
 | CINE-07 | Codex | Review | [Power Surge](docs/planning/camera-feel.md#cine-07--power-surge) plays on nearby heavy and Nitro rams. Audio only. Codex self-review, build index-C90mYbxh.js, 3,276 tests, Solo and 14 local Friends checks passed. Listen to `.diag-captures/impact/Power-Surge.wav`. Two-PC listening and independent review remain open. |
@@ -118,6 +119,7 @@ The commits identify the tested changes. Verify ancestry before use. A branch re
 
 | ID | Branch | Commit | Evidence | Next check |
 |---|---|---|---|---|
+| CINE-10 | codex/cinematic-delivery | a8571eac | [Cinematic finish](docs/planning/camera-feel.md#cine-10--replay-faces-victory-hop-and-finish-music) | [Two PCs and controllers](PLAYTEST.md#cine-10--replay-winner-and-music-on-two-pcs) |
 | CINE-09 | codex/cinematic-integration | c7ca266d | [Carts and cinematics](docs/planning/camera-feel.md#cine-09--new-carts-and-cinematics) | [Two PCs and controllers](PLAYTEST.md#cine-09--integrated-carts-and-cinematics) |
 | CAM-01 | codex/cam01-spectator | 056660eb | [Follow-up to d0f7d75f](docs/planning/camera-arena-review.md#cam-01) | Fixed spectator targets and guest impact type. 13 live checks and 3,219 tests passed. Review comfort and later cinematic changes before integration. |
 | GFX-REG | codex/arena-regressions | 22e61858 | [Six driving comparisons](docs/planning/camera-arena-review.md#gfx-reg) | Hold the combined patch. Keep the current crowd and blind detail. Sundial Medium stalls did not repeat. |

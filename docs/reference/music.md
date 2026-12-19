@@ -4,13 +4,19 @@ In-game music is **per-arena** (since 2026-07-16). It used to be one global play
 all four songs shuffled together, arena-agnostic; now each arena has its own track list
 and switching arenas (play entry or Quickplay rotation) swaps the playlist.
 
+## Close finishes
+
+[The HUD](../../src/hud.js) uses the round clock and four scores for the [music mix](../../src/audioManager.js). In the last 15 seconds, a gap of at most two points with a positive high score adds `close-finish.opus`. A tie lowers the arena track further before sudden death. The existing `final-ten.opus` remains at its original level for a clear lead. The first 10.11 seconds of sudden death add `sudden-break.opus`. Music volume and mute apply to all three. The short winner jump uses the sound effects slider.
+
 ## Assignments
 
 | Arena | Tracks |
 |-------|--------|
 | Cart Rave (`classicRecord`) | `music.opus`, `song2.opus` |
-| The Storerooms (`backrooms`) | `storerooms.opus` |
+| The Storerooms (`backrooms`) | `storerooms.opus`, `storerooms2.opus` |
 | Sundial Station (`zanzibar`) | `song3.opus`, `song4.opus` |
+| Night Shift (`rooftop`) | `nightshift.opus`, `nightshift2.opus` |
+| Red Rock Rim (`slickrockDivide`) | `red-rock-rim.opus`, `red-rock-rim-2.opus` |
 | anything else (`testArena`, fallback) | `music.opus` |
 
 Files live in `public/sounds/`. Assignments are authored in

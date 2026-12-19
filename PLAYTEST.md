@@ -55,6 +55,12 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 2. Compare the music with the last ten seconds on both timers. Check mute and the Music and SFX sliders. Listen for clear speech during the countdown and the podium.
 3. Watch all three replay angles over three rounds. Skip first on the host and then on the guest. Check that only the local sound changes. Listen for one receipt per player. Start the next round and check that no sound carries over.
 
+### CINE-10 · Replay, winner and music on two PCs
+
+1. In the same Friends session, get within two points in the final 15 seconds. Tie before time runs out. Check that both players hear the build, the brief rest and the sudden death cue under the announcement.
+2. Compare the replay expressions, wheel motion and winning cart on both screens. Skip the replay on one PC only. The other PC must finish the replay. The winner should land as the title arrives. Check Steady Camera on one PC and listen for leftover sound on the rematch.
+3. Check the music slider and mute. Record the arena, build, input devices, volume and any difference between the two PCs.
+
 ### CINE-09 · Integrated carts and cinematics
 
 1. Use the [integrated build](docs/planning/camera-feel.md#cine-09--new-carts-and-cinematics) on two PCs. Check that both cameras arrive behind the correct cart. Use controllers to test turning, a hard ram, a fall and the return to driving. Check that the visor and face stay attached.
