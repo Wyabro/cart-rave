@@ -284,14 +284,17 @@ export function createRoundLifecycle(deps) {
     podiumGamepadButtonHeld = pressed;
   }
 
-/** Pre-round camera fly-over, sized to the active arena (see {@link resolveCinematicCountdownOverrides}). */
-function beginRoundFlyover() {
+/** Use the local GO time. A null time holds the first pose during the Solo loading fade. */
+function beginRoundFlyover(startsAtLocalMs) {
   // * PERF-WARM (§4): the round-start freeze lands AFTER carts-ready, on the first live
   // * render at this fly-over pose — outside every warm.* span. Arm the render probe so
   // * the next few frames' composer.render() is timed as `render.roundStart`; an F8
   // * longframe on those frames then names the render as the freeze owner.
   armRoundStartRenderProbe(8);
-  CameraMod.beginCinematicCountdown(camera, resolveCinematicCountdownOverrides());
+  const level = getCurrentLevelId();
+  const shot = level === "testArena" && isCheckoutPreview() ? "lastCheckout"
+    : level === "testArena" && isSlickrockPreview() ? "slickrockDivide" : level;
+  CameraMod.beginCinematicCountdown(camera, resolveCinematicCountdownOverrides(), shot, startsAtLocalMs);
 }
 
 /**
@@ -873,7 +876,7 @@ function startCountdown(startsAtLocalMs = getRoundClockNowMs() + CONFIG.round.co
     roundCountdownTimeoutId = null;
     if (GameState.getRoundState().phase === "countdown") startRunningAt(startsAtLocalMs);
   }, Math.max(0, startsAtLocalMs - getRoundClockNowMs()));
-  beginRoundFlyover();
+  beginRoundFlyover(startsAtLocalMs);
 }
 
 /**
@@ -905,7 +908,7 @@ function resumeCountdownAsNewHost() {
   }
 
   // * Re-arm pregame fly-over if host migration interrupted the prior client's cam.
-  beginRoundFlyover();
+  beginRoundFlyover(startsAtLocalMs);
   Netcode.sendHostRound();
   roundCountdownTimeoutId = setTimeout(() => {
     roundCountdownTimeoutId = null;
@@ -1090,6 +1093,8 @@ function handleSoloPauseOverlay(open) {
       if (state.phase === "countdown" && state.countdownStartedAtMs > 0) {
         GameState.setRoundCountdownStartedAtMs(state.countdownStartedAtMs + delta);
       }
+      const intro = camera?.userData?.cinematicState?.intro;
+      if (intro?.startsAtMs != null) intro.startsAtMs += delta;
       // * Run-6: the PA directive window rides performance.now(), not the round
       // * clock — shift it too or the chip drains/expires behind the Esc menu.
       shiftBlueLightTimersBy(delta);

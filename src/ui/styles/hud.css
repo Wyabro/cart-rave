@@ -33,6 +33,7 @@
      announcer.css came to claim the HUD "tops out at 20040" for months.)
 
        19985  CSS2D nametag renderer        main.js
+       19987  .arena-intro-title            this file
        19990  #game-touch-controls          touchControls.js
        20000  #hud                          this rule
        20010  #cr-softgl-notice             main.js
@@ -302,10 +303,68 @@
 #hud.hud-sudden-death .hud-status::before { top: -6px; }
 #hud.hud-sudden-death .hud-status::after { bottom: -6px; }
 
-/* Arena name card — an aisle-marker plate under the GET READY line during the
-   countdown; fades on GO. The skew keeps box-shadow honest (no clip-path). */
+/* CINE-02. Keep the center of the shot clear until the countdown. */
+.arena-titled #hud .hud-arena-splash,
+.arena-titled #hud .hud-status-kicker--pulse {
+  visibility: hidden;
+}
+.cart-label-layer {
+  transition: opacity 190ms ease 410ms;
+}
+.arena-opening .cart-label-layer {
+  opacity: 0;
+  transition: none;
+}
+.arena-intro-title {
+  position: fixed;
+  inset: 0;
+  z-index: 19987;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 0 8vh 5.3vw;
+  color: var(--intro-color);
+  background: radial-gradient(ellipse 77% 45% at bottom left, #04050ca6, transparent);
+  text-transform: uppercase;
+  text-shadow: 0 2px 14px #05070ccc;
+}
+.arena-intro-title span {
+  display: flex;
+  align-items: center;
+  gap: 1.1vw;
+  font: 400 min(1.7vw, 3.3vh) var(--display);
+  letter-spacing: 0.14em;
+}
+.arena-intro-title span::after {
+  content: "";
+  width: 7vw;
+  height: 2px;
+  background: linear-gradient(90deg, currentColor, transparent);
+}
+.arena-intro-title svg {
+  width: 1.55em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px #000a);
+}
+.arena-intro-title strong {
+  font: 400 min(6.6vw, 12vh)/1 var(--display);
+  color: #fffaf3;
+  text-shadow: 0 0.04em #05071680, 0 3px 20px #05070c88;
+}
+@media (max-aspect-ratio: 1/1) {
+  .arena-intro-title { padding-bottom: 13vh; }
+  .arena-intro-title span { font-size: 3.6vw; }
+  .arena-intro-title strong { font-size: 9vw; }
+}
+
+/* Keep the smaller arena name plate for short countdowns. */
 #hud .hud-arena-splash {
-  font-family: var(--hud-ui);
+  font-family: var(--display);
   font-size: clamp(1.1rem, 3vw, 1.8rem);
   font-weight: 900;
   letter-spacing: 0.24em;

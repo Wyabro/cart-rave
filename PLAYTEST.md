@@ -16,6 +16,11 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 3. Compare with Steady Camera on. Check that the view stays level during contact. Stop if you feel discomfort.
 4. Use **Copy settings** to save preferred values before you reload. Record the arena, display size and control device.
 
+### CINE-02 · Friends on two PCs
+
+1. In the next Friends test, check both screens from ready-up through GO. Each player must see the arena title and their own cart at the end of the countdown.
+2. Change arenas for the next round. Hold forward at GO. Check for a jump in the view or a change to the wrong cart. Record the arena, host or guest role and cart color if this occurs.
+
 ### GAME-13 / GAME-14 · Classic combat
 
 1. Use Solo Classic with 80% turning and Steady Camera. Keep the default settings unchanged for other profiles.

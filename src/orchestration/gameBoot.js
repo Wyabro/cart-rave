@@ -908,6 +908,9 @@ export function bootGameSystems(ctx) {
         // * so loading truly ends before the round starts. MP stays server-timed (below).
         soloCountdownDeferGen += 1;
         const deferGen = soloCountdownDeferGen;
+        // Hold the opening pose during the fade. Start the shot only after
+        // the loading screen clears, on the same clock as the countdown.
+        beginRoundFlyover(null);
         void whenModeEntryHidden().then(() => {
           // * Superseded by a newer solo entry (double game-start, or quit→restart before
           // * this waiter flushed) — the newer defer owns the countdown.
@@ -929,9 +932,8 @@ export function bootGameSystems(ctx) {
           if (Array.isArray(refs.allCartsRef)) {
             for (let i = 0; i < refs.allCartsRef.length; i += 1) teleportCartToSpawn(i);
           }
-          beginRoundFlyover();
-          // * CAM-READY-1: pulse GET READY through the 2s hold so it is not dead air.
-          // * Countdown digits use stamp key count-n — handoff without double-stamp mess.
+          beginRoundFlyover(getRoundClockNowMs() + SOLO_FLYOVER_PREROLL_MS + CONFIG.round.countdownMs);
+          // Keep the ready hold for openings without a title card.
           HUD.showReadyHold();
           setTimeout(() => {
             // * Same three guards: the pre-roll widens the window in which a quit, a
@@ -997,7 +999,7 @@ export function bootGameSystems(ctx) {
             if (Array.isArray(refs.allCartsRef)) {
               for (let i = 0; i < refs.allCartsRef.length; i += 1) teleportCartToSpawn(i);
             }
-            beginRoundFlyover();
+            beginRoundFlyover(starts);
             HUD.showReadyHold();
             // * Phase stays lobby through the hold, so a server countdownCancel has no
             // * countdown to clean up — netcode routes on this flag instead.
@@ -1090,7 +1092,7 @@ export function bootGameSystems(ctx) {
           // * nonHostCountdownApplyPending STAYS true across the hold: it is what routes a
           // * mid-hold room abort (host_round lobby→lobby, or countdownCancel) into
           // * onCountdownCancelled while our local phase is still lobby.
-          beginRoundFlyover();
+          beginRoundFlyover(startsAtLocalMs);
           HUD.showReadyHold();
           setTimeout(() => {
             if (applyGen !== nonHostCountdownApplyGen) return;
@@ -1104,7 +1106,7 @@ export function bootGameSystems(ctx) {
           nonHostCountdownApplyPending = false;
           stampRoundEntry();
           enterCountdownPhase();
-          beginRoundFlyover();
+          beginRoundFlyover(startsAtLocalMs);
         }
       })();
     }
@@ -1832,11 +1834,12 @@ export function bootGameSystems(ctx) {
     // * under `localCart?.body`, so pregame fly-overs silently failed when the local
     // * cart was missing or still mid-shatter. Podium is the same exclusivity rule.
     const camMode = CameraMod.getCameraMode(camera);
+    let trackLocal = false;
     if (camMode === CameraMod.CameraMode.CINEMATIC_PODIUM) {
       CameraMod.setCinematicPodiumTarget(camera, getWinnerWorldPos());
       CameraMod.updateCinematicPodium(camera, dt);
     } else if (camMode === CameraMod.CameraMode.CINEMATIC_COUNTDOWN) {
-      CameraMod.updateCinematicCountdown(camera, dt);
+      trackLocal = CameraMod.updateCinematicCountdown(camera, dt, getRoundClockNowMs(), localCart);
     } else if (localCart?.isShattering) {
       if (CameraMod.getCameraMode(camera) !== CameraMod.CameraMode.DEATH) {
         const deathPos = localCart._shatterDeathPos;
@@ -1869,15 +1872,17 @@ export function bootGameSystems(ctx) {
         CameraMod.endDeathCamera(camera);
         Input.resumeSteeringAfterRespawn();
       }
-      if (!inHitStop && localCart._displayReady) {
-        // Follow this frame's interpolated cart on Solo, host and guest. The
-        // camera measures height from the body center, not the mesh origin.
-        cameraCartPosition.copy(localCart._displayPos);
-        cameraCartPosition.y -= CONFIG.cart.visualOffset;
-        followCart(localCart, cameraCartPosition, localCart._displayQuat, dt, now);
-      }
+      trackLocal = !inHitStop && localCart._displayReady;
+    }
+    // Use the same interpolated local cart on both sides of GO. The mesh
+    // includes a visual offset, while the camera follows the body center.
+    if (trackLocal && localCart) {
+      cameraCartPosition.copy(localCart._displayPos);
+      cameraCartPosition.y -= CONFIG.cart.visualOffset;
+      followCart(localCart, cameraCartPosition, localCart._displayQuat, dt, now);
     }
 
+    HUD.updateArenaIntroTitle(camera.userData.cinematicState?.intro, camera.userData.followState?.steady);
     level.updateCameraVisibility?.(camera);
     frameCtx.dt = dt;
     },

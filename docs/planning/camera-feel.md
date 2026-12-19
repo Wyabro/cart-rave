@@ -26,3 +26,17 @@ All local evidence paths start in `.diag-captures/` in the camera worktree.
 Codex self-review passed. The new build passed `npm run qa` with 3,204 tests and both replays unchanged. See `qa-cart-sync.log`. The real Rapier test passed at all three rates. The largest pillar distance variation was 0.036 m.
 
 Wyatt checks [comfort](../../PLAYTEST.md) on a physical controller. Independent review and two-PC testing remain open.
+
+## CINE-02 · Arena openings
+
+1. [The six paths](../../src/ui/arenaIntroPaths.js) use seconds, camera position, aim and change in field of view. Each path turns with the actual spawn point. The camera uses the local connection's cart and the same displayed pose as the chase camera. It keeps the chase state current during the shot. The standard chase view takes over 140 ms before GO.
+2. [Game boot](../../src/orchestration/gameBoot.js) holds frame zero during the Solo loading fade. The opening then uses the existing 2 s hold and 3.6 s countdown. Friends clients use their local GO time. Late arrivals join the shot in progress. No clock, network, physics or steering changes.
+3. [Title cards](../../src/ui/arenaIntroTitle.js) use Road Rage. The Friends lobby clears during the opening and returns on cancellation. Steady Camera and reduced motion keep the driving view. The Last Checkout uses the existing local Solo preview.
+
+### Codex self-review
+
+1. [Camera tests](../../tests/input/arenaIntro.test.js) cover all six arenas and all four spawn bearings at 30, 60 and 120 Hz. They compare the camera to normal driving before and after GO. Additional checks cover delayed assignment, missing poses, reassignment, a repeated countdown, Steady Camera and the loading fade.
+2. Local evidence is in `.diag-captures/intro/` in the camera worktree. The silent Solo reel `review/openings.mp4` uses the browser test clock, WebGL High and 1080p. All six captures include the first driving inputs. At GO, the field of view stayed constant. Position changed by less than 1.5 mm and rotation by less than 0.006° between the two recorded frames. See `game-metrics.json`.
+3. Four local Friends clients ran in each of the five multiplayer arenas. All 80 checks passed. All 6,504 samples matched the assigned slot. See `four-*.log` and `four-*.jpg` for the title, 1 and GO in slot order. Initial screenshots showed the lobby over the title. After the fix, each client checked that the lobby was hidden. A separate [HUD test](../../tests/ui/readyHoldBanner.test.js) checks cancellation. The local Worker had no Cloudflare relay credentials.
+4. Portrait on The Last Checkout, ultrawide on Night Shift and reduced motion on Cart Rave passed. See `portrait-quiet.log`. Chrome confirmed WebGPU Ultra at 1080p on Cart Rave and The Last Checkout in `gpu.log`. The gallery and seek checks passed.
+5. Build index-bZdrcbAM.js and `npm run qa` passed. All 3,224 tests ran in 319 files. The Classic Record Solo and host replays matched at 200 and 600 steps. The Blue Light simulation completed 9,000 steps. See `game-build.log` and `game-qa.log`. [Two-PC play](../../PLAYTEST.md) and independent review remain open.

@@ -6424,7 +6424,8 @@ export function createBoothVisibility(bounds, rails, batches) {
   return (camera) => {
     let next = -1;
     const target = camera.userData.followState?.playerPosition;
-    if (camera.userData.cameraMode === "follow" && target) {
+    const intro = camera.userData.cinematicState?.intro;
+    if ((camera.userData.cameraMode === "follow" || intro?.tracking) && target) {
       ray.origin.copy(camera.position);
       ray.direction.subVectors(target, ray.origin);
       const lengthSq = ray.direction.lengthSq();

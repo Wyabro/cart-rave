@@ -304,7 +304,7 @@ describe("CAM-PT-MP-1 multiplayer fly-over pre-roll", () => {
   it("the host holds the arena when the anchor is further out than one countdown", () => {
     const host = hostBranch();
     expect(host).toMatch(/starts - now > CONFIG\.round\.countdownMs/);
-    expect(host).toMatch(/beginRoundFlyover\(\);/);
+    expect(host).toMatch(/beginRoundFlyover\(starts\);/);
     expect(host).toMatch(/HUD\.showReadyHold\(\);/);
     expect(host).toMatch(/hostMpHoldPending = true;/);
     // * Hands off at T−countdownMs, and still starts the countdown against the absolute
@@ -317,6 +317,7 @@ describe("CAM-PT-MP-1 multiplayer fly-over pre-roll", () => {
     const nonHost = nonHostBranch();
     expect(nonHost).toMatch(/startsAtLocalMs - now > CONFIG\.round\.countdownMs/);
     expect(nonHost).toMatch(/HUD\.showReadyHold\(\);/);
+    expect(nonHost).toMatch(/beginRoundFlyover\(startsAtLocalMs\);/);
     expect(nonHost).toMatch(/startsAtLocalMs - CONFIG\.round\.countdownMs - now/);
     // * The pre-roll branch must NOT clear the flag at arm time — netcode reads it to
     // * route a mid-hold abort while local phase is still lobby.

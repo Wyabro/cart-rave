@@ -3,6 +3,7 @@
  * FOV. One compositor moves between them without interpolating Euler angles.
  */
 import * as THREE from "three";
+import { advanceArenaIntro, composeArenaIntro, createArenaIntro } from "./ui/arenaIntroPaths.js";
 import { RAPIER } from "./physics/rapierInstance.js";
 
 export const CameraMode = {
@@ -365,7 +366,11 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   const base = camera.userData.baseFov;
   const wide = cfg.speedFovMax * (0.78 * s.speed + 0.22 * s.boost);
   const fov = steady ? Math.max(64, base) : Math.min(cfg.maxFov, base + wide) - punch;
-  present(camera, dt, fov, s.bank * cfg.maxRollDeg * DEG2RAD);
+  const intro = camera.userData.cinematicState?.intro;
+  const extraFov = intro && finitePoint(localCart?.spawn)
+    ? composeArenaIntro(intro, localCart.spawn, s.pos, s.aim, steady || motionPreference?.matches)
+    : 0;
+  present(camera, dt, fov + extraFov, s.bank * cfg.maxRollDeg * DEG2RAD);
 }
 
 const DEFAULT_CINEMATIC_CONFIG = {
@@ -392,8 +397,17 @@ function beginOrbit(camera, mode, config, target = null) {
   };
 }
 
-export function beginCinematicCountdown(camera, configOverrides) {
+export function beginCinematicCountdown(camera, configOverrides, levelId, startsAtMs) {
+  // The host enters twice, at the opening and again at digit 3. Preserve
+  // both the in-progress shot and the local chase state across that boundary.
+  const active = camera?.userData?.cinematicState?.intro;
+  if (active && active.levelId === levelId && Number.isFinite(startsAtMs)) {
+    active.startsAtMs = startsAtMs;
+    return;
+  }
   beginOrbit(camera, CameraMode.CINEMATIC_COUNTDOWN, { ...DEFAULT_CINEMATIC_CONFIG, ...configOverrides });
+  const orbit = camera?.userData?.cinematicState;
+  if (orbit) orbit.intro = createArenaIntro(levelId, startsAtMs);
 }
 
 /** Pure representative view for the shader and composer warm-up. */
@@ -416,7 +430,7 @@ function updateOrbit(camera, dt) {
   const s = camera.userData.followState;
   const { config, center, target } = orbit;
   center.lerp(target, 1 - Math.exp(-8 * dt));
-  orbit.angle += config.angularSpeed * dt;
+  if (!orbit.intro || !(s.steady || motionPreference?.matches)) orbit.angle += config.angularSpeed * dt;
   s.pos.set(Math.cos(orbit.angle) * config.radius, config.height,
     Math.sin(orbit.angle) * config.radius).add(center);
   s.aim.copy(center);
@@ -424,8 +438,30 @@ function updateOrbit(camera, dt) {
   present(camera, dt, camera.userData.baseFov);
 }
 
-export function updateCinematicCountdown(camera, dt) {
+// Return true when the caller should solve this frame via the ordinary
+// local chase path. Never substitute a different cart on an unassigned peer.
+export function updateCinematicCountdown(camera, dt, nowMs, localCart) {
+  const intro = camera?.userData?.cinematicState?.intro;
+  if (intro) {
+    advanceArenaIntro(intro, nowMs);
+    if (localCart?.body && localCart._displayReady && !localCart.isShattering
+      && finitePoint(localCart.spawn) && finitePoint(localCart._displayPos)
+      && finitePoint(localCart._displayQuat) && Number.isFinite(localCart._displayQuat.w)) {
+      if (!intro.tracking) {
+        intro.tracking = true;
+        const s = camera.userData.followState;
+        s.reset = true;
+        s.transition = null;
+        if (intro.waiting) startBlend(camera, 0.45);
+      }
+      return true;
+    }
+    // Hold the last good view through a transient gap in the slot table.
+    if (intro.tracking) return false;
+    intro.waiting = true;
+  }
   updateOrbit(camera, dt);
+  return false;
 }
 
 function returnToChase(camera, duration) {
@@ -442,6 +478,13 @@ function returnToChase(camera, duration) {
 }
 
 export function endCinematicCountdown(camera) {
+  // Already using the player's exact follow pose. Resetting here would
+  // freeze the boom at GO and lag behind the first steering input.
+  if (camera?.userData?.cinematicState?.intro?.landed) {
+    camera.userData.cameraMode = CameraMode.FOLLOW;
+    camera.userData.cinematicState = null;
+    return;
+  }
   returnToChase(camera, 0.65);
 }
 

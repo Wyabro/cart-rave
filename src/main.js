@@ -886,6 +886,7 @@ async function main() {
 
 
   labelRenderer = new CSS2DRenderer();
+  labelRenderer.domElement.classList.add("cart-label-layer");
   labelRenderer.setSize(window.innerWidth, window.innerHeight);
   labelRenderer.domElement.style.position = "fixed";
   labelRenderer.domElement.style.top = "0";

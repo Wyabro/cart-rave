@@ -39,6 +39,8 @@ import { announce } from "./announcer/announcerManager.js";
 import { gameStore } from "./stores/gameStore.js";
 import { settingsStore } from "./stores/settingsStore.js";
 import { ARENA_BY_ID } from "./levels/arenaCatalog.js";
+import { clearArenaIntroTitle } from "./ui/arenaIntroTitle.js";
+export { updateArenaIntroTitle } from "./ui/arenaIntroTitle.js";
 import { isCheckoutPreview } from "./levels/slickrockPreview.js";
 import { emblemForSlot, slotGlyphForIndex } from "./npcNames.js";
 import { isWorldBootstrapped } from "./bootstrap.js";
@@ -1686,7 +1688,9 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
   if (!screen) return;
 
   const isFriends = _options.detectGameMode?.() === "friends";
-  const active = roundPhase === "lobby" && !menuVisible && isFriends;
+  // Friends stays in the lobby phase during the opening. Remove its full
+  // screen dialog for the shot, then restore it if ready-up is cancelled.
+  const active = roundPhase === "lobby" && !menuVisible && isFriends && _lastBannerKey !== "ready-hold";
   if (!active) {
     if (!screen.hidden) screen.hidden = true;
     return;
@@ -3699,6 +3703,7 @@ export function addKillFeedEntry(actorName, actorColor, verb, targetName, target
  * directive chip stuck on multi-quickplay → menu.
  */
 export function hideGameplayElements() {
+  clearArenaIntroTitle();
   clearImpactFrame();
   clearIncomingRam();
   _optimisticReady = null;
