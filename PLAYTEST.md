@@ -116,6 +116,7 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 3. Check impact sparks, objective rings, debris, Blue Light messages and rematch cleanup. In the local Checkout preview check the register, paper bursts and two-second belt warning. Verify the direction from a stationary tile.
 4. On GFX-REG, check water flicker, heat and windows in motion. Repeat Sundial Medium on an idle GPU. Keep Wyatt's current crowd. Repeat the wall approach and low guards on the Night Shift candidate. Keep controller feel separate from automated clearance.
 5. For GFX-ROOM, record the CPU and GPU of a midrange PC. Use 1920 × 1080. Play The Storerooms in Classic with four carts on High and Ultra. Use Play Again on each tier. After each fall, check for missing or duplicate groceries. Record the clock time of pauses at the start, after falls and during the last five seconds. Keep Solo and Friends results separate. See the [automated timing check](docs/planning/gfx-room-hud.md#repeat-the-storerooms-check).
+6. For CART-FINISH, rotate all nine patterns in Customize. Check the transition from solid paint to foil. Check that only Cubes has rainbow edges. On Sundial Station, compare High and Ultra from the driving camera. After a fall, check the paint, glasses and face. Record any pause during the first boost or a return to play.
 
 Record build, controller, hardware, resolution, renderer, actual tier and route. Keep each failed check open in [TASKS.md](TASKS.md#open-issues).
 

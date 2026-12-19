@@ -1,6 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
+import { applyCartPattern } from "../../src/carts/cartPatterns.js";
+import { cartEmissiveIntensityForHex, emissiveRefHexForNeonHex } from "../../src/utils.js";
 import {
   applyRaveGltfColorToCache,
   applyRaveGltfLeaderGlow,
@@ -162,12 +164,20 @@ describe("FIX-EMISSIVE — classic carts carry a dimmer trim", () => {
   });
 
   it("9. keeps the patterned valley lift independent from the shared cart base", () => {
-    const patterns = readFileSync(
-      new URL("../../src/carts/cartPatterns.js", import.meta.url),
-      "utf8",
-    );
-    expect(patterns).toContain("const PATTERN_OVERLAY_TINT_SCALE = 0.38;");
-    expect(patterns).toContain("multiplyScalar(PATTERN_OVERLAY_TINT_SCALE);");
-    expect(patterns).toContain("PATTERN_OVERLAY_TINT_SCALE * emissiveIntensity");
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshPhysicalMaterial());
+    frame.name = "CartFrame";
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) });
+    try {
+      const intensity = cartEmissiveIntensityForHex(emissiveRefHexForNeonHex(NEON), 0.4);
+      for (const [id, scale] of [["stripes", 0.38], ["bolt", 0.11], ["checker", 0.38]]) {
+        applyCartPattern(frame, id, NEON);
+        const u = frame.material.userData.cartPatternUniforms;
+        const expected = new THREE.Color(NEON).multiplyScalar(scale);
+        expect(u.uPatternTint.value.g).toBeCloseTo(expected.g, 6);
+        expect(u.uPatternEmissive.value.g).toBeCloseTo(expected.g * intensity, 6);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

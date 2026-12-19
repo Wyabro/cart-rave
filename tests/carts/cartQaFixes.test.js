@@ -94,19 +94,22 @@ describe("src/carts QA regression suite", () => {
       expect(satin.isCanvasTexture).toBe(true);
       expect(u.uPatternRepeat.value).toBe(1);
       expect(u.uPatternStrength.value).toBeGreaterThan(0);
-      for (const id of ["bolt", "honeycomb", "diamond", "cubes"]) {
+      for (const id of ["stripes", "checker", "dots", "waves", "bolt", "honeycomb", "diamond", "cubes"]) {
         paint(id);
         const texture = u.uPatternMask.value;
         expect(texture).not.toBe(satin);
-        expect(u.uFoilStrength.value).toBe(1);
+        expect(u.uFoilStrength.value).toBe(Number(id !== "stripes" && id !== "checker"));
+        expect(u.uFoilPrism.value).toBe(Number(id === "cubes"));
         paint(id, false);
         expect(u.uPatternMask.value).toBe(texture);
         expect(u.uFoilStrength.value).toBe(0);
+        expect(u.uFoilPrism.value).toBe(0);
       }
       paint("cubes");
       paint("classic");
       expect(u.uPatternMulticolor.value).toBe(0);
       expect(u.uFoilStrength.value).toBe(0);
+      expect(u.uFoilPrism.value).toBe(0);
       expect(u.uPatternMask.value).toBe(satin);
       expect(mesh.material.userData.cartPatternEnabled).toBe(false);
     } finally {

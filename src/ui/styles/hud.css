@@ -2047,6 +2047,9 @@
 #hud .hud-boost-track::after {
   content: "";
   position: absolute;
+  /* Keep the static stripes on their own layer. Chrome can otherwise
+     stall the first time the moving fill's glow reaches this gradient. */
+  will-change: transform;
   top: 0;
   right: 0;
   bottom: 0;

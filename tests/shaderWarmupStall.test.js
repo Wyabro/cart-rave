@@ -41,7 +41,7 @@ describe("PORT-02B-SHADER / PORT-03A warm-up RT, mirror pass & respawn cache par
 
   it("uses the same Ultra cart scope at warmup, rebuild and shatter cleanup", () => {
     const rebuild = entitiesSrc.slice(entitiesSrc.indexOf("function rebuildCartVisualsIntoRoot"), entitiesSrc.indexOf("// * FIX-EMISSIVE — unconditional"));
-    expect(entitiesSrc).toContain('level === "classicRecord" || level === "rooftop" || level === "backrooms"');
+    expect(entitiesSrc).toContain('level === "classicRecord" || level === "rooftop" || level === "backrooms" || level === "zanzibar"');
     expect(levelOrchSrc).toContain("Entities.shouldWarmCartFrames()");
     expect(rebuild).toContain("shouldWarmCartFrames()");
     expect(entitiesSrc).toContain("const oldFrame = sceneRef && cart.mesh && shouldWarmCartFrames()");

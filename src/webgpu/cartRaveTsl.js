@@ -832,7 +832,7 @@ export function createRecordReflectorTsl(geo, opts) {
 
 // Match FOIL_VERTEX_GLSL and FOIL_EMISSIVE_GLSL. Compute the three groove
 // tangents per vertex, then select the direction using the printed mask.
-function cartFoil(sample, u) {
+function cartFoil(sample, u, tile) {
   const world = (v) => normalize(modelWorldMatrix.mul(vec4(v, 0)).xyz);
   /** @param {import("three/webgpu").Node<"vec3">} v @param {import("three/webgpu").Node<"vec3">} fallback */
   const unitOr = (v, fallback) => {
@@ -862,12 +862,18 @@ function cartFoil(sample, u) {
       const view = normalize(cameraPosition.sub(positionWorld));
       const q = light.add(view);
       const phase = fract(abs(dot(q, t)).mul(float(u.uFoilPitch).div(1000)));
-      const wavelength = phase.mul(FOIL_LAMBDA_SPAN_NM).add(FOIL_LAMBDA_MIN_NM);
+      const wavelength = phase.mul(FOIL_LAMBDA_SPAN_NM).add(FOIL_LAMBDA_MIN_NM).toVar();
       const groove = unitOr(cross(normal, t), vec3(0));
       const along = dot(q, groove).div(FOIL_SIGMA);
       const front = step(0, dot(normal, light)).mul(step(0, dot(normal, view)));
-      const weight = exp(along.mul(along).mul(-0.5)).mul(front)
-        .mul(float(u.uFoilMask)).mul(float(u.uFoilStrength)).mul(float(u.uFoilGain));
+      const coverage = exp(along.mul(along).mul(-0.5)).mul(front).toVar();
+      If(u.uFoilPrism.greaterThan(0.5), () => {
+        const sweep = fract(tile.x.add(tile.y).add(dot(normal, vec3(0.29, 0, 0.37))).add(abs(dot(q, t)).mul(0.25)));
+        const edge = smoothstep(0.22, 0.85, sample.g);
+        wavelength.assign(mix(wavelength, abs(sweep.mul(2).sub(1)).mul(240).add(420), edge));
+        coverage.assign(max(coverage, edge));
+      });
+      const weight = coverage.mul(float(u.uFoilMask)).mul(float(u.uFoilStrength)).mul(float(u.uFoilGain));
       /** @param {number} a @param {number} b @param {number} c @param {number} d */
       const band = (a, b, c, d) => smoothstep(a, b, wavelength)
         .mul(float(1).sub(smoothstep(c, d, wavelength)));
@@ -910,9 +916,10 @@ export function upgradeCartMaterialToTsl(mesh, patternUniforms, useUv1) {
   const u = {};
   const keys = Object.keys(patternUniforms).filter((key) => key !== "uPatternMask");
   for (const key of keys) u[key] = uniform(patternUniforms[key].value);
-  const mask = hasPatUv ? texture(maskTex, uv(useUv1 ? 1 : 0).mul(u.uPatternRepeat)) : null;
+  const tile = hasPatUv ? uv(useUv1 ? 1 : 0).mul(u.uPatternRepeat) : vec2(0);
+  const mask = hasPatUv ? texture(maskTex, tile) : null;
   const sample = mask ? mask.rgb : vec3(1);
-  const foil = cartFoil(sample, u);
+  const foil = cartFoil(sample, u, tile);
   const weights = sample.mul(u.uPatternStrength);
   const coverage = min(weights.r.add(weights.g).add(weights.b), 1);
   const valley = float(1).sub(sample.r).mul(u.uPatternStrength);

@@ -24,13 +24,13 @@ export const CART_PATTERNS = {
   stripes: { label: "Stripes", description: "Racing stripes with notched edges" },
   checker: { label: "Checker", description: "A waving checkered flag" },
   // * Keep this historical id: existing saved Dots selections now load as Maze.
-  dots: { label: "Maze", description: "Intricate dark maze lines" },
-  waves: { label: "Waves", description: "Ripple bands" },
+  dots: { label: "Maze", description: "Paired circuit paths with foil edges" },
+  waves: { label: "Waves", description: "Curling waves with foil crests" },
   // Keep the original IDs for saved choices, unlock progress and multiplayer.
-  bolt: { label: "Storm", description: "Forked lightning in a storm cloud" },
+  bolt: { label: "Storm", description: "Bright bolts with trailing sparks" },
   honeycomb: { label: "Orbit", description: "Ringed planets and stars" },
   diamond: { label: "Diamond Weave", description: "Interlaced ribbons with cut gems" },
-  cubes: { label: "Cubes", description: "Cubes with bright edges and deep shadows" },
+  cubes: { label: "Cubes", description: "Crystal cubes with rainbow edges and floating cores" },
 };
 
 const CART_COLOR_HEXES = Object.values(CART_COLORS).map(({ hex }) => hex);
@@ -132,11 +132,11 @@ function cubesFamilyAccents(base) {
   const [h, s, l] = rgbToHsl(base);
   const [r, g, b] = rgb(base);
   const shade = (
-    (Math.round(r * 0.42) << 16)
-    | (Math.round(g * 0.42) << 8)
-    | Math.round(b * 0.42)
+    (Math.round(r * 0.245) << 16)
+    | (Math.round(g * 0.245) << 8)
+    | Math.round(b * 0.245)
   ) >>> 0;
-  return [base, hslToHex(h - 25, s, l), shade];
+  return [base, hslToHex(h - 26, s, l + (1 - l) * 0.84), shade];
 }
 
 /**
@@ -235,7 +235,7 @@ export function sampleFoilLobe(sample) {
 
 /**
  * Selected cart neon plus two accents for a multicolor pattern.
- * Orbit picks contrasting roster colors. Diamond Weave uses light and dark ribbons.
+ * Orbit uses a deep sky and contrasting rings. Diamond Weave uses light and dark ribbons.
  * Cubes paints filled faces, so its accents stay in the selected neon family.
  * @param {string} patternId
  * @param {number} neonHex
@@ -250,14 +250,14 @@ export function getPatternAccentHexes(patternId, neonHex) {
   if (id === "diamond") {
     // Dark satin ribbon under a pale, cool ribbon. Keep both near the chosen hue.
     const [h, s, l] = rgbToHsl(base);
-    return [base, hslToHex(h - 32, s, l * 0.68), hslToHex(h - 18, s, l + (1 - l) * 0.74)];
+    return [base, hslToHex(h - 25, s, l * 0.42), hslToHex(h - 18, s, l + (1 - l) * 0.74)];
   }
 
-  // Offset the planets and rings from the nearest roster color.
+  // Orbit. Put each planet in a darker shade of its own sky.
+  const [h, s, l] = rgbToHsl(base);
   const nearest = nearestCartColorIndex(base);
   const firstAnchor = CART_COLOR_HEXES[(nearest + 1) % CART_COLOR_HEXES.length];
-  const secondAnchor = CART_COLOR_HEXES[(nearest + 3) % CART_COLOR_HEXES.length];
-  return [base, blendHex(base, firstAnchor, 0.9), blendHex(base, secondAnchor, 0.9)];
+  return [base, hslToHex(h - 25, s, l * 0.45), blendHex(base, firstAnchor, 0.88)];
 }
 
 /** @param {number} hex @returns {string} */
@@ -299,22 +299,19 @@ function patternMaskTileSvg(patternId, patternUid) {
         <path d="M0 0Q2.5 3 5 2V7Q2.5 8 0 5Z M5 7Q7.5 6 10 5V10Q7.5 11 5 12Z M5 -3Q7.5 -4 10 -5V0Q7.5 1 5 2Z M10 0Q12.5 -3 15 -2V3Q12.5 2 10 5Z M10 10Q12.5 7 15 8V13H10Z M15 3Q17.5 4 20 5V10Q17.5 9 15 8Z" fill="black"/>
       </pattern>`;
     case "dots":
-      return `<pattern id="${uid}-tile" width="64" height="64" patternUnits="userSpaceOnUse">
-        <rect width="64" height="64" fill="white"/>
-        <path d="M16 0 V16 H32 M32 16 H48 V32 M0 48 H16 V64 M48 32 V48 H64" fill="none" stroke="black" stroke-width="7" stroke-linecap="square" stroke-linejoin="miter"/>
+      return `<pattern id="${uid}-tile" width="16" height="16" patternUnits="userSpaceOnUse">
+        <rect width="16" height="16" fill="white"/>
+        <path d="M0 4H5L8 7V12H16 M0 8H2L4 10V16 M4 0V1L7 4H12V9H16" fill="none" stroke="black" stroke-width="2.5"/>
       </pattern>`;
     case "waves":
-      return `<pattern id="${uid}-tile" width="24" height="16" patternUnits="userSpaceOnUse">
-        <rect width="24" height="16" fill="white"/>
-        <path d="M0 4 Q6 0 12 4 T24 4 L24 12 Q18 8 12 12 T0 12 Z" fill="black"/>
+      return `<pattern id="${uid}-tile" width="16" height="10" patternUnits="userSpaceOnUse">
+        <rect width="16" height="10" fill="white"/>
+        <path d="M0 7C5 7 6 -3 14 2Q17 6 11 6Q13 1 8 6Q4 10 0 10Z" fill="black"/>
       </pattern>`;
     case "bolt":
-      // * Compact jagged forked bolt sized to the basket band so the chip/menu-cart preview
-      // * matches the other patterns' scale (the live 3D cart uses the richer procedural mask).
       return `<pattern id="${uid}-tile" width="16" height="14" patternUnits="userSpaceOnUse">
         <rect width="16" height="14" fill="white"/>
-        <path d="M9 0 L5 6 L10 7 L7 14" fill="none" stroke="black" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M10 7 L14 10" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M8 0H15L9 5H14L1 14L6 8H2Z M2 1L3 3L5 4L3 5L2 7L1 5L0 4L1 3Z" fill="black"/>
       </pattern>`;
     default:
       return "";
@@ -349,10 +346,11 @@ function multicolorTileSvg(patternId, patternUid, colors) {
         <path d="M8 -4L11 0L8 4L5 0Z M8 12L11 16L8 20L5 16Z" fill="${accentA}"/>
       </pattern>`;
     case "cubes":
-      return `<pattern id="${uid}-tile" width="12" height="18" patternUnits="userSpaceOnUse">
-        <path d="M0 3L6 6V12L0 9Z M6 -6L12 -3V3L6 0Z M6 12L12 15V21L6 18Z" fill="${accentB}"/>
-        <path d="M6 6L12 3V9L6 12Z M0 -3L6 -6V0L0 3Z M0 15L6 12V18L0 21Z" fill="${accentA}"/>
-        <path d="M3 3L6 1.5 M9 12L12 10.5" stroke="white" stroke-width="1"/>
+      return `<pattern id="${uid}-tile" width="16" height="16" patternUnits="userSpaceOnUse">
+        <path d="M8 1L15 5V11L8 15L1 11V5Z" fill="${accentB}" stroke="${accentA}" stroke-width="1.5"/>
+        <path d="M8 4L12 6L8 8L4 6Z" fill="${accentA}"/>
+        <path d="M4 6L8 8V12L4 10Z" fill="${base}"/>
+        <path d="M12 6L8 8V12L12 10Z" fill="${accentA}" opacity=".6"/>
       </pattern>`;
     default:
       return "";

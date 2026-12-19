@@ -234,7 +234,7 @@ function setupCartVisuals(scene, color, themeId, sunglassesStyle) {
 /** Keep Ultra cart pipelines ready at both play entry and respawn. */
 export function shouldWarmCartFrames() {
   const level = getCurrentLevelId();
-  return level === "classicRecord" || level === "rooftop" || level === "backrooms";
+  return level === "classicRecord" || level === "rooftop" || level === "backrooms" || level === "zanzibar";
 }
 
 /**

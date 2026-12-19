@@ -1,5 +1,34 @@
 # GFX-13 · Cart Rave match and loading tests
 
+## CART-FINISH · Sundial Station Ultra
+
+Codex self-review on 19 December 2026. Local Chrome 159 with WebGPU on an RTX 4090 at 1920 × 1080. All eight Solo Classic rounds reached the podium after 150 seconds. Each had one scripted driver and three Hard bots. Bot paths and system load varied. These are live drives. Average FPS alone cannot isolate a change in cost.
+
+Sundial rebuilt each shattered cart with a new material. The renderer sometimes requested a new graphics pipeline when the frame came into view. The WebGPU call returned quickly. Waiting for the queue after the call exposed the delay that the earlier test missed. Sundial now uses the existing hidden warmup and retains each compatible frame material on respawn. The material still reads the current cart colors, wear and pattern.
+
+| Local diagnostic bundle | Rounds | Reused / rebuilt | Cart pipeline requests during play | Gaps over 100 ms | Of these, near a cart request |
+|---|---:|---:|---:|---:|---:|
+| Original dafa2755 · index-BOiSiWnd | 4 | 0 / 140 | 29 | 11 | 7 |
+| New art with previous rebuild behavior · index-YvIGJn9Y | 1 | 0 / 37 | 7 | 3 | 3 |
+| New art and reuse · index-19p2Lpzw | 2 | 61 / 61 | 0 | 2 | 0 |
+| Reuse plus boost meter layer · index-DhXoGSRD | 1 | 38 / 38 | 0 | 0 | 0 |
+
+1. In the new art control, requests preceded gaps of 176, 155 and 157 ms by 8–16 ms. The queue callbacks took 158 ms each. The drawing work on the main thread took 3–6 ms. Queue times include scheduling and any earlier work. They cannot measure driver compilation in isolation.
+2. Separate CPU stalls also occurred. The original 373 ms gap coincided with 100% system CPU and a 535 ms interval on an independent 100 ms timer. Two more gaps of 132 and 230 ms coincided with 100% CPU. The old 636 ms recording lacked these probes. Its cause remains open.
+3. In the two rounds with reuse, no gap exceeded 47 ms after the first three seconds. The Storm run still had two 136 ms gaps during the opening. System CPU use reached 100% and 93%. The Cubes run averaged 207 frames per second. Its worst gap was 84.7 ms during the first charge.
+
+### First boost on Sundial
+
+A separate Chrome trace showed a 67 ms raster flush during the first boost charge. A raster flush sends painted parts of the screen to the GPU. The game thread was mostly idle. In a short control the first charge stalled for 71.5 ms at 74%. Moving the charge 550 ms later moved the stall from 2.41 to 2.96 seconds. It lasted 77.3 ms at the same 74%.
+
+Eight short openings compared the peak interval from 100 ms before to 200 ms after the meter reached 70%. The three ordinary meter runs peaked at 5.7, 77.3 and 71.5 ms. Hiding the meter, removing its stripe gradient or isolating the fill each peaked at 5.7 ms. Asking Chrome to keep the static stripes on their own layer peaked at 5.8 and 5.6 ms. The game keeps the stripes and uses that last option. The meter test did not change boost timing or inputs in the game build.
+
+The final full Cubes round with both changes averaged 206 frames per second. The worst gap was 38.9 ms. Between 2.25 and 2.56 seconds the worst interval fell from 84.7 to 6.0 ms in the two Cubes rounds. Neither had any new cart frame pipeline requests. One full round with both changes cannot rule out intermittent stalls.
+
+The test counted requests for the cart frame shader, including the first visible frame. A nearby request started up to 25 ms before a gap or within the first 5 ms of it. Reuse compares each slot's material ID after a mesh change with its starting ID. The original overlap test included three extra Chrome capture windows. Its two long gaps occurred inside and outside those windows. The same delay occurred in isolated matches.
+
+Local evidence in `.diag-captures/cart-look/replica/runway/` includes `performance.html`, `timing.json`, full round logs, and separate captures. Timing probes differ by run. Keep Friends, midrange hardware and independent review open.
+
 ## Ultra frame reuse · 0601d79a and local GFX-13 changes
 
 Respawn rebuilt the cart frame with a new Three.js shader graph. Chrome sometimes requested new render pipelines for the frame and its reflection. In the earlier 33086c5c diagnostic trace, two Material_tripo_part_0 requests followed a respawn. Chrome spent 708 ms in a WebGPU command flush within a 755 ms gap at 99.8 s. The trace measures GPU process time. It cannot isolate driver compilation from other queued work.
