@@ -115,7 +115,7 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 2. Compare the same route on High WebGL and Ultra WebGPU. Check the vinyl sweep and close flashes, shelf lights and pit, rooftop windows and steam, desert heat and dust, and ocean and lamp. Record each arena separately. Check reduced motion and flashes off.
 3. Check impact sparks, objective rings, debris, Blue Light messages and rematch cleanup. In the local Checkout preview check the register, paper bursts and two-second belt warning. Verify the direction from a stationary tile.
 4. On GFX-REG, check water flicker, heat, windows and crowd in motion. Repeat the wall approach and low guards on the Night Shift candidate. Keep controller feel separate from automated clearance.
-5. For GFX-ROOM, use a named midrange PC at 1920 × 1080. Play The Storerooms in Classic with four carts on High and Ultra. Use Play Again on each tier. Record pauses at the start, after falls and during the last five seconds. Note the clock time for each pause. Keep Solo and Friends results separate. See the [automated timing check](docs/planning/gfx-room-hud.md#repeat-the-storerooms-check).
+5. For GFX-ROOM, record the CPU and GPU of a midrange PC. Use 1920 × 1080. Play The Storerooms in Classic with four carts on High and Ultra. Use Play Again on each tier. After each fall, check for missing or duplicate groceries. Record the clock time of pauses at the start, after falls and during the last five seconds. Keep Solo and Friends results separate. See the [automated timing check](docs/planning/gfx-room-hud.md#repeat-the-storerooms-check).
 
 Record build, controller, hardware, resolution, renderer, actual tier and route. Keep each failed check open in [TASKS.md](TASKS.md#open-issues).
 
