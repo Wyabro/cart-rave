@@ -109,6 +109,7 @@ import { dispatchKOEvent } from "../scoring/koReactors.js";
 import { armSpillBoost, grantLifeCargoForSlot, shiftCargoLatchBy, stripLifeCargo } from "../cargoLoad.js";
 import { initBlueLight, getBlueLightView, getZoneWireState, applyZoneWireState } from "../modes/blueLightSpecial.js";
 import { getActiveRulesetId } from "../modes/ruleset.js";
+import { getCupMatch } from "../progression/shiftCups.js";
 import { initCheckoutRush, getCheckoutRush } from "../modes/checkoutRound.js";
 import { clearCheckoutVisuals } from "../modes/checkoutVisuals.js";
 import {
@@ -1567,7 +1568,12 @@ export function bootGameSystems(ctx) {
   });
 
 
-  resultsUi.playAgain.addEventListener("click", onHostPlayAgainClick);
+  resultsUi.playAgain.addEventListener("click", () => {
+    if (!getCupMatch()) return onHostPlayAgainClick();
+    podiumAutoContinue.clear();
+    gameSession.returnToMenu({ reason: "results" });
+    document.getElementById("cr-cup-open")?.click();
+  });
 
 
   // --- Simulation loop (fixed timestep) ---

@@ -87,6 +87,10 @@ const PERSONALITY_PROFILES = {
  * @returns {typeof PERSONALITY_PROFILES["aggressor"]}
  */
 export function getNpcPersonality(identifier) {
+  // Solo Cup rivals use existing tactics without joining the random NPC pool.
+  if (identifier === "Karen") return PERSONALITY_PROFILES.aggressor;
+  if (identifier === "Kevin") return PERSONALITY_PROFILES.chaotic;
+  if (identifier === "Wayne") return PERSONALITY_PROFILES.lurker;
   if (typeof identifier === "string" && NPC_NAME_PERSONALITY[identifier]) {
     return PERSONALITY_PROFILES[NPC_NAME_PERSONALITY[identifier]];
   }

@@ -1,8 +1,8 @@
 # Shift Cups · Solo campaign decisions
 
-**CAMP-00 · December 19, 2026 · Design agreed with Wyatt. Implementation pending.** Spoilers through the secret ending.
+**CAMP-00 · December 19, 2026 · Design agreed with Wyatt.** The local CAMP-01 prototype reaches qualification for Gary. Spoilers through the secret ending.
 
-Start with [the work order](shift-cups-work.md) for the next build. Use [the cast](shift-cups-cast.md) for art, animation, combat and character lines. Use [story and production](shift-cups-production.md) for scripts, travel, audio and the reveal. [Current code and proposed saves](../../src/progression/README.md) live separately.
+Start with [the work order](shift-cups-work.md) for the next build. Use [the cast](shift-cups-cast.md) for art, animation, combat and character lines. Use [story and production](shift-cups-production.md) for scripts, travel, audio and the reveal. See [current code and saves](../../src/progression/README.md).
 
 A new shopping cart accidentally enters a deadly serious retail championship. The player learns to drive, makes enemies, wins a trophy and uncovers a corporate conspiracy. The cart attendant wants to go home.
 
@@ -59,7 +59,7 @@ The parking lot is a special encounter. It adds no public arena or multiplayer s
 
 1. Play five matches across Classic, Blue Light Special and Checkout Rush. Each chapter has three home matches and two away. The full championship has 30 regular matches and six home bosses.
 2. Give first through fourth place **10 / 7 / 4 / 1** Cup points. Keep knockouts, zone points and banked groceries as separate match statistics. A normal four-place match awards 22 points in total.
-3. After five matches the top two qualify. Let the player improve any individual result from the schedule. Never require a full chapter restart. Show the effect on all four standings. See [proposed tie and retry handling](shift-cups-work.md#decisions-still-open).
+3. After five matches the top two qualify. Let the player replay any finished match. A better place replaces the result for all four carts. A tie or worse place keeps the previous result. Never require a full chapter restart. Show the effect on all four standings. See the [prototype tie rules](../../src/progression/README.md#follow-a-result).
 4. After a boss phase, save a checkpoint. On defeat, offer a phase retry or a voluntary restart of the fight. Remember the loss for dialogue. Track no-retry victories separately from normal wins.
 5. Save progress across restarts. Keep earned items, memories, challenge credit and accepted results distinct. Returning to ordinary Solo or Friends must leave the championship intact.
 
@@ -74,7 +74,7 @@ The parking lot is a special encounter. It adds no public arena or multiplayer s
 | 5 | Home · The Storerooms | Checkout Rush |
 | Finale | Home · The Storerooms | Gary |
 
-Checkout Rush currently has a separate Cart Rave Solo prototype. Matches 4 and 5 need additional arena support. A first rules test can put Checkout Rush on Cart Rave, Classic on Night Shift and Blue Light at home. Record that substitution. Keep the final schedule open for playtesting.
+The local CAMP-01 test uses Checkout Rush on Cart Rave for match 3, Classic on Night Shift for match 4 and Blue Light at home for match 5. The draft above needs Checkout Rush support on two more arenas. Keep the final schedule open for playtesting.
 
 **Occasional event ideas.** Fragile Goods increases spill risk with cargo. Double Coupons doubles scoring during announced windows. Clearance Sale escalates grocery drops. Closing Time proposed shorter, intense matches. The game has a shared 150-second rule. Keep that rule. Test a closing rush within the round if Wyatt chooses this event. These modifiers stay distinct from optional Friends Specials.
 

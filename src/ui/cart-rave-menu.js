@@ -1406,6 +1406,11 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
    * @returns {boolean} True if an overlay was closed.
    */
   function closeActiveOverlay() {
+    const cup = /** @type {HTMLDialogElement | null} */ (document.querySelector("#cr-cup-screen[open]"));
+    if (cup) {
+      cup.close();
+      return true;
+    }
     if (howtoScreen?.style.display === 'flex') {
       closeHowToScreen({ userDismissed: true });
       return true;
@@ -2532,7 +2537,9 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   // Use the same Solo selection as deep links. Shared rooms resolve their own rules.
   const soloRules = $("cr-solo-rules");
-  soloRules?.querySelectorAll("button").forEach((button) => {
+  const cupButton = $("cr-cup-open");
+  if (cupButton) cupButton.hidden = !canPlayCheckout("classicRecord");
+  soloRules?.querySelectorAll("button[data-rule]").forEach((button) => {
     button.addEventListener("click", () => {
       const url = new URL(window.location.href);
       if (button.dataset.rule === "blueLightSpecial") url.searchParams.set("rules", "blueLight");
@@ -2554,7 +2561,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     if (soloRules) {
       soloRules.hidden = cmd !== "solo";
       if (cmd === "solo") {
-        soloRules.querySelectorAll("button").forEach((button) => {
+        soloRules.querySelectorAll("button[data-rule]").forEach((button) => {
           if (button.dataset.rule === "checkoutRush") button.hidden = !canPlayCheckout(pagerLevelId());
           button.setAttribute("aria-pressed", String(button.dataset.rule === rule));
         });
@@ -2587,6 +2594,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   function isMenuOverlayOpen() {
+    if (document.querySelector("#cr-cup-screen[open]")) return true;
     return ["cr-customize-screen", "cr-howto-screen", "cr-challenges-screen", "cr-settings-screen"]
       .some((id) => {
         const el = $(id);

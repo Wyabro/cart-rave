@@ -1,4 +1,5 @@
 import { recordTimerResult } from "../regulation.js";
+import { getCupMatch, rankPodiumSlots, recordCupPodium } from "../progression/shiftCups.js";
 // roundLifecycle.js — countdown → running → podium → rematch (MAIN-1 Lever D)
 // Mechanical extract from main(); round-lifecycle state lives here. Teardown/bridge
 // keys are returned as bound methods for buildSessionBridgeContext (gameSession does not own them).
@@ -119,6 +120,7 @@ export function createRoundLifecycle(deps) {
 
   /** @type {string | null} Dedupe key so host endRound + redelivered MSG.round never double-count. */
   let lastPodiumStatsRoundKey = null;
+  let runningCupAttempt = null;
 
   /**
    * Records end-of-round match history and local personal stats at podium entry.
@@ -148,6 +150,12 @@ export function createRoundLifecycle(deps) {
     }
 
     const mySlotIdx = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
+    if (getCupMatch()) {
+      recordCupPodium({
+        attemptId: runningCupAttempt, mode: detectGameMode(), levelId: getCurrentLevelId(), slots: Netcode.getNetSlots(),
+        playerSlot: mySlotIdx, winner: winnerSlotIndex, scores,
+      });
+    }
     const roundEvents = localRoundProgressionEvents({
       localSlotIndex: mySlotIdx,
       winnerSlotIndex,
@@ -528,7 +536,7 @@ function updateResultsOverlay() {
     playAgain.classList.toggle("cc-btn--disabled", !isHost);
     if (isHost) {
       playAgain.removeAttribute("aria-disabled");
-      playAgain.textContent = "PLAY AGAIN";
+      playAgain.textContent = getCupMatch() ? "STANDINGS" : "PLAY AGAIN";
     } else {
       // * Arm a local auto-continue estimate so non-hosts see a countdown, not a
       // * dead "WAITING FOR HOST…" with no sense of when the next round starts.
@@ -580,13 +588,7 @@ function updateResultsOverlay() {
     const scoreRows = [];
     // * Winner pinned first explicitly — under Sudden Death they can
     // * hold a lower score than a fallen rival, so score-desc alone isn't enough.
-    const rankedSlots = [0, 1, 2, 3].sort((a, b) => {
-      const aWin = winnerIdx !== "draw" && winnerIdx === a;
-      const bWin = winnerIdx !== "draw" && winnerIdx === b;
-      if (aWin !== bWin) return aWin ? -1 : 1;
-      const byScore = Number(scores[b] ?? 0) - Number(scores[a] ?? 0);
-      return byScore !== 0 ? byScore : a - b;
-    });
+    const rankedSlots = rankPodiumSlots(winnerIdx, scores);
     // * 7g podium — one column per slot, block height by finish (design ratios
     // * 250/170/120/80 scaled to the panel). Winner reads magenta + crown, the
     // * local player cyan, everyone else a hairline.
@@ -817,6 +819,7 @@ function startRunningAt(startedAtMs) {
   // * running ~a clock-skew early (startCountdown/resumeCountdownAsNewHost
   // * already guard with isHost; this entry point did not).
   if (!Netcode.getIsHost()) return;
+  runningCupAttempt = getCupMatch()?.id ?? null;
   setIsNewPersonalBest(false);
   cancelLastCartStandingFinish();
   GameState.setRoundEndReason(null);

@@ -1,4 +1,8 @@
 import { isCheckoutPreview, isSlickrockPreview } from "../levels/slickrockPreview.js";
+import { getCupScreenModel, launchCupMatch, changeCupDifficulty, leaveCupMatch } from "../progression/shiftCups.js";
+import { canPlayCheckout } from "../modes/ruleset.js";
+import { renderCupScreen } from "../ui/cupScreen.js";
+import "../ui/styles/cupScreen.css";
 // menuPlayEntry.js — menu / play entry, music unlock, touch visibility (MAIN-1 Lever G)
 // Mechanical extract from main(); bootstrap hooks + initMenu / commitMenuHiddenForGame unchanged.
 
@@ -259,6 +263,7 @@ export function createMenuPlayEntry(deps) {
   let playEntryInFlight = false;
 
   function onMenuBootstrapError(mode, err) {
+    leaveCupMatch();
     if (err && typeof err === "object" && "__menuBootstrapHandled" in err) return;
     console.error(`[menu] ${mode} bootstrap failed:`, err);
     dismissAllLoadingOverlays();
@@ -383,7 +388,41 @@ export function createMenuPlayEntry(deps) {
     };
   }
 
+  /** @param {string} [levelId] A Cup specifies its arena without changing the Solo preference. */
+  function playSolo(levelId) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("room", `solo${Math.random().toString(36).substring(2, 8)}`);
+    history.pushState({}, "", url);
+    void startPlay("Solo", {
+      gameMode: "solo",
+      ...(levelId ? { levelId } : {}),
+      onArenaReady: makeSoloArenaReadyHook("Solo"),
+    }).catch((err) => onMenuBootstrapError("Solo", err));
+  }
+
+  function openShiftCup() {
+    if (!getMenuVisible() || playEntryInFlight || !canPlayCheckout("classicRecord")) return;
+    const dialog = /** @type {HTMLDialogElement} */ (document.getElementById("cr-cup-screen"));
+    const draw = () => renderCupScreen(dialog, getCupScreenModel(), {
+      back: () => dialog.close(),
+      difficulty(value) {
+        changeCupDifficulty(value);
+        draw();
+      },
+      play(index) {
+        if (!dialog.open || !getMenuVisible() || playEntryInFlight || !window.__cartRaveBootstrapped) return;
+        const match = launchCupMatch(index);
+        if (!match) return draw();
+        dialog.close();
+        playSolo(match.levelId);
+      },
+    });
+    draw();
+    dialog.showModal();
+  }
+
   function initMenu() {
+    leaveCupMatch();
     noteBootMilestone(90);
     hideRotatePrompt();
     setMenuVisible(true);
@@ -532,6 +571,7 @@ export function createMenuPlayEntry(deps) {
     // Wire new menu button events (once — initMenu may run again after failed joins).
     if (!menuActionListenerWired) {
       menuActionListenerWired = true;
+      document.getElementById("cr-cup-open")?.addEventListener("click", openShiftCup);
       window.addEventListener("cartrave:menu", (e) => {
       const action = e.detail.action;
       if (
@@ -559,15 +599,7 @@ export function createMenuPlayEntry(deps) {
       setPendingInviteRoomFromUrl(null);
       document.getElementById("cr-btn-join-invite")?.remove();
       if (action === "solo") {
-        const roomId = `solo${Math.random().toString(36).substring(2, 8)}`;
-        const url = new URL(window.location.href);
-        url.searchParams.set("room", roomId);
-        history.pushState({}, "", url);
-        void startPlay("Solo", {
-          gameMode: "solo",
-          onArenaReady: makeSoloArenaReadyHook("Solo"),
-        })
-          .catch((err) => onMenuBootstrapError("Solo", err));
+        playSolo();
       } else if (action === "quickplay") {
         const url = new URL(window.location.href);
         url.searchParams.set("room", "quickplay");

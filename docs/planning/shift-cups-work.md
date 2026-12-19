@@ -2,12 +2,12 @@
 
 [Steam roadmap](../../ROADMAP.md#solo-campaign) · [Task board](../../TASKS.md#solo-campaign-queue) · [Design](shift-cups.md) · [Cast](shift-cups-cast.md) · [Story and sound](shift-cups-production.md) · [Future playtests](../../PLAYTEST.md#h--shift-cups)
 
-**CAMP-00 is documentation. All implementation tasks below are planned.** This work order replaces earlier task sketches. Use CUSTOM-01 for both Customize and its rewards. Use CAMP-01 for the championship rules and saves. Use the remaining IDs for separate deliverables. Keep release decisions with Wyatt.
+**CAMP-01 and the first CAMP-02 reactions are in local review.** Use [the prototype guide](../../src/progression/README.md) for the current test route. CUSTOM-01 covers Customize and its rewards. Keep release decisions with Wyatt.
 
 ## Start here
 
 1. Read the [26 decisions](shift-cups.md#the-26-decisions). Check [current assignments](../../TASKS.md#next) and the actual branch. The first campaign implementation task is [CAMP-01](#camp-01). The first player milestone is the complete **Produce Problems** chapter.
-2. The next coding session can test standalone standings with recorded results. A full playable Cup needs all three Solo rules on the scheduled maps. Follow MODE-01 and MODE-02 checks before expanding modes. Leave Quickplay Classic. Keep The Last Checkout local.
+2. Review qualification on the local schedule. Continue the cast and break room work before the Gary encounter. Follow MODE-01 and MODE-02 checks before expanding modes. Leave Quickplay Classic. Keep The Last Checkout local.
 3. Use one active assignment per session. Codex owns implementation, test automation and self-review. Wyatt owns game feel, character approvals, final recordings, music and release. Track independent review separately.
 4. Use the [work guide](../guides/work-cycle.md) and [control flow](../reference/control-flow.md). When behavior changes, follow the [replay guide](../guides/replays.md). Keep real scoring and multiplayer tests. Check camera, art and effects from the driving view.
 5. Save build, branch, chapter, match, difficulty, device, result and evidence against the same ID. Keep failed checks open. Leave story spoilers out of public claims.
@@ -33,14 +33,20 @@ Build the rules, then the small set of actors and spaces this route needs. CAMP-
 
 **Championship rules, difficulty and saves.** Start with [the existing result path](../../src/progression/README.md#follow-a-result). Keep chapter logic independent of the renderer. Record the accepted result for each of five matches and track boss state separately.
 
-- [ ] Pass a four-cart three-mode Cup with the 10/7/4/1 table. Test qualification in second and failure in third. Test a tie at the boundary and a changed cart slot.
-- [ ] Retry a single match. Replace all affected standings together under the approved retry rule. Never add a sixth result. Ignore duplicate deliveries. Test a worse replay, a better one and an interrupted write.
-- [ ] Restore campaign progress and earned rewards after restart. Change difficulty between matches. Reenter ordinary Solo, Friends and Test Drive without leaking Cup state.
+- [x] Pass a four-cart three-mode Cup with the 10/7/4/1 table. Test qualification in second and failure in third. Test a tie at the boundary and a changed cart slot.
+- [x] Retry a single match. Replace all four places only on a better player finish. Keep the previous result on a tie or lower finish. Never add a sixth result. Ignore duplicate deliveries. Test an interrupted write.
+- [x] Restore regular matches, rival memories and difficulty. Change difficulty between matches. Reenter ordinary Solo, Friends and Test Drive without leaking Cup state.
+- [ ] Check the [local route](../../PLAYTEST.md#h--shift-cups) with a physical controller. Restore boss checkpoints and earned campaign rewards when CAMP-04 and CUSTOM-01 supply them.
+
+**Local proof · December 19, 2026.** Branch `codex/camp01` includes the Cart Rave Solo Checkout Rush prototype at `6eb73f9b`. One full Chrome match reached the receipt. Five accelerated matches with controlled scores put the player third on 23. Winning a replay of match 1 moved the player to second on 32. The four carts still shared 110 points. A reload restored qualification. The original Solo arena and difficulty returned. Two local Friends clients entered a match. Test Drive had one cart. See [the tests](../../tests/progression/) and [result flow](../../src/progression/README.md#follow-a-result).
+
+**Codex self-review.** A second agent reviewed the implementation. Tests now cover stale windows, duplicate results, storage recovery and changes to the active difficulty. The existing MODE-02 bot replay difference at step 40 remains open. Keep independent gameplay review separate.
 
 ### CAMP-02
 
 **Characters and memories.** Use [the cast guide](shift-cups-cast.md) and CAMP-01 identities. Start with Cart #128, Karen, Kevin, Wayne and Gary. Include Derg’s quiet background appearance. Use the same approach to add remaining actors with their chapters.
 
+- [x] Use Karen, Kevin and Wayne in all five matches. Assign three existing bot profiles. Remember standings and retries across reloads. Show a text reaction on the schedule.
 - [ ] Prove recognizable poses, accessories, voice-free reactions and cargo from front, side and chase views. Check four carts, reduced motion and falls. Keep rival physics standard.
 - [ ] Replay a result deliberately, then send the same result twice. Karen remembers real incidents once. Kevin’s imitation survives a restart. Check rivals after a change of player appearance.
 
@@ -116,8 +122,8 @@ These are proposals for their owning tasks. A decision here should never erase a
 
 | When | Proposal or decision needed |
 |---|---|
-| CAMP-01 | Keep the best player result on a retry. If accepted, replace the full four-place result. Decide equal finishes, tied match scores and how to break a remaining table tie after most wins and best recent finish. Show the rule before a retry. |
-| CAMP-01 | Autosave after matches and completed boss phases. Preserve permanent grants on campaign restart. Decide how to recover incomplete writes, interrupted attempts and clean-win eligibility. |
+| CAMP-01 | Review the prototype tie rules. The receipt orders tied scores. A full draw leaves the match open. Table ties use wins, then the last completed match in schedule order. The better-place retry rule is confirmed. |
+| CAMP-04 | Autosave completed boss phases. Define clean-win eligibility after an interrupted fight. Preserve permanent grants on campaign restart. |
 | CAMP-04 and CAMP-06 | Settle exact schedules, themed event limits, attack cues, phase counts and tuning in play. Verify loading before promising continuous travel. |
 | CUSTOM-01 and CAMP-08 | Set final component, basket, foil and personal challenge goals. Define 100% and any optional collector or difficulty badges. Keep every character attainable at every difficulty. |
 | CAMP-08 | Decide the consequence of a boss loss, boss pool before secret discovery, earlier milestone rewards and whether a milestone counts on entering or completing the round. Keep Derg’s identity hidden. |

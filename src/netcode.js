@@ -25,6 +25,7 @@ import { UnlockTracker } from "./stores/unlockStore.js";
 import { FREE_LEVEL } from "./unlockConfig.js";
 import { getCurrentLevelId } from "./levels/levelManager.js";
 import { getActiveRulesetId } from "./modes/ruleset.js";
+import { getCupMatch } from "./progression/shiftCups.js";
 import { clamp } from "./utils.js";
 import { playCartDeath } from "./audioManager.js";
 import { recordDiagEvent } from "./utils/diagnostics.js";
@@ -3427,6 +3428,8 @@ export function initNetcode(roomOverride) {
     hostId = youConnId;
     isHost = true;
     setAuthorityMode(true);
+    // Local rooms get no hello to replace the previous room's difficulty.
+    adoptRoomAiDifficultyAsHost(modeAtConnect);
 
     let savedUsername = (storageGet(STORAGE_KEYS.username) || "").trim();
     if (!savedUsername) {
@@ -3444,7 +3447,7 @@ export function initNetcode(roomOverride) {
         { slotId: 3, kind: "empty", connId: null, name: "", color: "yellow" },
       ]);
     } else {
-      const npcNames = callbacks.getInitialNpcNames();
+      const npcNames = getCupMatch() ? ["", "Karen", "Kevin", "Wayne"] : callbacks.getInitialNpcNames();
       // * Shuffled NPC colors per session (mirrors the server-side slot shuffle) —
       // * declashNpcSlotColors still resolves any clash with the human's pick.
       const npcColors = ["blue", "green", "yellow"];
@@ -4346,6 +4349,8 @@ export function adoptRoomAiDifficultyAsHost(mode) {
     const params = new URLSearchParams(window.location.search);
     if (params.get("room") === "solo") resolved = normalizeDifficulty(params.get("difficulty"), resolved);
   }
+  const cup = mode === "solo" && getCupMatch();
+  if (cup) resolved = normalizeDifficulty(cup.difficulty, resolved);
   authoritativeRoomAiDifficulty = resolved;
   setActiveAiDifficulty(resolved);
 }

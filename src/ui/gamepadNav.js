@@ -20,6 +20,7 @@ let lastFocusedRow = /** @type {HTMLElement|null} */ (null);
 // * hidden attribute + CSS display:grid instead. Keep this list in sync when
 // * adding an overlay, or a pad will reach buttons under it.
 const OVERLAY_SCOPE_SELECTORS = [
+  "#cr-cup-screen[open]",
   "#cr-update-prompt",
   "#cr-gamepad-text-entry",
   "#esc-overlay",
@@ -114,6 +115,7 @@ function consumeDirectionEvent(direction, now) {
  */
 function isOverlayScopeOpen(el) {
   if (!el) return false;
+  if (el.id === "cr-cup-screen") return el.hasAttribute("open");
   // * Lobby is shown by clearing [hidden] (CSS display:grid). Menu overlays
   // * stay on the flex contract. Do not require flex here or the lobby never
   // * becomes a scope and mute / menu buttons stay in the ring.

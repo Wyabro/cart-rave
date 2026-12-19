@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-19T19:23:50.597Z",
-    "commit": "a4324f84"
+    "at": "2026-12-19T19:59:39.390Z",
+    "commit": "75d6cdb4"
   },
-  "source_digest": "e1f69d68",
+  "source_digest": "708a2914",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -526,6 +526,7 @@
         "src/ui/cartPreview.js",
         "src/ui/cartPreviewGltf.js",
         "src/ui/centerStage.js",
+        "src/ui/cupScreen.js",
         "src/ui/gamepadNav.js",
         "src/ui/gamepadTextEntry.js",
         "src/ui/graphicsToggles.js",
@@ -545,6 +546,7 @@
         "src/ui/rotatePrompt.js",
         "src/ui/styles/announcer.css",
         "src/ui/styles/cart-rave-menu.css",
+        "src/ui/styles/cupScreen.css",
         "src/ui/styles/global.css",
         "src/ui/styles/hud.css",
         "src/ui/styles/pauseOverlay.css",
@@ -554,7 +556,7 @@
         "src/ui/updatePrompt.js",
         "src/utils/edgeDanger.js"
       ],
-      "file_count": 36,
+      "file_count": 38,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -649,8 +651,12 @@
         "src/scoring/koEvent.js"
       ],
       "files": [
+        "src/progression/cupMemories.js",
+        "src/progression/cupRun.js",
+        "src/progression/cupSave.js",
         "src/progression/eventIds.js",
         "src/progression/roundEvents.js",
+        "src/progression/shiftCups.js",
         "src/scoring/combatFeedback.js",
         "src/scoring/koEvent.js",
         "src/scoring/koReactors.js",
@@ -658,7 +664,7 @@
         "src/scoring/spillCredit.js",
         "src/unlockConfig.js"
       ],
-      "file_count": 8,
+      "file_count": 12,
       "edges": [
         {
           "to": "state-stores",

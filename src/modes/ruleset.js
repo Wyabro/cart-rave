@@ -5,6 +5,7 @@
 // Not caching it here keeps Solo → Quickplay → Solo navigation from reusing a stale room rule.
 
 import { DEFAULT_RULESET, resolveRulesetFromSearch } from "../../shared/rulesets.js";
+import { getCupMatch } from "../progression/shiftCups.js";
 
 // Local Solo study only. Keep the shared rule IDs and Party allowlist unchanged.
 export function canPlayCheckout(levelId) {
@@ -21,6 +22,8 @@ export function canPlayCheckout(levelId) {
  */
 export function getActiveRulesetId(sessionMode, levelId = "") {
   if (sessionMode !== "solo") return DEFAULT_RULESET;
+  const cup = getCupMatch();
+  if (cup) return cup.rules;
   const search = typeof window !== "undefined" ? window.location.search : "";
   if (canPlayCheckout(levelId) && new URLSearchParams(search).get("rules") === "checkoutRush") {
     return "checkoutRush";

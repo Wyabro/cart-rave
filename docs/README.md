@@ -13,10 +13,11 @@
 
 ## Match rules and Shift Cups
 
-Use the [match rules guide](../src/modes/README.md) for scoring, objectives and multiplayer. The [progression guide](../src/progression/README.md) separates existing code from the proposed Cup runner.
+Use the [match rules guide](../src/modes/README.md) for scoring, objectives and multiplayer. The [progression guide](../src/progression/README.md) covers the local Cup, results and save recovery.
 
 | Solo campaign | Start here |
 |---|---|
+| Local Solo prototype | [Schedule and sessions](../src/progression/shiftCups.js), [standings](../src/progression/cupRun.js), [saves](../src/progression/cupSave.js), [memories](../src/progression/cupMemories.js), [screen](../src/ui/cupScreen.js) and [tests](../tests/progression/) |
 | Decisions, rules and rewards | [26 design decisions](planning/shift-cups.md) |
 | Character models, dialogue and boss mechanics | [Cast and encounters](planning/shift-cups-cast.md) |
 | Cinematics, spoilers, voice recordings and music | [Story and production](planning/shift-cups-production.md) |

@@ -1,34 +1,31 @@
 # Solo Shift Cups | CAMP-01
 
-[Developer guide](../../docs/README.md) · [Match rules](../modes/README.md) · [Approved scope](../../ROADMAP.md#three-modes-and-shift-cups)
+[Developer guide](../../docs/README.md) · [Match rules](../modes/README.md) · [Design](../../docs/planning/shift-cups.md) · [Work order](../../docs/planning/shift-cups-work.md#camp-01)
 
-Use the [campaign decisions](../../docs/planning/shift-cups.md) for player behavior and the [work order](../../docs/planning/shift-cups-work.md) for implementation and proof. CAMP-01 covers standings, difficulty, retries and saves. The other tasks cover encounters, presentation, equipment and postgame.
+## Play the local prototype
 
-## What exists today
+1. Use `codex/camp01`. Run `npm run dev -- --host 127.0.0.1`. Use the same address and port each time to keep browser saves.
+2. Highlight **Solo** on the main menu. Select **Shift Cups** in the mode panel. Selecting Solo directly starts a normal match.
+3. Choose Part-Time, Full-Time or Overtime. The Cup starts on Full-Time. Select a match, then **Standings** on the receipt. Replay any finished match from the schedule.
 
-[roundEvents.js](roundEvents.js) derives participation, win and scoring events for the local player. [eventIds.js](eventIds.js) names the events. [Round lifecycle](../orchestration/roundLifecycle.js) records podium results and keeps a short match history. [Unlock rules](../unlockConfig.js) and the [unlock store](../stores/unlockStore.js) handle existing rewards.
-
-A normal Solo match does not start a Cup. The proposed files and save data below do not exist yet.
-
-## What to add during CAMP-01
-
-| Lifetime | Proposed home | Responsibility |
-|---|---|---|
-| Cup definition | `src/progression/shiftCups.js` | Ordered stages, arena IDs, match rules, rival identities, boss stage and reward goals. Use stable IDs from the [arena catalog](../levels/arenaCatalog.js). |
-| One round | [Match rules](../modes/README.md) | Raw score, objective state and winner. Clear these between stages. |
-| One Cup attempt | `src/progression/cupRun.js` | Current stage, rival standings and accepted stage results. Keep the calculation independent of the menu, renderer and storage. |
-| Across restarts | A dedicated Cup save through [storage helpers](../utils/storage.js) | Restore the attempt after a restart. Keep lifetime grants with the existing unlock store. Preserve current saves and access to the starter basket. |
+**Produce Problems** ends at qualification for Gary. The local schedule uses Classic and Blue Light Special in The Storerooms, Checkout Rush on Cart Rave, Classic on Night Shift, then Blue Light Special at home. This keeps Checkout Rush on its supported arena. No public room or arena rotation changes.
 
 ## Follow a result
 
-1. Select the chapter, arena and rules through Solo. Start only via `MSG.gameStart`. Use stable identities for Cart #128, Karen, Kevin and the local rival. Cart slots may change.
-2. At `recordPodiumStats`, accept only a completed stage for the active Cup. Identify the run, chapter, match and attempt. Ignore repeated delivery of one result. A deliberate retry has a new attempt. Exclude ordinary Solo, Test Drive, spectators and multiplayer.
-3. Keep mode scores separate. Convert places to 10/7/4/1 points. Retain one accepted four-cart result per match. Recompute the table together when a retry replaces it. After five matches the top two qualify for the home boss. Keep progress separate from the ten-entry match history.
-4. Save results, difficulty, boss checkpoint and rival history. Preserve intentional losses for reactions. Recover an interrupted save without duplicating rewards. Allow difficulty changes between matches. Keep Endless Shift warnings and records separate.
-5. Check [reward conditions](../../docs/planning/shift-cups.md#employee-rewards-program) after a victory or stamp. Recheck on resume. Preserve the starter basket and existing unlocks. Keep the championship, secret fight, playable cart and completion title separate.
+1. [Menu entry](../orchestration/menuPlayEntry.js) loads the [Cup screen](../ui/cupScreen.js). [Shift Cups](shiftCups.js) records a new attempt before starting Solo. Only that live attempt selects the rules, arena, difficulty and three rivals. A save or URL cannot start a Cup match by itself.
+2. [Netcode](../netcode.js) uses the selected difficulty when it starts a local room. Rounds start through `MSG.gameStart`. [Round lifecycle](../orchestration/roundLifecycle.js) captures the attempt at the start of play and sends the accepted Solo podium once. Match the player by slot and the rivals by identity.
+3. Use the receipt order. Sudden Death can put a lower score first. Other score ties keep the receipt’s slot order. A draw leaves the match available to replay. Ignore unrelated or repeated results.
+4. [Cup rules](cupRun.js) award 10/7/4/1 points. A better player place replaces all four places. An equal or lower place keeps the previous result, even with a higher raw score. Sort by points, wins, then place in the last completed match in schedule order. The top two qualify after match five. Recalculate qualification after a better result, since rivals can move up too.
+5. [Rival memories](cupMemories.js) count each completed attempt once, including retries that do not improve the standings. Store the dialogue ID, finishes ahead of each rival and retry count. These results do not establish who caused a knockout.
 
-## Decisions and checks
+## Saves
 
-Wyatt decides [remaining tie, retry and reward details](../../docs/planning/shift-cups-work.md#decisions-still-open). Codex owns implementation, saves, UI and self-review. Track independent review separately.
+[Cup saves](cupSave.js) alternate between `cartRaveCupSaveA` and `cartRaveCupSaveB`. Each version 1 record stores a revision, the run and the memories. Read both copies and use the highest valid revision. Do not write over a future version. Retry a failed result save on return to the menu or when the player reopens the schedule. Keep the tab open until the warning clears.
 
-Extend the [round progression tests](../../tests/orchestration/roundProgressionEvents.test.js), [duplicate credit checks](../../tests/orchestration/podiumDoubleCredit.test.js) and [round lifecycle tests](../../tests/orchestration/roundLifecycle.runtime.test.js). Cover a draw, duplicate podium, changed rival slots, interrupted save, restart, final reward and return to ordinary Solo.
+A new launch replaces an unfinished attempt. A stale window cannot replace an already saved newer result. A difficulty change in another window can apply to the next match without discarding the current finish. This is a local save. Simultaneous writes are not a network synchronization mechanism.
+
+[Round events](roundEvents.js), the ten-match history, [unlock conditions](../unlockConfig.js) and [permanent unlocks](../stores/unlockStore.js) keep their normal roles. Boss checkpoints, stamps, campaign rewards and character models belong to the later [campaign tasks](../../docs/planning/shift-cups-work.md).
+
+## Verify
+
+Run `npm exec -- vitest run tests/progression tests/ui/cupScreen.test.js tests/ui/gamepadNav.test.js`. See [playtest H](../../PLAYTEST.md#h--shift-cups) for the local route and the remaining checks.

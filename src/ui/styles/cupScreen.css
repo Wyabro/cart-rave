@@ -1,0 +1,224 @@
+/* Chapter punch card. The native dialog handles focus trapping and the top layer. */
+#cr-solo-rules #cr-cup-open:not([hidden]) {
+  color: var(--color-cyan);
+  border-color: currentColor;
+  flex: 1.5;
+}
+#cr-cup-screen {
+  --cup-pad: clamp(14px, 2.2vw, 2.2rem);
+  --cup-gap: clamp(8px, 1.9svh, 1.4rem);
+  --cup-safe-x: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --cup-safe-y: max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  width: 72rem;
+  max-width: calc(100vw - 2 * var(--cup-safe-x));
+  max-height: calc(100dvh - 2 * var(--cup-safe-y));
+  padding: 0 var(--cup-pad) var(--cup-gap);
+  margin: auto;
+  color: var(--color-sticker-white);
+  background: var(--color-ink);
+  border: 1px solid var(--border-white-20);
+  border-radius: 10px;
+  box-shadow: var(--slab-shadow), 0 22px 64px #0009;
+  font: 1rem/1.3 var(--ui);
+  font-variant-numeric: tabular-nums;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+}
+
+#cr-cup-screen::backdrop { background: #08050fe6; }
+
+#cr-cup-screen header {
+  position: relative;
+  margin: 0 calc(-1 * var(--cup-pad));
+  padding: var(--cup-gap) var(--cup-pad) .65rem;
+  background:
+    linear-gradient(110deg, var(--color-ink-deep) 5%, #351438f0 68%, var(--glow-magenta-20)),
+    repeating-linear-gradient(-45deg, #090410 0 8px, #361638 8px 16px);
+}
+
+#cr-cup-screen .cup-kicker,
+#cr-cup-screen h3,
+#cr-cup-screen th,
+#cr-cup-screen .cup-difficulty > span {
+  color: var(--color-cyan);
+  font: 700 max(12px, .9rem) var(--mono);
+  letter-spacing: .1em;
+}
+
+#cr-cup-screen .cup-kicker span {
+  margin-left: .55rem;
+  padding-left: .85rem;
+  color: var(--color-text-secondary);
+  border-left: 1px solid var(--border-white-25);
+}
+
+#cr-cup-screen h2 {
+  font: 400 min(10vw, 5.75rem)/.94 var(--display);
+  letter-spacing: .018em;
+  text-shadow: 3px 4px var(--color-ink-deep);
+}
+
+#cr-cup-screen .cup-tag {
+  position: absolute;
+  right: var(--cup-pad);
+  top: 50%;
+  transform: translateY(-50%) rotate(4deg);
+  padding: .4rem .65rem;
+  background: var(--color-yellow);
+  color: var(--color-ink-deep);
+  font: 700 .9rem var(--mono);
+  letter-spacing: .13em;
+  box-shadow: var(--slab-shadow);
+}
+
+#cr-cup-screen .cup-tag::before {
+  content: "";
+  display: block;
+  height: 1.5rem;
+  margin-bottom: .15rem;
+  background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 4px,
+    currentColor 4px 5px, transparent 5px 7px, currentColor 7px 11px, transparent 11px 12px);
+}
+
+#cr-cup-screen .cup-goal {
+  color: var(--color-yellow);
+  padding-block: .65rem;
+  font-size: max(14px, 1.12rem);
+  border-bottom: 1px dashed var(--border-white-25);
+}
+
+#cr-cup-screen .cup-message:not(:empty) {
+  margin-top: var(--cup-gap);
+  color: var(--magenta-tint-2);
+  overflow-wrap: anywhere;
+}
+
+#cr-cup-screen .cup-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--cup-gap) var(--cup-pad);
+  padding-block: var(--cup-gap);
+}
+
+#cr-cup-screen h3 { display: flex; justify-content: space-between; }
+#cr-cup-screen h3 span { color: var(--color-sticker-white); }
+#cr-cup-screen .cup-rounds { display: grid; gap: 6px; margin-top: .7rem; }
+
+#cr-cup-screen button {
+  min-height: max(44px, 3rem);
+  padding: .5rem .8rem;
+  background: var(--surface-white-06);
+  color: var(--color-sticker-white);
+  font: max(12px, 1rem)/1.15 var(--ui);
+  border: 1px solid var(--border-white-20);
+  border-radius: 4px;
+  box-shadow: var(--slab-shadow-sm);
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#cr-cup-screen .cup-rounds button {
+  display: grid;
+  align-items: center;
+  text-align: left;
+  gap: .8rem;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+#cr-cup-screen .cup-punch {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-ink-deep);
+  color: var(--color-sticker-white);
+  font: 700 1.1rem var(--mono);
+}
+
+#cr-cup-screen .cup-rounds b { font-weight: 400; font-size: 1.18rem; }
+#cr-cup-screen .cup-rounds small { display: block; font: max(12px, .92rem)/1.25 var(--mono); }
+#cr-cup-screen .cup-action { font-size: max(12px, .92rem); }
+#cr-cup-screen .cup-place { color: var(--color-cyan); }
+#cr-cup-screen button[aria-pressed="true"] { color: var(--color-ink-deep); background: var(--color-cyan); }
+#cr-cup-screen button[autofocus] { color: var(--color-ink-deep); background: var(--color-yellow); }
+#cr-cup-screen button[autofocus] .cup-action { font-size: 1.25rem; }
+#cr-cup-screen button:disabled {
+  background: transparent;
+  color: var(--color-muted);
+  border: 1px dashed var(--border-white-20);
+  box-shadow: none;
+  cursor: default;
+}
+#cr-cup-screen button:disabled .cup-punch { background: transparent; color: inherit; border: 1px dashed; }
+#cr-cup-screen button:enabled:hover { border-color: currentColor; box-shadow: var(--slab-shadow-hover); }
+#cr-cup-screen button:is(:focus-visible, .gamepad-focused) { outline: 3px solid var(--color-magenta); outline-offset: 1px; }
+#cr-cup-screen button:enabled:active { transform: translateY(1px); box-shadow: var(--slab-shadow-pressed); }
+
+#cr-cup-screen table { width: 100%; border-collapse: collapse; table-layout: fixed; color: inherit; }
+#cr-cup-screen col:first-child { width: 12%; }
+#cr-cup-screen col:nth-child(n + 3) { width: 18%; }
+#cr-cup-screen th { text-align: left; padding-bottom: .7rem; }
+#cr-cup-screen th + th { text-align: right; }
+#cr-cup-screen td {
+  padding: .65rem 0;
+  text-align: right;
+  font-size: max(14px, 1.2rem);
+  border-bottom: 1px solid var(--border-white-12);
+}
+#cr-cup-screen td:nth-child(2) { text-align: left; text-transform: uppercase; overflow-wrap: anywhere; }
+#cr-cup-screen td:first-child { text-align: left; color: var(--color-muted); font-family: var(--mono); }
+#cr-cup-screen [data-ranked] tr:nth-child(2) td { border-bottom: 1px dashed var(--color-cyan); }
+#cr-cup-screen [data-cart="player"] td { color: var(--color-yellow); }
+
+#cr-cup-screen .cup-hint {
+  color: var(--color-text-secondary);
+  margin-top: .75rem;
+  font: max(13px, .98rem)/1.4 var(--mono);
+}
+#cr-cup-screen .cup-reaction {
+  margin-top: 1rem;
+  padding: .75rem 1rem;
+  background: var(--color-ink-deep);
+  font-size: max(13px, 1.05rem);
+  overflow-wrap: anywhere;
+}
+#cr-cup-screen .cup-reaction b {
+  color: var(--magenta-tint-2);
+  font: 700 .95rem var(--mono);
+  text-transform: uppercase;
+  margin-right: .6rem;
+}
+
+#cr-cup-screen footer, #cr-cup-screen .cup-difficulty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  flex-wrap: wrap;
+}
+#cr-cup-screen footer { border-top: 1px dashed var(--border-white-25); padding-top: var(--cup-gap); }
+#cr-cup-screen .cup-difficulty > span { margin-right: .5rem; }
+
+@media (max-width: 700px) {
+  #cr-cup-screen { --cup-gap: 9px; }
+  #cr-cup-screen .cup-body { grid-template-columns: minmax(0, 1fr); }
+  #cr-cup-screen .cup-tag { display: none; }
+  #cr-cup-screen h2 { font-size: 11vw; }
+  #cr-cup-screen .cup-difficulty { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #cr-cup-screen .cup-difficulty span { grid-column: 1 / -1; }
+  #cr-cup-screen .cup-difficulty button { padding-inline: .25rem; }
+  #cr-cup-screen .cup-rounds button { gap: .4rem; padding-inline: .6rem; }
+  #cr-cup-screen .cup-rounds b { font-size: max(13px, 3vw); }
+  #cr-cup-screen td { padding-block: .45rem; }
+}
+
+@media (max-height: 560px) and (min-width: 701px) {
+  #cr-cup-screen { --cup-gap: 7px; }
+  #cr-cup-screen h2 { font-size: 3.6rem; }
+  #cr-cup-screen .cup-goal { padding-block: .35rem; }
+  #cr-cup-screen .cup-rounds button { padding-block: .25rem; }
+}
