@@ -229,6 +229,12 @@ function setupCartVisuals(scene, color, themeId, sunglassesStyle) {
   return { mesh, materialCache, contactShadow, themeId };
 }
 
+/** Keep Ultra cart pipelines ready at both play entry and respawn. */
+export function shouldWarmCartFrames() {
+  const level = getCurrentLevelId();
+  return level === "classicRecord" || level === "rooftop" || level === "backrooms";
+}
+
 /**
  * Rebuilds cart visual meshes into an existing root after shatter cleanup detached
  * and disposed the original children. Preserves the root reference (so physics sync,
@@ -289,7 +295,7 @@ function rebuildCartVisualsIntoRoot(cart, scene) {
   });
   // Keep the rebuilt frame in both passes until cleanupShatter releases
   // the old material after two animation frames.
-  const frame = getCurrentLevelId() === "classicRecord" ? cart.mesh.getObjectByName?.("CartFrame") : null;
+  const frame = shouldWarmCartFrames() ? cart.mesh.getObjectByName?.("CartFrame") : null;
   if (frame?.frustumCulled && frame.material?.isNodeMaterial && typeof requestAnimationFrame === "function") {
     frame.frustumCulled = false;
     requestAnimationFrame(() => requestAnimationFrame(() => { frame.frustumCulled = true; }));
@@ -766,7 +772,7 @@ export function doRespawn(cart, callbacks) {
   if (cart.isShattering || cart._shatterState) {
     // Keep only this cart's Ultra frame across the rebuild. A new TSL graph
     // otherwise requests new main and mirror pipelines during driving.
-    const oldFrame = sceneRef && cart.mesh && getCurrentLevelId() === "classicRecord"
+    const oldFrame = sceneRef && cart.mesh && shouldWarmCartFrames()
       ? cart._shatterState?.parts?.find((/** @type {any} */ part) => part.mesh?.name === "CartFrame"
         && part.mesh.material?._cartGraphKey)?.mesh
       : null;

@@ -573,9 +573,10 @@ export function createLevelOrchestration(deps) {
       /** @type {Array<{ obj: THREE.Object3D, visible: boolean, scale: THREE.Vector3, ims: Array<{ im: THREE.InstancedMesh, count: number, visible: boolean }> }>} */
       const revealedCargoBays = [];
       const finishKoWarmup = import.meta.env.DEV && forPlay ? await prepareKoExperiment(scene) : null;
-      // Cart Rave Ultra: each seated frame can need its own main and mirror
+      // On Ultra each seated frame can need its own main and mirror
       // pipeline. Include off-screen frames in the existing hidden render.
-      const warmCartFrames = typeof composer?.waitForGpuIdle === "function" && getCurrentLevelId() === "classicRecord";
+      const warmCartFrames = typeof composer?.waitForGpuIdle === "function"
+        && Entities.shouldWarmCartFrames();
       /** @type {THREE.Object3D[]} */
       const cartFrames = [];
       if (forPlay) {

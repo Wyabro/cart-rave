@@ -59,3 +59,44 @@ Do not extrapolate to full rounds, low-end hardware or independent human play.
   element painted in the final five seconds. A separate 216 ms gap at 105.97 s
   aligned with a 216 ms main-thread task outside the detailed GPU trace.
   Neither observation identifies an individual CSS rule.
+
+## Cart warmup and timer results
+
+Codex ran one automated Solo Classic round to podium per build and arena.
+The local baseline used the opening HUD fix in 8abf8ed3. Both builds used
+the same arena sources, four carts, Hard AI, 1920 x 1080 and the same timed
+input sequence. Each pair used a fresh headless Playwright process per run.
+High used Chromium headless shell. Ultra used bundled Chromium. The observer
+checked the renderer, tier and cart count. The tests used loopback only.
+The runs had different contacts and respawn times. These are single samples.
+
+| Arena | First second peak ms | Full peak ms | Frames over 100 ms | Last 5 s peak ms | Late GPU raster flush peak ms |
+| --- | --- | --- | --- | --- | --- |
+| Night Shift Ultra WebGPU | 264 → 90 | 264 → 90 | 7 → 0 | 163 → 12 | 135.7 → 1.3 |
+| The Storerooms Ultra WebGPU | 139 → 41 | 374 → 235 | 8 → 2 | 47 → 52 | 1.3 → 1.1 |
+| Cart Rave High WebGL | 19 → 19 | 460 → 48 | 6 → 0 | 133 → 48 | 116 → 1.1 |
+
+The hidden play-entry render now includes off-screen cart frames on both
+Ultra arenas. Respawn reuses the same cart's node material only if its graph
+key and geometry match. Live Material_tripo_part_0 requests fell from 31
+and 36 to zero. Labels can also cover cargo. Request counts do not measure
+compile time. The change can move work to loading. Startup cost was not timed.
+
+An accelerated HUD clock reproduced a 129 ms flush when the rounded gradient
+reached 3%. Removing the radius alone left a 96 ms flush near 1% in a full
+High round. For the last 5% within ten seconds, the fill now uses solid
+alert red and the rounded track clips it. Width and clock timing are unchanged.
+The Storerooms baseline did not reproduce the timer stall.
+
+The remaining 235 and 204 ms gaps at 60.57 and 60.88 s in The Storerooms
+had no nearby pipeline creation or recorded main-thread long task. The
+detailed GPU trace covered the end of play only. Codex should trace that
+mid-round interval separately. Other trials showed grocery pipelines near
+some delays. This does not establish a cause for the two remaining gaps.
+
+Evidence is local in .diag-captures/fix19. See the Ultra base and reuse JSON
+files and the High old and new JSON files. Exclude the two short headless
+shell trials that fell back to WebGL. Vite auto-open is off for development
+and preview. Port 5326 was idle when checked. Its owner is unknown.
+Codex self-review only. Human, independent, multiplayer and midrange checks
+remain open. No changes to rotation, simulation or release state.

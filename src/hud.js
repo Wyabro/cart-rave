@@ -972,6 +972,11 @@ function updateTimer(roundState) {
       const fillHalfPct = Math.round(pct * 2);
       if (fillHalfPct !== _hudTimerFillHalfPct) {
         _hudTimerFillHalfPct = fillHalfPct;
+        // Chrome stalls when the gradient pill becomes narrower than its
+        // height, then again at 1%. Let the rounded track clip a solid tip.
+        const narrow = fillHalfPct <= 10 && seconds <= 10;
+        elements.timerFill.style.borderRadius = narrow ? "0" : "";
+        elements.timerFill.style.background = narrow ? "var(--color-alert)" : "";
         elements.timerFill.style.width = `${fillHalfPct / 2}%`;
       }
     }

@@ -37,6 +37,23 @@ describe("RD-COUNTER-1: HUD RD label from observed running rounds", () => {
     expect(rdText()).toBe("RD 1");
   });
 
+  it("keeps the narrow timer fill proportional and restores rounded ends next round", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(146500);
+    try {
+      updateRunning(performance.timeOrigin + 1000);
+      const fill = document.querySelector(".hud-timer-bar i");
+      expect(fill.style.width).toBe("3%");
+      expect(parseFloat(fill.style.borderRadius)).toBe(0);
+      expect(fill.style.background).toContain("--color-alert");
+      updateRunning(performance.timeOrigin + 146500);
+      expect(fill.style.width).toBe("100%");
+      expect(fill.style.borderRadius).toBe("");
+      expect(fill.style.background).toBe("");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("clears the sudden death banner but keeps the timer label until play ends", () => {
     const clock = vi.spyOn(performance, "now").mockReturnValue(5000);
     try {
