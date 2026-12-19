@@ -288,15 +288,21 @@ async function runRoute(host, guest, side, speed, role, route, slots) {
   const samples = [];
   const required = route.name === "wall-grazing" ? 5 : route.metric === "z" ? 10 : 5;
   let maxProgress = 0;
-  const deadline = Date.now() + route.durationMs;
-  while (Date.now() < deadline) {
-    const sample = await readCart(host, testedSlot);
-    if (sample) {
-      samples.push(sample);
-      maxProgress = Math.max(maxProgress, progressFor(route, side, sample, route.start));
-      if (maxProgress >= required) break;
+  const testedClient = role === "host" ? host : guest;
+  await testedClient.page.keyboard.down("KeyW");
+  try {
+    const deadline = Date.now() + route.durationMs;
+    while (Date.now() < deadline) {
+      const sample = await readCart(host, testedSlot);
+      if (sample) {
+        samples.push(sample);
+        maxProgress = Math.max(maxProgress, progressFor(route, side, sample, route.start));
+        if (maxProgress >= required) break;
+      }
+      await sleep(40);
     }
-    await sleep(40);
+  } finally {
+    await testedClient.page.keyboard.up("KeyW");
   }
   const last = samples.at(-1);
   const maxTiltDeg = Math.max(...samples.map((sample) => sample.tiltDeg));
@@ -312,20 +318,25 @@ async function runRoute(host, guest, side, speed, role, route, slots) {
     requiredProgressM: required, maxProgressM: maxProgress, maxTiltDeg, minY, samples, guestReconcile };
 }
 
-async function runSideBySide(host, side, speed, slots) {
+async function runSideBySide(host, guest, side, speed, slots) {
   const s = side;
   const a = pose(s, s * 21.5, -4, 0, s * speed);
   const b = pose(s, s * 24.5, -4, 0, s * speed);
   await setCart(host, slots.host, a);
   await setCart(host, slots.guest, b);
   const result = { side: s < 0 ? "west" : "east", speed, samples: { host: [], guest: [] } };
-  const deadline = Date.now() + 1000;
-  while (Date.now() < deadline) {
-    const [ha, gb] = await Promise.all([readCart(host, slots.host), readCart(host, slots.guest)]);
-    if (ha) result.samples.host.push(ha);
-    if (gb) result.samples.guest.push(gb);
-    if (ha && gb && (ha.z - a.z) * s > 10 && (gb.z - b.z) * s > 10) break;
-    await sleep(40);
+  await Promise.all([host.page.keyboard.down("KeyW"), guest.page.keyboard.down("KeyW")]);
+  try {
+    const deadline = Date.now() + 1000;
+    while (Date.now() < deadline) {
+      const [ha, gb] = await Promise.all([readCart(host, slots.host), readCart(host, slots.guest)]);
+      if (ha) result.samples.host.push(ha);
+      if (gb) result.samples.guest.push(gb);
+      if (ha && gb && (ha.z - a.z) * s > 10 && (gb.z - b.z) * s > 10) break;
+      await sleep(40);
+    }
+  } finally {
+    await Promise.all([host.page.keyboard.up("KeyW"), guest.page.keyboard.up("KeyW")]);
   }
   result.pass = [[a, result.samples.host], [b, result.samples.guest]].every(([start, samples]) => samples.length > 3
     && Math.max(...samples.map((sample) => (sample.z - start.z) * s)) > 10
@@ -519,7 +530,7 @@ async function main() {
     if (!routes.length) throw new Error(`No routes matched --route=${ROUTE_FILTER}`);
     const sideBySide = [];
     if (!ROUTE_FILTER) for (const side of [-1, 1]) for (const speed of [18, 27]) {
-      const result = await runSideBySide(host, side, speed, slots); sideBySide.push(result);
+      const result = await runSideBySide(host, guest, side, speed, slots); sideBySide.push(result);
       console.log(`[NIGHT-RAMP-QA] ${result.pass ? "PASS" : "FAIL"} side-by-side ${result.side} ${speed}`);
     }
     const underDeck = [];

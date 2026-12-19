@@ -83,3 +83,18 @@ Ignore `invalid-pre-arena-guard/` and `invalid-parking/`; those preserve discard
 ## State and ownership
 
 Local QA and documentation only. No gameplay files or frozen build artifacts changed; nothing pushed or deployed. **Next owner: Gemini Neon for physics/controller triage.**
+
+
+## Final throttle-held rerun — Passed
+
+The harness-only correction holds `KeyW` on the tested client(s) inside `try/finally` in `runRoute()` and `runSideBySide()`. No gameplay/runtime source or frozen build artifact changed. The initial zero-throttle failures above remain preserved as triage evidence, not current product failures.
+
+- Frozen build unchanged: `4cb4e31e`, `index-7YL3LhND.js`, `rooftop-BJHviVb8.js`.
+- Full matrix: **80/80 routes passed**, **4/4 side-by-side climbs passed**, and **12/12 under-deck guards passed** (`underDeckFailures: 0`). Maximum tilt was **16.357°**; minimum required-route progress was **5.071 m**. Host and guest each recorded **0 page errors and 0 asset 404s**; remaining console messages are known local API/CORS/analytics noise.
+- Guest reconciliation at route cutoff: median **0.788 m**, p95 **1.202 m**, maximum **1.223 m**. No reconciliation threshold is approved, so this is an observation rather than a failure or a two-PC driving-feel verdict.
+- Six High and six Low 1920×1080 driving-camera captures were reviewed. Wall-arrow banks and toe approaches are legible on both tiers; no new visual blocker was identified.
+- Clean 10-second frame windows: High host/guest **277.3/275.7 FPS**, p95 **3.7 ms**, maximum **7.3/7.2 ms**, zero frames over 16.7 ms. Low host/guest **278.6/279.1 FPS**, p95 **3.7 ms**, maximum **7.2/10.7 ms**, zero frames over 16.7 ms.
+
+Final evidence: `shots/night-ramp-qa/routes.json`, `visual-high.json`, `visual-low.json`, and the corresponding reviewed captures and contact sheets. Prior results are preserved with `prior` filenames and in the historical sections above.
+
+**Next owner: Wyatt for controller/driving-feel review.** Automated QA passed locally; nothing was committed, pushed, or deployed.
