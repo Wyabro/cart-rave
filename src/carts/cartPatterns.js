@@ -56,9 +56,9 @@ export const PATTERN_MASK_LAYOUTS = Object.freeze({
   stripes: Object.freeze({ repeat: 1.85, periodX: 64, periodY: 64, cell: 64 }),
   checker: Object.freeze({ repeat: 2, periodX: 128, periodY: 128, cell: 32 }),
   dots: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 64, cell: 32 }),
-  waves: Object.freeze({ repeat: 1.55, periodX: 64, periodY: 128, cell: 64 }),
+  waves: Object.freeze({ repeat: 1, periodX: 128, periodY: 128, cell: 64 }),
   bolt: Object.freeze({ repeat: 1.6, periodX: 128, periodY: 128, cell: 128 }),
-  honeycomb: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 128, cell: 64 }),
+  honeycomb: Object.freeze({ repeat: 1, periodX: 128, periodY: 128, cell: 64 }),
   diamond: Object.freeze({ repeat: 1.25, periodX: 64, periodY: 64, cell: 64 }),
   cubes: Object.freeze({ repeat: 1.75, periodX: 128, periodY: 128, cell: 64 }),
 });
@@ -298,30 +298,41 @@ function renderPatternMaskCanvas(patternId) {
       break;
     }
     case "waves": {
-      // Breaking surf. Flip the vertical mask axis so the foam sits above
-      // the barrel when the texture is wrapped around the basket.
+      // CartFrame's three rows of openings cross the mask near 38, 61 and 82
+      // units from the top of the texture. Place each crest on the plastic between rows.
       ctx.fillStyle = "#101010";
       ctx.fillRect(0, 0, size, size);
       ctx.translate(0, size);
       ctx.scale(1, -1);
-      const cell = PATTERN_MASK_LAYOUTS.waves.periodX;
-      const swell = new Path2D("M0 47C21 47 13 5 43 6Q59 5 61 24C34 10 31 50 64 47V68H0Z");
+      const swell = new Path2D("M0 47C21 47 13 5 43 6Q59 5 61 24C34 10 31 50 64 47V88H0Z");
       const foam = new Path2D(
         "M0 47C13 46 14 26 23 16Q21 10 29 11Q28 5 36 7Q40 0 46 6Q54 3 55 11Q63 12 61 24" +
         " Q57 18 54 22Q50 18 46 22Q40 22 41 29Q37 35 45 42C26 31 46 10 54 16C25 2 26 52 0 47Z",
       );
       const streak = new Path2D("M0 55C21 52 24 34 30 24Q23 53 9 56Q31 53 33 37Q37 53 64 55C45 60 41 56 34 51Q22 61 0 55Z");
-      for (let row = -1; row < 2; row++) {
-        for (let col = -1; col < 2; col++) {
+      const spray = new Path2D("M52 27Q60 33 53 35Q49 34 52 27Z M15 17Q8 12 10 9Q15 6 15 17Z");
+      const pitch = size / 3;
+      // A low swell at the rim keeps full crests clear of the handle.
+      for (let col = 0; col < 3; col++) {
+        ctx.save();
+        ctx.translate(col * pitch, 12);
+        ctx.scale(pitch / 64, 0.35);
+        ctx.fillStyle = "#484848";
+        ctx.fill(streak);
+        ctx.restore();
+      }
+      for (let row = 0; row < 2; row++) {
+        for (let col = -1; col < 3; col++) {
           ctx.save();
-          ctx.translate(col * cell + (row & 1) * cell / 2, row * cell);
-          ctx.fillStyle = "#5c5c5c";
+          ctx.translate(col * pitch + (row ? 17 : 18), row ? 67 : 45);
+          ctx.scale(pitch / 64, 0.52);
+          ctx.fillStyle = row ? "#363636" : "#535353";
           ctx.fill(swell);
           ctx.fillStyle = "#a8a8a8";
           ctx.fill(streak);
-          ctx.fillStyle = glow;
+          ctx.fillStyle = row ? glow : "#f3f3f3";
           ctx.fill(foam);
-          ctx.fill(new Path2D("M52 27Q60 33 53 35Q49 34 52 27Z M15 17Q8 12 10 9Q15 6 15 17Z"));
+          ctx.fill(spray);
           ctx.beginPath();
           ctx.arc(60, 37, 2.3, 0, Math.PI * 2);
           ctx.fill();
@@ -370,59 +381,62 @@ function renderPatternMaskCanvas(patternId) {
       break;
     }
     case "honeycomb": {
-      // Orbit. The crescent, sky and ring reflect along different foil axes.
+      // Orbit. The planets sit on the wide intersections of the basket rails.
+      // Leave the top and bottom bands for small stars so the rim never cuts a planet.
       ctx.fillStyle = "#00f300";
       ctx.fillRect(0, 0, size, size);
-      const cell = PATTERN_MASK_LAYOUTS.honeycomb.cell;
       const planet = ctx.createRadialGradient(-7, 9, 0, 0, 0, 16);
       planet.addColorStop(0, "#0000ff");
       planet.addColorStop(0.4, "#b0004f");
       planet.addColorStop(0.66, "#ff0000");
       planet.addColorStop(0.97, "#16e900");
       planet.addColorStop(1, "#0000ff");
-      for (let row = 0; row <= size / cell; row++) {
-        for (let col = -1; col <= size / cell; col++) {
-          ctx.save();
-          ctx.translate(30 + cell * col + (row & 1) * cell / 2, cell * row - (row & 1 ? 16 : 12));
-          // Alternate long and short glints among the pinpoints.
-          for (const [x, y, radius] of [[23, -21, 9], [-23, 19, 5], [4, 32, 7]]) {
-            star(x, y, radius, "#0000ff");
-          }
-          ctx.fillStyle = "#780087";
-          for (const [x, y, r] of [[-20, -11, 2.2], [29, 6, 1.6], [-8, 23, 1.3], [14, 24, 1], [-19, -21, 1.1], [29, -4, 1.3]]) {
-            ctx.beginPath();
-            ctx.arc(x, y, r, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.rotate(-0.46);
-          // Each ring passes behind the lit hemisphere and in front of the shadow.
-          for (let half = 0; half < 2; half++) {
-            if (half) {
-              ctx.fillStyle = planet;
-              ctx.beginPath();
-              ctx.arc(0, 0, 16, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = "#0000ff";
-              ctx.fill(new Path2D("M-15 0Q-13 18 5 15Q-11 12 -15 0Z"));
-            }
-            const from = half * Math.PI;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, 26, 7.5, 0, from, from + Math.PI);
-            ctx.lineWidth = 5.5;
-            ctx.strokeStyle = "#00ff00";
-            ctx.stroke();
-            ctx.strokeStyle = "#0000ff";
-            ctx.lineWidth = 3.2;
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.ellipse(0, 0, 30, 11.5, 0, from, from + Math.PI);
-            ctx.strokeStyle = "#f0000f";
-            ctx.lineWidth = 1.4;
-            ctx.stroke();
-          }
-          star(-22, -4, 4, "#0000ff");
-          ctx.restore();
+      for (let i = 0; i < 3; i++) {
+        ctx.save();
+        ctx.translate(i * size / 3, 0);
+        for (const [x, y, radius] of [[5, 32, 4], [21, 54, 4], [21, 98, 4], [5, 76, 5], [32, 33, 2], [21, 32, 3]]) {
+          star(x, y, radius, "#0000ff");
         }
+        ctx.fillStyle = "#780087";
+        for (const [x, y, r] of [[18, 32, 1], [27, 49, 1.1], [8, 71, 0.9], [37, 93, 0.8], [33, 67, 0.65], [4, 89, 1.2], [14, 54, 0.8]]) {
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      for (const [x, y, scale] of [[43, 55, 0.45], [85, 55, 0.45], [64, 76, 0.45], [113, 54, 0.25]]) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.rotate(-0.28);
+        // Each ring passes behind the lit hemisphere and in front of the shadow.
+        for (let half = 0; half < 2; half++) {
+          if (half) {
+            ctx.fillStyle = planet;
+            ctx.beginPath();
+            ctx.arc(0, 0, 16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#0000ff";
+            ctx.fill(new Path2D("M-15 0Q-13 18 5 15Q-11 12 -15 0Z"));
+          }
+          const from = half * Math.PI;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 26, 7.5, 0, from, from + Math.PI);
+          ctx.lineWidth = 5.5;
+          ctx.strokeStyle = "#00ff00";
+          ctx.stroke();
+          ctx.strokeStyle = "#0000ff";
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 30, 11.5, 0, from, from + Math.PI);
+          ctx.strokeStyle = "#f0000f";
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+        star(-22, -4, 4, "#0000ff");
+        ctx.restore();
       }
       break;
     }

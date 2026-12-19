@@ -1,5 +1,32 @@
 # GFX-13 · Cart Rave match and loading tests
 
+## CART-QUIET · Isolated Ultra matches
+
+Codex self-review on 19 December 2026. Repeated the animated Cubes matches from CART-PRISM on the same RTX 4090. Chrome 159 ran WebGPU Ultra at 1920 × 1080. One scripted driver and three Hard bots played each 150-second Solo Classic round through the timer. I kept the timing code and driving inputs from the earlier tests. Bot routes, baskets and falls can vary. A freeze is a gap over 100 ms between the starts of successive game draws.
+
+The regular matches used the same instrumented bundle `index-BRVVvG7V`. The Last Checkout preview used local development sources at `b4498e7b`. These tests exclude the placement edits below and concurrent arena work. Sundial Station is an extra check. The comparison across the same five maps went from 35 freezes to three.
+
+| Arena | Earlier freezes | Quiet freezes | Peak ms | 99th percentile ms | Mean FPS | Mean CPU outside Chrome |
+|---|---:|---:|---:|---:|---:|---:|
+| Red Rock Rim | 16 | 1 | 108.9 | 7.2 | 212 | 0.9% |
+| Cart Rave | 3 | 2 | 142.8 | 11.0 | 172 | 1.0% |
+| Night Shift | 1 | 0 | 44.9 | 7.6 | 210 | 1.0% |
+| The Storerooms | 7 | 0 | 32.4 | 8.5 | 205 | 1.2% |
+| Last Checkout | 8 | 0 | 37.1 | 9.0 | 202 | 1.0% |
+| Sundial Station | — | 0 | 37.2 | 7.7 | 211 | 2.0% |
+
+The launcher waited for a six-second check with no Chrome processes at the end, at most 10% CPU, 1.5% Node CPU and 18% GPU use. Windows, the recorder and idle apps stayed open. Windows process samples were compared with the test browser's process IDs throughout each round. No other Chrome process recorded CPU time during the accepted matches. Peak sampled CPU across those matches was 56%. Excluded the first Red Rock Rim attempt. Another Chrome run consumed about 95 CPU seconds during seconds 51–76. That attempt had a 105.5 ms cart delay before the overlap and a 213.7 ms pause at 100% CPU during the overlap.
+
+1. Red Rock Rim paused at 46.50 seconds. The bot in slot 2 had just rebuilt its Circuit frame with material 1473. Its pipeline request preceded the pause by 8 ms. The queue callback took 111 ms. Main-thread drawing took 1.6 ms. CPU use was 7%. No frame materials survived the 29 rebuilds. This map skips the reuse path.
+2. Cart Rave paused at 14.73 and 15.72 seconds. Both requests used material 769 on `breakfast-of-champions/Slot2/baguette_2`. Slot2 started hidden. It was visible when the requests occurred. They preceded the gaps by 18 and 11 ms. Queue callbacks took 138 and 121 ms. CPU use was 12% and 10%. Both shader lengths match the earlier 247 ms incident. The older recording cannot prove that object's identity.
+3. These timings point to first use of graphics pipelines. Queue timing includes earlier work and callback scheduling. It cannot measure compiler time alone. None of these gaps coincided with a new pipeline for the player's animated Cubes cart. The next performance checks are Red Rock Rim frame reuse and earlier preparation of hidden themed groceries. This change leaves both paths intact.
+
+### Pattern placement
+
+`src/carts/cartPatterns.js` fits Waves and Orbit to a full basket wall. The two foam crests sit between opening rows. The three main planets sit on rail intersections. `tests/carts/patternSeam.test.js` checks the repeat and tile dimensions. No changes to the model, shaders, other designs or unlocks. Checked all 81 pattern and glasses combinations, eight baskets, foil on High and Ultra at 12 angles, and both new placements from the Ultra driving camera after a fall.
+
+The isolated build `index-SHt-Xp2k` passed. QA passed 3,234 of 3,235 tests. The existing GFX-ROOM branch ID warning still fails `tests/tools/steamTracking.test.js`. Type, dependency, generated file, health and both replay fixture checks passed. Simulation replays cannot measure these graphics pauses. Local evidence in `.diag-captures/cart-look/replica/quiet/` includes `runs.log`, `quiet.json`, the `overlap1-` traces, `performance.html` and `placement.png`. Independent review, Friends and midrange hardware remain open.
+
 ## CART-PRISM · Other arenas
 
 Codex self-review on 19 December 2026. The baseline was `53340356` in a separate worktree. The measurements exclude concurrent arena edits. The four regular maps used production builds with timing probes. The Last Checkout tests used the local Solo preview in the test slot. They do not establish performance in a release build.

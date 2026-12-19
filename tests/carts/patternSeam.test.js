@@ -183,7 +183,12 @@ describe("pattern seam — registry coherence", () => {
 
   it("8. keeps the corrected art tiles large and phase-aligned at every texture edge", () => {
     expect(PATTERN_MASK_LAYOUTS.dots.repeat).toBe(1.5);
-    expect(PATTERN_MASK_LAYOUTS.honeycomb.repeat).toBe(1.5);
+    // Both designs use a complete wall so the rail details stay in place.
+    for (const id of ["waves", "honeycomb"]) {
+      expect(PATTERN_MASK_LAYOUTS[id]).toMatchObject({
+        repeat: 1, periodX: PATTERN_MASK_SIZE, periodY: PATTERN_MASK_SIZE,
+      });
+    }
     expect(PATTERN_MASK_LAYOUTS.diamond.repeat).toBe(1.25);
     expect(PATTERN_MASK_LAYOUTS.cubes.repeat).toBe(1.75);
 
