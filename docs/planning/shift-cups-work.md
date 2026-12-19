@@ -95,7 +95,9 @@ Build the rules, then the small set of actors and spaces this route needs. CAMP-
 
 **Chapter 1 preview · December 19, 2026.** Local file in the main checkout at `.diag-captures/camp04-05/.diag-captures/Cart-Clash-Produce-Problems.mp4`. This edit uses 25 shots from `ee2f63e1`, 13 of the temporary lines and a separate temporary stereo score. Titles identify the first, fifth and tenth losses. Includes the ending. The game does not play this montage. Codex checked all 2,223 frames by decoding the file and sampled seven playback positions in Chrome. Audio and video both run 74.1 seconds at 1080p and 30 frames per second.
 
-**Cinematic review remains open.** Wyatt reviewed the first cut and wants more work on the cinematics. Codex compared the loss scenes at 0:47, 0:52 and 0:54. The equipment and dialogue change, but the framing and grin are nearly identical. At 0:29 Kevin already has the player’s paint and glasses when his line starts. A new cut could show him copying the player before he complains. See the [staging proposals](shift-cups-production.md#chapter-1-staging-proposals). The footage and game still use the first version.
+**Cinematic review remains open.** Wyatt wants stronger acting, camera work, lighting and environments. In the first edit, the loss scenes at 0:47, 0:52 and 0:54 keep nearly the same framing and grin. At 0:29 Kevin already has the player’s paint and glasses when his line starts. Show him copying the player before he complains. See the [staging proposals](shift-cups-production.md#chapter-1-staging-proposals).
+
+**[After Hours](shift-cups-production.md#after-hours) · Codex self-review.** The local folder `.diag-captures/custom01/.diag-captures/` in the main checkout contains `Cart-Clash-After-Hours.mp4` and `After-Hours-source.zip`. The archive includes the scene, audio, export instructions and playback check. It uses game assets from `ee2f63e1`. A separate Three.js render uses Gary, a new produce aisle, moving lights, seven shots, facial animation, a loose tie and the unnamed attendant. GARY_004 is temporary. Both tracks run 20 seconds. FFmpeg decoded 480 frames at 1920 × 1080 and 24 frames per second with stereo audio. Chrome played the file and sought to seven positions. Codex reviewed frames from all shots. Wyatt liked the test. Real-time performance, skip, repeats, controller, reduced motion and speaker checks remain open for an adaptation. The playable game still uses its original scenes.
 
 ### CUSTOM-01
 
@@ -105,7 +107,18 @@ Build the rules, then the small set of actors and spaces this route needs. CAMP-
 
 **Approved [Chapter 1 time card](shift-cups.md#chapter-1-time-card).** Verify all five names, conditions and pairs of parts. Test Identity Theft on Kevin’s first copied paint job, then again after a change of player paint. His first loss alone unlocks his full look. The later qualifying finish earns his parts and triggers the accusation. For Stock Transfer, keep the home and away results in either order, including on retries.
 
-**Codex design review of [seven proposed basket goals](shift-cups.md#basket-collections).** [Lifetime progress](../../src/stores/unlockStore.js) already records [event totals](../../src/progression/eventIds.js) for wins, completed rounds, spills caused, knockouts and SAVAGE combos. Check the totals in Solo, Cups and multiplayer before tuning the goals. For Jackpot, check all three totals independently. For Claw Machine, [knockout events](../../src/scoring/koReactors.js) identify the victim. Track distinct opponents during one round. Test repeat hits on one opponent and a round restart. The current lifetime knockout count alone cannot prove this condition.
+**Approved [seven basket goals](shift-cups.md#basket-collections) and [custom paint after three rounds](shift-cups.md#existing-unlocks).** [Lifetime progress](../../src/stores/unlockStore.js) already records [event totals](../../src/progression/eventIds.js) for wins, completed rounds, spills caused, knockouts and SAVAGE combos. Test Solo, regular Cups and both host and guest in Friends. For Jackpot, check all three totals independently. For Claw Machine, [knockout events](../../src/scoring/koReactors.js) identify the victim. Track distinct opponents during one round. Test repeat hits on one opponent and a round restart. The current lifetime knockout count alone cannot prove this condition.
+
+**Reward timing · Codex self-review.** Wyatt confirmed all six changes to glasses and patterns. The local script `.diag-captures/check-rewards.mjs` on `codex/custom01` fed 50 synthetic rounds to each of four profiles in isolated Chrome storage with developer unlocks off. It used the current knockout and round events and unlock store. It checked the approved goals against those totals separately. These examples do not measure how fast people play or verify multiplayer credit.
+
+| Test history | Current result | Design comparison |
+|---|---|---|
+| One bot knockout, one spill caused and a positive score per round. Win every fourth round. | Orbit, Pearl and Obsidian arrive on round 10. Diamond arrives at 15, the approved Desert Loot goal. Custom paint takes 40 rounds. | Paint at 3, Pearl at 5, Orbit at 6, Obsidian at 10. Desert Loot at 15, Diamond at 30 for a new player. |
+| Same events against human opponents. No ties. | Diamond, Purple, Red and Storm stay locked through round 50. | Red at 16, Jackpot at 28, Diamond at 30, Purple at 35 and Storm at 48. |
+| No points, knockouts or wins | Obsidian at 10. Paint stays locked. | Paint at 3, including three straight losses. |
+| Win each round in Sudden Death | Red at 3 and Storm at 5. | Red at 1 and Storm at 3. |
+
+Before implementation, check the [round result path](../../src/orchestration/roundLifecycle.js). Boss encounters bypass ordinary podium credit. Keep boss progress separate. Check a guest’s actual spills, combo and knockout totals against the host record. Verify alternate goals on both sides of the threshold. Award each item once when both routes finish together.
 
 **Save checks for the first two characters**
 
@@ -170,7 +183,7 @@ These are proposals for their owning tasks. A decision here should never erase a
 | CAMP-01 | Review the prototype tie rules. The receipt orders tied scores. A full draw leaves the match open. Table ties use wins, then the last completed match in schedule order. The better-place retry rule is confirmed. |
 | CUSTOM-01 | Preserve permanent grants on campaign restart. The uninterrupted win rule is set in [CAMP-04](#camp-04). |
 | CAMP-04 and CAMP-06 | Settle exact schedules, themed event limits, attack cues, phase counts and tuning in play. Verify loading before promising continuous travel. |
-| CUSTOM-01 and CAMP-08 | Review the seven proposed basket goals. Set foil and later chapter challenge goals. Define 100% and any optional collector or difficulty badges. Keep every character attainable at every difficulty. |
+| CUSTOM-01 and CAMP-08 | Review the [receipt and partial Diamond progress](shift-cups.md#existing-unlocks). Set foil and later chapter challenge goals. Define 100% and any optional collector or difficulty badges. Keep every character attainable at every difficulty. |
 | CAMP-08 | Decide the consequence of a boss loss, boss pool before secret discovery, earlier milestone rewards and whether a milestone counts on entering or completing the round. Keep Derg’s identity hidden. |
 
 **Later only.** New Game Plus is a stretch goal. No new public map, paid service action, release date or deployment follows from this plan.

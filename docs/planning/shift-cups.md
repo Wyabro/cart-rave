@@ -164,19 +164,47 @@ Count the outfit Kevin wore when the match started. The first win that makes him
 
 **Confirmed access.** Preserve all eight baskets for existing players, including their equipped basket. New players start with Groceries. Each other basket has a permanent goal across modes. Show the goal and progress beside the preview. Keep these goals separate from the 30 campaign stamps.
 
-**Proposed goals for new players.** Start counting all seven from the first round. Allow any order, difficulty and arena. No streak, real-world time limit or random draw.
+**Approved goals for new players.** Start counting all seven from the first round. Allow any order, difficulty and arena. No streak, real-world time limit or random draw. Wyatt confirmed the three independent Jackpot reels. Other locker presentation details are suggestions.
 
-| Basket | Goal | Locker detail |
-|---|---|---|
-| Breakfast of Champions | Win your first round. | Print a breakfast voucher with the win. |
-| Clean Up | Cause 10 opponent spills. | Mark off one wet floor sign per spill. |
-| Rave Crew | Reach SAVAGE three times. | Four of the twelve dancers join the party each time. |
-| Desert Loot | Score 15 knockouts. | Fill a row of five cactus marks three times. |
-| Night Shift | Finish 20 rounds. | Punch one time slip per round, any time of day. |
-| Claw Machine | Knock out all three opponents in the same round. | Show one plush for each different opponent. Repeats do not fill another spot. |
-| Jackpot | Earn 7 wins, 7 knockouts and 7 spills caused. | Stop each reel at 7. The totals carry across rounds. |
+| Basket | Challenge | Goal | Locker detail |
+|---|---|---|---|
+| Breakfast of Champions | Most Important Win of the Day | Win your first round. | Print a breakfast voucher with the win. |
+| Clean Up | Cleanup on Aisle Five | Cause 10 opponent spills. | Mark off one wet floor sign per spill. |
+| Rave Crew | Party Starter | Reach SAVAGE three times. | Four of the twelve dancers join the party each time. |
+| Desert Loot | Dust Collector | Score 15 knockouts. | Fill a row of five cactus marks three times. |
+| Night Shift | Working Overtime | Finish 20 rounds. | Punch one time slip per round, any time of day. |
+| Claw Machine | Collect Them All | Knock out all three opponents in the same round. | Show one plush for each different opponent. Repeats do not fill another spot. |
+| Jackpot | Lucky Sevens | Earn 7 wins, 7 knockouts and 7 spills caused. | Stop each reel at 7. The totals carry across rounds. |
 
 The Claw Machine tracks a single round. The other goals accumulate across rounds. Earned baskets stay unlocked. The optional 10-stamp campaign basket would be an additional collection.
+
+### Existing unlocks
+
+**Approved custom paint.** Finish 3 rounds in total. All three can be losses. Count completed rounds already on file. Keep the color slider available after the first grant. A player who has already unlocked it keeps it. The [current game](../../src/unlockConfig.js) still requires 40 knockouts.
+
+**Six approved changes.** Keep all earned items, the equipped outfit and lifetime totals. Apply earlier goals to saved progress. Keep rotating daily and weekly challenges separate.
+
+| Item | Current goal | Approved goal | Reason |
+|---|---|---|---|
+| Pearl glasses | Score in 10 rounds | Score in 5 rounds | Reward scoring before the 10-round Obsidian prize. |
+| Orbit pattern | 10 knockouts | 6 knockouts | Give players an early pattern before Desert Loot. |
+| Red glasses | 3 Sudden Death wins | 1 Sudden Death win or 4 wins total | Reward the first tiebreaker. A player can also earn Red without a tie. |
+| Storm pattern | 5 Sudden Death wins | 3 Sudden Death wins or 12 wins total | Keep a later prize for winning close games. |
+| Diamond pattern | 15 bot knockouts | 30 knockouts against any opponents | Separate it from Desert Loot and include rooms with human players only. |
+| Purple glasses | 5 Aggressor bot knockouts | 5 Aggressor bot knockouts or 35 knockouts total | Keep the shortcut for targeting aggressive bots. Allow progress against humans. |
+
+**Suggested presentation and save rules.** Show all items earned in the same match on one receipt. For a goal with two routes, show both totals. Grant the item once when either route qualifies. For Diamond, let an existing profile with partial bot progress finish its original 15-bot goal too. Never make a player with 14 of 15 start over.
+
+**Keep these goals in the first test.**
+
+| Group | Items and goals |
+|---|---|
+| Starter items | Classic, Stripes and Checker patterns, Silver glasses, the standard palette and Groceries |
+| Patterns | Circuit at 8 SAVAGE combos, Waves at 5 CARNAGE combos, Cubes at 50 knockouts |
+| Glasses | Hazard at 5 wins, Obsidian at 10 rounds, Gold at 20 knockouts, Blue at 25 spills caused, Green for winning without spilling or falling |
+| Solo arenas | Start on Sundial Station. Finish one round on each arena in order to open The Storerooms, Cart Rave, Night Shift and Red Rock Rim. Keep invite access. |
+
+Use the [names from the locker](../../src/carts/cartPatternConfig.js) on the receipt. Preserve the saved IDs `dots`, `bolt` and `honeycomb` for Circuit, Storm and Orbit. Keep standard Gold glasses and Gary’s signature glasses distinct. See the [test histories and save checks](shift-cups-work.md#custom-01).
 
 ### Lobby scenes
 

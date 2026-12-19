@@ -40,8 +40,8 @@ Checked items describe the stated implementation or measurement only. Read the m
 - [x] **CAMP-01 · Boss saves** Load old Cup saves. Restore Gary’s phase, record and stamps. Keep the five regular results separate. Verify permanent collection grants with CUSTOM-01.
 - [x] **CAMP-02–03 · First local cast and room** Play from the clock or schedule, use the locker, knock over trophies and test Karen’s complaints and Kevin’s imitation. [Controller and art review](PLAYTEST.md#h--shift-cups) remain open.
 - [x] **CAMP-04–05 · Local Produce Problems** Play the opening, break room, five home and away matches and Gary’s three phases. Retry a checkpoint or restart from phase 1. Skip scenes without losing progress.
-- [ ] **CAMP-04–05 · Review** Check difficulty, controls and timing with Wyatt. Replace the [temporary voices and score](docs/planning/produce-problems-audio.md). Check speakers and physical controller input.
-- [ ] **CUSTOM-01 · Collection** Build the locker, staff board and time card. The [five Chapter 1 stamps and prizes](docs/planning/shift-cups.md#chapter-1-time-card) are approved. Review the [seven basket goals](docs/planning/shift-cups.md#basket-collections). Preserve existing baskets and unlocks. Verify the Directory, redaction and lobby behavior.
+- [ ] **CAMP-04–05 · Review** Use [After Hours](docs/planning/shift-cups-production.md#after-hours) as the direction reference. Check difficulty, controls, skips and timing with Wyatt. Replace the [temporary voices and score](docs/planning/produce-problems-audio.md). Check speakers and physical controller input.
+- [ ] **CUSTOM-01 · Collection** Build the locker, staff board and time card. Implement the approved [five Chapter 1 prizes](docs/planning/shift-cups.md#chapter-1-time-card), [seven baskets](docs/planning/shift-cups.md#basket-collections), [custom paint and six cosmetic changes](docs/planning/shift-cups.md#existing-unlocks). Preserve existing baskets and unlocks. Verify the Directory, redaction and lobby behavior.
 - [ ] **CAMP-06–09 · Complete campaign** Finish all six chapters, both endings and Endless Shift. Test 30 stamps, seven bosses, all difficulties, save recovery and the final sound and art.
 
 For each mode, check bot play, controller selection, scoring, host changes and rematches. Start through `MSG.gameStart`. The host controls objectives and scores. Check that guests see the same results. Keep optional Specials separate.
@@ -77,7 +77,7 @@ Local Electron builds share the game, protocol and update prompt with the browse
 - [x] Test Groceries (default) and [Rave Crew](art/models/baskets/rave-crew.glb) in play. The prototype uses the native cartrave4 model coordinates. Loop Dance at 120 BPM. On knockout, detach the crew at the cart transform and play Knockout once. These clips are visual references. Keep spill motion local.
 - [x] Save the collection ID locally. Validate it on the server and send it to late joiners. Use Groceries for unknown IDs. Keep mass, handling and hitboxes unchanged.
 - [x] **Pass** when friends can recognize baskets from the driving camera, see the correct spill and change collections between rounds. Check sight lines, performance and identical impacts with both collections. Verified in four-client rooms, packaged Electron–Chrome runs and driving-camera spills for all eight collections; the two-PC LAN check stays under milestone 1.
-- [x] After the first two pass in play, integrate the remaining [basket prototypes](art/models/baskets/README.md). These are Breakfast of Champions, Desert Loot, Night Shift, Clean Up, Claw Machine and Jackpot. Decide unlock conditions later.
+- [x] After the first two pass in play, integrate the remaining [basket prototypes](art/models/baskets/README.md). These are Breakfast of Champions, Desert Loot, Night Shift, Clean Up, Claw Machine and Jackpot. CUSTOM-01 covers the [approved goals](docs/planning/shift-cups.md#basket-collections).
 
 ### 3 · Finish the six arenas
 

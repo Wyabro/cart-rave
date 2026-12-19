@@ -150,6 +150,8 @@ Record build, controller, hardware, resolution, renderer, actual tier and route.
 5. Reload. Check both stamps, the five saved results and the original Solo arena. Return to ordinary Solo. Check for four normal carts. Record confusing cues, jokes that lost their timing and any reason to skip a repeat.
 6. Check Karen’s ticket and binder, Kevin’s cans, Wayne’s scanner and Gary’s bananas, tie and gold rim. Watch their glasses during hits and falls. Check for gaps, flicker and extra frames. Review the [temporary audio](docs/planning/produce-problems-audio.md) on speakers.
 
+**Future scene check.** Use [After Hours](docs/planning/shift-cups-production.md#after-hours) as the reference. Watch the tenth loss once with sound off. Check the tie, Gary’s look at the clock and the last light. Turn sound on. Check the click, ticks, voice and distant squeak. Skip during the turn and during the line. Check the loss count, next attempt and controller focus. Repeat with reduced motion.
+
 ### Future locker checks · CUSTOM-01
 
 These checks apply after implementation. The current build still uses the four Customize tabs.
@@ -159,6 +161,9 @@ These checks apply after implementation. The current build still uses the four C
 3. Beat Gary from a checkpoint. Select him before earning either stamp. Earn each stamp in a different fight. Check the parts and the original outfit on My Cart.
 4. Check the staff board and time card. Find the three rival goals and two boss goals. Look for accidental clues about the redacted employee. Check the controls with a physical controller.
 5. Try locked items together. Read each goal beside the cart. Check that the equipped outfit stays intact. Earn all its parts. Save a named outfit on a hook, reload and equip it again.
+6. Finish three rounds without winning. Check custom paint after round 3. Try a spectator, a quit and a repeated result. Check each [approved cosmetic goal](docs/planning/shift-cups.md#existing-unlocks) just before and at its target. Verify both routes to Red, Storm and Purple. Check the result when both routes qualify at once.
+7. Stop two Jackpot reels at 7. Leave the third at 6. Change modes and reload. Complete the last reel. Check a single permanent unlock. For Claw Machine, knock out one opponent three times. Then knock out three different opponents in one round. Only the second case qualifies.
+8. Repeat the goals as host and guest. Keep a record of which round grants each reward. Check an old profile with earned Diamond, a second with 14 bot knockouts and a new one with 29 total knockouts. Check the selected pattern and color after reload.
 
 **Chapter 1 time card.** Check the [five approved prizes](docs/planning/shift-cups.md#chapter-1-time-card) on Part-Time. Finish ahead of Kevin, change paint, then finish ahead of him again after he copies it. Check his accusation. Beat Wayne away, reload and beat him at home. Check each stamp and both parts once. Repeat the goals without changing the stamp count.
 
