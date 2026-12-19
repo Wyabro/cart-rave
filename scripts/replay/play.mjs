@@ -93,6 +93,12 @@ export function play(run, args, t, api, ai) {
           stripLifeCargo(c);
           c.spillBoostUntilMs = f.spills?.[c.slotIndex];
         },
+        onHostObjectiveStep() {
+          for (const [slot, patch] of f.objective ?? []) {
+            const c = bySlot.get(slot);
+            if (c) Object.assign(c, patch);
+          }
+        },
         getAxis: () => ({ ...f.axis }),
         resolveCartForConn: (id) => bySlot.get(id),
         getAiAxis(now, c) {

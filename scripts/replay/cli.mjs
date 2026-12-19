@@ -57,22 +57,33 @@ const server = await createServer({
         if (!id.endsWith("/src/simulation.js")) return;
         if (!code.includes("export function runFixedPhysicsStep({"))
           throw Error("Replay hook needs review");
+        const deliveryCall =
+          "_aiDeliveryTarget?.(slotIndex, getActiveAiDifficulty(), cart.aiPersonality?.name)";
+        if (request.rules === "checkoutRush" && !code.includes(deliveryCall))
+          throw Error("Checkout Rush replay hook needs review");
+        let instrumented = code
+          .replace(
+            "export function runFixedPhysicsStep({",
+            "function fixedStep({",
+          )
+          .replaceAll("Math.random()", "draw()")
+          .replaceAll(
+            "_aiZoneObjective?.()",
+            "observe('zone',_aiZoneObjective)",
+          )
+          .replace(
+            "getRoundClockNowMs() - round.startedAtMs",
+            "observe('elapsed',()=>getRoundClockNowMs() - round.startedAtMs)",
+          );
+        if (request.rules === "checkoutRush") {
+          instrumented = instrumented.replaceAll(
+            deliveryCall,
+            `observe('delivery',()=>${deliveryCall})`,
+          );
+        }
         return (
           'import {drive,draw,observe} from "/scripts/replay/driver.mjs";\n' +
-          code
-            .replace(
-              "export function runFixedPhysicsStep({",
-              "function fixedStep({",
-            )
-            .replaceAll("Math.random()", "draw()")
-            .replaceAll(
-              "_aiZoneObjective?.()",
-              "observe('zone',_aiZoneObjective)",
-            )
-            .replace(
-              "getRoundClockNowMs() - round.startedAtMs",
-              "observe('elapsed',()=>getRoundClockNowMs() - round.startedAtMs)",
-            ) +
+          instrumented +
           "\nexport function runFixedPhysicsStep(args){return drive(fixedStep,args)}"
         );
       },

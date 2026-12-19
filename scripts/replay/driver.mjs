@@ -18,7 +18,10 @@ export function observe(kind, fn) {
   const value = fn?.();
   if (frame && !api.done)
     guard(() =>
-      frame.reads.push([kind, kind === "zone" && value ? { ...value } : value]),
+      frame.reads.push([
+        kind,
+        (kind === "zone" || kind === "delivery") && value ? { ...value } : value,
+      ]),
     );
   return value;
 }
@@ -223,6 +226,22 @@ export function drive(run, args) {
           cb.onSpill(c);
           guard(() => (frame.spillOps[c.slotIndex] = pending.splice(offset)));
           guard(() => (frame.spills[c.slotIndex] = c.spillBoostUntilMs));
+        },
+        onHostObjectiveStep(allCarts, dt) {
+          if (!cb.onHostObjectiveStep) return;
+          const before = guard(() => allCarts.map((c) => (c ? state(c) : null)));
+          cb.onHostObjectiveStep(allCarts, dt);
+          if (before)
+            guard(() => {
+              const patch = [];
+              for (let i = 0; i < allCarts.length; i++) {
+                const c = allCarts[i];
+                if (!c || !before[i]) continue;
+                const d = state(c, before[i]);
+                if (Object.keys(d).length > 0) patch.push([c.slotIndex, d]);
+              }
+              if (patch.length) frame.objective = patch;
+            });
         },
         getAxis() {
           const axis = cb.getAxis();
