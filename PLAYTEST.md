@@ -1,13 +1,14 @@
 # Human playtests
 
-Use the [numbered work order](TASKS.md#next) to select a session. No session is scheduled. Codex checks the build first. Group checks by setup.
+Start with the [Windows playtest build](docs/planning/windows-playtest.md). Use the folder’s `BUILD_INFO.json` to record the commit and bundle. Keep the entire extracted folder together. Windows and browser saves are separate.
 Record build IDs, hardware, result and the first failed step. Attach a clip for visual issues.
 
 ## Group the next review by setup
 
-1. Codex checks the latest build and links short clips for GAME-01 through GAME-07 as available. Flag missing events.
-2. Wyatt uses one Solo Classic session to check scoring instructions, impact direction, launch and respawn comfort.
-3. Use session E for arena and controller feel. Keep remote hit timing in the multiplayer checks.
+1. **One PC with a controller.** Start with [Session H](#h--shift-cups). Highlight **Solo**, select **Shift Cups**, and use the break room locker. Check the five matches, Kevin’s accusation and Gary’s three phases. Check the [locker goals](#locker-checks--custom-01) after a restart.
+2. **Headphones or speakers.** Run Solo Classic for steering and camera comfort. Check CAM-01, CAM-02 and CINE-02 through CINE-10 below. Listen to the warning, replay and victory cues. Compare mute and reduced motion. Try [Checkout Rush](#checkout-rush--mode-02-local-solo) on Cart Rave.
+3. **Two PCs.** Use [Session C](#c--two-pcs--port-03b) with the same client and local room server. Test reconnect, focus, controller return, spectators and rematch. In [Session F](#f--blue-light-special--mode-01-solo-and-friends) join Friends late and change host near a Blue Light award. Confirm both screens show the same zone and score. Friends Checkout Rush is still pending.
+4. **Midrange PC.** Use [Session G](#g--camera-and-graphics-review) at 1920 × 1080. Compare High and Ultra in The Storerooms in Solo and Friends. Log the hardware, respawns, rematches and any frame gap over 100 ms.
 
 ### CAM-01 · Camera comfort
 
@@ -96,7 +97,7 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 1. Install on a second PC. Join a browser friend by code. Try an old client and check the update prompt.
 2. Switch fullscreen, Alt-Tab and return. Check audio focus. Reconnect the controller.
-3. Finish all six arenas together. Disconnect the host, check control and score after migration, then rematch.
+3. Finish the five active arenas together. Test Arena is a separate port check. The Last Checkout requires a development server. Disconnect the host, check control and score after migration, then rematch.
 4. Report stalls and lost input. Codex compares frame times to Chrome before Wyatt decides on Electron.
 
 ## B · Browser checks · QA-01 triage
@@ -122,7 +123,7 @@ The optional console also includes PREFLIGHT and EXPORT. Neither is a gameplay c
 
 Run the [short frozen-build LAN session](docs/planning/port-03b-two-pc-playtest.md): room join, 60-second drive, one podium/rematch, host migration, and F8 evidence. Record the actual manifest bundle on both PCs.
 
-## D · Eight baskets · Xl4k0eBF · Wyatt review pending
+## D · Eight baskets · Windows review
 
 1. Open Customize → Basket. Select Night Shift. Check the full wrench angle. Use a controller to switch collections and reload to check the saved choice.
 2. Check that the three Solo opponents have different baskets and spill their own items. Drive and boost with each basket. Check the view of rivals and edges as cargo changes. Compare the starting and full loads.
@@ -171,7 +172,7 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 
 ### Checkout Rush · MODE-02 local Solo
 
-1. On localhost select Cart Rave, Checkout Rush and Solo. Drive over a gold bag. Check the arrow, the basket and the bag count. Listen for the pickup sound.
+1. In the Windows build or on localhost select Cart Rave, Checkout Rush and Solo. Drive over a gold bag. Check the arrow, the basket and the bag count. Listen for the pickup sound.
 2. Check the value beside CHECKOUT. Bank one ordinary bag for one point. Bank three ordinary bags for four points. Listen for the bell. Drive through again with an empty cart.
 3. Ram a loaded bot. Check that one, two and three bags drop one, one and two respectively. Steal a bag from a pink ring. Bank it for three points or add two ordinary bags for six points. Check the value after a spill. Compare the time to steal and the bot attacks on Easy, Medium and Hard.
 4. Fall with a load. Check that the banked score stays and the new basket starts empty. Try Play Again and check steering with a controller. Leave Friends and other arenas for a later test.
@@ -182,7 +183,7 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 
 ## G · Camera and graphics review
 
-1. Use the [branch list](TASKS.md#branch-evidence) to identify the build. Test CAM-01 with CINE-09 on the integration branch. Record the commit. Use a physical controller. Check basket vibration above 60 fps, fast turns, a side hit, wall clearance, a fall and the first second after a respawn. Repeat with Steady Camera. Stop for discomfort. On two PCs, compare a guest wall hit with a landing. In a three-way tie, eliminate the host. Both spectators must see a surviving driver after the explosion. Check control after Play Again.
+1. Record the Windows commit and bundle. Test the merged CAM-01 and CINE-09 camera. Use a physical controller. Check basket vibration above 60 fps, fast turns, a side hit, wall clearance, a fall and the first second after a respawn. Repeat with Steady Camera. Stop for discomfort. On two PCs, compare a guest wall hit with a landing. In a three-way tie, eliminate the host. Both spectators must see a surviving driver after the explosion. Check control after Play Again.
 2. Compare the same route on High WebGL and Ultra WebGPU. Check the vinyl sweep and close flashes, shelf lights and pit, rooftop windows and steam, desert heat and dust, and ocean and lamp. Record each arena separately. Check reduced motion and flashes off.
 3. Check impact sparks, objective rings, debris, Blue Light messages and rematch cleanup. In the local Checkout preview check the register, paper bursts and two-second belt warning. Verify the direction from a stationary tile.
 4. On GFX-REG, check water flicker, heat and windows in motion. Repeat Sundial Medium on an idle GPU. Keep Wyatt's current crowd. Repeat the wall approach and low guards on the Night Shift candidate. Keep controller feel separate from automated clearance.
@@ -228,7 +229,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ## H · Shift Cups
 
-**Ready locally · CAMP-01–05.** On `codex/camp04-05`, highlight Solo and select **Shift Cups** in the mode panel. Use the [test schedule and controls](src/progression/README.md#play-the-local-prototype). The prototype ends after Gary’s fight. The voices and score are temporary.
+**Windows playtest · CAMP-01–05 and CUSTOM-01.** On `cart-clash`, highlight **Solo** and select **Shift Cups** in the mode panel. Use the [test schedule and controls](src/progression/README.md#play-the-local-prototype). The prototype ends after Gary’s fight. The voices and score are temporary.
 
 1. With a controller, open the schedule, change difficulty, return and open the locker. Check focus when you return. Check the locked arcade. Use the clock to play.
 2. Knock Karen out. Beat Kevin. Select **Standings**, return to the room and find Karen’s complaint. Change paint and replay a match. Check Kevin’s paint and the four distinct name labels. Check accessories after a fall.
@@ -274,6 +275,8 @@ Use the packaged game or a local browser with `?devUnlocks=off`. Open Customize 
 5. Test the Directory and playable looks in a full lobby. Try four Garys, paired reactions, late join and rematch. Verify readable player identity, normal handling, no boss powers and no delay to Ready.
 
 ## Results
+
+2026-12-19 · PLAYTEST-01 · [Integrated Windows checks](docs/planning/windows-playtest.md). Codex self-review. QA, replays, local arena drives, packaged locker, video playback and save checks. Record controller, listening and two-PC results separately.
 
 Wyatt accepted the GAME-14 improvements on local commit `655ffefb`. Individual controller, comfort and assist checks remain open.
 

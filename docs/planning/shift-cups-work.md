@@ -1,20 +1,20 @@
 # Shift Cups · Development work order
 
-[Steam roadmap](../../ROADMAP.md#solo-campaign) · [Task board](../../TASKS.md#solo-campaign-queue) · [Design](shift-cups.md) · [Cast](shift-cups-cast.md) · [Story and sound](shift-cups-production.md) · [Future playtests](../../PLAYTEST.md#h--shift-cups)
+[Steam roadmap](../../ROADMAP.md#solo-campaign) · [Task board](../../TASKS.md#solo-campaign-queue) · [Design](shift-cups.md) · [Cast](shift-cups-cast.md) · [Story and sound](shift-cups-production.md) · [Chapter 1 playtests](../../PLAYTEST.md#h--shift-cups)
 
-**CAMP-01 through CAMP-05 are in local review on `codex/camp04-05`.** Use [the prototype guide](../../src/progression/README.md) for the current test route. CUSTOM-01 covers Customize and its rewards. Keep release decisions with Wyatt.
+**CAMP-01 through CAMP-05 and CUSTOM-01 are together on `cart-clash`.** Test [Produce Problems](../../src/progression/README.md) in the [Windows build](windows-playtest.md). Wyatt reviews the first chapter before work starts on Chapters 2–6.
 
 ## Start here
 
 1. Read the [26 decisions](shift-cups.md#the-26-decisions). Check [current assignments](../../TASKS.md#next) and the actual branch. The first campaign implementation task is [CAMP-01](#camp-01). The first player milestone is the complete **Produce Problems** chapter.
-2. Review the first cast, employee room, qualification, Gary’s encounter and the skippable scenes. Next, connect the collection and rewards in CUSTOM-01. Follow MODE-01 and MODE-02 checks before expanding modes. Leave Quickplay Classic. Keep The Last Checkout local.
+2. Review the first cast, employee room, qualification, Gary’s encounter and the skippable scenes. Check the locker, stamps and permanent rewards in CUSTOM-01. Follow MODE-01 and MODE-02 checks before expanding modes. Leave Quickplay Classic. Keep The Last Checkout local.
 3. Use one active assignment per session. Codex owns implementation, test automation and self-review. Wyatt owns game feel, character approvals, final recordings, music and release. Track independent review separately.
 4. Use the [work guide](../guides/work-cycle.md) and [control flow](../reference/control-flow.md). When behavior changes, follow the [replay guide](../guides/replays.md). Keep real scoring and multiplayer tests. Check camera, art and effects from the driving view.
 5. Save build, branch, chapter, match, difficulty, device, result and evidence against the same ID. Keep failed checks open. Leave story spoilers out of public claims.
 
 ### Integration snapshot
 
-These local references describe the planning baseline on December 19, 2026. Check ancestry and test the integrated build before relying on a branch result.
+The table records the original planning baseline. The [Windows report](windows-playtest.md) covers the merged camera, Checkout Rush replay, locker and chapter. The Last Checkout still requires the development preview.
 
 | Work | Available at planning time | Dependency |
 |---|---|---|

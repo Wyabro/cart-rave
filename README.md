@@ -47,6 +47,8 @@ Quickplay rematches cycle through **Cart Rave → The Storerooms → Sundial Sta
 
 ## Windows playtest
 
+Use the [Windows build and test guide](docs/planning/windows-playtest.md) to match the client, portable ZIP and test server.
+
 1. Extract the entire portable ZIP. Start **CartClash.exe**. The folder also contains the build ID in `BUILD_INFO.json`.
 2. Highlight **Solo** and select **Shift Cups**. The [first chapter](src/progression/README.md) includes five matches and Gary’s boss fight. Use **Shift schedule** in the break room to retry an individual match. A better finish replaces the old result.
 3. Open **Customize** for the Employee Locker. Try an item, then select **Equip** to apply it. Save owned combinations on hooks. **Staff Board** lists the employees. **Time Card** shows the five stamp goals.
@@ -85,6 +87,9 @@ Three.js renders the arenas. The host runs Rapier physics and decides round outc
 | Command | Purpose |
 | --- | --- |
 | `npm run desktop:pack -- --freeze` | Build a portable Windows x64 folder and ZIP in `release/` |
+| `node scripts/check-desktop-cup.mjs` | Start a private test profile, try the locker, play the film and drive the first Cup match |
+| `node scripts/check-desktop-saves.mjs` | Check new and existing player profiles across launches |
+| `node scripts/check-desktop-notices.mjs` | Check notices and game media against the ZIP |
 | `npm run qa` | Check types, tests, unused code, generated docs, project health and replay results |
 | `npm run build` | Create the production build in `dist/` |
 | `npm run size:check -- --require-dist` | Check the initial JavaScript download after a build |

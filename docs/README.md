@@ -26,7 +26,7 @@ Use the [match rules guide](../src/modes/README.md) for scoring, objectives and 
 | Decisions, rules and rewards | [26 design decisions](planning/shift-cups.md) |
 | Character models, dialogue and boss mechanics | [Cast and encounters](planning/shift-cups-cast.md) |
 | Cinematics, spoilers, voice recordings and music | [Story and production](planning/shift-cups-production.md) |
-| Task dependencies, open questions and proof | [Work order](planning/shift-cups-work.md) and [future playtests](../PLAYTEST.md#h--shift-cups) |
+| Task dependencies, open questions and proof | [Work order](planning/shift-cups-work.md) and [Chapter 1 playtests](../PLAYTEST.md#h--shift-cups) |
 
 ## Find a feature
 
@@ -53,6 +53,7 @@ Paths start at the repository root. The game starts in [`src/main.js`](../src/ma
 | Employee locker and staff portraits | [Locker](../src/ui/employeeLocker.js) and [portraits](../src/ui/employeePortrait.js) | [Chapter 1 rewards](../src/progression/staff.js), [outfits](../src/carts/customization.js), [network format](../shared/uniform.js) and [tests](../tests/progression/employeeLocker.test.js) |
 | Rewards | [`src/unlockConfig.js`](../src/unlockConfig.js) | [`src/stores/unlockStore.js`](../src/stores/unlockStore.js) and [`src/progression/roundEvents.js`](../src/progression/roundEvents.js). Check arena-specific unlocks in the catalog. |
 | Multiplayer | [`src/netcode.js`](../src/netcode.js) | [`src/netcode/p2p.js`](../src/netcode/p2p.js) carries live play. [`party/index.ts`](../party/index.ts) manages rooms. The host client decides outcomes. |
+| Windows playtest | [Build and checks](planning/windows-playtest.md) | [Package](../scripts/pack-electron.mjs), [Cup and film](../scripts/check-desktop-cup.mjs), [saves](../scripts/check-desktop-saves.mjs) and [notices](../scripts/check-desktop-notices.mjs) |
 | Desktop support | [electron/](../electron/) | [`src/utils/desktopBridge.js`](../src/utils/desktopBridge.js) connects the game to the desktop app. |
 | Assignment and driving review | [Work guide](guides/work-cycle.md) | [Local Solo recorder](../scripts/review-drive.mjs) |
 | Build or test command | [`package.json`](../package.json) | Follow the exact command into scripts/ or tools/. Both contain active commands. |

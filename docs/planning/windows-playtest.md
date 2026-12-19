@@ -1,0 +1,42 @@
+# Windows playtest · PLAYTEST-01
+
+December 19, 2026 · Windows x64 · `cart-clash` · Codex self-review
+
+## Start here
+
+1. Open `release/FROZEN_COMPARISON.json`. The `artifacts.executable` field gives the local program. To use another PC, copy `artifacts.portableZip`, extract the entire folder and start **CartClash.exe**. Steam is disabled for this test.
+2. Record `gitSha` and `bundle` from the manifest. Match them to `BUILD_INFO.json` beside the executable. Use the [same browser files on both PCs](port-03b-two-pc-playtest.md). Windows and browser saves are separate.
+3. Highlight **Solo** and select **Shift Cups**. Follow [Session H](../../PLAYTEST.md#h--shift-cups) from the truck to Gary. Change difficulty between matches. Replay one result. Check that only a better place changes all four standings.
+4. In **Customize**, try locked parts and save an owned outfit. Check four fixed employee looks, ten parts and five stamps. New profiles start with Groceries. Existing profiles keep their baskets. Earn custom paint after three rounds. See the [reward list](shift-cups.md#existing-unlocks).
+5. Run the [controller, sound, two-PC and midrange checks](../../PLAYTEST.md#group-the-next-review-by-setup). Record the first failed step, build, device, arena, settings and time. Keep a short clip if possible.
+
+## What changed
+
+| Work | Integrated result |
+|---|---|
+| Chapter 1 and locker | `51353e28` includes the five-match schedule, rival memories, break room, Gary’s three phases, skippable scenes and rewards. Continue a saved phase after a loss or quit. Restart from phase 1 for a new chance at the uninterrupted win stamp. |
+| Kevin | [Identity Theft](shift-cups-work.md#identity-theft) plays on the first qualifying stamp. The game uses a fixed pink cart, English captions and temporary speech and music in one mix. Reduced motion and missing video use a text scene. Friends shows animated portraits. |
+| Camera and modes | The spectator, cinematic and rival visibility changes are together. `026605c3` includes Blue Light guest recovery from `e1973a42`. Checkout Rush runs in local Cart Rave Solo and the Cup. Friends supports Classic and Blue Light. Quickplay stays Classic. |
+| Last Checkout | `97588da4` entered as `bec2e5fc`. The host and guest use round time for the belts. Guest prediction applies to the local cart. The inner boundary and stationary tile checks are included. [The arena](gfx19-integration.md) remains a development preview. It is absent from the Windows map picker and public rotation. |
+| Red Rock and Sundial | `857fc0a8` entered as `11d0311c`. It slows the heat shimmer and corrects ocean depth. The [combined experiment](camera-arena-review.md#gfx-reg) remains out. Keep the current crowd and Night Shift blinds. |
+| Windows | `e43c232c` skips the web player count on the packaged file protocol. The folder and ZIP include the media and third-party notices. `2f43a591` restores the locker focus outline. |
+
+## Checks and limits
+
+1. The integrated source at `8a0e638c` passed `npm run qa` with 3,602 tests across 351 files. A separate `npm run knip` reported no findings. A focused run hit the five-second furniture test limit once. All 970 checks passed with five workers and the same limit. The full suite passed at its normal settings.
+2. The built client passed 36 locker checks. Each tested row showed nine items. High driving checks in Sundial Station and Red Rock Rim used `index-Bzr-immM.js` at 1280 × 720 for eight seconds each. Captures are in `.diag-captures/drives/run-SanmH8` and `run-Kf7FaU`. The development preview loaded the Last Checkout modules and ran a 16-second Solo drive. These short checks do not establish performance or real peer timing.
+3. The first packaged check found three missing player count requests. The repeat on `e43c232c` passed with no local file errors. It opened the break room and locker, rejected locked combinations, counted five stamps, played and skipped Kevin’s video, and drove among four carts. The video check supplies a reward event. The separate browser check covered the first stamp and repeat behavior. Save checks used private profiles for new and existing players.
+4. Rebuild with `npm run desktop:pack -- --freeze`. Run `node scripts/check-desktop-notices.mjs`, `node scripts/check-desktop-cup.mjs` and `node scripts/check-desktop-saves.mjs`. The [manifest](../../scripts/pack-electron.mjs) records the exact commit, ZIP checksum and browser bundle for each new package. Keep the package and reports local.
+5. Independent review, real controllers, listening, two PCs, a real relay and midrange timing remain open. Review Chapter 1 before CAMP-06 through CAMP-09. Public deployment, Steam submission and outreach need separate approval.
+
+## Replay checks
+
+The suite matched 200 Classic Solo steps and 600 host steps. The 9,000-step Blue Light match finished 20–0. The older Checkout Rush recordings failed when the bots first needed an unrecorded target at steps 40 and 45. Keep those files as historical evidence.
+
+The recorder from `f87d2183` entered as `3f2d6419`. The new `.diag-captures/rush-merged.ccr` uses Cart Rave Solo, Checkout Rush, Low WebGL and the game at `026605c3`. It contains 290 target reads and 40 objective updates. All 780 steps matched with recorded inputs and with `--ai` before and after the shared belt changes. There was no first difference. Chrome timed out during navigation in the full workspace. The same source ran in an isolated folder. See the [replay procedure](../guides/replays.md).
+
+## Other local work
+
+The [seven trailer studies](../../TASKS.md#current-work) remain local under `.diag-captures/mkt-01-reel/.diag-captures/`. The earlier Shift Cups trailer in `orientation/` uses a staged save and an earlier Gary. The other exports are in `feature/`, `cool/`, `assistance/`, `parking/`, `trailer/` and `reel/`. Review edits and rights before use. The [performance notes](rave-perf-02.md) and [Storerooms follow-up](gfx-room-hud.md) retain the open timing questions. The earlier Ultra comparison in `0c96f161` used Cart Rave at 1280 × 720. Hiding both the timer and scores reduced opening gaps in two trials. The current build keeps the HUD. Repeat on midrange hardware before drawing conclusions.
+
+The separate `4a2e04fa` commit contains agent notes and task exports. The Beads database stays local. No game assets or task records require a database in the executable.

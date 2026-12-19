@@ -17,6 +17,10 @@ The final local build and all 3,052 tests passed. Run `node tools/netharness.mjs
 - One earlier guest reported no zone during a loaded run in `live5.log`. Later runs did not reproduce this. A separate missing score update in `live6.log` was traced to the zone award bypassing the knockout broadcast. The host now publishes each batch through the normal round path.
 - The lobby controls fit at 390 × 844, 900 × 600 and 1440 × 900. The small-screen heading also has room to wrap.
 
+## Guest zone recovery
+
+The Windows checkpoint includes `026605c3` from `e1973a42`. A guest can receive the rule, seed or arena after the first room update. The guest now rebuilds the zone when that information arrives. Classic does not reset the objective on every guest frame. The focused checks passed. Test both clients during a real reconnect and host transfer. Keep host scoring authoritative.
+
 ## Remaining checks
 
 Use two PCs and controllers on all five active arenas. Test a full room, reload, lost packets and host loss immediately before and after an award. Confirm that zone progress and the scoreboard agree. A guest promoted between snapshots can lose the last fraction of progress. Test outside the LAN with a real relay before release.

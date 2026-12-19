@@ -55,7 +55,7 @@ Quickplay on its existing rules until Wyatt approves a change.
 
 ## Checkout Rush · Cart Rave Solo test
 
-Run `npm run dev` on loopback. Select Cart Rave, Checkout Rush and Solo.
+Use the Windows playtest or run `npm run dev` on loopback. Select Cart Rave, Checkout Rush and Solo. Friends offers Classic and Blue Light. Quickplay stays Classic.
 The direct route is `?room=solo&level=classicRecord&rules=checkoutRush`.
 It uses the saved Solo difficulty or Medium on a fresh profile. Append
 `&difficulty=hard` to challenge the Hard bots without saving a new preference.
@@ -107,7 +107,7 @@ All 20,751 samples matched load with bag ownership. All 1,110 checkouts matched 
 
 Build `index-BHBimJyt.js` added shared feedback. A separate High chase finished 61–60. The Low and reduced motion drives lasted 50 and 39 seconds. See `.diag-captures/reuse-{high,low,reduced}`. The cyan bag stayed visible in `clash8.jpg` and `after8.jpg` on High. A rival cart blocked the camera at 1:28 in `cam16.jpg`. Keep that frame for camera review. Check sound and controller feel with Wyatt.
 
-The Cart Rave Checkout Rush input replay from a4324f84 matched all 600 steps before and after the change. Both bot checks failed at step 40 with `Unexpected NPC read elapsed`. The replay tool lacks Checkout Rush targets. See `.diag-captures/price-three.ccr`. The build, 452 focused tests and shared replay regression passed. The full test run passed 3,279 tests. The existing duplicate GFX-ROOM branch ID failed the dashboard test.
+The Cart Rave Checkout Rush input replay from a4324f84 matched all 600 steps before and after the change. Both bot checks failed at step 40 with `Unexpected NPC read elapsed`. That recording predates delivery target tracking. See `.diag-captures/price-three.ccr`. The build, 452 focused tests and shared replay regression passed. The full test run passed 3,279 tests. The existing duplicate GFX-ROOM branch ID failed the dashboard test.
 
 #### Hard strategy comparison and driving views
 
@@ -172,7 +172,9 @@ Codex self-review covered 22 full Cart Rave rounds. A local Chrome script read t
 
 The direct route took nearby bags. The chase route also went after nearby carriers. On the winning run, a steal with eight seconds left turned a two-bag load into five points. The player went from 47–48 to 52–48. On Hard the longest gap between deliveries was 42 seconds. Each row shows one run. Check that gap and the Easy difficulty with a controller.
 
-The five tuned runs used `index-aLCWUI8b`. All 6,132 samples matched bag owners to slot counts. Local reports and driving views are in `.diag-captures/score-{easy,direct,hunt,dash,hard}`. The original runs are in `.diag-captures/{before,hunt-base}`. Input playback of `.diag-captures/rush-base.ccr` matched all 600 steps before and after tuning. Bot recomputation with `--ai` failed both times at step 45 with `Unexpected NPC read elapsed`. The replay runner records Blue Light zone observations but does not supply Checkout Rush delivery targets. Keep that check open.
+The five tuned runs used `index-aLCWUI8b`. All 6,132 samples matched bag owners to slot counts. Local reports and driving views are in `.diag-captures/score-{easy,direct,hunt,dash,hard}`. The original runs are in `.diag-captures/{before,hunt-base}`. Input playback of `.diag-captures/rush-base.ccr` matched all 600 steps before and after tuning. Bot recomputation with `--ai` failed both times at step 45 with `Unexpected NPC read elapsed`. The original recording lacks Checkout Rush delivery targets.
+
+**Merged replay check.** The [replay tool](../../docs/guides/replays.md#d-check-npc-decisions) now stores delivery targets and cart changes. A new Cart Rave recording on `026605c3` with the change from `f87d2183` matched all 780 steps with both recorded controls and recomputed bot decisions. The same file passed again after the belt update. The earlier step 40 and 45 failures remain part of the record.
 
 ## Where new code belongs
 

@@ -12,9 +12,10 @@ Use Node with the project dependencies and Chrome. Run from the repository root.
 
     npm run replay:record -- .diag-captures/solo.ccr classicRecord classic
     npm run replay:record -- .diag-captures/zone.ccr zanzibar blueLight 600
+    npm run replay:record -- .diag-captures/rush.ccr classicRecord checkoutRush 780
     npm run replay:record -- .diag-captures/manual.ccr rooftop classic --manual
 
-The arguments are path, arena, rules and optional maximum physics steps. Use classicRecord, backrooms, zanzibar, rooftop or slickrockDivide. Use classic or blueLight. The default input holds W and A. Use --manual to drive the host. The first running step starts recording. The regulation timer, podium, step cap, change of host or change of roster ends it. Check the reason and duration before calling a run complete. A slow machine can process fewer steps.
+The arguments are path, arena, rules and optional maximum physics steps. Use classicRecord, backrooms, zanzibar, rooftop or slickrockDivide. Use classic or blueLight. Use checkoutRush only in local Cart Rave Solo. The default input holds W and A. Use --manual to drive the host. The first running step starts recording. The regulation timer, podium, step cap, change of host or change of roster ends it. Check the reason and duration before calling a run complete. A slow machine can process fewer steps.
 
 ## C. Play and compare
 
@@ -30,6 +31,9 @@ Play also writes a local .ccr.html file. Open it to inspect recorded X and Z pos
 ## D. Check NPC decisions
 
     npm run replay:verify -- .diag-captures/zone.ccr --ai
+    npm run replay:verify -- .diag-captures/rush.ccr --ai
+
+Checkout Rush recordings from `3f2d6419` onward store the delivery targets each bot read and the cart changes from each objective step. Older recordings lack those reads. Keep the original failed capture and record a new one under a different name. Input playback alone cannot check objective scoring. Use the [delivery tests](../../src/modes/README.md#checkout-rush--cart-rave-solo-test) too.
 
 By default the simulation uses recorded NPC controls and their state changes. The AI option runs the NPC brain and charge decision again. It consumes the original random draws, elapsed clock reads and zone observations in order. It checks the controls and the resulting physics. Gameplay still uses its normal random source. The runner captures temporary physics multipliers and external body operations such as respawns. Inspect the simulation transform if any of its source anchors change.
 

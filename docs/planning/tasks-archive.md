@@ -150,3 +150,33 @@ Other High drives covered Sundial run-xEx6Yc, Night Shift run-SW3zZg, Cart Rave 
 All 3,239 tests and the 200, 600 and 9,000 step replay checks passed. The eight local browser scenarios passed 114 checks. A version 2 browser from be5d7d08 showed the update prompt against the version 3 Worker. The extra Friends Blue Light run returned to the lobby during a concurrent QA run. The cause is unconfirmed. An isolated repeat passed all 19 checks, including score agreement, rematch and host change. See the local logs in `.diag-captures/rc19/.diag-captures/`.
 
 Wyatt and Codex still own the [two-PC and controller checks](../../PLAYTEST.md). The local results do not cover a real relay connection. Independent review remains open.
+
+## Windows playtest · December 19, 2026
+
+Codex self-review. These implementation and automated checks passed. Keep the [human playtests](../../PLAYTEST.md) open on the [task board](../../TASKS.md). See the [merged build report](windows-playtest.md).
+
+| ID | Owner | State | Result |
+|---|---|---|---|
+| PLAYTEST-01 | Codex | Passed | Combined Chapter 1, the locker, Kevin’s film, the camera, modes, Windows fixes and the two approved arena changes. Tests and package checks are in the report. |
+| MODE-01 · late room data | Codex | Passed | `026605c3` recovers a missing guest zone. Real host transfer and packet loss still need two PCs. |
+| MODE-02 · replay | Codex | Passed | `3f2d6419` matched 780 steps with and without bot decisions. Older files lack the required delivery observations. |
+| CUSTOM-01 · Windows controls | Codex | Passed | `e43c232c` removed the packaged player count request. `2f43a591` and `8a0e638c` restored cyan focus and covered the locker buttons in the state checks. |
+| ARENA-06 · belt tests | Antigravity + Codex | Passed | `bec2e5fc` includes the clock, prediction and boundary changes. The Last Checkout stays in the local preview. |
+| GFX-REG · selective fixes | Antigravity + Codex | Passed | `11d0311c` includes only the Red Rock and Sundial changes. The original crowd and the detailed blinds remain in use. |
+
+### Earlier branch checks
+
+These were the original test branches. The next checks describe the state at the time of each test.
+
+| ID | Branch | Commit | Evidence | Next check |
+|---|---|---|---|---|
+| CINE-10 | codex/cinematic-delivery | a8571eac | [Cinematic finish](camera-feel.md#cine-10--replay-faces-victory-hop-and-finish-music) | [Two PCs and controllers](../../PLAYTEST.md#cine-10--replay-winner-and-music-on-two-pcs) |
+| CINE-09 | codex/cinematic-integration | c7ca266d | [Carts and cinematics](camera-feel.md#cine-09--new-carts-and-cinematics) | [Two PCs and controllers](../../PLAYTEST.md#cine-09--integrated-carts-and-cinematics) |
+| CAM-01 | codex/cam01-spectator | 056660eb | [Follow-up to d0f7d75f](camera-arena-review.md#cam-01) | Fixed spectator targets and guest impact type. 13 live checks and 3,219 tests passed. Review comfort and later cinematic changes before integration. |
+| GFX-REG | codex/arena-regressions | 22e61858 | [Six driving comparisons](camera-arena-review.md#gfx-reg) | Hold the combined patch. Keep the current crowd and blind detail. Sundial Medium stalls did not repeat. |
+| GFX-ROOM | codex/gfx-room-friends | 0287dd24 | [Friends checks](camera-arena-review.md#gfx-room) | Test tools only. Timing remains open. |
+| NIGHT-RAMP-01 | codex/arena-art-review | 153046de | [Ramp fix](night-ramp-fix.md) | 80/80 routes and 12/12 guards on this candidate. Check physical controls. |
+| ARENA-ART-REVIEW | codex/arena-art-review | c5d38f0a | docs/planning/arena-review-5f03ecf3.md | Five arenas and eight baskets on one PC. Check real devices. |
+| GFX-ROOM / mid61 | codex/mid61 | 0d880bae | docs/planning/gfx-room-hud.md | Neither 61 s gap repeated. See the later full-round checks above. |
+| STEAM-PLAY | codex/arena-coverage | 9f7095cf | TASKS.md | Integrated for PLAYTEST-01. Focus, saves, updates, controller return and [Blue Light award tests](friends-rules.md). Check physical devices. |
+| STEAM-STORE | codex/store-licenses | cf64a820 | [Desktop notices and media](store-media.md) | Credits, notices and five screenshots. Verify rights before submission. |

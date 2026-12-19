@@ -1,10 +1,10 @@
 # Camera and arena review
 
-19 December 2026. Codex self-review. The comparison point on `cart-clash` was `479fe683` with pending arena edits. All builds and tests below ran in separate local worktrees. No camera or arena changes entered `cart-clash`.
+19 December 2026. Codex self-review. The comparison point on `cart-clash` was `479fe683` with pending arena edits. All builds and tests below ran in separate local worktrees. The original comparison left `cart-clash` unchanged. The [Windows checkpoint](windows-playtest.md) now includes the spectator fix, cinematic camera, rival visibility, Red Rock shimmer and Sundial ocean changes. The combined arena experiment stays out.
 
 ## CAM-01
 
-**Integrated for CINE-10.** The delivery branch includes `056660eb`, the later cinematic work and the new cart faces. See [the verification record](camera-feel.md#cine-10--replay-faces-victory-hop-and-finish-music). Two-PC controller comfort remains open.
+**Integrated for CINE-10.** `cart-clash` includes `056660eb`, the later cinematic work and the new cart faces. See [the verification record](camera-feel.md#cine-10--replay-faces-victory-hop-and-finish-music). Two-PC controller comfort remains open.
 
 1. On Sundial Station, the Friends host and two bots tied. The guest sat out. After the host fell, the bots continued. The old guest camera followed the parked cart under the arena. The host camera stayed in the death view for all 206 sampled frames after the effect.
 2. Now the guest reads the latest spectator list from the host. Both cameras use the surviving driver's displayed position and rotation. The host switched 6 ms after the explosion. Both followed the same bot with zero target position error over 141 host and 143 guest frames after the fall.
