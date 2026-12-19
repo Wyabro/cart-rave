@@ -1,170 +1,225 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { playCheckoutBag, playCheckoutBell, playGrocerySpill } from "../sfxSynth.js";
+import { settingsStore } from "../stores/settingsStore.js";
+import { createGroceryInstances } from "../effects/groceryPool.js";
 import { DROP_SECONDS } from "./checkoutRush.js";
+import { bagGeometry, bagPaper, checkoutSign, pickupMap, scannerMap, SCANNER_RIM } from "./checkoutArt.js";
 
-// One instanced draw for the bags. The gold paper, folded rim, red fruit and
-// baguette stay legible on a dark floor even with bloom switched off.
-function bagGeometry() {
-  const parts = [];
-  function part(geo, tint, x, y, z, tilt = 0) {
-    const color = new THREE.Color(tint);
-    const rgb = new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3);
-    for (let i = 0; i < rgb.count; i++) {
-      const shade = 0.88 + geo.attributes.normal.getY(i) * 0.12 + geo.attributes.normal.getZ(i) * 0.1;
-      rgb.setXYZ(i, color.r * shade, color.g * shade, color.b * shade);
-    }
-    geo.setAttribute("color", rgb);
-    parts.push(geo.rotateZ(tilt).translate(x, y, z));
-  }
-  part(new THREE.BoxGeometry(1.18, 1.02, 0.78), 0xffac18, 0, 0, 0);
-  part(new THREE.BoxGeometry(1.28, 0.17, 0.86), 0xffed80, 0, 0.46, 0);
-  part(new THREE.CapsuleGeometry(0.17, 0.69, 3, 8), 0xffd187, 0.34, 0.73, -0.05, -0.32);
-  part(new THREE.SphereGeometry(0.31, 10, 8), 0xff2349, -0.22, 0.57, 0);
-  part(new THREE.SphereGeometry(0.14, 8, 6).scale(1.55, 0.62, 1), 0x84ff30, -0.36, 0.89, 0, -0.45);
-  for (const z of [-0.4, 0.4]) {
-    part(new THREE.TorusGeometry(0.24, 0.047, 5, 16, Math.PI), 0x552008, 0, 0.43, z);
-    part(new THREE.BoxGeometry(0.79, 0.45, 0.03), 0xfff8e1, 0, -0.09, z);
-    for (const [x, w] of [[-0.28, 0.04], [-0.16, 0.1], [-0.05, 0.03], [0.06, 0.07], [0.22, 0.13]]) {
-      part(new THREE.BoxGeometry(w, 0.31, 0.06), 0x38152b, x, -0.09, z);
-    }
-  }
-  const merged = mergeGeometries(parts);
-  for (const g of parts) g.dispose();
-  return merged;
-}
+const transform = new THREE.Object3D();
+const item = new THREE.Object3D();
+const gold = new THREE.Color(0xffc62a);
+const loose = new THREE.Color(0xff547c);
+const leaderDrop = new THREE.Color(0x31faff);
+const hot = new THREE.Color(2.2, 1.8, .95);
+const tangerine = new THREE.Color(2.1, .46, .06);
+const GOODS = ["baguette", "orange", "soda", "milk"];
+const RAYS = 13;
+const BURSTS = 4;
+let markers = null;
 
-function checkoutMap(sign) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = sign ? 192 : 512;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#8cff46";
-  if (sign) {
-    ctx.beginPath();
-    ctx.roundRect(4, 4, 504, 130, 21);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(210, 126);
-    ctx.lineTo(302, 126);
-    ctx.lineTo(256, 186);
-    ctx.fill();
-    ctx.fillStyle = "#0b2019";
-    ctx.font = "italic 900 76px Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("CHECKOUT", 252, 97, 452);
-  } else {
-    ctx.translate(256, 256);
-    ctx.shadowBlur = 22;
-    ctx.shadowColor = "#72ff16";
-    ctx.strokeStyle = "#aaff51";
-    ctx.lineWidth = 13;
-    ctx.beginPath();
-    ctx.arc(0, 0, 221, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = "#39ff4933";
-    ctx.fill();
-    ctx.fillStyle = "#e4ffc5";
-    for (let i = 0; i < 16; i++) {
-      ctx.rotate(Math.PI / 8);
-      ctx.beginPath();
-      ctx.moveTo(-17, -199);
-      ctx.lineTo(17, -199);
-      ctx.lineTo(0, -166);
-      ctx.fill();
-    }
-    // Barcode on the floor under the floating till sign.
-    let x = -102;
-    for (const w of [5, 10, 4, 8, 16, 5, 4, 11, 7, 4, 16, 7, 8, 4, 6]) {
-      ctx.fillRect(x, -54, w, 108);
-      x += w + 6;
-    }
-  }
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  return map;
+function dynamic(group, mesh) {
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.count = 0;
+  group.add(mesh);
+  return mesh;
 }
 
 function makeMarkers(scene, state) {
   const { checkout, bags } = state;
   const group = new THREE.Group();
   group.name = "Checkout Rush";
-  const stock = new THREE.InstancedMesh(bagGeometry(),
-    new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), bags.length);
-  const halos = new THREE.InstancedMesh(new THREE.RingGeometry(1.04, 1.16, 32).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ toneMapped: false }), bags.length);
-  stock.frustumCulled = halos.frustumCulled = false;
-  const size = checkout.radius * 512 / 221;
+  const paper = bagPaper();
+  const stock = dynamic(group, new THREE.InstancedMesh(bagGeometry(),
+    new THREE.MeshStandardMaterial({
+      map: paper, emissiveMap: paper, emissive: 0xffffff, emissiveIntensity: .61,
+      roughness: .86, side: THREE.DoubleSide,
+    }), bags.length));
+  const halos = dynamic(group, new THREE.InstancedMesh(new THREE.PlaneGeometry(3, 3).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({
+      map: pickupMap(), transparent: true, toneMapped: false, depthWrite: false,
+    }), bags.length));
+  const map = scannerMap();
+  const size = checkout.radius * map.image.width / SCANNER_RIM;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
-    map: checkoutMap(false), transparent: true, depthWrite: false, toneMapped: false,
+    map, transparent: true, depthWrite: false, toneMapped: false,
   }));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(checkout.x, 0.055, checkout.z);
-  // Keep the sign readable across the pit without filling the camera on entry.
+  floor.position.set(checkout.x, .055, checkout.z);
+  const sweep = new THREE.Mesh(new THREE.PlaneGeometry(3.53, .077), new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.5, 3, .8), transparent: true, depthWrite: false, toneMapped: false,
+    blending: THREE.AdditiveBlending,
+  }));
+  sweep.rotation.x = -Math.PI / 2;
+  sweep.position.set(checkout.x, .072, checkout.z);
+  sweep.renderOrder = 1;
   const sign = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: checkoutMap(true), depthWrite: false, toneMapped: false, sizeAttenuation: false,
+    map: checkoutSign(), depthWrite: false, toneMapped: false, sizeAttenuation: false,
   }));
   sign.position.set(checkout.x, 4.4, checkout.z);
-  sign.scale.set(0.24, 0.09, 1);
-  group.add(stock, halos, floor, sign);
+  const rays = dynamic(group, new THREE.InstancedMesh(new THREE.ConeGeometry(.095, 1, 4),
+    new THREE.MeshBasicMaterial({ toneMapped: false }), RAYS * BURSTS));
+  for (let i = 0; i < RAYS * BURSTS; i++) rays.setColorAt(i, i % 3 ? hot : tangerine);
+  group.add(floor, sweep, sign);
   scene.add(group);
-  return { group, stock, halos, sign, floor };
+  return {
+    group, stock, halos, floor, sweep, sign, rays, goods: [],
+    hits: Array.from({ length: BURSTS }, () => ({ x: 0, y: 0, z: 0, start: -1, load: 0 })),
+    lastCue: 0, lastBank: -1, bankTime: -1,
+  };
 }
-
-let markers = null;
-const transform = new THREE.Object3D();
-const gold = new THREE.Color(0xffc62a);
-const loose = new THREE.Color(0xff547c);
-const leaderDrop = new THREE.Color(0x31faff);
-let lastCue = 0;
 
 export function clearCheckoutVisuals() {
   if (!markers) return;
-  const { group, stock, halos, sign, floor } = markers;
+  const { group, stock, halos, floor, sweep, sign, rays, goods } = markers;
   group.removeFromParent();
-  for (const mesh of [stock, halos, floor]) mesh.geometry.dispose();
-  for (const obj of [sign, floor]) obj.material.map.dispose();
-  for (const obj of group.children) obj.material.dispose();
-  stock.dispose();
-  halos.dispose();
+  for (const mesh of [stock, halos, floor, sweep, rays]) mesh.geometry.dispose();
+  for (const obj of [stock, halos, floor, sweep, sign, rays]) {
+    obj.material.map?.dispose();
+    obj.material.dispose();
+  }
+  for (const mesh of goods) mesh.material.dispose();
+  for (const mesh of [stock, halos, rays, ...goods]) mesh.dispose();
   markers = null;
-  lastCue = 0;
 }
 
-export function updateCheckoutVisuals(state, scene, slot, reducedMotion) {
+// Copy only the position and pre-hit load. These effects cannot touch Rapier,
+// change basket state or be mistaken for a second collectible bag.
+export function showCheckoutImpact(state, index, pos, load) {
+  const hit = markers?.hits[index];
+  if (!hit || !pos) return;
+  // Do not let follow-up contact with an empty cart erase its flying load.
+  if (!load && state.time - hit.start < .76) return;
+  hit.start = state.time;
+  hit.x = pos.x;
+  hit.y = Math.max(.7, pos.y ?? .7);
+  hit.z = pos.z;
+  hit.load = load;
+}
+
+// The shared GLBs can finish loading after the first frame. The sack remains
+// usable throughout. Reserve two flying pieces of each type per active spill.
+function attachGoods(view, count) {
+  while (view.goods.length < GOODS.length) {
+    const mesh = createGroceryInstances(GOODS[view.goods.length], count + BURSTS * 2);
+    if (!mesh) return;
+    // Keep the shared texture maps. Brighten just the pickup copies on dark vinyl.
+    mesh.material = mesh.material.clone();
+    if (mesh.material instanceof THREE.MeshStandardMaterial) mesh.material.emissiveIntensity = .6;
+    view.goods.push(dynamic(view.group, mesh));
+  }
+}
+
+function pack(mesh, x, y, z, rx, rz, scale) {
+  if (!mesh) return;
+  item.position.set(x, y, z);
+  item.rotation.set(rx, 0, rz, "ZXY");
+  item.scale.setScalar(scale);
+  item.updateMatrix();
+  item.matrix.premultiply(transform.matrix);
+  mesh.setMatrixAt(mesh.count++, item.matrix);
+}
+
+function drawImpacts(view, time, flashes, eye) {
+  const { rays, goods } = view;
+  for (const hit of view.hits) {
+    const age = time - hit.start;
+    if (age < 0 || age >= .76) continue;
+    // A short fan clears the cart roof. A loaded cart also scatters produce.
+    if (flashes && age < .23) {
+      const u = age / .23;
+      for (let i = 0; i < RAYS; i++) {
+        const a = i * 2.4;
+        const tilt = .52 + (i % 5) * .27;
+        const distance = (.66 + u * (hit.load ? 2.65 : 1.8)) * (1 - .09 * (i % 3));
+        item.position.set(hit.x + Math.sin(a) * Math.sin(tilt) * distance,
+          hit.y + .55 + Math.cos(tilt) * distance, hit.z + Math.cos(a) * Math.sin(tilt) * distance);
+        item.rotation.set(tilt, a, 0, "YXZ");
+        item.scale.set(1 - u, (1 - u) * (i % 2 ? 1.8 : 1.15), 1 - u);
+        item.updateMatrix();
+        rays.setMatrixAt(rays.count++, item.matrix);
+      }
+    }
+    if (!hit.load) continue;
+    for (let i = 0; i < 4 + hit.load; i++) {
+      const mesh = goods[i % GOODS.length];
+      if (!mesh) continue;
+      const a = i * 2.4 + hit.start;
+      const u = Math.min(1, age / (.57 + .06 * (i % 4)));
+      const distance = .28 + u * (1.6 + (i % 3) * .55);
+      const lift = (hit.y + .69) * (1 - u) + (7 + i % 4) * u * (1 - u);
+      item.position.set(hit.x + distance * Math.cos(a), .17 + lift, hit.z + distance * Math.sin(a));
+      // The chase camera can swing through a spill after a hit. Fade only
+      // the cosmetic pieces. Keep the actual bag and its landing mark visible.
+      const clear = eye ? THREE.MathUtils.smoothstep(item.position.distanceToSquared(eye), 1, 4) : 1;
+      if (clear === 0 || u >= 1) continue;
+      item.rotation.set(a + u * 7, u * 5, u * 4);
+      item.scale.setScalar((i % 4 ? 1.08 : .48) * Math.min(1, (1 - u) * 4) * clear);
+      item.updateMatrix();
+      mesh.setMatrixAt(mesh.count++, item.matrix);
+    }
+  }
+}
+
+function scan(view, state, reduced, flashes) {
+  for (const cart of state.slots) {
+    if (cart.cue === "bank" && cart.until > view.lastBank) {
+      view.lastBank = cart.until;
+      view.bankTime = state.time;
+    }
+  }
+  const pulse = flashes ? Math.max(0, 1 - (state.time - view.bankTime) / .4) : 0;
+  view.floor.material.color.setRGB(1.1 + pulse * .55, 1.38 + pulse * .82, 1 + pulse * .4);
+  view.sign.scale.set(.259, .091, 1).multiplyScalar(1 + pulse * .1);
+  view.sweep.position.z = state.checkout.z + (reduced ? 0 : Math.sin(state.time * 3.2) * .95);
+  view.sweep.scale.y = 1 + pulse * 4;
+}
+
+export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = null) {
   if (markers && (!state || markers.group.parent !== scene)) clearCheckoutVisuals();
   if (!state || !scene) return;
   markers ??= makeMarkers(scene, state);
-  const { stock, halos } = markers;
+  const { stock, halos, rays, goods } = markers;
+  attachGoods(markers, state.bags.length);
   const local = state.slots[slot];
-  if (local?.until > lastCue) {
-    lastCue = local.until;
+  if (local?.until > markers.lastCue) {
+    markers.lastCue = local.until;
     if (local.cue === "bank") playCheckoutBell();
-    if (local.cue === "pickup") playCheckoutBag(0.55);
+    if (local.cue === "pickup") playCheckoutBag(.55);
     if (local.cue === "spill") playGrocerySpill(3);
   }
-  let n = 0;
-  for (const bag of state.bags) {
+  const flashes = !reducedMotion && settingsStore.getState().impactFlashesEnabled !== false;
+  scan(markers, state, reducedMotion, flashes);
+  stock.count = halos.count = rays.count = 0;
+  for (const mesh of goods) mesh.count = 0;
+  const t = reducedMotion ? 0 : state.time;
+  for (let i = 0; i < state.bags.length; i++) {
+    const bag = state.bags[i];
     if (bag.owner >= 0 || (bag.former < 0 && bag.ready > state.time)) continue;
     const flight = Math.max(0, (bag.ready - state.time) / DROP_SECONDS);
-    transform.position.set(bag.x, 0.055, bag.z);
-    transform.rotation.y = 0;
+    transform.position.set(bag.x, .065, bag.z);
+    transform.rotation.set(0, 0, 0);
     transform.scale.setScalar(bag.leaderDrop ? 1.35 : 1);
     transform.updateMatrix();
-    halos.setMatrixAt(n, transform.matrix);
-    halos.setColorAt(n, bag.former < 0 ? gold : bag.leaderDrop ? leaderDrop : loose);
+    halos.setMatrixAt(halos.count, transform.matrix);
+    halos.setColorAt(halos.count++, bag.former < 0 ? gold : bag.leaderDrop ? leaderDrop : loose);
     transform.scale.setScalar(1);
-    const t = reducedMotion ? 0 : state.time;
     transform.position.set(
       bag.x + (bag.fromX - bag.x) * flight,
-      0.98 + 0.09 * Math.sin(t * 3 + bag.x) + flight * (1 - flight) * 6,
+      .97 + .075 * Math.sin(t * 3 + bag.x) + flight * (1 - flight) * (reducedMotion ? 0 : 6),
       bag.z + (bag.fromZ - bag.z) * flight,
     );
-    transform.rotation.y = t * 1.1 + bag.z;
+    transform.rotation.y = t * .78 + bag.z;
     transform.updateMatrix();
-    stock.setMatrixAt(n++, transform.matrix);
+    stock.setMatrixAt(stock.count++, transform.matrix);
+    const side = i % 2 ? 1 : -1;
+    pack(goods[0], side * .4, .8, -.12, -1.4, side * -.32, .57);
+    pack(goods[1], side * -.12, .67, .19, .1, .1, 1.03);
+    pack(goods[2 + i % 2], side * -.32, .74, -.16, -.06, side * .19, 1.24);
   }
-  stock.count = halos.count = n;
+  if (!reducedMotion) drawImpacts(markers, state.time, flashes, eye);
   stock.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;
   if (halos.instanceColor) halos.instanceColor.needsUpdate = true;
+  if (rays.count) rays.instanceMatrix.needsUpdate = true;
+  for (const mesh of goods) if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
 }

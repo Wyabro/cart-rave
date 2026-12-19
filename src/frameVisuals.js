@@ -301,7 +301,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     const position = allCarts?.[localSlotIndexThisFrame]?.mesh?.position;
     if (rush) deps.HUD?.setHudCheckout?.(rush, localSlotIndexThisFrame, deps.camera, position);
     else deps.HUD?.setHudZone?.(_blueLightView, deps.camera, position);
-    updateCheckoutVisuals(rush, deps.scene, localSlotIndexThisFrame, _reducedMotionQuery?.matches);
+    updateCheckoutVisuals(rush, deps.scene, localSlotIndexThisFrame, _reducedMotionQuery?.matches, deps.camera?.position);
     updateBlueLightVisuals(
       _blueLightView,
       deps.scene,

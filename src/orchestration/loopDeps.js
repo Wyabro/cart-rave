@@ -25,6 +25,7 @@ import {
 } from "../directives/directiveEngine.js";
 import { getBlueLightView, getRulesetKoRewardMultiplier } from "../modes/blueLightSpecial.js";
 import { getCheckoutRush, onCheckoutRam, stepCheckoutRush } from "../modes/checkoutRound.js";
+import { showCheckoutImpact } from "../modes/checkoutVisuals.js";
 import { resolveCargoSpill } from "../physics/spill.js";
 import { announcerDirectorOnFall } from "../announcer/announcerDirector.js";
 import { recordDiagEvent } from "../utils/diagnostics.js";
@@ -289,7 +290,13 @@ export function createLoopDeps(deps) {
 
     const hostSimCallbacks = {
       isReconcileReplay: false,
-      onCreditedRam: onCheckoutRam,
+      onCreditedRam(index, pos) {
+        const rush = getCheckoutRush();
+        if (!rush) return;
+        const load = rush.slots[index]?.load ?? 0;
+        onCheckoutRam(index, pos);
+        showCheckoutImpact(rush, index, pos, load);
+      },
       onHostObjectiveStep: stepCheckoutRush,
       getAxis: Input.getAxis,
       getAiAxis,

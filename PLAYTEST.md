@@ -118,6 +118,7 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 5. Repeat the two shortest trips. Check that the bags alternate between the short and wide routes after delivery. Watch for BOT IN PURSUIT on Medium and Hard. Try changing direction before checkout. Check that a bot can challenge a one-bag delivery and that you can evade it.
 6. Ram the sole leader. Look for the large cyan ring. Steal the bag and bank it for four points. Check if this gives you a reason to chase the leader. Compare a tie for first, when a stolen bag pays two.
 7. Open the [local Hard challenge](src/modes/README.md#checkout-rush--cart-rave-solo-test) with Easy saved. Check the difficulty at the start. Return to the menu and check that Easy remains selected.
+8. Compare a short collection route with a deliberate chase on Hard. Check if the moving scanner clearly shows a delivery. Ram a full cart near checkout. Can you see the loose bag through the flying groceries and follow it during a turn? Check for a blocked camera. With reduced motion, check that the scanner stays still and the extra groceries stay in the bag.
 
 ## G · Camera and graphics review
 

@@ -84,6 +84,24 @@ Run `npm exec -- vitest run tests/modes/checkoutRush.test.js`. With `?diag=1`, r
 
 ### Solo balance playtest
 
+#### Hard strategy comparison and driving views
+
+Codex self-review at 4c1d6505 used three groups of three full Cart Rave rounds. All nine ran to the podium in Chrome with Hard bots, High graphics and a 150 s timer. The driver used the same steering, speed limit and checkout route in each group. It read the playfield and pressed the movement and boost keys. No cart, clock or score overrides. Bot lineups varied. Each row combines three rounds.
+
+| Empty cart strategy | Scores | Average | Trips | Bags delivered | Stolen bags delivered | Extra points for theft | Wins |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Aim only for ordinary bags | 49, 45, 46 | 46.7 | 97 | 119 | 13 | 21 | 0 |
+| Attack a close target ahead, favor the leader and full carts | 44, 46, 44 | 44.7 | 89 | 102 | 26 | 32 | 0 |
+| Chase a loaded rival within 18 m | 50, 42, 39 | 43.7 | 74 | 91 | 28 | 38 | 1 |
+
+All drivers collected any bag they touched. Both chase strategies also targeted loose bags and used boost for aligned attacks. Frequent chasing took about 125 s across three rounds. It produced the only win, but delivered 28 fewer bags than collection. It gained 17 more points from theft and two more full-cart bonuses. Collection can still pick up valuable loose bags without making a ram. The sample favors collection for steady scoring. It cannot establish human balance.
+
+Repricing all 832 deliveries with ordinary steals at three and leader steals at four would give averages of 49.7 for collection, 52.3 for selective chasing and 51.3 for frequent chasing. Eight winners stay the same. One selective run ties. This estimate holds routes and leader labels fixed. The live rules still use two and four. All 15,925 samples matched bag counts and all recorded payouts reconciled to the podium. Local evidence is in `.diag-captures/value-{stock,select,chase}-{1,2,3}`.
+
+The presentation pass keeps the bank line at four metres. [checkoutArt.js](./checkoutArt.js) draws a worn scanner, folded paper and pickup marks. [checkoutVisuals.js](./checkoutVisuals.js) borrows the basket models. A credited hit adds a 0.23 s spark fan. Loaded carts scatter cosmetic groceries for up to 0.75 s. The marked bag is the only pickup. No new bodies, scores or camera forces. Reduced motion stops the sweep and extra debris. Disabling impact flashes stops the extra sparks and bank pulse.
+
+Local comparison images are in `.diag-captures/rush-review.html`. High ran through a full round. Low and reduced motion had shorter driving checks. One High frame in `rush-new-high/cam16.jpg` was blocked by a green object. The source remains unknown. A subsequent change shrinks flying groceries within two metres of the camera and hides them inside one metre. Check this again in a pileup. Review on a controller and independent review remain open.
+
 #### Pursuit playtest
 
 Wyatt found the direct link too easy. Bots let him collect and score. Rams rarely affected first place. Codex self-review used the same keyboard driver described below. It read the playfield and pressed movement and boost keys in local Chrome. Every round ran on Cart Rave through the 150-second timer and podium. No controller or independent review yet.

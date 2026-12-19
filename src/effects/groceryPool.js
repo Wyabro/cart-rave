@@ -224,6 +224,15 @@ let loadedMaterials = [];
 /** True after the first successful init (GLBs + pool live for the session). */
 let ready = false;
 
+// Borrow the normalized basket art for non-physical pickups. The caller owns
+// the instance buffer only. Geometry, materials and textures stay in this pool.
+export function createGroceryInstances(name, count) {
+  if (!ready || loadedGeometries.length !== MODEL_DEFS.length) return null;
+  const index = MODEL_DEFS.findIndex(def => def.name === name);
+  if (index < 0) return null;
+  return new THREE.InstancedMesh(loadedGeometries[index], loadedMaterials[index], count);
+}
+
 /** Coalesces concurrent init() calls (e.g. rapid level swaps during first load). */
 /** @type {Promise<void> | null} */
 let initInFlight = null;
