@@ -32,7 +32,7 @@ export function createMatchReplay(scene, camera, arena, carts, slots, tape) {
     // The last beat follows a surviving cart instead of holding a freeze frame.
     const lastFrame = film.ko ? 42 : replayFrame(cut, 6);
     const source = frame > 0 ? (frame * 42) / lastFrame : frame;
-    const state = stage.pose(source, t, flashes);
+    const state = stage.pose(source, t, flashes, still);
     let lens;
     let label;
     if (still) {

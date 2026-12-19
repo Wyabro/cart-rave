@@ -90,6 +90,46 @@ function record({ ko = true, points = 2, double = false } = {}) {
 }
 
 describe("play of the match", () => {
+  it.each([0, 1, 2])("poses the copies from shared shot time in cut %i", cut => {
+    const names = ["hit", "charge", "fall", "hop", "boost"];
+    const geometry = new THREE.BoxGeometry();
+    geometry.morphAttributes.position = names.map(name => {
+      const attribute = geometry.attributes.position.clone();
+      attribute.name = name;
+      return attribute;
+    });
+    for (const { mesh } of carts) {
+      const mouth = new THREE.Mesh(geometry);
+      mouth.name = "tripo_part_7";
+      const visor = new THREE.Mesh(new THREE.BoxGeometry());
+      visor.name = "SunglassesVisor";
+      visor.position.y = 2;
+      mesh.add(mouth, visor);
+    }
+    record();
+    replay = createMatchReplay(scene, camera, "rooftop", carts, slots, replayRecorder.finish(cut));
+    const faces = [];
+    stage().traverse(o => { if (o.name === "tripo_part_7") faces.push(o.morphTargetInfluences); });
+    const contact = [1600, 1550, 1720][cut];
+    replay.update(contact - 700);
+    expect(faces[0][1]).toBe(1);
+    replay.update(contact - 100);
+    expect(faces[0][4]).toBe(1);
+    replay.update(contact + 300);
+    expect(faces[1][0]).toBe(1);
+    replay.update(contact + 1900);
+    expect(faces[1][2]).toBe(1);
+    replay.update(contact + 300);
+    expect(faces[1]).toEqual([1, 0, 0, 0, 0]);
+    settingsStore.setState({ steadyCamera: true });
+    replay.update(contact + 400);
+    expect(faces.flat().every(w => w === 0)).toBe(true);
+    for (const { mesh } of carts) {
+      expect(mesh.getObjectByName("tripo_part_7").morphTargetInfluences.every(w => w === 0)).toBe(true);
+      expect(mesh.getObjectByName("SunglassesVisor").position.y).toBe(2);
+    }
+  });
+
   it("rotates once per accepted highlight and ignores duplicate results and rejected attempts", () => {
     record();
     const observed = [];

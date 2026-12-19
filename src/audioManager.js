@@ -55,7 +55,7 @@ function menuMusicVol() {
 
 /** Final Howler volume for an in-game music track. */
 function gameMusicVol() {
-  return _isMuted ? 0 : Math.min(1, _musicVol * GAME_MUSIC_GAIN);
+  return _isMuted ? 0 : Math.min(1, _musicVol * GAME_MUSIC_GAIN * playlistGain);
 }
 
 // Subscribe to store updates for reactive volume adjustments
@@ -136,36 +136,85 @@ let gameMusicTracks = [];
 let pendingGamePlaylistUrls = null;
 let currentGameTrackIdx = -1;
 let gameMusicPlaying = false;
-// The countdown is a music stem, independent of SFX and the shuffled playlist.
-/** @type {Howl | null} */
-let finalTen = null;
-let finalTenId = null;
+// These stems follow the host clock. A guest can enter partway through a cue
+// without replaying its opening or sending an extra message.
+let countdown, closeFinish, suddenBreak;
+let playlistGain = 1;
 
-export function registerFinalTen(src) {
-  finalTen?.unload();
-  finalTenId = null;
-  finalTen = new Howl({ src: [src], volume: _isMuted ? 0 : _musicVol, pool: 1 });
+function finishStem(src, duration) {
+  if (!src) return null;
+  const sound = new Howl({ src: [src], volume: _isMuted ? 0 : _musicVol, pool: 1 });
+  return { sound, id: null, duration, gain: 1 };
 }
 
-// Follow the displayed host clock, including late joins, stalls and Solo pause.
-// Seek only for a new entry or a material correction, never on every frame.
-export function updateFinalTen(remainingMs) {
-  if (!finalTen) return;
-  if (!(remainingMs > 0 && remainingMs <= 10000) || _isMuted || _tabHidden || !gameMusicPlaying) {
-    if (finalTenId != null) finalTen.stop(finalTenId);
-    finalTenId = null;
+export function registerFinishMusic(ten, close, sudden) {
+  for (const stem of [countdown, closeFinish, suddenBreak]) stem?.sound.unload();
+  countdown = finishStem(ten, 10000);
+  closeFinish = finishStem(close, 15000);
+  suddenBreak = finishStem(sudden, 10110);
+}
+
+function syncStem(stem, positionMs, gain = 1) {
+  if (!stem) return;
+  const { sound, id, duration } = stem;
+  if (!(positionMs >= 0 && positionMs < duration)) {
+    if (id != null) sound.stop(id);
+    stem.id = null;
     return;
   }
-  if (finalTen.state() !== "loaded") return;
-  const offset = 10 - remainingMs / 1000;
-  if (finalTenId == null) {
-    if (remainingMs < 150) return;
-    // Set the start position before playback so late guests hear no initial beat.
-    if (offset > .04) finalTen.seek(offset);
-    finalTenId = finalTen.play();
-  } else if (Math.abs(Number(finalTen.seek(finalTenId)) - offset) > .18) {
-    finalTen.seek(offset, finalTenId);
+  if (sound.state() !== "loaded") return;
+  if (stem.gain !== gain) {
+    stem.gain = gain;
+    sound.volume(_musicVol * gain);
   }
+  const offset = positionMs / 1000;
+  if (id == null) {
+    if (duration - positionMs < 150) return;
+    if (offset > .04) sound.seek(offset);
+    stem.id = sound.play();
+  } else if (Math.abs(Number(sound.seek(id)) - offset) > .18) {
+    sound.seek(offset, id);
+  }
+}
+
+// Never raise the playlist over a voice duck. Its release reads gameMusicVol().
+function mixPlaylist(gain) {
+  if (playlistGain === gain) return;
+  playlistGain = gain;
+  const track = gameMusicTracks[currentGameTrackIdx];
+  if (!track || !gameMusicPlaying || _tabHidden) return;
+  const current = Number(track.volume());
+  const target = gameMusicVol();
+  if (!_duckTimer || current > target) track.fade(current, target, gain < .2 ? 240 : 450);
+}
+
+export function updateFinishMusic(remainingMs, scores = null, sudden = false) {
+  if (!countdown) return;
+  const audible = !_isMuted && !_tabHidden && gameMusicPlaying && _musicVol > 0;
+  const timed = audible && !sudden && remainingMs > 0 && remainingMs <= 15000;
+  const overtime = audible && sudden && remainingMs <= 0 && remainingMs > -10110;
+  let first = 0, second = 0;
+  if (timed && scores) {
+    for (let i = 0; i < 4; i++) {
+      const score = Number(scores[i] || 0);
+      if (score > first) { second = first; first = score; }
+      else if (score > second) second = score;
+    }
+  }
+  const close = timed && first > 0 && first - second <= 2;
+  syncStem(closeFinish, close ? 15000 - remainingMs : -1);
+  syncStem(suddenBreak, overtime ? -remainingMs : -1);
+  const building = close && closeFinish?.id != null;
+  const tied = building && first === second;
+  // Leave a short rest for the sudden-death call. Keep the familiar final
+  // ten seconds unchanged for a runaway lead or a missing music asset.
+  const rest = tied && remainingMs < 450;
+  syncStem(countdown, timed && !rest ? 10000 - remainingMs : -1, building ? .615 : 1);
+  let gain = 1;
+  if (building) gain = remainingMs > 10000 ? .62 : .32;
+  if (tied && remainingMs <= 10000) gain = remainingMs < 1000 ? 0 : .16;
+  if (overtime && suddenBreak?.id != null) gain = remainingMs > -1500 ? .12 : .61;
+  mixPlaylist(gain);
 }
 
 /** True while document is hidden — music paused, Howler + THREE listener silenced. */
@@ -442,6 +491,7 @@ function installPageVisibilityAudioGuard() {
     _tabHidden = document.hidden || _windowBlurred;
 
     if (_tabHidden) {
+      updateFinishMusic(0);
       // * Remember intent even if decode hadn't started playing yet.
       _resumeMenuOnVisible = Boolean(_menuMusicShouldPlay && menuMusicTracks.length);
       forEachMenuHowl((h) => {
@@ -540,7 +590,9 @@ function applyAllVolumes() {
   for (const t of gameMusicTracks) {
     if (t) t.volume(gameMusicPlaying ? gameMusicVol() : 0);
   }
-  finalTen?.volume(_isMuted ? 0 : _musicVol);
+  for (const stem of [countdown, closeFinish, suddenBreak]) {
+    if (stem) stem.sound.volume(_isMuted ? 0 : _musicVol * stem.gain);
+  }
   applySfxVolumes();
   applyAmbienceVolumes();
 }
@@ -871,7 +923,7 @@ export function playGameMusic() {
 
 /** @returns {void} */
 export function stopGameMusic() {
-  updateFinalTen(0);
+  updateFinishMusic(0);
   resetFallAudio();
   for (const t of gameMusicTracks) {
     try { t?.stop(); } catch {}
@@ -903,6 +955,7 @@ function advanceGameTrack() {
   if (!gameMusicTracks.length) return;
   currentGameTrackIdx = (currentGameTrackIdx + 1) % gameMusicTracks.length;
   if (gameMusicPlaying) {
+    gameMusicTracks[currentGameTrackIdx].volume(gameMusicVol());
     startGameTrack(gameMusicTracks[currentGameTrackIdx]);
   }
 }

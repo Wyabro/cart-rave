@@ -128,6 +128,7 @@ function actor(root, cart, track) {
   }
   return {
     column,
+    face: rig.face,
     p,
     q,
     pose,
@@ -290,9 +291,29 @@ export function buildReplayStage(scene, carts, film) {
     wreckB = scatter(root, br, rand);
     burst(air, 42, false, 84);
   }
-  function pose(frame, t, flashes) {
+  function pose(frame, t, flashes, still = false) {
     ar.pose(frame);
     br.pose(frame);
+    if (still) {
+      ar.face?.();
+      br.face?.();
+    } else {
+      // Time each reaction from the contact in this cut. Ignore a cart's
+      // present-day expression, which can differ between host and guest.
+      const time = t + 1.55 - [1.6, 1.55, 1.72][film.cut];
+      const pulse = (a, b, c, d) => arc(time, a, b) * (1 - arc(time, c, d));
+      ar.face?.({
+        charge: pulse(.05, .46, 1.01, 1.29),
+        boost: pulse(1, 1.32, 1.59, 1.78),
+        hit: pulse(1.58, 1.72, 2.08, 2.38),
+        fall: film.fall ? arc(frame, film.fall - 8, film.fall - 1) : 0,
+      });
+      br.face?.({
+        hit: pulse(1.51, 1.67, 2.53, 2.76),
+        hop: pulse(2.53, 2.8, 3.11, 3.35),
+        fall: film.ko ? arc(time, 3.1, 3.37) : 0,
+      }, -.38 * pulse(2.6, 2.74, 2.94, 3.33));
+    }
     wreckA?.((frame - film.fall) / 30);
     wreckB?.((frame - 42) / 30);
     const orbit = film.cut === 2;

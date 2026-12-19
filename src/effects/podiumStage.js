@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { bindStageFace } from "../carts/cartFace.js";
 
 // Borrow the player's meshes only for the shot. Avoid cloning live userData,
 // which can contain references to the scene, gameplay objects and audio.
@@ -38,6 +39,7 @@ export function mountCart(tower, cart, copies = null) {
   tower.root = root;
   tower.cache = cart?._materialCache;
   tower.model = null;
+  tower.face = null;
   if (!root?.isObject3D) return;
   const model = new THREE.Group();
   model.scale.setScalar(root.userData.baseScale ?? root.scale.x);
@@ -56,7 +58,30 @@ export function mountCart(tower, cart, copies = null) {
     (mount ?? model).add(mesh);
   }
   tower.model = model;
+  tower.face = bindStageFace(model);
+  tower.restScale = model.scale.y;
   tower.column.add(model);
+}
+
+// Absolute shot time keeps skips, late arrivals and different frame rates in sync.
+function victoryHop(tower, t, yaw) {
+  const { model, restScale, face } = tower;
+  const pulse = (a, b, c, d) => THREE.MathUtils.smoothstep(t, a, b) * (1 - THREE.MathUtils.smoothstep(t, c, d));
+  const wind = pulse(.43, .78, .8, 1.04);
+  const jump = pulse(.83, 1, 1.26, 1.49);
+  const u = THREE.MathUtils.clamp((t - .815) / .56, 0, 1);
+  const arc = 4 * u * (1 - u);
+  const bounce = pulse(1.36, 1.44, 1.45, 1.61);
+  const sway = pulse(1.47, 1.7, 1.77, 2.18);
+  const nod = pulse(1.76, 1.89, 1.94, 2.09);
+  model.position.y += .76 * arc - .115 * wind - .12 * bounce + .06 * sway;
+  model.rotation.set(
+    .095 * wind - .245 * arc + .12 * bounce + .13 * nod,
+    yaw - .49 * wind - .82 * jump + .21 * sway,
+    .066 * wind - .21 * arc + .067 * sway, "YXZ",
+  );
+  model.scale.y = restScale * (1 - .065 * wind + .038 * arc - .061 * bounce);
+  face?.({ charge: wind, hop: jump * .32, boost: jump * .86 }, sway);
 }
 
 // Anchor each installation on an open patch of floor. Scale the camera and
@@ -208,7 +233,7 @@ export function buildPodiumStage(scene, arena, entries, draw) {
     return { column, glow, height, winner, slot: entry.slot, model: null, instances: [] };
   });
 
-  function pose(seconds, carts) {
+  function pose(seconds, carts, shotTime = 0) {
     for (const [i, tower] of towers.entries()) {
       const { column, glow, height, winner, slot } = tower;
       mountCart(tower, carts?.[slot]);
@@ -221,7 +246,9 @@ export function buildPodiumStage(scene, arena, entries, draw) {
       glow.rotation.z = turn;
       if (model) {
         model.position.y = 1.217;
-        model.rotation.y = Math.PI + [.4, .48, -.25, -.46][i] + turn;
+        const yaw = Math.PI + [.4, .48, -.25, -.46][i] + turn;
+        if (winner) victoryHop(tower, shotTime, yaw);
+        else model.rotation.y = yaw;
       }
     }
     return towers[0].column.position.y;

@@ -129,15 +129,19 @@ export function composeShot(k, t, f, state, plus, lens) {
       return "WHEEL CAM";
     }
     if (t < 1.46) {
-      const u = arc(t, 0.82, 1.56);
-      // A victim can be tumbling or facing away. Keep this reverse angle
-      // on the approach side of its basket, above the nearest wheel.
-      const toward = pa.clone().sub(pb).setY(0).normalize();
-      const eye = pb.clone().addScaledVector(toward, 1.35);
-      eye.x += 1.76 * toward.z;
-      eye.z -= 1.76 * toward.x;
-      eye.y += 0.78;
-      lens(eye, plus(pa, 0, 0.13, 0), 33 + u * 50, 0.045 + 0.035 * u, -0.06);
+      const u = arc(t, 0.83, 1.46);
+      // Stay outside the other basket as it approaches. Fit the face to
+      // the lens instead of moving the camera through the groceries.
+      const toward = pa.clone().sub(pb).setY(0);
+      if (toward.lengthSq() < .001) toward.copy(plus(new Vector3(), 0, 0, 1));
+      toward.normalize();
+      const eye = pb.clone().addScaledVector(toward, 1.46);
+      eye.x += 1.94 * toward.z;
+      eye.z -= 1.94 * toward.x;
+      eye.y += .32;
+      const target = mount(ar, [0, .07, -.93]);
+      const fov = 2 * Math.atan2(1.63 - .35 * u, Math.max(1.22, eye.distanceTo(target) - .15)) * 180 / PI;
+      lens(eye, target, MathUtils.clamp(fov, 18, 89), .036 + .018 * u);
       return "ONCOMING";
     }
     if (t < 2.55) {
@@ -154,14 +158,12 @@ export function composeShot(k, t, f, state, plus, lens) {
       return "CONTACT";
     }
     if (t < 3.87) {
-      const q = arc(t, 2.61, 3.89);
-      lens(
-        exit(pb, -3.14 + q * 0.45, 0.08 + 1.48 * q, 3.22 + q * 1.63),
-        plus(pb, 0, 0.17, 0),
-        51 + 2 * q,
-        0.11 - 0.15 * q,
-        -0.049,
-      );
+      // Keep the camera level as the basket turns over. Sweep across
+      // the drop in the shot's local coordinates, away from the ledge.
+      const pull = arc(t, 3.06, 3.88);
+      const x = -1.55 + (t - 2.55) * 2.84, z = 5.36 + pull * 2.45;
+      const eye = exit(pb, x * cos(.2) - z * sin(.2), .38 + pull * 1.4, z * cos(.2) + x * sin(.2));
+      lens(eye, pb.clone(), 38 + pull * 9, -.052 + pull * .126);
       return "CHASE CAM";
     }
     const q = arc(t, 3.86, 5.91),

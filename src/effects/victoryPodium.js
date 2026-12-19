@@ -1,4 +1,5 @@
 import { MathUtils } from "three";
+import { playSfx, stopSfx } from "../audioManager.js";
 import { PODIUM_WINNER_CAM_MS, presentVictoryStage } from "../camera.js";
 import { ARENA_BY_ID } from "../levels/arenaCatalog.js";
 import { displayCssColorForSlot } from "../orchestration/cartIdentity.js";
@@ -28,6 +29,7 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
   const overlay = createVictoryOverlay();
   let podium, entries, headline, ribbon;
   let nextNote = 0;
+  let hopSound = null, hopPassed = false;
   let finished = false;
 
   function update(elapsed, skipped, carts, slots, scores) {
@@ -54,7 +56,15 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
       ribbon = (venue || "Cart Clash").toUpperCase() + (draw ? "" : "    /    " + entries[0].score + " PTS");
     }
     const seconds = Math.max(0, (still || draw ? end : t) - REVEAL);
-    const lift = podium.pose(seconds, carts);
+    const lift = podium.pose(seconds, carts, still || skipped ? 0 : t);
+    if (hopSound != null && (skipped || still)) {
+      stopSfx("victoryHop", hopSound);
+      hopSound = null;
+    }
+    if (!hopPassed && t >= .77) {
+      hopPassed = true;
+      if (celebrate && !still && !skipped && t < .89) hopSound = playSfx("victoryHop");
+    }
     const progress = MathUtils.smoothstep(elapsed / 1000, end - .12, end + .38);
     const results = skipped ? 1 : still ? Number(t >= end) : progress;
     presentVictoryStage(camera, podium.stage, lift, seconds, still || draw, results);
@@ -73,6 +83,7 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
   }
 
   function dispose() {
+    if (hopSound != null) stopSfx("victoryHop", hopSound);
     if (camera.view?.enabled) camera.clearViewOffset();
     overlay.dispose();
     podium?.dispose();

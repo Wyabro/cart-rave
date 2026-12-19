@@ -5,8 +5,10 @@ import { beginCinematicPodium, initCameraFollow, updateCinematicPodium } from ".
 import { CONFIG } from "../../src/config.js";
 import { createVictoryPodium, rankPodiumSlots } from "../../src/effects/victoryPodium.js";
 import { settingsStore } from "../../src/stores/settingsStore.js";
+import { playSfx, stopSfx } from "../../src/audioManager.js";
 import { playPodiumNote } from "../../src/sfxSynth.js";
 
+vi.mock("../../src/audioManager.js", () => ({ playSfx: vi.fn(() => 3), stopSfx: vi.fn() }));
 vi.mock("../../src/sfxSynth.js", () => ({ playPodiumNote: vi.fn() }));
 vi.mock("../../src/orchestration/cartIdentity.js", () => ({ displayCssColorForSlot: () => "#00ffff" }));
 const slots = ["One", "Two", "Three", "Four"].map(name => ({ name }));
@@ -44,6 +46,29 @@ afterEach(() => {
 });
 
 describe("Top of the World", () => {
+  it.each([0, 1, -1])("shows the correct winner from seat %i without cumulative motion", seat => {
+    podium = createVictoryPodium(scene, camera, "rooftop", 1, seat, true);
+    const pose = ms => podium.update(ms, false, carts, slots, scores);
+    pose(0);
+    const winner = stage().getObjectByName("podium-slot-1").children.at(-1);
+    const other = stage().getObjectByName("podium-slot-0").children.at(-1);
+    for (let t = 0; t < 1095; t += 8) pose(t);
+    pose(1095);
+    const height = winner.scale.y;
+    for (let i = 0; i < 60; i++) pose(1095);
+    expect(winner.scale.y).toBe(height);
+    expect(winner.position.y).toBeCloseTo(1.977);
+    expect(other.position.y).toBe(1.217);
+    expect(playSfx).toHaveBeenCalledTimes(seat === 0 ? 0 : 1);
+    settingsStore.setState({ steadyCamera: true });
+    pose(1120);
+    expect(winner.position.y).toBe(1.217);
+    expect(winner.scale.y).toBe(1);
+    expect(winner.rotation.x).toBe(0);
+    if (seat !== 0) expect(stopSfx).toHaveBeenCalledWith("victoryHop", 3);
+    expect(carts[1].mesh.position.y).toBe(0);
+  });
+
   it.each([9 / 16, 1, 16 / 9, 32 / 9])("reserves room for results and restores the lens at %f", aspect => {
     camera.aspect = aspect;
     podium = createVictoryPodium(scene, camera, "slickrockDivide", 1, 0);

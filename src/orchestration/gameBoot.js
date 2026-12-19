@@ -518,7 +518,10 @@ export function bootGameSystems(ctx) {
   AudioManager.registerSfx("podiumReceipt", soundUrl("podium-receipt.opus"), {
     pool: 2, sprite: { reveal: [0, 2920], print: [3080, 1660] },
   });
-  AudioManager.registerFinalTen(soundUrl("final-ten.opus"));
+  AudioManager.registerSfx("victoryHop", soundUrl("victory-hop.opus"), { pool: 1 });
+  AudioManager.registerFinishMusic(
+    soundUrl("final-ten.opus"), soundUrl("close-finish.opus"), soundUrl("sudden-break.opus"),
+  );
   AudioManager.registerSfx("death", [soundUrl("Death.opus")], { pool: 3 });
   AudioManager.registerSfx("explosionAdd", [soundUrl("explosion-add.opus")], { pool: 3 });
   AudioManager.registerSfx("boost", [soundUrl("Boost.opus")], { pool: 3 });

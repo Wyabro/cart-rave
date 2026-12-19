@@ -136,8 +136,8 @@ import {
   setGamePlaylist,
   playGameMusic,
   stopGameMusic,
-  registerFinalTen,
-  updateFinalTen,
+  registerFinishMusic,
+  updateFinishMusic,
   updateFallAudio,
   resetFallAudio,
   loadMenuMusic,
@@ -211,41 +211,74 @@ describe("Power Surge", () => {
 
 describe("cinematic sound timing", () => {
   it("starts at the shared clock, corrects large jumps and stops on pause or mute", () => {
-    registerFinalTen("final-ten.opus");
+    registerFinishMusic("final-ten.opus");
     const music = MockHowl.instances.at(-1);
     const play = vi.spyOn(music, "play");
     music.seek = vi.fn(() => 5.2);
     const state = audioStore.getState();
     try {
-      updateFinalTen(4800);
+      updateFinishMusic(4800);
       playGameMusic();
-      updateFinalTen(10001);
+      updateFinishMusic(10001);
       expect(play).not.toHaveBeenCalled();
-      updateFinalTen(4800);
+      updateFinishMusic(4800);
       expect(music.seek).toHaveBeenCalledWith(5.2);
       expect(music.seek.mock.invocationCallOrder[0]).toBeLessThan(play.mock.invocationCallOrder[0]);
-      updateFinalTen(4790);
+      updateFinishMusic(4790);
       expect(music.seek).toHaveBeenCalledTimes(2);
-      updateFinalTen(3000);
+      updateFinishMusic(3000);
       expect(music.seek).toHaveBeenLastCalledWith(7, 1);
       expect(play).toHaveBeenCalledTimes(1);
       state.setMusicVolume(.35);
       expect(music.volumeCalls.at(-1)).toBeCloseTo(.35);
-      updateFinalTen(0);
+      updateFinishMusic(0);
       expect(music.playing()).toBe(false);
-      updateFinalTen(2900);
+      updateFinishMusic(2900);
       expect(music.seek).toHaveBeenLastCalledWith(7.1);
       state.setMuted(true);
-      updateFinalTen(2800);
+      updateFinishMusic(2800);
       expect(music.playing()).toBe(false);
       state.setMuted(false);
-      updateFinalTen(40);
+      updateFinishMusic(40);
       expect(play).toHaveBeenCalledTimes(2);
     } finally {
       state.setMuted(state.isMuted);
       state.setMusicVolume(state.musicVolume);
       stopGameMusic();
     }
+  });
+
+  it("follows the two highest scores, a late tie and overtime without stacking on rematch", () => {
+    registerFinishMusic("final-ten.opus", "close-finish.opus", "sudden-break.opus");
+    const [ten, close, sudden] = MockHowl.instances.slice(-3);
+    for (const stem of [ten, close, sudden]) stem.seek = vi.fn(() => 3);
+    playGameMusic();
+    const tie = [4, 19, 1, 19];
+    updateFinishMusic(14500, [12, 19, 1, 3]);
+    expect(close.playing()).toBe(false);
+    updateFinishMusic(12000, [4, 19, 1, 17]);
+    expect(close.seek).toHaveBeenCalledWith(3);
+    updateFinishMusic(7000, tie);
+    expect(close.playCalls).toBe(1);
+    expect(close.seek).toHaveBeenLastCalledWith(8, 1);
+    expect(ten.playCalls).toBe(1);
+    updateFinishMusic(350, tie);
+    expect(ten.playing()).toBe(false);
+    updateFinishMusic(-2300, tie, true);
+    expect(close.playing()).toBe(false);
+    expect(sudden.seek).toHaveBeenCalledWith(2.3);
+    updateFinishMusic(-3000, tie, true);
+    expect(sudden.playCalls).toBe(1);
+    updateFinishMusic(-10110, tie, true);
+    expect(sudden.playing()).toBe(false);
+    updateFinishMusic(150000, [0, 0, 0, 0]);
+    updateFinishMusic(9000, [0, 0, 0, 0]);
+    expect(ten.playing()).toBe(true);
+    expect(close.playing()).toBe(false);
+    updateFinishMusic(8900, tie);
+    expect(close.playCalls).toBe(2);
+    stopGameMusic();
+    expect([ten, close, sudden].every(s => !s.playing())).toBe(true);
   });
 
   it("plays one wind, shatter and return for the local fall", () => {

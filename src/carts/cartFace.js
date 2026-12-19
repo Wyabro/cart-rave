@@ -77,7 +77,7 @@ export function updateCartFace(cart, now, running) {
   const reset = !running || cart.isShattering || cart.isSuddenDeathSpectator || cart.respawnAtMs != null;
   if (reset) face.resetAt = now;
   const pose = reset ? "smile" : reaction(cart, now, face.resetAt);
-  const { weights, indices, visor } = face;
+  const { weights, indices } = face;
   if (pose !== face.pose) {
     face.from.set(weights);
     face.pose = pose;
@@ -91,13 +91,42 @@ export function updateCartFace(cart, now, running) {
     weights[i] = face.from[i] * (1 - blend) + (i === indices[pose] ? blend : 0);
   }
   face.moving = t < 1;
+  poseVisor(face);
+}
+
+// The replay and podium use separate meshes with baked local matrices.
+// Bind only those copies. Their shared materials and the live weights stay untouched.
+export function bindStageFace(model) {
+  const mouth = model.getObjectByName("tripo_part_7");
+  const weights = mouth?.morphTargetInfluences;
+  const indices = mouth?.morphTargetDictionary;
+  if (!weights || !REACTIONS.every(key => Number.isInteger(indices?.[key]))) return null;
+  const visor = model.getObjectByName("SunglassesVisor");
+  if (visor) {
+    visor.matrix.decompose(visor.position, visor.quaternion, visor.scale);
+    visor.matrixAutoUpdate = true;
+  }
+  const face = { weights, indices, visor, restY: visor?.position.y, restRotation: visor?.quaternion.clone() };
+  return ({ charge = 0, boost = 0, hop = 0, hit = 0, fall = 0 } = {}, tilt = 0) => {
+    const sum = Math.max(1, charge + boost + hop + hit + fall);
+    weights[indices.charge] = charge / sum;
+    weights[indices.boost] = boost / sum;
+    weights[indices.hop] = hop / sum;
+    weights[indices.hit] = hit / sum;
+    weights[indices.fall] = fall / sum;
+    poseVisor(face, tilt);
+  };
+}
+
+function poseVisor(face, tilt = 0) {
+  const { visor, weights, indices } = face;
   if (!visor) return;
 
   // Offsets in the authored face group's local units. Always start from rest.
   const charge = weights[indices.charge];
   const hit = weights[indices.hit];
   visor.position.y = face.restY - 0.0196 * charge + 0.0163 * weights[indices.boost]
-    + 0.0226 * weights[indices.hop] - 0.0256 * weights[indices.fall] + 0.0059 * hit;
+    + 0.0226 * weights[indices.hop] - 0.0256 * weights[indices.fall] + 0.0059 * hit + 0.026 * tilt;
   visor.quaternion.copy(face.restRotation);
-  visor.rotateX(0.098 * hit - 0.026 * charge);
+  visor.rotateX(0.098 * hit - 0.026 * charge - 0.12 * tilt);
 }
