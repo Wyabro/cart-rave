@@ -1,7 +1,7 @@
 /**
  * cartRaveGltf.js — Segmented rave-theme GLTF cart loader, materials, independent caster motion.
  *
- * Primary asset: `cartrave4-draco.glb` (DRACO + WebP compressed). Fallback order prefers
+ * Primary asset: `cartrave4-draco.glb` (DRACO with small palette textures). Fallback order prefers
  * small DRACO tiers before multi‑MB uncompressed masters — Tripo color segments for body /
  * wheels / forks / trim.
  * Four composite casters swivel at the basket-side fork attachment; connector + wheel
@@ -13,7 +13,7 @@
  *   casters (forkParts swivel at basket attach; connector=swivelHub):
  *     FR {fork:14,20 hub:19 wheel:1} FL {fork:6 hub:18 wheel:3}
  *     BL {fork:5,21 hub:12 wheel:2} BR {fork:13,22 hub:17 wheel:4}
- *   face=7 (the SMILE — stays authored) + one-piece SunglassesVisor (replaces frame 8 +
+ *   face=7 (closed smile and five reactions) + one-piece SunglassesVisor (replaces frame 8 +
  *   lenses 9/11 at source load; see integrateOnePieceSunglasses), handle=10, static trim=15–16/23.
  */
 
@@ -21,6 +21,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { getSharedDracoLoader } from "../loaders/sharedDracoLoader.js";
 import { applyCartPattern } from "./cartPatterns.js";
+import { bindCartFace, prepareCartFaceGeometry } from "./cartFace.js";
 import { CART_THEMES, resolveSunglassesStyle } from "./cartThemeConfig.js";
 import { createPhysicalMaterial, getMaterialEnvMapIntensity } from "../scene.js";
 import { cartEmissiveIntensityForHex, emissiveRefHexForNeonHex, lerpAngle } from "../utils.js";
@@ -778,7 +779,7 @@ function logRaveGltfCasterSourceHierarchy(scene) {
         `  caster ${group.id} (${group.label}): hub=${group.swivelHub} wheel=${group.wheel} fork=[${group.forkParts.join(", ")}]`,
       );
     }
-    lines.push("  static: frame supports tripo_part_15,16 + smile 7 + SunglassesVisor + handle 10");
+    lines.push("  face: mouth 7 + SunglassesVisor; static: frame supports tripo_part_15,16 + handle 10");
   } else {
     lines.push("  legacy monolithic corners: tripo_part_0,3,4,5 (swivel only)");
   }
@@ -2749,8 +2750,8 @@ function loadRaveGltfFromUrl(url) {
 /**
  * Replaces the segmented cartrave4 sunglasses (frame 8 + lenses 9/11) with the
  * one-piece visor GLB, fitted to those parts' bounds so the visor sits exactly where
- * the old glasses did. The SMILE (tripo_part_7) is untouched — it stays on the basket
- * below the visor and keeps its face-role mirror tint. Runs ONCE on the shared source
+ * the old glasses did. The mouth (tripo_part_7) keeps its own palette below the
+ * visor, independent of the mirror finish. Runs ONCE on the shared source
  * scene before any instance is cloned:
  *
  * - The visor mesh is named "SunglassesVisor" (mapped to role "face" in
@@ -2759,10 +2760,7 @@ function loadRaveGltfFromUrl(url) {
  * - Placement is baked onto the MESH transform (like the old parts), NOT a wrapper
  *   group: applyRaveGltfBodyScale reparents face meshes by their own positions, and
  *   groupRaveGltfFaceAssembly builds "RaveGltfFaceGroup" per instance afterwards.
- * - The basket body (tripo_part_0) was a wire lattice with NO geometry behind the glasses
- *   footprint (the authored parts covered a hole). It is now hand-sealed in the master
- *   (2026-07-12 re-export), so the visor sits at its natural approved size over solid
- *   basket — no runtime patch needed.
+ * - The basket has a regular three-by-three grid behind the face. No runtime patch is needed.
  * - The old parts (8/9/11) no longer ship, so the footprint is a baked constant
  *   (RAVE_GLTF_V4_SUNGLASSES_FOOTPRINT); leftover parts are removed defensively.
  * - Its authored base-color map is dropped: frame and lens materials are fully procedural
@@ -2816,9 +2814,6 @@ async function integrateOnePieceSunglasses(sourceScene) {
     : new THREE.Vector3(0.15, 0.22, 0.69);
 
   // * Fit: the approved uniform width-match of the old glasses (frame 8 + lenses 9/11).
-  // * The basket front (tripo_part_0) is hand-sealed in Blender behind this footprint
-  // * (2026-07-12 master re-export), so the visor just sits at its natural size, dropped
-  // * a smidge onto the sealed face.
   const widthAxis = size.x >= size.z ? "x" : "z";
   const depthAxis = widthAxis === "x" ? "z" : "x";
   const facingSign = Math.sign(center[depthAxis]) || 1;
@@ -2836,7 +2831,7 @@ async function integrateOnePieceSunglasses(sourceScene) {
   }
   visorMesh.position.copy(center);
   // * Top-edge aligned to the old frame box, then lowered a smidge so it seats naturally
-  // * over the sealed basket face.
+  // * over the basket face.
   const VISOR_LOWER = size.y * 0.12;
   visorMesh.position.y = box.max.y - (vSize.y * scale) / 2 - VISOR_LOWER;
   // * Keep the lens plane where the old assembly's outer face was (centered geometry
@@ -2916,6 +2911,7 @@ function ensureRaveGltfSource() {
       // * One-piece sunglasses swap (cartrave4 only). Failure is non-fatal: the
       // * segmented face parts stay in place and every downstream path still works.
       if (_sourceLayout === "cartrave4") {
+        prepareCartFaceGeometry(scene);
         try {
           await integrateOnePieceSunglasses(scene);
         } catch (err) {
@@ -3678,6 +3674,7 @@ export function prepareRaveGltfCart(
   setEmissiveTrimMul(cache, patternId, root);
   applyRaveGltfColorToCache(cache, neonHex, 1, bodyTintStrength);
   applyCartPattern(root, patternId, neonHex);
+  bindCartFace(root);
   return cache;
 }
 

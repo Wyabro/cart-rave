@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { settingsStore } from "./stores/settingsStore.js";
 import * as Effects from "./effects.js";
 import * as ContactShadows from "./contactShadows.js";
+import { updateCartFace } from "./carts/cartFace.js";
 import { clamp } from "./utils.js";
 import {
   applyThemeColorToCache,
@@ -483,6 +484,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     for (let i = 0; i < allCarts.length; i += 1) {
       const cart = allCarts[i];
       if (!cart || !cart.mesh) continue;
+      updateCartFace(cart, now, inRunningPhase);
       const isLeader = i === leaderSlot;
       const themeId = cart.cartThemeId ?? "rave";
       const slotHex = deps.colorHexForSlot(netSlotsForFrame[i]);
