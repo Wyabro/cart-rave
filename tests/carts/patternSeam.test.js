@@ -108,6 +108,9 @@ describe("pattern seam — registry coherence", () => {
       "classic", "stripes", "checker", "dots", "waves", "bolt", "honeycomb", "diamond", "cubes",
     ]);
     expect(CART_PATTERNS.dots.label).toBe("Maze");
+    expect(CART_PATTERNS.bolt.label).toBe("Storm");
+    expect(CART_PATTERNS.honeycomb.label).toBe("Orbit");
+    expect(CART_PATTERNS.diamond.label).toBe("Diamond Weave");
     expect(CART_PATTERNS.cubes.label).toBe("Cubes");
   });
 
@@ -191,18 +194,17 @@ describe("pattern seam — registry coherence", () => {
     }
   });
 
-  it("9. builds smaller prismatic Cubes from colour-owned faces, edges, and glints", () => {
-    const source = readFileSync(new URL("../../src/carts/cartPatterns.js", import.meta.url), "utf8");
-    expect(source).toContain('const faceColors = ["#550000", "#004d00", "#000047"];');
-    expect(source).toContain("const fillFace = (color, face) => {");
-    expect(source).toContain("fillFace(faceColors[0], [points[0], points[1], center, points[5]]);");
-    expect(source).toContain('trace("#666666",');
-    expect(source).toContain("const center = [cx, cy];");
-    expect(source).toContain("const offsetX = Math.abs(row) % 2 === 1 ? halfWidth : 0;");
-    expect(source).toContain("trace(colors[1], center, points[0]);");
-    expect(source).toContain("trace(colors[0], center, points[2]);");
-    expect(source).toContain("trace(colors[2], center, points[4]);");
-    expect(source).not.toContain("for (let x = -30; x < size + 30; x += 30)");
+  it("9. separates the Cubes faces and the woven ribbons even without foil", () => {
+    const brightness = (hex) => Math.max(hex >> 16, (hex >> 8) & 255, hex & 255);
+    for (const { hex } of Object.values(CART_COLORS)) {
+      const [top, side, shadow] = getPatternAccentHexes("cubes", hex);
+      expect(top).toBe(hex);
+      expect(side).not.toBe(top);
+      expect(brightness(shadow)).toBeLessThan(brightness(top) / 2);
+      const [base, dark, light] = getPatternAccentHexes("diamond", hex);
+      expect(base).toBe(hex);
+      expect(brightness(light)).toBeGreaterThan(brightness(dark));
+    }
   });
 
   it("10. grants foil only to the six earned patterns with unique groove fields", () => {

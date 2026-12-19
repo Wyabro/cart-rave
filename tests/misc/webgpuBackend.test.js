@@ -215,23 +215,15 @@ describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
       new THREE.BoxGeometry(),
       new THREE.MeshPhysicalMaterial({ color: 0xff2bd6, roughness: 0.35 }),
     );
-    const patternUniforms = {
-      uPatternMask: { value: null },
-      uPatternRepeat: { value: 2 },
-      uPatternStrength: { value: 0.7 },
-      uPatternMulticolor: { value: 0 },
-      uPatternTint: { value: new THREE.Color(0xff2bd6) },
-      uPatternEmissive: { value: new THREE.Color(0xff2bd6) },
-      uPatternAccentA: { value: new THREE.Color(0xff2bd6) },
-      uPatternAccentB: { value: new THREE.Color(0x22e6ff) },
-      uPatternAccentC: { value: new THREE.Color(0xffe53d) },
-      uFoilStrength: { value: 1 },
-      uFoilNeon: { value: new THREE.Color(0xff2bd6) },
-    };
+    const { applyCartPattern } = await import("../../src/carts/cartPatterns.js");
+    cartMesh.name = "CartFrame";
+    applyCartPattern(cartMesh, "diamond", 0xff2bd6, { allowFoil: true });
+    const patternUniforms = cartMesh.material.userData.cartPatternUniforms;
+    expect(patternUniforms.uFoilStrength.value).toBe(1);
     const upgraded = tsl.upgradeCartMaterialToTsl(cartMesh, patternUniforms, false);
     expect(/** @type {any} */ (upgraded)._isCartTslUpgraded).toBe(true);
     expect(cartMesh.material).toBe(upgraded);
-    const key = (color, mask = null) => {
+    const key = (color, mask = patternUniforms.uPatternMask.value) => {
       const mesh = new THREE.Mesh(cartMesh.geometry, new THREE.MeshPhysicalMaterial({ color, roughness: 0.35 }));
       const uniforms = { ...patternUniforms, uPatternMask: { value: mask } };
       const material = tsl.upgradeCartMaterialToTsl(mesh, uniforms, false);
@@ -241,5 +233,20 @@ describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
     expect(key(0xff2bd6)).toBe(original);
     expect(key(0x22e6ff)).not.toBe(original);
     expect(key(0xff2bd6, new THREE.Texture())).not.toBe(original);
+
+    // A retained frame can receive a replacement uniform bag after a KO.
+    // Verify the live nodes see the new mask and accent colors with no rebuild.
+    const nodes = [];
+    upgraded.colorNode.traverse((node) => { if (node.isUniformNode) nodes.push(node); });
+    const mask = nodes.find((node) => node.value === patternUniforms.uPatternMask.value);
+    const accent = nodes.find((node) => node.value === patternUniforms.uPatternAccentB.value);
+    const fresh = new THREE.Mesh(cartMesh.geometry, new THREE.MeshPhysicalMaterial());
+    fresh.name = "CartFrame";
+    applyCartPattern(fresh, "cubes", 0x22e6ff, { allowFoil: true });
+    const replacement = fresh.material.userData.cartPatternUniforms;
+    upgraded.userData.cartPatternUniforms = replacement;
+    cartMesh.onBeforeRender();
+    expect(mask.value).toBe(replacement.uPatternMask.value);
+    expect(accent.value).toBe(replacement.uPatternAccentB.value);
   });
 });

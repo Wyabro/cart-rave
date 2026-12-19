@@ -52,14 +52,16 @@ const MASK_REPEAT = 3;
 // * Tile periods divide PATTERN_MASK_SIZE exactly. That is the seam contract: the generated
 // * geometry reaches the opposite texture edge in the same phase before RepeatWrapping samples it.
 export const PATTERN_MASK_LAYOUTS = Object.freeze({
+  stripes: Object.freeze({ repeat: 1.85, periodX: 64, periodY: 64, cell: 64 }),
+  checker: Object.freeze({ repeat: 2, periodX: 128, periodY: 128, cell: 32 }),
   dots: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 64, cell: 32 }),
-  honeycomb: Object.freeze({ repeat: 1.5, periodX: 32, periodY: 64, cell: 32 }),
+  honeycomb: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 128, cell: 64 }),
   diamond: Object.freeze({ repeat: 1.25, periodX: 32, periodY: 32, cell: 32 }),
-  cubes: Object.freeze({ repeat: 1.75, periodX: 32, periodY: 32, cell: 32 }),
+  cubes: Object.freeze({ repeat: 1.75, periodX: 32, periodY: 64, cell: 32 }),
 });
 
 // * Bolt is a hero motif (one dramatic forking strike), so it also tiles far fewer times.
-const PATTERN_REPEAT = { bolt: 1.35 };
+const PATTERN_REPEAT = { classic: 1, bolt: 1.35 };
 
 /** @param {string} id @returns {number} */
 function repeatForPattern(id) {
@@ -167,17 +169,21 @@ function mulberry32(seed) {
 
 /**
  * Monochrome masks are grayscale (white = full neon glow, black = darker valley).
- * Multicolor masks encode their three accent line families in RGB on a black background.
+ * Multicolor masks encode the three accent weights in RGB on a black background.
  * @param {CartPatternId} patternId
  * @returns {HTMLCanvasElement}
  */
 function renderPatternMaskCanvas(patternId) {
   const size = PATTERN_MASK_SIZE;
   const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
+  // Keep the fine rings and beveled edges sharp in Customize. Generate
+  // once per design, at the same UV scale as the 128-unit artwork.
+  const scale = isMulticolorPattern(patternId) ? 2 : 1;
+  canvas.width = size * scale;
+  canvas.height = size * scale;
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
+  if (scale > 1) ctx.scale(scale, scale);
 
   const glow = "#ffffff";
   const dark = "#000000";
@@ -186,29 +192,55 @@ function renderPatternMaskCanvas(patternId) {
   ctx.fillRect(0, 0, size, size);
 
   switch (patternId) {
-    // * All masks target checker's readability: chunky ~50% coverage at a ~16px feature scale,
-    // * and seamless tiling (128 = 8×16) so no edge seam reads differently across the body.
+    case "classic": {
+      // The basket's second UV runs from the rim to the base. Keep the
+      // solid neon paint, with a satin highlight and a bright lower lip.
+      const satin = ctx.createLinearGradient(0, size, 0, 0);
+      satin.addColorStop(0.2, "#bcbcbc");
+      satin.addColorStop(0.34, glow);
+      satin.addColorStop(0.7, "#676767");
+      satin.addColorStop(0.75, "#404040");
+      satin.addColorStop(0.765, glow);
+      satin.addColorStop(0.78, glow);
+      satin.addColorStop(0.81, "#757575");
+      ctx.fillStyle = satin;
+      ctx.fillRect(0, 0, size, size);
+      break;
+    }
     case "stripes": {
-      // * Bold diagonal bands. step 32 divides 128 (seamless at 45°); ~14px band ≈ 50/50.
-      ctx.fillStyle = dark;
-      const step = 32;
-      const band = 15;
-      for (let i = -size; i < size * 2; i += step) {
+      // Broad racing bands with a thin pinstripe and staggered cutouts.
+      for (let x = -size; x <= size; x += 64) {
         ctx.save();
-        ctx.translate(i, 0);
-        ctx.rotate(Math.PI / 4);
-        ctx.fillRect(0, -size, band, size * 3);
+        ctx.transform(1, 0, 1, 1, x, 0);
+        ctx.fillStyle = dark;
+        ctx.fillRect(0, 0, 24, size);
+        ctx.fillRect(30, 0, 5, size);
+        ctx.fillStyle = "#848484";
+        ctx.fillRect(0, 0, 4, size);
+        ctx.fillStyle = glow;
+        for (let y = 0; y < size; y += 64) {
+          for (let i = 0; i < 3; i++) ctx.fillRect(8, y + i * 8, 16, 4);
+        }
         ctx.restore();
       }
       break;
     }
     case "checker": {
-      const cell = 16;
-      for (let y = 0; y < size; y += cell) {
-        for (let x = 0; x < size; x += cell) {
-          const on = ((x / cell) + (y / cell)) % 2 === 0;
-          ctx.fillStyle = on ? dark : glow;
-          ctx.fillRect(x, y, cell, cell);
+      // Distort a racing flag by one full wave per tile. Both sides of
+      // every cell share the same edge curve, including at the wrap.
+      const cell = PATTERN_MASK_LAYOUTS.checker.cell;
+      const edge = (x, y) => y + (9 + 3 * Math.cos(y * Math.PI / 64)) * Math.sin(x * Math.PI / 64);
+      for (let row = -1; row <= 4; row++) {
+        const y = row * cell;
+        for (let col = 0; col < 4; col++) {
+          const x = col * cell;
+          if ((row + col) % 2) continue;
+          ctx.beginPath();
+          for (let i = 0; i <= cell; i += 2) ctx.lineTo(x + i, edge(x + i, y));
+          for (let i = cell; i >= 0; i -= 2) ctx.lineTo(x + i, edge(x + i, y + cell));
+          ctx.closePath();
+          ctx.fillStyle = dark;
+          ctx.fill();
         }
       }
       break;
@@ -327,69 +359,80 @@ function renderPatternMaskCanvas(patternId) {
       break;
     }
     case "honeycomb": {
-      ctx.fillStyle = "#000000";
+      // Orbit keeps Honeycomb's save slot. Each planet has a broken ring
+      // that passes behind the top half and in front of the lower half.
+      ctx.fillStyle = dark;
       ctx.fillRect(0, 0, size, size);
-      const colors = ["#ff0000", "#00ff00", "#0000ff"];
-      const hexWidth = PATTERN_MASK_LAYOUTS.honeycomb.cell;
-      const rowStep = PATTERN_MASK_LAYOUTS.honeycomb.cell;
-      const halfWidth = hexWidth / 2;
-      const halfHeight = rowStep * 2 / 3;
-      const quarterHeight = halfHeight / 2;
-      const trace = (color, a, b) => {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 4;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(a[0], a[1]);
-        ctx.lineTo(b[0], b[1]);
-        ctx.stroke();
-      };
-      // * The 32×64 stagger repeats exactly into 128. Shared edges use the same colour family,
-      // * so neighbouring cells reinforce instead of mixing into broken yellow/pink fragments.
-      for (let row = -2; row <= size / rowStep + 2; row += 1) {
-        const cy = row * rowStep;
-        const offsetX = Math.abs(row) % 2 === 1 ? halfWidth : 0;
-        for (let col = -2; col <= size / hexWidth + 2; col += 1) {
-          const cx = col * hexWidth + offsetX;
-          const points = [
-            [cx, cy - halfHeight],
-            [cx + halfWidth, cy - quarterHeight],
-            [cx + halfWidth, cy + quarterHeight],
-            [cx, cy + halfHeight],
-            [cx - halfWidth, cy + quarterHeight],
-            [cx - halfWidth, cy - quarterHeight],
-          ];
-          trace(colors[0], points[0], points[1]);
-          trace(colors[1], points[1], points[2]);
-          trace(colors[2], points[2], points[3]);
-          trace(colors[0], points[3], points[4]);
-          trace(colors[1], points[4], points[5]);
-          trace(colors[2], points[5], points[0]);
+      const cell = PATTERN_MASK_LAYOUTS.honeycomb.cell;
+      for (let row = -1; row <= size / cell; row++) {
+        for (let col = -1; col <= size / cell; col++) {
+          ctx.save();
+          // Offset the two rows into the solid strips between basket openings.
+          ctx.translate(30 + cell * col + (row & 1) * cell / 2, cell * row - (row & 1 ? 16 : 12));
+          ctx.fillStyle = "#0000ff";
+          ctx.fill(new Path2D("M23 -31 Q24 -22 32 -21 Q24 -20 23 -11 Q22 -20 14 -21 Q22 -22 23 -31Z"));
+          ctx.fillStyle = "#00dd00";
+          ctx.fill(new Path2D("M-24 11 L-22 16 L-17 18 L-22 20 L-24 25 L-26 20 L-31 18 L-26 16Z"));
+          ctx.fillStyle = "#00ff00";
+          ctx.fill(new Path2D("M5 26 L8 31 L14 33 L8 35 L5 40 L3 35 L-3 33 L3 31Z"));
+          ctx.beginPath();
+          ctx.arc(-20, -11, 2.5, 0, Math.PI * 2);
+          ctx.moveTo(30, 8);
+          ctx.arc(28, 8, 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.rotate(-0.46);
+          ctx.scale(0.86, 0.86);
+          ctx.strokeStyle = "#0000ff";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 27, 7, 0, Math.PI, 2 * Math.PI);
+          ctx.stroke();
+          ctx.fillStyle = "#00af00";
+          ctx.beginPath();
+          ctx.arc(0, 0, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#00ff00";
+          ctx.fill(new Path2D("M-15 0 A15 15 0 0 1 11 -10 Q-6 -13 -10 10 Q-15 6 -15 0Z"));
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 27, 7, 0, 0, Math.PI);
+          ctx.stroke();
+          ctx.restore();
         }
       }
       break;
     }
     case "diamond": {
-      ctx.fillStyle = "#000000";
+      // Interlaced ribbons alternate over and under at every junction.
+      ctx.fillStyle = dark;
       ctx.fillRect(0, 0, size, size);
-      const colors = ["#ff0000", "#00ff00", "#0000ff"];
-      const step = PATTERN_MASK_LAYOUTS.diamond.cell;
-      for (let y = 0; y < size; y += step) {
-        for (let x = 0; x < size; x += step) {
-          const cx = x + step / 2;
-          const cy = y + step / 2;
-          for (let ring = 0; ring < 3; ring += 1) {
-            const radius = [14, 9, 4][ring];
-            ctx.strokeStyle = colors[ring];
-            ctx.lineWidth = [4, 3, 2.5][ring];
-            ctx.beginPath();
-            ctx.moveTo(cx, cy - radius);
-            ctx.lineTo(cx + radius, cy);
-            ctx.lineTo(cx, cy + radius);
-            ctx.lineTo(cx - radius, cy);
-            ctx.closePath();
-            ctx.stroke();
-          }
+      const ribbon = (x, y, direction, reach) => {
+        ctx.beginPath();
+        ctx.moveTo(x - reach, y - reach * direction);
+        ctx.lineTo(x + reach, y + reach * direction);
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = dark;
+        ctx.stroke();
+        ctx.lineWidth = 4.5;
+        ctx.strokeStyle = direction > 0 ? "#00ff00" : "#0000ff";
+        ctx.stroke();
+      };
+      const half = size / 2;
+      const cell = PATTERN_MASK_LAYOUTS.diamond.cell;
+      for (const direction of [1, -1]) {
+        for (let x = -half; x <= size + half; x += cell) ribbon(x, half, direction, half + 8);
+      }
+      for (let y = 0; y <= size; y += cell) {
+        for (let x = 0; x <= size; x += cell) {
+          ribbon(x, y, 1, 8);
+          ctx.save();
+          ctx.translate(x + cell / 2, y);
+          ctx.fillStyle = "#0000ff";
+          ctx.fill(new Path2D("M0 8 L7 0 L0 -8 L-7 0Z"));
+          ctx.fillStyle = "#00ff00";
+          ctx.fill(new Path2D("M0 8 L-7 0 L0 -8Z"));
+          ctx.fillStyle = "#008888";
+          ctx.fill(new Path2D("M-7 0 L0 -8 L7 0Z"));
+          ctx.restore();
         }
       }
       break;
@@ -398,7 +441,7 @@ function renderPatternMaskCanvas(patternId) {
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, size, size);
       const colors = ["#ff0000", "#00ff00", "#0000ff"];
-      const faceColors = ["#550000", "#004d00", "#000047"];
+      const faceColors = ["#380000", "#00d800", "#0000ea"];
       const cubeStep = PATTERN_MASK_LAYOUTS.cubes.cell;
       const halfWidth = cubeStep / 2;
       const halfHeight = cubeStep * 2 / 3;
@@ -413,7 +456,7 @@ function renderPatternMaskCanvas(patternId) {
       };
       const trace = (color, a, b) => {
         ctx.strokeStyle = color;
-        ctx.lineWidth = 3.5;
+        ctx.lineWidth = 1.8;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
         ctx.beginPath();
@@ -446,9 +489,9 @@ function renderPatternMaskCanvas(patternId) {
           trace(colors[0], points[3], points[4]);
           trace(colors[1], points[4], points[5]);
           trace(colors[2], points[5], points[0]);
-          trace(colors[1], center, points[0]);
-          trace(colors[0], center, points[2]);
-          trace(colors[2], center, points[4]);
+          trace(colors[0], center, points[1]);
+          trace(colors[0], center, points[5]);
+          trace(colors[1], center, points[3]);
           trace("#666666", [cx - halfWidth * 0.42, cy - quarterHeight * 0.58], [cx + halfWidth * 0.2, cy - halfHeight * 0.56]);
         }
       }
@@ -680,8 +723,8 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
 
 /**
  * Applies (or clears) a pattern on a CartFrame material by retuning the injected uniforms.
- * classic → strength 0 (mask disabled). Non-classic → mask + tint uniforms swapped in place;
- * a recompile only happens when the enabled state itself flips (uses a distinct cache key).
+ * Classic uses satin shading on the authored basket and stays solid on the fallback mesh.
+ * A recompile only happens when the enabled state itself flips (uses a distinct cache key).
  *
  * @param {THREE.Material} mat
  * @param {CartPatternId} patternId
@@ -696,7 +739,7 @@ function applyPatternToFrameMaterial(mat, patternId, neonHex, useUv1 = false, al
   const hex = Number.isFinite(neonHex) ? neonHex : 0xffffff;
   const ud = /** @type {any} */ (mat.userData);
 
-  if (enabled) {
+  if (enabled || useUv1) {
     uniforms.uPatternMask.value = getPatternMaskTexture(id);
     uniforms.uPatternRepeat.value = repeatForPattern(id);
     uniforms.uPatternStrength.value = PATTERN_OVERLAY_OPACITY;

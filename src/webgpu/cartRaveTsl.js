@@ -26,6 +26,12 @@ import {
   vec3,
   vec4,
   normalView,
+  normalLocal,
+  faceDirection,
+  modelWorldMatrix,
+  varying,
+  cross,
+  materialEmissive,
   positionViewDirection,
   positionLocal,
   positionWorld,
@@ -52,6 +58,7 @@ import {
   smoothstep,
   step,
 } from "three/tsl";
+import { FOIL_LAMBDA_MIN_NM, FOIL_LAMBDA_SPAN_NM, FOIL_SIGMA } from "../carts/cartPatternConfig.js";
 
 /**
  * Wraps a dictionary of TSL `uniform()` nodes in a WebGL-ShaderMaterial-compatible
@@ -823,10 +830,60 @@ export function createRecordReflectorTsl(geo, opts) {
 // 8. Cart Pattern & Wear TSL Adapter (preserves frozen cartRaveGltf.js traverse)
 // ---------------------------------------------------------------------------
 
+// Match FOIL_VERTEX_GLSL and FOIL_EMISSIVE_GLSL. Compute the three groove
+// tangents per vertex, then select the direction using the printed mask.
+function cartFoil(sample, u) {
+  const world = (v) => normalize(modelWorldMatrix.mul(vec4(v, 0)).xyz);
+  /** @param {import("three/webgpu").Node<"vec3">} v @param {import("three/webgpu").Node<"vec3">} fallback */
+  const unitOr = (v, fallback) => {
+    const len = length(v);
+    return select(len.greaterThan(1e-4), v.div(max(len, 1e-4)), fallback);
+  };
+  const n = world(normalLocal);
+  const axis = select(abs(normalLocal.z).lessThan(0.9), vec3(0, 0, 1), vec3(1, 0, 0));
+  const fallback = normalize(cross(n, world(axis)));
+  const tangent = (g) => varying(unitOr(cross(n, world(vec3(g.x, 0, g.y))), fallback));
+  const t0 = tangent(u.uFoilGroove0);
+  const t1 = tangent(u.uFoilGroove1);
+  const t2 = tangent(u.uFoilGroove2);
+  const normal = normalize(varying(n)).mul(faceDirection);
+
+  // Skip the spectral work for dry finishes and NPCs. Share the result
+  // between diffuse and emissive without adding light to the cart.
+  return Fn(() => {
+    const result = vec4(0).toVar();
+    If(u.uFoilStrength.greaterThan(0), () => {
+      const mono = vec3(float(1).sub(sample.r), sample.r, 0);
+      const weights = select(u.uPatternMulticolor.greaterThan(0.5), sample, mono);
+      const sum = weights.r.add(weights.g).add(weights.b);
+      const raw = t0.mul(weights.r).add(t1.mul(weights.g)).add(t2.mul(weights.b));
+      const t = select(sum.lessThan(1e-4), normalize(t0), unitOr(raw.div(max(sum, 1e-4)), normalize(t0)));
+      const light = normalize(vec3(u.uFoilLightDir));
+      const view = normalize(cameraPosition.sub(positionWorld));
+      const q = light.add(view);
+      const phase = fract(abs(dot(q, t)).mul(float(u.uFoilPitch).div(1000)));
+      const wavelength = phase.mul(FOIL_LAMBDA_SPAN_NM).add(FOIL_LAMBDA_MIN_NM);
+      const groove = unitOr(cross(normal, t), vec3(0));
+      const along = dot(q, groove).div(FOIL_SIGMA);
+      const front = step(0, dot(normal, light)).mul(step(0, dot(normal, view)));
+      const weight = exp(along.mul(along).mul(-0.5)).mul(front)
+        .mul(float(u.uFoilMask)).mul(float(u.uFoilStrength)).mul(float(u.uFoilGain));
+      /** @param {number} a @param {number} b @param {number} c @param {number} d */
+      const band = (a, b, c, d) => smoothstep(a, b, wavelength)
+        .mul(float(1).sub(smoothstep(c, d, wavelength)));
+      const rgb = vec3(band(500, 600, 650, 720), band(450, 530, 580, 650), band(380, 440, 490, 560))
+        .mul(vec3(u.uFoilNeon).mul(0.65).add(0.35));
+      const hue = rgb.div(max(max(rgb.r, rgb.g), max(rgb.b, 0.0001)));
+      result.assign(vec4(hue, weight));
+    });
+    return result;
+  })().toVar();
+}
+
 /**
  * Upgrades a cart `MeshPhysicalMaterial` to `MeshPhysicalNodeMaterial` on WebGPU,
  * preserving PBR props, `CART_COLORS`, `cartWearUniforms`, and `cartPatternUniforms`
- * (UV/UV1 pattern mask, multi-accent tint/emissive, and holographic foil Fresnel sheen)
+ * (UV/UV1 pattern mask, multi-accent tint/emissive, and view-dependent spectral foil)
  * without touching `src/carts/cartRaveGltf.js`.
  *
  * @param {THREE.Mesh} mesh
@@ -842,50 +899,35 @@ export function upgradeCartMaterialToTsl(mesh, patternUniforms, useUv1) {
   copyPbrProps(dstMat, srcMat);
   /** @type {any} */ (dstMat)._isCartTslUpgraded = true;
 
-  const uRepeat = uniform(Number(patternUniforms.uPatternRepeat.value) || 1);
-  const uStrength = uniform(Number(patternUniforms.uPatternStrength.value) || 0);
-  const uMulticolor = uniform(Number(patternUniforms.uPatternMulticolor.value) || 0);
-  const uTint = uniform(/** @type {THREE.Color} */ (patternUniforms.uPatternTint.value).clone());
-  const uEmissive = uniform(/** @type {THREE.Color} */ (patternUniforms.uPatternEmissive.value).clone());
-  const uAccentA = uniform(/** @type {THREE.Color} */ (patternUniforms.uPatternAccentA.value).clone());
-  const uAccentB = uniform(/** @type {THREE.Color} */ (patternUniforms.uPatternAccentB.value).clone());
-  const uAccentC = uniform(/** @type {THREE.Color} */ (patternUniforms.uPatternAccentC.value).clone());
-  const uFoilStrength = uniform(Number(patternUniforms.uFoilStrength.value) || 0);
-  const uFoilNeon = uniform(/** @type {THREE.Color} */ (patternUniforms.uFoilNeon.value).clone());
-
   const maskTex = patternUniforms.uPatternMask.value;
   const hasUv0 = Boolean(mesh.geometry?.hasAttribute?.("uv"));
   const hasPatUv = Boolean(maskTex && mesh.geometry?.hasAttribute?.(useUv1 ? "uv1" : "uv"));
-  const baseColorNode = srcMat.map && hasUv0
+  const baseColor = srcMat.map && hasUv0
     ? texture(srcMat.map, uv()).rgb.mul(tslColor(srcMat.color))
     : tslColor(srcMat.color);
 
-  const maskSample = hasPatUv
-    ? texture(maskTex, (useUv1 ? uv(1) : uv()).mul(uRepeat))
-    : vec4(0.0, 0.0, 0.0, 0.0);
-
-  // * Single-color pattern tint or 3-channel multicolor accent blend
-  dstMat.colorNode = Fn(() => {
-    const m = maskSample.r.mul(uStrength);
-    const monoCol = mix(baseColorNode, uTint, clamp(m, 0.0, 1.0));
-    const multiCol = baseColorNode
-      .mul(float(1.0).sub(clamp(maskSample.r.add(maskSample.g).add(maskSample.b).mul(uStrength), 0.0, 1.0)))
-      .add(uAccentA.mul(maskSample.r).mul(uStrength))
-      .add(uAccentB.mul(maskSample.g).mul(uStrength))
-      .add(uAccentC.mul(maskSample.b).mul(uStrength));
-    const blended = mix(monoCol, multiCol, step(0.5, uMulticolor));
-
-    // * Holographic foil Fresnel sheen when foil is active
-    const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
-    const foilRim = pow(float(1.0).sub(ndv), float(2.2)).mul(uFoilStrength);
-    return blended.add(uFoilNeon.mul(foilRim).mul(0.35));
-  })();
-
-  const baseEmissive = tslColor(srcMat.emissive ?? 0x000000).mul(float(srcMat.emissiveIntensity ?? 1.0));
-  dstMat.emissiveNode = Fn(() => {
-    const m = maskSample.r.mul(uStrength);
-    return baseEmissive.add(uEmissive.mul(m));
-  })();
+  // A respawn can replace the entire uniform bag on a retained material.
+  const u = {};
+  const keys = Object.keys(patternUniforms).filter((key) => key !== "uPatternMask");
+  for (const key of keys) u[key] = uniform(patternUniforms[key].value);
+  const mask = hasPatUv ? texture(maskTex, uv(useUv1 ? 1 : 0).mul(u.uPatternRepeat)) : null;
+  const sample = mask ? mask.rgb : vec3(1);
+  const foil = cartFoil(sample, u);
+  const weights = sample.mul(u.uPatternStrength);
+  const coverage = min(weights.r.add(weights.g).add(weights.b), 1);
+  const valley = float(1).sub(sample.r).mul(u.uPatternStrength);
+  const paint = (base, tint, a, b, c, minimum) => {
+    const mono = mix(base, tint, valley);
+    const multi = base.mul(float(1).sub(coverage))
+      .add(a.mul(weights.r)).add(b.mul(weights.g)).add(c.mul(weights.b));
+    const printed = select(u.uPatternMulticolor.greaterThan(0.5), multi, mono);
+    const peak = max(max(printed.r, printed.g), max(printed.b, minimum));
+    return mix(printed, foil.rgb.mul(peak), foil.a);
+  };
+  dstMat.colorNode = paint(baseColor, u.uPatternTint,
+    u.uPatternAccentA, u.uPatternAccentB, u.uPatternAccentC, 0.08);
+  dstMat.emissiveNode = paint(materialEmissive, u.uPatternEmissive,
+    u.uPatternAccentEmissiveA, u.uPatternAccentEmissiveB, u.uPatternAccentEmissiveC, 0);
 
   // * Subtle wear roughness lift if cartWearUniforms exist on the material
   const wearU = srcMat.userData?.cartWearUniforms;
@@ -906,16 +948,8 @@ export function upgradeCartMaterialToTsl(mesh, patternUniforms, useUv1) {
   const prevBeforeRender = mesh.onBeforeRender;
   mesh.onBeforeRender = function syncCartPatternTsl(renderer, scene, camera, geometry, material, group) {
     const patternUniforms = dstMat.userData.cartPatternUniforms;
-    uRepeat.value = patternUniforms.uPatternRepeat.value;
-    uStrength.value = patternUniforms.uPatternStrength.value;
-    uMulticolor.value = patternUniforms.uPatternMulticolor.value;
-    uTint.value.copy(patternUniforms.uPatternTint.value);
-    uEmissive.value.copy(patternUniforms.uPatternEmissive.value);
-    uAccentA.value.copy(patternUniforms.uPatternAccentA.value);
-    uAccentB.value.copy(patternUniforms.uPatternAccentB.value);
-    uAccentC.value.copy(patternUniforms.uPatternAccentC.value);
-    uFoilStrength.value = patternUniforms.uFoilStrength.value;
-    uFoilNeon.value.copy(patternUniforms.uFoilNeon.value);
+    for (const key of keys) u[key].value = patternUniforms[key].value;
+    if (mask) mask.value = patternUniforms.uPatternMask.value;
     if (typeof prevBeforeRender === "function") {
       prevBeforeRender.call(this, renderer, scene, camera, geometry, material, group);
     }

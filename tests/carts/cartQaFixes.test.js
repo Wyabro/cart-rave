@@ -78,6 +78,42 @@ describe("src/carts QA regression suite", () => {
     expect(uniforms.uFoilNeon.value.g).toBeCloseTo(expected.g, 4);
   });
 
+  it("restores the satin finish and clears foil when the player returns to Classic", () => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshPhysicalMaterial());
+    mesh.name = "CartFrame";
+    mesh.geometry.setAttribute("uv1", mesh.geometry.getAttribute("uv"));
+    const saved = globalThis.document;
+    globalThis.document = /** @type {any} */ ({
+      createElement: () => ({ width: 0, height: 0, getContext: () => null }),
+    });
+    try {
+      const paint = (id, allowFoil = true) => applyCartPattern(mesh, id, 0xff2bd6, { allowFoil });
+      paint("classic");
+      const u = mesh.material.userData.cartPatternUniforms;
+      const satin = u.uPatternMask.value;
+      expect(satin.isCanvasTexture).toBe(true);
+      expect(u.uPatternRepeat.value).toBe(1);
+      expect(u.uPatternStrength.value).toBeGreaterThan(0);
+      for (const id of ["bolt", "honeycomb", "diamond", "cubes"]) {
+        paint(id);
+        const texture = u.uPatternMask.value;
+        expect(texture).not.toBe(satin);
+        expect(u.uFoilStrength.value).toBe(1);
+        paint(id, false);
+        expect(u.uPatternMask.value).toBe(texture);
+        expect(u.uFoilStrength.value).toBe(0);
+      }
+      paint("cubes");
+      paint("classic");
+      expect(u.uPatternMulticolor.value).toBe(0);
+      expect(u.uFoilStrength.value).toBe(0);
+      expect(u.uPatternMask.value).toBe(satin);
+      expect(mesh.material.userData.cartPatternEnabled).toBe(false);
+    } finally {
+      globalThis.document = saved;
+    }
+  });
+
   it("foil shader avoids parallel-normal NaN on front/back faces", () => {
     expect(FOIL_VERTEX_GLSL).toContain("foilFallbackAxis");
     expect(FOIL_VERTEX_GLSL).toContain("cross( foilN");

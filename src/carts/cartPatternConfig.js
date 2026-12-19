@@ -7,7 +7,7 @@ import { CART_COLORS } from "../config.js";
 
 /** @typedef {typeof CART_PATTERN_IDS[number]} CartPatternId */
 
-/** Ordered list of selectable pattern ids (classic = no mask). */
+/** Ordered list of selectable pattern ids. */
 export const CART_PATTERN_IDS = [
   "classic", "stripes", "checker", "dots", "waves", "bolt", "honeycomb", "diamond", "cubes",
 ];
@@ -20,24 +20,20 @@ const MULTICOLOR_PATTERN_SET = new Set(MULTICOLOR_PATTERN_IDS);
 
 /** @type {Record<CartPatternId, { label: string, description: string }>} */
 export const CART_PATTERNS = {
-  classic: { label: "Classic", description: "Solid neon grid" },
-  stripes: { label: "Stripes", description: "Diagonal dark stripes" },
-  checker: { label: "Checker", description: "Dark checker mask" },
+  classic: { label: "Classic", description: "Solid neon with a satin finish" },
+  stripes: { label: "Stripes", description: "Racing stripes with notched edges" },
+  checker: { label: "Checker", description: "A waving checkered flag" },
   // * Keep this historical id: existing saved Dots selections now load as Maze.
   dots: { label: "Maze", description: "Intricate dark maze lines" },
   waves: { label: "Waves", description: "Ripple bands" },
-  bolt: { label: "Bolt", description: "Electric chevron zigzag" },
-  honeycomb: { label: "Honeycomb", description: "Multicolor interlocking hexes" },
-  diamond: { label: "Diamond Weave", description: "Multicolor nested diamonds" },
-  cubes: { label: "Cubes", description: "Prismatic glossy cube tessellation" },
+  // Keep the original IDs for saved choices, unlock progress and multiplayer.
+  bolt: { label: "Storm", description: "Forked lightning in a storm cloud" },
+  honeycomb: { label: "Orbit", description: "Ringed planets and stars" },
+  diamond: { label: "Diamond Weave", description: "Interlaced ribbons with cut gems" },
+  cubes: { label: "Cubes", description: "Cubes with bright edges and deep shadows" },
 };
 
 const CART_COLOR_HEXES = Object.values(CART_COLORS).map(({ hex }) => hex);
-/** Stroke patterns only. Cubes paints filled faces and keeps its own family accents. */
-const MULTICOLOR_OFFSETS = {
-  honeycomb: [1, 2],
-  diamond: [2, 3],
-};
 
 /** @param {number} hex @returns {number} */
 function cleanHex(hex) {
@@ -136,11 +132,11 @@ function cubesFamilyAccents(base) {
   const [h, s, l] = rgbToHsl(base);
   const [r, g, b] = rgb(base);
   const shade = (
-    (Math.round(r * 0.62) << 16)
-    | (Math.round(g * 0.62) << 8)
-    | Math.round(b * 0.62)
+    (Math.round(r * 0.42) << 16)
+    | (Math.round(g * 0.42) << 8)
+    | Math.round(b * 0.42)
   ) >>> 0;
-  return [base, hslToHex(h - 22, s, l), shade];
+  return [base, hslToHex(h - 25, s, l), shade];
 }
 
 /**
@@ -239,7 +235,7 @@ export function sampleFoilLobe(sample) {
 
 /**
  * Selected cart neon plus two accents for a multicolor pattern.
- * Honeycomb / diamond stay stroke-led: accents hop toward other CART_COLORS.
+ * Orbit picks contrasting roster colors. Diamond Weave uses light and dark ribbons.
  * Cubes paints filled faces, so its accents stay in the selected neon family.
  * @param {string} patternId
  * @param {number} neonHex
@@ -251,10 +247,16 @@ export function getPatternAccentHexes(patternId, neonHex) {
   if (!isMulticolorPattern(id)) return [base, base, base];
   if (id === "cubes") return cubesFamilyAccents(base);
 
-  const [firstOffset, secondOffset] = MULTICOLOR_OFFSETS[id];
+  if (id === "diamond") {
+    // Dark satin ribbon under a pale, cool ribbon. Keep both near the chosen hue.
+    const [h, s, l] = rgbToHsl(base);
+    return [base, hslToHex(h - 32, s, l * 0.68), hslToHex(h - 18, s, l + (1 - l) * 0.74)];
+  }
+
+  // Offset the planets and rings from the nearest roster color.
   const nearest = nearestCartColorIndex(base);
-  const firstAnchor = CART_COLOR_HEXES[(nearest + firstOffset) % CART_COLOR_HEXES.length];
-  const secondAnchor = CART_COLOR_HEXES[(nearest + secondOffset) % CART_COLOR_HEXES.length];
+  const firstAnchor = CART_COLOR_HEXES[(nearest + 1) % CART_COLOR_HEXES.length];
+  const secondAnchor = CART_COLOR_HEXES[(nearest + 3) % CART_COLOR_HEXES.length];
   return [base, blendHex(base, firstAnchor, 0.9), blendHex(base, secondAnchor, 0.9)];
 }
 
@@ -285,17 +287,16 @@ function patternMaskTileSvg(patternId, patternUid) {
   const id = normalizePatternId(patternId);
   const uid = patternUid || "pat";
   switch (id) {
-    // * Bolder ~50%-coverage tiles that mirror the in-shader masks (cartPatterns.js).
     case "stripes":
-      return `<pattern id="${uid}-tile" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <rect width="12" height="12" fill="white"/>
-        <rect width="6" height="12" fill="black"/>
+      return `<pattern id="${uid}-tile" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+        <rect width="14" height="14" fill="white"/>
+        <path d="M0 0H5V14H0Z M7 0H8V14H7Z" fill="black"/>
+        <path d="M2 2H5 M2 5H5 M2 8H5" stroke="white"/>
       </pattern>`;
     case "checker":
-      return `<pattern id="${uid}-tile" width="14" height="14" patternUnits="userSpaceOnUse">
-        <rect width="14" height="14" fill="white"/>
-        <rect width="7" height="7" fill="black"/>
-        <rect x="7" y="7" width="7" height="7" fill="black"/>
+      return `<pattern id="${uid}-tile" width="20" height="10" patternUnits="userSpaceOnUse">
+        <rect width="20" height="10" fill="white"/>
+        <path d="M0 0Q2.5 3 5 2V7Q2.5 8 0 5Z M5 7Q7.5 6 10 5V10Q7.5 11 5 12Z M5 -3Q7.5 -4 10 -5V0Q7.5 1 5 2Z M10 0Q12.5 -3 15 -2V3Q12.5 2 10 5Z M10 10Q12.5 7 15 8V13H10Z M15 3Q17.5 4 20 5V10Q17.5 9 15 8Z" fill="black"/>
       </pattern>`;
     case "dots":
       return `<pattern id="${uid}-tile" width="64" height="64" patternUnits="userSpaceOnUse">
@@ -332,26 +333,26 @@ function multicolorTileSvg(patternId, patternUid, colors) {
   const uid = patternUid || "pat";
   switch (patternId) {
     case "honeycomb":
-      return `<pattern id="${uid}-tile" width="32" height="64" patternUnits="userSpaceOnUse">
-        <path d="M0 -21.3 L16 -10.7 M0 21.3 L-16 10.7 M16 21.3 L32 10.7 M16 42.7 L0 53.3" fill="none" stroke="${base}" stroke-width="3" stroke-linecap="round"/>
-        <path d="M16 -10.7 V10.7 M-16 -10.7 V10.7 M32 -10.7 V10.7 M0 21.3 V42.7" fill="none" stroke="${accentA}" stroke-width="3" stroke-linecap="round"/>
-        <path d="M16 10.7 L0 21.3 M-16 10.7 L0 21.3 M32 10.7 L16 21.3 M0 42.7 L16 53.3" fill="none" stroke="${accentB}" stroke-width="3" stroke-linecap="round"/>
+      return `<pattern id="${uid}-tile" width="22" height="19" patternUnits="userSpaceOnUse">
+        <g transform="translate(11 10) rotate(-26)">
+          <ellipse rx="9.5" ry="2.7" fill="none" stroke="${accentB}" stroke-width="1.7"/>
+          <circle r="5.5" fill="${accentA}"/>
+          <path d="M-9.5 0A9.5 2.7 0 0 0 9.5 0" fill="none" stroke="${accentB}" stroke-width="1.7"/>
+        </g>
+        <path d="M3 0L4 3L6 4L4 5L3 8L2 5L0 4L2 3Z" fill="${accentB}"/>
       </pattern>`;
     case "diamond":
-      return `<pattern id="${uid}-tile" width="32" height="32" patternUnits="userSpaceOnUse">
-        <path d="M16 2 L30 16 L16 30 L2 16 Z" fill="none" stroke="${base}" stroke-width="3.5"/>
-        <path d="M16 7 L25 16 L16 25 L7 16 Z" fill="none" stroke="${accentA}" stroke-width="2.8"/>
-        <path d="M16 12 L20 16 L16 20 L12 16 Z" fill="none" stroke="${accentB}" stroke-width="2.2"/>
+      return `<pattern id="${uid}-tile" width="16" height="16" patternUnits="userSpaceOnUse">
+        <path d="M0 0L16 16" stroke="${accentA}" stroke-width="3"/>
+        <path d="M0 16L16 0" stroke="${base}" stroke-width="5"/>
+        <path d="M0 16L16 0" stroke="${accentB}" stroke-width="3"/>
+        <path d="M8 -4L11 0L8 4L5 0Z M8 12L11 16L8 20L5 16Z" fill="${accentA}"/>
       </pattern>`;
     case "cubes":
-      return `<pattern id="${uid}-tile" width="32" height="32" patternUnits="userSpaceOnUse">
-        <path d="M16 0 L32 8 L16 16 L0 8 Z" fill="${base}" fill-opacity="0.34"/>
-        <path d="M32 8 L32 24 L16 32 L16 16 Z" fill="${accentA}" fill-opacity="0.3"/>
-        <path d="M0 8 L16 16 L16 32 L0 24 Z" fill="${accentB}" fill-opacity="0.28"/>
-        <path d="M16 0 L32 8 M16 32 L0 24 M16 16 L32 24" fill="none" stroke="${base}" stroke-width="3" stroke-linecap="round"/>
-        <path d="M32 8 V24 M0 8 V24 M16 16 V0" fill="none" stroke="${accentA}" stroke-width="3" stroke-linecap="round"/>
-        <path d="M32 24 L16 32 M0 8 L16 0 M16 16 L0 24" fill="none" stroke="${accentB}" stroke-width="3" stroke-linecap="round"/>
-        <path d="M9 6 L19 3" fill="none" stroke="white" stroke-opacity="0.8" stroke-width="1.3" stroke-linecap="round"/>
+      return `<pattern id="${uid}-tile" width="12" height="18" patternUnits="userSpaceOnUse">
+        <path d="M0 3L6 6V12L0 9Z M6 -6L12 -3V3L6 0Z M6 12L12 15V21L6 18Z" fill="${accentB}"/>
+        <path d="M6 6L12 3V9L6 12Z M0 -3L6 -6V0L0 3Z M0 15L6 12V18L0 21Z" fill="${accentA}"/>
+        <path d="M3 3L6 1.5 M9 12L12 10.5" stroke="white" stroke-width="1"/>
       </pattern>`;
     default:
       return "";
