@@ -128,6 +128,48 @@ export function initSfxSynth(audioListener, deps) {
   _getIsMuted = deps.getIsMuted;
 }
 
+// Four lift accents and a rising chord, driven by the winner camera clock.
+const PODIUM_HZ = [146.83, 220, 293.66, 440, 196, 293.66, 392, 493.88, 587.33, 783.99, 987.77, 1174.66];
+export function playPodiumNote(index) {
+  const audio = resolvePlayback();
+  const hz = PODIUM_HZ[index];
+  if (!audio || !hz) return;
+  const { ctx, dest, now, vol } = audio;
+  const lift = index < 4;
+  if (lift || index === 4) {
+    spawnTone(ctx, dest, "sine", 135, 42, .32, .17 * vol, now, .005);
+    spawnNoise(ctx, dest, "lowpass", 2200, 380, .26, .06 * vol, now);
+  }
+  spawnTone(ctx, dest, "sine", hz, hz, lift ? .62 : 1.6, (lift ? .10 : .062) * vol, now);
+  spawnTone(ctx, dest, "sine", hz * 2.01, hz * 2, .38, .024 * vol, now);
+}
+
+// Short accents over the normal crash and kill-confirm samples.
+export function playImpactAccent(kind, strength) {
+  const p = resolvePlayback();
+  if (!p) return;
+  const { ctx, dest, vol, now } = p;
+  const g = vol * strength;
+  const ko = kind === "single" || kind === "chain" || kind === "receipt";
+  spawnTone(ctx, dest, "sine", 146, ko ? 43 : 56, ko ? .58 : .31, .35 * g, now, .003);
+  if (kind === "receipt") {
+    // Scanner chirp, register bell and a rising major chord.
+    spawnTone(ctx, dest, "triangle", 1046, 1046, .14, .12 * g, now + .03);
+    [784, 988, 1175, 1568, 1976].forEach((f, i) =>
+      spawnTone(ctx, dest, "sine", f, f, 1.35, .09 * g, now + .12 + i * .084));
+  } else if (kind === "nitro" || kind === "chain") {
+    spawnTone(ctx, dest, "sawtooth", 750, 96, .16, .056 * g, now, .002);
+    const notes = ko ? [659, 988, 1318, 1975] : [782, 1564];
+    notes.forEach((f, i) =>
+      spawnTone(ctx, dest, "sine", f, f, ko ? .68 : .26, .08 * g, now + i * (ko ? .055 : .012)));
+  } else {
+    for (let i = 0; i < (ko ? 5 : 3); i++) {
+      const f = 1330 + (i * 1643) % 2100;
+      spawnTone(ctx, dest, "triangle", f, f * .87, .16, .046 * g, now + .024 + i * .041, .002);
+    }
+  }
+}
+
 /**
  * Bright two-note arcade "hit confirm" (~120ms): rising triangle pair with a
  * quiet square layer one octave down for body.

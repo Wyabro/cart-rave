@@ -221,6 +221,13 @@ let loadedGeometries = [];
 /** @type {THREE.Material[]} */
 let loadedMaterials = [];
 
+// Render-only copies borrow the pool's assets without taking a live slot.
+export function replayGroceries() {
+  return loadedGeometries.flatMap((geometry, i) =>
+    geometry && loadedMaterials[i] && MODEL_DEFS[i]?.name !== "baguette"
+      ? [new THREE.Mesh(geometry, loadedMaterials[i])] : []);
+}
+
 /** True after the first successful init (GLBs + pool live for the session). */
 let ready = false;
 

@@ -15,6 +15,7 @@ import {
   setComposerBypassActive,
   COMPILE_ASYNC_WARM_PLAY_MAX_WAIT_MS,
   applyRendererColorGrading,
+  applyArcadeColorGrade,
 } from "../scene.js";
 import { applyPostFxAblation, getDebugParams } from "../utils/debugParams.js";
 import { mark } from "../utils/perfSpans.js";
@@ -43,6 +44,8 @@ import { installCartProgramWarmup } from "../carts/cartRaveGltf.js";
 import { setDebrisArena } from "../effects/ambientParticles.js";
 import { prepareArenaPulse } from "../effects/koPulse.js";
 import { prepareSparks } from "../effects/heavyRamSparks.js";
+import { prepareCinematicImpacts } from "../effects/cinematicImpacts.js";
+import { installReplayProgramWarmup } from "../effects/replayStage.js";
 import { installKoHitmarkerProgramWarmup, prepareKoExperiment } from "../effects/koHitmarkerFx.js";
 import { installWaterFxProgramWarmup } from "../effects/waterDeathFx.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
@@ -65,7 +68,6 @@ import { STAGE_PRIORITY } from "../ui/centerStage.js";
 // * testArena constants inlined (same as main.js — avoid static import of heavy level module).
 const TEST_ARENA_SKY = 0x586274;
 const TEST_ARENA_FOG_DENSITY = 0.0032;
-const SLICKROCK_PREVIEW_EXPOSURE = 0.65;
 
 /**
  * Mutable level/arena state shared with main()'s loop and session bridge.
@@ -266,21 +268,15 @@ export function createLevelOrchestration(deps) {
     const resolved = levelId ?? getCurrentLevelId();
     Simulation.setLevelHazards(levelHazards ?? null);
     setContactShadowHazards(levelHazards ?? null);
-    // * ART-EXPO-1: each arena carries its own absolute exposure budget (config.postFx
-    // * arenaExposure) — no global lock to ride. Same tone-map curve everywhere; only the
-    // * exposure scalar moves, so no program-cache rebuild on arena swap.
-    // * SLICKROCK-PROMOTE-1: the Slickrock branches used to key on the borrowed `testArena` slot.
-    // * Now that it has its own id they must fire for BOTH, or loading `?level=slickrockDivide`
-    // * would overwrite the level's own grade — fog 0xb6cee0 @ 0.0018 replaced by the rave void
-    // * 0x040112 @ 0.0065 over a 700 m canyon, exposure 0.65 → 0.40, plus dust and bloom
-    // * switches — one frame after `initSlickrockDivide` set them.
+    // The local previews share Test Drive's slot. Resolve their lighting
+    // separately so Test Drive retains its own exposure and neutral grade.
     const slickrockPreview = resolved === "slickrockDivide"
       || (resolved === "testArena" && isSlickrockPreview());
     const checkoutPreview = resolved === "testArena" && isCheckoutPreview();
     setDebrisArena(checkoutPreview ? "checkout" : slickrockPreview ? "slickrockDivide" : resolved);
-    const exposureOverride = slickrockPreview ? SLICKROCK_PREVIEW_EXPOSURE
-      : checkoutPreview ? 0.40 : undefined;
-    applyRendererColorGrading(renderer, resolved, exposureOverride);
+    const gradeLevel = slickrockPreview ? "slickrockDivide" : checkoutPreview ? "lastCheckout" : resolved;
+    applyRendererColorGrading(renderer, gradeLevel);
+    applyArcadeColorGrade(arcadePass, gradeLevel);
     // * ART-FILTER-2: the CRT layer (aberration/scanlines/vignette) applies to ALL
     // * arenas. VHS is still Storerooms-only (below). Seed uniforms from global config.
     if (arcadePass?.uniforms?.uAberration) {
@@ -321,10 +317,11 @@ export function createLevelOrchestration(deps) {
       setSceneFog(scene, renderer, {
         color: SLICKROCK_FOG_COLOR,
         density: SLICKROCK_FOG_DENSITY,
+        clearColor: 0xb6cee0,
       });
     } else if (checkoutPreview) {
       Effects.clearAmbientDust();
-      setSceneFog(scene, renderer, { color: 0xe1bd8f, density: 0.0045 });
+      setSceneFog(scene, renderer, { ...CONFIG.postFx.fog.lastCheckout, clearColor: 0xe1bd8f });
     } else if (resolved === "testArena") {
       Effects.clearAmbientDust();
       setSceneFog(scene, renderer, { color: TEST_ARENA_SKY, density: TEST_ARENA_FOG_DENSITY });
@@ -337,7 +334,9 @@ export function createLevelOrchestration(deps) {
         // * this stays out of the lazily-chunked level modules.
         CONFIG.postFx.sunAzimuthByLevel?.[resolved],
       );
-      if (resolved === "backrooms") {
+      if (resolved === "classicRecord") {
+        setSceneFog(scene, renderer, { ...CONFIG.postFx.fog.classicRecord, clearColor: CONFIG.postFx.fog.color });
+      } else if (resolved === "backrooms") {
         setSceneFog(scene, renderer, {
           color: CONFIG.postFx.fog.backrooms.color,
           density: CONFIG.postFx.fog.backrooms.density,
@@ -520,6 +519,7 @@ export function createLevelOrchestration(deps) {
             installKoHitmarkerProgramWarmup(scene);
             installWaterFxProgramWarmup(scene);
             Effects.installRamStreakProgramWarmup(scene);
+            if (forPlay) installReplayProgramWarmup(scene);
           });
           vfxProgramAnchorsInstalled = true;
         }
@@ -579,6 +579,7 @@ export function createLevelOrchestration(deps) {
       const finishKoWarmup = import.meta.env.DEV && forPlay ? await prepareKoExperiment(scene) : null;
       const finishPulse = forPlay ? await prepareArenaPulse(scene, composer?.isWebGpuPipeline) : null;
       const finishSparks = forPlay && !finishKoWarmup ? prepareSparks(scene) : null;
+      const finishImpacts = forPlay ? prepareCinematicImpacts(scene) : null;
       // On Ultra each seated frame can need its own main and mirror
       // pipeline. Include off-screen frames in the existing hidden render.
       const warmCartFrames = typeof composer?.waitForGpuIdle === "function"
@@ -629,6 +630,7 @@ export function createLevelOrchestration(deps) {
           "koHitmarkerProgramWarmup",
           "waterFxProgramWarmup",
           "ramStreakProgramWarmup",
+          "replayProgramWarmup",
         ]) {
           const group = scene.getObjectByName(groupName);
           if (!group) continue;
@@ -662,6 +664,7 @@ export function createLevelOrchestration(deps) {
       } finally {
         finishPulse?.();
         finishSparks?.();
+        finishImpacts?.();
         finishKoWarmup?.();
         for (const mesh of cartFrames) mesh.frustumCulled = true;
         for (const entry of revealedCargoBays) {

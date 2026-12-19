@@ -160,6 +160,20 @@ describe("Cart death shatter explosion VFX (SHATTER-GFX-1)", () => {
     }
   });
 
+  it("preserves intact podium poses when a flipped cart breaks apart", () => {
+    const { cart } = makeMockCart(19, 5, -32);
+    cart.mesh.rotation.set(.3, 1.7, Math.PI);
+    scene.add(cart.mesh);
+    const wheel = cart.mesh.children[1];
+    const original = wheel.position.clone();
+    triggerCartShatter(cart, scene);
+    const part = cart._shatterState.parts.find(p => p.mesh === wheel);
+    updateShatterEffect(cart, .1, cart._shatterState.explosion.startMs + 100);
+    expect(wheel.position.distanceTo(original)).toBeGreaterThan(10);
+    expect(new THREE.Vector3().setFromMatrixPosition(part.cartMatrix).distanceTo(original)).toBeLessThan(1e-6);
+    cleanupShatter(cart, scene);
+  });
+
   it("fades close flashes using the world camera and restores the full distant effect", () => {
     const { cart } = makeMockCart(5, 2, -4);
     scene.add(cart.mesh);

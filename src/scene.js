@@ -57,11 +57,11 @@ function rebuildBloomMipType(bloomPass, type) {
 // Night Shift has small neon fixtures against a dark skyline. Keep the
 // sunlit stone and pale sky on Red Rock below the stronger highlights.
 const HDR_BLOOM_PROFILES = {
-  classicRecord: { strength: 0.38, radius: 0.52, threshold: 1.05, smoothWidth: 0.18 },
+  classicRecord: { strength: 0.3914, radius: 0.52, threshold: 1.05, smoothWidth: 0.18 },
   zanzibar: { strength: 0.24, radius: 0.4, threshold: 1.2, smoothWidth: 0.25 },
   backrooms: { strength: 0.42, radius: 0.38, threshold: 1.12, smoothWidth: 0.32 },
   rooftop: { strength: 0.32, radius: 0.48, threshold: 1.05, smoothWidth: 0.16 },
-  slickrockDivide: { strength: 0.13, radius: 0.32, threshold: 1.2, smoothWidth: 0.3 },
+  slickrockDivide: { strength: 0.117, radius: 0.32, threshold: 1.2, smoothWidth: 0.3 },
 };
 
 /**
@@ -145,14 +145,16 @@ const BLOOM_DISPLAY_TESTDRIVE = {
   smoothWidth: 0.05,
 };
 
-const BLOOM_DISPLAY_SLICKROCK = { ...BLOOM_DISPLAY_TESTDRIVE, strength: 0.12, radius: 0.35, threshold: 0.89 };
-const BLOOM_DISPLAY_CHECKOUT = { ...BLOOM_DISPLAY_TESTDRIVE, strength: 0.10, threshold: 0.93 };
+const BLOOM_DISPLAY_CLASSIC = { ...BLOOM_DISPLAY_NEON, strength: 0.2575 };
+const BLOOM_DISPLAY_SLICKROCK = { ...BLOOM_DISPLAY_TESTDRIVE, strength: 0.108, radius: 0.35, threshold: 0.89 };
+const BLOOM_DISPLAY_CHECKOUT = { ...BLOOM_DISPLAY_TESTDRIVE, strength: 0.096, threshold: 0.93 };
 
 /**
  * @param {string | null | undefined} levelId
  * @returns {{ strength: number, radius: number, threshold: number, smoothWidth: number }}
  */
 function resolveDisplayBloomConfig(levelId) {
+  if (levelId === "classicRecord") return BLOOM_DISPLAY_CLASSIC;
   if (levelId === "lastCheckout") return BLOOM_DISPLAY_CHECKOUT;
   if (levelId === "slickrock" || levelId === "slickrockDivide") return BLOOM_DISPLAY_SLICKROCK;
   if (levelId === "backrooms") return BLOOM_DISPLAY_STOREROOMS;
@@ -451,6 +453,7 @@ const FOG_CONFIG = CONFIG.postFx.fog;
 
 /** @type {number} */
 let fogColorLive = FOG_CONFIG.color;
+let clearColorLive = FOG_CONFIG.color;
 /** @type {number} */
 let fogDensityLive = FOG_CONFIG.density;
 /** @type {boolean} */
@@ -492,7 +495,7 @@ export function setFogEnabled(scene, renderer, enabled) {
     return;
   }
   setupSceneFog(scene, fogColorLive, fogDensityLive);
-  if (renderer) renderer.setClearColor(fogColorLive, 1);
+  if (renderer) renderer.setClearColor(clearColorLive, 1);
 }
 
 /**
@@ -521,7 +524,7 @@ function setupSceneFog(scene, color = FOG_CONFIG.color, density = FOG_CONFIG.den
  *
  * @param {THREE.Scene} scene
  * @param {THREE.WebGLRenderer | null | undefined} renderer
- * @param {{ color?: number, density?: number }} [options]
+ * @param {{ color?: number, density?: number, clearColor?: number }} [options]
  */
 export function setSceneFog(scene, renderer, options = {}) {
   const color = options.color ?? fogColorLive;
@@ -529,7 +532,9 @@ export function setSceneFog(scene, renderer, options = {}) {
   fogColorLive = color;
   fogDensityLive = density;
   if (fogEnabledLive) setupSceneFog(scene, color, density);
-  if (renderer) renderer.setClearColor(color, 1);
+  // The driving views use tinted fog over the original sky background.
+  clearColorLive = options.clearColor ?? (options.color != null ? color : clearColorLive);
+  if (renderer) renderer.setClearColor(clearColorLive, 1);
 }
 
 /**
@@ -555,6 +560,9 @@ const ArcadeFxShader = {
     uAberration: { value: 0.0045 },
     uScanlineDensity: { value: 1.5 },
     uVignette: { value: 1.2 },
+    uGradeCurve: { value: new THREE.Vector4(0, 0, 0, 1) },
+    uGradeShadows: { value: new THREE.Vector3() },
+    uGradeHighlights: { value: new THREE.Vector3() },
     uFlash: { value: 0.0 },
     // * 0 at KO start → 1 at end of kill-flash window (expanding shock ring).
     uShock: { value: 0.0 },
@@ -581,6 +589,9 @@ const ArcadeFxShader = {
     uniform float uAberration;
     uniform float uScanlineDensity;
     uniform float uVignette;
+    uniform vec4 uGradeCurve;
+    uniform vec3 uGradeShadows;
+    uniform vec3 uGradeHighlights;
     uniform float uFlash;
     uniform float uShock;
     uniform float uHitStrength;
@@ -712,6 +723,23 @@ const ArcadeFxShader = {
       float vig = vigOn > 0.001
         ? mix(1.0, smoothstep(0.8, 0.5 * uVignette, dist * (uVignette * 0.5 + 0.5)), vigOn)
         : 1.0;
+      // CINE-01. Match buildArcadeFxNode. Protect saturated team and warning
+      // colors, leave black at zero and roll highlights gently into white.
+      if (uGradeCurve.x > 0.0) {
+        vec3 s = clamp(color.rgb, 0.0, 1.0);
+        float y = dot(s, vec3(0.2126, 0.7152, 0.0722));
+        float chroma = max(max(s.r, s.g), s.b) - min(min(s.r, s.g), s.b);
+        float weight = 1.0 - 0.86 * smoothstep(0.34, 0.72, chroma);
+        float toe = smoothstep(0.006, 0.092, y) * (1.0 - smoothstep(0.11, 0.44, y));
+        float curve = 4.0 * y * (1.0 - y) * ((y - 0.36) * uGradeCurve.x + uGradeCurve.z)
+                    + toe * uGradeCurve.y;
+        vec3 tint = mix(uGradeShadows, uGradeHighlights, smoothstep(0.27, 0.62, y));
+        vec3 graded = vec3(y + curve) + (s - y) * uGradeCurve.w;
+        graded += tint * smoothstep(0.005, 0.18, y) * (1.0 - smoothstep(0.66, 0.985, y));
+        vec3 tip = max(graded - 0.86, vec3(0.0));
+        graded = min(graded, vec3(0.86)) + 0.14 * (1.0 - exp(-tip / 0.14));
+        color.rgb = mix(s, max(graded, vec3(0.0)), weight);
+      }
       color.rgb *= vig;
 
       // Kill-confirm flash — brief lift toward white, strongest at screen center.
@@ -764,10 +792,7 @@ const ArcadeFxShader = {
  * the in-game composer (via OutputPass, which reads renderer.toneMapping) and the
  * customization cart preview (direct render) grade colors identically.
  *
- * ART-EXPO-1: exposure is a per-arena budget, so callers with a level pass its id. The
- * cart preview has no arena and takes the default — same number Classic/Storerooms/Test
- * Drive use, so the preview keeps matching gameplay everywhere except Sundial (which it
- * did not match before this card either).
+ * The cart preview has no arena and keeps the default exposure.
  *
  * @param {THREE.WebGLRenderer} renderer
  * @param {string} [levelId] Arena whose exposure budget to apply; omit for no-arena renderers.
@@ -777,6 +802,27 @@ export function applyRendererColorGrading(renderer, levelId, baseExposure = reso
   const grade = resolveColorGrade(getDebugParams().tonemap, baseExposure);
   renderer.toneMapping = grade.toneMapping;
   renderer.toneMappingExposure = grade.toneMappingExposure;
+}
+
+/**
+ * Both renderers retain these vectors across arena and quality changes.
+ * A zero contrast value bypasses the entire curve on ungraded arenas.
+ * @param {{uniforms?: Record<string, {value: any}>} | null} arcadePass
+ * @param {string} levelId
+ */
+export function applyArcadeColorGrade(arcadePass, levelId) {
+  const u = arcadePass?.uniforms;
+  if (!u?.uGradeCurve) return;
+  const grade = CONFIG.postFx.arenaGrade[levelId];
+  if (!grade) {
+    u.uGradeCurve.value.set(0, 0, 0, 1);
+    u.uGradeShadows.value.set(0, 0, 0);
+    u.uGradeHighlights.value.set(0, 0, 0);
+    return;
+  }
+  u.uGradeCurve.value.set(grade.contrast, grade.shadowLift, grade.midtones, grade.saturation);
+  u.uGradeShadows.value.fromArray(grade.shadows);
+  u.uGradeHighlights.value.fromArray(grade.highlights);
 }
 
 /**

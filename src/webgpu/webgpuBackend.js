@@ -219,6 +219,23 @@ function buildArcadeFxNode(inputTexNode, u, uEnabled) {
     const vig = /** @type {any} */ (
       select(vigOn.greaterThan(0.001), mix(float(1.0), vigRaw, vigOn), float(1.0))
     );
+    // CINE-01. Match ArcadeFxShader before the vignette and impact flashes.
+    If(u.uGradeCurve.x.greaterThan(0.0), () => {
+      const s = clamp(rgb, 0.0, 1.0);
+      const y = dot(s, vec3(0.2126, 0.7152, 0.0722));
+      const chroma = max(max(s.r, s.g), s.b).sub(min(min(s.r, s.g), s.b));
+      const weight = float(1).sub(smoothstep(0.34, 0.72, chroma).mul(0.86));
+      const toe = smoothstep(0.006, 0.092, y).mul(float(1).sub(smoothstep(0.11, 0.44, y)));
+      const curve = y.mul(4).mul(float(1).sub(y))
+        .mul(y.sub(0.36).mul(u.uGradeCurve.x).add(u.uGradeCurve.z))
+        .add(toe.mul(u.uGradeCurve.y));
+      const tint = mix(u.uGradeShadows, u.uGradeHighlights, smoothstep(0.27, 0.62, y));
+      const graded = vec3(y.add(curve)).add(s.sub(y).mul(u.uGradeCurve.w))
+        .add(tint.mul(smoothstep(0.005, 0.18, y)).mul(float(1).sub(smoothstep(0.66, 0.985, y))));
+      const tip = max(graded.sub(0.86), vec3(0));
+      const rolled = min(graded, vec3(0.86)).add(vec3(1).sub(exp(tip.negate().div(0.14))).mul(0.14));
+      rgb.assign(mix(s, max(rolled, vec3(0)), weight));
+    });
     rgb.mulAssign(vig);
 
     // * Kill-confirm flash
@@ -421,6 +438,9 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     uAberration: uniform(opts.arcadeCfg.aberration),
     uScanlineDensity: uniform(opts.arcadeCfg.scanlineDensity),
     uVignette: uniform(opts.arcadeCfg.vignette),
+    uGradeCurve: uniform(new THREE.Vector4(0, 0, 0, 1)),
+    uGradeShadows: uniform(new THREE.Vector3()),
+    uGradeHighlights: uniform(new THREE.Vector3()),
     uFlash: uniform(0.0),
     uShock: uniform(1.0),
     uHitStrength: uniform(0.0),

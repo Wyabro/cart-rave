@@ -721,7 +721,7 @@ export function initStage(scene, pitInnerRadius, cartColors) {
     stageGroup.add(lens);
 
     // * Raised from dead intensity 3 / decay 2 → intensity 16 / decay 1.5 so stage deck & DJ light up!
-    const baseIntensity = 16;
+    const baseIntensity = 28;
     const light = new THREE.SpotLight(color, baseIntensity, 38, Math.PI / 5.5, 0.55, 1.5);
     light.position.set(lx, 17.2, 0.5);
     stageGroup.add(light);

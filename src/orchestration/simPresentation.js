@@ -10,7 +10,7 @@ export function contactPresentation(effects) {
       else if (isHost && localCart === victim) {
         effects.onLocalHitTaken?.(intensity, boosted, fromX, fromZ, rammer.slotIndex);
       }
-      effects.onCartImpactSquash?.(rammer, victim, intensity);
+      effects.onCartImpactSquash?.(rammer, victim, intensity, fromX, fromZ);
       if (!isHost && typeof rammer.slotIndex === "number" && typeof victim.slotIndex === "number") {
         effects.noteOptimisticCollisionFx?.(rammer.slotIndex, victim.slotIndex, rammer.slotIndex);
       }
@@ -25,7 +25,7 @@ export function contactPresentation(effects) {
         if (type === "clang") effects.playEdgeImpact?.(intensity);
         effects.spawnTrashBurst?.(position, intensity, "edge");
       }
-      effects.onCartImpactSquash?.(null, cart, intensity);
+      effects.onCartImpactSquash?.(null, cart, intensity, 0, 0, type);
     },
   };
 }

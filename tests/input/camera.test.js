@@ -1,13 +1,9 @@
-// camera.js — cinematic countdown fly-over warm-up pose.
-// getCinematicCountdownWarmupPose gives the shader/composer warm-up pass a representative
-// point on the fly-over orbit so it can prime the view before the countdown camera ever
-// hard-cuts to it live (see main.js warmupActiveSceneShaders — the previously-never-rendered
-// wide/high orbit was stalling the countdown itself, round-start jank confirmed by playtest).
+// Chase, extreme launches, respawn handoff and cinematic warm-up.
 
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { PerspectiveCamera, Quaternion, Vector3 } from "three";
-import { beginDeathCamera, endDeathCamera, initCameraFollow, updateCamera, getCinematicCountdownWarmupPose } from "../../src/camera.js";
+import { beginDeathCamera, updateDeathCamera, endDeathCamera, initCameraFollow, updateCamera, getCinematicCountdownWarmupPose } from "../../src/camera.js";
 import { CONFIG } from "../../src/config.js";
 
 it.each([30, 60, 120])("keeps a tumbling cart framed and returns behind it at %i Hz", hz => {
@@ -40,7 +36,7 @@ it.each([30, 60, 120])("keeps a tumbling cart framed and returns behind it at %i
     expect(before.angleTo(cam.quaternion)).toBeLessThan(10 / hz);
     expect(cam.position.distanceTo(position)).toBeGreaterThan(7);
   }
-  expect(cam.position.z).toBeCloseTo(-CONFIG.camera.followBack, 1);
+  expect(cam.position.z).toBeCloseTo(-CONFIG.camera.baseDistance, 1);
 });
 
 it("keeps Sundial's chase point above the ramp without changing shallow slopes", () => {
@@ -56,7 +52,8 @@ it("keeps Sundial's chase point above the ramp without changing shallow slopes",
     if (i <= 20) expect(camera.position.equals(baseline.position)).toBe(true);
     if (i > 30) expect(camera.position.y - pos.y).toBeGreaterThan(2);
   }
-  expect(baseline.position.y).toBeLessThan(pos.y);
+  expect(baseline.position.y).toBeGreaterThan(pos.y);
+  expect(camera.position.y).toBeGreaterThan(baseline.position.y);
 });
 
 it("leaves Steady Camera unchanged on Sundial during a roll", () => {
@@ -87,24 +84,104 @@ it("keeps the steady view level through banked circles without changing the cart
     expect(rot.equals(before)).toBe(true);
     if (i > 100) {
       expect(Math.abs(right.clone().applyQuaternion(cam.quaternion).y)).toBeLessThan(0.001);
-      expect(cam.position.y).toBeCloseTo(CONFIG.camera.followUp + 2.5, 2);
+      expect(cam.position.y).toBeCloseTo(CONFIG.camera.baseHeight + 2.5, 2);
     }
   }
 });
 
-it("keeps the standard chase view at nitro speed and during a vertical fall", () => {
+it("widens the chase view at nitro speed and stays above the rim during a vertical fall", () => {
   const normal = new PerspectiveCamera();
   const moving = new PerspectiveCamera();
   for (const cam of [normal, moving]) initCameraFollow(cam, CONFIG.camera);
   const cart = { body: { linvel: () => ({ x: 0, y: -55, z: -27 }) } };
+  for (let i = 0; i < 30; i++) updateCamera(moving, cart, 1 / 60, new Vector3(), new Quaternion());
+  expect(moving.fov - normal.fov).toBeGreaterThan(4);
   for (let i = 0; i < 30; i++) {
     const position = new Vector3(0, -i * 55 / 60, -i * 27 / 60);
     const rotation = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), i / 50);
     updateCamera(normal, null, 1 / 60, position, rotation);
-    updateCamera(moving, cart, 1 / 60, position, rotation);
-    expect(moving.position.equals(normal.position)).toBe(true);
-    expect(moving.quaternion.equals(normal.quaternion)).toBe(true);
+    updateCamera(moving, cart, 1 / 60, position, rotation, null, false, false, { floorY: 0 });
+    expect(moving.position.y).toBeGreaterThanOrEqual(2.6);
+    expect(moving.position.z).toBeGreaterThan(normal.position.z);
+    expect(moving.quaternion.length()).toBeCloseTo(1);
   }
+  expect(moving.fov - normal.fov).toBeLessThan(1);
+});
+
+it.each([30, 60, 120])("keeps the falling cart and its explosion framed at %i Hz", hz => {
+  const cam = new PerspectiveCamera(55, 16 / 9);
+  initCameraFollow(cam, CONFIG.camera);
+  const q = new Quaternion();
+  const pos = new Vector3(-22, 0, -28);
+  const ctx = { arena: "slickrockDivide", floorY: 0 };
+  const cart = { body: { linvel: () => ({ x: -8, y: -31, z: 1 }) } };
+  for (let i = 0; i <= 2 * hz; i++) {
+    const t = i / hz;
+    pos.set(-22 - 8 * t, -15.5 * t * t, -28 + t);
+    q.setFromAxisAngle(new Vector3(1, 0, 0), t * 10);
+    const before = cam.quaternion.clone();
+    updateCamera(cam, cart, 1 / hz, pos, q, null, false, false, ctx);
+    if (i) expect(before.angleTo(cam.quaternion)).toBeLessThan(.6);
+    if (pos.y < -6) {
+      cam.updateMatrixWorld();
+      const center = pos.clone().project(cam);
+      expect(Math.max(Math.abs(center.x), Math.abs(center.y))).toBeLessThan(.25);
+      expect(center.z).toBeLessThan(1);
+    }
+  }
+  expect(cam.position.distanceTo(pos)).toBeLessThan(12);
+  beginDeathCamera(cam, pos, null, 1000);
+  updateDeathCamera(cam, .22, 1220);
+  expect(cam.userData.followState.aim.distanceTo(pos)).toBeLessThan(.01);
+  updateDeathCamera(cam, 0, 1960);
+  expect(cam.position.y).toBeGreaterThan(3);
+  endDeathCamera(cam);
+  for (let i = 0; i < hz; i++) {
+    updateCamera(cam, cart, 1 / hz, new Vector3(21, 2, 0), new Quaternion(), null, false, false, ctx);
+    expect(cam.position.y).toBeGreaterThan(0);
+  }
+  expect(cam.userData.followState.fall).toBeNull();
+});
+
+it.each([
+  ["classicRecord", 1, 0, null],
+  ["backrooms", 23, 20, null],
+  ["zanzibar", -40, 0, -6],
+])("protects the %s shaft or waterline with a steady horizon", (arena, x, z, waterY) => {
+  const cam = new PerspectiveCamera(65, 9 / 16);
+  initCameraFollow(cam, CONFIG.camera);
+  const ctx = { arena, floorY: 0, centerRadius: 3.63, waterY,
+    holes: { squareHoles: [{ x: 20, z: 20 }], squareHalf: 4.25 } };
+  for (let i = 0; i < 50; i++) {
+    const p = new Vector3(x, -i / 2, z);
+    updateCamera(cam, null, 1 / 60, p, new Quaternion(), null, true, false, ctx);
+    expect(cam.quaternion.length()).toBeCloseTo(1);
+    expect(cam.userData.followState.roll).toBe(0);
+    if (waterY != null) expect(cam.position.y).toBeGreaterThan(waterY);
+    if (cam.position.y < 0 && arena === "classicRecord") expect(Math.hypot(cam.position.x, cam.position.z)).toBeLessThan(3.63);
+    if (cam.position.y < 0 && arena === "backrooms") expect(Math.max(Math.abs(cam.position.x - 20), Math.abs(cam.position.z - 20))).toBeLessThan(4.25);
+  }
+});
+
+it("clears the shaft before crossing the floor on an early guest respawn", () => {
+  const cam = new PerspectiveCamera(55, 16 / 9);
+  initCameraFollow(cam, CONFIG.camera);
+  const ctx = { arena: "classicRecord", centerRadius: 3.63, floorY: 0 };
+  const q = new Quaternion();
+  const p = new Vector3(0, -48, 0);
+  updateCamera(cam, null, 1 / 60, p, q, null, false, false, ctx);
+  beginDeathCamera(cam, p);
+  updateDeathCamera(cam, .1);
+  endDeathCamera(cam);
+  expect(cam.position.y).toBeLessThan(-30);
+  for (let i = 0; i < 60; i++) {
+    updateCamera(cam, null, 1 / 60, new Vector3(21, 1, 0), q, null, false, false, ctx);
+    if (cam.position.y < 0) expect(Math.hypot(cam.position.x, cam.position.z)).toBeLessThan(3.63);
+  }
+  // The lens can still move by 15 mm at idle. The follow anchor must settle.
+  expect(cam.userData.followState.anchor.x).toBeCloseTo(21);
+  expect(Math.abs(cam.position.x - 21)).toBeLessThanOrEqual(.015);
+  expect(cam.userData.followState.transition).toBeNull();
 });
 
 it("drops the launch direction on respawn even while the hold is active", () => {
@@ -115,12 +192,12 @@ it("drops the launch direction on respawn even while the hold is active", () => 
   beginDeathCamera(cam, new Vector3(2, -10, 0), -6);
   endDeathCamera(cam);
   const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
-  updateCamera(cam, null, 1 / 60, new Vector3(), turn);
-  expect(cam.position.x).toBeCloseTo(CONFIG.camera.followBack);
-  expect(cam.position.z).toBeCloseTo(0);
+  for (let i = 0; i < 30; i++) updateCamera(cam, null, 1 / 60, new Vector3(), turn);
+  expect(cam.position.x).toBeCloseTo(CONFIG.camera.baseDistance);
+  expect(cam.position.z).toBeCloseTo(0, 1);
 });
 
-it("resets the chase view once even for a short respawn", () => {
+it("blends to a short respawn and resumes ordinary tracking after the blend", () => {
   const cam = new PerspectiveCamera();
   initCameraFollow(cam, CONFIG.camera);
   cam.position.set(25, -4, 0);
@@ -129,12 +206,24 @@ it("resets the chase view once even for a short respawn", () => {
   expect(cam.userData.deathState.driftEndPos.y).toBeGreaterThan(0);
   endDeathCamera(cam);
   updateCamera(cam, null, 1 / 60, new Vector3(), new Quaternion());
-  expect(cam.position.x).toBeCloseTo(0);
-  expect(cam.position.z).toBeCloseTo(CONFIG.camera.followBack);
-  expect(cam.quaternion.angleTo(cam.userData.followState.desiredQuat)).toBeCloseTo(0);
+  expect(cam.position.x).toBeGreaterThan(24);
+  for (let i = 0; i < 30; i++) updateCamera(cam, null, 1 / 60, new Vector3(), new Quaternion());
+  expect(cam.position.x).toBeCloseTo(0, 1);
+  expect(cam.position.z).toBeCloseTo(CONFIG.camera.baseDistance);
+  expect(cam.userData.followState.transition).toBeNull();
   updateCamera(cam, null, 1 / 60, new Vector3(5, 0, 0), new Quaternion());
   expect(cam.position.x).toBeGreaterThan(0);
   expect(cam.position.x).toBeLessThan(5);
+});
+
+it("uses the interpolated local pose for chase on both host and guest", () => {
+  // A raw body sample here moves at 60 Hz while the cart mesh moves every render.
+  const boot = readFileSync(new URL("../../src/orchestration/gameBoot.js", import.meta.url), "utf8");
+  const frame = boot.slice(boot.indexOf("frameCtx.physicsAlpha = physicsStep.alpha"), boot.indexOf("onVisualUpdate(frameCtx)"));
+  expect(frame).toMatch(/prepareLocalCartDisplayPose\(\s*localCart, physicsStep\.alpha/);
+  expect(frame).toContain("cameraCartPosition.copy(localCart._displayPos)");
+  expect(frame).toContain("followCart(localCart, cameraCartPosition, localCart._displayQuat");
+  expect(frame).not.toMatch(/localCart\.body\.(translation|rotation)\(/);
 });
 
 describe("getCinematicCountdownWarmupPose", () => {
@@ -291,7 +380,7 @@ describe("CAM-PT-MP-1 multiplayer fly-over pre-roll", () => {
   it("the host holds the arena when the anchor is further out than one countdown", () => {
     const host = hostBranch();
     expect(host).toMatch(/starts - now > CONFIG\.round\.countdownMs/);
-    expect(host).toMatch(/beginRoundFlyover\(\);/);
+    expect(host).toMatch(/beginRoundFlyover\(starts\);/);
     expect(host).toMatch(/HUD\.showReadyHold\(\);/);
     expect(host).toMatch(/hostMpHoldPending = true;/);
     // * Hands off at T−countdownMs, and still starts the countdown against the absolute
@@ -304,6 +393,7 @@ describe("CAM-PT-MP-1 multiplayer fly-over pre-roll", () => {
     const nonHost = nonHostBranch();
     expect(nonHost).toMatch(/startsAtLocalMs - now > CONFIG\.round\.countdownMs/);
     expect(nonHost).toMatch(/HUD\.showReadyHold\(\);/);
+    expect(nonHost).toMatch(/beginRoundFlyover\(startsAtLocalMs\);/);
     expect(nonHost).toMatch(/startsAtLocalMs - CONFIG\.round\.countdownMs - now/);
     // * The pre-roll branch must NOT clear the flag at arm time — netcode reads it to
     // * route a mid-hold abort while local phase is still lobby.

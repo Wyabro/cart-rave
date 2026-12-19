@@ -253,10 +253,9 @@ const physics = {
       particleBoostCountBonus: 6, // count — extra particles when rammer is boosting
       particleMaxCount: 28, // count — hard cap per burst (pool performance guard)
       // * HIT-FEEL-1 Round 2: normals often land ~0.1–0.35; old 0.38 gate muted most of them.
-      shakeMinIntensity: 0.20, // unitless — min intensity for local ram screen shake / pulse / rumble
-      shakeBoostMinIntensity: 0.12, // unitless — lower shake threshold during nitro rams
-      shakePixelScale: 6.2, // px — screen shake amplitude scale
-      // * Directional hit vignette (DOM) — lower than shake so everyday rams still cue.
+      shakeMinIntensity: 0.20, // local ram pulse / rumble threshold
+      shakeBoostMinIntensity: 0.12, // lower threshold during nitro rams
+      // * Directional hit vignette (DOM) — lower than rumble so everyday rams still cue.
       // * HIT-FEEL-1 Round 1: raised floor + softer display remap so love-taps don't scream.
       hitDirMinIntensity: 0.14, // unitless — min collision intensity for hit-from vignette
       hitDirDisplayBias: 0.3, // unitless — displayI = bias + sqrt(intensity) * scale
@@ -534,13 +533,20 @@ export const CONFIG = {
     fov: 55, // degrees — base field of view
     minFov: 50, // degrees — speed-zoom lower bound
     maxFov: 75, // degrees — speed-zoom upper bound
-    followBack: 8.36, // meters — chase distance behind cart
-    followUp: 3.894, // meters — chase height above cart
-    lookAhead: 5.0, // meters — forward look target offset
-    lookUp: 1.2, // meters — vertical look target offset
-    positionDamping: 10.0, // 1/s — exponential follow smoothing (position)
-    rotationDamping: 12.0, // 1/s — exponential follow smoothing (rotation)
-    snapDistance: 80.0, // meters — instant camera reset if cart teleports farther
+    baseDistance: 8.36, // m behind the cart
+    baseHeight: 3.9, // m above the cart
+    lookAtHeightOffset: 1, // m above the cart center
+    speedFovMax: 8, // degrees, including Nitro
+    boostPullback: 0.85, // m in addition to the speed offset
+    maxRollDeg: 2.5,
+    lateralLagStiffness: 9, // 1/s
+    impactRecoilScale: 0.36, // m at unit impact strength
+    airbornePullback: 1.15, // m
+    occlusionRecoverSpeed: 4.2, // 1/s
+    lookAhead: 4.5, // m
+    positionDamping: 25, // 1/s
+    rotationDamping: 12, // 1/s
+    snapDistance: 12, // m beyond expected travel before blending to a new position
   },
 
   audio: {
@@ -596,7 +602,9 @@ export const CONFIG = {
     // ! Blacks stay genuinely black (Rule 3): raising an arena here may not lift its darkest
     // ! decile. Check the luma floors recorded in art-direction.md before tuning.
     arenaExposure: {
-      classicRecord: 0.42,
+      classicRecord: 0.4578,
+      slickrockDivide: 0.6695,
+      lastCheckout: 0.414,
       // * STORE-GFX-FOG-1: middle ground between old 0.40 dark crush and STORE-GFX-LIGHT-1's
       // * 0.52 lift — keeps overhead fluorescents/pile readable while restoring eerie gloom.
       backrooms: 0.47,
@@ -606,6 +614,23 @@ export const CONFIG = {
     // * Fallback for any renderer with no arena context — notably the customize cart preview
     // * (ui/cartPreview.js), which grades its own offscreen renderer and has no level.
     arenaExposureDefault: 0.4,
+
+    // CINE-01. Display-space adjustments in the arcade pass, before the
+    // vignette and hit flashes. An absent profile leaves the color untouched.
+    arenaGrade: {
+      classicRecord: {
+        contrast: 0.17, shadowLift: 0.044, midtones: 0.03, saturation: 1.09,
+        shadows: [0.008, 0.009, 0.061], highlights: [0.007, 0.028, 0.046],
+      },
+      slickrockDivide: {
+        contrast: 0.215, shadowLift: 0.014, midtones: 0.001, saturation: 1.09,
+        shadows: [-0.046, 0.020, 0.047], highlights: [0.040, 0.014, -0.035],
+      },
+      lastCheckout: {
+        contrast: 0.205, shadowLift: 0.020, midtones: 0.006, saturation: 1.11,
+        shadows: [-0.049, 0.015, 0.045], highlights: [0.042, 0.013, -0.035],
+      },
+    },
 
     // * IBL (Image-Based Lighting) — RoomEnvironment PMREM on scene.environment.
     // * intensity drives scene.environmentIntensity — the only knob that scales IBL for
@@ -683,6 +708,8 @@ export const CONFIG = {
     fog: {
       color: 0x040112, // deep blue-violet void (matches renderer clear)
       density: 0.0065, // conservative — depth at distance without hiding gameplay
+      classicRecord: { color: 0x512971, density: 0.0076 },
+      lastCheckout: { color: 0xffb980, density: 0.00545 },
       backrooms: {
         // * STORE-GFX-FOG-1: middle ground between old dark 0x1a1510 @ 0.026-0.029 and
         // * STORE-GFX-LIGHT-1's bright 0x564e3c @ 0.0145 — restores creepy dark fog that

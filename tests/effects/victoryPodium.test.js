@@ -1,0 +1,157 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
+import { beginCinematicPodium, initCameraFollow, updateCinematicPodium } from "../../src/camera.js";
+import { CONFIG } from "../../src/config.js";
+import { createVictoryPodium, rankPodiumSlots } from "../../src/effects/victoryPodium.js";
+import { settingsStore } from "../../src/stores/settingsStore.js";
+import { playPodiumNote } from "../../src/sfxSynth.js";
+
+vi.mock("../../src/sfxSynth.js", () => ({ playPodiumNote: vi.fn() }));
+vi.mock("../../src/orchestration/cartIdentity.js", () => ({ displayCssColorForSlot: () => "#00ffff" }));
+const slots = ["One", "Two", "Three", "Four"].map(name => ({ name }));
+const scores = [9, 8, 8, 4];
+const initial = settingsStore.getState();
+let podium, scene, camera, carts, text;
+const stage = () => scene.getObjectByName("victoryPodium");
+
+beforeEach(() => {
+  settingsStore.setState({ steadyCamera: false, impactFlashesEnabled: true });
+  text = [];
+  const gradient = { addColorStop() {} };
+  const ctx = new Proxy({
+    createLinearGradient: () => gradient, createRadialGradient: () => gradient,
+    fillText: value => text.push(value),
+  }, { get: (obj, prop) => obj[prop] ?? (() => {}) });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(55, 16 / 9, .1, 400);
+  initCameraFollow(camera, CONFIG.camera);
+  beginCinematicPodium(camera, new THREE.Vector3());
+  carts = slots.map(() => {
+    const mesh = new THREE.Group();
+    mesh.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
+    scene.add(mesh);
+    return { mesh };
+  });
+});
+
+afterEach(() => {
+  podium?.dispose();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+  settingsStore.setState(initial);
+});
+
+describe("Top of the World", () => {
+  it.each([9 / 16, 1, 16 / 9, 32 / 9])("reserves room for results and restores the lens at %f", aspect => {
+    camera.aspect = aspect;
+    podium = createVictoryPodium(scene, camera, "slickrockDivide", 1, 0);
+    podium.update(3500, false, carts, slots, scores);
+    camera.updateMatrixWorld();
+    for (const column of stage().children) {
+      const p = column.localToWorld(new THREE.Vector3(0, 1.217, 0)).project(camera);
+      expect(Math.abs(p.x)).toBeLessThan(.97);
+      expect(Math.abs(p.y)).toBeLessThan(.97);
+      if (aspect > 1.1) expect(p.x).toBeLessThan(.32);
+      else expect(p.y).toBeGreaterThan(.1);
+    }
+    podium.dispose();
+    expect(camera.view?.enabled).toBe(false);
+    expect(camera.aspect).toBeCloseTo(aspect);
+  });
+
+  it("pins the sudden-death winner, breaks other ties by slot and handles a draw", () => {
+    expect(rankPodiumSlots(3, scores)).toEqual([3, 0, 1, 2]);
+    expect(rankPodiumSlots("draw", {})).toEqual([0, 1, 2, 3]);
+    podium = createVictoryPodium(scene, camera, "rooftop", "draw", 0);
+    podium.update(1750, false, carts, slots, scores);
+    expect(new Set(stage().children.map(c => c.position.y)).size).toBe(1);
+    expect(text).toContain("DRAW");
+    expect(text).not.toContain("1");
+    expect(playPodiumNote).not.toHaveBeenCalled();
+  });
+
+  it("uses the same winner after a late score, ignores repeat frames and skips without extra notes", () => {
+    podium = createVictoryPodium(scene, camera, "lastCheckout", 3, 3);
+    podium.update(250, false, carts, slots, scores);
+    expect(stage()).toBeUndefined();
+    for (const t of [340, 340, 520, 520, 1800]) podium.update(t, false, carts, slots, scores);
+    expect(playPodiumNote).toHaveBeenCalledTimes(3);
+    podium.update(1801, false, carts, slots, [9, 8, 8, 7]);
+    expect(text).toContain("FOUR WINS");
+    expect(text).toContain("THE LAST CHECKOUT    /    7 PTS");
+    expect(stage().children[0].name).toBe("podium-slot-3");
+    podium.update(1900, true, carts, slots, [9, 8, 8, 7]);
+    expect(playPodiumNote).toHaveBeenCalledTimes(3);
+    expect(document.querySelector(".victory-overlay")).toBeNull();
+    expect(stage().children[0].position.y).toBe(2.64);
+    const eye = camera.position.clone();
+    updateCinematicPodium(camera, 1 / 30);
+    expect(camera.position.equals(eye)).toBe(true);
+    podium.dispose();
+    expect(stage()).toBeUndefined();
+    expect(document.body.classList.contains("victory-podium")).toBe(false);
+  });
+
+  it("rebuilds KO parts and instance counts without moving or disposing live assets", () => {
+    const cart = carts[0], frame = cart.mesh.children[0];
+    const dispose = vi.spyOn(frame.geometry, "dispose");
+    const items = new THREE.InstancedMesh(frame.geometry, frame.material, 5);
+    items.count = 3;
+    frame.name = "detached";
+    frame.position.set(21, 8, 15);
+    scene.add(frame);
+    cart.mesh.add(items);
+    cart._shatterState = { parts: [{ mesh: frame, cartMatrix: new THREE.Matrix4().makeTranslation(.1, .2, .3) }] };
+    podium = createVictoryPodium(scene, camera, "zanzibar", 0, 2);
+    podium.update(1350, false, carts, slots, scores);
+    const copy = stage().getObjectByName("detached");
+    expect(copy.geometry).toBe(frame.geometry);
+    expect(copy.matrix.elements.slice(12, 15)).toEqual([.1, .2, .3]);
+    expect(stage().getObjectByProperty("isInstancedMesh", true).count).toBe(3);
+    expect(playPodiumNote).not.toHaveBeenCalled();
+    podium.dispose();
+    expect(frame.parent).toBe(scene);
+    expect(frame.position.toArray()).toEqual([21, 8, 15]);
+    expect(dispose).not.toHaveBeenCalled();
+  });
+
+  it("accepts a late cart, rebuilds it after respawn and leaves an empty slot safe", () => {
+    const player = carts[1];
+    carts[1] = null;
+    podium = createVictoryPodium(scene, camera, "rooftop", 1, -1);
+    podium.update(700, false, carts, slots, scores);
+    const column = stage().children[0];
+    const initialCount = column.children.length;
+    carts[1] = player;
+    podium.update(800, false, carts, slots, scores);
+    const first = column.children.at(-1);
+    expect(column.children.length).toBe(initialCount + 1);
+    player._materialCache = {};
+    podium.update(900, false, carts, slots, scores);
+    expect(first.parent).toBeNull();
+    expect(column.children.length).toBe(initialCount + 1);
+  });
+
+  it.each([9 / 16, 16 / 9, 32 / 9])("keeps the steady shot still and all four carts in frame at %f", aspect => {
+    settingsStore.setState({ steadyCamera: true });
+    camera.aspect = aspect;
+    podium = createVictoryPodium(scene, camera, "backrooms", 2, 1);
+    podium.update(10, false, carts, slots, scores);
+    const eye = camera.position.clone();
+    const rotation = camera.quaternion.clone();
+    for (const elapsed of [640, 1320, 2470, 3010]) {
+      podium.update(elapsed, false, carts, slots, scores);
+      expect(camera.position.equals(eye)).toBe(true);
+      expect(camera.quaternion.equals(rotation)).toBe(true);
+      expect(camera.userData.followState.roll).toBe(0);
+    }
+    camera.updateMatrixWorld();
+    for (const column of stage().children) {
+      const center = column.localToWorld(new THREE.Vector3(0, 1.217, 0)).project(camera);
+      expect(Math.abs(center.x)).toBeLessThan(.9);
+      expect(Math.abs(center.y)).toBeLessThan(.9);
+    }
+  });
+});

@@ -1,6 +1,7 @@
 // netcode.js — partyserver + WebRTC networking, interpolation, host/client authority (extracted)
 
 import { noteHit, noteSpill } from "./scoring/combatFeedback.js";
+import { podiumReplay, receiveReplay } from "./effects/replayTape.js";
 import PartySocket from "partysocket";
 import * as THREE from "three";
 import * as GameState from "./stores/gameStore.js";
@@ -3767,6 +3768,7 @@ export function initNetcode(roomOverride) {
         // * the same hostId/youConnId pair we just adopted.
         const helloIsHost = Boolean(hostId && youConnId && hostId === youConnId);
         const helloPhase = msg.round.phase ?? state.phase;
+        receiveReplay(msg.round);
         if (!shouldHoldNonHostCountdownPhase(helloPhase, helloIsHost)) {
           GameState.setRoundPhase(helloPhase);
         }
@@ -4050,6 +4052,7 @@ export function initNetcode(roomOverride) {
       if (r && typeof r === "object") {
         const prevPhase = GameState.getRoundState().phase;
         const newPhase = r.phase;
+        receiveReplay(r);
         // * Server rejected an optimistic host_round (or otherwise reasserted truth).
         // * Host may already be on podium while the room is still running — roll back.
         if (msg.rejected === true || (prevPhase === "podium" && newPhase === "running")) {
@@ -4461,6 +4464,7 @@ export function sendHostRound(rulesetId = undefined) {
     ...(typeof rulesetId === "string" ? { rulesetId } : {}),
     round: {
       phase: state.phase,
+      ...(state.phase === "podium" && podiumReplay() ? { replay: podiumReplay() } : {}),
       startedAtMs: state.startedAtMs,
       countdownStartedAtMs: state.countdownStartedAtMs,
       winnerSlotIndex: state.winnerSlotIndex,

@@ -49,6 +49,7 @@ export function createCameraFraming({
       wideBoost * 7;
     camera.fov = clamp(fov, CONFIG.camera.minFov, CONFIG.camera.maxFov);
     camera.userData.baseFov = camera.fov;
+    camera.updateProjectionMatrix();
   }
 
   function updateViewport() {
