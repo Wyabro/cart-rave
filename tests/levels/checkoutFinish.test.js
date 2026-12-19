@@ -54,6 +54,13 @@ describe("Checkout finish", () => {
     hits.set(3, { impactSpeed: 2 });
     frame(100);
     expect(lanes.map(l => l.belt.material.map.offset.y)).toEqual([-.5, .5, -.5, .5]);
+    for (const { belt } of lanes) {
+      const { map, bumpMap, roughnessMap } = belt.material;
+      expect(bumpMap).toBe(roughnessMap);
+      expect(bumpMap.colorSpace).toBe(T.NoColorSpace);
+      expect(bumpMap.offset.equals(map.offset)).toBe(true);
+      expect(bumpMap.repeat.equals(map.repeat)).toBe(true);
+    }
     expect(shadows.count).toBe(1);
     expect(count()).toBe(0);
     fx.dispose();

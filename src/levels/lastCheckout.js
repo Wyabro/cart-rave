@@ -239,7 +239,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
     const mid = LANE + LENGTH / 2;
     const belt = box(group, 0, 0.008, mid, LANE * 2, 0.016, LENGTH, 0x2d3942);
     for (const side of [-1, 1]) {
-      box(group, side * (LANE - 0.30), 0.026, mid, 0.60, 0.030, LENGTH, 0xf5ce89);
+      box(group, side * (LANE - 0.30), 0.026, mid, 0.60, 0.030, LENGTH, 0xf5ce89).userData.rail = true;
     }
     const warnings = new T.Group();
     warnings.visible = false;
@@ -297,7 +297,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
   const bell = new T.Group();
   bell.position.set(0, 5.4, registerZ + 0.3);
   root.add(bell);
-  const brass = new T.MeshStandardMaterial({ color: 0xe7a637, metalness: 0.48, roughness: 0.3 });
+  const brass = new T.MeshStandardMaterial({ color: 0xffbd50, metalness: 0.74, roughness: 0.21 });
   const dome = new T.Mesh(new T.LatheGeometry([
     new T.Vector2(0, 1.9), new T.Vector2(0.43, 1.88), new T.Vector2(0.84, 1.7),
     new T.Vector2(1.17, 1.37), new T.Vector2(1.33, 0.84), new T.Vector2(1.42, 0.27),

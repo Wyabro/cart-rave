@@ -33,7 +33,6 @@ export function finishCheckout(root, lanes) {
     const next=obj.material=Object.assign(old.clone(),props);
     if(obj.userData.tile){
       // Bake the shop-window reflection into the glaze, below the cart shadows.
-      const lit=next;
       const {width:w,height:h}=next.map.image;
       const c=next.map.image.getContext("2d");
       c.save();
@@ -49,9 +48,50 @@ export function finishCheckout(root, lanes) {
         c.fillStyle=fade;c.filter="blur("+Math.round(w*.012)+"px)";
         for(let j=0;j<4;j++)c.fillRect(w*(.43+.115*j),.06*h,.096*w,.78*h);
       c.restore();
-      lit.roughness=.23;
     }
   }
+  // Linear data: red encodes height, green controls the width of the highlight.
+  function surface(size,paint) {
+    const map=canvas(size,size,paint);
+    map.colorSpace=T.NoColorSpace;
+    return map;
+  }
+  const glaze=surface(economy?256:1024,(c,w)=>{
+    c.scale(w/1024,w/1024);
+    c.fillStyle="#cb7700";c.fillRect(0,0,1024,1024);
+    for(let i=0;i<25;i++){
+      c.fillStyle="rgb(203,"+(96+(i*37)%56)+",0)";
+      c.fillRect(i%5*204.8,Math.floor(i/5)*204.8,205,205);
+    }
+    for(let i=0;i<170;i++){
+      c.strokeStyle="rgba(188,233,0,.42)";
+      c.beginPath();c.arc(rand()*1024,rand()*1024,24+rand()*130,0,rand()*1.8);c.stroke();
+    }
+    for(let i=1;i<5;i++){
+      const d=i*204.8;
+      for(const [width,color] of [[10,"#ac9900"],[6,"#76b800"],[3,"#26fa00"]]){
+        c.fillStyle=color;
+        c.fillRect(d-width/2,0,width,1024);c.fillRect(0,d-width/2,1024,width);
+      }
+    }
+  });
+  const steel=canvas(128,512,(c,w,h)=>{
+    const g=c.createLinearGradient(0,0,w,0);
+    for(const [x,color] of [[0,"#475159"],[.06,"#ffefcb"],[.15,"#738791"],[.42,"#ffebbf"],
+      [.68,"#cfae77"],[.87,"#fff6db"],[1,"#4d555b"]])g.addColorStop(x,color);
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+    grain(c,w,h,2600,1);
+    for(let i=0;i<120;i++){
+      c.fillStyle=i%2?"#33425126":"#ffffff30";c.fillRect(rand()*w,rand()*h,1,90);
+    }
+  });
+  const tread=surface(512,(c,w,h)=>{
+    c.fillStyle="#a4d700";c.fillRect(0,0,w,h);
+    c.fillStyle="#73a700";
+    for(let i=0;i<w;i+=4)c.fillRect(i,0,1,h);
+    c.fillStyle="#31f400";
+    for(let i=0;i<6;i++)c.fillRect(0,i*h/6,w,4);
+  });
   const rubber=canvas(512,256,(c,w,h)=>{
     c.fillStyle="#303d46"; c.fillRect(0,0,w,h);
     for(let x=0;x<w;x+=4){
@@ -79,8 +119,11 @@ export function finishCheckout(root, lanes) {
     const belt=lane.belt;
     const map=own(rubber.clone());
     map.wrapT=T.RepeatWrapping;map.repeat.y=3.5;
-    treads.push(map);
-    finish(belt,{map,color:new T.Color(0xffffff),roughness:.46});
+    const relief=own(tread.clone());
+    relief.wrapT=T.RepeatWrapping;relief.repeat.copy(map.repeat);
+    treads.push({map,relief});
+    finish(belt,{map,color:new T.Color(0xffffff),roughness:.76,
+      roughnessMap:relief,bumpMap:economy?null:relief,bumpScale:.055});
   });
   const kraft=canvas(512,256,(c,w,h)=>{
     c.fillStyle="#fff3df";c.fillRect(0,0,w,h);grain(c,w,h,11500,4);
@@ -107,7 +150,9 @@ export function finishCheckout(root, lanes) {
       repeats.get(key).push(obj);
     }
     const m=obj.material;
-    if(obj.userData.wrapper)finish(obj,{map:kraft});
+    if(obj.userData.wrapper)finish(obj,{map:kraft,roughness:.91,bumpMap:economy?null:kraft,bumpScale:.024});
+    if(obj.userData.rail)finish(obj,{map:steel,color:new T.Color(0xffffff),roughness:.29,metalness:.42});
+    if(obj.userData.enamel)finish(obj,{roughness:.19,metalness:.17,envMapIntensity:1.35});
     if(obj.userData.facade)finish(obj,{map:paint,roughness:.49});
     if(obj.userData.tile){
       const map=canvas(low?512:1024,low?512:1024,(c,w,h)=>{
@@ -128,7 +173,8 @@ export function finishCheckout(root, lanes) {
           }
         }
       });
-      finish(obj,{map,roughness:.31,color:new T.Color(0xbebdb8)});
+      finish(obj,{map,roughness:.52,roughnessMap:glaze,bumpMap:economy?null:glaze,
+        bumpScale:.095,color:new T.Color(0xbebdb8)});
     }
   });
   // Only static pieces share transforms. Leave animated and unique parts alone.
@@ -224,7 +270,10 @@ export function finishCheckout(root, lanes) {
   let prevHits;
   function frame(offset,now,carts,hits,running){
     const animate=running&&!motion.matches;
-    for(let i=0;i<4;i++)treads[i].offset.y=offset*lanes[i].outward/6;
+    for(let i=0;i<4;i++){
+      const {map,relief}=treads[i];
+      relief.offset.y=map.offset.y=offset*lanes[i].outward/6;
+    }
     shadows.count=0;
     for(const cart of carts){
       if(!cart?.body||cart.respawnAtMs!=null)continue;

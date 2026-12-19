@@ -663,7 +663,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
       depth: 21.68, bevelSegments: 3, bevelThickness: 0.34, bevelSize: 0.34, curveSegments: 10,
     });
     casingGeometry.rotateY(-Math.PI / 2).translate(10.84, 0, 0);
-    mesh(cabinet, casingGeometry, mat(RED, 0.32), 0, 0, 0);
+    mesh(cabinet, casingGeometry, mat(RED, 0.32), 0, 0, 0).userData.enamel = true;
     block(cabinet, 0, -2.75, 0.14, 22.38, 0.42, 9.78, GOLD, 0.18, 0.4);
     const drawerFront = 5.25;
     block(cabinet, 0, -1.21, drawerFront - 0.2, 15.2, 2.13, 0.4, 0x8f2941, 0.2);
