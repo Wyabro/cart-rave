@@ -610,3 +610,132 @@ describe("Friends promotion before an award", () => {
     expect(calls.grantCargo).toEqual([[[slot, 1]]]);
   });
 });
+
+describe("guest late-sync recovery (MODE-01)", () => {
+  it("skips arena checks on Classic guest frames", () => {
+    let reads = 0;
+    deps.getRulesetId = () => "classic";
+    deps.getIsHost = () => false;
+    deps.getArenaZoneParams = () => { reads++; return FLAT_DECK; };
+    for (const t of [0, 16, 32, 48]) updateBlueLight(t);
+    expect(reads).toBe(0);
+    expect(getBlueLightView()).toBeNull();
+  });
+
+  it("recovers when a guest enters RUNNING before rulesetId and zoneSeed arrive", () => {
+    deps.getZoneSeed = () => 31337;
+    updateBlueLight(0);
+    updateBlueLight(DWELL_MS + 100);
+    const { zoneX, zoneZ } = getBlueLightView();
+    const wire = getZoneWireState();
+
+    // Guest starts RUNNING while ruleset/seed are still at lobby defaults.
+    resetBlueLightForTest();
+    setRunning();
+    let guestRuleset = "classic";
+    let guestSeed = 0;
+    initBlueLight(makeDeps({
+      getIsHost: () => false,
+      getRulesetId: () => guestRuleset,
+      getZoneSeed: () => guestSeed,
+    }));
+    updateBlueLight(10);
+    expect(getBlueLightView()).toBeNull();
+
+    // Ruleset and seed arrive late, then the next host snapshot lands.
+    guestRuleset = "blueLightSpecial";
+    guestSeed = 31337;
+    updateBlueLight(26);
+    applyZoneWireState(wire);
+    expect(getBlueLightView()).toMatchObject({ index: 1, zoneX, zoneZ });
+  });
+
+  it("recovers when a host snapshot arrives before the guest's first RUNNING frame", () => {
+    deps.getZoneSeed = () => 42424;
+    updateBlueLight(0);
+    updateBlueLight(DWELL_MS + 200);
+    const { zoneX, zoneZ } = getBlueLightView();
+    const wire = getZoneWireState();
+
+    resetBlueLightForTest();
+    setRunning();
+    initBlueLight(makeDeps({
+      getIsHost: () => false,
+      getRulesetId: () => "blueLightSpecial",
+      getZoneSeed: () => 42424,
+    }));
+    // Apply wire before any updateBlueLight call in RUNNING.
+    applyZoneWireState(wire);
+    expect(getBlueLightView()).toMatchObject({ index: 1, zoneX, zoneZ });
+  });
+
+  it("re-latches on a guest when zoneSeed transitions from 0 to the room seed", () => {
+    deps.getZoneSeed = () => 51515;
+    updateBlueLight(0);
+    updateBlueLight(DWELL_MS + 300);
+    const hostView = getBlueLightView();
+    const wire = getZoneWireState();
+
+    resetBlueLightForTest();
+    setRunning();
+    let guestSeed = 0;
+    initBlueLight(makeDeps({
+      getIsHost: () => false,
+      getRulesetId: () => "blueLightSpecial",
+      getZoneSeed: () => guestSeed,
+    }));
+    updateBlueLight(0);
+    updateBlueLight(100);
+    guestSeed = 51515;
+    applyZoneWireState(wire);
+    expect(getBlueLightView()).toMatchObject({
+      index: 1,
+      zoneX: hostView.zoneX,
+      zoneZ: hostView.zoneZ,
+    });
+  });
+
+  it("recovers when a guest's arena finishes swapping after RUNNING starts without thrashing on fresh hazard wrappers", () => {
+    const podiumFloor = (x, z) => x === 0 && z === 0 ? 0.5 : 0;
+    const onSurface = () => true;
+    deps.getZoneSeed = () => 77777;
+    deps.getArenaZoneParams = () => ({
+      ...FLAT_DECK,
+      hazards: { arenaHalf: 26.4, isOnSurface: onSurface, hasDrivablePodium: true },
+    });
+    deps.getFloorY = podiumFloor;
+    updateBlueLight(0);
+    updateBlueLight(DWELL_MS);
+    const hostCenter = getBlueLightView();
+    const wire = getZoneWireState();
+    expect(hostCenter.zoneLabel).toBe("CENTER");
+
+    resetBlueLightForTest();
+    setRunning();
+    let currentArena = null;
+    initBlueLight(makeDeps({
+      getIsHost: () => false,
+      getZoneSeed: () => 77777,
+      getArenaZoneParams: () => currentArena,
+      getFloorY: podiumFloor,
+    }));
+    updateBlueLight(10);
+    expect(getBlueLightView()).toBeNull();
+
+    // Arena finishes loading and returns a fresh hazards wrapper every frame (like getLevelHazards).
+    currentArena = {
+      ...FLAT_DECK,
+      hazards: { arenaHalf: 26.4, isOnSurface: onSurface, hasDrivablePodium: true },
+    };
+    deps.getArenaZoneParams = () => ({
+      ...FLAT_DECK,
+      hazards: { arenaHalf: 26.4, isOnSurface: onSurface, hasDrivablePodium: true },
+    });
+    updateBlueLight(26);
+    applyZoneWireState(wire);
+    expect(getBlueLightView()).toMatchObject({ index: 1, zoneLabel: "CENTER", zoneX: 0, zoneZ: 0 });
+    // Next frame with a brand-new hazards wrapper must NOT reset runningMs.
+    updateBlueLight(42);
+    expect(getBlueLightAccrualForTest().runningMs).toBe(wire[1]);
+  });
+});

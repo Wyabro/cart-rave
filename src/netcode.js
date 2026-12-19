@@ -172,8 +172,14 @@ let roomRuleset = "classic";
 let zoneSeed = 0;
 
 function adoptRoomRules(msg) {
-  roomRuleset = msg.rulesetId === "blueLightSpecial" ? "blueLightSpecial" : "classic";
-  zoneSeed = Number.isSafeInteger(msg.zoneSeed) && msg.zoneSeed > 0 ? msg.zoneSeed : 0;
+  // A new room starts fresh. Later partial messages preserve the other field.
+  const fresh = msg?.type === MSG.hello;
+  if (fresh || typeof msg?.rulesetId === "string") {
+    roomRuleset = msg.rulesetId === "blueLightSpecial" ? "blueLightSpecial" : "classic";
+  }
+  if (fresh || msg?.zoneSeed !== undefined) {
+    zoneSeed = Number.isSafeInteger(msg.zoneSeed) && msg.zoneSeed > 0 ? msg.zoneSeed : 0;
+  }
 }
 
 export function getRoomRuleset() {
