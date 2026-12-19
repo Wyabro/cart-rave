@@ -48,7 +48,7 @@
 #cr-customize-screen .lk-panel button:disabled {opacity:.46;cursor:default}
 #cr-customize-screen .lk-panel button:enabled:hover {border-color:var(--ice);background-color:#403a62}
 #cr-customize-screen .lk-panel button:is(:focus-visible,.gamepad-focused),.lk-panel input:focus-visible {
-  z-index:4; outline:3px solid white;outline-offset:1px;
+  z-index:4; outline:3px solid var(--color-cyan);outline-offset:1px;
 }
 .lk-header,.lk-panel footer,.lk-unit>header,.lk-panel nav,.lk-front,.lk-turn,.lk-hue,.lk-hooks>div {
   display:flex;align-items:center;gap:.6em;
@@ -71,6 +71,9 @@
 #cr-customize-screen .lk-header [aria-pressed=true],#cr-customize-screen #cr-customize-done:enabled {
   border-color:#ffed9e;color:#181126;background:var(--tape);
   box-shadow:0 4px #c67920,0 4px 28px #ffbc1a24;
+}
+#cr-customize-screen #cr-customize-done:enabled:is(:focus-visible,.gamepad-focused) {
+  box-shadow:0 4px #c67920,0 0 12px rgba(34,230,255,.6);
 }
 .lk-stage {
   position:relative;isolation:isolate;min-width:0;min-height:0;
