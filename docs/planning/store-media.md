@@ -1,6 +1,12 @@
 # STEAM-STORE Windows notices and media
 
-## Codex self-review
+## Chapter 1 inventory
+
+The Windows playtest uses 176 standalone media files. The updated cart and visor replace two earlier models. The 27 additions are [15 temporary voice clips](produce-problems-audio.md), [Kevin’s film](../../public/cinematics/identity-theft.mp4) and 11 [cinematic sound cues](camera-feel.md). The inventory records file contents. It does not clear rights for release.
+
+Run `npm run desktop:pack -- --freeze` to build a new folder and ZIP. Run `node scripts/check-desktop-notices.mjs` before handing off the portable copy. The manifest at `release/FROZEN_COMPARISON.json` identifies the current revision, executable and ZIP.
+
+## Earlier Codex self-review
 
 Local Windows x64 build `index-l-hyjXuU` from 37da83ea with the packaging changes. Electron 45.7.0. The portable ZIP SHA-256 is `8feaa304341408ed50ae72ad5c0268e88fa6e73dd87644560b4d798809d34d25`. This records the tested copy. Build timestamps change the hash on a rebuild.
 

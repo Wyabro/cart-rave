@@ -6,13 +6,13 @@
 
 Cart Clash is a four-player shopping cart brawler. Charge a boost, line up a hit and knock a rival off the arena.
 
-This README describes the `cart-clash` branch. The public game updates separately. The [Steam roadmap](ROADMAP.md) covers planned features, including [Shift Cups](docs/planning/shift-cups.md).
+This README describes the `cart-clash` branch. The public game updates separately. The [Steam roadmap](ROADMAP.md) tracks the Windows playtest and the remaining chapters.
 
 ## How to play
 
 | Play | Who joins | Match rules |
 | --- | --- | --- |
-| Solo | You and three bots | Choose Classic or Blue Light Special. |
+| Solo | You and three bots | Choose Classic or Blue Light Special. Local Cart Rave also offers Checkout Rush. |
 | Quickplay | A public room | Classic. The first arena is random. |
 | Friends | Players with your room code or link | The host picks the arena and rules before the countdown. |
 
@@ -45,7 +45,13 @@ Complete one round on each arena to unlock the next one for Solo and Friends. A 
 
 Quickplay rematches cycle through **Cart Rave → The Storerooms → Sundial Station → Night Shift → Red Rock Rim**, then return to Cart Rave.
 
-Use **Customize** to change your cart color, pattern, sunglasses and basket. Choose from eight basket themes. The browser saves your progress on this device.
+## Windows playtest
+
+1. Extract the entire portable ZIP. Start **CartClash.exe**. The folder also contains the build ID in `BUILD_INFO.json`.
+2. Highlight **Solo** and select **Shift Cups**. The [first chapter](src/progression/README.md) includes five matches and Gary’s boss fight. Use **Shift schedule** in the break room to retry an individual match. A better finish replaces the old result.
+3. Open **Customize** for the Employee Locker. Try an item, then select **Equip** to apply it. Save owned combinations on hooks. **Staff Board** lists the employees. **Time Card** shows the five stamp goals.
+4. New players start with Groceries and can earn seven more baskets. Existing players keep their baskets. Windows and browser profiles save separately.
+5. Use the [playtest checklist](PLAYTEST.md#h--shift-cups) to record results. For a local Friends test, use the same build and matching room server on both PCs.
 
 ## Start development
 
@@ -78,6 +84,7 @@ Three.js renders the arenas. The host runs Rapier physics and decides round outc
 
 | Command | Purpose |
 | --- | --- |
+| `npm run desktop:pack -- --freeze` | Build a portable Windows x64 folder and ZIP in `release/` |
 | `npm run qa` | Check types, tests, unused code, generated docs, project health and replay results |
 | `npm run build` | Create the production build in `dist/` |
 | `npm run size:check -- --require-dist` | Check the initial JavaScript download after a build |
