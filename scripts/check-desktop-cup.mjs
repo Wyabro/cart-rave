@@ -1,0 +1,90 @@
+// Run after desktop:pack. Exercise the packaged app:// route with private saves.
+// The film cue is synthetic so a Windows check does not need two full Cup wins.
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { _electron } from "playwright";
+
+const build = JSON.parse(await readFile("release/FROZEN_COMPARISON.json", "utf8"));
+const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-cup-"));
+const dir = resolve(".diag-captures", "desktop-" + build.gitSha);
+await mkdir(dir, { recursive:true });
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+const app = await _electron.launch({
+  executablePath:resolve(build.artifacts.executable), env,
+  args:["--user-data-dir=" + profile, "--mute-audio", "--party=127.0.0.1:8899",
+    "--url=app://cart-clash/index.html?nettest=1&analytics=off"],
+});
+const page = await app.firstWindow();
+page.setDefaultTimeout(18000);
+const errors = [];
+page.on("pageerror", error => errors.push(error.message));
+page.on("response", response => {
+  if (response.url().startsWith("app:") && response.status() >= 400) errors.push(response.url());
+});
+const shot = label => page.screenshot({ path:resolve(dir, label + ".jpg"), quality:90 });
+const click = selector => page.locator(selector).click();
+const gate = "#cr-cup-scene";
+try {
+  await page.waitForFunction(() => window.__cartRaveBootstrapped && !document.getElementById("cr-boot-splash"), null, { timeout:45000 });
+  assert.ok(await page.evaluate(async hash => (await window.__cartClashDesktop.getInfo()).packaged
+    && Array.from(document.scripts).some(s => s.src.includes(hash)), build.bundle));
+  await page.hover("#cr-solo");
+  await page.focus("#cr-solo");
+  await click("#cr-cup-open");
+  await page.waitForSelector(gate + "[open]");
+  await page.keyboard.press("Escape");
+  await click('#cr-break-room [data-station="locker"]');
+  await page.waitForSelector("#cr-customize-cart-holder canvas");
+  await click('[data-tab="parts"]');
+  await click('[data-item="catEye"]');
+  await click('[data-item="tie"]');
+  assert.ok(await page.isDisabled("#lk-save"));
+  assert.ok(await page.isDisabled("#cr-customize-done"));
+  await page.waitForTimeout(700);
+  await shot("locker");
+  await click('#cr-customize-screen [data-station="card"]');
+  assert.equal(await page.locator(".lk-stamps button").count(), 5);
+  await click("#cr-customize-back");
+  await click('#cr-break-room [data-action="back"]');
+  await page.waitForSelector("#cr-break-room", { state:"hidden" });
+  await page.evaluate(() => document.getElementById("cr-cup-screen")
+    .dispatchEvent(new CustomEvent("cup-standings", { detail:{ rewards:["identity"] } })));
+  await page.waitForFunction(() => {
+    const video = document.querySelector("#cr-cup-scene video");
+    if (video?.hidden) throw Error("Desktop video failed. Check codec support and MIME type.");
+    return video?.currentTime > 3;
+  });
+  await shot("identity");
+  await click(gate + " button");
+  await page.waitForSelector("#cr-cup-screen[open]");
+  assert.equal(await page.locator("[data-cup-round]").count(), 5);
+  await click('[data-cup-difficulty="easy"]');
+  await click('[data-cup-round="0"]');
+  await page.waitForFunction(() => {
+    const scene = document.querySelector("#cr-cup-scene[open] button");
+    if (scene) scene.click();
+    return window.__ccTest?.getState().phase === "running";
+  }, null, { timeout:75000 });
+  const pose = () => page.evaluate(() => {
+    const state = window.__ccTest.getState();
+    return { cart:state.carts.find(c => c.slot === state.localSlotIndex), count:state.carts.length };
+  });
+  const first = await pose();
+  assert.equal(first.count, 4);
+  await page.keyboard.down("w");
+  await page.waitForTimeout(1650);
+  await page.keyboard.up("w");
+  const last = await pose();
+  await shot("drive");
+  const moved = Math.hypot(first.cart.x - last.cart.x, first.cart.z - last.cart.z);
+  assert.ok(moved > .5, "Player did not drive");
+  assert.deepEqual(errors, []);
+  console.log("Packaged Chapter 1 passed", build.gitSha, build.bundle, "Movement (m)", moved.toFixed(2), dir);
+} catch (error) {
+  await shot("failed").catch(() => {});
+  console.error(errors, (await page.locator("body").innerText()).slice(-500));
+  throw error;
+} finally { await app.close(); }

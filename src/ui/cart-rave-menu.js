@@ -2589,6 +2589,11 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   function startPlayingNowPoll() {
+    // The desktop protocol serves packaged files. It has no Quickplay count endpoint.
+    if (window.location.protocol === "app:") {
+      hidePlayingNowPill();
+      return;
+    }
     if (typeof document !== "undefined" && !playingNowVisibilityWired) {
       document.addEventListener("visibilitychange", onPlayingNowVisibility);
       playingNowVisibilityWired = true;
