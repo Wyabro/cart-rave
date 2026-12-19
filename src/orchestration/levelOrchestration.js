@@ -44,6 +44,7 @@ import { installCartProgramWarmup } from "../carts/cartRaveGltf.js";
 import { setDebrisArena } from "../effects/ambientParticles.js";
 import { prepareArenaPulse } from "../effects/koPulse.js";
 import { prepareSparks } from "../effects/heavyRamSparks.js";
+import { prepareCinematicImpacts } from "../effects/cinematicImpacts.js";
 import { installKoHitmarkerProgramWarmup, prepareKoExperiment } from "../effects/koHitmarkerFx.js";
 import { installWaterFxProgramWarmup } from "../effects/waterDeathFx.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
@@ -576,6 +577,7 @@ export function createLevelOrchestration(deps) {
       const finishKoWarmup = import.meta.env.DEV && forPlay ? await prepareKoExperiment(scene) : null;
       const finishPulse = forPlay ? await prepareArenaPulse(scene, composer?.isWebGpuPipeline) : null;
       const finishSparks = forPlay && !finishKoWarmup ? prepareSparks(scene) : null;
+      const finishImpacts = forPlay ? prepareCinematicImpacts(scene) : null;
       // On Ultra each seated frame can need its own main and mirror
       // pipeline. Include off-screen frames in the existing hidden render.
       const warmCartFrames = typeof composer?.waitForGpuIdle === "function"
@@ -659,6 +661,7 @@ export function createLevelOrchestration(deps) {
       } finally {
         finishPulse?.();
         finishSparks?.();
+        finishImpacts?.();
         finishKoWarmup?.();
         for (const mesh of cartFrames) mesh.frustumCulled = true;
         for (const entry of revealedCargoBays) {

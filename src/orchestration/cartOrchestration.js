@@ -16,6 +16,7 @@ import * as Input from "../input.js";
 import * as AudioManager from "../audioManager.js";
 import * as ArenaAmbience from "../ambience/arenaAmbience.js";
 import * as SfxSynth from "../sfxSynth.js";
+import { showKoImpact } from "../effects/cinematicImpacts.js";
 import { CONFIG, MSG, CART_COLORS } from "../config.js";
 import { getCurrentLevelId } from "../levels/levelManager.js";
 import { hapticPulse } from "../haptics.js";
@@ -683,6 +684,10 @@ function playLocalKoConfirmFeedback(victimSlot, comboTier = 1, opts = {}) {
 function onLocalKoConfirm(victimSlotIndex) {
   if (!Number.isInteger(victimSlotIndex)) return;
   const nowMs = performance.now();
+  const localSlot = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
+  showKoImpact(camera, getAllCartsRef(), localSlot, victimSlotIndex, {
+    early: true, sudden: GameState.getRoundState()?.isSuddenDeath,
+  }, nowMs);
   earlyKoConfirmByVictim.set(victimSlotIndex, nowMs);
   for (const [slot, atMs] of earlyKoConfirmByVictim) {
     if (nowMs - atMs > 5000) earlyKoConfirmByVictim.delete(slot);
@@ -729,6 +734,11 @@ function onLocalDoomed(_koEvent) {
    * @param {import("../scoring/koEvent.js").KOEvent} koEvent
    */
 function onArenaKoFlash(koEvent) {
+  if (koEvent.isKill) {
+    showKoImpact(camera, getAllCartsRef(), koEvent.attackerSlotIndex, koEvent.victimSlotIndex, {
+      final: koEvent.isFinalBlow,
+    });
+  }
   const slots = Netcode.getNetSlots();
   const colorSlotIndex = koEvent.attackerSlotIndex != null
     ? koEvent.attackerSlotIndex

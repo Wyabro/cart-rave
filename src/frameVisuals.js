@@ -20,6 +20,7 @@ import { updateBlueLightVisuals } from "./modes/blueLightVisuals.js";
 import { updateWaterDeathFx } from "./effects/waterDeathFx.js";
 import { updateBillboardMatch } from "./effects/billboard.js";
 import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
+import { rememberGuestApproach, updateCinematicImpacts } from "./effects/cinematicImpacts.js";
 import { getWebGpuUltraFx } from "./scene.js";
 import { setArenaReactiveLeaderHex, setArenaSuddenDeathMode } from "./levels/arenaReactiveLights.js";
 import { tickAutoQuality } from "./utils/autoQuality.js";
@@ -375,6 +376,9 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     // * cached values feed mesh sync and updateCartVisuals — no redundant Rapier allocations per frame.
     if (!c.body) continue;
     readBodyStateIntoVisScratch(c);
+    if (inRunningPhase && slotIndex === localSlotIndexForFrame && !deps.isHost()) {
+      rememberGuestApproach(_visPos, _visLinvel, now);
+    }
     let bodyY = _visPos.y;
     if (slotIndex === localSlotIndexForFrame && c._displayReady) {
       // The chase camera already used this pose, including hit-stop recovery.
@@ -425,6 +429,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     updateWaterDeathFx(allCarts, now, dt);
   }
   updateKoHitmarkers(now, dt, deps.scene, allCarts);
+  updateCinematicImpacts(deps.scene, deps.camera, now, roundState.phase);
   getWebGpuUltraFx()?.updateCartRaveUltraFx(allCarts, now, dt);
 
   // Leader glow: neon cart color at rest, brief white emissive flash at pulse peak.

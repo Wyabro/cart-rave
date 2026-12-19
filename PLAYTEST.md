@@ -21,6 +21,11 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 1. In the next Friends test, check both screens from ready-up through GO. Each player must see the arena title and their own cart at the end of the countdown.
 2. Change arenas for the next round. Hold forward at GO. Check for a jump in the view or a change to the wrong cart. Record the arena, host or guest role and cart color if this occurs.
 
+### CINE-03 · Impacts in the same Friends session
+
+1. Take turns as the attacker. Compare a normal ram, a Nitro ram and two KOs by the same player within 1.4 seconds. Check both screens for one effect per hit and listen for duplicate sounds.
+2. End a tied Classic round with a KO. Check for one gold receipt on each screen. Start a rematch and check that the receipt clears. With impact flashes off, check for a still receipt and no new spark bursts.
+
 ### GAME-13 / GAME-14 · Classic combat
 
 1. Use Solo Classic with 80% turning and Steady Camera. Keep the default settings unchanged for other profiles.
