@@ -131,6 +131,15 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 
 Record build, controller, hardware, resolution, renderer, actual tier and route. Keep each failed check open in [TASKS.md](TASKS.md#open-issues).
 
+### CAM-02 · Rival carts
+
+1. In Cart Rave Solo, drive toward a group in Classic, Blue Light Special and Checkout Rush. Take a rear hit. Turn through a cluster at checkout. A rival between the lens and your cart should clear the view and reappear as it passes. Rivals beside and ahead of you must stay visible. Check the transition with a controller and Steady Camera.
+2. In Friends Classic or Blue Light, check the guest view during a close pass. Check the followed driver during Sudden Death. Leave the separate CAM-01 candidate on its own branch.
+
+Codex self-review on 2026-12-19 used Chrome at 1280 × 720. Before the fix, three 78-second drives recorded 21 obstructed frames in Classic, nine in Checkout Rush and one in Blue Light. A geometric check against those saved positions cleared all 31. After the change, three Hard keyboard drives had 30,957 visible follow frames. In 71 frames, 74 rival models crossed the line to the player. The renderer hid all 74. The simplified body bounds also covered some near misses. Every group of hidden frames ended with a clear view. The longest group lasted about 0.21 s.
+
+Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera and Ultra WebGPU. They covered the lens, mid-distance, a side pass, a cart ahead, a second obstruction and recovery. These concurrent runs checked visibility only. Local traces and views are in `.diag-captures/cam-{traffic-before,fixed-traffic,before,fixed-high,fixed-low,fixed-ultra}-*`. Use `.diag-captures/obstruction-trace.mjs` for the saved positions and [camera tests](tests/input/cameraBlockers.test.js) for repeatable cases.
+
 ## Results
 
 Wyatt accepted the GAME-14 improvements on local commit `655ffefb`. Individual controller, comfort and assist checks remain open.

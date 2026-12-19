@@ -49,6 +49,7 @@ export const CameraMode = {
  *   quat: THREE.Quaternion,
  *   playerQuat: THREE.Quaternion,
  *   playerPosition: THREE.Vector3,
+ *   targetSlot: number,
  *   forwardWorld: THREE.Vector3,
  *   desiredPos: THREE.Vector3,
  *   desiredLook: THREE.Vector3,
@@ -88,6 +89,7 @@ function createCameraFollowState(camera) {
     quat: camera.quaternion.clone(),
     playerQuat: new THREE.Quaternion(),
     playerPosition: new THREE.Vector3(),
+    targetSlot: -1,
     forwardWorld: new THREE.Vector3(),
     desiredPos: new THREE.Vector3(),
     desiredLook: new THREE.Vector3(),
@@ -116,7 +118,7 @@ export function initCameraFollow(camera, cameraConfig) {
 /**
  * Updates third-person chase camera behind the local cart using exponential damping and snap-on-teleport.
  * @param {THREE.PerspectiveCamera} camera
- * @param {{ collider?: { handle: number }, body?: { handle: number, linvel?: () => {x:number,z:number} } } | null | undefined} localCart Provides speed and wall raycast exclusions.
+ * @param {{ slotIndex?: number, collider?: { handle: number }, body?: { handle: number, linvel?: () => {x:number,z:number} } } | null | undefined} localCart Followed driver or spectator target. Provides speed and wall raycast exclusions.
  * @param {number} dt Frame delta (seconds).
  * @param {{ x: number, y: number, z: number }} playerPos Pre-fetched cart translation for this frame.
  * @param {{ x: number, y: number, z: number, w: number }} playerRot Pre-fetched cart rotation for this frame.
@@ -128,6 +130,7 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   const followState = camera.userData.followState;
   const followConfig = camera.userData.followConfig;
   if (!followState || !followConfig || !playerPos || !playerRot) return;
+  followState.targetSlot = localCart?.slotIndex ?? -1;
 
   const {
     playerQuat,
@@ -277,6 +280,59 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
 
   camera.position.copy(pos);
   camera.quaternion.copy(quat);
+}
+
+// Measured in cart-root metres. Match the tilted basket, rear handle and wheel
+// rows separately so a view over the rim or between wheels can stay clear.
+const cartBounds = [
+  new THREE.Box3(new THREE.Vector3(-.87, -.5, -1.32), new THREE.Vector3(.87, .95, 1.19)),
+  new THREE.Box3(new THREE.Vector3(-.9, .95, .96), new THREE.Vector3(.9, 1.26, 1.29)),
+  new THREE.Box3(new THREE.Vector3(-1.14, -1.4, -1.24), new THREE.Vector3(-.43, -.37, 1.24)),
+  new THREE.Box3(new THREE.Vector3(.43, -1.4, -1.24), new THREE.Vector3(1.14, -.37, 1.24)),
+];
+const cargoBounds = new THREE.Box3(new THREE.Vector3(-.75, .94, -.8), new THREE.Vector3(.75, 1.29, .8));
+const toCart = new THREE.Matrix4();
+const sight = new THREE.Ray();
+const contact = new THREE.Vector3();
+
+/** @param {THREE.Box3} box @param {number} lengthSq */
+function blocksView(box, lengthSq) {
+  return box.containsPoint(sight.origin) ||
+    (sight.intersectBox(box, contact) !== null && contact.distanceToSquared(sight.origin) < lengthSq);
+}
+
+/**
+ * Use the actual smoothed eye and the synced meshes, including remote interpolation.
+ * The renderer restores only these roots after drawing this frame.
+ * @param {THREE.PerspectiveCamera} camera
+ * @param {Array<{mesh?: THREE.Object3D, lifeCargoPoints?: number} | null>} carts
+ * @param {THREE.Object3D[]} hidden
+ */
+export function hideCameraBlockers(camera, carts, hidden) {
+  if (camera.userData.cameraMode !== CameraMode.FOLLOW) return;
+  const target = carts[camera.userData.followState?.targetSlot]?.mesh;
+  if (!target?.visible) return;
+  const segment = camera.position.distanceTo(target.position);
+  for (const cart of carts) {
+    const mesh = cart?.mesh;
+    if (!mesh?.visible || mesh === target) continue;
+    // Skip distant rivals before inverting their transforms.
+    if (camera.position.distanceToSquared(mesh.position) > (segment + 3) ** 2) continue;
+    // Transform the finite camera-to-driver segment into the rival's frame
+    // so the test follows its tilt without scanning any model geometry.
+    toCart.copy(mesh.matrixWorld).invert();
+    sight.origin.copy(camera.position).applyMatrix4(toCart);
+    sight.direction.copy(target.position).applyMatrix4(toCart).sub(sight.origin);
+    const lengthSq = sight.direction.lengthSq();
+    if (lengthSq < 1e-8) continue;
+    sight.direction.normalize();
+    let blocked = (cart.lifeCargoPoints ?? 0) > 0 && blocksView(cargoBounds, lengthSq);
+    for (let i = 0; !blocked && i < cartBounds.length; i++) blocked = blocksView(cartBounds[i], lengthSq);
+    if (blocked) {
+      hidden.push(mesh);
+      mesh.visible = false;
+    }
+  }
 }
 
 // === Cinematic countdown camera ===

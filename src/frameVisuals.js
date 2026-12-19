@@ -1,6 +1,7 @@
 // frameVisuals.js — post-physics visual sync, effects, HUD, and render pass
 
 import * as THREE from "three";
+import { hideCameraBlockers } from "./camera.js";
 import { settingsStore } from "./stores/settingsStore.js";
 import * as Effects from "./effects.js";
 import * as ContactShadows from "./contactShadows.js";
@@ -42,6 +43,8 @@ let lastResultsOverlayPhase = null;
 let _blueLightView = null;
 
 const _interpPrevQuat = new THREE.Quaternion();
+/** @type {THREE.Object3D[]} */
+const cameraBlockers = [];
 const _interpCurrQuat = new THREE.Quaternion();
 
 // * Camera-space shake state. Applied as a render-only rotational offset and reverted
@@ -599,25 +602,30 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   // * in scene.js) info.render.{calls,triangles} accumulate across every pass of the frame
   // * and reset here at the next frame, so an F8 read mid-frame sees a whole frame's cost.
   resetRendererInfoFrame();
-  if (_roundStartRenderFrames > 0) {
-    _roundStartRenderFrames -= 1;
-    mark("render.roundStart", () => {
-      if (isComposerBypassActive()) {
-        deps.composer.renderer.render(deps.scene, deps.camera);
-      } else {
-        deps.composer.render();
-      }
-    });
-  } else if (isComposerBypassActive()) {
-    deps.composer.renderer.render(deps.scene, deps.camera);
-  } else {
-    deps.composer.render();
+  try {
+    if (roundState.phase === "running") hideCameraBlockers(deps.camera, allCarts, cameraBlockers);
+    if (_roundStartRenderFrames > 0) {
+      _roundStartRenderFrames -= 1;
+      mark("render.roundStart", () => {
+        if (isComposerBypassActive()) {
+          deps.composer.renderer.render(deps.scene, deps.camera);
+        } else {
+          deps.composer.render();
+        }
+      });
+    } else if (isComposerBypassActive()) {
+      deps.composer.renderer.render(deps.scene, deps.camera);
+    } else {
+      deps.composer.render();
+    }
+    // * Sample the WebGL buffer before the browser composites and clears it.
+    tickBlackFrameMonitor();
+    deps.labelRenderer.render(deps.scene, deps.camera);
+  } finally {
+    for (const mesh of cameraBlockers) mesh.visible = true;
+    cameraBlockers.length = 0;
+    if (shakeApplied) deps.camera.quaternion.copy(_preShakeQuat);
   }
-  // * VFX-1 (?blackmon): sample the just-rendered WebGL buffer in-task, before the
-  // * browser composites+clears it. No-op unless the monitor is armed.
-  tickBlackFrameMonitor();
-  deps.labelRenderer.render(deps.scene, deps.camera);
-  if (shakeApplied) deps.camera.quaternion.copy(_preShakeQuat);
   });
 
   // * FPS meter is a dev-only overlay — production players never see it.
