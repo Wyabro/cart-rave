@@ -3,6 +3,8 @@
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { offbeatPulse } from "../effects/beatClock.js";
+import { settingsStore } from "../stores/settingsStore.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
 import { getWebGpuTsl } from "../scene.js";
 import {
@@ -2706,9 +2708,10 @@ export function createNightShiftPartyDressing(root, layout, options = {}) {
       if (reducedMotion) return;
       const t = timeMs * 0.001;
       const reactive = sampleArenaReactive(timeMs);
+      const beat = settingsStore.getState().impactFlashesEnabled === false ? 0 : offbeatPulse(timeMs, 2);
       for (let index = 0; index < bulbs.count; index += 1) {
         const entry = baseBulbColors[index];
-        const chase = (0.72 + 0.28 * Math.sin(t * 2.6 + entry.phase)) * (1 + reactive.koT * 0.35);
+        const chase = (0.68 + 0.21 * Math.sin(t * 2.6 + entry.phase) + 0.11 * beat) * (1 + reactive.koT * 0.35);
         bulbColor.copy(entry.base);
         if (reactive.koT > 0) bulbColor.lerp(reactive.accentColor, reactive.koT * 0.35);
         bulbs.setColorAt(index, bulbColor.multiplyScalar(chase));

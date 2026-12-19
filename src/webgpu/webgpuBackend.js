@@ -576,6 +576,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   };
 
   const composer = {
+    // Low renders directly through composer.renderer on both backends.
+    renderer,
     isWebGpuPipeline: true,
     pipeline,
     passes: [],

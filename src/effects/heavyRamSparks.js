@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { settingsStore } from "../stores/settingsStore.js";
+import { isLowQualityMode } from "../utils/qualityMode.js";
 import { CONFIG } from "../config.js";
 
 // Keep four short sprays in one draw. Separate storage prevents an impact
@@ -15,6 +17,7 @@ const sprays = [];
 let mesh, cursor = 0;
 
 function ensureMesh(scene) {
+  if (mesh && mesh.parent !== scene) scene.add(mesh);
   if (!mesh) {
     mesh = new THREE.InstancedMesh(
       new THREE.ConeGeometry(.038, 1, 4),
@@ -41,6 +44,19 @@ export function prepareSparks(scene) {
   return () => {
     if (mesh) mesh.visible = false;
   };
+}
+
+const motion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+function enabled() {
+  return !motion?.matches && settingsStore.getState().impactFlashesEnabled !== false;
+}
+
+// Both local and replicated clashes carry normalized impulse. Remote events
+// without a contact vector fan out in the direction of the existing clash.
+export function emitHeavyRam(scene, x, y, z, intensity, angle) {
+  if (intensity < 0.8 || !enabled()) return;
+  emit(scene, { x, y: y - .55, z, vx: Math.cos(angle), vz: Math.sin(angle) },
+    performance.now(), 20 * intensity);
 }
 
 function emit(scene, hit, now, speed) {
@@ -72,12 +88,18 @@ export function updateSparks(scene, carts, now) {
     }
   }
   if (!mesh) return;
+  if (!enabled()) {
+    mesh.visible = false;
+    sprays.length = cursor = 0;
+    return;
+  }
+  const stride = isLowQualityMode() ? 2 : 1;
   let count = 0;
   for (const { start, hit, velocities } of sprays) {
     const t = (now - start) / 1000;
     if (t < 0 || t >= LIFE) continue;
     const fade = 1 - t / LIFE;
-    for (let i = 0; i < COUNT; i++) {
+    for (let i = 0; i < COUNT; i += stride) {
       direction.fromArray(velocities, i * 3);
       transform.position.set(hit.x, hit.y + .55 - 11*t*t, hit.z).addScaledVector(direction, t);
       direction.y -= 22*t;

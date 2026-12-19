@@ -5,7 +5,7 @@ export function contactPresentation(effects) {
     onRamContact({ rammer, victim, intensity, boosted, midpoint, fromX, fromZ, localCart, isHost }) {
       const opts = { isBoosting: boosted };
       effects.playCollision?.(intensity, opts);
-      if (midpoint) effects.spawnTrashBurst?.(midpoint, intensity, "cart", opts);
+      if (midpoint) effects.spawnTrashBurst?.(midpoint, intensity, "cart", { ...opts, angle: Math.atan2(-fromZ, -fromX) });
       if (localCart === rammer) effects.onLocalRamImpact?.(intensity, boosted);
       else if (isHost && localCart === victim) {
         effects.onLocalHitTaken?.(intensity, boosted, fromX, fromZ, rammer.slotIndex);

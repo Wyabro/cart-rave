@@ -4,6 +4,7 @@
 // velocity-aligned instanced ballistic spark needles, and starburst/anamorphic core flash.
 // No physics, no network.
 
+import { emitHeavyRam, updateSparks, clearSparks } from "./heavyRamSparks.js";
 import * as THREE from "three";
 import { isLowQualityMode } from "../utils.js";
 import { getWebGpuTsl, getWebGpuUltraFx } from "../scene.js";
@@ -28,6 +29,7 @@ const _instMat = new THREE.Matrix4();
 const _sparkColor = new THREE.Color();
 
 let _spawnCounter = 1;
+const noContacts = [];
 let experiment;
 let loadingExperiment;
 if (import.meta.env?.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).has("quarksKo")) {
@@ -431,7 +433,7 @@ export function spawnKoWorldHitmarker(scene, x, y, z, neonHex = 0xff2bd6, intens
  * @param {boolean} [isBoosting=false]
  * @returns {void}
  */
-export function spawnRamClashFx(scene, x, y, z, neonHex = 0x22e6ff, intensity = 0.7, isBoosting = false) {
+export function spawnRamClashFx(scene, x, y, z, neonHex = 0x22e6ff, intensity = 0.7, isBoosting = false, angle = undefined) {
   if (!scene) return;
   const lowQ = isLowQualityMode();
   const I = Math.min(1.15, Math.max(0.25, intensity)) * (isBoosting ? 1.18 : 0.92);
@@ -446,6 +448,8 @@ export function spawnRamClashFx(scene, x, y, z, neonHex = 0x22e6ff, intensity = 
   slot.durationMs = (isBoosting ? 310 : 240) + I * 80;
   slot.intensity = I;
   slot.gravity = 16.0;
+
+  if (!loadingExperiment) emitHeavyRam(scene, x, y, z, intensity, angle ?? (seed & 0xf) * 0.4);
 
   // Single tilted clash ring
   slot.ringA.mat.uniforms.uColor.value.copy(_color);
@@ -610,6 +614,7 @@ function triggerImpactFlashLight(scene, x, y, z, color, peakIntensity, durationM
  */
 export function updateKoHitmarkers(now, dt, scene = null, carts = null) {
   if (experiment && scene && carts) experiment.updateImpacts(scene, carts, now);
+  if (!loadingExperiment && scene) updateSparks(scene, noContacts, now);
   experiment?.step(dt);
   if (_impactFlashLight && _impactFlashLight.intensity > 0) {
     const t = Math.min(1, Math.max(0, (now - _impactFlashStartMs) / Math.max(1, _impactFlashDurationMs)));
@@ -628,6 +633,7 @@ export function updateKoHitmarkers(now, dt, scene = null, carts = null) {
  * Return all live hitmarkers to the pool (level dispose / menu).
  */
 export function clearKoHitmarkers() {
+  clearSparks();
   experiment?.clear();
   if (_impactFlashLight) _impactFlashLight.intensity = 0;
   for (let i = activeSlots.length - 1; i >= 0; i -= 1) {

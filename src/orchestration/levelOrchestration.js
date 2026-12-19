@@ -40,6 +40,7 @@ import { initSceneExtras, disposeSceneExtras } from "../sceneExtras.js";
 import { withDebrisWarmup } from "../effects/ambientParticles.js";
 import { installShatterProgramWarmup } from "../cartShatter.js";
 import { installCartProgramWarmup } from "../carts/cartRaveGltf.js";
+import { prepareSparks } from "../effects/heavyRamSparks.js";
 import { installKoHitmarkerProgramWarmup, prepareKoExperiment } from "../effects/koHitmarkerFx.js";
 import { installWaterFxProgramWarmup } from "../effects/waterDeathFx.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
@@ -573,6 +574,7 @@ export function createLevelOrchestration(deps) {
       /** @type {Array<{ obj: THREE.Object3D, visible: boolean, scale: THREE.Vector3, ims: Array<{ im: THREE.InstancedMesh, count: number, visible: boolean }> }>} */
       const revealedCargoBays = [];
       const finishKoWarmup = import.meta.env.DEV && forPlay ? await prepareKoExperiment(scene) : null;
+      const finishSparks = forPlay && !finishKoWarmup ? prepareSparks(scene) : null;
       // Cart Rave Ultra: each seated frame can need its own main and mirror
       // pipeline. Include off-screen frames in the existing hidden render.
       const warmCartFrames = typeof composer?.waitForGpuIdle === "function" && getCurrentLevelId() === "classicRecord";
@@ -652,6 +654,7 @@ export function createLevelOrchestration(deps) {
           else render();
         });
       } finally {
+        finishSparks?.();
         finishKoWarmup?.();
         for (const mesh of cartFrames) mesh.frustumCulled = true;
         for (const entry of revealedCargoBays) {

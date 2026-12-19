@@ -56,6 +56,7 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 ## 1 · Active & Review Board
 
 Ready means assigned on paper. The owner marks Active when work begins.
+| GFX-W1 | Codex | Review | Wave 1 arena lights, beat, display, impact pool, Blue Light HUD and Low WebGPU direct render. No simulation changes. Self-review, build and QA passed (3,163 tests). Local .diag-captures/wave1.html has staged chase views and 40 tier/backend runs. Wyatt reviews appearance. Independent review and multiplayer remain open. |
 Use Blocked with a reason or Passed with a build ID and evidence. Keep one active row per session. Use the [work guide](docs/guides/work-cycle.md).
 Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/planning/tasks-archive.md) when checkpointing a completed wave.
 

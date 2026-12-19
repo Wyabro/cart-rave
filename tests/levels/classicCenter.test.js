@@ -4,8 +4,10 @@
 
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import {
+  announceBillboardKo,
+  updateBillboardMatch,
   initBillboard,
   updateBillboard,
   billboardGroup,
@@ -25,6 +27,7 @@ const billboardSrc = readFileSync(new URL("../../src/effects/billboard.js", impo
 const stageSrc = readFileSync(new URL("../../src/effects/stage.js", import.meta.url), "utf8");
 
 /** Minimal 2D canvas stub for Node Vitest. */
+const drawText = vi.fn();
 function installCanvasStub() {
   const prevDoc = globalThis.document;
   const noopGrad = { addColorStop() {} };
@@ -50,7 +53,7 @@ function installCanvasStub() {
     fill() {},
     stroke() {},
     measureText: (s) => ({ width: String(s).length * 16 }),
-    fillText() {},
+    fillText: drawText,
   });
   // @ts-expect-error minimal test DOM stub
   globalThis.document = {
@@ -98,6 +101,28 @@ describe("Cart Rave center-hung jumbotron & main stage (RAVE-GFX-CENTER-1)", () 
     if (restoreDoc) {
       restoreDoc();
       restoreDoc = null;
+    }
+  });
+
+  it("updates frozen screens once per headline and clears announcements on round exit", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(100);
+    try {
+      initBillboard(scene);
+      drawText.mockClear();
+      announceBillboardKo(true, true);
+      updateBillboardMatch(true, false);
+      updateBillboardMatch(true, false);
+      clock.mockReturnValue(2000);
+      updateBillboardMatch(true, true);
+      announceBillboardKo(false, true);
+      updateBillboardMatch(true, true);
+      updateBillboardMatch(false, false);
+      updateBillboardMatch(true, false);
+      expect(drawText.mock.calls.map(([text]) => text)).toEqual([
+        "FIRST BLOOD", "SUDDEN DEATH", "CRITICAL HIT", "CART CLASH",
+      ]);
+    } finally {
+      clock.mockRestore();
     }
   });
 

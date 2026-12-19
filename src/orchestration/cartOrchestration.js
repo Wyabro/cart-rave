@@ -22,6 +22,7 @@ import { sideWeightsFromCartBasis } from "../utils/edgeDanger.js";
 import { animateCartBoostPulse, animateCartImpactSquash } from "../animations.js";
 import { flashBoostActivate } from "../touchControls.js";
 import { spawnKoWorldHitmarker } from "../effects/koHitmarkerFx.js";
+import { announceBillboardKo } from "../effects/billboard.js";
 import { getArenaKoPresentationProfile, triggerArenaKoFlash } from "../levels/arenaReactiveLights.js";
 import { getNpcPersonality, PERSONALITY_META } from "../npcNames.js";
 import { cargoFillLevelFor, cargoTierFor } from "../cargoLoad.js";
@@ -729,6 +730,7 @@ function onArenaKoFlash(koEvent) {
   const roundKey = GameState.getRoundState()?.startedAtMs ?? 0;
   const isFirstBlood = koEvent.isKill && firstBloodRoundKey !== roundKey;
   if (isFirstBlood) firstBloodRoundKey = roundKey;
+  if (koEvent.isKill) announceBillboardKo(isFirstBlood, koEvent.wasCritical);
   const presentation = getArenaKoPresentationProfile(koEvent, isFirstBlood);
   // * Reduced strengths vs the original reactive mode — a punch accent, not a recolor.
   triggerArenaKoFlash(hex, {

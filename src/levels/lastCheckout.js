@@ -1,3 +1,5 @@
+import { sampleArenaReactive } from "./arenaReactiveLights.js";
+import { settingsStore } from "../stores/settingsStore.js";
 import { finishCheckout } from "./checkoutFinish.js";
 import * as T from "three";
 import { RAPIER } from "../physics/rapierInstance.js";
@@ -293,7 +295,8 @@ export function initLastCheckout(scene, world, config, options = {}) {
   // * The read line under the glass flares when a cart crosses it at speed. Presentation only:
   // * nothing in the sim reads this, and the audible chirp stays reserved for ring-outs.
   let scannerFlash = 0;
-  function trackScannerPass() {
+  const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  function trackScannerPass(now) {
     let target = 0;
     for (const cart of options.getCarts?.() ?? []) {
       if (!cart?.body || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) continue;
@@ -304,7 +307,11 @@ export function initLastCheckout(scene, world, config, options = {}) {
     }
     scannerFlash += (target - scannerFlash) * (target > scannerFlash ? 0.55 : 0.07);
     scanner.beam.material.color.setRGB(1, 0.35 + scannerFlash * 0.5, 0.33 + scannerFlash * 0.42);
-    scanner.glow.material.opacity = scannerFlash * 0.5;
+    const { koT, accentColor, suddenDeath } = sampleArenaReactive(now);
+    const flash = motion?.matches || settingsStore.getState().impactFlashesEnabled === false ? 0 : koT;
+    if (suddenDeath) scanner.beam.material.color.setRGB(1, 0.08, 0.22);
+    scanner.beam.material.color.lerp(accentColor, flash * 0.7);
+    scanner.glow.material.opacity = Math.max(scannerFlash * 0.5, flash * 0.65, suddenDeath ? 0.32 : 0);
   }
 
   function update() {
@@ -322,7 +329,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
     wasRunning = running;
     if (running) {
       trackBagDrops(now);
-      trackScannerPass();
+      trackScannerPass(now);
     }
     art.update(now);
     scanner.beam.position.z = Math.sin(seconds * 1.35) * (LANE - 0.9);

@@ -1,4 +1,5 @@
 // GFX-16. Visuals only. Use the original cut floor for both spill and reflection.
+import { sampleArenaReactive } from "./arenaReactiveLights.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import * as T from "three";
@@ -98,8 +99,17 @@ function lighting(floor,lights){
   group.add(pools);
   group.name="store-lighting";
   return {group,update(t,steady){
+    const {koT,accentColor,suddenDeath}=sampleArenaReactive(t*1000);
+    const flash=steady ? 0 : koT;
+    // The ceiling can be above the chase view. Reuse the baked light pools.
+    const wash=pools.material.color;
+    wash.setRGB(1,suddenDeath ? .68 : 1,suddenDeath ? .74 : 1);
+    if(flash>0) wash.lerp(accentColor,.48*flash).multiplyScalar(1+.22*flash);
     for(const {panel,gain,id} of dim){
-      panel.material.color.setScalar(gain*(steady ? 1 : .94+.06*Math.sin(t*.55+id)));
+      const color=panel.material.color.setScalar(steady ? 1 : .94+.06*Math.sin(t*.55+id));
+      if(suddenDeath) color.setRGB(1,.66,.71);
+      if(flash>0) color.lerp(accentColor,.55*flash);
+      color.multiplyScalar(gain*(1+.35*flash));
     }
   }};
 }

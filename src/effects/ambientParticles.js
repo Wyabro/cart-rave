@@ -449,7 +449,7 @@ export function getAmbientParticles() {
  * @param {{ x: number, y: number, z: number }} position World-space origin.
  * @param {number} intensity 0–1+ style intensity scaler.
  * @param {"cart" | "floor" | "edge" | "grocery"} [type] Burst profile.
- * @param {{ isBoosting?: boolean }} [opts] Optional ram FX modifiers.
+ * @param {{ isBoosting?: boolean, angle?: number }} [opts] Optional ram FX modifiers.
  */
 export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
   const isBoosting = Boolean(opts.isBoosting);
@@ -463,6 +463,7 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
       isBoosting ? 0xffb020 : 0x22e6ff,
       clampedI,
       isBoosting,
+      opts.angle,
     );
   }
   const fx = /** @type {Record<string, any>} */ (CONFIG.ramming?.fx ?? {});

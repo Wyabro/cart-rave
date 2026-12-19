@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { triggerArenaKoFlash, resetArenaReactiveLights, setArenaSuddenDeathMode } from "../../src/levels/arenaReactiveLights.js";
 import * as T from "three";
 import { buildStoreTileTexture, createStoreEffects } from "../../src/levels/storeEffects.js";
 
@@ -81,4 +82,30 @@ it("keeps paper motion and sparks off under reduced motion",()=>{
   expect(positions()).toEqual(still);
   expect(get("sparks").visible).toBe(false);
   fx.dispose();
+});
+
+it("tints dim fixtures on a KO and keeps Sudden Death readable with flashes off",()=>{
+  const {fx,get}=setup();
+  const panel=get("lighting").children[0].material.color;
+  const wash=get("lighting").children.at(-1).material.color;
+  try {
+    triggerArenaKoFlash(0x22e6ff);
+    fx.update(100);
+    expect(panel.b).toBeGreaterThan(panel.r);
+    expect(wash.b).toBeGreaterThan(wash.r);
+    options.impactFlashesEnabled=false;
+    fx.update(100);
+    expect(panel.b).toBe(panel.r);
+    setArenaSuddenDeathMode(true);
+    fx.update(100);
+    expect(panel.r).toBeGreaterThan(panel.b);
+    expect(wash.r).toBeGreaterThan(wash.b);
+    resetArenaReactiveLights();
+    fx.update(100);
+    expect(panel.b).toBe(panel.r);
+    expect(wash.toArray()).toEqual([1,1,1]);
+  } finally {
+    resetArenaReactiveLights();
+    fx.dispose();
+  }
 });

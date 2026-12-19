@@ -19,6 +19,7 @@ import { updateDirectiveEngine, getActiveDirective } from "./directives/directiv
 import { updateBlueLight, getBlueLightView } from "./modes/blueLightSpecial.js";
 import { updateBlueLightVisuals } from "./modes/blueLightVisuals.js";
 import { updateWaterDeathFx } from "./effects/waterDeathFx.js";
+import { updateBillboardMatch } from "./effects/billboard.js";
 import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
 import { getWebGpuUltraFx } from "./scene.js";
 import { setArenaReactiveLeaderHex, setArenaSuddenDeathMode } from "./levels/arenaReactiveLights.js";
@@ -253,6 +254,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   const localSlotIndexThisFrame = deps.getLocalSlotIndex();
   const netSlotsForFrame = deps.getNetSlots();
   const roundState = deps.getRoundState();
+  updateBillboardMatch(roundState.phase === "running", roundState.isSuddenDeath);
 
   // * PERF-CLASSIC-IGPU-1: four ?diag vis buckets. Ordinary play skips the now()
   // * pair. F8 loopRound.vis*MeanMs names which slice owns Classic's extra vis ms.

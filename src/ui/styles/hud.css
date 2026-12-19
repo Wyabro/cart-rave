@@ -759,7 +759,7 @@
   white-space: nowrap;
   font: 900 clamp(11px, 1.15vw, 18px)/1 var(--hud-display);
 }
-#hud .hud-zone-meter::after { content: "+1"; color: var(--color-cyan); }
+#hud .hud-zone-meter::after { content: attr(data-award); font-variant-numeric: tabular-nums; color: var(--color-cyan); }
 #hud .hud-zone-personal-bar {
   position: relative;
   height: 1.35em;

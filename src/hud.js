@@ -1203,6 +1203,7 @@ export function setHudZone(view, camera, cart) {
     _hudZonePersonalKey = personalKey;
     elements.zoneObjective.textContent = warn ? "CYAN RING SCORES" : "ENTER THE RING";
     const status = inside ? "SCORING" : "ENTER RING";
+    if (inside) elements.zoneMeter.dataset.award = (remainingTenths / 10).toFixed(1) + "s → +1";
     elements.zoneMeter.setAttribute("aria-label", `${status} · ${(remainingTenths / 10).toFixed(1)}s to +1`);
   }
   const personalFillTenths = Math.round(Math.max(0, Math.min(1, view.personalProgress01 || 0)) * 1000);

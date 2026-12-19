@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { settingsStore } from "../../src/stores/settingsStore.js";
+import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
 import * as THREE from "three";
 import {
   spawnKoWorldHitmarker,
@@ -34,14 +36,40 @@ describe("koHitmarkerFx — AAA pooled KO & ram clash VFX", () => {
 
   it("spawns a snappy kinetic ram clash burst distinct from KO (single ring)", () => {
     spawnRamClashFx(scene, 0, 1, 0, 0xffb020, 0.9, true);
-    expect(scene.children.length).toBe(1);
-    const group = scene.children[0];
+    const sparks = scene.getObjectByName("heavyRamSparks");
+    const group = scene.children.find(child => child.isGroup);
+    updateKoHitmarkers(performance.now() + 80, 0.016, scene);
+    expect(sparks.count).toBe(26);
+    expect(sparks.visible).toBe(true);
     // ringB is disabled on ram clash so it never reads as a KO confirm
     expect(group.children[1].visible).toBe(false);
 
     const now = performance.now();
-    updateKoHitmarkers(now + 1000, 0.016);
+    updateKoHitmarkers(now + 1000, 0.016, scene);
+    expect(sparks.visible).toBe(false);
+    expect(scene.children).toEqual([sparks]);
+    clearKoHitmarkers();
     expect(scene.children.length).toBe(0);
+  });
+
+  it("skips light hits, halves the Low spray and cancels it when flashes turn off", () => {
+    const previous = settingsStore.getState().impactFlashesEnabled;
+    try {
+      setSessionQualityTier("low");
+      spawnRamClashFx(scene, 0, 1, 0, 0xffb020, 0.4);
+      expect(scene.getObjectByName("heavyRamSparks")).toBeUndefined();
+      spawnRamClashFx(scene, 0, 1, 0, 0xffb020, 1);
+      updateKoHitmarkers(performance.now() + 60, 0.016, scene);
+      const mesh = scene.getObjectByName("heavyRamSparks");
+      expect(mesh.count).toBe(13);
+      settingsStore.setState({ impactFlashesEnabled: false });
+      updateKoHitmarkers(performance.now() + 90, 0.016, scene);
+      expect(mesh.visible).toBe(false);
+    } finally {
+      setSessionQualityTier(null);
+      settingsStore.setState({ impactFlashesEnabled: previous });
+      clearKoHitmarkers();
+    }
   });
 
   it("caps active slots cleanly and warms all shader archetypes", () => {
