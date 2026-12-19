@@ -723,10 +723,10 @@ export function bootGameSystems(ctx) {
   // * MAIN-1 Lever D: countdown → running → podium → rematch lives in roundLifecycle.
   const round = createRoundLifecycle({
     camera,
+    scene,
     gameCtx,
     teleportCartToSpawn,
     getAllCartsRef: () => refs.allCartsRef,
-    getHud: () => refs.hud,
     getResultsUi: () => resultsUi,
     getMatchHistory: () => matchHistory,
     getIsNewPersonalBest: () => isNewPersonalBest,

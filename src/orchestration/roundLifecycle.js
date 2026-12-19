@@ -5,6 +5,7 @@ import { recordTimerResult } from "../regulation.js";
 
 import { combatSummary } from "../scoring/combatFeedback.js";
 import * as CameraMod from "../camera.js";
+import { createVictoryPodium, rankPodiumSlots } from "../effects/victoryPodium.js";
 import * as Netcode from "../netcode.js";
 import * as GameState from "../stores/gameStore.js";
 import * as Entities from "../entities.js";
@@ -99,7 +100,7 @@ export function createRoundLifecycle(deps) {
     gameCtx,
     teleportCartToSpawn,
     getAllCartsRef,
-    getHud,
+    scene,
     getResultsUi,
     getMatchHistory,
     getIsNewPersonalBest,
@@ -236,6 +237,7 @@ export function createRoundLifecycle(deps) {
   let podiumWinnerCamSkipped = false;
   let podiumGamepadButtonHeld = true;
   let podiumSkipListenersOn = false;
+  let victoryPodium = null;
 
 
   function requestPodiumWinnerCamSkip() {
@@ -284,6 +286,12 @@ export function createRoundLifecycle(deps) {
     podiumGamepadButtonHeld = pressed;
   }
 
+function cinematicArena() {
+  const level = getCurrentLevelId();
+  return level === "testArena" && isCheckoutPreview() ? "lastCheckout"
+    : level === "testArena" && isSlickrockPreview() ? "slickrockDivide" : level;
+}
+
 /** Use the local GO time. A null time holds the first pose during the Solo loading fade. */
 function beginRoundFlyover(startsAtLocalMs) {
   // * PERF-WARM (§4): the round-start freeze lands AFTER carts-ready, on the first live
@@ -291,10 +299,7 @@ function beginRoundFlyover(startsAtLocalMs) {
   // * the next few frames' composer.render() is timed as `render.roundStart`; an F8
   // * longframe on those frames then names the render as the freeze owner.
   armRoundStartRenderProbe(8);
-  const level = getCurrentLevelId();
-  const shot = level === "testArena" && isCheckoutPreview() ? "lastCheckout"
-    : level === "testArena" && isSlickrockPreview() ? "slickrockDivide" : level;
-  CameraMod.beginCinematicCountdown(camera, resolveCinematicCountdownOverrides(), shot, startsAtLocalMs);
+  CameraMod.beginCinematicCountdown(camera, resolveCinematicCountdownOverrides(), cinematicArena(), startsAtLocalMs);
 }
 
 /**
@@ -324,7 +329,7 @@ function beginPodiumPresentation() {
   const rs = GameState.getRoundState();
   const key = `${rs.startedAtMs}:${rs.winnerSlotIndex}`;
   if (podiumCameraKey === key) {
-    // * Mode may have been cleared — re-arm without resetting the 5s timer.
+    // * Mode may have been cleared — re-arm without resetting the timer.
     if (CameraMod.getCameraMode(camera) !== CameraMod.CameraMode.CINEMATIC_PODIUM) {
       CameraMod.beginCinematicPodium(camera, getWinnerWorldPos());
     } else {
@@ -344,14 +349,16 @@ function beginPodiumPresentation() {
   podiumPhaseEnteredAtMs = performance.now();
   podiumConfettiFiredKey = null;
   // * Any-input skip: fresh presses (not held-from-gameplay inputs) jump straight
-  // * to the results panel; the celebration VO/confetti already fired and play out.
+  // * to the results panel without changing anyone else's timer.
   podiumWinnerCamSkipped = false;
   podiumGamepadButtonHeld = true;
   installPodiumSkipListeners();
   CameraMod.beginCinematicPodium(camera, getWinnerWorldPos());
 
-  // * Voice + a first confetti burst play over the pure winner cam, so the orbit frames
-  // * a celebrated cart; a second burst fires when the results panel lands.
+  victoryPodium?.dispose();
+  const localIndex = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
+  victoryPodium = createVictoryPodium(scene, camera, cinematicArena(), rs.winnerSlotIndex, localIndex);
+
   if (lastPodiumCelebratedRound !== rs.startedAtMs) {
     lastPodiumCelebratedRound = rs.startedAtMs;
     // * SPECTATOR-ANNOUNCER-1: hard-silence in-flight callouts ("10 SECONDS" /
@@ -363,21 +370,16 @@ function beginPodiumPresentation() {
     stopAnnouncer();
     const celebrationWinner = rs.winnerSlotIndex;
     if (celebrationWinner !== "draw" && typeof celebrationWinner === "number") {
-      const mySlotIdx = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
-      const isLocalWinner = mySlotIdx >= 0 && celebrationWinner === mySlotIdx;
+      const isLocalWinner = localIndex >= 0 && celebrationWinner === localIndex;
       // * Participated but didn't win — defeat is its own quieter beat: no winner-confetti,
-      // * no crowd roar. Spectators (mySlotIdx < 0) still see the full celebration.
-      const isLocalLoser = mySlotIdx >= 0 && !isLocalWinner;
+      // * no crowd roar. Spectators (localIndex < 0) still see the full celebration.
+      const isLocalLoser = localIndex >= 0 && !isLocalWinner;
       if (isLocalWinner) {
         announce("victory");
       } else if (isLocalLoser) {
         announce("defeat");
       }
       if (!isLocalLoser) {
-        if (getHud()?.root) {
-          const winnerCss = displayCssColorForSlot(Netcode.getNetSlots()[celebrationWinner]);
-          spawnResultsConfetti(getHud().root, [winnerCss, "#ff2bd6", "#22e6ff", "#ffe53d", "#ffffff"]);
-        }
         // * Victory roar on the match's single peak beat — every arena. (The frequent
         // * KO-time cheer stays Classic-only in onLocalKillConfirm/onArenaKoFlash.)
         SfxSynth.playCrowdCheer(1);
@@ -393,6 +395,8 @@ function beginPodiumPresentation() {
 }
 
 function clearPodiumPresentation() {
+  victoryPodium?.dispose();
+  victoryPodium = null;
   podiumCameraKey = null;
   podiumPhaseEnteredAtMs = 0;
   podiumConfettiFiredKey = null;
@@ -429,6 +433,7 @@ function updateResultsOverlay() {
     if (camElapsed < CameraMod.PODIUM_WINNER_CAM_MS && !podiumWinnerCamSkipped) {
       pollPodiumGamepadSkip();
     }
+    victoryPodium?.update(camElapsed, podiumWinnerCamSkipped, getAllCartsRef(), Netcode.getNetSlots(), GameState.getRoundScores());
     if (camElapsed < CameraMod.PODIUM_WINNER_CAM_MS && !podiumWinnerCamSkipped) {
       if (overlay.style.display !== "none") {
         cancelResultsAnimations(overlay);
@@ -583,13 +588,7 @@ function updateResultsOverlay() {
     const scoreRows = [];
     // * Winner pinned first explicitly — under Sudden Death they can
     // * hold a lower score than a fallen rival, so score-desc alone isn't enough.
-    const rankedSlots = [0, 1, 2, 3].sort((a, b) => {
-      const aWin = winnerIdx !== "draw" && winnerIdx === a;
-      const bWin = winnerIdx !== "draw" && winnerIdx === b;
-      if (aWin !== bWin) return aWin ? -1 : 1;
-      const byScore = Number(scores[b] ?? 0) - Number(scores[a] ?? 0);
-      return byScore !== 0 ? byScore : a - b;
-    });
+    const rankedSlots = rankPodiumSlots(winnerIdx, scores);
     // * 7g podium — one column per slot, block height by finish (design ratios
     // * 250/170/120/80 scaled to the panel). Winner reads magenta + crown, the
     // * local player cyan, everyone else a hairline.

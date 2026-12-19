@@ -311,9 +311,24 @@
 .cart-label-layer {
   transition: opacity 190ms ease 410ms;
 }
+.victory-shot .cart-label-layer,
+.victory-podium .cart-label-layer,
 .arena-opening .cart-label-layer {
   opacity: 0;
   transition: none;
+}
+/* Keep the bottom of the winner close-up clear. The five-second unlock
+   notice becomes visible with results or immediately on a local skip. */
+.victory-shot #cr-unlock-toast {
+  visibility: hidden;
+}
+.victory-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 19987;
 }
 .arena-intro-title {
   position: fixed;

@@ -26,6 +26,12 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 1. Take turns as the attacker. Compare a normal ram, a Nitro ram and two KOs by the same player within 1.4 seconds. Check both screens for one effect per hit and listen for duplicate sounds.
 2. End a tied Classic round with a KO. Check for one gold receipt on each screen. Start a rematch and check that the receipt clears. With impact flashes off, check for a still receipt and no new spark bursts.
 
+### CINE-04 · Victory and podium
+
+1. In the same two-PC Friends session, let the guest win. Compare the winner, four carts, names and scores on both screens. Check the final KO receipt above second place. Listen for a clear voice over the chord and crowd.
+2. Hold a gamepad button at the finish. Release it and press again. Only that screen should skip. Check that the other screen shows the complete three-second shot. Select PLAY AGAIN and check for leftover carts or text.
+3. Enable Steady Camera on one PC. Check for a fixed view with all four carts and no flash or fountains. Compare with the moving view on the other PC.
+
 ### GAME-13 / GAME-14 · Classic combat
 
 1. Use Solo Classic with 80% turning and Steady Camera. Keep the default settings unchanged for other profiles.

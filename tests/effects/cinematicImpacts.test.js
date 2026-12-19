@@ -177,8 +177,15 @@ describe("impact rendering", () => {
       view(scene, 200);
       const ticket = scene.getObjectByName("finalBlowReceipt");
       expect(ticket.visible).toBe(true);
+      const fullSize = ticket.scale.x;
+      camera.userData.cinematicState = { onStage: true };
       view(scene, 2000, "podium");
       expect(ticket.visible).toBe(true);
+      const projected = ticket.position.clone().project(camera);
+      expect(projected.x).toBeCloseTo(-.82);
+      expect(projected.y).toBeCloseTo(.61);
+      expect(ticket.scale.x).toBeLessThan(fullSize);
+      delete camera.userData.cinematicState;
       view(scene, 3550, "podium");
       expect(ticket.visible).toBe(false);
       view(scene, 3600, "countdown");

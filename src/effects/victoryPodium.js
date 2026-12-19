@@ -1,0 +1,78 @@
+import { PODIUM_WINNER_CAM_MS, presentVictoryStage } from "../camera.js";
+import { ARENA_BY_ID } from "../levels/arenaCatalog.js";
+import { displayCssColorForSlot } from "../orchestration/cartIdentity.js";
+import { playPodiumNote } from "../sfxSynth.js";
+import { settingsStore } from "../stores/settingsStore.js";
+import { createVictoryOverlay } from "../ui/victoryOverlay.js";
+import { buildPodiumStage } from "./podiumStage.js";
+
+const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+const NOTES = [.33, .52, .71, .90, 1.38, 1.444, 1.508, 1.572, 1.636, 1.7, 1.764, 1.828];
+const REVEAL = .33;
+
+// The host can award a sudden-death win to a cart with fewer points.
+export function rankPodiumSlots(winner, scores) {
+  return [0, 1, 2, 3].sort((a, b) => {
+    if (a === winner) return -1;
+    if (b === winner) return 1;
+    return (scores?.[b] ?? 0) - (scores?.[a] ?? 0) || a - b;
+  });
+}
+
+export function createVictoryPodium(scene, camera, arena, winner, localIndex) {
+  if (!scene?.isScene || !camera?.userData?.followState) return null;
+  const draw = !Number.isInteger(winner);
+  const celebrate = !draw && (localIndex < 0 || localIndex === winner);
+  const venue = arena === "lastCheckout" ? "The Last Checkout" : ARENA_BY_ID[arena]?.displayName;
+  const overlay = createVictoryOverlay();
+  let podium, entries, headline, ribbon;
+  let nextNote = 0;
+  let finished = false;
+
+  function update(elapsed, skipped, carts, slots, scores) {
+    const { steadyCamera, impactFlashesEnabled } = settingsStore.getState();
+    const still = steadyCamera || reducedMotion?.matches;
+    const end = PODIUM_WINNER_CAM_MS / 1000;
+    const t = skipped ? end : Math.min(end, elapsed / 1000);
+    if (t < REVEAL && !still) {
+      overlay.show(t, null, null, false, impactFlashesEnabled, false);
+      return;
+    }
+    // Accept a late score or name correction without restarting the shot.
+    if (!entries || entries.some(e => e.score !== (scores?.[e.slot] ?? 0)
+        || e.label !== slots?.[e.slot]?.name)) {
+      entries = rankPodiumSlots(winner, scores).map(slot => {
+        const label = slots?.[slot]?.name;
+        return { slot, label, name: (label || "P" + (slot + 1)).toUpperCase(),
+          score: scores?.[slot] ?? 0, color: displayCssColorForSlot(slots?.[slot]) };
+      });
+      podium?.dispose();
+      podium = buildPodiumStage(scene, arena, entries, draw);
+      document.body.classList.add("victory-podium");
+      headline = draw ? (winner === "draw" ? "DRAW" : "ROUND COMPLETE") : entries[0].name + " WINS";
+      ribbon = (venue || "Cart Clash").toUpperCase() + (draw ? "" : "    /    " + entries[0].score + " PTS");
+    }
+    const seconds = (still || draw ? end : t) - REVEAL;
+    const lift = podium.pose(seconds, carts);
+    presentVictoryStage(camera, podium.stage, lift, seconds, still || draw);
+    if (finished) return;
+    if (t >= end) {
+      finished = true;
+      overlay.dispose();
+      return;
+    }
+    overlay.show(t, headline, ribbon, still, impactFlashesEnabled, celebrate);
+    // A suspended tab can skip several beats. Never replay them in a burst.
+    if (celebrate && t >= NOTES[nextNote]) {
+      while (t >= NOTES[nextNote]) nextNote++;
+      if (t - NOTES[nextNote - 1] < .12) playPodiumNote(nextNote - 1);
+    }
+  }
+
+  function dispose() {
+    overlay.dispose();
+    podium?.dispose();
+    document.body.classList.remove("victory-podium");
+  }
+  return { update, dispose };
+}

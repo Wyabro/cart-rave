@@ -429,7 +429,6 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     updateWaterDeathFx(allCarts, now, dt);
   }
   updateKoHitmarkers(now, dt, deps.scene, allCarts);
-  updateCinematicImpacts(deps.scene, deps.camera, now, roundState.phase);
   getWebGpuUltraFx()?.updateCartRaveUltraFx(allCarts, now, dt);
 
   // Leader glow: neon cart color at rest, brief white emissive flash at pulse peak.
@@ -544,6 +543,8 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     deps.updateResultsOverlay();
   }
   lastResultsOverlayPhase = roundState.phase;
+  // The final receipt is relative to the camera, including its stage pose.
+  updateCinematicImpacts(deps.scene, deps.camera, now, roundState.phase);
   // * Nametags: skip a frame under load (positions stay; one-frame lag is invisible).
   if (frameBudgetAllow("labels", now)) {
     deps.positionNameLabels();
@@ -570,24 +571,41 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   // * in scene.js) info.render.{calls,triangles} accumulate across every pass of the frame
   // * and reset here at the next frame, so an F8 read mid-frame sees a whole frame's cost.
   resetRendererInfoFrame();
-  if (_roundStartRenderFrames > 0) {
-    _roundStartRenderFrames -= 1;
-    mark("render.roundStart", () => {
-      if (isComposerBypassActive()) {
-        deps.composer.renderer.render(deps.scene, deps.camera);
-      } else {
-        deps.composer.render();
+  // Draw only the intact podium copies. Keep live meshes and contact shadows
+  // in their original state for the next simulation tick or rematch.
+  const offStage = deps.camera.userData?.cinematicState?.onStage ? [] : null;
+  if (offStage) {
+    for (const cart of allCarts) {
+      if (cart?.mesh?.visible) offStage.push(cart.mesh);
+      if (cart?.contactShadow?.visible) offStage.push(cart.contactShadow);
+      for (const part of cart?._shatterState?.parts ?? []) {
+        if (part.mesh?.visible) offStage.push(part.mesh);
       }
-    });
-  } else if (isComposerBypassActive()) {
-    deps.composer.renderer.render(deps.scene, deps.camera);
-  } else {
-    deps.composer.render();
+    }
+    for (const object of offStage) object.visible = false;
   }
-  // * VFX-1 (?blackmon): sample the just-rendered WebGL buffer in-task, before the
-  // * browser composites+clears it. No-op unless the monitor is armed.
-  tickBlackFrameMonitor();
-  deps.labelRenderer.render(deps.scene, deps.camera);
+  try {
+    if (_roundStartRenderFrames > 0) {
+      _roundStartRenderFrames -= 1;
+      mark("render.roundStart", () => {
+        if (isComposerBypassActive()) {
+          deps.composer.renderer.render(deps.scene, deps.camera);
+        } else {
+          deps.composer.render();
+        }
+      });
+    } else if (isComposerBypassActive()) {
+      deps.composer.renderer.render(deps.scene, deps.camera);
+    } else {
+      deps.composer.render();
+    }
+    // * VFX-1 (?blackmon): sample the just-rendered WebGL buffer in-task, before the
+    // * browser composites+clears it. No-op unless the monitor is armed.
+    tickBlackFrameMonitor();
+    deps.labelRenderer.render(deps.scene, deps.camera);
+  } finally {
+    if (offStage) for (const object of offStage) object.visible = true;
+  }
   });
 
   // * FPS meter is a dev-only overlay — production players never see it.

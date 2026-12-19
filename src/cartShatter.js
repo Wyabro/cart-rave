@@ -1370,7 +1370,7 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
   // * Stash the death world position on the cart so the death camera can pan toward it.
   cart._shatterDeathPos = cartCenterWorld.clone();
 
-  /** @type {{ mesh: THREE.Mesh, vel: THREE.Vector3, angVel: THREE.Vector3, sharedGeometry: boolean }[]} */
+  /** @type {{ mesh: THREE.Mesh, cartMatrix: THREE.Matrix4, vel: THREE.Vector3, angVel: THREE.Vector3, sharedGeometry: boolean }[]} */
   const parts = [];
 
   // * Phase 1 — read-only traversal: collect all target meshes into a flat array,
@@ -1417,6 +1417,8 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
 
   // * Phase 2 — reparent each mesh to the scene at its captured world pose and
   // * assign random outward + angular velocity.
+  // Keep the original local poses for podium portraits of eliminated carts.
+  const toCart = mesh.matrixWorld.clone().invert();
   for (const child of meshesToShatter) {
     child.updateWorldMatrix(true, false);
     _worldMat.copy(child.matrixWorld);
@@ -1457,6 +1459,7 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
 
     parts.push({
       mesh: child,
+      cartMatrix: new THREE.Matrix4().multiplyMatrices(toCart, _worldMat),
       vel,
       angVel,
       sharedGeometry: Boolean(

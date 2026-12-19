@@ -128,6 +128,22 @@ export function initSfxSynth(audioListener, deps) {
   _getIsMuted = deps.getIsMuted;
 }
 
+// Four lift accents and a rising chord, driven by the winner camera clock.
+const PODIUM_HZ = [146.83, 220, 293.66, 440, 196, 293.66, 392, 493.88, 587.33, 783.99, 987.77, 1174.66];
+export function playPodiumNote(index) {
+  const audio = resolvePlayback();
+  const hz = PODIUM_HZ[index];
+  if (!audio || !hz) return;
+  const { ctx, dest, now, vol } = audio;
+  const lift = index < 4;
+  if (lift || index === 4) {
+    spawnTone(ctx, dest, "sine", 135, 42, .32, .17 * vol, now, .005);
+    spawnNoise(ctx, dest, "lowpass", 2200, 380, .26, .06 * vol, now);
+  }
+  spawnTone(ctx, dest, "sine", hz, hz, lift ? .62 : 1.6, (lift ? .10 : .062) * vol, now);
+  spawnTone(ctx, dest, "sine", hz * 2.01, hz * 2, .38, .024 * vol, now);
+}
+
 // Short accents over the normal crash and kill-confirm samples.
 export function playImpactAccent(kind, strength) {
   const p = resolvePlayback();

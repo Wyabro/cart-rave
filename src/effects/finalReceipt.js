@@ -79,8 +79,17 @@ export function createFinalReceipt() {
       + .28 * shift - (still ? 0 : 1.28 * (1 - k));
     const depth = 2;
     const scale = depth / camera.projectionMatrix.elements[5];
-    mesh.position.set(x * scale, y * scale, -depth).applyQuaternion(camera.quaternion).add(camera.position);
-    mesh.scale.setScalar(.386 * scale * size * Math.max(.01, pop));
+    // Once the podium appears, leave the runner-up and the title clear.
+    // The reveal flash covers the change from the large in-arena ticket.
+    if (camera.userData?.cinematicState?.onStage) {
+      const cornerY = camera.aspect < 1 ? .24 : .61;
+      mesh.position.set(-.82 * camera.aspect * scale, cornerY * scale, -depth);
+      mesh.scale.setScalar(scale * Math.min(.21, .128 * camera.aspect));
+    } else {
+      mesh.position.set(x * scale, y * scale, -depth);
+      mesh.scale.setScalar(.386 * scale * size * Math.max(.01, pop));
+    }
+    mesh.position.applyQuaternion(camera.quaternion).add(camera.position);
     mesh.quaternion.copy(camera.quaternion);
     mesh.rotateZ(still ? -.12 : -.2 + .56 * Math.exp(-t * 6) + .045 * Math.sin(t * 4));
     if (!still) {

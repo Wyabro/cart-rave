@@ -194,7 +194,7 @@ function present(camera, dt, fov, roll = 0) {
   camera.position.copy(pos);
   camera.quaternion.setFromRotationMatrix(s.look.lookAt(pos, aim, UP));
   if (s.roll) camera.rotateZ(s.roll);
-  fov = clamp(fov, cfg.minFov - 2.1, cfg.maxFov);
+  if (!camera.userData.cinematicState?.onStage) fov = clamp(fov, cfg.minFov - 2.1, cfg.maxFov);
   if (camera.fov !== fov) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -506,7 +506,7 @@ export function beginCinematicPodium(camera, targetPos, configOverrides) {
 export function setCinematicPodiumTarget(camera, targetPos) {
   if (getCameraMode(camera) !== CameraMode.CINEMATIC_PODIUM || !finitePoint(targetPos)) return;
   const orbit = camera.userData.cinematicState;
-  if (!orbit) return;
+  if (!orbit || orbit.onStage) return;
   if (orbit.target.distanceToSquared(targetPos) > 4 ** 2) {
     // A winner resolved after the center fallback deserves a new ease-in.
     startBlend(camera, 0.5);
@@ -516,7 +516,28 @@ export function setCinematicPodiumTarget(camera, targetPos) {
 }
 
 export function updateCinematicPodium(camera, dt) {
-  updateOrbit(camera, dt);
+  if (!camera.userData.cinematicState?.onStage) updateOrbit(camera, dt);
+}
+
+// The flash covers the move from the winner's arena position to the stage.
+// Use the same compositor so the next transition starts at this exact pose.
+export function presentVictoryStage(camera, stage, lift, seconds, still) {
+  const orbit = camera.userData.cinematicState;
+  const s = camera.userData.followState;
+  if (!orbit || !s || getCameraMode(camera) !== CameraMode.CINEMATIC_PODIUM) return;
+  orbit.onStage = true;
+  s.transition = null;
+  const pan = smoothstep(seconds, .24, 1.62);
+  const pull = 1 - (1 - clamp((seconds - .15) / 1.86, 0, 1)) ** 3;
+  s.pos.set(-3.8 * (1 - pull), 1.75 + lift * .46 + pull * 1.7, 6.5 + pull * 11.25 + .32 * seconds);
+  s.aim.set(-1.85 * (1 - pull), lift + 1.18 - pull * 1.38, 0);
+  const half = Math.tan((37 - 5 * pull) * DEG2RAD / 2);
+  // Leave the upper third for the title. Retain all four carts on narrow screens.
+  s.aim.y += s.pos.distanceTo(s.aim) * half * .114 * pan;
+  const fov = 2 * Math.atan(half * Math.max(1, (16 / 9) / camera.aspect)) / DEG2RAD;
+  stage.localToWorld(s.pos);
+  stage.localToWorld(s.aim);
+  present(camera, 0, Math.min(fov, 115), still ? 0 : -.032 * (1 - pan));
 }
 
 export function beginDeathCamera(camera, deathWorldPos, waterY = null) {
