@@ -189,6 +189,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     const mid = (edge + laneHalf) / Math.SQRT2;
     const panelMesh = label(art, Math.cos(angle) * mid, 0.013, Math.sin(angle) * mid, 19.4, 19.4, panel.map, true);
     // * The groceries sit under a molded glossy finish, not a paper matte decal.
+    panelMesh.userData.tile = true;
     panelMesh.material.roughness = 0.43;
     panelMesh.rotateZ(-i * Math.PI / 2);
     block(art, Math.cos(angle) * 21, -5, Math.sin(angle) * 21, 8, 7, 8, 0x34786d, 1.6);
@@ -293,7 +294,8 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     const shopType = Math.floor(i / 2) % SHOP_NAMES.length;
     const shop = group(art, Math.sin(angle) * radius, -11.9, Math.cos(angle) * radius, angle + Math.PI);
     block(shop, 0, 0.32, 1.1, 16.8, 0.72, 11.9, 0xd7b38d, 0.31);
-    block(shop, 0, h / 2, 0, 13.5, h, 6.7, tint, 0.38);
+    shop.userData.shopHeight = h;
+    block(shop, 0, h / 2, 0, 13.5, h, 6.7, tint, 0.38).userData.facade = true;
     block(shop, 0, h, 0.2, 14.2, 0.7, 7.1, cream, 0.16);
     if (i % 3 === 0) {
       for (const side of [-1, 1]) {
@@ -413,7 +415,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
       const near = side < 0;
       front.rotation.x = near ? 0.04 : 0.09;
       const top = near ? -1.55 : 0;
-      block(front, 0, (top - 6.8) / 2, 0, halfWidth * 2, 6.8 + top, 0.21, PAPER, 0.09);
+      block(front, 0, (top - 6.8) / 2, 0, halfWidth * 2, 6.8 + top, 0.21, PAPER, 0.09).userData.wrapper = true;
       block(front, 0, top - 0.16, 0, halfWidth * 2 + 0.06, 0.4, 0.47, cream, 0.17);
       sides.push(front);
       const panel = group(bag, side * halfWidth, 0, 0);

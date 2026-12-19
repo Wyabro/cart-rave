@@ -48,7 +48,7 @@ All builder paths below start in src/levels/. Keep the internal IDs stable. Save
 | Sundial Station | zanzibar | [`zanzibarPlatform.js`](../src/levels/zanzibarPlatform.js), [`sundialFinish.js`](../src/levels/sundialFinish.js) and [`sundialArt.js`](../src/levels/sundialArt.js) |
 | Night Shift | rooftop | [`rooftop.js`](../src/levels/rooftop.js) for ramp layout, [`nightShiftCityPlan.js`](../src/levels/nightShiftCityPlan.js) for buildings, windows and neon, [`nightShiftVisuals.js`](../src/levels/nightShiftVisuals.js) for scenery, [`nightShiftEffects.js`](../src/levels/nightShiftEffects.js) for windows, reflections, vent steam and the marquee, [`nightShiftMaterials.js`](../src/levels/nightShiftMaterials.js) for surfaces |
 | Red Rock Rim | slickrockDivide | [`slickrockDivide.js`](../src/levels/slickrockDivide.js), [`slickrockArt.js`](../src/levels/slickrockArt.js), [`slickrockRelief.js`](../src/levels/slickrockRelief.js) and [`slickrockCacti.js`](../src/levels/slickrockCacti.js) |
-| The Last Checkout | Deferred preview | [`lastCheckout.js`](../src/levels/lastCheckout.js) and [`lastCheckoutArt.js`](../src/levels/lastCheckoutArt.js). Keep it out of the current five-arena rotation. |
+| The Last Checkout | Local Solo only | [Materials and paper](../src/levels/checkoutFinish.js), [shops](../src/levels/checkoutMarket.js), [`lastCheckout.js`](../src/levels/lastCheckout.js) and [`lastCheckoutArt.js`](../src/levels/lastCheckoutArt.js). Keep it out of the current five-arena rotation. |
 
 ## Local development
 

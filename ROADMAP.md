@@ -153,7 +153,7 @@ Test three independent switches against the unchanged warehouse. Capture A, B, C
 
 ##### GFX-19 The Last Checkout
 
-- **Receipt storm.** ARENA-06 reopened for local experiments and gameplay tests. Get Wyatt’s approval before integration. Keep the preview out of rotation. Test curling receipts on major impacts, drifting coupons, paper bags and small packaging fragments.
+- **Receipt storm.** Wyatt approved both art passes for local integration. See [GFX-19 checks](docs/planning/gfx19-integration.md). Keep the preview out of rotation. Test curling receipts on major impacts, drifting coupons, paper bags and small packaging fragments.
 - Study paper, fabric, ink and halftone dots. Add cardboard fibers, print imperfections, painted storefronts, enamel signs and glass in `lastCheckout.js` and `lastCheckoutArt.js`. Preserve cream, teal, red and gold. Keep belt direction, seams and stationary tiles clear.
 
 ##### Arena graphics checks

@@ -1,0 +1,76 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as T from "three";
+import { finishCheckout } from "../../src/levels/checkoutFinish.js";
+import { getQualityTier } from "../../src/utils/qualityMode.js";
+
+vi.mock("../../src/utils/qualityMode.js", () => ({ getQualityTier: vi.fn() }));
+
+afterEach(() => vi.unstubAllGlobals());
+
+function build(tier = "high") {
+  getQualityTier.mockReturnValue(tier);
+  const motion = { matches: false };
+  vi.stubGlobal("window", { matchMedia: () => motion });
+  const gradient = { addColorStop() {} };
+  const ctx = new Proxy({ createLinearGradient: () => gradient, createRadialGradient: () => gradient },
+    { get: (target, key) => target[key] ?? (() => {}) });
+  vi.stubGlobal("document", { createElement: () => ({ getContext: () => ctx }) });
+  const root = new T.Group();
+  const lanes = [-1, 1, -1, 1].map(outward => ({ belt: new T.Mesh(), outward }));
+  for (const lane of lanes) root.add(lane.belt);
+  for (let i = 0; i < 14; i++) {
+    const shop = new T.Group();
+    shop.userData.shopHeight = 14;
+    root.add(shop);
+  }
+  const fx = finishCheckout(root, lanes);
+  const carts = [0, 1, 2, 3].map(slotIndex => ({
+    slotIndex, mesh: { position: new T.Vector3(slotIndex, 1, 16) }, body: {},
+  }));
+  const hits = new Map(carts.map(c => [c.slotIndex, { impactSpeed: 15 }]));
+  const [shadows, slips, fragments, bags] = root.children.filter(o => o.isInstancedMesh).slice(-4);
+  const count = () => slips.count + fragments.count + bags.count;
+  const frame = (ms, running = true) => fx.frame(3, ms, carts, hits, running);
+  return { frame, count, motion, hits, carts, shadows, bags, lanes, fx };
+}
+
+describe("Checkout finish", () => {
+  it.each([["low", 8], ["medium", 16], ["high", 32], ["ultra", 32]])(
+    "caps overlapping bursts on %s and does not retrigger an unchanged hit", (tier, pieces) => {
+      const { frame, count, bags, fx } = build(tier);
+      frame(100);
+      expect(count()).toBe(pieces);
+      expect(bags.count).toBe(2);
+      frame(1550);
+      expect(count()).toBe(0);
+      fx.dispose();
+    });
+  it("follows the lane phase and skips absent, falling or respawning carts", () => {
+    const { frame, lanes, carts, shadows, hits, count, fx } = build();
+    carts[0] = null;
+    carts[1].respawnAtMs = 200;
+    carts[2].mesh.position.y = -2;
+    hits.clear();
+    hits.set(3, { impactSpeed: 2 });
+    frame(100);
+    expect(lanes.map(l => l.belt.material.map.offset.y)).toEqual([-.5, .5, -.5, .5]);
+    expect(shadows.count).toBe(1);
+    expect(count()).toBe(0);
+    fx.dispose();
+  });
+  it("clears active paper when motion is reduced or the round stops", () => {
+    const { frame, count, motion, hits, fx } = build();
+    frame(100);
+    expect(count()).toBe(32);
+    motion.matches = true;
+    frame(200);
+    expect(count()).toBe(0);
+    motion.matches = false;
+    frame(300);
+    expect(count()).toBe(0);
+    frame(400, false);
+    frame(500);
+    expect(count()).toBe(0);
+    fx.dispose();
+  });
+});

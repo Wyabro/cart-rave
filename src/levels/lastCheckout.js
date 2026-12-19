@@ -1,3 +1,4 @@
+import { finishCheckout } from "./checkoutFinish.js";
 import * as T from "three";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { gameStore, RoundPhase } from "../stores/gameStore.js";
@@ -171,7 +172,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
     group.rotation.y = i * Math.PI / 2;
     root.add(group);
     const mid = LANE + LENGTH / 2;
-    box(group, 0, 0.008, mid, LANE * 2, 0.016, LENGTH, 0x2d3942);
+    const belt = box(group, 0, 0.008, mid, LANE * 2, 0.016, LENGTH, 0x2d3942);
     for (const side of [-1, 1]) {
       box(group, side * (LANE - 0.30), 0.026, mid, 0.60, 0.030, LENGTH, 0xf5ce89);
     }
@@ -199,7 +200,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
         box(group, side * (LANE + 0.42), 0.030, z, 0.36, 0.030, 1.30, 0x53595a)));
     }
     const chute = art.makeChute(group);
-    lanes.push({ bars, lamps, plates, chute, mouth: 0, bagHitAt: -Infinity, outward: LANE_OUTWARD[i] });
+    lanes.push({ belt, bars, lamps, plates, chute, mouth: 0, bagHitAt: -Infinity, outward: LANE_OUTWARD[i] });
   }
   // Cash register behind the back chute, with an illuminated sign and a mechanical bell.
   const registerZ = -EDGE - 13;
@@ -248,6 +249,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
   const previousBackground = scene.background;
   scene.background = new T.Color(0x94becb);
   scene.add(root);
+  const finish = finishCheckout(root, lanes);
   let warnedDirection = 0;
   // * One phase solve per distinct round second. `update` asks for it once a frame and
   // * `applySurfaceMotion` asks once per cart per physics step — solving it per cart was an
@@ -311,6 +313,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
     const seconds = running ? elapsed() : 0;
     const phase = phaseAt(seconds);
     const now = performance.now();
+    finish.frame(phase.offset, now, options.getCarts?.() ?? [], round.lastHitBy, running);
     if (running && !wasRunning) {
       previousFallPoses.clear();
       art.resetReceipt();
@@ -441,6 +444,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
       config.record.centerHole = previousHole;
       scene.background = previousBackground;
       scene.remove(root);
+      finish.dispose();
       // * Cached box geometries are shared by dozens of meshes, so dispose the unique set
       // * (traverse alone would fire dispose() on the same geometry many times).
       const disposable = new Set(geometries.values());
