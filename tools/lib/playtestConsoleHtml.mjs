@@ -144,7 +144,7 @@ ${PAGE_CSS}
 
     <p class="footer-note">
       Progress stays in this browser (<code>cartClashPlaytestConsole_v3</code>).
-      Cards come from STATUS / BACKLOG <code>Owed: Wyatt playtest</code> — not hand-edited here.
+      See <a href="../PLAYTEST.md">PLAYTEST.md</a> for Steam sessions. Browser checks retain their original IDs.
     </p>
   </div>
 
@@ -307,7 +307,7 @@ ${PAGE_CSS}
     // * localStorage while the source row still said "Owed: Wyatt playtest", so every
     // * regeneration reseeded cards that were already done and they got re-run by hand.
     // * The export has to ask for the close explicitly, before any FAIL work starts.
-    const closable = passes.filter((t) => t.source !== "system");
+    const closable = passes.filter((t) => t.source !== "system" && t.source !== "plan");
     if (closable.length) {
       lines.push("## CLOSE THESE FIRST (agent action, before any FAIL)");
       lines.push("");
@@ -366,7 +366,7 @@ ${PAGE_CSS}
       lines.push("_No cards marked yet._");
       lines.push("");
     }
-    lines.push("_Playtest console — cards from STATUS + BACKLOG_");
+    lines.push("_Playtest console — PLAYTEST.md and browser checks_");
     return lines.join("\\n");
   }
 
@@ -558,7 +558,7 @@ ${PAGE_CSS}
     if (isFinite(ageH) && ageH > 12) {
       var stale = document.getElementById("stale");
       stale.style.display = "block";
-      stale.textContent = "⚠ This console was generated " + agoText(gen) + " — run npm run dashboard for current STATUS/BACKLOG cards.";
+      stale.textContent = "⚠ This console was generated " + agoText(gen) + " — run npm run dashboard for current session cards.";
     }
   } catch (e) { /* ignore */ }
 

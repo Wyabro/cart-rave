@@ -633,7 +633,7 @@ function collectGit(cwd) {
   const head = git(cwd, ["rev-parse", "--short", "HEAD"]);
   const headSubject = git(cwd, ["log", "-1", "--pretty=%s"]);
   const dirtyRaw = git(cwd, ["status", "--porcelain"]);
-  const counts = git(cwd, ["rev-list", "--left-right", "--count", `origin/${branch}...HEAD`]);
+  const counts = git(cwd, ["rev-list", "--left-right", "--count", "@{upstream}...HEAD"]);
   let behind = null;
   let ahead = null;
   if (counts != null) {
@@ -821,7 +821,7 @@ async function collectCaptures(dir) {
     !f.startsWith("battery-") &&
     !f.startsWith("tally-") &&
     !f.endsWith("-meta.json") &&
-    f !== "health.json";
+    !["health.json", "playtest-queue.json", "vitest-report.json", "analytics-summary.json"].includes(f);
 
   /** @type {Map<string, any>} rel bundle path → server sidecar */
   const sidecars = new Map();
@@ -851,6 +851,7 @@ async function collectCaptures(dir) {
         const rel = sub ? `${sub}/${f}` : f;
         const mtime = (await stat(join(surface, f))).mtime;
         const meta = sidecars.get(rel) ?? null;
+        if (!meta && !files.includes(f.replace(/\.json$/, ".png")) && !/^(capture|bug|diag)-/.test(f)) continue;
         candidates.push({
           rel,
           hasPng: files.includes(f.replace(/\.json$/, ".png")),

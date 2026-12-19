@@ -3,15 +3,16 @@
  *
  *   npm run playtest:console     # write .diag-captures/playtest-console.html
  *
- * Also runs inside `npm run dashboard`. Card list is derived from STATUS + BACKLOG
+ * Also runs inside `npm run dashboard`. Card list is derived from PLAYTEST and the browser backlog
  * (Owed: Wyatt playtest); verdicts stay in browser localStorage.
  *
  * Exit 0 = written · 2 = setup error.
  */
 
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
+import { sessionsFromPlan } from "./lib/steamTracking.mjs";
 import { buildPlaytestQueue } from "./lib/playtestQueue.mjs";
 import { renderPlaytestConsoleHtml } from "./lib/playtestConsoleHtml.mjs";
 import { makeLogger, CAPTURE_DIR } from "./lib/harness.mjs";
@@ -46,6 +47,27 @@ function main() {
   const branch = git(["rev-parse", "--abbrev-ref", "HEAD"]);
   const generatedAt = new Date().toISOString();
   const { cards, meta } = buildPlaytestQueue({ statusMd, backlogMd, head, generatedAt });
+
+  const plan = resolve(cwd, "PLAYTEST.md");
+  if (existsSync(plan)) {
+    // B is the browser queue itself. Keep its original IDs and saved verdicts.
+    const sessions = sessionsFromPlan(readFileSync(plan, "utf8")).filter(s => s.id !== "B");
+    const setup = cards.find(c => c.id === "PREFLIGHT");
+    if (setup) Object.assign(setup, {
+      title: "Check the session build", do: "Use the build and devices named in PLAYTEST.md.",
+      steps: ["Record the bundle, hardware and input device.", "For two PCs, check both bundle IDs before play."],
+      tail: "Keep local and production results separate.", expect: "The build matches the selected session.",
+    });
+    cards.splice(setup ? 1 : 0, 0, ...sessions.map(s => ({
+      id: "SESSION-" + s.id, phase: "PLAYTEST", title: s.title,
+      do: "Run session " + s.id + " from PLAYTEST.md.", steps: s.steps.length ? s.steps : [s.summary],
+      context: "", tail: "", expect: "Record each check separately, including any skipped steps.",
+      f8: "session-" + s.id, source: "plan", priority: "Steam",
+      rig: /two pc|second pc|friends|full room/i.test(s.title + " " + s.steps.join(" ")) ? "mp" : "solo",
+      requiresNote: true, notePrompt: "Build, setup and verdict for each check.",
+    })));
+    meta.sources.unshift("PLAYTEST.md sessions");
+  }
 
   for (const w of meta.warnings || []) {
     log(`⚠ ${w.id} (${w.reason}): ${w.detail}`);

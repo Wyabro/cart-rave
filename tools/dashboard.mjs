@@ -22,6 +22,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { collectProjectHealth, compressIssueStatus, issueState, deriveNextAction } from "./lib/projectHealth.mjs";
+import { collectTracking } from "./lib/steamTracking.mjs";
 import { expandSystems, movedSystems } from "./lib/archModel.mjs";
 import { SYSTEMS } from "./lib/archMap.mjs";
 import { parseArgs, makeLogger, CAPTURE_DIR } from "./lib/harness.mjs";
@@ -690,6 +691,15 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const cwd = process.cwd();
   const health = await collectProjectHealth({ cwd });
+  const steam = collectTracking(cwd);
+  health.steam = steam;
+  health.healthVersion = 5;
+  health.browserDigest = health.digest;
+  health.digest = {
+    mission: "Steam 1.0", now: steam.next ?? null,
+    inProgress: steam.active, blockers: steam.board.filter(row => row.state === "Blocked"),
+    openIssues: steam.issues, milestones: steam.milestones.map(m => ({ id: m.id, done: m.done, total: m.checks.length })),
+  };
   // * "What moved this week" — same per-system churn the architecture page shows, so the two
   // * surfaces tell one continuous story. Never fatal (reporter): failure leaves it empty.
   try {
