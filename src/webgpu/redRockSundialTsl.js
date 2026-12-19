@@ -931,7 +931,8 @@ export function createSundialOceanTsl(srcMat, opts) {
 
   const u = {
     uOceanTime: uniform(0.0),
-    uOceanSunDir: uniform(opts.sunDir.clone()),
+    // The seascape updates this vector in place as the sun moves.
+    uOceanSunDir: uniform(opts.sunDir),
     uOceanDetail: uniform(opts.detail),
     uOceanStationRadius: uniform(opts.stationRadius),
     uBoothLegs: uniform(opts.boothLegs ? opts.boothLegs.clone() : new THREE.Vector3()),

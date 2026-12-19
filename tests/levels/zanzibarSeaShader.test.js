@@ -14,6 +14,25 @@ describe("Sundial Station ocean shader & seascape upgrades (SUNDIAL-GFX-SEA-1)",
     setWaterDeathEnvironment(null);
   });
 
+  it("keeps the WebGPU ocean glint aligned as the sunset drifts", async () => {
+    const { createSundialOceanTsl } = await import("../../src/webgpu/redRockSundialTsl.js");
+    const sunDir = new THREE.Vector3(1, 0, 0);
+    const source = new THREE.MeshPhysicalMaterial();
+    const { material, oceanUniforms } = createSundialOceanTsl(source, {
+      sunDir, detail: 1, stationRadius: 34.3, foamMap: null,
+      boothLegs: new THREE.Vector3(), sunDistance: 430, sunHeight: 14,
+    });
+    try {
+      for (const angle of [0.015, -0.015, 0]) {
+        sunDir.set(Math.cos(angle), 0, Math.sin(angle));
+        expect(oceanUniforms.uOceanSunDir.value.toArray()).toEqual(sunDir.toArray());
+      }
+    } finally {
+      material.dispose();
+      source.dispose();
+    }
+  });
+
   it("chains patchSundialOceanMaterial cleanly before waterDeathFx impact ripples", () => {
     const waterMat = new THREE.MeshPhysicalMaterial({ color: 0x102029, ior: 1.333 });
     const sunDir = new THREE.Vector3(0.7, 0, 0.7).normalize();
