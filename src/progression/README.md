@@ -1,16 +1,25 @@
-# Solo Shift Cups | CAMP-01–03
+# Solo Shift Cups | CAMP-01–05
 
 [Developer guide](../../docs/README.md) · [Match rules](../modes/README.md) · [Design](../../docs/planning/shift-cups.md) · [Work order](../../docs/planning/shift-cups-work.md#camp-01)
 
 ## Play the local prototype
 
-1. Use `codex/camp02-03`. Run `npm run dev -- --host 127.0.0.1`. Use the same address and port each time to keep browser saves.
+1. Use `codex/camp04-05`. Run `npm run dev -- --host 127.0.0.1`. Use the same address and port each time to keep browser saves.
 2. Highlight **Solo** on the main menu. Select **Shift Cups** in the mode panel. Selecting Solo directly starts a normal match.
 3. In the employee break room, select **Punch clock** to continue. **Shift schedule** opens difficulty, results and retries. **Locker** opens Customize. The arcade stays locked until the championship win. Selecting a station skips its camera move.
 4. Choose **Free Drive** or press F. Drive with WASD, arrows, stick or triggers. Boost with Space or A. Use Enter or X near a station. Park with Escape or B. Hit the vending machine, the coffee counter or the shelf. Parking restores loose items.
 5. Choose Part-Time, Full-Time or Overtime on the schedule. The Cup starts on Full-Time. Select a match, then **Standings** on the receipt. Replay any finished match or go back to the room.
 
-**Produce Problems** ends at qualification for Gary. The local schedule uses Classic and Blue Light Special in The Storerooms, Checkout Rush on Cart Rave, Classic on Night Shift, then Blue Light Special at home. This keeps Checkout Rush on its supported arena. No public room or arena rotation changes.
+**Produce Problems** ends after Gary’s fight. The local schedule uses Classic and Blue Light Special in The Storerooms, Checkout Rush on Cart Rave, Classic on Night Shift, then Blue Light Special at home. This keeps Checkout Rush on its supported arena. No public room or arena rotation changes.
+
+## Challenge Gary
+
+1. Finish in the top two. Use **Punch clock** or **Challenge Gary** on the schedule. The duel takes place in the east aisle of The Storerooms. The clock allows 150 seconds.
+2. Wait for the throw. Drive into the flying banana to send it back. Ram Gary or return two more bananas to break his crates.
+3. Clear the blue ring before it erupts. After the first burst, hit Gary off the floor. The player must cause his fall. A returned banana can earn a second stamp.
+4. After a loss or quit, continue at the saved phase. Use **Restart fight** for a fresh attempt from phase 1. Win all three phases without a quit or phase retry to earn the no-retry stamp. Both stamps can be earned at any difficulty. Losses and wins stay separate from the four-driver table.
+
+The [host fight](../modes/garyRound.js) reads the [fixed-step decisions](../modes/garyFight.js). The [scene controller](../orchestration/cupDirection.js) keeps travel and arena loading separate from the round start. Select **Skip**, press Escape or use A on a controller. Watching and skipping use the same result. The transformation pauses physics and the round clock. The [recording sheet](../../docs/planning/produce-problems-audio.md) lists the temporary files and their replacements.
 
 ## Follow a result
 
@@ -28,11 +37,11 @@
 
 ## Saves
 
-[Cup saves](cupSave.js) alternate between `cartRaveCupSaveA` and `cartRaveCupSaveB`. Each version 1 record stores a revision, the run and the memories. Read both copies and use the highest valid revision. Do not write over a future version. Retry a failed result save on return to the menu or when the player reopens the schedule. Keep the tab open until the warning clears.
+[Cup saves](cupSave.js) alternate between `cartRaveCupSaveA` and `cartRaveCupSaveB`. Version 2 reads version 1 saves and adds the opening flag, Gary’s record, checkpoint and two stamp flags. A version 1 client stops when it finds a version 2 record. Read both copies and use the highest valid revision. Do not write over a future version. Retry a failed result save on return to the menu or when the player reopens the schedule. Keep the tab open until the warning clears.
 
 A new launch replaces an unfinished attempt. A stale window cannot replace an already saved newer result. A difficulty change in another window can apply to the next match without discarding the current finish. This is a local save. Simultaneous writes are not a network synchronization mechanism.
 
-[Round events](roundEvents.js), the ten-match history, [unlock conditions](../unlockConfig.js) and [permanent unlocks](../stores/unlockStore.js) keep their normal roles. Boss checkpoints, stamps, campaign rewards and the Directory belong to later [campaign tasks](../../docs/planning/shift-cups-work.md).
+[Round events](roundEvents.js), the ten-match history, [unlock conditions](../unlockConfig.js) and [permanent unlocks](../stores/unlockStore.js) keep their normal roles for regular matches. The full stamp card, campaign cosmetics and Directory belong to later [campaign tasks](../../docs/planning/shift-cups-work.md).
 
 ## Verify
 

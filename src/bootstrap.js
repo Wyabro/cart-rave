@@ -621,10 +621,13 @@ export function scheduleIdleWorldWarm(opts) {
     const selectedId = resolveLevelId(storageGet(LEVEL_STORAGE_KEY));
     void ensureWorldBootstrapped(selectedId)
       .then(async () => {
+        // A Cup can own a different arena while its travel scene still covers the menu.
+        // A superseded warm must neither reclaim the Solo arena nor queue a preview.
+        if (idleWorldWarmSuppressed) return;
         if (!isWorldBootstrapped()) {
           await ensureWorldBootstrapped(resolveLevelId(storageGet(LEVEL_STORAGE_KEY)));
         }
-        if (!isWorldBootstrapped() || !getMenuVisible()) return;
+        if (idleWorldWarmSuppressed || !isWorldBootstrapped() || !getMenuVisible()) return;
         if (import.meta.env.DEV) {
           // eslint-disable-next-line no-console
           console.log("[bootstrap] idle world warm done (menu still open)", selectedId);

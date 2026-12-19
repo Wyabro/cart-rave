@@ -1,6 +1,6 @@
 # Shift Cups · Solo campaign decisions
 
-**CAMP-00 · December 19, 2026 · Design agreed with Wyatt.** The local CAMP-01–03 prototype starts in the employee break room and reaches qualification for Gary. Spoilers through the secret ending.
+**CAMP-00 · December 19, 2026 · Design agreed with Wyatt.** The local CAMP-01–05 prototype covers Cart #128’s arrival through the first boss. Spoilers through the secret ending.
 
 Start with [the work order](shift-cups-work.md) for the next build. Use [the cast](shift-cups-cast.md) for art, animation, combat and character lines. Use [story and production](shift-cups-production.md) for scripts, travel, audio and the reveal. See [current code and saves](../../src/progression/README.md).
 
@@ -60,7 +60,7 @@ The parking lot is a special encounter. It adds no public arena or multiplayer s
 1. Play five matches across Classic, Blue Light Special and Checkout Rush. Each chapter has three home matches and two away. The full championship has 30 regular matches and six home bosses.
 2. Give first through fourth place **10 / 7 / 4 / 1** Cup points. Keep knockouts, zone points and banked groceries as separate match statistics. A normal four-place match awards 22 points in total.
 3. After five matches the top two qualify. Let the player replay any finished match. A better place replaces the result for all four carts. A tie or worse place keeps the previous result. Never require a full chapter restart. Show the effect on all four standings. See the [prototype tie rules](../../src/progression/README.md#follow-a-result).
-4. After a boss phase, save a checkpoint. On defeat, offer a phase retry or a voluntary restart of the fight. Remember the loss for dialogue. Track no-retry victories separately from normal wins.
+4. After a boss phase, save a checkpoint. On defeat, offer a phase retry or a voluntary restart of the fight. Remember the loss for dialogue. Quitting keeps the checkpoint. Wyatt confirmed that the no-retry stamp requires one uninterrupted win from phase 1. A full restart gives a fresh chance. A pause alone does not count as a retry.
 5. Save progress across restarts. Keep earned items, memories, challenge credit and accepted results distinct. Returning to ordinary Solo or Friends must leave the championship intact.
 
 **First schedule pitch.** Keep the travel and modes. Verify the available arenas before building it.

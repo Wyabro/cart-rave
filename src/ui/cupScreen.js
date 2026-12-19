@@ -25,6 +25,15 @@ function mount(dialog) {
         </table>
         <p class="cup-hint">1st to 4th earn 10 / 7 / 4 / 1 pts.<br>Points tied? Wins decide, then the last round on the schedule.</p>
         <p class="cup-reaction" role="status"><b></b> <span></span></p>
+        <section class="cup-boss" hidden>
+          <h3>GARY <span></span></h3>
+          <div>
+            <button type="button" data-gary></button>
+            <button type="button" data-restart>Restart fight</button>
+          </div>
+          <p class="cup-hint" data-stamp="clean"><b></b>Win all 3 phases in one attempt.</p>
+          <p class="cup-hint" data-stamp="banana"><b></b>Knock Gary out with his banana.</p>
+        </section>
       </section>
     </div>
     <footer>
@@ -44,9 +53,10 @@ function mount(dialog) {
  *   rows: {id:string, label:string, points:number, wins:number}[],
  *   matches: {arena:string, mode:string, place:number|null, available:boolean}[],
  *   qualified:boolean, difficulty:string, message:string,
+ *   gary?: ReturnType<typeof import("../progression/shiftCups.js").getCupScreenModel>["gary"],
  *   reaction:{speaker:string, text:string}|null
  * }} model
- * @param {{play:(index:number)=>void, difficulty:(value:string)=>void, back:()=>void}} actions
+ * @param {{play:(index:number)=>void, boss?:(restart:boolean)=>void, difficulty:(value:string)=>void, back:()=>void}} actions
  */
 export function renderCupScreen(dialog, model, actions) {
   if (!dialog.querySelector("#cr-cup-title")) mount(dialog);
@@ -56,11 +66,31 @@ export function renderCupScreen(dialog, model, actions) {
 
   dialog.querySelector("h3 span").textContent = `${done} / ${matches.length}`;
   dialog.querySelector(".cup-goal").textContent = qualified
-    ? "QUALIFIED · Gary’s boss round is in development."
+    ? model.gary?.wins ? "CHAPTER COMPLETE · Produce Problems" : "QUALIFIED · Challenge Gary in The Storerooms."
     : done === matches.length
       ? "Outside the top 2. Retry a round to challenge Gary."
       : "Finish in the top 2 to challenge Gary.";
   dialog.querySelector(".cup-message").textContent = model.message || "";
+  const boss = /** @type {HTMLElement} */ (dialog.querySelector(".cup-boss"));
+  const fight = /** @type {HTMLButtonElement} */ (boss.querySelector("[data-gary]"));
+  const restart = /** @type {HTMLButtonElement} */ (boss.querySelector("[data-restart]"));
+  const { gary } = model;
+  boss.hidden = !gary?.available;
+  fight.toggleAttribute("autofocus", !boss.hidden);
+  if (gary?.available) {
+    boss.querySelector("h3 span").textContent = `${gary.wins} W · ${gary.losses} L`;
+    fight.textContent = gary.phase > 1 ? `Retry phase ${gary.phase} ›`
+      : gary.wins ? "Rematch Gary ›" : "Challenge Gary ›";
+    fight.onclick = () => actions.boss(false);
+    restart.hidden = gary.phase === 1;
+    restart.onclick = () => actions.boss(true);
+    for (const [id, earned] of [["clean", gary.cleanWin], ["banana", gary.bananaKO]]) {
+      const stamp = boss.querySelector(`[data-stamp="${id}"]`);
+      stamp.toggleAttribute("data-earned", !!earned);
+      stamp.removeAttribute("data-fresh");
+      stamp.querySelector("b").textContent = earned ? "STAMPED" : "STAMP";
+    }
+  }
 
   const rounds = dialog.querySelector(".cup-rounds");
   matches.forEach(({arena, mode, place, available}, index) => {

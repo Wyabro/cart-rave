@@ -56,6 +56,7 @@ import * as CameraMod from "./camera.js";
 // * through this no-op-by-default table (gameBoot registers the real implementations)
 // * instead of importing them — those static edges are what kept the in-round graph eager.
 import { gameTeardownHooks } from "./orchestration/gameTeardownHooks.js";
+import { cupSceneActive } from "./orchestration/cupDirection.js";
 import { resolveLevelId, prefetchLevelChunks, LEVEL_STORAGE_KEY } from "./levels/index.js";
 import { DEV_UNLOCKS_STORAGE_KEY } from "./unlockConfig.js";
 import { updateLevelLod } from "./utils/levelLod.js";
@@ -551,6 +552,7 @@ async function main() {
   input = Input.setupInput(
     canvas,
     () => {
+      if (cupSceneActive()) return;
       // * On the results/podium screen, Escape (and gamepad B, which dispatches
       // * Escape) backs out to the MAIN MENU instead of opening the pause overlay
       // * on top of the podium — matches the MAIN MENU button's behavior.

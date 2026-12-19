@@ -18,10 +18,29 @@ export const PRODUCE_PROBLEMS = /** @type {const} */ ([
   { levelId: "backrooms", rules: "blueLightSpecial" },
 ]);
 
-/** @typedef {{run: import("./cupRun.js").CupRun, memories: import("./cupMemories.js").CupMemories}} Profile */
+const newBoss = () => ({
+  starts: 0, phase: 1, losses: 0, wins: 0, active: false, cleanWin: false, bananaKO: false,
+});
+
+/** @typedef {ReturnType<typeof newBoss>} Gary */
+/** @typedef {{run: import("./cupRun.js").CupRun, memories: import("./cupMemories.js").CupMemories, openingSeen?: boolean, gary?: Gary}} Profile */
+function validBoss(boss, run) {
+  if (boss === undefined) return true; // Existing Cup
+  if (!boss || run.results.includes(null) || (boss.active && run.active)) return false;
+  const { starts, phase, losses, wins, active, cleanWin, bananaKO } = boss;
+  return [starts, losses, wins].every(n => Number.isSafeInteger(n) && n >= 0)
+    && [active, cleanWin, bananaKO].every(b => typeof b === "boolean")
+    && starts > 0 && wins + losses + Number(active) <= starts
+    && [1, 2, 3].includes(phase) && (wins > 0 || (!cleanWin && !bananaKO));
+}
+
+const bossId = data => data.gary?.active ? `${data.run.runId}:gary:${data.gary.starts}` : null;
+
 /** @param {any} data @returns {data is Profile} */
 export function isCupProfile(data) {
   return isValidCupRun(data?.run) && isValidCupMemories(data?.memories)
+    && (data.openingSeen === undefined || typeof data.openingSeen === "boolean")
+    && validBoss(data.gary, data.run)
     && data.run.results.filter(Boolean).length === data.memories.attempts - data.memories.retries
     && data.run.attempt >= data.memories.attempts + Number(!!data.run.active);
 }
@@ -34,7 +53,9 @@ let revision = 0;
 
 // Separate the live session from standings. The result receipt still belongs
 // to the Cup after the attempt has been consumed and before leaving the arena.
-/** @type {null | {id: string, levelId: string, rules: keyof typeof MODES, difficulty: string, retry: boolean}} */
+/** @type {null | {id: string, levelId: string, rules: keyof typeof MODES, difficulty: string, retry: boolean,
+ * boss?: "gary", phase?: number, losses?: number, outcome?: "victory" | "loss", transform?: boolean,
+ * stamps?: string[]}} */
 let live = null;
 export const getCupMatch = () => live;
 
@@ -80,7 +101,7 @@ function persist(mergeDifficulty = true) {
     // A second window can set the next difficulty while this match runs.
     // Only merge it if this exact attempt still owns the unfinished round.
     if (mergeDifficulty && live && disk.revision > revision && isCupProfile(disk.data)
-      && disk.data.run.active?.id === live.id) {
+      && (disk.data.run.active?.id === live.id || bossId(disk.data) === live.id)) {
       revision = disk.revision;
       profile.run = { ...profile.run, difficulty: disk.data.run.difficulty };
       return persist(false);
@@ -109,6 +130,7 @@ function loadProfile() {
   if (isCupProfile(data)) {
     profile = data;
     if (data.run.active) message = "Unfinished match. Starting a match here replaces that attempt.";
+    if (data.gary?.active) message = "Fight interrupted. Start from phase 1 for the no-retry stamp.";
     if (status === "recovered") message = "Recovered your last valid save.";
     return;
   }
@@ -125,6 +147,8 @@ export function getCupScreenModel() {
   const run = profile?.run ?? createCupRun("preview");
   return {
     message, difficulty: run.difficulty, qualified: isCupQualified(run),
+    showOpening: !!profile && !profile.openingSeen,
+    gary: { ...(profile?.gary ?? newBoss()), available: !!profile && !live && isCupQualified(run) },
     reaction: profile ? getCupReaction(profile.memories) : null,
     rows: getCupStandings(run).map(row => ({ ...row, label: NAMES[row.id] })),
     matches: PRODUCE_PROBLEMS.map(({ levelId, rules }, i) => ({
@@ -133,6 +157,12 @@ export function getCupScreenModel() {
       available: !!profile && !live && (i === 0 || !!run.results[i - 1]),
     })),
   };
+}
+
+export function finishCupOpening() {
+  if (!profile || live || profile.openingSeen) return;
+  profile.openingSeen = true;
+  persist();
 }
 
 export function changeCupDifficulty(difficulty) {
@@ -149,22 +179,94 @@ export function launchCupMatch(index) {
   if (!profile || live) return null;
   const run = beginCupMatch(abandonCupMatch(profile.run), index);
   if (!run.active) return null;
+  const gary = profile.gary && { ...profile.gary, active: false };
+  return startAttempt({ ...profile, run, gary }, {
+    id: run.active.id, difficulty: run.difficulty, retry: !!run.results[index], ...PRODUCE_PROBLEMS[index],
+  });
+}
+
+function startAttempt(next, match) {
   const previous = profile;
-  profile = { ...profile, run };
+  profile = next;
   message = "";
   if (!persist()) {
     if (profile) profile = previous;
     return null;
   }
-  live = { id: run.active.id, difficulty: run.difficulty, retry: !!run.results[index], ...PRODUCE_PROBLEMS[index] };
+  live = match;
   return live;
+}
+
+export function launchGary(restart = false) {
+  if (!profile || live || !isCupQualified(profile.run)) return null;
+  const run = abandonCupMatch(profile.run);
+  const prior = profile.gary ?? newBoss();
+  const gary = { ...prior, active: true, starts: prior.starts + 1, phase: restart ? 1 : prior.phase };
+  const next = { ...profile, run, gary };
+  return startAttempt(next, {
+    id: bossId(next), boss: "gary", phase: gary.phase, losses: prior.losses,
+    levelId: "backrooms", rules: "classic", difficulty: run.difficulty, retry: prior.starts > 0,
+  });
+}
+
+function currentBoss(attemptId) {
+  return live?.boss === "gary" && live.id === attemptId && profile && bossId(profile) === attemptId
+    ? profile.gary : null;
+}
+
+// The launch phase stays fixed for the running fight. Only the saved phase
+// advances. A reload, defeat or pause restart can resume from the new phase.
+export function recordGaryCheckpoint({ attemptId, phase }) {
+  const gary = currentBoss(attemptId);
+  if (!gary || phase !== gary.phase + 1 || phase > 3) return;
+  gary.phase = phase;
+  if (phase === 3) live.transform = true;
+  persist();
+}
+
+export function restartGaryRound(attemptId) {
+  const gary = currentBoss(attemptId);
+  if (!gary) return;
+  live.phase = gary.phase;
+  live.retry = true;
+  live.transform = false;
+}
+
+export function recordGaryResult({ attemptId, phase, won, bananaKO = false }) {
+  const gary = currentBoss(attemptId);
+  if (!gary || phase !== gary.phase || typeof won !== "boolean" || (won && phase !== 3)) return;
+  gary.active = false;
+  live.outcome = won ? "victory" : "loss";
+  live.transform = false;
+  if (won) {
+    gary.wins++;
+    gary.phase = 1;
+    live.stamps = [];
+    if (live.phase === 1 && !gary.cleanWin) {
+      gary.cleanWin = true;
+      live.stamps.push("clean");
+    }
+    if (bananaKO === true && !gary.bananaKO) {
+      gary.bananaKO = true;
+      live.stamps.push("banana");
+    }
+    message = live.stamps.length ? `Gary defeated. ${live.stamps.length === 1 ? "One new stamp" : "Two new stamps"}!`
+      : "Gary defeated. Chapter complete!";
+  } else {
+    gary.losses++;
+    live.phase = phase;
+    live.losses = gary.losses;
+    message = `Gary wins. Retry phase ${phase} or start the fight again.`;
+  }
+  persist();
 }
 
 export function leaveCupMatch() {
   if (!live) return;
   pendingComplaints.clear();
-  if (profile && (profile.run.active || dirty)) {
+  if (profile && (profile.run.active || profile.gary?.active || dirty)) {
     profile.run = abandonCupMatch(profile.run);
+    if (profile.gary) profile.gary.active = false;
     if (persist()) message = "";
   }
   live = null;
@@ -206,7 +308,7 @@ export function recordCupPodium({ attemptId, mode, levelId, slots, playerSlot, w
     matchIndex, order, scores: raw, improved, retry, karenKOs: pendingComplaints.size,
   });
   pendingComplaints.clear();
-  profile = { run: next, memories: updated };
+  profile = { ...profile, run: next, memories: updated };
   message = retry ? (improved ? "New best finish. Standings updated." : "Previous best kept.") : "";
   persist();
 }

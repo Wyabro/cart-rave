@@ -15,6 +15,7 @@ import { noteCupKnockout } from "./carts/cupActors.js";
 import { getRoundClockNowMs } from "./roundClock.js";
 import { ROUND_DURATION_MS } from "../shared/roundConstants.js";
 import { grantLifeCargoForSlot } from "./cargoLoad.js";
+import { updateGaryRound } from "./modes/garyRound.js";
 
 /**
  * Host-local: round-clock stamp of the first frame this host saw Sudden Death
@@ -212,6 +213,11 @@ export function updateGameFlow(deps, context) {
   const isHost = deps.isHost();
   const isTestDrive = deps.detectGameMode?.() === "testdrive";
   const isZoneScoringActive = deps.isZoneScoringActive?.() ?? false;
+
+  // Gary's duel replaces Classic falls, AI boosts, respawns and Sudden Death.
+  if (isHost && getCupMatch()?.boss === "gary" && updateGaryRound(
+    deps, allCarts, roundState, context.roundNowMs ?? getRoundClockNowMs(), ROUND_DURATION_MS,
+  )) return;
 
   if (isHost && roundState.phase === "running") {
     const netSlots = deps.getNetSlots();

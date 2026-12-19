@@ -4,6 +4,8 @@ import { startRamBoost } from "../physics/boost.js";
 
 import { noteSpill } from "../scoring/combatFeedback.js";
 import { getCheckoutRush } from "../modes/checkoutRound.js";
+import { clearGaryFight, getGaryFight, prepareGary } from "../modes/garyRound.js";
+import { getCupMatch } from "../progression/shiftCups.js";
 import * as THREE from "three";
 import { CSS2DObject } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import { RAPIER, isRapierExclusive } from "../physics/rapierInstance.js";
@@ -942,11 +944,15 @@ function makeNameLabel(contentHtml, color) {
 
 function updateNameLabels() {
   const leaderSlot = HUD.getLeaderSlotIndex();
+  // In a two-cart duel the player's tag hides Gary's launchers. The
+  // phase strip identifies Gary and already points toward him.
+  const duel = getCupMatch()?.boss === "gary";
   for (let i = 0; i < allCarts.length; i++) {
     const slot = Netcode.getNetSlots()[i];
     const cart = allCarts[i];
     if (!slot || !cart || !cart.mesh) continue;
     const isHiddenCart =
+      duel ||
       slot.kind === "empty" ||
       cart.mesh.visible === false ||
       cart.isSuddenDeathSpectator === true;
@@ -1035,12 +1041,14 @@ function bootstrapSessionCarts(expectedGen) {
   // * cart bodies only; leave the bootstrap promise latch intact.
   cancelSlotsMaterialWarmup();
   stopAllChargeSfx();
+  clearGaryFight();
   Entities.destroyCarts({ scene, nameLabels });
   clearNpcCartCache();
   allCarts = [];
   setAllCartsRef(null);
   sessionRefs.clearSessionCallbackRefs();
 
+  const boss = Netcode.detectGameMode() === "solo" && getCupMatch()?.boss === "gary";
   const { allCarts: carts, nextPendingMidRoundJoinRespawnConnId } = Entities.initCarts({
     scene,
     world: getWorld(),
@@ -1051,7 +1059,13 @@ function bootstrapSessionCarts(expectedGen) {
     colorHexForSlot: displayColorHexForSlot,
     themeForSlot: (slot) => resolveCartThemeForSlot(slot, { youConnId: Netcode.getYouConnId() }),
     pendingMidRoundJoinRespawnConnId: getPendingMidRoundJoinRespawnConnId(),
-    ...(Netcode.detectGameMode() === "testdrive"
+    ...(boss
+      ? {
+        // The eastern aisle clears the center furniture and all four shafts.
+        spawnForSlot: i => ({ x:10, y:.72, z:i === 0 ? 12 : -9 }),
+        spawnYawForSlot: i => i === 0 ? 0 : Math.PI,
+      }
+      : Netcode.detectGameMode() === "testdrive"
       ? {
         spawnForSlot: () => testDriveSpawnForSlot(0, CONFIG),
         spawnYawForSlot: () => 0,
@@ -1074,6 +1088,7 @@ function bootstrapSessionCarts(expectedGen) {
   // * Slot colors are authoritative: server-provided in multiplayer (accepted verbatim),
   // * and declashed once at init for solo/testdrive. No re-derivation here.
   updateCartMaterialsFromSlots(Netcode.getNetSlots());
+  if (boss) prepareGary(carts[1]);
   sessionRefs.updateNameLabelsRef.current = updateNameLabels;
   updateNameLabels();
   if (Netcode.getIsHost() && !Netcode.getHostSendTimer()) Netcode.startHostSendLoop();
@@ -1096,6 +1111,7 @@ function bootstrapSessionCarts(expectedGen) {
 function destroySessionCarts() {
   cancelSlotsMaterialWarmup();
   stopAllChargeSfx();
+  clearGaryFight();
   Entities.destroyCarts({ scene, nameLabels });
   clearNpcCartCache();
   allCarts = [];
@@ -1105,6 +1121,8 @@ function destroySessionCarts() {
 }
 
 function getAiAxis(now, cart) {
+  const gary = getGaryFight();
+  if (gary && cart?.slotIndex === 1) return gary.axis;
   // * Solo rubberband is host-local AI only — never arm it for multiplayer rooms.
   Simulation.setSoloRubberbandActive(Netcode.detectGameMode() === "solo");
   // * Latch room difficulty once for the host brain (Quickplay → medium; Solo/Friends → store).

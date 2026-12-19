@@ -1,6 +1,8 @@
 import { STORAGE_KEYS, storageRead, storageSet } from "../utils/storage.js";
 
-const VERSION = 1;
+// A version 1 client discards boss progress on its next regular result.
+// Read old profiles, but protect the new fields from older tabs on write.
+const VERSION = 2;
 const SLOTS = [STORAGE_KEYS.cupSaveA, STORAGE_KEYS.cupSaveB];
 
 /** @typedef {(data: unknown) => boolean} Validate */
@@ -22,7 +24,7 @@ function readSlots(validate) {
     try {
       const record = JSON.parse(raw);
       if (record?.version > VERSION) return { current: null, status: "newer" };
-      if (record?.version !== VERSION || !Number.isSafeInteger(record.revision) ||
+      if ((record?.version !== 1 && record?.version !== VERSION) || !Number.isSafeInteger(record.revision) ||
           record.revision < 1 || !validate(record.data)) {
         damaged = true;
       } else if (!current || record.revision > current.revision) {

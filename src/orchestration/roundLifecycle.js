@@ -1,5 +1,5 @@
 import { recordTimerResult } from "../regulation.js";
-import { getCupMatch, rankPodiumSlots, recordCupPodium, resetCupIncidents } from "../progression/shiftCups.js";
+import { getCupMatch, rankPodiumSlots, recordCupPodium, resetCupIncidents, restartGaryRound } from "../progression/shiftCups.js";
 // roundLifecycle.js — countdown → running → podium → rematch (MAIN-1 Lever D)
 // Mechanical extract from main(); round-lifecycle state lives here. Teardown/bridge
 // keys are returned as bound methods for buildSessionBridgeContext (gameSession does not own them).
@@ -128,6 +128,9 @@ export function createRoundLifecycle(deps) {
    * @param {Record<number, number> | null | undefined} scoresSrc
    */
   function recordPodiumStats(winnerSlotIndex, scoresSrc) {
+    // Boss progress belongs to the encounter. Never award a four-cart
+    // result, ordinary challenge credit or personal best for a boss win.
+    if (getCupMatch()?.boss) return;
     const startedAtMs = Number(GameState.getRoundState()?.startedAtMs) || 0;
     const winKey =
       winnerSlotIndex === "draw"
@@ -444,6 +447,15 @@ function updateResultsOverlay() {
     }
     removePodiumSkipListeners();
 
+    const cup = getCupMatch();
+    if (cup?.boss) {
+      // Finish this frame before dismantling the arena. Use the same
+      // destination whether the winner shot played through or was skipped.
+      queueMicrotask(() => {
+        if (getCupMatch() === cup && GameState.getRoundState().phase === "podium") deps.finishCupRound();
+      });
+      return;
+    }
     overlay.style.display = "flex";
     overlay.style.pointerEvents = "auto";
     const isHost = Netcode.getIsHost();
@@ -1118,6 +1130,8 @@ function onHostRestartRoundClick() {
   if (!Netcode.getIsHost()) return;
   const mode = detectGameMode();
   if (mode !== "solo" && mode !== "testdrive") return;
+  const cup = getCupMatch();
+  if (cup?.boss) restartGaryRound(cup.id);
   clearClutchSlowMoLatch();
   cancelLastCartStandingFinish();
   clearRoundCountdownTimeout();

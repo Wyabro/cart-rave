@@ -1,14 +1,16 @@
 // Accessory rigs are presentation state. Keep them out of physics, net slots
 // and the material cache. The cart root survives a shatter and a respawn.
 import { createCupActor } from "./cupCast.js";
+import { cargoFillLevelFor } from "../physics/spill.js";
 
-/** @type {Map<string, "karen" | "kevin" | "wayne">} */
-const rivals = new Map([["Karen", "karen"], ["Kevin", "kevin"], ["Wayne", "wayne"]]);
+/** @type {Map<string, "karen" | "kevin" | "wayne" | "gary">} */
+const rivals = new Map([["Karen", "karen"], ["Kevin", "kevin"], ["Wayne", "wayne"], ["Gary", "gary"]]);
 const actors = new WeakMap();
 
 export function disposeCupActor(cart) {
   const actor = actors.get(cart);
   if (!actor) return;
+  if (actor.bay) actor.bay.scale.y = actor.bayScale;
   actor.rig.dispose();
   actors.delete(cart);
 }
@@ -56,6 +58,19 @@ export function updateCupActor(cart, slot, index, round, traits, retry, now, dt,
     actors.set(cart, actor);
   }
   actor.elapsed += dt;
+  // The stock bay and the prop tray occupy the same basket. Keep the cargo
+  // below the tray, and raise the tray through the same fill levels as the HUD.
+  // Keep the selected basket at full size on the player and Kevin's copy.
+  if (id !== "player" && imitation < 4) {
+    const bay = mesh.userData.themedBasketState?.wrapper ?? cart.cargoBay;
+    if (bay !== actor.bay) {
+      if (actor.bay) actor.bay.scale.y = actor.bayScale;
+      actor.bay = bay;
+      actor.bayScale = bay?.scale.y;
+    }
+    if (bay) bay.scale.y = .38;
+    actor.rig.setFill(cargoFillLevelFor(cart.lifeCargoPoints));
+  }
   actor.rig.update(dt, actor.elapsed, reaction(cart, actor, round, index, now, retry));
   return imitation >= 5;
 }

@@ -49,7 +49,7 @@ describe("Solo championship saves", () => {
 
   it("protects future formats even when this client can read the other slot", () => {
     saveCup(snapshot(1), valid);
-    const future = JSON.stringify({ version: 2, content: "unknown" });
+    const future = JSON.stringify({ version: 3, content: "unknown" });
     localStorage.setItem(cupSaveB, future);
     expect(loadCupSave(valid)).toMatchObject({ data: null, status: "newer" });
     expect(saveCup(snapshot(3), valid)).toBe(false);

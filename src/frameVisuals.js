@@ -289,6 +289,9 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     _cargoCtx.netSlots = netSlotsForFrame;
     _cargoCtx.roundPhase = roundState.phase;
     updateCargoLoad(allCarts, now, _cargoCtx);
+    // Gary carries his own stickered bananas in place of the generic cargo.
+    const bossBay = getCupMatch()?.boss === "gary" && allCarts?.[1]?.cargoBay;
+    if (bossBay?.visible) bossBay.visible = false;
 
     // * The Living Store — host schedules/fires PA directives; every peer ticks expiry.
     updateDirectiveEngine(now);
@@ -398,10 +401,11 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       _hitStopQuat.copy(c.mesh.quaternion);
     }
     let bodyY = _visPos.y;
+    const lift = visualOffset + (c.bossLift ?? 0);
     if (usePhysicsInterp && c.prevPosition && c.prevRotation) {
-      bodyY = syncCartMeshFromPhysics(c, physicsAlpha, visualOffset).bodyY;
+      bodyY = syncCartMeshFromPhysics(c, physicsAlpha, lift).bodyY;
     } else {
-      c.mesh.position.set(_visPos.x, _visPos.y + visualOffset, _visPos.z);
+      c.mesh.position.set(_visPos.x, _visPos.y + lift, _visPos.z);
       c.mesh.quaternion.set(_visRot.x, _visRot.y, _visRot.z, _visRot.w);
     }
     if (hitStopBlending) {

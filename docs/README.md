@@ -18,6 +18,8 @@ Use the [match rules guide](../src/modes/README.md) for scoring, objectives and 
 | Solo campaign | Start here |
 |---|---|
 | First cast and rival reactions | [Cart models](../src/carts/cupCast.js), [in-match animations](../src/carts/cupActors.js) and [pose tests](../tests/carts/cupActors.test.js) |
+| Gary’s encounter | [Combat](../src/modes/garyFight.js), [host integration](../src/modes/garyRound.js), [warnings](../src/modes/garyDisplay.js) and [armor](../src/modes/garyVisuals.js) |
+| Chapter 1 scenes | [Scene playback](../src/ui/cupScene.js), [shots](../src/ui/cupShots.js), [stage](../src/levels/cupDock.js), [actors and camera](../src/ui/cupSceneView.js), [sound](../src/ui/cupSceneSound.js) and [recording sheet](planning/produce-problems-audio.md) |
 | Employee break room | [Stations](../src/ui/breakRoomScreen.js), [camera](../src/ui/breakRoomView.js), [set](../src/levels/breakRoom.js), [free drive](../src/progression/breakRoomDrive.js) and [interaction tests](../tests/ui/breakRoomScreen.test.js) |
 | Local Solo prototype | [Schedule and sessions](../src/progression/shiftCups.js), [standings](../src/progression/cupRun.js), [saves](../src/progression/cupSave.js), [memories](../src/progression/cupMemories.js), [screen](../src/ui/cupScreen.js) and [tests](../tests/progression/) |
 | Decisions, rules and rewards | [26 design decisions](planning/shift-cups.md) |

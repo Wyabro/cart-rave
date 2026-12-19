@@ -2598,7 +2598,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   function isMenuOverlayOpen() {
-    if (document.querySelector("#cr-cup-screen[open], #cr-break-room[open]")) return true;
+    if (document.querySelector("#cr-cup-screen[open], #cr-break-room[open], #cr-cup-scene[open]")) return true;
     return ["cr-customize-screen", "cr-howto-screen", "cr-challenges-screen", "cr-settings-screen"]
       .some((id) => {
         const el = $(id);
@@ -3466,7 +3466,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     show() {
       // The splash can finish after a player has already entered Shift Cups.
       // Closing the other overlays here also blurs the focused station.
-      const inCupMenu = afterLocker || document.querySelector("#cr-cup-screen[open], #cr-break-room[open]");
+      const inCupMenu = afterLocker || document.querySelector("#cr-cup-screen[open], #cr-break-room[open], #cr-cup-scene[open]");
       if (!inCupMenu) {
         closeCustomizeScreen();
         closeHowToScreen();

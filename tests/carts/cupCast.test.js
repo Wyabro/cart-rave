@@ -43,6 +43,24 @@ describe("Chapter 1 cart accessories", () => {
     }
   });
 
+  it("keeps Karen's ticket and coffee inside both basket rims at every fill level", () => {
+    for (const isRave of [true,false]) {
+      const actor = createCupActor("karen", { isRave, complaints:12 });
+      const tray = actor.group.getObjectByName("TicketsAndCoffee");
+      for (const level of [0,1,2,3]) {
+        actor.setFill(level);
+        actor.update(.5,1.37,"hit");
+        actor.group.updateMatrixWorld(true);
+        const bounds = new Box3().setFromObject(tray,true);
+        expect(Math.max(-bounds.min.x,bounds.max.x)).toBeLessThan(isRave ? .7 : .64);
+        expect(bounds.min.z).toBeGreaterThan(isRave ? -1.13 : -1.033);
+        expect(bounds.max.z).toBeLessThan(.89);
+        expect(bounds.max.y).toBeLessThan(1.9);
+      }
+      actor.dispose();
+    }
+  });
+
   it("thickens the complaint binder without adding unlimited geometry", () => {
     const width = complaints => {
       const actor = createCupActor("karen", { complaints });

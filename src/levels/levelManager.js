@@ -50,6 +50,8 @@ let levelRebuildPromise = null;
 let menuPreviewFinalizeId = null;
 /** @type {ReturnType<typeof setTimeout> | null} */
 let menuLevelDebounceId = null;
+/** @type {number | null} */
+let menuPreviewIdleId = null;
 
 /**
  * @typedef {object} LevelManagerDeps
@@ -188,6 +190,10 @@ export function getLevelRebuildPromise() {
 
 /** Clears debounced menu preview timers (e.g. before play-entry bootstrap). */
 export function cancelMenuPreviewTimers() {
+  if (menuPreviewIdleId != null) {
+    cancelIdleCallback(menuPreviewIdleId);
+    menuPreviewIdleId = null;
+  }
   if (menuLevelDebounceId != null) {
     clearTimeout(menuLevelDebounceId);
     menuLevelDebounceId = null;
@@ -421,13 +427,17 @@ export function scheduleMenuLevelPreview() {
     menuLevelDebounceId = null;
     const levelId = resolvePreviewTargetLevelId();
     if (levelId === loadedLevelId) return;
-    const runPreview = () => { void previewMenuLevelIfNeeded(); };
+    const runPreview = () => {
+      menuPreviewIdleId = null;
+      void previewMenuLevelIfNeeded();
+    };
     // * Run geometry swap on idle so picker taps never block the menu UI thread.
     // * Run-6: timeout 900→2000 — the forced-at-900ms swap landed exactly while the
     // * player was still clicking through the picker (the multi-second lobby stalls in
     // * the captures); a longer leash waits for genuine idle far more often.
-    if (typeof requestIdleCallback === "function") {
-      requestIdleCallback(runPreview, { timeout: 2000 });
+    if (typeof requestIdleCallback === "function" && typeof cancelIdleCallback === "function") {
+      if (menuPreviewIdleId != null) cancelIdleCallback(menuPreviewIdleId);
+      menuPreviewIdleId = requestIdleCallback(runPreview, { timeout: 2000 });
     } else {
       runPreview();
     }

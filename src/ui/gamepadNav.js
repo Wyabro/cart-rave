@@ -1,4 +1,5 @@
 import { getActiveGamepad, setInputMode, setUiMode } from "../input.js";
+import { cupSceneActive } from "../orchestration/cupDirection.js";
 import { hapticMenuConfirm, hapticMenuFocus } from "../haptics.js";
 
 let _navActive = true;
@@ -335,6 +336,14 @@ function updateNav(now = performance.now()) {
   const lb = isPressed(4);
   const rb = isPressed(5);
 
+  // Let the scene read skip. Latch held buttons so the same press cannot
+  // also start a match, leave the room or activate a retry.
+  if (cupSceneActive()) {
+    prevDpad = { ...prevDpad, a, b, x, y, start, lb, rb };
+    resetDirectionRepeat();
+    requestAnimationFrame(updateNav);
+    return;
+  }
   if (direction || a || b || x || y || start || lb || rb) {
     setInputMode("gamepad");
   }
@@ -509,7 +518,7 @@ const WASD_DIRS = { KeyW: "up", KeyA: "left", KeyS: "down", KeyD: "right" };
  * @param {KeyboardEvent} e
  */
 function onKeyboardNav(e) {
-  if (!_navActive) return;
+  if (!_navActive || cupSceneActive()) return;
   const typing = isTypingTarget(document.activeElement);
   const dir = ARROW_DIRS[e.code] || (!typing ? WASD_DIRS[e.code] : undefined);
   if (!dir) return;

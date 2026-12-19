@@ -146,6 +146,8 @@ Afterward Derg sometimes joins the player for a quiet sandwich. [Award his playa
 
 ## Voice production
 
+The local Chapter 1 build uses [15 temporary takes and three music briefs](produce-problems-audio.md). Keep the same line IDs when Wyatt replaces the voices. The final score and performances remain open.
+
 **Partial voice acting.** Prioritize introductions, major cinematic exchanges, insults, reactions and boss encounters. Use text and expressions for secondary conversations. Cart #128 has no spoken lines. Keep all voiced dialogue readable with audio off.
 
 1. Codex groups scripts by character. Give each take a permanent line ID, scene and trigger, exact subtitle, direction, target timing and pronunciation notes. Track whether it is temporary or final.

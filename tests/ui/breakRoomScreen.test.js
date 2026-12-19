@@ -14,7 +14,7 @@ const back = () => room.querySelector('[data-action="back"]').click();
 beforeEach(() => {
   document.body.innerHTML = '<dialog id="cr-break-room"></dialog>';
   room = document.getElementById("cr-break-room");
-  actions = { play: vi.fn(), schedule: vi.fn(), locker: vi.fn() };
+  actions = { play: vi.fn(), schedule: vi.fn(), locker: vi.fn(), boss: vi.fn() };
   model = {
     matches: [1, 4, null, null, null].map((place, i) => ({ place, available: i < 3 })),
     rows: [{ id: "karen", wins: 1 }, { id: "player", wins: 1 }], qualified: false, message: "",
@@ -44,6 +44,7 @@ it("resumes at the first unplayed match and disposes the room when play starts",
 it("routes all four stations without awarding the championship for qualification", () => {
   model.matches.forEach(m => { m.place = 1; });
   model.qualified = true;
+  model.gary = { available: true, phase: 2, wins: 0 };
   showBreakRoom(model, "schedule", actions);
   expect(document.activeElement).toBe(button("schedule"));
   expect(room.querySelectorAll("[data-station]")).toHaveLength(4);
@@ -56,9 +57,20 @@ it("routes all four stations without awarding the championship for qualification
   expect(document.activeElement).toBe(button("locker"));
   button("schedule").click();
   showBreakRoom(model, "clock", actions);
+  expect(button("clock").textContent).toContain("Gary · Phase 2");
   button("clock").click();
-  expect(actions.schedule).toHaveBeenCalledTimes(2);
+  expect(actions.schedule).toHaveBeenCalledOnce();
+  expect(actions.boss).toHaveBeenCalledOnce();
   expect(actions.play).not.toHaveBeenCalled();
+});
+
+it("returns to the standings if five finishes left the player outside the top two", () => {
+  model.matches.forEach(m => { m.place = 4; });
+  model.gary = { available: false, phase: 1, wins: 0 };
+  showBreakRoom(model, "clock", actions);
+  button("clock").click();
+  expect(actions.schedule).toHaveBeenCalledOnce();
+  expect(actions.boss).not.toHaveBeenCalled();
 });
 
 it("waits for the player cart, then parks and returns focus to the selected station", async () => {

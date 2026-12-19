@@ -3439,13 +3439,16 @@ export function initNetcode(roomOverride) {
     const colorToSend = resolveServerColorPick();
     const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId } = loadPlayerCustomization();
 
-    if (modeAtConnect === "testdrive") {
+    const boss = modeAtConnect === "solo" && getCupMatch()?.boss === "gary";
+    if (modeAtConnect === "testdrive" || boss) {
       netSlots = declashNpcSlotColors([
         { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle, basketId },
-        { slotId: 1, kind: "empty", connId: null, name: "", color: "blue" },
+        boss ? { slotId: 1, kind: "npc", connId: null, name: "Gary", color: "green" }
+          : { slotId: 1, kind: "empty", connId: null, name: "", color: "blue" },
         { slotId: 2, kind: "empty", connId: null, name: "", color: "green" },
         { slotId: 3, kind: "empty", connId: null, name: "", color: "yellow" },
       ]);
+      if (boss) Object.assign(netSlots[1], { cupPaint: 0x008458, cupStyle: "goldMirror", cupPattern: "classic", basketId: "groceries" });
     } else {
       const cup = getCupMatch();
       const npcNames = cup ? ["", "Karen", "Kevin", "Wayne"] : callbacks.getInitialNpcNames();

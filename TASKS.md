@@ -39,7 +39,7 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 | Order | ID | Owner | Required result |
 |---|---|---|---|
 | 6 | MODE-02 | Codex + Wyatt | Review [Checkout Rush in local Solo](PLAYTEST.md#checkout-rush--mode-02-local-solo). After MODE-01, verify bots, host ownership, score agreement, migration and rematch in Friends before adding arenas. |
-| 7 | CAMP-01–03 | Wyatt + Codex | Review the [local Cup, rivals and break room](PLAYTEST.md#h--shift-cups). Next, build Gary’s encounter in CAMP-04. |
+| 7 | CAMP-01–05 | Wyatt + Codex | Review the [local chapter](PLAYTEST.md#h--shift-cups) through Gary’s defeat. Next, build the collection and Employee Directory in CUSTOM-01. |
 | 8 | ARENA-06 | Wyatt + Codex | **Reopened for local development and tests only.** Verify belts and stationary tiles on both clients. Test all three modes on all six arenas. Test Arena only covers the port. |
 | 9 | GFX-RELEASE | Codex | After the stall checks, compare shadows, surfaces, reflections, effects and grading from the driving camera. Verify 1080p at 60 fps on a named midrange PC, WebGL fallback and saved presets. |
 | 10 | STEAM-PLAY | Codex + Wyatt | Complete the under-one-minute tutorial, controller menus, audio tests, invites, overlay, saves and old-client prompt. Finish a six-arena rotation on two PCs running the Steam build with host changes. |
@@ -49,15 +49,15 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 
 ### Solo campaign queue
 
-**CAMP-00 · Design recorded.** [26 decisions](docs/planning/shift-cups.md) · [Cast](docs/planning/shift-cups-cast.md) · [Story and sound](docs/planning/shift-cups-production.md) · [Work order](docs/planning/shift-cups-work.md) · [Playtest H](PLAYTEST.md#h--shift-cups). [Documentation checks](docs/planning/tasks-archive.md#solo-campaign-planning) passed. The local build reaches qualification. Keep the release order above.
+**CAMP-00 · Design recorded.** [26 decisions](docs/planning/shift-cups.md) · [Cast](docs/planning/shift-cups-cast.md) · [Story and sound](docs/planning/shift-cups-production.md) · [Work order](docs/planning/shift-cups-work.md) · [Playtest H](PLAYTEST.md#h--shift-cups). [Documentation checks](docs/planning/tasks-archive.md#solo-campaign-planning) passed. The local build reaches Gary’s defeat. Keep the release order above.
 
 | ID | Owner | Deliverable |
 |---|---|---|
-| [CAMP-01](docs/planning/shift-cups-work.md#camp-01) | Wyatt + Codex | Local review. Check controller play. Recheck saves with boss checkpoints and rewards later. |
+| [CAMP-01](docs/planning/shift-cups-work.md#camp-01) | Wyatt + Codex | Local review. Check controller play. Check permanent rewards in CUSTOM-01. |
 | [CAMP-02](docs/planning/shift-cups-work.md#camp-02) | Wyatt + Codex | Review the first five models, reactions, complaints and imitation at driving speed. |
 | [CAMP-03](docs/planning/shift-cups-work.md#camp-03) | Wyatt + Codex | Review the employee room, four stations, free drive and secrets with a physical controller. |
-| [CAMP-04](docs/planning/shift-cups-work.md#camp-04) | Codex | Produce Problems, five matches and Gary’s phases. |
-| [CAMP-05](docs/planning/shift-cups-work.md#camp-05) | Codex + Wyatt | Skippable scenes, travel, temporary voices, recordings and music briefs. |
+| [CAMP-04](docs/planning/shift-cups-work.md#camp-04) | Wyatt + Codex | Review Gary’s three phases, checkpoint retries and both stamps. |
+| [CAMP-05](docs/planning/shift-cups-work.md#camp-05) | Codex + Wyatt | Review the skippable scenes. Replace the [temporary audio](docs/planning/produce-problems-audio.md). |
 | [CUSTOM-01](docs/planning/shift-cups-work.md#custom-01) | Codex + Wyatt | Customize, Employee Directory, unlocks and lobby interactions. Review Chapter 1 before expansion. |
 | [CAMP-06](docs/planning/shift-cups-work.md#camp-06) | Codex | Chapters 2–6 with local rivals, boss encounters and clues. |
 | [CAMP-07](docs/planning/shift-cups-work.md#camp-07) | Codex | Two ending paths, secret encounter and credits. |
@@ -97,9 +97,11 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 | SIM-01 | Codex | Review | [Codex self-review and evidence](docs/planning/sim-01-handoff.md). Local e7f9b9ac. 9,000-step Node match, 3,138 tests, build and both live checks passed. All 11 replay outcomes unchanged. Storerooms step 5,259 remains open. Wyatt and independent reviewer next for two-PC feel and sound. |
 | STAB-19 | Codex | Review | #19, 21–23. Server rolling limit, round-end warning, cart warmup cancellation and ram step guard. Codex self-review. Four regressions reproduced. QA 3131 and build index-hyfkgWHo passed. Chrome rematch timed out and Worker stopped responding. Isolated Chromium match and rejoin passed 26/26 (.diag-captures/stab19-iso.log). #20 has one boot. #24 stays with GFX-13 pending measurements. |
 | MODE-02 | Codex + Wyatt | Review | [Cart Rave Solo](src/modes/README.md#three-point-steals-on-hard). Steals pay 3 or 4 from the leader. Shared Classic spill effects. Twelve Hard rounds, 1,110 correct deliveries. Frequent chase 60.3 vs collection 52.3. Build and 452 focused tests passed. Existing GFX-ROOM tracking failure and bot replay step 40 remain. Wyatt checks controller, sound and blocked camera view. |
-| CAMP-01 | Codex | Review | [Local build and evidence](docs/planning/shift-cups-work.md#camp-01) on codex/camp01. Five matches, three modes, retries, difficulty, qualification and save recovery. Codex self-review, 3,325 tests, replay regression and build passed. Wyatt checks [controller play](PLAYTEST.md#h--shift-cups). Independent playtest, boss and reward saves remain open. |
-| CAMP-02 | Codex | Review | [Cast and memories](docs/planning/shift-cups-work.md#camp-02) on codex/camp02-03. Five models, KO history, imitation, respawn and old saves. Codex self-review, 3,360 tests, standard replays and client build passed. Wyatt checks readability. Boss scale and scene timing follow in CAMP-04–05. |
+| CAMP-01 | Codex | Review | [Local build and evidence](docs/planning/shift-cups-work.md#camp-01). Five matches, three modes, retries, difficulty, qualification and save recovery. Boss saves passed in CAMP-04. Wyatt checks [controller play](PLAYTEST.md#h--shift-cups). Permanent rewards and independent playtest remain open. |
+| CAMP-02 | Codex | Review | [Cast and memories](docs/planning/shift-cups-work.md#camp-02). Four animated frames, Karen’s ticket dispenser, Kevin’s gear, Wayne’s scanner and Gary’s produce. Model and cart checks passed. Wyatt reviews motion. |
 | CAMP-03 | Codex | Review | [Room and controls](docs/planning/shift-cups-work.md#camp-03) on codex/camp02-03. Four stations, free drive, trophies, miniature Gary, coffee and window cameo. Local Chrome and simulated pad passed. Wyatt checks [playtest H](PLAYTEST.md#h--shift-cups). Endings, arcade unlock and independent playtest remain open. |
+| CAMP-04 | Codex | Review | [Produce Problems](docs/planning/shift-cups-work.md#camp-04) on codex/camp04-05. Fixed the Solo arena race. Five timed results, checkpoint retry, both stamps, Full-Time keyboard win and return to Solo passed. Codex self-review and QA passed. Wyatt checks balance and controls. |
+| CAMP-05 | Codex | Review | [Scenes and sound](docs/planning/shift-cups-work.md#camp-05). Opening, travel, Gary and ending scenes. Local playback, skips, temporary voices, mute and reduced motion passed. Wyatt reviews cuts, speakers and [recording briefs](docs/planning/produce-problems-audio.md). Final audio remains open. |
 | MODE-03 | Codex | Deferred | Consider Aisle Sprint and dedicated tracks after launch. |
 | MKT-01 | Wyatt + Codex | Ready | Follow the [wishlist plan](ROADMAP.md#free-steam-wishlist-campaign). Wyatt approves outreach. Record four weekly reports of visits and wishlist additions. Choose which channels to keep. |
 | STEAM-01 | Wyatt | Ready | Start Steamworks onboarding privately. Arrange a second Windows PC. Target $5.99–$7.99 USD. Wyatt will choose the final price after external playtesting. At Steam launch, retire the public browser game and retain private browser builds for development and testing. |

@@ -2,8 +2,9 @@
 // bootstrapIdleWarm.test.js — BOOT-PERF-1 gen-cancel for mid-flight arena retarget.
 // bootstrap.js transitively touches DOM via cartRaveGltf → touchControls; happy-dom required.
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  enterPlayMode,
   ensureWorldBootstrapped,
   getWorldBootstrapGen,
   getWorldBootstrapTarget,
@@ -11,7 +12,13 @@ import {
   isWorldBootstrapped,
   isWorldBootstrapInFlight,
   resetWorldBootstrapForTest,
+  scheduleIdleWorldWarm,
 } from "../../src/bootstrap.js";
+
+vi.mock("../../src/carts/cartRaveGltf.js", () => ({ prefetchRaveGltf: async () => {} }));
+vi.mock("../../src/ui/loadingScreen.js", () => ({
+  withModeEntryLoading: run => run(() => {}),
+}));
 
 describe("ensureWorldBootstrapped gen-cancel (BOOT-PERF-1)", () => {
   /** @type {string[]} */
@@ -55,7 +62,31 @@ describe("ensureWorldBootstrapped gen-cancel (BOOT-PERF-1)", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
     resetWorldBootstrapForTest();
+  });
+
+  it("keeps the Cup arena when a menu warm completes under a travel scene", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("requestIdleCallback", run => run());
+    const preview = vi.fn();
+    scheduleIdleWorldWarm({
+      getMenuVisible: () => true,
+      getIdleWarmRenderer: () => null,
+      scheduleMenuLevelPreview: preview,
+      prefetchLevelChunks: async () => {},
+      prefetchAnnouncerSfx: () => {},
+    });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(isWorldBootstrapInFlight()).toBe(true);
+    expect(getWorldBootstrapTarget()).not.toBe("backrooms");
+    const play = enterPlayMode({ levelId: "backrooms", commitMenuHidden: false });
+    releasePhysics?.();
+    await play;
+    expect(getWorldBootstrapTarget()).toBe("backrooms");
+    expect(loaded).toEqual(["backrooms"]);
+    expect(preview).not.toHaveBeenCalled();
   });
 
   it("loads the explicit selected arena", async () => {

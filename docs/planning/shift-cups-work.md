@@ -2,12 +2,12 @@
 
 [Steam roadmap](../../ROADMAP.md#solo-campaign) · [Task board](../../TASKS.md#solo-campaign-queue) · [Design](shift-cups.md) · [Cast](shift-cups-cast.md) · [Story and sound](shift-cups-production.md) · [Future playtests](../../PLAYTEST.md#h--shift-cups)
 
-**CAMP-01 through CAMP-03 are in local review on `codex/camp02-03`.** Use [the prototype guide](../../src/progression/README.md) for the current test route. CUSTOM-01 covers Customize and its rewards. Keep release decisions with Wyatt.
+**CAMP-01 through CAMP-05 are in local review on `codex/camp04-05`.** Use [the prototype guide](../../src/progression/README.md) for the current test route. CUSTOM-01 covers Customize and its rewards. Keep release decisions with Wyatt.
 
 ## Start here
 
 1. Read the [26 decisions](shift-cups.md#the-26-decisions). Check [current assignments](../../TASKS.md#next) and the actual branch. The first campaign implementation task is [CAMP-01](#camp-01). The first player milestone is the complete **Produce Problems** chapter.
-2. Review the first cast, employee room and qualification on the local schedule. Next, build Gary’s encounter. Follow MODE-01 and MODE-02 checks before expanding modes. Leave Quickplay Classic. Keep The Last Checkout local.
+2. Review the first cast, employee room, qualification, Gary’s encounter and the skippable scenes. Next, connect the collection and rewards in CUSTOM-01. Follow MODE-01 and MODE-02 checks before expanding modes. Leave Quickplay Classic. Keep The Last Checkout local.
 3. Use one active assignment per session. Codex owns implementation, test automation and self-review. Wyatt owns game feel, character approvals, final recordings, music and release. Track independent review separately.
 4. Use the [work guide](../guides/work-cycle.md) and [control flow](../reference/control-flow.md). When behavior changes, follow the [replay guide](../guides/replays.md). Keep real scoring and multiplayer tests. Check camera, art and effects from the driving view.
 5. Save build, branch, chapter, match, difficulty, device, result and evidence against the same ID. Keep failed checks open. Leave story spoilers out of public claims.
@@ -36,7 +36,8 @@ Build the rules, then the small set of actors and spaces this route needs. CAMP-
 - [x] Pass a four-cart three-mode Cup with the 10/7/4/1 table. Test qualification in second and failure in third. Test a tie at the boundary and a changed cart slot.
 - [x] Retry a single match. Replace all four places only on a better player finish. Keep the previous result on a tie or lower finish. Never add a sixth result. Ignore duplicate deliveries. Test an interrupted write.
 - [x] Restore regular matches, rival memories and difficulty. Change difficulty between matches. Reenter ordinary Solo, Friends and Test Drive without leaking Cup state.
-- [ ] Check the [local route](../../PLAYTEST.md#h--shift-cups) with a physical controller. Restore boss checkpoints and earned campaign rewards when CAMP-04 and CUSTOM-01 supply them.
+- [x] Read old Cup saves and restore boss checkpoints and stamps. See [CAMP-04](#camp-04).
+- [ ] Check the [local route](../../PLAYTEST.md#h--shift-cups) with a physical controller. Verify permanent rewards in CUSTOM-01.
 
 **Local proof · December 19, 2026.** Branch `codex/camp01` includes the Cart Rave Solo Checkout Rush prototype at `6eb73f9b`. One full Chrome match reached the receipt. Five accelerated matches with controlled scores put the player third on 23. Winning a replay of match 1 moved the player to second on 32. The four carts still shared 110 points. A reload restored qualification. The original Solo arena and difficulty returned. Two local Friends clients entered a match. Test Drive had one cart. See [the tests](../../tests/progression/) and [result flow](../../src/progression/README.md#follow-a-result).
 
@@ -49,7 +50,9 @@ Build the rules, then the small set of actors and spaces this route needs. CAMP-
 - [x] Use Karen, Kevin and Wayne in all five matches. Assign three existing bot profiles. Remember standings and retries across reloads. Show a text reaction on the schedule.
 - [x] Inspect all five [accessory models](../../src/carts/cupCast.js) from the front, side and rear. Check four carts, reduced motion, reactions and falls. Keep rival physics standard.
 - [x] Replay a result deliberately, then send the same result twice. Karen remembers real incidents once. Kevin’s imitation survives a restart. Check rivals after a change of player appearance.
-- [ ] Wyatt reviews readability and personality at driving speed. Check Gary at boss scale in CAMP-04. Check the poses in scenes in CAMP-05. The fallback wire basket can partly cover Kevin’s rear decal.
+- [ ] Wyatt reviews readability and personality at driving speed and in scenes. The fallback wire basket can partly cover Kevin’s rear decal.
+
+**Second model pass · December 19, 2026.** Each custom frame replaces the stock glasses. [Face animation](../../src/carts/cartFace.js) drives the frames. Kevin switches to the player’s frames at imitation step three. Karen now carries a red **TAKE A NUMBER** dispenser, ticket 001, her binder and coffee. Kevin has detailed cans and a trophy. Wayne has taped and labeled parcels with a scanner in its cradle. Gary has three rows of bananas in a crate, a separate gold rim and a black tie with a banana clip. Check front, side and rear views. [Cart tests](../../tests/carts/cupCast.test.js) check both cart bodies and the dispenser at each cargo level. Chrome checks covered expressions, a forced fall and respawn. The player’s rear tag stays readable with bloom.
 
 **Local proof · December 19, 2026.** Chrome showed all four rigs in The Storerooms. A controlled hit and fall produced one complaint. Karen returned with her accessories. An accelerated podium and reload preserved the complaint and Kevin’s paint through a Blue Light boost. A separate version 1 save with five wins over Kevin loaded in Checkout Rush. He matched green paint, Bolt, green mirror glasses and Jackpot. All four labels stayed distinct. Tests cover Kevin’s expression, old saves, retries and duplicate credit. Existing bot profiles still drive these rivals.
 
@@ -67,15 +70,28 @@ Build the rules, then the small set of actors and spaces this route needs. CAMP-
 
 **Produce Problems gameplay.** Integrate CAMP-01–03 and the required mode coverage. Start from the punch clock. Test both home and away transitions before adding the final edit.
 
-- [ ] Play five actual matches with the same rivals. Verify top-two entry and correction of a failed qualification. Take no points from a cutscene.
-- [ ] Teach a banana redirect, break produce armor, survive refrigeration and force Gary out. Save a phase, lose, resume and win. Also prove a clean victory. Check dialogue counters and challenge credit.
+- [x] Play five actual matches with the same rivals. Verify top-two entry and correction of a failed qualification. Take no points from a cutscene.
+- [x] Teach a banana redirect, break produce armor, survive refrigeration and force Gary out. Save a phase, lose, resume and win. Also prove a clean victory. Check dialogue counters and challenge credit.
+- [ ] Wyatt checks the cues, recovery time, difficulty and controller feel. Independent playtest remains open.
+
+**Rules.** The [fight](../../src/modes/garyFight.js) uses the existing 150-second clock in The Storerooms. The [host](../../src/modes/garyRound.js) controls two carts. The other slots stay disabled. [The save](../../src/progression/shiftCups.js) tracks attempts, wins, losses, checkpoints and two stamps separately from the table. A quit keeps the saved phase. A win from phase 2 or 3 cannot earn the no-retry stamp. Restart from phase 1 and win in one fight for a fresh chance. A banana knockout can earn the other stamp from any checkpoint. Both work at any difficulty.
+
+**Local proof · December 19, 2026.** A Chrome run with controlled scores and falls covered five results, a loss, reload, phase 2 retry, victory without a clean stamp and a fresh attempt with both stamps. The transformation stopped the match clock. During separate timed matches, an old Solo arena load overrode three scheduled arenas. The result guard correctly rejected these finishes. [The regression test](../../tests/orchestration/bootstrapIdleWarm.test.js) reproduced the late load. Play now cancels pending previews and owns the arena through travel.
+
+**Timed retest.** Chrome ran each 150-second match on Part-Time with Karen, Kevin and Wayne. The five profiles had Sundial Station selected for ordinary Solo. Matches 2 through 5 started with earlier results in the save. Each run skipped travel early, loaded the correct arena and saved a real finish. The score totals for Cart #128 were 17, 8, 0, 0 and 0. The separate accelerated route used one profile for the full schedule. See [CAMP-01](#camp-01) for a qualification change on retry.
+
+**Full-Time test and Codex self-review.** A separate Chrome run on High used a qualified version 1 save. Timed keyboard input returned four bananas, broke both crates and escaped the blue ring. The last return knocked Gary off the floor. The test read the positions to time the keys. It made no changes to the fight state or score. Both stamps appeared once. Ordinary Solo restored four carts and removed Gary’s display. A second code pass checked pause restart, checkpoint recovery and cart cleanup. Local QA passed 3,394 tests plus Classic (200 steps), host (600) and Blue Light (9,000) replay checks. The existing MODE-02 difference is outside these recordings.
 
 ### CAMP-05
 
 **Cinematics, voice and sound.** Produce the [opening, travel and Gary scenes](shift-cups-production.md) for CAMP-04. Extend the same checks to each later chapter. Wyatt supplies the final performances and tracks as each brief is ready.
 
-- [ ] Compare a first watch, a repeat, an early skip and a late skip with the next arena still loading. Match state, reward count, focus and camera must agree.
-- [ ] Replace a temporary line without rebuilding the scene. Check subtitles, animation timing, reduced flashes, a muted run, speakers and loading pauses. Keep the final audio inventory and credits current.
+- [x] Compare a first watch, a repeat, an early skip during loading and a late skip. Verify the resulting match and reward count.
+- [ ] Review focus, camera cuts and sound with a physical controller during a slow load.
+- [x] Replace a temporary line without rebuilding the scene. Check subtitles, animation timing, reduced flashes, mute and loading pauses.
+- [ ] Wyatt checks speakers, controller timing and the edit. Replace the temporary voices and music before release. Keep the final audio inventory and credits current.
+
+**Local proof · December 19, 2026.** [Scenes](../../src/ui/cupScene.js) use the live cart designs on the [loading dock](../../src/levels/cupDock.js). The [shot list](../../src/ui/cupShots.js) varies with rank, losses, complaints, imitation and retries. The attendant appears without a name. Chrome covered keyboard, simulated controller, landscape and portrait, reduced motion, a slow first frame and mute. A longer replacement take extended its shot. The [recording sheet](produce-problems-audio.md) lists 15 temporary local voices and the music briefs. No final performances or tracks are included.
 
 ### CUSTOM-01
 
@@ -129,7 +145,7 @@ These are proposals for their owning tasks. A decision here should never erase a
 | When | Proposal or decision needed |
 |---|---|
 | CAMP-01 | Review the prototype tie rules. The receipt orders tied scores. A full draw leaves the match open. Table ties use wins, then the last completed match in schedule order. The better-place retry rule is confirmed. |
-| CAMP-04 | Autosave completed boss phases. Define clean-win eligibility after an interrupted fight. Preserve permanent grants on campaign restart. |
+| CUSTOM-01 | Preserve permanent grants on campaign restart. The uninterrupted win rule is set in [CAMP-04](#camp-04). |
 | CAMP-04 and CAMP-06 | Settle exact schedules, themed event limits, attack cues, phase counts and tuning in play. Verify loading before promising continuous travel. |
 | CUSTOM-01 and CAMP-08 | Set final component, basket, foil and personal challenge goals. Define 100% and any optional collector or difficulty badges. Keep every character attainable at every difficulty. |
 | CAMP-08 | Decide the consequence of a boss loss, boss pool before secret discovery, earlier milestone rewards and whether a milestone counts on entering or completing the round. Keep Derg’s identity hidden. |

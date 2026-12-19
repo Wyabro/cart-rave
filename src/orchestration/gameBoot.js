@@ -110,6 +110,7 @@ import { armSpillBoost, grantLifeCargoForSlot, shiftCargoLatchBy, stripLifeCargo
 import { initBlueLight, getBlueLightView, getZoneWireState, applyZoneWireState } from "../modes/blueLightSpecial.js";
 import { getActiveRulesetId } from "../modes/ruleset.js";
 import { getCupMatch } from "../progression/shiftCups.js";
+import { showCupScene } from "./cupDirection.js";
 import { initCheckoutRush, getCheckoutRush } from "../modes/checkoutRound.js";
 import { clearCheckoutVisuals } from "../modes/checkoutVisuals.js";
 import {
@@ -439,7 +440,7 @@ export function bootGameSystems(ctx) {
       bags: rush.bags.map(({ x, z, owner, former, ready, leaderDrop }) => ({ x, z, owner, former, ready, leaderDrop })),
     };
   });
-  const isObjectiveRound = () => getCheckoutRush() !== null || getBlueLightView() !== null;
+  const isObjectiveRound = () => getCheckoutRush() !== null || getBlueLightView() !== null || getCupMatch()?.boss === "gary";
   initAnnouncerDirector({
     announce,
     getNetSlots: () => Netcode.getNetSlots(),
@@ -752,6 +753,7 @@ export function bootGameSystems(ctx) {
 
   // * MAIN-1 Lever D: countdown → running → podium → rematch lives in roundLifecycle.
   const round = createRoundLifecycle({
+    finishCupRound,
     camera,
     gameCtx,
     teleportCartToSpawn,
@@ -1568,13 +1570,37 @@ export function bootGameSystems(ctx) {
   });
 
 
-  resultsUi.playAgain.addEventListener("click", () => {
-    if (!getCupMatch()) return onHostPlayAgainClick();
+  function finishCupRound() {
+    const match = getCupMatch();
+    if (!match) return;
     podiumAutoContinue.clear();
     gameSession.returnToMenu({ reason: "results" });
-    document.getElementById("cr-cup-screen")?.dispatchEvent(new Event("cup-standings"));
+    document.getElementById("cr-cup-screen")?.dispatchEvent(new CustomEvent("cup-standings", { detail: match }));
+  }
+  resultsUi.playAgain.addEventListener("click", () => {
+    if (!getCupMatch()) return onHostPlayAgainClick();
+    finishCupRound();
   });
 
+  let transforming = false;
+  async function showTransformation(match) {
+    transforming = true;
+    match.transform = false;
+    handleSoloPauseOverlay(true);
+    Input.setUiMode(true);
+    Input.setTouchControlsVisible(false);
+    stopAllChargeSfx();
+    try {
+      await showCupScene("refrigeration", { ...match, phase: 3 });
+    } finally {
+      transforming = false;
+      if (getCupMatch() === match) {
+        handleSoloPauseOverlay(false);
+        Input.setUiMode(false);
+        if (isTouchDevice()) Input.setTouchControlsVisible(true);
+      }
+    }
+  }
 
   // --- Simulation loop (fixed timestep) ---
   const loopState = createGameLoopState();
@@ -1680,6 +1706,7 @@ export function bootGameSystems(ctx) {
     scaleDt: (rawDt) => applySlowMoToDt(gameCtx.getSlowMoDeps(), rawDt),
     shouldSkipTiming: () => {
       if (refs.menuVisible) return true;
+      if (transforming) return true;
       // * BOOT-TBT-1 yields inside initArena / cart bootstrap. Stepping Rapier
       // * during those holes double-borrows the WASM world on joiners (aliasing panic).
       if (isRapierExclusive()) return true;
@@ -1692,6 +1719,11 @@ export function bootGameSystems(ctx) {
       if (HUD.isEscOverlayVisible()) {
         const mode = Netcode.detectGameMode();
         if (mode === "solo" || mode === "testdrive") return true;
+      }
+      const cup = getCupMatch();
+      if (cup?.transform && GameState.getRoundState().phase === "running") {
+        void showTransformation(cup);
+        return true;
       }
       return false;
     },

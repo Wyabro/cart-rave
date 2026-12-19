@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-19T20:29:07.265Z",
-    "commit": "1223e2cb"
+    "at": "2026-12-19T21:28:18.676Z",
+    "commit": "5f639662"
   },
-  "source_digest": "f5597efa",
+  "source_digest": "a51407cd",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -57,6 +57,7 @@
         "src/main.js",
         "src/orchestration/cartIdentity.js",
         "src/orchestration/cartOrchestration.js",
+        "src/orchestration/cupDirection.js",
         "src/orchestration/gameBoot.js",
         "src/orchestration/gameSession.js",
         "src/orchestration/gameTeardownHooks.js",
@@ -70,7 +71,7 @@
         "src/utils/desktopBridge.js",
         "src/utils/inviteUrl.js"
       ],
-      "file_count": 17,
+      "file_count": 18,
       "edges": [
         {
           "to": "networking-client",
@@ -113,13 +114,17 @@
         "src/modes/checkoutRound.js",
         "src/modes/checkoutRush.js",
         "src/modes/checkoutVisuals.js",
+        "src/modes/garyDisplay.js",
+        "src/modes/garyFight.js",
+        "src/modes/garyRound.js",
+        "src/modes/garyVisuals.js",
         "src/modes/ruleset.js",
         "src/regulation.js",
         "src/roundClock.js",
         "src/utils/frameBudget.js",
         "src/utils/podiumEndLatch.js"
       ],
-      "file_count": 16,
+      "file_count": 20,
       "edges": [
         {
           "to": "physics-simulation",
@@ -343,6 +348,7 @@
         "src/levels/checkoutLayout.js",
         "src/levels/checkoutMarket.js",
         "src/levels/classicRecord.js",
+        "src/levels/cupDock.js",
         "src/levels/index.js",
         "src/levels/lastCheckout.js",
         "src/levels/lastCheckoutArt.js",
@@ -366,7 +372,7 @@
         "src/levels/zoneCandidates.js",
         "src/sceneExtras.js"
       ],
-      "file_count": 31,
+      "file_count": 32,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -531,7 +537,11 @@
         "src/ui/cartPreview.js",
         "src/ui/cartPreviewGltf.js",
         "src/ui/centerStage.js",
+        "src/ui/cupScene.js",
+        "src/ui/cupSceneSound.js",
+        "src/ui/cupSceneView.js",
         "src/ui/cupScreen.js",
+        "src/ui/cupShots.js",
         "src/ui/gamepadNav.js",
         "src/ui/gamepadTextEntry.js",
         "src/ui/graphicsToggles.js",
@@ -552,7 +562,9 @@
         "src/ui/styles/announcer.css",
         "src/ui/styles/breakRoom.css",
         "src/ui/styles/cart-rave-menu.css",
+        "src/ui/styles/cupScene.css",
         "src/ui/styles/cupScreen.css",
+        "src/ui/styles/garyFight.css",
         "src/ui/styles/global.css",
         "src/ui/styles/hud.css",
         "src/ui/styles/pauseOverlay.css",
@@ -562,7 +574,7 @@
         "src/ui/updatePrompt.js",
         "src/utils/edgeDanger.js"
       ],
-      "file_count": 41,
+      "file_count": 47,
       "edges": [
         {
           "to": "boot-and-orchestration",

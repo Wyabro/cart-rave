@@ -108,14 +108,119 @@ describe("Shift Cup actor lifecycle", () => {
 
 function makeFace() {
   const mesh = new THREE.Group();
+  mesh.userData.isRaveGltf = true;
+  const model = new THREE.Group();
+  model.name = "RaveGltfModel";
+  model.scale.setScalar(2.7);
+  const visor = new THREE.Mesh();
+  visor.name = "SunglassesVisor";
+  visor.position.y = 1;
   const mouth = new THREE.Mesh();
   mouth.name = "tripo_part_7";
   mouth.morphTargetDictionary = { charge: 0, boost: 1, hop: 2, hit: 3, fall: 4 };
   mouth.morphTargetInfluences = [0, 0, 0, 0, 0];
-  mesh.add(mouth);
+  mesh.add(mouth, model, visor);
   bindCartFace(mesh);
-  return { mesh, mouth };
+  return { mesh, mouth, visor };
 }
+
+it.each(["Gary","Karen","Kevin","Wayne"])("replaces the visor on %s and follows all five mouth blends", name => {
+  const cart = makeFace();
+  const slot = { kind: "npc", name };
+  frame(cart, {slot});
+  const glasses = cart.mesh.getObjectByName("EyewearTrim");
+  const pivot = glasses.parent;
+  expect(cart.visor.visible).toBe(false);
+  expect(cart.mouth.visible).toBe(true);
+  const poses = [
+    {isChargingBoost: true}, {lastRamBoostTimeMs: 2000}, {lastHopAtMs: 3000},
+    {lastRamTimeMs: 4000}, {fallEntryTimeMs: 5000},
+  ];
+  for (const [index, model] of poses.entries()) {
+    const start = 1000*(index+1);
+    updateCartFace(cart,start,true,model);
+    for (const dt of [42,220]) {
+      updateCartFace(cart,start+dt,true,model);
+      expect(pivot.position.y).toBeCloseTo(2.7*(cart.visor.position.y-1),6);
+      expect(pivot.rotation.x).toBeCloseTo(cart.visor.rotation.x,6);
+    }
+    expect(pivot.position.y).not.toBe(0);
+    expect(cart.mouth.morphTargetInfluences[index]).toBe(1);
+  }
+  updateCartFace(cart,6000,false);
+  expect(pivot.position.y).toBeCloseTo(0);
+  disposeCupActor(cart);
+  expect(cart.visor.visible).toBe(true);
+  expect(cart.mesh.getObjectByName("EyewearTrim")).toBeUndefined();
+});
+
+it("binds the new stock visor on respawn and restores Kevin's copied pair at stage three", () => {
+  const cart = makeFace();
+  const slot = {kind:"npc",name:"Kevin"};
+  frame(cart, {slot});
+  const fresh = makeFace();
+  cart.mesh.remove(cart.visor,cart.mouth);
+  cart.mesh.add(fresh.visor,fresh.mouth);
+  transferCartFace(fresh.mesh,cart.mesh);
+  expect(fresh.visor.visible).toBe(false);
+  frame(cart,{slot,progress:{imitation:3}});
+  expect(fresh.visor.visible).toBe(true);
+  expect(cart.mesh.getObjectByName("EyewearTrim")).toBeUndefined();
+  expect(cart.mesh.getObjectByName("Headphones")).toBeTruthy();
+});
+
+it("replaces segmented and wire fallback glasses without hiding the smile", () => {
+  const mesh = new THREE.Group();
+  const parts = [8,9,11].map(n => Object.assign(new THREE.Mesh(),{name:"tripo_part_"+n}));
+  const face = new THREE.Group();
+  face.name = "BasketFace";
+  const lens = new THREE.Mesh(new THREE.PlaneGeometry());
+  const smile = new THREE.Mesh(new THREE.TubeGeometry());
+  face.add(lens,smile);
+  mesh.add(...parts,face);
+  parts[1].visible = false;
+  const actor = createCupActor("wayne");
+  mesh.add(actor.group);
+  expect(parts.every(part => !part.visible)).toBe(true);
+  expect(lens.visible).toBe(false);
+  expect(smile.visible).toBe(true);
+  actor.dispose();
+  expect(lens.visible).toBe(true);
+  expect(parts.map(part => part.visible)).toEqual([true,false,true]);
+});
+
+it("keeps Living Cargo below the character props until Kevin copies a basket", () => {
+  const cart = makeFace();
+  const slot = {kind:"npc",name:"Kevin"};
+  const wrapper = new THREE.Group();
+  cart.mesh.userData.themedBasketState = { wrapper };
+  const heights = [0,3,5,8].map(points => {
+    cart.lifeCargoPoints = points;
+    frame(cart, {slot});
+    expect(wrapper.scale.y).toBeLessThan(1);
+    expect(wrapper.visible).toBe(true);
+    expect(cart.lifeCargoPoints).toBe(points);
+    return cart.mesh.getObjectByName("EnergyDrinks").position.y;
+  });
+  expect(new Set(heights).size).toBe(4);
+  expect(heights).toEqual(heights.toSorted((a,b) => a-b));
+  frame(cart,{slot,progress:{imitation:4}});
+  expect(wrapper.scale.y).toBe(1);
+  const decal = cart.mesh.getObjectByName("EnergyDrinks").geometry;
+  decal.computeBoundingBox();
+  expect(decal.boundingBox.min.z).toBeGreaterThan(.9);
+});
+
+it("does not compress the player's groceries or leave the rival's bay compressed after removal", () => {
+  const cart = makeFace();
+  cart.cargoBay = new THREE.Group();
+  frame(cart,{slot:{kind:"human"}});
+  expect(cart.cargoBay.scale.y).toBe(1);
+  frame(cart);
+  expect(cart.cargoBay.scale.y).toBeLessThan(1);
+  disposeCupActor(cart);
+  expect(cart.cargoBay.scale.y).toBe(1);
+});
 
 it("Kevin copies the player at stage five, keeps his own fall reaction and animates the replacement mouth", () => {
   const kevin = makeFace();

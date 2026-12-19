@@ -2,6 +2,36 @@
 const BLEND_MS = { smile: 235, charge: 200, boost: 104, hop: 115, hit: 75, fall: 143 };
 const REACTIONS = ["charge", "boost", "hop", "hit", "fall"];
 const faces = new WeakMap();
+const eyewear = new WeakMap();
+
+// Campaign actors mount on the cart root. Hide only the stock lenses and
+// frames, leaving the mouth and the cart's own materials/animation intact.
+export function mountCartEyewear(root, pivot) {
+  const hidden = [];
+  function hide(part) {
+    if (!part?.visible) return;
+    hidden.push(part);
+    part.visible = false;
+  }
+  for (const name of ["SunglassesVisor", "tripo_part_8", "tripo_part_9", "tripo_part_11"]) {
+    hide(root.getObjectByName(name));
+  }
+  // The procedural face has three flat glasses pieces and a tubular smile.
+  for (const part of root.getObjectByName("BasketFace")?.children ?? []) {
+    if (part.geometry?.type === "PlaneGeometry") hide(part);
+  }
+  const entry = { pivot, hidden, modelScale: root.getObjectByName("RaveGltfModel")?.scale };
+  eyewear.set(root, entry);
+  const face = faces.get(root);
+  if (face) animateVisor(face, entry);
+}
+
+export function unmountCartEyewear(root) {
+  const entry = eyewear.get(root);
+  if (!entry) return;
+  for (const part of entry.hidden) part.visible = true;
+  eyewear.delete(root);
+}
 
 /** Prepare shared geometry once, before measuring or cloning the cart. */
 export function prepareCartFaceGeometry(scene) {
@@ -68,6 +98,9 @@ export function transferCartFace(freshMesh, root) {
   if (face) faces.set(root, face);
   else faces.delete(root);
   faces.delete(freshMesh);
+  // The accessory root can survive a shatter even when the core face does not.
+  const entry = eyewear.get(root);
+  if (entry) mountCartEyewear(root, entry.pivot);
 }
 
 function reaction(cart, now, resetAt) {
@@ -90,7 +123,7 @@ export function updateCartFace(cart, now, running, model = cart) {
   const source = !model || model.isShattering || model.isSuddenDeathSpectator || model.respawnAtMs != null
     || cart.fallEntryTimeMs != null ? cart : model;
   const pose = reset ? "smile" : reaction(source, now, face.resetAt);
-  const { weights, indices, visor } = face;
+  const { weights, indices } = face;
   if (pose !== face.pose) {
     face.from.set(weights);
     face.pose = pose;
@@ -104,13 +137,24 @@ export function updateCartFace(cart, now, running, model = cart) {
     weights[i] = face.from[i] * (1 - blend) + (i === indices[pose] ? blend : 0);
   }
   face.moving = t < 1;
-  if (!visor) return;
+  animateVisor(face, eyewear.get(cart.mesh));
+}
 
+function animateVisor({ weights, indices, visor, restY, restRotation }, entry) {
   // Offsets in the authored face group's local units. Always start from rest.
   const charge = weights[indices.charge];
   const hit = weights[indices.hit];
-  visor.position.y = face.restY - 0.0196 * charge + 0.0163 * weights[indices.boost]
+  const offset = -0.0196 * charge + 0.0163 * weights[indices.boost]
     + 0.0226 * weights[indices.hop] - 0.0256 * weights[indices.fall] + 0.0059 * hit;
-  visor.quaternion.copy(face.restRotation);
-  visor.rotateX(0.098 * hit - 0.026 * charge);
+  const angle = 0.098 * hit - 0.026 * charge;
+  if (visor) {
+    visor.position.y = restY + offset;
+    visor.quaternion.copy(restRotation);
+    visor.rotateX(angle);
+  }
+  if (entry) {
+    // The accessory lives on the visual root, outside the scaled glTF model.
+    entry.pivot.position.y = offset * (entry.modelScale?.y ?? 1);
+    entry.pivot.rotation.x = angle;
+  }
 }

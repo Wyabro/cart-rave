@@ -134,20 +134,21 @@ Record build, controller, hardware, resolution, renderer, actual tier and route.
 
 ## H · Shift Cups
 
-**Ready locally · CAMP-01–03.** On `codex/camp02-03`, highlight Solo and select **Shift Cups** in the mode panel. Use the [test schedule and controls](src/progression/README.md#play-the-local-prototype). The prototype ends at qualification.
+**Ready locally · CAMP-01–05.** On `codex/camp04-05`, highlight Solo and select **Shift Cups** in the mode panel. Use the [test schedule and controls](src/progression/README.md#play-the-local-prototype). The prototype ends after Gary’s fight. The voices and score are temporary.
 
 1. With a controller, open the schedule, change difficulty, return and open the locker. Check focus when you return. Check the locked arcade. Use the clock to play.
 2. Knock Karen out. Beat Kevin. Select **Standings**, return to the room and find Karen’s complaint. Change paint and replay a match. Check Kevin’s paint and the four distinct name labels. Check accessories after a fall.
 3. Retry in the same place with a higher score. Check that all four finishes stay unchanged. Improve that place and check all four totals. Reload the same address and confirm the standings.
 4. Select **Free Drive**. Hit the trophy shelf, vending machine and coffee counter. Park with B. Check every trophy returns. Repeat with reduced motion.
 
-**Full chapter session.** Use the [first playable chapter](docs/planning/shift-cups-work.md#first-playable-chapter) when ready. Keep a clean profile and a copy of an existing save. Record the build, controller, difficulty, schedule, retries, chapter time and pauses. Separate temporary assets from final audio.
+**Full chapter session.** Use the [first playable chapter](docs/planning/shift-cups-work.md#first-playable-chapter). Keep a clean profile and a copy of an existing save. Record the build, controller, difficulty, schedule, retries, chapter time and pauses.
 
 1. Watch Cart #128 arrive. Use only the controller to reach the schedule, locker, punch clock and locked arcade machine. Try free drive, topple the trophies and return to menu controls. Confirm awards return on reentry.
 2. Play five matches with Karen, Kevin and Wayne. Check three home matches, two trips and all three modes. Watch one trip, skip another during loading and check for black frames, repeated intros, lost input and sound cuts.
 3. Finish outside the top two. Replay one match. Check all four standings, rival reactions and the 10/7/4/1 table. Change difficulty and restart the game. Confirm no lost progress or duplicate rewards.
-4. Read Gary’s warnings with sound off and reduced flashes. Redirect an attack, lose a later phase, resume from its checkpoint and choose a full retry. Compare a clean win. Check the stamp and the next chapter.
-5. Equip a reward, reload and return to ordinary Solo. Check old items, saved selections and that the Cup stayed separate. Record confusing cues, jokes that lost their timing and any reason to skip a repeat.
+4. Read Gary’s warnings with sound off and reduced flashes. Return a banana. Quit in phase 2 or 3. Continue and win. Check that the no-retry stamp stays locked. Restart at phase 1 and win in one fight. Send Gary over the edge with his own banana for the second stamp.
+5. Reload. Check both stamps, the five saved results and the original Solo arena. Return to ordinary Solo. Check for four normal carts. Record confusing cues, jokes that lost their timing and any reason to skip a repeat.
+6. Check Karen’s ticket and binder, Kevin’s cans, Wayne’s scanner and Gary’s bananas, tie and gold rim. Watch their glasses during hits and falls. Check for gaps, flicker and extra frames. Review the [temporary audio](docs/planning/produce-problems-audio.md) on speakers.
 
 ## I · Campaign completion
 
@@ -165,6 +166,7 @@ Wyatt accepted the GAME-14 improvements on local commit `655ffefb`. Individual c
 
 Append one line per session with date, build, setup, passed IDs, failed IDs and owner.
 Return bugs to the responsible owner in [TASKS.md](TASKS.md).
+2026-12-19 · CAMP-02 / CAMP-04 / CAMP-05 · `codex/camp04-05` · [Local Chapter 1 evidence](docs/planning/shift-cups-work.md#camp-04). Five separate timed matches saved. One accelerated schedule tested checkpoint recovery. A Full-Time keyboard run earned both stamps and returned to Solo. Check balance, physical controller input and speakers with Wyatt.
 2026-12-19 · CAMP-02 / CAMP-03 · `codex/camp02-03` · Chrome, keyboard, mouse and simulated controller. Local H route passed with a controlled knockout, accelerated result and a separate legacy save. [Evidence](docs/planning/shift-cups-work.md#camp-02). Wyatt checks physical controls, readability and comfort.
 2026-12-19 · CAMP-01 / CAMP-02 · Local Chrome on `codex/camp01`. H2–3 partial. Build `index-Cy_nrbTm` completed one normal 150-second Classic match and restored its result. The accelerated three-mode run caught a stale difficulty. The corrected run passed all three settings, qualification by retry and return to Solo. Two local Friends clients and Test Drive passed isolation checks. [Evidence and open checks](docs/planning/shift-cups-work.md#camp-01). Wyatt reviews controller feel.
 2026-12-17 · GAME-13 · a101b36f · Chrome Solo Classic, 80% turning, Steady Camera. Four automated rounds reached the receipt. Human verdict pending. Wyatt reviews [combat findings](docs/planning/game-13-combat.md).

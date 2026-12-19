@@ -31,7 +31,8 @@ export function showBreakRoom(model, focus, actions) {
   const progress = getRoomProgress(model);
   const { completed, next, qualified } = progress;
   const captions = [
-    next >= 0 ? `Play match ${next + 1}` : qualified ? "Qualified for Gary" : "View standings",
+    next >= 0 ? `Play match ${next + 1}` : !qualified ? "View standings"
+      : model.gary.phase > 1 ? `Gary · Phase ${model.gary.phase}` : model.gary.wins ? "Rematch Gary" : "Challenge Gary",
     "Standings & retries", "Customize cart", "Endless Shift · Locked",
   ];
   room.innerHTML = `
@@ -100,6 +101,7 @@ export function showBreakRoom(model, focus, actions) {
     close();
     if (id === "locker") actions.locker();
     else if (id === "clock" && next >= 0) actions.play(next);
+    else if (id === "clock" && model.gary?.available) actions.boss();
     else actions.schedule();
   }
   function toggleDrive(on) {

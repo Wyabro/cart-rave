@@ -1,0 +1,44 @@
+/* The duel replaces the four-seat standings. Keep the clock and pause controls. */
+#hud:has(.gary-hud) .hud-region-standings { display: none; }
+#hud .gary-hud {
+  --accent: #ffe344;
+  position: absolute;
+  top: max(var(--hud-pad), env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%) rotate(-1deg);
+  width: clamp(18rem, 31vw, 30rem);
+  font: 700 clamp(.78rem, 1.13vw, 1.18rem)/1.25 var(--hud-mono);
+  color: var(--color-sticker-white);
+  background: var(--color-ink);
+  padding: .26em;
+  border: .14em solid #fff9e3;
+  border-radius: .6em;
+  box-shadow: .21em .24em 0 #131121;
+  z-index: 5;
+}
+#hud .gary-hud[data-tint=ice] { --accent: #5ae6ff; }
+#hud .gary-hud[data-tint=warning] { --accent: #ffb72a; }
+#hud .gary-hud div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-transform: uppercase;
+  margin: 0 .35em .22em;
+}
+#hud .gary-hud strong { font: 1.3em/1.2 var(--hud-display); color: var(--accent); }
+#hud .gary-hud b { font-family: system-ui; color: var(--accent); }
+#hud .gary-hud p {
+  margin: 0;
+  padding: .3em 0;
+  border-radius: .26em;
+  text-align: center;
+  color: #120c18;
+  background: var(--accent);
+  text-shadow: none;
+}
+@media (max-width: 720px) {
+  #hud .gary-hud { top: 5.5rem; width: min(92vw, 18.5rem); }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  #hud .gary-hud { font-size: 11px; width: min(44vw, 17rem); top: .5rem; }
+}
