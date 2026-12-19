@@ -93,10 +93,27 @@ Build the rules, then the small set of actors and spaces this route needs. CAMP-
 
 **Local proof · December 19, 2026.** [Scenes](../../src/ui/cupScene.js) use the live cart designs on the [loading dock](../../src/levels/cupDock.js). The [shot list](../../src/ui/cupShots.js) varies with rank, losses, complaints, imitation and retries. The attendant appears without a name. Chrome covered keyboard, simulated controller, landscape and portrait, reduced motion, a slow first frame and mute. A longer replacement take extended its shot. The [recording sheet](produce-problems-audio.md) lists 15 temporary local voices and the music briefs. No final performances or tracks are included.
 
+**Chapter 1 preview · December 19, 2026.** Local file in the main checkout at `.diag-captures/camp04-05/.diag-captures/Cart-Clash-Produce-Problems.mp4`. This edit uses 25 shots from `ee2f63e1`, 13 of the temporary lines and a separate temporary stereo score. Titles identify the first, fifth and tenth losses. Includes the ending. The game does not play this montage. Codex checked all 2,223 frames by decoding the file and sampled seven playback positions in Chrome. Audio and video both run 74.1 seconds at 1080p and 30 frames per second.
+
 ### CUSTOM-01
 
 **Customize, Employee Directory, rewards and lobby.** Start with one rival, one boss, existing saves and a new profile. Use [the reward plan](shift-cups.md#customize-and-the-employee-directory). Add the remaining entries with their chapters.
 
+**Design in progress · December 19, 2026 · `codex/custom01`.** Start with Karen and Gary. The locker shows the cart on a rotating platform. The staff board opens the Directory. The time card shows rewards. Keep the existing break room entrance. No game changes in this design pass.
+
+**Save checks for the first two characters**
+
+- [ ] Load [old Cup results](../../src/progression/README.md#saves). Use [rival history](../../src/progression/cupMemories.js) to check who finished behind the player. Use Gary’s win count for his full look. Restore the rewards for each saved stamp. Never grant the same item twice.
+- [ ] Check Karen’s knockout and finish in one completed match. The old save stores totals for complaints and finishes separately. Those totals alone cannot prove that both happened in the same match. Check a knockout in one match and a better finish in another.
+- [ ] Replay a match without improving the stored result. Check rewards against the actual finish. Keep the prior championship result. Check a quit, a duplicate receipt and a reload.
+- [ ] Beat Gary from phase 2 without a banana knockout. Check that the player can select Gary with no stamps. Earn his stamps in separate fights and check that the parts persist.
+- [ ] Switch from a custom cart to Gary and back. Verify that Gary stays in his fixed outfit and the player’s cart keeps its previous appearance. Check that selecting Gary grants no separate items.
+
+**Collection and lobby checks**
+
+- [ ] Preview a locked tie and glasses together. Show the selected item’s goal beside the cart. Verify that preview cannot change the equipped cart or save unowned parts. Earn both, name the outfit, hang it on a hook and restore it after a restart. Check that the locker, staff board and time card reveal nothing about Derg before discovery.
+- [ ] Start a clean profile with Groceries. Earn a basket across modes. Reload and verify the grant. Load an existing profile with all eight baskets and a non-default selection. Keep all eight available and preserve the selection. Check for existing save data before the first visit creates defaults.
+- [ ] Earn each rival’s one stamp and both boss stamps. Verify exactly five different stamps in Chapter 1. Later chapters can award Karen and Kevin new stamps without unlocking the same employee twice.
 - [ ] Preview and equip components and full looks. Restore a saved selection. Check all 15 profiles at completion. Keep Derg completely redacted until discovery. Retain current items and an accessible starter basket.
 - [ ] Test clean and migrated saves, repeated grants, legitimate locked states, late join and rematch. Check four Garys and paired interactions. Keep cart dimensions, neon identity and gameplay consistent. A lobby animation must never delay Ready.
 

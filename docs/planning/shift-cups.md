@@ -94,6 +94,8 @@ Raise the challenge across chapters on all three settings. Let players switch be
 
 Give the player a corporate loyalty card. Stamp it with a physical punch animation and sound. Show the goal, the action that counted and the next reward. Give each chapter **five** distinct stamps. Repeating a success must never add a second copy.
 
+**Stamp allocation.** Each chapter has one personal challenge for Karen, one for Kevin, one for the local rival and two for the boss. Karen and Kevin return with different jokes, challenges and rewards in each chapter. Track each stamp by chapter and challenge. Award their full looks only once. The six cards contain all 30 stamps. Derg’s encounter adds no requirement to these cards.
+
 | Condition | Result | Status |
 |---|---|---|
 | 5 / 10 / 15 | Exclusive pattern / basket collection / golden employee badge | Reward pitches |
@@ -117,19 +119,46 @@ A player can finish the championship below 24, return to earlier matches and rea
 
 Preserve existing unlocks, a starter basket and the player’s normal cart. All **15** opponents (eight rivals and seven bosses) have collectible components and a full playable appearance with their face, signature cargo and animations. Keep competitive handling, visibility, mass and hitboxes consistent. A playable boss wears a scaled cosmetic version. It has no campaign powers. Derg’s full cart always uses the special rule above.
 
-| Proposed area | Contents |
+**Confirmed for CUSTOM-01.** Open Customize at the employee locker. Show the player’s cart on a rotating platform. Give the player three places to look. Keep the Directory inside Customize. Keep the break room simple.
+
+**My Cart and employee looks.** Only My Cart can mix parts. A full character has a fixed outfit, face, cargo and animations. Selecting Gary gives the player Gary’s complete look, including the tie. It does not put a separate tie in the player’s locker. Return to My Cart to use individual items earned through challenges. Preserve the player’s own cart when switching.
+
+| Place | Player action |
 |---|---|
-| My Cart | Colors, materials, foil, patterns, wheels, handles, accessories and sunglasses. Consider saved presets. |
-| Employee Directory | Rotate a 3D model. Inspect employee photo, biography, relationship history, animations, cosmetics and unlock goals. Use silhouettes for locked employees. Completely redact Derg until discovery, including previews and hints. |
-| Cargo | Basket collections, character cargo and cosmetic spill effects. |
-| Identity | Titles, badges, profile cards and victory poses. |
-| Rewards | Stamp card, achievements, missing items and collection progress. |
+| Locker | Try parts on the rotating cart. Save owned combinations as named outfits on locker hooks. |
+| Staff board | Open the Employee Directory. Rotate the 3D cart. Inspect the photo, biography, history with the player, animations, cosmetics and unlock goals. Use silhouettes for locked employees. Completely redact Derg until discovery, including previews and hints. |
+| Time card | Check rewards, stamp progress and missing items. |
 
-The Directory belongs inside Customize. Keep the break room simple. The five-area layout is a proposal. Today the four tabs are Color, Sunglasses, Pattern and Basket. See [implementation boundaries](shift-cups-work.md#custom-01).
+**Try before earning.** Preview any visible part, including locked items. Show its unlock goal beside the cart. For example, try Karen’s glasses with Gary’s tie. Keep the equipped outfit unchanged during preview. Save a named outfit on a locker hook only when the player owns every part. The redacted employee’s parts, requirements and previews stay hidden until discovery.
 
-**Earning proposal.** Award a rival accessory the first time the player beats that rival, basket and cargo for the chapter, and a full look for a personal challenge. Boss mastery earns full boss looks. Consider a collector reward for all personal challenges. Decide how these overlap with the 30 stamps, especially for the two recurring rivals. Preserve the existing eight collections. Set their precise goals during tests.
+**Still to place.** The existing editor has Color, Sunglasses, Pattern and Basket. The earlier proposal also covered materials, foil, wheels, handles, accessories, cargo, cosmetic spill effects, titles, badges, profile cards, poses and achievements. See [implementation boundaries](shift-cups-work.md#custom-01).
+
+**Confirmed Chapter 1 unlocks.** A full look lets the player select that employee. A separate part lets the player put an item on their own cart. A single result can meet both conditions.
+
+| Employee | Full look | Separate parts for My Cart |
+|---|---|---|
+| Gary | Defeat Gary once. A checkpoint win counts. | Each of Gary’s two stamps gives parts. A player can earn the stamps in separate fights. |
+| Karen | Finish ahead of Karen in a Cup match. | Knock her out and finish ahead of her in the same match. |
+| Kevin | Finish ahead of Kevin in a Cup match. | Complete his personal challenge. |
+| Wayne | Finish ahead of Wayne in a Cup match. | Complete his personal challenge. |
+
+Use the match finish for regular rivals. A player can earn multiple rivals with one win. Keep the best-place rule for the championship table separate from unlock progress. Derg keeps his special rule.
+
+**Basket collections.** Preserve all eight baskets for existing players, including their equipped basket. New players start with Groceries. Give each of the other seven collections a permanent goal that counts across modes. For example, cause 10 spills to earn Clean Up. Keep the goals for each collection visible. Tune the seven goals during playtests.
 
 **Wardrobe examples.** Try Gary’s glasses, Earl’s cap, Deborah’s wheels or Rusty’s hat on an ordinary cart. Pair Karen’s binder with Kevin’s sponsor stickers. For each full look, preserve the character’s idle animation and distinctive cargo. Keep the source of each item visible in the Directory.
+
+**First time card draft.** The two Gary goals and Karen’s condition are set. The names, other goals and item assignments below are proposals for playtesting.
+
+| Stamp | Goal | Parts for My Cart |
+|---|---|---|
+| Karen · Complaint Denied | Knock Karen out and finish ahead of her in the same match. | Cat-eye glasses and the TAKE A NUMBER dispenser |
+| Kevin · Identity Theft | Finish ahead of Kevin after he starts copying your paint. | Headset and sports glasses |
+| Wayne · Stock Transfer | Finish ahead of Wayne at home and away. | Scanner and parcel cargo |
+| Gary · Perfect Attendance | Win from phase 1 in one uninterrupted fight. | Gold glasses and tie |
+| Gary · Produce Liability | Knock Gary out with his own banana. | Banana crate and gold rim |
+
+Carry unfinished goals across individual match retries. Check the challenge difficulty on Part-Time. A collector reward for completing all personal challenges remains a proposal.
 
 **Lobby scenes.** Let the equipped characters trigger short interactions. Four Garys can straighten their ties together. Wayne counts Gary’s bananas. Karen and The Auditor produce ever longer documents. Deborah fixes Rusty’s hat. Two Kevins mirror each other. Ethel and Derg share a knowing nod. Keep players able to ready up, change carts and start a round throughout.
 

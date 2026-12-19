@@ -41,7 +41,7 @@ Checked items describe the stated implementation or measurement only. Read the m
 - [x] **CAMP-02–03 · First local cast and room** Play from the clock or schedule, use the locker, knock over trophies and test Karen’s complaints and Kevin’s imitation. [Controller and art review](PLAYTEST.md#h--shift-cups) remain open.
 - [x] **CAMP-04–05 · Local Produce Problems** Play the opening, break room, five home and away matches and Gary’s three phases. Retry a checkpoint or restart from phase 1. Skip scenes without losing progress.
 - [ ] **CAMP-04–05 · Review** Check difficulty, controls and timing with Wyatt. Replace the [temporary voices and score](docs/planning/produce-problems-audio.md). Check speakers and physical controller input.
-- [ ] **CUSTOM-01 · Collection** Earn components and complete character looks. Show goals for baskets, patterns and foil. Preserve the starter basket and old unlocks. Verify the Employee Directory, redaction and lobby behavior.
+- [ ] **CUSTOM-01 · Collection** [Design in progress](docs/planning/shift-cups.md#customize-and-the-employee-directory). Open the locker, staff board and time card. Win fixed employee looks. Earn parts for My Cart with three rival stamps and two boss stamps per chapter. Preserve existing baskets and unlocks. Verify the Directory, redaction and lobby behavior.
 - [ ] **CAMP-06–09 · Complete campaign** Finish all six chapters, both endings and Endless Shift. Test 30 stamps, seven bosses, all difficulties, save recovery and the final sound and art.
 
 For each mode, check bot play, controller selection, scoring, host changes and rematches. Start through `MSG.gameStart`. The host controls objectives and scores. Check that guests see the same results. Keep optional Specials separate.
