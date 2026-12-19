@@ -111,10 +111,10 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 
 ## G · Camera and graphics review
 
-1. Use the [branch list](TASKS.md#branch-evidence) to identify the build. Test CAM-01 on its candidate only. Use a physical controller. Check basket vibration above 60 fps, fast turns, a side hit, wall clearance, a fall and the first second after a respawn. Repeat with Steady Camera. Stop for discomfort.
+1. Use the [branch list](TASKS.md#branch-evidence) to identify the build. Test CAM-01 on its candidate only. Use a physical controller. Check basket vibration above 60 fps, fast turns, a side hit, wall clearance, a fall and the first second after a respawn. Repeat with Steady Camera. Stop for discomfort. On two PCs, compare a guest wall hit with a landing. In a three-way tie, eliminate the host. Both spectators must see a surviving driver after the explosion. Check control after Play Again.
 2. Compare the same route on High WebGL and Ultra WebGPU. Check the vinyl sweep and close flashes, shelf lights and pit, rooftop windows and steam, desert heat and dust, and ocean and lamp. Record each arena separately. Check reduced motion and flashes off.
 3. Check impact sparks, objective rings, debris, Blue Light messages and rematch cleanup. In the local Checkout preview check the register, paper bursts and two-second belt warning. Verify the direction from a stationary tile.
-4. On GFX-REG, check water flicker, heat, windows and crowd in motion. Repeat the wall approach and low guards on the Night Shift candidate. Keep controller feel separate from automated clearance.
+4. On GFX-REG, check water flicker, heat and windows in motion. Repeat Sundial Medium on an idle GPU. Keep Wyatt's current crowd. Repeat the wall approach and low guards on the Night Shift candidate. Keep controller feel separate from automated clearance.
 5. For GFX-ROOM, record the CPU and GPU of a midrange PC. Use 1920 × 1080. Play The Storerooms in Classic with four carts on High and Ultra. Use Play Again on each tier. After each fall, check for missing or duplicate groceries. Record the clock time of pauses at the start, after falls and during the last five seconds. Keep Solo and Friends results separate. See the [automated timing check](docs/planning/gfx-room-hud.md#repeat-the-storerooms-check).
 
 Record build, controller, hardware, resolution, renderer, actual tier and route. Keep each failed check open in [TASKS.md](TASKS.md#open-issues).
@@ -127,3 +127,4 @@ Append one line per session with date, build, setup, passed IDs, failed IDs and 
 Return bugs to the responsible owner in [TASKS.md](TASKS.md).
 2026-12-17 · GAME-13 · a101b36f · Chrome Solo Classic, 80% turning, Steady Camera. Four automated rounds reached the receipt. Human verdict pending. Wyatt reviews [combat findings](docs/planning/game-13-combat.md).
 2026-12-17 · GAME-14 · index-B-XiJKXR · Chrome Solo Classic, The Storerooms, 80% turning, Steady Camera. Named boost spill and 2× receipt passed. Local two-client ram cue checks passed 5/5. Wyatt checks human readability. Independent review open.
+2026-12-19 · CAM-01 · 056660eb · Sundial Friends High. All 13 spectator checks passed on one PC. Wyatt checks comfort. GFX-REG · 22e61858 · [Local comparisons](docs/planning/camera-arena-review.md). Codex holds the graphics patch. Sundial Medium timing remains open.

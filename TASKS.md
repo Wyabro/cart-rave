@@ -10,8 +10,8 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 | Order | ID | Owner | Action | Finish when |
 |---|---|---|---|---|
-| 1 | GFX-ROOM | Codex + Wyatt | [Repeat The Storerooms on a named midrange PC](PLAYTEST.md#g--camera-and-graphics-review). Check High and Ultra at 1080p. | Record full rounds and rematches in Solo and Friends. Check grocery respawns. Trace any gap over 100 ms. |
-| 2 | CAM-01 / GFX-REG | Codex + Wyatt | Review the camera and arena candidates on their own branches. | Check controller comfort, motion and GPU timing. Record a separate integration decision for each. |
+| 1 | CAM-01 / GFX-REG | Codex + Wyatt | [Camera and arena decisions](docs/planning/camera-arena-review.md). Test the camera on 056660eb. Keep the current crowd. Hold the combined graphics patch. | Check controller comfort and guest impacts on two PCs. Review motion and GPU timing before any separate arena change. |
+| 2 | GFX-ROOM | Codex + Wyatt | [Repeat The Storerooms on a named midrange PC](PLAYTEST.md#g--camera-and-graphics-review) when available. Check High and Ultra at 1080p. | Record full rounds and rematches in Solo and Friends. Check grocery respawns. Trace any gap over 100 ms. |
 | 3 | ARENA-ART-REVIEW | Codex + Wyatt | Use the earlier four-client evidence and finish the five active arena checks in [sessions B, D and E](PLAYTEST.md). Include all eight baskets and Night Shift ramps. | Record one verdict per route, basket and open visual check. Compare Low and High in a full room with falls and a rematch. |
 | 4 | PORT-03B | Wyatt + Codex | Run the [two-PC Windows and browser session](docs/planning/port-03b-two-pc-playtest.md). Needs a second PC. | Verify join, controls, focus, reconnect, host change and rematch. Save both logs. Keep the real Steam build check separate. |
 | 5 | MODE-01 | Codex + Wyatt | Before MODE-02, repeat [Friends Blue Light](docs/planning/friends-rules.md) with two PCs and controllers on all five arenas. | Resolve or document the missing guest zone. Verify scores across late join, lost packets, reconnect and host changes near awards. Keep Quickplay Classic. |
@@ -85,8 +85,9 @@ The commits identify the tested changes. Verify ancestry before use. A branch re
 
 | ID | Branch | Commit | Evidence | Next check |
 |---|---|---|---|---|
-| CAM-01 | codex/camera-feel | d0f7d75f | docs/planning/camera-feel.md | Pose sync and tuning. Wyatt checks controller comfort and two-PC driving. |
-| GFX-REG | codex/arena-regressions | 22e61858 | docs/planning/arena-regressions.md | Water, heat, lighting and crowd. Compare on an idle GPU. Keep the approved crowd decision separate. |
+| CAM-01 | codex/cam01-spectator | 056660eb | [Follow-up to d0f7d75f](docs/planning/camera-arena-review.md#cam-01) | Fixed spectator targets and guest impact type. 13 live checks and 3,219 tests passed. Review comfort and later cinematic changes before integration. |
+| GFX-REG | codex/arena-regressions | 22e61858 | [Six driving comparisons](docs/planning/camera-arena-review.md#gfx-reg) | Hold the combined patch. Keep the current crowd and blind detail. Sundial Medium stalls did not repeat. |
+| GFX-ROOM | codex/gfx-room-friends | 0287dd24 | [Friends checks](docs/planning/camera-arena-review.md#gfx-room) | Test tools only. Timing remains open. |
 | NIGHT-RAMP-01 | codex/arena-art-review | 153046de | docs/planning/night-ramp-fix.md | 80/80 routes and 12/12 guards on this candidate. Check physical controls. |
 | ARENA-ART-REVIEW | codex/arena-art-review | c5d38f0a | docs/planning/arena-review-5f03ecf3.md | Five arenas and eight baskets on one PC. Check real devices. |
 | GFX-ROOM | codex/mid61 | 0d880bae | docs/planning/gfx-room-hud.md | Neither 61 s gap repeated. See the later full-round checks above. |
