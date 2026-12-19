@@ -1,5 +1,32 @@
 # GFX-13 · Cart Rave match and loading tests
 
+## CART-RIM · Red Rock Rim cart materials
+
+Codex self-review on 19 December 2026. The Red Rock Rim map ID was missing from `shouldWarmCartFrames()` in `src/entities.js`. The existing loading pass now includes off-screen cart frames. Each cart can retain its own WebGPU material through a shatter and respawn when the geometry and shader inputs match. The new cases in `tests/effects/cargoRespawn.test.js` cover reuse and both reasons to release the old material.
+
+### Diamond comparison
+
+Both runs used Chrome 159, an RTX 4090, WebGPU Ultra at 1920 × 1080, Solo Classic, three Hard bots and a scripted driver. Each 150-second match reached the podium by timer. The player had animated Diamond, groceries and the silver visor. The cart and visor file hashes matched. A freeze is a gap over 100 ms between game draw starts.
+
+| Measurement | Before | After |
+|---|---:|---:|
+| Instrumented build | index-UPnWUJDM | index-BeL-4TsW |
+| Mean FPS | 276 | 276 |
+| 99th percentile gap | 5.6 ms | 5.5 ms |
+| Longest gap | 109.5 ms | 28.5 ms |
+| Gaps over 50 ms | 2 | 0 |
+| Freezes | 1 | 0 |
+| Rebuilds that retained the material | 0 / 29 | 25 / 25 |
+| New cart frame pipeline requests in play | 12 | 0 |
+| Browser setup to first running draw | 12.29 s | 11.95 s |
+| Mean CPU use outside Chrome | 3.6% | 4.3% |
+
+The earlier 109.5 ms and 88.9 ms gaps followed pipeline requests for the same Orbit bot. Queue callback time includes scheduling. The repeat kept one material per cart through all 25 rebuilds, including 17 for the player. Both handle supports shared each frame's material and render callback. Diamond stayed animated. Bot patterns and falls varied. One clean repeat cannot rule out intermittent stalls.
+
+Both accepted rounds recorded zero CPU time from other Chrome jobs. Windows and background apps stayed open. A separate run with competing Chrome activity had three freezes at 99–100% CPU use, despite retaining all 26 materials. Excluded that run from the comparison.
+
+Local evidence is in `.diag-captures/cart-look/replica/rim-reuse/`. See `index.html`, `quiet.json`, `verification.json` and `overlap1/`. The earlier run is in `../rim-diamond/`. Verified the same `rim.ccr` on 0a7660e7 and on the updated source. All 900 Red Rock Rim Classic steps matched. The replay checks simulation only. See [the manual driving check](../../PLAYTEST.md#g--camera-and-graphics-review) for human review.
+
 ## CART-QUIET · Isolated Ultra matches
 
 Codex self-review on 19 December 2026. Repeated the animated Cubes matches from CART-PRISM on the same RTX 4090. Chrome 159 ran WebGPU Ultra at 1920 × 1080. One scripted driver and three Hard bots played each 150-second Solo Classic round through the timer. I kept the timing code and driving inputs from the earlier tests. Bot routes, baskets and falls can vary. A freeze is a gap over 100 ms between the starts of successive game draws.
