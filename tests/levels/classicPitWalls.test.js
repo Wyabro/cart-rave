@@ -1,5 +1,39 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import { getClassicPitWallSpec } from "../../src/levels/arena.js";
+import { CONFIG } from "../../src/config.js";
+
+describe("Cart Rave fall path", () => {
+  it("joins the lip and shaft without a shelf at any angle", () => {
+    const { segments, jointY, wallVertices, lipVertices } = getClassicPitWallSpec(CONFIG.record.radius);
+    const lipRadiusAt = (y) => lipVertices[0] + (lipVertices[6] - lipVertices[0])
+      * (y - lipVertices[1]) / (lipVertices[7] - lipVertices[1]);
+    const wallRadius = wallVertices[0];
+    expect(lipRadiusAt(jointY)).toBeCloseTo(wallRadius, 5);
+    // A tilted 40 m/s strike reached the end cap when these surfaces just touched.
+    expect(lipRadiusAt(wallVertices[1])).toBeLessThan(wallRadius - 0.4);
+    expect(lipVertices[0]).toBeGreaterThan(wallRadius + 0.4);
+    expect(wallVertices[0]).toBe(wallVertices[6]);
+    expect(wallVertices[2]).toBe(wallVertices[8]);
+    for (const vertices of [lipVertices, wallVertices]) {
+      for (const i of [0, 6]) {
+        const halfWidth = vertices[i] * Math.tan(Math.PI / segments);
+        expect(vertices[i + 2]).toBeCloseTo(-halfWidth, 5);
+        expect(vertices[i + 5]).toBeCloseTo(halfWidth, 5);
+      }
+    }
+  });
+
+  it("keeps a wheels-first cart inside the shaft at faces and corners", () => {
+    const { pitInnerRadius, wallVertices } = getClassicPitWallSpec(CONFIG.record.radius);
+    const face = wallVertices[0];
+    const corner = Math.hypot(face, wallVertices[2]);
+    // The wheels extend about 0.9 m beyond the underside of the tipped collider.
+    expect(pitInnerRadius - corner).toBeGreaterThan(0.95);
+    expect(pitInnerRadius - face).toBeLessThan(1.3);
+    expect(corner - face).toBeLessThan(0.25);
+  });
+});
 
 // WALL-SLIDE-CLASSIC-1 — Cart Rave's vertical pit surfaces must not average friction
 // with the cart.
@@ -56,14 +90,8 @@ describe("WALL-SLIDE-CLASSIC-1 — Classic pit walls do not average friction wit
     expect(backstop).not.toContain("setFrictionCombineRule");
   });
 
-  it("never sets a restitution combine rule, because Rapier's default Average is load-bearing here", () => {
-    // RAPIER-DEFAULT-MAX-1: this test's name and this comment used to say the default is Max —
-    // it is Average (@dimforge/rapier3d/geometry/collider.js:861-862). Lip 0.5 and staves 0.6
-    // averaged with the cart's 0.3 give 0.40 / 0.45, the deflection WALL-SLIDE-CLASSIC-1 passed
-    // playtest at on prod a028cb8a — the feel is signed off at these real values, not the higher
-    // ones the old comment implied. Sundial needed RestitutionCombineRule.Min for the opposite
-    // reason — to hold a LOWER deck value (zanzibarPlatform.js:25). Copying that here would
-    // flatten the bounce that keeps boosted rams from sailing out over the stands.
+  it("leaves the restitution combine rule to the cart", () => {
+    // The cart sets Min in entities.js. It caps the bounce from both sections at 0.3.
     expect(src).not.toContain("setRestitutionCombineRule");
   });
 });

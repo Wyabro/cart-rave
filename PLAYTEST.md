@@ -79,6 +79,7 @@ Run the [short frozen-build LAN session](docs/planning/port-03b-two-pc-playtest.
 2. Use a full room and controller only. Drive each route with a full basket. Repeat falls and rematch. Capture the same approach on Low and High from the driving camera. Keep the spawn, cart color and camera direction the same.
 3. Record one result per arena with build, hardware, input, player count, route, both views and the first failed step. Attach a short clip for motion issues. Codex reproduces issues and checks fixes. Wyatt judges game feel.
 4. Record The Last Checkout Solo preview separately. Leave its full-room result open until both clients show the register and moving belts. A gray Test Arena run counts only for port coverage.
+5. **FALL-01.** On Night Shift, fall close to the tower and steer back toward a wall or corner. Check that the cart deflects away and keeps falling. On Cart Rave, take a sideways hit toward the outer wall. Watch the wheels at the joint below the rim. Check for clipping, a second upward bounce or a stop before the knockout. Check control after each respawn.
 
 ## F · Blue Light Special · MODE-01 Solo and Friends
 

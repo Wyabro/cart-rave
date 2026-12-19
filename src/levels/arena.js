@@ -2596,6 +2596,39 @@ export function getClassicRecordColliderSpec(record) {
   };
 }
 
+/** Matched convex sections for the Cart Rave shaft and its inward-leaning lip. */
+export function getClassicPitWallSpec(recordRadius) {
+  const pitInnerRadius = (recordRadius + 2) * 1.30 * 1.20;
+  const segments = 32;
+  const halfAngle = Math.PI / segments;
+  // Wheels can project 0.9 m past the collider when the cart tips. Reserve
+  // 1 m even at the corners. The flat faces sit at most 0.21 m farther in.
+  const radius = (pitInnerRadius - 1) * Math.cos(halfAngle);
+  const outer = radius + 4; // Keep the thick backing for hard hits.
+  const top = radius - 1.5;
+  const jointY = -4;
+  const bottomY = -64;
+  const span = Math.tan(halfAngle);
+  const pair = (r, y, z = r * span) => [r, y, -z, r, y, z];
+  // Extend both faces past their intersection. A fast, tipped cart can
+  // penetrate the lip slightly during a step and strike the shaft's flat
+  // top. Bury each end behind the other face, about 46 cm at this slope.
+  const overlap = 4;
+  const lipTopY = 9;
+  const lipBase = radius + overlap * (radius - top) / (lipTopY - jointY);
+  const lipBaseY = jointY - overlap;
+  const wallVertices = new Float32Array([
+    ...pair(radius, jointY + overlap), ...pair(radius, bottomY),
+    ...pair(outer, jointY + overlap), ...pair(outer, bottomY),
+  ]);
+  const lipVertices = new Float32Array([
+    ...pair(lipBase, lipBaseY), ...pair(top, lipTopY),
+    // Taper to a narrow peak above the overhang. No flat top to land on.
+    ...pair(lipBase + 1.5, lipBaseY, lipBase * span), ...pair(top + 0.2, lipTopY + 2, top * span),
+  ]);
+  return { pitInnerRadius, segments, jointY, bottomY, wallVertices, lipVertices };
+}
+
 /**
  * Builds the dancefloor record (visual + physics), center pit wall, and four spawn booths.
  * Adds all meshes to the scene and registers Rapier colliders on the supplied world.
@@ -3280,7 +3313,8 @@ export async function initArena(scene, world, config, options = {}) {
   await yieldForPaint();
   pMark = pnow();
 
-  const pitInnerRadius = (config.record.radius + 2) * 1.30 * 1.20;
+  const pit = getClassicPitWallSpec(config.record.radius);
+  const { pitInnerRadius } = pit;
 
   // * 69.6m, not 600m. The fall kill fires at y=-30, the vertex gradient dies 32m below
   // * the rim, and the deepest thing anyone can touch is the backstop cap at y=-64 — so
@@ -3769,7 +3803,7 @@ export async function initArena(scene, world, config, options = {}) {
   await yieldForPaint();
   pMark = pnow();
 
-  const pitWallPhysicsTopY = -64;
+  const pitWallPhysicsTopY = pit.bottomY;
   const pitWallPhysicsBottomY = pitWallCenterY - pitWallDepth / 2;
   const pitWallPhysicsHalfHeight = (pitWallPhysicsTopY - pitWallPhysicsBottomY) / 2;
   const pitWallPhysicsCenterY = (pitWallPhysicsTopY + pitWallPhysicsBottomY) / 2;
@@ -3786,141 +3820,32 @@ export async function initArena(scene, world, config, options = {}) {
   );
   const pitWallColliderHandle = pitWallCollider.handle;
 
-  // --- Shaft walls — the knockout space is a straight drop (the mushroom stem) ---
-  // * 18 tangent-fit convex-hull wall staves (Rapier has no hollow-cylinder
-  // * primitive and trimesh is banned) line the inside of the visual shaft from
-  // * just below the rim down to the solid backstop cap. Vertical walls give a
-  // * live cart nothing to rest or drive on, they ricochet fallers around the
-  // * shaft on the way down, and carts knocked outward below the containment lip
-  // * bounce back inside instead of escaping under the stands. The existing pit
-  // * wall gradient + depth rings are the visual — no extra geometry needed.
-  const shaftWallTopY = -4; // meets the containment lip base
-  const shaftWallBottomY = -64; // meets the solid pit-wall backstop cap
-  const SHAFT_SEGMENTS = 18;
-  const LIP_SEGMENTS = 16;
-  // * PIT-COL-INSET-1 — why the colliders do NOT sit at pitInnerRadius.
-  // * A tangent-fit hull ring CIRCUMSCRIBES the circle it approximates: each flat face
-  // * touches at its midpoint, but the corners bulge to r / cos(halfAngle). At the old
-  // * radius that put shaft corners 0.68m and lip corners 0.87m OUTSIDE the visual
-  // * cylinder, so a cart arriving near a corner sank that far into the wall before
-  // * anything stopped it — and, being periodic around the ring, it clipped in some
-  // * places and not others. Scaling by the COARSER ring's cos (the 16-segment lip)
-  // * lands its worst corner exactly on 44.300 and the shaft's at 44.119: nothing
-  // * reaches past the visual wall anywhere. One shared radius, so the lip base and
-  // * shaft top still meet exactly — see the V-gutter note on the lip below.
-  const pitColliderRadius = pitInnerRadius * Math.cos(Math.PI / LIP_SEGMENTS);
+  // --- Shaft walls and containment lip share the same angle at every joint.
+  // Low friction lets the cart fall after contact. Keep the cart's bounce cap.
   const shaftBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-  {
-    const shaftHalfAngle = Math.PI / SHAFT_SEGMENTS;
-    // * PIT-PT-1: was 1.5, and cap-234 measured a cart 1.185m into it — 79% of the wall,
-    // * leaving 0.31m before a cart would have passed clean through. Thickness is pure
-    // * collider volume (same 18 hulls, no extra bodies, no runtime cost), so there is no
-    // * reason to run it that close to the edge. Radial extrusion is OUTWARD, away from
-    // * the shaft, so the inner face the cart actually hits does not move.
-    const wallThickness = 4;
-    const zInner = pitColliderRadius * Math.tan(shaftHalfAngle);
-    const zOuter = (pitColliderRadius + wallThickness) * Math.tan(shaftHalfAngle);
-    const wallVertices = new Float32Array([
-      // Inner face — just inside the visual shaft wall (see pitColliderRadius).
-      pitColliderRadius, shaftWallTopY, -zInner,
-      pitColliderRadius, shaftWallTopY, zInner,
-      pitColliderRadius, shaftWallBottomY, -zInner,
-      pitColliderRadius, shaftWallBottomY, zInner,
-      // Outer face — radial extrusion away from the shaft.
-      pitColliderRadius + wallThickness, shaftWallTopY, -zOuter,
-      pitColliderRadius + wallThickness, shaftWallTopY, zOuter,
-      pitColliderRadius + wallThickness, shaftWallBottomY, -zOuter,
-      pitColliderRadius + wallThickness, shaftWallBottomY, zOuter,
-    ]);
-    for (let i = 0; i < SHAFT_SEGMENTS; i++) {
-      const angle = (i / SHAFT_SEGMENTS) * Math.PI * 2;
-      const quat = new THREE.Quaternion().setFromAxisAngle(yAxis, angle);
-      // * WALL-SLIDE-CLASSIC-1: FrictionCombineRule.Min — see the lip block below for why.
-      // * Restitution deliberately has NO rule: Rapier's default is Average (RAPIER-DEFAULT-MAX-1
-      // * corrected this comment — it used to say Max), and 0.6 averaged with the cart's 0.3 is
-      // * 0.45, the ricochet these staves want.
-      const wallDesc = RAPIER.ColliderDesc.convexHull(wallVertices)
-        .setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w })
-        .setFriction(0.05)
-        .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
-        .setRestitution(0.6);
-      const wallCollider = world.createCollider(wallDesc, shaftBody);
-      // * Registered as "edge" so impacts get the wall-clang FX/audio classification.
-      boothColliderHandles.push(wallCollider.handle);
-    }
-  }
-
-  // * Containment lip — an invisible wall above the pit rim that keeps boosted rams
-  // * (~27 m/s) from sailing carts out over the stands. Same tangent-fit hull
-  // * recipe, on the same fixed body as the shaft walls.
-  // * It OVERHANGS the shaft mouth (top edge leans inward, skate-bowl over-vert):
-  // * where it meets the shaft wall top at (pitColliderRadius, -4) both normals point
-  // * inward, so there is no resting equilibrium in the crease — an outward-leaning
-  // * wall forms a V-gutter carts can sit in and grind (the "drive on the upper pit
-  // * edge" bug). Base meets the wall top exactly; any gap leaves a wedge slot.
-  {
-    const lipBaseR = pitColliderRadius; // 43.45 — meets the shaft wall top exactly
-    const lipBaseY = -4;
-    const lipTopR = pitColliderRadius - 1.5; // leans inward over the shaft
-    const lipTopY = 9;
-    const lipThickness = 1.5; // radial extrusion outward (thick enough for CCD)
-    const lipHalfAngle = Math.PI / LIP_SEGMENTS;
-    const zBase = lipBaseR * Math.tan(lipHalfAngle);
-    const zTop = lipTopR * Math.tan(lipHalfAngle);
-    const lipVertices = new Float32Array([
-      // Inner face — the deflecting overhang, pit rim up/inward over the shaft.
-      lipBaseR, lipBaseY, -zBase,
-      lipBaseR, lipBaseY, zBase,
-      lipTopR, lipTopY, -zTop,
-      lipTopR, lipTopY, zTop,
-      // Outer face — thick at the base for CCD, tapering to a near-knife edge 2m
-      // above the inner top so the hull has no flat top ledge a cart could park on.
-      lipBaseR + lipThickness, lipBaseY, -zBase,
-      lipBaseR + lipThickness, lipBaseY, zBase,
-      lipTopR + 0.2, lipTopY + 2, -zTop,
-      lipTopR + 0.2, lipTopY + 2, zTop,
-    ]);
-    for (let i = 0; i < LIP_SEGMENTS; i++) {
-      const angle = (i / LIP_SEGMENTS) * Math.PI * 2;
-      const quat = new THREE.Quaternion().setFromAxisAngle(yAxis, angle);
-      // * WALL-SLIDE-CLASSIC-1 — this 0.02 never meant 0.02. Rapier combines the two
-      // * colliders' friction with Average by default and the cart carries 1.1
-      // * (CONFIG.cart.friction), so the lip has been behaving like 0.56 since it was
-      // * written: a grippy wall where the author asked for ice. Min makes the number real.
-      // *
-      // * That matters here specifically. The comment block above is a fight against carts
-      // * grinding on this hull — the inward lean exists so there is no resting equilibrium
-      // * in the crease, the knife edge so there is no flat top to park on. Ice friction was
-      // * the third leg of that fix and it was the one that never took effect; the geometry
-      // * has been carrying the anti-grind intent alone.
-      // *
-      // * THE LIP IS SLANTED, NOT VERTICAL (r 43.45 at y −4 leaning in to r 41.95 at y 9),
-      // * and it still takes Min. It is a deflecting overhang built to have nothing rest on
-      // * it — wall-class, not a driveable surface. Do not "correct" it into the
-      // * floors-keep-Average bucket on account of the lean. Floors that genuinely keep
-      // * Average here: the record deck segments and the backstop cylinder's top cap.
-      // *
-      // * Restitution keeps the default Average rule on purpose (RAPIER-DEFAULT-MAX-1 corrected
-      // * this comment — it used to say Max) — 0.5 averaged with the cart's 0.3 is 0.40, the
-      // * deflection. This is the opposite of Sundial's floor case, which needed
-      // * RestitutionCombineRule.Min to hold a LOWER value (zanzibarPlatform.js:25).
-      const lipDesc = RAPIER.ColliderDesc.convexHull(lipVertices)
-        .setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w })
-        .setFriction(0.02)
-        .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
-        .setRestitution(0.5);
-      const lipCollider = world.createCollider(lipDesc, shaftBody);
-      boothColliderHandles.push(lipCollider.handle);
-    }
+  for (let i = 0; i < pit.segments; i++) {
+    const angle = (i / pit.segments) * Math.PI * 2;
+    const quat = new THREE.Quaternion().setFromAxisAngle(yAxis, angle);
+    const wallDesc = RAPIER.ColliderDesc.convexHull(pit.wallVertices)
+      .setRotation(quat)
+      .setFriction(0.05)
+      .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+      .setRestitution(0.6);
+    const lipDesc = RAPIER.ColliderDesc.convexHull(pit.lipVertices)
+      .setRotation(quat)
+      .setFriction(0.02)
+      .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+      .setRestitution(0.5);
+    boothColliderHandles.push(world.createCollider(wallDesc, shaftBody).handle);
+    boothColliderHandles.push(world.createCollider(lipDesc, shaftBody).handle);
   }
 
   // * Shatter debris ricochets off the inside of the shaft wall (analytic,
   // * client-local) so explosion parts rain down the shaft instead of flying
   // * out through the visual wall.
-  // * Deliberately pitInnerRadius, NOT pitColliderRadius: this bounce is a look, not a
-  // * physics contact, and the surface it should kiss is the mesh the player can see.
+  // * Keep the debris bounce at the visible wall.
   lap("pitColliders");
-  setShatterEnvironment({ wallR: pitInnerRadius, topY: shaftWallTopY, arenaTheme: "classicRecord" });
+  setShatterEnvironment({ wallR: pitInnerRadius, topY: pit.jointY, arenaTheme: "classicRecord" });
 
   const sceneRoots = [
     recordMesh, rimMesh, edgeRingMesh, innerRimMesh, innerEdgeMesh, pitWall, spindleLight,

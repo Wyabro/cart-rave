@@ -10,6 +10,9 @@ import {
   createNightShiftCityPlan,
   createNightShiftPartyDressing,
   createNightShiftPerimeter,
+  FACADE_THICKNESS,
+  TOWER_BOTTOM_Y,
+  TOWER_HALF_SIZE,
 } from "./nightShiftVisuals.js";
 import { createNightShiftEffects } from "./nightShiftEffects.js";
 import { createNightShiftMaterialBundle } from "./nightShiftMaterials.js";
@@ -19,7 +22,7 @@ import { sampleArenaReactive } from "./arenaReactiveLights.js";
 
 const FLOOR_TOP_Y = 0;
 const FLOOR_THICKNESS = 0.6;
-const ARM_HALF_LENGTH = 36;
+const ARM_HALF_LENGTH = TOWER_HALF_SIZE;
 const HIGH_ROOF_TOP_Y = 3.4;
 const HIGH_ROOF_SIZE = 12;
 const STAGE_RAMP_RUN = 19;
@@ -629,6 +632,31 @@ export function initRooftop(scene, world, config) {
     }, spawnSupportMaterial, ownedGeometries, ownedMaterials, bodies, edgeColliderHandles, wallSurface)
   ));
   const perimeter = createNightShiftPerimeter(root, supportShells, baffleShells, spawnSupportMaterial);
+
+  // One solid hull closes all four corners. Slope the 40 cm facade projection
+  // out from the slab underside so it cannot catch a cart on a horizontal ledge.
+  const undersideY = FLOOR_TOP_Y - FLOOR_THICKNESS;
+  const outer = TOWER_HALF_SIZE + FACADE_THICKNESS / 2;
+  const towerPoints = [];
+  for (const x of [-1, 1]) {
+    for (const z of [-1, 1]) {
+      towerPoints.push(
+        x * TOWER_HALF_SIZE, undersideY, z * TOWER_HALF_SIZE,
+        x * outer, undersideY - 1.6, z * outer,
+        x * outer, TOWER_BOTTOM_Y, z * outer,
+      );
+    }
+  }
+  const towerBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, 0, 0));
+  const tower = world.createCollider(
+    RAPIER.ColliderDesc.convexHull(new Float32Array(towerPoints))
+      .setFriction(0.05)
+      .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+      .setRestitution(WALL_RESTITUTION),
+    towerBody,
+  );
+  bodies.push(towerBody);
+  edgeColliderHandles.push(tower.handle);
 
   const acBaseGeometry = new THREE.BoxGeometry(1, 0.12, 1);
   const acBases = new THREE.InstancedMesh(acBaseGeometry, ventMaterial, NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.length);

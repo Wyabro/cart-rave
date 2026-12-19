@@ -321,8 +321,31 @@ describe("Night Shift blockout", () => {
         expect(Math.max(...raisedDeckVertices)).toBeLessThan(3.43);
       }
       const allEdgeColliders = level.boothColliderHandles.map((handle) => world.getCollider(handle));
-      // 2 highRoofPlinths + 4 spawn supports + 2 north/south edge baffles + 2 ramp braces.
-      expect(allEdgeColliders).toHaveLength(10);
+      // 2 plinths, 4 supports, 2 baffles, 1 tower and 2 ramp braces.
+      expect(allEdgeColliders).toHaveLength(11);
+      const shell = scene.getObjectByName("night-shift-tower-shell");
+      shell.computeBoundingBox();
+      const { min, max } = shell.boundingBox;
+      const tower = allEdgeColliders.find(({ desc }) => desc.vertices?.some(
+        (value, i) => i % 3 === 1 && value < config.fall.yThreshold,
+      ));
+      expect(tower.desc).toMatchObject({ frictionCombineRule: minCombine, friction: 0.05 });
+      expect(colliders).not.toContain(tower);
+      expect(tower.translation()).toEqual({ x: 0, y: 0, z: 0 });
+      const points = new THREE.BufferAttribute(tower.desc.vertices, 3);
+      const bounds = new THREE.Box3().setFromBufferAttribute(points);
+      expect(bounds.min.x).toBeCloseTo(min.x, 4);
+      expect(bounds.min.y).toBeCloseTo(min.y, 4);
+      expect(bounds.min.z).toBeCloseTo(min.z, 4);
+      expect(bounds.max.x).toBeCloseTo(max.x, 4);
+      expect(bounds.max.z).toBeCloseTo(max.z, 4);
+      expect(bounds.max.y).toBeCloseTo(mainRoof.position.y - mainRoof.geometry.parameters.height / 2);
+      // The shell projects 40 cm beyond the roof. A flat top there would be a ledge.
+      for (let i = 0; i < points.count; i++) {
+        if (points.getY(i) !== bounds.max.y) continue;
+        expect(Math.abs(points.getX(i))).toBe(roofSize.width / 2);
+        expect(Math.abs(points.getZ(i))).toBe(roofSize.depth / 2);
+      }
       for (const collider of allEdgeColliders.slice(8)) {
         expect(collider.desc.frictionCombineRule).toBe(rapier.CoefficientCombineRule.Min);
       }
