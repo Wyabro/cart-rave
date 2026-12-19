@@ -82,6 +82,24 @@ let _lastTickMs = 0;
 /** @type {Array<{ x: number, z: number, label: string }>} */
 let _schedule = [];
 let _seed = 0;
+let _latchedRuleset = RULESETS.classic.id;
+/** Scalar snapshot of the arena inputs used to build `_schedule` (zero per-frame allocs). */
+const _latchedArena = {
+  present: false,
+  spawnRingRadius: NaN,
+  spawnAngleOffset: NaN,
+  innerRadius: NaN,
+  deckRadius: NaN,
+  hasHazards: false,
+  arenaHalf: NaN,
+  squareHoles: /** @type {any} */ (null),
+  squareHalf: NaN,
+  circularKeepOuts: /** @type {any} */ (null),
+  boxKeepOuts: /** @type {any} */ (null),
+  isOnSurface: /** @type {any} */ (null),
+  hasDrivablePodium: false,
+  sampleFloorY: /** @type {any} */ (null),
+};
 let _zoneIndex = -1;
 let _zoneOpenedMs = 0;
 let _warnIndex = -1;
@@ -166,6 +184,68 @@ function resetAccrual(c) {
   }
 }
 
+function clearLatchedArena() {
+  _latchedArena.present = false;
+  _latchedArena.spawnRingRadius = NaN;
+  _latchedArena.spawnAngleOffset = NaN;
+  _latchedArena.innerRadius = NaN;
+  _latchedArena.deckRadius = NaN;
+  _latchedArena.hasHazards = false;
+  _latchedArena.arenaHalf = NaN;
+  _latchedArena.squareHoles = null;
+  _latchedArena.squareHalf = NaN;
+  _latchedArena.circularKeepOuts = null;
+  _latchedArena.boxKeepOuts = null;
+  _latchedArena.isOnSurface = null;
+  _latchedArena.hasDrivablePodium = false;
+  _latchedArena.sampleFloorY = null;
+}
+
+/** @param {ReturnType<NonNullable<BlueLightDeps["getArenaZoneParams"]>> | undefined} arena */
+function captureLatchedArena(arena) {
+  if (!arena) {
+    clearLatchedArena();
+    return;
+  }
+  const h = arena.hazards ?? null;
+  _latchedArena.present = true;
+  _latchedArena.spawnRingRadius = arena.spawnRingRadius;
+  _latchedArena.spawnAngleOffset = arena.spawnAngleOffset;
+  _latchedArena.innerRadius = arena.innerRadius;
+  _latchedArena.deckRadius = arena.deckRadius;
+  _latchedArena.hasHazards = Boolean(h);
+  _latchedArena.arenaHalf = h?.arenaHalf ?? NaN;
+  _latchedArena.squareHoles = h?.squareHoles ?? null;
+  _latchedArena.squareHalf = h?.squareHalf ?? NaN;
+  _latchedArena.circularKeepOuts = h?.circularKeepOuts ?? null;
+  _latchedArena.boxKeepOuts = h?.boxKeepOuts ?? null;
+  _latchedArena.isOnSurface = h?.isOnSurface ?? null;
+  _latchedArena.hasDrivablePodium = Boolean(h?.hasDrivablePodium);
+  _latchedArena.sampleFloorY = h?.sampleFloorY ?? null;
+}
+
+/** @param {ReturnType<NonNullable<BlueLightDeps["getArenaZoneParams"]>> | undefined} arena */
+function arenaChanged(arena) {
+  if (!arena) return _latchedArena.present;
+  if (!_latchedArena.present) return true;
+  const h = arena.hazards ?? null;
+  // * Compare fields rather than the `hazards` wrapper object: Simulation.getLevelHazards()
+  // * allocates a fresh descriptor wrapper on every call.
+  return !Object.is(arena.spawnRingRadius, _latchedArena.spawnRingRadius)
+    || !Object.is(arena.spawnAngleOffset, _latchedArena.spawnAngleOffset)
+    || !Object.is(arena.innerRadius, _latchedArena.innerRadius)
+    || !Object.is(arena.deckRadius, _latchedArena.deckRadius)
+    || Boolean(h) !== _latchedArena.hasHazards
+    || !Object.is(h?.arenaHalf ?? NaN, _latchedArena.arenaHalf)
+    || (h?.squareHoles ?? null) !== _latchedArena.squareHoles
+    || !Object.is(h?.squareHalf ?? NaN, _latchedArena.squareHalf)
+    || (h?.circularKeepOuts ?? null) !== _latchedArena.circularKeepOuts
+    || (h?.boxKeepOuts ?? null) !== _latchedArena.boxKeepOuts
+    || (h?.isOnSurface ?? null) !== _latchedArena.isOnSurface
+    || Boolean(h?.hasDrivablePodium) !== _latchedArena.hasDrivablePodium
+    || (h?.sampleFloorY ?? null) !== _latchedArena.sampleFloorY;
+}
+
 /**
  * Round-start latch. Keyed on the phase entering RUNNING, NOT on `roundStartedAtMs`:
  * Solo pause/resume shifts `roundStartedAtMs` by the paused duration
@@ -189,9 +269,12 @@ function startRound(nowMs) {
   const c = cfg();
   _seed = deps?.getZoneSeed?.() ?? 0;
   const rulesetId = normalizeRulesetId(deps?.getRulesetId?.());
+  _latchedRuleset = rulesetId;
+  clearLatchedArena();
   if (!c?.enabled || rulesetId !== RULESETS.blueLightSpecial.id) return;
 
   const arena = deps?.getArenaZoneParams?.();
+  captureLatchedArena(arena);
   if (!arena) return;
   const candidates = buildZoneCandidates({
     spawnRingRadius: arena.spawnRingRadius,
@@ -439,7 +522,18 @@ export function updateBlueLight(nowMs, localSlotIndex = 0) {
   // * First RUNNING frame of a round re-inits everything, including whether this round is
   // * Blue Light at all. (Pause keeps the phase at RUNNING and stops the frame loop — see
   // * `shouldSkipTiming` in gameBoot — so a pause never restarts the round.)
-  if (!_roundActive) {
+  // * Guests also re-latch if ruleset/seed/arena arrive or change after RUNNING began
+  // * (late hello/gameStart/round ordering or async arena swap), preventing a permanent
+  // * no-zone or wrong-arena lockout for the rest of the round.
+  const isGuest = !deps?.getIsHost?.();
+  const shouldRelatch = !_roundActive || (
+    isGuest && (
+      normalizeRulesetId(deps?.getRulesetId?.()) !== _latchedRuleset
+      || (deps?.getZoneSeed?.() ?? 0) !== _seed
+      || arenaChanged(deps?.getArenaZoneParams?.())
+    )
+  );
+  if (shouldRelatch) {
     startRound(nowMs);
     _roundActive = true;
   }
@@ -494,10 +588,21 @@ export function getZoneWireState() {
 /** @param {number[]} data */
 export function applyZoneWireState(data) {
   const c = cfg();
-  if (!c || !_seed || !_active || !_roundActive || deps?.getIsHost()
-    || !Array.isArray(data) || data.length !== 11 || data[0] !== _seed
-    || !data.every((n) => Number.isFinite(n) && n >= 0)
-    || data[1] < _runningMs || data[2] > 15) return;
+  if (!c || deps?.getIsHost() || !Array.isArray(data) || data.length !== 11
+    || !data.every((n) => Number.isFinite(n) && n >= 0) || data[2] > 15) return;
+  const liveSeed = deps?.getZoneSeed?.() ?? 0;
+  // * Self-heal if a host zone snapshot arrives before the first RUNNING frame or after
+  // * a late ruleset/seed/arena arrival latched `_roundActive` without the matching seed.
+  if (
+    gameStore.getState().roundPhase === RoundPhase.RUNNING
+    && liveSeed > 0
+    && data[0] === liveSeed
+    && (!_roundActive || !_active || _seed !== liveSeed)
+  ) {
+    startRound(typeof performance !== "undefined" ? performance.now() : 0);
+    _roundActive = true;
+  }
+  if (!_seed || !_active || !_roundActive || data[0] !== _seed || data[1] < _runningMs) return;
   const dwell = dwellMsFor(c);
   const index = Math.min(_schedule.length - 1, Math.floor(data[1] / dwell));
   const opened = index * dwell;
@@ -566,6 +671,9 @@ export function resetBlueLightForTest() {
   _zone = null;
   _runningMs = 0;
   _lastTickMs = 0;
+  _seed = 0;
+  _latchedRuleset = RULESETS.classic.id;
+  clearLatchedArena();
   _warnIndex = -1;
   _zoneOpenedMs = 0;
   _view.count = 0;
