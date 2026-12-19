@@ -18,6 +18,7 @@ import { updateBoostRing } from "./touchControls.js";
 import { clamp, clampInt } from "./utils.js";
 import { resolveCartNeonCss } from "./carts/customization.js";
 import { playTimerTick } from "./sfxSynth.js";
+import { BAG_LIMIT } from "./modes/checkoutRush.js";
 import {
   getConnectionState,
   getHostId,
@@ -1122,6 +1123,44 @@ let _hudZonePersonalFillTenths = -1;
 /** Shared presentation gate: Classic combo rewards must not advertise in zone scoring. */
 let _zoneScoringActive = false;
 
+function pointObjectiveArrow(camera, cart, targetX, targetZ, visible) {
+  const basis = camera?.matrixWorld?.elements;
+  const arrow = elements.zoneArrow;
+  const show = Boolean(basis && cart && visible);
+  if (arrow.hidden === show) arrow.hidden = !show;
+  if (!show) return;
+  const bearing = Math.atan2(targetX - cart.x, cart.z - targetZ) - Math.atan2(-basis[8], basis[10]);
+  const angle = Math.round(bearing * 180 / Math.PI);
+  if (arrow.dataset.angle !== String(angle)) {
+    arrow.dataset.angle = String(angle);
+    arrow.style.transform = `rotate(${angle}deg)`;
+  }
+}
+
+export function setHudCheckout(rush, index, camera, cart) {
+  _zoneScoringActive = true;
+  const el = elements.zone;
+  if (!el) return;
+  const slot = rush.slots[index];
+  const load = slot?.load ?? 0;
+  const target = load ? rush.checkout : rush.nearestBag(index, cart);
+  el.classList.add("hud-zone--active", "hud-zone--checkout");
+  el.classList.remove("hud-zone--warn", "hud-zone--scoring");
+  elements.zoneMeter.hidden = true;
+  pointObjectiveArrow(camera, cart, target?.x, target?.z, target);
+  const message = slot?.until > rush.time ? slot.message : "RAM TO SPILL HALF";
+  const goal = load ? "GREEN CHECKOUT" : (target || !slot?.pos ? "GRAB A BAG" : "RAM A RIVAL");
+  const key = `rush|${load}|${goal}|${message}`;
+  if (_hudZoneKey === key) return;
+  _hudZoneKey = key;
+  elements.zoneName.textContent = "CHECKOUT RUSH";
+  elements.zoneSecs.textContent = `${load}/${BAG_LIMIT}`;
+  elements.zoneSub.textContent = goal;
+  elements.zoneObjective.textContent = message;
+  elements.zoneFill.style.width = `${100 * load / BAG_LIMIT}%`;
+  elements.comboBadge?.classList.remove("active", "tier-1", "tier-2", "tier-3");
+}
+
 /**
  * MODE-01 Blue Light Special chip — seconds left in the current zone, where it is, and
  * the next target once the warn lead opens. `view` is the engine's scratch view
@@ -1139,6 +1178,11 @@ export function setHudZone(view, camera, cart) {
   _zoneScoringActive = Boolean(view && view.count > 0);
   const el = elements.zone;
   if (!el) return;
+  if (el.classList.contains("hud-zone--checkout")) {
+    el.classList.remove("hud-zone--checkout");
+    _hudZoneFillTenths = -1;
+    _hudZonePersonalKey = "";
+  }
 
   if (!view || !(view.count > 0)) {
     elements.zoneMeter.hidden = true;
@@ -1156,20 +1200,7 @@ export function setHudZone(view, camera, cart) {
 
   // Point from the cart relative to the camera, even when the target is behind it.
   const warn = view.warnRemainingMs != null;
-  const basis = camera?.matrixWorld?.elements;
-  const arrow = elements.zoneArrow;
-  const showArrow = Boolean(basis && cart && (warn || !inside));
-  if (arrow.hidden === showArrow) arrow.hidden = !showArrow;
-  if (showArrow) {
-    const dx = (warn ? view.nextX : view.zoneX) - cart.x;
-    const dz = (warn ? view.nextZ : view.zoneZ) - cart.z;
-    const bearing = Math.atan2(dx, -dz) - Math.atan2(-basis[8], basis[10]);
-    const angle = Math.round(bearing * 180 / Math.PI);
-    if (arrow.dataset.angle !== String(angle)) {
-      arrow.dataset.angle = String(angle);
-      arrow.style.transform = `rotate(${angle}deg)`;
-    }
-  }
+  pointObjectiveArrow(camera, cart, warn ? view.nextX : view.zoneX, warn ? view.nextZ : view.zoneZ, warn || !inside);
 
   el.classList.toggle("hud-zone--warn", view.warnRemainingMs != null);
   el.classList.toggle("hud-zone--scoring", Boolean(view.personalInside));

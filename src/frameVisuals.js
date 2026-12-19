@@ -19,6 +19,8 @@ import { updateBasketVisuals } from "./effects/basketVisuals.js";
 import { updateDirectiveEngine, getActiveDirective } from "./directives/directiveEngine.js";
 import { updateBlueLight, getBlueLightView } from "./modes/blueLightSpecial.js";
 import { updateBlueLightVisuals } from "./modes/blueLightVisuals.js";
+import { getCheckoutRush } from "./modes/checkoutRound.js";
+import { updateCheckoutVisuals } from "./modes/checkoutVisuals.js";
 import { updateWaterDeathFx } from "./effects/waterDeathFx.js";
 import { updateBillboardMatch } from "./effects/billboard.js";
 import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
@@ -295,9 +297,11 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     // * and the HUD chip all read the same scratch view in Solo and Friends.
     updateBlueLight(now, localSlotIndexThisFrame);
     _blueLightView = getBlueLightView();
-    deps.HUD?.setHudZone?.(
-      _blueLightView, deps.camera, allCarts?.[localSlotIndexThisFrame]?.mesh?.position,
-    );
+    const rush = getCheckoutRush();
+    const position = allCarts?.[localSlotIndexThisFrame]?.mesh?.position;
+    if (rush) deps.HUD?.setHudCheckout?.(rush, localSlotIndexThisFrame, deps.camera, position);
+    else deps.HUD?.setHudZone?.(_blueLightView, deps.camera, position);
+    updateCheckoutVisuals(rush, deps.scene, localSlotIndexThisFrame, _reducedMotionQuery?.matches);
     updateBlueLightVisuals(
       _blueLightView,
       deps.scene,

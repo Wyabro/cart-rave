@@ -1558,6 +1558,7 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     // * time — the attacker may roll off the high ground before the victim falls.
     const fromPodium = isOnPodiumHighGround(rp.x, rp.z, rp.y);
     GameState.recordHit(victimSlotIndex, attackerSlotIndex, wasCritical, impactSpeed, fromPodium);
+    callbacks?.onCreditedRam?.(victimSlotIndex, vp);
     if (import.meta.env?.DEV && typeof window !== "undefined" && /[?&]quarksKo=[23](&|$)/.test(window.location?.search)) {
       victim.koContact = {
         attackerSlotIndex, x: vp.x, z: vp.z,
@@ -1661,6 +1662,13 @@ let _aiZoneObjective = null;
  */
 export function setAiZoneObjective(getter) {
   _aiZoneObjective = typeof getter === "function" ? getter : null;
+}
+
+/** @type {((slotIndex:number) => {x:number,z:number} | null) | null} */
+let _aiDeliveryTarget = null;
+
+export function setAiDeliveryTarget(getter) {
+  _aiDeliveryTarget = getter;
 }
 
 /** @type {readonly any[] | null} */
@@ -3936,6 +3944,8 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
  */
 function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   ensureAiBehaviorState(cart);
+  const delivery = _aiDeliveryTarget?.(slotIndex);
+  if (delivery) return { x: delivery.x, z: delivery.z, aiDriveIntent: "chase" };
   const personality = cart.aiPersonality;
   const cautious = isAiCautiousPhase(allCarts, netSlots);
   const humanTarget = findNearestHumanTarget(fromPos, allCarts, netSlots, slotIndex);
@@ -4172,7 +4182,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     }
     // * MODE-01: a bot idling inside a scoring zone reads as "not contesting it", so the
     // * random stop is off for the whole round while a zone is live.
-    if (allowPause && !(_aiZoneObjective?.()?.count > 0) && Math.random() < getRandomStopChance(onBackrooms, getActiveAiDifficulty())) {
+    if (allowPause && !_aiDeliveryTarget && !(_aiZoneObjective?.()?.count > 0) && Math.random() < getRandomStopChance(onBackrooms, getActiveAiDifficulty())) {
       cart.aiPauseUntilMs = now + (400 + Math.random() * 700);
       cart.aiLastProgressMs = now;
       // * Don't re-roll a pause the instant this one ends — commit to driving for a beat.
@@ -5619,6 +5629,7 @@ export function runFixedPhysicsStep({
     }
     syncCollisionCallbacks(callbacks, localCart);
     processCollisionEvents(world, eventQueue, allCarts, _collisionCallbacks, isHost, now);
+    if (isHost && canDrive && !callbacks.isReconcileReplay) callbacks.onHostObjectiveStep?.(allCarts, dt);
     // * PIT-PT-1 probe (temporary, ?diag only) — post-step pose, so it sees where the
     // * solver actually left the cart rather than where control application read it.
     samplePitProbe(allCarts, now);

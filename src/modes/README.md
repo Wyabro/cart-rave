@@ -2,7 +2,7 @@
 
 [Developer guide](../../docs/README.md) · [Approved scope](../../ROADMAP.md#three-modes-and-shift-cups) · [Shift Cups](../progression/README.md) · [MODE-01 plan](../../docs/planning/mode-01-blue-light-special.md)
 
-Classic is the ring-out game. This directory holds the other match rules. **Blue Light Special runs locally in Solo and Friends.** Quickplay and Test Drive use Classic. Checkout Rush is planned. The [original audit](../../docs/planning/mode-01-audit.md) predates the Friends implementation.
+Classic is the ring-out game. This directory holds the other match rules. **Blue Light Special runs locally in Solo and Friends.** Quickplay and Test Drive use Classic. Checkout Rush has a local Solo test on Cart Rave. The [original audit](../../docs/planning/mode-01-audit.md) predates the Friends implementation.
 
 ## What exists today
 
@@ -10,7 +10,7 @@ Classic is the ring-out game. This directory holds the other match rules. **Blue
 |---|---|
 | [blueLightSpecial.js](./blueLightSpecial.js) | Host-authoritative zone rules: 3 zones × `roundDurationMs / 3`, 1 pt / 2.5 s of **cumulative** presence inside an 8 m ring, 5 s warned move, HUD view. Ticked from [frameVisuals](../frameVisuals.js) beside `updateDirectiveEngine`. Also exports `getRulesetKoRewardMultiplier()` — **0** for the round, because the zone is the only score. |
 | [blueLightVisuals.js](./blueLightVisuals.js) | A glowing cyan rim and chevrons mark the active zone. The floor reflection follows the camera. A dashed amber ring and NEXT marker show the next target. |
-| [ruleset.js](./ruleset.js) | The Solo selector sets or clears `?rules=blueLight`. Solo reads it when a round opens. Friends uses the private host selection from Party. A URL cannot change shared rules. |
+| [ruleset.js](./ruleset.js) | The Solo selector sets or clears the rules query. Solo reads it when a round opens. Friends uses the private host selection from Party. A URL cannot change shared rules. |
 | [../levels/zoneCandidates.js](../levels/zoneCandidates.js) | Pure placement geometry — four candidates on the diagonals between spawn angles, clamped into the legal band and checked against spawns, holes, edges and hazards. Sundial Station uses its drivable podium for the middle rotation. |
 | [../../shared/rulesets.js](../../shared/rulesets.js) | Ruleset ids + `normalizeRulesetId` (unknown ⇒ classic). Friends changes use `host_round`. |
 
@@ -53,12 +53,19 @@ Quickplay on its existing rules until Wyatt approves a change.
   the timer tiebreak a slot-order coin flip. The per-slot first-award stagger (`staggerMs`)
   is what keeps that tiebreak honest.
 
-## Checkout Rush (not started)
+## Checkout Rush · Cart Rave Solo test
 
-- **Checkout Rush.** Put item ownership, carrying, spills and banking in
-  `src/modes/checkoutRush.js`. An item can be on the floor, carried or banked. A single item
-  cannot count twice. The [basket visuals](../effects/basketVisuals.js) display the load.
-  Wyatt decides spill thresholds and checkout timing.
+Run `npm run dev` on loopback. Select Cart Rave, Checkout Rush and Solo.
+The direct route is `?room=solo&level=classicRecord&rules=checkoutRush`.
+Friends, Quickplay and Test Drive cannot select the prototype.
+
+1. Collect up to three gold bags. Follow the arrow to the fixed green checkout or risk another pickup. Drive inside the ring for one point per bag. Only banked groceries score.
+2. A host-credited ram spills half the victim's load, rounded up. The bags land after 0.28 s. Rivals have 0.85 s to steal them before the victim can collect them again. The pink rings mark loose bags.
+3. A fall costs the remaining load. A banked or lost bag returns home after four seconds. An abandoned spill starts that restock after 12 seconds. The next bank decides Sudden Death.
+
+[checkoutRush.js](./checkoutRush.js) owns the bags and bot goals. [checkoutLayout.js](../levels/checkoutLayout.js) places the bags and checkout. [checkoutRound.js](./checkoutRound.js) starts on the host's transition to RUNNING. After each fixed physics step it applies pickups and banks, maps load to the existing basket and handling tiers, and sends one score batch to the store. A pause freezes this clock. [checkoutVisuals.js](./checkoutVisuals.js) draws the markers and plays local sounds.
+
+Run `npm exec -- vitest run tests/modes/checkoutRush.test.js`. With `?diag=1`, read `window.__ccDiag.snapshot("checkoutRush")` to compare slot loads with bag owners. Each bag has a stable array index. An owner of -1 means the bag is on the floor or waiting for restock. Compare its ready time to the round's simulation time in seconds. Check scores separately with the score probe.
 
 ## Where new code belongs
 
