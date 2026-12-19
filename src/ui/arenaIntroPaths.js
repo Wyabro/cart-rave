@@ -43,6 +43,9 @@ const SHOTS = {
 };
 
 const DURATION = (COUNTDOWN_MS + FLYOVER_PREROLL_MS) / 1000;
+const THREE_AT = FLYOVER_PREROLL_MS / 1000;
+const TWO_AT = THREE_AT + COUNTDOWN_MS / 3000;
+const CART_BLEND_S = 0.35;
 // Give the normal camera the final 140 ms before the player gets control.
 const LAND = DURATION - 0.14;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -53,6 +56,7 @@ export function createArenaIntro(levelId, startsAtMs) {
   return {
     levelId, startsAtMs, time: 0, landed: false, waiting: false, tracking: false,
     angle: null, keys: [], sample: [], end: [LAND, 0, 0, 0, 0, 0, 0],
+    settled: new Map(),
   };
 }
 
@@ -62,6 +66,28 @@ export function advanceArenaIntro(intro, nowMs) {
   if (intro.startsAtMs === null || !Number.isFinite(nowMs)) return;
   const elapsed = DURATION + (nowMs - intro.startsAtMs) / 1000;
   intro.time = Math.max(intro.time, Math.min(DURATION, elapsed));
+}
+
+// The host places carts above the floor twice, at the start of the shot and
+// at 3. Keep the first landing on screen while the bodies settle again.
+// Work only on display transforms. A late arrival with no landing stays live.
+export function applyIntroCartPose(intro, cart, position, rotation) {
+  const t = intro.time;
+  if (t < THREE_AT - 0.5 || t >= TWO_AT + CART_BLEND_S || !cart || cart.mesh?.visible === false) return false;
+  let pose = intro.settled.get(cart);
+  if (!pose) {
+    if (t >= THREE_AT || !cart.spawn) return false;
+    // Ignore a stale pose from the previous round or a pending guest snapshot.
+    if (Math.hypot(position.x - cart.spawn.x, position.z - cart.spawn.z) > 1) return false;
+    pose = { position: position.clone(), rotation: rotation.clone() };
+    intro.settled.set(cart, pose);
+  }
+  // The slope at Red Rock Rim can move the second landing a few cm.
+  const u = Math.max(0, (t - TWO_AT) / CART_BLEND_S);
+  const weight = 1 - u * u * (3 - 2 * u);
+  position.lerp(pose.position, weight);
+  rotation.slerp(pose.rotation, weight);
+  return true;
 }
 
 function orient(intro, angle) {

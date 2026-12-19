@@ -3,7 +3,7 @@
  * FOV. One compositor moves between them without interpolating Euler angles.
  */
 import * as THREE from "three";
-import { advanceArenaIntro, composeArenaIntro, createArenaIntro } from "./ui/arenaIntroPaths.js";
+import { advanceArenaIntro, applyIntroCartPose, composeArenaIntro, createArenaIntro } from "./ui/arenaIntroPaths.js";
 import { RAPIER } from "./physics/rapierInstance.js";
 
 export const CameraMode = {
@@ -454,6 +454,8 @@ export function updateCinematicCountdown(camera, dt, nowMs, localCart) {
         s.transition = null;
         if (intro.waiting) startBlend(camera, 0.45);
       }
+      // Both the follow camera and the local mesh read this display pose.
+      applyIntroCartPose(intro, localCart, localCart._displayPos, localCart._displayQuat);
       return true;
     }
     // Hold the last good view through a transient gap in the slot table.

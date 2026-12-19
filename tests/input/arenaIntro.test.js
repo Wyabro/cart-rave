@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { PerspectiveCamera, Quaternion, Vector3 } from "three";
 import { COUNTDOWN_MS, FLYOVER_PREROLL_MS } from "../../shared/roundConstants.js";
 import { CONFIG } from "../../src/config.js";
+import { applyIntroCartPose, createArenaIntro } from "../../src/ui/arenaIntroPaths.js";
 import {
   initCameraFollow, beginCinematicCountdown, updateCinematicCountdown, endCinematicCountdown, updateCamera,
 } from "../../src/camera.js";
@@ -124,6 +125,63 @@ it("holds the opening under the Solo loading fade without spending countdown tim
   frame(cam, cart, 10010);
   expect(cam.userData.cinematicState.intro.time).toBeCloseTo(0.01);
   expect(cam.position.distanceTo(pose)).toBeLessThan(0.1);
+});
+
+it.each([30, 60, 120])("shows a single landing when the host places carts again at 3 (%i Hz)", hz => {
+  const cam = cameraFor("lastCheckout");
+  const cart = cartAt(0, 16, 5.025, 16);
+  const landed = new Vector3(16, 0.375 + CONFIG.cart.visualOffset, 16);
+  const atRest = cart._displayQuat.clone();
+  const original = cart.spawn.clone();
+  let maxRise = 0, maxAngle = 0;
+  for (let i = 0; i < hz * 4; i++) {
+    const ms = i * 1000 / hz;
+    if (ms === FLYOVER_PREROLL_MS) beginCinematicCountdown(cam, undefined, "lastCheckout", go);
+    const drop = ms % FLYOVER_PREROLL_MS;
+    cart._displayPos.copy(landed);
+    cart._displayQuat.copy(atRest);
+    if (drop < 800) {
+      cart._displayPos.y += 5.65 * (1 - drop / 800);
+      cart._displayQuat.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.1));
+    }
+    frame(cam, cart, ms, 1 / hz);
+    if (i === 0) expect(cart._displayPos.y).toBeCloseTo(landed.y + 5.65);
+    if (ms >= FLYOVER_PREROLL_MS) {
+      maxRise = Math.max(maxRise, cart._displayPos.y - landed.y);
+      maxAngle = Math.max(maxAngle, cart._displayQuat.angleTo(atRest));
+      expect(cam.userData.followState.playerPosition.equals(cart._displayPos)).toBe(true);
+    }
+  }
+  expect(maxRise).toBeLessThan(0.001);
+  expect(maxAngle).toBeLessThan(1e-6);
+  expect(cart.spawn.equals(original)).toBe(true);
+});
+
+it("keeps individual landings and returns to live poses before 1, including a late guest", () => {
+  const intro = createArenaIntro("slickrockDivide", go);
+  const high = cartAt(0, 21, 2, 0), low = cartAt(1, 0, 0.725, 21);
+  const pose = c => applyIntroCartPose(intro, c, c._displayPos, c._displayQuat);
+  intro.time = 1.7;
+  pose(high);
+  pose(low);
+  intro.time = 2.1;
+  high._displayPos.y += 1;
+  low._displayPos.y += 1;
+  pose(low);
+  pose(high);
+  expect(high._displayPos.y).toBe(2);
+  expect(low._displayPos.y).toBeCloseTo(0.725);
+  const replacement = cartAt(0, 21, 2.2, 0);
+  expect(pose(replacement)).toBe(false);
+  expect(replacement._displayPos.y).toBe(2.2);
+  intro.time = 3.375;
+  high._displayPos.y = 1.98;
+  pose(high);
+  expect(high._displayPos.y).toBeCloseTo(1.99, 5);
+  intro.time = 4;
+  high._displayPos.y = 1.98;
+  expect(pose(high)).toBe(false);
+  expect(high._displayPos.y).toBe(1.98);
 });
 
 it("joins by the local GO time and never restarts the path on a repeated signal", () => {

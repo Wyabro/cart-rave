@@ -29,6 +29,7 @@ import { isComposerBypassActive } from "./scene.js";
 import { mark, timeLoopMs } from "./utils/perfSpans.js";
 import { resetRendererInfoFrame } from "./utils/rendererInfo.js";
 import { applyDisplayPoseFollow } from "./netcode/displayPoseFollow.js";
+import { applyIntroCartPose } from "./ui/arenaIntroPaths.js";
 
 
 /** Last round phase seen by results overlay — used to hide overlay once when leaving podium. */
@@ -311,6 +312,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   // Sync render meshes from physics (or from net targets for remote non-host carts).
   timeLoopMs("visSyncMs", () => {
   const localSlotIndexForFrame = localSlotIndexThisFrame;
+  const intro = deps.camera?.userData?.cinematicState?.intro;
   for (let slotIndex = 0; slotIndex < allCarts.length; slotIndex += 1) {
     const c = allCarts[slotIndex];
     if (!c || !c.mesh) continue;
@@ -344,6 +346,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
         c.mesh.position.lerp(deps.netTargetPosScratch, netAlpha);
       }
       if (c._netTargetQuat) c.mesh.quaternion.slerp(c._netTargetQuat, netAlpha);
+      const held = intro && applyIntroCartPose(intro, c, c.mesh.position, c.mesh.quaternion);
       // * Pose write dirties this root; force=false still propagates to children.
       c.mesh.updateMatrixWorld(false);
       // * Remote carts: linvel + angvel from the last host snapshot cache — no Rapier
@@ -354,7 +357,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       deps.cartAngvelScratch.set(av.x || 0, av.y || 0, av.z || 0);
       deps.updateCartVisuals(c.mesh, deps.cartLinvelScratch, dt, now, deps.cartAngvelScratch);
       if (c.contactShadow) {
-        const bodyY = c._netTargetPos
+        const bodyY = !held && c._netTargetPos
           ? c._netTargetPos.y
           : c.mesh.position.y - deps.CONFIG.cart.visualOffset;
         ContactShadows.updateCartContactShadow(c.contactShadow, {
@@ -395,6 +398,9 @@ export function updateVisualsAndEffects(deps, frameCtx) {
         c.mesh.position.copy(_hitStopPos);
         _hitStopQuat.slerp(c.mesh.quaternion, blendAlpha);
         c.mesh.quaternion.copy(_hitStopQuat);
+      }
+      if (intro && applyIntroCartPose(intro, c, c.mesh.position, c.mesh.quaternion)) {
+        bodyY = c.mesh.position.y - visualOffset;
       }
     }
     // * Pose write dirties this root; force=false still propagates to children.

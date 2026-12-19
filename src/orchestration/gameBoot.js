@@ -923,8 +923,8 @@ export function bootGameSystems(ctx) {
           // * 3-2-1, so the opening orbit is a look at the place rather than a swing-past
           // * behind digits. Carts go to spawn first — a solo RESTART re-enters here with
           // * them scattered, and the fly-over should show the round's tableau.
-          // * startCountdown teleports again 2s later; nothing moves in between (no input,
-          // * no AI before countdown), so the second pass is a no-op, not a pop.
+          // * Gravity settles the carts before startCountdown places them again.
+          // * The opening keeps the first landing on screen across that reset.
           // * SOLO ONLY — MP has its own pre-roll (CAM-PT-MP-1) driven by the server's
           // * absolute anchor (startsAtMs = FLYOVER_PREROLL_MS + COUNTDOWN_MS), shared by
           // * every client. Delaying one client's countdown locally would still be the
@@ -993,9 +993,7 @@ export function bootGameSystems(ctx) {
             // * their peers — it is NOT the reverted per-client host gate (c8df8fd). A client
             // * whose load gates settle late simply lands in the `else` with a shorter (or no)
             // * hold; the countdown still starts at the same wall-clock instant.
-            // * Carts to spawn first so the fly-over frames the round's tableau (solo parity);
-            // * startCountdown teleports again at fire time — a no-op, nothing moves before
-            // * the countdown (no input, no AI).
+            // * As in Solo, display the first landing through the countdown placement.
             if (Array.isArray(refs.allCartsRef)) {
               for (let i = 0; i < refs.allCartsRef.length; i += 1) teleportCartToSpawn(i);
             }
