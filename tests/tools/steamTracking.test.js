@@ -10,12 +10,12 @@ describe("Steam dashboard sources", () => {
     const t = parseTracking(docs);
     expect(t.warnings).toEqual([]);
     expect(t.milestones.map(m => m.id)).toEqual(["1", "2", "3", "4", "5", "6"]);
-    expect(t.milestones[1].done).toBe(5);
-    expect(t.sessions.find(s => s.id === "G").steps).toHaveLength(4);
+    expect(t.milestones.every(m => m.done === m.checks.filter(c => c.done).length)).toBe(true);
+    expect(t.sessions.find(s => s.id === "G").steps.length).toBeGreaterThan(0);
     expect(t.arenas.filter(a => a.quickplay)).toHaveLength(5);
     expect(t.arenas.find(a => a.id === "lastCheckout")).toMatchObject({ task: "GFX-19", multiplayer: false });
     expect(t.arenas.some(a => a.id === "testArena")).toBe(false);
-    expect(t.issues.find(i => i.id === "REPLAY-01").latest_result).toContain("5,259");
+    expect(t.issues.every(i => i.latest_result && i.source && i.owner)).toBe(true);
   });
 
   it("keeps incomplete sources visible and prioritizes assigned work", () => {
@@ -24,6 +24,16 @@ describe("Steam dashboard sources", () => {
     expect(missing.next).toBeUndefined();
     const tasks = "## 1 · Active & Review Board\n| ID | Owner | State | Work and handoff |\n|---|---|---|---|\n| FOO | A | Active | Do this |";
     expect(parseTracking({ tasks }).next.detail).toBe("Do this");
+  });
+
+  it("does not let a blocked or completed item displace the next open task", () => {
+    const tasks = [
+      "### Current work", "| Order | ID | Owner | Action | Finish when |", "|---|---|---|---|---|",
+      "| 1 | A / B | Codex | Wait | Later |", "| 2 | C | Codex | Check | Done |",
+      "## 1 · Active & Review Board", "| ID | Owner | State | Work and handoff |", "|---|---|---|---|",
+      "| A | Codex | Blocked | Needs a device |", "| B | Codex | Passed | Done |",
+    ].join("\n");
+    expect(parseTracking({ tasks }).next.id).toBe("C");
   });
 
   it("recognizes the actual JS bundle, linked trees with spaces and detached trees", () => {

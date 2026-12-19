@@ -81,7 +81,7 @@ function timingUI(group) {
     picker.style.width = "100%";
     picker.style.marginTop = "10px";
     picker.setAttribute("aria-label","Measurement set");
-    const label = r => [r.scope, r.build || r.group, r.mode, r.resolution, r.seconds && Math.round(r.seconds) + "s"].filter(Boolean).join(" · ");
+    const label = r => [r.scope, r.build || r.group, r.mode, r.resolution, r.seconds && r.seconds + "s"].filter(Boolean).join(" · ");
     groups.forEach((g,i) => {
       const r = g.high[0] || g.ultra[0];
       picker.add(new Option(label(r) + (g.high.length && g.ultra.length ? "" : " · " + r.tier + " " + r.renderer), i));
@@ -147,8 +147,22 @@ function timingUI(group) {
   selected.addEventListener("change",()=>{filters();render();});
   for (const k in controls) field(k).addEventListener("change",render);
   root.querySelector(".reset").addEventListener("click",()=>{filters();render();});
-  filters();
+  // Keep a comparison selected when the watcher publishes a new snapshot.
+  const storageKey = "ccDashboardTiming";
+  try {
+    const previous = JSON.parse(sessionStorage.getItem(storageKey) || "{}");
+    if (runs.some(r => r.arena === previous.arena)) selected.value = previous.arena;
+    filters();
+    for (const k in controls) {
+      if ([...field(k).options].some(o => o.value === previous[k])) field(k).value = previous[k];
+    }
+  } catch { filters(); }
   render();
+  window.addEventListener("pagehide", () => {
+    const values = { arena: selected.value };
+    for (const k in controls) values[k] = field(k).value;
+    try { sessionStorage.setItem(storageKey, JSON.stringify(values)); } catch { /* Storage disabled */ }
+  });
 }
 
 export function renderTiming(arenas,runs) {

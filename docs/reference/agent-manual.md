@@ -84,11 +84,7 @@ toward Version 2.
   netcode scenarios) against one dev stack, one tally, JSON report in `.diag-captures/`.
   Individual rigs: `npm run gameharness` / `npm run netharness` / `npm run perf:profile`.
   Toolkit map + extension contract: [docs/guides/dev-toolkit.md](../guides/dev-toolkit.md).
-- **Command Center:** `npm run dashboard` — regenerates `docs/BRIEFING.md` then
-  `.diag-captures/dashboard.html` (+ `health.json`, the same model for agents) from git +
-  battery reports + capture bundles + STATUS/BACKLOG. Read-only, never hand-edited; leads
-  with "what should I work on next?". **BRIEFING.md is the committed cold-start door; the
-  dashboard adds observed evidence** — the markdown it reads stays canonical.
+- **Command Center** — `npm run cc` watches the [Steam dashboard](../guides/observability.md#3-steam-dashboard). `npm run dashboard` writes an offline snapshot. Use TASKS.md for assignments, ROADMAP.md for milestone checks and PLAYTEST.md for human sessions. BRIEFING.md describes browser history.
   `npm run briefing` alone refreshes BRIEFING.md; `briefing:check` / `health:check` fail when it lags STATUS.md. Bug
   capture (F8 / auto on error+assert) + production analytics (`/api/analytics`) live in the
   same layer: [docs/guides/observability.md](../guides/observability.md).

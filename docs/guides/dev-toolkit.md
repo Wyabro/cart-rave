@@ -8,32 +8,22 @@ thing instead of a pile of one-offs. Deep guides:
 [visual-qa.md](./visual-qa.md) (screenshots / black frames) ·
 [observability.md](./observability.md) (bug capture · analytics · living dashboard).
 
-## The Command Center (the health view)
+## Steam dashboard
 
-```bash
-npm run dashboard        # generate .diag-captures/dashboard.html + health.json
-```
+~~~powershell
+npm run cc           # Open the local dashboard and watch for changes
+npm run dashboard    # Refresh the offline snapshot once
+~~~
 
-A GENERATED project command center — "what should I work on next?", the agent briefing
-(handoff facts + do-not list + cold-start read order), latest battery gates with
-per-check detail, capture bundles awaiting triage (with screenshots), STATUS open
-issues / active queue, backlog shape, perf snapshot, recent commits, and links to every
-other tool (playtest console, guides). Read-only; never hand-edited — the markdown it
-parses (STATUS / BACKLOG / handoff) stays canonical. Agents read `health.json` (same
-model). See [observability.md](./observability.md).
+Open [the dashboard guide](observability.md#3-steam-dashboard) for data sources,
+test conditions and missing evidence. Generated reports stay in `.diag-captures/`.
+The console uses [human sessions](../../PLAYTEST.md) and the earlier browser checks.
 
 ```bash
 npm run verify:head      # is this tree actually in sync with its upstream?
 ```
 
-The dashboard's "in sync with origin/…" chip reads the **local** `origin/<branch>` ref, so
-it is only as fresh as the last manual fetch — this tree once showed that chip green
-against a ref ten hours stale. `verify:head` asks the remote directly via `git ls-remote`
-(zero writes: no ref updates, no `FETCH_HEAD`, no lock contention with a concurrent agent
-session) and reports unpushed / behind / dirty-tracked. Exit 0 in sync · 1 drift · 2 setup
-error; `-- --json` for tooling. It runs inside `npm run release:check` and backs the Stop
-hook in AGENTS.md § Enforcement — but stays out of `npm run qa`, because a network call
-must never gate CI or offline work.
+The dashboard uses the cached upstream reference. Run `npm run verify:head` for a network check. It queries the remote without updating local references. Exit 0 means in sync, 1 means drift and 2 means a setup error. Offline QA skips this network check.
 
 ## The one command
 
@@ -179,8 +169,7 @@ to :5173). Natural extension: a `--baseline` compare mode to turn it into a regr
 7. **New analytics event** → `trackEvent(name, props)` (`src/analytics/analytics.js`) from a
    store subscription or existing chokepoint in `gameplayAnalytics.js`. Event-level only —
    if it could fire every frame, aggregate first (see matchStats → `match_ended`).
-8. **New dashboard section** → a collector in `tools/lib/projectHealth.mjs` (degrade to
-   null, parsers pure + unit-tested) + a render block in `tools/dashboard.mjs`.
+8. **New dashboard section** → Read [Steam sources](observability.md#3-steam-dashboard). Test each parser and its empty state. Keep the browser release checks separate.
 9. **New enforcement hook** → `.claude/hooks/*.mjs`, wired from the committed
    `.claude/settings.json` (strict JSON — a comment there drops every hook). Export the
    pure matcher behind an `isMain` guard so `tests/claudeHooks.test.js` can drive it; a

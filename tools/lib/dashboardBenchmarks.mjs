@@ -193,8 +193,7 @@ export function collectBenchmarks(cwd, tracking) {
       for (const run of getSeries(type, file)) {
         if (!ids.has(run.arena) || !["high","ultra"].includes(run.tier)) continue;
         if (![run.fps,run.p95,run.peak].every(n => Number.isFinite(n) && n > 0)) throw Error("Invalid frame metrics");
-        runs.push({ ...run, group, type, when: info.mtime.toISOString(),
-          source });
+        runs.push({ ...run, group, type, when: info.mtime.toISOString(), source });
       }
     } catch (e) { tracking.warnings.push(path + " · " + e.message); }
   }

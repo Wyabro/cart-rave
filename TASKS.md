@@ -62,7 +62,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
-| CC-02 | Codex | Active | Update Steam tracking, local dashboard, test and benchmark collectors. Keep gameplay, release state and network unchanged. Check real reports, browser layout, missing data, QA and refresh. |
+| CC-02 | Codex | Review | [Steam dashboard](docs/guides/observability.md#3-steam-dashboard), tracking docs, tools and tests. Codex self-review at 139d58cf plus final checks. QA passed 3,189 tests across 318 files and replay checks. Verified 152 measurements in 98 sets, six browser widths, missing reports and automatic reload. Local proof in .diag-captures/cc02-qa.log and cc02-overview.png. Independent review open. No game or release changes. |
 | GFX-W1–3 | Codex | Review | Local merge 8c194cd7. Lights, impacts, Blue Light feedback, debris and Checkout warnings. Preserved cart warmup. Build DLRhYYEg and 3,181 tests passed with pending edits restored. Check visual approval, multiplayer and performance separately. |
 | GFX-ROOM | Codex | Review | [Warmup and timer](docs/planning/gfx-room-hud.md) follow [HUD paint](docs/planning/rave-perf-02.md#hud-paint-and-frame-checks) and [Ultra reuse](docs/planning/ko-match-performance.md). Midrange and live rooms remain open. |
 | ARENA-ART-REVIEW | Codex + Wyatt | Review | [Routes](docs/planning/arena-polish-review.md) and GFX-14 through GFX-20 above. Check falls, rematches, eight baskets, phone, motion and four-cart rooms. Independent review open. |

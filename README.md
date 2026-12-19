@@ -62,6 +62,7 @@ Three.js renders the arenas. The host runs Rapier physics and decides round outc
 | `npm run qa` | Check types, tests, unused code, documentation, and project health |
 | `npm run build` | Create the production build in `dist/` |
 | `npm run battery` | Run the local gameplay and multiplayer browser tests with Playwright Chromium |
+| `npm run cc` | Open the [Steam dashboard](docs/guides/observability.md#3-steam-dashboard) and watch local changes. Press Ctrl+C to stop. |
 | `npm run dashboard` | Generate the local dashboard and playtest console in `.diag-captures/` |
 
 GitHub Actions runs QA and the production build on pushes to `cart-clash`. Deployment is a separate step. See the [deployment guide](./docs/guides/deploy-urls.md).

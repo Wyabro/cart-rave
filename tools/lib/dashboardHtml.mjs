@@ -150,9 +150,13 @@ function interactions() {
     stamp.classList.toggle("amber", age >= 60);
     try {
       const saved = JSON.parse(localStorage.getItem("cartClashPlaytestConsole_v3") || "{}");
+      let marked = 0;
       document.querySelectorAll("[data-verdict]").forEach(el => {
-        el.textContent = saved.taskState?.["SESSION-" + el.dataset.verdict]?.status ?? "No local verdict";
+        const state = saved.taskState?.["SESSION-" + el.dataset.verdict]?.status;
+        if (state && state !== "pending") marked++;
+        el.textContent = el.dataset.verdict === "B" ? "See individual browser checks" : state ?? "No local verdict";
       });
+      document.getElementById("local-count").textContent = marked ? marked + " marked in this browser" : "Controller, camera and room checks";
     } catch { /* Browser storage may be disabled. */ }
   }
   update();
@@ -214,8 +218,10 @@ export function renderDashboard(h, { analytics = "", benchmark = "", extraCss = 
     </article><a href="#issues"><span class="eyebrow amber">Open issues ↘</span><b>${t.issues.length}</b>
       <span class="muted">${t.build.match === false ? "PORT-03B · Build mismatch" : blocked.length + " blocked tasks"}</span></a>
     <a href="#sessions"><span class="eyebrow pink">Needs Wyatt ↘</span><b>${t.sessions.length} sessions</b>
-      <span class="muted">Controller, camera and room checks</span></a></section>
+      <span class="muted" id="local-count">Controller, camera and room checks</span></a></section>
 
+    <details class="ref"><summary>Work queue · ${t.queue.length} priorities</summary><div class="inner">
+      ${t.queue.map(r=>`<div class="entry"><code>${esc(r.order)} · ${esc(r.id)}</code> · ${esc(r.owner)}<p>${esc(r.action)}</p><span class="muted">${esc(r.finish)}</span></div>`).join("")}</div></details>
     <section id="roadmap">${heading("Release milestones",link("../ROADMAP.md","Roadmap"))}
       <div class="six">${t.milestones.map(milestone).join("")}</div>
       <div class="byline">Checklist progress only · Release approval stays with Wyatt.</div>
@@ -235,7 +241,7 @@ export function renderDashboard(h, { analytics = "", benchmark = "", extraCss = 
     </section>
     <section id="sessions">${heading("Human playtests",link("playtest-console.html","Open console"))}
       ${panel(t.sessions,s=>`<details class="entry"><summary><code>${esc(s.id)}</code> · ${esc(s.title)}</summary>
-      <p>${s.steps.length ? `<ol>${s.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>` : esc(s.summary)}</p>
+      <div>${s.steps.length ? `<ol>${s.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>` : esc(s.summary)}</div>
       <span class="muted" data-verdict="${esc(s.id)}">No local verdict</span></details>`)}
       <div class="byline">Browser verdicts stay local. ${link("../PLAYTEST.md","Session plan")}</div>
       ${heading("Build checks")}

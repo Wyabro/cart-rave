@@ -49,7 +49,7 @@ export function parseTracking({ tasks = "", roadmap = "", playtest = "" }) {
       state: entry?.start?.split(" ·")[0] || "Unknown", review: plain(entry?.required_comparison) };
   });
   for (const [label, list] of Object.entries({ milestones, queue, board, sessions, branches, issues })) {
-    if (!list.length) warnings.push("Missing or empty " + label);
+    if (!list.length && !(label === "issues" && tasks.includes("### Open issues"))) warnings.push("Missing or empty " + label);
     const seen = new Set();
     for (const item of list) {
       if (!item.id || seen.has(item.id)) warnings.push("Check " + label + " ID " + (item.id || "(blank)"));
@@ -57,7 +57,8 @@ export function parseTracking({ tasks = "", roadmap = "", playtest = "" }) {
     }
   }
   const active = board.filter(r => r.state === "Active");
-  const next = active[0] ?? queue.find(row => !board.some(b => b.id === row.id && ["Blocked", "Passed"].includes(b.state)));
+  const next = active[0] ?? queue.find(row => row.id.split(" / ").some(id =>
+    !board.some(b => b.id === id && ["Blocked", "Passed"].includes(b.state))));
   return { milestones, queue, board, branches, issues, sessions, arenas, warnings, active, next,
     modes: checkboxes(extractSection(roadmap, "### Acceptance checklist") ?? "") };
 }
@@ -118,7 +119,7 @@ export function collectTracking(cwd) {
     const base = /^[a-f0-9]{7,40}$/i.test(b.commit) ? git(cwd, "merge-base", "HEAD", b.commit) : null;
     b.state = !base ? "Unknown" : base.startsWith(b.commit) ? "In history" : "Branch only";
     b.tip = tree?.head || t.unmerged.find(r => r.branch === b.branch)?.head;
-    b.link = evidenceLink(cwd, tree?.path, b.evidence) ?? evidenceLink(cwd, cwd, b.evidence);
+    b.link = evidenceLink(cwd, tree?.path, b.evidence) ?? (b.state === "In history" ? evidenceLink(cwd, cwd, b.evidence) : null);
     if (!b.link) t.warnings.push("Missing " + b.id + " evidence in " + b.branch);
   }
   for (const item of t.issues) {
@@ -129,6 +130,7 @@ export function collectTracking(cwd) {
   t.build = { browser: bundleId(get("dist/index.html")), frozen: null };
   try { t.build.frozen = JSON.parse(get("release/FROZEN_COMPARISON.json")).bundle ?? null; }
   catch { t.warnings.push("Frozen desktop manifest unavailable"); }
+  if (!t.build.browser) t.warnings.push("Browser build unavailable");
   const { browser, frozen } = t.build;
   t.build.match = browser && frozen ? browser === frozen : null;
   if (t.build.match === false) t.issues.unshift({

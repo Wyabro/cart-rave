@@ -88,7 +88,7 @@ Use `npm run NAME` with a name below. Check [package.json](../package.json) for 
 | Check code and run tests | `qa`, `check`, `test`, `typecheck`, `knip`, `prepare:party-do`, `test:party-do`, `health:check` |
 | Test gameplay and performance | `battery`, `gameharness`, `netharness`, `tabhidden`, `perf:profile`, `port:baseline` |
 | Capture and compare frames | `qa:visual`, `shoot`, `sheet`, `podium`, `states`, `loadshots`, `compare`, `blackframes` |
-| Open local reports | `dashboard`, `cc`, `playtest:console` |
+| [Steam dashboard](guides/observability.md#3-steam-dashboard) | `cc` watches for changes. `dashboard` saves a snapshot. `playtest:console` refreshes the session cards. |
 | Check release state and bundle size | `release:check`, `verify:head`, `size:check` |
 | Check generated documents | `status:size`, `briefing:check`, `arch:check`, `backlog:check`, `backlog:audit` |
 | Update generated files or size limits | `briefing`, `arch`, `backlog`, `size:update` |
@@ -110,7 +110,7 @@ These documents describe earlier browser work. Use the root [task board](../TASK
 |-----|---------|
 | [BRIEFING.md](BRIEFING.md) | Generated browser stabilization notes |
 | [ARCHITECTURE.json](./ARCHITECTURE.json) | **Generated codebase manifest** (`npm run arch`) — per-file system map, edges, pitfalls, `do_not_break`; human map on the Command Center; never hand-edit |
-| [STATUS.md](STATUS.md) | Browser stabilization history and dashboard data |
+| [STATUS.md](STATUS.md) | Browser stabilization history and browser diagnostics |
 | [planning/completed-work.md](./planning/completed-work.md) | **Past** — historical log of shipped work |
 | [planning/production-passes.md](./planning/production-passes.md) | **Past** — one-page index of the July 2026 production passes |
 | [planning/project-state.md](./planning/project-state.md) | **Historical** — architecture snapshot, known issues, verified non-issues |

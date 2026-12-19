@@ -12,7 +12,7 @@ controls. **Who runs it?** Wyatt first, then external testers.
 
 | Doc | Use it when |
 |-----|-------------|
-| **Playtest console** | **Primary — generated.** Run `npm run dashboard` (or `npm run playtest:console`), then open `.diag-captures/playtest-console.html`. Cards auto-seed from STATUS (needs Wyatt playtest) + BACKLOG (`Owed: Wyatt playtest`). One active card; structured FAIL export for agents. [console.html](./console.html) is a redirect stub only. |
+| **Playtest console** | **Primary — generated.** Run `npm run dashboard` (or `npm run playtest:console`), then open `.diag-captures/playtest-console.html`. Steam sessions come from PLAYTEST.md. Session B uses STATUS and BACKLOG (`Owed: Wyatt playtest`). One active card; structured FAIL export for agents. [console.html](./console.html) is a redirect stub only. |
 | This file | Planning a session; deciding what to test next |
 | [solo-checklist.md](./solo-checklist.md) | Any solo session (Sessions 0–4) |
 | [multiplayer-smoke.md](./multiplayer-smoke.md) | The NET-1 session (Session 5) — wraps the existing [living-store](../planning/living-store-test-plan.md) + [host-migration](../planning/host-migration-test-plan.md) plans |
@@ -32,11 +32,11 @@ Open **`.diag-captures/playtest-console.html`** (or Command Center → Playtest 
 
 | Piece | Source |
 |-------|--------|
-| Card list | STATUS rows waiting on Wyatt + BACKLOG `Owed: Wyatt playtest` |
+| Card list | PLAYTEST.md sessions, STATUS rows waiting on Wyatt + BACKLOG `Owed: Wyatt playtest` |
 | Your PASS/FAIL/notes | Browser `localStorage` key `cartClashPlaytestConsole_v3` |
 | Agent handoff | Report auto-copies on PASS / FAIL / SKIP (or tap **Copy report**) |
 
-**Agent contract:** when a change needs a human, add a BACKLOG `## Playtest owed` row
+**Browser checks only.** For a new Steam session, update [PLAYTEST.md](../../PLAYTEST.md). For a browser check, add a BACKLOG `## Playtest owed` row
 with `Owed: Wyatt playtest — CARD-ID — one-line check` and numbered `<br>1.` / `<br>2.`
 steps. Then run `npm run playtest:console` (or `npm run dashboard`). Confirm
 `.diag-captures/playtest-queue.json` lists that id with a non-empty `steps` array.

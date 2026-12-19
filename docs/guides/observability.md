@@ -94,37 +94,35 @@ Swapping to Supabase/PlayFab/Steam/file later touches zero gameplay code.
 **Deploy note:** first deploy after this lands applies DO migration `v3`
 (`AnalyticsLog`) — automatic with `npm run ship`, no action needed.
 
-## 3. Command Center (`npm run dashboard`)
+## 3. Steam dashboard
 
-`tools/dashboard.mjs` + `tools/lib/projectHealth.mjs` generate
-**`.diag-captures/dashboard.html`** (+ `health.json`, the same model as JSON for agents)
-from artifacts the project already produces — **nothing on it is hand-maintained**:
+1. Run **npm run cc** in the project root. Keep that terminal open. Ctrl+C stops the watcher. No server or network is required.
+2. Use **npm run dashboard** for one offline refresh. Open .diag-captures/dashboard.html. The matching health.json includes the Steam board, digest and benchmarks. Legacy browser fields remain available.
+3. Select a milestone for its checks or an arena for the driving view and review notes. Select Performance to filter timings. Test Arena is separate from the local Checkout preview.
+4. Inspect open issues, session steps, the frozen desktop manifest, branch evidence and the original reports. A matching bundle name alone cannot establish a pass. [Compare both clients](../planning/port-03b-two-pc-playtest.md).
+5. Record human verdicts in [PLAYTEST.md](../../PLAYTEST.md). Console notes stay in browser storage. Review the exported results before closing any task.
 
-- **Attention-first layout (v2):** mission banner (STATUS § Current focus) → the ONE
-  next action (red battery gate beats STATUS next-action #1 beats the active queue card)
-  → do-not / parked firewall → queue → playtest → pulse (bugs radar · build health ·
-  recent commits) → reference, collapsed. Captures are deliberately **not** a todo
-  source — they're evidence for the active card. Playtest progress is read from the
-  console's localStorage **in the browser at view time** (same browser as console.html),
-  never collected at generate time — no second copy of playtest truth.
-- **Gates** — latest `battery-*.json` with **per-check detail** (rigs now write
-  `--tallyOut` tallies; the battery embeds them as `results[].checks`) + pass-ratio history.
-- **Captures awaiting triage** — bundle cards with screenshot thumbnails (same dir, so
-  relative `<img>` just works).
-- **Open issues / active queue / next actions / do-not list** — parsed live from
-  `docs/STATUS.md` (the do-nots come from its `### Do not` section, which also feeds the
-  committed `docs/BRIEFING.md` via `npm run briefing`);
-  **backlog shape** from `docs/planning/BACKLOG.md`. The markdown
-  stays canonical — the dashboard is a *view*, deliberately not a second issue database.
-  Live-doc canary tests (`tests/projectHealth.test.js`) pin the real docs against the
-  parsers, so a heading rename breaks `npm run qa` instead of silently emptying a section.
-- **Perf snapshot** — latest `shots/perf-profile-*.json`, worst GPU cells first.
+### Inputs and updates
 
-Parsers are pure + unit-tested (`tests/projectHealth.test.js`) so a STATUS format drift
-breaks a test instead of silently emptying a section. Collectors degrade independently —
-missing files/git never kill the page. Regenerate anytime; it's read-only.
+| Surface | Source |
+|---|---|
+| Next action and issues | [TASKS.md](../../TASKS.md) tables. Active work takes priority over the numbered queue. The bundle check compares dist/index.html and release/FROZEN_COMPARISON.json. |
+| Progress | Checkboxes under numbered [ROADMAP.md](../../ROADMAP.md) milestones. A checked item covers its own scope. Only Wyatt approves a release. |
+| Arenas | The catalog, shared pool, arena queue and saved drive-results gallery. The catalog excludes the gray test slot from this view. |
+| Evidence | Git history, linked worktrees, cached upstream, Vitest report and battery JSON. Branch only means the named commit is outside current history. A cherry-picked equivalent needs review. |
+| Human sessions | Lettered PLAYTEST sections. Session B keeps the individual STATUS and BACKLOG IDs. Browser reports and analytics stay under reference. |
 
----
+The [watcher](../../tools/lib/dashboardWatch.mjs) polls source metadata every eight seconds. It runs the console and dashboard generators when the inputs change. The open tab checks the local timestamp every five seconds. It waits for an open review dialog to close. A commit also refreshes the local files through the existing Git hook. Regeneration does not close tasks or change the release phase. Use a manual refresh after moving galleries or copying files with preserved timestamps.
+
+### Performance evidence
+
+The [collector](../../tools/lib/dashboardBenchmarks.mjs) reads the arena baselines in shots/arena-perf-01 and selected files under .diag-captures. These include frame-gaps-* runs, room20, fix19, ko13, gfx13, checkout-game, drive-results and its repeats, plus the mid61 and arena-fixes worktrees. Raw traces and unrelated JSON are excluded. Keep original files with their test setup. Missing optional reports need no setup. The page flags invalid reports and shows Unknown when a metric is absent.
+
+Use [the frame-gap runner](../../scripts/check-frame-gaps.mjs) with --full for a match and rematch. The [baseline runner](../../scripts/arena-perf-baseline.mjs) measures a different workload. Keep the actual renderer, resolution, device, duration and mode together. The shared-GPU branch tests include other GPU load. Use the original source when hardware or build identity is missing. Historical samples cannot certify a current build.
+
+P95 is the frame time at or below which 95% of intervals ended. The 1% low is the frame rate over the slowest 1% of intervals. The gap count uses a strict 100 ms threshold. Rows with repeated runs show the median for each metric. Bars use a separate scale per metric. Run history uses report file dates. A short drive cannot prove full-match performance. The release target is 60 fps at 1080p on named midrange hardware.
+
+The [tracking parser](../../tools/lib/steamTracking.mjs), [renderer](../../tools/lib/dashboardHtml.mjs) and [timing view](../../tools/lib/dashboardTiming.mjs) share the generated model. Keep tests in tests/tools. Preserve the browser evidence rules in projectHealth.mjs and release-check.mjs.
 
 ## Reuse in a future game
 
@@ -132,6 +130,4 @@ Genuinely portable, in dependency order: `src/utils/diagnostics.js` (zero game i
 `src/utils/buildInfo.js` + the vite define → `src/analytics/analytics.js` (core; write a
 new wiring file per game) → `party/errorLog.ts` + `party/analyticsLog.ts` + their Worker
 routes → `tools/lib/harness.mjs` + `battery.mjs` → `tools/lib/projectHealth.mjs` +
-`dashboard.mjs` (point the parsers at the new project's STATUS/BACKLOG or delete those
-two collectors). The game-specific 20% is confined to `gameplayDiagnostics.js`,
-`gameplayAnalytics.js`, and the rig scenarios.
+`dashboard.mjs`. Adapt the Steam tracking tables, arena catalog and benchmark readers before using these tools for a different game.
