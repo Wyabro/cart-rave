@@ -58,6 +58,7 @@ const _reconYawQuat = new THREE.Quaternion();
 const _yUpAxis = new THREE.Vector3(0, 1, 0);
 const _localDisplayTarget = new THREE.Vector3();
 const _localDisplayRotation = new THREE.Quaternion();
+const _spectatorPosition = new THREE.Vector3();
 
 /** Prepare once after physics, before both camera update and mesh rendering. */
 export function prepareLocalCartDisplayPose(cart, alpha, visualOffset, dt, prediction, blendFromHitStop = false) {
@@ -232,7 +233,8 @@ function syncCartMeshFromPhysics(cart, alpha, visualOffset) {
  * so visuals reflect the latest authoritative (or predicted) cart poses.
  *
  * @param {FrameVisualDeps} deps Wiring from main — closures keep netcode/HUD local.
- * @param {{ now: number, dt: number, physicsAlpha?: number | null }} frameCtx Current frame timing from the loop.
+ * @param {{ now: number, dt: number, physicsAlpha?: number | null, spectatorTarget?: any,
+ *   followSpectator?: (target: any, position: THREE.Vector3, rotation: THREE.Quaternion, dt: number, now: number) => void }} frameCtx
  */
 export function updateVisualsAndEffects(deps, frameCtx) {
   const { now, dt, physicsAlpha } = frameCtx;
@@ -410,6 +412,15 @@ export function updateVisualsAndEffects(deps, frameCtx) {
         heightAboveFloor: bodyY - ContactShadows.getFloorY(),
       });
     }
+  }
+
+  // Read the final mesh once. Hosts interpolate physics, guests smooth network
+  // targets. Both hold their view during hit-stop and use the same recovery as the mesh.
+  const watched = frameCtx.spectatorTarget;
+  if (watched?.mesh && !hitStopActive) {
+    _spectatorPosition.copy(watched.mesh.position);
+    _spectatorPosition.y -= visualOffset;
+    frameCtx.followSpectator(watched, _spectatorPosition, watched.mesh.quaternion, dt, now);
   }
 
   // * Water-death FX (Sundial Station): entry splashes on waterline crossings + live
