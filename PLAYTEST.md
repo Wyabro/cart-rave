@@ -152,9 +152,9 @@ Record build, controller, hardware, resolution, renderer, actual tier and route.
 
 **Future scene check.** Use [After Hours](docs/planning/shift-cups-production.md#after-hours) as the reference. Watch the tenth loss once with sound off. Check the tie, Gary’s look at the clock and the last light. Turn sound on. Check the click, ticks, voice and distant squeak. Skip during the turn and during the line. Check the loss count, next attempt and controller focus. Repeat with reduced motion.
 
-### Future locker checks · CUSTOM-01
+### Locker checks · CUSTOM-01
 
-These checks apply after implementation. The current build still uses the four Customize tabs.
+Use the packaged game or a local browser with `?devUnlocks=off`. Open Customize from the menu or the break room. Select **Equip** to apply a change. **Back** discards the preview. Use separate test profiles. Keep the original save.
 
 1. Start with a new profile. Check Groceries and seven visible basket goals. Make progress in two modes. Open an older profile and check that all eight baskets and the previous selection remain available.
 2. Finish ahead of Karen without a knockout. Check her fixed look. Knock her out and finish ahead in a single match. Check her stamp and individual parts. Try a replay that keeps the previous place.
@@ -165,7 +165,9 @@ These checks apply after implementation. The current build still uses the four C
 7. Stop two Jackpot reels at 7. Leave the third at 6. Change modes and reload. Complete the last reel. Check a single permanent unlock. For Claw Machine, knock out one opponent three times. Then knock out three different opponents in one round. Only the second case qualifies.
 8. Repeat the goals as host and guest. Keep a record of which round grants each reward. Check an old profile with earned Diamond, a second with 14 bot knockouts and a new one with 29 total knockouts. Check the selected pattern and color after reload.
 
-**Chapter 1 time card.** Check the [five approved prizes](docs/planning/shift-cups.md#chapter-1-time-card) on Part-Time. Finish ahead of Kevin, change paint, then finish ahead of him again after he copies it. Check his accusation. Beat Wayne away, reload and beat him at home. Check each stamp and both parts once. Repeat the goals without changing the stamp count.
+**Chapter 1 time card.** Check the [five approved prizes](docs/planning/shift-cups.md#chapter-1-time-card) on Part-Time. Finish ahead of Kevin, change paint, then finish ahead of him again after he copies it. Check his accusation. Skip the first cut. Confirm the headset and glasses remain available. Repeat the win and check that the film does not play again. Beat Wayne away, reload and beat him at home. Check each stamp and both parts once. Repeat the goals without changing the stamp count.
+
+**Lobby.** Try four Garys and two Kevins. Check that Ready responds during an animation. Watch the seat marks and the saved looks on late join, host change and rematch.
 
 ## I · Campaign completion
 

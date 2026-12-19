@@ -1,5 +1,6 @@
 // Chapter 1 accessories sit on the visual root. The cart still owns its face,
 // wheel pivots, paint and physics. Front points down local -Z.
+import { EMPLOYEE_IDS } from "../../shared/uniform.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mountCartEyewear, unmountCartEyewear } from "./cartFace.js";
@@ -299,6 +300,10 @@ function kevin(k, imitation, isRave) {
     }
   }
   k.assemble("EnergyDrinks");
+  return headset(k, imitation);
+}
+
+function headset(k, imitation) {
   k.bend(ink, .082, [-.907,-.414,0],[-.86,.248,0],[0,.545,0],[.86,.248,0],[.907,-.414,0]);
   k.bend(teal, .029, [-.899,-.188,-.082],[-.799,.316,-.082],[0,.551,-.082],[.799,.316,-.082],[.899,-.188,-.082]);
   for (const s of [-1,1]) {
@@ -312,7 +317,7 @@ function kevin(k, imitation, isRave) {
   return k.assemble("Headphones",0,0,-.538);
 }
 
-function wayne(k) {
+function parcels(k) {
   function carton(x, y, z, w, h, d, color) {
     const kraft = new THREE.BoxGeometry(w,h,d);
     kraft.userData.kraft = true;
@@ -336,6 +341,9 @@ function wayne(k) {
   for (const [x,y,z] of [[-.16,-.115,.335],[-.352,-.096,.321],[-.22,-.102,.449]]) {
     k.bend(paper,.047,[x-.088,y,z],[x-.053,y+.038,z],[x+.041,y-.028,z],[x+.092,y+.022,z]);
   }
+}
+
+function scanner(k) {
   // Rubber grip, trigger, flared barrel, bumper and inset red scan window.
   const x = .396, z = -.666;
   k.box(0x332838,x,-.197,z,.39,.166,.362);
@@ -361,6 +369,11 @@ function wayne(k) {
   for(const s of [-1,1]) {
     for (let i=0;i<3;i++) k.box(ink,x+s*.167,.473,-.706+i*.034,.016,.096,.016,.227);
   }
+}
+
+function wayne(k) {
+  parcels(k);
+  scanner(k);
   k.assemble("StockAndScanner");
 
   k.box(0x855235,0,-.337,0,.69,.798,.074);
@@ -375,7 +388,7 @@ function wayne(k) {
   return k.assemble("Clipboard", .18,.304,1.312);
 }
 
-function gary(k, imitation, isRave) {
+function goldRim(k, isRave) {
   // One continuous flared rim. The front and rear rails on the GLB are at
   // different heights, and the wire cart has a longer, level rectangular lip.
   const front = isRave ? -1.171 : -1.064, back = isRave ? .901 : 1.064;
@@ -395,6 +408,9 @@ function gary(k, imitation, isRave) {
   }
   rim.computeVertexNormals();
   k.put(rim,gold,0,0,0);
+}
+
+function bananas(k) {
   // Packed in three rows, with a supporting crate and a price sticker on
   // every banana. Both ends narrow into a dark tip.
   k.box(0x895524,0,-.53,-.085,1.183,.779,1.445);
@@ -433,8 +449,16 @@ function gary(k, imitation, isRave) {
   k.box(gold,0,-.351,1.06,.876,.351,.025);
   for(const s of [-1,1]) k.box(ink,.269*s,-.361,1.082,.247,.039,.019);
   k.bend(ink,.055,[-.106,-.272,1.088],[0,-.418,1.088],[.125,-.243,1.088]);
-  k.assemble("RegionalProduce");
+}
 
+function gary(k, imitation, isRave) {
+  goldRim(k, isRave);
+  bananas(k);
+  k.assemble("RegionalProduce");
+  return necktie(k);
+}
+
+function necktie(k) {
   // Starched collar, faceted black silk, collar knot and banana tie clip.
   k.box(ink,0,-.064,.119,.316,.094,.229);
   for(const s of [-1,1]) {
@@ -523,26 +547,69 @@ function frames(id, k) {
   return frame;
 }
 
+// Build just the selected geometry. One socket owns the expression animation
+// for both the complete employee looks and their separate frames.
+function accessories(k, parts, isRave) {
+  if (parts.includes("parcels")) { parcels(k); k.assemble("Parcels"); }
+  if (parts.includes("bananas")) { bananas(k); k.assemble("Bananas"); }
+  if (parts.includes("dispenser")) {
+    ticketDispenser(k);
+    k.box(burgundy, 0, -.48, -.43, 1.12, .61, .65);
+    k.assemble("Counter");
+  }
+  if (parts.includes("scanner")) {
+    scanner(k);
+    const mount = k.assemble("Scanner");
+    if (!parts.includes("parcels")) {
+      // Dock to the outside rail when another basket fills the well.
+      mount.position.set(.595, -.32, .42);
+    }
+  }
+  if (parts.includes("goldRim")) { goldRim(k, isRave); k.assemble("GoldRim"); }
+  if (parts.includes("headset")) {
+    const phones = headset(k, 0);
+    if (parts.some(p => ["parcels","bananas","dispenser"].includes(p))) phones.position.z = .58;
+  }
+  if (parts.includes("tie")) {
+    const tie = necktie(k);
+    if (!isRave) tie.position.set(0, -.667, -1.114);
+  }
+}
+
+export function replacesCargo(uniform) {
+  return !!uniform && (EMPLOYEE_IDS.includes(uniform) || /(^|\+)(bananas|parcels|dispenser)(\+|$)/.test(uniform));
+}
+
 const builders = { player: playerTag, karen, kevin, wayne, gary };
 
 /**
  * Attach group to a CartVisual after cart material setup. Time is in seconds.
  * @param {"player"|"karen"|"kevin"|"wayne"|"gary"} id
- * @param {{complaints?:number, imitation?:number, reducedMotion?:boolean, isRave?:boolean}} [options]
+ * @param {{complaints?:number, imitation?:number, reducedMotion?:boolean, isRave?:boolean, uniform?:string, tag?:boolean}} [options]
  */
-export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotion = false, isRave = false } = {}) {
+export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotion = false, isRave = false, uniform = "", tag = true } = {}) {
+  if (EMPLOYEE_IDS.includes(uniform)) id = /** @type {typeof id} */ (uniform);
+  const parts = id === "player" && uniform ? uniform.split("+") : [];
+  const frameId = id !== "player" ? id : parts.includes("catEye") ? "karen"
+    : parts.includes("sports") ? "kevin" : parts.includes("executive") ? "gary" : "";
+  const useKraft = id === "wayne" || parts.includes("parcels");
   const group = new THREE.Group();
   group.name = "CupActor-" + id;
   // The player's number is directly above the spawn shield light. Its printed
   // ink needs constant contrast even during the bright opening pulse.
-  const finish = { map: scuffMap(id === "wayne"), vertexColors: true };
-  const material = id === "player" ? new THREE.MeshBasicMaterial(finish)
+  const finish = { map: scuffMap(useKraft), vertexColors: true };
+  const material = id === "player" && !parts.length ? new THREE.MeshBasicMaterial(finish)
     : new THREE.MeshStandardMaterial({ ...finish, metalness: .12, roughness: .54, emissive: 0x170e19 });
   const art = new THREE.Group();
   group.add(art);
   art.position.y = isRave ? .93 : .51;
   if (!isRave) art.scale.set(.831,.838,1);
-  const prop = builders[id](makeKit(art, material, id === "wayne"), id === "karen" ? complaints : imitation, isRave);
+  const kit = makeKit(art, material, useKraft);
+  const prop = id === "player" && !tag ? new THREE.Group()
+    : builders[id](kit, id === "karen" ? complaints : imitation, isRave);
+  if (parts.length) accessories(kit, parts, isRave);
+  const tiePart = parts.includes("tie") ? art.getObjectByName("PerfectTie") : null;
+  const headsetPart = parts.includes("headset") ? art.getObjectByName("Headphones") : null;
   const shelf = id === "karen" ? art : id === "wayne" ? art.getObjectByName("StockAndScanner")
     : id === "kevin" && imitation < 4 ? art.getObjectByName("EnergyDrinks") : null;
   const shelfRest = shelf?.position.y;
@@ -550,14 +617,14 @@ export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotio
   if (!isRave && (id === "wayne" || id === "player")) prop.position.z -= .097;
   // Keep Cart #128's selected visor, and Kevin's copy from stage three.
   let trim = null;
-  if (id !== "player" && !(id === "kevin" && imitation >= 3)) {
+  if (frameId && !(id === "kevin" && imitation >= 3)) {
     const socket = new THREE.Group();
     socket.position.set(0, isRave ? .38 : .207, isRave ? -1.265 : -1.151);
     if (!isRave) socket.scale.set(.791,.584,.87);
     group.add(socket);
     const pivot = new THREE.Group();
     socket.add(pivot);
-    trim = frames(id, makeKit(pivot, material, id === "wayne"));
+    trim = frames(frameId, makeKit(pivot, material, useKraft));
     let root;
     group.addEventListener("added", () => {
       root = group.parent;
@@ -579,12 +646,14 @@ export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotio
     // A long pause between gestures keeps the faces still enough to read.
     const flourish = reducedMotion ? 0 : Math.max(0, Math.sin(t * 1.58)) ** 8;
     const tilt = reducedMotion ? 0 : Math.sin(t * 2.6);
+    if (tiePart) tiePart.rotation.z = (.055*tilt + .25*Math.min(0,expression)) * (1-flourish);
+    if (headsetPart) headsetPart.rotation.z = .049*tilt + .099*expression;
     if (trim) {
-      const drop = id === "karen" ? Math.max(0, expression) * .119 + flourish*.021
-        : id === "wayne" ? Math.max(0, -expression) * .068 : intensity*.035;
+      const drop = frameId === "karen" ? Math.max(0, expression) * .119 + flourish*.021
+        : frameId === "wayne" ? Math.max(0, -expression) * .068 : intensity*.035;
       trim.position.y = -drop;
-      trim.rotation.z = (id === "wayne" ? .132 : .046) * expression;
-      if (id === "gary") trim.rotation.x = .157 * Math.min(0, expression);
+      trim.rotation.z = (frameId === "wayne" ? .132 : .046) * expression;
+      if (frameId === "gary") trim.rotation.x = .157 * Math.min(0, expression);
     }
     if (id === "karen") {
       prop.rotation.z = -.075 + .09*expression;

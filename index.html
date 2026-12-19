@@ -822,68 +822,71 @@
       </div>
     </div>
   </div>
-  <div id="cr-customize-screen" style="display:none;" aria-hidden="true">
-    <div class="cr-screen cr-customize-panel">
-      <header class="cr-screen-hd">
-        <span class="cr-screen-kicker">CART DETAILING DEPT.</span>
-        <h2 class="cr-screen-title cr-customize-title">CUSTOMIZE</h2>
+  <div id="cr-customize-screen" style="display:none;" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Employee locker">
+    <div class="cr-customize-panel lk-panel">
+      <header class="lk-header">
+        <div class="lk-heading"><small>CART CLASH &nbsp; / &nbsp; STAFF ONLY</small><h2>EMPLOYEE LOCKER</h2></div>
+        <nav aria-label="Customize">
+          <button type="button" data-station="locker"><svg viewBox="0 0 24 24"><path d="M5 2h14v20H5zM9 6h6M9 9h6M9 14v3"/></svg>Locker</button>
+          <button type="button" data-station="staff"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM14 10h4m-4 4h4M6 16q3-5 6 0"/><circle cx="9" cy="10" r="2"/></svg>Staff Board</button>
+          <button type="button" data-station="card"><svg viewBox="0 0 24 24"><path d="M5 2h14v20H5zM9 7h6m-6 4h6m-6 5 2 2 4-4"/></svg>Time Card</button>
+        </nav>
       </header>
-
-      <nav class="cr-screen-rail cr-customize-tabs" role="tablist" aria-label="Cart customization categories">
-        <button type="button" class="cr-customize-tab active" role="tab" aria-selected="true" aria-controls="cr-customize-section-color" data-tab="body"><span class="cr-customize-tab-inner"><span class="cr-customize-tab-label">COLOR</span></span></button>
-        <button type="button" class="cr-customize-tab" role="tab" aria-selected="false" aria-controls="cr-customize-section-sunglasses" data-tab="sunglasses"><span class="cr-customize-tab-inner"><span class="cr-customize-tab-label">SUNGLASSES</span></span></button>
-        <button type="button" class="cr-customize-tab" role="tab" aria-selected="false" aria-controls="cr-customize-section-pattern" data-tab="pattern"><span class="cr-customize-tab-inner"><span class="cr-customize-tab-label">PATTERN</span></span></button>
-        <button type="button" class="cr-customize-tab" role="tab" aria-selected="false" aria-controls="cr-customize-section-basket" data-tab="basket"><span class="cr-customize-tab-inner"><span class="cr-customize-tab-label">BASKET</span></span></button>
-      </nav>
-
-      <div class="cr-screen-stage cr-customize-preview">
-        <div class="cr-customize-preview-cart" id="cr-customize-cart-holder"></div>
-        <div class="cr-customize-preview-shadow" id="cr-customize-cart-shadow"></div>
-      </div>
-
-      <div class="cr-screen-panel">
-        <div class="cr-customize-section" id="cr-customize-section-color" data-section="body" role="tabpanel">
-          <div class="cr-color-label">CHOOSE COLOR</div>
-          <div class="cr-color-row cr-color-row--customize" id="cr-customize-color-row" role="radiogroup" aria-label="Choose cart color"></div>
-          <div class="cr-custom-hue-wrap" id="cr-custom-hue-wrap" hidden>
-            <div class="cr-color-label cr-custom-hue-hd">
-              <span>CUSTOM HUE</span>
-              <span class="cr-custom-hue-val" id="cr-custom-hue-val" aria-hidden="true">280°</span>
-            </div>
-            <div class="cr-custom-hue-row">
-              <input type="range" class="cr-custom-hue-slider" id="cr-custom-hue-slider" min="0" max="360" value="280" aria-label="Custom cart hue" />
-            </div>
+      <section class="lk-stage" aria-label="Cart preview">
+        <div class="lk-lockers" aria-hidden="true">
+          <i>126</i><i>127</i><i>128</i><i>129</i><i>130</i>
+        </div>
+        <div class="lk-front"><b id="lk-identity"></b><span id="lk-state"></span></div>
+        <div id="cr-customize-cart-shadow"></div>
+        <div id="cr-customize-cart-holder"></div>
+        <div class="lk-turn">
+          <button type="button" data-turn="-1" aria-label="Rotate left">↶</button>
+          <button type="button" data-turn="0" aria-label="Reset view">Reset view</button>
+          <button type="button" data-turn="1" aria-label="Rotate right">↷</button>
+        </div>
+      </section>
+      <section class="lk-unit" aria-label="Locker contents">
+        <header><strong id="lk-title">My Cart</strong><span id="lk-count"></span></header>
+        <nav class="lk-categories" aria-label="My Cart">
+          <button class="cr-customize-tab" type="button" data-tab="body">Paint</button>
+          <button class="cr-customize-tab" type="button" data-tab="sunglasses">Shades</button>
+          <button class="cr-customize-tab" type="button" data-tab="pattern">Pattern</button>
+          <button class="cr-customize-tab" type="button" data-tab="basket">Basket</button>
+          <button type="button" data-tab="parts">Parts</button>
+          <button type="button" data-tab="hooks">Hooks</button>
+        </nav>
+        <div class="lk-scroll">
+          <div id="cr-customize-section-color" data-section="body">
+            <div class="lk-grid" id="cr-customize-color-row" aria-label="Choose paint"></div>
+            <label class="lk-hue" id="cr-custom-hue-wrap" hidden>HUE
+              <input type="range" id="cr-custom-hue-slider" min="0" max="359" value="280" aria-label="Custom cart hue" />
+              <span id="cr-custom-hue-val"></span>
+            </label>
           </div>
+          <div class="lk-grid" data-section="sunglasses" id="cr-customize-sunglasses-row" hidden></div>
+          <div class="lk-grid" data-section="pattern" id="cr-customize-pattern-row" hidden></div>
+          <div id="cr-customize-section-basket" data-section="basket" hidden>
+            <div class="lk-grid" id="cr-customize-basket-row" aria-label="Choose themed basket collection"></div>
+          </div>
+          <div class="lk-grid" data-section="parts" hidden></div>
+          <div data-section="hooks" hidden></div>
+          <div data-section="staff" hidden></div>
+          <div data-section="card" hidden></div>
         </div>
-
-        <div class="cr-customize-section" id="cr-customize-section-pattern" data-section="pattern" role="tabpanel" hidden>
-          <div class="cr-color-label">CHOOSE PATTERN</div>
-          <div class="cr-pattern-row" id="cr-customize-pattern-row" role="radiogroup" aria-label="Choose cart pattern"></div>
+        <section class="lk-info" aria-live="polite" aria-atomic="true">
+          <strong id="lk-item"></strong><div id="lk-progress"></div><span id="lk-goal"></span>
+        </section>
+      </section>
+      <footer>
+        <button class="cr-overlay-back" id="cr-customize-back" type="button">← Back</button>
+        <button type="button" id="lk-revert">Undo changes</button>
+        <div class="cr-screen-hint" data-mode="kb">
+          <span class="cr-screen-hint-item" data-hint-kb><kbd>ESC</kbd> BACK</span>
+          <span class="cr-screen-hint-item" data-hint-pad><kbd>Ⓐ</kbd> SELECT &nbsp; <kbd>Ⓑ</kbd> BACK</span>
         </div>
-
-        <div class="cr-customize-section" id="cr-customize-section-sunglasses" data-section="sunglasses" role="tabpanel" hidden>
-          <div class="cr-color-label">MIRROR FINISH</div>
-          <div class="cr-sunglasses-row" id="cr-customize-sunglasses-row" role="radiogroup" aria-label="Choose sunglasses mirror finish"></div>
-        </div>
-
-        <div class="cr-customize-section" id="cr-customize-section-basket" data-section="basket" role="tabpanel" hidden>
-          <div class="cr-color-label">CHOOSE BASKET</div>
-          <div class="cr-basket-row" id="cr-customize-basket-row" role="radiogroup" aria-label="Choose themed basket collection"></div>
-        </div>
-      </div>
-
-      <div class="cr-screen-actions">
-        <button class="cr-overlay-back" id="cr-customize-back" type="button"><span class="cr-screen-btn-inner"><span class="cr-screen-btn-label">← BACK</span></span></button>
-        <button class="cr-overlay-done" id="cr-customize-done" type="button"><span class="cr-screen-btn-inner"><span class="cr-screen-btn-label">DONE</span></span></button>
-      </div>
-
-      <div class="cr-screen-hint" data-mode="kb">
-        <span class="cr-screen-hint-item" data-hint-kb><kbd>W/S</kbd> TAB</span>
-        <span class="cr-screen-hint-item" data-hint-pad><kbd>D-PAD</kbd> TAB</span>
-        <span class="cr-screen-hint-item"><kbd>◂ ▸</kbd> PICK</span>
-        <span class="cr-screen-hint-item" data-hint-kb><kbd>ESC</kbd> BACK</span>
-        <span class="cr-screen-hint-item" data-hint-pad><kbd>Ⓑ</kbd> BACK</span>
-      </div>
+        <button type="button" id="lk-save">＋ Save outfit</button>
+        <button class="cr-overlay-done" type="button" id="cr-customize-done">Equip</button>
+      </footer>
     </div>
   </div>
 

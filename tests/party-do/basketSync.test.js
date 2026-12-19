@@ -18,7 +18,7 @@ describe("BASKET-01 multiplayer basket sync, late joiners, and host migration (p
       const hostSeatSlotsP = host.awaitMessage(
         (m) => m.type === MSG.slots && m.slots.some((s) => s.connId === hostHello.youConnId),
       );
-      host.sendJson({ type: MSG.colorPick, color: "pink", basketId: "rave-crew" });
+      host.sendJson({ type: MSG.colorPick, color: "pink", basketId: "rave-crew", uniform: "gary" });
       const hostSeatSlots = await hostSeatSlotsP;
       const hostSlot = hostSeatSlots.slots.find((s) => s.connId === hostHello.youConnId);
       expect(hostSlot?.basketId).toBe("rave-crew");
@@ -35,6 +35,7 @@ describe("BASKET-01 multiplayer basket sync, late joiners, and host migration (p
       // Late joiner immediately receives the host's basketId in hello.slots.
       const hostInGuestHello = guestHello.slots.find((s) => s.connId === hostHello.youConnId);
       expect(hostInGuestHello?.basketId).toBe("rave-crew");
+      expect(hostInGuestHello?.uniform).toBe("gary");
       for (const bot of guestHello.slots.filter(s => s.kind === "npc")) {
         expect(bot.basketId).toBe(bots.find(s => s.slotId === bot.slotId)?.basketId);
       }
@@ -43,10 +44,11 @@ describe("BASKET-01 multiplayer basket sync, late joiners, and host migration (p
       const guestSeatSlotsP = host.awaitMessage(
         (m) => m.type === MSG.slots && m.slots.some((s) => s.connId === guestHello.youConnId),
       );
-      guest.sendJson({ type: MSG.colorPick, color: "blue", basketId: "unknown-basket-99" });
+      guest.sendJson({ type: MSG.colorPick, color: "blue", basketId: "unknown-basket-99", uniform:"gary+tie" });
       const guestSeatSlots = await guestSeatSlotsP;
       const guestSlot = guestSeatSlots.slots.find((s) => s.connId === guestHello.youConnId);
       expect(guestSlot?.basketId).toBe("groceries");
+      expect(guestSlot?.uniform).toBe("");
 
       // Mid-lobby cartLook switches guest to rave-crew and rebroadcasts to host.
       const lookBroadcastP = host.awaitMessage(
@@ -54,7 +56,7 @@ describe("BASKET-01 multiplayer basket sync, late joiners, and host migration (p
           m.type === MSG.slots &&
           m.slots.some((s) => s.connId === guestHello.youConnId && s.basketId === "rave-crew"),
       );
-      guest.sendJson({ type: MSG.cartLook, basketId: "rave-crew" });
+      guest.sendJson({ type: MSG.cartLook, basketId: "rave-crew", uniform:"tie+catEye" });
       const lookBroadcast = await lookBroadcastP;
       expect(lookBroadcast.slots.find((s) => s.connId === guestHello.youConnId)?.basketId).toBe("rave-crew");
 
@@ -70,6 +72,8 @@ describe("BASKET-01 multiplayer basket sync, late joiners, and host migration (p
       const afterLeaveSlots = await afterLeaveSlotsP;
       expect(migrated.hostId).toBe(guestHello.youConnId);
       expect(afterLeaveSlots.slots.find((s) => s.connId === guestHello.youConnId)?.basketId).toBe("rave-crew");
+      expect(afterLeaveSlots.slots.find((s) => s.connId === guestHello.youConnId)?.uniform).toBe("catEye+tie");
+      expect(afterLeaveSlots.slots.find((s) => s.slotId === hostSlot.slotId)?.uniform).toBeFalsy();
       const replacements = afterLeaveSlots.slots.filter(s => s.kind === "npc");
       expect(new Set(replacements.map(s => s.basketId)).size).toBe(3);
       expect(BASKET_COLLECTION_IDS).toContain(replacements.find(s => s.slotId === hostSlot.slotId)?.basketId);

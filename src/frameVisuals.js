@@ -500,8 +500,8 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       const themeId = cart.cartThemeId ?? "rave";
       const slotHex = netSlotsForFrame[i]?.cupPaint ?? deps.colorHexForSlot(netSlotsForFrame[i]);
       const cache = cart._materialCache || (cart._materialCache = deps.buildCartMaterialCache(cart.mesh));
-      const mimic = cup && updateCupActor(cart, netSlotsForFrame[i], i, roundState, traits,
-        cup.retry, now, dt, !!_reducedMotionQuery?.matches);
+      const mimic = updateCupActor(cart, netSlotsForFrame[i], i, roundState, traits,
+        cup?.retry, now, dt, !!_reducedMotionQuery?.matches);
       updateCartFace(cart, now, inRunningPhase, mimic ? allCarts[localSlotIndexThisFrame] : cart);
 
       // * Priority: leader pulse > active nitro burst > charge buildup > idle tint.

@@ -7,7 +7,7 @@ import { disposeCupActor, noteCupKnockout, updateCupActor } from "../../src/cart
 
 vi.mock("../../src/carts/cupCast.js", async importOriginal => {
   const cast = await importOriginal();
-  return { createCupActor: vi.fn((id, options) => {
+  return { ...cast, createCupActor: vi.fn((id, options) => {
     const rig = cast.createCupActor(id, options);
     vi.spyOn(rig, "update");
     vi.spyOn(rig, "dispose");

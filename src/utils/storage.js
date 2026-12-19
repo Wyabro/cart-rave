@@ -32,6 +32,8 @@ export const STORAGE_KEYS = {
   /** Alternating Solo championship snapshots. */
   cupSaveA: "cartRaveCupSaveA",
   cupSaveB: "cartRaveCupSaveB",
+  staff: "cartRaveStaff",
+  outfits: "cartRaveOutfits",
   /** "1" once the first-run HOW TO PLAY overlay has been shown. */
   howtoSeen: "cartRaveHowToSeen",
   /** "1" once a boot has completed — returning players get a shorter splash hold. */

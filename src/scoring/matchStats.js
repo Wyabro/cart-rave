@@ -40,6 +40,8 @@ function emptyStats() {
 
 /** @type {MatchStats} */
 let stats = emptyStats();
+const victims = new Set();
+export const getLocalVictimCount = () => victims.size;
 
 /** Slot watched for local stats (-1 = none). */
 let localSlotIndex = -1;
@@ -50,6 +52,7 @@ let localSlotIndex = -1;
  */
 export function resetMatchStats() {
   resetCombatFeedback();
+  victims.clear();
   stats = emptyStats();
 }
 
@@ -121,6 +124,7 @@ export function recordKoForMatchStats(koEvent, localSlot = localSlotIndex) {
     stats.kosBySlot[attacker] += 1;
     if (attacker === localSlot) {
       stats.localKos += 1;
+      if (Number.isInteger(victim) && victim >= 0 && victim < 4 && victim !== attacker) victims.add(victim);
       // * Combo / critical / leader-down chips on results are framed as *your* story
       // * (next to YOUR STATS). Counting every peer/NPC kill made non-host podium
       // * chips show RAMPAGE/CRITICALS the local player never earned (NH-STATS).

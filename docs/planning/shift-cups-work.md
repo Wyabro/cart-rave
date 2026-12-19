@@ -103,15 +103,19 @@ Build the rules, then the small set of actors and spaces this route needs. CAMP-
 
 **Customize, Employee Directory, rewards and lobby.** Start with one rival, one boss, existing saves and a new profile. Use [the reward plan](shift-cups.md#customize-and-the-employee-directory). Add the remaining entries with their chapters.
 
-**Design in progress · December 19, 2026 · `codex/custom01`.** Start with Karen and Gary. The locker shows the cart on a rotating platform. The staff board opens the Directory. The time card shows rewards. Keep the existing break room entrance. No game changes in this design pass.
+**Local review · December 19, 2026.** Chapter 1 has four fixed employees, five stamps and ten parts. My Cart supports locked previews, named hooks and a separate equipped outfit. The [locker checks](../../PLAYTEST.md#locker-checks--custom-01) cover these features. Friends sends a validated cosmetic selection. The roster keeps the seat marks and adds animated portraits. More chapters and larger lobby scenes remain open.
+
+**Codex self-review on `codex/custom01`.** Build, type check and 581 focused tests passed. In Chrome at 1440 × 900 and 390 × 844, a clean profile started with Groceries. A pre-locker profile kept eight baskets and the selected Jackpot. Locked parts could not be saved or equipped. A saved combination of Karen’s glasses and Gary’s tie survived switching to Gary and back. Three simulated Cup results unlocked Kevin, triggered his scene, then gave no duplicate reward. Skip and the static reduced-motion line both returned control. Check physical controllers and two PCs separately.
+
+**Identity Theft.** The first new stamp starts the [18-second game cut](../../public/cinematics/identity-theft.mp4) after results. The player can skip it. Missing media and reduced motion use Kevin’s line with a Continue button. This internal test uses fixed pink paint, English captions and one temporary audio mix. Replace the voice and clear the audio before release. The 1080p master, shot source and separate audio tracks are local in `.diag-captures/kevin-film/.diag-captures/`.
 
 **Approved [Chapter 1 time card](shift-cups.md#chapter-1-time-card).** Verify all five names, conditions and pairs of parts. Test Identity Theft on Kevin’s first copied paint job, then again after a change of player paint. His first loss alone unlocks his full look. The later qualifying finish earns his parts and triggers the accusation. For Stock Transfer, keep the home and away results in either order, including on retries.
 
 **Approved [seven basket goals](shift-cups.md#basket-collections) and [custom paint after three rounds](shift-cups.md#existing-unlocks).** [Lifetime progress](../../src/stores/unlockStore.js) already records [event totals](../../src/progression/eventIds.js) for wins, completed rounds, spills caused, knockouts and SAVAGE combos. Test Solo, regular Cups and both host and guest in Friends. For Jackpot, check all three totals independently. For Claw Machine, [knockout events](../../src/scoring/koReactors.js) identify the victim. Track distinct opponents during one round. Test repeat hits on one opponent and a round restart. The current lifetime knockout count alone cannot prove this condition.
 
-**Reward timing · Codex self-review.** Wyatt confirmed all six changes to glasses and patterns. The local script `.diag-captures/check-rewards.mjs` on `codex/custom01` fed 50 synthetic rounds to each of four profiles in isolated Chrome storage with developer unlocks off. It used the current knockout and round events and unlock store. It checked the approved goals against those totals separately. These examples do not measure how fast people play or verify multiplayer credit.
+**Reward timing before implementation · Codex self-review.** Wyatt confirmed all six changes to glasses and patterns. The local script `.diag-captures/check-rewards.mjs` on `codex/custom01` fed 50 synthetic rounds to each of four profiles in isolated Chrome storage with developer unlocks off. It used the current knockout and round events and unlock store. It checked the approved goals against those totals separately. These examples do not measure how fast people play or verify multiplayer credit.
 
-| Test history | Current result | Design comparison |
+| Test history | Previous requirements | Approved requirements |
 |---|---|---|
 | One bot knockout, one spill caused and a positive score per round. Win every fourth round. | Orbit, Pearl and Obsidian arrive on round 10. Diamond arrives at 15, the approved Desert Loot goal. Custom paint takes 40 rounds. | Paint at 3, Pearl at 5, Orbit at 6, Obsidian at 10. Desert Loot at 15, Diamond at 30 for a new player. |
 | Same events against human opponents. No ties. | Diamond, Purple, Red and Storm stay locked through round 50. | Red at 16, Jackpot at 28, Diamond at 30, Purple at 35 and Storm at 48. |
@@ -120,7 +124,7 @@ Build the rules, then the small set of actors and spaces this route needs. CAMP-
 
 Before implementation, check the [round result path](../../src/orchestration/roundLifecycle.js). Boss encounters bypass ordinary podium credit. Keep boss progress separate. Check a guest’s actual spills, combo and knockout totals against the host record. Verify alternate goals on both sides of the threshold. Award each item once when both routes finish together.
 
-**Save checks for the first two characters**
+**Save checks for Chapter 1**
 
 - [ ] Load [old Cup results](../../src/progression/README.md#saves). Use [rival history](../../src/progression/cupMemories.js) to check who finished behind the player. Use Gary’s win count for his full look. Restore the rewards for each saved stamp. Never grant the same item twice.
 - [ ] Check Karen’s knockout and finish in one completed match. The old save stores totals for complaints and finishes separately. Those totals alone cannot prove that both happened in the same match. Check a knockout in one match and a better finish in another.

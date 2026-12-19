@@ -2,7 +2,7 @@ import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { createCupDock } from "../levels/cupDock.js";
 import { createGaryArmor, createGaryTransporter } from "../modes/garyVisuals.js";
-import { createCupActor } from "../carts/cupCast.js";
+import { createCupActor, replacesCargo } from "../carts/cupCast.js";
 import { updateCartFace } from "../carts/cartFace.js";
 import { updateCartVisuals } from "../carts/cart.js";
 import { loadPlayerCustomization } from "../carts/customization.js";
@@ -45,8 +45,8 @@ function softSpot() {
 function makeActor(scene, id, cart, look, context, phase, spot) {
   const hub = new T.Group();
   preparePreviewCartGltf(cart, "rave", look.hex, look.pattern);
-  const rig = createCupActor(id, { ...context, isRave: true });
-  if (look.basketId) syncPreviewBasketOnCart(cart, look.basketId);
+  const rig = createCupActor(id, { ...context, isRave: true, uniform: look.uniform });
+  if (look.basketId && !replacesCargo(look.uniform)) syncPreviewBasketOnCart(cart, look.basketId);
   cart.add(rig.group);
   const armor = phase === 2 ? createGaryArmor() : null;
   if (armor) cart.add(armor.group);

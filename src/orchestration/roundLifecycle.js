@@ -36,6 +36,7 @@ import { PROGRESSION_EVENTS } from "../progression/eventIds.js";
 import { localRoundProgressionEvents } from "../progression/roundEvents.js";
 import {
   getMatchStats,
+  getLocalVictimCount,
   resetMatchStats,
   setMatchStatsLocalSlot,
   snapshotMatchStats,
@@ -168,6 +169,8 @@ export function createRoundLifecycle(deps) {
       ChallengeTracker.record(event);
     }
     if (roundEvents.includes(PROGRESSION_EVENTS.ROUND_COMPLETE)) {
+      // Store a round best. Three KOs on one opponent never qualify.
+      UnlockTracker.recordEvent(PROGRESSION_EVENTS.UNIQUE_VICTIMS, getLocalVictimCount());
       const completedLevelId = getCurrentLevelId();
       if (completedLevelId) UnlockTracker.recordRoundOnLevel(completedLevelId);
     }

@@ -26,7 +26,7 @@ describe("CUSTOMIZE-SVG-FLASH-PT-1 — no SVG placeholder on open", () => {
   });
 
   it("mountCartPreview does not paint SVG while the chunk loads", () => {
-    const body = sliceFn(menu, "mountCartPreview", "wireCustomHueSlider");
+    const body = sliceFn(menu, "mountCartPreview", "isCustomizeScreenOpen");
     expect(body).not.toMatch(/makeCartSVG/);
     expect(body).toMatch(/cartPreviewFailed\s*=\s*true/);
     expect(body).toMatch(/if \(isCustomizeScreenOpen\(\)\) renderCustomizePreview\(\)/);

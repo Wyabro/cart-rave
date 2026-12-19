@@ -4,7 +4,7 @@
 
 ## Play the local prototype
 
-1. Use `codex/camp04-05`. Run `npm run dev -- --host 127.0.0.1`. Use the same address and port each time to keep browser saves.
+1. Open CartClash.exe or run `npm run dev -- --host 127.0.0.1`. Use `?devUnlocks=off` to test real progression on the development server. Browser saves depend on the address and port. The desktop app uses a separate profile.
 2. Highlight **Solo** on the main menu. Select **Shift Cups** in the mode panel. Selecting Solo directly starts a normal match.
 3. In the employee break room, select **Punch clock** to continue. **Shift schedule** opens difficulty, results and retries. **Locker** opens Customize. The arcade stays locked until the championship win. Selecting a station skips its camera move.
 4. Choose **Free Drive** or press F. Drive with WASD, arrows, stick or triggers. Boost with Space or A. Use Enter or X near a station. Park with Escape or B. Hit the vending machine, the coffee counter or the shelf. Parking restores loose items.
@@ -34,6 +34,12 @@ The [host fight](../modes/garyRound.js) reads the [fixed-step decisions](../mode
 - [Accessories](../carts/cupCast.js) sit on the existing cart. [Actor updates](../carts/cupActors.js) handle hits, falls, knockouts, rematches and podium poses. [Shatter](../cartShatter.js) preserves the rig. The mouth follows the rebuilt cart on respawn. No special handling or powers apply.
 - Kevin copies one feature per loss to Cart #128. He copies paint, pattern, glasses, basket and expressions in order. Read the current outfit on entry. Keep the score and name labels distinct. Old version 1 saves use the existing loss count and start with zero complaints.
 - [Room rendering](../ui/breakRoomView.js) loads only when the player enters. [Scenery](../levels/breakRoom.js) uses progress, the motion preference and the flash setting. Each completed match puts a trophy on the shelf for its best place, including a consolation trophy for fourth. [Driving and loose props](breakRoomDrive.js) use local 120 Hz steps. They cannot grant or remove rewards.
+
+## Employee Locker
+
+Use Customize or the break room locker. Try locked parts on My Cart. Equip owned parts or save a combination on a named hook. Staff Board selects a complete look. Time Card lists the five Chapter 1 stamps. See the [reward table](../../docs/planning/shift-cups.md#chapter-1-time-card).
+
+`cartRaveStaff` stores permanent grants apart from Cup results. `cartRaveOutfits` stores named combinations. `cartRaveCustomization` keeps My Cart when a full employee is equipped. The first validated load restores rewards supported by older results. Old complaint and finish totals alone cannot prove Karen’s same-match goal.
 
 ## Saves
 

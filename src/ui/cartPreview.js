@@ -6,6 +6,7 @@
  */
 
 import * as THREE from "three";
+import { createCupActor, replacesCargo } from "../carts/cupCast.js";
 import { buildCart } from "../carts/cart.js";
 import { applyCartPattern } from "../carts/cartPatterns.js";
 import {
@@ -128,6 +129,15 @@ function centerCartGroup(root) {
  * @returns {THREE.Vector3} look-at target used for this frame
  */
 function frameCartInCamera(camera, cartGroup, viewportAspect, zoomMultiplier = 1, elevation = CAMERA_ELEVATION, lookAtYRatio = LOOK_AT_Y_RATIO) {
+  if (cartGroup.userData.lockerTurntable) {
+    // Fix the frame across outfits. Measuring a rotating box would pump the camera.
+    const target = new THREE.Vector3(0, 1.05, 0);
+    const distance = Math.max(6.56, 6.65 / viewportAspect);
+    camera.position.set(Math.sin(CAMERA_AZIMUTH) * distance * Math.cos(elevation),
+      Math.sin(elevation) * distance, Math.cos(CAMERA_AZIMUTH) * distance * Math.cos(elevation)).add(target);
+    camera.lookAt(target);
+    return target;
+  }
   const bounds = new THREE.Box3().setFromObject(cartGroup);
   const size = bounds.getSize(new THREE.Vector3());
 
@@ -181,6 +191,9 @@ export class CartPreview {
 
     /** @type {THREE.Group | null} */
     this._stageGroup = null;
+    this._uniform = "";
+    this._rig = null;
+    this._locker = false;
 
     /** @type {number | null} */
     this._rafId = null;
@@ -293,6 +306,8 @@ export class CartPreview {
     this._disposed = false;
     this._ownsRenderer = true;
     this.container = container;
+    this._locker = container.id === "cr-customize-cart-holder";
+    if (this._locker) this.resetTurntable();
 
     const { width, height } = this._getContentSize();
     this._createScene(width, height);
@@ -381,6 +396,30 @@ export class CartPreview {
     shadowDisk.position.y = 0.008;
     shadowDisk.renderOrder = 1;
     this._stageGroup.add(shadowDisk);
+    if (this._locker) {
+      groundMat.color.setHex(0x38364f);
+      groundMat.roughness = .48;
+      const layer = (geo, material, height) => {
+        const ring = new THREE.Mesh(geo, material);
+        ring.position.y = height;
+        this._stageGroup.add(ring);
+      };
+      const matte = new THREE.MeshStandardMaterial({ color:0x101625, metalness:.5, roughness:.36 });
+      const led = new THREE.MeshBasicMaterial({ color:0x61f9ff, toneMapped:false });
+      layer(new THREE.CylinderGeometry(1.98,2.06,.23,80),matte,-.122);
+      layer(new THREE.CylinderGeometry(2.033,2.046,.042,80),led,-.164);
+      const arc = (r, width, angle, length, material) => {
+        const geo = new THREE.RingGeometry(r, r+width, 80, 1, angle, length);
+        geo.rotateX(-Math.PI/2);
+        layer(geo, material, .009);
+      };
+      arc(1.84,.15,0,2*Math.PI,matte);
+      arc(1.80,.018,0,2*Math.PI,led);
+      // Six radial registration marks rotate with the cart.
+      for (let i = 0; i < 6; i++) arc(1.65,.085,i*Math.PI/3,.17,led);
+      rimLight.intensity = 1.6;
+      fillLight.intensity = .8;
+    }
     this.scene.add(this._stageGroup);
   }
 
@@ -794,6 +833,7 @@ export class CartPreview {
    * @private
    */
   _disposeCurrentCart() {
+    this._clearUniform();
     if (!this.cartGroup) return;
 
     if (this._usesRaveGltf) {
@@ -855,6 +895,7 @@ export class CartPreview {
     this.cartGroup = cart;
     this._gltfReady = true;
     this._usesRaveGltf = false;
+    this._mountUniform();
     this.scene?.add(cart);
     this._applySpinRotation();
 
@@ -936,7 +977,7 @@ export class CartPreview {
       );
       centerCartGroup(cart);
       this._captureShowroomRestPosition(cart);
-      syncPreviewBasketOnCart(cart, this._basketId);
+      this._clearUniform();
 
       this._clearPlaceholder();
       if (retiringCart) {
@@ -947,6 +988,7 @@ export class CartPreview {
       this.cartGroup = cart;
       this._gltfReady = true;
       this._usesRaveGltf = true;
+      this._mountUniform();
       this.scene.add(cart);
       this._applySpinRotation();
       this._applyNeonColor();
@@ -1065,18 +1107,51 @@ export class CartPreview {
     }
   }
 
-  /**
-   * @returns {import("../carts/cartThemeConfig.js").CartThemeDef}
-   */
-  /**
-   * Sets the themed basket collection shown inside the preview cart.
-   * Unknown ids fall back to Groceries.
-   *
-   * @param {string | null | undefined} basketId
-   */
+  resetTurntable() {
+    this._autoRotate = !prefersReducedMotion();
+    this._spinY = Math.PI + .41;
+    this._elevationTransition = null;
+    this._cameraElevation = .295;
+    this._applySpinRotation();
+  }
+
+  rotateBy(delta) {
+    this._autoRotate = false;
+    this._spinY += delta;
+    this._applySpinRotation();
+  }
+
+  _clearUniform() {
+    this._rig?.dispose();
+    this._rig = null;
+  }
+
+  _mountUniform() {
+    if (!this.cartGroup || !this._gltfReady) return;
+    this._clearUniform();
+    if (this._locker) this.cartGroup.userData.lockerTurntable = true;
+    if (this._uniform) {
+      this._rig = createCupActor("player", { isRave:this._usesRaveGltf, uniform:this._uniform,
+        reducedMotion:prefersReducedMotion(), tag:false });
+      this.cartGroup.add(this._rig.group);
+    }
+    if (replacesCargo(this._uniform)) {
+      delete this.cartGroup.userData._themedBasketMountSeq;
+      removeThemedBasketFromCart(this.cartGroup);
+    } else {
+      syncPreviewBasketOnCart(this.cartGroup, this._basketId);
+    }
+  }
+
+  setUniform(uniform = "") {
+    if (uniform === this._uniform) return;
+    this._uniform = uniform;
+    this._mountUniform();
+  }
+
   setBasket(basketId) {
     this._basketId = normalizeBasketId(basketId);
-    if (this._gltfReady && this.cartGroup) {
+    if (this._gltfReady && this.cartGroup && !replacesCargo(this._uniform)) {
       syncPreviewBasketOnCart(this.cartGroup, this._basketId);
     }
   }
@@ -1104,6 +1179,7 @@ export class CartPreview {
       this._rafId = null;
     }
 
+    this._clearUniform();
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
 
@@ -1274,13 +1350,15 @@ export class CartPreview {
     this._lastFrameTime = now;
 
     if (this._autoRotate) {
-      this._spinY += ROTATION_SPEED_RAD_PER_SEC * dt;
+      this._spinY += (this._locker ? .21 : ROTATION_SPEED_RAD_PER_SEC) * dt;
       this._applySpinRotation();
     }
 
     this._advanceZoomTransition(dt * 1000);
     this._advanceElevationTransition(dt * 1000);
     this._advancePointerParallax(dt);
+    if (this._locker) this._stageGroup.rotation.y = this._spinY;
+    this._rig?.update(dt, now * .001);
     tickPreviewBasket(this.cartGroup, dt);
 
     if (this.renderer && this.scene && this.camera) {

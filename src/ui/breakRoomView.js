@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { buildBreakRoom } from "../levels/breakRoom.js";
 import { createBreakRoomDrive } from "../progression/breakRoomDrive.js";
-import { createCupActor } from "../carts/cupCast.js";
+import { createCupActor, replacesCargo } from "../carts/cupCast.js";
 import { loadPlayerCustomization } from "../carts/customization.js";
 import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } from "./cartPreviewGltf.js";
 import { syncPreviewBasketOnCart, removeThemedBasketFromCart } from "../effects/basketVisuals.js";
@@ -16,8 +16,8 @@ const deadZone = n => Math.abs(n) > .18 ? n : 0;
 
 function addCart(scene, cart, look, id, reducedMotion) {
   preparePreviewCartGltf(cart, "rave", look.hex, look.pattern);
-  const actor = createCupActor(id, { isRave: true, reducedMotion });
-  if (id === "player") syncPreviewBasketOnCart(cart, look.basketId);
+  const actor = createCupActor(id, { isRave: true, reducedMotion, uniform: look.uniform });
+  if (id === "player" && !replacesCargo(look.uniform)) syncPreviewBasketOnCart(cart, look.basketId);
   cart.add(actor.group);
   const hub = new THREE.Group();
   cart.position.y = 1.26;

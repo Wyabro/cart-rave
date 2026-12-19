@@ -1,4 +1,5 @@
 // Local Solo prototype. A saved attempt can never put a new session into a Cup.
+import { syncStaffCard, STAFF, STAMPS } from "./staff.js";
 import { ARENA_BY_ID } from "../levels/arenaCatalog.js";
 import {
   createCupRun, isValidCupRun, beginCupMatch, abandonCupMatch, finishCupMatch,
@@ -23,7 +24,7 @@ const newBoss = () => ({
 });
 
 /** @typedef {ReturnType<typeof newBoss>} Gary */
-/** @typedef {{run: import("./cupRun.js").CupRun, memories: import("./cupMemories.js").CupMemories, openingSeen?: boolean, gary?: Gary}} Profile */
+/** @typedef {{run: import("./cupRun.js").CupRun, memories: import("./cupMemories.js").CupMemories, openingSeen?: boolean, gary?: Gary, marks?: {complaint?:boolean,home?:boolean,away?:boolean}}} Profile */
 function validBoss(boss, run) {
   if (boss === undefined) return true; // Existing Cup
   if (!boss || run.results.includes(null) || (boss.active && run.active)) return false;
@@ -40,6 +41,8 @@ const bossId = data => data.gary?.active ? `${data.run.runId}:gary:${data.gary.s
 export function isCupProfile(data) {
   return isValidCupRun(data?.run) && isValidCupMemories(data?.memories)
     && (data.openingSeen === undefined || typeof data.openingSeen === "boolean")
+    && (data.marks === undefined || (data.marks && typeof data.marks === "object" && !Array.isArray(data.marks)
+      && Object.keys(data.marks).every(k => ["complaint", "home", "away"].includes(k) && typeof data.marks[k] === "boolean")))
     && validBoss(data.gary, data.run)
     && data.run.results.filter(Boolean).length === data.memories.attempts - data.memories.retries
     && data.run.attempt >= data.memories.attempts + Number(!!data.run.active);
@@ -55,7 +58,7 @@ let revision = 0;
 // to the Cup after the attempt has been consumed and before leaving the arena.
 /** @type {null | {id: string, levelId: string, rules: keyof typeof MODES, difficulty: string, retry: boolean,
  * boss?: "gary", phase?: number, losses?: number, outcome?: "victory" | "loss", transform?: boolean,
- * stamps?: string[]}} */
+ * stamps?: string[], rewards?: string[]}} */
 let live = null;
 export const getCupMatch = () => live;
 
@@ -94,6 +97,12 @@ function persist(mergeDifficulty = true) {
   if (saveCup(profile, isCupProfile, revision)) {
     revision++;
     dirty = false;
+    const fresh = syncStaffCard(profile, PRODUCE_PROBLEMS);
+    if (live && fresh.length) {
+      live.rewards = fresh;
+      const prizes = fresh.map(id => STAFF[id]?.name ?? STAMPS.find(s => s.id === id)?.title);
+      message = [message, "Unlocked " + prizes.join(" · ")].filter(Boolean).join(" ");
+    }
     return true;
   }
   const disk = loadCupSave(isCupProfile);
@@ -129,6 +138,7 @@ function loadProfile() {
   revision = savedRevision;
   if (isCupProfile(data)) {
     profile = data;
+    syncStaffCard(data, PRODUCE_PROBLEMS);
     if (data.run.active) message = "Unfinished match. Starting a match here replaces that attempt.";
     if (data.gary?.active) message = "Fight interrupted. Start from phase 1 for the no-retry stamp.";
     if (status === "recovered") message = "Recovered your last valid save.";
@@ -149,6 +159,7 @@ export function getCupScreenModel() {
     message, difficulty: run.difficulty, qualified: isCupQualified(run),
     showOpening: !!profile && !profile.openingSeen,
     gary: { ...(profile?.gary ?? newBoss()), available: !!profile && !live && isCupQualified(run) },
+    history: profile?.memories.aheadOf ?? {},
     reaction: profile ? getCupReaction(profile.memories) : null,
     rows: getCupStandings(run).map(row => ({ ...row, label: NAMES[row.id] })),
     matches: PRODUCE_PROBLEMS.map(({ levelId, rules }, i) => ({
@@ -307,8 +318,13 @@ export function recordCupPodium({ attemptId, mode, levelId, slots, playerSlot, w
   const updated = rememberCupResult(memories, {
     matchIndex, order, scores: raw, improved, retry, karenKOs: pendingComplaints.size,
   });
+  // Use this attempt's order even if standings retain an older, better finish.
+  const marks = { ...profile.marks };
+  const ahead = id => order.indexOf("player") < order.indexOf(id);
+  if (ahead("karen") && pendingComplaints.size) marks.complaint = true;
+  if (ahead("wayne")) marks[live.levelId === "backrooms" ? "home" : "away"] = true;
   pendingComplaints.clear();
-  profile = { ...profile, run: next, memories: updated };
+  profile = { ...profile, run: next, memories: updated, marks };
   message = retry ? (improved ? "New best finish. Standings updated." : "Previous best kept.") : "";
   persist();
 }

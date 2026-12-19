@@ -38,6 +38,7 @@ import { getQualityTier } from "./utils/qualityMode.js";
 import { STORAGE_KEYS, storageGet, storageSet } from "./utils/storage.js";
 import { HOST_MIGRATION_COOLDOWN_MS, PROTOCOL_VERSION } from "../shared/protocol.js";
 import { MAX_QUICKPLAY_SHARDS, isQuickplayRoom } from "../shared/roomCodes.js";
+import { normalizeUniform } from "../shared/uniform.js";
 import { assignNpcBaskets, isGlbBasket } from "../shared/baskets.js";
 import {
   setPendingSpillEventId,
@@ -347,6 +348,7 @@ export function slotsFingerprint(slots) {
       + `:${s.lookHex ?? ""}`
       + `:${s.patternId ?? ""}`
       + `:${s.sunglassesStyle ?? ""}`
+      + `:${s.uniform ?? ""}`
       + `:${s.basketId ?? ""}`
       + `:${s.isReady ? 1 : 0}`
       + `:${s.isPlayReady ? 1 : 0}`;
@@ -3310,8 +3312,8 @@ function applyHostMigration(msg) {
  */
 export function sendColorPick(color) {
   if (!partySocket || partySocket.readyState !== WebSocket.OPEN) return;
-  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId } = loadPlayerCustomization();
-  partySocket.send(JSON.stringify({ type: MSG.colorPick, color, lookHex, patternId, sunglassesStyle, basketId }));
+  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId, uniform } = loadPlayerCustomization();
+  partySocket.send(JSON.stringify({ type: MSG.colorPick, color, lookHex, patternId, sunglassesStyle, basketId, uniform }));
 }
 
 /**
@@ -3364,20 +3366,21 @@ export function sendHostPresent({ retry = true } = {}) {
 /** Pushes updated cosmetics to the server (Customize menu mid-session). */
 export function syncCartLookToServer() {
   if (!partySocket || partySocket.readyState !== WebSocket.OPEN) return;
-  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId } = loadPlayerCustomization();
-  partySocket.send(JSON.stringify({ type: MSG.cartLook, lookHex, patternId, sunglassesStyle, basketId }));
+  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId, uniform } = loadPlayerCustomization();
+  partySocket.send(JSON.stringify({ type: MSG.cartLook, lookHex, patternId, sunglassesStyle, basketId, uniform }));
 }
 
 /** Solo / offline path: patch cosmetics on the local human slot in netSlots. */
 export function syncLocalSlotLookHex() {
   if (!youConnId) return;
-  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId } = loadPlayerCustomization();
+  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId, uniform } = loadPlayerCustomization();
   const idx = strictSlotIndexForConn(youConnId);
   if (idx < 0 || !netSlots[idx]) return;
   netSlots[idx].lookHex = lookHex;
   netSlots[idx].patternId = patternId;
   netSlots[idx].sunglassesStyle = sunglassesStyle;
   netSlots[idx].basketId = basketId;
+  netSlots[idx].uniform = uniform;
 }
 
 /**
@@ -3437,12 +3440,12 @@ export function initNetcode(roomOverride) {
       storageSet(STORAGE_KEYS.username, savedUsername);
     }
     const colorToSend = resolveServerColorPick();
-    const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId } = loadPlayerCustomization();
+    const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId, uniform } = loadPlayerCustomization();
 
     const boss = modeAtConnect === "solo" && getCupMatch()?.boss === "gary";
     if (modeAtConnect === "testdrive" || boss) {
       netSlots = declashNpcSlotColors([
-        { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle, basketId },
+        { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle, basketId, uniform },
         boss ? { slotId: 1, kind: "npc", connId: null, name: "Gary", color: "green" }
           : { slotId: 1, kind: "empty", connId: null, name: "", color: "blue" },
         { slotId: 2, kind: "empty", connId: null, name: "", color: "green" },
@@ -3467,7 +3470,7 @@ export function initNetcode(roomOverride) {
         }
       }
       netSlots = declashNpcSlotColors([
-        { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle, basketId },
+        { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle, basketId, uniform },
         { slotId: 1, kind: "npc", connId: null, name: npcNames[1], color: npcColors[0] },
         { slotId: 2, kind: "npc", connId: null, name: npcNames[2], color: npcColors[1] },
         { slotId: 3, kind: "npc", connId: null, name: npcNames[3], color: npcColors[2] },
@@ -3928,7 +3931,8 @@ export function initNetcode(roomOverride) {
           return (old?.lookHex ?? null) !== (s?.lookHex ?? null)
             || (old?.patternId ?? null) !== (s?.patternId ?? null)
             || (old?.sunglassesStyle ?? null) !== (s?.sunglassesStyle ?? null)
-            || (old?.basketId ?? null) !== (s?.basketId ?? null);
+            || (old?.basketId ?? null) !== (s?.basketId ?? null)
+            || normalizeUniform(old?.uniform) !== normalizeUniform(s?.uniform);
         });
 
         const kindsChanged = merged.some(

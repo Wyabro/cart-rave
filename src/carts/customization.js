@@ -3,7 +3,7 @@
  * Preset palette IDs match CART_COLORS / PALETTE in config.js.
  *
  * Customization flow (color + pattern + sunglasses → in-game cart):
- * 1. Menu (`cart-rave-menu.js`) calls `savePlayerCustomization()` on chip/slider/pattern/sunglasses/DONE — single write path.
+ * 1. Menu (`cart-rave-menu.js`) calls `savePlayerCustomization()` on Equip — single write path.
  * 2. `loadPlayerCustomization()` reads `cartRaveCustomization` and seeds defaults on first visit.
  * 3. `resolveCartNeonHex(slot, ctx)` picks the neon frame hex: local human → saved customization;
  *    remote humans → server-synced `slot.lookHex`; NPCs → server slot color via CART_COLORS.
@@ -35,7 +35,9 @@ import {
 } from "./cartThemeConfig.js";
 
 import { STORAGE_KEYS, storageGetJson, storageSetJson } from "../utils/storage.js";
-import { clampCustomizationToUnlocks } from "../stores/unlockStore.js";
+import { EMPLOYEE_IDS, normalizeUniform } from "../../shared/uniform.js";
+import { STAFF, canWear, staffCard } from "../progression/staff.js";
+import { clampCustomizationToUnlocks, isDevUnlockAll } from "../stores/unlockStore.js";
 
 /** Re-exported for existing importers — the key itself lives in utils/storage.js. */
 export const CUSTOMIZE_STORAGE_KEY = STORAGE_KEYS.customization;
@@ -87,7 +89,7 @@ function getDefaultCustomization() {
  * @typedef {import("./cartThemeConfig.js").CartThemeId} CartThemeId
  * @typedef {import("./cartThemeConfig.js").SunglassesStyleId} SunglassesStyleId
  * @typedef {import("../../shared/baskets.js").BasketId} BasketId
- * @typedef {{ colorMode: ColorMode, color: string, customHue: number, pattern: CartPatternId, sunglassesStyle: SunglassesStyleId, basketId: BasketId, hex: number, cssHex: string }} PlayerCustomization
+ * @typedef {{ colorMode: ColorMode, color: string, customHue: number, pattern: CartPatternId, sunglassesStyle: SunglassesStyleId, basketId: BasketId, uniform:string, hex: number, cssHex: string }} PlayerCustomization
  */
 
 /**
@@ -234,7 +236,7 @@ function nearestPresetForHue(hue) {
  * @param {unknown} raw
  * @returns {PlayerCustomization}
  */
-function normalizeCustomization(raw) {
+export function normalizeCustomization(raw) {
   const fallbackPreset = PALETTE[0];
   let colorMode = "preset";
   let color = fallbackPreset;
@@ -288,6 +290,7 @@ function normalizeCustomization(raw) {
     pattern,
     sunglassesStyle,
     basketId,
+    uniform: normalizeUniform(/** @type {any} */ (raw)?.uniform),
     hex,
     cssHex: `#${hex.toString(16).padStart(6, "0")}`,
   };
@@ -305,40 +308,64 @@ function buildStoragePayload(normalized) {
     pattern: normalized.pattern,
     sunglassesStyle: normalized.sunglassesStyle,
     basketId: normalized.basketId,
+    uniform: normalized.uniform,
   };
 }
 
-/**
- * @param {PlayerCustomization} normalized
- * @returns {void}
- */
-function writeCustomizationToStorage(normalized) {
-  storageSetJson(CUSTOMIZE_STORAGE_KEY, buildStoragePayload(normalized));
+export function employeeLook(id) {
+  const entry = STAFF[id];
+  const base = normalizeCustomization({ ...entry, uniform: id });
+  const hex = entry.hex ?? base.hex;
+  return { ...base, hex, cssHex: "#" + hex.toString(16).padStart(6, "0") };
 }
 
-/**
- * @returns {PlayerCustomization}
- */
+export function ownsLook(look) {
+  if (isDevUnlockAll()) return true;
+  if (!canWear(look.uniform, staffCard())) return false;
+  if (EMPLOYEE_IDS.includes(look.uniform)) return true;
+  const allowed = clampCustomizationToUnlocks(look);
+  return ["colorMode", "pattern", "sunglassesStyle", "basketId"].every(k => allowed[k] === look[k]);
+}
+
+let myCart = null;
+
+export function loadMyCart() {
+  loadPlayerCustomization();
+  return myCart;
+}
+
+/** Keep My Cart under the original keys even while wearing an employee look. */
 export function loadPlayerCustomization() {
   if (cachedCustomization) return cachedCustomization;
-
-  let loaded = null;
   const raw = storageGetJson(CUSTOMIZE_STORAGE_KEY, null);
-  if (raw) {
-    try {
-      // * Single clamp + normalize: unlock gate first, then canonical hex/css fields.
-      loaded = normalizeCustomization(clampCustomizationToUnlocks(raw));
-    } catch {}
-  }
-
-  if (!loaded) {
-    // * First visit: seed canonical key so menu and game share one write path.
-    loaded = getDefaultCustomization();
-    writeCustomizationToStorage(loaded);
-  }
-
-  cachedCustomization = loaded;
+  myCart = raw ? normalizeCustomization(clampCustomizationToUnlocks(raw)) : getDefaultCustomization();
+  if (!raw) storageSetJson(CUSTOMIZE_STORAGE_KEY, buildStoragePayload(myCart));
+  if (EMPLOYEE_IDS.includes(myCart.uniform) || !ownsLook(myCart)) myCart.uniform = "";
+  const id = raw?.employee;
+  cachedCustomization = EMPLOYEE_IDS.includes(id) && (isDevUnlockAll() || staffCard()[id])
+    ? employeeLook(id) : myCart;
   return cachedCustomization;
+}
+
+export function loadOutfits() {
+  const saved = storageGetJson(STORAGE_KEYS.outfits, []);
+  return Array.isArray(saved) ? saved.filter(o => typeof o?.name === "string" && o.name.trim() && o.look)
+    .map(o => ({ name: o.name.slice(0, 22), look: normalizeCustomization(o.look) }))
+    .filter(o => !EMPLOYEE_IDS.includes(o.look.uniform) && ownsLook(o.look)) : [];
+}
+
+export function saveOutfit(name, look) {
+  const label = name.trim().slice(0, 22);
+  const outfit = normalizeCustomization(look);
+  if (!label || EMPLOYEE_IDS.includes(outfit.uniform) || !ownsLook(outfit)) return false;
+  const hooks = loadOutfits();
+  if (hooks.some(h => h.name.toLowerCase() === label.toLowerCase())) return false;
+  hooks.push({ name: label, look: outfit });
+  return storageSetJson(STORAGE_KEYS.outfits, hooks);
+}
+
+export function removeOutfit(name) {
+  return storageSetJson(STORAGE_KEYS.outfits, loadOutfits().filter(o => o.name !== name));
 }
 
 /**
@@ -356,46 +383,22 @@ export function wireCustomizationStorageSync() {
 }
 
 /**
- * @param {{ colorMode?: ColorMode, color?: string, customHue?: number, pattern?: string, sunglassesStyle?: string, basketId?: string }} input
+ * @param {{ colorMode?: ColorMode, color?: string, customHue?: number, pattern?: string, sunglassesStyle?: string, basketId?: string, uniform?:string }} input
  * @returns {PlayerCustomization}
  */
 export function savePlayerCustomization(input = {}) {
   const safeInput = input && typeof input === "object" ? input : {};
   const current = loadPlayerCustomization();
-  // * Partial saves (e.g. sunglasses/pattern-only) must not downgrade a
-  // * custom-hue player back to preset — that collapses color to PALETTE[0].
-  let colorMode = (safeInput.colorMode ?? (safeInput.color === CUSTOM_COLOR_ID ? "custom" : current.colorMode)) === "custom"
-    ? "custom"
-    : "preset";
-  let color = safeInput.color ?? current.color;
-  let customHue = safeInput.customHue ?? current.customHue;
-  let pattern = normalizePatternId(safeInput.pattern ?? current.pattern);
-  let sunglassesStyle = normalizeSunglassesStyleId(safeInput.sunglassesStyle ?? current.sunglassesStyle);
-  const basketId = normalizeBasketId(safeInput.basketId ?? current.basketId);
-
-  // * Reject locked cosmetics (menu should not offer them; belt-and-suspenders).
-  const clamped = clampCustomizationToUnlocks({ colorMode, pattern, sunglassesStyle });
-  colorMode = clamped.colorMode === "custom" ? "custom" : "preset";
-  pattern = normalizePatternId(clamped.pattern);
-  sunglassesStyle = normalizeSunglassesStyleId(clamped.sunglassesStyle);
-
-  if (colorMode === "custom") {
-    color = CUSTOM_COLOR_ID;
-    customHue = normalizeHue(customHue);
-  } else if (!PALETTE.includes(color)) {
-    color = PALETTE[0];
-  }
-
-  const normalized = normalizeCustomization({
-    colorMode,
-    color,
-    customHue,
-    pattern,
-    sunglassesStyle,
-    basketId,
-  });
-
-  writeCustomizationToStorage(normalized);
+  const id = normalizeUniform(safeInput.uniform ?? myCart.uniform);
+  const fixed = EMPLOYEE_IDS.includes(id);
+  const next = { ...myCart, ...safeInput, uniform: id };
+  if (safeInput.colorMode === "preset" && next.color === CUSTOM_COLOR_ID) next.color = DEFAULT_PRESET_COLOR;
+  const normalized = fixed ? employeeLook(id) : normalizeCustomization(next);
+  if (!ownsLook(normalized)) return current;
+  const savedCart = fixed ? myCart : normalized;
+  const payload = { ...buildStoragePayload(savedCart), employee: fixed ? id : "" };
+  if (!storageSetJson(CUSTOMIZE_STORAGE_KEY, payload)) return current;
+  myCart = savedCart;
   cachedCustomization = normalized;
 
   if (typeof window !== "undefined") {

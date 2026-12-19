@@ -2802,6 +2802,19 @@
 /* Emblems are self-contained stickers (backing + ring baked into the SVG, and
    off-limits) — this only sizes the 1em glyph and matches the scoreboard's
    ink drop shadow. The mock's drawn-on ring would be a second ring. */
+.hud-lobby-emblem .ep-photo { width: 1.65em; height: 1.65em; }
+@media (prefers-reduced-motion:no-preference) {
+  .hud-lobby-emblem .ep-photo :is(.ep-tie,.ep-shades,.ep-scan,.ep-ticket) {
+    animation: ep-adjust 4s infinite; animation-delay: inherit; transform-box:fill-box; transform-origin:50% 0;
+  }
+  .hud-lobby-emblem .ep-photo g { animation-delay: inherit; }
+  .hud-lobby-emblem .ep-photo .ep-shades { animation-name: none; }
+  .hud-lobby-emblem :is(.ep-kevin,.ep-kevin-copy) .ep-shades { animation-name: ep-copy; }
+  .hud-lobby-emblem .ep-wayne-count .ep-scan { animation-name: ep-count; }
+  @keyframes ep-adjust { 0%,60%,100% {transform:rotate(-18deg)} 69%,93% {transform:rotate(0)} }
+  @keyframes ep-copy { 0%,50%,85%,100% {transform:translateY(0)} 60%,75% {transform:translateY(6px) rotate(7deg)} }
+  @keyframes ep-count { 0%,30%,55%,80%,100% {transform:rotate(0)} 20%,45%,70% {transform:rotate(-36deg)} }
+}
 .hud-lobby-emblem {
   display: inline-flex;
   align-items: center;

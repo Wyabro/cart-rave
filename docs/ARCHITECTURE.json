@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-19T21:28:18.676Z",
-    "commit": "5f639662"
+    "at": "2026-12-19T23:05:42.375Z",
+    "commit": "ff15e52b"
   },
-  "source_digest": "a51407cd",
+  "source_digest": "54411f49",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -542,6 +542,8 @@
         "src/ui/cupSceneView.js",
         "src/ui/cupScreen.js",
         "src/ui/cupShots.js",
+        "src/ui/employeeLocker.js",
+        "src/ui/employeePortrait.js",
         "src/ui/gamepadNav.js",
         "src/ui/gamepadTextEntry.js",
         "src/ui/graphicsToggles.js",
@@ -567,6 +569,7 @@
         "src/ui/styles/garyFight.css",
         "src/ui/styles/global.css",
         "src/ui/styles/hud.css",
+        "src/ui/styles/locker.css",
         "src/ui/styles/pauseOverlay.css",
         "src/ui/styles/results.css",
         "src/ui/styles/stickers.css",
@@ -574,7 +577,7 @@
         "src/ui/updatePrompt.js",
         "src/utils/edgeDanger.js"
       ],
-      "file_count": 47,
+      "file_count": 50,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -676,6 +679,7 @@
         "src/progression/eventIds.js",
         "src/progression/roundEvents.js",
         "src/progression/shiftCups.js",
+        "src/progression/staff.js",
         "src/scoring/combatFeedback.js",
         "src/scoring/koEvent.js",
         "src/scoring/koReactors.js",
@@ -683,7 +687,7 @@
         "src/scoring/spillCredit.js",
         "src/unlockConfig.js"
       ],
-      "file_count": 13,
+      "file_count": 14,
       "edges": [
         {
           "to": "state-stores",
@@ -778,10 +782,11 @@
         "shared/roomCodes.js",
         "shared/roundConstants.js",
         "shared/rulesets.js",
+        "shared/uniform.js",
         "shared/wsMessageLimits.js",
         "src/npcNames.js"
       ],
-      "file_count": 13,
+      "file_count": 14,
       "edges": [
         {
           "to": "networking-client",

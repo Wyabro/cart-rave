@@ -533,27 +533,19 @@ export function createMenuPlayEntry(deps) {
       menuPresentedOnce = true;
     }
 
-    // Cosmetic: mark color chip as pending until server confirms slots.
+    // Try-ons are private. Send the palette selection only on Equip.
     if (!menuColorPickListenerWired) {
       menuColorPickListenerWired = true;
-      const customizeColorRow = document.getElementById("cr-customize-color-row");
-      if (customizeColorRow) {
-        customizeColorRow.addEventListener("click", (e) => {
-          const chip = e.target && e.target.closest ? e.target.closest(".cr-color-chip") : null;
-          if (!chip) return;
-          getPendingColorChipEl()?.classList.remove("color-pending");
-          setPendingColorChipEl(chip);
-          chip.classList.add("color-pending");
-          setLocalColorPicked(true);
-          const colorToSend = resolveServerColorPick();
-          const nextKey = colorToSend && PALETTE.includes(colorToSend) ? colorToSend : null;
-          setPendingColorKey(nextKey);
-          const nc = getNetcode();
-          if (nextKey && nc?.getPartySocket()?.readyState === WebSocket.OPEN) {
-            nc.sendColorPick(nextKey);
-          }
-        });
-      }
+      window.addEventListener("cartrave:customization-changed", () => {
+        const nextKey = resolveServerColorPick();
+        if (!PALETTE.includes(nextKey)) return;
+        getPendingColorChipEl()?.classList.remove("color-pending");
+        setPendingColorChipEl(null);
+        setLocalColorPicked(true);
+        setPendingColorKey(nextKey);
+        const nc = getNetcode();
+        if (nc?.getPartySocket()?.readyState === WebSocket.OPEN) nc.sendColorPick(nextKey);
+      });
     }
 
     // * URL parse lives on netcode module — use local fallback until loaded (pure menu).
@@ -645,7 +637,8 @@ export function createMenuPlayEntry(deps) {
       document.getElementById("cr-cup-open")?.addEventListener("click", () => void enterCup());
       document.getElementById("cr-cup-screen")?.addEventListener("cup-standings", event => {
         const match = /** @type {CustomEvent} */ (event).detail;
-        if (match?.outcome) void enterCup(match);
+        if (match?.rewards?.includes("identity")) void enterCup({ ...match, outcome: "identity" });
+        else if (match?.outcome) void enterCup(match);
         else openShiftCup();
       });
       window.addEventListener("cartrave:menu", (e) => {

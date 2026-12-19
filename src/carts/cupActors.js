@@ -1,6 +1,6 @@
 // Accessory rigs are presentation state. Keep them out of physics, net slots
 // and the material cache. The cart root survives a shatter and a respawn.
-import { createCupActor } from "./cupCast.js";
+import { createCupActor, replacesCargo } from "./cupCast.js";
 import { cargoFillLevelFor } from "../physics/spill.js";
 
 /** @type {Map<string, "karen" | "kevin" | "wayne" | "gary">} */
@@ -37,7 +37,9 @@ function reaction(cart, actor, round, index, now, retry) {
 /** Return true when Kevin should copy Cart #128's facial expression. */
 export function updateCupActor(cart, slot, index, round, traits, retry, now, dt, reducedMotion) {
   const mesh = cart?.mesh;
-  const id = slot?.kind === "human" ? "player" : slot?.kind === "npc" && rivals.get(slot.name);
+  const uniform = slot?.kind === "human" ? slot.uniform || "" : "";
+  const id = slot?.kind === "human" && (traits || uniform) ? "player"
+    : traits && slot?.kind === "npc" && rivals.get(slot.name);
   if (!mesh || !id) {
     disposeCupActor(cart);
     return false;
@@ -48,20 +50,21 @@ export function updateCupActor(cart, slot, index, round, traits, retry, now, dt,
   const complaints = id === "karen" ? traits.complaints : 0;
   const imitation = id === "kevin" ? traits.imitation : 0;
   let actor = actors.get(cart);
-  if (!actor || actor.id !== id || actor.rig.group.parent !== mesh || actor.isRave !== isRave
+  if (!actor || actor.id !== id || actor.uniform !== uniform || actor.tag !== !!traits || actor.rig.group.parent !== mesh || actor.isRave !== isRave
     || actor.complaints !== complaints || actor.imitation !== imitation || actor.reducedMotion !== reducedMotion) {
     disposeCupActor(cart);
-    const rig = createCupActor(id, { complaints, imitation, reducedMotion, isRave });
+    const rig = createCupActor(id, { complaints, imitation, reducedMotion, isRave,
+      ...(uniform && { uniform, tag: !!traits }) });
     rig.group.userData.isCupActor = true;
     mesh.add(rig.group);
-    actor = { id, rig, isRave, complaints, imitation, reducedMotion, elapsed: 0, koUntil: 0 };
+    actor = { id, rig, uniform, tag: !!traits, hasTray: replacesCargo(uniform), isRave, complaints, imitation, reducedMotion, elapsed: 0, koUntil: 0 };
     actors.set(cart, actor);
   }
   actor.elapsed += dt;
   // The stock bay and the prop tray occupy the same basket. Keep the cargo
   // below the tray, and raise the tray through the same fill levels as the HUD.
   // Keep the selected basket at full size on the player and Kevin's copy.
-  if (id !== "player" && imitation < 4) {
+  if (actor.hasTray || (id !== "player" && imitation < 4)) {
     const bay = mesh.userData.themedBasketState?.wrapper ?? cart.cargoBay;
     if (bay !== actor.bay) {
       if (actor.bay) actor.bay.scale.y = actor.bayScale;
@@ -71,6 +74,6 @@ export function updateCupActor(cart, slot, index, round, traits, retry, now, dt,
     if (bay) bay.scale.y = .38;
     actor.rig.setFill(cargoFillLevelFor(cart.lifeCargoPoints));
   }
-  actor.rig.update(dt, actor.elapsed, reaction(cart, actor, round, index, now, retry));
+  actor.rig.update(dt, round.phase === "lobby" ? now * .001 : actor.elapsed, reaction(cart, actor, round, index, now, retry));
   return imitation >= 5;
 }

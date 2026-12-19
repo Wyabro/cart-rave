@@ -16,10 +16,10 @@ function sliceFn(src, name, nextName) {
 
 describe("CUSTOMIZE-SPAM-1 — keep-alive Customize preview", () => {
   it("mountCartPreview reuses a live instance and does not stack imports", () => {
-    const body = sliceFn(menu, "mountCartPreview", "wireCustomHueSlider");
+    const body = sliceFn(menu, "mountCartPreview", "isCustomizeScreenOpen");
     expect(body).toMatch(/if \(cartPreview\)/);
     expect(body).toMatch(/cartPreview\.resume\(\)/);
-    expect(body).toMatch(/syncCartPreviewLook\(false\)/);
+    expect(body).toMatch(/syncCartPreviewLook\(\)/);
     expect(body).toMatch(/if \(cartPreviewMountPromise\) return/);
     expect(body).toMatch(/const gen = \+\+cartPreviewMountGen/);
     expect(body).toMatch(/if \(gen !== cartPreviewMountGen\) return/);
