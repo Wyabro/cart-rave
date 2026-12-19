@@ -12,6 +12,7 @@ import * as Netcode from "../netcode.js";
 import * as GameState from "../stores/gameStore.js";
 import * as Entities from "../entities.js";
 import * as HUD from "../hud.js";
+import { playSfx, stopSfx, updateFinalTen } from "../audioManager.js";
 import * as ArenaAmbience from "../ambience/arenaAmbience.js";
 import * as SfxSynth from "../sfxSynth.js";
 import { CONFIG } from "../config.js";
@@ -240,6 +241,8 @@ export function createRoundLifecycle(deps) {
   let podiumGamepadButtonHeld = true;
   let podiumSkipListenersOn = false;
   let victoryPodium = null;
+  let podiumSound = null;
+  let podiumCue = null;
   let replay = null;
   let replaySkipped = false;
   let replayDeadline = 0;
@@ -357,6 +360,10 @@ function beginPodiumPresentation() {
     lastRoundEndedInSuddenDeath = GameState.getRoundState().isSuddenDeath;
   }
   podiumPhaseEnteredAtMs = performance.now();
+  updateFinalTen(0);
+  stopSfx("podiumReceipt", podiumSound);
+  podiumSound = null;
+  podiumCue = null;
   podiumConfettiFiredKey = null;
   // One fresh press advances one local shot. Never send a skip to the room.
   podiumWinnerCamSkipped = false;
@@ -420,6 +427,9 @@ function startVictoryShot(rs, fromReplay) {
 }
 
 function clearPodiumPresentation() {
+  stopSfx("podiumReceipt", podiumSound);
+  podiumSound = null;
+  podiumCue = null;
   replay?.dispose();
   replay = null;
   replaySkipped = false;
@@ -478,6 +488,12 @@ function updateResultsOverlay() {
       pollPodiumGamepadSkip();
     }
     victoryPodium?.update(camElapsed, podiumWinnerCamSkipped, getAllCartsRef(), Netcode.getNetSlots(), GameState.getRoundScores());
+    // Each client can skip either shot. Keep the sound tied to this client's
+    // reveal and print the receipt only once, even if scores refresh.
+    if (!podiumCue && !podiumWinnerCamSkipped && camElapsed < 250) {
+      podiumCue = "reveal";
+      podiumSound = playSfx("podiumReceipt", "reveal");
+    }
     if (camElapsed < CameraMod.PODIUM_WINNER_CAM_MS && !podiumWinnerCamSkipped) {
       if (overlay.style.display !== "none") {
         cancelResultsAnimations(overlay);
@@ -487,6 +503,11 @@ function updateResultsOverlay() {
       return;
     }
     removePodiumSkipListeners();
+    if (podiumCue !== "print") {
+      podiumCue = "print";
+      stopSfx("podiumReceipt", podiumSound);
+      podiumSound = playSfx("podiumReceipt", "print");
+    }
 
     overlay.style.display = "flex";
     overlay.style.pointerEvents = "auto";
@@ -1143,6 +1164,7 @@ function handleSoloPauseOverlay(open) {
   if (open) {
     if (soloPauseStartedAtMs != null) return;
     soloPauseStartedAtMs = getRoundClockNowMs();
+    updateFinalTen(0);
     if (roundCountdownTimeoutId != null) {
       const state = GameState.getRoundState();
       const startsAt = (state.countdownStartedAtMs || 0) + CONFIG.round.countdownMs;

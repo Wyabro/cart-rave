@@ -23,6 +23,7 @@ import { updateBillboardMatch } from "./effects/billboard.js";
 import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
 import { rememberGuestApproach, updateCinematicImpacts } from "./effects/cinematicImpacts.js";
 import { sampleRamApproach, updateRamRise } from "./effects/ramApproach.js";
+import { updateFallAudio } from "./audioManager.js";
 import { getWebGpuUltraFx } from "./scene.js";
 import { setArenaReactiveLeaderHex, setArenaSuddenDeathMode } from "./levels/arenaReactiveLights.js";
 import { tickAutoQuality } from "./utils/autoQuality.js";
@@ -427,6 +428,13 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   }
 
   if (inRunningPhase) updateRamRise(localSlotIndexForFrame, now);
+  const listener = allCarts?.[localSlotIndexForFrame];
+  const view = deps.camera?.userData;
+  updateFallAudio(
+    inRunningPhase && listener && !listener.isSuddenDeathSpectator ? view?.followState : null,
+    Boolean(view?.deathState || listener?.isShattering || listener?.respawnAtMs),
+    deps.CONFIG.fall?.yThreshold,
+  );
   if (inRunningPhase && deps.isHost()) replayRecorder.sample(allCarts, performance.now());
 
   // * Water-death FX (Sundial Station): entry splashes on waterline crossings + live

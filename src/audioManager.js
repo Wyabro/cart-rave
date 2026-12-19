@@ -136,6 +136,38 @@ let gameMusicTracks = [];
 let pendingGamePlaylistUrls = null;
 let currentGameTrackIdx = -1;
 let gameMusicPlaying = false;
+// The countdown is a music stem, independent of SFX and the shuffled playlist.
+/** @type {Howl | null} */
+let finalTen = null;
+let finalTenId = null;
+
+export function registerFinalTen(src) {
+  finalTen?.unload();
+  finalTenId = null;
+  finalTen = new Howl({ src: [src], volume: _isMuted ? 0 : _musicVol, pool: 1 });
+}
+
+// Follow the displayed host clock, including late joins, stalls and Solo pause.
+// Seek only for a new entry or a material correction, never on every frame.
+export function updateFinalTen(remainingMs) {
+  if (!finalTen) return;
+  if (!(remainingMs > 0 && remainingMs <= 10000) || _isMuted || _tabHidden || !gameMusicPlaying) {
+    if (finalTenId != null) finalTen.stop(finalTenId);
+    finalTenId = null;
+    return;
+  }
+  if (finalTen.state() !== "loaded") return;
+  const offset = 10 - remainingMs / 1000;
+  if (finalTenId == null) {
+    if (remainingMs < 150) return;
+    // Set the start position before playback so late guests hear no initial beat.
+    if (offset > .04) finalTen.seek(offset);
+    finalTenId = finalTen.play();
+  } else if (Math.abs(Number(finalTen.seek(finalTenId)) - offset) > .18) {
+    finalTen.seek(offset, finalTenId);
+  }
+}
+
 /** True while document is hidden — music paused, Howler + THREE listener silenced. */
 let _tabHidden = typeof document !== "undefined" ? document.hidden : false;
 /** Resume menu music on focus if it was playing (or requested) when we hid. */
@@ -508,6 +540,7 @@ function applyAllVolumes() {
   for (const t of gameMusicTracks) {
     if (t) t.volume(gameMusicPlaying ? gameMusicVol() : 0);
   }
+  finalTen?.volume(_isMuted ? 0 : _musicVol);
   applySfxVolumes();
   applyAmbienceVolumes();
 }
@@ -838,6 +871,8 @@ export function playGameMusic() {
 
 /** @returns {void} */
 export function stopGameMusic() {
+  updateFinalTen(0);
+  resetFallAudio();
   for (const t of gameMusicTracks) {
     try { t?.stop(); } catch {}
     try { t?.volume?.(0); } catch {}
@@ -1166,11 +1201,70 @@ export function playSfx(key, sprite, options = {}) {
   }
 }
 
+let windId = null;
+let fallAudioActive = false;
+let descending = false;
+let awaitingReturn = false;
+
+function stopWind() {
+  if (windId != null) fadeOutSfx("canyonFall", windId, 35);
+  windId = null;
+}
+
+export function resetFallAudio() {
+  if (fallAudioActive) stopAllSfx("canyonFall");
+  fallAudioActive = false;
+  windId = null;
+  descending = awaitingReturn = false;
+}
+
+// Only the local chase camera owns wind. Deeper arenas give the wind more
+// time to build. The original take spans a 61 m fall in about 2.4 seconds.
+export function updateFallAudio(follow, dead, deathY) {
+  if (!follow || !Number.isFinite(deathY)) {
+    resetFallAudio();
+    return;
+  }
+  if (dead) {
+    stopWind();
+    return;
+  }
+  if (!follow.falling || !follow.fall) {
+    stopWind();
+    if (awaitingReturn) playSfx("canyonFall", "lift");
+    descending = awaitingReturn = false;
+    return;
+  }
+  const span = follow.fall.floorY - deathY;
+  const left = follow.playerPosition.y - deathY;
+  if (left < Math.max(1.5, span * .065)) {
+    stopWind();
+    return;
+  }
+  if (descending || awaitingReturn || !(span > 0) || !Number.isFinite(left) || sfxRegistry.canyonFall?.state() !== "loaded") return;
+  fallAudioActive = true;
+  descending = true;
+  const depth = Math.min(1, Math.sqrt(span / 61));
+  windId = playSfx("canyonFall", "wind", {
+    rate: Math.min(2.3, 1.08 / depth), volume: depth,
+  });
+  if (windId != null && gameMusicPlaying && !_duckTimer && _sfxVol > 0) {
+    duckMusic(1 - depth * .58, Math.round(2250 * depth));
+  }
+}
+
 /**
  * Play the cart death sound and its supporting explosion layer together.
  * @returns {number | null} Sound ID for the base death sound
  */
 export function playCartDeath() {
+  // Host and guest already call this once for their own confirmed death.
+  stopWind();
+  awaitingReturn = descending;
+  if (sfxRegistry.canyonFall?.state() === "loaded") {
+    fallAudioActive = true;
+    playSfx("canyonFall", "slam");
+  }
   const deathId = playSfx("death");
   playSfx("explosionAdd");
   return deathId;

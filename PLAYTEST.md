@@ -48,6 +48,12 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 1. In the same Friends session, take turns as the attacker. Listen for one electric hit on a nearby heavy ram and a Nitro ram. Compare a light tap and a clean near miss. A fast approach can make a rising sound before a miss. It must not make the impact sound.
 2. Check both PCs with headphones and speakers. Listen for clear voice lines during a hit. Check the SFX slider, mute and a rematch.
 
+### CINE-08 · Cinematic sound
+
+1. In the same Friends session, drive one cart over the edge. Listen for wind, the crash and the return on that player's PC. On the other PC, check that the wind does not follow a remote fall.
+2. Compare the music with the last ten seconds on both timers. Check mute and the Music and SFX sliders. Listen for clear speech during the countdown and the podium.
+3. Watch all three replay angles over three rounds. Skip first on the host and then on the guest. Check that only the local sound changes. Listen for one receipt per player. Start the next round and check that no sound carries over.
+
 ### GAME-13 / GAME-14 · Classic combat
 
 1. Use Solo Classic with 80% turning and Steady Camera. Keep the default settings unchanged for other profiles.

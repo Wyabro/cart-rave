@@ -494,6 +494,13 @@ export function bootGameSystems(ctx) {
   AudioManager.registerSfx("powerSurge", soundUrl("power-surge.opus"), {
     pool: 3, sprite: { rise: [0, 380], hit: [450, 1050] },
   });
+  AudioManager.registerSfx("canyonFall", soundUrl("canyon-fall.opus"), {
+    pool: 3, sprite: { wind: [0, 2695], slam: [2820, 1390], lift: [4390, 1075] },
+  });
+  AudioManager.registerSfx("podiumReceipt", soundUrl("podium-receipt.opus"), {
+    pool: 2, sprite: { reveal: [0, 2920], print: [3080, 1660] },
+  });
+  AudioManager.registerFinalTen(soundUrl("final-ten.opus"));
   AudioManager.registerSfx("death", [soundUrl("Death.opus")], { pool: 3 });
   AudioManager.registerSfx("explosionAdd", [soundUrl("explosion-add.opus")], { pool: 3 });
   AudioManager.registerSfx("boost", [soundUrl("Boost.opus")], { pool: 3 });

@@ -18,6 +18,7 @@ import { updateBoostRing } from "./touchControls.js";
 import { clamp, clampInt } from "./utils.js";
 import { resolveCartNeonCss } from "./carts/customization.js";
 import { playTimerTick } from "./sfxSynth.js";
+import { updateFinalTen } from "./audioManager.js";
 import {
   getConnectionState,
   getHostId,
@@ -911,7 +912,9 @@ function updateStatus(roundState) {
  */
 function updateTimer(roundState) {
   finalClassicSeconds = false;
-  if (_options.detectGameMode?.() === "testdrive") {
+  const mode = _options.detectGameMode?.();
+  if (roundState?.phase !== "running" || mode === "testdrive") updateFinalTen(0);
+  if (mode === "testdrive") {
     setHudDisplay(elements.timer, "none", "timer");
     if (elements.timerNum) elements.timerNum.textContent = "";
     if (elements.timerRd) elements.timerRd.textContent = "";
@@ -941,6 +944,8 @@ function updateTimer(roundState) {
     const remainingMs = isSuddenDeath
       ? 0
       : (getRoundRemainingMs(roundStartedAtMs || 0, totalRoundMs, adjustedNow() - hostStallMs) ?? totalRoundMs);
+    const paused = hostStallMs > 0 || (mode === "solo" && isEscOverlayVisible());
+    updateFinalTen(paused ? 0 : remainingMs);
     finalClassicSeconds = !isSuddenDeath && remainingMs > 0 && remainingMs <= 30000;
     const seconds = clampInt(Math.ceil(remainingMs / 1000), 0, Math.ceil(totalRoundMs / 1000));
     const minutes = Math.floor(seconds / 60);

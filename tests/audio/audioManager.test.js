@@ -136,6 +136,10 @@ import {
   setGamePlaylist,
   playGameMusic,
   stopGameMusic,
+  registerFinalTen,
+  updateFinalTen,
+  updateFallAudio,
+  resetFallAudio,
   loadMenuMusic,
   loadMenuPlaylist,
   getMenuTrackCount,
@@ -202,6 +206,78 @@ describe("Power Surge", () => {
       random.mockRestore();
       play.mockRestore();
     }
+  });
+});
+
+describe("cinematic sound timing", () => {
+  it("starts at the shared clock, corrects large jumps and stops on pause or mute", () => {
+    registerFinalTen("final-ten.opus");
+    const music = MockHowl.instances.at(-1);
+    const play = vi.spyOn(music, "play");
+    music.seek = vi.fn(() => 5.2);
+    const state = audioStore.getState();
+    try {
+      updateFinalTen(4800);
+      playGameMusic();
+      updateFinalTen(10001);
+      expect(play).not.toHaveBeenCalled();
+      updateFinalTen(4800);
+      expect(music.seek).toHaveBeenCalledWith(5.2);
+      expect(music.seek.mock.invocationCallOrder[0]).toBeLessThan(play.mock.invocationCallOrder[0]);
+      updateFinalTen(4790);
+      expect(music.seek).toHaveBeenCalledTimes(2);
+      updateFinalTen(3000);
+      expect(music.seek).toHaveBeenLastCalledWith(7, 1);
+      expect(play).toHaveBeenCalledTimes(1);
+      state.setMusicVolume(.35);
+      expect(music.volumeCalls.at(-1)).toBeCloseTo(.35);
+      updateFinalTen(0);
+      expect(music.playing()).toBe(false);
+      updateFinalTen(2900);
+      expect(music.seek).toHaveBeenLastCalledWith(7.1);
+      state.setMuted(true);
+      updateFinalTen(2800);
+      expect(music.playing()).toBe(false);
+      state.setMuted(false);
+      updateFinalTen(40);
+      expect(play).toHaveBeenCalledTimes(2);
+    } finally {
+      state.setMuted(state.isMuted);
+      state.setMusicVolume(state.musicVolume);
+      stopGameMusic();
+    }
+  });
+
+  it("plays one wind, shatter and return for the local fall", () => {
+    registerSfx("canyonFall", "canyon-fall.opus");
+    const fall = MockHowl.instances.at(-1);
+    const play = vi.spyOn(fall, "play");
+    const falling = { falling: true, fall: { floorY: 0 }, playerPosition: { y: -7 } };
+    updateFallAudio(falling, false, -61);
+    updateFallAudio(falling, false, -61);
+    updateFallAudio({ ...falling, playerPosition: { y: -60 } }, false, -61);
+    expect(fall.fadeCalls).toHaveLength(1);
+    playCartDeath();
+    updateFallAudio(falling, true, -61);
+    updateFallAudio({}, false, -61);
+    updateFallAudio({}, false, -61);
+    expect(play.mock.calls).toEqual([["wind"], ["slam"], ["lift"]]);
+    resetFallAudio();
+    expect(fall.playing()).toBe(false);
+  });
+
+  it("does not play a respawn for a recovery, a spectator or a new round", () => {
+    registerSfx("canyonFall", "canyon-fall.opus");
+    const play = vi.spyOn(MockHowl.instances.at(-1), "play");
+    const falling = { falling: true, fall: { floorY: 0 }, playerPosition: { y: -2 } };
+    updateFallAudio(falling, false, NaN);
+    updateFallAudio(falling, false, -15);
+    updateFallAudio({}, false, -15);
+    updateFallAudio(falling, false, -15);
+    playCartDeath();
+    updateFallAudio(null, true, -15);
+    updateFallAudio({}, false, -15);
+    expect(play.mock.calls).toEqual([["wind"], ["wind"], ["slam"]]);
   });
 });
 
