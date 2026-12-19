@@ -31,11 +31,11 @@ export function prepareCartFaceGeometry(scene) {
 }
 
 /** Bind the per-cart weights after the face group and paint are in place. */
-export function bindCartFace(root) {
+export function bindCartFace(root, { rebind = false } = {}) {
   const mouth = root?.getObjectByName("tripo_part_7");
   const indices = mouth?.morphTargetDictionary;
   const weights = mouth?.morphTargetInfluences;
-  if (!weights || !REACTIONS.every(key => Number.isInteger(indices?.[key])) || faces.has(root)) return;
+  if (!weights || !REACTIONS.every(key => Number.isInteger(indices?.[key])) || (!rebind && faces.has(root))) return;
 
   // Only the animated mouth carries this palette. Leave legacy trim, cart
   // patterns and both procedural visor materials under their existing policies.

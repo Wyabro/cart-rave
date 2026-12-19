@@ -332,6 +332,35 @@ export function initStage(scene, pitInnerRadius, cartColors) {
   // * Group origin stays at bay floor height; deck top is local y=1.55 (world -1.45).
   const stageY = -3;
   const DECK_TOP_Y = 1.55;
+  if (stageGroup) {
+    stageGroup.parent?.remove(stageGroup);
+    const disposedGeos = new Set();
+    const disposedMats = new Set();
+    const disposedTexs = new Set();
+    stageGroup.traverse((child) => {
+      const m = /** @type {any} */ (child);
+      if (!m.isMesh) return;
+      if (m.geometry && !disposedGeos.has(m.geometry)) {
+        disposedGeos.add(m.geometry);
+        m.geometry.dispose?.();
+      }
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mat of mats) {
+        if (!mat || disposedMats.has(mat)) continue;
+        disposedMats.add(mat);
+        for (const tex of [mat.map, mat.roughnessMap, mat.metalnessMap, mat.normalMap, mat.emissiveMap]) {
+          if (tex && !disposedTexs.has(tex)) {
+            disposedTexs.add(tex);
+            tex.dispose?.();
+          }
+        }
+        mat.dispose?.();
+      }
+    });
+  }
+  ledTex?.dispose?.();
+  ledTex = null;
+  ledCtx = null;
   stageGroup = new THREE.Group();
   stageGroup.name = "classicMainStageGroup";
 

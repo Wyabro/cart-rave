@@ -399,9 +399,11 @@ export function initAmbientParticlesSystem(scene) {
   trashGeoWire?.dispose();
   trashGeoShard?.dispose();
   trashGeoDroplet?.dispose();
+  debrisWarmup?.parent?.remove(debrisWarmup);
   debrisWarmup?.children.forEach(child => {
     /** @type {THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>} */ (child).material.dispose();
   });
+  debrisWarmup = null;
   trashMat?.dispose();
 
   sceneRef = scene;
@@ -466,7 +468,8 @@ export function getAmbientParticles() {
  */
 export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
   const isBoosting = Boolean(opts.isBoosting);
-  const clampedI = clamp(intensity, 0, 1.35);
+  const safeI = Number.isFinite(intensity) ? intensity : 0;
+  const clampedI = clamp(safeI, 0, 1.35);
   if (type === "cart" && clampedI >= 0.25 && sceneRef && position) {
     spawnRamClashFx(
       sceneRef,

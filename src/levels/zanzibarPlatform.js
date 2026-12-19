@@ -5902,6 +5902,58 @@ function buildDeck(scene, world, config, circumR) {
   };
 }
 
+function buildBoothFabricTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff7e8";
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = "rgba(85,60,40,0.08)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 128; i += 4) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 128);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(128, i);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 80; i += 1) {
+    ctx.fillStyle = i % 3 ? "rgba(90,60,35,0.07)" : "rgba(255,255,255,0.16)";
+    ctx.fillRect((i * 37) % 128, (i * 61) % 128, 1 + (i % 4), 1);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 2);
+  map.anisotropy = 4;
+  return map;
+}
+
+function buildSundialBoothWindsockGeometry() {
+  const parts = [];
+  const paint = (geometry, color) => {
+    const tint = new THREE.Color(color);
+    const values = new Float32Array(geometry.getAttribute("position").count * 3);
+    for (let i = 0; i < values.length; i += 3) tint.toArray(values, i);
+    geometry.setAttribute("color", new THREE.BufferAttribute(values, 3));
+    parts.push(geometry);
+  };
+  for (let i = 0; i < 4; i += 1) {
+    const segment = new THREE.CylinderGeometry(0.19 - i * 0.025, 0.22 - i * 0.025, 0.34, 8, 1, true);
+    segment.rotateZ(-Math.PI / 2);
+    segment.translate(0.22 + i * 0.32, -i * 0.035, 0);
+    paint(segment, i % 2 ? 0xf0d39a : 0xd97932);
+  }
+  const hoop = new THREE.TorusGeometry(0.20, 0.025, 6, 12);
+  hoop.rotateY(Math.PI / 2);
+  hoop.translate(0.06, 0, 0);
+  paint(hoop, 0x7f8b92);
+  return mergeStationParts(parts);
+}
+
 /**
  * Spawn booths — engineered launch bays: paneled slabs, canopy roofs with antenna masts,
  * and caution-yellow rail neon shared with the deck.
@@ -5956,8 +6008,17 @@ function buildZanzibarBooths(
     roughness: 0.55,
     metalness: 0.65,
   });
-  const legMat = createPhysicalMaterial({ color: 0x687689, roughness: 0.52, metalness: 0.68 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0xd9a614, roughness: 0.6, metalness: 0.25 });
+  const serviceStandard = /** @type {THREE.MeshStandardMaterial} */ (serviceMat);
+  if (!serviceStandard.map) throw new Error("Sundial booth service wear map missing");
+  const legWearTex = serviceStandard.map.clone();
+  const trimWearTex = serviceStandard.map.clone();
+  const fabricTex = buildBoothFabricTexture();
+  legWearTex.repeat.set(2, 2);
+  trimWearTex.repeat.set(3, 1);
+  legWearTex.needsUpdate = true;
+  trimWearTex.needsUpdate = true;
+  const legMat = createPhysicalMaterial({ map: legWearTex, color: 0x687689, roughness: 0.62, metalness: 0.60 });
+  const trimMat = new THREE.MeshStandardMaterial({ map: trimWearTex, color: 0xd9a614, roughness: 0.68, metalness: 0.25 });
 
   const platGeo = new THREE.BoxGeometry(B.platformWidth, B.platformThickness, B.platformDepth);
   const trimGeo = new THREE.BoxGeometry(B.platformWidth, 0.1, 0.3);
@@ -5970,7 +6031,7 @@ function buildZanzibarBooths(
   const ownedMaterials = [slabMat, legMat, trimMat];
   // * Clones are independent GPU uploads — parent panelTex dispose does not free them.
   /** @type {THREE.Texture[]} */
-  const ownedTextures = [slabTex, slabNormalTex];
+  const ownedTextures = [slabTex, slabNormalTex, legWearTex, trimWearTex, fabricTex];
 
   const pw = B.platformWidth / 2;
   const pd = B.platformDepth / 2;
@@ -5985,8 +6046,14 @@ function buildZanzibarBooths(
   const bayLightGeo = buildSundialBoothBayLightGeometry(B);
   const antennaGeo = buildSundialBoothCommsGeometry();
   const antennaTipGeo = new THREE.SphereGeometry(0.12, 8, 6);
-  ownedGeometries.push(canopyGeo, fittingsGeo, frameGeo, bayLightGeo, antennaGeo, antennaTipGeo);
-  ownedMaterials.push(fittingsMat);
+  const windsockGeo = buildSundialBoothWindsockGeometry();
+  const windsockMat = new THREE.MeshStandardMaterial({
+    map: fabricTex, vertexColors: true, roughness: 0.88, metalness: 0, side: THREE.DoubleSide,
+  });
+  const windsocks = new THREE.InstancedMesh(windsockGeo, windsockMat, 4);
+  windsocks.name = "sundial-booth-windsocks";
+  ownedGeometries.push(canopyGeo, fittingsGeo, frameGeo, bayLightGeo, antennaGeo, antennaTipGeo, windsockGeo);
+  ownedMaterials.push(fittingsMat, windsockMat);
 
   const rails = [];
   const bounds = [];
@@ -6121,6 +6188,8 @@ function buildZanzibarBooths(
     antennas.setMatrixAt(i, _dummy.matrix);
     place(B.platformWidth * 0.49 - 0.84, canopyY + 3.24, 1.39);
     antennaTips.setMatrixAt(i, _dummy.matrix);
+    place(B.platformWidth * 0.49 - 0.84, canopyY + 3.05, 1.39);
+    windsocks.setMatrixAt(i, _dummy.matrix);
   }
 
   canopies.instanceMatrix.needsUpdate = true;
@@ -6129,16 +6198,18 @@ function buildZanzibarBooths(
   bayLights.instanceMatrix.needsUpdate = true;
   antennas.instanceMatrix.needsUpdate = true;
   antennaTips.instanceMatrix.needsUpdate = true;
+  windsocks.instanceMatrix.needsUpdate = true;
   group.add(canopies);
   group.add(fittings);
   group.add(boothFrames);
   group.add(bayLights);
   group.add(antennas);
   group.add(antennaTips);
+  group.add(windsocks);
 
   scene.add(group);
   const updateCameraVisibility = createBoothVisibility(bounds, rails,
-    [canopies, equipment, fittings, boothFrames, bayLights, antennas, antennaTips]);
+    [canopies, equipment, fittings, boothFrames, bayLights, antennas, antennaTips, windsocks]);
   return { group, bodies, ownedGeometries, ownedMaterials, ownedTextures, updateCameraVisibility };
 }
 
@@ -6351,6 +6422,11 @@ export function initZanzibarPlatform(scene, world, config) {
     // * sceneRoots already includes spindleLight + deck/booth groups (and thus neon meshes).
     for (const root of sceneRoots) {
       if (scene) scene.remove(root);
+    }
+    for (const group of [seascape.group, deck.group, booths.group]) {
+      group?.traverse((child) => {
+        if (child instanceof THREE.InstancedMesh) child.dispose();
+      });
     }
 
     for (const geo of new Set(ownedGeometries)) geo.dispose();

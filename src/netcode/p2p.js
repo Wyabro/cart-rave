@@ -471,6 +471,16 @@ export async function initiateP2PConnection(connId) {
   }
 }
 
+function isValidSdp(sdp, expectedType) {
+  return Boolean(
+    sdp
+    && typeof sdp === "object"
+    && sdp.type === expectedType
+    && typeof sdp.sdp === "string"
+    && sdp.sdp.length > 0,
+  );
+}
+
 /**
  * Core signaling handler (must run one-at-a-time per fromConnId).
  * @param {any} msg
@@ -487,6 +497,7 @@ async function handleSignalingMessageInner(msg) {
   let pc = peerConnections.get(fromConnId);
 
   if (msg.type === MSG.sdpOffer) {
+    if (!isValidSdp(msg.sdp, "offer")) return;
     // * Mid-match host re-offer: tear down any stale PC on the non-host cleanly
     // * without deleting the active signaling chain, then build a fresh PC.
     if (pc) {
@@ -533,6 +544,7 @@ async function handleSignalingMessageInner(msg) {
   }
 
   if (msg.type === MSG.sdpAnswer) {
+    if (!isHost || pc.signalingState !== "have-local-offer" || !isValidSdp(msg.sdp, "answer")) return;
     const gen = sessionGeneration;
     await pc.setRemoteDescription(msg.sdp);
     if (gen !== sessionGeneration || peerConnections.get(fromConnId) !== pc) return;

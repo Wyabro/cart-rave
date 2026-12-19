@@ -176,7 +176,7 @@ export function applyBloomSettings(bloomPass, bloomCfg = resolveBloomConfig()) {
   if (bp.highPassUniforms?.luminosityThreshold) {
     bp.highPassUniforms.luminosityThreshold.value = bloomCfg.threshold;
   }
-  if (bp.highPassUniforms?.smoothWidth) {
+  if (bp.highPassUniforms?.smoothWidth && bloomCfg.smoothWidth !== undefined) {
     bp.highPassUniforms.smoothWidth.value = bloomCfg.smoothWidth;
   }
 }
@@ -330,6 +330,7 @@ export function setupSceneEnvironment(renderer, scene) {
 
   const roomEnvironment = new RoomEnvironment();
   const envTexture = pmremGenerator.fromScene(roomEnvironment).texture;
+  roomEnvironment.dispose();
   pmremGenerator.dispose();
 
   roomEnvTexture = envTexture;

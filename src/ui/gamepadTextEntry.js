@@ -90,8 +90,16 @@ export function initGamepadTextEntry() {
   });
   overlay.addEventListener("keydown", (event) => {
     if (!activeEntry || event.target === value || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === "Enter") { event.preventDefault(); runAction("submit"); return; }
     if (event.key === "Escape") { event.preventDefault(); runAction("cancel"); return; }
+    const onButton = event.target instanceof Element && Boolean(event.target.closest("button"));
+    if (onButton) {
+      if (event.key === "Enter" || event.key === " " || event.code === "Space") return;
+      if (["KeyW", "KeyA", "KeyS", "KeyD"].includes(event.code)
+        || (event.key.length === 1 && /^[wasd]$/i.test(event.key))) {
+        return;
+      }
+    }
+    if (event.key === "Enter") { event.preventDefault(); runAction("submit"); return; }
     if (event.key === "Backspace") {
       event.preventDefault();
       activeEntry.value = activeEntry.value.slice(0, -1);

@@ -96,4 +96,30 @@ describe("Cart reactions", () => {
     updateCartFace(cart, 500, true);
     expect(mouth.material.emissiveMap).toBeNull();
   });
+
+  it("rebinds to newly transferred morph mesh and visor when rebind is true", () => {
+    const geometry = makeGeometry();
+    const { cart, mouth: oldMouth, visor: oldVisor } = makeCart(geometry);
+    cart.mesh.remove(oldMouth, oldVisor);
+    const newMouth = new THREE.Mesh(geometry, new THREE.MeshPhysicalMaterial({ map: new THREE.Texture() }));
+    newMouth.name = "tripo_part_7";
+    const newVisor = new THREE.Group();
+    newVisor.name = "SunglassesVisor";
+    newVisor.position.y = 3;
+    cart.mesh.add(newMouth, newVisor);
+
+    // Without rebind, old references remain bound.
+    bindCartFace(cart.mesh);
+    cart.isChargingBoost = true;
+    updateCartFace(cart, 1000, true);
+    updateCartFace(cart, 1200, true);
+    expect(newMouth.morphTargetInfluences[1]).toBe(0);
+
+    // With rebind, the new mouth and visor drive the reaction.
+    bindCartFace(cart.mesh, { rebind: true });
+    updateCartFace(cart, 1300, true);
+    updateCartFace(cart, 1500, true);
+    expect(newMouth.morphTargetInfluences[1]).toBe(1);
+    expect(newVisor.position.y).toBeLessThan(3);
+  });
 });

@@ -935,10 +935,12 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
       if (!cart.tipOverStartMs) {
         cart.tipOverStartMs = nowMs;
       } else if (nowMs - cart.tipOverStartMs > 500) {
-        if (callbacks?.onSpill) callbacks.onSpill(cart);
-        else if (_stepIsHost && !callbacks?.isReconcileReplay) resolveCargoSpill(cart);
-        cart.hasSpilled = true;
-        cart.tipOverStartMs = null;
+        if (!callbacks?.isReconcileReplay) {
+          if (callbacks?.onSpill) callbacks.onSpill(cart);
+          else if (_stepIsHost) resolveCargoSpill(cart);
+          cart.hasSpilled = true;
+          cart.tipOverStartMs = null;
+        }
       }
     } else {
       cart.tipOverStartMs = null;
@@ -3274,7 +3276,7 @@ export function boostSegmentExitsOctagon(ax, az, bx, bz, marginM = 1.25) {
  * @returns {boolean}
  */
 export function boostSegmentExitsClassicDisc(ax, az, bx, bz, marginM = 1.25) {
-  if (_levelHazards || _octagonHazards || _squareArenaHazards || CONFIG.record.centerHole?.enabled === false) {
+  if (_levelHazards || _octagonHazards || _squareArenaHazards || _roundArenaHazards || CONFIG.record.centerHole?.enabled === false) {
     return false;
   }
   const margin = Number.isFinite(marginM) ? marginM : 1.25;
@@ -4117,7 +4119,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     // * raw {0,0} target, freshly-landed bots carried a dead-center heading at speed
     // * and dove straight in (playtest 2026-07-15). Mid-annulus point on the same
     // * inbound line keeps the roll-off direction identical, minus the suicide.
-    if (!_levelHazards && !_octagonHazards && !_squareArenaHazards && CONFIG.record.centerHole?.enabled !== false) {
+    if (!_levelHazards && !_octagonHazards && !_squareArenaHazards && !_roundArenaHazards && CONFIG.record.centerHole?.enabled !== false) {
       const dCenter = Math.hypot(p.x, p.z) || 1;
       const midR = CONFIG.record.radius * 0.55;
       cart.aiTarget = { x: (p.x / dCenter) * midR, z: (p.z / dCenter) * midR };
@@ -4240,7 +4242,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
 
   // * Classic disc: proactive re-route around the center hole (working target only —
   // * cart.aiTarget stays put so the bot resumes its real goal once past the hole).
-  if (!_levelHazards && !_octagonHazards && !_squareArenaHazards && CONFIG.record.centerHole?.enabled !== false && !onSpawnPlatform) {
+  if (!_levelHazards && !_octagonHazards && !_squareArenaHazards && !_roundArenaHazards && CONFIG.record.centerHole?.enabled !== false && !onSpawnPlatform) {
     cart._aiWorkingTarget = routeClassicHoleTarget(
       p.x, p.z,
       cart.aiTarget?.x ?? p.x, cart.aiTarget?.z ?? p.z,
@@ -4468,6 +4470,12 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       inAvoidanceBand = true;
       escapeMode = "inward";
       escapeBoxKeepOut = null;
+    }
+  } else if (_roundArenaHazards) {
+    const band = 4.5;
+    if (Math.hypot(p.x, p.z) > _roundArenaHazards.arenaHalf - band) {
+      inAvoidanceBand = true;
+      escapeMode = "inward";
     }
   } else if (CONFIG.record.centerHole?.enabled !== false) {
     const holeLip = CONFIG.record.innerRadius + (CONFIG.record.physics?.holeClearance ?? 0.45);
@@ -4821,7 +4829,9 @@ function processCollisionEvents(world, eventQueue, allCarts, callbacks, isHost, 
     const cc2 = _colliderMap.get(h2);
     if (cc1 && cc2 && cc1 !== cc2 && !started) {
       // * Cart pair separated — stop tracking it for sustained re-qualification.
-      _activeCartContacts.delete(cartPairKey(cc1, cc2));
+      if (!callbacks?.isReconcileReplay) {
+        _activeCartContacts.delete(cartPairKey(cc1, cc2));
+      }
       return;
     }
     if (!started) return;
@@ -4832,10 +4842,17 @@ function processCollisionEvents(world, eventQueue, allCarts, callbacks, isHost, 
       if (c1 !== c2) {
         // * Track the live contact; the post-drain sweep below re-attempts qualification
         // * while the pair stays in contact (grinding), not just on this started edge.
-        const rec = { a: c1, b: c2, lastRamAtMs: 0 };
-        _activeCartContacts.set(cartPairKey(c1, c2), rec);
+        // * Preserve cooldown timestamps only when the same cart instances re-fire started
+        // * (never carry cooldown across a respawn/new-match cart object reusing the slot).
+        const pairKey = cartPairKey(c1, c2);
+        const existing = _activeCartContacts.get(pairKey);
+        const samePair = existing
+          && ((existing.a === c1 && existing.b === c2) || (existing.a === c2 && existing.b === c1));
+        const rec = samePair ? existing : { a: c1, b: c2, lastRamAtMs: 0 };
+        _activeCartContacts.set(pairKey, rec);
+        if (callbacks?.isReconcileReplay) return;
         const ram = resolveCartRamCollision(c1, c2);
-        if (ram && !callbacks?.isReconcileReplay) {
+        if (ram) {
           applyRammingImpulse(
             ram.rammer,
             ram.victim,

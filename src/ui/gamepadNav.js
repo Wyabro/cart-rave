@@ -306,14 +306,14 @@ function navigateSpatial(dir, focusables, gamepadIndex = undefined, hapticNow = 
 function updateNav(now = performance.now()) {
   if (!_navActive) {
     resetDirectionRepeat();
-    requestAnimationFrame(updateNav);
+    scheduleNextNavFrame();
     return;
   }
 
   const gp = getActiveGamepad();
   if (!gp) {
     resetDirectionRepeat();
-    requestAnimationFrame(updateNav);
+    scheduleNextNavFrame();
     return;
   }
 
@@ -478,7 +478,7 @@ function updateNav(now = performance.now()) {
   }
 
   prevDpad = { up: direction === "up", down: direction === "down", left: direction === "left", right: direction === "right", a, b, x, y, start, lb, rb };
-  requestAnimationFrame(updateNav);
+  scheduleNextNavFrame();
 }
 
 function isTypingTarget(el) {
@@ -544,9 +544,19 @@ function onKeyboardNav(e) {
 }
 
 let _keydownNavInstalled = false;
+let _rafLoopRunning = false;
+let _navRafId = null;
+
+function scheduleNextNavFrame() {
+  if (!_rafLoopRunning) return;
+  _navRafId = requestAnimationFrame(updateNav);
+}
 
 export function startGamepadUiNav() {
-  requestAnimationFrame(updateNav);
+  if (!_rafLoopRunning) {
+    _rafLoopRunning = true;
+    _navRafId = requestAnimationFrame(updateNav);
+  }
   if (!_keydownNavInstalled) {
     _keydownNavInstalled = true;
     window.addEventListener("keydown", onKeyboardNav, { passive: false });
@@ -579,5 +589,10 @@ export function setGamepadUiActive(active) {
 export function __teardownGamepadUiNavForTest() {
   window.removeEventListener("keydown", onKeyboardNav);
   _keydownNavInstalled = false;
+  if (_navRafId != null && typeof cancelAnimationFrame === "function") {
+    cancelAnimationFrame(_navRafId);
+  }
+  _navRafId = null;
+  _rafLoopRunning = false;
 }
 

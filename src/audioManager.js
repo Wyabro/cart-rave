@@ -534,7 +534,7 @@ function activeMusicHowls() {
   const menu = currentMenuHowl();
   if (menu && _menuMusicShouldPlay && !gameMusicPlaying) list.push(menu);
   const track = gameMusicTracks[currentGameTrackIdx];
-  if (track) list.push(track);
+  if (track && gameMusicPlaying) list.push(track);
   return list;
 }
 
@@ -837,6 +837,10 @@ export function playGameMusic() {
 
 /** @returns {void} */
 export function stopGameMusic() {
+  if (_duckTimer) {
+    clearTimeout(_duckTimer);
+    _duckTimer = null;
+  }
   for (const t of gameMusicTracks) {
     try { t?.stop(); } catch {}
     try { t?.volume?.(0); } catch {}
@@ -947,7 +951,7 @@ const ambienceRegistry = {};
 function ambienceTargetVol(key, entry) {
   if (_isMuted) return 0;
   const perVol = _sfxPerVolumes[key] ?? 1;
-  return _sfxVol * entry.baseVol * perVol * entry.level;
+  return howlerVol(_sfxVol * entry.baseVol * perVol * entry.level);
 }
 
 function applyAmbienceVolumes() {
@@ -1027,9 +1031,12 @@ export function setAmbienceLevel(key, level, fadeMs = 450) {
   if (entry.id == null) return;
   try {
     const vol = entry.howl.volume(entry.id);
+    const currentVol = typeof vol === "number" ? vol : 0;
+    const targetVol = ambienceTargetVol(key, entry);
+    if (Math.abs(currentVol - targetVol) < 0.001) return;
     entry.howl.fade(
-      typeof vol === "number" ? vol : 0,
-      ambienceTargetVol(key, entry),
+      currentVol,
+      targetVol,
       Math.max(10, fadeMs),
       entry.id,
     );
@@ -1050,9 +1057,29 @@ export function stopAmbience(key, fadeMs = 600) {
   if (id == null) return;
   const h = entry.howl;
   try {
-    h.once("fade", () => { try { h.stop(id); } catch { /* already gone */ } }, id);
     const vol = h.volume(id);
-    h.fade(typeof vol === "number" ? vol : 0, 0, Math.max(10, fadeMs), id);
+    const currentVol = typeof vol === "number" ? vol : 0;
+    if (currentVol <= 0) {
+      h.stop(id);
+      return;
+    }
+    const dur = Math.max(10, fadeMs);
+    let stopped = false;
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let timer = null;
+    const finish = () => {
+      if (stopped) return;
+      stopped = true;
+      if (timer != null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      try { h.stop(id); } catch { /* already gone */ }
+    };
+    timer = setTimeout(finish, dur + 40);
+    try { h.off?.("fade", undefined, id); } catch { /* ignore */ }
+    h.once("fade", finish, id);
+    h.fade(currentVol, 0, dur, id);
   } catch {
     try { h.stop(id); } catch { /* already gone */ }
   }
@@ -1451,9 +1478,30 @@ export function fadeOutSfx(key, id, ms = 90) {
   const sound = sfxRegistry[key];
   if (!sound) return;
   try {
-    sound.once("fade", () => { try { sound.stop(id); } catch { /* already gone */ } }, id);
     const vol = sound.volume(id);
-    sound.fade(typeof vol === "number" ? vol : sound.volume(), 0, Math.max(10, ms), id);
+    const currentVol = typeof vol === "number" ? vol : sound.volume();
+    const currentNum = typeof currentVol === "number" ? currentVol : 0;
+    if (currentNum <= 0) {
+      sound.stop(id);
+      return;
+    }
+    const dur = Math.max(10, ms);
+    let stopped = false;
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let timer = null;
+    const finish = () => {
+      if (stopped) return;
+      stopped = true;
+      if (timer != null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      try { sound.stop(id); } catch { /* already gone */ }
+    };
+    timer = setTimeout(finish, dur + 40);
+    try { sound.off?.("fade", undefined, id); } catch { /* ignore */ }
+    sound.once("fade", finish, id);
+    sound.fade(currentNum, 0, dur, id);
   } catch {
     try { sound.stop(id); } catch { /* already gone */ }
   }
@@ -1498,6 +1546,7 @@ export function getSfxPerVolume(key) {
  * @param {number} vol 0–2+ range (1 = no change, 0.5 = half, 2 = double)
  */
 export function setSfxPerVolume(key, vol) {
+  if (!Number.isFinite(vol)) return;
   _sfxPerVolumes[key] = Math.max(0, Math.min(5, vol));
   applySfxVolumes();
   applyAmbienceVolumes();

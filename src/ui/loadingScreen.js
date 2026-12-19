@@ -739,6 +739,10 @@ function dismissModeEntryLoading() {
     // * immediately and the whole-overlay fade begins mid-slap, so the level
     // * resolves in continuous motion (~540ms total instead of ~860ms).
     window.setTimeout(() => {
+      if (dismissGen !== modeEntryShowGen) {
+        resolve();
+        return;
+      }
       modeOverlayEl.classList.add("cr-load--exit");
       window.setTimeout(finish, 160);
     }, 120);

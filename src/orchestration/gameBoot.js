@@ -107,7 +107,7 @@ import {
 } from "../effects/basketVisuals.js";
 import { dispatchKOEvent } from "../scoring/koReactors.js";
 import { armSpillBoost, grantLifeCargoForSlot, shiftCargoLatchBy, stripLifeCargo } from "../cargoLoad.js";
-import { initBlueLight, getBlueLightView, getZoneWireState, applyZoneWireState } from "../modes/blueLightSpecial.js";
+import { initBlueLight, getBlueLightView, getZoneWireState, applyZoneWireState, shiftBlueLightTimersBy } from "../modes/blueLightSpecial.js";
 import { getActiveRulesetId } from "../modes/ruleset.js";
 import {
   applyRemoteDirective,
@@ -772,6 +772,7 @@ export function bootGameSystems(ctx) {
     resetPodiumSessionState,
     getSoloPauseStartedAtMs,
     setAutoContinuePodiumKey,
+    restoreSuddenDeathOnPodiumReject,
     removePodiumSkipListeners: removePodiumSkipFromRound,
     wirePodiumAutoContinueClear,
   } = round;
@@ -1273,6 +1274,7 @@ export function bootGameSystems(ctx) {
       // * ROUND-WEDGE-1 Phase B: host-only arm. Joiners must not own latch state;
       // * netcode fires this callback without an isHost gate.
       if (Netcode.getIsHost()) {
+        restoreSuddenDeathOnPodiumReject?.();
         const startedAtMs = GameState.getRoundState().startedAtMs;
         const nowMs = getRoundClockNowMs();
         const result = onPodiumEndRejected(startedAtMs, nowMs);
@@ -1455,21 +1457,36 @@ export function bootGameSystems(ctx) {
   onHostMigratedHandler = () => {
     if (nonHostCountdownApplyPending) {
       const targetStartsAt = pendingNonHostStartsAtLocalMs;
-      nonHostCountdownApplyGen += 1;
+      const applyGen = nonHostCountdownApplyGen + 1;
+      nonHostCountdownApplyGen = applyGen;
       nonHostCountdownApplyPending = false;
       pendingNonHostStartsAtLocalMs = 0;
       HUD.clearReadyHold();
-      const now = getRoundClockNowMs();
-      if (targetStartsAt > 0 && now >= targetStartsAt) {
-        startRunningAt(targetStartsAt);
-        HUD.triggerGoBeat({ resetGate: true });
-      } else {
-        const clampedStarts =
-          targetStartsAt > 0
-            ? Math.min(targetStartsAt, now + CONFIG.round.countdownMs)
-            : now + CONFIG.round.countdownMs;
-        startCountdown(clampedStarts);
-      }
+      void (async () => {
+        try {
+          await whenArenaRotationSettled();
+          if (applyGen !== nonHostCountdownApplyGen) return;
+          await ensureSessionCartsReady();
+        } catch (err) {
+          console.warn("[CartRave] host-migration countdown gate failed:", err);
+          return;
+        }
+        if (applyGen !== nonHostCountdownApplyGen) return;
+        if (refs.menuVisible || !Netcode.getIsHost() || GameState.getRoundState().phase === "running") return;
+        const now = getRoundClockNowMs();
+        if (targetStartsAt > 0 && now >= targetStartsAt) {
+          resetMatchStats();
+          setMatchStatsLocalSlot(Netcode.strictSlotIndexForConn(Netcode.getYouConnId()));
+          startRunningAt(targetStartsAt);
+          HUD.triggerGoBeat({ resetGate: true });
+        } else {
+          const clampedStarts =
+            targetStartsAt > 0
+              ? Math.min(targetStartsAt, now + CONFIG.round.countdownMs)
+              : now + CONFIG.round.countdownMs;
+          startCountdown(clampedStarts);
+        }
+      })();
     } else {
       resumeCountdownAsNewHost();
     }
@@ -1535,6 +1552,7 @@ export function bootGameSystems(ctx) {
       if (effectiveDelta > 0) {
         GameState.setRoundStartedAtMs(Math.min(now, state.startedAtMs + effectiveDelta));
         shiftDirectiveTimersBy(effectiveDelta);
+        shiftBlueLightTimersBy(effectiveDelta);
         shiftCargoLatchBy(effectiveDelta);
         Netcode.sendHostRound();
       }

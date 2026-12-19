@@ -57,6 +57,14 @@ function newId() {
   return `cc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+const SAFE_INSTALL_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
+function sanitizeInstallId(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return SAFE_INSTALL_ID_RE.test(trimmed) ? trimmed : null;
+}
+
 /**
  * Desktop App may append title_id, game_id, install_id, user_install_id, session_id.
  * Read them before minting local fallbacks. Do not send title_id/game_id on create —
@@ -68,7 +76,7 @@ function readLaunchParams() {
     return {
       title_id: q.get("title_id") || null,
       game_id: q.get("game_id") || null,
-      install_id: q.get("install_id") || null,
+      install_id: sanitizeInstallId(q.get("install_id")),
       user_install_id: q.get("user_install_id") || null,
       session_id: q.get("session_id") || null,
     };
@@ -171,10 +179,11 @@ function installBody() {
 }
 
 function persistInstallId(id) {
-  if (typeof id !== "string" || !id) return;
-  if (pinnedInstallId && id !== pinnedInstallId) return;
-  installId = id;
-  storageSet(STORAGE_KEYS.glitchInstallId, id);
+  const safeId = sanitizeInstallId(id);
+  if (!safeId) return;
+  if (pinnedInstallId && safeId !== pinnedInstallId) return;
+  installId = safeId;
+  storageSet(STORAGE_KEYS.glitchInstallId, safeId);
 }
 
 function clearPersistedInstallId() {
@@ -194,7 +203,7 @@ async function createOrHeartbeatInstall() {
   const { res, json } = await glitchFetch(`${TITLE_PATH}/installs`, {
     body: installBody(),
   });
-  const id = typeof json?.data?.id === "string" ? json.data.id : null;
+  const id = sanitizeInstallId(json?.data?.id);
   if (res.status === 401 || res.status === 403 || res.status === 422 || !res.ok) {
     return { ok: false, status: res.status, reason: denialReason(json, res.status), id: null };
   }
@@ -207,11 +216,15 @@ async function createOrHeartbeatInstall() {
  * @param {string} id
  */
 async function validateInstall(id) {
+  const safeId = sanitizeInstallId(id);
+  if (!safeId) {
+    return { valid: false, reason: "INVALID_INSTALL_ID", raw: null };
+  }
   const deviceId = storageGet(STORAGE_KEYS.clientId);
   /** @type {Record<string, unknown>} */
   const body = {};
   if (deviceId) body.device_id = String(deviceId).slice(0, 255);
-  const { res, json } = await glitchFetch(`${TITLE_PATH}/installs/${id}/validate`, {
+  const { res, json } = await glitchFetch(`${TITLE_PATH}/installs/${encodeURIComponent(safeId)}/validate`, {
     body,
   });
   const reason = denialReason(json, res.status);

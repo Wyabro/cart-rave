@@ -390,11 +390,12 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   // * Grounds carts, wheels, booths, and arena seams before tone mapping; toggleable live.
   const uGtaoEnabled = uniform(opts.gtaoEnabled !== false ? 1.0 : 0.0);
   let litSceneColor = /** @type {any} */ (sceneColor);
+  let aoPass = null;
   try {
     const sceneDepth = scenePass.getTextureNode("depth");
     const sceneNormal = scenePass.getTextureNode("normal");
     if (sceneDepth && sceneNormal) {
-      const aoPass = ao(sceneDepth, sceneNormal, camera);
+      aoPass = ao(sceneDepth, sceneNormal, camera);
       aoPass.resolutionScale = 0.5;
       aoPass.radius.value = 0.48;
       aoPass.thickness.value = 0.9;
@@ -450,7 +451,16 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       graph = { glow, display };
       graphs.set(hdr, graph);
     }
+    const prevBloom = bloomNode;
     bloomNode = graph.glow;
+    if (prevBloom && prevBloom !== bloomNode) {
+      bloomNode.strength.value = prevBloom.strength.value;
+      bloomNode.radius.value = prevBloom.radius.value;
+      bloomNode.threshold.value = prevBloom.threshold.value;
+      if (hdr && prevBloom.smoothWidth && bloomNode.smoothWidth) {
+        bloomNode.smoothWidth.value = prevBloom.smoothWidth.value;
+      }
+    }
     if (enabled) {
       graph.edges ??= convertToTexture(fxaa(graph.display));
       graph.smooth ??= buildArcadeFxNode(graph.edges, arcadeUniformNodes, uArcadeEnabled);
@@ -620,6 +630,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
         graph.glow.dispose();
       }
       graphs.clear();
+      aoPass?.dispose?.();
+      scenePass?.dispose?.();
     },
   };
 

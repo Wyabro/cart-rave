@@ -1340,6 +1340,13 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
    */
   function closeCustomizeScreen({ release = false } = {}) {
     if (!customizeScreen) return;
+    if (!isCustomizeScreenOpen()) {
+      if (release) {
+        disposeCartPreview();
+        window.CartRave?.releaseMenuCartPreview?.();
+      }
+      return;
+    }
 
     // * Blur the focused element before hiding the panel to prevent
     // * "Blocked aria-hidden" accessibility warnings.
@@ -1759,6 +1766,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   let challengesRestockTimerId = null;
   let playingNowTimerId = null;
   let playingNowInFlight = false;
+  let playingNowGen = 0;
   let playingNowVisibilityWired = false;
 
   /**
@@ -2795,8 +2803,9 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       titleEl.style.setProperty("--cr-title-beat", String(1 + state.beat * CONFIG.titleBeatScale));
     }
     if (lastLogoQualityTier !== getQualityTier()) {
+      menuLogo3dMountBlocked = false;
       syncMenuLogo3d({ playSlam: false });
-    } else if (!menuLogo3d && !menuLogo3dMountPromise && isMenuLogo3dAllowed()) {
+    } else if (!menuLogo3d && !menuLogo3dMountPromise && !menuLogo3dMountBlocked && isMenuLogo3dAllowed()) {
       syncMenuLogo3d({ playSlam: false });
     }
     menuLogo3d?.setBeat(state.beat);
@@ -2812,6 +2821,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   let menuLogo3dMountPromise = null;
   let menuLogo3dSuspended = false;
   let menuLogo3dPendingSlam = false;
+  let menuLogo3dMountBlocked = false;
   let lastLogoQualityTier = getQualityTier();
 
   function disposeMenuLogo3d() {
@@ -2831,7 +2841,11 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   /** @param {{ playSlam?: boolean }} [opts] */
   function syncMenuLogo3d({ playSlam = false } = {}) {
-    lastLogoQualityTier = getQualityTier();
+    const tier = getQualityTier();
+    if (lastLogoQualityTier !== tier) {
+      menuLogo3dMountBlocked = false;
+    }
+    lastLogoQualityTier = tier;
     if (!isMenuLogo3dAllowed()) {
       menuLogo3dPendingSlam = false;
       disposeMenuLogo3d();
@@ -2841,6 +2855,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       if (playSlam) menuLogo3d.triggerSlam();
       return;
     }
+    if (menuLogo3dMountBlocked) return;
     if (playSlam) menuLogo3dPendingSlam = true;
     if (menuLogo3dMountPromise) return;
     menuLogo3dMountPromise = import("./menuLogo3d.js")
@@ -2857,6 +2872,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
           containerWidth: rect.width,
           containerHeight: rect.height,
         })) {
+          menuLogo3dMountBlocked = true;
           return;
         }
         const instance = new MenuLogo3D();
@@ -2867,6 +2883,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
           playSlam: shouldSlam,
         });
         if (!ok) {
+          menuLogo3dMountBlocked = true;
           instance.dispose();
           return;
         }
@@ -2875,6 +2892,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
         recordDiagEvent("attract", "menuLogo3dMount", { tier: getQualityTier() });
       })
       .catch((err) => {
+        menuLogo3dMountBlocked = true;
         console.warn("[menuLogo3d] load failed, keeping flat title:", err);
       })
       .finally(() => {
@@ -2884,11 +2902,14 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   /** @param {boolean} suspended */
   function setMenuLogo3dSuspended(suspended) {
-    menuLogo3dSuspended = Boolean(suspended);
+    const next = Boolean(suspended);
+    const wasSuspended = menuLogo3dSuspended;
+    menuLogo3dSuspended = next;
     if (menuLogo3dSuspended) {
       // Dispose while Customize is open or menu is hidden so peak WebGL contexts stay <= 3.
       disposeMenuLogo3d();
     } else {
+      if (wasSuspended) menuLogo3dMountBlocked = false;
       syncMenuLogo3d({ playSlam: false });
     }
   }
@@ -2910,6 +2931,9 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   title3dHost?.addEventListener("click", () => {
     menuLogo3d?.triggerBonk();
   });
+  window.addEventListener("resize", () => {
+    menuLogo3dMountBlocked = false;
+  }, { passive: true });
   document.addEventListener("visibilitychange", () => {
     if (!menuLogo3d) return;
     if (document.visibilityState === "hidden") menuLogo3d.pause();
@@ -2974,15 +2998,20 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     if (playingNowInFlight || menuHidden || document.hidden) return;
     const el = playingNowEl();
     if (!(el instanceof HTMLElement)) return;
+    const gen = playingNowGen;
     playingNowInFlight = true;
     try {
       const res = await fetch(PLAYING_COUNT_PATH, { method: "GET" });
+      if (gen !== playingNowGen || menuHidden || document.hidden) return;
       if (!res.ok) {
         hidePlayingNowPill();
         return;
       }
-      applyPlayingNowPill(el, parsePlayingCount(await res.json()));
+      const data = await res.json();
+      if (gen !== playingNowGen || menuHidden || document.hidden) return;
+      applyPlayingNowPill(el, parsePlayingCount(data));
     } catch {
+      if (gen !== playingNowGen) return;
       hidePlayingNowPill();
     } finally {
       playingNowInFlight = false;
@@ -2991,6 +3020,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   function onPlayingNowVisibility() {
     if (document.hidden) {
+      playingNowGen += 1;
       if (playingNowTimerId != null) {
         clearInterval(playingNowTimerId);
         playingNowTimerId = null;
@@ -3013,11 +3043,11 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   function stopPlayingNowPoll() {
+    playingNowGen += 1;
     if (playingNowTimerId != null) {
       clearInterval(playingNowTimerId);
       playingNowTimerId = null;
     }
-    playingNowInFlight = false;
     hidePlayingNowPill();
   }
 
@@ -3465,6 +3495,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       startMenuAnimations();
       applyHowToAttract();
       window.CartRave?.setMenuCartPreviewSuspended?.(false);
+      menuLogo3dMountBlocked = false;
       setMenuLogo3dSuspended(false);
       syncMenuLogo3d({ playSlam: true });
     },

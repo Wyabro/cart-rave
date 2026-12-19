@@ -129,6 +129,7 @@ export function initBlueLight(d) {
     if (state.roundPhase !== RoundPhase.RUNNING) {
       // * The round is over (or never started): next RUNNING frame starts a fresh one.
       _roundActive = false;
+      _active = false;
       _view.count = 0;
     }
   });
@@ -429,6 +430,7 @@ export function updateBlueLight(nowMs, localSlotIndex = 0) {
   if (!running) {
     // * Lobby / countdown / podium: no view, and the next RUNNING frame starts a fresh round.
     _roundActive = false;
+    _active = false;
     _view.count = 0;
     _lastTickMs = nowMs;
     return;

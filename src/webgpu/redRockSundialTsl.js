@@ -159,7 +159,7 @@ function evalCanyonAerialTsl(worldP) {
   const totalScatter = clamp(scatter.add(farSkyAmt.mul(float(1.0).sub(scatter))), 0.0, 1.0);
   const combinedHaze = mix(hazeColor, farSkyCol, farSkyAmt.div(max(totalScatter, float(1e-4))).clamp(0.0, 1.0));
   const valley = float(1).sub(smoothstep(-75,25,worldP.y));
-  const glint = pow(max(0,dot(ray,vec3(SLICKROCK_SUN_DIR))),6);
+  const glint = pow(max(dot(ray,vec3(SLICKROCK_SUN_DIR)),float(1e-5)),6);
   const layer = smoothstep(115,385,dist).mul(glint.mul(.09).add(.22))
     .add(valley.mul(.14).mul(smoothstep(75,215,dist))).mul(.70);
   const veil = mix(vec3(.34,.46,.61),vec3(.69,.42,.28),valley.mul(.69).add(glint.mul(.29)));
@@ -598,8 +598,11 @@ export function createSlickrockRockTsl(srcMat, opts) {
     };
   };
 
+  let rockCache = null;
+  const getRock = () => (rockCache ??= evalRock());
+
   mat.colorNode = Fn(() => {
-    const r = evalRock();
+    const r = getRock();
     const {
       p, wn, microFade, capBlend, sandCover, triW, layer,
       sampleX, sampleY, sampleZ, microSample, steep, chuteA, chuteB, bandA, varnish,
@@ -750,7 +753,7 @@ export function createSlickrockRockTsl(srcMat, opts) {
   })();
 
   mat.roughnessNode = Fn(() => {
-    const r = evalRock();
+    const r = getRock();
     const triRough = dot(vec3(r.sampleX.b, r.sampleY.b, r.sampleZ.b), r.triW);
     const microRough = mix(float(1.0), float(0.78).add(r.microSample.b.mul(0.36)), r.microFade.mul(0.75));
     const grainRough = mix(float(0.98), triRough.mul(microRough), 0.42);
@@ -762,7 +765,7 @@ export function createSlickrockRockTsl(srcMat, opts) {
   })();
 
   mat.normalNode = Fn(() => {
-    const r = evalRock();
+    const r = getRock();
     const microN = r.microSample.xy.mul(2.0).sub(1.0).mul(r.microFade.mul(0.52).mul(float(1.0).sub(r.capBlend.mul(0.62))));
     const nX = r.sampleX.xy.mul(2.0).sub(1.0).add(microN.mul(0.45));
     const nY = r.sampleY.xy.mul(2.0).sub(1.0).mul(mix(float(1.0), float(0.72), r.capBlend)).add(microN);
@@ -876,8 +879,12 @@ export function createSlickrockRiverTsl(srcMat, { sunDirection }) {
     return { bank, wideRipple, fineRipple, detailFade, waterNormal };
   };
 
+  /** @type {ReturnType<typeof evalRiver> | null} */
+  let riverCache = null;
+  const getRiver = () => (riverCache ??= evalRiver());
+
   mat.colorNode = Fn(() => {
-    const { bank, wideRipple, fineRipple, detailFade } = evalRiver();
+    const { bank, wideRipple, fineRipple, detailFade } = getRiver();
     const base = mix(vec3(0.11, 0.18, 0.15), vec3(0.20, 0.32, 0.26), bank)
       .mul(float(1.0).add(wideRipple.mul(0.06).add(fineRipple.mul(detailFade).mul(0.025)).mul(bank)));
     const { transmittance } = evalCanyonAerialTsl(positionWorld);
@@ -885,12 +892,12 @@ export function createSlickrockRiverTsl(srcMat, { sunDirection }) {
   })();
 
   mat.normalNode = Fn(() => {
-    const { waterNormal } = evalRiver();
+    const { waterNormal } = getRiver();
     return normalize(mat3(cameraViewMatrix).mul(waterNormal));
   })();
 
   mat.emissiveNode = Fn(() => {
-    const { bank, waterNormal } = evalRiver();
+    const { bank, waterNormal } = getRiver();
     const viewDir = normalize(cameraPosition.sub(positionWorld));
     const ndv = clamp(dot(viewDir, waterNormal), 0.0, 1.0);
     const fresnel = float(0.02).add(pow(max(float(1.0).sub(ndv), float(1e-5)), float(5.0)).mul(0.62));
@@ -1006,7 +1013,7 @@ export function createSundialOceanTsl(srcMat, opts) {
 
     // * Stack 4 live waterDeathFx impact-ripple crests directly onto ocean slope.
     const rippleSlots = [u.uRipple0, u.uRipple1, u.uRipple2, u.uRipple3];
-    const ripSlope = vec2(0.0, 0.0).toVar();
+    let ripSlope = /** @type {any} */ (vec2(0.0, 0.0));
     for (const rSlot of rippleSlots) {
       const age = u.uRippleTime.sub(rSlot.z);
       const active = step(float(0.0), age).mul(step(age, float(4.2))).mul(step(float(0.001), rSlot.w));
@@ -1017,7 +1024,7 @@ export function createSundialOceanTsl(srcMat, opts) {
       const diff = dist.sub(front);
       const env = exp(diff.mul(diff).mul(-0.18)).mul(exp(age.mul(-0.85))).mul(rSlot.w).mul(active);
       const wave = cos(dist.mul(1.65).sub(age.mul(12.0))).mul(env).mul(0.26);
-      ripSlope.addAssign(radDir.mul(wave));
+      ripSlope = ripSlope.add(radDir.mul(wave));
     }
 
     const totalSlope = slope.add(ripSlope);
@@ -1067,13 +1074,17 @@ export function createSundialOceanTsl(srcMat, opts) {
     return { worldN, vw, camDist, crest, crestFactor, shade, froth, wakeTotal };
   };
 
+  /** @type {ReturnType<typeof evalOcean> | null} */
+  let oceanCache = null;
+  const getOcean = () => (oceanCache ??= evalOcean());
+
   mat.normalNode = Fn(() => {
-    const { worldN } = evalOcean();
+    const { worldN } = getOcean();
     return normalize(mat3(cameraViewMatrix).mul(worldN));
   })();
 
   mat.colorNode = Fn(() => {
-    const { crestFactor, shade, froth } = evalOcean();
+    const { crestFactor, shade, froth } = getOcean();
     const deepTrough = vec3(srcMat.color.r, srcMat.color.g, srcMat.color.b)
       .mul(mix(float(0.42), float(0.88), crestFactor))
       .mul(float(1.0).sub(shade.mul(0.35)));
@@ -1081,12 +1092,12 @@ export function createSundialOceanTsl(srcMat, opts) {
   })();
 
   mat.roughnessNode = Fn(() => {
-    const { froth } = evalOcean();
+    const { froth } = getOcean();
     return mix(float(srcMat.roughness), float(0.82), clamp(froth, 0.0, 1.0));
   })();
 
   mat.emissiveNode = Fn(() => {
-    const { worldN, vw, camDist, crest, crestFactor, shade, froth, wakeTotal } = evalOcean();
+    const { worldN, vw, camDist, crest, crestFactor, shade, froth, wakeTotal } = getOcean();
     const ndv = clamp(dot(worldN, vw), 0.0, 1.0);
     const fresnel = float(0.02).add(pow(max(float(1.0).sub(ndv), float(1e-5)), float(5.5)).mul(0.98));
     const sunXZ = normalize(u.uOceanSunDir.xz.add(vec2(1e-5, 1e-5)));
@@ -1354,8 +1365,8 @@ export function finishStationTsl(src,kind,direction){
       const normal=normalize(normalWorld);
       const key=normalize(vec3(sun.x,.175,sun.z));
       const nl=max(dot(normal,key),0);
-      const lobe=pow(max(dot(normal,normalize(key.sub(ray))),0),mix(float(99),float(15),rough));
-      const edge=pow(float(1).sub(clamp(dot(normal,ray.negate()),0,1)),3);
+      const lobe=pow(max(dot(normal,normalize(key.sub(ray))),float(1e-5)),mix(float(99),float(15),rough));
+      const edge=pow(max(float(1).sub(clamp(dot(normal,ray.negate()),0,1)),float(1e-5)),3);
       const gleam=nl.mul(.046).add(metal.mul(.48).add(.15).mul(lobe).mul(float(1).sub(rough.mul(.68)))).add(edge.mul(.19).mul(nl));
       return vec4(output.rgb.add(vec3(1,.56,.21).mul(gleam)),output.a);
     })();
@@ -1365,10 +1376,10 @@ export function finishStationTsl(src,kind,direction){
     let color=output.rgb;
     if(kind==="sky"){
       const horizon=exp(abs(ray.y.sub(.035)).mul(-6));
-      const light=pow(max(0,dot(ray,normalize(vec3(sun.x,.03256,sun.z)))),5);
+      const light=pow(max(dot(ray,normalize(vec3(sun.x,.03256,sun.z))),float(1e-5)),5);
       const sunset=mix(vec3(.19,.42,.74),vec3(1,.37,.115),horizon);
       const sky=color.mul(vec3(1.14,.96,1.04)).add(sunset.mul(.23)).add(vec3(1,.51,.145).mul(light).mul(horizon).mul(.35));
-      color=mix(color,sky,float(1).sub(pow(light,9).mul(.64)));
+      color=mix(color,sky,float(1).sub(pow(max(light,float(1e-5)),9).mul(.64)));
     }
     const range=length(delta.xz);
     const bearing=delta.xz.div(max(range,.001));
@@ -1376,9 +1387,9 @@ export function finishStationTsl(src,kind,direction){
     const bank=stationNoise(bearing.mul(11)).sub(.5);
     const height=ray.y.add(cameraPosition.y.add(6).div(415)).add(bank.mul(.008))
       .add(stationNoise(bearing.mul(34)).sub(.5).mul(.003));
-    const low=exp(pow(abs(height).mul(bank.mul(6).add(29)),1.55).negate());
-    const dusk=mix(vec3(.88,.163,.083),vec3(1.41,.402,.12),pow(facing,5))
-      .add(vec3(.45,.21,.065).mul(pow(facing,42)));
+    const low=exp(pow(max(abs(height).mul(bank.mul(6).add(29)),float(1e-5)),1.55).negate());
+    const dusk=mix(vec3(.88,.163,.083),vec3(1.41,.402,.12),pow(max(facing,float(1e-5)),5))
+      .add(vec3(.45,.21,.065).mul(pow(max(facing,float(1e-5)),42)));
     const veil=mix(vec3(.51,.15,.155),dusk,low.mul(.52).add(.48));
     const far=smoothstep(80,390,range), coast=smoothstep(50,205,range);
     const blanket=low.mul(far.mul(.43).add(.48)).mul(coast);

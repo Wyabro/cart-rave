@@ -138,6 +138,44 @@ function emptyState() {
   };
 }
 
+function isPlainObject(v) {
+  return Boolean(v && typeof v === "object" && !Array.isArray(v));
+}
+
+function safeCount(v) {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0;
+}
+
+/**
+ * @param {Record<string, number>} base
+ * @param {unknown} raw
+ * @returns {Record<string, number>}
+ */
+function mergeCounterMap(base, raw) {
+  const out = { ...base };
+  if (!isPlainObject(raw)) return out;
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+    if (typeof v === "number" && Number.isFinite(v) && v >= 0) out[k] = v;
+  }
+  return out;
+}
+
+/**
+ * @param {Record<string, boolean>} base
+ * @param {unknown} raw
+ * @returns {Record<string, boolean>}
+ */
+function mergeBoolMap(base, raw) {
+  const out = { ...base };
+  if (!isPlainObject(raw)) return out;
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+    if (typeof v === "boolean") out[k] = v;
+  }
+  return out;
+}
+
 /**
  * Merge a persisted blob onto a fresh state, forcing the always-owned entitlements.
  *
@@ -148,36 +186,15 @@ function emptyState() {
  */
 export function normalizeState(raw) {
   const base = emptyState();
-  if (!raw || typeof raw !== "object") return base;
+  if (!isPlainObject(raw)) return base;
   const o = /** @type {Record<string, unknown>} */ (raw);
-  if (o.events && typeof o.events === "object") {
-    base.events = { ...base.events, .../** @type {Record<string, number>} */ (o.events) };
-  }
-  if (o.killsByLevel && typeof o.killsByLevel === "object") {
-    base.killsByLevel = {
-      ...base.killsByLevel,
-      .../** @type {Record<string, number>} */ (o.killsByLevel),
-    };
-  }
-  if (o.roundsByLevel && typeof o.roundsByLevel === "object") {
-    base.roundsByLevel = {
-      ...base.roundsByLevel,
-      .../** @type {Record<string, number>} */ (o.roundsByLevel),
-    };
-  }
-  if (o.patterns && typeof o.patterns === "object") {
-    base.patterns = { ...base.patterns, .../** @type {Record<string, boolean>} */ (o.patterns) };
-  }
-  if (o.sunglasses && typeof o.sunglasses === "object") {
-    base.sunglasses = {
-      ...base.sunglasses,
-      .../** @type {Record<string, boolean>} */ (o.sunglasses),
-    };
-  }
+  base.events = mergeCounterMap(base.events, o.events);
+  base.killsByLevel = mergeCounterMap(base.killsByLevel, o.killsByLevel);
+  base.roundsByLevel = mergeCounterMap(base.roundsByLevel, o.roundsByLevel);
+  base.patterns = mergeBoolMap(base.patterns, o.patterns);
+  base.sunglasses = mergeBoolMap(base.sunglasses, o.sunglasses);
   if (typeof o.customColor === "boolean") base.customColor = o.customColor;
-  if (o.levels && typeof o.levels === "object") {
-    base.levels = { ...base.levels, .../** @type {Record<string, boolean>} */ (o.levels) };
-  }
+  base.levels = mergeBoolMap(base.levels, o.levels);
   base.patterns[FREE_PATTERN] = true;
   base.sunglasses[FREE_SUNGLASSES] = true;
   // * Force ONLY the current free level. UNLOCK-ORDER-1 made Cart Rave the last arena
@@ -268,7 +285,7 @@ function evaluateGrants(state) {
 
   for (const [id, def] of Object.entries(PATTERN_UNLOCKS)) {
     if (def.free || next.patterns[id]) continue;
-    if (def.event && (next.events[def.event] || 0) >= (def.goal || 0)) {
+    if (def.event && safeCount(next.events[def.event]) >= (def.goal || 0)) {
       next.patterns[id] = true;
       granted.push(`${humanizeUnlockId(id)} pattern unlocked!`);
     }
@@ -276,7 +293,7 @@ function evaluateGrants(state) {
 
   for (const [id, def] of Object.entries(SUNGLASSES_UNLOCKS)) {
     if (def.free || next.sunglasses[id]) continue;
-    if (def.event && (next.events[def.event] || 0) >= (def.goal || 0)) {
+    if (def.event && safeCount(next.events[def.event]) >= (def.goal || 0)) {
       next.sunglasses[id] = true;
       granted.push(`${humanizeUnlockId(id)} shades unlocked!`);
     }
@@ -284,7 +301,7 @@ function evaluateGrants(state) {
 
   if (!next.customColor) {
     const ev = CUSTOM_COLOR_UNLOCK.event;
-    if ((next.events[ev] || 0) >= CUSTOM_COLOR_UNLOCK.goal) {
+    if (safeCount(next.events[ev]) >= CUSTOM_COLOR_UNLOCK.goal) {
       next.customColor = true;
       granted.push("Custom color unlocked!");
     }
@@ -293,13 +310,13 @@ function evaluateGrants(state) {
   for (const [levelId, def] of Object.entries(LEVEL_UNLOCKS)) {
     if (def.free || next.levels[levelId]) continue;
     if (def.roundsOnLevel) {
-      const n = next.roundsByLevel[def.roundsOnLevel] || 0;
+      const n = safeCount(next.roundsByLevel[def.roundsOnLevel]);
       if (n >= (def.goal || 0)) {
         next.levels[levelId] = true;
         granted.push(`${def.label} unlocked!`);
       }
     } else if (def.killsOnLevel) {
-      const n = next.killsByLevel[def.killsOnLevel] || 0;
+      const n = safeCount(next.killsByLevel[def.killsOnLevel]);
       if (n >= (def.goal || 0)) {
         next.levels[levelId] = true;
         granted.push(`${def.label} unlocked!`);
@@ -318,11 +335,11 @@ export const unlockStore = createStore((set, get) => ({
    * @param {number} [amount]
    */
   recordEvent: (event, amount = 1) => {
-    if (!event || amount <= 0) return;
+    if (!event || !Number.isFinite(amount) || amount <= 0) return;
     const prev = get();
     const events = {
       ...prev.events,
-      [event]: (prev.events[event] || 0) + amount,
+      [event]: safeCount(prev.events[event]) + amount,
     };
     const { state: next, granted } = evaluateGrants({ ...prev, events });
     set(next);
@@ -335,11 +352,11 @@ export const unlockStore = createStore((set, get) => ({
    * @param {number} [amount]
    */
   recordKillOnLevel: (levelId, amount = 1) => {
-    if (!levelId || amount <= 0) return;
+    if (!levelId || !Number.isFinite(amount) || amount <= 0) return;
     const prev = get();
     const killsByLevel = {
       ...prev.killsByLevel,
-      [levelId]: (prev.killsByLevel[levelId] || 0) + amount,
+      [levelId]: safeCount(prev.killsByLevel[levelId]) + amount,
     };
     const { state: next, granted } = evaluateGrants({ ...prev, killsByLevel });
     set(next);
@@ -352,11 +369,11 @@ export const unlockStore = createStore((set, get) => ({
    * @param {number} [amount]
    */
   recordRoundOnLevel: (levelId, amount = 1) => {
-    if (!levelId || amount <= 0) return;
+    if (!levelId || !Number.isFinite(amount) || amount <= 0) return;
     const prev = get();
     const roundsByLevel = {
       ...prev.roundsByLevel,
-      [levelId]: (prev.roundsByLevel[levelId] || 0) + amount,
+      [levelId]: safeCount(prev.roundsByLevel[levelId]) + amount,
     };
     const { state: next, granted } = evaluateGrants({ ...prev, roundsByLevel });
     set(next);

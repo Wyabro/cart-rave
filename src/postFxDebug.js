@@ -180,6 +180,16 @@ window.exportArenaFloorGLB = function () {
     }
   });
 
+  // * Cleanup cloned materials only — mesh.clone() is shallow and shares geometry with recordMesh.
+  const disposeClonedMaterials = () => {
+    clone.traverse((child) => {
+      if (child.isMesh) {
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach((m) => m?.dispose?.());
+      }
+    });
+  };
+
   const exporter = new GLTFExporter();
   exporter.parse(
     clone,
@@ -195,18 +205,11 @@ window.exportArenaFloorGLB = function () {
       URL.revokeObjectURL(url);
 
       console.log("[Debug] Exported arena-floor.glb");
-
-      // * Cleanup clone geometry and materials after async export.
-      clone.traverse((child) => {
-        if (child.isMesh) {
-          child.geometry?.dispose();
-          const mats = Array.isArray(child.material) ? child.material : [child.material];
-          mats.forEach((m) => m.dispose());
-        }
-      });
+      disposeClonedMaterials();
     },
     (err) => {
       console.warn("[Debug] GLTFExporter error:", err);
+      disposeClonedMaterials();
     },
     { binary: true },
   );

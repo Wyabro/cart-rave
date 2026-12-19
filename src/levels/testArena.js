@@ -104,7 +104,7 @@ export function initTestArena(scene, world, config) {
     for (const root of sceneRoots) {
       if (scene) scene.remove(root);
       root.traverse((child) => {
-        if (!child.isMesh) return;
+        if (!(child instanceof THREE.Mesh) && !(child instanceof THREE.LineSegments)) return;
         if (child.geometry && !ownedGeometries.includes(child.geometry)) {
           child.geometry.dispose();
         }

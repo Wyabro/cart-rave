@@ -871,6 +871,7 @@ function createNightShiftTelecomMast(root, plan, materials, options = {}) {
     },
     dispose() {
       root.remove(mastRoot);
+      beacons.dispose();
       coreGeometry.dispose();
       detailGeometry.dispose();
       paintGeometry.dispose();
@@ -2168,7 +2169,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       animMatrix.compose(animPos, animQuat, animScale);
       rotors.setMatrixAt(index, animMatrix);
 
-      if (pulseEnv > 0 || (elapsed >= LAUNCHER_PULSE_SEC && elapsed < LAUNCHER_PULSE_SEC + 0.15)) {
+      if (updraft.visible && (pulseEnv > 0 || (elapsed >= LAUNCHER_PULSE_SEC && elapsed < LAUNCHER_PULSE_SEC + 0.15))) {
         const plumeScale = Math.min(1, (launcher.halfWidth - 0.13) / 1.62);
         const xz = plumeScale * (1 + 0.24 * pulseEnv);
         const sy = 1 + 1.85 * pulseEnv;
@@ -2198,23 +2199,25 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     }
     if (stageTiles.instanceColor) stageTiles.instanceColor.needsUpdate = true;
 
-    for (const [index, mote] of moteSpecs.entries()) {
-      const cycle = ((mote.baseY + timeSeconds * mote.speed) % 7.2) + 0.35;
-      const fade = Math.sin(Math.min(1, (cycle - 0.35) / 7.2) * Math.PI);
-      const scaleVal = mote.size * (0.45 + 0.55 * fade);
-      animPos.set(
-        mote.x + Math.sin(timeSeconds * 0.9 + mote.phase) * mote.sway,
-        cycle,
-        mote.z + Math.cos(timeSeconds * 0.75 + mote.phase) * mote.sway,
-      );
-      animScale.set(scaleVal, scaleVal, scaleVal);
-      animMatrix.compose(animPos, animQuat.identity(), animScale);
-      partyMotes.setMatrixAt(index, animMatrix);
+    if (partyMotes.visible) {
+      for (const [index, mote] of moteSpecs.entries()) {
+        const cycle = ((mote.baseY + timeSeconds * mote.speed) % 7.2) + 0.35;
+        const fade = Math.sin(Math.min(1, (cycle - 0.35) / 7.2) * Math.PI);
+        const scaleVal = mote.size * (0.45 + 0.55 * fade);
+        animPos.set(
+          mote.x + Math.sin(timeSeconds * 0.9 + mote.phase) * mote.sway,
+          cycle,
+          mote.z + Math.cos(timeSeconds * 0.75 + mote.phase) * mote.sway,
+        );
+        animScale.set(scaleVal, scaleVal, scaleVal);
+        animMatrix.compose(animPos, animQuat.identity(), animScale);
+        partyMotes.setMatrixAt(index, animMatrix);
+      }
+      partyMotes.instanceMatrix.needsUpdate = true;
     }
-    partyMotes.instanceMatrix.needsUpdate = true;
 
-    updraftMaterial.uniforms.uTime.value = timeSeconds % 3600;
-    clubWashMaterial.uniforms.uTime.value = timeSeconds % 3600;
+    if (updraft.visible) updraftMaterial.uniforms.uTime.value = timeSeconds % 3600;
+    if (clubWashes.visible) clubWashMaterial.uniforms.uTime.value = timeSeconds % 3600;
   }
   writeAnimatedState(0);
 
@@ -3128,6 +3131,7 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
     dispose() {
       root.remove(strobes, searchlights, traffic);
       for (const mesh of [strobes, searchlights, traffic]) {
+        mesh.dispose();
         mesh.geometry.dispose();
         mesh.material.dispose();
       }
@@ -3447,6 +3451,18 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
       roofDressing.dispose();
       streets.dispose();
       ambientCity.dispose();
+      for (const mesh of [
+        tower,
+        braces,
+        coreSkyline,
+        extendedSkyline,
+        skylineTrim,
+        rooftopTanks,
+        skylineWindows,
+        skylineNeon,
+      ]) {
+        mesh.dispose();
+      }
       root.remove(
         tower,
         braces,

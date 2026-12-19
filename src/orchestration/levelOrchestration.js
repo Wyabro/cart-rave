@@ -876,6 +876,7 @@ export function createLevelOrchestration(deps) {
         Math.hypot(x - camera.position.x, z - camera.position.z), 7, 49,
       ),
       onCactusImpact(index, intensity, cart) {
+        if (!cart?.body) return;
         const position = cart.body.translation();
         const distance = Math.hypot(position.x - camera.position.x, position.z - camera.position.z);
         const gain = 1 - THREE.MathUtils.smoothstep(distance, 10, 42) * 0.82;

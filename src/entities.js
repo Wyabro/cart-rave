@@ -46,6 +46,7 @@ import {
 } from "./cargoLoad.js";
 import { cleanupShatter } from "./cartShatter.js";
 import { applyCartPattern, syncBasketUprights } from "./carts/cartPatterns.js";
+import { bindCartFace } from "./carts/cartFace.js";
 import * as GroceryPool from "./effects/groceryPool.js";
 import { stopSfx, stopAllSfx } from "./audioManager.js";
 
@@ -254,12 +255,17 @@ function rebuildCartVisualsIntoRoot(cart, scene, deferCargoDispose = false) {
 
   // * Build a fresh mesh (rave GLTF instance or procedural cart) and move its children
   // * into the existing root so external refs (camera, labels) stay valid.
-  const { mesh: freshMesh, materialCache } = buildCartVisualMesh(
+  let { mesh: freshMesh, materialCache } = buildCartVisualMesh(
     cart.cartColor,
     cart.cartThemeId,
     cart.cartSunglassesStyle,
   );
 
+  // * Drop any stale non-cargo/non-basket children before appending the fresh visual subtree.
+  for (const child of [...cart.mesh.children]) {
+    if (child.name === "cargoBay" || child.name === "themedBasket" || /** @type {any} */ (child).isCSS2DObject) continue;
+    cart.mesh.remove(child);
+  }
   // * Transfer children + userdata from the freshly built mesh into the existing root.
   const children = [...freshMesh.children];
   for (const child of children) {
@@ -272,6 +278,8 @@ function rebuildCartVisualsIntoRoot(cart, scene, deferCargoDispose = false) {
     cart.mesh.userData = { ...cart.mesh.userData, ...freshMesh.userData };
   }
   freshMesh.children.length = 0;
+  bindCartFace(cart.mesh, { rebind: true });
+  cart._themeGlowKey = null;
   cart.mesh.visible = true;
   cart.mesh.updateMatrixWorld(true);
 
@@ -294,10 +302,16 @@ function rebuildCartVisualsIntoRoot(cart, scene, deferCargoDispose = false) {
   // * PORT-03A: Call unconditionally (including "classic") so rebuilt carts keep
   // * the exact same `customProgramCacheKey` as initial spawn instead of creating
   // * an unwarmed `"cart-wear"` variant that recompiles 111 KB HLSL on respawn.
+  const prePatternMat = cart.mesh.getObjectByName?.("CartFrame")?.material;
   applyCartPattern(cart.mesh, cart.cartPatternId || "classic", cart.cartColor, {
     allowFoil: cart.cartFoilAllowed === true,
     allowWebGpuTsl: true,
   });
+  // Refresh the material cache if WebGPU upgraded CartFrame to a NodeMaterial.
+  if (cart.mesh.getObjectByName?.("CartFrame")?.material !== prePatternMat) {
+    materialCache = buildCartThemeMaterialCache(cart.mesh);
+    cart._materialCache = materialCache;
+  }
   // Keep the rebuilt frame in both passes until cleanupShatter releases
   // the old material after two animation frames.
   const frame = shouldWarmCartFrames() ? cart.mesh.getObjectByName?.("CartFrame") : null;
@@ -650,6 +664,10 @@ export function resetCartTransientState(cart) {
   cart._aiWorkingTarget = null;
   cart.hasSpilled = false;
   cart.tipOverStartMs = null;
+  cart._acLauncherState = null;
+  cart.lastRammedAtMs = null;
+  cart.suctionCreditStampMs = 0;
+  cart.unstickStillSinceMs = 0;
   // * Life-scoped cargo — respawn / rematch return to baseline stocked (today's feel).
   cart.lifeCargoPoints = baselineLifeCargoPoints();
   cart.cargoFullness01 =
@@ -797,6 +815,7 @@ export function doRespawn(cart, callbacks) {
           frame.onBeforeRender = oldFrame.onBeforeRender;
           syncBasketUprights(cart.mesh, frame);
           fresh.dispose();
+          cart._materialCache = buildCartThemeMaterialCache(cart.mesh);
         } else {
           retainFrame.dispose();
         }

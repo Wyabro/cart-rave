@@ -167,7 +167,7 @@ export function createStoreroomsAirHazeTsl(fogDensity) {
     const vUv = uv();
     const viewDir = normalize(cameraPosition.sub(positionWorld));
     const ndv = abs(dot(normalize(normalWorld), viewDir));
-    const edgeFade = pow(clamp(ndv, 0.0, 1.0), float(1.75));
+    const edgeFade = pow(max(clamp(ndv, 0.0, 1.0), float(1e-5)), float(1.75));
     const vertFade = smoothstep(0.0, 0.55, vUv.y).mul(smoothstep(1.0, 0.78, vUv.y));
     const dist = length(cameraPosition.sub(positionWorld));
     const fd = u.uFogDensity.mul(dist);
@@ -680,7 +680,7 @@ export function createNightShiftSearchlightTsl(fogDensity = 0.00115) {
     const vUv = uv();
     const along = smoothstep(0.0, 0.08, vUv.y).mul(pow(max(float(1.0).sub(vUv.y), float(1e-5)), float(1.55)));
     const ndv = abs(dot(normalize(normalView), normalize(positionViewDirection)));
-    const edge = pow(clamp(ndv, 0.0, 1.0), float(1.35));
+    const edge = pow(max(clamp(ndv, 0.0, 1.0), float(1e-5)), float(1.35));
     const alpha = along.mul(edge).mul(0.24);
     const fogDist = length(cameraPosition.sub(positionWorld));
     const fd = uFogDensity.mul(fogDist);
@@ -866,7 +866,11 @@ export function createNightRooms(clock) {
     const wall = smoothstep(.07, .13, min(rear, rear.oneMinus()));
     const panes = smoothstep(.01, .034, abs(pane.x.sub(.5))).mul(.7).add(.3);
     const sill = step(room.mul(.1).add(.32), pane.y);
-    const lum = frame.x.mul(frame.y).mul(panes).mul(wall.mul(.82).add(.18)).mul(sill.mul(.82).add(.18));
+    const blindDrop = step(.66, nsHash21(id.add(19))).mul(nsHash21(id.add(23)).mul(.30).add(.22));
+    const blindShade = smoothstep(.38, .44, pane.y).mul(blindDrop).oneMinus();
+    const blindHem = blindDrop.mul(smoothstep(.012, .028, abs(pane.y.sub(.44))).oneMinus());
+    const lum = frame.x.mul(frame.y).mul(panes).mul(wall.mul(.82).add(.18)).mul(sill.mul(.82).add(.18))
+      .mul(blindShade).add(blindHem.mul(.08));
     const lamp = mix(vec3(.15,.61,1), vec3(1,.54,.19), step(.57, nsHash21(id.add(8))));
     const dist = length(positionWorld.xz);
     const mist = vec3(.014,.023,.05).mul(smoothstep(100,310,dist));

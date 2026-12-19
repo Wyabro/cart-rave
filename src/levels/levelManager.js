@@ -50,6 +50,8 @@ let levelRebuildPromise = null;
 let menuPreviewFinalizeId = null;
 /** @type {ReturnType<typeof setTimeout> | null} */
 let menuLevelDebounceId = null;
+/** @type {number | null} */
+let menuLevelIdleId = null;
 
 /**
  * @typedef {object} LevelManagerDeps
@@ -192,6 +194,12 @@ export function cancelMenuPreviewTimers() {
     clearTimeout(menuLevelDebounceId);
     menuLevelDebounceId = null;
   }
+  if (menuLevelIdleId != null) {
+    if (typeof cancelIdleCallback === "function") {
+      cancelIdleCallback(menuLevelIdleId);
+    }
+    menuLevelIdleId = null;
+  }
   if (menuPreviewFinalizeId != null) {
     clearTimeout(menuPreviewFinalizeId);
     menuPreviewFinalizeId = null;
@@ -239,14 +247,13 @@ export async function swapLoadedLevel(levelId, opts = {}) {
   const d = requireDeps();
   const selected = resolveTargetLevelId(levelId);
   const menuPreview = opts.menuPreview === true;
-  previewMode = menuPreview;
-
   const t0 = typeof performance !== "undefined" ? performance.now() : 0;
   await d.performLevelLoad(selected, {
     menuPreview,
     reflectorTextureSize: menuPreview ? PREVIEW_REFLECTOR_SIZE : PLAY_ENTRY_REFLECTOR_SIZE,
     onProgress: opts.onProgress,
   });
+  previewMode = menuPreview;
   loadedLevelId = selected;
 
   if (import.meta.env.DEV && typeof location !== "undefined"
@@ -287,6 +294,12 @@ export async function rebuildLevelIfNeeded(levelId, onProgress, opts = {}) {
   const selected = resolveTargetLevelId(levelId);
 
   levelRebuildPromise = (async () => {
+    // * Cancel queued menu preview timers and drain any in-flight preview swap
+    // * before inspecting loadedLevelId / previewMode or rebuilding for play.
+    cancelMenuPreviewTimers();
+    if (menuLevelPreviewPromise) {
+      await menuLevelPreviewPromise.catch(() => {});
+    }
     // * Cold-load the *selected* arena when the world is still empty — avoids
     // * bootstrapWorldCore(default) then an immediate full swap to `selected`.
     await d.ensureWorldBootstrapped(selected);
@@ -359,7 +372,7 @@ export async function rebuildLevelIfNeeded(levelId, onProgress, opts = {}) {
  */
 async function previewMenuLevelIfNeeded(levelId) {
   const d = requireDeps();
-  if (!canSafelyRebuildLevel()) return;
+  if (!canSafelyRebuildLevel() || levelRebuildPromise) return;
   if (menuLevelPreviewPromise) return menuLevelPreviewPromise;
 
   const selectedOverride = levelId != null ? resolveTargetLevelId(levelId) : null;
@@ -375,7 +388,7 @@ async function previewMenuLevelIfNeeded(levelId) {
 
     levelRebuildInFlight = true;
     try {
-      while (canSafelyRebuildLevel()) {
+      while (canSafelyRebuildLevel() && !levelRebuildPromise) {
         const selected = selectedOverride ?? resolvePreviewTargetLevelId();
         if (selected === loadedLevelId) break;
 
@@ -415,19 +428,28 @@ async function previewMenuLevelIfNeeded(levelId) {
  * Debounced handler for menu level-picker changes.
  */
 export function scheduleMenuLevelPreview() {
-  if (!canSafelyRebuildLevel()) return;
+  if (!canSafelyRebuildLevel() || levelRebuildPromise) return;
   if (menuLevelDebounceId != null) clearTimeout(menuLevelDebounceId);
+  if (menuLevelIdleId != null) {
+    if (typeof cancelIdleCallback === "function") {
+      cancelIdleCallback(menuLevelIdleId);
+    }
+    menuLevelIdleId = null;
+  }
   menuLevelDebounceId = setTimeout(() => {
     menuLevelDebounceId = null;
     const levelId = resolvePreviewTargetLevelId();
     if (levelId === loadedLevelId) return;
-    const runPreview = () => { void previewMenuLevelIfNeeded(); };
+    const runPreview = () => {
+      menuLevelIdleId = null;
+      void previewMenuLevelIfNeeded();
+    };
     // * Run geometry swap on idle so picker taps never block the menu UI thread.
     // * Run-6: timeout 900→2000 — the forced-at-900ms swap landed exactly while the
     // * player was still clicking through the picker (the multi-second lobby stalls in
     // * the captures); a longer leash waits for genuine idle far more often.
     if (typeof requestIdleCallback === "function") {
-      requestIdleCallback(runPreview, { timeout: 2000 });
+      menuLevelIdleId = requestIdleCallback(runPreview, { timeout: 2000 });
     } else {
       runPreview();
     }

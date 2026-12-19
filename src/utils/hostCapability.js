@@ -82,11 +82,14 @@ export function scoreHostCapability(caps = {}) {
   else if (gpuClass === "igpu-basic") score = 25;
   else if (gpuClass === "igpu-modern") score = 45;
   else if (gpuClass === "discrete-entry") score = 55;
+  else if (gpuClass === "discrete-mid") score = 65;
   else if (gpuClass === "discrete") score = 75;
   else score = 40; // unknown
 
   const tier = caps.qualityTier ?? "medium";
-  if (tier === "high") score += 20;
+  if (tier === "ultra") score += 20;
+  else if (tier === "high") score += 20;
+  else if (tier === "high-lite") score += 16;
   else if (tier === "medium") score += 10;
   // low: +0
 

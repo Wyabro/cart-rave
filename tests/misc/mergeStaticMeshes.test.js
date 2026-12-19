@@ -102,4 +102,39 @@ describe("mergeStaticMeshesByMaterial", () => {
       console.error = before;
     }
   });
+
+  it("skips hidden meshes and meshes under hidden ancestors", () => {
+    const root = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0x00ff88 });
+    const v1 = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+    const v2 = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+    const hiddenLeaf = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+    hiddenLeaf.visible = false;
+    const hiddenParent = new THREE.Group();
+    hiddenParent.visible = false;
+    const hiddenChild = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+    hiddenParent.add(hiddenChild);
+    root.add(v1, v2, hiddenLeaf, hiddenParent);
+
+    const result = mergeStaticMeshesByMaterial(root, { deep: true });
+    expect(result.mergedCount).toBe(1);
+    expect(result.removedMeshes).toBe(2);
+    expect(root.children.includes(hiddenLeaf)).toBe(true);
+    expect(hiddenParent.children.includes(hiddenChild)).toBe(true);
+  });
+
+  it("respects disposeSourceGeometry: false", () => {
+    const root = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0x4488ff });
+    const g1 = new THREE.BoxGeometry(1, 1, 1);
+    const g2 = new THREE.BoxGeometry(1, 1, 1);
+    let disposed = 0;
+    g1.addEventListener("dispose", () => { disposed += 1; });
+    g2.addEventListener("dispose", () => { disposed += 1; });
+    root.add(new THREE.Mesh(g1, mat), new THREE.Mesh(g2, mat));
+
+    const result = mergeStaticMeshesByMaterial(root, { deep: true, disposeSourceGeometry: false });
+    expect(result.mergedCount).toBe(1);
+    expect(disposed).toBe(0);
+  });
 });

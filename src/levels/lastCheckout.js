@@ -66,8 +66,34 @@ export function initLastCheckout(scene, world, config, options = {}) {
   const root = new T.Group();
   root.name = "The Last Checkout";
   const materials = new Map();
+  const surfaceCanvas = document.createElement("canvas");
+  surfaceCanvas.width = surfaceCanvas.height = 128;
+  const surfaceContext = surfaceCanvas.getContext("2d");
+  surfaceContext.fillStyle = "#ffffff";
+  surfaceContext.fillRect(0, 0, 128, 128);
+  surfaceContext.fillStyle = "rgba(70, 52, 40, 0.06)";
+  for (let i = 0; i < 900; i += 2) {
+    surfaceContext.fillRect((i * 73.17) % 128, (i * 41.73) % 128, 1 + (i % 6 === 0 ? 2 : 1), 1);
+  }
+  surfaceContext.fillStyle = "rgba(255, 255, 255, 0.18)";
+  for (let i = 1; i < 900; i += 2) {
+    surfaceContext.fillRect((i * 73.17) % 128, (i * 41.73) % 128, 1, 1);
+  }
+  surfaceContext.strokeStyle = "rgba(70, 52, 40, 0.08)";
+  for (let i = 0; i < 12; i += 1) {
+    const x = (i * 37) % 128, y = (i * 53) % 128;
+    surfaceContext.beginPath();
+    surfaceContext.moveTo(x, y);
+    surfaceContext.lineTo((x + 17 + i * 3) % 128, (y + 5) % 128);
+    surfaceContext.stroke();
+  }
+  const surfaceMap = new T.CanvasTexture(surfaceCanvas);
+  surfaceMap.colorSpace = T.SRGBColorSpace;
+  surfaceMap.wrapS = surfaceMap.wrapT = T.RepeatWrapping;
+  surfaceMap.repeat.set(3, 3);
+  surfaceMap.anisotropy = 4;
   function material(color) {
-    if (!materials.has(color)) materials.set(color, new T.MeshStandardMaterial({ color, roughness: 0.63 }));
+    if (!materials.has(color)) materials.set(color, new T.MeshStandardMaterial({ color, roughness: 0.63, map: surfaceMap }));
     return materials.get(color);
   }
   // * One geometry per (w, h, d): the level is ~200 boxes over six distinct shapes — 84 identical
@@ -305,9 +331,11 @@ export function initLastCheckout(scene, world, config, options = {}) {
   let wasRunning = false;
   let beltDirection = 0;
   function onCheckoutKo({ attackerSlotIndex, victimSlotIndex, wasCritical }) {
-    const name = options.getCartName?.(attackerSlotIndex) || "P" + (attackerSlotIndex + 1);
+    const attackerLabel = Number.isInteger(attackerSlotIndex) ? "P" + (attackerSlotIndex + 1) : "?";
+    const name = (Number.isInteger(attackerSlotIndex) && options.getCartName?.(attackerSlotIndex)) || attackerLabel;
     const action = wasCritical ? "CRIT" : "KO";
-    art.ringUp(name.slice(0, 10) + " " + action + " P" + (victimSlotIndex + 1), performance.now());
+    const victimLabel = Number.isInteger(victimSlotIndex) ? "P" + (victimSlotIndex + 1) : "?";
+    art.ringUp(name.slice(0, 10) + " " + action + " " + victimLabel, performance.now());
   }
   scene.addEventListener("checkout-ko", onCheckoutKo);
   function trackBagDrops(now) {
@@ -364,6 +392,9 @@ export function initLastCheckout(scene, world, config, options = {}) {
       previousFallPoses.clear();
       art.resetReceipt();
       for (const lane of lanes) lane.bagHitAt = -Infinity;
+      scannerFlash = 0;
+      scanner.glow.material.opacity = 0;
+      scanner.beam.material.color.setRGB(1, 0.35, 0.33);
     }
     if (running && wasRunning && beltDirection !== phase.direction) {
       showArenaPulse(scene, 0, 0, 0, 0xffaa31);
@@ -396,7 +427,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
         bar.position.z = LANE + T.MathUtils.euclideanModulo(distance, LENGTH);
       });
       const pointsOutward = phase.direction * lane.outward > 0;
-      const arrowRotation = pointsOutward ? 0 : Math.PI;
+      const arrowRotation = pointsOutward ? Math.PI : 0;
       const rollIn = seconds >= 15
         ? 1 - T.MathUtils.smoothstep(phase.age, 0, ARROW_FLIP_HALF_SECONDS) : 0;
       const rollOut = 1 - T.MathUtils.smoothstep(phase.remaining, 0, ARROW_FLIP_HALF_SECONDS);
@@ -509,6 +540,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
       });
       for (const geometry of disposable) geometry.dispose();
       for (const mat of disposableMaterials) mat.dispose();
+      surfaceMap.dispose();
       signTexture.dispose();
       plateTexture.dispose();
       warningMap.dispose();

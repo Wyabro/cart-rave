@@ -25,6 +25,17 @@ export function registerMirrorExclude(obj) {
   mirrorExcludeRoots.push(obj);
 }
 
+/**
+ * Removes a root from the Classic floor reflection exclude list.
+ * Safe to call if the object is null, undefined, or not registered.
+ * @param {import("three").Object3D | null | undefined} obj
+ */
+export function unregisterMirrorExclude(obj) {
+  if (!obj) return;
+  const idx = mirrorExcludeRoots.indexOf(obj);
+  if (idx !== -1) mirrorExcludeRoots.splice(idx, 1);
+}
+
 /** Clears the exclude list (fresh Classic rave build). */
 export function clearMirrorExcludes() {
   mirrorExcludeRoots.length = 0;

@@ -926,6 +926,34 @@ function buildShelfPaintedWoodTexture() {
     }
     ctx.stroke();
   }
+  // Broad paint losses and handling streaks remain readable at driving distance.
+  for (let i = 0; i < 16; i += 1) {
+    const x = rng() * size, y = rng() * size;
+    const w = 10 + rng() * 24, h = 5 + rng() * 12;
+    ctx.fillStyle = `rgba(88,72,52,${0.20 + rng() * 0.16})`;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w * 0.85, y + rng() * 2);
+    ctx.lineTo(x + w, y + h * 0.65);
+    ctx.lineTo(x + w * 0.55, y + h);
+    ctx.lineTo(x - rng() * 2, y + h * 0.45);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,250,238,0.16)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  for (let i = 0; i < 12; i += 1) {
+    ctx.fillStyle = `rgba(75,62,45,${0.09 + rng() * 0.08})`;
+    ctx.fillRect(rng() * size, rng() * size, 1 + rng() * 2, 14 + rng() * 38);
+  }
+  const edgeWear = ctx.createLinearGradient(0, 0, size, 0);
+  edgeWear.addColorStop(0, "rgba(70,58,42,0.20)");
+  edgeWear.addColorStop(0.05, "rgba(70,58,42,0)");
+  edgeWear.addColorStop(0.95, "rgba(70,58,42,0)");
+  edgeWear.addColorStop(1, "rgba(70,58,42,0.20)");
+  ctx.fillStyle = edgeWear;
+  ctx.fillRect(0, 0, size, size);
 
   // Light scuffs / edge wear — value only, no rust or chalk metal language.
   for (let i = 0; i < 18; i += 1) {
@@ -3343,7 +3371,7 @@ function buildWalls(scene, metalTex, world, wallpaperTex, concreteTex) {
   const shelfWoodMat = new THREE.MeshStandardMaterial({
     map: shelfWoodTex,
     bumpMap: shelfWoodTex,
-    bumpScale: 0.006,
+    bumpScale: 0.012,
     color: 0xffffff, roughness: 0.92, metalness: 0.02, vertexColors: true,
   });
   // Bake the nearest outer fluorescent pool into each shelf before merging.
@@ -4121,7 +4149,7 @@ function buildFloorStoryDecals(scene) {
     const m = new THREE.Mesh(wetGeo, wetMat);
     m.rotation.x = -Math.PI / 2;
     m.position.set(stain.x, stain.y, stain.z);
-    m.scale.set(stain.sx, 1, stain.sz);
+    m.scale.set(stain.sx, stain.sz, 1);
     group.add(m);
   }
 
@@ -4168,7 +4196,7 @@ function buildFloorStoryDecals(scene) {
       m.rotation.x = -Math.PI / 2;
       m.rotation.z = yaw;
       m.position.set(mx + Math.cos(yaw) * side, 0.015, mz - Math.sin(yaw) * side);
-      m.scale.set(0.14, 1, len);
+      m.scale.set(0.14, len, 1);
       group.add(m);
     }
   }
@@ -4556,19 +4584,23 @@ export function buildStoreroomsCeilingGeometry() {
     // World-anchored water-damage staining around ceiling gaps and sagging tiles (replaces
     // the 3,100 repeating water rings that used to be baked into the 2 m tile texture).
     let leak = 0;
+    let leakRim = 0;
     for (const [gx, gz] of CEILING_GAP_SPOTS) {
       const d = Math.hypot(x - gx, z - gz);
       leak = Math.max(leak, (1 - smooth01(d / 3.8)) * 0.85);
+      leakRim = Math.max(leakRim, Math.max(0, 1 - Math.abs(d - 2.85) / 0.55) * 0.65);
     }
     for (const [sx, sz] of CEILING_SAG_SPOTS) {
       const d = Math.hypot(x - sx, z - sz);
       leak = Math.max(leak, 1 - smooth01(d / 3.4));
+      leakRim = Math.max(leakRim, Math.max(0, 1 - Math.abs(d - 2.55) / 0.50) * 0.55);
     }
 
-    const lum = (0.94 + 0.18 * bounce) * (1 - 0.16 * deadMurk) * (1 - 0.15 * wallAo) * (1 - 0.24 * leak);
-    colors[i * 3] = Math.min(1.18, lum * (1 + 0.04 * leak - 0.05 * sickTint));
-    colors[i * 3 + 1] = Math.min(1.18, lum * (1 - 0.02 * leak + 0.05 * sickTint));
-    colors[i * 3 + 2] = Math.min(1.18, lum * (1 - 0.14 * leak - 0.04 * sickTint));
+    const lum = (0.94 + 0.18 * bounce) * (1 - 0.16 * deadMurk) * (1 - 0.15 * wallAo)
+      * (1 - 0.38 * leak - 0.12 * leakRim);
+    colors[i * 3] = Math.min(1.18, lum * (1 + 0.08 * leak + 0.05 * leakRim - 0.05 * sickTint));
+    colors[i * 3 + 1] = Math.min(1.18, lum * (1 - 0.035 * leak - 0.03 * leakRim + 0.05 * sickTint));
+    colors[i * 3 + 2] = Math.min(1.18, lum * (1 - 0.24 * leak - 0.12 * leakRim - 0.04 * sickTint));
   }
 
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));

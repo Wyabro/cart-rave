@@ -32,4 +32,10 @@ describe("Cart Rave heavy impacts", () => {
     clearSparks();
     expect(scene.children).toHaveLength(0);
   });
+
+  it("ignores NaN intensity and NaN speed contacts", () => {
+    const scene = new THREE.Scene();
+    updateSparks(scene, [{ koContact: { ...hit, vx: Number.NaN } }], 100);
+    expect(scene.children).toHaveLength(0);
+  });
 });

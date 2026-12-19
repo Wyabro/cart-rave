@@ -41,8 +41,7 @@ export function normalizeRulesetId(raw) {
   for (const id of Object.keys(RULESETS)) {
     if (id.toLowerCase() === lower) return /** @type {RulesetId} */ (id);
   }
-  const alias = RULESET_ALIASES[lower];
-  if (alias) return alias;
+  if (Object.hasOwn(RULESET_ALIASES, lower)) return RULESET_ALIASES[lower];
   return DEFAULT_RULESET;
 }
 

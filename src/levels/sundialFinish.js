@@ -77,7 +77,7 @@ function patchStationMaterial(mat,kind,sun){
         {
           vec3 delta=stationWorldPosition-cameraPosition;
           float range=length(delta.xz);
-          vec2 bearing=normalize(delta.xz);
+          vec2 bearing=delta.xz/max(range,0.001);
           float facing=max(0.,dot(bearing,stationSun.xz));
           float forward=pow(facing,5.);
           float waterline=stationRay.y+(cameraPosition.y+6.)/415.;

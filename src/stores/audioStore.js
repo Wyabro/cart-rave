@@ -38,18 +38,21 @@ export const audioStore = createStore((set, get) => ({
   ...initialState,
 
   setMusicVolume: (volume) => {
+    if (!Number.isFinite(volume)) return;
     const clamped = Math.min(Math.max(volume, 0), AUDIO_VOLUME_MAX);
     set({ musicVolume: clamped });
     saveVolumePct(STORAGE_KEYS.musicVolume, clamped);
   },
 
   setSfxVolume: (volume) => {
+    if (!Number.isFinite(volume)) return;
     const clamped = Math.min(Math.max(volume, 0), AUDIO_VOLUME_MAX);
     set({ sfxVolume: clamped });
     saveVolumePct(STORAGE_KEYS.sfxVolume, clamped);
   },
 
   setVoiceVolume: (volume) => {
+    if (!Number.isFinite(volume)) return;
     const clamped = Math.min(Math.max(volume, 0), AUDIO_VOLUME_MAX);
     set({ voiceVolume: clamped });
     saveVolumePct(STORAGE_KEYS.voiceVolume, clamped);

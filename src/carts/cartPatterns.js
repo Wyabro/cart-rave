@@ -868,8 +868,10 @@ function applyPatternToFrameMaterial(mat, patternId, neonHex, useUv1 = false, al
 
   if (ud.cartPatternEnabled !== enabled) {
     ud.cartPatternEnabled = enabled;
-    // * Program cache key changed (classic ↔ patterned) — force a recompile.
-    mat.needsUpdate = true;
+    // * Program cache key changed (classic ↔ patterned) — force a recompile on WebGL materials.
+    if (!/** @type {any} */ (mat).isNodeMaterial) {
+      mat.needsUpdate = true;
+    }
   }
 }
 
@@ -932,7 +934,18 @@ export function applyCartPattern(root, patternId, neonHex, opts) {
   if (tsl && mat.userData?.cartPatternUniforms) {
     const frame = /** @type {THREE.Mesh} */ (frameMesh);
     tsl.upgradeCartMaterialToTsl(frame, mat.userData.cartPatternUniforms, useUv1);
-    if (frame.material !== mat) syncBasketUprights(root, frame);
+    if (frame.material !== mat) {
+      syncBasketUprights(root, frame);
+      let stillUsed = false;
+      root.traverse((child) => {
+        const c = /** @type {any} */ (child);
+        if (!c.isMesh || c === frame) return;
+        if (Array.isArray(c.material) ? c.material.includes(mat) : c.material === mat) {
+          stillUsed = true;
+        }
+      });
+      if (!stillUsed) mat.dispose?.();
+    }
   }
 }
 

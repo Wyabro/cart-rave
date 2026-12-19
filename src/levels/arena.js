@@ -12,7 +12,7 @@ import { sampleArenaReactive } from "./arenaReactiveLights.js";
 import { vinylWaveRadius } from "../effects/beatClock.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { mergeStaticMeshesByMaterial } from "../utils/mergeStaticMeshes.js";
-import { installCheapMirrorPass, registerMirrorExclude, getMirrorExcludeRoots } from "../utils/cheapMirror.js";
+import { installCheapMirrorPass, registerMirrorExclude, unregisterMirrorExclude, getMirrorExcludeRoots } from "../utils/cheapMirror.js";
 import { getDebugParams, applySceneAblation } from "../utils/debugParams.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
@@ -990,6 +990,7 @@ function buildDeckRecordTexture() {
   canvas.height = size;
   const ctx = canvas.getContext("2d");
   const c = size / 2;
+  const rng = makeArenaRng(0xdec0de);
 
   // * Cap UVs put the disc edge at r = size/2, so draw to that radius, not the corner.
   ctx.fillStyle = "#07060c";
@@ -1017,6 +1018,18 @@ function buildDeckRecordTexture() {
   ctx.beginPath();
   ctx.arc(c, c, c * 0.97, 0, Math.PI * 2);
   ctx.fill();
+  // Sparse radial pressing scratches catch booth light without flattening the grooves.
+  ctx.strokeStyle = "rgba(150, 130, 180, 0.13)";
+  ctx.lineWidth = 0.7;
+  for (let i = 0; i < 14; i += 1) {
+    const a = rng() * Math.PI * 2;
+    const r0 = c * (0.36 + rng() * 0.25);
+    const r1 = Math.min(c * 0.96, r0 + c * (0.08 + rng() * 0.22));
+    ctx.beginPath();
+    ctx.moveTo(c + Math.cos(a) * r0, c + Math.sin(a) * r0);
+    ctx.lineTo(c + Math.cos(a + 0.015) * r1, c + Math.sin(a + 0.015) * r1);
+    ctx.stroke();
+  }
 
   // * Paper label + run-out ring. Warm off-white so the booth neon tints it.
   ctx.fillStyle = "#d8cfc2";
@@ -1028,6 +1041,23 @@ function buildDeckRecordTexture() {
   ctx.beginPath();
   ctx.arc(c, c, c * 0.28, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(c, c, c * 0.32, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = "#51435f";
+  ctx.font = "bold 15px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("CART", c, c - 15);
+  ctx.fillText("RAVE", c, c + 15);
+  for (let i = 0; i < 150; i += 1) {
+    const a = rng() * Math.PI * 2;
+    const r = Math.sqrt(rng()) * c * 0.32;
+    ctx.fillStyle = i % 3 === 0 ? "rgba(255,255,255,0.18)" : "rgba(45,32,55,0.10)";
+    ctx.fillRect(c + Math.cos(a) * r, c + Math.sin(a) * r, 1 + rng() * 2, 1);
+  }
+  ctx.restore();
 
   // * Spindle hole.
   ctx.fillStyle = "#0a0810";
@@ -1781,6 +1811,9 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
   const deckRecordGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.006, 32);
   const deckRecordMat = createPhysicalMaterial({
     map: deckRecordTex,
+    emissiveMap: deckRecordTex,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.32,
     color: 0xffffff,
     roughness: 0.44,
     metalness: 0.2,
@@ -2026,6 +2059,8 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
   const boothGroups = [];
   const fogSprites = [];
   const boothBodies = [];
+  /** @type {THREE.BufferGeometry[]} */
+  const chevronGeometries = [];
 
   for (let i = 0; i < 4; i += 1) {
     const angle = angles[i];
@@ -2111,8 +2146,10 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     // * Runway chevrons on the deck — point toward the dancefloor (local -Z).
     if (!isLowQualityMode()) {
       for (let c = 0; c < 4; c += 1) {
+        const chevGeo = new THREE.BoxGeometry(1.0 - c * 0.14, 0.05, 0.16);
+        chevronGeometries.push(chevGeo);
         const chev = new THREE.Mesh(
-          new THREE.BoxGeometry(1.0 - c * 0.14, 0.05, 0.16),
+          chevGeo,
           neonMat,
         );
         chev.position.set(0, edgeY + 0.02, -pd * 0.2 - c * 0.5);
@@ -2468,7 +2505,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
 
   // * Collapse per-booth neon rails / gear / chassis / panels into one draw per material.
   for (let bi = 0; bi < boothGroups.length; bi += 1) {
-    mergeStaticMeshesByMaterial(boothGroups[bi], { deep: true });
+    mergeStaticMeshesByMaterial(boothGroups[bi], { deep: true, disposeSourceGeometry: false });
   }
 
   /**
@@ -2501,6 +2538,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     boothGroups,
     fogSprites,
     boothBodies,
+    chevronGeometries,
     trussMeshes: [trussLegMesh, trussBraceMesh],
     updateFog,
     sharedGeometries: [
@@ -3113,6 +3151,12 @@ export async function initArena(scene, world, config, options = {}) {
   recordLabelCtx.fillStyle = "rgba(255,255,255,0.95)";
   drawArcText("CART RAVE", labelTextR, -Math.PI / 2, 3);
   drawArcText("CART RAVE", labelTextR, Math.PI / 2, 3);
+  recordLabelCtx.font = "bold 15px system-ui, Segoe UI, sans-serif";
+  recordLabelCtx.lineWidth = 2;
+  recordLabelCtx.strokeStyle = "rgba(255,255,255,0.25)";
+  recordLabelCtx.fillStyle = "rgba(0,0,0,0.58)";
+  drawArcText("SIDE A", labelTextR, -Math.PI / 4, 1.5);
+  drawArcText("33 RPM", labelTextR, Math.PI * 0.75, 1.5);
   recordLabelCtx.restore();
 
   // * Two stars as separators in the wordmark ring, filling the gaps the text leaves.
@@ -3125,6 +3169,29 @@ export async function initArena(scene, world, config, options = {}) {
     const sy = labelCy + Math.sin(a) * labelTextR;
     drawStar(sx, sy, starOuter, starInner, a);
   }
+  const labelWearRng = makeArenaRng(0x1abe1);
+  const labelInnerSq = labelInnerPx * labelInnerPx;
+  const labelRadialSpan = labelR * labelR - labelInnerSq;
+  recordLabelCtx.save();
+  recordLabelCtx.globalCompositeOperation = "source-atop";
+  for (let i = 0; i < 1200; i += 1) {
+    const a = labelWearRng() * Math.PI * 2;
+    const r = Math.sqrt(labelInnerSq + labelWearRng() * labelRadialSpan);
+    recordLabelCtx.fillStyle = i % 3 === 0 ? "rgba(255,255,255,0.12)" : "rgba(30,20,40,0.055)";
+    recordLabelCtx.fillRect(
+      labelCx + Math.cos(a) * r, labelCy + Math.sin(a) * r, 1 + labelWearRng() * 2.5, 1,
+    );
+  }
+  recordLabelCtx.strokeStyle = "rgba(20,12,28,0.10)";
+  for (let i = 0; i < 18; i += 1) {
+    const r = labelInnerPx + labelWearRng() * (labelR - labelInnerPx);
+    const a = labelWearRng() * Math.PI * 2;
+    recordLabelCtx.lineWidth = 0.8 + labelWearRng() * 1.4;
+    recordLabelCtx.beginPath();
+    recordLabelCtx.arc(labelCx, labelCy, r, a, a + 0.025 + labelWearRng() * 0.09);
+    recordLabelCtx.stroke();
+  }
+  recordLabelCtx.restore();
 
   const recordLabelTex = new THREE.CanvasTexture(recordLabelCanvas);
   // Keep the print legible at shallow camera angles, like the adjoining vinyl.
@@ -3870,6 +3937,7 @@ export async function initArena(scene, world, config, options = {}) {
     solidFloorGeo, vinylDetailGeo,
     ...pitDetailGeos,
     ...raveDecor.geos,
+    ...(boothBuild.chevronGeometries || []),
   ];
   if (recordPhysicsGeo) {
     ownedGeometries.push(recordPhysicsGeo);
@@ -3920,6 +3988,9 @@ export async function initArena(scene, world, config, options = {}) {
 
   function dispose() {
     getWebGpuUltraFx()?.disposeCartRaveUltraFx();
+    unregisterMirrorExclude(recordLabelMesh);
+    unregisterMirrorExclude(spindleRingMesh);
+    unregisterMirrorExclude(pitWall);
     const sharedGeos = new Set(boothBuild.sharedGeometries);
     const sharedMats = new Set(boothBuild.sharedMaterials);
     const ownedGeoSet = new Set(ownedGeometries);
@@ -3962,13 +4033,17 @@ export async function initArena(scene, world, config, options = {}) {
     });
 
     if (recordReflector) {
-      // @ts-expect-error THREE duck-typing suppress
-      if (recordReflector.renderTarget) {
+      if (typeof recordReflector.dispose === "function") {
+        recordReflector.dispose();
+      } else {
         // @ts-expect-error THREE duck-typing suppress
-        recordReflector.renderTarget.dispose();
-      }
-      if (recordReflector.material) {
-        disposeMaterial(recordReflector.material);
+        if (recordReflector.renderTarget) {
+          // @ts-expect-error THREE duck-typing suppress
+          recordReflector.renderTarget.dispose();
+        }
+        if (recordReflector.material) {
+          disposeMaterial(recordReflector.material);
+        }
       }
       recordReflector.geometry?.dispose?.();
     }

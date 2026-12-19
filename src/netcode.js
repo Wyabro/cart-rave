@@ -2679,6 +2679,7 @@ function resetNetcodeReconnectState() {
   peerReconnectAttemptCountByConnId.clear();
   netStateBuffer = [];
   hostEpoch += 1;
+  resetClockState(hostClock);
   // * NET-RING-1: reconnect starts a fresh epoch — ring counters restart too.
   resetNetRingCounters();
   lastCartsCache = null;
@@ -2974,11 +2975,12 @@ export function setAuthorityMode(nextIsHost) {
     skipNextPhysicsStep = true;
 
     for (const cart of getAllCarts() || []) {
+      if (!cart) continue;
       cart.body?.wakeUp?.();
       // * CAM-1: non-host display pose must not survive host promote — main.js used to
       // * keep following a frozen `_displayPos` while the body drove on (cart moves,
       // * camera stuck). frameVisuals only refreshes display for non-host local.
-      if (cart) cart._displayReady = false;
+      cart._displayReady = false;
     }
     startHostSendLoop();
     maybeWarnWeakHost();
@@ -3183,9 +3185,6 @@ function applyHostMigration(msg) {
     requestTurnCredentialsAndOpenPeers();
   }
 
-  if (nextIsHost && lastCartsCache) {
-    applyCartsSnapshotToBodies(lastCartsCache);
-  }
   // * Restore open kill credit / combos from the last host snapshot tail (NET-MIG-1).
   // * Poses alone leave lastHitBy empty → post-promote falls mis-credit as self.
   if (nextIsHost && lastAttributionCache) {
@@ -3418,13 +3417,14 @@ export function initNetcode(roomOverride) {
     const previous = partySocket;
     partySocket = null;
     previous.close();
+    P2P.closeAllConnections();
+    clearHostMigrationFirstSnapWait();
     resetNetcodeReconnectState();
   }
 
   if (modeAtConnect === "solo" || modeAtConnect === "testdrive") {
     youConnId = modeAtConnect === "testdrive" ? "local-testdrive-player" : "local-solo-player";
     hostId = youConnId;
-    isHost = true;
     setAuthorityMode(true);
 
     let savedUsername = (storageGet(STORAGE_KEYS.username) || "").trim();
@@ -3699,6 +3699,7 @@ export function initNetcode(roomOverride) {
         } catch {}
         return;
       }
+      const wasHost = isHost;
       const isReconnectHello = helloReceivedThisSession || youConnId !== null;
       if (isReconnectHello) {
         P2P.closeAllConnections();
@@ -3799,7 +3800,11 @@ export function initNetcode(roomOverride) {
         applyCartsSnapshotToBodies(msg.carts);
       }
 
-      setAuthorityMode(Boolean(hostId && youConnId && hostId === youConnId));
+      const nextHelloIsHost = Boolean(hostId && youConnId && hostId === youConnId);
+      setAuthorityMode(nextHelloIsHost);
+      if (wasHost && !nextHelloIsHost) {
+        callbacks.onHostDemoted?.();
+      }
       // * FRIENDS-LEVEL-1: stamp the level latch from the host's store pick BEFORE the
       // * difficulty call below, so the single sendHostRound() it fires carries both.
       adoptFriendsHostLevelFromStore();

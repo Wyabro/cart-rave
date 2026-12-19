@@ -91,8 +91,10 @@ function createLaserBeamMaterial(color, opacity, phase) {
       void main() {
         vUv = uv;
         vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-        vViewNormal = normalize(normalMatrix * normal);
-        vViewDir = normalize(-mvPos.xyz);
+        vec3 n = normalMatrix * normal;
+        vViewNormal = length(n) > 1e-5 ? normalize(n) : vec3(0.0, 0.0, 1.0);
+        vec3 vd = -mvPos.xyz;
+        vViewDir = length(vd) > 1e-5 ? normalize(vd) : vec3(0.0, 0.0, 1.0);
         gl_Position = projectionMatrix * mvPos;
       }
     `,
@@ -107,18 +109,20 @@ function createLaserBeamMaterial(color, opacity, phase) {
       varying vec3 vViewDir;
 
       void main() {
-        float ndv = clamp(abs(dot(normalize(vViewNormal), normalize(vViewDir))), 0.0, 1.0);
+        vec3 n = length(vViewNormal) > 1e-5 ? normalize(vViewNormal) : vec3(0.0, 0.0, 1.0);
+        vec3 v = length(vViewDir) > 1e-5 ? normalize(vViewDir) : vec3(0.0, 0.0, 1.0);
+        float ndv = clamp(abs(dot(n, v)), 0.0, 1.0);
         // * Soft sheath falloff + tight incandescent white centerline core.
-        float sheath = pow(ndv, 1.65);
-        float core = pow(ndv, 6.0);
+        float sheath = pow(max(ndv, 1e-5), 1.65);
+        float core = pow(max(ndv, 1e-5), 6.0);
 
         // * Smooth longitudinal fade: crisp at emitter (v=0), dissolves to 0 before far tip (v=1).
-        float lenFade = pow(smoothstep(1.0, 0.04, vUv.y), 0.95);
+        float lenFade = pow(max(1.0 - smoothstep(0.04, 1.0, vUv.y), 1e-5), 0.95);
         // * Subtle traveling shimmer so beams feel alive in club haze.
         float shimmer = 0.9 + 0.1 * sin(vUv.y * 18.0 - uTime * 4.5 + uPhase);
 
         // * Emitter aperture flare hotspot right at the fixture exit (vUv.y ≈ 0).
-        float aperture = exp(-vUv.y * 58.0) * pow(ndv, 1.35) * 1.25;
+        float aperture = exp(-vUv.y * 58.0) * pow(max(ndv, 1e-5), 1.35) * 1.25;
 
         float sheathAlpha = sheath * lenFade * shimmer * uOpacity;
         float coreAlpha = core * lenFade * uOpacity * 0.95 * uCoreBoost;

@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach, vi } from "vitest";
 import * as THREE from "three";
 import {
   registerMirrorExclude,
+  unregisterMirrorExclude,
   clearMirrorExcludes,
   getMirrorExcludeCount,
   installCheapMirrorPass,
@@ -48,5 +49,22 @@ describe("cheapMirror (cart-first, no skip)", () => {
 
     expect(sawHidden).toBe(true);
     expect(crowd.visible).toBe(true);
+  });
+
+  it("unregisters individual exclude roots safely", () => {
+    const a = new THREE.Group();
+    const b = new THREE.Group();
+    const c = new THREE.Group();
+    registerMirrorExclude(a);
+    registerMirrorExclude(b);
+    unregisterMirrorExclude(null);
+    unregisterMirrorExclude(c);
+    expect(getMirrorExcludeCount()).toBe(2);
+    unregisterMirrorExclude(a);
+    expect(getMirrorExcludeCount()).toBe(1);
+    unregisterMirrorExclude(a);
+    expect(getMirrorExcludeCount()).toBe(1);
+    unregisterMirrorExclude(b);
+    expect(getMirrorExcludeCount()).toBe(0);
   });
 });

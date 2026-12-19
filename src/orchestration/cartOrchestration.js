@@ -419,7 +419,7 @@ export function createCartOrchestration(deps) {
       const finalHex = displayColorHexForSlot(slot);
       const themeId = cart.cartThemeId
         ?? resolveCartThemeForSlot(slot, { youConnId });
-      const cache = cart._materialCache || (cart._materialCache = buildCartMaterialCache(cart.mesh));
+      let cache = cart._materialCache || (cart._materialCache = buildCartMaterialCache(cart.mesh));
       const trimBefore = /** @type {any} */ (cache).emissiveTrimMul ?? 1;
 
       applyThemeColorToCache(cache, themeId, finalHex);
@@ -428,7 +428,11 @@ export function createCartOrchestration(deps) {
       if (theme.patternPolicy !== "disable") {
         const patternId = resolveCartPatternForSlot(slot, { youConnId });
         const allowFoil = slot.kind === "human";
+        const prevFrameMat = cart.mesh.getObjectByName?.("CartFrame")?.material;
         applyCartPattern(cart.mesh, patternId, finalHex, { allowFoil, allowWebGpuTsl: true });
+        if (cart.mesh.getObjectByName?.("CartFrame")?.material !== prevFrameMat) {
+          cache = cart._materialCache = buildCartMaterialCache(cart.mesh);
+        }
         cart.cartPatternId = patternId;
         cart.cartFoilAllowed = allowFoil;
         // * FIX-EMISSIVE — THE live match path. Carts are built by prepareRaveGltfCart with no

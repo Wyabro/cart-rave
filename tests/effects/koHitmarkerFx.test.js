@@ -83,4 +83,15 @@ describe("koHitmarkerFx — AAA pooled KO & ram clash VFX", () => {
     clearKoHitmarkers();
     expect(scene.children.length).toBe(baseCount);
   });
+
+  it("guards against NaN intensity on KO and ram clash bursts", () => {
+    spawnKoWorldHitmarker(scene, 0, 1, 0, 0xff2bd6, Number.NaN);
+    spawnRamClashFx(scene, 1, 1, 0, 0x22e6ff, Number.NaN, true);
+    for (const child of scene.children) {
+      if (child.isGroup) {
+        expect(Number.isFinite(child.children[0].material.uniforms.uIntensity.value)).toBe(true);
+      }
+    }
+    clearKoHitmarkers();
+  });
 });

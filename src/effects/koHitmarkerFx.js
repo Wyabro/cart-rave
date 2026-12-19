@@ -9,6 +9,12 @@ import { emitHeavyRam, updateSparks, clearSparks } from "./heavyRamSparks.js";
 import * as THREE from "three";
 import { isLowQualityMode } from "../utils.js";
 import { getWebGpuTsl, getWebGpuUltraFx } from "../scene.js";
+import { settingsStore } from "../stores/settingsStore.js";
+
+const _reducedMotionQuery = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+function impactFlashesAllowed() {
+  return !_reducedMotionQuery?.matches && settingsStore.getState().impactFlashesEnabled !== false;
+}
 
 const MAX_ACTIVE = 10;
 const MAX_SPARKS_PER_SLOT = 20;
@@ -96,7 +102,7 @@ function makeRingMaterial(color) {
       void main() {
         vec2 p = vUv - 0.5;
         float d = length(p) * 2.0;
-        float angle = atan(p.y, p.x);
+        float angle = (abs(p.x) + abs(p.y) > 1e-5) ? atan(p.y, p.x) : 0.0;
         float disc = 1.0 - smoothstep(0.90, 1.0, d);
 
         // * Radial striations give the shockwave carved 3D energy instead of a plain circle.
@@ -360,7 +366,8 @@ export function spawnKoWorldHitmarker(scene, x, y, z, neonHex = 0xff2bd6, intens
     if ((mode === "2" || mode === "3") && contact) experiment.burst(scene, x, y, z, contact);
   }
   const lowQ = isLowQualityMode();
-  const I = Math.min(1.2, Math.max(0.35, intensity));
+  const safeI = Number.isFinite(intensity) ? intensity : 1;
+  const I = Math.min(1.2, Math.max(0.35, safeI));
   const seed = (_spawnCounter++ * 2654435761) >>> 0;
 
   _color.setHex(neonHex >>> 0);
@@ -414,7 +421,7 @@ export function spawnKoWorldHitmarker(scene, x, y, z, neonHex = 0xff2bd6, intens
 
   scene.add(slot.group);
   activeSlots.push(slot);
-  if (!lowQ) {
+  if (!lowQ && impactFlashesAllowed()) {
     triggerImpactFlashLight(scene, x, y + 0.8, z, _color, 42 * I, 260);
     getWebGpuUltraFx()?.emitCartRaveUltraSparks(x, y + 0.3, z, neonHex, 28, 1.25);
   }
@@ -437,7 +444,8 @@ export function spawnKoWorldHitmarker(scene, x, y, z, neonHex = 0xff2bd6, intens
 export function spawnRamClashFx(scene, x, y, z, neonHex = 0x22e6ff, intensity = 0.7, isBoosting = false, angle = undefined) {
   if (!scene) return;
   const lowQ = isLowQualityMode();
-  const I = Math.min(1.15, Math.max(0.25, intensity)) * (isBoosting ? 1.18 : 0.92);
+  const safeI = Number.isFinite(intensity) ? intensity : 0.7;
+  const I = Math.min(1.15, Math.max(0.25, safeI)) * (isBoosting ? 1.18 : 0.92);
   const seed = (_spawnCounter++ * 1597334677) >>> 0;
 
   _color.setHex(neonHex >>> 0);
@@ -450,7 +458,7 @@ export function spawnRamClashFx(scene, x, y, z, neonHex = 0x22e6ff, intensity = 
   slot.intensity = I;
   slot.gravity = 16.0;
 
-  if (!loadingExperiment) emitHeavyRam(scene, x, y, z, intensity, angle ?? (seed & 0xf) * 0.4);
+  if (!loadingExperiment) emitHeavyRam(scene, x, y, z, safeI, angle ?? (seed & 0xf) * 0.4);
 
   // Single tilted clash ring
   slot.ringA.mat.uniforms.uColor.value.copy(_color);
@@ -486,7 +494,7 @@ export function spawnRamClashFx(scene, x, y, z, neonHex = 0x22e6ff, intensity = 
 
   scene.add(slot.group);
   activeSlots.push(slot);
-  if (!lowQ && isBoosting) {
+  if (!lowQ && isBoosting && impactFlashesAllowed()) {
     triggerImpactFlashLight(scene, x, y + 0.6, z, _color, 26 * I, 180);
     getWebGpuUltraFx()?.emitCartRaveUltraSparks(x, y + 0.2, z, neonHex, 14, 1.0);
   }
@@ -596,7 +604,7 @@ let _impactFlashPeak = 0;
  * @param {number} durationMs
  */
 function triggerImpactFlashLight(scene, x, y, z, color, peakIntensity, durationMs) {
-  if (!scene || isLowQualityMode()) return;
+  if (!scene || isLowQualityMode() || !impactFlashesAllowed()) return;
   // * Only fire when pre-attached by installKoHitmarkerProgramWarmup so mid-round impacts
   // * never add a new PointLight to the scene graph (zero shader recompile).
   if (!_impactFlashLight || _impactFlashLight.parent !== scene) return;
@@ -619,9 +627,13 @@ export function updateKoHitmarkers(now, dt, scene = null, carts = null) {
   stepArenaPulse(dt);
   experiment?.step(dt);
   if (_impactFlashLight && _impactFlashLight.intensity > 0) {
-    const t = Math.min(1, Math.max(0, (now - _impactFlashStartMs) / Math.max(1, _impactFlashDurationMs)));
-    const falloff = (1 - t) * (1 - t);
-    _impactFlashLight.intensity = t >= 1 ? 0 : _impactFlashPeak * falloff;
+    if (!impactFlashesAllowed()) {
+      _impactFlashLight.intensity = 0;
+    } else {
+      const t = Math.min(1, Math.max(0, (now - _impactFlashStartMs) / Math.max(1, _impactFlashDurationMs)));
+      const falloff = (1 - t) * (1 - t);
+      _impactFlashLight.intensity = t >= 1 ? 0 : _impactFlashPeak * falloff;
+    }
   }
   for (let i = activeSlots.length - 1; i >= 0; i -= 1) {
     if (!stepSlot(activeSlots[i], now, dt)) {

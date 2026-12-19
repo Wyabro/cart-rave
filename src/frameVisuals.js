@@ -369,15 +369,19 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       deps.cartAngvelScratch.set(av.x || 0, av.y || 0, av.z || 0);
       deps.updateCartVisuals(c.mesh, deps.cartLinvelScratch, dt, now, deps.cartAngvelScratch);
       if (c.contactShadow) {
-        const bodyY = c._netTargetPos
-          ? c._netTargetPos.y
-          : c.mesh.position.y - deps.CONFIG.cart.visualOffset;
-        ContactShadows.updateCartContactShadow(c.contactShadow, {
-          x: c.mesh.position.x,
-          z: c.mesh.position.z,
-          yaw: ContactShadows.yawFromQuaternion(c.mesh.quaternion),
-          heightAboveFloor: bodyY - ContactShadows.getFloorY(),
-        });
+        if (!c.mesh.visible || c.isSuddenDeathSpectator) {
+          c.contactShadow.visible = false;
+        } else {
+          const bodyY = c._netTargetPos
+            ? c._netTargetPos.y
+            : c.mesh.position.y - deps.CONFIG.cart.visualOffset;
+          ContactShadows.updateCartContactShadow(c.contactShadow, {
+            x: c.mesh.position.x,
+            z: c.mesh.position.z,
+            yaw: ContactShadows.yawFromQuaternion(c.mesh.quaternion),
+            heightAboveFloor: bodyY - ContactShadows.getFloorY(),
+          });
+        }
       }
       // eslint-disable-next-line no-continue
       continue;
@@ -420,12 +424,16 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     deps.cartAngvelScratch.set(_visAngvel.x, _visAngvel.y, _visAngvel.z);
     deps.updateCartVisuals(c.mesh, deps.cartLinvelScratch, dt, now, deps.cartAngvelScratch);
     if (c.contactShadow) {
-      ContactShadows.updateCartContactShadow(c.contactShadow, {
-        x: c.mesh.position.x,
-        z: c.mesh.position.z,
-        yaw: ContactShadows.yawFromQuaternion(c.mesh.quaternion),
-        heightAboveFloor: bodyY - ContactShadows.getFloorY(),
-      });
+      if (!c.mesh.visible || c.isSuddenDeathSpectator) {
+        c.contactShadow.visible = false;
+      } else {
+        ContactShadows.updateCartContactShadow(c.contactShadow, {
+          x: c.mesh.position.x,
+          z: c.mesh.position.z,
+          yaw: ContactShadows.yawFromQuaternion(c.mesh.quaternion),
+          heightAboveFloor: bodyY - ContactShadows.getFloorY(),
+        });
+      }
     }
   }
 
@@ -651,12 +659,17 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     const t = (fovPunchUntil - performance.now()) / 200;
     const punchDeg = deps.getFovPunchDeg?.() ?? 8;
     const targetFov = (deps.camera.userData.baseFov || 55) - (punchDeg * t);
-    if (deps.camera.fov !== targetFov) deps.camera.fov = targetFov;
-    deps.camera.updateProjectionMatrix();
+    if (deps.camera.fov !== targetFov) {
+      deps.camera.fov = targetFov;
+      deps.camera.updateProjectionMatrix();
+    }
   } else {
     const baseFov = deps.camera.userData.baseFov || 55;
-    deps.camera.fov = steady && roundState.phase === "running" ? Math.max(64, baseFov) : baseFov;
-    deps.camera.updateProjectionMatrix();
+    const targetFov = steady && roundState.phase === "running" ? Math.max(64, baseFov) : baseFov;
+    if (deps.camera.fov !== targetFov) {
+      deps.camera.fov = targetFov;
+      deps.camera.updateProjectionMatrix();
+    }
   }
 
   // * Arcade-pass event juice — uniform writes only; shader early-outs when idle.

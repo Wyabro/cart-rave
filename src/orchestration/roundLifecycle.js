@@ -231,6 +231,8 @@ export function createRoundLifecycle(deps) {
   let podiumConfettiFiredKey = null;
   let podiumChallengesRecordedKey = null;
   let lastRoundEndedInSuddenDeath = false;
+  /** @type {{ startedAtMs: number, spectators: Array<any | null> } | null} */
+  let pendingRejectedSuddenDeathSnapshot = null;
   let podiumCameraKey = null;
   let podiumPhaseEnteredAtMs = 0;
   let podiumWinnerCamSkipped = false;
@@ -962,6 +964,19 @@ function endRound(scoringSlot = null) {
   // * below (SD branch), so `sd_win` would otherwise never be creditable.
   lastRoundEndedInSuddenDeath = suddenDeathActive;
   if (suddenDeathActive) {
+    // * Snapshot live SD + spectator state so a server podium-reject can restore it.
+    const allCarts = getAllCartsRef() || [];
+    pendingRejectedSuddenDeathSnapshot = {
+      startedAtMs: endStartedAtMs,
+      spectators: allCarts.map((cart) => (cart ? {
+        cart,
+        isSuddenDeathSpectator: Boolean(cart.isSuddenDeathSpectator),
+        meshVisible: cart.mesh ? Boolean(cart.mesh.visible) : true,
+        colliderEnabled: cart.collider?.isEnabled ? Boolean(cart.collider.isEnabled()) : true,
+        bodyEnabled: cart.body?.isEnabled ? Boolean(cart.body.isEnabled()) : true,
+        respawnAtMs: cart.respawnAtMs ?? null,
+      } : null)),
+    };
     // * Sudden Death winner — first to score wins instantly. A null slot here is the
     // * run-6 stalemate timeout: nobody forced a KO, resolve by the standard
     // * most-recent-scoring-hit tiebreak instead of hanging forever.
@@ -971,8 +986,9 @@ function endRound(scoringSlot = null) {
       : GameState.pickTimerWinner(GameState.getRoundScores());
     GameState.setRoundWinnerSlotIndex(sdWinner);
     GameState.setSuddenDeath(false);
-    cleanupSuddenDeathState(getAllCartsRef() || []);
+    cleanupSuddenDeathState(allCarts);
   } else {
+    pendingRejectedSuddenDeathSnapshot = null;
     recordTimerResult(GameState);
   }
   // * PODIUM-DOUBLE-CREDIT-1: quickplay/friends wait for the validated MSG.round
@@ -1153,7 +1169,12 @@ function onHostPlayAgainClick() {
   // * the suppressed call must not re-run rematchResetWorld mid-collider-rebuild
   // * (it would broadcast spawn poses computed against the outgoing arena's ring).
   const rotatesArena = mode === "quickplay" || mode === "friends";
-  if (rotatesArena && getArenaRotationInFlight()) return;
+  if (rotatesArena && getArenaRotationInFlight()) {
+    autoContinuePodiumKey = null;
+    maybeScheduleAutoContinuePodium(500);
+    return;
+  }
+  pendingRejectedSuddenDeathSnapshot = null;
   clearClutchSlowMoLatch();
   cancelLastCartStandingFinish();
   autoContinuePodiumKey = currentPodiumAutoContinueKey();
@@ -1236,6 +1257,7 @@ function onHostPlayAgainClick() {
     soloPauseStartedAtMs = null;
     soloPauseCountdownRemainingMs = null;
     lastRoundEndedInSuddenDeath = false;
+    pendingRejectedSuddenDeathSnapshot = null;
     setIsNewPersonalBest(false);
     clearPodiumPresentation();
   }
@@ -1246,6 +1268,22 @@ function onHostPlayAgainClick() {
 
   function setAutoContinuePodiumKey(key) {
     autoContinuePodiumKey = key;
+  }
+
+  function restoreSuddenDeathOnPodiumReject() {
+    const snap = pendingRejectedSuddenDeathSnapshot;
+    pendingRejectedSuddenDeathSnapshot = null;
+    if (!snap) return;
+    if (GameState.getRoundState().startedAtMs !== snap.startedAtMs) return;
+    GameState.setSuddenDeath(true);
+    for (const entry of snap.spectators) {
+      if (!entry?.cart) continue;
+      entry.cart.isSuddenDeathSpectator = entry.isSuddenDeathSpectator;
+      if (entry.cart.mesh) entry.cart.mesh.visible = entry.meshVisible;
+      if (entry.cart.collider) entry.cart.collider.setEnabled?.(entry.colliderEnabled);
+      if (entry.cart.body) entry.cart.body.setEnabled?.(entry.bodyEnabled);
+      entry.cart.respawnAtMs = entry.respawnAtMs;
+    }
   }
 
   /** @param {{ clear: () => void }} podiumAutoContinue */
@@ -1281,6 +1319,7 @@ function onHostPlayAgainClick() {
     resetPodiumSessionState,
     getSoloPauseStartedAtMs,
     setAutoContinuePodiumKey,
+    restoreSuddenDeathOnPodiumReject,
     removePodiumSkipListeners,
     wirePodiumAutoContinueClear,
   };

@@ -27,6 +27,21 @@ function geometryCompatKey(geo) {
 }
 
 /**
+ * Returns false if `obj` or any ancestor below `root` is hidden.
+ * @param {THREE.Object3D} obj
+ * @param {THREE.Object3D} root
+ * @returns {boolean}
+ */
+function isVisibleWithinRoot(obj, root) {
+  let cur = obj;
+  while (cur && cur !== root) {
+    if (!cur.visible) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
+
+/**
  * @param {THREE.Object3D} root Group whose static mesh descendants should be merged.
  * @param {{
  *   deep?: boolean,
@@ -51,6 +66,7 @@ export function mergeStaticMeshesByMaterial(root, opts = {}) {
       if (/** @type {any} */ (mesh).isInstancedMesh) return;
       if (mesh.userData?.noMerge) return;
       if (mesh === root) return;
+      if (!isVisibleWithinRoot(mesh, root)) return;
       meshes.push(mesh);
     });
   } else {
@@ -59,6 +75,7 @@ export function mergeStaticMeshesByMaterial(root, opts = {}) {
       if (!mesh.isMesh) continue;
       if (/** @type {any} */ (mesh).isInstancedMesh) continue;
       if (mesh.userData?.noMerge) continue;
+      if (!mesh.visible) continue;
       meshes.push(mesh);
     }
   }

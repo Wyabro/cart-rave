@@ -445,6 +445,34 @@ function syncPostFxButtonState(enabled) {
   elements.postFxBtn.classList.toggle("esc-btn--fx-off", !enabled);
 }
 
+function syncAnnouncerVoiceButtonState(enabled) {
+  if (!elements.announcerVoiceBtn) return;
+  elements.announcerVoiceBtn.textContent = enabled ? "ANNOUNCER: ON" : "ANNOUNCER: OFF";
+  elements.announcerVoiceBtn.classList.toggle("esc-btn--off", !enabled);
+}
+
+function syncAnnouncerCalloutsButtonState(enabled) {
+  if (!elements.announcerCalloutsBtn) return;
+  elements.announcerCalloutsBtn.textContent = enabled ? "CALLOUTS: ON" : "CALLOUTS: OFF";
+  elements.announcerCalloutsBtn.classList.toggle("esc-btn--off", !enabled);
+}
+
+function syncSteadyCameraButtonState() {
+  if (!elements.steadyCameraBtn) return;
+  const enabled = settingsStore.getState().steadyCamera;
+  elements.steadyCameraBtn.textContent = enabled ? "STEADY CAMERA: ON" : "STEADY CAMERA: OFF";
+  elements.steadyCameraBtn.classList.toggle("is-active", enabled);
+  elements.steadyCameraBtn.setAttribute("aria-pressed", String(enabled));
+}
+
+function syncTurnSensitivityState() {
+  if (!elements.turnInput || !elements.turnPercent) return;
+  elements.turnInput.value = String(settingsStore.getState().turnSensitivity);
+  const text = `${elements.turnInput.value}%`;
+  elements.turnPercent.textContent = text;
+  elements.turnInput.setAttribute("aria-valuetext", text);
+}
+
 /**
  * Syncs Esc overlay audio controls with given volumes.
  * @param {boolean} isMuted
@@ -522,6 +550,10 @@ export function show() {
       && (_options.getFxPassEnabled ? _options.getFxPassEnabled() : true),
     );
     syncImpactFlashesButtonState(settingsStore.getState().impactFlashesEnabled !== false);
+    syncTurnSensitivityState();
+    syncAnnouncerVoiceButtonState(settingsStore.getState().announcerVoiceEnabled);
+    syncAnnouncerCalloutsButtonState(settingsStore.getState().announcerCalloutsEnabled);
+    syncSteadyCameraButtonState();
 
     if (typeof _hudContext.updateMenuButtonVisibility === "function") {
       _hudContext.updateMenuButtonVisibility(menuVisible);
@@ -655,14 +687,12 @@ export function init(options = {}, hudContext = {}) {
   turn.setAttribute("aria-label", "Turn sensitivity");
   turn.title = "Lower values give wider turns. 100% restores default steering.";
   const percent = document.createElement("span");
-  const showTurn = () => {
-    percent.textContent = turn.value + "%";
-    turn.setAttribute("aria-valuetext", percent.textContent);
-  };
-  showTurn();
+  elements.turnInput = turn;
+  elements.turnPercent = percent;
+  syncTurnSensitivityState();
   turn.addEventListener("input", () => {
     settingsStore.getState().setTurnSensitivity(turn.valueAsNumber);
-    showTurn();
+    syncTurnSensitivityState();
   });
   // Gamepad navigation sends synthetic arrows without native range behavior.
   turn.addEventListener("keydown", (event) => {
@@ -776,11 +806,6 @@ export function init(options = {}, hudContext = {}) {
   const togglesGrid = document.createElement("div");
   togglesGrid.className = "esc-toggle-grid";
 
-  const syncAnnouncerVoiceButtonState = (enabled) => {
-    if (!elements.announcerVoiceBtn) return;
-    elements.announcerVoiceBtn.textContent = enabled ? "ANNOUNCER: ON" : "ANNOUNCER: OFF";
-    elements.announcerVoiceBtn.classList.toggle("esc-btn--off", !enabled);
-  };
   elements.announcerVoiceBtn = document.createElement("button");
   elements.announcerVoiceBtn.type = "button";
   elements.announcerVoiceBtn.className = "esc-btn cc-btn cc-btn--ghost";
@@ -792,11 +817,6 @@ export function init(options = {}, hudContext = {}) {
     animateTogglePop(elements.announcerVoiceBtn);
   });
 
-  const syncAnnouncerCalloutsButtonState = (enabled) => {
-    if (!elements.announcerCalloutsBtn) return;
-    elements.announcerCalloutsBtn.textContent = enabled ? "CALLOUTS: ON" : "CALLOUTS: OFF";
-    elements.announcerCalloutsBtn.classList.toggle("esc-btn--off", !enabled);
-  };
   elements.announcerCalloutsBtn = document.createElement("button");
   elements.announcerCalloutsBtn.type = "button";
   elements.announcerCalloutsBtn.className = "esc-btn cc-btn cc-btn--ghost";
@@ -911,19 +931,14 @@ export function init(options = {}, hudContext = {}) {
   advancedDisclosure.appendChild(advancedSummary);
 
   const steady = document.createElement("button");
+  elements.steadyCameraBtn = steady;
   steady.type = "button";
   steady.className = "esc-btn cc-btn cc-btn--ghost";
   steady.title = "Higher, wider view with a level horizon. No camera shake or impact zoom.";
-  function syncSteadyCamera() {
-    const enabled = settingsStore.getState().steadyCamera;
-    steady.textContent = enabled ? "STEADY CAMERA: ON" : "STEADY CAMERA: OFF";
-    steady.classList.toggle("is-active", enabled);
-    steady.setAttribute("aria-pressed", String(enabled));
-  }
-  syncSteadyCamera();
+  syncSteadyCameraButtonState();
   steady.addEventListener("click", () => {
     settingsStore.getState().setSteadyCamera(!settingsStore.getState().steadyCamera);
-    syncSteadyCamera();
+    syncSteadyCameraButtonState();
   });
   wireEscButtonFeedback(steady);
 

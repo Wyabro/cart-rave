@@ -947,7 +947,7 @@ export function runGameLoop(loopState, callbacks) {
     }
 
     try {
-      let dt = (now - loopState.lastT) / 1000;
+      let dt = Math.max(0, (now - loopState.lastT) / 1000);
       loopState.lastT = now;
       // * Netcode-harness loop-liveness counters (tools/netharness.mjs) — lets the rig tell a
       // * starved/throttled joiner loop from a real netcode stall. Off unless ?nettest set the

@@ -1890,6 +1890,28 @@ export function init(options) {
   _lastTimeBeatSecond = null;
   _wasSuddenDeath = false;
   _boostDisplay = null;
+  _hudDirectiveId = null;
+  _hudDirectiveFillTenths = -1;
+  _edgeDangerQ = -1;
+  _edgeDangerTQ = -1;
+  _edgeDangerRQ = -1;
+  _edgeDangerBQ = -1;
+  _edgeDangerLQ = -1;
+  _edgeDangerRgb = "";
+  _edgeDangerActive = null;
+  _prevComboTier = 0;
+  if (_impactFrameTimerId != null) {
+    clearTimeout(_impactFrameTimerId);
+    _impactFrameTimerId = null;
+  }
+  if (elements.scoreBoxes) {
+    for (const entry of elements.scoreBoxes) {
+      if (entry?.dizzyTimeoutId) {
+        clearTimeout(entry.dizzyTimeoutId);
+        entry.dizzyTimeoutId = null;
+      }
+    }
+  }
   _zoneScoringActive = false;
   _hudZoneKey = "";
   _hudZoneFillTenths = -1;
@@ -2787,7 +2809,6 @@ export function update({
     if (elements.readyBtn) elements.readyBtn.style.display = "none";
     if (elements.feed) elements.feed.style.display = "none";
     if (elements.lobbyScreen) elements.lobbyScreen.hidden = true;
-    scheduleHudLayoutSync();
     return;
   }
 
@@ -2810,7 +2831,6 @@ export function update({
   updateComboWidget();
   updateBoostWidget(roundState);
   updateConnectionPill();
-  scheduleHudLayoutSync();
 }
 
 /** Shows the RECONNECTING pill only for mid-session socket loss in online modes. */
@@ -3729,6 +3749,12 @@ export function hideGameplayElements() {
   setArenaSplashVisible(false);
   // * Living Store directive chip — only driven from frameVisuals (path 2).
   setHudDirective(null, 0);
+  // * Blue Light Special zone chip & scoring gate — also driven from frameVisuals (path 2).
+  setHudZone(null);
+  if (elements.attack) {
+    elements.attack.hidden = true;
+    elements.attack.lastNotice = null;
+  }
   // * Center Stage: toast + any staged event; hide() runs so opacity class drops.
   resetStage();
   if (_toastTimeoutId) {

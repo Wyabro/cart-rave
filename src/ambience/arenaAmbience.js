@@ -95,6 +95,7 @@ let activeArenaId = null;
 /** @type {ReturnType<typeof setInterval> | null} Hype-layer decay pusher. */
 let hypeTickId = null;
 let sdTensionActive = false;
+let lastHypeLevel = 0;
 const excitement = createExcitementMeter();
 
 /** How often the decay glides the hype layer down between bumps. */
@@ -148,11 +149,15 @@ export function startArenaAmbience(arenaId) {
   AudioManager.playAmbience(layers.bed, { fadeMs: 1600 });
   if (layers.hype) {
     // Hype layer idles at level 0 until excitement pushes it up.
+    lastHypeLevel = 0;
     AudioManager.playAmbience(layers.hype, { fadeMs: 200, level: 0 });
     hypeTickId = setInterval(() => {
+      const next = excitement.valueAt(nowMs());
+      if (Math.abs(next - lastHypeLevel) < 0.001) return;
+      lastHypeLevel = next;
       AudioManager.setAmbienceLevel(
         layers.hype,
-        excitement.valueAt(nowMs()),
+        next,
         HYPE_TICK_MS,
       );
     }, HYPE_TICK_MS);
@@ -166,6 +171,7 @@ export function stopArenaAmbience() {
     hypeTickId = null;
   }
   excitement.reset();
+  lastHypeLevel = 0;
   sdTensionActive = false;
   activeArenaId = null;
   AudioManager.stopAllAmbience(700);
@@ -180,6 +186,7 @@ export function bumpCrowdExcitement(amount) {
   const layers = activeArenaId ? ARENA_AMBIENCE[activeArenaId] : null;
   if (!layers?.hype) return;
   const level = excitement.bump(amount, nowMs());
+  lastHypeLevel = level;
   // Fast attack — the roar should land with the moment, not the next tick.
   AudioManager.setAmbienceLevel(layers.hype, level, 220);
 }

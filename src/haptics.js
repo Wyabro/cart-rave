@@ -9,6 +9,8 @@ const RUMBLE_PRIORITY = { menuFocus: 1, menuConfirm: 2, test: 3, gameplay: 4 };
 
 let controllerRumbleEnabled = storageGet(STORAGE_KEYS.controllerRumble) === "true";
 let selectedDualSenseHid = null;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let hidStopTimer = null;
 let activeRumbleUntil = 0;
 let activeRumblePriority = 0;
 let lastMenuFocusAt = -Infinity;
@@ -155,10 +157,21 @@ async function sendDualSenseHidRumble(pads, strong, weak, duration, targetIndex)
   ));
   if (!pad || !selectedDualSenseHid || !hasDualSenseRumbleReport(selectedDualSenseHid)) return false;
   try {
-    if (!selectedDualSenseHid.opened) await selectedDualSenseHid.open();
-    await selectedDualSenseHid.sendReport(DUALSENSE_USB_OUTPUT_REPORT_ID, dualSenseUsbRumbleData(strong, weak));
-    setTimeout(() => {
-      selectedDualSenseHid?.sendReport?.(DUALSENSE_USB_OUTPUT_REPORT_ID, dualSenseUsbRumbleData(0, 0)).catch?.(() => {});
+    const dev = selectedDualSenseHid;
+    if (!dev.opened) await dev.open();
+    await dev.sendReport(DUALSENSE_USB_OUTPUT_REPORT_ID, dualSenseUsbRumbleData(strong, weak));
+    if (hidStopTimer != null) {
+      clearTimeout(hidStopTimer);
+      hidStopTimer = null;
+    }
+    hidStopTimer = setTimeout(() => {
+      hidStopTimer = null;
+      if (selectedDualSenseHid !== dev) return;
+      try {
+        dev.sendReport?.(DUALSENSE_USB_OUTPUT_REPORT_ID, dualSenseUsbRumbleData(0, 0))?.catch?.(() => {});
+      } catch {
+        // * Device may have disconnected between start and stop report.
+      }
     }, duration);
     return true;
   } catch {
@@ -189,12 +202,16 @@ async function controllerPulse(strong, weak, durationMs, priority, targetIndex =
  * device only after the player presses the Settings button.
  */
 export async function enableControllerRumble() {
+  const isSuppressedByHigherPriority = () => (
+    RUMBLE_PRIORITY.test < activeRumblePriority && nowMs() < activeRumbleUntil
+  );
   let status = currentStatus();
   if (status.kind === "standard") {
     setControllerRumbleEnabled(true);
+    const suppressed = isSuppressedByHigherPriority();
     const ok = await controllerPulse(0.45, 0.7, 90, RUMBLE_PRIORITY.test);
-    if (!ok) setControllerRumbleEnabled(false);
-    return { ok, status: currentStatus() };
+    if (!ok && !suppressed) setControllerRumbleEnabled(false);
+    return { ok: ok || suppressed, status: currentStatus() };
   }
   if (status.kind !== "hid-ready") {
     const hid = hidApi();
@@ -212,9 +229,10 @@ export async function enableControllerRumble() {
     if (status.kind !== "hid-ready") return { ok: false, status };
   }
   setControllerRumbleEnabled(true);
+  const suppressed = isSuppressedByHigherPriority();
   const ok = await controllerPulse(0.45, 0.7, 90, RUMBLE_PRIORITY.test);
-  if (!ok) setControllerRumbleEnabled(false);
-  return { ok, status: currentStatus() };
+  if (!ok && !suppressed) setControllerRumbleEnabled(false);
+  return { ok: ok || suppressed, status: currentStatus() };
 }
 
 /** Menu-only: never invokes navigator.vibrate. @param {number | undefined} gamepadIndex */
@@ -249,6 +267,10 @@ if (typeof window !== "undefined") {
 export const __TEST_ONLY__ = {
   dualSenseUsbRumbleData,
   reset() {
+    if (hidStopTimer != null) {
+      clearTimeout(hidStopTimer);
+      hidStopTimer = null;
+    }
     controllerRumbleEnabled = false;
     selectedDualSenseHid = null;
     activeRumbleUntil = 0;

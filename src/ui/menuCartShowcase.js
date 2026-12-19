@@ -31,6 +31,8 @@ export function createMenuCartShowcase({ getMenuVisible }) {
   /** @type {Promise<void> | null} */
   let mountPromise = null;
   let suspended = false;
+  let disposed = false;
+  let mountGen = 0;
   let mountedAtMs = 0;
   let feintActive = false;
   const holder = document.getElementById("cr-menu-cart-holder");
@@ -97,6 +99,7 @@ export function createMenuCartShowcase({ getMenuVisible }) {
   document.addEventListener("visibilitychange", onVisibilityChange);
 
   function disposePreview() {
+    mountGen += 1;
     resetPointer({ immediate: true });
     if (feintActive) {
       recordDiagEvent("attract", "menuCartFeintEnd", { reason: "unmounted" });
@@ -136,14 +139,15 @@ export function createMenuCartShowcase({ getMenuVisible }) {
 
   /** @param {number} nowMs */
   function mount(nowMs) {
-    if (!(holder instanceof HTMLElement) || preview || mountPromise) return;
+    if (disposed || suspended || !(holder instanceof HTMLElement) || preview || mountPromise) return;
     const look = loadPlayerCustomization();
     const startMs = nowMs;
+    const gen = ++mountGen;
     mountPromise = import("./cartPreview.js")
       .then(({ CartPreview }) => {
-        if (preview) return;
+        if (disposed || gen !== mountGen || preview) return;
         if (!(holder instanceof HTMLElement)) return;
-        if (!getMenuVisible() || window.innerWidth <= 1024 || getQualityTier() === "low") return;
+        if (suspended || !getMenuVisible() || window.innerWidth <= 1024 || getQualityTier() === "low") return;
         preview = new CartPreview();
         // * Set fields before init starts its one GLTF load, avoiding a second
         // * short-lived clone when the saved mirror style is not the default.
@@ -154,16 +158,12 @@ export function createMenuCartShowcase({ getMenuVisible }) {
         if (pointerActive) preview.setPointerParallax(pointerX, pointerY);
         mountedAtMs = startMs;
         recordDiagEvent("attract", "menuCartMount", { tier: getQualityTier() });
-        if (suspended) {
-          preview.pause();
-          hide();
-        }
       })
       .catch((err) => {
-        console.warn("[menuCartShowcase] CartPreview load failed:", err);
+        if (!disposed) console.warn("[menuCartShowcase] CartPreview load failed:", err);
       })
       .finally(() => {
-        mountPromise = null;
+        if (gen === mountGen) mountPromise = null;
       });
   }
 
@@ -173,7 +173,7 @@ export function createMenuCartShowcase({ getMenuVisible }) {
    * @param {number} nowMs
    */
   function render(nowMs) {
-    if (suspended) return;
+    if (disposed || suspended) return;
     if (!hasEligibleViewport()) {
       disposePreview();
       hide();
@@ -194,6 +194,7 @@ export function createMenuCartShowcase({ getMenuVisible }) {
 
   /** @param {boolean} next */
   function setSuspended(next) {
+    if (disposed) return;
     suspended = Boolean(next);
     if (suspended) {
       resetPointer({ immediate: true });
@@ -219,6 +220,7 @@ export function createMenuCartShowcase({ getMenuVisible }) {
   }
 
   const onCustomizationChanged = (event) => {
+    if (disposed) return;
     const detail = /** @type {CustomEvent<ReturnType<typeof loadPlayerCustomization>>} */ (event).detail;
     syncLook(detail ?? loadPlayerCustomization());
   };
@@ -229,6 +231,8 @@ export function createMenuCartShowcase({ getMenuVisible }) {
     setSuspended,
     release,
     dispose() {
+      disposed = true;
+      suspended = true;
       menuRoot?.removeEventListener("pointermove", onPointerMove);
       menuRoot?.removeEventListener("pointerleave", onPointerLeave);
       window.removeEventListener("blur", onWindowBlur);

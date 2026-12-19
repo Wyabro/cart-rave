@@ -138,12 +138,16 @@ export function createLaserBeamTsl(colorHex, opacity, phase) {
 
   const outNode = Fn(() => {
     const vUv = uv();
-    const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
-    const sheath = pow(ndv, float(1.65));
-    const core = pow(ndv, float(6.0));
-    const lenFade = pow(smoothstep(1.0, 0.04, vUv.y), float(0.95));
+    const nLen = length(normalView);
+    const vLen = length(positionViewDirection);
+    const safeN = select(nLen.greaterThan(1e-5), normalView.div(max(nLen, float(1e-5))), vec3(0.0, 0.0, 1.0));
+    const safeV = select(vLen.greaterThan(1e-5), positionViewDirection.div(max(vLen, float(1e-5))), vec3(0.0, 0.0, 1.0));
+    const ndv = clamp(abs(dot(safeN, safeV)), 0.0, 1.0);
+    const sheath = pow(max(ndv, float(1e-5)), float(1.65));
+    const core = pow(max(ndv, float(1e-5)), float(6.0));
+    const lenFade = pow(max(float(1.0).sub(smoothstep(0.04, 1.0, vUv.y)), float(1e-5)), float(0.95));
     const shimmer = float(0.9).add(float(0.1).mul(sin(vUv.y.mul(18.0).sub(u.uTime.mul(4.5)).add(u.uPhase))));
-    const aperture = exp(vUv.y.mul(-58.0)).mul(pow(ndv, float(1.35))).mul(1.25);
+    const aperture = exp(vUv.y.mul(-58.0)).mul(pow(max(ndv, float(1e-5)), float(1.35))).mul(1.25);
 
     const sheathAlpha = sheath.mul(lenFade).mul(shimmer).mul(u.uOpacity);
     const coreAlpha = core.mul(lenFade).mul(u.uOpacity).mul(0.95).mul(u.uCoreBoost);
@@ -194,7 +198,7 @@ export function createRamBoostStreakTsl(isCore) {
 
     const tFast = u.uTime.mul(14.0).add(u.uSeed);
     const slip = float(0.68).add(float(0.32).mul(sin(along.mul(10.0).sub(tFast).add(around.mul(6.28318)))));
-    const tailFade = smoothstep(0.0, 0.22, along).mul(smoothstep(1.0, 0.72, along));
+    const tailFade = smoothstep(0.0, 0.22, along).mul(float(1.0).sub(smoothstep(0.72, 1.0, along)));
     const body = tailFade.mul(lifeFade);
 
     const chargedFlag = step(0.5, u.uCharged);
@@ -235,8 +239,9 @@ export function createKoRingTsl(color) {
 
   const outNode = Fn(() => {
     const p = uv().sub(0.5);
-    const d = length(p).mul(2.0);
-    const angle = atan(p.y, p.x);
+    const pLen = length(p);
+    const d = pLen.mul(2.0);
+    const angle = select(pLen.greaterThan(1e-5), atan(p.y, p.x), float(0.0));
     const disc = float(1.0).sub(smoothstep(0.9, 1.0, d));
 
     const rays = float(0.72).add(float(0.28).mul(sin(angle.mul(12.0).add(u.uSeed.mul(6.28318)))));
@@ -555,7 +560,7 @@ export function createPlanetTsl(map, lightDir, rimColor) {
   const outNode = Fn(() => {
     const ndl = smoothstep(-0.22, 0.78, dot(normalize(normalWorld), u.uLightDir));
     const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
-    const fres = pow(float(1.0).sub(ndv), float(2.8));
+    const fres = pow(max(float(1.0).sub(ndv), float(1e-5)), float(2.8));
     const base = texture(map, uv()).rgb;
     const col = base.mul(float(0.12).add(ndl.mul(0.88))).add(u.uRimColor.mul(fres).mul(0.38).mul(float(0.25).add(ndl.mul(0.75))));
     return vec4(col, float(0.95));
@@ -578,7 +583,7 @@ export function createAtmoTsl(rimColor) {
   });
   const outNode = Fn(() => {
     const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
-    const halo = pow(ndv, float(2.6)).mul(0.42);
+    const halo = pow(max(ndv, float(1e-5)), float(2.6)).mul(0.42);
     return vec4(u.uColor, halo);
   })();
   mat.colorNode = outNode.rgb;
@@ -594,7 +599,7 @@ export function createUfoHullTsl(map, lightDir, rimTint) {
   const outNode = Fn(() => {
     const ndl = float(0.25).add(float(0.75).mul(max(float(0.0), dot(normalize(normalWorld), u.uLightDir))));
     const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
-    const fres = pow(float(1.0).sub(ndv), float(2.4));
+    const fres = pow(max(float(1.0).sub(ndv), float(1e-5)), float(2.4));
     const base = texture(map, uv()).rgb;
     return vec4(base.mul(ndl).add(u.uRimTint.mul(fres).mul(0.45)), float(1.0));
   })();
@@ -622,9 +627,9 @@ export function createVolumetricBeamTsl(baseColor, baseOpacity) {
   const outNode = Fn(() => {
     const vUv = uv();
     const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
-    const edge = pow(ndv, float(1.85));
+    const edge = pow(max(ndv, float(1e-5)), float(1.85));
     const footFade = smoothstep(0.0, 0.15, vUv.y);
-    const topFade = smoothstep(1.0, 0.9, vUv.y);
+    const topFade = float(1.0).sub(smoothstep(0.9, 1.0, vUv.y));
     const distFalloff = float(0.56).add(vUv.y.mul(0.44));
     const wisp = float(0.84).add(float(0.16).mul(sin(vUv.y.mul(12.0).sub(u.uTime.mul(1.8)).add(u.uPhase))));
     const alpha = clamp(edge.mul(footFade).mul(topFade).mul(distFalloff).mul(wisp).mul(u.uOpacity), 0.0, 1.0);
@@ -655,7 +660,7 @@ export function createMoatClubHazeTsl(colors) {
   const outNode = Fn(() => {
     const vUv = uv();
     const ang = atan(positionWorld.z, positionWorld.x);
-    const vEnv = smoothstep(0.0, 0.34, vUv.y).mul(smoothstep(1.0, 0.38, vUv.y));
+    const vEnv = smoothstep(0.0, 0.34, vUv.y).mul(float(1.0).sub(smoothstep(0.38, 1.0, vUv.y)));
     const w1 = float(0.5).add(float(0.5).mul(sin(ang.mul(5.0).add(u.uTime.mul(0.18)).add(sin(ang.mul(3.0).sub(u.uTime.mul(0.11)))))));
     const w2 = float(0.5).add(float(0.5).mul(cos(ang.mul(9.0).sub(u.uTime.mul(0.24)).add(vUv.y.mul(4.5)))));
     const puff = smoothstep(0.22, 0.92, w1.mul(0.6).add(w2.mul(0.4)));
@@ -769,7 +774,7 @@ export function createRecordReflectorTsl(geo, opts) {
   Object.assign(mat, { uniforms: { vinylGain, waveRadius } });
   mat.colorNode = Fn(() => {
     const ndv = clamp(abs(dot(normalize(normalView), normalize(positionViewDirection))), 0.0, 1.0);
-    const fresnel = pow(float(1.0).sub(ndv), float(2.2));
+    const fresnel = pow(max(float(1.0).sub(ndv), float(1e-5)), float(2.2));
     const r = length(vec2(positionLocal.x, positionLocal.y));
     const outerMask = smoothstep(7.2, 10.2, r);
     const groove = float(0.88).add(float(0.12).mul(sin(r.mul(16.0))));
@@ -781,7 +786,7 @@ export function createRecordReflectorTsl(geo, opts) {
     const alignment = abs(dot(radial, eye.div(max(length(eye), 0.001))));
     const phase = r.mul(40);
     const ridge = cos(phase).mul(smoothstep(0.5, 3, fwidth(phase)).oneMinus()).mul(0.5).add(0.5);
-    const gloss = pow(alignment, 12).mul(0.17).add(0.015).mul(ridge.mul(0.8).add(0.2));
+    const gloss = pow(max(alignment, float(1e-5)), 12).mul(0.17).add(0.015).mul(ridge.mul(0.8).add(0.2));
     const hue = mix(vec3(0.08, 0.6, 1), vec3(0.94, 0.08, 0.6), radial.x.mul(0.5).add(0.5));
     const distanceToWave = r.sub(waveRadius);
     const wave = exp(distanceToWave.mul(distanceToWave).mul(-.68)).mul(smoothstep(22.5, 25.8, r).oneMinus());
@@ -803,25 +808,29 @@ export function createRecordReflectorTsl(geo, opts) {
   mesh.userData.isWebGpuReflector = true;
 
   // * Preserve cheapMirror.js cart-first culling around ReflectorNode's internal render.
-  const baseUpdateBefore = reflection.updateBefore.bind(reflection);
-  reflection.updateBefore = function cartFirstReflectorUpdate(frame) {
-    const roots = opts.getExcludeRoots();
-    /** @type {THREE.Object3D[]} */
-    const hidden = [];
-    for (let i = 0; i < roots.length; i += 1) {
-      const root = roots[i];
-      if (!root || !root.visible) continue;
-      root.visible = false;
-      hidden.push(root);
-    }
-    try {
-      return baseUpdateBefore(frame);
-    } finally {
-      for (let i = 0; i < hidden.length; i += 1) {
-        hidden[i].visible = true;
+  const reflectorBase = reflection.reflector;
+  if (typeof reflectorBase?.updateBefore === "function") {
+    const baseUpdateBefore = reflectorBase.updateBefore.bind(reflectorBase);
+    reflectorBase.updateBefore = function cartFirstReflectorUpdate(frame) {
+      const roots = opts.getExcludeRoots();
+      /** @type {THREE.Object3D[]} */
+      const hidden = [];
+      for (let i = 0; i < roots.length; i += 1) {
+        const root = roots[i];
+        if (!root || !root.visible) continue;
+        root.visible = false;
+        hidden.push(root);
       }
-    }
-  };
+      try {
+        return baseUpdateBefore(frame);
+      } finally {
+        for (let i = 0; i < hidden.length; i += 1) {
+          hidden[i].visible = true;
+        }
+      }
+    };
+  }
+  /** @type {any} */ (mesh).dispose = () => reflection.dispose();
 
   return mesh;
 }

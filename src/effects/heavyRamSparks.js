@@ -54,7 +54,7 @@ function enabled() {
 // Both local and replicated clashes carry normalized impulse. Remote events
 // without a contact vector fan out in the direction of the existing clash.
 export function emitHeavyRam(scene, x, y, z, intensity, angle) {
-  if (intensity < 0.8 || !enabled()) return;
+  if (!Number.isFinite(intensity) || intensity < 0.8 || !enabled()) return;
   emit(scene, { x, y: y - .55, z, vx: Math.cos(angle), vz: Math.sin(angle) },
     performance.now(), 20 * intensity);
 }
@@ -83,7 +83,7 @@ export function updateSparks(scene, carts, now) {
     if (!hit || seen.get(cart) === hit) continue;
     seen.set(cart, hit);
     const speed = (hit.vx * hit.dx + hit.vz * hit.dz) / Math.max(.001, Math.hypot(hit.dx, hit.dz));
-    if (speed >= CONFIG.scoring.criticalVelocityThreshold && now - hit.time < 150) {
+    if (Number.isFinite(speed) && speed >= CONFIG.scoring.criticalVelocityThreshold && now - hit.time < 150) {
       emit(scene, hit, now, speed);
     }
   }
@@ -104,7 +104,9 @@ export function updateSparks(scene, carts, now) {
       transform.position.set(hit.x, hit.y + .55 - 11*t*t, hit.z).addScaledVector(direction, t);
       direction.y -= 22*t;
       transform.scale.set(fade, fade * direction.length() * .057, fade);
-      transform.quaternion.setFromUnitVectors(up, direction.normalize());
+      if (direction.lengthSq() > 1e-8) {
+        transform.quaternion.setFromUnitVectors(up, direction.normalize());
+      }
       transform.updateMatrix();
       mesh.setMatrixAt(count++, transform.matrix);
     }

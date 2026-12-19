@@ -37,15 +37,14 @@ function sendErrorLog(error, context = {}) {
 
     if (navigator.sendBeacon) {
       const blob = new Blob([body], { type: "application/json" });
-      navigator.sendBeacon(endpoint, blob);
-    } else {
-      fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body,
-        keepalive: true,
-      }).catch(() => {});
+      if (navigator.sendBeacon(endpoint, blob)) return;
     }
+    fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      keepalive: true,
+    }).catch(() => {});
   } catch {
     // * Never throw from the error reporter itself.
   }
@@ -100,9 +99,12 @@ export function sendErrorLogLimited(error, context = {}) {
   sendErrorLog(error, context);
 }
 
+let globalErrorReportingInstalled = false;
+
 /** Wired once from main() so menu/UI/async errors reach /api/log-error too. */
 export function installGlobalErrorReporting() {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || globalErrorReportingInstalled) return;
+  globalErrorReportingInstalled = true;
 
   window.addEventListener("error", (ev) => {
     // * Resource load errors (script/img/audio) surface as events on the target

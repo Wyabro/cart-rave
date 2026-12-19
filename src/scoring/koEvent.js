@@ -101,7 +101,7 @@ function classifyKoZone(deps, classifyPos) {
  * @param {number} slotIndex Victim slot.
  * @param {{ x: number, y: number, z: number }} p Victim body translation at the fall (depth position).
  * @param {number} nowMs Date.now() / roundNowMs — for the hit window and round-time math.
- * @param {{ classifyPos?: { x: number, y: number, z: number }, creditTimeMs?: number }} [options]
+ * @param {{ classifyPos?: { x: number, y: number, z: number }, creditTimeMs?: number, comboNowMs?: number }} [options]
  * @returns {KOEvent}
  */
 export function buildKOEvent(deps, slotIndex, p, nowMs, options = {}) {
@@ -187,7 +187,8 @@ export function buildKOEvent(deps, slotIndex, p, nowMs, options = {}) {
   // * calculateFallScore; a later migration step moves this into the score reactor).
   if (attackerCart) {
     const decayMs = deps.CONFIG.combo?.decayMs ?? 5000;
-    attackerCart.comboExpiryMs = performance.now() + decayMs;
+    const comboNowMs = Number.isFinite(options.comboNowMs) ? options.comboNowMs : performance.now();
+    attackerCart.comboExpiryMs = comboNowMs + decayMs;
     if (hit.attackerSlotIndex === deps.getLocalSlotIndex()) {
       deps.setLocalCombo?.(attackerCart.comboTier, attackerCart.comboExpiryMs);
     }

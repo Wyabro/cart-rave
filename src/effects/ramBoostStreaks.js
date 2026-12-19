@@ -85,7 +85,13 @@ let sceneRef = null;
  * @param {RamBoostVisualConfig | null | undefined} config
  */
 export function initRamBoostStreaks(scene, config) {
+  for (const s of ramBoostStreaks) {
+    s.group?.parent?.remove(s.group);
+    s.coreMat?.dispose?.();
+    s.glowMat?.dispose?.();
+  }
   for (const s of ramBoostStreakFreeList) {
+    s.group?.parent?.remove(s.group);
     s.coreMat?.dispose?.();
     s.glowMat?.dispose?.();
   }
@@ -221,14 +227,14 @@ function createRamBoostStreakMaterial(isCore) {
         float along = vUv.y;
         float around = vUv.x;
         float isCore = step(0.5, uIsCore);
-        float ends = smoothstep(0.0, 0.1, along) * smoothstep(1.0, 0.82, along);
+        float ends = smoothstep(0.0, 0.1, along) * (1.0 - smoothstep(0.82, 1.0, along));
         float lifeFade = 1.0 - uLife * uLife;
 
         // --- Instant / NPC: sculpted plasma slipstream in cart neon (NaN-safe) ---
         if (uCharged < 0.5) {
           float tFast = uTime * 14.0 + uSeed;
           float slip = 0.68 + 0.32 * sin(along * 10.0 - tFast + around * 6.28318);
-          float tailFade = smoothstep(0.0, 0.22, along) * smoothstep(1.0, 0.72, along);
+          float tailFade = smoothstep(0.0, 0.22, along) * (1.0 - smoothstep(0.72, 1.0, along));
           float body = tailFade * lifeFade;
           float gain = mix(0.88, 1.08, isCore) * (0.82 + 0.28 * slip);
           vec3 col = uColor * gain;
