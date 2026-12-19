@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { getCurrentLevelId } from "./levels/levelManager.js";
+import { getActiveRendererBackend } from "./scene.js";
+import { getQualityTier } from "./utils/qualityMode.js";
 import { RAPIER } from "./physics/rapierInstance.js";
 import { buildCart } from "./carts/cart.js";
 import { normalizeThemeId } from "./carts/cartThemeConfig.js";
@@ -242,9 +244,10 @@ export function shouldWarmCartFrames() {
  *
  * @param {any} cart Cart entity — `cart.mesh` is the empty root to repopulate.
  * @param {THREE.Scene} scene Active scene (contact shadow re-parented here).
+ * @param {boolean} [deferCargoDispose] Keep grocery pipelines through the respawn draw.
  * @returns {void}
  */
-function rebuildCartVisualsIntoRoot(cart, scene) {
+function rebuildCartVisualsIntoRoot(cart, scene, deferCargoDispose = false) {
   if (!cart?.mesh || !scene) return;
 
   // * Build a fresh mesh (rave GLTF instance or procedural cart) and move its children
@@ -308,13 +311,15 @@ function rebuildCartVisualsIntoRoot(cart, scene) {
 
   // * Drop any pre-shatter cargo bays & themed baskets first — leaving them caused double piles
   // * and spill hide only clearing the stale ref while cargo stayed visible.
-  GroceryPool.removeCargoBaysFromMesh(cart.mesh);
+  const usesGlbBasket = isGlbBasket(cart.cartBasketId);
+  GroceryPool.removeCargoBaysFromMesh(cart.mesh, {
+    deferInstanceDispose: deferCargoDispose && !usesGlbBasket,
+  });
   removeThemedBasketFromCart(cart.mesh);
 
   // * Recreate cargoBay visual inside the basket and update cart.cargoBay ref.
   const cargoParams = getBasketCargoParams(cart.mesh);
   const cargoBay = GroceryPool.createCargoBay(cargoParams.hw, cargoParams.hl, cargoParams.rimY);
-  const usesGlbBasket = isGlbBasket(cart.cartBasketId);
   if (cargoBay) {
     cargoBay.name = "cargoBay";
     cargoBay.position.set(
@@ -779,7 +784,8 @@ export function doRespawn(cart, callbacks) {
     const retainFrame = oldFrame?.material;
     cleanupShatter(cart, sceneRef, { deferPartMaterialDispose: true, retainFrame });
     if (cart.mesh && sceneRef) {
-      rebuildCartVisualsIntoRoot(cart, sceneRef);
+      const deferCargoDispose = getQualityTier() === "ultra" && getActiveRendererBackend() === "webgpu";
+      rebuildCartVisualsIntoRoot(cart, sceneRef, deferCargoDispose);
       if (retainFrame) {
         const frame = cart.mesh.getObjectByName?.("CartFrame");
         const fresh = frame?.material;

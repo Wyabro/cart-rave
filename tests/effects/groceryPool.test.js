@@ -3,7 +3,8 @@
 // idle InstancedMesh hiding, NaN guards, oldest-slot eviction, and rematch reset.
 
 import * as THREE from "three";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { getEventListeners } from "node:events";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const colliderCalls = [];
 
@@ -152,6 +153,107 @@ describe("groceryPool QA & upgrades", () => {
     GroceryPool.removeCargoBaysFromMesh(cartRoot);
     for (const spy of imDisposeSpies) expect(spy).toHaveBeenCalledTimes(1);
     for (const spy of geoDisposeSpies) expect(spy).not.toHaveBeenCalled();
+  });
+
+  describe("cargo instance disposal during respawn", () => {
+    const defer = { deferInstanceDispose: true };
+    let root, doc, frames;
+
+    beforeEach(() => {
+      root = new THREE.Group();
+      doc = Object.assign(new EventTarget(), { hidden: false });
+      frames = [];
+      vi.stubGlobal("document", doc);
+      vi.stubGlobal("requestAnimationFrame", callback => frames.push(callback));
+      vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    function mount(cart = root) {
+      const bay = GroceryPool.createCargoBay(0.4, 0.5, 0.35);
+      cart.add(bay);
+      const ids = [], disposed = [];
+      bay.traverse(child => {
+        if (!child.isInstancedMesh) return;
+        ids.push(child.id);
+        child.addEventListener("dispose", () => disposed.push(child.id));
+      });
+      expect(ids).toHaveLength(12); // Six fill meshes and six lower support meshes.
+      return { bay, disposed, ids };
+    }
+
+    it("detaches now, keeps the replacement and releases only old instances on the second frame", () => {
+      const old = mount();
+      const shared = vi.fn();
+      old.bay.traverse(child => {
+        child.geometry?.addEventListener("dispose", shared);
+        child.material?.addEventListener("dispose", shared);
+      });
+      GroceryPool.removeCargoBaysFromMesh(root, defer);
+      expect(old.bay.parent).toBeNull();
+      expect(old.disposed).toEqual([]);
+      const replacement = mount();
+      GroceryPool.setCargoFillCount(replacement.bay, 10);
+      frames[0]();
+      expect(old.disposed).toEqual([]);
+      frames[1]();
+      expect(old.disposed).toEqual(old.ids);
+      expect(shared).not.toHaveBeenCalled();
+      expect(root.getObjectByName("cargoBay")).toBe(replacement.bay);
+      expect(replacement.bay.userData.cargoFillCount).toBe(10);
+      expect(replacement.disposed).toEqual([]);
+      expect(getEventListeners(doc, "visibilitychange")).toHaveLength(0);
+    });
+
+    it("releases the prior batch before scheduling another and ignores stale callbacks after teardown", () => {
+      const first = mount();
+      GroceryPool.removeCargoBaysFromMesh(root, defer);
+      const second = mount();
+      GroceryPool.removeCargoBaysFromMesh(root, defer);
+      expect(first.disposed).toEqual(first.ids);
+      expect(cancelAnimationFrame).toHaveBeenCalledWith(1);
+      frames[0](); // A canceled first callback must not queue another frame.
+      expect(frames).toHaveLength(2);
+      expect(second.disposed).toEqual([]);
+      frames[1]();
+      GroceryPool.removeCargoBaysFromMesh(root);
+      expect(cancelAnimationFrame).toHaveBeenCalledWith(3);
+      frames[2]();
+      expect(second.disposed).toEqual(second.ids);
+      expect(getEventListeners(doc, "visibilitychange")).toHaveLength(0);
+    });
+
+    it.each(["reset", "world replacement", "visibility loss"])("drains all carts on %s", async action => {
+      const other = new THREE.Group();
+      const batches = [mount(), mount(other)];
+      GroceryPool.removeCargoBaysFromMesh(root, defer);
+      GroceryPool.removeCargoBaysFromMesh(other, defer);
+      frames[0]();
+      for (const batch of batches) expect(batch.disposed).toEqual([]);
+      if (action === "reset") GroceryPool.resetSpills();
+      else if (action === "world replacement") await GroceryPool.init(new THREE.Scene(), createMockWorld());
+      else {
+        doc.hidden = true;
+        doc.dispatchEvent(new Event("visibilitychange"));
+      }
+      expect(cancelAnimationFrame).toHaveBeenCalledTimes(2);
+      expect(getEventListeners(doc, "visibilitychange")).toHaveLength(0);
+      frames[1]();
+      frames[2]();
+      expect(frames).toHaveLength(3);
+      for (const batch of batches) expect(batch.disposed).toEqual(batch.ids);
+    });
+
+    it.each(["hidden", "no animation frames"])("releases immediately when %s", condition => {
+      if (condition === "hidden") doc.hidden = true;
+      else vi.stubGlobal("requestAnimationFrame", undefined);
+      const old = mount();
+      GroceryPool.removeCargoBaysFromMesh(root, defer);
+      expect(old.bay.parent).toBeNull();
+      expect(old.disposed).toEqual(old.ids);
+      expect(frames).toHaveLength(0);
+      expect(getEventListeners(doc, "visibilitychange")).toHaveLength(0);
+    });
   });
 
   it("hides idle spill InstancedMeshes, reveals on spill, guards NaN inputs, and hides again on resetSpills", () => {

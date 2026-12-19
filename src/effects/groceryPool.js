@@ -154,6 +154,9 @@ let pool = [];
 /** Count of currently active spilled grocery slots — lets update() early-out when 0. */
 let activeSlotCount = 0;
 
+/** @type {Map<THREE.Object3D, () => void>} At most one detached batch per cart root. */
+const pendingBayDisposals = new Map();
+
 /**
  * * Fixed 30-slot basket fill grid (15 floor · 10 mid · 5 crest).
  * * Hoisted to module scope so populateCargoBay allocates zero grid objects per respawn.
@@ -287,6 +290,7 @@ function disposeLoadedGltfScene(root) {
  * GLBs, InstancedMeshes, or Rapier allocations — use on level swap.
  */
 function clearActiveSlots() {
+  for (const release of pendingBayDisposals.values()) release();
   pendingSpills.length = 0;
   activeSlotCount = 0;
   if (pool.length === 0) return;
@@ -610,24 +614,48 @@ export function hideCargoBay(cartOrBay) {
 /**
  * * Removes every existing cargoBay child from a cart mesh (shatter rebuild hygiene).
  * @param {THREE.Object3D | null | undefined} mesh
+ * @param {{ deferInstanceDispose?: boolean }} [options] Keep the old GPU buffers until a replacement draw.
  */
-export function removeCargoBaysFromMesh(mesh) {
+export function removeCargoBaysFromMesh(mesh, { deferInstanceDispose = false } = {}) {
   if (!mesh) return;
+  pendingBayDisposals.get(mesh)?.();
   /** @type {THREE.Object3D[]} */
   const doomed = [];
   mesh.traverse((child) => {
     if (child !== mesh && child.name === "cargoBay") doomed.push(child);
   });
-  for (const bay of doomed) {
-    bay.parent?.remove(bay);
-    // * Geometries/materials are shared pool assets, but InstancedMesh.dispose()
-    // * frees only the per-bay instanceMatrix/instanceColor GPU buffers.
-    bay.traverse((c) => {
-      if (c instanceof THREE.InstancedMesh) {
-        c.dispose();
-      }
-    });
+  if (!doomed.length) return;
+  for (const bay of doomed) bay.parent?.remove(bay);
+
+  // Geometry and materials stay in the pool. Only release the detached instances.
+  const disposeInstances = () => {
+    for (const bay of doomed) {
+      bay.traverse((child) => {
+        if (child instanceof THREE.InstancedMesh) child.dispose();
+      });
+    }
+  };
+  const doc = globalThis.document;
+  if (!deferInstanceDispose || doc?.hidden || typeof requestAnimationFrame !== "function") {
+    disposeInstances();
+    return;
   }
+
+  // Disposing the last user drops its WebGPU pipelines. Give the new bay a draw
+  // first, even if the respawn occurred between frames. Hidden tabs can stop RAF.
+  let frame = 0;
+  const release = () => {
+    if (pendingBayDisposals.get(mesh) !== release) return;
+    pendingBayDisposals.delete(mesh);
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
+    doc?.removeEventListener?.("visibilitychange", release);
+    disposeInstances();
+  };
+  pendingBayDisposals.set(mesh, release);
+  doc?.addEventListener?.("visibilitychange", release);
+  frame = requestAnimationFrame(() => {
+    if (pendingBayDisposals.get(mesh) === release) frame = requestAnimationFrame(release);
+  });
 }
 
 /**
@@ -1392,6 +1420,7 @@ export function update(_dt, now) {
  * @param {import("@dimforge/rapier3d").World | null | undefined} world Active Rapier physics world.
  */
 function dispose(scene, world) {
+  for (const release of pendingBayDisposals.values()) release();
   pendingSpills.length = 0;
   pendingBays.length = 0;
   activeSlotCount = 0;
