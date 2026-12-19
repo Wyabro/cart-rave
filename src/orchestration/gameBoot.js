@@ -109,6 +109,8 @@ import { dispatchKOEvent } from "../scoring/koReactors.js";
 import { armSpillBoost, grantLifeCargoForSlot, shiftCargoLatchBy, stripLifeCargo } from "../cargoLoad.js";
 import { initBlueLight, getBlueLightView, getZoneWireState, applyZoneWireState } from "../modes/blueLightSpecial.js";
 import { getActiveRulesetId } from "../modes/ruleset.js";
+import { initCheckoutRush, getCheckoutRush } from "../modes/checkoutRound.js";
+import { clearCheckoutVisuals } from "../modes/checkoutVisuals.js";
 import {
   applyRemoteDirective,
   clearDirectiveOnHostMigration,
@@ -143,7 +145,7 @@ import {
   consumeHardStopDiag,
   onPodiumEndRejected,
 } from "../utils/podiumEndLatch.js";
-import { recordDiagEvent } from "../utils/diagnostics.js";
+import { recordDiagEvent, registerDiagProbe } from "../utils/diagnostics.js";
 import { applyDebugCameraPose, getDebugAnimTimeMs, isDebugCameraLocked } from "../utils/debugParams.js";
 import { tickVisualHarnessFrame } from "../utils/visualHarness.js";
 import { menuReturnHref } from "../utils/captureUpload.js";
@@ -418,11 +420,30 @@ export function bootGameSystems(ctx) {
       }
     },
   });
+  initCheckoutRush({
+    isHost: Netcode.getIsHost,
+    getSession: Netcode.detectGameMode,
+    getLevel: getCurrentLevelId,
+    setBotTarget: Simulation.setAiDeliveryTarget,
+    clearVisuals: clearCheckoutVisuals,
+  });
+  registerDiagProbe("checkoutRush", () => {
+    const rush = getCheckoutRush();
+    if (!rush) return null;
+    return {
+      time: rush.time,
+      chaser: rush.chaser,
+      pursued: rush.pursued,
+      slots: rush.slots.map(({ load, message, until }) => ({ load, message, until })),
+      bags: rush.bags.map(({ x, z, owner, former, ready, leaderDrop }) => ({ x, z, owner, former, ready, leaderDrop })),
+    };
+  });
+  const isObjectiveRound = () => getCheckoutRush() !== null || getBlueLightView() !== null;
   initAnnouncerDirector({
     announce,
     getNetSlots: () => Netcode.getNetSlots(),
     getLocalSlotIndex: () => Netcode.strictSlotIndexForConn(Netcode.getYouConnId()),
-    isZoneScoringActive: () => getBlueLightView() !== null,
+    isZoneScoringActive: isObjectiveRound,
     getRemainingRoundMs: () => {
       const rs = GameState.getRoundState();
       if (rs.phase !== "running" || rs.isSuddenDeath || !rs.startedAtMs) return null;
@@ -440,7 +461,7 @@ export function bootGameSystems(ctx) {
   // * one-shot over the DataChannel, and every peer applies/restores the same CONFIG
   // * overrides locally. Ticked per frame from frameVisuals.
   initDirectiveEngine({
-    isZoneScoringActive: () => getBlueLightView() !== null,
+    isZoneScoringActive: isObjectiveRound,
     getIsHost: () => Netcode.getIsHost(),
     sendP2PEvent: (payload) => Netcode.sendP2PEvent(payload),
     announce,

@@ -1,0 +1,206 @@
+import * as THREE from "three";
+import { playCheckoutBag, playCheckoutBell } from "../sfxSynth.js";
+import { settingsStore } from "../stores/settingsStore.js";
+import { createGroceryInstances } from "../effects/groceryPool.js";
+import { playSpillFeedback } from "../effects/spillFeedback.js";
+import { DROP_SECONDS } from "./checkoutRush.js";
+import { bagGeometry, bagPaper, checkoutSign, pickupMap, scannerMap, SCANNER_RIM } from "./checkoutArt.js";
+
+const transform = new THREE.Object3D();
+const item = new THREE.Object3D();
+const gold = new THREE.Color(0xffc62a);
+const loose = new THREE.Color(0xff547c);
+const leaderDrop = new THREE.Color(0x31faff);
+const GOODS = ["baguette", "orange", "soda", "milk"];
+let markers = null;
+
+function dynamic(group, mesh) {
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.count = 0;
+  group.add(mesh);
+  return mesh;
+}
+
+function makeMarkers(scene, state) {
+  const { checkout, bags } = state;
+  const group = new THREE.Group();
+  group.name = "Checkout Rush";
+  const paper = bagPaper();
+  const stock = dynamic(group, new THREE.InstancedMesh(bagGeometry(),
+    new THREE.MeshStandardMaterial({
+      map: paper, emissiveMap: paper, emissive: 0xffffff, emissiveIntensity: .61,
+      roughness: .86, side: THREE.DoubleSide,
+    }), bags.length));
+  const halos = dynamic(group, new THREE.InstancedMesh(new THREE.PlaneGeometry(3, 3).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({
+      map: pickupMap(), transparent: true, toneMapped: false, depthWrite: false,
+    }), bags.length));
+  const map = scannerMap();
+  const size = checkout.radius * map.image.width / SCANNER_RIM;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
+    map, transparent: true, depthWrite: false, toneMapped: false,
+  }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(checkout.x, .055, checkout.z);
+  const sweep = new THREE.Mesh(new THREE.PlaneGeometry(3.53, .077), new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.5, 3, .8), transparent: true, depthWrite: false, toneMapped: false,
+    blending: THREE.AdditiveBlending,
+  }));
+  sweep.rotation.x = -Math.PI / 2;
+  sweep.position.set(checkout.x, .072, checkout.z);
+  sweep.renderOrder = 1;
+  const sign = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: checkoutSign(), depthWrite: false, toneMapped: false, sizeAttenuation: false,
+  }));
+  sign.position.set(checkout.x, 4.4, checkout.z);
+  group.add(floor, sweep, sign);
+  scene.add(group);
+  return {
+    group, stock, halos, floor, sweep, sign, goods: [],
+    hits: state.slots.map(() => ({ x: 0, y: 0, z: 0, start: -1, count: 0, speed: 0, pending: false })),
+    lastCue: 0, lastBank: -1, bankTime: -1,
+  };
+}
+
+export function clearCheckoutVisuals() {
+  if (!markers) return;
+  const { group, stock, halos, floor, sweep, sign, goods } = markers;
+  group.removeFromParent();
+  for (const mesh of [stock, halos, floor, sweep]) mesh.geometry.dispose();
+  for (const obj of [stock, halos, floor, sweep, sign]) {
+    obj.material.map?.dispose();
+    obj.material.dispose();
+  }
+  for (const mesh of goods) mesh.material.dispose();
+  for (const mesh of [stock, halos, ...goods]) mesh.dispose();
+  markers = null;
+}
+
+// Classic already handles the cart impact. Only actual bag loss gets a spill.
+// Keep the loose pieces visual so they cannot knock away the remaining load.
+export function showCheckoutImpact(state, index, pos, dropped) {
+  const hit = markers?.hits[index];
+  const slot = state.slots[index];
+  if (!hit || !slot || !pos || !dropped) return;
+  hit.start = state.time;
+  hit.x = pos.x;
+  hit.y = Math.max(.7, pos.y ?? .7);
+  hit.z = pos.z;
+  hit.count = dropped * 3;
+  hit.speed = Math.hypot(slot.vx, slot.vz);
+  hit.pending = true;
+}
+
+// The shared GLBs can finish loading after the first frame. The sack remains
+// usable throughout. Reserve two flying pieces of each type per active spill.
+function attachGoods(view, count) {
+  while (view.goods.length < GOODS.length) {
+    const mesh = createGroceryInstances(GOODS[view.goods.length], count + view.hits.length * 2);
+    if (!mesh) return;
+    // Keep the shared texture maps. Brighten just the pickup copies on dark vinyl.
+    mesh.material = mesh.material.clone();
+    if (mesh.material instanceof THREE.MeshStandardMaterial) mesh.material.emissiveIntensity = .6;
+    view.goods.push(dynamic(view.group, mesh));
+  }
+}
+
+function pack(mesh, x, y, z, rx, rz, scale) {
+  if (!mesh) return;
+  item.position.set(x, y, z);
+  item.rotation.set(rx, 0, rz, "ZXY");
+  item.scale.setScalar(scale);
+  item.updateMatrix();
+  item.matrix.premultiply(transform.matrix);
+  mesh.setMatrixAt(mesh.count++, item.matrix);
+}
+
+function drawImpacts(view, time, reduced, flashes, eye) {
+  const { goods } = view;
+  for (const hit of view.hits) {
+    if (hit.pending) {
+      hit.pending = false;
+      playSpillFeedback(hit, hit.count, hit.speed, flashes);
+    }
+    const age = time - hit.start;
+    if (reduced || age < 0 || age >= .76) continue;
+    for (let i = 0; i < hit.count; i++) {
+      const mesh = goods[i % GOODS.length];
+      if (!mesh) continue;
+      const a = i * 2.4 + hit.start;
+      const u = Math.min(1, age / (.57 + .06 * (i % 4)));
+      const distance = .28 + u * (1.6 + (i % 3) * .55);
+      const lift = (hit.y + .69) * (1 - u) + (7 + i % 4) * u * (1 - u);
+      item.position.set(hit.x + distance * Math.cos(a), .17 + lift, hit.z + distance * Math.sin(a));
+      // The chase camera can swing through a spill after a hit. Fade only
+      // the cosmetic pieces. Keep the actual bag and its landing mark visible.
+      const clear = eye ? THREE.MathUtils.smoothstep(item.position.distanceToSquared(eye), 1, 4) : 1;
+      if (clear === 0 || u >= 1) continue;
+      item.rotation.set(a + u * 7, u * 5, u * 4);
+      item.scale.setScalar((i % 4 ? 1.08 : .48) * Math.min(1, (1 - u) * 4) * clear);
+      item.updateMatrix();
+      mesh.setMatrixAt(mesh.count++, item.matrix);
+    }
+  }
+}
+
+function scan(view, state, reduced, flashes) {
+  for (const cart of state.slots) {
+    if (cart.cue === "bank" && cart.until > view.lastBank) {
+      view.lastBank = cart.until;
+      view.bankTime = state.time;
+    }
+  }
+  const pulse = flashes ? Math.max(0, 1 - (state.time - view.bankTime) / .4) : 0;
+  view.floor.material.color.setRGB(1.1 + pulse * .55, 1.38 + pulse * .82, 1 + pulse * .4);
+  view.sign.scale.set(.259, .091, 1).multiplyScalar(1 + pulse * .1);
+  view.sweep.position.z = state.checkout.z + (reduced ? 0 : Math.sin(state.time * 3.2) * .95);
+  view.sweep.scale.y = 1 + pulse * 4;
+}
+
+export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = null) {
+  if (markers && (!state || markers.group.parent !== scene)) clearCheckoutVisuals();
+  if (!state || !scene) return;
+  markers ??= makeMarkers(scene, state);
+  const { stock, halos, goods } = markers;
+  attachGoods(markers, state.bags.length);
+  const local = state.slots[slot];
+  if (local?.until > markers.lastCue) {
+    markers.lastCue = local.until;
+    if (local.cue === "bank") playCheckoutBell();
+    if (local.cue === "pickup") playCheckoutBag(.55);
+  }
+  const flashes = !reducedMotion && settingsStore.getState().impactFlashesEnabled !== false;
+  scan(markers, state, reducedMotion, flashes);
+  stock.count = halos.count = 0;
+  for (const mesh of goods) mesh.count = 0;
+  const t = reducedMotion ? 0 : state.time;
+  for (let i = 0; i < state.bags.length; i++) {
+    const bag = state.bags[i];
+    if (bag.owner >= 0 || (bag.former < 0 && bag.ready > state.time)) continue;
+    const flight = Math.max(0, (bag.ready - state.time) / DROP_SECONDS);
+    transform.position.set(bag.x, .065, bag.z);
+    transform.rotation.set(0, 0, 0);
+    transform.scale.setScalar(bag.leaderDrop ? 1.35 : 1);
+    transform.updateMatrix();
+    halos.setMatrixAt(halos.count, transform.matrix);
+    halos.setColorAt(halos.count++, bag.former < 0 ? gold : bag.leaderDrop ? leaderDrop : loose);
+    transform.scale.setScalar(1);
+    transform.position.set(
+      bag.x + (bag.fromX - bag.x) * flight,
+      .97 + .075 * Math.sin(t * 3 + bag.x) + flight * (1 - flight) * (reducedMotion ? 0 : 6),
+      bag.z + (bag.fromZ - bag.z) * flight,
+    );
+    transform.rotation.y = t * .78 + bag.z;
+    transform.updateMatrix();
+    stock.setMatrixAt(stock.count++, transform.matrix);
+    const side = i % 2 ? 1 : -1;
+    pack(goods[0], side * .4, .8, -.12, -1.4, side * -.32, .57);
+    pack(goods[1], side * -.12, .67, .19, .1, .1, 1.03);
+    pack(goods[2 + i % 2], side * -.32, .74, -.16, -.06, side * .19, 1.24);
+  }
+  drawImpacts(markers, state.time, reducedMotion, flashes, eye);
+  stock.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;
+  if (halos.instanceColor) halos.instanceColor.needsUpdate = true;
+  for (const mesh of goods) if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
+}

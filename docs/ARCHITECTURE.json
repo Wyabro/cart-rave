@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-19T10:01:24.769Z",
-    "commit": "b47fb7c0"
+    "at": "2026-12-19T19:23:50.597Z",
+    "commit": "a4324f84"
   },
-  "source_digest": "7725a86c",
+  "source_digest": "e1f69d68",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -109,13 +109,17 @@
         "src/gameLoop.js",
         "src/modes/blueLightSpecial.js",
         "src/modes/blueLightVisuals.js",
+        "src/modes/checkoutArt.js",
+        "src/modes/checkoutRound.js",
+        "src/modes/checkoutRush.js",
+        "src/modes/checkoutVisuals.js",
         "src/modes/ruleset.js",
         "src/regulation.js",
         "src/roundClock.js",
         "src/utils/frameBudget.js",
         "src/utils/podiumEndLatch.js"
       ],
-      "file_count": 12,
+      "file_count": 16,
       "edges": [
         {
           "to": "physics-simulation",
@@ -335,6 +339,7 @@
         "src/levels/arenaReactiveLights.js",
         "src/levels/backroomsSupermarket.js",
         "src/levels/checkoutFinish.js",
+        "src/levels/checkoutLayout.js",
         "src/levels/checkoutMarket.js",
         "src/levels/classicRecord.js",
         "src/levels/index.js",
@@ -360,7 +365,7 @@
         "src/levels/zoneCandidates.js",
         "src/sceneExtras.js"
       ],
-      "file_count": 29,
+      "file_count": 30,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -442,11 +447,12 @@
         "src/effects/paperBursts.js",
         "src/effects/quarksKo.js",
         "src/effects/ramBoostStreaks.js",
+        "src/effects/spillFeedback.js",
         "src/effects/stage.js",
         "src/effects/visuals.js",
         "src/effects/waterDeathFx.js"
       ],
-      "file_count": 22,
+      "file_count": 23,
       "edges": [
         {
           "to": "rendering-and-postfx",

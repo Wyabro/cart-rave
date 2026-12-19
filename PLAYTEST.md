@@ -109,6 +109,17 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
    position, per-slot presence ms and next-award thresholds — attach those numbers to any
    "I was in the zone and got nothing" report.
 
+### Checkout Rush · MODE-02 local Solo
+
+1. On localhost select Cart Rave, Checkout Rush and Solo. Drive over a gold bag. Check the arrow, the basket and the bag count. Listen for the pickup sound.
+2. Check the value beside CHECKOUT. Bank one ordinary bag for one point. Bank three ordinary bags for four points. Listen for the bell. Drive through again with an empty cart.
+3. Ram a loaded bot. Check that one, two and three bags drop one, one and two respectively. Steal a bag from a pink ring. Bank it for three points or add two ordinary bags for six points. Check the value after a spill. Compare the time to steal and the bot attacks on Easy, Medium and Hard.
+4. Fall with a load. Check that the banked score stays and the new basket starts empty. Try Play Again and check steering with a controller. Leave Friends and other arenas for a later test.
+5. Repeat the two shortest trips. Check that the bags alternate between the short and wide routes after delivery. Watch for BOT IN PURSUIT on Medium and Hard. Try changing direction before checkout. Check that a bot can challenge a one-bag delivery and that you can evade it.
+6. Ram the sole leader. Look for the large cyan ring. Steal the bag and bank it for four points. Check if this gives you a reason to chase the leader. Compare a tie for first, when a stolen bag pays three.
+7. Open the [local Hard challenge](src/modes/README.md#checkout-rush--cart-rave-solo-test) with Easy saved. Check the difficulty at the start. Return to the menu and check that Easy remains selected.
+8. On Hard, compare collecting ordinary bags, taking loose bags and chasing carriers. Check if the scanner shows a delivery clearly. Compare the sound and sparks on an empty cart hit with Classic. Ram a full cart near checkout. Listen for one clatter. Follow the marked bag through the flying groceries during a turn. Check for a blocked camera. With reduced motion, check that the scanner stays still and the extra groceries stay in the bag.
+
 ## G · Camera and graphics review
 
 1. Use the [branch list](TASKS.md#branch-evidence) to identify the build. Test CAM-01 on its candidate only. Use a physical controller. Check basket vibration above 60 fps, fast turns, a side hit, wall clearance, a fall and the first second after a respawn. Repeat with Steady Camera. Stop for discomfort. On two PCs, compare a guest wall hit with a landing. In a three-way tie, eliminate the host. Both spectators must see a surviving driver after the explosion. Check control after Play Again.

@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 // DIFF-FRIENDS-1 — Friends host AI difficulty: hello-stamped Easy must not beat store.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as levels from "../../src/levels/levelManager.js";
 import {
   __netcodeTestHooks as hooks,
   adoptFriendsHostAiDifficultyFromStore,
+  adoptRoomAiDifficultyAsHost,
   getActiveRoomAiDifficulty,
   hostSetRoomAiDifficulty,
   ensureHostAiDifficultyLatched,
@@ -18,6 +20,41 @@ beforeEach(() => {
   settingsStore.getState().setAiDifficulty("medium");
   // * Friends room (not quickplay/solo prefix).
   window.history.replaceState({}, "", "/?room=ABCD12");
+});
+
+describe("local Checkout Rush challenge links", () => {
+  beforeEach(() => {
+    vi.spyOn(levels, "getCurrentLevelId").mockReturnValue("classicRecord");
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("adopts Hard for a direct Solo run without changing the saved difficulty", () => {
+    settingsStore.getState().setAiDifficulty("easy");
+    window.history.replaceState({}, "", "/?room=solo&level=classicRecord&rules=checkoutRush&difficulty=hard");
+    adoptRoomAiDifficultyAsHost("solo");
+    expect(getActiveAiDifficulty()).toBe("hard");
+    expect(getActiveRoomAiDifficulty()).toBe("hard");
+    expect(settingsStore.getState().aiDifficulty).toBe("easy");
+    window.history.replaceState({}, "", "/?room=solo123&rules=checkoutRush&difficulty=hard");
+    adoptRoomAiDifficultyAsHost("solo");
+    expect(getActiveAiDifficulty()).toBe("easy");
+  });
+
+  it("ignores the link for shared games, other rules and unknown difficulty values", () => {
+    window.history.replaceState({}, "", "/?room=solo&rules=checkoutRush&difficulty=hard");
+    for (const mode of ["friends", "quickplay", "testdrive"]) {
+      adoptRoomAiDifficultyAsHost(mode);
+      expect(getActiveAiDifficulty()).toBe("medium");
+    }
+    vi.mocked(levels.getCurrentLevelId).mockReturnValueOnce("zanzibar");
+    adoptRoomAiDifficultyAsHost("solo");
+    expect(getActiveAiDifficulty()).toBe("medium");
+    for (const query of ["rules=classic&difficulty=hard", "rules=checkoutRush&difficulty=bogus"]) {
+      window.history.replaceState({}, "", "/?room=solo&" + query);
+      adoptRoomAiDifficultyAsHost("solo");
+      expect(getActiveAiDifficulty()).toBe("medium");
+    }
+  });
 });
 
 describe("DIFF-FRIENDS-1 host AI latch", () => {

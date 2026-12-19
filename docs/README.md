@@ -39,7 +39,8 @@ Paths start at the repository root. The game starts in [`src/main.js`](../src/ma
 | Knockout credit | [`src/scoring/spillCredit.js`](../src/scoring/spillCredit.js) | [`src/scoring/koEvent.js`](../src/scoring/koEvent.js) and [`src/scoring/koReactors.js`](../src/scoring/koReactors.js). Check tests/scoring. |
 | In-game score display | [`src/hud.js`](../src/hud.js) | Check the scoring source before changing displayed values. |
 | Match rules (how a round is scored) | [`src/modes/README.md`](../src/modes/README.md) | [`src/modes/blueLightSpecial.js`](../src/modes/blueLightSpecial.js) for the zone, [`src/levels/zoneCandidates.js`](../src/levels/zoneCandidates.js) for placement, [`shared/rulesets.js`](../shared/rulesets.js) for the ids. Classic is the default — `?rules=blueLight` in Solo. |
-| Bot goals | [`src/simulation.js`](../src/simulation.js) `pickAiTarget` | Objectives arrive through `setAiZoneObjective`; the objective owner is [`src/modes/`](../src/modes/). |
+| Checkout Rush (local Solo) | [`src/modes/checkoutRush.js`](../src/modes/checkoutRush.js) | [Host and scoring](../src/modes/checkoutRound.js), [Cart Rave layout](../src/levels/checkoutLayout.js), [scanner and paper bags](../src/modes/checkoutArt.js), [markers and impacts](../src/modes/checkoutVisuals.js), [rules tests](../tests/modes/checkoutRush.test.js) and [visual tests](../tests/modes/checkoutVisuals.test.js). |
+| Bot goals | [`src/simulation.js`](../src/simulation.js) `pickAiTarget` | Match rules supply targets through `setAiZoneObjective` and `setAiDeliveryTarget`. |
 | Rewards | [`src/unlockConfig.js`](../src/unlockConfig.js) | [`src/stores/unlockStore.js`](../src/stores/unlockStore.js) and [`src/progression/roundEvents.js`](../src/progression/roundEvents.js). Check arena-specific unlocks in the catalog. |
 | Multiplayer | [`src/netcode.js`](../src/netcode.js) | [`src/netcode/p2p.js`](../src/netcode/p2p.js) carries live play. [`party/index.ts`](../party/index.ts) manages rooms. The host client decides outcomes. |
 | Desktop support | [electron/](../electron/) | [`src/utils/desktopBridge.js`](../src/utils/desktopBridge.js) connects the game to the desktop app. |
@@ -69,7 +70,7 @@ The client uses Three.js for rendering, Rapier for physics and Zustand for state
 
 ## Other common changes
 
-- [Cart models and materials](../src/carts/) and [basket visuals](../src/effects/basketVisuals.js)
+- [Cart models and materials](../src/carts/), [basket visuals](../src/effects/basketVisuals.js) and [shared spill effects](../src/effects/spillFeedback.js)
 - [Music](../src/music/), [sound effects](../src/audioManager.js) and [announcements](../src/announcer/)
 - [Spill state](../src/physics/spill.js), [contact effects](../src/orchestration/simPresentation.js) and [timer decisions](../src/regulation.js)
 - [Cargo display](../src/cargoLoad.js) and [round directives](../src/directives/)

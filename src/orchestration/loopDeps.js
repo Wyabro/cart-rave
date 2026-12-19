@@ -24,6 +24,8 @@ import {
   onHostSpill as directiveOnHostSpill,
 } from "../directives/directiveEngine.js";
 import { getBlueLightView, getRulesetKoRewardMultiplier } from "../modes/blueLightSpecial.js";
+import { getCheckoutRush, onCheckoutRam, stepCheckoutRush } from "../modes/checkoutRound.js";
+import { showCheckoutImpact } from "../modes/checkoutVisuals.js";
 import { resolveCargoSpill } from "../physics/spill.js";
 import { announcerDirectorOnFall } from "../announcer/announcerDirector.js";
 import { recordDiagEvent } from "../utils/diagnostics.js";
@@ -213,6 +215,7 @@ export function createLoopDeps(deps) {
     }
 
     function resolveSpill(cartRef, slotIndex, pos, quat, vel, cargoBay, fromFall) {
+      if (getCheckoutRush()) return;
       const hostSeq = typeof Netcode.getHostSeq === "function" ? Netcode.getHostSeq() : 0;
       const eventId = `s${hostSeq}.${slotIndex}.${++spillEventSeq}`;
       const viewPos = fromFall ? spillViewPosition(cartRef, getLocalCart(), pos) : pos;
@@ -236,9 +239,9 @@ export function createLoopDeps(deps) {
       // * Living Store directive KO-reward boost (Double Bag). Dep-injected so koEvent.js
       // * stays a leaf module; the falls[] wire carries the boosted reward to clients.
       getDirectiveKoRewardMultiplier,
-      // * MODE-01: 0 under Blue Light Special — the zone is the only score (ROADMAP).
-      getRulesetKoRewardMultiplier,
-      isZoneScoringActive: () => getBlueLightView() !== null,
+      // Only the objective can score, including during Sudden Death.
+      getRulesetKoRewardMultiplier: () => getCheckoutRush() ? 0 : getRulesetKoRewardMultiplier(),
+      isZoneScoringActive: () => getCheckoutRush() !== null || getBlueLightView() !== null,
       getLocalCart,
       scheduleRespawn,
       scheduleStuckRespawn,
@@ -287,6 +290,13 @@ export function createLoopDeps(deps) {
 
     const hostSimCallbacks = {
       isReconcileReplay: false,
+      onCreditedRam(index, pos) {
+        const rush = getCheckoutRush();
+        if (!rush) return;
+        const dropped = onCheckoutRam(index, pos);
+        if (dropped) showCheckoutImpact(rush, index, pos, dropped);
+      },
+      onHostObjectiveStep: stepCheckoutRush,
       getAxis: Input.getAxis,
       getAiAxis,
       onLocalHit: noteHit,
