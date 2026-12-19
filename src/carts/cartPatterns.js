@@ -14,6 +14,7 @@
 
 import * as THREE from "three";
 import { getWebGpuTsl } from "../scene.js";
+import { settingsStore } from "../stores/settingsStore.js";
 import {
   cartEmissiveIntensityForHex,
   emissiveRefHexForNeonHex,
@@ -55,8 +56,8 @@ export const PATTERN_MASK_LAYOUTS = Object.freeze({
   stripes: Object.freeze({ repeat: 1.85, periodX: 64, periodY: 64, cell: 64 }),
   checker: Object.freeze({ repeat: 2, periodX: 128, periodY: 128, cell: 32 }),
   dots: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 64, cell: 32 }),
-  waves: Object.freeze({ repeat: 1.55, periodX: 64, periodY: 64, cell: 32 }),
-  bolt: Object.freeze({ repeat: 1.6, periodX: 64, periodY: 128, cell: 64 }),
+  waves: Object.freeze({ repeat: 1.55, periodX: 64, periodY: 128, cell: 64 }),
+  bolt: Object.freeze({ repeat: 1.6, periodX: 128, periodY: 128, cell: 128 }),
   honeycomb: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 128, cell: 64 }),
   diamond: Object.freeze({ repeat: 1.25, periodX: 64, periodY: 64, cell: 64 }),
   cubes: Object.freeze({ repeat: 1.75, periodX: 128, periodY: 128, cell: 64 }),
@@ -88,6 +89,8 @@ const PATTERN_CACHE_KEY_OFF = "cartPattern:0";
 
 // * PATTERNS-FOIL-1 — luminance-preserving hue mix. Do not add HDR on wires (bloom bomb).
 const FOIL_GAIN = 0.75;
+const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+const PRISM_CYCLE_MS = 6400;
 const FOIL_LIGHT_DIR = new THREE.Vector3(0.35, 0.85, 0.4).normalize();
 
 /** Injected after emissivemap so tests can lock the grating contract. */
@@ -117,12 +120,14 @@ export const FOIL_EMISSIVE_GLSL = [
   "\t\tfloat foilDensity = exp( -0.5 * foilAlong * foilAlong );",
   "\t\tfloat foilFront = step( 0.0, dot( foilN, foilWi ) ) * step( 0.0, dot( foilN, foilWo ) );",
   "\t\tfloat foilW = foilDensity * foilFront * uFoilMask * uFoilStrength;",
+  "\t\tfloat foilGlint = 0.0;",
   // Cubes reserves green for cut edges. Fold the spectrum so it wraps without a seam.
   "\t\tif ( uFoilPrism > 0.5 ) {",
   "\t\t\tvec2 tile = vCartPatternUv * uPatternRepeat;",
-  "\t\t\tfloat sweep = fract( tile.x + tile.y + dot( foilN, vec3( 0.29, 0.0, 0.37 ) ) + foilQAcross * 0.25 );",
+  "\t\t\tfloat sweep = fract( tile.x + tile.y + dot( foilN, vec3( 0.29, 0.0, 0.37 ) ) + foilQAcross * 0.25 - uFoilPhase );",
   "\t\t\tfloat edge = smoothstep( 0.22, 0.85, cartPatternSampleEmissive.g );",
   "\t\t\tfoilLambda = mix( foilLambda, 420.0 + 240.0 * abs( 2.0 * sweep - 1.0 ), edge );",
+  "\t\t\tfoilGlint = edge * smoothstep( 0.86, 1.0, abs( 2.0 * sweep - 1.0 ) );",
   "\t\t\tfoilW = max( foilW, edge * uFoilMask * uFoilStrength );",
   "\t\t}",
   "\t\tvec3 foilSpectral = vec3(",
@@ -132,6 +137,7 @@ export const FOIL_EMISSIVE_GLSL = [
   "\t\t);",
   "\t\tvec3 foilRgb = foilSpectral * ( 0.35 + 0.65 * uFoilNeon );",
   "\t\tvec3 foilHue = foilRgb / max( max( foilRgb.r, foilRgb.g ), max( foilRgb.b, 0.0001 ) );",
+  "\t\tfoilHue = mix( foilHue, vec3( 1.0 ), 0.92 * foilGlint );",
   "\t\tfloat foilEmissiveLum = max( max( totalEmissiveRadiance.r, totalEmissiveRadiance.g ), totalEmissiveRadiance.b );",
   "\t\tfloat foilDiffuseLum = max( max( diffuseColor.r, diffuseColor.g ), max( diffuseColor.b, 0.08 ) );",
   "\t\ttotalEmissiveRadiance = mix( totalEmissiveRadiance, foilHue * foilEmissiveLum, foilW * uFoilGain );",
@@ -183,6 +189,17 @@ function renderPatternMaskCanvas(patternId) {
 
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, size, size);
+
+  // Four-point glints link the final three finishes. A unit radius gives
+  // the same shape on ring edges, diamond corners and crystal corners.
+  const star = (x, y, radius, color) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(radius, radius);
+    ctx.fillStyle = color;
+    ctx.fill(new Path2D("M0 -1 Q0.12 -0.1 0.85 0 Q0.12 0.1 0 1 Q-0.12 0.1 -0.85 0 Q-0.12 -0.1 0 -1Z"));
+    ctx.restore();
+  };
 
   switch (patternId) {
     case "classic": {
@@ -239,129 +256,180 @@ function renderPatternMaskCanvas(patternId) {
       break;
     }
     case "dots": {
-      // The first foil finish. Paired circuit traces turn through chamfered corners.
-      const circuit = new Path2D("M0 8H14L23 17V39L32 48H48L56 56V64 M8 64V46L0 38 M56 0V8H64 M38 0V14L48 24H64 M0 24H9L15 30V49L24 58V64 M24 0V7 M54 38H64");
-      const branch = new Path2D("M0 16H11L18 23V42L32 56H44L50 62V64 M50 0V13L53 16H64 M32 0V14L44 26V34L54 44H64 M0 44L3 47V64 M3 0V2 M32 64V56");
-      ctx.fillStyle = "#292929";
+      // Circuit retains the saved dots ID. Tracks meet at opposite tile edges.
+      const cell = PATTERN_MASK_LAYOUTS.dots.periodX;
+      const traces = new Path2D(
+        "M0 6H18L28 16H46L56 6H64 M0 13H15L26 24H35 M64 13H58L50 21V36L42 44H28" +
+        " M0 52H12L20 44V33L12 25H0 M64 25H57V39L44 52H34 M0 59H18L26 51V36H36" +
+        " M64 59H50L45 64 M38 64V58H29 M38 0V8H32 M45 0L39 6 M8 64V59 M8 0V6",
+      );
+      ctx.fillStyle = "#111111";
       ctx.fillRect(0, 0, size, size);
-      for (let y = 0; y < size; y += 64) {
-        for (let x = 0; x < size; x += 64) {
+      for (let y = 0; y < size; y += cell) {
+        for (let x = 0; x < size; x += cell) {
           ctx.save();
           ctx.translate(x, y);
-          ctx.lineWidth = 6;
           ctx.strokeStyle = glow;
-          ctx.stroke(circuit);
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = "#bcbcbc";
-          ctx.stroke(branch);
+          ctx.lineWidth = 2.6;
+          ctx.stroke(traces);
+          // Plated pads, dark drill holes and a chip with fine connector pins.
+          for (const [px, py] of [[35, 24], [28, 44], [36, 36], [32, 8], [10, 25], [34, 52], [50, 29]]) {
+            ctx.beginPath();
+            ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+            ctx.fillStyle = glow;
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(px, py, 1.5, 0, Math.PI * 2);
+            ctx.fillStyle = dark;
+            ctx.fill();
+          }
+          ctx.fillStyle = "#bcbcbc";
+          for (let p = 0; p < 4; p++) ctx.fillRect(1, 31 + 4 * p, 16, 2);
           ctx.fillStyle = dark;
-          ctx.fillRect(26, 24, 14, 14);
+          ctx.fillRect(4, 29, 10, 18);
+          ctx.strokeStyle = "#939393";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(5, 30, 8, 16);
           ctx.fillStyle = glow;
-          ctx.fillRect(29, 27, 8, 8);
+          ctx.fillRect(7, 32, 3, 3);
           ctx.restore();
         }
       }
       break;
     }
     case "waves": {
-      // Stagger the crests. Two bright foam lines follow each swell.
-      ctx.fillStyle = "#282828";
+      // Breaking surf. Flip the vertical mask axis so the foam sits above
+      // the barrel when the texture is wrapped around the basket.
+      ctx.fillStyle = "#101010";
       ctx.fillRect(0, 0, size, size);
-      const wave = new Path2D("M0 12 C22 12 24 -19 51 -8 Q34 -7 38 1 Q42 11 64 12 V38 H0Z");
-      const curl = new Path2D("M0 24 C24 24 26 1 34 -1 C29 6 42 24 64 24");
-      for (let row = -1; row <= 4; row++) {
-        for (let col = -1; col <= 2; col++) {
+      ctx.translate(0, size);
+      ctx.scale(1, -1);
+      const cell = PATTERN_MASK_LAYOUTS.waves.periodX;
+      const swell = new Path2D("M0 47C21 47 13 5 43 6Q59 5 61 24C34 10 31 50 64 47V68H0Z");
+      const foam = new Path2D(
+        "M0 47C13 46 14 26 23 16Q21 10 29 11Q28 5 36 7Q40 0 46 6Q54 3 55 11Q63 12 61 24" +
+        " Q57 18 54 22Q50 18 46 22Q40 22 41 29Q37 35 45 42C26 31 46 10 54 16C25 2 26 52 0 47Z",
+      );
+      const streak = new Path2D("M0 55C21 52 24 34 30 24Q23 53 9 56Q31 53 33 37Q37 53 64 55C45 60 41 56 34 51Q22 61 0 55Z");
+      for (let row = -1; row < 2; row++) {
+        for (let col = -1; col < 2; col++) {
           ctx.save();
-          ctx.translate(col * 64 + (row & 1) * 32, row * 32);
-          ctx.fillStyle = "#4d4d4d";
-          ctx.fill(wave);
-          ctx.lineWidth = 4;
-          ctx.strokeStyle = glow;
-          ctx.stroke(new Path2D("M0 12 C22 12 24 -19 51 -8 Q34 -7 38 1 Q42 11 64 12"));
-          ctx.lineWidth = 2.5;
-          ctx.strokeStyle = "#bcbcbc";
-          ctx.stroke(curl);
+          ctx.translate(col * cell + (row & 1) * cell / 2, row * cell);
+          ctx.fillStyle = "#5c5c5c";
+          ctx.fill(swell);
+          ctx.fillStyle = "#a8a8a8";
+          ctx.fill(streak);
           ctx.fillStyle = glow;
-          ctx.fill(new Path2D("M42 1Q45 -6 52 -4Q49 -1 42 1 M55 -5L58 -8L61 -5L58 -2Z"));
+          ctx.fill(foam);
+          ctx.fill(new Path2D("M52 27Q60 33 53 35Q49 34 52 27Z M15 17Q8 12 10 9Q15 6 15 17Z"));
+          ctx.beginPath();
+          ctx.arc(60, 37, 2.3, 0, Math.PI * 2);
+          ctx.fill();
           ctx.restore();
         }
       }
       break;
     }
     case "bolt": {
-      // Wide, angular strokes stay visible through the basket openings.
-      ctx.fillStyle = "#171717";
+      // Storm. One continuous strike crosses each vertical tile boundary.
+      // The short branches share the main channel and taper into fine leaders.
+      ctx.fillStyle = "#0a0a0a";
       ctx.fillRect(0, 0, size, size);
-      const bolt = new Path2D("M4 -16L-20 4L-4 3L-22 24L21 -5L5 -4L24 -16Z");
-      for (let row = -1; row <= 3; row++) {
-        for (let col = -1; col <= 2; col++) {
+      ctx.translate(0, size);
+      ctx.scale(1, -1);
+      const strike = new Path2D(
+        "M58 0L60 7L55 12L58 18L42 28L47 29L39 36L42 43L31 49L44 46L51 49L58 46L53 57" +
+        "L68 66L67 70L78 77L72 81L83 87L71 89L60 98L62 104L52 113L55 119L58 128",
+      );
+      const forks = new Path2D(
+        "M58 18L74 25L79 32L88 33L85 38L104 51L101 58L117 68 M39 36L27 35L24 40L15 41L10 51" +
+        " M53 57L46 64L35 66L38 69L22 79L26 83L17 96 M78 77L86 71L97 73L116 60" +
+        " M60 98L47 102L36 99L25 106L27 108L12 120 M71 89L87 97L90 103L106 110",
+      );
+      const leaders = new Path2D(
+        "M79 32L87 22L94 21L108 12 M104 51L110 48L116 52L125 48 M24 40L22 27L10 19" +
+        " M97 73L109 83L120 84L124 89 M26 83L30 86L29 94L36 99 M35 66L25 64L19 70L7 71" +
+        " M90 103L86 112L92 113L90 122 M47 102L38 112L32 114L29 124",
+      );
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      for (const [width, intensity] of [[20, 31], [12, 52], [7, 95], [4, 185], [2.3, 255]]) {
+        for (const y of [-size, 0, size]) {
           ctx.save();
-          ctx.translate(col * 64 + (row & 1) * 32, row * 64 + 12);
-          ctx.strokeStyle = "#555555";
-          ctx.lineWidth = 3;
-          ctx.stroke(new Path2D("M-28 -27L-13 -27L-32 -9 M28 0L9 16H24L6 32"));
-          ctx.lineJoin = "round";
-          ctx.lineWidth = 9;
-          ctx.strokeStyle = "#595959";
-          ctx.stroke(bolt);
-          ctx.lineWidth = 5;
-          ctx.strokeStyle = dark;
-          ctx.stroke(bolt);
-          ctx.fillStyle = glow;
-          ctx.fill(bolt);
-          ctx.fill(new Path2D("M-23 -20L-21 -14L-15 -12L-21 -10L-23 -4L-25 -10L-31 -12L-25 -14Z"));
+          ctx.translate(0, y);
+          ctx.strokeStyle = `rgb(${intensity},${intensity},${intensity})`;
+          ctx.lineWidth = width * 0.25;
+          ctx.stroke(leaders);
+          ctx.lineWidth = width * 0.56;
+          ctx.stroke(forks);
+          ctx.lineWidth = width;
+          ctx.stroke(strike);
           ctx.restore();
         }
       }
       break;
     }
     case "honeycomb": {
-      // Orbit keeps Honeycomb's save slot. Each planet has a broken ring
-      // that passes behind the top half and in front of the lower half.
-      ctx.fillStyle = "#00dc00";
+      // Orbit. The crescent, sky and ring reflect along different foil axes.
+      ctx.fillStyle = "#00f300";
       ctx.fillRect(0, 0, size, size);
       const cell = PATTERN_MASK_LAYOUTS.honeycomb.cell;
-      for (let row = -1; row <= size / cell; row++) {
+      const planet = ctx.createRadialGradient(-7, 9, 0, 0, 0, 16);
+      planet.addColorStop(0, "#0000ff");
+      planet.addColorStop(0.4, "#b0004f");
+      planet.addColorStop(0.66, "#ff0000");
+      planet.addColorStop(0.97, "#16e900");
+      planet.addColorStop(1, "#0000ff");
+      for (let row = 0; row <= size / cell; row++) {
         for (let col = -1; col <= size / cell; col++) {
           ctx.save();
-          // Offset the two rows into the solid strips between basket openings.
           ctx.translate(30 + cell * col + (row & 1) * cell / 2, cell * row - (row & 1 ? 16 : 12));
-          ctx.fillStyle = "#0000ff";
-          ctx.fill(new Path2D("M23 -31 Q24 -22 32 -21 Q24 -20 23 -11 Q22 -20 14 -21 Q22 -22 23 -31Z"));
-          ctx.fillStyle = "#ff0000";
-          ctx.fill(new Path2D("M-24 11 L-22 16 L-17 18 L-22 20 L-24 25 L-26 20 L-31 18 L-26 16Z"));
-          ctx.fillStyle = "#c0003f";
-          ctx.fill(new Path2D("M5 26 L8 31 L14 33 L8 35 L5 40 L3 35 L-3 33 L3 31Z"));
-          ctx.beginPath();
-          ctx.arc(-20, -11, 2.5, 0, Math.PI * 2);
-          ctx.moveTo(30, 8);
-          ctx.arc(28, 8, 2, 0, Math.PI * 2);
-          ctx.fill();
+          // Alternate long and short glints among the pinpoints.
+          for (const [x, y, radius] of [[23, -21, 9], [-23, 19, 5], [4, 32, 7]]) {
+            star(x, y, radius, "#0000ff");
+          }
+          ctx.fillStyle = "#780087";
+          for (const [x, y, r] of [[-20, -11, 2.2], [29, 6, 1.6], [-8, 23, 1.3], [14, 24, 1], [-19, -21, 1.1], [29, -4, 1.3]]) {
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
           ctx.rotate(-0.46);
-          ctx.scale(0.86, 0.86);
-          ctx.strokeStyle = "#0000ff";
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.ellipse(0, 0, 27, 7, 0, Math.PI, 2 * Math.PI);
-          ctx.stroke();
-          ctx.fillStyle = "#ef1000";
-          ctx.beginPath();
-          ctx.arc(0, 0, 15, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#6b0094";
-          ctx.fill(new Path2D("M-15 0 A15 15 0 0 1 11 -10 Q-6 -13 -10 10 Q-15 6 -15 0Z"));
-          ctx.beginPath();
-          ctx.ellipse(0, 0, 27, 7, 0, 0, Math.PI);
-          ctx.stroke();
+          // Each ring passes behind the lit hemisphere and in front of the shadow.
+          for (let half = 0; half < 2; half++) {
+            if (half) {
+              ctx.fillStyle = planet;
+              ctx.beginPath();
+              ctx.arc(0, 0, 16, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = "#0000ff";
+              ctx.fill(new Path2D("M-15 0Q-13 18 5 15Q-11 12 -15 0Z"));
+            }
+            const from = half * Math.PI;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 26, 7.5, 0, from, from + Math.PI);
+            ctx.lineWidth = 5.5;
+            ctx.strokeStyle = "#00ff00";
+            ctx.stroke();
+            ctx.strokeStyle = "#0000ff";
+            ctx.lineWidth = 3.2;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 30, 11.5, 0, from, from + Math.PI);
+            ctx.strokeStyle = "#f0000f";
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
+          star(-22, -4, 4, "#0000ff");
           ctx.restore();
         }
       }
       break;
     }
     case "diamond": {
-      // Alternating overpasses and faceted stones in the open diamonds.
+      // Interlaced silver bands with a brilliant-cut stone in each opening.
       const step = PATTERN_MASK_LAYOUTS.diamond.cell;
-      ctx.fillStyle = "#001500";
+      ctx.fillStyle = "#a05f00";
       ctx.fillRect(0, 0, size, size);
       const ribbon = (x, y, direction, reach) => {
         ctx.save();
@@ -369,11 +437,11 @@ function renderPatternMaskCanvas(patternId) {
         ctx.rotate(direction * Math.PI / 4);
         const w = reach * 2;
         ctx.fillStyle = "#00ff00";
-        ctx.fillRect(-reach, -5, w, 10);
-        ctx.fillStyle = direction > 0 ? "#ff0000" : "#5900a6";
-        ctx.fillRect(-reach, -3, w, 6);
-        ctx.fillStyle = "#0000f0";
-        ctx.fillRect(-reach, -3, w, 1.4);
+        ctx.fillRect(-reach, -4, w, 8);
+        ctx.fillStyle = direction > 0 ? "#960069" : "#005da2";
+        ctx.fillRect(-reach, -2.5, w, 5);
+        ctx.fillStyle = "#0000ff";
+        ctx.fillRect(-reach, -2.5, w, 2);
         ctx.restore();
       };
       for (const direction of [1, -1]) {
@@ -381,23 +449,31 @@ function renderPatternMaskCanvas(patternId) {
       }
       for (let y = 0; y <= size; y += step) {
         for (let x = 0; x <= size; x += step) {
-          ribbon(x, y, 1, 12);
+          ribbon(x, y, 1, 10);
           for (const offset of [0, step / 2]) {
             ctx.save();
             ctx.translate(x + step / 2 - offset, y + offset);
-            ctx.scale(1.35, 1.35);
-            ctx.fillStyle = "#00ff00";
-            ctx.fill(new Path2D("M0 -12L11 0L0 12L-11 0Z"));
+            // The basket's second UV points up. Keep the wide table at the top.
+            const outline = new Path2D("M-17 4L-10 12H10L17 4L0 -15Z");
+            ctx.strokeStyle = "#00ff00";
+            ctx.lineWidth = 4;
+            ctx.stroke(outline);
             ctx.fillStyle = "#0000ff";
-            ctx.fill(new Path2D("M0 -10L9 0L0 10L-9 0Z"));
-            ctx.fillStyle = "#ff0000";
-            ctx.fill(new Path2D("M0 -10L9 0L0 10L-4 0Z"));
-            ctx.fillStyle = "#009966";
-            ctx.fill(new Path2D("M-9 0L-4 0L0 10Z M0 -10L9 0L4 0Z"));
-            ctx.fillStyle = "#006600";
-            ctx.fill(new Path2D("M4 0L9 0L0 10Z"));
+            ctx.fill(outline);
+            ctx.fillStyle = "#00837c";
+            ctx.fill(new Path2D("M-17 4H-7L0 -15Z M0 12L7 4L10 12Z"));
+            ctx.fillStyle = "#f0000f";
+            ctx.fill(new Path2D("M-10 12L-7 4L0 12Z M7 4H17L0 -15Z"));
+            ctx.fillStyle = "#0052ad";
+            ctx.fill(new Path2D("M0 4H7L0 -15Z M10 12L17 4H12Z"));
+            ctx.fillStyle = "#5900a6";
+            ctx.fill(new Path2D("M-7 4L0 12L0 4Z M-17 4L-10 12L-12 4Z"));
+            ctx.fillStyle = "#0000ff";
+            ctx.fillRect(-16, 3, 32, 1.5);
+            star(11, 10, 7, "#0000ff");
             ctx.restore();
           }
+          star(x, y, 4, "#0000ff");
         }
       }
       break;
@@ -407,7 +483,7 @@ function renderPatternMaskCanvas(patternId) {
       // and a dark return. The inner jewel remains legible through the foil.
       const ink = "#0000ff", neon = "#ff0000", ice = "#00ff00";
       const cell = PATTERN_MASK_LAYOUTS.cubes.cell;
-      ctx.fillStyle = "#000083";
+      ctx.fillStyle = "#0000a0";
       ctx.fillRect(0, 0, size, size);
       const face = (color, d) => {
         ctx.fillStyle = color;
@@ -417,6 +493,8 @@ function renderPatternMaskCanvas(patternId) {
         for (let col = -1; col <= size / cell; col++) {
           ctx.save();
           ctx.translate(16 + col * cell + (row & 1) * cell / 2, 35 + row * cell);
+          // A fine edge around the outer shell catches the moving reflection.
+          face(ice, "M0 -32L28 -16V16L0 32L-28 16V-16Z");
           // Ground shadow and top facets.
           face(ink, "M0 -31L27 -16V16L0 31L-27 16V-16Z");
           face(ice, "M0 -30L26 -15L0 0L-26 -15Z");
@@ -433,13 +511,19 @@ function renderPatternMaskCanvas(patternId) {
           face("#fa0500", "M-18 11L0 21V15L-13 7Z");
           face(ice, "M0 21L18 11L13 7L0 15Z");
           face("#770088", "M18 11V-11L13 -8V7Z");
+          face("#6c0093", "M0 -20L16 -11L12 -8L0 -14L-12 -8L-16 -11Z");
           face(ice, "M0 -12L10 -6L0 0L-10 -6Z");
           face(neon, "M-10 -6L0 0V12L-10 6Z");
           face("#946b00", "M10 -6L0 0V12L10 6Z");
+          face(ice, "M-10 -6L0 0L10 -6V-4L1 1V11L-1 11V1L-10 -4Z");
+          face("#00af50", "M-10 6L-10 -6L-7 -4V4L0 9V12Z");
           face(ice, "M-26 -15L-24 -14V12L-26 15Z M26 -15V15L23 13V-11Z");
           face("#00b04f", "M0 30L26 15L23 13L0 27Z");
           if ((row + col) % 2 === 0) {
-            face(ice, "M-20 -26L-18 -18L-10 -16L-18 -14L-20 -6L-22 -14L-30 -16L-22 -18Z");
+            star(-21, -15, 12, ice);
+            star(20, 15, 5, ice);
+          } else {
+            star(17, 17, 9, ice);
           }
           ctx.restore();
         }
@@ -496,6 +580,9 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
   const ud = /** @type {any} */ (mat.userData);
   if (ud.cartPatternUniforms) return ud.cartPatternUniforms;
 
+  // Both renderers read this phase when they upload the material. Leave the
+  // mask and the cart still. Only the reflection travels over the cut edges.
+  const prism = { value: 0 };
   /** @type {Record<string, THREE.IUniform>} */
   const uniforms = {
     uPatternMask: { value: getFallbackWhiteMaskTexture() },
@@ -511,7 +598,13 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
     uPatternAccentEmissiveB: { value: new THREE.Color(0, 0, 0) },
     uPatternAccentEmissiveC: { value: new THREE.Color(0, 0, 0) },
     uFoilStrength: { value: 0 },
-    uFoilPrism: { value: 0 },
+    uFoilPrism: prism,
+    uFoilPhase: {
+      get value() {
+        if (!prism.value || reducedMotion?.matches || settingsStore.getState().impactFlashesEnabled === false) return 0;
+        return (performance.now() % PRISM_CYCLE_MS) / PRISM_CYCLE_MS;
+      },
+    },
     uFoilMask: { value: 1 },
     uFoilPitch: { value: 1180 },
     uFoilGain: { value: FOIL_GAIN },
@@ -543,6 +636,7 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
     shader.uniforms.uPatternAccentEmissiveC = uniforms.uPatternAccentEmissiveC;
     shader.uniforms.uFoilStrength = uniforms.uFoilStrength;
     shader.uniforms.uFoilPrism = uniforms.uFoilPrism;
+    shader.uniforms.uFoilPhase = uniforms.uFoilPhase;
     shader.uniforms.uFoilMask = uniforms.uFoilMask;
     shader.uniforms.uFoilPitch = uniforms.uFoilPitch;
     shader.uniforms.uFoilGain = uniforms.uFoilGain;
@@ -600,6 +694,7 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
           "uniform vec3 uPatternAccentEmissiveC;",
           "uniform float uFoilStrength;",
           "uniform float uFoilPrism;",
+          "uniform float uFoilPhase;",
           "uniform float uFoilMask;",
           "uniform float uFoilPitch;",
           "uniform float uFoilGain;",

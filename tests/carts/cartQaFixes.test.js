@@ -32,6 +32,7 @@ import {
   resolveCartNeonHex,
   savePlayerCustomization,
 } from "../../src/carts/customization.js";
+import { settingsStore } from "../../src/stores/settingsStore.js";
 import { cartEmissiveIntensityForHex, emissiveRefHexForNeonHex } from "../../src/utils.js";
 
 describe("src/carts QA regression suite", () => {
@@ -76,6 +77,36 @@ describe("src/carts QA regression suite", () => {
     // TINT_SCALE = 0.38; double-conversion would crush green from ~0.074 down to ~0.012.
     expect(uniforms.uPatternTint.value.g).toBeCloseTo(expected.g * 0.38, 4);
     expect(uniforms.uFoilNeon.value.g).toBeCloseTo(expected.g, 4);
+  });
+
+  it("moves only the human Cubes reflection and respects the flash setting", () => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshPhysicalMaterial());
+    mesh.name = "CartFrame";
+    const flashes = settingsStore.getState().impactFlashesEnabled;
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1600);
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => null }) });
+    try {
+      settingsStore.setState({ impactFlashesEnabled: true });
+      const paint = (pattern, allowFoil) => applyCartPattern(mesh, pattern, 0xff2bd6, { allowFoil });
+      paint("cubes", true);
+      const u = mesh.material.userData.cartPatternUniforms;
+      const texture = u.uPatternMask.value;
+      expect(u.uFoilPhase.value).toBe(0.25);
+      clock.mockReturnValue(3200);
+      expect(u.uFoilPhase.value).toBe(0.5);
+      expect(u.uPatternMask.value).toBe(texture);
+      settingsStore.setState({ impactFlashesEnabled: false });
+      expect(u.uFoilPhase.value).toBe(0);
+      settingsStore.setState({ impactFlashesEnabled: true });
+      paint("cubes", false);
+      expect(u.uFoilPhase.value).toBe(0);
+      paint("diamond", true);
+      expect(u.uFoilPhase.value).toBe(0);
+    } finally {
+      settingsStore.setState({ impactFlashesEnabled: flashes });
+      clock.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("restores the satin finish and clears foil when the player returns to Classic", () => {

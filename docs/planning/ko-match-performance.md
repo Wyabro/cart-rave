@@ -1,5 +1,41 @@
 # GFX-13 · Cart Rave match and loading tests
 
+## CART-PRISM · Other arenas
+
+Codex self-review on 19 December 2026. The baseline was `53340356` in a separate worktree. The measurements exclude concurrent arena edits. The four regular maps used production builds with timing probes. The Last Checkout tests used the local Solo preview in the test slot. They do not establish performance in a release build.
+
+Each Solo Classic round had one scripted driver with Cubes and three Hard bots. Each reached the podium on the 150-second timer. The tests used Chrome 159, WebGPU Ultra, an RTX 4090 and 1920 × 1080. The scripts checked the arena, active cart count, quality, material IDs and foil settings. They sampled main-thread drawing, frame times, graphics pipeline requests, queue completion and system load. A freeze here is a gap over 100 ms between starts of consecutive game draws. The comparison uses live matches. Bot choices, falls and other work on the PC varied.
+
+| Arena | Cubes | Mean FPS | 99th percentile ms | Peak ms | Over 100 ms | Frame materials kept / rebuilds | Cart pipeline requests |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Red Rock Rim | Previous | 268 | 7.5 | 34.4 | 0 | 0 / 25 | 5 |
+| Red Rock Rim | Animated | 201 | 8.8 | 696 | 16 | 0 / 21 | 4 |
+| Cart Rave | Previous | 174 | 12.7 | 247.1 | 1 | 37 / 37 | 0 |
+| Cart Rave | Animated | 140 | 16.4 | 664.3 | 3 | 40 / 40 | 0 |
+| Night Shift | Previous | 222 | 10.1 | 434.2 | 6 | 25 / 25 | 0 |
+| Night Shift | Animated | 152 | 13.5 | 314.5 | 1 | 26 / 26 | 0 |
+| The Storerooms | Previous | 190 | 13.4 | 310.6 | 4 | 27 / 27 | 0 |
+| The Storerooms | Animated | 145 | 17 | 516.6 | 7 | 30 / 30 | 0 |
+| Last Checkout | Previous | 175 | 13.9 | 289.6 | 10 | 0 / 35 | 4 |
+| Last Checkout | Animated | 163 | 13.6 | 697.1 | 8 | 34 / 34 | 0 |
+
+### What the traces show
+
+1. The first five matches had 21 freezes. System CPU load reached 98–100% in 18 of them. All six on Night Shift and all four in The Storerooms fell in that group. The test browser used about 3–6% of total CPU capacity in those ten intervals. There was no new graphics pipeline request near any of the ten.
+2. At 104.83 s on Cart Rave a frame took 247.1 ms. Two requests for the same baguette material started 24 and 11 ms before the gap. The corresponding queue callbacks took 137 and 248 ms. Main-thread drawing took 3.7 ms. System CPU load was 21%. The grocery pool and a themed basket share the material name. The first capture did not record its owner. The repeat instrumented the object IDs but did not reproduce that request.
+3. The longest gap on the Cart Rave repeat overlapped 100% system CPU use. Windows recorded 20.28 CPU seconds for Chrome across 24 logical processors in a 924 ms sample. This is about 91% of the machine. The test browser accounted for about 3% in the overlapping browser samples. An independent 100 ms timer took 912 ms. The drawing code took 13.4 ms. No pipeline request occurred near the gap. This supports a scheduling delay. These runs cannot quantify the frame cost of the animation.
+4. In Last Checkout two new cart frame requests preceded pauses of 114.5 and 113.0 ms by 9 and 10 ms. Both belonged to the bot with Waves. The queue callbacks took 119 and 115 ms. The local preview now uses the same cart warmup and reuse as Sundial. The ordinary test arena and public level list are unchanged. Red Rock Rim had five cart requests and a 34.4 ms peak on the first run. None of the four requests on its repeat occurred near a freeze. During the 696 ms gap the independent timer took 1,037 ms. Chrome used 32.125 CPU seconds across 24 logical processors in a 1.405 second sample. This is about 95% of the machine. The test browser used about 1% in overlapping samples. Red Rock Rim retains its previous behavior.
+5. On the Last Checkout repeat, all 34 rebuilds kept their materials. New cart requests fell from four to zero. Eight freezes remained. The longest was 697.1 ms. The CPU reached 100% and an independent 100 ms timer took 875 ms. Across the ten rounds, 48 of 56 freezes overlapped system load of at least 98%. Samples at that load covered 100.5 seconds of 1,499.8 seconds (6.7%). Three more freezes overlapped 97% CPU use on Red Rock Rim. Three followed the requests above. Two remain unexplained. They lasted 149.4 ms in The Storerooms and 105.6 ms in Last Checkout.
+
+Pipeline timing counts requests from 35 ms before through 8 ms after a frame starts. Queue callbacks include earlier work and scheduling delays. The timings cannot isolate shader compilation. The test browser CPU estimate uses overlapping process samples. It does not identify the work in other browser sessions.
+
+### Pattern checks
+
+- Changed the six earned patterns in `src/carts/cartPatternConfig.js` and `src/carts/cartPatterns.js`. Circuit uses the saved `dots` ID. Kept the first three designs and all unlock conditions. Cubes uses a 6.4-second edge reflection in WebGL and `src/webgpu/cartRaveTsl.js`. The sweep stops for reduced motion, disabled impact flashes and carts without foil. No extra render pass or per-frame texture update.
+- Checked 81 pattern and glasses pairs, eight basket sets, the interactive gallery and the Sundial driving view. At a fixed angle 7,236 pixels changed by at least 8 color units on High and 7,247 on Ultra. With reduced motion, zero pixels changed on either tier. The first High comparison found two one-unit differences in separate stills. Holding the phase fixed for the still comparisons gave identical foil-off controls across 12 angles, nine patterns and both tiers.
+- `src/entities.js` limits the added warmup to the local checkout preview. Checks are in `tests/carts` and `tests/shaderWarmupStall.test.js`. The normal isolated build was `index-CNWuCF19`. Type checks, dependency checks, generated file checks, health and both simulation replay fixtures passed. QA passed 3,234 of 3,235 tests. The existing repeated GFX-ROOM branch ID still fails `tests/tools/steamTracking.test.js`.
+- Local evidence in `.diag-captures/cart-look/replica/prism/` includes `index.html`, `foil.html`, `performance.html`, `rounds.json`, `ultra-*.json`, CPU profiles and the measurement scripts. Use `index-DhXoGSRD` for the first four regular matches and `index-BRVVvG7V` for repeats. Simulation replays do not reproduce GPU pauses. Wyatt reviews the art. Independent review, Friends, midrange hardware and a quiet PC comparison remain open.
+
 ## CART-FINISH · Sundial Station Ultra
 
 Codex self-review on 19 December 2026. Local Chrome 159 with WebGPU on an RTX 4090 at 1920 × 1080. All eight Solo Classic rounds reached the podium after 150 seconds. Each had one scripted driver and three Hard bots. Bot paths and system load varied. These are live drives. Average FPS alone cannot isolate a change in cost.

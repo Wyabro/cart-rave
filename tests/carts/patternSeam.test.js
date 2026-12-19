@@ -107,7 +107,7 @@ describe("pattern seam — registry coherence", () => {
     expect(CART_PATTERN_IDS).toEqual([
       "classic", "stripes", "checker", "dots", "waves", "bolt", "honeycomb", "diamond", "cubes",
     ]);
-    expect(CART_PATTERNS.dots.label).toBe("Maze");
+    expect(CART_PATTERNS.dots.label).toBe("Circuit");
     expect(CART_PATTERNS.bolt.label).toBe("Storm");
     expect(CART_PATTERNS.honeycomb.label).toBe("Orbit");
     expect(CART_PATTERNS.diamond.label).toBe("Diamond Weave");

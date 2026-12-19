@@ -867,10 +867,13 @@ function cartFoil(sample, u, tile) {
       const along = dot(q, groove).div(FOIL_SIGMA);
       const front = step(0, dot(normal, light)).mul(step(0, dot(normal, view)));
       const coverage = exp(along.mul(along).mul(-0.5)).mul(front).toVar();
+      const glint = float(0).toVar();
       If(u.uFoilPrism.greaterThan(0.5), () => {
-        const sweep = fract(tile.x.add(tile.y).add(dot(normal, vec3(0.29, 0, 0.37))).add(abs(dot(q, t)).mul(0.25)));
+        const sweep = fract(tile.x.add(tile.y).add(dot(normal, vec3(0.29, 0, 0.37))).add(abs(dot(q, t)).mul(0.25)).sub(u.uFoilPhase));
         const edge = smoothstep(0.22, 0.85, sample.g);
-        wavelength.assign(mix(wavelength, abs(sweep.mul(2).sub(1)).mul(240).add(420), edge));
+        const fold = abs(sweep.mul(2).sub(1));
+        wavelength.assign(mix(wavelength, fold.mul(240).add(420), edge));
+        glint.assign(edge.mul(smoothstep(0.86, 1, fold)));
         coverage.assign(max(coverage, edge));
       });
       const weight = coverage.mul(float(u.uFoilMask)).mul(float(u.uFoilStrength)).mul(float(u.uFoilGain));
@@ -880,7 +883,7 @@ function cartFoil(sample, u, tile) {
       const rgb = vec3(band(500, 600, 650, 720), band(450, 530, 580, 650), band(380, 440, 490, 560))
         .mul(vec3(u.uFoilNeon).mul(0.65).add(0.35));
       const hue = rgb.div(max(max(rgb.r, rgb.g), max(rgb.b, 0.0001)));
-      result.assign(vec4(hue, weight));
+      result.assign(vec4(mix(hue, vec3(1), glint.mul(0.92)), weight));
     });
     return result;
   })().toVar();

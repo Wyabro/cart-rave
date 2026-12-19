@@ -23,14 +23,14 @@ export const CART_PATTERNS = {
   classic: { label: "Classic", description: "Solid neon with a satin finish" },
   stripes: { label: "Stripes", description: "Racing stripes with notched edges" },
   checker: { label: "Checker", description: "A waving checkered flag" },
-  // * Keep this historical id: existing saved Dots selections now load as Maze.
-  dots: { label: "Maze", description: "Paired circuit paths with foil edges" },
-  waves: { label: "Waves", description: "Curling waves with foil crests" },
+  // * Keep this historical id: existing saved Dots selections now load as Circuit.
+  dots: { label: "Circuit", description: "Printed traces, solder pads and microchips" },
+  waves: { label: "Waves", description: "Breaking waves with curling foam" },
   // Keep the original IDs for saved choices, unlock progress and multiplayer.
-  bolt: { label: "Storm", description: "Bright bolts with trailing sparks" },
-  honeycomb: { label: "Orbit", description: "Ringed planets and stars" },
-  diamond: { label: "Diamond Weave", description: "Interlaced ribbons with cut gems" },
-  cubes: { label: "Cubes", description: "Crystal cubes with rainbow edges and floating cores" },
+  bolt: { label: "Storm", description: "Forked lightning with glowing branches" },
+  honeycomb: { label: "Orbit", description: "Ringed planets in a field of foil stars" },
+  diamond: { label: "Diamond Weave", description: "Woven silver bands and brilliant-cut diamonds" },
+  cubes: { label: "Cubes", description: "Floating crystals with a moving rainbow reflection" },
 };
 
 const CART_COLOR_HEXES = Object.values(CART_COLORS).map(({ hex }) => hex);
@@ -250,14 +250,14 @@ export function getPatternAccentHexes(patternId, neonHex) {
   if (id === "diamond") {
     // Dark satin ribbon under a pale, cool ribbon. Keep both near the chosen hue.
     const [h, s, l] = rgbToHsl(base);
-    return [base, hslToHex(h - 25, s, l * 0.42), hslToHex(h - 18, s, l + (1 - l) * 0.74)];
+    return [base, hslToHex(h - 25, s, l * 0.32), hslToHex(h - 32, s, l + (1 - l) * 0.92)];
   }
 
   // Orbit. Put each planet in a darker shade of its own sky.
   const [h, s, l] = rgbToHsl(base);
   const nearest = nearestCartColorIndex(base);
   const firstAnchor = CART_COLOR_HEXES[(nearest + 1) % CART_COLOR_HEXES.length];
-  return [base, hslToHex(h - 25, s, l * 0.45), blendHex(base, firstAnchor, 0.88)];
+  return [base, hslToHex(h - 25, s, l * 0.31), blendHex(firstAnchor, 0xffffff, 0.38)];
 }
 
 /** @param {number} hex @returns {string} */
@@ -301,17 +301,18 @@ function patternMaskTileSvg(patternId, patternUid) {
     case "dots":
       return `<pattern id="${uid}-tile" width="16" height="16" patternUnits="userSpaceOnUse">
         <rect width="16" height="16" fill="white"/>
-        <path d="M0 4H5L8 7V12H16 M0 8H2L4 10V16 M4 0V1L7 4H12V9H16" fill="none" stroke="black" stroke-width="2.5"/>
+        <path d="M0 4H5L8 7V12H16 M0 12H3L5 14V16 M5 0V1L8 4H16 M12 4V8" fill="none" stroke="black" stroke-width="1.8"/>
+        <circle cx="12" cy="8" r="2.2"/><rect x="1" y="6" width="4" height="4"/>
       </pattern>`;
     case "waves":
       return `<pattern id="${uid}-tile" width="16" height="10" patternUnits="userSpaceOnUse">
         <rect width="16" height="10" fill="white"/>
-        <path d="M0 7C5 7 6 -3 14 2Q17 6 11 6Q13 1 8 6Q4 10 0 10Z" fill="black"/>
+        <path d="M0 8C6 8 5 0 12 0Q16 0 15 5C10 0 8 10 16 8V10H0Z" fill="black"/>
       </pattern>`;
     case "bolt":
       return `<pattern id="${uid}-tile" width="16" height="14" patternUnits="userSpaceOnUse">
         <rect width="16" height="14" fill="white"/>
-        <path d="M8 0H15L9 5H14L1 14L6 8H2Z M2 1L3 3L5 4L3 5L2 7L1 5L0 4L1 3Z" fill="black"/>
+        <path d="M8 0L5 5L10 4L7 8L11 9L8 14 M7 8L3 8L1 12 M10 4L13 3L15 5" stroke="black" stroke-width="1.6" fill="none"/>
       </pattern>`;
     default:
       return "";
@@ -333,7 +334,8 @@ function multicolorTileSvg(patternId, patternUid, colors) {
       return `<pattern id="${uid}-tile" width="22" height="19" patternUnits="userSpaceOnUse">
         <g transform="translate(11 10) rotate(-26)">
           <ellipse rx="9.5" ry="2.7" fill="none" stroke="${accentB}" stroke-width="1.7"/>
-          <circle r="5.5" fill="${accentA}"/>
+          <circle r="6" fill="${accentA}"/>
+          <circle cx="-1" cy="-1" r="4.5" fill="${base}"/>
           <path d="M-9.5 0A9.5 2.7 0 0 0 9.5 0" fill="none" stroke="${accentB}" stroke-width="1.7"/>
         </g>
         <path d="M3 0L4 3L6 4L4 5L3 8L2 5L0 4L2 3Z" fill="${accentB}"/>
@@ -343,7 +345,8 @@ function multicolorTileSvg(patternId, patternUid, colors) {
         <path d="M0 0L16 16" stroke="${accentA}" stroke-width="3"/>
         <path d="M0 16L16 0" stroke="${base}" stroke-width="5"/>
         <path d="M0 16L16 0" stroke="${accentB}" stroke-width="3"/>
-        <path d="M8 -4L11 0L8 4L5 0Z M8 12L11 16L8 20L5 16Z" fill="${accentA}"/>
+        <path d="M3 0L5 -3H11L13 0L8 5Z M3 16L5 13H11L13 16L8 21Z" fill="${accentA}"/>
+        <path d="M5 0L8 4L10 0Z M5 16L8 13L10 16Z" fill="${accentB}"/>
       </pattern>`;
     case "cubes":
       return `<pattern id="${uid}-tile" width="16" height="16" patternUnits="userSpaceOnUse">

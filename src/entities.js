@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { getCurrentLevelId } from "./levels/levelManager.js";
+import { isCheckoutPreview } from "./levels/slickrockPreview.js";
 import { getActiveRendererBackend } from "./scene.js";
 import { getQualityTier } from "./utils/qualityMode.js";
 import { RAPIER } from "./physics/rapierInstance.js";
@@ -234,7 +235,8 @@ function setupCartVisuals(scene, color, themeId, sunglassesStyle) {
 /** Keep Ultra cart pipelines ready at both play entry and respawn. */
 export function shouldWarmCartFrames() {
   const level = getCurrentLevelId();
-  return level === "classicRecord" || level === "rooftop" || level === "backrooms" || level === "zanzibar";
+  return level === "classicRecord" || level === "rooftop" || level === "backrooms" || level === "zanzibar"
+    || (level === "testArena" && isCheckoutPreview());
 }
 
 /**

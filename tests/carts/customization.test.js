@@ -148,7 +148,7 @@ describe("resolveCartPatternForSlot", () => {
     expect(results).toEqual(new Set(CART_PATTERN_IDS));
   });
 
-  it("keeps the historical dots id when Maze is selected and reloaded", () => {
+  it("keeps the historical dots id when Circuit is selected and reloaded", () => {
     savePlayerCustomization({ pattern: "dots" });
     expect(loadPlayerCustomization().pattern).toBe("dots");
   });
