@@ -272,7 +272,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   if (!canopyGeometry) throw new Error("Checkout canopy merge failed");
   for (let i = 0; i < 9; i++) {
     const angle = i * Math.PI * 2 / 9 + 0.21;
-    const cloud = group(art, Math.cos(angle) * 142, 18 + Math.sin(i * 2) * 6, Math.sin(angle) * 142, -angle);
+    const cloud = group(art, Math.cos(angle) * 142, 23 + Math.sin(i * 2) * 6, Math.sin(angle) * 142, Math.PI/2-angle);
     for (let j = 0; j < 4; j++) {
       const puff = mesh(cloud, puffGeometry, mat(0xffebcd), (j - 1.5) * 6, Math.sin(j) * 2, 0);
       puff.scale.set(7.5, 2.4 + Math.sin(j) * 1.7, 3.2);
@@ -384,8 +384,16 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   }
 
   // The train circles the board behind the register on a toy railway.
-  const trackY = -10.7;
+  const trackY = -3.15;
   const trackRadius = 48;
+  mesh(art, new T.CylinderGeometry(48, 48, 1.1, 96, 1, true),
+    new T.MeshStandardMaterial({color:TEAL,side:T.DoubleSide}), 0, trackY - .86, 0);
+  const columns = new T.InstancedMesh(new T.CylinderGeometry(.74, 1.12, 7.8, 8), mat(cream), 32);
+  for (let i = 0; i < columns.count; i++) {
+    const a = i * Math.PI / 16;
+    columns.setMatrixAt(i, new T.Matrix4().makeTranslation(48*Math.cos(a), -8.22, 48*Math.sin(a)));
+  }
+  art.add(columns);
   for (const r of [trackRadius - 1.3, trackRadius + 1.3]) {
     const rail = mesh(art, new T.TorusGeometry(r, 0.13, 5, 96), mat(0x735b53), 0, trackY, 0);
     rail.rotation.x = Math.PI / 2;
@@ -403,6 +411,14 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   block(engine, 0, 3.84, -1.05, 3, 0.39, 2.9, INK, 0.17);
   mesh(engine, new T.CylinderGeometry(1.03, 1.03, 3.15, 16), mat(RED), 0, 2.13, 0.84).rotation.x = Math.PI / 2;
   mesh(engine, new T.CylinderGeometry(0.43, 0.27, 1.57, 12), mat(INK), 0, 3.35, 1.68);
+  mesh(engine, new T.CylinderGeometry(.51, .52, .21, 12), mat(GOLD), 0, 4.12, 1.68);
+  mesh(engine, new T.CylinderGeometry(.55, .55, .27, 16),
+    new T.MeshBasicMaterial({color:0xffdf98}), 0, 2.13, 2.5).rotation.x = Math.PI/2;
+  for (const side of [-1,1]) {
+    block(engine, side*1.32, 2.66, -1.05, .12, 1.24, 1.35, GOLD, .05);
+    block(engine, side*1.4, 2.66, -1.05, .1, 1, 1.08, INK, .04);
+    block(engine, side*1.39, 1.34, 0, .1, .16, 4.88, GOLD);
+  }
   const wagon = group(art, 0, trackY, 0);
   block(wagon, 0, 1, 0, 2.9, 0.75, 4.8, TEAL, 0.22);
   const berry = mesh(wagon, puffGeometry, mat(RED, 0.41), 0, 2.72, 0.15);
@@ -835,6 +851,9 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   // The caller traverses the shared scene tree to dispose geometries and materials.
   return {
     update, makeChute, buildRegister, buildScanner, ringUp, resetReceipt,
-    disposeTextures: () => textures.forEach(map => map.dispose()),
+    disposeTextures: () => {
+      columns.dispose();
+      textures.forEach(map => map.dispose());
+    },
   };
 }
