@@ -10,6 +10,7 @@ import {
   FOIL_EMISSIVE_GLSL,
   FOIL_VERTEX_GLSL,
   applyCartPattern,
+  syncBasketUprights,
 } from "../../src/carts/cartPatterns.js";
 import {
   applyRaveGltfColorToCache,
@@ -79,7 +80,28 @@ describe("src/carts QA regression suite", () => {
     expect(uniforms.uFoilNeon.value.g).toBeCloseTo(expected.g, 4);
   });
 
-  it("moves only the human Cubes reflection and respects the flash setting", () => {
+  it("keeps the frame material and animation on both mapped supports after a respawn", () => {
+    const root = new THREE.Group();
+    const frame = new THREE.Mesh();
+    const posts = [15, 16].map((id) => {
+      const post = new THREE.Mesh();
+      post.name = "tripo_part_" + id;
+      post.geometry.setAttribute("uv1", new THREE.Float32BufferAttribute([0, 0], 2));
+      root.add(post);
+      return post;
+    });
+    for (let i = 0; i < 2; i++) {
+      frame.material = new THREE.MeshPhysicalMaterial();
+      frame.onBeforeRender = vi.fn();
+      syncBasketUprights(root, frame);
+      for (const post of posts) {
+        expect(post.material).toBe(frame.material);
+        expect(post.onBeforeRender).toBe(frame.onBeforeRender);
+      }
+    }
+  });
+
+  it("moves the human Cubes and Diamond reflections and respects the flash setting", () => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshPhysicalMaterial());
     mesh.name = "CartFrame";
     const flashes = settingsStore.getState().impactFlashesEnabled;
@@ -101,6 +123,10 @@ describe("src/carts QA regression suite", () => {
       paint("cubes", false);
       expect(u.uFoilPhase.value).toBe(0);
       paint("diamond", true);
+      expect(u.uFoilPhase.value).toBe(0.5);
+      paint("diamond", false);
+      expect(u.uFoilPhase.value).toBe(0);
+      paint("honeycomb", true);
       expect(u.uFoilPhase.value).toBe(0);
     } finally {
       settingsStore.setState({ impactFlashesEnabled: flashes });
@@ -130,7 +156,7 @@ describe("src/carts QA regression suite", () => {
         const texture = u.uPatternMask.value;
         expect(texture).not.toBe(satin);
         expect(u.uFoilStrength.value).toBe(Number(id !== "stripes" && id !== "checker"));
-        expect(u.uFoilPrism.value).toBe(Number(id === "cubes"));
+        expect(u.uFoilPrism.value).toBe(id === "diamond" ? 2 : Number(id === "cubes"));
         paint(id, false);
         expect(u.uPatternMask.value).toBe(texture);
         expect(u.uFoilStrength.value).toBe(0);

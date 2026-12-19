@@ -58,8 +58,8 @@ export const PATTERN_MASK_LAYOUTS = Object.freeze({
   dots: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 64, cell: 32 }),
   waves: Object.freeze({ repeat: 1, periodX: 128, periodY: 128, cell: 64 }),
   bolt: Object.freeze({ repeat: 1.6, periodX: 128, periodY: 128, cell: 128 }),
-  honeycomb: Object.freeze({ repeat: 1, periodX: 128, periodY: 128, cell: 64 }),
-  diamond: Object.freeze({ repeat: 1.25, periodX: 64, periodY: 64, cell: 64 }),
+  honeycomb: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 128, cell: 64 }),
+  diamond: Object.freeze({ repeat: 1.85, periodX: 64, periodY: 64, cell: 64 }),
   cubes: Object.freeze({ repeat: 1.75, periodX: 128, periodY: 128, cell: 64 }),
 });
 
@@ -121,8 +121,14 @@ export const FOIL_EMISSIVE_GLSL = [
   "\t\tfloat foilFront = step( 0.0, dot( foilN, foilWi ) ) * step( 0.0, dot( foilN, foilWo ) );",
   "\t\tfloat foilW = foilDensity * foilFront * uFoilMask * uFoilStrength;",
   "\t\tfloat foilGlint = 0.0;",
+  // Diamond catches a traveling white reflection on its silver facets (blue channel).
+  "\t\tif ( uFoilPrism > 1.5 ) {",
+  "\t\t\tvec2 tile = vCartPatternUv * uPatternRepeat;",
+  "\t\t\tfloat sweep = fract( dot( tile, vec2( 1.0, 0.5 ) ) - uFoilPhase );",
+  "\t\t\tfoilGlint = smoothstep( 0.18, 0.82, cartPatternSampleEmissive.b ) * smoothstep( 0.73, 1.0, abs( 2.0 * sweep - 1.0 ) );",
+  "\t\t\tfoilW = max( foilW, foilGlint * uFoilMask * uFoilStrength );",
   // Cubes reserves green for cut edges. Fold the spectrum so it wraps without a seam.
-  "\t\tif ( uFoilPrism > 0.5 ) {",
+  "\t\t} else if ( uFoilPrism > 0.5 ) {",
   "\t\t\tvec2 tile = vCartPatternUv * uPatternRepeat;",
   "\t\t\tfloat sweep = fract( tile.x + tile.y + dot( foilN, vec3( 0.29, 0.0, 0.37 ) ) + foilQAcross * 0.25 - uFoilPhase );",
   "\t\t\tfloat edge = smoothstep( 0.22, 0.85, cartPatternSampleEmissive.g );",
@@ -204,15 +210,12 @@ function renderPatternMaskCanvas(patternId) {
   switch (patternId) {
     case "classic": {
       // The basket's second UV runs from the rim to the base. Keep the
-      // solid neon paint, with a satin highlight and a bright lower lip.
+      // solid neon paint, with a soft satin highlight down to the base.
       const satin = ctx.createLinearGradient(0, size, 0, 0);
       satin.addColorStop(0.2, "#bcbcbc");
       satin.addColorStop(0.34, glow);
       satin.addColorStop(0.7, "#676767");
-      satin.addColorStop(0.75, "#404040");
-      satin.addColorStop(0.765, glow);
-      satin.addColorStop(0.78, glow);
-      satin.addColorStop(0.81, "#757575");
+      satin.addColorStop(0.84, "#757575");
       ctx.fillStyle = satin;
       ctx.fillRect(0, 0, size, size);
       break;
@@ -381,62 +384,59 @@ function renderPatternMaskCanvas(patternId) {
       break;
     }
     case "honeycomb": {
-      // Orbit. The planets sit on the wide intersections of the basket rails.
-      // Leave the top and bottom bands for small stars so the rim never cuts a planet.
+      // Orbit. The crescent, sky and ring reflect along different foil axes.
       ctx.fillStyle = "#00f300";
       ctx.fillRect(0, 0, size, size);
+      const cell = PATTERN_MASK_LAYOUTS.honeycomb.cell;
       const planet = ctx.createRadialGradient(-7, 9, 0, 0, 0, 16);
       planet.addColorStop(0, "#0000ff");
       planet.addColorStop(0.4, "#b0004f");
       planet.addColorStop(0.66, "#ff0000");
       planet.addColorStop(0.97, "#16e900");
       planet.addColorStop(1, "#0000ff");
-      for (let i = 0; i < 3; i++) {
-        ctx.save();
-        ctx.translate(i * size / 3, 0);
-        for (const [x, y, radius] of [[5, 32, 4], [21, 54, 4], [21, 98, 4], [5, 76, 5], [32, 33, 2], [21, 32, 3]]) {
-          star(x, y, radius, "#0000ff");
-        }
-        ctx.fillStyle = "#780087";
-        for (const [x, y, r] of [[18, 32, 1], [27, 49, 1.1], [8, 71, 0.9], [37, 93, 0.8], [33, 67, 0.65], [4, 89, 1.2], [14, 54, 0.8]]) {
-          ctx.beginPath();
-          ctx.arc(x, y, r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-      for (const [x, y, scale] of [[43, 55, 0.45], [85, 55, 0.45], [64, 76, 0.45], [113, 54, 0.25]]) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(scale, scale);
-        ctx.rotate(-0.28);
-        // Each ring passes behind the lit hemisphere and in front of the shadow.
-        for (let half = 0; half < 2; half++) {
-          if (half) {
-            ctx.fillStyle = planet;
-            ctx.beginPath();
-            ctx.arc(0, 0, 16, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = "#0000ff";
-            ctx.fill(new Path2D("M-15 0Q-13 18 5 15Q-11 12 -15 0Z"));
+      for (let row = 0; row <= size / cell; row++) {
+        for (let col = -1; col <= size / cell; col++) {
+          ctx.save();
+          ctx.translate(30 + cell * col + (row & 1) * cell / 2, cell * row - (row & 1 ? 16 : 12));
+          // Alternate long and short glints among the pinpoints.
+          for (const [x, y, radius] of [[23, -21, 9], [-23, 19, 5], [4, 32, 7]]) {
+            star(x, y, radius, "#0000ff");
           }
-          const from = half * Math.PI;
-          ctx.beginPath();
-          ctx.ellipse(0, 0, 26, 7.5, 0, from, from + Math.PI);
-          ctx.lineWidth = 5.5;
-          ctx.strokeStyle = "#00ff00";
-          ctx.stroke();
-          ctx.strokeStyle = "#0000ff";
-          ctx.lineWidth = 3.2;
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.ellipse(0, 0, 30, 11.5, 0, from, from + Math.PI);
-          ctx.strokeStyle = "#f0000f";
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
+          ctx.fillStyle = "#780087";
+          for (const [x, y, r] of [[-20, -11, 2.2], [29, 6, 1.6], [-8, 23, 1.3], [14, 24, 1], [-19, -21, 1.1], [29, -4, 1.3]]) {
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.rotate(-0.46);
+          // Each ring passes behind the lit hemisphere and in front of the shadow.
+          for (let half = 0; half < 2; half++) {
+            if (half) {
+              ctx.fillStyle = planet;
+              ctx.beginPath();
+              ctx.arc(0, 0, 16, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = "#0000ff";
+              ctx.fill(new Path2D("M-15 0Q-13 18 5 15Q-11 12 -15 0Z"));
+            }
+            const from = half * Math.PI;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 26, 7.5, 0, from, from + Math.PI);
+            ctx.lineWidth = 5.5;
+            ctx.strokeStyle = "#00ff00";
+            ctx.stroke();
+            ctx.strokeStyle = "#0000ff";
+            ctx.lineWidth = 3.2;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 30, 11.5, 0, from, from + Math.PI);
+            ctx.strokeStyle = "#f0000f";
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
+          star(-22, -4, 4, "#0000ff");
+          ctx.restore();
         }
-        star(-22, -4, 4, "#0000ff");
-        ctx.restore();
       }
       break;
     }
@@ -850,7 +850,7 @@ function applyPatternToFrameMaterial(mat, patternId, neonHex, useUv1 = false, al
   }
 
   const groove = allowFoil && isFoilPattern(id) ? getFoilGroove(id) : null;
-  uniforms.uFoilPrism.value = groove && id === "cubes" ? 1 : 0;
+  uniforms.uFoilPrism.value = !groove ? 0 : id === "diamond" ? 2 : id === "cubes" ? 1 : 0;
   if (groove) {
     uniforms.uFoilStrength.value = 1;
     uniforms.uFoilMask.value = 1;
@@ -930,6 +930,23 @@ export function applyCartPattern(root, patternId, neonHex, opts) {
   // * Menu & Customize CartPreview own a WebGLRenderer and must stay MeshPhysicalMaterial.
   const tsl = opts?.allowWebGpuTsl === true ? getWebGpuTsl() : null;
   if (tsl && mat.userData?.cartPatternUniforms) {
-    tsl.upgradeCartMaterialToTsl(/** @type {THREE.Mesh} */ (frameMesh), mat.userData.cartPatternUniforms, useUv1);
+    const frame = /** @type {THREE.Mesh} */ (frameMesh);
+    tsl.upgradeCartMaterialToTsl(frame, mat.userData.cartPatternUniforms, useUv1);
+    if (frame.material !== mat) syncBasketUprights(root, frame);
+  }
+}
+
+/**
+ * The two upright meshes use the basket's finish. Keep them on the same
+ * material and uniform clock after a WebGPU upgrade or a respawn.
+ * @param {THREE.Object3D} root
+ * @param {THREE.Mesh} frame
+ */
+export function syncBasketUprights(root, frame) {
+  for (const name of ["tripo_part_15", "tripo_part_16"]) {
+    const post = /** @type {THREE.Mesh} */ (root.getObjectByName(name));
+    if (!post?.geometry?.hasAttribute("uv1")) continue;
+    post.material = frame.material;
+    post.onBeforeRender = frame.onBeforeRender;
   }
 }

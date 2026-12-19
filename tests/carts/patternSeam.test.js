@@ -61,38 +61,24 @@ function parseGlbJson(buffer) {
   throw new Error("GLB has no JSON chunk");
 }
 
-/**
- * Attribute names of the CartFrame body primitive. The body node `tripo_part_0` is renamed
- * `CartFrame` at load (bindRaveGltfCartParts in src/cartRaveGltf.js).
- * @param {URL} glbUrl
- * @returns {string[]}
- */
-function cartFrameAttributeNames(glbUrl) {
-  const gltf = parseGlbJson(readFileSync(glbUrl));
-  const bodyNode = gltf.nodes.find((n) => n.name === "tripo_part_0");
-  if (!bodyNode) throw new Error(`${glbUrl}: node tripo_part_0 (CartFrame) not found`);
-  const mesh = gltf.meshes[bodyNode.mesh];
-  if (!mesh) throw new Error(`${glbUrl}: node tripo_part_0 has no mesh`);
-  return Object.keys(mesh.primitives[0].attributes || {});
-}
-
-describe("pattern seam — TEXCOORD_1 survives on the CartFrame body", () => {
-  it("1. keeps TEXCOORD_1 on the uncompressed master (art/models/cartrave4.glb)", () => {
-    const attrs = cartFrameAttributeNames(MASTER_GLB);
-    expect(attrs).toContain("POSITION");
-    expect(attrs).toContain("TEXCOORD_0");
-    expect(attrs).toContain("TEXCOORD_1");
-  });
-
-  it("2. keeps TEXCOORD_1 on the shipped draco build (public/models/cartrave4-draco.glb)", () => {
-    // The prune trap: no material references `uv1` (the pattern mask is injected at runtime),
-    // so `gltf-transform optimize` strips it silently. If this fails, recompress with
-    // `npm run compress:rave-gltf` — not raw optimize (docs/guides/cart-pattern-reuv.md).
-    const attrs = cartFrameAttributeNames(DRACO_GLB);
-    expect(attrs).toContain("POSITION");
-    expect(attrs).toContain("TEXCOORD_0");
-    expect(attrs).toContain("TEXCOORD_1");
-  });
+describe("pattern seam — the shell and handle uprights share a texture layout", () => {
+  for (const glb of [MASTER_GLB, DRACO_GLB]) {
+    it(`keeps both UV sets on the basket and both posts in ${glb.pathname.split("/").pop()}`, () => {
+      const gltf = parseGlbJson(readFileSync(glb));
+      for (const name of ["tripo_part_0", "tripo_part_15", "tripo_part_16"]) {
+        const node = gltf.nodes.find((n) => n.name === name);
+        const primitive = gltf.meshes[node.mesh].primitives[0];
+        const attrs = primitive.attributes;
+        const count = gltf.accessors[attrs.POSITION].count;
+        for (const key of ["TEXCOORD_0", "TEXCOORD_1"]) {
+          expect(gltf.accessors[attrs[key]], name).toMatchObject({ count, type: "VEC2" });
+          if (glb === DRACO_GLB) {
+            expect(primitive.extensions.KHR_draco_mesh_compression.attributes[key], name).toBeDefined();
+          }
+        }
+      }
+    });
+  }
 });
 
 describe("pattern seam — registry coherence", () => {
@@ -110,7 +96,7 @@ describe("pattern seam — registry coherence", () => {
     expect(CART_PATTERNS.dots.label).toBe("Circuit");
     expect(CART_PATTERNS.bolt.label).toBe("Storm");
     expect(CART_PATTERNS.honeycomb.label).toBe("Orbit");
-    expect(CART_PATTERNS.diamond.label).toBe("Diamond Weave");
+    expect(CART_PATTERNS.diamond.label).toBe("Diamond");
     expect(CART_PATTERNS.cubes.label).toBe("Cubes");
   });
 
@@ -181,15 +167,15 @@ describe("pattern seam — registry coherence", () => {
     expect(source).toContain('const PATTERN_CACHE_KEY_ON = "cartPattern:1";');
   });
 
-  it("8. keeps the corrected art tiles large and phase-aligned at every texture edge", () => {
+  it("8. keeps the art tiles at the intended scale and phase-aligned at every texture edge", () => {
     expect(PATTERN_MASK_LAYOUTS.dots.repeat).toBe(1.5);
-    // Both designs use a complete wall so the rail details stay in place.
-    for (const id of ["waves", "honeycomb"]) {
-      expect(PATTERN_MASK_LAYOUTS[id]).toMatchObject({
-        repeat: 1, periodX: PATTERN_MASK_SIZE, periodY: PATTERN_MASK_SIZE,
-      });
-    }
-    expect(PATTERN_MASK_LAYOUTS.diamond.repeat).toBe(1.25);
+    expect(PATTERN_MASK_LAYOUTS.waves).toMatchObject({
+      repeat: 1, periodX: PATTERN_MASK_SIZE, periodY: PATTERN_MASK_SIZE,
+    });
+    expect(PATTERN_MASK_LAYOUTS.honeycomb).toMatchObject({
+      repeat: 1.5, periodX: 64, periodY: PATTERN_MASK_SIZE,
+    });
+    expect(PATTERN_MASK_LAYOUTS.diamond.repeat).toBe(1.85);
     expect(PATTERN_MASK_LAYOUTS.cubes.repeat).toBe(1.75);
 
     for (const layout of Object.values(PATTERN_MASK_LAYOUTS)) {
@@ -199,7 +185,7 @@ describe("pattern seam — registry coherence", () => {
     }
   });
 
-  it("9. separates the Cubes faces and the woven ribbons even without foil", () => {
+  it("9. separates the Cubes faces and the Diamond facets even without foil", () => {
     const brightness = (hex) => Math.max(hex >> 16, (hex >> 8) & 255, hex & 255);
     for (const { hex } of Object.values(CART_COLORS)) {
       const [top, side, shadow] = getPatternAccentHexes("cubes", hex);

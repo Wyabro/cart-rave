@@ -29,7 +29,7 @@ export const CART_PATTERNS = {
   // Keep the original IDs for saved choices, unlock progress and multiplayer.
   bolt: { label: "Storm", description: "Forked lightning with glowing branches" },
   honeycomb: { label: "Orbit", description: "Ringed planets in a field of foil stars" },
-  diamond: { label: "Diamond Weave", description: "Woven silver bands and brilliant-cut diamonds" },
+  diamond: { label: "Diamond", description: "A moving glint across brilliant-cut diamonds" },
   cubes: { label: "Cubes", description: "Floating crystals with a moving rainbow reflection" },
 };
 
@@ -235,7 +235,7 @@ export function sampleFoilLobe(sample) {
 
 /**
  * Selected cart neon plus two accents for a multicolor pattern.
- * Orbit uses a deep sky and contrasting rings. Diamond Weave uses light and dark ribbons.
+ * Orbit uses a deep sky and contrasting rings. Diamond uses light and dark facets.
  * Cubes paints filled faces, so its accents stay in the selected neon family.
  * @param {string} patternId
  * @param {number} neonHex

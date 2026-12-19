@@ -45,7 +45,7 @@ import {
   clearCargoOverflowForSlot,
 } from "./cargoLoad.js";
 import { cleanupShatter } from "./cartShatter.js";
-import { applyCartPattern } from "./carts/cartPatterns.js";
+import { applyCartPattern, syncBasketUprights } from "./carts/cartPatterns.js";
 import * as GroceryPool from "./effects/groceryPool.js";
 import { stopSfx, stopAllSfx } from "./audioManager.js";
 
@@ -795,6 +795,7 @@ export function doRespawn(cart, callbacks) {
           retainFrame.userData = fresh.userData;
           frame.material = retainFrame;
           frame.onBeforeRender = oldFrame.onBeforeRender;
+          syncBasketUprights(cart.mesh, frame);
           fresh.dispose();
         } else {
           retainFrame.dispose();

@@ -868,7 +868,12 @@ function cartFoil(sample, u, tile) {
       const front = step(0, dot(normal, light)).mul(step(0, dot(normal, view)));
       const coverage = exp(along.mul(along).mul(-0.5)).mul(front).toVar();
       const glint = float(0).toVar();
-      If(u.uFoilPrism.greaterThan(0.5), () => {
+      If(u.uFoilPrism.greaterThan(1.5), () => {
+        const sweep = fract(tile.x.add(tile.y.mul(0.5)).sub(u.uFoilPhase));
+        const band = smoothstep(0.73, 1, abs(sweep.mul(2).sub(1)));
+        glint.assign(smoothstep(0.18, 0.82, sample.b).mul(band));
+        coverage.assign(max(coverage, glint));
+      }).ElseIf(u.uFoilPrism.greaterThan(0.5), () => {
         const sweep = fract(tile.x.add(tile.y).add(dot(normal, vec3(0.29, 0, 0.37))).add(abs(dot(q, t)).mul(0.25)).sub(u.uFoilPhase));
         const edge = smoothstep(0.22, 0.85, sample.g);
         const fold = abs(sweep.mul(2).sub(1));

@@ -474,9 +474,9 @@ let _sourceLayout = "cartrave4";
 /** @type {Readonly<Record<RaveGltfPartRole, Partial<THREE.MeshPhysicalMaterialParameters>>>} */
 const RAVE_GLTF_ROLE_MAT_PRESETS = Object.freeze({
   body: {},
-  wheel: { metalness: 0.35, roughness: 0.55, clearcoat: 0.15 },
-  fork: { metalness: 0.45, roughness: 0.5, clearcoat: 0.2 },
-  handle: { metalness: 0.2, roughness: 0.65, clearcoat: 0.05 },
+  wheel: { metalness: 0.08, roughness: 0.29, clearcoat: 0.48, clearcoatRoughness: 0.2 },
+  fork: { metalness: 0.96, roughness: 0.14, clearcoat: 0.25, clearcoatRoughness: 0.15 },
+  handle: { metalness: 0.06, roughness: 0.26, clearcoat: 0.55, clearcoatRoughness: 0.17 },
   face: { metalness: 0.15, roughness: 0.7, clearcoat: 0.0 },
   faceFrame: { metalness: 0.28, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.16 },
   faceLens: { metalness: 1.0, roughness: 0.02, clearcoat: 1.0, clearcoatRoughness: 0.05 },
@@ -1820,6 +1820,14 @@ function cloneRaveGltfMaterial(srcMat, role, sunglassesStyle) {
 
   mat.userData.raveGltfPartRole = role;
 
+  if (role === "fork") mat.color.setHex(0xcad7e4);
+  if (role === "wheel" && srcMat.map) {
+    // The wheel's grayscale ramp separates dark plastic tread from the
+    // bright rim and hub. Reuse it as a metal mask on the same draw.
+    mat.metalness = 1;
+    mat.metalnessMap = srcMat.map;
+  }
+
   if (role === "body") {
     // * Wireframe trim lives in the albedo map. Generate a dedicated emissive wire mask from
     // * it so glow intensity tunes independently of surface colour; fall back to reusing the
@@ -2975,10 +2983,12 @@ export function createRaveGltfCartInstance(sunglassesStyle) {
 
   // * Intra-cart material dedup: parts whose clone inputs are identical (role + maps +
   // * authored color) share one material instance — e.g. the 4 wheels, paired lenses.
-  // * Body is excluded (carries per-material raveGltfAuthoredColor for tint lerps).
+  // * The basket and UV-mapped uprights share one finish, including the foil clock.
   // * Scoped per cart instance; carts never share materials across instances.
   /** @type {Map<string, THREE.MeshPhysicalMaterial>} */
   const materialMemo = new Map();
+  /** @type {THREE.MeshPhysicalMaterial | undefined} */
+  let basketMaterial;
 
   /**
    * @param {THREE.Object3D} src
@@ -2996,8 +3006,9 @@ export function createRaveGltfCartInstance(sunglassesStyle) {
           cloneRaveGltfMaterial(srcMat, "faceFrame", sunglassesStyle),
           cloneRaveGltfMaterial(srcMat, "faceLens", sunglassesStyle),
         ];
-      } else if (role === "body") {
-        material = cloneRaveGltfMaterial(srcMat, role, sunglassesStyle);
+      } else if (role === "body" || (role === "trim" && s.geometry?.hasAttribute("uv1"))) {
+        basketMaterial ??= cloneRaveGltfMaterial(srcMat, "body", sunglassesStyle);
+        material = basketMaterial;
       } else {
         const wearGeoKey = (role === "wheel" || role === "fork" || role === "handle")
           ? (s.geometry?.uuid ?? "-")
