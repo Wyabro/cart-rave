@@ -34,6 +34,11 @@ Use [GAME.md](GAME.md) for playtest and design guidance within these rules.
 - Keep [TASKS.md](TASKS.md) concise: when checkpointing a completed wave, archive
    `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/planning/tasks-archive.md)
    and keep `## Next` current.
+- At the end of each task, record the result and evidence in [TASKS.md](TASKS.md).
+  Update [ROADMAP.md](ROADMAP.md) and [PLAYTEST.md](PLAYTEST.md) when their checks change.
+  After the final edit or commit, run `npm run dashboard` in your worktree.
+  Verify that `.diag-captures/health.json` shows the current branch and commit.
+  Report any refresh failure. Skip these writes for read-only tasks.
 
 ## Checks
 
@@ -41,7 +46,7 @@ Use [GAME.md](GAME.md) for playtest and design guidance within these rules.
   with npm run build. Test physics, network and migration changes under realistic load.
 - Check visual changes from the driving camera. Add views or tiers when needed.
 - Group human checks in [PLAYTEST.md](PLAYTEST.md). Automate repeatable checks.
-  The dashboard and playtest console are optional diagnostics. Check build IDs and dates.
+  Opening the dashboard and playtest console is optional. Check build IDs and dates.
 - Deploy only on Wyatt's explicit "ship it". Avoid public post windows.
   Follow [deployment checks](docs/guides/deploy-urls.md). Confirm zero 404s and the
   expected bundle symbol before sharing a live URL or running production playtests.

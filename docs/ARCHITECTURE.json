@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-19T06:48:07.796Z",
-    "commit": "4624db73"
+    "at": "2026-12-19T07:28:24.358Z",
+    "commit": "7600594e"
   },
-  "source_digest": "11933cd3",
+  "source_digest": "0910d42b",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1544,7 +1544,8 @@
       "Proceed with reversible work in scope. Ask Wyatt before major design or architecture",
       "Fix in-scope failures and repeat the checks. Record the result, remaining risk and next owner in your row.",
       "Commit related work together in checkpoint commits per verified wave (do not stack",
-      "Keep TASKS.md concise: when checkpointing a completed wave, archive"
+      "Keep TASKS.md concise: when checkpointing a completed wave, archive",
+      "At the end of each task, record the result and evidence in TASKS.md."
     ],
     "routing": [
       "Wyatt decides product scope, game feel, major art changes and releases.",
