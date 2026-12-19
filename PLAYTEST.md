@@ -109,6 +109,15 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
    position, per-slot presence ms and next-award thresholds — attach those numbers to any
    "I was in the zone and got nothing" report.
 
+## G · Camera and graphics review
+
+1. Use the [branch list](TASKS.md#branch-evidence) to identify the build. Test CAM-01 on its candidate only. Use a physical controller. Check basket vibration above 60 fps, fast turns, a side hit, wall clearance, a fall and the first second after a respawn. Repeat with Steady Camera. Stop for discomfort.
+2. Compare the same route on High WebGL and Ultra WebGPU. Check the vinyl sweep and close flashes, shelf lights and pit, rooftop windows and steam, desert heat and dust, and ocean and lamp. Record each arena separately. Check reduced motion and flashes off.
+3. Check impact sparks, objective rings, debris, Blue Light messages and rematch cleanup. In the local Checkout preview check the register, paper bursts and two-second belt warning. Verify the direction from a stationary tile.
+4. On GFX-REG, check water flicker, heat, windows and crowd in motion. Repeat the wall approach and low guards on the Night Shift candidate. Keep controller feel separate from automated clearance.
+
+Record build, controller, hardware, resolution, renderer, actual tier and route. Keep each failed check open in [TASKS.md](TASKS.md#open-issues).
+
 ## Results
 
 Wyatt accepted the GAME-14 improvements on local commit `655ffefb`. Individual controller, comfort and assist checks remain open.

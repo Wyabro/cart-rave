@@ -6,10 +6,20 @@
 
 Use PC 1 as the Electron host and PC 2 as the Chrome guest. Connect both to the same private LAN and allow Node/CartClash through the private Windows firewall if prompted.
 
-On PC 1, start two terminals without rebuilding `dist/`:
+On PC 1, check the bundle names first. The normal preview reads a replaceable `dist/` directory. Its DLRhYYEg build differed from the frozen desktop package on December 19. Use the packaged browser files below to avoid mixing builds. The commands use a new local folder and leave the normal build intact.
+
+~~~powershell
+$packet = '.\release\CartClash-TF3VuAJR-win32-x64\resources\app.asar'
+$copy = Join-Path '.diag-captures' ('port-' + [guid]::NewGuid())
+.\node_modules\.bin\asar.cmd extract $packet $copy
+$browser = Join-Path $copy 'dist'
+if (!(Select-String -LiteralPath (Join-Path $browser 'index.html') -SimpleMatch 'index-TF3VuAJR.js' -Quiet)) { throw 'Check frozen browser bundle' }
+npm run preview -- --outDir $browser --host 0.0.0.0 --port 4000 --strictPort
+~~~
+
+Start the Worker in a second terminal. Use the same local network. Require identical diagnostics before recording a result.
 
 ```powershell
-npm run preview -- --host 0.0.0.0 --port 4000
 node node_modules/wrangler/wrangler-dist/cli.js dev --ip 0.0.0.0 --port 8899
 ```
 

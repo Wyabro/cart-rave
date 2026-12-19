@@ -84,7 +84,7 @@ brightness. Each arena expresses it differently, and an arena is not broken for 
   **It stays liminal.** It is not a warehouse rave and must not be pushed toward one. Its
   VHS/CCTV layer and its near-silence are identity here, not deficiencies.
 - **Sundial Station (`zanzibar`)** — golden-hour mood arena, warm and open. It is *not dark*,
-  and its exposure budget of `0.528` — the highest of the four — is correct behavior rather than
+  and its exposure budget of `0.528` — the highest of the original four — is correct behavior rather than
   a violation of anything. GFX-18 keeps the sky, ocean, city, gate and islands in one haze
   field at the waterline. Keep the deck and carts clear. Sunlight catches weathered steel,
   airborne dust and scraps. Low and reduced motion disable the new wind effects.
@@ -129,6 +129,7 @@ files. The real inventory:
 
 | Arena | Authored surfaces today |
 |---|---|
+| **The Last Checkout** | Local preview. [Rubber belts and tile](../../src/levels/checkoutFinish.js), [paper](../../src/effects/paperBursts.js) and [shop fronts](../../src/levels/checkoutMarket.js). Preserve the warning stripes. |
 | **Cart Rave** | Vinyl floor — albedo + normal + roughness, with groove lands/valleys, 36 hairline radial play-wear scratches, dust and fingerprint blotches ([`arena.js:180`](../../src/levels/arena.js:180)). Pit wall — albedo + normal + roughness plated panels ([`arena.js:33`](../../src/levels/arena.js:33)). Booths — metal + grille albedo ([`arena.js:320`](../../src/levels/arena.js:320)). |
 | **The Storerooms** | [Waxed tile and printed cartons](../../src/levels/storeEffects.js), wallpaper, ceiling, concrete, furniture (wood/fabric/metal/plastic) — plus wet-floor, tape, and arrow canvases ([`backroomsSupermarket.js:150`](../../src/levels/backroomsSupermarket.js:150)–`596`). |
 | **Sundial Station** | ~12 builders — deck albedo + deck roughness (plate seams, bolt rings, rust streaks, 46 traffic-wear scuff arcs, hazard band), water normal, foam, panel, vent grille, hazard stripe, hologlyphs ([`zanzibarPlatform.js:144`](../../src/levels/zanzibarPlatform.js:144)+). |
@@ -161,7 +162,7 @@ floors those values produce are recorded above.
 | Knob | Where | Current |
 |---|---|---|
 | Tone mapping | `applyRendererColorGrading()`, [`scene.js:632`](../../src/scene.js:632) | ACESFilmic |
-| Exposure (per arena) | [`config.js:519`](../../src/config.js:519) | `classicRecord 0.4` · `backrooms 0.4` · `zanzibar 0.528` · `testArena 0.4`. Absolute values — the global lock and its multiplier are both gone. Resolved by `resolveArenaExposure()`. |
+| Exposure (per arena) | [Config](../../src/config.js) and [level overrides](../../src/orchestration/levelOrchestration.js) | Cart Rave 0.42, Storerooms 0.47, Sundial 0.528, Test Arena and Checkout 0.40. Night Shift uses the default. Red Rock uses SLICKROCK_PREVIEW_EXPOSURE. |
 | Exposure (no arena) | [`config.js:527`](../../src/config.js:527) | `0.4` — customize cart preview, which grades its own renderer |
 | HDR bloom on High and Ultra | [Arena settings](../planning/gfx-1b.md) | Cart Rave, Sundial, Night Shift, Red Rock Rim and Storerooms. Use `?bloompipe=display` for comparison. |
 | Display bloom — Cart Rave | `BLOOM_DISPLAY_NEON` | `0.25 / 0.67 / 0.5 / 0.025` |
