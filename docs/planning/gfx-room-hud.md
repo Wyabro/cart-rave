@@ -100,3 +100,46 @@ shell trials that fell back to WebGL. Vite auto-open is off for development
 and preview. Port 5326 was idle when checked. Its owner is unknown.
 Codex self-review only. Human, independent, multiplayer and midrange checks
 remain open. No changes to rotation, simulation or release state.
+
+## Storerooms mid-round trace
+
+Codex self-review on b50f5f21. The trace build was index-CBarAB1N.
+The repeat used index-5kAzZl2R from the same source revision.
+Run the following commands from the worktree in PowerShell. The first command
+enables Chrome tracing for seconds 55–65 of both rounds. Allow about 750 MB
+for the two local traces. The running- marker gives elapsed milliseconds
+at the trace marker. Subtract that value from the marker timestamp in
+milliseconds to align the trace with the frame file.
+
+    $env:CC_TRACE_MID = "1"
+    node scripts/check-frame-gaps.mjs --full --arena=backrooms --tier=ultra
+    Remove-Item Env:CC_TRACE_MID
+    node scripts/check-frame-gaps.mjs --full --arena=backrooms --tier=ultra
+
+Solo Classic, four carts, Ultra WebGPU, 1920 × 1080. Each round ran for
+150 seconds. Local files are under .diag-captures in the mid61 worktree.
+The first pair used frame-gaps-jTX3RX. The repeat used frame-gaps-yPSiwd.
+
+| Run | Peak at 55–65 s (ms) | Full peak (ms) | Gaps over 100 ms |
+| --- | ---: | ---: | ---: |
+| Trace | 28 | 45.9 | 0 |
+| Trace rematch | 17 | 130.6 | 2 |
+| Repeat | 19.6 | 44.4 | 0 |
+| Repeat rematch | 32.6 | 40.9 | 0 |
+
+Four cart returns occurred across the two trace windows. Neither original
+pause repeated there. The traced rematch failed the full-round limit at
+103.905 s and 133.432 s. Both gaps overlapped main-thread work of 82 and
+96 ms respectively. Chrome reported 196 long tasks from 90.8 to 137.1 s.
+No cart changed respawn state within one second of either gap. The rematch
+requested no render pipelines. The trace ended before these gaps.
+
+Both rounds without tracing passed. Neither recorded a long task. The
+results do not establish a cause for the earlier gaps or prove a fix.
+Codex should capture the next long-task burst if it recurs. Independent
+review, multiplayer and midrange hardware checks remain open.
+
+QA passed 3,161 tests and replay regression. Production build index-DCRRkkN8
+passed. The Storerooms Classic recording backrooms-classic-confirm.ccr
+from f8a36dc4 matched all 8,991 steps with no first difference. This checks
+simulation only. The script does not change the game or normal builds.

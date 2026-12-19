@@ -2,6 +2,7 @@
 // Default: first 3 seconds. --full: a complete Solo Classic round and Play Again.
 // Exit 1 on gaps above 100 ms. Output is local under .diag-captures/frame-gaps-*.
 // Use a fresh browser per pair. Keep all probes out of normal Vite builds.
+// Set CC_TRACE_MID=1 with --full to trace seconds 55–65 in Chrome.
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { build, preview } from "vite";
@@ -11,6 +12,8 @@ if (args.some(arg => arg !== "--full" && !/^--(arena|tier)=\w+$/.test(arg))) {
   throw Error("Expected --full, --arena=<level ID> or --tier=high|ultra");
 }
 const full = args.includes("--full");
+const traceMid = process.env.CC_TRACE_MID === "1";
+if (traceMid && !full) throw Error("CC_TRACE_MID requires --full");
 function select(key, choices) {
   const option = args.find(arg => arg.startsWith("--" + key + "="));
   if (!option) return choices;
@@ -135,6 +138,22 @@ async function run(level, tier) {
     await page.goto(url.href, { waitUntil: "domcontentloaded" });
     for (let index = 0; index < (full ? 2 : 1); index++) {
       await page.waitForFunction(i => window.rounds[i]?.frames.length, index, { polling: 500, timeout: 120000 });
+      if (traceMid) {
+        const waitUntil = ms => page.waitForFunction(
+          ([i, target]) => window.rounds[i].frames.at(-1) >= target,
+          [index, ms], { polling: 250, timeout: 90000 });
+        await waitUntil(55000);
+        await browser.startTracing(page, {
+          path: dir + "/" + [level, tier, index + 1].join("-") + ".trace.json",
+          categories: ["blink.user_timing", "devtools.timeline", "gpu", "viz", "toplevel"],
+        });
+        await page.evaluate(i => {
+          const now = performance.now();
+          performance.mark("running-" + (now - window.rounds[i].start), { startTime: now });
+        }, index);
+        await waitUntil(65000);
+        await browser.stopTracing();
+      }
       await page.waitForFunction(({ index, full }) => {
         const r = window.rounds[index];
         return full ? r.end : r.frames.at(-1) >= 3000;
