@@ -1148,8 +1148,13 @@ export function setHudCheckout(rush, index, camera, cart) {
   el.classList.remove("hud-zone--warn", "hud-zone--scoring");
   elements.zoneMeter.hidden = true;
   pointObjectiveArrow(camera, cart, target?.x, target?.z, target);
-  const message = slot?.until > rush.time ? slot.message : "RAM TO SPILL HALF";
-  const goal = load ? "GREEN CHECKOUT" : (target || !slot?.pos ? "GRAB A BAG" : "RAM A RIVAL");
+  const recent = slot?.until > rush.time ? slot.message : "";
+  let message = recent || (load ? "FILL CART FOR +1" : "RAM TO SPILL HALF");
+  if (recent === "BAG STOLEN") message = "STOLEN BAG • 2 PTS";
+  else if (load === BAG_LIMIT) message = "FULL CART +1";
+  let goal = target || !slot?.pos ? "GRAB A BAG" : "RAM A RIVAL";
+  if (load) goal = `CHECKOUT +${rush.bankValue(index)}`;
+  else if (target?.former >= 0) goal = target.former === index ? "RECLAIM BAG" : "STEAL FOR 2";
   const key = `rush|${load}|${goal}|${message}`;
   if (_hudZoneKey === key) return;
   _hudZoneKey = key;

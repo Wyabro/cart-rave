@@ -9,6 +9,7 @@ import {
   getAiAxis,
   routeAroundBlockingBox,
   runFixedPhysicsStep,
+  setAiDeliveryTarget,
   setLevelHazards,
   setAiZoneObjective,
 } from "../../src/simulation.js";
@@ -50,6 +51,7 @@ function makeFakeNpc({ x = 14, y = 0.6, z = 0, vx = 0, vz = 0 } = {}) {
 
 afterEach(() => {
   setLevelHazards(null);
+  setAiDeliveryTarget(null);
   setAiZoneObjective(null);
   setActiveAiDifficulty("medium");
   GameState.resetRoundToLobby();
@@ -69,6 +71,26 @@ function sampleAxis(npc) {
   });
   return axis;
 }
+
+describe("Checkout Rush pursuit", () => {
+  it("lets loaded bots coast on Easy and Medium without changing Hard or Classic", () => {
+    const npc = makeFakeNpc({ vz: -19 });
+    npc.aiDriveIntent = "chase";
+    npc.lifeCargoPoints = 3;
+    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+    setAiDeliveryTarget(() => ({ x: 11, z: -11 }));
+    expect(sampleAxis(npc).forward).toBe(0);
+    setActiveAiDifficulty("hard");
+    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+    npc.vel.z = -13;
+    setActiveAiDifficulty("medium");
+    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+    setActiveAiDifficulty("easy");
+    expect(sampleAxis(npc).forward).toBe(0);
+    npc.lifeCargoPoints = 0;
+    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+  });
+});
 
 describe("Classic NPC rim recovery", () => {
   it("brakes on Cart Rave before the lip only while facing out", () => {

@@ -59,13 +59,41 @@ Run `npm run dev` on loopback. Select Cart Rave, Checkout Rush and Solo.
 The direct route is `?room=solo&level=classicRecord&rules=checkoutRush`.
 Friends, Quickplay and Test Drive cannot select the prototype.
 
-1. Collect up to three gold bags. Follow the arrow to the fixed green checkout or risk another pickup. Drive inside the ring for one point per bag. Only banked groceries score.
-2. A host-credited ram spills half the victim's load, rounded up. The bags land after 0.28 s. Rivals have 0.85 s to steal them before the victim can collect them again. The pink rings mark loose bags.
+1. Collect up to three bags. Follow the arrow to the fixed green checkout. The number beside CHECKOUT shows the value of the load. Score only when you enter the ring. An ordinary bag is worth one point. A stolen bag is worth two. Three bags add one point to the total. Two ordinary bags and one stolen bag pay five points.
+2. A host-credited ram spills half the victim's load, rounded up. Pink rings mark the loose bags. They land after 0.18 s. Rivals have 0.85 s to steal them before the victim can take them back. Recovery gives the ordinary price. Each new theft sets the price to two again. A spill removes the full cart bonus.
 3. A fall costs the remaining load. A banked or lost bag returns home after four seconds. An abandoned spill starts that restock after 12 seconds. The next bank decides Sudden Death.
+
+All carts collect ordinary bags within 2.25 m and loose bags within 2.65 m. The same contact and scoring rules apply on each difficulty. A bot with bags can take a short detour on the way to checkout. Scavengers take longer detours. An empty Lurker aims ahead of a carrier on Medium and Hard. All Hard bots can do this.
+
+| Difficulty | Delay before targeting new stock or a spill | Minimum rival load for an attack boost | Loaded bot releases throttle above |
+|---|---|---|---|
+| Easy | 1.2 s | 3 bags | 11 m/s |
+| Medium | 0.35 s | 2 bags | 16 m/s |
+| Hard | None | 1 bag | No change |
+
+The delay affects the next choice of target. A bot that drives over an available bag still picks it up. A loaded bot saves its boost for recovery. Contact can still cause a spill. The speed threshold changes the bot's forward input in [simulation.js](../simulation.js). Braking, recovery and the cart physics stay the same. [cartOrchestration.js](../orchestration/cartOrchestration.js) filters attack targets only during a live Checkout Rush round.
 
 [checkoutRush.js](./checkoutRush.js) owns the bags and bot goals. [checkoutLayout.js](../levels/checkoutLayout.js) places the bags and checkout. [checkoutRound.js](./checkoutRound.js) starts on the host's transition to RUNNING. After each fixed physics step it applies pickups and banks, maps load to the existing basket and handling tiers, and sends one score batch to the store. A pause freezes this clock. [checkoutVisuals.js](./checkoutVisuals.js) draws the markers and plays local sounds.
 
 Run `npm exec -- vitest run tests/modes/checkoutRush.test.js`. With `?diag=1`, read `window.__ccDiag.snapshot("checkoutRush")` to compare slot loads with bag owners. Each bag has a stable array index. An owner of -1 means the bag is on the floor or waiting for restock. Compare its ready time to the round's simulation time in seconds. Check scores separately with the score probe.
+
+### Solo balance playtest
+
+Codex self-review covered 22 full Cart Rave rounds. A local Chrome script read the camera and bag positions, then pressed the normal movement and boost keys. It did not move carts directly or change points or time. The script can see bags behind the camera. These runs test the rules and pace. They cannot establish how a controller feels.
+
+| Build and route | Player | Bots in slot order | Player steals | Deliveries |
+|---|---:|---|---:|---:|
+| d9e9ef6b Medium direct | 29 | 39 / 38 / 30 | 8 | 19 |
+| d9e9ef6b Medium chase | 35 | 34 / 28 / 31 | 4 | 27 |
+| Tuned Easy chase | 46 | 41 / 51 / 41 | 4 | 33 |
+| Tuned Medium direct | 55 | 42 / 33 / 50 | 14 | 25 |
+| Tuned Medium chase | 39 | 49 / 42 / 47 | 9 | 28 |
+| Tuned Medium with boost | 42 | 49 / 43 / 60 | 3 | 34 |
+| Tuned Hard chase | 29 | 45 / 55 / 41 | 9 | 20 |
+
+The direct route took nearby bags. The chase route also went after nearby carriers. On the winning run, a steal with eight seconds left turned a two-bag load into five points. The player went from 47–48 to 52–48. On Hard the longest gap between deliveries was 42 seconds. Each row shows one run. Check that gap and the Easy difficulty with a controller.
+
+The five tuned runs used `index-aLCWUI8b`. All 6,132 samples matched bag owners to slot counts. Local reports and driving views are in `.diag-captures/score-{easy,direct,hunt,dash,hard}`. The original runs are in `.diag-captures/{before,hunt-base}`. Input playback of `.diag-captures/rush-base.ccr` matched all 600 steps before and after tuning. Bot recomputation with `--ai` failed both times at step 45 with `Unexpected NPC read elapsed`. The replay runner records Blue Light zone observations but does not supply Checkout Rush delivery targets. Keep that check open.
 
 ## Where new code belongs
 

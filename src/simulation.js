@@ -1664,7 +1664,7 @@ export function setAiZoneObjective(getter) {
   _aiZoneObjective = typeof getter === "function" ? getter : null;
 }
 
-/** @type {((slotIndex:number) => {x:number,z:number} | null) | null} */
+/** @type {((slotIndex:number, difficulty:string, personality?:string) => {x:number,z:number} | null) | null} */
 let _aiDeliveryTarget = null;
 
 export function setAiDeliveryTarget(getter) {
@@ -3944,7 +3944,7 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
  */
 function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   ensureAiBehaviorState(cart);
-  const delivery = _aiDeliveryTarget?.(slotIndex);
+  const delivery = _aiDeliveryTarget?.(slotIndex, getActiveAiDifficulty(), cart.aiPersonality?.name);
   if (delivery) return { x: delivery.x, z: delivery.z, aiDriveIntent: "chase" };
   const personality = cart.aiPersonality;
   const cautious = isAiCautiousPhase(allCarts, netSlots);
@@ -4658,6 +4658,12 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     } else if (secondsToEdge < 0.38 && Math.abs(yawDiff) > 1.05) {
       forward = -0.85;
     }
+  }
+  // A loaded Checkout Rush bot lifts off so a pursuer can close the gap.
+  // Leave recovery, braking, empty chases and Hard at normal pace.
+  if (_aiDeliveryTarget && cart.lifeCargoPoints > 0 && forward > 0 && cart.aiDriveIntent === "chase") {
+    const difficulty = getActiveAiDifficulty();
+    if (difficulty !== "hard" && speed > (difficulty === "easy" ? 11 : 16)) forward = 0;
   }
   return { forward, turn };
 }

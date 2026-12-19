@@ -10,6 +10,8 @@ vi.mock("../../src/bootstrap.js", async (importOriginal) => ({
 
 const HUD = await import("../../src/hud.js");
 const { gameStore } = await import("../../src/stores/gameStore.js");
+const { createCheckoutRush } = await import("../../src/modes/checkoutRush.js");
+const { cartRaveCheckout } = await import("../../src/levels/checkoutLayout.js");
 
 function zoneView(overrides = {}) {
   return {
@@ -36,7 +38,7 @@ function updateRunning() {
   });
 }
 
-describe("Blue Light objective HUD", () => {
+describe("Objective HUD", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
     HTMLElement.prototype.animate = vi.fn();
@@ -45,6 +47,27 @@ describe("Blue Light objective HUD", () => {
       detectGameMode: () => "solo",
       getIsTouchDevice: () => false,
     });
+  });
+
+  it("shows the actual delivery value before checkout and clears it on banking", () => {
+    const layout = cartRaveCheckout();
+    const rush = createCheckoutRush(layout);
+    const cart = pos => ({ body: { translation: () => ({ ...pos, y: 0.6 }) } });
+    const view = () => {
+      HUD.setHudCheckout(rush, 0, null, rush.slots[0].pos);
+      return [".hud-zone-sub", ".hud-zone-objective"].map(sel => document.querySelector(sel).textContent);
+    };
+    const here = { x: 20, z: 0 };
+    rush.step([null, cart(layout.homes[0])], 0.1);
+    rush.spill(1, here);
+    rush.step([cart({ x: 17, z: 0 })], 0.3);
+    expect(view()[0]).toBe("STEAL FOR 2");
+    rush.step([cart(here)], 0.1);
+    expect(view()).toEqual(["CHECKOUT +2", "STOLEN BAG • 2 PTS"]);
+    for (const home of layout.homes.slice(1, 3)) rush.step([cart(home)], 0.1);
+    expect(view()).toEqual(["CHECKOUT +5", "FULL CART +1"]);
+    rush.step([cart(layout.checkout)], 0.1);
+    expect(view()).toEqual(["GRAB A BAG", "BANKED +5"]);
   });
 
   it("shows the persistent objective, independent zone timer and personal point progress", () => {

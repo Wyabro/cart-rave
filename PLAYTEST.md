@@ -112,8 +112,8 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 ### Checkout Rush · MODE-02 local Solo
 
 1. On localhost select Cart Rave, Checkout Rush and Solo. Drive over a gold bag. Check the arrow, the basket and the bag count. Listen for the pickup sound.
-2. Risk a second bag or follow the arrow to the green checkout. Bank one point per bag. Listen for the bell. Drive through again with an empty cart.
-3. Ram a loaded bot. Check that one, two and three bags drop one, one and two respectively. Steal a loose bag from a pink ring and bank it. Check if the time to steal feels fair.
+2. Check the value beside CHECKOUT. Bank one ordinary bag for one point. Bank three ordinary bags for four points. Listen for the bell. Drive through again with an empty cart.
+3. Ram a loaded bot. Check that one, two and three bags drop one, one and two respectively. Steal a bag from a pink ring. Bank it for two points or add two ordinary bags for five points. Check the value after a spill. Compare the time to steal and the bot attacks on Easy, Medium and Hard.
 4. Fall with a load. Check that the banked score stays and the new basket starts empty. Try Play Again and check steering with a controller. Leave Friends and other arenas for a later test.
 
 ## G · Camera and graphics review

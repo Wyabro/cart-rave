@@ -38,10 +38,37 @@ describe("Checkout Rush ownership", () => {
       expect(rush.slots[1].message).toBe("BAG STOLEN");
     }
     const carts = [victim, cart(layout.checkout, 1)];
-    expect(rush.step(carts, dt)).toEqual([[1, loose.length]]);
+    expect(rush.bankValue(1)).toBe(2 * loose.length);
+    expect(rush.step(carts, dt)).toEqual([[1, 2 * loose.length]]);
+    expect(rush.bankValue(1)).toBe(0);
     expect(rush.step(carts, dt)).toEqual([]);
     expect(rush.slots[1].load).toBe(0);
     expect(rush.slots[0].load).toBe(Math.floor(load / 2));
+  });
+
+  it("prices a mixed full cart once and removes both bonuses when the stolen bag spills", () => {
+    const rush = fresh();
+    rush.step([cart(layout.homes[0])], dt);
+    rush.spill(0, { x: 21, z: 0 });
+    rush.step([null, cart({ x: 21, z: 2.5 })], 0.3);
+    expect(rush.bankValue(1)).toBe(2);
+    for (const home of layout.homes.slice(1, 3)) rush.step([null, cart(home)], dt);
+    expect(rush.bankValue(1)).toBe(5);
+    rush.spill(1, { x: -20, z: 3 });
+    expect(rush.bankValue(1)).toBe(1);
+    // A second steal still pays two. No chain bonus or value left on restock.
+    rush.step([cart(rush.bags[0]), cart(layout.homes[2], 1)], 0.3);
+    expect(rush.step([cart(layout.checkout), cart(layout.checkout, 1)], dt)).toEqual([[0, 2], [1, 1]]);
+    rush.step([cart(layout.homes[0])], 4);
+    expect(rush.bankValue(0)).toBe(1);
+  });
+
+  it("pays four for three ordinary bags only when the cart reaches checkout", () => {
+    const rush = fresh();
+    for (const home of layout.homes.slice(0, 3)) expect(rush.step([cart(home)], dt)).toEqual([]);
+    expect(rush.bankValue(0)).toBe(4);
+    expect(rush.step([cart(layout.checkout)], dt)).toEqual([[0, 4]]);
+    expect(rush.slots[0].message).toBe("BANKED +4");
   });
 
   it("gives one contested bag to the nearest eligible cart and caps the load", () => {
@@ -113,9 +140,74 @@ describe("Checkout Rush ownership", () => {
     const rival = cart(layout.homes[0], 1);
     rush.step([bot, rival], dt);
     expect(rush.target(0)).toBe(rival.pos);
-    expect(rush.target(1)).toBe(rush.bags[1]);
+    expect(rush.target(1, "hard", "scavenger")).toBe(rush.bags[1]);
+    expect(rush.target(1, "medium", "scavenger")).toBe(layout.checkout);
+    expect(rush.target(1, "medium", "aggressor")).toBe(layout.checkout);
     rush.step([bot, cart(layout.homes[1], 1)], dt);
     expect(rush.target(1)).toBe(layout.checkout);
+  });
+
+  it("keeps easy bots on stock and lets hunters and hard bots cut off a carrier", () => {
+    const rush = fresh();
+    const bot = cart({ x: 22, z: 0 });
+    const rival = cart(layout.homes[0], 1);
+    rush.step([bot, rival], dt);
+    expect(rush.target(0, "easy", "lurker")).toBe(rush.bags[1]);
+    expect(rush.target(0, "medium", "aggressor")).toBe(rival.pos);
+    for (const goal of [rush.target(0, "medium", "lurker"), rush.target(0, "hard", "chaotic")]) {
+      expect(goal.x).toBeLessThan(rival.pos.x);
+      expect(goal.z).toBeLessThan(rival.pos.z);
+      expect(Math.hypot(goal.x - rival.pos.x, goal.z - rival.pos.z)).toBeCloseTo(3);
+    }
+  });
+
+  it("values a loose bag above a slightly closer home, except for its former owner", () => {
+    const rush = fresh();
+    rush.step([cart(layout.homes[1])], dt);
+    rush.spill(0, { x: 23, z: 0 });
+    const pos = { x: 18, z: 0 };
+    rush.step([cart(pos), cart(pos, 1)], 0.6);
+    expect(rush.target(0)).toBe(rush.bags[0]);
+    expect(rush.target(1)).toBe(rush.bags[1]);
+    expect(rush.target(1, "easy")).toBe(rush.bags[0]);
+  });
+
+  it("lets a collector break off for a full cart on Medium", () => {
+    const rush = fresh();
+    for (const home of layout.homes.slice(0, 3)) rush.step([null, cart(home, 1)], dt);
+    const bot = cart({ x: 15, z: 0 });
+    const rival = cart({ x: 16, z: -11 }, 1);
+    rush.step([bot, rival], dt);
+    expect(rush.slots[1].load).toBe(BAG_LIMIT);
+    expect(rush.target(0, "medium", "scavenger")).toBe(rival.pos);
+    expect(rush.target(0, "easy", "scavenger")).not.toBe(rival.pos);
+  });
+
+  it("delays an easy bot's turn toward a new spill without delaying pickup on contact", () => {
+    const rush = fresh();
+    rush.step([cart(layout.homes[0])], dt);
+    rush.spill(0, { x: 23, z: 0 });
+    rush.step([null, cart({ x: 20, z: 0 }, 1)], 0.2);
+    expect(rush.target(1, "hard")).toBe(rush.bags[0]);
+    expect(rush.target(1, "medium")).toBe(rush.bags[1]);
+    rush.step([null, cart({ x: 20, z: 0 }, 1)], 0.4);
+    expect(rush.target(1, "easy")).toBe(rush.bags[1]);
+    expect(rush.target(1, "medium")).toBe(rush.bags[0]);
+    rush.step([null, cart({ x: 20.5, z: 0 }, 1)], dt);
+    expect(rush.bankValue(1)).toBe(2);
+  });
+
+  it("only spends an attack boost on a worthwhile theft with an empty basket", () => {
+    const rush = fresh();
+    expect(rush.canRamBoost(0, 1, "hard")).toBe(false);
+    for (let i = 0; i < 3; i++) {
+      rush.step([null, cart(layout.homes[i], 1)], dt);
+      expect(rush.canRamBoost(0, 1, "easy")).toBe(i === 2);
+      expect(rush.canRamBoost(0, 1, "medium")).toBe(i >= 1);
+      expect(rush.canRamBoost(0, 1, "hard")).toBe(true);
+    }
+    rush.step([cart(layout.homes[3]), cart(layout.homes[2], 1)], dt);
+    expect(rush.canRamBoost(0, 1, "hard")).toBe(false);
   });
 });
 
@@ -169,7 +261,7 @@ describe("local Solo round", () => {
     expect(getCheckoutRush()).toBe(rush);
     Object.assign(attacker.pos, layout.checkout);
     stepCheckoutRush(carts, dt);
-    expect(gameStore.getState().roundScores[1]).toBe(1);
+    expect(gameStore.getState().roundScores[1]).toBe(2);
     setRoundPhase("podium");
     expect(getCheckoutRush()).toBeNull();
     expect(setBot).toHaveBeenLastCalledWith(null);
