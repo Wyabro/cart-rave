@@ -31,10 +31,25 @@ function build(tier = "high") {
   const [shadows, slips, fragments, bags] = root.children.filter(o => o.isInstancedMesh).slice(-4);
   const count = () => slips.count + fragments.count + bags.count;
   const frame = (ms, running = true) => fx.frame(3, ms, carts, hits, running);
-  return { frame, count, motion, hits, carts, shadows, bags, lanes, fx };
+  return { root, frame, count, motion, hits, carts, shadows, bags, lanes, fx };
 }
 
 describe("Checkout finish", () => {
+  it.each([["low", 3, 4, 0], ["high", 6, 10, 64]])(
+    "limits ambient effects on %s and stops them on reduced motion or exit", (tier, steam, scraps, dust) => {
+      const { root, frame, motion, fx } = build(tier);
+      const pools = ["steam", "drift", "dust"].map(name => root.getObjectByName("checkout-" + name));
+      frame(100);
+      // The fixture has a bakery but no train.
+      expect(pools.map(mesh => mesh.count)).toEqual([steam, scraps, dust]);
+      motion.matches = true;
+      frame(200);
+      expect(pools.every(mesh => !mesh.visible && mesh.count === 0)).toBe(true);
+      motion.matches = false;
+      frame(300, false);
+      expect(pools.every(mesh => !mesh.visible && mesh.count === 0)).toBe(true);
+      fx.dispose();
+    });
   it.each([["low", 8], ["medium", 16], ["high", 32], ["ultra", 32]])(
     "caps overlapping bursts on %s and does not retrigger an unchanged hit", (tier, pieces) => {
       const { frame, count, bags, fx } = build(tier);

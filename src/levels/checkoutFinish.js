@@ -275,12 +275,76 @@ export function finishCheckout(root, lanes) {
     mesh.frustumCulled=false;mesh.count=0;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     root.add(mesh);return mesh;
   }
+  const engine=root.getObjectByName("checkout-engine");
+  const chimney=new T.Vector3();
+  if(shops.length)chimney.set(-4.8,shops[0].userData.shopHeight+4.75,-1).applyMatrix4(shops[0].matrix);
+  const steam=pool(new T.IcosahedronGeometry(1,1),new T.MeshBasicMaterial({
+    color:0xfff1d3,transparent:true,opacity:.42,depthWrite:false
+  }),12);
+  steam.name="checkout-steam";
+  const scraps=pool(new T.PlaneGeometry(),new T.MeshStandardMaterial({map:kraft,side:T.DoubleSide}),10);
+  scraps.name="checkout-drift";
+  const motes=pool(new T.IcosahedronGeometry(.026),new T.MeshBasicMaterial({
+    color:0xffe9ac,transparent:true,opacity:.55,depthWrite:false
+  }),64);
+  motes.name="checkout-dust";
+  function place(mesh){
+    dummy.updateMatrix();
+    mesh.setMatrixAt(mesh.count++,dummy.matrix);
+  }
+  function air(time,animate){
+    steam.count=scraps.count=motes.count=0;
+    if(animate){
+      const n=economy?3:6;
+      dummy.rotation.set(0,0,0);
+      for(let i=0;i<n;i++){
+        const age=(time*.29+i/n)%1;
+        const size=Math.sin(age*Math.PI)*(.58+age);
+        if(engine){
+          const angle=engine.rotation.y+age*.58;
+          dummy.position.set(48*Math.cos(angle)+1.68*Math.sin(angle),
+            engine.position.y+4.25+age*5,-48*Math.sin(angle)+1.68*Math.cos(angle));
+          dummy.scale.setScalar(size);
+          place(steam);
+        }
+        if(shops.length){
+          dummy.position.copy(chimney);
+          dummy.position.y+=age*7;
+          dummy.position.x+=age*4;
+          dummy.scale.setScalar(size*1.4);
+          place(steam);
+        }
+      }
+      // Keep drifting receipts outside the square, clear of arrows and carts.
+      for(let i=0;i<(economy?4:10);i++){
+        const a=i*2.4+time*.058;
+        dummy.position.set(40*Math.cos(a),1+Math.sin(2*a+time)*1.8,40*Math.sin(a));
+        dummy.rotation.set(time+i,a,time*.7+i);
+        dummy.scale.set(.46,1.02,1);
+        place(scraps);
+      }
+      if(!economy){
+        dummy.scale.setScalar(1);
+        for(let i=0;i<64;i++){
+          const a=i*2.4+time*.032,r=7+i%21;
+          dummy.position.set(r*Math.sin(a),2.7+2*Math.cos(time*.44+i),r*Math.cos(a));
+          place(motes);
+        }
+      }
+    }
+    for(const mesh of airPools){
+      mesh.visible=mesh.count>0;
+      if(mesh.visible)mesh.instanceMatrix.needsUpdate=true;
+    }
+  }
+  const airPools=[steam,scraps,motes];
   const shadows=pool(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false}),8);
   shadows.renderOrder=2;
   const paper=createPaperBursts(root,canvas,kraft,foldedBag());
   let prevHits;
   function frame(offset,now,carts,hits,running){
     const animate=running&&!motion.matches;
+    air(now*.001,animate);
     for(let i=0;i<4;i++){
       const {map,relief}=treads[i];
       relief.offset.y=map.offset.y=offset*lanes[i].outward/6;

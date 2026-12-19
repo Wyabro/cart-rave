@@ -406,6 +406,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     tie.userData.trackTie = true;
   }
   const engine = group(art, 0, trackY, 0);
+  engine.name = "checkout-engine";
   block(engine, 0, 1.0, 0, 2.7, 1.2, 5.2, RED, 0.3);
   block(engine, 0, 2.4, -1.05, 2.6, 2.8, 2.2, TEAL, 0.3);
   block(engine, 0, 3.84, -1.05, 3, 0.39, 2.9, INK, 0.17);
@@ -550,6 +551,8 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     for (const x of [-laneHalf + 0.2, laneHalf - 0.2]) {
       mesh(parent, new T.CylinderGeometry(0.8, 0.8, 0.35, 16), mat(GOLD), x, -0.82, edge - 0.15)
         .rotation.z = Math.PI / 2;
+      // Eccentric pin on the moving axle, below the lip of the lane.
+      block(roller, x + Math.sign(x) * .2, .37, 0, .12, .18, .29, INK, .04);
     }
     const dust = new T.Group();
     bag.add(dust);
@@ -799,8 +802,8 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     car.position.set(trackRadius * Math.cos(angle), trackY, trackRadius * Math.sin(angle));
     car.rotation.y = -angle;
   }
-  function update(ms) {
-    const phase = ms * 0.00017 + 1.2;
+  function update(ms, reducedMotion) {
+    const phase = reducedMotion ? 1.2 : ms * 0.00017 + 1.2;
     positionTrainCar(engine, phase);
     positionTrainCar(wagon, phase - 0.119);
     // * Drums advance about once a second — a canvas redraw per frame would cost more than
@@ -822,7 +825,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
       drawReceipt();
       receiptFeedAt = -Infinity;
     }
-    ribbon.rotation.z = Math.sin(ms * 0.0015) * 0.0025;
+    ribbon.rotation.z = reducedMotion ? 0 : Math.sin(ms * 0.0015) * 0.0025;
   }
 
   function printReceiptLine(text, now) {

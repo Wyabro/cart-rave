@@ -314,6 +314,8 @@ export function initLastCheckout(scene, world, config, options = {}) {
   const sun = new T.DirectionalLight(0xffce88, 2.65);
   sun.position.set(-17, 18, 12);
   root.add(sun);
+  const day = sun.color.clone(), closing = new T.Color(0xff9044);
+  const sky = light.color.clone(), dusk = new T.Color(0x949cff);
   const previousHole = config.record.centerHole;
   config.record.centerHole = {enabled: false};
   config.cart.spawnAngleOffset = Math.PI / 4;
@@ -436,7 +438,13 @@ export function initLastCheckout(scene, world, config, options = {}) {
       trackBagDrops(now);
       trackScannerPass(now, dt);
     }
-    art.update(now);
+    art.update(now, motion?.matches);
+    // One gradual shift for the whole closing period, independent of belt flips.
+    const closingMix = phase.endgame
+      ? T.MathUtils.smoothstep(seconds - finalSaleStartSeconds(roundDurationMs()), 0, 3) : 0;
+    sun.color.lerpColors(day, closing, closingMix);
+    light.color.lerpColors(sky, dusk, closingMix);
+    brass.emissive.setRGB(.55 * closingMix, .17 * closingMix, .015 * closingMix);
     scanner.beam.position.z = Math.sin(seconds * 1.35) * (LANE - 0.9);
     scanner.glow.position.z = scanner.beam.position.z;
     if (scanLight) {
@@ -481,7 +489,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
       const pop = Math.min(1, (now - lane.bagHitAt) / 570);
       const bounce = Math.sin(pop * Math.PI * 2.3) * (1 - pop) * Math.exp(-2 * pop);
       bag.scale.set(1 + bounce * 0.17, 1 - bounce * 0.15, 1 + bounce * 0.22);
-      dust.visible = pop < 1;
+      dust.visible = pop < 1 && !motion?.matches;
       if (dust.visible) dust.children.forEach((piece, i) => {
         const angle = i * 2.399;
         const spread = pop * (2.3 + i % 4 * 0.35);
@@ -491,7 +499,8 @@ export function initLastCheckout(scene, world, config, options = {}) {
       });
     });
     sign.visible = phase.endgame;
-    signMaterial.opacity = 0.72 + 0.28 * Math.cos((seconds - finalSaleStartSeconds(roundDurationMs())) * Math.PI * 2);
+    signMaterial.opacity = motion?.matches || settingsStore.getState().impactFlashesEnabled === false
+      ? 1 : 0.72 + 0.28 * Math.cos((seconds - finalSaleStartSeconds(roundDurationMs())) * Math.PI * 2);
   }
   update();
 
