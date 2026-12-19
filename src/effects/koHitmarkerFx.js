@@ -4,6 +4,7 @@
 // velocity-aligned instanced ballistic spark needles, and starburst/anamorphic core flash.
 // No physics, no network.
 
+import { stepArenaPulse, clearArenaPulse } from "./koPulse.js";
 import { emitHeavyRam, updateSparks, clearSparks } from "./heavyRamSparks.js";
 import * as THREE from "three";
 import { isLowQualityMode } from "../utils.js";
@@ -615,6 +616,7 @@ function triggerImpactFlashLight(scene, x, y, z, color, peakIntensity, durationM
 export function updateKoHitmarkers(now, dt, scene = null, carts = null) {
   if (experiment && scene && carts) experiment.updateImpacts(scene, carts, now);
   if (!loadingExperiment && scene) updateSparks(scene, noContacts, now);
+  stepArenaPulse(dt);
   experiment?.step(dt);
   if (_impactFlashLight && _impactFlashLight.intensity > 0) {
     const t = Math.min(1, Math.max(0, (now - _impactFlashStartMs) / Math.max(1, _impactFlashDurationMs)));
@@ -633,6 +635,7 @@ export function updateKoHitmarkers(now, dt, scene = null, carts = null) {
  * Return all live hitmarkers to the pool (level dispose / menu).
  */
 export function clearKoHitmarkers() {
+  clearArenaPulse();
   clearSparks();
   experiment?.clear();
   if (_impactFlashLight) _impactFlashLight.intensity = 0;

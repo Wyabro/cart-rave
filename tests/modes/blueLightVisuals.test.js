@@ -1,17 +1,23 @@
 // @vitest-environment happy-dom
 import { expect, it, vi } from "vitest";
 import * as THREE from "three";
+import { clearArenaPulse, prepareArenaPulse, stepArenaPulse } from "../../src/effects/koPulse.js";
+import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
 import { updateBlueLightVisuals } from "../../src/modes/blueLightVisuals.js";
 
-it("reflects the rim toward the camera without moving the rim or resampling terrain", () => {
+function mockCanvas() {
   const noop = () => {};
   const gradient = () => ({ addColorStop: noop });
-  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+  return vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
     createLinearGradient: gradient, createRadialGradient: gradient,
     translate: noop, rotate: noop, beginPath: noop, closePath: noop, arc: noop,
     fill: noop, fillRect: noop, stroke: noop, moveTo: noop, lineTo: noop,
     setLineDash: noop, roundRect: noop, fillText: noop,
   });
+}
+
+it("reflects the rim toward the camera without moving the rim or resampling terrain", () => {
+  const canvas = mockCanvas();
   try {
     const scene = new THREE.Scene();
     const floor = vi.fn((x) => x * 0.1);
@@ -35,6 +41,38 @@ it("reflects the rim toward the camera without moving the rim or resampling terr
     updateBlueLightVisuals(null, scene, 32, 8);
     expect(group.visible).toBe(false);
   } finally {
+    canvas.mockRestore();
+  }
+});
+
+it("pulses once on relocation, at the new floor height, without smoke", async () => {
+  const canvas = mockCanvas();
+  const scene = new THREE.Scene();
+  try {
+    setSessionQualityTier("high");
+    const finish = await prepareArenaPulse(scene, false);
+    finish();
+    const pulse = scene.getObjectByName("arenaPulse");
+    const view = { index: 0, zoneX: 2, zoneY: 1, zoneZ: 4, warnRemainingMs: null };
+    updateBlueLightVisuals(view, scene, 0, 8);
+    expect(pulse.visible).toBe(false);
+    view.index = 1;
+    view.zoneY = 3;
+    updateBlueLightVisuals(view, scene, 100, 8);
+    expect(pulse.visible).toBe(true);
+    expect(pulse.position.toArray()).toEqual([2, 3.09, 4]);
+    expect(pulse.children[0].visible).toBe(false);
+    stepArenaPulse(.7);
+    updateBlueLightVisuals(view, scene, 800, 8);
+    expect(pulse.visible).toBe(false);
+    updateBlueLightVisuals(null, scene, 900, 8);
+    view.index = 0;
+    updateBlueLightVisuals(view, scene, 1000, 8);
+    expect(pulse.visible).toBe(false);
+  } finally {
+    updateBlueLightVisuals(null, scene, 1100, 8);
+    clearArenaPulse();
+    setSessionQualityTier(null);
     canvas.mockRestore();
   }
 });

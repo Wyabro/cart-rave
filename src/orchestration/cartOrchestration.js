@@ -22,6 +22,7 @@ import { sideWeightsFromCartBasis } from "../utils/edgeDanger.js";
 import { animateCartBoostPulse, animateCartImpactSquash } from "../animations.js";
 import { flashBoostActivate } from "../touchControls.js";
 import { spawnKoWorldHitmarker } from "../effects/koHitmarkerFx.js";
+import { showArenaPulse } from "../effects/koPulse.js";
 import { announceBillboardKo } from "../effects/billboard.js";
 import { getArenaKoPresentationProfile, triggerArenaKoFlash } from "../levels/arenaReactiveLights.js";
 import { getNpcPersonality, PERSONALITY_META } from "../npcNames.js";
@@ -731,6 +732,18 @@ function onArenaKoFlash(koEvent) {
   const isFirstBlood = koEvent.isKill && firstBloodRoundKey !== roundKey;
   if (isFirstBlood) firstBloodRoundKey = roundKey;
   if (koEvent.isKill) announceBillboardKo(isFirstBlood, koEvent.wasCritical);
+  if (koEvent.isKill && koEvent.attackerSlotIndex != null && getCurrentLevelId() === "testArena") {
+    scene?.dispatchEvent({ type: "checkout-ko", attackerSlotIndex: koEvent.attackerSlotIndex,
+      victimSlotIndex: koEvent.victimSlotIndex, wasCritical: koEvent.wasCritical });
+  }
+  // The victim may already be below the deck. Mark the credited cart instead.
+  if (koEvent.isKill && koEvent.wasCritical && koEvent.attackerSlotIndex != null) {
+    const attacker = allCarts?.[koEvent.attackerSlotIndex];
+    const p = attacker?.mesh?.position;
+    if (p && attacker.respawnAtMs == null) {
+      showArenaPulse(scene, p.x, p.z, Simulation.sampleZoneFloorY(p.x, p.z) ?? 0, hex, true);
+    }
+  }
   const presentation = getArenaKoPresentationProfile(koEvent, isFirstBlood);
   // * Reduced strengths vs the original reactive mode — a punch accent, not a recolor.
   triggerArenaKoFlash(hex, {

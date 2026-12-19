@@ -1,3 +1,4 @@
+import { showArenaPulse } from "../effects/koPulse.js";
 // MODE-01 floor decals. The scoring boundary is the centre of the bright rim.
 // Draw textures once. Only terrain or target changes resample the grid.
 import * as THREE from "three";
@@ -194,6 +195,7 @@ function build(scene, radius) {
 
 /** @type {ReturnType<typeof build> | null} */
 let zone = null;
+let lastZone = null;
 
 /**
  * Conform a horizontal decal geometry to the sampled drive surface. Local +Z becomes
@@ -230,7 +232,7 @@ function conformToFloor(mesh, centreX, centreZ, centreY, getFloorY) {
 
 /**
  * Per-frame ring update. `view` is the engine's scratch view (blueLightSpecial.js) or null.
- * @param {{ personalInside?: boolean, zoneX: number, zoneY: number, zoneZ: number, warnRemainingMs: number | null,
+ * @param {{ index?: number, personalInside?: boolean, zoneX: number, zoneY: number, zoneZ: number, warnRemainingMs: number | null,
  *   nextX: number, nextY?: number, nextZ: number } | null} view
  * @param {THREE.Scene | null | undefined} scene
  * @param {number} nowMs performance.now()
@@ -241,6 +243,7 @@ function conformToFloor(mesh, centreX, centreZ, centreY, getFloorY) {
  */
 export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY, eye) {
   if (!view || !scene) {
+    lastZone = null;
     if (zone) zone.group.visible = false;
     return;
   }
@@ -255,6 +258,10 @@ export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY, e
     zone.next.geometry.dispose();
     zone = null;
   }
+  if (zone?.group.parent === scene && lastZone != null && view.index !== lastZone) {
+    showArenaPulse(scene, view.zoneX, view.zoneZ, view.zoneY, 0x20efff);
+  }
+  lastZone = view.index;
   zone ??= build(scene, radiusM);
   const { group, reflection, active, next, pointer, label } = zone;
   if (group.parent !== scene) scene.add(group);

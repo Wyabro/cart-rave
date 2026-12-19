@@ -1,5 +1,7 @@
 // One floor pulse and one camera-facing smoke sheet per pooled burst.
 import * as THREE from "three";
+import { getQualityTier } from "../utils/qualityMode.js";
+import { settingsStore } from "../stores/settingsStore.js";
 
 export function createKoPulse(scene, tsl = null) {
   const group = new THREE.Group();
@@ -51,8 +53,9 @@ export function createKoPulse(scene, tsl = null) {
   scene.add(group);
   return {
     group,
-    start(x,z,color) {
-      group.position.set(x,.09,z);
+    start(x,z,color,floorY=0,smoke=true) {
+      group.position.set(x,floorY+.09,z);
+      group.children[0].visible=smoke;
       uniforms.tint.value.copy(color);
       uniforms.age.value=0;
       group.visible=true;
@@ -67,4 +70,43 @@ export function createKoPulse(scene, tsl = null) {
       for (const mesh of group.children) mesh.material.dispose();
     },
   };
+}
+
+const reduceMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+const tint = new THREE.Color();
+let arenaPulse;
+
+function canPulse() {
+  return getQualityTier() !== "low" && !reduceMotion?.matches &&
+    settingsStore.getState().impactFlashesEnabled !== false;
+}
+
+// Draw the actual backend materials in the hidden play-entry frame.
+// One slot bounds transparent overdraw even on simultaneous eliminations.
+export async function prepareArenaPulse(scene, webgpu) {
+  clearArenaPulse();
+  if (getQualityTier() === "low") return;
+  const tsl = webgpu ? await import("../webgpu/koPulseTsl.js") : null;
+  const pulse = createKoPulse(scene, tsl);
+  arenaPulse = pulse;
+  pulse.group.name = "arenaPulse";
+  pulse.group.position.y = -500;
+  return () => { pulse.group.visible = false; };
+}
+
+export function showArenaPulse(scene, x, z, floorY, hex, critical = false) {
+  if (!arenaPulse || arenaPulse.group.parent !== scene || !canPulse()) return;
+  if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(floorY)) return;
+  arenaPulse.start(x,z,tint.setHex(hex),floorY,critical && getQualityTier() !== "medium");
+}
+
+export function stepArenaPulse(dt) {
+  if (!arenaPulse?.group.visible) return;
+  if (canPulse()) arenaPulse.step(dt);
+  else arenaPulse.group.visible = false;
+}
+
+export function clearArenaPulse() {
+  arenaPulse?.dispose();
+  arenaPulse = null;
 }

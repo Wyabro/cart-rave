@@ -1,3 +1,4 @@
+import { showArenaPulse } from "../effects/koPulse.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { finishCheckout } from "./checkoutFinish.js";
@@ -271,6 +272,13 @@ export function initLastCheckout(scene, world, config, options = {}) {
   const surfaceVelocity = new T.Vector3();
   const previousFallPoses = new Map();
   let wasRunning = false;
+  let beltDirection = 0;
+  function onCheckoutKo({ attackerSlotIndex, victimSlotIndex, wasCritical }) {
+    const name = options.getCartName?.(attackerSlotIndex) || "P" + (attackerSlotIndex + 1);
+    const action = wasCritical ? "CRIT" : "KO";
+    art.ringUp(name.slice(0, 10) + " " + action + " P" + (victimSlotIndex + 1), performance.now());
+  }
+  scene.addEventListener("checkout-ko", onCheckoutKo);
   function trackBagDrops(now) {
     for (const cart of options.getCarts?.() ?? []) {
       if (!cart?.body || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) continue;
@@ -326,6 +334,11 @@ export function initLastCheckout(scene, world, config, options = {}) {
       art.resetReceipt();
       for (const lane of lanes) lane.bagHitAt = -Infinity;
     }
+    if (running && wasRunning && beltDirection !== phase.direction) {
+      showArenaPulse(scene, 0, 0, 0, 0xffaa31);
+      art.ringUp("BELTS REVERSED", now);
+    }
+    beltDirection = phase.direction;
     wasRunning = running;
     if (running) {
       trackBagDrops(now);
@@ -451,6 +464,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
       config.record.centerHole = previousHole;
       scene.background = previousBackground;
       scene.remove(root);
+      scene.removeEventListener("checkout-ko", onCheckoutKo);
       finish.dispose();
       // * Cached box geometries are shared by dozens of meshes, so dispose the unique set
       // * (traverse alone would fire dispose() on the same geometry many times).

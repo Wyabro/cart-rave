@@ -1,4 +1,5 @@
 // GFX-16. Visuals only. Use the original cut floor for both spill and reflection.
+import { createPaperBursts } from "../effects/paperBursts.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { settingsStore } from "../stores/settingsStore.js";
@@ -330,6 +331,16 @@ export function createStoreEffects(scene,floor,grid,tsl){
   const lamps=fixtures(grid);
   const lights=lighting(floor,lamps);
   const paper=paperTrail();
+  const ticketMaps=[];
+  const packaging=createPaperBursts(scene,(w,h,paint)=>{
+    const map=texture(w,h,paint);
+    ticketMaps.push(map);
+    return map;
+  });
+  function onImpact({position}){
+    if(!motion?.matches && position) packaging.burst(position.x,position.z,performance.now(),Math.max(0,(position.y ?? 0)-.45));
+  }
+  scene.addEventListener("store-impact",onImpact);
   const motion=window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let airFx,mirror,previous;
   let extras=false;
@@ -362,6 +373,7 @@ export function createStoreEffects(scene,floor,grid,tsl){
       const dt=Math.min(.05,Math.max(0,t-(previous??t)));
       previous=t;
       const steady=this.steady;
+      packaging.frame(performance.now(),!motion?.matches);
       lights.update(t,steady);
       paper.update(!extras || motion?.matches ? 0 : t);
       if(airFx?.group.visible){
@@ -369,6 +381,9 @@ export function createStoreEffects(scene,floor,grid,tsl){
       }
     },
     dispose(){
+      scene.removeEventListener("store-impact",onImpact);
+      packaging.dispose();
+      for(const map of ticketMaps)map.dispose();
       releaseMirror();
       airFx?.dispose();
       const resources=new Set();

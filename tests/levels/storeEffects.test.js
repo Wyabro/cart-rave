@@ -109,3 +109,41 @@ it("tints dim fixtures on a KO and keeps Sudden Death readable with flashes off"
     fx.dispose();
   }
 });
+
+it.each([["low",4],["medium",8],["high-lite",16],["high",16],["ultra",16]])(
+  "caps two packaging bursts on %s and releases the scene listener",
+  (tier,capacity)=>{
+    options.qualityTier=tier;
+    const {fx,scene}=setup();
+    const slips=scene.getObjectByName("sale-receipts");
+    const scraps=scene.getObjectByName("carton-scraps");
+    const impact={type:"store-impact",position:{x:2,y:.5,z:3}};
+    const clock=vi.spyOn(performance,"now").mockReturnValue(100);
+    try {
+      for(let i=0;i<4;i++)scene.dispatchEvent(impact);
+      clock.mockReturnValue(300);
+      fx.update(300);
+      expect(slips.count).toBe(capacity);
+      expect(scraps.count).toBe(capacity);
+      expect(slips.visible).toBe(true);
+      clock.mockReturnValue(2000);
+      fx.update(2000);
+      expect(slips.visible).toBe(false);
+      expect(scraps.visible).toBe(false);
+    } finally {
+      delete options.qualityTier;
+      fx.dispose();
+    }
+    expect(slips.parent).toBeNull();
+    expect(scraps.parent).toBeNull();
+    expect(scene._listeners["store-impact"]).toHaveLength(0);
+  },
+);
+
+it("suppresses the packaging burst with reduced motion",()=>{
+  const {fx,scene}=setup(true);
+  scene.dispatchEvent({type:"store-impact",position:{x:1,y:0,z:2}});
+  fx.update(100);
+  expect(scene.getObjectByName("sale-receipts").visible).toBe(false);
+  fx.dispose();
+});
