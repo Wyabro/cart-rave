@@ -1,7 +1,7 @@
 // frameVisuals.js — post-physics visual sync, effects, HUD, and render pass
 
 import * as THREE from "three";
-import { hideCameraBlockers } from "./camera.js";
+import { beginCartSilhouettes, endCartSilhouettes, updateRespawnView } from "./effects/cameraView.js";
 import { settingsStore } from "./stores/settingsStore.js";
 import * as Effects from "./effects.js";
 import * as ContactShadows from "./contactShadows.js";
@@ -43,8 +43,6 @@ let lastResultsOverlayPhase = null;
 let _blueLightView = null;
 
 const _interpPrevQuat = new THREE.Quaternion();
-/** @type {THREE.Object3D[]} */
-const cameraBlockers = [];
 const _interpCurrQuat = new THREE.Quaternion();
 
 // * Camera-space shake state. Applied as a render-only rotational offset and reverted
@@ -603,7 +601,9 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   // * and reset here at the next frame, so an F8 read mid-frame sees a whole frame's cost.
   resetRendererInfoFrame();
   try {
-    if (roundState.phase === "running") hideCameraBlockers(deps.camera, allCarts, cameraBlockers);
+    if (roundState.phase === "running") {
+      beginCartSilhouettes(deps.camera, deps.scene, allCarts, netSlotsForFrame, deps.colorHexForSlot);
+    }
     if (_roundStartRenderFrames > 0) {
       _roundStartRenderFrames -= 1;
       mark("render.roundStart", () => {
@@ -619,11 +619,12 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       deps.composer.render();
     }
     // * Sample the WebGL buffer before the browser composites and clears it.
+    updateRespawnView(deps.camera, deps.canvas, now, roundState.phase === "running",
+      _reducedMotionQuery?.matches, allCarts[localSlotIndexThisFrame]?.respawnAtMs);
     tickBlackFrameMonitor();
     deps.labelRenderer.render(deps.scene, deps.camera);
   } finally {
-    for (const mesh of cameraBlockers) mesh.visible = true;
-    cameraBlockers.length = 0;
+    endCartSilhouettes();
     if (shakeApplied) deps.camera.quaternion.copy(_preShakeQuat);
   }
   });
