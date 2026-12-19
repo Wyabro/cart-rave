@@ -15,6 +15,7 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 2. Drive straight at speed, then turn through a boost. Check the basket for vibration above 60 FPS. Take a side hit. Check the rim, the landing point and the first second after a respawn.
 3. Compare with Steady Camera on. Check that the view stays level during contact. Stop if you feel discomfort.
 4. Use **Copy settings** to save preferred values before you reload. Record the arena, display size and control device.
+5. On two PCs, compare a guest wall hit with a landing. In a three-way tie, watch as a guest outside the tie. Knock out the host while two drivers remain. Both screens must follow an active cart after the explosion. Check that Play Again returns control to each driver.
 
 ### CINE-02 · Friends on two PCs
 
@@ -53,6 +54,11 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 1. In the same Friends session, drive one cart over the edge. Listen for wind, the crash and the return on that player's PC. On the other PC, check that the wind does not follow a remote fall.
 2. Compare the music with the last ten seconds on both timers. Check mute and the Music and SFX sliders. Listen for clear speech during the countdown and the podium.
 3. Watch all three replay angles over three rounds. Skip first on the host and then on the guest. Check that only the local sound changes. Listen for one receipt per player. Start the next round and check that no sound carries over.
+
+### CINE-09 · Integrated carts and cinematics
+
+1. Use the [integrated build](docs/planning/camera-feel.md#cine-09--new-carts-and-cinematics) on two PCs. Check that both cameras arrive behind the correct cart. Use controllers to test turning, a hard ram, a fall and the return to driving. Check that the visor and face stay attached.
+2. Check that both players see the same replay with two complete carts and turning wheels. Skip on one PC. Compare all four podium carts, final scores and the winner. Check the next arena after a rematch. Use the sound and spectator checks in this session.
 
 ### GAME-13 / GAME-14 · Classic combat
 
@@ -156,7 +162,7 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 
 ## G · Camera and graphics review
 
-1. Use the [branch list](TASKS.md#branch-evidence) to identify the build. Test CAM-01 on its candidate only. Use a physical controller. Check basket vibration above 60 fps, fast turns, a side hit, wall clearance, a fall and the first second after a respawn. Repeat with Steady Camera. Stop for discomfort. On two PCs, compare a guest wall hit with a landing. In a three-way tie, eliminate the host. Both spectators must see a surviving driver after the explosion. Check control after Play Again.
+1. Use the [branch list](TASKS.md#branch-evidence) to identify the build. Test CAM-01 with CINE-09 on the integration branch. Record the commit. Use a physical controller. Check basket vibration above 60 fps, fast turns, a side hit, wall clearance, a fall and the first second after a respawn. Repeat with Steady Camera. Stop for discomfort. On two PCs, compare a guest wall hit with a landing. In a three-way tie, eliminate the host. Both spectators must see a surviving driver after the explosion. Check control after Play Again.
 2. Compare the same route on High WebGL and Ultra WebGPU. Check the vinyl sweep and close flashes, shelf lights and pit, rooftop windows and steam, desert heat and dust, and ocean and lamp. Record each arena separately. Check reduced motion and flashes off.
 3. Check impact sparks, objective rings, debris, Blue Light messages and rematch cleanup. In the local Checkout preview check the register, paper bursts and two-second belt warning. Verify the direction from a stationary tile.
 4. On GFX-REG, check water flicker, heat and windows in motion. Repeat Sundial Medium on an idle GPU. Keep Wyatt's current crowd. Repeat the wall approach and low guards on the Night Shift candidate. Keep controller feel separate from automated clearance.

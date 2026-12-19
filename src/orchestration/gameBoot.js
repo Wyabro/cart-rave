@@ -154,6 +154,24 @@ import { storageGet } from "../utils/storage.js";
 import { CART_COLORS, CONFIG, MSG, PALETTE } from "../config.js";
 import { isTouchDevice } from "../utils.js";
 
+function parked(cart) {
+  return cart.isSuddenDeathSpectator || Netcode.isRemoteSuddenDeathSpectator(cart.slotIndex);
+}
+
+function canWatch(cart) {
+  return cart?.body && cart.mesh && !cart.isShattering && cart.respawnAtMs == null && !parked(cart);
+}
+
+// Eliminated carts stay shattered through overtime. Preserve the explosion,
+// then watch a surviving driver. A fresh frame gets a fresh target every tick.
+export function prepareSpectatorView(frame, round, localCart, carts, follow) {
+  if (round.phase !== "running" || !round.isSuddenDeath || !localCart ||
+      !parked(localCart) || isShatterAnimating(localCart, frame.now)) return false;
+  frame.spectatorTarget = carts?.find(canWatch);
+  frame.followSpectator = follow;
+  return true;
+}
+
 /**
  * Boots every in-round system: audio/announcer/directives, HUD, results overlay, cart +
  * round + loop orchestration, the level manager and play-entry bootstrap, the netcode
@@ -1672,6 +1690,11 @@ export function bootGameSystems(ctx) {
       });
   }
 
+  function followSpectator(target, pos, rot, dt, now) {
+    followCart(target, pos, rot, dt, now);
+    level.updateCameraVisibility?.(camera);
+  }
+
   gameLoopDriver = runGameLoop(gameCtx.loopState, {
     shouldPumpWhileHidden: loop.shouldPumpHiddenHost,
     scaleDt: (rawDt) => applySlowMoToDt(gameCtx.getSlowMoDeps(), rawDt),
@@ -1815,7 +1838,8 @@ export function bootGameSystems(ctx) {
     const localCart = localCartForConnId();
     // Use the same render timestamp as frameVisuals for the freeze and recovery.
     const hitStop = cart.getHitStop();
-    const running = GameState.getRoundState().phase === "running";
+    const round = GameState.getRoundState();
+    const running = round.phase === "running";
     const inHitStop = running && now < hitStop.until;
     if (localCart?.body && !inHitStop) {
       // Host promotion must discard any remaining guest correction.
@@ -1857,6 +1881,10 @@ export function bootGameSystems(ctx) {
       CameraMod.updateCinematicPodium(camera, dt);
     } else if (camMode === CameraMod.CameraMode.CINEMATIC_COUNTDOWN) {
       trackLocal = CameraMod.updateCinematicCountdown(camera, dt, getRoundClockNowMs(), localCart);
+    } else if (prepareSpectatorView(frameCtx, round, localCart, refs.allCartsRef, followSpectator)) {
+      if (camMode === CameraMod.CameraMode.DEATH) CameraMod.endDeathCamera(camera);
+      // frameVisuals updates the camera and arena visibility after the mesh moves.
+      return;
     } else if (localCart?.isShattering) {
       if (CameraMod.getCameraMode(camera) !== CameraMod.CameraMode.DEATH) {
         const deathPos = localCart._shatterDeathPos;
@@ -1865,25 +1893,6 @@ export function bootGameSystems(ctx) {
         }
       }
       CameraMod.updateDeathCamera(camera, dt, now);
-    } else if (localCart?.isSuddenDeathSpectator) {
-      // * Spectator camera: local cart was knocked out during Sudden Death.
-      // * Follow a tied cart (prefer human if available) so the player can watch the 1v1.
-      if (CameraMod.getCameraMode(camera) === CameraMod.CameraMode.DEATH) {
-        CameraMod.endDeathCamera(camera);
-      }
-      const allCartsArr = refs.allCartsRef || [];
-      let spectatorTarget = null;
-      for (const c of allCartsArr) {
-        if (c?.body && !c.isSuddenDeathSpectator && !c.isShattering) {
-          spectatorTarget = c;
-          break;
-        }
-      }
-      if (spectatorTarget) {
-        const playerPos = spectatorTarget.body.translation();
-        const playerRot = spectatorTarget.body.rotation();
-        followCart(spectatorTarget, playerPos, playerRot, dt, now);
-      }
     } else if (localCart?.body) {
       if (CameraMod.getCameraMode(camera) === CameraMod.CameraMode.DEATH) {
         CameraMod.endDeathCamera(camera);
