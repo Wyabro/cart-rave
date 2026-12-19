@@ -16,6 +16,8 @@ if (args.some(arg => arg !== "--full" && arg !== "--friends" && !/^--(arena|tier
 }
 const full = args.includes("--full");
 const friends = args.includes("--friends");
+const traceMid = process.env.CC_TRACE_MID === "1";
+if (traceMid && !full) throw Error("CC_TRACE_MID requires --full");
 function select(key, choices, defaults = choices) {
   const option = args.find(arg => arg.startsWith("--" + key + "="));
   if (!option) return defaults;
@@ -201,6 +203,22 @@ async function run(level, tier) {
       await Promise.all(clients.map(({ page }) =>
         page.waitForFunction(i => window.rounds[i]?.frames.length, index, { polling: 500, timeout: 120000 })));
       await session?.beginRound();
+      if (traceMid) {
+        const waitUntil = ms => host.waitForFunction(
+          ([i, target]) => window.rounds[i].frames.at(-1) >= target,
+          [index, ms], { polling: 250, timeout: 90000 });
+        await waitUntil(55000);
+        await browser.startTracing(host, {
+          path: dir + "/" + [expected, tier, index + 1].join("-") + ".trace.json",
+          categories: ["blink.user_timing", "devtools.timeline", "gpu", "viz", "toplevel"],
+        });
+        await host.evaluate(i => {
+          const now = performance.now();
+          performance.mark("running-" + (now - window.rounds[i].start), { startTime: now });
+        }, index);
+        await waitUntil(65000);
+        await browser.stopTracing();
+      }
       await Promise.all(clients.map(({ page }) => page.waitForFunction(({ index, full }) => {
         const r = window.rounds[index];
         return full ? r.end : r.frames.at(-1) >= 3000;
