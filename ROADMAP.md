@@ -192,7 +192,7 @@ Proposed limits apply to the combined extra GPU time per frame against the same 
 
 ### 5 · Make Steam play effortless
 
-- [x] Add Steady Camera, turn sensitivity and Sundial sight-line fixes. Check [rival visibility and the respawn view](PLAYTEST.md#cam-02--rival-carts) on the Checkout Rush branch. Check the separate CAM-01 tuning and pose changes on their own build.
+- [x] Add Steady Camera, turn sensitivity and Sundial sight-line fixes. Check [Cart Rave impact angles, rival visibility and respawn](PLAYTEST.md#cam-02--rival-carts) on the Checkout Rush branch. Check the separate CAM-01 tuning and pose changes on their own build.
 - [ ] Test spatial audio, sound obstruction, room reverb, surface-specific wheel sounds and music levels during collisions. Compare directional camera shake, controller rumble and secondary cart motion. Keep impact cues clear with shake and rumble disabled. These tests work with either renderer.
 
 - [ ] From a clean install, teach steering, recovery and one ring-out in under a minute. Support keyboard and controller through every menu, including settings and exit.

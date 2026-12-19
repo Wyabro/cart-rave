@@ -10,8 +10,10 @@ const cart = (slotIndex, x, y, z) => {
   return { mesh, slotIndex };
 };
 let camera, carts, hidden;
-function check() {
-  hideCameraBlockers(camera, carts, hidden);
+function check(now = 0) {
+  for (const mesh of hidden) mesh.visible = true;
+  hidden.length = 0;
+  hideCameraBlockers(camera, carts, hidden, now);
   return hidden;
 }
 
@@ -39,6 +41,47 @@ it("allows more than one blocker, including one around the lens", () => {
   carts[2].mesh.position.copy(camera.position);
   carts[2].mesh.updateMatrixWorld();
   expect(check()).toEqual([carts[1].mesh, carts[2].mesh]);
+});
+
+it("keeps a recent blocker translucent across the upper view for at most 90 ms", () => {
+  const rival = carts[1].mesh;
+  expect(check()).toEqual([rival]);
+  // Cart Rave Hard, round 2, 62.8 s. Only the centers were recorded.
+  camera.position.set(10.46, 3.161, -23.756);
+  carts[0].mesh.position.set(8.6, 1.8, -19.72);
+  rival.position.set(9.67, 3.75, -18.35);
+  rival.updateMatrixWorld();
+  expect(check(35)).toEqual([rival]);
+  expect(check(89)).toEqual([rival]);
+  expect(check(90)).toHaveLength(0);
+});
+
+it("releases early on separation and never starts a hold on a near miss", () => {
+  const rival = carts[1].mesh;
+  expect(check()).toEqual([rival]);
+  rival.position.x = 3.5;
+  rival.updateMatrixWorld();
+  expect(check(10)).toHaveLength(0);
+  rival.position.x = 1.8;
+  rival.updateMatrixWorld();
+  expect(check(25)).toHaveLength(0);
+});
+
+it("drops a hold after leaving follow or switching spectator targets", () => {
+  const rival = carts[1].mesh;
+  expect(check()).toEqual([rival]);
+  camera.userData.cameraMode = CameraMode.DEATH;
+  expect(check(8)).toHaveLength(0);
+  camera.userData.cameraMode = CameraMode.FOLLOW;
+  rival.position.x = 1.8;
+  rival.updateMatrixWorld();
+  expect(check(18)).toHaveLength(0);
+  rival.position.x = 0;
+  rival.updateMatrixWorld();
+  expect(check(28)).toEqual([rival]);
+  carts[0] = null;
+  camera.userData.followState.targetSlot = 2;
+  expect(check(40)).toHaveLength(0);
 });
 
 it("leaves a cart beside the line, beyond the player, or behind the camera visible", () => {

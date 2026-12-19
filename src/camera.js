@@ -115,6 +115,11 @@ export function initCameraFollow(camera, cameraConfig) {
   camera.userData.cinematicState = null;
 }
 
+/** @param {string} levelId */
+export function shouldLimitCameraPitch(levelId) {
+  return levelId === "zanzibar" || levelId === "classicRecord";
+}
+
 /**
  * Updates third-person chase camera behind the local cart using exponential damping and snap-on-teleport.
  * @param {THREE.PerspectiveCamera} camera
@@ -124,9 +129,9 @@ export function initCameraFollow(camera, cameraConfig) {
  * @param {{ x: number, y: number, z: number, w: number }} playerRot Pre-fetched cart rotation for this frame.
  * @param {import("@dimforge/rapier3d").World | null | undefined} [physicsWorld] Rapier world for camera-wall raycasts.
  * @param {boolean} [steady] Keep pitch and roll independent of the cart.
- * @param {boolean} [limitRampPitch] Keep the chase view above the Sundial podium.
+ * @param {boolean} [limitPitch] Keep the chase view above the deck during ramps and impacts.
  */
-export function updateCamera(camera, localCart, dt, playerPos, playerRot, physicsWorld, steady = false, limitRampPitch = false) {
+export function updateCamera(camera, localCart, dt, playerPos, playerRot, physicsWorld, steady = false, limitPitch = false) {
   const followState = camera.userData.followState;
   const followConfig = camera.userData.followConfig;
   if (!followState || !followConfig || !playerPos || !playerRot) return;
@@ -162,7 +167,7 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   if (followState.resetOnFollow || teleported) {
     heading.set(0, 0, 0);
     followState.launchHold = 0;
-  } else if (launched || (limitRampPitch && !steady && cartUp.y < 0.5)) {
+  } else if (launched || (limitPitch && !steady && cartUp.y < 0.5)) {
     if (!heading.lengthSq()) {
       heading.set(0, 0, -1).applyQuaternion(quat);
       heading.y = 0;
@@ -193,8 +198,8 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
     if (Math.abs(forwardWorld.y) > 0.95) forwardWorld.set(0, 0, -1).applyQuaternion(quat);
     forwardWorld.y = 0;
     forwardWorld.normalize();
-  } else if (limitRampPitch && forwardWorld.y > 0.18) {
-    // A nose-up cart otherwise puts the chase point below the podium.
+  } else if (limitPitch && forwardWorld.y > 0.18) {
+    // A nose-up cart otherwise puts the chase point below the deck.
     // Keep yaw and the full boom length. Leave shallow slopes unchanged.
     if (forwardWorld.y > 0.95) forwardWorld.set(0, 0, -1).applyQuaternion(quat);
     forwardWorld.y = 0;
@@ -294,6 +299,8 @@ const cargoBounds = new THREE.Box3(new THREE.Vector3(-.75, .94, -.8), new THREE.
 const toCart = new THREE.Matrix4();
 const sight = new THREE.Ray();
 const contact = new THREE.Vector3();
+const blockerHoldMs = 90;
+const blockerExitRadius = 2.8;
 
 /** @param {THREE.Box3} box @param {number} lengthSq */
 function blocksView(box, lengthSq) {
@@ -307,17 +314,29 @@ function blocksView(box, lengthSq) {
  * @param {THREE.PerspectiveCamera} camera
  * @param {Array<{mesh?: THREE.Object3D, lifeCargoPoints?: number} | null>} carts
  * @param {THREE.Object3D[]} hidden
+ * @param {number} [now] Monotonic render time in milliseconds.
  */
-export function hideCameraBlockers(camera, carts, hidden) {
-  if (camera.userData.cameraMode !== CameraMode.FOLLOW) return;
-  const target = carts[camera.userData.followState?.targetSlot]?.mesh;
-  if (!target?.visible) return;
+export function hideCameraBlockers(camera, carts, hidden, now = performance.now()) {
+  const follow = camera.userData.followState;
+  const target = carts[follow?.targetSlot]?.mesh;
+  if (camera.userData.cameraMode !== CameraMode.FOLLOW || !target?.visible) {
+    if (follow) follow.blockerUntil = null;
+    return;
+  }
+  if (!follow.blockerUntil || follow.blockerSlot !== follow.targetSlot) {
+    follow.blockerSlot = follow.targetSlot;
+    follow.blockerUntil = new WeakMap();
+  }
+  const until = follow.blockerUntil;
   const segment = camera.position.distanceTo(target.position);
   for (const cart of carts) {
     const mesh = cart?.mesh;
-    if (!mesh?.visible || mesh === target) continue;
+    if (!mesh || mesh === target) continue;
     // Skip distant rivals before inverting their transforms.
-    if (camera.position.distanceToSquared(mesh.position) > (segment + 3) ** 2) continue;
+    if (!mesh.visible || camera.position.distanceToSquared(mesh.position) > (segment + 3) ** 2) {
+      until.delete(mesh);
+      continue;
+    }
     // Transform the finite camera-to-driver segment into the rival's frame
     // so the test follows its tilt without scanning any model geometry.
     toCart.copy(mesh.matrixWorld).invert();
@@ -328,10 +347,19 @@ export function hideCameraBlockers(camera, carts, hidden) {
     sight.direction.normalize();
     let blocked = (cart.lifeCargoPoints ?? 0) > 0 && blocksView(cargoBounds, lengthSq);
     for (let i = 0; !blocked && i < cartBounds.length; i++) blocked = blocksView(cartBounds[i], lengthSq);
-    if (blocked) {
-      hidden.push(mesh);
-      mesh.visible = false;
+    if (blocked) until.set(mesh, now + blockerHoldMs);
+    else {
+      // A tumbling basket can still fill the screen after its wheels clear
+      // the center line. Only extend a real hit, and only near that segment.
+      if (now >= (until.get(mesh) ?? 0)) continue;
+      const along = THREE.MathUtils.clamp(-sight.origin.dot(sight.direction), 0, Math.sqrt(lengthSq));
+      if (sight.at(along, contact).lengthSq() > blockerExitRadius ** 2) {
+        until.delete(mesh);
+        continue;
+      }
     }
+    hidden.push(mesh);
+    mesh.visible = false;
   }
 }
 

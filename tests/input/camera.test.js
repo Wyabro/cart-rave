@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { PerspectiveCamera, Quaternion, Vector3 } from "three";
-import { beginDeathCamera, endDeathCamera, initCameraFollow, updateCamera, getCinematicCountdownWarmupPose } from "../../src/camera.js";
+import { beginDeathCamera, endDeathCamera, initCameraFollow, updateCamera, getCinematicCountdownWarmupPose, shouldLimitCameraPitch } from "../../src/camera.js";
 import { CONFIG } from "../../src/config.js";
 
 it.each([30, 60, 120])("keeps a tumbling cart framed and returns behind it at %i Hz", hz => {
@@ -41,6 +41,24 @@ it.each([30, 60, 120])("keeps a tumbling cart framed and returns behind it at %i
     expect(cam.position.distanceTo(position)).toBeGreaterThan(7);
   }
   expect(cam.position.z).toBeCloseTo(-CONFIG.camera.followBack, 1);
+});
+
+it.each([30, 60, 120])("keeps the Cart Rave floor in view during a slow nose-up collision at %i Hz", hz => {
+  const cam = new PerspectiveCamera();
+  initCameraFollow(cam, CONFIG.camera);
+  const pos = new Vector3(11, .38, -11);
+  const rot = new Quaternion();
+  const right = new Vector3(1, 0, 0);
+  const cart = { slotIndex: 0, body: { linvel: () => ({ x: 4, z: 0 }) } };
+  cam.userData.followState.resetOnFollow = true;
+  for (let i = 0; i <= 2 * hz; i++) {
+    rot.setFromAxisAngle(right, Math.sin(Math.min(i / hz, 1) * Math.PI) * Math.PI / 2);
+    updateCamera(cam, cart, 1 / hz, pos, rot, null, false, shouldLimitCameraPitch("classicRecord"));
+    expect(cam.position.y - pos.y).toBeGreaterThan(2);
+  }
+  expect(cam.position.y).toBeCloseTo(pos.y + CONFIG.camera.followUp, 2);
+  expect(shouldLimitCameraPitch("zanzibar")).toBe(true);
+  expect(shouldLimitCameraPitch("backrooms")).toBe(false);
 });
 
 it("keeps Sundial's chase point above the ramp without changing shallow slopes", () => {
