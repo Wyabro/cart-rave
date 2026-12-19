@@ -163,6 +163,20 @@ describe("validateHostRound — podium timing guards", () => {
 
   const podium = (o = {}) => ({ phase: "podium", winnerSlotIndex: 0, endReason: "timer", ...o });
 
+  it("pins a bounded replay to the accepted podium, then drops it on rematch", () => {
+    const now = startedAtMs + 10_000;
+    const replay = "A".repeat(3296);
+    const accepted = validateHostRound(prevRunning(), podium({ replay }), now);
+    expect(accepted.replay).toBe(replay);
+    expect(validateHostRound(accepted, podium({ replay: "B".repeat(3296) }), now)).toBeNull();
+    expect(validateHostRound(accepted, { phase: "lobby", replay }, now)).not.toHaveProperty("replay");
+    expect(validateHostRound(prevRunning(), { phase: "running", replay }, now)).not.toHaveProperty("replay");
+    for (const bad of [replay + "A", replay.slice(1), "!".repeat(3296), {}, null]) {
+      expect(validateHostRound(prevRunning(), podium({ replay: bad }), now)).toEqual(
+        validateHostRound(prevRunning(), podium(), now));
+    }
+  });
+
   it("accepts a well-formed podium inside the valid running window", () => {
     const out = validateHostRound(prevRunning(), podium(), startedAtMs + 10_000);
     expect(out).not.toBeNull();

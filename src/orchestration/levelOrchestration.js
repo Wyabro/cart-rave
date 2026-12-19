@@ -45,6 +45,7 @@ import { setDebrisArena } from "../effects/ambientParticles.js";
 import { prepareArenaPulse } from "../effects/koPulse.js";
 import { prepareSparks } from "../effects/heavyRamSparks.js";
 import { prepareCinematicImpacts } from "../effects/cinematicImpacts.js";
+import { installReplayProgramWarmup } from "../effects/replayStage.js";
 import { installKoHitmarkerProgramWarmup, prepareKoExperiment } from "../effects/koHitmarkerFx.js";
 import { installWaterFxProgramWarmup } from "../effects/waterDeathFx.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
@@ -518,6 +519,7 @@ export function createLevelOrchestration(deps) {
             installKoHitmarkerProgramWarmup(scene);
             installWaterFxProgramWarmup(scene);
             Effects.installRamStreakProgramWarmup(scene);
+            if (forPlay) installReplayProgramWarmup(scene);
           });
           vfxProgramAnchorsInstalled = true;
         }
@@ -628,6 +630,7 @@ export function createLevelOrchestration(deps) {
           "koHitmarkerProgramWarmup",
           "waterFxProgramWarmup",
           "ramStreakProgramWarmup",
+          "replayProgramWarmup",
         ]) {
           const group = scene.getObjectByName(groupName);
           if (!group) continue;

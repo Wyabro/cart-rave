@@ -514,6 +514,10 @@ export function bootGameSystems(ctx) {
   // * the synth sting applied the SFX slider twice (listener gain × recipe vol) and
   // * vanished at low sliders; file SFX apply it once.
   AudioManager.registerSfx("killConfirm", [soundUrl("kill-confirm.opus")], { pool: 2 });
+  // Separate the KO from the six-second mixes. A ram has no score cue.
+  for (const key of ["replay-a", "replay-b", "replay-c", "replay-ko"]) {
+    AudioManager.registerSfx(key, soundUrl(key + ".opus"), { pool: 1 });
+  }
   // * Optional drop-in: a recorded Sundial splash replaces the synth splash when
   // * public/sounds/water-splash.opus exists. Registered only after a served-file
   // * check — Howler has no clean "missing asset" fallback, and dev's SPA fallback
@@ -723,6 +727,7 @@ export function bootGameSystems(ctx) {
   // * MAIN-1 Lever D: countdown → running → podium → rematch lives in roundLifecycle.
   const round = createRoundLifecycle({
     camera,
+    getReplayWorld: () => level.world,
     scene,
     gameCtx,
     teleportCartToSpawn,

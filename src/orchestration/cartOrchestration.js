@@ -1,5 +1,6 @@
 import { startRamBoost } from "../physics/boost.js";
 import { kickCamera } from "../camera.js";
+import { replayRecorder } from "../effects/replayTape.js";
 // cartOrchestration.js — cart spawn/teardown, labels, boost/hop/ram, NPC, juice/FX (MAIN-1 Lever E)
 // Mechanical extract from main(); charge SFX + destroySessionCarts stay on teardown/bridge paths.
 
@@ -625,6 +626,9 @@ function _playerAccentFromHud() {
 // * lightly. Fired for every collision on the host and replayed for non-hosts, so
 // * hits read as physical on every cart, not just the local one.
 function squashCartsOnImpact(rammerCart, victimCart, intensity, fromX = 0, fromZ = 0, type = "") {
+  if (rammerCart && victimCart && Netcode.getIsHost()) {
+    replayRecorder.contact(rammerCart.slotIndex, victimCart.slotIndex, intensity, performance.now());
+  }
   if (victimCart?.mesh) animateCartImpactSquash(victimCart.mesh, Math.min(intensity * 1.1, 1.2));
   if (rammerCart?.mesh) animateCartImpactSquash(rammerCart.mesh, intensity * 0.6);
   const local = localCartForConnId();
@@ -734,6 +738,7 @@ function onLocalDoomed(_koEvent) {
    * @param {import("../scoring/koEvent.js").KOEvent} koEvent
    */
 function onArenaKoFlash(koEvent) {
+  if (Netcode.getIsHost()) replayRecorder.knockout(koEvent);
   if (koEvent.isKill) {
     showKoImpact(camera, getAllCartsRef(), koEvent.attackerSlotIndex, koEvent.victimSlotIndex, {
       final: koEvent.isFinalBlow,

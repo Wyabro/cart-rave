@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import * as Effects from "./effects.js";
 import * as ContactShadows from "./contactShadows.js";
+import { replayRecorder } from "./effects/replayTape.js";
 import { clamp } from "./utils.js";
 import {
   applyThemeColorToCache,
@@ -421,6 +422,8 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       });
     }
   }
+
+  if (inRunningPhase && deps.isHost()) replayRecorder.sample(allCarts, performance.now());
 
   // * Water-death FX (Sundial Station): entry splashes on waterline crossings + live
   // * splash/detonation animations. Instant no-op on levels without a water plane.

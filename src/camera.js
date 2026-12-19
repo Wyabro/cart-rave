@@ -519,6 +519,36 @@ export function updateCinematicPodium(camera, dt) {
   if (!camera.userData.cinematicState?.onStage) updateOrbit(camera, dt);
 }
 
+// A replay uses the same compositor, screen adaptation and static-geometry
+// sweep as the chase camera. Reset obstruction history at a deliberate cut.
+export function presentReplay(camera, world, shot, seconds, eye, aim, fov, roll, shift, top) {
+  const orbit = camera.userData.cinematicState;
+  const s = camera.userData.followState;
+  if (!orbit || !s || !finitePoint(eye) || !finitePoint(aim)) return;
+  orbit.onStage = true;
+  s.transition = null;
+  if (orbit.shot !== shot) {
+    orbit.shot = shot;
+    s.clearance = Infinity;
+    s.blockedFor = 0;
+    s.overRamp = false;
+  }
+  s.pos.copy(eye);
+  s.aim.copy(aim);
+  const distance = eye.distanceTo(aim);
+  const half = Math.tan(fov * DEG2RAD / 2);
+  const right = s.direction.subVectors(aim, eye).cross(UP).normalize();
+  s.aim.addScaledVector(right, -2 * shift * distance * half * 16 / 9);
+  s.aim.y += 2 * top * distance * half;
+  s.pivot.copy(aim);
+  s.pivot.y -= .9;
+  protectView(s, camera.userData.followConfig, seconds - (orbit.shotTime ?? seconds), world, null);
+  orbit.shotTime = seconds;
+  const vertical = 2 * Math.atan(half * Math.max(1, (16 / 9) / camera.aspect)) / DEG2RAD;
+  present(camera, 0, Math.min(vertical, 115), roll);
+  camera.updateMatrixWorld();
+}
+
 // The flash covers the move from the winner's arena position to the stage.
 // Use the same compositor so the next transition starts at this exact pose.
 export function presentVictoryStage(camera, stage, lift, seconds, still) {

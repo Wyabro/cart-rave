@@ -19,7 +19,7 @@ export function rankPodiumSlots(winner, scores) {
   });
 }
 
-export function createVictoryPodium(scene, camera, arena, winner, localIndex) {
+export function createVictoryPodium(scene, camera, arena, winner, localIndex, fromReplay = false) {
   if (!scene?.isScene || !camera?.userData?.followState) return null;
   const draw = !Number.isInteger(winner);
   const celebrate = !draw && (localIndex < 0 || localIndex === winner);
@@ -34,7 +34,7 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex) {
     const still = steadyCamera || reducedMotion?.matches;
     const end = PODIUM_WINNER_CAM_MS / 1000;
     const t = skipped ? end : Math.min(end, elapsed / 1000);
-    if (t < REVEAL && !still) {
+    if (t < REVEAL && !still && !fromReplay) {
       overlay.show(t, null, null, false, impactFlashesEnabled, false);
       return;
     }
@@ -52,7 +52,7 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex) {
       headline = draw ? (winner === "draw" ? "DRAW" : "ROUND COMPLETE") : entries[0].name + " WINS";
       ribbon = (venue || "Cart Clash").toUpperCase() + (draw ? "" : "    /    " + entries[0].score + " PTS");
     }
-    const seconds = (still || draw ? end : t) - REVEAL;
+    const seconds = Math.max(0, (still || draw ? end : t) - REVEAL);
     const lift = podium.pose(seconds, carts);
     presentVictoryStage(camera, podium.stage, lift, seconds, still || draw);
     if (finished) return;

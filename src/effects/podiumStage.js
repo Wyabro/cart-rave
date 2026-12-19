@@ -2,9 +2,13 @@ import * as THREE from "three";
 
 // Borrow the player's meshes only for the shot. Avoid cloning live userData,
 // which can contain references to the scene, gameplay objects and audio.
-function copyParts(source, target, instances) {
+function copyParts(source, target, instances, copies, mounts) {
+  copies?.set(source, target);
   for (const child of source.children) {
-    if (!child.visible || child.isCamera || (!child.isMesh && !child.children.length)) continue;
+    if (!child.visible || child.isCamera) continue;
+    // Respawns can leave old empty pivots with the same names as the new
+    // wheels. Only keep empty mounts awaiting a detached part from this KO.
+    if (!child.isMesh && !child.children.length && !mounts?.has(child)) continue;
     let part;
     if (child.isInstancedMesh) {
       if (!child.count) continue;
@@ -20,12 +24,12 @@ function copyParts(source, target, instances) {
     part.matrixAutoUpdate = false;
     if (child.matrixAutoUpdate) part.matrix.compose(child.position, child.quaternion, child.scale);
     else part.matrix.copy(child.matrix);
-    copyParts(child, part, instances);
-    target.add(part);
+    copyParts(child, part, instances, copies, mounts);
+    if (part.isMesh || part.children.length || mounts?.has(child)) target.add(part);
   }
 }
 
-function mountCart(tower, cart) {
+export function mountCart(tower, cart, copies = null) {
   const root = cart?.mesh;
   if (tower.root === root && tower.cache === cart?._materialCache) return;
   tower.model?.removeFromParent();
@@ -37,16 +41,19 @@ function mountCart(tower, cart) {
   if (!root?.isObject3D) return;
   const model = new THREE.Group();
   model.scale.setScalar(root.userData.baseScale ?? root.scale.x);
-  copyParts(root, model, tower.instances);
+  const parts = cart._shatterState?.parts ?? [];
+  const mounts = copies && parts.length ? new Set(parts.map(part => part.mount)) : null;
+  copyParts(root, model, tower.instances, copies, mounts);
   // A KO moves the frame and wheels out of the cart hierarchy. The basket
   // stays attached, so only the detached pieces need to be put back.
-  for (const part of cart._shatterState?.parts ?? []) {
+  for (const part of parts) {
     if (!part.cartMatrix) continue;
     const mesh = new THREE.Mesh(part.mesh.geometry, part.mesh.material);
     mesh.name = part.mesh.name;
     mesh.matrixAutoUpdate = false;
-    mesh.matrix.copy(part.cartMatrix);
-    model.add(mesh);
+    const mount = copies?.get(part.mount);
+    mesh.matrix.copy(mount ? part.localMatrix : part.cartMatrix);
+    (mount ?? model).add(mesh);
   }
   tower.model = model;
   tower.column.add(model);

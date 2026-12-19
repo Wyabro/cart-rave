@@ -32,6 +32,12 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 2. Hold a gamepad button at the finish. Release it and press again. Only that screen should skip. Check that the other screen shows the complete three-second shot. Select PLAY AGAIN and check for leftover carts or text.
 3. Enable Steady Camera on one PC. Check for a fixed view with all four carts and no flash or fountains. Compare with the moving view on the other PC.
 
+### CINE-05 · Play of the match
+
+1. Play three Friends matches on two PCs. Get at least one ram in each match. Check that both screens show the same carts, hit, result and camera edit. Check the order of Trackside, Wheel to Wheel and Over the Edge. Watch the tires and forks in slow motion.
+2. Hold a controller button at the finish. Release it. Press once to skip the replay. Press again after the podium starts to show results. Check that the other player can watch both shots. Swap roles for the next match.
+3. Compare Steady Camera with the moving view. Listen for a clean stop on skip and a clear victory call. Check one KO and one hit without a KO. Check that the rematch clears the old shot.
+
 ### GAME-13 / GAME-14 · Classic combat
 
 1. Use Solo Classic with 80% turning and Steady Camera. Keep the default settings unchanged for other profiles.

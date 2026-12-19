@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-19T11:11:47.375Z",
-    "commit": "f2c193f0"
+    "at": "2026-12-19T12:25:21.416Z",
+    "commit": "4655202d"
   },
-  "source_digest": "c94b380d",
+  "source_digest": "8cce006d",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -441,17 +441,20 @@
         "src/effects/koHitmarkerFx.js",
         "src/effects/koPulse.js",
         "src/effects/lasers.js",
+        "src/effects/matchReplay.js",
         "src/effects/meshHelpers.js",
         "src/effects/paperBursts.js",
         "src/effects/podiumStage.js",
         "src/effects/quarksKo.js",
         "src/effects/ramBoostStreaks.js",
+        "src/effects/replayStage.js",
+        "src/effects/replayTape.js",
         "src/effects/stage.js",
         "src/effects/victoryPodium.js",
         "src/effects/visuals.js",
         "src/effects/waterDeathFx.js"
       ],
-      "file_count": 28,
+      "file_count": 31,
       "edges": [
         {
           "to": "rendering-and-postfx",
@@ -543,6 +546,8 @@
         "src/ui/menuStats.js",
         "src/ui/pauseOverlay.js",
         "src/ui/playingNow.js",
+        "src/ui/replayOverlay.js",
+        "src/ui/replayShots.js",
         "src/ui/resultsOverlay.js",
         "src/ui/rotatePrompt.js",
         "src/ui/styles/announcer.css",
@@ -557,7 +562,7 @@
         "src/ui/victoryOverlay.js",
         "src/utils/edgeDanger.js"
       ],
-      "file_count": 40,
+      "file_count": 42,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -751,6 +756,7 @@
         "shared/baskets.js",
         "shared/npcNames.js",
         "shared/palette.js",
+        "shared/podiumReplay.js",
         "shared/protocol.js",
         "shared/readiness.js",
         "shared/roomCodes.js",
@@ -759,7 +765,7 @@
         "shared/wsMessageLimits.js",
         "src/npcNames.js"
       ],
-      "file_count": 13,
+      "file_count": 14,
       "edges": [
         {
           "to": "networking-client",
