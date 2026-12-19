@@ -27,6 +27,11 @@ function setup(reduced = false) {
   effects.applyQualityTier({ skyExtras: true, reflector: true });
   return { effects, root, get: key => root.getObjectByName("night-shift-" + key) };
 }
+function lampOpacities(group) {
+  const values = [];
+  group.traverse(object => { if (object.isSprite) values.push(object.material.opacity); });
+  return values;
+}
 
 it("keeps the smaller marquee, animates the vents and releases the roof mirror when quality drops", () => {
   const { effects, root, get } = setup();
@@ -38,6 +43,9 @@ it("keeps the smaller marquee, animates the vents and releases the roof mirror w
   const count = get("steam").children[0].geometry.instanceCount;
   expect(count).toBeGreaterThan(0);
   expect(count).toBeLessThan(70);
+  const lamps = lampOpacities(get("air"));
+  expect(lamps).toHaveLength(6);
+  expect(lamps.some(opacity => opacity < 0.9)).toBe(true);
   effects.applyQualityTier({ skyExtras: true, reflector: false });
   expect(get("reflection")).toBeUndefined();
   expect(release).toHaveBeenCalledOnce();
@@ -54,8 +62,11 @@ it("keeps static signage and hides moving air effects with reduced motion", () =
   const { effects, get } = setup(true);
   const map = get("marquee").children[0].material.map;
   const version = map.version;
+  const before = lampOpacities(get("air"));
   effects.update(1300);
   expect(map.version).toBe(version);
+  expect(lampOpacities(get("air"))).toEqual(before);
+  expect(before.every(opacity => opacity === 1)).toBe(true);
   expect(get("air").visible).toBe(false);
   expect(get("rooms").visible).toBe(true);
   effects.dispose();

@@ -468,6 +468,7 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
   root.name = "Red Rock Rim";
   const ownedGeometries = [];
   const ownedMaterials = [];
+  const ownedTextures = [];
 
   const { positions, indices, rim } = buildSlickrockCap();
   const capUvs = new Float32Array((positions.length / 3) * 2);
@@ -604,6 +605,7 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
   root.add(cacti.mesh);
   ownedGeometries.push(cacti.mesh.geometry);
   ownedMaterials.push(cacti.mesh.material);
+  ownedTextures.push(...cacti.ownedTextures);
 
   // Level-prop contact shadows (art-direction: a level-prop affordance, carts keep their flat
   // circle). Slickrock shipped with none, so every cactus, boulder and tree in the arena sat
@@ -737,6 +739,7 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
       cacti.mesh.dispose();
       for (const geo of new Set(ownedGeometries)) geo.dispose();
       for (const mat of new Set(ownedMaterials)) mat.dispose();
+      for (const texture of new Set(ownedTextures)) texture.dispose();
       if (world.getRigidBody(body.handle)) world.removeRigidBody(body);
     },
   };

@@ -28,21 +28,76 @@ function oval(x, y, z, sx, sy, sz, roll, tint) {
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   return geo;
 }
+/**
+ * @returns {{map?: THREE.CanvasTexture, roughnessMap?: THREE.CanvasTexture, ownedTextures: THREE.CanvasTexture[]}}
+ */
+function buildCactusTextures() {
+  if (typeof document === "undefined") return { ownedTextures: [] };
+  const albedoCanvas = document.createElement("canvas");
+  const roughnessCanvas = document.createElement("canvas");
+  albedoCanvas.width = albedoCanvas.height = roughnessCanvas.width = roughnessCanvas.height = 256;
+  const albedo = albedoCanvas.getContext("2d");
+  const roughness = roughnessCanvas.getContext("2d");
+  let seed = 0xcac705;
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  albedo.fillStyle = "#ffffff";
+  albedo.fillRect(0, 0, 256, 256);
+  roughness.fillStyle = "#e2e2e2";
+  roughness.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 16) {
+    albedo.fillStyle = x % 32 === 0 ? "rgba(35,70,40,0.22)" : "rgba(255,255,255,0.24)";
+    albedo.fillRect(x, 0, 5, 256);
+    roughness.fillStyle = x % 32 === 0 ? "#d4d4d4" : "#eeeeee";
+    roughness.fillRect(x, 0, 5, 256);
+  }
+  for (let i = 0; i < 240; i += 1) {
+    const x = rand() * 256, y = rand() * 256, r = 0.6 + rand() * 1.4;
+    albedo.fillStyle = i % 3 ? "rgba(40,65,35,0.28)" : "rgba(255,255,230,0.55)";
+    albedo.beginPath();
+    albedo.arc(x, y, r, 0, Math.PI * 2);
+    albedo.fill();
+    roughness.fillStyle = i % 3 ? "#c8c8c8" : "#f4f4f4";
+    roughness.fillRect(x, y, r, r);
+  }
+  albedo.strokeStyle = "rgba(30,55,30,0.20)";
+  albedo.lineWidth = 0.7;
+  for (let i = 0; i < 24; i += 1) {
+    const x = rand() * 256, y = rand() * 256;
+    albedo.beginPath();
+    albedo.moveTo(x, y);
+    albedo.lineTo(x + rand() * 4 - 2, y + 4 + rand() * 12);
+    albedo.stroke();
+  }
+  const map = new THREE.CanvasTexture(albedoCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const roughnessMap = new THREE.CanvasTexture(roughnessCanvas);
+  roughnessMap.colorSpace = THREE.NoColorSpace;
+  for (const texture of [map, roughnessMap]) {
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 4;
+    texture.needsUpdate = true;
+  }
+  return { map, roughnessMap, ownedTextures: [map, roughnessMap] };
+}
+
 
 function cactusGeometry() {
   const parts = [
     oval(0, 0.51, 0, 0.47, 0.57, 0.32, 0.04, 0x477344),
     oval(-0.37, 0.86, 0.015, 0.30, 0.39, 0.19, 0.62, 0x639454),
     oval(0.33, 1.01, -0.02, 0.29, 0.44, 0.21, -0.52, 0x74a060),
-    oval(0.49, 1.37, -0.025, 0.095, 0.105, 0.08, -0.35, 0xd77d65),
-    oval(-0.59, 1.10, 0.009, 0.073, 0.075, 0.06, 0.27, 0xd5ac65),
+    oval(0.49, 1.37, -0.025, 0.095, 0.105, 0.08, -0.35, 0xf29a7e),
+    oval(-0.59, 1.10, 0.009, 0.073, 0.075, 0.06, 0.27, 0xf2cf77),
   ];
   // Areoles are painted onto the pad surfaces as tiny pale specks.
   for (const side of [-1, 1]) {
     for (const [x, y, z] of [
       [-0.23, 0.56, 0.276], [0.11, 0.38, 0.30], [0.04, 0.75, 0.29],
       [-0.43, 0.86, 0.199], [-0.51, 1.01, 0.171], [0.32, 0.98, 0.189], [0.45, 1.18, 0.15],
-    ]) parts.push(oval(x, y, z * side, 0.029, 0.032, 0.021, 0, 0xbfc88a));
+    ]) parts.push(oval(x, y, z * side, 0.029, 0.032, 0.021, 0, 0xd9e3a4));
   }
   const geometry = mergeGeometries(parts);
   for (const part of parts) part.dispose();
@@ -57,9 +112,19 @@ function cactusGeometry() {
  */
 export function createSlickrockCacti(world, body, sampleFloor, onImpact) {
   const geometry = cactusGeometry();
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+  const textures = buildCactusTextures();
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 1.0, map: textures.map, roughnessMap: textures.roughnessMap,
+  });
   const mesh = new THREE.InstancedMesh(geometry, material, SITES.length);
   mesh.name = "slickrock-arena-cacti";
+  const instanceTint = new THREE.Color();
+  const tints = [0xcfe0c8, 0xf0d7b8, 0xc4d8c0];
+  for (let i = 0; i < SITES.length; i += 1) {
+    instanceTint.setHex(tints[i]);
+    mesh.setColorAt(i, instanceTint);
+  }
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   // The only hero props standing on the pan. They cast nothing, so with the sun key at 2.12
   // they read as decals; the shadow map is already on for this arena at high/medium.
   mesh.castShadow = true;
@@ -147,5 +212,5 @@ export function createSlickrockCacti(world, body, sampleFloor, onImpact) {
     return true;
   }
 
-  return { mesh, keepOuts, update, handleContact };
+  return { mesh, keepOuts, update, handleContact, ownedTextures: textures.ownedTextures };
 }

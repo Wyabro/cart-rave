@@ -39,7 +39,11 @@ function windows(scene, time, tsl) {
         float wall=smoothstep(.07,.13,min(rear.x,1.-rear.x));
         float panes=1.-.7*(1.-smoothstep(.01,.034,abs(uv.x-.5)));
         float sill=step(.32+room*.10,uv.y);
+        float blindDrop=step(.66,hash(id+19.))*(.22+.30*hash(id+23.));
+        float blindShade=1.-blindDrop*smoothstep(.38,.44,uv.y);
+        float blindHem=blindDrop*(1.-smoothstep(.012,.028,abs(uv.y-.44)));
         float lum=frame.x*frame.y*panes*(.18+.82*wall)*(.18+.82*sill);
+        lum=lum*blindShade+blindHem*.08;
         vec3 lamp=mix(vec3(.15,.61,1.),vec3(1.,.54,.19),step(.57,hash(id+8.)));
         vec3 mist=vec3(.014,.023,.05)*smoothstep(100.,310.,dist);
         gl_FragColor=vec4(mist+lamp*lum*on*(.23+.72*room)*exp(-dist*.009),1.);
@@ -155,6 +159,7 @@ function air(scene, tsl) {
   for(const [x,y,z] of [[-32,22,-132],[48,19,121]]){
     const craft=new T.Group();
     craft.position.set(x,y,z);
+    craft.userData.baseY=y;
     for(const [offset,color] of [[-1.7,0xff3530],[0,0xffead1],[1.7,0x61ffee]]){
       const lamp=new T.Sprite(new T.SpriteMaterial({map,color,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));
       lamp.position.x=offset;
@@ -177,7 +182,16 @@ function air(scene, tsl) {
     map.dispose();
   },update(t,dt){
     batch.update(dt);
-    lights.forEach((craft,i)=>{craft.position.x=(i?48:-32)+Math.sin(t*.1)*38;});
+    for(let i=0;i<lights.length;i++){
+      const craft=lights[i];
+      craft.position.x=(i?48:-32)+Math.sin(t*.1)*38;
+      craft.position.y=craft.userData.baseY+Math.sin(t*.37+i*1.9)*.55;
+      for(let j=0;j<craft.children.length;j++){
+        const lamp=/** @type {T.Sprite} */ (craft.children[j]);
+        const pulse=.5+.5*Math.sin(t*1.8+i*2.3+j*2.1);
+        lamp.material.opacity=j===1?.92:.28+.72*pulse*pulse;
+      }
+    }
     flecks.position.x=Math.sin(t*.3)*4;
   }};
 }

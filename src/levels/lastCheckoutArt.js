@@ -1,6 +1,7 @@
 import * as T from "three";
 import { getWebGpuTsl } from "../scene.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 const CREAM = 0xffe6af;
 const INK = 0x244751;
@@ -95,7 +96,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   const cream = CREAM;
   function mat(color, roughness = 0.68) {
     const key = `${color}:${roughness}`;
-    if (!materials.has(key)) materials.set(key, new T.MeshStandardMaterial({ color, roughness }));
+    if (!materials.has(key)) materials.set(key, new T.MeshStandardMaterial({ color, roughness, map: surfaceGrain.map }));
     return materials.get(key);
   }
   function mesh(parent, geometry, material, x, y, z) {
@@ -130,6 +131,26 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     textures.push(map);
     return { ctx, map };
   }
+  const surfaceGrain = texture(128, 128, ctx => {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = "#5c463612";
+    for (let i = 0; i < 720; i += 2) {
+      ctx.fillRect((i * 73.17) % 128, (i * 41.73) % 128, 1 + (i % 6 === 0 ? 2 : 1), 1);
+    }
+    ctx.fillStyle = "#ffffff30";
+    for (let i = 1; i < 720; i += 2) ctx.fillRect((i * 73.17) % 128, (i * 41.73) % 128, 1, 1);
+    ctx.strokeStyle = "#5c46361c";
+    for (let i = 0; i < 10; i += 1) {
+      const x = (i * 31) % 128, y = (i * 47) % 128;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo((x + 13 + i * 2) % 128, (y + 4) % 128);
+      ctx.stroke();
+    }
+  });
+  surfaceGrain.map.wrapS = surfaceGrain.map.wrapT = T.RepeatWrapping;
+  surfaceGrain.map.repeat.set(2, 2);
   function label(parent, x, y, z, w, h, map, flat = false) {
     const material = new T.MeshStandardMaterial({
       map, color: flat ? 0xb0b0b0 : 0xdcdcdc, transparent: true, alphaTest: 0.3, roughness: 0.84,
@@ -238,6 +259,17 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   }
 
   const puffGeometry = new T.SphereGeometry(1, 13, 8);
+  const canopyLobes = [
+    [-0.42, -0.18, 0, 0.72], [0.42, -0.14, 0.06, 0.68], [0, 0.38, -0.04, 0.78],
+  ].map(([x, y, z, scale]) => {
+    const geometry = new T.SphereGeometry(1, 10, 7);
+    geometry.scale(scale, scale * 0.9, scale);
+    geometry.translate(x, y, z);
+    return geometry;
+  });
+  const canopyGeometry = mergeGeometries(canopyLobes, false);
+  canopyLobes.forEach(geometry => geometry.dispose());
+  if (!canopyGeometry) throw new Error("Checkout canopy merge failed");
   for (let i = 0; i < 9; i++) {
     const angle = i * Math.PI * 2 / 9 + 0.21;
     const cloud = group(art, Math.cos(angle) * 142, 18 + Math.sin(i * 2) * 6, Math.sin(angle) * 142, -angle);
@@ -346,7 +378,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
       const x = (j - 1) * 3.75;
       const y = j === 1 ? 4.3 : 3.2;
       block(grove, x, y * 0.53, j % 2, 0.47, y, 0.47, 0xa67761, 0.2);
-      mesh(grove, puffGeometry, mat(j % 2 ? 0x669a80 : 0x81b58d), x, y, j % 2)
+      mesh(grove, canopyGeometry, mat(j % 2 ? 0x669a80 : 0x81b58d), x, y, j % 2)
         .scale.set(1.65, 2.6, 1.55);
     }
   }
@@ -518,19 +550,29 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   let nextAmbientPrintAt = null;
   let receiptFeedAt = -Infinity;
   const receipt = texture(256, 1024, () => {});
+  receipt.map.wrapT = T.RepeatWrapping;
+  receipt.map.repeat.y = 4;
   function drawReceipt(feed = 1) {
     const {ctx, map} = receipt;
     ctx.fillStyle = "#fff0ca";
     ctx.fillRect(0, 0, 256, 1024);
     ctx.save();
     ctx.translate(0, -(1 - feed) * 58);
-    print(ctx, "LAST CHECKOUT", 128, 125, 24, "#793b49", "monospace");
-    ctx.fillStyle = "#c89d73";
+    ctx.save();
+    ctx.translate(128, 125);
+    ctx.rotate(Math.PI);
+    print(ctx, "LAST CHECKOUT", 0, 0, 32, "#793b49", "monospace");
+    ctx.restore();
+    ctx.fillStyle = "#a98560";
     for (let row = 0; row < 19; row++) {
-      for (let col = 0; col < 18; col++) ctx.fillRect(20 + col * 12, 151 + row * 43, 6, 2);
+      for (let col = 0; col < 18; col++) ctx.fillRect(20 + col * 12, 151 + row * 43, 7, 3);
     }
     for (let i = 0; i < receipts.length; i++) {
-      print(ctx, receipts[i], 128, 185 + i * 43, 19, "#3a5456", "monospace");
+      ctx.save();
+      ctx.translate(128, 185 + i * 43);
+      ctx.rotate(Math.PI);
+      print(ctx, receipts[i], 0, 0, 22, "#3a5456", "monospace");
+      ctx.restore();
     }
     for (let i = 0; i < 30; i++) {
       ctx.fillStyle = "#5f4c52";
@@ -545,19 +587,22 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     new T.Vector3(34, 9, -58), new T.Vector3(50, 16, -66), new T.Vector3(66, 11, -78),
     new T.Vector3(77, 2, -90),
   ]);
-  const ribbonGeo = new T.PlaneGeometry(5.65, 1, 1, 66);
+  const receiptWidth = 3.35;
+  const ribbonGeo = new T.PlaneGeometry(receiptWidth, 1, 1, 66);
   const coords = ribbonGeo.attributes.position;
   const across = new T.Vector3();
   for (let i = 0; i < coords.count; i++) {
     const t = Math.floor(i / 2) / 66;
     const p = receiptPath.getPointAt(t);
     across.crossVectors(receiptPath.getTangentAt(t), T.Object3D.DEFAULT_UP).normalize();
-    p.addScaledVector(across, (i % 2 - 0.5) * 5.65);
+    p.addScaledVector(across, (i % 2 - 0.5) * receiptWidth);
     coords.setXYZ(i, p.x, p.y, p.z);
   }
+  const ribbonUV = ribbonGeo.attributes.uv;
+  for (let i = 0; i < ribbonUV.count; i += 1) ribbonUV.setX(i, 1 - ribbonUV.getX(i));
   ribbonGeo.computeVertexNormals();
   const ribbon = mesh(art, ribbonGeo, new T.MeshStandardMaterial({
-    map: receipt.map, side: T.DoubleSide, roughness: 0.84,
+    map: receipt.map, color: 0xead9b8, side: T.DoubleSide, roughness: 0.92,
   }), 0, 0, 0);
 
   // * The register is the hero object, and its face is what sells "a kid could work this with
