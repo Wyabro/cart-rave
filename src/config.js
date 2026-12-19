@@ -253,10 +253,9 @@ const physics = {
       particleBoostCountBonus: 6, // count — extra particles when rammer is boosting
       particleMaxCount: 28, // count — hard cap per burst (pool performance guard)
       // * HIT-FEEL-1 Round 2: normals often land ~0.1–0.35; old 0.38 gate muted most of them.
-      shakeMinIntensity: 0.20, // unitless — min intensity for local ram screen shake / pulse / rumble
-      shakeBoostMinIntensity: 0.12, // unitless — lower shake threshold during nitro rams
-      shakePixelScale: 6.2, // px — screen shake amplitude scale
-      // * Directional hit vignette (DOM) — lower than shake so everyday rams still cue.
+      shakeMinIntensity: 0.20, // local ram pulse / rumble threshold
+      shakeBoostMinIntensity: 0.12, // lower threshold during nitro rams
+      // * Directional hit vignette (DOM) — lower than rumble so everyday rams still cue.
       // * HIT-FEEL-1 Round 1: raised floor + softer display remap so love-taps don't scream.
       hitDirMinIntensity: 0.14, // unitless — min collision intensity for hit-from vignette
       hitDirDisplayBias: 0.3, // unitless — displayI = bias + sqrt(intensity) * scale
@@ -534,13 +533,20 @@ export const CONFIG = {
     fov: 55, // degrees — base field of view
     minFov: 50, // degrees — speed-zoom lower bound
     maxFov: 75, // degrees — speed-zoom upper bound
-    followBack: 8.36, // meters — chase distance behind cart
-    followUp: 3.894, // meters — chase height above cart
-    lookAhead: 5.0, // meters — forward look target offset
-    lookUp: 1.2, // meters — vertical look target offset
-    positionDamping: 10.0, // 1/s — exponential follow smoothing (position)
-    rotationDamping: 12.0, // 1/s — exponential follow smoothing (rotation)
-    snapDistance: 80.0, // meters — instant camera reset if cart teleports farther
+    baseDistance: 8.36, // m behind the cart
+    baseHeight: 3.9, // m above the cart
+    lookAtHeightOffset: 1, // m above the cart center
+    speedFovMax: 8, // degrees, including Nitro
+    boostPullback: 0.85, // m in addition to the speed offset
+    maxRollDeg: 2.5,
+    lateralLagStiffness: 9, // 1/s
+    impactRecoilScale: 0.36, // m at unit impact strength
+    airbornePullback: 1.15, // m
+    occlusionRecoverSpeed: 4.2, // 1/s
+    lookAhead: 4.5, // m
+    positionDamping: 25, // 1/s
+    rotationDamping: 12, // 1/s
+    snapDistance: 12, // m beyond expected travel before blending to a new position
   },
 
   audio: {

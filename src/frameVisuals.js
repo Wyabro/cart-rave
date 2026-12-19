@@ -1,7 +1,6 @@
 // frameVisuals.js — post-physics visual sync, effects, HUD, and render pass
 
 import * as THREE from "three";
-import { settingsStore } from "./stores/settingsStore.js";
 import * as Effects from "./effects.js";
 import * as ContactShadows from "./contactShadows.js";
 import { clamp } from "./utils.js";
@@ -40,14 +39,6 @@ let _blueLightView = null;
 
 const _interpPrevQuat = new THREE.Quaternion();
 const _interpCurrQuat = new THREE.Quaternion();
-
-// * Camera-space shake state. Applied as a render-only rotational offset and reverted
-// * after render so follow-cam damping never sees the jitter. Disabled entirely for
-// * prefers-reduced-motion users — the vignette impact pulse still communicates hits.
-const _reducedMotionQuery = typeof window !== "undefined" && window.matchMedia
-  ? window.matchMedia("(prefers-reduced-motion: reduce)")
-  : null;
-const _preShakeQuat = new THREE.Quaternion();
 
 // * Per-cart physics state scratch for the visual sync loop. Rapier getters
 // * (translation/rotation/linvel/angvel) each allocate a fresh JS object at the
@@ -226,11 +217,6 @@ function syncCartMeshFromPhysics(cart, alpha, visualOffset) {
  * @property {import("three").PerspectiveCamera} camera
  * @property {import("three/examples/jsm/renderers/CSS2DRenderer.js").CSS2DRenderer} labelRenderer
  * @property {HTMLCanvasElement} canvas
- * @property {number} BASE_FOV
- * @property {() => number} getShakeUntil
- * @property {() => number} getShakeIntensity
- * @property {() => number} getFovPunchUntil
- * @property {() => number} [getFovPunchDeg]
  * @property {() => { until: number, durationMs: number, strength: number }} [getKillFlash]
  * @property {() => { until: number, durationMs: number, strength: number, baseVignette: number | null, baseAberration: number | null }} [getImpactPulse]
  * @property {() => { until: number, blendUntil: number }} [getHitStop] KO hit-stop window (presentation-only pose freeze).
@@ -559,25 +545,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   }
   });
 
-  const steady = settingsStore.getState().steadyCamera;
   timeLoopMs("visRenderMs", () => {
-  // * Shake amplitudes are tuned in px (CONFIG.ramming.fx.shakePixelScale); convert to
-  // * radians against viewport height so perceived amplitude matches the old DOM shake.
-  const shakeUntil = deps.getShakeUntil();
-  const shakeIntensity = deps.getShakeIntensity();
-  let shakeApplied = false;
-  if (!steady && !_reducedMotionQuery?.matches && roundState.phase === "running" && performance.now() < shakeUntil) {
-    const t = (shakeUntil - performance.now()) / 250;
-    const px = (Math.random() - 0.5) * 2 * shakeIntensity * t;
-    const py = (Math.random() - 0.5) * 2 * shakeIntensity * t;
-    const fovRad = (deps.camera.fov * Math.PI) / 180;
-    const pxToRad = fovRad / Math.max(1, deps.canvas.clientHeight || window.innerHeight);
-    _preShakeQuat.copy(deps.camera.quaternion);
-    deps.camera.rotateX(py * pxToRad);
-    deps.camera.rotateY(px * pxToRad);
-    shakeApplied = true;
-  }
-
   // * Low tier: every creative pass is disabled, so the composer would only burn two
   // * full-screen passes (render-to-RT + OutputPass copy). Render direct instead —
   // * renderer.toneMapping/outputColorSpace apply natively on the canvas path.
@@ -611,7 +579,6 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   // * browser composites+clears it. No-op unless the monitor is armed.
   tickBlackFrameMonitor();
   deps.labelRenderer.render(deps.scene, deps.camera);
-  if (shakeApplied) deps.camera.quaternion.copy(_preShakeQuat);
   });
 
   // * FPS meter is a dev-only overlay — production players never see it.
@@ -643,19 +610,6 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   }
 
   if (deps.canvas.style.transform) deps.canvas.style.transform = "";
-
-  const fovPunchUntil = deps.getFovPunchUntil();
-  if (!steady && !_reducedMotionQuery?.matches && roundState.phase === "running" && performance.now() < fovPunchUntil) {
-    const t = (fovPunchUntil - performance.now()) / 200;
-    const punchDeg = deps.getFovPunchDeg?.() ?? 8;
-    const targetFov = (deps.camera.userData.baseFov || 55) - (punchDeg * t);
-    if (deps.camera.fov !== targetFov) deps.camera.fov = targetFov;
-    deps.camera.updateProjectionMatrix();
-  } else {
-    const baseFov = deps.camera.userData.baseFov || 55;
-    deps.camera.fov = steady && roundState.phase === "running" ? Math.max(64, baseFov) : baseFov;
-    deps.camera.updateProjectionMatrix();
-  }
 
   // * Arcade-pass event juice — uniform writes only; shader early-outs when idle.
   const arcadePass = deps.getArcadePass?.();

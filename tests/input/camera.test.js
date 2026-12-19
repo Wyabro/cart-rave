@@ -1,8 +1,4 @@
-// camera.js — cinematic countdown fly-over warm-up pose.
-// getCinematicCountdownWarmupPose gives the shader/composer warm-up pass a representative
-// point on the fly-over orbit so it can prime the view before the countdown camera ever
-// hard-cuts to it live (see main.js warmupActiveSceneShaders — the previously-never-rendered
-// wide/high orbit was stalling the countdown itself, round-start jank confirmed by playtest).
+// Chase, extreme launches, respawn handoff and cinematic warm-up.
 
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
@@ -40,7 +36,7 @@ it.each([30, 60, 120])("keeps a tumbling cart framed and returns behind it at %i
     expect(before.angleTo(cam.quaternion)).toBeLessThan(10 / hz);
     expect(cam.position.distanceTo(position)).toBeGreaterThan(7);
   }
-  expect(cam.position.z).toBeCloseTo(-CONFIG.camera.followBack, 1);
+  expect(cam.position.z).toBeCloseTo(-CONFIG.camera.baseDistance, 1);
 });
 
 it("keeps Sundial's chase point above the ramp without changing shallow slopes", () => {
@@ -56,7 +52,8 @@ it("keeps Sundial's chase point above the ramp without changing shallow slopes",
     if (i <= 20) expect(camera.position.equals(baseline.position)).toBe(true);
     if (i > 30) expect(camera.position.y - pos.y).toBeGreaterThan(2);
   }
-  expect(baseline.position.y).toBeLessThan(pos.y);
+  expect(baseline.position.y).toBeGreaterThan(pos.y);
+  expect(camera.position.y).toBeGreaterThan(baseline.position.y);
 });
 
 it("leaves Steady Camera unchanged on Sundial during a roll", () => {
@@ -87,24 +84,28 @@ it("keeps the steady view level through banked circles without changing the cart
     expect(rot.equals(before)).toBe(true);
     if (i > 100) {
       expect(Math.abs(right.clone().applyQuaternion(cam.quaternion).y)).toBeLessThan(0.001);
-      expect(cam.position.y).toBeCloseTo(CONFIG.camera.followUp + 2.5, 2);
+      expect(cam.position.y).toBeCloseTo(CONFIG.camera.baseHeight + 2.5, 2);
     }
   }
 });
 
-it("keeps the standard chase view at nitro speed and during a vertical fall", () => {
+it("widens the chase view at nitro speed and stays above the rim during a vertical fall", () => {
   const normal = new PerspectiveCamera();
   const moving = new PerspectiveCamera();
   for (const cam of [normal, moving]) initCameraFollow(cam, CONFIG.camera);
   const cart = { body: { linvel: () => ({ x: 0, y: -55, z: -27 }) } };
+  for (let i = 0; i < 30; i++) updateCamera(moving, cart, 1 / 60, new Vector3(), new Quaternion());
+  expect(moving.fov - normal.fov).toBeGreaterThan(4);
   for (let i = 0; i < 30; i++) {
     const position = new Vector3(0, -i * 55 / 60, -i * 27 / 60);
     const rotation = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), i / 50);
     updateCamera(normal, null, 1 / 60, position, rotation);
-    updateCamera(moving, cart, 1 / 60, position, rotation);
-    expect(moving.position.equals(normal.position)).toBe(true);
-    expect(moving.quaternion.equals(normal.quaternion)).toBe(true);
+    updateCamera(moving, cart, 1 / 60, position, rotation, null, false, false, { floorY: 0 });
+    expect(moving.position.y).toBeGreaterThanOrEqual(2.6);
+    expect(moving.position.z).toBeGreaterThan(normal.position.z);
+    expect(moving.quaternion.length()).toBeCloseTo(1);
   }
+  expect(moving.fov - normal.fov).toBeLessThan(1);
 });
 
 it("drops the launch direction on respawn even while the hold is active", () => {
@@ -115,12 +116,12 @@ it("drops the launch direction on respawn even while the hold is active", () => 
   beginDeathCamera(cam, new Vector3(2, -10, 0), -6);
   endDeathCamera(cam);
   const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
-  updateCamera(cam, null, 1 / 60, new Vector3(), turn);
-  expect(cam.position.x).toBeCloseTo(CONFIG.camera.followBack);
-  expect(cam.position.z).toBeCloseTo(0);
+  for (let i = 0; i < 30; i++) updateCamera(cam, null, 1 / 60, new Vector3(), turn);
+  expect(cam.position.x).toBeCloseTo(CONFIG.camera.baseDistance);
+  expect(cam.position.z).toBeCloseTo(0, 1);
 });
 
-it("resets the chase view once even for a short respawn", () => {
+it("blends to a short respawn and resumes ordinary tracking after the blend", () => {
   const cam = new PerspectiveCamera();
   initCameraFollow(cam, CONFIG.camera);
   cam.position.set(25, -4, 0);
@@ -129,9 +130,11 @@ it("resets the chase view once even for a short respawn", () => {
   expect(cam.userData.deathState.driftEndPos.y).toBeGreaterThan(0);
   endDeathCamera(cam);
   updateCamera(cam, null, 1 / 60, new Vector3(), new Quaternion());
-  expect(cam.position.x).toBeCloseTo(0);
-  expect(cam.position.z).toBeCloseTo(CONFIG.camera.followBack);
-  expect(cam.quaternion.angleTo(cam.userData.followState.desiredQuat)).toBeCloseTo(0);
+  expect(cam.position.x).toBeGreaterThan(24);
+  for (let i = 0; i < 30; i++) updateCamera(cam, null, 1 / 60, new Vector3(), new Quaternion());
+  expect(cam.position.x).toBeCloseTo(0, 1);
+  expect(cam.position.z).toBeCloseTo(CONFIG.camera.baseDistance);
+  expect(cam.userData.followState.transition).toBeNull();
   updateCamera(cam, null, 1 / 60, new Vector3(5, 0, 0), new Quaternion());
   expect(cam.position.x).toBeGreaterThan(0);
   expect(cam.position.x).toBeLessThan(5);

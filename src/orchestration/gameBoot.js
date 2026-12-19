@@ -180,7 +180,6 @@ export function bootGameSystems(ctx) {
     soundUrl,
     labelRenderer,
     input,
-    BASE_FOV,
     fpsState,
     podiumAutoContinue,
     sessionBridgeCtx,
@@ -580,11 +579,8 @@ export function bootGameSystems(ctx) {
     getDefaultRoundMs: () => CONFIG.round.durationMs,
     getHostStallMs: () => Netcode.getHostStallMs(),
     getCountdownMs: () => CONFIG.round.countdownMs,
-    // * GO! moment — camera punch-in + whoosh as the countdown orbit hands back to follow.
-    onGoMoment: () => {
-      armFovPunch(10, 220);
-      SfxSynth.playGoWhoosh();
-    },
+    // The camera blends out of the countdown without a separate GO zoom.
+    onGoMoment: () => SfxSynth.playGoWhoosh(),
     getLevelId: () => getCurrentLevelId(),
     getIsTouchDevice: isTouchDevice,
     // * Late-bind: createCartOrchestration assigns localCartForConnId after HUD.init, so
@@ -676,7 +672,6 @@ export function bootGameSystems(ctx) {
     getSpawnTrashBurstRef: () => refs.spawnTrashBurstRef,
   });
   const {
-    armFovPunch,
     triggerLocalRamShake,
     triggerLocalHitTaken,
     squashCartsOnImpact,
@@ -1591,7 +1586,6 @@ export function bootGameSystems(ctx) {
     camera,
     labelRenderer,
     canvas,
-    BASE_FOV,
     cart,
     getArcadePass: () => refs.fxPass,
     fpsState,
@@ -1646,6 +1640,20 @@ export function bootGameSystems(ctx) {
     HUD.hideGameplayElements();
     HUD.hideAudioWidget();
     updateTouchControlsVisibility();
+  }
+
+  // The chase camera reads the same displayed pose in normal and spectator views.
+  function followCart(target, pos, rot, dt, now) {
+    const id = getCurrentLevelId();
+    const nearEdge = Simulation.isNpcNearHazardEdge(pos.x, pos.z, 3.5)
+      || (id === "classicRecord" && Math.hypot(pos.x, pos.z) > CONFIG.record.radius - 3.5);
+    CameraMod.updateCamera(camera, target, dt, pos, rot, level.world,
+      settingsStore.getState().steadyCamera, id === "zanzibar", {
+        now, nearEdge, carts: refs.allCartsRef, zone: getBlueLightView(),
+        suddenDeath: GameState.getRoundState().isSuddenDeath,
+        floorY: Simulation.sampleZoneFloorY(pos.x, pos.z) ?? 0,
+        groundReach: CONFIG.cart.size.y / 2 + 0.55,
+      });
   }
 
   gameLoopDriver = runGameLoop(gameCtx.loopState, {
@@ -1853,7 +1861,7 @@ export function bootGameSystems(ctx) {
       if (spectatorTarget) {
         const playerPos = spectatorTarget.body.translation();
         const playerRot = spectatorTarget.body.rotation();
-        CameraMod.updateCamera(camera, spectatorTarget, dt, playerPos, playerRot, level.world, settingsStore.getState().steadyCamera, getCurrentLevelId() === "zanzibar");
+        followCart(spectatorTarget, playerPos, playerRot, dt, now);
       }
     } else if (localCart?.body) {
       if (CameraMod.getCameraMode(camera) === CameraMod.CameraMode.DEATH) {
@@ -1902,16 +1910,7 @@ export function bootGameSystems(ctx) {
             playerRot = _camReconRotScratch;
           }
         }
-        CameraMod.updateCamera(
-          camera,
-          localCart,
-          dt,
-          playerPos,
-          playerRot,
-          level.world,
-          settingsStore.getState().steadyCamera,
-          getCurrentLevelId() === "zanzibar",
-        );
+        followCart(localCart, playerPos, playerRot, dt, now);
       }
     }
 

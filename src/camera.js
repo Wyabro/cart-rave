@@ -1,22 +1,10 @@
 /**
- * camera.js — Third-person chase camera follow (behind the local cart),
- * plus a cinematic fly-over camera used during the pre-round countdown.
+ * Render-only match camera. Each mode produces a position, aim and vertical
+ * FOV. One compositor moves between them without interpolating Euler angles.
  */
-
 import * as THREE from "three";
 import { RAPIER } from "./physics/rapierInstance.js";
 
-// * Single reusable ray for camera-wall avoidance — lazily created once RAPIER is ready.
-let _cameraRay = null;
-
-// * Scratch look matrix for the death camera pan — reused every updateDeathCamera() call.
-const _deathCamLookMat = new THREE.Matrix4();
-
-/**
- * Camera controller modes.
- * @readonly
- * @enum {string}
- */
 export const CameraMode = {
   FOLLOW: "follow",
   CINEMATIC_COUNTDOWN: "cinematic_countdown",
@@ -24,579 +12,505 @@ export const CameraMode = {
   DEATH: "death",
 };
 
-/** @typedef {{
- *   followBack: number,
- *   followUp: number,
- *   lookAhead: number,
- *   lookUp: number,
- *   positionDamping: number,
- *   rotationDamping: number,
- *   snapDistance: number,
- * }} CameraFollowConfig */
+const { clamp, damp, smoothstep, lerp, DEG2RAD } = THREE.MathUtils;
+const UP = new THREE.Vector3(0, 1, 0);
+const IDENTITY = new THREE.Quaternion();
+const motionPreference = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
+const finitePoint = p => Number.isFinite(p?.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
+const seconds = dt => Number.isFinite(dt) && dt > 0 ? dt : 0;
 
-/**
- * Tuning for the cinematic countdown fly-over.
- * @typedef {{
- *   radius: number,
- *   height: number,
- *   startAngle: number,
- *   angularSpeed: number,
- *   lookTargetY: number,
- * }} CinematicCountdownConfig */
+/** @typedef {typeof import("./config.js").CONFIG.camera} CameraConfig */
 
-/** @typedef {{
- *   pos: THREE.Vector3,
- *   quat: THREE.Quaternion,
- *   playerQuat: THREE.Quaternion,
- *   playerPosition: THREE.Vector3,
- *   forwardWorld: THREE.Vector3,
- *   desiredPos: THREE.Vector3,
- *   desiredLook: THREE.Vector3,
- *   up: THREE.Vector3,
- *   worldUp: THREE.Vector3,
- *   cartUp: THREE.Vector3,
- *   rayDir: THREE.Vector3,
- *   rayOrigin: THREE.Vector3,
- *   lookMat: THREE.Matrix4,
- *   desiredQuat: THREE.Quaternion,
- *   resetOnFollow: boolean,
- *   launchHold: number,
- *   launchHeading: THREE.Vector3,
- * }} CameraFollowState */
-
-/**
- * Exponential damping factor for frame-rate-independent smoothing.
- * @param {number} lambda Damping rate (1/s).
- * @param {number} dt Frame delta (seconds).
- * @returns {number} Interpolation alpha in [0, 1].
- */
-function dampFactor(lambda, dt) {
-  return 1 - Math.exp(-lambda * dt);
-}
-
-/**
- * Allocates smoothed follow state and scratch buffers for chase camera updates.
- * @param {THREE.PerspectiveCamera} camera Camera whose initial pose seeds follow state.
- * @returns {CameraFollowState}
- */
-function createCameraFollowState(camera) {
-  return {
-    pos: camera.position.clone(),
-    resetOnFollow: false,
-    launchHold: 0,
-    launchHeading: new THREE.Vector3(),
-    quat: camera.quaternion.clone(),
-    playerQuat: new THREE.Quaternion(),
-    playerPosition: new THREE.Vector3(),
-    forwardWorld: new THREE.Vector3(),
-    desiredPos: new THREE.Vector3(),
-    desiredLook: new THREE.Vector3(),
-    up: new THREE.Vector3(0, 1, 0),
-    worldUp: new THREE.Vector3(0, 1, 0),
-    cartUp: new THREE.Vector3(0, 1, 0),
-    rayDir: new THREE.Vector3(),
-    rayOrigin: new THREE.Vector3(),
-    lookMat: new THREE.Matrix4(),
-    desiredQuat: new THREE.Quaternion(),
+/** @param {THREE.PerspectiveCamera} camera @param {CameraConfig} config */
+export function initCameraFollow(camera, config) {
+  // Each camera gets its own live tuning. Never write debug settings to CONFIG.
+  camera.userData.followConfig = { ...config };
+  camera.userData.baseFov ??= camera.fov;
+  camera.userData.cameraMode = CameraMode.FOLLOW;
+  camera.userData.cinematicState = null;
+  camera.userData.deathState = null;
+  camera.userData.followState = {
+    reset: true, steady: false, suddenDeath: false, slot: null,
+    elapsed: 0, yaw: 0, pitch: 0, hold: 0,
+    speed: 0, boost: 0, slip: 0, bank: 0, height: config.baseHeight, lift: 0,
+    clearance: Infinity, blockedFor: 0, overRamp: false, focus: 10, roll: 0,
+    playerPosition: new THREE.Vector3(), anchor: new THREE.Vector3(),
+    rim: new THREE.Vector3(), pivot: new THREE.Vector3(), falling: false,
+    rotation: new THREE.Quaternion(), forward: new THREE.Vector3(),
+    right: new THREE.Vector3(), cartUp: new THREE.Vector3(),
+    bias: new THREE.Vector3(), lead: new THREE.Vector3(),
+    pos: new THREE.Vector3(), aim: new THREE.Vector3(),
+    origin: new THREE.Vector3(), direction: new THREE.Vector3(),
+    upperOrigin: new THREE.Vector3(), upperDirection: new THREE.Vector3(),
+    kick: new THREE.Vector3(), kickVelocity: new THREE.Vector3(),
+    punch: 0, punchVelocity: 0, look: new THREE.Matrix4(),
+    transition: null,
   };
 }
 
-/**
- * Binds follow state and tuning to a camera instance. Call once after the camera is created.
- * @param {THREE.PerspectiveCamera} camera
- * @param {CameraFollowConfig} cameraConfig Typically `CONFIG.camera`.
- */
-export function initCameraFollow(camera, cameraConfig) {
-  camera.userData.followState = createCameraFollowState(camera);
-  camera.userData.followConfig = cameraConfig;
-  camera.userData.cameraMode = CameraMode.FOLLOW;
-  camera.userData.cinematicState = null;
+// 1. Follow the horizontal bearing, never the cart's roll. Hold the last
+// reliable bearing through a launch or inversion. Return along the short arc.
+function trackCart(s, cfg, dt, p, rotation, vx, vz, boost, airborne, limitRampPitch, floorY) {
+  // Once below the lip, follow the fall entry instead of tracking the cart
+  // through the underside of the arena or out through the walls of the pit.
+  s.falling = Number.isFinite(floorY) && p.y < floorY - 1.5;
+  if (s.reset || !s.falling) s.rim.copy(p);
+  s.pivot.copy(p);
+  if (s.falling) {
+    s.pivot.sub(s.rim).setY(0).clampLength(0, 2).add(s.rim);
+    s.pivot.y = floorY - 1.5;
+  }
+  const speed = Math.hypot(vx, vz);
+  s.rotation.copy(rotation).normalize();
+  s.forward.set(0, 0, -1).applyQuaternion(s.rotation);
+  s.cartUp.copy(UP).applyQuaternion(s.rotation);
+  const unstable = s.cartUp.y < 0.55 || Math.abs(s.forward.y) > 0.85;
+  const bearing = Math.atan2(-s.forward.x, -s.forward.z);
+  if (s.reset) {
+    s.yaw = unstable ? 0 : bearing;
+    s.hold = s.bank = s.slip = s.speed = s.boost = s.pitch = s.lift = 0;
+    s.anchor.copy(s.pivot);
+    s.bias.setScalar(0);
+    s.clearance = Infinity;
+    s.blockedFor = 0;
+    s.overRamp = false;
+    s.height = cfg.baseHeight + (s.steady ? 2.5 : 0);
+    s.reset = false;
+  }
+  if (unstable || speed > 42 || s.falling) s.hold = 0.18;
+  else s.hold = Math.max(0, s.hold - dt);
+
+  const turn = s.hold > 0 ? 0 : wrap(bearing - s.yaw);
+  s.yaw += clamp(damp(0, turn, cfg.rotationDamping, dt), -6.5 * dt, 6.5 * dt);
+  const slope = s.steady || s.hold > 0 || airborne ? 0
+    : clamp(s.forward.y, -0.16, limitRampPitch ? 0.18 : 0.21);
+  s.pitch = damp(s.pitch, slope, 9, dt);
+  s.forward.set(-Math.sin(s.yaw), 0, -Math.cos(s.yaw));
+  s.right.crossVectors(s.forward, UP);
+
+  // Smooth the fixed-step pose but bound its error, even on 100+ m/s launches.
+  s.anchor.lerp(s.pivot, 1 - Math.exp(-cfg.positionDamping * dt));
+  s.anchor.sub(s.pivot).clampLength(0, 0.85).add(s.pivot);
+  s.playerPosition.copy(p);
+  s.height = damp(s.height, cfg.baseHeight + (s.steady ? 2.5 : 0), 8, dt);
+  s.speed = damp(s.speed, s.falling ? 0 : smoothstep(speed, 6, 26), 5, dt);
+  s.boost = damp(s.boost, boost ? 1 : 0, boost ? 9 : 5, dt);
+  const lateral = s.hold > 0 ? 0 : vx * s.right.x + vz * s.right.z;
+  s.slip = damp(s.slip, clamp(lateral * 0.046, -0.7, 0.7), cfg.lateralLagStiffness, dt);
+  const bank = clamp(turn * 3 - lateral * 0.045, -1, 1) * smoothstep(speed, 2, 14);
+  s.bank = s.steady || motionPreference?.matches ? 0 : damp(s.bank, bank, 8, dt);
 }
 
-/**
- * Updates third-person chase camera behind the local cart using exponential damping and snap-on-teleport.
- * @param {THREE.PerspectiveCamera} camera
- * @param {{ collider?: { handle: number }, body?: { handle: number, linvel?: () => {x:number,z:number} } } | null | undefined} localCart Provides speed and wall raycast exclusions.
- * @param {number} dt Frame delta (seconds).
- * @param {{ x: number, y: number, z: number }} playerPos Pre-fetched cart translation for this frame.
- * @param {{ x: number, y: number, z: number, w: number }} playerRot Pre-fetched cart rotation for this frame.
- * @param {import("@dimforge/rapier3d").World | null | undefined} [physicsWorld] Rapier world for camera-wall raycasts.
- * @param {boolean} [steady] Keep pitch and roll independent of the cart.
- * @param {boolean} [limitRampPitch] Keep the chase view above the Sundial podium.
- */
-export function updateCamera(camera, localCart, dt, playerPos, playerRot, physicsWorld, steady = false, limitRampPitch = false) {
-  const followState = camera.userData.followState;
-  const followConfig = camera.userData.followConfig;
-  if (!followState || !followConfig || !playerPos || !playerRot) return;
+// 2. The supplied normal points from the local cart toward the contact.
+// The critically damped impulse peaks at t = 1 / rate with displacement
+// velocity / (e * rate). Adding velocity preserves continuity on stacked hits.
+const RECOIL_RATE = 22;
+export function kickCamera(camera, nx, ny, nz, strength) {
+  const s = camera?.userData?.followState;
+  if (!s || s.steady || motionPreference?.matches || !Number.isFinite(strength) || strength <= 0) return;
+  if (getCameraMode(camera) !== CameraMode.FOLLOW && getCameraMode(camera) !== CameraMode.DEATH) return;
+  const length = Math.hypot(nx, ny, nz);
+  if (!Number.isFinite(length)) return;
+  if (length < 1e-5) s.direction.copy(s.forward);
+  else s.direction.set(nx, ny, nz).divideScalar(length);
+  const amplitude = camera.userData.followConfig.impactRecoilScale;
+  const unit = Math.E * RECOIL_RATE;
+  s.kickVelocity.addScaledVector(s.direction, -strength * unit * amplitude)
+    .clampLength(0, 1.5 * unit * amplitude);
+  s.punchVelocity = Math.min(s.punchVelocity + strength * unit * 1.35, unit * 2.1);
+}
 
-  const {
-    playerQuat,
-    playerPosition,
-    forwardWorld,
-    desiredPos,
-    desiredLook,
-    up,
-    worldUp,
-    cartUp,
-    rayDir,
-    rayOrigin,
-    lookMat,
-    desiredQuat,
-    pos,
-    quat,
-  } = followState;
+function clearImpact(s) {
+  s.kick.setScalar(0);
+  s.kickVelocity.setScalar(0);
+  s.punch = s.punchVelocity = 0;
+}
 
-  playerQuat.set(playerRot.x, playerRot.y, playerRot.z, playerRot.w);
-  forwardWorld.set(0, 0, -1).applyQuaternion(playerQuat);
-  cartUp.set(0, 1, 0).applyQuaternion(playerQuat);
-
-  // Carry the chase offset with a launched cart. Ordinary driving and nitro
-  // stay below this threshold. Never derive the horizon from a tumbling cart.
-  const velocity = localCart?.body?.linvel?.();
-  const launched = velocity && velocity.x ** 2 + velocity.z ** 2 > 42 ** 2;
-  const heading = followState.launchHeading;
-  const teleported = playerPosition.distanceToSquared(playerPos) > followConfig.snapDistance ** 2;
-  if (followState.resetOnFollow || teleported) {
-    heading.set(0, 0, 0);
-    followState.launchHold = 0;
-  } else if (launched || (limitRampPitch && !steady && cartUp.y < 0.5)) {
-    if (!heading.lengthSq()) {
-      heading.set(0, 0, -1).applyQuaternion(quat);
-      heading.y = 0;
-      heading.normalize();
-    }
-    followState.launchHold = 0.18;
+function applyImpact(s, dt) {
+  if (s.steady || motionPreference?.matches) {
+    clearImpact(s);
+    return 0;
   }
-  if (heading.lengthSq()) {
-    if (!launched) followState.launchHold = Math.max(0, followState.launchHold - dt);
-    if (followState.launchHold === 0 && cartUp.y > 0.8) {
-      // Orbit back along the short arc instead of cutting through the cart.
-      const yaw = Math.atan2(heading.z * forwardWorld.x - heading.x * forwardWorld.z,
-        heading.x * forwardWorld.x + heading.z * forwardWorld.z);
-      if (Math.abs(yaw) <= 7 * dt) heading.set(0, 0, 0);
-      else heading.applyAxisAngle(worldUp, Math.sign(yaw) * 7 * dt);
-    }
-    if (heading.lengthSq()) {
-      forwardWorld.copy(heading);
-      pos.x += playerPos.x - playerPosition.x;
-      pos.y += playerPos.y - playerPosition.y;
-      pos.z += playerPos.z - playerPosition.z;
-    }
+  const decay = Math.exp(-RECOIL_RATE * dt);
+  const offset = s.direction.copy(s.kickVelocity).addScaledVector(s.kick, RECOIL_RATE);
+  s.kick.addScaledVector(offset, dt).multiplyScalar(decay);
+  s.kickVelocity.addScaledVector(offset, -RECOIL_RATE * dt).multiplyScalar(decay);
+  const punchRate = s.punchVelocity + RECOIL_RATE * s.punch;
+  s.punch = (s.punch + punchRate * dt) * decay;
+  s.punchVelocity = (s.punchVelocity - RECOIL_RATE * punchRate * dt) * decay;
+  s.pos.add(s.kick);
+  return Math.min(2.1, s.punch);
+}
+
+// Interpolate the target and orbit about it. A straight line between
+// opposite camera positions would pass through the target and flip the view.
+function startBlend(camera, duration) {
+  const s = camera.userData.followState;
+  const offset = new THREE.Vector3(0, 0, s.focus).applyQuaternion(camera.quaternion);
+  s.transition = {
+    elapsed: 0, duration, fov: camera.fov, roll: s.roll,
+    aim: camera.position.clone().sub(offset),
+    angle: Math.atan2(offset.x, offset.z), arc: 0,
+    radius: Math.hypot(offset.x, offset.z), height: offset.y,
+  };
+}
+
+function present(camera, dt, fov, roll = 0) {
+  const s = camera.userData.followState;
+  const cfg = camera.userData.followConfig;
+  const { pos, aim, transition: t } = s;
+  if (t) {
+    // A cross-arena respawn needs a longer move than a same-booth return.
+    if (!t.elapsed) t.duration = Math.max(t.duration, Math.min(0.75, t.aim.distanceTo(aim) / 85));
+    t.elapsed += dt;
+    const k = smoothstep(t.elapsed, 0, t.duration);
+    const delta = s.direction.subVectors(pos, aim);
+    const bearing = Math.atan2(delta.x, delta.z);
+    // Unwrap the destination too, so steering across ±π cannot reverse the blend.
+    t.arc += wrap(bearing - t.angle - t.arc);
+    const angle = t.angle + k * t.arc;
+    const radius = lerp(t.radius, Math.hypot(delta.x, delta.z), k);
+    const height = lerp(t.height, delta.y, k);
+    aim.lerpVectors(t.aim, aim, k);
+    pos.set(Math.sin(angle) * radius, height, Math.cos(angle) * radius).add(aim);
+    roll = lerp(t.roll, roll, k);
+    fov = lerp(t.fov, fov, k);
+    if (k === 1) s.transition = null;
   }
-  playerPosition.set(playerPos.x, playerPos.y, playerPos.z);
-
-  if (steady) {
-    // Use yaw only. Near vertical, retain the view heading instead of amplifying noise.
-    if (Math.abs(forwardWorld.y) > 0.95) forwardWorld.set(0, 0, -1).applyQuaternion(quat);
-    forwardWorld.y = 0;
-    forwardWorld.normalize();
-  } else if (limitRampPitch && forwardWorld.y > 0.18) {
-    // A nose-up cart otherwise puts the chase point below the podium.
-    // Keep yaw and the full boom length. Leave shallow slopes unchanged.
-    if (forwardWorld.y > 0.95) forwardWorld.set(0, 0, -1).applyQuaternion(quat);
-    forwardWorld.y = 0;
-    forwardWorld.setLength(Math.sqrt(1 - 0.18 ** 2));
-    forwardWorld.y = 0.18;
-  }
-
-  desiredPos
-    .copy(playerPosition)
-    .addScaledVector(forwardWorld, -followConfig.followBack);
-  desiredPos.y += followConfig.followUp + (steady ? 2.5 : 0);
-
-  desiredLook
-    .copy(playerPosition)
-    .addScaledVector(forwardWorld, followConfig.lookAhead);
-  desiredLook.y += followConfig.lookUp;
-
-  // Blend cart up with world up to avoid gimbal lock when airborne or inverted.
-  up.copy(worldUp);
-  if (!steady && !heading.lengthSq()) up.lerp(cartUp, 0.2).normalize();
-
-  // Pull camera in when arena geometry blocks the chase offset.
-  if (physicsWorld && followConfig.followBack > 0) {
-    // Start above/ahead of the cart center so the ray does not self-hit the cart body.
-    rayOrigin
-      .copy(playerPosition)
-      .addScaledVector(up, 1.2)
-      .addScaledVector(forwardWorld, 0.4);
-    rayDir.subVectors(desiredPos, rayOrigin);
-    const maxDist = rayDir.length();
-    const minValidHit = 1.5;
-    if (maxDist > 1e-4) {
-      rayDir.multiplyScalar(1 / maxDist);
-      if (!_cameraRay) _cameraRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
-      _cameraRay.origin.x = rayOrigin.x;
-      _cameraRay.origin.y = rayOrigin.y;
-      _cameraRay.origin.z = rayOrigin.z;
-      _cameraRay.dir.x = rayDir.x;
-      _cameraRay.dir.y = rayDir.y;
-      _cameraRay.dir.z = rayDir.z;
-      // * Pass the Collider / RigidBody OBJECTS — Rapier's castRay reads `.handle` off
-      // * them internally (`filterExcludeCollider ? filterExcludeCollider.handle : null`).
-      // * Passing raw handle numbers makes the exclusion inert ((number).handle is
-      // * undefined), so the target cart could occlude its own camera. These carry only a
-      // * `{ handle }` shape in our types, hence the `any` cast at the Rapier boundary.
-      const excludeCollider = /** @type {any} */ (localCart?.collider ?? undefined);
-      const excludeRigidBody = /** @type {any} */ (localCart?.body ?? undefined);
-      const hit = physicsWorld.castRay(
-        _cameraRay,
-        maxDist,
-        true,
-        RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC,
-        undefined,
-        excludeCollider,
-        excludeRigidBody,
-      );
-      // * Accept any hit; floor distance at minValidHit so near-field noise (floor lip,
-      // * self-grazing after exclude) cannot pull the camera inside ~1.5m. The old
-      // * `toi >= minValidHit` gate ignored close walls entirely and left desiredPos at
-      // * full chase offset through geometry when pinned ~1m from a surface.
-      if (hit) {
-        const hitDist = Math.max(minValidHit, hit.timeOfImpact - 0.3);
-        if (hitDist < maxDist) {
-          desiredPos.copy(rayOrigin).addScaledVector(rayDir, hitDist);
-        }
-      }
-    }
-  }
-
-  lookMat.lookAt(desiredPos, desiredLook, up);
-  desiredQuat.setFromRotationMatrix(lookMat);
-
-  if (followState.resetOnFollow || pos.distanceTo(desiredPos) > followConfig.snapDistance) {
-    followState.resetOnFollow = false;
-    pos.copy(desiredPos);
-    quat.copy(desiredQuat);
-  } else {
-    const posAlpha = dampFactor(followConfig.positionDamping, dt);
-    const rotAlpha = dampFactor(followConfig.rotationDamping, dt);
-    pos.lerp(desiredPos, posAlpha);
-    quat.slerp(desiredQuat, rotAlpha);
-  }
-
+  s.focus = pos.distanceTo(aim);
+  s.roll = s.steady || motionPreference?.matches ? 0 : roll;
   camera.position.copy(pos);
-  camera.quaternion.copy(quat);
+  camera.quaternion.setFromRotationMatrix(s.look.lookAt(pos, aim, UP));
+  if (s.roll) camera.rotateZ(s.roll);
+  fov = clamp(fov, cfg.minFov - 2.1, cfg.maxFov);
+  if (camera.fov !== fov) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
 }
 
-// === Cinematic countdown camera ===
+// 3. Prefer a nearby rival to the objective. Project onto the horizontal
+// plane so an opponent falling through a pit cannot drag the gaze down.
+function frameAction(s, cfg, dt, cart, vx, vz, context, airborne) {
+  const { anchor, forward, right, pos, aim, lead } = s;
+  const { nearEdge, carts, zone } = context;
+  s.lift = damp(s.lift, airborne ? 1 : nearEdge ? 0.72 : 0, 6, dt);
+
+  let dx = 0, dz = 0, nearest = 8 ** 2;
+  if (carts) {
+    for (const other of carts) {
+      if (!other || other === cart || other.isShattering || other.isSuddenDeathSpectator || other.respawnAtMs) continue;
+      const p = other.mesh?.position;
+      if (!finitePoint(p) || Math.abs(p.y - anchor.y) > 3) continue;
+      const x = p.x - anchor.x, z = p.z - anchor.z;
+      const dist = x * x + z * z;
+      if (dist >= nearest || x * forward.x + z * forward.z < -1.5) continue;
+      nearest = dist;
+      dx = x;
+      dz = z;
+    }
+  }
+  if (nearest === 64 && zone && Number.isFinite(zone.zoneX) && Number.isFinite(zone.zoneZ)) {
+    const x = zone.zoneX - anchor.x, z = zone.zoneZ - anchor.z;
+    if (x * forward.x + z * forward.z > 0) {
+      dx = x;
+      dz = z;
+    }
+  }
+  lead.set(dx, 0, dz).multiplyScalar(0.1).clampLength(0, 0.55);
+  if (!s.hold) {
+    // A 0.2 s velocity prediction, blended at 12%. Do not steer the view in reverse.
+    const ahead = Math.max(0, vx * forward.x + vz * forward.z);
+    lead.addScaledVector(forward, ahead * 0.024).addScaledVector(right, s.slip * 0.5);
+  }
+  lead.clampLength(0, 0.85);
+  s.bias.lerp(lead, 1 - Math.exp(-6 * dt));
+
+  const distance = cfg.baseDistance + 0.48 * s.speed + cfg.boostPullback * s.boost
+    + cfg.airbornePullback * s.lift;
+  pos.copy(anchor).addScaledVector(forward, -distance).addScaledVector(right, -s.slip);
+  pos.y += s.height - cfg.baseDistance * s.pitch + 1.45 * s.lift;
+  aim.copy(anchor).addScaledVector(forward, cfg.lookAhead).add(s.bias);
+  aim.y += cfg.lookAtHeightOffset + cfg.lookAhead * s.pitch - 0.42 * s.lift;
+  // Hold above the lip of a deep void. Following the body to the kill
+  // plane would put the entire respawn blend underneath the arena.
+  if ((airborne || s.falling) && Number.isFinite(context.floorY)) {
+    pos.y = Math.max(pos.y, context.floorY + 2.6);
+    aim.y -= 2.4 * smoothstep(context.floorY - s.playerPosition.y, 0, 5);
+  }
+  if (!s.steady && !motionPreference?.matches) {
+    const idle = 1 - smoothstep(Math.hypot(vx, vz), 0, 5);
+    const breath = idle * (cart?.isChargingBoost ? 0.024 : 0.015);
+    pos.addScaledVector(right, breath * Math.sin(2.3 * s.elapsed));
+    pos.y += breath * Math.sin(3.1 * s.elapsed);
+  }
+}
+
+// 4. Sweep a sphere along the final chase boom. The obstruction is an
+// absolute distance limit, independent of the unconstrained tracking state.
+let feeler;
+function sweepBoom(world, cart, origin, direction, pos) {
+  direction.subVectors(pos, origin);
+  const length = direction.length();
+  if (length < 1e-4) return null;
+  direction.divideScalar(length);
+  feeler ??= new RAPIER.Ball(0.32);
+  const flags = RAPIER.QueryFilterFlags;
+  // Dynamic carts and flying debris must not bump the camera. Rapier
+  // expects the excluded objects themselves, not their numeric handles.
+  return world.castShape(origin, IDENTITY, direction, feeler, 0, length, true,
+    flags.ONLY_FIXED | flags.EXCLUDE_SENSORS, undefined, cart?.collider, cart?.body);
+}
+
+function protectView(s, cfg, dt, world, cart, floorY) {
+  if (!world || !RAPIER) return;
+  const { pos, aim, origin, direction } = s;
+  origin.copy(s.pivot);
+  origin.y += 0.9;
+  if (Number.isFinite(floorY)) origin.y = Math.max(origin.y, floorY + 0.6);
+  const length = origin.distanceTo(pos);
+  let hit = sweepBoom(world, cart, origin, direction, pos);
+  if (hit && (s.overRamp || hit.time_of_impact < 0.5 || Math.abs(hit.normal1?.y) > 0.7)) {
+    // A ramp can overlap the lower probe while the camera is already
+    // above its deck. Check the upper path before collapsing onto the cart.
+    const upper = s.upperOrigin.copy(origin);
+    upper.y = Math.min(pos.y, origin.y + 2.6);
+    // Keep checking the upper path until both probes clear the far edge.
+    // The edge normal can turn horizontal even on a thin ramp.
+    s.overRamp = !sweepBoom(world, cart, upper, s.upperDirection, pos);
+    if (s.overRamp) hit = null;
+  } else s.overRamp = false;
+  const limit = hit ? clamp(hit.time_of_impact - 0.06, 0.35, length) : length;
+  if (hit) {
+    // Follow a receding wall slowly. Renew the hold on every contact,
+    // including when a grazing hit is slightly farther than the last one.
+    s.clearance = limit <= s.clearance ? limit
+      : damp(s.clearance, limit, cfg.occlusionRecoverSpeed, dt);
+    s.blockedFor = 0.09;
+  } else if (Number.isFinite(s.clearance)) {
+    const recoverDt = Math.max(0, dt - s.blockedFor);
+    s.blockedFor = Math.max(0, s.blockedFor - dt);
+    s.clearance = Math.min(limit, damp(s.clearance, limit, cfg.occlusionRecoverSpeed, recoverDt));
+    if (length - s.clearance < 0.002) s.clearance = Infinity;
+  }
+  if (s.clearance < length) {
+    pos.copy(origin).addScaledVector(direction, s.clearance);
+    // Shorten the look-ahead in tight quarters to keep the cart in shot.
+    aim.lerp(origin, 1 - s.clearance / length);
+  }
+}
+
+// A downward ray includes the rotating record. Ignore loose debris and carts.
+let groundRay;
+function isAirborne(world, cart, pos, reach, vy) {
+  if (!world || !RAPIER || !reach) return Math.abs(vy) > 3;
+  groundRay ??= new RAPIER.Ray(new THREE.Vector3(), { x: 0, y: -1, z: 0 });
+  groundRay.origin.copy(pos);
+  const flags = RAPIER.QueryFilterFlags;
+  return !world.castRay(groundRay, reach, true, flags.EXCLUDE_DYNAMIC | flags.EXCLUDE_SENSORS,
+    undefined, cart?.collider, cart?.body);
+}
+
+/**
+ * @param {THREE.PerspectiveCamera} camera
+ * @param {any} localCart
+ * @param {number} dt
+ * @param {{x:number,y:number,z:number}} playerPos
+ * @param {{x:number,y:number,z:number,w:number}} playerRot
+ * @param {import("@dimforge/rapier3d").World} [physicsWorld]
+ * @param {boolean} [steady]
+ * @param {boolean} [limitRampPitch]
+ * @param {{carts?:any[],zone?:{zoneX:number,zoneZ:number},groundReach?:number,nearEdge?:boolean,floorY?:number,now?:number,suddenDeath?:boolean}} [context]
+ */
+export function updateCamera(camera, localCart, dt, playerPos, playerRot, physicsWorld, steady = false, limitRampPitch = false, context = {}) {
+  const s = camera.userData.followState;
+  const cfg = camera.userData.followConfig;
+  if (!s || !finitePoint(playerPos) || !finitePoint(playerRot) || !Number.isFinite(playerRot.w)) return;
+  dt = seconds(dt);
+  s.steady = steady;
+  s.elapsed += dt;
+  const v = localCart?.body?.linvel?.();
+  const vx = Number.isFinite(v?.x) ? v.x : 0;
+  const vz = Number.isFinite(v?.z) ? v.z : 0;
+  // Sudden Death relocates tied carts without entering death mode.
+  // Follow a new spectator target with the same blend used for respawns.
+  const slot = localCart?.slotIndex ?? null;
+  const enteringSuddenDeath = context.suddenDeath && !s.suddenDeath;
+  const travel = dt * Math.hypot(vx, Number.isFinite(v?.y) ? v.y : 0, vz);
+  const relocated = s.playerPosition.distanceToSquared(playerPos) > (cfg.snapDistance + travel) ** 2;
+  if (!s.reset && (enteringSuddenDeath || s.slot !== slot || relocated)) {
+    startBlend(camera, 0.5);
+    clearImpact(s);
+    s.reset = true;
+  }
+  s.slot = slot;
+  s.suddenDeath = Boolean(context.suddenDeath);
+  const boost = !localCart?.isChargingBoost && localCart?.ramBoostActiveUntilMs > (context.now ?? performance.now());
+  const airborne = isAirborne(physicsWorld, localCart, playerPos, context.groundReach, v?.y);
+  trackCart(s, cfg, dt, playerPos, playerRot, vx, vz, boost, airborne, limitRampPitch, context.floorY);
+  frameAction(s, cfg, dt, localCart, vx, vz, context, airborne || s.falling);
+  const punch = applyImpact(s, dt);
+  protectView(s, cfg, dt, physicsWorld, localCart, context.floorY);
+  const base = camera.userData.baseFov;
+  const wide = cfg.speedFovMax * (0.78 * s.speed + 0.22 * s.boost);
+  const fov = steady ? Math.max(64, base) : Math.min(cfg.maxFov, base + wide) - punch;
+  present(camera, dt, fov, s.bank * cfg.maxRollDeg * DEG2RAD);
+}
 
 const DEFAULT_CINEMATIC_CONFIG = {
   radius: 28,
   height: 14,
   startAngle: 0,
-  // * CAM-OPEN-1: -15% from 0.6. The opening orbit is the only look at the arena a
-  // * player gets before the fight starts; at 0.6 rad/s it read as a swing-past.
-  // * Podium has its own config (DEFAULT_PODIUM_CONFIG) and is untouched.
   angularSpeed: 0.51,
   lookTargetY: 1.5,
 };
 
-/**
- * Allocates cinematic fly-over scratch state.
- * @param {THREE.PerspectiveCamera} camera
- * @param {CinematicCountdownConfig} config
- * @returns {{
- *   config: CinematicCountdownConfig,
- *   angle: number,
- *   lookTarget: THREE.Vector3,
- *   desiredPos: THREE.Vector3,
- *   lookMat: THREE.Matrix4,
- *   desiredQuat: THREE.Quaternion,
- *   podiumTargetPos?: THREE.Vector3,
- * } | null}
- */
-function createCinematicState(camera, config) {
-  // ! Without a valid follow state, the cinematic-to-follow handoff cannot seed
-  // ! the follow pose; refuse to start so the caller falls back to follow mode.
-  if (!camera.userData.followState) return null;
-  return {
-    config,
-    angle: config.startAngle,
-    lookTarget: new THREE.Vector3(0, config.lookTargetY, 0),
-    desiredPos: new THREE.Vector3(),
-    lookMat: new THREE.Matrix4(),
-    desiredQuat: new THREE.Quaternion(),
-    podiumTargetPos: /** @type {THREE.Vector3 | undefined} */ (undefined),
+/** Allocates cinematic fly-over scratch state for either orbit. */
+function beginOrbit(camera, mode, config, target = null) {
+  if (!camera?.userData?.followState) return;
+  const center = new THREE.Vector3();
+  if (finitePoint(target)) center.copy(target);
+  const dx = camera.position.x - center.x, dz = camera.position.z - center.z;
+  startBlend(camera, 0.7);
+  clearImpact(camera.userData.followState);
+  camera.userData.deathState = null;
+  camera.userData.cameraMode = mode;
+  camera.userData.cinematicState = {
+    config, center, target: center.clone(),
+    angle: dx || dz ? Math.atan2(dz, dx) : config.startAngle,
   };
 }
 
-/**
- * Switches the camera into cinematic countdown mode and begins a fly-over orbit.
- * Call when the round enters the COUNTDOWN phase.
- *
- * @param {THREE.PerspectiveCamera} camera
- * @param {Partial<CinematicCountdownConfig>} [configOverrides]
- */
 export function beginCinematicCountdown(camera, configOverrides) {
-  if (!camera) return;
-  const config = { ...DEFAULT_CINEMATIC_CONFIG, ...configOverrides };
-  const state = createCinematicState(camera, config);
-  if (!state) return;
-
-  // * Seed orbit angle from the camera's current XZ bearing so the fly-over
-  // * begins from wherever the chase camera happened to be, avoiding a hard cut.
-  const cur = camera.position;
-  state.angle = Math.atan2(cur.z, cur.x) || config.startAngle;
-
-  // * Cinematics take exclusive control — drop any death-cam residue so the
-  // * frame loop cannot fall back to DEATH while mode is countdown.
-  camera.userData.deathState = null;
-  camera.userData.cameraMode = CameraMode.CINEMATIC_COUNTDOWN;
-  camera.userData.cinematicState = state;
+  beginOrbit(camera, CameraMode.CINEMATIC_COUNTDOWN, { ...DEFAULT_CINEMATIC_CONFIG, ...configOverrides });
 }
 
-/**
- * A representative pose along the countdown fly-over orbit — any single point works, since
- * the whole circle shares the same radius/height framing — for the shader/composer warm-up
- * pass to render from once before the countdown camera ever shows it live for real. That
- * hard-cut to a wide, high, previously-never-rendered vantage point is what was stalling the
- * countdown (new shader variants / draw calls only that framing exercises). Pure: does not
- * touch `camera` or its `userData`.
- * @param {Partial<CinematicCountdownConfig>} [configOverrides]
- * @returns {{ position: THREE.Vector3, lookAt: THREE.Vector3 }}
- */
+/** Pure representative view for the shader and composer warm-up. */
 export function getCinematicCountdownWarmupPose(configOverrides) {
   const config = { ...DEFAULT_CINEMATIC_CONFIG, ...configOverrides };
-  const position = new THREE.Vector3(
-    Math.cos(config.startAngle) * config.radius,
-    config.height,
-    Math.sin(config.startAngle) * config.radius,
-  );
-  const lookAt = new THREE.Vector3(0, config.lookTargetY, 0);
-  return { position, lookAt };
+  return {
+    position: new THREE.Vector3(
+      Math.cos(config.startAngle) * config.radius,
+      config.height,
+      Math.sin(config.startAngle) * config.radius,
+    ),
+    lookAt: new THREE.Vector3(0, config.lookTargetY, 0),
+  };
 }
 
-// * Shared world-up / aim scratch for cinematic look matrices — avoid per-frame alloc.
-const _cinematicUp = new THREE.Vector3(0, 1, 0);
-const _cinematicAim = new THREE.Vector3();
+function updateOrbit(camera, dt) {
+  const orbit = camera.userData.cinematicState;
+  if (!orbit) return;
+  dt = seconds(dt);
+  const s = camera.userData.followState;
+  const { config, center, target } = orbit;
+  center.lerp(target, 1 - Math.exp(-8 * dt));
+  orbit.angle += config.angularSpeed * dt;
+  s.pos.set(Math.cos(orbit.angle) * config.radius, config.height,
+    Math.sin(orbit.angle) * config.radius).add(center);
+  s.aim.copy(center);
+  s.aim.y += config.lookTargetY;
+  present(camera, dt, camera.userData.baseFov);
+}
 
-/**
- * Updates the cinematic fly-over. Orbits the arena center on a fixed-radius
- * circle at a constant angular rate, looking at the center.
- *
- * @param {THREE.PerspectiveCamera} camera
- * @param {number} dt Frame delta (seconds).
- */
 export function updateCinematicCountdown(camera, dt) {
-  const state = camera.userData.cinematicState;
-  if (!state) return;
-  const { config, lookTarget, desiredPos, lookMat, desiredQuat } = state;
-
-  state.angle += config.angularSpeed * dt;
-
-  desiredPos.set(
-    Math.cos(state.angle) * config.radius,
-    config.height,
-    Math.sin(state.angle) * config.radius,
-  );
-
-  lookMat.lookAt(desiredPos, lookTarget, _cinematicUp);
-  desiredQuat.setFromRotationMatrix(lookMat);
-
-  // * Direct copy (no damping) — the slow orbit rate keeps motion smooth, and
-  // * the follow state's damped lerp will absorb the pose gap on handoff.
-  camera.position.copy(desiredPos);
-  camera.quaternion.copy(desiredQuat);
+  updateOrbit(camera, dt);
 }
 
-/**
- * Exits cinematic mode and returns to follow mode. Seeds the follow state with
- * the camera's current cinematic pose so the existing damped lerp naturally
- * blends back to the standard chase position over ~0.5s (positionDamping=10,
- * rotationDamping=12 at 60fps converge ~99% within that window).
- *
- * Call when the round transitions to PLAYING (GO!).
- *
- * @param {THREE.PerspectiveCamera} camera
- */
-export function endCinematicCountdown(camera) {
-  if (!camera) return;
-  const followState = camera.userData.followState;
-  if (followState) {
-    // * Seed the follow buffers with the live cinematic pose. The next
-    // * updateCamera call computes a fresh desiredPos from the cart and the
-    // * damped lerp pulls pos/quat toward it — this is the smooth handoff.
-    followState.pos.copy(camera.position);
-    followState.quat.copy(camera.quaternion);
+function returnToChase(camera, duration) {
+  if (!camera?.userData) return;
+  const s = camera.userData.followState;
+  if (s && getCameraMode(camera) !== CameraMode.FOLLOW) {
+    startBlend(camera, duration);
+    clearImpact(s);
+    s.reset = true;
   }
   camera.userData.cameraMode = CameraMode.FOLLOW;
   camera.userData.cinematicState = null;
   camera.userData.deathState = null;
 }
 
-/**
- * Pure winner-cam duration before the results UI is allowed to cover the shot.
- * Kept on the camera module so UI + round flow share one source of truth.
- * Purely local presentation — never transmitted, safe to tune without netcode
- * impact. Any player input during the shot skips straight to results (main.js).
- */
-// * FEEL-1 (2026-07-14): 2400→3000 — a longer, more triumphant victory hold before
-// * the results panel covers the shot (Wyatt). Any input still skips to results.
-export const PODIUM_WINNER_CAM_MS = 3000;
+export function endCinematicCountdown(camera) {
+  returnToChase(camera, 0.65);
+}
 
+export const PODIUM_WINNER_CAM_MS = 3000;
 const DEFAULT_PODIUM_CONFIG = {
-  radius: 6.0,
+  radius: 6,
   height: 1.8,
   startAngle: 0,
-  // * ~0.4 rad/s ≈ 69° over PODIUM_WINNER_CAM_MS — a readable victory arc; the
-  // * orbit keeps drifting behind the results panel afterward.
   angularSpeed: 0.4,
   lookTargetY: 0.8,
 };
 
-/**
- * Switches camera into cinematic victory-lap podium mode orbiting the winning cart (or arena center).
- * @param {THREE.PerspectiveCamera} camera
- * @param {{ x: number, y: number, z: number }} [targetPos]
- * @param {Partial<CinematicCountdownConfig>} [configOverrides]
- */
 export function beginCinematicPodium(camera, targetPos, configOverrides) {
-  if (!camera) return;
-  const config = { ...DEFAULT_PODIUM_CONFIG, ...configOverrides };
-  const state = createCinematicState(camera, config);
-  if (!state) return;
-
-  const cur = camera.position;
-  const tx = targetPos?.x ?? 0;
-  const ty = targetPos?.y ?? 0;
-  const tz = targetPos?.z ?? 0;
-  state.angle = Math.atan2(cur.z - tz, cur.x - tx) || config.startAngle;
-  state.podiumTargetPos = new THREE.Vector3(tx, ty, tz);
-
-  // * Same exclusive-control rule as countdown — death residue cannot steal the shot.
-  camera.userData.deathState = null;
-  camera.userData.cameraMode = CameraMode.CINEMATIC_PODIUM;
-  camera.userData.cinematicState = state;
+  beginOrbit(camera, CameraMode.CINEMATIC_PODIUM, { ...DEFAULT_PODIUM_CONFIG, ...configOverrides }, targetPos);
 }
 
-/**
- * Re-aims the podium orbit center (e.g. when the winner slot resolves late on clients).
- * No-op when not in podium mode.
- * @param {THREE.PerspectiveCamera} camera
- * @param {{ x: number, y: number, z: number }} targetPos
- */
 export function setCinematicPodiumTarget(camera, targetPos) {
-  const state = camera?.userData?.cinematicState;
-  if (!state || camera.userData.cameraMode !== CameraMode.CINEMATIC_PODIUM) return;
-  if (!targetPos) return;
-  if (!state.podiumTargetPos) state.podiumTargetPos = new THREE.Vector3();
-  state.podiumTargetPos.set(targetPos.x ?? 0, targetPos.y ?? 0, targetPos.z ?? 0);
+  if (getCameraMode(camera) !== CameraMode.CINEMATIC_PODIUM || !finitePoint(targetPos)) return;
+  const orbit = camera.userData.cinematicState;
+  if (!orbit) return;
+  if (orbit.target.distanceToSquared(targetPos) > 4 ** 2) {
+    // A winner resolved after the center fallback deserves a new ease-in.
+    startBlend(camera, 0.5);
+    orbit.center.copy(targetPos);
+  }
+  orbit.target.copy(targetPos);
 }
 
-/**
- * Updates the low-angle cinematic podium orbit around the winning cart.
- * @param {THREE.PerspectiveCamera} camera
- * @param {number} dt Frame delta (seconds).
- */
 export function updateCinematicPodium(camera, dt) {
-  const state = camera.userData.cinematicState;
-  if (!state) return;
-  const { config, lookTarget, desiredPos, lookMat, desiredQuat, podiumTargetPos } = state;
-  const center = podiumTargetPos || lookTarget;
-
-  state.angle += config.angularSpeed * dt;
-
-  desiredPos.set(
-    center.x + Math.cos(state.angle) * config.radius,
-    center.y + config.height,
-    center.z + Math.sin(state.angle) * config.radius,
-  );
-
-  _cinematicAim.set(center.x, center.y + config.lookTargetY, center.z);
-  lookMat.lookAt(desiredPos, _cinematicAim, _cinematicUp);
-  desiredQuat.setFromRotationMatrix(lookMat);
-
-  camera.position.copy(desiredPos);
-  camera.quaternion.copy(desiredQuat);
+  updateOrbit(camera, dt);
 }
 
-// === Death camera ===
-
-/**
- * Switches the camera into death mode. The camera carries a fraction of its
- * forward momentum, gently decelerating to a stop over ~300ms while beginning
- * a smooth pan toward the death look target (the explosion center). Call when
- * the local cart's `isShattering` flag becomes true.
- *
- * @param {THREE.PerspectiveCamera} camera
- * @param {{ x: number, y: number, z: number }} deathWorldPos World-space center of the explosion.
- * @param {number | null} [waterY] Surface height for underwater knockouts.
- */
 export function beginDeathCamera(camera, deathWorldPos, waterY = null) {
-  if (!camera) return;
+  const s = camera?.userData?.followState;
+  if (!s || !finitePoint(deathWorldPos)) return;
+  startBlend(camera, 0.55);
   const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-  const lookTarget = new THREE.Vector3(deathWorldPos.x, deathWorldPos.y, deathWorldPos.z);
+  const lookTarget = new THREE.Vector3().copy(deathWorldPos);
   const driftEndPos = camera.position.clone().addScaledVector(forward, 2.5);
-  if (waterY != null && deathWorldPos.y < waterY) {
-    // Frame the surface splash from above, outside the expanding flash.
+  if (Number.isFinite(waterY) && lookTarget.y < waterY) {
     lookTarget.y = waterY;
-    driftEndPos.copy(camera.position).sub(lookTarget);
+    driftEndPos.subVectors(camera.position, lookTarget);
     driftEndPos.y = 0;
     driftEndPos.clampLength(10, 20).add(lookTarget);
     driftEndPos.y = Math.max(camera.position.y, waterY + 8);
+  } else {
+    // A death plane can be tens of meters below the visible explosion.
+    if (s.falling) {
+      lookTarget.x = s.pivot.x;
+      lookTarget.z = s.pivot.z;
+    }
+    lookTarget.y = Math.max(lookTarget.y, driftEndPos.y - 8);
+  }
+  if (Math.hypot(lookTarget.x - driftEndPos.x, lookTarget.z - driftEndPos.z) < 2) {
+    forward.y = 0;
+    if (forward.lengthSq() < 1e-6) forward.set(0, 0, -1);
+    forward.normalize();
+    driftEndPos.x = lookTarget.x - forward.x * 4;
+    driftEndPos.z = lookTarget.z - forward.z * 4;
   }
   camera.userData.cameraMode = CameraMode.DEATH;
-  camera.userData.deathState = {
-    startPos: camera.position.clone(),
-    driftEndPos,
-    lookTarget,
-    startQuat: camera.quaternion.clone(),
-    startMs: performance.now(),
-    driftDurationMs: 300,
-    panDurationMs: 800,
-  };
+  camera.userData.cinematicState = null;
+  camera.userData.deathState = { driftEndPos, lookTarget };
 }
 
-/**
- * Updates the death camera each frame. Position gently decelerates from a
- * forward drift to a stop over ~300ms while the look direction smoothly pans
- * from the initial orientation toward the death target over ~800ms.
- *
- * @param {THREE.PerspectiveCamera} camera
- * @param {number} dt Frame delta in seconds (unused — time-driven via startMs).
- */
 export function updateDeathCamera(camera, dt) {
   const state = camera.userData.deathState;
   if (!state) return;
-
-  const elapsed = performance.now() - state.startMs;
-
-  // * Drift: ease-out from startPos to driftEndPos over driftDurationMs.
-  const driftProgress = Math.min(1, elapsed / state.driftDurationMs);
-  const driftEased = 1 - Math.pow(1 - driftProgress, 3);
-  camera.position.lerpVectors(state.startPos, state.driftEndPos, driftEased);
-
-  // * Pan: eased slerp from startQuat toward lookTarget over panDurationMs.
-  const panProgress = Math.min(1, elapsed / state.panDurationMs);
-  const panEased = 1 - Math.pow(1 - panProgress, 3);
-
-  const lookMat = _deathCamLookMat;
-  lookMat.lookAt(camera.position, state.lookTarget, new THREE.Vector3(0, 1, 0));
-  const targetQuat = new THREE.Quaternion().setFromRotationMatrix(lookMat);
-
-  camera.quaternion.copy(state.startQuat).slerp(targetQuat, panEased);
+  dt = seconds(dt);
+  const s = camera.userData.followState;
+  s.pos.copy(state.driftEndPos);
+  s.aim.copy(state.lookTarget);
+  present(camera, dt, camera.userData.baseFov);
 }
 
-/**
- * Reset on the next valid chase pose, after camera wall checks.
- *
- * Call when `isShattering` becomes false (doRespawn / cleanupShatter).
- *
- * @param {THREE.PerspectiveCamera} camera
- */
 export function endDeathCamera(camera) {
-  if (!camera) return;
-  const followState = camera.userData.followState;
-  if (followState) followState.resetOnFollow = true;
-  camera.userData.cameraMode = CameraMode.FOLLOW;
-  camera.userData.deathState = null;
+  returnToChase(camera, 0.48);
 }
 
-/**
- * @param {THREE.PerspectiveCamera} camera
- * @returns {string} Current camera mode (see CameraMode).
- */
 export function getCameraMode(camera) {
   return camera?.userData?.cameraMode || CameraMode.FOLLOW;
 }

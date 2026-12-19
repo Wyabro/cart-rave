@@ -9,6 +9,13 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 2. Wyatt uses one Solo Classic session to check scoring instructions, impact direction, launch and respawn comfort.
 3. Use session E for arena and controller feel. Keep remote hit timing in the multiplayer checks.
 
+### CAM-01 · Camera comfort
+
+1. Open Solo Classic with `?room=solo&debugCamera=1`. Collapse **Camera tuning** to see the full view.
+2. Turn through a boost. Take a side hit. Check the rim, the landing point and the first second after a respawn.
+3. Compare with Steady Camera on. Check that the view stays level during contact. Stop if you feel discomfort.
+4. Use **Copy settings** to save preferred values before you reload. Record the arena, display size and control device.
+
 ### GAME-13 / GAME-14 · Classic combat
 
 1. Use Solo Classic with 80% turning and Steady Camera. Keep the default settings unchanged for other profiles.
