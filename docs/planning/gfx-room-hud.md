@@ -100,3 +100,143 @@ shell trials that fell back to WebGL. Vite auto-open is off for development
 and preview. Port 5326 was idle when checked. Its owner is unknown.
 Codex self-review only. Human, independent, multiplayer and midrange checks
 remain open. No changes to rotation, simulation or release state.
+
+## Repeat the Storerooms check
+
+Run these commands from the repository root in PowerShell. Stop other game
+tests first. Allow about 11 minutes for four rounds. Use the evidence folder
+printed by the capture command in place of `<directory>`.
+
+~~~powershell
+$env:CC_TRACE_LONG = "1"
+node scripts/check-frame-gaps.mjs --full --arena=backrooms
+Remove-Item Env:CC_TRACE_LONG
+node scripts/report-frame-gaps.mjs <directory> --arena=backrooms
+~~~
+
+The capture runs Ultra and High in separate Chrome processes on one build.
+Each process uses Play Again for the second round. To check a single tier,
+add `--tier=ultra` or `--tier=high` to both commands.
+
+The report checks the arena, renderer, tier, four carts, 1920 × 1080 buffer,
+browser errors, sample sequence and round times. Exit 0 means both rounds
+per requested tier passed. Exit 1 means a gap exceeded 100 ms. Exit 2 means
+the evidence is missing or invalid. An opening sample cannot pass a full round.
+The report counts the entire gap in each time window it overlaps.
+The final five seconds exclude overtime.
+
+The earlier trace in `codex/mid61` covered seconds 55–65. Its Ultra rematch
+had gaps of 130.6 and 110.3 ms at 103.905 and 133.432 seconds. The report
+confirmed both gaps and 196 long tasks in `frame-gaps-jTX3RX`. It also
+confirmed the clean repeat in `frame-gaps-yPSiwd`. Both folders are under
+`.diag-captures` in that worktree.
+
+With `CC_TRACE_LONG=1`, check `traceLong` in each capture. When it is `on`,
+`longFrames` records Chrome's long animation frames across the round.
+Script and layout times use milliseconds relative to the first running
+frame. A negative start means the frame began before the first sample.
+An unsupported browser reports `unsupported`. The normal capture reports
+`off`. Compare the raw entries with the report's overlapping main thread
+tasks and cart state changes within 100 ms of each gap. These observations
+cannot prove a cause or measure GPU execution time.
+
+## Storerooms repeat on 19 December 2026
+
+Codex self-review on `codex/gfx-room-repeat`. The game came from `0e760387`.
+The timing build was `index-BLEZfTtc.js`. It excluded the uncommitted arena
+edits in the main checkout. Chrome 159.0.8154.110 ran on an NVIDIA GeForce
+RTX 4090 with driver 621.47. Solo Classic used one keyboard driver and three
+Hard bots at 1920 × 1080. Each pair used the same 1.3 second input cycle.
+Bot paths, contacts and falls can differ. The observer sampled running
+frames. Loading, countdown and podium time are outside the measurement.
+
+### Concurrent capture
+
+The first Ultra pair in `.diag-captures/frame-gaps-trgnP2` overlapped a
+separate graphics session. The other session wrote screenshots in
+`.diag-captures/cart-look` in the main checkout during both rounds.
+Keep these results separate from the isolated repeat.
+
+| Ultra WebGPU | Opening peak ms | 55–65 s peak ms | Final 5 s peak ms | Full peak ms | Gaps over 100 ms | Long tasks | Falls / returns |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Match | 42.3 | 19.6 | 25.4 | 442.2 | 9 | 8 | 30 / 29 |
+| Rematch | 16.0 | 60.3 | 47.9 | 637.3 | 4 | 15 | 29 / 29 |
+
+Seven of 13 gaps overlapped a main thread long task. Two gaps had a cart
+return within 100 ms. No pipeline request fell within 100 ms of any gap.
+One cart fell at 149.051 seconds with less than one second left to return.
+
+1. The 442.2 ms gap at 25.188 seconds had no overlapping long task.
+   Chrome recorded 436.2 ms before rendering began in the long animation
+   frame. Its only reported script ran for 5.4 ms.
+2. The rematch had a 407.2 ms gap at 9.249 seconds. Chrome recorded
+   316 ms in the game loop callback. That callback covers several systems.
+3. The 637.3 ms rematch gap at 24.865 seconds included a cart return.
+   Chrome recorded 516.5 ms before rendering began in the long frame.
+   The HUD layout callback then spent 55.8 ms on forced layout. That work
+   accounts for only part of the gap.
+
+### High and Ultra repeats
+
+High ran after the first Ultra pair in `frame-gaps-trgnP2`. The two Ultra
+repeats used `.diag-captures/rerun-gfx-room.mjs` in the same worktree.
+This local copy of the runner copies the timing build instead of rebuilding.
+The entry and gameBoot files had matching SHA-256 hashes in all three folders.
+The route, observer, browser flags and 100 ms limit stayed the same.
+
+| Round | Opening peak ms | 55–65 s peak ms | Final 5 s peak ms | Full peak ms | Gaps over 100 ms | Long tasks | Falls / returns |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| High WebGL | 33.5 | 16.5 | 14.6 | 57.8 | 0 | 0 | 25 / 25 |
+| High rematch | 15.1 | 20.2 | 16.6 | 444.1 | 7 | 0 | 27 / 27 |
+| Ultra WebGPU repeat 1 | 44.4 | 35.8 | 44.1 | 333.0 | 1 | 8 | 29 / 29 |
+| Ultra rematch 1 | 10.1 | 53.7 | 18.7 | 59.6 | 0 | 13 | 27 / 26 |
+| Ultra WebGPU repeat 2 | 59.9 | 13.7 | 25.6 | 522.8 | 10 | 8 | 28 / 28 |
+| Ultra rematch 2 | 25.6 | 62.2 | 77.2 | 576.8 | 33 | 60 | 28 / 28 |
+
+High failed on the rematch. Seven gaps exceeded 100 ms between 72.670 and
+104.526 seconds. Three were near a fall or return. None overlapped a long
+task. At 88.415 seconds the largest gap overlapped a 445.4 ms animation
+frame. Chrome spent 436.5 ms before starting to render that frame. The
+reported game loop callback took 8 ms.
+
+The first Ultra repeat in `frame-gaps-9vZkZ4` still overlapped other work.
+Its only gap over 100 ms started at 15.720 seconds. The long frame spent
+245.9 ms before rendering and included a 76.8 ms game loop callback. There
+was no nearby cart change or pipeline request. File times put a separate
+cart model export and screenshots within about one second of the estimated
+gap. File times cannot establish causation. The rematch ended with a fall
+at 149.344 seconds.
+
+The second Ultra repeat in `frame-gaps-Uqf5GM` overlapped another batch
+of cart images. Of 43 gaps above 100 ms, 36 overlapped long tasks. Chrome
+recorded 524.5 and 494.8 ms in the game loop callback near the largest
+gaps in the match and rematch. The callback includes simulation and
+rendering. These times do not identify the slow operation.
+
+### Verdict and next check
+
+All eight rounds reached the podium. All four Play Again requests started
+another round. The first second, seconds 55–65 and last five seconds of
+regulation stayed under 100 ms in each round. The original 61 second
+stalls did not recur. There were 223 falls and 221 returns during play.
+No monitored browser or renderer errors occurred. Each capture folder in
+the worktree has a local `report.json` and the original round data.
+
+**The full-round timing check failed.** High recorded seven gaps over
+100 ms. The six Ultra rounds recorded 57 during concurrent graphics work.
+Codex should trace browser and GPU
+scheduling from 70 to 106 seconds of the High rematch. Repeat Ultra when
+other graphics work stops. None of the three Ultra pairs established an
+isolated result. Preserve the current game until a repeat identifies a
+cause. Check [midrange hardware and Friends](../../PLAYTEST.md#g--camera-and-graphics-review)
+separately. Independent review remains open.
+
+The production build `index-Bk5l-UYM.js` passed without the capture code.
+Full QA passed 3,206 tests in 319 files, including 17 report tests.
+Type checking, both replay fixtures and the 9,000-step Blue Light match passed.
+The local Worker tests required a run outside the sandbox. The clean
+worktree also needed the ignored project skill copies for its health check.
+The Storerooms Solo Classic replay `backrooms-classic-confirm.ccr` from
+`f8a36dc4` matched all 8,991 steps before and after. No first difference.
+The separate failing recording at step 5,259 remains open. No game, shader,
+physics, input, network or release behavior changed.

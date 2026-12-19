@@ -1,6 +1,7 @@
 // node scripts/check-frame-gaps.mjs [--full] [--arena=zanzibar] [--tier=high]
 // Default: first 3 seconds. --full: a complete Solo Classic round and Play Again.
 // Exit 1 on gaps above 100 ms. Output is local under .diag-captures/frame-gaps-*.
+// CC_TRACE_LONG=1 records Chrome long animation frames and script timings in each round.
 // Use a fresh browser per pair. Keep all probes out of normal Vite builds.
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
@@ -42,7 +43,7 @@ await build({
 
 // Runs in the page. Timestamp one point per running frame. Never pause the game
 // for a screenshot, a synchronous GPU read or a transfer of per-frame data.
-function observe({ level, tier }) {
+function observe({ level, tier, traceLong }) {
   Object.assign(localStorage, {
     cartRaveUsername: "MatchTest", cartRaveHowToSeen: "1", cartRaveBootSeen: "1",
     cartRaveDevUnlocks: "all", cartRaveLevel: level, cartRaveAiDifficulty: "hard",
@@ -81,6 +82,29 @@ function observe({ level, tier }) {
       }
     }).observe({ type: "longtask" });
   }
+  const trace = !traceLong ? "off" :
+    PerformanceObserver.supportedEntryTypes.includes("long-animation-frame") ? "on" : "unsupported";
+  if (trace === "on") {
+    new PerformanceObserver(list => {
+      for (const frame of list.getEntries()) {
+        // Include a frame already in progress at the first sample. Its start can be negative.
+        const r = window.rounds.findLast(round =>
+          frame.startTime + frame.duration > round.start && (!round.end || frame.startTime < round.end));
+        if (!r) continue;
+        r.longFrames.push({
+          startMs: frame.startTime - r.start, durationMs: frame.duration, blockingMs: frame.blockingDuration,
+          renderStartMs: frame.renderStart ? frame.renderStart - r.start : null,
+          styleAndLayoutStartMs: frame.styleAndLayoutStart ? frame.styleAndLayoutStart - r.start : null,
+          scripts: frame.scripts.map(script => ({
+            startMs: script.startTime - r.start, durationMs: script.duration,
+            forcedStyleAndLayoutMs: script.forcedStyleAndLayoutDuration, invoker: script.invoker,
+            sourceURL: script.sourceURL, sourceFunctionName: script.sourceFunctionName,
+            sourceCharPosition: script.sourceCharPosition,
+          })),
+        });
+      }
+    }).observe({ type: "long-animation-frame" });
+  }
   window.observeFrame = (phase, carts, renderer, quality, arena) => {
     if (phase !== "running") {
       if (phase === "podium" && current) {
@@ -93,7 +117,8 @@ function observe({ level, tier }) {
     const now = performance.now();
     if (!current) {
       current = { start: now, frames: [], samples: [], events: [], tasks: [], pipelines: [], level: arena(),
-        backend: renderer.backend?.device ? "webgpu" : "webgl" };
+        backend: renderer.backend?.device ? "webgpu" : "webgl", traceLong: trace };
+      if (trace === "on") current.longFrames = [];
       window.rounds.push(current);
       previousMask = 0;
     }
@@ -127,11 +152,16 @@ async function run(level, tier) {
         errors.push(message.text().slice(0, 250));
       }
     });
-    await page.route("https://cloudflareinsights.com/**", route => route.fulfill({ status: 204 }));
-    await page.addInitScript(observe, { level, tier });
+    // Query Chrome once before loading the game. This is the browser renderer, not a GPU timer.
+    const cdp = await browser.newBrowserCDPSession();
+    const info = await cdp.send("SystemInfo.getInfo").catch(() => null);
+    const gpu = info?.gpu.auxAttributes?.glRenderer || info?.gpu.devices[0]?.deviceString || null;
+    await cdp.detach();
+    await page.route("https://**/*", route => route.fulfill({ status: 204 }));
+    await page.addInitScript(observe, { level, tier, traceLong: process.env.CC_TRACE_LONG === "1" });
     const backend = tier === "ultra" ? "webgpu" : "webgl";
     const url = new URL(server.resolvedUrls.local[0]);
-    url.search = new URLSearchParams({ room: "solo", level, preset: tier, renderer: backend, diag: "1" });
+    url.search = new URLSearchParams({ room: "solo", level, preset: tier, renderer: backend, diag: "1", analytics: "off" });
     await page.goto(url.href, { waitUntil: "domcontentloaded" });
     for (let index = 0; index < (full ? 2 : 1); index++) {
       await page.waitForFunction(i => window.rounds[i]?.frames.length, index, { polling: 500, timeout: 120000 });
@@ -148,7 +178,7 @@ async function run(level, tier) {
         peak = Math.max(peak, gap);
       }
       const name = [level, tier, index + 1].join("-");
-      await writeFile(dir + "/" + name + ".json", JSON.stringify({ ...r, stalls, errors }));
+      await writeFile(dir + "/" + name + ".json", JSON.stringify({ ...r, gpu, stalls, errors }));
       console.log(name, r.backend, "peak ms", peak.toFixed(1), "gaps over 100 ms", stalls.length);
       if (errors.length || r.level !== level || r.backend !== backend || !r.samples.length ||
           r.samples.some(([, count, actual, w, h]) => count !== 4 || actual !== tier || w !== 1920 || h !== 1080)) {

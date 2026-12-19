@@ -10,7 +10,7 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 | Order | ID | Owner | Action | Finish when |
 |---|---|---|---|---|
-| 1 | GFX-ROOM | Codex | Repeat full High and Ultra rounds in isolation. Trace any new long task. | Match build, hardware and route. Check openings, respawns, timer, rematch and gaps above 100 ms. |
+| 1 | GFX-ROOM | Codex | [Repeat Ultra without concurrent graphics work](docs/planning/gfx-room-hud.md#repeat-the-storerooms-check). Trace browser and GPU scheduling during the High rematch at 70–106 s. | Match build, hardware and route. Check gaps above 100 ms against the frame trace before changing the game. |
 | 2 | CAM-01 / GFX-REG | Codex + Wyatt | Review the camera and arena candidates on their own branches. | Check controller comfort, motion and GPU timing. Record a separate integration decision for each. |
 | 3 | ARENA-ART-REVIEW | Codex + Wyatt | Use the earlier four-client evidence and finish the five active arena checks in [sessions B, D and E](PLAYTEST.md). Include all eight baskets and Night Shift ramps. | Record one verdict per route, basket and open visual check. Compare Low and High in a full room with falls and a rematch. |
 | 4 | PORT-03B | Wyatt + Codex | Run the [two-PC Windows and browser session](docs/planning/port-03b-two-pc-playtest.md). Needs a second PC. | Verify join, controls, focus, reconnect, host change and rematch. Save both logs. Keep the real Steam build check separate. |
@@ -64,7 +64,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 |---|---|---|---|
 | CC-02 | Codex | Review | [Steam dashboard](docs/guides/observability.md#3-steam-dashboard), tracking docs, tools and tests. Codex self-review at 139d58cf plus final checks. QA passed 3,189 tests across 318 files and replay checks. Verified 152 measurements in 98 sets, six browser widths, missing reports and automatic reload. Local proof in .diag-captures/cc02-qa.log and cc02-overview.png. Independent review open. No game or release changes. |
 | GFX-W1–3 | Codex | Review | Local merge 8c194cd7. Lights, impacts, Blue Light feedback, debris and Checkout warnings. Preserved cart warmup. Build DLRhYYEg and 3,181 tests passed with pending edits restored. Check visual approval, multiplayer and performance separately. |
-| GFX-ROOM | Codex | Review | [Warmup and timer](docs/planning/gfx-room-hud.md) follow [HUD paint](docs/planning/rave-perf-02.md#hud-paint-and-frame-checks) and [Ultra reuse](docs/planning/ko-match-performance.md). Midrange and live rooms remain open. |
+| GFX-ROOM | Codex | Review | [Storerooms timing and evidence](docs/planning/gfx-room-hud.md#storerooms-repeat-on-19-december-2026). Codex self-review on 0e760387. Frame capture, offline report and 17 tests. High rematch failed. Three Ultra pairs overlapped graphics work. Build and QA passed. Codex owns the isolated repeat and trace. Midrange, Friends and independent checks remain open. |
 | ARENA-ART-REVIEW | Codex + Wyatt | Review | [Routes](docs/planning/arena-polish-review.md) and GFX-14 through GFX-20 above. Check falls, rematches, eight baskets, phone, motion and four-cart rooms. Independent review open. |
 | GAME-01–12 | Wyatt | Review | [Human checks](PLAYTEST.md) cover controls, turn speed, launch recovery and Steady Camera. GAME-14 accepted. Check assists and impact comfort. |
 | MODE-01 | Codex + Wyatt | Review | [Solo and Friends](docs/planning/friends-rules.md) work locally. Test award timing, packet loss and promotion on two PCs. Quickplay stays Classic. |
@@ -88,7 +88,7 @@ The commits identify the tested changes. Verify ancestry before use. A branch re
 | GFX-REG | codex/arena-regressions | 22e61858 | docs/planning/arena-regressions.md | Water, heat, lighting and crowd. Compare on an idle GPU. Keep the approved crowd decision separate. |
 | NIGHT-RAMP-01 | codex/arena-art-review | 153046de | docs/planning/night-ramp-fix.md | 80/80 routes and 12/12 guards on this candidate. Check physical controls. |
 | ARENA-ART-REVIEW | codex/arena-art-review | c5d38f0a | docs/planning/arena-review-5f03ecf3.md | Five arenas and eight baskets on one PC. Check real devices. |
-| GFX-ROOM | codex/mid61 | 0d880bae | docs/planning/gfx-room-hud.md | Neither 61 s gap repeated. Trace the next long task. |
+| GFX-ROOM | codex/mid61 | 0d880bae | docs/planning/gfx-room-hud.md | Neither 61 s gap repeated. See the later full-round checks above. |
 | STEAM-PLAY | codex/arena-coverage | 9f7095cf | TASKS.md | Review desktop changes and Blue Light award tests. Check physical devices. |
 | STEAM-STORE | codex/store-licenses | cf64a820 | docs/planning/store-media.md | Credits, notices and five screenshots. Verify rights before submission. |
 
@@ -97,7 +97,7 @@ The commits identify the tested changes. Verify ancestry before use. A branch re
 | ID | Owner | State | First evidence | Latest result | Source |
 |---|---|---|---|---|---|
 | REPLAY-01 | Codex | Reproduced | Storerooms Classic hash recording | Cart 3 Y differs at step 5,259. A separate matching recording cannot close it. | docs/guides/replays.md |
-| GFX-ROOM | Codex | Intermittent | Storerooms Ultra warmup trial | Gaps of 235 and 204 ms near 61 s. No repeat in four later windows. | docs/planning/gfx-room-hud.md |
+| GFX-ROOM | Codex | Intermittent | Storerooms Ultra warmup trial | Original 235 and 204 ms gaps near 61 s. High rematch peaked at 444.1 ms without a main thread long task. Isolate Ultra. | docs/planning/gfx-room-hud.md |
 | MODE-01 | Codex + Wyatt | Retest | Friends live5.log | Guest zone missing once. Test host change during scoring on two PCs. | docs/planning/friends-rules.md |
 | CAM-01 | Wyatt | Review | e332a978 | Cart jitter. Pose error fell from 0.684 m to zero in a local chase sample. Check comfort. | PLAYTEST.md |
 | NIGHT-RAMP-01 | Codex + Wyatt | Review | 5f03ecf3 | Eight diagonal routes failed. The candidate passed the controlled retest. | docs/planning/arena-polish-review.md |
