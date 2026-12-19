@@ -61,13 +61,13 @@ describe("Objective HUD", () => {
     rush.step([null, cart(layout.homes[0])], 0.1);
     rush.spill(1, here);
     rush.step([cart({ x: 17, z: 0 })], 0.3);
-    expect(view()[0]).toBe("STEAL FOR 2");
+    expect(view()[0]).toBe("STEAL FOR 3");
     rush.step([cart(here)], 0.1);
-    expect(view()).toEqual(["CHECKOUT +2", "STOLEN BAG • 2 PTS"]);
+    expect(view()).toEqual(["CHECKOUT +3", "STOLEN BAG • 3 PTS"]);
     for (const home of layout.homes.slice(1, 3)) rush.step([cart(home)], 0.1);
-    expect(view()).toEqual(["CHECKOUT +5", "FULL CART +1"]);
+    expect(view()).toEqual(["CHECKOUT +6", "FULL CART +1"]);
     rush.step([cart(layout.checkout)], 0.1);
-    expect(view()).toEqual(["GRAB A BAG", "BANKED +5"]);
+    expect(view()).toEqual(["GRAB A BAG", "BANKED +6"]);
   });
 
   it("shows the four-point steal before pickup and while carrying it", () => {

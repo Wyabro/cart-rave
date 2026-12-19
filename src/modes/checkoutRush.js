@@ -1,6 +1,8 @@
 // MODE-02. One reusable token per grocery bag. Only its owner can bank or
 // spill it. Restocking moves the same token to its next floor spot.
 export const BAG_LIMIT = 3;
+export const STEAL_POINTS = 3;
+export const LEADER_STEAL_POINTS = 4;
 const PICKUP_RADIUS = 2.25;
 const SPILL_RADIUS = 2.65;
 const RESTOCK_SECONDS = 4;
@@ -49,7 +51,7 @@ export function createCheckoutRush({ checkout, homes, drop }) {
   // Called only for a host-credited ram, before this step's pickup and bank.
   function spill(index, pos, scores = null) {
     const slot = slots[index];
-    if (!slot?.load || !pos) return;
+    if (!slot?.load || !pos) return 0;
     // Lock the reward at impact. A tie has no sole leader.
     const leader = !!scores && slots.every((_, i) => i === index || scores[index] > scores[i]);
     const count = Math.ceil(slot.load / 2);
@@ -70,6 +72,7 @@ export function createCheckoutRush({ checkout, homes, drop }) {
     }
     slot.load -= released;
     notify(slot, `SPILLED ${released}`, "spill");
+    return released;
   }
 
   function available(bag, index) {
@@ -93,7 +96,8 @@ export function createCheckoutRush({ checkout, homes, drop }) {
     if (!load) return 0;
     let points = load + (load === BAG_LIMIT ? 1 : 0);
     for (const bag of bags) {
-      if (bag.owner === index && bag.stolen) points += bag.leaderDrop ? 3 : 1;
+      // The load already includes one base point per bag.
+      if (bag.owner === index && bag.stolen) points += (bag.leaderDrop ? LEADER_STEAL_POINTS : STEAL_POINTS) - 1;
     }
     return points;
   }

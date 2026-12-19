@@ -27,7 +27,8 @@ describe("Checkout Rush ownership", () => {
     for (const home of layout.homes.slice(0, load)) expect(rush.step([cart(home)], dt)).toEqual([]);
     // Clear of all home pickups, so only the spilled bags can change hands.
     const victim = cart({ x: -20, z: 3 });
-    rush.spill(0, victim.pos);
+    expect(rush.spill(0, victim.pos)).toBe(Math.ceil(load / 2));
+    expect(rush.spill(1, victim.pos)).toBe(0);
     expect(rush.slots[0].load).toBe(Math.floor(load / 2));
     const loose = rush.bags.filter(b => b.former === 0);
     expect(loose).toHaveLength(Math.ceil(load / 2));
@@ -38,8 +39,8 @@ describe("Checkout Rush ownership", () => {
       expect(rush.slots[1].message).toBe("BAG STOLEN");
     }
     const carts = [victim, cart(layout.checkout, 1)];
-    expect(rush.bankValue(1)).toBe(2 * loose.length);
-    expect(rush.step(carts, dt)).toEqual([[1, 2 * loose.length]]);
+    expect(rush.bankValue(1)).toBe(3 * loose.length);
+    expect(rush.step(carts, dt)).toEqual([[1, 3 * loose.length]]);
     expect(rush.bankValue(1)).toBe(0);
     expect(rush.step(carts, dt)).toEqual([]);
     expect(rush.slots[1].load).toBe(0);
@@ -51,14 +52,14 @@ describe("Checkout Rush ownership", () => {
     rush.step([cart(layout.homes[0])], dt);
     rush.spill(0, { x: 21, z: 0 });
     rush.step([null, cart({ x: 21, z: 2.5 })], 0.3);
-    expect(rush.bankValue(1)).toBe(2);
+    expect(rush.bankValue(1)).toBe(3);
     for (const home of layout.homes.slice(1, 3)) rush.step([null, cart(home)], dt);
-    expect(rush.bankValue(1)).toBe(5);
+    expect(rush.bankValue(1)).toBe(6);
     rush.spill(1, { x: -20, z: 3 });
     expect(rush.bankValue(1)).toBe(1);
-    // A second steal still pays two. No chain bonus or value left on restock.
+    // A second steal still pays three. No chain bonus or value left on restock.
     rush.step([cart(rush.bags[0]), cart(layout.homes[2], 1)], 0.3);
-    expect(rush.step([cart(layout.checkout), cart(layout.checkout, 1)], dt)).toEqual([[0, 2], [1, 1]]);
+    expect(rush.step([cart(layout.checkout), cart(layout.checkout, 1)], dt)).toEqual([[0, 3], [1, 1]]);
     rush.step([cart(layout.homes[0].alternate)], 4);
     expect(rush.bankValue(0)).toBe(1);
   });
@@ -82,7 +83,7 @@ describe("Checkout Rush ownership", () => {
     expect(rush.bankValue(1)).toBe(4);
     rush.spill(1, pos, scores);
     rush.step([null, null, cart(pos)], 0.3);
-    expect(rush.bankValue(2)).toBe(2);
+    expect(rush.bankValue(2)).toBe(3);
   });
 
   it("pays four for three ordinary bags only when the cart reaches checkout", () => {
@@ -277,7 +278,7 @@ describe("Checkout Rush ownership", () => {
     expect(rush.target(1, "easy")).toBe(rush.bags[1]);
     expect(rush.target(1, "medium")).toBe(rush.bags[0]);
     rush.step([null, cart({ x: 20.5, z: 0 }, 1)], dt);
-    expect(rush.bankValue(1)).toBe(2);
+    expect(rush.bankValue(1)).toBe(3);
   });
 
   it("allows attacks on quick deliveries while keeping Easy and full carts out of the chase", () => {
@@ -434,7 +435,7 @@ describe("local Solo round", () => {
     expect(getCheckoutRush()).toBe(rush);
     Object.assign(attacker.pos, layout.checkout);
     stepCheckoutRush(carts, dt);
-    expect(gameStore.getState().roundScores[1]).toBe(2);
+    expect(gameStore.getState().roundScores[1]).toBe(3);
     setRoundPhase("podium");
     expect(getCheckoutRush()).toBeNull();
     expect(setBot).toHaveBeenLastCalledWith(null);

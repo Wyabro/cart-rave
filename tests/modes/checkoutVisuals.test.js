@@ -6,8 +6,11 @@ import { createCheckoutRush } from "../../src/modes/checkoutRush.js";
 import { SCANNER_RIM } from "../../src/modes/checkoutArt.js";
 import { clearCheckoutVisuals, showCheckoutImpact, updateCheckoutVisuals } from "../../src/modes/checkoutVisuals.js";
 import { createGroceryInstances } from "../../src/effects/groceryPool.js";
+import { spawnTrashBurst } from "../../src/effects.js";
+import { playGrocerySpill } from "../../src/sfxSynth.js";
 import { settingsStore } from "../../src/stores/settingsStore.js";
 
+vi.mock("../../src/effects.js", () => ({ spawnTrashBurst: vi.fn() }));
 vi.mock("../../src/effects/groceryPool.js", () => ({ createGroceryInstances: vi.fn() }));
 vi.mock("../../src/sfxSynth.js", () => ({
   playCheckoutBag: vi.fn(), playCheckoutBell: vi.fn(), playGrocerySpill: vi.fn(),
@@ -19,10 +22,11 @@ const draw = (reduced = false) => {
   return scene.getObjectByName("Checkout Rush");
 };
 const goods = group => group.children.filter(m => m.geometry === source);
-const rays = group => group.children.find(m => m.geometry.type === "ConeGeometry");
+
 const itemCount = group => goods(group).reduce((n, mesh) => n + mesh.count, 0);
 
 beforeEach(() => {
+  vi.clearAllMocks();
   const noop = () => {};
   const gradient = () => ({ addColorStop: noop });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
@@ -68,23 +72,28 @@ it("keeps the scanner seam on the bank boundary and pulses only on a new deliver
   expect(sweep.scale.y).toBe(1);
 });
 
-it("renders a bounded spray for each cart and leaves the real bags untouched", () => {
+it("uses one Classic spill per loaded cart and leaves the real bags untouched", () => {
   const group = draw();
   const stock = itemCount(group);
   const before = JSON.stringify(state.bags);
-  for (let i = 0; i < 4; i++) showCheckoutImpact(state, i, { x: 12, y: .7, z: -2 }, 3);
+  for (let i = 0; i < 4; i++) showCheckoutImpact(state, i, { x: 12, y: .7, z: -2 }, 2);
   state.time = .12;
   showCheckoutImpact(state, 0, { x: 12, y: .7, z: -2 }, 0);
   draw();
-  expect(itemCount(group)).toBe(stock + 28);
-  expect(rays(group).count).toBeGreaterThan(0);
+  expect(itemCount(group)).toBe(stock + 24);
+  expect(spawnTrashBurst).toHaveBeenCalledTimes(4);
+  expect(spawnTrashBurst).toHaveBeenCalledWith(
+    expect.objectContaining({ x: 12, y: .7, z: -2 }), .95, "grocery");
+  expect(playGrocerySpill).toHaveBeenCalledTimes(4);
+  expect(playGrocerySpill).toHaveBeenCalledWith(6, .95);
   for (const mesh of group.children.filter(m => m.isInstancedMesh)) {
     expect(mesh.count).toBeLessThanOrEqual(mesh.instanceMatrix.count);
     expect(mesh.instanceMatrix.array.every(Number.isFinite)).toBe(true);
   }
   state.time = .31;
   draw();
-  expect(rays(group).count).toBe(0);
+  expect(spawnTrashBurst).toHaveBeenCalledTimes(4);
+  expect(playGrocerySpill).toHaveBeenCalledTimes(4);
   expect(itemCount(group)).toBeGreaterThan(stock);
   state.time = .8;
   draw();
@@ -93,6 +102,17 @@ it("renders a bounded spray for each cart and leaves the real bags untouched", (
   showCheckoutImpact(state, 1, { x: 12, z: 1 }, 0);
   draw();
   expect(itemCount(group)).toBe(stock);
+  expect(spawnTrashBurst).toHaveBeenCalledTimes(4);
+});
+
+it("plays the scaled Classic clatter only once on local bag loss", () => {
+  draw();
+  Object.assign(state.slots[0], { cue: "spill", until: 1.35, vx: 3, vz: 4 });
+  showCheckoutImpact(state, 0, { x: 9, z: -2 }, 1);
+  draw();
+  draw();
+  expect(playGrocerySpill).toHaveBeenCalledExactlyOnceWith(3, .35 + .3 + 5 / 30);
+  expect(spawnTrashBurst).toHaveBeenCalledTimes(1);
 });
 
 it("hides flying groceries at the camera without hiding pickup contents", () => {
@@ -112,12 +132,14 @@ it("respects reduced motion and the impact flash setting", () => {
   showCheckoutImpact(state, 1, { x: 10, z: 1 }, 2);
   state.time = .1;
   draw(true);
-  expect(rays(group).count).toBe(0);
+  expect(spawnTrashBurst).not.toHaveBeenCalled();
   expect(itemCount(group)).toBe(stock);
   expect(sweep.position.z).toBe(state.checkout.z);
   vi.spyOn(settingsStore, "getState").mockReturnValue({ ...settingsStore.getState(), impactFlashesEnabled: false });
+  showCheckoutImpact(state, 2, { x: 10, z: 1 }, 1);
   draw();
-  expect(rays(group).count).toBe(0);
+  expect(playGrocerySpill).toHaveBeenCalledTimes(2);
+  expect(spawnTrashBurst).not.toHaveBeenCalled();
   expect(itemCount(group)).toBeGreaterThan(stock);
 });
 

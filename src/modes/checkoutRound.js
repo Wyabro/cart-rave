@@ -33,7 +33,7 @@ export function initCheckoutRush({ isHost, getSession, getLevel, setBotTarget, c
 // The host already validated the contact. Keep the Classic tip and debris
 // callbacks separate so one ram cannot also strip the remaining bags.
 export function onCheckoutRam(index, pos) {
-  round?.spill(index, pos, gameStore.getState().roundScores);
+  return round?.spill(index, pos, gameStore.getState().roundScores) ?? 0;
 }
 
 export function stepCheckoutRush(carts, dt) {

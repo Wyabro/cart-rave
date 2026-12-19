@@ -62,7 +62,7 @@ It uses the saved Solo difficulty or Medium on a fresh profile. Append
 This option requires the exact direct room ID `solo`. A menu start uses its own room ID and saved choice.
 Friends, Quickplay and Test Drive cannot select the prototype.
 
-1. Collect up to three bags. Follow the arrow to the fixed green checkout. CHECKOUT shows the value of the load. Score only when you enter the ring. An ordinary bag pays one point. A stolen bag pays two. A bag stolen from the sole leader pays four. A full cart adds one point to the total.
+1. Collect up to three bags. Follow the arrow to the fixed green checkout. CHECKOUT shows the value of the load. Score only when you enter the ring. An ordinary bag pays one point. A stolen bag pays three. A bag stolen from the sole leader pays four. A full cart adds one point to the total.
 2. A host-credited ram spills half the victim's load, rounded up. The score at impact sets the price. Large cyan rings mark bags from the sole leader. Pink rings mark other spills, including a tie for first. Bags land after 0.18 s. Rivals have 0.85 s to steal them before the victim can take them back. Recovery gives the ordinary price. A second spill replaces the old price and removes the full cart bonus.
 3. A fall costs the remaining load. A banked or lost bag returns after four seconds. Each delivery of one of the four bags nearest checkout moves its next pickup between the short route and a wider route. A fall or an abandoned spill keeps the current spot. An abandoned spill starts that restock after 12 seconds. The next bank decides Sudden Death.
 
@@ -82,9 +82,36 @@ On Medium and Hard, empty bots race rivals to bags within reach. One nearby bot 
 
 Run `npm exec -- vitest run tests/modes/checkoutRush.test.js`. With `?diag=1`, read `window.__ccDiag.snapshot("checkoutRush")` to compare slot loads with bag owners. Each bag has a stable array index. An owner of -1 means the bag is on the floor or waiting for restock. Compare its ready time to the round's simulation time in seconds. Check scores separately with the score probe.
 
+#### Shared effects
+
+[checkoutArt.js](./checkoutArt.js) draws the scanner at the four-metre boundary, the paper bags and their floor marks. Pickup contents and loose groceries use the existing cart grocery models. Classic supplies the cart hit, sparks, sound and camera response. A ram that drops a bag also uses the same [grocery burst and clatter](../effects/spillFeedback.js) as a Classic spill. An empty cart plays only the cart hit.
+
+Checkout Rush keeps the short grocery toss. It uses three cosmetic items per lost bag. They fade near the camera and disappear within 0.76 s. Only the marked bag can be collected. This leaves the remaining cargo intact and adds no physics bodies. Reduced motion stops the sweep, burst and toss. Disabling impact flashes stops the burst and bank pulse. The clatter still plays once per spill.
+
 ### Solo balance playtest
 
+#### Three-point steals on Hard
+
+Codex self-review used Cart Rave Solo in Chrome on High. Build `index-DJa67M2W.js` changed the price and player text before the effects pass. The driver read cart and bag positions, including objects behind the camera. It used keyboard steering, throttle, braking and boost. Each round ran for 150 seconds to the podium. No score, time or position overrides. Each row totals three rounds. Bot names varied. Each round had one Lurker, one Scavenger and one Chaotic bot. Any cart can collect a loose bag by contact.
+
+| Strategy | Scores | Mean | Wins | Trips | Bags delivered | Steals delivered | Extra points from steals |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Target ordinary bags | 56, 51, 50 | 52.3 | 0 | 101 | 126 | 13 | 29 |
+| Favor loose bags without chasing | 54, 47, 62 | 54.3 | 1 | 86 | 105 | 25 | 54 |
+| Also chase a close rival ahead | 53, 53, 46 | 50.7 | 1 | 80 | 97 | 23 | 53 |
+| Also chase carriers within 18 m | 54, 59, 68 | 60.3 | 2 | 82 | 103 | 35 | 73 |
+
+The frequent chaser targeted carriers for 130 seconds across three rounds. It also took loose bags and boosted on aligned attacks. It made 19 fewer trips than the collection driver. It banked 32 ordinary steals and three leader steals. Collection banked ten ordinary steals and three leader steals. At fixed deliveries and leader labels the extra point accounts for 22 of the 24 points between them. Of the 35 steals, 28 came from a cart the driver targeted in the second before the drop. This cannot identify who caused the hit. The selective chaser banked only 23 of 37 stolen bags. Three rounds per strategy give an early signal. Keep the price at three for controller review.
+
+All 20,751 samples matched load with bag ownership. All 1,110 checkouts matched the payout and final scores. Two hits at the checkout line dropped bags on the same frame as delivery. Only the bags that returned to stock scored. See `.diag-captures/three-{stock,loose,select,chase}-{1,2,3}/report.json` and `.diag-captures/rush-proof.mjs`.
+
+Build `index-BHBimJyt.js` added shared feedback. A separate High chase finished 61–60. The Low and reduced motion drives lasted 50 and 39 seconds. See `.diag-captures/reuse-{high,low,reduced}`. The cyan bag stayed visible in `clash8.jpg` and `after8.jpg` on High. A rival cart blocked the camera at 1:28 in `cam16.jpg`. Keep that frame for camera review. Check sound and controller feel with Wyatt.
+
+The Cart Rave Checkout Rush input replay from a4324f84 matched all 600 steps before and after the change. Both bot checks failed at step 40 with `Unexpected NPC read elapsed`. The replay tool lacks Checkout Rush targets. See `.diag-captures/price-three.ccr`. The build, 452 focused tests and shared replay regression passed. The full test run passed 3,279 tests. The existing duplicate GFX-ROOM branch ID failed the dashboard test.
+
 #### Hard strategy comparison and driving views
+
+**Earlier two-point test**
 
 Codex self-review at 4c1d6505 used three groups of three full Cart Rave rounds. All nine ran to the podium in Chrome with Hard bots, High graphics and a 150 s timer. The driver used the same steering, speed limit and checkout route in each group. It read the playfield and pressed the movement and boost keys. No cart, clock or score overrides. Bot lineups varied. Each row combines three rounds.
 
@@ -96,9 +123,9 @@ Codex self-review at 4c1d6505 used three groups of three full Cart Rave rounds. 
 
 All drivers collected any bag they touched. Both chase strategies also targeted loose bags and used boost for aligned attacks. Frequent chasing took about 125 s across three rounds. It produced the only win, but delivered 28 fewer bags than collection. It gained 17 more points from theft and two more full-cart bonuses. Collection can still pick up valuable loose bags without making a ram. The sample favors collection for steady scoring. It cannot establish human balance.
 
-Repricing all 832 deliveries with ordinary steals at three and leader steals at four would give averages of 49.7 for collection, 52.3 for selective chasing and 51.3 for frequent chasing. Eight winners stay the same. One selective run ties. This estimate holds routes and leader labels fixed. The live rules still use two and four. All 15,925 samples matched bag counts and all recorded payouts reconciled to the podium. Local evidence is in `.diag-captures/value-{stock,select,chase}-{1,2,3}`.
+Repricing all 832 deliveries with ordinary steals at three and leader steals at four would give averages of 49.7 for collection, 52.3 for selective chasing and 51.3 for frequent chasing. Eight winners stay the same. One selective run ties. This estimate holds routes and leader labels fixed. Those rounds used two and four. All 15,925 samples matched bag counts and all recorded payouts reconciled to the podium. Local evidence is in `.diag-captures/value-{stock,select,chase}-{1,2,3}`.
 
-The presentation pass keeps the bank line at four metres. [checkoutArt.js](./checkoutArt.js) draws a worn scanner, folded paper and pickup marks. [checkoutVisuals.js](./checkoutVisuals.js) borrows the basket models. A credited hit adds a 0.23 s spark fan. Loaded carts scatter cosmetic groceries for up to 0.75 s. The marked bag is the only pickup. No new bodies, scores or camera forces. Reduced motion stops the sweep and extra debris. Disabling impact flashes stops the extra sparks and bank pulse.
+The first presentation pass kept the bank line at four metres. It added a second set of sparks that lasted 0.23 s. The three-point build removes those sparks.
 
 Local comparison images are in `.diag-captures/rush-review.html`. High ran through a full round. Low and reduced motion had shorter driving checks. One High frame in `rush-new-high/cam16.jpg` was blocked by a green object. The source remains unknown. A subsequent change shrinks flying groceries within two metres of the camera and hides them inside one metre. Check this again in a pileup. Review on a controller and independent review remain open.
 

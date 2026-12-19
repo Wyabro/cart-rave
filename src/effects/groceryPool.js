@@ -15,8 +15,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { getSharedDracoLoader } from "../loaders/sharedDracoLoader.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { CONFIG } from "../config.js";
-import { spawnTrashBurst } from "../effects.js";
-import { playGrocerySpill } from "../sfxSynth.js";
+import { playSpillFeedback } from "./spillFeedback.js";
 import { GROCERY_DEFINITIONS } from "./groceryDefinitions.js";
 import { publicUrl } from "../utils/publicUrl.js";
 import { peekPendingSpillEventId, recordBasketSpillEvent } from "./basketVisuals.js";
@@ -1299,10 +1298,7 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
       collectionId: "groceries",
       items: spawnedDiagItems,
     });
-    const linSpeed = Math.hypot(lvX, lvY, lvZ);
-    const spillIntensity = Math.min(0.35 + spawned / 10 + linSpeed / 30, 1.2);
-    spawnTrashBurst({ x: posX, y: posY, z: posZ }, spillIntensity, "grocery");
-    playGrocerySpill(spawned, spillIntensity);
+    playSpillFeedback({ x: posX, y: posY, z: posZ }, spawned, Math.hypot(lvX, lvY, lvZ));
   }
 }
 

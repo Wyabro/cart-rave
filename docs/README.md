@@ -63,7 +63,7 @@ The client uses Three.js for rendering, Rapier for physics and Zustand for state
 
 ## Other common changes
 
-- [Cart models and materials](../src/carts/) and [basket visuals](../src/effects/basketVisuals.js)
+- [Cart models and materials](../src/carts/), [basket visuals](../src/effects/basketVisuals.js) and [shared spill effects](../src/effects/spillFeedback.js)
 - [Music](../src/music/), [sound effects](../src/audioManager.js) and [announcements](../src/announcer/)
 - [Spill state](../src/physics/spill.js), [contact effects](../src/orchestration/simPresentation.js) and [timer decisions](../src/regulation.js)
 - [Cargo display](../src/cargoLoad.js) and [round directives](../src/directives/)

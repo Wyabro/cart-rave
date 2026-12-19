@@ -1,5 +1,6 @@
 // Cart Clash — Main Menu
 import { CART_COLORS, PALETTE } from "../config.js";
+import { LEADER_STEAL_POINTS, STEAL_POINTS } from "../modes/checkoutRush.js";
 import { STORAGE_KEYS, storageGet, storageSet } from "../utils/storage.js";
 import {
   CUSTOM_COLOR_ID,
@@ -2560,7 +2561,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       }
     }
     if (descEl) descEl.textContent = rule === "checkoutRush"
-      ? "Rams spill half. Bank at green. Bags score 1, steals 2, steals from the leader 4. Full cart +1."
+      ? `Rams spill half. Bank at green. Bags score 1, steals ${STEAL_POINTS}, steals from the leader ${LEADER_STEAL_POINTS}. Full cart +1.`
       : rule === "blueLightSpecial" ? "Stay in the cyan ring to score. Ring-outs pay 0." : meta.desc;
     if (arenaWrap) arenaWrap.hidden = !meta.arena;
     if (diffRow) diffRow.hidden = !meta.diff;

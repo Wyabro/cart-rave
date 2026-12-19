@@ -18,7 +18,7 @@ import { updateBoostRing } from "./touchControls.js";
 import { clamp, clampInt } from "./utils.js";
 import { resolveCartNeonCss } from "./carts/customization.js";
 import { playTimerTick } from "./sfxSynth.js";
-import { BAG_LIMIT } from "./modes/checkoutRush.js";
+import { BAG_LIMIT, LEADER_STEAL_POINTS, STEAL_POINTS } from "./modes/checkoutRush.js";
 import {
   getConnectionState,
   getHostId,
@@ -1150,12 +1150,13 @@ export function setHudCheckout(rush, index, camera, cart) {
   pointObjectiveArrow(camera, cart, target?.x, target?.z, target);
   const recent = slot?.until > rush.time ? slot.message : "";
   let message = recent || (load ? "FILL CART FOR +1" : `${getActiveAiDifficulty().toUpperCase()} • RAM TO STEAL`);
-  if (recent === "LEADER STEAL") message = "LEADER STEAL • 4 PTS";
-  else if (recent === "BAG STOLEN") message = "STOLEN BAG • 2 PTS";
+  if (recent === "LEADER STEAL") message = `LEADER STEAL • ${LEADER_STEAL_POINTS} PTS`;
+  else if (recent === "BAG STOLEN") message = `STOLEN BAG • ${STEAL_POINTS} PTS`;
   else if (load === BAG_LIMIT) message = "FULL CART +1";
   let goal = target || !slot?.pos ? "GRAB A BAG" : "RAM A RIVAL";
   if (load) goal = `CHECKOUT +${rush.bankValue(index)}`;
-  else if (target?.former >= 0) goal = target.former === index ? "RECLAIM BAG" : target.leaderDrop ? "STEAL FOR 4" : "STEAL FOR 2";
+  else if (target?.former >= 0) goal = target.former === index
+    ? "RECLAIM BAG" : `STEAL FOR ${target.leaderDrop ? LEADER_STEAL_POINTS : STEAL_POINTS}`;
   // Skip momentary assignments when two carts cross paths.
   const targeted = load > 0 && rush.pursued === index && rush.time - rush.pursuitSince >= 0.12;
   const key = `rush|${load}|${goal}|${message}|${targeted}`;

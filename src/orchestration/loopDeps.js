@@ -293,9 +293,8 @@ export function createLoopDeps(deps) {
       onCreditedRam(index, pos) {
         const rush = getCheckoutRush();
         if (!rush) return;
-        const load = rush.slots[index]?.load ?? 0;
-        onCheckoutRam(index, pos);
-        showCheckoutImpact(rush, index, pos, load);
+        const dropped = onCheckoutRam(index, pos);
+        if (dropped) showCheckoutImpact(rush, index, pos, dropped);
       },
       onHostObjectiveStep: stepCheckoutRush,
       getAxis: Input.getAxis,
