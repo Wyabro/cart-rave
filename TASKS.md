@@ -61,7 +61,7 @@ Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/pla
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
-| GFX-ROOM | Codex | Review | [Five-arena timing and rematches](docs/planning/gfx-room.md). All 20 four-cart Solo rounds finished. All 10 first matches stalled at startup. Nine later gaps above 100 ms on Ultra. Trace startup and repeat late stalls. Eight carts unsupported. Multiplayer and midrange checks open. |
+| GFX-ROOM | Codex | Review | [Six-arena HUD check](docs/planning/gfx-room-hud.md). Opening stalls fell from 12 to 2 runs. Trace cart pipelines on Ultra and final-five-second raster work. [Earlier rematches](docs/planning/gfx-room.md). Midrange and multiplayer open. |
 | SHATTER-GFX-2 | Codex | Review | cartShatter and frameVisuals fade close blasts. Self-review in .diag-captures/flash15. Peak bright area in Solo falls dropped from 80.8% to 15.6% on High and 24.1% to 0.9% on Ultra. No change at 8 m. Build and 15 tests passed. Wyatt to check comfort. |
 | STORE-ART-03 | Codex | Review | Shelf light only in src/levels/backroomsSupermarket.js. Kept dark bays. Self-review at 57d16644 plus edits. Build index-Bzszbwam and QA 3140 passed. .diag-captures/store15/ base vs fixed High and repeat Ultra, exit and stocked wall at 720p. Median 3.5–3.7 ms in short samples. Wyatt reviews lighting. Independent and midrange checks open. |
 | NET-ACK-01 | Codex | Review | [Codex self-review](docs/planning/net-ack-01.md). Software rendering delayed the harness. GPU Chrome averaged 141–149 ms across both builds with 50 ms each way. QA and local Friends passed. No game edits. Independent two-PC review remains open. |
