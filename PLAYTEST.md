@@ -133,6 +133,20 @@ Record build, controller, hardware, resolution, renderer, actual tier and route.
 
 ### CAM-02 · Rival carts
 
+**Hard playtest on `68ab397c` · 2026-12-19.** Codex self-review used automated keyboard inputs in three full Cart Rave Solo rounds on High WebGL at 1280 × 720. Each round reached the timer and podium. The driver chased carriers in round 1 and intercepted them at checkout in rounds 2 and 3. The latter two routes also took deliberate risks at the pit. The probes only observed gameplay. A group means the player was inside checkout with at least two rivals within 5 m of the player and 6 m of the checkout center. Gaps up to 250 ms count as one encounter.
+
+| Round | Camera | Player points | Groups | Driving camera below floor | Respawns |
+|---|---|---:|---:|---:|---:|
+| 1 | Standard | 63 | 3 | 2 | 3 |
+| 2 | Standard | 14 | 2 | 4 | 14 |
+| 3 | Steady | 13 | 3 | 0 | 8 |
+
+- **Main issue.** After checkout impacts the standard camera followed the cart nose up. The view went below floor height for 0.27 to 0.66 s while the player was still above the deck. See round 1 at 63.3 s and round 2 at 98.7 s. Steady Camera kept the ring visible even during a roll. Hits differed between rounds. Try the existing Sundial upward angle limit on Cart Rave before changing ordinary driving.
+- **Rivals.** All 442 frames with detected obstructions showed translucent geometry. The player stayed visible. At 62.8 s in round 2 the blue cart became solid while it still filled much of the screen. The center line alone can clear too early. At 25.8 s in round 3 two rivals crossed the line together.
+- **Respawn.** The cart moved in the first 100 ms of each fade. Median fade time was 260 ms. The timer ended the last round 2 fade early. One round 3 return had a 151 ms frame gap while another video was encoding. Other returns had gaps of 32 ms or less. Repeat under isolated load before assigning a cause.
+
+Local recordings, slow motion and full rounds are in `.diag-captures/pack-review.html`. See `.diag-captures/pack-{1,2,3}/metrics.json` for timestamps. Controller, Friends and independent review remain open.
+
 1. In Cart Rave Solo, take a rear hit in Classic, Blue Light Special and Checkout Rush. Turn through a group at checkout. You should see your cart through the rival's frame. The rival should keep its color and get fainter near the lens. Its normal finish and cargo should return as it passes. Carts beside and ahead of you should stay solid.
 2. Drive off the edge. Hold the throttle through respawn. Check that the death view fades into the live driving view and that you can steer at once. Try a controller, Steady Camera and reduced motion.
 3. In Friends Classic or Blue Light, check the guest view during a close pass and respawn. Check the followed driver during Sudden Death. Leave the separate CAM-01 candidate on its own branch.
