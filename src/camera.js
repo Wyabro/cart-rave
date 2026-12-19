@@ -37,7 +37,8 @@ export function initCameraFollow(camera, config) {
     speed: 0, boost: 0, slip: 0, bank: 0, height: config.baseHeight, lift: 0,
     clearance: Infinity, blockedFor: 0, overRamp: false, focus: 10, roll: 0,
     playerPosition: new THREE.Vector3(), anchor: new THREE.Vector3(),
-    rim: new THREE.Vector3(), pivot: new THREE.Vector3(), previousPivot: new THREE.Vector3(), falling: false,
+    rim: new THREE.Vector3(), pivot: new THREE.Vector3(), previousPivot: new THREE.Vector3(),
+    falling: false, fall: null,
     rotation: new THREE.Quaternion(), forward: new THREE.Vector3(),
     right: new THREE.Vector3(), cartUp: new THREE.Vector3(),
     bias: new THREE.Vector3(), lead: new THREE.Vector3(),
@@ -52,13 +53,16 @@ export function initCameraFollow(camera, config) {
 
 // 1. Follow the horizontal bearing, never the cart's roll. Hold the last
 // reliable bearing through a launch or inversion. Return along the short arc.
-function trackCart(s, cfg, dt, p, rotation, vx, vz, boost, airborne, limitRampPitch, floorY) {
-  // Once below the lip, follow the fall entry instead of tracking the cart
-  // through the underside of the arena or out through the walls of the pit.
+function trackCart(s, cfg, dt, p, rotation, vx, vz, boost, airborne, limitRampPitch, context) {
+  const { arena, floorY } = context;
   s.falling = Number.isFinite(floorY) && p.y < floorY - 1.5;
-  if (s.reset || !s.falling) s.rim.copy(p);
+  if (s.reset || !s.falling) {
+    s.fall = null;
+    s.rim.copy(p);
+  }
   s.pivot.copy(p);
-  if (s.falling) {
+  // Without an arena descriptor the space below the rim is unknown.
+  if (s.falling && !arena) {
     s.pivot.sub(s.rim).setY(0).clampLength(0, 2).add(s.rim);
     s.pivot.y = floorY - 1.5;
   }
@@ -156,11 +160,13 @@ function applyImpact(s, dt) {
 
 // Interpolate the target and orbit about it. A straight line between
 // opposite camera positions would pass through the target and flip the view.
-function startBlend(camera, duration) {
+function startBlend(camera, duration, returning = false) {
   const s = camera.userData.followState;
   const offset = new THREE.Vector3(0, 0, s.focus).applyQuaternion(camera.quaternion);
   s.transition = {
     elapsed: 0, duration, fov: camera.fov, roll: s.roll,
+    // A guest can receive a respawn before the shatter shot has lifted.
+    rise: returning && s.fall ? Math.max(0, s.fall.floorY + 3 - camera.position.y) : 0,
     aim: camera.position.clone().sub(offset),
     angle: Math.atan2(offset.x, offset.z), arc: 0,
     radius: Math.hypot(offset.x, offset.z), height: offset.y,
@@ -175,7 +181,8 @@ function present(camera, dt, fov, roll = 0) {
     // A cross-arena respawn needs a longer move than a same-booth return.
     if (!t.elapsed) t.duration = Math.max(t.duration, Math.min(0.75, t.aim.distanceTo(aim) / 85));
     t.elapsed += dt;
-    const k = smoothstep(t.elapsed, 0, t.duration);
+    const riseTime = Math.min(.31, t.rise / 90);
+    const k = smoothstep(t.elapsed, riseTime, t.duration);
     const delta = s.direction.subVectors(pos, aim);
     const bearing = Math.atan2(delta.x, delta.z);
     // Unwrap the destination too, so steering across ±π cannot reverse the blend.
@@ -184,6 +191,7 @@ function present(camera, dt, fov, roll = 0) {
     const radius = lerp(t.radius, Math.hypot(delta.x, delta.z), k);
     const height = lerp(t.height, delta.y, k);
     aim.lerpVectors(t.aim, aim, k);
+    if (riseTime) aim.y += t.rise * smoothstep(t.elapsed, 0, riseTime) * (1 - k);
     pos.set(Math.sin(angle) * radius, height, Math.cos(angle) * radius).add(aim);
     roll = lerp(t.roll, roll, k);
     fov = lerp(t.fov, fov, k);
@@ -244,8 +252,7 @@ function frameAction(s, cfg, dt, cart, vx, vz, context, airborne) {
   pos.y += s.height - cfg.baseDistance * s.pitch + 1.45 * s.lift;
   aim.copy(anchor).addScaledVector(forward, cfg.lookAhead).add(s.bias);
   aim.y += cfg.lookAtHeightOffset + cfg.lookAhead * s.pitch - 0.42 * s.lift;
-  // Hold above the lip of a deep void. Following the body to the kill
-  // plane would put the entire respawn blend underneath the arena.
+  // Keep the ordinary chase boom above the deck until the fall shot takes over.
   if ((airborne || s.falling) && Number.isFinite(context.floorY)) {
     pos.y = Math.max(pos.y, context.floorY + 2.6);
     aim.y -= 2.4 * smoothstep(context.floorY - s.playerPosition.y, 0, 5);
@@ -256,6 +263,64 @@ function frameAction(s, cfg, dt, cart, vx, vz, context, airborne) {
     pos.addScaledVector(right, breath * Math.sin(2.3 * s.elapsed));
     pos.y += breath * Math.sin(3.1 * s.elapsed);
   }
+}
+
+// Choose one side of the cart at the lip. Tumbling, a wall bounce or crossing
+// the center of a shaft must never reverse the shot. The camera looks back
+// across an open drop, or down through the opening of an enclosed shaft.
+function frameFall(s, context) {
+  const { playerPosition: p, pos, aim } = s;
+  const { arena, holes, floorY, waterY } = context;
+  const quiet = s.steady || motionPreference?.matches;
+  if (!s.fall) {
+    const hole = holes?.squareHoles?.find(h =>
+      Math.abs(p.x - h.x) <= holes.squareHalf + 1 && Math.abs(p.z - h.z) <= holes.squareHalf + 1);
+    const center = arena === "classicRecord" && Math.hypot(p.x, p.z) < context.centerRadius + 1;
+    const entry = Math.atan2(-s.forward.x, -s.forward.z);
+    const out = Math.atan2(p.x, p.z);
+    const side = wrap(entry - out) < 0 ? -1 : 1;
+    // In the record's outer trench, look along the wall instead of into it.
+    const tangent = arena === "classicRecord" ? 1.52 : 1.04;
+    const turn = hole || center ? 0 : wrap(out + side * tangent - entry);
+    s.fall = { entry, turn, floorY, hole, center, half: holes?.squareHalf, depth: 0 };
+  }
+  const fall = s.fall;
+  const targetY = Number.isFinite(waterY) ? Math.max(waterY, p.y) : p.y;
+  const depth = Math.max(0, floorY - p.y);
+  const k = smoothstep(depth, 1.5, 7);
+  const arc = smoothstep(depth, 1.5, quiet ? 17 : 13);
+  const sweep = quiet || fall.hole || fall.center ? 0 : .21 * smoothstep(depth, 13, 55);
+  const angle = fall.entry + arc * fall.turn + sweep;
+  const distance = fall.center || fall.hole ? 2.2 : quiet ? 5 : 8;
+  const x = Math.sin(angle), z = Math.cos(angle);
+  const height = quiet ? 12 : fall.center || fall.hole ? 8 : 6.5;
+  const descent = smoothstep(depth, 7, 17);
+  const y = lerp(Math.max(floorY + 3, targetY + height), targetY + height, descent);
+  // Rotate the boom around the subject. A straight line across it can flip
+  // the horizon. Keep the initial camera above the deck as it crosses the lip.
+  const radius = lerp(Math.hypot(pos.x - p.x, pos.z - p.z), distance, k);
+  const bearing = Math.atan2(pos.x - p.x, pos.z - p.z);
+  const theta = bearing + k * wrap(angle - bearing);
+  pos.set(p.x + Math.sin(theta) * radius, lerp(pos.y, y, k), p.z + Math.cos(theta) * radius);
+  aim.lerp(p, smoothstep(depth, 1.5, 4));
+  aim.y = lerp(aim.y, targetY - .35, k);
+  // Ease inside the aperture before descending. A wall can force the eye
+  // directly over the cart. Keep the bearing even across that vertical pole.
+  if (fall.hole || fall.center) {
+    if (fall.hole) {
+      const half = fall.half - .65;
+      pos.x = lerp(pos.x, fall.hole.x + clamp(pos.x - fall.hole.x, -half, half), k);
+      pos.z = lerp(pos.z, fall.hole.z + clamp(pos.z - fall.hole.z, -half, half), k);
+    } else {
+      const scale = Math.min(1, (context.centerRadius - .6) / Math.max(.01, Math.hypot(pos.x, pos.z)));
+      pos.x *= lerp(1, scale, k);
+      pos.z *= lerp(1, scale, k);
+    }
+    const reach = Math.max(.4, (pos.x - p.x) * x + (pos.z - p.z) * z);
+    aim.x = lerp(aim.x, pos.x - reach * x, k);
+    aim.z = lerp(aim.z, pos.z - reach * z, k);
+  }
+  fall.depth = k;
 }
 
 // 4. Sweep a sphere along the final chase boom. The obstruction is an
@@ -332,7 +397,7 @@ function isAirborne(world, cart, pos, reach, vy) {
  * @param {import("@dimforge/rapier3d").World} [physicsWorld]
  * @param {boolean} [steady]
  * @param {boolean} [limitRampPitch]
- * @param {{carts?:any[],zone?:{zoneX:number,zoneZ:number},groundReach?:number,nearEdge?:boolean,floorY?:number,now?:number,suddenDeath?:boolean}} [context]
+ * @param {{carts?:any[],zone?:{zoneX:number,zoneZ:number},groundReach?:number,nearEdge?:boolean,floorY?:number,now?:number,suddenDeath?:boolean,arena?:string,holes?:any,centerRadius?:number,waterY?:number|null}} [context]
  */
 export function updateCamera(camera, localCart, dt, playerPos, playerRot, physicsWorld, steady = false, limitRampPitch = false, context = {}) {
   const s = camera.userData.followState;
@@ -351,7 +416,7 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   const travel = dt * Math.hypot(vx, Number.isFinite(v?.y) ? v.y : 0, vz);
   const relocated = s.playerPosition.distanceToSquared(playerPos) > (cfg.snapDistance + travel) ** 2;
   if (!s.reset && (enteringSuddenDeath || s.slot !== slot || relocated)) {
-    startBlend(camera, 0.5);
+    startBlend(camera, 0.5, true);
     clearImpact(s);
     s.reset = true;
   }
@@ -359,10 +424,11 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   s.suddenDeath = Boolean(context.suddenDeath);
   const boost = !localCart?.isChargingBoost && localCart?.ramBoostActiveUntilMs > (context.now ?? performance.now());
   const airborne = isAirborne(physicsWorld, localCart, playerPos, context.groundReach, v?.y);
-  trackCart(s, cfg, dt, playerPos, playerRot, vx, vz, boost, airborne, limitRampPitch, context.floorY);
+  trackCart(s, cfg, dt, playerPos, playerRot, vx, vz, boost, airborne, limitRampPitch, context);
   frameAction(s, cfg, dt, localCart, vx, vz, context, airborne || s.falling);
   const punch = applyImpact(s, dt);
-  protectView(s, cfg, dt, physicsWorld, localCart, context.floorY);
+  if (s.falling && context.arena) frameFall(s, context);
+  protectView(s, cfg, dt, physicsWorld, localCart, s.fall?.depth === 1 ? undefined : context.floorY);
   const base = camera.userData.baseFov;
   const wide = cfg.speedFovMax * (0.78 * s.speed + 0.22 * s.boost);
   const fov = steady ? Math.max(64, base) : Math.min(cfg.maxFov, base + wide) - punch;
@@ -470,7 +536,7 @@ function returnToChase(camera, duration) {
   if (!camera?.userData) return;
   const s = camera.userData.followState;
   if (s && getCameraMode(camera) !== CameraMode.FOLLOW) {
-    startBlend(camera, duration);
+    startBlend(camera, duration, true);
     clearImpact(s);
     s.reset = true;
   }
@@ -551,7 +617,7 @@ export function presentReplay(camera, world, shot, seconds, eye, aim, fov, roll,
 
 // The flash covers the move from the winner's arena position to the stage.
 // Use the same compositor so the next transition starts at this exact pose.
-export function presentVictoryStage(camera, stage, lift, seconds, still) {
+export function presentVictoryStage(camera, stage, lift, seconds, still, results = 0) {
   const orbit = camera.userData.cinematicState;
   const s = camera.userData.followState;
   if (!orbit || !s || getCameraMode(camera) !== CameraMode.CINEMATIC_PODIUM) return;
@@ -564,52 +630,75 @@ export function presentVictoryStage(camera, stage, lift, seconds, still) {
   const half = Math.tan((37 - 5 * pull) * DEG2RAD / 2);
   // Leave the upper third for the title. Retain all four carts on narrow screens.
   s.aim.y += s.pos.distanceTo(s.aim) * half * .114 * pan;
-  const fov = 2 * Math.atan(half * Math.max(1, (16 / 9) / camera.aspect)) / DEG2RAD;
+  // Shift the optical center without moving the camera behind arena scenery.
+  // Match the receipt column / bottom sheet in results.css.
+  const stacked = camera.aspect <= 1.1;
+  const rail = stacked ? 0 : .34 * results;
+  const shiftY = (stacked ? -.225 : .055) * results;
+  const fit = Math.max(stacked ? 1 + 1.17 * results : 1, (16 / 9) / (camera.aspect * (1 - rail)));
+  const fov = 2 * Math.atan(half * fit) / DEG2RAD;
   stage.localToWorld(s.pos);
   stage.localToWorld(s.aim);
   present(camera, 0, Math.min(fov, 115), still ? 0 : -.032 * (1 - pan));
+  if (results && (orbit.rail !== rail || orbit.shiftY !== shiftY || orbit.aspect !== camera.aspect)) {
+    camera.setViewOffset(camera.aspect, 1, camera.aspect * rail / 2, -shiftY, camera.aspect, 1);
+    Object.assign(orbit, { rail, shiftY, aspect: camera.aspect });
+  }
 }
 
-export function beginDeathCamera(camera, deathWorldPos, waterY = null) {
+export function beginDeathCamera(camera, deathWorldPos, waterY = null, now = null) {
   const s = camera?.userData?.followState;
   if (!s || !finitePoint(deathWorldPos)) return;
-  startBlend(camera, 0.55);
+  const fall = s.fall;
+  startBlend(camera, fall ? .16 : .45);
   const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
   const lookTarget = new THREE.Vector3().copy(deathWorldPos);
   const driftEndPos = camera.position.clone().addScaledVector(forward, 2.5);
-  if (Number.isFinite(waterY) && lookTarget.y < waterY) {
+  if (fall) {
+    // The mesh stops at the explosion. Its physics body can keep falling.
+    if (Number.isFinite(waterY)) lookTarget.y = Math.max(lookTarget.y, waterY);
+    driftEndPos.copy(camera.position);
+    if (fall.hole || fall.center) {
+      lookTarget.x = s.aim.x;
+      lookTarget.z = s.aim.z;
+    }
+  } else if (Number.isFinite(waterY) && lookTarget.y < waterY) {
     lookTarget.y = waterY;
     driftEndPos.subVectors(camera.position, lookTarget);
     driftEndPos.y = 0;
     driftEndPos.clampLength(10, 20).add(lookTarget);
     driftEndPos.y = Math.max(camera.position.y, waterY + 8);
-  } else {
-    // A death plane can be tens of meters below the visible explosion.
-    if (s.falling) {
-      lookTarget.x = s.pivot.x;
-      lookTarget.z = s.pivot.z;
-    }
-    lookTarget.y = Math.max(lookTarget.y, driftEndPos.y - 8);
   }
-  if (Math.hypot(lookTarget.x - driftEndPos.x, lookTarget.z - driftEndPos.z) < 2) {
+  if (Math.hypot(lookTarget.x - driftEndPos.x, lookTarget.z - driftEndPos.z) < (fall ? .15 : 2)) {
     forward.y = 0;
     if (forward.lengthSq() < 1e-6) forward.set(0, 0, -1);
     forward.normalize();
-    driftEndPos.x = lookTarget.x - forward.x * 4;
-    driftEndPos.z = lookTarget.z - forward.z * 4;
+    const reach = fall ? .4 : 4;
+    driftEndPos.x = lookTarget.x - forward.x * reach;
+    driftEndPos.z = lookTarget.z - forward.z * reach;
   }
   camera.userData.cameraMode = CameraMode.DEATH;
   camera.userData.cinematicState = null;
-  camera.userData.deathState = { driftEndPos, lookTarget };
+  camera.userData.deathState = { driftEndPos, lookTarget, start: now, elapsed: 0 };
 }
 
-export function updateDeathCamera(camera, dt) {
+export function updateDeathCamera(camera, dt, now = null) {
   const state = camera.userData.deathState;
   if (!state) return;
   dt = seconds(dt);
   const s = camera.userData.followState;
   s.pos.copy(state.driftEndPos);
   s.aim.copy(state.lookTarget);
+  if (s.fall) {
+    // Hold the blast, then rise vertically out of the shaft BEFORE crossing
+    // the deck to the spawn. Use the shatter clock even during hit stop.
+    state.elapsed = Number.isFinite(now) && Number.isFinite(state.start)
+      ? Math.max(0, (now - state.start) / 1000) : state.elapsed + dt;
+    const quiet = s.steady || motionPreference?.matches;
+    const lift = smoothstep(state.elapsed, quiet ? .18 : .34, .94);
+    s.pos.y += Math.max(0, s.fall.floorY + 5 - s.pos.y) * lift;
+    s.aim.y += Math.max(0, s.fall.floorY - 2 - s.aim.y) * smoothstep(state.elapsed, .62, .98);
+  }
   present(camera, dt, camera.userData.baseFov);
 }
 

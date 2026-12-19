@@ -44,6 +44,23 @@ afterEach(() => {
 });
 
 describe("Top of the World", () => {
+  it.each([9 / 16, 1, 16 / 9, 32 / 9])("reserves room for results and restores the lens at %f", aspect => {
+    camera.aspect = aspect;
+    podium = createVictoryPodium(scene, camera, "slickrockDivide", 1, 0);
+    podium.update(3500, false, carts, slots, scores);
+    camera.updateMatrixWorld();
+    for (const column of stage().children) {
+      const p = column.localToWorld(new THREE.Vector3(0, 1.217, 0)).project(camera);
+      expect(Math.abs(p.x)).toBeLessThan(.97);
+      expect(Math.abs(p.y)).toBeLessThan(.97);
+      if (aspect > 1.1) expect(p.x).toBeLessThan(.32);
+      else expect(p.y).toBeGreaterThan(.1);
+    }
+    podium.dispose();
+    expect(camera.view?.enabled).toBe(false);
+    expect(camera.aspect).toBeCloseTo(aspect);
+  });
+
   it("pins the sudden-death winner, breaks other ties by slot and handles a draw", () => {
     expect(rankPodiumSlots(3, scores)).toEqual([3, 0, 1, 2]);
     expect(rankPodiumSlots("draw", {})).toEqual([0, 1, 2, 3]);

@@ -38,6 +38,11 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 2. Hold a controller button at the finish. Release it. Press once to skip the replay. Press again after the podium starts to show results. Check that the other player can watch both shots. Swap roles for the next match.
 3. Compare Steady Camera with the moving view. Listen for a clean stop on skip and a clear victory call. Check one KO and one hit without a KO. Check that the rematch clears the old shot.
 
+### CINE-06 · Falls and results
+
+1. On two PCs, alternate host and guest falls. Try a Red Rock Rim launch, the Cart Rave center hole, a Storerooms shaft and the Sundial splash. Watch the cart until it breaks apart. Check that the camera clears the deck before it moves to the new cart. Compare Steady Camera and reduced motion.
+2. Compare the four podium names and scores. Check each player's own finish, receipt, controller focus and rematch countdown. Skip on one screen. Confirm that the next countdown fills both screens.
+
 ### GAME-13 / GAME-14 · Classic combat
 
 1. Use Solo Classic with 80% turning and Steady Camera. Keep the default settings unchanged for other profiles.

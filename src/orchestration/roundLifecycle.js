@@ -598,9 +598,7 @@ function updateResultsOverlay() {
 
     const slotDisplayName = (slotIndex) => Netcode.getNetSlots()[slotIndex]?.name || `P${slotIndex + 1}`;
 
-    // * 7g: the headline is the PA callout ("THE STORE IS NOW CLOSED", set once
-    // * in initResultsOverlay); the per-round verdict lives on its own line and
-    // * the winner's color still drives --title-glow on the headline.
+    // The stage announces the winner. Keep the full verdict, including a tiebreak.
     const winnerIdx = roundState.winnerSlotIndex;
     if (winnerIdx === "draw") {
       verdict.textContent = "DRAW";
@@ -633,6 +631,20 @@ function updateResultsOverlay() {
     // * Winner pinned first explicitly — under Sudden Death they can
     // * hold a lower score than a fallen rival, so score-desc alone isn't enough.
     const rankedSlots = rankPodiumSlots(winnerIdx, scores);
+    if (victoryPodium) {
+      const rank = rankedSlots.indexOf(mySlotIdx);
+      const placed = rank >= 0 && typeof winnerIdx === "number";
+      resultsUi.kicker.textContent = rank < 0 ? "FINAL STANDINGS" :
+        (getIsNewPersonalBest() ? "NEW PERSONAL BEST" : slotDisplayName(mySlotIdx).toUpperCase())
+        + "  /  " + (scores[mySlotIdx] ?? 0) + " PTS";
+      title.textContent = placed ? ["VICTORY", "2ND PLACE", "3RD PLACE", "4TH PLACE"][rank]
+        : winnerIdx === "draw" ? "DRAW" : "ROUND COMPLETE";
+      title.style.setProperty("--title-glow", isLocalWinner ? "#ffe53d" : "#fff9ef");
+      if (winnerIdx === "draw") verdict.textContent = "NO WINNER";
+    } else {
+      title.textContent = "THE STORE IS NOW CLOSED";
+      resultsUi.kicker.textContent = "◆ ATTENTION SHOPPERS";
+    }
     // * 7g podium — one column per slot, block height by finish (design ratios
     // * 250/170/120/80 scaled to the panel). Winner reads magenta + crown, the
     // * local player cyan, everyone else a hairline.
@@ -841,7 +853,8 @@ function updateResultsOverlay() {
       panel,
       title,
       verdict,
-      scoreRows,
+      // Keep the accessible standings without a second count-up over the stage.
+      scoreRows: victoryPodium ? [] : scoreRows,
       receiptLines,
       playAgain,
       mainMenuBtn,

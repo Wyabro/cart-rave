@@ -1652,6 +1652,9 @@ export function bootGameSystems(ctx) {
     CameraMod.updateCamera(camera, target, dt, pos, rot, level.world,
       settingsStore.getState().steadyCamera, id === "zanzibar", {
         now, nearEdge, carts: refs.allCartsRef, zone: getBlueLightView(),
+        arena: id, waterY: getWaterDeathSurfaceY(),
+        holes: id === "backrooms" && pos.y < 0 ? Simulation.getLevelHazards() : null,
+        centerRadius: CONFIG.record.innerRadius,
         suddenDeath: GameState.getRoundState().isSuddenDeath,
         floorY: Simulation.sampleZoneFloorY(pos.x, pos.z) ?? 0,
         groundReach: CONFIG.cart.size.y / 2 + 0.55,
@@ -1847,10 +1850,10 @@ export function bootGameSystems(ctx) {
       if (CameraMod.getCameraMode(camera) !== CameraMod.CameraMode.DEATH) {
         const deathPos = localCart._shatterDeathPos;
         if (deathPos) {
-          CameraMod.beginDeathCamera(camera, deathPos, getWaterDeathSurfaceY());
+          CameraMod.beginDeathCamera(camera, deathPos, getWaterDeathSurfaceY(), now);
         }
       }
-      CameraMod.updateDeathCamera(camera, dt);
+      CameraMod.updateDeathCamera(camera, dt, now);
     } else if (localCart?.isSuddenDeathSpectator) {
       // * Spectator camera: local cart was knocked out during Sudden Death.
       // * Follow a tied cart (prefer human if available) so the player can watch the 1v1.

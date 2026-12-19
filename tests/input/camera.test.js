@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { PerspectiveCamera, Quaternion, Vector3 } from "three";
-import { beginDeathCamera, endDeathCamera, initCameraFollow, updateCamera, getCinematicCountdownWarmupPose } from "../../src/camera.js";
+import { beginDeathCamera, updateDeathCamera, endDeathCamera, initCameraFollow, updateCamera, getCinematicCountdownWarmupPose } from "../../src/camera.js";
 import { CONFIG } from "../../src/config.js";
 
 it.each([30, 60, 120])("keeps a tumbling cart framed and returns behind it at %i Hz", hz => {
@@ -106,6 +106,82 @@ it("widens the chase view at nitro speed and stays above the rim during a vertic
     expect(moving.quaternion.length()).toBeCloseTo(1);
   }
   expect(moving.fov - normal.fov).toBeLessThan(1);
+});
+
+it.each([30, 60, 120])("keeps the falling cart and its explosion framed at %i Hz", hz => {
+  const cam = new PerspectiveCamera(55, 16 / 9);
+  initCameraFollow(cam, CONFIG.camera);
+  const q = new Quaternion();
+  const pos = new Vector3(-22, 0, -28);
+  const ctx = { arena: "slickrockDivide", floorY: 0 };
+  const cart = { body: { linvel: () => ({ x: -8, y: -31, z: 1 }) } };
+  for (let i = 0; i <= 2 * hz; i++) {
+    const t = i / hz;
+    pos.set(-22 - 8 * t, -15.5 * t * t, -28 + t);
+    q.setFromAxisAngle(new Vector3(1, 0, 0), t * 10);
+    const before = cam.quaternion.clone();
+    updateCamera(cam, cart, 1 / hz, pos, q, null, false, false, ctx);
+    if (i) expect(before.angleTo(cam.quaternion)).toBeLessThan(.6);
+    if (pos.y < -6) {
+      cam.updateMatrixWorld();
+      const center = pos.clone().project(cam);
+      expect(Math.max(Math.abs(center.x), Math.abs(center.y))).toBeLessThan(.25);
+      expect(center.z).toBeLessThan(1);
+    }
+  }
+  expect(cam.position.distanceTo(pos)).toBeLessThan(12);
+  beginDeathCamera(cam, pos, null, 1000);
+  updateDeathCamera(cam, .22, 1220);
+  expect(cam.userData.followState.aim.distanceTo(pos)).toBeLessThan(.01);
+  updateDeathCamera(cam, 0, 1960);
+  expect(cam.position.y).toBeGreaterThan(3);
+  endDeathCamera(cam);
+  for (let i = 0; i < hz; i++) {
+    updateCamera(cam, cart, 1 / hz, new Vector3(21, 2, 0), new Quaternion(), null, false, false, ctx);
+    expect(cam.position.y).toBeGreaterThan(0);
+  }
+  expect(cam.userData.followState.fall).toBeNull();
+});
+
+it.each([
+  ["classicRecord", 1, 0, null],
+  ["backrooms", 23, 20, null],
+  ["zanzibar", -40, 0, -6],
+])("protects the %s shaft or waterline with a steady horizon", (arena, x, z, waterY) => {
+  const cam = new PerspectiveCamera(65, 9 / 16);
+  initCameraFollow(cam, CONFIG.camera);
+  const ctx = { arena, floorY: 0, centerRadius: 3.63, waterY,
+    holes: { squareHoles: [{ x: 20, z: 20 }], squareHalf: 4.25 } };
+  for (let i = 0; i < 50; i++) {
+    const p = new Vector3(x, -i / 2, z);
+    updateCamera(cam, null, 1 / 60, p, new Quaternion(), null, true, false, ctx);
+    expect(cam.quaternion.length()).toBeCloseTo(1);
+    expect(cam.userData.followState.roll).toBe(0);
+    if (waterY != null) expect(cam.position.y).toBeGreaterThan(waterY);
+    if (cam.position.y < 0 && arena === "classicRecord") expect(Math.hypot(cam.position.x, cam.position.z)).toBeLessThan(3.63);
+    if (cam.position.y < 0 && arena === "backrooms") expect(Math.max(Math.abs(cam.position.x - 20), Math.abs(cam.position.z - 20))).toBeLessThan(4.25);
+  }
+});
+
+it("clears the shaft before crossing the floor on an early guest respawn", () => {
+  const cam = new PerspectiveCamera(55, 16 / 9);
+  initCameraFollow(cam, CONFIG.camera);
+  const ctx = { arena: "classicRecord", centerRadius: 3.63, floorY: 0 };
+  const q = new Quaternion();
+  const p = new Vector3(0, -48, 0);
+  updateCamera(cam, null, 1 / 60, p, q, null, false, false, ctx);
+  beginDeathCamera(cam, p);
+  updateDeathCamera(cam, .1);
+  endDeathCamera(cam);
+  expect(cam.position.y).toBeLessThan(-30);
+  for (let i = 0; i < 60; i++) {
+    updateCamera(cam, null, 1 / 60, new Vector3(21, 1, 0), q, null, false, false, ctx);
+    if (cam.position.y < 0) expect(Math.hypot(cam.position.x, cam.position.z)).toBeLessThan(3.63);
+  }
+  // The lens can still move by 15 mm at idle. The follow anchor must settle.
+  expect(cam.userData.followState.anchor.x).toBeCloseTo(21);
+  expect(Math.abs(cam.position.x - 21)).toBeLessThanOrEqual(.015);
+  expect(cam.userData.followState.transition).toBeNull();
 });
 
 it("drops the launch direction on respawn even while the hold is active", () => {
