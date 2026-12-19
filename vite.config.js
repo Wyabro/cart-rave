@@ -187,7 +187,8 @@ export default defineConfig(({ mode }) => ({
     // * sync with tools/lib/harness.mjs CLIENT_PORT.
     port: 4000,
     host: "127.0.0.1",
-    open: true,
+    // Test servers must not open tabs in the user's browser. Use --open manually.
+    open: false,
     // * Pre-transform entry files so first load is less likely to reset mid-flight.
     // * Paths follow the ui/ levels/ layout (menu lived at src/cart-rave-menu.js before).
     warmup: {
