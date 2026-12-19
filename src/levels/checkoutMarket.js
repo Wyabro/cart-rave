@@ -31,12 +31,13 @@ function lettering(parts,part,shop,name,y,ink){
 
 export function market({shops,part,batch,canvas,paint,shade,ads,economy}){
   const cream=0xffedbd,teal=0x145455,red=0xc93243,gold=0xf8af32;
-  const walls=[],goods=[],letters=[],glass=[],lights=[],props=[],roofs=[],domes=[],blades=[],shadows=[];
+  const walls=[],goods=[],letters=[],glass=[],lights=[],props=[],roofs=[],domes=[],blades=[],shadows=[],eaves=[];
   const names=["BAKERY","FRESH FRUIT","DAIRY","CORNER MARKET","PANTRY"];
   const colors=[red,cream,teal,gold,0xef8452];
   const identity=new T.Object3D();
   for(const [i,shop] of shops.entries()){
     const h=shop.userData.shopHeight,y=h*.49,type=Math.floor(i/2)%5;
+    part(eaves,shop,.22,h*.66-1.18,4.79,12.5,2.25,1,0xffffff);
     if(i%2===0){
       part(walls,shop,0,h-1.15,3.59,9.62,2.28,.18,cream);
       lettering(letters,part,shop,names[type],h-1.14,teal);
@@ -93,7 +94,14 @@ export function market({shops,part,batch,canvas,paint,shade,ads,economy}){
     c.transform(1,0,-.6,1,0,0);c.fillStyle="#fff7df49";
     for(const x of [64,182,203])c.fillRect(x,0,x===182?16:5,h);
   });
-  batch(new T.PlaneGeometry(),new T.MeshStandardMaterial({map:pane,transparent:true,depthWrite:false,roughness:.18}),glass);
+  const overhang=canvas(16,128,(c,w,h)=>{
+    const g=c.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,"#311625ac");g.addColorStop(.58,"#31162556");g.addColorStop(1,"#33234200");
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+  });
+  batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:overhang,transparent:true,depthWrite:false}),eaves);
+  batch(new T.PlaneGeometry(),new T.MeshStandardMaterial({map:pane,emissive:0xffac4f,emissiveIntensity:.42,
+    transparent:true,depthWrite:false,roughness:.18}),glass);
   batch(cube(),new T.MeshBasicMaterial({toneMapped:false}),lights);
   batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false,opacity:.55}),shadows);
   // The sunward side of the roofline alternates cupolas, chimneys and steps.

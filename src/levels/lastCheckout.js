@@ -309,10 +309,10 @@ export function initLastCheckout(scene, world, config, options = {}) {
   bell.add(striker);
   box(striker, -0.63, 0, 0, 1.26, 0.16, 0.16, 0x37434d);
   box(striker, -1.33, 0, 0, 0.42, 0.48, 0.48, 0x37434d);
-  const light = new T.HemisphereLight(0xc1e4ff, 0x769ab2, 0.96);
+  const light = new T.HemisphereLight(0xbadeff, 0x708ab2, 0.83);
   root.add(light);
-  const sun = new T.DirectionalLight(0xffbf76, 2.059);
-  sun.position.set(-12, 23, 9);
+  const sun = new T.DirectionalLight(0xffce88, 2.65);
+  sun.position.set(-17, 18, 12);
   root.add(sun);
   const previousHole = config.record.centerHole;
   config.record.centerHole = {enabled: false};
@@ -322,6 +322,8 @@ export function initLastCheckout(scene, world, config, options = {}) {
   scene.background = new T.Color(0x94becb);
   scene.add(root);
   const finish = finishCheckout(root, lanes);
+  const scanLight = finish.economy ? null : new T.PointLight(0xff5340, 6, 9, 2);
+  if (scanLight) root.add(scanLight);
   let warnedDirection = 0;
   // * One phase solve per distinct round second. `update` asks for it once a frame and
   // * `applySurfaceMotion` asks once per cart per physics step — solving it per cart was an
@@ -437,6 +439,10 @@ export function initLastCheckout(scene, world, config, options = {}) {
     art.update(now);
     scanner.beam.position.z = Math.sin(seconds * 1.35) * (LANE - 0.9);
     scanner.glow.position.z = scanner.beam.position.z;
+    if (scanLight) {
+      scanLight.position.set(0, 1.6, scanner.beam.position.z);
+      scanLight.intensity = 6 + scanner.glow.material.opacity * 13;
+    }
     const warningTime = WARNING_SECONDS - phase.remaining;
     if (warningTime < 0) {
       warnedDirection = 0;

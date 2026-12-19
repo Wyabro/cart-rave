@@ -44,9 +44,20 @@ export function finishCheckout(root, lanes) {
         c.fillStyle=sky;c.fillRect(0,0,w,h);
         c.transform(1,0,-.43,1,0,0);
         const fade=c.createLinearGradient(0,0,0,h);
-        fade.addColorStop(0,"#fff1bf05");fade.addColorStop(.36,"#ffefc15a");fade.addColorStop(.82,"#fffbd600");
-        c.fillStyle=fade;c.filter="blur("+Math.round(w*.012)+"px)";
+        fade.addColorStop(0,"#fff1bf15");fade.addColorStop(.36,"#fff3c394");fade.addColorStop(.82,"#fffbd600");
+        c.fillStyle=fade;c.filter="blur("+Math.round(w*.006)+"px)";
         for(let j=0;j<4;j++)c.fillRect(w*(.43+.115*j),.06*h,.096*w,.78*h);
+      c.restore();
+      // The casing shades the tile edges. Leave the printed corners transparent.
+      c.save();
+      c.resetTransform();
+      c.globalCompositeOperation="source-atop";
+      for(let side=0;side<4;side++){
+        const rim=c.createLinearGradient(0,0,0,h*.09);
+        rim.addColorStop(0,"#142942b0");rim.addColorStop(.26,"#18294945");rim.addColorStop(1,"#13213b00");
+        c.fillStyle=rim;c.fillRect(0,0,w,h*.09);
+        c.translate(w,0);c.rotate(Math.PI/2);
+      }
       c.restore();
     }
   }
@@ -291,5 +302,5 @@ export function finishCheckout(root, lanes) {
     shadows.visible=shadows.count>0;
     if(shadows.visible)shadows.instanceMatrix.needsUpdate=true;
   }
-  return {frame,dispose(){paper.dispose();for(const r of resources)r.dispose();}};
+  return {frame,economy,dispose(){paper.dispose();for(const r of resources)r.dispose();}};
 }

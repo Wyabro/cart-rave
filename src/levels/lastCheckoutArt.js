@@ -692,6 +692,22 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
           i === 4 ? TEAL : cream, 0.23, 0.43);
       }
     }
+    // Two shared strips of baked shadows under the raised keys.
+    const keyShade = texture(576, 64, ctx => {
+      for (let i = 0; i < 9; i++) {
+        const x = i * 64 + 35;
+        const fade = ctx.createRadialGradient(x, 30, 14, x, 30, 33);
+        fade.addColorStop(0, "#310e22ea");
+        fade.addColorStop(1, "#310e2200");
+        ctx.fillStyle = fade;
+        ctx.fillRect(64 * i, 0, 64, 64);
+      }
+    });
+    const shadowStrip = new T.MeshBasicMaterial({map:keyShade.map, transparent:true, depthWrite:false});
+    const stripGeo = new T.PlaneGeometry(19.17, 1.75);
+    for (const [y, depth] of [[2.62, 3.72], [2.70, 1.86]]) {
+      mesh(cabinet, stripGeo, shadowStrip, 0, y, depth).rotation.x = -Math.PI / 2;
+    }
     const numerals = texture(576, 64, ctx => {
       ctx.clearRect(0, 0, 576, 64);
       for (let i = 0; i < 9; i++) print(ctx, String(i + 1), 32 + i * 64, 50, 52, "#243236", "monospace");
@@ -744,9 +760,17 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
       polygon(ctx, "#e2fff81c", [294, 0], [350, 0], [0, 463], [0, 405]);
       polygon(ctx, "#0d2a3338", [512, 0], [512, 240], [240, 512], [0, 512]);
     });
-    label(art, 0, 0.034, 0, inset, inset, glass.map, true);
-    const glow = mesh(art, new T.PlaneGeometry(inset, 0.66),
-      new T.MeshBasicMaterial({ color: 0xffb0a8, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }),
+    const plate = label(art, 0, 0.034, 0, inset, inset, glass.map, true);
+    plate.material.roughness = 0.17;
+    plate.material.envMapIntensity = 1.4;
+    const bloom = texture(8, 128, ctx => {
+      const g = ctx.createLinearGradient(0, 0, 0, 128);
+      for (const [v,a] of [[0,0],[.35,.23],[.5,1],[.65,.23],[1,0]]) g.addColorStop(v,"rgba(255,108,76,"+a+")");
+      ctx.fillStyle = g;
+      ctx.fillRect(0,0,8,128);
+    });
+    const glow = mesh(art, new T.PlaneGeometry(inset, 1.4),
+      new T.MeshBasicMaterial({ map:bloom.map, blending:T.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }),
       0, 0.040, 0);
     glow.rotation.x = -Math.PI / 2;
     const beam = mesh(art, new T.PlaneGeometry(inset, 0.14),
