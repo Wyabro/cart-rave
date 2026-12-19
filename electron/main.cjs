@@ -157,12 +157,18 @@ function createMainWindow(flags) {
     }
   });
 
-  win.on("focus", () => {
-    win.webContents.send("desktop:focus-change", true);
-  });
-  win.on("blur", () => {
-    win.webContents.send("desktop:focus-change", false);
-  });
+  // Windows can minimize a focused window without sending blur. Treat
+  // that as focus loss even when Chromium keeps the renderer active.
+  let lastFocus;
+  function reportFocus(focused) {
+    if (focused === lastFocus) return;
+    lastFocus = focused;
+    win.webContents.send("desktop:focus-change", focused);
+  }
+  win.on("focus", () => reportFocus(!win.isMinimized()));
+  win.on("blur", () => reportFocus(false));
+  win.on("minimize", () => reportFocus(false));
+  win.on("restore", () => reportFocus(win.isFocused()));
   win.on("enter-full-screen", () => {
     win.webContents.send("desktop:fullscreen-change", true);
   });

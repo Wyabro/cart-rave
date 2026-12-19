@@ -604,7 +604,7 @@ export function dismissInitialBootSplash() {
         revealAppShell();
         // * Cap-200: commitMenuHiddenForGame may have already CartRave.hide()'d;
         // * unconditional show() resurrects DOM while menuVisible stays false (false green).
-        if (shouldBootRevealMenu()) window.CartRave?.show?.();
+        if (shouldBootRevealMenu()) window.CartRave?.show?.({ fromBootSplash: true });
         if (splash) splash.remove();
         storageSet(STORAGE_KEYS.bootSeen, "1");
         markBootPhase("boot-splash-dismissed", {

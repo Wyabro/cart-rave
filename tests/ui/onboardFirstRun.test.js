@@ -35,10 +35,10 @@ function fnBody(src, name) {
 
 /** Body of an object method `name() { ... }` in the menu API. */
 function methodBody(src, name) {
-  const start = src.indexOf(`${name}() {`);
+  const start = src.search(new RegExp(`^\\s*${name}\\([^)]*\\) \\{`, "m"));
   if (start < 0) return "";
   let depth = 0;
-  for (let i = src.indexOf("{", start); i < src.length; i += 1) {
+  for (let i = src.indexOf("{", src.indexOf(")", start)); i < src.length; i += 1) {
     if (src[i] === "{") depth += 1;
     else if (src[i] === "}") {
       depth -= 1;

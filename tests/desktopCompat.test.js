@@ -48,6 +48,33 @@ describe("PORT-02A outdated-client update prompt", () => {
     delete window.__cartClashDesktop;
   });
 
+  it("keeps Tab inside the update prompt and restores focus after repeated prompts", () => {
+    const opener = document.createElement("button");
+    document.body.appendChild(opener);
+    const press = (key, shiftKey = false) =>
+      window.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, cancelable: true }));
+    try {
+      opener.focus();
+      showOutdatedClientPrompt();
+      showOutdatedClientPrompt();
+      const action = document.getElementById("cr-update-prompt-action");
+      const close = document.getElementById("cr-update-prompt-dismiss");
+      expect(document.activeElement).toBe(action);
+      expect(press("Tab")).toBe(false);
+      expect(document.activeElement).toBe(close);
+      expect(press("Tab", true)).toBe(false);
+      expect(document.activeElement).toBe(action);
+      expect(press("Escape")).toBe(false);
+      expect(document.activeElement).toBe(opener);
+      expect(press("Tab")).toBe(true);
+      showOutdatedClientPrompt();
+      document.getElementById("cr-update-prompt-dismiss").click();
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      opener.remove();
+    }
+  });
+
   it("shows browser reload prompt when not running in desktop shell", () => {
     showOutdatedClientPrompt({ clientVersion: PROTOCOL_VERSION, serverVersion: PROTOCOL_VERSION + 1 });
     const modal = document.getElementById("cr-update-prompt");

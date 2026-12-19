@@ -130,7 +130,7 @@ The commits identify the tested changes. Verify ancestry before use. A branch re
 | NIGHT-RAMP-01 | codex/arena-art-review | 153046de | docs/planning/night-ramp-fix.md | 80/80 routes and 12/12 guards on this candidate. Check physical controls. |
 | ARENA-ART-REVIEW | codex/arena-art-review | c5d38f0a | docs/planning/arena-review-5f03ecf3.md | Five arenas and eight baskets on one PC. Check real devices. |
 | GFX-ROOM / mid61 | codex/mid61 | 0d880bae | docs/planning/gfx-room-hud.md | Neither 61 s gap repeated. See the later full-round checks above. |
-| STEAM-PLAY | codex/arena-coverage | 9f7095cf | TASKS.md | Review desktop changes and Blue Light award tests. Check physical devices. |
+| STEAM-PLAY | codex/arena-coverage | 9f7095cf | TASKS.md | Integrated for PLAYTEST-01. Focus, saves, updates, controller return and [Blue Light award tests](docs/planning/friends-rules.md). Check physical devices. |
 | STEAM-STORE | codex/store-licenses | cf64a820 | docs/planning/store-media.md | Credits, notices and five screenshots. Verify rights before submission. |
 
 ### Open issues

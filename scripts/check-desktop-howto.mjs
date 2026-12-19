@@ -1,0 +1,149 @@
+// Run after npm run desktop:pack. Virtual standard controller, no physical device required.
+import assert from "node:assert/strict";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { _electron } from "playwright";
+
+const manifest = JSON.parse(await readFile("release/FROZEN_COMPARISON.json", "utf8"));
+const profile = await mkdtemp(resolve(tmpdir(), "cart-clash-pad-"));
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+const app = await _electron.launch({
+  executablePath: resolve(manifest.artifacts.executable),
+  args: ["--user-data-dir=" + profile, "--party=127.0.0.1:8899", "--diag=1", "--mute-audio"],
+  env,
+});
+try {
+  const page = await app.firstWindow();
+  page.setDefaultTimeout(20000);
+  await page.waitForFunction(() => window.__cartRaveBootstrapped);
+  assert.equal(await page.evaluate(async () => (await window.__cartClashDesktop.getInfo()).packaged), true);
+  assert.ok(await page.evaluate(hash => Array.from(document.scripts).some(s => s.src.includes(hash)), manifest.bundle));
+  const url = new URL(page.url());
+  url.searchParams.set("nettest", "1");
+  await page.goto(url.href);
+  await page.waitForFunction(() => window.__ccTest?.ready);
+  await page.waitForSelector("#cr-boot-splash", { state: "detached" });
+  await page.waitForFunction(() => performance.getEntriesByName("cr:world-ready").length > 0);
+  await page.evaluate(() => {
+    const pad = {
+      id: "QA standard controller", index: 0, connected: true, mapping: "standard", timestamp: 1,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+    };
+    const pads = [pad, null, null, null];
+    Object.defineProperty(navigator, "getGamepads", { value: () => pads.slice() });
+    window.changePad = (index, connected) => {
+      const current = pads[index];
+      current.connected = connected;
+      const event = new Event(connected ? "gamepadconnected" : "gamepaddisconnected");
+      Object.defineProperty(event, "gamepad", { value: current });
+      window.dispatchEvent(event);
+    };
+    window.reconnectPad = index => {
+      // Leave the disconnected device in slot zero with its old inputs.
+      pads[index] = { ...structuredClone(pad), index, axes: [0, 1, 0, 0] };
+      window.changePad(index, true);
+    };
+    window.changePad(0, true);
+  });
+  const A = 0, B = 1, DOWN = 13;
+  const press = index => page.evaluate(async button => {
+    const pad = navigator.getGamepads()[0];
+    for (const pressed of [true, false]) {
+      pad.buttons[button] = { pressed, touched: pressed, value: Number(pressed) };
+      pad.timestamp++;
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }
+  }, index);
+  const focus = () => page.evaluate(() => document.activeElement.dataset.action || document.activeElement.id);
+  for (let i = 0; i < 12 && await focus() !== "howto"; i++) {
+    await press(DOWN);
+    console.log("Down", await focus());
+  }
+  assert.equal(await focus(), "howto");
+  await press(A);
+  const screen = page.locator("#cr-howto-screen");
+  await screen.waitFor();
+  await page.locator("#cr-howto-back").click({ trial: true });
+  await press(B);
+  await screen.waitFor({ state: "hidden" });
+  assert.equal(await focus(), "howto");
+  await press(A);
+  await screen.waitFor();
+  const slides = screen.locator(".cr-howto-slide");
+  assert.equal(await slides.count(), 8);
+  for (let i = 0; i < 8; i++) {
+    assert.ok(await slides.nth(i).isVisible(), "Missing slide " + i);
+    assert.equal(await focus(), "cr-howto-done");
+    await press(A);
+  }
+  await screen.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => window.__ccDiag?.snapshot("round")?.phase === "running", null, { timeout: 60000 });
+  const round = await page.evaluate(() => window.__ccDiag.snapshot("round"));
+
+  assert.equal(round.mode, "solo");
+  const start = await page.evaluate(() => {
+    const state = window.__ccTest.getState();
+    return state.carts.find(c => c.slot === state.localSlotIndex);
+  });
+  assert.equal(start.isNpc, false);
+  const drive = (index, x, y, held) => page.evaluate(({ index, x, y, held }) => {
+    const pad = navigator.getGamepads()[index];
+    pad.axes = [x, y, 0, 0];
+    pad.buttons[7] = { pressed: held, touched: held, value: Number(held) };
+    pad.timestamp++;
+  }, { index, x, y, held });
+  const waitNeutral = () => page.waitForFunction(() => {
+    const { forward, turn, boostHeld } = window.__ccTest.getState().axis;
+    return forward === 0 && turn === 0 && !boostHeld;
+  }, null, { timeout: 5000 });
+  await drive(0, 0, -1, false);
+  await page.waitForFunction(origin => {
+    const state = window.__ccTest.getState();
+    const cart = state.carts.find(c => c.slot === origin.slot);
+    return state.phase === "running" && state.axis.forward > 0.9 && cart &&
+      Math.hypot(cart.x - origin.x, cart.z - origin.z) >= 2;
+  }, start, { timeout: 5000 });
+  await drive(0, 0, 0, false);
+  await waitNeutral();
+  // Hold the right trigger across disconnect. Reverse on the new device
+  // proves polling resumed before we check suppression of the held boost.
+  await drive(0, 0.6, -0.8, true);
+  await page.waitForFunction(() => {
+    const { forward, turn, boostHeld } = window.__ccTest.getState().axis;
+    return forward > 0 && turn < 0 && boostHeld;
+  }, null, { timeout: 5000 });
+  await page.evaluate(() => window.changePad(0, false));
+  await waitNeutral();
+  // Check subsequent polls too. A synchronous reset alone can hide a stale device.
+  const samples = await page.evaluate(async () => {
+    const axes = [];
+    for (let i = 0; i < 4; i++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      axes.push(window.__ccTest.getState().axis);
+    }
+    return axes;
+  });
+  for (const axis of samples) assert.deepEqual(axis, { forward: 0, turn: 0, boostHeld: false });
+  await page.evaluate(() => window.reconnectPad(1));
+  await page.waitForFunction(() => window.__ccTest.getState().axis.forward < -0.9);
+  assert.equal(await page.evaluate(() => window.__ccTest.getState().axis.boostHeld), false);
+  await drive(1, 0, 0, false);
+  await waitNeutral();
+  await drive(1, -0.6, -0.8, true);
+  await page.waitForFunction(() => {
+    const { forward, turn, boostHeld } = window.__ccTest.getState().axis;
+    return forward > 0 && turn > 0 && boostHeld;
+  }, null, { timeout: 5000 });
+  await drive(1, 0, 0, false);
+  await waitNeutral();
+  const after = await page.evaluate(() => window.__ccDiag.snapshot("round"));
+  assert.equal(after.phase, "running");
+  assert.equal(after.startedAtMs, round.startedAtMs);
+  assert.equal(after.localSlotIndex, round.localSlotIndex);
+  console.log("Controller passed", manifest.bundle, round.levelId, "Back, eight pages, Solo, drive, reconnect and boost release");
+} finally {
+  await app.close();
+}

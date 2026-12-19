@@ -13,7 +13,9 @@ import { isDesktopRuntime } from "../utils/desktopBridge.js";
 const OVERLAY_ID = "cr-update-prompt";
 
 /** @type {((e: KeyboardEvent) => void) | null} */
-let _escapeHandler = null;
+let _keyHandler = null;
+/** @type {HTMLElement | null} */
+let _opener = null;
 
 /**
  * Dismisses the update prompt if currently visible.
@@ -21,10 +23,13 @@ let _escapeHandler = null;
 export function hideOutdatedClientPrompt() {
   if (typeof document === "undefined") return;
   document.getElementById(OVERLAY_ID)?.remove();
-  if (_escapeHandler && typeof window !== "undefined") {
-    window.removeEventListener("keydown", _escapeHandler);
-    _escapeHandler = null;
+  if (_keyHandler && typeof window !== "undefined") {
+    window.removeEventListener("keydown", _keyHandler, true);
+    _keyHandler = null;
   }
+  const opener = _opener;
+  _opener = null;
+  if (opener?.isConnected) opener.focus({ preventScroll: true });
 }
 
 /**
@@ -36,6 +41,7 @@ export function showOutdatedClientPrompt(info = {}) {
   if (typeof document === "undefined") return;
   hideOutdatedClientPrompt();
 
+  _opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const desktop = isDesktopRuntime();
   const clientV = typeof info?.clientVersion === "number" ? info.clientVersion : null;
   const serverV = typeof info?.serverVersion === "number" ? info.serverVersion : null;
@@ -169,11 +175,16 @@ export function showOutdatedClientPrompt(info = {}) {
 
   primaryBtn.focus();
 
-  _escapeHandler = (e) => {
-    if (e.key === "Escape") {
+  _keyHandler = (e) => {
+    if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      // With two buttons, both directions move to the other button.
+      (document.activeElement === primaryBtn ? dismissBtn : primaryBtn).focus();
+    } else if (e.key === "Escape") {
+      e.stopPropagation();
       e.preventDefault();
       hideOutdatedClientPrompt();
     }
   };
-  window.addEventListener("keydown", _escapeHandler);
+  window.addEventListener("keydown", _keyHandler, true);
 }

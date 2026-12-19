@@ -3476,7 +3476,10 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       disposeMenuLogo3d();
       if (root) root.style.display = 'none';
     },
-    show() {
+    show({ fromBootSplash = false } = {}) {
+      // initMenu already presented the menu. A player can open a panel during
+      // the splash fade. Replaying the entrance would dismiss it and steal focus.
+      if (fromBootSplash && isMenuOverlayOpen()) return;
       closeCustomizeScreen();
       closeHowToScreen();
       closeChallengesScreen();
