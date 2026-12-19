@@ -9,6 +9,9 @@ const podium = (live, overrides = {}) => ({
   attemptId: live.id, levelId: live.levelId, mode: "solo", slots: roster, playerSlot: 0,
   winner: 1, scores: [3, 5, 2, 1], ...overrides,
 });
+const ko = (live, overrides = {}) => ({
+  attemptId: live.id, playerSlot: 0, attackerSlot: 0, victimSlot: 1, slots: roster, eventId: 123.45, ...overrides,
+});
 
 async function openTab() {
   vi.resetModules();
@@ -125,6 +128,80 @@ describe("Produce Problems session", () => {
       expect(tab.getCupScreenModel().matches[0].place).toBe(2);
       expect(tab.getCupScreenModel().difficulty).toBe("medium");
     }
+  });
+
+  it("credits only the player's real KOs of Karen and saves each event once with the accepted result", async () => {
+    const cup = await openTab();
+    const live = cup.launchCupMatch(0);
+    for (const invalid of [
+      { attemptId: "stale" }, { playerSlot: -1 }, { attackerSlot: null }, { attackerSlot: 2 },
+      { victimSlot: 0 }, { victimSlot: 2 }, { slots: [] }, { eventId: null }, { eventId: "  " }, { eventId: NaN },
+    ]) expect(cup.recordCupKO(ko(live, invalid))).toBe(false);
+    expect(cup.recordCupKO(ko(live))).toBe(true);
+    expect(cup.recordCupKO(ko(live, { eventId: "123.45" }))).toBe(false);
+    expect(cup.recordCupKO(ko(live, { eventId: "fall-2" }))).toBe(true);
+    expect(cup.getCupTraits()).toEqual({ complaints: 2, imitation: 0 });
+    expect((await openTab()).getCupTraits()).toEqual({ complaints: 0, imitation: 0 });
+    cup.recordCupPodium(podium(live, { mode: "friends" }));
+    cup.recordCupPodium(podium(live));
+    cup.recordCupPodium(podium(live));
+    expect(cup.recordCupKO(ko(live, { eventId: "late" }))).toBe(false);
+    expect(cup.getCupTraits()).toEqual({ complaints: 2, imitation: 1 });
+    cup.leaveCupMatch();
+    const restored = await openTab();
+    expect(restored.getCupTraits()).toEqual({ complaints: 2, imitation: 1 });
+    expect(restored.getCupScreenModel().reaction.text).toContain("Complaint #2.");
+    const retry = restored.launchCupMatch(0);
+    const slots = [roster[3], roster[2], roster[0], roster[1]];
+    expect(restored.recordCupKO(ko(retry, { slots, playerSlot: 2, attackerSlot: 2, victimSlot: 3 }))).toBe(true);
+    restored.recordCupPodium(podium(retry, { slots, playerSlot: 2, scores: [1, 7, 0, 2] }));
+    restored.leaveCupMatch();
+    expect(restored.getCupScreenModel().matches[0].place).toBe(2);
+    expect((await openTab()).getCupTraits()).toEqual({ complaints: 3, imitation: 1 });
+  });
+
+  it("drops pending paperwork on draw, restart, replacement or exit", async () => {
+    const cup = await openTab();
+    const live = cup.launchCupMatch(0);
+    cup.recordCupKO(ko(live));
+    cup.resetCupIncidents("foreign");
+    expect(cup.getCupTraits().complaints).toBe(1);
+    cup.resetCupIncidents(live.id);
+    expect(cup.getCupTraits().complaints).toBe(0);
+    expect(cup.recordCupKO(ko(live))).toBe(true);
+    cup.recordCupPodium(podium(live, { winner: "draw" }));
+    expect(cup.getCupTraits().complaints).toBe(0);
+    cup.leaveCupMatch();
+    cup.recordCupKO(ko(cup.launchCupMatch(0)));
+    cup.leaveCupMatch();
+    expect(cup.getCupTraits().complaints).toBe(0);
+    const replaced = cup.launchCupMatch(0);
+    cup.recordCupKO(ko(replaced));
+    const next = await openTab();
+    const current = next.launchCupMatch(0);
+    cup.recordCupPodium(podium(replaced));
+    cup.leaveCupMatch();
+    next.recordCupPodium(podium(current));
+    expect((await openTab()).getCupTraits()).toEqual({ complaints: 0, imitation: 1 });
+  });
+
+  it("derives Kevin's imitation from old and new head-to-head results including deliberate retries", async () => {
+    const cup = await openTab();
+    for (let i = 1; i <= 7; i++) {
+      const live = cup.launchCupMatch(0);
+      expect(live.retry).toBe(i > 1);
+      cup.recordCupPodium(podium(live));
+      cup.leaveCupMatch();
+      expect(cup.getCupTraits()).toEqual({ complaints: 0, imitation: Math.min(i, 5) });
+    }
+    for (const key of [STORAGE_KEYS.cupSaveA, STORAGE_KEYS.cupSaveB]) {
+      const record = JSON.parse(localStorage.getItem(key));
+      delete record.data.memories.complaints;
+      localStorage.setItem(key, JSON.stringify(record));
+    }
+    const legacy = await openTab();
+    expect(legacy.getCupTraits()).toEqual({ complaints: 0, imitation: 5 });
+    expect(legacy.getCupScreenModel().matches[0].place).toBe(2);
   });
 
   it("keeps the live result when another tab changes the next difficulty", async () => {

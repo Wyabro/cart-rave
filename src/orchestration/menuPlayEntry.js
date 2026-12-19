@@ -2,6 +2,7 @@ import { isCheckoutPreview, isSlickrockPreview } from "../levels/slickrockPrevie
 import { getCupScreenModel, launchCupMatch, changeCupDifficulty, leaveCupMatch } from "../progression/shiftCups.js";
 import { canPlayCheckout } from "../modes/ruleset.js";
 import { renderCupScreen } from "../ui/cupScreen.js";
+import { showBreakRoom } from "../ui/breakRoomScreen.js";
 import "../ui/styles/cupScreen.css";
 // menuPlayEntry.js — menu / play entry, music unlock, touch visibility (MAIN-1 Lever G)
 // Mechanical extract from main(); bootstrap hooks + initMenu / commitMenuHiddenForGame unchanged.
@@ -400,11 +401,27 @@ export function createMenuPlayEntry(deps) {
     }).catch((err) => onMenuBootstrapError("Solo", err));
   }
 
+  function openEmployeeRoom(focus = "clock") {
+    if (!getMenuVisible() || playEntryInFlight || !canPlayCheckout("classicRecord")) return;
+    showBreakRoom(getCupScreenModel(), focus, {
+      schedule: openShiftCup,
+      locker: () => window.CartRave.openCustomize(() => openEmployeeRoom("locker")),
+      play: index => {
+        const match = launchCupMatch(index);
+        if (match) playSolo(match.levelId);
+        else openShiftCup();
+      },
+    });
+  }
+
   function openShiftCup() {
     if (!getMenuVisible() || playEntryInFlight || !canPlayCheckout("classicRecord")) return;
     const dialog = /** @type {HTMLDialogElement} */ (document.getElementById("cr-cup-screen"));
     const draw = () => renderCupScreen(dialog, getCupScreenModel(), {
-      back: () => dialog.close(),
+      back() {
+        dialog.close();
+        openEmployeeRoom("schedule");
+      },
       difficulty(value) {
         changeCupDifficulty(value);
         draw();
@@ -571,7 +588,8 @@ export function createMenuPlayEntry(deps) {
     // Wire new menu button events (once — initMenu may run again after failed joins).
     if (!menuActionListenerWired) {
       menuActionListenerWired = true;
-      document.getElementById("cr-cup-open")?.addEventListener("click", openShiftCup);
+      document.getElementById("cr-cup-open")?.addEventListener("click", () => openEmployeeRoom());
+      document.getElementById("cr-cup-screen")?.addEventListener("cup-standings", openShiftCup);
       window.addEventListener("cartrave:menu", (e) => {
       const action = e.detail.action;
       if (

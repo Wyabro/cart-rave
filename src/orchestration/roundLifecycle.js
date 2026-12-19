@@ -1,5 +1,5 @@
 import { recordTimerResult } from "../regulation.js";
-import { getCupMatch, rankPodiumSlots, recordCupPodium } from "../progression/shiftCups.js";
+import { getCupMatch, rankPodiumSlots, recordCupPodium, resetCupIncidents } from "../progression/shiftCups.js";
 // roundLifecycle.js — countdown → running → podium → rematch (MAIN-1 Lever D)
 // Mechanical extract from main(); round-lifecycle state lives here. Teardown/bridge
 // keys are returned as bound methods for buildSessionBridgeContext (gameSession does not own them).
@@ -820,6 +820,7 @@ function startRunningAt(startedAtMs) {
   // * already guard with isHost; this entry point did not).
   if (!Netcode.getIsHost()) return;
   runningCupAttempt = getCupMatch()?.id ?? null;
+  if (runningCupAttempt) resetCupIncidents(runningCupAttempt);
   setIsNewPersonalBest(false);
   cancelLastCartStandingFinish();
   GameState.setRoundEndReason(null);

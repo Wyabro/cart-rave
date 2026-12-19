@@ -34,9 +34,40 @@ let revision = 0;
 
 // Separate the live session from standings. The result receipt still belongs
 // to the Cup after the attempt has been consumed and before leaving the arena.
-/** @type {null | {id: string, levelId: string, rules: keyof typeof MODES, difficulty: string}} */
+/** @type {null | {id: string, levelId: string, rules: keyof typeof MODES, difficulty: string, retry: boolean}} */
 let live = null;
 export const getCupMatch = () => live;
+
+// Keep event IDs only until the accepted podium. Reloading or abandoning a
+// round must not create a complaint in the next one.
+const pendingComplaints = new Set();
+
+/** A pause-menu restart keeps the same scheduled attempt but resets its round. */
+export function resetCupIncidents(attemptId) {
+  if (live && attemptId === live.id) pendingComplaints.clear();
+}
+
+/** Record attributed host KOs, including zero-point Blue Light ring-outs. */
+export function recordCupKO({ attemptId, attackerSlot, victimSlot, playerSlot, slots, eventId }) {
+  if (!live || attemptId !== live.id || profile?.run.active?.id !== live.id
+    || !Array.isArray(slots) || slots.length !== 4
+    || !Number.isInteger(playerSlot) || attackerSlot !== playerSlot || slots[playerSlot]?.kind !== "human"
+    || !Number.isInteger(victimSlot) || slots[victimSlot]?.kind !== "npc" || slots[victimSlot].name !== NAMES.karen
+    || !(Number.isFinite(eventId) || (typeof eventId === "string" && eventId.trim()))) return false;
+  const key = String(eventId);
+  if (pendingComplaints.has(key)) return false;
+  pendingComplaints.add(key);
+  return true;
+}
+
+export function getCupTraits() {
+  if (!profile && !live) loadProfile();
+  // Kevin copies the current outfit, one feature per head-to-head loss.
+  return {
+    complaints: Math.min(Number.MAX_SAFE_INTEGER, (profile?.memories.complaints ?? 0) + pendingComplaints.size),
+    imitation: Math.min(5, profile?.memories.aheadOf.kevin ?? 0),
+  };
+}
 
 function persist(mergeDifficulty = true) {
   if (saveCup(profile, isCupProfile, revision)) {
@@ -125,12 +156,13 @@ export function launchCupMatch(index) {
     if (profile) profile = previous;
     return null;
   }
-  live = { id: run.active.id, difficulty: run.difficulty, ...PRODUCE_PROBLEMS[index] };
+  live = { id: run.active.id, difficulty: run.difficulty, retry: !!run.results[index], ...PRODUCE_PROBLEMS[index] };
   return live;
 }
 
 export function leaveCupMatch() {
   if (!live) return;
+  pendingComplaints.clear();
   if (profile && (profile.run.active || dirty)) {
     profile.run = abandonCupMatch(profile.run);
     if (persist()) message = "";
@@ -157,6 +189,7 @@ export function recordCupPodium({ attemptId, mode, levelId, slots, playerSlot, w
   });
   if (winner === "draw") {
     message = "Draw. Replay this match to set a finish.";
+    pendingComplaints.clear();
     profile.run = abandonCupMatch(profile.run);
     persist();
     return;
@@ -169,7 +202,10 @@ export function recordCupPodium({ attemptId, mode, levelId, slots, playerSlot, w
   if (next === run) return;
   const retry = !!run.results[matchIndex];
   const improved = next.results[matchIndex] !== run.results[matchIndex];
-  const updated = rememberCupResult(memories, { matchIndex, order, scores: raw, improved, retry });
+  const updated = rememberCupResult(memories, {
+    matchIndex, order, scores: raw, improved, retry, karenKOs: pendingComplaints.size,
+  });
+  pendingComplaints.clear();
   profile = { run: next, memories: updated };
   message = retry ? (improved ? "New best finish. Standings updated." : "Previous best kept.") : "";
   persist();

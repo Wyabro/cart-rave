@@ -453,7 +453,7 @@ const NPC_PATTERN_POOL = Object.freeze([
  * pseudo-random pattern from their name seed; remote humans use the server-synced
  * `slot.patternId` (NET-LOOK-ACC-1), falling back to classic if absent/unrecognized.
  *
- * @param {{ kind?: string, connId?: string, name?: string, patternId?: string | null } | null | undefined} slot
+ * @param {{ kind?: string, connId?: string, name?: string, patternId?: string | null, cupPattern?: string } | null | undefined} slot
  * @param {{ youConnId?: string | null, isLocalHuman?: boolean }} [ctx]
  * @returns {CartPatternId}
  */
@@ -461,6 +461,7 @@ export function resolveCartPatternForSlot(slot, ctx = {}) {
   const isLocal = ctx.isLocalHuman ?? isLocalHumanSlot(slot, ctx.youConnId);
   if (isLocal) return loadPlayerCustomization().pattern;
   if (slot?.kind === "npc") {
+    if (slot.cupPattern) return normalizePatternId(slot.cupPattern);
     return NPC_PATTERN_POOL[npcLookSeed(slot) % NPC_PATTERN_POOL.length];
   }
   return normalizePatternId(slot?.patternId);
@@ -489,7 +490,7 @@ export function resolveCartThemeForSlot(_slot, _ctx = {}) {
  * so callers resolving this for an already-spawned remote cart only see it applied
  * on that cart's next rebuild (KO respawn) — see cartOrchestration.js.
  *
- * @param {{ kind?: string, connId?: string, name?: string, sunglassesStyle?: string | null } | null | undefined} slot
+ * @param {{ kind?: string, connId?: string, name?: string, sunglassesStyle?: string | null, cupStyle?: string } | null | undefined} slot
  * @param {{ youConnId?: string | null, isLocalHuman?: boolean }} [ctx]
  * @returns {SunglassesStyleId}
  */
@@ -497,6 +498,7 @@ export function resolveCartSunglassesStyleForSlot(slot, ctx = {}) {
   const isLocal = ctx.isLocalHuman ?? isLocalHumanSlot(slot, ctx.youConnId);
   if (isLocal) return loadPlayerCustomization().sunglassesStyle;
   if (slot?.kind === "npc") {
+    if (slot.cupStyle) return normalizeSunglassesStyleId(slot.cupStyle);
     const idx = (npcLookSeed(slot) >>> 3) % SUNGLASSES_STYLES.length;
     return SUNGLASSES_STYLES[idx].id;
   }

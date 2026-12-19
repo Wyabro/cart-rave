@@ -17,6 +17,8 @@ Use the [match rules guide](../src/modes/README.md) for scoring, objectives and 
 
 | Solo campaign | Start here |
 |---|---|
+| First cast and rival reactions | [Cart models](../src/carts/cupCast.js), [in-match animations](../src/carts/cupActors.js) and [pose tests](../tests/carts/cupActors.test.js) |
+| Employee break room | [Stations](../src/ui/breakRoomScreen.js), [camera](../src/ui/breakRoomView.js), [set](../src/levels/breakRoom.js), [free drive](../src/progression/breakRoomDrive.js) and [interaction tests](../tests/ui/breakRoomScreen.test.js) |
 | Local Solo prototype | [Schedule and sessions](../src/progression/shiftCups.js), [standings](../src/progression/cupRun.js), [saves](../src/progression/cupSave.js), [memories](../src/progression/cupMemories.js), [screen](../src/ui/cupScreen.js) and [tests](../tests/progression/) |
 | Decisions, rules and rewards | [26 design decisions](planning/shift-cups.md) |
 | Character models, dialogue and boss mechanics | [Cast and encounters](planning/shift-cups-cast.md) |

@@ -1,0 +1,245 @@
+// Local break room only. The shelf displays copies of completed rounds.
+// Neither a collision nor disposal writes to the Cup save.
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+
+const DT = 1 / 120;
+const RADIUS = 0.6;
+const WALL_X = 6.6 - RADIUS;
+const SHELF = 1.12;
+const MAX_CUPS = 32;
+const METALS = [0xffbf32, 0xc7e4fa, 0xe3864a, 0x89d6b5];
+const clamp = THREE.MathUtils.clamp;
+
+// One draw per loose prop. Cast the wear into vertex colors so the little
+// chipped rims also read in a room without an environment texture.
+function propGeometry(place) {
+  const pieces = [];
+  function piece(geometry, tint, x = 0, y = 0, z = 0) {
+    geometry.translate(x, y, z);
+    const color = new THREE.Color(tint);
+    const colors = new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count * 3), 3);
+    for (let i = 0; i < colors.count; i++) {
+      const wear = i % 53 === 19 ? 0.52 : 0.95 + 0.05 * Math.cos(i * 31);
+      colors.setXYZ(i, color.r * wear, color.g * wear, color.b * wear);
+    }
+    geometry.setAttribute("color", colors);
+    pieces.push(geometry);
+  }
+  if (place) {
+    const metal = METALS[place - 1];
+    piece(new THREE.CylinderGeometry(0.137, 0.166, 0.11, 8), 0x27213c, 0, -0.305);
+    piece(new THREE.CylinderGeometry(0.136, 0.15, 0.025, 8), metal, 0, -0.254);
+    // A fluted stem, rolled lip and hollow bowl, closed underneath for falls.
+    const profile = [
+      [0, -0.25], [0.108, -0.25], [0.108, -0.22], [0.05, -0.19],
+      [0.039, -0.09], [0.065, -0.08], [0.065, -0.05], [0.12, -0.02],
+      [0.165, 0.05], [0.194, 0.18], [0.194, 0.308], [0.211, 0.325],
+      [0.211, 0.36], [0.18, 0.36], [0.17, 0.159], [0.115, 0.045], [0, 0.02],
+    ];
+    piece(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 20), metal);
+    for (const side of [-1, 1]) {
+      const handle = new THREE.TorusGeometry(0.101, 0.022, 6, 16).scale(1, 1.23, 1);
+      piece(handle, metal, side * 0.19, 0.17);
+    }
+    piece(new THREE.CylinderGeometry(0.075, 0.075, 0.022, 12).rotateX(Math.PI / 2), 0x29213e, 0, 0.18, 0.193);
+    piece(new THREE.CylinderGeometry(0.049, 0.054, 0.015, 4).rotateX(Math.PI / 2).scale(0.8, 1, 1), metal, 0, 0.18, 0.209);
+  } else {
+    // Takeaway espresso cups with ridged lids, paper sleeves and a coffee seal.
+    piece(new THREE.CylinderGeometry(0.102, 0.071, 0.237, 12), 0xfff1d4, 0, -0.02);
+    piece(new THREE.CylinderGeometry(0.097, 0.088, 0.107, 12), 0xd9404f, 0, -0.012);
+    piece(new THREE.CylinderGeometry(0.105, 0.117, 0.042, 12), 0x302445, 0, 0.119);
+    piece(new THREE.CylinderGeometry(0.032, 0.032, 0.011, 10).rotateX(Math.PI / 2), 0xffce4b, 0, -0.013, 0.093);
+  }
+  const geometry = mergeGeometries(pieces);
+  for (const part of pieces) part.dispose();
+  return geometry;
+}
+
+/**
+ * @param {THREE.Scene} scene
+ * @param {{ completed: number, wins: number, reducedMotion: boolean, places?: number[] }} progress
+ */
+export function createBreakRoomDrive(scene, progress) {
+  const state = { x: 0, z: 1.9, yaw: 0, speed: 0, notice: "", miniGary: false };
+  const props = new THREE.Group();
+  props.name = "BreakRoomProps";
+  scene.add(props);
+  const trophies = [];
+  const cups = [];
+  const geometry = new Map();
+  const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.31, metalness: 0.44 });
+  const paper = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.79 });
+  const gentle = progress.reducedMotion;
+  let accumulator = 0, noticeTime = 0, coffeeOrders = 0;
+  let vx = 0, vz = 0, hitSide = 0;
+
+  function addProp(place) {
+    if (!geometry.has(place)) geometry.set(place, propGeometry(place));
+    const mesh = new THREE.Mesh(geometry.get(place), place ? metal : paper);
+    mesh.name = place ? "RoundTrophy" : "CoffeeCup";
+    mesh.rotation.order = "YXZ";
+    mesh.castShadow = true;
+    props.add(mesh);
+    return { mesh, h: place ? 0.36 : 0.14, r: place ? 0.211 : 0.117,
+      vx: 0, vy: 0, vz: 0, spin: 0, loose: false };
+  }
+
+  const count = clamp(progress.completed, 0, 5);
+  for (let i = 0; i < count; i++) {
+    const place = progress.places?.[i];
+    const trophy = addProp([1, 2, 3, 4].includes(place) ? place : (i < progress.wins ? 1 : 3));
+    trophy.mesh.position.set(7.02, SHELF + trophy.h, 0.6 + (i - (count - 1) / 2) * 0.77);
+    trophy.mesh.rotation.y = -1.08;
+    trophies.push(trophy);
+  }
+
+  function announce(text) {
+    state.notice = text;
+    noticeTime = 3;
+  }
+
+  function rattleShelf(force) {
+    if (!trophies.length) {
+      announce("EMPTY SHELF · FINISH A ROUND TO FILL IT");
+      return;
+    }
+    const reach = force > 4.5 ? Infinity : 1.05;
+    let dropped = 0;
+    for (const t of trophies) {
+      const dz = t.mesh.position.z - state.z;
+      if (t.loose || Math.abs(dz) > reach) continue;
+      t.loose = true;
+      t.vx = -1.9 - force * 0.28 / (1 + Math.abs(dz));
+      t.vy = gentle ? 0.55 : 1.3 + force * 0.18;
+      t.vz = clamp(dz * 0.78, -2.1, 2.1);
+      t.spin = gentle ? 2 : 4.8 + dz * 1.2;
+      dropped++;
+    }
+    if (dropped) announce(dropped > 1 ? "CLEANUP IN THE HALL OF FAME" : "TROPHY DOWN · STILL YOURS");
+  }
+
+  function orderCoffee() {
+    const batch = [1, 4, 12, 23][Math.min(coffeeOrders++, 3)];
+    for (let i = 0; i < batch; i++) {
+      const n = i + 23 * (coffeeOrders - 1);
+      const c = cups.length < MAX_CUPS ? addProp(0) : cups.shift();
+      cups.push(c);
+      c.loose = true;
+      c.mesh.position.set(-6.43, 1.18, 3.3);
+      c.mesh.rotation.set(0, n * 2.4, 0);
+      c.vx = 2.5 + (n * 7 % 11) * 0.45;
+      c.vy = gentle ? 0.4 : 1 + (n * 3 % 8) * 0.43;
+      c.vz = Math.cos(n * 2.4) * 3 - 1.6;
+      c.spin = gentle ? 2 : 6 + (n % 5);
+    }
+    announce(coffeeOrders === 1 ? "ONE SMALL COFFEE" : coffeeOrders === 2 ? "FREE REFILLS" : "PLEASE REMOVE YOUR CUP");
+  }
+
+  function hitWall(side, force) {
+    if (side === hitSide || force < 1.25) return;
+    hitSide = side;
+    if (side === 1 && Math.abs(state.z - 0.6) <= 2.05) {
+      rattleShelf(force);
+    } else if (side === -1 && Math.abs(state.z - 3.3) < 1.05) {
+      orderCoffee();
+    } else if (side === -1 && Math.abs(state.z - 0.8) < 1.23 && force >= 2.7) {
+      state.miniGary = true;
+      announce("FUN SIZE GARY · FULL SIZE AUTHORITY");
+    }
+  }
+
+  function moveProp(p) {
+    if (!p.loose) return;
+    const pos = p.mesh.position;
+    const rot = p.mesh.rotation;
+    pos.x += p.vx * DT;
+    pos.z += p.vz * DT;
+    p.vy -= 13 * DT;
+    pos.y += p.vy * DT;
+    rot.x += p.spin * DT;
+    const floor = pos.x > 6.65 && Math.abs(pos.z - 0.6) < 2 && pos.y >= SHELF ? SHELF : 0;
+    if (floor === 0) {
+      // An award leaving the shelf is still travelling inward. Only
+      // constrain outward motion against the furniture below it.
+      if (Math.abs(pos.x) > 6.6 - p.h && pos.x * p.vx > 0) {
+        pos.x = clamp(pos.x, -6.6 + p.h, 6.6 - p.h);
+        p.vx *= -0.32;
+      }
+      if (pos.z < -4.75 + p.h || pos.z > 5.7 - p.h) p.vz *= -0.32;
+      pos.z = clamp(pos.z, -4.75 + p.h, 5.7 - p.h);
+    }
+    const support = p.h * Math.abs(Math.cos(rot.x)) + p.r * Math.abs(Math.sin(rot.x));
+    if (pos.y < floor + support) {
+      if (p.vy < -1 && !gentle) {
+        p.vy *= -0.32;
+        p.spin *= 0.6;
+      } else {
+        p.vy = p.spin = 0;
+        const rest = (Math.floor(rot.x / Math.PI) + 0.5) * Math.PI;
+        rot.x = THREE.MathUtils.damp(rot.x, rest, 12, DT);
+      }
+      pos.y = floor + support;
+      p.vx *= 0.93;
+      p.vz *= 0.93;
+    }
+
+    // Kick loose cups and awards along the floor on a second pass.
+    const dx = pos.x - state.x, dz = pos.z - state.z;
+    const distance = Math.hypot(dx, dz);
+    if (pos.y < 0.63 && distance < RADIUS + p.r && distance > 0.001) {
+      const impulse = ((vx - p.vx) * dx + (vz - p.vz) * dz) / distance;
+      if (impulse > 0.1) {
+        p.vx += impulse * 1.35 * dx / distance;
+        p.vz += impulse * 1.35 * dz / distance;
+        p.vy = Math.min(1.8, impulse * 0.3);
+        p.spin = gentle ? 1.5 : impulse;
+      }
+    }
+  }
+
+  function tick(throttle, steer, boost) {
+    noticeTime -= DT;
+    if (noticeTime <= 0) state.notice = "";
+    state.yaw -= steer * 3.45 * DT;
+    const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+    const goal = throttle * (boost ? 9 : 5.9);
+    const response = throttle === 0 ? 8 : 5;
+    vx = THREE.MathUtils.damp(vx, goal * fx, response, DT);
+    vz = THREE.MathUtils.damp(vz, goal * fz, response, DT);
+    state.x += vx * DT;
+    state.z += vz * DT;
+    if (Math.abs(state.x) < WALL_X - 0.32) hitSide = 0;
+    if (Math.abs(state.x) >= WALL_X) {
+      const side = Math.sign(state.x);
+      hitWall(side, Math.abs(vx));
+      state.x = side * WALL_X;
+      vx = Math.abs(vx) > 1 ? -vx * 0.47 : 0;
+    }
+    if (state.z < -4.75 + RADIUS || state.z > 5.7 - RADIUS) {
+      state.z = clamp(state.z, -4.75 + RADIUS, 5.7 - RADIUS);
+      vz = Math.abs(vz) > 1 ? -vz * 0.47 : 0;
+    }
+    state.speed = vx * fx + vz * fz;
+    for (const trophy of trophies) moveProp(trophy);
+    for (const cup of cups) moveProp(cup);
+  }
+
+  return {
+    /** @param {number} dt @param {{throttle?: number, steer?: number, boost?: boolean}} input */
+    step(dt, { throttle = 0, steer = 0, boost = false } = {}) {
+      accumulator += clamp(dt, 0, 0.1);
+      while (accumulator >= DT) {
+        tick(clamp(throttle, -1, 1), clamp(steer, -1, 1), boost);
+        accumulator -= DT;
+      }
+      return state;
+    },
+    dispose() {
+      props.removeFromParent();
+      for (const g of geometry.values()) g.dispose();
+      metal.dispose();
+      paper.dispose();
+    },
+  };
+}

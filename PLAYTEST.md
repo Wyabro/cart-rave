@@ -134,7 +134,12 @@ Record build, controller, hardware, resolution, renderer, actual tier and route.
 
 ## H · Shift Cups
 
-**Ready locally · CAMP-01.** On `codex/camp01`, highlight Solo and select **Shift Cups** in the mode panel. Use the [test schedule](src/progression/README.md#play-the-local-prototype). Try a controller for steps 2 and 3 below. Skip travel and reward checks for now. Use **Standings** after each match. Retry a finish in the same place with a higher score. Check that all four places stay unchanged. Improve that place and check all four totals. Reload the same address and confirm the standings. The prototype ends at qualification.
+**Ready locally · CAMP-01–03.** On `codex/camp02-03`, highlight Solo and select **Shift Cups** in the mode panel. Use the [test schedule and controls](src/progression/README.md#play-the-local-prototype). The prototype ends at qualification.
+
+1. With a controller, open the schedule, change difficulty, return and open the locker. Check focus when you return. Check the locked arcade. Use the clock to play.
+2. Knock Karen out. Beat Kevin. Select **Standings**, return to the room and find Karen’s complaint. Change paint and replay a match. Check Kevin’s paint and the four distinct name labels. Check accessories after a fall.
+3. Retry in the same place with a higher score. Check that all four finishes stay unchanged. Improve that place and check all four totals. Reload the same address and confirm the standings.
+4. Select **Free Drive**. Hit the trophy shelf, vending machine and coffee counter. Park with B. Check every trophy returns. Repeat with reduced motion.
 
 **Full chapter session.** Use the [first playable chapter](docs/planning/shift-cups-work.md#first-playable-chapter) when ready. Keep a clean profile and a copy of an existing save. Record the build, controller, difficulty, schedule, retries, chapter time and pauses. Separate temporary assets from final audio.
 
@@ -160,6 +165,7 @@ Wyatt accepted the GAME-14 improvements on local commit `655ffefb`. Individual c
 
 Append one line per session with date, build, setup, passed IDs, failed IDs and owner.
 Return bugs to the responsible owner in [TASKS.md](TASKS.md).
+2026-12-19 · CAMP-02 / CAMP-03 · `codex/camp02-03` · Chrome, keyboard, mouse and simulated controller. Local H route passed with a controlled knockout, accelerated result and a separate legacy save. [Evidence](docs/planning/shift-cups-work.md#camp-02). Wyatt checks physical controls, readability and comfort.
 2026-12-19 · CAMP-01 / CAMP-02 · Local Chrome on `codex/camp01`. H2–3 partial. Build `index-Cy_nrbTm` completed one normal 150-second Classic match and restored its result. The accelerated three-mode run caught a stale difficulty. The corrected run passed all three settings, qualification by retry and return to Solo. Two local Friends clients and Test Drive passed isolation checks. [Evidence and open checks](docs/planning/shift-cups-work.md#camp-01). Wyatt reviews controller feel.
 2026-12-17 · GAME-13 · a101b36f · Chrome Solo Classic, 80% turning, Steady Camera. Four automated rounds reached the receipt. Human verdict pending. Wyatt reviews [combat findings](docs/planning/game-13-combat.md).
 2026-12-17 · GAME-14 · index-B-XiJKXR · Chrome Solo Classic, The Storerooms, 80% turning, Steady Camera. Named boost spill and 2× receipt passed. Local two-client ram cue checks passed 5/5. Wyatt checks human readability. Independent review open.

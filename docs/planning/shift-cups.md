@@ -1,6 +1,6 @@
 # Shift Cups · Solo campaign decisions
 
-**CAMP-00 · December 19, 2026 · Design agreed with Wyatt.** The local CAMP-01 prototype reaches qualification for Gary. Spoilers through the secret ending.
+**CAMP-00 · December 19, 2026 · Design agreed with Wyatt.** The local CAMP-01–03 prototype starts in the employee break room and reaches qualification for Gary. Spoilers through the secret ending.
 
 Start with [the work order](shift-cups-work.md) for the next build. Use [the cast](shift-cups-cast.md) for art, animation, combat and character lines. Use [story and production](shift-cups-production.md) for scripts, travel, audio and the reveal. See [current code and saves](../../src/progression/README.md).
 

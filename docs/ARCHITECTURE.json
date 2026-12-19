@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-19T19:59:39.390Z",
-    "commit": "75d6cdb4"
+    "at": "2026-12-19T20:29:07.265Z",
+    "commit": "1223e2cb"
   },
-  "source_digest": "708a2914",
+  "source_digest": "f5597efa",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -338,6 +338,7 @@
         "src/levels/arenaCatalog.js",
         "src/levels/arenaReactiveLights.js",
         "src/levels/backroomsSupermarket.js",
+        "src/levels/breakRoom.js",
         "src/levels/checkoutFinish.js",
         "src/levels/checkoutLayout.js",
         "src/levels/checkoutMarket.js",
@@ -365,7 +366,7 @@
         "src/levels/zoneCandidates.js",
         "src/sceneExtras.js"
       ],
-      "file_count": 30,
+      "file_count": 31,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -400,9 +401,11 @@
         "src/carts/cartThemeConfig.js",
         "src/carts/cartThemes.js",
         "src/carts/cartWear.js",
+        "src/carts/cupActors.js",
+        "src/carts/cupCast.js",
         "src/carts/customization.js"
       ],
-      "file_count": 9,
+      "file_count": 11,
       "edges": [
         {
           "to": "rendering-and-postfx",
@@ -521,6 +524,8 @@
         "src/hud.js",
         "src/ui/announcerDisplay.js",
         "src/ui/audioControls.js",
+        "src/ui/breakRoomScreen.js",
+        "src/ui/breakRoomView.js",
         "src/ui/cameraFraming.js",
         "src/ui/cart-rave-menu.js",
         "src/ui/cartPreview.js",
@@ -545,6 +550,7 @@
         "src/ui/resultsOverlay.js",
         "src/ui/rotatePrompt.js",
         "src/ui/styles/announcer.css",
+        "src/ui/styles/breakRoom.css",
         "src/ui/styles/cart-rave-menu.css",
         "src/ui/styles/cupScreen.css",
         "src/ui/styles/global.css",
@@ -556,7 +562,7 @@
         "src/ui/updatePrompt.js",
         "src/utils/edgeDanger.js"
       ],
-      "file_count": 38,
+      "file_count": 41,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -651,6 +657,7 @@
         "src/scoring/koEvent.js"
       ],
       "files": [
+        "src/progression/breakRoomDrive.js",
         "src/progression/cupMemories.js",
         "src/progression/cupRun.js",
         "src/progression/cupSave.js",
@@ -664,7 +671,7 @@
         "src/scoring/spillCredit.js",
         "src/unlockConfig.js"
       ],
-      "file_count": 12,
+      "file_count": 13,
       "edges": [
         {
           "to": "state-stores",

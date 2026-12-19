@@ -2,12 +2,12 @@
 
 [Steam roadmap](../../ROADMAP.md#solo-campaign) · [Task board](../../TASKS.md#solo-campaign-queue) · [Design](shift-cups.md) · [Cast](shift-cups-cast.md) · [Story and sound](shift-cups-production.md) · [Future playtests](../../PLAYTEST.md#h--shift-cups)
 
-**CAMP-01 and the first CAMP-02 reactions are in local review.** Use [the prototype guide](../../src/progression/README.md) for the current test route. CUSTOM-01 covers Customize and its rewards. Keep release decisions with Wyatt.
+**CAMP-01 through CAMP-03 are in local review on `codex/camp02-03`.** Use [the prototype guide](../../src/progression/README.md) for the current test route. CUSTOM-01 covers Customize and its rewards. Keep release decisions with Wyatt.
 
 ## Start here
 
 1. Read the [26 decisions](shift-cups.md#the-26-decisions). Check [current assignments](../../TASKS.md#next) and the actual branch. The first campaign implementation task is [CAMP-01](#camp-01). The first player milestone is the complete **Produce Problems** chapter.
-2. Review qualification on the local schedule. Continue the cast and break room work before the Gary encounter. Follow MODE-01 and MODE-02 checks before expanding modes. Leave Quickplay Classic. Keep The Last Checkout local.
+2. Review the first cast, employee room and qualification on the local schedule. Next, build Gary’s encounter. Follow MODE-01 and MODE-02 checks before expanding modes. Leave Quickplay Classic. Keep The Last Checkout local.
 3. Use one active assignment per session. Codex owns implementation, test automation and self-review. Wyatt owns game feel, character approvals, final recordings, music and release. Track independent review separately.
 4. Use the [work guide](../guides/work-cycle.md) and [control flow](../reference/control-flow.md). When behavior changes, follow the [replay guide](../guides/replays.md). Keep real scoring and multiplayer tests. Check camera, art and effects from the driving view.
 5. Save build, branch, chapter, match, difficulty, device, result and evidence against the same ID. Keep failed checks open. Leave story spoilers out of public claims.
@@ -47,15 +47,21 @@ Build the rules, then the small set of actors and spaces this route needs. CAMP-
 **Characters and memories.** Use [the cast guide](shift-cups-cast.md) and CAMP-01 identities. Start with Cart #128, Karen, Kevin, Wayne and Gary. Include Derg’s quiet background appearance. Use the same approach to add remaining actors with their chapters.
 
 - [x] Use Karen, Kevin and Wayne in all five matches. Assign three existing bot profiles. Remember standings and retries across reloads. Show a text reaction on the schedule.
-- [ ] Prove recognizable poses, accessories, voice-free reactions and cargo from front, side and chase views. Check four carts, reduced motion and falls. Keep rival physics standard.
-- [ ] Replay a result deliberately, then send the same result twice. Karen remembers real incidents once. Kevin’s imitation survives a restart. Check rivals after a change of player appearance.
+- [x] Inspect all five [accessory models](../../src/carts/cupCast.js) from the front, side and rear. Check four carts, reduced motion, reactions and falls. Keep rival physics standard.
+- [x] Replay a result deliberately, then send the same result twice. Karen remembers real incidents once. Kevin’s imitation survives a restart. Check rivals after a change of player appearance.
+- [ ] Wyatt reviews readability and personality at driving speed. Check Gary at boss scale in CAMP-04. Check the poses in scenes in CAMP-05. The fallback wire basket can partly cover Kevin’s rear decal.
+
+**Local proof · December 19, 2026.** Chrome showed all four rigs in The Storerooms. A controlled hit and fall produced one complaint. Karen returned with her accessories. An accelerated podium and reload preserved the complaint and Kevin’s paint through a Blue Light boost. A separate version 1 save with five wins over Kevin loaded in Checkout Rush. He matched green paint, Bolt, green mirror glasses and Jackpot. All four labels stayed distinct. Tests cover Kevin’s expression, old saves, retries and duplicate credit. Existing bot profiles still drive these rivals.
 
 ### CAMP-03
 
 **Employee break room.** Use the [four objects](shift-cups.md#employee-break-room) with current progress. Keep the machine locked until the championship win.
 
-- [ ] Reach every destination with a controller and mouse or keyboard. Skip camera travel. Enter and leave free drive. Return to the same focus.
-- [ ] Knock down trophies and leave. Verify earned awards return. Compare the early room, a mid-campaign room and the two endings. Check window cameos and secrets.
+- [x] Reach all four stations with simulated controller input and mouse. Activate without waiting for camera travel. Enter and leave free drive. Return to the same focus.
+- [x] Knock down five trophies, park and confirm the trophies and save return intact. Check the empty room, a one-match save, a qualified save, window cameo, coffee spills and miniature Gary.
+- [ ] Wyatt checks physical controller navigation and comfort. Revisit room evolution, the other attendant scenes and the two ending states with CAMP-06 and CAMP-07. The arcade stays locked until the championship win. CUSTOM-01 supplies the Directory.
+
+**Local proof · December 19, 2026.** [Room controls and save behavior](../../src/progression/README.md#characters-and-room). Chrome at 1366×768, 960×540, 844×390 and 390×844. A simulated pad reached the locker, schedule, clock and arcade with reduced motion. An 18,000-step prop check used five trophies and 32 loose cups. Codex self-review and a separate code review found and fixed Kevin’s boost color, startup focus, late cart loads and room cleanup. Independent playtest remains open.
 
 ### CAMP-04
 

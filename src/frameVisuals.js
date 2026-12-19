@@ -5,6 +5,8 @@ import { settingsStore } from "./stores/settingsStore.js";
 import * as Effects from "./effects.js";
 import * as ContactShadows from "./contactShadows.js";
 import { updateCartFace } from "./carts/cartFace.js";
+import { updateCupActor } from "./carts/cupActors.js";
+import { getCupMatch, getCupTraits } from "./progression/shiftCups.js";
 import { clamp } from "./utils.js";
 import {
   applyThemeColorToCache,
@@ -204,7 +206,7 @@ function syncCartMeshFromPhysics(cart, alpha, visualOffset) {
  * @property {() => number} getLocalSlotIndex
  * @property {() => Array<any>} getNetSlots
  * @property {() => boolean} isHost
- * @property {() => { phase: string, isSuddenDeath?: boolean }} getRoundState
+ * @property {() => { phase: string, isSuddenDeath?: boolean, winnerSlotIndex?: number | string | null }} getRoundState
  * @property {() => number[]} getRoundScores
  * @property {any} CONFIG
  * @property {import("three").Vector3} netTargetPosScratch
@@ -485,14 +487,18 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     const chargeCfg = deps.CONFIG?.cart?.ramBoost?.boostCharge;
     const chargeTimeMs = chargeCfg?.boostChargeTimeMs || 1500;
     const chargeEnabled = chargeCfg?.enabled !== false;
+    const cup = getCupMatch();
+    const traits = cup ? getCupTraits() : null;
     for (let i = 0; i < allCarts.length; i += 1) {
       const cart = allCarts[i];
       if (!cart || !cart.mesh) continue;
-      updateCartFace(cart, now, inRunningPhase);
       const isLeader = i === leaderSlot;
       const themeId = cart.cartThemeId ?? "rave";
-      const slotHex = deps.colorHexForSlot(netSlotsForFrame[i]);
+      const slotHex = netSlotsForFrame[i]?.cupPaint ?? deps.colorHexForSlot(netSlotsForFrame[i]);
       const cache = cart._materialCache || (cart._materialCache = deps.buildCartMaterialCache(cart.mesh));
+      const mimic = cup && updateCupActor(cart, netSlotsForFrame[i], i, roundState, traits,
+        cup.retry, now, dt, !!_reducedMotionQuery?.matches);
+      updateCartFace(cart, now, inRunningPhase, mimic ? allCarts[localSlotIndexThisFrame] : cart);
 
       // * Priority: leader pulse > active nitro burst > charge buildup > idle tint.
       // * Charge telegraph is host-visible for any cart with isChargingBoost (solo = all humans).

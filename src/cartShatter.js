@@ -1384,6 +1384,7 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
     || node.name === "themedBasket"
     || node.name === "themedBasketBase"
     || node.userData?.isThemedBasket
+    || node.userData?.isCupActor
     || node.userData?.isCargoSupport,
   );
   if (Array.isArray(mesh.children)) {

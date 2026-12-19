@@ -1,0 +1,105 @@
+/* The room sits above the menu. Keep the center clear for the cart and the window. */
+#cr-break-room {
+  --edge: clamp(14px,3.4vw,62px);
+  margin: 0; padding: 0; border: 0;
+  width: 100vw; height: 100dvh; max-width: none; max-height: none;
+  overflow: hidden;
+  background: #170e23;
+  color: var(--color-sticker-white);
+  font: 700 max(13px,1rem)/1.25 var(--mono);
+}
+#cr-break-room[open] { display: flex; flex-direction: column; padding: 0 var(--edge); box-sizing: border-box; }
+#cr-break-room::backdrop { background: var(--color-ink); }
+#cr-break-room .br-view, #cr-break-room .br-view::after {
+  position: absolute; inset: 0; pointer-events: none;
+}
+#cr-break-room .br-view::after {
+  content: "";
+  background: linear-gradient(#0c0719eb, #0c07192b 19%, transparent 32%, transparent 61%, #100920c9 84%, #100920 100%);
+}
+#cr-break-room canvas { width: 100%; height: 100%; pointer-events: auto; display: block; }
+#cr-break-room header, #cr-break-room footer, #cr-break-room nav {
+  display: flex; align-items: center; justify-content: space-between; position: relative;
+}
+#cr-break-room header { padding: clamp(15px,3.8vh,54px) 0; pointer-events: none; text-shadow: 2px 3px 0 #100920; }
+#cr-break-room .br-employee {
+  display: inline-block;
+  color: var(--color-ink);
+  background: var(--color-yellow);
+  padding: .25em .7em;
+  transform: rotate(-2deg);
+  margin-right: .65em;
+  text-shadow: none;
+}
+#cr-break-room .br-chapter { color: var(--color-cyan); letter-spacing: .06em; }
+#cr-break-room h2 { margin: .18em 0 0; font: 400 clamp(29px,5.2vw,8vh)/.97 var(--display); letter-spacing: .014em; }
+#cr-break-room .br-record { display: flex; gap: 1.1em; text-align: right; }
+#cr-break-room .br-record span { font: 400 clamp(26px,3.2vw,6vh)/1 var(--display); }
+#cr-break-room .br-record small { display: block; font: 700 max(12px,.92rem)/1.5 var(--mono); color: var(--color-cyan); }
+#cr-break-room .br-info {
+  margin: auto auto 1.3rem;
+  background: var(--color-ink);
+  text-align: center;
+  color: var(--color-yellow);
+  padding: .65em 1.3em;
+  border-left: .28em solid currentColor;
+  position: relative;
+}
+#cr-break-room .br-info:empty { visibility:hidden; }
+#cr-break-room nav { gap: clamp(6px,1vw,22px); }
+#cr-break-room button {
+  color: inherit; font: inherit; text-align: left; line-height: 1.15;
+  background: #161125f2; border: 1px solid #ada5c277;
+  border-radius: .4rem; padding: .7rem 1rem; min-height: 42px;
+  cursor: pointer; box-shadow: 0 .3rem 0 #090411;
+}
+#cr-break-room nav button {
+  flex: 1 1 0; align-self: stretch; display: flex; align-items: center; gap: 1vw;
+  padding: clamp(9px,1.1vw,20px) clamp(9px,1.35vw,25px);
+}
+#cr-break-room nav button strong {
+  display: block; text-transform: uppercase;
+  font: 400 clamp(21px,2.6vw,5.4vh)/1.05 var(--display);
+}
+#cr-break-room nav button small { display: block; margin-top: .25em; font-size: clamp(12px,1.04vw,17px); }
+#cr-break-room nav svg {
+  stroke: var(--color-cyan); fill: none; stroke-width: 1.85;
+  width: clamp(27px,3.1vw,52px); flex: none; stroke-linecap: round; stroke-linejoin: round;
+}
+#cr-break-room button:is(:hover,:focus,.gamepad-focused) {
+  color: var(--color-ink); background: var(--color-yellow);
+  border-color: var(--color-yellow); outline: none;
+}
+#cr-break-room button:is(:hover,:focus,.gamepad-focused) svg { stroke: currentColor; }
+#cr-break-room footer { padding: clamp(10px,2.2vh,32px) 0; }
+#cr-break-room [data-drive] { color: var(--color-cyan); }
+#cr-break-room [data-drive]:disabled { opacity: .45; }
+#cr-break-room .br-help { margin: 0 1em; text-align: center; font-size: clamp(11px,1vw,16px); letter-spacing:.05em; }
+#cr-break-room .br-touch, #cr-break-room[data-driving] :is(nav, [data-drive], .br-record) { display: none; }
+#cr-break-room[data-driving] .br-view::after { background:linear-gradient(#0c0719bd,transparent 18%,transparent 82%,#0c0719db); }
+#cr-break-room[data-driving] h2 { display: none; }
+@media (pointer: coarse) {
+  #cr-break-room[data-driving] .br-touch { position: absolute; bottom: 12vh; left: 2vw; right: 2vw; display:flex; gap:8px; pointer-events:none; }
+  #cr-break-room .br-touch span { padding: .7em; font-size:24px; background:#100920cb; border:1px solid #fff6; border-radius:8px; touch-action:none; pointer-events:auto; }
+  #cr-break-room .br-touch span:nth-child(3) { margin-left:auto; }
+  #cr-break-room[data-driving] .br-help { display:none; }
+}
+@media (max-width: 900px) {
+  #cr-break-room nav svg { display:none; }
+  #cr-break-room nav button { padding:8px; }
+}
+@media (max-width: 660px) and (orientation: portrait) {
+  #cr-break-room nav { display:grid; grid-template-columns:1fr 1fr; }
+  #cr-break-room nav svg { display:block; }
+  #cr-break-room nav button { gap:9px; }
+  #cr-break-room .br-chapter, #cr-break-room .br-help { display:none; }
+}
+@media (max-height: 500px) {
+  #cr-break-room header { padding:9px 0; font-size:11px; }
+  #cr-break-room h2 { font-size:24px; }
+  #cr-break-room .br-info { margin-bottom:4px; padding:.35em .8em; font-size:11px; }
+  #cr-break-room nav button strong { font-size:18px; }
+  #cr-break-room nav button small { font-size:11px; }
+  #cr-break-room footer { padding:6px 0; }
+  #cr-break-room footer button { padding:.35em .8em; min-height:33px; }
+}

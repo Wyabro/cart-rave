@@ -25,7 +25,7 @@ import { UnlockTracker } from "./stores/unlockStore.js";
 import { FREE_LEVEL } from "./unlockConfig.js";
 import { getCurrentLevelId } from "./levels/levelManager.js";
 import { getActiveRulesetId } from "./modes/ruleset.js";
-import { getCupMatch } from "./progression/shiftCups.js";
+import { getCupMatch, getCupTraits } from "./progression/shiftCups.js";
 import { clamp } from "./utils.js";
 import { playCartDeath } from "./audioManager.js";
 import { recordDiagEvent } from "./utils/diagnostics.js";
@@ -3447,13 +3447,21 @@ export function initNetcode(roomOverride) {
         { slotId: 3, kind: "empty", connId: null, name: "", color: "yellow" },
       ]);
     } else {
-      const npcNames = getCupMatch() ? ["", "Karen", "Kevin", "Wayne"] : callbacks.getInitialNpcNames();
+      const cup = getCupMatch();
+      const npcNames = cup ? ["", "Karen", "Kevin", "Wayne"] : callbacks.getInitialNpcNames();
       // * Shuffled NPC colors per session (mirrors the server-side slot shuffle) —
       // * declashNpcSlotColors still resolves any clash with the human's pick.
-      const npcColors = ["blue", "green", "yellow"];
-      for (let i = npcColors.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [npcColors[i], npcColors[j]] = [npcColors[j], npcColors[i]];
+      const npcColors = cup ? ["pink", "blue", "neonOrange"] : ["blue", "green", "yellow"];
+      if (cup) {
+        // Keep each rival's label stable, even after Kevin copies the player's paint.
+        const reserved = id => id === colorToSend || CART_COLORS[id].hex === lookHex;
+        const spare = PALETTE.filter(id => !npcColors.includes(id) && !reserved(id));
+        npcColors.forEach((id, i) => { if (reserved(id)) npcColors[i] = spare.shift(); });
+      } else {
+        for (let i = npcColors.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [npcColors[i], npcColors[j]] = [npcColors[j], npcColors[i]];
+        }
       }
       netSlots = declashNpcSlotColors([
         { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle, basketId },
@@ -3461,7 +3469,21 @@ export function initNetcode(roomOverride) {
         { slotId: 2, kind: "npc", connId: null, name: npcNames[2], color: npcColors[1] },
         { slotId: 3, kind: "npc", connId: null, name: npcNames[3], color: npcColors[2] },
       ]);
-      assignNpcBaskets(netSlots);
+      if (cup) {
+        // Local roster only. Kevin copies the frame, never the player's HUD identity.
+        const { imitation } = getCupTraits();
+        // Burgundy enamel is character paint. The HUD stays on the shared neon palette.
+        Object.assign(netSlots[1], { cupPaint: 0xb53151, cupStyle: "goldMirror", cupPattern: "diamond", basketId: "groceries" });
+        Object.assign(netSlots[2], {
+          cupPaint: imitation >= 1 ? lookHex : null,
+          cupPattern: imitation >= 2 ? patternId : "checker",
+          cupStyle: imitation >= 3 ? sunglassesStyle : "blueMirror",
+          basketId: imitation >= 4 ? basketId : "rave-crew",
+        });
+        Object.assign(netSlots[3], { cupStyle: "silverMirror", cupPattern: "stripes", basketId: "clean-up" });
+      } else {
+        assignNpcBaskets(netSlots);
+      }
     }
 
     callbacks.markFirstHelloReceived();

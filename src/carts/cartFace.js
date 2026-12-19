@@ -61,6 +61,15 @@ export function bindCartFace(root) {
   });
 }
 
+// Respawn transfers all children from a temporary mesh to the original root.
+// Move the binding too, so the next expression reaches the new mouth.
+export function transferCartFace(freshMesh, root) {
+  const face = faces.get(freshMesh);
+  if (face) faces.set(root, face);
+  else faces.delete(root);
+  faces.delete(freshMesh);
+}
+
 function reaction(cart, now, resetAt) {
   if (cart.fallEntryTimeMs != null) return "fall";
   if (cart.lastRamTimeMs > resetAt && now - cart.lastRamTimeMs < 510) return "hit";
@@ -71,12 +80,16 @@ function reaction(cart, now, resetAt) {
 }
 
 /** Read existing game events only. No physics or network state is written. */
-export function updateCartFace(cart, now, running) {
+export function updateCartFace(cart, now, running, model = cart) {
   const face = faces.get(cart?.mesh);
   if (!face) return;
   const reset = !running || cart.isShattering || cart.isSuddenDeathSpectator || cart.respawnAtMs != null;
   if (reset) face.resetAt = now;
-  const pose = reset ? "smile" : reaction(cart, now, face.resetAt);
+  // Kevin can mirror the player without copying any gameplay state. He keeps
+  // his own fall cue and reverts to his own expression if the player is out.
+  const source = !model || model.isShattering || model.isSuddenDeathSpectator || model.respawnAtMs != null
+    || cart.fallEntryTimeMs != null ? cart : model;
+  const pose = reset ? "smile" : reaction(source, now, face.resetAt);
   const { weights, indices, visor } = face;
   if (pose !== face.pose) {
     face.from.set(weights);

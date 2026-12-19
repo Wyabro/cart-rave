@@ -1304,6 +1304,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     if (opener && opener.isConnected) requestAnimationFrame(() => opener.focus());
   }
 
+  let afterLocker = null;
   function openCustomizeScreen() {
     if (!customizeScreen) return;
     const phase = getRoundState().phase;
@@ -1380,6 +1381,9 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       setMenuLogo3dSuspended(false);
     }
     restoreOverlayFocus();
+    const returnToRoom = afterLocker;
+    afterLocker = null;
+    if (!release && returnToRoom) returnToRoom();
   }
 
   function initCustomizeScreen() {
@@ -1406,9 +1410,9 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
    * @returns {boolean} True if an overlay was closed.
    */
   function closeActiveOverlay() {
-    const cup = /** @type {HTMLDialogElement | null} */ (document.querySelector("#cr-cup-screen[open]"));
+    const cup = document.querySelector("#cr-cup-screen[open], #cr-break-room[open]");
     if (cup) {
-      cup.close();
+      cup.querySelector('[data-action="back"]')?.click();
       return true;
     }
     if (howtoScreen?.style.display === 'flex') {
@@ -2594,7 +2598,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   function isMenuOverlayOpen() {
-    if (document.querySelector("#cr-cup-screen[open]")) return true;
+    if (document.querySelector("#cr-cup-screen[open], #cr-break-room[open]")) return true;
     return ["cr-customize-screen", "cr-howto-screen", "cr-challenges-screen", "cr-settings-screen"]
       .some((id) => {
         const el = $(id);
@@ -3460,10 +3464,15 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       if (root) root.style.display = 'none';
     },
     show() {
-      closeCustomizeScreen();
-      closeHowToScreen();
-      closeChallengesScreen();
-      closeSettingsScreen();
+      // The splash can finish after a player has already entered Shift Cups.
+      // Closing the other overlays here also blurs the focused station.
+      const inCupMenu = afterLocker || document.querySelector("#cr-cup-screen[open], #cr-break-room[open]");
+      if (!inCupMenu) {
+        closeCustomizeScreen();
+        closeHowToScreen();
+        closeChallengesScreen();
+        closeSettingsScreen();
+      }
       if (root) {
         root.style.display = '';
         root.style.opacity = '1';
@@ -3477,6 +3486,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       playMenuEntrance();
       startMenuAnimations();
       applyHowToAttract();
+      if (inCupMenu) return;
       window.CartRave?.setMenuCartPreviewSuspended?.(false);
       setMenuLogo3dSuspended(false);
       syncMenuLogo3d({ playSlam: true });
@@ -3535,7 +3545,12 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     setLevel(levelId) {
       selectLevel(levelId);
     },
-    openCustomize() {
+    setRoomVisible(visible) {
+      window.CartRave?.setMenuCartPreviewSuspended?.(visible);
+      setMenuLogo3dSuspended(visible);
+    },
+    openCustomize(onDone) {
+      afterLocker = typeof onDone === "function" ? onDone : null;
       openCustomizeScreen();
     },
     closeCustomize() {

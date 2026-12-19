@@ -1572,7 +1572,7 @@ export function bootGameSystems(ctx) {
     if (!getCupMatch()) return onHostPlayAgainClick();
     podiumAutoContinue.clear();
     gameSession.returnToMenu({ reason: "results" });
-    document.getElementById("cr-cup-open")?.click();
+    document.getElementById("cr-cup-screen")?.dispatchEvent(new Event("cup-standings"));
   });
 
 

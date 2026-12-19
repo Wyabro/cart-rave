@@ -86,6 +86,32 @@ describe("Produce Problems memories", () => {
     expect(repeat.aheadOf).toEqual({ karen: 0, kevin: 0, wayne: 0 });
   });
 
+  it("keeps old memories readable without guessing how many KOs they contained", () => {
+    const old = rememberCupResult(createCupMemories(), first);
+    delete old.complaints;
+    old.reactionId = "complaint";
+    expect(isValidCupMemories(old)).toBe(true);
+    expect(getCupReaction(old).text).toBe("I have documented everything.");
+    expect(rememberCupResult(old, { ...first, retry: true }).complaints).toBe(0);
+    expect(isValidCupMemories({ ...createCupMemories(), complaints: 1 })).toBe(false);
+    for (const n of [-1, 0.5, "1", null, Infinity, NaN]) {
+      expect(isValidCupMemories({ ...old, complaints: n })).toBe(false);
+      expect(rememberCupResult(old, { ...first, retry: true, karenKOs: n })).toBe(old);
+    }
+  });
+
+  it("gives each KO a page, even when Karen wins or the retry keeps the old standings", () => {
+    const round = { ...first, order: ["karen", "player", "kevin", "wayne"] };
+    const won = rememberCupResult(createCupMemories(), { ...round, karenKOs: 3 });
+    expect(won.complaints).toBe(3);
+    expect(won.aheadOf.karen).toBe(0);
+    expect(getCupReaction(won)).toEqual({ speaker: "Karen", text: "Complaint #3. I laminated the skid marks." });
+    const retry = rememberCupResult(won, { ...round, retry: true, karenKOs: 1 });
+    expect(getCupReaction(retry).text).toContain("Complaint #4.");
+    expect(getCupReaction(JSON.parse(JSON.stringify(retry)))).toEqual(getCupReaction(retry));
+    expect(rememberCupResult(retry, { ...round, retry: true }).complaints).toBe(4);
+  });
+
   it("can revisit the first round after the fifth and resets for a new campaign", () => {
     let memory = createCupMemories();
     for (let matchIndex = 0; matchIndex < 5; matchIndex++) {

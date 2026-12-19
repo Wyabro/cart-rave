@@ -417,7 +417,7 @@ export function createCartOrchestration(deps) {
         if (cart.body) cart.body.setEnabled(true);
       }
 
-      const finalHex = displayColorHexForSlot(slot);
+      const finalHex = slot.cupPaint ?? displayColorHexForSlot(slot);
       const themeId = cart.cartThemeId
         ?? resolveCartThemeForSlot(slot, { youConnId });
       const cache = cart._materialCache || (cart._materialCache = buildCartMaterialCache(cart.mesh));
@@ -428,7 +428,7 @@ export function createCartOrchestration(deps) {
       const theme = getCartTheme(themeId);
       if (theme.patternPolicy !== "disable") {
         const patternId = resolveCartPatternForSlot(slot, { youConnId });
-        const allowFoil = slot.kind === "human";
+        const allowFoil = slot.kind === "human" || slot.cupPaint != null;
         applyCartPattern(cart.mesh, patternId, finalHex, { allowFoil, allowWebGpuTsl: true });
         cart.cartPatternId = patternId;
         cart.cartFoilAllowed = allowFoil;

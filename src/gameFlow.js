@@ -10,6 +10,8 @@ import { UnlockTracker } from "./stores/unlockStore.js";
 import { getCurrentLevelId } from "./levels/levelManager.js";
 import { buildKOConfirmPreview, buildKOEvent } from "./scoring/koEvent.js";
 import { dispatchKOEvent } from "./scoring/koReactors.js";
+import { getCupMatch, recordCupKO } from "./progression/shiftCups.js";
+import { noteCupKnockout } from "./carts/cupActors.js";
 import { getRoundClockNowMs } from "./roundClock.js";
 import { ROUND_DURATION_MS } from "../shared/roundConstants.js";
 import { grantLifeCargoForSlot } from "./cargoLoad.js";
@@ -330,6 +332,15 @@ export function updateGameFlow(deps, context) {
             const koEvent = buildKOEvent(deps, slotIndex, p, roundNowMs, { classifyPos, creditTimeMs });
 
             if (koEvent.isKill) {
+              const cup = getCupMatch();
+              if (cup) {
+                const attacker = allCarts[koEvent.attackerSlotIndex];
+                if (attacker) noteCupKnockout(attacker, now);
+                recordCupKO({
+                  attemptId: cup.id, attackerSlot: koEvent.attackerSlotIndex, victimSlot: slotIndex,
+                  playerSlot: localSlotIndexThisFrame, slots: netSlots, eventId: koEvent.roundTimeMs,
+                });
+              }
               // * Sudden Death multi-way tie guard: when 3+ carts are tied and one
               // * is ram-killed, the remaining tied survivors must stay in Sudden
               // * Death. Only fire the win callback if exactly 1 tied cart remains.

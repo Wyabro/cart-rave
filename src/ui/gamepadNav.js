@@ -21,6 +21,7 @@ let lastFocusedRow = /** @type {HTMLElement|null} */ (null);
 // * adding an overlay, or a pad will reach buttons under it.
 const OVERLAY_SCOPE_SELECTORS = [
   "#cr-cup-screen[open]",
+  "#cr-break-room[open]",
   "#cr-update-prompt",
   "#cr-gamepad-text-entry",
   "#esc-overlay",
@@ -115,7 +116,7 @@ function consumeDirectionEvent(direction, now) {
  */
 function isOverlayScopeOpen(el) {
   if (!el) return false;
-  if (el.id === "cr-cup-screen") return el.hasAttribute("open");
+  if (el.id === "cr-cup-screen" || el.id === "cr-break-room") return el.hasAttribute("open");
   // * Lobby is shown by clearing [hidden] (CSS display:grid). Menu overlays
   // * stay on the flex contract. Do not require flex here or the lobby never
   // * becomes a scope and mute / menu buttons stay in the ring.
@@ -339,6 +340,14 @@ function updateNav(now = performance.now()) {
   }
 
   const scope = getNavScope();
+  // Free drive owns the stick and face buttons while the player is moving.
+  if (scope instanceof HTMLElement && scope.hasAttribute("data-driving")) {
+    if (b && !prevDpad.b) scope.querySelector('[data-action="back"]')?.click();
+    prevDpad = { ...prevDpad, a, b };
+    resetDirectionRepeat();
+    requestAnimationFrame(updateNav);
+    return;
+  }
   if (scope !== lastScope) {
     // * Layer changed (overlay opened/closed): navIndex from the old list is
     // * meaningless in the new one. Overlays focus their primary button on
