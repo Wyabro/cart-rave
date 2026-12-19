@@ -36,7 +36,7 @@ export function initCameraFollow(camera, config) {
     speed: 0, boost: 0, slip: 0, bank: 0, height: config.baseHeight, lift: 0,
     clearance: Infinity, blockedFor: 0, overRamp: false, focus: 10, roll: 0,
     playerPosition: new THREE.Vector3(), anchor: new THREE.Vector3(),
-    rim: new THREE.Vector3(), pivot: new THREE.Vector3(), falling: false,
+    rim: new THREE.Vector3(), pivot: new THREE.Vector3(), previousPivot: new THREE.Vector3(), falling: false,
     rotation: new THREE.Quaternion(), forward: new THREE.Vector3(),
     right: new THREE.Vector3(), cartUp: new THREE.Vector3(),
     bias: new THREE.Vector3(), lead: new THREE.Vector3(),
@@ -71,6 +71,7 @@ function trackCart(s, cfg, dt, p, rotation, vx, vz, boost, airborne, limitRampPi
     s.yaw = unstable ? 0 : bearing;
     s.hold = s.bank = s.slip = s.speed = s.boost = s.pitch = s.lift = 0;
     s.anchor.copy(s.pivot);
+    s.previousPivot.copy(s.pivot);
     s.bias.setScalar(0);
     s.clearance = Infinity;
     s.blockedFor = 0;
@@ -89,8 +90,17 @@ function trackCart(s, cfg, dt, p, rotation, vx, vz, boost, airborne, limitRampPi
   s.forward.set(-Math.sin(s.yaw), 0, -Math.cos(s.yaw));
   s.right.crossVectors(s.forward, UP);
 
-  // Smooth the fixed-step pose but bound its error, even on 100+ m/s launches.
-  s.anchor.lerp(s.pivot, 1 - Math.exp(-cfg.positionDamping * dt));
+  // Integrate exponential follow over the segment the cart traveled this
+  // frame. Treating it as stationary at the endpoint makes lag vary with dt.
+  const h = cfg.positionDamping * dt;
+  if (h > 0) {
+    const weight = -Math.expm1(-h);
+    const previousWeight = weight / h - (1 - weight);
+    s.anchor.lerp(s.pivot, weight)
+      .addScaledVector(s.previousPivot.sub(s.pivot), previousWeight);
+  }
+  s.previousPivot.copy(s.pivot);
+  // Keep extreme launches in frame.
   s.anchor.sub(s.pivot).clampLength(0, 0.85).add(s.pivot);
   s.playerPosition.copy(p);
   s.height = damp(s.height, cfg.baseHeight + (s.steady ? 2.5 : 0), 8, dt);

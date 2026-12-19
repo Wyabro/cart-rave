@@ -63,6 +63,30 @@ it("composes speed and boost with the viewport lens and settles after braking", 
   expect(cam.position.z).toBeCloseTo(CONFIG.camera.baseDistance, 2);
 });
 
+it.each([17, 23.5, 28])("keeps a steady screen position at %s m/s across uneven render times", speed => {
+  const { cam, cart, pos, rot, velocity } = rig();
+  velocity.z = -speed;
+  const rates = [144, 100, 240, 144, 60, 144, 120, 80];
+  const ys = [];
+  let time = 0;
+  for (let i = 0; time < 4; i++) {
+    const dt = 1 / rates[i % rates.length];
+    time += dt;
+    // The cart root moves between the last two 60 Hz physics samples.
+    const step = CONFIG.fixedTimeStep;
+    const tick = Math.floor(time / step);
+    const alpha = time / step - tick;
+    pos.z = -(tick - 1 + alpha) * step * speed;
+    updateCamera(cam, cart, dt, pos, rot);
+    if (time < 2) continue;
+    cam.updateMatrixWorld();
+    const center = pos.clone();
+    center.y += CONFIG.cart.visualOffset;
+    ys.push(360 * (1 - center.project(cam).y));
+  }
+  expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(0.01);
+});
+
 it("leans into a lateral impulse, trails its velocity, and settles level", () => {
   const { cam, tick, velocity } = rig();
   velocity.set(18, 0, -8);

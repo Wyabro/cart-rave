@@ -140,6 +140,16 @@ it("blends to a short respawn and resumes ordinary tracking after the blend", ()
   expect(cam.position.x).toBeLessThan(5);
 });
 
+it("uses the interpolated local pose for chase on both host and guest", () => {
+  // A raw body sample here moves at 60 Hz while the cart mesh moves every render.
+  const boot = readFileSync(new URL("../../src/orchestration/gameBoot.js", import.meta.url), "utf8");
+  const frame = boot.slice(boot.indexOf("frameCtx.physicsAlpha = physicsStep.alpha"), boot.indexOf("onVisualUpdate(frameCtx)"));
+  expect(frame).toMatch(/prepareLocalCartDisplayPose\(\s*localCart, physicsStep\.alpha/);
+  expect(frame).toContain("cameraCartPosition.copy(localCart._displayPos)");
+  expect(frame).toContain("followCart(localCart, cameraCartPosition, localCart._displayQuat");
+  expect(frame).not.toMatch(/localCart\.body\.(translation|rotation)\(/);
+});
+
 describe("getCinematicCountdownWarmupPose", () => {
   it("matches the default fly-over config (radius 28, height 14, lookAt y 1.5)", () => {
     const { position, lookAt } = getCinematicCountdownWarmupPose();

@@ -369,10 +369,7 @@ export function bootGameSystems(ctx) {
   /** @type {(ctx: { renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera }) => void} */
   let setSlotsWarmupCtx = (_ctx) => {};
 
-  const _camReconPosScratch = { x: 0, y: 0, z: 0 };
-  const _camReconRotScratch = new THREE.Quaternion();
-  const _camReconYawScratch = new THREE.Quaternion();
-  const _camReconYAxis = new THREE.Vector3(0, 1, 0);
+  const cameraCartPosition = new THREE.Vector3();
 
   const fxTimer = new THREE.Timer();
 
@@ -1797,16 +1794,20 @@ export function bootGameSystems(ctx) {
     frameCtx.physicsAlpha = physicsStep.alpha;
 
     const localCart = localCartForConnId();
-    if (!Netcode.getIsHost() && localCart?.body) {
-      const hitStop = cart.getHitStop();
-      const running = GameState.getRoundState().phase === "running";
-      const displayNow = performance.now();
-      if (!(running && displayNow < hitStop.until)) {
-        prepareLocalCartDisplayPose(
-          localCart, physicsStep.alpha, CONFIG.cart.visualOffset, dt,
-          CONFIG.net.prediction, running && displayNow < hitStop.blendUntil,
-        );
+    // Use the same render timestamp as frameVisuals for the freeze and recovery.
+    const hitStop = cart.getHitStop();
+    const running = GameState.getRoundState().phase === "running";
+    const inHitStop = running && now < hitStop.until;
+    if (localCart?.body && !inHitStop) {
+      // Host promotion must discard any remaining guest correction.
+      const correction = localCart._reconcileVisOffset;
+      if (Netcode.getIsHost() && correction) {
+        correction.x = correction.y = correction.z = correction.yaw = 0;
       }
+      prepareLocalCartDisplayPose(
+        localCart, physicsStep.alpha, CONFIG.cart.visualOffset, dt,
+        CONFIG.net.prediction, running && now < hitStop.blendUntil,
+      );
     }
 
     // * True near-miss detection — a boosting opponent whooshing past without contact
@@ -1868,49 +1869,12 @@ export function bootGameSystems(ctx) {
         CameraMod.endDeathCamera(camera);
         Input.resumeSteeringAfterRespawn();
       }
-      // * KO hit-stop: hold the follow camera exactly where it is for the stop window
-      // * (frameVisuals holds the cart poses; a moving camera would betray the freeze).
-      const inHitStop = performance.now() < cart.getHitStop().until
-        && GameState.getRoundState().phase === "running";
-      if (!inHitStop) {
-        let playerPos = localCart.body.translation();
-        let playerRot = localCart.body.rotation();
-        // Follow the pose prepared after this frame's physics. Reading last frame's
-        // display here makes camera motion disagree with the cart on every correction.
-        const useDisplayPose = !Netcode.getIsHost()
-          && localCart._displayReady
-          && localCart._displayPos
-          && localCart._displayQuat;
-        if (useDisplayPose) {
-          _camReconPosScratch.x = localCart._displayPos.x;
-          _camReconPosScratch.y = localCart._displayPos.y - (CONFIG.cart?.visualOffset ?? 0);
-          _camReconPosScratch.z = localCart._displayPos.z;
-          playerPos = _camReconPosScratch;
-          playerRot = localCart._displayQuat;
-        } else {
-          // * Host promote / respawn: drop stale non-host display so a later demote reseeds.
-          if (Netcode.getIsHost()) {
-            localCart._displayReady = false;
-            const staleCorrection = localCart._reconcileVisOffset;
-            if (staleCorrection) {
-              staleCorrection.x = staleCorrection.y = staleCorrection.z = staleCorrection.yaw = 0;
-            }
-          }
-          const ro = localCart._reconcileVisOffset;
-          if (ro && (ro.x !== 0 || ro.y !== 0 || ro.z !== 0)) {
-            _camReconPosScratch.x = playerPos.x + ro.x;
-            _camReconPosScratch.y = playerPos.y + ro.y;
-            _camReconPosScratch.z = playerPos.z + ro.z;
-            playerPos = _camReconPosScratch;
-          }
-          if (ro && ro.yaw !== 0) {
-            _camReconYawScratch.setFromAxisAngle(_camReconYAxis, ro.yaw);
-            _camReconRotScratch.set(playerRot.x, playerRot.y, playerRot.z, playerRot.w)
-              .premultiply(_camReconYawScratch);
-            playerRot = _camReconRotScratch;
-          }
-        }
-        followCart(localCart, playerPos, playerRot, dt, now);
+      if (!inHitStop && localCart._displayReady) {
+        // Follow this frame's interpolated cart on Solo, host and guest. The
+        // camera measures height from the body center, not the mesh origin.
+        cameraCartPosition.copy(localCart._displayPos);
+        cameraCartPosition.y -= CONFIG.cart.visualOffset;
+        followCart(localCart, cameraCartPosition, localCart._displayQuat, dt, now);
       }
     }
 

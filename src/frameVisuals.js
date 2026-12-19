@@ -372,32 +372,30 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     // * cached values feed mesh sync and updateCartVisuals — no redundant Rapier allocations per frame.
     if (!c.body) continue;
     readBodyStateIntoVisScratch(c);
-    if (hitStopBlending) {
-      _hitStopPos.copy(c.mesh.position);
-      _hitStopQuat.copy(c.mesh.quaternion);
-    }
     let bodyY = _visPos.y;
-    if (usePhysicsInterp && c.prevPosition && c.prevRotation) {
-      bodyY = syncCartMeshFromPhysics(c, physicsAlpha, visualOffset).bodyY;
-    } else {
-      c.mesh.position.set(_visPos.x, _visPos.y + visualOffset, _visPos.z);
-      c.mesh.quaternion.set(_visRot.x, _visRot.y, _visRot.z, _visRot.w);
-    }
-    if (hitStopBlending) {
-      // * Post-stop recovery: exponential blend from the frozen pose to the live
-      // * physics pose (same frame-rate-independent alpha the remote lerp uses),
-      // * hiding the ~80ms of physics the freeze skipped.
-      const blendAlpha = 1 - Math.pow(1 - 0.75, dt * 60);
-      _hitStopPos.lerp(c.mesh.position, blendAlpha);
-      c.mesh.position.copy(_hitStopPos);
-      _hitStopQuat.slerp(c.mesh.quaternion, blendAlpha);
-      c.mesh.quaternion.copy(_hitStopQuat);
-    }
-    // Camera and mesh consume the same pose prepared after this frame's physics.
-    if (!deps.isHost() && slotIndex === localSlotIndexForFrame && c._displayReady) {
+    if (slotIndex === localSlotIndexForFrame && c._displayReady) {
+      // The chase camera already used this pose, including hit-stop recovery.
       c.mesh.position.copy(c._displayPos);
       c.mesh.quaternion.copy(c._displayQuat);
       bodyY = c._displayPos.y - visualOffset;
+    } else {
+      if (hitStopBlending) {
+        _hitStopPos.copy(c.mesh.position);
+        _hitStopQuat.copy(c.mesh.quaternion);
+      }
+      if (usePhysicsInterp && c.prevPosition && c.prevRotation) {
+        bodyY = syncCartMeshFromPhysics(c, physicsAlpha, visualOffset).bodyY;
+      } else {
+        c.mesh.position.set(_visPos.x, _visPos.y + visualOffset, _visPos.z);
+        c.mesh.quaternion.set(_visRot.x, _visRot.y, _visRot.z, _visRot.w);
+      }
+      if (hitStopBlending) {
+        const blendAlpha = 1 - Math.pow(0.25, dt * 60);
+        _hitStopPos.lerp(c.mesh.position, blendAlpha);
+        c.mesh.position.copy(_hitStopPos);
+        _hitStopQuat.slerp(c.mesh.quaternion, blendAlpha);
+        c.mesh.quaternion.copy(_hitStopQuat);
+      }
     }
     // * Pose write dirties this root; force=false still propagates to children.
     c.mesh.updateMatrixWorld(false);
