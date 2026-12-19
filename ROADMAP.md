@@ -23,8 +23,8 @@ Use the [numbered work order](TASKS.md#next), [human tests](PLAYTEST.md) and [St
 
 1. **Performance and arenas · Local review.** [CAM-01 and GFX-REG](docs/planning/camera-arena-review.md) have separate decisions. Test the corrected spectator camera on two PCs. Hold the combined arena patch. [Ultra frame reuse](docs/planning/ko-match-performance.md) reduced the median worst gap from 707.1 to 144.2 ms on an RTX 4090 at 720p. [HUD and warmup trials](docs/planning/gfx-room-hud.md) reduced opening stalls. [Isolated High and Ultra Solo rounds and rematches](docs/planning/gfx-room-hud.md#isolated-high-and-ultra) passed the 100 ms check in The Storerooms at 1080p. The High stalls remain unexplained. [Ultra grocery cleanup](docs/planning/gfx-room-hud.md#ultra-grocery-respawns) reduced delays after respawns. Repeat on named midrange hardware and in Friends when available.
 2. **Blue Light Special · MODE-01.** Solo tuning is accepted for now. Friends has a private host selector, shared targets and score updates, with local two-browser evidence in [friends rules](docs/planning/friends-rules.md). Quickplay stays Classic. Before expanding modes, repeat Friends on the five active arenas with real controllers and two PCs. Check reconnects and host changes near scoring thresholds. See [match rules](src/modes/README.md).
-3. **Checkout Rush · MODE-02.** Next feature candidate. Start with one arena and one collect, spill, steal and bank cycle. Reuse the Friends selector and host recovery. Check pickup ownership and score agreement before expanding to all arenas.
-4. **Solo Shift Cups · CAMP-01.** Planned after all three modes. Settle standings, rivals, saves and mastery rewards with Wyatt.
+3. **Checkout Rush · MODE-02.** A [separate branch](docs/planning/shift-cups-work.md#integration-snapshot) has a Cart Rave Solo prototype. Verify the collect, spill, steal and bank cycle. Reuse the Friends selector and host recovery. Check pickup ownership and score agreement before expanding to all arenas.
+4. **Solo Shift Cups · CAMP-00 through CAMP-09 and CUSTOM-01.** Wyatt selected the [campaign design](docs/planning/shift-cups.md). Implementation is planned. Start with standings, retries and saves. Prove the first chapter with all three modes before building the rest.
 
 Wyatt reopened The Last Checkout for local development and tests only. Continue the existing Windows, arena review and Steam work in parallel where assigned. Optional Specials are separate from Blue Light Special.
 
@@ -36,11 +36,24 @@ Checked items describe the stated implementation or measurement only. Read the m
 - [ ] **All modes** Keep the current ring-out rules for Classic. Offer Classic, Blue Light Special and Checkout Rush in both Solo and friends rooms. Target all six arenas. Test the five active arenas first. Keep The Last Checkout out of public rotation.
 - [x] **MODE-01 · Blue Light Special** Mark a scoring zone near a hazard. Only carts inside score. Warn players before the zone moves. Show the next target and teach bots to contest it. Built with the Friends selector; the two-PC arena repeat stays open above.
 - [ ] **MODE-02 · Checkout Rush** Collect groceries and show the load in the basket. A ram spills unbanked items for anyone to steal. Reach the active checkout to score. Bots must collect, intercept and bank.
-- [ ] **CAMP-01 · Arcade Shift Cups** Mix all three modes in a Solo campaign. Carry points across rounds and show standings between matches. Increase difficulty with distinct rivals and a final boss. Show which cup wins and arena feats earn baskets, patterns and foil finishes. Keep a starter basket available. Test that progress and rewards survive a restart. Decide exact goals for the eight baskets during playtests.
+- [ ] **CAMP-01 · Championship** Show four-cart standings across all three modes. Retry individual matches, qualify in the top two and restore progress and rewards after restart.
+- [ ] **CAMP-02–05 · Produce Problems** Play the opening, break room, five home and away matches and Gary’s boss encounter. Test phase retries, rival memories and cinematic skips.
+- [ ] **CUSTOM-01 · Collection** Earn components and complete character looks. Show goals for baskets, patterns and foil. Preserve the starter basket and old unlocks. Verify the Employee Directory, redaction and lobby behavior.
+- [ ] **CAMP-06–09 · Complete campaign** Finish all six chapters, both endings and Endless Shift. Test 30 stamps, seven bosses, all difficulties, save recovery and the final sound and art.
 
 For each mode, check bot play, controller selection, scoring, host changes and rematches. Start through `MSG.gameStart`. The host controls objectives and scores. Check that guests see the same results. Keep optional Specials separate.
 
 **MODE-03 · Aisle Sprint** is a post-launch option. Test short lap races on one or two dedicated tracks with turns where carts can push rivals off the track.
+
+### Solo campaign
+
+**First playable milestone.** Follow the [campaign queue](TASKS.md#solo-campaign-queue) and [task checks](docs/planning/shift-cups-work.md). Play Chapter 1 from Cart #128’s arrival through the first boss and a saved reward. Check it with Wyatt in [session H](PLAYTEST.md#h--shift-cups) before producing the other five chapters.
+
+**Full design.** Each chapter brings two recurring rivals and one local rival to three home and two away matches. Finish first or second to challenge the home boss. The six chapters cover 30 regular matches. Difficulty can change between matches. All story content and character rewards remain accessible on Part-Time, Full-Time and Overtime.
+
+**After the trophy.** The championship ends with The Auditor. Unlock Endless Shift and let players return for missing stamps. At 24 of 30 stamps, championship winners reach the secret seventh encounter. Winning it and collecting all 30 earns the final playable cart. New Game Plus stays a stretch goal.
+
+[26 decisions and rewards](docs/planning/shift-cups.md) · [Character art and boss mechanics](docs/planning/shift-cups-cast.md) · [Story, voice and music](docs/planning/shift-cups-production.md) · [Open decisions](docs/planning/shift-cups-work.md#decisions-still-open)
 
 ## Milestones
 

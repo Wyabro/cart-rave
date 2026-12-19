@@ -9,11 +9,19 @@
 | What rules apply? | [Project rules](../AGENTS.md), [naming](brand.md) and [writing](style-guide.md) |
 | How do I record or verify a match? | [Replay guide](guides/replays.md), [runner](../scripts/replay/cli.mjs), [tests](../tests/replays/) |
 | How do I run the game? | [Setup and controls](../README.md#run-locally) and [preview guide](guides/preview-dev.md) |
+| Which build did we test? | [Local browser checks](guides/preview-dev.md#browser-checks) and [release checks](guides/deploy-urls.md#prepare-a-release) |
 | What needs a human check? | [Playtest list](../PLAYTEST.md) |
 
 ## Match rules and Shift Cups
 
-Use the [match rules guide](../src/modes/README.md) for scoring, objectives and multiplayer. Use the [Shift Cups guide](../src/progression/README.md) for Solo standings, saves and mastery rewards. Both guides separate current code from proposed work.
+Use the [match rules guide](../src/modes/README.md) for scoring, objectives and multiplayer. The [progression guide](../src/progression/README.md) separates existing code from the proposed Cup runner.
+
+| Solo campaign | Start here |
+|---|---|
+| Decisions, rules and rewards | [26 design decisions](planning/shift-cups.md) |
+| Character models, dialogue and boss mechanics | [Cast and encounters](planning/shift-cups-cast.md) |
+| Cinematics, spoilers, voice recordings and music | [Story and production](planning/shift-cups-production.md) |
+| Task dependencies, open questions and proof | [Work order](planning/shift-cups-work.md) and [future playtests](../PLAYTEST.md#h--shift-cups) |
 
 ## Find a feature
 
@@ -50,7 +58,7 @@ All builder paths below start in src/levels/. Keep the internal IDs stable. Save
 | Sundial Station | zanzibar | [`zanzibarPlatform.js`](../src/levels/zanzibarPlatform.js), [`sundialFinish.js`](../src/levels/sundialFinish.js) and [`sundialArt.js`](../src/levels/sundialArt.js) |
 | Night Shift | rooftop | [`rooftop.js`](../src/levels/rooftop.js) for ramp layout, [`nightShiftCityPlan.js`](../src/levels/nightShiftCityPlan.js) for buildings, windows and neon, [`nightShiftVisuals.js`](../src/levels/nightShiftVisuals.js) for scenery, [`nightShiftEffects.js`](../src/levels/nightShiftEffects.js) for windows, reflections, vent steam and the marquee, [`nightShiftMaterials.js`](../src/levels/nightShiftMaterials.js) for surfaces |
 | Red Rock Rim | slickrockDivide | [`slickrockDivide.js`](../src/levels/slickrockDivide.js), [`slickrockArt.js`](../src/levels/slickrockArt.js), [`slickrockRelief.js`](../src/levels/slickrockRelief.js) and [`slickrockCacti.js`](../src/levels/slickrockCacti.js) |
-| The Last Checkout | Local Solo only | [Materials](../src/levels/checkoutFinish.js), [shared paper bursts](../src/effects/paperBursts.js), [shops](../src/levels/checkoutMarket.js), [`lastCheckout.js`](../src/levels/lastCheckout.js) and [`lastCheckoutArt.js`](../src/levels/lastCheckoutArt.js). Keep it out of the current five-arena rotation. |
+| The Last Checkout | `testArena` in the local `soloCheckout` room | [Preview switch](../src/levels/slickrockPreview.js), [materials](../src/levels/checkoutFinish.js), [paper bursts](../src/effects/paperBursts.js), [shops](../src/levels/checkoutMarket.js), [layout](../src/levels/lastCheckout.js) and [art](../src/levels/lastCheckoutArt.js). The [multiplayer rotation](../shared/arenaPool.js) has five arenas. |
 
 ## Local development
 
@@ -86,7 +94,8 @@ Use `npm run NAME` with a name below. Check [package.json](../package.json) for 
 | Run the game and local server | `dev:local`, `dev`, `dev:party`, `dev:party:preview`, `dev:cart-clash`, `dev:next-level`, `desktop:dev` |
 | Build, preview or package locally | `build`, `preview`, `desktop:pack`, `zip:cg` |
 | Check code and run tests | `qa`, `check`, `test`, `typecheck`, `knip`, `prepare:party-do`, `test:party-do`, `health:check` |
-| Test gameplay and performance | `battery`, `gameharness`, `netharness`, `tabhidden`, `perf:profile`, `port:baseline` |
+| Test gameplay and performance | `battery`, `gameharness`, `netharness`, `review:drive`, `tabhidden`, `perf:profile`, `port:baseline` |
+| [Record, compare and verify replays](guides/replays.md) | `replay:record`, `replay:host`, `replay:play`, `replay:verify`, `replay:benchmark`, `replay:compare`, `replay:regression`, `replay:fixture` |
 | Capture and compare frames | `qa:visual`, `shoot`, `sheet`, `podium`, `states`, `loadshots`, `compare`, `blackframes` |
 | [Steam dashboard](guides/observability.md#3-steam-dashboard) | `cc` watches for changes. `dashboard` saves a snapshot. `playtest:console` refreshes the session cards. |
 | Check release state and bundle size | `release:check`, `verify:head`, `size:check` |

@@ -1,0 +1,163 @@
+# Shift Cups · Solo campaign decisions
+
+**CAMP-00 · December 19, 2026 · Design agreed with Wyatt. Implementation pending.** Spoilers through the secret ending.
+
+Start with [the work order](shift-cups-work.md) for the next build. Use [the cast](shift-cups-cast.md) for art, animation, combat and character lines. Use [story and production](shift-cups-production.md) for scripts, travel, audio and the reveal. [Current code and proposed saves](../../src/progression/README.md) live separately.
+
+A new shopping cart accidentally enters a deadly serious retail championship. The player learns to drive, makes enemies, wins a trophy and uncovers a corporate conspiracy. The cart attendant wants to go home.
+
+## The 26 decisions
+
+These are the design choices. The linked sections retain the pitches that led to them. Treat example lines, props, encounter sequences and numbers marked as targets as material for the first playtest. Keep the agreed rules when a draft changes. See [questions still open](shift-cups-work.md#decisions-still-open).
+
+| # | Choice | Direction |
+|---|---|---|
+| 1 | Format | [Hybrid championship](#championship). Standings drive a character story. Keep players driving. |
+| 2 | Comedy | Treat ridiculous supermarket disputes like professional sports. Play every line straight. Gary is the test. |
+| 3 | Cinematics | [Skippable scenes](shift-cups-production.md#scene-rules) change with performance. Rivalries and grudges persist. |
+| 4 | Opponents | Regulars share standard rules and differ through tactics. [Bosses](shift-cups-cast.md) get unique bodies, abilities, arenas and phases. |
+| 5 | World | Six home chapters and a [secret seventh encounter](shift-cups-production.md#closing-time). Derg appears in the background from the start. |
+| 6 | Length | Five regular matches and one boss per chapter. Add optional mastery challenges. |
+| 7 | Replay value | Mastery and [Endless Shift](#endless-shift) are planned. New Game Plus is a stretch goal. |
+| 8 | Stamps | [24 of 30](#employee-rewards-program) plus the championship opens Derg. All 30 plus his defeat earns the cart. |
+| 9 | Standings | Award 10, 7, 4 and 1 points. Top two advance. Retry individual matches. |
+| 10 | Boss retries | Checkpoint each phase. Allow full restarts, clean-win challenges and dialogue that reflects losses. |
+| 11 | Roster | [Karen and Kevin](shift-cups-cast.md#traveling-rivals) travel with Cart #128. A different local rival joins each chapter. |
+| 12 | Locals | Wayne, Greg, Rusty, VERA-9, DJ Steve and Ethel. Only Ethel knows Derg’s secret. |
+| 13 | Models | Custom carts, expressive faces, moving props, suspension acting and individual animations. Keep recognizable cart bodies. |
+| 14 | Boss rewards | Earn individual cosmetics and complete playable looks. Special abilities and oversized bodies stay in campaign encounters. |
+| 15 | Rivals and collection | Give regular rivals the same treatment. Add an [Employee Directory and lobby interactions](#customize-and-the-employee-directory). Redact Derg. |
+| 16 | Voices | [Partial voice acting](shift-cups-production.md#voice-production). Temporary audio first. Wyatt records the final performances. |
+| 17 | Home | The [employee break room](#employee-break-room) evolves with progress. Derg sometimes passes the window. |
+| 18 | Navigation | Fast menu controls and optional free driving. Keep four useful objects, physical trophies and hidden jokes. |
+| 19 | Difficulty | [Part-Time, Full-Time, Overtime](#difficulty). Increase challenge through the campaign. Change between matches. |
+| 20 | Schedule | Three home and two away matches. Occasional themed events. Smooth [travel](shift-cups-production.md#travel-between-arenas). |
+| 21 | Story | [Six clues](shift-cups-production.md#operation-cart-recovery) suggest a conspiracy. Derg loads and unloads the carts. He needs one back. |
+| 22 | Endings | [Two endings](shift-cups-production.md#championship-ending). A complete championship ending, then a secret finale. Derg gets the gag credits. |
+| 23 | Combat | [Different counters for each boss](shift-cups-cast.md#encounter-rules). Finish with a fair, extremely hard Classic duel against Derg. |
+| 24 | Player | [Cart #128](shift-cups-production.md#orientation) is silent, expressive and customizable. Actions shape relationships. No dialogue choices. |
+| 25 | Music | [Genre and orchestral themes](shift-cups-production.md#music-direction). Codex supplies briefs. Wyatt makes the music in Suno when needed. |
+| 26 | Postgame | Three strikes in Endless Shift. Termination letter on dismissal. **Eligible for Benefits** at round 100. |
+
+## Championship
+
+Each chapter starts a fresh four-cart table. Show the player, Karen, Kevin and the local rival after each regular match. Let standings change the next scene. Keep the same four identities on the road. The home boss has a separate encounter after qualification.
+
+| Chapter | Home arena | Local | Boss |
+|---|---|---|---|
+| 1 · Produce Problems | The Storerooms | Wayne | [Gary](shift-cups-cast.md#gary) |
+| 2 | Night Shift | Greg | [Officer Earl](shift-cups-cast.md#officer-earl) |
+| 3 | Red Rock Rim | Rusty | [Big Deborah](shift-cups-cast.md#big-deborah) |
+| 4 | Sundial Station | VERA-9 | [Commander Chudwick](shift-cups-cast.md#commander-chudwick) |
+| 5 | Cart Rave | DJ Steve | [DJ Price Drop](shift-cups-cast.md#dj-price-drop) |
+| 6 | The Last Checkout | Ethel | [The Auditor](shift-cups-cast.md#the-auditor) |
+| Secret · Closing Time | Parking lot | No qualifier | [Derg](shift-cups-cast.md#derg) |
+
+The parking lot is a special encounter. It adds no public arena or multiplayer slot. The Last Checkout stays local during development. Test Arena cannot stand in for that chapter.
+
+### Qualification and attempts
+
+1. Play five matches across Classic, Blue Light Special and Checkout Rush. Each chapter has three home matches and two away. The full championship has 30 regular matches and six home bosses.
+2. Give first through fourth place **10 / 7 / 4 / 1** Cup points. Keep knockouts, zone points and banked groceries as separate match statistics. A normal four-place match awards 22 points in total.
+3. After five matches the top two qualify. Let the player improve any individual result from the schedule. Never require a full chapter restart. Show the effect on all four standings. See [proposed tie and retry handling](shift-cups-work.md#decisions-still-open).
+4. After a boss phase, save a checkpoint. On defeat, offer a phase retry or a voluntary restart of the fight. Remember the loss for dialogue. Track no-retry victories separately from normal wins.
+5. Save progress across restarts. Keep earned items, memories, challenge credit and accepted results distinct. Returning to ordinary Solo or Friends must leave the championship intact.
+
+**First schedule pitch.** Keep the travel and modes. Verify the available arenas before building it.
+
+| Match | Location | Mode |
+|---|---|---|
+| 1 | Home · The Storerooms | Classic |
+| 2 | Home · The Storerooms | Blue Light Special |
+| 3 | Away · Cart Rave | Classic |
+| 4 | Away · Night Shift | Checkout Rush |
+| 5 | Home · The Storerooms | Checkout Rush |
+| Finale | Home · The Storerooms | Gary |
+
+Checkout Rush currently has a separate Cart Rave Solo prototype. Matches 4 and 5 need additional arena support. A first rules test can put Checkout Rush on Cart Rave, Classic on Night Shift and Blue Light at home. Record that substitution. Keep the final schedule open for playtesting.
+
+**Occasional event ideas.** Fragile Goods increases spill risk with cargo. Double Coupons doubles scoring during announced windows. Clearance Sale escalates grocery drops. Closing Time proposed shorter, intense matches. The game has a shared 150-second rule. Keep that rule. Test a closing rush within the round if Wyatt chooses this event. These modifiers stay distinct from optional Friends Specials.
+
+**Pacing estimates.** Aim for 3–4 hours on a first campaign run with scenes and retries. The initial estimates were 3–5 more for mastery and 1–2 for secrets. Time real sessions before making claims. Thirty full 150-second rounds alone take 75 minutes. Do not pad the story to meet an estimate.
+
+## Difficulty
+
+| Setting | Player experience |
+|---|---|
+| Part-Time | More time to read attacks. Opponents leave recovery opportunities. |
+| Full-Time | Intended pace and pressure. Teach tactics before combining them. |
+| Overtime | Advanced routes, faster decisions, aggressive challenges and demanding boss patterns. |
+
+Raise the challenge across chapters on all three settings. Let players switch between matches without losing progress. Favor better decisions over extra health. Keep every story scene, character and all 30 stamps attainable at every setting. An Overtime badge is an optional idea. Never require it for a character or ending.
+
+## Employee Rewards Program
+
+Give the player a corporate loyalty card. Stamp it with a physical punch animation and sound. Show the goal, the action that counted and the next reward. Give each chapter **five** distinct stamps. Repeating a success must never add a second copy.
+
+| Condition | Result | Status |
+|---|---|---|
+| 5 / 10 / 15 | Exclusive pattern / basket collection / golden employee badge | Reward pitches |
+| 20 | More frequent background sightings of the attendant | Pitch. Keep his profile redacted. |
+| The Auditor defeated | Championship ending and Endless Shift | Agreed |
+| The Auditor defeated and at least 24 unique stamps | Secret encounter. The player may skip six challenges. | Agreed |
+| 30 stamps and a win against Derg, in either order | Playable red electric cart pusher | Agreed |
+| 100% campaign completion | **EMPLOYEE OF THE MONTH** multiplayer title | Agreed title. Define the full checklist before awarding it. |
+
+A player can finish the championship below 24, return to earlier matches and reach 24 later. Check the unlock after either prerequisite changes. Keep the fight, the vehicle and the title separate. The [two ending paths](shift-cups-production.md#championship-ending) cover both orders.
+
+**Challenge pitches**
+
+- **Produce Liability** — Knock Gary out with his own banana.
+- **Employee Discount** — Steal ten groceries from one rival.
+- **Clean Record** — Defeat Earl without entering a searchlight.
+- **OSHA Violation** — Knock out three opponents with one collision. Prove this is possible before assigning it.
+- Celebrate a boss win without retries. **Unpaid Overtime** (beat Derg without boost) belongs after discovery. Keep all 30 chapter stamps obtainable before Derg.
+
+## Customize and the Employee Directory
+
+Preserve existing unlocks, a starter basket and the player’s normal cart. All **15** opponents (eight rivals and seven bosses) have collectible components and a full playable appearance with their face, signature cargo and animations. Keep competitive handling, visibility, mass and hitboxes consistent. A playable boss wears a scaled cosmetic version. It has no campaign powers. Derg’s full cart always uses the special rule above.
+
+| Proposed area | Contents |
+|---|---|
+| My Cart | Colors, materials, foil, patterns, wheels, handles, accessories and sunglasses. Consider saved presets. |
+| Employee Directory | Rotate a 3D model. Inspect employee photo, biography, relationship history, animations, cosmetics and unlock goals. Use silhouettes for locked employees. Completely redact Derg until discovery, including previews and hints. |
+| Cargo | Basket collections, character cargo and cosmetic spill effects. |
+| Identity | Titles, badges, profile cards and victory poses. |
+| Rewards | Stamp card, achievements, missing items and collection progress. |
+
+The Directory belongs inside Customize. Keep the break room simple. The five-area layout is a proposal. Today the four tabs are Color, Sunglasses, Pattern and Basket. See [implementation boundaries](shift-cups-work.md#custom-01).
+
+**Earning proposal.** Award a rival accessory the first time the player beats that rival, basket and cargo for the chapter, and a full look for a personal challenge. Boss mastery earns full boss looks. Consider a collector reward for all personal challenges. Decide how these overlap with the 30 stamps, especially for the two recurring rivals. Preserve the existing eight collections. Set their precise goals during tests.
+
+**Wardrobe examples.** Try Gary’s glasses, Earl’s cap, Deborah’s wheels or Rusty’s hat on an ordinary cart. Pair Karen’s binder with Kevin’s sponsor stickers. For each full look, preserve the character’s idle animation and distinctive cargo. Keep the source of each item visible in the Directory.
+
+**Lobby scenes.** Let the equipped characters trigger short interactions. Four Garys can straighten their ties together. Wayne counts Gary’s bananas. Karen and The Auditor produce ever longer documents. Deborah fixes Rusty’s hat. Two Kevins mirror each other. Ethel and Derg share a knowing nod. Keep players able to ready up, change carts and start a round throughout.
+
+## Employee break room
+
+Default to fast mouse, keyboard and controller selection with a short camera move. Free driving is optional. The player can knock every trophy down, find secrets and return to menu controls. Reset loose objects on exit. Never remove an award. Provide only four functional destinations.
+
+| Object | Function |
+|---|---|
+| Punch clock | Continue the campaign. |
+| Shift schedule | Chapters, individual retries and mastery challenges. |
+| Locker | Customize, including the Employee Directory. |
+| Arcade machine | Endless Shift after The Auditor. |
+
+**Room evolution.** Start with flickering fluorescent fixtures, empty shelves, a depressing motivational poster and one sandwich in the machine. Add photos, boss souvenirs, Karen’s written complaints and an unsolicited signed photo of Kevin. Finish with trophies, a personal plaque, rival gifts and a mysterious red lunchbox. Keep motion and flash settings effective here.
+
+**Background acting.** Through the window Derg pushes an absurd train of carts, eats lunch in the rain, fixes the same squeaky wheel or stares into the lot. After the secret victory he sometimes sits inside and silently eats his sandwich.
+
+**Hidden interactions to try.** Repeated coffee orders flood the room with cups. Ramming the vending machine releases a miniature Gary. The TV shows bad retail commercials. Derg returns a trophy knocked behind the fridge. The microwave has reheated one lunch for 47 months. These are props. Leave out the separate filing cabinet menu, achievement screen, replay theater and world map.
+
+## Endless Shift
+
+Unlock the arcade machine after defeating The Auditor. Use randomized arenas, modes, occasional special rules and increasing pressure. Keep personal records and run statistics. Let the player save and resume between rounds.
+
+1. First or second place keeps the current warning count.
+2. Third or fourth adds one written workplace violation.
+3. Every fifth round is a random boss. Victory clears one existing warning, down to zero. Settle boss losses and the eligible pool before implementation.
+4. Three warnings end the run. Issue an official termination letter with the player’s performance. Keep the campaign intact.
+5. Round **100** earns **Eligible for Benefits**. Earlier reward ideas are Perfect Attendance at 5, a uniform at 10, a golden punch card at 25 and **Permanently Employed** at 50. Confirm exact counting and grants before production.
+
+**Stretch only.** New Game Plus could carry rival memories forward, change attacks and dialogue, and add cosmetics. Gary could skip his entire entrance and say “You.” Consider carrying memories into Endless Shift first. The working name *The Night Shift* overlaps an arena. No second campaign is required for release.

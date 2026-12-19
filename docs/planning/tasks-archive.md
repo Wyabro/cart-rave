@@ -129,3 +129,22 @@ Other High drives covered Sundial run-xEx6Yc, Night Shift run-SW3zZg, Cart Rave 
 |---|---|---|---|
 | CR-SHARED-01 | Wyatt | Passed | Wyatt retained the current crowd. Comparison 5f03ecf3. Decision recorded on codex/arena-art-review at c5d38f0a. |
 | GFX-W1, GFX-W2, GAME-W3 | Codex | Superseded | Track combined review under GFX-W1–3. [Original results](review-evidence.md). |
+
+## Solo campaign planning
+
+| ID | Owner | State | Evidence |
+|---|---|---|---|
+| CAMP-00 | Codex + Wyatt | Passed | Documentation only. [26 decisions](shift-cups.md), [15 opponents](shift-cups-cast.md), [production notes](shift-cups-production.md) and [10 planned tasks](shift-cups-work.md). Updated the roadmap, queue, developer and progression guides and future sessions H and I. Codex self-review checked links, IDs and board parsing. Distinguished the older GFX-ROOM branch record by name. All 143 focused tracking, playtest and health tests passed. No campaign code or playtest results. Codex owns CAMP-01 next in this queue. Wyatt owns the [remaining decisions](shift-cups-work.md#decisions-still-open). |
+
+## December 19 · GitHub update
+
+| ID | Owner | State | Evidence |
+|---|---|---|---|
+| RC-19 | Codex | Passed | Pushed game commit 9ce987be. [GitHub checks](https://github.com/Wyabro/cart-rave/actions/runs/50531803825) and local release check passed. Deployment remains on hold. |
+| DOCS-19 | Codex | Passed | Updated the [GitHub README](../../README.md), [match rules](../../src/modes/README.md), [file map](../README.md), [local setup](../guides/preview-dev.md) and [release steps](../guides/deploy-urls.md#prepare-a-release). Preserved the Shift Cups plan and its separate mid61 label. Codex self-review checked links and command coverage. |
+
+**Release evidence for 9ce987be.** The initial JavaScript download fell from 1,234,733 to 1,168,084 bytes. The size limit stayed the same. The menu uses relative basket images and loads the model tools separately. All eight thumbnails loaded at the site root and under a nested path. A High drive on Red Rock Rim included a fall and respawn.
+
+All 3,239 tests and the 200, 600 and 9,000 step replay checks passed. The eight local browser scenarios passed 114 checks. A version 2 browser from be5d7d08 showed the update prompt against the version 3 Worker. The extra Friends Blue Light run returned to the lobby during a concurrent QA run. The cause is unconfirmed. An isolated repeat passed all 19 checks, including score agreement, rematch and host change. See the local logs in `.diag-captures/rc19/.diag-captures/`.
+
+Wyatt and Codex still own the [two-PC and controller checks](../../PLAYTEST.md). The local results do not cover a real relay connection. Independent review remains open.

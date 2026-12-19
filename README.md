@@ -1,22 +1,39 @@
 # Cart Clash
 
-**Cart Clash is a four-player shopping-cart brawler that runs in your browser.** Charge a boost, line up a hit, and knock another cart off the arena. A rival who falls on their own gives you no points.
+![Cart Clash — four shopping carts collide on the Cart Rave dance floor](public/brand/share-card.png)
 
-[Play Cart Clash](https://www.cartclash.lol/) · [File map](./docs/README.md) · [Current work](TASKS.md) · [Steam roadmap](ROADMAP.md)
+**[Play Cart Clash in your browser](https://www.cartclash.lol/)** · [Run locally](#run-locally) · [Developer guide](docs/README.md) · [GitHub checks](https://github.com/Wyabro/cart-rave/actions/workflows/check.yml)
+
+Cart Clash is a four-player shopping cart brawler. Charge a boost, line up a hit and knock a rival off the arena.
+
+This README describes the `cart-clash` branch. The public game updates separately. The [Steam roadmap](ROADMAP.md) covers planned features, including [Shift Cups](docs/planning/shift-cups.md).
 
 ## How to play
 
-- **Solo** puts you up against three computer-controlled carts.
-- **Quickplay** puts you in a public room. The first arena is random. Rematches advance through the rotation.
-- **Friends** lets you share a room code or link. The host picks the arena. Ready up together to start.
+| Play | Who joins | Match rules |
+| --- | --- | --- |
+| Solo | You and three bots | Choose Classic or Blue Light Special. |
+| Quickplay | A public room | Classic. The first arena is random. |
+| Friends | Players with your room code or link | The host picks the arena and rules before the countdown. |
 
-Steer with **WASD** and press **Space** to hop. Tap **Shift** for a quick shove. Hold it for a harder hit. A full charge fires automatically after 1.5 seconds.
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Drive | WASD or arrow keys | Left stick or D-pad |
+| Boost | Shift | RT or B |
+| Hop | Space | A or LT |
+| Mute | M | Select |
+| Open the menu | Esc | Start |
 
-Rounds last **2 minutes 30 seconds**. Watch the cargo in each cart to track the score. Listen for store announcements that change the rules mid-round. A tie for the lead can trigger Sudden Death.
+Tap boost for a quick shove or hold it for a harder hit. A full charge fires after 1.5 seconds.
+
+Each round lasts **2 minutes 30 seconds**. A tie for the lead can trigger Sudden Death.
+
+- **Classic** awards points for knocking rivals out of the arena. A rival who falls on their own gives you no points.
+- **Blue Light Special** awards points for time inside the blue ring. Short visits add up until the ring moves. Watch for the amber marker five seconds before each move. A hit can clear the ring, but it earns no points on its own.
 
 ## Arenas and unlocks
 
-The public game has four arenas. The `cart-clash` branch adds **Red Rock Rim** as the fifth arena for playtesting. Complete a round to unlock the next arena for Solo and Friends. A win is optional.
+Complete one round on each arena to unlock the next one for Solo and Friends. A win is optional.
 
 | Arena | How to unlock it | What to watch for |
 | --- | --- | --- |
@@ -26,9 +43,9 @@ The public game has four arenas. The `cart-clash` branch adds **Red Rock Rim** a
 | Night Shift | Play one round on Cart Rave | Rooftop vents that launch carts into the air |
 | Red Rock Rim | Play one round on Night Shift | Sloped canyon edges and bouncing cactus collisions |
 
-Quickplay uses a separate rotation. On this branch it goes **Cart Rave → The Storerooms → Sundial Station → Night Shift → Red Rock Rim**, then returns to Cart Rave. Red Rock Rim has two music tracks and desert ambience.
+Quickplay rematches cycle through **Cart Rave → The Storerooms → Sundial Station → Night Shift → Red Rock Rim**, then return to Cart Rave.
 
-Progress stays in your browser. You can also unlock cart patterns, sunglasses, and custom colors.
+Use **Customize** to change your cart color, pattern, sunglasses and basket. Choose from eight basket themes. The browser saves your progress on this device.
 
 ## Start development
 
@@ -40,18 +57,20 @@ Progress stays in your browser. You can also unlock cart patterns, sunglasses, a
 
 ## Run locally
 
-Use Node.js 22, the version used by GitHub Actions. From the repository root, run
+Use Node.js 22, the version used by GitHub Actions. Run these commands in a fresh checkout. The first build creates the `dist/` directory that the local Worker uses.
 
 ```bash
 npm ci
+npm run build
 npm run dev:local
 ```
 
-Open [the local game](http://127.0.0.1:4000/). Vite serves the game on port 4000. Wrangler runs the local multiplayer Worker on port 8899.
+Open [the local game](http://127.0.0.1:4000/) when both servers are ready. Vite serves the game on port 4000. Wrangler runs the local multiplayer Worker on port 8899. The server leaves your browser closed.
 
 - [Test normal progression](http://127.0.0.1:4000/?devUnlocks=off) to check the unlock requirements. Development builds unlock all arenas by default.
 - [Play Red Rock Rim in Solo](http://127.0.0.1:4000/?room=solo&level=slickrockDivide) to try the canyon directly.
-- [Preview The Last Checkout](http://127.0.0.1:4000/?room=soloCheckout) to test the conveyor belts. This arena is a local prototype.
+- [Try Blue Light Special on Sundial Station](http://127.0.0.1:4000/?room=solo&level=zanzibar&rules=blueLight) to test zone scoring.
+- [Preview The Last Checkout](http://127.0.0.1:4000/?room=soloCheckout) to test the conveyor belts. This local Solo prototype is outside the five-arena multiplayer rotation.
 
 ## Development and testing
 
@@ -59,12 +78,13 @@ Three.js renders the arenas. The host runs Rapier physics and decides round outc
 
 | Command | Purpose |
 | --- | --- |
-| `npm run qa` | Check types, tests, unused code, documentation, and project health |
+| `npm run qa` | Check types, tests, unused code, generated docs, project health and replay results |
 | `npm run build` | Create the production build in `dist/` |
+| `npm run size:check -- --require-dist` | Check the initial JavaScript download after a build |
 | `npm run battery` | Run the local gameplay and multiplayer browser tests with Playwright Chromium |
 | `npm run cc` | Open the [Steam dashboard](docs/guides/observability.md#3-steam-dashboard) and watch local changes. Press Ctrl+C to stop. |
 | `npm run dashboard` | Generate the local dashboard and playtest console in `.diag-captures/` |
 
-GitHub Actions runs QA and the production build on pushes to `cart-clash`. Deployment is a separate step. See the [deployment guide](./docs/guides/deploy-urls.md).
+[GitHub Actions](.github/workflows/check.yml) runs QA and the production build on pushes to `cart-clash`. Use the [local test guide](docs/guides/preview-dev.md) for browser setup and the [release checks](docs/guides/deploy-urls.md#prepare-a-release) to verify a specific commit before publication.
 
 The repository and Worker still use the original name `cart-rave`. See the [naming guide](./docs/brand.md).

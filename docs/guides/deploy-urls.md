@@ -10,6 +10,18 @@ CrazyGames is not `npm run ship`.
 | **Glitch** | Festival copy of public | **“ship glitch”** → `npm run ship:glitch` (only after prod is good) |
 | **CrazyGames** | Basic Launch zip of `dist/` | **“zip cg”** → `npm run zip:cg` (Wyatt uploads; not a deploy) |
 
+## Prepare a release
+
+Use a clean worktree for the commit you intend to publish. A GitHub push updates the source. [GitHub Actions](../../.github/workflows/check.yml) runs QA and a production build. Cloudflare keeps serving its current deployment.
+
+1. Check `git status -sb` and `git log -1 --oneline`. Run `npm run qa`, `npm run build` and `npm run size:check -- --require-dist`. If size fails, compare the scripts in `dist/index.html` with `dist/.chunk-manifest.json`. Find the new imports before changing any limit.
+2. Run the [local browser checks](preview-dev.md#browser-checks) on the committed revision. Keep the full report in this worktree. A partial run or a report from a different commit cannot satisfy the [release check](../../tools/release-check.mjs).
+3. Push the approved commits to `origin/cart-clash`. Check `npm run verify:head` and the [GitHub workflow result](https://github.com/Wyabro/cart-rave/actions/workflows/check.yml) for the same commit.
+4. Run `npm run release:check`. It checks the Git state and existing browser report, reruns QA, builds the client, checks size and verifies the upstream commit. It does not run the browser suite or publish the game.
+5. Record the commit, build, test results and remaining [human checks](../../PLAYTEST.md). Keep deployment on hold until Wyatt says **“ship it”**. After another commit, repeat the checks for the new revision.
+
+When [the network protocol](../../shared/protocol.js) changes, check an older client against the new local Worker. Verify that it asks the player to update. Repeat a Friends join and rematch with matching clients before deployment.
+
 ## Cloudflare (one Worker)
 
 Worker name stays **`cart-rave`**. One `npm run ship` updates **both** hosts:

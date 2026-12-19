@@ -8,7 +8,7 @@ Classic is the ring-out game. This directory holds the other match rules. **Blue
 
 | File | Role |
 |---|---|
-| [blueLightSpecial.js](./blueLightSpecial.js) | Host-authoritative zone rules: 3 zones × `roundDurationMs / 3`, 1 pt / 2.5 s of **cumulative** presence inside an 8 m ring, 5 s warned move, HUD view. Ticked from [frameVisuals](../frameVisuals.js) beside `updateDirectiveEngine`. Also exports `getRulesetKoRewardMultiplier()` — **0** for the round, because the zone is the only score. |
+| [blueLightSpecial.js](./blueLightSpecial.js) | The host scores time inside a ring with an 8 m radius. Three zones last 50 seconds each. The next target appears five seconds before each move. See [timing settings](../config.js) and [frame updates](../frameVisuals.js). |
 | [blueLightVisuals.js](./blueLightVisuals.js) | A glowing cyan rim and chevrons mark the active zone. The floor reflection follows the camera. A dashed amber ring and NEXT marker show the next target. |
 | [ruleset.js](./ruleset.js) | The Solo selector sets or clears `?rules=blueLight`. Solo reads it when a round opens. Friends uses the private host selection from Party. A URL cannot change shared rules. |
 | [../levels/zoneCandidates.js](../levels/zoneCandidates.js) | Pure placement geometry — four candidates on the diagonals between spawn angles, clamped into the legal band and checked against spawns, holes, edges and hazards. Sundial Station uses its drivable podium for the middle rotation. |
@@ -33,13 +33,13 @@ Quickplay on its existing rules until Wyatt approves a change.
 
 ## How Blue Light Special runs a round
 
-| Step | Current code | Still to do |
-|---|---|---|
-| Select | Choose Classic or Blue Light Special (King of the Hill) in the Solo panel ([ruleset.js](./ruleset.js)) | Select rules separately from the arena in Solo and friends rooms. Default existing rooms to Classic. Reject unsupported rules before play so clients cannot disagree. |
-| Start | [blueLightSpecial.js](./blueLightSpecial.js) `startRound` on the first RUNNING frame; the candidate list comes from `getArenaZoneParams` in [gameBoot](../orchestration/gameBoot.js) | Carry `rulesetId` on `host_round` → Party allowlist → `hello` / `MSG.round` (the `aiDifficulty` path in [party/index.ts](../../party/index.ts)). |
-| Play | `updateBlueLight` accumulates RUNNING time, moves the zone on the dwell boundary, credits occupancy through the batched host [addScores](../stores/gameStore.js) | The host snapshot supplies the current clock, warning and progress for late join and migration. |
-| Score | `getRulesetKoRewardMultiplier()` returns 0 so ring-outs pay nothing ([koEvent.js](../scoring/koEvent.js)); zone points also grant life cargo | Check every score source again when Checkout Rush lands. In objective rounds a knockout may cause a spill or clear a zone without also awarding Classic points. |
-| Finish | Leaving RUNNING resets the round latch; Sudden Death stays live so the next zone point ends the round | Restore the latest confirmed zone on host change and discard stale awards from an earlier round. |
+| Step | Current behavior |
+|---|---|
+| Select | Solo uses the [local selection](./ruleset.js). In Friends, the host selects the rule. The [room server](../../party/index.ts) locks it when the countdown starts. |
+| Start | `startRound` uses arena data from [gameBoot](../orchestration/gameBoot.js). The shared seed gives Friends clients the same zone order. |
+| Play | Short visits to the current ring add up. A zone move clears partial progress. Clients use the latest host snapshot for the clock, occupancy and progress. |
+| Score | The first point in each zone takes 2.5 seconds plus 0.25 seconds per slot index, starting at slot 0. Each additional point takes 2.5 seconds. The host batches awards through [addScores](../stores/gameStore.js). Zone points add cargo. [Ring-outs](../scoring/koEvent.js) give zero points. |
+| Finish | The next zone point wins Sudden Death. Check late joins, score agreement and host changes with the [Friends test plan](../../docs/planning/friends-rules.md). |
 
 ### Two invariants worth keeping
 
@@ -53,7 +53,9 @@ Quickplay on its existing rules until Wyatt approves a change.
   the timer tiebreak a slot-order coin flip. The per-slot first-award stagger (`staggerMs`)
   is what keeps that tiebreak honest.
 
-## Checkout Rush (not started)
+## Checkout Rush
+
+The Cart Rave Solo prototype lives on a separate development branch. The `cart-clash` branch offers Classic and Blue Light Special. See [the planned Cup schedule](../../docs/planning/shift-cups.md) for dependencies.
 
 - **Checkout Rush.** Put item ownership, carrying, spills and banking in
   `src/modes/checkoutRush.js`. An item can be on the floor, carried or banked. A single item

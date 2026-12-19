@@ -1,0 +1,181 @@
+# Shift Cups · Story, cinematics and sound
+
+[26 decisions](shift-cups.md) · [Cast and boss scenes](shift-cups-cast.md) · [Production tasks](shift-cups-work.md)
+
+**Internal story treatment. Spoilers throughout.** Give the ridiculous stakes the camera work, sound and acting of a professional sports championship. Let the characters believe every word. The lines below are reference takes for the first edit. Keep the approved names and story beats. Mark further variations as drafts.
+
+## Orientation
+
+Before sunrise, a truck backs up to a supermarket loading dock. One cardboard box sits inside.
+
+~~~text
+CONTENTS: SHOPPING CART
+QUANTITY: 1
+ASSEMBLY REQUIRED
+~~~
+
+The attendant opens the box, installs the player’s wheels, pulls the film off the sunglasses and gives the cart a little push. One wheel squeaks. He taps it with a wrench. Perfect. He applies **CART #128**. Someone calls him away.
+
+The cart rolls through **EMPLOYEE ORIENTATION** and accidentally registers for the annual Cart Clash Championship. Confetti explodes. Karen is furious. Kevin immediately recognizes his greatest rival. Let the player see the red pusher without a name reveal. The attendant who assembled the player is the last opponent.
+
+| Employee profile | Entry |
+|---|---|
+| Name | Player’s chosen name |
+| Employee number | 0128 |
+| Position | Temporary Shopping Cart |
+| Experience | None |
+| Qualifications | Four wheels |
+| Annual salary | $0.00 |
+| Performance review | Pending |
+
+**Cart #128 · Temporary Employee · First Day on the Job.** Keep the player’s customized appearance. The cart never speaks. No dialogue wheel. Use a slow turn toward a ridiculous speaker, an eyebrow lift, a look into camera or a nervous adjustment of the sunglasses. Replace the nervous gestures with confidence over six chapters. During Chudwick’s speech about his military achievements the player can slowly roll backward out of frame.
+
+## Scene rules
+
+1. Stage an opening, recurring rival moments, arrivals, boss confrontations, phase changes, defeats and endings. Make every cinematic skippable. Shorten repeated sequences. Never make a loss force a long scene or rewatch.
+2. Let events change the next scene. Track who beat whom, knockouts, repeat attempts, close results, stolen leads and boss losses. Use stable rival identities. Keep emotional history when a replay changes the scoreboard. Distinguish a deliberate replay from duplicate delivery of the same result.
+3. Show consequences. Karen adds a page for each player knockout against her. Kevin starts imitating the player. Gary mourns his fruit. Bosses move from arrogant to bewildered to concerned. Give former local rivals audience reactions in the last championship that reflect past encounters.
+4. Keep dialogue short and let physical acting carry text-only scenes. Use real cart poses, wheels, lighting, focus and deliberate pauses. Respect Steady Camera, reduced motion and flash controls. Avoid abrupt audio changes during skips. Give essential instructions visually.
+5. Use one destination and outcome for watching or skipping a scene. Keep the race result, unlocks, checkpoint, next arena and input focus identical. A skip must never start two rounds, grant a second reward or leave the camera on a departed cart.
+
+## Travel between arenas
+
+**Example cut from The Storerooms to Cart Rave.** Move from the podium to the standings and reactions. The carts roll up to a delivery truck. Wayne checks his clipboard. Kevin tries to board first. Karen objects to the seating. Derg loads the carts. Follow the truck briefly and show the destination. Bring the new music in as the doors open. Derg unloads everyone. Flow into the arena opening and countdown.
+
+Use travel time to prepare the next level when possible. Measure first loads and revisits on the actual build. Test skipping before the level is ready. Keep a clear loading state until the destination is safe to show. A player should never see an empty arena, drive under a title card or lose control after skipping.
+
+| Destination | Arrival pitch |
+|---|---|
+| The Storerooms | Warehouse loading dock |
+| Night Shift | Industrial freight elevator to the roof |
+| Red Rock Rim | Freight truck in the desert dust |
+| Sundial Station | Futuristic cargo shuttle |
+| Cart Rave | Delivery truck entering an underground venue |
+| The Last Checkout | Automated conveyor transport |
+
+## Operation Cart Recovery
+
+The player slowly suspects an enormous corporate conspiracy. Derg is in plain sight. He sweeps, maintains carts, eats lunch, checks his watch and handles every transfer without thanks. Use the [break room window](shift-cups.md#employee-break-room), his red paint, the squeak and four notes. Avoid names in chapter previews, achievement descriptions, subtitles and the Directory before discovery. Ethel knows. Let her refuse to elaborate.
+
+| Chapter | Evidence the player sees | What it means |
+|---|---|---|
+| 1 | Gary receives a classified document marked **OPERATION CART RECOVERY**. | Standard closing procedure. |
+| 2 | Officer Earl finds footage of an unidentified red vehicle at every arena. | The attendant loads and unloads the carts. |
+| 3 | Big Deborah refuses to discuss *the incident of 1998*. | Somebody left a cart in a drainage ditch. |
+| 4 | VERA-9 finds a tracking signal inside the player’s cart. | Ordinary anti-theft equipment. |
+| 5 | A distorted transmission interrupts the soundtrack. “Still missing one.” | Derg’s walkie-talkie. |
+| 6 | The Auditor takes orders and admits someone outranks him. Ethel has an old photograph. | One employee still has to close the lot. |
+
+## Championship ending
+
+Defeat The Auditor. Award the championship trophy. Give Karen and Kevin their moments, show returning rivals and play the main credits. This is a satisfying ending on its own. Open Endless Shift. Keep access to earlier matches and challenges.
+
+**Below 24 stamps.** Show a post-credits report. Substitute the real number for 18. Leave the employee behind the report redacted.
+
+~~~text
+INTERNAL RECOVERY REPORT
+
+CARTS ISSUED       128
+CARTS RETURNED     127
+
+RECOVERY STATUS    PENDING
+
+CLEARANCE REQUIRED
+MASTERY STAMPS     18/24
+~~~
+
+**At 24 or more.** If already qualified, flow directly from the championship ending to the printer. Otherwise trigger it when the player later qualifies. An early 24th stamp alone cannot bypass The Auditor. Test return after quitting before the reveal, before the fight and after a win. Allow a later retry.
+
+## Closing Time
+
+A receipt printer interrupts the credits or the quiet return from the last required challenge. Cut the music.
+
+~~~text
+TRANSACTION DECLINED.
+
+CARTS ISSUED           128
+CARTS RETURNED         127
+
+OUTSTANDING              1
+~~~
+
+Silence. A distant wheel squeaks. Rain. A fluorescent light flickers over the parking lot. An enormous train of nested carts emerges with all six chapter bosses trapped inside. Behind it is the tired little red pusher with the orange vest. Move in on his badge.
+
+**DERG · PART-TIME CART ATTENDANT · EMPLOYEE ID #0001**
+
+He checks his watch.
+
+> “I was supposed to be home forty minutes ago.”
+
+Bring in the full orchestra. His job is to get every cart back before closing. [Play all four phases](shift-cups-cast.md#derg). By the last one Derg has put aside his equipment and folded his vest. Cart #128 squeaks again. Derg stops, fetches the wrench, taps the wheel and rolls back into position.
+
+> “Alright.”
+
+Let an ordinary Classic duel be the hardest encounter. Leave only rain, wheels and impacts. No final trick.
+
+### The return
+
+After the player wins, the little motor sputters. Derg looks at the empty corral, then at the player. Cart #128 voluntarily rolls into place. Let the silent protagonist finish the story with one action.
+
+~~~text
+CARTS ISSUED           128
+CARTS RETURNED         128
+
+TRANSACTION APPROVED.
+~~~
+
+Derg smiles for the first time.
+
+> “Thanks, bud.”
+
+He clocks out. Play the four notes on acoustic guitar. Cut to **CART CLASH**. Roll a second, comic credit sequence. Preserve the real credits and licensing notices separately.
+
+~~~text
+DIRECTED BY                 DERG
+EXECUTIVE PRODUCER          DERG
+STUNT COORDINATOR           DERG
+CATERING                    DERG
+PARKING MANAGEMENT          DERG
+SPECIAL THANKS              ETHEL
+
+NO OVERTIME WAS APPROVED
+DURING THE MAKING OF THIS GAME.
+~~~
+
+Afterward Derg sometimes joins the player for a quiet sandwich. [Award his playable cart](shift-cups.md#employee-rewards-program) only if both his defeat and all 30 stamps are recorded.
+
+## Voice production
+
+**Partial voice acting.** Prioritize introductions, major cinematic exchanges, insults, reactions and boss encounters. Use text and expressions for secondary conversations. Cart #128 has no spoken lines. Keep all voiced dialogue readable with audio off.
+
+1. Codex groups scripts by character. Give each take a permanent line ID, scene and trigger, exact subtitle, direction, target timing and pronunciation notes. Track whether it is temporary or final.
+2. Codex supplies temporary lines for timing and playtests. Use replaceable recordings. A revised delivery should keep the same ID if the cue has the same meaning.
+3. Wyatt records each performance and makes the voices distinct with ElevenLabs. Keep the source recordings and processed takes identifiable. Wyatt decides when to produce them.
+4. Codex replaces the temporary takes and synchronizes subtitles, mouth and accessory motion, music, reaction pauses and camera cuts. Check a longer and shorter take, a skip, a retry and a muted scene.
+5. Check final rights, credits and asset versions before distribution. Keep tools, payments, uploads and external production separate from this plan.
+
+**First recording sheet examples.** These IDs identify dialogue, never match logic.
+
+| Line ID | Cue | Text | Direction |
+|---|---|---|---|
+| `GARY_001` | Banana stops at wheel | “That was organic.” | Deep, distinguished British voice. Quiet devastation. |
+| `KAREN_014` | Binder reveal | “I have documented everything.” | Painfully polite. Dangerously calm. |
+| `KEVIN_008` | Matching outfits | “We have completely different styles.” | Overconfident young sports commentator. Genuinely offended. |
+| `ETHEL_021` | Hint before reveal | “Oh, you haven't met him yet?” | Warm, grandmotherly and slightly ominous. |
+| `DERG_003` | Final duel | “Alright.” | Exhausted middle-aged attendant on a cigarette break. |
+
+## Music direction
+
+Use existing music where it fits and temporary tracks for development. Wyatt makes the final music in Suno. When a chapter needs music, Codex provides a ready-to-use prompt, genre, instrumentation, tempo, mood, length, loop points, phase changes, cinematic transitions and recurring melody notes. Work one chapter at a time. Wyatt chooses the recording order.
+
+| Character | Intended sound |
+|---|---|
+| Gary | Opera, Latin choir, aggressive strings and a bigger funeral treatment on the rematch. |
+| Officer Earl | Tactical action music and police procedural jazz. |
+| Big Deborah | Southern rock, banjos and enormous drums. |
+| Commander Chudwick | Science-fiction orchestra and atmospheric synthesizers. |
+| DJ Price Drop | Electronic dance music, drum and bass, dubstep. Coordinate readable attack cues with the drop. |
+| The Auditor | Industrial percussion, distorted checkout sounds and ominous strings. |
+| Derg | A lonely four-note acoustic theme grows into the largest orchestral arrangement in the game. |
+
+Plant those same four notes in the attendant’s whistling, supermarket speakers and quiet background shots. Let the first orchestral phrase at the reveal make the connection. Drop the score for the final duel. Bring back the solo guitar when he clocks out.

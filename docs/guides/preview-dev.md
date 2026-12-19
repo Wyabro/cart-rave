@@ -6,7 +6,7 @@ Active branch: **`cart-clash`**. Naming rules: [brand.md](../brand.md).
 
 ## Daily Development (recommended)
 
-Run the unified dev script which starts the Vite client dev server and the Wrangler local worker dev server:
+Follow the [first build instructions](../../README.md#run-locally) on a fresh checkout. On later runs, start the Vite client and local Wrangler Worker together.
 
 ```bash
 npm run dev:local
@@ -14,7 +14,7 @@ npm run dev:local
 
 Aliases: `npm run dev:cart-clash` · `npm run dev:next-level` (deprecated name, same script).
 
-Then open **http://127.0.0.1:4000/** to play. The client automatically connects to the local worker running on **port 8899** (see local environment detection in `src/netcode.js`).
+Open [the local game](http://127.0.0.1:4000/) after both servers start. Vite keeps the browser closed. The client connects to port 8899 for local rooms. See [the local examples](../../README.md#run-locally) for normal unlocks, Blue Light Special and The Last Checkout.
 
 ### Two-Terminal Alternative
 
@@ -43,29 +43,17 @@ The server (`party/index.ts`) has **no physics engine**. The client chosen as th
 
 ---
 
-## Cloudflare Deployment
+## Browser checks
 
-To deploy both the static client assets and the server-side Durable Object to the public Cloudflare worker:
+1. Install the test browser once with `npx playwright install chromium`. To use an existing Chrome installation in PowerShell, set `$env:PLAYWRIGHT_CHROME_CHANNEL = "chrome"` in the test terminal.
+2. Run `npm run battery` in the worktree you want to check. It can start both local servers or use an existing pair. Verify that both ports belong to this worktree. A server from a different worktree can serve a different build.
+3. Read the results in `.diag-captures/battery-*.json`. The [suite](../../tools/lib/batteryPlan.mjs) checks Solo, a guest who joins during play, score agreement, host changes, reload and rejoin. It also runs the Friends lobby and host freeze scenarios by default. Keep builds and tests that write to `dist/` separate from live room checks.
+4. Run `npm run netharness -- --scenario friendsBlueLight` for the additional Friends zone and score checks. Keep the [two-PC checks](../../PLAYTEST.md) open until a second device and a real relay connection have been tested.
 
-```bash
-npm run ship
-```
+For a local production build, run `npm run build` and `npm run preview`. Open the address Vite prints. This previews the files in `dist/`. Use the development servers for the browser suite because the Solo tests need development controls.
 
-This runs `npm run build` (bundling Vite into `dist/`) followed by `npx wrangler deploy`.
+## Before a push
 
-- **Player URL** [Cart Clash](https://www.cartclash.lol/). The [Worker name](../brand.md) remains `cart-rave`.
-- **Real-time Tail logs:** To watch production server console logs in real time, run:
+Use [the release checklist](deploy-urls.md#prepare-a-release). On a fresh clone, `npm run setup` installs this repository’s Git hooks, copies the project skills to supported local tools and generates the dashboard. Review [the setup script](../../tools/setup.mjs) first if you already use custom hooks.
 
-```bash
-npx wrangler tail
-```
-
----
-
-## Production vs. Preview Projects
-
-Since the migration to Cloudflare Workers, we use a single unified deployment target (`wrangler.jsonc`).
-- For local testing, Wrangler isolates SQLite / Durable Object storage to your local `.wrangler/` cache directory.
-- Deploys to Cloudflare publish to the production worker (`cart-rave`). Avoid deploying untested worker code to prevent interrupting active matches.
-
-For the latest release priorities, see [ROADMAP.md](../../ROADMAP.md).
+Wrangler stores local room data under `.wrangler/`. The public domains and the workers.dev address all use the same production Worker. Keep playtests local until deployment is approved.
