@@ -56,6 +56,10 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 ## 1 · Active & Review Board
 
 Ready means assigned on paper. The owner marks Active when work begins.
+| GFX-W1–3 | Codex | Active | Merge the three local waves into cart-clash. Preserve pending edits. Run QA and build. No push or deployment. |
+| GAME-W3 | Codex | Review | src/levels/lastCheckout.js adds two-second belt warning stripes in the local Solo preview. No rotating floor or simulation change. Self-review, build, QA (3180 tests), live Blue Light bots and belt, Classic Record Blue Light AI replay (215382e1, 1500 steps, no difference), Friends regression (19/19 on supported maps) passed. Local .diag-captures/w3/matched has staged driving views. Wyatt reviews visibility. Independent review open. |
+| GFX-W2 | Codex | Review | Checkout KO roll and register, shared paper pool, arena debris, critical KO and objective rings. Presentation only. Self-review, build and QA passed (3,180 tests). Local .diag-captures/w2/wave2.html has 16 staged chase pairs vs 7567ee1e and 60 tier/backend runs. Wyatt reviews visuals. Independent review, multiplayer and performance checks remain open. |
+| GFX-W1 | Codex | Review | Wave 1 arena lights, beat, display, impact pool, Blue Light HUD and Low WebGPU direct render. No simulation changes. Self-review, build and QA passed (3,163 tests). Local .diag-captures/wave1.html has staged chase views and 40 tier/backend runs. Wyatt reviews appearance. Independent review and multiplayer remain open. |
 Use Blocked with a reason or Passed with a build ID and evidence. Keep one active row per session. Use the [work guide](docs/guides/work-cycle.md).
 Move `Passed` and superseded rows into [docs/planning/tasks-archive.md](docs/planning/tasks-archive.md) when checkpointing a completed wave.
 

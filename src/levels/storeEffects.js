@@ -1,4 +1,6 @@
 // GFX-16. Visuals only. Use the original cut floor for both spill and reflection.
+import { createPaperBursts } from "../effects/paperBursts.js";
+import { sampleArenaReactive } from "./arenaReactiveLights.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import * as T from "three";
@@ -98,8 +100,17 @@ function lighting(floor,lights){
   group.add(pools);
   group.name="store-lighting";
   return {group,update(t,steady){
+    const {koT,accentColor,suddenDeath}=sampleArenaReactive(t*1000);
+    const flash=steady ? 0 : koT;
+    // The ceiling can be above the chase view. Reuse the baked light pools.
+    const wash=pools.material.color;
+    wash.setRGB(1,suddenDeath ? .68 : 1,suddenDeath ? .74 : 1);
+    if(flash>0) wash.lerp(accentColor,.48*flash).multiplyScalar(1+.22*flash);
     for(const {panel,gain,id} of dim){
-      panel.material.color.setScalar(gain*(steady ? 1 : .94+.06*Math.sin(t*.55+id)));
+      const color=panel.material.color.setScalar(steady ? 1 : .94+.06*Math.sin(t*.55+id));
+      if(suddenDeath) color.setRGB(1,.66,.71);
+      if(flash>0) color.lerp(accentColor,.55*flash);
+      color.multiplyScalar(gain*(1+.35*flash));
     }
   }};
 }
@@ -320,6 +331,16 @@ export function createStoreEffects(scene,floor,grid,tsl){
   const lamps=fixtures(grid);
   const lights=lighting(floor,lamps);
   const paper=paperTrail();
+  const ticketMaps=[];
+  const packaging=createPaperBursts(scene,(w,h,paint)=>{
+    const map=texture(w,h,paint);
+    ticketMaps.push(map);
+    return map;
+  });
+  function onImpact({position}){
+    if(!motion?.matches && position) packaging.burst(position.x,position.z,performance.now(),Math.max(0,(position.y ?? 0)-.45));
+  }
+  scene.addEventListener("store-impact",onImpact);
   const motion=window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let airFx,mirror,previous;
   let extras=false;
@@ -352,6 +373,7 @@ export function createStoreEffects(scene,floor,grid,tsl){
       const dt=Math.min(.05,Math.max(0,t-(previous??t)));
       previous=t;
       const steady=this.steady;
+      packaging.frame(performance.now(),!motion?.matches);
       lights.update(t,steady);
       paper.update(!extras || motion?.matches ? 0 : t);
       if(airFx?.group.visible){
@@ -359,6 +381,9 @@ export function createStoreEffects(scene,floor,grid,tsl){
       }
     },
     dispose(){
+      scene.removeEventListener("store-impact",onImpact);
+      packaging.dispose();
+      for(const map of ticketMaps)map.dispose();
       releaseMirror();
       airFx?.dispose();
       const resources=new Set();

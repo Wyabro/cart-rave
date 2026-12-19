@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { triggerArenaKoFlash, resetArenaReactiveLights, setArenaSuddenDeathMode } from "../../src/levels/arenaReactiveLights.js";
 import * as T from "three";
 import { buildStoreTileTexture, createStoreEffects } from "../../src/levels/storeEffects.js";
 
@@ -80,5 +81,69 @@ it("keeps paper motion and sparks off under reduced motion",()=>{
   fx.update(19100);
   expect(positions()).toEqual(still);
   expect(get("sparks").visible).toBe(false);
+  fx.dispose();
+});
+
+it("tints dim fixtures on a KO and keeps Sudden Death readable with flashes off",()=>{
+  const {fx,get}=setup();
+  const panel=get("lighting").children[0].material.color;
+  const wash=get("lighting").children.at(-1).material.color;
+  try {
+    triggerArenaKoFlash(0x22e6ff);
+    fx.update(100);
+    expect(panel.b).toBeGreaterThan(panel.r);
+    expect(wash.b).toBeGreaterThan(wash.r);
+    options.impactFlashesEnabled=false;
+    fx.update(100);
+    expect(panel.b).toBe(panel.r);
+    setArenaSuddenDeathMode(true);
+    fx.update(100);
+    expect(panel.r).toBeGreaterThan(panel.b);
+    expect(wash.r).toBeGreaterThan(wash.b);
+    resetArenaReactiveLights();
+    fx.update(100);
+    expect(panel.b).toBe(panel.r);
+    expect(wash.toArray()).toEqual([1,1,1]);
+  } finally {
+    resetArenaReactiveLights();
+    fx.dispose();
+  }
+});
+
+it.each([["low",4],["medium",8],["high-lite",16],["high",16],["ultra",16]])(
+  "caps two packaging bursts on %s and releases the scene listener",
+  (tier,capacity)=>{
+    options.qualityTier=tier;
+    const {fx,scene}=setup();
+    const slips=scene.getObjectByName("sale-receipts");
+    const scraps=scene.getObjectByName("carton-scraps");
+    const impact={type:"store-impact",position:{x:2,y:.5,z:3}};
+    const clock=vi.spyOn(performance,"now").mockReturnValue(100);
+    try {
+      for(let i=0;i<4;i++)scene.dispatchEvent(impact);
+      clock.mockReturnValue(300);
+      fx.update(300);
+      expect(slips.count).toBe(capacity);
+      expect(scraps.count).toBe(capacity);
+      expect(slips.visible).toBe(true);
+      clock.mockReturnValue(2000);
+      fx.update(2000);
+      expect(slips.visible).toBe(false);
+      expect(scraps.visible).toBe(false);
+    } finally {
+      delete options.qualityTier;
+      fx.dispose();
+    }
+    expect(slips.parent).toBeNull();
+    expect(scraps.parent).toBeNull();
+    expect(scene._listeners["store-impact"]).toHaveLength(0);
+  },
+);
+
+it("suppresses the packaging burst with reduced motion",()=>{
+  const {fx,scene}=setup(true);
+  scene.dispatchEvent({type:"store-impact",position:{x:1,y:0,z:2}});
+  fx.update(100);
+  expect(scene.getObjectByName("sale-receipts").visible).toBe(false);
   fx.dispose();
 });

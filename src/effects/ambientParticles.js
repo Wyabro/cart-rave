@@ -20,6 +20,19 @@ import { spawnRamClashFx } from "./koHitmarkerFx.js";
 const SUN_LOBE_FLOOR = 0.35;
 
 const TRASH_POOL_SIZE = 72;
+// Keep grocery colors distinct from arena debris and the player palette.
+const impactPalettes = {
+  backrooms: [0xf3e5bf, 0xaa835d, 0xd7b781, 0xfbf2da],
+  rooftop: [0x8191a8, 0xd6e8ff, 0xffac48, 0x53647a],
+  slickrockDivide: [0xf1b475, 0xb55b38, 0xdd854c, 0xffdcaa],
+  zanzibar: [0xeadcc3, 0xbda987, 0xffeff0, 0xb0b4ab],
+  checkout: [0xf6b448, 0xb7293c, 0xffe4af, 0x39b8b7],
+};
+let impactColors = null;
+export function setDebrisArena(id) {
+  impactColors = impactPalettes[id] ?? null;
+}
+
 const TRASH_NEON_COLORS = [0xff2bd6, 0x22e6ff, 0xffe53d, 0xff3300];
 
 /** Supermarket debris tones for grocery spills: paper/receipt whites, produce
@@ -64,7 +77,7 @@ let ambientParticleRadius = AMBIENT_PARTICLE_RADIUS;
 /** @type {number} */
 let ambientParticleHeight = AMBIENT_PARTICLE_HEIGHT;
 
-/** @type {THREE.Scene | null} */
+/** @type {THREE.Scene<THREE.Object3DEventMap & { "store-impact"?: { position: {x:number,y:number,z:number} } }> | null} */
 let sceneRef = null;
 
 /** @type {THREE.Mesh[]} */
@@ -449,7 +462,7 @@ export function getAmbientParticles() {
  * @param {{ x: number, y: number, z: number }} position World-space origin.
  * @param {number} intensity 0–1+ style intensity scaler.
  * @param {"cart" | "floor" | "edge" | "grocery"} [type] Burst profile.
- * @param {{ isBoosting?: boolean }} [opts] Optional ram FX modifiers.
+ * @param {{ isBoosting?: boolean, angle?: number }} [opts] Optional ram FX modifiers.
  */
 export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
   const isBoosting = Boolean(opts.isBoosting);
@@ -463,9 +476,13 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
       isBoosting ? 0xffb020 : 0x22e6ff,
       clampedI,
       isBoosting,
+      opts.angle,
     );
   }
   const fx = /** @type {Record<string, any>} */ (CONFIG.ramming?.fx ?? {});
+  const packagingHit = impactColors === impactPalettes.backrooms &&
+    (type === "cart" || type === "edge") && clampedI >= .8;
+  if (packagingHit) sceneRef?.dispatchEvent({ type: "store-impact", position });
   const isBackroomsFloor = type === "floor" && currentEffectStyle === "backrooms";
 
   let count;
@@ -486,6 +503,7 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
     count = Math.min(Math.floor(base + clampedI * perI + boostBonus), maxCount);
   }
 
+  if (packagingHit) count = Math.ceil(count * .55);
   const sizeMul =
     (0.85 + clampedI * 1.05) *
     (type === "floor" ? (isBackroomsFloor ? 0.52 : 0.65) : 1.0) *
@@ -504,11 +522,11 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
     if (type === "floor") {
       const colors = isBackroomsFloor
         ? BACKROOMS_FLOOR_DUST_COLORS
-        : [0x551a8b, 0xff2bd6, 0x333333];
+        : impactColors ?? [0x551a8b, 0xff2bd6, 0x333333];
       const mat = /** @type {THREE.MeshBasicMaterial} */ (p.material);
       mat.color.setHex(colors[Math.floor(Math.random() * colors.length)]);
     } else if (type === "edge") {
-      const colors = [0xff2bd6, 0x22e6ff, 0xffffff];
+      const colors = impactColors ?? [0xff2bd6, 0x22e6ff, 0xffffff];
       const mat = /** @type {THREE.MeshBasicMaterial} */ (p.material);
       mat.color.setHex(colors[Math.floor(Math.random() * colors.length)]);
     } else if (type === "grocery") {
@@ -518,11 +536,12 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
       const mat = /** @type {THREE.MeshBasicMaterial} */ (p.material);
       // * Hard cart-on-cart hits knock cargo loose — a slice of the burst reads as
       // * escaping groceries (produce/carton tones) instead of pure neon trash.
+      const fragments = impactColors ?? TRASH_NEON_COLORS;
       const escapingGrocery = clampedI > 0.5 && Math.random() < 0.3;
       mat.color.setHex(
         escapingGrocery
           ? GROCERY_DEBRIS_COLORS[Math.floor(Math.random() * GROCERY_DEBRIS_COLORS.length)]
-          : TRASH_NEON_COLORS[Math.floor(Math.random() * TRASH_NEON_COLORS.length)],
+          : fragments[Math.floor(Math.random() * fragments.length)],
       );
     }
     const mat = /** @type {THREE.MeshBasicMaterial} */ (p.material);

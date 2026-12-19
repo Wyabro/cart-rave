@@ -8,6 +8,8 @@
  * (setRaveExtrasVisible / applyRaveExtrasQuality).
  */
 
+import { beatPulse, offbeatPulse } from "./beatClock.js";
+import { settingsStore } from "../stores/settingsStore.js";
 import * as THREE from "three";
 import { createPhysicalMaterial } from "../scene.js";
 import { mergeStaticMeshesByMaterial } from "../utils/mergeStaticMeshes.js";
@@ -181,7 +183,31 @@ function buildJumbotronSteelTextures() {
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} nowMs
  */
+const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+let announcement = "";
+let expires = 0;
+let headline = "CART CLASH";
+
+export function announceBillboardKo(first, critical) {
+  if (!billboardGroup?.visible) return;
+  announcement = first ? "FIRST BLOOD" : critical ? "CRITICAL HIT" : "KNOCKOUT";
+  expires = performance.now() + 1800;
+}
+
+// Event changes also redraw on Low, where the animated dressing is frozen.
+export function updateBillboardMatch(running, suddenDeath) {
+  if (!running) expires = 0;
+  if (!billboardGroup?.visible || !bbSmallCtx || !bbTex) return;
+  const now = performance.now();
+  const text = now < expires ? announcement : running && suddenDeath ? "SUDDEN DEATH" : "CART CLASH";
+  if (headline === text) return;
+  headline = text;
+  paintBillboardCanvas(bbSmallCtx, now);
+  bbTex.needsUpdate = true;
+}
+
 function paintBillboardCanvas(ctx, nowMs) {
+  if (reducedMotion?.matches || settingsStore.getState().impactFlashesEnabled === false) nowMs = 0;
   const t = (Math.sin(nowMs * 0.003) + 1) / 2;
   const r = Math.round(255 * (1 - t));
   ctx.imageSmoothingEnabled = false;
@@ -206,9 +232,11 @@ function paintBillboardCanvas(ctx, nowMs) {
   ctx.fillRect(250, 50, 2, 10);
 
   // * Left & right live equalizer columns flanking the wordmark.
+  const kick = beatPulse(nowMs, 2);
+  const answer = offbeatPulse(nowMs, 2);
   for (let b = 0; b < 3; b += 1) {
-    const hL = 10 + Math.round((0.5 + 0.5 * Math.sin(nowMs * 0.009 + b * 1.4)) * 34);
-    const hR = 10 + Math.round((0.5 + 0.5 * Math.cos(nowMs * 0.0085 + b * 1.7)) * 34);
+    const hL = 10 + Math.round((b === 1 ? answer : kick) * (34 - b * 4));
+    const hR = 10 + Math.round((b === 1 ? kick : answer) * (26 + b * 4));
     ctx.fillStyle = b === 1 ? "#ff2bd6" : "#22e6ff";
     ctx.fillRect(10 + b * 6, 56 - hL, 4, hL);
     ctx.fillRect(242 - b * 6, 56 - hR, 4, hR);
@@ -218,7 +246,7 @@ function paintBillboardCanvas(ctx, nowMs) {
   const font = BB_FONTS[Math.floor(nowMs / 700) % BB_FONTS.length];
   let size = Math.round(36 * (1 + Math.sin(nowMs * 0.004) * 0.07));
   ctx.font = `bold ${size}px ${font}`;
-  const textWidth = ctx.measureText("CART RAVE").width;
+  const textWidth = ctx.measureText(headline).width;
   if (textWidth > 188) {
     size = Math.floor((size * 188) / textWidth);
     ctx.font = `bold ${size}px ${font}`;
@@ -228,7 +256,7 @@ function paintBillboardCanvas(ctx, nowMs) {
   ctx.shadowColor = "#ff2bd6";
   ctx.shadowBlur = 8 + Math.sin(nowMs * 0.005) * 4;
   ctx.fillStyle = `rgb(${r}, 255, 255)`;
-  ctx.fillText("CART RAVE", 128, 34);
+  ctx.fillText(headline, 128, 34);
   ctx.shadowBlur = 0;
 }
 

@@ -40,6 +40,9 @@ import { initSceneExtras, disposeSceneExtras } from "../sceneExtras.js";
 import { withDebrisWarmup } from "../effects/ambientParticles.js";
 import { installShatterProgramWarmup } from "../cartShatter.js";
 import { installCartProgramWarmup } from "../carts/cartRaveGltf.js";
+import { setDebrisArena } from "../effects/ambientParticles.js";
+import { prepareArenaPulse } from "../effects/koPulse.js";
+import { prepareSparks } from "../effects/heavyRamSparks.js";
 import { installKoHitmarkerProgramWarmup, prepareKoExperiment } from "../effects/koHitmarkerFx.js";
 import { installWaterFxProgramWarmup } from "../effects/waterDeathFx.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
@@ -274,6 +277,7 @@ export function createLevelOrchestration(deps) {
     const slickrockPreview = resolved === "slickrockDivide"
       || (resolved === "testArena" && isSlickrockPreview());
     const checkoutPreview = resolved === "testArena" && isCheckoutPreview();
+    setDebrisArena(checkoutPreview ? "checkout" : slickrockPreview ? "slickrockDivide" : resolved);
     const exposureOverride = slickrockPreview ? SLICKROCK_PREVIEW_EXPOSURE
       : checkoutPreview ? 0.40 : undefined;
     applyRendererColorGrading(renderer, resolved, exposureOverride);
@@ -573,6 +577,8 @@ export function createLevelOrchestration(deps) {
       /** @type {Array<{ obj: THREE.Object3D, visible: boolean, scale: THREE.Vector3, ims: Array<{ im: THREE.InstancedMesh, count: number, visible: boolean }> }>} */
       const revealedCargoBays = [];
       const finishKoWarmup = import.meta.env.DEV && forPlay ? await prepareKoExperiment(scene) : null;
+      const finishPulse = forPlay ? await prepareArenaPulse(scene, composer?.isWebGpuPipeline) : null;
+      const finishSparks = forPlay && !finishKoWarmup ? prepareSparks(scene) : null;
       // On Ultra each seated frame can need its own main and mirror
       // pipeline. Include off-screen frames in the existing hidden render.
       const warmCartFrames = typeof composer?.waitForGpuIdle === "function"
@@ -589,7 +595,8 @@ export function createLevelOrchestration(deps) {
         // * Temporarily reveal them at scale 0 with count >= 1 so both passes warm up now.
         scene.traverse((obj) => {
           if (warmCartFrames && obj.name === "CartFrame" && obj.frustumCulled) cartFrames.push(obj);
-          const slots = obj.userData?.cargoImSlots;
+          // Empty receipt and cardboard pools need the same first draw as cargo.
+          const slots = obj.userData?.warmupInstance ? [{ im: obj }] : obj.userData?.cargoImSlots;
           if (!Array.isArray(slots) || slots.length === 0) return;
           /** @type {Array<{ im: THREE.InstancedMesh, count: number, visible: boolean }>} */
           const savedIms = [];
@@ -653,6 +660,8 @@ export function createLevelOrchestration(deps) {
           else render();
         });
       } finally {
+        finishPulse?.();
+        finishSparks?.();
         finishKoWarmup?.();
         for (const mesh of cartFrames) mesh.frustumCulled = true;
         for (const entry of revealedCargoBays) {

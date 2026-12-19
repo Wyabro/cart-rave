@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
+import { prepareArenaPulse, showArenaPulse, stepArenaPulse, clearArenaPulse } from "../../src/effects/koPulse.js";
+import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
 import { Scene } from "three";
 import { burst, clear, prepare, step, updateImpacts } from "../../src/effects/quarksKo.js";
 import { settingsStore } from "../../src/stores/settingsStore.js";
@@ -84,3 +86,44 @@ it("leaves other arenas alone", async () => {
   expect(await prepare(scene)).toBeUndefined();
   expect(scene.children).toHaveLength(0);
 });
+
+for (const webgpu of [false, true]) {
+  it.each(["low", "medium", "high-lite", "high", "ultra"])(
+    "reuses the " + (webgpu ? "WebGPU" : "WebGL") + " event pulse on %s",
+    async tier => {
+      const scene = new Scene();
+      const previous = settingsStore.getState().impactFlashesEnabled;
+      try {
+        setSessionQualityTier(tier);
+        settingsStore.setState({ impactFlashesEnabled: true });
+        const finish = await prepareArenaPulse(scene, webgpu);
+        finish?.();
+        const pulse = scene.getObjectByName("arenaPulse");
+        showArenaPulse(scene, 4, 6, 2, 0x00ffff, true);
+        if (tier === "low") {
+          expect(pulse).toBeUndefined();
+          return;
+        }
+        expect(pulse.visible).toBe(true);
+        expect(pulse.position.toArray()).toEqual([4, 2.09, 6]);
+        expect(pulse.children[0].visible).toBe(tier !== "medium");
+        expect(Boolean(pulse.children[1].material.isNodeMaterial)).toBe(webgpu);
+        stepArenaPulse(.66);
+        expect(pulse.visible).toBe(false);
+        showArenaPulse(scene, 2, 3, 0, 0xffaa31);
+        expect(scene.children).toEqual([pulse]);
+        expect(pulse.children[0].visible).toBe(false);
+        expect(pulse.visible).toBe(true);
+        settingsStore.setState({ impactFlashesEnabled: false });
+        stepArenaPulse(.01);
+        showArenaPulse(scene, 0, 0, 0, 0xffaa31);
+        expect(pulse.visible).toBe(false);
+      } finally {
+        clearArenaPulse();
+        setSessionQualityTier(null);
+        settingsStore.setState({ impactFlashesEnabled: previous });
+        expect(scene.children).toHaveLength(0);
+      }
+    },
+  );
+}

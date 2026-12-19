@@ -60,7 +60,11 @@ describe("Blue Light objective HUD", () => {
     expect(document.querySelector(".hud-zone-personal").textContent).toBe(
       "✓ SCORING",
     );
-    expect(document.querySelector(".hud-zone-meter").hidden).toBe(false);
+    const meter = document.querySelector(".hud-zone-meter");
+    expect(meter.hidden).toBe(false);
+    expect(meter.dataset.award).toBe("1.3s → +1");
+    HUD.setHudZone(zoneView({ personalRemainingMs: 1 }));
+    expect(meter.dataset.award).toBe("0.1s → +1");
     expect(document.querySelector(".hud-zone-personal-bar").dataset.progress).toBe("52%");
     expect(document.querySelector(".hud-zone-personal-bar i").style.width).toBe("52%");
     expect(document.querySelector(".hud-zone-bar:not(.hud-zone-personal-bar) i").style.width).toBe("84%");

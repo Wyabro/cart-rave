@@ -563,6 +563,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   // * The register is the hero object, and its face is what sells "a kid could work this with
   // * both hands": a glass window over rolling number drums, ivory keys with inset numerals.
   let registerFace = null;
+  let displayUntil = 0;
   function drawRegisterFace(step) {
     const { ctx, map } = registerFace;
     const w = ctx.canvas.width, h = ctx.canvas.height;
@@ -571,6 +572,15 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     ctx.strokeStyle = "#e3a442";
     ctx.lineWidth = 6;
     ctx.strokeRect(8, 8, w - 16, h - 16);
+    if (step === -1) {
+      ctx.font = "bold 60px monospace";
+      ctx.fillStyle = "#fff3d2";
+      ctx.textAlign = "center";
+      // The register keys obscure the lower half from the chase camera.
+      ctx.fillText(receipts[0], w / 2, h * .52, w - 48);
+      map.needsUpdate = true;
+      return;
+    }
     for (let drum = 0; drum < 5; drum++) {
       const x = 20 + drum * 97;
       ctx.fillStyle = "#fff3d2";
@@ -709,7 +719,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     positionTrainCar(wagon, phase - 0.119);
     // * Drums advance about once a second — a canvas redraw per frame would cost more than
     // * the whole town does.
-    const step = Math.floor(ms / 900);
+    const step = ms < displayUntil ? -1 : Math.floor(ms / 900);
     if (registerFace && registerFace.step !== step) {
       registerFace.step = step;
       drawRegisterFace(step);
@@ -735,6 +745,10 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     receiptFeedAt = now;
   }
   function ringUp(name, now) {
+    // Keep the event on the roll and repeat it briefly on the larger register.
+    nextAmbientPrintAt = Infinity;
+    displayUntil = now + 2200;
+    if (registerFace) registerFace.step = null;
     printReceiptLine((name || "CART").toUpperCase(), now);
   }
   function resetReceipt() {
@@ -742,6 +756,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
       receipts.length = 0;
       drawReceipt();
     }
+    displayUntil = 0;
     ambientReceiptIndex = 0;
     nextAmbientPrintAt = null;
     receiptFeedAt = -Infinity;

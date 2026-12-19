@@ -1,3 +1,6 @@
+import { showArenaPulse } from "../effects/koPulse.js";
+import { sampleArenaReactive } from "./arenaReactiveLights.js";
+import { settingsStore } from "../stores/settingsStore.js";
 import { finishCheckout } from "./checkoutFinish.js";
 import * as T from "three";
 import { RAPIER } from "../physics/rapierInstance.js";
@@ -166,6 +169,28 @@ export function initLastCheckout(scene, world, config, options = {}) {
     map: plateTexture, side: T.DoubleSide, roughness: 0.52,
   });
   const plateGeometry = new T.PlaneGeometry(0.58, 1.5);
+  // Symmetric hazard stripes stay legible from either approach. Keep the
+  // direction arrows on the rails accurate until the belt actually reverses.
+  const warningCanvas = document.createElement("canvas");
+  warningCanvas.width = 512;
+  warningCanvas.height = 64;
+  const ink = warningCanvas.getContext("2d");
+  ink.fillStyle = "#281d16";
+  ink.fillRect(0, 0, 512, 64);
+  ink.fillStyle = "#ffb326";
+  for (let x = -32; x < 512; x += 64) {
+    ink.beginPath();
+    ink.moveTo(x, 4);
+    ink.lineTo(x + 32, 4);
+    ink.lineTo(x + 64, 60);
+    ink.lineTo(x + 32, 60);
+    ink.fill();
+  }
+  const warningMap = new T.CanvasTexture(warningCanvas);
+  warningMap.colorSpace = T.SRGBColorSpace;
+  warningMap.anisotropy = 4;
+  const warningMaterial = new T.MeshBasicMaterial({ map: warningMap });
+  const warningGeometry = new T.PlaneGeometry(LANE * 2 - 1.56, 1.1);
   const lanes = [];
   for (let i = 0; i < 4; i++) {
     const group = new T.Group();
@@ -178,6 +203,15 @@ export function initLastCheckout(scene, world, config, options = {}) {
     }
     const bars = Array.from({ length: Math.round(LENGTH) }, () =>
       box(group, 0, 0.024, mid, LANE * 2 - 1.56, 0.020, 0.075, 0xefe3c6));
+    const warnings = new T.Group();
+    warnings.visible = false;
+    group.add(warnings);
+    for (const fraction of [0.15, 0.5, 0.85]) {
+      const stripe = new T.Mesh(warningGeometry, warningMaterial);
+      stripe.rotation.x = -Math.PI / 2;
+      stripe.position.set(0, 0.048, LANE + LENGTH * fraction);
+      warnings.add(stripe);
+    }
     const plates = [];
     for (const fraction of [0.30, 0.70]) {
       for (const side of [-1, 1]) {
@@ -200,7 +234,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
         box(group, side * (LANE + 0.42), 0.030, z, 0.36, 0.030, 1.30, 0x53595a)));
     }
     const chute = art.makeChute(group);
-    lanes.push({ belt, bars, lamps, plates, chute, mouth: 0, bagHitAt: -Infinity, outward: LANE_OUTWARD[i] });
+    lanes.push({ belt, bars, lamps, plates, warnings, chute, mouth: 0, bagHitAt: -Infinity, outward: LANE_OUTWARD[i] });
   }
   // Cash register behind the back chute, with an illuminated sign and a mechanical bell.
   const registerZ = -EDGE - 13;
@@ -269,6 +303,13 @@ export function initLastCheckout(scene, world, config, options = {}) {
   const surfaceVelocity = new T.Vector3();
   const previousFallPoses = new Map();
   let wasRunning = false;
+  let beltDirection = 0;
+  function onCheckoutKo({ attackerSlotIndex, victimSlotIndex, wasCritical }) {
+    const name = options.getCartName?.(attackerSlotIndex) || "P" + (attackerSlotIndex + 1);
+    const action = wasCritical ? "CRIT" : "KO";
+    art.ringUp(name.slice(0, 10) + " " + action + " P" + (victimSlotIndex + 1), performance.now());
+  }
+  scene.addEventListener("checkout-ko", onCheckoutKo);
   function trackBagDrops(now) {
     for (const cart of options.getCarts?.() ?? []) {
       if (!cart?.body || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) continue;
@@ -293,7 +334,8 @@ export function initLastCheckout(scene, world, config, options = {}) {
   // * The read line under the glass flares when a cart crosses it at speed. Presentation only:
   // * nothing in the sim reads this, and the audible chirp stays reserved for ring-outs.
   let scannerFlash = 0;
-  function trackScannerPass() {
+  const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  function trackScannerPass(now) {
     let target = 0;
     for (const cart of options.getCarts?.() ?? []) {
       if (!cart?.body || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) continue;
@@ -304,7 +346,11 @@ export function initLastCheckout(scene, world, config, options = {}) {
     }
     scannerFlash += (target - scannerFlash) * (target > scannerFlash ? 0.55 : 0.07);
     scanner.beam.material.color.setRGB(1, 0.35 + scannerFlash * 0.5, 0.33 + scannerFlash * 0.42);
-    scanner.glow.material.opacity = scannerFlash * 0.5;
+    const { koT, accentColor, suddenDeath } = sampleArenaReactive(now);
+    const flash = motion?.matches || settingsStore.getState().impactFlashesEnabled === false ? 0 : koT;
+    if (suddenDeath) scanner.beam.material.color.setRGB(1, 0.08, 0.22);
+    scanner.beam.material.color.lerp(accentColor, flash * 0.7);
+    scanner.glow.material.opacity = Math.max(scannerFlash * 0.5, flash * 0.65, suddenDeath ? 0.32 : 0);
   }
 
   function update() {
@@ -319,10 +365,15 @@ export function initLastCheckout(scene, world, config, options = {}) {
       art.resetReceipt();
       for (const lane of lanes) lane.bagHitAt = -Infinity;
     }
+    if (running && wasRunning && beltDirection !== phase.direction) {
+      showArenaPulse(scene, 0, 0, 0, 0xffaa31);
+      art.ringUp("BELTS REVERSED", now);
+    }
+    beltDirection = phase.direction;
     wasRunning = running;
     if (running) {
       trackBagDrops(now);
-      trackScannerPass();
+      trackScannerPass(now);
     }
     art.update(now);
     scanner.beam.position.z = Math.sin(seconds * 1.35) * (LANE - 0.9);
@@ -352,6 +403,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
       const fold = (rollOut - rollIn) * Math.PI / 2;
       for (const plate of lane.plates) plate.rotation.x = -Math.PI / 2 + arrowRotation + fold;
       const signal = warningTime >= 0 && !pointsOutward;
+      lane.warnings.visible = signal;
       const head = warningTime * LAMPS_PER_SIDE * 2 / WARNING_SECONDS;
       lane.lamps.forEach((pair, marker) => {
         const chase = T.MathUtils.euclideanModulo(head - marker, LAMPS_PER_SIDE);
@@ -444,6 +496,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
       config.record.centerHole = previousHole;
       scene.background = previousBackground;
       scene.remove(root);
+      scene.removeEventListener("checkout-ko", onCheckoutKo);
       finish.dispose();
       // * Cached box geometries are shared by dozens of meshes, so dispose the unique set
       // * (traverse alone would fire dispose() on the same geometry many times).
@@ -458,6 +511,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
       for (const mat of disposableMaterials) mat.dispose();
       signTexture.dispose();
       plateTexture.dispose();
+      warningMap.dispose();
       art.disposeTextures();
       world.removeRigidBody(body);
     }};

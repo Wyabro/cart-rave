@@ -57,9 +57,9 @@ const _ambientB = DEFAULT_B.clone();
  * ZAN-REACTIVE-ALLOC-1: module scratch for the per-frame sample. Callers drain
  * synchronously — `accentColor` already reuses the shared `_out` Color — so one
  * reusable object is safe; the old shape allocated a fresh literal every frame.
- * @type {{ accentColor: THREE.Color, intensityMul: number, koT: number, hasLeader: boolean }}
+ * @type {{ accentColor: THREE.Color, intensityMul: number, koT: number, suddenDeath: boolean, hasLeader: boolean }}
  */
-const _reactiveScratch = { accentColor: _out, intensityMul: 1, koT: 0, hasLeader: false };
+const _reactiveScratch = { suddenDeath: false, accentColor: _out, intensityMul: 1, koT: 0, hasLeader: false };
 
 /** @type {boolean} */
 let hasLeader = false;
@@ -96,6 +96,7 @@ export function setArenaReactiveLeaderHex(hex) {
  * @param {boolean} active
  */
 export function setArenaSuddenDeathMode(active) {
+  _reactiveScratch.suddenDeath = Boolean(active);
   if (active) {
     _ambientA.copy(SUDDEN_DEATH_A);
     _ambientB.copy(SUDDEN_DEATH_B);
@@ -143,6 +144,7 @@ export function resetArenaReactiveLights() {
  *   accentColor: THREE.Color,
  *   intensityMul: number,
  *   koT: number,
+ *   suddenDeath: boolean,
  *   hasLeader: boolean,
  * }}
  */
