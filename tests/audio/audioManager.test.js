@@ -284,6 +284,7 @@ describe("cinematic sound timing", () => {
   it("plays one wind, shatter and return for the local fall", () => {
     registerSfx("canyonFall", "canyon-fall.opus");
     const fall = MockHowl.instances.at(-1);
+    vi.spyOn(fall, "volume").mockReturnValue(1);
     const play = vi.spyOn(fall, "play");
     const falling = { falling: true, fall: { floorY: 0 }, playerPosition: { y: -7 } };
     updateFallAudio(falling, false, -61);
