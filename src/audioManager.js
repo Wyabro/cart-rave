@@ -4,6 +4,7 @@
 import { Howl, Howler } from "howler";
 
 import { CONFIG } from "./config.js";
+import { ramCue } from "./effects/impactCues.js";
 import { getDesktopBridge, isDesktopRuntime } from "./utils/desktopBridge.js";
 
 // === Volume state (single source of truth for main.js + procedural SFX) ===
@@ -1189,7 +1190,7 @@ export function getSfxPlayDiagnostics(key) {
   return {
     howlState: sound?.state?.() ?? null,
     howlVolume: typeof sound?.volume === "function" ? sound.volume() : null,
-    howlerState: Howler?.state?.() ?? null,
+    howlerState: Howler.state ?? null,
     ctxState: Howler?.ctx?.state ?? null,
   };
 }
@@ -1386,10 +1387,33 @@ export function playCartCrash(intensity = 1, opts = {}) {
   // * but ~0.24 effective gain at defaults; rams were silent in the mix.
   const floor = CONFIG.ramming?.fx?.crashVolumeFloor ?? 0.45;
   const volume = Math.max(floor, Math.min(1, floor + (intensity ?? 1) * 1.0));
+  // Keep the original metal layer low under the nearby Power Surge accent.
+  // If decoding fails or has not finished, keep the normal crash at full level.
+  const surge = usePowerSurge(ramCue(intensity, isBoosting));
   // * HIT-SFX-VAR-1 — random selection from 3 crash variants.
   const keys = ["cartCrash", "cartCrash2", "cartCrash3"];
   const key = keys[Math.floor(Math.random() * keys.length)];
-  return playSfx(key, undefined, { rate, volume });
+  return playSfx(key, undefined, { rate, volume: surge ? volume * .14 : volume });
+}
+
+function usePowerSurge(kind) {
+  return (kind === "heavy" || kind === "nitro") && sfxRegistry.powerSurge?.state() === "loaded";
+}
+
+// Don't queue a late rise or impact if the sample is still loading.
+export function playRamRise(rate) {
+  if (sfxRegistry.powerSurge?.state() !== "loaded") return null;
+  return playSfx("powerSurge", "rise", { rate });
+}
+
+export function playRamSurge(kind, strength) {
+  if (!usePowerSurge(kind)) return false;
+  const id = playSfx("powerSurge", "hit", { volume: .55 + .45 * strength });
+  // An announcement or KO already has priority over the short music dip.
+  if (id != null && gameMusicPlaying && !_duckTimer && _sfxVol > 0 && getSfxPerVolume("powerSurge") > 0) {
+    duckMusic(.32, 165);
+  }
+  return id != null;
 }
 
 /**

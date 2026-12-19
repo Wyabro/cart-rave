@@ -43,6 +43,11 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 1. On two PCs, alternate host and guest falls. Try a Red Rock Rim launch, the Cart Rave center hole, a Storerooms shaft and the Sundial splash. Watch the cart until it breaks apart. Check that the camera clears the deck before it moves to the new cart. Compare Steady Camera and reduced motion.
 2. Compare the four podium names and scores. Check each player's own finish, receipt, controller focus and rematch countdown. Skip on one screen. Confirm that the next countdown fills both screens.
 
+### CINE-07 · Power Surge
+
+1. In the same Friends session, take turns as the attacker. Listen for one electric hit on a nearby heavy ram and a Nitro ram. Compare a light tap and a clean near miss. A fast approach can make a rising sound before a miss. It must not make the impact sound.
+2. Check both PCs with headphones and speakers. Listen for clear voice lines during a hit. Check the SFX slider, mute and a rematch.
+
 ### GAME-13 / GAME-14 · Classic combat
 
 1. Use Solo Classic with 80% turning and Steady Camera. Keep the default settings unchanged for other profiles.

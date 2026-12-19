@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { settingsStore } from "../stores/settingsStore.js";
 import { isLowQualityMode } from "../utils/qualityMode.js";
 import { playImpactAccent } from "../sfxSynth.js";
+import { playRamSurge } from "../audioManager.js";
+import { clearRamRise } from "./ramApproach.js";
 import { createKoCues, ramCue } from "./impactCues.js";
 import { createImpactTrails } from "./impactTrails.js";
 import { createFinalReceipt } from "./finalReceipt.js";
@@ -50,6 +52,7 @@ export function clearCinematicImpacts() {
   kos.reset();
   approachTime = -Infinity;
   lastRamAudio = -Infinity;
+  clearRamRise();
   receiptStart = null;
   if (receipt) receipt.mesh.visible = false;
   if (trails) trails.mesh.visible = false;
@@ -170,7 +173,7 @@ export function updateCinematicImpacts(scene, camera, now, phase) {
       shot.right.normalize();
       shot.back.set(-shot.right.z, 0, shot.right.x);
       if (!shot.ko && now - lastRamAudio > 75 && shot.origin.distanceToSquared(camera.position) < 26 ** 2) {
-        playImpactAccent(shot.kind, shot.strength);
+        if (!playRamSurge(shot.kind, shot.strength)) playImpactAccent(shot.kind, shot.strength);
         lastRamAudio = now;
       }
     }

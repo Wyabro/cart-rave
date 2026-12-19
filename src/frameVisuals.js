@@ -22,6 +22,7 @@ import { updateWaterDeathFx } from "./effects/waterDeathFx.js";
 import { updateBillboardMatch } from "./effects/billboard.js";
 import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
 import { rememberGuestApproach, updateCinematicImpacts } from "./effects/cinematicImpacts.js";
+import { sampleRamApproach, updateRamRise } from "./effects/ramApproach.js";
 import { getWebGpuUltraFx } from "./scene.js";
 import { setArenaReactiveLeaderHex, setArenaSuddenDeathMode } from "./levels/arenaReactiveLights.js";
 import { tickAutoQuality } from "./utils/autoQuality.js";
@@ -357,6 +358,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       deps.cartLinvelScratch.set(lv.x || 0, lv.y || 0, lv.z || 0);
       const av = c._lastNetAngvel || { x: 0, y: 0, z: 0 };
       deps.cartAngvelScratch.set(av.x || 0, av.y || 0, av.z || 0);
+      if (inRunningPhase && c.mesh.visible) sampleRamApproach(slotIndex, c.mesh.position, deps.cartLinvelScratch, now);
       deps.updateCartVisuals(c.mesh, deps.cartLinvelScratch, dt, now, deps.cartAngvelScratch);
       if (c.contactShadow) {
         const bodyY = !held && c._netTargetPos
@@ -412,6 +414,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     c.mesh.updateMatrixWorld(false);
     deps.cartLinvelScratch.set(_visLinvel.x, _visLinvel.y, _visLinvel.z);
     deps.cartAngvelScratch.set(_visAngvel.x, _visAngvel.y, _visAngvel.z);
+    if (inRunningPhase && c.mesh.visible) sampleRamApproach(slotIndex, c.mesh.position, deps.cartLinvelScratch, now);
     deps.updateCartVisuals(c.mesh, deps.cartLinvelScratch, dt, now, deps.cartAngvelScratch);
     if (c.contactShadow) {
       ContactShadows.updateCartContactShadow(c.contactShadow, {
@@ -423,6 +426,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     }
   }
 
+  if (inRunningPhase) updateRamRise(localSlotIndexForFrame, now);
   if (inRunningPhase && deps.isHost()) replayRecorder.sample(allCarts, performance.now());
 
   // * Water-death FX (Sundial Station): entry splashes on waterline crossings + live

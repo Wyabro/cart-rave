@@ -95,6 +95,7 @@ vi.mock("howler", () => {
     stop() { this.isPlaying = false; return this; }
     pause() { this.isPlaying = false; return this; }
     playing() { return this.isPlaying; }
+    rate() { return this; }
     volume(...args) {
       if (args.length) this.volumeCalls.push(args[0]);
       return this;
@@ -114,6 +115,7 @@ vi.mock("howler", () => {
   MockHowl.instances = [];
   const Howler = {
     _volume: 1,
+    state: "running",
     _html5AudioPool: [],
     html5PoolSize: 10,
     autoUnlock: false,
@@ -144,6 +146,10 @@ import {
   pulseMusicLowPass,
   registerSfx,
   playCartDeath,
+  playCartCrash,
+  playRamRise,
+  playRamSurge,
+  getSfxPlayDiagnostics,
   getSfxPerVolume,
   registerAmbience,
   prefetchSfxByPrefix,
@@ -158,6 +164,46 @@ import {
 } from "../../src/audioManager.js";
 import { audioStore, AUDIO_VOLUME_MAX } from "../../src/stores/audioStore.js";
 import { CONFIG } from "../../src/config.js";
+
+describe("Power Surge", () => {
+  it("keeps normal crashes while loading and selects separate rise and hit clips", () => {
+    registerSfx("cartCrash", ["crash.opus"]);
+    const crash = MockHowl.instances.at(-1);
+    registerSfx("powerSurge", ["power-surge.opus"], { preload: false });
+    const surge = MockHowl.instances.at(-1);
+    const play = vi.spyOn(surge, "play");
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    const volume = vi.spyOn(crash, "volume").mockReturnValue(1);
+    const state = audioStore.getState();
+    try {
+      expect(playRamRise(1)).toBeNull();
+      expect(playRamSurge("heavy", 1)).toBe(false);
+      playCartCrash(1);
+      expect(volume).toHaveBeenLastCalledWith(1, 1);
+      expect(play).not.toHaveBeenCalled();
+      surge.load();
+      expect(getSfxPlayDiagnostics("powerSurge")).toMatchObject({ howlState: "loaded", howlerState: "running" });
+      playCartCrash(.79);
+      expect(volume).toHaveBeenLastCalledWith(1, 1);
+      playCartCrash(.8);
+      expect(volume).toHaveBeenLastCalledWith(.14, 1);
+      expect(playRamSurge("light", .7)).toBe(false);
+      expect(playRamSurge("single", 1)).toBe(false);
+      expect(playRamRise(1)).toBe(1);
+      expect(playRamSurge("heavy", 1)).toBe(true);
+      expect(playRamSurge("nitro", .9)).toBe(true);
+      state.setMuted(true);
+      expect(playRamRise(1)).toBeNull();
+      playRamSurge("nitro", 1);
+      expect(play.mock.calls).toEqual([["rise"], ["hit"], ["hit"]]);
+    } finally {
+      state.setMuted(state.isMuted);
+      volume.mockRestore();
+      random.mockRestore();
+      play.mockRestore();
+    }
+  });
+});
 
 describe("cart death audio layer", () => {
   it("plays the base death sound and explosion layer together", () => {
