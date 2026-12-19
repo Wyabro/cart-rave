@@ -1,12 +1,13 @@
-// Start isolated Vite on port 5196. Arguments: high|ultra cold|after id [load].
+// Start isolated Vite on port 5196. Arguments: high|ultra cold|after id [load]. WAVE selects the output cohort (default current).
 // Observe the normal Solo loop. No clock scaling, forced GPU waits or pose edits.
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
+import { createLifeEventTracker } from "./lib/koMatchEvents.mjs";
 const [tier,mode,id,scope="match"]=process.argv.slice(2);
 if(!["match","load"].includes(scope)||!["high","ultra"].includes(tier)||!["cold","after"].includes(mode)||!/^\d+$/.test(id))throw Error("Expected high|ultra cold|after id [load]");
-const out=".diag-captures/ko13";
+const out=".diag-captures/ko13/"+(process.env.WAVE||"current");
 await mkdir(out,{recursive:true});
-const name=[tier,mode,id].join("-");
+const name=[tier,mode,id,scope].join("-");
 const browser=await chromium.launch({channel:"chrome",headless:true,args:["--enable-gpu","--ignore-gpu-blocklist","--enable-unsafe-webgpu"]});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:720}});
@@ -16,9 +17,10 @@ try{
  page.on("console",m=>{if(m.type()==="error"&&errors.length<4)console.log(m.text().slice(0,200))});
  page.on("pageerror",e=>{console.log("page error",e.message.slice(0,200));errors.push(e.message);});
  page.on("console",m=>{if(m.type()==="error"||/validation error|invalid pipeline/i.test(m.text()))errors.push(m.text().slice(0,250));});
- await page.addInitScript(t=>{
+const observe=t=>{
    Object.assign(localStorage,{cartRaveUsername:"MatchTest",cartRaveHowToSeen:"1",cartRaveBootSeen:"1",cartRaveLevel:"classicRecord",cartRaveAiDifficulty:"hard",cartRaveQualityTier:t,cartRaveTierMigration:"2",cartRaveMuted:"true"});
-   const rec=window.matchStats={frames:[],contacts:[],kos:[],warm:[],sizes:[],counts:[],phase:"loading",pulses:[],sparks:[]};
+  const rec=window.matchStats={frames:[],contacts:[],kos:[],warm:[],sizes:[],counts:[],phase:"loading",pulses:[],sparks:[],falls:[],respawns:[]};
+  const trackLifeEvents=window.createLifeEventTracker(rec);
    let prevPulse=false,prevSpark=false,lastKeys=[];
    const cycle=[["KeyW"],["KeyW","KeyD"],["KeyW","KeyD","Space"],["KeyW","KeyA"],["KeyW","KeyD"],["KeyW","KeyA","Space"],["KeyW","KeyA"],["KeyW","KeyD"]];
    window.matchTick=(phase,carts,scene,now)=>{
@@ -34,7 +36,8 @@ try{
        rec.gpu=r.backend?.device?.adapterInfo?.vendor||r.getContext().getParameter(r.getContext().getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL);
        rec.prepared=!!scene.getObjectByName("quarksKo");
      }
-     rec.frames.push([stamp,now]);
+   trackLifeEvents(carts,stamp);
+    rec.frames.push([stamp,now]);
      if(rec.frames.length%60===1){
        const canvas=window.__cartRavePerf.renderer.domElement;
        rec.sizes.push([canvas.width,canvas.height,localStorage.cartRaveQualityTier]);
@@ -52,7 +55,8 @@ try{
        lastKeys=keys;
      }
    };
- },tier);
+};
+await page.addInitScript({content:`window.createLifeEventTracker=${createLifeEventTracker.toString()};(${observe.toString()})(${JSON.stringify(tier)});`});
  await page.route("https://cloudflareinsights.com/**",r=>r.fulfill({status:204}));
  const hooks={
   "frameVisuals":[["updateKoHitmarkers(now, dt, deps.scene, allCarts);","window.matchTick(roundState.phase,allCarts,deps.scene,now);",true]],
@@ -84,7 +88,9 @@ try{
  });
  const initial=await status();
  console.log(name,initial,errors.slice(0,2));
- if(initial[1]!==backend||initial[2]!== (mode==="after")||initial[3]!==4)throw Error("Bad configuration");
+if(initial[1]!==backend||initial[2]!== (mode==="after")||initial[3]!==4)throw Error("Bad configuration");
+const build=await page.evaluate(()=>{const b=window.__ccBuild;return b?{sha:b.sha??null,bundle:b.bundle??null,builtAt:b.builtAt??null,runtime:b.runtime??null}:null});
+if(!build)throw Error("Missing build identity");
  if(scope==="match"){
    for(let i=0;i<55;i++){
      await page.waitForTimeout(5000);
@@ -94,8 +100,8 @@ try{
      if(progress[0]==="loading")throw Error("Page reloaded");
    }
  }
- const result=await page.evaluate(()=>window.matchStats);
- await writeFile(out+"/"+name+".json",JSON.stringify({name,scope,errors,...result}));
+const result=await page.evaluate(()=>window.matchStats);
+await writeFile(out+"/"+name+".json",JSON.stringify({name,scope,wave:process.env.WAVE||"current",errors,chrome:browser.version(),build,...result}));
  console.log(name,result.warm,errors.slice(0,3));
  if(scope==="match"&&(result.phase!=="podium"||result.kos.length<2||result.contacts.length<2||!result.pulses.length)) throw Error("Incomplete match or insufficient events");
 }finally{await browser.close()}

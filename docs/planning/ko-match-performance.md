@@ -54,12 +54,12 @@ The startup ranges overlap. Repeat on an idle machine to isolate the loading pen
 
 ## Reproduction
 
-Run an isolated Vite copy on 127.0.0.1 port 5196. Use the current repo root for the scripts. Run one Chrome process at a time. For each combination of high or ultra and cold or after, run the commands below with the corresponding arguments. Cold skips KO preparation. Both conditions render the full effects. The scripts write local data under .diag-captures/ko13. The original local report is index.html in that folder.
+Run an isolated Vite copy on 127.0.0.1 port 5196. Use the current repo root for the scripts. Run one Chrome process at a time. For each combination of high or ultra and cold or after, run the commands below with the corresponding arguments. Cold skips KO preparation. Both conditions render the full effects. The recorder writes `.diag-captures/ko13/<WAVE>/` (`WAVE` defaults to `current`), includes the scope in each filename, and records actual falls, returns and the runtime build stamp. Keep one source build per wave. List the exact raw files (full paths or basenames) in that wave's `accepted.txt`; this is required when the development build SHA is unknown. The summary rejects error runs, mixed known builds, duplicate identities and files without life-event logs. Older root-level files without scope and life-event logs remain historical and are not valid respawn evidence.
 
     node scripts/ko-match.mjs high cold 0
     node scripts/ko-match.mjs high cold 1 load
     node scripts/ko-match.mjs high cold 2 load
-    node scripts/ko-match-summary.mjs
+    node scripts/ko-match-summary.mjs .diag-captures/ko13/current
 
 ## GFX-13 verification record
 
