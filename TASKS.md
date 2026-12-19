@@ -129,14 +129,14 @@ These checkpoints are in `cart-clash`. Use the commit in `BUILD_INFO.json` for a
 
 | ID | Branch | Commit | Evidence | Next check |
 |---|---|---|---|---|
-| PLAYTEST-01 | cart-clash | 8a0e638c | [Integrated checks](docs/planning/windows-playtest.md) | [Chapter 1, controller, audio and two PCs](PLAYTEST.md#group-the-next-review-by-setup) |
-| CAMP-01–05 | cart-clash | 51353e28 | [Chapter and locker](docs/planning/shift-cups-work.md) | Check permanent rewards and replay one result. |
-| CAM-01 | cart-clash | 8c7d97be | [Spectators and rivals](docs/planning/camera-arena-review.md#cam-01) | Compare host and guest views. |
-| MODE-01 | cart-clash | 026605c3 | [Friends recovery](docs/planning/friends-rules.md#guest-zone-recovery) | Test host changes near an award. |
-| MODE-02 | cart-clash | 3f2d6419 | [Bot replay](docs/planning/windows-playtest.md#replay-checks) | Check Solo steals, sound and camera. |
-| ARENA-06 | cart-clash | bec2e5fc | [Local belts](docs/planning/gfx19-integration.md) | Test timing on real peers before expansion. |
-| GFX-REG | cart-clash | 11d0311c | [Selective changes](docs/planning/windows-playtest.md) | Check ocean and shimmer on High and Ultra. |
-| GFX-ROOM | cart-clash | dfc90bc5 | [Friends tools](docs/planning/camera-arena-review.md#gfx-room) | Check 1080p on a named midrange PC. |
+| PLAYTEST-01 | cart-clash | 91756cfc | docs/planning/windows-playtest.md | [Chapter 1, controller, audio and two PCs](PLAYTEST.md#group-the-next-review-by-setup) |
+| CAMP-01–05 | cart-clash | 51353e28 | docs/planning/shift-cups-work.md | Check permanent rewards and replay one result. |
+| CAM-01 | cart-clash | 8c7d97be | docs/planning/camera-arena-review.md | Compare host and guest views. |
+| MODE-01 | cart-clash | 026605c3 | docs/planning/friends-rules.md | Test host changes near an award. |
+| MODE-02 | cart-clash | 3f2d6419 | docs/planning/windows-playtest.md | Check Solo steals, sound and camera. |
+| ARENA-06 | cart-clash | bec2e5fc | docs/planning/gfx19-integration.md | Test timing on real peers before expansion. |
+| GFX-REG | cart-clash | 11d0311c | docs/planning/windows-playtest.md | Check ocean and shimmer on High and Ultra. |
+| GFX-ROOM | cart-clash | dfc90bc5 | docs/planning/camera-arena-review.md | Check 1080p on a named midrange PC. |
 
 ### Open issues
 
