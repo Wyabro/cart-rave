@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as scene from "../../src/scene.js";
 import * as THREE from "three";
 import { CONFIG } from "../../src/config.js";
 import { QUALITY_KNOBS } from "../../src/utils/qualityTiers.js";
@@ -250,6 +251,33 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
     dust.chips.dispose();
     dust.chips.geometry.dispose();
     dust.chips.material.dispose();
+  });
+
+  it("uses a sized quad per WebGPU puff and keeps wheel positions separate from its corners", async () => {
+    const tsl = await import("../../src/webgpu/redRockSundialTsl.js");
+    const backend = vi.spyOn(scene, "getWebGpuTsl").mockReturnValue(tsl);
+    try {
+      const dust = createCartDust(sampleSlickrockCapSurface);
+      const cart = { mesh: new THREE.Object3D() };
+      const geo = dust.mesh.geometry;
+      expect(dust.mesh.isMesh).toBe(true);
+      expect(geo.attributes.position.count).toBe(4);
+      expect(geo.attributes.birth.isInstancedBufferAttribute).toBe(true);
+      expect(geo.attributes.puffOrigin.count).toBe(geo.instanceCount);
+      dust.update(0, [cart]);
+      cart.mesh.position.z = 1;
+      dust.update(0.1, [cart]);
+      expect(geo.attributes.puffOrigin.getZ(0)).toBeCloseTo(0.15);
+      expect(geo.attributes.position.getZ(0)).toBe(0);
+      expect(geo.attributes.birth.getX(0)).toBeCloseTo(0.1);
+      geo.dispose();
+      dust.mesh.material.dispose();
+      dust.chips.dispose();
+      dust.chips.geometry.dispose();
+      dust.chips.material.dispose();
+    } finally {
+      backend.mockRestore();
+    }
   });
 
   it("scales dust with speed, slip, quality and reduced motion", () => {

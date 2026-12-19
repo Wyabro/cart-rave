@@ -199,6 +199,7 @@ export function createSlickrockCartDustTsl() {
     sizeAttenuation: false,
   });
 
+  const origin = attribute("puffOrigin", "vec3");
   const aBirth = attribute("birth", "float");
   const ageNode = u.elapsed.sub(aBirth).div(0.58);
   const eddyNode = fract(aBirth.mul(37.31));
@@ -207,7 +208,7 @@ export function createSlickrockCartDustTsl() {
   mat.positionNode = Fn(() => {
     const dy = float(0.56).add(eddyNode.mul(0.35)).mul(liftNode);
     const dxz = vec2(float(1.35), eddyNode.sub(0.5)).mul(liftNode).mul(liftNode);
-    return vec3(positionLocal.x.add(dxz.x), positionLocal.y.add(dy), positionLocal.z.add(dxz.y));
+    return origin.add(vec3(dxz.x, dy, dxz.y));
   })();
 
   mat.sizeNode = select(
@@ -225,7 +226,7 @@ export function createSlickrockCartDustTsl() {
 
   const outNode = Fn(() => {
     const alive = step(float(0.0), vAge).mul(float(1.0).sub(step(float(1.0), vAge)));
-    const pt = uv().mul(2.0).sub(1.0);
+    const pt = uv().flipY().mul(2.0).sub(1.0);
     const core = pt.mul(vec2(1.0, 1.35)).sub(vec2(0.0, 0.18));
     const wisp = pt.sub(vec2(vEddy.mul(0.74).sub(0.37), float(-0.28))).mul(1.72);
     const cloud = float(1.0).sub(smoothstep(0.0, 1.0, dot(core, core)));

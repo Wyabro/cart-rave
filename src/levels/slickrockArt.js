@@ -143,15 +143,25 @@ export function distantSilhouette(kind, { height: h, radius: r, rand }) {
  */
 export function createCartDust(sample, { reducedMotion = false } = {}) {
   const capacity = 128;
-  const geometry = new THREE.BufferGeometry();
-  const positions = new THREE.BufferAttribute(new Float32Array(capacity * 3), 3);
-  const births = new THREE.BufferAttribute(new Float32Array(capacity).fill(-1), 1);
-  geometry.setAttribute("position", positions);
-  geometry.setAttribute("birth", births);
   const dustTsl = getWebGpuTsl();
-  const material = dustTsl?.createSlickrockCartDustTsl
-    ? dustTsl.createSlickrockCartDustTsl()
-    : new THREE.ShaderMaterial({
+  const spriteMaterial = dustTsl?.createSlickrockCartDustTsl?.();
+  // WebGPU points are one pixel. PointsNodeMaterial sizes a mesh quad per puff.
+  const Attribute = spriteMaterial ? THREE.InstancedBufferAttribute : THREE.BufferAttribute;
+  const positions = new Attribute(new Float32Array(capacity * 3), 3);
+  const births = new Attribute(new Float32Array(capacity).fill(-1), 1);
+  const geometry = spriteMaterial ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry();
+  if (geometry instanceof THREE.InstancedBufferGeometry) {
+    const quad = new THREE.PlaneGeometry(1, 1);
+    geometry.setIndex(quad.index);
+    geometry.setAttribute("position", quad.attributes.position);
+    geometry.setAttribute("uv", quad.attributes.uv);
+    geometry.instanceCount = capacity;
+    geometry.setAttribute("puffOrigin", positions);
+  } else {
+    geometry.setAttribute("position", positions);
+  }
+  geometry.setAttribute("birth", births);
+  const material = spriteMaterial ?? new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
     uniforms: { elapsed: { value: 0 } },
     vertexShader: `
@@ -189,7 +199,7 @@ export function createCartDust(sample, { reducedMotion = false } = {}) {
         #include <colorspace_fragment>
       }`,
   });
-  const mesh = new THREE.Points(geometry, material);
+  const mesh = spriteMaterial ? new THREE.Mesh(geometry, material) : new THREE.Points(geometry, material);
   mesh.name = "slickrock-cart-dust";
   mesh.frustumCulled = false;
   mesh.visible = false;
