@@ -96,6 +96,15 @@ export function collectTracking(cwd) {
     try { return readFileSync(resolve(cwd, file), "utf8"); } catch { return ""; }
   };
   const t = parseTracking({ tasks: get("TASKS.md"), roadmap: get("ROADMAP.md"), playtest: get("PLAYTEST.md") });
+  for (const a of t.arenas) {
+    const key = a.id === "lastCheckout" ? "checkout" : a.id;
+    const file = key + "_ultra_webgpu_merged";
+    const local = path => evidenceLink(cwd, cwd, ".diag-captures/drive-results/" + path);
+    const shot = key === "classicRecord" ? "0" : key === "slickrockDivide" ? "5" : null;
+    a.image = (shot && local("approach/" + file + shot + ".jpg")) ||
+      local("early/" + file + ".jpg") || local(file + ".jpg");
+    a.gallery = local("gallery.html");
+  }
   const trees = parseWorktrees(git(cwd, "worktree", "list", "--porcelain") ?? "");
   const refs = git(cwd, "for-each-ref", "--sort=-committerdate", "--no-merged=HEAD",
     "--format=%(refname:short)%09%(objectname:short)%09%(subject)", "refs/heads/");
