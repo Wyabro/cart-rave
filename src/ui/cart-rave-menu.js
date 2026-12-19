@@ -29,7 +29,6 @@ import {
 } from "../../shared/baskets.js";
 // * CHUNK-DEFER-1 L1b: CartPreview + cartPreviewGltf pull cartRaveGltf — dynamic only.
 import { isTouchDevice } from "../utils.js";
-import { publicUrl } from "../utils/publicUrl.js";
 import { getQualityTier } from "../utils/qualityMode.js";
 import { recordDiagEvent } from "../utils/diagnostics.js";
 import { settingsStore } from "../stores/settingsStore.js";
@@ -1071,7 +1070,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     let html = '';
     for (const basket of BASKET_COLLECTIONS) {
       const isActive = state.basketId === basket.id;
-      const thumbSrc = publicUrl(basket.thumbPath || `brand/baskets/${basket.id}.webp`);
+      const thumbSrc = basket.thumbPath || `brand/baskets/${basket.id}.webp`;
       html += `<button type="button" class="cr-basket-chip ${isActive ? 'active' : ''}" data-basket="${basket.id}" role="radio" aria-checked="${isActive}" aria-label="${basket.label} — ${basket.description}" title="${basket.description}" style="--bc:${basket.accentHex};--bc-edge:${basket.accentEdge}">
         <img class="cr-basket-chip-icon" src="${thumbSrc}" alt="" width="48" height="48" decoding="async" draggable="false" aria-hidden="true" />
         <span class="cr-basket-chip-text">

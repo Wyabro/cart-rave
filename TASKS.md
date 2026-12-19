@@ -62,6 +62,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| RC-19 | Codex | Review | Started from 8548d706. Fixed the duplicate GFX-ROOM trace ID. Load model tools separately and use relative basket thumbnails. Initial JS fell from 1,234,733 to 1,168,084 bytes. The unchanged size check passes. Codex owns final QA and multiplayer checks. Hold deployment. |
 | CART-RIM | Codex | Review | [Red Rock Rim Diamond Ultra results](docs/planning/ko-match-performance.md#cart-rim--red-rock-rim-cart-materials). Codex self-review on 0a7660e7. Added the map to existing cart warmup and compatible reuse. Isolated full round retained 25/25 materials. Zero new cart pipelines or freezes. Peak 109.5 to 28.5 ms. Build index-B_E1fzmz, 130 focused tests and replay checks passed. QA 3,238/3,239. Existing GFX-ROOM tracking warning. Wyatt reviews driving feel. Independent and midrange checks remain open. |
 | CART-LUSTRE | Codex | Review | Codex self-review on c0b494e6. Restored Orbit. Added animated Diamond, [mapped supports and inset floor](docs/guides/cart-pattern-reuv.md), glossy plastic and reflective casters. Local proof in .diag-captures/cart-look/replica/lustre. Checked 81 pairs, eight cargo sets, 12 angles per pattern on High and Ultra, reduced motion and six respawns in short drives. Build index-gYHOHMzD, 101 focused tests and both replays passed. QA 3,235/3,236. Existing GFX-ROOM tracking warning. Wyatt reviews the finish. Independent review open. |
 | CART-QUIET | Codex | Review | [Quiet Ultra results and artwork](docs/planning/ko-match-performance.md#cart-quiet--isolated-ultra-matches). Codex self-review on b4498e7b. Six full rounds. No other Chrome CPU time. Red Rock Rim 16 to 1. Cart Rave 3 to 2. No other freezes. Investigate frame reuse on the Rim and hidden breakfast groceries in Cart Rave. Aligned Waves and Orbit. Checked 81 pairs, High, Ultra and driving views. Build index-SHt-Xp2k and replays passed. QA 3,234/3,235. Existing GFX-ROOM warning. Wyatt reviews art. Independent, Friends and midrange checks remain open. |
@@ -96,7 +97,7 @@ The commits identify the tested changes. Verify ancestry before use. A branch re
 | GFX-ROOM | codex/gfx-room-friends | 0287dd24 | [Friends checks](docs/planning/camera-arena-review.md#gfx-room) | Test tools only. Timing remains open. |
 | NIGHT-RAMP-01 | codex/arena-art-review | 153046de | docs/planning/night-ramp-fix.md | 80/80 routes and 12/12 guards on this candidate. Check physical controls. |
 | ARENA-ART-REVIEW | codex/arena-art-review | c5d38f0a | docs/planning/arena-review-5f03ecf3.md | Five arenas and eight baskets on one PC. Check real devices. |
-| GFX-ROOM | codex/mid61 | 0d880bae | docs/planning/gfx-room-hud.md | Neither 61 s gap repeated. See the later full-round checks above. |
+| GFX-ROOM-MID61 | codex/mid61 | 0d880bae | [GFX-ROOM timing traces](docs/planning/gfx-room-hud.md) | Neither 61 s gap repeated. See the later full-round checks above. |
 | STEAM-PLAY | codex/arena-coverage | 9f7095cf | TASKS.md | Review desktop changes and Blue Light award tests. Check physical devices. |
 | STEAM-STORE | codex/store-licenses | cf64a820 | docs/planning/store-media.md | Credits, notices and five screenshots. Verify rights before submission. |
 

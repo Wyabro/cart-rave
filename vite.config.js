@@ -168,8 +168,12 @@ export default defineConfig(({ mode }) => ({
               name: "three-webgpu",
               test: /node_modules[/\\]three[/\\](build[/\\]three\.(webgpu|tsl)|examples[/\\]jsm[/\\]tsl)/,
             },
-            // * One honest "three" chunk: core + examples/jsm addons version together and
-            // * rolldown merges them regardless, so a single group keeps the name accurate.
+            // Keep model loaders and arena geometry off the initial menu download.
+            {
+              name: "three-models",
+              includeDependenciesRecursively: false,
+              test: /node_modules[/\\]three[/\\]examples[/\\]jsm[/\\](loaders|utils|objects|geometries)[/\\]/,
+            },
             { name: "three", test: /node_modules[/\\]three[/\\]/ },
             // * Matches rapier3d and rapier3d-simd (SIMD is preferred at runtime).
             { name: "rapier", test: /node_modules[/\\]@dimforge[/\\]rapier3d(?:-simd)?[/\\]/ },
