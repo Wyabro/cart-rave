@@ -111,8 +111,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
     if (!materials.has(color)) materials.set(color, new T.MeshStandardMaterial({ color, roughness: 0.63, map: surfaceMap }));
     return materials.get(color);
   }
-  // * One geometry per (w, h, d): the level is ~200 boxes over six distinct shapes — 84 identical
-  // * lane bars, 64 identical lamps — and a fresh `BoxGeometry` each was 200 uploads per load.
+  // Reuse identical shapes such as the 64 lane lamps.
   const geometries = new Map();
   function boxGeometry(w, h, d) {
     const key = `${w},${h},${d}`;
@@ -242,8 +241,6 @@ export function initLastCheckout(scene, world, config, options = {}) {
     for (const side of [-1, 1]) {
       box(group, side * (LANE - 0.30), 0.026, mid, 0.60, 0.030, LENGTH, 0xf5ce89);
     }
-    const bars = Array.from({ length: Math.round(LENGTH) }, () =>
-      box(group, 0, 0.024, mid, LANE * 2 - 1.56, 0.020, 0.075, 0xefe3c6));
     const warnings = new T.Group();
     warnings.visible = false;
     group.add(warnings);
@@ -275,7 +272,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
         box(group, side * (LANE + 0.42), 0.030, z, 0.36, 0.030, 1.30, 0x53595a)));
     }
     const chute = art.makeChute(group);
-    lanes.push({ belt, bars, lamps, plates, warnings, chute, mouth: 0, bagHitAt: -Infinity, outward: LANE_OUTWARD[i] });
+    lanes.push({ belt, lamps, plates, warnings, chute, mouth: 0, bagHitAt: -Infinity, outward: LANE_OUTWARD[i] });
   }
   // Cash register behind the back chute, with an illuminated sign and a mechanical bell.
   const registerZ = -EDGE - 13;
@@ -453,10 +450,6 @@ export function initLastCheckout(scene, world, config, options = {}) {
     dome.rotation.z = warningTime >= 0 ? Math.sin(warningTime * 42) * strike * 0.075 : 0;
     lanes.forEach(lane => {
       const shift = phase.offset * lane.outward;
-      lane.bars.forEach((bar, i) => {
-        const distance = i * LENGTH / lane.bars.length + shift;
-        bar.position.z = LANE + T.MathUtils.euclideanModulo(distance, LENGTH);
-      });
       const pointsOutward = phase.direction * lane.outward > 0;
       const arrowRotation = pointsOutward ? Math.PI : 0;
       const rollIn = seconds >= 15

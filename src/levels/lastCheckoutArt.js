@@ -395,6 +395,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     const tie = block(art, Math.cos(angle) * trackRadius, trackY - 0.2, Math.sin(angle) * trackRadius,
       3.5, 0.2, 0.45, 0xb78362);
     tie.rotation.y = -angle;
+    tie.userData.trackTie = true;
   }
   const engine = group(art, 0, trackY, 0);
   block(engine, 0, 1.0, 0, 2.7, 1.2, 5.2, RED, 0.3);

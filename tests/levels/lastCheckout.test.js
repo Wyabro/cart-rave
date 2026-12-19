@@ -268,6 +268,12 @@ describe("multiplayer belt sync & surface gating", () => {
     });
 
     try {
+      const ties = hostScene.getObjectByName("checkout-ties");
+      expect(ties.count).toBe(64);
+      const transform = new THREE.Matrix4();
+      ties.getMatrixAt(16, transform);
+      expect(transform.elements[14]).toBeCloseTo(48);
+      expect(hostScene.getObjectByName("checkout-shop").isInstancedMesh).toBe(true);
       const cart = makeFakeCart(1, 14, 0);
       groundedCarts.add(cart.collider);
 

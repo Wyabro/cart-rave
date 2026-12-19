@@ -68,6 +68,8 @@ export function finishCheckout(root, lanes) {
       const y=j*h/6;
       c.fillStyle="#111922";c.fillRect(0,y,w,2);
       c.fillStyle="#829694";c.fillRect(0,y+2,w,1);
+      // Six joints per six metres. Mipmaps soften the bars in the far lanes.
+      c.fillStyle="#e2d9bf";c.fillRect(w*.065,y+3,w*.87,h*.075/6);
       for(const x of [14,480]){
         c.fillStyle="#e3ae57"; c.fillRect(x,y+6,18,5);
       }
@@ -89,7 +91,7 @@ export function finishCheckout(root, lanes) {
     c.fillStyle="#fff0c6";c.font="bold 28px Georgia";c.fillText("LOT  06",41,67);
     c.fillStyle="#542e20";for(let x=335;x<487;x+=5)c.fillRect(x,187,1+rand()*3,45);
   });
-  const shops=[];
+  const shops=[], repeats=new Map();
   const paint=canvas(256,256,(c,w,h)=>{
     c.fillStyle="#fff8ec";c.fillRect(0,0,w,h);grain(c,w,h,6000,3);
     const g=c.createLinearGradient(0,0,0,h);
@@ -99,6 +101,11 @@ export function finishCheckout(root, lanes) {
   root.traverse(obj=>{
     if(obj.userData.shopHeight)shops.push(obj);
     if(!obj.isMesh)return;
+    if(obj.userData.trackTie || (obj.parent?.userData.shopHeight && !obj.userData.facade)){
+      const key=obj.geometry.id+":"+obj.material.id;
+      if(!repeats.has(key))repeats.set(key,[]);
+      repeats.get(key).push(obj);
+    }
     const m=obj.material;
     if(obj.userData.wrapper)finish(obj,{map:kraft});
     if(obj.userData.facade)finish(obj,{map:paint,roughness:.49});
@@ -124,6 +131,20 @@ export function finishCheckout(root, lanes) {
       finish(obj,{map,roughness:.31,color:new T.Color(0xbebdb8)});
     }
   });
+  // Only static pieces share transforms. Leave animated and unique parts alone.
+  for(const parts of repeats.values()){
+    if(parts.length<3)continue;
+    const first=parts[0];
+    const group=own(new T.InstancedMesh(first.geometry,first.material,parts.length));
+    group.name=first.userData.trackTie?"checkout-ties":"checkout-shop";
+    parts.forEach((part,i)=>{
+      part.updateMatrix();
+      part.parent.updateMatrix();
+      group.setMatrixAt(i,new T.Matrix4().multiplyMatrices(part.parent.matrix,part.matrix));
+      part.removeFromParent();
+    });
+    root.add(group);
+  }
   // Paint, enamel and the arcade use instanced geometry in arena coordinates.
   function batch(geo,mat,items){
     const mesh=own(new T.InstancedMesh(geo,mat,items.length));
