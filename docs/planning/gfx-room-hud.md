@@ -441,3 +441,26 @@ game cause for the intermittent gaps over 100 ms.
   establish full-round timings with the new cart.
 - Codex self-review only. Independent review, Friends and named midrange
   hardware checks remain open. Use [session G](../../PLAYTEST.md#g--camera-and-graphics-review).
+
+## Local Friends capture
+
+Run from `codex/gfx-room-friends`. Allow about 12 minutes. Keep other builds and tests out of the worktree during capture. A change to `dist` can reload the local Worker. Use the printed folder in the report command.
+
+~~~powershell
+$env:CC_TRACE_LONG = "1"
+node scripts/check-frame-gaps.mjs --friends --full
+Remove-Item Env:CC_TRACE_LONG
+node scripts/report-frame-gaps.mjs <directory> --friends
+~~~
+
+The host and guest start in Cart Rave. Play Again loads The Storerooms. The optional `--arena` sets the first arena. Use `--tier=high` or `--tier=ultra` on both commands to select one tier. The capture uses a local Worker and direct connections. It disables external relay servers. The Worker can report missing relay credentials.
+
+`scripts/check-frame-gaps.mjs` records each client separately. The host tracks respawn timers. The guest tracks the end of the cart breakup effect. The first frame after a local return must show one attached grocery group with visible items. This checks the scene objects. Check the picture separately. `scripts/frame-gap-friends.mjs` verifies seats, host identity and new guest updates. `scripts/report-frame-gaps.mjs` rejects missing or stale evidence. A gap over 100 ms or the wrong grocery count fails the report. The tests are in `tests/tools/frameGapReport.test.js`.
+
+### Local result on 19 December 2026
+
+Codex self-review on `479fe683` with the new scripts. Ryzen 9 9900X, RTX 4090, Chrome 159, 1920 × 1080, four carts. No game code changed. The three-second High run in `.diag-captures/frame-gaps-LOLdty` passed the connection checks. The full report correctly rejected this short run.
+
+The full run in `.diag-captures/frame-gaps-3RxC1g` used `index-C1x14T_U.js`. Other work overlapped it. Cart Rave Ultra recorded seven host gaps and five guest gaps over 100 ms. The Storerooms rematch showed one grocery group on all 22 host and 24 guest returns. The last running samples were at 149,837 and 149,785 ms. The report requires at least 149,900 ms and returned 2. High timed out after the local Worker reloaded during another build. **No full Friends timing pass.**
+
+The normal build, type check and all 3,251 tests passed. The new worktree lacked its local skill copies. After restoring the copies, the health check and the 200, 600 and 9,000 step checks passed separately. Wyatt moved on to the camera review. Leave the timing repeat and midrange checks open.

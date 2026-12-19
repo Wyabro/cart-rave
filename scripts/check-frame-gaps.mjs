@@ -1,25 +1,30 @@
-// node scripts/check-frame-gaps.mjs [--full] [--arena=zanzibar] [--tier=high]
+// node scripts/check-frame-gaps.mjs [--full] [--friends] [--arena=zanzibar] [--tier=high]
 // Default: first 3 seconds. --full: a complete Solo Classic round and Play Again.
-// Exit 1 on gaps above 100 ms. Output is local under .diag-captures/frame-gaps-*.
+// --friends: two local clients. Default arena is Cart Rave. Play Again rotates to the next arena.
+// Exit 1 on gaps above 100 ms or wrong grocery counts. Output is local under .diag-captures/frame-gaps-*.
 // CC_TRACE_LONG=1 records Chrome long animation frames and script timings in each round.
 // Use a fresh browser per pair. Keep all probes out of normal Vite builds.
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { build, preview } from "vite";
+import { nextQuickplayArenaId } from "../shared/arenaPool.js";
+import { startFriends } from "./frame-gap-friends.mjs";
 
 const args = process.argv.slice(2);
-if (args.some(arg => arg !== "--full" && !/^--(arena|tier)=\w+$/.test(arg))) {
-  throw Error("Expected --full, --arena=<level ID> or --tier=high|ultra");
+if (args.some(arg => arg !== "--full" && arg !== "--friends" && !/^--(arena|tier)=\w+$/.test(arg))) {
+  throw Error("Expected --full, --friends, --arena=<level ID> or --tier=high|ultra");
 }
 const full = args.includes("--full");
-function select(key, choices) {
+const friends = args.includes("--friends");
+function select(key, choices, defaults = choices) {
   const option = args.find(arg => arg.startsWith("--" + key + "="));
-  if (!option) return choices;
+  if (!option) return defaults;
   const value = option.split("=")[1];
   if (!choices.includes(value)) throw Error("Unknown " + key + " " + value);
   return [value];
 }
-const levels = select("arena", ["classicRecord", "rooftop", "backrooms", "slickrockDivide", "zanzibar"]);
+const levels = select("arena", ["classicRecord", "rooftop", "backrooms", "slickrockDivide", "zanzibar"],
+  friends ? ["classicRecord"] : undefined);
 const tiers = select("tier", ["ultra", "high"]);
 await mkdir(".diag-captures", { recursive: true });
 const dir = await mkdtemp(".diag-captures/frame-gaps-");
@@ -36,19 +41,23 @@ await build({
       if (!source.includes(anchor)) throw Error("Review the frame observation point");
       return 'import {getQualityTier as observedTier} from "./utils/qualityMode.js";\n' +
         'import {getCurrentLevelId as observedArena} from "./levels/levelManager.js";\n' +
-        source.replace(anchor, "window.observeFrame(roundState.phase, allCarts, deps.composer.renderer ?? deps.composer.pipeline.renderer, observedTier, observedArena); " + anchor);
+        source.replace(anchor, "window.observeFrame(roundState.phase, allCarts, deps.composer.renderer ?? deps.composer.pipeline.renderer, observedTier, observedArena, localSlotIndexThisFrame); " + anchor);
     },
   }],
 });
 
 // Runs in the page. Timestamp one point per running frame. Never pause the game
 // for a screenshot, a synchronous GPU read or a transfer of per-frame data.
-function observe({ level, tier, traceLong }) {
+function observe({ level, tier, traceLong, role }) {
   Object.assign(localStorage, {
     cartRaveUsername: "MatchTest", cartRaveHowToSeen: "1", cartRaveBootSeen: "1",
     cartRaveDevUnlocks: "all", cartRaveLevel: level, cartRaveAiDifficulty: "hard",
     cartRaveQualityTier: tier, cartRaveTierMigration: "2", cartRaveMuted: "true",
   });
+  if (role) {
+    localStorage.cartRaveUsername = role === "host" ? "FrameHost" : "FrameGuest";
+    localStorage.cartRaveCustomization = JSON.stringify({ basketId: "groceries" });
+  }
   const cycle = ["W", "WD", "WD ", "WA", "WD", "WA ", "WA", "WD"]
     .map(keys => Array.from(keys, k => k === " " ? "Space" : "Key" + k));
   let held = [];
@@ -105,7 +114,7 @@ function observe({ level, tier, traceLong }) {
       }
     }).observe({ type: "long-animation-frame" });
   }
-  window.observeFrame = (phase, carts, renderer, quality, arena) => {
+  window.observeFrame = (phase, carts, renderer, quality, arena, slot) => {
     if (phase !== "running") {
       if (phase === "podium" && current) {
         current.end = performance.now();
@@ -119,6 +128,7 @@ function observe({ level, tier, traceLong }) {
       current = { start: now, frames: [], samples: [], events: [], tasks: [], pipelines: [], level: arena(),
         backend: renderer.backend?.device ? "webgpu" : "webgl", traceLong: trace };
       if (trace === "on") current.longFrames = [];
+      if (role) current.groceries = [];
       window.rounds.push(current);
       previousMask = 0;
     }
@@ -131,66 +141,101 @@ function observe({ level, tier, traceLong }) {
     current.frames.push(t);
     let mask = 0;
     for (let i = 0; i < carts.length; i++) {
-      if (carts[i]?.respawnAtMs != null) mask |= 1 << i;
+      // The guest rebuilds the cart when the local shatter ends. Only the host schedules a respawn.
+      if (role === "guest" ? carts[i]?._shatterState : carts[i]?.respawnAtMs != null) mask |= 1 << i;
     }
     if (mask !== previousMask) current.events.push([t, mask]);
+    if (role && slot >= 0 && (previousMask & ~mask & (1 << slot))) {
+      // Count visible, stocked bays attached to this cart only on its first frame back.
+      let bays = 0;
+      carts[slot]?.mesh?.traverseVisible(node => {
+        if (node.name === "cargoBay" && node.children.some(c => c.isInstancedMesh && c.visible && c.count > 0)) bays++;
+      });
+      current.groceries.push([t, bays]);
+    }
     previousMask = mask;
     drive(cycle[Math.floor(t / 1300) % cycle.length]);
   };
 }
 
 const server = await preview({ build: config, preview: { host: "127.0.0.1", port: 5366, strictPort: true } });
+async function client(browser, level, tier, role) {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  const errors = [];
+  page.on("pageerror", error => { if (errors.length < 5) errors.push(error.message); });
+  page.on("console", message => {
+    if (errors.length < 5 && /validation error|invalid pipeline|device lost|context lost|shader error/i.test(message.text())) {
+      errors.push(message.text().slice(0, 250));
+    }
+  });
+  await page.route("https://**/*", route => route.fulfill({ status: 204 }));
+  await page.addInitScript(observe, { level, tier, role, traceLong: process.env.CC_TRACE_LONG === "1" });
+  return { page, errors, role };
+}
+
 async function run(level, tier) {
   const browser = await chromium.launch({ channel: "chrome", headless: true,
     args: ["--enable-gpu", "--ignore-gpu-blocklist", "--enable-unsafe-webgpu"] });
+  let session;
   try {
-    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-    const errors = [];
-    page.on("pageerror", error => { if (errors.length < 5) errors.push(error.message); });
-    page.on("console", message => {
-      if (errors.length < 5 && /validation error|invalid pipeline|device lost|context lost|shader error/i.test(message.text())) {
-        errors.push(message.text().slice(0, 250));
-      }
-    });
     // Query Chrome once before loading the game. This is the browser renderer, not a GPU timer.
     const cdp = await browser.newBrowserCDPSession();
     const info = await cdp.send("SystemInfo.getInfo").catch(() => null);
     const gpu = info?.gpu.auxAttributes?.glRenderer || info?.gpu.devices[0]?.deviceString || null;
     await cdp.detach();
-    await page.route("https://**/*", route => route.fulfill({ status: 204 }));
-    await page.addInitScript(observe, { level, tier, traceLong: process.env.CC_TRACE_LONG === "1" });
     const backend = tier === "ultra" ? "webgpu" : "webgl";
     const url = new URL(server.resolvedUrls.local[0]);
-    url.search = new URLSearchParams({ room: "solo", level, preset: tier, renderer: backend, diag: "1", analytics: "off" });
-    await page.goto(url.href, { waitUntil: "domcontentloaded" });
+    url.search = new URLSearchParams({ level, preset: tier, renderer: backend, diag: "1", analytics: "off" });
+    const clients = [await client(browser, level, tier, friends ? "host" : undefined)];
+    const host = clients[0].page;
+    if (friends) {
+      const guest = await client(browser, level, tier, "guest");
+      clients.push(guest);
+      session = await startFriends({ host, guest: guest.page, url });
+    } else {
+      url.searchParams.set("room", "solo");
+      await host.goto(url.href, { waitUntil: "domcontentloaded" });
+    }
     for (let index = 0; index < (full ? 2 : 1); index++) {
-      await page.waitForFunction(i => window.rounds[i]?.frames.length, index, { polling: 500, timeout: 120000 });
-      await page.waitForFunction(({ index, full }) => {
+      const expected = friends && index === 1 ? nextQuickplayArenaId(level) : level;
+      await Promise.all(clients.map(({ page }) =>
+        page.waitForFunction(i => window.rounds[i]?.frames.length, index, { polling: 500, timeout: 120000 })));
+      await session?.beginRound();
+      await Promise.all(clients.map(({ page }) => page.waitForFunction(({ index, full }) => {
         const r = window.rounds[index];
         return full ? r.end : r.frames.at(-1) >= 3000;
-      }, { index, full }, { polling: 500, timeout: full ? 240000 : 15000 });
-      const r = await page.evaluate(i => window.rounds[i], index);
-      const gaps = r.frames.slice(1).map((t, i) => t - r.frames[i]);
-      const stalls = [];
-      let peak = 0;
-      for (const [i, gap] of gaps.entries()) {
-        if (gap > 100) stalls.push([r.frames[i], gap]);
-        peak = Math.max(peak, gap);
+      }, { index, full }, { polling: 500, timeout: full ? 240000 : 15000 })));
+      const peers = await session?.endRound();
+      const invalid = [];
+      for (const { page, errors, role } of clients) {
+        const r = await page.evaluate(i => window.rounds[i], index);
+        if (role) r.friends = peers[role];
+        const stalls = [];
+        let peak = 0;
+        for (let i = 1; i < r.frames.length; i++) {
+          const gap = r.frames[i] - r.frames[i - 1];
+          if (gap > 100) stalls.push([r.frames[i - 1], gap]);
+          peak = Math.max(peak, gap);
+        }
+        const id = [level, tier, index + 1].join("-");
+        const name = role ? "friends-" + id + "-" + role : id;
+        await writeFile(dir + "/" + name + ".json", JSON.stringify({ ...r, gpu, stalls, errors }));
+        console.log(name, r.backend, "peak ms", peak.toFixed(1), "gaps over 100 ms", stalls.length);
+        const badBays = r.groceries?.filter(([, bays]) => bays !== 1);
+        if (role) console.log(name, r.level, "local returns", r.groceries.length, "bad grocery counts", badBays.length);
+        if (errors.length || r.level !== expected || r.backend !== backend || !r.samples.length ||
+            r.samples.some(([, count, actual, w, h]) => count !== 4 || actual !== tier || w !== 1920 || h !== 1080)) {
+          invalid.push([name, r.level, r.backend, r.samples[0], errors]);
+        }
+        if (stalls.length || badBays?.length) process.exitCode = 1;
       }
-      const name = [level, tier, index + 1].join("-");
-      await writeFile(dir + "/" + name + ".json", JSON.stringify({ ...r, gpu, stalls, errors }));
-      console.log(name, r.backend, "peak ms", peak.toFixed(1), "gaps over 100 ms", stalls.length);
-      if (errors.length || r.level !== level || r.backend !== backend || !r.samples.length ||
-          r.samples.some(([, count, actual, w, h]) => count !== 4 || actual !== tier || w !== 1920 || h !== 1080)) {
-        throw Error("Invalid run " + name + " " + JSON.stringify([r.samples[0], errors]));
-      }
-      if (stalls.length) process.exitCode = 1;
+      if (invalid.length) throw Error("Invalid run " + JSON.stringify(invalid));
       if (full && index === 0) {
-        await page.locator("button.results-btn.cc-btn--primary").filter({ hasText: /play again/i }).click({ timeout: 22000 });
+        await host.locator("button.results-btn.cc-btn--primary").filter({ hasText: /play again/i }).click({ timeout: 22000 });
       }
     }
   } finally {
-    await browser.close();
+    try { await session?.close(); } finally { await browser.close(); }
   }
 }
 try {
