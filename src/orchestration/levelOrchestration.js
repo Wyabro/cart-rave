@@ -875,6 +875,8 @@ export function createLevelOrchestration(deps) {
       renderer,
       getCarts: deps.getAllCartsRef,
       getCartName: slot => Netcode.getNetSlots()?.[slot]?.name,
+      isHost: () => Netcode.getIsHost(),
+      getHostClockOffsetMs: () => Netcode.getHostClockOffsetMs(),
       getBagGain: (x, z) => 1 - 0.75 * THREE.MathUtils.smoothstep(
         Math.hypot(x - camera.position.x, z - camera.position.z), 7, 49,
       ),

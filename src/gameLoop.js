@@ -324,6 +324,9 @@ export function runPhysicsStep(loopState, deps, context) {
   const netSlotsForFrame = deps.getNetSlots();
   const localSlotIndexThisFrame = deps.getLocalSlotIndex();
   const localCart = deps.getLocalCart();
+  const perfTimeOrigin = typeof performance !== "undefined" && typeof performance.timeOrigin === "number"
+    ? performance.timeOrigin
+    : 0;
 
   let substeps = 0;
   let alpha = null;
@@ -360,6 +363,7 @@ export function runPhysicsStep(loopState, deps, context) {
             npcs: npcCartsForFrame,
             dt: deps.CONFIG.fixedTimeStep,
             now: stepNow,
+            roundNowMs: perfTimeOrigin + stepNow,
             isHost: deps.isHost(),
             callbacks: deps.getSimulationCallbacks(true),
           });
@@ -440,6 +444,7 @@ export function runPhysicsStep(loopState, deps, context) {
               npcs: [],
               dt: deps.CONFIG.fixedTimeStep,
               now: stepNow,
+              roundNowMs: perfTimeOrigin + stepNow,
               isHost: false,
               callbacks: deps.getSimulationCallbacks(false),
               localInputOverride: currentInput,
@@ -643,6 +648,7 @@ export function runPhysicsStep(loopState, deps, context) {
                     npcs: [],
                     dt: deps.CONFIG.fixedTimeStep,
                     now: input.tClient,
+                    roundNowMs: perfTimeOrigin + input.tClient,
                     isHost: false,
                     callbacks: replayCallbacks,
                     localInputOverride: input.input,

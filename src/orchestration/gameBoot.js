@@ -513,7 +513,7 @@ export function bootGameSystems(ctx) {
     getArenaZoneParams: () => ({
       spawnRingRadius: CONFIG.cart.spawnRingRadius,
       spawnAngleOffset: CONFIG.cart.spawnAngleOffset ?? 0,
-      innerRadius: CONFIG.record.innerRadius,
+      innerRadius: CONFIG.record.centerHole?.enabled === false ? 0 : CONFIG.record.innerRadius,
       deckRadius: CONFIG.record.radius,
       hazards: Simulation.getLevelHazards(),
     }),

@@ -5,7 +5,8 @@ import { finishCheckout } from "./checkoutFinish.js";
 import * as T from "three";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { gameStore, RoundPhase } from "../stores/gameStore.js";
-import { getRoundElapsedMs } from "../roundClock.js";
+import { getRoundClockNowMs, getRoundElapsedMs } from "../roundClock.js";
+import { CONFIG } from "../config.js";
 import { playCheckoutBag, playCheckoutBell } from "../sfxSynth.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { buildCheckoutArt } from "./lastCheckoutArt.js";
@@ -25,24 +26,33 @@ const SPAWN_RING_RADIUS = Math.SQRT2 * 16;
 const SPEED = 6;
 const BELT_GRIP = 6.5;
 const LENGTH = EDGE - LANE;
-const FINAL = ROUND_DURATION_MS / 1000 - 30;
 const WARNING_SECONDS = 2;
 const ARROW_FLIP_HALF_SECONDS = 0.16;
 const LAMPS_PER_SIDE = 8;
 const FINAL_PERIOD = 7.5;
 const LANE_OUTWARD = [-1, 1, -1, 1];
 const BAG_MOUTH_Y = -2.65;
+// Exponential damping rates tuned to match the original 60fps per-frame alphas:
+// mouth 0.11, scanner rise 0.55, scanner fall 0.07.
+const MOUTH_DAMP_RATE = -60 * Math.log(1 - 0.11);
+const SCANNER_RISE_DAMP_RATE = -60 * Math.log(1 - 0.55);
+const SCANNER_FALL_DAMP_RATE = -60 * Math.log(1 - 0.07);
+
+function finalSaleStartSeconds(durationMs = CONFIG.round?.durationMs ?? ROUND_DURATION_MS) {
+  return durationMs / 1000 - 30;
+}
 
 // The tread displacement is the integral of the same speed curve used by physics.
 // Each reversal brakes for one second, then accelerates in the other direction.
-export function checkoutPhase(seconds) {
+export function checkoutPhase(seconds, durationMs = CONFIG.round?.durationMs ?? ROUND_DURATION_MS) {
+  const finalAt = finalSaleStartSeconds(durationMs);
   const t = Math.max(0, seconds);
-  const endgame = t >= FINAL;
+  const endgame = t >= finalAt;
   const period = endgame ? FINAL_PERIOD : 15;
-  const local = endgame ? t - FINAL : t;
+  const local = endgame ? t - finalAt : t;
   const index = Math.floor(local / period);
   const age = local - index * period;
-  const sign = (index + (endgame ? FINAL / 15 : 0)) % 2 === 0 ? 1 : -1;
+  const sign = (index + (endgame ? finalAt / 15 : 0)) % 2 === 0 ? 1 : -1;
   const remaining = period - age;
   const ramp = Math.min(1, age, remaining);
   const distance = age < 1 ? age * age / 2 : remaining < 1
@@ -54,12 +64,17 @@ export function checkoutPhase(seconds) {
 
 // Positive speed travels from the scanner toward that lane's bag. FINAL SALE
 // shortens the same reversal cycle; it never introduces a faster belt to unlearn.
-export function checkoutLaneVelocity(seconds, lane) {
-  return checkoutPhase(seconds).speed * LANE_OUTWARD[lane];
+export function checkoutLaneVelocity(seconds, lane, durationMs = CONFIG.round?.durationMs ?? ROUND_DURATION_MS) {
+  return checkoutPhase(seconds, durationMs).speed * LANE_OUTWARD[lane];
 }
 
-function elapsed() {
-  return (getRoundElapsedMs(gameStore.getState().roundStartedAtMs) ?? 0) / 1000;
+export function resolveCheckoutRoundSeconds(
+  startedAtMs,
+  nowRoundClockMs = getRoundClockNowMs(),
+  hostClockOffsetMs = 0,
+) {
+  const offset = Number.isFinite(hostClockOffsetMs) ? hostClockOffsetMs : 0;
+  return (getRoundElapsedMs(startedAtMs, nowRoundClockMs - offset) ?? 0) / 1000;
 }
 
 export function initLastCheckout(scene, world, config, options = {}) {
@@ -314,12 +329,24 @@ export function initLastCheckout(scene, world, config, options = {}) {
   // * One phase solve per distinct round second. `update` asks for it once a frame and
   // * `applySurfaceMotion` asks once per cart per physics step — solving it per cart was an
   // * object literal per cart per step on the hottest path in the level.
+  const roundDurationMs = () => config?.round?.durationMs ?? CONFIG.round?.durationMs ?? ROUND_DURATION_MS;
+  const hostClockOffsetMs = () => (options.isHost?.() === true ? 0 : (options.getHostClockOffsetMs?.() ?? 0));
+  function elapsed(nowRoundClockMs) {
+    return resolveCheckoutRoundSeconds(
+      gameStore.getState().roundStartedAtMs,
+      nowRoundClockMs ?? getRoundClockNowMs(),
+      hostClockOffsetMs(),
+    );
+  }
   let phaseSeconds = Number.NaN;
-  let phaseState = checkoutPhase(0);
+  let phaseDurationMs = Number.NaN;
+  let phaseState = checkoutPhase(0, roundDurationMs());
   function phaseAt(seconds) {
-    if (seconds !== phaseSeconds) {
+    const duration = roundDurationMs();
+    if (seconds !== phaseSeconds || duration !== phaseDurationMs) {
       phaseSeconds = seconds;
-      phaseState = checkoutPhase(seconds);
+      phaseDurationMs = duration;
+      phaseState = checkoutPhase(seconds, duration);
     }
     return phaseState;
   }
@@ -362,8 +389,9 @@ export function initLastCheckout(scene, world, config, options = {}) {
   // * The read line under the glass flares when a cart crosses it at speed. Presentation only:
   // * nothing in the sim reads this, and the audible chirp stays reserved for ring-outs.
   let scannerFlash = 0;
+  let lastUpdateNow = null;
   const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  function trackScannerPass(now) {
+  function trackScannerPass(now, dt) {
     let target = 0;
     for (const cart of options.getCarts?.() ?? []) {
       if (!cart?.body || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) continue;
@@ -372,7 +400,8 @@ export function initLastCheckout(scene, world, config, options = {}) {
       const v = cart.body.linvel();
       target = Math.max(target, Math.min(1, Math.hypot(v.x, v.z) / 9));
     }
-    scannerFlash += (target - scannerFlash) * (target > scannerFlash ? 0.55 : 0.07);
+    const flashRate = target > scannerFlash ? SCANNER_RISE_DAMP_RATE : SCANNER_FALL_DAMP_RATE;
+    scannerFlash += (target - scannerFlash) * (1 - Math.exp(-flashRate * dt));
     scanner.beam.material.color.setRGB(1, 0.35 + scannerFlash * 0.5, 0.33 + scannerFlash * 0.42);
     const { koT, accentColor, suddenDeath } = sampleArenaReactive(now);
     const flash = motion?.matches || settingsStore.getState().impactFlashesEnabled === false ? 0 : koT;
@@ -384,9 +413,11 @@ export function initLastCheckout(scene, world, config, options = {}) {
   function update() {
     const round = gameStore.getState();
     const running = round.roundPhase === RoundPhase.RUNNING;
+    const now = performance.now();
+    const dt = lastUpdateNow == null ? 0 : Math.min(0.1, Math.max(0, (now - lastUpdateNow) / 1000));
+    lastUpdateNow = now;
     const seconds = running ? elapsed() : 0;
     const phase = phaseAt(seconds);
-    const now = performance.now();
     finish.frame(phase.offset, now, options.getCarts?.() ?? [], round.lastHitBy, running);
     if (running && !wasRunning) {
       previousFallPoses.clear();
@@ -404,7 +435,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
     wasRunning = running;
     if (running) {
       trackBagDrops(now);
-      trackScannerPass(now);
+      trackScannerPass(now, dt);
     }
     art.update(now);
     scanner.beam.position.z = Math.sin(seconds * 1.35) * (LANE - 0.9);
@@ -446,7 +477,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
       // * Only the lane the machine is feeding into a bag lights its mouth: that is the one
       // * cue that sits where the danger is, and it is readable with the sound off.
       const mouthTarget = pointsOutward ? 0.40 : 0;
-      lane.mouth += (mouthTarget - lane.mouth) * 0.11;
+      lane.mouth += (mouthTarget - lane.mouth) * (1 - Math.exp(-MOUTH_DAMP_RATE * dt));
       mouthLight.material.opacity = lane.mouth;
       const pop = Math.min(1, (now - lane.bagHitAt) / 570);
       const bounce = Math.sin(pop * Math.PI * 2.3) * (1 - pop) * Math.exp(-2 * pop);
@@ -461,7 +492,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
       });
     });
     sign.visible = phase.endgame;
-    signMaterial.opacity = 0.72 + 0.28 * Math.cos((seconds - FINAL) * Math.PI * 2);
+    signMaterial.opacity = 0.72 + 0.28 * Math.cos((seconds - finalSaleStartSeconds(roundDurationMs())) * Math.PI * 2);
   }
   update();
 
@@ -471,30 +502,12 @@ export function initLastCheckout(scene, world, config, options = {}) {
     return absX > LANE ? (x > 0 ? 1 : 3) : (z > 0 ? 0 : 2);
   }
 
-  function laneSpeed(index) {
-    return checkoutLaneVelocity(elapsed(), index);
+  function laneSpeed(index, nowRoundClockMs) {
+    return checkoutLaneVelocity(elapsed(nowRoundClockMs), index, roundDurationMs());
   }
 
-  function getSurfaceVelocity(cart, position, verticalSpeed) {
-    const lane = supportedLane.get(cart);
-    if (lane == null || verticalSpeed > 1.5 || laneAt(position.x, position.z) !== lane
-      || gameStore.getState().roundPhase !== RoundPhase.RUNNING) return null;
-    const speed = laneSpeed(lane);
-    return surfaceVelocity.set(
-      lane === 1 ? speed : lane === 3 ? -speed : 0, 0,
-      lane === 0 ? speed : lane === 2 ? -speed : 0,
-    );
-  }
-
-  function applySurfaceMotion(cart, dt) {
-    if (!cart) return;
-    supportedLane.delete(cart);
-    if (!cart.body || !cart.collider || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) return;
-    const position = cart.body.translation();
-    const lane = laneAt(position.x, position.z);
-    if (lane === -1 || position.y <= 0) return;
-    const velocity = cart.body.linvel();
-    if (velocity.y > 1.5) return;
+  function isGroundedOnDeck(cart) {
+    if (!cart?.collider) return false;
     let grounded = false;
     world.contactPair(cart.collider, collider, manifold => {
       if (grounded || manifold.numContacts() === 0 || Math.abs(manifold.normal(contactNormal).y) <= 0.7) return;
@@ -507,10 +520,39 @@ export function initLastCheckout(scene, world, config, options = {}) {
         }
       }
     });
-    if (!grounded) return;
+    return grounded;
+  }
+
+  function getSurfaceVelocity(cart, position, verticalSpeed, nowRoundClockMs) {
+    if (verticalSpeed > 1.5 || gameStore.getState().roundPhase !== RoundPhase.RUNNING) return null;
+    const lane = laneAt(position.x, position.z);
+    if (lane === -1) return null;
+    let supported = supportedLane.get(cart);
+    if (supported !== lane) {
+      if (!cart?.collider || !(position.y > 0) || !isGroundedOnDeck(cart)) return null;
+      supported = lane;
+      supportedLane.set(cart, lane);
+    }
+    const speed = laneSpeed(lane, nowRoundClockMs);
+    return surfaceVelocity.set(
+      lane === 1 ? speed : lane === 3 ? -speed : 0, 0,
+      lane === 0 ? speed : lane === 2 ? -speed : 0,
+    );
+  }
+
+  function applySurfaceMotion(cart, dt, nowRoundClockMs) {
+    if (!cart) return;
+    supportedLane.delete(cart);
+    if (!cart.body || !cart.collider || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) return;
+    const position = cart.body.translation();
+    const lane = laneAt(position.x, position.z);
+    if (lane === -1 || position.y <= 0) return;
+    const velocity = cart.body.linvel();
+    if (velocity.y > 1.5) return;
+    if (!isGroundedOnDeck(cart)) return;
     supportedLane.set(cart, lane);
     const axis = lane % 2 ? "x" : "z";
-    const speed = Math.sign(position[axis]) * laneSpeed(lane);
+    const speed = Math.sign(position[axis]) * laneSpeed(lane, nowRoundClockMs);
     const direction = Math.sign(speed);
     const along = velocity[axis] * direction;
     const dv = Math.max(0, Math.min(Math.abs(speed) - along, BELT_GRIP * Math.abs(speed) * dt));

@@ -100,6 +100,8 @@ function syncCollisionCallbacks(callbacks, localCart) {
 // * Set at the top of each runFixedPhysicsStep so sub-helpers (suction credit refresh) can
 // * host-gate authoritative-only side effects without threading isHost through every call.
 let _stepIsHost = false;
+/** @type {number | undefined} */
+let _stepRoundNowMs = undefined;
 const _holeOverhangState = {
   floorInnerR: 0,
   overhanging: false,
@@ -630,7 +632,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
   // Steering grip and throttle act relative to the ground beneath the cart.
   // A stationary floor supplies no velocity. On a belt, grip preserves carry
   // even when the cart is facing across the belt.
-  const surface = _getSurfaceVelocity?.(cart, pos, linvel.y);
+  const surface = _getSurfaceVelocity?.(cart, pos, linvel.y, _stepRoundNowMs);
   const vx = linvel.x - (surface?.x ?? 0);
   const vz = linvel.z - (surface?.z ?? 0);
   const vForward = _forward.x * vx + _forward.y * linvel.y + _forward.z * vz;
@@ -1684,10 +1686,10 @@ let _roundArenaHazards = null;
 /** @type {((cart: any) => void) | null} */
 let _resolveCliffContact = null;
 
-/** @type {((cart: any, dt: number) => void) | null} */
+/** @type {((cart: any, dt: number, roundNowMs?: number) => void) | null} */
 let _applySurfaceMotion = null;
 
-/** @type {((cart: any, position: { x: number, z: number }, verticalSpeed: number) => { x: number, z: number } | null) | null} */
+/** @type {((cart: any, position: { x: number, y?: number, z: number }, verticalSpeed: number, roundNowMs?: number) => { x: number, z: number } | null) | null} */
 let _getSurfaceVelocity = null;
 
 /** @type {NonNullable<typeof _levelHazards>["circularKeepOuts"] | null} */
@@ -5433,6 +5435,7 @@ function sampleCartPopProbe(world, allCarts, nowMs) {
  * @param {any[]} [params.npcs] NPC cart entities controlled by host AI.
  * @param {number} params.dt Fixed timestep in seconds.
  * @param {number} params.now Current time in milliseconds.
+ * @param {number} [params.roundNowMs] Round-clock timestamp (timeOrigin + performance.now()) for surface sync.
  * @param {boolean} params.isHost Whether this client runs authoritative physics.
  * @param {any} [params.callbacks] Injected helpers (getAxis, FX, collider handles, etc.).
  * @param {any|null} [params.localInputOverride] Optional input override for client-side prediction replay.
@@ -5446,6 +5449,7 @@ export function runFixedPhysicsStep({
   npcs = [],
   dt,
   now,
+  roundNowMs,
   isHost,
   callbacks = {},
   localInputOverride = null,
@@ -5453,6 +5457,7 @@ export function runFixedPhysicsStep({
   const getAxis = callbacks.getAxis || (() => ({ forward: 0, turn: 0 }));
   const getAiAxis = callbacks.getAiAxis || null;
   _stepIsHost = isHost;
+  _stepRoundNowMs = roundNowMs;
   syncCollisionCallbacks(callbacks, localCart);
 
   // Save pre-step linear velocities for collision impact calculations
@@ -5649,8 +5654,12 @@ export function runFixedPhysicsStep({
     // * Named span so a KO-adjacent host freeze can be attributed to (or ruled out of)
     // * the Rapier step vs shatter VFX / PA audio (perfSpans → longframe.spans).
     mark("physics.step", () => world.step(eventQueue));
-    if (isHost && _applySurfaceMotion && GameState.getRoundState().phase === "running") {
-      for (const cart of allCarts || []) _applySurfaceMotion(cart, dt);
+    if (_applySurfaceMotion && GameState.getRoundState().phase === "running") {
+      if (isHost) {
+        for (const cart of allCarts || []) _applySurfaceMotion(cart, dt, roundNowMs);
+      } else if (localCart) {
+        _applySurfaceMotion(localCart, dt, roundNowMs);
+      }
     }
     if (isHost && _resolveCliffContact && !isRapierExclusive()) {
       for (const cart of allCarts || []) _resolveCliffContact(cart);

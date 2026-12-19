@@ -1,6 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
 
-import { checkoutLaneVelocity, checkoutPhase, isOnCheckoutDeck } from "../../src/levels/lastCheckout.js";
+vi.mock("../../src/physics/rapierInstance.js", () => ({
+  RAPIER: {
+    RigidBodyDesc: { fixed: () => ({}) },
+    TriMeshFlags: { FIX_INTERNAL_EDGES: 1, ORIENTED: 2 },
+    ColliderDesc: { trimesh: () => ({ setFriction: () => ({}) }) },
+  },
+  isRapierExclusive: () => false,
+}));
+
+import {
+  checkoutLaneVelocity,
+  checkoutPhase,
+  initLastCheckout,
+  isOnCheckoutDeck,
+  resolveCheckoutRoundSeconds,
+} from "../../src/levels/lastCheckout.js";
+import { CONFIG } from "../../src/config.js";
+import * as GameState from "../../src/stores/gameStore.js";
+import { runFixedPhysicsStep, setLevelHazards } from "../../src/simulation.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 
 // * The belt is the only arithmetic in level 6 that fails silently. `checkoutPhase` is a
@@ -77,6 +96,216 @@ describe("checkout lane contract", () => {
       for (let lane = 0; lane < 4; lane++) {
         expect(Math.abs(checkoutLaneVelocity(seconds, lane))).toBeCloseTo(6, 6);
       }
+    }
+  });
+
+  it("reads CONFIG.round.durationMs when overridden for Final Sale timing", () => {
+    const prevDurationMs = CONFIG.round.durationMs;
+    CONFIG.round.durationMs = 90_000;
+    try {
+      expect(checkoutPhase(59.999).endgame).toBe(false);
+      expect(checkoutPhase(60).endgame).toBe(true);
+      expect(checkoutLaneVelocity(63, 1)).toBeCloseTo(checkoutPhase(63, 90_000).speed, 6);
+    } finally {
+      CONFIG.round.durationMs = prevDurationMs;
+    }
+  });
+});
+
+function makeStubCanvasContext() {
+  const noop = () => {};
+  const target = {
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createRadialGradient: () => ({ addColorStop: noop }),
+    measureText: () => ({ width: 20 }),
+  };
+  return new Proxy(target, {
+    get: (obj, prop) => (prop in obj ? obj[prop] : noop),
+    set: (obj, prop, val) => { obj[prop] = val; return true; },
+  });
+}
+
+function makeFakeCart(slotIndex, x, z, vel = { x: 0, y: 0, z: 0 }) {
+  const cart = {
+    slotIndex,
+    position: { x, y: 0.6, z },
+    rotation: { x: 0, y: 0, z: 0, w: 1 },
+    velocity: { ...vel },
+    respawnAtMs: null,
+    pendingRam: null,
+    isSuddenDeathSpectator: false,
+    collider: { handle: 100 + slotIndex },
+  };
+  cart.body = {
+    translation: () => ({ ...cart.position }),
+    rotation: () => ({ ...cart.rotation }),
+    linvel: () => ({ ...cart.velocity }),
+    angvel: () => ({ x: 0, y: 0, z: 0 }),
+    mass: () => 2,
+    wakeUp: vi.fn(),
+    applyImpulse: vi.fn((impulse) => {
+      cart.velocity.x += impulse.x / 2;
+      cart.velocity.y += impulse.y / 2;
+      cart.velocity.z += impulse.z / 2;
+    }),
+    applyTorqueImpulse: vi.fn(),
+  };
+  return cart;
+}
+
+describe("multiplayer belt sync & surface gating", () => {
+  afterEach(() => {
+    setLevelHazards(null);
+    GameState.resetRoundToLobby();
+    vi.restoreAllMocks();
+  });
+
+  it("shifts elapsed() by host clock offset on non-host and ignores offset on host", () => {
+    const startedAtMs = 1_000_000;
+    const hostNowMs = startedAtMs + 18_000;
+    const offsetMs = 2_500; // client local round-clock runs 2.5 s ahead of host
+    const clientNowMs = hostNowMs + offsetMs;
+
+    expect(resolveCheckoutRoundSeconds(startedAtMs, hostNowMs, 0)).toBeCloseTo(18, 6);
+    expect(resolveCheckoutRoundSeconds(startedAtMs, clientNowMs, offsetMs)).toBeCloseTo(18, 6);
+  });
+
+  it("runs applySurfaceMotion for all carts on host and only localCart on non-host", () => {
+    GameState.setRoundPhase("running");
+    GameState.setRoundStartedAtMs(100_000);
+    const localCart = makeFakeCart(1, 14, 0);
+    const remoteCart = makeFakeCart(0, -14, 0);
+    const applySurfaceMotion = vi.fn();
+    const getSurfaceVelocity = vi.fn(() => null);
+    setLevelHazards({ isSquareArena: true, arenaHalf: 27, applySurfaceMotion, getSurfaceVelocity });
+
+    const roundNowMs = 112_345;
+    runFixedPhysicsStep({
+      world: { step: vi.fn() },
+      eventQueue: { drainCollisionEvents: vi.fn() },
+      allCarts: [remoteCart, localCart],
+      localCart,
+      remoteInputs: null,
+      dt: 1 / 60,
+      now: 12_345,
+      roundNowMs,
+      isHost: false,
+      localInputOverride: { throttle: 0, steer: 0, nitro: false, hop: false },
+    });
+
+    expect(applySurfaceMotion).toHaveBeenCalledTimes(1);
+    expect(applySurfaceMotion).toHaveBeenCalledWith(localCart, 1 / 60, roundNowMs);
+    expect(getSurfaceVelocity).toHaveBeenCalledTimes(1);
+    expect(getSurfaceVelocity.mock.calls[0][0]).toBe(localCart);
+    expect(getSurfaceVelocity.mock.calls[0][3]).toBe(roundNowMs);
+
+    applySurfaceMotion.mockClear();
+    runFixedPhysicsStep({
+      world: { step: vi.fn() },
+      eventQueue: { drainCollisionEvents: vi.fn() },
+      allCarts: [remoteCart, localCart],
+      localCart,
+      remoteInputs: null,
+      dt: 1 / 60,
+      now: 12_362,
+      roundNowMs: roundNowMs + 17,
+      isHost: true,
+    });
+
+    expect(applySurfaceMotion).toHaveBeenCalledTimes(2);
+    expect(applySurfaceMotion).toHaveBeenNthCalledWith(1, remoteCart, 1 / 60, roundNowMs + 17);
+    expect(applySurfaceMotion).toHaveBeenNthCalledWith(2, localCart, 1 / 60, roundNowMs + 17);
+  });
+
+  it("evaluates historical timestamps, refreshes support, and leaves stationary tiles neutral", () => {
+    const prevDocument = globalThis.document;
+    const prevWindow = globalThis.window;
+
+    globalThis.document = {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => makeStubCanvasContext(),
+      }),
+    };
+    globalThis.window = { matchMedia: () => ({ matches: false }) };
+
+    const floorCollider = { handle: 1 };
+    const groundedCarts = new Set();
+    const world = {
+      createRigidBody: () => ({}),
+      createCollider: () => floorCollider,
+      removeRigidBody: vi.fn(),
+      contactPair: (cartCollider, otherCollider, cb) => {
+        if (otherCollider !== floorCollider || !groundedCarts.has(cartCollider)) return;
+        cb({
+          numContacts: () => 1,
+          normal: (out) => { out.x = 0; out.y = 1; out.z = 0; return out; },
+          contactDist: () => 0,
+        });
+      },
+    };
+    const cfg = {
+      record: { centerHole: { enabled: true }, innerRadius: 3.63, radius: 26.4 },
+      cart: { friction: 0.5, spawnAngleOffset: 0, spawnRingRadius: 20 },
+      round: { durationMs: ROUND_DURATION_MS },
+    };
+
+    const startedAtMs = 500_000;
+    const offsetMs = 4_000;
+    GameState.setRoundPhase("running");
+    GameState.setRoundStartedAtMs(startedAtMs);
+
+    const hostScene = new THREE.Scene();
+    const clientScene = new THREE.Scene();
+    const hostLevel = initLastCheckout(hostScene, world, { ...cfg, record: { ...cfg.record }, cart: { ...cfg.cart } }, {
+      isHost: () => true,
+      getHostClockOffsetMs: () => offsetMs, // ignored on host
+    });
+    const clientLevel = initLastCheckout(clientScene, world, cfg, {
+      isHost: () => false,
+      getHostClockOffsetMs: () => offsetMs,
+    });
+
+    try {
+      const cart = makeFakeCart(1, 14, 0);
+      groundedCarts.add(cart.collider);
+
+      // Historical replay timestamp: t = 5s (outward on lane 1 -> +6 m/s) vs t = 20s (inward -> -6 m/s).
+      const hostT5 = startedAtMs + 5_000;
+      const hostT20 = startedAtMs + 20_000;
+
+      // Without a prior applySurfaceMotion call, getSurfaceVelocity refreshes support from contactPair.
+      // Note: getSurfaceVelocity reuses a single scratch Vector3, so snapshot components between calls.
+      const hostVelT5 = hostLevel.aiHazards.getSurfaceVelocity(cart, { x: 14, y: 0.6, z: 0 }, 0, hostT5);
+      const hostVelT5X = hostVelT5?.x ?? NaN;
+      expect(hostVelT5X).toBeCloseTo(checkoutLaneVelocity(5, 1), 6);
+      expect(hostVelT5?.z).toBeCloseTo(0, 6);
+
+      const hostVelT20 = hostLevel.aiHazards.getSurfaceVelocity(cart, { x: 14, y: 0.6, z: 0 }, 0, hostT20);
+      const hostVelT20X = hostVelT20?.x ?? NaN;
+      expect(hostVelT20X).toBeCloseTo(checkoutLaneVelocity(20, 1), 6);
+      expect(Math.sign(hostVelT20X)).toBe(-Math.sign(hostVelT5X));
+
+      // Non-host client clock runs +4000ms ahead of host; after offset subtraction it matches host exactly.
+      const clientVelT20 = clientLevel.aiHazards.getSurfaceVelocity(
+        cart,
+        { x: 14, y: 0.6, z: 0 },
+        0,
+        hostT20 + offsetMs,
+      );
+      expect(clientVelT20?.x).toBeCloseTo(hostVelT20X, 6);
+      expect(clientVelT20?.z).toBeCloseTo(0, 6);
+
+      // Stationary tiles: central scanner glass (0, 0) and corner PACKING_PRINTS tiles (16, 16) return no carry.
+      expect(clientLevel.aiHazards.getSurfaceVelocity(cart, { x: 0, y: 0.6, z: 0 }, 0, hostT5 + offsetMs)).toBeNull();
+      expect(clientLevel.aiHazards.getSurfaceVelocity(cart, { x: 16, y: 0.6, z: 16 }, 0, hostT5 + offsetMs)).toBeNull();
+      expect(clientLevel.aiHazards.getSurfaceVelocity(cart, { x: -16, y: 0.6, z: 16 }, 0, hostT5 + offsetMs)).toBeNull();
+    } finally {
+      hostLevel.dispose();
+      clientLevel.dispose();
+      globalThis.document = prevDocument;
+      globalThis.window = prevWindow;
     }
   });
 });

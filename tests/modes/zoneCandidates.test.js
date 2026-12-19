@@ -6,6 +6,7 @@
 
 import { describe, it, expect } from "vitest";
 import { buildZoneCandidates } from "../../src/levels/zoneCandidates.js";
+import { isOnCheckoutDeck } from "../../src/levels/lastCheckout.js";
 import { sampleSlickrockCapSurface } from "../../src/levels/slickrockDivide.js";
 
 const ROUND_DECK = {
@@ -63,6 +64,26 @@ describe("round deck (Classic Record geometry)", () => {
 
   it("returns nothing when no ring radius can satisfy both hole and edge", () => {
     expect(buildZoneCandidates({ ...ROUND_DECK, deckRadius: 12 })).toEqual([]);
+  });
+
+  it("allows zones at the origin band when centerHole is disabled (innerRadius = 0)", () => {
+    const base = {
+      spawnRingRadius: Math.SQRT2 * 16,
+      spawnAngleOffset: Math.PI / 4,
+      deckRadius: 27,
+      radiusM: 6.5,
+      candidateRingFraction: 0.35,
+      clearFromHoleM: 1.0,
+      clearFromEdgeM: 1.0,
+      hazards: { isSquareArena: true, arenaHalf: 27, isOnSurface: isOnCheckoutDeck },
+    };
+    // With innerRadius = 0, wantedR = ~7.92m satisfies minFromOrigin = 7.5m and yields 4 legal zones.
+    const noHole = buildZoneCandidates({ ...base, innerRadius: 0 });
+    expect(noHole).toHaveLength(4);
+    // With stale innerRadius = 3.63, minFromOrigin is pushed to 11.13m (further from center).
+    const withHole = buildZoneCandidates({ ...base, innerRadius: 3.63 });
+    expect(dist(noHole[0])).toBeLessThan(dist(withHole[0]));
+    expect(dist(noHole[0])).toBeCloseTo(base.spawnRingRadius * base.candidateRingFraction, 5);
   });
 });
 

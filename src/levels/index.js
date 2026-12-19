@@ -73,7 +73,7 @@ export function resolveLevelId(raw) {
  * @param {THREE.Scene} scene Root Three.js scene.
  * @param {import("@dimforge/rapier3d").World} world Active Rapier physics world.
  * @param {any} config Full game CONFIG passed through to the level init.
- * @param {{ menuPreview?: boolean, reflectorTextureSize?: number, onProgress?: (pct: number, label: string) => void, renderer?: THREE.WebGLRenderer, onCactusImpact?: (index: number, intensity: number, cart: any) => void, getCarts?: () => Array<unknown> | null | undefined, getCartName?: (slot: number) => string | undefined, getBagGain?: (x: number, z: number) => number }} [options]
+ * @param {{ menuPreview?: boolean, reflectorTextureSize?: number, onProgress?: (pct: number, label: string) => void, renderer?: THREE.WebGLRenderer, onCactusImpact?: (index: number, intensity: number, cart: any) => void, getCarts?: () => Array<unknown> | null | undefined, getCartName?: (slot: number) => string | undefined, getBagGain?: (x: number, z: number) => number, isHost?: () => boolean, getHostClockOffsetMs?: () => number }} [options]
  * @returns {Promise<{
  *   recordMesh: import("three").Object3D,
  *   recordCollider?: import("@dimforge/rapier3d").Collider,
