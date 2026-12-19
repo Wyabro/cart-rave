@@ -1911,7 +1911,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     scene.add(target);
 
     const baseColor = new THREE.Color(CROWD_SEARCHLIGHT_COLORS[i]);
-    const searchlightBaseIntensity = 22;
+    const searchlightBaseIntensity = 48.4;
     const searchlight = new THREE.SpotLight(
       CROWD_SEARCHLIGHT_COLORS[i],
       searchlightBaseIntensity,
@@ -1991,7 +1991,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     let light = null;
     if (i % POWERED_BULB_STRIDE === 0) {
       // * 4 evenly spaced PointLights (90° apart) for balanced 360° club bowl fill.
-      light = new THREE.PointLight(color, 7, 55, 2);
+      light = new THREE.PointLight(color, 12.6, 55, 2);
       light.position.set(x, y, z);
       scene.add(light);
     }
@@ -2109,7 +2109,7 @@ export function updateCrowd(nowMs) {
       if (!lightVisible && !bulbsVisible) continue;
       const wave = Math.sin(nowSec * 1.5 + entry.index * 0.8);
       if (lightVisible && entry.light) {
-        entry.light.intensity = 5 + wave * 3.5;
+        entry.light.intensity = 9 + wave * 6.3;
       }
       // * Additive bulbs pulse brightness via instanceColor so all 24 render in 1 draw call.
       if (bulbsVisible && crowdBulbInstancedMesh) {

@@ -1,9 +1,9 @@
 import { Vector3 } from "three";
 
 export const SLICKROCK_SUN_DIR = Object.freeze(new Vector3(-58, 56, 46).normalize());
-export const SLICKROCK_FOG_COLOR = 0xb6cee0;
+export const SLICKROCK_FOG_COLOR = 0x9fc3d8;
 // Match prop fog to the clear rock foreground. Only the far rim loses contrast.
-export const SLICKROCK_FOG_DENSITY = 0.00078;
+export const SLICKROCK_FOG_DENSITY = 0.0011;
 export const SLICKROCK_AERIAL = Object.freeze({ linear: 0.00004, quad: 0.00058, dustBoost: 1.08, near: 65 });
 
 /** Local Solo preview uses the test arena slot so public arena IDs stay stable. */

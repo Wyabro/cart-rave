@@ -540,10 +540,10 @@ export function initBillboard(scene) {
     }
   }
 
-  const bbLightL = new THREE.PointLight(0x22e6ff, 2, 8);
+  const bbLightL = new THREE.PointLight(0x22e6ff, 2.36, 8);
   bbLightL.position.set(-7, -1, 0);
   billboardGroup.add(bbLightL);
-  const bbLightR = new THREE.PointLight(0xff2bd6, 2, 8);
+  const bbLightR = new THREE.PointLight(0xff2bd6, 2.36, 8);
   bbLightR.position.set(7, -1, 0);
   billboardGroup.add(bbLightR);
   billboardLightEntries = [

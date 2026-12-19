@@ -2741,7 +2741,8 @@ export async function initArena(scene, world, config, options = {}) {
   // * SPINDLE-COLOR-DEAD-1: the pink/cyan Color pair used to be declared and returned here
   // * too, but nothing ever read them through the shared level-result shape — Classic's live
   // * reactive path uses `reactive.accentColor` instead (see the return object below).
-  const spindleLight = new THREE.PointLight(0xff2bd6, 80, 30, 2);
+  const SPINDLE_LIGHT_BASE_INTENSITY = 144;
+  const spindleLight = new THREE.PointLight(0xff2bd6, SPINDLE_LIGHT_BASE_INTENSITY, 30, 2);
   spindleLight.position.set(0, 1.5, 0);
   scene.add(spindleLight);
 
@@ -3755,10 +3756,11 @@ export async function initArena(scene, world, config, options = {}) {
 
   // * Deep void uplight — magenta/violet from below so the shaft isn't pure black
   // * when carts fall; intensity low so it stays creepy, not rave-floor.
-  const pitUplight = new THREE.PointLight(0x9911ff, 42, 55, 2);
+  const pitLightScale = 1.18;
+  const pitUplight = new THREE.PointLight(0x9911ff, 42 * pitLightScale, 55, 2);
   pitUplight.position.set(0, -22, 0);
   scene.add(pitUplight);
-  const pitRimFill = new THREE.PointLight(0x22e6ff, 18, 28, 2);
+  const pitRimFill = new THREE.PointLight(0x22e6ff, 18 * pitLightScale, 28, 2);
   pitRimFill.position.set(0, -4.5, 0);
   scene.add(pitRimFill);
 
@@ -4067,7 +4069,6 @@ export async function initArena(scene, world, config, options = {}) {
     config.fall.yThreshold = prevFallYThreshold;
   }
 
-  const SPINDLE_LIGHT_BASE_INTENSITY = 80;
   const RIM_BASE_EMISSIVE = 2.2;
   const SPINDLE_RING_BASE_EMISSIVE = 1.35;
 
@@ -4107,10 +4108,10 @@ export async function initArena(scene, world, config, options = {}) {
     }
     // * Pit void breathe — subtle so falls feel alive without washing the shaft.
     if (pitUplight) {
-      pitUplight.intensity = 36 + 12 * Math.sin(timeMs * 0.0011);
+      pitUplight.intensity = (36 + 12 * Math.sin(timeMs * 0.0011)) * pitLightScale;
     }
     if (pitRimFill) {
-      pitRimFill.intensity = 14 + 6 * Math.sin(timeMs * 0.0014 + 1.0);
+      pitRimFill.intensity = (14 + 6 * Math.sin(timeMs * 0.0014 + 1.0)) * pitLightScale;
     }
   }
 

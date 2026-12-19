@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { applyRendererColorGrading, createComposer, resolveArenaExposure, resolveColorGrade, setBloomPipeline } from "../../src/scene.js";
+import { applyArcadeColorGrade, applyRendererColorGrading, createComposer, resolveArenaExposure, resolveColorGrade, setBloomPipeline } from "../../src/scene.js";
 import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
 import { getDebugParams } from "../../src/utils/debugParams.js";
 import { createWebGpuPipeline } from "../../src/webgpu/webgpuBackend.js";
@@ -22,9 +22,10 @@ describe("GFX-1A shared color grading", () => {
     try {
       dbg.tonemap = "agx";
       for (const [level, override, expected] of [
-        [undefined, undefined, 0.424], ["classicRecord", undefined, 0.445],
+        [undefined, undefined, 0.424], ["classicRecord", undefined, 0.485],
         ["backrooms", undefined, 0.498], ["zanzibar", undefined, 0.56],
-        ["slickrockDivide", 0.65, 0.689], ["testArena", 0.65, 0.689],
+        ["slickrockDivide", undefined, 0.71], ["lastCheckout", undefined, 0.439],
+        ["testArena", 0.65, 0.689],
         ["testArena", 0.4, 0.424], ["rooftop", undefined, 0.424],
       ]) {
         applyRendererColorGrading(renderer, level, override);
@@ -35,6 +36,46 @@ describe("GFX-1A shared color grading", () => {
       expect(resolveArenaExposure("zanzibar")).toBe(0.528);
     } finally {
       dbg.tonemap = original;
+    }
+  });
+});
+
+describe("CINE-01 driving camera looks", () => {
+  it.each(["webgl", "webgpu"])("resets the grade and bloom on every %s arena change", (backend) => {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera();
+    const parts = backend === "webgl"
+      ? createComposer({ getPixelRatio: () => 1, getSize: v => v.set(1280, 720) }, scene, camera)
+      : createWebGpuPipeline({ dispose: vi.fn() }, scene, camera, {
+        width: 1280, height: 720, pixelRatio: 1, fxaaEnabled: false,
+        bloomCfg: { strength: 0.25, radius: 0.67, threshold: 0.5 },
+        bloomScale: 0.5, bloomStrengthMul: 1.2, bloomEnabled: true,
+        arcadeCfg: { aberration: 0, scanlineDensity: 1, vignette: 0 }, arcadeEnabled: true,
+      });
+    const u = parts.arcadePass.uniforms;
+    try {
+      const scale = parts.bloomPass.userData.bloomScale < 1 ? 1.2 : 1;
+      for (const [id, exposure, bloom, curve] of [
+        ["classicRecord", 0.4578, 0.3914, [0.17, 0.044, 0.03, 1.09]],
+        ["rooftop", 0.4, 0.32, null],
+        ["slickrockDivide", 0.6695, 0.117, [0.215, 0.014, 0.001, 1.09]],
+        ["backrooms", 0.47, 0.42, null],
+        ["lastCheckout", 0.414, 0.096, [0.205, 0.02, 0.006, 1.11]],
+        ["testArena", 0.4, 0.2, null],
+        ["classicRecord", 0.4578, 0.3914, [0.17, 0.044, 0.03, 1.09]],
+        ["zanzibar", 0.528, 0.24, null],
+      ]) {
+        applyArcadeColorGrade(parts.arcadePass, id);
+        setBloomPipeline(parts, "hdr", { levelId: id });
+        expect(resolveArenaExposure(id)).toBe(exposure);
+        expect(parts.bloomPass.strength).toBeCloseTo(bloom * scale, 6);
+        expect(u.uGradeCurve.value.toArray()).toEqual(curve ?? [0, 0, 0, 1]);
+        expect(u.uGradeShadows.value.length() > 0).toBe(Boolean(curve));
+        expect(u.uGradeHighlights.value.length() > 0).toBe(Boolean(curve));
+      }
+    } finally {
+      if (backend === "webgl") for (const pass of parts.composer.passes) pass.dispose();
+      parts.composer.dispose();
     }
   });
 });

@@ -602,7 +602,9 @@ export const CONFIG = {
     // ! Blacks stay genuinely black (Rule 3): raising an arena here may not lift its darkest
     // ! decile. Check the luma floors recorded in art-direction.md before tuning.
     arenaExposure: {
-      classicRecord: 0.42,
+      classicRecord: 0.4578,
+      slickrockDivide: 0.6695,
+      lastCheckout: 0.414,
       // * STORE-GFX-FOG-1: middle ground between old 0.40 dark crush and STORE-GFX-LIGHT-1's
       // * 0.52 lift — keeps overhead fluorescents/pile readable while restoring eerie gloom.
       backrooms: 0.47,
@@ -612,6 +614,23 @@ export const CONFIG = {
     // * Fallback for any renderer with no arena context — notably the customize cart preview
     // * (ui/cartPreview.js), which grades its own offscreen renderer and has no level.
     arenaExposureDefault: 0.4,
+
+    // CINE-01. Display-space adjustments in the arcade pass, before the
+    // vignette and hit flashes. An absent profile leaves the color untouched.
+    arenaGrade: {
+      classicRecord: {
+        contrast: 0.17, shadowLift: 0.044, midtones: 0.03, saturation: 1.09,
+        shadows: [0.008, 0.009, 0.061], highlights: [0.007, 0.028, 0.046],
+      },
+      slickrockDivide: {
+        contrast: 0.215, shadowLift: 0.014, midtones: 0.001, saturation: 1.09,
+        shadows: [-0.046, 0.020, 0.047], highlights: [0.040, 0.014, -0.035],
+      },
+      lastCheckout: {
+        contrast: 0.205, shadowLift: 0.020, midtones: 0.006, saturation: 1.11,
+        shadows: [-0.049, 0.015, 0.045], highlights: [0.042, 0.013, -0.035],
+      },
+    },
 
     // * IBL (Image-Based Lighting) — RoomEnvironment PMREM on scene.environment.
     // * intensity drives scene.environmentIntensity — the only knob that scales IBL for
@@ -689,6 +708,8 @@ export const CONFIG = {
     fog: {
       color: 0x040112, // deep blue-violet void (matches renderer clear)
       density: 0.0065, // conservative — depth at distance without hiding gameplay
+      classicRecord: { color: 0x512971, density: 0.0076 },
+      lastCheckout: { color: 0xffb980, density: 0.00545 },
       backrooms: {
         // * STORE-GFX-FOG-1: middle ground between old dark 0x1a1510 @ 0.026-0.029 and
         // * STORE-GFX-LIGHT-1's bright 0x564e3c @ 0.0145 — restores creepy dark fog that
