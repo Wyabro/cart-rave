@@ -158,6 +158,24 @@ function interactions() {
   update();
   window.addEventListener("focus", update);
   setInterval(update, 60000);
+  // file:// pages cannot fetch sibling JSON. Read a generated timestamp only.
+  if (location.search === "?watch=1") {
+    document.getElementById("refresh-mode").textContent = "Watching local snapshots";
+    const stamp = document.querySelector("time").dateTime;
+    const check = () => {
+      if (document.hidden || document.querySelector("dialog[open]")) return;
+      const version = document.createElement("script");
+      version.src = "dashboard-version.js?t=" + Date.now();
+      version.onload = () => {
+        version.remove();
+        if (window.ccGenerated && window.ccGenerated > stamp) location.reload();
+      };
+      version.onerror = () => version.remove();
+      document.head.append(version);
+    };
+    setInterval(check, 5000);
+    window.addEventListener("focus", check);
+  }
 }
 
 export function renderDashboard(h, { analytics = "", benchmark = "", extraCss = "" } = {}) {

@@ -8,14 +8,16 @@
  * so by the time this opens the file it is fresh. Cross-platform; degrades to just printing the URL.
  */
 
+import { watchDashboard } from "./lib/dashboardWatch.mjs";
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const target = process.argv[2] ?? "dashboard.html";
+const watch = process.argv[2] === "--watch";
+const target = watch ? "dashboard.html" : process.argv[2] ?? "dashboard.html";
 const file = resolve(process.cwd(), ".diag-captures", target);
-const url = pathToFileURL(file).href;
+const url = pathToFileURL(file).href + (watch ? "?watch=1" : "");
 
 if (!existsSync(file)) {
   console.error(`[cc] ${target} not found — run \`npm run dashboard\` first (the cc script does this).`);
@@ -34,3 +36,5 @@ try {
   console.log(`[cc] open manually: ${url}`);
   console.error(`[cc] (launcher failed: ${e instanceof Error ? e.message : e})`);
 }
+
+if (watch) watchDashboard(process.cwd());

@@ -1,5 +1,7 @@
 // Offline Steam dashboard and agent snapshot. The browser health checks stay separate.
-import { mkdir, writeFile } from "node:fs/promises";
+import { collectBenchmarks } from "./lib/dashboardBenchmarks.mjs";
+import { renderTiming, timingCss } from "./lib/dashboardTiming.mjs";
+import { mkdir, readFile, stat, writeFile, rename } from "node:fs/promises";
 import { resolve } from "node:path";
 import { collectProjectHealth } from "./lib/projectHealth.mjs";
 import { collectTracking } from "./lib/steamTracking.mjs";
@@ -74,12 +76,28 @@ function renderAnalyticsPanel(analytics) {
 <div class="note">Refresh: <span class="mono">npm run analytics:pull</span> then <span class="mono">npm run dashboard</span>. Alias: <span class="mono">npm run analytics</span>.</div>`;
 }
 
+// Write the version marker last. A tab only reloads a complete snapshot.
+async function publish(path, data) {
+  const temp = path + "." + process.pid + ".tmp";
+  await writeFile(temp, data, "utf8");
+  await rename(temp, path);
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const cwd = process.cwd();
   const health = await collectProjectHealth({ cwd });
   const steam = collectTracking(cwd);
   health.steam = steam;
+  health.benchmarks = collectBenchmarks(cwd, steam);
+  try {
+    const path = resolve(CAPTURE_DIR, "vitest-report.json");
+    const report = JSON.parse(await readFile(path, "utf8"));
+    const date = (await stat(path)).mtime.toISOString().slice(0, 16).replace("T", " ");
+    if (!Number.isInteger(report.numPassedTests) || !Number.isInteger(report.numFailedTests)) throw Error();
+    health.testSummary = "Vitest · " + report.numPassedTests + " passed · " + report.numFailedTests +
+      " failed · " + date + " UTC · commit unknown";
+  } catch { steam.warnings.push("Unit test report missing or unreadable"); }
   health.healthVersion = 5;
   health.browserDigest = health.digest;
   health.digest = {
@@ -98,12 +116,15 @@ async function main() {
   await mkdir(CAPTURE_DIR, { recursive: true });
 
   const jsonPath = resolve(CAPTURE_DIR, "health.json");
-  await writeFile(jsonPath, JSON.stringify(health, null, 2), "utf8");
+  await publish(jsonPath, JSON.stringify(health, null, 2));
   log(`health model → ${jsonPath}`);
 
   if (args.json !== true) {
     const htmlPath = resolve(CAPTURE_DIR, "dashboard.html");
-    await writeFile(htmlPath, renderDashboard(health, { analytics: renderAnalyticsPanel(health.analytics) }), "utf8");
+    await publish(htmlPath, renderDashboard(health, { analytics: renderAnalyticsPanel(health.analytics),
+      benchmark: renderTiming(steam.arenas, health.benchmarks), extraCss: timingCss }));
+    await publish(resolve(CAPTURE_DIR, "dashboard-version.js"),
+      "window.ccGenerated = " + JSON.stringify(health.generatedAt) + ";\n");
     log(`dashboard    → ${htmlPath}`);
   }
 

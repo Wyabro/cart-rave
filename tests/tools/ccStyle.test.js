@@ -56,6 +56,7 @@ const PAGE_CSS = {
   "archHtml.mjs": readCode("../../tools/lib/archHtml.mjs"),
   "playtestConsoleHtml.mjs": readCode("../../tools/lib/playtestConsoleHtml.mjs"),
   "montage.mjs": readCode("../../tools/lib/montage.mjs"),
+  "dashboardTiming.mjs": readCode("../../tools/lib/dashboardTiming.mjs"),
   "dashboardHtml.mjs": readCode("../../tools/lib/dashboardHtml.mjs"),
   "dashboard.mjs": readCode("../../tools/dashboard.mjs"),
   "states.mjs": readCode("../../tools/states.mjs"),
