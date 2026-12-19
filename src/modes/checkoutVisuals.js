@@ -115,6 +115,7 @@ let markers = null;
 const transform = new THREE.Object3D();
 const gold = new THREE.Color(0xffc62a);
 const loose = new THREE.Color(0xff547c);
+const leaderDrop = new THREE.Color(0x31faff);
 let lastCue = 0;
 
 export function clearCheckoutVisuals() {
@@ -148,9 +149,11 @@ export function updateCheckoutVisuals(state, scene, slot, reducedMotion) {
     const flight = Math.max(0, (bag.ready - state.time) / DROP_SECONDS);
     transform.position.set(bag.x, 0.055, bag.z);
     transform.rotation.y = 0;
+    transform.scale.setScalar(bag.leaderDrop ? 1.35 : 1);
     transform.updateMatrix();
     halos.setMatrixAt(n, transform.matrix);
-    halos.setColorAt(n, bag.former < 0 ? gold : loose);
+    halos.setColorAt(n, bag.former < 0 ? gold : bag.leaderDrop ? leaderDrop : loose);
+    transform.scale.setScalar(1);
     const t = reducedMotion ? 0 : state.time;
     transform.position.set(
       bag.x + (bag.fromX - bag.x) * flight,

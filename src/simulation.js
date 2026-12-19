@@ -1664,7 +1664,7 @@ export function setAiZoneObjective(getter) {
   _aiZoneObjective = typeof getter === "function" ? getter : null;
 }
 
-/** @type {((slotIndex:number, difficulty:string, personality?:string) => {x:number,z:number} | null) | null} */
+/** @type {((slotIndex:number, difficulty:string, personality?:string) => {x:number,z:number,intercept?:boolean} | null) | null} */
 let _aiDeliveryTarget = null;
 
 export function setAiDeliveryTarget(getter) {
@@ -3940,12 +3940,12 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
  * @param {any[]|null} netSlots Network slot metadata.
  * @param {number} nowMs Current time in milliseconds.
  * @param {number} [slotIndex] Cart slot for corner-sweep variety.
- * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol" }}
+ * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol", intercept?:boolean }}
  */
 function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   ensureAiBehaviorState(cart);
   const delivery = _aiDeliveryTarget?.(slotIndex, getActiveAiDifficulty(), cart.aiPersonality?.name);
-  if (delivery) return { x: delivery.x, z: delivery.z, aiDriveIntent: "chase" };
+  if (delivery) return { x: delivery.x, z: delivery.z, aiDriveIntent: "chase", intercept: delivery.intercept };
   const personality = cart.aiPersonality;
   const cautious = isAiCautiousPhase(allCarts, netSlots);
   const humanTarget = findNearestHumanTarget(fromPos, allCarts, netSlots, slotIndex);
@@ -4090,6 +4090,16 @@ function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   return { ...pickAiRandomWanderTarget(fromPos, cautious, slotIndex), aiDriveIntent: "patrol" };
 }
 
+function nextAiDecisionMs(now, personality) {
+  const min = personality?.decisionIntervalMin ?? 300;
+  const max = personality?.decisionIntervalMax ?? 800;
+  const interval = min + Math.random() * (max - min);
+  // A bag can change hands and reach checkout within a single patrol interval.
+  if (!_aiDeliveryTarget) return now + interval;
+  const difficulty = getActiveAiDifficulty();
+  return now + Math.min(interval, difficulty === "hard" ? 130 : difficulty === "medium" ? 230 : Infinity);
+}
+
 /**
  * Computes tank-steer input for one NPC cart toward its current AI target.
  *
@@ -4162,9 +4172,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     cart.aiDriveIntent = cart.aiTarget.aiDriveIntent ?? "patrol";
     cart._aiWorkingTarget = null;
     const pcfg = cart.aiPersonality;
-    const minI = pcfg?.decisionIntervalMin ?? 300;
-    const maxI = pcfg?.decisionIntervalMax ?? 800;
-    cart.aiNextDecisionMs = now + (minI + Math.random() * (maxI - minI));
+    cart.aiNextDecisionMs = nextAiDecisionMs(now, pcfg);
     const minG = pcfg?.steerGainMin ?? 1.0;
     const maxG = pcfg?.steerGainMax ?? 1.5;
     cart.aiSteerGain = minG + Math.random() * (maxG - minG);
@@ -4265,10 +4273,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     cart.aiTarget = pickAiTarget(cart, p, allCarts, netSlots, now, slotIndex);
     cart.aiDriveIntent = cart.aiTarget.aiDriveIntent ?? "patrol";
     cart._aiWorkingTarget = null;
-    const pcfg = cart.aiPersonality;
-    const minI = pcfg?.decisionIntervalMin ?? 300;
-    const maxI = pcfg?.decisionIntervalMax ?? 800;
-    cart.aiNextDecisionMs = now + (minI + Math.random() * (maxI - minI));
+    cart.aiNextDecisionMs = nextAiDecisionMs(now, cart.aiPersonality);
     cart.aiLastProgressMs = now;
     const newTarget = cart.aiTarget;
     toTarget.set(newTarget.x - p.x, 0, newTarget.z - p.z);
@@ -4659,11 +4664,14 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       forward = -0.85;
     }
   }
-  // A loaded Checkout Rush bot lifts off so a pursuer can close the gap.
-  // Leave recovery, braking, empty chases and Hard at normal pace.
-  if (_aiDeliveryTarget && cart.lifeCargoPoints > 0 && forward > 0 && cart.aiDriveIntent === "chase") {
+  if (_aiDeliveryTarget && forward > 0 && cart.aiDriveIntent === "chase") {
     const difficulty = getActiveAiDifficulty();
-    if (difficulty !== "hard" && speed > (difficulty === "easy" ? 11 : 16)) forward = 0;
+    if (difficulty === "hard") {
+      // Brake for a tight pickup or return turn instead of circling the goal.
+      if (absYawDiff > 0.9 && speed > 13 && distToTarget < 13
+        && -Math.sin(currentYaw) * lv.x - Math.cos(currentYaw) * lv.z > 9) forward = -0.85;
+    } else if (!cart.aiTarget?.intercept && cart.lifeCargoPoints > 0
+      && speed > (difficulty === "easy" ? 11 : 16)) forward = 0;
   }
   return { forward, turn };
 }

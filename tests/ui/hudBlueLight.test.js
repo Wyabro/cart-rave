@@ -70,6 +70,41 @@ describe("Objective HUD", () => {
     expect(view()).toEqual(["GRAB A BAG", "BANKED +5"]);
   });
 
+  it("shows the four-point steal before pickup and while carrying it", () => {
+    const layout = cartRaveCheckout();
+    const rush = createCheckoutRush(layout);
+    const cart = pos => ({ body: { translation: () => ({ ...pos, y: 0.6 }) } });
+    rush.step([null, cart(layout.homes[0])], 0.1);
+    rush.spill(1, { x: 20, z: 0 }, { 0: 2, 1: 4, 2: 0, 3: 0 });
+    rush.step([cart({ x: 17, z: 0 })], 0.3);
+    HUD.setHudCheckout(rush, 0, null, rush.slots[0].pos);
+    expect(document.querySelector(".hud-zone-sub").textContent).toBe("STEAL FOR 4");
+    rush.step([cart({ x: 20, z: 0 })], 0.1);
+    HUD.setHudCheckout(rush, 0, null, rush.slots[0].pos);
+    expect(document.querySelector(".hud-zone-objective").textContent).toBe("LEADER STEAL • 4 PTS");
+    expect(document.querySelector(".hud-zone-sub").textContent).toBe("CHECKOUT +4");
+  });
+
+  it("warns the carrier alone and clears the pursuit styling when the chase ends", () => {
+    const layout = cartRaveCheckout();
+    const rush = createCheckoutRush(layout);
+    const carrier = { body: { translation: () => ({ ...layout.homes[0], y: 0.6 }) } };
+    const chaser = { aiPersonality: {}, body: { translation: () => ({ x: 17, z: -6, y: 0.6 }) } };
+    rush.step([carrier, chaser], 0.1, { 0: 5, 1: 0, 2: 0, 3: 0 });
+    HUD.setHudCheckout(rush, 0, null, rush.slots[0].pos);
+    const zone = document.querySelector(".hud-zone");
+    expect(zone.classList.contains("hud-zone--pursuit")).toBe(false);
+    rush.step([carrier, chaser], 0.15, { 0: 5, 1: 0, 2: 0, 3: 0 });
+    HUD.setHudCheckout(rush, 0, null, rush.slots[0].pos);
+    expect(zone.classList.contains("hud-zone--pursuit")).toBe(true);
+    expect(zone.querySelector(".hud-zone-name").textContent).toBe("BOT IN PURSUIT");
+    HUD.setHudCheckout(rush, 1, null, rush.slots[1].pos);
+    expect(zone.classList.contains("hud-zone--pursuit")).toBe(false);
+    HUD.setHudCheckout(rush, 0, null, rush.slots[0].pos);
+    HUD.setHudZone(zoneView());
+    expect(zone.classList.contains("hud-zone--pursuit")).toBe(false);
+  });
+
   it("shows the persistent objective, independent zone timer and personal point progress", () => {
     HUD.setHudZone(zoneView());
     const zone = document.querySelector(".hud-zone");

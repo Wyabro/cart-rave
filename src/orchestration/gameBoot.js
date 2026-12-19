@@ -432,8 +432,10 @@ export function bootGameSystems(ctx) {
     if (!rush) return null;
     return {
       time: rush.time,
+      chaser: rush.chaser,
+      pursued: rush.pursued,
       slots: rush.slots.map(({ load, message, until }) => ({ load, message, until })),
-      bags: rush.bags.map(({ x, z, owner, former, ready }) => ({ x, z, owner, former, ready })),
+      bags: rush.bags.map(({ x, z, owner, former, ready, leaderDrop }) => ({ x, z, owner, former, ready, leaderDrop })),
     };
   });
   const isObjectiveRound = () => getCheckoutRush() !== null || getBlueLightView() !== null;

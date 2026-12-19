@@ -7,7 +7,12 @@ export function cartRaveCheckout() {
     if (i === 7) continue;
     // Carts are still above pickup height at 20 m on the opening jump.
     for (const radius of i % 2 ? [17] : [15, 9]) {
-      homes.push({ x: radius * Math.cos(angle), z: radius * Math.sin(angle) });
+      // The four short trips beside checkout alternate with a wider line.
+      // Separate the two landings so one straight pass no longer takes both.
+      const wide = radius === 15 ? 21 : 9;
+      const alternate = i === 0 ? { x: wide, z: 6 }
+        : i === 6 ? { x: -6, z: -wide } : null;
+      homes.push({ x: radius * Math.cos(angle), z: radius * Math.sin(angle), alternate });
     }
   }
 

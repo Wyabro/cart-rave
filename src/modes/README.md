@@ -57,27 +57,61 @@ Quickplay on its existing rules until Wyatt approves a change.
 
 Run `npm run dev` on loopback. Select Cart Rave, Checkout Rush and Solo.
 The direct route is `?room=solo&level=classicRecord&rules=checkoutRush`.
+It uses the saved Solo difficulty or Medium on a fresh profile. Append
+`&difficulty=hard` to challenge the Hard bots without saving a new preference.
+This option requires the exact direct room ID `solo`. A menu start uses its own room ID and saved choice.
 Friends, Quickplay and Test Drive cannot select the prototype.
 
-1. Collect up to three bags. Follow the arrow to the fixed green checkout. The number beside CHECKOUT shows the value of the load. Score only when you enter the ring. An ordinary bag is worth one point. A stolen bag is worth two. Three bags add one point to the total. Two ordinary bags and one stolen bag pay five points.
-2. A host-credited ram spills half the victim's load, rounded up. Pink rings mark the loose bags. They land after 0.18 s. Rivals have 0.85 s to steal them before the victim can take them back. Recovery gives the ordinary price. Each new theft sets the price to two again. A spill removes the full cart bonus.
-3. A fall costs the remaining load. A banked or lost bag returns home after four seconds. An abandoned spill starts that restock after 12 seconds. The next bank decides Sudden Death.
+1. Collect up to three bags. Follow the arrow to the fixed green checkout. CHECKOUT shows the value of the load. Score only when you enter the ring. An ordinary bag pays one point. A stolen bag pays two. A bag stolen from the sole leader pays four. A full cart adds one point to the total.
+2. A host-credited ram spills half the victim's load, rounded up. The score at impact sets the price. Large cyan rings mark bags from the sole leader. Pink rings mark other spills, including a tie for first. Bags land after 0.18 s. Rivals have 0.85 s to steal them before the victim can take them back. Recovery gives the ordinary price. A second spill replaces the old price and removes the full cart bonus.
+3. A fall costs the remaining load. A banked or lost bag returns after four seconds. Each delivery of one of the four bags nearest checkout moves its next pickup between the short route and a wider route. A fall or an abandoned spill keeps the current spot. An abandoned spill starts that restock after 12 seconds. The next bank decides Sudden Death.
 
 All carts collect ordinary bags within 2.25 m and loose bags within 2.65 m. The same contact and scoring rules apply on each difficulty. A bot with bags can take a short detour on the way to checkout. Scavengers take longer detours. An empty Lurker aims ahead of a carrier on Medium and Hard. All Hard bots can do this.
 
-| Difficulty | Delay before targeting new stock or a spill | Minimum rival load for an attack boost | Loaded bot releases throttle above |
+| Difficulty | Delay before targeting new stock or a spill | Minimum rival load for an empty bot to attack with boost | Loaded bot releases throttle above |
 |---|---|---|---|
 | Easy | 1.2 s | 3 bags | 11 m/s |
-| Medium | 0.35 s | 2 bags | 16 m/s |
-| Hard | None | 1 bag | No change |
+| Medium | 0.35 s | 1 bag | 16 m/s outside pursuit |
+| Hard | None | 1 bag | Brakes for tight turns |
 
-The delay affects the next choice of target. A bot that drives over an available bag still picks it up. A loaded bot saves its boost for recovery. Contact can still cause a spill. The speed threshold changes the bot's forward input in [simulation.js](../simulation.js). Braking, recovery and the cart physics stay the same. [cartOrchestration.js](../orchestration/cartOrchestration.js) filters attack targets only during a live Checkout Rush round.
+The delay affects the next choice of target. A bot that drives over an available bag still picks it up. Hard bots include the return trip when choosing a bag. They turn on pickup or delivery and brake for a tight turn above 13 m/s. A loaded Hard bot accepts an interception only within a three-metre detour. [simulation.js](../simulation.js) changes the driving inputs. Recovery and cart physics stay the same. [cartOrchestration.js](../orchestration/cartOrchestration.js) filters attack targets only during a live Checkout Rush round.
+
+On Medium and Hard, empty bots race rivals to bags within reach. One nearby bot can cut across an incoming delivery. It uses observed motion, range and load. It favors the leader, including a bot in the lead. On Hard it takes the inside line when the carrier turns away. It can carry one bag and still boost into its target. Other Hard bots with one bag can attack a cart holding two or more. A bot with two or three bags concentrates on delivery. Other bots can still ram during normal play. The display shows BOT IN PURSUIT after 0.12 s of continuous pursuit. The diagnostic fields `chaser` and `pursued` are slot indices. Both are -1 when there is no assignment.
 
 [checkoutRush.js](./checkoutRush.js) owns the bags and bot goals. [checkoutLayout.js](../levels/checkoutLayout.js) places the bags and checkout. [checkoutRound.js](./checkoutRound.js) starts on the host's transition to RUNNING. After each fixed physics step it applies pickups and banks, maps load to the existing basket and handling tiers, and sends one score batch to the store. A pause freezes this clock. [checkoutVisuals.js](./checkoutVisuals.js) draws the markers and plays local sounds.
 
 Run `npm exec -- vitest run tests/modes/checkoutRush.test.js`. With `?diag=1`, read `window.__ccDiag.snapshot("checkoutRush")` to compare slot loads with bag owners. Each bag has a stable array index. An owner of -1 means the bag is on the floor or waiting for restock. Compare its ready time to the round's simulation time in seconds. Check scores separately with the score probe.
 
 ### Solo balance playtest
+
+#### Pursuit playtest
+
+Wyatt found the direct link too easy. Bots let him collect and score. Rams rarely affected first place. Codex self-review used the same keyboard driver described below. It read the playfield and pressed movement and boost keys in local Chrome. Every round ran on Cart Rave through the 150-second timer and podium. No controller or independent review yet.
+
+The fast route favors bags close to checkout. The direct route favors the nearest bag. The boost route also attacks nearby carriers. These are individual runs with different bot lineups. Results vary.
+
+| Build and route | Player | Bots in slot order | Player deliveries | Player spills |
+|---|---:|---|---:|---:|
+| b7095f67 Medium fast | 50 | 40 / 55 / 57 | 40 | 10 |
+| b7095f67 Hard fast | 53 | 55 / 50 / 44 | 35 | 9 |
+| First pursuit and leader bonus, Medium fast | 50 | 50 / 63 / 42 | 32 | 14 |
+| First pursuit and leader bonus, Hard fast | 55 | 49 / 37 / 46 | 35 | 5 |
+| First pursuit and leader bonus, Hard boost | 60 | 51 / 33 / 47 | 33 | 7 |
+| Revised turn and route test, Medium fast | 47 | 62 / 50 / 48 | 22 | 13 |
+| Revised turn and route test, Hard fast | 45 | 50 / 38 / 34 | 28 | 6 |
+| Revised turn and route test, Hard boost | 36 | 57 / 28 / 54 | 24 | 9 |
+
+On `index-Bi5WMkHM` the driver won both Hard rounds. In four rounds, including Medium direct, 11 deliveries with stolen bags moved a cart from behind to sole first. Three needed the extra two points for a leader steal to take sole first. One turned 8–10 into 12–10. These counts compare scores immediately before and after each delivery. They do not predict the result of replaying the match under different rules.
+
+The next build, `index-BXISvHt0`, added Hard braking, shorter return trips and a limit on detours during pursuit. All four initial Hard runs ended in bot wins. The driver missed up to 2.48 s between inputs while tests ran on the same machine. Treat those margins as unreliable. All 3,800 sampled frames matched the bag counts and delivery display.
+
+The last three rows used Low graphics and a saved Easy setting. The direct links selected the requested difficulty. On Hard the fast driver lost 10 of 44 observed nearby pickups, compared with 9 of 46 at b7095f67. Count a race when the empty driver targets an available bag within 12 m and a cart owns it in the next sample. The difference is small. The driver made seven fewer deliveries. Across these three runs, 13 deliveries with stolen bags took sole first from behind. Four included a leader bag. The extra points decided two of those passes, including a bot going from 48–51 to 52–51 on Hard. On Medium the driver delivered three leader bags at once for 13 points. Check that rare payout with Wyatt.
+
+All 4,211 samples in those three runs matched ownership and load. No browser errors or invalid assignments occurred. The driver had occasional gaps of up to 3.55 s between samples. Treat the scores as examples. Local reports and driving views are under `.diag-captures/` in `pre-{lane,hard}`, `leader-{lane,direct,hard,dash}`, `race-{hard,again,dash,hunt}` and `final-{medium,hard,boost}`. See `leader-dash/cam11.jpg` for a cyan spill and the four-point message and `leader-hard/targeted.jpg` for the pursuit warning.
+
+The build, type check, 791 focused tests and Classic (200 steps), host (600) and Blue Light (9,000) replay checks passed. The Cart Rave Checkout Rush input recording `chase-before.ccr` at b7095f67 matched all 600 steps before and after. Recomputing bot decisions with `--ai` failed with `Unexpected NPC read elapsed` at step 47 before and 31 after. The replay runner lacks the delivery target, so an earlier decision now reaches the wrong branch sooner. Keep the recording. Full QA passed 3,273 of 3,274 tests. The dashboard test reported the existing duplicate GFX-ROOM branch ID.
+
+#### First tuning pass at b7095f67
 
 Codex self-review covered 22 full Cart Rave rounds. A local Chrome script read the camera and bag positions, then pressed the normal movement and boost keys. It did not move carts directly or change points or time. The script can see bags behind the camera. These runs test the rules and pace. They cannot establish how a controller feels.
 

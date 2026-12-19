@@ -2560,7 +2560,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       }
     }
     if (descEl) descEl.textContent = rule === "checkoutRush"
-      ? "Rams spill half. Bank at the green checkout. Bags score 1, stolen bags score 2. Full cart +1."
+      ? "Rams spill half. Bank at green. Bags score 1, steals 2, steals from the leader 4. Full cart +1."
       : rule === "blueLightSpecial" ? "Stay in the cyan ring to score. Ring-outs pay 0." : meta.desc;
     if (arenaWrap) arenaWrap.hidden = !meta.arena;
     if (diffRow) diffRow.hidden = !meta.diff;

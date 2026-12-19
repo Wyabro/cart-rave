@@ -73,6 +73,33 @@ function sampleAxis(npc) {
 }
 
 describe("Checkout Rush pursuit", () => {
+  it("brakes for a tight return on Hard only when moving forward at speed", () => {
+    const npc = makeFakeNpc({ vz: -20 });
+    npc.aiDriveIntent = "chase";
+    npc.aiTarget = { x: 14, z: 7 };
+    setActiveAiDifficulty("hard");
+    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+    setAiDeliveryTarget(() => npc.aiTarget);
+    expect(sampleAxis(npc).forward).toBeLessThan(0);
+    npc.vel.z = 20;
+    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+    npc.vel.z = -8;
+    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+  });
+
+  it("refreshes a moving interception quickly and keeps the chaser on the throttle", () => {
+    setAiDeliveryTarget(() => ({ x: 14, z: -10, intercept: true }));
+    for (const [difficulty, interval] of [["medium", 230], ["hard", 130]]) {
+      const npc = makeFakeNpc({ vz: -19 });
+      npc.aiNextDecisionMs = 0;
+      npc.lifeCargoPoints = 3;
+      setActiveAiDifficulty(difficulty);
+      expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+      expect(npc.aiNextDecisionMs).toBeLessThanOrEqual(1000 + interval);
+      expect(npc.aiTarget.intercept).toBe(true);
+    }
+  });
+
   it("lets loaded bots coast on Easy and Medium without changing Hard or Classic", () => {
     const npc = makeFakeNpc({ vz: -19 });
     npc.aiDriveIntent = "chase";

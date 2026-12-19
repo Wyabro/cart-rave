@@ -711,6 +711,8 @@
 #hud .hud-zone--checkout .hud-zone-name::before { display: none; }
 #hud .hud-zone--checkout .hud-zone-objective { color: #ffda66; }
 #hud .hud-zone--checkout .hud-zone-arrow[hidden] { display: none; }
+#hud .hud-zone--pursuit { border-color: #ff547c; }
+#hud .hud-zone--pursuit .hud-zone-name { color: #ff7193; }
 #hud .hud-zone-row {
   display: flex;
   gap: .7em;
