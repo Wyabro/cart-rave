@@ -99,6 +99,16 @@ Build the rules, then the small set of actors and spaces this route needs. CAMP-
 
 **[After Hours](shift-cups-production.md#after-hours) · Codex self-review.** The local folder `.diag-captures/custom01/.diag-captures/` in the main checkout contains `Cart-Clash-After-Hours.mp4` and `After-Hours-source.zip`. The archive includes the scene, audio, export instructions and playback check. It uses game assets from `ee2f63e1`. A separate Three.js render uses Gary, a new produce aisle, moving lights, seven shots, facial animation, a loose tie and the unnamed attendant. GARY_004 is temporary. Both tracks run 20 seconds. FFmpeg decoded 480 frames at 1920 × 1080 and 24 frames per second with stereo audio. Chrome played the file and sought to seven positions. Codex reviewed frames from all shots. Wyatt liked the test. Real-time performance, skip, repeats, controller, reduced motion and speaker checks remain open for an adaptation. The playable game still uses its original scenes.
 
+#### Identity Theft
+
+**Kevin film test · December 19, 2026.** The local folder `.diag-captures/kevin-film/.diag-captures/` in the main checkout contains the 1080p master `Cart-Clash-Identity-Theft.mp4`, a compact 720p cut `identity-theft.mp4` and `Identity-Theft-source.zip`. Use the game assets at `ff15e52b`. The source archive includes a shot list, separate voice and sound tracks, temporary takes, the Three.js stage, the export scripts and the playback check.
+
+The result board shows Cart #128 finishing ahead of Kevin. The loading door reflects both carts. Kevin copies two visor adjustments, lowers his microphone and delivers [the accusation](shift-cups-cast.md#kevin). The red attendant crosses behind the last imitation. Both edits use pink paint, a fixed outfit, English subtitles and temporary Microsoft Zira Desktop speech. Replace the voice before release. The cue starts at 10.42 seconds. The accusation starts at 14.04 seconds. Leave Cart #128 silent.
+
+**Codex self-review.** FFmpeg decoded all 432 frames in each cut. Each file runs 18 seconds at 24 frames per second with stereo audio at 48 kHz. Chrome played both files and sought to 12 positions in each. The compact version played to the end. A frame comparison found no repeated frames. Codex checked the reflection, wheel contact, microphone, reaction, last imitation, sound and all 16 files in the archive. The compact file measures 8,495,765 bytes. The separate render reached 524 draw calls in the sampled frames. It has no real-time performance result.
+
+**Next checks.** Wyatt reviews the cut and records Kevin’s line. CUSTOM-01 owns the first stamp trigger, skip, mute, reduced motion and return to the results screen. Verify the reward survives a skip, a failed load and a reload. The film worktree changes no game code or saved progress.
+
 ### CUSTOM-01
 
 **Customize, Employee Directory, rewards and lobby.** Start with one rival, one boss, existing saves and a new profile. Use [the reward plan](shift-cups.md#customize-and-the-employee-directory). Add the remaining entries with their chapters.
