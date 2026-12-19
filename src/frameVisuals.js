@@ -1,6 +1,7 @@
 // frameVisuals.js — post-physics visual sync, effects, HUD, and render pass
 
 import * as THREE from "three";
+import { beginCartSilhouettes, endCartSilhouettes, updateRespawnView } from "./effects/cameraView.js";
 import * as Effects from "./effects.js";
 import * as ContactShadows from "./contactShadows.js";
 import { updateCartFace } from "./carts/cartFace.js";
@@ -19,6 +20,8 @@ import { updateBasketVisuals } from "./effects/basketVisuals.js";
 import { updateDirectiveEngine, getActiveDirective } from "./directives/directiveEngine.js";
 import { updateBlueLight, getBlueLightView } from "./modes/blueLightSpecial.js";
 import { updateBlueLightVisuals } from "./modes/blueLightVisuals.js";
+import { getCheckoutRush } from "./modes/checkoutRound.js";
+import { updateCheckoutVisuals } from "./modes/checkoutVisuals.js";
 import { updateWaterDeathFx } from "./effects/waterDeathFx.js";
 import { updateBillboardMatch } from "./effects/billboard.js";
 import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
@@ -42,6 +45,8 @@ let lastResultsOverlayPhase = null;
 
 /** This frame's Blue Light view (module scratch — reassigned per frame, never retained). */
 let _blueLightView = null;
+
+const _reducedMotionQuery = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 
 const _interpPrevQuat = new THREE.Quaternion();
 const _interpCurrQuat = new THREE.Quaternion();
@@ -288,9 +293,11 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     // * and the HUD chip all read the same scratch view in Solo and Friends.
     updateBlueLight(now, localSlotIndexThisFrame);
     _blueLightView = getBlueLightView();
-    deps.HUD?.setHudZone?.(
-      _blueLightView, deps.camera, allCarts?.[localSlotIndexThisFrame]?.mesh?.position,
-    );
+    const rush = getCheckoutRush();
+    const position = allCarts?.[localSlotIndexThisFrame]?.mesh?.position;
+    if (rush) deps.HUD?.setHudCheckout?.(rush, localSlotIndexThisFrame, deps.camera, position);
+    else deps.HUD?.setHudZone?.(_blueLightView, deps.camera, position);
+    updateCheckoutVisuals(rush, deps.scene, localSlotIndexThisFrame, _reducedMotionQuery?.matches, deps.camera?.position);
     updateBlueLightVisuals(
       _blueLightView,
       deps.scene,
@@ -621,6 +628,9 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     for (const object of offStage) object.visible = false;
   }
   try {
+    if (roundState.phase === "running") {
+      beginCartSilhouettes(deps.camera, deps.scene, allCarts, netSlotsForFrame, deps.colorHexForSlot);
+    }
     if (_roundStartRenderFrames > 0) {
       _roundStartRenderFrames -= 1;
       mark("render.roundStart", () => {
@@ -635,11 +645,13 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     } else {
       deps.composer.render();
     }
-    // * VFX-1 (?blackmon): sample the just-rendered WebGL buffer in-task, before the
-    // * browser composites+clears it. No-op unless the monitor is armed.
+    // * Sample the WebGL buffer before the browser composites and clears it.
+    updateRespawnView(deps.camera, deps.canvas, now, roundState.phase === "running",
+      _reducedMotionQuery?.matches, allCarts[localSlotIndexThisFrame]?.respawnAtMs);
     tickBlackFrameMonitor();
     deps.labelRenderer.render(deps.scene, deps.camera);
   } finally {
+    endCartSilhouettes();
     if (offStage) for (const object of offStage) object.visible = true;
   }
   });

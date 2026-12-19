@@ -10,6 +10,8 @@ vi.mock("../../src/bootstrap.js", async (importOriginal) => ({
 
 const HUD = await import("../../src/hud.js");
 const { gameStore } = await import("../../src/stores/gameStore.js");
+const { createCheckoutRush } = await import("../../src/modes/checkoutRush.js");
+const { cartRaveCheckout } = await import("../../src/levels/checkoutLayout.js");
 
 function zoneView(overrides = {}) {
   return {
@@ -36,7 +38,7 @@ function updateRunning() {
   });
 }
 
-describe("Blue Light objective HUD", () => {
+describe("Objective HUD", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
     HTMLElement.prototype.animate = vi.fn();
@@ -45,6 +47,62 @@ describe("Blue Light objective HUD", () => {
       detectGameMode: () => "solo",
       getIsTouchDevice: () => false,
     });
+  });
+
+  it("shows the actual delivery value before checkout and clears it on banking", () => {
+    const layout = cartRaveCheckout();
+    const rush = createCheckoutRush(layout);
+    const cart = pos => ({ body: { translation: () => ({ ...pos, y: 0.6 }) } });
+    const view = () => {
+      HUD.setHudCheckout(rush, 0, null, rush.slots[0].pos);
+      return [".hud-zone-sub", ".hud-zone-objective"].map(sel => document.querySelector(sel).textContent);
+    };
+    const here = { x: 20, z: 0 };
+    rush.step([null, cart(layout.homes[0])], 0.1);
+    rush.spill(1, here);
+    rush.step([cart({ x: 17, z: 0 })], 0.3);
+    expect(view()[0]).toBe("STEAL FOR 3");
+    rush.step([cart(here)], 0.1);
+    expect(view()).toEqual(["CHECKOUT +3", "STOLEN BAG • 3 PTS"]);
+    for (const home of layout.homes.slice(1, 3)) rush.step([cart(home)], 0.1);
+    expect(view()).toEqual(["CHECKOUT +6", "FULL CART +1"]);
+    rush.step([cart(layout.checkout)], 0.1);
+    expect(view()).toEqual(["GRAB A BAG", "BANKED +6"]);
+  });
+
+  it("shows the four-point steal before pickup and while carrying it", () => {
+    const layout = cartRaveCheckout();
+    const rush = createCheckoutRush(layout);
+    const cart = pos => ({ body: { translation: () => ({ ...pos, y: 0.6 }) } });
+    rush.step([null, cart(layout.homes[0])], 0.1);
+    rush.spill(1, { x: 20, z: 0 }, { 0: 2, 1: 4, 2: 0, 3: 0 });
+    rush.step([cart({ x: 17, z: 0 })], 0.3);
+    HUD.setHudCheckout(rush, 0, null, rush.slots[0].pos);
+    expect(document.querySelector(".hud-zone-sub").textContent).toBe("STEAL FOR 4");
+    rush.step([cart({ x: 20, z: 0 })], 0.1);
+    HUD.setHudCheckout(rush, 0, null, rush.slots[0].pos);
+    expect(document.querySelector(".hud-zone-objective").textContent).toBe("LEADER STEAL • 4 PTS");
+    expect(document.querySelector(".hud-zone-sub").textContent).toBe("CHECKOUT +4");
+  });
+
+  it("warns the carrier alone and clears the pursuit styling when the chase ends", () => {
+    const layout = cartRaveCheckout();
+    const rush = createCheckoutRush(layout);
+    const carrier = { body: { translation: () => ({ ...layout.homes[0], y: 0.6 }) } };
+    const chaser = { aiPersonality: {}, body: { translation: () => ({ x: 17, z: -6, y: 0.6 }) } };
+    rush.step([carrier, chaser], 0.1, { 0: 5, 1: 0, 2: 0, 3: 0 });
+    HUD.setHudCheckout(rush, 0, null, rush.slots[0].pos);
+    const zone = document.querySelector(".hud-zone");
+    expect(zone.classList.contains("hud-zone--pursuit")).toBe(false);
+    rush.step([carrier, chaser], 0.15, { 0: 5, 1: 0, 2: 0, 3: 0 });
+    HUD.setHudCheckout(rush, 0, null, rush.slots[0].pos);
+    expect(zone.classList.contains("hud-zone--pursuit")).toBe(true);
+    expect(zone.querySelector(".hud-zone-name").textContent).toBe("BOT IN PURSUIT");
+    HUD.setHudCheckout(rush, 1, null, rush.slots[1].pos);
+    expect(zone.classList.contains("hud-zone--pursuit")).toBe(false);
+    HUD.setHudCheckout(rush, 0, null, rush.slots[0].pos);
+    HUD.setHudZone(zoneView());
+    expect(zone.classList.contains("hud-zone--pursuit")).toBe(false);
   });
 
   it("shows the persistent objective, independent zone timer and personal point progress", () => {

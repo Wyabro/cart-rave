@@ -34,7 +34,7 @@ Paths start at the repository root. The game starts in [`src/main.js`](../src/ma
 | Arena selection or loading | [`src/levels/arenaCatalog.js`](../src/levels/arenaCatalog.js) | [`src/levels/index.js`](../src/levels/index.js) loads the arena. [`shared/arenaPool.js`](../shared/arenaPool.js) controls multiplayer eligibility. |
 | Loading speed | [`src/orchestration/levelOrchestration.js`](../src/orchestration/levelOrchestration.js) | [`src/utils/bootTimeline.js`](../src/utils/bootTimeline.js) and the arena builder below. Measure loading separately from frame time. |
 | Graphics quality | [`src/utils/qualityTiers.js`](../src/utils/qualityTiers.js) | [`src/scene.js`](../src/scene.js) and [`src/webgpu/webgpuBackend.js`](../src/webgpu/webgpuBackend.js). Check shared effects before changing Ultra. |
-| Chase camera | [Camera](../src/camera.js) and [framing](../src/ui/cameraFraming.js) | [Visuals](../src/frameVisuals.js), [tests](../tests/input/camera.test.js) and [CAM-01 candidate](../TASKS.md#branch-evidence) |
+| Chase camera | [Camera](../src/camera.js), [rivals and respawn](../src/effects/cameraView.js) and [framing](../src/ui/cameraFraming.js) | [Visuals](../src/frameVisuals.js), [camera tests](../tests/input/camera.test.js), [rival visibility tests](../tests/input/cameraBlockers.test.js), [transparency and respawn tests](../tests/effects/cameraView.test.js) and [CAM-01 candidate](../TASKS.md#branch-evidence) |
 | Graphics review and timing | [Arena queue](../TASKS.md#arena-graphics-queue) and [playtests](../PLAYTEST.md#g--camera-and-graphics-review) | [Baseline](../scripts/arena-perf-baseline.mjs), [capture frame gaps](../scripts/check-frame-gaps.mjs), [check full rounds](../scripts/report-frame-gaps.mjs), [drives](../scripts/review-drive.mjs) and [measured limits](planning/gfx-room-hud.md) |
 | Steering or boost | [`src/input.js`](../src/input.js) | [`src/simulation.js`](../src/simulation.js), especially applyArcadeControls. [Boost state](../src/physics/boost.js) starts a charge or an instant boost. Check tests/physics and tests/rapier-live. |
 | Match camera | [`src/camera.js`](../src/camera.js) | [Arena openings](../src/ui/arenaIntroPaths.js) and [titles](../src/ui/arenaIntroTitle.js) use the local countdown clock. [Viewport FOV](../src/ui/cameraFraming.js) sets the base lens. Append `?debugCamera=1` to open [live controls](../src/ui/cameraTuning.js). Copy settings into `CONFIG.camera` in [config.js](../src/config.js). Reload to discard live edits. |
@@ -43,7 +43,8 @@ Paths start at the repository root. The game starts in [`src/main.js`](../src/ma
 | Knockout credit | [`src/scoring/spillCredit.js`](../src/scoring/spillCredit.js) | [`src/scoring/koEvent.js`](../src/scoring/koEvent.js) and [`src/scoring/koReactors.js`](../src/scoring/koReactors.js). Check tests/scoring. |
 | In-game score display | [`src/hud.js`](../src/hud.js) | Check the scoring source before changing displayed values. |
 | Match rules (how a round is scored) | [`src/modes/README.md`](../src/modes/README.md) | [`src/modes/blueLightSpecial.js`](../src/modes/blueLightSpecial.js) for the zone, [`src/levels/zoneCandidates.js`](../src/levels/zoneCandidates.js) for placement, [`shared/rulesets.js`](../shared/rulesets.js) for the ids. Classic is the default — `?rules=blueLight` in Solo. |
-| Bot goals | [`src/simulation.js`](../src/simulation.js) `pickAiTarget` | Objectives arrive through `setAiZoneObjective`; the objective owner is [`src/modes/`](../src/modes/). |
+| Checkout Rush (local Solo) | [`src/modes/checkoutRush.js`](../src/modes/checkoutRush.js) | [Host and scoring](../src/modes/checkoutRound.js), [Cart Rave layout](../src/levels/checkoutLayout.js), [scanner and paper bags](../src/modes/checkoutArt.js), [markers and impacts](../src/modes/checkoutVisuals.js), [rules tests](../tests/modes/checkoutRush.test.js) and [visual tests](../tests/modes/checkoutVisuals.test.js). |
+| Bot goals | [`src/simulation.js`](../src/simulation.js) `pickAiTarget` | Match rules supply targets through `setAiZoneObjective` and `setAiDeliveryTarget`. |
 | Rewards | [`src/unlockConfig.js`](../src/unlockConfig.js) | [`src/stores/unlockStore.js`](../src/stores/unlockStore.js) and [`src/progression/roundEvents.js`](../src/progression/roundEvents.js). Check arena-specific unlocks in the catalog. |
 | Multiplayer | [`src/netcode.js`](../src/netcode.js) | [`src/netcode/p2p.js`](../src/netcode/p2p.js) carries live play. [`party/index.ts`](../party/index.ts) manages rooms. The host client decides outcomes. |
 | Desktop support | [electron/](../electron/) | [`src/utils/desktopBridge.js`](../src/utils/desktopBridge.js) connects the game to the desktop app. |
@@ -73,7 +74,7 @@ The client uses Three.js for rendering, Rapier for physics and Zustand for state
 
 ## Other common changes
 
-- [Cart models and materials](../src/carts/) and [basket visuals](../src/effects/basketVisuals.js)
+- [Cart models and materials](../src/carts/), [basket visuals](../src/effects/basketVisuals.js) and [shared spill effects](../src/effects/spillFeedback.js)
 - [Music](../src/music/), [sound effects and finish music](../src/audioManager.js) and [announcements](../src/announcer/)
 - [Spill state](../src/physics/spill.js), [contact effects](../src/orchestration/simPresentation.js) and [timer decisions](../src/regulation.js)
 - [Cargo display](../src/cargoLoad.js) and [round directives](../src/directives/)

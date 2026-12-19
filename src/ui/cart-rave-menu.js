@@ -1,5 +1,6 @@
 // Cart Clash — Main Menu
 import { CART_COLORS, PALETTE } from "../config.js";
+import { LEADER_STEAL_POINTS, STEAL_POINTS } from "../modes/checkoutRush.js";
 import { STORAGE_KEYS, storageGet, storageSet } from "../utils/storage.js";
 import {
   CUSTOM_COLOR_ID,
@@ -97,7 +98,7 @@ import { FREE_LEVEL, LEVEL_UNLOCKS } from "../unlockConfig.js";
 import { challengeStore, CHALLENGE_POOL, CHALLENGE_ROTATION_MS } from "../stores/challengeStore.js";
 import { NPC_NAME_POOL } from "../npcNames.js";
 import { ARENA_CATALOG } from "../levels/arenaCatalog.js";
-import { getActiveRulesetId } from "../modes/ruleset.js";
+import { canPlayCheckout, getActiveRulesetId } from "../modes/ruleset.js";
 import { MULTIPLAYER_LEVEL_IDS } from "../../shared/arenaPool.js";
 import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.js";
 
@@ -2542,6 +2543,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     button.addEventListener("click", () => {
       const url = new URL(window.location.href);
       if (button.dataset.rule === "blueLightSpecial") url.searchParams.set("rules", "blueLight");
+      else if (button.dataset.rule === "checkoutRush") url.searchParams.set("rules", "checkoutRush");
       else url.searchParams.delete("rules");
       window.history.replaceState(window.history.state, "", url);
       updateContextPanel("solo");
@@ -2555,18 +2557,19 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     const descEl = $("cr-context-desc");
     const arenaWrap = $("cr-context-arena");
     if (kickerEl) kickerEl.textContent = meta.kicker;
+    const rule = cmd === "solo" ? getActiveRulesetId("solo", pagerLevelId()) : "classic";
     if (soloRules) {
       soloRules.hidden = cmd !== "solo";
       if (cmd === "solo") {
-        const rule = getActiveRulesetId("solo");
         soloRules.querySelectorAll("button").forEach((button) => {
+          if (button.dataset.rule === "checkoutRush") button.hidden = !canPlayCheckout(pagerLevelId());
           button.setAttribute("aria-pressed", String(button.dataset.rule === rule));
         });
       }
     }
-    if (descEl) descEl.textContent = cmd === "solo" && getActiveRulesetId("solo") === "blueLightSpecial"
-      ? "Stay in the cyan ring to score. Ring-outs pay 0."
-      : meta.desc;
+    if (descEl) descEl.textContent = rule === "checkoutRush"
+      ? `Rams spill half. Bank at green. Bags score 1, steals ${STEAL_POINTS}, steals from the leader ${LEADER_STEAL_POINTS}. Full cart +1.`
+      : rule === "blueLightSpecial" ? "Stay in the cyan ring to score. Ring-outs pay 0." : meta.desc;
     if (arenaWrap) arenaWrap.hidden = !meta.arena;
     if (diffRow) diffRow.hidden = !meta.diff;
   }
@@ -2628,6 +2631,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   function updateArenaPager() {
     if (!levelRow) return;
+    if (cmdButtons[cmdIndex]?.dataset.cmd === "solo") updateContextPanel("solo");
     const btns = Array.from(levelRow.querySelectorAll(".cr-level-btn"));
     if (!btns.length) return;
     const shownId = pagerLevelId();

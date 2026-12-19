@@ -15,8 +15,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { getSharedDracoLoader } from "../loaders/sharedDracoLoader.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { CONFIG } from "../config.js";
-import { spawnTrashBurst } from "../effects.js";
-import { playGrocerySpill } from "../sfxSynth.js";
+import { playSpillFeedback } from "./spillFeedback.js";
 import { GROCERY_DEFINITIONS } from "./groceryDefinitions.js";
 import { publicUrl } from "../utils/publicUrl.js";
 import { peekPendingSpillEventId, recordBasketSpillEvent } from "./basketVisuals.js";
@@ -230,6 +229,15 @@ export function replayGroceries() {
 
 /** True after the first successful init (GLBs + pool live for the session). */
 let ready = false;
+
+// Borrow the normalized basket art for non-physical pickups. The caller owns
+// the instance buffer only. Geometry, materials and textures stay in this pool.
+export function createGroceryInstances(name, count) {
+  if (!ready || loadedGeometries.length !== MODEL_DEFS.length) return null;
+  const index = MODEL_DEFS.findIndex(def => def.name === name);
+  if (index < 0) return null;
+  return new THREE.InstancedMesh(loadedGeometries[index], loadedMaterials[index], count);
+}
 
 /** Coalesces concurrent init() calls (e.g. rapid level swaps during first load). */
 /** @type {Promise<void> | null} */
@@ -1297,10 +1305,7 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
       collectionId: "groceries",
       items: spawnedDiagItems,
     });
-    const linSpeed = Math.hypot(lvX, lvY, lvZ);
-    const spillIntensity = Math.min(0.35 + spawned / 10 + linSpeed / 30, 1.2);
-    spawnTrashBurst({ x: posX, y: posY, z: posZ }, spillIntensity, "grocery");
-    playGrocerySpill(spawned, spillIntensity);
+    playSpillFeedback({ x: posX, y: posY, z: posZ }, spawned, Math.hypot(lvX, lvY, lvZ));
   }
 }
 

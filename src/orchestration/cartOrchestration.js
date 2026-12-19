@@ -5,6 +5,7 @@ import { replayRecorder } from "../effects/replayTape.js";
 // Mechanical extract from main(); charge SFX + destroySessionCarts stay on teardown/bridge paths.
 
 import { noteSpill } from "../scoring/combatFeedback.js";
+import { getCheckoutRush } from "../modes/checkoutRound.js";
 import * as THREE from "three";
 import { CSS2DObject } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import { RAPIER, isRapierExclusive } from "../physics/rapierInstance.js";
@@ -1460,6 +1461,8 @@ function maybeTriggerNpcOpportunisticRamBoost(nowMs, npc) {
   }
 
   const netSlots = Netcode.getNetSlots();
+  const rush = getCheckoutRush();
+  const diff = getActiveAiDifficulty();
   let nearestTarget = null;
   let nearestTargetIndex = -1;
   let nearestD2 = Infinity;
@@ -1467,6 +1470,7 @@ function maybeTriggerNpcOpportunisticRamBoost(nowMs, npc) {
   for (let i = 0; i < allCarts.length; i += 1) {
     const o = allCarts[i];
     if (o === npc || !o?.body || o.respawnAtMs != null || o.isSuddenDeathSpectator) continue;
+    if (rush && !rush.canRamBoost(npc.slotIndex, i, diff)) continue;
     const op = o.body.translation();
     if (op.y < CONFIG.fall.yThreshold) continue;
     if (Simulation.isOnSpawnBooth(op) || Math.abs(op.y - p.y) > NPC_TARGET_MAX_VERTICAL_DELTA_M) continue;
@@ -1496,14 +1500,13 @@ function maybeTriggerNpcOpportunisticRamBoost(nowMs, npc) {
       edgeBias: Simulation.getEdgeVictimBias(op.x, op.z),
       botEdgeBias: Simulation.getEdgeVictimBias(p.x, p.z),
       dist,
-      difficulty: getActiveAiDifficulty(),
+      difficulty: diff,
       cfg: ncfg,
     }).commit;
     if (commit <= 0 || Math.random() >= commit) return;
   }
 
   const angleDeg = npcAimAngleDeg(npc, op);
-  const diff = getActiveAiDifficulty();
   const aimLimit = Math.max(
     12,
     getBoostAlignmentAngleDeg(ncfg.alignmentAngleDeg ?? 40, diff) + aimSlackDeg,

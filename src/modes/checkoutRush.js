@@ -1,0 +1,305 @@
+// MODE-02. One reusable token per grocery bag. Only its owner can bank or
+// spill it. Restocking moves the same token to its next floor spot.
+export const BAG_LIMIT = 3;
+export const STEAL_POINTS = 3;
+export const LEADER_STEAL_POINTS = 4;
+const PICKUP_RADIUS = 2.25;
+const SPILL_RADIUS = 2.65;
+const RESTOCK_SECONDS = 4;
+// At 20 m/s the attacker covers 3.6 m from first contact to touchdown.
+export const DROP_SECONDS = 0.18;
+
+function distance2(a, b) {
+  return (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+}
+
+/** @param {ReturnType<typeof import("../levels/checkoutLayout.js").cartRaveCheckout>} layout */
+export function createCheckoutRush({ checkout, homes, drop }) {
+  const bags = homes.map(home => ({
+    home, spot: home, x: home.x, z: home.z, owner: -1, former: -1, stolen: false, leaderDrop: false,
+    ready: 0, fromX: 0, fromZ: 0,
+  }));
+  const slots = Array.from({ length: 4 }, () => ({
+    load: 0, pos: null, vx: 0, vz: 0, message: "", until: 0, cue: "",
+  }));
+  const cutoff = { x: 0, z: 0, intercept: true };
+  const state = {
+    checkout, bags, slots, time: 0, pursued: -1, chaser: -1, pursuitSince: 0,
+    step, spill, target, nearestBag, bankValue, canRamBoost,
+  };
+  // Reuse the award batch. The store consumes it synchronously.
+  /** @type {Array<[number, number]>} */
+  const awards = [];
+
+  function notify(slot, message, cue = "") {
+    slot.message = message;
+    slot.cue = cue;
+    slot.until = state.time + 1.35;
+  }
+
+  function restock(bag, banked = false) {
+    bag.owner = bag.former = -1;
+    bag.stolen = bag.leaderDrop = false;
+    if (banked && bag.home.alternate) {
+      bag.spot = bag.spot === bag.home ? bag.home.alternate : bag.home;
+    }
+    bag.x = bag.spot.x;
+    bag.z = bag.spot.z;
+    bag.ready = state.time + RESTOCK_SECONDS;
+  }
+
+  // Called only for a host-credited ram, before this step's pickup and bank.
+  function spill(index, pos, scores = null) {
+    const slot = slots[index];
+    if (!slot?.load || !pos) return 0;
+    // Lock the reward at impact. A tie has no sole leader.
+    const leader = !!scores && slots.every((_, i) => i === index || scores[index] > scores[i]);
+    const count = Math.ceil(slot.load / 2);
+    let released = 0;
+    for (const bag of bags) {
+      if (bag.owner !== index) continue;
+      const landing = drop(pos.x, pos.z, released, count);
+      bag.fromX = pos.x;
+      bag.fromZ = pos.z;
+      bag.x = landing.x;
+      bag.z = landing.z;
+      bag.owner = -1;
+      bag.former = index;
+      bag.stolen = false;
+      bag.leaderDrop = leader;
+      bag.ready = state.time + DROP_SECONDS;
+      if (++released === count) break;
+    }
+    slot.load -= released;
+    notify(slot, `SPILLED ${released}`, "spill");
+    return released;
+  }
+
+  function available(bag, index) {
+    return bag.owner < 0 && state.time >= bag.ready
+      && (bag.former !== index || state.time >= bag.ready + 0.85);
+  }
+
+  function nearestBag(index, pos = slots[index]?.pos) {
+    if (!pos) return null;
+    let nearest = null;
+    for (const bag of bags) {
+      if (!available(bag, index)) continue;
+      if (!nearest || distance2(pos, bag) < distance2(pos, nearest)) nearest = bag;
+    }
+    return nearest;
+  }
+
+  // The HUD and the host price the same load. Steals never stack on a token.
+  function bankValue(index) {
+    const load = slots[index]?.load;
+    if (!load) return 0;
+    let points = load + (load === BAG_LIMIT ? 1 : 0);
+    for (const bag of bags) {
+      // The load already includes one base point per bag.
+      if (bag.owner === index && bag.stolen) points += (bag.leaderDrop ? LEADER_STEAL_POINTS : STEAL_POINTS) - 1;
+    }
+    return points;
+  }
+
+  // Send one nearby bot across an incoming delivery. Prefer the leader,
+  // but stay in the fight when another cart offers a closer steal.
+  function assignChase(carts, scores, difficulty) {
+    const previous = state.chaser;
+    const lastCarrier = state.pursued;
+    state.chaser = state.pursued = -1;
+    if (!scores || difficulty === "easy") return;
+    const top = Math.max(scores[0], scores[1], scores[2], scores[3]);
+    const hard = difficulty === "hard";
+    let best = Infinity;
+    for (let i = 0; i < slots.length; i++) {
+      const carrier = slots[i];
+      if (!carrier.pos || !carrier.load) continue;
+      const toBank = Math.sqrt(distance2(carrier.pos, checkout));
+      if (toBank < checkout.radius + 0.5 || toBank > 22) continue;
+      // Lead a moving cart by a fraction of a second. Clamp launch speeds
+      // and never aim past the boundary of the checkout.
+      const speed = Math.hypot(carrier.vx, carrier.vz);
+      const dx = checkout.x - carrier.pos.x;
+      const dz = checkout.z - carrier.pos.z;
+      // Take the inside line while a Hard rival turns back with a bag.
+      const turningAway = hard && carrier.vx * dx + carrier.vz * dz < 0;
+      const seconds = turningAway ? 0 : Math.min(hard ? 0.19 : 0.15, 4 / Math.max(speed, 1));
+      const inside = turningAway ? 6 : 1.5;
+      const reach = toBank - checkout.radius - 0.5;
+      const advance = Math.min(1, reach / (speed * seconds + inside));
+      const x = carrier.pos.x + advance * (carrier.vx * seconds + dx * inside / toBank);
+      const z = carrier.pos.z + advance * (carrier.vz * seconds + dz * inside / toBank);
+      const priority = (scores[i] === top && top > 0 ? 5 : 0) + carrier.load;
+      for (let j = 0; j < slots.length; j++) {
+        const bot = slots[j];
+        if (j === i || !carts[j]?.aiPersonality || !bot.pos || bot.load > 1) continue;
+        if (bot.load && distance2(bot.pos, checkout) < (checkout.radius + 2) ** 2) continue;
+        const distance = Math.hypot(bot.pos.x - x, bot.pos.z - z);
+        // A Hard bot with cargo only attacks along its delivery route.
+        if (hard && bot.load && distance + Math.hypot(x - checkout.x, z - checkout.z)
+          > Math.sqrt(distance2(bot.pos, checkout)) + 3) continue;
+        // Stay committed across small changes in distance. Prefer empty carts.
+        const committed = previous === j && lastCarrier === i;
+        const cost = distance + 2 * bot.load - priority - (committed ? 4 : 0);
+        if (distance > Math.min(hard ? 17 : 14, toBank + 3) || cost >= best) continue;
+        best = cost;
+        state.pursued = i;
+        state.chaser = j;
+        cutoff.x = x;
+        cutoff.z = z;
+      }
+    }
+  }
+
+  function canRamBoost(index, victim, difficulty) {
+    const load = slots[index]?.load;
+    if (index === victim || !(slots[victim]?.load > 0)) return false;
+    if (difficulty === "easy") return load === 0 && slots[victim].load === BAG_LIMIT;
+    if (index === state.chaser) return victim === state.pursued && load <= 1;
+    return load === 0 || (difficulty === "hard" && load === 1 && slots[victim].load >= 2);
+  }
+
+  // Race a rival to a pickup only if the bot can reach it in time.
+  function contested(slot, bag, distance, hard) {
+    if (distance > (hard ? 16 : 12)) return false;
+    for (const rival of slots) {
+      if (rival === slot || !rival.pos || rival.load === BAG_LIMIT) continue;
+      const dx = bag.x - rival.pos.x;
+      const dz = bag.z - rival.pos.z;
+      const gap = Math.hypot(dx, dz);
+      if (gap > 13 || distance > gap + (hard ? 3 : 1)) continue;
+      if (dx * rival.vx + dz * rival.vz > gap * 6) return true;
+    }
+    return false;
+  }
+
+  // Keep the existing bot steering and pit avoidance. Only choose the goal.
+  function target(index, difficulty = "medium", personality = "") {
+    const slot = slots[index];
+    if (!slot?.pos) return null;
+    const easy = difficulty === "easy";
+    const hard = difficulty === "hard";
+    if (!easy && index === state.chaser && slots[state.pursued]?.load) return cutoff;
+    const reaction = easy ? 1.2 : hard ? 0 : 0.35;
+    const hunter = personality === "aggressor" || personality === "lurker";
+    const toBank = Math.sqrt(distance2(slot.pos, checkout));
+    if (slot.load === BAG_LIMIT || (slot.load && toBank < checkout.radius + 2)) return checkout;
+
+    // Compare whole routes. A nearby bag behind the cart must not hide one
+    // on the way home. Scavengers take a wider line for a full basket.
+    const detour = personality === "scavenger" ? (hard ? 6 : 4) : hunter ? 2 : 3;
+    let best = Infinity;
+    let pickup = null;
+    for (const bag of bags) {
+      if (!available(bag, index)) continue;
+      // Allow time to notice a new bag before changing course. Contact
+      // always collects it immediately, whatever the difficulty.
+      if (bag.ready > 0 && state.time < bag.ready + reaction) continue;
+      const steal = bag.former >= 0 && bag.former !== index;
+      const distance = Math.sqrt(distance2(slot.pos, bag));
+      if (slot.load) {
+        const remaining = Math.sqrt(distance2(bag, checkout));
+        const allowance = easy ? 1 : detour + (steal ? 3 : 0);
+        if (remaining >= toBank || distance + remaining > toBank + allowance) continue;
+      }
+      let cost = distance;
+      // Price the return trip too. A short trip can beat a closer pickup
+      // on the far side of the pit. Keep close-range steals attractive.
+      if (hard && !slot.load) cost += 0.65 * Math.max(0, Math.sqrt(distance2(bag, checkout)) - checkout.radius);
+      if (steal && !easy) cost *= bag.leaderDrop ? 0.25 : 0.5;
+      else if (!easy && !slot.load && contested(slot, bag, distance, hard)) cost *= hard ? 0.4 : 0.6;
+      if (cost >= best) continue;
+      best = cost;
+      pickup = bag;
+    }
+    if (slot.load) return pickup ?? checkout;
+
+    // Compare opportunistic attacks with the outbound leg of the route.
+    if (hard && pickup) best = Math.min(best, Math.sqrt(distance2(slot.pos, pickup)));
+    // A full cart can spill two bags. Even a collector will break off
+    // for that chance, but easy bots stick to short chases.
+    let intercept = null;
+    for (const other of slots) {
+      if (!other.load || !other.pos) continue;
+      const full = !easy && other.load === BAG_LIMIT;
+      const range = easy ? 5 : hunter || hard || full ? 14 : 9;
+      const distance = Math.sqrt(distance2(slot.pos, other.pos));
+      const cost = distance / (full ? 2.5 : Math.sqrt(other.load)) * (hunter && !easy ? 0.7 : 1);
+      if (distance > range || cost >= best) continue;
+      best = cost;
+      intercept = other.pos;
+    }
+    if (intercept && (hard || (!easy && personality === "lurker"))) {
+      const lead = Math.min(0.4, 3 / Math.sqrt(distance2(intercept, checkout)));
+      return {
+        x: intercept.x + (checkout.x - intercept.x) * lead,
+        z: intercept.z + (checkout.z - intercept.z) * lead,
+      };
+    }
+    return intercept ?? pickup ?? checkout;
+  }
+
+  function step(carts, dt, scores = null, difficulty = "medium") {
+    state.time += dt;
+    awards.length = 0;
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
+      const cart = carts?.[i];
+      const pos = cart?.body?.translation();
+      const lost = !pos || cart.respawnAtMs != null || cart.isSuddenDeathSpectator
+        || cart.isShattering || pos.y < -2;
+      const previous = slot.pos;
+      slot.pos = !lost && pos.y >= 0 && pos.y <= 2.6 ? pos : null;
+      slot.vx = previous && slot.pos && dt > 0 ? (slot.pos.x - previous.x) / dt : 0;
+      slot.vz = previous && slot.pos && dt > 0 ? (slot.pos.z - previous.z) / dt : 0;
+      if (lost && slot.load) {
+        for (const bag of bags) if (bag.owner === i) restock(bag);
+        notify(slot, `LOST ${slot.load}`);
+        slot.load = 0;
+      }
+    }
+    for (const bag of bags) {
+      if (bag.owner >= 0) continue;
+      // An abandoned spill must not starve the rest of the arena.
+      if (bag.former >= 0 && state.time >= bag.ready + 12) {
+        restock(bag);
+        continue;
+      }
+      let winner = -1;
+      let best = Infinity;
+      const radius = bag.former >= 0 ? SPILL_RADIUS : PICKUP_RADIUS;
+      for (let i = 0; i < slots.length; i++) {
+        const slot = slots[i];
+        if (!slot.pos || slot.load >= BAG_LIMIT || !available(bag, i)) continue;
+        const d = distance2(slot.pos, bag);
+        if (d <= radius ** 2 && d < best) {
+          best = d;
+          winner = i;
+        }
+      }
+      if (winner < 0) continue;
+      const slot = slots[winner];
+      slot.load++;
+      bag.owner = winner;
+      bag.stolen = bag.former >= 0 && bag.former !== winner;
+      if (!bag.stolen) bag.leaderDrop = false;
+      notify(slot, bag.leaderDrop ? "LEADER STEAL" : bag.stolen ? "BAG STOLEN" : "BAG COLLECTED", "pickup");
+      bag.former = -1;
+    }
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
+      if (!slot.load || !slot.pos || distance2(slot.pos, checkout) > checkout.radius ** 2) continue;
+      const points = bankValue(i);
+      awards.push([i, points]);
+      notify(slot, `BANKED +${points}`, "bank");
+      for (const bag of bags) if (bag.owner === i) restock(bag, true);
+      slot.load = 0;
+    }
+    const previous = state.pursued;
+    assignChase(carts, scores, difficulty);
+    if (state.pursued !== previous) state.pursuitSince = state.time;
+    return awards;
+  }
+  return state;
+}

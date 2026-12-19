@@ -36,8 +36,7 @@ import {
 } from "../../shared/baskets.js";
 import { GROCERY_DEFINITIONS } from "./groceryDefinitions.js";
 import { raveGltfTuning } from "../stores/cartTuningStore.js";
-import { spawnTrashBurst } from "../effects.js";
-import { playGrocerySpill } from "../sfxSynth.js";
+import { playSpillFeedback } from "./spillFeedback.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 
 /** @type {GLTFLoader | null} */
@@ -1295,10 +1294,7 @@ export function triggerThemedBasketSpill({
   if (!scene || !cached) {
     // * Asset not cached yet — still trigger sound/particles and kick off prefetch.
     if (pos) {
-      const linSpeed = Math.hypot(lvX, lvY, lvZ);
-      const spillIntensity = Math.min(0.35 + count / 10 + linSpeed / 30, 1.2);
-      spawnTrashBurst(pos, spillIntensity, "grocery");
-      playGrocerySpill(count, spillIntensity);
+      playSpillFeedback(pos, count, Math.hypot(lvX, lvY, lvZ));
     }
     if (scene) prefetchBasketModel(resolvedId);
     return true;
@@ -1490,9 +1486,7 @@ export function triggerThemedBasketSpill({
   // * Match GroceryPool's local spill feedback (particles + procedural clatter).
   const fxPos = { x: originX, y: originY, z: originZ };
   const feedbackCount = detachedItems.length > 0 ? detachedItems.length : count;
-  const spillIntensity = Math.min(0.35 + feedbackCount / 10 + impactSpeed / 30, 1.2);
-  spawnTrashBurst(fxPos, spillIntensity, "grocery");
-  playGrocerySpill(feedbackCount, spillIntensity);
+  playSpillFeedback(fxPos, feedbackCount, impactSpeed);
 
   return true;
 }

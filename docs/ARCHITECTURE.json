@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-19T22:02:04.094Z",
-    "commit": "f3eb43ac"
+    "at": "2026-12-19T23:05:44.701Z",
+    "commit": "c5791cbe"
   },
-  "source_digest": "f91239c3",
+  "source_digest": "a9e79987",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -109,13 +109,17 @@
         "src/gameLoop.js",
         "src/modes/blueLightSpecial.js",
         "src/modes/blueLightVisuals.js",
+        "src/modes/checkoutArt.js",
+        "src/modes/checkoutRound.js",
+        "src/modes/checkoutRush.js",
+        "src/modes/checkoutVisuals.js",
         "src/modes/ruleset.js",
         "src/regulation.js",
         "src/roundClock.js",
         "src/utils/frameBudget.js",
         "src/utils/podiumEndLatch.js"
       ],
-      "file_count": 12,
+      "file_count": 16,
       "edges": [
         {
           "to": "physics-simulation",
@@ -335,6 +339,7 @@
         "src/levels/arenaReactiveLights.js",
         "src/levels/backroomsSupermarket.js",
         "src/levels/checkoutFinish.js",
+        "src/levels/checkoutLayout.js",
         "src/levels/checkoutMarket.js",
         "src/levels/classicRecord.js",
         "src/levels/index.js",
@@ -360,7 +365,7 @@
         "src/levels/zoneCandidates.js",
         "src/sceneExtras.js"
       ],
-      "file_count": 29,
+      "file_count": 30,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -430,6 +435,7 @@
         "src/effects/basketVisuals.js",
         "src/effects/beatClock.js",
         "src/effects/billboard.js",
+        "src/effects/cameraView.js",
         "src/effects/cinematicImpacts.js",
         "src/effects/crowd.js",
         "src/effects/finalReceipt.js",
@@ -451,12 +457,13 @@
         "src/effects/ramBoostStreaks.js",
         "src/effects/replayStage.js",
         "src/effects/replayTape.js",
+        "src/effects/spillFeedback.js",
         "src/effects/stage.js",
         "src/effects/victoryPodium.js",
         "src/effects/visuals.js",
         "src/effects/waterDeathFx.js"
       ],
-      "file_count": 32,
+      "file_count": 34,
       "edges": [
         {
           "to": "rendering-and-postfx",

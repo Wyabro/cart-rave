@@ -169,6 +169,17 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
    position, per-slot presence ms and next-award thresholds — attach those numbers to any
    "I was in the zone and got nothing" report.
 
+### Checkout Rush · MODE-02 local Solo
+
+1. On localhost select Cart Rave, Checkout Rush and Solo. Drive over a gold bag. Check the arrow, the basket and the bag count. Listen for the pickup sound.
+2. Check the value beside CHECKOUT. Bank one ordinary bag for one point. Bank three ordinary bags for four points. Listen for the bell. Drive through again with an empty cart.
+3. Ram a loaded bot. Check that one, two and three bags drop one, one and two respectively. Steal a bag from a pink ring. Bank it for three points or add two ordinary bags for six points. Check the value after a spill. Compare the time to steal and the bot attacks on Easy, Medium and Hard.
+4. Fall with a load. Check that the banked score stays and the new basket starts empty. Try Play Again and check steering with a controller. Leave Friends and other arenas for a later test.
+5. Repeat the two shortest trips. Check that the bags alternate between the short and wide routes after delivery. Watch for BOT IN PURSUIT on Medium and Hard. Try changing direction before checkout. Check that a bot can challenge a one-bag delivery and that you can evade it.
+6. Ram the sole leader. Look for the large cyan ring. Steal the bag and bank it for four points. Check if this gives you a reason to chase the leader. Compare a tie for first, when a stolen bag pays three.
+7. Open the [local Hard challenge](src/modes/README.md#checkout-rush--cart-rave-solo-test) with Easy saved. Check the difficulty at the start. Return to the menu and check that Easy remains selected.
+8. On Hard, compare collecting ordinary bags, taking loose bags and chasing carriers. Check if the scanner shows a delivery clearly. Compare the sound and sparks on an empty cart hit with Classic. Ram a full cart near checkout. Listen for one clatter. Follow the marked bag through the flying groceries during a turn. Check for a blocked camera. With reduced motion, check that the scanner stays still and the extra groceries stay in the bag.
+
 ## G · Camera and graphics review
 
 1. Use the [branch list](TASKS.md#branch-evidence) to identify the build. Test CAM-01 with CINE-09 on the integration branch. Record the commit. Use a physical controller. Check basket vibration above 60 fps, fast turns, a side hit, wall clearance, a fall and the first second after a respawn. Repeat with Steady Camera. Stop for discomfort. On two PCs, compare a guest wall hit with a landing. In a three-way tie, eliminate the host. Both spectators must see a surviving driver after the explosion. Check control after Play Again.
@@ -180,6 +191,40 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 7. Compare High and Ultra from the driving camera. After a fall, check the paint, glasses and face. Record the map and time of each pause during the first boost, a spill or a return to play. Include Sundial Station, Cart Rave, Night Shift, Red Rock Rim and The Storerooms. On Cart Rave, note when a Breakfast of Champions basket fills. On Red Rock Rim, note the first return of each bot.
 
 Record build, controller, hardware, resolution, renderer, actual tier and route. Keep each failed check open in [TASKS.md](TASKS.md#open-issues).
+
+### CAM-02 · Rival carts
+
+**Angle and visibility update · 2026-12-19.** Cart Rave now uses the Sundial angle limit for drivers and spectators. A rival that blocked the center line stays translucent for up to 90 ms after it clears that line. The effect ends sooner when the rival moves away. The respawn fade, Steady Camera and driving controls are unchanged.
+
+Codex self-review repeated the round 2 route on Hard with the standard camera, automated keyboard input, High WebGL and no concurrent video encoding. Round 4 reached the podium with 14 points. The camera stayed above the floor during all five checkout groups and the rest of the drive. The player stayed visible during 21 crossings, including two with simultaneous rivals. Close hits can still bring the player's wheels near the lens. All five respawns showed movement during the fade. The longest frame gap across the five returns was 25 ms. The earlier 151 ms gap did not recur.
+
+The angle test used the recorded vertical direction and timing of four round 2 hits at a fixed driving height. All four dipped below the floor with the earlier setting. None did with the limit. This check isolates tilt and does not recreate collision physics. Saved positions from Classic, Blue Light and Checkout Rush still covered all 31 original obstructions. Local clips and full rounds are in `.diag-captures/angle-review.html`. See `pack-4/metrics.json`, `pack-4/change.json` and `angle-profile.json` in the same directory.
+
+**Hard playtest on `68ab397c` · 2026-12-19.** Codex self-review used automated keyboard inputs in three full Cart Rave Solo rounds on High WebGL at 1280 × 720. Each round reached the timer and podium. The driver chased carriers in round 1 and intercepted them at checkout in rounds 2 and 3. The latter two routes also took deliberate risks at the pit. The probes only observed gameplay. A group means the player was inside checkout with at least two rivals within 5 m of the player and 6 m of the checkout center. Gaps up to 250 ms count as one encounter.
+
+| Round | Camera | Player points | Groups | Driving camera below floor | Respawns |
+|---|---|---:|---:|---:|---:|
+| 1 | Standard | 63 | 3 | 2 | 3 |
+| 2 | Standard | 14 | 2 | 4 | 14 |
+| 3 | Steady | 13 | 3 | 0 | 8 |
+
+- **Main issue.** After checkout impacts the standard camera followed the cart nose up. The view went below floor height for 0.27 to 0.66 s while the player was still above the deck. See round 1 at 63.3 s and round 2 at 98.7 s. Steady Camera kept the ring visible even during a roll. Hits differed between rounds. Try the existing Sundial upward angle limit on Cart Rave before changing ordinary driving.
+- **Rivals.** All 442 frames with detected obstructions showed translucent geometry. The player stayed visible. At 62.8 s in round 2 the blue cart became solid while it still filled much of the screen. The center line alone can clear too early. At 25.8 s in round 3 two rivals crossed the line together.
+- **Respawn.** The cart moved in the first 100 ms of each fade. Median fade time was 260 ms. The timer ended the last round 2 fade early. One round 3 return had a 151 ms frame gap while another video was encoding. Other returns had gaps of 32 ms or less. Repeat under isolated load before assigning a cause.
+
+Local recordings, slow motion and full rounds are in `.diag-captures/pack-review.html`. See `.diag-captures/pack-{1,2,3}/metrics.json` for timestamps. Controller, Friends and independent review remain open.
+
+1. In Cart Rave Solo, take a rear hit in Classic, Blue Light Special and Checkout Rush. Turn through a group at checkout. Check that the floor stays in view when the cart tips back. You should see your cart through the rival's frame. The rival should keep its color and get fainter near the lens. Its normal finish and cargo should return as it passes. Carts beside and ahead of you should stay solid.
+2. Drive off the edge. Hold the throttle through respawn. Check that the death view fades into the live driving view and that you can steer at once. Try a controller, Steady Camera and reduced motion.
+3. In Friends Classic or Blue Light, check the guest view during a close pass and respawn. Check the followed driver during Sudden Death. Leave the separate CAM-01 candidate on its own branch.
+
+Codex self-review on 2026-12-19 covered six controlled rival positions per Solo mode in Chrome. Checkout Rush used High WebGL, Classic used Ultra WebGPU and Blue Light used Low WebGL with Steady Camera. Across 427 frames, the renderer showed translucent rivals in all 189 cases that blocked the view. The player stayed visible. No rival stayed translucent after it passed. The translucent model omits the grocery batches. Normal cart materials stay intact.
+
+Three controlled falls covered the same modes. The Checkout Rush camera moved about 51 m at respawn. The death view faded over the live spawn view for 260 ms. The cart moved under keyboard input during the fade. Reduced motion took 140 ms in Blue Light. See the local `.diag-captures/camera-review.html`, `cam-pane-*` and `cam-respawn-*` captures and [camera view tests](tests/effects/cameraView.test.js). The checks cover visibility and timing of the fade. They do not measure sustained frame rates.
+
+Earlier test on `411a2ded` used Chrome at 1280 × 720. Before the fix, three 78-second drives recorded 21 obstructed frames in Classic, nine in Checkout Rush and one in Blue Light. A geometric check against those saved positions cleared all 31. After the change, three Hard keyboard drives had 30,957 visible follow frames. In 71 frames, 74 rival models crossed the line to the player. That build hid all 74. The simplified body bounds also covered some near misses. Every group of hidden frames ended with a clear view. The longest group lasted about 0.21 s.
+
+Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera and Ultra WebGPU. They covered the lens, mid-distance, a side pass, a cart ahead, a second obstruction and recovery. These concurrent runs checked visibility only. Local traces and views are in `.diag-captures/cam-{traffic-before,fixed-traffic,before,fixed-high,fixed-low,fixed-ultra}-*`. Use `.diag-captures/obstruction-trace.mjs` for the saved positions and [camera tests](tests/input/cameraBlockers.test.js) for repeatable cases.
 
 ## H · Shift Cups
 

@@ -25,6 +25,7 @@ import { ChallengeTracker } from "./stores/challengeStore.js";
 import { UnlockTracker } from "./stores/unlockStore.js";
 import { FREE_LEVEL } from "./unlockConfig.js";
 import { getCurrentLevelId } from "./levels/levelManager.js";
+import { getActiveRulesetId } from "./modes/ruleset.js";
 import { clamp } from "./utils.js";
 import { playCartDeath } from "./audioManager.js";
 import { recordDiagEvent } from "./utils/diagnostics.js";
@@ -4360,7 +4361,13 @@ export function adoptRoomLevelAsHost(levelId) {
  */
 export function adoptRoomAiDifficultyAsHost(mode) {
   const stored = settingsStore.getState().aiDifficulty;
-  const resolved = resolveRoomDifficulty(mode === "testdrive" ? "solo" : mode, stored);
+  let resolved = resolveRoomDifficulty(mode === "testdrive" ? "solo" : mode, stored);
+  // A direct local Checkout Rush link can select a challenge for this run.
+  // Solo launched from the menu has a unique room id and uses the saved pick.
+  if (mode === "solo" && getActiveRulesetId(mode, getCurrentLevelId()) === "checkoutRush") {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("room") === "solo") resolved = normalizeDifficulty(params.get("difficulty"), resolved);
+  }
   authoritativeRoomAiDifficulty = resolved;
   setActiveAiDifficulty(resolved);
 }

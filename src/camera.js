@@ -709,3 +709,84 @@ export function endDeathCamera(camera) {
 export function getCameraMode(camera) {
   return camera?.userData?.cameraMode || CameraMode.FOLLOW;
 }
+
+/** @param {string} levelId */
+export function shouldLimitCameraPitch(levelId) {
+  return levelId === "zanzibar" || levelId === "classicRecord";
+}
+
+// Measured in cart-root metres. Match the tilted basket, rear handle and wheel
+// rows separately so a view over the rim or between wheels can stay clear.
+const cartBounds = [
+  new THREE.Box3(new THREE.Vector3(-.87, -.5, -1.32), new THREE.Vector3(.87, .95, 1.19)),
+  new THREE.Box3(new THREE.Vector3(-.9, .95, .96), new THREE.Vector3(.9, 1.26, 1.29)),
+  new THREE.Box3(new THREE.Vector3(-1.14, -1.4, -1.24), new THREE.Vector3(-.43, -.37, 1.24)),
+  new THREE.Box3(new THREE.Vector3(.43, -1.4, -1.24), new THREE.Vector3(1.14, -.37, 1.24)),
+];
+const cargoBounds = new THREE.Box3(new THREE.Vector3(-.75, .94, -.8), new THREE.Vector3(.75, 1.29, .8));
+const toCart = new THREE.Matrix4();
+const sight = new THREE.Ray();
+const contact = new THREE.Vector3();
+const blockerHoldMs = 90;
+const blockerExitRadius = 2.8;
+
+/** @param {THREE.Box3} box @param {number} lengthSq */
+function blocksView(box, lengthSq) {
+  return box.containsPoint(sight.origin) ||
+    (sight.intersectBox(box, contact) !== null && contact.distanceToSquared(sight.origin) < lengthSq);
+}
+
+/**
+ * Use the actual smoothed eye and the synced meshes, including remote interpolation.
+ * The renderer restores only these roots after drawing this frame.
+ * @param {THREE.PerspectiveCamera} camera
+ * @param {Array<{mesh?: THREE.Object3D, lifeCargoPoints?: number} | null>} carts
+ * @param {THREE.Object3D[]} hidden
+ * @param {number} [now] Monotonic render time in milliseconds.
+ */
+export function hideCameraBlockers(camera, carts, hidden, now = performance.now()) {
+  const follow = camera.userData.followState;
+  const target = carts[follow?.slot]?.mesh;
+  if (camera.userData.cameraMode !== CameraMode.FOLLOW || !target?.visible) {
+    if (follow) follow.blockerUntil = null;
+    return;
+  }
+  if (!follow.blockerUntil || follow.blockerSlot !== follow.slot) {
+    follow.blockerSlot = follow.slot;
+    follow.blockerUntil = new WeakMap();
+  }
+  const until = follow.blockerUntil;
+  const segment = camera.position.distanceTo(target.position);
+  for (const cart of carts) {
+    const mesh = cart?.mesh;
+    if (!mesh || mesh === target) continue;
+    // Skip distant rivals before inverting their transforms.
+    if (!mesh.visible || camera.position.distanceToSquared(mesh.position) > (segment + 3) ** 2) {
+      until.delete(mesh);
+      continue;
+    }
+    // Transform the finite camera-to-driver segment into the rival's frame
+    // so the test follows its tilt without scanning any model geometry.
+    toCart.copy(mesh.matrixWorld).invert();
+    sight.origin.copy(camera.position).applyMatrix4(toCart);
+    sight.direction.copy(target.position).applyMatrix4(toCart).sub(sight.origin);
+    const lengthSq = sight.direction.lengthSq();
+    if (lengthSq < 1e-8) continue;
+    sight.direction.normalize();
+    let blocked = (cart.lifeCargoPoints ?? 0) > 0 && blocksView(cargoBounds, lengthSq);
+    for (let i = 0; !blocked && i < cartBounds.length; i++) blocked = blocksView(cartBounds[i], lengthSq);
+    if (blocked) until.set(mesh, now + blockerHoldMs);
+    else {
+      // A tumbling basket can still fill the screen after its wheels clear
+      // the center line. Only extend a real hit, and only near that segment.
+      if (now >= (until.get(mesh) ?? 0)) continue;
+      const along = THREE.MathUtils.clamp(-sight.origin.dot(sight.direction), 0, Math.sqrt(lengthSq));
+      if (sight.at(along, contact).lengthSq() > blockerExitRadius ** 2) {
+        until.delete(mesh);
+        continue;
+      }
+    }
+    hidden.push(mesh);
+    mesh.visible = false;
+  }
+}
