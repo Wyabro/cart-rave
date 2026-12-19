@@ -557,6 +557,16 @@ export function initRooftop(scene, world, config) {
         if (nearInner !== farInner) entryTriangles.push(nearInner, next + column, farInner);
       }
     }
+    // Reflect the bank onto the wall side. Weld it to the opposite ramp
+    // edge and reverse winding so both driving surfaces face up.
+    const bankSize = vertices.length / 3 - entryStart;
+    const opposite = index => index < entryStart ? index + 1 : index + bankSize;
+    for (let i = entryStart * 3, end = vertices.length; i < end; i += 3) {
+      vertices.push(2 * ramp.x - vertices[i], vertices[i + 1], vertices[i + 2]);
+    }
+    for (let i = 0, end = entryTriangles.length; i < end; i += 3) {
+      entryTriangles.push(opposite(entryTriangles[i]), opposite(entryTriangles[i + 2]), opposite(entryTriangles[i + 1]));
+    }
     indices.push(...entryTriangles);
     const entryGeometry = new THREE.BufferGeometry();
     entryGeometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
@@ -589,6 +599,30 @@ export function initRooftop(scene, world, config) {
     const guardIndex = STAGE_RAMP_GUARD_SEGMENT;
     const guardZ = zAt(guardIndex);
     const guardHeight = ramp.heights[guardIndex] - STAGE_RAMP_THICKNESS;
+    // Close the low pinch point under both banks. Follow the actual profile
+    // below the driving surface, including its taper down to the roof.
+    const guardVertices = [];
+    const guardIndices = [];
+    for (const side of [-1, 1]) {
+      const start = guardVertices.length / 3;
+      for (let column = 0; column <= entryColumns; column++) {
+        const x = ramp.x + side * (ramp.halfWidth + entryWidth * (1 - column / entryColumns));
+        const top = Math.max(0, ramp.heights[guardIndex] * weights[column] - STAGE_RAMP_THICKNESS);
+        const i = start + column * 2;
+        guardVertices.push(x, 0, guardZ, x, top, guardZ);
+        if (top > 0) {
+          guardIndices.push(i - 2, i, i + 1);
+          if (guardVertices[(i - 1) * 3 + 1] > 0) guardIndices.push(i - 2, i + 1, i - 1);
+        }
+      }
+    }
+    const bankGuard = RAPIER.ColliderDesc.trimesh(
+      new Float32Array(guardVertices), new Uint32Array(guardIndices),
+    ).setFriction(rampGuardSurface.friction)
+      .setFrictionCombineRule(minCombine)
+      .setRestitution(rampGuardSurface.restitution);
+    rampGuardHandles.push(world.createCollider(bankGuard, body).handle);
+
     const guardDepth = 0.18;
     addBox(root, world, {
       x: ramp.x, y: guardHeight / 2, z: guardZ,

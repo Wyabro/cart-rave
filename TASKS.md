@@ -127,11 +127,11 @@ The commits identify the tested changes. Verify ancestry before use. A branch re
 | CAM-01 | codex/cam01-spectator | 056660eb | [Follow-up to d0f7d75f](docs/planning/camera-arena-review.md#cam-01) | Fixed spectator targets and guest impact type. 13 live checks and 3,219 tests passed. Review comfort and later cinematic changes before integration. |
 | GFX-REG | codex/arena-regressions | 22e61858 | [Six driving comparisons](docs/planning/camera-arena-review.md#gfx-reg) | Hold the combined patch. Keep the current crowd and blind detail. Sundial Medium stalls did not repeat. |
 | GFX-ROOM | codex/gfx-room-friends | 0287dd24 | [Friends checks](docs/planning/camera-arena-review.md#gfx-room) | Test tools only. Timing remains open. |
-| NIGHT-RAMP-01 | codex/arena-art-review | 153046de | docs/planning/night-ramp-fix.md | 80/80 routes and 12/12 guards on this candidate. Check physical controls. |
+| NIGHT-RAMP-01 | codex/arena-art-review | 153046de | [Ramp fix](docs/planning/night-ramp-fix.md) | 80/80 routes and 12/12 guards on this candidate. Check physical controls. |
 | ARENA-ART-REVIEW | codex/arena-art-review | c5d38f0a | docs/planning/arena-review-5f03ecf3.md | Five arenas and eight baskets on one PC. Check real devices. |
 | GFX-ROOM / mid61 | codex/mid61 | 0d880bae | docs/planning/gfx-room-hud.md | Neither 61 s gap repeated. See the later full-round checks above. |
 | STEAM-PLAY | codex/arena-coverage | 9f7095cf | TASKS.md | Integrated for PLAYTEST-01. Focus, saves, updates, controller return and [Blue Light award tests](docs/planning/friends-rules.md). Check physical devices. |
-| STEAM-STORE | codex/store-licenses | cf64a820 | docs/planning/store-media.md | Credits, notices and five screenshots. Verify rights before submission. |
+| STEAM-STORE | codex/store-licenses | cf64a820 | [Desktop notices and media](docs/planning/store-media.md) | Credits, notices and five screenshots. Verify rights before submission. |
 
 ### Open issues
 

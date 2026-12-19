@@ -1839,8 +1839,7 @@ function getRampTravelVelocityY(pos, velocity) {
   if (!ramps) return 0;
   for (const ramp of ramps) {
     const run = ramp.crestZ - ramp.toeZ;
-    const inward = -Math.sign(run);
-    const lateralOffset = (pos.x - ramp.x) * inward;
+    const lateralOffset = Math.abs(pos.x - ramp.x);
     const progress = (pos.z - ramp.toeZ) / run;
     if (progress < 0 || progress > 1) continue;
     const segmentCount = ramp.heights.length - 1;
@@ -1863,11 +1862,9 @@ function getRampTravelVelocityY(pos, velocity) {
       const weightChange = entry.weights[column + 1] - entry.weights[column];
       const weight = entry.weights[column] + weightChange * (u - column);
       const profile = beyond > 0 ? ramp.heights[entry.endSegment] : height;
-      const radialSpeed = (velocity.x * inward * across + velocity.z * Math.sign(run) * beyond) / radius;
+      const radialSpeed = (velocity.x * Math.sign(pos.x - ramp.x) * across + velocity.z * Math.sign(run) * beyond) / radius;
       surfaceY = profile * weight;
       travelY = (beyond > 0 ? 0 : travelY * weight) - radialSpeed * profile * weightChange * columns / entry.width;
-    } else if (lateralOffset < -ramp.halfWidth) {
-      continue;
     }
     const clearance = pos.y - surfaceY;
     if (clearance > 0 && clearance <= CONFIG.cart.size.y / 2 + 0.25) return travelY;

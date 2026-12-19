@@ -1,0 +1,47 @@
+[
+  {
+    "file": "01-Sundial-Station.png",
+    "arena": "Sundial Station",
+    "build": "index-CrUNonfF.js",
+    "basketId": "groceries",
+    "source": "zanzibar-2.png",
+    "ms": 1874,
+    "sha256": "cd4f1cec9110aeb2e8b443e9d6fc9a2d68ac71d66f7eb314f18f7de8e155aa4d"
+  },
+  {
+    "file": "02-Night-Shift.png",
+    "arena": "Night Shift",
+    "build": "index-CrUNonfF.js",
+    "basketId": "night-shift",
+    "source": "rooftop-2.png",
+    "ms": 1938,
+    "sha256": "ab63a14fae8375c77f47b914304f777719fb4584332770618f3c6c2356a29dca"
+  },
+  {
+    "file": "03-Cart-Rave.png",
+    "arena": "Cart Rave",
+    "build": "index-CrUNonfF.js",
+    "basketId": "breakfast-of-champions",
+    "source": "classicRecord-6.png",
+    "ms": 5009,
+    "sha256": "a1e81054409c4d201401362ca227aaf51d51acad66a7132ee87ae62528a53180"
+  },
+  {
+    "file": "04-The-Storerooms.png",
+    "arena": "The Storerooms",
+    "build": "index-CrUNonfF.js",
+    "basketId": "clean-up",
+    "source": "backrooms-8.png",
+    "ms": 5676,
+    "sha256": "7d8f8c3a9c4796950d1f671631d64e54af33b31c3816d2384bbabc3663e839d0"
+  },
+  {
+    "file": "05-Red-Rock-Rim.png",
+    "arena": "Red Rock Rim",
+    "build": "index-CrUNonfF.js",
+    "basketId": "desert-loot",
+    "source": "slickrockDivide-3.png",
+    "ms": 2755,
+    "sha256": "4514da0a3b855e9f6da1811592d22a1693c7d82bff204374e76dfebb18be7b01"
+  }
+]
