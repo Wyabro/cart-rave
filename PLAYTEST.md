@@ -121,6 +121,26 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 
 Record build, controller, hardware, resolution, renderer, actual tier and route. Keep each failed check open in [TASKS.md](TASKS.md#open-issues).
 
+## H · Shift Cups
+
+**Future session.** Use the [first playable chapter](docs/planning/shift-cups-work.md#first-playable-chapter) when ready. Keep a clean profile and a copy of an existing save. Record the build, controller, difficulty, schedule, retries, chapter time and pauses. Separate temporary assets from final audio.
+
+1. Watch Cart #128 arrive. Use only the controller to reach the schedule, locker, punch clock and locked arcade machine. Try free drive, topple the trophies and return to menu controls. Confirm awards return on reentry.
+2. Play five matches with Karen, Kevin and Wayne. Check three home matches, two trips and all three modes. Watch one trip, skip another during loading and check for black frames, repeated intros, lost input and sound cuts.
+3. Finish outside the top two. Replay one match. Check all four standings, rival reactions and the 10/7/4/1 table. Change difficulty and restart the game. Confirm no lost progress or duplicate rewards.
+4. Read Gary’s warnings with sound off and reduced flashes. Redirect an attack, lose a later phase, resume from its checkpoint and choose a full retry. Compare a clean win. Check the stamp and the next chapter.
+5. Equip a reward, reload and return to ordinary Solo. Check old items, saved selections and that the Cup stayed separate. Record confusing cues, jokes that lost their timing and any reason to skip a repeat.
+
+## I · Campaign completion
+
+**Future session with spoilers.** Use [CAMP-06 through CAMP-09](docs/planning/shift-cups-work.md#finish-the-campaign) when available. Record the profile state before and after each test. Use separate saves to test both orders.
+
+1. Play each local rival and boss. Compare attack warnings, difficulty, voice timing, camera comfort and all six travel sequences. Check the break room over time. Keep the last profile redacted until discovery.
+2. Finish the championship with 23 stamps. Earn one more on a revisit. Separately finish with at least 24. Confirm both paths reach the secret encounter. Skip, lose, resume and finish the final Classic duel. Watch the return and second credits.
+3. Test 29 stamps with victory, 30 without victory and both prerequisites together. Verify the final cart, completion title and persistent rewards. Check that every character is attainable on Part-Time.
+4. Enter Endless Shift. Check a fifth-round boss, warning removal, save and resume, third strike and termination letter. Review recorded evidence for round 100. Verify the campaign save survived.
+5. Test the Directory and playable looks in a full lobby. Try four Garys, paired reactions, late join and rematch. Verify readable player identity, normal handling, no boss powers and no delay to Ready.
+
 ## Results
 
 Wyatt accepted the GAME-14 improvements on local commit `655ffefb`. Individual controller, comfort and assist checks remain open.

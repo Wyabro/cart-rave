@@ -13,7 +13,14 @@
 
 ## Match rules and Shift Cups
 
-Use the [match rules guide](../src/modes/README.md) for scoring, objectives and multiplayer. Use the [Shift Cups guide](../src/progression/README.md) for Solo standings, saves and mastery rewards. Both guides separate current code from proposed work.
+Use the [match rules guide](../src/modes/README.md) for scoring, objectives and multiplayer. The [progression guide](../src/progression/README.md) separates existing code from the proposed Cup runner.
+
+| Solo campaign | Start here |
+|---|---|
+| Decisions, rules and rewards | [26 design decisions](planning/shift-cups.md) |
+| Character models, dialogue and boss mechanics | [Cast and encounters](planning/shift-cups-cast.md) |
+| Cinematics, spoilers, voice recordings and music | [Story and production](planning/shift-cups-production.md) |
+| Task dependencies, open questions and proof | [Work order](planning/shift-cups-work.md) and [future playtests](../PLAYTEST.md#h--shift-cups) |
 
 ## Find a feature
 

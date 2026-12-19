@@ -38,14 +38,31 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 
 | Order | ID | Owner | Required result |
 |---|---|---|---|
-| 6 | MODE-02 | Codex | Prove collect, spill, steal and bank on one arena. Verify bots, host ownership, score agreement and rematch in Solo and Friends before expanding. |
-| 7 | CAMP-01 | Wyatt + Codex | Agree on standings, bosses and unlocks. Complete a three-mode Shift Cup and restore progress and rewards after restart. |
+| 6 | MODE-02 | Codex | Review the [Cart Rave Solo prototype](docs/planning/shift-cups-work.md#integration-snapshot). Verify bots, host ownership, score agreement and rematch in Solo and Friends before expanding. |
+| 7 | CAMP-01 | Wyatt + Codex | Begin the [Solo campaign queue](#solo-campaign-queue) with standings and saves. Prove one three-mode chapter before expanding. |
 | 8 | ARENA-06 | Wyatt + Codex | **Reopened for local development and tests only.** Verify belts and stationary tiles on both clients. Test all three modes on all six arenas. Test Arena only covers the port. |
 | 9 | GFX-RELEASE | Codex | After the stall checks, compare shadows, surfaces, reflections, effects and grading from the driving camera. Verify 1080p at 60 fps on a named midrange PC, WebGL fallback and saved presets. |
 | 10 | STEAM-PLAY | Codex + Wyatt | Complete the under-one-minute tutorial, controller menus, audio tests, invites, overlay, saves and old-client prompt. Finish a six-arena rotation on two PCs running the Steam build with host changes. |
 | 11 | STEAM-STORE | Wyatt + Codex | Prepare teaser, screenshots, capsule, copy, licenses and hardware targets. Wyatt approves claims and submission. Marketing prep can run alongside development. |
 | 12 | STEAM-TEST | Wyatt + Codex | Run private groups and Steam Playtest. Check real relay play, minimum hardware, crashes, disconnects and rematches. New players must complete a match without coaching. |
 | 13 | RELEASE | Wyatt + Codex | Freeze features, check upgrades and saves, rehearse rollback and prepare support. Wait for explicit release approval. Check live joins, 24-hour failures and first-week rematches. |
+
+### Solo campaign queue
+
+**CAMP-00 · Design recorded.** [26 decisions](docs/planning/shift-cups.md) · [Cast](docs/planning/shift-cups-cast.md) · [Story and sound](docs/planning/shift-cups-production.md) · [Work order](docs/planning/shift-cups-work.md) · [Future tests](PLAYTEST.md#h--shift-cups). [Documentation checks](docs/planning/tasks-archive.md#solo-campaign-planning) passed. No game changes. Keep the release order above. These are planned assignments. Move only the current assignment to Active.
+
+| ID | Owner | Deliverable |
+|---|---|---|
+| [CAMP-01](docs/planning/shift-cups-work.md#camp-01) | Codex | Standings, qualification, match retries, difficulty and saved progress. |
+| [CAMP-02](docs/planning/shift-cups-work.md#camp-02) | Codex | First cast, expressions, tactics and memories. |
+| [CAMP-03](docs/planning/shift-cups-work.md#camp-03) | Codex | Evolving break room, four destinations and optional free drive. |
+| [CAMP-04](docs/planning/shift-cups-work.md#camp-04) | Codex | Produce Problems, five matches and Gary’s phases. |
+| [CAMP-05](docs/planning/shift-cups-work.md#camp-05) | Codex + Wyatt | Skippable scenes, travel, temporary voices, recordings and music briefs. |
+| [CUSTOM-01](docs/planning/shift-cups-work.md#custom-01) | Codex + Wyatt | Customize, Employee Directory, unlocks and lobby interactions. Review Chapter 1 before expansion. |
+| [CAMP-06](docs/planning/shift-cups-work.md#camp-06) | Codex | Chapters 2–6 with local rivals, boss encounters and clues. |
+| [CAMP-07](docs/planning/shift-cups-work.md#camp-07) | Codex | Two ending paths, secret encounter and credits. |
+| [CAMP-08](docs/planning/shift-cups-work.md#camp-08) | Codex | Mastery, final grants and Endless Shift. |
+| [CAMP-09](docs/planning/shift-cups-work.md#camp-09) | Codex + Wyatt | Integrated playtests, saves, balance, performance and final asset checks. |
 
 ### Work outside the release order
 
@@ -80,7 +97,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 | SIM-01 | Codex | Review | [Codex self-review and evidence](docs/planning/sim-01-handoff.md). Local e7f9b9ac. 9,000-step Node match, 3,138 tests, build and both live checks passed. All 11 replay outcomes unchanged. Storerooms step 5,259 remains open. Wyatt and independent reviewer next for two-PC feel and sound. |
 | STAB-19 | Codex | Review | #19, 21–23. Server rolling limit, round-end warning, cart warmup cancellation and ram step guard. Codex self-review. Four regressions reproduced. QA 3131 and build index-hyfkgWHo passed. Chrome rematch timed out and Worker stopped responding. Isolated Chromium match and rejoin passed 26/26 (.diag-captures/stab19-iso.log). #20 has one boot. #24 stays with GFX-13 pending measurements. |
 | MODE-02 | Codex | Planned | Use MODE-01 for Checkout Rush in both formats. Test pickups, ram spills, theft, banking and bot decisions. |
-| CAMP-01 | Codex | Planned | Design Solo Shift Cups across all three modes. Specify standings, rival bosses, mastery rewards and saved progress for implementation. |
+| CAMP-01 | Codex | Planned | [Rules and saves](docs/planning/shift-cups-work.md#camp-01) after CAMP-00. Test 10/7/4/1 standings, top-two qualification, retry and restore. Full chapter needs MODE-02 coverage. |
 | MODE-03 | Codex | Deferred | Consider Aisle Sprint and dedicated tracks after launch. |
 | MKT-01 | Wyatt + Codex | Ready | Follow the [wishlist plan](ROADMAP.md#free-steam-wishlist-campaign). Wyatt approves outreach. Record four weekly reports of visits and wishlist additions. Choose which channels to keep. |
 | STEAM-01 | Wyatt | Ready | Start Steamworks onboarding privately. Arrange a second Windows PC. Target $5.99–$7.99 USD. Wyatt will choose the final price after external playtesting. At Steam launch, retire the public browser game and retain private browser builds for development and testing. |
@@ -96,7 +113,7 @@ The commits identify the tested changes. Verify ancestry before use. A branch re
 | GFX-ROOM | codex/gfx-room-friends | 0287dd24 | [Friends checks](docs/planning/camera-arena-review.md#gfx-room) | Test tools only. Timing remains open. |
 | NIGHT-RAMP-01 | codex/arena-art-review | 153046de | docs/planning/night-ramp-fix.md | 80/80 routes and 12/12 guards on this candidate. Check physical controls. |
 | ARENA-ART-REVIEW | codex/arena-art-review | c5d38f0a | docs/planning/arena-review-5f03ecf3.md | Five arenas and eight baskets on one PC. Check real devices. |
-| GFX-ROOM | codex/mid61 | 0d880bae | docs/planning/gfx-room-hud.md | Neither 61 s gap repeated. See the later full-round checks above. |
+| GFX-ROOM / mid61 | codex/mid61 | 0d880bae | docs/planning/gfx-room-hud.md | Neither 61 s gap repeated. See the later full-round checks above. |
 | STEAM-PLAY | codex/arena-coverage | 9f7095cf | TASKS.md | Review desktop changes and Blue Light award tests. Check physical devices. |
 | STEAM-STORE | codex/store-licenses | cf64a820 | docs/planning/store-media.md | Credits, notices and five screenshots. Verify rights before submission. |
 

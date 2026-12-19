@@ -129,3 +129,9 @@ Other High drives covered Sundial run-xEx6Yc, Night Shift run-SW3zZg, Cart Rave 
 |---|---|---|---|
 | CR-SHARED-01 | Wyatt | Passed | Wyatt retained the current crowd. Comparison 5f03ecf3. Decision recorded on codex/arena-art-review at c5d38f0a. |
 | GFX-W1, GFX-W2, GAME-W3 | Codex | Superseded | Track combined review under GFX-W1–3. [Original results](review-evidence.md). |
+
+## Solo campaign planning
+
+| ID | Owner | State | Evidence |
+|---|---|---|---|
+| CAMP-00 | Codex + Wyatt | Passed | Documentation only. [26 decisions](shift-cups.md), [15 opponents](shift-cups-cast.md), [production notes](shift-cups-production.md) and [10 planned tasks](shift-cups-work.md). Updated the roadmap, queue, developer and progression guides and future sessions H and I. Codex self-review checked links, IDs and board parsing. Distinguished the older GFX-ROOM branch record by name. All 143 focused tracking, playtest and health tests passed. No campaign code or playtest results. Codex owns CAMP-01 next in this queue. Wyatt owns the [remaining decisions](shift-cups-work.md#decisions-still-open). |
