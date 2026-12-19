@@ -712,7 +712,6 @@ async function main() {
   // * moved into gameBoot. Registering those three module namespaces here was the last
   // * static edge holding `src/simulation.js`, `src/entities.js` and `src/hud.js` in the
   // * eager set; nothing reads gameCtx before the boot builds it.
-  const BASE_FOV = CONFIG.camera.fov;
 
   scene.add(audioListener);
 
@@ -887,6 +886,7 @@ async function main() {
 
 
   labelRenderer = new CSS2DRenderer();
+  labelRenderer.domElement.classList.add("cart-label-layer");
   labelRenderer.setSize(window.innerWidth, window.innerHeight);
   labelRenderer.domElement.style.position = "fixed";
   labelRenderer.domElement.style.top = "0";
@@ -900,6 +900,11 @@ async function main() {
   document.body.appendChild(labelRenderer.domElement);
 
   CameraMod.initCameraFollow(camera, CONFIG.camera);
+  if (new URLSearchParams(location.search).get("debugCamera") === "1") {
+    void import("./ui/cameraTuning.js").then(({ mountCameraTuning }) => {
+      mountCameraTuning(camera.userData.followConfig);
+    });
+  }
 
   const fpsState = {
     frames: 0,
@@ -1020,7 +1025,6 @@ async function main() {
     soundUrl,
     labelRenderer,
     input,
-    BASE_FOV,
     fpsState,
     podiumAutoContinue,
     sessionBridgeCtx,

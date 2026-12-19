@@ -5,10 +5,14 @@ import { recordTimerResult } from "../regulation.js";
 
 import { combatSummary } from "../scoring/combatFeedback.js";
 import * as CameraMod from "../camera.js";
+import { createVictoryPodium, rankPodiumSlots } from "../effects/victoryPodium.js";
+import { createMatchReplay, MATCH_REPLAY_MS } from "../effects/matchReplay.js";
+import { podiumReplay, prepareReplay, replayRecorder } from "../effects/replayTape.js";
 import * as Netcode from "../netcode.js";
 import * as GameState from "../stores/gameStore.js";
 import * as Entities from "../entities.js";
 import * as HUD from "../hud.js";
+import { playSfx, stopSfx, updateFinishMusic } from "../audioManager.js";
 import * as ArenaAmbience from "../ambience/arenaAmbience.js";
 import * as SfxSynth from "../sfxSynth.js";
 import { CONFIG } from "../config.js";
@@ -99,7 +103,7 @@ export function createRoundLifecycle(deps) {
     gameCtx,
     teleportCartToSpawn,
     getAllCartsRef,
-    getHud,
+    scene,
     getResultsUi,
     getMatchHistory,
     getIsNewPersonalBest,
@@ -238,11 +242,21 @@ export function createRoundLifecycle(deps) {
   let podiumWinnerCamSkipped = false;
   let podiumGamepadButtonHeld = true;
   let podiumSkipListenersOn = false;
+  let victoryPodium = null;
+  let podiumSound = null;
+  let podiumCue = null;
+  let replay = null;
+  let replaySkipped = false;
+  let replayDeadline = 0;
 
 
   function requestPodiumWinnerCamSkip() {
     const camElapsed = podiumPhaseEnteredAtMs > 0 ? performance.now() - podiumPhaseEnteredAtMs : 0;
     if (camElapsed < PODIUM_SKIP_GRACE_MS) return;
+    if (replay) {
+      replaySkipped = true;
+      return;
+    }
     podiumWinnerCamSkipped = true;
     removePodiumSkipListeners();
   }
@@ -286,14 +300,21 @@ export function createRoundLifecycle(deps) {
     podiumGamepadButtonHeld = pressed;
   }
 
-/** Pre-round camera fly-over, sized to the active arena (see {@link resolveCinematicCountdownOverrides}). */
-function beginRoundFlyover() {
+function cinematicArena() {
+  const level = getCurrentLevelId();
+  return level === "testArena" && isCheckoutPreview() ? "lastCheckout"
+    : level === "testArena" && isSlickrockPreview() ? "slickrockDivide" : level;
+}
+
+/** Use the local GO time. A null time holds the first pose during the Solo loading fade. */
+function beginRoundFlyover(startsAtLocalMs) {
+  replayRecorder.reset();
   // * PERF-WARM (§4): the round-start freeze lands AFTER carts-ready, on the first live
   // * render at this fly-over pose — outside every warm.* span. Arm the render probe so
   // * the next few frames' composer.render() is timed as `render.roundStart`; an F8
   // * longframe on those frames then names the render as the freeze owner.
   armRoundStartRenderProbe(8);
-  CameraMod.beginCinematicCountdown(camera, resolveCinematicCountdownOverrides());
+  CameraMod.beginCinematicCountdown(camera, resolveCinematicCountdownOverrides(), cinematicArena(), startsAtLocalMs);
 }
 
 /**
@@ -323,7 +344,7 @@ function beginPodiumPresentation() {
   const rs = GameState.getRoundState();
   const key = `${rs.startedAtMs}:${rs.winnerSlotIndex}`;
   if (podiumCameraKey === key) {
-    // * Mode may have been cleared — re-arm without resetting the 5s timer.
+    // * Mode may have been cleared — re-arm without resetting the timer.
     if (CameraMod.getCameraMode(camera) !== CameraMod.CameraMode.CINEMATIC_PODIUM) {
       CameraMod.beginCinematicPodium(camera, getWinnerWorldPos());
     } else {
@@ -341,16 +362,42 @@ function beginPodiumPresentation() {
     lastRoundEndedInSuddenDeath = GameState.getRoundState().isSuddenDeath;
   }
   podiumPhaseEnteredAtMs = performance.now();
+  updateFinishMusic(0);
+  stopSfx("podiumReceipt", podiumSound);
+  podiumSound = null;
+  podiumCue = null;
   podiumConfettiFiredKey = null;
-  // * Any-input skip: fresh presses (not held-from-gameplay inputs) jump straight
-  // * to the results panel; the celebration VO/confetti already fired and play out.
+  // One fresh press advances one local shot. Never send a skip to the room.
   podiumWinnerCamSkipped = false;
   podiumGamepadButtonHeld = true;
   installPodiumSkipListeners();
   CameraMod.beginCinematicPodium(camera, getWinnerWorldPos());
 
-  // * Voice + a first confetti burst play over the pure winner cam, so the orbit frames
-  // * a celebrated cart; a second burst fires when the results panel lands.
+  victoryPodium?.dispose();
+  victoryPodium = null;
+  replay?.dispose();
+  replaySkipped = false;
+  replay = createMatchReplay(scene, camera, cinematicArena(), getAllCartsRef(), Netcode.getNetSlots(), podiumReplay());
+  const mode = detectGameMode();
+  const online = mode === "quickplay" || mode === "friends";
+  const filmMs = replay ? MATCH_REPLAY_MS : 0;
+  replayDeadline = online && replay ? podiumPhaseEnteredAtMs + filmMs + 500 : 0;
+  const presentationMs = CameraMod.PODIUM_WINNER_CAM_MS + filmMs;
+  if (Netcode.getIsHost()) {
+    // The host timer also works while the host tab is hidden. Local skips
+    // must not shorten the guests' film or their results window.
+    maybeScheduleAutoContinuePodium(presentationMs);
+  } else if (online) {
+    clientPodiumAutoContinueDeadlineMs = podiumPhaseEnteredAtMs + presentationMs + (mode === "friends" ? 10000 : 5000);
+  }
+  if (replay) stopAnnouncer();
+  else startVictoryShot(rs, false);
+}
+
+function startVictoryShot(rs, fromReplay) {
+  const localIndex = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
+  victoryPodium = createVictoryPodium(scene, camera, cinematicArena(), rs.winnerSlotIndex, localIndex, fromReplay);
+
   if (lastPodiumCelebratedRound !== rs.startedAtMs) {
     lastPodiumCelebratedRound = rs.startedAtMs;
     // * SPECTATOR-ANNOUNCER-1: hard-silence in-flight callouts ("10 SECONDS" /
@@ -359,24 +406,19 @@ function beginPodiumPresentation() {
     // * Must stay inside this once-per-round gate and before the winner/draw
     // * split — the function re-runs every podium frame, and victory/defeat fire
     // * after this stop. stopAnnouncer does not reset _firedOnce / cooldowns.
-    stopAnnouncer();
+    if (!fromReplay) stopAnnouncer();
     const celebrationWinner = rs.winnerSlotIndex;
     if (celebrationWinner !== "draw" && typeof celebrationWinner === "number") {
-      const mySlotIdx = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
-      const isLocalWinner = mySlotIdx >= 0 && celebrationWinner === mySlotIdx;
+      const isLocalWinner = localIndex >= 0 && celebrationWinner === localIndex;
       // * Participated but didn't win — defeat is its own quieter beat: no winner-confetti,
-      // * no crowd roar. Spectators (mySlotIdx < 0) still see the full celebration.
-      const isLocalLoser = mySlotIdx >= 0 && !isLocalWinner;
+      // * no crowd roar. Spectators (localIndex < 0) still see the full celebration.
+      const isLocalLoser = localIndex >= 0 && !isLocalWinner;
       if (isLocalWinner) {
         announce("victory");
       } else if (isLocalLoser) {
         announce("defeat");
       }
       if (!isLocalLoser) {
-        if (getHud()?.root) {
-          const winnerCss = displayCssColorForSlot(Netcode.getNetSlots()[celebrationWinner]);
-          spawnResultsConfetti(getHud().root, [winnerCss, "#ff2bd6", "#22e6ff", "#ffe53d", "#ffffff"]);
-        }
         // * Victory roar on the match's single peak beat — every arena. (The frequent
         // * KO-time cheer stays Classic-only in onLocalKillConfirm/onArenaKoFlash.)
         SfxSynth.playCrowdCheer(1);
@@ -384,14 +426,18 @@ function beginPodiumPresentation() {
       }
     }
   }
-  // * Arm host auto-continue on podium entry (with winner-cam budget) so a hidden
-  // * host tab whose rAF is suspended never deadlocks guests in post-match limbo.
-  if (Netcode.getIsHost()) {
-    maybeScheduleAutoContinuePodium(CameraMod.PODIUM_WINNER_CAM_MS);
-  }
 }
 
 function clearPodiumPresentation() {
+  stopSfx("podiumReceipt", podiumSound);
+  podiumSound = null;
+  podiumCue = null;
+  replay?.dispose();
+  replay = null;
+  replaySkipped = false;
+  replayDeadline = 0;
+  victoryPodium?.dispose();
+  victoryPodium = null;
   podiumCameraKey = null;
   podiumPhaseEnteredAtMs = 0;
   podiumConfettiFiredKey = null;
@@ -422,11 +468,33 @@ function updateResultsOverlay() {
     // * Hold the opaque results UI until the pure winner camera shot finishes —
     // * or the player skips it with any fresh input (keyboard/mouse/touch via
     // * listeners, gamepad via the per-frame rising-edge poll below).
-    const camElapsed = podiumPhaseEnteredAtMs > 0
+    let camElapsed = podiumPhaseEnteredAtMs > 0
       ? performance.now() - podiumPhaseEnteredAtMs
       : 0;
+    if (replay) {
+      pollPodiumGamepadSkip();
+      if (!replaySkipped && camElapsed < MATCH_REPLAY_MS) {
+        overlay.style.display = "none";
+        overlay.style.pointerEvents = "none";
+        replay.update(camElapsed, deps.getReplayWorld?.());
+        return;
+      }
+      replay.dispose();
+      replay = null;
+      // Preserve elapsed time if a suspended tab wakes after the entire film.
+      camElapsed = replaySkipped ? 0 : Math.max(0, camElapsed - MATCH_REPLAY_MS);
+      podiumPhaseEnteredAtMs = performance.now() - camElapsed;
+      startVictoryShot(roundState, true);
+    }
     if (camElapsed < CameraMod.PODIUM_WINNER_CAM_MS && !podiumWinnerCamSkipped) {
       pollPodiumGamepadSkip();
+    }
+    victoryPodium?.update(camElapsed, podiumWinnerCamSkipped, getAllCartsRef(), Netcode.getNetSlots(), GameState.getRoundScores());
+    // Each client can skip either shot. Keep the sound tied to this client's
+    // reveal and print the receipt only once, even if scores refresh.
+    if (!podiumCue && !podiumWinnerCamSkipped && camElapsed < 250) {
+      podiumCue = "reveal";
+      podiumSound = playSfx("podiumReceipt", "reveal");
     }
     if (camElapsed < CameraMod.PODIUM_WINNER_CAM_MS && !podiumWinnerCamSkipped) {
       if (overlay.style.display !== "none") {
@@ -437,6 +505,11 @@ function updateResultsOverlay() {
       return;
     }
     removePodiumSkipListeners();
+    if (podiumCue !== "print") {
+      podiumCue = "print";
+      stopSfx("podiumReceipt", podiumSound);
+      podiumSound = playSfx("podiumReceipt", "print");
+    }
 
     overlay.style.display = "flex";
     overlay.style.pointerEvents = "auto";
@@ -548,9 +621,7 @@ function updateResultsOverlay() {
 
     const slotDisplayName = (slotIndex) => Netcode.getNetSlots()[slotIndex]?.name || `P${slotIndex + 1}`;
 
-    // * 7g: the headline is the PA callout ("THE STORE IS NOW CLOSED", set once
-    // * in initResultsOverlay); the per-round verdict lives on its own line and
-    // * the winner's color still drives --title-glow on the headline.
+    // The stage announces the winner. Keep the full verdict, including a tiebreak.
     const winnerIdx = roundState.winnerSlotIndex;
     if (winnerIdx === "draw") {
       verdict.textContent = "DRAW";
@@ -582,13 +653,21 @@ function updateResultsOverlay() {
     const scoreRows = [];
     // * Winner pinned first explicitly — under Sudden Death they can
     // * hold a lower score than a fallen rival, so score-desc alone isn't enough.
-    const rankedSlots = [0, 1, 2, 3].sort((a, b) => {
-      const aWin = winnerIdx !== "draw" && winnerIdx === a;
-      const bWin = winnerIdx !== "draw" && winnerIdx === b;
-      if (aWin !== bWin) return aWin ? -1 : 1;
-      const byScore = Number(scores[b] ?? 0) - Number(scores[a] ?? 0);
-      return byScore !== 0 ? byScore : a - b;
-    });
+    const rankedSlots = rankPodiumSlots(winnerIdx, scores);
+    if (victoryPodium) {
+      const rank = rankedSlots.indexOf(mySlotIdx);
+      const placed = rank >= 0 && typeof winnerIdx === "number";
+      resultsUi.kicker.textContent = rank < 0 ? "FINAL STANDINGS" :
+        (getIsNewPersonalBest() ? "NEW PERSONAL BEST" : slotDisplayName(mySlotIdx).toUpperCase())
+        + "  /  " + (scores[mySlotIdx] ?? 0) + " PTS";
+      title.textContent = placed ? ["VICTORY", "2ND PLACE", "3RD PLACE", "4TH PLACE"][rank]
+        : winnerIdx === "draw" ? "DRAW" : "ROUND COMPLETE";
+      title.style.setProperty("--title-glow", isLocalWinner ? "#ffe53d" : "#fff9ef");
+      if (winnerIdx === "draw") verdict.textContent = "NO WINNER";
+    } else {
+      title.textContent = "THE STORE IS NOW CLOSED";
+      resultsUi.kicker.textContent = "◆ ATTENTION SHOPPERS";
+    }
     // * 7g podium — one column per slot, block height by finish (design ratios
     // * 250/170/120/80 scaled to the panel). Winner reads magenta + crown, the
     // * local player cyan, everyone else a hairline.
@@ -797,13 +876,15 @@ function updateResultsOverlay() {
       panel,
       title,
       verdict,
-      scoreRows,
+      // Keep the accessible standings without a second count-up over the stage.
+      scoreRows: victoryPodium ? [] : scoreRows,
       receiptLines,
       playAgain,
       mainMenuBtn,
     });
 
     maybeScheduleAutoContinuePodium();
+    updatePlayAgainCountdownLabel(playAgain);
   } else {
     clearAutoContinuePodiumTimeout();
     autoContinuePodiumKey = null;
@@ -875,7 +956,7 @@ function startCountdown(startsAtLocalMs = getRoundClockNowMs() + CONFIG.round.co
     roundCountdownTimeoutId = null;
     if (GameState.getRoundState().phase === "countdown") startRunningAt(startsAtLocalMs);
   }, Math.max(0, startsAtLocalMs - getRoundClockNowMs()));
-  beginRoundFlyover();
+  beginRoundFlyover(startsAtLocalMs);
 }
 
 /**
@@ -907,7 +988,7 @@ function resumeCountdownAsNewHost() {
   }
 
   // * Re-arm pregame fly-over if host migration interrupted the prior client's cam.
-  beginRoundFlyover();
+  beginRoundFlyover(startsAtLocalMs);
   Netcode.sendHostRound();
   roundCountdownTimeoutId = setTimeout(() => {
     roundCountdownTimeoutId = null;
@@ -1001,6 +1082,7 @@ function endRound(scoringSlot = null) {
   }
   HUD.clearFeed();
   syncRoundPhase("podium");
+  prepareReplay(mode !== "friends" && mode !== "quickplay");
   beginPodiumPresentation();
   // * Count on send only — reject path must not also +1 (podiumEndLatch tests pin this).
   notePodiumEndSend(endStartedAtMs);
@@ -1057,6 +1139,17 @@ function maybeScheduleAutoContinuePodium(extraDelayMs = 0) {
 function updatePlayAgainCountdownLabel(playAgain) {
   if (!playAgain) return;
   if (Netcode.getIsHost()) {
+    if (replayDeadline) {
+      const remaining = replayDeadline - performance.now();
+      playAgain.classList.toggle("cc-btn--disabled", remaining > 0);
+      if (remaining > 0) {
+        playAgain.setAttribute("aria-disabled", "true");
+        playAgain.textContent = "REPLAY (" + Math.ceil(remaining / 1000) + ")";
+        return;
+      }
+      playAgain.removeAttribute("aria-disabled");
+      replayDeadline = 0;
+    }
     if (autoContinuePodiumTimeoutId == null || !autoContinuePodiumDeadlineMs) return;
     const secs = Math.max(0, Math.ceil((autoContinuePodiumDeadlineMs - performance.now()) / 1000));
     const next = `PLAY AGAIN (${secs})`;
@@ -1087,6 +1180,7 @@ function handleSoloPauseOverlay(open) {
   if (open) {
     if (soloPauseStartedAtMs != null) return;
     soloPauseStartedAtMs = getRoundClockNowMs();
+    updateFinishMusic(0);
     if (roundCountdownTimeoutId != null) {
       const state = GameState.getRoundState();
       const startsAt = (state.countdownStartedAtMs || 0) + CONFIG.round.countdownMs;
@@ -1106,6 +1200,8 @@ function handleSoloPauseOverlay(open) {
       if (state.phase === "countdown" && state.countdownStartedAtMs > 0) {
         GameState.setRoundCountdownStartedAtMs(state.countdownStartedAtMs + delta);
       }
+      const intro = camera?.userData?.cinematicState?.intro;
+      if (intro?.startsAtMs != null) intro.startsAtMs += delta;
       // * Run-6: the PA directive window rides performance.now(), not the round
       // * clock — shift it too or the chip drains/expires behind the Esc menu.
       shiftBlueLightTimersBy(delta);
@@ -1158,6 +1254,7 @@ function onHostRestartRoundClick() {
 
 function onHostPlayAgainClick() {
   if (!Netcode.getIsHost()) return;
+  if (performance.now() < replayDeadline) return;
   // * Guard against double-click or Enter/Space during the 120ms results dismiss fade.
   if (GameState.getRoundState().phase !== "podium") return;
   const mode = detectGameMode();
@@ -1250,6 +1347,7 @@ function onHostPlayAgainClick() {
   }
 
   function resetPodiumSessionState() {
+    replayRecorder.reset();
     clearClutchSlowMoLatch();
     autoContinuePodiumKey = null;
     clientPodiumAutoContinueDeadlineMs = 0;

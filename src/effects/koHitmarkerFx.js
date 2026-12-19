@@ -5,6 +5,7 @@
 // No physics, no network.
 
 import { stepArenaPulse, clearArenaPulse } from "./koPulse.js";
+import { disposeCinematicImpacts } from "./cinematicImpacts.js";
 import { emitHeavyRam, updateSparks, clearSparks } from "./heavyRamSparks.js";
 import * as THREE from "three";
 import { isLowQualityMode } from "../utils.js";
@@ -647,6 +648,7 @@ export function updateKoHitmarkers(now, dt, scene = null, carts = null) {
  * Return all live hitmarkers to the pool (level dispose / menu).
  */
 export function clearKoHitmarkers() {
+  disposeCinematicImpacts();
   clearArenaPulse();
   clearSparks();
   experiment?.clear();

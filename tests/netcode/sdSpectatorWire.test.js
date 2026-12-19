@@ -13,7 +13,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as P2P from "../../src/netcode/p2p.js";
-import { __netcodeTestHooks as hooks, getIsHost } from "../../src/netcode.js";
+import { __netcodeTestHooks as hooks, getIsHost, isRemoteSuddenDeathSpectator } from "../../src/netcode.js";
 import * as GameState from "../../src/stores/gameStore.js";
 import {
   encodeHostStateSnapshot,
@@ -120,6 +120,63 @@ describe("buildAttributionWire carries the SD-spectator tail", () => {
 
     expect(wire).not.toBeNull();
     expect("sds" in wire).toBe(false);
+  });
+});
+
+describe("guest spectator camera", () => {
+  function send(seq, sds, sender = "host") {
+    const attr = sds === undefined ? null : { sds };
+    hooks.dispatchP2P(encodeHostStateSnapshot({ seq, tHost: 1000 + seq * 25, carts: [], attr }), sender);
+  }
+
+  beforeEach(() => {
+    hooks.resetNetState();
+    hooks.setHostIdForTest("host");
+    GameState.resetRoundToLobby();
+    GameState.setRoundPhase("running");
+    GameState.setSuddenDeath(true);
+  });
+
+  afterEach(() => {
+    hooks.resetNetState();
+    GameState.resetRoundToLobby();
+  });
+
+  it("reads the latest host list without applying migration state to guest carts", () => {
+    const carts = makeCarts();
+    for (const cart of carts) cart.isSuddenDeathSpectator = false;
+    hooks.setGetAllCartsForTest(() => carts);
+    expect(isRemoteSuddenDeathSpectator(2)).toBe(false);
+    send(7, [2, 3]);
+    send(6, [1]);
+    send(8, [0], "oldHost");
+    expect([0, 1, 2, 3].map(isRemoteSuddenDeathSpectator)).toEqual([false, false, true, true]);
+    expect(carts.every(c => !c.isSuddenDeathSpectator)).toBe(true);
+    send(9);
+    expect(isRemoteSuddenDeathSpectator(2)).toBe(false);
+  });
+
+  it("ignores the tail outside live guest Sudden Death and after a rematch spawn", () => {
+    send(1, [0]);
+    GameState.setSuddenDeath(false);
+    expect(isRemoteSuddenDeathSpectator(0)).toBe(false);
+    GameState.setSuddenDeath(true);
+    GameState.setRoundPhase("podium");
+    expect(isRemoteSuddenDeathSpectator(0)).toBe(false);
+    GameState.setRoundPhase("running");
+    hooks.setHostStateForTest({ isHost: true });
+    expect(isRemoteSuddenDeathSpectator(0)).toBe(false);
+    hooks.setHostStateForTest({ isHost: false });
+    expect(isRemoteSuddenDeathSpectator(0)).toBe(true);
+    hooks.applyHostSpawnSnapshot({ seq: 2, tHost: 1050, carts: [] });
+    expect(isRemoteSuddenDeathSpectator(0)).toBe(false);
+  });
+
+  it("rejects malformed slot indices and non-array tails", () => {
+    send(1, [-1, 0.5, 4, "2", null]);
+    for (const slot of [-1, 0.5, 4, "2", null, 2]) expect(isRemoteSuddenDeathSpectator(slot)).toBe(false);
+    send(2, "2");
+    expect(isRemoteSuddenDeathSpectator(2)).toBe(false);
   });
 });
 

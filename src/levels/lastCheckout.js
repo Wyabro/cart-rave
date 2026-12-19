@@ -297,9 +297,9 @@ export function initLastCheckout(scene, world, config, options = {}) {
   bell.add(striker);
   box(striker, -0.63, 0, 0, 1.26, 0.16, 0.16, 0x37434d);
   box(striker, -1.33, 0, 0, 0.42, 0.48, 0.48, 0x37434d);
-  const light = new T.HemisphereLight(0xfff1d8, 0x91b8c9, 1.1);
+  const light = new T.HemisphereLight(0xc1e4ff, 0x769ab2, 0.96);
   root.add(light);
-  const sun = new T.DirectionalLight(0xffe2b1, 1.45);
+  const sun = new T.DirectionalLight(0xffbf76, 2.059);
   sun.position.set(-12, 23, 9);
   root.add(sun);
   const previousHole = config.record.centerHole;

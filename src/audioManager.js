@@ -4,6 +4,7 @@
 import { Howl, Howler } from "howler";
 
 import { CONFIG } from "./config.js";
+import { ramCue } from "./effects/impactCues.js";
 import { getDesktopBridge, isDesktopRuntime } from "./utils/desktopBridge.js";
 
 // === Volume state (single source of truth for main.js + procedural SFX) ===
@@ -54,7 +55,7 @@ function menuMusicVol() {
 
 /** Final Howler volume for an in-game music track. */
 function gameMusicVol() {
-  return _isMuted ? 0 : Math.min(1, _musicVol * GAME_MUSIC_GAIN);
+  return _isMuted ? 0 : Math.min(1, _musicVol * GAME_MUSIC_GAIN * playlistGain);
 }
 
 // Subscribe to store updates for reactive volume adjustments
@@ -135,6 +136,87 @@ let gameMusicTracks = [];
 let pendingGamePlaylistUrls = null;
 let currentGameTrackIdx = -1;
 let gameMusicPlaying = false;
+// These stems follow the host clock. A guest can enter partway through a cue
+// without replaying its opening or sending an extra message.
+let countdown, closeFinish, suddenBreak;
+let playlistGain = 1;
+
+function finishStem(src, duration) {
+  if (!src) return null;
+  const sound = new Howl({ src: [src], volume: _isMuted ? 0 : _musicVol, pool: 1 });
+  return { sound, id: null, duration, gain: 1 };
+}
+
+export function registerFinishMusic(ten, close, sudden) {
+  for (const stem of [countdown, closeFinish, suddenBreak]) stem?.sound.unload();
+  countdown = finishStem(ten, 10000);
+  closeFinish = finishStem(close, 15000);
+  suddenBreak = finishStem(sudden, 10110);
+}
+
+function syncStem(stem, positionMs, gain = 1) {
+  if (!stem) return;
+  const { sound, id, duration } = stem;
+  if (!(positionMs >= 0 && positionMs < duration)) {
+    if (id != null) sound.stop(id);
+    stem.id = null;
+    return;
+  }
+  if (sound.state() !== "loaded") return;
+  if (stem.gain !== gain) {
+    stem.gain = gain;
+    sound.volume(_musicVol * gain);
+  }
+  const offset = positionMs / 1000;
+  if (id == null) {
+    if (duration - positionMs < 150) return;
+    if (offset > .04) sound.seek(offset);
+    stem.id = sound.play();
+  } else if (Math.abs(Number(sound.seek(id)) - offset) > .18) {
+    sound.seek(offset, id);
+  }
+}
+
+// Never raise the playlist over a voice duck. Its release reads gameMusicVol().
+function mixPlaylist(gain) {
+  if (playlistGain === gain) return;
+  playlistGain = gain;
+  const track = gameMusicTracks[currentGameTrackIdx];
+  if (!track || !gameMusicPlaying || _tabHidden) return;
+  const current = Number(track.volume());
+  const target = gameMusicVol();
+  if (!_duckTimer || current > target) track.fade(current, target, gain < .2 ? 240 : 450);
+}
+
+export function updateFinishMusic(remainingMs, scores = null, sudden = false) {
+  if (!countdown) return;
+  const audible = !_isMuted && !_tabHidden && gameMusicPlaying && _musicVol > 0;
+  const timed = audible && !sudden && remainingMs > 0 && remainingMs <= 15000;
+  const overtime = audible && sudden && remainingMs <= 0 && remainingMs > -10110;
+  let first = 0, second = 0;
+  if (timed && scores) {
+    for (let i = 0; i < 4; i++) {
+      const score = Number(scores[i] || 0);
+      if (score > first) { second = first; first = score; }
+      else if (score > second) second = score;
+    }
+  }
+  const close = timed && first > 0 && first - second <= 2;
+  syncStem(closeFinish, close ? 15000 - remainingMs : -1);
+  syncStem(suddenBreak, overtime ? -remainingMs : -1);
+  const building = close && closeFinish?.id != null;
+  const tied = building && first === second;
+  // Leave a short rest for the sudden-death call. Keep the familiar final
+  // ten seconds unchanged for a runaway lead or a missing music asset.
+  const rest = tied && remainingMs < 450;
+  syncStem(countdown, timed && !rest ? 10000 - remainingMs : -1, building ? .615 : 1);
+  let gain = 1;
+  if (building) gain = remainingMs > 10000 ? .62 : .32;
+  if (tied && remainingMs <= 10000) gain = remainingMs < 1000 ? 0 : .16;
+  if (overtime && suddenBreak?.id != null) gain = remainingMs > -1500 ? .12 : .61;
+  mixPlaylist(gain);
+}
+
 /** True while document is hidden — music paused, Howler + THREE listener silenced. */
 let _tabHidden = typeof document !== "undefined" ? document.hidden : false;
 /** Resume menu music on focus if it was playing (or requested) when we hid. */
@@ -409,6 +491,7 @@ function installPageVisibilityAudioGuard() {
     _tabHidden = document.hidden || _windowBlurred;
 
     if (_tabHidden) {
+      updateFinishMusic(0);
       // * Remember intent even if decode hadn't started playing yet.
       _resumeMenuOnVisible = Boolean(_menuMusicShouldPlay && menuMusicTracks.length);
       forEachMenuHowl((h) => {
@@ -506,6 +589,9 @@ function applyAllVolumes() {
   }
   for (const t of gameMusicTracks) {
     if (t) t.volume(gameMusicPlaying ? gameMusicVol() : 0);
+  }
+  for (const stem of [countdown, closeFinish, suddenBreak]) {
+    if (stem) stem.sound.volume(_isMuted ? 0 : _musicVol * stem.gain);
   }
   applySfxVolumes();
   applyAmbienceVolumes();
@@ -841,6 +927,8 @@ export function stopGameMusic() {
     clearTimeout(_duckTimer);
     _duckTimer = null;
   }
+  updateFinishMusic(0);
+  resetFallAudio();
   for (const t of gameMusicTracks) {
     try { t?.stop(); } catch {}
     try { t?.volume?.(0); } catch {}
@@ -871,6 +959,7 @@ function advanceGameTrack() {
   if (!gameMusicTracks.length) return;
   currentGameTrackIdx = (currentGameTrackIdx + 1) % gameMusicTracks.length;
   if (gameMusicPlaying) {
+    gameMusicTracks[currentGameTrackIdx].volume(gameMusicVol());
     startGameTrack(gameMusicTracks[currentGameTrackIdx]);
   }
 }
@@ -1192,11 +1281,70 @@ export function playSfx(key, sprite, options = {}) {
   }
 }
 
+let windId = null;
+let fallAudioActive = false;
+let descending = false;
+let awaitingReturn = false;
+
+function stopWind() {
+  if (windId != null) fadeOutSfx("canyonFall", windId, 35);
+  windId = null;
+}
+
+export function resetFallAudio() {
+  if (fallAudioActive) stopAllSfx("canyonFall");
+  fallAudioActive = false;
+  windId = null;
+  descending = awaitingReturn = false;
+}
+
+// Only the local chase camera owns wind. Deeper arenas give the wind more
+// time to build. The original take spans a 61 m fall in about 2.4 seconds.
+export function updateFallAudio(follow, dead, deathY) {
+  if (!follow || !Number.isFinite(deathY)) {
+    resetFallAudio();
+    return;
+  }
+  if (dead) {
+    stopWind();
+    return;
+  }
+  if (!follow.falling || !follow.fall) {
+    stopWind();
+    if (awaitingReturn) playSfx("canyonFall", "lift");
+    descending = awaitingReturn = false;
+    return;
+  }
+  const span = follow.fall.floorY - deathY;
+  const left = follow.playerPosition.y - deathY;
+  if (left < Math.max(1.5, span * .065)) {
+    stopWind();
+    return;
+  }
+  if (descending || awaitingReturn || !(span > 0) || !Number.isFinite(left) || sfxRegistry.canyonFall?.state() !== "loaded") return;
+  fallAudioActive = true;
+  descending = true;
+  const depth = Math.min(1, Math.sqrt(span / 61));
+  windId = playSfx("canyonFall", "wind", {
+    rate: Math.min(2.3, 1.08 / depth), volume: depth,
+  });
+  if (windId != null && gameMusicPlaying && !_duckTimer && _sfxVol > 0) {
+    duckMusic(1 - depth * .58, Math.round(2250 * depth));
+  }
+}
+
 /**
  * Play the cart death sound and its supporting explosion layer together.
  * @returns {number | null} Sound ID for the base death sound
  */
 export function playCartDeath() {
+  // Host and guest already call this once for their own confirmed death.
+  stopWind();
+  awaitingReturn = descending;
+  if (sfxRegistry.canyonFall?.state() === "loaded") {
+    fallAudioActive = true;
+    playSfx("canyonFall", "slam");
+  }
   const deathId = playSfx("death");
   playSfx("explosionAdd");
   return deathId;
@@ -1216,7 +1364,7 @@ export function getSfxPlayDiagnostics(key) {
   return {
     howlState: sound?.state?.() ?? null,
     howlVolume: typeof sound?.volume === "function" ? sound.volume() : null,
-    howlerState: Howler?.state?.() ?? null,
+    howlerState: Howler.state ?? null,
     ctxState: Howler?.ctx?.state ?? null,
   };
 }
@@ -1413,10 +1561,33 @@ export function playCartCrash(intensity = 1, opts = {}) {
   // * but ~0.24 effective gain at defaults; rams were silent in the mix.
   const floor = CONFIG.ramming?.fx?.crashVolumeFloor ?? 0.45;
   const volume = Math.max(floor, Math.min(1, floor + (intensity ?? 1) * 1.0));
+  // Keep the original metal layer low under the nearby Power Surge accent.
+  // If decoding fails or has not finished, keep the normal crash at full level.
+  const surge = usePowerSurge(ramCue(intensity, isBoosting));
   // * HIT-SFX-VAR-1 — random selection from 3 crash variants.
   const keys = ["cartCrash", "cartCrash2", "cartCrash3"];
   const key = keys[Math.floor(Math.random() * keys.length)];
-  return playSfx(key, undefined, { rate, volume });
+  return playSfx(key, undefined, { rate, volume: surge ? volume * .14 : volume });
+}
+
+function usePowerSurge(kind) {
+  return (kind === "heavy" || kind === "nitro") && sfxRegistry.powerSurge?.state() === "loaded";
+}
+
+// Don't queue a late rise or impact if the sample is still loading.
+export function playRamRise(rate) {
+  if (sfxRegistry.powerSurge?.state() !== "loaded") return null;
+  return playSfx("powerSurge", "rise", { rate });
+}
+
+export function playRamSurge(kind, strength) {
+  if (!usePowerSurge(kind)) return false;
+  const id = playSfx("powerSurge", "hit", { volume: .55 + .45 * strength });
+  // An announcement or KO already has priority over the short music dip.
+  if (id != null && gameMusicPlaying && !_duckTimer && _sfxVol > 0 && getSfxPerVolume("powerSurge") > 0) {
+    duckMusic(.32, 165);
+  }
+  return id != null;
 }
 
 /**

@@ -1,0 +1,263 @@
+import * as THREE from "three";
+import { bindStageFace } from "../carts/cartFace.js";
+
+// Borrow the player's meshes only for the shot. Avoid cloning live userData,
+// which can contain references to the scene, gameplay objects and audio.
+function copyParts(source, target, instances, copies, mounts) {
+  copies?.set(source, target);
+  for (const child of source.children) {
+    if (!child.visible || child.isCamera) continue;
+    // Respawns can leave old empty pivots with the same names as the new
+    // wheels. Only keep empty mounts awaiting a detached part from this KO.
+    if (!child.isMesh && !child.children.length && !mounts?.has(child)) continue;
+    let part;
+    if (child.isInstancedMesh) {
+      if (!child.count) continue;
+      part = new THREE.InstancedMesh(child.geometry, child.material, child.count);
+      part.instanceMatrix.copy(child.instanceMatrix);
+      part.instanceColor = child.instanceColor?.clone() ?? null;
+      instances.push(part);
+    } else {
+      part = child.isMesh ? new THREE.Mesh(child.geometry, child.material) : new THREE.Group();
+    }
+    part.name = child.name;
+    part.renderOrder = child.renderOrder;
+    part.matrixAutoUpdate = false;
+    if (child.matrixAutoUpdate) part.matrix.compose(child.position, child.quaternion, child.scale);
+    else part.matrix.copy(child.matrix);
+    copyParts(child, part, instances, copies, mounts);
+    if (part.isMesh || part.children.length || mounts?.has(child)) target.add(part);
+  }
+}
+
+export function mountCart(tower, cart, copies = null) {
+  const root = cart?.mesh;
+  if (tower.root === root && tower.cache === cart?._materialCache) return;
+  tower.model?.removeFromParent();
+  for (const mesh of tower.instances) mesh.dispose();
+  tower.instances.length = 0;
+  tower.root = root;
+  tower.cache = cart?._materialCache;
+  tower.model = null;
+  tower.face = null;
+  if (!root?.isObject3D) return;
+  const model = new THREE.Group();
+  model.scale.setScalar(root.userData.baseScale ?? root.scale.x);
+  const parts = cart._shatterState?.parts ?? [];
+  const mounts = copies && parts.length ? new Set(parts.map(part => part.mount)) : null;
+  copyParts(root, model, tower.instances, copies, mounts);
+  // A KO moves the frame and wheels out of the cart hierarchy. The basket
+  // stays attached, so only the detached pieces need to be put back.
+  for (const part of parts) {
+    if (!part.cartMatrix) continue;
+    const mesh = new THREE.Mesh(part.mesh.geometry, part.mesh.material);
+    mesh.name = part.mesh.name;
+    mesh.matrixAutoUpdate = false;
+    const mount = copies?.get(part.mount);
+    mesh.matrix.copy(mount ? part.localMatrix : part.cartMatrix);
+    (mount ?? model).add(mesh);
+  }
+  tower.model = model;
+  tower.face = bindStageFace(model);
+  tower.restScale = model.scale.y;
+  tower.column.add(model);
+}
+
+// Absolute shot time keeps skips, late arrivals and different frame rates in sync.
+function victoryHop(tower, t, yaw) {
+  const { model, restScale, face } = tower;
+  const pulse = (a, b, c, d) => THREE.MathUtils.smoothstep(t, a, b) * (1 - THREE.MathUtils.smoothstep(t, c, d));
+  const wind = pulse(.43, .78, .8, 1.04);
+  const jump = pulse(.83, 1, 1.26, 1.49);
+  const u = THREE.MathUtils.clamp((t - .815) / .56, 0, 1);
+  const arc = 4 * u * (1 - u);
+  const bounce = pulse(1.36, 1.44, 1.45, 1.61);
+  const sway = pulse(1.47, 1.7, 1.77, 2.18);
+  const nod = pulse(1.76, 1.89, 1.94, 2.09);
+  model.position.y += .76 * arc - .115 * wind - .12 * bounce + .06 * sway;
+  model.rotation.set(
+    .095 * wind - .245 * arc + .12 * bounce + .13 * nod,
+    yaw - .49 * wind - .82 * jump + .21 * sway,
+    .066 * wind - .21 * arc + .067 * sway, "YXZ",
+  );
+  model.scale.y = restScale * (1 - .065 * wind + .038 * arc - .061 * bounce);
+  face?.({ charge: wind, hop: jump * .32, boost: jump * .86 }, sway);
+}
+
+// Anchor each installation on an open patch of floor. Scale the camera and
+// stage together to fit the indoor aisles without changing the composition.
+const MARKS = {
+  rooftop: [15, 15, 1],
+  classicRecord: [10, 12, .85],
+  zanzibar: [8, 12, .85],
+  slickrockDivide: [0, 6, .85],
+  backrooms: [0, 8, .55],
+  lastCheckout: [0, 8, .7],
+};
+const HEIGHTS = [2.64, 1.86, 1.55, 1.3];
+const GOLD = "#ffdc51";
+
+function paint(width, height, draw) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  draw(canvas.getContext("2d"), canvas.height);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function placard(rank, height, text, accent, winner, draw) {
+  return paint(900, height * 250, (ctx, h) => {
+    const back = ctx.createLinearGradient(0, 0, 800, h);
+    back.addColorStop(0, winner ? "#45213d" : "#19182d");
+    back.addColorStop(.5, "#120f21");
+    back.addColorStop(1, winner ? "#442126" : "#21182b");
+    ctx.fillStyle = back;
+    ctx.fillRect(0, 0, 900, h);
+    ctx.fillStyle = "#ffffff12";
+    for (let x = 0; x < 900; x += 28) {
+      for (let y = 0; y < h; y += 28) ctx.fillRect(x, y, 4, 4);
+    }
+    ctx.fillStyle = accent;
+    ctx.save();
+    ctx.translate(0, h - 44);
+    ctx.transform(1, 0, -1, 1, 0, 0);
+    for (let x = 0; x < 960; x += 58) ctx.fillRect(x, 0, 27, 22);
+    ctx.restore();
+    const y = h * .53 + 5;
+    ctx.textAlign = "center";
+    if (winner) {
+      ctx.beginPath();
+      for (const [x, dy] of [[400, 101], [429, 121], [450, 88], [472, 121], [500, 101], [487, 138], [413, 138]]) {
+        ctx.lineTo(x, dy);
+      }
+      ctx.fill();
+      ctx.fillRect(414, 143, 72, 7);
+      ctx.font = '386px "Road Rage"';
+      ctx.fillText("1", 450, y + 92);
+      ctx.font = '145px "Road Rage"';
+      ctx.fillStyle = "white";
+      ctx.fillText(text.name, 450, y + 236, 755);
+    } else {
+      if (!draw) {
+        ctx.font = '222px "Road Rage"';
+        ctx.fillText(String(rank + 1), 165, y + 73);
+        ctx.textAlign = "left";
+      }
+      const x = draw ? 450 : 285;
+      ctx.font = '110px "Road Rage"';
+      ctx.fillStyle = "white";
+      ctx.fillText(text.name, x, y + 2, 548);
+      ctx.fillStyle = accent;
+      ctx.font = '700 64px "Goldman"';
+      ctx.fillText(text.score + " PTS", x, y + 84, 505);
+    }
+  });
+}
+
+export function buildPodiumStage(scene, arena, entries, draw) {
+  const stage = new THREE.Group();
+  stage.name = "victoryPodium";
+  const [x, z, scale] = MARKS[arena] ?? [0, 0, 1];
+  stage.position.set(x, .018, z);
+  stage.scale.setScalar(scale);
+  scene.add(stage);
+  const box = new THREE.BoxGeometry();
+  const plane = new THREE.PlaneGeometry();
+  const beam = new THREE.CylinderGeometry(3.15, .92, 10, 40, 1, true);
+  /** @type {Set<{ dispose(): void }>} */
+  const owned = new Set([box, plane, beam]);
+  function surface(color, options = {}) {
+    const material = new THREE.MeshBasicMaterial({ color, toneMapped: false, ...options });
+    owned.add(material);
+    if (material.map) owned.add(material.map);
+    return material;
+  }
+  const dark = surface("#100e1f"), base = surface("#141329"), light = surface("#fff6d1");
+  const shadow = surface("#020109", {
+    transparent: true, depthWrite: false,
+    map: paint(128, 128, ctx => {
+      const fade = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+      fade.addColorStop(0, "#ffffff");
+      fade.addColorStop(.78, "#ffffff99");
+      fade.addColorStop(1, "#ffffff00");
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, 0, 128, 128);
+    }),
+  });
+  const shaft = paint(8, 256, ctx => {
+    const fade = ctx.createLinearGradient(0, 0, 0, 256);
+    fade.addColorStop(0, "#ffffff00");
+    fade.addColorStop(.81, "#ffffff20");
+    fade.addColorStop(1, "#ffffff6d");
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, 8, 256);
+  });
+
+  const towers = entries.map((entry, i) => {
+    const winner = !draw && i === 0;
+    const height = draw ? 1.65 : HEIGHTS[i];
+    const accent = winner ? GOLD : entry.color;
+    const edge = surface(accent);
+    const column = new THREE.Group();
+    column.name = "podium-slot-" + entry.slot;
+    column.position.set([-1.85, -5.55, 1.85, 5.55][i], 0, [.68, 0, 0, -.15][i]);
+    stage.add(column);
+    function block(h, d, y, material) {
+      const mesh = new THREE.Mesh(box, material);
+      mesh.position.y = y;
+      mesh.scale.set(3.6, h, d);
+      column.add(mesh);
+    }
+    block(height, 3.15, -height / 2, dark);
+    block(.105, 3.2, -.09, edge);
+    block(.028, 3.23, -.188, light);
+    block(.06, 3.2, .005, base);
+    block(.07, 3.2, .05 - height, edge);
+    const front = new THREE.Mesh(plane, surface("white", {
+      map: placard(i, height, entry, accent, winner, draw),
+    }));
+    front.scale.set(3.56, height - .19, 1);
+    front.position.set(0, -height / 2 - .079, 1.583);
+    const foot = new THREE.Mesh(plane, shadow);
+    foot.scale.set(3.59, 3.05, 1);
+    foot.position.y = .04;
+    foot.rotation.x = -Math.PI / 2;
+    const glow = new THREE.Mesh(beam, surface(accent, {
+      transparent: true, depthWrite: false, map: shaft, blending: THREE.AdditiveBlending,
+    }));
+    glow.position.set(0, 5, -.75);
+    column.add(front, foot, glow);
+    return { column, glow, height, winner, slot: entry.slot, model: null, instances: [] };
+  });
+
+  function pose(seconds, carts, shotTime = 0) {
+    for (const [i, tower] of towers.entries()) {
+      const { column, glow, height, winner, slot } = tower;
+      mountCart(tower, carts?.[slot]);
+      const model = tower.model;
+      const delay = draw ? 0 : [0, .34, .46, .58][i];
+      const rise = 1 - (1 - THREE.MathUtils.clamp((seconds - delay) / .95, 0, 1)) ** 3;
+      const turn = .12 * Math.sin(seconds * 1.5 + i);
+      column.position.y = height * (.14 + .86 * rise);
+      glow.material.opacity = (winner ? .72 : .45) * rise;
+      glow.rotation.z = turn;
+      if (model) {
+        model.position.y = 1.217;
+        const yaw = Math.PI + [.4, .48, -.25, -.46][i] + turn;
+        if (winner) victoryHop(tower, shotTime, yaw);
+        else model.rotation.y = yaw;
+      }
+    }
+    return towers[0].column.position.y;
+  }
+
+  function dispose() {
+    stage.removeFromParent();
+    for (const tower of towers) mountCart(tower, null);
+    for (const resource of owned) resource.dispose();
+  }
+  return { stage, pose, dispose };
+}

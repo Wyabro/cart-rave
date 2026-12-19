@@ -154,6 +154,24 @@ import { storageGet } from "../utils/storage.js";
 import { CART_COLORS, CONFIG, MSG, PALETTE } from "../config.js";
 import { isTouchDevice } from "../utils.js";
 
+function parked(cart) {
+  return cart.isSuddenDeathSpectator || Netcode.isRemoteSuddenDeathSpectator(cart.slotIndex);
+}
+
+function canWatch(cart) {
+  return cart?.body && cart.mesh && !cart.isShattering && cart.respawnAtMs == null && !parked(cart);
+}
+
+// Eliminated carts stay shattered through overtime. Preserve the explosion,
+// then watch a surviving driver. A fresh frame gets a fresh target every tick.
+export function prepareSpectatorView(frame, round, localCart, carts, follow) {
+  if (round.phase !== "running" || !round.isSuddenDeath || !localCart ||
+      !parked(localCart) || isShatterAnimating(localCart, frame.now)) return false;
+  frame.spectatorTarget = carts?.find(canWatch);
+  frame.followSpectator = follow;
+  return true;
+}
+
 /**
  * Boots every in-round system: audio/announcer/directives, HUD, results overlay, cart +
  * round + loop orchestration, the level manager and play-entry bootstrap, the netcode
@@ -180,7 +198,6 @@ export function bootGameSystems(ctx) {
     soundUrl,
     labelRenderer,
     input,
-    BASE_FOV,
     fpsState,
     podiumAutoContinue,
     sessionBridgeCtx,
@@ -370,10 +387,7 @@ export function bootGameSystems(ctx) {
   /** @type {(ctx: { renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera }) => void} */
   let setSlotsWarmupCtx = (_ctx) => {};
 
-  const _camReconPosScratch = { x: 0, y: 0, z: 0 };
-  const _camReconRotScratch = new THREE.Quaternion();
-  const _camReconYawScratch = new THREE.Quaternion();
-  const _camReconYAxis = new THREE.Vector3(0, 1, 0);
+  const cameraCartPosition = new THREE.Vector3();
 
   const fxTimer = new THREE.Timer();
 
@@ -494,6 +508,20 @@ export function bootGameSystems(ctx) {
   AudioManager.registerSfx("cartCrash", [soundUrl("cart-crash.opus")], { pool: 4 });
   AudioManager.registerSfx("cartCrash2", [soundUrl("cart-crash-2.opus")], { pool: 4 });
   AudioManager.registerSfx("cartCrash3", [soundUrl("cart-crash-3.opus")], { pool: 4 });
+  // A near miss can play the rise. Only a contact can start the second clip.
+  AudioManager.registerSfx("powerSurge", soundUrl("power-surge.opus"), {
+    pool: 3, sprite: { rise: [0, 380], hit: [450, 1050] },
+  });
+  AudioManager.registerSfx("canyonFall", soundUrl("canyon-fall.opus"), {
+    pool: 3, sprite: { wind: [0, 2695], slam: [2820, 1390], lift: [4390, 1075] },
+  });
+  AudioManager.registerSfx("podiumReceipt", soundUrl("podium-receipt.opus"), {
+    pool: 2, sprite: { reveal: [0, 2920], print: [3080, 1660] },
+  });
+  AudioManager.registerSfx("victoryHop", soundUrl("victory-hop.opus"), { pool: 1 });
+  AudioManager.registerFinishMusic(
+    soundUrl("final-ten.opus"), soundUrl("close-finish.opus"), soundUrl("sudden-break.opus"),
+  );
   AudioManager.registerSfx("death", [soundUrl("Death.opus")], { pool: 3 });
   AudioManager.registerSfx("explosionAdd", [soundUrl("explosion-add.opus")], { pool: 3 });
   AudioManager.registerSfx("boost", [soundUrl("Boost.opus")], { pool: 3 });
@@ -518,6 +546,10 @@ export function bootGameSystems(ctx) {
   // * the synth sting applied the SFX slider twice (listener gain × recipe vol) and
   // * vanished at low sliders; file SFX apply it once.
   AudioManager.registerSfx("killConfirm", [soundUrl("kill-confirm.opus")], { pool: 2 });
+  // Separate the KO from the six-second mixes. A ram has no score cue.
+  for (const key of ["replay-a", "replay-b", "replay-c", "replay-ko"]) {
+    AudioManager.registerSfx(key, soundUrl(key + ".opus"), { pool: 1 });
+  }
   // * Optional drop-in: a recorded Sundial splash replaces the synth splash when
   // * public/sounds/water-splash.opus exists. Registered only after a served-file
   // * check — Howler has no clean "missing asset" fallback, and dev's SPA fallback
@@ -580,11 +612,8 @@ export function bootGameSystems(ctx) {
     getDefaultRoundMs: () => CONFIG.round.durationMs,
     getHostStallMs: () => Netcode.getHostStallMs(),
     getCountdownMs: () => CONFIG.round.countdownMs,
-    // * GO! moment — camera punch-in + whoosh as the countdown orbit hands back to follow.
-    onGoMoment: () => {
-      armFovPunch(10, 220);
-      SfxSynth.playGoWhoosh();
-    },
+    // The camera blends out of the countdown without a separate GO zoom.
+    onGoMoment: () => SfxSynth.playGoWhoosh(),
     getLevelId: () => getCurrentLevelId(),
     getIsTouchDevice: isTouchDevice,
     // * Late-bind: createCartOrchestration assigns localCartForConnId after HUD.init, so
@@ -676,7 +705,6 @@ export function bootGameSystems(ctx) {
     getSpawnTrashBurstRef: () => refs.spawnTrashBurstRef,
   });
   const {
-    armFovPunch,
     triggerLocalRamShake,
     triggerLocalHitTaken,
     squashCartsOnImpact,
@@ -731,10 +759,11 @@ export function bootGameSystems(ctx) {
   // * MAIN-1 Lever D: countdown → running → podium → rematch lives in roundLifecycle.
   const round = createRoundLifecycle({
     camera,
+    getReplayWorld: () => level.world,
+    scene,
     gameCtx,
     teleportCartToSpawn,
     getAllCartsRef: () => refs.allCartsRef,
-    getHud: () => refs.hud,
     getResultsUi: () => resultsUi,
     getMatchHistory: () => matchHistory,
     getIsNewPersonalBest: () => isNewPersonalBest,
@@ -917,6 +946,9 @@ export function bootGameSystems(ctx) {
         // * so loading truly ends before the round starts. MP stays server-timed (below).
         soloCountdownDeferGen += 1;
         const deferGen = soloCountdownDeferGen;
+        // Hold the opening pose during the fade. Start the shot only after
+        // the loading screen clears, on the same clock as the countdown.
+        beginRoundFlyover(null);
         void whenModeEntryHidden().then(() => {
           // * Superseded by a newer solo entry (double game-start, or quit→restart before
           // * this waiter flushed) — the newer defer owns the countdown.
@@ -929,8 +961,8 @@ export function bootGameSystems(ctx) {
           // * 3-2-1, so the opening orbit is a look at the place rather than a swing-past
           // * behind digits. Carts go to spawn first — a solo RESTART re-enters here with
           // * them scattered, and the fly-over should show the round's tableau.
-          // * startCountdown teleports again 2s later; nothing moves in between (no input,
-          // * no AI before countdown), so the second pass is a no-op, not a pop.
+          // * Gravity settles the carts before startCountdown places them again.
+          // * The opening keeps the first landing on screen across that reset.
           // * SOLO ONLY — MP has its own pre-roll (CAM-PT-MP-1) driven by the server's
           // * absolute anchor (startsAtMs = FLYOVER_PREROLL_MS + COUNTDOWN_MS), shared by
           // * every client. Delaying one client's countdown locally would still be the
@@ -938,9 +970,8 @@ export function bootGameSystems(ctx) {
           if (Array.isArray(refs.allCartsRef)) {
             for (let i = 0; i < refs.allCartsRef.length; i += 1) teleportCartToSpawn(i);
           }
-          beginRoundFlyover();
-          // * CAM-READY-1: pulse GET READY through the 2s hold so it is not dead air.
-          // * Countdown digits use stamp key count-n — handoff without double-stamp mess.
+          beginRoundFlyover(getRoundClockNowMs() + SOLO_FLYOVER_PREROLL_MS + CONFIG.round.countdownMs);
+          // Keep the ready hold for openings without a title card.
           HUD.showReadyHold();
           setTimeout(() => {
             // * Same three guards: the pre-roll widens the window in which a quit, a
@@ -1000,13 +1031,11 @@ export function bootGameSystems(ctx) {
             // * their peers — it is NOT the reverted per-client host gate (c8df8fd). A client
             // * whose load gates settle late simply lands in the `else` with a shorter (or no)
             // * hold; the countdown still starts at the same wall-clock instant.
-            // * Carts to spawn first so the fly-over frames the round's tableau (solo parity);
-            // * startCountdown teleports again at fire time — a no-op, nothing moves before
-            // * the countdown (no input, no AI).
+            // * As in Solo, display the first landing through the countdown placement.
             if (Array.isArray(refs.allCartsRef)) {
               for (let i = 0; i < refs.allCartsRef.length; i += 1) teleportCartToSpawn(i);
             }
-            beginRoundFlyover();
+            beginRoundFlyover(starts);
             HUD.showReadyHold();
             // * Phase stays lobby through the hold, so a server countdownCancel has no
             // * countdown to clean up — netcode routes on this flag instead.
@@ -1099,7 +1128,7 @@ export function bootGameSystems(ctx) {
           // * nonHostCountdownApplyPending STAYS true across the hold: it is what routes a
           // * mid-hold room abort (host_round lobby→lobby, or countdownCancel) into
           // * onCountdownCancelled while our local phase is still lobby.
-          beginRoundFlyover();
+          beginRoundFlyover(startsAtLocalMs);
           HUD.showReadyHold();
           setTimeout(() => {
             if (applyGen !== nonHostCountdownApplyGen) return;
@@ -1113,7 +1142,7 @@ export function bootGameSystems(ctx) {
           nonHostCountdownApplyPending = false;
           stampRoundEntry();
           enterCountdownPhase();
-          beginRoundFlyover();
+          beginRoundFlyover(startsAtLocalMs);
         }
       })();
     }
@@ -1609,7 +1638,6 @@ export function bootGameSystems(ctx) {
     camera,
     labelRenderer,
     canvas,
-    BASE_FOV,
     cart,
     getArcadePass: () => refs.fxPass,
     fpsState,
@@ -1664,6 +1692,28 @@ export function bootGameSystems(ctx) {
     HUD.hideGameplayElements();
     HUD.hideAudioWidget();
     updateTouchControlsVisibility();
+  }
+
+  // The chase camera reads the same displayed pose in normal and spectator views.
+  function followCart(target, pos, rot, dt, now) {
+    const id = getCurrentLevelId();
+    const nearEdge = Simulation.isNpcNearHazardEdge(pos.x, pos.z, 3.5)
+      || (id === "classicRecord" && Math.hypot(pos.x, pos.z) > CONFIG.record.radius - 3.5);
+    CameraMod.updateCamera(camera, target, dt, pos, rot, level.world,
+      settingsStore.getState().steadyCamera, id === "zanzibar", {
+        now, nearEdge, carts: refs.allCartsRef, zone: getBlueLightView(),
+        arena: id, waterY: getWaterDeathSurfaceY(),
+        holes: id === "backrooms" && pos.y < 0 ? Simulation.getLevelHazards() : null,
+        centerRadius: CONFIG.record.innerRadius,
+        suddenDeath: GameState.getRoundState().isSuddenDeath,
+        floorY: Simulation.sampleZoneFloorY(pos.x, pos.z) ?? 0,
+        groundReach: CONFIG.cart.size.y / 2 + 0.55,
+      });
+  }
+
+  function followSpectator(target, pos, rot, dt, now) {
+    followCart(target, pos, rot, dt, now);
+    level.updateCameraVisibility?.(camera);
   }
 
   gameLoopDriver = runGameLoop(gameCtx.loopState, {
@@ -1807,16 +1857,21 @@ export function bootGameSystems(ctx) {
     frameCtx.physicsAlpha = physicsStep.alpha;
 
     const localCart = localCartForConnId();
-    if (!Netcode.getIsHost() && localCart?.body) {
-      const hitStop = cart.getHitStop();
-      const running = GameState.getRoundState().phase === "running";
-      const displayNow = performance.now();
-      if (!(running && displayNow < hitStop.until)) {
-        prepareLocalCartDisplayPose(
-          localCart, physicsStep.alpha, CONFIG.cart.visualOffset, dt,
-          CONFIG.net.prediction, running && displayNow < hitStop.blendUntil,
-        );
+    // Use the same render timestamp as frameVisuals for the freeze and recovery.
+    const hitStop = cart.getHitStop();
+    const round = GameState.getRoundState();
+    const running = round.phase === "running";
+    const inHitStop = running && now < hitStop.until;
+    if (localCart?.body && !inHitStop) {
+      // Host promotion must discard any remaining guest correction.
+      const correction = localCart._reconcileVisOffset;
+      if (Netcode.getIsHost() && correction) {
+        correction.x = correction.y = correction.z = correction.yaw = 0;
       }
+      prepareLocalCartDisplayPose(
+        localCart, physicsStep.alpha, CONFIG.cart.visualOffset, dt,
+        CONFIG.net.prediction, running && now < hitStop.blendUntil,
+      );
     }
 
     // * True near-miss detection — a boosting opponent whooshing past without contact
@@ -1841,98 +1896,40 @@ export function bootGameSystems(ctx) {
     // * under `localCart?.body`, so pregame fly-overs silently failed when the local
     // * cart was missing or still mid-shatter. Podium is the same exclusivity rule.
     const camMode = CameraMod.getCameraMode(camera);
+    let trackLocal = false;
     if (camMode === CameraMod.CameraMode.CINEMATIC_PODIUM) {
       CameraMod.setCinematicPodiumTarget(camera, getWinnerWorldPos());
       CameraMod.updateCinematicPodium(camera, dt);
     } else if (camMode === CameraMod.CameraMode.CINEMATIC_COUNTDOWN) {
-      CameraMod.updateCinematicCountdown(camera, dt);
+      trackLocal = CameraMod.updateCinematicCountdown(camera, dt, getRoundClockNowMs(), localCart);
+    } else if (prepareSpectatorView(frameCtx, round, localCart, refs.allCartsRef, followSpectator)) {
+      if (camMode === CameraMod.CameraMode.DEATH) CameraMod.endDeathCamera(camera);
+      // frameVisuals updates the camera and arena visibility after the mesh moves.
+      return;
     } else if (localCart?.isShattering) {
       if (CameraMod.getCameraMode(camera) !== CameraMod.CameraMode.DEATH) {
         const deathPos = localCart._shatterDeathPos;
         if (deathPos) {
-          CameraMod.beginDeathCamera(camera, deathPos, getWaterDeathSurfaceY());
+          CameraMod.beginDeathCamera(camera, deathPos, getWaterDeathSurfaceY(), now);
         }
       }
-      CameraMod.updateDeathCamera(camera, dt);
-    } else if (localCart?.isSuddenDeathSpectator) {
-      // * Spectator camera: local cart was knocked out during Sudden Death.
-      // * Follow a tied cart (prefer human if available) so the player can watch the 1v1.
-      if (CameraMod.getCameraMode(camera) === CameraMod.CameraMode.DEATH) {
-        CameraMod.endDeathCamera(camera);
-      }
-      const allCartsArr = refs.allCartsRef || [];
-      let spectatorTarget = null;
-      for (const c of allCartsArr) {
-        if (c?.body && !c.isSuddenDeathSpectator && !c.isShattering) {
-          spectatorTarget = c;
-          break;
-        }
-      }
-      if (spectatorTarget) {
-        const playerPos = spectatorTarget.body.translation();
-        const playerRot = spectatorTarget.body.rotation();
-        CameraMod.updateCamera(camera, spectatorTarget, dt, playerPos, playerRot, level.world, settingsStore.getState().steadyCamera, getCurrentLevelId() === "zanzibar");
-      }
+      CameraMod.updateDeathCamera(camera, dt, now);
     } else if (localCart?.body) {
       if (CameraMod.getCameraMode(camera) === CameraMod.CameraMode.DEATH) {
         CameraMod.endDeathCamera(camera);
         Input.resumeSteeringAfterRespawn();
       }
-      // * KO hit-stop: hold the follow camera exactly where it is for the stop window
-      // * (frameVisuals holds the cart poses; a moving camera would betray the freeze).
-      const inHitStop = performance.now() < cart.getHitStop().until
-        && GameState.getRoundState().phase === "running";
-      if (!inHitStop) {
-        let playerPos = localCart.body.translation();
-        let playerRot = localCart.body.rotation();
-        // Follow the pose prepared after this frame's physics. Reading last frame's
-        // display here makes camera motion disagree with the cart on every correction.
-        const useDisplayPose = !Netcode.getIsHost()
-          && localCart._displayReady
-          && localCart._displayPos
-          && localCart._displayQuat;
-        if (useDisplayPose) {
-          _camReconPosScratch.x = localCart._displayPos.x;
-          _camReconPosScratch.y = localCart._displayPos.y - (CONFIG.cart?.visualOffset ?? 0);
-          _camReconPosScratch.z = localCart._displayPos.z;
-          playerPos = _camReconPosScratch;
-          playerRot = localCart._displayQuat;
-        } else {
-          // * Host promote / respawn: drop stale non-host display so a later demote reseeds.
-          if (Netcode.getIsHost()) {
-            localCart._displayReady = false;
-            const staleCorrection = localCart._reconcileVisOffset;
-            if (staleCorrection) {
-              staleCorrection.x = staleCorrection.y = staleCorrection.z = staleCorrection.yaw = 0;
-            }
-          }
-          const ro = localCart._reconcileVisOffset;
-          if (ro && (ro.x !== 0 || ro.y !== 0 || ro.z !== 0)) {
-            _camReconPosScratch.x = playerPos.x + ro.x;
-            _camReconPosScratch.y = playerPos.y + ro.y;
-            _camReconPosScratch.z = playerPos.z + ro.z;
-            playerPos = _camReconPosScratch;
-          }
-          if (ro && ro.yaw !== 0) {
-            _camReconYawScratch.setFromAxisAngle(_camReconYAxis, ro.yaw);
-            _camReconRotScratch.set(playerRot.x, playerRot.y, playerRot.z, playerRot.w)
-              .premultiply(_camReconYawScratch);
-            playerRot = _camReconRotScratch;
-          }
-        }
-        CameraMod.updateCamera(
-          camera,
-          localCart,
-          dt,
-          playerPos,
-          playerRot,
-          level.world,
-          settingsStore.getState().steadyCamera,
-          getCurrentLevelId() === "zanzibar",
-        );
-      }
+      trackLocal = !inHitStop && localCart._displayReady;
+    }
+    // Use the same interpolated local cart on both sides of GO. The mesh
+    // includes a visual offset, while the camera follows the body center.
+    if (trackLocal && localCart) {
+      cameraCartPosition.copy(localCart._displayPos);
+      cameraCartPosition.y -= CONFIG.cart.visualOffset;
+      followCart(localCart, cameraCartPosition, localCart._displayQuat, dt, now);
     }
 
+    HUD.updateArenaIntroTitle(camera.userData.cinematicState?.intro, camera.userData.followState?.steady);
     level.updateCameraVisibility?.(camera);
     frameCtx.dt = dt;
     },

@@ -1,5 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PerspectiveCamera } from "three";
+import { initCameraFollow } from "../../src/camera.js";
+import { contactPresentation } from "../../src/orchestration/simPresentation.js";
 import {
   createCartOrchestration,
   killConfirmRateForComboTier,
@@ -14,6 +17,7 @@ import { CONFIG } from "../../src/config.js";
 describe("FEEL-POLISH-1", () => {
   let cart;
   let orch;
+  let camera;
   let nowMs;
 
   function makeCart() {
@@ -48,7 +52,10 @@ describe("FEEL-POLISH-1", () => {
     vi.spyOn(Input, "requestHop").mockImplementation(() => {});
 
     cart = makeCart();
+    camera = new PerspectiveCamera(55);
+    initCameraFollow(camera, CONFIG.camera);
     orch = createCartOrchestration({
+      camera,
       getAllCartsRef: () => [cart],
       getWorld: () => null,
       getFxPass: () => null,
@@ -63,6 +70,27 @@ describe("FEEL-POLISH-1", () => {
   afterEach(() => {
     GameState.resetRoundToLobby();
     vi.restoreAllMocks();
+  });
+
+  it("directs local recoil away from the contact and ignores remote-only rams", () => {
+    const { onRamContact, onEnvironmentImpact } = contactPresentation({
+      onCartImpactSquash: orch.squashCartsOnImpact,
+    });
+    const other = makeCart();
+    const { kickVelocity } = camera.userData.followState;
+    const hit = { isHost: true, localCart: cart, fromX: 1, fromZ: 0, intensity: 0.5 };
+    onRamContact({ ...hit, rammer: other, victim: makeCart() });
+    expect(kickVelocity.length()).toBe(0);
+    onRamContact({ ...hit, rammer: other, victim: cart });
+    expect(kickVelocity.x).toBeLessThan(0);
+    kickVelocity.setScalar(0);
+    onRamContact({ ...hit, rammer: cart, victim: other });
+    expect(kickVelocity.x).toBeGreaterThan(0);
+    cart._preStepLinvel = { x: 0, y: 0, z: -9 };
+    cart.body.linvel = () => ({ x: 0, y: 0, z: -1 });
+    onEnvironmentImpact({ cart, intensity: 0.8, type: "edge" });
+    expect(kickVelocity.z).toBeGreaterThan(0);
+    expect(cart.body.applyImpulse).not.toHaveBeenCalled();
   });
 
   describe("hop input buffer", () => {

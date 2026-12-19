@@ -1267,7 +1267,7 @@ function createSpotlightSystem(yRefs, ctx, hullTex) {
   const spotlightPositionRadius = CONFIG.record.radius * 0.74;
   const spotlightHeight = 25.5;
   // * Compensate diagonal throw distance + wider penumbra so vinyl grooves catch rich colored sheen.
-  const spotlightIntensity = 36;
+  const spotlightIntensity = 79.2;
   const spotlightDriftAmplitudeRad = (16 * Math.PI) / 180;
   // * Tuned for single-multiply AdditiveBlending: silky luminous shafts matching baseline energy.
   const BEAM_BASE_OPACITY = 0.19;

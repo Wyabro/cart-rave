@@ -95,6 +95,7 @@ vi.mock("howler", () => {
     stop() { this.isPlaying = false; return this; }
     pause() { this.isPlaying = false; return this; }
     playing() { return this.isPlaying; }
+    rate() { return this; }
     volume(...args) {
       if (args.length) this.volumeCalls.push(args[0]);
       return this;
@@ -114,6 +115,7 @@ vi.mock("howler", () => {
   MockHowl.instances = [];
   const Howler = {
     _volume: 1,
+    state: "running",
     _html5AudioPool: [],
     html5PoolSize: 10,
     autoUnlock: false,
@@ -134,6 +136,10 @@ import {
   setGamePlaylist,
   playGameMusic,
   stopGameMusic,
+  registerFinishMusic,
+  updateFinishMusic,
+  updateFallAudio,
+  resetFallAudio,
   loadMenuMusic,
   loadMenuPlaylist,
   getMenuTrackCount,
@@ -144,6 +150,10 @@ import {
   pulseMusicLowPass,
   registerSfx,
   playCartDeath,
+  playCartCrash,
+  playRamRise,
+  playRamSurge,
+  getSfxPlayDiagnostics,
   getSfxPerVolume,
   registerAmbience,
   prefetchSfxByPrefix,
@@ -158,6 +168,151 @@ import {
 } from "../../src/audioManager.js";
 import { audioStore, AUDIO_VOLUME_MAX } from "../../src/stores/audioStore.js";
 import { CONFIG } from "../../src/config.js";
+
+describe("Power Surge", () => {
+  it("keeps normal crashes while loading and selects separate rise and hit clips", () => {
+    registerSfx("cartCrash", ["crash.opus"]);
+    const crash = MockHowl.instances.at(-1);
+    registerSfx("powerSurge", ["power-surge.opus"], { preload: false });
+    const surge = MockHowl.instances.at(-1);
+    const play = vi.spyOn(surge, "play");
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    const volume = vi.spyOn(crash, "volume").mockReturnValue(1);
+    const state = audioStore.getState();
+    try {
+      expect(playRamRise(1)).toBeNull();
+      expect(playRamSurge("heavy", 1)).toBe(false);
+      playCartCrash(1);
+      expect(volume).toHaveBeenLastCalledWith(1, 1);
+      expect(play).not.toHaveBeenCalled();
+      surge.load();
+      expect(getSfxPlayDiagnostics("powerSurge")).toMatchObject({ howlState: "loaded", howlerState: "running" });
+      playCartCrash(.79);
+      expect(volume).toHaveBeenLastCalledWith(1, 1);
+      playCartCrash(.8);
+      expect(volume).toHaveBeenLastCalledWith(.14, 1);
+      expect(playRamSurge("light", .7)).toBe(false);
+      expect(playRamSurge("single", 1)).toBe(false);
+      expect(playRamRise(1)).toBe(1);
+      expect(playRamSurge("heavy", 1)).toBe(true);
+      expect(playRamSurge("nitro", .9)).toBe(true);
+      state.setMuted(true);
+      expect(playRamRise(1)).toBeNull();
+      playRamSurge("nitro", 1);
+      expect(play.mock.calls).toEqual([["rise"], ["hit"], ["hit"]]);
+    } finally {
+      state.setMuted(state.isMuted);
+      volume.mockRestore();
+      random.mockRestore();
+      play.mockRestore();
+    }
+  });
+});
+
+describe("cinematic sound timing", () => {
+  it("starts at the shared clock, corrects large jumps and stops on pause or mute", () => {
+    registerFinishMusic("final-ten.opus");
+    const music = MockHowl.instances.at(-1);
+    const play = vi.spyOn(music, "play");
+    music.seek = vi.fn(() => 5.2);
+    const state = audioStore.getState();
+    try {
+      updateFinishMusic(4800);
+      playGameMusic();
+      updateFinishMusic(10001);
+      expect(play).not.toHaveBeenCalled();
+      updateFinishMusic(4800);
+      expect(music.seek).toHaveBeenCalledWith(5.2);
+      expect(music.seek.mock.invocationCallOrder[0]).toBeLessThan(play.mock.invocationCallOrder[0]);
+      updateFinishMusic(4790);
+      expect(music.seek).toHaveBeenCalledTimes(2);
+      updateFinishMusic(3000);
+      expect(music.seek).toHaveBeenLastCalledWith(7, 1);
+      expect(play).toHaveBeenCalledTimes(1);
+      state.setMusicVolume(.35);
+      expect(music.volumeCalls.at(-1)).toBeCloseTo(.35);
+      updateFinishMusic(0);
+      expect(music.playing()).toBe(false);
+      updateFinishMusic(2900);
+      expect(music.seek).toHaveBeenLastCalledWith(7.1);
+      state.setMuted(true);
+      updateFinishMusic(2800);
+      expect(music.playing()).toBe(false);
+      state.setMuted(false);
+      updateFinishMusic(40);
+      expect(play).toHaveBeenCalledTimes(2);
+    } finally {
+      state.setMuted(state.isMuted);
+      state.setMusicVolume(state.musicVolume);
+      stopGameMusic();
+    }
+  });
+
+  it("follows the two highest scores, a late tie and overtime without stacking on rematch", () => {
+    registerFinishMusic("final-ten.opus", "close-finish.opus", "sudden-break.opus");
+    const [ten, close, sudden] = MockHowl.instances.slice(-3);
+    for (const stem of [ten, close, sudden]) stem.seek = vi.fn(() => 3);
+    playGameMusic();
+    const tie = [4, 19, 1, 19];
+    updateFinishMusic(14500, [12, 19, 1, 3]);
+    expect(close.playing()).toBe(false);
+    updateFinishMusic(12000, [4, 19, 1, 17]);
+    expect(close.seek).toHaveBeenCalledWith(3);
+    updateFinishMusic(7000, tie);
+    expect(close.playCalls).toBe(1);
+    expect(close.seek).toHaveBeenLastCalledWith(8, 1);
+    expect(ten.playCalls).toBe(1);
+    updateFinishMusic(350, tie);
+    expect(ten.playing()).toBe(false);
+    updateFinishMusic(-2300, tie, true);
+    expect(close.playing()).toBe(false);
+    expect(sudden.seek).toHaveBeenCalledWith(2.3);
+    updateFinishMusic(-3000, tie, true);
+    expect(sudden.playCalls).toBe(1);
+    updateFinishMusic(-10110, tie, true);
+    expect(sudden.playing()).toBe(false);
+    updateFinishMusic(150000, [0, 0, 0, 0]);
+    updateFinishMusic(9000, [0, 0, 0, 0]);
+    expect(ten.playing()).toBe(true);
+    expect(close.playing()).toBe(false);
+    updateFinishMusic(8900, tie);
+    expect(close.playCalls).toBe(2);
+    stopGameMusic();
+    expect([ten, close, sudden].every(s => !s.playing())).toBe(true);
+  });
+
+  it("plays one wind, shatter and return for the local fall", () => {
+    registerSfx("canyonFall", "canyon-fall.opus");
+    const fall = MockHowl.instances.at(-1);
+    const play = vi.spyOn(fall, "play");
+    const falling = { falling: true, fall: { floorY: 0 }, playerPosition: { y: -7 } };
+    updateFallAudio(falling, false, -61);
+    updateFallAudio(falling, false, -61);
+    updateFallAudio({ ...falling, playerPosition: { y: -60 } }, false, -61);
+    expect(fall.fadeCalls).toHaveLength(1);
+    playCartDeath();
+    updateFallAudio(falling, true, -61);
+    updateFallAudio({}, false, -61);
+    updateFallAudio({}, false, -61);
+    expect(play.mock.calls).toEqual([["wind"], ["slam"], ["lift"]]);
+    resetFallAudio();
+    expect(fall.playing()).toBe(false);
+  });
+
+  it("does not play a respawn for a recovery, a spectator or a new round", () => {
+    registerSfx("canyonFall", "canyon-fall.opus");
+    const play = vi.spyOn(MockHowl.instances.at(-1), "play");
+    const falling = { falling: true, fall: { floorY: 0 }, playerPosition: { y: -2 } };
+    updateFallAudio(falling, false, NaN);
+    updateFallAudio(falling, false, -15);
+    updateFallAudio({}, false, -15);
+    updateFallAudio(falling, false, -15);
+    playCartDeath();
+    updateFallAudio(null, true, -15);
+    updateFallAudio({}, false, -15);
+    expect(play.mock.calls).toEqual([["wind"], ["wind"], ["slam"]]);
+  });
+});
 
 describe("cart death audio layer", () => {
   it("plays the base death sound and explosion layer together", () => {

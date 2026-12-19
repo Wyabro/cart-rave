@@ -9,6 +9,63 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 2. Wyatt uses one Solo Classic session to check scoring instructions, impact direction, launch and respawn comfort.
 3. Use session E for arena and controller feel. Keep remote hit timing in the multiplayer checks.
 
+### CAM-01 · Camera comfort
+
+1. Open Solo Classic with `?room=solo&debugCamera=1`. Collapse **Camera tuning** to see the full view.
+2. Drive straight at speed, then turn through a boost. Check the basket for vibration above 60 FPS. Take a side hit. Check the rim, the landing point and the first second after a respawn.
+3. Compare with Steady Camera on. Check that the view stays level during contact. Stop if you feel discomfort.
+4. Use **Copy settings** to save preferred values before you reload. Record the arena, display size and control device.
+5. On two PCs, compare a guest wall hit with a landing. In a three-way tie, watch as a guest outside the tie. Knock out the host while two drivers remain. Both screens must follow an active cart after the explosion. Check that Play Again returns control to each driver.
+
+### CINE-02 · Friends on two PCs
+
+1. In the next Friends test, check both screens from ready-up through GO. Each player must see the arena title and their own cart at the end of the countdown.
+2. Change arenas for the next round. Hold forward at GO. Check for a jump in the view or a change to the wrong cart. Record the arena, host or guest role and cart color if this occurs.
+
+### CINE-03 · Impacts in the same Friends session
+
+1. Take turns as the attacker. Compare a normal ram, a Nitro ram and two KOs by the same player within 1.4 seconds. Check both screens for one effect per hit and listen for duplicate sounds.
+2. End a tied Classic round with a KO. Check for one gold receipt on each screen. Start a rematch and check that the receipt clears. With impact flashes off, check for a still receipt and no new spark bursts.
+
+### CINE-04 · Victory and podium
+
+1. In the same two-PC Friends session, let the guest win. Compare the winner, four carts, names and scores on both screens. Check the final KO receipt above second place. Listen for a clear voice over the chord and crowd.
+2. Hold a gamepad button at the finish. Release it and press again. Only that screen should skip. Check that the other screen shows the complete three-second shot. Select PLAY AGAIN and check for leftover carts or text.
+3. Enable Steady Camera on one PC. Check for a fixed view with all four carts and no flash or fountains. Compare with the moving view on the other PC.
+
+### CINE-05 · Play of the match
+
+1. Play three Friends matches on two PCs. Get at least one ram in each match. Check that both screens show the same carts, hit, result and camera edit. Check the order of Trackside, Wheel to Wheel and Over the Edge. Watch the tires and forks in slow motion.
+2. Hold a controller button at the finish. Release it. Press once to skip the replay. Press again after the podium starts to show results. Check that the other player can watch both shots. Swap roles for the next match.
+3. Compare Steady Camera with the moving view. Listen for a clean stop on skip and a clear victory call. Check one KO and one hit without a KO. Check that the rematch clears the old shot.
+
+### CINE-06 · Falls and results
+
+1. On two PCs, alternate host and guest falls. Try a Red Rock Rim launch, the Cart Rave center hole, a Storerooms shaft and the Sundial splash. Watch the cart until it breaks apart. Check that the camera clears the deck before it moves to the new cart. Compare Steady Camera and reduced motion.
+2. Compare the four podium names and scores. Check each player's own finish, receipt, controller focus and rematch countdown. Skip on one screen. Confirm that the next countdown fills both screens.
+
+### CINE-07 · Power Surge
+
+1. In the same Friends session, take turns as the attacker. Listen for one electric hit on a nearby heavy ram and a Nitro ram. Compare a light tap and a clean near miss. A fast approach can make a rising sound before a miss. It must not make the impact sound.
+2. Check both PCs with headphones and speakers. Listen for clear voice lines during a hit. Check the SFX slider, mute and a rematch.
+
+### CINE-08 · Cinematic sound
+
+1. In the same Friends session, drive one cart over the edge. Listen for wind, the crash and the return on that player's PC. On the other PC, check that the wind does not follow a remote fall.
+2. Compare the music with the last ten seconds on both timers. Check mute and the Music and SFX sliders. Listen for clear speech during the countdown and the podium.
+3. Watch all three replay angles over three rounds. Skip first on the host and then on the guest. Check that only the local sound changes. Listen for one receipt per player. Start the next round and check that no sound carries over.
+
+### CINE-10 · Replay, winner and music on two PCs
+
+1. In the same Friends session, get within two points in the final 15 seconds. Tie before time runs out. Check that both players hear the build, the brief rest and the sudden death cue under the announcement.
+2. Compare the replay expressions, wheel motion and winning cart on both screens. Skip the replay on one PC only. The other PC must finish the replay. The winner should land as the title arrives. Check Steady Camera on one PC and listen for leftover sound on the rematch.
+3. Check the music slider and mute. Record the arena, build, input devices, volume and any difference between the two PCs.
+
+### CINE-09 · Integrated carts and cinematics
+
+1. Use the [integrated build](docs/planning/camera-feel.md#cine-09--new-carts-and-cinematics) on two PCs. Check that both cameras arrive behind the correct cart. Use controllers to test turning, a hard ram, a fall and the return to driving. Check that the visor and face stay attached.
+2. Check that both players see the same replay with two complete carts and turning wheels. Skip on one PC. Compare all four podium carts, final scores and the winner. Check the next arena after a rematch. Use the sound and spectator checks in this session.
+
 ### GAME-13 / GAME-14 · Classic combat
 
 1. Use Solo Classic with 80% turning and Steady Camera. Keep the default settings unchanged for other profiles.
@@ -112,7 +169,7 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 
 ## G · Camera and graphics review
 
-1. Use the [branch list](TASKS.md#branch-evidence) to identify the build. Test CAM-01 on its candidate only. Use a physical controller. Check basket vibration above 60 fps, fast turns, a side hit, wall clearance, a fall and the first second after a respawn. Repeat with Steady Camera. Stop for discomfort. On two PCs, compare a guest wall hit with a landing. In a three-way tie, eliminate the host. Both spectators must see a surviving driver after the explosion. Check control after Play Again.
+1. Use the [branch list](TASKS.md#branch-evidence) to identify the build. Test CAM-01 with CINE-09 on the integration branch. Record the commit. Use a physical controller. Check basket vibration above 60 fps, fast turns, a side hit, wall clearance, a fall and the first second after a respawn. Repeat with Steady Camera. Stop for discomfort. On two PCs, compare a guest wall hit with a landing. In a three-way tie, eliminate the host. Both spectators must see a surviving driver after the explosion. Check control after Play Again.
 2. Compare the same route on High WebGL and Ultra WebGPU. Check the vinyl sweep and close flashes, shelf lights and pit, rooftop windows and steam, desert heat and dust, and ocean and lamp. Record each arena separately. Check reduced motion and flashes off.
 3. Check impact sparks, objective rings, debris, Blue Light messages and rematch cleanup. In the local Checkout preview check the register, paper bursts and two-second belt warning. Verify the direction from a stationary tile.
 4. On GFX-REG, check water flicker, heat and windows in motion. Repeat Sundial Medium on an idle GPU. Keep Wyatt's current crowd. Repeat the wall approach and low guards on the Night Shift candidate. Keep controller feel separate from automated clearance.

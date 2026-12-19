@@ -18,6 +18,7 @@ import { updateBoostRing } from "./touchControls.js";
 import { clamp, clampInt } from "./utils.js";
 import { resolveCartNeonCss } from "./carts/customization.js";
 import { playTimerTick } from "./sfxSynth.js";
+import { updateFinishMusic } from "./audioManager.js";
 import {
   getConnectionState,
   getHostId,
@@ -39,6 +40,8 @@ import { announce } from "./announcer/announcerManager.js";
 import { gameStore } from "./stores/gameStore.js";
 import { settingsStore } from "./stores/settingsStore.js";
 import { ARENA_BY_ID } from "./levels/arenaCatalog.js";
+import { clearArenaIntroTitle } from "./ui/arenaIntroTitle.js";
+export { updateArenaIntroTitle } from "./ui/arenaIntroTitle.js";
 import { isCheckoutPreview } from "./levels/slickrockPreview.js";
 import { emblemForSlot, slotGlyphForIndex } from "./npcNames.js";
 import { isWorldBootstrapped } from "./bootstrap.js";
@@ -909,7 +912,9 @@ function updateStatus(roundState) {
  */
 function updateTimer(roundState) {
   finalClassicSeconds = false;
-  if (_options.detectGameMode?.() === "testdrive") {
+  const mode = _options.detectGameMode?.();
+  if (roundState?.phase !== "running" || mode === "testdrive") updateFinishMusic(0);
+  if (mode === "testdrive") {
     setHudDisplay(elements.timer, "none", "timer");
     if (elements.timerNum) elements.timerNum.textContent = "";
     if (elements.timerRd) elements.timerRd.textContent = "";
@@ -936,9 +941,11 @@ function updateTimer(roundState) {
     } else if (hostStallMs === 0 && _hudHostStallToastAtMs !== 0) {
       _hudHostStallToastAtMs = 0;
     }
-    const remainingMs = isSuddenDeath
-      ? 0
-      : (getRoundRemainingMs(roundStartedAtMs || 0, totalRoundMs, adjustedNow() - hostStallMs) ?? totalRoundMs);
+    const clockMs = getRoundRemainingMs(roundStartedAtMs || 0, totalRoundMs, adjustedNow() - hostStallMs) ?? totalRoundMs;
+    const remainingMs = isSuddenDeath ? 0 : clockMs;
+    const paused = hostStallMs > 0 || (mode === "solo" && isEscOverlayVisible());
+    if (paused) updateFinishMusic(0);
+    else updateFinishMusic(clockMs, roundState.scores, isSuddenDeath);
     finalClassicSeconds = !isSuddenDeath && remainingMs > 0 && remainingMs <= 30000;
     const seconds = clampInt(Math.ceil(remainingMs / 1000), 0, Math.ceil(totalRoundMs / 1000));
     const minutes = Math.floor(seconds / 60);
@@ -1686,7 +1693,9 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
   if (!screen) return;
 
   const isFriends = _options.detectGameMode?.() === "friends";
-  const active = roundPhase === "lobby" && !menuVisible && isFriends;
+  // Friends stays in the lobby phase during the opening. Remove its full
+  // screen dialog for the shot, then restore it if ready-up is cancelled.
+  const active = roundPhase === "lobby" && !menuVisible && isFriends && _lastBannerKey !== "ready-hold";
   if (!active) {
     if (!screen.hidden) screen.hidden = true;
     return;
@@ -3719,6 +3728,7 @@ export function addKillFeedEntry(actorName, actorColor, verb, targetName, target
  * directive chip stuck on multi-quickplay → menu.
  */
 export function hideGameplayElements() {
+  clearArenaIntroTitle();
   clearImpactFrame();
   clearIncomingRam();
   _optimisticReady = null;

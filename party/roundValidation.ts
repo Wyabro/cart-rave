@@ -7,9 +7,12 @@
 // and round phase. The live WebRTC simulation plane is separately host-authoritative and
 // is NOT validated here.
 
+import { isPodiumReplay } from "../shared/podiumReplay.js";
+
 export type RoundPhase = "lobby" | "countdown" | "running" | "podium";
 
 export type RoundState = {
+  replay?: string;
   phase: RoundPhase;
   winnerSlotIndex: number | "draw" | null;
   startedAtMs: number;
@@ -276,7 +279,10 @@ export function validateHostRound(
         ? (incoming as { isSuddenDeath?: boolean }).isSuddenDeath
         : prev.isSuddenDeath ?? false;
 
+  // Pin the first accepted film. Invalid or old clients still get results.
+  const replay = (incoming as { replay?: string }).replay;
   return {
+    ...(nextPhase === "podium" && isPodiumReplay(replay) ? { replay } : {}),
     phase: nextPhase,
     winnerSlotIndex,
     startedAtMs,

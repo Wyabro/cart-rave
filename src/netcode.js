@@ -1,6 +1,7 @@
 // netcode.js — partyserver + WebRTC networking, interpolation, host/client authority (extracted)
 
 import { noteHit, noteSpill } from "./scoring/combatFeedback.js";
+import { podiumReplay, receiveReplay } from "./effects/replayTape.js";
 import PartySocket from "partysocket";
 import * as THREE from "three";
 import * as GameState from "./stores/gameStore.js";
@@ -218,7 +219,7 @@ let lastCartsCacheIsSpawn = false;
 /**
  * Latest compact kill-credit / combo snapshot from the host transform tail (NET-MIG-1).
  * Non-hosts cache this every frame; a promoted host restores open hits + combos from it.
- * @type {{ h?: unknown[], s?: number[], c?: unknown[] } | null}
+ * @type {{ h?: unknown[], s?: number[], c?: unknown[], sds?: number[] } | null}
  */
 let lastAttributionCache = null;
 let netStateBuffer = [];
@@ -546,8 +547,8 @@ let callbacks = {
   stopChargeSfxForCart: (cart) => {},
   // * MP-FX-1 remote hop-land thud/dust. Bridge supplies `onHopLand`; the adapter renames it.
   onHopLandRef: (cart, intensity) => {},
-  // * Impact squash replay — (rammerCart|null, victimCart, intensity) per collision event.
-  onCartImpactSquashRef: (rammerCart, victimCart, intensity) => {},
+  // Environment hits also supply the contact direction placeholders and impact type.
+  onCartImpactSquashRef: (rammerCart, victimCart, intensity, ...contact) => {},
   playFloorImpactRef: (intensity) => {},
   playEdgeImpactRef: (intensity) => {},
   triggerCartShatterRef: (cart, scene, hex) => {},
@@ -874,8 +875,8 @@ export function registerGameCallbacks(deps) {
     onRemoteBoostStart: (cart, options) => deps.onRemoteBoostStart?.(cart, options),
     stopChargeSfxForCart: (cart) => deps.stopChargeSfxForCart?.(cart),
     onHopLandRef: (cart, intensity) => deps.onHopLand?.(cart, intensity),
-    onCartImpactSquashRef: (rammerCart, victimCart, intensity) => {
-      deps.onCartImpactSquash?.(rammerCart, victimCart, intensity);
+    onCartImpactSquashRef: (rammerCart, victimCart, intensity, ...contact) => {
+      deps.onCartImpactSquash?.(rammerCart, victimCart, intensity, ...contact);
     },
     triggerCartShatterRef: (cart, scene, neonHex) => {
       deps.getTriggerCartShatterRef?.()?.(cart, scene, neonHex);
@@ -972,6 +973,20 @@ export function setRefs(refs) {
 
 export function getYouConnId() { return youConnId; }
 export function getIsHost() { return isHost; }
+
+/**
+ * Read the latest accepted spectator list for the guest camera without applying host migration state.
+ * @param {number} slot
+ * @returns {boolean}
+ */
+export function isRemoteSuddenDeathSpectator(slot) {
+  if (isHost || !Number.isInteger(slot) || slot < 0 || slot > 3) return false;
+  const spectators = lastAttributionCache?.sds;
+  if (!Array.isArray(spectators) || !spectators.includes(slot)) return false;
+  const round = GameState.getRoundState();
+  return round.phase === "running" && round.isSuddenDeath === true;
+}
+
 export function getHostId() { return hostId; }
 export function getNetSlots() { return netSlots; }
 /** FRIENDS-LOBBY-ORDER-1: connect-order connIds, oldest first. Empty until hello. */
@@ -2410,7 +2425,7 @@ function replayHostCollisionFx(msg, callbacks) {
     if (GameState.getRoundState().phase === "running") {
       callbacks.spawnTrashBurstRef(mp, intensity, "floor");
       const floorCart = Number.isFinite(msg.slotA) ? carts?.[msg.slotA] : null;
-      if (floorCart) callbacks.onCartImpactSquashRef(null, floorCart, intensity);
+      if (floorCart) callbacks.onCartImpactSquashRef(null, floorCart, intensity, 0, 0, "floor");
     }
     return;
   }
@@ -2419,7 +2434,7 @@ function replayHostCollisionFx(msg, callbacks) {
     if (GameState.getRoundState().phase === "running") {
       callbacks.spawnTrashBurstRef(mp, intensity, "edge");
       const edgeCart = Number.isFinite(msg.slotA) ? carts?.[msg.slotA] : null;
-      if (edgeCart) callbacks.onCartImpactSquashRef(null, edgeCart, intensity);
+      if (edgeCart) callbacks.onCartImpactSquashRef(null, edgeCart, intensity, 0, 0, "edge");
     }
     return;
   }
@@ -3768,6 +3783,7 @@ export function initNetcode(roomOverride) {
         // * the same hostId/youConnId pair we just adopted.
         const helloIsHost = Boolean(hostId && youConnId && hostId === youConnId);
         const helloPhase = msg.round.phase ?? state.phase;
+        receiveReplay(msg.round);
         if (!shouldHoldNonHostCountdownPhase(helloPhase, helloIsHost)) {
           GameState.setRoundPhase(helloPhase);
         }
@@ -4055,6 +4071,7 @@ export function initNetcode(roomOverride) {
       if (r && typeof r === "object") {
         const prevPhase = GameState.getRoundState().phase;
         const newPhase = r.phase;
+        receiveReplay(r);
         // * Server rejected an optimistic host_round (or otherwise reasserted truth).
         // * Host may already be on podium while the room is still running — roll back.
         if (msg.rejected === true || (prevPhase === "podium" && newPhase === "running")) {
@@ -4466,6 +4483,7 @@ export function sendHostRound(rulesetId = undefined) {
     ...(typeof rulesetId === "string" ? { rulesetId } : {}),
     round: {
       phase: state.phase,
+      ...(state.phase === "podium" && podiumReplay() ? { replay: podiumReplay() } : {}),
       startedAtMs: state.startedAtMs,
       countdownStartedAtMs: state.countdownStartedAtMs,
       winnerSlotIndex: state.winnerSlotIndex,

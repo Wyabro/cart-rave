@@ -556,7 +556,7 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
 
   // Bright Moab high-desert daylight rig: strong warm sun sculpting shoulders & rims,
   // deep cool shadow fill below the canyon walls, and subtle sky rim for neon carts (Rule 5).
-  const sunKey = new THREE.DirectionalLight(0xffe5be, 2.52);
+  const sunKey = new THREE.DirectionalLight(0xffdda0, 2.7468);
   sunKey.name = "slickrock-sun";
   sunKey.position.copy(SLICKROCK_SUN_DIR).multiplyScalar(93);
   const shadow = sunKey.shadow;
@@ -565,11 +565,11 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
   shadow.bias = -0.00018;
   shadow.normalBias = 0.055;
   shadow.autoUpdate = false;
-  const canyonHemi = new THREE.HemisphereLight(0xb3d6ff, 0x995c44, 0.86);
-  const skyRimFill = new THREE.DirectionalLight(0x749ed4, 0.37);
+  const canyonHemi = new THREE.HemisphereLight(0x9cd3ff, 0xba6c47, 0.91);
+  const skyRimFill = new THREE.DirectionalLight(0x79cefc, 0.4884);
   skyRimFill.position.set(52, 22, -40);
   skyRimFill.target.position.set(0, 1.2, 0);
-  const desertBounce = new THREE.AmbientLight(0x523426, 0.24);
+  const desertBounce = new THREE.AmbientLight(0x873d2e, 0.2448);
   root.add(sunKey, canyonHemi, skyRimFill, skyRimFill.target, desertBounce);
 
   // Give the cliff its own contact surface, separate from grounded cap contacts.

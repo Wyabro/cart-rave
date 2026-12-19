@@ -1,4 +1,6 @@
 import { startRamBoost } from "../physics/boost.js";
+import { kickCamera } from "../camera.js";
+import { replayRecorder } from "../effects/replayTape.js";
 // cartOrchestration.js — cart spawn/teardown, labels, boost/hop/ram, NPC, juice/FX (MAIN-1 Lever E)
 // Mechanical extract from main(); charge SFX + destroySessionCarts stay on teardown/bridge paths.
 
@@ -15,6 +17,7 @@ import * as Input from "../input.js";
 import * as AudioManager from "../audioManager.js";
 import * as ArenaAmbience from "../ambience/arenaAmbience.js";
 import * as SfxSynth from "../sfxSynth.js";
+import { showKoImpact } from "../effects/cinematicImpacts.js";
 import { CONFIG, MSG, CART_COLORS } from "../config.js";
 import { getCurrentLevelId } from "../levels/levelManager.js";
 import { hapticPulse } from "../haptics.js";
@@ -296,11 +299,6 @@ export function createCartOrchestration(deps) {
     getSpawnTrashBurstRef,
   } = deps;
 
-  let shakeUntil = 0;
-  let shakeIntensity = 0;
-  let fovPunchUntil = 0;
-  // * Punch amplitude in degrees — ram hits use the base 8°, kill confirms hit harder.
-  let fovPunchDeg = 8;
   // * Kill-confirm white flash + radial shockwave on the arcade pass (uFlash / uShock).
   // * Slightly longer than a pure white pop so the expanding Shadertoy-style ring can read.
   const killFlash = { until: 0, durationMs: 200, strength: 0 };
@@ -480,13 +478,6 @@ function triggerImpactPulse(strength) {
   impactPulse.strength = Math.min(strength, 0.9);
   impactPulse.until = now + impactPulse.durationMs;
 }
-// * max-of on both duration and amplitude — overlapping punches never truncate or
-// * soften each other (a ram punch landing mid kill-punch keeps the kill's 12°).
-function armFovPunch(deg, durationMs) {
-  const now = performance.now();
-  fovPunchDeg = now < fovPunchUntil ? Math.max(fovPunchDeg, deg) : deg;
-  fovPunchUntil = Math.max(fovPunchUntil, now + durationMs);
-}
 function armHitStop(durationMs, blendMs, nowMs = performance.now()) {
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
   if (reducedMotion || !(durationMs > 0)) return;
@@ -504,16 +495,10 @@ function triggerLocalRamShake(intensity, isBoosting = false) {
     : (fx.shakeMinIntensity ?? 0.22);
   if (intensity < minI) return;
   const clampedI = Math.min(intensity, 1.2);
-  const boostMul = isBoosting ? 1.3 : 1.0;
-  shakeIntensity = clampedI * (fx.shakePixelScale ?? 5.5) * boostMul;
-  shakeUntil = performance.now() + 150 + clampedI * 100;
   // * Attacker-side pulse runs softer than victim-side — you need to keep aiming
   // * through your own hit feedback (playtest 07-17: "flash too disorienting").
   triggerImpactPulse(clampedI * 0.7);
   hapticPulse(clampedI * 0.7, clampedI * 0.4, 60 + clampedI * 60);
-  if (clampedI >= 0.45 && isBoosting) {
-    armFovPunch(8, 100);
-  }
   if (isBoosting && clampedI >= (fx.heavyHitStopMinIntensity ?? 0.55)) {
     armHitStop(fx.heavyHitStopMs ?? 30, fx.heavyHitStopBlendMs ?? 60);
   }
@@ -521,7 +506,7 @@ function triggerLocalRamShake(intensity, isBoosting = false) {
     getHud()?.triggerImpactFrame?.("ram", { intensity: clampedI });
   }
 }
-// * Victim-side ram feedback — shake/post-FX from shakeMinIntensity; directional DOM
+// * Victim-side ram feedback — haptics/post-FX from shakeMinIntensity; directional DOM
 // * vignette from hitDirMinIntensity (HIT-FEEL-1: Round 1 quiet incoming, Round 2 wake normals).
 /**
  * @param {number} intensity
@@ -534,7 +519,7 @@ function triggerLocalHitTaken(intensity, isBoosting = false, hitFromX = 0, hitFr
   const fx = /** @type {Record<string, any>} */ (CONFIG.ramming?.fx ?? {});
   const clampedI = Math.min(Math.max(Number(intensity) || 0, 0), 1.35);
 
-  // * Directional hit cue first — lower floor than shake so everyday rams still read.
+  // * Directional hit cue first — lower floor than rumble so everyday rams still read.
   // * fxIntensity is impulse/maxImpulse; typical non-boost rams often land ~0.1–0.35.
   const vignetteMin = fx.hitDirMinIntensity ?? 0.14;
   if (clampedI >= vignetteMin) {
@@ -545,9 +530,6 @@ function triggerLocalHitTaken(intensity, isBoosting = false, hitFromX = 0, hitFr
     ? (fx.shakeBoostMinIntensity ?? 0.16)
     : (fx.shakeMinIntensity ?? 0.22);
   if (clampedI < minI) return;
-  const boostMul = isBoosting ? 1.3 : 1.0;
-  shakeIntensity = clampedI * (fx.shakePixelScale ?? 5.5) * boostMul;
-  shakeUntil = performance.now() + 150 + clampedI * 100;
   triggerImpactPulse(Math.min(clampedI * 1.15, 1.2));
   hapticPulse(clampedI * 0.85, clampedI * 0.5, 70 + clampedI * 70);
   if (clampedI >= (fx.hitLowPassMinIntensity ?? 0.45)) {
@@ -647,15 +629,48 @@ function _playerAccentFromHud() {
 // * Squash-and-stretch on impact — the victim compresses hard, the rammer flexes
 // * lightly. Fired for every collision on the host and replayed for non-hosts, so
 // * hits read as physical on every cart, not just the local one.
-function squashCartsOnImpact(rammerCart, victimCart, intensity) {
+function squashCartsOnImpact(rammerCart, victimCart, intensity, fromX = 0, fromZ = 0, type = "") {
+  if (rammerCart && victimCart && Netcode.getIsHost()) {
+    replayRecorder.contact(rammerCart.slotIndex, victimCart.slotIndex, intensity, performance.now());
+  }
   if (victimCart?.mesh) animateCartImpactSquash(victimCart.mesh, Math.min(intensity * 1.1, 1.2));
   if (rammerCart?.mesh) animateCartImpactSquash(rammerCart.mesh, intensity * 0.6);
+  const local = localCartForConnId();
+  if (!local?.body || (local !== rammerCart && local !== victimCart)) return;
+  // Ram intensity already includes closing speed and boost. The contact
+  // normal points from victim to rammer. Remote FX only supply the two carts.
+  if (rammerCart && victimCart) {
+    if (!fromX && !fromZ) {
+      const r = rammerCart.body?.translation?.();
+      const v = victimCart.body?.translation?.();
+      if (r && v) {
+        fromX = r.x - v.x;
+        fromZ = r.z - v.z;
+      }
+    }
+    const sign = local === victimCart ? 1 : -1;
+    kickCamera(camera, sign * fromX, 0, sign * fromZ, Math.min(1, intensity));
+  } else {
+    // The environment event has no normal. Estimate it from the velocity
+    // lost at contact, with vertical recoil on landings.
+    const before = local._preStepLinvel;
+    const after = local.body.linvel?.();
+    const dx = before && after ? before.x - after.x : 0;
+    const dz = before && after ? before.z - after.z : 0;
+    if (type === "floor" || (!type && Math.hypot(dx, dz) < 0.5)) {
+      kickCamera(camera, 0, -1, 0, intensity * 0.5);
+    } else {
+      kickCamera(camera, dx, 0, dz, intensity);
+    }
+  }
 }
 // * Attacker-side KO payoff — confirm sting + hitmarker + harder FOV punch + white
 // * flash + aberration kick. Purely presentational — never touches physics dt.
-function playLocalKoConfirmFeedback(comboTier = 1, opts = {}) {
+function playLocalKoConfirmFeedback(victimSlot, comboTier = 1, opts = {}) {
   armHitStop(80, 120);
-  armFovPunch(9, 180);
+  const local = localCartForConnId()?.body?.translation?.();
+  const target = getAllCartsRef()?.[victimSlot]?.body?.translation?.();
+  if (local) kickCamera(camera, target ? target.x - local.x : 0, 0, target ? target.z - local.z : 0, 1.4);
   killFlash.strength = 0.45;
   killFlash.until = performance.now() + killFlash.durationMs;
   triggerImpactPulse(0.4);
@@ -677,6 +692,10 @@ function playLocalKoConfirmFeedback(comboTier = 1, opts = {}) {
 function onLocalKoConfirm(victimSlotIndex) {
   if (!Number.isInteger(victimSlotIndex)) return;
   const nowMs = performance.now();
+  const localSlot = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
+  showKoImpact(camera, getAllCartsRef(), localSlot, victimSlotIndex, {
+    early: true, sudden: GameState.getRoundState()?.isSuddenDeath,
+  }, nowMs);
   earlyKoConfirmByVictim.set(victimSlotIndex, nowMs);
   for (const [slot, atMs] of earlyKoConfirmByVictim) {
     if (nowMs - atMs > 5000) earlyKoConfirmByVictim.delete(slot);
@@ -685,7 +704,7 @@ function onLocalKoConfirm(victimSlotIndex) {
   const activeTier = localCart && localCart.comboTier > 0 && nowMs < (localCart.comboExpiryMs ?? 0)
     ? localCart.comboTier + 1
     : 1;
-  playLocalKoConfirmFeedback(activeTier);
+  playLocalKoConfirmFeedback(victimSlotIndex, activeTier);
 }
 
 // * Full death still owns scoring, announcer, shatter, and respawn timing. If an early
@@ -702,7 +721,7 @@ function onLocalKillConfirm(victimSlotIndex, comboTier, koEvent) {
       getHud()?.triggerImpactFrame?.("ko", { comboTier: resolvedTier, isLeaderDown, isSuddenDeath });
     }
   } else {
-    playLocalKoConfirmFeedback(resolvedTier, { isLeaderDown, isSuddenDeath });
+    playLocalKoConfirmFeedback(victimSlotIndex, resolvedTier, { isLeaderDown, isSuddenDeath });
   }
   if (koEvent?.reward) getHud()?.showScoreFloat?.(koEvent.reward, koEvent.cause);
 }
@@ -723,6 +742,12 @@ function onLocalDoomed(_koEvent) {
    * @param {import("../scoring/koEvent.js").KOEvent} koEvent
    */
 function onArenaKoFlash(koEvent) {
+  if (Netcode.getIsHost()) replayRecorder.knockout(koEvent);
+  if (koEvent.isKill) {
+    showKoImpact(camera, getAllCartsRef(), koEvent.attackerSlotIndex, koEvent.victimSlotIndex, {
+      final: koEvent.isFinalBlow,
+    });
+  }
   const slots = Netcode.getNetSlots();
   const colorSlotIndex = koEvent.attackerSlotIndex != null
     ? koEvent.attackerSlotIndex
@@ -1600,7 +1625,6 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
 
   return {
     triggerImpactPulse,
-    armFovPunch,
     triggerLocalRamShake,
     triggerLocalHitTaken,
     pulseLocalHitDirectionVignette,
@@ -1639,10 +1663,6 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
     updateHudColorsFromSlots,
     setSlotsWarmupCtx,
     // Juice state accessors (visualDeps / game loop)
-    getShakeUntil: () => shakeUntil,
-    getShakeIntensity: () => shakeIntensity,
-    getFovPunchUntil: () => fovPunchUntil,
-    getFovPunchDeg: () => fovPunchDeg,
     getKillFlash: () => killFlash,
     getImpactPulse: () => impactPulse,
     getHitStop: () => hitStop,

@@ -1,10 +1,10 @@
 // frameVisuals.js — post-physics visual sync, effects, HUD, and render pass
 
 import * as THREE from "three";
-import { settingsStore } from "./stores/settingsStore.js";
 import * as Effects from "./effects.js";
 import * as ContactShadows from "./contactShadows.js";
 import { updateCartFace } from "./carts/cartFace.js";
+import { replayRecorder } from "./effects/replayTape.js";
 import { clamp } from "./utils.js";
 import {
   applyThemeColorToCache,
@@ -22,6 +22,9 @@ import { updateBlueLightVisuals } from "./modes/blueLightVisuals.js";
 import { updateWaterDeathFx } from "./effects/waterDeathFx.js";
 import { updateBillboardMatch } from "./effects/billboard.js";
 import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
+import { rememberGuestApproach, updateCinematicImpacts } from "./effects/cinematicImpacts.js";
+import { sampleRamApproach, updateRamRise } from "./effects/ramApproach.js";
+import { updateFallAudio } from "./audioManager.js";
 import { getWebGpuUltraFx } from "./scene.js";
 import { setArenaReactiveLeaderHex, setArenaSuddenDeathMode } from "./levels/arenaReactiveLights.js";
 import { tickAutoQuality } from "./utils/autoQuality.js";
@@ -31,6 +34,7 @@ import { isComposerBypassActive } from "./scene.js";
 import { mark, timeLoopMs } from "./utils/perfSpans.js";
 import { resetRendererInfoFrame } from "./utils/rendererInfo.js";
 import { applyDisplayPoseFollow } from "./netcode/displayPoseFollow.js";
+import { applyIntroCartPose } from "./ui/arenaIntroPaths.js";
 
 
 /** Last round phase seen by results overlay — used to hide overlay once when leaving podium. */
@@ -41,14 +45,6 @@ let _blueLightView = null;
 
 const _interpPrevQuat = new THREE.Quaternion();
 const _interpCurrQuat = new THREE.Quaternion();
-
-// * Camera-space shake state. Applied as a render-only rotational offset and reverted
-// * after render so follow-cam damping never sees the jitter. Disabled entirely for
-// * prefers-reduced-motion users — the vignette impact pulse still communicates hits.
-const _reducedMotionQuery = typeof window !== "undefined" && window.matchMedia
-  ? window.matchMedia("(prefers-reduced-motion: reduce)")
-  : null;
-const _preShakeQuat = new THREE.Quaternion();
 
 // * Per-cart physics state scratch for the visual sync loop. Rapier getters
 // * (translation/rotation/linvel/angvel) each allocate a fresh JS object at the
@@ -68,6 +64,7 @@ const _reconYawQuat = new THREE.Quaternion();
 const _yUpAxis = new THREE.Vector3(0, 1, 0);
 const _localDisplayTarget = new THREE.Vector3();
 const _localDisplayRotation = new THREE.Quaternion();
+const _spectatorPosition = new THREE.Vector3();
 
 /** Prepare once after physics, before both camera update and mesh rendering. */
 export function prepareLocalCartDisplayPose(cart, alpha, visualOffset, dt, prediction, blendFromHitStop = false) {
@@ -227,11 +224,6 @@ function syncCartMeshFromPhysics(cart, alpha, visualOffset) {
  * @property {import("three").PerspectiveCamera} camera
  * @property {import("three/examples/jsm/renderers/CSS2DRenderer.js").CSS2DRenderer} labelRenderer
  * @property {HTMLCanvasElement} canvas
- * @property {number} BASE_FOV
- * @property {() => number} getShakeUntil
- * @property {() => number} getShakeIntensity
- * @property {() => number} getFovPunchUntil
- * @property {() => number} [getFovPunchDeg]
  * @property {() => { until: number, durationMs: number, strength: number }} [getKillFlash]
  * @property {() => { until: number, durationMs: number, strength: number, baseVignette: number | null, baseAberration: number | null }} [getImpactPulse]
  * @property {() => { until: number, blendUntil: number }} [getHitStop] KO hit-stop window (presentation-only pose freeze).
@@ -247,7 +239,8 @@ function syncCartMeshFromPhysics(cart, alpha, visualOffset) {
  * so visuals reflect the latest authoritative (or predicted) cart poses.
  *
  * @param {FrameVisualDeps} deps Wiring from main — closures keep netcode/HUD local.
- * @param {{ now: number, dt: number, physicsAlpha?: number | null }} frameCtx Current frame timing from the loop.
+ * @param {{ now: number, dt: number, physicsAlpha?: number | null, spectatorTarget?: any,
+ *   followSpectator?: (target: any, position: THREE.Vector3, rotation: THREE.Quaternion, dt: number, now: number) => void }} frameCtx
  */
 export function updateVisualsAndEffects(deps, frameCtx) {
   const { now, dt, physicsAlpha } = frameCtx;
@@ -326,6 +319,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   // Sync render meshes from physics (or from net targets for remote non-host carts).
   timeLoopMs("visSyncMs", () => {
   const localSlotIndexForFrame = localSlotIndexThisFrame;
+  const intro = deps.camera?.userData?.cinematicState?.intro;
   for (let slotIndex = 0; slotIndex < allCarts.length; slotIndex += 1) {
     const c = allCarts[slotIndex];
     if (!c || !c.mesh) continue;
@@ -359,6 +353,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
         c.mesh.position.lerp(deps.netTargetPosScratch, netAlpha);
       }
       if (c._netTargetQuat) c.mesh.quaternion.slerp(c._netTargetQuat, netAlpha);
+      const held = intro && applyIntroCartPose(intro, c, c.mesh.position, c.mesh.quaternion);
       // * Pose write dirties this root; force=false still propagates to children.
       c.mesh.updateMatrixWorld(false);
       // * Remote carts: linvel + angvel from the last host snapshot cache — no Rapier
@@ -367,12 +362,13 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       deps.cartLinvelScratch.set(lv.x || 0, lv.y || 0, lv.z || 0);
       const av = c._lastNetAngvel || { x: 0, y: 0, z: 0 };
       deps.cartAngvelScratch.set(av.x || 0, av.y || 0, av.z || 0);
+      if (inRunningPhase && c.mesh.visible) sampleRamApproach(slotIndex, c.mesh.position, deps.cartLinvelScratch, now);
       deps.updateCartVisuals(c.mesh, deps.cartLinvelScratch, dt, now, deps.cartAngvelScratch);
       if (c.contactShadow) {
         if (!c.mesh.visible || c.isSuddenDeathSpectator) {
           c.contactShadow.visible = false;
         } else {
-          const bodyY = c._netTargetPos
+          const bodyY = !held && c._netTargetPos
             ? c._netTargetPos.y
             : c.mesh.position.y - deps.CONFIG.cart.visualOffset;
           ContactShadows.updateCartContactShadow(c.contactShadow, {
@@ -391,37 +387,42 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     // * cached values feed mesh sync and updateCartVisuals — no redundant Rapier allocations per frame.
     if (!c.body) continue;
     readBodyStateIntoVisScratch(c);
-    if (hitStopBlending) {
-      _hitStopPos.copy(c.mesh.position);
-      _hitStopQuat.copy(c.mesh.quaternion);
+    if (inRunningPhase && slotIndex === localSlotIndexForFrame && !deps.isHost()) {
+      rememberGuestApproach(_visPos, _visLinvel, now);
     }
     let bodyY = _visPos.y;
-    if (usePhysicsInterp && c.prevPosition && c.prevRotation) {
-      bodyY = syncCartMeshFromPhysics(c, physicsAlpha, visualOffset).bodyY;
-    } else {
-      c.mesh.position.set(_visPos.x, _visPos.y + visualOffset, _visPos.z);
-      c.mesh.quaternion.set(_visRot.x, _visRot.y, _visRot.z, _visRot.w);
-    }
-    if (hitStopBlending) {
-      // * Post-stop recovery: exponential blend from the frozen pose to the live
-      // * physics pose (same frame-rate-independent alpha the remote lerp uses),
-      // * hiding the ~80ms of physics the freeze skipped.
-      const blendAlpha = 1 - Math.pow(1 - 0.75, dt * 60);
-      _hitStopPos.lerp(c.mesh.position, blendAlpha);
-      c.mesh.position.copy(_hitStopPos);
-      _hitStopQuat.slerp(c.mesh.quaternion, blendAlpha);
-      c.mesh.quaternion.copy(_hitStopQuat);
-    }
-    // Camera and mesh consume the same pose prepared after this frame's physics.
-    if (!deps.isHost() && slotIndex === localSlotIndexForFrame && c._displayReady) {
+    if (slotIndex === localSlotIndexForFrame && c._displayReady) {
+      // The chase camera already used this pose, including hit-stop recovery.
       c.mesh.position.copy(c._displayPos);
       c.mesh.quaternion.copy(c._displayQuat);
       bodyY = c._displayPos.y - visualOffset;
+    } else {
+      if (hitStopBlending) {
+        _hitStopPos.copy(c.mesh.position);
+        _hitStopQuat.copy(c.mesh.quaternion);
+      }
+      if (usePhysicsInterp && c.prevPosition && c.prevRotation) {
+        bodyY = syncCartMeshFromPhysics(c, physicsAlpha, visualOffset).bodyY;
+      } else {
+        c.mesh.position.set(_visPos.x, _visPos.y + visualOffset, _visPos.z);
+        c.mesh.quaternion.set(_visRot.x, _visRot.y, _visRot.z, _visRot.w);
+      }
+      if (hitStopBlending) {
+        const blendAlpha = 1 - Math.pow(0.25, dt * 60);
+        _hitStopPos.lerp(c.mesh.position, blendAlpha);
+        c.mesh.position.copy(_hitStopPos);
+        _hitStopQuat.slerp(c.mesh.quaternion, blendAlpha);
+        c.mesh.quaternion.copy(_hitStopQuat);
+      }
+      if (intro && applyIntroCartPose(intro, c, c.mesh.position, c.mesh.quaternion)) {
+        bodyY = c.mesh.position.y - visualOffset;
+      }
     }
     // * Pose write dirties this root; force=false still propagates to children.
     c.mesh.updateMatrixWorld(false);
     deps.cartLinvelScratch.set(_visLinvel.x, _visLinvel.y, _visLinvel.z);
     deps.cartAngvelScratch.set(_visAngvel.x, _visAngvel.y, _visAngvel.z);
+    if (inRunningPhase && c.mesh.visible) sampleRamApproach(slotIndex, c.mesh.position, deps.cartLinvelScratch, now);
     deps.updateCartVisuals(c.mesh, deps.cartLinvelScratch, dt, now, deps.cartAngvelScratch);
     if (c.contactShadow) {
       if (!c.mesh.visible || c.isSuddenDeathSpectator) {
@@ -436,6 +437,25 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       }
     }
   }
+
+  // Read the final mesh once. Hosts interpolate physics, guests smooth network
+  // targets. Both hold their view during hit-stop and use the same recovery as the mesh.
+  const watched = frameCtx.spectatorTarget;
+  if (watched?.mesh && !hitStopActive) {
+    _spectatorPosition.copy(watched.mesh.position);
+    _spectatorPosition.y -= visualOffset;
+    frameCtx.followSpectator(watched, _spectatorPosition, watched.mesh.quaternion, dt, now);
+  }
+
+  if (inRunningPhase) updateRamRise(localSlotIndexForFrame, now);
+  const listener = allCarts?.[localSlotIndexForFrame];
+  const view = deps.camera?.userData;
+  updateFallAudio(
+    inRunningPhase && listener && !frameCtx.followSpectator && !listener.isSuddenDeathSpectator ? view?.followState : null,
+    Boolean(view?.deathState || listener?.isShattering || listener?.respawnAtMs),
+    deps.CONFIG.fall?.yThreshold,
+  );
+  if (inRunningPhase && deps.isHost()) replayRecorder.sample(allCarts, performance.now());
 
   // * Water-death FX (Sundial Station): entry splashes on waterline crossings + live
   // * splash/detonation animations. Instant no-op on levels without a water plane.
@@ -559,6 +579,8 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     deps.updateResultsOverlay();
   }
   lastResultsOverlayPhase = roundState.phase;
+  // The final receipt is relative to the camera, including its stage pose.
+  updateCinematicImpacts(deps.scene, deps.camera, now, roundState.phase);
   // * Nametags: skip a frame under load (positions stay; one-frame lag is invisible).
   if (frameBudgetAllow("labels", now)) {
     deps.positionNameLabels();
@@ -569,25 +591,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   }
   });
 
-  const steady = settingsStore.getState().steadyCamera;
   timeLoopMs("visRenderMs", () => {
-  // * Shake amplitudes are tuned in px (CONFIG.ramming.fx.shakePixelScale); convert to
-  // * radians against viewport height so perceived amplitude matches the old DOM shake.
-  const shakeUntil = deps.getShakeUntil();
-  const shakeIntensity = deps.getShakeIntensity();
-  let shakeApplied = false;
-  if (!steady && !_reducedMotionQuery?.matches && roundState.phase === "running" && performance.now() < shakeUntil) {
-    const t = (shakeUntil - performance.now()) / 250;
-    const px = (Math.random() - 0.5) * 2 * shakeIntensity * t;
-    const py = (Math.random() - 0.5) * 2 * shakeIntensity * t;
-    const fovRad = (deps.camera.fov * Math.PI) / 180;
-    const pxToRad = fovRad / Math.max(1, deps.canvas.clientHeight || window.innerHeight);
-    _preShakeQuat.copy(deps.camera.quaternion);
-    deps.camera.rotateX(py * pxToRad);
-    deps.camera.rotateY(px * pxToRad);
-    shakeApplied = true;
-  }
-
   // * Low tier: every creative pass is disabled, so the composer would only burn two
   // * full-screen passes (render-to-RT + OutputPass copy). Render direct instead —
   // * renderer.toneMapping/outputColorSpace apply natively on the canvas path.
@@ -603,25 +607,41 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   // * in scene.js) info.render.{calls,triangles} accumulate across every pass of the frame
   // * and reset here at the next frame, so an F8 read mid-frame sees a whole frame's cost.
   resetRendererInfoFrame();
-  if (_roundStartRenderFrames > 0) {
-    _roundStartRenderFrames -= 1;
-    mark("render.roundStart", () => {
-      if (isComposerBypassActive()) {
-        deps.composer.renderer.render(deps.scene, deps.camera);
-      } else {
-        deps.composer.render();
+  // Draw only the intact podium copies. Keep live meshes and contact shadows
+  // in their original state for the next simulation tick or rematch.
+  const offStage = deps.camera.userData?.cinematicState?.onStage ? [] : null;
+  if (offStage) {
+    for (const cart of allCarts) {
+      if (cart?.mesh?.visible) offStage.push(cart.mesh);
+      if (cart?.contactShadow?.visible) offStage.push(cart.contactShadow);
+      for (const part of cart?._shatterState?.parts ?? []) {
+        if (part.mesh?.visible) offStage.push(part.mesh);
       }
-    });
-  } else if (isComposerBypassActive()) {
-    deps.composer.renderer.render(deps.scene, deps.camera);
-  } else {
-    deps.composer.render();
+    }
+    for (const object of offStage) object.visible = false;
   }
-  // * VFX-1 (?blackmon): sample the just-rendered WebGL buffer in-task, before the
-  // * browser composites+clears it. No-op unless the monitor is armed.
-  tickBlackFrameMonitor();
-  deps.labelRenderer.render(deps.scene, deps.camera);
-  if (shakeApplied) deps.camera.quaternion.copy(_preShakeQuat);
+  try {
+    if (_roundStartRenderFrames > 0) {
+      _roundStartRenderFrames -= 1;
+      mark("render.roundStart", () => {
+        if (isComposerBypassActive()) {
+          deps.composer.renderer.render(deps.scene, deps.camera);
+        } else {
+          deps.composer.render();
+        }
+      });
+    } else if (isComposerBypassActive()) {
+      deps.composer.renderer.render(deps.scene, deps.camera);
+    } else {
+      deps.composer.render();
+    }
+    // * VFX-1 (?blackmon): sample the just-rendered WebGL buffer in-task, before the
+    // * browser composites+clears it. No-op unless the monitor is armed.
+    tickBlackFrameMonitor();
+    deps.labelRenderer.render(deps.scene, deps.camera);
+  } finally {
+    if (offStage) for (const object of offStage) object.visible = true;
+  }
   });
 
   // * FPS meter is a dev-only overlay — production players never see it.
@@ -653,24 +673,6 @@ export function updateVisualsAndEffects(deps, frameCtx) {
   }
 
   if (deps.canvas.style.transform) deps.canvas.style.transform = "";
-
-  const fovPunchUntil = deps.getFovPunchUntil();
-  if (!steady && !_reducedMotionQuery?.matches && roundState.phase === "running" && performance.now() < fovPunchUntil) {
-    const t = (fovPunchUntil - performance.now()) / 200;
-    const punchDeg = deps.getFovPunchDeg?.() ?? 8;
-    const targetFov = (deps.camera.userData.baseFov || 55) - (punchDeg * t);
-    if (deps.camera.fov !== targetFov) {
-      deps.camera.fov = targetFov;
-      deps.camera.updateProjectionMatrix();
-    }
-  } else {
-    const baseFov = deps.camera.userData.baseFov || 55;
-    const targetFov = steady && roundState.phase === "running" ? Math.max(64, baseFov) : baseFov;
-    if (deps.camera.fov !== targetFov) {
-      deps.camera.fov = targetFov;
-      deps.camera.updateProjectionMatrix();
-    }
-  }
 
   // * Arcade-pass event juice — uniform writes only; shader early-outs when idle.
   const arcadePass = deps.getArcadePass?.();

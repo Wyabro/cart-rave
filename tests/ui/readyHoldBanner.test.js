@@ -48,6 +48,18 @@ describe("CAM-PT-MP-1 ready-hold banner", () => {
     expect(status?.style.display).not.toBe("none");
   });
 
+  it("hides the Friends lobby for the opening and restores it on cancellation", () => {
+    const lobby = document.querySelector(".hud-lobby");
+    tickHud();
+    expect(lobby.hidden).toBe(false);
+    HUD.showReadyHold();
+    tickHud();
+    expect(lobby.hidden).toBe(true);
+    HUD.clearReadyHold();
+    tickHud();
+    expect(lobby.hidden).toBe(false);
+  });
+
   it("clearReadyHold takes the banner down and the tick keeps it down", () => {
     HUD.showReadyHold();
     HUD.clearReadyHold();
