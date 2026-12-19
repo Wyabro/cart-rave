@@ -95,11 +95,17 @@ Build the rules, then the small set of actors and spaces this route needs. CAMP-
 
 **Chapter 1 preview · December 19, 2026.** Local file in the main checkout at `.diag-captures/camp04-05/.diag-captures/Cart-Clash-Produce-Problems.mp4`. This edit uses 25 shots from `ee2f63e1`, 13 of the temporary lines and a separate temporary stereo score. Titles identify the first, fifth and tenth losses. Includes the ending. The game does not play this montage. Codex checked all 2,223 frames by decoding the file and sampled seven playback positions in Chrome. Audio and video both run 74.1 seconds at 1080p and 30 frames per second.
 
+**Cinematic review remains open.** Wyatt reviewed the first cut and wants more work on the cinematics. Codex compared the loss scenes at 0:47, 0:52 and 0:54. The equipment and dialogue change, but the framing and grin are nearly identical. At 0:29 Kevin already has the player’s paint and glasses when his line starts. A new cut could show him copying the player before he complains. See the [staging proposals](shift-cups-production.md#chapter-1-staging-proposals). The footage and game still use the first version.
+
 ### CUSTOM-01
 
 **Customize, Employee Directory, rewards and lobby.** Start with one rival, one boss, existing saves and a new profile. Use [the reward plan](shift-cups.md#customize-and-the-employee-directory). Add the remaining entries with their chapters.
 
 **Design in progress · December 19, 2026 · `codex/custom01`.** Start with Karen and Gary. The locker shows the cart on a rotating platform. The staff board opens the Directory. The time card shows rewards. Keep the existing break room entrance. No game changes in this design pass.
+
+**Approved [Chapter 1 time card](shift-cups.md#chapter-1-time-card).** Verify all five names, conditions and pairs of parts. Test Identity Theft on Kevin’s first copied paint job, then again after a change of player paint. His first loss alone unlocks his full look. The later qualifying finish earns his parts and triggers the accusation. For Stock Transfer, keep the home and away results in either order, including on retries.
+
+**Codex design review of [seven proposed basket goals](shift-cups.md#basket-collections).** [Lifetime progress](../../src/stores/unlockStore.js) already records [event totals](../../src/progression/eventIds.js) for wins, completed rounds, spills caused, knockouts and SAVAGE combos. Check the totals in Solo, Cups and multiplayer before tuning the goals. For Jackpot, check all three totals independently. For Claw Machine, [knockout events](../../src/scoring/koReactors.js) identify the victim. Track distinct opponents during one round. Test repeat hits on one opponent and a round restart. The current lifetime knockout count alone cannot prove this condition.
 
 **Save checks for the first two characters**
 
@@ -164,7 +170,7 @@ These are proposals for their owning tasks. A decision here should never erase a
 | CAMP-01 | Review the prototype tie rules. The receipt orders tied scores. A full draw leaves the match open. Table ties use wins, then the last completed match in schedule order. The better-place retry rule is confirmed. |
 | CUSTOM-01 | Preserve permanent grants on campaign restart. The uninterrupted win rule is set in [CAMP-04](#camp-04). |
 | CAMP-04 and CAMP-06 | Settle exact schedules, themed event limits, attack cues, phase counts and tuning in play. Verify loading before promising continuous travel. |
-| CUSTOM-01 and CAMP-08 | Set final component, basket, foil and personal challenge goals. Define 100% and any optional collector or difficulty badges. Keep every character attainable at every difficulty. |
+| CUSTOM-01 and CAMP-08 | Review the seven proposed basket goals. Set foil and later chapter challenge goals. Define 100% and any optional collector or difficulty badges. Keep every character attainable at every difficulty. |
 | CAMP-08 | Decide the consequence of a boss loss, boss pool before secret discovery, earlier milestone rewards and whether a milestone counts on entering or completing the round. Keep Derg’s identity hidden. |
 
 **Later only.** New Game Plus is a stretch goal. No new public map, paid service action, release date or deployment follows from this plan.

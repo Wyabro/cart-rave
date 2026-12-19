@@ -32,6 +32,12 @@ As the player beats him, Kevin copies their paint, pattern, sunglasses, basket a
 
 > “We have completely different styles.”
 
+**Identity Theft · Chapter 1.** Wyatt confirmed the accusation. When the player finishes ahead of Kevin after he copies their paint, Kevin accuses the player of stealing his identity. He believes he has a case. Award the headset and sports glasses with the stamp.
+
+**Draft performance.** Kevin rolls up beside Cart #128 in matching paint. Cart #128 slowly looks from its own basket to Kevin’s. Kevin moves half a wheel closer and lowers his microphone.
+
+> “I’ve had this color since I saw you with it. That’s identity theft.”
+
 ## Encounter rules
 
 Each chapter pairs one local driver with a distinct boss. Give every special attack a visible warning, an escape route and an opportunity to counter with normal driving or ramming. Teach the cue before demanding several actions. Make phase changes visible through silhouette, sound, arena behavior and a distinct health or vulnerability display. A player with sound off must still see how to respond.

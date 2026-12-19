@@ -38,6 +38,16 @@ The cart rolls through **EMPLOYEE ORIENTATION** and accidentally registers for t
 4. Keep dialogue short and let physical acting carry text-only scenes. Use real cart poses, wheels, lighting, focus and deliberate pauses. Respect Steady Camera, reduced motion and flash controls. Avoid abrupt audio changes during skips. Give essential instructions visually.
 5. Use one destination and outcome for watching or skipping a scene. Keep the race result, unlocks, checkpoint, next arena and input focus identical. A skip must never start two rounds, grant a second reward or leave the camera on a departed cart.
 
+## Chapter 1 staging proposals
+
+**For review after the first preview.** Keep every scene skippable. Test the physical joke with dialogue muted. Use the in-game cart and camera movement. Let the audience see what happened before a character explains it.
+
+- **Kevin.** Hold both carts in a loading door reflection. Cart #128 adjusts its glasses. Kevin checks the reflection and copies the exact angle. Cart #128 catches him. Pause for eye contact before Kevin denies the resemblance. Save the [identity theft accusation](shift-cups-cast.md#kevin) for his stamp.
+- **Gary, loss 1.** Shoot low from Cart #128’s position. Gary straightens his tie, inspects a banana and dismisses the player without looking up.
+- **Loss 5.** Start on a halfway-closed shutter. It stops. A pair of gold glasses appears underneath. “You’re still here?”
+- **Loss 10.** Use a wide, quiet shot. Half the aisle lights turn off. The attendant rolls past with the last carts. Gary tries to straighten his tie, gives up and looks at the wall clock. “My shift ended twenty minutes ago.”
+- **Victory.** Let the loose banana reach his wheel. Cut to the tiny price sticker. Hold the silence while his glasses slip. Keep the line quiet. Let the music start after “organic.”
+
 ## Travel between arenas
 
 **Example cut from The Storerooms to Cart Rave.** Move from the podium to the standings and reactions. The carts roll up to a delivery truck. Wayne checks his clipboard. Kevin tries to board first. Karen objects to the seating. Derg loads the carts. Follow the truck briefly and show the destination. Bring the new music in as the doors open. Derg unloads everyone. Flow into the arena opening and countdown.

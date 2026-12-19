@@ -109,11 +109,11 @@ A player can finish the championship below 24, return to earlier matches and rea
 
 **Challenge pitches**
 
-- **Produce Liability** — Knock Gary out with his own banana.
+- See the [approved Chapter 1 time card](#chapter-1-time-card) for Produce Liability and Perfect Attendance.
 - **Employee Discount** — Steal ten groceries from one rival.
 - **Clean Record** — Defeat Earl without entering a searchlight.
 - **OSHA Violation** — Knock out three opponents with one collision. Prove this is possible before assigning it.
-- Celebrate a boss win without retries. **Unpaid Overtime** (beat Derg without boost) belongs after discovery. Keep all 30 chapter stamps obtainable before Derg.
+- **Unpaid Overtime** (beat Derg without boost) belongs after discovery. Keep all 30 chapter stamps obtainable before Derg.
 
 ## Customize and the Employee Directory
 
@@ -139,16 +139,16 @@ Preserve existing unlocks, a starter basket and the player’s normal cart. All 
 |---|---|---|
 | Gary | Defeat Gary once. A checkpoint win counts. | Each of Gary’s two stamps gives parts. A player can earn the stamps in separate fights. |
 | Karen | Finish ahead of Karen in a Cup match. | Knock her out and finish ahead of her in the same match. |
-| Kevin | Finish ahead of Kevin in a Cup match. | Complete his personal challenge. |
-| Wayne | Finish ahead of Wayne in a Cup match. | Complete his personal challenge. |
+| Kevin | Finish ahead of Kevin in a Cup match. | Finish ahead of him after he starts copying your paint. |
+| Wayne | Finish ahead of Wayne in a Cup match. | Finish ahead of him at home and away. |
 
 Use the match finish for regular rivals. A player can earn multiple rivals with one win. Keep the best-place rule for the championship table separate from unlock progress. Derg keeps his special rule.
 
-**Basket collections.** Preserve all eight baskets for existing players, including their equipped basket. New players start with Groceries. Give each of the other seven collections a permanent goal that counts across modes. For example, cause 10 spills to earn Clean Up. Keep the goals for each collection visible. Tune the seven goals during playtests.
-
 **Wardrobe examples.** Try Gary’s glasses, Earl’s cap, Deborah’s wheels or Rusty’s hat on an ordinary cart. Pair Karen’s binder with Kevin’s sponsor stickers. For each full look, preserve the character’s idle animation and distinctive cargo. Keep the source of each item visible in the Directory.
 
-**First time card draft.** The two Gary goals and Karen’s condition are set. The names, other goals and item assignments below are proposals for playtesting.
+### Chapter 1 time card
+
+**Approved by Wyatt.** All five stamp names, conditions and prizes are set for Produce Problems.
 
 | Stamp | Goal | Parts for My Cart |
 |---|---|---|
@@ -158,9 +158,29 @@ Use the match finish for regular rivals. A player can earn multiple rivals with 
 | Gary · Perfect Attendance | Win from phase 1 in one uninterrupted fight. | Gold glasses and tie |
 | Gary · Produce Liability | Knock Gary out with his own banana. | Banana crate and gold rim |
 
-Carry unfinished goals across individual match retries. Check the challenge difficulty on Part-Time. A collector reward for completing all personal challenges remains a proposal.
+Count the outfit Kevin wore when the match started. The first win that makes him copy the paint cannot also earn Identity Theft. When the player earns the stamp, [Kevin accuses the player of identity theft](shift-cups-cast.md#kevin). Keep Wayne’s home and away finishes across matches and retries. Both of Karen’s conditions must occur in the same match. Check the challenge difficulty on Part-Time. A collector reward for completing all personal challenges remains a proposal.
 
-**Lobby scenes.** Let the equipped characters trigger short interactions. Four Garys can straighten their ties together. Wayne counts Gary’s bananas. Karen and The Auditor produce ever longer documents. Deborah fixes Rusty’s hat. Two Kevins mirror each other. Ethel and Derg share a knowing nod. Keep players able to ready up, change carts and start a round throughout.
+### Basket collections
+
+**Confirmed access.** Preserve all eight baskets for existing players, including their equipped basket. New players start with Groceries. Each other basket has a permanent goal across modes. Show the goal and progress beside the preview. Keep these goals separate from the 30 campaign stamps.
+
+**Proposed goals for new players.** Start counting all seven from the first round. Allow any order, difficulty and arena. No streak, real-world time limit or random draw.
+
+| Basket | Goal | Locker detail |
+|---|---|---|
+| Breakfast of Champions | Win your first round. | Print a breakfast voucher with the win. |
+| Clean Up | Cause 10 opponent spills. | Mark off one wet floor sign per spill. |
+| Rave Crew | Reach SAVAGE three times. | Four of the twelve dancers join the party each time. |
+| Desert Loot | Score 15 knockouts. | Fill a row of five cactus marks three times. |
+| Night Shift | Finish 20 rounds. | Punch one time slip per round, any time of day. |
+| Claw Machine | Knock out all three opponents in the same round. | Show one plush for each different opponent. Repeats do not fill another spot. |
+| Jackpot | Earn 7 wins, 7 knockouts and 7 spills caused. | Stop each reel at 7. The totals carry across rounds. |
+
+The Claw Machine tracks a single round. The other goals accumulate across rounds. Earned baskets stay unlocked. The optional 10-stamp campaign basket would be an additional collection.
+
+### Lobby scenes
+
+Let the equipped characters trigger short interactions. Four Garys can straighten their ties together. Wayne counts Gary’s bananas. Karen and The Auditor produce ever longer documents. Deborah fixes Rusty’s hat. Two Kevins mirror each other. Ethel and Derg share a knowing nod. Keep players able to ready up, change carts and start a round throughout.
 
 ## Employee break room
 

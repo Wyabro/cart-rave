@@ -160,6 +160,8 @@ These checks apply after implementation. The current build still uses the four C
 4. Check the staff board and time card. Find the three rival goals and two boss goals. Look for accidental clues about the redacted employee. Check the controls with a physical controller.
 5. Try locked items together. Read each goal beside the cart. Check that the equipped outfit stays intact. Earn all its parts. Save a named outfit on a hook, reload and equip it again.
 
+**Chapter 1 time card.** Check the [five approved prizes](docs/planning/shift-cups.md#chapter-1-time-card) on Part-Time. Finish ahead of Kevin, change paint, then finish ahead of him again after he copies it. Check his accusation. Beat Wayne away, reload and beat him at home. Check each stamp and both parts once. Repeat the goals without changing the stamp count.
+
 ## I · Campaign completion
 
 **Future session with spoilers.** Use [CAMP-06 through CAMP-09](docs/planning/shift-cups-work.md#finish-the-campaign) when available. Record the profile state before and after each test. Use separate saves to test both orders.
