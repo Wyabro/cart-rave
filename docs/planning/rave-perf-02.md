@@ -129,3 +129,49 @@ Codex self-review found that cleanupShatter defers material disposal for two ani
 The opening gap remains. Chrome spent 170 ms in a raster flush in one trace. Hiding GO, boost, scores or timer separately did not eliminate the gap. Delaying W alone did not help. Hiding the entire HUD with delayed input removed it in one trial. Codex should isolate individual paint operations before changing the HUD. A separate basket trial still requested graphics after respawn, so it was removed. Other hardware and multiplayer remain untested.
 
 Production build, 38 focused tests and npm run qa (3,102 tests) passed. Codex driving review in .diag-captures/drives/run-ppiLTu passed the label check and showed normal driving, falls and respawns. Its 95th percentile was 21.3 ms. A 511 ms gap ended during a fall at 6.77 s. A 12-second repeat (long.log) showed no late CartFrame requests, an 89 ms gap at 6.91 s and a 136 ms gap at 9.55 s. The 511 ms gap did not repeat. Codex should profile the fall separately before attributing it to a graphics request.
+
+## HUD paint and frame checks
+
+Codex self-review, 18 December 2026. Local only. The timer header and score
+barcodes now use repeated solid shapes in src/ui/styles/hud.css. The original
+Sundial High opening had a 141 ms Chrome raster flush in a 151.5 ms gap.
+Hiding the HUD reduced the gap to 14 ms. Replacing both gradients in the
+prototype reduced it to 30 ms. Removing either alone left gaps above 100 ms.
+The captured HUD retained its layout at widths of 1920, 1280, 844 and 375 px.
+Stripe edges and barcode intensity differ slightly.
+
+Run node scripts/check-frame-gaps.mjs for three seconds per opening. Add
+--full for 150 seconds and Play Again. The script checks four carts, the
+arena, tier, renderer and 1920 by 1080 buffer. It returns 1 for any interval
+above 100 ms. It measures running frame intervals, not GPU execution time.
+
+Local evidence in .diag-captures/room20 (8b2f597e), frame-gaps-apUA55
+(178e2e35 plus HUD CSS) and stable21 (traces, replay and report generator).
+First-round peak intervals in the first three seconds, in milliseconds.
+
+| Arena | High before | High after | Ultra before | Ultra after |
+| --- | ---: | ---: | ---: | ---: |
+| Cart Rave | 149.2 | 35.9 | 163.8 | 51.0 |
+| Night Shift | 157.0 | 27.2 | 273.4 | 151.3 |
+| Storerooms | 114.6 | 326.2 | 115.1 | 103.8 |
+| Red Rock Rim | 134.8 | 19.0 | 130.7 | 21.2 |
+| Sundial Station | 112.1 | 28.6 | 161.6 | 22.1 |
+
+All 20 rounds completed. All rematch openings stayed below 100 ms.
+First-round openings over 100 ms fell from 10 to 3. The full check failed.
+Later gaps over 100 ms rose from 9 to 48. The largest was 608.9 ms on
+Sundial High. Other graphics checks overlapped this run. Input cycles matched
+but events and instrumentation differed. Repeat in isolation before attributing
+the increase to this patch. The earlier 138 s stalls did not repeat at that
+time in targeted rematch traces. No allocation change had sufficient evidence.
+
+Nine gaps occurred near 145.13 s. On the frozen Sundial High build, forcing
+the timer fill from 3.5% to 3% reduced its width from 9 to 7 px at 8 px high.
+The rounded fill produced a 105 ms gap. Square ends produced no gap over
+40 ms during the width sweep. See [GFX-ROOM](gfx-room-hud.md) for separate
+timer and cart work. This matrix excludes those follow-up changes.
+
+The local production build and QA passed with 3161 tests in the shared checkout.
+The same Sundial Classic replay from 7d6fdb9f matched all 300 steps before
+and after with a longer page load timeout. No first difference. Independent
+review, multiplayer and midrange hardware remain open.
