@@ -26,12 +26,12 @@ Use the [numbered work order](TASKS.md#next), [human tests](PLAYTEST.md) and [St
 3. **Checkout Rush · MODE-02.** Next feature candidate. Start with one arena and one collect, spill, steal and bank cycle. Reuse the Friends selector and host recovery. Check pickup ownership and score agreement before expanding to all arenas.
 4. **Solo Shift Cups · CAMP-01.** Planned after all three modes. Settle standings, rivals, saves and mastery rewards with Wyatt.
 
-Keep The Last Checkout on hold. Continue the existing Windows, arena review and Steam work in parallel where assigned. Optional Specials are separate from Blue Light Special.
+Wyatt reopened The Last Checkout for local development and tests only. Continue the existing Windows, arena review and Steam work in parallel where assigned. Optional Specials are separate from Blue Light Special.
 
 ### Acceptance checklist
 
 - [ ] **RAVE-PERF-02** Keep Ultra available. Measure time from arena selection to control and frame times during a busy four-cart round. Compare before and after on the same hardware at every WebGL and WebGPU preset. Check the driving view for lost detail.
-- [ ] **Classic** Keep the current ring-out rules. Offer Classic, Blue Light Special and Checkout Rush in both Solo and friends rooms. Target all six arenas. Test the five active arenas first. The Last Checkout stays on hold.
+- [ ] **Classic** Keep the current ring-out rules. Offer Classic, Blue Light Special and Checkout Rush in both Solo and friends rooms. Target all six arenas. Test the five active arenas first. Keep The Last Checkout out of public rotation.
 - [ ] **MODE-01 · Blue Light Special** Mark a scoring zone near a hazard. Only carts inside score. Warn players before the zone moves. Show the next target and teach bots to contest it.
 - [ ] **MODE-02 · Checkout Rush** Collect groceries and show the load in the basket. A ram spills unbanked items for anyone to steal. Reach the active checkout to score. Bots must collect, intercept and bank.
 - [ ] **CAMP-01 · Arcade Shift Cups** Mix all three modes in a Solo campaign. Carry points across rounds and show standings between matches. Increase difficulty with distinct rivals and a final boss. Show which cup wins and arena feats earn baskets, patterns and foil finishes. Keep a starter basket available. Test that progress and rewards survive a restart. Decide exact goals for the eight baskets during playtests.
@@ -153,7 +153,7 @@ Test three independent switches against the unchanged warehouse. Capture A, B, C
 
 ##### GFX-19 The Last Checkout
 
-- **Receipt storm.** Hold until Wyatt reopens ARENA-06. Keep the preview out of rotation. Test curling receipts on major impacts, drifting coupons, paper bags and small packaging fragments.
+- **Receipt storm.** ARENA-06 reopened for local experiments and gameplay tests. Get Wyatt’s approval before integration. Keep the preview out of rotation. Test curling receipts on major impacts, drifting coupons, paper bags and small packaging fragments.
 - Study paper, fabric, ink and halftone dots. Add cardboard fibers, print imperfections, painted storefronts, enamel signs and glass in `lastCheckout.js` and `lastCheckoutArt.js`. Preserve cream, teal, red and gold. Keep belt direction, seams and stationary tiles clear.
 
 ##### Arena graphics checks
@@ -172,7 +172,7 @@ Proposed limits apply to the combined extra GPU time per frame against the same 
 3. Record build, hardware, backend, preset, resolution, load time, GPU time, memory, slowest 1% and worst first-use stalls. Check 60 fps at 1080p on the recommended midrange preset. Run the build and applicable replay checks. Repeat earlier routes after shared changes.
 4. Record evidence, retained effects, rejected variants and open human checks in the task row or linked brief. Separate self-review from independent review. Resolve regressions before advancing. Get Wyatt's decision on major visual changes.
 
-**Estimated effort in hours.** Allow 3-5 for references, licenses and compatibility, 8-12 for shared Cart Rave prototypes, 12-18 for Cart Rave and Night Shift in sequence, 12-18 for The Storerooms and Red Rock Rim in sequence, 6-10 for Sundial Station, 6-10 for The Last Checkout when reopened and 8-12 for final checks. Total 55-85 hours including the deferred arena. Excludes the existing stall investigation and extra art revisions.
+**Estimated effort in hours.** Allow 3-5 for references, licenses and compatibility, 8-12 for shared Cart Rave prototypes, 12-18 for Cart Rave and Night Shift in sequence, 12-18 for The Storerooms and Red Rock Rim in sequence, 6-10 for Sundial Station, 6-10 for The Last Checkout and 8-12 for final checks. Total 55-85 hours including the local preview. Excludes the existing stall investigation and extra art revisions.
 
 ### 5 · Make Steam play effortless
 
