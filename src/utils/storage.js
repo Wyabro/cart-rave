@@ -29,6 +29,11 @@ export const STORAGE_KEYS = {
   challenges: "cartRaveChallenges",
   /** Lifetime unlocks: cosmetics, levels, KO counters. */
   unlocks: "cartRaveUnlocks",
+  /** Alternating Solo championship snapshots. */
+  cupSaveA: "cartRaveCupSaveA",
+  cupSaveB: "cartRaveCupSaveB",
+  staff: "cartRaveStaff",
+  outfits: "cartRaveOutfits",
   /** "1" once the first-run HOW TO PLAY overlay has been shown. */
   howtoSeen: "cartRaveHowToSeen",
   /** "1" once a boot has completed — returning players get a shorter splash hold. */
@@ -135,17 +140,23 @@ export function sessionRemove(key) {
 
 /**
  * @param {string} key
+ * @returns {string | null | undefined} null for a missing key, undefined for a failed read.
+ */
+export function storageRead(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * @param {string} key
  * @param {string | null} [fallback]
  * @returns {string | null}
  */
 export function storageGet(key, fallback = null) {
-  try {
-    if (typeof localStorage === "undefined") return fallback;
-    const value = localStorage.getItem(key);
-    return value === null ? fallback : value;
-  } catch {
-    return fallback;
-  }
+  return storageRead(key) ?? fallback;
 }
 
 /**

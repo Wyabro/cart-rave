@@ -9,9 +9,13 @@
  * shareable production link that unlocked everything. `?devUnlocks=off` still works
  * in every build (prod FTUE playtests need it). See `resolveDevUnlockParam`.
  */
+import { BASKET_COLLECTIONS, DEFAULT_BASKET_ID } from "../../shared/baskets.js";
+import { CART_PATTERNS } from "../carts/cartPatternConfig.js";
+import { PROGRESSION_EVENTS } from "../progression/eventIds.js";
 import { createStore } from "zustand/vanilla";
 import { STORAGE_KEYS, storageGetJson, storageSetJson, storageGet, storageSet } from "../utils/storage.js";
 import {
+  BASKET_UNLOCKS,
   PATTERN_UNLOCKS,
   SUNGLASSES_UNLOCKS,
   CUSTOM_COLOR_UNLOCK,
@@ -57,7 +61,7 @@ if (typeof window !== "undefined") {
  *
  * @returns {boolean}
  */
-function isDevUnlockAll() {
+export function isDevUnlockAll() {
   const flag = storageGet(DEV_UNLOCKS_STORAGE_KEY, null);
   if (flag === "all") return true;
   if (flag === "off") return false;
@@ -108,6 +112,8 @@ if (typeof window !== "undefined") {
  *   roundsByLevel: Record<string, number>,
  *   patterns: Record<string, boolean>,
  *   sunglasses: Record<string, boolean>,
+ *   baskets: Record<string, boolean>,
+ *   legacyDiamond: boolean,
  *   customColor: boolean,
  *   levels: Record<string, boolean>,
  * }} UnlockState
@@ -133,6 +139,8 @@ function emptyState() {
     },
     patterns: { [FREE_PATTERN]: true },
     sunglasses: { [FREE_SUNGLASSES]: true },
+    baskets: { [DEFAULT_BASKET_ID]: true },
+    legacyDiamond: false,
     customColor: false,
     levels: { [FREE_LEVEL]: true, testArena: true },
   };
@@ -193,6 +201,14 @@ export function normalizeState(raw) {
   base.roundsByLevel = mergeCounterMap(base.roundsByLevel, o.roundsByLevel);
   base.patterns = mergeBoolMap(base.patterns, o.patterns);
   base.sunglasses = mergeBoolMap(base.sunglasses, o.sunglasses);
+  if (o.baskets && typeof o.baskets === "object") {
+    for (const { id } of BASKET_COLLECTIONS) if (o.baskets[id] === true) base.baskets[id] = true;
+    base.legacyDiamond = o.legacyDiamond === true;
+  } else {
+    // This profile predates basket gates. Persist the grant on first load.
+    for (const { id } of BASKET_COLLECTIONS) base.baskets[id] = true;
+    base.legacyDiamond = base.events.ko_npc > 0;
+  }
   if (typeof o.customColor === "boolean") base.customColor = o.customColor;
   base.levels = mergeBoolMap(base.levels, o.levels);
   base.patterns[FREE_PATTERN] = true;
@@ -209,7 +225,11 @@ export function normalizeState(raw) {
 }
 
 function loadPersisted() {
-  return normalizeState(storageGetJson(STORAGE_KEYS.unlocks, null));
+  // This runs before customization.js writes its first default. From then on
+  // the explicit baskets field distinguishes new profiles, even after reloads.
+  const saved = storageGetJson(STORAGE_KEYS.unlocks, null);
+  const oldCart = !saved && storageGetJson(STORAGE_KEYS.customization, null);
+  return normalizeState(saved ?? (oldCart && typeof oldCart === "object" ? {} : null));
 }
 
 /**
@@ -222,6 +242,8 @@ function persist(state) {
     roundsByLevel: state.roundsByLevel,
     patterns: state.patterns,
     sunglasses: state.sunglasses,
+    baskets: state.baskets,
+    legacyDiamond: state.legacyDiamond,
     customColor: state.customColor,
     levels: state.levels,
   });
@@ -266,6 +288,15 @@ function humanizeUnlockId(id) {
     .replace(/^./, (c) => c.toUpperCase());
 }
 
+function routes(def, id, state) {
+  const alternate = id === "diamond" && state.legacyDiamond
+    ? { event: PROGRESSION_EVENTS.KO_NPC, goal: 15 } : def.alternate;
+  return alternate ? [def, alternate] : [def];
+}
+
+const qualifies = (def, id, state) => routes(def, id, state)
+  .some(({ event, goal }) => event && safeCount(state.events[event]) >= goal);
+
 /**
  * Recompute permanent grants from lifetime counters (idempotent).
  * @param {UnlockState} state
@@ -275,6 +306,7 @@ function evaluateGrants(state) {
   const granted = [];
   const next = {
     ...state,
+    baskets: { ...state.baskets },
     patterns: { ...state.patterns },
     sunglasses: { ...state.sunglasses },
     levels: { ...state.levels },
@@ -285,17 +317,26 @@ function evaluateGrants(state) {
 
   for (const [id, def] of Object.entries(PATTERN_UNLOCKS)) {
     if (def.free || next.patterns[id]) continue;
-    if (def.event && safeCount(next.events[def.event]) >= (def.goal || 0)) {
+    if (qualifies(def, id, next)) {
       next.patterns[id] = true;
-      granted.push(`${humanizeUnlockId(id)} pattern unlocked!`);
+      granted.push(`${CART_PATTERNS[id].label} pattern unlocked!`);
     }
   }
 
   for (const [id, def] of Object.entries(SUNGLASSES_UNLOCKS)) {
     if (def.free || next.sunglasses[id]) continue;
-    if (def.event && safeCount(next.events[def.event]) >= (def.goal || 0)) {
+    if (qualifies(def, id, next)) {
       next.sunglasses[id] = true;
       granted.push(`${humanizeUnlockId(id)} shades unlocked!`);
+    }
+  }
+
+  for (const { id, label } of BASKET_COLLECTIONS) {
+    const def = BASKET_UNLOCKS[id];
+    if (!def || next.baskets[id]) continue;
+    if (def.goals.every(([event, goal]) => (next.events[event] || 0) >= goal)) {
+      next.baskets[id] = true;
+      granted.push(`${label} basket unlocked!`);
     }
   }
 
@@ -339,7 +380,8 @@ export const unlockStore = createStore((set, get) => ({
     const prev = get();
     const events = {
       ...prev.events,
-      [event]: safeCount(prev.events[event]) + amount,
+      [event]: event === PROGRESSION_EVENTS.UNIQUE_VICTIMS
+        ? Math.max(safeCount(prev.events[event]), amount) : safeCount(prev.events[event]) + amount,
     };
     const { state: next, granted } = evaluateGrants({ ...prev, events });
     set(next);
@@ -418,7 +460,7 @@ export function isSunglassesUnlocked(styleId) {
 }
 
 /** @returns {boolean} */
-export function isCustomColorUnlocked() {
+function isCustomColorUnlocked() {
   if (isDevUnlockAll()) return true;
   return Boolean(unlockStore.getState().customColor);
 }
@@ -434,42 +476,35 @@ export function isLevelUnlocked(levelId) {
   return Boolean(unlockStore.getState().levels[levelId]);
 }
 
-/**
- * @param {string} patternId
- * @returns {{ unlocked: boolean, progress: number, goal: number, hint: string }}
- */
-export function getPatternUnlockStatus(patternId) {
-  const def = PATTERN_UNLOCKS[patternId] || { free: true, hint: "" };
-  if (isDevUnlockAll() || def.free) {
-    return { unlocked: true, progress: 1, goal: 1, hint: isDevUnlockAll() ? "Dev unlock all" : def.hint };
-  }
-  const progress = unlockStore.getState().events[def.event || ""] || 0;
-  const goal = def.goal || 1;
+export function getBasketUnlockStatus(id) {
+  const state = unlockStore.getState();
+  const def = BASKET_UNLOCKS[id];
+  const counts = def?.goals.map(([event, goal]) => Math.min(goal, state.events[event] || 0)) ?? [];
   return {
-    unlocked: isPatternUnlocked(patternId),
-    progress: Math.min(progress, goal),
-    goal,
-    hint: def.hint,
+    unlocked: isDevUnlockAll() || !!state.baskets[id],
+    title: def?.title ?? "Starter basket", hint: def?.hint ?? "Ready for work",
+    counts, goal: def?.goals[0][1] ?? 1, progress: counts[0] ?? 1,
   };
 }
 
-/**
- * @param {string} styleId
- * @returns {{ unlocked: boolean, progress: number, goal: number, hint: string }}
- */
-export function getSunglassesUnlockStatus(styleId) {
-  const def = SUNGLASSES_UNLOCKS[styleId] || { free: true, hint: "" };
-  if (isDevUnlockAll() || def.free) {
-    return { unlocked: true, progress: 1, goal: 1, hint: isDevUnlockAll() ? "Dev unlock all" : def.hint };
+function cosmeticStatus(def, id, unlocked) {
+  if (!def || def.free || isDevUnlockAll()) {
+    return { unlocked, progress: 1, goal: 1, hint: def?.hint ?? "", routes: [] };
   }
-  const progress = unlockStore.getState().events[def.event || ""] || 0;
-  const goal = def.goal || 1;
-  return {
-    unlocked: isSunglassesUnlocked(styleId),
-    progress: Math.min(progress, goal),
-    goal,
-    hint: def.hint,
-  };
+  const state = unlockStore.getState();
+  const choices = routes(def, id, state).map(({ event, goal }) => ({
+    progress: Math.min(goal, state.events[event] || 0), goal, event,
+  }));
+  const hint = id === "diamond" && state.legacyDiamond ? "30 KOs or 15 bot KOs" : def.hint;
+  return { unlocked, ...choices[0], hint, routes: choices };
+}
+
+export function getPatternUnlockStatus(patternId) {
+  return cosmeticStatus(PATTERN_UNLOCKS[patternId], patternId, isPatternUnlocked(patternId));
+}
+
+export function getSunglassesUnlockStatus(styleId) {
+  return cosmeticStatus(SUNGLASSES_UNLOCKS[styleId], styleId, isSunglassesUnlocked(styleId));
 }
 
 /** @returns {{ unlocked: boolean, progress: number, goal: number, hint: string }} */
@@ -516,12 +551,14 @@ export function getLevelUnlockStatus(levelId) {
 
 /**
  * Clamp a loaded customization payload to unlocked options.
- * @param {{ colorMode?: string, pattern?: string, sunglassesStyle?: string }} c
- * @returns {{ colorMode?: string, pattern?: string, sunglassesStyle?: string }}
+ * @param {{ colorMode?: string, color?: string, basketId?: string, pattern?: string, sunglassesStyle?: string }} c
+ * @returns {{ colorMode?: string, color?: string, basketId?: string, pattern?: string, sunglassesStyle?: string }}
  */
 export function clampCustomizationToUnlocks(c) {
   const out = { ...c };
-  if (out.colorMode === "custom" && !isCustomColorUnlocked()) {
+  if (out.basketId && !getBasketUnlockStatus(out.basketId).unlocked) out.basketId = DEFAULT_BASKET_ID;
+  if ((out.colorMode === "custom" || out.color === "custom") && !isCustomColorUnlocked()) {
+    delete out.color;
     out.colorMode = "preset";
   }
   if (out.pattern && !isPatternUnlocked(out.pattern)) {

@@ -1,4 +1,5 @@
 import { getActiveGamepad, setInputMode, setUiMode } from "../input.js";
+import { cupSceneActive } from "../orchestration/cupDirection.js";
 import { hapticMenuConfirm, hapticMenuFocus } from "../haptics.js";
 
 let _navActive = true;
@@ -20,6 +21,8 @@ let lastFocusedRow = /** @type {HTMLElement|null} */ (null);
 // * hidden attribute + CSS display:grid instead. Keep this list in sync when
 // * adding an overlay, or a pad will reach buttons under it.
 const OVERLAY_SCOPE_SELECTORS = [
+  "#cr-cup-screen[open]",
+  "#cr-break-room[open]",
   "#cr-update-prompt",
   "#cr-gamepad-text-entry",
   "#esc-overlay",
@@ -114,6 +117,7 @@ function consumeDirectionEvent(direction, now) {
  */
 function isOverlayScopeOpen(el) {
   if (!el) return false;
+  if (el.id === "cr-cup-screen" || el.id === "cr-break-room") return el.hasAttribute("open");
   // * Lobby is shown by clearing [hidden] (CSS display:grid). Menu overlays
   // * stay on the flex contract. Do not require flex here or the lobby never
   // * becomes a scope and mute / menu buttons stay in the ring.
@@ -332,11 +336,27 @@ function updateNav(now = performance.now()) {
   const lb = isPressed(4);
   const rb = isPressed(5);
 
+  // Let the scene read skip. Latch held buttons so the same press cannot
+  // also start a match, leave the room or activate a retry.
+  if (cupSceneActive()) {
+    prevDpad = { ...prevDpad, a, b, x, y, start, lb, rb };
+    resetDirectionRepeat();
+    requestAnimationFrame(updateNav);
+    return;
+  }
   if (direction || a || b || x || y || start || lb || rb) {
     setInputMode("gamepad");
   }
 
   const scope = getNavScope();
+  // Free drive owns the stick and face buttons while the player is moving.
+  if (scope instanceof HTMLElement && scope.hasAttribute("data-driving")) {
+    if (b && !prevDpad.b) scope.querySelector('[data-action="back"]')?.click();
+    prevDpad = { ...prevDpad, a, b };
+    resetDirectionRepeat();
+    requestAnimationFrame(updateNav);
+    return;
+  }
   if (scope !== lastScope) {
     // * Layer changed (overlay opened/closed): navIndex from the old list is
     // * meaningless in the new one. Overlays focus their primary button on
@@ -498,7 +518,7 @@ const WASD_DIRS = { KeyW: "up", KeyA: "left", KeyS: "down", KeyD: "right" };
  * @param {KeyboardEvent} e
  */
 function onKeyboardNav(e) {
-  if (!_navActive) return;
+  if (!_navActive || cupSceneActive()) return;
   const typing = isTypingTarget(document.activeElement);
   const dir = ARROW_DIRS[e.code] || (!typing ? WASD_DIRS[e.code] : undefined);
   if (!dir) return;

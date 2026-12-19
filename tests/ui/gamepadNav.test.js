@@ -217,6 +217,25 @@ describe("modal scoping", () => {
     expect(playSpy).not.toHaveBeenCalled();
   });
 
+  it("keeps A, B and direction presses inside the open Shift Cup schedule", () => {
+    document.body.insertAdjacentHTML("beforeend", `
+      <dialog id="cr-cup-screen" open>
+        <button id="cup-match">PLAY</button>
+        <button id="cup-back" data-action="back">BACK</button>
+      </dialog>`);
+    const solo = clickSpy("play-btn");
+    const match = clickSpy("cup-match");
+    const back = clickSpy("cup-back");
+    document.getElementById("cup-match").focus();
+    press(BTN.a);
+    expect(match).toHaveBeenCalledOnce();
+    press(BTN.down);
+    expect(document.activeElement.id).toBe("cup-back");
+    press(BTN.b);
+    expect(back).toHaveBeenCalledOnce();
+    expect(solo).not.toHaveBeenCalled();
+  });
+
   it("falls back to the whole document when no overlay is open", () => {
     press(BTN.down);
     expect(document.activeElement).toBe(document.getElementById("customize-btn"));

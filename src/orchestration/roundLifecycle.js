@@ -1,11 +1,13 @@
 import { recordTimerResult } from "../regulation.js";
+import { rankPodiumSlots } from "../scoring/podiumOrder.js";
+import { getCupMatch, recordCupPodium, resetCupIncidents, restartGaryRound } from "../progression/shiftCups.js";
 // roundLifecycle.js — countdown → running → podium → rematch (MAIN-1 Lever D)
 // Mechanical extract from main(); round-lifecycle state lives here. Teardown/bridge
 // keys are returned as bound methods for buildSessionBridgeContext (gameSession does not own them).
 
 import { combatSummary } from "../scoring/combatFeedback.js";
 import * as CameraMod from "../camera.js";
-import { createVictoryPodium, rankPodiumSlots } from "../effects/victoryPodium.js";
+import { createVictoryPodium } from "../effects/victoryPodium.js";
 import { createMatchReplay, MATCH_REPLAY_MS } from "../effects/matchReplay.js";
 import { podiumReplay, prepareReplay, replayRecorder } from "../effects/replayTape.js";
 import * as Netcode from "../netcode.js";
@@ -39,6 +41,7 @@ import { PROGRESSION_EVENTS } from "../progression/eventIds.js";
 import { localRoundProgressionEvents } from "../progression/roundEvents.js";
 import {
   getMatchStats,
+  getLocalVictimCount,
   resetMatchStats,
   setMatchStatsLocalSlot,
   snapshotMatchStats,
@@ -123,6 +126,7 @@ export function createRoundLifecycle(deps) {
 
   /** @type {string | null} Dedupe key so host endRound + redelivered MSG.round never double-count. */
   let lastPodiumStatsRoundKey = null;
+  let runningCupAttempt = null;
 
   /**
    * Records end-of-round match history and local personal stats at podium entry.
@@ -130,6 +134,9 @@ export function createRoundLifecycle(deps) {
    * @param {Record<number, number> | null | undefined} scoresSrc
    */
   function recordPodiumStats(winnerSlotIndex, scoresSrc) {
+    // Boss progress belongs to the encounter. Never award a four-cart
+    // result, ordinary challenge credit or personal best for a boss win.
+    if (getCupMatch()?.boss) return;
     const startedAtMs = Number(GameState.getRoundState()?.startedAtMs) || 0;
     const winKey =
       winnerSlotIndex === "draw"
@@ -152,6 +159,12 @@ export function createRoundLifecycle(deps) {
     }
 
     const mySlotIdx = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
+    if (getCupMatch()) {
+      recordCupPodium({
+        attemptId: runningCupAttempt, mode: detectGameMode(), levelId: getCurrentLevelId(), slots: Netcode.getNetSlots(),
+        playerSlot: mySlotIdx, winner: winnerSlotIndex, scores,
+      });
+    }
     const roundEvents = localRoundProgressionEvents({
       localSlotIndex: mySlotIdx,
       winnerSlotIndex,
@@ -161,6 +174,8 @@ export function createRoundLifecycle(deps) {
       ChallengeTracker.record(event);
     }
     if (roundEvents.includes(PROGRESSION_EVENTS.ROUND_COMPLETE)) {
+      // Store a round best. Three KOs on one opponent never qualify.
+      UnlockTracker.recordEvent(PROGRESSION_EVENTS.UNIQUE_VICTIMS, getLocalVictimCount());
       const completedLevelId = getCurrentLevelId();
       if (completedLevelId) UnlockTracker.recordRoundOnLevel(completedLevelId);
     }
@@ -511,6 +526,15 @@ function updateResultsOverlay() {
       podiumSound = playSfx("podiumReceipt", "print");
     }
 
+    const cup = getCupMatch();
+    if (cup?.boss) {
+      // Finish this frame before dismantling the arena. Use the same
+      // destination whether the winner shot played through or was skipped.
+      queueMicrotask(() => {
+        if (getCupMatch() === cup && GameState.getRoundState().phase === "podium") deps.finishCupRound();
+      });
+      return;
+    }
     overlay.style.display = "flex";
     overlay.style.pointerEvents = "auto";
     const isHost = Netcode.getIsHost();
@@ -603,7 +627,7 @@ function updateResultsOverlay() {
     playAgain.classList.toggle("cc-btn--disabled", !isHost);
     if (isHost) {
       playAgain.removeAttribute("aria-disabled");
-      playAgain.textContent = "PLAY AGAIN";
+      playAgain.textContent = getCupMatch() ? "STANDINGS" : "PLAY AGAIN";
     } else {
       // * Arm a local auto-continue estimate so non-hosts see a countdown, not a
       // * dead "WAITING FOR HOST…" with no sense of when the next round starts.
@@ -900,6 +924,8 @@ function startRunningAt(startedAtMs) {
   // * running ~a clock-skew early (startCountdown/resumeCountdownAsNewHost
   // * already guard with isHost; this entry point did not).
   if (!Netcode.getIsHost()) return;
+  runningCupAttempt = getCupMatch()?.id ?? null;
+  if (runningCupAttempt) resetCupIncidents(runningCupAttempt);
   setIsNewPersonalBest(false);
   cancelLastCartStandingFinish();
   GameState.setRoundEndReason(null);
@@ -1226,6 +1252,8 @@ function onHostRestartRoundClick() {
   if (!Netcode.getIsHost()) return;
   const mode = detectGameMode();
   if (mode !== "solo" && mode !== "testdrive") return;
+  const cup = getCupMatch();
+  if (cup?.boss) restartGaryRound(cup.id);
   clearClutchSlowMoLatch();
   cancelLastCartStandingFinish();
   clearRoundCountdownTimeout();

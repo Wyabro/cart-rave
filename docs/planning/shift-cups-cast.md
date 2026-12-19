@@ -16,7 +16,7 @@
 
 *Self-Appointed Customer Service Representative.* She has a laminated store policy, a three-ring binder and absolutely no authority.
 
-Expensive burgundy basket with gold trim, oversized designer cat-eye glasses, asymmetrical blonde plastic hairpiece, coffee and complaint forms. Karen lowers her glasses slowly after a knockout. In the lobby she flips through the binder with increasing force.
+Expensive burgundy basket with gold trim and oversized designer cat-eye glasses. Keep the coffee and complaint binder. A red ticket dispenser sits at the front of the basket. Karen has her own queue. Wyatt removed the hairpiece after the first model review. Karen lowers her glasses slowly after a knockout. In the lobby she flips through the binder with increasing force.
 
 Document every time the player knocks her out. Her binder grows throughout the championship. Written complaints appear in the break room. She objects to Cart #128’s accidental entry and complains about seating on the truck. She can meet her match in The Auditor’s paperwork.
 
@@ -31,6 +31,12 @@ Begin with cheap racing decals, mirrored sports sunglasses, headphones, excessiv
 As the player beats him, Kevin copies their paint, pattern, sunglasses, basket and eventually facial expressions. By Chapter 6 he can look almost identical. Preserve readable player identification. He accuses the player of copying him. Let two lobby Kevins get stuck copying each other until the player moves on.
 
 > “We have completely different styles.”
+
+**Identity Theft · Chapter 1.** Wyatt confirmed the accusation. When the player finishes ahead of Kevin after he copies their paint, Kevin accuses the player of stealing his identity. He believes he has a case. Award the headset and sports glasses with the stamp.
+
+**Draft performance.** Kevin rolls up beside Cart #128 in matching paint. Cart #128 slowly looks from its own basket to Kevin’s. Kevin moves half a wheel closer and lowers his microphone.
+
+> “I’ve had this color since I saw you with it. That’s identity theft.”
 
 ## Encounter rules
 
@@ -56,7 +62,7 @@ Wayne waits, calculates and corners opponents against shelves. He recounts inven
 
 **Look.** Emerald enamel, polished gold frame, banana-yellow accents, straight black tie with a tiny banana clip, gold-framed rectangular shades, whitewalls with gold rims and an absurdly large engraved badge. Every piece of fruit has its own price sticker. He inspects each banana before the round. He straightens his tie at every opportunity. His glasses tilt down in anger.
 
-**Encounter.** Telegraph banana launches. The player redirects attacks, breaks the produce armor and forces a ring-out. Escalate through refrigeration failures. The draft trigger for the last phase is the loss of Gary’s second life. Confirm the life rules in the prototype.
+**Local encounter.** The first warning marks the throw. Drive toward the moving banana to return it. Break two crates with rams or more returns. The last crate triggers the refrigeration failure. Escape the blue circle. After the first burst, ram Gary off the floor or send a banana back to do it. A fall or timeout costs the attempt. Keep each phase checkpoint. Award the no-retry stamp only for a victory that starts in phase 1 and never uses a checkpoint.
 
 **Acting Regional Manager.** Lights fail. Emergency lights turn red. Industrial refrigeration starts. A choir rises. In the fog, hydraulic suspension lifts a reinforced transporter with refrigeration pipes, armored crates, folding banana launchers and one tiny rotating amber beacon. Gary’s original cart remains visible inside. The tie is perfect.
 

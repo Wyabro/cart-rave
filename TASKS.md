@@ -39,7 +39,7 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 | Order | ID | Owner | Required result |
 |---|---|---|---|
 | 6 | MODE-02 | Codex + Wyatt | Review [Checkout Rush in local Solo](PLAYTEST.md#checkout-rush--mode-02-local-solo). After MODE-01, verify bots, host ownership, score agreement, migration and rematch in Friends before adding arenas. |
-| 7 | CAMP-01 | Wyatt + Codex | Begin the [Solo campaign queue](#solo-campaign-queue) with standings and saves. Prove one three-mode chapter before expanding. |
+| 7 | CAMP-01–05 | Wyatt + Codex | Review the [local chapter](PLAYTEST.md#h--shift-cups) through Gary’s defeat. Check the locker, rewards and character selection before starting the next chapter. |
 | 8 | ARENA-06 | Wyatt + Codex | **Reopened for local development and tests only.** Verify belts and stationary tiles on both clients. Test all three modes on all six arenas. Test Arena only covers the port. |
 | 9 | GFX-RELEASE | Codex | After the stall checks, compare shadows, surfaces, reflections, effects and grading from the driving camera. Verify 1080p at 60 fps on a named midrange PC, WebGL fallback and saved presets. |
 | 10 | STEAM-PLAY | Codex + Wyatt | Complete the under-one-minute tutorial, controller menus, audio tests, invites, overlay, saves and old-client prompt. Finish a six-arena rotation on two PCs running the Steam build with host changes. |
@@ -49,16 +49,16 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 
 ### Solo campaign queue
 
-**CAMP-00 · Design recorded.** [26 decisions](docs/planning/shift-cups.md) · [Cast](docs/planning/shift-cups-cast.md) · [Story and sound](docs/planning/shift-cups-production.md) · [Work order](docs/planning/shift-cups-work.md) · [Future tests](PLAYTEST.md#h--shift-cups). [Documentation checks](docs/planning/tasks-archive.md#solo-campaign-planning) passed. No game changes. Keep the release order above. These are planned assignments. Move only the current assignment to Active.
+**CAMP-00 · Design recorded.** [26 decisions](docs/planning/shift-cups.md) · [Cast](docs/planning/shift-cups-cast.md) · [Story and sound](docs/planning/shift-cups-production.md) · [Work order](docs/planning/shift-cups-work.md) · [Playtest H](PLAYTEST.md#h--shift-cups). [Documentation checks](docs/planning/tasks-archive.md#solo-campaign-planning) passed. The local build reaches Gary’s defeat. Keep the release order above.
 
 | ID | Owner | Deliverable |
 |---|---|---|
-| [CAMP-01](docs/planning/shift-cups-work.md#camp-01) | Codex | Standings, qualification, match retries, difficulty and saved progress. |
-| [CAMP-02](docs/planning/shift-cups-work.md#camp-02) | Codex | First cast, expressions, tactics and memories. |
-| [CAMP-03](docs/planning/shift-cups-work.md#camp-03) | Codex | Evolving break room, four destinations and optional free drive. |
-| [CAMP-04](docs/planning/shift-cups-work.md#camp-04) | Codex | Produce Problems, five matches and Gary’s phases. |
-| [CAMP-05](docs/planning/shift-cups-work.md#camp-05) | Codex + Wyatt | Skippable scenes, travel, temporary voices, recordings and music briefs. |
-| [CUSTOM-01](docs/planning/shift-cups-work.md#custom-01) | Codex + Wyatt | Customize, Employee Directory, unlocks and lobby interactions. Review Chapter 1 before expansion. |
+| [CAMP-01](docs/planning/shift-cups-work.md#camp-01) | Wyatt + Codex | Local review. Check controller play. Check permanent rewards in CUSTOM-01. |
+| [CAMP-02](docs/planning/shift-cups-work.md#camp-02) | Wyatt + Codex | Review the first five models, reactions, complaints and imitation at driving speed. |
+| [CAMP-03](docs/planning/shift-cups-work.md#camp-03) | Wyatt + Codex | Review the employee room, four stations, free drive and secrets with a physical controller. |
+| [CAMP-04](docs/planning/shift-cups-work.md#camp-04) | Wyatt + Codex | Review Gary’s three phases, checkpoint retries and both stamps. |
+| [CAMP-05](docs/planning/shift-cups-work.md#camp-05) | Codex + Wyatt | Use [After Hours](docs/planning/shift-cups-production.md#after-hours) as the direction reference. Check skips and replace [temporary audio](docs/planning/produce-problems-audio.md). |
+| [CUSTOM-01](docs/planning/shift-cups-work.md#custom-01) | Codex + Wyatt | Local review. Try the locker, staff board, time card and Kevin’s film. Review Chapter 1 before expansion. |
 | [CAMP-06](docs/planning/shift-cups-work.md#camp-06) | Codex | Chapters 2–6 with local rivals, boss encounters and clues. |
 | [CAMP-07](docs/planning/shift-cups-work.md#camp-07) | Codex | Two ending paths, secret encounter and credits. |
 | [CAMP-08](docs/planning/shift-cups-work.md#camp-08) | Codex | Mastery, final grants and Endless Shift. |
@@ -112,7 +112,12 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 | RAVE-PERF-02 | Codex | Review | [Stock KO reproduction](docs/planning/ko-match-performance.md#reproduction) now records actual falls/returns with scope/build identity; summary separates KO/return peaks and validates accepted cohorts. Codex self-review: 11/11 focused tests, typecheck, knip, briefing/arch/health and 200/600/9,000-step replay checks passed. Full QA: 3,232 passed, 1 failed on existing duplicate GFX-ROOM branch-evidence IDs. Live browser recorder and matched performance runs remain unrun; no game source changed. |
 | CAM-02 | Codex + Wyatt | Review | [Rivals and respawn](PLAYTEST.md#cam-02--rival-carts). `camera.js` and `gameBoot.js` reuse the Sundial angle limit on Cart Rave and keep nearby blockers translucent for up to 90 ms after a crossing. Hard round 4 had five checkout groups, no floor dips and five respawns. Build and 396 focused tests passed. QA had 3,301 passes and the existing GFX-ROOM tracking failure. Wyatt checks controller and Friends. |
 | MODE-02 | Codex + Wyatt | Review | [Cart Rave Solo](src/modes/README.md#three-point-steals-on-hard). Steals pay 3 or 4 from the leader. Shared Classic spill effects. Twelve Hard rounds, 1,110 correct deliveries. Frequent chase 60.3 vs collection 52.3. Build and 452 focused tests passed. Existing GFX-ROOM tracking failure and bot replay step 40 remain. Wyatt checks controller and sound. See CAM-02 for the blocked view. |
-| CAMP-01 | Codex | Planned | [Rules and saves](docs/planning/shift-cups-work.md#camp-01) after CAMP-00. Test 10/7/4/1 standings, top-two qualification, retry and restore. Full chapter needs MODE-02 coverage. |
+| CAMP-01 | Codex | Review | [Local build and evidence](docs/planning/shift-cups-work.md#camp-01). Five matches, three modes, retries, difficulty, qualification and save recovery. Boss saves passed in CAMP-04. Wyatt checks [controller play](PLAYTEST.md#h--shift-cups). Permanent rewards and independent playtest remain open. |
+| CAMP-02 | Codex | Review | [Cast and memories](docs/planning/shift-cups-work.md#camp-02). Four animated frames, Karen’s ticket dispenser, Kevin’s gear, Wayne’s scanner and Gary’s produce. Model and cart checks passed. Wyatt reviews motion. |
+| CAMP-03 | Codex | Review | [Room and controls](docs/planning/shift-cups-work.md#camp-03) on codex/camp02-03. Four stations, free drive, trophies, miniature Gary, coffee and window cameo. Local Chrome and simulated pad passed. Wyatt checks [playtest H](PLAYTEST.md#h--shift-cups). Endings, arcade unlock and independent playtest remain open. |
+| CAMP-04 | Codex | Review | [Produce Problems](docs/planning/shift-cups-work.md#camp-04) on codex/camp04-05. Fixed the Solo arena race. Five timed results, checkpoint retry, both stamps, Full-Time keyboard win and return to Solo passed. Codex self-review and QA passed. Wyatt checks balance and controls. |
+| CAMP-05 | Codex | Review | [Scenes and sound](docs/planning/shift-cups-work.md#camp-05). Original playback, skips, temporary voices, mute and reduced motion passed locally. Wyatt liked [After Hours](docs/planning/shift-cups-production.md#after-hours). Separate 20-second test passed decode and Chrome playback. In-game adaptation, speaker checks and final audio remain open. |
+| CUSTOM-01 | Codex + Wyatt | Review | [Employee Locker](docs/planning/shift-cups-work.md#custom-01). Chapter 1 rewards, fixed looks, mixed parts, saved outfits, Friends portraits and Kevin’s scene. Codex self-review on codex/custom01. Build and 581 focused tests passed. Chrome checked new and old saves, a locked preview, Gary, a restored outfit and one Identity Theft trigger. Check [controller play and two PCs](PLAYTEST.md#locker-checks--custom-01). |
 | MODE-03 | Codex | Deferred | Consider Aisle Sprint and dedicated tracks after launch. |
 | MKT-01 | Wyatt + Codex | Ready | Follow the [wishlist plan](ROADMAP.md#free-steam-wishlist-campaign). Wyatt approves outreach. Record four weekly reports of visits and wishlist additions. Choose which channels to keep. |
 | STEAM-01 | Wyatt | Ready | Start Steamworks onboarding privately. Arrange a second Windows PC. Target $5.99–$7.99 USD. Wyatt will choose the final price after external playtesting. At Steam launch, retire the public browser game and retain private browser builds for development and testing. |

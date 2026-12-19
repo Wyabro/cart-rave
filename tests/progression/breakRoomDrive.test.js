@@ -1,0 +1,109 @@
+import { describe, it, expect, vi } from "vitest";
+import { Scene } from "three";
+import { createBreakRoomDrive } from "../../src/progression/breakRoomDrive.js";
+
+function room(extra = {}) {
+  const scene = new Scene();
+  const progress = Object.freeze({
+    completed: 5, wins: 2, places: Object.freeze([2, 1, 3, 1, 4]), reducedMotion: false, ...extra,
+  });
+  const drive = createBreakRoomDrive(scene, progress);
+  const props = scene.getObjectByName("BreakRoomProps").children;
+  const advance = (ticks, throttle = 0, steer = 0, boost = false) => {
+    for (let i = 0; i < ticks; i++) drive.step(1 / 120, { throttle, steer, boost });
+    return { ...drive.step(0, {}) };
+  };
+  return { scene, drive, progress, props, advance };
+}
+
+describe("break room drive", () => {
+  it("starts facing the board, pivots, reverses, boosts and stays inside the room", () => {
+    const { advance } = room();
+    expect(advance(0)).toEqual({ x: 0, z: 1.9, yaw: 0, speed: 0, notice: "", miniGary: false });
+    expect(advance(100, 1).z).toBeLessThan(0);
+    expect(advance(80, -1).speed).toBeLessThan(0);
+    expect(advance(150, -1).z).toBeCloseTo(5.1);
+    expect(advance(50, 1, 0, true).speed).toBeGreaterThan(6);
+    expect(advance(200, 1).z).toBeCloseTo(-4.15);
+    expect(advance(54, 0, 1).yaw).toBeCloseTo(-Math.PI / 2, 1);
+    expect(advance(180, 1).x).toBeCloseTo(6);
+    expect(advance(300, -1, 0, true).x).toBeCloseTo(-6);
+  });
+
+  it("uses the same fixed steps at 30 Hz and 120 Hz and caps a stalled frame", () => {
+    const slow = room(), fast = room();
+    for (let i = 0; i < 36; i++) slow.drive.step(1 / 30, { throttle: 1, steer: 0.55 });
+    expect(slow.advance(0)).toEqual(fast.advance(144, 1, 0.55));
+    slow.drive.step(240, { throttle: 1 });
+    expect(slow.advance(0)).toEqual(fast.advance(12, 1));
+  });
+
+  it.each([false, true])("tumbles every earned trophy and restores it on reentry, reduced motion %s", reducedMotion => {
+    const { scene, drive, progress, props, advance } = room({ reducedMotion });
+    const original = props.map(t => t.position.clone());
+    expect(original).toHaveLength(5);
+    expect(original.every(p => p.y > 1.12)).toBe(true);
+    expect(props[1].geometry).toBe(props[3].geometry);
+    expect(props[0].geometry).not.toBe(props[1].geometry);
+    advance(54, 0, 1);
+    expect(advance(155, 1).notice).toContain("HALL OF FAME");
+    expect(props.every(t => t.position.x < 7.02 && t.rotation.x > 0)).toBe(true);
+    expect(advance(420).notice).toBe("");
+    for (const t of props) {
+      expect(t.position.y).toBeCloseTo(0.211);
+      expect(Math.abs(Math.sin(t.rotation.x))).toBeCloseTo(1);
+    }
+    const dispose = vi.spyOn(props[1].geometry, "dispose");
+    drive.dispose();
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(scene.children).toHaveLength(0);
+    const next = createBreakRoomDrive(scene, progress);
+    expect(scene.getObjectByName("BreakRoomProps").children.map(t => t.position)).toEqual(original);
+    next.dispose();
+  });
+
+  it("only knocks down nearby awards when the cart nudges one end of the shelf", () => {
+    const { props, advance } = room();
+    advance(54, 0, 1);
+    advance(264, 0.55);
+    advance(360);
+    expect(props.map(t => t.position.y < 1.12)).toEqual([false, false, false, true, true]);
+  });
+
+  it("does not grant a trophy by hitting the empty shelf", () => {
+    const { props, advance } = room({ completed: 0, wins: 0, places: [] });
+    advance(54, 0, 1);
+    expect(advance(160, 1).notice).toContain("EMPTY SHELF");
+    expect(props).toHaveLength(0);
+  });
+
+  it("requires an actual vending machine ram and keeps Gary until exit", () => {
+    const { advance } = room();
+    advance(54, 0, -1);
+    expect(advance(550, 0.3).miniGary).toBe(false);
+    advance(60, -1);
+    const ram = advance(110, 1);
+    expect(ram.miniGary).toBe(true);
+    expect(ram.notice).toContain("GARY");
+    expect(advance(440)).toMatchObject({ miniGary: true, notice: "" });
+  });
+
+  it("requires separate coffee orders, reuses cups and clears them on exit", () => {
+    const { scene, drive, props, advance } = room({ completed: 0 });
+    advance(62, 0, -1);
+    expect(advance(155, 1).notice).toContain("COFFEE");
+    advance(30, 1);
+    expect(props).toHaveLength(1);
+    advance(7, 0, 1); // Square up against the counter for subsequent orders.
+    for (const count of [5, 17, 32, 32, 32]) {
+      advance(40, -1);
+      advance(105, 1);
+      expect(props).toHaveLength(count);
+    }
+    advance(440);
+    expect(new Set(props.map(cup => cup.geometry)).size).toBe(1);
+    expect(props.every(cup => cup.position.y < 0.2 && cup.position.y > 0)).toBe(true);
+    drive.dispose();
+    expect(scene.children).toHaveLength(0);
+  });
+});

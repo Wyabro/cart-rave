@@ -1,0 +1,578 @@
+// Employee room scenery only. All static hardware is batched by surface.
+// Loose props, the player and navigation belong to the caller.
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
+const ink = 0x202138;
+const steel = 0xb4c2c8;
+const cream = 0xffe8b0;
+const coral = 0xfb5344;
+const yellow = 0xffc346;
+const mint = 0x58e1cc;
+
+function paintMap(width, height, draw) {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  draw(ctx, width, height);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+
+// Fixed speckle positions keep the same scuffs when reopening the room.
+function speckle(ctx, w, h, count, length = 2) {
+  let seed = 128;
+  const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
+  for (let i = 0; i < count; i++) {
+    ctx.fillStyle = i % 2 ? "#20152c22" : "#fff9da45";
+    ctx.fillRect(rand()*w, rand()*h, 1 + rand()*length, 1 + rand()*1.7);
+  }
+}
+
+function surfaceMap(style) {
+  const tiles = style === "tiles";
+  const map = paintMap(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = "#f4f2f3";
+    ctx.fillRect(0, 0, w, h);
+    if (tiles) {
+      ctx.fillStyle = "#3e3b54";
+      ctx.fillRect(0, 0, w, h);
+      const shades = ["#828397", "#a5a3ab", "#a4a0ad", "#8b879d"];
+      shades.forEach((shade, i) => {
+        const x = i % 2 * 256, y = Math.floor(i / 2) * 256;
+        ctx.fillStyle = shade;
+        ctx.fillRect(x+1,y+1,254,254);
+        ctx.fillStyle = "#f4e5c345";
+        ctx.fillRect(x+2,y+2,252,2);
+        ctx.fillRect(x+2,y+2,2,252);
+      });
+      // Caster skid marks.
+      ctx.strokeStyle = "#2d274517";
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.arc(77+i*59, 120+i*83, 150, .06, 1.1);
+        ctx.stroke();
+      }
+    }
+    speckle(ctx,w,h,style === "metal" ? 3100 : 14200,style === "metal" ? 22 : 3);
+  });
+  if (map) {
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    if (tiles) map.repeat.set(8,6);
+    if (style === "paint") map.repeat.set(3,2);
+  }
+  return map;
+}
+
+function type(ctx, text, x, y, size, color, maxWidth) {
+  ctx.fillStyle = color;
+  ctx.font = `900 ${size}px "Russo One", "Arial Black", sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text,x,y,maxWidth);
+}
+
+function makeKit() {
+  const paint = surfaceMap("paint");
+  const metal = surfaceMap("metal");
+  const surfaces = {
+    paint: new THREE.MeshStandardMaterial({map:paint,vertexColors:true,roughness:.81}),
+    metal: new THREE.MeshStandardMaterial({map:metal,vertexColors:true,roughness:.42,metalness:.24}),
+    lamp: new THREE.MeshBasicMaterial({map:metal,vertexColors:true}),
+    tiles: new THREE.MeshStandardMaterial({map:surfaceMap("tiles"),vertexColors:true,roughness:.44}),
+  };
+
+  function group(parent,x=0,y=0,z=0,turn=0) {
+    const g = new THREE.Group();
+    g.position.set(x,y,z);
+    g.rotation.y = turn;
+    parent.add(g);
+    return g;
+  }
+
+  function piece(parent, geo, color, x,y,z, surface) {
+    const mesh = new THREE.Mesh(geo,surfaces[surface]);
+    mesh.position.set(x,y,z);
+    const rgb = new THREE.Color(color);
+    const colors = new Float32Array(geo.attributes.position.count * 3);
+    for (let i=0;i<colors.length;i+=3) rgb.toArray(colors,i);
+    geo.setAttribute("color", new THREE.BufferAttribute(colors,3));
+    parent.add(mesh);
+    return mesh;
+  }
+
+  function box(parent,color,x,y,z,w,h,d,r=0,surface="metal") {
+    const geo = r ? new RoundedBoxGeometry(w,h,d,1,r) : new THREE.BoxGeometry(w,h,d);
+    return piece(parent,geo,color,x,y,z,surface);
+  }
+  function drum(parent,color,x,y,z,r,h,side=false) {
+    const mesh = piece(parent,new THREE.CylinderGeometry(r,r,h,24),color,x,y,z,"metal");
+    if (side) mesh.rotation.x = Math.PI/2;
+    return mesh;
+  }
+  function decal(parent,x,y,z,w,h,draw,lit=false) {
+    const map = paintMap(512, Math.max(48,Math.round(512*h/w)), (c,u,v) => {
+      draw(c,u,v);
+      speckle(c,u,v,Math.round(u*v/64));
+    });
+    const mat = lit ? new THREE.MeshBasicMaterial({map,transparent:true})
+      : new THREE.MeshStandardMaterial({map,transparent:true,roughness:.84});
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
+    mesh.position.set(x,y,z);
+    parent.add(mesh);
+    return mesh;
+  }
+  function label(parent,x,y,z,w,h,bg,fg,text,lit=false) {
+    return decal(parent,x,y,z,w,h,(c,u,v)=>{
+      c.fillStyle = bg;
+      c.fillRect(0,0,u,v);
+      type(c,text,u/2,v*.53,v*.73,fg,u*.91);
+    },lit);
+  }
+  function shadow(parent,x,z,w,d) {
+    const m = decal(parent,x,.005,z,w,d,(c,u,v)=>{
+      c.translate(u/2,v/2);
+      c.scale(u/2,v/2);
+      const grad = c.createRadialGradient(0,0,0,0,0,1);
+      grad.addColorStop(0,"#110d21ef");
+      grad.addColorStop(.62,"#110d21a0");
+      grad.addColorStop(1,"#110d2100");
+      c.fillStyle=grad;
+      c.fillRect(-1,-1,2,2);
+    },true);
+    m.rotation.x = -Math.PI/2;
+    m.material.depthWrite=false;
+  }
+  function batch(root) {
+    const batches = new Map();
+    root.updateWorldMatrix(true,true);
+    const local = root.matrixWorld.clone().invert();
+    root.traverse(mesh => {
+      if (!mesh.material?.vertexColors) return;
+      const raw = mesh.geometry;
+      const geometry = raw.index ? raw.toNonIndexed() : raw;
+      if (raw.index) raw.dispose();
+      geometry.applyMatrix4(mesh.matrixWorld).applyMatrix4(local);
+      if (!batches.has(mesh.material)) batches.set(mesh.material,[]);
+      batches.get(mesh.material).push({mesh,geometry});
+    });
+    for (const [material,entries] of batches) {
+      const combined = mergeGeometries(entries.map(e => e.geometry));
+      root.add(new THREE.Mesh(combined, material));
+      for (const {mesh,geometry} of entries) {
+        mesh.removeFromParent();
+        geometry.dispose();
+      }
+    }
+  }
+  return {group,box,drum,decal,label,shadow,batch};
+}
+
+// Open the front wall for the menu camera. The window is an actual opening.
+function buildShell(root,ceiling,kit,progress) {
+  const {group,box,label,decal,shadow} = kit;
+  box(root,0xffffff,0,-.08,0,16,.16,12,0,"tiles");
+  const wall = (g,x,w) => {
+    box(g,0xbfc4b6,x,2.67,-.08,w,5.34,.16,0,"paint");
+    box(g,0x2d696f,x,.75,.01,w,1.5,.04,0,"paint");
+    box(g,ink,x,.11,.05,w,.22,.08);
+    box(g,0x25434d,x,1.5,.06,w,.1,.09);
+    box(g,0x00947e,x,3.72,.012,w,.21,.025,0,"paint");
+    box(g,0xf49a3b,x,3.91,.012,w,.083,.025,0,"paint");
+    box(g,ink,x,5.14,.055,w,.22,.13);
+    for(let i=-w/2+.36;i<w/2;i+=.72) box(g,0x265760,x+i,.77,.035,.012,1.32,.012);
+  };
+  const back = group(root,0,0,-6);
+  for(const sign of [-1,1]) {
+    wall(back,sign*4.91,6.18);
+    wall(group(root,8*sign,0,0,-sign*Math.PI/2),0,12);
+    for(const x of [1.89,4.57,7.7]) {
+      box(back,0x45636a,x*sign,2.51,.06,.06,4.96,.06);
+      for(const y of [.45,2.35,4.38]) box(back,steel,x*sign,y,.1,.11,.08,.055);
+    }
+    for (let i=0;i<10;i++) box(root,0xe2af62,sign*6.33,.006,-4.27+i,.07,.01,.55,0,"paint");
+    for (const x of [3.1,5.9]) shadow(root,x*sign,-5.33,3.3,2.42);
+  }
+  box(back,0x2d696f,0,.54,-.08,3.64,1.08,.16,0,"paint");
+  box(back,ink,0,.11,.05,3.64,.22,.08);
+  box(back,0x22434c,0,4.41,-.08,3.64,1.86,.16,0,"paint");
+  for(const x of [-1.82,1.82]) box(back,ink,x,2.3,.015,.12,2.57,.23);
+  for(const y of [1.09,3.48]) box(back,ink,0,y,.02,3.75,.14,.23);
+  box(back,0xc5cbbe,0,1.08,.13,3.98,.1,.45,.028);
+  for (let i=0;i<4;i++) {
+    const slat=box(back,0x6e8c9e,0,3.37-i*.092,.13,3.55,.045,.16);
+    slat.rotation.x=.47;
+    slat.rotation.z=.025;
+  }
+  box(back,ink,0,3.97,.11,3.88,.64,.18,.05);
+  label(back,0,3.96,.21,3.67,.465,"#ffd752","#222236","EMPLOYEES ONLY",true);
+  for (const x of [-5.1,0,5.1]) {
+    box(ceiling,ink,x,4.95,-3.96,3.85,.22,.84,.04);
+    for (const z of [-4.12,-3.81]) box(ceiling,0xcffefb,x,4.81,z,3.55,.075,.14,.03,"lamp");
+  }
+  box(ceiling,0x75818a,0,5.36,0,16,.12,12,0,"paint");
+  for(let i=-7;i<=7;i++) box(ceiling,0x43515e,i,5.29,0,.024,.041,12);
+  for(let i=-5;i<=5;i++) box(ceiling,0x43515e,0,5.27,i,16,.025,.024);
+  // The rubber mat and brass floor lettering are flush with the driving surface.
+  box(root,0x243645,0,.009,-4.95,3.6,.018,1.36,.008,"paint");
+  const floorText = label(root,0,.022,-4.95,3.45,.78,"#253744","#ecbc66","WHEELS ONLY");
+  floorText.rotation.x=-Math.PI/2;
+  const left=group(root,-7.94,0,-2.29,Math.PI/2);
+  decal(left,0,2.43,.03,1.96,2.48,(c,u,v)=>{
+    c.fillStyle="#f8dea6"; c.fillRect(0,0,u,v);
+    c.fillStyle="#bf4941"; c.fillRect(14,14,u-28,v-28);
+    type(c,"DREAM BIG.",u/2,80,70,"#ffe7ab",u-53);
+    c.fillStyle="#ffc737"; c.beginPath(); c.arc(256,267,135,0,Math.PI*2); c.fill();
+    c.fillStyle="#23404b";
+    c.beginPath(); c.moveTo(14,370); c.lineTo(180,230); c.lineTo(294,354);
+    c.lineTo(396,275); c.lineTo(498,365); c.lineTo(498,v-14); c.lineTo(14,v-14); c.fill();
+    type(c,"DURING YOUR",u/2,442,60,"#fff1d5",u-54);
+    type(c,"UNPAID BREAK.",u/2,517,60,"#fff1d5",u-49);
+  }).rotation.z=-.054;
+  const memo=group(root,7.94,0,-2.73,-Math.PI/2);
+  box(memo,0x754634,0,2.24,.041,2.55,2.11,.095,.045,"paint");
+  box(memo,0xbf8855,0,2.24,.105,2.42,1.99,.052,0,"paint");
+  label(memo,0,2.98,.15,2.19,.34,"#353047","#ffe4ac","CUSTOMER FEEDBACK");
+  for (let i=0;i<Math.min(progress.complaints,10);i++){
+    const paper=group(memo,-.69+(i%3)*.68,2.38-(i%2)*.56-i*.026,.166+i*.014);
+    paper.rotation.z=Math.sin(i*2.1+.3)*.22;
+    box(paper,cream,0,0,0,.72,.83,.012,0,"paint");
+    label(paper,0,.20,.01,.65,.18,"#ae243c","#fff0e5","COMPLAINT");
+    for(let j=0;j<4;j++) box(paper,ink,-.033,-.024-j*.077,.01,.49,.019,.006);
+    box(paper,coral,0,.36,.024,.076,.07,.05,.018);
+  }
+  if(progress.complaints) label(memo,0,1.41,.34,1.81,.27,"#ffe2b8","#9e2440",`${progress.complaints} FILED BY KAREN`);
+}
+
+function buildStations(root,kit,p) {
+  const {group,box,drum,decal,label}=kit;
+  // A brass bell, two card racks, a mechanical punch and a yellowed dial.
+  const clock=group(root,-5.9,0,-5.4);
+  box(clock,ink,0,.72,0,1.88,1.44,.85,.075);
+  box(clock,0xb43935,0,1.94,0,1.81,2.48,.85,.14);
+  box(clock,coral,0,1.99,.396,1.63,2.19,.17,.07);
+  box(clock,0x864038,0,.29,.41,1.49,.31,.047);
+  for(let i=0;i<10;i++) box(clock,ink,-.529+i*.118,.29,.45,.052,.21,.019);
+  for(const x of [-.83,.83]) {
+    box(clock,0x364353,x,1.5,.425,.34,1.14,.19,.038);
+    for(let i=0;i<5;i++){
+      box(clock,cream,x,1.13+i*.218,.519,.269,.186,.045,0,"paint");
+      box(clock,0xb39874,x,1.06+i*.218,.55,.3,.045,.05);
+    }
+  }
+  box(clock,ink,0,1.37,.494,1.11,.3,.17,.034);
+  box(clock,cream,0,1.36,.585,.63,.19,.03);
+  box(clock,0xf7ad43,0,1.13,.52,.89,.089,.13,.028,"lamp");
+  drum(clock,ink,0,2.29,.436,.586,.151,true);
+  decal(clock,0,2.29,.517,1.09,1.09,(c,u,v)=>{
+    c.translate(u/2,v/2);
+    c.beginPath(); c.arc(0,0,255,0,Math.PI*2); c.fillStyle="#ffedc6";c.fill();
+    for(let i=0;i<60;i++){
+      c.fillStyle="#2a2534"; c.fillRect(-4,-236,i%5?6:14,i%5?18:38);
+      c.rotate(Math.PI/30);
+    }
+    type(c,"QUITTING TIME",0,149,29,"#9d3224",246);
+    c.fillStyle="#272238";
+    c.fillRect(-10,-174,20,180);
+    c.rotate(2.55);c.fillRect(-13,-134,26,140);
+    c.rotate(2.14);c.fillStyle="#d03821";c.fillRect(-3,-219,7,236);
+  });
+  label(clock,0,.775,.53,1.34,.35,"#ffbf40","#321f32","PUNCH IN",true);
+  drum(clock,yellow,0,3.23,0,.251,.131);
+  drum(clock,ink,0,3.316,0,.098,.057);
+
+  const board=group(root,-3.1,0,-5.42);
+  for (const x of [-.8,.8]) {
+    box(board,ink,x,1.59,0,.085,3.17,.115);
+    box(board,ink,x,.059,0,.29,.105,.96,.044);
+  }
+  box(board,0x294458,0,2,.064,2.28,2.76,.239,.055);
+  box(board,0xcf945f,0,2,.186,2.12,2.55,.064,0,"paint");
+  label(board,0,3.01,.232,2.03,.39,"#283241","#ffe2a4","SHIFT SCHEDULE",true);
+  const rounds=["STOREROOMS","STOREROOMS","CART RAVE","NIGHT SHIFT","STOREROOMS"];
+  rounds.forEach((name,i)=>{
+    const sheet = group(board,0,2.572-i*.328,.239);
+    sheet.rotation.z = .013*Math.sin(i*5);
+    label(sheet,0,0,0,1.896,.304,i<p.completed?"#83cfac":"#f4deb1","#242138",`0${i+1}   ${name}   ${i<p.completed?" / OK":""}`);
+    box(sheet,i<p.completed?mint:coral,-.99,0,0,.066,.066,.05,.018);
+  });
+  label(board,0,.913,.23,1.95,.26,"#ffc555","#2e2139",p.qualified?"REPORT TO PRODUCE":`${p.completed} OF 5   •   CART 128`);
+
+  const locker=group(root,3.1,0,-5.4);
+  box(locker,0x163944,0,1.73,0,1.95,3.34,1.05,.061);
+  for(let i=-1;i<=1;i++){
+    const door = group(locker,i*.631,0,.543);
+    box(door,i===0?0x15a799:0x32807e,0,1.733,0,.588,3.239,.061,.021);
+    for(let j=0;j<4;j++) for(const y of [.347,2.67]){
+      box(door,ink,0,y+.082*j,.036,.39,.04,.018);
+      box(door,0x70c4b8,0,y+.082*j+.018,.046,.424,.018,.02);
+    }
+    label(door,0,3.148,.034,.404,.181,"#fff4dd","#2c3547",String(128+i));
+    box(door,steel,.173,1.581,.044,.112,.405,.079,.026);
+    box(door,ink,.173,1.64,.093,.064,.2,.031);
+    box(door,yellow,.173,1.455,.104,.145,.162,.083,.015);
+    for(const y of [.814,2.37]) box(door,0x81a1a2,-.285,y,.04,.048,.167,.034);
+  }
+  label(locker,0,2.36,.599,1.5,.411,"#163744","#75ffe6","LOCKER",true).rotation.z=.045;
+  // A lucky sticker after each completed match.
+  for(let i=0;i<p.completed;i++) {
+    const sticker=label(locker,[-.66,.53,0,.57,-.6][i],[1.96,1.24,1,1.91,.94][i],.61,.428,.32,
+      i%2?"#ffda44":"#fa6284","#27273e",["128","KO","DJ","VIP","A+"][i]);
+    sticker.rotation.z=.17*Math.sin(i*7+1);
+  }
+  if (p.wins>0) label(locker,-.62,1.29,.615,.45,.45,"#2d355a","#ffd636",`${p.wins} W`);
+
+  const arcade=group(root,5.9,0,-5.4);
+  box(arcade,0x2a1d45,0,1.62,-.147,1.97,3.23,.872,.098);
+  for(const x of [-.925,.925]){
+    box(arcade,0x77245d,x,1.48,0,.141,2.91,1.026,.057);
+    box(arcade,0xff467a,x,1.54,.508,.062,2.79,.04,0,"lamp");
+  }
+  box(arcade,0x423156,0,3.031,0,2.074,.624,1.146,.09);
+  label(arcade,0,3.059,.583,1.925,.414,"#ff548c","#211331","ENDLESS SHIFT",true);
+  box(arcade,0x0f1327,0,2.101,.307,1.691,1.25,.153,.064);
+  decal(arcade,0,2.101,.39,1.493,1.034,(c,u,v)=>{
+    c.fillStyle="#201631"; c.fillRect(0,0,u,v);
+    c.fillStyle=p.champion?"#95fdcd":"#fa658d";
+    if(p.champion){
+      c.beginPath(); c.moveTo(218,44); c.lineTo(333,122); c.lineTo(218,196); c.fill();
+    }else {
+      c.fillRect(190,109,132,101);
+      c.fillRect(208,51,21,69); c.fillRect(283,51,21,69); c.fillRect(215,39,78,22);
+      c.fillStyle="#23172f"; c.fillRect(244,134,24,44);
+    }
+    type(c,p.champion?"INSERT COIN":"LOCKED",u/2,278,61,"#ffedba",u-67);
+    c.fillStyle="#140d2345"; for(let i=0;i<v;i+=7)c.fillRect(0,i,u,3);
+  },true);
+  box(arcade,0x75467d,0,1.377,.375,1.79,.245,.451,.04);
+  drum(arcade,steel,-.51,1.613,.46,.032,.268);
+  drum(arcade,coral,-.51,1.77,.46,.094,.159);
+  for(let i=0;i<3;i++)drum(arcade,[yellow,mint,coral][i],.28+i*.172,1.512,.46,.064,.049);
+  box(arcade,0x362344,0,.677,.392,1.745,1.175,.231);
+  box(arcade,ink,0,.8,.529,.594,.5,.073);
+  for(const x of [-.133,.133])box(arcade,coral,x,.84,.572,.095,.151,.028,0,"lamp");
+}
+
+function buildSides(root,kit,p) {
+  const {box,group,drum,label,decal,shadow}=kit;
+  const vend=group(root,-7.24,0,.8,Math.PI/2);
+  shadow(vend,0,0,3.2,1.89);
+  box(vend,0x9c283f,0,1.683,0,2.11,3.36,1.242,.111);
+  box(vend,ink,-.177,1.995,.622,1.571,1.93,.033,.012);
+  label(vend,0,3.104,.624,1.893,.342,"#f04c50","#ffdda8","FRESH-ISH",true);
+  for(let i=0;i<4;i++){
+    box(vend,steel,-.175,1.17+i*.475,.643,1.51,.044,.013);
+    for(let j=0;j<4;j++)box(vend,0x3f475d,-.77+j*.395,1.335+i*.475,.643,.03,.215,.008);
+  }
+  // One individually wrapped, questionably fresh sandwich.
+  for(let i=0;i<3;i++){
+    const slice=box(vend,i===1?0x90be4b:cream,-.165,1.725+i*.072,.652,.363,.074,.027);
+    slice.rotation.z=-.097;
+  }
+  label(vend,-.172,1.8,.67,.201,.116,"#ff6531","#312744","-5%");
+  for(let i=0;i<3;i++)for(let j=0;j<2;j++)box(vend,cream,.717+j*.129,2.274+i*.128,.637,.084,.076,.048);
+  box(vend,ink,.78,1.85,.627,.17,.241,.06);
+  box(vend,ink,-.196,.649,.628,1.34,.405,.036);
+  label(vend,-.205,.33,.625,1.143,.133,"#842535","#ffe1ad","NO REFUNDS");
+
+  const coffee=group(root,-7.24,0,3.3,Math.PI/2);
+  shadow(coffee,0,0,2.9,1.82);
+  box(coffee,0x356973,0,.55,0,1.864,1.081,1.147,.035);
+  box(coffee,cream,0,1.14,0,1.98,.146,1.246,.032);
+  box(coffee,ink,0,1.712,-.37,1.194,1.036,.368,.051);
+  box(coffee,0x822d31,0,2.167,0,1.288,.409,.947,.068);
+  label(coffee,0,2.158,.487,1.133,.302,"#fbbe59","#462226","COFFEE");
+  drum(coffee,steel,0,1.875,.188,.125,.168);
+  drum(coffee,cream,0,1.426,.233,.16,.404);
+  drum(coffee,coral,0,1.424,.233,.164,.125);
+  drum(coffee,0x392125,0,1.635,.233,.139,.014);
+
+  const shelf=group(root,7.275,0,.6,-Math.PI/2);
+  shadow(shelf,0,0,5.3,2.03);
+  box(shelf,0x875135,0,1.034,0,4,.172,1.25,.025);
+  box(shelf,0x62432f,0,.196,0,4,.136,1.23);
+  for(const x of [-1.89,0,1.89])box(shelf,0x70432c,x,.526,0,.127,1.047,1.19);
+  box(shelf,0x61402b,0,.71,.554,3.96,.506,.112, .014,"paint");
+  label(shelf,0,.706,.618,1.861,.328,"#253047","#ffd37f","TROPHY SHELF");
+  if(p.qualified||p.champion){
+    box(shelf,coral,1.47,.46,.12,.81,.419,.521,.057);
+    box(shelf,ink,1.47,.715,.12,.266,.073,.081);
+    box(shelf,steel,1.47,.526,.39,.103,.163,.041);
+  }
+  if(p.champion)label(shelf,.61,3.125,-.635,2.28,.614,"#eaa931","#342231","CHAMPION   •   #128",true);
+  if (p.completed>=2){
+    const photo=group(shelf,-1.253,2.79,-.621);
+    photo.rotation.z=-.141;
+    decal(photo,0,0,0,1.17,1.29,(c,u,v)=>{
+      c.fillStyle="#fff2da"; c.fillRect(0,0,u,v);
+      c.fillStyle="#eb4f87"; c.fillRect(25,25,462,402);
+      for(const x of [94,335]){
+        c.fillStyle="#23223a";c.fillRect(x,355,58,57); c.fillRect(x-18,126,97,123);
+      }
+      c.fillStyle="#fbce26"; c.fillRect(100,125,303,232);
+      c.fillStyle="#1f2038";c.fillRect(92,158,318,93);
+      c.fillStyle="#21e9e2"; c.fillRect(110,171,126,49);c.fillRect(261,171,125,49);
+      type(c,"TO MY #1 FAN",u/2,476,39,"#211d34",432);
+      c.fillStyle="#823398";
+      c.font='italic 700 58px Georgia';
+      c.fillText("Kevin",u*.7,526);
+    });
+  }
+  // The microwave has never finished reheating its first lunch.
+  const oven=group(root,7.25,0,4.08,-Math.PI/2);
+  shadow(oven,0,0,3,2);
+  box(oven,0x376475,0,.6,0,1.78,1.2,1.087,.041);
+  box(oven,cream,0,1.687,0,1.827,.965,1.015,.071);
+  box(oven,ink,-.201,1.694,.51,1.234,.702,.048,.024);
+  label(oven,.601,1.912,.518,.457,.186,"#142841","#7afbae","47 MO",true);
+  drum(oven,ink,.615,1.59,.512,.129,.115,true);
+  label(oven,-.215,1.731,.544,.947,.229,"#24243a","#ffc258","REHEATING",true);
+}
+
+function buildLot(root,kit) {
+  const {box,group,decal,drum}=kit;
+  const lot=group(root,0,0,-6.32);
+  // A rain-dark loading bay, inside the sightline from both ends of the room.
+  decal(lot,0,2.4,-5,18,8,(c,u,v)=>{
+    const sky=c.createLinearGradient(0,0,0,v);
+    sky.addColorStop(0,"#251c48");sky.addColorStop(.55,"#53679f");sky.addColorStop(.78,"#f68573");sky.addColorStop(1,"#693261");
+    c.fillStyle=sky;c.fillRect(0,0,u,v);
+    c.fillStyle="#ffe197";c.beginPath();c.arc(282,141,29,0,Math.PI*2);c.fill();
+    for(let i=0;i<34;i++){
+      const y=174-36*Math.abs(Math.sin(i*22.7));
+      c.fillStyle="#303654";c.fillRect(16*i,y,17,98);
+      c.fillStyle="#fbbf77";c.fillRect(16*i+6,y+7,2,5);
+    }
+  },true);
+  box(lot,0x355470,0,.951,-2,16,.093,5);
+  box(lot,0x4e607b,0,1.165,-2.908,14,.349,.27);
+  for(const x of [-1.76,1.73]){
+    box(lot,ink,x,2.083,-2.6,.073,2.221,.073);
+    box(lot,ink,x,3.179,-2.59,.437,.091,.24);
+    box(lot,cream,x,3.11,-2.59,.41,.06,.237,0,"lamp");
+  }
+  // The attendant is deliberately unlabelled until the secret ending.
+  const train=group(lot);
+  train.name="Cart return";
+  for(let i=0;i<9;i++){
+    const x=.68+i*.427;
+    box(train,steel,x,1.264,0,.514,.045,.35);
+    box(train,steel,x,1.679,0,.571,.042,.423);
+    box(train,i%2?yellow:mint,x-.22,1.69,.01,.094,.066,.425);
+    box(train,steel,x,1.433,.18,.509,.04,.034);
+    for(const side of [-1,1]){
+      box(train,steel,x+side*.222,1.46,.169,.031,.44,.032).rotation.z=side*-.136;
+      drum(train,ink,x+side*.14,1.112,.17,.099,.064,true);
+    }
+  }
+  const attendant=group(train);
+  box(attendant,0xcb3028,0,1.394,0,.918,.589,.469,.096);
+  box(attendant,0x242135,0,1.221,0,.957,.134,.49,.054);
+  box(attendant,0xf3e4ac,.371,1.423,.224,.1,.093,.067,0,"lamp");
+  box(attendant,ink,-.212,1.747,0,.081,.502,.32);
+  box(attendant,0xf77218,-.227,1.884,0,.252,.288,.41,.034);
+  box(attendant,cream,-.227,1.881,0,.261,.042,.421);
+  box(attendant,ink,.124,1.582,.231,.312,.117,.043,.017);
+  for(const x of [.047,.191])box(attendant,cream,x,1.57,.255,.089,.027,.013);
+  for(const x of [-.295,.314]){
+    drum(attendant,ink,x,1.133,.189,.146,.163,true);
+    drum(attendant,steel,x,1.133,.277,.071,.019,true);
+  }
+  attendant.removeFromParent();
+  kit.batch(attendant);
+  kit.batch(train);
+  return {train,attendant};
+}
+
+/**
+ * @param {{completed?:number, qualified?:boolean, complaints?:number, wins?:number, reducedMotion?:boolean, flashes?:boolean, champion?:boolean, secretWin?:boolean}} [progress]
+ */
+export function buildBreakRoom(progress={}) {
+  const p={completed:0,wins:0,complaints:0,...progress};
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x19192f);
+  const kit=makeKit();
+  const set=kit.group(scene);
+  const ceiling=kit.group(scene);
+  ceiling.name="Ceiling";
+  buildShell(set,ceiling,kit,p);
+  kit.batch(ceiling);
+  buildStations(set,kit,p);
+  buildSides(set,kit,p);
+  const {train,attendant}=buildLot(set,kit);
+  train.removeFromParent();
+  attendant.name="Lunch break";
+  if(p.secretWin) {
+    // A sandwich rests on the tray of the pusher during the quiet postgame visit.
+    const tray=kit.group(scene);
+    tray.name="Lunch tray";
+    kit.box(tray,ink,7.05,.45,3.38,.5,.049,.47,.017);
+    for(let i=0;i<3;i++)kit.box(tray,i===1?0xbae875:cream,7.05,.52+i*.067,3.38,.34,.07,.35,.025);
+    kit.batch(tray);
+  }
+  kit.batch(set);
+  scene.add(train,attendant);
+  // Blue light from the parking lot meets warm spill from the coin-op.
+  scene.add(new THREE.HemisphereLight(0xfff6e8,0x9f8ac2,1.51));
+  const key=new THREE.DirectionalLight(0xffe4c4,1.17);
+  key.position.set(-3,6,4);
+  scene.add(key);
+  function lamp(x,y,z,color,strength,range) {
+    const light=new THREE.PointLight(color,strength,range);
+    light.position.set(x,y,z);
+    scene.add(light);
+    return light;
+  }
+  lamp(0,2.64,-5.36,0x62cbff,16,8);
+  lamp(5.15,2.2,-3.94,0xff4572,8.6,4.7);
+  lamp(-5.82,2.47,.74,0xf97f50,8.6,5.6);
+  lamp(5.62,3.09,1.2,0x88bfff,8,6);
+  const tube=lamp(-4,4.39,-3.74,0xbbfff8,14,6.6);
+  tube.name="Old fluorescent";
+  let disposed=false;
+  const lunch=scene.getObjectByName("Lunch tray");
+  function update(dtSeconds,elapsedSeconds) {
+    if(disposed) return;
+    const t=p.reducedMotion ? 0 : elapsedSeconds;
+    const loop=t%29;
+    train.position.set(p.reducedMotion ? -.88 : loop*1.18-6.91,0,-6.93);
+    train.visible=loop<8.8;
+    attendant.position.copy(train.position);
+    attendant.visible=train.visible;
+    attendant.rotation.y=0;
+    if(lunch) lunch.visible=loop>=14 && loop<24;
+    if(lunch?.visible) {
+      attendant.visible=true;
+      attendant.position.set(7.15,-1,2.92);
+      attendant.rotation.y=-Math.PI/2;
+    }
+    if(p.flashes && !p.reducedMotion && !p.champion) {
+      // Restrict the occasional brownout to a single overhead fixture.
+      tube.intensity=14-6*Math.exp(-Math.pow(((t%13)-6.3)*8,2));
+    }
+  }
+  update(0,0);
+  function setDriving(driving) {
+    ceiling.visible=!driving;
+  }
+  return {scene,update,setDriving,dispose() {
+    if(disposed) return;
+    disposed=true;
+    const resources=new Set();
+    for(const own of [set,train,attendant,lunch,ceiling]) own?.traverse(mesh=>{
+      if(mesh.geometry) resources.add(mesh.geometry);
+      if(mesh.material) resources.add(mesh.material);
+      if(mesh.material?.map)resources.add(mesh.material.map);
+    });
+    resources.forEach(resource=>resource.dispose());
+    scene.remove(set,train,attendant,ceiling);
+    lunch?.removeFromParent();
+  }};
+}

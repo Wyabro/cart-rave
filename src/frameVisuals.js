@@ -6,6 +6,8 @@ import * as Effects from "./effects.js";
 import * as ContactShadows from "./contactShadows.js";
 import { updateCartFace } from "./carts/cartFace.js";
 import { replayRecorder } from "./effects/replayTape.js";
+import { updateCupActor } from "./carts/cupActors.js";
+import { getCupMatch, getCupTraits } from "./progression/shiftCups.js";
 import { clamp } from "./utils.js";
 import {
   applyThemeColorToCache,
@@ -204,7 +206,7 @@ function syncCartMeshFromPhysics(cart, alpha, visualOffset) {
  * @property {() => number} getLocalSlotIndex
  * @property {() => Array<any>} getNetSlots
  * @property {() => boolean} isHost
- * @property {() => { phase: string, isSuddenDeath?: boolean }} getRoundState
+ * @property {() => { phase: string, isSuddenDeath?: boolean, winnerSlotIndex?: number | string | null }} getRoundState
  * @property {() => number[]} getRoundScores
  * @property {any} CONFIG
  * @property {import("three").Vector3} netTargetPosScratch
@@ -283,6 +285,9 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     _cargoCtx.netSlots = netSlotsForFrame;
     _cargoCtx.roundPhase = roundState.phase;
     updateCargoLoad(allCarts, now, _cargoCtx);
+    // Gary carries his own stickered bananas in place of the generic cargo.
+    const bossBay = getCupMatch()?.boss === "gary" && allCarts?.[1]?.cargoBay;
+    if (bossBay?.visible) bossBay.visible = false;
 
     // * The Living Store — host schedules/fires PA directives; every peer ticks expiry.
     updateDirectiveEngine(now);
@@ -398,6 +403,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       rememberGuestApproach(_visPos, _visLinvel, now);
     }
     let bodyY = _visPos.y;
+    const lift = visualOffset + (c.bossLift ?? 0);
     if (slotIndex === localSlotIndexForFrame && c._displayReady) {
       // The chase camera already used this pose, including hit-stop recovery.
       c.mesh.position.copy(c._displayPos);
@@ -409,9 +415,9 @@ export function updateVisualsAndEffects(deps, frameCtx) {
         _hitStopQuat.copy(c.mesh.quaternion);
       }
       if (usePhysicsInterp && c.prevPosition && c.prevRotation) {
-        bodyY = syncCartMeshFromPhysics(c, physicsAlpha, visualOffset).bodyY;
+        bodyY = syncCartMeshFromPhysics(c, physicsAlpha, lift).bodyY;
       } else {
-        c.mesh.position.set(_visPos.x, _visPos.y + visualOffset, _visPos.z);
+        c.mesh.position.set(_visPos.x, _visPos.y + lift, _visPos.z);
         c.mesh.quaternion.set(_visRot.x, _visRot.y, _visRot.z, _visRot.w);
       }
       if (hitStopBlending) {
@@ -516,14 +522,18 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     const chargeCfg = deps.CONFIG?.cart?.ramBoost?.boostCharge;
     const chargeTimeMs = chargeCfg?.boostChargeTimeMs || 1500;
     const chargeEnabled = chargeCfg?.enabled !== false;
+    const cup = getCupMatch();
+    const traits = cup ? getCupTraits() : null;
     for (let i = 0; i < allCarts.length; i += 1) {
       const cart = allCarts[i];
       if (!cart || !cart.mesh) continue;
-      updateCartFace(cart, now, inRunningPhase);
       const isLeader = i === leaderSlot;
       const themeId = cart.cartThemeId ?? "rave";
-      const slotHex = deps.colorHexForSlot(netSlotsForFrame[i]);
+      const slotHex = netSlotsForFrame[i]?.cupPaint ?? deps.colorHexForSlot(netSlotsForFrame[i]);
       const cache = cart._materialCache || (cart._materialCache = deps.buildCartMaterialCache(cart.mesh));
+      const mimic = updateCupActor(cart, netSlotsForFrame[i], i, roundState, traits,
+        cup?.retry, now, dt, !!_reducedMotionQuery?.matches);
+      updateCartFace(cart, now, inRunningPhase, mimic ? allCarts[localSlotIndexThisFrame] : cart);
 
       // * Priority: leader pulse > active nitro burst > charge buildup > idle tint.
       // * Charge telegraph is host-visible for any cart with isChargingBoost (solo = all humans).

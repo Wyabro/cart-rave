@@ -5,6 +5,8 @@ import { getActiveRendererBackend } from "./scene.js";
 import { getQualityTier } from "./utils/qualityMode.js";
 import { RAPIER } from "./physics/rapierInstance.js";
 import { buildCart } from "./carts/cart.js";
+import { transferCartFace } from "./carts/cartFace.js";
+import { disposeCupActor } from "./carts/cupActors.js";
 import { normalizeThemeId } from "./carts/cartThemeConfig.js";
 import {
   createRaveGltfCartInstance,
@@ -46,7 +48,6 @@ import {
 } from "./cargoLoad.js";
 import { cleanupShatter } from "./cartShatter.js";
 import { applyCartPattern, syncBasketUprights } from "./carts/cartPatterns.js";
-import { bindCartFace } from "./carts/cartFace.js";
 import * as GroceryPool from "./effects/groceryPool.js";
 import { stopSfx, stopAllSfx } from "./audioManager.js";
 
@@ -278,7 +279,7 @@ function rebuildCartVisualsIntoRoot(cart, scene, deferCargoDispose = false) {
     cart.mesh.userData = { ...cart.mesh.userData, ...freshMesh.userData };
   }
   freshMesh.children.length = 0;
-  bindCartFace(cart.mesh, { rebind: true });
+  transferCartFace(freshMesh, cart.mesh);
   cart._themeGlowKey = null;
   cart.mesh.visible = true;
   cart.mesh.updateMatrixWorld(true);
@@ -738,6 +739,7 @@ export function destroyCarts(options = {}) {
       if (!cart) continue;
       // * Tear down any active shatter VFX so detached parts + explosion are disposed
       // * before the cart root is removed.
+      disposeCupActor(cart);
       if (cart.isShattering || cart._shatterState) {
         cleanupShatter(cart, scene);
       }

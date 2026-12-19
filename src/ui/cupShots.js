@@ -1,0 +1,66 @@
+// Cue IDs are also the public/sounds/cup filenames. The scene never writes
+// standings or decides the next destination. All durations are in seconds.
+export const cupLines = {
+  KAREN_001: "This cart is still in its packaging.",
+  KAREN_003: "I specifically requested an aisle seat.",
+  KAREN_014: "I have documented everything.",
+  KEVIN_001: "Finally. A worthy rival.",
+  KEVIN_008: "We have completely different styles.",
+  WAYNE_001: "Four carts out. I want four carts back.",
+  GARY_001: "That was organic.",
+  GARY_002: "You’ll never understand the responsibility of managing fresh produce.",
+  GARY_003: "You’re still here?",
+  GARY_004: "My shift ended twenty minutes ago.",
+  GARY_005: "Attention shoppers. There has been an incident in Produce.",
+  GARY_006: "You may address me as Acting Regional Produce Manager.",
+  GARY_007: "Second place. How very nearly impressive.",
+  GARY_008: "Produce remains under my supervision.",
+  GARY_009: "Again? Very well.",
+};
+
+const shot = (id, duration, title = "", line = "", at = .35) => ({ id, duration, title, line, at });
+
+export function cupShots(scene, context) {
+  const { retry, levelId, complaints, imitation, losses, phase = 1, rank } = context;
+  switch (scene) {
+    case "opening": return [
+      shot("dispatch", 2.05),
+      shot("delivery", 2.8, "04:58 AM   /   RECEIVING"),
+      shot("assembly", 2.3),
+      shot("repair", 2.4),
+      shot("badge", 1.65, "TEMPORARY EMPLOYEE   /   $0.00 A YEAR"),
+      shot("orientation", 2.6, "CART #128   /   FIRST DAY ON THE JOB"),
+      shot("objection", 2.95, "", "KAREN_001"),
+      shot("rival", 2.7, "", "KEVIN_001"),
+    ];
+    case "travel": {
+      const destination = levelId === "rooftop" ? "NIGHT SHIFT" :
+        levelId === "classicRecord" ? "CART RAVE" : "THE STOREROOMS";
+      const arrival = shot("arrival", retry ? 1.6 : 2.55, destination);
+      if (retry || !rank) return [arrival];
+      const boarding = levelId === "classicRecord" ? shot("boarding", 3.3, "", "KAREN_003")
+        : levelId === "rooftop" && imitation ? shot("boarding", 3.25, "", "KEVIN_008")
+        : complaints ? shot("boarding", 2.9, "", "KAREN_014")
+        : shot("boarding", 4.3, "", "WAYNE_001");
+      return levelId === "backrooms" ? [boarding, arrival] : [boarding, shot("dispatch", 1.65), arrival];
+    }
+    case "gary": return retry
+      ? [shot("manager", 2.95, "GARY   /   PHASE " + phase, "GARY_009", .16)]
+      : [
+          shot("inspection", 2.2, "GARY   /   UNDEFEATED SINCE TUESDAY"),
+          shot("manager", 4.6, "", rank === 2 ? "GARY_007" : "GARY_006"),
+        ];
+    case "refrigeration": return [shot("refrigeration", 5.5, "ACTING REGIONAL MANAGER", "GARY_005", .65)];
+    case "loss": {
+      const line = losses >= 10 ? "GARY_004" : losses >= 5 ? "GARY_003"
+        : losses >= 2 ? "GARY_008" : "GARY_002";
+      return [shot("dismissal", losses >= 10 ? 3 : losses >= 5 ? 2 : losses >= 2 ? 3 : 4.9, "", line, .18)];
+    }
+    case "victory": return [
+      shot("banana", 2.55),
+      shot("organic", 2.65, "", "GARY_001", .58),
+      shot("classified", 3.15),
+    ];
+    default: return [];
+  }
+}

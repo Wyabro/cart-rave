@@ -1,4 +1,5 @@
 // Cart Clash — Main Menu
+import { createLocker } from "./employeeLocker.js";
 import { CART_COLORS, PALETTE } from "../config.js";
 import { LEADER_STEAL_POINTS, STEAL_POINTS } from "../modes/checkoutRush.js";
 import { STORAGE_KEYS, storageGet, storageSet } from "../utils/storage.js";
@@ -8,23 +9,16 @@ import {
   hueToNeonCss,
   loadPlayerCustomization,
   normalizeHue,
-  savePlayerCustomization,
 } from "../carts/customization.js";
 import {
-  CART_PATTERN_IDS,
-  CART_PATTERNS,
   DEFAULT_CART_PATTERN,
-  makePatternMiniCartSvg,
   normalizePatternId,
   patternSvgParts,
 } from "../carts/cartPatternConfig.js";
 import {
-  DEFAULT_CART_THEME,
   DEFAULT_SUNGLASSES_STYLE,
-  SUNGLASSES_STYLES,
 } from "../carts/cartThemeConfig.js";
 import {
-  BASKET_COLLECTIONS,
   DEFAULT_BASKET_ID,
   normalizeBasketId,
 } from "../../shared/baskets.js";
@@ -64,7 +58,6 @@ import { startHowToArtPlayback } from "./howToArtPlayback.js";
 import {
   animateButtonPress,
   animateButtonRelease,
-  animateColorChipSelect,
   animateHowToAttract,
   animateLevelCardSelect,
   animateMenuCardEnter,
@@ -82,14 +75,8 @@ import {
   classifySwipeDirection,
 } from "../animations.js";
 import {
-  isCustomColorUnlocked,
   isLevelUnlocked,
-  isPatternUnlocked,
-  isSunglassesUnlocked,
-  getCustomColorUnlockStatus,
   getLevelUnlockStatus,
-  getPatternUnlockStatus,
-  getSunglassesUnlockStatus,
   clampLevelIdToUnlocks,
   onUnlockGranted,
   unlockStore,
@@ -261,7 +248,6 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   // * Game color IDs — same order as PALETTE / CART_COLORS in config.js.
   const PALETTE_GAME = PALETTE;
-  const COLOR_ARIA_LABELS = ['Pink', 'Blue', 'Green', 'Yellow', 'Neon orange'];
 
   const LEVEL_STORAGE_KEY = STORAGE_KEYS.level;
   // * The arena a player with no saved selection lands on — must be one everybody owns.
@@ -323,18 +309,11 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   const root = $("cr-root");
   const titleEl = $("cr-title");
   const title3dHost = $("cr-title-3d-host");
-  const customizeColorRow = $("cr-customize-color-row");
-  const customizeSunglassesRow = $("cr-customize-sunglasses-row");
-  const customizePatternRow = $("cr-customize-pattern-row");
-  const customizeBasketRow = $("cr-customize-basket-row");
   const customizeScreen = $("cr-customize-screen");
   const customizeCartHolder = $("cr-customize-cart-holder");
   const customizeCartShadow = $("cr-customize-cart-shadow");
   const customizeDoneBtn = $("cr-customize-done");
   const customizeBackBtn = $("cr-customize-back");
-  const customHueWrap = $("cr-custom-hue-wrap");
-  const customHueSlider = /** @type {HTMLInputElement | null} */ ($("cr-custom-hue-slider"));
-  const customHueVal = $("cr-custom-hue-val");
   const levelRow = $("cr-level-row");
   const diffRow = $("cr-diff-row");
   const playerCard = $("cr-player-card");
@@ -390,7 +369,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   let cartPreviewMountGen = 0;
   /** True only after CartPreview chunk/init throws. SVG fallback is gated on this. */
   let cartPreviewFailed = false;
-  let customHueSliderWired = false;
+  let locker = null;
   // NOTE: Quickplay and Friends support touch controls on mobile (see main.js updateTouchControlsVisibility).
 
   // ─── Neon cart SVG builder (customize fallback when 3D preview is offline) ─
@@ -430,16 +409,6 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   <g opacity="0.7">
     <path d="M-8 150 L18 150 M-4 158 L14 158" stroke="${color}" stroke-width="3" stroke-linecap="round" />
   </g>
-</svg>`;
-  }
-
-  function makeMiniCart(color) {
-    return `
-<svg viewBox="0 0 44 36" width="32" height="26" style="overflow:visible;">
-  <path d="M2 6 L10 6 L14 20" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" />
-  <path d="M10 10 L40 10 L36 24 L14 24 Z" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" />
-  <circle cx="16" cy="30" r="3.5" fill="none" stroke="${color}" stroke-width="2" />
-  <circle cx="34" cy="30" r="3.5" fill="none" stroke="${color}" stroke-width="2" />
 </svg>`;
   }
 
@@ -766,15 +735,6 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     return `#${hex.toString(16).padStart(6, '0')}`;
   }
 
-  /** @returns {number} Active player color as a hex number for the 3D preview paint. */
-  function getActiveColorHex() {
-    if (state.colorMode === 'custom') {
-      return parseInt(hueToNeonCss(state.customHue).slice(1), 16);
-    }
-    const presetId = PALETTE_GAME[state.playerIdx] || PALETTE_GAME[0];
-    return CART_COLORS[presetId]?.hex ?? CART_COLORS[PALETTE_GAME[0]].hex;
-  }
-
   // ─── Customization persistence (delegates to customization.js) ──────────
   function applyCustomizationToState(saved) {
     state.colorMode = saved.colorMode === 'custom' ? 'custom' : 'preset';
@@ -788,398 +748,30 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     }
   }
 
-  /**
-   * Saves menu customization state through the shared store and syncs local UI state.
-   * @param {{ colorMode?: 'preset'|'custom', color?: string, customHue?: number, pattern?: string, sunglassesStyle?: string, basketId?: string }} customization
-   */
-  function saveCustomization(customization) {
-    const saved = savePlayerCustomization(customization);
-    applyCustomizationToState(saved);
-    return saved;
-  }
-
   function colorIdxFromGameId(colorId) {
     const idx = PALETTE_GAME.indexOf(colorId);
     return idx >= 0 ? idx : 0;
   }
 
-  function updateCustomHueUi() {
-    const css = hueToNeonCss(state.customHue);
-    const customUnlocked = isCustomColorUnlocked();
-    // * Slider only when custom is selected and unlocked.
-    if (customHueWrap) {
-      customHueWrap.hidden = state.colorMode !== 'custom' || !customUnlocked;
-    }
-    if (customHueSlider) {
-      customHueSlider.value = String(state.customHue);
-      customHueSlider.style.setProperty('--cr-hue-thumb', css);
-      customHueSlider.disabled = !customUnlocked;
-    }
-    if (customHueVal) {
-      customHueVal.textContent = `${state.customHue}°`;
-      customHueVal.style.color = css;
-      customHueVal.style.textShadow = `0 0 8px ${css}`;
-    }
-  }
-
-  /** Refresh lock chrome after unlock progress / grants. */
-  function refreshUnlockUi() {
-    updateLevelButtons();
-    buildColorChips();
-    buildPatternChips();
-    buildSunglassesChips();
-    buildBasketChips();
-    updateCustomHueUi();
-  }
-
-  function selectPresetColor(idx) {
-    if (getRoundState().phase === "countdown" || getRoundState().phase === "running") return;
-    if (idx < 0 || idx >= PALETTE_GAME.length) return;
-    state.colorMode = 'preset';
-    state.playerIdx = idx;
-    saveCustomization({ colorMode: 'preset', color: PALETTE_GAME[idx] });
-    buildColorChips();
-    buildPatternChips();
-    updateCustomHueUi();
-    renderCustomizePreview();
-    applyPalette();
-  }
-
-  function selectCustomColor() {
-    if (getRoundState().phase === "countdown" || getRoundState().phase === "running") return;
-    if (!isCustomColorUnlocked()) {
-      const status = getCustomColorUnlockStatus();
-      showUnlockToast(`Locked — ${status.hint} (${status.progress}/${status.goal})`);
-      return;
-    }
-    if (state.colorMode === 'custom') return;
-    state.colorMode = 'custom';
-    saveCustomization({ colorMode: 'custom', customHue: state.customHue });
-    buildColorChips();
-    buildPatternChips();
-    updateCustomHueUi();
-    renderCustomizePreview();
-    applyPalette();
-  }
-
-  /** @type {number | null} LOBBY-OPT-1: debounced custom-hue persistence during drag. */
-  let customHueSaveTimer = null;
-  const CUSTOM_HUE_DEBOUNCE_MS = 80;
-  /** @type {number | null} LOBBY-OPT-1: debounced player-name persistence while typing. */
   let nameInputSaveTimer = null;
   const NAME_INPUT_DEBOUNCE_MS = 180;
 
-  function onCustomHueInput(hue, shouldSave = false) {
-    if (getRoundState().phase === "countdown" || getRoundState().phase === "running") return;
-    state.customHue = normalizeHue(hue);
-    if (shouldSave) {
-      if (customHueSaveTimer != null) {
-        window.clearTimeout(customHueSaveTimer);
-        customHueSaveTimer = null;
-      }
-      saveCustomization({ colorMode: 'custom', customHue: state.customHue });
-    } else {
-      if (customHueSaveTimer != null) window.clearTimeout(customHueSaveTimer);
-      customHueSaveTimer = window.setTimeout(() => {
-        customHueSaveTimer = null;
-        saveCustomization({ colorMode: 'custom', customHue: state.customHue });
-      }, CUSTOM_HUE_DEBOUNCE_MS);
-    }
-    updateCustomHueUi();
-    const customChip = customizeColorRow?.querySelector('.cr-color-chip--custom');
-    if (customChip) {
-      const css = hueToNeonCss(state.customHue);
-      customChip.style.setProperty('--cc', css);
-    }
-    // * Recolor pattern mini-carts only on release (shouldSave) — avoid per-frame SVG rebuilds.
-    if (shouldSave) buildPatternChips();
-    renderCustomizePreview();
-    applyPalette();
+  function refreshUnlockUi() {
+    updateLevelButtons();
+    if (isCustomizeScreenOpen()) locker?.refresh();
   }
 
-  /** @param {number} hex */
-  function previewHexToCss(hex) {
-    return `#${(hex >>> 0).toString(16).padStart(6, '0')}`;
+  function syncCartPreviewLook() {
+    if (!cartPreview || !isCustomizeScreenOpen()) return;
+    const look = locker?.look() ?? loadPlayerCustomization();
+    cartPreview.setColor(look.hex);
+    cartPreview.setPattern(look.pattern);
+    cartPreview.setUniform(look.uniform);
+    cartPreview.setBasket(look.basketId);
+    cartPreview.setSunglassesStyle(look.sunglassesStyle);
   }
 
-  // ─── Build color chips ────────────────────────────────────────────────────
-  /**
-   * Rebuilds the player color picker chips and wires click handlers.
-   * Syncs active chip, localStorage, cart preview, and palette CSS vars.
-   */
-  function buildColorChips() {
-    if (!customizeColorRow) return;
-    customizeColorRow.setAttribute('role', 'radiogroup');
-    const p = state.palette;
-    const customCss = hueToNeonCss(state.customHue);
-    let html = "";
-    p.players.forEach((col, i) => {
-      const isActive = state.colorMode === 'preset' && state.playerIdx === i;
-      const colorLabel = COLOR_ARIA_LABELS[i] || `Color ${i + 1}`;
-      html += `<button type="button" class="cr-color-chip ${isActive ? 'active' : ''}" data-kind="preset" data-idx="${i}" style="--cc:${col};" role="radio" aria-checked="${isActive}" aria-label="${colorLabel}">
-        ${makeMiniCart(col)}
-      </button>`;
-    });
-    const customActive = state.colorMode === 'custom';
-    const customUnlocked = isCustomColorUnlocked();
-    const customStatus = getCustomColorUnlockStatus();
-    const customLockCls = customUnlocked ? '' : ' cr-chip--locked';
-    const customTitle = customUnlocked
-      ? 'Custom color'
-      : `Locked — ${customStatus.hint} (${customStatus.progress}/${customStatus.goal})`;
-    html += `<button type="button" class="cr-color-chip cr-color-chip--custom ${customActive ? 'active' : ''}${customLockCls}" data-kind="custom" style="--cc:${customCss};" role="radio" aria-checked="${customActive}" aria-label="${customTitle}" title="${customTitle}">
-      <span class="cr-color-chip-custom-label">${customUnlocked ? 'CUSTOM' : '🔒'}</span>
-    </button>`;
-    customizeColorRow.innerHTML = html;
-    customizeColorRow.querySelectorAll('.cr-color-chip').forEach(chip => {
-      wireMenuPressFeedback(chip);
-      chip.addEventListener('click', () => {
-        if (getRoundState().phase === "countdown") return;
-        if (chip.dataset.kind === 'custom') {
-          if (state.colorMode === 'custom') {
-            animateColorChipSelect(chip);
-            return;
-          }
-          selectCustomColor();
-          animateColorChipSelect(chip);
-          return;
-        }
-        const idx = parseInt(chip.dataset.idx, 10);
-        if (state.colorMode === 'preset' && idx === state.playerIdx) {
-          animateColorChipSelect(chip);
-          return;
-        }
-        selectPresetColor(idx);
-        const active = customizeColorRow.querySelector('.cr-color-chip.active');
-        if (active) animateColorChipSelect(active);
-      });
-    });
-  }
-
-  // ─── Build sunglasses chips (SUNGLASSES tab) ─────────────────────────────
-  function buildSunglassesChips() {
-    if (!customizeSunglassesRow) return;
-    customizeSunglassesRow.setAttribute('role', 'radiogroup');
-    let html = '';
-    for (const style of SUNGLASSES_STYLES) {
-      const isActive = state.sunglassesStyle === style.id;
-      const unlocked = isSunglassesUnlocked(style.id);
-      const status = getSunglassesUnlockStatus(style.id);
-      const mirrorCss = previewHexToCss(style.color);
-      // * Gradient stops mirror the 3D finish (hot core → cool edge); --mc stays the
-      // * chip glow color. Stops are authored CSS hex strings in SUNGLASSES_STYLES.
-      const g = style.gradient ?? [];
-      const gradVars = `--mc-core:${g[0] ?? mirrorCss};--mc-mid:${g[1] ?? mirrorCss};--mc-edge:${g[g.length - 1] ?? mirrorCss};`;
-      const title = unlocked
-        ? style.label
-        : `Locked — ${status.hint} (${status.progress}/${status.goal})`;
-      html += `<button type="button" class="cr-sunglasses-chip ${isActive ? 'active' : ''}${unlocked ? '' : ' cr-chip--locked'}" data-sunglasses="${style.id}" role="radio" aria-checked="${isActive}" aria-label="${title}" title="${title}" style="--mc:${mirrorCss};${gradVars}">
-        <span class="cr-sunglasses-chip-swatch" aria-hidden="true"></span>
-        <span class="cr-sunglasses-chip-label">${unlocked ? style.label : `🔒 ${style.label}`}</span>
-      </button>`;
-    }
-    customizeSunglassesRow.innerHTML = html;
-    customizeSunglassesRow.querySelectorAll('.cr-sunglasses-chip').forEach((chip) => {
-      wireMenuPressFeedback(chip);
-      chip.addEventListener('click', () => {
-        const styleId = chip.dataset.sunglasses;
-        if (!styleId || styleId === state.sunglassesStyle) return;
-        selectSunglassesStyle(styleId);
-        animateColorChipSelect(chip);
-      });
-    });
-  }
-
-  /**
-   * Applies a sunglasses style selection: persists it and rebuilds the 3D preview
-   * (the mirror finish is baked into the cloned GLTF instance materials, so a full
-   * rebuild is required to swap lenses).
-   * @param {string} styleId
-   */
-  function selectSunglassesStyle(styleId) {
-    if (!SUNGLASSES_STYLES.some((s) => s.id === styleId)) return;
-    if (!isSunglassesUnlocked(styleId)) {
-      const status = getSunglassesUnlockStatus(styleId);
-      showUnlockToast(`Locked — ${status.hint} (${status.progress}/${status.goal})`);
-      return;
-    }
-    if (state.sunglassesStyle === styleId) return;
-    saveCustomization({ sunglassesStyle: styleId });
-    if (cartPreview) syncCartPreviewLook(true);
-  }
-
-  // ─── Build pattern chips (PATTERN tab) ───────────────────────────────────
-  /**
-   * Rebuilds the wireframe-pattern picker chips. Each chip shows a mini cart drawn in the
-   * active neon color so the pattern preview matches the current body color.
-   */
-  function buildPatternChips() {
-    if (!customizePatternRow) return;
-    customizePatternRow.setAttribute('role', 'radiogroup');
-    const colorCss = getActiveColorCss();
-    let html = '';
-    for (const id of CART_PATTERN_IDS) {
-      const isActive = state.pattern === id;
-      const unlocked = isPatternUnlocked(id);
-      const status = getPatternUnlockStatus(id);
-      const meta = CART_PATTERNS[id] || { label: id, description: id };
-      const title = unlocked
-        ? meta.description
-        : `Locked — ${status.hint} (${status.progress}/${status.goal})`;
-      // * --pc is the chip's colour hook (border / glow / selected pip) — the same
-      // * value the mini-cart SVG below is drawn in, so the shelf matches the preview.
-      html += `<button type="button" class="cr-pattern-chip ${isActive ? 'active' : ''}${unlocked ? '' : ' cr-chip--locked'}" data-pattern="${id}" role="radio" aria-checked="${isActive}" aria-label="${meta.label}" title="${title}" style="--pc:${colorCss}">
-        ${makePatternMiniCartSvg(id, colorCss)}
-        <span class="cr-pattern-chip-label">${unlocked ? meta.label : `🔒 ${meta.label}`}</span>
-      </button>`;
-    }
-    customizePatternRow.innerHTML = html;
-    customizePatternRow.querySelectorAll('.cr-pattern-chip').forEach((chip) => {
-      wireMenuPressFeedback(chip);
-      chip.addEventListener('click', () => {
-        const id = chip.dataset.pattern;
-        if (!id || id === state.pattern) return;
-        selectPattern(id);
-        animateColorChipSelect(chip);
-      });
-    });
-  }
-
-  /**
-   * Applies a pattern selection: persists it and refreshes the menu cart + 3D preview.
-   * Pattern swaps are a uniform change on the CartFrame material, so no rebuild is needed.
-   * @param {string} patternId
-   */
-  function selectPattern(patternId) {
-    if (getRoundState().phase === "countdown" || getRoundState().phase === "running") return;
-    const id = normalizePatternId(patternId);
-    if (!isPatternUnlocked(id)) {
-      const status = getPatternUnlockStatus(id);
-      showUnlockToast(`Locked — ${status.hint} (${status.progress}/${status.goal})`);
-      return;
-    }
-    if (id === state.pattern) return;
-    saveCustomization({ pattern: id });
-    buildPatternChips();
-    renderCustomizePreview();
-  }
-
-  // ─── Build basket chips (BASKET tab) ─────────────────────────────────────
-  function buildBasketChips() {
-    if (!customizeBasketRow) return;
-    customizeBasketRow.setAttribute('role', 'radiogroup');
-    let html = '';
-    for (const basket of BASKET_COLLECTIONS) {
-      const isActive = state.basketId === basket.id;
-      const thumbSrc = basket.thumbPath || `brand/baskets/${basket.id}.webp`;
-      html += `<button type="button" class="cr-basket-chip ${isActive ? 'active' : ''}" data-basket="${basket.id}" role="radio" aria-checked="${isActive}" aria-label="${basket.label} — ${basket.description}" title="${basket.description}" style="--bc:${basket.accentHex};--bc-edge:${basket.accentEdge}">
-        <img class="cr-basket-chip-icon" src="${thumbSrc}" alt="" width="48" height="48" decoding="async" draggable="false" aria-hidden="true" />
-        <span class="cr-basket-chip-text">
-          <span class="cr-basket-chip-label">${basket.label}</span>
-        </span>
-      </button>`;
-    }
-    customizeBasketRow.innerHTML = html;
-    customizeBasketRow.querySelectorAll('.cr-basket-chip').forEach((chip) => {
-      wireMenuPressFeedback(chip);
-      chip.addEventListener('click', () => {
-        const basketId = chip.dataset.basket;
-        if (!basketId) return;
-        if (basketId === state.basketId) {
-          if (chip instanceof HTMLElement) chip.focus({ preventScroll: true });
-          return;
-        }
-        selectBasket(basketId);
-        const updatedChip = customizeBasketRow.querySelector(`.cr-basket-chip[data-basket="${basketId}"]`);
-        if (updatedChip instanceof HTMLElement) animateColorChipSelect(updatedChip);
-      });
-    });
-  }
-
-  /**
-   * Applies a themed basket selection: persists locally, updates the 3D preview,
-   * preserves keyboard/gamepad focus on the selected chip, and broadcasts over
-   * multiplayer via the `cartrave:customization-changed` event.
-   * @param {string} basketId
-   */
-  function selectBasket(basketId) {
-    if (getRoundState().phase === "countdown" || getRoundState().phase === "running") return;
-    const id = normalizeBasketId(basketId);
-    if (id === state.basketId) return;
-    const hadFocusInsideRow = Boolean(
-      customizeBasketRow
-      && document.activeElement
-      && customizeBasketRow.contains(document.activeElement),
-    );
-    saveCustomization({ basketId: id });
-    buildBasketChips();
-    if (hadFocusInsideRow && customizeBasketRow) {
-      const activeChip = customizeBasketRow.querySelector(`.cr-basket-chip[data-basket="${id}"]`);
-      if (activeChip instanceof HTMLElement) {
-        activeChip.focus({ preventScroll: true });
-      }
-    }
-    if (cartPreview) cartPreview.setBasket(state.basketId);
-  }
-
-  let activeCustomizeTab = 'body';
-
-  function applyCustomizeTabCameraPose(animate = true) {
-    if (!cartPreview) return;
-    if (activeCustomizeTab === 'sunglasses') {
-      cartPreview.setCameraElevation(undefined, { animate });
-      cartPreview.setHeroPose({ animate });
-    } else if (activeCustomizeTab === 'basket') {
-      cartPreview.setBasketPose({ animate });
-    } else {
-      cartPreview.setAutoRotate(true);
-      cartPreview.setCameraElevation(undefined, { animate });
-      cartPreview.setZoom(1.0, { animate });
-    }
-  }
-
-  function switchCustomizeTab(tabId) {
-    activeCustomizeTab = tabId || 'body';
-    const tabs = document.querySelectorAll('.cr-customize-tab[data-tab]');
-    const sections = document.querySelectorAll('.cr-customize-section[data-section]');
-    tabs.forEach((tab) => {
-      const isActive = tab.dataset.tab === tabId;
-      tab.classList.toggle('active', isActive);
-      tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
-    });
-    sections.forEach((section) => {
-      const isActive = section.dataset.section === tabId;
-      const wasHidden = section.hidden;
-      section.hidden = !isActive;
-      // * Quick fade-in on the newly-revealed panel — the hard hidden-flip read
-      // * as an abrupt cut between BODY / PATTERN / SUNGLASSES.
-      if (isActive && wasHidden && section instanceof HTMLElement) {
-        animateMenuReveal(section, { duration: 200, y: 8, ease: "outQuad" });
-      }
-    });
-    // * Freeze auto-rotation on the Sunglasses tab so the mirror finish is readable;
-    // * raise the camera on the Basket tab so the basket contents read clearly.
-    applyCustomizeTabCameraPose(true);
-  }
-
-  /** Syncs neon color, pattern, and sunglasses style to the live 3D cart preview. */
-  function syncCartPreviewLook(fullRebuild = false) {
-    if (!cartPreview) return;
-    cartPreview.setColor(getActiveColorHex());
-    if (fullRebuild) {
-      // * Sunglasses style is baked into the cloned GLTF instance, so update the field
-      // * before setTheme triggers the single async rebuild (avoids a second rebuild).
-      // * Theme is always "rave" now — setTheme is kept solely to trigger the rebuild.
-      cartPreview.setSunglassesStyle(state.sunglassesStyle, { rebuild: false });
-      cartPreview.setTheme(DEFAULT_CART_THEME);
-    } else {
-      cartPreview.setSunglassesStyle(state.sunglassesStyle);
-    }
-    cartPreview.setPattern(state.pattern);
-    cartPreview.setBasket(state.basketId);
-  }
-
-  /** Tears down the 3D preview and releases WebGL resources. */
+  /** @private */
   function disposeCartPreview() {
     cartPreviewMountGen += 1;
     cartPreviewMountPromise = null;
@@ -1201,8 +793,8 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     if (!customizeCartHolder) return;
     if (cartPreview) {
       cartPreview.resume();
-      syncCartPreviewLook(false);
-      applyCustomizeTabCameraPose(false);
+      cartPreview.resetTurntable();
+      syncCartPreviewLook();
       return;
     }
     if (cartPreviewMountPromise) return;
@@ -1219,8 +811,8 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
         cartPreview = new CartPreview();
         cartPreview.init(holder);
         recordDiagEvent("attract", "customizePreviewMount", { tier: getQualityTier() });
-        syncCartPreviewLook(true);
-        applyCustomizeTabCameraPose(false);
+        cartPreview.resetTurntable();
+        syncCartPreviewLook();
         if (!isCustomizeScreenOpen()) cartPreview.pause();
       })
       .catch((err) => {
@@ -1238,31 +830,6 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       });
   }
 
-  function wireCustomHueSlider() {
-    if (!customHueSlider || customHueSliderWired) return;
-    customHueSliderWired = true;
-    customHueSlider.addEventListener('input', () => {
-      onCustomHueInput(Number(customHueSlider.value), false);
-    });
-    customHueSlider.addEventListener('change', () => {
-      onCustomHueInput(Number(customHueSlider.value), true);
-    });
-    // * PAD-MENU-1: gamepadNav nudges a focused range by dispatching a synthetic
-    // * keydown (nudgeSlider), but untrusted events do not trigger the browser's
-    // * native range stepping. Trusted keys (a real keyboard on a focused range)
-    // * already step natively via the input/change listeners above, so this
-    // * handler only owns the synthetic path.
-    customHueSlider.addEventListener('keydown', (e) => {
-      if (e.isTrusted) return;
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      e.preventDefault();
-      const step = e.key === 'ArrowRight' ? 1 : -1;
-      customHueSlider.value = String(Math.max(0, Math.min(360, Number(customHueSlider.value) + step)));
-      customHueSlider.dispatchEvent(new Event('input', { bubbles: true }));
-      customHueSlider.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-  }
-
   function isCustomizeScreenOpen() {
     return Boolean(
       customizeScreen
@@ -1273,7 +840,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   function renderCustomizePreview() {
     if (!customizeCartHolder) return;
-    const color = getActiveColorCss();
+    const color = locker?.look()?.cssHex ?? getActiveColorCss();
     if (customizeCartShadow) {
       customizeCartShadow.style.background = `radial-gradient(ellipse, ${color}66, transparent 70%)`;
     }
@@ -1286,7 +853,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     // * CUSTOMIZE-SVG-FLASH-PT-1: never paint it as a chunk-load placeholder either.
     if (!isCustomizeScreenOpen()) return;
     if (!cartPreviewFailed) return;
-    customizeCartHolder.innerHTML = makeCartSVG(color, state.pattern);
+    customizeCartHolder.innerHTML = makeCartSVG(color, locker?.look()?.pattern ?? state.pattern);
     currentCustomizeCartSvg = customizeCartHolder.querySelector('svg');
   }
 
@@ -1303,13 +870,12 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     if (opener && opener.isConnected) requestAnimationFrame(() => opener.focus());
   }
 
+  let afterLocker = null;
   function openCustomizeScreen() {
     if (!customizeScreen) return;
     const phase = getRoundState().phase;
     if (phase === "running" || phase === "countdown") return;
     captureOverlayOpener();
-    wireCustomHueSlider();
-    updateCustomHueUi();
     // * Pause the menu cart. Do not dispose it — each preview keeps its context
     // * for the menu session (CUSTOMIZE-SPAM-1).
     window.CartRave?.setMenuCartPreviewSuspended?.(true);
@@ -1318,13 +884,8 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     // * screen is actually shown (CUSTOMIZE-SVG-FLASH-1 close guard).
     customizeScreen.style.display = 'flex';
     customizeScreen.setAttribute('aria-hidden', 'false');
+    locker.reset();
     mountCartPreview();
-    renderCustomizePreview();
-    buildColorChips();
-    buildPatternChips();
-    buildSunglassesChips();
-    buildBasketChips();
-    customizeDoneBtn?.focus();
     const panel = customizeScreen.querySelector('.cr-customize-panel');
     if (panel instanceof HTMLElement) {
       animateMenuReveal(panel, {
@@ -1355,19 +916,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       document.activeElement.blur();
     }
 
-    // * Persist first so customization-changed syncs the still-live 3D preview.
-    // * CUSTOMIZE-SVG-FLASH-1: hide before teardown so the save listener cannot
-    // * paint makeCartSVG into the holder during the dismiss.
-    saveCustomization({
-      colorMode: state.colorMode === 'custom' ? 'custom' : 'preset',
-      color: state.colorMode === 'custom'
-        ? CUSTOM_COLOR_ID
-        : (PALETTE_GAME[state.playerIdx] || PALETTE_GAME[0]),
-      customHue: state.customHue,
-      pattern: state.pattern,
-      sunglassesStyle: state.sunglassesStyle,
-      basketId: state.basketId,
-    });
+    // Back, Escape and round starts discard a draft. Only Equip saves.
     customizeScreen.setAttribute('aria-hidden', 'true');
     if (release) {
       disposeCartPreview();
@@ -1386,18 +935,15 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       setMenuLogo3dSuspended(false);
     }
     restoreOverlayFocus();
+    const returnToRoom = afterLocker;
+    afterLocker = null;
+    if (!release && returnToRoom) returnToRoom();
   }
 
   function initCustomizeScreen() {
-    wireCustomHueSlider();
-    document.querySelectorAll('.cr-customize-tab[data-tab]').forEach((tab) => {
-      wireMenuPressFeedback(tab);
-      tab.addEventListener('click', () => {
-        if (tab instanceof HTMLButtonElement && tab.disabled) return;
-        switchCustomizeTab(tab.dataset.tab || 'body');
-      });
+    if (customizeScreen) locker = createLocker(customizeScreen, {
+      preview: () => cartPreview, render: renderCustomizePreview, close: () => closeCustomizeScreen(),
     });
-    customizeDoneBtn?.addEventListener('click', () => closeCustomizeScreen());
     customizeBackBtn?.addEventListener('click', () => closeCustomizeScreen());
     document.querySelectorAll('.cr-btn[data-action="customize"]').forEach((btn) => {
       wireMenuPressFeedback(btn);
@@ -1412,6 +958,11 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
    * @returns {boolean} True if an overlay was closed.
    */
   function closeActiveOverlay() {
+    const cup = document.querySelector("#cr-cup-screen[open], #cr-break-room[open]");
+    if (cup) {
+      cup.querySelector('[data-action="back"]')?.click();
+      return true;
+    }
     if (howtoScreen?.style.display === 'flex') {
       closeHowToScreen({ userDismissed: true });
       return true;
@@ -2510,7 +2061,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     // * the pager here promised a choice the mode does not honour.
     quickplay:  { kicker: "QUICKPLAY · ONLINE",     desc: "Jump into a public four-cart brawl.",                        arena: false, diff: false },
     friends:    { kicker: "FRIENDS · PRIVATE ROOM", desc: "Spin up a private room and invite your crew.",               arena: true,  diff: true },
-    customize:  { kicker: "CART DETAILING",         desc: "Paint your cart — colors, sunglasses and patterns.",         arena: false, diff: false },
+    customize:  { kicker: "CART DETAILING",         desc: "Try on parts, meet the staff and check your time card.",         arena: false, diff: false },
     challenges: { kicker: "WEEKLY RESTOCK",         desc: "Weekly goals for bonus points.",                             arena: false, diff: false },
     howto:      { kicker: "STORE POLICY",           desc: "Learn to drive, body carts, and win before closing.",        arena: false, diff: false },
     settings:   { kicker: "STORE PREFERENCES",      desc: "Audio, graphics and controls.",                              arena: false, diff: false },
@@ -2539,7 +2090,9 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   // Use the same Solo selection as deep links. Shared rooms resolve their own rules.
   const soloRules = $("cr-solo-rules");
-  soloRules?.querySelectorAll("button").forEach((button) => {
+  const cupButton = $("cr-cup-open");
+  if (cupButton) cupButton.hidden = !canPlayCheckout("classicRecord");
+  soloRules?.querySelectorAll("button[data-rule]").forEach((button) => {
     button.addEventListener("click", () => {
       const url = new URL(window.location.href);
       if (button.dataset.rule === "blueLightSpecial") url.searchParams.set("rules", "blueLight");
@@ -2561,7 +2114,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     if (soloRules) {
       soloRules.hidden = cmd !== "solo";
       if (cmd === "solo") {
-        soloRules.querySelectorAll("button").forEach((button) => {
+        soloRules.querySelectorAll("button[data-rule]").forEach((button) => {
           if (button.dataset.rule === "checkoutRush") button.hidden = !canPlayCheckout(pagerLevelId());
           button.setAttribute("aria-pressed", String(button.dataset.rule === rule));
         });
@@ -2594,6 +2147,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   function isMenuOverlayOpen() {
+    if (document.querySelector("#cr-cup-screen[open], #cr-break-room[open], #cr-cup-scene[open]")) return true;
     return ["cr-customize-screen", "cr-howto-screen", "cr-challenges-screen", "cr-settings-screen"]
       .some((id) => {
         const el = $(id);
@@ -3239,10 +2793,9 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   const savedCustomization = loadPlayerCustomization();
   applyCustomizationToState(savedCustomization);
 
-  buildColorChips();
-  buildPatternChips();
-  buildSunglassesChips();
-  updateCustomHueUi();
+
+
+
   initLevelSelect();
   initDiffSelect();
   initCommandList();
@@ -3309,11 +2862,11 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   window.addEventListener('cartrave:customization-changed', (e) => {
     const detail = e.detail || loadPlayerCustomization();
     applyCustomizationToState(detail);
-    buildColorChips();
-    buildPatternChips();
-    buildSunglassesChips();
-    buildBasketChips();
-    updateCustomHueUi();
+
+
+
+
+
     renderCustomizePreview();
     applyPalette();
   });
@@ -3325,7 +2878,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   });
   // * Global Escape key — closes whichever overlay is open.
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && !e.defaultPrevented) {
       closeActiveOverlay();
     }
   });
@@ -3462,7 +3015,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       if (!PALETTES[key]) return;
       state.palette = PALETTES[key];
       CONFIG.palette = key;
-      buildColorChips();
+
       applyPalette();
     },
     stopAnimations() {
@@ -3484,10 +3037,15 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       // initMenu already presented the menu. A player can open a panel during
       // the splash fade. Replaying the entrance would dismiss it and steal focus.
       if (fromBootSplash && isMenuOverlayOpen()) return;
-      closeCustomizeScreen();
-      closeHowToScreen();
-      closeChallengesScreen();
-      closeSettingsScreen();
+      // The splash can finish after a player has already entered Shift Cups.
+      // Closing the other overlays here also blurs the focused station.
+      const inCupMenu = afterLocker || document.querySelector("#cr-cup-screen[open], #cr-break-room[open], #cr-cup-scene[open]");
+      if (!inCupMenu) {
+        closeCustomizeScreen();
+        closeHowToScreen();
+        closeChallengesScreen();
+        closeSettingsScreen();
+      }
       if (root) {
         root.style.display = '';
         root.style.opacity = '1';
@@ -3501,6 +3059,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       playMenuEntrance();
       startMenuAnimations();
       applyHowToAttract();
+      if (inCupMenu) return;
       window.CartRave?.setMenuCartPreviewSuspended?.(false);
       menuLogo3dMountBlocked = false;
       setMenuLogo3dSuspended(false);
@@ -3560,7 +3119,12 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     setLevel(levelId) {
       selectLevel(levelId);
     },
-    openCustomize() {
+    setRoomVisible(visible) {
+      window.CartRave?.setMenuCartPreviewSuspended?.(visible);
+      setMenuLogo3dSuspended(visible);
+    },
+    openCustomize(onDone) {
+      afterLocker = typeof onDone === "function" ? onDone : null;
       openCustomizeScreen();
     },
     closeCustomize() {

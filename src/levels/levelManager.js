@@ -448,7 +448,7 @@ export function scheduleMenuLevelPreview() {
     // * Run-6: timeout 900→2000 — the forced-at-900ms swap landed exactly while the
     // * player was still clicking through the picker (the multi-second lobby stalls in
     // * the captures); a longer leash waits for genuine idle far more often.
-    if (typeof requestIdleCallback === "function") {
+    if (typeof requestIdleCallback === "function" && typeof cancelIdleCallback === "function") {
       menuLevelIdleId = requestIdleCallback(runPreview, { timeout: 2000 });
     } else {
       runPreview();

@@ -30,6 +30,7 @@ const MIME_TYPES = {
   ".opus": "audio/ogg; codecs=opus",
   ".ogg": "audio/ogg",
   ".mp3": "audio/mpeg",
+  ".mp4": "video/mp4",
   ".wav": "audio/wav",
 };
 

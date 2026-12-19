@@ -1,4 +1,11 @@
 import { isCheckoutPreview, isSlickrockPreview } from "../levels/slickrockPreview.js";
+import { getCupScreenModel, launchCupMatch, launchGary, changeCupDifficulty, leaveCupMatch, finishCupOpening } from "../progression/shiftCups.js";
+import { showCupScene, cancelCupScene, cupSceneActive } from "./cupDirection.js";
+import { canPlayCheckout } from "../modes/ruleset.js";
+import { renderCupScreen } from "../ui/cupScreen.js";
+import { showBreakRoom } from "../ui/breakRoomScreen.js";
+import { playCheckoutBell } from "../sfxSynth.js";
+import "../ui/styles/cupScreen.css";
 // menuPlayEntry.js — menu / play entry, music unlock, touch visibility (MAIN-1 Lever G)
 // Mechanical extract from main(); bootstrap hooks + initMenu / commitMenuHiddenForGame unchanged.
 
@@ -259,6 +266,7 @@ export function createMenuPlayEntry(deps) {
   let playEntryInFlight = false;
 
   function onMenuBootstrapError(mode, err) {
+    leaveCupMatch();
     if (err && typeof err === "object" && "__menuBootstrapHandled" in err) return;
     console.error(`[menu] ${mode} bootstrap failed:`, err);
     dismissAllLoadingOverlays();
@@ -383,7 +391,109 @@ export function createMenuPlayEntry(deps) {
     };
   }
 
+  /** @param {ReturnType<typeof launchCupMatch>} [match] */
+  function playSolo(match) {
+    const ready = makeSoloArenaReadyHook("Solo");
+    // Build the arena behind the scene. Only the existing Solo ready hook
+    // can connect and request a countdown, even when the player skips early.
+    let scene;
+    if (match) {
+      stopMenuAttract();
+      AudioManager.stopMenuMusic();
+      const model = getCupScreenModel();
+      const rank = model.matches[0].place ? model.rows.findIndex(row => row.id === "player") + 1 : 0;
+      scene = showCupScene(match.boss ? "gary" : "travel", { ...match, rank });
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set("room", `solo${Math.random().toString(36).substring(2, 8)}`);
+    history.pushState({}, "", url);
+    void startPlay("Solo", {
+      gameMode: "solo",
+      ...(match ? { levelId: match.levelId, commitMenuHidden: false } : {}),
+      onArenaReady: !match ? ready : async report => {
+        await scene;
+        if (getMenuVisible()) commitMenuHiddenForGame();
+        await ready(report);
+      },
+    }).catch((err) => {
+      if (match) {
+        cancelCupScene();
+        if (getMenuVisible()) {
+          startMenuAttract();
+          startMenuBed();
+        }
+      }
+      onMenuBootstrapError("Solo", err);
+    });
+  }
+
+  async function enterCup(outcome = null) {
+    if (!getMenuVisible() || playEntryInFlight || cupSceneActive() || !canPlayCheckout("classicRecord")) return;
+    if (outcome || getCupScreenModel().showOpening) {
+      stopMenuAttract();
+      AudioManager.stopMenuMusic();
+      await showCupScene(outcome?.outcome ?? "opening", outcome ?? {});
+      if (!getMenuVisible()) return;
+      if (!outcome) finishCupOpening();
+      startMenuBed();
+      if (outcome) startMenuAttract();
+    }
+    if (!outcome) return openEmployeeRoom();
+    openShiftCup();
+    if (outcome.stamps?.length) {
+      for (const id of outcome.stamps) {
+        document.querySelector(`#cr-cup-screen [data-stamp="${id}"][data-earned]`)?.toggleAttribute("data-fresh", true);
+      }
+      playCheckoutBell();
+    }
+  }
+
+  function openEmployeeRoom(focus = "clock") {
+    if (!getMenuVisible() || playEntryInFlight || !canPlayCheckout("classicRecord")) return;
+    showBreakRoom(getCupScreenModel(), focus, {
+      schedule: openShiftCup,
+      locker: () => window.CartRave.openCustomize(() => openEmployeeRoom("locker")),
+      play: index => {
+        const match = launchCupMatch(index);
+        if (match) playSolo(match);
+        else openShiftCup();
+      },
+      boss: () => {
+        const match = launchGary();
+        if (match) playSolo(match);
+        else openShiftCup();
+      },
+    });
+  }
+
+  function openShiftCup() {
+    if (!getMenuVisible() || playEntryInFlight || !canPlayCheckout("classicRecord")) return;
+    const dialog = /** @type {HTMLDialogElement} */ (document.getElementById("cr-cup-screen"));
+    const launch = start => {
+      if (!dialog.open || !getMenuVisible() || playEntryInFlight || !window.__cartRaveBootstrapped) return;
+      const match = start();
+      if (!match) return draw();
+      dialog.close();
+      playSolo(match);
+    };
+    const draw = () => renderCupScreen(dialog, getCupScreenModel(), {
+      back() {
+        dialog.close();
+        openEmployeeRoom("schedule");
+      },
+      difficulty(value) {
+        changeCupDifficulty(value);
+        draw();
+      },
+      play: index => launch(() => launchCupMatch(index)),
+      boss: restart => launch(() => launchGary(restart)),
+    });
+    draw();
+    dialog.showModal();
+  }
+
   function initMenu() {
+    leaveCupMatch();
     noteBootMilestone(90);
     hideRotatePrompt();
     setMenuVisible(true);
@@ -423,27 +533,19 @@ export function createMenuPlayEntry(deps) {
       menuPresentedOnce = true;
     }
 
-    // Cosmetic: mark color chip as pending until server confirms slots.
+    // Try-ons are private. Send the palette selection only on Equip.
     if (!menuColorPickListenerWired) {
       menuColorPickListenerWired = true;
-      const customizeColorRow = document.getElementById("cr-customize-color-row");
-      if (customizeColorRow) {
-        customizeColorRow.addEventListener("click", (e) => {
-          const chip = e.target && e.target.closest ? e.target.closest(".cr-color-chip") : null;
-          if (!chip) return;
-          getPendingColorChipEl()?.classList.remove("color-pending");
-          setPendingColorChipEl(chip);
-          chip.classList.add("color-pending");
-          setLocalColorPicked(true);
-          const colorToSend = resolveServerColorPick();
-          const nextKey = colorToSend && PALETTE.includes(colorToSend) ? colorToSend : null;
-          setPendingColorKey(nextKey);
-          const nc = getNetcode();
-          if (nextKey && nc?.getPartySocket()?.readyState === WebSocket.OPEN) {
-            nc.sendColorPick(nextKey);
-          }
-        });
-      }
+      window.addEventListener("cartrave:customization-changed", () => {
+        const nextKey = resolveServerColorPick();
+        if (!PALETTE.includes(nextKey)) return;
+        getPendingColorChipEl()?.classList.remove("color-pending");
+        setPendingColorChipEl(null);
+        setLocalColorPicked(true);
+        setPendingColorKey(nextKey);
+        const nc = getNetcode();
+        if (nc?.getPartySocket()?.readyState === WebSocket.OPEN) nc.sendColorPick(nextKey);
+      });
     }
 
     // * URL parse lives on netcode module — use local fallback until loaded (pure menu).
@@ -532,6 +634,13 @@ export function createMenuPlayEntry(deps) {
     // Wire new menu button events (once — initMenu may run again after failed joins).
     if (!menuActionListenerWired) {
       menuActionListenerWired = true;
+      document.getElementById("cr-cup-open")?.addEventListener("click", () => void enterCup());
+      document.getElementById("cr-cup-screen")?.addEventListener("cup-standings", event => {
+        const match = /** @type {CustomEvent} */ (event).detail;
+        if (match?.rewards?.includes("identity")) void enterCup({ ...match, outcome: "identity" });
+        else if (match?.outcome) void enterCup(match);
+        else openShiftCup();
+      });
       window.addEventListener("cartrave:menu", (e) => {
       const action = e.detail.action;
       if (
@@ -542,7 +651,7 @@ export function createMenuPlayEntry(deps) {
         action === "joinroom"
       ) {
         if (!window.__cartRaveBootstrapped) return;
-        if (playEntryInFlight) return;
+        if (playEntryInFlight || cupSceneActive()) return;
       }
       if (action === "joinroom") {
         const inviteRoom = getPendingInviteRoomFromUrl();
@@ -559,15 +668,7 @@ export function createMenuPlayEntry(deps) {
       setPendingInviteRoomFromUrl(null);
       document.getElementById("cr-btn-join-invite")?.remove();
       if (action === "solo") {
-        const roomId = `solo${Math.random().toString(36).substring(2, 8)}`;
-        const url = new URL(window.location.href);
-        url.searchParams.set("room", roomId);
-        history.pushState({}, "", url);
-        void startPlay("Solo", {
-          gameMode: "solo",
-          onArenaReady: makeSoloArenaReadyHook("Solo"),
-        })
-          .catch((err) => onMenuBootstrapError("Solo", err));
+        playSolo();
       } else if (action === "quickplay") {
         const url = new URL(window.location.href);
         url.searchParams.set("room", "quickplay");

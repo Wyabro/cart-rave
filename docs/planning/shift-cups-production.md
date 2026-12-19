@@ -38,6 +38,31 @@ The cart rolls through **EMPLOYEE ORIENTATION** and accidentally registers for t
 4. Keep dialogue short and let physical acting carry text-only scenes. Use real cart poses, wheels, lighting, focus and deliberate pauses. Respect Steady Camera, reduced motion and flash controls. Avoid abrupt audio changes during skips. Give essential instructions visually.
 5. Use one destination and outcome for watching or skipping a scene. Keep the race result, unlocks, checkpoint, next arena and input focus identical. A skip must never start two rounds, grant a second reward or leave the camera on a departed cart.
 
+## Chapter 1 staging proposals
+
+**Wyatt’s review of the first cut.** Rework the acting, camera, lighting and environments together. Keep every scene skippable. Test the physical joke with dialogue muted. Let the audience see what happened before a character explains it.
+
+- **Kevin.** Hold both carts in a loading door reflection. Cart #128 adjusts its glasses. Kevin checks the reflection and copies the exact angle. Cart #128 catches him. Pause for eye contact before Kevin denies the resemblance. Save the [identity theft accusation](shift-cups-cast.md#kevin) for his stamp.
+- **Gary, loss 1.** Shoot low from Cart #128’s position. Gary straightens his tie, inspects a banana and dismisses the player without looking up.
+- **Loss 5.** Start on a halfway-closed shutter. It stops. A pair of gold glasses appears underneath. “You’re still here?”
+- **Loss 10.** Use a wide, quiet shot. Half the aisle lights turn off. The attendant rolls past with the last carts. Gary tries to straighten his tie, gives up and looks at the wall clock. “My shift ended twenty minutes ago.”
+- **Victory.** Let the loose banana reach his wheel. Cut to the tiny price sticker. Hold the silence while his glasses slip. Keep the line quiet. Let the music start after “organic.”
+
+### After Hours
+
+**Gary after the player’s tenth loss.** Wyatt liked the [20-second film test](shift-cups-work.md#camp-05). Use it as a reference for Chapter 1. Give each scene its own location, physical joke, camera positions and sound cues. Keep a short repeat and immediate skip in the game. A skip must leave the loss counter and the next attempt intact.
+
+| Seconds | Shot and performance | Light and sound |
+|---|---|---|
+| 0–3.5 | Move from Gary’s side to the front. Hold his victory smile just long enough for him to register the sound. | A closing chime interrupts the usual store noise. |
+| 3.5–8.5 | Pull back down the produce aisle. Shift focus to the red attendant pushing six carts. Gary follows him with his eyes and turns back. | Three banks of lights go dark, back to front. One wheel squeaks. Leave the attendant unnamed. |
+| 8.5–10.7 | Cut close on the tie. Gary squares it. The knot holds for a moment. The tie slips past center. | Keep the collar still. Match the cloth sound to the adjustment and the small click to the slip. |
+| 10.7–13.5 | Gary looks up. Cut to the clock at 10:20. Keep the 10 PM closing sign in the same shot. | Give the second hand two ticks. Keep the clock readable without glare. |
+| 13.5–17.75 | Move close as he turns back to the player. Let the glasses settle. Hold after “My shift ended twenty minutes ago.” | Keep a warm light on his face. Use the temporary GARY_004 recording. Leave room for Wyatt’s performance. |
+| 17.75–20 | Return to the wide shot. Gary is still there. | The last light goes out. One faint squeak comes from off screen. |
+
+**Next test proposal.** Try Kevin’s reflection scene. Let the player see the imitation before the accusation. Check body motion, sight lines, lighting, audio and subtitle timing with each replacement take. Compare a full scene with a shorter repeat.
+
 ## Travel between arenas
 
 **Example cut from The Storerooms to Cart Rave.** Move from the podium to the standings and reactions. The carts roll up to a delivery truck. Wayne checks his clipboard. Kevin tries to board first. Karen objects to the seating. Derg loads the carts. Follow the truck briefly and show the destination. Bring the new music in as the doors open. Derg unloads everyone. Flow into the arena opening and countdown.
@@ -145,6 +170,8 @@ DURING THE MAKING OF THIS GAME.
 Afterward Derg sometimes joins the player for a quiet sandwich. [Award his playable cart](shift-cups.md#employee-rewards-program) only if both his defeat and all 30 stamps are recorded.
 
 ## Voice production
+
+The local Chapter 1 build uses [15 temporary takes and three music briefs](produce-problems-audio.md). Keep the same line IDs when Wyatt replaces the voices. The final score and performances remain open.
 
 **Partial voice acting.** Prioritize introductions, major cinematic exchanges, insults, reactions and boss encounters. Use text and expressions for secondary conversations. Cart #128 has no spoken lines. Keep all voiced dialogue readable with audio off.
 

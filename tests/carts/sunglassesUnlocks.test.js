@@ -11,7 +11,7 @@ describe("sunglasses style and unlock registry", () => {
   it("uses the new round events for the new finishes", () => {
     expect(SUNGLASSES_UNLOCKS.obsidianMirror).toMatchObject({ event: PROGRESSION_EVENTS.ROUND_COMPLETE, goal: 10 });
     expect(SUNGLASSES_UNLOCKS.hazardMirror).toMatchObject({ event: PROGRESSION_EVENTS.ROUND_WIN, goal: 5 });
-    expect(SUNGLASSES_UNLOCKS.pearlMirror).toMatchObject({ event: PROGRESSION_EVENTS.ROUND_SCORED, goal: 10 });
+    expect(SUNGLASSES_UNLOCKS.pearlMirror).toMatchObject({ event: PROGRESSION_EVENTS.ROUND_SCORED, goal: 5 });
   });
 
   it("keeps the three new palettes distinct from the existing six", () => {

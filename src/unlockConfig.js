@@ -60,7 +60,7 @@ export function resolveDevUnlockParam(search, isDev) {
 
 /**
  * Pattern unlock table. `classic` is always free.
- * @type {Record<string, { free?: boolean, event?: string, goal?: number, hint: string }>}
+ * @type {Record<string, { free?: boolean, event?: string, goal?: number, alternate?: {event: string, goal: number}, hint: string }>}
  */
 export const PATTERN_UNLOCKS = {
   classic: { free: true, hint: "Default look" },
@@ -69,33 +69,45 @@ export const PATTERN_UNLOCKS = {
   // * combo_t2 fires at comboTier 2 = SAVAGE (config.js combos table), not RAMPAGE.
   dots: { event: PROGRESSION_EVENTS.COMBO_T2, goal: 8, hint: "Reach SAVAGE 8 times" },
   waves: { event: PROGRESSION_EVENTS.COMBO_T3, goal: 5, hint: "Reach CARNAGE 5 times" },
-  bolt: { event: PROGRESSION_EVENTS.SUDDEN_DEATH_WIN, goal: 5, hint: "5 Sudden Death wins" },
-  honeycomb: { event: PROGRESSION_EVENTS.KO_VOID, goal: 10, hint: "10 KOs" },
-  diamond: { event: PROGRESSION_EVENTS.KO_NPC, goal: 15, hint: "15 NPC KOs" },
+  bolt: { event: PROGRESSION_EVENTS.SUDDEN_DEATH_WIN, goal: 3, alternate: { event: PROGRESSION_EVENTS.ROUND_WIN, goal: 12 }, hint: "3 Sudden Death wins or 12 wins" },
+  honeycomb: { event: PROGRESSION_EVENTS.KO_VOID, goal: 6, hint: "6 KOs" },
+  diamond: { event: PROGRESSION_EVENTS.KO_VOID, goal: 30, hint: "30 KOs" },
   cubes: { event: PROGRESSION_EVENTS.KO_VOID, goal: 50, hint: "50 KOs" },
 };
 
 /**
  * Sunglasses unlock table. Silver Mirror is free.
- * @type {Record<string, { free?: boolean, event?: string, goal?: number, hint: string }>}
+ * @type {Record<string, { free?: boolean, event?: string, goal?: number, alternate?: {event: string, goal: number}, hint: string }>}
  */
 export const SUNGLASSES_UNLOCKS = {
   silverMirror: { free: true, hint: "Default shades" },
   goldMirror: { event: PROGRESSION_EVENTS.KO_VOID, goal: 20, hint: "20 KOs" },
   blueMirror: { event: PROGRESSION_EVENTS.SPILL, goal: 25, hint: "Cause 25 spills" },
-  redMirror: { event: PROGRESSION_EVENTS.SUDDEN_DEATH_WIN, goal: 3, hint: "3 Sudden Death wins" },
+  redMirror: { event: PROGRESSION_EVENTS.SUDDEN_DEATH_WIN, goal: 1, alternate: { event: PROGRESSION_EVENTS.ROUND_WIN, goal: 4 }, hint: "1 Sudden Death win or 4 wins" },
   greenMirror: { event: PROGRESSION_EVENTS.UNTOUCHABLE, goal: 1, hint: "Win without spilling" },
-  purpleMirror: { event: PROGRESSION_EVENTS.KO_AGGRESSOR, goal: 5, hint: "5 Aggressor KOs" },
+  purpleMirror: { event: PROGRESSION_EVENTS.KO_AGGRESSOR, goal: 5, alternate: { event: PROGRESSION_EVENTS.KO_VOID, goal: 35 }, hint: "5 Aggressor KOs or 35 KOs" },
   obsidianMirror: { event: PROGRESSION_EVENTS.ROUND_COMPLETE, goal: 10, hint: "Finish 10 rounds" },
   hazardMirror: { event: PROGRESSION_EVENTS.ROUND_WIN, goal: 5, hint: "5 round wins" },
-  pearlMirror: { event: PROGRESSION_EVENTS.ROUND_SCORED, goal: 10, hint: "Score in 10 rounds" },
+  pearlMirror: { event: PROGRESSION_EVENTS.ROUND_SCORED, goal: 5, hint: "Score in 5 rounds" },
 };
 
 /** Custom hue slider unlock. */
 export const CUSTOM_COLOR_UNLOCK = {
-  event: PROGRESSION_EVENTS.KO_VOID,
-  goal: 40,
-  hint: "40 KOs",
+  event: PROGRESSION_EVENTS.ROUND_COMPLETE,
+  goal: 3,
+  hint: "Finish 3 rounds",
+};
+
+// Independent lifetime counters. Claw Machine uses a single completed round.
+const E = PROGRESSION_EVENTS;
+export const BASKET_UNLOCKS = {
+  "breakfast-of-champions": { title: "Most Important Win of the Day", hint: "Win a round", goals: [[E.ROUND_WIN, 1]] },
+  "clean-up": { title: "Cleanup on Aisle Five", hint: "Cause 10 spills", goals: [[E.SPILL, 10]] },
+  "rave-crew": { title: "Party Starter", hint: "Reach SAVAGE 3 times", goals: [[E.COMBO_T2, 3]] },
+  "desert-loot": { title: "Dust Collector", hint: "Score 15 KOs", goals: [[E.KO_VOID, 15]] },
+  "night-shift": { title: "Working Overtime", hint: "Finish 20 rounds", goals: [[E.ROUND_COMPLETE, 20]] },
+  "claw-machine": { title: "Collect Them All", hint: "KO all 3 opponents in one round", goals: [[E.UNIQUE_VICTIMS, 3]] },
+  jackpot: { title: "Lucky Sevens", hint: "7 wins, 7 KOs and 7 spills caused", goals: [[E.ROUND_WIN, 7], [E.KO_VOID, 7], [E.SPILL, 7]] },
 };
 
 /**

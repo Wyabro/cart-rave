@@ -228,13 +228,40 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ## H · Shift Cups
 
-**Future session.** Use the [first playable chapter](docs/planning/shift-cups-work.md#first-playable-chapter) when ready. Keep a clean profile and a copy of an existing save. Record the build, controller, difficulty, schedule, retries, chapter time and pauses. Separate temporary assets from final audio.
+**Ready locally · CAMP-01–05.** On `codex/camp04-05`, highlight Solo and select **Shift Cups** in the mode panel. Use the [test schedule and controls](src/progression/README.md#play-the-local-prototype). The prototype ends after Gary’s fight. The voices and score are temporary.
+
+1. With a controller, open the schedule, change difficulty, return and open the locker. Check focus when you return. Check the locked arcade. Use the clock to play.
+2. Knock Karen out. Beat Kevin. Select **Standings**, return to the room and find Karen’s complaint. Change paint and replay a match. Check Kevin’s paint and the four distinct name labels. Check accessories after a fall.
+3. Retry in the same place with a higher score. Check that all four finishes stay unchanged. Improve that place and check all four totals. Reload the same address and confirm the standings.
+4. Select **Free Drive**. Hit the trophy shelf, vending machine and coffee counter. Park with B. Check every trophy returns. Repeat with reduced motion.
+
+**Full chapter session.** Use the [first playable chapter](docs/planning/shift-cups-work.md#first-playable-chapter). Keep a clean profile and a copy of an existing save. Record the build, controller, difficulty, schedule, retries, chapter time and pauses.
 
 1. Watch Cart #128 arrive. Use only the controller to reach the schedule, locker, punch clock and locked arcade machine. Try free drive, topple the trophies and return to menu controls. Confirm awards return on reentry.
 2. Play five matches with Karen, Kevin and Wayne. Check three home matches, two trips and all three modes. Watch one trip, skip another during loading and check for black frames, repeated intros, lost input and sound cuts.
 3. Finish outside the top two. Replay one match. Check all four standings, rival reactions and the 10/7/4/1 table. Change difficulty and restart the game. Confirm no lost progress or duplicate rewards.
-4. Read Gary’s warnings with sound off and reduced flashes. Redirect an attack, lose a later phase, resume from its checkpoint and choose a full retry. Compare a clean win. Check the stamp and the next chapter.
-5. Equip a reward, reload and return to ordinary Solo. Check old items, saved selections and that the Cup stayed separate. Record confusing cues, jokes that lost their timing and any reason to skip a repeat.
+4. Read Gary’s warnings with sound off and reduced flashes. Return a banana. Quit in phase 2 or 3. Continue and win. Check that the no-retry stamp stays locked. Restart at phase 1 and win in one fight. Send Gary over the edge with his own banana for the second stamp.
+5. Reload. Check both stamps, the five saved results and the original Solo arena. Return to ordinary Solo. Check for four normal carts. Record confusing cues, jokes that lost their timing and any reason to skip a repeat.
+6. Check Karen’s ticket and binder, Kevin’s cans, Wayne’s scanner and Gary’s bananas, tie and gold rim. Watch their glasses during hits and falls. Check for gaps, flicker and extra frames. Review the [temporary audio](docs/planning/produce-problems-audio.md) on speakers.
+
+**Future scene check.** Use [After Hours](docs/planning/shift-cups-production.md#after-hours) as the reference. Watch the tenth loss once with sound off. Check the tie, Gary’s look at the clock and the last light. Turn sound on. Check the click, ticks, voice and distant squeak. Skip during the turn and during the line. Check the loss count, next attempt and controller focus. Repeat with reduced motion.
+
+### Locker checks · CUSTOM-01
+
+Use the packaged game or a local browser with `?devUnlocks=off`. Open Customize from the menu or the break room. Select **Equip** to apply a change. **Back** discards the preview. Use separate test profiles. Keep the original save.
+
+1. Start with a new profile. Check Groceries and seven visible basket goals. Make progress in two modes. Open an older profile and check that all eight baskets and the previous selection remain available.
+2. Finish ahead of Karen without a knockout. Check her fixed look. Knock her out and finish ahead in a single match. Check her stamp and individual parts. Try a replay that keeps the previous place.
+3. Beat Gary from a checkpoint. Select him before earning either stamp. Earn each stamp in a different fight. Check the parts and the original outfit on My Cart.
+4. Check the staff board and time card. Find the three rival goals and two boss goals. Look for accidental clues about the redacted employee. Check the controls with a physical controller.
+5. Try locked items together. Read each goal beside the cart. Check that the equipped outfit stays intact. Earn all its parts. Save a named outfit on a hook, reload and equip it again.
+6. Finish three rounds without winning. Check custom paint after round 3. Try a spectator, a quit and a repeated result. Check each [approved cosmetic goal](docs/planning/shift-cups.md#existing-unlocks) just before and at its target. Verify both routes to Red, Storm and Purple. Check the result when both routes qualify at once.
+7. Stop two Jackpot reels at 7. Leave the third at 6. Change modes and reload. Complete the last reel. Check a single permanent unlock. For Claw Machine, knock out one opponent three times. Then knock out three different opponents in one round. Only the second case qualifies.
+8. Repeat the goals as host and guest. Keep a record of which round grants each reward. Check an old profile with earned Diamond, a second with 14 bot knockouts and a new one with 29 total knockouts. Check the selected pattern and color after reload.
+
+**Chapter 1 time card.** Check the [five approved prizes](docs/planning/shift-cups.md#chapter-1-time-card) on Part-Time. Finish ahead of Kevin, change paint, then finish ahead of him again after he copies it. Check his accusation. Skip the first cut. Confirm the headset and glasses remain available. Repeat the win and check that the film does not play again. Beat Wayne away, reload and beat him at home. Check each stamp and both parts once. Repeat the goals without changing the stamp count.
+
+**Lobby.** Try four Garys and two Kevins. Check that Ready responds during an animation. Watch the seat marks and the saved looks on late join, host change and rematch.
 
 ## I · Campaign completion
 
@@ -252,6 +279,9 @@ Wyatt accepted the GAME-14 improvements on local commit `655ffefb`. Individual c
 
 Append one line per session with date, build, setup, passed IDs, failed IDs and owner.
 Return bugs to the responsible owner in [TASKS.md](TASKS.md).
+2026-12-19 · CAMP-02 / CAMP-04 / CAMP-05 · `codex/camp04-05` · [Local Chapter 1 evidence](docs/planning/shift-cups-work.md#camp-04). Five separate timed matches saved. One accelerated schedule tested checkpoint recovery. A Full-Time keyboard run earned both stamps and returned to Solo. Check balance, physical controller input and speakers with Wyatt.
+2026-12-19 · CAMP-02 / CAMP-03 · `codex/camp02-03` · Chrome, keyboard, mouse and simulated controller. Local H route passed with a controlled knockout, accelerated result and a separate legacy save. [Evidence](docs/planning/shift-cups-work.md#camp-02). Wyatt checks physical controls, readability and comfort.
+2026-12-19 · CAMP-01 / CAMP-02 · Local Chrome on `codex/camp01`. H2–3 partial. Build `index-Cy_nrbTm` completed one normal 150-second Classic match and restored its result. The accelerated three-mode run caught a stale difficulty. The corrected run passed all three settings, qualification by retry and return to Solo. Two local Friends clients and Test Drive passed isolation checks. [Evidence and open checks](docs/planning/shift-cups-work.md#camp-01). Wyatt reviews controller feel.
 2026-12-17 · GAME-13 · a101b36f · Chrome Solo Classic, 80% turning, Steady Camera. Four automated rounds reached the receipt. Human verdict pending. Wyatt reviews [combat findings](docs/planning/game-13-combat.md).
 2026-12-17 · GAME-14 · index-B-XiJKXR · Chrome Solo Classic, The Storerooms, 80% turning, Steady Camera. Named boost spill and 2× receipt passed. Local two-client ram cue checks passed 5/5. Wyatt checks human readability. Independent review open.
 2026-12-19 · CAM-01 · 056660eb · Sundial Friends High. All 13 spectator checks passed on one PC. Wyatt checks comfort. GFX-REG · 22e61858 · [Local comparisons](docs/planning/camera-arena-review.md). Codex holds the graphics patch. Sundial Medium timing remains open.

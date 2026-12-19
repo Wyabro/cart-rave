@@ -14,10 +14,15 @@
 
 ## Match rules and Shift Cups
 
-Use the [match rules guide](../src/modes/README.md) for scoring, objectives and multiplayer. The [progression guide](../src/progression/README.md) separates existing code from the proposed Cup runner.
+Use the [match rules guide](../src/modes/README.md) for scoring, objectives and multiplayer. The [progression guide](../src/progression/README.md) covers the local Cup, results and save recovery.
 
 | Solo campaign | Start here |
 |---|---|
+| First cast and rival reactions | [Cart models](../src/carts/cupCast.js), [in-match animations](../src/carts/cupActors.js) and [pose tests](../tests/carts/cupActors.test.js) |
+| Gary’s encounter | [Combat](../src/modes/garyFight.js), [host integration](../src/modes/garyRound.js), [warnings](../src/modes/garyDisplay.js) and [armor](../src/modes/garyVisuals.js) |
+| Chapter 1 scenes | [Scene playback](../src/ui/cupScene.js), [shots](../src/ui/cupShots.js), [stage](../src/levels/cupDock.js), [actors and camera](../src/ui/cupSceneView.js), [sound](../src/ui/cupSceneSound.js) and [recording sheet](planning/produce-problems-audio.md) |
+| Employee break room | [Stations](../src/ui/breakRoomScreen.js), [camera](../src/ui/breakRoomView.js), [set](../src/levels/breakRoom.js), [free drive](../src/progression/breakRoomDrive.js) and [interaction tests](../tests/ui/breakRoomScreen.test.js) |
+| Local Solo prototype | [Schedule and sessions](../src/progression/shiftCups.js), [standings](../src/progression/cupRun.js), [saves](../src/progression/cupSave.js), [memories](../src/progression/cupMemories.js), [screen](../src/ui/cupScreen.js) and [tests](../tests/progression/) |
 | Decisions, rules and rewards | [26 design decisions](planning/shift-cups.md) |
 | Character models, dialogue and boss mechanics | [Cast and encounters](planning/shift-cups-cast.md) |
 | Cinematics, spoilers, voice recordings and music | [Story and production](planning/shift-cups-production.md) |
@@ -45,6 +50,7 @@ Paths start at the repository root. The game starts in [`src/main.js`](../src/ma
 | Match rules (how a round is scored) | [`src/modes/README.md`](../src/modes/README.md) | [`src/modes/blueLightSpecial.js`](../src/modes/blueLightSpecial.js) for the zone, [`src/levels/zoneCandidates.js`](../src/levels/zoneCandidates.js) for placement, [`shared/rulesets.js`](../shared/rulesets.js) for the ids. Classic is the default — `?rules=blueLight` in Solo. |
 | Checkout Rush (local Solo) | [`src/modes/checkoutRush.js`](../src/modes/checkoutRush.js) | [Host and scoring](../src/modes/checkoutRound.js), [Cart Rave layout](../src/levels/checkoutLayout.js), [scanner and paper bags](../src/modes/checkoutArt.js), [markers and impacts](../src/modes/checkoutVisuals.js), [rules tests](../tests/modes/checkoutRush.test.js) and [visual tests](../tests/modes/checkoutVisuals.test.js). |
 | Bot goals | [`src/simulation.js`](../src/simulation.js) `pickAiTarget` | Match rules supply targets through `setAiZoneObjective` and `setAiDeliveryTarget`. |
+| Employee locker and staff portraits | [Locker](../src/ui/employeeLocker.js) and [portraits](../src/ui/employeePortrait.js) | [Chapter 1 rewards](../src/progression/staff.js), [outfits](../src/carts/customization.js), [network format](../shared/uniform.js) and [tests](../tests/progression/employeeLocker.test.js) |
 | Rewards | [`src/unlockConfig.js`](../src/unlockConfig.js) | [`src/stores/unlockStore.js`](../src/stores/unlockStore.js) and [`src/progression/roundEvents.js`](../src/progression/roundEvents.js). Check arena-specific unlocks in the catalog. |
 | Multiplayer | [`src/netcode.js`](../src/netcode.js) | [`src/netcode/p2p.js`](../src/netcode/p2p.js) carries live play. [`party/index.ts`](../party/index.ts) manages rooms. The host client decides outcomes. |
 | Desktop support | [electron/](../electron/) | [`src/utils/desktopBridge.js`](../src/utils/desktopBridge.js) connects the game to the desktop app. |

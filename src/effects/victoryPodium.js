@@ -1,3 +1,4 @@
+import { rankPodiumSlots } from "../scoring/podiumOrder.js";
 import { MathUtils } from "three";
 import { playSfx, stopSfx } from "../audioManager.js";
 import { PODIUM_WINNER_CAM_MS, presentVictoryStage } from "../camera.js";
@@ -11,15 +12,6 @@ import { buildPodiumStage } from "./podiumStage.js";
 const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 const NOTES = [.33, .52, .71, .90, 1.38, 1.444, 1.508, 1.572, 1.636, 1.7, 1.764, 1.828];
 const REVEAL = .33;
-
-// The host can award a sudden-death win to a cart with fewer points.
-export function rankPodiumSlots(winner, scores) {
-  return [0, 1, 2, 3].sort((a, b) => {
-    if (a === winner) return -1;
-    if (b === winner) return 1;
-    return (scores?.[b] ?? 0) - (scores?.[a] ?? 0) || a - b;
-  });
-}
 
 export function createVictoryPodium(scene, camera, arena, winner, localIndex, fromReplay = false) {
   if (!scene?.isScene || !camera?.userData?.followState) return null;

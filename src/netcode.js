@@ -26,6 +26,7 @@ import { UnlockTracker } from "./stores/unlockStore.js";
 import { FREE_LEVEL } from "./unlockConfig.js";
 import { getCurrentLevelId } from "./levels/levelManager.js";
 import { getActiveRulesetId } from "./modes/ruleset.js";
+import { getCupMatch, getCupTraits } from "./progression/shiftCups.js";
 import { clamp } from "./utils.js";
 import { playCartDeath } from "./audioManager.js";
 import { recordDiagEvent } from "./utils/diagnostics.js";
@@ -38,6 +39,7 @@ import { getQualityTier } from "./utils/qualityMode.js";
 import { STORAGE_KEYS, storageGet, storageSet } from "./utils/storage.js";
 import { HOST_MIGRATION_COOLDOWN_MS, PROTOCOL_VERSION } from "../shared/protocol.js";
 import { MAX_QUICKPLAY_SHARDS, isQuickplayRoom } from "../shared/roomCodes.js";
+import { normalizeUniform } from "../shared/uniform.js";
 import { assignNpcBaskets, isGlbBasket } from "../shared/baskets.js";
 import {
   setPendingSpillEventId,
@@ -347,6 +349,7 @@ export function slotsFingerprint(slots) {
       + `:${s.lookHex ?? ""}`
       + `:${s.patternId ?? ""}`
       + `:${s.sunglassesStyle ?? ""}`
+      + `:${s.uniform ?? ""}`
       + `:${s.basketId ?? ""}`
       + `:${s.isReady ? 1 : 0}`
       + `:${s.isPlayReady ? 1 : 0}`;
@@ -3323,8 +3326,8 @@ function applyHostMigration(msg) {
  */
 export function sendColorPick(color) {
   if (!partySocket || partySocket.readyState !== WebSocket.OPEN) return;
-  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId } = loadPlayerCustomization();
-  partySocket.send(JSON.stringify({ type: MSG.colorPick, color, lookHex, patternId, sunglassesStyle, basketId }));
+  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId, uniform } = loadPlayerCustomization();
+  partySocket.send(JSON.stringify({ type: MSG.colorPick, color, lookHex, patternId, sunglassesStyle, basketId, uniform }));
 }
 
 /**
@@ -3377,20 +3380,21 @@ export function sendHostPresent({ retry = true } = {}) {
 /** Pushes updated cosmetics to the server (Customize menu mid-session). */
 export function syncCartLookToServer() {
   if (!partySocket || partySocket.readyState !== WebSocket.OPEN) return;
-  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId } = loadPlayerCustomization();
-  partySocket.send(JSON.stringify({ type: MSG.cartLook, lookHex, patternId, sunglassesStyle, basketId }));
+  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId, uniform } = loadPlayerCustomization();
+  partySocket.send(JSON.stringify({ type: MSG.cartLook, lookHex, patternId, sunglassesStyle, basketId, uniform }));
 }
 
 /** Solo / offline path: patch cosmetics on the local human slot in netSlots. */
 export function syncLocalSlotLookHex() {
   if (!youConnId) return;
-  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId } = loadPlayerCustomization();
+  const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId, uniform } = loadPlayerCustomization();
   const idx = strictSlotIndexForConn(youConnId);
   if (idx < 0 || !netSlots[idx]) return;
   netSlots[idx].lookHex = lookHex;
   netSlots[idx].patternId = patternId;
   netSlots[idx].sunglassesStyle = sunglassesStyle;
   netSlots[idx].basketId = basketId;
+  netSlots[idx].uniform = uniform;
 }
 
 /**
@@ -3442,6 +3446,8 @@ export function initNetcode(roomOverride) {
     youConnId = modeAtConnect === "testdrive" ? "local-testdrive-player" : "local-solo-player";
     hostId = youConnId;
     setAuthorityMode(true);
+    // Local rooms get no hello to replace the previous room's difficulty.
+    adoptRoomAiDifficultyAsHost(modeAtConnect);
 
     let savedUsername = (storageGet(STORAGE_KEYS.username) || "").trim();
     if (!savedUsername) {
@@ -3449,31 +3455,56 @@ export function initNetcode(roomOverride) {
       storageSet(STORAGE_KEYS.username, savedUsername);
     }
     const colorToSend = resolveServerColorPick();
-    const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId } = loadPlayerCustomization();
+    const { hex: lookHex, pattern: patternId, sunglassesStyle, basketId, uniform } = loadPlayerCustomization();
 
-    if (modeAtConnect === "testdrive") {
+    const boss = modeAtConnect === "solo" && getCupMatch()?.boss === "gary";
+    if (modeAtConnect === "testdrive" || boss) {
       netSlots = declashNpcSlotColors([
-        { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle, basketId },
-        { slotId: 1, kind: "empty", connId: null, name: "", color: "blue" },
+        { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle, basketId, uniform },
+        boss ? { slotId: 1, kind: "npc", connId: null, name: "Gary", color: "green" }
+          : { slotId: 1, kind: "empty", connId: null, name: "", color: "blue" },
         { slotId: 2, kind: "empty", connId: null, name: "", color: "green" },
         { slotId: 3, kind: "empty", connId: null, name: "", color: "yellow" },
       ]);
+      if (boss) Object.assign(netSlots[1], { cupPaint: 0x008458, cupStyle: "goldMirror", cupPattern: "classic", basketId: "groceries" });
     } else {
-      const npcNames = callbacks.getInitialNpcNames();
+      const cup = getCupMatch();
+      const npcNames = cup ? ["", "Karen", "Kevin", "Wayne"] : callbacks.getInitialNpcNames();
       // * Shuffled NPC colors per session (mirrors the server-side slot shuffle) —
       // * declashNpcSlotColors still resolves any clash with the human's pick.
-      const npcColors = ["blue", "green", "yellow"];
-      for (let i = npcColors.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [npcColors[i], npcColors[j]] = [npcColors[j], npcColors[i]];
+      const npcColors = cup ? ["pink", "blue", "neonOrange"] : ["blue", "green", "yellow"];
+      if (cup) {
+        // Keep each rival's label stable, even after Kevin copies the player's paint.
+        const reserved = id => id === colorToSend || CART_COLORS[id].hex === lookHex;
+        const spare = PALETTE.filter(id => !npcColors.includes(id) && !reserved(id));
+        npcColors.forEach((id, i) => { if (reserved(id)) npcColors[i] = spare.shift(); });
+      } else {
+        for (let i = npcColors.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [npcColors[i], npcColors[j]] = [npcColors[j], npcColors[i]];
+        }
       }
       netSlots = declashNpcSlotColors([
-        { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle, basketId },
+        { slotId: 0, kind: "human", connId: youConnId, name: savedUsername, color: colorToSend, lookHex, patternId, sunglassesStyle, basketId, uniform },
         { slotId: 1, kind: "npc", connId: null, name: npcNames[1], color: npcColors[0] },
         { slotId: 2, kind: "npc", connId: null, name: npcNames[2], color: npcColors[1] },
         { slotId: 3, kind: "npc", connId: null, name: npcNames[3], color: npcColors[2] },
       ]);
-      assignNpcBaskets(netSlots);
+      if (cup) {
+        // Local roster only. Kevin copies the frame, never the player's HUD identity.
+        const { imitation } = getCupTraits();
+        // Burgundy enamel is character paint. The HUD stays on the shared neon palette.
+        Object.assign(netSlots[1], { cupPaint: 0xb53151, cupStyle: "goldMirror", cupPattern: "diamond", basketId: "groceries" });
+        Object.assign(netSlots[2], {
+          cupPaint: imitation >= 1 ? lookHex : null,
+          cupPattern: imitation >= 2 ? patternId : "checker",
+          cupStyle: imitation >= 3 ? sunglassesStyle : "blueMirror",
+          basketId: imitation >= 4 ? basketId : "rave-crew",
+        });
+        Object.assign(netSlots[3], { cupStyle: "silverMirror", cupPattern: "stripes", basketId: "clean-up" });
+      } else {
+        assignNpcBaskets(netSlots);
+      }
     }
 
     callbacks.markFirstHelloReceived();
@@ -3921,7 +3952,8 @@ export function initNetcode(roomOverride) {
           return (old?.lookHex ?? null) !== (s?.lookHex ?? null)
             || (old?.patternId ?? null) !== (s?.patternId ?? null)
             || (old?.sunglassesStyle ?? null) !== (s?.sunglassesStyle ?? null)
-            || (old?.basketId ?? null) !== (s?.basketId ?? null);
+            || (old?.basketId ?? null) !== (s?.basketId ?? null)
+            || normalizeUniform(old?.uniform) !== normalizeUniform(s?.uniform);
         });
 
         const kindsChanged = merged.some(
@@ -4368,6 +4400,8 @@ export function adoptRoomAiDifficultyAsHost(mode) {
     const params = new URLSearchParams(window.location.search);
     if (params.get("room") === "solo") resolved = normalizeDifficulty(params.get("difficulty"), resolved);
   }
+  const cup = mode === "solo" && getCupMatch();
+  if (cup) resolved = normalizeDifficulty(cup.difficulty, resolved);
   authoritativeRoomAiDifficulty = resolved;
   setActiveAiDifficulty(resolved);
 }

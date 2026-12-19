@@ -1,8 +1,8 @@
 # Shift Cups · Solo campaign decisions
 
-**CAMP-00 · December 19, 2026 · Design agreed with Wyatt. Implementation pending.** Spoilers through the secret ending.
+**CAMP-00 · December 19, 2026 · Design agreed with Wyatt.** The local CAMP-01–05 prototype covers Cart #128’s arrival through the first boss. Spoilers through the secret ending.
 
-Start with [the work order](shift-cups-work.md) for the next build. Use [the cast](shift-cups-cast.md) for art, animation, combat and character lines. Use [story and production](shift-cups-production.md) for scripts, travel, audio and the reveal. [Current code and proposed saves](../../src/progression/README.md) live separately.
+Start with [the work order](shift-cups-work.md) for the next build. Use [the cast](shift-cups-cast.md) for art, animation, combat and character lines. Use [story and production](shift-cups-production.md) for scripts, travel, audio and the reveal. See [current code and saves](../../src/progression/README.md).
 
 A new shopping cart accidentally enters a deadly serious retail championship. The player learns to drive, makes enemies, wins a trophy and uncovers a corporate conspiracy. The cart attendant wants to go home.
 
@@ -59,8 +59,8 @@ The parking lot is a special encounter. It adds no public arena or multiplayer s
 
 1. Play five matches across Classic, Blue Light Special and Checkout Rush. Each chapter has three home matches and two away. The full championship has 30 regular matches and six home bosses.
 2. Give first through fourth place **10 / 7 / 4 / 1** Cup points. Keep knockouts, zone points and banked groceries as separate match statistics. A normal four-place match awards 22 points in total.
-3. After five matches the top two qualify. Let the player improve any individual result from the schedule. Never require a full chapter restart. Show the effect on all four standings. See [proposed tie and retry handling](shift-cups-work.md#decisions-still-open).
-4. After a boss phase, save a checkpoint. On defeat, offer a phase retry or a voluntary restart of the fight. Remember the loss for dialogue. Track no-retry victories separately from normal wins.
+3. After five matches the top two qualify. Let the player replay any finished match. A better place replaces the result for all four carts. A tie or worse place keeps the previous result. Never require a full chapter restart. Show the effect on all four standings. See the [prototype tie rules](../../src/progression/README.md#follow-a-result).
+4. After a boss phase, save a checkpoint. On defeat, offer a phase retry or a voluntary restart of the fight. Remember the loss for dialogue. Quitting keeps the checkpoint. Wyatt confirmed that the no-retry stamp requires one uninterrupted win from phase 1. A full restart gives a fresh chance. A pause alone does not count as a retry.
 5. Save progress across restarts. Keep earned items, memories, challenge credit and accepted results distinct. Returning to ordinary Solo or Friends must leave the championship intact.
 
 **First schedule pitch.** Keep the travel and modes. Verify the available arenas before building it.
@@ -74,7 +74,7 @@ The parking lot is a special encounter. It adds no public arena or multiplayer s
 | 5 | Home · The Storerooms | Checkout Rush |
 | Finale | Home · The Storerooms | Gary |
 
-Checkout Rush currently has a separate Cart Rave Solo prototype. Matches 4 and 5 need additional arena support. A first rules test can put Checkout Rush on Cart Rave, Classic on Night Shift and Blue Light at home. Record that substitution. Keep the final schedule open for playtesting.
+The local CAMP-01 test uses Checkout Rush on Cart Rave for match 3, Classic on Night Shift for match 4 and Blue Light at home for match 5. The draft above needs Checkout Rush support on two more arenas. Keep the final schedule open for playtesting.
 
 **Occasional event ideas.** Fragile Goods increases spill risk with cargo. Double Coupons doubles scoring during announced windows. Clearance Sale escalates grocery drops. Closing Time proposed shorter, intense matches. The game has a shared 150-second rule. Keep that rule. Test a closing rush within the round if Wyatt chooses this event. These modifiers stay distinct from optional Friends Specials.
 
@@ -94,6 +94,8 @@ Raise the challenge across chapters on all three settings. Let players switch be
 
 Give the player a corporate loyalty card. Stamp it with a physical punch animation and sound. Show the goal, the action that counted and the next reward. Give each chapter **five** distinct stamps. Repeating a success must never add a second copy.
 
+**Stamp allocation.** Each chapter has one personal challenge for Karen, one for Kevin, one for the local rival and two for the boss. Karen and Kevin return with different jokes, challenges and rewards in each chapter. Track each stamp by chapter and challenge. Award their full looks only once. The six cards contain all 30 stamps. Derg’s encounter adds no requirement to these cards.
+
 | Condition | Result | Status |
 |---|---|---|
 | 5 / 10 / 15 | Exclusive pattern / basket collection / golden employee badge | Reward pitches |
@@ -107,31 +109,106 @@ A player can finish the championship below 24, return to earlier matches and rea
 
 **Challenge pitches**
 
-- **Produce Liability** — Knock Gary out with his own banana.
+- See the [approved Chapter 1 time card](#chapter-1-time-card) for Produce Liability and Perfect Attendance.
 - **Employee Discount** — Steal ten groceries from one rival.
 - **Clean Record** — Defeat Earl without entering a searchlight.
 - **OSHA Violation** — Knock out three opponents with one collision. Prove this is possible before assigning it.
-- Celebrate a boss win without retries. **Unpaid Overtime** (beat Derg without boost) belongs after discovery. Keep all 30 chapter stamps obtainable before Derg.
+- **Unpaid Overtime** (beat Derg without boost) belongs after discovery. Keep all 30 chapter stamps obtainable before Derg.
 
 ## Customize and the Employee Directory
 
 Preserve existing unlocks, a starter basket and the player’s normal cart. All **15** opponents (eight rivals and seven bosses) have collectible components and a full playable appearance with their face, signature cargo and animations. Keep competitive handling, visibility, mass and hitboxes consistent. A playable boss wears a scaled cosmetic version. It has no campaign powers. Derg’s full cart always uses the special rule above.
 
-| Proposed area | Contents |
+**Confirmed for CUSTOM-01.** Open Customize at the employee locker. Show the player’s cart on a rotating platform. Give the player three places to look. Keep the Directory inside Customize. Keep the break room simple.
+
+**My Cart and employee looks.** Only My Cart can mix parts. A full character has a fixed outfit, face, cargo and animations. Selecting Gary gives the player Gary’s complete look, including the tie. It does not put a separate tie in the player’s locker. Return to My Cart to use individual items earned through challenges. Preserve the player’s own cart when switching.
+
+| Place | Player action |
 |---|---|
-| My Cart | Colors, materials, foil, patterns, wheels, handles, accessories and sunglasses. Consider saved presets. |
-| Employee Directory | Rotate a 3D model. Inspect employee photo, biography, relationship history, animations, cosmetics and unlock goals. Use silhouettes for locked employees. Completely redact Derg until discovery, including previews and hints. |
-| Cargo | Basket collections, character cargo and cosmetic spill effects. |
-| Identity | Titles, badges, profile cards and victory poses. |
-| Rewards | Stamp card, achievements, missing items and collection progress. |
+| Locker | Try parts on the rotating cart. Save owned combinations as named outfits on locker hooks. |
+| Staff board | Open the Employee Directory. Rotate the 3D cart. Inspect the photo, biography, history with the player, animations, cosmetics and unlock goals. Use silhouettes for locked employees. Completely redact Derg until discovery, including previews and hints. |
+| Time card | Check rewards, stamp progress and missing items. |
 
-The Directory belongs inside Customize. Keep the break room simple. The five-area layout is a proposal. Today the four tabs are Color, Sunglasses, Pattern and Basket. See [implementation boundaries](shift-cups-work.md#custom-01).
+**Try before earning.** Preview any visible part, including locked items. Show its unlock goal beside the cart. For example, try Karen’s glasses with Gary’s tie. Keep the equipped outfit unchanged during preview. Save a named outfit on a locker hook only when the player owns every part. The redacted employee’s parts, requirements and previews stay hidden until discovery.
 
-**Earning proposal.** Award a rival accessory the first time the player beats that rival, basket and cargo for the chapter, and a full look for a personal challenge. Boss mastery earns full boss looks. Consider a collector reward for all personal challenges. Decide how these overlap with the 30 stamps, especially for the two recurring rivals. Preserve the existing eight collections. Set their precise goals during tests.
+**Still to place.** The existing editor has Color, Sunglasses, Pattern and Basket. The earlier proposal also covered materials, foil, wheels, handles, accessories, cargo, cosmetic spill effects, titles, badges, profile cards, poses and achievements. See [implementation boundaries](shift-cups-work.md#custom-01).
+
+**Confirmed Chapter 1 unlocks.** A full look lets the player select that employee. A separate part lets the player put an item on their own cart. A single result can meet both conditions.
+
+| Employee | Full look | Separate parts for My Cart |
+|---|---|---|
+| Gary | Defeat Gary once. A checkpoint win counts. | Each of Gary’s two stamps gives parts. A player can earn the stamps in separate fights. |
+| Karen | Finish ahead of Karen in a Cup match. | Knock her out and finish ahead of her in the same match. |
+| Kevin | Finish ahead of Kevin in a Cup match. | Finish ahead of him after he starts copying your paint. |
+| Wayne | Finish ahead of Wayne in a Cup match. | Finish ahead of him at home and away. |
+
+Use the match finish for regular rivals. A player can earn multiple rivals with one win. Keep the best-place rule for the championship table separate from unlock progress. Derg keeps his special rule.
 
 **Wardrobe examples.** Try Gary’s glasses, Earl’s cap, Deborah’s wheels or Rusty’s hat on an ordinary cart. Pair Karen’s binder with Kevin’s sponsor stickers. For each full look, preserve the character’s idle animation and distinctive cargo. Keep the source of each item visible in the Directory.
 
-**Lobby scenes.** Let the equipped characters trigger short interactions. Four Garys can straighten their ties together. Wayne counts Gary’s bananas. Karen and The Auditor produce ever longer documents. Deborah fixes Rusty’s hat. Two Kevins mirror each other. Ethel and Derg share a knowing nod. Keep players able to ready up, change carts and start a round throughout.
+### Chapter 1 time card
+
+**Approved by Wyatt.** All five stamp names, conditions and prizes are set for Produce Problems.
+
+| Stamp | Goal | Parts for My Cart |
+|---|---|---|
+| Karen · Complaint Denied | Knock Karen out and finish ahead of her in the same match. | Cat-eye glasses and the TAKE A NUMBER dispenser |
+| Kevin · Identity Theft | Finish ahead of Kevin after he starts copying your paint. | Headset and sports glasses |
+| Wayne · Stock Transfer | Finish ahead of Wayne at home and away. | Scanner and parcel cargo |
+| Gary · Perfect Attendance | Win from phase 1 in one uninterrupted fight. | Gold glasses and tie |
+| Gary · Produce Liability | Knock Gary out with his own banana. | Banana crate and gold rim |
+
+Count the outfit Kevin wore when the match started. The first win that makes him copy the paint cannot also earn Identity Theft. When the player earns the stamp, [Kevin accuses the player of identity theft](shift-cups-cast.md#kevin). Keep Wayne’s home and away finishes across matches and retries. Both of Karen’s conditions must occur in the same match. Check the challenge difficulty on Part-Time. A collector reward for completing all personal challenges remains a proposal.
+
+### Basket collections
+
+**Confirmed access.** Preserve all eight baskets for existing players, including their equipped basket. New players start with Groceries. Each other basket has a permanent goal across modes. Show the goal and progress beside the preview. Keep these goals separate from the 30 campaign stamps.
+
+**Approved goals for new players.** Start counting all seven from the first round. Allow any order, difficulty and arena. No streak, real-world time limit or random draw. Wyatt confirmed the three independent Jackpot reels. Other locker presentation details are suggestions.
+
+| Basket | Challenge | Goal | Locker detail |
+|---|---|---|---|
+| Breakfast of Champions | Most Important Win of the Day | Win your first round. | Print a breakfast voucher with the win. |
+| Clean Up | Cleanup on Aisle Five | Cause 10 opponent spills. | Mark off one wet floor sign per spill. |
+| Rave Crew | Party Starter | Reach SAVAGE three times. | Four of the twelve dancers join the party each time. |
+| Desert Loot | Dust Collector | Score 15 knockouts. | Fill a row of five cactus marks three times. |
+| Night Shift | Working Overtime | Finish 20 rounds. | Punch one time slip per round, any time of day. |
+| Claw Machine | Collect Them All | Knock out all three opponents in the same round. | Show one plush for each different opponent. Repeats do not fill another spot. |
+| Jackpot | Lucky Sevens | Earn 7 wins, 7 knockouts and 7 spills caused. | Stop each reel at 7. The totals carry across rounds. |
+
+The Claw Machine tracks a single round. The other goals accumulate across rounds. Earned baskets stay unlocked. The optional 10-stamp campaign basket would be an additional collection.
+
+### Existing unlocks
+
+**Approved custom paint.** Finish 3 rounds in total. All three can be losses. Count completed rounds already on file. Keep the color slider available after the first grant. A player who has already unlocked it keeps it. The [current game](../../src/unlockConfig.js) still requires 40 knockouts.
+
+**Six approved changes.** Keep all earned items, the equipped outfit and lifetime totals. Apply earlier goals to saved progress. Keep rotating daily and weekly challenges separate.
+
+| Item | Current goal | Approved goal | Reason |
+|---|---|---|---|
+| Pearl glasses | Score in 10 rounds | Score in 5 rounds | Reward scoring before the 10-round Obsidian prize. |
+| Orbit pattern | 10 knockouts | 6 knockouts | Give players an early pattern before Desert Loot. |
+| Red glasses | 3 Sudden Death wins | 1 Sudden Death win or 4 wins total | Reward the first tiebreaker. A player can also earn Red without a tie. |
+| Storm pattern | 5 Sudden Death wins | 3 Sudden Death wins or 12 wins total | Keep a later prize for winning close games. |
+| Diamond pattern | 15 bot knockouts | 30 knockouts against any opponents | Separate it from Desert Loot and include rooms with human players only. |
+| Purple glasses | 5 Aggressor bot knockouts | 5 Aggressor bot knockouts or 35 knockouts total | Keep the shortcut for targeting aggressive bots. Allow progress against humans. |
+
+**Suggested presentation and save rules.** Show all items earned in the same match on one receipt. For a goal with two routes, show both totals. Grant the item once when either route qualifies. For Diamond, let an existing profile with partial bot progress finish its original 15-bot goal too. Never make a player with 14 of 15 start over.
+
+**Keep these goals in the first test.**
+
+| Group | Items and goals |
+|---|---|
+| Starter items | Classic, Stripes and Checker patterns, Silver glasses, the standard palette and Groceries |
+| Patterns | Circuit at 8 SAVAGE combos, Waves at 5 CARNAGE combos, Cubes at 50 knockouts |
+| Glasses | Hazard at 5 wins, Obsidian at 10 rounds, Gold at 20 knockouts, Blue at 25 spills caused, Green for winning without spilling or falling |
+| Solo arenas | Start on Sundial Station. Finish one round on each arena in order to open The Storerooms, Cart Rave, Night Shift and Red Rock Rim. Keep invite access. |
+
+Use the [names from the locker](../../src/carts/cartPatternConfig.js) on the receipt. Preserve the saved IDs `dots`, `bolt` and `honeycomb` for Circuit, Storm and Orbit. Keep standard Gold glasses and Gary’s signature glasses distinct. See the [test histories and save checks](shift-cups-work.md#custom-01).
+
+### Lobby scenes
+
+Let the equipped characters trigger short interactions. Four Garys can straighten their ties together. Wayne counts Gary’s bananas. Karen and The Auditor produce ever longer documents. Deborah fixes Rusty’s hat. Two Kevins mirror each other. Ethel and Derg share a knowing nod. Keep players able to ready up, change carts and start a round throughout.
 
 ## Employee break room
 

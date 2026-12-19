@@ -134,6 +134,7 @@ export function createMenuCartShowcase({ getMenuVisible }) {
     preview.setColor(look.hex);
     preview.setPattern(look.pattern);
     preview.setSunglassesStyle(look.sunglassesStyle, { rebuild: preview.cartGroup != null });
+    preview.setUniform?.(look.uniform);
     preview.setBasket?.(look.basketId);
   }
 

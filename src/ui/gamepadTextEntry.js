@@ -1,6 +1,6 @@
 const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM0123456789"];
 
-/** @type {{ title: string, value: string, maxLength: number, normalize?: (value: string) => string, onSubmit: (value: string) => boolean, returnFocus: HTMLElement|null }|null} */
+/** @type {{ title: string, value: string, maxLength: number, error?: string, normalize?: (value: string) => string, onSubmit: (value: string) => boolean, returnFocus: HTMLElement|null }|null} */
 let activeEntry = null;
 
 function elements() {
@@ -35,13 +35,13 @@ function runAction(action) {
     const value = activeEntry.normalize ? activeEntry.normalize(activeEntry.value) : activeEntry.value;
     if (activeEntry.onSubmit(value)) { close(); return; }
     const { error } = elements();
-    if (error) { error.textContent = "BAD CODE — TRY AGAIN"; error.hidden = false; }
+    if (error) { error.textContent = activeEntry.error ?? "BAD CODE — TRY AGAIN"; error.hidden = false; }
     return;
   } else { close(); return; }
   renderValue();
 }
 
-/** @param {{ title: string, value: string, maxLength: number, normalize?: (value: string) => string, onSubmit: (value: string) => boolean }} entry */
+/** @param {{ title: string, value: string, maxLength: number, error?: string, normalize?: (value: string) => string, onSubmit: (value: string) => boolean }} entry */
 export function openGamepadTextEntry(entry) {
   const { overlay, title, value, keys } = elements();
   if (!overlay || !title || !value || !keys) return;

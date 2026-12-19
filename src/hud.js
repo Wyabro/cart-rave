@@ -32,6 +32,7 @@ import {
   getRoomRuleset,
   hostSetRoomRuleset,
 } from "./netcode.js";
+import { lobbyPortrait } from "./ui/employeePortrait.js";
 import { orderLobbyRosterRows } from "./ui/lobbyRosterOrder.js";
 import { normalizeDifficulty, DEFAULT_SOLO, getActiveAiDifficulty } from "./aiDifficulty.js";
 import { getRoundClockNowMs, getRoundRemainingMs } from "./roundClock.js";
@@ -1788,7 +1789,7 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
 
     const info = isEmpty ? null : emblemForSlot(slot);
     if (info) {
-      if (cell.emblem.dataset.icon !== info.icon) {
+      if (!lobbyPortrait(cell.emblem, slot, netSlots, seat) && cell.emblem.dataset.icon !== info.icon) {
         cell.emblem.dataset.icon = info.icon;
         cell.emblem.innerHTML = svgIcon(info.icon, { label: info.label });
       }
