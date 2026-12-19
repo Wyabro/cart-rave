@@ -450,10 +450,10 @@ export function createSlickrockRockTsl(srcMat, opts) {
       const world = modelWorldMatrix.mul(vec4(positionLocal,1));
       const view = cameraViewMatrix.mul(world);
       const clip = cameraProjectionMatrix.mul(view);
-      const screen = clip.xy.div(max(clip.w,.01));
-      const wave = sin(screen.x.mul(75).add(screen.y.mul(28)).add(heat.x.mul(3)))
-        .add(sin(screen.x.mul(149).sub(screen.y.mul(61)).sub(heat.x.mul(4))).mul(.55));
-      const offset = heat.y.mul(smoothstep(95,220,view.z.negate())).mul(clip.w).mul(.005).mul(wave);
+      const rock = world.xyz;
+      const wave = sin(dot(rock,vec3(.16,.23,.11)).add(heat.x.mul(.85)))
+        .add(sin(dot(rock,vec3(-.21,.31,.17)).sub(heat.x.mul(1.1))).mul(.25));
+      const offset = heat.y.mul(smoothstep(95,220,view.z.negate())).mul(clip.w).mul(.0012).mul(wave);
       return positionLocal.add(vec3(0,offset.div(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y),0));
     })();
   }

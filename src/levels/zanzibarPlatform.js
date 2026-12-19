@@ -3461,6 +3461,9 @@ function buildSeascape(scene, circumR, booth) {
   const skyTex = buildSkyTexture();
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
   const sky = new THREE.Mesh(skyGeo, skyMat);
+  // The ocean corners extend outside the dome. Never let the dome cut the horizon.
+  skyMat.depthWrite = false;
+  sky.renderOrder = -1000;
   sky.name = "sundial-sky";
   group.add(sky);
   ownedGeometries.push(skyGeo);
@@ -3806,7 +3809,7 @@ function buildSeascape(scene, circumR, booth) {
     const gateGeo = buildSundialOrbitalGateGeometry();
     const gateMap = buildCoastalFinish("weathering");
     ownedTextures.push(gateMap);
-    const gateTint = new Float32Array(gateGeo.attributes.position.count * 4);
+    const gateTint = new Float32Array(gateGeo.attributes.position.count * 3);
     const seaMist = new THREE.Color(0xe17952);
     const steel = new THREE.Color();
     for (let i = 0; i < gateGeo.attributes.position.count; i++) {
@@ -3814,16 +3817,14 @@ function buildSeascape(scene, circumR, booth) {
       const a = Math.atan2(p.getY(i), p.getX(i));
       steel.setHex(p.getZ(i) > 2.35 ? 0xf69c56 : 0x79465b);
       steel.multiplyScalar(0.78 + 0.3 * gateGeo.attributes.normal.getY(i) + 0.17 * Math.cos(a * 24));
-      // The gate origin sits ten metres above the water. Let the actual
-      // horizon show through the lower steel while keeping the crown solid.
+      // The gate origin sits ten metres above the water. Tint solid steel so the ocean depth test resolves the waterline.
       const height = p.getY(i) + 10;
       steel.lerp(seaMist, 1 - THREE.MathUtils.smoothstep(height, 0, 26));
-      steel.toArray(gateTint, 4 * i);
-      gateTint[4 * i + 3] = THREE.MathUtils.smoothstep(height, 0, 24);
+      steel.toArray(gateTint, 3 * i);
     }
-    gateGeo.setAttribute("color", new THREE.BufferAttribute(gateTint, 4));
+    gateGeo.setAttribute("color", new THREE.BufferAttribute(gateTint, 3));
     const gateMat = new THREE.MeshBasicMaterial({
-      map: gateMap, vertexColors: true, transparent: true, fog: false,
+      map: gateMap, vertexColors: true, fog: false,
     });
     ownedGeometries.push(gateGeo);
     ownedMaterials.push(gateMat);
@@ -3891,38 +3892,27 @@ function buildSeascape(scene, circumR, booth) {
       fog: false,
       depthWrite: false,
     });
-    // Feather the waterfront into the sunset. Keep upper floors opaque.
-    let cityMatFinal = /** @type {any} */ (cityMat);
+    // Solid facades resolve against the ocean. Only window lights fade.
+    winMat.polygonOffset = true;
+    winMat.polygonOffsetUnits = -2;
     let winMatFinal = /** @type {any} */ (winMat);
     if (webGpuTsl?.createSundialWaterfrontMistTsl) {
-      cityMat.transparent = true;
-      cityMat.alphaTest = 0.01;
-      winMat.polygonOffset = true;
-      winMat.polygonOffsetUnits = -2;
-      cityMatFinal = webGpuTsl.createSundialWaterfrontMistTsl(cityMat);
       winMatFinal = webGpuTsl.createSundialWaterfrontMistTsl(winMat);
-      cityMat.dispose();
       winMat.dispose();
     } else {
-      for (const mat of [cityMat, winMat]) {
-        mat.onBeforeCompile = shader => {
-          shader.vertexShader = "varying vec2 coast;\n" + shader.vertexShader.replace("#include <begin_vertex>",
-            "#include <begin_vertex>\ncoast = position.xy;");
-          shader.fragmentShader = "varying vec2 coast;\n" + shader.fragmentShader.replace("#include <opaque_fragment>",
-            `float mist = smoothstep(-1.0, 19.0, coast.y + 3.1*sin(coast.x*0.18) + 1.7*cos(coast.x*0.37));
-            diffuseColor.a *= mist;
-            #include <opaque_fragment>`);
-        };
-      }
-      cityMat.transparent = true;
-      cityMat.alphaTest = 0.01;
-      winMat.polygonOffset = true;
-      winMat.polygonOffsetUnits = -2;
+      winMat.onBeforeCompile = shader => {
+        shader.vertexShader = "varying vec2 coast;\n" + shader.vertexShader.replace("#include <begin_vertex>",
+          "#include <begin_vertex>\ncoast = position.xy;");
+        shader.fragmentShader = "varying vec2 coast;\n" + shader.fragmentShader.replace("#include <opaque_fragment>",
+          `float mist = smoothstep(-1.0, 19.0, coast.y + 3.1*sin(coast.x*0.18) + 1.7*cos(coast.x*0.37));
+          diffuseColor.a *= mist;
+          #include <opaque_fragment>`);
+      };
     }
     ownedGeometries.push(silhouetteGeo, windowGeo);
-    cityMatFinal.userData.stationCoast = winMatFinal.userData.stationCoast = true;
-    ownedMaterials.push(cityMatFinal, winMatFinal);
-    cityGroup.add(new THREE.Mesh(silhouetteGeo, cityMatFinal));
+    cityMat.userData.stationCoast = winMatFinal.userData.stationCoast = true;
+    ownedMaterials.push(cityMat, winMatFinal);
+    cityGroup.add(new THREE.Mesh(silhouetteGeo, cityMat));
     cityGroup.add(new THREE.Mesh(windowGeo, winMatFinal));
 
     const beaconGeo = new THREE.BufferGeometry();

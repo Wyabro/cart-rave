@@ -806,10 +806,10 @@ export function dressCanyon(root, ctx) {
       if (canyonWall) {
         shader.vertexShader = "uniform vec2 uHeat;\n" + shader.vertexShader.replace("#include <project_vertex>", `
           #include <project_vertex>
-          vec2 screen = gl_Position.xy / max(gl_Position.w, .01);
-          float wave = sin(screen.x*75.+screen.y*28.+uHeat.x*3.)
-            + .55*sin(screen.x*149.-screen.y*61.-uHeat.x*4.);
-          gl_Position.y += uHeat.y*smoothstep(95.,220.,-mvPosition.z)*gl_Position.w*.005*wave;
+          vec3 rock = (modelMatrix * vec4(transformed, 1.)).xyz;
+          float wave = sin(dot(rock, vec3(.16,.23,.11))+uHeat.x*.85)
+            + .25*sin(dot(rock, vec3(-.21,.31,.17))-uHeat.x*1.1);
+          gl_Position.y += uHeat.y*smoothstep(95.,220.,-mvPosition.z)*gl_Position.w*.0012*wave;
         `);
       }
       shader.fragmentShader = `uniform vec2 uHeat;
