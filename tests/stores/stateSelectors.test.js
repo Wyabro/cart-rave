@@ -2,8 +2,7 @@
 // * enumerates hover/press/focus rules from the LIVE CSSOM rather than a hand-written list,
 // * so a parser bug does not fail loudly — it silently drops selectors from the sweep and
 // * every remaining check still goes green. These cases are therefore the REAL selector
-// * strings from src/**/*.css, not invented ones, plus the two functional-pseudo forms the
-// * repo does not have yet (see the note on `:is(a, b)` below).
+// * strings from src/**/*.css plus cases for nested pseudo-classes.
 import { describe, it, expect } from "vitest";
 import {
   parseRuleSelectors,
@@ -12,6 +11,22 @@ import {
   splitCompounds,
   splitSelectorList,
 } from "../../tools/lib/selectors.mjs";
+
+describe("parseRuleSelectors", () => {
+  it("tests each state in the Solo rule picker independently", () => {
+    const { parsed } = parseRuleSelectors("#cr-solo-rules button:is(:hover, :focus-visible)");
+    expect(parsed.map(p => [p.queryBase, p.state])).toEqual([
+      ["#cr-solo-rules button", "hover"], ["#cr-solo-rules button", "focus-visible"],
+    ]);
+  });
+
+  it("targets the break room button and preserves its child and negations", () => {
+    const { parsed } = parseRuleSelectors("#cr-break-room button:is(:hover, :focus, .gamepad-focused) svg");
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]).toMatchObject({ state: "hover", queryBase: "#cr-break-room button", fullBase: "#cr-break-room button svg" });
+    expect(parseRuleSelectors("button:not(:is(:hover, :active))").parsed).toEqual([]);
+  });
+});
 
 describe("splitSelectorList", () => {
   it("splits a plain list", () => {

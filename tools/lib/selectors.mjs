@@ -314,9 +314,19 @@ export function parseRuleSelectors(selectorText) {
   const parsed = [];
   const skipped = [];
   for (const one of splitSelectorList(selectorText)) {
-    const p = parseStateSelector(one);
-    if (p) parsed.push(p);
-    else skipped.push(one);
+    // A positive :is() can offer independent controls, e.g. button:is(:hover, :focus-visible).
+    // Only expand bare state alternatives. Leave :not() and other nested tests intact.
+    const choices = splitCompounds(one).flatMap(({ text }) => scanCompound(text).parts)
+      .find(({ name, raw }) => name === "is" && STATE_RE.test(raw));
+    const alternatives = choices
+      ? splitSelectorList(choices.raw.slice(4, -1)).filter((arg) => STATE_PSEUDOS.some((s) => arg === ":" + s))
+      : [];
+    const variants = alternatives.length ? alternatives.map((arg) => one.replace(choices.raw, arg)) : [one];
+    for (const variant of variants) {
+      const p = parseStateSelector(variant);
+      if (p) parsed.push({ ...p, selector: one });
+      else skipped.push(variant);
+    }
   }
   return { parsed, skipped };
 }

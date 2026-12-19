@@ -145,9 +145,6 @@ const DESIGNED_CYAN = "rgb(34, 230, 255)";
 const CYAN_RE = /34,\s*230,\s*255/;
 const DESIGNED_FOCUS_RING = [
   ".cr-btn",
-  ".cr-color-chip",
-  ".cr-sunglasses-chip",
-  ".cr-pattern-chip",
   ".cr-reroll",
   ".cr-friends-copy",
   ".cr-overlay-done",
@@ -1485,15 +1482,10 @@ async function main() {
       })),
     ];
 
-    // * The customize overlay's other two TABS. `.cr-sunglasses-chip` and `.cr-pattern-chip`
-    // * are built by the menu into `#cr-customize-section-sunglasses` / `-pattern`, which the
-    // * default `body` tab never shows — so without these the two chip families would report
-    // * as zero-match dead CSS when they are simply one tab click away. There is no
-    // * `CartRave` API for the tabs, so this clicks the real `[data-tab]` control; that is a
-    // * click INSIDE an already-open overlay, with no navigation consequence.
+    // The locker renders its items when a category opens. Test each row in its own tab.
     for (const t of [
-      { key: "customize-shades", label: "customize · sunglasses tab", tab: "sunglasses", probe: ".cr-sunglasses-chip" },
-      { key: "customize-patterns", label: "customize · patterns tab", tab: "pattern", probe: ".cr-pattern-chip" },
+      { key: "customize-shades", label: "customize · sunglasses tab", tab: "sunglasses", probe: "#cr-customize-sunglasses-row .cr-lk-item" },
+      { key: "customize-patterns", label: "customize · patterns tab", tab: "pattern", probe: "#cr-customize-pattern-row .cr-lk-item" },
     ]) {
       screens.push({
         key: t.key,
@@ -1509,20 +1501,19 @@ async function main() {
             const el = /** @type {any} */ (
               document.querySelector(`#cr-customize-screen .cr-customize-tab[data-tab="${tab}"]`)
             );
-            if (!el) return { found: false, soon: false };
-            const soon = el.classList.contains("cr-customize-tab--soon");
+            if (!el) return false;
             el.click();
-            return { found: true, soon };
+            return true;
           }, t.tab);
           await sleep(600);
           const g = await page.evaluate((probe) => ({
-            chips: document.querySelectorAll(probe).length,
+            chips: [...document.querySelectorAll(probe)].filter((item) => item.getClientRects().length > 0).length,
             selected:
-              document.querySelector("#cr-customize-screen .cr-customize-tab.active")?.getAttribute("data-tab") ?? null,
+              document.querySelector('#cr-customize-screen .cr-customize-tab[aria-pressed="true"]')?.getAttribute("data-tab") ?? null,
           }), t.probe);
           return {
-            ok: clicked.found === true && g.chips > 0,
-            detail: `tab [data-tab="${t.tab}"] found=${clicked.found} coming-soon=${clicked.soon} · `
+            ok: clicked && g.selected === t.tab && g.chips > 0,
+            detail: `tab [data-tab="${t.tab}"] found=${clicked} · `
               + `active tab now "${g.selected}" · ${g.chips} ${t.probe}`,
           };
         },
