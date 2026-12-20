@@ -1,5 +1,5 @@
 import { CART_COLORS, PALETTE } from "../config.js";
-import { FINISHES, EMPLOYEE_IDS, PART_SLOTS } from "../../shared/uniform.js";
+import { EMPLOYEE_IDS, PART_SLOTS } from "../../shared/uniform.js";
 import { BASKET_COLLECTIONS } from "../../shared/baskets.js";
 import { publicUrl } from "../utils/publicUrl.js";
 import { CART_PATTERNS, makePatternMiniCartSvg } from "../carts/cartPatternConfig.js";
@@ -92,6 +92,7 @@ export function createLocker(root, { preview, render, close }) {
   const wall = find(".lk-scroll");
   const title = find("#lk-title");
   const count = find("#lk-count");
+  const stock = find("#lk-stock");
   const info = find("#lk-item");
   const goal = find("#lk-goal");
   const progressText = find("#lk-progress");
@@ -115,7 +116,7 @@ export function createLocker(root, { preview, render, close }) {
 
   function basketInfo(model) {
     const status = getBasketUnlockStatus(model.id);
-    describe(status.title, status.unlocked ? model.description : status.hint, status);
+    describe(status.unlocked ? model.label : status.title, status.unlocked ? model.description : status.hint, status);
     if (model.id === "jackpot") {
       track.hidden = true;
       progressText.replaceChildren();
@@ -186,14 +187,21 @@ export function createLocker(root, { preview, render, close }) {
     } else if (category === "wheels" || category === "grips") {
       const slot = category === "wheels" ? "wheel" : "handle";
       const current = gear.find(p => PART_SLOTS[p] === slot);
-      for (const [key, color] of Object.entries({ stock: 0x29253b, ...FINISHES })) {
-        const id = slot + key;
-        const active = key === "stock" ? !current : current === id;
-        const name = key[0].toUpperCase() + key.slice(1);
-        item(row, id, name, finishIcon(slot, hex(color)), true, active, () => {
-          if (!active) change({ uniform: togglePart(draft.uniform, key === "stock" ? current : id) });
+      const noun = slot === "wheel" ? "wheels" : "grip";
+      stock.dataset.item = slot + "stock";
+      stock.setAttribute("aria-label", "Stock " + noun);
+      stock.setAttribute("aria-pressed", String(!current));
+      stock.onclick = () => {
+        if (current) change({ uniform: togglePart(draft.uniform, current) });
+      };
+      if (!current) describe("Stock " + noun, "Original finish");
+      for (const style of SUNGLASSES_STYLES) {
+        const id = slot + style.finishKey;
+        const active = current === id;
+        item(row, id, style.label, finishIcon(slot, hex(style.color)), true, active, () => {
+          if (!active) change({ uniform: togglePart(draft.uniform, id) });
         });
-        if (active) describe(name + (slot === "wheel" ? " wheels" : " grip"), "Finish only. Handling stays the same.");
+        if (active) describe(style.label + " " + noun, "Matches " + style.label + " shades.");
       }
     } else if (category === "parts") {
       describe("Employee parts", "Mix parts from your stamps. Select an item again to remove it.");
@@ -266,6 +274,8 @@ export function createLocker(root, { preview, render, close }) {
     const look = shown();
     const activeTab = station === "locker" ? category : station;
     const isCard = station === "card";
+    count.hidden = activeTab === "wheels" || activeTab === "grips";
+    stock.hidden = !count.hidden;
     const changed = !same(equipped, look);
     const owned = ownsLook(look);
     const fixed = !!wearing;
@@ -361,9 +371,12 @@ export function createLocker(root, { preview, render, close }) {
   };
   find("#lk-revert").onclick = reset;
   // Also called when the lazy preview finishes loading after a fast tab change.
-  function showSamples() {
+  async function showSamples() {
     if (!draft || station !== "locker" || category !== "pattern") return;
-    for (const { id, canvas } of preview()?.patternSamples(draft.hex) ?? []) {
+    const color = draft.hex;
+    const tiles = await preview()?.patternSamples(color);
+    if (!tiles || draft?.hex !== color || station !== "locker" || category !== "pattern") return;
+    for (const { id, canvas } of tiles) {
       find(`[data-section="pattern"] [data-item="${id}"]`)?.prepend(canvas);
     }
   }

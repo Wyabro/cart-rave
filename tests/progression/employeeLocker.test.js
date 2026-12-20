@@ -171,6 +171,17 @@ it("restores old evidence without inventing Karen's stamp, and grants Gary witho
   expect(syncStaffCard(old,[])).toEqual([]);
 });
 
+it("matches all 12 shades with free, independent wheel and grip finishes", async () => {
+  const { SUNGLASSES_STYLES } = await import("../../src/carts/cartThemeConfig.js");
+  const { FINISHES } = await import("../../shared/uniform.js");
+  expect(SUNGLASSES_STYLES.map(s => s.finishKey)).toEqual(Object.keys(FINISHES));
+  for (const { finishKey, color } of SUNGLASSES_STYLES) {
+    expect(FINISHES[finishKey]).toBe(color);
+    const both = "handle" + finishKey + "+wheel" + finishKey;
+    expect(normalizeUniform(both)).toBe(both);
+  }
+});
+
 it("saves free wheel and grip finishes independently of earned parts", async () => {
   const c = await import("../../src/carts/customization.js");
   const wheel = togglePart("", "wheelruby");
@@ -192,7 +203,7 @@ it("restores original finishes when an outfit is removed", async () => {
   root.add(grip);
   const rig = createCupActor("player", {uniform:"handleaqua", isRave:true, tag:false});
   root.add(rig.group);
-  expect(grip.material.color.getHex()).toBe(0x24efdf);
+  expect(grip.material.color.getHex()).toBe(0x22edcf);
   rig.dispose();
   expect(grip.material.color.getHex()).toBe(0x123456);
   grip.geometry.dispose();

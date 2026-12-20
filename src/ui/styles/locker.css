@@ -130,6 +130,8 @@
 .lk-unit>header {justify-content:space-between}
 .lk-unit>header strong {font-size:1.45em;font-weight:400;text-transform:uppercase;font-style:italic}
 .lk-unit>header span {font-size:1em;white-space:nowrap}
+#cr-customize-screen #lk-stock {padding:.3em .8em;min-height:44px;font-size:.95em}
+#cr-customize-screen #lk-stock[hidden] {display:none}
 .lk-unit .lk-categories {display:grid;grid-template-columns:1fr 1.1fr 1.15fr 1fr 1.1fr 1fr 1fr;gap:3px}
 #cr-customize-screen .lk-categories button {
   font-size:clamp(12px,1vw,19px);padding:6px 0;background:#110f24;border-color:#393752;
@@ -227,7 +229,8 @@
 @media(max-height:540px){
   #cr-customize-screen .lk-panel {padding:5px 8px;grid-template-columns:minmax(0,1fr) minmax(310px,52%);gap:6px;--gutter:5px;font-size:12px}
   .lk-heading h2 {font-size:30px}
-  .lk-heading small,.lk-unit>header {display:none}
+  .lk-heading small,.lk-unit>header:has(#lk-stock[hidden]) {display:none}
+  #cr-customize-screen #lk-stock {min-height:34px}
   #cr-customize-screen .lk-header button {font-size:11px;min-height:35px;padding:.4em}
   #cr-customize-screen .lk-categories button {font-size:10px;min-height:34px}
   #cr-customize-screen .lk-panel footer button {min-height:36px;font-size:11px}

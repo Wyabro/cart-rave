@@ -23,18 +23,19 @@ import {
   FOIL_LAMBDA_MIN_NM,
   FOIL_LAMBDA_SPAN_NM,
   FOIL_SIGMA,
-  GRAPHIC_TILES,
+  FOIL_PRINTS,
   getFoilGroove,
   getPatternAccentHexes,
   isFoilPattern,
   isMulticolorPattern,
   normalizePatternId,
 } from "./cartPatternConfig.js";
+import { publicUrl } from "../utils/publicUrl.js";
 import { CART_WEAR_CACHE_KEY } from "./cartWear.js";
 
 /** @typedef {import("./cartPatternConfig.js").CartPatternId} CartPatternId */
 
-/** @type {Map<CartPatternId, THREE.CanvasTexture>} */
+/** @type {Map<CartPatternId, THREE.Texture>} */
 const maskTextureCache = new Map();
 
 /** 1×1 white fallback so classic carts never bind a null sampler2D. */
@@ -54,9 +55,9 @@ const MASK_REPEAT = 3;
 // * Tile periods divide PATTERN_MASK_SIZE exactly. That is the seam contract: the generated
 // * geometry reaches the opposite texture edge in the same phase before RepeatWrapping samples it.
 export const PATTERN_MASK_LAYOUTS = Object.freeze({
-  chevron: Object.freeze({ repeat: 1.25, periodX: 128, periodY: 128, cell: 128 }),
-  starburst: Object.freeze({ repeat: 1.32, periodX: 128, periodY: 128, cell: 128 }),
-  barcode: Object.freeze({ repeat: 1.32, periodX: 128, periodY: 128, cell: 128 }),
+  chevron: Object.freeze({ repeat: 1.33, periodX: 128, periodY: 128, cell: 128 }),
+  starburst: Object.freeze({ repeat: 1.35, periodX: 128, periodY: 128, cell: 128 }),
+  barcode: Object.freeze({ repeat: 1.27, periodX: 128, periodY: 128, cell: 128 }),
   stripes: Object.freeze({ repeat: 1.85, periodX: 64, periodY: 64, cell: 64 }),
   checker: Object.freeze({ repeat: 2, periodX: 128, periodY: 128, cell: 32 }),
   dots: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 64, cell: 32 }),
@@ -125,8 +126,18 @@ export const FOIL_EMISSIVE_GLSL = [
   "\t\tfloat foilFront = step( 0.0, dot( foilN, foilWi ) ) * step( 0.0, dot( foilN, foilWo ) );",
   "\t\tfloat foilW = foilDensity * foilFront * uFoilMask * uFoilStrength;",
   "\t\tfloat foilGlint = 0.0;",
+  // Full-color prints catch the traveling reflection on bright metal and
+  // gilding. Preserve shadow detail and skin tones outside the highlight.
+  "\t\tif ( uFoilPrism > 2.5 ) {",
+  "\t\t\tvec2 tile = vCartPatternUv * uPatternRepeat + uPatternOffset;",
+  "\t\t\tfloat sweep = fract( dot( tile, vec2( 0.85, 0.38 ) ) + foilQAcross * 0.16 - uFoilPhase );",
+  "\t\t\tfloat metal = smoothstep( 0.12, 0.56, dot( cartPatternSampleEmissive, vec3( 0.36, 0.44, 0.20 ) ) );",
+  "\t\t\tfloat band = abs( 2.0 * sweep - 1.0 );",
+  "\t\t\tfoilGlint = metal * smoothstep( 0.90, 1.0, band );",
+  "\t\t\tfoilLambda = 425.0 + 230.0 * smoothstep( 0.28, 0.95, band );",
+  "\t\t\tfoilW = max( 0.2 * foilW, metal * smoothstep( 0.2, 0.59, band ) * uFoilMask * uFoilStrength );",
   // Diamond catches a traveling white reflection on its silver facets (blue channel).
-  "\t\tif ( uFoilPrism > 1.5 ) {",
+  "\t\t} else if ( uFoilPrism > 1.5 ) {",
   "\t\t\tvec2 tile = vCartPatternUv * uPatternRepeat;",
   "\t\t\tfloat sweep = fract( dot( tile, vec2( 1.0, 0.5 ) ) - uFoilPhase );",
   "\t\t\tfoilGlint = smoothstep( 0.18, 0.82, cartPatternSampleEmissive.b ) * smoothstep( 0.73, 1.0, abs( 2.0 * sweep - 1.0 ) );",
@@ -222,18 +233,6 @@ function renderPatternMaskCanvas(patternId) {
       satin.addColorStop(0.84, "#757575");
       ctx.fillStyle = satin;
       ctx.fillRect(0, 0, size, size);
-      break;
-    }
-    case "chevron":
-    case "starburst":
-    case "barcode": {
-      const inks = ["#ff0000", "#00ff00", "#0000ff"];
-      ctx.fillStyle = inks[0];
-      ctx.fillRect(0, 0, size, size);
-      for (const [ink, d] of GRAPHIC_TILES[patternId]) {
-        ctx.fillStyle = inks[ink];
-        ctx.fill(new Path2D(d));
-      }
       break;
     }
     case "stripes": {
@@ -567,17 +566,36 @@ function renderPatternMaskCanvas(patternId) {
   return canvas;
 }
 
-/**
- * Cached pattern mask texture (white = glow, dark = valley). Repeat baked into the texture
- * as a fallback; the shader also multiplies UVs by {@link MASK_REPEAT} via `uPatternRepeat`.
- * @param {CartPatternId} patternId
- * @returns {THREE.CanvasTexture}
- */
+// Load a print only when equipped or when its sample is visible. The texture
+// object is shared. Decode once before the locker caches its offscreen pass.
+const printLoads = new Map();
+
+export function preparePatternSamples() {
+  for (const id of Object.keys(FOIL_PRINTS)) getPatternMaskTexture(id);
+  return Promise.all(printLoads.values());
+}
+
+/** @param {CartPatternId} patternId */
 function getPatternMaskTexture(patternId) {
   const id = normalizePatternId(patternId);
   const cached = maskTextureCache.get(id);
   if (cached) return cached;
 
+  if (FOIL_PRINTS[id]) {
+    if (typeof Image === "undefined") return getFallbackWhiteMaskTexture();
+    const image = new Image();
+    const print = new THREE.Texture();
+    print.colorSpace = THREE.SRGBColorSpace;
+    print.wrapS = print.wrapT = id === "starburst" ? THREE.RepeatWrapping : THREE.MirroredRepeatWrapping;
+    image.src = publicUrl(FOIL_PRINTS[id]);
+    const ready = image.decode().then(() => {
+      print.image = image;
+      print.needsUpdate = true;
+    }).catch(error => console.warn("[cart pattern] Could not load", id, error));
+    printLoads.set(id, ready);
+    maskTextureCache.set(id, print);
+    return print;
+  }
   const canvas = renderPatternMaskCanvas(id);
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
@@ -750,7 +768,9 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
           "#include <color_fragment>",
           "\tif ( uPatternStrength > 0.0 ) {",
           "\t\tvec3 cartPatternSample = texture2D( uPatternMask, vCartPatternUv * uPatternRepeat + uPatternOffset ).rgb;",
-          "\t\tif ( uPatternMulticolor > 0.5 ) {",
+          "\t\tif ( uPatternMulticolor > 1.5 ) {",
+          "\t\t\tdiffuseColor.rgb = mix( diffuseColor.rgb, cartPatternSample, uPatternStrength );",
+          "\t\t} else if ( uPatternMulticolor > 0.5 ) {",
           "\t\t\tvec3 cartPatternWeights = cartPatternSample * uPatternStrength;",
           "\t\t\tfloat cartPatternWeight = min( cartPatternWeights.r + cartPatternWeights.g + cartPatternWeights.b, 1.0 );",
           "\t\t\tvec3 cartPatternAccent = ( cartPatternWeights.r * uPatternAccentA + cartPatternWeights.g * uPatternAccentB + cartPatternWeights.b * uPatternAccentC ) / max( cartPatternWeight, 0.0001 );",
@@ -770,7 +790,9 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
           "\tvec3 cartPatternSampleEmissive = vec3( 1.0 );",
           "\tif ( uPatternStrength > 0.0 ) {",
           "\t\tcartPatternSampleEmissive = texture2D( uPatternMask, vCartPatternUv * uPatternRepeat + uPatternOffset ).rgb;",
-          "\t\tif ( uPatternMulticolor > 0.5 ) {",
+          "\t\tif ( uPatternMulticolor > 1.5 ) {",
+          "\t\t\ttotalEmissiveRadiance = mix( totalEmissiveRadiance, cartPatternSampleEmissive * 0.42, uPatternStrength );",
+          "\t\t} else if ( uPatternMulticolor > 0.5 ) {",
           "\t\t\tvec3 cartPatternEmissiveWeights = cartPatternSampleEmissive * uPatternStrength;",
           "\t\t\tfloat cartPatternEmissiveWeight = min( cartPatternEmissiveWeights.r + cartPatternEmissiveWeights.g + cartPatternEmissiveWeights.b, 1.0 );",
           "\t\t\tvec3 cartPatternAccentEmissive = ( cartPatternEmissiveWeights.r * uPatternAccentEmissiveA + cartPatternEmissiveWeights.g * uPatternAccentEmissiveB + cartPatternEmissiveWeights.b * uPatternAccentEmissiveC ) / max( cartPatternEmissiveWeight, 0.0001 );",
@@ -823,12 +845,13 @@ function applyPatternToFrameMaterial(mat, patternId, neonHex, useUv1 = false, al
     uniforms.uPatternMask.value = getPatternMaskTexture(id);
     // On the rear panel, UV1 runs right to left and top to bottom. Rotate
     // the printed graphic about the panel center. Flat locker samples use UV0.
-    const orient = useUv1 && GRAPHIC_TILES[id];
+    const orient = useUv1 && FOIL_PRINTS[id];
     const repeat = repeatForPattern(id);
     uniforms.uPatternRepeat.value = orient ? -repeat : repeat;
     uniforms.uPatternOffset.value = orient ? (1 + repeat) / 2 : 0;
     uniforms.uPatternStrength.value = PATTERN_OVERLAY_OPACITY;
-    uniforms.uPatternMulticolor.value = isMulticolorPattern(id) ? 1 : 0;
+    // 0 = grayscale, 1 = three ink weights, 2 = full-color print.
+    uniforms.uPatternMulticolor.value = FOIL_PRINTS[id] ? 2 : isMulticolorPattern(id) ? 1 : 0;
 
     // * Linear-space neon (setHex already converts sRGB → linear under ColorManagement).
     const inkScale = isFoilPattern(id) ? FOIL_TINT_SCALE : PATTERN_OVERLAY_TINT_SCALE;
@@ -844,7 +867,7 @@ function applyPatternToFrameMaterial(mat, patternId, neonHex, useUv1 = false, al
       .copy(_patternColor)
       .multiplyScalar(inkScale * emissiveIntensity);
 
-    if (isMulticolorPattern(id)) {
+    if (isMulticolorPattern(id) && !FOIL_PRINTS[id]) {
       const accents = getPatternAccentHexes(id, hex);
       const accentUniforms = [
         uniforms.uPatternAccentA,
@@ -874,12 +897,12 @@ function applyPatternToFrameMaterial(mat, patternId, neonHex, useUv1 = false, al
   }
 
   const groove = allowFoil && isFoilPattern(id) ? getFoilGroove(id) : null;
-  uniforms.uFoilPrism.value = !groove ? 0 : id === "diamond" ? 2 : id === "cubes" ? 1 : 0;
+  uniforms.uFoilPrism.value = !groove ? 0 : FOIL_PRINTS[id] ? 3 : id === "diamond" ? 2 : id === "cubes" ? 1 : 0;
   if (groove) {
     uniforms.uFoilStrength.value = 1;
     uniforms.uFoilMask.value = 1;
     uniforms.uFoilPitch.value = groove.pitchNm;
-    uniforms.uFoilGain.value = id === "cubes" ? 0.9 : FOIL_GAIN;
+    uniforms.uFoilGain.value = id === "cubes" || FOIL_PRINTS[id] ? 0.9 : FOIL_GAIN;
     const grooveUniforms = [uniforms.uFoilGroove0, uniforms.uFoilGroove1, uniforms.uFoilGroove2];
     for (let i = 0; i < 3; i += 1) {
       const angle = groove.angles[i];
