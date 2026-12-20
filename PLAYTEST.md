@@ -238,6 +238,8 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 3. Retry in the same place with a higher score. Check that all four finishes stay unchanged. Improve that place and check all four totals. Reload the same address and confirm the standings.
 4. Select **Free Drive**. Hit the trophy shelf, vending machine and coffee counter. Park with B. Check every trophy returns. Repeat with reduced motion.
 
+**PRES-028 · Presentation review.** Check the side stations in landscape and portrait. Ram the vending machine and hit Little Gary again. Confirm he slides and stops. Watch the Match 4 elevator with sound, with flashes off and with reduced motion. Check all five subtitles, the silent attendant, immediate skip and the 1.6-second retry. In all three Gary phases, compare the tie, glasses, remaining crates and vent warning with the cart contact points in a narrow aisle.
+
 **Full chapter session.** Use the [first playable chapter](docs/planning/shift-cups-work.md#first-playable-chapter). Keep a clean profile and a copy of an existing save. Record the build, controller, difficulty, schedule, retries, chapter time and pauses.
 
 1. Watch Cart #128 arrive. Use only the controller to reach the schedule, locker, punch clock and locked arcade machine. Try free drive, topple the trophies and return to menu controls. Confirm awards return on reentry.
