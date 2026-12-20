@@ -338,7 +338,9 @@ function updateNav(now = performance.now()) {
 
   // Let the scene read skip. Latch held buttons so the same press cannot
   // also start a match, leave the room or activate a retry.
-  if (cupSceneActive()) {
+  const intro = document.getElementById("cr-boot-splash");
+  if (intro && !intro.hasAttribute("data-studio") && a && !prevDpad.a) intro.click();
+  if (intro || cupSceneActive()) {
     prevDpad = { ...prevDpad, a, b, x, y, start, lb, rb };
     resetDirectionRepeat();
     requestAnimationFrame(updateNav);

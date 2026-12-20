@@ -112,489 +112,134 @@
       height: 100%;
     }
     canvas { display: block; }
-    /* * Boot splash — inline critical CSS (no JS/CSS bundle required for first paint).
-       * All visuals for the splash live HERE, not in loadingScreen.css, so the
-       * animation is complete on first paint even before the bundle CSS arrives.
-       * Single master timeline: every animated element uses var(--boot-loop) so the
-       * charge / impact / recoil phases stay in sync and the loop is seamless.
-       * Timeline map (percent of --boot-loop):
-       *   0–8    anticipation (lean back, creep backward, wheels reverse)
-       *   8–36   charge (accelerate to center, lean in, stretch, speed lines)
-       *   36–46  impact (squash, flash, shockwave, sparks, shades pop, shake)
-       *   46–74  recoil (decelerate back out, landing hop)
-       *   74–100 roll home + settle                                            */
+    /* Critical first paint. The desktop studio card and the game title run
+       while the main bundle loads. The normal menu owns the next frame. */
     #cr-boot-splash {
-      --boot-loop: 2800ms;
-      --cart-w: clamp(72px, 18vw, 130px);
-      position: fixed;
-      inset: 0;
-      z-index: 999999;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      font-family: "Goldman", ui-monospace, monospace;
-      background: radial-gradient(ellipse at center 38%, #0a0014 0%, #000 88%);
-      /* Sticker-slap exit: fast decisive dismiss, not a stock crossfade. */
-      transition: opacity 260ms cubic-bezier(0.1, 0.9, 0.2, 1), visibility 260ms cubic-bezier(0.1, 0.9, 0.2, 1);
+      --title-delay:0ms;
+      position:fixed; inset:0; z-index:999999; overflow:hidden;
+      background:#050508; color:white; display:grid; place-items:center;
+      font:500 15px Arial,sans-serif; transition:opacity 230ms ease-out;
     }
-    #cr-boot-splash.cr-load--hidden {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
+    #cr-boot-splash[data-studio] { --title-delay:1550ms }
+    #cr-boot-splash.cr-load--hidden { opacity:0; visibility:visible; pointer-events:auto }
+    body.cr-boot-pending #cr-root { visibility:hidden }
+    body.cr-boot-pending #game { opacity:0 }
+    .cr-studio,.cr-boot-title { grid-area:1/1; text-align:center }
+    .cr-studio { display:none }
+    #cr-boot-splash[data-studio] .cr-studio {
+      display:grid; justify-items:center; font-size:min(8vw,10vh);
+      animation:studio-cut 1550ms linear both;
     }
-    body.cr-boot-pending #cr-root { visibility: hidden; }
-    body.cr-boot-pending #game { opacity: 0; }
-    #cr-boot-error {
-      position: fixed;
-      inset: 0;
-      z-index: 10000000;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      background: radial-gradient(ellipse at center 38%, #0a0014 0%, #000 88%);
-      font-family: "Goldman", ui-monospace, monospace;
-      color: #f2ede4;
-      text-align: center;
+    .cr-studio-name {
+      font:400 .48em/1 "Russo One",Arial,sans-serif;
+      letter-spacing:.16em; padding-left:.16em; margin-top:.84em;
     }
-    #cr-boot-error.cr-boot-error--visible { display: flex; }
-    /* Ink slab — hairline + extrude + inner highlight, matching every other
-       surface. The white die-cut contour that used to ring this card is retired
-       game-wide. Literals: bundle CSS tokens may not be loaded when a
-       module-load failure shows this. */
-    #cr-boot-error > div {
-      background: #14101e;
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 10px;
-      box-shadow: 3px 3px 0 #08050f, inset 0 1px 0 rgba(255,255,255,0.07);
-      padding: 24px 28px;
-      max-width: 480px;
+    .cr-studio-label {
+      margin-top:1.1em; font:600 .16em/1 Arial,sans-serif;
+      letter-spacing:.76em; padding-left:.76em; color:#d8d6dc;
     }
-    #cr-boot-error p { margin: 0 0 12px; line-height: 1.5; }
-    #cr-boot-error .cr-boot-error-detail { opacity: 0.75; font-size: 13px; max-width: 420px; }
-    #cr-boot-retry {
-      margin-top: 8px;
-      padding: 10px 22px;
-      border: none;
-      border-radius: 6px;
-      background: #ffe53d;
-      color: #08050f;
-      font-family: inherit;
-      font-size: 14px;
-      letter-spacing: 0.06em;
-      cursor: pointer;
-      box-shadow: 2px 2px 0 #08050f, inset 0 1px 0 rgba(255,255,255,0.35);
+    .cr-eclipse {
+      position:relative; width:1.65em; height:1.65em; border-radius:50%;
+      background:linear-gradient(15deg,#ff2832 0%,#fe592b 32%,#ffe3b8 70%);
+      transform:rotate(-16deg);
     }
-    /* Shell — the geometry every full-screen surface uses: title top-left over a
-       Goldman kicker, centre stage, full-bleed strip along the bottom. Mirrors
-       .cr-screen / .cr-load__shell in literals, because this paints before any
-       bundle CSS or token is available. */
-    .cr-boot-shell {
-      --boot-pad-x: clamp(20px, 5vw, 96px);
-      position: relative;
-      z-index: 2;
-      display: grid;
-      grid-template-rows: auto minmax(0, 1fr) auto;
-      width: 100%;
-      height: 100%;
-      padding: max(clamp(20px, 3.4vh, 56px), env(safe-area-inset-top, 0px)) max(var(--boot-pad-x), env(safe-area-inset-right, 0px)) 0 max(var(--boot-pad-x), env(safe-area-inset-left, 0px));
-      overflow: hidden;
-      transform: scale(1);
-      transition: transform 200ms cubic-bezier(0.1, 0.9, 0.2, 1), opacity 200ms cubic-bezier(0.1, 0.9, 0.2, 1);
+    .cr-eclipse::before {
+      content:""; position:absolute; inset:-1% 0 0 0; border-radius:50%;
+      background:#050508; animation:eclipse-rise 1400ms cubic-bezier(.15,.7,.27,1) both;
     }
-    #cr-boot-splash.cr-load--exit .cr-boot-shell {
-      transform: scale(1.06);
-      opacity: 0;
+    .cr-eclipse::after {
+      content:""; position:absolute; inset:48% -90% auto; height:.06em;
+      background:linear-gradient(90deg,transparent,#ff2433 31%,#fff6cf 52%,#ff4b2e 69%,transparent);
+      clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%);
+      animation:eclipse-line 920ms cubic-bezier(.15,.7,.27,1) both;
     }
-    .cr-boot-hd { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .cr-boot-kicker {
-      font-size: clamp(9px, 1vw, 12px);
-      letter-spacing: 0.34em;
-      color: rgba(255,255,255,0.55);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    /* Glow-only Road Rage, matching every other screen title. The ink stroke and
-       double extrude this used to carry are gone. */
     .cr-boot-title {
-      font-family: "Road Rage", "Goldman", sans-serif;
-      font-size: clamp(38px, 7.2vw, 110px);
-      line-height: 0.9;
-      color: #f2ede4;
-      text-shadow: 0 0 50px rgba(255,43,214,0.3);
-      letter-spacing: 0.02em;
-      white-space: nowrap;
-      transform: skewX(-4deg);
-      transform-origin: left center;
-      animation: cr-boot-pulse 2.4s ease-in-out infinite;
+      font:400 min(37vw,31vh)/.77 "Road Rage","Russo One",sans-serif;
+      transform:rotate(-5deg); color:#6becff; user-select:none;
     }
-    /* ── Crash stage: full-width band, carts are the focal point ── */
-    .cr-boot-stage {
-      position: relative;
-      container-type: inline-size;
-      width: min(92vw, 540px);
-      height: clamp(90px, 18vh, 150px);
-      margin: clamp(6px, 2vh, 16px) 0;
-      /* Grid item in the shell's centre row — without this it stretches/pins left. */
-      justify-self: center;
-      align-self: center;
-      animation: bootShake var(--boot-loop) linear infinite;
+    .cr-boot-title span { display:block; animation:cart-arrives 510ms var(--title-delay) both }
+    .cr-boot-title span + span {
+      color:#ff3bce; animation-name:clash-arrives;
     }
-    .cr-boot-ground {
-      position: absolute;
-      left: 0; right: 0; bottom: 6%;
-      height: 2px;
-      background: linear-gradient(90deg, transparent 2%, rgba(255,43,214,0.35) 30%, rgba(34,230,255,0.35) 70%, transparent 98%);
-      box-shadow: 0 0 14px rgba(255,43,214,0.25);
-    }
-    /* Wrapper anchors + mirrors; inner mover carries the shared travel keyframes,
-       so one set of keyframes drives both carts (mirror flips +x for the right cart). */
-    .cr-bcart {
-      position: absolute;
-      bottom: 6%;
-      left: 0;
-      width: var(--cart-w);
-      height: calc(var(--cart-w) * 150 / 210);
-    }
-    .cr-bcart--pink { --c: #ff2bd6; --c-dark: #a5117f; --c-glow: rgba(255,43,214,0.5); }
-    .cr-bcart--cyan { --c: #22e6ff; --c-dark: #0d8ba5; --c-glow: rgba(34,230,255,0.5); }
-    .cr-bcart--right { left: auto; right: 0; transform: scaleX(-1); }
-    .cr-bcart__mover {
-      position: absolute;
-      inset: 0;
-      will-change: transform;
-      animation: bootTravel var(--boot-loop) linear infinite;
-    }
-    .cr-bcart__body {
-      position: absolute;
-      inset: 0;
-      transform-origin: 50% 88%;
-      animation: bootBody var(--boot-loop) linear infinite;
-    }
-    .cr-bcart__body svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 10px var(--c-glow)); }
-    .cr-bcart__shadow {
-      position: absolute;
-      left: 12%; right: 12%; bottom: -4%;
-      height: 10%;
-      background: radial-gradient(ellipse, rgba(0,0,0,0.7) 0%, transparent 70%);
-      transform-origin: center;
-      animation: bootCartShadow var(--boot-loop) linear infinite;
-    }
-    /* Speed lines trail behind during the charge (behind = left of a right-facing cart) */
-    .cr-bspeed {
-      position: absolute;
-      right: 92%;
-      width: 60%;
-      top: 30%;
-      height: 40%;
-      opacity: 0;
-      background:
-        linear-gradient(90deg, transparent, var(--c)) 0 10%   / 100% 2px no-repeat,
-        linear-gradient(90deg, transparent, var(--c)) 0 55%   / 78%  2px no-repeat,
-        linear-gradient(90deg, transparent, var(--c)) 0 95%   / 55%  2px no-repeat;
-      animation: bootSpeed var(--boot-loop) linear infinite;
-    }
-    /* Wheel + shades sub-animations (synced to the same loop) */
-    .cr-bwheel { transform-box: fill-box; transform-origin: center; animation: bootWheel var(--boot-loop) linear infinite; }
-    .cr-bshades { transform-box: fill-box; transform-origin: center; animation: bootShades var(--boot-loop) linear infinite; }
-    /* ── Impact FX at stage center ── */
-    .cr-bfx { position: absolute; left: 50%; bottom: 34%; width: 0; height: 0; z-index: 3; }
-    .cr-bflash {
-      position: absolute; left: -70px; top: -70px; width: 140px; height: 140px;
-      border-radius: 50%;
-      background: radial-gradient(circle, #fff 0%, rgba(255,43,214,0.85) 30%, rgba(34,230,255,0.5) 55%, transparent 72%);
-      opacity: 0;
-      animation: bootFlash var(--boot-loop) linear infinite;
-    }
-    .cr-bring {
-      position: absolute; left: -60px; top: -60px; width: 120px; height: 120px;
-      border-radius: 50%;
-      border: 3px solid rgba(255,255,255,0.9);
-      box-shadow: 0 0 18px rgba(255,43,214,0.8), inset 0 0 12px rgba(34,230,255,0.6);
-      opacity: 0;
-      animation: bootRing var(--boot-loop) linear infinite;
-    }
-    .cr-bspark {
-      position: absolute; left: -4px; top: -2px; width: 12px; height: 4px;
-      border-radius: 2px;
-      background: linear-gradient(90deg, #fff, var(--sc, #ff2bd6));
-      opacity: 0;
-      animation: bootSpark var(--boot-loop) linear infinite;
-    }
-    /* Bottom strip — the hint-bar recipe, full-bleed against the screen edges. */
     .cr-boot-strip {
-      display: flex;
-      align-items: center;
-      gap: clamp(14px, 2.4vw, 36px);
-      margin: 0 calc(var(--boot-pad-x) * -1);
-      padding: clamp(10px, 1.5vh, 16px) var(--boot-pad-x);
-      padding-bottom: max(clamp(10px, 1.5vh, 16px), env(safe-area-inset-bottom, 0px));
-      background: rgba(9,7,13,0.9);
-      border-top: 1px solid rgba(255,255,255,0.07);
-      min-width: 0;
+      position:absolute; inset:auto 5vw max(5vh,env(safe-area-inset-bottom)) 5vw;
+      display:flex; gap:1em; align-items:center; justify-content:center;
+      color:#dfdee8; animation:boot-wait .2s 2.9s both;
     }
-    /* Progress is the 6a boost-meter slab (literals — pre-bundle). */
-    .cr-boot-meter {
-      flex: 0 1 clamp(240px, 34vw, 420px);
-      padding: 10px 20px;
-      background: #14101e;
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 6px;
-      box-shadow: 3px 3px 0 #08050f, inset 0 1px 0 rgba(255,255,255,0.07);
-      transform: skewX(-8deg);
+    #boot-seg-bar { width:min(24vw,320px); height:4px; background:#ffffff30 }
+    #cr-boot-fill { display:block; width:0; height:100%; background:#22e6ff }
+    #cr-boot-msg { font-size:clamp(13px,1vw,20px) }
+    #cr-boot-pct { font:400 1em "Russo One",sans-serif }
+    #cr-boot-skip {
+      position:absolute; right:3vw; bottom:4vh; padding:12px; color:#ebe9f3;
+      font:700 12px Arial,sans-serif; letter-spacing:.11em; background:none; border:0;
+      cursor:pointer; display:none;
     }
-    .cr-boot-meter-inner { display: flex; align-items: center; gap: 12px; width: 100%; transform: skewX(8deg); }
-    .cr-boot-meter-label { font-weight: 700; font-size: clamp(9px, 1vw, 10px); letter-spacing: 0.18em; color: #ffe53d; white-space: nowrap; }
-    .cr-boot-pct { font-weight: 700; font-size: clamp(11px, 1.2vw, 12px); color: #ffe53d; min-width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; }
-    #boot-seg-bar {
-      position: relative;
-      flex: 1;
-      min-width: 0;
-      height: 8px;
-      border-radius: 999px;
-      background: rgba(255,255,255,0.1);
-      overflow: hidden;
+    #cr-boot-splash[data-studio] #cr-boot-skip { display:block }
+    #cr-boot-splash[data-skipped] #cr-boot-skip { display:none }
+    #cr-boot-splash[data-skipped] .cr-boot-strip { animation:none }
+    #cr-boot-splash[data-skipped] .cr-studio { display:none }
+    #cr-boot-splash[data-skipped] .cr-boot-title span { animation:none }
+    @keyframes studio-cut {
+      0%,100% { opacity:0 }
+      13%,85% { opacity:1 }
     }
-    #cr-boot-fill { display: block; height: 100%; width: 0%; border-radius: 999px; background: #ffe53d; transition: width 200ms ease-out; }
-    #cr-boot-splash .cr-boot-msg { font-size: clamp(9px, 1vw, 12px); letter-spacing: 0.12em; color: rgba(255,255,255,0.55); min-height: 1.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    @media (max-width: 768px) {
-      .cr-boot-strip { flex-wrap: wrap; gap: 8px; }
-      .cr-boot-meter, #cr-boot-splash .cr-boot-msg { flex: 1 1 100%; }
+    @keyframes eclipse-rise { from { transform:translate(0,0) } to { transform:translate(18%,-6%) } }
+    @keyframes eclipse-line { from { transform:scaleX(.01) } to { transform:scaleX(1) } }
+    @keyframes cart-arrives {
+      0% { opacity:0; transform:translate(-50vw,-.05em) }
+      40% { opacity:1; transform:translate(.05em,0) }
+      70% { transform:translate(-.04em,0) }
+      100% { transform:none }
     }
-    /* ── Master timeline keyframes ── */
-    @keyframes bootTravel {
-      0%       { transform: translateX(3cqw); }
-      3.5%     { transform: translateX(1.2cqw); }                      /* anticipation creep-back */
-      8%       { transform: translateX(1.5cqw); animation-timing-function: cubic-bezier(0.62, 0.02, 0.92, 0.44); }
-      36%      { transform: translateX(calc(50cqw - var(--cart-w))); animation-timing-function: linear; }  /* impact nose-to-nose at center */
-      42%      { transform: translateX(calc(47cqw - var(--cart-w))); animation-timing-function: cubic-bezier(0.05, 0.55, 0.25, 1); }
-      74%      { transform: translateX(10cqw); animation-timing-function: ease-in-out; }
-      96%,100% { transform: translateX(3cqw); }
+    @keyframes clash-arrives {
+      0% { opacity:0; transform:translate(50vw,.05em) }
+      40% { opacity:1; transform:translate(-.05em,0) }
+      70% { transform:translate(.04em,0) }
+      100% { transform:none }
     }
-    @keyframes bootBody {
-      0%   { transform: rotate(0deg) scale(1, 1); }
-      4%   { transform: rotate(-5deg) scale(0.99, 1.01); }   /* lean back */
-      12%  { transform: rotate(3deg) scale(1.02, 0.99); }    /* dig in */
-      30%  { transform: rotate(4deg) scale(1.08, 0.94); }    /* full-speed stretch */
-      36%  { transform: rotate(-2deg) scale(0.84, 1.14); }   /* SQUASH */
-      40%  { transform: rotate(-7deg) scale(0.9, 1.08); }    /* nose pops up */
-      48%  { transform: rotate(-4deg) scale(1.04, 0.97); }
-      56%  { transform: rotate(-2deg) translateY(-5%) scale(1, 1); }   /* recoil hop */
-      63%  { transform: rotate(0deg) translateY(0) scale(1.03, 0.97); } /* land */
-      70%  { transform: rotate(1deg) scale(0.99, 1.01); }
-      82%, 100% { transform: rotate(0deg) scale(1, 1); }
+    @keyframes boot-wait { from { opacity:0 } to { opacity:1 } }
+    @media (prefers-reduced-motion:reduce) {
+      #cr-boot-splash { transition:none }
+      #cr-boot-splash .cr-boot-title span { animation:none }
+      #cr-boot-splash[data-studio] .cr-studio { display:none }
     }
-    @keyframes bootWheel {
-      0%   { transform: rotate(0deg); }
-      6%   { transform: rotate(-25deg); }     /* reverse creep */
-      8%   { transform: rotate(-25deg); animation-timing-function: cubic-bezier(0.6, 0.05, 0.9, 0.5); }
-      36%  { transform: rotate(880deg); }     /* flat-out spin to impact */
-      44%  { transform: rotate(890deg); animation-timing-function: cubic-bezier(0.1, 0.5, 0.3, 1); }
-      74%  { transform: rotate(470deg); }     /* rolling backward */
-      96%, 100% { transform: rotate(360deg); }/* 360 ≡ 0 → seamless loop */
+    #cr-boot-error {
+      position:fixed; inset:0; z-index:10000000; display:none; align-items:center;
+      justify-content:center; padding:24px; text-align:center; color:white;
+      font:16px/1.45 Arial,sans-serif; background:#090910;
     }
-    @keyframes bootShades {
-      0%, 34% { transform: translate(0, 0) rotate(0deg); }
-      38%     { transform: translate(-2px, -5px) rotate(-4deg); }  /* shades jump on impact */
-      41%     { transform: translate(-1px, -6px) rotate(-3deg); }
-      50%, 100% { transform: translate(0, 0) rotate(0deg); }
-    }
-    @keyframes bootSpeed {
-      0%, 12%  { opacity: 0; transform: translateX(2vw) scaleX(0.4); }
-      24%      { opacity: 0.9; transform: translateX(0) scaleX(1); }
-      36%      { opacity: 0.7; transform: translateX(-1vw) scaleX(1.15); }
-      40%, 100%{ opacity: 0; transform: translateX(-2vw) scaleX(0.6); }
-    }
-    @keyframes bootCartShadow {
-      0%   { transform: scale(1, 1); opacity: 0.8; }
-      30%  { transform: scale(1.15, 0.9); opacity: 0.65; }  /* stretched at speed */
-      36%  { transform: scale(0.85, 1.1); opacity: 1; }     /* squash */
-      56%  { transform: scale(0.7, 0.7); opacity: 0.4; }    /* hop — shadow shrinks */
-      63%  { transform: scale(1.1, 1); opacity: 0.9; }      /* land */
-      80%, 100% { transform: scale(1, 1); opacity: 0.8; }
-    }
-    @keyframes bootFlash {
-      0%, 35.5% { opacity: 0; transform: scale(0.3); }
-      37%       { opacity: 1; transform: scale(1); }
-      44%, 100% { opacity: 0; transform: scale(1.6); }
-    }
-    @keyframes bootRing {
-      0%, 36% { opacity: 0; transform: scale(0.15); }
-      38%     { opacity: 0.95; transform: scale(0.4); }
-      52%, 100% { opacity: 0; transform: scale(2.6); }
-    }
-    @keyframes bootSpark {
-      0%, 35.5% { opacity: 0; transform: translate(0, 0) rotate(var(--rot, 0deg)) scale(0.2); }
-      38%       { opacity: 1; transform: translate(calc(var(--dx) * 0.25), calc(var(--dy) * 0.25)) rotate(var(--rot, 0deg)) scale(1.1); }
-      54%, 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot, 0deg)) scale(0.5); }
-    }
-    @keyframes bootShake {
-      0%, 35.5%, 47%, 100% { transform: translate(0, 0); }
-      37%  { transform: translate(-6px, 3px); }
-      38.5%{ transform: translate(6px, -4px); }
-      40%  { transform: translate(-5px, -2px); }
-      42%  { transform: translate(4px, 3px); }
-      44.5%{ transform: translate(-2px, 1px); }
-    }
-    @keyframes cr-boot-pulse { 50% { filter: brightness(1.12); } }
-    @media (prefers-reduced-motion: reduce) {
-      .cr-boot-title { animation: none !important; }
-      .cr-boot-stage,
-      .cr-bcart__mover, .cr-bcart__body, .cr-bcart__shadow,
-      .cr-bwheel, .cr-bshades, .cr-bspeed { animation: none !important; }
-      .cr-bflash, .cr-bring, .cr-bspark, .cr-bspeed { display: none; }
-      /* Static tableau: carts parked facing each other near center */
-      .cr-bcart--pink .cr-bcart__mover { transform: translateX(calc(50cqw - var(--cart-w) - 12px)); }
-      .cr-bcart--cyan .cr-bcart__mover { transform: translateX(calc(50cqw - var(--cart-w) - 12px)); }
+    #cr-boot-error.cr-boot-error--visible { display:flex }
+    #cr-boot-error > div { max-width:440px }
+    #cr-boot-error p { margin-bottom:16px }
+    #cr-boot-error strong { font:400 24px "Russo One",Arial,sans-serif }
+    #cr-boot-retry {
+      border:0; padding:14px 36px; color:#08080d; background:#ff55de;
+      font:400 16px "Russo One",Arial,sans-serif; cursor:pointer;
     }
   </style>
   <!-- Self-hosted UI fonts (public/fonts/) — no Google CDN on the critical path -->
   <link rel="preload" href="/fonts/roadrage-6NUU8F2fKAOBKjjr4ekfs8wB.woff2" as="font" type="font/woff2" crossorigin>
-  <!-- Goldman is the boot-splash / menu body font — preload it, not Space Mono
-       (which only styles touch controls + the dev FPS overlay). Bungee is NOT
-       preloaded: it's HUD-only (--hud-display), never painted on the splash/menu,
-       so a preload always trips Chrome's "preloaded but not used" warning. It
-       loads on demand via fonts.css when the HUD first mounts. -->
-  <link rel="preload" href="/fonts/goldman-pe0uMIWbN4JFplR2HDVyBw.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/russoone-Z9XUDmZRWg6M1LvRYsHOz8mJ.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
 <body class="cr-boot-pending">
+  <aside id="cr-reward" role="status" aria-atomic="true" hidden><small></small><strong></strong></aside>
   <div id="cr-boot-splash" class="cr-load" aria-live="polite" aria-busy="true" aria-label="Loading Cart Clash">
-    <div class="cr-boot-shell">
-      <div class="cr-boot-hd">
-        <div class="cr-boot-kicker">THE STORE IS NOW OPENING</div>
-        <div class="cr-boot-title">CART CLASH</div>
-      </div>
-      <div class="cr-boot-stage" aria-hidden="true">
-        <div class="cr-boot-ground"></div>
-        <!-- Cart SVG is drawn FACING RIGHT (handle at back-left, shades over the
-             front edge). The right cart reuses identical markup; its wrapper is
-             mirrored with scaleX(-1) so both share the same travel keyframes. -->
-        <div class="cr-bcart cr-bcart--pink">
-          <div class="cr-bcart__shadow"></div>
-          <div class="cr-bcart__mover">
-            <div class="cr-bspeed"></div>
-            <div class="cr-bcart__body">
-              <svg viewBox="0 0 210 150" xmlns="http://www.w3.org/2000/svg">
-                <!-- handle (back, dark with grip) -->
-                <path d="M40 34 L14 12" stroke="#1c1c24" stroke-width="7" stroke-linecap="round"/>
-                <path d="M18 15 L9 8"  stroke="#3a3a46" stroke-width="9" stroke-linecap="round"/>
-                <!-- chassis struts -->
-                <path d="M46 88 L58 116 M138 92 L146 116" stroke="#15151d" stroke-width="6" stroke-linecap="round"/>
-                <!-- basket: raked trapezoid, front lower-right -->
-                <path d="M38 30 L168 44 L156 94 L32 84 Z" fill="var(--c)" stroke="var(--c-dark)" stroke-width="3" stroke-linejoin="round"/>
-                <!-- top rim -->
-                <path d="M38 30 L168 44" stroke="var(--c-dark)" stroke-width="6" stroke-linecap="round"/>
-                <!-- vent slots -->
-                <g fill="var(--c-dark)" opacity="0.55">
-                  <rect x="52"  y="44" width="9" height="30" rx="4" transform="rotate(4 56 59)"/>
-                  <rect x="78"  y="47" width="9" height="30" rx="4" transform="rotate(4 82 62)"/>
-                  <rect x="104" y="50" width="9" height="30" rx="4" transform="rotate(4 108 65)"/>
-                </g>
-                <!-- smirk on the front face -->
-                <path d="M150 80 q9 7 17 1" stroke="#141419" stroke-width="4" fill="none" stroke-linecap="round"/>
-                <!-- oversized shades hanging over the front edge -->
-                <g class="cr-bshades" transform="rotate(5 158 46) translate(0 6)">
-                  <rect x="118" y="32" width="80" height="9" rx="4" fill="#101014"/>
-                  <rect x="122" y="39" width="32" height="22" rx="7" fill="#101014"/>
-                  <rect x="160" y="41" width="32" height="22" rx="7" fill="#101014"/>
-                  <rect x="152" y="42" width="10" height="6"  rx="3" fill="#101014"/>
-                  <path d="M128 44 l10 4" stroke="rgba(255,255,255,0.55)" stroke-width="3" stroke-linecap="round"/>
-                  <path d="M166 46 l10 4" stroke="rgba(255,255,255,0.55)" stroke-width="3" stroke-linecap="round"/>
-                </g>
-                <!-- wheels: knobby tire, colored hub, spokes (rotation must read) -->
-                <g class="cr-bwheel">
-                  <circle cx="58" cy="122" r="21" fill="none" stroke="#14141c" stroke-width="6" stroke-dasharray="4 6"/>
-                  <circle cx="58" cy="122" r="17" fill="#1b1b24" stroke="#000" stroke-width="2"/>
-                  <path d="M58 108 V136 M44 122 H72" stroke="#0c0c12" stroke-width="4"/>
-                  <circle cx="58" cy="122" r="7" fill="var(--c)"/>
-                  <circle cx="61" cy="118" r="2" fill="#fff" opacity="0.8"/>
-                </g>
-                <g class="cr-bwheel">
-                  <circle cx="146" cy="122" r="21" fill="none" stroke="#14141c" stroke-width="6" stroke-dasharray="4 6"/>
-                  <circle cx="146" cy="122" r="17" fill="#1b1b24" stroke="#000" stroke-width="2"/>
-                  <path d="M146 108 V136 M132 122 H160" stroke="#0c0c12" stroke-width="4"/>
-                  <circle cx="146" cy="122" r="7" fill="var(--c)"/>
-                  <circle cx="149" cy="118" r="2" fill="#fff" opacity="0.8"/>
-                </g>
-              </svg>
-            </div>
-          </div>
-        </div>
-        <div class="cr-bcart cr-bcart--cyan cr-bcart--right">
-          <div class="cr-bcart__shadow"></div>
-          <div class="cr-bcart__mover">
-            <div class="cr-bspeed"></div>
-            <div class="cr-bcart__body">
-              <svg viewBox="0 0 210 150" xmlns="http://www.w3.org/2000/svg">
-                <path d="M40 34 L14 12" stroke="#1c1c24" stroke-width="7" stroke-linecap="round"/>
-                <path d="M18 15 L9 8"  stroke="#3a3a46" stroke-width="9" stroke-linecap="round"/>
-                <path d="M46 88 L58 116 M138 92 L146 116" stroke="#15151d" stroke-width="6" stroke-linecap="round"/>
-                <path d="M38 30 L168 44 L156 94 L32 84 Z" fill="var(--c)" stroke="var(--c-dark)" stroke-width="3" stroke-linejoin="round"/>
-                <path d="M38 30 L168 44" stroke="var(--c-dark)" stroke-width="6" stroke-linecap="round"/>
-                <g fill="var(--c-dark)" opacity="0.55">
-                  <rect x="52"  y="44" width="9" height="30" rx="4" transform="rotate(4 56 59)"/>
-                  <rect x="78"  y="47" width="9" height="30" rx="4" transform="rotate(4 82 62)"/>
-                  <rect x="104" y="50" width="9" height="30" rx="4" transform="rotate(4 108 65)"/>
-                </g>
-                <path d="M150 80 q9 7 17 1" stroke="#141419" stroke-width="4" fill="none" stroke-linecap="round"/>
-                <g class="cr-bshades" transform="rotate(5 158 46) translate(0 6)">
-                  <rect x="118" y="32" width="80" height="9" rx="4" fill="#101014"/>
-                  <rect x="122" y="39" width="32" height="22" rx="7" fill="#101014"/>
-                  <rect x="160" y="41" width="32" height="22" rx="7" fill="#101014"/>
-                  <rect x="152" y="42" width="10" height="6"  rx="3" fill="#101014"/>
-                  <path d="M128 44 l10 4" stroke="rgba(255,255,255,0.55)" stroke-width="3" stroke-linecap="round"/>
-                  <path d="M166 46 l10 4" stroke="rgba(255,255,255,0.55)" stroke-width="3" stroke-linecap="round"/>
-                </g>
-                <g class="cr-bwheel">
-                  <circle cx="58" cy="122" r="21" fill="none" stroke="#14141c" stroke-width="6" stroke-dasharray="4 6"/>
-                  <circle cx="58" cy="122" r="17" fill="#1b1b24" stroke="#000" stroke-width="2"/>
-                  <path d="M58 108 V136 M44 122 H72" stroke="#0c0c12" stroke-width="4"/>
-                  <circle cx="58" cy="122" r="7" fill="var(--c)"/>
-                  <circle cx="61" cy="118" r="2" fill="#fff" opacity="0.8"/>
-                </g>
-                <g class="cr-bwheel">
-                  <circle cx="146" cy="122" r="21" fill="none" stroke="#14141c" stroke-width="6" stroke-dasharray="4 6"/>
-                  <circle cx="146" cy="122" r="17" fill="#1b1b24" stroke="#000" stroke-width="2"/>
-                  <path d="M146 108 V136 M132 122 H160" stroke="#0c0c12" stroke-width="4"/>
-                  <circle cx="146" cy="122" r="7" fill="var(--c)"/>
-                  <circle cx="149" cy="118" r="2" fill="#fff" opacity="0.8"/>
-                </g>
-              </svg>
-            </div>
-          </div>
-        </div>
-        <!-- Impact FX at screen center -->
-        <div class="cr-bfx">
-          <div class="cr-bflash"></div>
-          <div class="cr-bring"></div>
-          <div class="cr-bspark" style="--dx: 70px;  --dy: -46px; --rot: -33deg; --sc: #ff2bd6;"></div>
-          <div class="cr-bspark" style="--dx: 88px;  --dy: -8px;  --rot: -5deg;  --sc: #22e6ff;"></div>
-          <div class="cr-bspark" style="--dx: 62px;  --dy: 34px;  --rot: 28deg;  --sc: #fff;"></div>
-          <div class="cr-bspark" style="--dx: -74px; --dy: -42px; --rot: 210deg; --sc: #22e6ff;"></div>
-          <div class="cr-bspark" style="--dx: -90px; --dy: -4px;  --rot: 183deg; --sc: #ff2bd6;"></div>
-          <div class="cr-bspark" style="--dx: -60px; --dy: 38px;  --rot: 152deg; --sc: #fff;"></div>
-          <div class="cr-bspark" style="--dx: 26px;  --dy: -66px; --rot: -68deg; --sc: #ff2bd6;"></div>
-          <div class="cr-bspark" style="--dx: -22px; --dy: -70px; --rot: 250deg; --sc: #22e6ff;"></div>
-          <div class="cr-bspark" style="--dx: 14px;  --dy: 52px;  --rot: 75deg;  --sc: #fff;"></div>
-          <div class="cr-bspark" style="--dx: -16px; --dy: 48px;  --rot: 108deg; --sc: #ff2bd6;"></div>
-        </div>
-      </div>
-      <div class="cr-boot-strip">
-        <div class="cr-boot-meter">
-          <div class="cr-boot-meter-inner">
-            <span class="cr-boot-meter-label">OPENING</span>
-            <div id="boot-seg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <span id="cr-boot-fill"></span>
-            </div>
-            <span class="cr-boot-pct" id="cr-boot-pct">0%</span>
-          </div>
-        </div>
-        <div class="cr-boot-msg" id="cr-boot-msg"></div>
-      </div>
+    <div class="cr-studio" aria-hidden="true">
+      <div class="cr-eclipse"></div>
+      <div class="cr-studio-name">REDSHIFT</div>
+      <div class="cr-studio-label">STUDIOS</div>
     </div>
+    <div class="cr-boot-title" aria-hidden="true"><span>CART</span> <span>CLASH</span></div>
+    <div class="cr-boot-strip">
+      <span id="cr-boot-msg">Opening the store…</span>
+      <div id="boot-seg-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span id="cr-boot-fill"></span>
+      </div>
+      <span id="cr-boot-pct">0%</span>
+    </div>
+    <button type="button" id="cr-boot-skip" aria-label="Skip intro">SKIP ▸</button>
   </div>
   <script>
     (function() {
@@ -602,26 +247,45 @@
       const bar = document.getElementById('boot-seg-bar');
       const fillEl = document.getElementById('cr-boot-fill');
       const pctEl = document.getElementById('cr-boot-pct');
-      const msgEl = document.getElementById('cr-boot-msg');
-      const messages = [
-        "Strapping in…",
-        "Rolling out…",
-        "Welding cart frame…",
-        "Inflating front wheels…",
-        "Charging the boost…",
-        "Tightening loose bolts…",
-        "Unjamming the steering…",
-        "Polishing sunglasses…",
-        "Aligning front wheels…",
-        "Revving the engine…"
-      ];
-      let msgIdx = 0;
-      function updateMsg() {
-        if (msgEl) msgEl.textContent = messages[msgIdx % messages.length];
-        msgIdx++;
+      const splash = document.getElementById("cr-boot-splash");
+      const desktop = window.__cartClashDesktop?.runtime === "electron";
+      const direct = new URLSearchParams(location.search).has("room");
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let first = true;
+      try { first = localStorage.getItem("cartRaveBootSeen") !== "1"; } catch {}
+      if (first && desktop && !direct && !reduced) splash.dataset.studio = "";
+      if (direct || reduced) splash.dataset.quick = "";
+
+      // The intro can end before the module graph is ready. Only the game
+      // can dismiss the loading screen and release the underlying menu.
+      function skip() {
+        if (splash.hasAttribute("data-skipped")) return;
+        splash.dataset.skipped = "";
+        splash.dispatchEvent(new Event("intro-skip"));
       }
-      updateMsg();
-      window.bootMsgTimer = setInterval(updateMsg, 1800);
+      splash.addEventListener("click", skip);
+      // A short press during bundle loading can end before menu navigation starts.
+      function pollIntroPad() {
+        if (!splash.isConnected || splash.hasAttribute("data-skipped")) return;
+        try {
+          if (Array.from(navigator.getGamepads()).some(pad => pad?.buttons[0]?.pressed)) {
+            skip();
+            return;
+          }
+        } catch { return; }
+        setTimeout(pollIntroPad, 32);
+      }
+      if (splash.hasAttribute("data-studio")) pollIntroPad();
+      function skipKey(event) {
+        if (!splash.isConnected) return;
+        if (["Enter", "Space", "Escape"].includes(event.code)) {
+          event.stopImmediatePropagation();
+          event.preventDefault();
+          skip();
+        }
+      }
+      window.addEventListener("keydown", skipKey, true);
+      splash.addEventListener("intro-end", () => window.removeEventListener("keydown", skipKey, true), { once:true });
 
       let bootProgress = 0;
       function paintBootProgress() {
@@ -896,6 +560,7 @@
         </div>
         <section class="lk-info" aria-live="polite" aria-atomic="true">
           <strong id="lk-item"></strong><div id="lk-progress"></div><span id="lk-goal"></span>
+          <progress id="lk-meter" aria-labelledby="lk-item lk-goal" hidden></progress>
         </section>
       </section>
       <footer>
@@ -1258,13 +923,12 @@
 
       function shedBootSplash() {
         if (window.bootTimer) { clearInterval(window.bootTimer); window.bootTimer = null; }
-        if (window.bootMsgTimer) { clearInterval(window.bootMsgTimer); window.bootMsgTimer = null; }
         revealAppShellEarly();
         var el = document.getElementById("cr-boot-splash");
         if (!el || el.classList.contains("cr-load--hidden")) return;
         el.setAttribute("aria-busy", "false");
         el.classList.add("cr-load--exit", "cr-load--hidden");
-        setTimeout(function () { el.remove(); }, 450);
+        setTimeout(function () { el.dispatchEvent(new Event("intro-end")); el.remove(); }, 250);
       }
 
       window.__cartRaveShedBootSplash = shedBootSplash;
@@ -1532,7 +1196,7 @@
 
       document.addEventListener("DOMContentLoaded", function () {
         // * Defer splash shedding so dismissInitialBootSplash in the main JS bundle
-        // * has time to enforce MIN_BOOT_MS=3000 and the bar-to-100% flourish.
+        // * has time to finish the desktop opening and reveal the menu.
         // * If the bundle never loads, this fallback checks the ready flag before cleaning up.
         setTimeout(function () {
           if (!window.__cartRaveMainReady) {

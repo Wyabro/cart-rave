@@ -83,22 +83,29 @@ export function createLocker(root, { preview, render, close }) {
   const info = find("#lk-item");
   const goal = find("#lk-goal");
   const progressText = find("#lk-progress");
+  const track = find("#lk-meter");
   let draft, wearing, card, history, hooks, selectedHook, focusPart;
   let station = "locker", category = "body", activeStamp = "", removal = "";
   const owns = id => isDevUnlockAll() || card[id];
   const shown = () => wearing ? employeeLook(wearing) : draft;
 
-  function describe(name, detail = "", meter = "") {
+  function describe(name, detail = "", status = null) {
     info.textContent = name;
     goal.textContent = detail;
-    progressText.textContent = meter;
+    progressText.textContent = status ? progress(status) : "";
+    // Keep alternate unlock routes and the Jackpot reels in their own formats.
+    track.hidden = !status || status.unlocked || status.routes?.length > 1;
+    if (!track.hidden) {
+      track.max = status.goal;
+      track.value = status.progress;
+    }
   }
 
   function basketInfo(model) {
     const status = getBasketUnlockStatus(model.id);
-    const meter = progress(status);
-    describe(status.title, status.unlocked ? model.description : status.hint, meter);
+    describe(status.title, status.unlocked ? model.description : status.hint, status);
     if (model.id === "jackpot") {
+      track.hidden = true;
       progressText.replaceChildren();
       progressText.className = "lk-reels";
       for (const [index, n] of status.counts.entries()) {
@@ -136,14 +143,14 @@ export function createLocker(root, { preview, render, close }) {
       if (active) {
         hue.value = String(draft.customHue);
         find("#cr-custom-hue-val").textContent = draft.customHue + "°";
-        describe("Custom paint", custom.unlocked ? "Choose your own hue." : custom.hint, progress(custom));
+        describe("Custom paint", custom.unlocked ? "Choose your own hue." : custom.hint, custom);
       }
     } else if (category === "pattern") {
       for (const [id, meta] of Object.entries(CART_PATTERNS)) {
         const status = getPatternUnlockStatus(id);
         item(row, id, meta.label, "", status.unlocked, draft.pattern === id,
           () => change({pattern:id}));
-        if (draft.pattern === id) describe(meta.label, status.unlocked ? meta.description : status.hint, progress(status));
+        if (draft.pattern === id) describe(meta.label, status.unlocked ? meta.description : status.hint, status);
       }
     } else if (category === "sunglasses") {
       const frame = gear.find(p => PART_SLOTS[p] === "frames");
@@ -153,7 +160,7 @@ export function createLocker(root, { preview, render, close }) {
         const active = !frame && draft.sunglassesStyle === style.id;
         item(row, style.id, style.label, shades(hex(style.color)), status.unlocked, active,
           () => change({sunglassesStyle:style.id, uniform:frame ? togglePart(draft.uniform, frame) : draft.uniform}));
-        if (active) describe(style.label + " mirror", status.unlocked ? "Standard frames" : status.hint, progress(status));
+        if (active) describe(style.label + " mirror", status.unlocked ? "Standard frames" : status.hint, status);
       }
     } else if (category === "basket") {
       const cargo = gear.find(p => PART_SLOTS[p] === "cargo");
@@ -299,7 +306,7 @@ export function createLocker(root, { preview, render, close }) {
         getPatternUnlockStatus(draft.pattern), getSunglassesUnlockStatus(draft.sunglassesStyle),
         getBasketUnlockStatus(draft.basketId)].find(s => s && !s.unlocked);
       const need = partsOf(draft).map(prize).find(s => s && !owns(s.id));
-      if (missing || need) describe("Locked preview", missing?.hint ?? need.hint, missing ? progress(missing) : "");
+      if (missing || need) describe("Locked preview", missing?.hint ?? need.hint, missing || null);
     }
     render();
     wall.scrollTop = scroll;

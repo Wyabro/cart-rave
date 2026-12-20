@@ -8,6 +8,10 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 ### Current work
 
+**UI-28 · Review · Codex.** Wyatt approved the [magenta and cyan menus, arena images and opening](docs/planning/identity-pass.md#local-integration). Local `cart-clash` integrates `6f3fd99a` with the Solo trials. Build, 3,712 tests, replay checks and local Electron input checks passed. [Device checks](PLAYTEST.md#ui-28--menus-and-desktop-opening) and independent review remain open.
+
+**UI-27 · Review · Codex.** [Rewards, prompts and input changes](docs/planning/rewards-ui.md) are part of UI-28. Use the UI-28 arena images. The two local Friends clients passed. [Device checks](PLAYTEST.md#ui-27--rewards-and-interruptions) and independent review remain open.
+
 **UI-26 · Review · Codex.** Wyatt approved [Pause and Settings](docs/planning/pause-settings.md). Merged into local `cart-clash` at `b1bf5203`. Build, 3,689 tests and replay checks passed on the review branch. [Device checks](PLAYTEST.md#ui-26--pause-and-settings) and independent review remain open.
 
 **HUD-01 · Review · Codex.** Wyatt approved [Versus](docs/planning/hud-study.md#versus-integration) and the [directive contrast fix](docs/planning/hud-study.md#directive-contrast). Both are in local `cart-clash` at `b47a01cc`. Build passed. [Device checks](PLAYTEST.md#hud-01--versus-hud), Friends and independent review remain open.

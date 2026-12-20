@@ -48,7 +48,7 @@ import { clearNpcCartCache, resetReconciliationState } from "../gameLoop.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { AUDIO_VOLUME_DEFAULT, AUDIO_VOLUME_MAX } from "../stores/audioStore.js";
 import { CHALLENGE_POOL, challengeStore } from "../stores/challengeStore.js";
-import { onUnlockGranted } from "../stores/unlockStore.js";
+import { queueReward, roundUnlocks, setRoundPresenter } from "../ui/rewardNotices.js";
 import { resetMatchStats, setMatchStatsLocalSlot } from "../scoring/matchStats.js";
 import { creditLocalSpillCause } from "../scoring/spillCredit.js";
 import { STAGE_PRIORITY } from "../ui/centerStage.js";
@@ -844,14 +844,17 @@ export function bootGameSystems(ctx) {
     }
     return ids;
   };
-  // * Mid-match unlock acknowledgment — the menu already toasts unlocks, but grants
-  // * fire during play (via the KO challenge reactor) where the menu toast is
-  // * invisible. Route them through the in-game HUD toast too.
-  onUnlockGranted((msg) => {
-    // * Unlocks are rare and precious: hold the stage 5s and outrank announcer
-    // * callouts (priority 4 > 3) so the KO line that lands on the same frame queues
-    // * behind the unlock instead of preempting it off-screen unread.
-    if (!refs.menuVisible) refs.hud?.showChallengeToast?.(msg, "◆ UNLOCKED", { durationMs: 5000, priority: STAGE_PRIORITY.CRITICAL });
+  setRoundPresenter(({ kind, names, title, label, durationMs }) => {
+    if (refs.menuVisible) return false;
+    const phase = GameState.getRoundState().phase;
+    if (phase !== "running" && phase !== "podium") return false;
+    if (kind === "unlock") names.forEach(name => roundUnlocks.add(name));
+    // The receipt owns end-of-round grants. Boss rounds go straight to the Cup.
+    if (phase === "podium") return !getCupMatch()?.boss;
+    refs.hud?.showChallengeToast?.(title, label, {
+      durationMs, priority: STAGE_PRIORITY.CRITICAL, reward: kind,
+    });
+    return true;
   });
 
   let prevCompletedChallengeIds = collectCompletedChallengeIds(challengeStore.getState());
@@ -861,7 +864,7 @@ export function bootGameSystems(ctx) {
       if (!prevCompletedChallengeIds.has(id)) {
         const meta = CHALLENGE_POOL.find((c) => c.id === id);
         const title = meta?.title ?? "CHALLENGE";
-        refs.hud?.showChallengeToast?.(title);
+        queueReward(title, "challenge");
         SfxSynth.playChallengeComplete();
         // * The Store PA shouts it out too (callout + future voice line; no sting —
         // * the sparkle above is the completion audio).

@@ -1,16 +1,8 @@
 /* Cart Clash — boot splash + mode-entry loading overlays */
 
 .cr-load {
-  --cr-load-magenta: var(--color-magenta);
-  --cr-load-cyan: var(--color-cyan);
-  --cr-load-yellow: var(--color-yellow);
-  --cr-load-backrooms: #c8d86a;
-  --cr-load-backrooms-dim: #8a9a4a;
-  --cr-load-sunset: #ff9a4a;
-  --cr-load-sunset-deep: #ff5e3a;
-  --cr-load-ui: var(--ui);
-  --cr-load-mono: var(--mono);
-  --cr-load-display: var(--display);
+  --load-ink:#fbfaff;
+  --cr-load-mono:Arial,sans-serif;
   /* Sticker-slap dismiss: fast decisive exit (matches the boot splash). */
   --cr-load-fade-ms: 260ms;
   --cr-load-fade-ease: var(--ease-slap, cubic-bezier(0.1, 0.9, 0.2, 1));
@@ -44,347 +36,57 @@
   pointer-events: none;
 }
 
-.cr-load__bg {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 50% 42%, #180929 0%, #090510 56%, #040307 100%);
+.cr-load__bg,.cr-load__scene { position:absolute; inset:0; background:#080810 }
+.cr-load__scene img { display:block; width:100%; height:100%; object-fit:cover }
+.cr-load__scene::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(0deg,#05050bf7, #05050bbe 19%, #05050b40 40%, transparent 67%),
+    linear-gradient(36deg,#05050b96,transparent 55%);
 }
-
-.cr-load__vignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at center, transparent 42%, rgba(0, 0, 0, 0.62) 100%);
-}
-
-/* ── Shell ──────────────────────────────────────────────────────────────────
-   Unified editorial poster geometry across all four arenas: top kicker + aisle
-   meta over a hairline rule, open centre stage with a quiet geometric motif
-   behind the stacked Road Rage title, and the full-bleed bottom progress strip.
-
-   Deliberately re-expressed under `.cr-load__*` instead of reusing `.cr-screen`
-   so bundle order cannot override loading screen rules. */
 .cr-load__shell {
-  --cr-load-pad-x: clamp(20px, 5vw, 96px);
-  position: relative;
-  z-index: 2;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  width: 100%;
-  height: 100%;
-  padding: clamp(20px, 3.4vh, 56px) var(--cr-load-pad-x) 0;
-  overflow: hidden;
-  transform: scale(1);
-  transition:
-    transform var(--cr-load-fade-ms) var(--cr-load-fade-ease),
-    opacity var(--cr-load-fade-ms) var(--cr-load-fade-ease);
+  position:relative; width:100%; height:100%; box-sizing:border-box;
+  display:flex; flex-direction:column; justify-content:flex-end;
+  padding:clamp(18px,5.8vh,80px) clamp(20px,5.4vw,116px);
+  transition:opacity var(--cr-load-fade-ms); color:var(--load-ink);
 }
-
-.cr-load.cr-load--exit .cr-load__shell {
-  transform: scale(1.04);
-  opacity: 0;
-}
-
-.cr-load__hd {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(6px, 1vh, 12px);
-  min-width: 0;
-}
-
+.cr-load--exit .cr-load__shell { opacity:0 }
 .cr-load__hd-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  min-width: 0;
+  display:flex; align-items:center; gap:1em;
+  font:400 clamp(12px,1.15vw,22px)/1.2 "Russo One",sans-serif;
 }
-
-.cr-load__meta {
-  font-family: var(--cr-load-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.34em;
-  color: var(--cr-load-accent, rgba(255, 255, 255, 0.55));
-  opacity: 0.78;
-  white-space: nowrap;
-  flex: 0 0 auto;
+.cr-load__meta { order:-1; color:var(--color-cyan); white-space:nowrap }
+.cr-load__meta:not(:empty)::after {
+  display:inline-block; content:""; width:3.5em; height:2px; margin-left:1em;
+  background:var(--color-magenta); vertical-align:middle;
 }
-
-.cr-load__rule {
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--cr-load-accent, #ffffff) 48%, transparent) 0%,
-    rgba(255, 255, 255, 0.14) 36%,
-    rgba(255, 255, 255, 0.06) 100%
-  );
-}
-
-.cr-load__stage {
-  position: relative;
-  container-type: size;
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  min-height: 0;
-}
-
-.cr-load__scene {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--cr-load-pad-x) * -1);
-  right: calc(var(--cr-load-pad-x) * -1);
-  pointer-events: none;
-}
-
-.cr-load__visual {
-  position: absolute;
-  inset: 0;
-}
-
-.cr-load__svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
-}
-
-/* Hidden signature container for tools/loadshots.mjs selector parity. */
-.cr-load__sig {
-  display: none !important;
-}
-
-/* Fade the backdrop layers WITH the panel so the live arena crossfades in
-   immediately when exit starts. */
-.cr-load__bg,
-.cr-load__vignette {
-  transition: opacity 320ms var(--cr-load-fade-ease);
-}
-
-.cr-load.cr-load--exit .cr-load__bg,
-.cr-load.cr-load--exit .cr-load__vignette {
-  opacity: 0;
-}
-
-.cr-load__kicker {
-  font-family: var(--cr-load-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.34em;
-  color: rgba(255, 255, 255, 0.62);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Poster lockup: two authored lines, centred in the stage, sized off the stage
-   container (cqmin) so it scales cleanly from phone to 1440p. */
+.cr-load__kicker { letter-spacing:.045em }
 .cr-load__title {
-  position: relative;
-  z-index: 2;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  font-family: var(--cr-load-display);
-  font-weight: 400;
-  font-size: clamp(36px, 18cqmin, 248px);
-  line-height: 0.84;
-  letter-spacing: 0.02em;
-  color: var(--color-sticker-white);
-  transform: skewX(-4deg);
-  transform-origin: center;
-  text-shadow:
-    0 6px 24px rgba(0, 0, 0, 0.52),
-    0 0 42px var(--cr-load-title-glow, rgba(255, 43, 214, 0.24));
-  white-space: nowrap;
-  pointer-events: none;
-  animation: cr-load-title-pulse 2.8s ease-in-out infinite;
+  margin:.14em 0 .32em; font:400 min(6.7vw,11vh)/.99 "Russo One",sans-serif;
+  letter-spacing:-.025em;
 }
-
-.cr-load__title-line {
-  display: block;
-}
-
-/* LOAD-TIPS-1: instructional lines clamp to two lines on narrow viewports. */
-.cr-load__subtitle {
-  font-family: var(--cr-load-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.12em;
-  color: rgba(255, 255, 255, 0.62);
-  min-height: 1.2em;
-  max-width: min(42rem, 100%);
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-
-/* ── Bottom strip — full-bleed progress bar + gameplay tip ── */
+.cr-load__title-line { white-space:nowrap }
 .cr-load__strip {
-  display: flex;
-  align-items: center;
-  gap: 2.25rem;
-  margin: 0 calc(var(--cr-load-pad-x) * -1);
-  padding: clamp(10px, 1.5vh, 16px) var(--cr-load-pad-x);
-  padding-bottom: max(clamp(10px, 1.5vh, 16px), env(safe-area-inset-bottom, 0px));
-  background: rgba(9, 7, 13, 0.88);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  min-width: 0;
+  display:flex; align-items:center; gap:2em; justify-content:space-between;
+  font:500 clamp(15px,1.25vw,24px)/1.32 Arial,sans-serif;
 }
-
-.cr-load__meter {
-  flex: 0 1 26.25rem;
-  padding: 10px 20px;
-  background: var(--color-ink);
-  border: 1px solid var(--border-white-12);
-  border-radius: 6px;
-  box-shadow: var(--slab-shadow);
-  transform: skewX(-8deg);
+.cr-load__subtitle { order:-1; max-width:56%; text-wrap:pretty }
+.cr-load__meter { width:33%; flex:none }
+.cr-load__meter-inner { display:flex; gap:1em; align-items:center }
+.cr-load__track { flex:1; height:6px; background:#ffffff40; transform:skewX(-18deg) }
+.cr-load__fill { display:block; height:100%; background:var(--color-magenta); transition:width 180ms linear }
+.cr-load__pct { text-align:right; min-width:3em; font:400 1.12em "Russo One",sans-serif }
+@media (max-aspect-ratio:1/1) {
+  .cr-load__scene::after { background:linear-gradient(transparent 35%,#06050ce8 82%) }
+  .cr-load__hd-row { font-size:clamp(11px,2.85vw,17px); gap:.6em }
+  .cr-load__meta:not(:empty)::after { width:1.4em; margin-left:.6em }
+  .cr-load__title { font-size:min(12.4vw,14vh); margin:.35em 0 }
+  .cr-load__title-line { display:block }
+  .cr-load__strip { display:grid; gap:1em }
+  .cr-load__meter,.cr-load__subtitle { width:100%; max-width:none }
+  .cr-load__subtitle { min-height:2.64em }
 }
-
-.cr-load__meter-inner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  transform: skewX(8deg);
-}
-
-.cr-load__meter-label {
-  font-family: var(--cr-load-mono);
-  font-weight: 700;
-  font-size: 0.625rem;
-  letter-spacing: 0.18em;
-  color: var(--cr-load-accent, var(--cr-load-magenta));
-  white-space: nowrap;
-}
-
-.cr-load__pct {
-  font-family: var(--cr-load-mono);
-  font-weight: 700;
-  font-size: 0.75rem;
-  color: var(--cr-load-accent, var(--cr-load-magenta));
-  min-width: 2.6em;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.cr-load__track {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  height: 8px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-}
-
-.cr-load__fill {
-  display: block;
-  height: 100%;
-  width: 0%;
-  border-radius: var(--radius-pill);
-  background: var(--cr-load-accent, var(--cr-load-magenta));
-  transition: width 450ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-@media (max-width: 768px) {
-  .cr-load__strip {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .cr-load__meter,
-  .cr-load__subtitle {
-    flex: 1 1 100%;
-  }
-  .cr-load__meta {
-    display: none;
-  }
-}
-
-#cr-mode-load {
-  z-index: 999995;
-}
-
-/* ── Cohesive per-arena mood washes & accents (LOAD-COHESION-1) ── */
-
-.cr-load--classic {
-  --cr-load-accent: var(--cr-load-magenta);
-  --cr-load-title-glow: rgba(255, 43, 214, 0.26);
-}
-
-.cr-load--classic .cr-load__bg {
-  background:
-    radial-gradient(ellipse 64% 56% at 50% 46%, rgba(255, 43, 214, 0.16) 0%, transparent 70%),
-    radial-gradient(ellipse 52% 48% at 72% 28%, rgba(34, 230, 255, 0.08) 0%, transparent 68%),
-    linear-gradient(180deg, #110620 0%, #080412 58%, #040208 100%);
-}
-
-.cr-load--solo {
-  --cr-load-accent: var(--cr-load-cyan);
-  --cr-load-title-glow: rgba(34, 230, 255, 0.24);
-}
-
-/* The Storerooms: stays liminal — muted ochre-charcoal wash, no neon glow. */
-.cr-load--backrooms {
-  --cr-load-accent: var(--cr-load-backrooms);
-  --cr-load-title-glow: transparent;
-}
-
-.cr-load--backrooms .cr-load__bg {
-  background:
-    radial-gradient(ellipse 66% 58% at 50% 44%, rgba(200, 216, 106, 0.12) 0%, transparent 72%),
-    linear-gradient(180deg, #1b1b12 0%, #10100b 58%, #080806 100%);
-}
-
-.cr-load--backrooms .cr-load__title {
-  color: #eeebd6;
-  text-shadow: 0 6px 20px rgba(0, 0, 0, 0.62);
-}
-
-/* Sundial Station: twilight plum fading into warm horizon ember. */
-.cr-load--zanzibar {
-  --cr-load-accent: var(--cr-load-sunset);
-  --cr-load-title-glow: rgba(255, 154, 74, 0.26);
-}
-
-.cr-load--zanzibar .cr-load__bg {
-  background:
-    radial-gradient(ellipse 72% 46% at 50% 68%, rgba(255, 122, 58, 0.2) 0%, transparent 72%),
-    linear-gradient(180deg, #160922 0%, #261026 48%, #1a0b15 100%);
-}
-
-/* Night Shift: midnight indigo with restrained cyan atmospheric glow. */
-.cr-load--rooftop {
-  --cr-load-accent: var(--cr-load-cyan);
-  --cr-load-title-glow: rgba(34, 230, 255, 0.22);
-}
-
-.cr-load--rooftop .cr-load__bg {
-  background:
-    radial-gradient(circle at 74% 26%, rgba(255, 243, 207, 0.1) 0%, transparent 32%),
-    radial-gradient(ellipse 68% 54% at 50% 56%, rgba(34, 230, 255, 0.13) 0%, transparent 70%),
-    linear-gradient(180deg, #070b1c 0%, #0d132e 54%, #060814 100%);
-}
-
-@keyframes cr-load-title-pulse {
-  0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.07); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cr-load__title {
-    animation: none !important;
-  }
-  /* The meter is the one thing that must still move — it is the progress
-     report — but it steps instead of gliding. */
-  .cr-load__fill {
-    transition-duration: 1ms;
-  }
+@media (prefers-reduced-motion:reduce) {
+  .cr-load__fill,.cr-load__shell,.cr-load { transition:none }
 }
 
 /* ── Gamepad UI navigation focus ring ── */

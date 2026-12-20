@@ -1,7 +1,7 @@
 // MODE-02. One reusable token per grocery bag. Only its owner can bank or
 // spill it. Restocking moves the same token to its next floor spot.
 export const BAG_LIMIT = 3;
-export const PINEAPPLE_POINTS = 5;
+const PINEAPPLE_POINTS = 5;
 export const STEAL_POINTS = 3;
 export const LEADER_STEAL_POINTS = 4;
 const PICKUP_RADIUS = 2.25;
@@ -30,6 +30,12 @@ function distance2(a, b) {
 
 /** @param {ReturnType<typeof import("../levels/checkoutLayout.js").cartRaveCheckout>} layout */
 export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
+  /** @type {Array<{
+   *   home: {x: number, z: number}, spot: {x: number, z: number},
+   *   x: number, z: number, owner: number, former: number, stolen: boolean, leaderDrop: boolean,
+   *   ready: number, fromX: number, fromZ: number,
+   *   special?: string, pineapple?: boolean, saleEnds?: number, prize?: number
+   * }>} */
   const bags = homes.map(home => ({
     home, spot: home, x: home.x, z: home.z, owner: -1, former: -1, stolen: false, leaderDrop: false,
     ready: 0, fromX: 0, fromZ: 0,
@@ -41,6 +47,12 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
     Object.assign(special, spot, { home: spot, spot, special: trial, pineapple: trial === "pineapple",
       saleEnds: 0, prize: 1 });
   }
+  /** @type {Array<{
+   *   receipt: {values: number[], points: number, time: number} | null,
+   *   steal: {from: number, value: number | string, time: number, x: number, z: number} | null,
+   *   delivered: boolean, atGate?: boolean, load: number, pos: {x: number, y: number, z: number} | null,
+   *   vx: number, vz: number, message: string, until: number, cue: string
+   * }>} */
   const slots = Array.from({ length: 4 }, () => ({
     receipt: null, steal: null, delivered: false,
     load: 0, pos: null, vx: 0, vz: 0, message: "", until: 0, cue: "",

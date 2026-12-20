@@ -37,6 +37,7 @@ import {
 } from "../utils/podiumEndLatch.js";
 import { challengeStore, ChallengeTracker, CHALLENGE_POOL } from "../stores/challengeStore.js";
 import { UnlockTracker } from "../stores/unlockStore.js";
+import { roundUnlocks } from "../ui/rewardNotices.js";
 import { PROGRESSION_EVENTS } from "../progression/eventIds.js";
 import { localRoundProgressionEvents } from "../progression/roundEvents.js";
 import {
@@ -237,6 +238,7 @@ export function createRoundLifecycle(deps) {
   /** @type {Set<string>} */
   let challengesCompleteAtRoundStart = new Set();
   function snapshotChallengesAtRoundStart() {
+    roundUnlocks.clear();
     const chState = challengeStore.getState();
     challengesCompleteAtRoundStart = new Set(
       [...(chState.dailyChallenges || []), ...(chState.weeklyChallenges || [])]
@@ -547,6 +549,7 @@ function updateResultsOverlay() {
       && lastResultsOverlayKey?.s2 === (scores[2] ?? 0)
       && lastResultsOverlayKey?.s3 === (scores[3] ?? 0)
       && lastResultsOverlayKey?.hist === getMatchHistory().length
+      && lastResultsOverlayKey?.unlockCount === roundUnlocks.size
       && lastResultsOverlayKey?.host === isHost
       && lastResultsOverlayKey?.matches === stats.matches
       && lastResultsOverlayKey?.wins === stats.wins
@@ -565,6 +568,7 @@ function updateResultsOverlay() {
       s2: scores[2] ?? 0,
       s3: scores[3] ?? 0,
       hist: getMatchHistory().length,
+      unlockCount: roundUnlocks.size,
       host: isHost,
       matches: stats.matches,
       wins: stats.wins,
@@ -624,6 +628,7 @@ function updateResultsOverlay() {
     // * it reads as non-actionable, and the guarded onHostPlayAgainClick
     // * swallows the press. Host behavior is unchanged.
     playAgain.disabled = false;
+    if (!overlay.contains(document.activeElement)) playAgain.focus({ preventScroll: true });
     playAgain.classList.toggle("cc-btn--disabled", !isHost);
     if (isHost) {
       playAgain.removeAttribute("aria-disabled");
@@ -840,17 +845,19 @@ function updateResultsOverlay() {
         .filter((c) => c?.isComplete && !challengesCompleteAtRoundStart.has(c.id))
         .map((c) => CHALLENGE_POOL.find((meta) => meta.id === c.id)?.title)
         .filter(Boolean);
-      if (completedThisMatch.length > 0) {
+      for (const { label, rewards } of [
+        { label: "CHALLENGE COMPLETE", rewards: completedThisMatch },
+        { label: "UNLOCKED", rewards: [...roundUnlocks] },
+      ]) {
+        if (!rewards.length) continue;
         const challengeLine = document.createElement("div");
         challengeLine.className = "results-receipt-line results-receipt-challenge is-complete";
         const chLbl = document.createElement("span");
         chLbl.className = "results-receipt-lbl";
-        chLbl.textContent = "CHALLENGE UNLOCKED";
+        chLbl.textContent = label;
         const chVal = document.createElement("span");
         chVal.className = "results-receipt-val";
-        chVal.textContent = completedThisMatch.length > 1
-          ? `✓ ${completedThisMatch.length} REDEEMED`
-          : `✓ ${completedThisMatch[0]}`;
+        chVal.textContent = rewards.join("  ·  ");
         challengeLine.appendChild(chLbl);
         challengeLine.appendChild(chVal);
         receipt.appendChild(challengeLine);

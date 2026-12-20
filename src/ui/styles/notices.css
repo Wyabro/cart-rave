@@ -1,0 +1,134 @@
+/* Match the Versus score strip. The cut corner and symbol also identify the
+   event without relying on its colour. Keep all ribbons clear of input. */
+html:root {
+  #cr-reward {
+    position:fixed; z-index:26500; inset:auto auto max(10dvh,74px) 50%;
+    transform:translateX(-50%); pointer-events:none; margin:0;
+  }
+  #hud .hud-toast, #cr-reward:not([hidden]) {
+    --tab:var(--action);
+    display:grid; grid-template-columns:auto 1fr; align-items:center; gap:3px 14px;
+    width:max-content; max-width:min(88vw,470px); padding:10px 30px 11px 0;
+    color:var(--ink); background:var(--paper);
+    border:0; border-radius:0; box-shadow:none; outline:0;
+    clip-path:polygon(0 0,100% 0,calc(100% - 13px) 100%,0 100%);
+    text-align:left; text-transform:none; text-shadow:none;
+    &::before {
+      content:""; grid-row:1 / 3; width:clamp(52px,5.2vw,78px); height:calc(100% + 24px);
+      background:var(--tab) center / 31px no-repeat
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%23090910' stroke-width='3.5' d='M10 17v-6a7 7 0 0 1 14 0'/%3E%3Crect fill='%23090910' x='5' y='14' width='21' height='16' rx='2'/%3E%3Cpath stroke='%23ff55de' stroke-width='3' d='M15.5 19v6'/%3E%3C/svg%3E");
+      clip-path:polygon(0 0,100% 0,calc(100% - 11px) 100%,0 100%);
+    }
+    &[data-kind=challenge] { --tab:var(--focus) }
+    &[data-kind=challenge]::before {
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath stroke='%23090910' stroke-width='5' fill='none' d='M3 16l8 8L27 7'/%3E%3C/svg%3E");
+    }
+    &[data-kind=arena]::before {
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath stroke='%23090910' stroke-width='4' fill='none' d='M4 6l9 10-9 10M16 6l9 10-9 10'/%3E%3C/svg%3E");
+    }
+    small,.hud-toast-kicker { color:var(--tab); font:800 clamp(11px,.9vw,16px)/1.2 var(--label); letter-spacing:.09em }
+    strong,.hud-toast-title {
+      white-space:pre-line; color:var(--ink); font:400 clamp(16px,1.4vw,25px)/1.15 var(--head);
+      overflow-wrap:anywhere; letter-spacing:0;
+    }
+  }
+  #hud .hud-toast { transform:translateY(-6px); transition:opacity .15s,transform .15s }
+  #hud .hud-toast.active { transform:none }
+  #cr-reward:not([hidden]) { background:var(--field) }
+  @media (max-width:700px) and (orientation:portrait) {
+    #cr-reward { top:max(3dvh,env(safe-area-inset-top)); bottom:auto }
+    #cr-reward:not([hidden]) ~ #cr-root #cr-title { opacity:0 !important }
+  }
+  @media (max-height:540px) and (orientation:landscape) {
+    #cr-reward { bottom:max(8px,env(safe-area-inset-bottom)); right:3vw; left:auto; transform:none }
+  }
+  @media (min-width:960px) {
+    body:not(:has(.gary-hud)) #hud:is(#hud):not(.hud-sudden-death) .hud-region-stage:has(.hud-toast.active) {
+      top:4dvh;
+      .hud-toast { order:-1 }
+    }
+    body.victory-podium .results-confetti { clip-path:inset(0 34% 0 0) }
+  }
+  body.victory-shot #announcer-display { visibility:hidden }
+  body.victory-shot #cr-conn-toasts { inset:18% 4% auto auto; transform:none; align-items:flex-end }
+  body:is(.victory-shot,.victory-podium) #hud .hud-toast { display:none }
+  body.victory-podium #results-overlay .results-receipt-challenge {
+    display:grid; gap:.2em; border-left:3px solid var(--accent); padding-left:.7em;
+    .results-receipt-lbl { font:700 max(11px,.8em) var(--label); letter-spacing:.07em; color:var(--muted) }
+    .results-receipt-val { font:400 1.05em/1.2 var(--head); text-align:left; white-space:normal; overflow-wrap:anywhere }
+  }
+
+  /* A destination and its requirement stay together while paging arenas. */
+  #cr-root:not(:has(#cr-context-arena:not([hidden]))) .cr-hint-arena { display:none }
+  #cr-root #cr-arena-sub.requires-round {
+    white-space:normal; text-transform:none; font:600 clamp(12px,1vw,20px)/1.3 var(--label);
+    letter-spacing:0; color:var(--ink); text-wrap:balance;
+    &::before {
+      content:""; display:inline-block; width:1em; height:1em; vertical-align:-.09em; margin-right:.4em;
+      background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='none' stroke='%23ff55de' stroke-width='2.5' d='M5 11V7a5 5 0 0 1 10 0v4'/%3E%3Crect x='2' y='9' width='16' height='11' rx='1' fill='%23ff55de'/%3E%3C/svg%3E");
+    }
+    b { color:var(--action); margin-inline:.6em .25em }
+  }
+  #cr-customize-screen {
+    #lk-meter { grid-column:1/-1; appearance:none; width:100%; height:6px; border:0; background:#383649 }
+    #lk-meter::-webkit-progress-bar { background:#383649 }
+    #lk-meter::-webkit-progress-value { background:var(--action) }
+    #lk-meter::-moz-progress-bar { background:var(--action) }
+    .lk-info:has(#lk-meter:not([hidden])) #lk-progress { font:400 1.2em var(--head) }
+    .lk-info:has(#lk-meter:not([hidden])) #lk-goal { color:var(--ink) }
+  }
+
+  #cr-unlock-toast, #cr-conn-toasts .cr-conn-toast, #hud .hud-conn {
+    border:0; border-radius:0; box-shadow:none; color:var(--ink); background:var(--paper);
+    font:400 clamp(13px,1.05vw,22px)/1.25 var(--head); letter-spacing:0;
+    border-left:4px solid var(--action);
+  }
+  #cr-unlock-toast { width:max-content; background:var(--field) }
+  #cr-conn-toasts .cr-conn-toast {
+    width:100%; min-width:min(210px,80vw); max-width:86vw; gap:14px; padding:9px 16px;
+    --signal:var(--action); border-color:var(--signal);
+    &.is-joined { --signal:var(--accent) }
+    &::before { display:none }
+    .cr-conn-toast-label { color:var(--signal); font:800 12px var(--label); width:4em; letter-spacing:.04em }
+    .cr-conn-toast-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  }
+  #hud .hud-conn {
+    animation:none; background:var(--action); color:var(--on-action); padding:.6em 1em;
+    &::before { content:""; background:currentColor; width:1.2em; height:1em; margin-right:.6em;
+      clip-path:polygon(0 100%,0 70%,23% 70%,23% 100%,38% 100%,38% 35%,61% 35%,61% 100%,77% 100%,77% 0,100% 0,100% 100%) }
+  }
+  @media (max-height:540px), (max-width:600px) {
+    #hud .hud-toast, #cr-reward:not([hidden]) { padding-block:6px; gap:2px 6px; padding-right:22px }
+    #hud .hud-toast { max-width:68vw }
+    #hud .hud-toast .hud-toast-title { font-size:14px }
+    #hud .hud-conn { font-size:11px; padding:.45em }
+    #cr-conn-toasts .cr-conn-toast { padding:5px 10px }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    #hud .hud-toast,#cr-conn-toasts .cr-conn-toast,#cr-unlock-toast { transition:none }
+  }
+}
+
+#cr-update-prompt {
+  position:fixed; inset:0; z-index:27000; background:#080810d9;
+  display:flex; padding:18px; align-items:center; justify-content:center;
+}
+:is(#rotate-prompt,#cr-update-prompt) .notice-panel {
+  box-sizing:border-box; width:min(100%,540px); padding:clamp(18px,4vw,38px);
+  max-height:100%; overflow:auto; border-top:5px solid var(--action);
+  background:#171722; color:var(--ink); text-align:left;
+  .notice-kicker { font:800 13px var(--label); color:var(--accent); letter-spacing:.1em }
+  h2 { font:400 clamp(25px,4vw,39px)/1 var(--head); margin:14px 0 }
+  p { font:400 clamp(16px,1.3vw,20px)/1.4 var(--label); color:var(--muted); margin:0 0 1.5em; text-wrap:pretty }
+  .notice-actions { display:flex; flex-wrap:wrap; gap:10px }
+  button {
+    font:400 16px var(--head); min-height:48px; padding:12px; background:var(--action); color:var(--on-action);
+    border:0; cursor:pointer; flex:auto;
+    &:is(:focus-visible,.gamepad-focused) { outline:3px solid var(--focus); outline-offset:3px }
+    &:hover { filter:brightness(1.13) }
+  }
+  #cr-update-prompt-dismiss { background:#2a293c; color:var(--ink); flex-grow:0 }
+  .rp-btn { width:100% }
+  .rp-phone { width:61px; height:34px; border:3px solid var(--action); border-radius:6px; position:relative }
+  .rp-phone::after { content:""; position:absolute; top:33%; bottom:33%; right:4px; width:3px; background:var(--action) }
+}

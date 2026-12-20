@@ -37,6 +37,7 @@ Paths start at the repository root. The game starts in [`src/main.js`](../src/ma
 | I want to change | Start here | Follow this path if needed |
 |---|---|---|
 | Main menu | [`index.html`](../index.html) | [Menu controls](../src/ui/cart-rave-menu.js), [base styles](../src/ui/styles/cart-rave-menu.css), [live arena menus](../src/ui/styles/arenaMenus.css) and [capture checks](planning/menu-study.md#how-to-reproduce) |
+| Rewards and interruptions | [Award routing](../src/ui/rewardNotices.js) | [Styles](../src/ui/styles/notices.css), [review](planning/rewards-ui.md) and [capture checks](../scripts/review-rewards.mjs) |
 | Start a match | [`src/orchestration/menuPlayEntry.js`](../src/orchestration/menuPlayEntry.js) | [`src/orchestration/gameBoot.js`](../src/orchestration/gameBoot.js) and [`src/orchestration/roundLifecycle.js`](../src/orchestration/roundLifecycle.js) |
 | Arena selection or loading | [`src/levels/arenaCatalog.js`](../src/levels/arenaCatalog.js) | [`src/levels/index.js`](../src/levels/index.js) loads the arena. [`shared/arenaPool.js`](../shared/arenaPool.js) controls multiplayer eligibility. |
 | Loading speed | [`src/orchestration/levelOrchestration.js`](../src/orchestration/levelOrchestration.js) | [`src/utils/bootTimeline.js`](../src/utils/bootTimeline.js) and the arena builder below. Measure loading separately from frame time. |
