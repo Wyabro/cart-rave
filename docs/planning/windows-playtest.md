@@ -2,6 +2,10 @@
 
 December 19, 2026 · Windows x64 · `cart-clash` · Codex self-review
 
+## Human review
+
+Wyatt closed the [Chapter 1 and Solo session](playtest-BQdKtMNs.md) after Red Rock Rim. Codex owns the follow-up work. Defer The Last Checkout during GFX-28. Keep Chapter 1, two-PC and performance sign-off open.
+
 ## Start here
 
 1. Open `release/FROZEN_COMPARISON.json`. The `artifacts.executable` field gives the local program. To use another PC, copy `artifacts.portableZip`, extract the entire folder and start **CartClash.exe**. Steam is disabled for this test.

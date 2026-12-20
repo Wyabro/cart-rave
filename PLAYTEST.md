@@ -3,6 +3,8 @@
 Start with the [Windows playtest build](docs/planning/windows-playtest.md). Use the folder’s `BUILD_INFO.json` to record the commit and bundle. Keep the entire extracted folder together. Windows and browser saves are separate.
 Record build IDs, hardware, result and the first failed step. Attach a clip for visual issues.
 
+**PLAYTEST-01 session closed.** See [Wyatt’s results and decisions](docs/planning/playtest-BQdKtMNs.md). Resume Chapter 1 after revisions. Hold The Last Checkout until the graphics pass is ready. Two-PC and midrange performance checks remain open.
+
 ## Group the next review by setup
 
 1. **One PC with a controller.** Start with [Session H](#h--shift-cups). Highlight **Solo**, select **Shift Cups**, and use the break room locker. Check the five matches, Kevin’s accusation and Gary’s three phases. Check the [locker goals](#locker-checks--custom-01) after a restart.
