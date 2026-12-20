@@ -31,6 +31,7 @@ import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
 import { rememberGuestApproach, updateCinematicImpacts } from "./effects/cinematicImpacts.js";
 import { sampleRamApproach, updateRamRise } from "./effects/ramApproach.js";
 import { setSfxRate, updateFallAudio } from "./audioManager.js";
+import { updateBoostRush } from "./effects/boostRush.js";
 import { beginDriftFeedback } from "./effects/driftFeedback.js";
 import { getWebGpuUltraFx } from "./scene.js";
 import { setArenaReactiveLeaderHex, setArenaSuddenDeathMode } from "./levels/arenaReactiveLights.js";
@@ -648,13 +649,16 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     for (const object of offStage) object.visible = false;
   }
   const listener = allCarts?.[localSlotIndexThisFrame];
-  const driftDriver = listener?.driftEnabled && inRunningPhase && !frameCtx.followSpectator
+  const driver = listener && inRunningPhase && !frameCtx.followSpectator
     && !listener.respawnAtMs && !listener.isShattering && !listener.isSuddenDeathSpectator ? listener : null;
+  const driftDriver = driver?.driftEnabled ? driver : null;
   const restoreDrift = beginDriftFeedback(
     driftDriver, deps.camera, driftDriver ? deps.colorHexForSlot(netSlotsForFrame[localSlotIndexThisFrame]) : 0,
     now, deps.CONFIG.cart?.ramBoost?.boostCharge?.boostChargeTimeMs ?? 1500, _reducedMotionQuery?.matches,
   );
   try {
+    updateBoostRush(deps.scene, deps.camera, driver, now,
+      _reducedMotionQuery?.matches || deps.camera.userData?.followState?.steady);
     if (roundState.phase === "running") {
       beginCartSilhouettes(deps.camera, deps.scene, allCarts, netSlotsForFrame, deps.colorHexForSlot);
     }

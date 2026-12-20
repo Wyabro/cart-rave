@@ -67,7 +67,7 @@ describe("animejs v5 runtime compatibility (unmocked)", () => {
     expect(mesh.scale.y).toBeLessThan(2);
     expect(mesh.scale.z).toBeLessThan(2);
     pulse.seek(380);
-    expect(mesh.scale.z).toBeGreaterThan(2.1);
+    expect(mesh.scale.z).toBeGreaterThan(chargeMul === 1 ? 2.28 : 2.17);
     expect(mesh.scale.x).toBeLessThan(2);
     pulse.seek(720);
     expect(mesh.scale.y).toBeLessThan(2);

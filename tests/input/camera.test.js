@@ -15,7 +15,7 @@ it.each([30, 60, 144])("separates charge, boost and steady framing at %i Hz", hz
   for (let i = 0; i < hz; i++) tick();
   expect(cam.fov).toBeCloseTo(52.5, 1);
   cart.isChargingBoost = false;
-  for (const [strength, peak] of [[1, 2.9], [0, 1.25], [1.2, 3.23]]) {
+  for (const [strength, peak] of [[1, 3.3], [0, 1.60], [1.2, 3.64]]) {
     const start = cam.fov;
     const distance = cam.position.z;
     punchBoostCamera(cam, strength);

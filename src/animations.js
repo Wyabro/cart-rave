@@ -1102,7 +1102,7 @@ export function animateCartBoostPulse(mesh, options = {}) {
 
   const base = cancelCartPulseForRestart(mesh);
   const strength = options.powered ? 1.12 : 0.45 + 0.55 * (options.chargeMul ?? 1);
-  const peak = options.scalePeak ?? 1 + 0.095 * strength;
+  const peak = options.scalePeak ?? 1 + 0.145 * strength;
   const pose = (x, y, z) => ({
     x: base * (1 + x * strength), y: base * (1 + y * strength), z: base * z,
   });
@@ -1111,9 +1111,9 @@ export function animateCartBoostPulse(mesh, options = {}) {
     ease: options.ease ?? "inOutSine",
     keyframes: {
       "0%": pose(0, 0, 1),
-      "14%": pose(0.042, -0.063, 1 - 0.024 * strength),
-      "38%": pose(-0.038, 0.029, peak),
-      "72%": pose(0.012, -0.015, 1 - 0.012 * strength),
+      "14%": pose(0.068, -0.082, 1 - 0.04 * strength),
+      "38%": pose(-0.066, 0.044, peak),
+      "72%": pose(0.019, -0.023, 1 - 0.018 * strength),
       "100%": pose(0, 0, 1),
     },
     onComplete: () => {

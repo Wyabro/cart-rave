@@ -166,8 +166,8 @@ function updateBoostRelease(s, dt, cfg) {
   const peak = cfg.boostRiseSec;
   const end = peak + 0.28 + 0.1 * s.boostStrength;
   const pulse = smoothstep(s.boostAge, 0, peak) * (1 - smoothstep(s.boostAge, peak, end));
-  s.boostKick = (0.10 + 0.16 * s.boostStrength) * pulse;
-  s.boostFovPunch = (1.25 + 1.65 * s.boostStrength) * pulse;
+  s.boostKick = (0.15 + 0.16 * s.boostStrength) * pulse;
+  s.boostFovPunch = (1.60 + 1.7 * s.boostStrength) * pulse;
   if (s.boostAge >= end) s.boostReleasing = false;
 }
 

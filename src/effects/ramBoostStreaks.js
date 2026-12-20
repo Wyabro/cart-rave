@@ -7,6 +7,7 @@
  */
 
 import * as THREE from "three";
+import { prepareBoostRush } from "./boostRush.js";
 import { CONFIG } from "../config.js";
 import { getWebGpuTsl } from "../scene.js";
 
@@ -57,18 +58,22 @@ let ramBoostConfig = null;
 const ramBoostStreakColorScratch = new THREE.Color();
 const ramBoostStreakHslScratch = { h: 0, s: 0, l: 0 };
 
-// Local +Z points back from the wheels. A shallow upsweep and a clipped,
-// narrowing end make each ribbon readable from the side and from chase.
+// Two swept surfaces meet at the wheel. The wide one carries the main
+// bolt. A shorter one curls up and out, so the wake reads in profile too.
 const strip = new THREE.BufferGeometry();
 const points = [], coords = [], indices = [];
-for (let i = 0; i <= 16; i++) {
-  const z = i / 16;
-  const width = (0.68 + 0.32 * THREE.MathUtils.smoothstep(z, 0, 0.14)) * (1 - 0.86 * z ** 3);
-  const lift = 0.36 * z * z;
-  const n = points.length / 3;
-  if (n) indices.push(n - 2, n - 1, n, n, n - 1, n + 1);
-  points.push(-width, lift, z, width, lift, z);
-  coords.push(0, z, 1, z);
+for (const branch of [false, true]) {
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    const width = branch ? 0.38 : 1;
+    const x = branch ? 2.15 * t ** 1.5 : -0.42 * Math.sin(Math.PI * t);
+    const y = branch ? 1.22 * Math.sin(2.3 * t) : 0.38 * t;
+    const z = branch ? t * 0.72 : t;
+    const n = points.length / 3;
+    if (i) indices.push(n - 2, n - 1, n, n, n - 1, n + 1);
+    points.push(x - width, y, z, x + width, y + 0.3 * width, z);
+    coords.push(0, t, 1, t);
+  }
 }
 strip.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
 strip.setAttribute("uv", new THREE.Float32BufferAttribute(coords, 2));
@@ -134,8 +139,8 @@ function getAnimeStreakColor(hex, rb) {
   return ramBoostStreakColorScratch;
 }
 
-// One ink-edged ribbon and a soft additive halo. The angled marks run
-// toward the tail like the slashes on the HUD. Mirror in cartRaveTsl.js.
+// A travelling sawtooth breaks the wake into electric forks. Each crest
+// flows down the stroke instead of generating new random points per frame.
 /** @param {boolean} isCore */
 function createRamBoostStreakMaterial(isCore) {
   const tsl = getWebGpuTsl();
@@ -170,22 +175,22 @@ function createRamBoostStreakMaterial(isCore) {
 
       void main() {
         float x = vUv.x * 2.0 - 1.0;
-        float d = abs(x);
         float t = vUv.y;
-        float fade = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.58, 1.0, t + x * 0.09));
+        float wave = t * 2.25 - uTravel;
+        float zig = abs(fract(wave) - 0.5) * 4.0 - 1.0;
+        float fork = smoothstep(0.0, 0.32, t);
+        float d = abs(x - fork * (0.46 * zig + 0.17 * sin(9.0 * wave)));
+        float width = (1.0 - t) * (0.29 + 0.13 * sin(wave * 6.283)) + 0.035;
+        float fade = uOpacity * (1.0 - smoothstep(0.46, 1.0, t));
+        vec3 edge = mix(uColor, uAccent, smoothstep(0.18, 0.54, t));
         if (uIsCore < 0.5) {
-          gl_FragColor = vec4(uColor, uOpacity * fade * (1.0 - smoothstep(0.0, 1.0, d)));
+          gl_FragColor = vec4(edge, fade * (1.0 - smoothstep(0.0, width + 0.52, d)));
           return;
         }
-        float phase = abs(fract(t * 3.0 - x * 0.32 - uTravel) - 0.5);
-        float dash = 1.0 - smoothstep(0.16, 0.21, phase);
-        float edge = 1.0 - smoothstep(0.34, 0.41, d);
-        float ink = 1.0 - smoothstep(0.41, 0.49, d);
-        float stripe = 1.0 - smoothstep(0.055, 0.12, abs(x + 0.23));
-        float ticks = (1.0 - smoothstep(0.09, 0.16, abs(x - 0.72))) * dash;
-        vec3 col = mix(vec3(0.032, 0.006, 0.058), uColor * (1.1 + 0.42 * dash), edge);
-        col = mix(col, uAccent * 1.6, max(stripe, ticks));
-        gl_FragColor = vec4(col, uOpacity * fade * max(ink, ticks));
+        float body = 1.0 - smoothstep(width * 0.64, width, d);
+        float hot = 1.0 - smoothstep(0.0, width * 0.48, d);
+        gl_FragColor = vec4(edge * (0.82 + body) + vec3(0.96) * hot,
+          fade * (1.0 - smoothstep(width, width + 0.05, d)));
       }
     `,
   });
@@ -235,6 +240,7 @@ let _ramStreakWarmupGroup = null;
  */
 export function installRamStreakProgramWarmup(scene) {
   if (!scene) return;
+  prepareBoostRush(scene);
   if (_ramStreakWarmupGroup) {
     if (_ramStreakWarmupGroup.parent !== scene) scene.add(_ramStreakWarmupGroup);
     return;
@@ -298,17 +304,17 @@ function startStrip(cart, now, side, fan, charged) {
   const core = s.coreMat.uniforms;
   core.uColor.value.copy(color);
   if (charged) core.uAccent.value.setHex(rb.streakChargedGoldHex ?? 0xffb020);
-  else core.uAccent.value.copy(color).lerp(white, 0.62);
+  else core.uAccent.value.setHex(0x20edff);
   if (fan && charged && Math.abs(side) < 2) core.uColor.value.copy(core.uAccent.value);
   s.glowMat.uniforms.uColor.value.copy(core.uColor.value);
+  s.glowMat.uniforms.uAccent.value.copy(core.uAccent.value);
   const power = cart.boostPoweredExit ? 1.15 : cart.boostChargeMultiplier || 0.3;
-  s.baseRadius = (rb.streakRadiusMeters ?? 0.32) * (fan ? 0.42 : 0.76 + 0.24 * power);
-  s.length = rb.streakLengthMeters * (fan ? 0.91 - 0.12 * Math.abs(side) : 0.62 + 0.38 * power);
+  s.baseRadius = (rb.streakRadiusMeters ?? 0.32) * (fan ? 0.18 : 0.76 + 0.24 * power);
+  s.length = rb.streakLengthMeters * (fan ? 0.48 - 0.06 * Math.abs(side) : 0.62 + 0.38 * power);
   ramBoostStreaks.push(s);
   poseStrip(s, now);
 }
 
-const white = new THREE.Color(1, 1, 1);
 const fanOrder = [0, -1, 1, -2, 2];
 
 export function spawnRamBoostIgnitionBurst(cart, nowMs, chargeMul, powered) {
@@ -352,15 +358,17 @@ function poseStrip(s, now) {
   const fade = s.fan ? smoothstep(progress, 0.32, 1)
     : s.fadingAt == null ? 0 : smoothstep(now - s.fadingAt, 0, fadeMs);
   const width = s.baseRadius * (quiet ? 0.65 : 1) * (1 - 0.6 * fade);
-  const length = s.length * (0.15 + 0.85 * rise) * (quiet ? 0.62 : 1) * (1 - 0.65 * fade);
+  const travel = quiet ? 0 : age * 0.0028 + (s.side < 0 ? 0.38 : 0);
+  const flutter = quiet || s.fan ? 1 : 1 + 0.10 * Math.sin(travel * 6.28);
+  const length = s.length * flutter * (0.15 + 0.85 * rise) * (quiet ? 0.62 : 1) * (1 - 0.65 * fade);
   const offset = s.fan ? 0.21 : CONFIG.cart.size.x * 0.48;
   const back = CONFIG.cart.size.z * 0.5 + (rb.streakRearClearanceM ?? 0.04);
   const g = s.group;
   g.position.set(s.side * offset, (rb.streakHeightM ?? 0.22) - CONFIG.cart.visualOffset,
-    back + (s.fan ? progress * 1.85 : 0)).applyQuaternion(mesh.quaternion).add(mesh.position);
+    back + (s.fan ? progress * 2.5 : 0)).applyQuaternion(mesh.quaternion).add(mesh.position);
   // Keep the root on the wheel. Let the tip swing behind a steering change,
   // but follow a sudden reset or a flip immediately.
-  target.setFromAxisAngle(up, s.side * (s.fan ? 0.30 : 0.135)).premultiply(mesh.quaternion);
+  target.setFromAxisAngle(up, s.side * (s.fan ? 0.42 : 0.265)).premultiply(mesh.quaternion);
   const dt = Math.max(0, now - s.lastPoseMs) * 0.001;
   s.lastPoseMs = now;
   if (!age || quiet || s.fan || Math.abs(g.quaternion.dot(target)) < 0.94) g.quaternion.copy(target);
@@ -368,7 +376,7 @@ function poseStrip(s, now) {
   g.scale.set(s.side < 0 ? -width : width, width, length);
   const alpha = (1 - fade) * smoothstep(age, 0, 55);
   const core = s.coreMat.uniforms;
-  core.uTravel.value = quiet ? 0 : age * 0.004;
+  core.uTravel.value = s.glowMat.uniforms.uTravel.value = travel;
   core.uOpacity.value = alpha * (rb.streakCoreOpacity ?? 0.97);
   s.glowMat.uniforms.uOpacity.value = alpha * (rb.streakGlowOpacity ?? 0.44);
 }

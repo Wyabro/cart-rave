@@ -130,9 +130,9 @@ const physics = {
       launchWindowSec: 0.2, // seconds — launch burst window from nitro start
       nitroDriftMul: 1.12, // unitless — drift impulse scale while nitro active
       streakDurationSec: 0.24, // release fan lifetime
-      streakLengthMeters: 3.65, // full charge
-      streakRadiusMeters: 0.32, // half-width including the outer marks
-      streakGlowOpacity: 0.44,
+      streakLengthMeters: 3.18, // full charge
+      streakRadiusMeters: 0.43, // half-width of the electric arc
+      streakGlowOpacity: 0.72,
       streakCoreOpacity: 0.97,
       streakSaturationMul: 1.35, // unitless — richer cart neon on trails
       streakBrightnessMul: 0.95, // unitless — keep chroma (high L → white wash under bloom; run-6: 1.05 still washed white)

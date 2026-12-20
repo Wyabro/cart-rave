@@ -1,6 +1,6 @@
 # Human playtests
 
-**BOOST-C** — Tap Shift for about 0.2 seconds. Hold it for a full boost. Check for a smooth release and return in both cases. Turn during the boost. Check that the trails stay at the wheels and that the gold marks identify a full boost. Repeat with Steady Camera and reduced motion.
+**BOOST-C** — Tap Shift for about 0.2 seconds. Hold it for a full boost. Check for a smooth release and return in both cases. Turn during the boost. Look for cyan arcs on a tap and gold arcs on a full boost. Check that the edge streaks leave a clear view of the other carts. Steady Camera and reduced motion should both hide the edge streaks.
 
 **BOOST-B** — In Cart Rave and The Storerooms, compare taps, automatic full boosts and powered slides. Check empty carts, tight turns and bot approaches near pits.
 

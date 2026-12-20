@@ -192,22 +192,22 @@ export function createRamBoostStreakTsl(isCore) {
     toneMapped: false,
   });
 
-  // Keep the ink outline, moving slashes and gold inset aligned with WebGL.
+  // Same swept electric arc as the WebGL streak shader.
   const outNode = Fn(() => {
     const x = uv().x.mul(2).sub(1);
-    const d = abs(x);
     const t = uv().y;
-    const fade = smoothstep(0, 0.06, t).mul(smoothstep(0.58, 1, t.add(x.mul(0.09))).oneMinus());
-    const opacity = u.uOpacity.mul(fade);
-    if (!isCore) return vec4(u.uColor, opacity.mul(smoothstep(0, 1, d).oneMinus()));
-    const phase = abs(fract(t.mul(3).sub(x.mul(0.32)).sub(u.uTravel)).sub(0.5));
-    const dash = smoothstep(0.16, 0.21, phase).oneMinus();
-    const edge = smoothstep(0.34, 0.41, d).oneMinus();
-    const ink = smoothstep(0.41, 0.49, d).oneMinus();
-    const stripe = smoothstep(0.055, 0.12, abs(x.add(0.23))).oneMinus();
-    const ticks = smoothstep(0.09, 0.16, abs(x.sub(0.72))).oneMinus().mul(dash);
-    const col = mix(vec3(0.032, 0.006, 0.058), u.uColor.mul(dash.mul(0.42).add(1.1)), edge);
-    return vec4(mix(col, u.uAccent.mul(1.6), max(stripe, ticks)), opacity.mul(max(ink, ticks)));
+    const wave = t.mul(2.25).sub(u.uTravel);
+    const zig = abs(fract(wave).sub(0.5)).mul(4).sub(1);
+    const fork = smoothstep(0, 0.32, t);
+    const d = abs(x.sub(fork.mul(zig.mul(0.46).add(sin(wave.mul(9)).mul(0.17)))));
+    const width = t.oneMinus().mul(sin(wave.mul(6.283)).mul(0.13).add(0.29)).add(0.035);
+    const fade = u.uOpacity.mul(smoothstep(0.46, 1, t).oneMinus());
+    const edge = mix(u.uColor, u.uAccent, smoothstep(0.18, 0.54, t));
+    if (!isCore) return vec4(edge, fade.mul(smoothstep(0, width.add(0.52), d).oneMinus()));
+    const body = smoothstep(width.mul(0.64), width, d).oneMinus();
+    const hot = smoothstep(0, width.mul(0.48), d).oneMinus();
+    const col = edge.mul(body.add(0.82)).add(vec3(0.96).mul(hot));
+    return vec4(col, fade.mul(smoothstep(width, width.add(0.05), d).oneMinus()));
   })();
 
   mat.colorNode = outNode.rgb;

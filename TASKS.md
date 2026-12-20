@@ -8,7 +8,7 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 ### Current work
 
-**BOOST-C · Review · Codex.** Camera, cart animation, frame visuals, config, pooled trails and WebGPU materials. No handling or packet changes. Self-review on `38588f1f` plus BOOST-C. Build `gameBoot-BxnXaUsr.js`, QA (3,758 tests), Classic 200, host 600 and Blue Light 9,000 steps passed. Staged Night Shift Solo covered tap, full charge, powered slide and both comfort settings. Low and High WebGL, High WebGPU. See `.diag-captures/Boost-comparison.mp4` in `codex/boost-motion`. Wyatt checks [feel](PLAYTEST.md). Independent review and Friends remain open.
+**BOOST-C · Review · Codex.** Stronger cart launch with the same 160 ms camera timing. Wheel arcs, star sparks and driver speed lines in animation, camera, config, effects, frame visuals and WebGPU. Handling unchanged. Self-review on 64716d8a plus this revision. Build `gameBoot-Dco4qAxO.js`, QA (3,762 tests), Classic 200, host 600 and Blue Light 9,000 steps passed. Staged Night Shift High on WebGL and WebGPU, Cart Rave Low, comfort settings and fall checks passed. See `.diag-captures/Boost-electric.mp4` on `codex/boost-motion`. Wyatt checks [feel](PLAYTEST.md). Independent and Friends checks remain open.
 
 **UI-31 · Review · Codex.** Wyatt approved `58551a0d` with both thank-you lines removed. Shared match alerts, score motion, graphics warning, replay, podium and printed receipts. Preview build, 3,746 tests and replay checks passed. [In-game comparisons](http://127.0.0.1:61974/?project=a824a8e4-40ad-45d6-9447-aafebbf23112&focus=ui31-film31-results) predate the text change. [Device checks](PLAYTEST.md#ui-31--round-finish) and independent review remain open.
 
