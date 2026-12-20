@@ -1,37 +1,9 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
-// The lettering uses a small original single-line alphabet. Each stroke
-// becomes one raised enamel bar. A single batch serves the whole street.
-const strokes = {
-  A:"0069C0 3393", B:"0009A9C7C6A505 95C3C2A000",
-  C:"C7A929070220A0C2", D:"000989C7C28000", E:"C9090000C0 0595",
-  F:"0009C9 0595", H:"0009 C0C9 05C5", I:"0909C9 6960 00C0",
-  K:"0009 C905C0", M:"000965C9C0", N:"0009C0C9", O:"20020729A9C7C2A020",
-  P:"0009A9C7C6A505", R:"0009A9C7C6A505 65C0",
-  S:"C929070625A5C3C2A000", T:"09C9 6960", U:"090220A0C2C9",
-  Y:"0965C9 6560"
-};
-function lettering(parts,part,shop,name,y,ink){
-  const pitch=Math.min(1.19,8.9/name.length);
-  for(let i=0;i<name.length;i++){
-    const x=(i-(name.length-1)/2)*pitch;
-    if(name[i]===" ")continue;
-    for(const line of strokes[name[i]].split(" ")){
-      const n=Array.from(line,c=>parseInt(c,16));
-      for(let j=2;j<n.length;j+=2){
-        const dx=(n[j]-n[j-2])*pitch*.057, dy=(n[j+1]-n[j-1])*.132;
-        if(!dx&&!dy)continue;
-        part(parts,shop,x+(n[j-2]-6)*pitch*.057+dx/2,y+(n[j-1]-4.5)*.132+dy/2,
-          3.81,Math.hypot(dx,dy)+.075,.145,.21,ink,Math.atan2(dy,dx));
-      }
-    }
-  }
-}
-
-export function market({shops,part,batch,canvas,paint,shade,ads,economy}){
+export function market({shops,part,batch,canvas,paint,shade,economy}){
   const cream=0xffedbd,teal=0x145455,red=0xc93243,gold=0xf8af32;
-  const walls=[],goods=[],letters=[],glass=[],lights=[],props=[],roofs=[],domes=[],blades=[],shadows=[],eaves=[];
+  const walls=[],goods=[],glass=[],lights=[],props=[],roofs=[],domes=[],blades=[],shadows=[],eaves=[];
   const names=["BAKERY","FRESH FRUIT","DAIRY","CORNER MARKET","PANTRY"];
   const colors=[red,cream,teal,gold,0xef8452];
   const identity=new T.Object3D();
@@ -71,13 +43,28 @@ export function market({shops,part,batch,canvas,paint,shade,ads,economy}){
     }
     // Tall clipped topiary breaks up the repeating strip of roofs.
     const height=10+4*Math.sin(i*2.1);
-    part(walls,shop,9.5,height*.42,2,.76,height*.84,.8,0x935539);
-    part(trees,shop,9.5,height,2,2.82,5.2,2.72,0x247867);
-    part(trees,shop,8.9,height+1,2.8,2.36,4.6,2.28,0x6ba650);
-    if(!economy)for(let j=0;j<6;j++)part(trees,shop,8+1.5*(j%3),height-1+Math.sin(j*4)*2,4.7,.42,.46,.42,gold);
+    part(walls,shop,9.5,height*.42-.1,2,.76,height*.84+.2,.8,0x935539);
+    part(walls,shop,5,2.4,7.6,.22,5.2,.22,teal);
+    part(walls,shop,5,.32,7.6,.68,1,.68,teal);
+    part(lights,shop,5,5.32,7.6,.86,1.05,.86,0xffdf89);
+    part(caps,shop,5,6.14,7.6,.84,.68,.84,teal);
+    part(trees,shop,9.5,height,2,2.72,5.1,2.72,i%2?0x458959:0x217366);
+    // One framed fascia carries both the name and the smaller service line.
     if(i%2===0){
-      part(walls,shop,0,h-1.15,3.59,9.62,2.28,.18,cream);
-      lettering(letters,part,shop,names[type],h-1.14,teal);
+      part(walls,shop,0,h-1.07,3.86,11.72,3.15,.44,gold);
+      const taglines=["BAKED AT SIX","FRESH DAILY","COLD MILK","OPEN DAILY","LAST CALL"];
+      const ink=canvas(640,160,(c,w,h)=>{
+        c.fillStyle="#134e51";c.fillRect(0,0,w,h);
+        c.strokeStyle="#ffcf78";c.lineWidth=3;c.strokeRect(8,8,w-16,h-16);
+        c.textAlign="center";c.fillStyle="#fff2cb";c.font="bold 81px Georgia";
+        c.fillText(names[type],320,91,584);
+        c.font="bold 30px sans-serif";c.fillStyle="#ffce77";
+        c.fillText(taglines[type],320,133);
+        for(const x of [62,462])c.fillRect(x,121,116,3);
+      });
+      const panel=[];
+      part(panel,shop,0,h-1.07,4.1,11.45,2.94,1,0xffffff);
+      batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:ink}),panel).name="checkout-fascia";
     }
     for(const side of [-1,1]){
       const x=side*2.86;
@@ -125,8 +112,8 @@ export function market({shops,part,batch,canvas,paint,shade,ads,economy}){
   batch(sphere(),satin(),goods);
   batch(new T.CylinderGeometry(1,1,1,18),satin(),tanks);
   batch(new T.ConeGeometry(1,1,16),satin(),caps);
-  batch(new T.IcosahedronGeometry(1,1),satin(),trees);
-  batch(cube(),new T.MeshStandardMaterial({roughness:.26,metalness:.17}),letters);
+  batch(new T.IcosahedronGeometry(1,2),satin(),trees).name="checkout-topiary";
+
   const pane=canvas(256,128,(c,w,h)=>{
     const g=c.createLinearGradient(0,0,0,h);
     g.addColorStop(0,"#ffda8bad");g.addColorStop(.35,"#9ee7ff45");g.addColorStop(1,"#113c4430");
@@ -148,6 +135,10 @@ export function market({shops,part,batch,canvas,paint,shade,ads,economy}){
   const pivot=new T.Object3D();
   for(let i=0;i<48;i++){
     pivot.rotation.y=i*Math.PI/24;pivot.updateMatrix();
+    if(i%7===2){
+      const altitude=37+7*Math.sin(i);
+      for(const x of [-11,0,10])part(domes,pivot,x,altitude+(x?0:3),-156,10,x?3:6,6,0xffedcf);
+    }
     const top=5+12*Math.sin(i*2.13)**2+3*Math.cos(i*.7);
     const tint=[0x57859c,0x8c7790,0x698591,0xb58578][i%4];
     part(skyline,pivot,0,top/2-6,-161,19,top+12,14,tint);
@@ -176,21 +167,6 @@ export function market({shops,part,batch,canvas,paint,shade,ads,economy}){
   batch(cube(),new T.MeshBasicMaterial({map:paint}),roofs);
   batch(cube(),new T.MeshBasicMaterial({map:paint}),skyline);
   batch(sphere(),satin(),domes);
-  // Different offers use the same sign mounts and one draw per offer.
-  const offers=[["Orchard","FRESH DAILY"],["Cold Milk","FARM DAIRY"],["Last Call!","TWO FOR ONE"],["Hot Loaf","BAKED AT SIX"]];
-
-  for(let i=0;i<ads.length;i++){
-    const [matrix]=ads[i];
-    const [title,sub]=offers[i];
-    const ink=canvas(512,200,(c,w,h)=>{
-      c.fillStyle=["#1c6660","#275270","#ae2038","#963b25"][i];c.fillRect(0,0,w,h);
-      c.strokeStyle="#ffcf78";c.lineWidth=5;c.strokeRect(10,10,492,180);
-      c.textAlign="center";c.fillStyle="#fff1c2";c.font="italic bold 84px Georgia";c.fillText(title,256,103);
-      c.font="bold 32px Georgia";c.fillText("★  "+sub+"  ★",256,158);
-    });
-    batch(new T.PlaneGeometry(),new T.MeshStandardMaterial({map:ink,roughness:.34}),[[matrix,0xffffff]]);
-  }
-
   // Register wings sit outside the chute and carry stacked tins and cartons.
   for(const side of [-1,1]){
     const x=side*12.87;

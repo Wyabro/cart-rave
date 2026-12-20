@@ -196,6 +196,10 @@ Test three independent switches against the unchanged warehouse. Capture A, B, C
 - [x] Complete the [local art waves and Shift Cup test](docs/planning/checkout-parity.md). Preserve the Solo preview and the existing campaign schedule.
 - [ ] Review the moving belts and Final Sale on a second PC. Before scheduling a campaign round, give Checkout its own arena ID, schedule name and travel title. Keep it out of public rotation.
 
+##### GFX-22 Checkout market and music
+
+- [ ] Review the register, corner reflections, town, fountains and both tracks in the local Solo preview. Check frame times on a second PC before campaign use.
+
 ##### Arena graphics checks
 
 Proposed limits apply to the combined extra GPU time per frame against the same route with upgrades off. Measure them before adoption. The overall frame rate target still applies.

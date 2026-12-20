@@ -35,6 +35,27 @@ function build(tier = "high") {
 }
 
 describe("Checkout finish", () => {
+  it("shares a reflection between glass and ceramic and excludes the belts", () => {
+    const { root, fx } = build();
+    fx.applyQualityTier({reflector:true});
+    fx.applyQualityTier({reflector:true});
+    const mirrors = root.children.filter(o => o.name === "checkout-reflection");
+    expect(mirrors).toHaveLength(1);
+    const mirror = mirrors[0];
+    root.updateMatrixWorld(true);
+    const sample = (x,z) => new T.Raycaster(new T.Vector3(x,3,z),new T.Vector3(0,-1,0)).intersectObject(mirror);
+    expect(sample(0,0).length).toBeGreaterThan(0);
+    for (const x of [-16,16]) for (const z of [-16,16]) {
+      expect(sample(x,z).length).toBeGreaterThan(0);
+      expect(sample(x,0)).toHaveLength(0);
+      expect(sample(0,z)).toHaveLength(0);
+    }
+    const dispose = vi.spyOn(mirror, "dispose");
+    fx.applyQualityTier({reflector:false});
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(mirror.parent).toBeNull();
+    fx.dispose();
+  });
   it.each([["low", 3, 4, 0], ["high", 6, 10, 64]])(
     "limits ambient effects on %s and stops them on reduced motion or exit", (tier, steam, scraps, dust) => {
       const { root, frame, motion, fx } = build(tier);

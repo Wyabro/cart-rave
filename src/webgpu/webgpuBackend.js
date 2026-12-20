@@ -20,6 +20,8 @@ import {
   output,
   normalView,
   positionGeometry,
+  reflector,
+  screenUV,
   renderOutput,
   uniform,
   Fn,
@@ -64,6 +66,19 @@ export const tsl = {
   ...cartRaveTsl,
   ...storeroomsNightShiftTsl,
   ...redRockSundialTsl,
+  createCheckoutReflection(geometry) {
+    const reflection = reflector({ resolutionScale: .5, bounces: false, samples: 0 });
+    const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
+    const coord = screenUV.flipX();
+    const offset = vec2(.001, .005);
+    const sample = p => reflection.sample(p).rgb;
+    const light = sample(coord).mul(.5).add(sample(coord.add(offset)).add(sample(coord.sub(offset))).mul(.25));
+    material.colorNode = min(light, vec3(1.6));
+    material.opacityNode = mix(.35, .155, step(6, abs(positionGeometry.x)));
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.add(reflection.target);
+    return Object.assign(mesh, { dispose() { reflection.dispose(); material.dispose(); } });
+  },
   /** @param {THREE.Color} horizon @param {THREE.Color} zenith */
   createCheckoutSkyTsl(horizon, zenith) {
     const sky = new MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });

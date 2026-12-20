@@ -1,13 +1,65 @@
 import { createPaperBursts } from "../effects/paperBursts.js";
 import { market, foldedBag } from "./checkoutMarket.js";
 import * as T from "three";
+import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 
 import { getQualityTier } from "../utils/qualityMode.js";
-export function finishCheckout(root, lanes) {
+
+// One planar capture for all five glossy inserts. The belts remain matte.
+function counterReflection(tsl) {
+  const inserts = [];
+  function inset(x, y, half, radius) {
+    const shape = new T.Shape();
+    for (let i=0;i<4;i++) {
+      const a=i*Math.PI/2;
+      const dx=i===0||i===3?1:-1, dy=i<2?1:-1;
+      shape.absarc(x+dx*(half-radius),y+dy*(half-radius),radius,a,a+Math.PI/2,false);
+    }
+    shape.closePath();
+    inserts.push(shape);
+  }
+  inset(0,0,4.93,.08);
+  for(const x of [-16.5,16.5])for(const y of [-16.5,16.5])inset(x,y,9.02,.65);
+  const geometry = new T.ShapeGeometry(inserts, 5);
+  if (tsl) return tsl.createCheckoutReflection(geometry);
+  const base = /** @type {any} */ (Reflector).ReflectorShader;
+  const shader = {...base,
+    vertexShader: base.vertexShader.replace("void main()", "varying float strength; void main()")
+      .replace("vUv = textureMatrix", "strength = abs(position.x)<6. ? .35 : .155; vUv = textureMatrix"),
+    fragmentShader: base.fragmentShader.replace("void main()", "varying float strength; void main()")
+      .replace("vec4 base = texture2DProj( tDiffuse, vUv );", `
+        vec2 coord = vUv.xy / vUv.w;
+        vec2 d = vec2(.001,.005);
+        vec3 light = texture2D(tDiffuse, coord).rgb * .5 +
+          (texture2D(tDiffuse,coord+d).rgb + texture2D(tDiffuse,coord-d).rgb) * .25;`)
+      .replace("vec4( blendOverlay( base.rgb, color ), 1.0 )", "vec4(min(light,vec3(1.6)),strength)")
+  };
+  const mirror = new Reflector(geometry,{shader,textureWidth:800,textureHeight:450,multisample:0});
+  Object.assign(mirror.material,{transparent:true,depthWrite:false});
+  return mirror;
+}
+
+export function finishCheckout(root, lanes, tsl = null) {
   const tier = getQualityTier();
   const low = tier === "low", economy = low || tier === "medium";
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const resources = new Set(), treads = [];
+  let mirror;
+  function applyQualityTier(knobs) {
+    if (knobs.reflector && !mirror) {
+      mirror = counterReflection(tsl);
+      mirror.name = "checkout-reflection";
+      mirror.rotation.x = -Math.PI/2;
+      mirror.position.y = .036;
+      mirror.renderOrder = 1;
+      root.add(mirror);
+    } else if (!knobs.reflector && mirror) {
+      mirror.removeFromParent();
+      mirror.geometry.dispose();
+      mirror.dispose();
+      mirror = null;
+    }
+  }
   function own(obj) { resources.add(obj); return obj; }
   function canvas(w,h,paint) {
     const c = document.createElement("canvas");
@@ -152,6 +204,7 @@ export function finishCheckout(root, lanes) {
     g.addColorStop(0,"#521b3544");g.addColorStop(.2,"#fff9bd22");g.addColorStop(1,"#42172355");
     c.fillStyle=g;c.fillRect(0,0,w,h);
   });
+  let porcelain;
   root.traverse(obj=>{
     if(obj.userData.shopHeight)shops.push(obj);
     if(!obj.isMesh)return;
@@ -166,6 +219,11 @@ export function finishCheckout(root, lanes) {
     if(obj.userData.enamel)finish(obj,{roughness:.19,metalness:.17,envMapIntensity:1.35});
     if(obj.userData.facade)finish(obj,{map:paint,roughness:.49});
     if(obj.userData.tile){
+      if(porcelain){
+        own(m);
+        obj.material=porcelain;
+        return;
+      }
       const map=canvas(low?512:1024,low?512:1024,(c,w,h)=>{
         c.scale(w/1024,h/1024);c.drawImage(m.map.image,0,0,1024,1024);
         c.globalCompositeOperation="source-atop";
@@ -186,6 +244,7 @@ export function finishCheckout(root, lanes) {
       });
       finish(obj,{map,roughness:.52,roughnessMap:glaze,bumpMap:economy?null:glaze,
         bumpScale:.095,color:new T.Color(0xbebdb8)});
+      porcelain=obj.material;
     }
   });
   // Only static pieces share transforms. Leave animated and unique parts alone.
@@ -209,7 +268,7 @@ export function finishCheckout(root, lanes) {
     root.add(mesh);
     return mesh;
   }
-  const dummy=new T.Object3D(), fronts=[],arcade=[],posts=[],ads=[];
+  const dummy=new T.Object3D(), fronts=[],arcade=[];
   function part(list,parent,x,y,z,w,h,d,color,tilt=0){
     dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,0,tilt);dummy.updateMatrix();
     list.push([new T.Matrix4().multiplyMatrices(parent.matrix,dummy.matrix),color]);
@@ -231,16 +290,10 @@ export function finishCheckout(root, lanes) {
       part(fronts,shop,side*5,h-1.13,3.61,.32,2.75,.38,teal);
       part(fronts,shop,side*5,h-1.13,3.82,.14,2.21,.06,cream);
     }
-    // A deep illuminated rooftop blade rises above the play surface.
-    if(i%2===0 && i%3!==0){
-      for(const x of [-3,3])part(posts,shop,x,h+2,3.12,.28,4,.32,teal);
-      part(posts,shop,0,h+4,3.12,9.4,3.8,.42,gold);
-      part(ads,shop,0,h+4,3.35,9.13,3.54,1,0xffffff);
-    }
   }
   const solid=()=>new T.MeshStandardMaterial({map:paint,roughness:.5});
   batch(new T.BoxGeometry(),solid(),fronts);
-  batch(new T.BoxGeometry(),solid(),posts);
+
   const pivot=new T.Object3D();
   for(let i=0;i<48;i++){
     pivot.rotation.y=i*Math.PI/24;pivot.updateMatrix();
@@ -269,7 +322,7 @@ export function finishCheckout(root, lanes) {
     g.addColorStop(0,"#1c1024de");g.addColorStop(.5,"#1c10247a");g.addColorStop(1,"#1c102400");
     c.fillStyle=g;c.fillRect(0,0,128,128);
   });
-  market({shops,part,batch,canvas,paint,shade,ads,economy});
+  market({shops,part,batch,canvas,paint,shade,economy});
   function pool(geo,mat,n) {
     const mesh=own(new T.InstancedMesh(geo,mat,n));
     mesh.frustumCulled=false;mesh.count=0;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -366,5 +419,9 @@ export function finishCheckout(root, lanes) {
     shadows.visible=shadows.count>0;
     if(shadows.visible)shadows.instanceMatrix.needsUpdate=true;
   }
-  return {frame,economy,dispose(){paper.dispose();for(const r of resources)r.dispose();}};
+  return {frame,economy,applyQualityTier,dispose(){
+    applyQualityTier({reflector:false});
+    paper.dispose();
+    for(const r of resources)r.dispose();
+  }};
 }

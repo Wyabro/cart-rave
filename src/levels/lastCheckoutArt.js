@@ -1,7 +1,8 @@
 import * as T from "three";
 import { getWebGpuTsl } from "../scene.js";
+import { getQualityTier } from "../utils/qualityMode.js";
+import { buildCheckoutTown } from "./checkoutTown.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 const CREAM = 0xffe6af;
 const INK = 0x244751;
@@ -174,47 +175,37 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   sideStripe.rotation.x = -Math.PI / 2;
   sideStripe.scale.set(0.963, 0.963, 1);
 
-  PACKING_PRINTS.forEach((item, i) => {
-    const panel = texture(512, 512, ctx => {
-      ctx.fillStyle = item.color;
-      ctx.beginPath();
-      ctx.roundRect(6, 6, 500, 500, 49);
-      ctx.fill();
-      ctx.strokeStyle = item.ink;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.roundRect(21, 21, 470, 470, 41);
-      ctx.stroke();
-      ctx.strokeStyle = "#fff2cd";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(28, 28, 456, 456, 34);
-      ctx.stroke();
-      ellipse(ctx, 256, 215, 165, 145, "#fff0c9", -0.13);
-      item.draw(ctx);
-      print(ctx, item.name, 256, 401, 47, item.ink);
-      for (let j = 0; j < 2900; j++) {
-        const x = (j * 197.219) % 500 + 6;
-        const y = (j * 53.173) % 500 + 6;
-        if ((x < 52 || x > 460) && (y < 52 || y > 460)) continue;
-        ctx.fillStyle = j % 3 ? "#4233200d" : "#fffdf248";
-        ctx.fillRect(x, y, 1.3 + j % 3, 1);
-      }
-      for (let j = 0; j < 18; j++) {
-        ctx.fillStyle = "#fff6d84b";
-        const x = 38 + j * 25;
-        ctx.fillRect(x, 464 + Math.sin(j * 1.7) * 6, 3 + j % 11, 2);
-      }
-    });
+  // Warm porcelain with a narrow brass inlay and a teal bullnose.
+  const porcelain = texture(512, 512, ctx => {
+    const colors = ["#f5e7cb","#f4e2c5","#ecdbc2","#f7ead2"];
+    ctx.beginPath();
+    ctx.roundRect(5,5,502,502,38);
+    ctx.fillStyle = "#347572";
+    ctx.fill();
+    ctx.clip();
+    for (let j=0;j<25;j++) {
+      const x=j%5*102.4, y=Math.floor(j/5)*102.4;
+      ctx.fillStyle=colors[(j*7+Math.floor(j/5))%4];
+      ctx.fillRect(x,y,103,103);
+    }
+    for (let i=0;i<2400;i++) {
+      const x=(i*187.17)%512, y=(i*i*17.38)%512;
+      ctx.fillStyle=i%3 ? "#b5896250" : "#ffffffab";
+      ctx.fillRect(x,y,.8+i%3,.8+i%2);
+    }
+    for (const [inset,width,color] of /** @type {const} */ ([[7,14,"#29605e"],[15,3,"#e1ac54"],[21,1,"#42847d"]])) {
+      ctx.beginPath();ctx.roundRect(inset,inset,512-2*inset,512-2*inset,34-inset);
+      ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();
+    }
+  });
+  for (let i=0;i<4;i++) {
     const angle = Math.PI / 4 + i * Math.PI / 2;
     const mid = (edge + laneHalf) / Math.SQRT2;
-    const panelMesh = label(art, Math.cos(angle) * mid, 0.013, Math.sin(angle) * mid, 19.4, 19.4, panel.map, true);
-    // * The groceries sit under a molded glossy finish, not a paper matte decal.
-    panelMesh.userData.tile = true;
-    panelMesh.material.roughness = 0.43;
-    panelMesh.rotateZ(-i * Math.PI / 2);
-    block(art, Math.cos(angle) * 21, -5, Math.sin(angle) * 21, 8, 7, 8, 0x34786d, 1.6);
-  });
+    const tile = label(art, Math.cos(angle)*mid, .013, Math.sin(angle)*mid, 19.4, 19.4, porcelain.map, true);
+    tile.userData.tile = true;
+    tile.rotateZ(-i * Math.PI / 2);
+    block(art, Math.cos(angle)*21,-5,Math.sin(angle)*21,8,7,8,0x34786d,1.6);
+  }
 
   // Soft, hand-painted gradient sky behind the toy skyline.
   const horizon = new T.Color(0xc7e5d7);
@@ -236,6 +227,8 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   sky.renderOrder = -10;
   const ground = mesh(art, new T.CircleGeometry(330, 64), mat(0xeac893), 0, -12.1, 0);
   ground.rotation.x = -Math.PI / 2;
+  const economy = ["low","medium"].includes(getQualityTier());
+  const town = buildCheckoutTown({art, texture, mesh, group, block, economy});
   const shadow = texture(128, 128, ctx => {
     const gradient = ctx.createRadialGradient(64, 64, 22, 64, 64, 64);
     gradient.addColorStop(0, "#41524d64");
@@ -259,17 +252,14 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   }
 
   const puffGeometry = new T.SphereGeometry(1, 13, 8);
-  const canopyLobes = [
-    [-0.42, -0.18, 0, 0.72], [0.42, -0.14, 0.06, 0.68], [0, 0.38, -0.04, 0.78],
-  ].map(([x, y, z, scale]) => {
-    const geometry = new T.SphereGeometry(1, 10, 7);
-    geometry.scale(scale, scale * 0.9, scale);
-    geometry.translate(x, y, z);
-    return geometry;
-  });
-  const canopyGeometry = mergeGeometries(canopyLobes, false);
-  canopyLobes.forEach(geometry => geometry.dispose());
-  if (!canopyGeometry) throw new Error("Checkout canopy merge failed");
+  const canopyGeometry = new T.SphereGeometry(1, 12, 10);
+  const treeVertices = canopyGeometry.attributes.position;
+  for (let i=0; i<treeVertices.count; i++) {
+    const taper=1-.23*treeVertices.getY(i);
+    treeVertices.setX(i,treeVertices.getX(i)*taper);
+    treeVertices.setZ(i,treeVertices.getZ(i)*taper);
+  }
+  canopyGeometry.computeVertexNormals();
   for (let i = 0; i < 9; i++) {
     const angle = i * Math.PI * 2 / 9 + 0.21;
     const cloud = group(art, Math.cos(angle) * 142, 23 + Math.sin(i * 2) * 6, Math.sin(angle) * 142, Math.PI/2-angle);
@@ -320,8 +310,8 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   }));
   for (let i = 0; i < 14; i++) {
     const angle = i * Math.PI * 2 / 14 + 0.13;
-    const radius = 70 + 10 * Math.sin(i * 4.39);
-    const h = 10 + 4 * (1 + Math.sin(i * 2.6));
+    const radius = 71 + 1.25 * Math.sin(i * 4.39);
+    const h = 12 + 3 * (1 + Math.sin(i * 2.6));
     const tint = SHOP_COLORS[i % SHOP_COLORS.length];
     const shopType = Math.floor(i / 2) % SHOP_NAMES.length;
     const shop = group(art, Math.sin(angle) * radius, -11.9, Math.cos(angle) * radius, angle + Math.PI);
@@ -356,26 +346,19 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
       block(shop, (stripe - 4.5) * 1.25, h * 0.66, 4.15, 1.24, 0.28, 2.9, stripe % 2 ? cream : tint)
         .rotation.x = 0.21;
     }
-    if (i % 2 === 0) {
-      const shopSign = texture(256, 64, ctx => {
-        ctx.fillStyle = "#ffe9b7";
-        ctx.fillRect(0, 0, 256, 64);
-        const shopName = SHOP_NAMES[shopType];
-        ctx.font = "bold 30px Georgia, serif";
-        const fontSize = 30 * Math.min(1, 232 / ctx.measureText(shopName).width);
-        print(ctx, shopName, 128, 43, fontSize, "#34585c");
-      });
-      label(shop, 0, h - 1.15, 3.51, 9.6, 2.4, shopSign.map);
-    }
     const hill = mesh(art, puffGeometry, mat(i % 2 ? 0x8cbaa1 : 0xa5c58e),
       Math.sin(angle) * (radius + 21), -11.8, Math.cos(angle) * (radius + 21));
     hill.scale.set(19, 10 + i % 5, 17);
     contact(Math.sin(angle) * radius, Math.cos(angle) * radius, 27, 21);
     contact(Math.sin(angle) * (radius + 21), Math.cos(angle) * (radius + 21), 44, 39);
-    const groveAngle = angle + 0.15;
-    const grove = group(art, Math.sin(groveAngle) * (radius - 7), -11.9, Math.cos(groveAngle) * (radius - 7), angle);
-    for (let j = 0; j < 3; j++) {
-      const x = (j - 1) * 3.75;
+    contact(Math.sin(angle)*(radius-2)-9.5*Math.cos(angle), Math.cos(angle)*(radius-2)+9.5*Math.sin(angle), 8, 7);
+    // Keep the two saplings on the opposite side of the shop from the tall tree.
+    const groveAngle = angle + .18;
+    const sin = Math.sin(groveAngle), cos = Math.cos(groveAngle);
+    const grove = group(art, sin * (radius - 5), -12.1, cos * (radius - 5), groveAngle);
+    for (let j = 0; j < 2; j++) {
+      const x = (j - .5) * 4.3;
+      contact(grove.position.x + x*cos + j*sin, grove.position.z - x*sin + j*cos, 6, 5);
       const y = j === 1 ? 4.3 : 3.2;
       block(grove, x, y * 0.53, j % 2, 0.47, y, 0.47, 0xa67761, 0.2);
       mesh(grove, canopyGeometry, mat(j % 2 ? 0x669a80 : 0x81b58d), x, y, j % 2)
@@ -603,7 +586,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   }
   drawReceipt();
   const receiptPath = new T.CatmullRomCurve3([
-    new T.Vector3(5.4, 5.45, -40), new T.Vector3(9, 13, -44), new T.Vector3(20, 15, -51),
+    new T.Vector3(5.4, 6.12, -42), new T.Vector3(9, 13, -44), new T.Vector3(20, 15, -51),
     new T.Vector3(34, 9, -58), new T.Vector3(50, 16, -66), new T.Vector3(66, 11, -78),
     new T.Vector3(77, 2, -90),
   ]);
@@ -625,129 +608,78 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     map: receipt.map, color: 0xead9b8, side: T.DoubleSide, roughness: 0.92,
   }), 0, 0, 0);
 
-  // * The register is the hero object, and its face is what sells "a kid could work this with
-  // * both hands": a glass window over rolling number drums, ivory keys with inset numerals.
+  // Single customer-facing price display above a compact keypad and till.
   let registerFace = null;
   let displayUntil = 0;
   function drawRegisterFace(step) {
-    const { ctx, map } = registerFace;
-    const w = ctx.canvas.width, h = ctx.canvas.height;
-    ctx.fillStyle = "#0e2329";
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = "#e3a442";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(8, 8, w - 16, h - 16);
-    if (step === -1) {
-      ctx.font = "bold 60px monospace";
-      ctx.fillStyle = "#fff3d2";
-      ctx.textAlign = "center";
-      // The register keys obscure the lower half from the chase camera.
-      ctx.fillText(receipts[0], w / 2, h * .52, w - 48);
-      map.needsUpdate = true;
-      return;
+    const {ctx,map} = registerFace;
+    ctx.fillStyle = "#08292b";
+    ctx.fillRect(0,0,512,144);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#a0ffcf";
+    ctx.font = "bold 42px monospace";
+    if (step === -1) ctx.fillText(receipts[0],256,91,478);
+    else {
+      ctx.fillStyle = "#ffc963";
+      ctx.fillText("TOTAL",85,85,137);
+      ctx.fillStyle = "#acffdb";
+      ctx.font = "bold 105px monospace";
+      ctx.fillText("$"+(10+step%79)+".99",332,109,319);
     }
-    for (let drum = 0; drum < 5; drum++) {
-      const x = 20 + drum * 97;
-      ctx.fillStyle = "#fff3d2";
-      ctx.beginPath();
-      ctx.roundRect(x, 20, 86, h - 40, 11);
-      ctx.fill();
-      const value = (step * (drum + 3) + drum * 7) % 10;
-      print(ctx, String(value), x + 43, h * 0.52, 58, "#243b41", "monospace");
-      print(ctx, String((value + 5) % 10), x + 43, h * 0.92, 40, "#68797c", "monospace");
-      ctx.strokeStyle = "#d8c39b";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x, 20 + (h - 40) * 0.5);
-      ctx.lineTo(x + 86, 20 + (h - 40) * 0.5);
-      ctx.stroke();
-    }
-    polygon(ctx, "#cdf6ff2e", [0, 0], [w * 0.55, 0], [0, h * 0.9]);
+    polygon(ctx,"#ccfff813",[0,0],[285,0],[184,144],[0,144]);
     map.needsUpdate = true;
   }
 
   function buildRegister(z) {
-    const cabinet = group(art, 0, 0, z);
-    block(cabinet, 0, -5.05, -0.2, 22.6, 4.2, 9.6, 0x6b4355, 0.95);
-    const casing = new T.Shape();
-    casing.moveTo(-4.76, -3.05);
-    casing.lineTo(4.76, -3.05);
-    casing.lineTo(4.87, 1.16);
-    casing.quadraticCurveTo(4.89, 1.89, 4.23, 2.02);
-    casing.lineTo(0.85, 2.86);
-    casing.lineTo(-3.44, 2.86);
-    casing.quadraticCurveTo(-4.64, 2.70, -4.76, 1.83);
-    casing.closePath();
-    const casingGeometry = new T.ExtrudeGeometry(casing, {
-      depth: 21.68, bevelSegments: 3, bevelThickness: 0.34, bevelSize: 0.34, curveSegments: 10,
+    const cabinet = group(art,0,0,z);
+    cabinet.name = "checkout-register";
+    block(cabinet,0,-4.8,0,21,9.5,9.6,INK,.7);
+    block(cabinet,0,1.5,0,21.6,4.5,10,RED,.72,.28).userData.enamel=true;
+    block(cabinet,0,3.42,0,21.8,.38,10.18,GOLD,.15,.29);
+    // The drawer must sit above the deck line when seen across the belts.
+    block(cabinet,0,1.64,5,19.9,2.95,.5,INK,.22);
+    block(cabinet,0,1.56,5.62,19.32,2.36,1.44,0xa41c36,.24,.32);
+    block(cabinet,0,1.6,6.34,18.84,1.93,.12,RED,.05,.3);
+    block(cabinet,0,2,6.45,5.9,.75,.26,GOLD,.13);
+    block(cabinet,0,1.86,6.63,4.95,.35,.34,INK,.13);
+    for(const x of [-6.4,6.4]) block(cabinet,x,1.73,6.45,3.6,.2,.09,INK,.04);
+    mesh(cabinet,new T.CylinderGeometry(.44,.44,.21,16),mat(GOLD),0,1.05,6.45).rotation.x=Math.PI/2;
+    block(cabinet,0,1.05,6.59,.14,.48,.06,INK);
+    block(cabinet,0,4.4,-.86,19.6,2.6,7.4,RED,.7,.27);
+    block(cabinet,-3,6,-.28,2,2,1.1,INK,.18);
+    block(cabinet,-3,8.35,0,12.7,4.5,2.3,RED,.6,.23);
+    block(cabinet,-3,8.35,1.13,12.14,3.94,.38,GOLD,.17,.32);
+    const face=texture(512,144,()=>{});
+    registerFace={ctx:face.ctx,map:face.map,step:-1};
+    const display=label(cabinet,-3,8.35,1.35,11.5,3.31,face.map);
+    display.material.emissiveMap=face.map;
+    display.material.emissive.setHex(0x90ffdb);
+    display.material.emissiveIntensity=.7;
+    display.name="checkout-price";
+    block(cabinet,5.4,5.89,-2,5,.58,1.4,cream,.2);
+    block(cabinet,5.4,6.17,-2,3.94,.1,.54,INK);
+    const pad=group(cabinet,3.4,4.48,3.98);
+    pad.rotation.x=-.53;
+    block(pad,0,0,0,8.76,3.58,.54,INK,.23);
+    const digits=texture(384,384,c=>{
+      for(let i=0;i<9;i++)print(c,String(i+1),64+i%3*128,99+Math.floor(i/3)*128,98,"#16383a","monospace");
     });
-    casingGeometry.rotateY(-Math.PI / 2).translate(10.84, 0, 0);
-    mesh(cabinet, casingGeometry, mat(RED, 0.32), 0, 0, 0).userData.enamel = true;
-    block(cabinet, 0, -2.75, 0.14, 22.38, 0.42, 9.78, GOLD, 0.18, 0.4);
-    const drawerFront = 5.25;
-    block(cabinet, 0, -1.21, drawerFront - 0.2, 15.2, 2.13, 0.4, 0x8f2941, 0.2);
-    block(cabinet, 0, -1.72, drawerFront, 12.7, 0.15, 0.12, 0x5b233a, 0.06);
-    block(cabinet, 0, -1.29, drawerFront + 0.07, 4.6, 0.73, 0.18, GOLD, 0.17, 0.44);
-    block(cabinet, 0, -1.29, drawerFront + 0.23, 3.9, 0.35, 0.42, cream, 0.16);
-    for (const side of [-1, 1]) {
-      block(cabinet, side * 6.64, -1.21, drawerFront + 0.03, 0.51, 0.67, 0.15, GOLD, 0.15, 0.47);
-      block(cabinet, side * 6.64, -1.21, drawerFront + 0.14, 0.22, 0.042, 0.044, 0x9c6b50);
-      block(cabinet, side * 7.95, 3.51, 0.23, 0.69, 2.48, 0.29, GOLD, 0.22, 0.48);
+    const labels=new T.MeshBasicMaterial({map:digits.map,alphaTest:.4});
+    for(let j=0;j<3;j++)for(let i=0;i<3;i++){
+      const x=-3.36+i*1.5, y=1.08-j*1.08;
+      block(pad,x,y,.39,1.29,.88,.48,cream,.14,.39);
+      const face=new T.PlaneGeometry(.91,.78);
+      const uv=face.attributes.uv;
+      for(let v=0;v<uv.count;v++)uv.setXY(v,(i+uv.getX(v))/3,(2-j+uv.getY(v))/3);
+      mesh(pad,face,labels,x,y,.64);
     }
-    block(cabinet, 0, 3.31, -1.39, 17.6, 4.2, 3.02, RED, 0.7, 0.3);
-    block(cabinet, 0, 3.5, 0.18, 14.75, 3.04, 0.46, GOLD, 0.21, 0.36);
-    block(cabinet, 0, 3.5, 0.44, 13.95, 2.52, 0.14, INK, 0.06);
-    const face = texture(512, 128, ctx => {
-      ctx.fillStyle = "#0e2329";
-      ctx.fillRect(0, 0, 512, 128);
-    });
-    registerFace = { ctx: face.ctx, map: face.map, step: -1 };
-    label(cabinet, 0, 3.5, 0.53, 13.3, 1.94, face.map);
-    block(cabinet, 0, 2.16, 3.72, 19.9, 0.9, 1.78, 0x90243b, 0.28, 0.43);
-    block(cabinet, 0, 2.43, 1.86, 19.9, 0.51, 1.78, 0x90243b, 0.20, 0.43);
-    for (let row = 0; row < 2; row++) {
-      for (let i = -4; i <= 4; i++) {
-        block(cabinet, i * 2.13, 2.97, 3.72 - row * 1.86, 1.57, 0.58, 1.39,
-          i === 4 ? TEAL : cream, 0.23, 0.43);
-      }
-    }
-    // Two shared strips of baked shadows under the raised keys.
-    const keyShade = texture(576, 64, ctx => {
-      for (let i = 0; i < 9; i++) {
-        const x = i * 64 + 35;
-        const fade = ctx.createRadialGradient(x, 30, 14, x, 30, 33);
-        fade.addColorStop(0, "#310e22ea");
-        fade.addColorStop(1, "#310e2200");
-        ctx.fillStyle = fade;
-        ctx.fillRect(64 * i, 0, 64, 64);
-      }
-    });
-    const shadowStrip = new T.MeshBasicMaterial({map:keyShade.map, transparent:true, depthWrite:false});
-    const stripGeo = new T.PlaneGeometry(19.17, 1.75);
-    for (const [y, depth] of [[2.62, 3.72], [2.70, 1.86]]) {
-      mesh(cabinet, stripGeo, shadowStrip, 0, y, depth).rotation.x = -Math.PI / 2;
-    }
-    const numerals = texture(576, 64, ctx => {
-      ctx.clearRect(0, 0, 576, 64);
-      for (let i = 0; i < 9; i++) print(ctx, String(i + 1), 32 + i * 64, 50, 52, "#243236", "monospace");
-    });
-    const numeralMaterial = new T.MeshStandardMaterial({
-      map: numerals.map, transparent: true, alphaTest: 0.42, roughness: 0.48,
-    });
-    for (let row = 0; row < 2; row++) {
-      for (let i = -4; i <= 4; i++) {
-        const geometry = new T.PlaneGeometry(1.34, 0.5);
-        const uv = geometry.attributes.uv;
-        const cell = i + 4;
-        for (let v = 0; v < uv.count; v++) uv.setX(v, (cell + uv.getX(v)) / 9);
-        const key = mesh(cabinet, geometry, numeralMaterial, i * 2.13, 3.272, 3.72 - row * 1.86);
-        key.rotation.x = -Math.PI / 2;
-      }
-    }
-    block(cabinet, 5.55, 5.43, -0.11, 6.35, 0.19, 0.52, INK, 0.08);
-    for (const side of [-1, 1]) {
-      block(cabinet, side * 8.9, 3.95, 0.0, 0.87, 0.58, 1.2, cream, 0.25);
-    }
+    block(pad,1,0,.39,1.36,3.06,.48,GOLD,.2);
+    block(pad,3,0,.39,1.98,3.06,.48,TEAL,.2);
+    const scan=group(cabinet,-5.45,4.5,3.98);
+    scan.rotation.x=-.53;
+    block(scan,0,0,0,6.95,3.5,.55,cream,.2);
+    block(scan,0,0,.31,6.41,2.96,.2,INK,.1,.16);
+    block(scan,0,0,.46,5.78,.18,.09,0xff493c).material.emissive.setHex(0xff493c);
   }
 
   // * The scanner is the one piece of floor every fight is read against, so it has to separate
@@ -803,6 +735,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     car.rotation.y = -angle;
   }
   function update(ms, reducedMotion) {
+    town.update(ms, reducedMotion);
     const phase = reducedMotion ? 1.2 : ms * 0.00017 + 1.2;
     positionTrainCar(engine, phase);
     positionTrainCar(wagon, phase - 0.119);
@@ -855,6 +788,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   return {
     update, makeChute, buildRegister, buildScanner, ringUp, resetReceipt,
     disposeTextures: () => {
+      town.dispose();
       columns.dispose();
       textures.forEach(map => map.dispose());
     },

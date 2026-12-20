@@ -2,6 +2,7 @@ import { showArenaPulse } from "../effects/koPulse.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { finishCheckout } from "./checkoutFinish.js";
+import { getWebGpuTsl } from "../scene.js";
 import * as T from "three";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { gameStore, RoundPhase } from "../stores/gameStore.js";
@@ -287,21 +288,19 @@ export function initLastCheckout(scene, world, config, options = {}) {
   signContext.textAlign = "center";
   signContext.textBaseline = "middle";
   signContext.fillStyle = "#ffbc43";
-  // The keys cover the lower part of the glass from the driving camera.
-  signContext.fillText("FINAL SALE", 256, 33);
+  signContext.fillText("FINAL SALE", 256, 48);
   const signTexture = new T.CanvasTexture(signCanvas);
   signTexture.colorSpace = T.SRGBColorSpace;
   const signMaterial = new T.MeshBasicMaterial({
     map: signTexture, transparent: true, depthWrite: false, toneMapped: false,
   });
-  const sign = new T.Mesh(new T.PlaneGeometry(12.8, 2.4), signMaterial);
-  // The register drums sit at +0.53. Keep the closing message above them.
-  sign.position.set(0, 3.5, registerZ + 0.60);
+  const sign = new T.Mesh(new T.PlaneGeometry(11.54, 3.35), signMaterial);
+  sign.position.set(-3, 8.35, registerZ + 1.4);
   sign.name = "checkout-final-sale";
   sign.renderOrder = 2;
   root.add(sign);
   const bell = new T.Group();
-  bell.position.set(0, 5.4, registerZ + 0.3);
+  bell.position.set(5.4, 5.7, registerZ + .9);
   root.add(bell);
   const brass = new T.MeshStandardMaterial({ color: 0xffbd50, metalness: 0.74, roughness: 0.21 });
   const dome = new T.Mesh(new T.LatheGeometry([
@@ -329,7 +328,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
   const previousBackground = scene.background;
   scene.background = new T.Color(0x94becb);
   scene.add(root);
-  const finish = finishCheckout(root, lanes);
+  const finish = finishCheckout(root, lanes, getWebGpuTsl());
   const scanLight = finish.economy ? null : new T.PointLight(0xff5340, 6, 9, 2);
   if (scanLight) root.add(scanLight);
   let warnedDirection = 0;
@@ -579,6 +578,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
     cart.body.applyImpulse(impulseVector, true);
   }
   return {recordMesh: new T.Object3D(), recordCollider: collider, recordColliderHandles: [collider.handle],
+    applyQualityTier: finish.applyQualityTier,
     pitInnerRadius: 0, aiHazards: {isSquareArena: true, arenaHalf: EDGE, isOnSurface: isOnCheckoutDeck, applySurfaceMotion, getSurfaceVelocity}, update,
     dispose() {
       config.record.centerHole = previousHole;
