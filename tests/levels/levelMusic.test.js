@@ -18,6 +18,12 @@ const SOUNDS_DIR = path.resolve(
 );
 
 describe("LEVEL_MUSIC", () => {
+  it("alternates Checkout tracks without changing Test Arena", () => {
+    const tracks = resolveLevelMusic("lastCheckout");
+    expect(tracks).toEqual(["last-checkout-1.opus", "last-checkout-2.opus"]);
+    expect(resolveLevelMusic("testArena")).toEqual(["music.opus"]);
+    for (const previous of tracks) expect(shuffleLevelMusic(tracks, previous)[0]).not.toBe(previous);
+  });
   it("gives every quickplay arena at least one track", () => {
     for (const id of QUICKPLAY_ARENA_IDS) {
       expect(LEVEL_MUSIC[id]?.length, `arena ${id} has no music`).toBeGreaterThan(0);

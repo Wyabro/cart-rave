@@ -17,12 +17,18 @@ and switching arenas (play entry or Quickplay rotation) swaps the playlist.
 | Sundial Station (`zanzibar`) | `song3.opus`, `song4.opus` |
 | Night Shift (`rooftop`) | `nightshift.opus`, `nightshift2.opus` |
 | Red Rock Rim (`slickrockDivide`) | `red-rock-rim.opus`, `red-rock-rim-2.opus` |
+| The Last Checkout (local `soloCheckout` preview) | `last-checkout-1.opus`, `last-checkout-2.opus` |
 | anything else (`testArena`, fallback) | `music.opus` |
 
 Files live in `public/sounds/`. Assignments are authored in
 [`src/levels/arenaCatalog.js`](../../src/levels/arenaCatalog.js);
 [`src/music/levelMusic.js`](../../src/music/levelMusic.js) keeps the stable resolver API.
 Contracts ensure every quickplay arena has at least one track and every referenced file exists.
+
+The preview resolves to `lastCheckout` in `prepareLevelMusic`. Its two tracks live in
+`LEVEL_MUSIC` until Checkout has its own catalog slot. Wyatt supplied `Checkout.mp3`
+and `Checkout (1).mp3` in that filename order. The full Opus versions measure
+−13.4 and −13.5 LUFS. The playlist shuffles the first song.
 
 ## Multiple songs per level
 

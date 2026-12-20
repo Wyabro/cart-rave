@@ -15,6 +15,8 @@ export const LEVEL_MUSIC = Object.fromEntries(
     .filter((arena) => arena.music.length > 0)
     .map((arena) => [arena.id, arena.music]),
 );
+// The local Checkout preview borrows a slot. Keep the plain test arena unchanged.
+LEVEL_MUSIC.lastCheckout = Object.freeze(["last-checkout-1.opus", "last-checkout-2.opus"]);
 
 /** Fallback for any arena not in the map (e.g. testArena) — the original main track. */
 const DEFAULT_MUSIC = ["music.opus"];
