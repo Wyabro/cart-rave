@@ -2041,6 +2041,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     if (i % POWERED_BULB_STRIDE === 0) {
       // * 4 evenly spaced PointLights (90° apart) for balanced 360° club bowl fill.
       light = new THREE.PointLight(color, 12.6, 55, 2);
+      light.userData.fixedRaveRadius = Math.hypot(x, z);
       light.position.set(x, y, z);
       scene.add(light);
     }

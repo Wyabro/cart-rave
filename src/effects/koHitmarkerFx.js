@@ -663,42 +663,34 @@ export function clearKoHitmarkers() {
 let _programWarmupGroup = null;
 
 /**
- * Parks one invisible instance of each hitmarker material archetype in the scene
- * so renderer.compile() compiles all shaders during play-entry warmup instead of
- * mid-round on the first KO or ram impact.
+ * Warm the first three impacts. WebGPU binds resources per mesh and camera,
+ * so compiling equivalent materials on separate meshes still costs a live frame.
  *
  * @param {THREE.Scene} scene
  */
 export function installKoHitmarkerProgramWarmup(scene) {
   if (!scene) return;
-  if (_programWarmupGroup) {
-    if (_programWarmupGroup.parent !== scene) scene.add(_programWarmupGroup);
-    return;
+  if (!_programWarmupGroup) {
+    _programWarmupGroup = new THREE.Group();
+    _programWarmupGroup.name = "koHitmarkerProgramWarmup";
+    _programWarmupGroup.visible = false;
+    _programWarmupGroup.position.set(0, -500, 0);
   }
-  const group = new THREE.Group();
-  group.name = "koHitmarkerProgramWarmup";
-  group.visible = false;
-  group.position.set(0, -500, 0);
+  if (_programWarmupGroup.parent !== scene) scene.add(_programWarmupGroup);
 
-  _color.setHex(0xff2bd6);
-  group.add(new THREE.Mesh(_planeGeo, makeRingMaterial(_color)));
-  group.add(new THREE.Mesh(_planeGeo, makeCoreFlashMaterial(_color)));
-
-  const warmupSparks = new THREE.InstancedMesh(
-    _sparkNeedleGeo,
-    new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      toneMapped: false,
-    }),
-    1,
-  );
-  group.add(warmupSparks);
-
-  _programWarmupGroup = group;
-  scene.add(group);
+  // Two rams can overlap a KO. scene.add moves each slot
+  // out of this hidden group. Reuse the same meshes on a rematch.
+  if (!activeSlots.length) {
+    const warmCount = 3;
+    _programWarmupGroup.clear();
+    while (freeSlots.length < warmCount) freeSlots.push(createSlot());
+    for (const slot of freeSlots.slice(-warmCount)) {
+      slot.group.visible = true;
+      slot.ringA.mesh.visible = slot.ringB.mesh.visible = slot.core.mesh.visible = true;
+      slot.sparksMesh.count = 1;
+      _programWarmupGroup.add(slot.group);
+    }
+  }
   // * Pre-attach pooled impact flash light at intensity 0 so first ram/KO never recompiles shaders.
   if (!isLowQualityMode()) {
     if (!_impactFlashLight) {

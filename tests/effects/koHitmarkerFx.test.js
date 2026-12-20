@@ -72,6 +72,34 @@ describe("koHitmarkerFx — AAA pooled KO & ram clash VFX", () => {
     }
   });
 
+  it("moves the warmed meshes into the first impact and reuses them on a rematch", () => {
+    installKoHitmarkerProgramWarmup(scene);
+    const anchor = scene.getObjectByName("koHitmarkerProgramWarmup");
+    expect(anchor.visible).toBe(false);
+    const [third, second, slot] = anchor.children;
+    expect(slot.children).toHaveLength(4);
+    spawnKoWorldHitmarker(scene, 0, 1, 0);
+    expect(slot.parent).toBe(scene);
+    expect(slot.children[3].count).toBeGreaterThan(1);
+    clearKoHitmarkers();
+
+    const next = new THREE.Scene();
+    installKoHitmarkerProgramWarmup(next);
+    installKoHitmarkerProgramWarmup(next);
+    expect(anchor.parent).toBe(next);
+    expect(anchor.children).toHaveLength(3);
+    expect(anchor.children[2]).toBe(slot);
+    spawnRamClashFx(next, 0, 1, 0);
+    expect(slot.parent).toBe(next);
+    expect(slot.children[1].visible).toBe(false);
+    spawnKoWorldHitmarker(next, 0, 1, 0);
+    expect(second.parent).toBe(next);
+    spawnRamClashFx(next, 1, 1, 1);
+    expect(third.parent).toBe(next);
+    clearKoHitmarkers();
+    expect(slot.parent).toBeNull();
+  });
+
   it("caps active slots cleanly and warms all shader archetypes", () => {
     installKoHitmarkerProgramWarmup(scene);
     const baseCount = scene.children.length;

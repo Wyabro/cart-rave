@@ -318,3 +318,36 @@ describe("Cart Rave WebGPU mirror", () => {
     }
   });
 });
+
+describe("Cart Rave shaft lights", () => {
+  it("only omits fixed lights beyond the structure and their full cutoff", async () => {
+    const { createPitMaterialTsl } = await import("../../src/webgpu/cartRaveTsl.js");
+    const { MeshPhysicalNodeMaterial } = await import("three/webgpu");
+    const mat = createPitMaterialTsl({}, 44);
+    const base = new MeshPhysicalNodeMaterial();
+    expect(mat.customProgramCacheKey()).not.toBe(base.customProgramCacheKey());
+    const proto = Object.getPrototypeOf(base.setupLightingModel());
+    const direct = vi.spyOn(proto, "direct").mockImplementation(() => {});
+    try {
+      const model = mat.setupLightingModel();
+      function draw(radius, distance) {
+        const light = new THREE.PointLight(0xffffff, 1, distance);
+        light.userData.fixedRaveRadius = radius;
+        model.direct({ lightNode: { light } }, {});
+      }
+      draw(0, 30);
+      draw(112, 55);
+      expect(direct).not.toHaveBeenCalled();
+      draw(0, 41);
+      draw(102, 55);
+      draw(0, 0);
+      draw(undefined, 8);
+      draw(44, 2);
+      expect(direct).toHaveBeenCalledTimes(5);
+    } finally {
+      direct.mockRestore();
+      base.dispose();
+      mat.dispose();
+    }
+  });
+});
