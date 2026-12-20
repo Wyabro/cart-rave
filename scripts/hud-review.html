@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cart Clash · HUD comparison</title>
+<style>
+@font-face{font-family:Russo;src:url(../../public/fonts/russoone-Z9XUDmZRWg6M1LvRYsHOz8mJ.woff2)}
+*{box-sizing:border-box}
+body{margin:0;background:#080e14;color:#faf6eb;font:15px/1.4 "Segoe UI",sans-serif}
+main{max-width:2300px;padding:clamp(14px,2vw,38px);margin:auto}
+header,nav,aside,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:22px}
+h1,h2{margin:0;font:400 clamp(21px,2.1vw,44px) Russo,sans-serif}
+h1 span{color:#ffdc6b}
+nav{padding:12px 0;border-block:1px solid #394149;gap:5px}
+button,select{font:600 14px "Segoe UI",sans-serif;background:#18232d;color:#e2edf6;padding:10px 14px;cursor:pointer;border:0;border-radius:4px}
+button:hover,select:hover{background:#283d50}
+button:focus-visible,select:focus-visible{outline:2px solid white}
+button[aria-pressed=true]{color:#07101a;background:#ffdc6b}
+select{max-width:100%;padding:10px;color:#fff}
+aside{gap:4px}
+#labels,#shots{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:12px}
+h2{font-size:clamp(16px,1.5vw,28px);padding:18px 0 8px}
+h2 span{color:#ffdc6b;margin-right:10px}
+h2:last-child:not(:only-child) span{color:#69dfe5}
+img,video{display:block;width:100%;object-fit:contain;background:#04070a}
+img{max-height:69dvh;cursor:zoom-in}
+video{max-height:71dvh}
+[hidden]{display:none!important}
+footer{color:#b3c3d2;justify-content:space-between;padding:14px 0}
+footer p{margin:0;max-width:86ch}
+a{color:#ffdc6b}
+dialog{border:0;margin:auto;padding:0;background:#03070b}
+dialog img{max-height:95dvh;cursor:zoom-out}
+dialog::backdrop{background:#020406ee}
+@media(max-width:850px){
+  main{padding:12px} header{margin-bottom:12px;gap:8px}nav{padding:8px 0}
+  nav button{padding:8px} #shots:not(.portrait){display:flex;flex-direction:column}
+  #shots:not(.portrait) img{max-height:54dvh}
+  #labels:not(.film){display:none} #shots:not(.portrait) h2{display:block}
+  #shots.portrait h2{display:block} h2{padding:8px 0 3px}
+}
+@media(min-width:851px){#shots h2{display:none}}
+</style>
+<main>
+<header><h1><span>CART CLASH</span> / HUD</h1>
+<aside aria-label="Layout">
+<button data-layout="both">Compare</button>
+<button data-layout="trackside">A · Trackside</button>
+<button data-layout="versus">B · Versus</button>
+</aside></header>
+<nav aria-label="Game state">
+<button data-shot="film">▶ In motion</button>
+<button data-shot="1600-classic">Charge</button>
+<button data-shot="1600-combo">Combo</button>
+<button data-shot="1600-final">Match point</button>
+<button data-shot="1600-sudden">Sudden death</button>
+<button data-shot="1600-overtime">Overtime</button>
+<button data-shot="1600-start">Start</button>
+<button data-shot="1600-blueLight">Blue Light</button>
+<button data-shot="1600-checkoutRush">Checkout Rush</button>
+<button data-shot="1600-gary">Gary</button>
+<select aria-label="Touch controls">
+<option value="" disabled selected>Touch controls</option>
+<option value="844-classic">Landscape · Classic</option>
+<option value="844-combo">Landscape · Combo</option>
+<option value="844-blueLight">Landscape · Blue Light</option>
+<option value="844-gary">Landscape · Gary</option>
+<option value="390-classic">Portrait · Classic</option>
+<option value="390-combo">Portrait · Combo</option>
+<option value="390-checkoutRush">Portrait · Checkout Rush</option>
+</select>
+</nav>
+<div id="labels"></div>
+<div id="shots"></div>
+<video controls muted loop playsinline hidden></video>
+<footer><p id="note"></p><a id="download" hidden>Open MP4</a></footer>
+<dialog aria-label="Full frame"><img alt="Enlarged gameplay"></dialog>
+</main>
+<script>
+const one=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
+const names={trackside:"<span>A</span>Trackside",versus:"<span>B</span>Versus"};
+let layout="both", shot="1600-classic";
+const video=one("video"),select=one("select"),zoom=one("dialog");
+function render(){
+  const film=shot==="film", styles=layout==="both"?Object.keys(names):[layout];
+  for(const b of all("button")) b.setAttribute("aria-pressed",b.dataset.layout===layout||b.dataset.shot===shot);
+  select.value=shot.startsWith("390-")||shot.startsWith("844-")?shot:"";
+  const title=s=>"<h2>"+names[s]+"</h2>";
+  one("#labels").innerHTML=styles.map(title).join("");
+  one("#labels").classList.toggle("film",film);
+  one("#shots").classList.toggle("portrait",shot.startsWith("390-"));
+  one("#shots").innerHTML=film?"":styles.map(s=>'<section>'+title(s)+'<img tabindex="0" role="button" alt="Enlarge '+s+' '+shot+'" src="'+shot+'-'+s+'.png"></section>').join("");
+  for(const img of all("#shots img")){
+    img.onclick=()=>{one("dialog img").src=img.src;zoom.showModal()};
+    img.onkeydown=e=>{if(e.key==="Enter")img.click()};
+  }
+  video.pause();
+  video.hidden=one("#download").hidden=!film;
+  if(film){
+    const time=video.currentTime;
+    video.src=one("#download").href=(layout==="both"?"comparison":layout)+".mp4";
+    video.currentTime=time;
+    if(!matchMedia("(prefers-reduced-motion: reduce)").matches)video.play().catch(()=>{});
+  }
+  one("#note").textContent=film?"Two Solo runs with the same inputs. Bots move independently. Scores, combat messages and the clock are staged.":"Same Solo frame. Select a frame to enlarge it. Use 1, 2 and 3 to switch layouts."+(select.value?" Touch emulation with reduced motion.":"");
+}
+for(const b of all("button"))b.onclick=()=>{layout=b.dataset.layout||layout;shot=b.dataset.shot||shot;render()};
+select.onchange=()=>{shot=select.value;render()};
+zoom.onclick=()=>zoom.close();
+onkeydown=e=>{
+  if(zoom.open||e.target===select||e.target===video)return;
+  if(/^[123]$/.test(e.key))all("[data-layout]")[+e.key-1].click();
+};
+render();
+</script>
+</html>

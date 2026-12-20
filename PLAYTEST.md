@@ -12,6 +12,12 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 3. **Two PCs.** Use [Session C](#c--two-pcs--port-03b) with the same client and local room server. Test reconnect, focus, controller return, spectators and rematch. In [Session F](#f--blue-light-special--mode-01-solo-and-friends) join Friends late and change host near a Blue Light award. Confirm both screens show the same zone and score. Friends Checkout Rush is still pending.
 4. **Midrange PC.** Use [Session G](#g--camera-and-graphics-review) at 1920 × 1080. Compare High and Ultra in The Storerooms in Solo and Friends. Log the hardware, respawns, rematches and any frame gap over 100 ms.
 
+### HUD-01 · Local HUD comparison
+
+1. Use the [HUD study](docs/planning/hud-study.md) on the review branch. Compare Trackside and Versus during a boost and at match point.
+2. Check if you can read the leader, your score, cargo and boost without losing sight of the cart or the edge. Check long names and the zone arrow.
+3. Try a controller and a phone. Check Boost and Hop during a combo. Record the layout, screen size and first issue.
+
 ### CAM-01 · Camera comfort
 
 1. Open Solo Classic with `?room=solo&debugCamera=1`. Collapse **Camera tuning** to see the full view.

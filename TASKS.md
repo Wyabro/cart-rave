@@ -8,6 +8,8 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 ### Current work
 
+**HUD-01 · Review · Codex.** [Trackside and Versus](docs/planning/hud-study.md) are local development options. Compare 16 pairs of Solo frames and the two clips. Wyatt picks the layout before any merge. [Device checks](PLAYTEST.md#hud-01--local-hud-comparison) and independent review remain open.
+
 **UI-24-25 · Review · Codex.** [Live arena menus](docs/planning/menu-study.md#integration-checks) are the default. Wyatt approved C. The local build passed the campaign and Locker checks. Newer campaign art retained. [Physical controller and phone checks](PLAYTEST.md#locker-checks--custom-01) and independent review remain open.
 
 **PLAYTEST-01.** Start with the [Windows build](docs/planning/windows-playtest.md) and [grouped checks](PLAYTEST.md#group-the-next-review-by-setup). Review [Produce Problems and Gary](PLAYTEST.md#h--shift-cups) before starting CAMP-06. [Completed work and earlier branch results](docs/planning/tasks-archive.md#windows-playtest--december-19-2026) are archived.

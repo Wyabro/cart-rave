@@ -1,6 +1,15 @@
 import { attackNotice, noteCombo } from "./scoring/combatFeedback.js";
 import "./ui/styles/tokens.css";
 import "./ui/styles/hud.css";
+
+// Local art review. Keep the default HUD and shipping bundle unchanged.
+if (import.meta.env.DEV && typeof window !== "undefined") {
+  const direction = new URLSearchParams(window.location?.search).get("hudStudy");
+  if (direction === "trackside" || direction === "versus") {
+    document.documentElement.dataset.hudStudy = direction;
+    void import("./ui/styles/hudStudy.css");
+  }
+}
 import {
   animateKillFeedEnter,
   animateKillFeedExit,
@@ -2956,6 +2965,9 @@ function updateBoostWidget(roundState) {
   if (fillHalfPct !== _boostFillHalfPct) {
     _boostFillHalfPct = fillHalfPct;
     elements.boostFill.style.width = `${fillHalfPct / 2}%`;
+    if (import.meta.env.DEV && document.documentElement?.dataset?.hudStudy) {
+      elements.boost.style.setProperty("--charge-arc", `${fillHalfPct * .9}deg`);
+    }
     // * Whole percent only — the readout shares the bar's quantised source.
     if (elements.boostValue) {
       const pctText = String(Math.round(fillHalfPct / 2));
