@@ -8,6 +8,8 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 ### Current work
 
+**UI-31 · Review · Codex.** Wyatt approved `58551a0d` with both thank-you lines removed. Shared match alerts, score motion, graphics warning, replay, podium and printed receipts. Preview build, 3,746 tests and replay checks passed. [In-game comparisons](http://127.0.0.1:61974/?project=a824a8e4-40ad-45d6-9447-aafebbf23112&focus=ui31-film31-results) predate the text change. [Device checks](PLAYTEST.md#ui-31--round-finish) and independent review remain open.
+
 **BOOST-B · Review · Codex.** Automatic release, capped surge and cargo speed in simulation, config and entities. Updated HUD, controls, driving checks and tests. Self-review, build and QA on dc564ecb plus Card B passed 3,745 tests and unchanged replay fixtures. [Driving and replay evidence](docs/planning/drift.md#boost-b-checks). Wyatt checks feel and edge risk. Independent review open.
 
 **UI-30 · Review · Codex.** Wyatt approved the shared arena titles and countdown in `f1b5137d`. Local `cart-clash` includes BOOST-A. Preview build and QA passed. Self-review captures in `.diag-captures/hud-study/.diag-captures/pass/`. Wyatt checks [round start](PLAYTEST.md#ui-30--round-start) with a controller. Independent review open.

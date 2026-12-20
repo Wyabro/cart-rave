@@ -80,23 +80,23 @@ function title(ctx, headline, ribbon, enter, aspect) {
   ctx.save();
   ctx.translate(800, 126 + (1 - height) * 190 - 115 * (1 - enter));
   ctx.scale(width, height);
-  ctx.rotate(-.028);
   ctx.textAlign = "center";
-  ctx.font = '169px "Road Rage", sans-serif';
-  ctx.fillStyle = "#100717";
-  ctx.fillText(headline, 0, 27, 825);
-  ctx.fillStyle = "#fff5ca";
-  ctx.fillText(headline, 0, 18, 825);
-  ctx.fillStyle = GOLD;
-  ctx.beginPath();
-  ctx.moveTo(-235, 48);
-  ctx.lineTo(246, 48);
-  ctx.lineTo(222, 106);
-  ctx.lineTo(-258, 106);
-  ctx.fill();
-  ctx.fillStyle = "#100c1e";
-  ctx.font = '700 33px "Goldman", sans-serif';
-  ctx.fillText(ribbon, -4, 90, 438);
+  // Fit long player names without changing the width of individual letters.
+  ctx.font = '104px "Russo One", sans-serif';
+  const size = Math.min(104, 104 * 990 / Math.max(1, ctx.measureText(headline).width));
+  ctx.font = size + 'px "Russo One", sans-serif';
+  ctx.fillStyle = "#fbfaff";
+  ctx.fillText(headline, 0, size * .36 - 20);
+  ctx.font = '31px "Russo One", sans-serif';
+  const half = ctx.measureText(ribbon).width / 2 + 34;
+  ctx.transform(1, 0, -.18, 1, 12, 0);
+  ctx.fillStyle = "#090910";
+  ctx.fillRect(-half, 46, half * 2, 58);
+  ctx.fillStyle = "#ff55de";
+  ctx.fillRect(-half, 46, 10, 58);
+  ctx.transform(1, 0, .18, 1, -12, 0);
+  ctx.fillStyle = "#22e6ff";
+  ctx.fillText(ribbon, 0, 86);
   ctx.restore();
 }
 

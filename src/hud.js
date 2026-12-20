@@ -285,8 +285,7 @@ let _countdownCatchupTimeoutId = /** @type {ReturnType<typeof setTimeout> | null
 /** Minimum perceptible gap between a retroactively-fired missed digit and the GO beat
  *  that follows it — see updateStatus's countdown→running catch-up branch. */
 const MISSED_COUNTDOWN_CATCHUP_MS = 220;
-/** Last stamped big-moment banner key (countdown digit / go / sd / mp); the
- *  "axis punch" fires once per key change so every big moment stamps in once. */
+/** The ready hold owns the banner until a countdown or an alert replaces it. */
 let _lastBannerKey = null;
 /** Slot index of the local human player from the last score update. */
 let _lastLocalIdx = null;
@@ -636,57 +635,16 @@ function isMatchPointState(roundState) {
   return top > 0 && top - second <= 1;
 }
 
-/**
- * Big-moment "axis punch" entrance for the status banner. Fakes a variable-font
- * weight / optical-size pop using only well-supported animatable props — scale
- * (opsz), letter-spacing (tracking), and extrude depth (weight) — so no variable
- * font is needed. Shared by the countdown digits and the GO! / SUDDEN DEATH /
- * MATCH POINT banners so every big moment stamps in with the same impact.
- * No-op under reduced motion.
- * @param {HTMLElement | null | undefined} el
- */
-function stampInBanner(el) {
-  if (!el) return;
-  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-  if (reduced) return;
-  // * Rubber stamp: airborne + wide/heavy (shadow far below) → squash contact
-  // * (tracking + shadow slam flat) → settle. The tracking easing in reads as an
-  // * optical-size axis; the shadow catching up sells the weight.
-  el.animate(
-    [
-      {
-        transform: "rotate(-1.5deg) scale(1.9)",
-        letterSpacing: "0.2em",
-        opacity: 0,
-        textShadow: "0.16em 0.16em 0 var(--color-ink-deep), 0.28em 0.28em 0 var(--color-ink-deep)",
-      },
-      {
-        transform: "rotate(-1.5deg) scale(0.92)",
-        letterSpacing: "0.02em",
-        opacity: 1,
-        offset: 0.45,
-        textShadow: "0.02em 0.02em 0 var(--color-ink-deep), 0.05em 0.05em 0 var(--color-ink-deep)",
-      },
-      {
-        transform: "rotate(-1.5deg) scale(1)",
-        letterSpacing: "0.06em",
-        textShadow: "0.05em 0.05em 0 var(--color-ink-deep), 0.1em 0.1em 0 var(--color-ink-deep)",
-      },
-    ],
-    { duration: 220, easing: "cubic-bezier(0.1, 0.9, 0.2, 1)" },
-  );
-}
-
-/**
- * Fires the axis punch once per distinct banner state. Keyed so each countdown
- * digit re-stamps but GO! / SUDDEN DEATH / MATCH POINT stamp only on entry.
- * @param {string} key
- */
-function stampBannerOnce(key) {
+/** Only the match alerts need an entrance. Countdown motion belongs to CSS. */
+function setBannerKey(key) {
   if (key === _lastBannerKey) return;
   _lastBannerKey = key;
-  // Countdown motion comes from the beat selectors alone.
-  if (!elements.status.dataset.beat && key !== "ready-hold") stampInBanner(elements.status);
+  if (key !== "sd" && key !== "mp") return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+  elements.status.animate?.([
+    { opacity: 0, transform: "translateY(-6px)" },
+    { opacity: 1, transform: "translateY(0)" },
+  ], { duration: 150, easing: "ease-out" });
 }
 
 /**
@@ -702,7 +660,7 @@ export function showReadyHold() {
   kicker.className = "hud-status-kicker hud-status-kicker--pulse";
   kicker.textContent = "GET READY";
   elements.status.append(kicker);
-  stampBannerOnce("ready-hold");
+  setBannerKey("ready-hold");
 }
 
 /**
@@ -745,7 +703,7 @@ export function triggerGoBeat({ resetGate = false } = {}) {
  * @param {any} roundState
  */
 /**
- * COUNTDOWN-KINETIC-1: Pure countdown beat classifier for escalating 3-2-1-GO stamps.
+ * Countdown beat classifier for the start lights.
  *
  * @param {string | null | undefined} key
  * @returns {"3" | "2" | "1" | "go" | null}
@@ -793,13 +751,7 @@ function updateStatus(roundState) {
   }
   _prevRoundPhase = roundPhase;
 
-  // * Clear any leftover inline animation up front so the Sudden Death / Match Point
-  // * pulses (set in their branches below) can't bleed onto the next round's podium /
-  // * countdown / GO! banner. Those branches re-stamp the same animation-name each
-  // * frame, so this no-op-restarts (only the final value reaches style recalc).
   if (elements.status) {
-    elements.status.style.animation = "";
-    // * The MP size class follows the same rule — cleared here, re-added in-branch.
     elements.status.classList.remove("hud-status--mp");
     delete elements.status.dataset.beat;
   }
@@ -808,7 +760,7 @@ function updateStatus(roundState) {
     elements.status.style.color = "var(--paper)";
     elements.status.textContent = "GO!";
     elements.status.dataset.beat = "go";
-    stampBannerOnce("go");
+    setBannerKey("go");
   } else if (roundPhase === "countdown") {
     // * Reset GO sound gate + digit latch when entering countdown from a non-countdown
     // * phase. Cap-56: abort (countdown→lobby) then re-arm left `_lastCountdownN === 3`,
@@ -817,10 +769,6 @@ function updateStatus(roundState) {
       _goSoundPlayed = false;
       _lastCountdownN = null;
       _countdownGeneration += 1;
-      // * Allow "count-3" banner stamp to fire again on a re-armed countdown.
-      if (typeof _lastBannerKey === "string" && _lastBannerKey.startsWith("count-")) {
-        _lastBannerKey = null;
-      }
     }
     const countdownMs = roundState?.countdownMs
       ?? (_options.getCountdownMs ? _options.getCountdownMs() : 3000);
@@ -851,7 +799,7 @@ function updateStatus(roundState) {
     }
     const beat = classifyCountdownBeat(`count-${n}`);
     if (beat) elements.status.dataset.beat = beat;
-    stampBannerOnce(`count-${n}`);
+    setBannerKey(`count-${n}`);
   } else if (roundPhase === "podium") {
     setHudDisplay(elements.status, "none", "status");
     elements.status.textContent = "";
@@ -869,30 +817,14 @@ function updateStatus(roundState) {
     setHudDisplay(elements.status, "block", "status");
     elements.status.style.color = "var(--color-alert)";
     elements.status.textContent = "SUDDEN DEATH";
-    stampBannerOnce("sd");
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-    if (!reduced) {
-      // * Entrance punch first, then the pulse — the 0.22s delay lets the 220ms
-      // * stamp finish so the two don't fight over transform. Re-set every frame
-      // * with the same value, so it never restarts (see the clear at the top).
-      elements.status.style.animation = "suddenDeathPulse 0.8s ease-in-out 0.22s infinite";
-    }
+    setBannerKey("sd");
   } else if (roundPhase === "running" && isMatchPointState(roundState)) {
     // * Final seconds + top two within one KO: the next fall can decide the round.
-    // * Run-5: "'match point' is too big and needs some life" — an 11-char word at
-    // * the GO!-sized clamp swallowed the screen and then sat static. The --mp class
-    // * drops it ~40% (hud.css) and it gets the SD-style sustained pulse.
     setHudDisplay(elements.status, "block", "status");
     elements.status.classList.add("hud-status--mp");
     elements.status.style.color = "var(--color-yellow)";
     elements.status.textContent = "MATCH POINT";
-    stampBannerOnce("mp");
-    const mpReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-    if (!mpReduced) {
-      // * Same pattern as SD: entrance stamp first, pulse joins after 0.22s; re-set
-      // * with an identical value each frame so it never restarts (clear at top).
-      elements.status.style.animation = "matchPointPulse 0.9s ease-in-out 0.22s infinite";
-    }
+    setBannerKey("mp");
   } else if (_lastBannerKey !== "ready-hold") {
     // * CAM-PT-MP-1 / CAM-READY-1: the fly-over hold shows GET READY while the phase is
     // * still pre-countdown, which lands in this else — wiping the banner one tick after
@@ -3268,8 +3200,6 @@ export function showScoreFloat(reward, cause) {
 
   const el = document.createElement("div");
   el.className = "hud-score-float";
-  const isMarquee = Boolean(reward.leader > 0 || reward.multiplier >= 2 || cause === "spill_bonus");
-
   const amount = document.createElement("div");
   amount.className = "hud-score-float-amt";
   amount.textContent = `+${reward.total}`;
@@ -3296,21 +3226,12 @@ export function showScoreFloat(reward, cause) {
     setTimeout(() => el.remove(), 1200);
     return;
   }
-  // * HUD-FEED-FLIP-1: Overshoot stamp for marquee/combo/spill floats; crisp slam for base KOs.
-  const frames = isMarquee
-    ? [
-      { transform: "translate(-50%, 6px) rotate(-4deg) scale(0.68)", opacity: 0 },
-      { transform: "translate(-50%, -20px) rotate(-4deg) scale(1.22)", opacity: 1, offset: 0.14 },
-      { transform: "translate(-50%, -18px) rotate(-4deg) scale(0.96)", opacity: 1, offset: 0.24 },
-      { transform: "translate(-50%, -22px) rotate(-4deg) scale(1)", opacity: 1, offset: 0.76 },
-      { transform: "translate(-50%, -50px) rotate(-4deg) scale(0.94)", opacity: 0 },
-    ]
-    : [
-      { transform: "translate(-50%, 4px) rotate(-4deg) scale(1.3)", opacity: 0 },
-      { transform: "translate(-50%, -18px) rotate(-4deg) scale(0.98)", opacity: 1, offset: 0.12 },
-      { transform: "translate(-50%, -22px) rotate(-4deg) scale(1)", opacity: 1, offset: 0.75 },
-      { transform: "translate(-50%, -48px) rotate(-4deg) scale(0.94)", opacity: 0 },
-    ];
+  const frames = [
+    { transform: "translate(-50%, 6px)", opacity: 0 },
+    { transform: "translate(-50%, 0)", opacity: 1, offset: .14 },
+    { transform: "translate(-50%, 0)", opacity: 1, offset: .78 },
+    { transform: "translate(-50%, -10px)", opacity: 0 },
+  ];
   const anim = el.animate(frames, { duration: 1120, easing: "ease-out" });
   anim.onfinish = () => el.remove();
 }
@@ -3648,17 +3569,11 @@ function updateComboWidget() {
   elements.comboBadge.classList.remove("tier-1", "tier-2", "tier-3");
   elements.comboBadge.classList.add(`tier-${tier}`);
 
-  if (tier > _prevComboTier) {
-    // * Punch: peak at 30% of the timeline, then a long recoil settle — a hit,
-    // * not a balloon inflating. (Badge rests at rotate(-2deg); keep it.)
-    elements.comboBadge.animate(
-      [
-        { transform: "skewX(-8deg) rotate(-2deg) scale(1)" },
-        { transform: "skewX(-8deg) rotate(-2deg) scale(1.42)", offset: 0.3 },
-        { transform: "skewX(-8deg) rotate(-2deg) scale(1)" },
-      ],
-      { duration: 220, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
-    );
+  if (tier > _prevComboTier && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+    elements.comboBadge.animate?.([
+      { transform: "translateY(6px)", opacity: .5 },
+      { transform: "translateY(0)", opacity: 1 },
+    ], { duration: 160, easing: "ease-out" });
   }
   _prevComboTier = tier;
 }

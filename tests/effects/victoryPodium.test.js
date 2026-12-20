@@ -24,6 +24,7 @@ beforeEach(() => {
   const gradient = { addColorStop() {} };
   const ctx = new Proxy({
     createLinearGradient: () => gradient, createRadialGradient: () => gradient,
+    measureText: value => ({ width: value.length * 50 }),
     fillText: value => text.push(value),
   }, { get: (obj, prop) => obj[prop] ?? (() => {}) });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);

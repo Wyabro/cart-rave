@@ -312,8 +312,7 @@
   box-shadow: var(--slab-shadow);
 }
 
-#results-overlay .results-receipt-hd,
-#results-overlay .results-receipt-foot {
+#results-overlay .results-receipt-hd {
   text-align: center;
   font-family: var(--results-mono);
   font-size: 0.5625rem;
@@ -321,14 +320,7 @@
   color: rgba(255, 255, 255, 0.42);
 }
 
-#results-overlay .results-receipt-foot {
-  margin-top: 2px;
-}
-
-/* Survey line at the end of the slip. Quiet by design — it must never read as a
-   peer of PLAY AGAIN. It does NOT take the foot's 0.5625rem, though: the foot is
-   decorative and this is the panel's only interactive text, so it sits on the
-   data rows' scale and carries padding for a real hit area. */
+/* Keep the survey link secondary to PLAY AGAIN and large enough to tap. */
 #results-overlay .results-receipt-feedback {
   display: block;
   margin-top: 4px;
@@ -1083,7 +1075,7 @@ body.victory-podium #results-overlay {
     border-top: 2px dashed #20162666;
   }
   .results-receipt-barcode { filter: brightness(.1); height: clamp(13px, 2.5vh, 30px); }
-  .results-receipt-foot, .results-receipt-feedback {
+  .results-receipt-feedback {
     color: var(--ink);
     font-size: clamp(10px, .85vw, 14px);
     letter-spacing: .08em;
@@ -1127,7 +1119,7 @@ body.victory-podium #results-overlay {
     .results-body { gap: 8px; }
     .results-kicker { margin-top: 2vh; }
     .results-receipt { gap: 5px; }
-    .results-receipt-foot, .results-receipt-barcode { display: none; }
+    .results-receipt-barcode { display: none; }
     .results-btn { padding-block: 5px; }
   }
 }
