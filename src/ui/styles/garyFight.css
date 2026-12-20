@@ -1,11 +1,11 @@
 /* The duel replaces the four-seat standings. Keep the clock and pause controls. */
 #hud:has(.gary-hud) .hud-region-standings { display: none; }
 #hud .gary-hud {
-  --accent: #ffe344;
+  --accent: var(--action);
   position: absolute;
   top: max(var(--hud-pad), env(safe-area-inset-top, 0px));
   left: 50%;
-  transform: translateX(-50%) rotate(-1deg);
+  transform: translateX(-50%);
   width: clamp(18rem, 31vw, 30rem);
   font: 700 clamp(.78rem, 1.13vw, 1.18rem)/1.25 var(--hud-mono);
   color: var(--color-sticker-white);
@@ -16,8 +16,8 @@
   box-shadow: .21em .24em 0 #131121;
   z-index: 5;
 }
-#hud .gary-hud[data-tint=ice] { --accent: #5ae6ff; }
-#hud .gary-hud[data-tint=warning] { --accent: #ffb72a; }
+#hud .gary-hud[data-tint=ice] { --accent: var(--color-cyan); }
+#hud .gary-hud[data-tint=warning] { --accent: #ff8970; }
 #hud .gary-hud div {
   display: flex;
   align-items: center;
@@ -32,7 +32,7 @@
   padding: .3em 0;
   border-radius: .26em;
   text-align: center;
-  color: #120c18;
+  color: var(--paper);
   background: var(--accent);
   text-shadow: none;
 }

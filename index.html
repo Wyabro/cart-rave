@@ -568,7 +568,7 @@
         <button type="button" id="lk-revert">Undo changes</button>
         <div class="cr-screen-hint" data-mode="kb">
           <span class="cr-screen-hint-item" data-hint-kb><kbd>ESC</kbd> BACK</span>
-          <span class="cr-screen-hint-item" data-hint-pad><kbd>Ⓐ</kbd> SELECT &nbsp; <kbd>Ⓑ</kbd> BACK</span>
+          <span class="cr-screen-hint-item" data-hint-pad><kbd>LB / RB</kbd> STATION &nbsp; <kbd>RS</kbd> ROTATE &nbsp; <kbd>Ⓑ</kbd> BACK</span>
         </div>
         <button type="button" id="lk-save">＋ Save outfit</button>
         <button class="cr-overlay-done" type="button" id="cr-customize-done">Equip</button>
@@ -583,7 +583,7 @@
       <p class="cr-gamepad-keyboard-error" id="cr-gamepad-text-error" aria-live="assertive" hidden></p>
       <div class="cr-gamepad-keyboard-keys" id="cr-gamepad-text-keys"></div>
       <div class="cr-gamepad-keyboard-actions">
-        <button type="button" data-gamepad-keyboard-action="backspace">Ⓒ DELETE</button>
+        <button type="button" data-gamepad-keyboard-action="backspace">Ⓧ DELETE</button>
         <button type="button" data-gamepad-keyboard-action="clear">Ⓨ CLEAR</button>
         <button type="button" data-gamepad-keyboard-action="submit">START CONFIRM</button>
         <button type="button" class="cr-overlay-back" data-gamepad-keyboard-action="cancel">Ⓑ CANCEL</button>
@@ -754,7 +754,7 @@
 
       <div class="cr-screen-hint" data-mode="kb">
         <span class="cr-screen-hint-item" data-hint-kb><kbd>ESC</kbd> BACK</span>
-        <span class="cr-screen-hint-item" data-hint-pad><kbd>Ⓑ</kbd> BACK</span>
+        <span class="cr-screen-hint-item" data-hint-pad><kbd>LB / RB</kbd> PAGE &nbsp; <kbd>Ⓑ</kbd> BACK</span>
       </div>
     </div>
   </div>
@@ -768,8 +768,7 @@
       <div class="cr-screen-panels cr-challenges-grid" id="cr-challenges-list"></div>
 
       <div class="cr-screen-actions">
-        <button class="cr-overlay-back" id="cr-challenges-back" type="button"><span class="cr-screen-btn-inner"><span class="cr-screen-btn-label">← BACK</span></span></button>
-        <button class="cr-overlay-done" id="cr-challenges-done" type="button"><span class="cr-screen-btn-inner"><span class="cr-screen-btn-label">DONE</span></span></button>
+        <button class="cr-overlay-done" id="cr-challenges-done" data-action="back" type="button"><span class="cr-screen-btn-inner"><span class="cr-screen-btn-label">DONE</span></span></button>
       </div>
 
       <div class="cr-screen-hint" data-mode="kb">
@@ -850,7 +849,15 @@
 
         <section class="cr-screen-card cr-screen-card--wide" aria-labelledby="cr-settings-ctl-hd">
           <div class="cr-screen-card-hd" id="cr-settings-ctl-hd">CONTROLS</div>
+          <button type="button" id="cr-control-switch" aria-controls="cr-control-options" aria-expanded="false">STEERING, CAMERA &amp; PA ▸</button>
           <div class="cr-settings-controls" id="cr-settings-controls"></div>
+          <div id="cr-control-options" hidden>
+            <label for="cr-turn">TURN SENSITIVITY <input id="cr-turn" type="range" max="100"><output for="cr-turn"></output></label>
+            <button type="button" id="cr-steady">STEADY CAMERA</button>
+            <button type="button" id="cr-flashes">IMPACT FLASHES</button>
+            <button type="button" id="cr-voice">ANNOUNCER</button>
+            <button type="button" id="cr-callouts">CALLOUTS</button>
+          </div>
           <div class="cr-settings-row cr-settings-row--rule">
             <span class="cr-settings-row-lbl">VIBRATION <small id="cr-settings-rumble-status" aria-live="polite">CHECKING CONTROLLER</small></span>
             <button type="button" class="cr-btn cr-btn--graphics cr-settings-chip cr-settings-rumble" id="cr-settings-rumble-btn" disabled aria-pressed="false" aria-label="Controller vibration">
@@ -880,8 +887,7 @@
       </div>
 
       <div class="cr-screen-actions">
-        <button class="cr-overlay-back" id="cr-settings-back" type="button"><span class="cr-screen-btn-inner"><span class="cr-screen-btn-label">← BACK</span></span></button>
-        <button class="cr-overlay-done" id="cr-settings-done" type="button"><span class="cr-screen-btn-inner"><span class="cr-screen-btn-label">DONE</span></span></button>
+        <button class="cr-overlay-done" id="cr-settings-done" data-action="back" type="button"><span class="cr-screen-btn-inner"><span class="cr-screen-btn-label">DONE</span></span></button>
       </div>
 
       <div class="cr-screen-hint" data-mode="kb">

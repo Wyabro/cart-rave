@@ -368,7 +368,7 @@ export const ANNOUNCER_EVENTS = Object.freeze({
     // * (4000→2800 in the 07-17 playtest pass — directives read as too long/distracting.)
     durationMs: 2800,
     focus: true,
-    callout: Object.freeze({ kicker: "DOUBLE BAG", accent: "#ffd24a", holdMs: 2800 }),
+    callout: Object.freeze({ kicker: "DOUBLE BAG", accent: "#ff55de", holdMs: 2800 }),
     voice: Object.freeze({ key: "directive_double_bag", variants: 2 }),
     sting: Object.freeze({ type: "proc", name: "newLeader" }),
   }),
@@ -406,7 +406,7 @@ export const ANNOUNCER_EVENTS = Object.freeze({
     // * (4000→2800 in the 07-17 playtest pass — directives read as too long/distracting.)
     durationMs: 2800,
     focus: true,
-    callout: Object.freeze({ kicker: "SPILL BONUS", accent: "#2bffb3", holdMs: 2800 }),
+    callout: Object.freeze({ kicker: "SPILL BONUS", accent: "#22e6ff", holdMs: 2800 }),
     voice: Object.freeze({ key: "directive_spill_bonus", variants: 2 }),
     sting: Object.freeze({ type: "proc", name: "newLeader" }),
   }),
@@ -425,7 +425,7 @@ export const ANNOUNCER_EVENTS = Object.freeze({
     // * (4000→2800 in the 07-17 playtest pass — directives read as too long/distracting.)
     durationMs: 2800,
     focus: true,
-    callout: Object.freeze({ kicker: "RUSH HOUR", accent: "#ff7a1a", holdMs: 2800 }),
+    callout: Object.freeze({ kicker: "RUSH HOUR", accent: "#ff55de", holdMs: 2800 }),
     voice: Object.freeze({ key: "directive_rush_hour", variants: 2 }),
     sting: Object.freeze({ type: "proc", name: "newLeader" }),
   }),
@@ -489,7 +489,7 @@ export const ANNOUNCER_EVENTS = Object.freeze({
     ttlMs: 2000,
     interruptible: true,
     durationMs: 1000,
-    callout: Object.freeze({ kicker: "ONE MINUTE", accent: "#ffe53d", holdMs: 1400 }),
+    callout: Object.freeze({ kicker: "ONE MINUTE", accent: "#22e6ff", holdMs: 1400 }),
     voice: Object.freeze({ key: "one_minute", variants: 2 }),
     sting: Object.freeze({ type: "proc", name: "timeCheck" }),
   }),

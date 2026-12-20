@@ -23,7 +23,7 @@ function injectStyles() {
         max(16px, env(safe-area-inset-right, 0px))
         max(16px, env(safe-area-inset-bottom, 0px))
         max(16px, env(safe-area-inset-left, 0px));
-      background: #03101bd9;
+      background: #090910e8;
     }
     @media (orientation: landscape) {
       #rotate-prompt { display: none !important; }

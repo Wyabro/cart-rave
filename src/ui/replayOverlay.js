@@ -7,11 +7,10 @@ const sat = (x) => MathUtils.clamp(x, 0, 1);
 const ease = (x) => 1 - (1 - sat(x)) ** 3;
 const W = 1600,
   H = 900;
-const pink = "#ff38b0",
-  ice = "#72faff",
-  gold = "#ffdb68",
-  ink = "#07151e",
-  white = "#fffdf5";
+const pink = "#ff55de",
+  ice = "#22e6ff",
+  ink = "#090910",
+  white = "#fbfaff";
 
 export function createReplayOverlay(camera, arena, slots, film, { origin, air, crash }) {
   const canvas = document.createElement("canvas");
@@ -100,7 +99,7 @@ export function createReplayOverlay(camera, arena, slots, film, { origin, air, c
     g.save();
     alignBand(0);
     block(48, 42, 555, 66, ink, 16);
-    block(48, 42, 204, 66, gold, 16);
+    block(48, 42, 204, 66, pink, 16);
     icon(91, 75, ink, 1.1);
     draw("REPLAY", 121, 87, 32, ink);
     draw(venue, 283, 85, 26, white, "left", 295);
@@ -114,9 +113,9 @@ export function createReplayOverlay(camera, arena, slots, film, { origin, air, c
       alignBand(H);
       g.globalAlpha = intro;
       block(48, 776, 795, 76, ink, 18);
-      block(48, 776, 10, 76, gold, 18);
+      block(48, 776, 10, 76, pink, 18);
       draw(attacker, 86, 827, 36, white, "left", 308);
-      draw("VS", 445, 824, 26, gold, "center");
+      draw("VS", 445, 824, 26, ice, "center");
       draw(victim, 501, 827, 36, white, "left", 309);
     }
     if (k === "b" && flashes && t > 0.25 && t < 4.41) {
@@ -143,10 +142,10 @@ export function createReplayOverlay(camera, arena, slots, film, { origin, air, c
     alignBand(H, W / 2);
     g.translate(800, 784 + 60 * (1 - z));
     block(-467, -53, 912, 106, ink, 24);
-    block(-467, -53, 327, 106, gold, 24);
+    block(-467, -53, 327, 106, ice, 24);
     draw(headline, -290, 15, 42, ink, "center", 283);
     draw(attacker, -93, 15, 42, white, "left", score ? 318 : 509);
-    if (score) draw(score, 411, 13, 34, gold, "right", 164);
+    if (score) draw(score, 411, 13, 34, ice, "right", 164);
     g.restore();
   }
   function show(k, t, f, angle, flashes) {
@@ -154,9 +153,9 @@ export function createReplayOverlay(camera, arena, slots, film, { origin, air, c
     g.fillStyle = shade;
     g.fillRect(0, 0, W, H);
     if (flashes) {
-      lightHit(origin, f, k === "b" ? ice : "#ff902e");
+      lightHit(origin, f, k === "b" ? ice : pink);
       if (fall) lightHit(crash, f - fall, pink);
-      if (ko) lightHit(air, f - 42, gold);
+      if (ko) lightHit(air, f - 42, ice);
     }
     if (k === "c") {
       g.save();

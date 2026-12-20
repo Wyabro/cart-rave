@@ -40,6 +40,12 @@ html {
   /* Brand colors */
   --color-magenta: #ff2bd6;
   --color-cyan: #22e6ff;
+
+  /* Menu, match, campaign and replay controls share these roles. */
+  --paper:#090910; --ink:#fbfaff; --muted:#d0cfdf; --rule:#dddafd42;
+  --action:color-mix(in srgb,var(--color-magenta) 80%,white); --accent:var(--color-cyan); --on-action:#100815; --field:#21212e; --focus:#36eaff;
+  --head:"Russo One",sans-serif; --label:Arial,sans-serif;
+  --award:#ffdb68;
   --color-yellow: #ffe53d;
   --color-portal: #2bff7a;
   --color-bg-deep: #0a0014;
