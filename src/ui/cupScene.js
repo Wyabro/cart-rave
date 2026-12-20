@@ -161,7 +161,7 @@ export function playCupScene(scene, options = {}) {
             spoken = true;
             const name = shot.line.split("_")[0];
             speaker.textContent = name;
-            subtitle.textContent = cupLines[shot.line];
+            subtitle.textContent = cupLines[shot.line] ?? shot.subtitle;
             sound?.voice(shot.voice, offset);
           }
           view.render(shot, elapsed, Math.min(dt, .1));

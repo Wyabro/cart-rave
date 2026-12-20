@@ -8,7 +8,7 @@ export async function prepareCupVoices(shots, signal) {
   const ctx = Howler.ctx;
   if (!ctx || ctx.state === "closed") return;
   await Promise.all(shots.map(async shot => {
-    if (!shot.line) return;
+    if (!shot.line || shot.line.includes("_ELEV_")) return;
     try {
       const response = await fetch(publicUrl("sounds/cup/" + shot.line + ".opus"), { signal });
       if (!response.ok) throw new Error("Voice " + response.status);
@@ -64,6 +64,11 @@ export function createCupSceneSound() {
   return {
     cue(id) {
       if (ctx.state !== "running") return;
+      if (id === "enter") note(68, 2.5, .12, 0, 49);
+      if (id === "karen_emergency") note(760, .18, .06, .65);
+      if (id === "elevator_jolt") note(146, .42, .24, 0, 30);
+      if (id === "derg_close") note(520, .14, .04, .55);
+      if (id === "rooftop_title") note(98, 1.5, .21, 0, 39);
       if (id === "dispatch") note(56, 1.85, .24, 0, 103);
       if (id === "delivery" || id === "arrival") {
         note(90, 1.2, .25, 0, 33);

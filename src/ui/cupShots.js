@@ -1,3 +1,5 @@
+import { buildElevatorTimeline } from "./cupElevatorShots.js";
+
 // Cue IDs are also the public/sounds/cup filenames. The scene never writes
 // standings or decides the next destination. All durations are in seconds.
 export const cupLines = {
@@ -34,12 +36,21 @@ export function cupShots(scene, context) {
       shot("rival", 2.7, "", "KEVIN_001"),
     ];
     case "travel": {
-      const destination = levelId === "rooftop" ? "NIGHT SHIFT" :
+      if (levelId === "rooftop") {
+        const timeline = buildElevatorTimeline({
+          replay: retry, imitationStep: imitation, reducedMotion: context.steady || context.reducedMotion,
+          impactFlashesEnabled: context.flashes,
+        });
+        return timeline.beats.map(beat => ({
+          ...shot(beat.id, beat.duration, beat.id === "rooftop_title" ? "NIGHT SHIFT" : "", beat.lineId, beat.lineAt),
+          timeline, beat, subtitle: beat.text,
+        }));
+      }
+      const destination =
         levelId === "classicRecord" ? "CART RAVE" : "THE STOREROOMS";
       const arrival = shot("arrival", retry ? 1.6 : 2.55, destination);
       if (retry || !rank) return [arrival];
       const boarding = levelId === "classicRecord" ? shot("boarding", 3.3, "", "KAREN_003")
-        : levelId === "rooftop" && imitation ? shot("boarding", 3.25, "", "KEVIN_008")
         : complaints ? shot("boarding", 2.9, "", "KAREN_014")
         : shot("boarding", 4.3, "", "WAYNE_001");
       return levelId === "backrooms" ? [boarding, arrival] : [boarding, shot("dispatch", 1.65), arrival];

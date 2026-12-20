@@ -1,5 +1,7 @@
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { buildCupFreightElevator } from "../levels/cupFreightElevator.js";
+import { sampleElevatorState } from "./cupElevatorShots.js";
 import { createCupDock } from "../levels/cupDock.js";
 import { createGaryArmor, createGaryTransporter } from "../modes/garyVisuals.js";
 import { createCupActor, replacesCargo } from "../carts/cupCast.js";
@@ -120,6 +122,10 @@ export function createCupSceneView(canvas, scene, context) {
   const temperature = scene === "refrigeration";
   const stage = createCupDock(scene, levelId);
   world.add(stage.root);
+  const elevator = scene === "travel" && levelId === "rooftop" && !context.retry
+    ? buildCupFreightElevator({ reducedMotion: steady }) : null;
+  if (elevator) world.add(elevator.root);
+  let sample;
   const camera = new T.PerspectiveCamera(38,1,.06,60);
   const studio = new RoomEnvironment();
   const generator = new T.PMREMGenerator(renderer);
@@ -204,11 +210,50 @@ export function createCupSceneView(canvas, scene, context) {
     tool.visible = false;
     bay.position.z = -2.5;
     door.position.y = 4.81;
-    for (const actor of Object.values(cast)) actor.hub.visible = false;
+    for (const name of ids) cast[name].hub.visible = false;
     if (streetView) streetView.road.visible = id === "dispatch";
     fog.near = id === "dispatch" ? 11 : 8;
     fog.far = id === "dispatch" ? 28 : 20;
-    if (id === "dispatch") {
+    if (shot.timeline) {
+      const beat = shot.beat;
+      sample = sampleElevatorState(shot.timeline, beat.startSec + Math.min(t, beat.duration - .0001), sample);
+      const arrival = id === "rooftop_title";
+      stage.root.visible = arrival;
+      if (elevator) elevator.root.visible = !arrival;
+      if (!arrival && elevator) {
+        elevator.update(sample.elevator);
+        const d = sample.actors.derg;
+        if (p.parent !== world) world.add(p);
+        p.visible = d.visible;
+        p.position.fromArray(d.position);
+        p.scale.setScalar(.72);
+        const mark = elevator.corridor.dergSpot;
+        mark.visible = d.visible;
+        mark.position.set(d.position[0], 0, d.position[2] - elevator.corridor.group.position.z);
+        for (const name of ids) {
+          const a = sample.actors[name];
+          const mood = a.expression === "hit" ? "hit" : a.expression === "smug" ? "win" : "idle";
+          cast[name].pose(a.position[0], a.position[2], a.yaw, .48, mood, a.frozen ? 0 : a.wheelSpin, -.12*a.glassesAdjust);
+          cast[name].hub.position.y = a.suspensionY + sample.elevator.cabShakeY;
+        }
+        camera.position.fromArray(sample.camera.position);
+        camera.lookAt(target.fromArray(sample.camera.target));
+      } else {
+        if (p.parent !== stage.root) stage.root.add(p);
+        p.visible = false;
+        const drive = smooth(t,0,shot.duration);
+        door.position.y = smooth(t,0,.77)*4.82;
+        player.pose(0,-3.8+drive*5.7,.15,.83,"idle",3.1);
+        karen.pose(1.9,-4.4+drive*4.12,.23,.76,"rematch",2.1);
+        kevin.pose(-1.4,-5.93+drive*5.72,-.04,.73,"win",2.6);
+        wayne.pose(.58,-6.24+drive*4.15,.02,.72,"idle",2.1);
+        key.intensity = 1.72 + sample.lighting.lightning * 3;
+        frame(-1.08+q,1.3,7.77+.43*q,0,1.69,-1.3);
+      }
+      const half = T.MathUtils.degToRad(arrival ? 19 : sample.camera.fov / 2);
+      camera.fov = T.MathUtils.radToDeg(2*Math.atan(Math.tan(half)*Math.max(1,1.47/camera.aspect)));
+      camera.updateProjectionMatrix();
+    } else if (id === "dispatch") {
       const progress = reducedMotion ? .5 : t / shot.duration;
       streetView.truck.position.x = props ? 2.4-3.22*smooth(progress,0,1) : -1.59+3.12*progress;
       streetView.lamps.position.x = props ? 0 : 4-8*progress;
@@ -331,7 +376,7 @@ export function createCupSceneView(canvas, scene, context) {
     }
     for (const id of ids) {
       const model = id === "kevin" && context.imitation >= 5 && !shot.line.startsWith("KEVIN") ? player.actor : null;
-      cast[id].update(dt,time,shot,t,model);
+      cast[id].update(sample?.silentBeat ? 0 : dt, sample?.silentBeat ? shot.beat.startSec : time, shot,t,model);
     }
     renderer.render(world,camera);
   }
@@ -344,6 +389,8 @@ export function createCupSceneView(canvas, scene, context) {
       steam[0]?.material.dispose();
       spot.dispose();
       env.dispose();
+      if (stage.p.parent !== stage.root) stage.root.add(stage.p);
+      elevator?.dispose();
       stage.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

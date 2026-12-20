@@ -48,9 +48,9 @@ it("selects shorter repeats and respects rank, memories and the loss count", () 
   expect(cut("gary", { retry: true, phase: 3 })).toHaveLength(1);
   expect(cut("gary", { retry: true, phase: 3 })[0].title).toContain("PHASE 3");
   const args = { rank: 1, levelId: "rooftop" };
-  expect(cut("travel", { ...args, imitation: 3 })[0].line).toBe("KEVIN_008");
-  expect(cut("travel", { ...args, complaints: 1 })[0].line).toBe("KAREN_014");
-  expect(cut("travel", { ...args, retry: true }).map(s => s.id)).toEqual(["arrival"]);
+  expect(cut("travel", { ...args, imitation: 3 }).find(s => s.line === "KEVIN_008").line).toBe("KEVIN_008");
+  expect(cut("travel", { ...args, levelId: "backrooms", complaints: 1 })[0].line).toBe("KAREN_014");
+  expect(cut("travel", { ...args, retry: true }).map(s => s.id)).toEqual(["rooftop_title"]);
   expect([1,2,5,10].map(losses => cut("loss", { losses })[0].line))
     .toEqual(["GARY_002","GARY_008","GARY_003","GARY_004"]);
   expect(cut("victory", {}).map(s => s.id)).toEqual(["banana","organic","classified"]);
