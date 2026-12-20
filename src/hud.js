@@ -1,6 +1,7 @@
 import { attackNotice, noteCombo } from "./scoring/combatFeedback.js";
 import "./ui/styles/tokens.css";
 import "./ui/styles/hud.css";
+import "./ui/styles/versusHud.css";
 import {
   animateKillFeedEnter,
   animateKillFeedExit,
@@ -2958,6 +2959,8 @@ function updateBoostWidget(roundState) {
   if (fillHalfPct !== _boostFillHalfPct) {
     _boostFillHalfPct = fillHalfPct;
     elements.boostFill.style.width = `${fillHalfPct / 2}%`;
+    // The same 200 half-percent steps sweep the 180-degree gauge.
+    elements.boost.style.setProperty("--charge-arc", `${fillHalfPct * 0.9}deg`);
     // * Whole percent only — the readout shares the bar's quantised source.
     if (elements.boostValue) {
       const pctText = String(Math.round(fillHalfPct / 2));
