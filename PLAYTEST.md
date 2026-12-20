@@ -192,6 +192,14 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 
 ### Checkout Rush · MODE-02 local Solo
 
+**First-time player check · Cart Rave Solo.** Use the [audience test](ROADMAP.md#audience-tests-and-proposed-game-changes) with ten new viewers. Pause before checkout. Ask how many points the cart has earned, what the green ring will pay and why. After delivery ask who lost the bag and who scored. Compare a regular bag plus a steal with a single leader steal. Both pay four. Ask whether they would bank or risk another pickup. Record the answer before explaining the rule.
+
+**Driving evidence · 589420b8.** Automated keyboard runs on Hard used High WebGL at 1280 × 720 with sound off and the tutorial skipped. In the collection run the first two bags arrived at 0.72 and 0.93 seconds. A spill at 1.33 left one bag. A steal at 1.82 raised the value to four. Checkout at 2.00 replaced the steal message. At 8.25 the display showed 3/3, CHECKOUT +8 and STOLEN BAG · 3 PTS together. In the chase run one leader bag paid four at 13.52. See the local driving frames in .diag-captures/rush26.html and the two local reports in .diag-captures/rush26prod and .diag-captures/rush26stock.
+
+In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46 (third). Different matches and incidental steals prevent a controlled balance comparison. Of 89 sampled local notices in the chase run, 9 had another notice within half a second. The collection run had 16 such cases in 84 notices. Sampling can miss fast changes.
+
+**Proposed first comparison.** Keep the green scanner, arrow and scoring. Test three visible bag values and a separate full-cart bonus. Put the bank total beside the player's score so the next target cannot replace it. Then test a short protected first delivery in practice only. Keep the normal round fast. Compare payout predictions and voluntary rematches. Automated driving cannot measure enjoyment.
+
 1. In the Windows build or on localhost select Cart Rave, Checkout Rush and Solo. Drive over a gold bag. Check the arrow, the basket and the bag count. Listen for the pickup sound.
 2. Check the value beside CHECKOUT. Bank one ordinary bag for one point. Bank three ordinary bags for four points. Listen for the bell. Drive through again with an empty cart.
 3. Ram a loaded bot. Check that one, two and three bags drop one, one and two respectively. Steal a bag from a pink ring. Bank it for three points or add two ordinary bags for six points. Check the value after a spill. Compare the time to steal and the bot attacks on Easy, Medium and Hard.
