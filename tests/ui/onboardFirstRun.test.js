@@ -274,12 +274,12 @@ describe("ONBOARD-COPY-1 — AISLE 1–2 body matches live input mode", () => {
 
   it("keeps one copy table for keyboard, gamepad, and touch", () => {
     expect(menu).toMatch(/HOWTO_COPY\s*=\s*\{/);
-    expect(menu).toMatch(/drive:\s*"Steer with WASD\. Press Space to hop\."/);
-    expect(menu).toMatch(/drive:\s*"Steer with the stick\. Press A or LT to hop\."/);
-    expect(menu).toMatch(/drive:\s*"Drag the stick to steer\. Tap Hop\."/);
-    expect(menu).toMatch(/boost:\s*"Tap Shift for a quick shove/);
-    expect(menu).toMatch(/boost:\s*"Tap RT or B for a quick shove/);
-    expect(menu).toMatch(/boost:\s*"Tap Boost for a quick shove/);
+    expect(menu).toContain("Steer with WASD. Press Space to hop.");
+    expect(menu).toContain("Steer with the stick. Press A or LT to hop.");
+    expect(menu).toContain("Drag the stick to steer. Tap Hop.");
+    expect(menu.match(/Hop while turning to dodge and slide/g)).toHaveLength(3);
+    for (const key of ["Shift", "RT or B", "Boost"])
+      expect(menu).toContain(`Hold ${key} to charge. Release to boost.`);
   });
 
   it("does not teach pits — they are not on every arena", () => {
@@ -322,6 +322,6 @@ describe("ONBOARD-COPY-1 — AISLE 1–2 body matches live input mode", () => {
     expect(html).toMatch(/id="cr-howto-drive-body"/);
     expect(html).toMatch(/id="cr-howto-boost-body"/);
     expect(html).toMatch(/Steer with WASD\. Press Space to hop\./);
-    expect(html).toMatch(/Tap Shift for a quick shove/);
+    expect(html).toContain("Hold Shift to charge. Release to boost.");
   });
 });

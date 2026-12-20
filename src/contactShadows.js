@@ -63,6 +63,11 @@ export function getFloorY() {
   return shadowCfg()?.floorY ?? 0;
 }
 
+export function wheelSurfaceY(x, z) {
+  if (!isOnSolidPlaySurface(x, z, shadowHazards)) return null;
+  return shadowHazards?.sampleFloorY?.(x, z) ?? getFloorY();
+}
+
 /**
  * @param {THREE.Quaternion} quat
  * @returns {number}

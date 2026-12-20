@@ -1169,9 +1169,8 @@ function getAiAxis(now, cart) {
  * Starts an Auto-Charge Boost for a human cart, or the selected NPC boost mode.
  *
  * Human path (default): sets `isChargingBoost` + records the start time + plays the
- * looping charge-up SFX locally. The actual burst is auto-released by
- * `applyArcadeControls` once `boostChargeTimeMs` elapses, which then fires
- * `onBoostRelease` to swap the SFX and trigger the visual pulse.
+ * looping charge-up SFX locally. On button release, `applyArcadeControls`
+ * calls `onBoostRelease` for the burst sound and visual pulse.
  *
  * NPC charge state is held by the host AI fixed tick. Instant remains available for
  * chase, escape, and recovery intents.

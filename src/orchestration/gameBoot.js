@@ -1912,6 +1912,11 @@ export function bootGameSystems(ctx) {
       roundNowMs: getRoundClockNowMs(),
     });
 
+    // A late join or disconnect can transfer the same cart between a bot and a player.
+    const driverSlots = Netcode.getNetSlots();
+    for (const driver of gameCtx.deps.physics.getAllCartsRef() ?? []) {
+      if (driver) driver.driftEnabled = driverSlots?.[driver.slotIndex]?.kind === "human";
+    }
     const physicsStep = runPhysicsStep(gameCtx.loopState, gameCtx.deps.physics, { now, dt });
     frameCtx.physicsAlpha = physicsStep.alpha;
 

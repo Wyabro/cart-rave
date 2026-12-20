@@ -1019,16 +1019,16 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
    */
   const HOWTO_COPY = {
     keyboard: {
-      drive: "Steer with WASD. Press Space to hop.",
-      boost: "Tap Shift for a quick shove · hold to wind up a much harder one. Hold all the way and it fires on its own.",
+      drive: "Steer with WASD. Press Space to hop. Hop while turning to dodge and slide.",
+      boost: "Hold Shift to charge. Release to boost. Charge through a slide and release at the chime for extra kick.",
     },
     gamepad: {
-      drive: "Steer with the stick. Press A or LT to hop.",
-      boost: "Tap RT or B for a quick shove · hold to wind up a much harder one. Hold all the way and it fires on its own.",
+      drive: "Steer with the stick. Press A or LT to hop. Hop while turning to dodge and slide.",
+      boost: "Hold RT or B to charge. Release to boost. Charge through a slide and release at the chime for extra kick.",
     },
     touch: {
-      drive: "Drag the stick to steer. Tap Hop.",
-      boost: "Tap Boost for a quick shove · hold to wind up a much harder one. Hold all the way and it fires on its own.",
+      drive: "Drag the stick to steer. Tap Hop. Hop while turning to dodge and slide.",
+      boost: "Hold Boost to charge. Release to boost. Charge through a slide and release at the chime for extra kick.",
     },
   };
 

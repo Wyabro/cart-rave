@@ -8,6 +8,7 @@
 | What are we building? | [Steam roadmap](../ROADMAP.md) |
 | What rules apply? | [Project rules](../AGENTS.md), [naming](brand.md) and [writing](style-guide.md) |
 | How do I record or verify a match? | [Replay guide](guides/replays.md), [runner](../scripts/replay/cli.mjs), [tests](../tests/replays/) |
+| How do I check the dodge and power slide? | [Driving checks](planning/drift.md), [Solo recorder](../scripts/drift-drive.mjs), [feedback](../src/effects/driftFeedback.js) |
 | How do I run the game? | [Setup and controls](../README.md#run-locally) and [preview guide](guides/preview-dev.md) |
 | Which build did we test? | [Local browser checks](guides/preview-dev.md#browser-checks) and [release checks](guides/deploy-urls.md#prepare-a-release) |
 | What needs a human check? | [Playtest list](../PLAYTEST.md) |

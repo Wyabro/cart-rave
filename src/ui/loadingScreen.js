@@ -26,7 +26,7 @@ const MIN_MODE_ENTRY_WARM_MS = 200;
  * @type {readonly string[]}
  */
 export const LOAD_TIPS = Object.freeze([
-  "Tap boost for a quick shove · hold to wind up a harder one.", // AISLE 2
+  "Hop while turning to dodge. Charge boost through the slide and release at the chime.", // AISLE 2
   "Hop to clear a pit or land on someone.", // AISLE 1
   "You only score when you force a rival off the edge.", // AISLE 3
   "Chain KOs before the streak fades — RAMPAGE · SAVAGE · CARNAGE.", // AISLE 5

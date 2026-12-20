@@ -20,6 +20,10 @@ export function startRamBoost(cart, nowMs, opts = {}) {
     if (nowMs < cart.boostCooldownUntilMs) return;
     cart.isChargingBoost = true;
     cart.boostChargeStartedAtMs = nowMs;
+    if (cart.driftEnabled) {
+      cart.driftPressMs = nowMs;
+      cart.driftChargeSec = 0;
+    }
     cart.boostChargeMultiplier = chargeCfg.boostMaxMultiplier;
     // * Trail style is only "charged" after release — not while holding charge.
     cart.nitroStreakCharged = false;

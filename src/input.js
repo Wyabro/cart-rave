@@ -100,11 +100,11 @@ export function updateControlsPanelUI(mode = currentInputMode, palette = null) {
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-shift" style="--kc: ${cBoost}"><kbd>RT</kbd><kbd>B</kbd></span>
-        <span class="cr-ctl-lbl">Tap fire · Hold charge</span>
+        <span class="cr-ctl-lbl">Hold · Release to boost</span>
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-space" style="--kc: ${cHop}"><kbd>A</kbd><kbd>LT</kbd></span>
-        <span class="cr-ctl-lbl">Hop</span>
+        <span class="cr-ctl-lbl">Hop · Turn to dodge</span>
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-m" style="--kc: ${cMute}"><kbd class="wide">SELECT</kbd></span>
@@ -127,11 +127,11 @@ export function updateControlsPanelUI(mode = currentInputMode, palette = null) {
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-shift" style="--kc: ${cBoost}"><kbd class="wide">BOOST</kbd></span>
-        <span class="cr-ctl-lbl">Tap fire · Hold charge</span>
+        <span class="cr-ctl-lbl">Hold · Release to boost</span>
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-space" style="--kc: ${cHop}"><kbd class="wide">HOP</kbd></span>
-        <span class="cr-ctl-lbl">Hop</span>
+        <span class="cr-ctl-lbl">Hop · Turn to dodge</span>
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-esc" style="--kc: ${cMenu}"><kbd class="wide">TAP MENU</kbd></span>
@@ -152,11 +152,11 @@ export function updateControlsPanelUI(mode = currentInputMode, palette = null) {
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-shift" style="--kc: ${cBoost}"><kbd class="wide">SHIFT</kbd></span>
-        <span class="cr-ctl-lbl">Tap fire · Hold charge</span>
+        <span class="cr-ctl-lbl">Hold · Release to boost</span>
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-space" style="--kc: ${cHop}"><kbd class="wide">SPACE</kbd></span>
-        <span class="cr-ctl-lbl">Hop</span>
+        <span class="cr-ctl-lbl">Hop · Turn to dodge</span>
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-m" style="--kc: ${cMute}"><kbd>M</kbd></span>
@@ -552,7 +552,7 @@ export function setupInput(canvas, onEscape, onMute, onHop, onBoost) {
   // * Tab-hide is the same reset as blur. Gamepad polling is rAF-bound, so a hidden
   // * tab freezes the last sampled pad state; without this reset, the hidden-host
   // * MessageChannel pump keeps stepping physics off a stuck axis/boost and the cart
-  // * drives off and auto-releases bursts for up to the host-away window
+  // * drives off or keeps charging for up to the host-away window
   // * (GAMEPAD-FREEZE-1). Runs in the same visibilitychange dispatch as gameLoop's
   // * pump switch — before any MessageChannel macrotask can step the sim.
   if (typeof document !== "undefined") {

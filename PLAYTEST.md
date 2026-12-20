@@ -7,6 +7,8 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 ## Group the next review by setup
 
+**GAME-15** — In Solo, turn and hop at speed. Check for one short dodge and rear wheel sparks. Hold boost through the chime. Release to fire. Repeat with a straight hop. In Friends, repeat after a host change and compare both screens. See [driving checks](docs/planning/drift.md).
+
 1. **One PC with a controller.** Start with [Session H](#h--shift-cups). Highlight **Solo**, select **Shift Cups**, and use the break room locker. Check the five matches, Kevin’s accusation and Gary’s three phases. Check the [locker goals](#locker-checks--custom-01) after a restart.
 2. **Headphones or speakers.** Run Solo Classic for steering and camera comfort. Check CAM-01, CAM-02 and CINE-02 through CINE-10 below. Listen to the warning, replay and victory cues. Compare mute and reduced motion. Try [Checkout Rush](#checkout-rush--mode-02-local-solo) on Cart Rave.
 3. **Two PCs.** Use [Session C](#c--two-pcs--port-03b) with the same client and local room server. Test reconnect, focus, controller return, spectators and rematch. In [Session F](#f--blue-light-special--mode-01-solo-and-friends) join Friends late and change host near a Blue Light award. Confirm both screens show the same zone and score. Friends Checkout Rush is still pending.

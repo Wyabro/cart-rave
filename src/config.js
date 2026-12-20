@@ -176,14 +176,13 @@ const physics = {
         leadAimSlackDeg: -6, // degrees — tighter aim cone while leading
       },
 
-      // * Auto-Charge Boost — tap to charge, auto-releases at full charge.
-      // * Replaces the instant nitro for human carts (mobile-friendly one-tap flow).
+      // * Drivers hold to charge and release to fire. A turning hop accelerates charge.
       // * NPC attacks may charge for a committed hit; chase / recovery can request instant boost.
       boostCharge: {
         enabled: true, // bool — master toggle for the charge mechanic
-        boostChargeTimeMs: 1500, // ms — full charge duration before auto-release
+        boostChargeTimeMs: 1500, // ms to full charge without a slide
         boostMinMultiplier: 0.3, // unitless — burst scale at zero charge (reserved for early-release)
-        boostMaxMultiplier: 1.0, // unitless — burst scale at full charge (auto-release)
+        boostMaxMultiplier: 1.0, // unitless — burst scale at full charge
         boostCooldownMs: 200, // ms — lockout after a released burst before charging again (near-instant re-charge per 07-17 playtest)
         burstImpulse: 28.0, // N·s — instantaneous forward impulse at release (× mass × multiplier)
         // * 3D charge telegraph — frame emissive ramps while holding charge (HUD bar is local-only).

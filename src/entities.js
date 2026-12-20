@@ -640,6 +640,17 @@ export function resetCartTransientState(cart) {
   // * Hop landing one-shot — clear so mid-hop death cannot thud on the first
   // * floor contact after respawn (timeout alone is not enough if respawn is fast).
   cart.hopAwaitingLand = false;
+  if (cart.driftEnabled) {
+    cart.driftHopSeen = cart.lastHopAtMs;
+    cart.driftUntilMs = 0;
+    cart.driftMix = 0;
+    cart.driftSide = 0;
+    cart.driftChargeSec = 0;
+    cart.driftDodgeSign = 0;
+    cart.driftLandingHop = null;
+    cart.driftSprayHop = null;
+    cart.driftPressMs = null;
+  }
   cart.hopAirborne = false;
   cart.takeoffPy = undefined;
   // * Rampage Combo state reset
