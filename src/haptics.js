@@ -7,7 +7,18 @@ const DUALSENSE_PRODUCT_ID = 0x0ce6;
 const DUALSENSE_USB_OUTPUT_REPORT_ID = 0x02;
 const RUMBLE_PRIORITY = { menuFocus: 1, menuConfirm: 2, test: 3, gameplay: 4 };
 
-let controllerRumbleEnabled = storageGet(STORAGE_KEYS.controllerRumble) === "true";
+let controllerRumbleEnabled = storageGet(STORAGE_KEYS.controllerRumble) !== "false";
+let strength = normalizeStrength(Number(storageGet(STORAGE_KEYS.controllerRumbleStrength, "100")));
+
+function normalizeStrength(percent) {
+  return Number.isFinite(percent) ? clamp(Math.round(percent), 0, 100) : 100;
+}
+
+export function setControllerRumbleStrength(percent) {
+  strength = normalizeStrength(percent);
+  storageSet(STORAGE_KEYS.controllerRumbleStrength, String(strength));
+  notifyStatus();
+}
 let selectedDualSenseHid = null;
 /** @type {ReturnType<typeof setTimeout> | null} */
 let hidStopTimer = null;
@@ -22,7 +33,7 @@ function nowMs() {
 
 function connectedPads() {
   try {
-    return Array.from(navigator.getGamepads?.() ?? []).filter((pad) => pad?.connected);
+    return Array.from(navigator.getGamepads?.() ?? []).filter((pad) => pad && pad.connected !== false);
   } catch {
     return [];
   }
@@ -52,19 +63,22 @@ function hasDualSenseRumbleReport(device) {
   );
 }
 
-/** @returns {{ kind: "disconnected"|"standard"|"hid-ready"|"hid-permission"|"unsupported", enabled: boolean, path: "standard"|"dualsense-hid"|null }} */
+/** @typedef {"disconnected"|"standard"|"hid-ready"|"hid-permission"|"unsupported"} RumbleKind */
+
+/** @returns {{ kind: RumbleKind, enabled: boolean, strength: number, name: string, path: "standard"|"dualsense-hid"|null }} */
 function currentStatus() {
   const pads = connectedPads();
-  if (pads.length === 0) return { kind: "disconnected", enabled: controllerRumbleEnabled, path: null };
-  if (pads.some(supportsStandardRumble)) return { kind: "standard", enabled: controllerRumbleEnabled, path: "standard" };
-  if (pads.some(isUsbDualSenseGamepad) && hidApi()) {
-    return {
-      kind: selectedDualSenseHid && hasDualSenseRumbleReport(selectedDualSenseHid) ? "hid-ready" : "hid-permission",
-      enabled: controllerRumbleEnabled,
-      path: selectedDualSenseHid ? "dualsense-hid" : null,
-    };
+  const standard = pads.find(supportsStandardRumble);
+  const dualSense = pads.find(isUsbDualSenseGamepad);
+  const pad = standard ?? dualSense ?? pads[0];
+  const prefs = { enabled: controllerRumbleEnabled, strength, name: String(pad?.id || "") };
+  if (!pad) return { ...prefs, kind: "disconnected", path: null };
+  if (standard) return { ...prefs, kind: "standard", path: "standard" };
+  if (dualSense && hasDualSenseRumbleReport(selectedDualSenseHid)) {
+    return { ...prefs, kind: "hid-ready", path: "dualsense-hid" };
   }
-  return { kind: "unsupported", enabled: controllerRumbleEnabled, path: null };
+  if (dualSense && hidApi()?.requestDevice) return { ...prefs, kind: "hid-permission", path: null };
+  return { ...prefs, kind: "unsupported", path: null };
 }
 
 function notifyStatus() {
@@ -72,7 +86,6 @@ function notifyStatus() {
   for (const listener of statusListeners) listener(status);
 }
 
-/** @returns {{ kind: "disconnected"|"standard"|"hid-ready"|"hid-permission"|"unsupported", enabled: boolean, path: "standard"|"dualsense-hid"|null }} */
 export function getControllerRumbleStatus() {
   return currentStatus();
 }
@@ -132,13 +145,12 @@ async function sendStandardRumble(pads, strong, weak, duration, targetIndex) {
     const actuator = anyPad.vibrationActuator;
     try {
       if (actuator?.playEffect) {
-        await actuator.playEffect("dual-rumble", { duration, strongMagnitude: strong, weakMagnitude: weak });
-        return true;
+        const result = await actuator.playEffect("dual-rumble", { duration, strongMagnitude: strong, weakMagnitude: weak });
+        return result === "complete";
       }
       const legacy = anyPad.hapticActuators?.[0];
       if (legacy?.pulse) {
-        await legacy.pulse(Math.max(strong, weak), duration);
-        return true;
+        return await legacy.pulse(Math.max(strong, weak), duration);
       }
     } catch {
       // A newer effect can preempt this one. Do not let one controller block another.
@@ -182,7 +194,9 @@ async function sendDualSenseHidRumble(pads, strong, weak, duration, targetIndex)
 }
 
 async function controllerPulse(strong, weak, durationMs, priority, targetIndex = null) {
-  if (!controllerRumbleEnabled) return false;
+  if (!controllerRumbleEnabled || strength === 0) return false;
+  strong *= strength / 100;
+  weak *= strength / 100;
   const now = nowMs();
   const duration = clamp(durationMs, 20, 300);
   if (priority < activeRumblePriority && now < activeRumbleUntil) return false;
@@ -197,25 +211,13 @@ async function controllerPulse(strong, weak, durationMs, priority, targetIndex =
   return standard || hid;
 }
 
-/**
- * Enables standard controller rumble, or asks Chrome for the known USB DualSense
- * device only after the player presses the Settings button.
- */
-export async function enableControllerRumble() {
-  const isSuppressedByHigherPriority = () => (
-    RUMBLE_PRIORITY.test < activeRumblePriority && nowMs() < activeRumbleUntil
-  );
+/** Only an explicit test may open the USB picker. Never overwrite a saved preference on failure. */
+export async function testControllerRumble() {
   let status = currentStatus();
-  if (status.kind === "standard") {
-    setControllerRumbleEnabled(true);
-    const suppressed = isSuppressedByHigherPriority();
-    const ok = await controllerPulse(0.45, 0.7, 90, RUMBLE_PRIORITY.test);
-    if (!ok && !suppressed) setControllerRumbleEnabled(false);
-    return { ok: ok || suppressed, status: currentStatus() };
-  }
-  if (status.kind !== "hid-ready") {
+  if (!status.enabled || status.strength === 0) return { ok: false, status };
+  if (status.kind === "hid-permission") {
     const hid = hidApi();
-    if (status.kind !== "hid-permission" || !hid?.requestDevice) return { ok: false, status };
+    if (!hid?.requestDevice) return { ok: false, status };
     try {
       const devices = await hid.requestDevice({
         filters: [{ vendorId: DUALSENSE_VENDOR_ID, productId: DUALSENSE_PRODUCT_ID }],
@@ -228,11 +230,9 @@ export async function enableControllerRumble() {
     notifyStatus();
     if (status.kind !== "hid-ready") return { ok: false, status };
   }
-  setControllerRumbleEnabled(true);
-  const suppressed = isSuppressedByHigherPriority();
+  if (!status.path) return { ok: false, status };
   const ok = await controllerPulse(0.45, 0.7, 90, RUMBLE_PRIORITY.test);
-  if (!ok && !suppressed) setControllerRumbleEnabled(false);
-  return { ok: ok || suppressed, status: currentStatus() };
+  return { ok, status: currentStatus() };
 }
 
 /** Menu-only: never invokes navigator.vibrate. @param {number | undefined} gamepadIndex */
@@ -258,6 +258,7 @@ export function hapticPulse(strong, weak, durationMs) {
 }
 
 if (typeof window !== "undefined") {
+  window.addEventListener("focus", () => { void refreshControllerRumbleCapability(); });
   window.addEventListener("gamepadconnected", () => { void refreshControllerRumbleCapability(); });
   window.addEventListener("gamepaddisconnected", () => { notifyStatus(); });
   hidApi()?.addEventListener?.("connect", () => { void refreshControllerRumbleCapability(); });
@@ -272,6 +273,7 @@ export const __TEST_ONLY__ = {
       hidStopTimer = null;
     }
     controllerRumbleEnabled = false;
+    strength = 100;
     selectedDualSenseHid = null;
     activeRumbleUntil = 0;
     activeRumblePriority = 0;

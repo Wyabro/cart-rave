@@ -9,7 +9,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   __TEST_ONLY__,
-  enableControllerRumble,
+  testControllerRumble,
+  setControllerRumbleStrength,
+  onControllerRumbleStatusChange,
   getControllerRumbleStatus,
   hapticMenuConfirm,
   hapticMenuFocus,
@@ -131,9 +133,7 @@ describe("controller preference and device paths", () => {
   it("reports a standard Xbox, PS5, or Steam Deck path and gives a test rumble", async () => {
     const pad = chromePad();
     navigator.getGamepads = () => [pad];
-    setControllerRumbleEnabled(false);
-
-    const result = await enableControllerRumble();
+    const result = await testControllerRumble();
 
     expect(result.ok).toBe(true);
     expect(getControllerRumbleStatus()).toMatchObject({ kind: "standard", enabled: true, path: "standard" });
@@ -163,9 +163,7 @@ describe("controller preference and device paths", () => {
       configurable: true,
       value: { requestDevice: vi.fn(async () => [device]) },
     });
-    setControllerRumbleEnabled(false);
-
-    const result = await enableControllerRumble();
+    const result = await testControllerRumble();
 
     expect(result.ok).toBe(true);
     expect(navigator.hid.requestDevice).toHaveBeenCalledWith({
@@ -187,5 +185,63 @@ describe("controller preference and device paths", () => {
     expect(first.vibrationActuator.playEffect).not.toHaveBeenCalled();
     expect(active.vibrationActuator.playEffect).toHaveBeenCalled();
     expect(navigator.vibrate).not.toHaveBeenCalled();
+  });
+});
+
+describe("controller detection and saved settings", () => {
+  it("refreshes a late pad on focus, disconnect and reconnect", () => {
+    const listener = vi.fn();
+    const stop = onControllerRumbleStatusChange(listener);
+    let pads = [];
+    navigator.getGamepads = () => pads;
+    try {
+      pads = [null, chromePad({ id: "DualSense" })];
+      window.dispatchEvent(new Event("focus"));
+      expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ name: "DualSense", kind: "standard" }));
+      pads = [];
+      window.dispatchEvent(new Event("gamepaddisconnected"));
+      expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "disconnected" }));
+      pads = [firefoxPad({ id: "Pad" })];
+      window.dispatchEvent(new Event("gamepadconnected"));
+      expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ name: "Pad", kind: "standard" }));
+    } finally {
+      stop();
+    }
+  });
+
+  it("scales gameplay feedback and blocks zero-strength tests", async () => {
+    const pad = chromePad();
+    navigator.getGamepads = () => [pad];
+    setControllerRumbleStrength(50);
+    hapticPulse(1, 0.5, 50);
+    expect(pad.vibrationActuator.playEffect).toHaveBeenCalledWith("dual-rumble", {
+      duration: 50, strongMagnitude: 0.5, weakMagnitude: 0.25,
+    });
+    setControllerRumbleStrength(0);
+    expect((await testControllerRumble()).ok).toBe(false);
+    expect(pad.vibrationActuator.playEffect).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps vibration on after a preempted pulse and respects saved off", async () => {
+    const pad = chromePad();
+    pad.vibrationActuator.playEffect.mockResolvedValue("preempted");
+    navigator.getGamepads = () => [pad];
+    expect((await testControllerRumble()).ok).toBe(false);
+    expect(getControllerRumbleStatus().enabled).toBe(true);
+    setControllerRumbleEnabled(false);
+    expect((await testControllerRumble()).ok).toBe(false);
+    expect(pad.vibrationActuator.playEffect).toHaveBeenCalledTimes(1);
+  });
+
+  it("defaults on and restores saved preferences on reload", async () => {
+    localStorage.removeItem("cartRaveControllerRumble");
+    vi.resetModules();
+    const fresh = await import("../../src/haptics.js");
+    expect(fresh.getControllerRumbleStatus().enabled).toBe(true);
+    fresh.setControllerRumbleEnabled(false);
+    fresh.setControllerRumbleStrength(32);
+    vi.resetModules();
+    const saved = await import("../../src/haptics.js");
+    expect(saved.getControllerRumbleStatus()).toMatchObject({ enabled: false, strength: 32 });
   });
 });

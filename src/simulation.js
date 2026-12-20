@@ -1720,17 +1720,19 @@ const AI_CAUTIOUS_MS = 8000;
  */
 let _levelHazards = null;
 
+/** @typedef {{ count: number, index?: number, zoneX: number, zoneZ: number, warnRemainingMs?: number|null, nextX?: number, nextZ?: number }} AiZone */
+
 /**
  * MODE-01 Blue Light Special: the scoring-zone objective NPCs contest. Injected by gameBoot
  * from the Blue Light engine (`getBlueLightView`) so simulation keeps no import edge into
  * src/modes/. Returns the scratch view (`{ count, zoneX, zoneZ }`) or null when no zone is
  * scoring this round.
- * @type {(() => { count: number, zoneX: number, zoneZ: number } | null) | null}
+ * @type {(() => AiZone | null) | null}
  */
 let _aiZoneObjective = null;
 
 /**
- * @param {(() => { count: number, zoneX: number, zoneZ: number } | null) | null} getter
+ * @param {(() => AiZone | null) | null} getter
  * @returns {void}
  */
 export function setAiZoneObjective(getter) {
@@ -2358,6 +2360,29 @@ function routeBackroomsChaseTarget(fx, fz, tx, tz, cautious) {
 
   const wp = gutterWaypointAroundHole(hole, tx, tz, cautious);
   return clampBackroomsAiTarget(wp.x, wp.z, cautious);
+}
+
+// A stationary goal directly across a hole can project back onto the bot itself.
+// Aim for a visible corner instead. Re-evaluate the second leg as we round it.
+function zoneHoleWaypoint(px, pz, tx, tz, hole) {
+  const offset = squareHoleKeepOutRadius(_levelHazards.influenceBand);
+  let best = null;
+  let cost = Infinity;
+  for (let sx = -1; sx <= 1; sx += 2) {
+    for (let sz = -1; sz <= 1; sz += 2) {
+      const x = hole.x + sx * offset;
+      const z = hole.z + sz * offset;
+      const first = Math.hypot(x - px, z - pz);
+      if (first < 1 || findBlockingSquareHole(px, pz, x, z)) continue;
+      const distance = first + Math.hypot(tx - x, tz - z)
+        + (findBlockingSquareHole(x, z, tx, tz) ? offset : 0);
+      if (distance < cost) {
+        best = { x, z };
+        cost = distance;
+      }
+    }
+  }
+  return best;
 }
 
 /**
@@ -3930,8 +3955,6 @@ function ensureAiBehaviorState(cart) {
 
 /** Fraction of the zone radius a bot treats as "comfortably inside" when holding it. */
 const AI_ZONE_HOLD_FRACTION = 0.55;
-/** Rivals within this multiple of the radius are worth shoving while holding the zone. */
-const AI_ZONE_CONTEST_RANGE_MUL = 1.6;
 
 /**
  * MODE-01 Blue Light Special: per-difficulty chance that a bot commits to the zone instead
@@ -3957,23 +3980,34 @@ export function aiZoneContestChance(difficulty) {
  * @param {any} cart
  * @param {{ x: number, y: number, z: number }} fromPos
  * @param {any[] | null} allCarts
- * @param {{ count: number, zoneX: number, zoneZ: number }} zone Engine view (scratch object).
+ * @param {AiZone} zone Engine view (scratch object).
  * @param {boolean} cautious
- * @returns {{ x: number, z: number, aiDriveIntent: "chase" | "patrol" }}
+ * @returns {{ x: number, z: number, aiDriveIntent: "chase" | "patrol", defending?: boolean, preview?: boolean }}
  */
 export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
   const radiusM = CONFIG.modes?.blueLightSpecial?.radiusM ?? 6.5;
   const podium = _octagonHazards?.podiumFloorY && zone.zoneX === 0 && zone.zoneZ === 0;
   const toZoneX = zone.zoneX - fromPos.x;
   const toZoneZ = zone.zoneZ - fromPos.z;
-  if (Math.hypot(toZoneX, toZoneZ) > radiusM * AI_ZONE_HOLD_FRACTION) {
+  const distance = Math.hypot(toZoneX, toZoneZ);
+  // Only use the public warning. Turn in place while scoring. A distant bot
+  // cannot earn a fresh point in the final two seconds, so it can leave early.
+  if (zone.warnRemainingMs != null && zone.warnRemainingMs <= 2000
+    && Number.isFinite(zone.nextX) && Number.isFinite(zone.nextZ)) {
+    const next = _octagonHazards?.podiumFloorY && zone.nextX === 0 && zone.nextZ === 0
+      ? { x: 0, z: 0 } : clampAiTargetAwayFromHazards(zone.nextX, zone.nextZ, cautious);
+    return { ...next, aiDriveIntent: distance <= radiusM ? "patrol" : "chase", preview: true };
+  }
+  if (distance > radiusM * AI_ZONE_HOLD_FRACTION) {
     if (podium) return { x: 0, z: 0, aiDriveIntent: "chase" };
     return { ...clampAiTargetAwayFromHazards(zone.zoneX, zone.zoneZ, cautious), aiDriveIntent: "chase" };
   }
 
   const all = allCarts ?? [];
   const fallY = CONFIG.fall?.yThreshold ?? -10;
-  const nearZone = radiusM * AI_ZONE_CONTEST_RANGE_MUL;
+  // Keep defensive targets inside the scoring area. Lurkers only engage close intruders.
+  const style = cart.aiPersonality?.name;
+  const nearZone = radiusM * (style === "aggressor" ? 0.95 : style === "lurker" ? 0.4 : 0.72);
   let best = null;
   let bestD2 = Infinity;
   for (let i = 0; i < all.length; i += 1) {
@@ -3996,6 +4030,7 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
       ...(podium ? clampOctagonAiTarget(best.x, best.z, cautious, { allowPodium: true })
         : clampAiTargetAwayFromHazards(best.x, best.z, cautious, { reachOuter: true })),
       aiDriveIntent: "chase",
+      defending: true,
     };
   }
   return { x: zone.zoneX, z: zone.zoneZ, aiDriveIntent: "patrol" };
@@ -4010,7 +4045,7 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
  * @param {any[]|null} netSlots Network slot metadata.
  * @param {number} nowMs Current time in milliseconds.
  * @param {number} [slotIndex] Cart slot for corner-sweep variety.
- * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol", intercept?:boolean }}
+ * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol", intercept?:boolean, zoneIndex?:number, zoneHold?:boolean, preview?:boolean, defending?:boolean }}
  */
 function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   ensureAiBehaviorState(cart);
@@ -4027,9 +4062,14 @@ function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   if (
     zoneObjective
     && zoneObjective.count > 0
-    && Math.random() < aiZoneContestChance(getActiveAiDifficulty())
+    && (Math.random() < aiZoneContestChance(getActiveAiDifficulty())
+      || zoneObjective.warnRemainingMs != null
+      || cart.aiTarget?.defending || cart.aiTarget?.zoneHold
+      || Math.hypot(fromPos.x - zoneObjective.zoneX, fromPos.z - zoneObjective.zoneZ)
+        < CONFIG.modes.blueLightSpecial.radiusM + 3)
   ) {
-    return pickAiZoneTarget(cart, fromPos, allCarts, zoneObjective, cautious);
+    const target = pickAiZoneTarget(cart, fromPos, allCarts, zoneObjective, cautious);
+    return { ...target, zoneIndex: zoneObjective.index ?? 0, zoneHold: target.aiDriveIntent === "patrol" };
   }
 
   const roundState = GameState.getRoundState();
@@ -4276,8 +4316,11 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     const targetX = cart.aiTarget?.x ?? p.x;
     const targetZ = cart.aiTarget?.z ?? p.z;
 
-    if (findBlockingSquareHole(p.x, p.z, targetX, targetZ, 0.05)) {
-      cart._aiWorkingTarget = routeBackroomsChaseTarget(p.x, p.z, targetX, targetZ, false);
+    const blocker = findBlockingSquareHole(p.x, p.z, targetX, targetZ, 0.05);
+    if (blocker) {
+      const waypoint = cart.aiTarget?.zoneIndex != null
+        ? zoneHoleWaypoint(p.x, p.z, targetX, targetZ, blocker) : null;
+      cart._aiWorkingTarget = waypoint ?? routeBackroomsChaseTarget(p.x, p.z, targetX, targetZ, false);
     } else {
       cart._aiWorkingTarget = null;
     }
@@ -4356,21 +4399,30 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   }
   cart.aiLastDistToTarget = distToTarget;
 
-  const classic = !_aiZoneObjective?.()?.count;
+  const liveZone = _aiZoneObjective?.();
+  const classic = !liveZone?.count;
+  const zoneDistance = classic ? Infinity : Math.hypot(p.x - liveZone.zoneX, p.z - liveZone.zoneZ);
+  const zoneRadius = CONFIG.modes.blueLightSpecial.radiusM;
+  const holdingZone = zoneDistance < zoneRadius * AI_ZONE_HOLD_FRACTION;
+  const preview = !classic && cart.aiTarget?.preview && liveZone.warnRemainingMs != null;
+  if (!classic && cart.aiTarget?.zoneIndex != null && (
+    cart.aiTarget.zoneIndex !== (liveZone.index ?? 0)
+    || (!preview && (cart.aiTarget.defending || cart.aiTarget.zoneHold) && !holdingZone)
+  )) cart.aiNextDecisionMs = now;
   const sundialClassic = classic && !!_octagonHazards?.podiumFloorY;
   const discClassic = classic && !_levelHazards && !_squareArenaHazards && !_octagonHazards
     && !_roundArenaHazards && CONFIG.record.centerHole?.enabled !== false;
   // Frequent target changes reset distance progress even against a wall or post.
   // Measure actual displacement across decisions. Ignore spawn drops and recovery.
-  const trackMotion = _squareArenaHazards || sundialClassic;
-  if (trackMotion && (cart.aiMotionAnchorMs == null || onSpawnPlatform
+  const trackMotion = _squareArenaHazards || sundialClassic || !classic;
+  if (trackMotion && (cart.aiMotionAnchorMs == null || onSpawnPlatform || holdingZone
     || now < cart.aiReverseUntilMs || Math.hypot(p.x - cart.aiMotionX, p.z - cart.aiMotionZ) > 1.5)) {
     cart.aiMotionAnchorMs = now;
     cart.aiMotionX = p.x;
     cart.aiMotionZ = p.z;
   }
   const stuckForMs = now - (trackMotion ? cart.aiMotionAnchorMs : cart.aiLastProgressMs);
-  const isStuck = speed < 1.4 && stuckForMs > getStuckWindowMs(getActiveAiDifficulty());
+  const isStuck = !holdingZone && speed < 1.4 && stuckForMs > getStuckWindowMs(getActiveAiDifficulty());
 
   // * Hard: after a failed close-range ram grind, disengage via short tangent escape
   // * instead of reversing into the same line (reuse avoidance-commit window).
@@ -4476,7 +4528,8 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   // * Steer the heading away from arena hazards (hole voids, center pit, furniture).
   if (_levelHazards) {
     // * Backrooms: square-void keep-out zones + circular furniture avoidance.
-    applySquareHoleAvoidance(p.x, p.z, lv, toTarget, cart.aiTarget.x, cart.aiTarget.z);
+    const aim = cart.aiTarget.zoneIndex != null ? activeTarget : cart.aiTarget;
+    applySquareHoleAvoidance(p.x, p.z, lv, toTarget, aim.x, aim.z);
     applyBackroomsOuterRimAvoidance(p.x, p.z, lv, toTarget);
     applyCircularKeepOutAvoidance(p.x, p.z, toTarget, cart.aiTarget.x, cart.aiTarget.z);
   } else if (_octagonHazards) {
@@ -4578,7 +4631,8 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   // * ground there forever (playtest 2026-07-15 residual of AI-2). Death voids keep
   // * the tight gate: committing at speed near a lip would drive carts along the edge.
   const commitSpeedCap = (escapeKeepOut || escapeBoxKeepOut) ? 3.2 : 2.0;
-  if (inAvoidanceBand && speedCheck < commitSpeedCap && now >= cart.aiAvoidanceCommitUntilMs) {
+  // A scoring hold is intentional. Keep active hazard steering and panic reverses.
+  if (!holdingZone && inAvoidanceBand && speedCheck < commitSpeedCap && now >= cart.aiAvoidanceCommitUntilMs) {
     cart.aiAvoidanceCommitUntilMs = now + 1500;
   }
 
@@ -4739,6 +4793,20 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     } else if (secondsToEdge < 0.38 && Math.abs(yawDiff) > 1.05) {
       forward = -0.85;
     }
+  }
+  if (zoneDistance < zoneRadius + 5 && (!preview || zoneDistance <= zoneRadius)
+    && now >= cart.aiAvoidanceCommitUntilMs && forward > 0) {
+    // Bleed speed before entry. Never reverse a cart already sliding backwards.
+    // A short ram is useful only while the opponent is ahead and still in range.
+    const defending = holdingZone && cart.aiTarget?.defending && absYawDiff < 0.8;
+    // A cart can still point outward after the chase ends. Brake before its
+    // current velocity carries it through the rim, even with a small yaw error.
+    const leaving = zoneDistance < zoneRadius
+      && Math.hypot(p.x - liveZone.zoneX + lv.x * 0.45, p.z - liveZone.zoneZ + lv.z * 0.45) > zoneRadius;
+    const limit = leaving ? 0 : defending ? 8 : holdingZone || preview ? 0 : absYawDiff > 1.2 ? 3 : zoneDistance * 1.4;
+    const along = -Math.sin(currentYaw) * lv.x - Math.cos(currentYaw) * lv.z;
+    if (along > limit + 1) forward = -0.8;
+    else forward = Math.min(forward, clamp((limit - along) * 0.16, 0, 1));
   }
   if (_aiDeliveryTarget && forward > 0 && cart.aiDriveIntent === "chase") {
     const difficulty = getActiveAiDifficulty();

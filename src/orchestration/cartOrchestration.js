@@ -6,6 +6,7 @@ import { replayRecorder } from "../effects/replayTape.js";
 
 import { noteSpill } from "../scoring/combatFeedback.js";
 import { getCheckoutRush } from "../modes/checkoutRound.js";
+import { getBlueLightView } from "../modes/blueLightSpecial.js";
 import { clearGaryFight, getGaryFight, prepareGary } from "../modes/garyRound.js";
 import { getCupMatch } from "../progression/shiftCups.js";
 import * as THREE from "three";
@@ -1461,6 +1462,10 @@ function maybeTriggerNpcOpportunisticRamBoost(nowMs, npc) {
   if (Simulation.isOnSpawnBooth(p) || nowMs < (npc.aiReverseUntilMs || 0)) return;
 
   const driveIntent = npc.aiDriveIntent;
+  // Near the ring the steering controller makes short defensive rams. An
+  // independent boost at a passing rival would override the approach brakes.
+  const zone = getBlueLightView();
+  if (zone && Math.hypot(p.x - zone.zoneX, p.z - zone.zoneZ) < CONFIG.modes.blueLightSpecial.radiusM + 5) return;
   if (driveIntent === "escape" || driveIntent === "recover") {
     const direction = npc.aiBoostDirection;
     const aimLimit = Math.max(

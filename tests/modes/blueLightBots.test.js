@@ -28,6 +28,25 @@ beforeEach(() => {
 });
 
 describe("pickAiZoneTarget — approach", () => {
+  it("faces the announced zone while holding, and routes late arrivals to it", () => {
+    const warning = { ...ZONE, warnRemainingMs: 800, nextX: -10, nextZ: 10 };
+    expect(pickAiZoneTarget(npc, { x: 10, z: 10 }, [npc], warning, false))
+      .toMatchObject({ x: expect.closeTo(-10), z: expect.closeTo(10), aiDriveIntent: "patrol" });
+    expect(pickAiZoneTarget(npc, { x: -3, z: 10 }, [npc], warning, false))
+      .toMatchObject({ x: expect.closeTo(-10), z: expect.closeTo(10), aiDriveIntent: "chase" });
+    expect(pickAiZoneTarget(npc, { x: 10, z: 10 }, [npc], { ...warning, warnRemainingMs: null }, false))
+      .toMatchObject({ x: 10, z: 10 });
+  });
+
+  it("targets the announced Sundial podium", () => {
+    setLevelHazards({ isOctagon: true, arenaHalf: 26.4, podiumFloorY: () => 0.5,
+      circularKeepOuts: [{ x: 0, z: 0, radius: 9.5, solid: true }] });
+    try {
+      const warning = { ...ZONE, warnRemainingMs: 600, nextX: 0, nextZ: 0 };
+      expect(pickAiZoneTarget(npc, { x: 10, z: 10 }, [npc], warning, false))
+        .toMatchObject({ x: 0, z: 0 });
+    } finally { setLevelHazards(null); }
+  });
   it("keeps Red Rock chase targets inside the round rim", () => {
     setLevelHazards({ isRoundArena: true, arenaHalf: 27 });
     try {
@@ -86,6 +105,22 @@ describe("pickAiZoneTarget — hold and contest", () => {
     expect(Math.hypot(target.x - ZONE.zoneX, target.z - ZONE.zoneZ)).toBeLessThan(
       Math.hypot(nearRival.body.translation().x - ZONE.zoneX, nearRival.body.translation().z - ZONE.zoneZ),
     );
+  });
+
+  it("declines targets beyond the scoring rim, even for an aggressor", () => {
+    const guard = cartAt(10, 10, { aiPersonality: { name: "aggressor" } });
+    const outside = cartAt(10 + RADIUS + 0.1, 10);
+    expect(pickAiZoneTarget(guard, guard.body.translation(), [guard, outside], ZONE, false).aiDriveIntent)
+      .toBe("patrol");
+  });
+
+  it("lets an aggressor defend the perimeter while a lurker holds the centre", () => {
+    const intruder = cartAt(10 + RADIUS * 0.85, 10);
+    for (const [name, intent] of [["aggressor", "chase"], ["lurker", "patrol"]]) {
+      const guard = cartAt(10, 10, { aiPersonality: { name } });
+      expect(pickAiZoneTarget(guard, guard.body.translation(), [guard, intruder], ZONE, false).aiDriveIntent)
+        .toBe(intent);
+    }
   });
 
   it("ignores a rival parked well outside the zone", () => {

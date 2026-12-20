@@ -9,7 +9,6 @@ import {
   createNightShiftCityArchitecture,
   createNightShiftCityPlan,
   createNightShiftPartyDressing,
-  createNightShiftPerimeter,
   FACADE_THICKNESS,
   TOWER_BOTTOM_Y,
   TOWER_HALF_SIZE,
@@ -24,12 +23,12 @@ const FLOOR_TOP_Y = 0;
 const FLOOR_THICKNESS = 0.6;
 const ARM_HALF_LENGTH = TOWER_HALF_SIZE;
 const HIGH_ROOF_TOP_Y = 3.4;
-const HIGH_ROOF_SIZE = 12;
+const HIGH_ROOF_SIZE = 10;
 const STAGE_RAMP_RUN = 19;
 const STAGE_RAMP_TOE_EASE = 2;
 const STAGE_RAMP_CREST_EASE = 9;
 const STAGE_RAMP_SEGMENTS = 38;
-const STAGE_RAMP_HALF_WIDTH = 4;
+const STAGE_RAMP_HALF_WIDTH = 3.5;
 const STAGE_RAMP_THICKNESS = 0.18;
 const STAGE_DECK_COLLIDER_INSET = 0.05;
 const STAGE_RAMP_GUARD_RUN = 7;
@@ -61,14 +60,10 @@ const NIGHT_SHIFT_HIGH_ROOFS = Object.freeze([
 ]);
 
 const HIGH_ROOF_PLINTH_HEIGHT = HIGH_ROOF_TOP_Y - FLOOR_THICKNESS;
-const AC_HALF_WIDTH = 2.1;
+const AC_HALF_WIDTH = 2.5;
 const AC_MAX_BODY_Y = 1.55;
 const AC_MAX_VERTICAL_SPEED = 2;
 const AC_COOLDOWN_MS = 750;
-const SPAWN_SUPPORT_INSET = 1;
-const DEFAULT_ROOFTOP_SPAWN_RING_RADIUS = 42;
-const DEFAULT_ROOFTOP_SPAWN_ANGLE_OFFSET = Math.PI / 4;
-const DEFAULT_SPAWN_SUPPORT_HALF_EXTENT = 3.55;
 const WALL_SLIDE_FRICTION = 0.15;
 const WALL_RESTITUTION = 0.75;
 // Single source for the stage LED wash: the lights are constructed with it AND the per-frame
@@ -128,10 +123,7 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
 
 /**
  * Builds the Night Shift AI hazard descriptor: open square roof perimeter (±36m),
- * solid box keep-outs for the two raised stage plinths, ground props, and corner spawn
- * supports, plus AC launcher definitions for host physics and AI elevation routing.
- *
- * @param {any} [config]
+ * solid box keep-outs for the two raised stage plinths and three launcher locations.
  * @returns {{
  *   isSquareArena: true,
  *   arenaHalf: number,
@@ -141,38 +133,7 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
  *   stageRamps: typeof NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps,
  * }}
  */
-export function getNightShiftBlockoutHazards(config = null) {
-  const spawnSupports = config
-    ? getNightShiftSpawnPlatforms(config).map((platform) => {
-      const cos = Math.abs(Math.cos(platform.yaw));
-      const sin = Math.abs(Math.sin(platform.yaw));
-      const hx = (platform.supportWidth * cos + platform.supportDepth * sin) / 2;
-      const hz = (platform.supportWidth * sin + platform.supportDepth * cos) / 2;
-      return Object.freeze({
-        x: platform.x,
-        z: platform.z,
-        hx,
-        hz,
-        margin: 1.2,
-        maxY: platform.supportY + platform.supportHeight / 2,
-        solid: true,
-        wall: true,
-      });
-    })
-    : [0, 1, 2, 3].map((index) => {
-      const angle = DEFAULT_ROOFTOP_SPAWN_ANGLE_OFFSET + index * (Math.PI / 2);
-      return Object.freeze({
-        x: DEFAULT_ROOFTOP_SPAWN_RING_RADIUS * Math.cos(angle),
-        z: DEFAULT_ROOFTOP_SPAWN_RING_RADIUS * Math.sin(angle),
-        hx: DEFAULT_SPAWN_SUPPORT_HALF_EXTENT,
-        hz: DEFAULT_SPAWN_SUPPORT_HALF_EXTENT,
-        margin: 1.2,
-        maxY: 3.7,
-        solid: true,
-        wall: true,
-      });
-    });
-
+export function getNightShiftBlockoutHazards() {
   const boxKeepOuts = Object.freeze([
     ...NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths.map((plinth) => Object.freeze({
       x: plinth.x,
@@ -195,7 +156,6 @@ export function getNightShiftBlockoutHazards(config = null) {
       solid: true,
       wall: true,
     })),
-    ...spawnSupports,
   ]);
 
   return {
@@ -214,15 +174,12 @@ export function getNightShiftBlockoutHazards(config = null) {
  *
  * @param {any} config
  * @returns {Array<{ x: number, y: number, z: number, yaw: number, width: number, height: number,
- *   depth: number, supportY: number, supportHeight: number, supportWidth: number,
- *   supportDepth: number }>}
+ *   depth: number }>}
  */
 export function getNightShiftSpawnPlatforms(config) {
   const radius = config.cart.spawnRingRadius;
   const platformY = config.booth.platformY;
   const platformHeight = config.booth.platformThickness;
-  const supportHeight = platformY - platformHeight / 2 - FLOOR_TOP_Y;
-  const supportY = FLOOR_TOP_Y + supportHeight / 2;
   return [0, 1, 2, 3].map((index) => {
     const angle = computeSpawnAngleForSlot(config, index);
     return {
@@ -233,10 +190,6 @@ export function getNightShiftSpawnPlatforms(config) {
       width: config.booth.platformWidth,
       height: platformHeight,
       depth: config.booth.platformDepth,
-      supportY,
-      supportHeight,
-      supportWidth: config.booth.platformWidth - SPAWN_SUPPORT_INSET,
-      supportDepth: config.booth.platformDepth - SPAWN_SUPPORT_INSET,
     };
   });
 }
@@ -268,7 +221,7 @@ function addBox(
 ) {
   const geometry = new THREE.BoxGeometry(spec.width, spec.height, spec.depth);
   // * The parameter accepts one material or the six BoxGeometry groups; the Mesh type stays
-  // * single-material so downstream consumers (perimeter shells, tests) keep their contract.
+  // * single-material so downstream consumers (tests) keep their contract.
   const mesh = new THREE.Mesh(geometry, /** @type {THREE.Material} */ (material));
   mesh.position.set(spec.x, spec.y, spec.z);
   mesh.rotation.y = spec.yaw ?? 0;
@@ -324,6 +277,10 @@ export function initRooftop(scene, world, config) {
   recordMesh.name = "night-shift-static-rotation-proxy";
 
   const previousCenterHole = config.record.centerHole;
+  const previousFallY = config.fall.yThreshold;
+  // Keep the original rim-entry point for hit credit. Show three more metres
+  // of the tower before the shatter and the normal respawn delay.
+  config.fall.yThreshold = -13;
   const previousBackground = scene.background;
   config.record.centerHole = { enabled: false };
   scene.background = new THREE.Color(0x0c1c3a);
@@ -334,7 +291,6 @@ export function initRooftop(scene, world, config) {
     highRoof: highRoofMaterial,
     utility: utilityPlinthMaterial,
     spawnPlatform: spawnPlatformMaterial,
-    spawnSupport: spawnSupportMaterial,
     antennaPaint: ventMaterial,
     fascia: slabSideMaterial,
   } = materialBundle.materials;
@@ -631,17 +587,7 @@ export function initRooftop(scene, world, config) {
 
   }
 
-  const supportShells = [];
   for (const platform of spawnPlatforms) {
-    supportShells.push(addBox(root, world, {
-      x: platform.x,
-      y: platform.supportY,
-      z: platform.z,
-      width: platform.supportWidth,
-      height: platform.supportHeight,
-      depth: platform.supportDepth,
-      yaw: platform.yaw,
-    }, spawnSupportMaterial, ownedGeometries, ownedMaterials, bodies, edgeColliderHandles, wallSurface));
     addBox(root, world, {
       x: platform.x,
       y: platform.y,
@@ -652,20 +598,6 @@ export function initRooftop(scene, world, config) {
       yaw: platform.yaw,
     }, spawnPlatformMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles, spawnDeckSurface);
   }
-
-  // North/south edge baffles kept; east/west lips behind the stages removed (NIGHT-SHIFT-PLAY-2).
-  const parapets = [
-    { x: 0, z: 35.7, width: 8, depth: 0.6 },
-    { x: 0, z: -35.7, width: 8, depth: 0.6 },
-  ];
-  const baffleShells = parapets.map((parapet) => (
-    addBox(root, world, {
-      ...parapet,
-      y: 0.65,
-      height: 1.3,
-    }, spawnSupportMaterial, ownedGeometries, ownedMaterials, bodies, edgeColliderHandles, wallSurface)
-  ));
-  const perimeter = createNightShiftPerimeter(root, supportShells, baffleShells, spawnSupportMaterial);
 
   // One solid hull closes all four corners. Slope the 40 cm facade projection
   // out from the slab underside so it cannot catch a cart on a horizontal ledge.
@@ -757,13 +689,13 @@ export function initRooftop(scene, world, config) {
     setShatterEnvironment(null);
     effects?.dispose();
     atmosphere.dispose();
-    perimeter.dispose();
     arenaFinish.dispose();
     partyDressing.dispose();
     cityArchitecture.dispose();
     acBases.dispose();
     scene.remove(root);
     config.record.centerHole = previousCenterHole;
+    config.fall.yThreshold = previousFallY;
     scene.background = previousBackground;
     for (const body of bodies) {
       if (world.getRigidBody(body.handle)) world.removeRigidBody(body);
@@ -788,7 +720,7 @@ export function initRooftop(scene, world, config) {
     pitInnerRadius: 0,
     recordLabelMat: null,
     upgradeRecordReflector: null,
-    aiHazards: getNightShiftBlockoutHazards(config),
+    aiHazards: getNightShiftBlockoutHazards(),
     nightShiftDiagnostics: cityArchitecture.diagnostics,
     triggerLauncherPulse: (launcherId) => arenaFinish.triggerLauncherPulse(launcherId),
     update: (timeMs) => {

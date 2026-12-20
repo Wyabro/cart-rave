@@ -5,7 +5,6 @@ import {
   createNightShiftCityArchitecture,
   createNightShiftCityPlan,
   createNightShiftPartyDressing,
-  createNightShiftPerimeter,
   NIGHT_SHIFT_AVENUE_OFFSETS,
   NIGHT_SHIFT_CITY_SEED,
   NIGHT_SHIFT_MAST_BUILDING_ID,
@@ -152,45 +151,6 @@ function touchesFacade(point, building, tolerance = 0.35) {
       && Math.abs(localX) <= halfWidth + tolerance
   );
 }
-
-describe("Night Shift perimeter art", () => {
-  it("makes a deterministic, single-material casing with finite unit normals", () => {
-    const material = new THREE.MeshBasicMaterial({ vertexColors: true });
-    const build = () => {
-      const root = new THREE.Group();
-      const housing = new THREE.Mesh(new THREE.BoxGeometry(6, 3.7, 4), material);
-      housing.position.set(29.7, 1.85, 29.7);
-      housing.rotation.y = Math.PI / 4;
-      const baffle = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.3, 8), material);
-      baffle.position.set(35.7, 0.65, 0);
-      root.add(housing, baffle);
-      const perimeter = createNightShiftPerimeter(root, [housing], [baffle], material);
-      expect(root.children).toHaveLength(1);
-      const mesh = root.children[0];
-      expect(mesh.material).toBe(material);
-      const geometry = mesh.geometry;
-      geometry.computeBoundingBox();
-      expect(geometry.boundingBox.min.y).toBeCloseTo(0);
-      expect(geometry.boundingBox.max.y).toBeCloseTo(3.7);
-      expect(geometry.boundingBox.max.x).toBeCloseTo(36);
-      const normal = geometry.getAttribute("normal");
-      for (let i = 0; i < normal.count; i++) {
-        expect(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i))).toBeCloseTo(1);
-      }
-      const positions = geometry.getAttribute("position").array;
-      expect(positions.every(Number.isFinite)).toBe(true);
-      const disposeGeometry = vi.spyOn(geometry, "dispose");
-      perimeter.dispose();
-      expect(root.children).toHaveLength(0);
-      expect(disposeGeometry).toHaveBeenCalledOnce();
-      housing.geometry.dispose();
-      baffle.geometry.dispose();
-      return positions;
-    };
-    expect(build()).toEqual(build());
-    material.dispose();
-  });
-});
 
 describe("Night Shift city architecture", () => {
   it("compiles an identical building plan from the same seed", () => {
@@ -963,7 +923,7 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
       const x = hwPos.getX(i);
       const y = hwPos.getY(i);
       const z = hwPos.getZ(i);
-      if (Math.abs(Math.abs(x) - 23) < 5.5 && Math.abs(Math.abs(z) - 6.08) < 0.05 && y > 1.0 && y < 2.2) {
+      if (Math.abs(Math.abs(x) - 23) < 5.5 && Math.abs(Math.abs(z) - 5.08) < 0.05 && y > 1.0 && y < 2.2) {
         const nx = Math.abs(hwNorm.getX(i));
         const ny = Math.abs(hwNorm.getY(i));
         if (nx > 0.2 && ny > 0.2) subConeVerts += 1;

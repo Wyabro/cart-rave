@@ -16,6 +16,12 @@ Classic is the ring-out game. This directory holds the other match rules. **Blue
 
 Bots contest the zone from [simulation.js](../simulation.js) `pickAiZoneTarget`; the engine
 hands them the same scratch view the ring and HUD read, via `Simulation.setAiZoneObjective`.
+Bots brake on entry and use short rams near the circle. A scoring bot turns toward the
+announced target in the last two seconds. A bot outside can start the trip early.
+In The Storerooms, blocked approaches use visible corners of the hole safety area.
+Run `node scripts/blue-light-matrix.mjs .diag-captures/blue.jsonl` from the repository
+root to test idle Solo and Cup matches 2 and 5 at each difficulty. Use a new path
+for each build. An existing file resumes missing scenarios only.
 
 **Friends uses protocol version 3.** The host picks the rule before the countdown. Party accepts only Classic and Blue Light Special in private lobbies. It sends the accepted rule and a round seed with the start, room snapshot and round updates. The seed gives all clients the same target order. The host sends elapsed zone time, occupancy and all four accrual counters in each game snapshot. Guests use accepted snapshots from the current host. The seed excludes stale rounds. A promoted host continues from its last sample. The host sends scores separately through the existing round update. A sudden-death win sends the podium instead.
 

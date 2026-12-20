@@ -63,6 +63,7 @@ export const STORAGE_KEYS = {
   muted: "cartRaveMuted",
   /** Controller rumble preference ("true" / "false"). */
   controllerRumble: "cartRaveControllerRumble",
+  controllerRumbleStrength: "cartRaveControllerRumbleStrength",
   /** Announcer toggles ("on"/"off"). */
   announcerVoice: "cartRaveAnnouncerVoice",
   announcerCallouts: "cartRaveAnnouncerCallouts",

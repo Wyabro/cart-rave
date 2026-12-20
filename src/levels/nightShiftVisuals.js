@@ -920,139 +920,6 @@ function addNightShiftStencil(parts, label, pitch, x, y, z, face) {
   }
 }
 
-/** @param {{ width: number, height: number, depth: number }} size */
-function buildServiceHousing({ width, height, depth }) {
-  const front = -depth * 0.5;
-  const parts = [colorGeometry(new RoundedBoxGeometry(width * 0.96, height * 0.98, depth * 0.91, 1, 0.13), 0x354958)];
-  addPaintedBox(parts, width * 0.99, height * 0.12, depth * 0.98, 0, -height * 0.44, 0, 0x1c2630);
-  addPaintedBox(parts, width, height * 0.13, depth, 0, height * 0.435, 0, 0x687c87);
-
-  // Two recessed panels sit behind the front frame. The left one is the access door.
-  const doorX = -width * 0.22;
-  const ventX = width * 0.225;
-  for (const x of [doorX, ventX]) {
-    addPaintedBox(parts, width * 0.41, height * 0.70, depth * 0.035, x, 0, front + depth * 0.052, 0x131d27);
-  }
-  addPaintedBox(parts, width * 0.375, height * 0.64, depth * 0.016, doorX, 0, front + depth * 0.031, 0x4b6471);
-  addPaintedBox(parts, width * 0.34, height * 0.105, depth * 0.013, doorX, height * 0.205, front + depth * 0.016, 0x202b37);
-  addNightShiftStencil(parts, "SERVICE", width * 0.008, doorX, height * 0.205, front + depth * 0.007, -1);
-  addPaintedBox(parts, width * 0.062, height * 0.13, depth * 0.025,
-    doorX - width * 0.13, -height * 0.06, front + depth * 0.016, 0x71818a);
-  addPaintedBox(parts, width * 0.043, height * 0.041, depth * 0.012,
-    doorX - width * 0.13, -height * 0.06, front + depth * 0.007, 0x27343f);
-  // Door hinge knuckles and upper drip-edge molding stay strictly inside the housing box.
-  for (const hingeY of [-0.18, 0.16]) {
-    addPaintedBox(parts, width * 0.022, height * 0.075, depth * 0.022,
-      doorX + width * 0.195, hingeY * height, front + depth * 0.022, 0x7b8c96);
-  }
-  addPaintedBox(parts, width * 0.996, height * 0.032, depth * 0.996, 0, height * 0.482, 0, 0x8094a0);
-
-  for (let slat = -3; slat <= 3; slat++) {
-    addPaintedBox(parts, width * 0.371, height * 0.037, depth * 0.032,
-      ventX, slat * height * 0.075, front + depth * 0.028, slat % 2 ? 0x49606c : 0x627682);
-  }
-  // Front plinth kickplate hazard dashes & upper soffit bracket ribs (strictly inside housing box).
-  for (let dash = -2; dash <= 2; dash++) {
-    addPaintedBox(parts, width * 0.11, height * 0.068, depth * 0.014,
-      dash * width * 0.18, -height * 0.44, front + depth * 0.012, dash % 2 === 0 ? 0xb88f4c : 0x1a2430);
-  }
-  addPaintedBox(parts, width * 0.39, height * 0.042, depth * 0.038,
-    ventX, height * 0.36, front + depth * 0.026, 0x7b8f9b);
-  for (const side of [-1, 1]) {
-    const x = side * width * 0.467;
-    addPaintedBox(parts, width * 0.057, height * 0.79, depth * 0.13, x, 0, front + depth * 0.075, 0x72848d);
-    addPaintedBox(parts, width * 0.058, height * 0.19, depth * 0.093,
-      x, -height * 0.29, front + depth * 0.049, 0xa78851);
-    addPaintedBox(parts, width * 0.046, height * 0.73, depth * 0.54, x, 0, depth * 0.041, 0x435967);
-    for (const railY of [-0.24, 0.24]) {
-      addPaintedBox(parts, width * 0.048, height * 0.065, depth * 0.55,
-        side * width * 0.473, railY * height, depth * 0.045, 0x72848d);
-    }
-    // Recessed side electrical junction meter box + vertical conduit runs (strictly within +-width/2).
-    addPaintedBox(parts, width * 0.034, height * 0.22, depth * 0.18,
-      side * width * 0.481, height * 0.04, depth * 0.06, 0x263544);
-    addPaintedBox(parts, width * 0.016, height * 0.14, depth * 0.12,
-      side * width * 0.491, height * 0.04, depth * 0.06, 0x7c909c);
-    addPaintedBox(parts, width * 0.022, height * 0.62, depth * 0.032,
-      side * width * 0.486, -height * 0.06, -depth * 0.10, 0x5c717f);
-    addPaintedBox(parts, width * 0.064, height * 0.77, depth * 0.11, x, 0, depth * 0.43, 0x687c87);
-  }
-  return parts;
-}
-
-/** @param {{ width: number, height: number, depth: number }} size */
-function buildEdgeBaffle({ width, height, depth }) {
-  const length = Math.max(width, depth);
-  const thickness = Math.min(width, depth);
-  const parts = [colorGeometry(new RoundedBoxGeometry(length * 0.962, height * 0.89, thickness * 0.77, 1, 0.095), 0x172432)];
-  addPaintedBox(parts, length * 0.988, height * 0.19, thickness * 0.91, 0, -height * 0.40, 0, 0x141c25);
-  addPaintedBox(parts, length * 0.988, height * 0.16, thickness, 0, height * 0.42, 0, 0x71828b);
-  for (const face of [-1, 1]) {
-    for (const bay of [-1, 0, 1]) {
-      addPaintedBox(parts, length * 0.251, height * 0.42, thickness * 0.10,
-        bay * length * 0.28, -height * 0.01, face * thickness * 0.385, 0x0c141e);
-      addPaintedBox(parts, length * 0.25, height * 0.055, thickness * 0.14,
-        bay * length * 0.28, height * 0.19, face * thickness * 0.423, 0x657984);
-    }
-    for (const end of [-1, 1]) {
-      const x = end * length * 0.452;
-      addPaintedBox(parts, length * 0.080, height * 0.72, thickness * 0.13,
-        x, 0, face * thickness * 0.429, 0x4f626f);
-      addPaintedBox(parts, length * 0.056, height * 0.14, thickness * 0.036,
-        x, height * 0.17, face * thickness * 0.482, 0xd4a456);
-      addPaintedBox(parts, length * 0.056, height * 0.14, thickness * 0.036,
-        x, -height * 0.05, face * thickness * 0.482, 0x1a222d);
-      addPaintedBox(parts, length * 0.056, height * 0.12, thickness * 0.036,
-        x, -height * 0.24, face * thickness * 0.482, 0xd4a456);
-    }
-  }
-  // Top anchor bolts & flange ribs stay enclosed within the baffle collider.
-  for (const bolt of [-0.42, -0.14, 0.14, 0.42]) {
-    addPaintedBox(parts, length * 0.028, height * 0.035, thickness * 0.62,
-      bolt * length, height * 0.48, 0, 0x8ea0ab);
-  }
-  if (width < depth) {
-    for (const part of parts) part.rotateY(Math.PI / 2);
-  }
-  return parts;
-}
-
-/**
- * Replaces the plain casing meshes after collider registration. All detail lives inside the
- * dimensions of those boxes, leaving the spawn deck surfaces and open roof edge unobstructed.
- * @param {THREE.Group} root
- * @param {THREE.Mesh<THREE.BoxGeometry, THREE.Material>[]} supports
- * @param {THREE.Mesh<THREE.BoxGeometry, THREE.Material>[]} baffles
- * @param {THREE.Material} material
- */
-export function createNightShiftPerimeter(root, supports, baffles, material) {
-  const parts = [];
-  for (const { shells, build } of [
-    { shells: supports, build: buildServiceHousing },
-    { shells: baffles, build: buildEdgeBaffle },
-  ]) {
-    for (const shell of shells) {
-      shell.updateMatrix();
-      for (const part of build(shell.geometry.parameters)) {
-        const geometry = part.index ? part.toNonIndexed() : part;
-        if (geometry !== part) part.dispose();
-        parts.push(geometry.applyMatrix4(shell.matrix));
-      }
-      root.remove(shell);
-    }
-  }
-  const mesh = new THREE.Mesh(mergeOwnedGeometries(parts), material);
-  mesh.name = "night-shift-perimeter-casings";
-  mesh.receiveShadow = true;
-  root.add(mesh);
-  return {
-    dispose() {
-      root.remove(mesh);
-      mesh.geometry.dispose();
-    },
-  };
-}
-
 /**
  * A dot-matrix neon marquee built into the tower fascia, below the driving surface.
  * Bridges orthogonal AND diagonal stroke neighbors so curved/slanted letters ("S", "G", "N")
@@ -1352,7 +1219,7 @@ const CLUB_WASH_FRAGMENT = /* glsl */ `
 `;
 
 const ROOF_MARKING_PAINT = 0xa59c85;
-const STAGE_LANE_OFFSET = 3.52;
+const STAGE_LANE_OFFSET = 3.02;
 
 function stageLaneColor(x) {
   return x < 0 ? NIGHT_SHIFT_NEON_COLORS.cyan : NIGHT_SHIFT_NEON_COLORS.violet;
@@ -1435,7 +1302,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       const x = ramp.x + side * STAGE_LANE_OFFSET;
       addRampLaneStripe(lights, ramp, x, accent, side === uphill ? 0 : ramp.sideEntry.endSegment);
       addPaintedBox(lights, 0.13, 0.012, 3.8, x, stageTop + 0.023, ramp.crestZ + uphill * 1.9, accent);
-      addPaintedBox(lights, 0.13, 0.012, 2.6, x, stageTop + 0.023, ramp.crestZ + uphill * 9.8, accent);
+      addPaintedBox(lights, 0.13, 0.012, 2.6, x, stageTop + 0.023, -ramp.crestZ - uphill * 2.2, accent);
     }
     // Follow the open entry perimeter with short reflective paint strokes.
     const bendZ = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment / (ramp.heights.length - 1);
@@ -1581,6 +1448,12 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     const soffitY = deck.y - deck.height / 2;
     const halfW = deck.width / 2;
     const halfD = deck.depth / 2;
+
+    // Flush roof anchors leave a clear path below the floating deck.
+    for (const side of [-1, 1]) {
+      placeOnDeck(0.86, 0.06, 1.2, side * 1.8, 0.03, 0, 0x334252);
+      placeOnDeck(0.52, 0.02, 0.8, side * 1.8, 0.07, 0, 0x43cfd8, lights);
+    }
 
     // Front launch lip + flush side/rear steel deck-edge coping frames (zero snag above lipY + 0.025).
     placeOnDeck(deck.width - 0.24, 0.019, 0.36, 0, lipY + 0.012, -(halfD - 0.18), steel);
@@ -1732,16 +1605,16 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       }
     }
 
-    // Flush touring stage-edge coping rails around the 12m x 12m top perimeter (strictly < 3.43).
+    // Flush touring stage-edge coping rails around the top perimeter (strictly < 3.43).
     for (const side of [-1, 1]) {
-      const x = stage.x + side * 5.69;
-      addPaintedBox(hardware, 0.24, 0.014, 11.72, stage.x + side * 5.84, stageTop + 0.011, stage.z, 0x4d5c6c);
-      addPaintedBox(hardware, 11.72, 0.014, 0.24, stage.x, stageTop + 0.011, stage.z + side * 5.84, 0x4d5c6c);
+      const x = stage.x + side * (stage.width / 2 - 0.31);
+      addPaintedBox(hardware, 0.24, 0.014, stage.depth - 0.28, stage.x + side * (stage.width / 2 - 0.16), stageTop + 0.011, stage.z, 0x4d5c6c);
+      addPaintedBox(hardware, stage.width - 0.28, 0.014, 0.24, stage.x, stageTop + 0.011, stage.z + side * (stage.depth / 2 - 0.16), 0x4d5c6c);
       addPaintedBox(lights, 0.063, 0.012, 7.5, x, stageTop + 0.018, stage.z, accent);
       for (const end of [-1, 1]) {
         // Corner tie-down plates + inner landing brackets framing the stage without covering its center.
         addPaintedBox(hardware, 0.56, 0.016, 0.56,
-          stage.x + side * 5.64, stageTop + 0.013, stage.z + end * 5.64, 0x67798a);
+          stage.x + side * (stage.width / 2 - 0.36), stageTop + 0.013, stage.z + end * (stage.depth / 2 - 0.36), 0x67798a);
         addPaintedBox(hardware, 1.24, 0.014, 0.12,
           stage.x + side * 2.85, stageTop + 0.016, stage.z + end * 2.8, steel);
         addPaintedBox(hardware, 0.12, 0.014, 1.24,
@@ -1947,7 +1820,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     const accent = stageLaneColor(stage.x);
     const alt = stage.x < 0 ? NIGHT_SHIFT_NEON_COLORS.blue : NIGHT_SHIFT_NEON_COLORS.pink;
     for (const side of [-1, 1]) {
-      for (const offset of [-4.6, -2.75, 2.75, 4.6]) {
+      for (const offset of [-4.2, -2.75, 2.75, 4.2]) {
         stageTileSpecs.push({
           x: stage.x + side * (STAGE_LANE_OFFSET + 0.44),
           y: stageTop + 0.019,

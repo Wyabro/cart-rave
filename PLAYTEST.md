@@ -7,6 +7,8 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 ## Group the next review by setup
 
+**Wave 1** — Play Night Shift Blue Light. Check the spawn, ramp descent, vents and corner hits. Challenge a bot inside the circle and check that it returns after a hit. In Produce Problems, check matches 2 and 5 and the elevator before match 4. Repeat Blue Light with a second PC and compare scores after a host change.
+
 **GAME-15** — In Solo, turn and hop at speed. Check for one short dodge and rear wheel sparks. Hold boost through the chime. Release to fire. Repeat with a straight hop. In Friends, repeat after a host change and compare both screens. See [driving checks](docs/planning/drift.md).
 
 1. **One PC with a controller.** Start with [Session H](#h--shift-cups). Highlight **Solo**, select **Shift Cups**, and use the break room locker. Check the five matches, Kevin’s accusation and Gary’s three phases. Check the [locker goals](#locker-checks--custom-01) after a restart.

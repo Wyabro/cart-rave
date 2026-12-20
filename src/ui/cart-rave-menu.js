@@ -32,7 +32,8 @@ import { togglePostFx, applyQualityTier } from "./graphicsToggles.js";
 import { setAllAudioMuted, setMusicGainValue, setSfxSliderVolume, setVoiceSliderVolume } from "./audioControls.js";
 import { playUiClick } from "../sfxSynth.js";
 import {
-  enableControllerRumble,
+  testControllerRumble,
+  setControllerRumbleStrength,
   getControllerRumbleStatus,
   isControllerRumbleEnabled,
   onControllerRumbleStatusChange,
@@ -349,6 +350,9 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     howtoMenuBtn?.querySelector(".cr-btn-label") ?? null
   );
   const settingsMuteBtn = $("cr-settings-mute-btn");
+  const settingsRumbleStrength = /** @type {HTMLInputElement|null} */ ($("cr-settings-rumble-strength"));
+  const settingsRumbleValue = $("cr-settings-rumble-value");
+  const settingsRumbleTest = /** @type {HTMLButtonElement|null} */ ($("cr-settings-rumble-test"));
   const settingsRumbleBtn = $("cr-settings-rumble-btn");
   const settingsRumbleStatus = $("cr-settings-rumble-status");
   const settingsVolFill = $("cr-settings-vol-fill");
@@ -1416,6 +1420,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   // ─── Settings overlay screen ───────────────────────────────────────────────
 
+  let rumblePoll;
   function openSettingsScreen() {
     if (!settingsScreen) return;
     const phase = getRoundState().phase;
@@ -1423,6 +1428,15 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     syncSettingsAudioUi();
     updateSettingsControlsUI();
     syncSettingsRumbleUi();
+    // Some pads only become visible after the first input in a focused window.
+    clearInterval(rumblePoll);
+    rumblePoll = setInterval(() => {
+      const status = getControllerRumbleStatus();
+      if (status.kind !== lastRumbleKind || status.name !== lastRumbleName) {
+        syncSettingsRumbleUi(status);
+        if (status.kind === "hid-permission") void refreshControllerRumbleCapability();
+      }
+    }, 500);
     void refreshControllerRumbleCapability();
     captureOverlayOpener();
     settingsScreen.style.display = 'flex';
@@ -1439,6 +1453,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   function closeSettingsScreen() {
+    clearInterval(rumblePoll);
     if (!settingsScreen) return;
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
@@ -1529,26 +1544,36 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     }
   }
 
-  /** Keeps the Settings rumble control honest about the connected controller path. */
-  function syncSettingsRumbleUi(status = getControllerRumbleStatus()) {
+  let lastRumbleKind = "";
+  let lastRumbleName = "";
+  let testingRumble = false;
+  function syncSettingsRumbleUi(status = getControllerRumbleStatus(), message = "") {
     if (!settingsRumbleBtn || !settingsRumbleStatus) return;
-    const enabled = status.enabled && isControllerRumbleEnabled();
-    const copy = {
-      standard: enabled ? ["ON", "STANDARD RUMBLE READY"] : ["ENABLE", "STANDARD RUMBLE READY"],
-      "hid-ready": enabled ? ["ON", "PS5 USB READY"] : ["ENABLE", "PS5 USB READY"],
-      "hid-permission": ["ENABLE", "PS5 USB — PERMISSION REQUIRED"],
-      disconnected: ["CONNECT", "CONNECT A CONTROLLER"],
-      unsupported: ["UNSUPPORTED", "RUMBLE UNSUPPORTED"],
-    }[status.kind];
-    const [label, detail] = copy;
-    const unavailable = status.kind === "disconnected" || status.kind === "unsupported";
+    lastRumbleKind = status.kind;
+    lastRumbleName = status.name;
+    const { enabled, strength, name, kind } = status;
+    const detail = {
+      standard: "CONNECTED",
+      "hid-ready": "CONNECTED · USB",
+      "hid-permission": enabled ? "TEST TO ALLOW USB ACCESS" : "CONNECTED",
+      disconnected: "NO CONTROLLER DETECTED · PRESS A PAD BUTTON",
+      unsupported: "CONNECTED · VIBRATION UNAVAILABLE",
+    }[kind];
     const labelEl = settingsRumbleBtn.querySelector(".cr-btn-label");
-    if (labelEl) labelEl.textContent = label;
-    settingsRumbleStatus.textContent = detail;
-    settingsRumbleBtn.disabled = unavailable;
+    if (labelEl) labelEl.textContent = enabled ? "ON" : "OFF";
+    settingsRumbleStatus.textContent = [name, message || detail].filter(Boolean).join(" · ");
+    settingsRumbleBtn.disabled = false;
     settingsRumbleBtn.setAttribute("aria-pressed", String(enabled));
-    settingsRumbleBtn.setAttribute("aria-label", unavailable ? detail : `${label} controller rumble`);
+    settingsRumbleBtn.setAttribute("aria-label", "Controller vibration");
     settingsRumbleBtn.classList.toggle("cr-btn--gfx-off", !enabled);
+    if (settingsRumbleStrength) {
+      settingsRumbleStrength.value = String(strength);
+      settingsRumbleStrength.disabled = !enabled;
+    }
+    if (settingsRumbleValue) settingsRumbleValue.textContent = strength + "%";
+    if (settingsRumbleTest) {
+      settingsRumbleTest.disabled = !enabled || !strength || kind === "disconnected" || kind === "unsupported";
+    }
   }
 
   /**
@@ -1657,13 +1682,36 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
         }
       });
     }
-    settingsRumbleBtn?.addEventListener("click", async () => {
-      if (isControllerRumbleEnabled()) {
-        setControllerRumbleEnabled(false);
-        return;
+    settingsRumbleBtn?.addEventListener("click", () => {
+      setControllerRumbleEnabled(!isControllerRumbleEnabled());
+    });
+    settingsRumbleStrength?.addEventListener("input", () => {
+      setControllerRumbleStrength(settingsRumbleStrength.valueAsNumber);
+    });
+    // The menu sends synthetic arrow keys for the D-pad. Native range inputs ignore those.
+    settingsRumbleStrength?.addEventListener("keydown", (event) => {
+      if (settingsRumbleStrength.disabled || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      settingsRumbleStrength.valueAsNumber += event.key === "ArrowLeft" ? -5 : 5;
+      settingsRumbleStrength.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    wireMenuPressFeedback(settingsRumbleTest);
+    settingsRumbleTest?.addEventListener("click", async () => {
+      if (testingRumble) return;
+      testingRumble = true;
+      try {
+        const before = getControllerRumbleStatus();
+        const { ok, status } = await testControllerRumble();
+        if (status.name !== before.name || !status.enabled || !status.strength) return;
+        if (status.kind === "hid-permission") {
+          syncSettingsRumbleUi(status, "USB ACCESS UNAVAILABLE · TEST TO RETRY");
+          return;
+        }
+        if (!status.path) return;
+        syncSettingsRumbleUi(status, ok ? "TEST SENT" : "TEST FAILED");
+      } finally {
+        testingRumble = false;
       }
-      const result = await enableControllerRumble();
-      syncSettingsRumbleUi(result.status);
     });
     onControllerRumbleStatusChange((status) => {
       if (settingsScreen?.style.display === "flex") syncSettingsRumbleUi(status);

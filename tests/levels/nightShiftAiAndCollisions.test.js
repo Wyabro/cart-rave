@@ -24,14 +24,18 @@ afterEach(() => {
 });
 
 describe("Night Shift square-arena AI & obstacle physics", () => {
-  it("activates square-arena mode with box keep-outs for plinths and spawn supports", () => {
+  it("activates square-arena mode with box keep-outs for plinths only", () => {
     const hazards = getNightShiftBlockoutHazards();
     setLevelHazards(hazards);
 
     expect(isSquareArenaActive()).toBe(true);
     expect(hazards.arenaHalf).toBe(36);
-    // 2 plinths + 4 corner spawn supports (flanking props removed)
-    expect(hazards.boxKeepOuts).toHaveLength(6);
+    expect(hazards.boxKeepOuts).toHaveLength(2);
+    for (const x of [-29.7, 29.7]) {
+      for (const z of [-29.7, 29.7]) {
+        expect(computeWallKeepOutBounce(x, z, 5, 5, 0.8)).toBeNull();
+      }
+    }
   });
 
   it("clamps targets inside the safe square roof and pushes them out of solid plinths", () => {
@@ -42,9 +46,9 @@ describe("Night Shift square-arena AI & obstacle physics", () => {
     expect(Math.abs(rim.x)).toBeLessThanOrEqual(31);
     expect(Math.abs(rim.z)).toBeLessThanOrEqual(31);
 
-    // Inside west plinth (x=-23, z=0, hx=6, hz=6) → pushed outside
+    // Inside west plinth (x=-23, z=0, hx=5, hz=5) → pushed outside
     const pushed = clampSquareArenaAiTarget(-23, 0, false);
-    const insidePlinth = Math.abs(pushed.x - -23) < 6 && Math.abs(pushed.z) < 6;
+    const insidePlinth = Math.abs(pushed.x - -23) < 5 && Math.abs(pushed.z) < 5;
     expect(insidePlinth).toBe(false);
 
     // allowHighRoof keeps chase target on the elevated deck
@@ -55,7 +59,7 @@ describe("Night Shift square-arena AI & obstacle physics", () => {
   it("steers ground carts around plinths but ignores plinths when elevated on the high roof", () => {
     setLevelHazards(getNightShiftBlockoutHazards());
 
-    // Ground cart heading straight into west plinth face at x=-17
+    // Ground cart heading straight into west plinth face at x=-18
     const groundDir = new THREE.Vector3(-1, 0, 0);
     applyBoxKeepOutAvoidance(-15.5, 1.0, 0.8, groundDir, -30, 4);
     expect(groundDir.x).toBeGreaterThan(-0.95);
@@ -71,7 +75,7 @@ describe("Night Shift square-arena AI & obstacle physics", () => {
   it("applies wall keep-out bounce against plinths on the ground, never on top of the high roof", () => {
     setLevelHazards(getNightShiftBlockoutHazards());
 
-    const groundBounce = computeWallKeepOutBounce(-16.4, 0, -5, 0, 0.8);
+    const groundBounce = computeWallKeepOutBounce(-17.4, 0, -5, 0, 0.8);
     expect(groundBounce).not.toBeNull();
     expect(groundBounce.outX).toBeGreaterThan(0.9);
     expect(groundBounce.isBox).toBe(true);
@@ -103,7 +107,7 @@ describe("Night Shift square-arena AI & obstacle physics", () => {
     expect(boostSegmentExitsSquareArena(0, -10, 0, -2, 0.8)).toBe(false);
     // Boost off the north edge
     expect(boostSegmentExitsSquareArena(0, 30, 0, 37, 0.8)).toBe(true);
-    // Ground boost straight through west plinth (x=-23 ± 6)
+    // Ground boost straight through west plinth (x=-23 ± 5)
     expect(boostSegmentExitsSquareArena(-14, 0, -26, 0, 0.8)).toBe(true);
     // Elevated boost across the west high roof (y=4.1 > maxY) is clear
     expect(boostSegmentExitsSquareArena(-20, 0, -26, 0, 4.1)).toBe(false);

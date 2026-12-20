@@ -9,6 +9,8 @@ Use the [numbered work order](TASKS.md#next), [human tests](PLAYTEST.md) and [St
 
 ## Release scope
 
+**Wave 1** — [Blue Light, Night Shift and input changes](docs/planning/post-playtest-wave1.md) join GAME-15 for local review. Keep [PRES-028](docs/planning/presentation-integration.md) runtime fixes for the presentation work.
+
 **GAME-15** — The approved turning hop and manual boost are in the local game. See [driving checks](docs/planning/drift.md) for the remaining multiplayer checks.
 
 - **Commit to 1.0** — Six polished arenas, three modes in Solo and friends rooms, Solo Shift Cups with mastery unlocks, controller support throughout, custom baskets, saved settings, Steam invites and a short playable introduction.

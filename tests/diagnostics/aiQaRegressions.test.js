@@ -50,6 +50,7 @@ function makeFakeNpc({ x = 14, y = 0.6, z = 0, vx = 0, vz = 0 } = {}) {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   setLevelHazards(null);
   setAiDeliveryTarget(null);
   setAiZoneObjective(null);
@@ -120,6 +121,20 @@ describe("Checkout Rush pursuit", () => {
 });
 
 describe("Classic NPC rim recovery", () => {
+  it("steers around all four Storerooms holes instead of aiming at its current position", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.25);
+    const squareHoles = [20, -20].flatMap(x => [20, -20].map(z => ({ x, z })));
+    setLevelHazards({ squareHoles, arenaHalf: 38, half: 4.25, avoidMargin: 3, influenceBand: 2 });
+    for (const { x, z } of squareHoles) {
+      const npc = makeFakeNpc({ x: Math.sign(x) * 32, z });
+      npc.aiNextDecisionMs = 0;
+      setAiZoneObjective(() => ({ count: 3, zoneX: Math.sign(x) * 8, zoneZ: z }));
+      sampleAxis(npc);
+      expect(Math.abs(npc._aiWorkingTarget.z - z)).toBeGreaterThan(7.25);
+      expect(Math.abs(npc._aiWorkingTarget.x)).toBeGreaterThan(27.25);
+    }
+  });
+
   it("brakes on Cart Rave before the lip only while facing out", () => {
     const npc = makeFakeNpc({ x: 0, z: -23, vz: -8 });
     npc.aiTarget = { x: 0, z: -12 };
@@ -128,11 +143,55 @@ describe("Classic NPC rim recovery", () => {
     expect(sampleAxis(npc).forward).toBeGreaterThan(0);
   });
 
-  it("keeps the original braking window in Blue Light", () => {
+  it("does not apply Classic rim braking outside the Blue Light approach", () => {
+    setAiZoneObjective(() => ({ count: 3, zoneX: 0, zoneZ: -8 }));
+    const npc = makeFakeNpc({ x: 0, z: -23, vz: -8 });
+    npc.aiTarget = { x: 0, z: -8 };
+    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+  });
+
+  it("brakes when moving away from a nearby Blue Light circle at speed", () => {
     setAiZoneObjective(() => ({ count: 3, zoneX: 0, zoneZ: -12 }));
     const npc = makeFakeNpc({ x: 0, z: -23, vz: -8 });
     npc.aiTarget = { x: 0, z: -12 };
-    expect(sampleAxis(npc).forward).toBeGreaterThan(0);
+    expect(sampleAxis(npc).forward).toBeLessThan(0);
+  });
+
+  it("holds a quiet scoring position past the stuck timeout", () => {
+    setAiZoneObjective(() => ({ count: 3, zoneX: 0, zoneZ: -12 }));
+    const npc = makeFakeNpc({ x: 0, z: -10 });
+    npc.aiTarget = { x: 0, z: -12, aiDriveIntent: "patrol" };
+    npc.aiLastProgressMs = -10000;
+    expect(sampleAxis(npc).forward).toBe(0);
+  });
+
+  it("ends a defensive run before momentum carries the cart past the rim", () => {
+    setAiZoneObjective(() => ({ count: 3, zoneX: 0, zoneZ: -12 }));
+    const npc = makeFakeNpc({ x: 0, z: -16.3, vz: -8.5 });
+    npc.aiTarget = { x: 0, z: -19, defending: true, zoneIndex: 0 };
+    expect(sampleAxis(npc).forward).toBeLessThan(0);
+  });
+
+  it("reconsiders a defensive chase on the next tick after a knockback", () => {
+    setAiZoneObjective(() => ({ count: 3, index: 0, zoneX: 0, zoneZ: -12 }));
+    const npc = makeFakeNpc({ x: 0, z: -21 });
+    npc.aiTarget = { x: 1, z: -18, defending: true, zoneIndex: 0 };
+    sampleAxis(npc);
+    expect(npc.aiNextDecisionMs).toBe(1000);
+    sampleAxis(npc);
+    expect(npc.aiTarget.defending).toBeFalsy();
+    expect(npc.aiTarget.z).toBeCloseTo(-12);
+  });
+
+  it("drops the previous zone target as soon as the announced circle opens", () => {
+    setAiZoneObjective(() => ({ count: 3, index: 1, zoneX: 12, zoneZ: 0 }));
+    const npc = makeFakeNpc({ x: 0, z: -12 });
+    npc.aiTarget = { x: 11, z: 0, preview: true, zoneIndex: 0, zoneHold: true };
+    sampleAxis(npc);
+    expect(npc.aiNextDecisionMs).toBe(1000);
+    sampleAxis(npc);
+    expect(npc.aiTarget.zoneIndex).toBe(1);
+    expect(npc.aiTarget.preview).toBeFalsy();
   });
 
   it("brakes before reaching the Sundial posts only in Classic", () => {
