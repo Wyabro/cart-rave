@@ -45,6 +45,31 @@ describe("boost meter late binding", () => {
     expect(document.querySelector(".hud-boost").style.display).toBe("flex");
   });
 
+  it("uses the live charge for the Versus arc, number and drift label", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(2000);
+    try {
+      const cart = { isChargingBoost: true, driftEnabled: true, boostChargeStartedAtMs: 1250, driftUntilMs: 2200 };
+      HUD.init({
+        detectGameMode: () => "solo",
+        getIsTouchDevice: () => false,
+        getBoostChargeCfg: () => BOOST_CFG,
+        getLocalCart: () => cart,
+      });
+      const update = () => HUD.update({ roundState: RUNNING, netSlots: [], menuVisible: false });
+      const gauge = document.querySelector(".hud-boost");
+      update();
+      expect(gauge.style.getPropertyValue("--charge-arc")).toBe("90deg");
+      expect(gauge.querySelector(".hud-boost-value").textContent).toBe("50");
+      expect(gauge.querySelector(".hud-boost-label").textContent).toBe("DRIFT");
+      clock.mockReturnValue(2750);
+      update();
+      expect(gauge.style.getPropertyValue("--charge-arc")).toBe("180deg");
+      expect(gauge.querySelector(".hud-boost-label").textContent).toBe("RELEASE");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("stays hidden when a caller freezes the stub by value", () => {
     let localCartForConnId = () => null;
 
