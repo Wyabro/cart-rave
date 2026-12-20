@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { createCupActor, replacesCargo } from "../carts/cupCast.js";
 import { buildCart } from "../carts/cart.js";
 import { applyCartPattern } from "../carts/cartPatterns.js";
+import { renderPatternSamples } from "./patternSamples.js";
 import {
   resetRaveGltfCartVisualState,
   setEmissiveTrimMul,
@@ -375,9 +376,9 @@ export class CartPreview {
     this._stageGroup = new THREE.Group();
     const groundGeo = new THREE.CircleGeometry(1.85, 48);
     const groundMat = new THREE.MeshStandardMaterial({
-      color: 0x0a0612,
+      color: 0x202d49,
       metalness: 0.15,
-      roughness: 0.94,
+      roughness: 0.48,
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI / 2;
@@ -396,9 +397,8 @@ export class CartPreview {
     shadowDisk.position.y = 0.008;
     shadowDisk.renderOrder = 1;
     this._stageGroup.add(shadowDisk);
-    if (this._locker) {
-      groundMat.color.setHex(0x38364f);
-      groundMat.roughness = .48;
+    // Both menu previews use the same turntable and lighting.
+    {
       const layer = (geo, material, height) => {
         const ring = new THREE.Mesh(geo, material);
         ring.position.y = height;
@@ -596,14 +596,13 @@ export class CartPreview {
   }
 
   /**
-   * Matches the close, readable pose used by the Sunglasses customization tab.
-   * Kept as a named pose so menu art and the tab cannot silently drift apart.
+   * Frame the cart and the turntable together on the main menu.
    *
    * @param {{ animate?: boolean }} [options]
    */
   setHeroPose(options = {}) {
     this.setAutoRotate(false);
-    this.setZoom(1.35, options);
+    this.setZoom(1.21, options);
   }
 
   /**
@@ -1105,6 +1104,14 @@ export class CartPreview {
     if (import.meta.env?.DEV) {
       console.debug("[CartPreview] setSunglassesStyle:", styleId, "→", this._sunglassesStyle, "rebuild=", rebuild);
     }
+  }
+
+  patternSamples(hex) {
+    if (!this.renderer) return [];
+    if (this._samples?.hex !== hex) {
+      this._samples = { hex, tiles:renderPatternSamples(this.renderer, hex) };
+    }
+    return this._samples.tiles;
   }
 
   resetTurntable() {
