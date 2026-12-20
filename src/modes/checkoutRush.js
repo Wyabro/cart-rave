@@ -38,14 +38,13 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
    * }>} */
   const bags = homes.map(home => ({
     home, spot: home, x: home.x, z: home.z, owner: -1, former: -1, stolen: false, leaderDrop: false,
-    ready: 0, fromX: 0, fromZ: 0,
+    ready: 0, fromX: 0, fromZ: 0, special: "", pineapple: false, saleEnds: 0, prize: 1,
   }));
   // One stable token retains its identity through spills, theft and delivery.
   const special = SPECIAL_LABELS.has(trial) ? bags[1] : null;
   if (special) {
     const spot = { x: -13, z: -6 };
-    Object.assign(special, spot, { home: spot, spot, special: trial, pineapple: trial === "pineapple",
-      saleEnds: 0, prize: 1 });
+    Object.assign(special, spot, { home: spot, spot, special: trial, pineapple: trial === "pineapple" });
   }
   /** @type {Array<{
    *   receipt: {values: number[], points: number, time: number} | null,
@@ -54,7 +53,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
    *   vx: number, vz: number, message: string, until: number, cue: string
    * }>} */
   const slots = Array.from({ length: 4 }, () => ({
-    receipt: null, steal: null, delivered: false,
+    receipt: null, steal: null, delivered: false, atGate: false,
     load: 0, pos: null, vx: 0, vz: 0, message: "", until: 0, cue: "",
   }));
   const cutoff = { x: 0, z: 0, intercept: true };
