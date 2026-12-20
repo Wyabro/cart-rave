@@ -4,7 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
 const [style = "samples", width = "1600", height = "900", mode] = process.argv.slice(2);
-assert.ok(["lane","market","samples","locked"].includes(style) && /^\d+$/.test(width));
+assert.ok(["lane","market","samples","locked","arena"].includes(style) && /^\d+$/.test(width));
 const out = ".diag-captures/menu/" + width;
 await mkdir(out, {recursive:true});
 const server = await createServer({server:{host:"127.0.0.1",port:0,open:false,hmr:false}});
@@ -38,9 +38,21 @@ try {
   await go(style === "locked" ? "&devUnlocks=off" : "");
   await page.waitForFunction(()=>window.__cartRaveBootstrapped && !document.getElementById("cr-boot-splash"));
   await page.focus("#cr-solo");
+  if (style === "arena") await page.waitForSelector("#cr-root.cr-root--attract");
   if (+width > 1024) await page.waitForSelector("#cr-menu-cart-holder:not(.cr-cart-preview-loading) canvas");
+  if (style === "arena" && +width > 1024) await page.waitForSelector("#cr-title-3d-host canvas");
   await page.waitForTimeout(1300);
   await shot("main");
+  if (style === "arena" && +width > 1024) {
+    await page.focus('[data-cmd="customize"]');
+    await shot("customize");
+    await page.focus("#cr-solo");
+    await click("#cr-arena-next");
+    await page.waitForTimeout(2600);
+    await shot("next");
+    await click("#cr-arena-prev");
+    await page.waitForTimeout(1600);
+  }
   await click('[data-cmd="customize"]');
   await page.waitForSelector("#cr-customize-cart-holder:not(.cr-cart-preview-loading) canvas");
   await shot("paint");
@@ -48,6 +60,9 @@ try {
   await click('[data-item="dots"]');
   await page.waitForTimeout(550);
   await shot("patterns");
+  if (style === "arena") {
+    assert.equal(await page.locator("#cr-root .cr-content").evaluate(e=>getComputedStyle(e).opacity),"0");
+  }
   if (style === "locked") {
     assert.ok(await page.locator("#cr-customize-pattern-row .lk-lock").count());
     await click("#cr-customize-pattern-row button:has(.lk-lock) >> nth=0");

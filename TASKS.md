@@ -8,7 +8,7 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 ### Current work
 
-**UI-24-25 · Review · Codex + Wyatt.** [Compare Fast Lane and Store 128](docs/planning/menu-study.md). Local branch only. Nine shader samples, two developer menu options and 36 desktop and phone captures. Build, 3,614 tests, replays and virtual controller check passed. Wyatt chooses a direction. Physical pad and independent review open.
+**UI-24-25 · Review · Codex + Wyatt.** [Option C with attract mode](docs/planning/menu-study.md). Local only. 20 s video, desktop and phone comparisons, 3D logo and painted samples. Build, 3,614 tests, replays and virtual pad passed. Wyatt reviews C. Physical pad and independent review open.
 
 **PLAYTEST-01.** Start with the [Windows build](docs/planning/windows-playtest.md) and [grouped checks](PLAYTEST.md#group-the-next-review-by-setup). Review [Produce Problems and Gary](PLAYTEST.md#h--shift-cups) before starting CAMP-06. [Completed work and earlier branch results](docs/planning/tasks-archive.md#windows-playtest--december-19-2026) are archived.
 

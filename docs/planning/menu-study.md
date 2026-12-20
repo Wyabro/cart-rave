@@ -1,12 +1,14 @@
 # UI-24-25 · Menu art review
 
-Open [the local capture viewer](../../.diag-captures/menu/review.html) in the study worktree. Use the arrows to change screens. Select a screenshot for full size. The original views are available below each pair when captured.
+Watch [Option C in motion](../../.diag-captures/menu/arena.mp4). Open [the comparison viewer](../../.diag-captures/menu/arena.html) in the study worktree. Choose the original, A or B for comparison. Use the arrows to change screens. Select a screenshot for full size.
 
 ## Decision for Wyatt
 
 1. **A · Fast Lane** puts a big cart between the command list and Solo controls. The blue stripe carries the cart number. Lime marks the current action. The Staff Board becomes a two-column roster. Results use a score sheet beside the live podium.
 2. **B · Store 128** puts a numbered price list beside a live display turntable. Dark green locker doors, hanging staff passes, punched places and a torn receipt connect the screens. The preview stays on the right when you enter the Locker on desktop.
-3. **Recommendation**. Pick B for the store identity. Compare the red active row on the schedule with A's lime row. A makes the next round easier to spot. B gives the Staff Board and Time Card more distinct purposes. Both options keep the existing button labels and player data.
+3. **C · Live arena** keeps the moving arena in the center. The original 3D logo stays above the command list. A gold pointer marks the current action. The preview grows when Customize has focus. The Locker keeps the arena behind the turntable and places the controls over a dark edge. Reduced motion keeps the existing static camera and flat logo.
+
+Review C first. Wyatt wanted to keep the feel of attract mode. A and B covered the arena with graphics. Check the transition from Solo to Customize and back. Check the light on Sundial Station against the darker Storerooms view.
 
 ## What the original screens show
 
@@ -20,11 +22,13 @@ Open [the local capture viewer](../../.diag-captures/menu/review.html) in the st
 
 ## How to reproduce
 
-Run `npm run dev` in the study worktree. Use `?menuStudy=lane` or `?menuStudy=market` on the local game URL. Without the parameter the existing menu shows the approved samples. Add `&devUnlocks=off` to test locks. Vite removes both study switches and their CSS from the production build.
+Run `npm run dev` in the study worktree. Use `?menuStudy=arena` for C. A uses `?menuStudy=lane` and B uses `?menuStudy=market`. Without the parameter the existing menu shows the approved samples. Add `&devUnlocks=off` to test locks. Vite removes the study switch and CSS from the production build.
 
-Run `node scripts/menu-study.mjs market 1600 900` or substitute `lane`. Use `390 844` for the touch and reduced-motion pass. Use `samples` or `locked` with a final `menus` argument to check the original layout with new samples. The script uses a disposable browser profile and saves PNGs under `.diag-captures/menu/<width>`. The viewer and original screenshots stay local.
+Run `node scripts/menu-study.mjs arena 1600 900` or substitute `market` or `lane`. Use `390 844` for the touch and reduced-motion pass. Use `samples` or `locked` with a final `menus` argument to check the original layout with new samples. The script uses a disposable browser profile and saves PNGs under `.diag-captures/menu/<width>`. The viewer and original screenshots stay local.
 
 ## Verification and limits
+
+- C · Codex self-review on the study branch after `194b1dd7`. Build `index-DuwlkJe8.js`. Full QA passed with 3,614 tests and both replays. Checked the 3D title and arena in Chrome, both paint sets, a virtual pad selection and keyboard focus. Inspected 1600 × 900, 1280 × 720, 390 × 844 and 844 × 390. The video is a silent 19.7 s capture at 1600 × 900. The viewer also includes the staged Cup and Solo views. The main branch has newer art changes outside this study.
 
 - Codex self-review on `codex/menu-24-25`, base `ba1eb667`. Build `index-CVZL6I7j.js`. Build, type checks, 351 files with 3,614 tests, unused code checks, health checks and 200/600-step replays passed. No simulation changes.
 - Chrome High, live Three.js previews and Sundial Station Solo podium. The capture script uses the game Cup model and dialog with staged finishes of first, second and third. It sets Solo scores to 19, 14, 8 and 5 and advances the clock. Opponents and awards can vary. These captures test presentation. They do not prove campaign progression or score attribution.

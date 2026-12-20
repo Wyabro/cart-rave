@@ -93,7 +93,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 // Local art review only. Production builds drop both the switch and stylesheet.
 if (import.meta.env.DEV && typeof document !== "undefined") {
   const study = new URLSearchParams(location.search).get("menuStudy");
-  if (study === "lane" || study === "market") {
+  if (study === "lane" || study === "market" || study === "arena") {
     document.documentElement.dataset.menuStudy = study;
     void import("./styles/menuStudy.css");
   }
@@ -2401,7 +2401,7 @@ if (import.meta.env.DEV && typeof document !== "undefined") {
   }
 
   function isMenuLogo3dAllowed() {
-    if (import.meta.env.DEV && document.documentElement.dataset.menuStudy) return false;
+    if (import.meta.env.DEV && ["lane", "market"].includes(document.documentElement.dataset.menuStudy)) return false;
     if (menuHidden || menuLogo3dSuspended) return false;
     if (!(title3dHost instanceof HTMLElement)) return false;
     if (getQualityTier() === "low") return false;

@@ -408,7 +408,7 @@ export class CartPreview {
         this._stageGroup.add(ring);
       };
       const matte = new THREE.MeshStandardMaterial({ color:market ? 0x144338 : 0x101625, metalness:.5, roughness:.36 });
-      const led = new THREE.MeshBasicMaterial({ color:market ? 0xe03e22 : study ? 0xdeff36 : 0x61f9ff, toneMapped:false });
+      const led = new THREE.MeshBasicMaterial({ color:market ? 0xe03e22 : study === "lane" ? 0xdeff36 : 0x61f9ff, toneMapped:false });
       layer(new THREE.CylinderGeometry(1.98,2.06,.23,80),matte,-.122);
       layer(new THREE.CylinderGeometry(2.033,2.046,.042,80),led,-.164);
       const arc = (r, width, angle, length, material) => {
