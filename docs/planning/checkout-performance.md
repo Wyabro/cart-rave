@@ -36,3 +36,7 @@ The original diagnostic recording `race.ccr` failed at step 35 on the unchanged 
 With the optimized build first and the original second, Ultra averaged 6.05 → 4.83 ms on the orbit (850 → 653 calls) and 7.56 → 5.71 ms live (630 → 561 calls). The 95th percentile stayed at 7.2 ms on the orbit and fell from 14.2 to 10.7 ms live. Both live runs had one interval over 50 ms (85.7 → 57.1). The repeat started the orbit at round entry, without the screenshot session. The reliable result is the direction and range of the improvement. The original baseline varied with system load.
 
 Independent review, second-PC timings and investigation of isolated long frames remain open. This is a local Solo preview.
+
+## Local checkpoint
+
+The GFX-23 code is in `78b833a6` under the parent GFX-22 subject. The client build and full QA passed with 3,607 tests and both shared replay fixtures (200 and 600 steps). The final build repeated the original recorder failure at step 35 and passed all 480 steps with the belt clock and restored contacts. Low WebGL loaded without a mirror. Reduced motion passed on Low, High and Ultra. The gallery check decoded all 32 image pairs including the two live starts.
