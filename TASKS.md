@@ -83,6 +83,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| WAVE-1 | Codex + Wyatt | Review | [Gameplay](docs/planning/post-playtest-wave1.md) merged at f166ebfd with GAME-15. Codex self-review retained [PRES-028](docs/planning/presentation-integration.md) fixes after code and capture review. Build, QA (3,685), 21 idle Blue Light rounds, 41 roof scenarios and 410-step local Friends replay passed. Evidence in w1-combined/.diag-captures. Active play, two PCs and independent review remain open. |
 | GAME-15 | Codex | Review | Wyatt approved the [turning hop, power slide and manual boost](docs/planning/drift.md). Local integration 7b7f01ac. Codex self-review passed Solo, five Cup starts, local Friends host migration, build, 3,673 tests and replay checks. Independent review, two PCs and live Quickplay remain open. |
 | REPLAY-01 | Codex | Blocked | [Recorder order investigation](docs/guides/replays.md#recorder-order-investigation). Original Chrome failure remains at 5,259. Codex needs a failing live trace or original intermediate solver state to isolate the first difference. |
 | MENU-LIFE | Codex | Review | Wyatt approved 7f46234f. Merged cartPreview.js wheel contact and tire shadows with cartPreviewShowroom tests. Codex self-review in Chrome measured four tires at platform height in seven poses (.diag-captures/contact-merged-11350.png). Build and repeat QA passed, 3,656 tests and replay checks. Independent review open. |
