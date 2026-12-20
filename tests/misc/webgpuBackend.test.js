@@ -199,9 +199,6 @@ describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
     laser.uniforms.uTime.value = 3.5;
     expect(laser.uniforms.uTime.value).toBeCloseTo(3.5, 5);
 
-    const streak = tsl.createRamBoostStreakTsl(true);
-    expect(streak.uniforms.uIsCore.value).toBe(1);
-
     const ring = tsl.createKoRingTsl(new THREE.Color(0x22e6ff));
     const core = tsl.createKoCoreFlashTsl(new THREE.Color(0xff2bd6));
     expect(ring.uniforms.uIntensity.value).toBe(1);

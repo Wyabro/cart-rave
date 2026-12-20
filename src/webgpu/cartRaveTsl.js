@@ -170,53 +170,6 @@ export function createLaserBeamTsl(colorHex, opacity, phase) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Ram Boost Streaks (src/effects/ramBoostStreaks.js)
-// ---------------------------------------------------------------------------
-
-/** @param {boolean} isCore */
-export function createRamBoostStreakTsl(isCore) {
-  const u = {
-    uColor: uniform(new THREE.Color()),
-    uAccent: uniform(new THREE.Color()),
-    uOpacity: uniform(1),
-    uTravel: uniform(0),
-    uIsCore: uniform(isCore ? 1 : 0),
-  };
-
-  const mat = new MeshBasicNodeMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: isCore ? THREE.NormalBlending : THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    forceSinglePass: true,
-    toneMapped: false,
-  });
-
-  // Same swept electric arc as the WebGL streak shader.
-  const outNode = Fn(() => {
-    const x = uv().x.mul(2).sub(1);
-    const t = uv().y;
-    const wave = t.mul(2.25).sub(u.uTravel);
-    const zig = abs(fract(wave).sub(0.5)).mul(4).sub(1);
-    const fork = smoothstep(0, 0.32, t);
-    const d = abs(x.sub(fork.mul(zig.mul(0.46).add(sin(wave.mul(9)).mul(0.17)))));
-    const width = t.oneMinus().mul(sin(wave.mul(6.283)).mul(0.13).add(0.29)).add(0.035);
-    const fade = u.uOpacity.mul(smoothstep(0.46, 1, t).oneMinus());
-    const edge = mix(u.uColor, u.uAccent, smoothstep(0.18, 0.54, t));
-    if (!isCore) return vec4(edge, fade.mul(smoothstep(0, width.add(0.52), d).oneMinus()));
-    const body = smoothstep(width.mul(0.64), width, d).oneMinus();
-    const hot = smoothstep(0, width.mul(0.48), d).oneMinus();
-    const col = edge.mul(body.add(0.82)).add(vec3(0.96).mul(hot));
-    return vec4(col, fade.mul(smoothstep(width, width.add(0.05), d).oneMinus()));
-  })();
-
-  mat.colorNode = outNode.rgb;
-  mat.opacityNode = outNode.a;
-  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
-  return mat;
-}
-
-// ---------------------------------------------------------------------------
 // 3. KO Hitmarker FX (src/effects/koHitmarkerFx.js)
 // ---------------------------------------------------------------------------
 

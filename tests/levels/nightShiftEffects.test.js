@@ -122,8 +122,8 @@ it("warms real boost trails within the pool cap without emitting a trail", async
   const fx = await import("../../src/effects/ramBoostStreaks.js");
   const scene = new T.Scene();
   fx.initRamBoostStreaks(scene, {
-    enabled: true, streakMaxActive: 2, streakSpawnRatePerSec: 10,
-    streakDurationSec: 0.25, streakLengthMeters: 1, streakSecondaryChance: 0,
+    enabled: true, streakMaxActive: 2,
+    streakDurationSec: 0.25, streakLengthMeters: 1,
   });
   fx.installRamStreakProgramWarmup(scene);
   const anchor = scene.getObjectByName("ramStreakProgramWarmup");
@@ -141,7 +141,10 @@ it("warms real boost trails within the pool cap without emitting a trail", async
   const [live] = fx.getRamBoostStreaks();
   expect(groups).toContain(live.group);
   expect(live.group.parent).toBe(scene);
-  expect(live.coreMat.forceSinglePass && live.glowMat.forceSinglePass).toBe(true);
+  expect(live.group.children).toEqual([live.mesh]);
+  expect(live.material.forceSinglePass).toBe(true);
+  expect(live.material.vertexColors).toBe(true);
+  expect(live.material.depthWrite).toBe(false);
   expect(fx.prepareReflectedStreaks(scene)).toBeUndefined();
   fx.initRamBoostStreaks(scene, null);
 });

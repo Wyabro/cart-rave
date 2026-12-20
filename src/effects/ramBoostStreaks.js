@@ -1,401 +1,236 @@
-/**
- * ramBoostStreaks.js — Pooled wheel ribbons and release marks.
- *
- * Extracted from src/effects.js (EFFECTS-SPLIT-1). Owns its own `sceneRef`
- * (captured at `initRamBoostStreaks`), independent of the ambient-particles
- * module's copy.
- */
-
+// Rear speed-line particles. One pooled mesh per boosting cart on both renderers.
 import * as THREE from "three";
-import { prepareBoostRush } from "./boostRush.js";
 import { CONFIG } from "../config.js";
-import { getWebGpuTsl } from "../scene.js";
 
 const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+const { smoothstep } = THREE.MathUtils;
+const paper = new THREE.Color(0xfff9ed).multiplyScalar(1.6);
+const ink = new THREE.Color(0x100b21);
+const maxCarts = 8;
 
 /** @typedef {{
  *   enabled: boolean,
  *   streakDurationSec: number,
  *   streakLengthMeters: number,
  *   streakRadiusMeters?: number,
- *   streakGlowOpacity?: number,
- *   streakCoreOpacity?: number,
- *   streakSaturationMul?: number,
- *   streakBrightnessMul?: number,
  *   streakMaxActive?: number,
  *   streakRearClearanceM?: number,
  *   streakHeightM?: number,
  *   streakChargedGoldHex?: number,
  * }} RamBoostVisualConfig */
 
-/** @typedef {{
- *   group: THREE.Group,
- *   coreMesh: THREE.Mesh,
- *   glowMesh: THREE.Mesh,
- *   coreMat: THREE.ShaderMaterial,
- *   glowMat: THREE.ShaderMaterial,
- *   birthMs: number,
- *   durationMs: number,
- *   cart: any,
- *   baseRadius: number,
- *   length: number,
- *   side: number,
- *   fan: boolean,
- *   fadingAt: number | null,
- *   lastPoseMs: number,
- * }} RamBoostStreakEntry */
+// Cross-section of the fan. Uneven gaps group hairlines around bold strokes.
+// Each row specifies lateral slope, width in millimetres, length, ink and dash count.
+const NEON = 0, ACCENT = 1, WHITE = 2;
+const lanes = [
+  [-1, 16, .62, WHITE], [-.95, 9, .41, NEON], [-.85, 47, .58, NEON],
+  [-.75, 30, .059, ACCENT, 6], [-.64, 12, .79, WHITE], [-.58, 23, .65, NEON],
+  [-.49, 62, .68, WHITE], [-.40, 14, .72, ACCENT], [-.32, 10, .48, NEON],
+  [-.24, 35, .077, WHITE, 5], [-.14, 46, .54, NEON], [-.06, 13, .73, WHITE],
+  [.01, 20, .64, ACCENT], [.09, 55, .70, NEON], [.16, 9, .58, WHITE],
+  [.23, 14, .45, WHITE], [.32, 26, .047, NEON, 7], [.43, 47, .60, ACCENT],
+  [.51, 14, .70, WHITE], [.58, 22, .51, NEON], [.69, 58, .64, WHITE],
+  [.80, 11, .5, NEON], [.85, 22, .056, ACCENT, 5], [.96, 28, .73, NEON], [1, 9, .52, WHITE],
+].map(([slope, width, length, tint, pieces = 1], i) => ({
+  slope, width: width * .001, length, tint, pieces,
+  phase: (i * .618034) % 1, speed: .75 + (i * 7 % 13) * .031,
+  lift: (i * 5 % 9) * .008,
+  distance: .71 + (i * 11 % 17) * .018,
+}));
+// Stagger long particles so one can leave while the next enters.
+// Keep both edges on Low, even when the particle budget is smaller.
+const capacity = lanes.reduce((total, lane) => total + lane.pieces + 1, 0);
+const sparse = lanes.filter((_, i) => [0, 2, 3, 5, 6, 10, 12, 13, 17, 18, 20, 21, 22, 24].includes(i));
+const still = lanes.filter((_, i) => i % 3 === 0);
+// Each particle has an ink outline and a narrower coloured face.
+const indices = [];
+for (let i = 0; i < capacity * 8; i += 4) indices.push(i, i + 1, i + 2, i + 2, i + 1, i + 3);
 
+/** @typedef {ReturnType<typeof buildEmitter>} RamBoostStreakEntry */
 /** @type {RamBoostStreakEntry[]} */
-let ramBoostStreaks = [];
-
-/** * Free-list of built-but-inactive streak entries — reused instead of allocating. */
+const live = [];
 /** @type {RamBoostStreakEntry[]} */
-let ramBoostStreakFreeList = [];
-
+const free = [];
 /** @type {RamBoostVisualConfig | null} */
-let ramBoostConfig = null;
+let config;
+let sceneRef, warmup;
 
-const ramBoostStreakColorScratch = new THREE.Color();
-const ramBoostStreakHslScratch = { h: 0, s: 0, l: 0 };
-
-// Two swept surfaces meet at the wheel. The wide one carries the main
-// bolt. A shorter one curls up and out, so the wake reads in profile too.
-const strip = new THREE.BufferGeometry();
-const points = [], coords = [], indices = [];
-for (const branch of [false, true]) {
-  for (let i = 0; i <= 12; i++) {
-    const t = i / 12;
-    const width = branch ? 0.38 : 1;
-    const x = branch ? 2.15 * t ** 1.5 : -0.42 * Math.sin(Math.PI * t);
-    const y = branch ? 1.22 * Math.sin(2.3 * t) : 0.38 * t;
-    const z = branch ? t * 0.72 : t;
-    const n = points.length / 3;
-    if (i) indices.push(n - 2, n - 1, n, n, n - 1, n + 1);
-    points.push(x - width, y, z, x + width, y + 0.3 * width, z);
-    coords.push(0, t, 1, t);
-  }
-}
-strip.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
-strip.setAttribute("uv", new THREE.Float32BufferAttribute(coords, 2));
-strip.setIndex(indices);
-
-/** @type {THREE.Scene | null} */
-let sceneRef = null;
-
-/**
- * Captures the owning scene and resets the streak pool/config. Called once by
- * `initEffects` (composition root in effects.js) before any spawn/update runs.
- * @param {THREE.Scene} scene
- * @param {RamBoostVisualConfig | null | undefined} config
- */
-export function initRamBoostStreaks(scene, config) {
-  for (const s of ramBoostStreaks) {
-    s.group?.parent?.remove(s.group);
-    s.coreMat?.dispose?.();
-    s.glowMat?.dispose?.();
-  }
-  for (const s of ramBoostStreakFreeList) {
-    s.group?.parent?.remove(s.group);
-    s.coreMat?.dispose?.();
-    s.glowMat?.dispose?.();
-  }
-  sceneRef = scene;
-  ramBoostConfig = config ?? null;
-  ramBoostStreaks = [];
-  ramBoostStreakFreeList = [];
-  if (ramBoostConfig) {
-    const reserve = Math.min(40, ramBoostConfig.streakMaxActive ?? 150);
-    while (ramBoostStreakFreeList.length < reserve) ramBoostStreakFreeList.push(buildStreakEntry());
-  }
-}
-
-/**
- * Returns the live streak pool array (entries pushed/removed during play).
- * Read by `initEffects` to hand back to the game boot.
- * @returns {RamBoostStreakEntry[]}
- */
-export function getRamBoostStreaks() {
-  return ramBoostStreaks;
-}
-
-/**
- * Pushes cart color toward anime-neon saturation/brightness.
- * @param {number} hex
- * @param {RamBoostVisualConfig} rb
- * @returns {THREE.Color}
- */
-function getAnimeStreakColor(hex, rb) {
-  const satMul = rb.streakSaturationMul ?? 1.5;
-  const brightMul = rb.streakBrightnessMul ?? 1.3;
-  const safeHex = Number.isFinite(hex) ? (hex >>> 0) : 0xff2bd6;
-  ramBoostStreakColorScratch.setHex(safeHex);
-  ramBoostStreakColorScratch.getHSL(ramBoostStreakHslScratch);
-  // * Cap lightness so neon stays chromatic (high L + additive = white wash).
-  ramBoostStreakColorScratch.setHSL(
-    ramBoostStreakHslScratch.h,
-    Math.min(1, Math.max(0.55, ramBoostStreakHslScratch.s * satMul)),
-    Math.min(0.62, Math.max(0.28, ramBoostStreakHslScratch.l * brightMul)),
-  );
-  return ramBoostStreakColorScratch;
-}
-
-// A travelling sawtooth breaks the wake into electric forks. Each crest
-// flows down the stroke instead of generating new random points per frame.
-/** @param {boolean} isCore */
-function createRamBoostStreakMaterial(isCore) {
-  const tsl = getWebGpuTsl();
-  if (tsl) return /** @type {any} */ (tsl.createRamBoostStreakTsl(isCore));
-  const mat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: isCore ? THREE.NormalBlending : THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    forceSinglePass: true,
-    uniforms: {
-      uColor: { value: new THREE.Color() },
-      uAccent: { value: new THREE.Color() },
-      uOpacity: { value: 1 },
-      uTravel: { value: 0 },
-      uIsCore: { value: isCore ? 1 : 0 },
-    },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uColor;
-      uniform float uOpacity;
-      uniform vec3 uAccent;
-      uniform float uTravel;
-      uniform float uIsCore;
-      varying vec2 vUv;
-
-      void main() {
-        float x = vUv.x * 2.0 - 1.0;
-        float t = vUv.y;
-        float wave = t * 2.25 - uTravel;
-        float zig = abs(fract(wave) - 0.5) * 4.0 - 1.0;
-        float fork = smoothstep(0.0, 0.32, t);
-        float d = abs(x - fork * (0.46 * zig + 0.17 * sin(9.0 * wave)));
-        float width = (1.0 - t) * (0.29 + 0.13 * sin(wave * 6.283)) + 0.035;
-        float fade = uOpacity * (1.0 - smoothstep(0.46, 1.0, t));
-        vec3 edge = mix(uColor, uAccent, smoothstep(0.18, 0.54, t));
-        if (uIsCore < 0.5) {
-          gl_FragColor = vec4(edge, fade * (1.0 - smoothstep(0.0, width + 0.52, d)));
-          return;
-        }
-        float body = 1.0 - smoothstep(width * 0.64, width, d);
-        float hot = 1.0 - smoothstep(0.0, width * 0.48, d);
-        gl_FragColor = vec4(edge * (0.82 + body) + vec3(0.96) * hot,
-          fade * (1.0 - smoothstep(width, width + 0.05, d)));
-      }
-    `,
+function buildEmitter() {
+  const geometry = new THREE.BufferGeometry();
+  const positions = new THREE.BufferAttribute(new Float32Array(capacity * 8 * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const colors = new THREE.BufferAttribute(new Float32Array(capacity * 8 * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  geometry.setIndex(indices);
+  geometry.setAttribute("position", positions);
+  geometry.setAttribute("color", colors);
+  const material = new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, depthWrite: false, toneMapped: false,
+    side: THREE.DoubleSide, forceSinglePass: true, fog: false,
   });
-  mat.toneMapped = false;
-  return mat;
-}
-
-/**
- * Builds a fresh (inactive) streak pool entry — shared unit geometries, own materials.
- * @returns {RamBoostStreakEntry}
- */
-function buildStreakEntry() {
-  const coreMat = createRamBoostStreakMaterial(true);
-  const glowMat = createRamBoostStreakMaterial(false);
-  const coreMesh = new THREE.Mesh(strip, coreMat);
-  const glowMesh = new THREE.Mesh(strip, glowMat);
+  const mesh = new THREE.Mesh(geometry, material);
+  // The vertices move every frame. Bound the whole plume, including powered turns.
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 2), 4);
   const group = new THREE.Group();
-  group.add(glowMesh);
-  group.add(coreMesh);
+  group.name = "rearSpeedLines";
+  group.add(mesh);
   return {
-    group,
-    coreMesh,
-    glowMesh,
-    coreMat,
-    glowMat,
-    birthMs: 0,
-    durationMs: 0,
-    cart: null,
-    baseRadius: 0,
-    length: 0,
-    side: 0,
-    fan: false,
-    fadingAt: null,
-    lastPoseMs: 0,
+    group, mesh, material, positions, colors, neon: new THREE.Color(), accent: new THREE.Color(),
+    cart: null, birth: 0, last: 0, stop: null, strength: 0, reach: 0, spread: 0, count: 0,
   };
 }
 
-/** @type {THREE.Group | null} */
-let _ramStreakWarmupGroup = null;
+export function initRamBoostStreaks(scene, rb) {
+  for (const s of [...live, ...free]) {
+    s.group.removeFromParent();
+    s.mesh.geometry.dispose();
+    s.material.dispose();
+  }
+  live.length = free.length = 0;
+  sceneRef = scene;
+  config = rb;
+  if (rb?.enabled) {
+    const count = Math.min(maxCarts, rb.streakMaxActive ?? maxCarts);
+    for (let i = 0; i < count; i++) free.push(buildEmitter());
+  }
+}
 
-/**
- * Parks one invisible ram-boost streak (core + glow) in the scene so its custom
- * ShaderMaterial program compiles during play-entry warm-up (renderer.compile()
- * traverses invisible objects) instead of synchronously on the FIRST boost mid-round.
- *
- * @param {THREE.Scene} scene
- */
+export function getRamBoostStreaks() {
+  return live;
+}
+
+// Compile the vertex-colour material during the hidden level render. Night
+// Shift also warms each real mesh for its reflected WebGPU pass.
 export function installRamStreakProgramWarmup(scene) {
   if (!scene) return;
-  prepareBoostRush(scene);
-  if (_ramStreakWarmupGroup) {
-    if (_ramStreakWarmupGroup.parent !== scene) scene.add(_ramStreakWarmupGroup);
-    return;
+  if (!warmup) {
+    warmup = new THREE.Group();
+    warmup.name = "ramStreakProgramWarmup";
+    warmup.visible = false;
+    warmup.position.y = -500;
+    warmup.add(buildEmitter().mesh);
   }
-  const group = new THREE.Group();
-  group.name = "ramStreakProgramWarmup";
-  group.visible = false;
-  group.position.set(0, -500, 0);
-  group.add(new THREE.Mesh(strip, createRamBoostStreakMaterial(true)));
-  group.add(new THREE.Mesh(strip, createRamBoostStreakMaterial(false)));
-  _ramStreakWarmupGroup = group;
-  scene.add(group);
+  if (warmup.parent !== scene) scene.add(warmup);
 }
 
-/**
- * WebGPU also binds resources per mesh and camera. Warm the actual pool
- * during the hidden Night Shift render, then detach it before play.
- * @param {THREE.Scene} scene
- */
 export function prepareReflectedStreaks(scene) {
-  const group = _ramStreakWarmupGroup;
-  if (!group || group.parent !== scene || sceneRef !== scene || !ramBoostConfig?.enabled) return;
-  // Cover simultaneous opening boosts without changing the live streak cap.
-  const count = Math.min(40, ramBoostConfig.streakMaxActive ?? 150);
-  if (ramBoostStreaks.length || count <= 0) return;
-  while (ramBoostStreakFreeList.length < count) ramBoostStreakFreeList.push(buildStreakEntry());
-  const entries = ramBoostStreakFreeList.slice(-count);
-  for (const entry of entries) group.add(entry.group);
+  if (!warmup || warmup.parent !== scene || sceneRef !== scene || live.length || !free.length) return;
+  const entries = free.slice();
+  for (const s of entries) warmup.add(s.group);
   return () => {
-    for (const entry of entries) group.remove(entry.group);
+    for (const s of entries) warmup.remove(s.group);
   };
 }
 
-const isTransient = s => s.fan || s.fadingAt != null;
-
-function acquireStreakEntry(maxActive) {
-  if (ramBoostStreaks.length < maxActive) {
-    const entry = ramBoostStreakFreeList.pop() ?? buildStreakEntry();
-    sceneRef.add(entry.group);
-    return entry;
-  }
-  // Retire a short launch mark first so simultaneous boosts keep both rails.
-  const index = ramBoostStreaks.findIndex(isTransient);
-  return ramBoostStreaks.splice(Math.max(0, index), 1)[0];
-}
-
-function canShowTrail(cart) {
+function visible(cart) {
   return cart?.mesh?.visible && !cart.isShattering && !cart.respawnAtMs && !cart.isSuddenDeathSpectator;
 }
 
-function startStrip(cart, now, side, fan, charged) {
-  const rb = ramBoostConfig;
-  const s = acquireStreakEntry(rb.streakMaxActive ?? 80);
+function start(cart, now, strength, powered) {
+  if (!config?.enabled || !sceneRef || !visible(cart)) return;
+  for (const s of live) if (s.cart === cart && s.stop == null) return;
+  if (live.length >= Math.min(maxCarts, config.streakMaxActive ?? maxCarts)) {
+    const old = live.findIndex(s => s.stop != null);
+    if (old < 0) return;
+    free.push(live.splice(old, 1)[0]);
+  }
+  const s = free.pop() ?? buildEmitter();
   s.cart = cart;
-  s.side = side;
-  s.fan = fan;
-  s.fadingAt = null;
-  s.birthMs = s.lastPoseMs = now;
-  s.durationMs = Math.max(1, rb.streakDurationSec * 1000);
-  const color = getAnimeStreakColor(cart.cartColor, rb);
-  const core = s.coreMat.uniforms;
-  core.uColor.value.copy(color);
-  if (charged) core.uAccent.value.setHex(rb.streakChargedGoldHex ?? 0xffb020);
-  else core.uAccent.value.setHex(0x20edff);
-  if (fan && charged && Math.abs(side) < 2) core.uColor.value.copy(core.uAccent.value);
-  s.glowMat.uniforms.uColor.value.copy(core.uColor.value);
-  s.glowMat.uniforms.uAccent.value.copy(core.uAccent.value);
-  const power = cart.boostPoweredExit ? 1.15 : cart.boostChargeMultiplier || 0.3;
-  s.baseRadius = (rb.streakRadiusMeters ?? 0.32) * (fan ? 0.18 : 0.76 + 0.24 * power);
-  s.length = rb.streakLengthMeters * (fan ? 0.48 - 0.06 * Math.abs(side) : 0.62 + 0.38 * power);
-  ramBoostStreaks.push(s);
-  poseStrip(s, now);
+  s.birth = s.last = now;
+  s.stop = null;
+  s.strength = powered ? 1.15 : strength;
+  s.neon.setHex(cart.cartColor ?? 0xff2bd6).multiplyScalar(1.85);
+  if (powered || cart.nitroStreakCharged || strength >= .85) {
+    s.accent.setHex(config.streakChargedGoldHex ?? 0xffb020).multiplyScalar(2);
+  } else s.accent.copy(s.neon).lerp(paper, .55);
+  s.group.quaternion.copy(cart.mesh.quaternion);
+  sceneRef.add(s.group);
+  live.push(s);
+  draw(s, now);
 }
-
-const fanOrder = [0, -1, 1, -2, 2];
 
 export function spawnRamBoostIgnitionBurst(cart, nowMs, chargeMul, powered) {
-  if (!sceneRef || !ramBoostConfig?.enabled || !canShowTrail(cart) || reducedMotion?.matches) return;
-  const charged = powered || chargeMul >= 0.85;
-  for (let i = 0; i < (charged ? 5 : 3); i++) {
-    startStrip(cart, nowMs, fanOrder[i], true, charged);
-  }
+  start(cart, nowMs, chargeMul, powered);
 }
 
-// Keep a single pair on the visible cart, including during guest interpolation.
-// Only the release fan and the short fade after boost need separate lifetimes.
 export function tickRamBoostStreakSpawners(allCarts, nowMs, dtSec) {
-  if (!sceneRef || !ramBoostConfig?.enabled || dtSec <= 0) return;
+  if (!config?.enabled || dtSec <= 0) return;
   for (const cart of allCarts) {
-    if (!canShowTrail(cart) || !(cart.ramBoostActiveUntilMs > nowMs)) continue;
-    let left = false, right = false;
-    for (const s of ramBoostStreaks) {
-      if (s.cart !== cart || s.fan || s.fadingAt != null) continue;
-      if (s.side < 0) left = true;
-      else right = true;
+    if (cart?.ramBoostActiveUntilMs > nowMs) {
+      start(cart, nowMs, cart.boostChargeMultiplier || .3, cart.boostPoweredExit);
     }
-    const charged = cart.nitroStreakCharged || cart.boostPoweredExit;
-    if (!left) startStrip(cart, nowMs, -1, false, charged);
-    if (!right) startStrip(cart, nowMs, 1, false, charged);
   }
 }
 
-const { smoothstep } = THREE.MathUtils;
-const target = new THREE.Quaternion();
-const up = new THREE.Vector3(0, 1, 0);
-const fadeMs = 175;
+// A longer outside edge cuts the ends on a bias. Keep dash gaps intact.
+function stroke(s, a, b, lane, width, tint, alpha) {
+  const { positions, colors, count } = s;
+  const bias = width * .32;
+  for (let i = 0; i < 4; i++) {
+    const t = i < 2 ? a : b;
+    const side = i % 2 ? 1 : -1;
+    const w = width * (.36 + t * .57);
+    const x = lane.slope * (.24 + t * s.spread);
+    positions.setXYZ(count + i, x + side * w, t * lane.lift + side * w * .07, t * s.reach + side * bias);
+    colors.setXYZW(count + i, tint.r, tint.g, tint.b, alpha);
+  }
+  s.count += 4;
+}
 
-function poseStrip(s, now) {
-  const rb = ramBoostConfig;
-  const mesh = s.cart.mesh;
-  const age = Math.max(0, now - s.birthMs);
+function draw(s, now) {
+  const { group, cart, strength } = s;
+  const mesh = cart.mesh;
+  const age = Math.max(0, now - s.birth);
   const quiet = reducedMotion?.matches;
-  const progress = Math.min(1, age / s.durationMs);
-  const rise = smoothstep(age, 0, s.fan ? 95 : 155);
-  const fade = s.fan ? smoothstep(progress, 0.32, 1)
-    : s.fadingAt == null ? 0 : smoothstep(now - s.fadingAt, 0, fadeMs);
-  const width = s.baseRadius * (quiet ? 0.65 : 1) * (1 - 0.6 * fade);
-  const travel = quiet ? 0 : age * 0.0028 + (s.side < 0 ? 0.38 : 0);
-  const flutter = quiet || s.fan ? 1 : 1 + 0.10 * Math.sin(travel * 6.28);
-  const length = s.length * flutter * (0.15 + 0.85 * rise) * (quiet ? 0.62 : 1) * (1 - 0.65 * fade);
-  const offset = s.fan ? 0.21 : CONFIG.cart.size.x * 0.48;
-  const back = CONFIG.cart.size.z * 0.5 + (rb.streakRearClearanceM ?? 0.04);
-  const g = s.group;
-  g.position.set(s.side * offset, (rb.streakHeightM ?? 0.22) - CONFIG.cart.visualOffset,
-    back + (s.fan ? progress * 2.5 : 0)).applyQuaternion(mesh.quaternion).add(mesh.position);
-  // Keep the root on the wheel. Let the tip swing behind a steering change,
-  // but follow a sudden reset or a flip immediately.
-  target.setFromAxisAngle(up, s.side * (s.fan ? 0.42 : 0.265)).premultiply(mesh.quaternion);
-  const dt = Math.max(0, now - s.lastPoseMs) * 0.001;
-  s.lastPoseMs = now;
-  if (!age || quiet || s.fan || Math.abs(g.quaternion.dot(target)) < 0.94) g.quaternion.copy(target);
-  else g.quaternion.slerp(target, 1 - Math.exp(-15 * dt));
-  g.scale.set(s.side < 0 ? -width : width, width, length);
-  const alpha = (1 - fade) * smoothstep(age, 0, 55);
-  const core = s.coreMat.uniforms;
-  core.uTravel.value = s.glowMat.uniforms.uTravel.value = travel;
-  core.uOpacity.value = alpha * (rb.streakCoreOpacity ?? 0.97);
-  s.glowMat.uniforms.uOpacity.value = alpha * (rb.streakGlowOpacity ?? 0.44);
+  const dt = Math.max(0, now - s.last) * .001;
+  s.last = now;
+  const back = CONFIG.cart.size.z * .5 + (config.streakRearClearanceM ?? .04);
+  group.position.set(0, (config.streakHeightM ?? .22) - CONFIG.cart.visualOffset, back)
+    .applyQuaternion(mesh.quaternion).add(mesh.position);
+  // Trail the rendered heading through a turn, including guest interpolation.
+  if (quiet || Math.abs(group.quaternion.dot(mesh.quaternion)) < .94) group.quaternion.copy(mesh.quaternion);
+  else group.quaternion.slerp(mesh.quaternion, 1 - Math.exp(-18 * dt));
+
+  const opening = smoothstep(age, 0, 145);
+  const burst = quiet ? 0 : 1 - smoothstep(age, 130, 355);
+  const exit = s.stop == null ? 0 : smoothstep(now - s.stop, 0, 175);
+  const power = quiet ? .58 : .68 + .32 * strength + .07 * burst;
+  s.reach = config.streakLengthMeters * power;
+  s.spread = (config.streakRadiusMeters ?? .95) * power;
+  s.material.opacity = smoothstep(age, 0, 65) * (1 - exit);
+  s.count = 0;
+  const time = quiet ? 0 : age / (config.streakDurationSec * 1000);
+  const limit = config.streakMaxActive ?? capacity;
+  const pattern = quiet ? still : limit < capacity ? sparse : lanes;
+  for (const lane of pattern) {
+    const tint = lane.tint === NEON ? s.neon : lane.tint === ACCENT ? s.accent : paper;
+    const phase = lane.phase + lane.speed * time;
+    const head = (phase - Math.floor(phase)) / lane.pieces;
+    for (let j = 0; j <= lane.pieces; j++) {
+      const end = head + j / lane.pieces;
+      const a = Math.max(exit, end - lane.length);
+      const b = Math.min(opening * lane.distance, end);
+      if (b - a < .008) continue;
+      const alpha = 1 - smoothstep(a, lane.distance - .18, lane.distance);
+      stroke(s, a, b, lane, lane.width + .025, ink, alpha);
+      stroke(s, a, b, lane, lane.width, tint, alpha);
+      if (s.count >= limit * 8) break;
+    }
+    if (s.count >= limit * 8) break;
+  }
+  s.mesh.geometry.setDrawRange(0, s.count / 4 * 6);
+  s.positions.needsUpdate = s.colors.needsUpdate = true;
 }
 
 export function updateRamBoostStreaks(nowMs, running = true) {
-  if (!sceneRef) return;
-  for (let i = ramBoostStreaks.length - 1; i >= 0; i--) {
-    const s = ramBoostStreaks[i];
-    const c = s.cart;
-    if (!running || !(c?.ramBoostActiveUntilMs > nowMs)) s.fadingAt ??= nowMs;
-    const done = s.fan ? nowMs - s.birthMs >= s.durationMs
-      : s.fadingAt != null && nowMs - s.fadingAt >= fadeMs;
-    if (done || !canShowTrail(c)) {
-      sceneRef.remove(s.group);
+  for (let i = live.length - 1; i >= 0; i--) {
+    const s = live[i];
+    if (!running || !(s.cart?.ramBoostActiveUntilMs > nowMs)) s.stop ??= nowMs;
+    if (!visible(s.cart) || (s.stop != null && nowMs - s.stop >= 175)) {
+      s.group.removeFromParent();
       s.cart = null;
-      ramBoostStreaks.splice(i, 1);
-      ramBoostStreakFreeList.push(s);
+      live.splice(i, 1);
+      free.push(s);
     } else {
-      poseStrip(s, nowMs);
+      draw(s, nowMs);
     }
   }
 }

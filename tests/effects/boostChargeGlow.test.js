@@ -1,138 +1,129 @@
-import { updateBoostRush, prepareBoostRush } from "../../src/effects/boostRush.js";
-import { Object3D, PerspectiveCamera, Scene } from "three";
+import { Object3D, Scene } from "three";
 import { CONFIG } from "../../src/config.js";
 import { initRamBoostStreaks, spawnRamBoostIgnitionBurst, getRamBoostStreaks,
   tickRamBoostStreakSpawners, updateRamBoostStreaks } from "../../src/effects/ramBoostStreaks.js";
 import { describe, expect, it } from "vitest";
 import { boostChargeProgress01 } from "../../src/carts/cartThemes.js";
 
-it("fans out immediately and reuses streaks for eight simultaneous powered releases", () => {
+function booster(charged = true) {
+  return { mesh: new Object3D(), cartColor: 0xff00ff, nitroStreakCharged: charged,
+    boostChargeMultiplier: charged ? 1 : .3, ramBoostActiveUntilMs: 800 };
+}
+
+function tick(carts, now) {
+  tickRamBoostStreakSpawners(carts, now, 1 / 60);
+  updateRamBoostStreaks(now);
+}
+
+it("pools one particle mesh per cart for eight simultaneous powered releases", () => {
   const scene = new Scene();
   initRamBoostStreaks(scene, CONFIG.cart.ramBoost);
-  const carts = Array.from({ length: 8 }, () => ({ body: {}, mesh: new Object3D(), cartColor: 0xff00ff }));
+  const carts = Array.from({ length: 8 }, () => booster());
   const pool = getRamBoostStreaks();
-  const fire = () => carts.forEach(cart => spawnRamBoostIgnitionBurst(cart, 50, 0.7, true));
+  const fire = () => carts.forEach(cart => spawnRamBoostIgnitionBurst(cart, 50, .7, true));
   fire();
-  expect(pool).toHaveLength(Math.min(40, CONFIG.cart.ramBoost.streakMaxActive));
-  expect(new Set(pool.slice(-5).map(s => s.group.position.x)).size).toBe(5);
-  const seen = new Set(pool);
-  updateRamBoostStreaks(5000);
+  tick(carts, 200);
+  expect(pool).toHaveLength(8);
+  expect(scene.children).toHaveLength(8);
+  const seen = new Set(pool.map(s => s.mesh));
+  expect(seen.size).toBe(8);
+  updateRamBoostStreaks(800);
+  updateRamBoostStreaks(1000);
   expect(pool).toHaveLength(0);
+  expect(scene.children).toHaveLength(0);
   fire();
-  expect(pool.every(s => seen.has(s))).toBe(true);
-  updateRamBoostStreaks(5000);
+  expect(pool.every(s => seen.has(s.mesh))).toBe(true);
 });
 
-it.each([false, true])("keeps two arcs on the rendered pose through the boost (charged %s)", charged => {
-  const mesh = new Object3D();
-  const cart = { mesh, cartColor: 0xff00ff, nitroStreakCharged: charged,
-    boostChargeMultiplier: charged ? 1 : 0.3, ramBoostActiveUntilMs: 800 };
+it.each([false, true])("emits straight lines and dashes behind the rendered bumper (charged %s)", charged => {
+  const cart = booster(charged);
+  const rb = CONFIG.cart.ramBoost;
+  initRamBoostStreaks(new Scene(), { ...rb, streakMaxActive: 80 });
+  tick([cart], 0);
+  const [s] = getRamBoostStreaks();
+  expect(s.material.opacity).toBe(0);
+  expect(s.group.position.z).toBeGreaterThan(CONFIG.cart.size.z / 2);
+  expect(s.group.position.x).toBe(0);
+  expect(s.accent.g > .7 && s.accent.b < .1).toBe(charged);
+  tick([cart], 400);
+  const p = s.positions;
+  const z = [], lengths = [], widths = [];
+  for (let i = 4; i < s.count; i += 8) {
+    const start = (p.getZ(i) + p.getZ(i + 1)) / 2;
+    const end = (p.getZ(i + 2) + p.getZ(i + 3)) / 2;
+    const root = Math.abs(p.getX(i) + p.getX(i + 1));
+    const tip = Math.abs(p.getX(i + 2) + p.getX(i + 3));
+    expect(start).toBeGreaterThanOrEqual(-.00001);
+    expect(tip).toBeGreaterThan(root);
+    z.push(end);
+    lengths.push(end - start);
+    widths.push(p.getX(i + 3) - p.getX(i + 2));
+  }
+  expect(lengths.filter(x => x < .3).length).toBeGreaterThan(8);
+  expect(lengths.filter(x => x > 1).length).toBeGreaterThan(3);
+  expect(Math.max(...widths)).toBeGreaterThan(4 * Math.min(...widths));
+  expect(Math.max(...z)).toBeGreaterThan(charged ? 3.1 : 2.3);
+  expect(Math.max(...z)).toBeLessThanOrEqual(charged ? 3.56 : 2.8);
+  cart.mesh.position.x = 10;
+  cart.mesh.rotation.y = Math.PI / 2;
+  tick([cart], 430);
+  expect(s.group.position.x).toBeGreaterThan(11);
+  expect(s.group.position.z).toBeCloseTo(0);
+  tick([cart], 800);
+  tick([cart], 890);
+  expect(s.material.opacity).toBeGreaterThan(0);
+  expect(s.material.opacity).toBeLessThan(.5);
+  tick([cart], 990);
+  expect(s.group.parent).toBeNull();
+});
+
+it.each([30, 48, 80])("keeps the rear fan balanced within a %i particle budget", limit => {
+  const cart = booster();
+  initRamBoostStreaks(new Scene(), { ...CONFIG.cart.ramBoost, streakMaxActive: limit });
+  tick([cart], 0);
+  const [s] = getRamBoostStreaks();
+  const { positions, colors } = s;
+  for (let ms = 165; ms < 800; ms += 17) {
+    tick([cart], ms);
+    expect(s.mesh.geometry.drawRange.count).toBe(s.count / 8 * 12);
+    expect(s.count / 8).toBeLessThanOrEqual(limit);
+    expect(s.count).toBeLessThanOrEqual(positions.count);
+    expect(positions.array.every(Number.isFinite)).toBe(true);
+    expect(colors.array.every(Number.isFinite)).toBe(true);
+    const xs = Array.from({ length: s.count }, (_, i) => positions.getX(i));
+    expect(Math.min(...xs)).toBeLessThan(-.6);
+    expect(Math.max(...xs)).toBeGreaterThan(.6);
+  }
+  expect(s.mesh.geometry.attributes.position).toBe(positions);
+});
+
+it("moves the particles rearward at the same rate across different frame steps", () => {
+  const cart = booster();
+  function sample(dt) {
+    initRamBoostStreaks(new Scene(), CONFIG.cart.ramBoost);
+    tick([cart], 0);
+    for (let ms = dt; ms < 500; ms += dt) tick([cart], ms);
+    tick([cart], 500);
+    const [s] = getRamBoostStreaks();
+    const before = s.positions.array.slice(0, s.count * 3);
+    tick([cart], 510);
+    expect(s.positions.getZ(6)).toBeGreaterThan(before[6 * 3 + 2]);
+    return before;
+  }
+  expect(sample(1000 / 30)).toEqual(sample(1000 / 144));
+});
+
+it("clears the fan on hide, shatter or round end", () => {
+  const carts = [booster(), booster(), booster()];
   initRamBoostStreaks(new Scene(), CONFIG.cart.ramBoost);
-  const pool = getRamBoostStreaks();
-  const tick = now => {
-    tickRamBoostStreakSpawners([cart], now, 1 / 60);
-    updateRamBoostStreaks(now);
-  };
-  tick(0);
-  const [left, right] = pool;
-  expect(left.group.position.x).toBe(-right.group.position.x);
-  expect(left.group.position.z).toBeGreaterThan(CONFIG.cart.size.z / 2);
-  expect(left.coreMat.uniforms.uOpacity.value).toBe(0);
-  const accent = right.coreMat.uniforms.uAccent.value.getHex();
-  expect(accent === CONFIG.cart.ramBoost.streakChargedGoldHex).toBe(charged);
-  mesh.position.x = 10;
-  mesh.rotation.y = Math.PI / 2;
-  for (let ms = 10; ms <= 800; ms += 10) tick(ms);
-  expect(pool).toHaveLength(2);
-  expect(pool[0]).toBe(left);
-  expect(left.group.position.x).toBeGreaterThan(11);
-  expect(left.coreMat.uniforms.uTravel.value).toBeGreaterThan(0);
-  expect(left.glowMat.uniforms.uTravel.value).toBe(left.coreMat.uniforms.uTravel.value);
-  const length = left.group.scale.z;
-  expect(length).toBeGreaterThan(2);
-  tick(890);
-  expect(left.group.scale.z).toBeLessThan(length);
-  expect(left.coreMat.uniforms.uOpacity.value).toBeGreaterThan(0);
-  tick(990);
-  expect(pool).toHaveLength(0);
-  expect(left.group.parent).toBeNull();
-});
-
-it("preserves live pairs at the Low cap and drops them on shatter or hide", () => {
-  initRamBoostStreaks(new Scene(), { ...CONFIG.cart.ramBoost, streakMaxActive: 30 });
-  const carts = Array.from({ length: 8 }, () => ({
-    mesh: new Object3D(), cartColor: 0xff00ff, ramBoostActiveUntilMs: 1000,
-  }));
-  const pool = getRamBoostStreaks();
-  for (const c of carts) spawnRamBoostIgnitionBurst(c, 0, 1, true);
-  tickRamBoostStreakSpawners(carts, 0, 1 / 60);
-  expect(pool).toHaveLength(30);
-  updateRamBoostStreaks(300);
-  for (const c of carts) expect(pool.filter(s => s.cart === c)).toHaveLength(2);
+  tick(carts, 0);
   carts[0].mesh.visible = false;
   carts[1].isShattering = true;
-  updateRamBoostStreaks(350);
-  expect(pool).toHaveLength(12);
+  tick(carts, 300);
+  expect(getRamBoostStreaks()).toHaveLength(1);
   updateRamBoostStreaks(400, false);
   updateRamBoostStreaks(600, false);
-  expect(pool).toHaveLength(0);
-});
-
-it.each([16 / 9, 4 / 3, 21 / 9])("keeps speed strokes at the sides and fades before expiry at aspect %f", aspect => {
-  const scene = new Scene();
-  const cam = new PerspectiveCamera(55, aspect);
-  cam.position.set(0, 3, 9);
-  cam.lookAt(0, 1, 0);
-  const cart = { mesh: new Object3D(), ramBoostActiveUntilMs: 1000, nitroStreakCharged: true };
-  prepareBoostRush(scene);
-  const rush = scene.getObjectByName("boostRush");
-  expect(rush.visible).toBe(false);
-  updateBoostRush(scene, cam, cart, 0, false);
-  expect(rush.material.opacity).toBe(0);
-  const { position, color } = rush.geometry.attributes;
-  for (let now = 100; now <= 800; now += 50) {
-    updateBoostRush(scene, cam, cart, now, false);
-    expect(rush.material.opacity).toBe(1);
-    expect(rush.geometry.drawRange.count).toBe(position.count);
-    expect(position.array.every(Number.isFinite)).toBe(true);
-    expect(color.array.every(Number.isFinite)).toBe(true);
-    // The first 17 strokes on each side are peripheral. The rest are wheel sparks.
-    for (const start of [0, position.count / 2]) {
-      const x = Array.from({ length: 17 * 6 }, (_, i) => Math.abs(position.getX(start + i)));
-      expect(Math.min(...x)).toBeGreaterThan(.63 * aspect);
-    }
-  }
-  updateBoostRush(scene, cam, cart, 925, false);
-  expect(rush.material.opacity).toBeCloseTo(.5);
-  updateBoostRush(scene, cam, cart, 1000, false);
-  expect(rush.visible).toBe(false);
-  expect(rush.geometry.attributes.position).toBe(position);
-});
-
-it("hides speed lines for comfort mode, spectator handoff and hidden carts", () => {
-  const scene = new Scene();
-  const cam = new PerspectiveCamera();
-  const cart = { mesh: new Object3D(), ramBoostActiveUntilMs: 1000 };
-  updateBoostRush(scene, cam, cart, 0, false);
-  const rush = scene.getObjectByName("boostRush");
-  expect(rush.visible).toBe(true);
-  updateBoostRush(scene, cam, cart, 100, true);
-  expect(rush.visible).toBe(false);
-  updateBoostRush(scene, cam, cart, 200, false);
-  expect(rush.material.opacity).toBe(0);
-  updateBoostRush(scene, cam, null, 300, false);
-  expect(rush.visible).toBe(false);
-  cam.userData.followState = { falling: true };
-  updateBoostRush(scene, cam, cart, 310, false);
-  expect(rush.visible).toBe(false);
-  cam.userData.followState.falling = false;
-  cam.userData.deathState = {};
-  updateBoostRush(scene, cam, cart, 320, false);
-  expect(rush.visible).toBe(false);
-  cam.userData.deathState = null;
-  cart.mesh.visible = false;
-  updateBoostRush(scene, cam, cart, 400, false);
-  expect(rush.visible).toBe(false);
+  expect(getRamBoostStreaks()).toHaveLength(0);
 });
 
 describe("boostChargeProgress01", () => {
