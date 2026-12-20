@@ -2,7 +2,6 @@
 import { createLocker } from "./employeeLocker.js";
 import { clearMenuRewards, queueReward } from "./rewardNotices.js";
 import { CART_COLORS, PALETTE } from "../config.js";
-import { LEADER_STEAL_POINTS, STEAL_POINTS } from "../modes/checkoutRush.js";
 import { STORAGE_KEYS, storageGet, storageSet } from "../utils/storage.js";
 import {
   CUSTOM_COLOR_ID,
@@ -2187,9 +2186,10 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     if (zoneOption) zoneOption.hidden = rule !== "blueLightSpecial";
     const option = $("cr-rush-option");
     if (option) option.hidden = rule !== "checkoutRush";
-    if (descEl) descEl.textContent = rule === "checkoutRush"
-      ? `Rams spill half. Bank at green. Bags score 1, steals ${STEAL_POINTS}, steals from the leader ${LEADER_STEAL_POINTS}. Full cart +1.`
-      : rule === "blueLightSpecial" ? "Stay in the cyan ring to score. Ring-outs pay 0." : meta.desc;
+    if (descEl) {
+      descEl.hidden = rule === "checkoutRush" || rule === "blueLightSpecial";
+      descEl.textContent = meta.desc;
+    }
     if (arenaWrap) arenaWrap.hidden = !meta.arena;
     if (diffRow) diffRow.hidden = !meta.diff;
   }

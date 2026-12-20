@@ -347,27 +347,6 @@ export function loadPlayerCustomization() {
   return cachedCustomization;
 }
 
-export function loadOutfits() {
-  const saved = storageGetJson(STORAGE_KEYS.outfits, []);
-  return Array.isArray(saved) ? saved.filter(o => typeof o?.name === "string" && o.name.trim() && o.look)
-    .map(o => ({ name: o.name.slice(0, 22), look: normalizeCustomization(o.look) }))
-    .filter(o => !EMPLOYEE_IDS.includes(o.look.uniform) && ownsLook(o.look)) : [];
-}
-
-export function saveOutfit(name, look) {
-  const label = name.trim().slice(0, 22);
-  const outfit = normalizeCustomization(look);
-  if (!label || EMPLOYEE_IDS.includes(outfit.uniform) || !ownsLook(outfit)) return false;
-  const hooks = loadOutfits();
-  if (hooks.some(h => h.name.toLowerCase() === label.toLowerCase())) return false;
-  hooks.push({ name: label, look: outfit });
-  return storageSetJson(STORAGE_KEYS.outfits, hooks);
-}
-
-export function removeOutfit(name) {
-  return storageSetJson(STORAGE_KEYS.outfits, loadOutfits().filter(o => o.name !== name));
-}
-
 /**
  * Syncs customization across browser tabs via the storage event.
  */

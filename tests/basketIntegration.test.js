@@ -19,6 +19,7 @@ import {
   savePlayerCustomization,
 } from "../src/carts/customization.js";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   __setBasketCacheForTest,
   getBasketSpillHistory,
@@ -73,7 +74,7 @@ describe("BASKET-08 shared basket registry", () => {
     const guest = { isShattering: true, _shatterDeathPos: { x: 29, y: -61, z: 2 } };
     expect(spillViewPosition(guest, guest, rim)).toEqual(guest._shatterDeathPos);
   });
-  it("exposes all ten approved collections in ART-14 order", () => {
+  it("exposes all twelve approved collections in ART-14 order", () => {
     expect(DEFAULT_BASKET_ID).toBe("groceries");
     expect(BASKET_COLLECTION_IDS).toEqual([
       "groceries",
@@ -86,6 +87,8 @@ describe("BASKET-08 shared basket registry", () => {
       "jackpot",
       "sweet-tooth",
       "rocket-fuel",
+      "splash-pack",
+      "triple-scoop",
     ]);
     expect(BASKET_COLLECTIONS.map((b) => b.label)).toEqual([
       "Groceries",
@@ -98,10 +101,12 @@ describe("BASKET-08 shared basket registry", () => {
       "Jackpot",
       "Sweet Tooth",
       "Rocket Fuel",
+      "Splash Pack",
+      "Triple Scoop",
     ]);
   });
 
-  it("normalizes all ten enabled ids and falls back unknown/malformed ids to groceries", () => {
+  it("normalizes all twelve enabled ids and falls back unknown/malformed ids to groceries", () => {
     for (const id of BASKET_COLLECTION_IDS) {
       expect(normalizeBasketId(id)).toBe(id);
       expect(normalizeBasketId(`  ${id}  `)).toBe(id);
@@ -136,6 +141,8 @@ describe("BASKET-08 shared basket registry", () => {
       "jackpot",
       "sweet-tooth",
       "rocket-fuel",
+      "splash-pack",
+      "triple-scoop",
     ]) {
       expect(isGlbBasket(id)).toBe(true);
       expect(getBasketCollection(id)).toMatchObject({
@@ -150,7 +157,7 @@ describe("BASKET-08 shared basket registry", () => {
     }
   });
 
-  it("ships all nine GLBs and eight matched JSON layouts in public/models/baskets/", () => {
+  it("ships all eleven GLBs and ten matched JSON layouts in public/models/baskets/", () => {
     const glbIds = BASKET_COLLECTION_IDS.filter((id) => id !== "groceries");
     for (const id of glbIds) {
       const glbPath = path.resolve(process.cwd(), "public/models/baskets", `${id}.glb`);
@@ -251,11 +258,12 @@ describe("BASKET-01 customization persistence & slot resolution", () => {
 });
 
 describe("BASKET-01 Customize screen markup & spill dispatch", () => {
-  it("adds BASKET as the fourth Customize tab with accessible radiogroup", () => {
+  it("keeps the basket grid and separates wheel, grip and employee choices", () => {
     const html = fs.readFileSync(path.resolve(process.cwd(), "index.html"), "utf8");
-    const tabMatches = [...html.matchAll(/class="cr-customize-tab[^"]*"[^>]*data-tab="([^"]+)"/g)]
+    const tabMatches = [...html.matchAll(/<button[^>]*data-tab="([^"]+)"/g)]
       .map((m) => m[1]);
-    expect(tabMatches).toEqual(["body", "sunglasses", "pattern", "basket"]);
+    expect(tabMatches).toEqual(["body", "sunglasses", "pattern", "basket", "wheels", "grips", "parts"]);
+    expect(html).not.toContain('id="lk-save"');
     expect(html).toContain('id="cr-customize-section-basket"');
     expect(html).toContain('id="cr-customize-basket-row"');
     expect(html).toContain('aria-label="Choose themed basket collection"');
@@ -279,7 +287,7 @@ describe("BASKET-01 Customize screen markup & spill dispatch", () => {
     ).toBe(true);
   });
 
-  it("ships all ten WebP thumbnails in public/brand/baskets/ and wires thumbPath", () => {
+  it("ships all twelve WebP thumbnails in public/brand/baskets/ and wires thumbPath", () => {
     const expected = [
       "groceries",
       "rave-crew",
@@ -291,6 +299,8 @@ describe("BASKET-01 Customize screen markup & spill dispatch", () => {
       "jackpot",
       "sweet-tooth",
       "rocket-fuel",
+      "splash-pack",
+      "triple-scoop",
     ];
     for (const id of expected) {
       const p = path.resolve(process.cwd(), "public/brand/baskets", `${id}.webp`);
@@ -376,6 +386,51 @@ describe("BASKET-FILL-01 progressive basket filling and loaded-only spills", () 
     resetBasketSpills();
     __setBasketCacheForTest("rave-crew", makeMockRaveCrewGltf(12));
   });
+
+  it.each(["sweet-tooth", "rocket-fuel", "splash-pack", "triple-scoop"])(
+    "mounts, animates and spills the shipped %s model at each cargo level", async (id) => {
+      const def = getBasketCollection(id);
+      const bytes = fs.readFileSync(path.join("public", def.modelPath));
+      const { scene, animations } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, "");
+      const layout = JSON.parse(fs.readFileSync(path.join("public", def.layoutPath), "utf8"));
+      expect(animations.map(a => a.name)).toEqual([def.loopClip, def.spillClip]);
+      __setBasketCacheForTest(id, { scene, animations, layout });
+      try {
+        for (const level of [0, 1, 2, 3]) {
+          const mesh = makeMockCartMesh();
+          syncThemedBasketOnCart(mesh, id, { visible: true, fillLevel: level });
+          const state = mesh.userData.themedBasketState;
+          const loaded = visibleDancerNames(state.root);
+          expect(loaded).toHaveLength(4 * level);
+          expect(loaded).toEqual(layout.stages[level].items);
+          expect(state.baseGroup.visible).toBe(level > 0);
+          const slot = state.root.getObjectByName("Slot0");
+          const y = slot.position.y;
+          state.mixer.update(.5);
+          expect(slot.position.y).not.toBeCloseTo(y, 4);
+          const arena = new THREE.Scene();
+          triggerThemedBasketSpill({
+            scene: arena, cart: { mesh }, cartId: "1", basketId: id, fillLevel: level,
+            pos: { x: 0, y: 0, z: 0 }, vel: { x: 5, y: 0, z: 0 },
+          });
+          expect(state.wrapper.visible).toBe(false);
+          const pieces = arena.children.filter(o => o.userData.isThemedBasketSpillItem);
+          expect(pieces.map(p => p.name)).toEqual(loaded);
+          for (const piece of pieces) {
+            const visible = [];
+            piece.traverseVisible(node => { if (node.isMesh) visible.push(node); });
+            expect(visible).toHaveLength(1);
+            expect(visible[0].geometry.attributes.position.count).toBeGreaterThan(0);
+            expect(piece.position.toArray().every(Number.isFinite)).toBe(true);
+          }
+          resetBasketSpills();
+        }
+      } finally {
+        resetBasketSpills();
+        __setBasketCacheForTest(id, null);
+      }
+    },
+  );
 
   it("maps cargoFillLevelFor() to 4 / 8 / 12 dancers for Rave Crew and scales other collections proportionally", () => {
     expect([0, 3, 5, 8].map((pts) => cargoFillLevelFor(pts))).toEqual([0, 1, 2, 3]);

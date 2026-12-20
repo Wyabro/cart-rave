@@ -39,7 +39,7 @@ The [host fight](../modes/garyRound.js) reads the [fixed-step decisions](../mode
 
 Use Customize or the break room locker. Try locked parts on My Cart. Equip owned parts or save a combination on a named hook. Staff Board selects a complete look. Time Card lists the five Chapter 1 stamps. See the [reward table](../../docs/planning/shift-cups.md#chapter-1-time-card).
 
-`cartRaveStaff` stores permanent grants apart from Cup results. `cartRaveOutfits` stores named combinations. `cartRaveCustomization` keeps My Cart when a full employee is equipped. The first validated load restores rewards supported by older results. Old complaint and finish totals alone cannot prove Karen’s same-match goal.
+`cartRaveStaff` stores permanent grants apart from Cup results. The retired `cartRaveOutfits` key is unused. Leave old data intact. `cartRaveCustomization` keeps My Cart when a full employee is equipped. The first validated load restores rewards supported by older results. Old complaint and finish totals alone cannot prove Karen’s same-match goal.
 
 ## Saves
 

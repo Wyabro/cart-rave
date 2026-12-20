@@ -6,7 +6,7 @@ import { CART_PATTERNS, makePatternMiniCartSvg } from "../carts/cartPatternConfi
 import { SUNGLASSES_STYLES } from "../carts/cartThemeConfig.js";
 import {
   loadPlayerCustomization, loadMyCart, employeeLook, normalizeCustomization, ownsLook,
-  savePlayerCustomization, saveOutfit, loadOutfits, removeOutfit,
+  savePlayerCustomization,
 } from "../carts/customization.js";
 import { getCupScreenModel } from "../progression/shiftCups.js";
 import { staffCard, STAFF, STAMPS, PART_NAMES, togglePart } from "../progression/staff.js";
@@ -14,7 +14,6 @@ import {
   getPatternUnlockStatus, getCustomColorUnlockStatus, getSunglassesUnlockStatus,
   getBasketUnlockStatus, isDevUnlockAll,
 } from "../stores/unlockStore.js";
-import { openGamepadTextEntry } from "./gamepadTextEntry.js";
 import { employeePortrait } from "./employeePortrait.js";
 import "./styles/locker.css";
 
@@ -37,6 +36,20 @@ const partsArt = {
   scanner:"M14 8h33l7 18H35l-4 23H19l3-24h-8z M43 9l6 17M22 32h10M25 17h10",
   parcels:"M9 15l23-9 23 9v25l-23 9-23-9zM9 15l23 9 23-9M32 24v25M20 11l24 9v10",
 };
+function finishIcon(slot, color) {
+  const shape = slot === "wheel"
+    ? `<circle cx="36" cy="24" r="21" fill="#10101c" stroke="#777588"/>
+       <circle cx="36" cy="24" r="15" fill="none" stroke="${color}" stroke-width="8"/>
+       <path d="M19 21a17 17 0 0 1 14-14" stroke="#fff" opacity=".7" fill="none" stroke-width="2"/>
+       <circle cx="36" cy="24" r="6" fill="#c4c7dc"/><circle cx="36" cy="24" r="3" fill="#29253b"/>`
+    : `<g transform="rotate(-14 36 24)">
+       <path d="M2 31v-7h68v7" fill="none" stroke="#b2b2c8" stroke-width="4"/>
+       <rect x="6" y="15" width="60" height="18" rx="5" fill="${color}" stroke="#ffffff60"/>
+       <path d="M11 19h50" stroke="white" stroke-width="2" opacity=".6"/>
+       <path d="M12 16v16m5-16v16m38-16v16m5-16v16" stroke="#0c0b19" opacity=".55" stroke-width="3"/></g>`;
+  return `<svg class="lk-icon" viewBox="0 0 72 48" aria-hidden="true">${shape}</svg>`;
+}
+
 function partIcon(id) {
   if (PART_SLOTS[id] === "frames") return shades({ catEye:"#ec417a", sports:"#03cce6", executive:"#ffbc35" }[id]);
   return `<svg class="lk-icon" viewBox="0 0 64 56" aria-hidden="true"><path d="${partsArt[id]}" fill="#161529" stroke="currentColor" stroke-width="3.25" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
@@ -75,7 +88,6 @@ export function createLocker(root, { preview, render, close }) {
   const all = selector => root.querySelectorAll(selector);
   const holder = find("#cr-customize-cart-holder");
   const done = find("#cr-customize-done");
-  const save = find("#lk-save");
   const hue = find("#cr-custom-hue-slider");
   const wall = find(".lk-scroll");
   const title = find("#lk-title");
@@ -84,8 +96,8 @@ export function createLocker(root, { preview, render, close }) {
   const goal = find("#lk-goal");
   const progressText = find("#lk-progress");
   const track = find("#lk-meter");
-  let draft, wearing, card, history, hooks, selectedHook, focusPart;
-  let station = "locker", category = "body", activeStamp = "", removal = "";
+  let draft, wearing, card, history, focusPart;
+  let station = "locker", category = "body", activeStamp = "";
   const owns = id => isDevUnlockAll() || card[id];
   const shown = () => wearing ? employeeLook(wearing) : draft;
 
@@ -120,7 +132,6 @@ export function createLocker(root, { preview, render, close }) {
 
   function change(patch, part = "") {
     draft = normalizeCustomization({ ...draft, ...patch });
-    selectedHook = removal = "";
     focusPart = part;
     draw();
   }
@@ -172,21 +183,20 @@ export function createLocker(root, { preview, render, close }) {
           status.unlocked, active, () => change({basketId:model.id, uniform:cargo ? togglePart(draft.uniform,cargo) : draft.uniform}));
         if (active) basketInfo(model);
       }
+    } else if (category === "wheels" || category === "grips") {
+      const slot = category === "wheels" ? "wheel" : "handle";
+      const current = gear.find(p => PART_SLOTS[p] === slot);
+      for (const [key, color] of Object.entries({ stock: 0x29253b, ...FINISHES })) {
+        const id = slot + key;
+        const active = key === "stock" ? !current : current === id;
+        const name = key[0].toUpperCase() + key.slice(1);
+        item(row, id, name, finishIcon(slot, hex(color)), true, active, () => {
+          if (!active) change({ uniform: togglePart(draft.uniform, key === "stock" ? current : id) });
+        });
+        if (active) describe(name + (slot === "wheel" ? " wheels" : " grip"), "Finish only. Handling stays the same.");
+      }
     } else if (category === "parts") {
       describe("Employee parts", "Mix parts from your stamps. Select an item again to remove it.");
-      for (const slot of ["wheel", "handle"]) {
-        const current = gear.find(p => PART_SLOTS[p] === slot);
-        for (const [key, color] of Object.entries({ stock: 0x29253b, ...FINISHES })) {
-          const id = slot + key;
-          const active = key === "stock" ? !current : current === id;
-          const label = key[0].toUpperCase() + key.slice(1) + (slot === "wheel" ? " wheels" : " grip");
-          const btn = item(row, id, label, '<i class="lk-swatch"></i>', true, active, () => {
-            if (!active) change({ uniform: togglePart(draft.uniform, key === "stock" ? current : id) }, id);
-          });
-          btn.style.setProperty("--paint", hex(color));
-          if (active && focusPart === id) describe(label, "Finish only. Handling stays the same.");
-        }
-      }
       for (const stamp of STAMPS) for (const part of stamp.parts) {
         const active = gear.includes(part);
         const btn = item(row, part, PART_NAMES[part], partIcon(part), owns(stamp.id), active, () => {
@@ -199,7 +209,7 @@ export function createLocker(root, { preview, render, close }) {
         if (active && part === focusPart) describe(PART_NAMES[part], stamp.title + " · " + (owns(stamp.id) ? "Select again to remove." : stamp.hint));
       }
     }
-    count.textContent = category === "parts" ? gear.length + " ON CART" :
+    count.textContent = category === "parts" ? gear.filter(prize).length + " ON CART" :
       (row.childElementCount - row.querySelectorAll(".lk-lock").length) + " / " + row.childElementCount;
   }
 
@@ -248,38 +258,6 @@ export function createLocker(root, { preview, render, close }) {
     }
   }
 
-  function drawHooks(row) {
-    title.textContent = "Outfit hooks";
-    count.textContent = hooks.length + " SAVED";
-    row.className = "lk-hooks";
-    describe("Save this outfit", "Use Save outfit to hang an owned combination here.");
-    if (!hooks.length) {
-      const empty = document.createElement("p");
-      empty.textContent = "No outfits on file.";
-      row.append(empty);
-    }
-    for (const [i, {name,look}] of hooks.entries()) {
-      const hook = document.createElement("div");
-      item(hook, "hook"+i, name, makePatternMiniCartSvg(look.pattern, look.cssHex), true, selectedHook === name,
-        () => { draft = look; selectedHook = name; removal = focusPart = ""; draw(); });
-      if (selectedHook === name) describe(name, "Select Equip to use this outfit.");
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.textContent = removal === name ? "Confirm" : "Remove";
-      remove.dataset.item = "remove"+i;
-      remove.addEventListener("click", () => {
-        if (removal !== name) removal = name;
-        else if (removeOutfit(name)) {
-          hooks = loadOutfits();
-          removal = selectedHook = "";
-        }
-        draw();
-      });
-      hook.append(remove);
-      row.append(hook);
-    }
-  }
-
   function draw() {
     if (!draft) return;
     const focused = document.activeElement?.getAttribute("data-item");
@@ -308,10 +286,8 @@ export function createLocker(root, { preview, render, close }) {
     title.textContent = "My Cart";
     if (station === "staff") drawStaff(row);
     else if (isCard) drawCard(row);
-    else if (category === "hooks") drawHooks(row);
     else drawChoices(row);
     find("#lk-revert").disabled = !changed;
-    save.disabled = fixed || !owned;
     done.disabled = !owned;
     done.textContent = !owned ? "Locked" : changed ? "Equip" : "Done";
     if (!owned && !isCard && !fixed && !(category === "parts" && focusPart) && !progressText.textContent) {
@@ -325,28 +301,26 @@ export function createLocker(root, { preview, render, close }) {
     wall.scrollTop = scroll;
     if (focused) {
       const target = Array.from(row.querySelectorAll("button")).find(b => b.dataset.item === focused);
-      (target ?? find('[data-tab="hooks"]')).focus({ preventScroll:true });
+      target?.focus({ preventScroll:true });
     }
   }
 
   function reset() {
     history = getCupScreenModel();
     card = staffCard();
-    hooks = loadOutfits();
     draft = loadMyCart();
     const { uniform } = loadPlayerCustomization();
     wearing = EMPLOYEE_IDS.includes(uniform) ? uniform : "";
     station = wearing ? "staff" : "locker";
     category = "body";
     activeStamp = STAMPS.find(s => !card[s.id])?.id ?? STAMPS[0].id;
-    focusPart = selectedHook = removal = "";
+    focusPart = "";
     wall.scrollTop = 0;
     draw();
     find(`[data-station="${station}"]`).focus();
   }
 
   function selectTab() {
-    removal = "";
     wall.scrollTop = 0;
     draw();
     preview()?.resetTurntable();
@@ -374,21 +348,6 @@ export function createLocker(root, { preview, render, close }) {
   hue.onkeydown = e => {
     if (e.isTrusted || !["ArrowLeft","ArrowRight"].includes(e.key)) return;
     change({customHue:Number(hue.value) + (e.key === "ArrowRight" ? 1 : -1)});
-  };
-  save.onclick = () => {
-    if (wearing || !ownsLook(draft)) return;
-    openGamepadTextEntry({
-      title:"Name outfit", value:"", maxLength:22, error:"Use a new name and check storage.",
-      onSubmit(name) {
-        if (!saveOutfit(name, draft)) return false;
-        station = "locker";
-        category = "hooks";
-        selectedHook = name.trim();
-        hooks = loadOutfits();
-        selectTab();
-        return true;
-      },
-    });
   };
   done.onclick = () => {
     const look = shown();

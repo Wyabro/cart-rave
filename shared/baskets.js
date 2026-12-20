@@ -18,6 +18,8 @@
  *   | "jackpot"
  *   | "sweet-tooth"
  *   | "rocket-fuel"
+ *   | "splash-pack"
+ *   | "triple-scoop"
  * )} BasketId
  */
 
@@ -41,7 +43,7 @@
 export const DEFAULT_BASKET_ID = "groceries";
 
 /**
- * All eight approved themed basket collections.
+ * Themed basket collections in locker order.
  * Order and accent colors match the ART-14 Customize screen specification.
  *
  * @type {readonly Readonly<BasketCollectionDef>[]}
@@ -187,6 +189,34 @@ export const BASKET_COLLECTIONS = Object.freeze([
     accentHex: "#ffd952",
     accentEdge: "#2adfff",
     thumbPath: "brand/baskets/rocket-fuel.webp",
+  }),
+  Object.freeze({
+    id: "splash-pack",
+    label: "Splash Pack",
+    description: "Rubber ducks ready for a dive",
+    modelPath: "models/baskets/splash-pack.glb",
+    layoutPath: "models/baskets/splash-pack.json",
+    loopClip: "Idle",
+    spillClip: "Knockout",
+    loopSpeed: 1,
+    spillDurationMs: 2000,
+    accentHex: "#ffe05a",
+    accentEdge: "#ff7e27",
+    thumbPath: "brand/baskets/splash-pack.webp",
+  }),
+  Object.freeze({
+    id: "triple-scoop",
+    label: "Triple Scoop",
+    description: "Waffle cones with sprinkles and cherries",
+    modelPath: "models/baskets/triple-scoop.glb",
+    layoutPath: "models/baskets/triple-scoop.json",
+    loopClip: "Idle",
+    spillClip: "Knockout",
+    loopSpeed: 1,
+    spillDurationMs: 2000,
+    accentHex: "#ff689d",
+    accentEdge: "#7dfbd5",
+    thumbPath: "brand/baskets/triple-scoop.webp",
   }),
 ]);
 

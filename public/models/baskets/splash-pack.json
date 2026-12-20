@@ -1,0 +1,402 @@
+{
+  "name": "splash-pack",
+  "stages": [
+    {
+      "level": 0,
+      "items": [],
+      "offsetY": 0,
+      "showBase": false
+    },
+    {
+      "level": 1,
+      "items": [
+        "Slot0",
+        "Slot2",
+        "Slot3",
+        "Slot4"
+      ],
+      "offsetY": 0,
+      "showBase": true
+    },
+    {
+      "level": 2,
+      "items": [
+        "Slot0",
+        "Slot1",
+        "Slot2",
+        "Slot3",
+        "Slot4",
+        "Slot5",
+        "Slot7",
+        "Slot9"
+      ],
+      "offsetY": 0.075,
+      "showBase": true
+    },
+    {
+      "level": 3,
+      "items": [
+        "Slot0",
+        "Slot1",
+        "Slot2",
+        "Slot3",
+        "Slot4",
+        "Slot5",
+        "Slot6",
+        "Slot7",
+        "Slot8",
+        "Slot9",
+        "Slot10",
+        "Slot11"
+      ],
+      "offsetY": 0.143,
+      "showBase": true
+    }
+  ],
+  "base": [
+    {
+      "mesh": "Duck0",
+      "position": [
+        -0.15100000000000002,
+        0.693,
+        -0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck1",
+      "position": [
+        0.045,
+        0.693,
+        -0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck2",
+      "position": [
+        0.241,
+        0.693,
+        -0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck0",
+      "position": [
+        -0.15100000000000002,
+        0.693,
+        0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck1",
+      "position": [
+        0.045,
+        0.693,
+        0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck2",
+      "position": [
+        0.241,
+        0.693,
+        0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    }
+  ],
+  "meshLocal": [
+    {
+      "mesh": "Duck0",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck1",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck2",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck3",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck4",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck5",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck6",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck7",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck8",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck9",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck10",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    {
+      "mesh": "Duck11",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    }
+  ]
+}

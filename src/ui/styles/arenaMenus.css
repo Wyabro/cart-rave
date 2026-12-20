@@ -67,7 +67,6 @@ html:root {
     }
     .cr-plate-btn,.cr-arena-page { width:44px; flex-basis:44px; font-size:19px }
     #cr-solo-rules button { font-size:clamp(13px,1.05vw,21px); text-transform:uppercase }
-    #cr-solo-rules small { font:500 13px Arial,sans-serif; text-transform:none }
     #cr-solo-rules button[aria-pressed=true],.cr-diff-btn.active,.cr-join-go { background:var(--action); color:var(--on-action) }
     .cr-menu-cart { position:absolute; left:28%; width:41%; height:68%; top:14%; max-height:none; z-index:2 }
     .cr-hintbar { color:var(--muted); background:var(--paper); border-color:var(--rule); padding:1.6vh 4vw; font-weight:bold }
@@ -340,7 +339,6 @@ html:root {
     .cr-arena-sub { font-size:max(11px,.8vw); letter-spacing:.035em }
     #cr-solo-rules { gap:0; margin-bottom:0 }
     #cr-solo-rules button { font-size:clamp(13px,1vw,22px); border-bottom:1px solid var(--rule); padding-inline:2px }
-    #cr-solo-rules small { margin-top:.18em; font-size:max(12px,.82vw) }
     .cr-context-desc { font:500 clamp(14px,1.08vw,22px)/1.4 var(--label); text-align:center; margin:1.1vh 0 0 }
   }
   @media(min-width:1025px) {
@@ -1001,5 +999,36 @@ html:root #esc-overlay {
   }
 }
 
-#cr-zone-option:not([hidden]), #cr-rush-option:not([hidden]) { display:flex; align-items:center; gap:8px; margin-top:6px; font:600 13px Arial,sans-serif }
-#cr-zone-trial, #cr-rush-trial { flex:1; min-width:0; padding:6px; background:#15182b; color:#dcffac; border:1px solid #8fa774; border-radius:5px }
+/* Use the help line for the active mode's playtest options. */
+#cr-root .cr-variation:not([hidden]) {
+  display:block;
+  position:relative;
+  color:var(--accent);
+}
+#cr-root .cr-variation::after {
+  content:"";
+  position:absolute;
+  right:4%;
+  top:42%;
+  width:7px;
+  height:7px;
+  border:solid currentColor;
+  border-width:0 2px 2px 0;
+  transform:rotate(45deg);
+  pointer-events:none;
+}
+#cr-root .cr-variation select {
+  appearance:none;
+  display:block;
+  width:100%;
+  min-height:44px;
+  border:0;
+  padding:0 8%;
+  background:transparent;
+  color:var(--ink);
+  text-align:center;
+  font:500 clamp(13px,1.04vw,22px) var(--label);
+  cursor:pointer;
+}
+#cr-root .cr-variation select:is(:hover,:focus-visible) { color:var(--accent) }
+#cr-root .cr-variation option { color:#fff; background:#15182b }

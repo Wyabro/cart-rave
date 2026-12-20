@@ -425,20 +425,20 @@
           <div class="cr-context-kicker" id="cr-context-kicker">SOLO · VS BOTS</div>
           <div id="cr-solo-rules" role="group" aria-label="Solo rules">
             <button type="button" data-rule="classic" aria-pressed="true">Classic</button>
-            <button type="button" data-rule="blueLightSpecial" aria-pressed="false">Blue Light Special <small>(King of the Hill)</small></button>
-            <button type="button" data-rule="checkoutRush" aria-pressed="false" hidden>Checkout Rush <small>(Chase and steal)</small></button>
-            <button type="button" id="cr-cup-open" aria-haspopup="dialog" hidden>Shift Cups <small>Chapter 1</small></button>
+            <button type="button" data-rule="blueLightSpecial" aria-pressed="false">Blue Light Special</button>
+            <button type="button" data-rule="checkoutRush" aria-pressed="false" hidden>Checkout Rush</button>
+            <button type="button" id="cr-cup-open" aria-haspopup="dialog" hidden>Shift Cups</button>
           </div>
-          <label id="cr-zone-option" hidden>Ring route
+          <label id="cr-zone-option" class="cr-variation" hidden>
             <select id="cr-zone-trial" aria-label="Blue Light ring route">
-              <option value="">Standard</option>
+              <option value="">Standard · Stay in the blue ring</option>
               <option value="circuit">Circuit · 6 stops</option>
               <option value="cross">Crossfire · 5 long runs</option>
             </select>
           </label>
-          <label id="cr-rush-option" hidden>Checkout Rush
+          <label id="cr-rush-option" class="cr-variation" hidden>
             <select id="cr-rush-trial" aria-label="Checkout Rush options">
-              <option value="">Standard</option>
+              <option value="">Standard · Bank bags at green</option>
               <option value="outer">Outside lane · Wide pickups</option>
               <option value="blackout">Blackout · Neon lanes</option>
               <option value="gates">Red gates · Avoid the toll</option>
@@ -537,8 +537,9 @@
           <button class="cr-customize-tab" type="button" data-tab="sunglasses">Shades</button>
           <button class="cr-customize-tab" type="button" data-tab="pattern">Pattern</button>
           <button class="cr-customize-tab" type="button" data-tab="basket">Basket</button>
+          <button type="button" data-tab="wheels">Wheels</button>
+          <button type="button" data-tab="grips">Grips</button>
           <button type="button" data-tab="parts">Parts</button>
-          <button type="button" data-tab="hooks">Hooks</button>
         </nav>
         <div class="lk-scroll">
           <div id="cr-customize-section-color" data-section="body">
@@ -553,8 +554,9 @@
           <div id="cr-customize-section-basket" data-section="basket" hidden>
             <div class="lk-grid" id="cr-customize-basket-row" aria-label="Choose themed basket collection"></div>
           </div>
+          <div class="lk-grid" data-section="wheels" hidden></div>
+          <div class="lk-grid" data-section="grips" hidden></div>
           <div class="lk-grid" data-section="parts" hidden></div>
-          <div data-section="hooks" hidden></div>
           <div data-section="staff" hidden></div>
           <div data-section="card" hidden></div>
         </div>
@@ -570,7 +572,6 @@
           <span class="cr-screen-hint-item" data-hint-kb><kbd>ESC</kbd> BACK</span>
           <span class="cr-screen-hint-item" data-hint-pad><kbd>Ⓐ</kbd> SELECT &nbsp; <kbd>Ⓑ</kbd> BACK</span>
         </div>
-        <button type="button" id="lk-save">＋ Save outfit</button>
         <button class="cr-overlay-done" type="button" id="cr-customize-done">Equip</button>
       </footer>
     </div>

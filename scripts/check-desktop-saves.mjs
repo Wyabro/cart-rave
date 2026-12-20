@@ -64,10 +64,10 @@ await launch(async page => {
   await page.click('[data-action="customize"]');
   await page.click('[data-tab="basket"]');
   const baskets = page.locator('#cr-customize-basket-row');
-  assert.equal(await baskets.locator(".lk-lock").count(), 7);
+  assert.equal(await baskets.locator(".lk-lock").count(), 11);
   await baskets.locator('[data-item="jackpot"]').click();
   assert.equal(await page.locator("#cr-customize-done").isDisabled(), true);
-  assert.equal(await page.locator("#lk-save").isDisabled(), true);
+  assert.equal(await page.locator("#lk-save, [data-tab=hooks]").count(), 0);
   await page.click("#cr-customize-back");
   // Reopen a pre-locker profile. Keep the selected basket, then equip a
   // different one. This profile is private to the packaged smoke test.
@@ -82,10 +82,14 @@ await launch(async page => {
   await page.click('[data-action="customize"]');
   await page.click('[data-tab="basket"]');
   const baskets = page.locator('#cr-customize-basket-row');
-  assert.equal(await baskets.locator(".lk-lock").count(), 0);
+  assert.equal(await baskets.locator(".lk-lock").count(), 4);
   assert.equal(await baskets.locator('[aria-pressed="true"]').getAttribute("data-item"), "jackpot");
   expected.basket = "clean-up";
   await baskets.locator('[data-item="clean-up"]').click();
+  await page.click('[data-tab="wheels"]');
+  await page.click('[data-item="wheelruby"]');
+  await page.click('[data-tab="grips"]');
+  await page.click('[data-item="handleaqua"]');
   await page.click("#cr-customize-done");
   await page.click("#cr-customize-done");
   await page.click('[data-action="settings"]');
@@ -115,6 +119,10 @@ for (const muted of [true, false]) {
     await page.click('[data-action="customize"]');
     await page.click('[data-tab="basket"]');
     assert.equal(await page.locator('#cr-customize-basket-row [aria-pressed="true"]').getAttribute("data-item"), expected.basket);
+    for (const [tab, id] of [["wheels", "wheelruby"], ["grips", "handleaqua"]]) {
+      await page.click(`[data-tab="${tab}"]`);
+      assert.equal(await page.getAttribute(`[data-section="${tab}"] [aria-pressed="true"]`, "data-item"), id);
+    }
     await page.click("#cr-customize-done");
     await page.click('[data-action="settings"]');
     assert.equal(await page.locator('#cr-quality-seg [aria-checked="true"]').getAttribute("data-tier"), expected.tier);

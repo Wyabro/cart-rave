@@ -205,10 +205,9 @@ export function normalizeState(raw) {
     for (const { id } of BASKET_COLLECTIONS) if (o.baskets[id] === true) base.baskets[id] = true;
     base.legacyDiamond = o.legacyDiamond === true;
   } else {
-    // This profile predates basket gates. Persist the grant on first load.
-    for (const { id } of BASKET_COLLECTIONS) {
-      if (id !== "sweet-tooth" && id !== "rocket-fuel") base.baskets[id] = true;
-    }
+    // Only grant the eight collections available before basket gates.
+    for (const id of ["groceries", "rave-crew", "breakfast-of-champions", "desert-loot",
+      "night-shift", "clean-up", "claw-machine", "jackpot"]) base.baskets[id] = true;
     base.legacyDiamond = base.events.ko_npc > 0;
   }
   if (typeof o.customColor === "boolean") base.customColor = o.customColor;

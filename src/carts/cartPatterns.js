@@ -23,6 +23,7 @@ import {
   FOIL_LAMBDA_MIN_NM,
   FOIL_LAMBDA_SPAN_NM,
   FOIL_SIGMA,
+  GRAPHIC_TILES,
   getFoilGroove,
   getPatternAccentHexes,
   isFoilPattern,
@@ -53,9 +54,9 @@ const MASK_REPEAT = 3;
 // * Tile periods divide PATTERN_MASK_SIZE exactly. That is the seam contract: the generated
 // * geometry reaches the opposite texture edge in the same phase before RepeatWrapping samples it.
 export const PATTERN_MASK_LAYOUTS = Object.freeze({
-  chevron: Object.freeze({ repeat: 1.6, periodX: 64, periodY: 64, cell: 64 }),
-  starburst: Object.freeze({ repeat: 1.6, periodX: 64, periodY: 64, cell: 64 }),
-  barcode: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 128, cell: 64 }),
+  chevron: Object.freeze({ repeat: 1.25, periodX: 128, periodY: 128, cell: 128 }),
+  starburst: Object.freeze({ repeat: 1.32, periodX: 128, periodY: 128, cell: 128 }),
+  barcode: Object.freeze({ repeat: 1.32, periodX: 128, periodY: 128, cell: 128 }),
   stripes: Object.freeze({ repeat: 1.85, periodX: 64, periodY: 64, cell: 64 }),
   checker: Object.freeze({ repeat: 2, periodX: 128, periodY: 128, cell: 32 }),
   dots: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 64, cell: 32 }),
@@ -223,31 +224,15 @@ function renderPatternMaskCanvas(patternId) {
       ctx.fillRect(0, 0, size, size);
       break;
     }
-    case "chevron": {
-      ctx.strokeStyle = dark;
-      ctx.lineWidth = 14;
-      for (let y = -32; y <= size; y += 32) {
-        ctx.beginPath();
-        for (let x = -32; x <= size + 32; x += 32) ctx.lineTo(x, y + (x % 64 ? 18 : 0));
-        ctx.stroke();
-      }
-      break;
-    }
-    case "starburst": {
-      ctx.fillStyle = dark;
-      ctx.fillRect(0, 0, size, size);
-      for (let x = 0; x < size; x += 64) for (let y = 0; y < size; y += 64) {
-        star(x + 26, y + 26, 24, glow);
-        star(x + 51, y + 49, 11, glow);
-      }
-      break;
-    }
+    case "chevron":
+    case "starburst":
     case "barcode": {
-      ctx.fillStyle = dark;
-      for (let x = 0; x < size; x += 64) {
-        for (const [offset, width] of [[1, 3], [9, 11], [23, 5], [36, 14], [54, 4]]) {
-          ctx.fillRect(x + offset, 0, width, size);
-        }
+      const inks = ["#ff0000", "#00ff00", "#0000ff"];
+      ctx.fillStyle = inks[0];
+      ctx.fillRect(0, 0, size, size);
+      for (const [ink, d] of GRAPHIC_TILES[patternId]) {
+        ctx.fillStyle = inks[ink];
+        ctx.fill(new Path2D(d));
       }
       break;
     }
@@ -632,6 +617,7 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
   const uniforms = {
     uPatternMask: { value: getFallbackWhiteMaskTexture() },
     uPatternRepeat: { value: MASK_REPEAT },
+    uPatternOffset: { value: 0 },
     uPatternStrength: { value: 0 },
     uPatternMulticolor: { value: 0 },
     uPatternTint: { value: new THREE.Color(1, 1, 1) },
@@ -669,6 +655,7 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
 
     shader.uniforms.uPatternMask = uniforms.uPatternMask;
     shader.uniforms.uPatternRepeat = uniforms.uPatternRepeat;
+    shader.uniforms.uPatternOffset = uniforms.uPatternOffset;
     shader.uniforms.uPatternStrength = uniforms.uPatternStrength;
     shader.uniforms.uPatternMulticolor = uniforms.uPatternMulticolor;
     shader.uniforms.uPatternTint = uniforms.uPatternTint;
@@ -727,6 +714,7 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
           "#include <common>",
           "uniform sampler2D uPatternMask;",
           "uniform float uPatternRepeat;",
+          "uniform float uPatternOffset;",
           "uniform float uPatternStrength;",
           "uniform float uPatternMulticolor;",
           "uniform vec3 uPatternTint;",
@@ -761,7 +749,7 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
         [
           "#include <color_fragment>",
           "\tif ( uPatternStrength > 0.0 ) {",
-          "\t\tvec3 cartPatternSample = texture2D( uPatternMask, vCartPatternUv * uPatternRepeat ).rgb;",
+          "\t\tvec3 cartPatternSample = texture2D( uPatternMask, vCartPatternUv * uPatternRepeat + uPatternOffset ).rgb;",
           "\t\tif ( uPatternMulticolor > 0.5 ) {",
           "\t\t\tvec3 cartPatternWeights = cartPatternSample * uPatternStrength;",
           "\t\t\tfloat cartPatternWeight = min( cartPatternWeights.r + cartPatternWeights.g + cartPatternWeights.b, 1.0 );",
@@ -781,7 +769,7 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
           "#include <emissivemap_fragment>",
           "\tvec3 cartPatternSampleEmissive = vec3( 1.0 );",
           "\tif ( uPatternStrength > 0.0 ) {",
-          "\t\tcartPatternSampleEmissive = texture2D( uPatternMask, vCartPatternUv * uPatternRepeat ).rgb;",
+          "\t\tcartPatternSampleEmissive = texture2D( uPatternMask, vCartPatternUv * uPatternRepeat + uPatternOffset ).rgb;",
           "\t\tif ( uPatternMulticolor > 0.5 ) {",
           "\t\t\tvec3 cartPatternEmissiveWeights = cartPatternSampleEmissive * uPatternStrength;",
           "\t\t\tfloat cartPatternEmissiveWeight = min( cartPatternEmissiveWeights.r + cartPatternEmissiveWeights.g + cartPatternEmissiveWeights.b, 1.0 );",
@@ -833,7 +821,12 @@ function applyPatternToFrameMaterial(mat, patternId, neonHex, useUv1 = false, al
 
   if (enabled || useUv1) {
     uniforms.uPatternMask.value = getPatternMaskTexture(id);
-    uniforms.uPatternRepeat.value = repeatForPattern(id);
+    // On the rear panel, UV1 runs right to left and top to bottom. Rotate
+    // the printed graphic about the panel center. Flat locker samples use UV0.
+    const orient = useUv1 && GRAPHIC_TILES[id];
+    const repeat = repeatForPattern(id);
+    uniforms.uPatternRepeat.value = orient ? -repeat : repeat;
+    uniforms.uPatternOffset.value = orient ? (1 + repeat) / 2 : 0;
     uniforms.uPatternStrength.value = PATTERN_OVERLAY_OPACITY;
     uniforms.uPatternMulticolor.value = isMulticolorPattern(id) ? 1 : 0;
 

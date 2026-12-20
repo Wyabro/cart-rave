@@ -42,9 +42,17 @@ it("grants each basket once, counts three separate reels and never adds Claw Mac
   const add = u.UnlockTracker.recordEvent;
   const log = [];
   u.onUnlockGranted(msg => log.push(msg));
-  add("round_win", 12);
+  add("round_win", 2);
+  add("spill", 4);
+  expect(u.getBasketUnlockStatus("splash-pack").unlocked).toBe(false);
+  expect(u.getBasketUnlockStatus("triple-scoop").unlocked).toBe(false);
+  add("round_win");
+  add("spill");
+  expect(u.getBasketUnlockStatus("splash-pack").unlocked).toBe(true);
+  expect(u.getBasketUnlockStatus("triple-scoop").unlocked).toBe(true);
+  add("round_win", 9);
   add("ko_void", 15);
-  add("spill", 6);
+  add("spill");
   add("unique_victims", 2);
   add("unique_victims", 2);
   expect(u.getBasketUnlockStatus("jackpot")).toMatchObject({ unlocked: false, counts: [7, 7, 6] });
@@ -54,11 +62,11 @@ it("grants each basket once, counts three separate reels and never adds Claw Mac
   add("combo_t2", 3);
   add("round_complete", 20);
   add("round_complete");
-  expect(Object.keys(u.unlockStore.getState().baskets)).toHaveLength(8);
+  expect(Object.keys(u.unlockStore.getState().baskets)).toHaveLength(10);
   add("round_scored", 3);
   add("spill", 6);
-  expect(Object.keys(u.unlockStore.getState().baskets)).toHaveLength(10);
-  expect(log.filter(x => x.includes("basket unlocked"))).toHaveLength(9);
+  expect(Object.keys(u.unlockStore.getState().baskets)).toHaveLength(12);
+  expect(log.filter(x => x.includes("basket unlocked"))).toHaveLength(11);
 });
 
 it("resets victims at countdown and ignores self, repeats and other attackers", async () => {
@@ -100,27 +108,25 @@ it("uses both routes, preserves partial Diamond progress and keeps new profiles 
   expect(pattern("cubes")).toBe(true);
 });
 
-it("protects locked items and named hooks, preserves My Cart through a fixed employee and reload", async () => {
+it("protects locked items and preserves My Cart through a fixed employee and reload", async () => {
   const c = await import("../../src/carts/customization.js");
   const u = await import("../../src/stores/unlockStore.js");
   const draft = c.normalizeCustomization({ colorMode: "custom", customHue: 43, uniform: "tie+catEye" });
-  expect(c.saveOutfit("Night", draft)).toBe(false);
+  localStorage.setItem(K.outfits, "old data");
   expect(c.savePlayerCustomization({ basketId:"jackpot" }).basketId).toBe("groceries");
   expect(c.savePlayerCustomization(draft).uniform).toBe("");
   localStorage.setItem(K.staff, JSON.stringify({ complaint:true, clean:true, gary:true }));
   u.UnlockTracker.recordEvent("round_complete", 2);
   expect(c.ownsLook(draft)).toBe(false);
   u.UnlockTracker.recordEvent("round_complete");
-  expect(c.saveOutfit("Night", draft)).toBe(true);
-  expect(c.saveOutfit("Night", draft)).toBe(false);
+  expect(c.ownsLook(draft)).toBe(true);
   c.savePlayerCustomization(draft);
   c.savePlayerCustomization({ uniform:"gary", basketId:"jackpot", color:"blue" });
   c.invalidateCustomizationCache();
   expect(c.loadPlayerCustomization()).toMatchObject({ uniform:"gary", basketId:"groceries", color:"green" });
   expect(c.loadMyCart()).toEqual(draft);
-  expect(c.savePlayerCustomization(c.loadOutfits()[0].look)).toEqual(draft);
-  c.removeOutfit("Night");
-  expect(c.loadOutfits()).toEqual([]);
+  expect(c.savePlayerCustomization(c.loadMyCart())).toEqual(draft);
+  expect(localStorage.getItem(K.outfits)).toBe("old data");
   expect(togglePart("catEye+tie","sports")).toBe("sports+tie");
   for (const invalid of ["derg","gary+tie","catEye+sports","__proto__","tie+tie",{}]) expect(normalizeUniform(invalid)).toBe("");
 });

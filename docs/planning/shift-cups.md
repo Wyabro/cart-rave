@@ -125,13 +125,13 @@ Preserve existing unlocks, a starter basket and the player’s normal cart. All 
 
 | Place | Player action |
 |---|---|
-| Locker | Try parts on the rotating cart. Save owned combinations as named outfits on locker hooks. |
+| Locker | Try parts on the rotating cart. Equip a single look for My Cart. Use Back to discard changes. |
 | Staff board | Open the Employee Directory. Rotate the 3D cart. Inspect the photo, biography, history with the player, animations, cosmetics and unlock goals. Use silhouettes for locked employees. Completely redact Derg until discovery, including previews and hints. |
 | Time card | Check rewards, stamp progress and missing items. |
 
-**Try before earning.** Preview any visible part, including locked items. Show its unlock goal beside the cart. For example, try Karen’s glasses with Gary’s tie. Keep the equipped outfit unchanged during preview. Save a named outfit on a locker hook only when the player owns every part. The redacted employee’s parts, requirements and previews stay hidden until discovery.
+**Try before earning.** Preview any visible part, including locked items. Show its unlock goal beside the cart. For example, try Karen’s glasses with Gary’s tie. Keep the equipped outfit unchanged during preview. Enable Equip only when the player owns every part. The redacted employee’s parts, requirements and previews stay hidden until discovery.
 
-**Still to place.** The locker has paint, 12 shades, 12 patterns and 10 baskets. Parts offers six wheel finishes and six grip finishes, including stock. The earlier proposal also covered materials, foil, wheels, handles, accessories, cargo, cosmetic spill effects, titles, badges, profile cards, poses and achievements. See [implementation boundaries](shift-cups-work.md#custom-01).
+**My Cart.** The locker has paint, 12 shades, 12 patterns and 12 baskets. Wheels and Grips each offer six finishes, including stock. Parts holds the employee rewards. The earlier proposal also covered materials, foil, wheels, handles, accessories, cargo, cosmetic spill effects, titles, badges, profile cards, poses and achievements. See [implementation boundaries](shift-cups-work.md#custom-01).
 
 **Confirmed Chapter 1 unlocks.** A full look lets the player select that employee. A separate part lets the player put an item on their own cart. A single result can meet both conditions.
 
@@ -164,7 +164,7 @@ Count the outfit Kevin wore when the match started. The first win that makes him
 
 **Confirmed access.** Preserve the original eight baskets for players who owned them, including their equipped basket. New players start with Groceries. Each other basket has a permanent goal across modes. Show the goal and progress beside the preview. Keep these goals separate from the 30 campaign stamps.
 
-**Approved goals for new players.** Start counting all nine from the first round. Allow any order, difficulty and arena. No streak, real-world time limit or random draw. Wyatt confirmed the three independent Jackpot reels. Other locker presentation details are suggestions.
+**Goals for new players.** Start counting all 11 from the first round. Allow any order, difficulty and arena. No streak, real-world time limit or random draw. Wyatt confirmed the three independent Jackpot reels. Other locker presentation details are suggestions.
 
 | Basket | Challenge | Goal | Locker detail |
 |---|---|---|---|
@@ -176,13 +176,15 @@ Count the outfit Kevin wore when the match started. The first win that makes him
 | Claw Machine | Collect Them All | Knock out all three opponents in the same round. | Show one plush for each different opponent. Repeats do not fill another spot. |
 | Sweet Tooth | Sugar Rush | Score in three rounds. | Preview glazed donuts. |
 | Rocket Fuel | Lift Off | Cause 16 spills. | Preview toy rockets. |
+| Splash Pack | Splash Down | Cause 5 spills. | Preview rubber ducks. |
+| Triple Scoop | Three Flavors | Win 3 rounds. | Preview ice cream cones. |
 | Jackpot | Lucky Sevens | Earn 7 wins, 7 knockouts and 7 spills caused. | Stop each reel at 7. The totals carry across rounds. |
 
 The Claw Machine tracks a single round. The other goals accumulate across rounds. Earned baskets stay unlocked. The optional 10-stamp campaign basket would be an additional collection.
 
 ### Existing unlocks
 
-**Approved custom paint.** Finish 3 rounds in total. All three can be losses. Count completed rounds already on file. Keep the color slider available after the first grant. A player who has already unlocked it keeps it. The [unlock table](../../src/unlockConfig.js) also awards Fast Lane at two completed rounds, Stardust at 12 spills and Price Check at eight scoring rounds. Earn Sunset at four completed rounds, Lagoon at eight spills and Rose at two wins.
+**Approved custom paint.** Finish 3 rounds in total. All three can be losses. Count completed rounds already on file. Keep the color slider available after the first grant. A player who has already unlocked it keeps it. The [unlock table](../../src/unlockConfig.js) also awards Hot Rod at two completed rounds, Bit Crush at 12 spills and Price Check at eight scoring rounds. The new art keeps the previous unlocks and selection. Earn Sunset at four completed rounds, Lagoon at eight spills and Rose at two wins.
 
 **Six approved changes.** Keep all earned items, the equipped outfit and lifetime totals. Apply earlier goals to saved progress. Keep rotating daily and weekly challenges separate.
 

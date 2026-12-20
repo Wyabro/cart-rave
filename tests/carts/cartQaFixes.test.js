@@ -162,7 +162,15 @@ describe("src/carts QA regression suite", () => {
         expect(u.uFoilStrength.value).toBe(0);
         expect(u.uFoilPrism.value).toBe(0);
       }
+      for (const id of ["chevron", "starburst", "barcode"]) {
+        paint(id);
+        expect(u.uPatternMulticolor.value).toBe(1);
+        expect(u.uPatternRepeat.value).toBeLessThan(0);
+        expect(.5 * u.uPatternRepeat.value + u.uPatternOffset.value).toBeCloseTo(.5);
+      }
       paint("cubes");
+      expect(u.uPatternOffset.value).toBe(0);
+      expect(u.uPatternRepeat.value).toBeGreaterThan(0);
       paint("classic");
       expect(u.uPatternMulticolor.value).toBe(0);
       expect(u.uFoilStrength.value).toBe(0);

@@ -41,7 +41,7 @@ try {
   await click('[data-tab="parts"]');
   await click('[data-item="catEye"]');
   await click('[data-item="tie"]');
-  assert.ok(await page.isDisabled("#lk-save"));
+  assert.equal(await page.locator("#lk-save, [data-tab=hooks]").count(), 0);
   assert.ok(await page.isDisabled("#cr-customize-done"));
   await page.waitForTimeout(700);
   await shot("locker");

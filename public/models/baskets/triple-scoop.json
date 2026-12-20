@@ -1,0 +1,402 @@
+{
+  "name": "triple-scoop",
+  "stages": [
+    {
+      "level": 0,
+      "items": [],
+      "offsetY": 0,
+      "showBase": false
+    },
+    {
+      "level": 1,
+      "items": [
+        "Slot0",
+        "Slot2",
+        "Slot3",
+        "Slot4"
+      ],
+      "offsetY": 0,
+      "showBase": true
+    },
+    {
+      "level": 2,
+      "items": [
+        "Slot0",
+        "Slot1",
+        "Slot2",
+        "Slot3",
+        "Slot4",
+        "Slot5",
+        "Slot7",
+        "Slot9"
+      ],
+      "offsetY": 0.062,
+      "showBase": true
+    },
+    {
+      "level": 3,
+      "items": [
+        "Slot0",
+        "Slot1",
+        "Slot2",
+        "Slot3",
+        "Slot4",
+        "Slot5",
+        "Slot6",
+        "Slot7",
+        "Slot8",
+        "Slot9",
+        "Slot10",
+        "Slot11"
+      ],
+      "offsetY": 0.105,
+      "showBase": true
+    }
+  ],
+  "base": [
+    {
+      "mesh": "Cone0",
+      "position": [
+        -0.15100000000000002,
+        0.638,
+        -0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone1",
+      "position": [
+        0.045,
+        0.638,
+        -0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone2",
+      "position": [
+        0.241,
+        0.638,
+        -0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone0",
+      "position": [
+        -0.15100000000000002,
+        0.638,
+        0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone1",
+      "position": [
+        0.045,
+        0.638,
+        0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone2",
+      "position": [
+        0.241,
+        0.638,
+        0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    }
+  ],
+  "meshLocal": [
+    {
+      "mesh": "Cone0",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone1",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone2",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone3",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone4",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone5",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone6",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone7",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone8",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone9",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone10",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    {
+      "mesh": "Cone11",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    }
+  ]
+}

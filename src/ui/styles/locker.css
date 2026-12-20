@@ -50,7 +50,7 @@
 #cr-customize-screen .lk-panel button:is(:focus-visible,.gamepad-focused),.lk-panel input:focus-visible {
   z-index:4; outline:3px solid var(--color-cyan);outline-offset:1px;
 }
-.lk-header,.lk-panel footer,.lk-unit>header,.lk-panel nav,.lk-front,.lk-turn,.lk-hue,.lk-hooks>div {
+.lk-header,.lk-panel footer,.lk-unit>header,.lk-panel nav,.lk-front,.lk-turn,.lk-hue {
   display:flex;align-items:center;gap:.6em;
 }
 .lk-header,.lk-panel footer {grid-column:1/-1;justify-content:space-between}
@@ -130,7 +130,7 @@
 .lk-unit>header {justify-content:space-between}
 .lk-unit>header strong {font-size:1.45em;font-weight:400;text-transform:uppercase;font-style:italic}
 .lk-unit>header span {font-size:1em;white-space:nowrap}
-.lk-unit .lk-categories {display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
+.lk-unit .lk-categories {display:grid;grid-template-columns:1fr 1.1fr 1.15fr 1fr 1.1fr 1fr 1fr;gap:3px}
 #cr-customize-screen .lk-categories button {
   font-size:clamp(12px,1vw,19px);padding:6px 0;background:#110f24;border-color:#393752;
   border-radius:4px;color:#c7c5dd;
@@ -171,7 +171,7 @@
 .lk-reels b.stopped {background:var(--tape);color:#271327}
 .lk-silhouette svg:not(.lk-lock) {filter:brightness(0) drop-shadow(1px 1px 1px #615e81)}
 .lk-redacted {align-items:center;justify-content:center;color:#c4c2da;font:700 .9em var(--mono);letter-spacing:.1em;background:repeating-linear-gradient(120deg,#0b0b1d 0 10px,#15142a 10px 20px);border-style:dashed}
-.lk-stamps,.lk-hooks {display:flex;flex-direction:column;gap:10px}
+.lk-stamps {display:flex;flex-direction:column;gap:10px}
 #cr-customize-screen .lk-stamps button.cr-lk-item {
   display:grid;grid-template-columns:16% 1fr auto;text-align:left;gap:.5em;min-height:clamp(54px,8.5vh,120px);
   background:#fff3d7;color:#302339;border-color:#ecdebe;padding:.55em .9em;
@@ -180,9 +180,6 @@
 .lk-stamps small,.lk-stamps b {font:700 .84em var(--mono);text-transform:uppercase}
 .lk-stamps b {border:2px dashed;border-radius:4px;padding:.32em .4em;color:#69526d}
 .lk-stamps .stamped b {color:#006856;border-style:solid;transform:rotate(-5deg)}
-.lk-hooks>div {gap:.5em}
-#cr-customize-screen .lk-hooks button.cr-lk-item {flex:1;flex-direction:row;min-height:62px;justify-content:flex-start;overflow-wrap:anywhere}
-.lk-hooks .cr-lk-item>svg {width:25%;height:48px}
 .lk-panel footer {gap:1em}
 #cr-customize-screen .lk-panel footer button {min-height:clamp(46px,6.2vh,80px);padding:.6em 1.6em;text-transform:uppercase}
 #lk-revert {margin-right:auto}
@@ -241,14 +238,20 @@
   #cr-customize-cart-holder {inset:0 0 9%}
 }
 
-/* Keep all nine samples in view when space permits. Short viewports scroll. */
+@media(max-width:360px) {
+  .lk-unit .lk-categories {grid-template-columns:repeat(8,1fr)}
+  .lk-categories button {grid-column:span 2}
+  .lk-categories [data-tab="wheels"] {grid-column:2/span 2}
+}
+
+/* Show four rows of samples when space permits. Short viewports scroll. */
 .lk-scroll:has(> #cr-customize-pattern-row:not([hidden])) { container-type:size }
 #cr-customize-pattern-row { gap:8px; grid-template-columns:repeat(3,minmax(0,1fr)) }
 #cr-customize-screen #cr-customize-pattern-row button.cr-lk-item {
   padding:3px; min-height:0; gap:3px; border-radius:3px;
 }
 #cr-customize-pattern-row canvas {
-  display:block; width:min(100%,clamp(64px,calc((100cqh - 16px) / 3 - 1.15em - 14px),180px));
+  display:block; width:min(100%,clamp(64px,calc((100cqh - 24px) / 4 - 1.15em - 16px),180px));
   aspect-ratio:1; height:auto;
 }
 #cr-customize-pattern-row .lk-lock { background:#181324; padding:3px; width:21px; height:23px; }
