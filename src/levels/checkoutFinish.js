@@ -191,6 +191,14 @@ export function finishCheckout(root, lanes, tsl = null) {
       c.fillStyle=x%16?"#172433":"#101c26"; c.fillRect(x,0,1,h);
       c.fillStyle="#81929b55"; c.fillRect(x+1,0,1,h);
     }
+    // Dark recessed edges and alternating rubber pads along each rail.
+    for(const x of [0,w-34]){
+      c.fillStyle="#152835";c.fillRect(x,0,34,h);
+      for(let j=0;j<24;j++){
+        c.fillStyle="#415259";c.fillRect(x+4,j*h/24,26,7);
+        c.fillStyle="#89928f";c.fillRect(x+4,j*h/24,26,1);
+      }
+    }
     for(const x of [105,390]){
       const fade=c.createLinearGradient(x-65,0,x+65,0);
       fade.addColorStop(0,"#b1bab900");fade.addColorStop(.5,"#b1bab944");fade.addColorStop(1,"#b1bab900");
@@ -308,7 +316,22 @@ export function finishCheckout(root, lanes, tsl = null) {
   const rails=[];
   for(let i=0;i<4;i++){
     pivot.rotation.y=i*Math.PI/2;pivot.updateMatrix();
+    // Inlaid trim and countersunk fasteners. Keep the moving warning
+    // plates and the scanner beam clear, and reuse the static rail batch.
+    part(rails,pivot,0,.063,5.16,10.34,.004,.104,0x245653);
+    part(rails,pivot,0,.064,5.29,10.32,.004,.062,0xcc8b36);
+    part(rails,pivot,0,.063,5.91,11.85,.004,.085,0x86613c);
     for(const side of [-1,1]){
+      part(rails,pivot,side*5.54,.066,5.55,.51,.005,.51,0x30716c);
+      part(rails,pivot,side*5.54,.071,5.55,.26,.005,.26,0xe3ad52);
+      for(const x of [1.73,4.71]){
+        part(rails,pivot,side*x,.065,5.59,.16,.005,.16,0x935f36);
+        part(rails,pivot,side*x,.069,5.59,.116,.004,.075,0xf4d699);
+      }
+      for(const z of [7,14.9,18.1,26]){
+        part(rails,pivot,side*5.71,.044,z,.52,.004,.095,0x594f3a);
+        part(rails,pivot,side*5.71,.044,z+.085,.52,.004,.059,0xffeabe);
+      }
       part(rails,pivot,side*5.32,.019,16.5,.155,.002,20.98,0x1b2027);
       part(rails,pivot,side*6.04,.016,16.5,.08,.002,20.98,0xffcd78);
     }

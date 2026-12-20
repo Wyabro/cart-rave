@@ -113,6 +113,20 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   sideStripe.rotation.x = -Math.PI / 2;
   sideStripe.scale.set(0.963, 0.963, 1);
 
+  // A brass fan in the corners repeats the drawer's pinstriping without
+  // putting any lettering or product art on the driving surface.
+  function fan(ctx,x,y,r){
+    ctx.save();ctx.translate(x,y);
+    for(let j=0;j<5;j++){
+      const a=.17+j*.31;
+      ctx.save();ctx.rotate(a);
+      const h=r*(1-Math.abs(j-2)*.14);
+      polygon(ctx,j%2?"#bb8138":"#297570",[0,0],[h*.81,-h*.11],[h,0],[h*.81,h*.11]);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   // Warm porcelain with a narrow brass inlay and a teal bullnose.
   const porcelain = texture(512, 512, ctx => {
     const colors = ["#f5e7cb","#f4e2c5","#ecdbc2","#f7ead2"];
@@ -134,6 +148,14 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     for (const [inset,width,color] of /** @type {const} */ ([[7,14,"#29605e"],[15,3,"#e1ac54"],[21,1,"#42847d"]])) {
       ctx.beginPath();ctx.roundRect(inset,inset,512-2*inset,512-2*inset,34-inset);
       ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();
+    }
+    for(let side=0;side<4;side++){
+      fan(ctx,28,28,46);
+      for(const x of [78,336]){
+        ctx.fillStyle="#bb81389c";ctx.fillRect(x,27,98,1.6);
+        ctx.fillStyle="#25615f75";ctx.fillRect(x,31,98,1);
+      }
+      ctx.translate(512,0);ctx.rotate(Math.PI/2);
     }
   });
   for (let i=0;i<4;i++) {
@@ -305,6 +327,31 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     block(cabinet,0,1.64,5,19.9,2.95,.5,INK,.22);
     block(cabinet,0,1.56,5.62,19.32,2.36,1.44,0xa41c36,.24,.32);
     block(cabinet,0,1.6,6.34,18.84,1.93,.12,RED,.05,.3);
+    const drawer=texture(1536,160,c=>{
+      const enamel=c.createLinearGradient(0,0,0,160);
+      for(const [t,color] of [[0,"#831d35"],[.12,"#ff6554"],[.33,"#e3393d"],[.86,"#b62039"],[1,"#731732"]])
+        enamel.addColorStop(t,color);
+      c.fillStyle=enamel;c.fillRect(0,0,1536,160);
+      for(const inset of [7,14]){
+        c.strokeStyle=inset===7?"#ffd481":"#f2a954";c.lineWidth=inset===7?3:1.6;
+        c.beginPath();c.roundRect(inset,inset,1536-2*inset,160-2*inset,13);c.stroke();
+      }
+      for(const sign of [-1,1]){
+        c.save();c.translate(768,83);c.scale(sign,1);
+        for(let i=0;i<3;i++){
+          c.fillStyle="#ffcf76";c.fillRect(94+i*33,7+i*10,570-i*48,3);
+        }
+        polygon(c,"#ffda86",[660,17],[686,7],[721,17],[686,27]);
+        polygon(c,"#af2034",[678,17],[687,13],[697,17],[687,21]);
+        for(const y of [-49,45]){
+          c.beginPath();c.arc(734,y,7,0,Math.PI*2);c.fillStyle="#ffd587";c.fill();
+          c.fillStyle="#793530";c.fillRect(730,y-1,8,2);
+        }
+        c.restore();
+      }
+    });
+    const facing=label(cabinet,0,1.6,6.415,18.67,1.82,drawer.map);
+    facing.material.roughness=.32;
     block(cabinet,0,2,6.45,5.9,.75,.26,GOLD,.13);
     block(cabinet,0,1.86,6.63,4.95,.35,.34,INK,.13);
     for(const x of [-6.4,6.4]) block(cabinet,x,1.73,6.45,3.6,.2,.09,INK,.04);
@@ -341,6 +388,12 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     }
     block(pad,1,0,.39,1.36,3.06,.48,GOLD,.2);
     block(pad,3,0,.39,1.98,3.06,.48,TEAL,.2);
+    // Tactile clear and enter marks on the two tall keys.
+    for(const tilt of [-.78,.78]){
+      block(pad,1,0,.642,.88,.135,.024,INK).rotation.z=tilt;
+    }
+    block(pad,2.68,-.15,.642,.66,.16,.024,cream).rotation.z=-.78;
+    block(pad,3.16,.075,.642,1.29,.16,.024,cream).rotation.z=.86;
     const scan=group(cabinet,-5.45,4.5,3.98);
     scan.rotation.x=-.53;
     block(scan,0,0,0,6.95,3.5,.55,cream,.2);
@@ -359,7 +412,8 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
       block(art, 0, 0.030, side * (laneHalf - frame / 2), plateSize, 0.060, frame, cream, 0.024, 0.44);
       block(art, side * (laneHalf - frame / 2), 0.030, 0, frame, 0.060, plateSize - frame * 2, cream, 0.024, 0.44);
     }
-    const glass = texture(512, 512, ctx => {
+    const glass = texture(1024, 1024, ctx => {
+      ctx.scale(2,2);
       const gradient = ctx.createLinearGradient(0, 0, 512, 512);
       gradient.addColorStop(0, "#7fbcca");
       gradient.addColorStop(0.55, "#5593a4");
@@ -376,6 +430,16 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
       polygon(ctx, "#e2fff828", [0, 0], [315, 0], [0, 390]);
       polygon(ctx, "#e2fff81c", [294, 0], [350, 0], [0, 463], [0, 405]);
       polygon(ctx, "#0d2a3338", [512, 0], [512, 240], [240, 512], [0, 512]);
+      // Recessed optical bed, with a brass index and fine registration lines.
+      for(let i=0;i<4;i++){
+        const shade=ctx.createLinearGradient(0,0,0,43);
+        shade.addColorStop(0,"#08283ad9");shade.addColorStop(1,"#12334500");
+        ctx.fillStyle=shade;ctx.fillRect(0,0,512,43);
+        ctx.fillStyle="#b1f5e585";ctx.fillRect(22,22,62,3);ctx.fillRect(22,22,3,62);
+        for(let j=-5;j<=5;j++)ctx.fillRect(255+j*14,12,2,j===0?15:6);
+        ctx.fillStyle="#ffe2a9";ctx.fillRect(244,4,24,3);
+        ctx.translate(512,0);ctx.rotate(Math.PI/2);
+      }
     });
     const plate = label(art, 0, 0.034, 0, inset, inset, glass.map, true);
     plate.material.roughness = 0.17;

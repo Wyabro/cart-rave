@@ -19,10 +19,22 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy, ts
       const r=61+i*1.8;
       c.strokeStyle="#ad80694f"; c.lineWidth=.11;
       c.beginPath(); c.arc(0,0,r,0,Math.PI*2); c.stroke();
+      c.save();
+      if(i%2)c.rotate(Math.PI/224);
+      for(let j=0;j<224;j++){
+        c.rotate(Math.PI/112);
+        c.fillStyle=["#ffe4a835","#fff9ca22","#92302d19","#9d583015","#ffffff09"][(i*7+j*j+j*i)%5];
+        c.fillRect(r,.05,1.7,r*Math.PI/112-.1);
+        c.fillStyle="#96685966";c.fillRect(r,0,1.76,.11);
+        c.fillStyle="#ffefd580";c.fillRect(r+.06,.14,1.68,.09);
+      }
+      c.restore();
     }
-    for(let i=0;i<224;i++) {
-      c.rotate(Math.PI/112);
-      c.fillStyle="#96685955"; c.fillRect(61,0,17.5,.09);
+    disc(63,"#b45e4b");disc(62.78,"#f9d184");disc(62.52,"#387873");
+    for(let j=0;j<112;j++){
+      c.rotate(Math.PI/56);
+      c.save();c.translate(61.74,0);c.rotate(Math.PI/4);
+      c.fillStyle="#ffe6b3";c.fillRect(-.42,-.42,.84,.84);c.restore();
     }
     disc(61,"#ffe4b8"); disc(60.4,"#63757a"); disc(53.6,"#fff0bd");
     disc(53,"#df9666"); disc(51,"#417d76"); disc(39,"#db9c6a");
@@ -140,10 +152,17 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy, ts
     const crossing=group(art,45*Math.sin(a),-11.1,45*Math.cos(a),a);
     crossing.userData.townDetail = true;
     block(crossing,0,0,0,5.2,.6,16.8,0xc77751,.15);
+    for(let j=-10;j<=10;j++){
+      block(crossing,0,.306,j*.79,4.86,.07,.74,j%3?0xe89959:0xd98753);
+    }
     for(const z of [-7.8,7.8])block(crossing,0,-.64,z,5.22,1,1.32,0xf6c891);
     for(const side of [-1,1]){
       block(crossing,2.43*side,1.1,0,.31,.32,16.75,0xffd788,.1);
-      for(const z of [-7,0,7])block(crossing,2.43*side,.64,z,.32,1,.34,0x286e68);
+      block(crossing,2.43*side,.65,0,.16,.13,16.66,0xa94933);
+      for(const z of [-8,-4,0,4,8]){
+        block(crossing,2.43*side,.79,z,.37,1.36,.37,0x286e68);
+        block(crossing,2.43*side,1.49,z,.44,.16,.44,0xffce65);
+      }
     }
     const angle=i*Math.PI/2+Math.PI/4;
     const fountain=group(art,42*Math.sin(angle),-11.6,42*Math.cos(angle),angle);
@@ -244,6 +263,12 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy, ts
       for(let x=0;x<256;x+=32)c.fillRect(x,0,16,128);
       c.fillRect(0,83,256,12);
       c.fillStyle="#edb647";c.fillRect(0,95,256,3);
+      c.fillRect(0,78,256,3);
+      for(let x=0;x<256;x+=16){
+        c.fillStyle="#4c273435";c.fillRect(x,0,2,128);
+        c.save();c.translate(x+8,89);c.rotate(Math.PI/4);
+        c.fillStyle="#fff0bc";c.fillRect(-3,-3,6,6);c.restore();
+      }
     }).map;
     mesh(balloon,balloonGeo,new T.MeshStandardMaterial({map:cloth,fog:false}),0,0,0);
     block(balloon,0,-8.1,0,2,1.4,1.6,0x995728,.18);
