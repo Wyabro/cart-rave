@@ -35,7 +35,7 @@ Independent review, two-PC relay play and live Quickplay remain open. Compare th
 
 ## HOP-01
 
-Wyatt rejected the combined effects in e557d338. The regular game uses the earlier visuals. It keeps the keyboard fix for accepted hops, including 2 ms frames and minimum steering sensitivity. A stall longer than the existing 80 ms drift limit can still cause a missed turn. No simulation, balance, camera controller or network edits.
+Wyatt rejected the combined effects in e557d338. The regular game uses the earlier visuals. It keeps the keyboard fix for accepted hops, including 2 ms frames and minimum steering sensitivity. The 80 ms gate still applies to slide charge. HOP-02 below lets the driver turn later in flight. No simulation, balance, camera controller or network edits.
 
 The Solo recorder injects scripts/drift-study.js only in study mode. Each recording uses one effect and the regular driving camera. The recorder suppresses the stock drift treatment, boost pulse, ignition, trails and boost camera punch. It uses staged starts, simulated controller input and the game canvas with audio. It excludes the HTML HUD. The charge cue uses the existing ready sound. The release adds a faster cart impact sample.
 
@@ -53,4 +53,11 @@ Human drivers can steer after takeoff. The game targets 1.5 times the ground hea
 
 The floor collision reduced horizontal speed from 22.62 to 12.27 m/s. The game now restores the speed from just before the physics step on clean flat landings. It preserves vertical response. It excludes cart and wall contacts, moving surfaces, ramps, rams and direction reversals.
 
-Run `node scripts/drift-drive.mjs .diag-captures/turn-live --air-turn rooftop` and `node scripts/air-turn-video.mjs .diag-captures/turn-live`. The recorder supplies only input. The silent video shows the driving cameras and measured paths at normal and half speed. The overlay uses fixed steps. Browser video alignment is approximate.
+Run `node scripts/drift-drive.mjs .diag-captures/turn-final --air-turn rooftop` and `node scripts/air-turn-video.mjs .diag-captures/turn-final`. The recorder supplies only input. The silent video shows the driving cameras and measured paths at normal and half speed. The overlay uses fixed steps. Browser video alignment is approximate.
+
+### Game checks
+
+- Self-review on local cart-clash 09a1289d. Night Shift Classic Solo, 156 fixed steps per drive, 22.89 m/s at entry. Hop at step 27. Both runs steered 58% left on steps 34–65. At step 75 the ground run turned 56.24° and the hop turned 84.34°. The hop kept 22.62 m/s through contact. This calibration does not guarantee the same ratio on every surface or input. The video and JSON files are in the hop-work worktree under `.diag-captures/turn-final`.
+- The old Night Shift Classic Solo recording `landing/old-hop.ccr` matched all 175 steps on the 7b8952c2 simulation. In 09a1289d, the first steering sample changes step 84, cart 0 X, from 10.390995025634766 to 10.391032218933105. This is intentional. An earlier attempt pressed Hop on the spawn ramp and did not exercise the turn. No fixture changed.
+- Two local Chrome clients in Night Shift Classic, 60 ms delay per data channel send. The host recorded the guest hop and steering. `landing/guest-turn.ccr` replayed 420 steps on 09a1289d without a difference. After host departure the guest became host and hopped again. This checks authority transfer, not exact motion on both screens. The local Worker lacked Cloudflare credentials. No external relay test.
+- Build passed. The isolated checkout lacked the ignored skill copies for health checks. Full QA passed in the main checkout, including 3,762 tests, unchanged Cart Rave Classic Solo (200 steps) and host (600 steps) fixtures and 9,000 Blue Light steps. Wyatt checks feel. Independent review, physical controller and two-PC relay checks remain open.
