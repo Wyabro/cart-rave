@@ -84,7 +84,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
 | GAME-15 | Codex | Review | Wyatt approved the [turning hop, power slide and manual boost](docs/planning/drift.md). Local integration 7b7f01ac. Codex self-review passed Solo, five Cup starts, local Friends host migration, build, 3,673 tests and replay checks. Independent review, two PCs and live Quickplay remain open. |
-| REPLAY-01 | Codex | Review | [Themed basket comparison](docs/guides/replays.md#themed-basket-comparison). All 8,987 steps matched. Original Chrome replay still fails at 5,259. Codex owns the open investigation. |
+| REPLAY-01 | Codex | Blocked | [Recorder order investigation](docs/guides/replays.md#recorder-order-investigation). Original Chrome failure remains at 5,259. Codex needs a failing live trace or original intermediate solver state to isolate the first difference. |
 | MENU-LIFE | Codex | Review | Wyatt approved 7f46234f. Merged cartPreview.js wheel contact and tire shadows with cartPreviewShowroom tests. Codex self-review in Chrome measured four tires at platform height in seven poses (.diag-captures/contact-merged-11350.png). Build and repeat QA passed, 3,656 tests and replay checks. Independent review open. |
 | REPLAY-02 | Codex | Review | [Chrome replay startup](docs/planning/presentation-integration.md#replay-02). Solo, NPC, local Friends, concurrent playback and QA passed. Separate review open. |
 | REV-20 | Codex | Review | [Review fixes and checks](docs/planning/presentation-integration.md#rev-20). QA passed. Browser replay passed in REPLAY-02. Independent review of fixes and human checks remain open. |

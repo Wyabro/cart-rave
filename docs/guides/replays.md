@@ -111,3 +111,14 @@ The old file `backrooms-classic-hash.ccr` (build `78c5ca1e`, 8,989 steps) still 
 The six bodies parked at step 5,214 in the old file were disabled at 5,124. Their prior recorded translations at 5,064 had positive Y values. Disabled and already parked are different conditions. This new match exercised both resizing and disabled-body parking. It cannot establish the cause of the old divergence or test the old recorder's operation order.
 
 Local evidence in `.diag-captures/` includes `replay01-themed.mjs`, `replay01-themed.json`, `replay01-themed-original.log` and `replay01-context.log`. The JSON field `unrecorded` samples calls by timing. The comparison still applied those calls. Codex self-review only. Keep the original failure open.
+
+## Recorder order investigation
+
+Codex self-review on December 20, 2026. The Storerooms Classic file from 78c5ca1e has 8,989 steps. That commit predates the prop recording in the file. The first committed format 3 implementation, 278e976a, has the same game source as 78c5ca1e. A local Vite test used that implementation over the cafe3ebc worktree. It cannot recover uncommitted edits from the recording session.
+
+1. The historical Chrome run and Node with Storerooms settings on acebfc70 both first failed at step 5,259. Cart 3 Y was 1.4053353071212769 recorded and 1.4053351879119873 replayed.
+2. Outside the fixed step, the recorder appends body changes to the next frame in call order. During a spill, it removes the new prop operations from that queue and stores them under the cart slot. Playback applies them in the spill callback. The old file contains no independent trace of the live calls to check these boundaries.
+3. A new Chrome match logged body and collider calls and arguments plus a checksum of each pre-step snapshot. All 8,992 steps matched, with 219,374 calls and 52 collider resizes. The live carts used groceries, Night Shift, Desert Loot and Breakfast of Champions. The original used groceries, Claw Machine, Jackpot and Desert Loot. The full trace used JSON comparison, which does not distinguish signed zero.
+4. Fresh live worlds without snapshot restoration first differed at 5,259 or 5,592. None had byte-identical initial state. These runs cannot establish the cause. The original file lacks intermediate physics snapshots and the contact search order. No evidence supports changing the order of parking calls or removing them.
+
+Local evidence under .diag-captures includes order-old.log, order-full.mjs, order-full.ccr, order-full-v.log and order-live-3.log. Keep the original failure and exact checks. A new failing capture with a live operation trace and per-step solver state would allow comparison before the cart poses diverge.
