@@ -2412,7 +2412,7 @@ function replayHostCollisionFx(msg, callbacks) {
   if (markPresentationEid(seenCollisionPresentationEids, msg.eid, nowFx)) return;
   const slotA = Number.isFinite(msg.slotA) ? msg.slotA : -1;
   const rammerSlot = Number.isFinite(msg.rammerSlot) ? msg.rammerSlot : undefined;
-  if (rammerSlot >= 0 && rammerSlot === strictSlotIndexForConn(youConnId) && Number.isInteger(msg.slotB)
+  if (!msg.presentationOnly && rammerSlot >= 0 && rammerSlot === strictSlotIndexForConn(youConnId) && Number.isInteger(msg.slotB)
       && GameState.getRoundState().phase === "running") noteHit(slotB, Boolean(msg.isBoosting));
   const pairKey = collisionFxPairKey(
     slotA,

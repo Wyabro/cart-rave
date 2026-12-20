@@ -70,6 +70,10 @@ const GROUPS = [
       ["ramming.minSpeed", "Min speed to score (m/s)", 0, 4, 0.05],
       ["ramming.alignmentDotMin", "Aim cone (dot, lower=wider)", -0.2, 0.8, 0.01],
       ["ramming.boostImpulseMultiplier", "Nitro ram ×", 1, 5, 0.05],
+      ["ramming.directTransfer", "Direct hit transfer ×", 0, 2.5, 0.05],
+      ["ramming.clashMinSpeed", "Clash minimum (m/s)", 5, 16, 0.5],
+      ["ramming.clashRatio", "Clash speed ratio", 0.5, 1, 0.01],
+      ["ramming.clashRebound", "Clash rebound ×", 0.4, 1, 0.05],
       ["ramming.tipTorqueScale", "Side ram tilt ×", 0, 1, 0.05],
       ["ramming.spreadSteps", "Impulse spread (frames)", 1, 8, 1],
       // * HIT-FEEL-1 — feel knobs (not knockback). Live via CONFIG.ramming.fx.

@@ -1462,28 +1462,26 @@ export function resolveCartRamCollision(c1, c2) {
   const score1 = getRammingQualificationScore(_ramStateA, _ramStateB);
   const score2 = getRammingQualificationScore(_ramStateB, _ramStateA);
   if (score1 <= 0 && score2 <= 0) return null;
-  if (score1 >= score2) {
+  // Both qualification scores can include the same closing speed. For
+  // opposing approaches, credit the faster inbound cart in either pair order.
+  let first = score1 >= score2;
+  if (score1 > 0 && score2 > 0) {
+    const dx = _ramStateB.pos.x - _ramStateA.pos.x;
+    const dz = _ramStateB.pos.z - _ramStateA.pos.z;
+    const a = _ramStateA.linvel.x * dx + _ramStateA.linvel.z * dz;
+    const b = -(_ramStateB.linvel.x * dx + _ramStateB.linvel.z * dz);
+    const distance = Math.hypot(dx, dz);
+    if (a >= 0.85 * distance * planarSpeed(_ramStateA.linvel)
+      && b >= 0.85 * distance * planarSpeed(_ramStateB.linvel)) {
+      first = a === b ? c1.slotIndex <= c2.slotIndex : a > b;
+    }
+  }
+  if (first) {
     return { rammer: c1, victim: c2, rammerState: _ramStateA, victimState: _ramStateB };
   }
   return { rammer: c2, victim: c1, rammerState: _ramStateB, victimState: _ramStateA };
 }
 
-/**
- * Applies a spread ramming impulse from rammer to victim and triggers FX / host events.
- *
- * Positions come from the pre-step state fetched by {@link resolveCartRamCollision};
- * the knockback/crit side re-reads the rammer's LIVE post-collision velocity from
- * Rapier (see the AI-1 decouple comment below), and the live alignment check here can
- * fail independently of the upstream pre-step qualification — that failure is exactly
- * the "attribution without knockback" path a reverse shove takes.
- *
- * @param {any} rammer Attacking cart entity.
- * @param {any} victim Target cart entity.
- * @param {{ pos: { x: number, y: number, z: number }, linvel: { x: number, y: number, z: number } }} rammerState
- * @param {{ pos: { x: number, y: number, z: number }, linvel: { x: number, y: number, z: number } }} victimState
- * @param {any} callbacks Injected helpers (FX, local cart, host broadcast).
- * @param {boolean} isHost Whether this client is the room host.
- */
 /**
  * Shared knockback/FX math for one closing speed, so the live post-collision
  * read and the solver-arrest fallback present identical curves.
@@ -1544,11 +1542,46 @@ function emitRamContact(rammer, victim, rp, vp, intensity, boosted, callbacks, i
   });
 }
 
-export function applyRammingImpulse(rammer, victim, rammerState, victimState, callbacks, isHost, nowMs) {
+function queueRam(victim, x, z, rp, vp) {
+  const impulse = { x, y: 0, z };
+  const spread = CONFIG.ramming.spreadSteps;
+  const steps = Number.isSafeInteger(spread) && spread > 0 ? spread : 1;
+  // Approximate the yaw moment from the rammer offset. Center hits cancel.
+  const moment = (rp.z - vp.z) * impulse.x - (rp.x - vp.x) * impulse.z;
+  if (!victim.pendingRam) {
+    victim.pendingRam = { impulse, moment, remainingSteps: steps, totalSteps: steps };
+  } else {
+    const appliedFraction = 1 - (victim.pendingRam.remainingSteps / victim.pendingRam.totalSteps);
+    victim.pendingRam.moment = (victim.pendingRam.moment ?? 0) * (1 - appliedFraction) + moment;
+    victim.pendingRam.impulse.x = (victim.pendingRam.impulse.x * (1 - appliedFraction)) + impulse.x;
+    victim.pendingRam.impulse.y = (victim.pendingRam.impulse.y * (1 - appliedFraction)) + impulse.y;
+    victim.pendingRam.impulse.z = (victim.pendingRam.impulse.z * (1 - appliedFraction)) + impulse.z;
+    victim.pendingRam.remainingSteps = Math.max(victim.pendingRam.remainingSteps, steps);
+    victim.pendingRam.totalSteps = Math.max(victim.pendingRam.totalSteps, steps);
+  }
+}
+
+function facesContact(cart, sign) {
+  const rotation = cart.body.rotation?.();
+  if (!rotation) return false;
+  setPlanarBasisFromRotation(rotation, _forward, _right);
+  return sign * _forward.dot(_toVictim) >= 0.8;
+}
+
+// Target an outgoing speed, subtracting any rebound already supplied by Rapier.
+function rebound(cart, other, incoming, boosted, liveOut) {
+  const mass = getBodyMass(cart.body);
+  const weight = clamp(getBodyMass(other.body) / mass, 0.8, 1.2);
+  const target = Math.min(20, incoming * CONFIG.ramming.clashRebound * weight * (boosted ? 1.25 : 1));
+  return clamp((target - liveOut) * mass, 0, CONFIG.ramming.maxImpulse);
+}
+
+// A sustained push keeps the live response and the existing scoring cooldown.
+export function applyRammingImpulse(rammer, victim, rammerState, victimState, callbacks, isHost, nowMs, initial = true) {
   // Replaying inputs cannot establish a new authoritative ram contact.
   if (callbacks?.isReconcileReplay) return;
 
-  // * Knockback + crit read the rammer's LIVE (post-collision) velocity, so forward-ram feel
+  // * Critical hits and the original shove use LIVE velocity, so forward-ram feel
   // * matches the pre-fix game. A near-stationary reverse shove reads ~0 here → no ram impulse
   // * (the victim is still moved by raw contact response, exactly as before). Attribution is
   // * DECOUPLED below: resolveCartRamCollision already qualified this pair from the PRE-step
@@ -1566,65 +1599,65 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
   const isRammerBoosting = nowMs <= (rammer.ramBoostActiveUntilMs || 0);
   let fxIntensity = 0;
 
-  // * Knockback impulse — applied only with real live closing velocity aimed at the victim.
+  const cfg = CONFIG.ramming;
+  const projection = v => v.x * _toVictim.x + v.z * _toVictim.z;
+  const incoming = projection(rammerState.linvel);
+  const opposing = -projection(victimState.linvel);
+  const direct = initial && haveToVictim && incoming >= Math.min(8, cfg.clashMinSpeed) && incoming >= 0.85 * planarSpeed(rammerState.linvel)
+    && facesContact(rammer, 1);
+  const clash = direct && Math.min(incoming, opposing) >= cfg.clashMinSpeed
+    && Math.min(incoming, opposing) >= cfg.clashRatio * Math.max(incoming, opposing)
+    && opposing >= 0.85 * planarSpeed(victimState.linvel) && facesContact(victim, -1);
+
+  let force = 0;
+  let counter = 0;
   _planarDir.set(rv.x, 0, rv.z);
-  const dirLen = _planarDir.length();
-  if (speed >= CONFIG.ramming.minSpeed && dirLen > 1e-6 && haveToVictim) {
-    _planarDir.multiplyScalar(1 / dirLen);
-    if (_planarDir.dot(_toVictim) >= CONFIG.ramming.alignmentDotMin) {
-      const vv = victimState.linvel;
-      const closingSpeed = Math.max(speed, speed + (-(vv.x * _planarDir.x + vv.z * _planarDir.z)));
-
-      const { impulseMag, fxIntensity: liveIntensity } = ramKnockbackForClosing(closingSpeed, victim, isRammerBoosting);
-      fxIntensity = liveIntensity;
-
-      const impulse = { x: _planarDir.x * impulseMag, y: 0, z: _planarDir.z * impulseMag };
-
-      emitRamContact(rammer, victim, rp, vp, fxIntensity, isRammerBoosting, callbacks, isHost);
-
-      // Spread impulse
-      const spread = CONFIG.ramming.spreadSteps;
-      const steps = Number.isSafeInteger(spread) && spread > 0 ? spread : 1;
-      // Remote bodies are delayed in live client prediction. Repeated contacts
-      // there must not invent knockback that the next host snapshot reverses.
-      // Keep immediate contact effects above; only the host applies the force.
-      if (isHost) {
-        // Approximate the yaw moment from the rammer offset. Center hits cancel.
-        const moment = (rp.z - vp.z) * impulse.x - (rp.x - vp.x) * impulse.z;
-        if (!victim.pendingRam) {
-          victim.pendingRam = { impulse, moment, remainingSteps: steps, totalSteps: steps };
-        } else {
-          const appliedFraction = 1 - (victim.pendingRam.remainingSteps / victim.pendingRam.totalSteps);
-          victim.pendingRam.moment = (victim.pendingRam.moment ?? 0) * (1 - appliedFraction) + moment;
-          victim.pendingRam.impulse.x = (victim.pendingRam.impulse.x * (1 - appliedFraction)) + impulse.x;
-          victim.pendingRam.impulse.y = (victim.pendingRam.impulse.y * (1 - appliedFraction)) + impulse.y;
-          victim.pendingRam.impulse.z = (victim.pendingRam.impulse.z * (1 - appliedFraction)) + impulse.z;
-          victim.pendingRam.remainingSteps = Math.max(victim.pendingRam.remainingSteps, steps);
-          victim.pendingRam.totalSteps = Math.max(victim.pendingRam.totalSteps, steps);
-        }
+  if (clash) {
+    _planarDir.copy(_toVictim);
+    force = rebound(victim, rammer, incoming, isRammerBoosting, projection(victim.body.linvel()));
+    counter = rebound(rammer, victim, opposing, nowMs <= (victim.ramBoostActiveUntilMs || 0), -projection(rv));
+  } else {
+    // Preserve the live response for glancing hits and ordinary shoves.
+    if (speed >= cfg.minSpeed && speed > 1e-6 && haveToVictim) {
+      _planarDir.multiplyScalar(1 / _planarDir.length());
+      if (_planarDir.dot(_toVictim) >= cfg.alignmentDotMin) {
+        const vv = victimState.linvel;
+        const closing = Math.max(speed, speed - (vv.x * _planarDir.x + vv.z * _planarDir.z));
+        force = ramKnockbackForClosing(closing, victim, isRammerBoosting).impulseMag;
       }
-      victim.lastRamTimeMs = nowMs;
-      rammer.lastRamTimeMs = nowMs;
+    }
+    if (direct && incoming >= 8 && incoming + opposing >= 8) {
+      const mass = getBodyMass(victim.body);
+      // Queue the larger of the live shove and the missing transfer once.
+      const transferred = Math.max(0, projection(victim.body.linvel()) + opposing);
+      const target = Math.min(isRammerBoosting ? 50 : 36, cfg.directTransfer * Math.min(incoming, incoming + opposing)
+        * (isRammerBoosting ? 1.3 : 1));
+      const missing = Math.min(cfg.maxImpulse, (target - transferred) * mass);
+      if (missing > force) {
+        force = missing;
+        _planarDir.copy(_toVictim);
+      }
     }
   }
-  // * RAM-ARREST-1 — solver-arrested qualified contact: both callers only invoke us
-  // * after resolveCartRamCollision qualified this pair pre-step, but the live
-  // * post-collision read above came back below threshold, so no impulse or FX fired.
-  // * Fire presentation from the pre-step closing speed so the hit reads instead of
-  // * vanishing. Physics (pendingRam), combo tier, and host tail stay live-gated by
-  // * design (AI-1 reverse-shove decoupling, SPILL-RAM-CREDIT-1 spill-time credit).
-  // * lastRamTimeMs stamps: the contact happened, so the announcer must not call it
-  // * a near miss.
-  if (fxIntensity <= 0) {
-    const preClosing = getRammingQualificationScore(rammerState, victimState);
-    if (preClosing > 0) {
-      const { fxIntensity: arrestedIntensity } = ramKnockbackForClosing(preClosing, victim, isRammerBoosting);
-      emitRamContact(rammer, victim, rp, vp, arrestedIntensity, isRammerBoosting, callbacks, isHost);
-      victim.lastRamTimeMs = nowMs;
-      rammer.lastRamTimeMs = nowMs;
+  if (force > 0 || counter > 0) {
+    fxIntensity = Math.min(Math.max(force, counter) / cfg.maxImpulse, 1.35);
+    if (isHost) {
+      if (force > 0) queueRam(victim, _planarDir.x * force, _planarDir.z * force, rp, vp);
+      if (counter > 0) queueRam(rammer, -_toVictim.x * counter, -_toVictim.z * counter, vp, rp);
     }
   }
-
+  // One presentation per pair. Arrested contacts can have sound without
+  // creating another shove or counting a combo.
+  let presentation = fxIntensity;
+  if (clash || !presentation || (direct && speed < cfg.minSpeed)) {
+    const closing = getRammingQualificationScore(rammerState, victimState);
+    if (closing > 0) presentation = ramKnockbackForClosing(closing, victim, isRammerBoosting).fxIntensity;
+  }
+  if (presentation > 0) {
+    emitRamContact(rammer, victim, rp, vp, presentation, isRammerBoosting, callbacks, isHost);
+    victim.lastRamTimeMs = nowMs;
+    rammer.lastRamTimeMs = nowMs;
+  }
   // Stage A: record last hit for scoring attribution (host only) and update combo tier. Runs for
   // the pre-qualified pair regardless of the live impulse above, so a reverse shove (knocked off
   // by contact, ~0 live velocity) still credits the shover its KO + points. (AI-1)
@@ -1686,19 +1719,19 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
     }
   }
 
-  // Host collision FX queued for batched send — only when a knockback impulse actually landed
-  // (a scored-but-contactless reverse shove sends no ram FX, matching the pre-fix game).
-  if (isHost && fxIntensity > 0) {
+  // Guests hear arrested contacts without receiving another hit credit.
+  if (isHost && presentation > 0) {
     const slotA = rammer.slotIndex;
     const slotB = victim.slotIndex;
     if (slotA >= 0 && slotB >= 0) {
-      if (callbacks?.localCart === rammer && !callbacks.isReconcileReplay) callbacks.onLocalHit?.(slotB, isRammerBoosting);
+      if (fxIntensity > 0 && callbacks?.localCart === rammer && !callbacks.isReconcileReplay) callbacks.onLocalHit?.(slotB, isRammerBoosting);
       queueHostCollisionEvent({
         slotA,
         slotB,
         rammerSlot: rammer.slotIndex,
         isBoosting: isRammerBoosting,
-        intensity: fxIntensity,
+        presentationOnly: fxIntensity <= 0,
+        intensity: presentation,
         midpoint: { x: (rp.x + vp.x) / 2, y: (rp.y + vp.y) / 2, z: (rp.z + vp.z) / 2 },
       });
     }
@@ -5141,7 +5174,7 @@ function processCollisionEvents(world, eventQueue, allCarts, callbacks, isHost, 
     if (nowMs - rec.lastRamAtMs < RAM_SUSTAINED_REQUALIFY_MS) continue;
     const ram = resolveCartRamCollision(a, b);
     if (ram && !callbacks?.isReconcileReplay) {
-      applyRammingImpulse(ram.rammer, ram.victim, ram.rammerState, ram.victimState, callbacks, isHost, nowMs);
+      applyRammingImpulse(ram.rammer, ram.victim, ram.rammerState, ram.victimState, callbacks, isHost, nowMs, false);
       rec.lastRamAtMs = nowMs;
     } else if (nowMs - (rec.lastSoftTapAtMs || 0) >= SOFT_TAP_COOLDOWN_MS) {
       // * AUDIO-RAM-IMPACT-1 — sustained grind re-taps on its own cooldown.

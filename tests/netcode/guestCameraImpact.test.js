@@ -1,5 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { applyRammingImpulse } from "../../src/simulation.js";
+import { drainHostCollisionBatch } from "../../src/hostCollisionBatch.js";
+import { attackNotice, resetCombatFeedback } from "../../src/scoring/combatFeedback.js";
 import { PerspectiveCamera } from "three";
 import { initCameraFollow } from "../../src/camera.js";
 import { CONFIG } from "../../src/config.js";
@@ -65,4 +68,21 @@ it("keeps the original three arguments for a ram", () => {
 
 it("safely ignores an impact before the session context is available", () => {
   expect(() => replay(-2)).not.toThrow();
+});
+
+it("plays a solver-only impact through the host snapshot without a guest hit notice", () => {
+  resetCombatFeedback();
+  drainHostCollisionBatch();
+  context = { onCartImpactSquash: vi.fn() };
+  const pos = { x: 0, y: 1, z: 2 };
+  carts[0].body.translation = () => pos;
+  applyRammingImpulse(carts[0], carts[1],
+    { pos, linvel: { x: 0, y: 0, z: -6 } },
+    { pos: { ...pos, z: 0 }, linvel: { x: 0, y: 0, z: 0 } },
+    {}, true, 1000);
+  const collisions = drainHostCollisionBatch();
+  expect(collisions).toMatchObject([{ presentationOnly: true, rammerSlot: 0 }]);
+  hooks.dispatchP2P(encodeHostStateSnapshot({ seq: 7, tHost: 1000, carts: [], collisions }), "host");
+  expect(context.onCartImpactSquash).toHaveBeenCalledOnce();
+  expect(attackNotice()).toBeNull();
 });
