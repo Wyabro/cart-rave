@@ -442,7 +442,6 @@ function instantiateBaseGroupFromBatches(batches) {
     im.userData.isSharedMaterial = true;
     im.userData.isThemedBasket = true;
     im.userData.isThemedBasketBase = true;
-    im.frustumCulled = false;
     for (let i = 0; i < batch.matrices.length; i += 1) {
       im.setMatrixAt(i, batch.matrices[i]);
     }
@@ -599,7 +598,6 @@ function buildRaveSpeakerBaseGroup(raveScene) {
     im.userData.isSharedMaterial = true;
     im.userData.isThemedBasket = true;
     im.userData.isThemedBasketBase = true;
-    im.frustumCulled = false;
     for (let i = 0; i < b.matrices.length; i += 1) {
       im.setMatrixAt(i, b.matrices[i]);
     }
@@ -798,7 +796,8 @@ function tagSharedBasketMeshes(root) {
       child.userData.isSharedGeometry = true;
       child.userData.isSharedMaterial = true;
       child.userData.isThemedBasket = true;
-      child.frustumCulled = false;
+      // Rigid parts follow their parent. Test each camera against their local bounds.
+      if (child instanceof THREE.SkinnedMesh) child.frustumCulled = false;
     }
   });
 }
@@ -1834,7 +1833,6 @@ function buildPreviewGroceriesGroup(cartGroup, items) {
     im.userData.isSharedGeometry = true;
     im.userData.isSharedMaterial = true;
     im.userData.isThemedBasket = true;
-    im.frustumCulled = false;
     for (let i = 0; i < matrices.length; i += 1) {
       im.setMatrixAt(i, matrices[i]);
     }

@@ -339,6 +339,7 @@ function clearActiveSlots() {
   }
   for (const im of instancedMeshes) {
     im.userData.activeSlots = 0;
+    im.count = 0;
     im.visible = false;
     im.instanceMatrix.needsUpdate = true;
   }
@@ -494,6 +495,7 @@ async function buildPool(scene, world) {
     im.frustumCulled = false;
     im.visible = false;
     im.userData.activeSlots = 0;
+    im.count = 0;
     scene.add(im);
     instancedMeshes.push(im);
 
@@ -881,7 +883,6 @@ function populateCargoBay(group, hw, hl, rimY) {
     // * Shared pool geometry — procedural cart teardown/shatter checks this flag
     // * before calling geometry.dispose().
     im.userData.isSharedGeometry = true;
-    im.frustumCulled = false;
 
     for (let i = 0; i < count; i += 1) {
       const s = modelSlots[i];
@@ -897,6 +898,9 @@ function populateCargoBay(group, hw, hl, rimY) {
       _scratchColor.setRGB(r, g, b);
       im.setColorAt(i, _scratchColor);
     }
+    // Fill changes the draw count, never the stored transforms. Include all
+    // slots now so the first empty render cannot cache an empty sphere.
+    im.computeBoundingSphere();
     im.count = 0; // start empty — fill level drives this
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -955,7 +959,6 @@ function populateCargoBay(group, hw, hl, rimY) {
       im.userData.isSharedGeometry = true;
       im.userData.isSharedMaterial = true;
       im.userData.isCargoSupport = true;
-      im.frustumCulled = false;
       for (let i = 0; i < parts.length; i += 1) {
         im.setMatrixAt(i, parts[i].mat);
         _scratchColor.setRGB(parts[i].shade, parts[i].shade, parts[i].shade);
@@ -1283,6 +1286,9 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
     slot.meshRef.setMatrixAt(slot.meshIndex, _scratchMatrix);
     slot.meshRef.instanceMatrix.needsUpdate = true;
 
+    // Keep spill IDs fixed. Skip unused instances after the last live slot
+    // in both the driving view and the reflection.
+    slot.meshRef.count = Math.max(slot.meshRef.count, slot.meshIndex + 1);
     if (!wasActive) {
       activeSlotCount += 1;
       slot.meshRef.userData.activeSlots = (slot.meshRef.userData.activeSlots ?? 0) + 1;
@@ -1372,7 +1378,15 @@ export function update(_dt, now) {
         activeSlotCount = Math.max(0, activeSlotCount - 1);
         const rem = Math.max(0, (slot.meshRef.userData.activeSlots ?? 1) - 1);
         slot.meshRef.userData.activeSlots = rem;
-        if (rem === 0) slot.meshRef.visible = false;
+        if (rem === 0) {
+          slot.meshRef.visible = false;
+          slot.meshRef.count = 0;
+        } else if (slot.meshIndex === slot.meshRef.count - 1) {
+          // Each model occupies a contiguous slice of the pool in mesh index order.
+          let last = i - 1;
+          while (last >= i - slot.meshIndex && !pool[last].active) last--;
+          slot.meshRef.count = last - (i - slot.meshIndex) + 1;
+        }
 
         // * Set instance to scale 0 (invisible) at off-screen position.
         _scratchMatrix.compose(
@@ -1494,8 +1508,10 @@ export function setPoolMeshesVisibleForWarmup(visible) {
   for (const im of instancedMeshes) {
     if (!im) continue;
     if (visible) {
+      im.count = Math.max(1, im.count);
       im.visible = true;
     } else if ((im.userData?.activeSlots ?? 0) === 0) {
+      im.count = 0;
       im.visible = false;
     }
   }

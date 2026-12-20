@@ -595,7 +595,11 @@ export function createLevelOrchestration(deps) {
         // * both main + Reflector mirror passes stalled Chrome Trial 1 for 1,315 ms.
         // * Temporarily reveal them at scale 0 with count >= 1 so both passes warm up now.
         scene.traverse((obj) => {
-          if (warmCartFrames && obj.name === "CartFrame" && obj.frustumCulled) cartFrames.push(obj);
+          // Warm mounted cargo even when the loading camera faces another booth.
+          const cargo = obj.userData.isThemedBasket || obj.userData.isCargoSupport || obj.parent?.name === "cargoBay";
+          if (obj.frustumCulled && (cargo || (warmCartFrames && obj.name === "CartFrame"))) {
+            cartFrames.push(obj);
+          }
           // Empty receipt and cardboard pools need the same first draw as cargo.
           const slots = obj.userData?.warmupInstance ? [{ im: obj }] : obj.userData?.cargoImSlots;
           if (!Array.isArray(slots) || slots.length === 0) return;

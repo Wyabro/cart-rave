@@ -131,6 +131,57 @@ describe("groceryPool QA & upgrades", () => {
     }
   });
 
+  it("bounds all cargo slots before the first empty render and retains them through refills", () => {
+    const bay = GroceryPool.createCargoBay(0.45, 0.55, 0.4);
+    const slots = bay.userData.cargoImSlots;
+    expect(slots.length).toBeGreaterThan(0);
+    const matrix = new THREE.Matrix4();
+    for (const { im } of slots) {
+      expect(im.count).toBe(0);
+      expect(im.frustumCulled).toBe(true);
+      expect(im.boundingSphere.isEmpty()).toBe(false);
+      for (let i = 0; i < im.instanceMatrix.count; i++) {
+        im.getMatrixAt(i, matrix);
+        const item = im.geometry.boundingSphere.clone().applyMatrix4(matrix);
+        expect(item.center.distanceTo(im.boundingSphere.center) + item.radius)
+          .toBeLessThanOrEqual(im.boundingSphere.radius + 1e-6);
+      }
+    }
+    for (const n of [30, 0, 10, 30]) {
+      GroceryPool.setCargoFillCount(bay, n);
+      expect(slots.reduce((total, { im }) => total + im.count, 0)).toBe(n);
+    }
+  });
+
+  it("draws through the last active spill slot across gaps, reuse and warmup", () => {
+    const meshes = scene.children.filter(c => c.isInstancedMesh);
+    const spill = id => GroceryPool.triggerSpill(id, { x: 0, y: 1, z: 0 },
+      { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: 0, z: 0 }, 1, null, "same-model");
+    const fade = id => {
+      GroceryPool.releaseByCartId(id);
+      GroceryPool.update(0.016, performance.now() + 1600);
+    };
+    GroceryPool.setPoolMeshesVisibleForWarmup(true);
+    expect(meshes.every(im => im.visible && im.count === 1)).toBe(true);
+    GroceryPool.setPoolMeshesVisibleForWarmup(false);
+    expect(meshes.every(im => !im.visible && im.count === 0)).toBe(true);
+    spill("a");
+    spill("b");
+    spill("c");
+    const mesh = meshes.find(im => im.visible);
+    expect(mesh.count).toBe(3);
+    fade("b");
+    expect(mesh.count).toBe(3);
+    expect(mesh.userData.activeSlots).toBe(2);
+    fade("c");
+    expect(mesh.count).toBe(1);
+    spill("d");
+    expect(mesh.count).toBe(2);
+    GroceryPool.resetSpills();
+    expect(mesh.count).toBe(0);
+    expect(mesh.visible).toBe(false);
+  });
+
   it("marks cargo bay InstancedMeshes as isSharedGeometry and disposes IM buffers on removeCargoBaysFromMesh", () => {
     const cartRoot = new THREE.Group();
     const bay = GroceryPool.createCargoBay(0.4, 0.5, 0.35);
