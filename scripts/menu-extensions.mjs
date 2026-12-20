@@ -13,8 +13,10 @@ export async function captureMenus({mode,go,shot,click,page,browser}) {
     await page.waitForTimeout(1200);
     await esc();
     await page.waitForSelector("#esc-overlay.is-open");
-    await click(".esc-mute-btn");
     await shot("pause");
+    await click(".esc-btn--settings");
+    await click(".esc-mute-btn");
+    await shot("pause-settings");
     await click(".esc-disclosure-summary");
     await page.locator(".esc-toggle-grid").scrollIntoViewIfNeeded();
     const grid = await page.locator(".esc-toggle-grid").boundingBox();

@@ -39,6 +39,8 @@ const elements = {
   escContext: null,
   escSections: [],
   resumeBtn: null,
+  settingsBtn: null,
+  settingsBody: null,
   restartBtn: null,
   quitBtn: null,
   postFxBtn: null,
@@ -364,7 +366,7 @@ function resetEscOverlayAnimState(overlay) {
   // * Opacity ONLY on the action slabs. They carry their skew in CSS `transform`,
   // * and anime.js writes `transform` inline — a translateY reveal here silently
   // * flattened the parallelograms and left their counter-skewed labels slanted.
-  for (const btn of [elements.resumeBtn, elements.restartBtn, elements.quitBtn]) {
+  for (const btn of [elements.resumeBtn, elements.settingsBtn, elements.restartBtn, elements.quitBtn]) {
     if (!btn) continue;
     btn.style.opacity = "0";
   }
@@ -397,7 +399,7 @@ function animateEscOverlayShow() {
       section.style.opacity = "1";
       section.style.transform = "";
     }
-    for (const btn of [elements.resumeBtn, elements.restartBtn, elements.quitBtn]) {
+    for (const btn of [elements.resumeBtn, elements.settingsBtn, elements.restartBtn, elements.quitBtn]) {
       if (!btn) continue;
       btn.style.opacity = "1";
     }
@@ -418,7 +420,7 @@ function animateEscOverlayShow() {
     // reset above). Nothing may animate transform on these buttons. fadeIn has
     // no delay of its own, so the stagger is a timer (token-guarded like the
     // rest of the entrance).
-    [elements.resumeBtn, elements.restartBtn, elements.quitBtn].forEach((btn, i) => {
+    [elements.resumeBtn, elements.settingsBtn, elements.restartBtn, elements.quitBtn].forEach((btn, i) => {
       if (!btn) return;
       window.setTimeout(() => {
         if (token !== escEntranceToken) return;
@@ -535,6 +537,8 @@ export function show() {
     syncQualityTierButtonState();
     // * Freeze-frame the round/time the player paused on.
     syncPauseContext();
+    elements.settingsBody.hidden = true;
+    elements.settingsBtn.setAttribute("aria-expanded", "false");
     // * Solo-only RESTART — resolve per-open (mode unknown at build time).
     syncRestartVisibility();
 
@@ -831,11 +835,14 @@ export function init(options = {}, hudContext = {}) {
   wireEscButtonFeedback(elements.announcerVoiceBtn);
   wireEscButtonFeedback(elements.announcerCalloutsBtn);
 
-  // ── Actions — one row along the bottom (mock 7f), RESUME leading ──────────
+  // Resume is the first action and the initial controller focus.
   const actions = document.createElement("div");
   actions.className = "esc-actions";
 
   elements.resumeBtn = makeEscActionButton("RESUME", "esc-btn--resume cc-btn--primary");
+  elements.settingsBtn = makeEscActionButton("SETTINGS", "esc-btn--settings cc-btn--ghost");
+  elements.settingsBtn.setAttribute("aria-controls", "esc-settings");
+  elements.settingsBtn.setAttribute("aria-expanded", "false");
   // * Restart is a clean local re-entry only in single-player; online rematch is
   // * host-authoritative and lives on the podium PLAY AGAIN flow. The overlay is
   // * built once at startup before any room exists, so visibility is resolved on
@@ -851,6 +858,7 @@ export function init(options = {}, hudContext = {}) {
   restartSlot.style.display = "none";
   const quitSlot = wrapEscActionSlot(elements.quitBtn);
   actions.appendChild(resumeSlot);
+  actions.appendChild(wrapEscActionSlot(elements.settingsBtn));
   actions.appendChild(restartSlot);
   actions.appendChild(quitSlot);
 
@@ -964,22 +972,36 @@ export function init(options = {}, hudContext = {}) {
     controlsSection.section,
   ];
 
-  // Header row (mock 7f): PAUSED left, frozen round/clock hard right.
+  // Keep the clock and actions visible when the settings pane scrolls.
   const escHd = document.createElement("div");
   escHd.className = "esc-hd";
   escHd.appendChild(elements.escTitle);
   escHd.appendChild(elements.escContext);
   elements.escPanel.appendChild(escHd);
 
-  // Body = the two cards side by side; it is the only zone that scrolls, so the
-  // actions row below stays reachable on a short viewport.
   const escBody = document.createElement("div");
   escBody.className = "esc-body";
+  escBody.id = "esc-settings";
+  escBody.hidden = true;
+  elements.settingsBody = escBody;
+  elements.settingsBtn.addEventListener("click", () => {
+    escBody.hidden = !escBody.hidden;
+    elements.settingsBtn.setAttribute("aria-expanded", String(!escBody.hidden));
+    if (!escBody.hidden) {
+      escBody.scrollTop = 0;
+      const music = elements.escMusicVol.trackWrap;
+      if (elements.settingsBtn.classList.contains("gamepad-focused")) {
+        elements.settingsBtn.classList.remove("gamepad-focused");
+        music.classList.add("gamepad-focused");
+      }
+      music.focus({ preventScroll: true });
+    }
+  });
   escBody.appendChild(audioSection.section);
   escBody.appendChild(controlsSection.section);
 
-  elements.escPanel.appendChild(escBody);
   elements.escPanel.appendChild(actions);
+  elements.escPanel.appendChild(escBody);
   elements.escOverlay.appendChild(elements.escBackdrop);
   elements.escOverlay.appendChild(elements.escPanel);
   document.body.appendChild(elements.escOverlay);

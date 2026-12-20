@@ -15,6 +15,19 @@ describe("SETTINGS-SHEET-1: Pause Progressive Disclosure & mobile Bottom Sheet",
     initPauseOverlay({}, { root });
     showPauseOverlay();
 
+    const settings = document.querySelector(".esc-btn--settings");
+    const pane = document.getElementById(settings.getAttribute("aria-controls"));
+    expect(pane.hidden).toBe(true);
+    expect(document.activeElement).toBe(document.querySelector(".esc-btn--resume"));
+    settings.click();
+    expect(settings.getAttribute("aria-expanded")).toBe("true");
+    expect(pane.hidden).toBe(false);
+    expect(document.activeElement).toBe(pane.querySelector('[role="slider"]'));
+    settings.click();
+    expect(settings.getAttribute("aria-expanded")).toBe("false");
+    expect(pane.hidden).toBe(true);
+    settings.click();
+
     const disclosure = document.querySelector("#esc-overlay details.esc-disclosure");
     expect(disclosure).not.toBeNull();
     expect(disclosure?.hasAttribute("open")).toBe(false);
