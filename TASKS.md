@@ -81,6 +81,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| MENU-LIFE | Codex + Wyatt | Review | Added alternating glances, double nod and weight shift in cartPreview.js. Codex self-review on 3a4f1c02 plus changes. Build and 17 preview tests passed, including cartPreviewShowroom.test.js. Chrome 1440×900 clip at main workspace .diag-captures/menu-life.mp4. Wyatt checks timing. Independent review open. |
 | REV-20 | Codex | Review | [Review fixes and checks](docs/planning/presentation-integration.md#rev-20). QA passed. Browser replay, independent review of fixes and human checks remain open. |
 | PRES-028 | Codex | Review | [Presentation integration and evidence](docs/planning/presentation-integration.md). Codex self-review. Build index-Cm3tMDq5.js and full QA passed (3,649 tests, 354 files, replays and health). Red Rock benchmarks, Break Room captures, Sundial and Red Rock drives, Match 4 and staged Gary phases. UI prototypes excluded. Wyatt checks [session H](PLAYTEST.md#h--shift-cups). Independent review remains open. |
 | CINE-10 | Codex | Review | [Replay faces, victory hop and finish music](docs/planning/camera-feel.md#cine-10--replay-faces-victory-hop-and-finish-music) on a8571eac. Build and QA passed (3,359). Local checks passed in Friends (70), sudden death (16), Quickplay (18) and host migration (7). Codex self-review. [Two PCs and controllers](PLAYTEST.md#cine-10--replay-winner-and-music-on-two-pcs) and independent review remain open. |

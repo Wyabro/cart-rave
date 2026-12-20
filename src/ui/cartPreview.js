@@ -91,6 +91,16 @@ function easeInOutCubic(t) {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
+/** Ease into a pose, hold it briefly, then settle back to rest.
+ * @param {number} ms @param {number} start @param {number} peak
+ * @param {number} release @param {number} end
+ */
+function gesture(ms, start, peak, release, end) {
+  if (ms <= start || ms >= end) return 0;
+  if (ms < peak) return THREE.MathUtils.smoothstep(ms, start, peak);
+  return 1 - THREE.MathUtils.smoothstep(ms, release, end);
+}
+
 /** @param {number} current @param {number} target @param {number} dtSec @param {number} tauSec */
 function dampTo(current, target, dtSec, tauSec) {
   const alpha = 1 - Math.exp(-Math.max(dtSec, 0) / Math.max(tauSec, 0.0001));
@@ -705,12 +715,12 @@ export class CartPreview {
   }
 
   /**
-   * Applies one deterministic showroom feint sample. It is presentation only:
+   * Samples the menu gestures and mock charge. It is presentation only:
    * no gameplay rigid body is touched, and the velocity passed to wheel/caster
    * cosmetics is derived from this visible trajectory rather than simulation.
    *
    * @param {number} elapsedMs Time since this menu showcase mounted.
-   * @returns {boolean} Whether the feint is currently moving.
+   * @returns {boolean} Only the mock charge counts as a feint for diagnostics.
    */
   applyShowroomFeint(elapsedMs) {
     if (!this.cartGroup) return false;
@@ -718,16 +728,29 @@ export class CartPreview {
     const prepEndMs = SHOWROOM_FEINT_START_MS + SHOWROOM_FEINT_PREP_MS;
     const ramEndMs = prepEndMs + SHOWROOM_FEINT_RAM_MS;
     const recoverEndMs = ramEndMs + SHOWROOM_FEINT_RECOVER_MS;
-    if (phaseMs < SHOWROOM_FEINT_START_MS || phaseMs >= recoverEndMs) {
-      this.resetShowroomFeint();
-      return false;
-    }
+    const charging = phaseMs >= SHOWROOM_FEINT_START_MS && phaseMs < recoverEndMs;
 
     let cameraPush = 0;
     let lean = 0;
     let yawOffset = 0;
     let feintWeight = 0;
-    if (phaseMs < prepEndMs) {
+    if (!charging) {
+      // Turn first, then lean in. Mirror the glance on the next pass.
+      const glance = gesture(phaseMs, 950, 1560, 2190, 3080);
+      const peek = gesture(phaseMs, 1320, 1920, 2130, 2770);
+      const nod = gesture(phaseMs, 4910, 5180, 5200, 5520)
+        + 0.62 * gesture(phaseMs, 5520, 5740, 5760, 6130);
+      const shift = gesture(phaseMs, 13300, 13750, 13820, 14350)
+        - 0.65 * gesture(phaseMs, 14350, 14700, 14750, 15450);
+      if (!glance && !nod && !shift) {
+        this.resetShowroomFeint();
+        return false;
+      }
+      const direction = Math.floor(elapsedMs / SHOWROOM_FEINT_CYCLE_MS) % 2 ? -1 : 1;
+      yawOffset = direction * (0.19 * glance - 0.105 * shift);
+      lean = -0.046 * peek + 0.078 * nod + 0.033 * shift;
+      cameraPush = 0.032 * peek + 0.012 * nod;
+    } else if (phaseMs < prepEndMs) {
       const p = easeInOutCubic((phaseMs - SHOWROOM_FEINT_START_MS) / SHOWROOM_FEINT_PREP_MS);
       cameraPush = -0.018 * p;
       lean = 0.055 * p;
@@ -767,7 +790,8 @@ export class CartPreview {
         (cameraPush - this._showroomLastCameraPush) / dtSec,
       );
     }
-    const angvelWorld = this._showroomAngvel.set(0, (yaw - this._showroomLastYaw) / dtSec, 0);
+    const yawSpeed = this._showroomAnimating ? (yaw - this._showroomLastYaw) / dtSec : 0;
+    const angvelWorld = this._showroomAngvel.set(0, yawSpeed, 0);
     if (this._usesRaveGltf) {
       updateRaveGltfCartVisuals(this.cartGroup, linvelWorld, dtSec, angvelWorld);
     }
@@ -776,7 +800,7 @@ export class CartPreview {
     this._showroomLastMs = elapsedMs;
     this._showroomLastCameraPush = cameraPush;
     this._showroomAnimating = true;
-    return true;
+    return charging;
   }
 
   /** Restores the exact hero pose and releases presentation-only wheel/caster state. */
