@@ -115,8 +115,8 @@ export const BASKET_UNLOCKS = {
   "claw-machine": { title: "Collect Them All", hint: "KO all 3 opponents in one round", goals: [[E.UNIQUE_VICTIMS, 3]] },
   "sweet-tooth": { title: "Sugar Rush", hint: "Score in 3 rounds", goals: [[E.ROUND_SCORED, 3]] },
   "rocket-fuel": { title: "Lift Off", hint: "Cause 16 spills", goals: [[E.SPILL, 16]] },
-  "splash-pack": { title: "Splash Down", hint: "Cause 5 spills", goals: [[E.SPILL, 5]] },
-  "triple-scoop": { title: "Three Flavors", hint: "Win 3 rounds", goals: [[E.ROUND_WIN, 3]] },
+  "splash-pack": { title: "Spilled Milk", hint: "Cause 5 spills", goals: [[E.SPILL, 5]] },
+  "triple-scoop": { title: "Take Me to Your Leader", hint: "Win 3 rounds", goals: [[E.ROUND_WIN, 3]] },
   jackpot: { title: "Lucky Sevens", hint: "7 wins, 7 KOs and 7 spills caused", goals: [[E.ROUND_WIN, 7], [E.KO_VOID, 7], [E.SPILL, 7]] },
 };
 

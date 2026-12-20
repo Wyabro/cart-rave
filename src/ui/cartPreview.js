@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { createCupActor, replacesCargo } from "../carts/cupCast.js";
 import { buildCart } from "../carts/cart.js";
-import { applyCartPattern } from "../carts/cartPatterns.js";
+import { applyCartPattern, preparePatternSamples } from "../carts/cartPatterns.js";
 import { renderPatternSamples } from "./patternSamples.js";
 import {
   resetRaveGltfCartVisualState,
@@ -1185,8 +1185,9 @@ export class CartPreview {
     }
   }
 
-  patternSamples(hex) {
-    if (!this.renderer) return [];
+  async patternSamples(hex) {
+    await preparePatternSamples();
+    if (this._disposed || !this.renderer) return [];
     if (this._samples?.hex !== hex) {
       this._samples = { hex, tiles:renderPatternSamples(this.renderer, hex) };
     }

@@ -6,6 +6,8 @@
  * the GLTF cart; the only player-selectable cosmetic is the sunglasses "Mirror Finish" style.
  */
 
+import { FINISHES } from "../../shared/uniform.js";
+
 /** @typedef {"rave"} CartThemeId */
 /** @typedef {'wireframe' | 'solid' | 'hybrid'} FrameGeometry */
 /** @typedef {'neonFull' | 'accentTint' | 'fixedBase'} ColorPolicy */
@@ -35,6 +37,7 @@
  * @typedef {Object} SunglassesStyleDef
  * @property {string} id — stable programmatic key (used by resolveSunglassesStyle)
  * @property {string} label — display name shown in the picker UI
+ * @property {string} finishKey — matching wheel and grip save key
  * @property {number} color — legacy single hex; still the menu chip glow + emissive tint base
  * @property {number} frameColor — solid frame colour coordinated with the lens palette
  * @property {readonly string[]} gradient — mirror gradient stops (CSS hex), hot core → cool
@@ -81,19 +84,19 @@ export const DEFAULT_CART_THEME = "rave";
  * @type {ReadonlyArray<SunglassesStyleDef>}
  */
 export const SUNGLASSES_STYLES = Object.freeze([
-  { id: "silverMirror", label: "Silver", color: 0xc8c8d0, frameColor: 0x8d96a6, gradient: Object.freeze(["#f4f7ff", "#c5d0df", "#5b6677", "#070b13"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
-  { id: "goldMirror", label: "Gold", color: 0xd4af37, frameColor: 0xb98223, gradient: Object.freeze(["#ff6a00", "#ffd23a", "#2ee6c8", "#1a4fd6"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
-  { id: "blueMirror", label: "Blue", color: 0x2a6cff, frameColor: 0x245fc4, gradient: Object.freeze(["#d9f4ff", "#38b6ff", "#2a6cff", "#141fa8"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
-  { id: "redMirror", label: "Red", color: 0xff1f3a, frameColor: 0xc52f49, gradient: Object.freeze(["#ffd23a", "#ff5a2e", "#ff1f3a", "#8f1290"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
-  { id: "greenMirror", label: "Green", color: 0x19e07a, frameColor: 0x15966b, gradient: Object.freeze(["#f2ff6a", "#3aff9e", "#19e07a", "#0a7fa8"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
-  { id: "purpleMirror", label: "Purple", color: 0x9b3cff, frameColor: 0x7245ad, gradient: Object.freeze(["#ff5ad6", "#b455ff", "#9b3cff", "#2a1e9e"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
-  { id: "obsidianMirror", label: "Obsidian", color: 0x3a4757, frameColor: 0x1a2029, gradient: Object.freeze(["#3a4757", "#1c242e", "#0d1219", "#010204"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
-  { id: "hazardMirror", label: "Hazard", color: 0xbaff00, frameColor: 0x3a4a00, gradient: Object.freeze(["#f7ff4a", "#baff00", "#557a00", "#080c00"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
-  { id: "pearlMirror", label: "Pearl", color: 0xe8f5ff, frameColor: 0xf0e7ee, gradient: Object.freeze(["#ffffff", "#ffd8f3", "#bcefff", "#d8c9ff"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
-  { id: "sunsetMirror", label: "Sunset", color: 0xff7738, frameColor: 0x712843, gradient: Object.freeze(["#fffbbc", "#ff813e", "#e32775", "#390e37"]), metalness: 1, roughness: .12, clearcoat: 1, envMapIntensity: 1.4 },
-  { id: "lagoonMirror", label: "Lagoon", color: 0x22edcf, frameColor: 0x063765, gradient: Object.freeze(["#cbfff4", "#16f4d8", "#116798", "#051c48"]), metalness: 1, roughness: .08, clearcoat: 1, envMapIntensity: 1.4 },
-  { id: "roseMirror", label: "Rose", color: 0xff85b2, frameColor: 0x68274b, gradient: Object.freeze(["#fff6ee", "#ffaaca", "#d44587", "#410d25"]), metalness: 1, roughness: .15, clearcoat: 1, envMapIntensity: 1.4 },
-]);
+  { id: "silverMirror", label: "Silver", finishKey: "silver", frameColor: 0x8d96a6, gradient: Object.freeze(["#f4f7ff", "#c5d0df", "#5b6677", "#070b13"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
+  { id: "goldMirror", label: "Gold", finishKey: "brass", frameColor: 0xb98223, gradient: Object.freeze(["#ff6a00", "#ffd23a", "#2ee6c8", "#1a4fd6"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
+  { id: "blueMirror", label: "Blue", finishKey: "blue", frameColor: 0x245fc4, gradient: Object.freeze(["#d9f4ff", "#38b6ff", "#2a6cff", "#141fa8"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
+  { id: "redMirror", label: "Red", finishKey: "ruby", frameColor: 0xc52f49, gradient: Object.freeze(["#ffd23a", "#ff5a2e", "#ff1f3a", "#8f1290"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
+  { id: "greenMirror", label: "Green", finishKey: "green", frameColor: 0x15966b, gradient: Object.freeze(["#f2ff6a", "#3aff9e", "#19e07a", "#0a7fa8"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
+  { id: "purpleMirror", label: "Purple", finishKey: "violet", frameColor: 0x7245ad, gradient: Object.freeze(["#ff5ad6", "#b455ff", "#9b3cff", "#2a1e9e"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
+  { id: "obsidianMirror", label: "Obsidian", finishKey: "obsidian", frameColor: 0x1a2029, gradient: Object.freeze(["#3a4757", "#1c242e", "#0d1219", "#010204"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
+  { id: "hazardMirror", label: "Hazard", finishKey: "hazard", frameColor: 0x3a4a00, gradient: Object.freeze(["#f7ff4a", "#baff00", "#557a00", "#080c00"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
+  { id: "pearlMirror", label: "Pearl", finishKey: "pearl", frameColor: 0xf0e7ee, gradient: Object.freeze(["#ffffff", "#ffd8f3", "#bcefff", "#d8c9ff"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
+  { id: "sunsetMirror", label: "Sunset", finishKey: "sunset", frameColor: 0x712843, gradient: Object.freeze(["#fffbbc", "#ff813e", "#e32775", "#390e37"]), metalness: 1, roughness: .12, clearcoat: 1, envMapIntensity: 1.4 },
+  { id: "lagoonMirror", label: "Lagoon", finishKey: "aqua", frameColor: 0x063765, gradient: Object.freeze(["#cbfff4", "#16f4d8", "#116798", "#051c48"]), metalness: 1, roughness: .08, clearcoat: 1, envMapIntensity: 1.4 },
+  { id: "roseMirror", label: "Rose", finishKey: "rose", frameColor: 0x68274b, gradient: Object.freeze(["#fff6ee", "#ffaaca", "#d44587", "#410d25"]), metalness: 1, roughness: .15, clearcoat: 1, envMapIntensity: 1.4 },
+].map(style => ({ ...style, color: FINISHES[style.finishKey] })));
 
 /** Stable fallback when no sunglasses style is supplied to the GLTF material pipeline. */
 export const DEFAULT_SUNGLASSES_STYLE = "silverMirror";

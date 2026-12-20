@@ -131,7 +131,7 @@ Preserve existing unlocks, a starter basket and the player’s normal cart. All 
 
 **Try before earning.** Preview any visible part, including locked items. Show its unlock goal beside the cart. For example, try Karen’s glasses with Gary’s tie. Keep the equipped outfit unchanged during preview. Enable Equip only when the player owns every part. The redacted employee’s parts, requirements and previews stay hidden until discovery.
 
-**My Cart.** The locker has paint, 12 shades, 12 patterns and 12 baskets. Wheels and Grips each offer six finishes, including stock. Parts holds the employee rewards. The earlier proposal also covered materials, foil, wheels, handles, accessories, cargo, cosmetic spill effects, titles, badges, profile cards, poses and achievements. See [implementation boundaries](shift-cups-work.md#custom-01).
+**My Cart.** The locker has paint, 12 shades, 12 patterns and 12 baskets. Wheels and Grips each offer Stock and the same 12 colors as Shades. Choose each finish separately. Parts holds the employee rewards. The earlier proposal also covered materials, foil, wheels, handles, accessories, cargo, cosmetic spill effects, titles, badges, profile cards, poses and achievements. See [implementation boundaries](shift-cups-work.md#custom-01).
 
 **Confirmed Chapter 1 unlocks.** A full look lets the player select that employee. A separate part lets the player put an item on their own cart. A single result can meet both conditions.
 
@@ -174,17 +174,17 @@ Count the outfit Kevin wore when the match started. The first win that makes him
 | Desert Loot | Dust Collector | Score 15 knockouts. | Fill a row of five cactus marks three times. |
 | Night Shift | Working Overtime | Finish 20 rounds. | Punch one time slip per round, any time of day. |
 | Claw Machine | Collect Them All | Knock out all three opponents in the same round. | Show one plush for each different opponent. Repeats do not fill another spot. |
-| Sweet Tooth | Sugar Rush | Score in three rounds. | Preview glazed donuts. |
-| Rocket Fuel | Lift Off | Cause 16 spills. | Preview toy rockets. |
-| Splash Pack | Splash Down | Cause 5 spills. | Preview rubber ducks. |
-| Triple Scoop | Three Flavors | Win 3 rounds. | Preview ice cream cones. |
+| Sweet Tooth | Sugar Rush | Score in three rounds. | Donuts, a bakery box and coffee. |
+| Rocket Fuel | Lift Off | Cause 16 spills. | Rockets, a helmet and a satellite. |
+| Got Milk? | Spilled Milk | Cause 5 spills. | Milk cartons, bottles and cookies. |
+| Alien Abduction | Take Me to Your Leader | Win 3 rounds. | A flying saucer, a cow and farm gear. |
 | Jackpot | Lucky Sevens | Earn 7 wins, 7 knockouts and 7 spills caused. | Stop each reel at 7. The totals carry across rounds. |
 
 The Claw Machine tracks a single round. The other goals accumulate across rounds. Earned baskets stay unlocked. The optional 10-stamp campaign basket would be an additional collection.
 
 ### Existing unlocks
 
-**Approved custom paint.** Finish 3 rounds in total. All three can be losses. Count completed rounds already on file. Keep the color slider available after the first grant. A player who has already unlocked it keeps it. The [unlock table](../../src/unlockConfig.js) also awards Hot Rod at two completed rounds, Bit Crush at 12 spills and Price Check at eight scoring rounds. The new art keeps the previous unlocks and selection. Earn Sunset at four completed rounds, Lagoon at eight spills and Rose at two wins.
+**Approved custom paint.** Finish 3 rounds in total. All three can be losses. Count completed rounds already on file. Keep the color slider available after the first grant. A player who has already unlocked it keeps it. The [unlock table](../../src/unlockConfig.js) also awards Hot Rod at two completed rounds, Heart Rush at 12 spills and The Last Apple at eight scoring rounds. All three use foil. Players keep their unlocks and selections. Earn Sunset at four completed rounds, Lagoon at eight spills and Rose at two wins.
 
 **Six approved changes.** Keep all earned items, the equipped outfit and lifetime totals. Apply earlier goals to saved progress. Keep rotating daily and weekly challenges separate.
 
