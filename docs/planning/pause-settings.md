@@ -1,6 +1,6 @@
 # UI-26 · Pause and Settings
 
-Wyatt reviews this branch before integration. The countdown fix already merged into local `cart-clash` at `b47a01cc`. The two menus remain separate.
+Wyatt approved both menus. Local `cart-clash` includes the countdown fix at `b47a01cc` and Pause and Settings at `b1bf5203`.
 
 ## Review the captures
 
