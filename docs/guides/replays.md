@@ -6,6 +6,12 @@ The host loop in src/gameLoop.js takes a clock sample per batch. It drains hops 
 
 Use an isolated developer server. The release build and normal Vite sessions must contain no instrumentation. Test the same browser and Rapier variant first.
 
+### Chrome startup
+
+The replay plugin disables file watching in its Vite config hook. Vite skips a null override when it merges the project settings. Moving `watch: null` back to the inline server options can make the runner watch the whole checkout. If Chrome stalls before navigation, check that `server.config.server.watch` is null after server creation.
+
+Each run scans from `index.html` and uses its own temporary dependency cache under `node_modules`. This prevents another Vite process from replacing modules during startup. To check concurrent startup, run the Solo recording below while verifying `tests/replays/classic.ccr` in another terminal. Both commands must finish. Verify the new recording and repeat with `--ai`.
+
 ## B. Record a local match
 
 Use Node with the project dependencies and Chrome. Run from the repository root. The runner starts a loopback Vite server with a development-only transform. It never edits the game source. The CLI refuses to overwrite a file. Keep local captures under .diag-captures. Use only trusted files. The format includes a Rapier snapshot, labels and gameplay data.
