@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { createGaryArmor, createGaryTransporter } from "./garyVisuals.js";
+import { settingsStore } from "../stores/settingsStore.js";
+import { createGaryArmor, createGaryTransporter, createGaryPhaseRig } from "./garyVisuals.js";
 import { playSfx } from "../audioManager.js";
 import { playCheckoutBell, playGrocerySpill, playTimerTick } from "../sfxSynth.js";
 import { wrapAngleRad, headingYawFromQuat } from "../physics/cartHeading.js";
@@ -56,7 +57,24 @@ export function createGaryDisplay(scene, mesh) {
   const hud = makeHud();
   const rig = createGaryTransporter();
   const armor = createGaryArmor();
-  mesh.add(rig.group, armor.group);
+  const phaseRig = createGaryPhaseRig();
+  // The live hull and base scale belong to garyRound. Animate accessories only.
+  // Use the actor's tailored tie. The standalone tie is for previews.
+  phaseRig.tiePivot.visible = false;
+  phaseRig.bananaGroup.position.set(0, mesh.userData.isRaveGltf ? 1.33 : .85, 0);
+  phaseRig.ventGroup.position.y = -.96;
+  phaseRig.ventGroup.scale.setScalar(.55);
+  for (const part of [rig.group, armor.group, phaseRig.group]) {
+    part.userData.isCupActor = true;
+    mesh.add(part);
+  }
+  mesh.userData.garyPose = phaseRig.state;
+  const input = {
+    phase: 1, plates: 2, vulnerable: false, ventActive: false, ventBursting: false,
+    ventProgress: 0, stunIntensity: 0, dt: 0, accelPitchInput: 0, reducedMotion: false,
+    impactFlashesEnabled: true, phaseProgress: 1, flashIntensity: 0, flashSide: "",
+  };
+  let lastTime = 0, lastSpeed = 0, plateHit = -1;
   const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   const effects = new THREE.Group();
   effects.name = "Produce Problems";
@@ -112,9 +130,39 @@ export function createGaryDisplay(scene, mesh) {
       state.cue = "";
     }
     const elapsed = state.time - state.phaseStart;
-    rig.update(state.time, state.phase === 3 ? elapsed : 0, reduced);
+    const settings = settingsStore.getState();
+    const gentle = !!reduced || settings.steadyCamera;
+    const dt = Math.max(0, Math.min(.1, state.time - lastTime));
+    const velocity = boss?.linvel?.();
+    const speed = velocity ? Math.hypot(velocity.x, velocity.z) : 0;
+    input.dt = dt;
+    input.accelPitchInput = dt > 0 ? THREE.MathUtils.clamp((speed - lastSpeed) / (35 * dt), -1, 1) : 0;
+    lastTime = state.time;
+    lastSpeed = speed;
+    if (state.plates < input.plates) plateHit = state.time;
+    input.phase = state.phase;
+    input.phaseProgress = Math.min(1, elapsed / .65);
+    input.plates = state.plates;
+    input.flashIntensity = Math.max(0, 1 - (state.time - plateHit) / .14);
+    input.flashSide = input.flashIntensity > 0 ? "left" : "";
+    input.reducedMotion = gentle;
+    input.impactFlashesEnabled = settings.impactFlashesEnabled;
+    input.vulnerable = state.vulnerable;
+    input.ventActive = !!state.vent;
+    input.ventBursting = !!state.vent?.burst;
+    input.ventProgress = state.vent ? Math.max(0, (state.time - state.vent.at) / .5) : 0;
+    input.stunIntensity = THREE.MathUtils.clamp((state.stunUntil - state.time) / .7, 0, 1);
+    phaseRig.update(state.time, input, gentle);
+    const glasses = phaseRig.eyewearState;
+    phaseRig.state.dropY = glasses.dropY;
+    phaseRig.state.tiltXRad = glasses.tiltXRad;
+    phaseRig.state.tiltZRad = glasses.tiltZRad;
+    const rave = mesh.userData.isRaveGltf;
+    phaseRig.crackGroup.position.set(rave ? -.4 : -.32, (rave ? .38 : .207) + glasses.dropY, rave ? -1.305 : -1.19);
+    phaseRig.crackGroup.rotation.set(glasses.tiltXRad, 0, glasses.tiltZRad);
+    rig.update(state.time, state.phase === 3 ? elapsed : 0, gentle, input);
     armor.group.visible = state.phase === 2;
-    armor.group.children[1].visible = state.plates > 1;
+    armor.update(state.time, input);
     const s = state.shot;
     lane.visible = s?.left > 0;
     shot.visible = s?.left === 0;
@@ -128,7 +176,7 @@ export function createGaryDisplay(scene, mesh) {
     if (shot.visible) {
       shot.position.set(s.x,0,s.z);
       halo.material.color.setHex(s.returned ? 0x45ff99 : 0xffdc27);
-      fruit.rotation.z = reduced ? 0 : state.time*6;
+      fruit.rotation.z = gentle ? 0 : state.time*6;
     }
     const v = state.vent;
     vent.visible = !!v;
@@ -141,7 +189,7 @@ export function createGaryDisplay(scene, mesh) {
       warning.material.opacity = v.burst ? .57 : .28;
       if (v.burst) {
         const t = (state.time-v.at)/.5;
-        burst.scale.y = reduced ? .3 : 2.6*Math.sin(t*Math.PI);
+        burst.scale.y = gentle ? .3 : 2.6*Math.sin(t*Math.PI);
         burst.position.y = burst.scale.y/2;
         burst.material.opacity = .52*(1-t);
       }
@@ -149,6 +197,8 @@ export function createGaryDisplay(scene, mesh) {
   }
   function dispose() {
     hud.dispose();
+    delete mesh.userData.garyPose;
+    phaseRig.dispose();
     rig.dispose();
     armor.dispose();
     effects.removeFromParent();

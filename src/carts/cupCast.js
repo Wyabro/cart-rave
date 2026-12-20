@@ -666,7 +666,16 @@ export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotio
       prop.rotation.x = -.075 - .284*flourish - .078*expression;
       prop.rotation.z = -.141 + .096*expression;
     } else if (id === "gary") {
-      prop.rotation.z = (.055*tilt + .25*Math.min(0,expression)) * (1-flourish);
+      const pose = group.parent?.userData.garyPose;
+      prop.rotation.z = pose?.tieAngleRad ?? (.055*tilt + .25*Math.min(0,expression)) * (1-flourish);
+      if (pose) {
+        prop.position.y = (isRave ? -1.284 : -.667) + pose.tieDropY;
+        if (trim) {
+          trim.position.y += pose.dropY;
+          trim.rotation.x += pose.tiltXRad;
+          trim.rotation.z += pose.tiltZRad;
+        }
+      }
     } else {
       prop.rotation.x = -.17 - .146*expression - .069*flourish;
     }
