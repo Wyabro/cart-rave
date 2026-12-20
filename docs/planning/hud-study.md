@@ -11,6 +11,8 @@ The game loads `src/ui/styles/versusHud.css` from `src/hud.js`. The gauge reads 
 
 Codex self-review covers the gauge, score positions, objective text and [device checks](../../PLAYTEST.md#hud-01--versus-hud). The regression test in `tests/ui/hudBoostLateBind.test.js` checks half charge during a drift and full charge on release. The test uses the HUD clock and a simulated cart.
 
+The desktop menu showed local merge `5e1878f4`. The build and all 3,687 tests passed. Replay regression passed at 200 Classic steps and 600 host steps. Codex checked the production HUD at 1280 × 720 and 960 × 540, including the last seconds and overtime at 1280. Touch emulation covered Blue Light at 844 × 390 and Checkout Rush at 390 × 844. The production check omitted the development-only combat message command. See `.diag-captures/hud-study/.diag-captures/versus/` and `.diag-captures/versus-qa.log` in the main worktree.
+
 ## Original comparison on `codex/hud-directions`
 
 Open `.diag-captures/hud/review.html` in the study worktree. Select **In motion** for the two 13.4-second clips. Use **1**, **2** and **3** for both layouts, Trackside and Versus. Choose a frame to enlarge it.
