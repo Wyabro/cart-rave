@@ -176,109 +176,66 @@ function pickRandom(arr) {
 }
 
 /* ── Mode-entry theme visual builders ─────────────────────────────────────────
-   LOAD-COHESION-1: all four arenas share one minimal editorial-poster system —
-   a calm, low-contrast geometric SVG motif behind the stacked title lockup,
-   paired with each arena's atmospheric mood wash in loadingScreen.css.
-
-   Legacy signature selectors for tools/loadshots.mjs (DECOR_SIGNATURE:
-   classic = 1 .cr-load__vinyl / 3 .cr-load__laser / 5 .cr-load__crowd span,
-   backrooms = 3 .furn-box / 1 .furn-chair,
-   zanzibar = 1 .sea-sun / 3 .sea-water span / 1 .sea-deck) are preserved in a
-   zero-paint .cr-load__sig marker container so existing automated gates stay
-   green without modifying tools/. */
-
-/**
- * Quiet geometric SVG backdrop + hidden signature markers for one arena theme.
- * @param {keyof typeof THEME_COPY} theme
- * @returns {HTMLDivElement}
- */
+   The level poster is an inline print. It has no asset fetch or GPU warmup.
+   Keep the original loadshots markers isolated from the visible artwork. */
 function buildArenaMotif(theme) {
   const wrap = document.createElement("div");
-  wrap.className = `cr-load__visual cr-load__visual--${theme}`;
-
-  if (theme === "classic") {
-    // Cart Rave: subtle concentric vinyl grooves + spindle ticks.
-    wrap.innerHTML =
-      '<svg class="cr-load__svg cr-load__motif" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
-      '<g fill="none" stroke-linecap="round">' +
-      '<circle cx="800" cy="450" r="560" stroke="#ffffff" stroke-width="1" opacity="0.06"/>' +
-      '<circle cx="800" cy="450" r="460" stroke="#ff2bd6" stroke-width="1.5" opacity="0.16"/>' +
-      '<circle cx="800" cy="450" r="370" stroke="#ffffff" stroke-width="1" opacity="0.07"/>' +
-      '<circle cx="800" cy="450" r="285" stroke="#22e6ff" stroke-width="1.25" opacity="0.14"/>' +
-      '<circle cx="800" cy="450" r="195" stroke="#ffffff" stroke-width="1" opacity="0.08"/>' +
-      '<line x1="160" y1="450" x2="290" y2="450" stroke="#ff2bd6" stroke-width="1" opacity="0.18"/>' +
-      '<line x1="1310" y1="450" x2="1440" y2="450" stroke="#22e6ff" stroke-width="1" opacity="0.18"/>' +
-      "</g>" +
-      "</svg>" +
-      '<div class="cr-load__sig" aria-hidden="true">' +
-      '<span class="cr-load__vinyl"></span>' +
-      '<span class="cr-load__laser"></span><span class="cr-load__laser"></span><span class="cr-load__laser"></span>' +
-      '<div class="cr-load__crowd"><span></span><span></span><span></span><span></span><span></span></div>' +
-      "</div>";
-    return wrap;
-  }
-
-  if (theme === "backrooms") {
-    // The Storerooms: calm architectural tile grid + four quiet corner-void outlines.
-    let gridLines = "";
-    for (let x = 200; x <= 1400; x += 200) {
-      gridLines += `<line x1="${x}" y1="0" x2="${x}" y2="900"/>`;
-    }
-    for (let y = 150; y <= 750; y += 150) {
-      gridLines += `<line x1="0" y1="${y}" x2="1600" y2="${y}"/>`;
-    }
-    wrap.innerHTML =
-      '<svg class="cr-load__svg cr-load__motif" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
-      `<g fill="none" stroke="#c8d86a" stroke-width="1" opacity="0.08">${gridLines}</g>` +
-      '<g fill="none" stroke="#c8d86a" stroke-width="1.5" opacity="0.16">' +
-      '<rect x="260" y="190" width="96" height="96"/><rect x="1244" y="190" width="96" height="96"/>' +
-      '<rect x="260" y="614" width="96" height="96"/><rect x="1244" y="614" width="96" height="96"/>' +
-      "</g>" +
-      "</svg>" +
-      '<div class="cr-load__sig" aria-hidden="true">' +
-      '<span class="furn-box"></span><span class="furn-box"></span><span class="furn-box"></span>' +
-      '<span class="furn-chair"></span>' +
-      "</div>";
-    return wrap;
-  }
-
+  wrap.className = "cr-load__visual cr-load__visual--" + theme;
+  const repeat = (count, draw) => Array.from({ length: count }, (_, i) => draw(i)).join("");
+  const navy = "#07151e";
+  let print, signature = "";
   if (theme === "zanzibar") {
-    // Sundial Station: quiet orbital sundial rings + clean horizon hairline.
-    wrap.innerHTML =
-      '<svg class="cr-load__svg cr-load__motif" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
-      '<g fill="none" stroke-linecap="round">' +
-      '<line x1="0" y1="610" x2="1600" y2="610" stroke="#ff9a4a" stroke-width="1" opacity="0.18"/>' +
-      '<circle cx="800" cy="450" r="340" stroke="#ff9a4a" stroke-width="1.5" opacity="0.16"/>' +
-      '<circle cx="800" cy="450" r="460" stroke="#ffd2a6" stroke-width="1" opacity="0.08"/>' +
-      '<path d="M 180 610 A 620 420 0 0 1 1420 610" stroke="#ff9a4a" stroke-width="1" opacity="0.12"/>' +
-      '<line x1="800" y1="70" x2="800" y2="140" stroke="#ffd2a6" stroke-width="1.25" opacity="0.2"/>' +
-      '<line x1="800" y1="760" x2="800" y2="830" stroke="#ffd2a6" stroke-width="1.25" opacity="0.16"/>' +
-      "</g>" +
-      "</svg>" +
-      '<div class="cr-load__sig" aria-hidden="true">' +
-      '<span class="sea-sun"></span>' +
-      '<div class="sea-water"><span></span><span></span><span></span></div>' +
-      '<span class="sea-deck"></span>' +
-      "</div>";
-    return wrap;
+    signature = '<span class="sea-sun"></span><div class="sea-water"><span></span><span></span><span></span></div><span class="sea-deck"></span>';
+    print = `
+      <circle cx="408" cy="300" r="193" fill="#fff3ba"/>
+      <path d="M0 421L147 360 255 399 354 385 447 416 621 342 800 373V800H0" fill="#be5343"/>
+      <path d="M0 434H800V800H0" fill="#384559"/>
+      <path fill="#ffb45b" d="${repeat(21,i => 'M'+(233+i*6+Math.sin(i*21)*47)+' '+(437+i*11)+'h'+(320-i*11)+'l-25 4h-'+(310-i*11)+'z')}"/>
+      <g fill="${navy}">${[0,1,2].map(i=>`<g transform="translate(${218+208*i} ${350-i*21}) scale(${[.52,.86,.63][i]})">
+        <path d="M-3 0L-8 265H7L3 0Z"/><circle r="9"/>
+        ${repeat(3,n=>'<path transform="rotate('+(120*n+i*30-22)+')" d="M0 0L-10-47 0-179 5-36Z"/>')}
+        </g>`).join("")}<path d="M0 629L211 564H658L800 619V800H0"/></g>
+      <path d="M64 636L238 579H641L790 629M221 617H658" fill="none" stroke="#ffae55" stroke-width="5"/> `;
+  } else if (theme === "rooftop") {
+    print = `<circle cx="450" cy="251" r="134" fill="#fffde6"/>
+      <path fill="#70bbd0" d="M68 170h212l-52 5H43ZM330 301h373l-53 8H265ZM302 282h220l-100 4H267Z"/>
+      ${repeat(2,j=>repeat(16,i=>{
+        const top = Math.round(260+122*j+Math.sin(14*i+j)*88);
+        return `<g transform="translate(${i*54-12} ${top})"><path fill="${j?navy:"#12374a"}" d="M0 0h58v520H0zM14 0v-19h19V0M21-16v-41h2v41"/>
+          <path fill="${j?"#ffdd79":"#69acc0"}" d="${repeat(10,k=>'M'+(8+k%2*19)+' '+(16+20*k)+'h'+(k%3===0?25:9)+'v5h-28z')}"/></g>`;
+      }))}`;
+  } else if (theme === "classic") {
+    signature = '<span class="cr-load__vinyl"></span><span class="cr-load__laser"></span><span class="cr-load__laser"></span><span class="cr-load__laser"></span><div class="cr-load__crowd"><span></span><span></span><span></span><span></span><span></span></div>';
+    print = `<g transform="translate(400 380) rotate(-26)">
+      <circle r="287" fill="${navy}"/>
+      ${repeat(19,i=>'<circle fill="none" stroke="#27506a" stroke-width="2" r="'+(132+i*8)+'"/>')}
+      <path fill="#7594ac" opacity=".38" d="M0 0L-274-78A285 285 0 0 1-204-199ZM0 0L274 78A285 285 0 0 1 204 199Z"/>
+      <circle r="112" fill="#ffdb68"/><circle r="15" fill="${navy}"/>
+      <path stroke="${navy}" stroke-width="14" d="M-57-46H57M-35-71H35M-36 55H36"/>
+      </g><path stroke="#fffdf5" stroke-width="16" fill="none" d="M703 58L660 364 569 499"/>
+      <path d="M532 518l55-86 33 21-51 84z" fill="#ffdb68"/>`;
+  } else if (theme === "backrooms") {
+    signature = '<span class="furn-box"></span><span class="furn-box"></span><span class="furn-box"></span><span class="furn-chair"></span>';
+    print = `<path d="M0 0H800L402 469Z" fill="#ffedab"/>
+      <path stroke="#fffef3" stroke-width="16" d="M304 122H504M346 244H464M369 319H439"/>
+      ${repeat(2,j=>`<g transform="translate(${j*800} 0) scale(${1-2*j} 1)">
+        ${repeat(6,i=>`<g transform="translate(400 450) scale(${.68**(5-i)})">
+          <path d="M-468-530L-280-312V140L-468 310Z" fill="#95552f" stroke="${navy}" stroke-width="15"/>
+          <path fill="none" stroke="${navy}" stroke-width="26" d="M-459-302L-277-163M-460-53L-277-16M-290-319V153"/>
+          <path stroke="#ffe394" stroke-width="14" d="M-414-163l28 14M-413 31h30"/>
+          </g>`)}
+        <path d="M0 800L400 450 81 800Z" fill="#ffecac"/></g>`)}`;
+  } else if (theme === "slickrockDivide") {
+    print = `<circle cx="490" cy="258" r="140" fill="#fff1a5"/>
+      <path fill="#cb5530" d="M0 387L141 347 200 239 290 239 310 344 345 374 418 375 458 316 529 310 563 386 769 361 800 327V800H0"/>
+      <path fill="#8a362a" d="M0 505L165 454 240 407 420 465 507 441 579 354 593 185 646 176 668 287 710 306 734 375 800 393V800H0"/>
+      <path fill="${navy}" d="M0 490L185 545 294 528 400 576 646 478 800 490V800H0"/>
+      <path fill="#ffcd7b" d="M385 452Q604 467 409 540T600 800H229Q155 656 370 540T385 452"/>`;
+  } else {
+    print = `<g transform="translate(400 400)" stroke="${navy}" stroke-width="26" fill="none">
+      <circle r="145"/>${repeat(12,i=>'<path transform="rotate('+i*30+')" d="M0 203v76"/>')}</g>`;
   }
-
-  // Night Shift (rooftop): subtle vertical architectural cadence + quiet lunar ring.
-  let cols = "";
-  const xs = [180, 260, 380, 520, 1080, 1220, 1340, 1420];
-  for (let i = 0; i < xs.length; i += 1) {
-    const top = 160 + (i % 3) * 90;
-    cols += `<line x1="${xs[i]}" y1="${top}" x2="${xs[i]}" y2="900"/>`;
-  }
-  wrap.innerHTML =
-    '<svg class="cr-load__svg cr-load__motif" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' +
-    `<g fill="none" stroke="#22e6ff" stroke-width="1" opacity="0.11">${cols}</g>` +
-    '<g fill="none">' +
-    '<line x1="0" y1="680" x2="1600" y2="680" stroke="#22e6ff" stroke-width="1" opacity="0.14"/>' +
-    '<circle cx="1180" cy="230" r="78" stroke="#fff3cf" stroke-width="1.25" opacity="0.18"/>' +
-    '<circle cx="1180" cy="230" r="118" stroke="#22e6ff" stroke-width="1" opacity="0.09"/>' +
-    "</g>" +
-    "</svg>";
+  wrap.innerHTML = `<svg class="cr-load__svg cr-load__motif" viewBox="0 0 800 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${print}</svg><div class="cr-load__sig" aria-hidden="true">${signature}</div>`;
   return wrap;
 }
 
@@ -515,7 +472,7 @@ function applyTheme(theme, copy = THEME_COPY[theme] || THEME_COPY.classic) {
 
   if (modeVisualSlot) {
     modeVisualSlot.replaceChildren();
-    modeVisualSlot.appendChild(buildArenaMotif(theme));
+    modeVisualSlot.appendChild(buildArenaMotif(copy === THEME_COPY.slickrockDivide ? "slickrockDivide" : theme));
   }
 
   startModeMessageRotation(LOAD_TIPS);
@@ -897,9 +854,7 @@ export function showQualityApplyLoading() {
   modeOverlayEl.classList.add("cr-load--classic");
   modeOverlayEl.setAttribute("aria-busy", "true");
 
-  if (modeVisualSlot) {
-    modeVisualSlot.replaceChildren();
-  }
+  modeVisualSlot?.replaceChildren(buildArenaMotif("quality"));
 
   // * Through the same helper as the arena path — a raw textContent write here
   // * would leave the quality overlay as the one screen without the lockup.

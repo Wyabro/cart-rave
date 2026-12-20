@@ -133,8 +133,8 @@
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      font-family: "Goldman", ui-monospace, monospace;
-      background: radial-gradient(ellipse at center 38%, #0a0014 0%, #000 88%);
+      font-family: Arial, sans-serif;
+      background: #07151e;
       /* Sticker-slap exit: fast decisive dismiss, not a stock crossfade. */
       transition: opacity 260ms cubic-bezier(0.1, 0.9, 0.2, 1), visibility 260ms cubic-bezier(0.1, 0.9, 0.2, 1);
     }
@@ -216,19 +216,10 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    /* Glow-only Road Rage, matching every other screen title. The ink stroke and
-       double extrude this used to carry are gone. */
     .cr-boot-title {
-      font-family: "Road Rage", "Goldman", sans-serif;
-      font-size: clamp(38px, 7.2vw, 110px);
-      line-height: 0.9;
-      color: #f2ede4;
-      text-shadow: 0 0 50px rgba(255,43,214,0.3);
-      letter-spacing: 0.02em;
-      white-space: nowrap;
-      transform: skewX(-4deg);
-      transform-origin: left center;
-      animation: cr-boot-pulse 2.4s ease-in-out infinite;
+      font: 400 clamp(38px,7.2vw,110px)/1 "Russo One", Arial, sans-serif;
+      letter-spacing: 0;
+      color: #fffdf5;
     }
     /* ── Crash stage: full-width band, carts are the focal point ── */
     .cr-boot-stage {
@@ -438,7 +429,13 @@
       42%  { transform: translate(4px, 3px); }
       44.5%{ transform: translate(-2px, 1px); }
     }
-    @keyframes cr-boot-pulse { 50% { filter: brightness(1.12); } }
+    .cr-boot-kicker,.cr-boot-meter-label,.cr-boot-pct { font: 700 clamp(12px,1.15vw,22px) Arial,sans-serif; color:#ffdb68; letter-spacing:.06em }
+    .cr-boot-strip { background:#07151e; padding-block:max(3.5vh,env(safe-area-inset-bottom)) }
+    .cr-boot-meter,.cr-boot-meter-inner { transform:none; border:0; box-shadow:none; background:none; padding:0 }
+    #cr-boot-splash .cr-boot-msg { font:500 clamp(13px,1.15vw,22px) Arial,sans-serif; color:#c6dadf; letter-spacing:0 }
+    #boot-seg-bar,#cr-boot-fill { border-radius:0 }
+    #cr-boot-fill { background:#ffdb68 }
+
     @media (prefers-reduced-motion: reduce) {
       .cr-boot-title { animation: none !important; }
       .cr-boot-stage,
@@ -461,6 +458,7 @@
   <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
 <body class="cr-boot-pending">
+  <aside id="cr-reward" role="status" aria-atomic="true" hidden><small></small><strong></strong></aside>
   <div id="cr-boot-splash" class="cr-load" aria-live="polite" aria-busy="true" aria-label="Loading Cart Clash">
     <div class="cr-boot-shell">
       <div class="cr-boot-hd">
@@ -875,6 +873,7 @@
         </div>
         <section class="lk-info" aria-live="polite" aria-atomic="true">
           <strong id="lk-item"></strong><div id="lk-progress"></div><span id="lk-goal"></span>
+          <progress id="lk-meter" aria-labelledby="lk-item lk-goal" hidden></progress>
         </section>
       </section>
       <footer>

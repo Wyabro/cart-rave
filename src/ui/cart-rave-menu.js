@@ -1,5 +1,6 @@
 // Cart Clash — Main Menu
 import { createLocker } from "./employeeLocker.js";
+import { clearMenuRewards, queueReward } from "./rewardNotices.js";
 import { CART_COLORS, PALETTE } from "../config.js";
 import { LEADER_STEAL_POINTS, STEAL_POINTS } from "../modes/checkoutRush.js";
 import { STORAGE_KEYS, storageGet, storageSet } from "../utils/storage.js";
@@ -2250,14 +2251,16 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     if (nameEl) nameEl.textContent = label;
     if (!subEl) return;
     const levelId = shown.dataset.level || "";
+    subEl.classList.toggle("requires-round", !isLevelUnlocked(levelId));
     if (!isLevelUnlocked(levelId)) {
       // * Locked: swap the flavour text for the unlock requirement, but keep `· N/M` pinned
       // * at the end so the chrome does not jump between locked and unlocked arenas. Text
       // * comes from getLevelUnlockStatus/unlockConfig — never a literal, because
       // * UNLOCK-ORDER-1 already proved hardcoded arena names go stale.
       const status = getLevelUnlockStatus(levelId);
-      const hint = String(status.hint || "").toUpperCase();
-      subEl.textContent = `🔒 ${hint} (${status.progress}/${status.goal}) · ${position}`;
+      const count = document.createElement("b");
+      count.textContent = `${status.progress}/${status.goal}`;
+      subEl.replaceChildren(status.hint, count, " · " + position);
       return;
     }
     subEl.textContent = sub ? `${sub} · ${position}` : position;
@@ -2296,7 +2299,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     const cap = (t) => `<span class="cr-key">${t}</span>`;
     if (keysEl) {
       keysEl.innerHTML = mode === "gamepad"
-        ? `<span class="cr-hint-item">D-PAD&nbsp; NAVIGATE</span><span class="cr-hint-item">${cap("Ⓐ")}&nbsp; SELECT</span><span class="cr-hint-item">LB / RB&nbsp; PANEL</span><span class="cr-hint-item">${cap("Ⓑ")}&nbsp; BACK</span>`
+        ? `<span class="cr-hint-item">D-PAD&nbsp; NAVIGATE</span><span class="cr-hint-item">${cap("Ⓐ")}&nbsp; SELECT</span><span class="cr-hint-item cr-hint-arena">LB / RB&nbsp; ARENA</span><span class="cr-hint-item">${cap("Ⓑ")}&nbsp; BACK</span>`
         : `<span class="cr-hint-item">WASD / ARROWS&nbsp; NAVIGATE</span><span class="cr-hint-item">${cap("↵")}&nbsp; SELECT</span><span class="cr-hint-item">${cap("M")}&nbsp; MUTE</span>`;
       measureHintBar();
     }
@@ -2899,9 +2902,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   initChallengesScreen();
   initSettingsScreen();
   onUnlockGranted((msg) => {
-    // * Unlock grants linger longer than lock-feedback taps — players need time to read
-    // * what they earned (matches the 5s in-game HUD unlock toast).
-    showUnlockToast(msg, 5000);
+    queueReward(msg);
     refreshUnlockUi();
   });
   unlockStore.subscribe(() => {
@@ -3085,6 +3086,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       window.CartRave?.releaseMenuCartPreview?.();
       window.CartRave?.setMenuCartPreviewSuspended?.(true);
       disposeMenuLogo3d();
+      clearMenuRewards();
       if (root) root.style.display = 'none';
     },
     show({ fromBootSplash = false } = {}) {

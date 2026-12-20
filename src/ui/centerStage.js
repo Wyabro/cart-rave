@@ -9,7 +9,7 @@
 // - Higher priority preempts the current occupant (its hide() is called).
 // - `replaceSameKind` lets a client that does its own arbitration (the
 //   announcer manager) hard-replace its previous callout instead of queueing.
-// - Equal/lower priority queues, at most MAX_QUEUE deep; overflow is dropped.
+// - Cap ordinary pending events. Earned reward pages always get a turn.
 
 /** Maximum queued events waiting behind the current occupant. */
 const MAX_QUEUE = 2;
@@ -38,6 +38,7 @@ export const STAGE_PRIORITY = Object.freeze({
  * @property {() => void} show Called when the slot is granted.
  * @property {() => void} [hide] Called if a higher-priority event preempts.
  * @property {boolean} [replaceSameKind] Same-kind requests replace instead of queue.
+ * @property {boolean} [reward] Retain earned pages even during a burst of grants.
  */
 
 /** @type {{ kind: string, priority: number, untilMs: number, hide: (() => void) | null } | null} */
@@ -106,7 +107,7 @@ export function claimStage(req) {
     return true;
   }
 
-  if (_pending.length >= MAX_QUEUE) return false;
+  if (_pending.length >= MAX_QUEUE && !req.reward) return false;
   _pending.push(req);
   scheduleDrain(_occupant.untilMs - now + HANDOFF_GAP_MS);
   return true;

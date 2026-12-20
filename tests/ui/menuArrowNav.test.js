@@ -45,7 +45,8 @@ describe("MENU-ARROW-1 — one keyboard rule", () => {
   it("keyboard hint advertises arrows for navigate and does not claim arena paging", () => {
     const body = fnBody(menuSrc, "updateHintBar");
     expect(body).toMatch(/WASD \/ ARROWS&nbsp; NAVIGATE/);
-    expect(body).not.toMatch(/ARENA/);
-    expect(body).toMatch(/LB \/ RB&nbsp; PANEL/);
+    const keyboard = body.split("\n").find(line => line.includes("WASD / ARROWS"));
+    expect(keyboard).not.toMatch(/ARENA|LB \/ RB/);
+    expect(body).toMatch(/cr-hint-arena">LB \/ RB&nbsp; ARENA/);
   });
 });

@@ -9,9 +9,9 @@ const W = 1600,
   H = 900;
 const pink = "#ff38b0",
   ice = "#72faff",
-  gold = "#ffde54",
-  ink = "#0b0617",
-  white = "#fcfaf0";
+  gold = "#ffdb68",
+  ink = "#07151e",
+  white = "#fffdf5";
 
 export function createReplayOverlay(camera, arena, slots, film, { origin, air, crash }) {
   const canvas = document.createElement("canvas");
@@ -24,9 +24,11 @@ export function createReplayOverlay(camera, arena, slots, film, { origin, air, c
   const g = canvas.getContext("2d");
   // Keep captions at their screen edges without stretching the type when
   // the canvas fills a portrait or ultrawide display.
-  function alignBand(anchorY) {
-    const scale = MathUtils.clamp(camera.aspect / (W / H), 0.48, 1.65);
-    g.setTransform(1, 0, 0, scale, 0, anchorY * (1 - scale));
+  function alignBand(anchorY, anchorX = 0) {
+    const wide = camera.aspect / (W / H);
+    const scaleX = camera.aspect < 1.1 ? 1.56 : 1;
+    const scaleY = scaleX * wide;
+    g.setTransform(scaleX, 0, 0, scaleY, anchorX * (1 - scaleX), anchorY * (1 - scaleY));
   }
   const { ko, points, fall } = film;
   const score = ko && points ? "+" + points + " PTS" : "";
@@ -35,9 +37,9 @@ export function createReplayOverlay(camera, arena, slots, film, { origin, air, c
   const venue = (
     arena === "lastCheckout" ? "The Last Checkout" : ARENA_BY_ID[arena]?.displayName || "Cart Clash"
   ).toUpperCase();
-  const draw = (s, x, y, px, color, face = "Goldman", align = "left", max = 1480, spacing = 0) => {
+  const draw = (s, x, y, px, color, align = "left", max = 1480, spacing = 0) => {
     g.textAlign = /** @type {CanvasTextAlign} */ (align);
-    g.font = (face === "Goldman" ? "700" : "400") + " " + px + 'px "' + face + '",sans-serif';
+    g.font = '400 ' + px + 'px "Russo One",sans-serif';
     g.fillStyle = color;
     g.letterSpacing = spacing + "px";
     g.fillText(s, x, y, max);
@@ -92,80 +94,41 @@ export function createReplayOverlay(camera, arena, slots, film, { origin, air, c
   const floor = g.createLinearGradient(0, 594, 0, 900);
   floor.addColorStop(0, "#08051300");
   floor.addColorStop(1, "#040311bb");
+  // Match the timer and scoreboard on every cut. Only the shot and
+  // impact treatment change, so the viewer never has to hunt for the score.
   function bumper(k, t, f, angle, flashes) {
     g.save();
-    if (k === "a") {
-      alignBand(0);
-      block(54, 47, 294, 52, "#080614ed", 13);
-      block(54, 47, 169, 52, gold, 13);
-      icon(92, 74, ink, 0.86);
-      draw("REPLAY", 114, 82, 23, ink);
-      draw(venue, 244, 79, 16, white, "Goldman", "left", 97);
-      block(353, 47, 6, 52, gold, 13);
-      block(364, 47, 3, 52, gold, 13);
-      g.shadowColor = "#060514";
-      g.shadowBlur = 5;
-      draw(angle, 1546, 80, 19, white, "Goldman", "right", 366, 2);
-      const show = 1 - arc(t, 0.93, 1.29);
+    alignBand(0);
+    block(48, 42, 555, 66, ink, 16);
+    block(48, 42, 204, 66, gold, 16);
+    icon(91, 75, ink, 1.1);
+    draw("REPLAY", 121, 87, 32, ink);
+    draw(venue, 283, 85, 26, white, "left", 295);
+    if (angle && angle !== "REPLAY") {
+      alignBand(0, W);
+      block(1158, 42, 378, 66, ink, 16);
+      draw(angle, 1508, 85, 26, white, "right", 319, 1);
+    }
+    const intro = 1 - arc(t, 1.03, 1.4);
+    if (intro > 0) {
       alignBand(H);
-      g.globalAlpha = show;
-      block(54, 764, 437, 66, "#080612df", 16);
-      block(54, 764, 7, 66, pink, 16);
-      draw(attacker, 89, 811, 39, white, "Road Rage", "left", 116);
-      draw("VS", 213, 804, 17, gold);
-      draw(victim, 254, 810, 36, white, "Road Rage", "left", 220);
-    } else if (k === "b") {
-      alignBand(0);
-      const hot = f >= 0;
-      const color = hot ? ice : pink;
-      g.shadowColor = "#0d061a";
-      g.shadowBlur = 10;
-      block(44, 45, 70, 48, color, 14);
-      icon(84, 69, ink);
-      draw("REPLAY", 142, 87, 53, white, "Road Rage");
-      draw(angle, 1553, 81, 23, white, "Goldman", "right", 436, 2);
-      g.shadowBlur = 0;
-      for (let i = 0; i < 3; i++) block(1500 + i * 15, 47, 10, 11, color, 5);
-      if (t < 1.43) {
-        alignBand(H);
-        const v = 1 - arc(t, 1.1, 1.43);
-        g.globalAlpha = v;
-        const name = t < 0.83 ? attacker : victim;
-        const n = Math.min(420, Math.max(173, 44 + 21 * name.length));
-        block(53, 775, n, 58, "#090516df", 18);
-        block(53, 775, 8, 58, name === attacker ? pink : gold, 18);
-        draw(name, 82, 817, 42, white, "Road Rage", "left", n - 34);
+      g.globalAlpha = intro;
+      block(48, 776, 795, 76, ink, 18);
+      block(48, 776, 10, 76, gold, 18);
+      draw(attacker, 86, 827, 36, white, "left", 308);
+      draw("VS", 445, 824, 26, gold, "center");
+      draw(victim, 501, 827, 36, white, "left", 309);
+    }
+    if (k === "b" && flashes && t > 0.25 && t < 4.41) {
+      g.resetTransform();
+      const color = f >= 0 ? ice : pink;
+      const amount = exp(-((t - 1.51) ** 2) / 0.015) + exp(-((t - 2.53) ** 2) / 0.008);
+      g.globalAlpha = 0.45 * amount;
+      for (let i = 0; i < 40; i++) {
+        const y = (i * 97) % 920, length = 30 + ((i * 49) % 245);
+        const x = i % 2 ? 1600 : 0, sign = i % 2 ? -1 : 1;
+        poly([x, y, x + sign * length, y + ((450 - y) * length) / 800, x, y + 1 + (i % 5)], i % 3 ? color : white);
       }
-      if (flashes && t > 0.25 && t < 4.41) {
-        g.resetTransform();
-        const amount = exp(-((t - 1.51) ** 2) / 0.015) + exp(-((t - 2.53) ** 2) / 0.008);
-        g.globalAlpha = 0.45 * amount;
-        for (let i = 0; i < 40; i++) {
-          const y = (i * 97) % 920,
-            L = 30 + ((i * 49) % 245),
-            x = i % 2 ? 1600 : 0,
-            sign = i % 2 ? -1 : 1;
-          poly([x, y, x + sign * L, y + ((450 - y) * L) / 800, x, y + 1 + (i % 5)], i % 3 ? color : white);
-        }
-      }
-    } else {
-      alignBand(0);
-      block(0, 0, 1600, 64, "#06040c");
-      icon(68, 32, gold, 0.68);
-      draw("REPLAY", 96, 40, 20, white, "Goldman", "left", 144, 2);
-      draw(venue, 1544, 39, 18, "#f9eee5", "Goldman", "right", 246, 3);
-      alignBand(H);
-      block(0, 836, 1600, 64, "#06040c");
-      alignBand(H / 2);
-      const fade = 1 - arc(t, 0.73, 1.03);
-      g.globalAlpha = fade;
-      g.translate(800, 421 - 26 * arc(t, 0.69, 1.04));
-      g.rotate(-0.035);
-      g.shadowColor = "#060313";
-      g.shadowBlur = 23;
-      draw("PLAY OF THE MATCH", 0, 49, 119, white, "Road Rage", "center", 1056);
-      g.shadowBlur = 0;
-      block(-151, 75, 310, 6, gold, 5);
     }
     g.restore();
   }
@@ -177,44 +140,13 @@ export function createReplayOverlay(camera, arena, slots, film, { origin, air, c
     g.globalAlpha = z;
     g.fillStyle = floor;
     g.fillRect(0, 590, W, 310);
-    alignBand(H);
-    g.translate(800, 751 + 99 * (1 - z));
-    g.rotate(-0.037);
-    g.shadowColor = "#050314";
-    g.shadowBlur = 14;
-    g.shadowOffsetY = 6;
-    if (k === "c") {
-      draw(ko ? "OVER THE EDGE" : "HARD HIT", 0, -24, 117, white, "Road Rage", "center", 888);
-      g.shadowBlur = 0;
-      g.shadowOffsetY = 0;
-      block(-247, 2, 488, 46, gold, 18);
-      draw(
-        [attacker, ko ? "KO" : "HIT", score].filter(Boolean).join("   /   "),
-        0,
-        35,
-        26,
-        ink,
-        "Goldman",
-        "center",
-        426,
-      );
-    } else if (k === "b") {
-      draw(headline, -6, -15, 143, ice, "Road Rage", "center");
-      draw(headline, 7, -12, 143, pink, "Road Rage", "center");
-      draw(headline, 0, -18, 143, white, "Road Rage", "center");
-      g.shadowBlur = 0;
-      g.shadowOffsetY = 0;
-      block(-193, 17, 373, 47, ice, 18);
-      draw(attacker + "    " + score, 0, 51, 27, ink, "Goldman", "center", 330);
-    } else {
-      block(-339, -10, 667, 76, "#0b0716f6", 21);
-      g.shadowBlur = 0;
-      g.shadowOffsetY = 0;
-      block(-340, -10, 135, 76, gold, 21);
-      draw(ko ? "KO" : "HIT", -260, 49, 66, ink, "Road Rage", "center");
-      draw(attacker, -71, 48, 62, white, "Road Rage", "center", 245);
-      draw(score, 214, 41, 36, gold, "Goldman", "center", 202);
-    }
+    alignBand(H, W / 2);
+    g.translate(800, 784 + 60 * (1 - z));
+    block(-467, -53, 912, 106, ink, 24);
+    block(-467, -53, 327, 106, gold, 24);
+    draw(headline, -290, 15, 42, ink, "center", 283);
+    draw(attacker, -93, 15, 42, white, "left", score ? 318 : 509);
+    if (score) draw(score, 411, 13, 34, gold, "right", 164);
     g.restore();
   }
   function show(k, t, f, angle, flashes) {

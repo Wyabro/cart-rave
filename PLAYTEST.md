@@ -16,6 +16,11 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 3. **Two PCs.** Use [Session C](#c--two-pcs--port-03b) with the same client and local room server. Test reconnect, focus, controller return, spectators and rematch. In [Session F](#f--blue-light-special--mode-01-solo-and-friends) join Friends late and change host near a Blue Light award. Confirm both screens show the same zone and score. Friends Checkout Rush is still pending.
 4. **Midrange PC.** Use [Session G](#g--camera-and-graphics-review) at 1920 × 1080. Compare High and Ultra in The Storerooms in Solo and Friends. Log the hardware, respawns, rematches and any frame gap over 100 ms.
 
+### UI-27 · Rewards and interruptions
+
+- [ ] On the [review branch](docs/planning/rewards-ui.md), check the five groups with a controller and a phone. Earn one item and several items together. Check the receipt after the replay. Check a locked preview, the arena requirement and loading tips.
+- [ ] On two PCs, check Ready Up, host and guest focus, the reconnect warning and notice placement through a replay. Check the next round for stale rewards.
+
 ### UI-26 · Pause and Settings
 
 1. On the [review branch](docs/planning/pause-settings.md), pause Solo during a turn. Check Resume, the frozen clock and the cart. Select Settings, adjust music and turn sensitivity, expand Advanced Display & PA and resume. Pause again and check focus starts on Resume.

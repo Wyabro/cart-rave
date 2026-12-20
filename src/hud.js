@@ -16,6 +16,7 @@ import {
 import { claimStage, resetStage, STAGE_PRIORITY } from "./ui/centerStage.js";
 import { svgIcon } from "./ui/icons.js";
 import { updateBoostRing } from "./touchControls.js";
+import { getInputMode } from "./input.js";
 import { clamp, clampInt } from "./utils.js";
 import { resolveCartNeonCss } from "./carts/customization.js";
 import { playTimerTick } from "./sfxSynth.js";
@@ -222,6 +223,7 @@ const elements = {
   lobbyCopy: null,
   lobbyStatus: null,
   lobbyLink: null,
+  lobbyPauseKey: null,
   lobbyLinkField: null,
   lobbyReadyBtn: null,
   lobbyReadyLabel: null,
@@ -1743,7 +1745,14 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
     if (!screen.hidden) screen.hidden = true;
     return;
   }
-  screen.hidden = false;
+  if (screen.hidden) {
+    screen.hidden = false;
+    elements.lobbyReadyBtn?.focus({ preventScroll: true });
+  }
+  const pauseKey = getInputMode() === "gamepad" ? "START" : "ESC";
+  if (elements.lobbyPauseKey && elements.lobbyPauseKey.textContent !== pauseKey) {
+    elements.lobbyPauseKey.textContent = pauseKey;
+  }
 
   // * Compact roster + corner ready already stay down from updateScores /
   // * updateReadyButton (friends lobby early-out). Belt-and-suspenders only.
@@ -2591,6 +2600,7 @@ export function init(options) {
   const lobbyHintEsc = document.createElement("span");
   lobbyHintEsc.className = "hud-lobby-hint-item";
   const lobbyHintKbd = document.createElement("kbd");
+  elements.lobbyPauseKey = lobbyHintKbd;
   lobbyHintKbd.textContent = "ESC";
   lobbyHintEsc.appendChild(lobbyHintKbd);
   lobbyHintEsc.appendChild(document.createTextNode(" PAUSE"));
@@ -2711,6 +2721,8 @@ export function init(options) {
   // * Challenge-complete / unlock toast (top center, auto-hides).
   elements.toast = document.createElement("div");
   elements.toast.className = "hud-toast";
+  elements.toast.setAttribute("role", "status");
+  elements.toast.setAttribute("aria-atomic", "true");
   const toastKicker = document.createElement("span");
   toastKicker.className = "hud-toast-kicker";
   toastKicker.textContent = "◆ CHALLENGE COMPLETE";
@@ -3482,10 +3494,10 @@ export function tickHitDirection(nowMs = performance.now()) {
  * custom kicker, mid-match unlocks).
  * @param {string} title
  * @param {string} [kicker] Kicker label above the title.
- * @param {{ durationMs?: number, priority?: number }} [opts] Stage-claim overrides —
+ * @param {{ durationMs?: number, priority?: number, reward?: string }} [opts] Stage-claim overrides —
  *   unlocks pass a longer duration + priority above announcer callouts (see main.js).
  */
-export function showChallengeToast(title, kicker = "◆ CHALLENGE COMPLETE", opts = {}) {
+export function showChallengeToast(title, kicker = "CHALLENGE COMPLETE", opts = {}) {
   if (!elements.toast || !elements.toastTitle) return;
   const TOAST_MS = opts.durationMs ?? 3200;
   // * Center Stage routing — default toasts queue behind announcer callouts so the
@@ -3494,11 +3506,13 @@ export function showChallengeToast(title, kicker = "◆ CHALLENGE COMPLETE", opt
   // * lives in centerStage.js).
   claimStage({
     kind: "toast",
+    reward: !!opts.reward,
     priority: opts.priority ?? STAGE_PRIORITY.TOAST,
     durationMs: TOAST_MS,
     show: () => {
       if (!elements.toast || !elements.toastTitle) return;
-      if (elements.toastKicker) elements.toastKicker.textContent = kicker;
+      elements.toast.dataset.kind = opts.reward ?? (kicker.includes("CHALLENGE") ? "challenge" : "arena");
+      if (elements.toastKicker) elements.toastKicker.textContent = kicker.replace(/^◆ /, "");
       elements.toastTitle.textContent = title;
       elements.toast.classList.add("active");
       if (_toastTimeoutId) clearTimeout(_toastTimeoutId);
