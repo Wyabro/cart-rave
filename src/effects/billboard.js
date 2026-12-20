@@ -542,9 +542,11 @@ export function initBillboard(scene) {
 
   const bbLightL = new THREE.PointLight(0x22e6ff, 2.36, 8);
   bbLightL.position.set(-7, -1, 0);
+  bbLightL.userData.fixedRaveRadius = Math.abs(bbLightL.position.x);
   billboardGroup.add(bbLightL);
   const bbLightR = new THREE.PointLight(0xff2bd6, 2.36, 8);
   bbLightR.position.set(7, -1, 0);
+  bbLightR.userData.fixedRaveRadius = Math.abs(bbLightR.position.x);
   billboardGroup.add(bbLightR);
   billboardLightEntries = [
     { light: bbLightL },

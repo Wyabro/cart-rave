@@ -2841,6 +2841,7 @@ export async function initArena(scene, world, config, options = {}) {
   const SPINDLE_LIGHT_BASE_INTENSITY = 144;
   const spindleLight = new THREE.PointLight(0xff2bd6, SPINDLE_LIGHT_BASE_INTENSITY, 30, 2);
   spindleLight.position.set(0, 1.5, 0);
+  spindleLight.userData.fixedRaveRadius = 0;
   scene.add(spindleLight);
 
   // * The play plane in record-local space: the slab's top face. It used to be spelled
@@ -3500,7 +3501,12 @@ export async function initArena(scene, world, config, options = {}) {
   bayMap.repeat.x = 8;
   // * Reflective plated shaft — panel maps break up the smooth-tube silhouette;
   // * metal + clearcoat catch arena neon as warped reflections.
-  const pitWallMat = createPhysicalMaterial({
+  // The wall, beams, ribs and pipes share a narrow band around the shaft.
+  const pitTsl = getWebGpuTsl();
+  const pitMaterial = (params) => pitTsl
+    ? pitTsl.createPitMaterialTsl({ envMapIntensity: getMaterialEnvMapIntensity(), ...params }, pitInnerRadius)
+    : createPhysicalMaterial(params);
+  const pitWallMat = pitMaterial({
     color: 0xffffff,
     map: pitSurfaceTex.map,
     emissiveMap: bayMap,
@@ -3597,7 +3603,7 @@ export async function initArena(scene, world, config, options = {}) {
     // * vertical value gradient is baked into the merged geometry (see bakeVerticalValueGradient).
     const ribTex = cloneTextureWithRepeat(pitSurfaceTex.map, 0.6, 5);
     pitDetailTextures.push(ribTex);
-    const ribMat = createPhysicalMaterial({
+    const ribMat = pitMaterial({
       color: 0x8f7fbb, // lightened: the albedo map multiplies, so the authored purple must survive it
       map: ribTex,
       normalMap: pitSurfaceTex.normalMap,
@@ -3614,7 +3620,7 @@ export async function initArena(scene, world, config, options = {}) {
 
     const ringBeamTex = cloneTextureWithRepeat(pitSurfaceTex.map, 28, 0.8);
     pitDetailTextures.push(ringBeamTex);
-    const ringBeamMat = createPhysicalMaterial({
+    const ringBeamMat = pitMaterial({
       color: 0x9a86c4,
       map: ringBeamTex,
       normalMap: pitSurfaceTex.normalMap,
@@ -3631,7 +3637,7 @@ export async function initArena(scene, world, config, options = {}) {
 
     const pipeTex = cloneTextureWithRepeat(pitSurfaceTex.map, 1.6, 7);
     pitDetailTextures.push(pipeTex);
-    const pipeMat = createPhysicalMaterial({
+    const pipeMat = pitMaterial({
       color: 0x9b86b8,
       map: pipeTex,
       normalMap: pitSurfaceTex.normalMap,
@@ -3900,6 +3906,7 @@ export async function initArena(scene, world, config, options = {}) {
   scene.add(pitUplight);
   const pitRimFill = new THREE.PointLight(0x22e6ff, 18 * pitLightScale, 28, 2);
   pitRimFill.position.set(0, -4.5, 0);
+  pitRimFill.userData.fixedRaveRadius = 0;
   scene.add(pitRimFill);
 
   // * Top cap sits below the drain throat (-61.5) so the solid cylinder never

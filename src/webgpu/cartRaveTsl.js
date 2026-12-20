@@ -1017,3 +1017,29 @@ export function createBoothFogTsl(params) {
   mat.scaleNode = vec2(1, 0.3).mul(puff.w);
   return mat;
 }
+
+/**
+ * Skip a light at shader build time only if its entire range misses the shaft.
+ * The 3 m margin covers the pipe elbows, flanges and chords between vertices.
+ * Moving lights (impacts, cart bounce) always use the regular lighting model.
+ * @param {THREE.MeshPhysicalMaterialParameters} params
+ * @param {number} radius
+ */
+export function createPitMaterialTsl(params, radius) {
+  const mat = new MeshPhysicalNodeMaterial(params);
+  const key = mat.customProgramCacheKey.bind(mat);
+  mat.customProgramCacheKey = () => key() + "/pit/" + radius;
+  const setup = mat.setupLightingModel.bind(mat);
+  mat.setupLightingModel = () => {
+    const model = setup();
+    const direct = model.direct.bind(model);
+    model.direct = (data, builder) => {
+      const light = data.lightNode.light;
+      const r = light?.userData.fixedRaveRadius;
+      if (Number.isFinite(r) && light.distance > 0 && Math.abs(r - radius) > light.distance + 3) return;
+      direct(data, builder);
+    };
+    return model;
+  };
+  return mat;
+}
