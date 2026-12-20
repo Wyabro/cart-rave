@@ -120,8 +120,13 @@ export const tsl = {
   /** @param {THREE.Color} horizon @param {THREE.Color} zenith */
   createCheckoutSkyTsl(horizon, zenith) {
     const sky = new MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
-    const height = normalize(positionGeometry).y;
-    sky.colorNode = mix(uniform(horizon), uniform(zenith), smoothstep(-0.11, 0.26, height)).mul(0.63);
+    const ray = normalize(positionGeometry);
+    const air = mix(uniform(horizon), uniform(zenith), smoothstep(-0.09, 0.43, ray.y));
+    const color = mix(air, vec3(0.06, 0.24, 0.57), smoothstep(0.31, 0.94, ray.y));
+    const d = float(1).sub(dot(ray, normalize(vec3(-0.88, 0.39, -0.41))));
+    const glow = exp(d.mul(-21)).mul(0.31).add(exp(d.mul(-190)).mul(0.23));
+    const disc = float(1).sub(smoothstep(0.0015, 0.0017, d));
+    sky.colorNode = color.mul(0.7).add(vec3(1, 0.73, 0.34).mul(glow.add(disc)));
     return sky;
   },
 };

@@ -198,7 +198,7 @@ Test three independent switches against the unchanged warehouse. Capture A, B, C
 
 ##### GFX-22 Checkout market and music
 
-- [ ] Review register rebounds and basket contacts, corner reflections, GFX-25 market town, GFX-29 countryside, GFX-28 jets and paint, GFX-27 waves and GFX-26 music recovery, GFX-24 baskets and railway, and both tracks in the local Solo preview. Check [GFX-23 frame times](docs/planning/checkout-performance.md) on a second PC before campaign use.
+- [ ] Review register rebounds and basket contacts, corner reflections, GFX-25 market town, GFX-30 sky and flight, GFX-29 countryside, GFX-28 jets and paint, GFX-27 waves and GFX-26 music recovery, GFX-24 baskets and railway, and both tracks in the local Solo preview. Check [GFX-23 frame times](docs/planning/checkout-performance.md) on a second PC before campaign use.
 
 ##### Arena graphics checks
 

@@ -1,5 +1,52 @@
 import { checkoutJetMaterial, checkoutWaterMaterial } from "./checkoutWater.js";
 import * as T from "three";
+import { buildMarketPlane } from "./checkoutProps.js";
+
+// Two small flights of gulls below the balloons. The curved wings have
+// depth along the flight path so the birds also read from the side.
+function marketFlights(art){
+  const plane=buildMarketPlane();
+  const wing=new T.BufferGeometry();
+  wing.setAttribute("position",new T.Float32BufferAttribute([
+    0,0,-.33, 0,.12,.45, .82,.61,-.18, .87,.77,.22, 1.97,.21,-.37,
+    0,.04,1.02, 0,-.14,0, .16,.03,.05,
+  ],3));
+  wing.setIndex([0,1,2,2,1,3,2,3,4, 1,5,6,1,6,7,5,7,6]);
+  const flock=new T.InstancedMesh(wing,new T.MeshBasicMaterial({color:0x274358,side:T.DoubleSide}),16);
+  flock.name="checkout-gulls";
+  // The formation circles the market. Its initial bounds do not follow it.
+  flock.frustumCulled=false;
+  art.add(plane,flock);
+  const dummy=new T.Object3D();
+  function update(t){
+    const a=t*.095-3.05;
+    plane.position.set(103*Math.sin(a),33+4*Math.sin(a*3),103*Math.cos(a));
+    // Pitch follows the climb. Bank toward the centre of the turn.
+    plane.rotation.set(-Math.atan2(12*Math.cos(a*3),103),a+Math.PI/2,-.16+.12*Math.sin(a*2),"YXZ");
+    plane.children[0].rotation.z=t*22;
+    for(let i=0;i<8;i++){
+      const j=i%4;
+      const angle=(i<4?2.4:6.07)-t*.04+j*.043;
+      const turn=t*.32+i*.12;
+      const radius=87+(j%2?1:-1)*j*2.6+11*Math.sin(turn);
+      const heading=angle+Math.atan2(-.04*radius,3.52*Math.cos(turn));
+      const phase=t*1.63+i*2.7;
+      const y=(i<4?23:28)+Math.sin(phase)*.78+j*.7;
+      const beat=.49*Math.sin(t*6+i)*Math.max(0,Math.cos(phase));
+      dummy.position.set(radius*Math.sin(angle),y,radius*Math.cos(angle));
+      dummy.scale.setScalar(1.12+.18*Math.cos(i*3));
+      for(let side=0;side<2;side++){
+        const bank=.24*Math.sin(turn)*(side?1:-1);
+        dummy.rotation.set(0,heading+side*Math.PI,beat+.11+bank,"YXZ");
+        dummy.updateMatrix();
+        flock.setMatrixAt(i*2+side,dummy.matrix);
+      }
+    }
+    flock.instanceMatrix.needsUpdate=true;
+  }
+  update(0);
+  return {update,dispose(){flock.dispose();}};
+}
 
 // The storefronts face inwards at radius 71. The pavement, road and canal
 // share their centre with the toy train. All dimensions are in arena units.
@@ -293,6 +340,7 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy, ts
     for(const side of [-1,1])block(balloon,side*.72,-6.65,0,.15,1.75,.15,0x53454c);
     balloons.push({balloon,y:balloon.position.y});
   }
+  const flights=marketFlights(art);
   let parked=false;
   return {
     update(ms,reduced){
@@ -301,9 +349,11 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy, ts
       const t=reduced?0:ms*.001;
       jets.time.value=canal.time.value=bowls.time.value=t;
       animateFountains(t);
+      flights.update(t);
       for(const {balloon,y} of balloons)balloon.position.y=y+1.7*Math.sin(t*.37+y);
     },
     dispose(){
+      flights.dispose();
       ridge.dispose();
       for(const {spray} of fountains)spray.dispose();
     }

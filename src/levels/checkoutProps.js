@@ -45,6 +45,40 @@ function assembly(){
   return {add,box,cylinder,build};
 }
 
+// A small mail plane. Local +Z is the nose. Only the propeller turns
+// relative to the airframe, so the wings, struts and wheels share one mesh.
+export function buildMarketPlane(){
+  const body=assembly();
+  body.cylinder(red,0,0,-.8,1.4,.42,9,"z");
+  body.cylinder(cream,0,0,3.8,1.44,1.44,.6,"z");
+  body.cylinder(ink,0,0,4.38,1.23,1.34,.62,"z");
+  body.cylinder(gold,0,0,4.92,.3,.65,.76,"z");
+  body.add(new T.SphereGeometry(1,12,8).scale(1.05,1.17,1.66),0x315e72,0,.95,.26);
+  body.box(red,0,1.08,-4.8,.35,2.96,2.15,.17);
+  body.box(cream,0,1.74,-4.81,.39,.44,2.09);
+  body.box(red,0,.11,-4.7,5.5,.36,1.92,.17);
+  for(const y of [-.81,2.44]){
+    body.box(red,0,y,1.1,14.6,.4,2.82,.19);
+    body.box(gold,0,y,2.49,14.26,.27,.18);
+    for(const side of [-1,1]){
+      body.box(cream,side*5.8,y,1.1,.73,.43,2.8);
+    }
+  }
+  for(const side of [-1,1]){
+    for(const z of [.23,1.99])body.box(ink,side*4.8,.82,z,.16,3.25,.16);
+    body.box(ink,side*1.3,-1.67,1.4,.21,1.51,.26);
+    body.cylinder(ink,side*1.31,-2.31,1.4,.65,.65,.48,"x",10);
+    body.cylinder(gold,side*1.56,-2.31,1.4,.28,.28,.09,"x",10);
+  }
+  const plane=new T.Mesh(body.build(),new T.MeshStandardMaterial({vertexColors:true,roughness:.4}));
+  plane.name="checkout-mail-plane";
+  const prop=new T.Mesh(new RoundedBoxGeometry(.39,5.65,.15,1,.07),
+    new T.MeshBasicMaterial({color:0x503e38,transparent:true,opacity:.55,depthWrite:false}));
+  prop.position.z=4.79;
+  plane.add(prop);
+  return plane;
+}
+
 const radius=48, railY=-3.15, wheelRadius=.67;
 export function buildMarketRailway(art){
   const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.39,metalness:.12});

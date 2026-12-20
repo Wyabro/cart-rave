@@ -169,7 +169,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
 
   // Soft, hand-painted gradient sky behind the toy skyline.
   const horizon = new T.Color(0xc7e5d7);
-  const zenith = new T.Color(0x68bacd);
+  const zenith = new T.Color(0x49b8db);
   const skyMat = getWebGpuTsl()?.createCheckoutSkyTsl(horizon, zenith) ?? new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, fog: false,
     uniforms: { zenith: { value: zenith }, horizon: { value: horizon } },
@@ -178,8 +178,13 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     fragmentShader: `varying vec3 direction; uniform vec3 zenith; uniform vec3 horizon;
       void main() {
         vec3 ray = normalize(direction);
-        vec3 color = mix(horizon, zenith, smoothstep(-0.11, 0.26, ray.y));
-        gl_FragColor = vec4(color * 0.63, 1.0);
+        // Keep the sun and atmospheric falloff in sync with createCheckoutSkyTsl.
+        vec3 color = mix(horizon, zenith, smoothstep(-0.09, 0.43, ray.y));
+        color = mix(color, vec3(0.06,0.24,0.57), smoothstep(0.31,0.94,ray.y));
+        float d = 1.0-dot(ray,normalize(vec3(-0.88,0.39,-0.41)));
+        float glow = 0.31*exp(-21.0*d)+0.23*exp(-190.0*d);
+        float disc = 1.0-smoothstep(0.0015,0.0017,d);
+        gl_FragColor = vec4(color*0.7+vec3(1.0,0.73,0.34)*(glow+disc),1.0);
         #include <colorspace_fragment>
       }`,
   });

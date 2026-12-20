@@ -76,12 +76,46 @@ function shopfront(canvas, name, display, trim, width){
   });
 }
 
+// Cross sections give each cloud a continuous scalloped crest and a
+// shaded belly. Bake the lighting once so the drift needs no extra lights.
+function cloudBank(wispy=false){
+  const points=[],colors=[],faces=[];
+  const base=new T.Color(0x9fbdd0),peach=new T.Color(0xffdfb9),light=new T.Color(0xfff8df);
+  const slices=wispy?32:56,ring=wispy?8:14;
+  for(let i=0;i<=slices;i++){
+    const x=2*i/slices-1;
+    const round=Math.sqrt(1-x*x);
+    let crest=.14*round;
+    for(const [u,r,h] of [[-.69,.24,.29],[-.39,.32,.57],[.03,.41,.91],[.45,.28,.46],[.71,.2,.27]]){
+      crest=Math.max(crest,h*Math.sqrt(Math.max(0,1-((x-u)/r)**2)));
+    }
+    if(wispy)crest=round*(.74-.45*x);
+    for(let j=0;j<ring;j++){
+      const a=j*2*Math.PI/ring;
+      const y=(crest+.24*round)*.5*(1+Math.cos(a))-.24*round;
+      const z=Math.sin(a)*(.53*round+.47*crest);
+      points.push(x,y+(wispy?.44*x*x:0),z);
+      const color=base.clone().lerp(peach,T.MathUtils.smoothstep(y+.12*x,-.25,.15));
+      color.lerp(light,T.MathUtils.smoothstep(y+.26*x,.04,.52));
+      if(wispy)color.lerp(light,.66);
+      colors.push(color.r,color.g,color.b);
+      if(i===slices)continue;
+      const k=i*ring+j,next=i*ring+(j+1)%ring;
+      faces.push(k,next,k+ring,next,next+ring,k+ring);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute("position",new T.Float32BufferAttribute(points,3));
+  geo.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  geo.setIndex(faces);
+  return geo;
+}
+
 export function market({part,batch,canvas,paint,shade,economy}){
-  const walls=[],facades=[],lights=[],roofs=[],gables=[],trees=[],towers=[],leaves=[],caps=[],posts=[],pads=[],clouds=[],hills=[],meadows=[];
+  const walls=[],facades=[],lights=[],roofs=[],gables=[],trees=[],towers=[],leaves=[],caps=[],posts=[],pads=[],clouds=[],wisps=[],hills=[],meadows=[];
   const props=[],flags=[],identity=new T.Object3D();
   const satin=()=>new T.MeshStandardMaterial({map:paint,roughness:.49});
   const cube=()=>new T.BoxGeometry();
-  const sphere=()=>new T.SphereGeometry(1,10,7);
   function address(degrees,r){
     const a=degrees*Math.PI/180+.098;
     const node=new T.Object3D();
@@ -525,9 +559,19 @@ export function market({part,batch,canvas,paint,shade,economy}){
   }
   for(const [a,y,w] of [[-65,32,1.3],[-17,22,1],[32,41,1.22],[54,18,.67],[109,28,1.4],
     [153,31,.91],[193,21,1.25],[217,34,.73],[257,25,1.24],[276,41,.69]]){
-    const s=address(a,152);
-    for(const [x,dy,sx,sy] of [[0,0,21,2.4],[-7,2.81,9,4.7],[2,4.1,8,6],[10,1.74,6,3.71]])
-      part(clouds,s,x*w,y+dy*w+12,0,sx*w,sy*w,6*w,0xffefce);
+    const s=address(a,156);
+    const height=12+y;
+    part(clouds,s,0,height,0,24*w,(14+5*Math.sin(a))*w,9*w,0xffffff);
+    if(a%3===0)part(clouds,s,-15*w,height-1,-2,15*w,14*w,7*w,0xfff4e3);
+    part(clouds,s,31*w,height+3*w,-9,9*w,5*w,4*w,0xf4fbff);
+    if(a%2)part(wisps,s,-27*w,height-6*w,5,13*w,2.1*w,2*w,0xffefd9);
+  }
+  // High wind streaks above the cumulus layer.
+  for(const a of [-78,-44,17,79,139,172,206]){
+    const s=address(a,202);
+    const y=103+21*Math.sin(a);
+    part(wisps,s,0,y,0,36,3,2,0x9dd8ee,.065);
+    part(wisps,s,22,y+6,-3,18,1.66,1,0xc1e3f2,.075);
   }
   const shape=new T.Shape();
   shape.moveTo(-.5,0);shape.lineTo(.5,0);shape.lineTo(0,1);shape.closePath();
@@ -623,11 +667,17 @@ export function market({part,batch,canvas,paint,shade,economy}){
     const fields=canvas(1024,1024,(c,w,h)=>paintFields(c,w,h,group===hills));
     batch(pasture,new T.MeshStandardMaterial({map:fields}),group);
   }
-  batch(sphere(),satin(),clouds);
+  const sky=batch(cloudBank(),new T.MeshBasicMaterial({vertexColors:true,fog:false}),clouds);
+  sky.name="checkout-clouds";
+  const highClouds=batch(cloudBank(true),sky.material,wisps);
   batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false,opacity:.78}),pads);
   const town={
     chimney,
-    update(ms,animate){blades.rotation.z=.43+(animate?ms*.00018:0);}
+    update(ms,animate){
+      blades.rotation.z=.43+(animate?ms*.00018:0);
+      sky.rotation.y=animate?ms*.000002:0;
+      highClouds.rotation.y=sky.rotation.y*.36;
+    }
   };
   // Register wings sit outside the chute and carry stacked tins and cartons.
   for(const side of [-1,1]){

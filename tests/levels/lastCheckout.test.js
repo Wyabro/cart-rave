@@ -378,6 +378,12 @@ describe("multiplayer belt sync & surface gating", () => {
       expect(sign.material.opacity).toBe(1);
       const display = hostScene.getObjectByName("checkout-price");
       expect(sign.getWorldPosition(new THREE.Vector3()).z).toBeGreaterThan(display.getWorldPosition(new THREE.Vector3()).z);
+      const plane = hostScene.getObjectByName("checkout-mail-plane");
+      const gulls = hostScene.getObjectByName("checkout-gulls");
+      const clouds = hostScene.getObjectByName("checkout-clouds");
+      const flightState = () => [plane.position.x, plane.children[0].rotation.z,
+        clouds.rotation.y, ...gulls.instanceMatrix.array];
+      const beforeFlight = flightState();
       const beforeWater = waterState();
       now.mockReturnValue(startedAtMs + 1000 - performance.timeOrigin);
       hostLevel.update();
@@ -386,12 +392,17 @@ describe("multiplayer belt sync & surface gating", () => {
       expect(waterClock.value).not.toBe(beforeWater[0]);
       expect(jets.uniforms.t.value).toBe(waterClock.value);
       expect(waterState().slice(2)).not.toEqual(beforeWater.slice(2));
+      expect(flightState().every(Number.isFinite)).toBe(true);
+      expect(flightState().slice(0, 3).every((v, i) => v !== beforeFlight[i])).toBe(true);
+      expect(flightState().slice(3)).not.toEqual(beforeFlight.slice(3));
       motion.matches = true;
       hostLevel.update();
       const still = waterState();
+      const parked = flightState();
       now.mockReturnValue(startedAtMs + 2200 - performance.timeOrigin);
       hostLevel.update();
       expect(waterState()).toEqual(still);
+      expect(flightState()).toEqual(parked);
       motion.matches = false;
       now.mockRestore();
       const cart = makeFakeCart(1, 14, 0);
