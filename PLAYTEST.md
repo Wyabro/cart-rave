@@ -18,6 +18,12 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 3. **Two PCs.** Use [Session C](#c--two-pcs--port-03b) with the same client and local room server. Test reconnect, focus, controller return, spectators and rematch. In [Session F](#f--blue-light-special--mode-01-solo-and-friends) join Friends late and change host near a Blue Light award. Confirm both screens show the same zone and score. Friends Checkout Rush is still pending.
 4. **Midrange PC.** Use [Session G](#g--camera-and-graphics-review) at 1920 × 1080. Compare High and Ultra in The Storerooms in Solo and Friends. Log the hardware, respawns, rematches and any frame gap over 100 ms.
 
+### UI-29 · Consistency
+
+1. Open the [review set](docs/planning/ui-consistency.md). With a pad, change the Solo trial. Use LB and RB in the guide and Locker. Rotate the cart with the right stick. Hold a hue direction, enter a name, delete with X and move the mouse.
+2. Set turn sensitivity and Steady Camera in Settings. Start Solo and check the values in Pause. Check directive contrast, replay labels and the receipt on a TV and a phone.
+3. With two PCs, check the Ready Up control and reconnect messages. Confirm the messages leave the cart and touch buttons clear.
+
 ### UI-28 · Menus and desktop opening
 
 - [ ] Review the [opening and arena captures](docs/planning/identity-pass.md). Compare menu focus, the selected action and the cart on a TV. Check the loading title and tip on a phone.

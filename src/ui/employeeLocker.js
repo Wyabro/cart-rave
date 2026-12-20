@@ -336,6 +336,9 @@ export function createLocker(root, { preview, render, close }) {
     if (b.dataset.turn === "0") preview()?.resetTurntable();
     else preview()?.rotateBy(Number(b.dataset.turn)*Math.PI/4);
   };
+  root.addEventListener("locker-rotate", e => {
+    if (station === "locker" && e instanceof CustomEvent) preview()?.rotateBy(e.detail);
+  });
   let dragX = 0;
   holder.addEventListener("pointerdown", e => { dragX = e.clientX; holder.setPointerCapture(e.pointerId); });
   holder.addEventListener("pointermove", e => {
@@ -347,7 +350,7 @@ export function createLocker(root, { preview, render, close }) {
   hue.oninput = () => change({customHue:Number(hue.value)});
   hue.onkeydown = e => {
     if (e.isTrusted || !["ArrowLeft","ArrowRight"].includes(e.key)) return;
-    change({customHue:Number(hue.value) + (e.key === "ArrowRight" ? 1 : -1)});
+    change({customHue:Number(hue.value) + (e.key === "ArrowRight" ? 1 : -1) * (e.repeat ? 6 : 1)});
   };
   done.onclick = () => {
     const look = shown();

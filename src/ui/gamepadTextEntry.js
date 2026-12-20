@@ -1,4 +1,4 @@
-const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM0123456789"];
+const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM", "0123456789"];
 
 /** @type {{ title: string, value: string, maxLength: number, error?: string, normalize?: (value: string) => string, onSubmit: (value: string) => boolean, returnFocus: HTMLElement|null }|null} */
 let activeEntry = null;

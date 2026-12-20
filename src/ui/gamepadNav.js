@@ -3,6 +3,7 @@ import { cupSceneActive } from "../orchestration/cupDirection.js";
 import { hapticMenuConfirm, hapticMenuFocus } from "../haptics.js";
 
 let _navActive = true;
+let lastStickTime = 0;
 let navIndex = 0;
 let prevDpad = {
   up: false, down: false, left: false, right: false, a: false, b: false, x: false, y: false, start: false, lb: false, rb: false,
@@ -257,6 +258,12 @@ function navigateSpatial(dir, focusables, gamepadIndex = undefined, hapticNow = 
     : (focusables[navIndex] || focusables[0]);
 
   if (!currentEl) return;
+  if (currentEl.closest?.("#cr-commandlist") && dir === "up") {
+    const commands = focusables.filter(el => el.closest?.("#cr-commandlist"));
+    const next = (commands.indexOf(currentEl) - 1 + commands.length) % commands.length;
+    setFocus(commands[next], focusables, gamepadIndex, hapticNow);
+    return;
+  }
 
   const currentRect = currentEl.getBoundingClientRect();
   const cX = currentRect.left + currentRect.width / 2;
@@ -379,7 +386,26 @@ function updateNav(now = performance.now()) {
     }
   }
 
-  const directionEvent = consumeDirectionEvent(direction, now);
+  let directionEvent = consumeDirectionEvent(direction, now);
+  const pageStep = rb && !prevDpad.rb ? 1 : lb && !prevDpad.lb ? -1 : 0;
+  if (scope instanceof HTMLElement && scope.id === "cr-customize-screen") {
+    if (pageStep) {
+      const tabs = Array.from(scope.querySelectorAll("button[data-station]"));
+      const i = tabs.findIndex(tab => tab.getAttribute("aria-pressed") === "true");
+      const tab = tabs[(i + pageStep + tabs.length) % tabs.length];
+      if (tab instanceof HTMLButtonElement) { tab.click(); tab.focus(); }
+    }
+    const axis = gp.axes[2] || 0;
+    if (Math.abs(axis) > .35) {
+      const dt = Math.min(50, Math.max(0, now - lastStickTime));
+      scope.dispatchEvent(new CustomEvent("locker-rotate", { detail: axis * dt * .003 }));
+    }
+    lastStickTime = now;
+  }
+  if (pageStep && scope instanceof HTMLElement && scope.id === "cr-howto-screen") {
+    const page = scope.querySelector(pageStep < 0 ? "#cr-howto-prev" : "#cr-howto-done");
+    if (page instanceof HTMLButtonElement && page.dataset.last !== "true") page.click();
+  }
 
   // * LB/RB keep the established arena pager contract. The normal D-pad ring
   // * still reaches setup controls; overlays never page menu controls behind
@@ -404,6 +430,16 @@ function updateNav(now = performance.now()) {
   const focusables = getFocusables(scope);
   if (focusables.length > 0) {
     let activeEl = /** @type {HTMLElement|null} */ (document.activeElement);
+    // Leave the input ready for a physical keyboard until the first pad direction.
+    if (activeEl?.id === "cr-gamepad-text-value" && directionEvent === "initial") {
+      const first = focusables.find(el => el.dataset.gamepadKeyboardKey);
+      if (first) {
+        setFocus(first, focusables, gp.index, now);
+        activeEl = first;
+        // Down enters the first row from the text field. Right moves to W.
+        if (direction === "down") directionEvent = null;
+      }
+    }
     let focusInScope = !!activeEl && focusables.includes(activeEl);
     if (focusInScope && activeEl) {
       navIndex = focusables.indexOf(activeEl);
@@ -442,7 +478,15 @@ function updateNav(now = performance.now()) {
       // * Sliders accept one 5% left/right nudge per new press. Their hold
       // * behavior stays unchanged; other directions repeat through the ring.
       const sliderHorizontal = activeIsSlider && (direction === "left" || direction === "right");
-      if (directionEvent && (directionEvent === "initial" || !sliderHorizontal)) {
+      if (directionEvent && activeEl instanceof HTMLSelectElement && (direction === "left" || direction === "right")) {
+        const next = activeEl.selectedIndex + (direction === "right" ? 1 : -1);
+        if (next >= 0 && next < activeEl.options.length) {
+          activeEl.selectedIndex = next;
+          activeEl.dispatchEvent(new Event("change", { bubbles:true }));
+        }
+      } else if (directionEvent && sliderHorizontal && activeEl.id === "cr-custom-hue-slider" && directionEvent !== "initial") {
+        activeEl.dispatchEvent(new KeyboardEvent("keydown", { key: direction === "right" ? "ArrowRight" : "ArrowLeft", repeat:true }));
+      } else if (directionEvent && (directionEvent === "initial" || !sliderHorizontal)) {
         if (direction === "up" || direction === "down") {
           navigateSpatial(direction, focusables, gp.index, now);
         } else if (direction === "left") {
@@ -456,7 +500,10 @@ function updateNav(now = performance.now()) {
 
       if (a && !prevDpad.a) {
         const el = /** @type {HTMLElement|null} */ (document.activeElement);
-        if (el) {
+        if (el instanceof HTMLSelectElement && el.options.length) {
+          el.selectedIndex = (el.selectedIndex + 1) % el.options.length;
+          el.dispatchEvent(new Event("change", { bubbles:true }));
+        } else if (el) {
           // * Press-feedback wiring listens for pointerdown/up, which a bare
           // * .click() never dispatches — so gamepad confirm used to skip the
           // * squash/release. Fire them first (skip sliders and ranges, which
@@ -521,6 +568,7 @@ const WASD_DIRS = { KeyW: "up", KeyA: "left", KeyS: "down", KeyD: "right" };
  */
 function onKeyboardNav(e) {
   if (!_navActive || cupSceneActive()) return;
+  if (document.activeElement instanceof HTMLSelectElement) return;
   const typing = isTypingTarget(document.activeElement);
   const dir = ARROW_DIRS[e.code] || (!typing ? WASD_DIRS[e.code] : undefined);
   if (!dir) return;
