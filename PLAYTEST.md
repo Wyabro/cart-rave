@@ -21,6 +21,7 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 1. Run Solo Classic with the [Versus HUD](docs/planning/hud-study.md). Check the center gauge during a boost, a drift and at match point.
 2. Check if you can read the leader, your score, cargo and boost without losing sight of the cart or the edge. Check long names and the zone arrow.
 3. Try a controller and a phone. Check Boost and Hop during a combo. Record the screen size and first issue.
+4. Check a directive during Blue Light. Read the rule and seconds while the zone objective and direction arrow stay visible.
 
 ### CAM-01 · Camera comfort
 
