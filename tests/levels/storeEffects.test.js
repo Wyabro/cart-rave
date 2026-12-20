@@ -17,17 +17,17 @@ beforeEach(() => {
 });
 afterEach(()=>vi.restoreAllMocks());
 
-function setup(reduced=false) {
+function setup(reduced=false, tsl=null, belowFloor=[]) {
   vi.spyOn(window,"matchMedia").mockReturnValue({matches:reduced});
   const scene=new T.Scene();
   const floor=new T.Mesh(new T.PlaneGeometry(6,6,2,2).rotateX(-Math.PI/2));
   // Leave two triangles out, as the production mesh does over each shaft.
   floor.geometry.setIndex(Array.from(floor.geometry.index.array.slice(6)));
   const fx=createStoreEffects(scene,floor,{
-    size:2,CEILING_FIXTURE_Y:14.28,
+    size:2,CEILING_FIXTURE_Y:14.28,belowFloor,
     fixtureWorldXZ:(i,j)=>({x:i*12,z:j*12}),
     getCeilingPanelKind:(i,j)=>i===1?"dead":j===0?"buzz":"lit",
-  },null);
+  },tsl);
   fx.applyQualityTier({reflector:true,skyExtras:true,dustMul:1});
   return {scene,floor,fx,get:n=>scene.getObjectByName("store-"+n)};
 }
@@ -145,5 +145,40 @@ it("suppresses the packaging burst with reduced motion",()=>{
   scene.dispatchEvent({type:"store-impact",position:{x:1,y:0,z:2}});
   fx.update(100);
   expect(scene.getObjectByName("sale-receipts").visible).toBe(false);
+  fx.dispose();
+});
+
+it("keeps partly visible carts and restores mirror exclusions after a failed draw",()=>{
+  const shaft=new T.Group(), pit=new T.Group();
+  pit.visible=false;
+  let draw;
+  const {scene,fx}=setup(false,null,[shaft,pit]);
+  scene.add(shaft,pit);
+  const cart=new T.Group();
+  cart.userData.isRaveGltf=true;
+  cart.add(new T.Mesh(new T.BoxGeometry(1,2,1)));
+  scene.add(cart);
+  const mirror=scene.getObjectByName("store-reflection");
+  const camera=new T.PerspectiveCamera(55,16/9,.1,100);
+  camera.position.set(0,3,6);
+  camera.lookAt(0,0,0);
+  camera.updateMatrixWorld();
+  const renderer={xr:{enabled:false},shadowMap:{autoUpdate:false},
+    getRenderTarget:()=>{draw();throw new Error("capture failed");}};
+  for (const y of [-.4,-5]) {
+    cart.position.y=y;
+    scene.updateMatrixWorld();
+    draw=()=>{
+      expect(scene.matrixWorldAutoUpdate).toBe(false);
+      expect(shaft.visible).toBe(false);
+      expect(cart.visible).toBe(y> -1);
+    };
+    expect(()=>mirror.onBeforeRender(renderer,scene,camera)).toThrow("capture failed");
+    expect(scene.matrixWorldAutoUpdate).toBe(true);
+    expect(cart.visible).toBe(true);
+    expect(shaft.visible).toBe(true);
+    expect(pit.visible).toBe(false);
+    mirror.visible=true;
+  }
   fx.dispose();
 });

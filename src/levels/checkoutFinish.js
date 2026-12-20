@@ -1,3 +1,4 @@
+import { limitMirrorRows } from "./mirrorRows.js";
 import { createPaperBursts } from "../effects/paperBursts.js";
 import { market, foldedBag } from "./checkoutMarket.js";
 import * as T from "three";
@@ -39,33 +40,6 @@ function counterPass(root) {
       scene.matrixWorldAutoUpdate = auto;
     }
   };
-}
-
-// The mirror is horizontal. Rows above its highest projected corner cannot
-// contribute to the glass. Keep the original viewport, texel spacing and blur.
-function limitMirrorRows(mirror, targetFor, topDown) {
-  const before = mirror.onBeforeRender;
-  const clip = new T.Matrix4();
-  const corner = new T.Vector4();
-  mirror.geometry.computeBoundingBox();
-  const {min,max} = mirror.geometry.boundingBox;
-  const corners = [[min.x,min.y],[min.x,max.y],[max.x,min.y],[max.x,max.y]];
-  mirror.onBeforeRender = function(renderer, scene, camera, ...args) {
-    const target = targetFor(camera);
-    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(this.matrixWorld);
-    let upper = -1;
-    for (const [x,y] of corners) {
-      corner.set(x,y,0,1).applyMatrix4(clip);
-      if (corner.w > 0) upper = Math.max(upper,corner.y/corner.w);
-      // Behind the eye, y <= -abs(w) guarantees y <= upper*w for any visible upper.
-      else if (corner.y > corner.w) upper = 1;
-    }
-    const height = Math.min(target.height, Math.ceil((upper*.5+.505)*target.height)+2);
-    target.scissor.set(0,topDown ? target.height-height : 0,target.width,height);
-    target.scissorTest = height < target.height;
-    before.call(this,renderer,scene,camera,...args);
-  };
-  return mirror;
 }
 
 // One planar capture for all five glossy inserts. The belts remain matte.

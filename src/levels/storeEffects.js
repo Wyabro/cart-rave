@@ -1,3 +1,4 @@
+import { limitMirrorRows } from "./mirrorRows.js";
 // GFX-16. Visuals only. Use the original cut floor for both spill and reflection.
 import { createPaperBursts } from "../effects/paperBursts.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
@@ -143,9 +144,42 @@ export function buildStoreTileTexture(){
   return map;
 }
 
-function reflection(floor,tsl){
+// The mirror clips everything below the tile plane. Avoid submitting the
+// shafts and pit, and stop drawing fallen carts only after the last part clears.
+function storeMirrorPass(belowFloor) {
+  const hidden = [];
+  const bounds = new T.Box3();
+  function hide(object) {
+    if (!object.visible) return;
+    hidden.push(object);
+    object.visible = false;
+  }
+  return (scene, render) => {
+    const auto = scene.matrixWorldAutoUpdate;
+    try {
+      // The main view has already updated the transforms, including wheel roll.
+      scene.matrixWorldAutoUpdate = false;
+      for (const object of belowFloor) hide(object);
+      for (const cart of scene.children) {
+        if (!cart.visible || !cart.userData.isRaveGltf || cart.matrixWorld.elements[13] >= 0) continue;
+        if (bounds.setFromObject(cart).max.y < 0) hide(cart);
+      }
+      return render();
+    } finally {
+      for (const object of hidden) object.visible = true;
+      hidden.length = 0;
+      scene.matrixWorldAutoUpdate = auto;
+    }
+  };
+}
+
+function reflection(floor,tsl,belowFloor){
+  const pass = storeMirrorPass(belowFloor);
   const geo=floor.geometry.clone().rotateX(Math.PI/2);
-  if(tsl) return tsl.createStoreReflection(geo);
+  if(tsl) {
+    const mirror = tsl.createStoreReflection(geo,pass);
+    return limitMirrorRows(mirror,camera => mirror.getRenderTarget(camera),true,.009);
+  }
   const base=/** @type {any} */ (Reflector).ReflectorShader;
   const shader={...base,fragmentShader:base.fragmentShader.replace(
     "vec4 base = texture2DProj( tDiffuse, vUv );",
@@ -159,7 +193,10 @@ function reflection(floor,tsl){
   mirror.position.y=.002;
   mirror.renderOrder=3;
   Object.assign(mirror.material,{transparent:true,depthWrite:false,blending:T.AdditiveBlending});
-  return mirror;
+  const render = mirror.onBeforeRender.bind(mirror);
+  mirror.onBeforeRender = (renderer, scene, camera, geometry, material, group) =>
+    pass(scene, () => render(renderer, scene, camera, geometry, material, group));
+  return limitMirrorRows(mirror,() => mirror.getRenderTarget(),false,.009);
 }
 
 function air(scene,lights,tsl){
@@ -356,7 +393,7 @@ export function createStoreEffects(scene,floor,grid,tsl){
     applyQualityTier(knobs){
       extras=knobs.skyExtras;
       if(knobs.reflector && !mirror){
-        mirror=reflection(floor,tsl);
+        mirror=reflection(floor,tsl,grid.belowFloor ?? []);
         mirror.name="store-reflection";
         scene.add(mirror);
       }else if(!knobs.reflector) releaseMirror();
