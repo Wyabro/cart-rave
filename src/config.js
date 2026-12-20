@@ -226,6 +226,7 @@ const physics = {
     accel: 125.0, // m/s² — drive force scaling
     tankYawRate: 5.6, // rad/s — in-place pivot rate
     yawResponsiveness: 22.0, // 1/s — yaw smoothing toward target
+    maxLateralDecel: 72, // m/s² during fast sideways slides
     lateralGrip: 20.0, // force scale — sideways slip resistance
     driftGripFactor: 0.25, // unitless — lateral grip multiplier when drifting
     driftImpulseStrength: 0.55, // unitless — extra impulse during drift
@@ -238,6 +239,7 @@ const physics = {
     // * FEEL-DAY-1: strength is mid-hit only — maxImpulse clamps base before boost mul.
     strength: 3.15, // unitless — collision impulse multiplier
     maxImpulse: 200.0, // N·s — per-frame impulse clamp (base only; boost mul is post-clamp)
+    tipTorqueScale: 0.7, // side ram roll and off-center yaw
     spreadSteps: 1, // count — fixed steps over which ram impulse is applied; 1 = full knockback on the next step (3 read as a hit→launch delay in playtests)
     alignmentDotMin: 0.18, // unitless — min rammer→victim alignment dot (~80° cone; eased 10% from 0.2/~78°)
     // Boost applies after the base clamp. Only extreme combined launches taper.

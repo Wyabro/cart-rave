@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
+import { CONFIG } from "../../src/config.js";
 import { runFixedPhysicsStep } from "../../src/simulation.js";
 import * as GameState from "../../src/stores/gameStore.js";
 
@@ -159,4 +160,27 @@ it.each([-1, 1])("keeps the front tracking and swings the rear at steering %s", 
   for (let i = 12; i < 20; i++) advance(i);
   expect(Math.abs(vx - yaw * 0.88)).toBeLessThan(1);
   expect(sign * cart.driftSide).toBeLessThan(-5);
+});
+
+it("limits fast sideways braking without changing forward turns, drift or nitro", () => {
+  function braking(side, forward, overrides = {}) {
+    const { cart, tick } = driver();
+    Object.assign(cart, { lastHopAtMs: 0, hopAwaitingLand: false, isChargingBoost: false }, overrides);
+    cart.body.linvel = () => ({ x: side, y: 0, z: -forward });
+    return tick(0, 0, false).map(v => v.x);
+  }
+  const cap = CONFIG.driving.maxLateralDecel;
+  const checks = () => [
+    braking(2, 0), braking(12, 18), braking(16, 8, { driftMix: 1 }),
+    braking(16, 0, { ramBoostActiveUntilMs: 3000 }), braking(35, 0),
+  ];
+  const current = checks();
+  expect(braking(20, 0)).toContainEqual(expect.closeTo(-cap / 60));
+  expect(braking(-20, 0)).toContainEqual(expect.closeTo(cap / 60));
+  try {
+    CONFIG.driving.maxLateralDecel = Infinity;
+    expect(checks()).toEqual(current);
+  } finally {
+    CONFIG.driving.maxLateralDecel = cap;
+  }
 });

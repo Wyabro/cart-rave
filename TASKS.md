@@ -91,6 +91,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| RAM-SKID | Codex + Wyatt | Review | Simulation, config and tuning pane add sideways braking and bounded tilt. Self-review on a789d2a8. tests/rapier-live/ramSkid.mjs measured a 20 m/s side hit at 300 ms (1.73 to 3.52 m). Drift tests, build and 600-step Classic replays passed in Cart Rave, Storerooms and local Cart Rave Friends. QA stops on Checkout and menu types. Wyatt checks feel and two PCs in PLAYTEST.md. Independent review open. |
 | WAVE-1 | Codex + Wyatt | Review | [Gameplay](docs/planning/post-playtest-wave1.md) merged at f166ebfd with GAME-15. Codex self-review retained [PRES-028](docs/planning/presentation-integration.md) fixes after code and capture review. Build, QA (3,685), 21 idle Blue Light rounds, 41 roof scenarios and 410-step local Friends replay passed. Evidence in w1-combined/.diag-captures. Active play, two PCs and independent review remain open. |
 | GAME-15 | Codex | Review | Wyatt approved the [turning hop, power slide and manual boost](docs/planning/drift.md). Local integration 7b7f01ac. Codex self-review passed Solo, five Cup starts, local Friends host migration, build, 3,673 tests and replay checks. Independent review, two PCs and live Quickplay remain open. |
 | REPLAY-01 | Codex | Low priority | [Recorder order investigation](docs/guides/replays.md#recorder-order-investigation). Wyatt deferred the step 5,259 mismatch. Retain the original recording and exact checks. |
