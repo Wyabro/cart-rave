@@ -739,3 +739,16 @@ describe("guest late-sync recovery (MODE-01)", () => {
     expect(getBlueLightAccrualForTest().runningMs).toBe(wire[1]);
   });
 });
+
+it.each([["circuit", 6], ["cross", 5]])("uses the %s route only in local Solo", (route, count) => {
+  initBlueLight(makeDeps({ getSoloRoute: () => route }));
+  updateBlueLight(0);
+  expect(getBlueLightView()).toMatchObject({ count, remainingMs: ROUND_MS / count });
+  runTicks(0, ROUND_MS / count + 100, 50);
+  expect(getBlueLightView().index).toBe(1);
+});
+it("ignores Solo route settings with a shared room seed", () => {
+  initBlueLight(makeDeps({ getSoloRoute: () => "cross", getZoneSeed: () => 123 }));
+  updateBlueLight(0);
+  expect(getBlueLightView().count).toBe(3);
+});

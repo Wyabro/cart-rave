@@ -765,9 +765,19 @@
             <button type="button" data-rule="checkoutRush" aria-pressed="false" hidden>Checkout Rush <small>(Chase and steal)</small></button>
             <button type="button" id="cr-cup-open" aria-haspopup="dialog" hidden>Shift Cups <small>Chapter 1</small></button>
           </div>
+          <label id="cr-zone-option" hidden>Ring route
+            <select id="cr-zone-trial" aria-label="Blue Light ring route">
+              <option value="">Standard</option>
+              <option value="circuit">Circuit · 6 stops</option>
+              <option value="cross">Crossfire · 5 long runs</option>
+            </select>
+          </label>
           <label id="cr-rush-option" hidden>Checkout Rush
             <select id="cr-rush-trial" aria-label="Checkout Rush options">
               <option value="">Standard</option>
+              <option value="outer">Outside lane · Wide pickups</option>
+              <option value="blackout">Blackout · Neon lanes</option>
+              <option value="gates">Red gates · Avoid the toll</option>
               <option value="pineapple">Golden pineapple · 5 points</option>
               <option value="melon">Heavy watermelon · 4 points</option>
               <option value="eggs">Fragile eggs · 5 points</option>

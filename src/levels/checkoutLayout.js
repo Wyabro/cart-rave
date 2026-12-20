@@ -1,5 +1,5 @@
 // Cart Rave. Each chute leads to two bags. Leave a gap around the register.
-export function cartRaveCheckout() {
+export function cartRaveCheckout(trial = null) {
   const checkout = { x: 11, z: -11, radius: 4 };
   const homes = [];
   for (let i = 0; i < 8; i++) {
@@ -13,6 +13,18 @@ export function cartRaveCheckout() {
       const alternate = i === 0 ? { x: wide, z: 6 }
         : i === 6 ? { x: -6, z: -wide } : null;
       homes.push({ x: radius * Math.cos(angle), z: radius * Math.sin(angle), alternate });
+    }
+  }
+
+  if (trial === "outer") {
+    checkout.x = -15;
+    checkout.z = 12;
+    homes.length = 0;
+    for (let i = 0; i < 12; i++) {
+      const angle = i * Math.PI / 6;
+      const r = i % 2 ? 17 : 22;
+      const x = r * Math.cos(angle), z = r * Math.sin(angle);
+      if (Math.hypot(x - checkout.x, z - checkout.z) > 7) homes.push({ x, z });
     }
   }
 

@@ -190,6 +190,12 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
    position, per-slot presence ms and next-award thresholds — attach those numbers to any
    "I was in the zone and got nothing" report.
 
+### Solo route checks
+
+1. Choose Blue Light Special in Solo. Try Standard, Circuit (six 25-second stops) and Crossfire (five 30-second runs). Check the warning and next ring on each unlocked arena. Shift Cups and Friends retain their usual routes.
+2. On Cart Rave in Solo Checkout Rush, compare the normal pickups with Outside lane. Turn away from the pit after landing. Find the green checkout on the opposite side.
+3. In Blackout, check that the pink pit edge and cyan lanes stay readable while turning. In Red gates, carry two bags through a red circle and confirm only one disappears. Leave and return to pay again. The gates cost one bag per entry and do not affect banked points.
+
 ### Checkout Rush · MODE-02 local Solo
 
 **Optional groceries.** Select one trial at a time. Find the cyan halo off the launch lanes. Bank a golden pineapple for 5. A watermelon pays 4 and adds one carrying tier up to the normal maximum. Eggs pay 5 but break first on a scoring ram. A mystery bag reveals 1–6 at checkout. Clearance pays 4 for six seconds after pickup, then 2. A steal keeps the special value. Check the 18-second restock and try the same route in Standard. Only the pineapple has a separate fruit model. The other specials use marked paper bags.

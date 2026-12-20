@@ -2139,14 +2139,15 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   // Use the same Solo selection as deep links. Shared rooms resolve their own rules.
   const soloRules = $("cr-solo-rules");
-  const rushTrial = $("cr-rush-trial");
-  if (rushTrial) {
-    rushTrial.value = new URLSearchParams(location.search).get("rushTrial") || "";
-    if (rushTrial.selectedIndex < 0) rushTrial.selectedIndex = 0;
-    rushTrial.addEventListener("change", () => {
+  for (const [id, key] of [["cr-rush-trial", "rushTrial"], ["cr-zone-trial", "zoneTrial"]]) {
+    const selector = $(id);
+    if (!selector) continue;
+    selector.value = new URLSearchParams(location.search).get(key) || "";
+    if (selector.selectedIndex < 0) selector.selectedIndex = 0;
+    selector.addEventListener("change", () => {
       const url = new URL(location.href);
-      if (rushTrial.value) url.searchParams.set("rushTrial", rushTrial.value);
-      else url.searchParams.delete("rushTrial");
+      if (selector.value) url.searchParams.set(key, selector.value);
+      else url.searchParams.delete(key);
       history.replaceState(history.state, "", url);
       updateContextPanel("solo");
     });
@@ -2181,6 +2182,8 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
         });
       }
     }
+    const zoneOption = $("cr-zone-option");
+    if (zoneOption) zoneOption.hidden = rule !== "blueLightSpecial";
     const option = $("cr-rush-option");
     if (option) option.hidden = rule !== "checkoutRush";
     if (descEl) descEl.textContent = rule === "checkoutRush"

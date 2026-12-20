@@ -45,6 +45,7 @@ const MAX_TICK_MS = 100;
  * @property {(entries: Array<[number, number]>) => void} [grantCargo] Life-cargo grant per award.
  * @property {() => Array<any> | null | undefined} getAllCarts
  * @property {() => string} getRulesetId Active match ruleset id.
+ * @property {() => string | null} [getSoloRoute] Local route test, outside Cups.
  * @property {() => number} [getZoneSeed] Nonzero for a shared objective round.
  * @property {() => { spawnRingRadius: number, spawnAngleOffset: number, innerRadius: number,
  *   deckRadius: number, hazards: any } | null} getArenaZoneParams Current level geometry.
@@ -161,7 +162,7 @@ function cfg() {
 function dwellMsFor(c) {
   const roundDurationMs = CONFIG.round?.durationMs ?? ROUND_DURATION_MS;
   const count = Math.max(1, c.zoneCount ?? 3);
-  return roundDurationMs / count;
+  return roundDurationMs / (_schedule.length || count);
 }
 
 /**
@@ -295,7 +296,11 @@ function startRound(nowMs) {
     return;
   }
 
-  const count = Math.max(1, c.zoneCount ?? 3);
+  const route = _seed ? null : deps?.getSoloRoute?.();
+  const count = route === "circuit" ? 6 : route === "cross" ? 5 : Math.max(1, c.zoneCount ?? 3);
+  if (route === "circuit" || route === "cross") {
+    candidates.sort((a, b) => Math.atan2(a.z, a.x) - Math.atan2(b.z, b.x));
+  }
   _schedule = [];
   let randomState = _seed;
   let last = -1;
@@ -303,6 +308,11 @@ function startRound(nowMs) {
     // Only Friends uses deterministic draws. Do not consume the global random stream.
     randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
     let pick = Math.floor((_seed ? randomState / 4294967296 : Math.random()) * candidates.length);
+    if (route === "circuit") pick = i % candidates.length;
+    if (route === "cross") {
+      const step = Math.floor(candidates.length / 2);
+      pick = (Math.floor(i / 2) + (i % 2) * step) % candidates.length;
+    }
     if (candidates.length > 1 && pick === last) pick = (pick + 1) % candidates.length;
     last = pick;
     _schedule.push(candidates[pick]);

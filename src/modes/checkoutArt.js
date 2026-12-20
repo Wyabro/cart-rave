@@ -93,7 +93,7 @@ export function scannerMap() {
   });
 }
 
-export function checkoutSign() {
+export function checkoutSign(label = "CHECKOUT", warning = false) {
   return paint(640, 224, c => {
     /** @type {[number, string][]} */
     const edges = [[0, "#06142a"], [8, "#f9ffe7"], [14, "#95ff44"], [24, "#091b20"]];
@@ -106,7 +106,8 @@ export function checkoutSign() {
     c.fillStyle = "#a1ff48";
     c.font = "italic 1000 85px Arial, sans-serif";
     c.textAlign = "center";
-    c.fillText("CHECKOUT", 316, 109, 526);
+    if (warning) c.fillStyle = "#ff725c";
+    c.fillText(label, 316, 109, 526);
     c.fillStyle = "#caff71";
     for (let i = 0; i < 2; i++) {
       const y = 141 + i * 29;

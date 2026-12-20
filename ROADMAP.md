@@ -57,6 +57,10 @@ For each mode, check bot play, controller selection, scoring, host changes and r
 
 **MODE-03 · Aisle Sprint** is a post-launch option. Test short lap races on one or two dedicated tracks with turns where carts can push rivals off the track.
 
+### Solo variety trials
+
+[Check the routes](PLAYTEST.md#solo-route-checks) before choosing launch defaults. Blue Light offers Circuit and Crossfire on existing arenas. Cart Rave adds three Checkout Rush layouts, five separate grocery options and a protected first delivery. Keep the standard rules available. These variants reuse the same arena geometry. They do not add new arenas to the release count.
+
 ### Audience tests and proposed game changes
 
 Use the [marketing trial and test criteria](docs/planning/steam-marketing.md#product-tests-before-adding-scope) during private playtests. Start with Checkout Rush and two-player rooms. These proposals leave the 1.0 commitments unchanged. Repeat weak results with fresh players before Wyatt decides what to build.

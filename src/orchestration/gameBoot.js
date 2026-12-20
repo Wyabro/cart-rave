@@ -510,6 +510,8 @@ export function bootGameSystems(ctx) {
     getRulesetId: () => Netcode.detectGameMode() === "friends"
       ? Netcode.getRoomRuleset() : getActiveRulesetId(Netcode.detectGameMode()),
     getZoneSeed: Netcode.getRoomZoneSeed,
+    getSoloRoute: () => Netcode.detectGameMode() === "solo" && !getCupMatch()
+      ? new URLSearchParams(location.search).get("zoneTrial") : null,
     getArenaZoneParams: () => ({
       spawnRingRadius: CONFIG.cart.spawnRingRadius,
       spawnAngleOffset: CONFIG.cart.spawnAngleOffset ?? 0,

@@ -544,3 +544,21 @@ it("ends clearance after six seconds", () => {
   round.step([cart(round.special)], 6.1);
   expect(round.bankValue(0)).toBe(2);
 });
+
+it("charges one toll per entry and no toll in standard play", () => {
+  for (const trial of ["gates", null]) {
+    const round = createCheckoutRush(layout, trial);
+    round.step([cart(layout.homes[0])], dt);
+    round.step([cart(layout.homes[1])], dt);
+    const gate = { x: 16, z: -5 };
+    for (let i = 0; i < 15; i++) round.step([cart(gate)], dt);
+    expect(round.slots[0].load).toBe(trial ? 1 : 2);
+  }
+});
+it("keeps the outside lane stock away from the scanner and pit", () => {
+  const {homes, checkout} = cartRaveCheckout("outer");
+  for (const home of homes) {
+    expect(Math.hypot(home.x, home.z)).toBeGreaterThan(15);
+    expect(Math.hypot(home.x - checkout.x, home.z - checkout.z)).toBeGreaterThan(7);
+  }
+});

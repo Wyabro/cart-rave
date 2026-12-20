@@ -1211,6 +1211,7 @@ export function setHudCheckout(rush, index, camera, cart, roster = []) {
     ? "RECLAIM BAG" : `STEAL FOR ${target.leaderDrop ? LEADER_STEAL_POINTS : STEAL_POINTS}`;
   // Skip momentary assignments when two carts cross paths.
   const targeted = load > 0 && rush.pursued === index && rush.time - rush.pursuitSince >= 0.12;
+  if (rush.gates && !recent) message = "RED TOLL • LOSE 1 BAG";
   const special = rush.special;
   if (special?.owner === index) {
     if (special.special === "mystery") goal = "CHECKOUT ?";

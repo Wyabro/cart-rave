@@ -47,6 +47,8 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
   }));
   const cutoff = { x: 0, z: 0, intercept: true };
   const state = {
+    gates: trial === "gates" ? [{ x: 16, z: -5 }, { x: 5, z: -16 }] : null,
+    blackout: trial === "blackout",
     special, practice: trial === "practice", checkout, bags, slots, time: 0, pursued: -1, chaser: -1, pursuitSince: 0,
     step, spill, target, nearestBag, bankValue, canRamBoost,
   };
@@ -288,6 +290,20 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
         for (const bag of bags) if (bag.owner === i) restock(bag);
         notify(slot, `LOST ${slot.load}`);
         slot.load = 0;
+      }
+    }
+    if (state.gates) {
+      for (const slot of slots) {
+        const inside = slot.pos && state.gates.some(g => distance2(slot.pos, g) < 2.6 ** 2);
+        if (inside && !slot.atGate && slot.load) {
+          const bag = bags.find(b => slots[b.owner] === slot);
+          if (bag) {
+            restock(bag);
+            slot.load--;
+            notify(slot, "TOLL • LOST 1", "spill");
+          }
+        }
+        slot.atGate = !!inside;
       }
     }
     for (const bag of bags) {

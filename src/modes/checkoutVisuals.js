@@ -23,6 +23,37 @@ function dynamic(group, mesh) {
   return mesh;
 }
 
+function addRouteMarks(group, state) {
+  const marks = [];
+  function ring(x, z, inner, outer, color, opacity = 1) {
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 128),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false }));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, .04, z);
+    mesh.renderOrder = inner === 6 ? -3 : -2;
+    group.add(mesh);
+    marks.push(mesh);
+  }
+  if (state.blackout) {
+    ring(0, 0, 6, 26, 0x010217, .94);
+    for (const radius of [6.3, 11, 18, 24]) {
+      ring(0, 0, radius, radius + .13, radius === 6.3 ? 0xff4477 : 0x59faff);
+    }
+  }
+  for (const gate of state.gates ?? []) {
+    ring(gate.x, gate.z, 0, 2.6, 0xe40428, .68);
+    ring(gate.x, gate.z, 2.35, 2.6, 0xff6050);
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: checkoutSign("TOLL −1", true), depthWrite: false, toneMapped: false,
+    }));
+    sign.position.set(gate.x, 2.4, gate.z);
+    sign.scale.set(3.4, 1.2, 1);
+    group.add(sign);
+    marks.push(sign);
+  }
+  return marks;
+}
+
 function makeMarkers(scene, state) {
   const { checkout, bags } = state;
   const group = new THREE.Group();
@@ -63,7 +94,7 @@ function makeMarkers(scene, state) {
   if (pineapple) group.add(pineapple);
   scene.add(group);
   return {
-    pineapple, group, stock, halos, floor, sweep, sign, beam, goods: [],
+    routeMarks: addRouteMarks(group, state), pineapple, group, stock, halos, floor, sweep, sign, beam, goods: [],
     hits: state.slots.map(() => ({ x: 0, y: 0, z: 0, start: -1, count: 0, speed: 0, pending: false })),
     lastSteal: null, lastReceipt: null, lastCue: 0, lastBank: -1, bankTime: -1,
   };
@@ -73,6 +104,11 @@ export function clearCheckoutVisuals() {
   if (!markers) return;
   const { group, stock, halos, floor, sweep, sign, goods } = markers;
   group.removeFromParent();
+  for (const mark of markers.routeMarks) {
+    if (!mark.isSprite) mark.geometry.dispose();
+    mark.material.map?.dispose();
+    mark.material.dispose();
+  }
   markers.pineapple?.traverse(child => {
     child.geometry?.dispose();
     child.material?.dispose();
