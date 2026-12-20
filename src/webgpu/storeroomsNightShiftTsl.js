@@ -929,7 +929,7 @@ export function createStoreShaft(tint) {
   return mat;
 }
 
-export function createStoreReflection(geometry) {
+export function createStoreReflection(geometry, pass) {
   const reflection = reflector({ resolutionScale: .5, bounces: false, samples: 0 });
   const mat = new MeshBasicNodeMaterial({
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
@@ -948,5 +948,11 @@ export function createStoreReflection(geometry) {
   mesh.position.y = .002;
   mesh.renderOrder = 3;
   mesh.add(reflection.target);
-  return Object.assign(mesh, {dispose(){ reflection.dispose(); mat.dispose(); }});
+  const node = reflection.reflector;
+  const update = node.updateBefore.bind(node);
+  node.updateBefore = frame => pass(frame.scene, () => update(frame));
+  return Object.assign(mesh, {
+    getRenderTarget(camera) { return node.getRenderTarget(node.getVirtualCamera(camera)); },
+    dispose(){ reflection.dispose(); mat.dispose(); }
+  });
 }

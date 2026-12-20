@@ -6746,6 +6746,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   let ceilingUpdateFn = ceiling.update;
   let storeEffects = menuPreview ? null : createStoreEffects(scene, floorMesh, {
     fixtureWorldXZ, getCeilingPanelKind, CEILING_FIXTURE_Y, size: CEILING_FIXTURE_GRID,
+    belowFloor: [voidGroup, pit.group],
   }, getWebGpuTsl());
 
   // ===== Real-time SpotLight budget (quality tiers) =====
