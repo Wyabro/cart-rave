@@ -8,7 +8,7 @@ export async function prepareCupVoices(shots, signal) {
   const ctx = Howler.ctx;
   if (!ctx || ctx.state === "closed") return;
   await Promise.all(shots.map(async shot => {
-    if (!shot.line || shot.line.includes("_ELEV_")) return;
+    if (!shot.line) return;
     try {
       const response = await fetch(publicUrl("sounds/cup/" + shot.line + ".opus"), { signal });
       if (!response.ok) throw new Error("Voice " + response.status);

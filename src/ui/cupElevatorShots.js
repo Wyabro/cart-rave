@@ -6,11 +6,11 @@ export const ELEVATOR_DESTINATION = "rooftop";
 export const ELEVATOR_TITLE_CARD = "NIGHT SHIFT";
 
 export const ELEVATOR_DIALOGUE = Object.freeze({
-  WAYNE_ELEV_001: Object.freeze({
+  WAYNE_006: Object.freeze({
     speaker: "WAYNE",
     text: "Nobody touch anything.",
   }),
-  KAREN_ELEV_001: Object.freeze({
+  KAREN_007: Object.freeze({
     speaker: "KAREN",
     text: "I'd like to speak to whoever authorized this transportation.",
   }),
@@ -18,11 +18,11 @@ export const ELEVATOR_DIALOGUE = Object.freeze({
     speaker: "KEVIN",
     text: "We have completely different styles.",
   }),
-  KEVIN_ELEV_002: Object.freeze({
+  KEVIN_013: Object.freeze({
     speaker: "KEVIN",
     text: "Stop doing that.",
   }),
-  WAYNE_ELEV_002: Object.freeze({
+  WAYNE_007: Object.freeze({
     speaker: "WAYNE",
     text: "You didn't see that.",
   }),
@@ -80,7 +80,7 @@ const FULL_BEATS = [
     id: "wayne_warning",
     duration: 2.2,
     floorLabel: "01",
-    lineId: "WAYNE_ELEV_001",
+    lineId: "WAYNE_006",
     lineAt: 0.2,
     audioCue: "sfx_elevator_hum",
     cameraFrom: { pos: [-1.58, 1.15, 1.82], target: [-1.42, 0.74, -0.6], fov: 40 },
@@ -91,7 +91,7 @@ const FULL_BEATS = [
     id: "karen_emergency",
     duration: 3.4,
     floorLabel: "02",
-    lineId: "KAREN_ELEV_001",
+    lineId: "KAREN_007",
     lineAt: 0.35,
     audioCue: "sfx_emergency_button_press",
     cameraFrom: { pos: [1.89, 1.48, 1.87], target: [1.6, 0.74, -1.34], fov: 39 },
@@ -124,7 +124,7 @@ const FULL_BEATS = [
     id: "kevin_stop",
     duration: 2.1,
     floorLabel: "05",
-    lineId: "KEVIN_ELEV_002",
+    lineId: "KEVIN_013",
     lineAt: 0.25,
     audioCue: "sfx_kevin_scoff",
     cameraFrom: { pos: [0.64, 0.91, 2.26], target: [0.76, 0.66, 0.46], fov: 38 },
@@ -169,7 +169,7 @@ const FULL_BEATS = [
     id: "wayne_denial",
     duration: 2.3,
     floorLabel: "PH",
-    lineId: "WAYNE_ELEV_002",
+    lineId: "WAYNE_007",
     lineAt: 0.3,
     audioCue: "sfx_elevator_resume",
     cameraFrom: { pos: [-1.48, 0.87, 1.49], target: [-1.35, 0.66, -0.63], fov: 36 },

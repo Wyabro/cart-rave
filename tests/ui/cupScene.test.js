@@ -56,6 +56,16 @@ it("selects shorter repeats and respects rank, memories and the loss count", () 
   expect(cut("victory", {}).map(s => s.id)).toEqual(["banana","organic","classified"]);
 });
 
+it("starts Match 4 in the elevator and disposes it on immediate skip", async () => {
+  const done = playCupScene("travel", { levelId: "rooftop", rank: 1 });
+  await advance(16);
+  expect(dialog().dataset.shot).toBe("enter");
+  key("Escape");
+  await done;
+  expect(view.dispose).toHaveBeenCalledOnce();
+  expect(dialog()).toBeNull();
+});
+
 it("keeps every take replaceable and the attendant anonymous", () => {
   for (const [id, text] of Object.entries(cupLines)) {
     expect(id).toMatch(/^(KAREN|KEVIN|WAYNE|GARY)_\d{3}$/);

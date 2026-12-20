@@ -155,7 +155,7 @@ describe("cupElevatorShots", () => {
     expect(replay.destination).toBe(ELEVATOR_DESTINATION);
 
     const cues = getElevatorAudioCues(full);
-    expect(cues.some((c) => c.type === "voice" && c.id === "WAYNE_ELEV_001")).toBe(true);
+    expect(cues.some((c) => c.type === "voice" && c.id === "WAYNE_006")).toBe(true);
     expect(cues.some((c) => c.type === "music" && c.id === "music_rooftop_lightning_drop")).toBe(true);
   });
 

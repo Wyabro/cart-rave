@@ -1,3 +1,4 @@
+import { getQualityKnobs } from "../utils/qualityTiers.js";
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { buildCupFreightElevator } from "../levels/cupFreightElevator.js";
@@ -198,7 +199,7 @@ export function createCupSceneView(canvas, scene, context) {
       const tangent = Math.tan(T.MathUtils.degToRad(19));
       camera.fov = T.MathUtils.radToDeg(2*Math.atan(tangent*Math.max(1,1.47/camera.aspect)));
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.45,2000/width));
+      renderer.setPixelRatio(Math.min(getQualityKnobs().pixelRatioCap,window.devicePixelRatio,1.45,2000/width));
       renderer.setSize(width,height,false);
     }
     time += dt;

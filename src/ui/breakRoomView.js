@@ -1,3 +1,4 @@
+import { getQualityKnobs } from "../utils/qualityTiers.js";
 // The break room is a local menu scene. It owns no match, simulation or rewards.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -126,7 +127,7 @@ export function createBreakRoomView(canvas, progress, actions) {
       width = Math.max(1, canvas.clientWidth);
       height = Math.max(1, canvas.clientHeight);
       camera.aspect = width / height;
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, 2000 / width));
+      renderer.setPixelRatio(Math.min(getQualityKnobs().pixelRatioCap, devicePixelRatio, 1.5, 2000 / width));
       renderer.setSize(width, height, false);
     }
     const pad = driving ? getActiveGamepad() : null;

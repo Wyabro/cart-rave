@@ -1,4 +1,4 @@
-import { buildElevatorTimeline } from "./cupElevatorShots.js";
+import { buildElevatorTimeline, ELEVATOR_DIALOGUE } from "./cupElevatorShots.js";
 
 // Cue IDs are also the public/sounds/cup filenames. The scene never writes
 // standings or decides the next destination. All durations are in seconds.
@@ -7,7 +7,7 @@ export const cupLines = {
   KAREN_003: "I specifically requested an aisle seat.",
   KAREN_014: "I have documented everything.",
   KEVIN_001: "Finally. A worthy rival.",
-  KEVIN_008: "We have completely different styles.",
+  ...Object.fromEntries(Object.entries(ELEVATOR_DIALOGUE).map(([id, line]) => [id, line.text])),
   WAYNE_001: "Four carts out. I want four carts back.",
   GARY_001: "That was organic.",
   GARY_002: "You’ll never understand the responsibility of managing fresh produce.",
@@ -43,7 +43,7 @@ export function cupShots(scene, context) {
         });
         return timeline.beats.map(beat => ({
           ...shot(beat.id, beat.duration, beat.id === "rooftop_title" ? "NIGHT SHIFT" : "", beat.lineId, beat.lineAt),
-          timeline, beat, subtitle: beat.text,
+          timeline, beat,
         }));
       }
       const destination =
