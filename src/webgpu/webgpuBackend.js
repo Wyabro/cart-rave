@@ -98,7 +98,7 @@ export const tsl = {
     material.colorNode = /** @type {import("three/webgpu").Node<"vec3">} */ (shade(positionWorld, cameraPosition, time));
     return { material, time };
   },
-  createCheckoutReflection(geometry) {
+  createCheckoutReflection(geometry, pass) {
     const reflection = reflector({ resolutionScale: .5, bounces: false, samples: 0 });
     const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
     const coord = screenUV.flipX();
@@ -108,6 +108,9 @@ export const tsl = {
     material.colorNode = min(light, vec3(1.6));
     material.opacityNode = mix(.35, .155, step(6, abs(positionGeometry.x)));
     const mesh = new THREE.Mesh(geometry, material);
+    const node = reflection.reflector;
+    const update = node.updateBefore.bind(node);
+    node.updateBefore = frame => pass(frame.scene, () => update(frame));
     mesh.add(reflection.target);
     return Object.assign(mesh, {
       getRenderTarget(camera) {
