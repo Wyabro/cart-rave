@@ -532,6 +532,7 @@ export function createCart({ scene, world, color, themeId, sunglassesStyle, bask
     ramBoostActiveUntilMs: 0,
     ramBoostDurationMs: 0,
     boostPoweredExit: false,
+    boostLaunchSpeed: 0,
     boostHudUntilMs: 0,
     boostHudDurationMs: 0,
     ramBoostStreakCarry: 0,
@@ -629,6 +630,7 @@ export function resetCartTransientState(cart) {
   cart.ramBoostActiveUntilMs = 0;
   cart.ramBoostDurationMs = 0;
   cart.boostPoweredExit = false;
+  cart.boostLaunchSpeed = 0;
   cart.boostHudUntilMs = cart.boostHudDurationMs = 0;
   cart.ramBoostStreakCarry = 0;
   cart.lastRamBoostTimeMs = Number.NEGATIVE_INFINITY;

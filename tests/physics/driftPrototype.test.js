@@ -48,15 +48,86 @@ it.each([1, -1])("redirects speed once toward steer %s and earns a stronger exit
   for (let i = 1; i < 40; i++) {
     expect(tick(i, turn).some(v => Math.abs(v.x) > 1)).toBe(false);
   }
-  expect(tick(40, turn, false).some(v => v.z < -28)).toBe(true);
+  tick(40, turn, false);
+  expect(cart.boostPoweredExit).toBe(true);
 });
 
-it("does not increase a straight boost or save the exit bonus indefinitely", () => {
-  for (const turn of [0, 1]) {
-    const { tick } = driver();
-    for (let i = 0; i < 95; i++) tick(i, turn);
-    expect(Math.min(...tick(95, turn, false).map(v => v.z))).toBe(-28);
+it("auto-fires at full charge and rejects expired drift power", () => {
+  const { cart, tick, release } = driver();
+  for (let i = 0; i < 90; i++) tick(i, 0);
+  expect(release).not.toHaveBeenCalled();
+  cart.driftChargeSec = 0.25;
+  tick(90, 0);
+  expect(release).toHaveBeenCalledTimes(1);
+  expect(cart.boostPoweredExit).toBe(false);
+});
+
+it.each([[0.3, 2], [1, 6]])("caps the combined launch and drive at charge %s", (charge, bonus) => {
+  const { cart, tick } = driver();
+  cart.cargoFullness01 = 3 / 8;
+  let speed = 23.5;
+  cart.body.linvel = () => ({ x: 0, y: 0, z: -speed });
+  const start = charge * 90;
+  const target = Math.max(27, 23.5 * 1.15);
+  for (let i = 0; i < 20; i++) {
+    const before = speed;
+    for (const v of tick(start + i, 0, false)) speed -= v.z;
+    if (!i) expect(speed).toBeCloseTo(target + bonus);
+    else {
+      expect(speed).toBeCloseTo(Math.max(target, before - 28 / 60));
+      if (charge === 1 && i < 12) expect(speed).toBeGreaterThan(target);
+    }
   }
+  expect(speed).toBeCloseTo(target);
+});
+
+it("gives stripped carts 15 percent more cruise speed and preserves external speed", () => {
+  const { cart, tick } = driver();
+  cart.cargoFullness01 = 0;
+  let speed = 45;
+  cart.body.linvel = () => ({ x: 0, y: 0, z: -speed });
+  for (let i = 90; i < 150; i++) {
+    for (const v of tick(i, 0, false)) speed -= v.z;
+    if (i === 90) expect(speed).toBeGreaterThan(44);
+  }
+  expect(speed).toBeCloseTo(CONFIG.driving.maxSpeed * CONFIG.cargo.driveSpeedAtStripped * 1.15);
+});
+
+it("holds the powered cap for the launch step and coasts back in 0.25 seconds", () => {
+  const { cart, tick } = driver();
+  cart.cargoFullness01 = 3 / 8;
+  cart.driftChargeSec = 0.25;
+  cart.driftHopSeen = 2000;
+  let speed = 23.5;
+  cart.body.linvel = () => ({ x: 0, y: 0, z: -speed });
+  for (let i = 0; i <= 15; i++) {
+    for (const v of tick(70 + i, 0, false)) speed -= v.z;
+    expect(speed).toBeCloseTo(23.5 * 1.15 + 7 - i * 28 / 60);
+  }
+  expect(cart.boostPoweredExit).toBe(true);
+});
+
+it("accounts for floor losses without restoring a surge after impact", () => {
+  const { cart, tick } = driver();
+  cart.cargoFullness01 = 3 / 8;
+  let speed = 23.5;
+  cart.body.linvel = () => ({ x: 0, y: 0, z: -speed });
+  for (let i = 0; i <= 10; i++) {
+    for (const v of tick(90 + i, 0, false)) speed -= v.z;
+    expect(speed).toBeCloseTo(23.5 * 1.15 + 6 - i * 28 / 60);
+    speed -= 0.68;
+  }
+  speed = 14;
+  tick(101, 0, false);
+  expect(cart.boostLaunchSpeed).toBe(0);
+});
+
+it("keeps instant bot boosts at their planned runway speed", () => {
+  const { cart, tick } = driver(false);
+  Object.assign(cart, { isChargingBoost: false, boostChargeMultiplier: 0,
+    ramBoostActiveUntilMs: 4000, cargoFullness01: 0 });
+  cart.body.linvel = () => ({ x: 0, y: 0, z: -27 });
+  expect(tick(1, 0, false).every(v => v.z === 0)).toBe(true);
 });
 
 it("cannot earn extra slide charge by replaying pending inputs", () => {
@@ -89,16 +160,15 @@ it("limits active time under a minute of repeated short presses and hops", () =>
 
 it("cannot restart a charge until the entire boost and cooldown have elapsed", () => {
   const { tick, cart, release } = driver();
-  for (let frame = 0; frame < 600; frame++) tick(frame, 1);
-  expect(release).not.toHaveBeenCalled();
-  tick(600, 1, false);
+  for (let frame = 0; frame <= 90; frame++) tick(frame, 0);
+  expect(release).toHaveBeenCalledTimes(1);
   expect(cart.ramBoostDurationMs).toBeCloseTo(2550);
   expect(cart.boostCooldownUntilMs - cart.ramBoostActiveUntilMs).toBe(200);
-  for (let frame = 601; frame < 765; frame++) {
+  for (let frame = 91; frame < 255; frame++) {
     tick(frame, 1);
     expect(cart.isChargingBoost).toBe(false);
   }
-  tick(766, 1);
+  tick(256, 1);
   expect(cart.isChargingBoost).toBe(true);
   expect(release).toHaveBeenCalledTimes(1);
 });
@@ -126,7 +196,7 @@ it.each([-1, 0.4, 1])("resists whole-cart slip at steer %s and restores normal g
   expect(study.cart.driftMix).toBe(0);
 });
 
-it("limits one slide, holds full charge and fires once along the nose", () => {
+it("auto-fires a powered slide once even if the driver keeps holding", () => {
   const normal = driver(false), study = driver();
   for (let i = 0; i <= 95; i++) {
     study.tick(i, 1);
@@ -134,9 +204,11 @@ it("limits one slide, holds full charge and fires once along the nose", () => {
   }
   expect(normal.release).toHaveBeenCalledTimes(1);
   expect(study.cart.driftMix).toBe(0);
-  expect(study.release).not.toHaveBeenCalled();
-  expect(study.cart.isChargingBoost).toBe(true);
-  expect(study.tick(96, 1, false).some(v => v.x === 0 && v.z < -1)).toBe(true);
+  expect(study.release).toHaveBeenCalledTimes(1);
+  expect(study.cart.isChargingBoost).toBe(false);
+  expect(study.cart.boostPoweredExit).toBe(true);
+  expect(study.cart.lastRamBoostTimeMs).toBeLessThan(3500);
+  study.tick(96, 1, false);
   expect(study.cart.boostChargeMultiplier).toBe(1);
   study.tick(97, 1, false);
   expect(study.release).toHaveBeenCalledTimes(1);

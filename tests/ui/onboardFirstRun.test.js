@@ -279,7 +279,7 @@ describe("ONBOARD-COPY-1 — AISLE 1–2 body matches live input mode", () => {
     expect(menu).toContain("Drag the stick to steer. Tap Hop.");
     expect(menu.match(/Hop while turning to dodge and slide/g)).toHaveLength(3);
     for (const key of ["Shift", "RT or B", "Boost"])
-      expect(menu).toContain(`Hold ${key} to charge. Release to boost.`);
+      expect(menu).toContain(`Hold ${key} to charge. Boost fires at full charge.`);
   });
 
   it("does not teach pits — they are not on every arena", () => {
@@ -322,6 +322,6 @@ describe("ONBOARD-COPY-1 — AISLE 1–2 body matches live input mode", () => {
     expect(html).toMatch(/id="cr-howto-drive-body"/);
     expect(html).toMatch(/id="cr-howto-boost-body"/);
     expect(html).toMatch(/Steer with WASD\. Press Space to hop\./);
-    expect(html).toContain("Hold Shift to charge. Release to boost.");
+    expect(html).toContain("Hold Shift to charge. Boost fires at full charge.");
   });
 });

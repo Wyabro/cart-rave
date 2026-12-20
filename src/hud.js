@@ -3036,9 +3036,9 @@ function updateBoostWidget(roundState) {
   // * Quantize to 0.5% — skip the write when it wouldn't visibly change the bar.
   if (powered) elements.boost.dataset.powered = "1";
   else if (elements.boost.dataset.powered) delete elements.boost.dataset.powered;
-  const label = powered ? "POWER" : cart.driftEnabled && state === "charged" ? "RELEASE"
+  const label = powered ? "POWER" : state === "charged" ? "FULL"
     : cart.driftEnabled && state === "charging" ? (cart.driftUntilMs > performance.now() ? "DRIFT" : "CHARGE")
-    : state === "charging" ? "RELEASE" : state === "charged" ? "FULL"
+    : state === "charging" ? "CHARGE"
     : state === "active" ? "ACTIVE" : "BOOST";
   if (elements.boostLabel && elements.boostLabel.textContent !== label) elements.boostLabel.textContent = label;
   const fillHalfPct = Math.round(fillPct * 2);

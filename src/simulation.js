@@ -1,5 +1,4 @@
-import { poweredExitReady } from "./physics/boost.js";
-import { startRamBoost } from "./physics/boost.js";
+import { poweredExitReady, startRamBoost } from "./physics/boost.js";
 import { resolveCargoSpill } from "./physics/spill.js";
 // simulation.js — core physics + arcade driving simulation (extracted)
 
@@ -680,6 +679,38 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
   const rb = CONFIG.cart.ramBoost;
   const chargeCfg = rb.boostCharge;
 
+  // Use the same cargo speed for the launch ceiling and sustained throttle.
+  let cruiseSpeed = CONFIG.driving.maxSpeed;
+  let cruiseAccel = CONFIG.driving.accel;
+  const cargoCfg = CONFIG.cargo;
+  if (cargoCfg) {
+    const w = cart.cargoFullness01 ?? 0;
+    const full = Math.max(1, cargoCfg.fullScore ?? 8);
+    const baselineW = (cargoCfg.baselinePoints ?? 3) / full;
+    const speedAt0 = cargoCfg.driveSpeedAtStripped ?? 1;
+    const speedAt1 = cargoCfg.driveSpeedAtBoss ?? 1;
+    const accelAt0 = cargoCfg.driveAccelAtStripped ?? 1;
+    const accelAt1 = cargoCfg.driveAccelAtBoss ?? 1;
+    let speedMul = 1;
+    let accelMul = 1;
+    if (baselineW <= 1e-6) {
+      speedMul = THREE.MathUtils.lerp(speedAt0, speedAt1, w);
+      accelMul = THREE.MathUtils.lerp(accelAt0, accelAt1, w);
+    } else if (w <= baselineW) {
+      const t = w / baselineW;
+      speedMul = THREE.MathUtils.lerp(speedAt0, 1, t);
+      accelMul = THREE.MathUtils.lerp(accelAt0, 1, t);
+    } else {
+      const t = (w - baselineW) / (1 - baselineW);
+      speedMul = THREE.MathUtils.lerp(1, speedAt1, t);
+      accelMul = THREE.MathUtils.lerp(1, accelAt1, t);
+    }
+    cruiseSpeed = CONFIG.driving.maxSpeed * speedMul;
+    cruiseAccel = CONFIG.driving.accel * accelMul;
+  }
+  const nitroSpeed = Math.max(rb.boostedMaxSpeed, cruiseSpeed * rb.nitroCruiseFactor);
+  let launchDelta = 0;
+
   // * Re-arm charge while boost is held and we are not already charging / in nitro.
   // * Non-host reconcile replays older nitro:false frames which cancel charge; keydown
   // * only fires once, so the bar stayed dead until re-press (NH-BOOST retest). Host
@@ -702,7 +733,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
   // * drives normally (grip/yaw/drift untouched). Three release paths:
   // *   1. Early release > 100ms — proportional burst (tap = small dash, hold = big boom).
   // *   2. Early release <= 100ms — silent cancel (no boost, just stop SFX).
-  // *   3. NPCs and legacy recordings can auto-release at full charge.
+  // *   3. Full charge fires automatically, including accelerated drift charges.
   if (chargeCfg?.enabled && cart.isChargingBoost && !axis.chargeLocked) {
     // Advance the existing meter only while holding boost in a turning slide.
     if (liveDrift && slide && cart.driftUntilMs > nowMs && axis.boostHeld) {
@@ -717,13 +748,14 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
     // * full-charge auto-release still runs in replay so host-matched windows can complete.
     const honorRelease = !callbacks?.isReconcileReplay;
 
-    // * Early-release: player let go of the boost button before full charge.
+    const fullCharge = axis.boostHeld && chargeElapsedMs >= chargeCfg.boostChargeTimeMs
+      && (!cart.driftEnabled || honorRelease);
     if (axis.boostCancel) {
       cancelNpcBoostCharge(cart, nowMs, callbacks);
-    } else if (!axis.boostHeld && honorRelease) {
+    } else if (fullCharge || (!axis.boostHeld && honorRelease)) {
       const heldMs = liveDrift && cart.driftPressMs != null ? nowMs - cart.driftPressMs : chargeElapsedMs;
       // Fractional fixed-step timestamps can put six ticks just over 100 ms.
-      if (heldMs > (liveDrift ? 100.000001 : 100)) {
+      if (fullCharge || heldMs > (liveDrift ? 100.000001 : 100)) {
         // Proportional burst — tap for a small dash, hold for the big boom.
         const proportionalMultiplier = clamp(
           chargeElapsedMs / chargeCfg.boostChargeTimeMs,
@@ -746,7 +778,16 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
         // * Launch burst impulse — forward kick scaled by mass × proportional multiplier.
         const poweredExit = liveDrift && poweredExitReady(cart, proportionalMultiplier, nowMs);
         cart.boostPoweredExit = Boolean(poweredExit);
-        const burstMag = chargeCfg.burstImpulse * mass * proportionalMultiplier * (poweredExit ? 1.15 : 1);
+        const strength = (proportionalMultiplier - chargeCfg.boostMinMultiplier)
+          / (chargeCfg.boostMaxMultiplier - chargeCfg.boostMinMultiplier);
+        const bonus = poweredExit ? rb.overspeedCapBonus
+          : THREE.MathUtils.lerp(rb.tapCapBonus, rb.fullCapBonus, strength);
+        // Limit only the added speed. A collision can already have sent us faster.
+        launchDelta = Math.min(Math.max(0, nitroSpeed + bonus - vForward),
+          chargeCfg.burstImpulse * proportionalMultiplier * (poweredExit ? 1.15 : 1));
+        // Track only speed supplied by this burst, never collision overspeed.
+        cart.boostLaunchSpeed = launchDelta > 0 ? vForward + launchDelta : 0;
+        const burstMag = mass * launchDelta;
         _impulse.x = _forward.x * burstMag;
         _impulse.y = _forward.y * burstMag;
         _impulse.z = _forward.z * burstMag;
@@ -761,32 +802,6 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
         cart.npcBoostChargeTargetSlotIndex = null;
         callbacks?.onBoostCancel?.(cart);
       }
-    } else if (!cart.driftEnabled && axis.boostHeld && chargeElapsedMs >= chargeCfg.boostChargeTimeMs) {
-      // * Full-charge auto-release for bots and older recordings.
-      cart.isChargingBoost = false;
-      cart.boostPoweredExit = false;
-      cart.boostChargeMultiplier = chargeCfg.boostMaxMultiplier;
-      cart.boostCooldownUntilMs = nowMs + chargeCfg.boostCooldownMs;
-      // * Charge boost gets a longer nitro window than instant boost (1.5× duration).
-      const boostDurationMs = rb.durationSec * 1.5 * 1000;
-      cart.ramBoostActiveUntilMs = nowMs + boostDurationMs;
-      cart.ramBoostDurationMs = boostDurationMs;
-      cart.lastRamBoostTimeMs = nowMs;
-      cart.ramBoostStreakCarry = 0;
-      // * Full auto-release always gets the gold energy trail.
-      cart.nitroStreakCharged = true;
-
-      // * Launch burst impulse — forward kick scaled by mass × multiplier. Separate
-      // * from the ongoing nitro accel window; gives the release a tangible punch.
-      const burstMag = chargeCfg.burstImpulse * mass * chargeCfg.boostMaxMultiplier;
-      _impulse.x = _forward.x * burstMag;
-      _impulse.y = _forward.y * burstMag;
-      _impulse.z = _forward.z * burstMag;
-      cart.body.applyImpulse(_impulse, true);
-      cart.body.wakeUp();
-
-      cart.npcBoostChargeTargetSlotIndex = null;
-      callbacks?.onBoostRelease?.(cart);
     }
   }
 
@@ -798,6 +813,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
     && nowMs <= cart.ramBoostActiveUntilMs;
   if (!nitroActive && !cart.isChargingBoost && cart.ramBoostDurationMs) {
     cart.boostPoweredExit = false;
+    cart.boostLaunchSpeed = 0;
     cart.ramBoostDurationMs = 0;
   }
   const nitroForward = nitroActive && axis.forward > 0;
@@ -864,44 +880,14 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
   cart.body.applyImpulse(_impulse, true);
 
   if (axis.forward !== 0) {
-    let targetSpeed =
-      axis.forward > 0 ? CONFIG.driving.maxSpeed : -CONFIG.driving.reverseMaxSpeed;
-    if (nitroForward) {
-      targetSpeed = rb.boostedMaxSpeed ?? CONFIG.driving.maxSpeed * 1.2;
-    }
+    // Instant NPC boosts have no launch impulse. Keep their existing runway
+    // speed and braking so the bot's safety check uses the same speed.
+    const instant = nitroForward && cart.boostChargeMultiplier === 0;
+    let targetSpeed = axis.forward < 0 ? -CONFIG.driving.reverseMaxSpeed
+      : instant ? rb.boostedMaxSpeed : nitroForward ? nitroSpeed : cruiseSpeed;
     let accelRate = nitroForward
       ? (rb.boostedAccel ?? CONFIG.driving.accel * (CONFIG.ramming.nitroAccelMultiplier ?? 1.6))
-      : CONFIG.driving.accel;
-    // * Life-cargo drive curve — stripped is fast/glass, boss is slower/chaseable.
-    // * Baseline (spawn) stays at 1.0. Nitro always wins while its window is open.
-    if (!nitroForward && axis.forward > 0) {
-      const cargoCfg = CONFIG.cargo;
-      if (cargoCfg) {
-        const w = cart.cargoFullness01 ?? 0;
-        const full = Math.max(1, cargoCfg.fullScore ?? 8);
-        const baselineW = (cargoCfg.baselinePoints ?? 3) / full;
-        const speedAt0 = cargoCfg.driveSpeedAtStripped ?? 1;
-        const speedAt1 = cargoCfg.driveSpeedAtBoss ?? 1;
-        const accelAt0 = cargoCfg.driveAccelAtStripped ?? 1;
-        const accelAt1 = cargoCfg.driveAccelAtBoss ?? 1;
-        let speedMul = 1;
-        let accelMul = 1;
-        if (baselineW <= 1e-6) {
-          speedMul = THREE.MathUtils.lerp(speedAt0, speedAt1, w);
-          accelMul = THREE.MathUtils.lerp(accelAt0, accelAt1, w);
-        } else if (w <= baselineW) {
-          const t = w / baselineW;
-          speedMul = THREE.MathUtils.lerp(speedAt0, 1, t);
-          accelMul = THREE.MathUtils.lerp(accelAt0, 1, t);
-        } else {
-          const t = (w - baselineW) / (1 - baselineW);
-          speedMul = THREE.MathUtils.lerp(1, speedAt1, t);
-          accelMul = THREE.MathUtils.lerp(1, accelAt1, t);
-        }
-        targetSpeed = CONFIG.driving.maxSpeed * speedMul;
-        accelRate = CONFIG.driving.accel * accelMul;
-      }
-    }
+      : axis.forward > 0 ? cruiseAccel : CONFIG.driving.accel;
     if (nitroForward && rb.launchAccelMul != null && rb.launchWindowSec > 0) {
       const boostDurationMs =
         cart.ramBoostDurationMs > 0 && cart.boostChargeMultiplier !== 0
@@ -920,8 +906,24 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
       const available = Math.sqrt(Math.max(0, targetSpeed ** 2 - vRight ** 2));
       targetSpeed = Math.min(targetSpeed, Math.max(vForward, available));
     }
-    const speedError = targetSpeed - vForward;
-    const maxDeltaV = accelRate * controlFactor * dtFixed;
+    // The cached body velocity predates the launch. Do not accelerate twice
+    // or brake away the peak on the release step.
+    // Rapier already removes speed through drag and floor friction. Follow
+    // a falling target instead of adding 28 m/s² of braking to those losses.
+    // Once a hit or a turn drops us to cruise, never restore that surge.
+    if (!launchDelta && cart.boostLaunchSpeed) {
+      const age = Math.max(0, nowMs - cart.lastRamBoostTimeMs) / 1000;
+      const coast = cart.boostLaunchSpeed - rb.overspeedDecayAccel * age;
+      if (!nitroForward || instant || vForward <= targetSpeed || coast <= targetSpeed) {
+        cart.boostLaunchSpeed = 0;
+      } else {
+        targetSpeed = coast;
+      }
+    }
+    const speedError = targetSpeed - (vForward + launchDelta);
+    const maxDeltaV = nitroForward && !instant && speedError < 0
+      ? (launchDelta > 0 ? 0 : rb.overspeedDecayAccel * dtFixed)
+      : accelRate * controlFactor * dtFixed;
     const dvForward = Math.max(-maxDeltaV, Math.min(maxDeltaV, speedError));
     if (Math.abs(dvForward) > 1e-4) {
       const driveMag = mass * dvForward;

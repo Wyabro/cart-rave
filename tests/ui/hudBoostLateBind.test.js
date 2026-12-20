@@ -70,7 +70,7 @@ describe("boost meter late binding", () => {
       clock.mockReturnValue(2750);
       update();
       expect(gauge.style.getPropertyValue("--charge-arc")).toBe("180deg");
-      expect(gauge.querySelector(".hud-boost-label").textContent).toBe("RELEASE");
+      expect(gauge.querySelector(".hud-boost-label").textContent).toBe("FULL");
       expect(gauge.dataset.powered).toBeUndefined();
       Object.assign(cart, { isChargingBoost: false, ramBoostDurationMs: 1000,
         ramBoostActiveUntilMs: 3750, boostCooldownUntilMs: 3950 });

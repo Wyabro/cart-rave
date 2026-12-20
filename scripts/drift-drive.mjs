@@ -118,7 +118,7 @@ try {
       await page.waitForTimeout(600);
       const trace = await page.evaluate(()=>window.drive.trace);
       result.rows.push({name,stamp,up,trace});
-      console.log(name,Math.max(...trace.map(f=>f.mix||0)),[...new Set(trace.map(f=>f.label))],trace.find(f=>f.active)?.t-up);
+      console.log(name,Math.max(...trace.map(f=>f.mix||0)),[...new Set(trace.map(f=>f.label))],trace.find(f=>f.active && f.t>=stamp)?.t-up);
     }
     result.sound = await page.evaluate(()=>window.drive.diagnostics());
     const audio = await page.evaluate(()=>window.stopDriveAudio());
@@ -132,7 +132,9 @@ try {
       assert.ok(trace.some(f=>f.t>stamp && f.hop>trace[0].hop),name+" hop");
       assert.equal(trace.some(f=>f.mix>0),name!=="straight",name);
       assert.ok(trace.some(f=>f.active),name+" release");
-      assert.equal(trace.some(f=>f.active && f.t<up),false,name+" held");
+      const first = trace.find(f=>f.active && f.t>=stamp);
+      assert.ok(first.t < up, name+" should fire before button release");
+      assert.equal(trace.filter((f,i)=>f.active && !trace[i-1]?.active && f.t>=stamp).length,1,name+" single burst");
     }
   }
 } finally {

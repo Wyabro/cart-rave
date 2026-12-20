@@ -1,16 +1,26 @@
 # GAME-15 driving checks
 
-Wyatt approved the turning hop, power slide and manual boost. Human slots use them in normal play. Bots keep automatic release. No URL switch is required.
+Human drivers can turn and hop to slide. All drivers fire automatically at full charge. No URL switch is required.
+
+## BOOST-B checks
+
+- f1cecc29 disabled automatic firing for human slots. A held Shift capture on 3394876d in Cart Rave Classic matched all 150 steps before the fix. With automatic fire, step 90 first changes cart 0 X from 0.08231084793806076 to -0.0764344111084938.
+- The first change to instant NPC speed changed step 23 of both regression fixtures. Instant bots now keep their runway speed and braking. Both original fixtures match. No baseline changed.
+- The first pass added braking to floor friction and cut the surge to about 0.1 s. The final controller follows a falling speed target. Earlier Classic recordings on 3394876d plus the first pass now differ on cart 0 X at step 79 of 150 in Cart Rave (4.152426719665527 to 4.143569469451904) and step 92 of 300 in The Storerooms (8.350324630737305 to 8.338193893432617).
+- Local keyboard drives used fixed starts and parked bots. The loaded cart reached 32.32 m/s in Cart Rave and 32.37 m/s in The Storerooms. Full boost settled to cruise in 209 and 214 ms respectively. A powered Storerooms run without recovery steering went over the edge. The repeat with recovery steering stayed on the floor. These short drives cannot establish a fall rate.
+- Local clips and sampled data are in .diag-captures/b3-classicRecord and .diag-captures/b3-backrooms. Each boost.mp4 shows a tap, a straight automatic boost and a powered slide.
+
+- Final Classic recordings on dc564ecb plus Card B matched 300 steps each with AI verification. See .diag-captures/b4-classicRecord.ccr and .diag-captures/b4-backrooms.ccr. In a local Friends match in The Storerooms, the guest received host confirmation and showed 79% remaining before Shift came up. The original 200-step Solo and 600-step host fixtures and 9,000 Blue Light steps passed.
 
 ## How to drive
 
 - Steer and hop above 5 m/s. The cart moves sideways once. The front wheels guide the turn while the rear swings out. Straight hops use normal grip.
-- Hold boost through the turn. Release to fire along the nose. A press of 100 ms or less cancels. Full charge waits for release.
-- Release within 1.25 seconds of takeoff with at least 0.2 seconds of slide charge and a burst multiplier of 0.7 or more for a 15% impulse bonus. The normal cooldown still applies.
+- Hold boost through the turn. Full charge fires along the nose. Release early for a smaller burst. A press of 100 ms or less cancels.
+- Fire within 1.25 seconds of takeoff with at least 0.2 seconds of slide charge and a burst multiplier of 0.7 or more for a 15% impulse bonus within the powered speed limit. The launch limits are 2, 6 and 7 m/s above nitro cruise for a tap, full charge and powered exit. The normal cooldown still applies.
 
 ## Ownership
 
-Codex owns human slot selection in gameBoot.js, movement in simulation.js, charge start in physics/boost.js and respawn cleanup in entities.js. frameVisuals.js applies driftFeedback.js for the local driver. contactShadows.js supplies the wheel surface height. The HUD, tutorial and loading tips describe manual release. No room protocol changes.
+Codex owns human slot selection in gameBoot.js, movement in simulation.js, charge start in physics/boost.js and respawn cleanup in entities.js. frameVisuals.js applies driftFeedback.js for the local driver. contactShadows.js supplies the wheel surface height. The HUD, tutorial and loading tips describe automatic firing and early release. No room protocol changes.
 
 ## Codex self-review
 

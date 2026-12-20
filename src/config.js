@@ -121,6 +121,11 @@ const physics = {
       boostedMaxSpeed: 27, // m/s — +~15% over base; punchy without runaway speed
       boostedAccel: 205, // m/s² — snappy surge; null falls back to accel × multiplier
       nitroGripFactor: 0.78, // unitless — lateral grip while nitro + throttle forward
+      overspeedCapBonus: 7, // m/s above nitro cruise for a powered exit
+      fullCapBonus: 6,
+      tapCapBonus: 2,
+      overspeedDecayAccel: 28, // m/s²
+      nitroCruiseFactor: 1.15,
       launchAccelMul: 1.38, // unitless — extra accel during opening burst
       launchWindowSec: 0.2, // seconds — launch burst window from nitro start
       nitroDriftMul: 1.12, // unitless — drift impulse scale while nitro active
@@ -176,7 +181,7 @@ const physics = {
         leadAimSlackDeg: -6, // degrees — tighter aim cone while leading
       },
 
-      // * Drivers hold to charge and release to fire. A turning hop accelerates charge.
+      // * Fire at full charge or release early for a smaller burst. A turning hop accelerates charge.
       // * NPC attacks may charge for a committed hit; chase / recovery can request instant boost.
       boostCharge: {
         enabled: true, // bool — master toggle for the charge mechanic

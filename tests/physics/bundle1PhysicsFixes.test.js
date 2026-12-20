@@ -112,7 +112,8 @@ describe("Charge boost launchAccelMul elapsed time", () => {
     expect(cart.ramBoostActiveUntilMs).toBeCloseTo(1500 + rb.durationSec * 1.5 * 1000, 3);
     // Inside launch window (elapsed = 0s < 0.20s): accelRate = boostedAccel * launchAccelMul.
     const expectedLaunchDriveZ = -20 * rb.boostedAccel * rb.launchAccelMul * dt;
-    expect(atRelease.z).toBeCloseTo(expectedLaunchDriveZ, 3);
+    // 5 + 28 m/s already exceeds cruise. Do not add a second drive impulse.
+    expect(atRelease.z).toBeCloseTo(-20 * chargeCfg.burstImpulse, 3);
 
     // At +0.10s (still inside 0.20s window): launchAccelMul still active.
     const insideWindow = stepForward(1600);

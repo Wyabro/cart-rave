@@ -100,7 +100,7 @@ export function updateControlsPanelUI(mode = currentInputMode, palette = null) {
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-shift" style="--kc: ${cBoost}"><kbd>RT</kbd><kbd>B</kbd></span>
-        <span class="cr-ctl-lbl">Hold · Release to boost</span>
+        <span class="cr-ctl-lbl">Hold · Auto-fire at full</span>
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-space" style="--kc: ${cHop}"><kbd>A</kbd><kbd>LT</kbd></span>
@@ -127,7 +127,7 @@ export function updateControlsPanelUI(mode = currentInputMode, palette = null) {
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-shift" style="--kc: ${cBoost}"><kbd class="wide">BOOST</kbd></span>
-        <span class="cr-ctl-lbl">Hold · Release to boost</span>
+        <span class="cr-ctl-lbl">Hold · Auto-fire at full</span>
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-space" style="--kc: ${cHop}"><kbd class="wide">HOP</kbd></span>
@@ -152,7 +152,7 @@ export function updateControlsPanelUI(mode = currentInputMode, palette = null) {
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-shift" style="--kc: ${cBoost}"><kbd class="wide">SHIFT</kbd></span>
-        <span class="cr-ctl-lbl">Hold · Release to boost</span>
+        <span class="cr-ctl-lbl">Hold · Auto-fire at full</span>
       </div>
       <div class="cr-ctl-row">
         <span class="cr-ctl-keys" id="ctl-space" style="--kc: ${cHop}"><kbd class="wide">SPACE</kbd></span>
