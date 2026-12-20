@@ -24,6 +24,7 @@
  * Purely cosmetic: never creates or modifies Rapier cart bodies, colliders, or driving mass.
  */
 
+import { getWaterDeathSurfaceY } from "./waterDeathFx.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { getSharedDracoLoader } from "../loaders/sharedDracoLoader.js";
@@ -141,7 +142,9 @@ const THEMED_SPILL_SPAWN_POP_MS = 420;
 export function spillViewPosition(cart, localCart, pos) {
   if (!cart || cart !== localCart || pos?.y !== 0.5) return pos;
   const center = cart.isShattering ? cart._shatterDeathPos : cart.mesh?.position;
-  return center && center.y < -2 ? { x: center.x, y: center.y, z: center.z } : pos;
+  if (!center || center.y >= -2) return pos;
+  const water = getWaterDeathSurfaceY();
+  return { x: center.x, y: water != null && center.y < water ? water + .08 : center.y, z: center.z };
 }
 const THEMED_SPILL_FRICTION = 0.32;
 const THEMED_SPILL_RESTITUTION = 0.34;
@@ -1469,7 +1472,7 @@ export function triggerThemedBasketSpill({
     } else {
       slot.kinVel.set(velX, velY, velZ);
       slot.kinAngVel.set(angX, angY, angZ);
-      slot.kinFloorY = Math.max(0, originY - 0.35) + hy;
+      slot.kinFloorY = originY < 0 && getWaterDeathSurfaceY() != null ? -50 : Math.max(0, originY - 0.35) + hy;
     }
   }
 

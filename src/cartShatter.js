@@ -25,7 +25,8 @@ import * as THREE from "three";
 import { resetCartPulseScale } from "./animations.js";
 import { getWebGpuTsl } from "./scene.js";
 import { settingsStore } from "./stores/settingsStore.js";
-import { getWaterDeathSurfaceY, spawnWaterDeathBurst } from "./effects/waterDeathFx.js";
+import { getQualityTier } from "./utils/qualityMode.js";
+import { getWaterDeathSurfaceY, spawnWaterDeathBurst, spawnSecondarySplash } from "./effects/waterDeathFx.js";
 import { isLowQualityMode } from "./utils.js";
 
 // * Tuning — kept lightweight for 60fps with 4 carts potentially shattering at once.
@@ -1485,11 +1486,22 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
   let explosionOrigin = cartCenterWorld;
   if (waterY != null && cartCenterWorld.y < waterY) {
     explosionOrigin = new THREE.Vector3(cartCenterWorld.x, waterY + 0.08, cartCenterWorld.z);
+    // Move only detached visuals. Preserve the death pose for replay and scoring.
+    const lift = explosionOrigin.y - cartCenterWorld.y;
+    const gentle = settingsStore.getState().steadyCamera || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    for (const part of parts) {
+      part.mesh.position.y = Math.max(waterY + .05, part.mesh.position.y + lift);
+      part.vel.y += gentle ? .8 : 2.6;
+      part.vel.x *= .65;
+      part.vel.z *= .65;
+    }
     spawnWaterDeathBurst(cartCenterWorld.x, cartCenterWorld.z, neonHex);
   }
   const explosion = spawnExplosion(scene, explosionOrigin, neonHex);
 
-  cart._shatterState = { parts, explosion };
+  const tier = getQualityTier();
+  const impacts = tier === "low" ? 0 : tier === "medium" ? 2 : tier === "ultra" ? 6 : 4;
+  cart._shatterState = { parts, explosion, waterY, neonHex, impacts: explosionOrigin === cartCenterWorld ? 0 : impacts };
 }
 
 /**
@@ -1521,11 +1533,16 @@ export function updateShatterEffect(cart, dt, now, camera) {
 
   // * Animate detached cart parts: simple Euler integration with downward gravity + shaft ricochet.
   for (const part of state.parts) {
+    const oldY = part.mesh.position.y;
     part.vel.y -= SHATTER_GRAVITY * dt;
     part.mesh.position.x += part.vel.x * dt;
     part.mesh.position.y += part.vel.y * dt;
     part.mesh.position.z += part.vel.z * dt;
 
+    if (state.impacts > 0 && oldY > state.waterY && part.mesh.position.y <= state.waterY) {
+      spawnSecondarySplash(part.mesh.position, .85, state.neonHex);
+      state.impacts--;
+    }
     if (shatterShaft && part.mesh.position.y < shatterShaft.topY) {
       const px = part.mesh.position.x;
       const pz = part.mesh.position.z;

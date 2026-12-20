@@ -138,6 +138,7 @@ declare global {
     CartClashWaterFx?: {
       getActiveWaterFxCount: () => number;
       getWaterDeathSurfaceY: () => number | null;
+      spawnSecondarySplash: (pos: { x: number; z: number }, scale?: number, neonHex?: number | null) => boolean;
       spawnWaterDeathBurst: (x: number, z: number, neonHex: number) => void;
     };
     /**

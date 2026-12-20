@@ -383,6 +383,13 @@ describe("Cart death shatter explosion VFX (SHATTER-GFX-1)", () => {
     triggerCartShatter(cart, scene, 0xff2bd6);
     const ex = cart._shatterState.explosion;
     expect(ex.group.position.y).toBeCloseTo(-1.92, 4);
+    const state = cart._shatterState;
+    expect(cart._shatterDeathPos.y).toBe(-5);
+    expect(state.parts.every(p => p.mesh.position.y > -2 && p.vel.y > 0)).toBe(true);
+    const budget = state.impacts;
+    for (let i = 1; i <= 70; i++) updateShatterEffect(cart, 1/60, ex.startMs + i*1000/60);
+    expect(state.impacts).toBeLessThan(budget);
+    expect(scene.getObjectByName("waterSecondarySplashPool")).toBeDefined();
 
     cleanupShatter(cart, scene);
   });

@@ -9,10 +9,12 @@ import {
   setWaterDeathEnvironment,
   getWaterDeathSurfaceY,
   spawnWaterDeathBurst,
+  spawnSecondarySplash,
   updateWaterDeathFx,
   installWaterFxProgramWarmup,
 } from "../../src/effects/waterDeathFx.js";
 import { setQualityTier, getQualityTier } from "../../src/utils/qualityMode.js";
+import { settingsStore } from "../../src/stores/settingsStore.js";
 import { CONFIG } from "../../src/config.js";
 
 const waterSrc = readFileSync(new URL("../../src/effects/waterDeathFx.js", import.meta.url), "utf8");
@@ -250,5 +252,93 @@ describe("Sundial water death VFX overhaul (DEATH-ARENA-GFX-1)", () => {
   it("ignores non-finite coordinates in spawnWaterDeathBurst", () => {
     spawnWaterDeathBurst(Number.NaN, 0, 0xff2bd6);
     expect(scene.getObjectByName("waterDeathGeyser")).toBeUndefined();
+  });
+
+  it("caps hollow flared water crown height <= 1.9 m with open center void and NormalBlending spray fans", () => {
+    const now0 = performance.now();
+    spawnWaterDeathBurst(3, -5, 0x00e5ff);
+    // Advance to peak crown rise (~220 ms).
+    updateWaterDeathFx([], now0 + 220, 0.016);
+
+    const crown = /** @type {THREE.Mesh} */ (scene.getObjectByName("waterDeathGeyser"));
+    expect(crown).toBeInstanceOf(THREE.Mesh);
+    // Hollow crown height stays <= 1.9 m so falling camera sees cart breakup above splash.
+    crown.geometry.computeBoundingBox();
+    expect((crown.geometry.boundingBox.max.y + .10) * crown.scale.y).toBeLessThanOrEqual(1.9);
+    // Open center void: inner base vertex radius >= 0.8 m.
+    const pos = crown.geometry.getAttribute("position");
+    let minR = Infinity;
+    for (let i = 0; i < pos.count; i += 1) {
+      const r = Math.hypot(pos.getX(i), pos.getZ(i));
+      if (r < minR) minR = r;
+    }
+    expect(minR * crown.scale.x).toBeGreaterThanOrEqual(0.8);
+
+    // Every sprite in the burst (spray fans, boil, downwind mist) uses NormalBlending.
+    let spriteCount = 0;
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Sprite) {
+        spriteCount += 1;
+        expect(obj.material.blending).toBe(THREE.NormalBlending);
+      }
+    });
+    expect(spriteCount).toBeGreaterThan(0);
+  });
+
+  it("pools up to 6 reusable secondary re-entry splashes and disposes cleanly", () => {
+    const now0 = performance.now();
+    for (let i = 0; i < 8; i += 1) {
+      expect(spawnSecondarySplash({ x: i * 1.5, z: -2 }, 0.9, 0xff2bd6)).toBe(true);
+    }
+    const poolGroup = scene.getObjectByName("waterSecondarySplashPool");
+    const poolDrops = /** @type {THREE.InstancedMesh} */ (scene.getObjectByName("waterSecondarySplashDrops"));
+    expect(poolGroup).toBeInstanceOf(THREE.Group);
+    expect(poolDrops).toBeInstanceOf(THREE.InstancedMesh);
+    expect(poolDrops.count).toBe(36); // 6 pooled slots * 6 droplets
+
+    // Step through secondary splash lifecycle and verify finite matrices.
+    updateWaterDeathFx([], now0 + 180, 0.016);
+    expect(poolDrops.visible).toBe(true);
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < poolDrops.count; i += 1) {
+      poolDrops.getMatrixAt(i, m);
+      for (const el of m.elements) expect(Number.isFinite(el)).toBe(true);
+    }
+
+    // Low quality disables secondary splashes cleanly.
+    setQualityTier("low");
+    expect(spawnSecondarySplash({ x: 0, z: 0 }, 1)).toBe(false);
+
+    // Teardown disposes pool cleanly.
+    setWaterDeathEnvironment(null);
+    expect(scene.getObjectByName("waterSecondarySplashPool")).toBeUndefined();
+  });
+
+  it("suppresses additive flash/bloom discs when impactFlashesEnabled is false", () => {
+    const prevFlashes = settingsStore.getState().impactFlashesEnabled;
+    settingsStore.setState({ impactFlashesEnabled: false });
+    try {
+      const now0 = performance.now();
+      spawnWaterDeathBurst(1, 2, 0xff2bd6);
+      updateWaterDeathFx([], now0 + 60, 0.016);
+      // Crown & spray arcs still render, but bloom/residual additive plane discs stay hidden.
+      expect(scene.getObjectByName("waterDeathGeyser")).toBeInstanceOf(THREE.Mesh);
+      let visibleAdditiveDiscs = 0;
+      scene.traverse((obj) => {
+        if (
+          obj instanceof THREE.Mesh
+          && obj.visible
+          && obj.material instanceof THREE.MeshBasicMaterial
+          && obj.material.blending === THREE.AdditiveBlending
+          && obj.material.map !== null
+        ) {
+          // Shock rings are softened (opacity <= 0.25), bloom/residual are hidden (opacity === 0).
+          if (obj.material.opacity > 0.3) visibleAdditiveDiscs += 1;
+        }
+      });
+      expect(visibleAdditiveDiscs).toBe(0);
+    } finally {
+      settingsStore.setState({ impactFlashesEnabled: prevFlashes });
+    }
   });
 });

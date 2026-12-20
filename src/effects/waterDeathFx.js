@@ -28,6 +28,30 @@ import { playWaterSplash, playWaterDeathBoom } from "../sfxSynth.js";
 import * as AudioManager from "../audioManager.js";
 import { isLowQualityMode } from "../utils.js";
 import { getQualityTier } from "../utils/qualityMode.js";
+import { settingsStore } from "../stores/settingsStore.js";
+
+/**
+ * Returns true when impact flashes are enabled in accessibility settings.
+ * @returns {boolean}
+ */
+function areImpactFlashesEnabled() {
+  return settingsStore.getState().impactFlashesEnabled !== false;
+}
+
+/**
+ * Returns true when reduced motion / steady camera comfort mode is active.
+ * @returns {boolean}
+ */
+function isReducedMotionActive() {
+  return Boolean(
+    settingsStore.getState().steadyCamera
+      || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches,
+  );
+}
+
+/** Sundial Station golden-hour breeze direction (matches redRockSundialTsl.js). */
+const SUNDIAL_WIND_X = 0.94;
+const SUNDIAL_WIND_Z = -0.48;
 
 /**
  * Ambient ocean caustic strength by quality tier (0 = off on low).
@@ -352,17 +376,18 @@ function getWaterTextures() {
 }
 
 /**
- * Sculpted flared water-splash crown (LatheGeometry, open top/bottom, base at y=0).
+ * Sculpted hollow flared water-splash crown (LatheGeometry, open center void + open top/bottom, base at y=0).
+ * Wide inner base radius (0.82 m) keeps the fall-camera sightline open so cart breakup reads clearly.
  * @returns {THREE.LatheGeometry}
  */
 function buildSplashCrownGeometry() {
   const pts = [
-    new THREE.Vector2(0.46, 0.0),
-    new THREE.Vector2(0.54, 0.22),
-    new THREE.Vector2(0.68, 0.48),
-    new THREE.Vector2(0.88, 0.76),
-    new THREE.Vector2(1.16, 1.02),
-    new THREE.Vector2(1.32, 1.15),
+    new THREE.Vector2(0.82, 0.0),
+    new THREE.Vector2(0.92, 0.22),
+    new THREE.Vector2(1.08, 0.48),
+    new THREE.Vector2(1.28, 0.76),
+    new THREE.Vector2(1.5, 1.02),
+    new THREE.Vector2(1.66, 1.15),
   ];
   return new THREE.LatheGeometry(pts, 28);
 }
@@ -427,6 +452,8 @@ const _warmGlow = new THREE.Color(0xff9040); // sunset-water tint mixed into neo
 const _sunsetRim = new THREE.Color(0xffcca0);
 const _foamWhite = new THREE.Color(0xfff6ec);
 const _deepFoam = new THREE.Color(0xd8ecf5);
+const _sunlitSpray = new THREE.Color(0xfff0db);
+const _shadowSpray = new THREE.Color(0x6e8aa6);
 
 const WATER_PLUME_VERTEX_SHADER = /* glsl */ `
   uniform float uProgress;
@@ -989,6 +1016,312 @@ function clearPendingSplashTimers() {
   pendingSplashTimers.clear();
 }
 
+// ---------------------------------------------------------------------------
+// Fixed-capacity Secondary Re-entry Splash Pool (Beat 6: falling hero debris)
+// ---------------------------------------------------------------------------
+const MAX_SECONDARY_SPLASHES = 6;
+const SECONDARY_DROPS_PER_SLOT = 6;
+const SECONDARY_TOTAL_DROPS = MAX_SECONDARY_SPLASHES * SECONDARY_DROPS_PER_SLOT;
+
+/**
+ * @type {{
+ *   group: THREE.Group,
+ *   dropMesh: THREE.InstancedMesh,
+ *   dropMat: THREE.MeshBasicMaterial,
+ *   slots: {
+ *     active: boolean,
+ *     startMs: number,
+ *     lifeMs: number,
+ *     x: number,
+ *     z: number,
+ *     scale: number,
+ *     ring: THREE.Mesh,
+ *     ringMat: THREE.MeshBasicMaterial,
+ *     plume: THREE.Sprite,
+ *     plumeMat: THREE.SpriteMaterial,
+ *     drops: { x: number, y: number, z: number, vx: number, vy: number, vz: number, w: number }[],
+ *     tint: THREE.Color,
+ *   }[],
+ *   disposables: { dispose?: () => void }[],
+ * } | null}
+ */
+let secondaryPool = null;
+
+/**
+ * Lazily initializes the fixed-capacity secondary splash pool in `env.scene`.
+ * Zero GPU buffer allocations happen during gameplay once initialized.
+ * @returns {typeof secondaryPool}
+ */
+function ensureSecondaryPool() {
+  if (!env) return null;
+  if (secondaryPool) return secondaryPool;
+  const tex = getWaterTextures();
+  const group = new THREE.Group();
+  group.name = "waterSecondarySplashPool";
+  const disposables = [];
+
+  const dropMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const dropMesh = new THREE.InstancedMesh(_waterStreakGeo, dropMat, SECONDARY_TOTAL_DROPS);
+  dropMesh.name = "waterSecondarySplashDrops";
+  dropMesh.frustumCulled = false;
+  dropMesh.visible = false;
+  _arcMat.makeScale(0, 0, 0);
+  for (let i = 0; i < SECONDARY_TOTAL_DROPS; i += 1) {
+    dropMesh.setMatrixAt(i, _arcMat);
+    dropMesh.setColorAt(i, _foamWhite);
+  }
+  dropMesh.instanceMatrix.needsUpdate = true;
+  if (dropMesh.instanceColor) dropMesh.instanceColor.needsUpdate = true;
+  group.add(dropMesh);
+  disposables.push(dropMat, dropMesh);
+
+  const slots = [];
+  for (let i = 0; i < MAX_SECONDARY_SPLASHES; i += 1) {
+    const ringMat = new THREE.MeshBasicMaterial({
+      map: tex.foamRing,
+      color: _foamWhite,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(_planeGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.visible = false;
+    group.add(ring);
+
+    const plumeMat = new THREE.SpriteMaterial({
+      map: tex.spray,
+      color: _sunlitSpray,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.NormalBlending,
+      depthWrite: false,
+    });
+    const plume = new THREE.Sprite(plumeMat);
+    plume.center.set(0.5, 0);
+    plume.visible = false;
+    group.add(plume);
+
+    disposables.push(ringMat, plumeMat);
+    const drops = Array.from({ length: SECONDARY_DROPS_PER_SLOT }, () => ({
+      x: 0,
+      y: 0,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      w: 0.5,
+    }));
+    slots.push({
+      active: false,
+      startMs: 0,
+      lifeMs: 650,
+      x: 0,
+      z: 0,
+      scale: 1,
+      ring,
+      ringMat,
+      plume,
+      plumeMat,
+      drops,
+      tint: _foamWhite.clone(),
+    });
+  }
+
+  env.scene.add(group);
+  secondaryPool = { group, dropMesh, dropMat, slots, disposables };
+  return secondaryPool;
+}
+
+function disposeSecondaryPool() {
+  if (!secondaryPool) return;
+  secondaryPool.group.parent?.remove(secondaryPool.group);
+  for (const d of secondaryPool.disposables) d.dispose?.();
+  secondaryPool = null;
+}
+
+/**
+ * Counts currently live primary ocean ripples (strength >= 0.4).
+ * @param {number} nowMs
+ * @returns {number}
+ */
+function countLivePrimaryRipples(nowMs) {
+  let count = 0;
+  for (let i = 0; i < MAX_WATER_RIPPLES; i += 1) {
+    const s = rippleSlots[i];
+    const age = nowMs - s.startMs;
+    if (age >= 0 && age < s.durationMs && s.strength >= 0.4) count += 1;
+  }
+  return count;
+}
+
+/**
+ * Reusable pooled mini-splash for falling hero debris re-entering the ocean (Beat 6).
+ * Uses a fixed 6-slot pool with zero per-frame allocations.
+ *
+ * @param {{ x: number, z: number }} pos World XZ position of debris water re-entry.
+ * @param {number} [scale=1] Relative size multiplier (clamped 0.4..1.8).
+ * @param {number | null} [neonHex=null] Optional reflected cart neon tint (25% mix).
+ * @returns {boolean} True if a pooled slot was activated.
+ */
+export function spawnSecondarySplash(pos, scale = 1, neonHex = null) {
+  if (!env || !pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.z)) return false;
+  if (getQualityTier() === "low") return false;
+  const pool = ensureSecondaryPool();
+  if (!pool) return false;
+
+  const now = performance.now();
+  const safeScale = Number.isFinite(scale) ? Math.min(1.8, Math.max(0.4, scale)) : 1;
+  const reduced = isReducedMotionActive();
+
+  // Pick first free slot, or recycle the oldest active slot.
+  let chosen = pool.slots[0];
+  let oldestStart = Infinity;
+  for (let i = 0; i < MAX_SECONDARY_SPLASHES; i += 1) {
+    const s = pool.slots[i];
+    if (!s.active) {
+      chosen = s;
+      break;
+    }
+    if (s.startMs < oldestStart) {
+      oldestStart = s.startMs;
+      chosen = s;
+    }
+  }
+
+  chosen.active = true;
+  chosen.startMs = now;
+  chosen.lifeMs = reduced ? 540 : 680;
+  chosen.x = pos.x;
+  chosen.z = pos.z;
+  chosen.scale = safeScale * (reduced ? 0.8 : 1);
+  if (Number.isFinite(neonHex)) {
+    chosen.tint.setHex(/** @type {number} */ (neonHex));
+    chosen.tint.lerp(_foamWhite, 0.72);
+  } else {
+    chosen.tint.copy(_foamWhite);
+  }
+
+  chosen.ring.position.set(pos.x, env.waterY + 0.04, pos.z);
+  chosen.ring.scale.setScalar(0.35 * chosen.scale);
+  chosen.ring.visible = true;
+
+  chosen.plume.position.set(pos.x, env.waterY + 0.03, pos.z);
+  chosen.plume.scale.set(0.3 * chosen.scale, 0.15 * chosen.scale, 1);
+  chosen.plume.visible = true;
+
+  for (let i = 0; i < SECONDARY_DROPS_PER_SLOT; i += 1) {
+    const d = chosen.drops[i];
+    const ang = (i / SECONDARY_DROPS_PER_SLOT) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+    const hSpd = (0.9 + Math.random() * 1.6) * chosen.scale;
+    d.x = pos.x + Math.cos(ang) * 0.14;
+    d.y = env.waterY + 0.08;
+    d.z = pos.z + Math.sin(ang) * 0.14;
+    d.vx = Math.cos(ang) * hSpd;
+    d.vy = (2.8 + Math.random() * 2.0) * chosen.scale;
+    d.vz = Math.sin(ang) * hSpd;
+    d.w = (0.42 + Math.random() * 0.28) * chosen.scale;
+  }
+
+  // Push a gentle ripple only if primary KO ripples aren't saturating the 4 slots.
+  if (countLivePrimaryRipples(now) < 2) {
+    pushSurfaceRipple(pos.x, pos.z, 0.28 * safeScale, 1100);
+  }
+
+  return true;
+}
+
+/**
+ * Steps all active pooled secondary splashes (zero per-frame allocations).
+ * @param {number} nowMs
+ * @param {number} dt
+ * @returns {void}
+ */
+function updateSecondaryPool(nowMs, dt) {
+  if (!secondaryPool || !env) return;
+
+  let anyActive = false;
+  let dirtyDrops = false;
+  const waterY = env.waterY;
+
+  for (let sIdx = 0; sIdx < MAX_SECONDARY_SPLASHES; sIdx += 1) {
+    const slot = secondaryPool.slots[sIdx];
+    const baseInstance = sIdx * SECONDARY_DROPS_PER_SLOT;
+    if (!slot.active) continue;
+
+    const elapsed = Math.max(0, nowMs - slot.startMs);
+    const t = Math.min(1, elapsed / slot.lifeMs);
+    if (t >= 1) {
+      slot.active = false;
+      slot.ring.visible = false;
+      slot.plume.visible = false;
+      _arcMat.makeScale(0, 0, 0);
+      for (let j = 0; j < SECONDARY_DROPS_PER_SLOT; j += 1) {
+        secondaryPool.dropMesh.setMatrixAt(baseInstance + j, _arcMat);
+      }
+      dirtyDrops = true;
+      continue;
+    }
+
+    anyActive = true;
+    dirtyDrops = true;
+    const e = easeOutQuart(t);
+    slot.ring.scale.setScalar((0.4 + 1.15 * e) * slot.scale);
+    slot.ringMat.opacity = 0.62 * (1 - t) * (1 - t * 0.35);
+
+    const rise = t < 0.28 ? t / 0.28 : Math.max(0, 1 - (t - 0.28) / 0.72);
+    slot.plume.scale.set(
+      (0.32 + 0.38 * rise) * slot.scale,
+      (0.14 + 0.72 * rise) * slot.scale,
+      1,
+    );
+    slot.plumeMat.opacity = 0.68 * rise;
+
+    const dropFade = Math.max(0, 1 - t * t);
+    for (let j = 0; j < SECONDARY_DROPS_PER_SLOT; j += 1) {
+      const d = slot.drops[j];
+      d.vy -= 16 * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.z += d.vz * dt;
+      if (d.y < waterY + 0.02) {
+        _arcMat.makeScale(0, 0, 0);
+      } else {
+        const spd = Math.hypot(d.vx, d.vy, d.vz);
+        if (spd > 1e-4) {
+          _arcDir.set(d.vx / spd, d.vy / spd, d.vz / spd);
+          _arcQuat.setFromUnitVectors(_upAxis, _arcDir);
+        } else {
+          _arcQuat.identity();
+        }
+        const len = Math.min(0.55, Math.max(0.1, spd * 0.055)) * (0.45 + 0.55 * dropFade);
+        const w = d.w * (0.45 + 0.55 * dropFade);
+        _arcPos.set(d.x, d.y, d.z);
+        _arcScale.set(w, len, w);
+        _arcMat.compose(_arcPos, _arcQuat, _arcScale);
+      }
+      secondaryPool.dropMesh.setMatrixAt(baseInstance + j, _arcMat);
+      secondaryPool.dropMesh.setColorAt(baseInstance + j, slot.tint);
+    }
+  }
+
+  secondaryPool.dropMesh.visible = anyActive;
+  if (dirtyDrops) {
+    secondaryPool.dropMesh.instanceMatrix.needsUpdate = true;
+    if (secondaryPool.dropMesh.instanceColor) {
+      secondaryPool.dropMesh.instanceColor.needsUpdate = true;
+    }
+  }
+}
+
 /**
  * Live effects. Each entry owns its scene objects and disposables and exposes a
  * step(now, dt) that returns false when finished.
@@ -1009,6 +1342,7 @@ const active = [];
 export function setWaterDeathEnvironment(params) {
   for (const fx of active) fx.teardown();
   active.length = 0;
+  disposeSecondaryPool();
   clearPendingSplashTimers();
   clearRippleSlots();
   waterRippleUniforms = null;
@@ -1040,7 +1374,13 @@ export function getWaterDeathSurfaceY() {
  * @returns {number}
  */
 function getActiveWaterFxCount() {
-  return active.length;
+  let secondaryCount = 0;
+  if (secondaryPool) {
+    for (let i = 0; i < MAX_SECONDARY_SPLASHES; i += 1) {
+      if (secondaryPool.slots[i].active) secondaryCount += 1;
+    }
+  }
+  return active.length + secondaryCount;
 }
 
 // * Agent-facing console API (same convention as CartClashDevUnlocks): dynamic imports
@@ -1051,6 +1391,7 @@ if (typeof window !== "undefined") {
     getActiveWaterFxCount,
     getWaterDeathSurfaceY,
     spawnWaterDeathBurst,
+    spawnSecondarySplash,
   };
 }
 
@@ -1181,19 +1522,21 @@ function spawnSplash(x, z, intensity) {
   group.add(disc);
   disposables.push(discMat);
 
-  // --- Vertical spray plumes (billboard sprites, not a hard cone) ---
+  // --- Vertical/outward directional spray fans (NormalBlending so dark debris reads cleanly) ---
+  const flashesOn = areImpactFlashesEnabled();
+  const reduced = isReducedMotionActive();
   const plumeCount = lowQ ? 3 : 5;
-  /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, delayMs: number, lifeMs: number, peakH: number, peakW: number, x: number, z: number }[]} */
+  /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, delayMs: number, lifeMs: number, peakH: number, peakW: number, x: number, z: number, outVx: number, outVz: number }[]} */
   const plumes = [];
   for (let i = 0; i < plumeCount; i += 1) {
     const a = (i / plumeCount) * Math.PI * 2 + Math.random() * 0.35;
-    const r = 0.15 + Math.random() * 0.35;
+    const r = 0.62 + Math.random() * 0.32;
     const mat = new THREE.SpriteMaterial({
       map: tex.spray,
-      color: 0xf2f8ff,
+      color: i % 2 === 0 ? _sunlitSpray : _shadowSpray,
       transparent: true,
       opacity: 0,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
     });
     const sprite = new THREE.Sprite(mat);
@@ -1205,11 +1548,13 @@ function spawnSplash(x, z, intensity) {
       sprite,
       mat,
       delayMs: i * 18,
-      lifeMs: 480 + Math.random() * 220,
-      peakH: 1.4 + intensity * 1.8 + Math.random() * 0.8,
-      peakW: 0.55 + Math.random() * 0.45 + intensity * 0.35,
+      lifeMs: 460 + Math.random() * 200,
+      peakH: (1.1 + intensity * 0.7 + Math.random() * 0.35) * (reduced ? 0.78 : 1),
+      peakW: 0.55 + Math.random() * 0.4 + intensity * 0.3,
       x: Math.cos(a) * r,
       z: Math.sin(a) * r,
+      outVx: Math.cos(a) * (1.2 + intensity * 1.1) * (reduced ? 0.65 : 1),
+      outVz: Math.sin(a) * (1.2 + intensity * 1.1) * (reduced ? 0.65 : 1),
     });
     disposables.push(mat);
   }
@@ -1383,17 +1728,18 @@ function spawnSplash(x, z, intensity) {
         ring.mat.opacity = ring.peak * (1 - lt) * (1 - lt * 0.4);
       }
 
-      // Contact disc flash.
-      const discT = Math.min(1, elapsed / 380);
-      if (discT >= 1) {
+      // Contact disc flash (suppressed when impactFlashesEnabled === false).
+      const discT = Math.min(1, elapsed / 240);
+      if (!flashesOn || discT >= 1) {
         disc.visible = false;
+        discMat.opacity = 0;
       } else {
         disc.visible = true;
-        disc.scale.setScalar(0.8 + easeOutCubic(discT) * (2.8 + intensity * 1.5));
-        discMat.opacity = 0.7 * Math.max(0, 1 - discT) * (discT < 0.12 ? discT / 0.12 : 1);
+        disc.scale.setScalar(0.8 + easeOutCubic(discT) * (2.2 + intensity * 1.2));
+        discMat.opacity = (reduced ? 0.32 : 0.48) * Math.max(0, 1 - discT) * (discT < 0.12 ? discT / 0.12 : 1);
       }
 
-      // Spray plumes — erupt then collapse.
+      // Directional spray fans — erupt outward/upward around the hollow crown rim.
       for (const p of plumes) {
         const local = (elapsed - p.delayMs) / p.lifeMs;
         if (local < 0 || local >= 1) {
@@ -1406,26 +1752,31 @@ function spawnSplash(x, z, intensity) {
         const h = 0.15 + rise * p.peakH;
         const w = p.peakW * (0.55 + rise * 0.7) * (1 + lt * 0.35);
         p.sprite.scale.set(w, h, 1);
-        p.sprite.position.y = 0.02;
-        p.mat.opacity = 0.75 * rise * (1 - lt * 0.35);
+        p.sprite.position.set(
+          p.x + p.outVx * lt * 0.65,
+          0.02 + rise * 0.18,
+          p.z + p.outVz * lt * 0.65,
+        );
+        p.mat.opacity = 0.72 * rise * (1 - lt * 0.35);
       }
 
-      // Sculpted flared 3D splash crown — erupts up and spreads cleanly outward.
+      // Sculpted hollow flared 3D splash crown — caps height at 1.4–1.85 m so center stays open.
       const crownT = Math.min(1, elapsed / (560 + intensity * 140));
       if (crownT >= 1) {
         crownMesh.visible = false;
       } else {
         crownMesh.visible = true;
         const crownRise = crownT < 0.28 ? easeOutCubic(crownT / 0.28) : Math.max(0, 1 - (crownT - 0.28) / 0.72);
-        const crownRadius = 0.72 + easeOutQuart(crownT) * (1.25 + intensity * 0.85);
-        const crownHeight = 0.18 + crownRise * (1.05 + intensity * 0.95);
+        const crownRadius = 1.0 + easeOutQuart(crownT) * (1.15 + intensity * 0.75);
+        const crownHeight = (0.18 + crownRise * (.88 + intensity * .26)) * (reduced ? 0.8 : 1);
         crownMesh.scale.set(crownRadius, crownHeight, crownRadius);
         crownMat.uniforms.uProgress.value = crownT;
-        crownMat.uniforms.uOpacity.value = 0.92 * crownRise;
+        crownMat.uniforms.uOpacity.value = 0.88 * crownRise;
       }
 
-      // Foam chunks.
+      // Foam chunks (gentle downwind drift).
       const chunkDrag = Math.exp(-1.5 * dt);
+      const windScale = reduced ? 0.35 : 0.75;
       for (const c of chunks) {
         const local = (elapsed - c.delayMs) / c.lifeMs;
         if (local < 0 || local >= 1) {
@@ -1434,8 +1785,8 @@ function spawnSplash(x, z, intensity) {
         }
         c.sprite.visible = true;
         const lt = Math.min(1, Math.max(0, local));
-        c.sprite.position.x += c.vx * dt;
-        c.sprite.position.z += c.vz * dt;
+        c.sprite.position.x += (c.vx + SUNDIAL_WIND_X * windScale) * dt;
+        c.sprite.position.z += (c.vz + SUNDIAL_WIND_Z * windScale) * dt;
         c.vx *= chunkDrag;
         c.vz *= chunkDrag;
         const sc = c.startS + (c.endS - c.startS) * easeOutCubic(lt);
@@ -1443,7 +1794,7 @@ function spawnSplash(x, z, intensity) {
         c.mat.opacity = 0.48 * Math.sin(Math.min(1, lt) * Math.PI) * (1 - lt * 0.3);
       }
 
-      // Mist sprites.
+      // Downwind mist sprites.
       const mistDragXZ = Math.exp(-1.2 * dt);
       const mistDragY = Math.exp(-0.5 * dt);
       for (const m of mists) {
@@ -1454,15 +1805,15 @@ function spawnSplash(x, z, intensity) {
         }
         m.sprite.visible = true;
         const lt = Math.min(1, Math.max(0, local));
-        m.sprite.position.x += m.vx * dt;
+        m.sprite.position.x += (m.vx + SUNDIAL_WIND_X * windScale * 1.15) * dt;
         m.sprite.position.y += m.vy * dt;
-        m.sprite.position.z += m.vz * dt;
+        m.sprite.position.z += (m.vz + SUNDIAL_WIND_Z * windScale * 1.15) * dt;
         m.vx *= mistDragXZ;
         m.vy *= mistDragY;
         m.vz *= mistDragXZ;
         const sc = m.startS + (m.endS - m.startS) * easeOutCubic(lt);
         m.sprite.scale.setScalar(sc);
-        m.mat.opacity = 0.42 * Math.sin(Math.min(1, lt) * Math.PI);
+        m.mat.opacity = 0.38 * Math.sin(Math.min(1, lt) * Math.PI);
       }
 
       // Velocity-aligned crown water-spray arcs — stretch along parabolic trajectory with surface bounce.
@@ -1558,9 +1909,14 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
   const group = new THREE.Group();
   group.position.set(x, waterY + 0.05, z);
 
-  _tmpColor.setHex(neonHex).lerp(_warmGlow, 0.45);
-  const neonWarm = _tmpColor.clone();
-  const hotFlash = neonWarm.clone().lerp(new THREE.Color(0xffffff), 0.55);
+  const tier = getQualityTier();
+  const flashesOn = areImpactFlashesEnabled();
+  const reduced = isReducedMotionActive();
+
+  const neonCol = new THREE.Color(Number.isFinite(neonHex) ? neonHex : 0xff9040);
+  // * Reflected cart neon (25-35% tint) blended into sunset-water rim & spray without blowing out bloom.
+  const neonWarm = _sunsetRim.clone().lerp(neonCol, 0.32);
+  const hotFlash = _sunlitSpray.clone().lerp(neonCol, 0.35);
 
   const disposables = [];
 
@@ -1626,30 +1982,34 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
     disposables.push(mat);
   }
 
-  // --- Turbulent aerated geyser column (custom GLSL Fresnel plume, replaces flat cone) ---
+  // --- Hollow flared water crown (replaces tall sightline-blocking center geyser;
+  //     capped at 1.4-1.9 m tall with open center void so falling camera sees cart breakup) ---
   const geyserSeed = Math.random() * 80;
-  const geyserBaseCol = _deepFoam.clone().lerp(neonWarm, 0.35);
-  const geyserRimCol = hotFlash.clone().lerp(_sunsetRim, 0.35);
+  const geyserBaseCol = _deepFoam.clone().lerp(neonCol, 0.25);
+  const geyserRimCol = _sunsetRim.clone().lerp(neonCol, 0.32);
   const geyserMat = makeWaterPlumeMaterial(geyserBaseCol, geyserRimCol, geyserSeed, 1);
-  const geyser = new THREE.Mesh(_geyserColumnGeo, geyserMat);
+  const geyser = new THREE.Mesh(_splashCrownGeo, geyserMat);
   geyser.name = "waterDeathGeyser";
   geyser.position.y = 0.02;
-  geyser.scale.set(1.1, 0.25, 1.1);
+  geyser.scale.set(1.15, 0.22, 1.15);
   group.add(geyser);
   disposables.push(geyserMat);
 
+  // --- Directional spray fans angled outward/upward (NormalBlending for golden-hour contrast) ---
   const plumeCount = lowQ ? 3 : 6;
-  /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, delayMs: number, lifeMs: number, peakH: number, peakW: number }[]} */
+  const sprayTintLit = _sunlitSpray.clone().lerp(neonCol, 0.26);
+  const sprayTintShadow = _shadowSpray.clone().lerp(neonCol, 0.22);
+  /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, delayMs: number, lifeMs: number, peakH: number, peakW: number, baseX: number, baseZ: number, outVx: number, outVz: number }[]} */
   const plumes = [];
   for (let i = 0; i < plumeCount; i += 1) {
     const a = (i / plumeCount) * Math.PI * 2 + Math.random() * 0.3;
-    const r = 0.1 + Math.random() * 0.35;
+    const r = 0.85 + Math.random() * 0.35;
     const mat = new THREE.SpriteMaterial({
       map: tex.spray,
-      color: i % 2 === 0 ? neonWarm : hotFlash,
+      color: i % 2 === 0 ? sprayTintLit : sprayTintShadow,
       transparent: true,
       opacity: 0,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
     });
     const sprite = new THREE.Sprite(mat);
@@ -1660,10 +2020,14 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
     plumes.push({
       sprite,
       mat,
-      delayMs: 40 + i * 22,
-      lifeMs: 620 + Math.random() * 280,
-      peakH: 2.2 + Math.random() * 1.6,
-      peakW: 0.7 + Math.random() * 0.55,
+      delayMs: 30 + i * 20,
+      lifeMs: 560 + Math.random() * 240,
+      peakH: (1.35 + Math.random() * 0.55) * (reduced ? 0.78 : 1),
+      peakW: 0.65 + Math.random() * 0.45,
+      baseX: Math.cos(a) * r,
+      baseZ: Math.sin(a) * r,
+      outVx: Math.cos(a) * (1.8 + Math.random() * 1.4) * (reduced ? 0.65 : 1),
+      outVz: Math.sin(a) * (1.8 + Math.random() * 1.4) * (reduced ? 0.65 : 1),
     });
     disposables.push(mat);
   }
@@ -1748,8 +2112,8 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
   group.add(bubbles);
   disposables.push(bubbleMat, bubbleGeo);
 
-  // --- Velocity-aligned water-ejected spray arcs (InstancedMesh, neon + sunset foam) ---
-  const sprayCount = lowQ ? 12 : 28;
+  // --- Velocity-aligned water-ejected spray arcs (InstancedMesh, thin sunlit + 30% reflected neon rim) ---
+  const sprayCount = tier === "low" ? 12 : tier === "medium" ? 20 : tier === "ultra" ? 40 : 28;
   const sprayMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
@@ -1764,18 +2128,19 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
   /** @type {{ x: number, y: number, z: number, vx: number, vy: number, vz: number, w: number, neonMix: number }[]} */
   const sprayItems = [];
   for (let i = 0; i < sprayCount; i += 1) {
-    const a = Math.random() * Math.PI * 2;
-    const elev = 0.55 + Math.random() * 0.95;
-    const speed = 4.2 + Math.random() * 8.2;
+    const a = (i / sprayCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+    // * Outward/upward fan angles (25-58 deg) keep the center sightline clear.
+    const elev = 0.44 + Math.random() * 0.58;
+    const speed = (4.4 + Math.random() * 6.8) * (reduced ? 0.78 : 1);
     sprayItems.push({
-      x: (Math.random() - 0.5) * 0.4,
+      x: Math.cos(a) * (0.55 + Math.random() * 0.35),
       y: 0.12,
-      z: (Math.random() - 0.5) * 0.4,
+      z: Math.sin(a) * (0.55 + Math.random() * 0.35),
       vx: Math.cos(a) * Math.cos(elev) * speed,
-      vy: Math.sin(elev) * speed + 2.4,
+      vy: Math.sin(elev) * speed + 1.8,
       vz: Math.sin(a) * Math.cos(elev) * speed,
-      w: 0.8 + Math.random() * 0.7,
-      neonMix: 0.35 + Math.random() * 0.65,
+      w: 0.72 + Math.random() * 0.55,
+      neonMix: 0.25 + Math.random() * 0.1,
     });
     _arcMat.makeScale(0.001, 0.001, 0.001);
     sprayMesh.setMatrixAt(i, _arcMat);
@@ -1786,7 +2151,7 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
   group.add(sprayMesh);
   disposables.push(sprayMat, sprayMesh);
 
-  // --- Steam / vapor sheets rising after the boil ---
+  // --- Downwind mist sheets (NormalBlending so golden-hour silhouettes never fog out) ---
   const steamCount = lowQ ? 2 : 5;
   /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, vx: number, vy: number, vz: number, startS: number, endS: number, delayMs: number, lifeMs: number }[]} */
   const steams = [];
@@ -1794,26 +2159,26 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
     const a = Math.random() * Math.PI * 2;
     const mat = new THREE.SpriteMaterial({
       map: tex.mist,
-      color: neonWarm.clone().lerp(new THREE.Color(0xffffff), 0.55),
+      color: i % 2 === 0 ? _sunlitSpray : _shadowSpray,
       transparent: true,
       opacity: 0,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
     });
     const sprite = new THREE.Sprite(mat);
     const startS = 0.5 + Math.random() * 0.4;
     sprite.scale.setScalar(startS);
-    sprite.position.set(Math.cos(a) * 0.2, 0.15, Math.sin(a) * 0.2);
+    sprite.position.set(Math.cos(a) * 0.6, 0.15, Math.sin(a) * 0.6);
     group.add(sprite);
     steams.push({
       sprite,
       mat,
-      vx: Math.cos(a) * (0.2 + Math.random() * 0.5),
-      vy: 0.6 + Math.random() * 0.9,
-      vz: Math.sin(a) * (0.2 + Math.random() * 0.5),
+      vx: Math.cos(a) * (0.3 + Math.random() * 0.5),
+      vy: 0.45 + Math.random() * 0.65,
+      vz: Math.sin(a) * (0.3 + Math.random() * 0.5),
       startS,
-      endS: startS * (3 + Math.random() * 2),
-      delayMs: 200 + Math.random() * 200,
+      endS: startS * (2.6 + Math.random() * 1.6),
+      delayMs: 180 + Math.random() * 180,
       lifeMs: 800 + Math.random() * 400,
     });
     disposables.push(mat);
@@ -1856,18 +2221,30 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
       const t = Math.min(1, elapsed / durationMs);
       const eased = easeOutCubic(t);
 
-      // Bloom: hard flash in the first ~90ms, then long decay while expanding.
-      const flash = Math.min(1, elapsed / 80);
-      bloomMat.opacity = 0.98 * flash * Math.max(0, 1 - t * t);
-      bloom.visible = bloomMat.opacity > 0.001;
-      bloom.scale.setScalar(1.2 + eased * 9.5);
+      // Brief waterline impact flash (gated to 0 when impactFlashesEnabled === false).
+      const flashT = Math.min(1, elapsed / 160);
+      if (!flashesOn || flashT >= 1) {
+        bloomMat.opacity = 0;
+        bloom.visible = false;
+      } else {
+        const flashIn = Math.min(1, elapsed / 45);
+        bloomMat.opacity = (reduced ? 0.28 : 0.52) * flashIn * Math.max(0, 1 - flashT * flashT);
+        bloom.visible = bloomMat.opacity > 0.001;
+        bloom.scale.setScalar(1.0 + easeOutCubic(flashT) * 3.6);
+      }
 
-      // Residual heat sheet.
-      residual.scale.setScalar(1.5 + eased * 7);
-      residualMat.opacity = 0.4 * Math.sin(Math.min(1, t * 1.15) * Math.PI) * (1 - t * 0.3);
-      residual.visible = residualMat.opacity > 0.001;
+      // Residual heat sheet (suppressed when impactFlashesEnabled === false).
+      if (!flashesOn) {
+        residualMat.opacity = 0;
+        residual.visible = false;
+      } else {
+        residual.scale.setScalar(1.4 + eased * 5.2);
+        residualMat.opacity = (reduced ? 0.16 : 0.28) * Math.sin(Math.min(1, t * 1.15) * Math.PI) * (1 - t * 0.3);
+        residual.visible = residualMat.opacity > 0.001;
+      }
 
-      // Shock rings.
+      // Shock rings (softened when impactFlashesEnabled === false).
+      const shockScale = flashesOn ? (reduced ? 0.55 : 0.78) : 0.22;
       for (const s of shocks) {
         const local = (elapsed - s.delayMs) / s.lifeMs;
         if (local < 0 || local >= 1) {
@@ -1878,25 +2255,25 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
         const lt = Math.min(1, Math.max(0, local));
         const e = easeOutQuart(lt);
         s.mesh.scale.setScalar(s.start + (s.end - s.start) * e);
-        s.mat.opacity = s.peak * (1 - lt) * (1 - lt * 0.3);
+        s.mat.opacity = s.peak * shockScale * (1 - lt) * (1 - lt * 0.3);
       }
 
-      // Aerated geyser column (Fresnel turbulent water shader).
-      const gLocal = (elapsed - 40) / 820;
+      // Hollow flared water crown (1.4-1.9 m tall, open center void for fall camera sightline).
+      const gLocal = (elapsed - 20) / 760;
       if (gLocal < 0 || gLocal >= 1) {
         geyser.visible = false;
       } else {
         geyser.visible = true;
         const gT = Math.min(1, Math.max(0, gLocal));
-        const gRise = gT < 0.28 ? easeOutCubic(gT / 0.28) : Math.max(0, 1 - (gT - 0.28) / 0.72);
-        const gRad = 1.05 + easeOutQuart(gT) * 1.45;
-        const gH = 0.25 + gRise * 2.95;
+        const gRise = gT < 0.26 ? easeOutCubic(gT / 0.26) : Math.max(0, 1 - (gT - 0.26) / 0.74);
+        const gRad = 1.15 + easeOutQuart(gT) * (reduced ? 0.85 : 1.2);
+        const gH = (0.22 + gRise * 1.10) * (reduced ? 0.8 : 1);
         geyser.scale.set(gRad, gH, gRad);
         geyserMat.uniforms.uProgress.value = gT;
-        geyserMat.uniforms.uOpacity.value = 0.94 * gRise;
+        geyserMat.uniforms.uOpacity.value = 0.88 * gRise;
       }
 
-      // Spray plumes.
+      // Outward/upward directional spray fans (NormalBlending).
       for (const p of plumes) {
         const local = (elapsed - p.delayMs) / p.lifeMs;
         if (local < 0 || local >= 1) {
@@ -1906,8 +2283,13 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
         p.sprite.visible = true;
         const lt = Math.min(1, Math.max(0, local));
         const rise = lt < 0.3 ? lt / 0.3 : 1 - (lt - 0.3) / 0.7;
-        p.sprite.scale.set(p.peakW * (0.6 + rise * 0.8), 0.2 + rise * p.peakH, 1);
-        p.mat.opacity = 0.85 * rise;
+        p.sprite.scale.set(p.peakW * (0.6 + rise * 0.75), 0.18 + rise * p.peakH, 1);
+        p.sprite.position.set(
+          p.baseX + p.outVx * lt * 0.7,
+          0.03 + rise * 0.22,
+          p.baseZ + p.outVz * lt * 0.7,
+        );
+        p.mat.opacity = 0.78 * rise;
       }
 
       // Foam boil ring (delayed).
@@ -1936,8 +2318,9 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
         b.mat.opacity = 0.5 * Math.sin(Math.min(1, lt) * Math.PI);
       }
 
-      // Steam.
+      // Downwind mist.
       const steamDrag = Math.exp(-0.8 * dt);
+      const windScale = reduced ? 0.4 : 0.95;
       for (const s of steams) {
         const local = (elapsed - s.delayMs) / s.lifeMs;
         if (local < 0 || local >= 1) {
@@ -1946,14 +2329,14 @@ export function spawnWaterDeathBurst(x, z, neonHex) {
         }
         s.sprite.visible = true;
         const lt = Math.min(1, Math.max(0, local));
-        s.sprite.position.x += s.vx * dt;
+        s.sprite.position.x += (s.vx + SUNDIAL_WIND_X * windScale) * dt;
         s.sprite.position.y += s.vy * dt;
-        s.sprite.position.z += s.vz * dt;
+        s.sprite.position.z += (s.vz + SUNDIAL_WIND_Z * windScale) * dt;
         s.vx *= steamDrag;
         s.vz *= steamDrag;
         const sc = s.startS + (s.endS - s.startS) * easeOutCubic(lt);
         s.sprite.scale.setScalar(sc);
-        s.mat.opacity = 0.4 * Math.sin(Math.min(1, lt) * Math.PI);
+        s.mat.opacity = 0.36 * Math.sin(Math.min(1, lt) * Math.PI);
       }
 
       // White foam cascade rings.
@@ -2045,9 +2428,10 @@ export function updateWaterDeathFx(allCarts, now, dt) {
   if (!env) return;
   const safeDt = Number.isFinite(dt) ? Math.min(Math.max(dt, 0), 0.1) : 0;
 
-  // * Drive ocean-plane ripple distortion uniforms every frame.
+  // * Drive ocean-plane ripple distortion uniforms & pooled secondary splashes every frame.
   flushDelayedRipples(now);
   updateRippleUniforms(now);
+  updateSecondaryPool(now, safeDt);
 
   const visualOffset = CONFIG.cart.visualOffset;
   for (let i = 0; i < (allCarts?.length ?? 0); i += 1) {
@@ -2130,10 +2514,16 @@ export function installWaterFxProgramWarmup(scene) {
   warmArcs.setColorAt(0, _foamWhite);
   group.add(warmArcs);
 
-  // 4. Frothy mist sprite + foam ring plane archetypes (NormalBlending).
+  // 4. Frothy mist + directional spray fan sprite + foam ring plane archetypes (NormalBlending).
   group.add(new THREE.Sprite(new THREE.SpriteMaterial({
     map: tex.mist,
     transparent: true,
+    depthWrite: false,
+  })));
+  group.add(new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex.spray,
+    transparent: true,
+    blending: THREE.NormalBlending,
     depthWrite: false,
   })));
   group.add(new THREE.Mesh(_planeGeo, new THREE.MeshBasicMaterial({

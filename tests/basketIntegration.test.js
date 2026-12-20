@@ -50,6 +50,19 @@ function createMemoryStorage() {
 }
 
 describe("BASKET-08 shared basket registry", () => {
+  it("lifts only local Sundial fall cargo without mutating the event", async () => {
+    const { setWaterDeathEnvironment } = await import("../src/effects/waterDeathFx.js");
+    const { Scene } = await import("three");
+    const rim = Object.freeze({ x: 29, y: .5, z: 0 });
+    const cart = { isShattering: true, _shatterDeathPos: { x: 30, y: -10, z: 1 } };
+    setWaterDeathEnvironment({ scene: new Scene(), waterY: -6 });
+    try {
+      expect(spillViewPosition(cart, cart, rim)).toEqual({ x: 30, y: -5.92, z: 1 });
+      expect(spillViewPosition(cart, {}, rim)).toBe(rim);
+    } finally {
+      setWaterDeathEnvironment(null);
+    }
+  });
   it("keeps the local fall burst in the death camera and the remote burst at the rim", () => {
     const rim = Object.freeze({ x: 29, y: 0.5, z: 0 });
     const cart = { mesh: { position: { x: 30, y: -29, z: 1 } } };
