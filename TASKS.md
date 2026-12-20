@@ -8,6 +8,8 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 ### Current work
 
+**UI-24-25 · Review · Codex.** [Live arena menus](docs/planning/menu-study.md#integration-checks) are the default. Wyatt approved C. The local build passed the campaign and Locker checks. Newer campaign art retained. [Physical controller and phone checks](PLAYTEST.md#locker-checks--custom-01) and independent review remain open.
+
 **PLAYTEST-01.** Start with the [Windows build](docs/planning/windows-playtest.md) and [grouped checks](PLAYTEST.md#group-the-next-review-by-setup). Review [Produce Problems and Gary](PLAYTEST.md#h--shift-cups) before starting CAMP-06. [Completed work and earlier branch results](docs/planning/tasks-archive.md#windows-playtest--december-19-2026) are archived.
 
 | Order | ID | Owner | Action | Finish when |
@@ -81,7 +83,8 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
-| REV-20 | Codex | Review | [Review fixes and checks](docs/planning/presentation-integration.md#rev-20). QA passed. Browser replay, independent review of fixes and human checks remain open. |
+| REPLAY-02 | Codex | Review | [Chrome replay startup](docs/planning/presentation-integration.md#replay-02). Solo, NPC, local Friends, concurrent playback and QA passed. Separate review open. |
+| REV-20 | Codex | Review | [Review fixes and checks](docs/planning/presentation-integration.md#rev-20). QA passed. Browser replay passed in REPLAY-02. Independent review of fixes and human checks remain open. |
 | PRES-028 | Codex | Review | [Presentation integration and evidence](docs/planning/presentation-integration.md). Codex self-review. Build index-Cm3tMDq5.js and full QA passed (3,649 tests, 354 files, replays and health). Red Rock benchmarks, Break Room captures, Sundial and Red Rock drives, Match 4 and staged Gary phases. UI prototypes excluded. Wyatt checks [session H](PLAYTEST.md#h--shift-cups). Independent review remains open. |
 | CINE-10 | Codex | Review | [Replay faces, victory hop and finish music](docs/planning/camera-feel.md#cine-10--replay-faces-victory-hop-and-finish-music) on a8571eac. Build and QA passed (3,359). Local checks passed in Friends (70), sudden death (16), Quickplay (18) and host migration (7). Codex self-review. [Two PCs and controllers](PLAYTEST.md#cine-10--replay-winner-and-music-on-two-pcs) and independent review remain open. |
 | CINE-09 | Codex | Review | [New carts and cinematics](docs/planning/camera-feel.md#cine-09--new-carts-and-cinematics) on c7ca266d. Build, 3,354 tests, 55 Friends, 13 spectator and 18 Quickplay checks passed. Codex self-review. Full Solo recording in `.diag-captures/showround/full-round/`. Two-PC listening, controller and independent checks remain open. |

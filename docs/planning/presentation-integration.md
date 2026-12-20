@@ -40,4 +40,23 @@ The supplied independent review covered changes through d7192b93. It passed FALL
 
 Local client index-DlH3gJL8.js built. QA passed outside the sandbox with 3,651 tests after sandbox server errors. Classic Record Classic matched 200 Solo steps before and after in Node and 600 host steps after, with no first difference. Blue Light passed 9,000 steps on the test floor. Chrome replay startup stalled, so no new recording or browser comparison was available. Red Rock Ultra Solo passed a six-second driving check. Codex inspected .diag-captures/drives/run-QctCtX/review.jpg. This does not prove transformed WebGPU shimmer direction.
 
-Codex owns the browser replay retry. A separate reviewer must check the fixes. Wyatt retains driving, Gary timing and two-PC audio checks.
+REPLAY-02 completed the browser retry below. A separate reviewer must check the fixes. Wyatt retains driving, Gary timing and two-PC audio checks.
+
+## REPLAY-02
+
+Codex self-review on 3a4f1c02 with the replay runner changes. The first Chrome trace stopped at page creation after 19.2 seconds. The CPU profile showed 12,685 samples in file watcher setup. Vite skipped the inline null setting and returned FSWatcher. Applying the setting in the replay plugin returned NoopWatcher. The first fixed run loaded the page in under three seconds from server startup.
+
+One concurrent playback attempt returned HTTP 504 (Outdated Optimize Dep) during game bootstrap. The runner now scans the game entry page and creates a separate temporary Vite cache per process. Parallel recording and verification passed. The temporary caches were removed on normal exit. Normal development and release settings did not change.
+
+All recordings below use Classic Record, Classic rules. Chrome found no first difference.
+
+| Local file | Source | Steps | Result |
+|---|---|---:|---|
+| .diag-captures/replay02-final.ccr | 3a4f1c02 | 900 | Solo matched saved inputs and recalculated NPC decisions. Five steps had spills. |
+| .diag-captures/replay02-host.ccr | 3a4f1c02 | 600 | Local Friends matched. Guest throttle was positive for 488 steps. Two steps had spills. |
+| tests/replays/classic.ccr | dd7db136 | 200 | Solo matched during parallel recording. |
+| tests/replays/host.ccr | 78c5ca1e | 600 | Host matched. |
+
+The new recordings ended at their requested limits. The local Worker reported missing Cloudflare credentials. This check covers local guest input only. Two-PC relay play remains open.
+
+Full QA passed on retry with 3,653 tests, both Node fixtures and the 9,000-step Blue Light match on the test floor. The first run failed the Friends rematch unready timing assertion during concurrent playback. No server code or test changed. Separate review remains open.

@@ -766,6 +766,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     const look = locker?.look() ?? loadPlayerCustomization();
     cartPreview.setColor(look.hex);
     cartPreview.setPattern(look.pattern);
+    locker?.showSamples();
     cartPreview.setUniform(look.uniform);
     cartPreview.setBasket(look.basketId);
     cartPreview.setSunglassesStyle(look.sunglassesStyle);

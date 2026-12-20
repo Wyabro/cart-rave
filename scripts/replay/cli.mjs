@@ -1,6 +1,7 @@
 import { createServer } from "vite";
 import { chromium } from "playwright";
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { resolve } from "node:path";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { execFileSync } from "node:child_process";
 import { generateRoomCode } from "../../shared/roomCodes.js";
@@ -40,11 +41,14 @@ if (
   request.limit > 20000
 )
   throw Error("Invalid step limit");
+// Parallel runs must not replace each other's optimized modules during boot.
+const cacheDir = mkdtempSync(resolve("node_modules/.vite-replay-"));
 const server = await createServer({
+  cacheDir,
+  optimizeDeps: { entries: ["index.html"] },
   server: {
     hmr: false,
     host: "127.0.0.1",
-    watch: null,
     port: 5278,
     open: false,
   },
@@ -53,6 +57,11 @@ const server = await createServer({
     {
       name: "replay-only",
       enforce: "pre",
+      config(config) {
+        // Vite skips null overrides when merging the project config. Disable
+        // file watching after that merge so captures and worktrees stay idle.
+        config.server.watch = null;
+      },
       transform(code, id) {
         if (!id.endsWith("/src/simulation.js")) return;
         if (!code.includes("export function runFixedPhysicsStep({"))
@@ -281,5 +290,6 @@ try {
 } finally {
   await browser?.close();
   await server.close();
+  rmSync(cacheDir, { recursive: true, force: true });
   await worker?.stop();
 }

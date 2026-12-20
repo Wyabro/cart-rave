@@ -240,3 +240,15 @@
   #cr-customize-screen .lk-turn button {min-height:32px}
   #cr-customize-cart-holder {inset:0 0 9%}
 }
+
+/* Keep all nine samples in view when space permits. Short viewports scroll. */
+.lk-scroll:has(> #cr-customize-pattern-row:not([hidden])) { container-type:size }
+#cr-customize-pattern-row { gap:8px; grid-template-columns:repeat(3,minmax(0,1fr)) }
+#cr-customize-screen #cr-customize-pattern-row button.cr-lk-item {
+  padding:3px; min-height:0; gap:3px; border-radius:3px;
+}
+#cr-customize-pattern-row canvas {
+  display:block; width:min(100%,clamp(64px,calc((100cqh - 16px) / 3 - 1.15em - 14px),180px));
+  aspect-ratio:1; height:auto;
+}
+#cr-customize-pattern-row .lk-lock { background:#181324; padding:3px; width:21px; height:23px; }
