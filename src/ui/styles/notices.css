@@ -107,6 +107,13 @@ html:root {
   @media (prefers-reduced-motion:reduce) {
     #hud .hud-toast,#cr-conn-toasts .cr-conn-toast,#cr-unlock-toast { transition:none }
   }
+  @media (orientation:landscape) and (max-height:540px) {
+    body:not(.victory-shot) #cr-conn-toasts {
+      left:auto; right:2vw; top:64px; bottom:auto; transform:none;
+      max-width:27vw; gap:3px;
+    }
+    #cr-conn-toasts .cr-conn-toast { min-width:0; padding:4px 7px; gap:5px; font-size:12px }
+  }
 }
 
 #cr-update-prompt {

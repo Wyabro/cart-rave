@@ -1,9 +1,9 @@
 #cr-cup-scene {
   margin: 0; padding: 0; border: 0; overflow: hidden;
   width: 100vw; height: 100dvh; max-width: none; max-height: none;
-  background: #06040f; color: #fffdf4; font: 700 15px/1.25 var(--mono, monospace);
+  background: var(--paper); color: var(--ink); font: 400 15px/1.25 var(--head);
 }
-#cr-cup-scene::backdrop { background: #06040f; }
+#cr-cup-scene::backdrop { background: var(--paper); }
 #cr-cup-scene video { width: 100%; height: 100%; object-fit: contain; }
 #cr-cup-scene .cs-slate[hidden], #cr-cup-scene[data-shot="identity"]::after { display: none; }
 #cr-cup-scene canvas, #cr-cup-scene::after {
@@ -16,30 +16,30 @@
 }
 #cr-cup-scene button, #cr-cup-scene .cs-title, #cr-cup-scene p { position: absolute; z-index: 1; }
 #cr-cup-scene button {
-  text-transform: uppercase; color: white; background: #0f0a1ec9;
-  padding: .75em 1em; border-radius: .45em; border: 1px solid #fff8;
+  text-transform: uppercase; color: var(--ink); background: #090910df;
+  padding: .75em 1em; border:0; border-bottom: 2px solid var(--action);
   cursor: pointer; top: 2%; right: 2vw; font: inherit; font-size: clamp(12px,1vw,18px);
 }
-#cr-cup-scene button small { margin: 0 .5em; color: #ffed50; }
-#cr-cup-scene button:hover, #cr-cup-scene button:focus-visible { outline: 2px solid #ffed50; }
+#cr-cup-scene button small { margin: 0 .5em; color: var(--color-cyan); }
+#cr-cup-scene button:hover, #cr-cup-scene button:focus-visible { outline: 2px solid var(--color-cyan); }
 #cr-cup-scene .cs-title {
-  bottom: 11%; left: 5%; max-width: 85%; transform: skew(-5deg);
-  font: 400 clamp(22px,4.5vw,9vh)/1 var(--display,Impact,sans-serif);
-  text-shadow: 2px 3px 0 #090513, 4px 5px 0 #090513;
-  border-left: .18em solid #ffed50; padding-left: .32em;
+  bottom: 11%; left: 5%; max-width: 85%;
+  font: 400 clamp(22px,4.5vw,9vh)/1 var(--head);
+  background:linear-gradient(90deg,#090910ef, #09091096); padding:.14em .42em;
+  border-left: .1em solid var(--action); padding-left: .32em;
 }
 #cr-cup-scene :is(.cs-title:empty, p:has(span:empty)) { display: none; }
 #cr-cup-scene .cs-slate {
   position: absolute; inset: 0; display: grid; place-content: center;
-  font: 400 clamp(30px,6vw,80px)/1 var(--display,Impact,sans-serif); color: #ffed50;
+  font: 400 clamp(30px,6vw,80px)/1 var(--head); color: var(--color-cyan);
 }
 #cr-cup-scene p {
   margin: 0; bottom: 3.25%; left: 50%; transform: translateX(-50%);
-  font-size: clamp(15px,1.65vw,30px); padding: .42em .85em;
+  font-family:var(--label); font-weight:600; font-size: clamp(15px,1.65vw,30px); padding: .42em .85em;
   line-height: 1.35; text-align: center;
-  width: max-content; max-width: min(87%, 56em); background: #090716ec;
+  width: max-content; max-width: min(87%, 56em); background: #090910ed;
 }
-#cr-cup-scene b { margin-right: .65em; color: #ffed50; font-size: .78em; letter-spacing: .06em; }
+#cr-cup-scene b { margin-right: .65em; color: var(--color-cyan); font-size: .78em; letter-spacing: .06em; }
 #cr-cup-scene[data-shot="refrigeration"] .cs-title,
 #cr-cup-scene[data-shot="manager"] .cs-title {
   top: 3%; bottom: auto; font-size: clamp(17px,3vw,6vh); max-width: 65%;

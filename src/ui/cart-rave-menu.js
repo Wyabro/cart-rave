@@ -27,7 +27,7 @@ import {
 import { isTouchDevice } from "../utils.js";
 import { getQualityTier } from "../utils/qualityMode.js";
 import { recordDiagEvent } from "../utils/diagnostics.js";
-import { settingsStore } from "../stores/settingsStore.js";
+import { settingsStore, TURN_MIN, TURN_STEP } from "../stores/settingsStore.js";
 import { DEFAULT_SOLO, normalizeDifficulty } from "../aiDifficulty.js";
 import { togglePostFx, applyQualityTier } from "./graphicsToggles.js";
 import { setAllAudioMuted, setMusicGainValue, setSfxSliderVolume, setVoiceSliderVolume } from "./audioControls.js";
@@ -333,10 +333,8 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   const challengesKickerEl = $("cr-challenges-kicker");
   const challengesScreen = $("cr-challenges-screen");
   const challengesDoneBtn = $("cr-challenges-done");
-  const challengesBackBtn = $("cr-challenges-back");
   const settingsScreen = $("cr-settings-screen");
   const settingsDoneBtn = $("cr-settings-done");
-  const settingsBackBtn = $("cr-settings-back");
   const howtoScreen = $("cr-howto-screen");
   const howtoDoneBtn = $("cr-howto-done");
   const howtoBackBtn = $("cr-howto-back");
@@ -1112,6 +1110,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     const clamped = Math.max(0, Math.min(howtoSlides.length - 1, idx));
     howtoSlideIndex = clamped;
     const last = clamped === howtoSlides.length - 1;
+    if (howtoDoneBtn) howtoDoneBtn.dataset.last = String(last);
     howtoSlides.forEach((slide, i) => { slide.hidden = i !== clamped; });
     if (howtoPosEl) howtoPosEl.textContent = `${clamped + 1} / ${howtoSlides.length}`;
     // * No wrap-around: this is a tutorial, and a 5 -> 1 jump reads as "there is more".
@@ -1414,15 +1413,50 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   function initChallengesScreen() {
     challengesDoneBtn?.addEventListener('click', closeChallengesScreen);
-    challengesBackBtn?.addEventListener('click', closeChallengesScreen);
     wireMenuPressFeedback(challengesDoneBtn);
-    wireMenuPressFeedback(challengesBackBtn);
   }
 
   // ─── Settings overlay screen ───────────────────────────────────────────────
 
   let rumblePoll;
+  function showControlOptions(open) {
+    const toggle = $("cr-control-switch");
+    if (!toggle) return;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.textContent = open ? "◂ CONTROL GUIDE" : "STEERING, CAMERA & PA ▸";
+    $("cr-settings-controls").hidden = open;
+    $("cr-control-options").hidden = !open;
+    if (!open) return;
+    const prefs = settingsStore.getState();
+    const turn = /** @type {HTMLInputElement} */ ($("cr-turn"));
+    turn.min = String(TURN_MIN);
+    turn.step = String(TURN_STEP);
+    turn.value = String(prefs.turnSensitivity);
+    turn.setAttribute("aria-valuetext", turn.value + "%");
+    $("cr-control-options").querySelector("output").textContent = turn.value + "%";
+    turn.oninput = () => {
+      prefs.setTurnSensitivity(turn.valueAsNumber);
+      showControlOptions(true);
+    };
+    turn.onkeydown = e => {
+      if (e.isTrusted || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+      if (e.key === "ArrowLeft") turn.stepDown();
+      else turn.stepUp();
+      turn.dispatchEvent(new Event("input"));
+    };
+    const bind = (id, enabled, set) => {
+      const btn = $(id);
+      btn.setAttribute("aria-pressed", String(enabled));
+      btn.onclick = () => { set(!enabled); showControlOptions(true); };
+    };
+    bind("cr-steady", prefs.steadyCamera, prefs.setSteadyCamera);
+    bind("cr-flashes", prefs.impactFlashesEnabled, prefs.setImpactFlashesEnabled);
+    bind("cr-voice", prefs.announcerVoiceEnabled, prefs.setAnnouncerVoiceEnabled);
+    bind("cr-callouts", prefs.announcerCalloutsEnabled, prefs.setAnnouncerCalloutsEnabled);
+  }
+
   function openSettingsScreen() {
+    showControlOptions(false);
     if (!settingsScreen) return;
     const phase = getRoundState().phase;
     if (phase === "running" || phase === "countdown") return;
@@ -1442,7 +1476,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     captureOverlayOpener();
     settingsScreen.style.display = 'flex';
     settingsScreen.setAttribute('aria-hidden', 'false');
-    settingsDoneBtn?.focus();
+    ($("cr-settings-vol-track") ?? settingsDoneBtn)?.focus();
     const panel = settingsScreen.querySelector('.cr-settings-panel');
     if (panel instanceof HTMLElement) {
       animateMenuReveal(panel, {
@@ -1669,10 +1703,9 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   function initSettingsScreen() {
+    $("cr-control-switch")?.addEventListener("click", () => showControlOptions($("cr-control-options").hidden));
     settingsDoneBtn?.addEventListener('click', closeSettingsScreen);
-    settingsBackBtn?.addEventListener('click', closeSettingsScreen);
     wireMenuPressFeedback(settingsDoneBtn);
-    wireMenuPressFeedback(settingsBackBtn);
     wireMenuPressFeedback(settingsRumbleBtn);
     if (settingsMuteBtn) {
       settingsMuteBtn.addEventListener('click', () => {
@@ -1905,7 +1938,9 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   // ─── Name editing ─────────────────────────────────────────────────────────
+  let nameBeforeEdit = "";
   function startNameEdit() {
+    nameBeforeEdit = state.name;
     nameInput.value = state.name;
     nameInput.style.display = '';
     nameDisplay.style.display = 'none';
@@ -1969,7 +2004,13 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   });
   nameInput.addEventListener('blur', finishNameEdit);
   nameInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') finishNameEdit();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      nameInput.value = nameBeforeEdit;
+      finishNameEdit();
+      $("cr-name-edit")?.focus();
+    } else if (e.key === 'Enter') finishNameEdit();
   });
   $("cr-join-code")?.addEventListener("cartrave:gamepad-activate", (event) => {
     event.preventDefault();
@@ -2351,7 +2392,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     // * room code like OATS3 or MILK2 (FRIENDS-JOIN-1). Arrows still leave the
     // * field via gamepadNav.
     const focused = document.activeElement;
-    if (focused === nameInput) return;
+    if (focused === nameInput || focused instanceof HTMLSelectElement) return;
     if (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) return;
     if (focused instanceof HTMLElement && focused.isContentEditable) return;
     // * MENU-ARROW-1: WASD and arrows belong to gamepadNav spatial focus.
@@ -2371,7 +2412,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   function initCommandList() {
     cmdButtons = Array.from(document.querySelectorAll("#cr-commandlist .cr-cmd"));
     cmdButtons.forEach((btn, idx) => {
-      btn.addEventListener("mouseenter", () => setMenuSelection(idx));
+      // Preview a command only on focus. Crossing the list must not replace the active rules.
       btn.addEventListener("focus", () => setMenuSelection(idx, { silent: true }));
     });
     $("cr-arena-prev")?.addEventListener("click", () => pageArena(-1));
@@ -2380,6 +2421,13 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     setMenuSelection(0, { silent: true });
     updateHintBar();
     initGamepadTextEntry();
+    const useMouse = e => {
+      if (e.pointerType !== "mouse" || getInputMode() !== "gamepad") return;
+      setInputMode("keyboard");
+      document.querySelectorAll(".gamepad-focused").forEach(el => el.classList.remove("gamepad-focused"));
+    };
+    window.addEventListener("pointerdown", useMouse, { passive: true });
+    window.addEventListener("pointermove", useMouse, { passive: true });
     updateScreenHints();
     onInputModeChange(() => {
       updateHintBar();

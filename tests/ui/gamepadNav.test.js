@@ -345,6 +345,64 @@ describe("controller-only menu feedback", () => {
 });
 
 describe("held controller menu navigation", () => {
+  it("keeps Up on the command list when Solo has focus", () => {
+    document.getElementById("play-btn").focus();
+    press(BTN.up);
+    expect(document.activeElement.id).toBe("customize-btn");
+  });
+
+  it("uses the first direction on the virtual keys and X to delete", () => {
+    openGamepadTextEntry({ title: "NAME", value: "AB", maxLength: 8, onSubmit: () => true });
+    press(BTN.right);
+    expect(document.activeElement.dataset.gamepadKeyboardKey).toBe("W");
+    press(2);
+    expect(document.getElementById("cr-gamepad-text-value").value).toBe("A");
+    press(BTN.b);
+  });
+
+  it("adjusts a Solo trial without leaving the selector", () => {
+    const select = document.createElement("select");
+    select.innerHTML = "<option>Standard</option><option>Trial</option>";
+    document.getElementById("cr-root").append(select);
+    const change = vi.fn();
+    select.onchange = change;
+    select.focus();
+    press(BTN.right);
+    expect(select.selectedIndex).toBe(1);
+    press(BTN.a);
+    expect(select.selectedIndex).toBe(0);
+    expect(change).toHaveBeenCalledTimes(2);
+    expect(document.activeElement).toBe(select);
+  });
+
+  it("repeats on custom paint and pages Locker stations without paging arenas", () => {
+    show("cr-customize-screen");
+    const locker = document.getElementById("cr-customize-screen");
+    locker.insertAdjacentHTML("beforeend", '<button data-station="locker" aria-pressed="true">Cart</button><button data-station="staff">Staff</button>');
+    const hue = document.getElementById("hue-slider");
+    hue.id = "cr-custom-hue-slider";
+    const repeat = [];
+    hue.onkeydown = e => repeat.push(e.repeat);
+    hue.focus();
+    padRef.pad = makePad([BTN.right]);
+    frame();
+    frame(310);
+    expect(repeat).toEqual([false, true]);
+    const arena = clickSpy("cr-arena-next");
+    press(BTN.rb);
+    expect(document.activeElement.dataset.station).toBe("staff");
+    expect(arena).not.toHaveBeenCalled();
+  });
+
+  it("never starts Solo with RB at the end of the guide", () => {
+    document.body.insertAdjacentHTML("beforeend", '<div id="cr-howto-screen" style="display:flex"><button id="cr-howto-done">Next</button></div>');
+    const page = clickSpy("cr-howto-done");
+    press(BTN.rb);
+    document.getElementById("cr-howto-done").dataset.last = "true";
+    press(BTN.rb);
+    expect(page).toHaveBeenCalledTimes(1);
+  });
+
   it("moves immediately, waits 300 ms, then repeats every 100 ms", () => {
     show("cr-settings-screen");
     press(BTN.down); // seed → BACK
