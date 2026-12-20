@@ -1,6 +1,7 @@
 import * as T from "three";
 import { getWebGpuTsl } from "../scene.js";
 import { getQualityTier } from "../utils/qualityMode.js";
+import { buildMarketRailway, buildMarketBasket } from "./checkoutProps.js";
 import { buildCheckoutTown } from "./checkoutTown.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
@@ -9,7 +10,6 @@ const INK = 0x244751;
 const RED = 0xb92542;
 const TEAL = 0x3d9c91;
 const GOLD = 0xe3a442;
-const PAPER = 0xebbb80;
 const SHOP_COLORS = [0xe4a38a, 0xf0cc70, 0x73bab2, 0xdb8696, 0x92a9c9];
 const SHOP_NAMES = ["BAKERY", "FRESH FRUIT", "DAIRY", "CORNER MARKET", "PANTRY"];
 
@@ -370,160 +370,12 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     }
   }
 
-  // The train circles the board behind the register on a toy railway.
-  const trackY = -3.15;
-  const trackRadius = 48;
-  mesh(art, new T.CylinderGeometry(48, 48, 1.1, 96, 1, true),
-    new T.MeshStandardMaterial({color:TEAL,side:T.DoubleSide}), 0, trackY - .86, 0);
-  const columns = new T.InstancedMesh(new T.CylinderGeometry(.74, 1.12, 7.8, 8), mat(cream), 32);
-  for (let i = 0; i < columns.count; i++) {
-    const a = i * Math.PI / 16;
-    columns.setMatrixAt(i, new T.Matrix4().makeTranslation(48*Math.cos(a), -8.22, 48*Math.sin(a)));
-  }
-  art.add(columns);
-  for (const r of [trackRadius - 1.3, trackRadius + 1.3]) {
-    const rail = mesh(art, new T.TorusGeometry(r, 0.13, 5, 96), mat(0x735b53), 0, trackY, 0);
-    rail.rotation.x = Math.PI / 2;
-  }
-  for (let i = 0; i < 64; i++) {
-    const angle = i * Math.PI / 32;
-    const tie = block(art, Math.cos(angle) * trackRadius, trackY - 0.2, Math.sin(angle) * trackRadius,
-      3.5, 0.2, 0.45, 0xb78362);
-    tie.rotation.y = -angle;
-    tie.userData.trackTie = true;
-  }
-  const engine = group(art, 0, trackY, 0);
-  engine.name = "checkout-engine";
-  block(engine, 0, 1.0, 0, 2.7, 1.2, 5.2, RED, 0.3);
-  block(engine, 0, 2.4, -1.05, 2.6, 2.8, 2.2, TEAL, 0.3);
-  block(engine, 0, 3.84, -1.05, 3, 0.39, 2.9, INK, 0.17);
-  mesh(engine, new T.CylinderGeometry(1.03, 1.03, 3.15, 16), mat(RED), 0, 2.13, 0.84).rotation.x = Math.PI / 2;
-  mesh(engine, new T.CylinderGeometry(0.43, 0.27, 1.57, 12), mat(INK), 0, 3.35, 1.68);
-  mesh(engine, new T.CylinderGeometry(.51, .52, .21, 12), mat(GOLD), 0, 4.12, 1.68);
-  mesh(engine, new T.CylinderGeometry(.55, .55, .27, 16),
-    new T.MeshBasicMaterial({color:0xffdf98}), 0, 2.13, 2.5).rotation.x = Math.PI/2;
-  for (const side of [-1,1]) {
-    block(engine, side*1.32, 2.66, -1.05, .12, 1.24, 1.35, GOLD, .05);
-    block(engine, side*1.4, 2.66, -1.05, .1, 1, 1.08, INK, .04);
-    block(engine, side*1.39, 1.34, 0, .1, .16, 4.88, GOLD);
-  }
-  const wagon = group(art, 0, trackY, 0);
-  wagon.userData.batchChildren = engine.userData.batchChildren = true;
-  block(wagon, 0, 1, 0, 2.9, 0.75, 4.8, TEAL, 0.22);
-  const berry = mesh(wagon, puffGeometry, mat(RED, 0.41), 0, 2.72, 0.15);
-  berry.scale.set(1.45, 1.56, 1.46);
-  const crown = mesh(wagon, puffGeometry, mat(0x548548), 0, 4.15, 0.15);
-  crown.scale.set(1.03, 0.29, 0.95);
-  for (let i = 0; i < 14; i++) {
-    const a = i * 2.399;
-    const y = 0.88 - i * 0.13;
-    const r = Math.sqrt(1 - y * y) * 1.44;
-    mesh(wagon, puffGeometry, mat(GOLD), Math.cos(a) * r, 2.72 + y * 1.56, 0.15 + Math.sin(a) * r)
-      .scale.set(0.09, 0.13, 0.09);
-  }
-  const wheel = new T.CylinderGeometry(0.66, 0.66, 0.23, 12);
-  for (const car of [engine, wagon]) {
-    for (const x of [-1.45, 1.45]) for (const z of [-1.55, 1.55]) {
-      mesh(car, wheel, mat(INK), x, 0.58, z).rotation.z = Math.PI / 2;
-    }
-  }
+  const train = buildMarketRailway(art);
+  const attachBasket = buildMarketBasket(texture, laneHalf + .37);
 
   function makeChute(parent) {
     const bag = group(parent, 0, -2.65, edge + 3.8);
-    const halfWidth = laneHalf + 0.37;
-    const depth = 3.78;
-    const sides = [];
-    const gussetMaterial = new T.MeshStandardMaterial({
-      color: 0xd49b68, side: T.DoubleSide, roughness: 0.92, flatShading: true,
-    });
-    const gussetGeometry = new T.BufferGeometry();
-    // Two facets fold inward along the centre crease. It opens as the paper reaches
-    // the rolled rim, with the widest pleat near the bottom fold.
-    gussetGeometry.setAttribute("position", new T.Float32BufferAttribute([
-      0, 0, -depth, -0.15, -0.035, 0, 0, 0, depth,
-      0, -3.05, -depth, -0.82, -3.4, 0, 0, -3.35, depth,
-      0, -6.8, -depth, -0.53, -6.64, 0, 0, -6.8, depth,
-    ], 3));
-    gussetGeometry.setIndex([0, 3, 1, 1, 3, 4, 1, 4, 5, 1, 5, 2, 3, 6, 4, 4, 6, 7, 4, 7, 8, 4, 8, 5]);
-    gussetGeometry.computeVertexNormals();
-    for (const side of [-1, 1]) {
-      const front = group(bag, 0, 0, side * depth);
-      // * The lane-side rim rides lower than the far one, so the approach looks over it into
-      // * the mouth instead of at a closed cream wall.
-      const near = side < 0;
-      front.rotation.x = near ? 0.04 : 0.09;
-      const top = near ? -1.55 : 0;
-      block(front, 0, (top - 6.8) / 2, 0, halfWidth * 2, 6.8 + top, 0.21, PAPER, 0.09).userData.wrapper = true;
-      block(front, 0, top - 0.16, 0, halfWidth * 2 + 0.06, 0.4, 0.47, cream, 0.17);
-      sides.push(front);
-      const panel = group(bag, side * halfWidth, 0, 0);
-      panel.rotation.z = -side * 0.105;
-      mesh(panel, gussetGeometry, gussetMaterial, 0, 0, 0).scale.x = side;
-      block(panel, 0, -0.16, 0, 0.42, 0.39, depth * 2, cream, 0.15);
-    }
-    const stamp = texture(320, 192, ctx => {
-      ellipse(ctx, 160, 96, 153, 88, "#e7b27b");
-      ellipse(ctx, 160, 96, 147, 82, "#a34848");
-      // * The store mascot is the same cherry register as the hero object: brass bell,
-      // * ivory keys, and a smile in the number window. It stays readable on a moving bag.
-      ctx.fillStyle = "#e3a442";
-      ctx.beginPath();
-      ctx.arc(160, 48, 18, Math.PI, 0);
-      ctx.fill();
-      ctx.fillRect(140, 47, 40, 5);
-      ctx.fillStyle = "#ffebbf";
-      ctx.beginPath();
-      ctx.roundRect(91, 56, 138, 88, 17);
-      ctx.fill();
-      ctx.fillStyle = "#b92542";
-      ctx.beginPath();
-      ctx.roundRect(98, 60, 124, 76, 13);
-      ctx.fill();
-      ctx.fillStyle = "#244751";
-      ctx.beginPath();
-      ctx.roundRect(111, 68, 98, 43, 8);
-      ctx.fill();
-      ellipse(ctx, 139, 84, 5, 7, "#ffebbf");
-      ellipse(ctx, 181, 84, 5, 7, "#ffebbf");
-      ctx.strokeStyle = "#ffebbf";
-      ctx.lineWidth = 5;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.arc(160, 87, 22, 0.22, Math.PI - 0.22);
-      ctx.stroke();
-      for (let key = 0; key < 5; key++) {
-        ctx.fillStyle = "#ffe6af";
-        ctx.beginPath();
-        ctx.roundRect(112 + key * 20, 119, 14, 9, 3);
-        ctx.fill();
-      }
-      print(ctx, "THANK YOU", 160, 166, 24, "#ffebbf");
-    });
-    label(sides[1], 0, -3.2, 0.12, 6, 3.6, stamp.map);
-    const innerStamp = label(sides[1], 0, -2.95, -0.121, 4.6, 2.76, stamp.map);
-    innerStamp.rotation.y = Math.PI;
-    block(bag, 0, -6.75, 0, halfWidth * 1.8, 0.3, depth * 1.8, 0xa87349);
-    // * The mouth has to read as a hole from the approach, not as a cream tray. The paper
-    // * panels are single-sided (culled from inside), so the throat is an explicit dark floor
-    // * set just under the lip: every angle that can see over the rim now sees darkness, and
-    // * the outbound mouth light sits on it.
-    // * Unlit on purpose: nothing bounces inside a paper bag, and a lit surface read as a tan
-    // * tray rather than a hole no matter how dark the colour was.
-    const liner = new T.MeshBasicMaterial({ color: 0x2f2016 });
-    const throat = mesh(bag, new T.PlaneGeometry(halfWidth * 1.84, depth * 1.84), liner, 0, -0.72, 0);
-    throat.rotation.x = -Math.PI / 2;
-    for (const side of [-1, 1]) {
-      const wall = mesh(bag, new T.PlaneGeometry(depth * 1.84, 3.5), liner, side * (halfWidth - 0.18), -2.4, 0);
-      wall.rotation.y = -side * Math.PI / 2;
-      const end = mesh(bag, new T.PlaneGeometry(halfWidth * 1.84, 3.5), liner, 0, -2.4, side * (depth - 0.15));
-      end.rotation.y = side > 0 ? Math.PI : 0;
-    }
-    // * Outbound bags light their own mouth from under the lip — machine step 4 has to be
-    // * readable without sound, and this is the only cue that sits where the danger is.
-    const mouthLight = mesh(bag, new T.PlaneGeometry(halfWidth * 1.62, depth * 1.62),
-      new T.MeshBasicMaterial({ color: 0xffa93f, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }),
-      0, -0.62, 0);
-    mouthLight.rotation.x = -Math.PI / 2;
+    const mouthLight = attachBasket(bag);
 
     // * The black rubber curls over the roller and disappears into the counter. Kept below
     // * the deck line on purpose: nothing may read as a raised trim that could catch a wheel.
@@ -737,15 +589,9 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     return { beam, glow };
   }
 
-  function positionTrainCar(car, angle) {
-    car.position.set(trackRadius * Math.cos(angle), trackY, trackRadius * Math.sin(angle));
-    car.rotation.y = -angle;
-  }
   function update(ms, reducedMotion) {
     town.update(ms, reducedMotion);
-    const phase = reducedMotion ? 1.2 : ms * 0.00017 + 1.2;
-    positionTrainCar(engine, phase);
-    positionTrainCar(wagon, phase - 0.119);
+    train.update(ms, reducedMotion);
     // * Drums advance about once a second — a canvas redraw per frame would cost more than
     // * the whole town does.
     const step = ms < displayUntil ? -1 : Math.floor(ms / 900);
@@ -796,7 +642,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     update, makeChute, buildRegister, buildScanner, ringUp, resetReceipt,
     disposeTextures: () => {
       town.dispose();
-      columns.dispose();
+      train.dispose();
       textures.forEach(map => map.dispose());
     },
   };

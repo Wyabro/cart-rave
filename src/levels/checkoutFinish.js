@@ -242,13 +242,12 @@ export function finishCheckout(root, lanes, tsl = null) {
     // their own parent space so the train and rollers can move as before.
     const local = obj.parent?.userData.batchChildren;
     if(local || obj.userData.townDetail || obj.parent?.userData.townDetail ||
-      obj.userData.trackTie || (obj.parent?.userData.shopHeight && !obj.userData.facade)){
+      (obj.parent?.userData.shopHeight && !obj.userData.facade)){
       const key=(local ? obj.parent.id : root.id)+":"+obj.geometry.id+":"+obj.material.id;
       if(!repeats.has(key))repeats.set(key,[]);
       repeats.get(key).push(obj);
     }
     const m=obj.material;
-    if(obj.userData.wrapper)finish(obj,{map:kraft,roughness:.91,bumpMap:economy?null:kraft,bumpScale:.024});
     if(obj.userData.rail)finish(obj,{map:steel,color:new T.Color(0xffffff),roughness:.29,metalness:.42});
     if(obj.userData.enamel)finish(obj,{roughness:.19,metalness:.17,envMapIntensity:1.35});
     if(obj.userData.facade)finish(obj,{map:paint,roughness:.49});
@@ -287,7 +286,7 @@ export function finishCheckout(root, lanes, tsl = null) {
     const first=parts[0];
     const group=own(new T.InstancedMesh(first.geometry,first.material,parts.length));
     const parent = first.parent.userData.batchChildren ? first.parent : root;
-    group.name=first.userData.trackTie?"checkout-ties":first.parent.userData.shopHeight?"checkout-shop":"checkout-detail";
+    group.name=first.parent.userData.shopHeight?"checkout-shop":"checkout-detail";
     parts.forEach((part,i)=>{
       part.updateMatrix();
       if(parent === root) part.parent.updateMatrix();

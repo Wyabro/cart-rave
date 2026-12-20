@@ -21,6 +21,40 @@ import { CONFIG } from "../../src/config.js";
 import * as GameState from "../../src/stores/gameStore.js";
 import { runFixedPhysicsStep, setLevelHazards } from "../../src/simulation.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
+import { buildMarketRailway } from "../../src/levels/checkoutProps.js";
+
+describe("Checkout railway", () => {
+  it("keeps the wheels on the rails and parks all moving parts with reduced motion", () => {
+    const art = new THREE.Group();
+    const railway = buildMarketRailway(art);
+    const car = art.getObjectByName("checkout-engine");
+    const wagon = art.getObjectByName("checkout-wagon");
+    const rods = art.getObjectByName("checkout-rods");
+    const wheels = art.getObjectsByProperty("name", "checkout-wheel");
+    const snapshot = () => [car, wagon, rods, ...wheels].map(obj => {
+      obj.updateMatrix();
+      return obj.matrix.toArray();
+    });
+    try {
+      railway.update(0, false);
+      expect(wheels).toHaveLength(8);
+      const angle = wheels[0].rotation.x;
+      railway.update(1000, false);
+      for (const wheel of wheels) {
+        expect((wheel.rotation.x - angle) * wheel.position.y).toBeCloseTo(48 * .17);
+        const pos = wheel.getWorldPosition(new THREE.Vector3());
+        expect(Math.abs(Math.hypot(pos.x,pos.z)-48)).toBeCloseTo(1.34, 1);
+      }
+      railway.update(2000, true);
+      const parked = snapshot();
+      railway.update(7000, true);
+      expect(snapshot()).toEqual(parked);
+    } finally {
+      railway.dispose();
+      art.traverse(obj => { obj.geometry?.dispose(); obj.material?.dispose(); });
+    }
+  });
+});
 
 // * The belt is the only arithmetic in level 6 that fails silently. `checkoutPhase` is a
 // * hand-integrated speed curve: each reversal brakes for a second, accelerates back, and the
@@ -269,10 +303,19 @@ describe("multiplayer belt sync & surface gating", () => {
 
     try {
       const ties = hostScene.getObjectByName("checkout-ties");
-      expect(ties.count).toBe(64);
+      expect(ties.count).toBe(128);
       const transform = new THREE.Matrix4();
-      ties.getMatrixAt(16, transform);
+      ties.getMatrixAt(32, transform);
       expect(transform.elements[14]).toBeCloseTo(48);
+      const piers = hostScene.getObjectByName("checkout-piers");
+      expect(piers.count).toBe(32);
+      const baskets = hostScene.getObjectsByProperty("name", "checkout-basket");
+      expect(baskets).toHaveLength(4);
+      expect(new Set(baskets.map(b => b.geometry)).size).toBe(1);
+      const wheels = hostScene.getObjectsByProperty("name", "checkout-wheel");
+      expect(wheels).toHaveLength(8);
+      const engine = hostScene.getObjectByName("checkout-engine");
+      const wheelAngle = wheels[0].rotation.x;
       expect(hostScene.getObjectByName("checkout-shop").isInstancedMesh).toBe(true);
       expect(hostScene.getObjectByName("checkout-topiary").count).toBe(14);
       expect(hostScene.getObjectsByProperty("name", "checkout-fascia")).toHaveLength(7);
@@ -304,6 +347,8 @@ describe("multiplayer belt sync & surface gating", () => {
       hostLevel.update();
       expect(lit().map(l => l.count)).toEqual([16,16,16,16]);
       expect(sign.visible).toBe(true);
+      expect(Math.hypot(engine.position.x,engine.position.z)).toBeCloseTo(48);
+      expect(wheels[0].rotation.x).not.toBe(wheelAngle);
       expect(sign.material.opacity).toBe(1);
       const display = hostScene.getObjectByName("checkout-price");
       expect(sign.getWorldPosition(new THREE.Vector3()).z).toBeGreaterThan(display.getWorldPosition(new THREE.Vector3()).z);

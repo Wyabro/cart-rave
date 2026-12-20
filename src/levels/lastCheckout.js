@@ -515,7 +515,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
       roller.rotation.x = shift / 0.68;
       // * Only the lane the machine is feeding into a bag lights its mouth: that is the one
       // * cue that sits where the danger is, and it is readable with the sound off.
-      const mouthTarget = pointsOutward ? 0.40 : 0;
+      const mouthTarget = pointsOutward ? 1 : .16;
       lane.mouth += (mouthTarget - lane.mouth) * (1 - Math.exp(-MOUTH_DAMP_RATE * dt));
       mouthLight.material.opacity = lane.mouth;
       const pop = Math.min(1, (now - lane.bagHitAt) / 570);
