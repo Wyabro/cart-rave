@@ -42,6 +42,7 @@ const GROUPS = [
       ["driving.reverseMaxSpeed", "Reverse cap (m/s)", 0, 20, 0.5],
       ["driving.tankYawRate", "In-place turn (rad/s)", 1, 12, 0.1],
       ["driving.yawResponsiveness", "Turn snappiness", 4, 50, 1],
+      ["driving.maxLateralDecel", "Side skid braking (m/s²)", 30, 150, 1],
       ["driving.lateralGrip", "Lateral grip", 4, 45, 0.5],
       ["driving.driftGripFactor", "Drift grip ×", 0, 1, 0.01],
       ["driving.extraYawDamping", "Straight-line damping", 0, 30, 0.5],
@@ -69,6 +70,7 @@ const GROUPS = [
       ["ramming.minSpeed", "Min speed to score (m/s)", 0, 4, 0.05],
       ["ramming.alignmentDotMin", "Aim cone (dot, lower=wider)", -0.2, 0.8, 0.01],
       ["ramming.boostImpulseMultiplier", "Nitro ram ×", 1, 5, 0.05],
+      ["ramming.tipTorqueScale", "Side ram tilt ×", 0, 1, 0.05],
       ["ramming.spreadSteps", "Impulse spread (frames)", 1, 8, 1],
       // * HIT-FEEL-1 — feel knobs (not knockback). Live via CONFIG.ramming.fx.
       ["ramming.fx.shakeMinIntensity", "Rumble gate (normal)", 0, 1, 0.01],

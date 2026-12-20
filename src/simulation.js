@@ -846,6 +846,14 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
     if (cart.driftUntilMs > nowMs && axis.turn * cart.driftDodgeSign > 0 && vRight * axis.turn < 0)
       dvRight *= THREE.MathUtils.smoothstep(nowMs - cart.driftHopSeen, 65, 145);
   }
+  // Keep normal grip during forward driving, drift hops and nitro. Blend back to
+  // full grip at both ends so extreme launches still brake quickly.
+  const slip = Math.abs(vRight);
+  if (!slide && !nitroActive && !cart.hopAwaitingLand && slip > 8 && slip > Math.abs(vForward)) {
+    const limit = CONFIG.driving.maxLateralDecel * dtFixed;
+    const mix = THREE.MathUtils.smoothstep(slip, 8, 12) * (1 - THREE.MathUtils.smoothstep(slip, 20, 32));
+    dvRight += mix * (clamp(dvRight, -limit, limit) - dvRight);
+  }
   const gripMag = mass * dvRight;
   _impulse.x = _right.x * gripMag;
   _impulse.y = _right.y * gripMag;
@@ -1581,10 +1589,13 @@ export function applyRammingImpulse(rammer, victim, rammerState, victimState, ca
       // there must not invent knockback that the next host snapshot reverses.
       // Keep immediate contact effects above; only the host applies the force.
       if (isHost) {
+        // Approximate the yaw moment from the rammer offset. Center hits cancel.
+        const moment = (rp.z - vp.z) * impulse.x - (rp.x - vp.x) * impulse.z;
         if (!victim.pendingRam) {
-          victim.pendingRam = { impulse, remainingSteps: steps, totalSteps: steps };
+          victim.pendingRam = { impulse, moment, remainingSteps: steps, totalSteps: steps };
         } else {
           const appliedFraction = 1 - (victim.pendingRam.remainingSteps / victim.pendingRam.totalSteps);
+          victim.pendingRam.moment = (victim.pendingRam.moment ?? 0) * (1 - appliedFraction) + moment;
           victim.pendingRam.impulse.x = (victim.pendingRam.impulse.x * (1 - appliedFraction)) + impulse.x;
           victim.pendingRam.impulse.y = (victim.pendingRam.impulse.y * (1 - appliedFraction)) + impulse.y;
           victim.pendingRam.impulse.z = (victim.pendingRam.impulse.z * (1 - appliedFraction)) + impulse.z;
@@ -5719,6 +5730,23 @@ export function runFixedPhysicsStep({
     _pendingRamStepImpulse.z *= scale;
     if (isHost && scale < 1) startCenterRecovery(cart, before, mass, _pendingRamStepImpulse);
     cart.body.applyImpulse(_pendingRamStepImpulse, true);
+    // The solver can already roll the cart on contact. Avoid adding a second tip.
+    if (isHost && CONFIG.ramming.tipTorqueScale > 0 && Math.abs(before.y) < 1.5
+      && cart.body.rotation && cart.body.applyTorqueImpulse && cart.body.angvel) {
+      const angular = cart.body.angvel();
+      setPlanarBasisFromRotation(cart.body.rotation(), _forward, _right);
+      const side = (_right.x * impulse.x + _right.z * impulse.z) * scale / mass;
+      const strength = THREE.MathUtils.smoothstep(Math.abs(side), 8, 20);
+      if (strength > 0 && Math.hypot(angular.x, angular.z) < 0.5) {
+        const amount = strength * CONFIG.ramming.tipTorqueScale * mass / denom;
+        const roll = Math.sign(side) * amount * 2.5;
+        const offset = (cart.pendingRam.moment ?? 0) / Math.hypot(impulse.x, impulse.z);
+        _torqueImpulse.x = _forward.x * roll;
+        _torqueImpulse.z = _forward.z * roll;
+        _torqueImpulse.y = clamp(offset, -1, 1) * amount;
+        cart.body.applyTorqueImpulse(_torqueImpulse, true);
+      }
+    }
     cart.pendingRam.remainingSteps--;
     // * Massive hit spills groceries even if the cart stays upright.
     if (
