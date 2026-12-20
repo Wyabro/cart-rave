@@ -1,3 +1,4 @@
+import { createStoreCasters } from "./storeCasters.js";
 import { limitMirrorRows } from "./mirrorRows.js";
 // GFX-16. Visuals only. Use the original cut floor for both spill and reflection.
 import { createPaperBursts } from "../effects/paperBursts.js";
@@ -146,7 +147,7 @@ export function buildStoreTileTexture(){
 
 // The mirror clips everything below the tile plane. Avoid submitting the
 // shafts and pit, and stop drawing fallen carts only after the last part clears.
-function storeMirrorPass(belowFloor) {
+function storeMirrorPass(belowFloor, casters) {
   const hidden = [];
   const bounds = new T.Box3();
   function hide(object) {
@@ -154,7 +155,7 @@ function storeMirrorPass(belowFloor) {
     hidden.push(object);
     object.visible = false;
   }
-  return (scene, render) => {
+  return (scene, camera, render) => {
     const auto = scene.matrixWorldAutoUpdate;
     try {
       // The main view has already updated the transforms, including wheel roll.
@@ -164,8 +165,10 @@ function storeMirrorPass(belowFloor) {
         if (!cart.visible || !cart.userData.isRaveGltf || cart.matrixWorld.elements[13] >= 0) continue;
         if (bounds.setFromObject(cart).max.y < 0) hide(cart);
       }
+      casters.begin(camera);
       return render();
     } finally {
+      casters.end();
       for (const object of hidden) object.visible = true;
       hidden.length = 0;
       scene.matrixWorldAutoUpdate = auto;
@@ -173,8 +176,8 @@ function storeMirrorPass(belowFloor) {
   };
 }
 
-function reflection(floor,tsl,belowFloor){
-  const pass = storeMirrorPass(belowFloor);
+function reflection(floor,tsl,belowFloor,casters){
+  const pass = storeMirrorPass(belowFloor, casters);
   const geo=floor.geometry.clone().rotateX(Math.PI/2);
   if(tsl) {
     const mirror = tsl.createStoreReflection(geo,pass);
@@ -195,7 +198,7 @@ function reflection(floor,tsl,belowFloor){
   Object.assign(mirror.material,{transparent:true,depthWrite:false,blending:T.AdditiveBlending});
   const render = mirror.onBeforeRender.bind(mirror);
   mirror.onBeforeRender = (renderer, scene, camera, geometry, material, group) =>
-    pass(scene, () => render(renderer, scene, camera, geometry, material, group));
+    pass(scene, camera, () => render(renderer, scene, camera, geometry, material, group));
   return limitMirrorRows(mirror,() => mirror.getRenderTarget(),false,.009);
 }
 
@@ -379,7 +382,7 @@ export function createStoreEffects(scene,floor,grid,tsl){
   }
   scene.addEventListener("store-impact",onImpact);
   const motion=window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  let airFx,mirror,previous;
+  let airFx,mirror,previous,casters;
   let extras=false;
   scene.add(lights.group,paper.group);
   function releaseMirror(){
@@ -387,13 +390,15 @@ export function createStoreEffects(scene,floor,grid,tsl){
     mirror.removeFromParent();
     mirror.geometry.dispose();
     mirror.dispose();
+    casters.dispose();
     mirror=null;
   }
   return {
     applyQualityTier(knobs){
       extras=knobs.skyExtras;
       if(knobs.reflector && !mirror){
-        mirror=reflection(floor,tsl,grid.belowFloor ?? []);
+        casters=createStoreCasters(scene);
+        mirror=reflection(floor,tsl,grid.belowFloor ?? [],casters);
         mirror.name="store-reflection";
         scene.add(mirror);
       }else if(!knobs.reflector) releaseMirror();
