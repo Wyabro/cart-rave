@@ -274,6 +274,17 @@ describe("multiplayer belt sync & surface gating", () => {
       ties.getMatrixAt(16, transform);
       expect(transform.elements[14]).toBeCloseTo(48);
       expect(hostScene.getObjectByName("checkout-shop").isInstancedMesh).toBe(true);
+      const sign = hostScene.getObjectByName("checkout-final-sale");
+      const now = vi.spyOn(performance, "now");
+      now.mockReturnValue(startedAtMs + (FINAL + 4) * 1000 - performance.timeOrigin);
+      hostLevel.update();
+      expect(sign.visible).toBe(true);
+      expect(sign.material.opacity).toBe(1);
+      expect(sign.position.z).toBeGreaterThan(-40 + .53);
+      now.mockReturnValue(startedAtMs + 1000 - performance.timeOrigin);
+      hostLevel.update();
+      expect(sign.visible).toBe(false);
+      now.mockRestore();
       const cart = makeFakeCart(1, 14, 0);
       groundedCarts.add(cart.collider);
 

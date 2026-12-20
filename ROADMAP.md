@@ -191,6 +191,11 @@ Test three independent switches against the unchanged warehouse. Capture A, B, C
 - **Receipt storm.** Wyatt approved both art passes for local integration. See [GFX-19 checks](docs/planning/gfx19-integration.md). Keep the preview out of rotation. Test curling receipts on major impacts, drifting coupons, paper bags and small packaging fragments.
 - Study paper, fabric, ink and halftone dots. Add cardboard fibers, print imperfections, painted storefronts, enamel signs and glass in `lastCheckout.js` and `lastCheckoutArt.js`. Preserve cream, teal, red and gold. Keep belt direction, seams and stationary tiles clear.
 
+##### GFX-21 The Last Checkout visual parity
+
+- [x] Complete the [local art waves and Shift Cup test](docs/planning/checkout-parity.md). Preserve the Solo preview and the existing campaign schedule.
+- [ ] Review the moving belts and Final Sale on a second PC. Before scheduling a campaign round, give Checkout its own arena ID, schedule name and travel title. Keep it out of public rotation.
+
 ##### Arena graphics checks
 
 Proposed limits apply to the combined extra GPU time per frame against the same route with upgrades off. Measure them before adoption. The overall frame rate target still applies.

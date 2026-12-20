@@ -80,7 +80,7 @@ export function finishCheckout(root, lanes) {
     }
     for(let i=1;i<5;i++){
       const d=i*204.8;
-      for(const [width,color] of [[10,"#ac9900"],[6,"#76b800"],[3,"#26fa00"]]){
+      for(const [width,color] of /** @type {const} */ ([[10,"#ac9900"],[6,"#76b800"],[3,"#26fa00"]])){
         c.fillStyle=color;
         c.fillRect(d-width/2,0,width,1024);c.fillRect(0,d-width/2,1024,width);
       }

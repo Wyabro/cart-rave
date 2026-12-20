@@ -281,18 +281,24 @@ export function initLastCheckout(scene, world, config, options = {}) {
   signCanvas.width = 512;
   signCanvas.height = 96;
   const signContext = signCanvas.getContext("2d");
-  signContext.font = "bold 64px sans-serif";
+  signContext.fillStyle = "#192f35";
+  signContext.fillRect(0, 0, signCanvas.width, signCanvas.height);
+  signContext.font = "bold 56px sans-serif";
   signContext.textAlign = "center";
   signContext.textBaseline = "middle";
   signContext.fillStyle = "#ffbc43";
-  signContext.fillText("FINAL SALE", 256, 50);
+  // The keys cover the lower part of the glass from the driving camera.
+  signContext.fillText("FINAL SALE", 256, 33);
   const signTexture = new T.CanvasTexture(signCanvas);
   signTexture.colorSpace = T.SRGBColorSpace;
   const signMaterial = new T.MeshBasicMaterial({
     map: signTexture, transparent: true, depthWrite: false, toneMapped: false,
   });
   const sign = new T.Mesh(new T.PlaneGeometry(12.8, 2.4), signMaterial);
-  sign.position.set(0, 3.5, registerZ + 0.53);
+  // The register drums sit at +0.53. Keep the closing message above them.
+  sign.position.set(0, 3.5, registerZ + 0.60);
+  sign.name = "checkout-final-sale";
+  sign.renderOrder = 2;
   root.add(sign);
   const bell = new T.Group();
   bell.position.set(0, 5.4, registerZ + 0.3);
@@ -499,8 +505,9 @@ export function initLastCheckout(scene, world, config, options = {}) {
       });
     });
     sign.visible = phase.endgame;
-    signMaterial.opacity = motion?.matches || settingsStore.getState().impactFlashesEnabled === false
-      ? 1 : 0.72 + 0.28 * Math.cos((seconds - finalSaleStartSeconds(roundDurationMs())) * Math.PI * 2);
+    // Keep the backing opaque so the scrolling numbers never bleed through.
+    signMaterial.color.setScalar(motion?.matches || settingsStore.getState().impactFlashesEnabled === false
+      ? 1 : .91 + .09 * Math.cos((seconds - finalSaleStartSeconds(roundDurationMs())) * Math.PI * 2));
   }
   update();
 
