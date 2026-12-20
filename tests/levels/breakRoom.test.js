@@ -11,14 +11,17 @@ function meshData(scene) {
 }
 
 describe("Employee break room", () => {
-  it("hides the full overhead rig for the driving camera and restores it on exit", () => {
+  it("keeps the overhead ceiling and fluorescents visible in Free Drive and on exit", () => {
     const room = buildBreakRoom();
     const ceiling = room.scene.getObjectByName("Ceiling");
     expect(ceiling.visible).toBe(true);
     room.setDriving(true);
-    expect(ceiling.visible).toBe(false);
+    expect(ceiling.visible).toBe(true);
     room.setDriving(false);
     expect(ceiling.visible).toBe(true);
+    const hemi = room.scene.children.find(child => child.isHemisphereLight);
+    expect(hemi.intensity).toBeCloseTo(1.05, 2);
+    expect(room.scene.background.getHex()).toBe(0x141528);
     room.dispose();
   });
 

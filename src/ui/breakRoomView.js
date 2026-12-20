@@ -163,7 +163,12 @@ export function createBreakRoomView(canvas, progress, actions) {
       updateCartVisuals(player.cart, velocity, dt, elapsed * 1000);
       player.actor.update(dt, elapsed, "idle");
     }
-    gary?.actor.update(dt, elapsed, "idle");
+    if (gary) {
+      const mini = drive.mini;
+      gary.hub.position.set(mini.x, .01 + mini.y, mini.z);
+      gary.hub.rotation.y = mini.yaw;
+      gary.actor.update(dt, elapsed, "idle");
+    }
     room.update(dt, elapsed);
 
     const shift = anchors[selected] || 0;
@@ -173,17 +178,17 @@ export function createBreakRoomView(canvas, progress, actions) {
     // Move the camera a short distance on focus. Activating a control skips travel.
     const follow = driving ? (camera.aspect < 1 ? .9 : .46) : 0;
     const x = driving ? state.x * follow : shift * .065;
-    const z = driving ? 10.7 + state.z * .66 : 10.5 + narrow * 5.15;
-    const y = driving ? 7.75 : 4.1 + Math.min(.7, narrow * .6);
+    const z = driving ? 10.9 + state.z * .66 + portrait * 1.3 : 10.5 + narrow * 5.15;
+    const y = driving ? 4.85 : 4.1 + Math.min(.38, narrow * .4);
     const tx = driving ? state.x * follow : shift * (.057 + portrait * .34);
     const tz = driving ? state.z * .67 - .65 : -2.5;
     pose.x += (x - pose.x) * lerp;
     pose.y += (y - pose.y) * lerp;
     pose.z += (z - pose.z) * lerp;
     pose.tx += (tx - pose.tx) * lerp;
-    pose.ty += ((driving ? .52 : 1.25 - portrait * 1.22) - pose.ty) * lerp;
+    pose.ty += ((driving ? .85 : 1.25 - portrait * 1.22) - pose.ty) * lerp;
     pose.tz += (tz - pose.tz) * lerp;
-    pose.fov += ((driving ? 54 : 46) - pose.fov) * lerp;
+    pose.fov += ((driving ? 55 + portrait * 6 : 46) - pose.fov) * lerp;
     camera.position.set(pose.x, pose.y, pose.z);
     camera.lookAt(target.set(pose.tx, pose.ty, pose.tz));
     camera.fov = pose.fov;
@@ -197,7 +202,7 @@ export function createBreakRoomView(canvas, progress, actions) {
     focus(id) { selected = id; },
     drive(on) {
       driving = on;
-      room.setDriving(on);
+      room.setDriving();
       controls.clear();
       if (!on) {
         drive.dispose();

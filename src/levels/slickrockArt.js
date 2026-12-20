@@ -33,18 +33,20 @@ const AERIAL_PERSPECTIVE = `
     float scatter = 1.0 - exp(-(d * air * ${SLICKROCK_AERIAL.linear.toFixed(5)}
       + pow(d * air * ${SLICKROCK_AERIAL.quad.toFixed(5)}, 2.0)));
     vec3 ray = normalize(p - cameraPosition + vec3(0.0, 0.001, 0.0));
-    vec3 highHaze = mix(vec3(0.49, 0.60, 0.70), vec3(0.35, 0.49, 0.64),
+    vec3 highHaze = mix(vec3(0.42, 0.55, 0.68), vec3(0.32, 0.46, 0.62),
       smoothstep(0.0, 0.55, ray.y));
     vec3 gorgeHaze = vec3(0.61, 0.42, 0.29);
     vec3 hazed = mix(color, mix(highHaze, gorgeHaze, dust * 0.85), scatter);
     // Retain the silhouettes of the last mesas inside the 600 m far plane.
     hazed = mix(hazed, desertSkyGradient(ray), smoothstep(460.0, 595.0, dist) * 0.16);
-    float valley = 1.0 - smoothstep(-75.,25.,p.y);
-    float glint = pow(max(0.,dot(ray,normalize(vec3(-58.,56.,46.)))),6.);
-    float layer = smoothstep(115.,385.,dist)*(.22+.09*glint)
-      + .14*valley*smoothstep(75.,215.,dist);
-    vec3 veil = mix(vec3(.34,.46,.61),vec3(.69,.42,.28),valley*.69+.29*glint);
-    return mix(hazed,veil,layer*.70);
+    float valley = 1.0 - smoothstep(-75.0, 25.0, p.y);
+    float deepGorge = 1.0 - smoothstep(-135.0, -90.0, p.y);
+    float glint = pow(max(0.0, dot(ray, normalize(vec3(-58.0, 56.0, 46.0)))), 6.0);
+    float layer = smoothstep(115.0, 385.0, dist) * (0.22 + 0.09 * glint)
+      + 0.14 * valley * smoothstep(75.0, 215.0, dist);
+    vec3 midVeil = mix(vec3(0.32, 0.46, 0.62), vec3(0.56, 0.54, 0.54), valley * 0.55 + 0.25 * glint);
+    vec3 veil = mix(midVeil, vec3(0.64, 0.44, 0.31), deepGorge * 0.55);
+    return mix(hazed, veil, layer * 0.42);
   }
 `;
 
@@ -108,14 +110,14 @@ export function distantSilhouette(kind, { height: h, radius: r, rand }) {
     case 1: // Blade-fin cluster: narrow and tall, with a stepped spur on one flank.
       return {
         rows: [at(0, 1.10), at(0.18, 0.86), at(0.52, 0.62), at(0.56, 0.68), at(0.90, 0.42), at(1, 0.30)],
-        stretchZ: 0.34 + rand() * 0.16,
+        stretchZ: 0.52 + rand() * 0.16,
         flute: 0.24,
         crestRelief,
       };
     case 2: // Stepped bench: wide, two ledges, a hard shoulder break partway up.
       return {
         rows: [at(0, 1.22), at(0.30, 1.02), at(0.52, 1.06), at(0.64, 0.80), at(0.84, 0.84), at(1, 0.58)],
-        stretchZ: 0.46 + rand() * 0.22,
+        stretchZ: 0.54 + rand() * 0.20,
         flute: 0.15,
         crestRelief,
       };
@@ -807,9 +809,9 @@ export function dressCanyon(root, ctx) {
         shader.vertexShader = "uniform vec2 uHeat;\n" + shader.vertexShader.replace("#include <project_vertex>", `
           #include <project_vertex>
           vec3 rock = (modelMatrix * vec4(transformed, 1.)).xyz;
-          float wave = sin(dot(rock, vec3(.16,.23,.11))+uHeat.x*.85)
-            + .25*sin(dot(rock, vec3(-.21,.31,.17))-uHeat.x*1.1);
-          gl_Position.y += uHeat.y*smoothstep(95.,220.,-mvPosition.z)*gl_Position.w*.0012*wave;
+          float wave = sin(dot(rock, vec3(0.16, 0.23, 0.11)) + uHeat.x * 2.2)
+            + 0.30 * sin(dot(rock, vec3(-0.21, 0.31, 0.17)) - uHeat.x * 2.7);
+          gl_Position.y += uHeat.y * smoothstep(95.0, 200.0, -mvPosition.z) * gl_Position.w * 0.0030 * wave;
         `);
       }
       shader.fragmentShader = `uniform vec2 uHeat;
@@ -892,6 +894,15 @@ export function dressCanyon(root, ctx) {
           vec2 triUvX = vec2(p.z * 0.048, layer);
           vec2 triUvZ = vec2(p.x * 0.048, layer);
           vec2 triUvY = vec2(p.x * 0.038 + p.z * 0.009, p.z * 0.038 + p.y * 0.021 + 0.07 * sin(p.x * 0.07));
+          ${canyonWall ? `
+          // Rising desert convection mirage gated strictly beyond 95 m so foreground stays locked.
+          float heatMask = uHeat.y * smoothstep(95.0, 185.0, camDist) * (1.0 - smoothstep(-20.0, 40.0, p.y));
+          float heatConv = sin(p.x * 0.14 + uHeat.x * 2.1) * cos(p.y * 0.22 - uHeat.x * 3.2)
+            + 0.45 * sin(p.z * 0.19 - p.y * 0.31 + uHeat.x * 2.8);
+          vec2 heatWarp = vec2(heatConv * 0.018, heatConv * 0.032) * heatMask;
+          triUvX += heatWarp;
+          triUvZ += heatWarp;
+          ` : ""}
 
           vec4 sampleX = texture2D(uMacroMap, triUvX);
           vec4 sampleY = texture2D(uMacroMap, triUvY);
@@ -1112,8 +1123,6 @@ export function dressCanyon(root, ctx) {
           rim_oxide*=1.+.38*rim_light-.41*rim_shade-.24*rim_split+.48*rim_rough;
           rim_oxide+=vec3(.12,.18,.21)*shelf;
           diffuseColor.rgb*=mix(vec3(1.),rim_oxide,(1.-capBlend)*(1.-sandCover));
-          float drift = smoothstep(100.,220.,distance(cameraPosition,p))*exp(-abs(p.y+18.)*.022);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.97,.59,.32),drift*(.18+.06*sin(p.x*.08-uHeat.x)));
           ` : ""}
         `)
           .replace("#include <roughnessmap_fragment>", isRoad ? `
@@ -1126,8 +1135,9 @@ export function dressCanyon(root, ctx) {
           // Dry sandstone scatters the midday sun. Keep mineral and tire wear
           // variation without stacking three smooth layers over the crest.
           float grainRough = mix(0.98, triRough * microRough, 0.42);
+          float minRough = ${canyonWall ? "mix(0.76, 0.82, smoothstep(160.0, 260.0, camDist))" : "0.76"};
           roughnessFactor = clamp(roughness * grainRough - varnish * 0.065
-            - capTirePolish * 0.055 + flank * 0.04, 0.76, 0.99);
+            - capTirePolish * 0.055 + flank * 0.04, minRough, 0.99);
         `)
           .replace("#include <normal_fragment_maps>", isRoad ? "#include <normal_fragment_maps>" : `
           vec2 nX = sampleX.xy * 2.0 - 1.0;
@@ -1801,7 +1811,7 @@ export function dressCanyon(root, ctx) {
   let scarpMat = material(0xffffff, 0.94);
   scarpMat.vertexColors = true;
   scarpMat.side = THREE.DoubleSide;
-  scarpMat = weather(scarpMat, { normalScale: 1.25 });
+  scarpMat = weather(scarpMat, { normalScale: 1.25, hasTalus: true });
   let innerScarpMat = material(0xffffff, 0.94);
   innerScarpMat.vertexColors = true;
   innerScarpMat.side = THREE.DoubleSide;
@@ -1954,21 +1964,15 @@ export function dressCanyon(root, ctx) {
   const heightsEast = [-147, -136, -119, -102, -62, -30, -12, 2, 10, 12, 9];
   const heightsWest = [-147, -137, -122, -108, -74, -44, -26, -16, -10, -8, -11];
   const rimRadii = [292, 310, 323, 330, 338, 344, 350, 358, 370, 388, 410];
-  // Aerial perspective runs on albedo as well as haze: this tier is read purely as silhouette,
-  // so luma has to *fall* with radius. The shipped order rose 0.575 -> 0.641 from 292 m to
-  // 370 m (Rec.709 on the sRGB hexes) while the shader's haze adds only +0.03 luma over that
-  // span, which made the far crest the brightest band on the skyline — inverted depth. Rec.709
-  // luma drops 0.575, 0.527, 0.510, 0.490, 0.432, 0.418, 0.403, 0.389, 0.365, 0.348, 0.330
-  // across 292-410 m; the same vermilion family, with the desert varnish/iron-oxide ramp doing
-  // the work, and the haze mix (10.7% at 292 m, 18.1% at 410 m toward a 0.57 luma sky) still
-  // lifts the far crest back up over its raw albedo.
-  const rimColors = [0xc48962, 0xb97c5a, 0xb37856, 0xb07255, 0xa86148, 0xa85c44, 0xa25940, 0x9c563e, 0x955039, 0x8f4c36, 0x89482f];
+  // Normalize farEastRim albedo to the Wingate/Navajo palette (modulated by bed height,
+  // not radial distance) so aerial perspective owns depth separation cleanly.
+  const rimColors = [0xc48962, 0xc0825d, 0xbc7d59, 0xb87552, 0xc37651, 0xc97b54, 0xd48b60, 0xc57d57, 0xd69669, 0xd29166, 0xc78962];
   // Only two badlands tiers survive, because the rest of them were past the far plane: a row's
   // radius runs baseRadius + up to 42 m of ring wave, and the camera can stand ~40 m off the
   // arena centre, so 497 m is the last stop that still rasterises inside 600 m. The 552-1320 m
   // rows (~25% of this grid's rows) were uploaded, skinned by the vertex shader and never drawn.
   const desertProfile = [
-    [464, -8, 0xbb8b6c], [497, -29, 0xae7859],
+    [464, 4, 0xc48c68], [497, -6, 0xbc8260],
   ];
   const farEastRim = terrainRing(256, rimRadii.length + desertProfile.length, (a, row) => {
     const westFrac = 0.5 + 0.5 * Math.cos(a - Math.PI);
@@ -2036,21 +2040,21 @@ export function dressCanyon(root, ctx) {
     mesa.name = `slickrock-west-mesa-${mi}`;
   }
 
-  // Far western desert plateau terraces behind westMesas (ends submerged behind closed outer ring).
-  const farWestHorizon = terrainRing(140, 6, (a, row) => {
+  // Far western desert plateau terraces behind westMesas (12-row Chinle -> Wingate -> Kayenta rhythm).
+  const farWestHorizon = terrainRing(140, 12, (a, row) => {
     const endFade = Math.min(
       THREE.MathUtils.smoothstep(a, 1.55, 1.95),
       1 - THREE.MathUtils.smoothstep(a, 4.35, 4.78),
     );
-    const heights = [-144, -92, -46, -16, -2, 0];
-    const radii = [420, 434, 446, 460, 478, 504];
-    const cols = [0xb2775b, 0xbf7d5d, 0xaf654b, 0xc37c59, 0xce906c, 0xc38f70];
+    const heights = [-144, -132, -112, -88, -62, -44, -30, -18, -10, -4, 0, 2];
+    const radii = [416, 424, 432, 438, 444, 450, 456, 464, 472, 482, 492, 504];
+    const cols = [0xc08562, 0xb97d5b, 0xb67756, 0xbd7855, 0xc67c56, 0xb96d4c, 0xce835b, 0xc47953, 0xd69368, 0xcf8e66, 0xd89c74, 0xc98f6b];
     const bench = smoothstep(Math.sin(a * 5.4 + 0.1) + 0.28 * Math.sin(a * 14.0 - 0.5), -0.45, 0.42);
     const cuts = smoothstep(Math.cos(a * 8.0 - 0.4 + 0.22 * Math.sin(a * 17.0)), 0.64, 0.98);
-    const mesaStep = (12 + 14 * bench - (10 + 14 * bench) * cuts) * smoothstep(row, 2, 4);
+    const mesaStep = (12 + 14 * bench - (10 + 14 * bench) * cuts) * smoothstep(row, 4, 9);
     const spur = buttress(a + 0.72);
     const wave = 14 * Math.cos(a * 6 - 0.4) + 4 * Math.sin(a * 19) + 19 * cuts + 10 * spur;
-    const y = lerp(-50, heights[row] + mesaStep - 11 * Math.round(spur) * smoothstep(row, 2, 4), endFade);
+    const y = lerp(-50, heights[row] + mesaStep - 11 * Math.round(spur) * smoothstep(row, 4, 9), endFade);
     c.setHex(cols[row]).multiplyScalar(0.96 + 0.05 * Math.cos(a * 31));
     const radius = radii[row] + wave;
     return [radius, THREE.MathUtils.lerp(y, BASIN_Y - 4, routeClearance(a, radius)), c];
@@ -2067,6 +2071,12 @@ export function dressCanyon(root, ctx) {
     [42, 156, -6, 19, -0.7], [19, 167, -37, 14, -0.55],
     [-74, 139, -20, 32, 0.52], [-175, 28, -34, 30, 1.42],
     [-185, -12, -12, 21, -1.25], [-161, -76, -27, 19, 0.4],
+    // Staggered S-curve framing spurs on North/South river-side canyons (strictly outside
+    // routeClearance / riverX / roadX) so looking down the canyons reveals layered bends.
+    [riverX(-385) - 52, -385, -4, 24, 0.28],
+    [roadX(-465) + 54, -465, 6, 26, -0.35],
+    [roadX(385) + 52, 385, -2, 24, -0.26],
+    [riverX(465) - 54, 465, 8, 26, 0.34],
   ]) {
     const h = top - BASIN_Y;
     const lean = spurRand() * 0.18 - 0.09;
@@ -2121,7 +2131,7 @@ export function dressCanyon(root, ctx) {
     const height = top - BASIN_Y;
     const shape = distantSilhouette(i + 1, { height, radius: radius * pullIn, rand: silhouetteRand });
     buildFormation(x * pullIn, BASIN_Y, z * pullIn, shape.rows, {
-      stretchZ: shape.stretchZ, rotY: yaw, tint: navajoBuff, sides: 12,
+      stretchZ: shape.stretchZ, rotY: yaw, tint: navajoBuff, sides: 16,
       flute: shape.flute, crestRelief: shape.crestRelief, crestDepth: height * 0.35, phase: rand() * 6.28,
     });
   }
@@ -3058,10 +3068,11 @@ export function dressCanyon(root, ctx) {
 
   const pose = new THREE.Object3D();
   let lastTime = 0;
+  let heatScale = 1;
   function update(ms, carts = undefined) {
     lastTime = ms;
     const t = reducedMotion ? 0 : ms * 0.001;
-    heat.set(t, reducedMotion || lowTier ? 0 : 1);
+    heat.set(t, reducedMotion || lowTier ? 0 : heatScale);
     flow.value = (t * 0.9) % (Math.PI * 20);
     highline.update(t);
     activities.update(t);
@@ -3187,6 +3198,7 @@ export function dressCanyon(root, ctx) {
   function applyQualityTier(knobs) {
     const low = knobs?.skyExtras === false;
     const detailed = knobs?.dustMul >= 1 && knobs?.skyExtras !== false;
+    heatScale = low ? 0 : (knobs?.dustMul < 1 ? 0.5 : 1);
     if (detailed && !relief) relief = buildCanyonRelief(root, sunDirection);
     relief?.select(detailed);
     cartDust.applyQualityTier(knobs);

@@ -88,6 +88,20 @@ describe("break room drive", () => {
     expect(advance(440)).toMatchObject({ miniGary: true, notice: "" });
   });
 
+  it("knocks Little Gary across the floor without changing progress", () => {
+    const { drive, advance } = room();
+    advance(54, 0, -1);
+    advance(160, 1);
+    expect(advance(1).miniGary).toBe(true);
+    advance(250);
+    const start = drive.mini.x;
+    advance(140, -1);
+    advance(250);
+    expect(drive.mini.x).toBeGreaterThan(start + 1);
+    expect(drive.mini.y).toBe(0);
+    expect(Math.abs(drive.mini.x)).toBeLessThanOrEqual(6.25);
+  });
+
   it("requires separate coffee orders, reuses cups and clears them on exit", () => {
     const { scene, drive, props, advance } = room({ completed: 0 });
     advance(62, 0, -1);

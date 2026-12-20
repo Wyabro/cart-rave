@@ -81,6 +81,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| PRES-028 | Codex | Active | Integrate Gemini presentation work in isolation. Exclude UI prototypes. Preserve match rules and saves. Check visuals, QA and replays. |
 | CINE-10 | Codex | Review | [Replay faces, victory hop and finish music](docs/planning/camera-feel.md#cine-10--replay-faces-victory-hop-and-finish-music) on a8571eac. Build and QA passed (3,359). Local checks passed in Friends (70), sudden death (16), Quickplay (18) and host migration (7). Codex self-review. [Two PCs and controllers](PLAYTEST.md#cine-10--replay-winner-and-music-on-two-pcs) and independent review remain open. |
 | CINE-09 | Codex | Review | [New carts and cinematics](docs/planning/camera-feel.md#cine-09--new-carts-and-cinematics) on c7ca266d. Build, 3,354 tests, 55 Friends, 13 spectator and 18 Quickplay checks passed. Codex self-review. Full Solo recording in `.diag-captures/showround/full-round/`. Two-PC listening, controller and independent checks remain open. |
 | CINE-08 | Codex | Review | [Cinematic sound](docs/planning/camera-feel.md#cine-08--cinematic-sound) adds Canyon Fall, Final Ten and Replay & Receipt. Audio only. Build index-DQKeGtvZ.js, 3,279 tests, replays and 37 local Friends checks passed. Codex self-review and full Solo video in `.diag-captures/showround/round8b/`. Two-PC listening and independent review remain open. |

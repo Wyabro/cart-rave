@@ -151,20 +151,22 @@ function evalCanyonAerialTsl(worldP) {
   const qTerm = da.mul(SLICKROCK_AERIAL.quad);
   const scatter = float(1.0).sub(exp(da.mul(SLICKROCK_AERIAL.linear).add(qTerm.mul(qTerm)).negate()));
   const ray = normalize(delta.add(vec3(0.0, 0.001, 0.0)));
-  const highHaze = mix(vec3(0.49, 0.60, 0.70), vec3(0.35, 0.49, 0.64), smoothstep(0.0, 0.55, ray.y));
+  const highHaze = mix(vec3(0.42, 0.55, 0.68), vec3(0.32, 0.46, 0.62), smoothstep(0.0, 0.55, ray.y));
   const gorgeHaze = vec3(0.61, 0.42, 0.29);
   const hazeColor = mix(highHaze, gorgeHaze, dust.mul(0.85));
   const farSkyAmt = smoothstep(460.0, 595.0, dist).mul(0.16);
   const farSkyCol = desertSkyGradientTsl(ray);
   const totalScatter = clamp(scatter.add(farSkyAmt.mul(float(1.0).sub(scatter))), 0.0, 1.0);
   const combinedHaze = mix(hazeColor, farSkyCol, farSkyAmt.div(max(totalScatter, float(1e-4))).clamp(0.0, 1.0));
-  const valley = float(1).sub(smoothstep(-75,25,worldP.y));
-  const glint = pow(max(dot(ray,vec3(SLICKROCK_SUN_DIR)),float(1e-5)),6);
-  const layer = smoothstep(115,385,dist).mul(glint.mul(.09).add(.22))
-    .add(valley.mul(.14).mul(smoothstep(75,215,dist))).mul(.70);
-  const veil = mix(vec3(.34,.46,.61),vec3(.69,.42,.28),valley.mul(.69).add(glint.mul(.29)));
-  return { transmittance: float(1).sub(totalScatter).mul(float(1).sub(layer)),
-    inScatter: mix(combinedHaze.mul(totalScatter),veil,layer) };
+  const valley = float(1.0).sub(smoothstep(-75.0, 25.0, worldP.y));
+  const deepGorge = float(1.0).sub(smoothstep(-135.0, -90.0, worldP.y));
+  const glint = pow(max(dot(ray, vec3(SLICKROCK_SUN_DIR)), float(1e-5)), 6.0);
+  const layer = smoothstep(115.0, 385.0, dist).mul(glint.mul(0.09).add(0.22))
+    .add(valley.mul(0.14).mul(smoothstep(75.0, 215.0, dist))).mul(0.42);
+  const midVeil = mix(vec3(0.32, 0.46, 0.62), vec3(0.56, 0.54, 0.54), valley.mul(0.55).add(glint.mul(0.25)));
+  const veil = mix(midVeil, vec3(0.64, 0.44, 0.31), deepGorge.mul(0.55));
+  return { transmittance: float(1.0).sub(totalScatter).mul(float(1.0).sub(layer)),
+    inScatter: mix(combinedHaze.mul(totalScatter), veil, layer) };
 }
 
 /**
@@ -447,14 +449,16 @@ export function createSlickrockRockTsl(srcMat, opts) {
   const heat = uniform(opts.heat ?? new THREE.Vector2());
   if (canyonWall) {
     mat.positionNode = Fn(() => {
-      const world = modelWorldMatrix.mul(vec4(positionLocal,1));
+      const world = modelWorldMatrix.mul(vec4(positionLocal, 1.0));
       const view = cameraViewMatrix.mul(world);
       const clip = cameraProjectionMatrix.mul(view);
       const rock = world.xyz;
-      const wave = sin(dot(rock,vec3(.16,.23,.11)).add(heat.x.mul(.85)))
-        .add(sin(dot(rock,vec3(-.21,.31,.17)).sub(heat.x.mul(1.1))).mul(.25));
-      const offset = heat.y.mul(smoothstep(95,220,view.z.negate())).mul(clip.w).mul(.0012).mul(wave);
-      return positionLocal.add(vec3(0,offset.div(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y),0));
+      const wave = sin(dot(rock, vec3(0.16, 0.23, 0.11)).add(heat.x.mul(2.2)))
+        .add(sin(dot(rock, vec3(-0.21, 0.31, 0.17)).sub(heat.x.mul(2.7))).mul(0.30));
+      const offset = heat.y.mul(smoothstep(95.0, 200.0, view.z.negate())).mul(clip.w).mul(0.0030).mul(wave);
+      // Shift along world-space camera-up so clip.y shifts by `offset` (exact WebGL gl_Position.y parity).
+      const camUp = cameraWorldMatrix.mul(vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+      return positionLocal.add(camUp.mul(offset.div(cameraProjectionMatrix.mul(vec4(0.0, 1.0, 0.0, 0.0)).y)));
     })();
   }
 
@@ -503,12 +507,22 @@ export function createSlickrockRockTsl(srcMat, opts) {
     if (canyonWall) strataTilt = strataTilt.mul(mix(float(0.22), float(1.0), capBlend));
     const layer = p.y.mul(0.155).add(strataTilt);
 
-    const triUvX = vec2(p.z.mul(0.048), layer);
-    const triUvZ = vec2(p.x.mul(0.048), layer);
+    const baseX = vec2(p.z.mul(0.048), layer);
+    const baseZ = vec2(p.x.mul(0.048), layer);
     const triUvY = vec2(
       p.x.mul(0.038).add(p.z.mul(0.009)),
       p.z.mul(0.038).add(p.y.mul(0.021)).add(sin(p.x.mul(0.07)).mul(0.07)),
     );
+    let heatWarp;
+    if (canyonWall) {
+      // Rising desert convection mirage gated strictly beyond 95 m so foreground stays locked.
+      const heatMask = heat.y.mul(smoothstep(95.0, 185.0, camDist)).mul(float(1.0).sub(smoothstep(-20.0, 40.0, p.y)));
+      const heatConv = sin(p.x.mul(0.14).add(heat.x.mul(2.1))).mul(cos(p.y.mul(0.22).sub(heat.x.mul(3.2))))
+        .add(sin(p.z.mul(0.19).sub(p.y.mul(0.31)).add(heat.x.mul(2.8))).mul(0.45));
+      heatWarp = vec2(heatConv.mul(0.018), heatConv.mul(0.032)).mul(heatMask);
+    }
+    const triUvX = heatWarp ? baseX.add(heatWarp) : baseX;
+    const triUvZ = heatWarp ? baseZ.add(heatWarp) : baseZ;
 
     const sampleX = texture(opts.macroMap, triUvX);
     const sampleY = texture(opts.macroMap, triUvY);
@@ -735,8 +749,6 @@ export function createSlickrockRockTsl(srcMat, opts) {
         .mul(light.mul(.38).add(1).sub(shade.mul(.41)).sub(fissure.mul(.24)).add(rough.mul(.48)))
         .add(vec3(.12,.18,.21).mul(shelf));
       albedo = albedo.mul(mix(vec3(1),oxide,float(1).sub(capBlend).mul(float(1).sub(sandCover))));
-      const drift = smoothstep(100,220,dist).mul(exp(abs(p.y.add(18)).mul(-.022)));
-      albedo = mix(albedo,vec3(.97,.59,.32),drift.mul(sin(p.x.mul(.08).sub(heat.x)).mul(.06).add(.18)));
     }
     const { transmittance } = evalCanyonAerialTsl(p);
     return albedo.mul(transmittance);
@@ -757,9 +769,12 @@ export function createSlickrockRockTsl(srcMat, opts) {
     const triRough = dot(vec3(r.sampleX.b, r.sampleY.b, r.sampleZ.b), r.triW);
     const microRough = mix(float(1.0), float(0.78).add(r.microSample.b.mul(0.36)), r.microFade.mul(0.75));
     const grainRough = mix(float(0.98), triRough.mul(microRough), 0.42);
+    const minRough = canyonWall
+      ? mix(float(0.76), float(0.82), smoothstep(160.0, 260.0, length(r.p.sub(cameraPosition))))
+      : float(0.76);
     return clamp(
       baseRoughness.mul(grainRough).sub(r.varnish.mul(0.065)).sub(r.capTirePolish.mul(0.055)).add(r.flank.mul(0.04)),
-      0.76,
+      minRough,
       0.99,
     );
   })();

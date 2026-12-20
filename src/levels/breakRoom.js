@@ -11,7 +11,7 @@ const coral = 0xfb5344;
 const yellow = 0xffc346;
 const mint = 0x58e1cc;
 
-function paintMap(width, height, draw) {
+function paintMap(width, height, draw, linear = false) {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -20,14 +20,14 @@ function paintMap(width, height, draw) {
   if (!ctx) return null;
   draw(ctx, width, height);
   const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
+  map.colorSpace = linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
   map.anisotropy = 4;
   return map;
 }
 
 // Fixed speckle positions keep the same scuffs when reopening the room.
-function speckle(ctx, w, h, count, length = 2) {
-  let seed = 128;
+function speckle(ctx, w, h, count, length = 2, seedStart = 128) {
+  let seed = seedStart;
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   for (let i = 0; i < count; i++) {
     ctx.fillStyle = i % 2 ? "#20152c22" : "#fff9da45";
@@ -35,40 +35,179 @@ function speckle(ctx, w, h, count, length = 2) {
   }
 }
 
-function surfaceMap(style) {
-  const tiles = style === "tiles";
+function configureRepeat(map, rx, ry) {
+  if (!map) return null;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(rx, ry);
+  return map;
+}
+
+function surfaceMaps(style) {
+  if (style === "tiles") {
+    const map = paintMap(1024, 1024, (ctx, w, h) => {
+      ctx.fillStyle = "#3b3850";
+      ctx.fillRect(0, 0, w, h);
+      const shades = ["#828397", "#a5a3ab", "#a4a0ad", "#8b879d", "#93909e", "#878495", "#9f9aa6", "#8d899a"];
+      for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 4; col++) {
+          const x = col * 256, y = row * 256;
+          ctx.fillStyle = shades[(row * 3 + col) % shades.length];
+          ctx.fillRect(x + 2, y + 2, 252, 252);
+          // Subtle tile yellowing variation and chipped grout highlight.
+          if ((row + col) % 3 === 0) {
+            ctx.fillStyle = "#e8d29c1c";
+            ctx.fillRect(x + 2, y + 2, 252, 252);
+          }
+          ctx.fillStyle = "#f4e5c338";
+          ctx.fillRect(x + 3, y + 3, 250, 2);
+          ctx.fillRect(x + 3, y + 3, 2, 250);
+          ctx.fillStyle = "#26203824";
+          ctx.fillRect(x + 3, y + 252, 250, 2);
+          ctx.fillRect(x + 252, y + 3, 2, 250);
+        }
+      }
+      // Damp coffee-ring stains.
+      ctx.strokeStyle = "#4b2e2230";
+      ctx.lineWidth = 4;
+      for (const [cx, cy, r] of [[190, 220, 28], [670, 790, 22], [810, 310, 31]]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Black heel and caster skid arcs along driving lanes.
+      ctx.strokeStyle = "#211c3626";
+      ctx.lineWidth = 5;
+      for (let i = 0; i < 8; i++) {
+        ctx.beginPath();
+        ctx.arc(140 + i * 112, 180 + (i % 3) * 260, 175 + (i % 2) * 45, .12, 1.18);
+        ctx.stroke();
+      }
+      speckle(ctx, w, h, 24000, 3, 128);
+    });
+    const roughnessMap = paintMap(512, 512, (ctx, w, h) => {
+      // Waxed floor base (satin sheen) with matte scuffed paths and grout lines.
+      ctx.fillStyle = "#888888";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#cfcfcf";
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(i * 128, 0, 3, h);
+        ctx.fillRect(0, i * 128, w, 3);
+      }
+      // Subtle satin wax pools contrasting with matte scuffed arcs (no pinpoint specular glare).
+      ctx.fillStyle = "#6c6c6c";
+      for (const [cx, cy, r] of [[120, 130, 88], [380, 260, 96], [240, 410, 80]]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = "#b4b4b4";
+      ctx.lineWidth = 7;
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.arc(70 + i * 74, 90 + (i % 3) * 140, 110, .1, 1.15);
+        ctx.stroke();
+      }
+    }, true);
+    const normalMap = paintMap(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = "rgb(128,128,255)";
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 4; i++) {
+        const p = i * 128;
+        ctx.fillStyle = "rgb(104,128,245)";
+        ctx.fillRect(p, 0, 2, h);
+        ctx.fillStyle = "rgb(152,128,245)";
+        ctx.fillRect(p + 2, 0, 2, h);
+        ctx.fillStyle = "rgb(128,104,245)";
+        ctx.fillRect(0, p, w, 2);
+        ctx.fillStyle = "rgb(128,152,245)";
+        ctx.fillRect(0, p + 2, w, 2);
+      }
+    }, true);
+    return {
+      map: configureRepeat(map, 4, 3),
+      roughnessMap: configureRepeat(roughnessMap, 4, 3),
+      normalMap: configureRepeat(normalMap, 4, 3),
+    };
+  }
+  if (style === "paint") {
+    const map = paintMap(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = "#f2f0f0";
+      ctx.fillRect(0, 0, w, h);
+      // Subtle painted cinderblock mortar grid.
+      ctx.fillStyle = "#d9d6d855";
+      for (let row = 0; row < 8; row++) {
+        const y = row * 64;
+        ctx.fillRect(0, y, w, 3);
+        const offset = (row % 2) * 64;
+        for (let x = offset; x < w; x += 128) ctx.fillRect(x, y, 3, 64);
+      }
+      // Subtle vertical scuff and tape-residue marks.
+      ctx.fillStyle = "#c8c2ba38";
+      ctx.fillRect(92, 148, 28, 12);
+      ctx.fillRect(344, 276, 34, 10);
+      speckle(ctx, w, h, 14200, 3, 256);
+    });
+    const roughnessMap = paintMap(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = "#d0d0d0";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#e8e8e8";
+      for (let row = 0; row < 8; row++) ctx.fillRect(0, row * 32, w, 2);
+      ctx.fillStyle = "#a8a8a8";
+      ctx.fillRect(46, 74, 16, 8);
+      ctx.fillRect(172, 138, 18, 6);
+    }, true);
+    const normalMap = paintMap(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = "rgb(128,128,255)";
+      ctx.fillRect(0, 0, w, h);
+      for (let row = 0; row < 8; row++) {
+        const y = row * 32;
+        ctx.fillStyle = "rgb(128,112,248)";
+        ctx.fillRect(0, y, w, 2);
+        const offset = (row % 2) * 32;
+        for (let x = offset; x < w; x += 64) {
+          ctx.fillStyle = "rgb(112,128,248)";
+          ctx.fillRect(x, y, 2, 32);
+        }
+      }
+    }, true);
+    return {
+      map: configureRepeat(map, 3, 2),
+      roughnessMap: configureRepeat(roughnessMap, 3, 2),
+      normalMap: configureRepeat(normalMap, 3, 2),
+    };
+  }
+  if (style === "ceiling") {
+    const map = paintMap(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = "#ecebe7";
+      ctx.fillRect(0, 0, w, h);
+      // Acoustic drop-ceiling pinhole speckle and a subtle water-stain ring.
+      speckle(ctx, w, h, 16000, 2, 512);
+      ctx.strokeStyle = "#8a7c6626";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(146, 164, 62, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    const roughnessMap = paintMap(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = "#dedede";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#efefef";
+      ctx.beginPath();
+      ctx.arc(73, 82, 31, 0, Math.PI * 2);
+      ctx.fill();
+    }, true);
+    return {
+      map: configureRepeat(map, 6, 4),
+      roughnessMap: configureRepeat(roughnessMap, 6, 4),
+      normalMap: null,
+    };
+  }
   const map = paintMap(512, 512, (ctx, w, h) => {
     ctx.fillStyle = "#f4f2f3";
     ctx.fillRect(0, 0, w, h);
-    if (tiles) {
-      ctx.fillStyle = "#3e3b54";
-      ctx.fillRect(0, 0, w, h);
-      const shades = ["#828397", "#a5a3ab", "#a4a0ad", "#8b879d"];
-      shades.forEach((shade, i) => {
-        const x = i % 2 * 256, y = Math.floor(i / 2) * 256;
-        ctx.fillStyle = shade;
-        ctx.fillRect(x+1,y+1,254,254);
-        ctx.fillStyle = "#f4e5c345";
-        ctx.fillRect(x+2,y+2,252,2);
-        ctx.fillRect(x+2,y+2,2,252);
-      });
-      // Caster skid marks.
-      ctx.strokeStyle = "#2d274517";
-      ctx.lineWidth = 4;
-      for (let i = 0; i < 4; i++) {
-        ctx.beginPath();
-        ctx.arc(77+i*59, 120+i*83, 150, .06, 1.1);
-        ctx.stroke();
-      }
-    }
-    speckle(ctx,w,h,style === "metal" ? 3100 : 14200,style === "metal" ? 22 : 3);
+    speckle(ctx, w, h, 3100, 22, 384);
   });
-  if (map) {
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    if (tiles) map.repeat.set(8,6);
-    if (style === "paint") map.repeat.set(3,2);
-  }
-  return map;
+  return { map: configureRepeat(map, 1, 1), roughnessMap: null, normalMap: null };
 }
 
 function type(ctx, text, x, y, size, color, maxWidth) {
@@ -80,13 +219,24 @@ function type(ctx, text, x, y, size, color, maxWidth) {
 }
 
 function makeKit() {
-  const paint = surfaceMap("paint");
-  const metal = surfaceMap("metal");
+  const paint = surfaceMaps("paint");
+  const metal = surfaceMaps("metal");
+  const tiles = surfaceMaps("tiles");
+  const acoustic = surfaceMaps("ceiling");
   const surfaces = {
-    paint: new THREE.MeshStandardMaterial({map:paint,vertexColors:true,roughness:.81}),
-    metal: new THREE.MeshStandardMaterial({map:metal,vertexColors:true,roughness:.42,metalness:.24}),
-    lamp: new THREE.MeshBasicMaterial({map:metal,vertexColors:true}),
-    tiles: new THREE.MeshStandardMaterial({map:surfaceMap("tiles"),vertexColors:true,roughness:.44}),
+    paint: new THREE.MeshStandardMaterial({
+      map: paint.map, roughnessMap: paint.roughnessMap, normalMap: paint.normalMap,
+      normalScale: new THREE.Vector2(.32, .32), vertexColors: true, roughness: .84,
+    }),
+    metal: new THREE.MeshStandardMaterial({ map: metal.map, vertexColors: true, roughness: .42, metalness: .24 }),
+    lamp: new THREE.MeshBasicMaterial({ map: metal.map, vertexColors: true }),
+    tiles: new THREE.MeshStandardMaterial({
+      map: tiles.map, roughnessMap: tiles.roughnessMap, normalMap: tiles.normalMap,
+      normalScale: new THREE.Vector2(.28, .28), vertexColors: true, roughness: .78,
+    }),
+    ceiling: new THREE.MeshStandardMaterial({
+      map: acoustic.map, roughnessMap: acoustic.roughnessMap, vertexColors: true, roughness: .9,
+    }),
   };
 
   function group(parent,x=0,y=0,z=0,turn=0) {
@@ -172,21 +322,40 @@ function makeKit() {
       }
     }
   }
-  return {group,box,drum,decal,label,shadow,batch};
+  function glowPool(parent, x, z, w, d, color) {
+    const m = decal(parent, x, .007, z, w, d, (c, u, v) => {
+      c.translate(u / 2, v / 2);
+      c.scale(u / 2, v / 2);
+      const grad = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+      grad.addColorStop(0, `${color}22`);
+      grad.addColorStop(.6, `${color}0c`);
+      grad.addColorStop(1, `${color}00`);
+      c.fillStyle = grad;
+      c.fillRect(-1, -1, 2, 2);
+    }, true);
+    m.rotation.x = -Math.PI / 2;
+    m.material.depthWrite = false;
+  }
+  return {group,box,drum,decal,label,shadow,glowPool,batch};
 }
 
 // Open the front wall for the menu camera. The window is an actual opening.
 function buildShell(root,ceiling,kit,progress) {
-  const {group,box,label,decal,shadow} = kit;
+  const {group,box,label,decal,shadow,glowPool} = kit;
   box(root,0xffffff,0,-.08,0,16,.16,12,0,"tiles");
   const wall = (g,x,w) => {
     box(g,0xbfc4b6,x,2.67,-.08,w,5.34,.16,0,"paint");
     box(g,0x2d696f,x,.75,.01,w,1.5,.04,0,"paint");
+    // Scuffed rubber cove baseboard with top lip and bumper-height scuff strip.
     box(g,ink,x,.11,.05,w,.22,.08);
+    box(g,0x171828,x,.23,.035,w,.03,.09);
+    box(g,0x255960,x,.42,.032,w,.09,.012,0,"paint");
     box(g,0x25434d,x,1.5,.06,w,.1,.09);
     box(g,0x00947e,x,3.72,.012,w,.21,.025,0,"paint");
     box(g,0xf49a3b,x,3.91,.012,w,.083,.025,0,"paint");
     box(g,ink,x,5.14,.055,w,.22,.13);
+    // Dark matte cutaway wall-cap trim at y = 5.34 m (always visible outside ceiling group).
+    box(g,0x141320,x,5.36,-.08,w+.04,.08,.26,0,"paint");
     for(let i=-w/2+.36;i<w/2;i+=.72) box(g,0x265760,x+i,.77,.035,.012,1.32,.012);
   };
   const back = group(root,0,0,-6);
@@ -200,6 +369,11 @@ function buildShell(root,ceiling,kit,progress) {
     for (let i=0;i<10;i++) box(root,0xe2af62,sign*6.33,.006,-4.27+i,.07,.01,.55,0,"paint");
     for (const x of [3.1,5.9]) shadow(root,x*sign,-5.33,3.3,2.42);
   }
+  box(back,0x141320,0,5.36,-.08,3.7,.08,.26,0,"paint");
+  // Subtle floor reflection pools under practical light sources.
+  glowPool(root,0,-4.45,4.6,2.8,"#62cbff");
+  glowPool(root,5.9,-4.35,3.2,2.6,"#ff4572");
+  glowPool(root,-5.9,-4.35,3.0,2.4,"#f97f50");
   box(back,0x2d696f,0,.54,-.08,3.64,1.08,.16,0,"paint");
   box(back,ink,0,.11,.05,3.64,.22,.08);
   box(back,0x22434c,0,4.41,-.08,3.64,1.86,.16,0,"paint");
@@ -213,17 +387,37 @@ function buildShell(root,ceiling,kit,progress) {
   }
   box(back,ink,0,3.97,.11,3.88,.64,.18,.05);
   label(back,0,3.96,.21,3.67,.465,"#ffd752","#222236","EMPLOYEES ONLY",true);
-  for (const x of [-5.1,0,5.1]) {
+  for (const [idx, x] of [-5.1,0,5.1].entries()) {
     box(ceiling,ink,x,4.95,-3.96,3.85,.22,.84,.04);
-    for (const z of [-4.12,-3.81]) box(ceiling,0xcffefb,x,4.81,z,3.55,.075,.14,.03,"lamp");
+    // Recessed aluminum louver fins across each fluorescent troffer.
+    for (let f = -1.5; f <= 1.5; f += .5) box(ceiling,steel,x+f,4.83,-3.96,.03,.07,.76);
+    const tubeTint = idx === 0 ? 0xf7f2c8 : 0xcffefb;
+    for (const z of [-4.12,-3.81]) box(ceiling,tubeTint,x,4.81,z,3.55,.075,.14,.03,"lamp");
   }
-  box(ceiling,0x75818a,0,5.36,0,16,.12,12,0,"paint");
+  // Cover the camera rail beyond the open front, including portrait at the near wall.
+  box(ceiling,0x75818a,0,5.36,0,16,.12,12,0,"ceiling");
+  box(ceiling,0x43515e,0,5.36,12,26,.12,12,0,"ceiling");
   for(let i=-7;i<=7;i++) box(ceiling,0x43515e,i,5.29,0,.024,.041,12);
   for(let i=-5;i<=5;i++) box(ceiling,0x43515e,0,5.27,i,16,.025,.024);
   // The rubber mat and brass floor lettering are flush with the driving surface.
   box(root,0x243645,0,.009,-4.95,3.6,.018,1.36,.008,"paint");
   const floorText = label(root,0,.022,-4.95,3.45,.78,"#253744","#ecbc66","WHEELS ONLY");
   floorText.rotation.x=-Math.PI/2;
+  // Deadpan corporate safety sign raised cleanly beside the Punch Clock (clear of clock & stripe).
+  decal(back,-7.38,3.12,.03,.88,1.06,(c,u,v)=>{
+    c.fillStyle="#f7eed6"; c.fillRect(0,0,u,v);
+    c.strokeStyle="#232238"; c.lineWidth=14; c.strokeRect(10,10,u-20,v-20);
+    c.fillStyle="#c93a32"; c.fillRect(18,18,u-36,86);
+    type(c,"SAFETY FIRST",u/2,62,42,"#fff2d6",u-54);
+    type(c,"DAYS WITHOUT A",u/2,162,36,"#232238",u-54);
+    type(c,"BANANA INCIDENT",u/2,216,36,"#232238",u-54);
+    c.fillStyle="#ffffff"; c.fillRect(96,262,u-192,232);
+    c.strokeStyle="#43515e"; c.lineWidth=6; c.strokeRect(96,262,u-192,232);
+    // Faint smudged ghost "1" behind the dry-erase "0".
+    type(c,"1",u/2+18,384,168,"#2322381c",200);
+    type(c,"0",u/2,386,184,"#b82936",220);
+    type(c,"KEEP FLOORS DRY",u/2,556,30,"#495266",u-54);
+  });
   const left=group(root,-7.94,0,-2.29,Math.PI/2);
   decal(left,0,2.43,.03,1.96,2.48,(c,u,v)=>{
     c.fillStyle="#f8dea6"; c.fillRect(0,0,u,v);
@@ -236,6 +430,33 @@ function buildShell(root,ceiling,kit,progress) {
     type(c,"DURING YOUR",u/2,442,60,"#fff1d5",u-54);
     type(c,"UNPAID BREAK.",u/2,517,60,"#fff1d5",u-49);
   }).rotation.z=-.054;
+  // Employee of the Month frame on the left wall toward the back corner.
+  const eotm=group(root,-7.94,0,-4.55,Math.PI/2);
+  box(eotm,0x8f6b32,0,2.48,.035,1.22,1.52,.06,.02);
+  decal(eotm,0,2.48,.072,1.08,1.38,(c,u,v)=>{
+    c.fillStyle="#f6e7c4"; c.fillRect(0,0,u,v);
+    c.fillStyle="#2a3548"; c.fillRect(18,18,u-36,92);
+    type(c,"EMPLOYEE OF",u/2,48,34,"#ffd764",u-54);
+    type(c,"THE MONTH",u/2,86,34,"#ffd764",u-54);
+    c.fillStyle="#d8cfb8"; c.fillRect(58,134,u-116,320);
+    if (progress.champion && progress.secretWin) {
+      c.fillStyle="#265466"; c.fillRect(74,150,u-148,288);
+      type(c,"#128",u/2,296,112,"#75ffe6",u-170);
+      type(c,"CART #128",u/2,520,44,"#222236",u-54);
+    } else {
+      c.fillStyle="#526a50"; c.fillRect(74,150,u-148,288);
+      c.fillStyle="#ffd447"; c.beginPath(); c.arc(u/2,294,76,0,Math.PI*2); c.fill();
+      c.fillStyle="#222236"; c.fillRect(u/2-46,274,92,24);
+      if (progress.qualified || progress.completed >= 5) {
+        c.save(); c.translate(u/2,292); c.rotate(-.12);
+        c.fillStyle="#fff07c"; c.fillRect(-130,-56,260,112);
+        type(c,"VACANT",0,4,56,"#9e2440",230);
+        c.restore();
+      }
+      type(c,"GARY (ACTING)",u/2,520,38,"#222236",u-54);
+    }
+    type(c,"6 MONTHS RUNNING",u/2,576,26,"#6c5b48",u-54);
+  });
   const memo=group(root,7.94,0,-2.73,-Math.PI/2);
   box(memo,0x754634,0,2.24,.041,2.55,2.11,.095,.045,"paint");
   box(memo,0xbf8855,0,2.24,.105,2.42,1.99,.052,0,"paint");
@@ -393,6 +614,14 @@ function buildSides(root,kit,p) {
   drum(coffee,cream,0,1.426,.233,.16,.404);
   drum(coffee,coral,0,1.424,.233,.164,.125);
   drum(coffee,0x392125,0,1.635,.233,.139,.014);
+  decal(coffee,0,3.02,-.66,1.26,.74,(c,u,v)=>{
+    c.fillStyle="#fff3d2"; c.fillRect(0,0,u,v);
+    c.fillStyle="#2b384c"; c.fillRect(10,10,u-20,66);
+    type(c,"COFFEE NOTICE",u/2,44,36,"#ffd66b",u-40);
+    type(c,"PLEASE RINSE YOUR MUG.",u/2,126,30,"#222236",u-38);
+    type(c,"MANAGEMENT IS AWARE",u/2,176,28,"#7a2638",u-38);
+    type(c,"OF MUG #3.",u/2,222,32,"#7a2638",u-38);
+  });
 
   const shelf=group(root,7.275,0,.6,-Math.PI/2);
   shadow(shelf,0,0,5.3,2.03);
@@ -434,25 +663,33 @@ function buildSides(root,kit,p) {
   label(oven,.601,1.912,.518,.457,.186,"#142841","#7afbae","47 MO",true);
   drum(oven,ink,.615,1.59,.512,.129,.115,true);
   label(oven,-.215,1.731,.544,.947,.229,"#24243a","#ffc258","REHEATING",true);
+  decal(oven,0,3.05,-.64,1.38,.78,(c,u,v)=>{
+    c.fillStyle="#fff2d0"; c.fillRect(0,0,u,v);
+    c.fillStyle="#b83430"; c.fillRect(10,10,u-20,64);
+    type(c,"MICROWAVE RULES",u/2,42,34,"#fff4d8",u-36);
+    type(c,"NO FISH, FOIL, OR",u/2,124,30,"#222236",u-36);
+    type(c,"UNVERIFIED PRODUCE.",u/2,172,30,"#222236",u-36);
+    type(c,"(INCIDENT #04-GARY)",u/2,226,26,"#6c4d42",u-36);
+  });
 }
 
 function buildLot(root,kit) {
   const {box,group,decal,drum}=kit;
   const lot=group(root,0,0,-6.32);
-  // A rain-dark loading bay, inside the sightline from both ends of the room.
-  decal(lot,0,2.4,-5,18,8,(c,u,v)=>{
+  // Wide rain-dark loading bay backdrop so ultrawide/portrait angles never expose raw background.
+  decal(lot,0,3.8,-5.2,36,18,(c,u,v)=>{
     const sky=c.createLinearGradient(0,0,0,v);
-    sky.addColorStop(0,"#251c48");sky.addColorStop(.55,"#53679f");sky.addColorStop(.78,"#f68573");sky.addColorStop(1,"#693261");
+    sky.addColorStop(0,"#141528");sky.addColorStop(.32,"#251c48");sky.addColorStop(.62,"#53679f");sky.addColorStop(.82,"#f68573");sky.addColorStop(1,"#693261");
     c.fillStyle=sky;c.fillRect(0,0,u,v);
-    c.fillStyle="#ffe197";c.beginPath();c.arc(282,141,29,0,Math.PI*2);c.fill();
-    for(let i=0;i<34;i++){
-      const y=174-36*Math.abs(Math.sin(i*22.7));
-      c.fillStyle="#303654";c.fillRect(16*i,y,17,98);
-      c.fillStyle="#fbbf77";c.fillRect(16*i+6,y+7,2,5);
+    c.fillStyle="#ffe197";c.beginPath();c.arc(282,138,22,0,Math.PI*2);c.fill();
+    for(let i=0;i<44;i++){
+      const y=184-30*Math.abs(Math.sin(i*22.7));
+      c.fillStyle="#303654";c.fillRect(12*i,y,13,92);
+      c.fillStyle="#fbbf77";c.fillRect(12*i+4,y+6,2,4);
     }
   },true);
-  box(lot,0x355470,0,.951,-2,16,.093,5);
-  box(lot,0x4e607b,0,1.165,-2.908,14,.349,.27);
+  box(lot,0x355470,0,.951,-4.34,32,.093,9);
+  box(lot,0x4e607b,0,1.165,-3.15,30,.349,.27);
   for(const x of [-1.76,1.73]){
     box(lot,ink,x,2.083,-2.6,.073,2.221,.073);
     box(lot,ink,x,3.179,-2.59,.437,.091,.24);
@@ -497,7 +734,7 @@ function buildLot(root,kit) {
 export function buildBreakRoom(progress={}) {
   const p={completed:0,wins:0,complaints:0,...progress};
   const scene=new THREE.Scene();
-  scene.background=new THREE.Color(0x19192f);
+  scene.background=new THREE.Color(0x141528);
   const kit=makeKit();
   const set=kit.group(scene);
   const ceiling=kit.group(scene);
@@ -520,7 +757,7 @@ export function buildBreakRoom(progress={}) {
   kit.batch(set);
   scene.add(train,attendant);
   // Blue light from the parking lot meets warm spill from the coin-op.
-  scene.add(new THREE.HemisphereLight(0xfff6e8,0x9f8ac2,1.51));
+  scene.add(new THREE.HemisphereLight(0xfff6e8,0x9f8ac2,1.05));
   const key=new THREE.DirectionalLight(0xffe4c4,1.17);
   key.position.set(-3,6,4);
   scene.add(key);
@@ -559,8 +796,9 @@ export function buildBreakRoom(progress={}) {
     }
   }
   update(0,0);
-  function setDriving(driving) {
-    ceiling.visible=!driving;
+  function setDriving() {
+    // Free Drive camera stays below the ceiling plane so fluorescents remain visible.
+    ceiling.visible=true;
   }
   return {scene,update,setDriving,dispose() {
     if(disposed) return;
@@ -569,7 +807,9 @@ export function buildBreakRoom(progress={}) {
     for(const own of [set,train,attendant,lunch,ceiling]) own?.traverse(mesh=>{
       if(mesh.geometry) resources.add(mesh.geometry);
       if(mesh.material) resources.add(mesh.material);
-      if(mesh.material?.map)resources.add(mesh.material.map);
+      if(mesh.material?.map) resources.add(mesh.material.map);
+      if(mesh.material?.roughnessMap) resources.add(mesh.material.roughnessMap);
+      if(mesh.material?.normalMap) resources.add(mesh.material.normalMap);
     });
     resources.forEach(resource=>resource.dispose());
     scene.remove(set,train,attendant,ceiling);

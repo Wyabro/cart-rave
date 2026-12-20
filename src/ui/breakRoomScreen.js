@@ -19,7 +19,7 @@ function getRoomProgress(model) {
     ...getCupTraits(), places, next, completed: places.length, wins: model.rows[player].wins,
     rank: places.length ? positions[player] : "–", qualified: model.qualified,
     // Gary and the championship endings are separate campaign milestones.
-    champion: false, secretWin: false,
+    champion: model.champion === true, secretWin: model.secretWin === true,
     reducedMotion: !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches,
     flashes: settingsStore.getState().impactFlashesEnabled,
   };

@@ -1,5 +1,6 @@
 // Local break room only. The shelf displays copies of completed rounds.
 // Neither a collision nor disposal writes to the Cup save.
+import { CONFIG } from "../config.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -144,6 +145,11 @@ export function createBreakRoomDrive(scene, progress) {
     } else if (side === -1 && Math.abs(state.z - 3.3) < 1.05) {
       orderCoffee();
     } else if (side === -1 && Math.abs(state.z - 0.8) < 1.23 && force >= 2.7) {
+      if (!state.miniGary) {
+        mini.z = state.z;
+        mini.vx = 2;
+        mini.vy = gentle ? 0 : 1.6;
+      }
       state.miniGary = true;
       announce("FUN SIZE GARY · FULL SIZE AUTHORITY");
     }
@@ -198,15 +204,48 @@ export function createBreakRoomDrive(scene, progress) {
     }
   }
 
+  const mini = { x: -5, y: 0, z: .15, yaw: -2.35, vx: 0, vy: 0, vz: 0, spin: 0 };
+  function moveGary() {
+    const dx = mini.x - state.x, dz = mini.z - state.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance < RADIUS + .35 && distance > .001) {
+      const impulse = ((vx - mini.vx) * dx + (vz - mini.vz) * dz) / distance;
+      if (impulse > .1) {
+        mini.vx += dx / distance * impulse * 1.35;
+        mini.vz += dz / distance * impulse * 1.35;
+        mini.vy = gentle ? 0 : Math.min(2, impulse * .33);
+        mini.spin = gentle ? 0 : impulse * Math.sign(dx || dz);
+      }
+    }
+    mini.x += mini.vx * DT;
+    mini.z += mini.vz * DT;
+    mini.y = Math.max(0, mini.y + mini.vy * DT);
+    mini.vy = mini.y ? mini.vy - 13 * DT : 0;
+    mini.yaw += mini.spin * DT;
+    if (Math.abs(mini.x) > 6.25) mini.vx *= -.45;
+    if (mini.z < -4.4 || mini.z > 5.35) mini.vz *= -.45;
+    mini.x = clamp(mini.x, -6.25, 6.25);
+    mini.z = clamp(mini.z, -4.4, 5.35);
+    const drag = mini.y ? 1 : Math.exp(-3 * DT);
+    mini.vx *= drag;
+    mini.vz *= drag;
+    mini.spin *= drag;
+  }
+
   function tick(throttle, steer, boost) {
     noticeTime -= DT;
     if (noticeTime <= 0) state.notice = "";
-    state.yaw -= steer * 3.45 * DT;
+    // Keep the tight room pivot. Reduce steering at speed and damp sideways slip separately.
+    const speed = Math.min(1, Math.abs(state.speed) / 9);
+    state.yaw -= steer * 3.45 * (1 - speed * .28) * DT;
     const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
     const goal = throttle * (boost ? 9 : 5.9);
-    const response = throttle === 0 ? 8 : 5;
-    vx = THREE.MathUtils.damp(vx, goal * fx, response, DT);
-    vz = THREE.MathUtils.damp(vz, goal * fz, response, DT);
+    const forward = vx * fx + vz * fz;
+    const response = throttle === 0 ? 8 : forward * throttle < 0 ? 10 : boost ? 7 : 5;
+    const drive = THREE.MathUtils.damp(forward, goal, response, DT);
+    const slip = (vx * fz - vz * fx) * Math.exp(-CONFIG.driving.lateralGrip * DT);
+    vx = drive * fx + slip * fz;
+    vz = drive * fz - slip * fx;
     state.x += vx * DT;
     state.z += vz * DT;
     if (Math.abs(state.x) < WALL_X - 0.32) hitSide = 0;
@@ -223,9 +262,11 @@ export function createBreakRoomDrive(scene, progress) {
     state.speed = vx * fx + vz * fz;
     for (const trophy of trophies) moveProp(trophy);
     for (const cup of cups) moveProp(cup);
+    if (state.miniGary) moveGary();
   }
 
   return {
+    mini,
     /** @param {number} dt @param {{throttle?: number, steer?: number, boost?: boolean}} input */
     step(dt, { throttle = 0, steer = 0, boost = false } = {}) {
       accumulator += clamp(dt, 0, 0.1);
