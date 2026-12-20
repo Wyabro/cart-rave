@@ -27,7 +27,7 @@ import { CONFIG, MSG, CART_COLORS } from "../config.js";
 import { getCurrentLevelId } from "../levels/levelManager.js";
 import { hapticPulse } from "../haptics.js";
 import { sideWeightsFromCartBasis } from "../utils/edgeDanger.js";
-import { animateCartBoostPulse, animateCartImpactSquash } from "../animations.js";
+import { animateCartHopStretch, animateCartBoostPulse, animateCartImpactSquash } from "../animations.js";
 import { flashBoostActivate } from "../touchControls.js";
 import { spawnKoWorldHitmarker } from "../effects/koHitmarkerFx.js";
 import { showArenaPulse } from "../effects/koPulse.js";
@@ -1402,6 +1402,13 @@ function triggerHop(cart, nowMs, { presentationOnly = false } = {}) {
   if (!cart?.body) return;
   if (nowMs - cart.lastHopAtMs < CONFIG.cart.hop.cooldownMs) return;
   cart.lastHopAtMs = nowMs;
+  if (cart.mesh && animateCartHopStretch(cart.mesh)) {
+    const p = cart.body.translation();
+    const floor = Simulation.sampleZoneFloorY(p.x, p.z);
+    if (floor != null && Math.abs(p.y - floor) < 0.65) {
+      getSpawnTrashBurstRef()?.({ x: p.x, y: floor, z: p.z }, 0.16, "floor");
+    }
+  }
   // * Arm one-shot landing feedback (rising-edge floor contact in simulation).
   cart.hopAwaitingLand = true;
   cart.hopAirborne = false;
@@ -1442,6 +1449,7 @@ function onHopLand(cart, intensity) {
       rate: 0.82,
     });
   }
+  if (cart.mesh) animateCartImpactSquash(cart.mesh, 0.25 + i * 0.45, { landing: true });
   // * Light dust — reuse floor trash profile at low intensity (cheap pool particles).
   if (getSpawnTrashBurstRef() && cart.body && GameState.getRoundState().phase === "running") {
     const p = cart.body.translation();

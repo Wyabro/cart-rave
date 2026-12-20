@@ -32,3 +32,14 @@ Local checks used 1d6c0ffb with the integration edits. Test logs are in the drif
 - The build and full QA suite passed. The replay checks covered the 600-step host fixture and 9,000 Blue Light steps. The physics tests check repeated hops and boosts, cooldown, replayed inputs, straight driving and bonus expiry.
 
 Independent review, two-PC relay play and live Quickplay remain open. Compare the dodge and boost on both screens after a host change.
+
+## HOP-01
+
+Self-review on ec375b45 with HOP-01 changes. Keyboard tests reproduced missed turns at 2 ms in both directions before the fix. Only an accepted hop raises the initial keyboard turn. The simulation, balance settings and network code did not change.
+
+- Run `node scripts/drift-drive.mjs .diag-captures/night rooftop` and `node scripts/drift-drive.mjs .diag-captures/rave classicRecord`. Chrome Solo High uses staged starts and simulated controller inputs. Test a keyboard release on gold, a straight hop, partial steering and full steering. The controller cases hold through automatic release.
+- Local recordings in the hop-work worktree under `.diag-captures/night2.mp4` and `.diag-captures/rave2.mp4` show the straight case first. All six turning cases showed gold on the first recorded POWER frame. Each hold triggered one cue. The airborne cue uses the rear hubs because POWER can expire before landing. Only the imported body leans.
+- The first Night Shift keyboard attempt missed a drift across a 190 ms frame gap. The simulation accepts a fresh hop for 80 ms. The input fix covers short frames. It does not change that time limit. The first Cart Rave test started outside the floor. The script now stages both arenas inside the ring.
+- Build, type check and 3,751 tests passed. The sandbox failed 91 server tests. The full repeat outside it passed. Unchanged Cart Rave Classic fixtures matched for 200 Solo and 600 host steps. Blue Light completed 9,000 steps. No first difference.
+
+Wyatt checks feel in PLAYTEST.md. Physical controller, high refresh hardware, live Friends and independent checks remain open.

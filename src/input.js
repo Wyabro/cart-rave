@@ -456,8 +456,19 @@ function easeKeyAxis(current, target, dtS) {
   return current;
 }
 
-/** Marks a hop press for the next outgoing `client_input` packet (non-host only). */
+function keyboardTurnTarget() {
+  return (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) +
+    (keys.has("KeyD") || keys.has("ArrowRight") ? -1 : 0);
+}
+
+/** Seed the local turn and mark the next outgoing client input. */
 export function requestHop() {
+  // Only an accepted hop can start above the drift threshold on a short frame.
+  const turn = keyboardTurnTarget();
+  const sensitivity = settingsStore.getState().turnSensitivity / 100;
+  if (!_isUiMode && turn && Math.abs(keyboardTurnEased) * sensitivity < 0.1) {
+    keyboardTurnEased = turn * Math.max(0.15, 0.101 / sensitivity);
+  }
   hopRequested = true;
 }
 
@@ -582,9 +593,7 @@ export function getAxis() {
     (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) +
     (keys.has("KeyS") || keys.has("ArrowDown") ? -1 : 0);
 
-  const targetTurn =
-    (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) +
-    (keys.has("KeyD") || keys.has("ArrowRight") ? -1 : 0);
+  const targetTurn = keyboardTurnTarget();
 
   // * Wall-clock, not a passed-in dt: getAxis() is a public read (physics substep, HUD,
   // * netTestHarness) with no shared per-frame dt to thread through. Clamp the gap so a

@@ -87,3 +87,41 @@ it("plays each cue once and skips motion effects under reduced motion", () => {
   beginDriftFeedback(cart, camera, 0xffffff, 2600, 1500, true);
   expect(fadeOutSfx).toHaveBeenCalledWith("driftCaster", 19, 65);
 });
+
+it("shows POWER at airborne hubs, keeps gold after grip returns and chimes once", () => {
+  const { cart, camera, scene, wheel } = setup();
+  const body = new THREE.Group();
+  body.name = "RaveGltfBodyScale";
+  cart.mesh.add(body);
+  cart.driftChargeSec = 0.22;
+  cart.hopAirborne = true;
+  const render = now => beginDriftFeedback(cart, camera, 0x00ff00, now, 1500, false);
+  const color = () => scene.getObjectByName("drift-sparks").material.color;
+  const restore = render(2049);
+  expect(color().r).toBe(0);
+  expect(body.rotation.x).not.toBe(0);
+  expect(wheel.position.y).toBe(0);
+  restore();
+  expect(body.quaternion.equals(new THREE.Quaternion())).toBe(true);
+  expect(cart.mesh.quaternion.equals(new THREE.Quaternion())).toBe(true);
+  for (const now of [2050, 2250, 2500]) {
+    const cleanup = render(now);
+    expect(color().r).toBeGreaterThan(color().g);
+    expect(color().g).toBeGreaterThan(color().b);
+    cleanup();
+    cart.driftMix = 0;
+  }
+  expect(playSfx).toHaveBeenCalledExactlyOnceWith("driftReady");
+  expect(render(3251)).toBeUndefined();
+});
+
+it("catches full auto-release between frames", () => {
+  const { cart, camera } = setup();
+  cart.driftMix = 0;
+  const render = now => beginDriftFeedback(cart, camera, 0, now, 1500, false);
+  render(2490);
+  Object.assign(cart, { isChargingBoost: false, ramBoostActiveUntilMs: 3200, boostChargeMultiplier: 1 });
+  render(2510);
+  render(2520);
+  expect(playSfx).toHaveBeenCalledExactlyOnceWith("driftReady");
+});

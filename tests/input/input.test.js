@@ -16,7 +16,7 @@
 // 07-21: halved from the original 0.14s/0.09s — full ramp read as "too controller-y".
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { resumeSteeringAfterRespawn, setupInput, getAxis, setUiMode, __pollGamepadForTest, __resetInputAxisEaseForTest } from "../../src/input.js";
+import { requestHop, consumeHopRequest, resumeSteeringAfterRespawn, setupInput, getAxis, setUiMode, __pollGamepadForTest, __resetInputAxisEaseForTest } from "../../src/input.js";
 import { settingsStore } from "../../src/stores/settingsStore.js";
 import * as touch from "../../src/touchControls.js";
 
@@ -60,6 +60,16 @@ describe("input.js getAxis", () => {
     setupInput(null, undefined, undefined, undefined, undefined);
     setUiMode(false);
     tick(0); // establish a lastAxisEaseMs baseline so the first real tick has a real dt
+  });
+
+  it.each([["KeyA", 1], ["KeyD", -1]])("seeds %s only for an accepted hop", (key, sign) => {
+    keydown(key);
+    expect(Math.abs(tick(2).turn)).toBeLessThan(0.1);
+    requestHop();
+    expect(tick(0).turn * sign).toBeGreaterThanOrEqual(0.1);
+    expect(tick(2).turn * sign).toBeLessThan(0.3);
+    expect(settle(80).turn).toBe(sign);
+    consumeHopRequest();
   });
 
   afterEach(() => {
@@ -132,6 +142,14 @@ describe("input.js getAxis", () => {
   });
 
   describe("turn sensitivity", () => {
+    it("meets the drift threshold at minimum sensitivity", () => {
+      settingsStore.getState().setTurnSensitivity(50);
+      keydown("KeyA");
+      requestHop();
+      expect(tick(0).turn).toBeGreaterThanOrEqual(0.1);
+      consumeHopRequest();
+    });
+
     afterEach(() => settingsStore.getState().setTurnSensitivity(100));
 
     it.each([["KeyA", 1], ["KeyD", -1]])("scales only steering for %s and restores full lock", (key, sign) => {

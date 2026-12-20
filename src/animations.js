@@ -102,6 +102,17 @@ const howToAttractByElement = new WeakMap();
 
 /** @type {WeakMap<import('three').Object3D, JSAnimation>} */
 const cartPulseByMesh = new WeakMap();
+const pulsePriority = new WeakMap();
+
+function canStartPulse(mesh, priority) {
+  if (cartPulseByMesh.has(mesh) && pulsePriority.get(mesh) > priority) return false;
+  pulsePriority.set(mesh, priority);
+  return true;
+}
+
+export function animateCartHopStretch(mesh) {
+  return animateCartBoostPulse(mesh, { hop: true, duration: 130, scalePeak: 1.13 });
+}
 
 /** @type {WeakMap<Element, number>} */
 const killFeedExitTimers = new WeakMap();
@@ -1092,7 +1103,7 @@ function cancelCartPulseForRestart(mesh) {
 /**
  * Quick scale pulse on a cart mesh when nitro activates.
  * @param {import('three').Object3D | null | undefined} mesh
- * @param {AnimationOptions & { scalePeak?: number, chargeMul?: number, powered?: boolean }} [options]
+ * @param {AnimationOptions & { hop?: boolean, scalePeak?: number, chargeMul?: number, powered?: boolean }} [options]
  * @returns {JSAnimation | null}
  */
 export function animateCartBoostPulse(mesh, options = {}) {
@@ -1103,16 +1114,16 @@ export function animateCartBoostPulse(mesh, options = {}) {
   const strength = options.powered ? 1.15 : options.chargeMul ?? 1;
   const scalePeak = options.scalePeak ?? 1 + 0.08 * strength;
 
-  if (!shouldAnimate(options)) return null;
+  if (!shouldAnimate(options) || !canStartPulse(mesh, options.hop ? 1 : 3)) return null;
 
   const base = cancelCartPulseForRestart(mesh);
   const peak = base * scalePeak;
-  const squeeze = base * (1 - 0.04 * strength);
+  const squeeze = base * (1 - (options.hop ? 0.06 : 0.04 * strength));
 
   const animation = animate(mesh.scale, {
     x: [base, squeeze, base],
-    y: [base, squeeze, base],
-    z: [base, peak, base],
+    y: [base, options.hop ? peak : squeeze, base],
+    z: [base, options.hop ? squeeze : peak, base],
     duration,
     ease,
     onComplete: () => {
@@ -1129,12 +1140,13 @@ export function animateCartBoostPulse(mesh, options = {}) {
  * Cart hits flex along local X or Z. Floor impacts keep their vertical bounce.
  * @param {import('three').Object3D | null | undefined} mesh
  * @param {number} [intensity]
- * @param {AnimationOptions & {axis?: "x" | "z"}} [options]
+ * @param {AnimationOptions & {landing?: boolean, axis?: "x" | "z"}} [options]
  * @returns {JSAnimation | null}
  */
 export function animateCartImpactSquash(mesh, intensity = 0.5, options = {}) {
   if (!mesh?.isObject3D || !shouldAnimate(options)) return null;
 
+  if (!canStartPulse(mesh, options.landing ? 2 : 4)) return null;
   const axis = options.axis;
   const duration = options.duration ?? (axis ? 145 : 200);
   const ease = options.ease ?? DEFAULT_EASE_BOUNCE;

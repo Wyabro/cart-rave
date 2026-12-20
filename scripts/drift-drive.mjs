@@ -5,7 +5,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const dir = process.argv[2];
-mkdirSync(dir);
+const level = process.argv[3] ?? "rooftop";
+mkdirSync(dir, { recursive: true });
 function install(ctx, entities, audio, howler) {
   const deps = ctx.deps.physics, carts = deps.getAllCartsRef();
   const c = deps.getLocalCart();
@@ -18,7 +19,7 @@ function install(ctx, entities, audio, howler) {
     for (const [i, cart] of carts.entries()) {
       if (cart.isShattering || cart._shatterState) entities.doRespawn(cart);
       entities.resetCartTransientState(cart);
-      const p = [{x:turn<0?-8:8,y:0.39,z:29},{x:-26,y:0.4,z:21},{x:26,y:0.4,z:21},{x:-29,y:0.4,z:-18}][i];
+      const p = [{x:turn<0?-12:12,y:0.39,z:19},{x:-18,y:0.4,z:4},{x:18,y:0.4,z:4},{x:-18,y:0.4,z:-12}][i];
       const q = {x:0,y:0,z:0,w:1};
       cart.body.setTranslation(p,true);
       cart.body.setRotation(q,true);
@@ -26,10 +27,14 @@ function install(ctx, entities, audio, howler) {
       cart.prevRotation = q;
     }
     trace.length = 0;
+    window.driveChimes = 0;
+    window.driveSpark = null;
   }
   function sample() {
     const v = c.body.linvel();
     trace.push({ t:Date.now(), mix:c.driftMix, side:c.driftSide, speed:Math.hypot(v.x,v.z),
+      spark:window.driveSpark, chimes:window.driveChimes, lean:window.driveLean,
+      powered:c.boostPoweredExit, scale:c.mesh.scale.y, y:c.body.translation().y,
       hop:c.lastHopAtMs, active:c.ramBoostActiveUntilMs > performance.now(), charge:c.isChargingBoost,
       label:document.querySelector(".hud-boost-label")?.textContent });
   }
@@ -54,6 +59,12 @@ function install(ctx, entities, audio, howler) {
 }
 const server = await createServer({server:{host:"127.0.0.1",hmr:false,open:false},logLevel:"error",
   plugins:[{ name:"drift-drive", enforce:"pre", config(config) { config.server.watch = null; }, transform(code,id) {
+    if (id.endsWith("/src/effects/driftFeedback.js")) {
+      code = code.replace("const charging = !!cart", "window.driveSpark = null; const charging = !!cart");
+      return code.replace('playSfx("driftReady");', '$& window.driveChimes = (window.driveChimes ?? 0) + 1;')
+        .replace("mesh.parent?.add(sparks);", "$& window.driveSpark = { gold, flash, trail, at: performance.now() };")
+        .replace("const bodyPose =", "window.driveLean = !!body; const bodyPose =");
+    }
     if (!id.endsWith("/src/orchestration/gameBoot.js")) return;
     return 'import * as stage from "../entities.js"; import * as sound from "../audioManager.js"; import { Howler as bus } from "howler";\n' +
       code.replace("frameCtx.physicsAlpha = physicsStep.alpha;", `$&
@@ -69,21 +80,21 @@ try {
   {
     const size = {width:1280,height:720};
     const page = await browser.newPage({viewport:size,recordVideo:{dir,size}});
-    const result = {rows:[],errors:[]};
+    const result = {level,rows:[],errors:[]};
     page.on("pageerror", e => result.errors.push(e.message));
     page.on("console", m => { if(m.type()==="error") console.error(m.text().slice(0,180)); });
-    await page.addInitScript(() => {
+    await page.addInitScript(level => {
       Object.assign(localStorage,{cartRaveUsername:"DriveTest",cartRaveBootSeen:"1",cartRaveHowToSeen:"1",
-        cartRaveLevel:"rooftop",cartRaveQualityTier:"high",cartRaveTierMigration:"2",cartRaveMuted:"false"});
+        cartRaveLevel:level,cartRaveQualityTier:"high",cartRaveTierMigration:"2",cartRaveMuted:"false"});
       window.pad = {id:"Standard gamepad", mapping:"standard",index:0,connected:true,axes:[0,0,0,0],
         buttons:Array.from({length:17},()=>({value:0,pressed:false,touched:false}))};
       navigator.getGamepads = () => window.padOn ? [window.pad] : [];
-    });
-    await page.goto(server.resolvedUrls.local[0]+"?room=solo&level=rooftop&preset=high&diag=1&analytics=off");
+    }, level);
+    await page.goto(server.resolvedUrls.local[0]+"?room=solo&level="+level+"&preset=high&diag=1&analytics=off");
     await page.waitForFunction(()=>window.drive,null,{timeout:85000});
     await page.keyboard.press("ArrowUp");
     result.audioStart = await page.evaluate(()=>window.drive.record());
-    for (const [name,turn] of [["keyboard",1],["stick",-0.54],["straight",0],["pad",1]]) {
+    for (const [name,turn] of [["keyboard",1],["straight",0],["stick",-0.54],["pad",1]]) {
       const pad = name !== "keyboard";
       await page.evaluate(([on,t])=>{window.padOn=on;window.drive.reset(t);},[pad,turn]);
       await page.waitForTimeout(1050);
@@ -104,14 +115,19 @@ try {
         window.pad.buttons[0].pressed=true;
       },turn);
       else {
-        await page.keyboard.down("a");
-        await page.keyboard.down("ShiftLeft");
-        await page.keyboard.press("Space");
+        // Deliver both keys in one browser task, with no easing frame between.
+        await page.evaluate(() => {
+          for (const code of ["KeyA", "ShiftLeft", "Space"]) {
+            document.body.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true }));
+          }
+          document.body.dispatchEvent(new KeyboardEvent("keyup", { code: "Space", bubbles: true }));
+        });
       }
       await page.waitForTimeout(340);
       if (pad) await page.evaluate(()=>{window.pad.axes.fill(0);window.pad.buttons[0].pressed=false;});
       else { await page.keyboard.up("a"); await page.keyboard.up("w"); }
-      await page.waitForTimeout(1440);
+      if (pad) await page.waitForTimeout(1440);
+      else await page.waitForFunction(() => window.driveSpark?.gold || window.drive.trace.at(-1)?.active);
       const up = await page.evaluate(()=>Date.now());
       if(pad) await page.evaluate(()=>window.pad.buttons[7].value=0);
       else await page.keyboard.up("ShiftLeft");
@@ -133,7 +149,14 @@ try {
       assert.equal(trace.some(f=>f.mix>0),name!=="straight",name);
       assert.ok(trace.some(f=>f.active),name+" release");
       const first = trace.find(f=>f.active && f.t>=stamp);
-      assert.ok(first.t < up, name+" should fire before button release");
+      if (name !== "keyboard") assert.ok(first.t < up, name+" should fire before button release");
+      else assert.ok(first.t >= up && first.powered, "keyboard release on gold");
+      assert.equal(trace.at(-1).chimes, 1, name+" one cue");
+      if (name !== "straight") {
+        assert.ok(trace.some(f => f.lean), name+" chassis");
+        assert.ok(trace.some(f => f.spark?.gold && !f.active && f.label === "POWER"), name+" ready");
+        assert.ok(trace.some(f => f.spark?.trail > 0 && f.powered), name+" exit");
+      }
       assert.equal(trace.filter((f,i)=>f.active && !trace[i-1]?.active && f.t>=stamp).length,1,name+" single burst");
     }
   }

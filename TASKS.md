@@ -8,6 +8,8 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 ### Current work
 
+**HOP-01 · Review · Codex.** Updated keyboard hop input, cart pulses, dust and drift feedback. Physics settings unchanged. [Solo checks and evidence](docs/planning/drift.md#hop-01). Wyatt checks feel. Independent review open.
+
 **BOOST-B · Review · Codex.** Automatic release, capped surge and cargo speed in simulation, config and entities. Updated HUD, controls, driving checks and tests. Self-review, build and QA on dc564ecb plus Card B passed 3,745 tests and unchanged replay fixtures. [Driving and replay evidence](docs/planning/drift.md#boost-b-checks). Wyatt checks feel and edge risk. Independent review open.
 
 **UI-30 · Review · Codex.** Wyatt approved the shared arena titles and countdown in `f1b5137d`. Local `cart-clash` includes BOOST-A. Preview build and QA passed. Self-review captures in `.diag-captures/hud-study/.diag-captures/pass/`. Wyatt checks [round start](PLAYTEST.md#ui-30--round-start) with a controller. Independent review open.

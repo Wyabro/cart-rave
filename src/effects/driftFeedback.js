@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { hasSfx, registerSfx, playSfx, fadeOutSfx, stopSfx } from "../audioManager.js";
+import { CONFIG } from "../config.js";
+import { poweredExitReady } from "../physics/boost.js";
 import squeal from "./drift-caster.wav";
 import ready from "./drift-ready.wav";
 import { wheelSurfaceY } from "../contactShadows.js";
@@ -17,11 +19,11 @@ function makeSparks() {
   return sparks;
 }
 
-let sparks, squealId, lastHop, wasFull = false;
+let sparks, squealId, lastHop, driver, wasCharging, chimed, powerAt;
 const hubs = [new THREE.Vector3(), new THREE.Vector3()];
 const inverse = new THREE.Quaternion();
 
-function rearContacts(mesh) {
+function rearHubs(mesh, airborne) {
   const visual = mesh.userData.cartVisual;
   inverse.copy(mesh.quaternion).invert();
   let count = 0;
@@ -31,18 +33,20 @@ function rearContacts(mesh) {
     const wheel = caster?.rollPivot ?? visual?.wheelPitchObjects?.[i];
     if (!wheel) continue;
     const hub = wheel.getWorldPosition(hubs[count]);
-    const floor = wheelSurfaceY(hub.x, hub.z);
-    if (floor == null || Math.abs(hub.y - (caster?.wheelRadius ?? 0.27) - floor) > 0.15) continue;
-    hub.y = floor + 0.035;
+    if (!airborne) {
+      const floor = wheelSurfaceY(hub.x, hub.z);
+      if (floor == null || Math.abs(hub.y - (caster?.wheelRadius ?? 0.27) - floor) > 0.15) continue;
+      hub.y = floor + 0.035;
+    }
     hub.sub(mesh.position).applyQuaternion(inverse);
     if (hub.z > 0) count++;
   }
   return count;
 }
 
-function drawSparks(mesh, now, slip, strength, color, count) {
+function drawSparks(mesh, now, slip, strength, color, count, gold, flash, trail) {
   sparks ??= makeSparks();
-  sparks.material.color.setHex(color).multiplyScalar(4);
+  sparks.material.color.setHex(color).multiplyScalar(gold ? 5 + flash * 2 : 4);
   sparks.material.opacity = strength;
   const attr = sparks.geometry.attributes.position;
   sparks.geometry.setDrawRange(0, count * 14 * 3);
@@ -50,11 +54,11 @@ function drawSparks(mesh, now, slip, strength, color, count) {
     const hub = hubs[i % count];
     const side = Math.sign(hub.x);
     const t = (now * 0.004 + i * 0.618) % 1;
-    const dx = side * (0.35 + (i % 7) * 0.14) - slip;
-    const dz = 1.1 + (i % 5) * 0.36;
+    const dx = side * (0.35 + (i % 7) * 0.14) * (gold ? 1.25 + flash * 0.35 : 1) - slip;
+    const dz = 1.1 + (i % 5) * 0.36 + trail * 1.8;
     const x = hub.x + t * dx, z = hub.z + t * dz;
     const y = hub.y + t * (1 - t) * (0.45 + (i % 4) * 0.25);
-    const w = 0.042 * (1 - t);
+    const w = 0.042 * (1 - t) * (1 + flash);
     attr.setXYZ(i * 3, x - w, y, z);
     attr.setXYZ(i * 3 + 1, x + w, y, z);
     attr.setXYZ(i * 3 + 2, x + dx * 0.19, Math.max(hub.y, y - 0.1), z + dz * 0.19);
@@ -72,15 +76,31 @@ export function beginDriftFeedback(cart, camera, color, now, chargeMs, reduced) 
     registerSfx("driftCaster", squeal);
     registerSfx("driftReady", ready);
   }
-  const full = Boolean(cart?.isChargingBoost && now - cart.boostChargeStartedAtMs >= chargeMs);
-  if (full && !wasFull) {
+  const charging = !!cart?.isChargingBoost;
+  if (driver !== cart || (charging && !wasCharging)) {
+    driver = cart;
+    wasCharging = chimed = false;
+    powerAt = null;
+  }
+  const charge = charging ? THREE.MathUtils.clamp((now - cart.boostChargeStartedAtMs) / chargeMs, 0, 1) : 0;
+  const powered = charging && poweredExitReady(cart, charge, now);
+  if (powered) powerAt ??= now;
+  else powerAt = null;
+  const active = cart?.ramBoostActiveUntilMs > now;
+  // Auto-release can consume the full meter between render frames.
+  const fullRelease = wasCharging && !charging && active && cart.boostChargeMultiplier >= 1;
+  if (!chimed && (powered || charge >= 1 || fullRelease)) {
     if (cart.chargeUpSfxId != null) {
       stopSfx("chargeUp", cart.chargeUpSfxId);
       cart.chargeUpSfxId = null;
     }
     playSfx("driftReady");
+    chimed = true;
   }
-  wasFull = full;
+  wasCharging = charging;
+  const trail = active && cart.boostPoweredExit ? THREE.MathUtils.clamp(1 - (now - cart.lastRamBoostTimeMs) / 220, 0, 1) : 0;
+  const gold = powered || trail > 0;
+  const flash = powered ? Math.max(0, 1 - (now - powerAt) / 100) : 0;
   const mix = cart?.driftMix ?? 0;
   // A quick steer can end before the wheels touch down. Save the slip for
   // one short landing spray, without extending the physical slide.
@@ -90,12 +110,17 @@ export function beginDriftFeedback(cart, camera, color, now, chargeMs, reduced) 
   }
   const landing = cart?.driftLandingHop != null && cart.lastHopAtMs === cart.driftLandingHop
     && now - cart.lastHopAtMs < 950 && !cart.hopAwaitingLand;
-  if ((!mix && !landing) || !cart?.mesh?.visible) {
+  if ((!mix && !landing && !gold) || !cart?.mesh?.visible) {
     if (squealId != null) fadeOutSfx("driftCaster", squealId, 65);
     squealId = lastHop = null;
     return;
   }
-  const contacts = cart.hopAwaitingLand || cart.hopAirborne ? 0 : rearContacts(cart.mesh);
+  const airborne = cart.hopAwaitingLand || cart.hopAirborne;
+  // POWER can open and close before landing. Emit charge sparks at the hubs
+  // in the air, but keep caster sound and landing spray on the ground.
+  const hubsVisible = !airborne || gold || (charging && cart.driftChargeSec > 0);
+  const count = hubsVisible ? rearHubs(cart.mesh, airborne) : 0;
+  const contacts = airborne ? 0 : count;
   if (contacts && landing && cart.driftSprayHop !== cart.lastHopAtMs) {
     cart.driftSprayHop = cart.lastHopAtMs;
     cart.driftSprayAt = now;
@@ -107,23 +132,31 @@ export function beginDriftFeedback(cart, camera, color, now, chargeMs, reduced) 
     lastHop = cart.driftHopSeen;
     squealId = playSfx("driftCaster", undefined, { rate: 0.93 + 0.14 * Math.abs(slip) });
   }
-  if (reduced || (!mix && !spray)) return;
+  if (reduced || (!mix && !spray && !gold)) return;
   const mesh = cart.mesh;
   const visual = mesh.userData.cartVisual;
   const cargo = mesh.userData.themedBasketState?.wrapper ?? cart.cargoBay;
   const lean = mix * slip;
+  // The imported body faces along local X. Its wheel pivots are siblings.
+  const body = lean ? mesh.getObjectByName("RaveGltfBodyScale") : null;
+  const bodyPose = body?.quaternion.clone();
+  body?.rotateX(-0.048 * lean);
   const roll = 0.007 * lean;
   const wobble = 0.12 * mix * Math.sin(now * 0.052);
   const wheels = visual?.casters?.map(c => c.swivelPivot) ?? visual?.casterYawGroups ?? [];
   const original = camera.quaternion.clone();
   const cargoX = cargo?.position.x;
   const yaw = wheels.map(w => w?.rotation.y);
-  if (contacts) drawSparks(mesh, now, slip, Math.max(spray, mix), color, contacts);
+  if (count) {
+    drawSparks(mesh, now, slip, Math.max(spray, mix, powered ? 1 : trail),
+      gold ? CONFIG.cart.ramBoost.streakChargedGoldHex : color, count, gold, flash, trail);
+  }
   camera.rotateZ(roll);
   if (cargo) cargo.position.x -= 0.08 * lean;
   wheels.forEach((w, i) => { if (w) w.rotation.y += i % 2 ? wobble : -wobble; });
   return () => {
     sparks?.removeFromParent();
+    if (body) body.quaternion.copy(bodyPose);
     camera.quaternion.copy(original);
     if (cargo) cargo.position.x = cargoX;
     wheels.forEach((w, i) => { if (w) w.rotation.y = yaw[i]; });
