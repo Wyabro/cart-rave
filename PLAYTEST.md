@@ -28,6 +28,12 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 3. **Two PCs.** Use [Session C](#c--two-pcs--port-03b) with the same client and local room server. Test reconnect, focus, controller return, spectators and rematch. In [Session F](#f--blue-light-special--mode-01-solo-and-friends) join Friends late and change host near a Blue Light award. Confirm both screens show the same zone and score. Friends Checkout Rush is still pending.
 4. **Midrange PC.** Use [Session G](#g--camera-and-graphics-review) at 1920 × 1080. Compare High and Ultra in The Storerooms in Solo and Friends. Log the hardware, respawns, rematches and any frame gap over 100 ms.
 
+### UI-31 · Round finish
+
+1. Check the score popup, combo, Match Point and Sudden Death from the driving camera. Check that the KO receipt clears the touch stick.
+2. Follow the replay into the podium and Results. Check a long winner name, the receipt total and unlocks. Scroll long slips on a phone. Select Play Again with a controller.
+3. On a PC that uses software graphics, confirm that Play Anyway dismisses the warning once per session.
+
 ### UI-30 · Round start
 
 1. Start Solo. Compare the aisle number and arena title on the loading screen and the flyover.

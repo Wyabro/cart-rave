@@ -116,11 +116,16 @@ html:root {
   }
 }
 
-#cr-update-prompt {
+#cr-softgl-notice, #cr-update-prompt {
   position:fixed; inset:0; z-index:27000; background:#080810d9;
   display:flex; padding:18px; align-items:center; justify-content:center;
 }
-:is(#rotate-prompt,#cr-update-prompt) .notice-panel {
+#cr-softgl-notice {
+  small { display:block; margin-bottom:1.25em; overflow-wrap:anywhere; color:var(--muted); font:14px/1.35 var(--label) }
+  button { width:100% }
+  p { margin-bottom:.85em }
+}
+:is(#rotate-prompt,#cr-update-prompt,#cr-softgl-notice) .notice-panel {
   box-sizing:border-box; width:min(100%,540px); padding:clamp(18px,4vw,38px);
   max-height:100%; overflow:auto; border-top:5px solid var(--action);
   background:#171722; color:var(--ink); text-align:left;

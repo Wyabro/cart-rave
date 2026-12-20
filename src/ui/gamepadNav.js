@@ -24,6 +24,7 @@ let lastFocusedRow = /** @type {HTMLElement|null} */ (null);
 const OVERLAY_SCOPE_SELECTORS = [
   "#cr-cup-screen[open]",
   "#cr-break-room[open]",
+  "#cr-softgl-notice",
   "#cr-update-prompt",
   "#cr-gamepad-text-entry",
   "#esc-overlay",
@@ -118,6 +119,7 @@ function consumeDirectionEvent(direction, now) {
  */
 function isOverlayScopeOpen(el) {
   if (!el) return false;
+  if (el.id === "cr-softgl-notice") return isElementVisible(el, { ignoreOpacity: true });
   if (el.id === "cr-cup-screen" || el.id === "cr-break-room") return el.hasAttribute("open");
   // * Lobby is shown by clearing [hidden] (CSS display:grid). Menu overlays
   // * stay on the flex contract. Do not require flex here or the lobby never

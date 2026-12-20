@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-// The winner's foil ticket is camera-relative, so the same receipt stays in
+// The winner's paper slip is camera-relative, so the same receipt stays in
 // frame through the switch from the death camera to the podium.
 function printTicket() {
   const canvas = document.createElement("canvas");
@@ -12,36 +12,39 @@ function printTicket() {
   ctx.beginPath();
   for (let i = 0; i <= 32; i++) ctx.lineTo(i * 8, i % 2 * 8);
   for (let i = 32; i >= 0; i--) ctx.lineTo(i * 8, 512 - i % 2 * 8);
-  const foil = ctx.createLinearGradient(-42, 0, 307, 480);
-  foil.addColorStop(0, "#ffcc42");
-  foil.addColorStop(.25, "#fff1a2");
-  foil.addColorStop(.42, "#ffd040");
-  foil.addColorStop(.5, "#fac135");
-  foil.addColorStop(.595, "#fff8c2");
-  foil.addColorStop(.7, "#ffdc45");
-  foil.addColorStop(1, "#e79917");
-  ctx.fillStyle = foil;
+  // Match the thermal paper on Results. Keep the total clear at podium scale.
+  const paper = ctx.createLinearGradient(0, 0, 0, 512);
+  paper.addColorStop(0, "#fff7e5");
+  paper.addColorStop(.61, "#fffbed");
+  paper.addColorStop(.65, "#ecdfc9");
+  paper.addColorStop(.67, "#fff9e9");
+  paper.addColorStop(1, "#fff7e5");
+  ctx.fillStyle = paper;
   ctx.fill();
-  ctx.strokeStyle = "#904f18";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(8, 14, 240, 484);
   ctx.textAlign = "center";
-  ctx.fillStyle = "#21162b";
-  ctx.font = '52px "Road Rage", sans-serif';
-  ctx.fillText("CART CLASH", 128, 64, 222);
-  ctx.fillRect(15, 76, 226, 5);
-  ctx.fillRect(15, 353, 226, 3);
-  ctx.font = '214px "Road Rage", sans-serif';
-  ctx.fillText("KO", 128, 251, 208);
-  ctx.font = '52px "Road Rage", sans-serif';
-  ctx.fillText("FINAL BLOW", 128, 323, 218);
-  for (let x = 23, i = 0; x < 228; i++) {
+  ctx.fillStyle = "#201626";
+  ctx.font = '34px "Russo One", sans-serif';
+  ctx.fillText("CART CLASH", 128, 61, 218);
+  for (const y of [86, 351]) {
+    for (let x = 18; x < 235; x += 15) ctx.fillRect(x, y, 9, 3);
+  }
+  ctx.font = "bold 21px monospace";
+  ctx.fillText("WINNING RECEIPT", 128, 124);
+  ctx.font = '139px "Russo One", sans-serif';
+  ctx.fillText("KO", 128, 249, 218);
+  ctx.fillStyle = "#a40463";
+  ctx.fillRect(18, 270, 220, 56);
+  ctx.fillStyle = "#fff7e5";
+  ctx.font = '32px "Russo One", sans-serif';
+  ctx.fillText("FINAL BLOW", 128, 310, 200);
+  ctx.fillStyle = "#201626";
+  for (let x = 24, i = 0; x < 228; i++) {
     const w = 2 + (i * 19 % 7);
-    ctx.fillRect(x, 386, w, 81);
+    ctx.fillRect(x, 381, w, 61);
     x += w + 2 + (i * 13 % 5);
   }
-  ctx.font = "bold 18px monospace";
-  ctx.fillText("WINNING RECEIPT", 128, 488);
+  ctx.font = "bold 19px monospace";
+  ctx.fillText("THANK YOU", 128, 478);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return map;
@@ -74,7 +77,10 @@ export function createFinalReceipt() {
     const pop = still ? 1 : 1 - Math.exp(-10 * t) * Math.cos(t * 11);
     const shift = still ? 1 : ease((t - 1.28) / .68);
     const size = Math.min(1, camera.aspect / 1.35);
-    const x = (-1.12 * pop - .036 * Math.sin(age * 3) + .13 * shift) * size;
+    // Keep the paper in the left margin on wide phones, clear of the pack.
+    const compact = globalThis.innerHeight <= 600 && camera.aspect > 1;
+    const edge = Math.max(1.12, camera.aspect - .57);
+    const x = (-edge * pop - .036 * Math.sin(age * 3) + .13 * shift) * size;
     const y = -.29 + .11 * pop + .18 * Math.sin(age * 3.5) * Math.exp(-1.5 * age)
       + .28 * shift - (still ? 0 : 1.28 * (1 - k));
     const depth = 2;
@@ -86,8 +92,10 @@ export function createFinalReceipt() {
       mesh.position.set(-.82 * camera.aspect * scale, cornerY * scale, -depth);
       mesh.scale.setScalar(scale * Math.min(.21, .128 * camera.aspect));
     } else {
-      mesh.position.set(x * scale, y * scale, -depth);
-      mesh.scale.setScalar(.386 * scale * size * Math.max(.01, pop));
+      // Leave the lower corners free for the stick and action buttons.
+      const lift = compact ? .28 - .2 * shift : 0;
+      mesh.position.set(x * scale, (y + lift) * scale, -depth);
+      mesh.scale.setScalar((compact ? .29 : .386) * scale * size * Math.max(.01, pop));
     }
     mesh.position.applyQuaternion(camera.quaternion).add(camera.position);
     mesh.quaternion.copy(camera.quaternion);

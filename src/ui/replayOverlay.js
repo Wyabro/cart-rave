@@ -140,12 +140,16 @@ export function createReplayOverlay(camera, arena, slots, film, { origin, air, c
     g.fillStyle = floor;
     g.fillRect(0, 590, W, 310);
     alignBand(H, W / 2);
-    g.translate(800, 784 + 60 * (1 - z));
+    g.translate(800, 784 + 24 * (1 - z));
     block(-467, -53, 912, 106, ink, 24);
     block(-467, -53, 327, 106, ice, 24);
     draw(headline, -290, 15, 42, ink, "center", 283);
     draw(attacker, -93, 15, 42, white, "left", score ? 318 : 509);
-    if (score) draw(score, 411, 13, 34, ice, "right", 164);
+    if (score) {
+      // Continue the printed KO slip on the replay's final score tab.
+      block(218, -53, 227, 106, "#fff7e5", 24);
+      draw(score, 344, 13, 34, ink, "center", 178);
+    }
     g.restore();
   }
   function show(k, t, f, angle, flashes) {
@@ -172,7 +176,7 @@ export function createReplayOverlay(camera, arena, slots, film, { origin, air, c
     if (rise || exit) {
       g.save();
       g.globalAlpha = Math.max(rise, exit);
-      g.fillStyle = "#090510";
+      g.fillStyle = ink;
       g.fillRect(0, 0, W, H);
       g.restore();
     }
