@@ -91,7 +91,7 @@ describe("pattern seam — registry coherence", () => {
 
   it("4. keeps the nine player-facing patterns in their approved order", () => {
     expect(CART_PATTERN_IDS).toEqual([
-      "classic", "stripes", "checker", "dots", "waves", "bolt", "honeycomb", "diamond", "cubes",
+      "classic", "stripes", "checker", "dots", "waves", "bolt", "honeycomb", "diamond", "cubes", "chevron", "starburst", "barcode",
     ]);
     expect(CART_PATTERNS.dots.label).toBe("Circuit");
     expect(CART_PATTERNS.bolt.label).toBe("Storm");

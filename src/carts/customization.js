@@ -444,11 +444,11 @@ function npcLookSeed(slot) {
  * from the slot-name seed keeps all peers in agreement.
  * @type {ReadonlyArray<CartPatternId>}
  */
-// * Three Classic entries keep the old ~29% plain-cart chance (3/11 = 27%) while every
+// * Four Classic entries keep the old ~27% plain-cart chance (4/15) while every
 // * decorated pattern is reachable. The fixed order is part of the peer-stable name roll.
 const NPC_PATTERN_POOL = Object.freeze([
-  "classic", "classic", "classic",
-  "stripes", "checker", "dots", "waves", "bolt", "honeycomb", "diamond", "cubes",
+  "classic", "classic", "classic", "classic",
+  "stripes", "checker", "dots", "waves", "bolt", "honeycomb", "diamond", "cubes", "chevron", "starburst", "barcode",
 ]);
 
 /**

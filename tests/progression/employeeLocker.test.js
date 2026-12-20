@@ -55,7 +55,10 @@ it("grants each basket once, counts three separate reels and never adds Claw Mac
   add("round_complete", 20);
   add("round_complete");
   expect(Object.keys(u.unlockStore.getState().baskets)).toHaveLength(8);
-  expect(log.filter(x => x.includes("basket unlocked"))).toHaveLength(7);
+  add("round_scored", 3);
+  add("spill", 6);
+  expect(Object.keys(u.unlockStore.getState().baskets)).toHaveLength(10);
+  expect(log.filter(x => x.includes("basket unlocked"))).toHaveLength(9);
 });
 
 it("resets victims at countdown and ignores self, repeats and other attackers", async () => {
@@ -160,4 +163,32 @@ it("restores old evidence without inventing Karen's stamp, and grants Gary witho
   old.gary.bananaKO=true;
   expect(syncStaffCard(old,[])).toEqual(["banana"]);
   expect(syncStaffCard(old,[])).toEqual([]);
+});
+
+it("saves free wheel and grip finishes independently of earned parts", async () => {
+  const c = await import("../../src/carts/customization.js");
+  const wheel = togglePart("", "wheelruby");
+  const both = togglePart(wheel, "handleaqua");
+  expect(c.savePlayerCustomization({ uniform: both }).uniform).toBe("handleaqua+wheelruby");
+  expect(togglePart(both, "wheelbrass")).toBe("handleaqua+wheelbrass");
+  expect(togglePart(both, "wheelruby")).toBe("handleaqua");
+  expect(normalizeUniform("wheelruby+wheelbrass")).toBe("");
+  expect(normalizeUniform("wheelruby+handleunknown")).toBe("");
+});
+
+it("restores original finishes when an outfit is removed", async () => {
+  const T = await import("three");
+  const { createCupActor } = await import("../../src/carts/cupCast.js");
+  const root = new T.Group();
+  const grip = new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial({color:0x123456}));
+  grip.name = "tripo_part_10";
+  grip.userData.raveGltfPartRole = "handle";
+  root.add(grip);
+  const rig = createCupActor("player", {uniform:"handleaqua", isRave:true, tag:false});
+  root.add(rig.group);
+  expect(grip.material.color.getHex()).toBe(0x24efdf);
+  rig.dispose();
+  expect(grip.material.color.getHex()).toBe(0x123456);
+  grip.geometry.dispose();
+  grip.material.dispose();
 });

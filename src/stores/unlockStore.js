@@ -206,7 +206,9 @@ export function normalizeState(raw) {
     base.legacyDiamond = o.legacyDiamond === true;
   } else {
     // This profile predates basket gates. Persist the grant on first load.
-    for (const { id } of BASKET_COLLECTIONS) base.baskets[id] = true;
+    for (const { id } of BASKET_COLLECTIONS) {
+      if (id !== "sweet-tooth" && id !== "rocket-fuel") base.baskets[id] = true;
+    }
     base.legacyDiamond = base.events.ko_npc > 0;
   }
   if (typeof o.customColor === "boolean") base.customColor = o.customColor;

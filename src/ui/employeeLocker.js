@@ -1,5 +1,5 @@
 import { CART_COLORS, PALETTE } from "../config.js";
-import { EMPLOYEE_IDS, PART_SLOTS } from "../../shared/uniform.js";
+import { FINISHES, EMPLOYEE_IDS, PART_SLOTS } from "../../shared/uniform.js";
 import { BASKET_COLLECTIONS } from "../../shared/baskets.js";
 import { publicUrl } from "../utils/publicUrl.js";
 import { CART_PATTERNS, makePatternMiniCartSvg } from "../carts/cartPatternConfig.js";
@@ -174,6 +174,19 @@ export function createLocker(root, { preview, render, close }) {
       }
     } else if (category === "parts") {
       describe("Employee parts", "Mix parts from your stamps. Select an item again to remove it.");
+      for (const slot of ["wheel", "handle"]) {
+        const current = gear.find(p => PART_SLOTS[p] === slot);
+        for (const [key, color] of Object.entries({ stock: 0x29253b, ...FINISHES })) {
+          const id = slot + key;
+          const active = key === "stock" ? !current : current === id;
+          const label = key[0].toUpperCase() + key.slice(1) + (slot === "wheel" ? " wheels" : " grip");
+          const btn = item(row, id, label, '<i class="lk-swatch"></i>', true, active, () => {
+            if (!active) change({ uniform: togglePart(draft.uniform, key === "stock" ? current : id) }, id);
+          });
+          btn.style.setProperty("--paint", hex(color));
+          if (active && focusPart === id) describe(label, "Finish only. Handling stays the same.");
+        }
+      }
       for (const stamp of STAMPS) for (const part of stamp.parts) {
         const active = gear.includes(part);
         const btn = item(row, part, PART_NAMES[part], partIcon(part), owns(stamp.id), active, () => {

@@ -76,7 +76,7 @@
 export const DEFAULT_CART_THEME = "rave";
 
 /**
- * * Nine "Mirror Finish" sunglasses styles. Each is a metallic mirrored lens color
+ * * Twelve "Mirror Finish" sunglasses styles. Each is a metallic mirrored lens color
  * * applied to the GLB face assembly (solid frame + procedural lenses) in cartRaveGltf.js.
  * @type {ReadonlyArray<SunglassesStyleDef>}
  */
@@ -90,6 +90,9 @@ export const SUNGLASSES_STYLES = Object.freeze([
   { id: "obsidianMirror", label: "Obsidian", color: 0x3a4757, frameColor: 0x1a2029, gradient: Object.freeze(["#3a4757", "#1c242e", "#0d1219", "#010204"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
   { id: "hazardMirror", label: "Hazard", color: 0xbaff00, frameColor: 0x3a4a00, gradient: Object.freeze(["#f7ff4a", "#baff00", "#557a00", "#080c00"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
   { id: "pearlMirror", label: "Pearl", color: 0xe8f5ff, frameColor: 0xf0e7ee, gradient: Object.freeze(["#ffffff", "#ffd8f3", "#bcefff", "#d8c9ff"]), metalness: 1.0, roughness: 0.02, clearcoat: 1.0, envMapIntensity: 1.5 },
+  { id: "sunsetMirror", label: "Sunset", color: 0xff7738, frameColor: 0x712843, gradient: Object.freeze(["#fffbbc", "#ff813e", "#e32775", "#390e37"]), metalness: 1, roughness: .12, clearcoat: 1, envMapIntensity: 1.4 },
+  { id: "lagoonMirror", label: "Lagoon", color: 0x22edcf, frameColor: 0x063765, gradient: Object.freeze(["#cbfff4", "#16f4d8", "#116798", "#051c48"]), metalness: 1, roughness: .08, clearcoat: 1, envMapIntensity: 1.4 },
+  { id: "roseMirror", label: "Rose", color: 0xff85b2, frameColor: 0x68274b, gradient: Object.freeze(["#fff6ee", "#ffaaca", "#d44587", "#410d25"]), metalness: 1, roughness: .15, clearcoat: 1, envMapIntensity: 1.4 },
 ]);
 
 /** Stable fallback when no sunglasses style is supplied to the GLTF material pipeline. */

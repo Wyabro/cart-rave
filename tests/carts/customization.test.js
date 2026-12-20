@@ -134,7 +134,9 @@ describe("resolveCartPatternForSlot", () => {
     const slot = { kind: "npc", name: "BOT_A", patternId: "stripes" };
     const result = resolveCartPatternForSlot(slot, { youConnId: "me" });
     expect(typeof result).toBe("string");
-    expect(result).not.toBe("stripes");
+    for (const patternId of CART_PATTERN_IDS) {
+      expect(resolveCartPatternForSlot({ ...slot, patternId }, { youConnId: "me" })).toBe(result);
+    }
   });
 
   it("keeps NPC pattern rolls peer-stable and makes every pattern reachable", () => {

@@ -131,7 +131,7 @@ Preserve existing unlocks, a starter basket and the player’s normal cart. All 
 
 **Try before earning.** Preview any visible part, including locked items. Show its unlock goal beside the cart. For example, try Karen’s glasses with Gary’s tie. Keep the equipped outfit unchanged during preview. Save a named outfit on a locker hook only when the player owns every part. The redacted employee’s parts, requirements and previews stay hidden until discovery.
 
-**Still to place.** The existing editor has Color, Sunglasses, Pattern and Basket. The earlier proposal also covered materials, foil, wheels, handles, accessories, cargo, cosmetic spill effects, titles, badges, profile cards, poses and achievements. See [implementation boundaries](shift-cups-work.md#custom-01).
+**Still to place.** The locker has paint, 12 shades, 12 patterns and 10 baskets. Parts offers six wheel finishes and six grip finishes, including stock. The earlier proposal also covered materials, foil, wheels, handles, accessories, cargo, cosmetic spill effects, titles, badges, profile cards, poses and achievements. See [implementation boundaries](shift-cups-work.md#custom-01).
 
 **Confirmed Chapter 1 unlocks.** A full look lets the player select that employee. A separate part lets the player put an item on their own cart. A single result can meet both conditions.
 
@@ -162,9 +162,9 @@ Count the outfit Kevin wore when the match started. The first win that makes him
 
 ### Basket collections
 
-**Confirmed access.** Preserve all eight baskets for existing players, including their equipped basket. New players start with Groceries. Each other basket has a permanent goal across modes. Show the goal and progress beside the preview. Keep these goals separate from the 30 campaign stamps.
+**Confirmed access.** Preserve the original eight baskets for players who owned them, including their equipped basket. New players start with Groceries. Each other basket has a permanent goal across modes. Show the goal and progress beside the preview. Keep these goals separate from the 30 campaign stamps.
 
-**Approved goals for new players.** Start counting all seven from the first round. Allow any order, difficulty and arena. No streak, real-world time limit or random draw. Wyatt confirmed the three independent Jackpot reels. Other locker presentation details are suggestions.
+**Approved goals for new players.** Start counting all nine from the first round. Allow any order, difficulty and arena. No streak, real-world time limit or random draw. Wyatt confirmed the three independent Jackpot reels. Other locker presentation details are suggestions.
 
 | Basket | Challenge | Goal | Locker detail |
 |---|---|---|---|
@@ -174,13 +174,15 @@ Count the outfit Kevin wore when the match started. The first win that makes him
 | Desert Loot | Dust Collector | Score 15 knockouts. | Fill a row of five cactus marks three times. |
 | Night Shift | Working Overtime | Finish 20 rounds. | Punch one time slip per round, any time of day. |
 | Claw Machine | Collect Them All | Knock out all three opponents in the same round. | Show one plush for each different opponent. Repeats do not fill another spot. |
+| Sweet Tooth | Sugar Rush | Score in three rounds. | Preview glazed donuts. |
+| Rocket Fuel | Lift Off | Cause 16 spills. | Preview toy rockets. |
 | Jackpot | Lucky Sevens | Earn 7 wins, 7 knockouts and 7 spills caused. | Stop each reel at 7. The totals carry across rounds. |
 
 The Claw Machine tracks a single round. The other goals accumulate across rounds. Earned baskets stay unlocked. The optional 10-stamp campaign basket would be an additional collection.
 
 ### Existing unlocks
 
-**Approved custom paint.** Finish 3 rounds in total. All three can be losses. Count completed rounds already on file. Keep the color slider available after the first grant. A player who has already unlocked it keeps it. The [current game](../../src/unlockConfig.js) still requires 40 knockouts.
+**Approved custom paint.** Finish 3 rounds in total. All three can be losses. Count completed rounds already on file. Keep the color slider available after the first grant. A player who has already unlocked it keeps it. The [unlock table](../../src/unlockConfig.js) also awards Fast Lane at two completed rounds, Stardust at 12 spills and Price Check at eight scoring rounds. Earn Sunset at four completed rounds, Lagoon at eight spills and Rose at two wins.
 
 **Six approved changes.** Keep all earned items, the equipped outfit and lifetime totals. Apply earlier goals to saved progress. Keep rotating daily and weekly challenges separate.
 

@@ -299,11 +299,13 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ### Locker checks · CUSTOM-01
 
+**Expansion.** Under Parts, mix a wheel finish and grip finish. Save, restart, change only one and return both to stock. Check the 12 shades and 12 patterns on a controller. Try Sweet Tooth and Rocket Fuel at every fill level. Check both screens during a spill and after a rematch. Test the original eight baskets on an old profile. New goals are in [Shift Cups](docs/planning/shift-cups.md#basket-collections).
+
 **Items 24 and 25 · Live arena menus.** [Option C](docs/planning/menu-study.md) is the default. Check the arena when you enter and leave the Locker. Check Circuit and Waves in pink and blue. Check locked items, focus, text entry and Break Room stations with a physical controller. Check the lobby rules, ready state, next round and Play Again. On a phone, change quality and expand the pause controls.
 
 Use the packaged game or a local browser with `?devUnlocks=off`. Open Customize from the menu or the break room. Select **Equip** to apply a change. **Back** discards the preview. Use separate test profiles. Keep the original save.
 
-1. Start with a new profile. Check Groceries and seven visible basket goals. Make progress in two modes. Open an older profile and check that all eight baskets and the previous selection remain available.
+1. Start with a new profile. Check Groceries and nine visible basket goals. Make progress in two modes. Open an older profile and check that the original eight baskets and the previous selection remain available.
 2. Finish ahead of Karen without a knockout. Check her fixed look. Knock her out and finish ahead in a single match. Check her stamp and individual parts. Try a replay that keeps the previous place.
 3. Beat Gary from a checkpoint. Select him before earning either stamp. Earn each stamp in a different fight. Check the parts and the original outfit on My Cart.
 4. Check the staff board and time card. Find the three rival goals and two boss goals. Look for accidental clues about the redacted employee. Check the controls with a physical controller.

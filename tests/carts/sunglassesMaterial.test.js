@@ -31,7 +31,7 @@ describe("SHADES-MAT-1 — visor material contract", () => {
   });
 
   it("gives every style a solid frame colour", () => {
-    expect(SUNGLASSES_STYLES).toHaveLength(9);
+    expect(SUNGLASSES_STYLES).toHaveLength(12);
     expect(SUNGLASSES_STYLES.map((style) => style.label)).toEqual([
       "Silver",
       "Gold",
@@ -41,7 +41,7 @@ describe("SHADES-MAT-1 — visor material contract", () => {
       "Purple",
       "Obsidian",
       "Hazard",
-      "Pearl",
+      "Pearl", "Sunset", "Lagoon", "Rose",
     ]);
     for (const style of SUNGLASSES_STYLES) {
       expect(style.frameColor, style.id).toEqual(expect.any(Number));

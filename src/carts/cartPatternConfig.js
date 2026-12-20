@@ -9,7 +9,7 @@ import { CART_COLORS } from "../config.js";
 
 /** Ordered list of selectable pattern ids. */
 export const CART_PATTERN_IDS = [
-  "classic", "stripes", "checker", "dots", "waves", "bolt", "honeycomb", "diamond", "cubes",
+  "classic", "stripes", "checker", "dots", "waves", "bolt", "honeycomb", "diamond", "cubes", "chevron", "starburst", "barcode",
 ];
 
 export const DEFAULT_CART_PATTERN = "classic";
@@ -30,6 +30,9 @@ export const CART_PATTERNS = {
   bolt: { label: "Storm", description: "Forked lightning with glowing branches" },
   honeycomb: { label: "Orbit", description: "Ringed planets in a field of foil stars" },
   diamond: { label: "Diamond", description: "A moving glint across brilliant-cut diamonds" },
+  chevron: { label: "Fast Lane", description: "Stacked racing chevrons" },
+  starburst: { label: "Stardust", description: "Bright flares on a dark field" },
+  barcode: { label: "Price Check", description: "Alternating scanner bars" },
   cubes: { label: "Cubes", description: "Floating crystals with a moving rainbow reflection" },
 };
 

@@ -73,7 +73,7 @@ describe("BASKET-08 shared basket registry", () => {
     const guest = { isShattering: true, _shatterDeathPos: { x: 29, y: -61, z: 2 } };
     expect(spillViewPosition(guest, guest, rim)).toEqual(guest._shatterDeathPos);
   });
-  it("exposes all eight approved collections in ART-14 order", () => {
+  it("exposes all ten approved collections in ART-14 order", () => {
     expect(DEFAULT_BASKET_ID).toBe("groceries");
     expect(BASKET_COLLECTION_IDS).toEqual([
       "groceries",
@@ -84,6 +84,8 @@ describe("BASKET-08 shared basket registry", () => {
       "clean-up",
       "claw-machine",
       "jackpot",
+      "sweet-tooth",
+      "rocket-fuel",
     ]);
     expect(BASKET_COLLECTIONS.map((b) => b.label)).toEqual([
       "Groceries",
@@ -94,10 +96,12 @@ describe("BASKET-08 shared basket registry", () => {
       "Clean Up",
       "Claw Machine",
       "Jackpot",
+      "Sweet Tooth",
+      "Rocket Fuel",
     ]);
   });
 
-  it("normalizes all eight enabled ids and falls back unknown/malformed ids to groceries", () => {
+  it("normalizes all ten enabled ids and falls back unknown/malformed ids to groceries", () => {
     for (const id of BASKET_COLLECTION_IDS) {
       expect(normalizeBasketId(id)).toBe(id);
       expect(normalizeBasketId(`  ${id}  `)).toBe(id);
@@ -130,6 +134,8 @@ describe("BASKET-08 shared basket registry", () => {
       "clean-up",
       "claw-machine",
       "jackpot",
+      "sweet-tooth",
+      "rocket-fuel",
     ]) {
       expect(isGlbBasket(id)).toBe(true);
       expect(getBasketCollection(id)).toMatchObject({
@@ -144,7 +150,7 @@ describe("BASKET-08 shared basket registry", () => {
     }
   });
 
-  it("ships all seven GLBs and six matched JSON layouts in public/models/baskets/", () => {
+  it("ships all nine GLBs and eight matched JSON layouts in public/models/baskets/", () => {
     const glbIds = BASKET_COLLECTION_IDS.filter((id) => id !== "groceries");
     for (const id of glbIds) {
       const glbPath = path.resolve(process.cwd(), "public/models/baskets", `${id}.glb`);
@@ -273,7 +279,7 @@ describe("BASKET-01 Customize screen markup & spill dispatch", () => {
     ).toBe(true);
   });
 
-  it("ships all eight WebP thumbnails in public/brand/baskets/ and wires thumbPath", () => {
+  it("ships all ten WebP thumbnails in public/brand/baskets/ and wires thumbPath", () => {
     const expected = [
       "groceries",
       "rave-crew",
@@ -283,6 +289,8 @@ describe("BASKET-01 Customize screen markup & spill dispatch", () => {
       "clean-up",
       "claw-machine",
       "jackpot",
+      "sweet-tooth",
+      "rocket-fuel",
     ];
     for (const id of expected) {
       const p = path.resolve(process.cwd(), "public/brand/baskets", `${id}.webp`);

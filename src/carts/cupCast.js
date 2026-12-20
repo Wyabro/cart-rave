@@ -1,6 +1,6 @@
 // Chapter 1 accessories sit on the visual root. The cart still owns its face,
 // wheel pivots, paint and physics. Front points down local -Z.
-import { EMPLOYEE_IDS } from "../../shared/uniform.js";
+import { EMPLOYEE_IDS, FINISHES, FINISH_PARTS } from "../../shared/uniform.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mountCartEyewear, unmountCartEyewear } from "./cartFace.js";
@@ -595,6 +595,35 @@ export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotio
   const useKraft = id === "wayne" || parts.includes("parcels");
   const group = new THREE.Group();
   group.name = "CupActor-" + id;
+  // Reuse the named, per-cart GLTF parts. Never modify shared source materials.
+  const finishes = parts.filter(part => Object.hasOwn(FINISH_PARTS, part));
+  if (finishes.length) {
+    const saved = new Map();
+    group.addEventListener("added", () => {
+      for (const part of finishes) {
+        const slot = FINISH_PARTS[part];
+        const color = FINISHES[part.slice(slot.length)];
+        for (const n of slot === "wheel" ? [1, 2, 3, 4] : [10]) {
+          const mesh = group.parent?.getObjectByName("tripo_part_" + n);
+          if (mesh?.userData.raveGltfPartRole !== slot) continue;
+          const m = mesh.material;
+          if (!m?.color || saved.has(m)) continue;
+          saved.set(m, [m.color.clone(), m.metalness, m.roughness]);
+          m.color.setHex(color);
+          m.metalness = .42;
+          m.roughness = .28;
+        }
+      }
+    });
+    group.addEventListener("removed", () => {
+      for (const [m, [color, metalness, roughness]] of saved) {
+        m.color.copy(color);
+        m.metalness = metalness;
+        m.roughness = roughness;
+      }
+      saved.clear();
+    });
+  }
   // The player's number is directly above the spawn shield light. Its printed
   // ink needs constant contrast even during the bright opening pulse.
   const finish = { map: scuffMap(useKraft), vertexColors: true };

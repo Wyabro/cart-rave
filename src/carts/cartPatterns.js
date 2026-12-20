@@ -53,6 +53,9 @@ const MASK_REPEAT = 3;
 // * Tile periods divide PATTERN_MASK_SIZE exactly. That is the seam contract: the generated
 // * geometry reaches the opposite texture edge in the same phase before RepeatWrapping samples it.
 export const PATTERN_MASK_LAYOUTS = Object.freeze({
+  chevron: Object.freeze({ repeat: 1.6, periodX: 64, periodY: 64, cell: 64 }),
+  starburst: Object.freeze({ repeat: 1.6, periodX: 64, periodY: 64, cell: 64 }),
+  barcode: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 128, cell: 64 }),
   stripes: Object.freeze({ repeat: 1.85, periodX: 64, periodY: 64, cell: 64 }),
   checker: Object.freeze({ repeat: 2, periodX: 128, periodY: 128, cell: 32 }),
   dots: Object.freeze({ repeat: 1.5, periodX: 64, periodY: 64, cell: 32 }),
@@ -218,6 +221,34 @@ function renderPatternMaskCanvas(patternId) {
       satin.addColorStop(0.84, "#757575");
       ctx.fillStyle = satin;
       ctx.fillRect(0, 0, size, size);
+      break;
+    }
+    case "chevron": {
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 14;
+      for (let y = -32; y <= size; y += 32) {
+        ctx.beginPath();
+        for (let x = -32; x <= size + 32; x += 32) ctx.lineTo(x, y + (x % 64 ? 18 : 0));
+        ctx.stroke();
+      }
+      break;
+    }
+    case "starburst": {
+      ctx.fillStyle = dark;
+      ctx.fillRect(0, 0, size, size);
+      for (let x = 0; x < size; x += 64) for (let y = 0; y < size; y += 64) {
+        star(x + 26, y + 26, 24, glow);
+        star(x + 51, y + 49, 11, glow);
+      }
+      break;
+    }
+    case "barcode": {
+      ctx.fillStyle = dark;
+      for (let x = 0; x < size; x += 64) {
+        for (const [offset, width] of [[1, 3], [9, 11], [23, 5], [36, 14], [54, 4]]) {
+          ctx.fillRect(x + offset, 0, width, size);
+        }
+      }
       break;
     }
     case "stripes": {

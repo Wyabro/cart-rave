@@ -14,10 +14,10 @@ describe("sunglasses style and unlock registry", () => {
     expect(SUNGLASSES_UNLOCKS.pearlMirror).toMatchObject({ event: PROGRESSION_EVENTS.ROUND_SCORED, goal: 5 });
   });
 
-  it("keeps the three new palettes distinct from the existing six", () => {
-    const newStyles = SUNGLASSES_STYLES.slice(-3);
-    expect(newStyles.map((s) => s.label)).toEqual(["Obsidian", "Hazard", "Pearl"]);
-    expect(new Set(newStyles.map((s) => s.color)).size).toBe(3);
+  it("keeps the six earned palettes distinct", () => {
+    const newStyles = SUNGLASSES_STYLES.slice(-6);
+    expect(newStyles.map((s) => s.label)).toEqual(["Obsidian", "Hazard", "Pearl", "Sunset", "Lagoon", "Rose"]);
+    expect(new Set(newStyles.map((s) => s.color)).size).toBe(6);
     for (const style of newStyles) expect(style.gradient).toHaveLength(4);
   });
 });

@@ -67,6 +67,9 @@ export const PATTERN_UNLOCKS = {
   stripes: { free: true, hint: "Default pattern" },
   checker: { free: true, hint: "Default pattern" },
   // * combo_t2 fires at comboTier 2 = SAVAGE (config.js combos table), not RAMPAGE.
+  chevron: { event: PROGRESSION_EVENTS.ROUND_COMPLETE, goal: 2, hint: "Finish 2 rounds" },
+  starburst: { event: PROGRESSION_EVENTS.SPILL, goal: 12, hint: "Cause 12 spills" },
+  barcode: { event: PROGRESSION_EVENTS.ROUND_SCORED, goal: 8, hint: "Score in 8 rounds" },
   dots: { event: PROGRESSION_EVENTS.COMBO_T2, goal: 8, hint: "Reach SAVAGE 8 times" },
   waves: { event: PROGRESSION_EVENTS.COMBO_T3, goal: 5, hint: "Reach CARNAGE 5 times" },
   bolt: { event: PROGRESSION_EVENTS.SUDDEN_DEATH_WIN, goal: 3, alternate: { event: PROGRESSION_EVENTS.ROUND_WIN, goal: 12 }, hint: "3 Sudden Death wins or 12 wins" },
@@ -88,6 +91,9 @@ export const SUNGLASSES_UNLOCKS = {
   purpleMirror: { event: PROGRESSION_EVENTS.KO_AGGRESSOR, goal: 5, alternate: { event: PROGRESSION_EVENTS.KO_VOID, goal: 35 }, hint: "5 Aggressor KOs or 35 KOs" },
   obsidianMirror: { event: PROGRESSION_EVENTS.ROUND_COMPLETE, goal: 10, hint: "Finish 10 rounds" },
   hazardMirror: { event: PROGRESSION_EVENTS.ROUND_WIN, goal: 5, hint: "5 round wins" },
+  sunsetMirror: { event: PROGRESSION_EVENTS.ROUND_COMPLETE, goal: 4, hint: "Finish 4 rounds" },
+  lagoonMirror: { event: PROGRESSION_EVENTS.SPILL, goal: 8, hint: "Cause 8 spills" },
+  roseMirror: { event: PROGRESSION_EVENTS.ROUND_WIN, goal: 2, hint: "Win 2 rounds" },
   pearlMirror: { event: PROGRESSION_EVENTS.ROUND_SCORED, goal: 5, hint: "Score in 5 rounds" },
 };
 
@@ -107,6 +113,8 @@ export const BASKET_UNLOCKS = {
   "desert-loot": { title: "Dust Collector", hint: "Score 15 KOs", goals: [[E.KO_VOID, 15]] },
   "night-shift": { title: "Working Overtime", hint: "Finish 20 rounds", goals: [[E.ROUND_COMPLETE, 20]] },
   "claw-machine": { title: "Collect Them All", hint: "KO all 3 opponents in one round", goals: [[E.UNIQUE_VICTIMS, 3]] },
+  "sweet-tooth": { title: "Sugar Rush", hint: "Score in 3 rounds", goals: [[E.ROUND_SCORED, 3]] },
+  "rocket-fuel": { title: "Lift Off", hint: "Cause 16 spills", goals: [[E.SPILL, 16]] },
   jackpot: { title: "Lucky Sevens", hint: "7 wins, 7 KOs and 7 spills caused", goals: [[E.ROUND_WIN, 7], [E.KO_VOID, 7], [E.SPILL, 7]] },
 };
 

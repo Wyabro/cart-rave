@@ -1,7 +1,7 @@
 // Keep permanent grants separate from championship standings. All strings used
 // in the locker come from this catalogue, never from a slot or a save.
 import { STORAGE_KEYS, storageGetJson, storageSetJson } from "../utils/storage.js";
-import { EMPLOYEE_IDS, PART_SLOTS, normalizeUniform } from "../../shared/uniform.js";
+import { FINISH_PARTS, EMPLOYEE_IDS, PART_SLOTS, normalizeUniform } from "../../shared/uniform.js";
 
 export const STAFF = {
   karen: { name: "Karen", job: "Customer Relations", bio: "Has a complaint about the complaint process.",
@@ -64,7 +64,7 @@ export function canWear(value, card) {
   const uniform = normalizeUniform(value);
   if (!uniform) return false;
   if (EMPLOYEE_IDS.includes(uniform)) return card[uniform] === true;
-  return uniform.split("+").every(part => STAMPS.some(s => s.parts.includes(part) && card[s.id]));
+  return uniform.split("+").every(part => Object.hasOwn(FINISH_PARTS, part) || STAMPS.some(s => s.parts.includes(part) && card[s.id]));
 }
 
 export function togglePart(value, part) {

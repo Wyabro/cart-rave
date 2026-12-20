@@ -16,6 +16,8 @@
  *   | "clean-up"
  *   | "claw-machine"
  *   | "jackpot"
+ *   | "sweet-tooth"
+ *   | "rocket-fuel"
  * )} BasketId
  */
 
@@ -157,6 +159,34 @@ export const BASKET_COLLECTIONS = Object.freeze([
     accentHex: "#ffdf5b",
     accentEdge: "#ff48ca",
     thumbPath: "brand/baskets/jackpot.webp",
+  }),
+  Object.freeze({
+    id: "sweet-tooth",
+    label: "Sweet Tooth",
+    description: "A dozen glazed donuts",
+    modelPath: "models/baskets/sweet-tooth.glb",
+    layoutPath: "models/baskets/sweet-tooth.json",
+    loopClip: "Idle",
+    spillClip: "Knockout",
+    loopSpeed: 1,
+    spillDurationMs: 2000,
+    accentHex: "#ff438a",
+    accentEdge: "#65eaff",
+    thumbPath: "brand/baskets/sweet-tooth.webp",
+  }),
+  Object.freeze({
+    id: "rocket-fuel",
+    label: "Rocket Fuel",
+    description: "A fleet of pocket rockets",
+    modelPath: "models/baskets/rocket-fuel.glb",
+    layoutPath: "models/baskets/rocket-fuel.json",
+    loopClip: "Idle",
+    spillClip: "Knockout",
+    loopSpeed: 1,
+    spillDurationMs: 2000,
+    accentHex: "#ffd952",
+    accentEdge: "#2adfff",
+    thumbPath: "brand/baskets/rocket-fuel.webp",
   }),
 ]);
 

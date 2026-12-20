@@ -1,0 +1,402 @@
+{
+  "name": "sweet-tooth",
+  "stages": [
+    {
+      "level": 0,
+      "items": [],
+      "offsetY": 0,
+      "showBase": false
+    },
+    {
+      "level": 1,
+      "items": [
+        "Slot0",
+        "Slot1",
+        "Slot2",
+        "Slot3"
+      ],
+      "offsetY": 0,
+      "showBase": true
+    },
+    {
+      "level": 2,
+      "items": [
+        "Slot0",
+        "Slot1",
+        "Slot2",
+        "Slot3",
+        "Slot4",
+        "Slot5",
+        "Slot6",
+        "Slot7"
+      ],
+      "offsetY": 0,
+      "showBase": true
+    },
+    {
+      "level": 3,
+      "items": [
+        "Slot0",
+        "Slot1",
+        "Slot2",
+        "Slot3",
+        "Slot4",
+        "Slot5",
+        "Slot6",
+        "Slot7",
+        "Slot8",
+        "Slot9",
+        "Slot10",
+        "Slot11"
+      ],
+      "offsetY": 0,
+      "showBase": true
+    }
+  ],
+  "base": [
+    {
+      "mesh": "Treat0",
+      "position": [
+        -0.15100000000000002,
+        0.56,
+        -0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat1",
+      "position": [
+        0.045,
+        0.56,
+        -0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat2",
+      "position": [
+        0.241,
+        0.56,
+        -0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat3",
+      "position": [
+        -0.15100000000000002,
+        0.56,
+        0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat4",
+      "position": [
+        0.045,
+        0.56,
+        0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat5",
+      "position": [
+        0.241,
+        0.56,
+        0.1
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    }
+  ],
+  "meshLocal": [
+    {
+      "mesh": "Treat0",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat1",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat2",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat3",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat4",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat5",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat6",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat7",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat8",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat9",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat10",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "mesh": "Treat11",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "quaternion": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    }
+  ]
+}
