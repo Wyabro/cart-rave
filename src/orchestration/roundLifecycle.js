@@ -882,12 +882,6 @@ function updateResultsOverlay() {
       barcode.setAttribute("aria-hidden", "true");
       receipt.appendChild(barcode);
 
-      const foot = document.createElement("div");
-      foot.className = "results-receipt-foot";
-      foot.textContent = "THANK YOU FOR SHOPPING";
-      receipt.appendChild(foot);
-      receiptLines.push(foot);
-
       // ! `data-nav-skip` is load-bearing: PODIUM-FOCUS-1 requires every
       // ! pad-reachable podium target to be safe to mash, and this one leaves
       // ! the page (backgrounding a host mid-rematch).

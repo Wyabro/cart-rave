@@ -40,11 +40,9 @@ function printTicket() {
   ctx.fillStyle = "#201626";
   for (let x = 24, i = 0; x < 228; i++) {
     const w = 2 + (i * 19 % 7);
-    ctx.fillRect(x, 381, w, 61);
+    ctx.fillRect(x, 388, w, 78);
     x += w + 2 + (i * 13 % 5);
   }
-  ctx.font = "bold 19px monospace";
-  ctx.fillText("THANK YOU", 128, 478);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return map;
