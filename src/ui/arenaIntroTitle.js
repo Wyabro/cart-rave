@@ -1,13 +1,4 @@
-import { ARENA_BY_ID } from "../levels/arenaCatalog.js";
-
-const ART = {
-  classicRecord: { number: "01", color: "#fd5ef0", icon: '<circle cx="17" cy="17" r="14"/><circle cx="17" cy="17" r="4"/><path d="M7 17a10 10 0 0 1 10-10M27 17a10 10 0 0 1-10 10"/>' },
-  backrooms: { number: "02", color: "#fce384", icon: '<path d="M3 5v24M7 5v21M12 5v21M15 5v21M21 5v21M26 5v21M31 5v24"/>' },
-  zanzibar: { number: "03", color: "#ffb657", icon: '<path d="M2 21h30M6 26h22M12 30h10M7 21a10 10 0 0 1 20 0M17 2v4M4 7l3 3M30 7l-3 3"/>' },
-  rooftop: { number: "04", color: "#7ae7ff", icon: '<path d="M28 21A13 13 0 0 1 13 4a13 13 0 1 0 15 17ZM24 3v10m-5-5h10"/>' },
-  slickrockDivide: { number: "05", color: "#ffc18a", icon: '<path d="M2 27l6-15h5l3 5 4-11h6l6 21H2Zm9 0 6-11m4-9 2 10"/>' },
-  lastCheckout: { number: "06", color: "#ffe881", icon: '<path d="M5 3h24v28l-4-3-4 3-4-3-4 3-4-3-4 3ZM10 10h14M10 15h5m5 0h4M10 21h14"/>' },
-};
+import { THEME_COPY, setTitleLines } from "./arenaTitles.js";
 
 let active = null;
 let card = null;
@@ -22,15 +13,24 @@ export function clearArenaIntroTitle() {
 }
 
 function showTitle(levelId) {
-  const { color, number, icon } = ART[levelId];
+  const copy = levelId === "lastCheckout"
+    ? { meta: "AISLE 06", titleLines: ["THE LAST", "CHECKOUT"] }
+    : THEME_COPY[levelId === "classicRecord" ? "classic" : levelId];
   const title = document.createElement("div");
-  title.className = "arena-intro-title";
-  title.style.setProperty("--intro-color", color);
+  title.className = "arena-intro-title cr-load__shell";
+  const row = document.createElement("div");
+  row.className = "cr-load__hd-row";
+  const meta = document.createElement("span");
+  meta.className = "cr-load__meta";
+  meta.textContent = copy.meta;
   const kicker = document.createElement("span");
-  kicker.innerHTML = `<svg aria-hidden="true" viewBox="0 0 34 34">${icon}</svg>ARENA ${number}`;
+  kicker.className = "cr-load__kicker";
+  kicker.textContent = "GET READY";
+  row.append(meta, kicker);
   const name = document.createElement("strong");
-  name.textContent = levelId === "lastCheckout" ? "The Last Checkout" : ARENA_BY_ID[levelId].displayName;
-  title.append(kicker, name);
+  name.className = "cr-load__title";
+  setTitleLines(name, copy.titleLines);
+  title.append(row, name);
   document.body.appendChild(title);
   return title;
 }

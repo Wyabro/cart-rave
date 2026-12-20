@@ -4,6 +4,7 @@
 
 import "./styles/tokens.css";
 import "./loadingScreen.css";
+import { THEME_COPY, setTitleLines } from "./arenaTitles.js";
 import { resolveLevelId, LEVEL_STORAGE_KEY } from "../levels/index.js";
 import { storageGet, storageSet, STORAGE_KEYS } from "../utils/storage.js";
 import { markBootPhase, onBootPhase, readBootTimeline } from "../utils/bootTimeline.js";
@@ -34,47 +35,6 @@ export const LOAD_TIPS = Object.freeze([
   "Scoring fills your cargo bay — fuller means heavier and a bigger spill.", // AISLE 6
 ]);
 
-/**
- * Kickers are the store voice the rest of the redesign speaks in ("WEEKLY
- * RESTOCK", "STORE POLICY · ALL SALES FINAL", "THE STORE IS NOW CLOSED") — a
- * loading screen is the store getting an aisle ready for you.
- * Subtitle rotation uses {@link LOAD_TIPS}, not per-theme flavor.
- */
-const THEME_COPY = {
-  classic: {
-    title: "CART RAVE",
-    // * LOAD-POSTER-1: the poster lockup breaks at an authored point, never by
-    // * wrapping — the break must not move between viewports. `title` stays the
-    // * flat string because loadshots asserts textContent equality against it.
-    titleLines: ["CART", "RAVE"],
-    meta: "AISLE 01",
-    kicker: "RESTOCKING THE DANCE FLOOR",
-  },
-  backrooms: {
-    title: "THE STOREROOMS",
-    titleLines: ["THE", "STOREROOMS"],
-    meta: "AISLE 02",
-    kicker: "AISLE INVENTORY IN PROGRESS",
-  },
-  zanzibar: {
-    title: "SUNDIAL STATION",
-    titleLines: ["SUNDIAL", "STATION"],
-    meta: "AISLE 03",
-    kicker: "OPENING THE SUNDECK",
-  },
-  slickrockDivide: {
-    title: "RED ROCK RIM",
-    titleLines: ["RED ROCK", "RIM"],
-    meta: "AISLE 05",
-    kicker: "CLEARING THE CANYON",
-  },
-  rooftop: {
-    title: "NIGHT SHIFT",
-    titleLines: ["NIGHT", "SHIFT"],
-    meta: "AISLE 04",
-    kicker: "OPENING THE ROOF AFTER HOURS",
-  },
-};
 const ARENA_THEME_CLASSES = Object.keys(THEME_COPY).map((theme) => `cr-load--${theme}`);
 
 let modeOverlayEl = null;
@@ -366,34 +326,6 @@ function stopModeMessageRotation() {
 }
 
 /**
- * Writes the poster title as a stacked span lockup.
- *
- * The ONLY path allowed to set `.cr-load__title` — a bare `textContent =` write
- * flattens the lockup back to one line, which is exactly how the arena path and
- * the quality overlay used to do it.
- *
- * Lines are joined by a real space text node so the element's `textContent` still
- * reads "SUNDIAL STATION": loadshots asserts it equals `THEME_COPY[theme].title`
- * character for character (tools/loadshots.mjs:1028-1040).
- * @param {string[]} lines
- * @returns {void}
- */
-function setTitleLines(lines) {
-  if (!modeTitleEl) return;
-  const parts = Array.isArray(lines) && lines.length ? lines : [""];
-  /** @type {Node[]} */
-  const nodes = [];
-  parts.forEach((line, i) => {
-    if (i > 0) nodes.push(document.createTextNode(" "));
-    const span = document.createElement("span");
-    span.className = "cr-load__title-line";
-    span.textContent = line;
-    nodes.push(span);
-  });
-  modeTitleEl.replaceChildren(...nodes);
-}
-
-/**
  * @param {keyof typeof THEME_COPY} theme
  */
 function applyTheme(theme) {
@@ -402,7 +334,7 @@ function applyTheme(theme) {
   modeOverlayEl.classList.remove("cr-load--solo", "cr-load--quality", ...ARENA_THEME_CLASSES);
   modeOverlayEl.classList.add(`cr-load--${theme}`);
 
-  setTitleLines(copy.titleLines || [copy.title]);
+  setTitleLines(modeTitleEl, copy.titleLines || [copy.title]);
   if (modeKickerEl) modeKickerEl.textContent = copy.kicker;
   if (modeMetaEl) modeMetaEl.textContent = copy.meta || "";
 
@@ -777,7 +709,7 @@ export function showQualityApplyLoading() {
 
   // * Through the same helper as the arena path — a raw textContent write here
   // * would leave the quality overlay as the one screen without the lockup.
-  setTitleLines(["GRAPHICS"]);
+  setTitleLines(modeTitleEl, ["GRAPHICS"]);
   if (modeKickerEl) modeKickerEl.textContent = "ADJUSTING THE HOUSE LIGHTS";
   if (modeMetaEl) modeMetaEl.textContent = "";
   setProgress(100, "Applying quality settings…");

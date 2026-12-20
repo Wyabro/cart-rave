@@ -33,7 +33,7 @@
      announcer.css came to claim the HUD "tops out at 20040" for months.)
 
        19985  CSS2D nametag renderer        main.js
-       19987  .arena-intro-title            this file
+       19987  .arena-intro-title            loadingScreen.css
        19990  #game-touch-controls          touchControls.js
        20000  #hud                          this rule
        20010  #cr-softgl-notice             main.js
@@ -189,9 +189,7 @@
   z-index: 10;
 }
 
-/* Countdown hierarchy: the digit is the hero. A quiet sticker-white kicker
-   rides above a number half again the banner size; both inherit the banner's
-   stamp animation. GO!/SUDDEN DEATH/MATCH POINT stay plain text — untouched. */
+/* Pre-countdown hold for starts without a full arena title. */
 #hud .hud-status .hud-status-kicker {
   display: block;
   text-align: center;
@@ -217,60 +215,18 @@
     opacity: 1;
   }
 }
-#hud .hud-status .hud-status-num {
-  display: block;
-  text-align: center;
-  font-size: 1.5em;
-  line-height: 0.92;
-  -webkit-text-stroke: 0.09em var(--color-ink-deep);
-  text-shadow:
-    0.05em 0.05em 0 var(--color-ink-deep),
-    0.1em 0.1em 0 var(--color-ink-deep);
-}
+#hud .hud-status .hud-status-num { display: block; }
 
-/* Celebration lettering — yellow pigment, magenta extrude, ONE glow layer.
-   Applied only while GO! (and future victory beats) is on screen. */
-#hud .hud-status.is-celebration {
-  text-shadow:
-    0.06em 0.06em 0 var(--color-magenta),
-    0.12em 0.12em 0 var(--color-ink-deep),
-    0 0 0.5em rgba(255, 43, 214, 0.45);
-}
+/* Each number starts a new motion, even when the HUD reuses the element. */
+#hud .hud-status[data-beat="3"] .hud-status-num { animation: hudBeat3 160ms ease-out both }
+@keyframes hudBeat3 { from { transform: translateY(-.1em); opacity: .45 } }
+#hud .hud-status[data-beat="2"] .hud-status-num { animation: hudBeat2 160ms ease-out both }
+@keyframes hudBeat2 { from { transform: translateY(-.1em); opacity: .45 } }
+#hud .hud-status[data-beat="1"] .hud-status-num { animation: hudBeat1 160ms ease-out both }
+@keyframes hudBeat1 { from { transform: translateY(-.1em); opacity: .45 } }
+#hud .hud-status[data-beat="go"] { animation: hudBeatGo 170ms ease-out both }
+@keyframes hudBeatGo { from { transform: scale(.9); opacity: .65 } }
 
-/* COUNTDOWN-KINETIC-1: Escalating 3-2-1-GO Kinetic Scale + Overshoot choreography */
-#hud .hud-status[data-beat="3"] .hud-status-num {
-  animation: hudBeat3 260ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
-}
-#hud .hud-status[data-beat="2"] .hud-status-num {
-  animation: hudBeat2 260ms cubic-bezier(0.22, 1.45, 0.36, 1) both;
-}
-#hud .hud-status[data-beat="1"] .hud-status-num {
-  animation: hudBeat1 280ms cubic-bezier(0.22, 1.55, 0.36, 1) both;
-}
-#hud .hud-status[data-beat="go"] {
-  animation: hudBeatGo 300ms cubic-bezier(0.22, 1.55, 0.36, 1) both;
-}
-@keyframes hudBeat3 {
-  0%   { transform: scale(1.28); opacity: 0.25; }
-  65%  { transform: scale(0.96); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
-}
-@keyframes hudBeat2 {
-  0%   { transform: scale(1.42) rotate(2deg); opacity: 0.2; }
-  65%  { transform: scale(0.94) rotate(-1deg); opacity: 1; }
-  100% { transform: scale(1) rotate(0deg); opacity: 1; }
-}
-@keyframes hudBeat1 {
-  0%   { transform: scale(1.62) rotate(-3deg); opacity: 0.15; }
-  65%  { transform: scale(0.92) rotate(1.5deg); opacity: 1; }
-  100% { transform: scale(1) rotate(0deg); opacity: 1; }
-}
-@keyframes hudBeatGo {
-  0%   { transform: scale(0.62) rotate(-4deg); opacity: 0; }
-  58%  { transform: scale(1.24) rotate(2deg); opacity: 1; }
-  82%  { transform: scale(0.97) rotate(-0.5deg); opacity: 1; }
-  100% { transform: scale(1) rotate(0deg); opacity: 1; }
-}
 @keyframes hudBeatReducedFade {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -304,7 +260,7 @@
 #hud.hud-sudden-death .hud-status::after { bottom: -6px; }
 
 /* CINE-02. Keep the center of the shot clear until the countdown. */
-.arena-titled #hud .hud-arena-splash,
+.arena-titled #hud .hud-arena-splash { display: none; }
 .arena-titled #hud .hud-status-kicker--pulse {
   visibility: hidden;
 }
@@ -330,74 +286,20 @@
   pointer-events: none;
   z-index: 19987;
 }
-.arena-intro-title {
-  position: fixed;
-  inset: 0;
-  z-index: 19987;
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 0 0 8vh 5.3vw;
-  color: var(--intro-color);
-  background: radial-gradient(ellipse 77% 45% at bottom left, #04050ca6, transparent);
-  text-transform: uppercase;
-  text-shadow: 0 2px 14px #05070ccc;
-}
-.arena-intro-title span {
-  display: flex;
-  align-items: center;
-  gap: 1.1vw;
-  font: 400 min(1.7vw, 3.3vh) var(--display);
-  letter-spacing: 0.14em;
-}
-.arena-intro-title span::after {
-  content: "";
-  width: 7vw;
-  height: 2px;
-  background: linear-gradient(90deg, currentColor, transparent);
-}
-.arena-intro-title svg {
-  width: 1.55em;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 1px 2px #000a);
-}
-.arena-intro-title strong {
-  font: 400 min(6.6vw, 12vh)/1 var(--display);
-  color: #fffaf3;
-  text-shadow: 0 0.04em #05071680, 0 3px 20px #05070c88;
-}
-@media (max-aspect-ratio: 1/1) {
-  .arena-intro-title { padding-bottom: 13vh; }
-  .arena-intro-title span { font-size: 3.6vw; }
-  .arena-intro-title strong { font-size: 9vw; }
-}
-
 /* Keep the smaller arena name plate for short countdowns. */
 #hud .hud-arena-splash {
-  font-family: var(--display);
-  font-size: clamp(1.1rem, 3vw, 1.8rem);
-  font-weight: 900;
-  letter-spacing: 0.24em;
-  padding: 0.625rem 1.875rem 0.625rem 2.125rem;
-  color: var(--color-cyan);
-  background: var(--color-ink);
-  border: 1px solid var(--border-white-12);
-  box-shadow: var(--slab-shadow);
-  border-radius: 6px;
-  transform: skewX(-10deg);
+  font: 400 clamp(1rem, 2vw, 1.8rem)/1.15 var(--head);
+  padding: .35em .8em;
+  color: var(--ink);
+  background: var(--paper);
+  border-left: .2em solid var(--color-cyan);
   white-space: nowrap;
-  opacity: 0;
-  transition: opacity 0.35s ease;
+  display: none;
   z-index: 10;
 }
 
 #hud .hud-arena-splash-visible {
-  opacity: 1;
+  display: block;
 }
 
 /* Rampage Combo badge — a tilted ticket slapped on from camera (momentary,
