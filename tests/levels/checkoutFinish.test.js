@@ -30,6 +30,42 @@ function build(tier = "high", tsl = null) {
 }
 
 describe("Checkout finish", () => {
+  it("skips submerged scenery only during reflection and restores it on failure", () => {
+    let pass;
+    const {root, fx} = build("ultra", {
+      createCheckoutReflection(geometry, draw) {
+        pass = draw;
+        return Object.assign(new T.Mesh(geometry), {dispose() {}});
+      },
+    });
+    fx.applyQualityTier({reflector: true});
+    const scene = new T.Scene();
+    scene.add(root);
+    const below = new T.Mesh(new T.BoxGeometry(3, 1, 1));
+    below.position.y = -1;
+    const crossing = below.clone();
+    crossing.rotation.z = Math.PI / 2;
+    const off = below.clone();
+    off.visible = false;
+    root.add(below, crossing, off);
+    scene.updateMatrixWorld();
+    expect(() => pass(scene, () => {
+      expect(scene.matrixWorldAutoUpdate).toBe(false);
+      expect(below.visible).toBe(false);
+      expect(crossing.visible).toBe(true);
+      throw new Error("mirror failure");
+    })).toThrow("mirror failure");
+    expect(below.visible).toBe(true);
+    expect(off.visible).toBe(false);
+    expect(scene.matrixWorldAutoUpdate).toBe(true);
+    below.position.y = 1;
+    scene.updateMatrixWorld();
+    scene.matrixWorldAutoUpdate = false;
+    pass(scene, () => expect(below.visible).toBe(true));
+    expect(scene.matrixWorldAutoUpdate).toBe(false);
+    fx.dispose();
+  });
+
   it("keeps the whole projected mirror and its blur inside the reflection target", () => {
     const target = new T.RenderTarget(640, 360);
     const render = vi.fn();

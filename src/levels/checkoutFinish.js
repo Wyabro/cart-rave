@@ -5,6 +5,42 @@ import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 
 import { getQualityTier } from "../utils/qualityMode.js";
 
+// The outer render has already updated object transforms. Skip solid meshes
+// entirely below the horizontal glass before Three submits the mirror draws.
+function counterPass(root) {
+  const hidden = [];
+
+  function visit(object) {
+    if (!object.isMesh || object.children.length || object.isInstancedMesh ||
+        object.isSkinnedMesh || object.morphTargetInfluences || !object.frustumCulled) return;
+    const material = object.material;
+    if (Array.isArray(material) || material.isShaderMaterial || material.isNodeMaterial ||
+        material.displacementMap || material.onBeforeCompile !== T.Material.prototype.onBeforeCompile) return;
+    const geo = object.geometry;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    // The Y row gives the highest corner in world space, even on a rotated train.
+    const {min,max} = geo.boundingBox;
+    const m = object.matrixWorld.elements;
+    const top = m[13] + m[1]*(m[1] > 0 ? max.x : min.x)
+      + m[5]*(m[5] > 0 ? max.y : min.y) + m[9]*(m[9] > 0 ? max.z : min.z);
+    if (!(top < 0)) return;
+    hidden.push(object);
+    object.visible = false;
+  }
+  return (scene, render) => {
+    const auto = scene.matrixWorldAutoUpdate;
+    try {
+      scene.matrixWorldAutoUpdate = false;
+      root.traverseVisible(visit);
+      return render();
+    } finally {
+      for (const object of hidden) object.visible = true;
+      hidden.length = 0;
+      scene.matrixWorldAutoUpdate = auto;
+    }
+  };
+}
+
 // The mirror is horizontal. Rows above its highest projected corner cannot
 // contribute to the glass. Keep the original viewport, texel spacing and blur.
 function limitMirrorRows(mirror, targetFor, topDown) {
@@ -33,7 +69,8 @@ function limitMirrorRows(mirror, targetFor, topDown) {
 }
 
 // One planar capture for all five glossy inserts. The belts remain matte.
-function counterReflection(tsl) {
+function counterReflection(tsl, root) {
+  const pass = counterPass(root);
   const inserts = [];
   function inset(x, y, half, radius) {
     const shape = new T.Shape();
@@ -49,7 +86,7 @@ function counterReflection(tsl) {
   for(const x of [-16.5,16.5])for(const y of [-16.5,16.5])inset(x,y,9.02,.65);
   const geometry = new T.ShapeGeometry(inserts, 5);
   if (tsl) {
-    const mirror = tsl.createCheckoutReflection(geometry);
+    const mirror = tsl.createCheckoutReflection(geometry, pass);
     return limitMirrorRows(mirror, camera => mirror.getRenderTarget(camera), true);
   }
   const base = /** @type {any} */ (Reflector).ReflectorShader;
@@ -65,6 +102,9 @@ function counterReflection(tsl) {
       .replace("vec4( blendOverlay( base.rgb, color ), 1.0 )", "vec4(min(light,vec3(1.6)),strength)")
   };
   const mirror = new Reflector(geometry,{shader,textureWidth:800,textureHeight:450,multisample:0});
+  const render = mirror.onBeforeRender.bind(mirror);
+  mirror.onBeforeRender = (renderer, scene, camera, geo, material, group) =>
+    pass(scene, () => render(renderer, scene, camera, geo, material, group));
   Object.assign(mirror.material,{transparent:true,depthWrite:false});
   return limitMirrorRows(mirror, () => mirror.getRenderTarget(), false);
 }
@@ -77,7 +117,7 @@ export function finishCheckout(root, lanes, tsl = null) {
   let mirror;
   function applyQualityTier(knobs) {
     if (knobs.reflector && !mirror) {
-      mirror = counterReflection(tsl);
+      mirror = counterReflection(tsl, root);
       mirror.name = "checkout-reflection";
       mirror.rotation.x = -Math.PI/2;
       mirror.position.y = .036;
