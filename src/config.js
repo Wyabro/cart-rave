@@ -538,6 +538,8 @@ export const CONFIG = {
     baseHeight: 3.9, // m above the cart
     lookAtHeightOffset: 1, // m above the cart center
     speedFovMax: 8, // degrees, including Nitro
+    chargeTighten: 2.5,
+    boostPunchRate: 18,
     boostPullback: 0.85, // m in addition to the speed offset
     maxRollDeg: 2.5,
     lateralLagStiffness: 9, // 1/s

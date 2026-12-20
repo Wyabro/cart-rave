@@ -1,5 +1,6 @@
 import { startRamBoost } from "../physics/boost.js";
-import { kickCamera } from "../camera.js";
+import { spawnRamBoostIgnitionBurst } from "../effects/ramBoostStreaks.js";
+import { kickCamera, punchBoostCamera } from "../camera.js";
 import { replayRecorder } from "../effects/replayTape.js";
 // cartOrchestration.js — cart spawn/teardown, labels, boost/hop/ram, NPC, juice/FX (MAIN-1 Lever E)
 // Mechanical extract from main(); charge SFX + destroySessionCarts stay on teardown/bridge paths.
@@ -1237,15 +1238,23 @@ function onBoostRelease(cart) {
     AudioManager.stopSfx("chargeUp", cart.chargeUpSfxId);
     cart.chargeUpSfxId = null;
   }
+  const mul = cart.boostChargeMultiplier || 1;
+  const powered = Boolean(cart.boostPoweredExit);
+  const cfg = CONFIG.cart.ramBoost.boostCharge;
+  const t = clamp((mul - cfg.boostMinMultiplier) / (cfg.boostMaxMultiplier - cfg.boostMinMultiplier), 0, 1);
+  AudioManager.playSfx("boost", undefined, {
+    rate: 0.88 + 0.24 * t, volume: (isLocal ? 1 : 0.45) * (0.72 + 0.28 * t),
+  });
+  if (cart.mesh) {
+    animateCartBoostPulse(cart.mesh, { chargeMul: mul, powered });
+    spawnRamBoostIgnitionBurst(cart, performance.now(), mul, powered);
+  }
   if (isLocal) {
-    AudioManager.playSfx("boost");
-    if (cart.mesh) animateCartBoostPulse(cart.mesh);
+    if (powered) AudioManager.playSfx("hop", undefined, { rate: 1.65, volume: 0.5 });
+    punchBoostCamera(camera, powered ? 1.2 : t);
     flashBoostActivate();
-    hapticPulse(0.4, 0.7, 60);
-  } else {
-    // * Host-side releases for remote humans: audible + pulsed, no screen flash.
-    AudioManager.playSfx("boost", undefined, { volume: 0.45 });
-    if (cart.mesh) animateCartBoostPulse(cart.mesh);
+    hapticPulse(powered ? 0.8 : 0.2 + 0.4 * t, powered ? 1 : 0.4 + 0.45 * t,
+      powered ? 110 : Math.round(40 + 45 * t));
   }
 }
 

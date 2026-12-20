@@ -29,7 +29,7 @@ import { updateBillboardMatch } from "./effects/billboard.js";
 import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
 import { rememberGuestApproach, updateCinematicImpacts } from "./effects/cinematicImpacts.js";
 import { sampleRamApproach, updateRamRise } from "./effects/ramApproach.js";
-import { updateFallAudio } from "./audioManager.js";
+import { setSfxRate, updateFallAudio } from "./audioManager.js";
 import { beginDriftFeedback } from "./effects/driftFeedback.js";
 import { getWebGpuUltraFx } from "./scene.js";
 import { setArenaReactiveLeaderHex, setArenaSuddenDeathMode } from "./levels/arenaReactiveLights.js";
@@ -536,16 +536,10 @@ export function updateVisualsAndEffects(deps, frameCtx) {
         cup?.retry, now, dt, !!_reducedMotionQuery?.matches);
       updateCartFace(cart, now, inRunningPhase, mimic ? allCarts[localSlotIndexThisFrame] : cart);
 
-      // * Priority: leader pulse > active nitro burst > charge buildup > idle tint.
+      // * Priority: active nitro burst > charge buildup > leader pulse > idle tint.
       // * Charge telegraph is host-visible for any cart with isChargingBoost (solo = all humans).
       // * Dirty-gate: idle carts keep a static tint — rewriting emissives 60×/s was free heat.
-      if (isLeader) {
-        const key = `L|${themeId}|${slotHex}|${glowPulseQ}`;
-        if (cart._themeGlowKey !== key) {
-          cart._themeGlowKey = key;
-          applyThemeLeaderGlow(cache, themeId, slotHex, glowPulse, glowIntensity);
-        }
-      } else if (roundState.phase === "running" && cart.ramBoostActiveUntilMs > now) {
+      if (roundState.phase === "running" && cart.ramBoostActiveUntilMs > now) {
         // * Run-6: 1.2–1.6× pushed bright neons past the ACES shoulder into white —
         // * lower peak keeps the pulse reading as the cart's own color.
         const boostPulse = 1.1 + 0.25 * Math.sin(now * 0.02);
@@ -562,15 +556,29 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       ) {
         const charge01 = boostChargeProgress01(
           true,
-          cart.boostChargeStartedAtMs || now,
+          cart.boostChargeStartedAtMs ?? now,
           now,
           chargeTimeMs,
         );
+        if (i === localSlotIndexThisFrame && cart.chargeUpSfxId != null) {
+          const step = Math.round(charge01 * 15);
+          if (cart._pitchStep !== step || cart._pitchId !== cart.chargeUpSfxId) {
+            cart._pitchId = cart.chargeUpSfxId;
+            cart._pitchStep = step;
+            setSfxRate("chargeUp", cart.chargeUpSfxId, 0.85 + 0.4 * step / 15);
+          }
+        }
         const chargeQ = Math.round(charge01 * 24);
         const key = `C|${themeId}|${slotHex}|${chargeQ}`;
         if (cart._themeGlowKey !== key) {
           cart._themeGlowKey = key;
           applyThemeChargeGlow(cache, themeId, slotHex, charge01, now, chargeCfg);
+        }
+      } else if (isLeader) {
+        const key = `L|${themeId}|${slotHex}|${glowPulseQ}`;
+        if (cart._themeGlowKey !== key) {
+          cart._themeGlowKey = key;
+          applyThemeLeaderGlow(cache, themeId, slotHex, glowPulse, glowIntensity);
         }
       } else {
         const key = `I|${themeId}|${slotHex}`;

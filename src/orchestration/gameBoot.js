@@ -1251,6 +1251,10 @@ export function bootGameSystems(ctx) {
     getTriggerLocalHitTaken: () => triggerLocalHitTakenRef,
     onRemoteNpcChargeStart: (remoteCart) => cart.startNpcChargeSfx(remoteCart),
     onRemoteBoostStart: (cart, options = {}) => {
+      if (cart && cart === localCartForConnId()) {
+        onBoostRelease(cart);
+        return;
+      }
       AudioManager.playSfx("boost", undefined, { volume: 0.45 });
       if (cart?.mesh) animateCartBoostPulse(cart.mesh);
       if (cart) {

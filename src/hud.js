@@ -1,3 +1,5 @@
+import { CONFIG } from "./config.js";
+import { poweredExitReady } from "./physics/boost.js";
 import { attackNotice, noteCombo } from "./scoring/combatFeedback.js";
 import "./ui/styles/tokens.css";
 import "./ui/styles/hud.css";
@@ -2994,15 +2996,23 @@ function updateBoostWidget(roundState) {
   const show = roundState?.phase === "running" && !!cart && cfg?.enabled === true;
 
   let fillPct = 100;
-  /** @type {"ready" | "charging" | "charged" | "cooldown"} */
+  /** @type {"ready" | "charging" | "charged" | "active" | "cooldown"} */
   let state = "ready";
+  let powered = false;
   if (show) {
     const now = performance.now();
     if (cart.isChargingBoost) {
       const chargeMs = cfg.boostChargeTimeMs || 1500;
-      const t = clamp((now - (cart.boostChargeStartedAtMs || now)) / chargeMs, 0, 1);
+      const t = clamp((now - (cart.boostChargeStartedAtMs ?? now)) / chargeMs, 0, 1);
+      powered = !!cart.driftEnabled && poweredExitReady(cart, t, now);
       fillPct = t * 100;
       state = t >= 1 ? "charged" : "charging";
+    } else if (now < cart.ramBoostActiveUntilMs) {
+      const guest = cart._localHostBoostLatched && cart.boostHudUntilMs > 0;
+      const end = guest ? cart.boostHudUntilMs : cart.ramBoostActiveUntilMs;
+      const duration = guest ? cart.boostHudDurationMs : cart.ramBoostDurationMs;
+      fillPct = clamp((end - now) / (duration > 0 ? duration : CONFIG.cart.ramBoost.durationSec * 1500), 0, 1) * 100;
+      state = "active";
     } else if (cart.boostCooldownUntilMs && now < cart.boostCooldownUntilMs) {
       const cooldownMs = cfg.boostCooldownMs || 1000;
       fillPct = clamp(1 - (cart.boostCooldownUntilMs - now) / cooldownMs, 0, 1) * 100;
@@ -3031,10 +3041,12 @@ function updateBoostWidget(roundState) {
     return;
   }
   // * Quantize to 0.5% — skip the write when it wouldn't visibly change the bar.
-  const label = cart.driftEnabled && state === "charged" ? "RELEASE"
+  if (powered) elements.boost.dataset.powered = "1";
+  else if (elements.boost.dataset.powered) delete elements.boost.dataset.powered;
+  const label = powered ? "POWER" : cart.driftEnabled && state === "charged" ? "RELEASE"
     : cart.driftEnabled && state === "charging" ? (cart.driftUntilMs > performance.now() ? "DRIFT" : "CHARGE")
     : state === "charging" ? "RELEASE" : state === "charged" ? "FULL"
-    : cart.ramBoostActiveUntilMs > performance.now() ? "ACTIVE" : "BOOST";
+    : state === "active" ? "ACTIVE" : "BOOST";
   if (elements.boostLabel && elements.boostLabel.textContent !== label) elements.boostLabel.textContent = label;
   const fillHalfPct = Math.round(fillPct * 2);
   if (fillHalfPct !== _boostFillHalfPct) {

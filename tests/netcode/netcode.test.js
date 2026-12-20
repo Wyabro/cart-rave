@@ -1651,6 +1651,16 @@ describe("applySnapshotToCartBody local boost whoosh (BOOST-SFX-NONHOST-1)", () 
     expect(cart._localHostBoostLatched).toBe(true);
   });
 
+  it("estimates a converted tap without changing the simulation duration", () => {
+    const cart = chargingCart();
+    cart.driftEnabled = true;
+    cart.boostChargeStartedAtMs = performance.now() - 150;
+    const duration = cart.ramBoostDurationMs;
+    applySnapshotToCartBody(cart, boostSnap());
+    expect(cart.boostHudDurationMs).toBeCloseTo(765);
+    expect(cart.ramBoostDurationMs).toBe(duration);
+  });
+
   it("does not play whoosh again on a keep-alive snap.b", () => {
     const onRemoteBoostStart = vi.fn();
     registerGameCallbacks({ onRemoteBoostStart });
@@ -1667,8 +1677,15 @@ describe("applySnapshotToCartBody local boost whoosh (BOOST-SFX-NONHOST-1)", () 
     registerGameCallbacks({ onRemoteBoostStart });
     const cart = chargingCart();
     cart.isChargingBoost = false;
+    const end = performance.now() + 500;
+    cart.ramBoostActiveUntilMs = end;
+    cart.ramBoostDurationMs = 765;
 
     applySnapshotToCartBody(cart, boostSnap());
+    applySnapshotToCartBody(cart, boostSnap());
+    expect(cart.boostHudUntilMs).toBe(end);
+    expect(cart.boostHudDurationMs).toBe(765);
+    expect(cart.ramBoostDurationMs).toBe(765);
 
     expect(onRemoteBoostStart).not.toHaveBeenCalled();
     expect(cart._localHostBoostLatched).toBe(true);

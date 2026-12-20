@@ -1,5 +1,9 @@
 import { CONFIG } from "../config.js";
 
+export function poweredExitReady(cart, charge, now) {
+  return cart.driftChargeSec >= 0.2 && charge >= 0.7 && now - cart.driftHopSeen <= 1250;
+}
+
 /** @param {{instant?: boolean}} [opts] */
 export function startRamBoost(cart, nowMs, opts = {}) {
   if (!cart?.body) return;

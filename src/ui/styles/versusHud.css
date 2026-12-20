@@ -114,6 +114,8 @@ html:root {
       --meter:var(--hot);
       &[data-state=charging] { --meter:var(--hud-live) }
       &[data-state=charged] { --meter:var(--hud-white) }
+      &[data-state=active], &[data-powered="1"] { --meter:var(--hud-gold) }
+      &[data-powered="1"] .hud-boost-label { color:var(--hud-gold); text-shadow:0 0 8px #ffa000 }
       &[data-state=cooldown] { --meter:var(--hud-soft) }
     }
     .hud-boost-value,.hud-boost-label {
@@ -304,7 +306,7 @@ html:root {
     }
     .gtc-btn--boost {
       border-color:var(--hud-info); color:var(--hud-info);
-      &:not([data-boost-state=charging],[data-boost-state=charged],[data-boost-state=cooldown])::before {
+      &:not([data-boost-state=charging],[data-boost-state=charged],[data-boost-state=active],[data-boost-state=cooldown])::before {
         background:#22e6ff1a;
       }
     }

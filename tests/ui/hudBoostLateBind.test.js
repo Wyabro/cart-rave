@@ -61,10 +61,26 @@ describe("boost meter late binding", () => {
       expect(gauge.style.getPropertyValue("--charge-arc")).toBe("90deg");
       expect(gauge.querySelector(".hud-boost-value").textContent).toBe("50");
       expect(gauge.querySelector(".hud-boost-label").textContent).toBe("DRIFT");
+      cart.driftChargeSec = 0.2;
+      cart.driftHopSeen = 1400;
+      clock.mockReturnValue(2300);
+      update();
+      expect(gauge.dataset.powered).toBe("1");
+      expect(gauge.querySelector(".hud-boost-label").textContent).toBe("POWER");
       clock.mockReturnValue(2750);
       update();
       expect(gauge.style.getPropertyValue("--charge-arc")).toBe("180deg");
       expect(gauge.querySelector(".hud-boost-label").textContent).toBe("RELEASE");
+      expect(gauge.dataset.powered).toBeUndefined();
+      Object.assign(cart, { isChargingBoost: false, ramBoostDurationMs: 1000,
+        ramBoostActiveUntilMs: 3750, boostCooldownUntilMs: 3950 });
+      for (const [now, state, value] of [[2750, "active", "100"], [3250, "active", "50"],
+        [3750, "cooldown", "0"], [3850, "cooldown", "50"], [3950, "ready", "100"]]) {
+        clock.mockReturnValue(now);
+        update();
+        expect(gauge.dataset.state).toBe(state);
+        expect(gauge.querySelector(".hud-boost-value").textContent).toBe(value);
+      }
     } finally {
       clock.mockRestore();
     }

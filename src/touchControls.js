@@ -194,7 +194,7 @@ function scheduleLayoutSync() {
  * replaces the desktop boost meter). Pass a null fillPct to reset to idle.
  *
  * @param {number | null} fillPct 0..100 charge/cooldown fill.
- * @param {"ready" | "charging" | "charged" | "cooldown"} [state]
+ * @param {"ready" | "charging" | "charged" | "active" | "cooldown"} [state]
  */
 export function updateBoostRing(fillPct, state = "ready") {
   if (!boostBtnEl) return;
@@ -598,6 +598,9 @@ function injectTouchStyles() {
       color: var(--color-sticker-white, #f2ede4);
       transform: translate(2px, 2px) scale(0.96);
       animation: gtcBoostCharged 360ms ease-in-out infinite alternate;
+    }
+    #game-touch-controls .gtc-btn--boost[data-boost-state="active"] {
+      --gtc-boost-color: rgba(255, 201, 64, 0.42);
     }
     #game-touch-controls .gtc-btn--boost[data-boost-state="cooldown"] {
       --gtc-boost-color: rgba(255, 43, 214, 0.22);

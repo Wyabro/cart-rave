@@ -99,7 +99,11 @@ export function initRamBoostStreaks(scene, config) {
   ramBoostConfig = config ?? null;
   ramBoostStreaks = [];
   ramBoostStreakFreeList = [];
-  if (ramBoostConfig) ensureStreakGeometries(ramBoostConfig);
+  if (ramBoostConfig) {
+    ensureStreakGeometries(ramBoostConfig);
+    const reserve = Math.min(40, ramBoostConfig.streakMaxActive ?? 150);
+    while (ramBoostStreakFreeList.length < reserve) ramBoostStreakFreeList.push(buildStreakEntry());
+  }
 }
 
 /**
@@ -347,7 +351,7 @@ export function prepareReflectedStreaks(scene) {
   const group = _ramStreakWarmupGroup;
   if (!group || group.parent !== scene || sceneRef !== scene || !ramBoostConfig?.enabled) return;
   // Cover simultaneous opening boosts without changing the live streak cap.
-  const count = Math.min(32, ramBoostConfig.streakMaxActive ?? 150);
+  const count = Math.min(40, ramBoostConfig.streakMaxActive ?? 150);
   if (ramBoostStreaks.length || count <= 0) return;
   while (ramBoostStreakFreeList.length < count) ramBoostStreakFreeList.push(buildStreakEntry());
   const entries = ramBoostStreakFreeList.slice(-count);
@@ -384,20 +388,33 @@ function acquireStreakEntry(maxActive) {
   return fallback;
 }
 
+const ignitionFan = [0, -1, 1, -2, 2].map(side => ({
+  lateral: side * 0.14, fan: side * 0.105, lengthMul: 1.2 - Math.abs(side) * 0.17, gold: false,
+}));
+
+export function spawnRamBoostIgnitionBurst(cart, nowMs, chargeMul, powered) {
+  const count = powered || chargeMul >= 0.85 ? 5 : chargeMul >= 0.55 ? 4 : 3;
+  for (let i = 0; i < count; i++) {
+    const ray = ignitionFan[i];
+    ray.gold = count === 5 && i < (powered ? 4 : 3);
+    spawnRamBoostStreakForCart(cart, nowMs, ray, true);
+  }
+}
+
 /**
  * @param {any} cart
  * @param {number} birthMs
- * @param {{ lateral?: number, lengthMul?: number }} [variant]
+ * @param {{ lateral?: number, lengthMul?: number, fan?: number, gold?: boolean }} [variant]
  */
-function spawnRamBoostStreakForCart(cart, birthMs, variant = {}) {
+function spawnRamBoostStreakForCart(cart, birthMs, variant = {}, ignition = false) {
   if (!sceneRef || !ramBoostConfig || !streakCoreUnitGeo || !streakGlowUnitGeo) return;
   if (!cart || !cart.mesh || !cart.body) return;
 
   const rb = ramBoostConfig;
   const maxActive = rb.streakMaxActive ?? 150;
 
-  const rot = cart.body.rotation();
-  const yaw = Simulation.yawFromQuaternion(rot);
+  const rot = ignition ? cart.mesh.quaternion : cart.body.rotation();
+  const yaw = Simulation.yawFromQuaternion(rot) + (variant.fan ?? 0);
   Simulation.setForwardRightFromYaw(yaw, ramBoostStreakScratchForward, ramBoostStreakScratchRight);
   const fwd = ramBoostStreakScratchForward;
   const rgt = ramBoostStreakScratchRight;
@@ -408,12 +425,12 @@ function spawnRamBoostStreakForCart(cart, birthMs, variant = {}) {
   ramBoostStreakAlignQuat.setFromUnitVectors(ramBoostCylinderAxisY, fwd);
   fwd.negate();
 
-  const t = cart.body.translation();
+  const t = ignition ? cart.mesh.position : cart.body.translation();
   ramBoostStreakScratchOrigin.set(t.x, t.y, t.z);
 
   // * Charged release (human or NPC): energy shader + gold filaments + intensity.
   // * Instant boost: simple solid cart afterimage (different look on purpose).
-  const charged = cart.nitroStreakCharged === true;
+  const charged = variant.gold || cart.nitroStreakCharged === true;
   const chargeMul = charged
     ? clamp(Number(cart.boostChargeMultiplier) || 1, 0, 1)
     : 0;
@@ -426,7 +443,8 @@ function spawnRamBoostStreakForCart(cart, birthMs, variant = {}) {
   // * Instant: slightly shorter segments; charged: full length.
   const lengthScale = charged ? 1 : 0.78;
   const streakLength = rb.streakLengthMeters * lengthMul * lengthScale;
-  const streakColor = getStreakColorForBoost(cart.cartColor, rb, charged, chargeMul);
+  const streakColor = variant.gold ? ramBoostStreakColorScratch.setHex(rb.streakChargedGoldHex ?? 0xffb020)
+    : getStreakColorForBoost(cart.cartColor, rb, charged, chargeMul);
   const coreBase = rb.streakCoreOpacity ?? 0.52;
   const glowBase = rb.streakGlowOpacity ?? 0.62;
   const coreOpacity = (charged ? coreBase : coreBase * 0.72) * intensityMul;

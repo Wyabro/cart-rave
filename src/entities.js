@@ -531,6 +531,9 @@ export function createCart({ scene, world, color, themeId, sunglassesStyle, bask
     lastRamBoostTimeMs: Number.NEGATIVE_INFINITY,
     ramBoostActiveUntilMs: 0,
     ramBoostDurationMs: 0,
+    boostPoweredExit: false,
+    boostHudUntilMs: 0,
+    boostHudDurationMs: 0,
     ramBoostStreakCarry: 0,
     // * Auto-Charge Boost state — set by triggerRamBoost, consumed by applyArcadeControls.
     // * isChargingBoost=true while charging; boostChargeStartedAtMs marks the press time;
@@ -625,6 +628,8 @@ export function resetCartTransientState(cart) {
   cart.centerRecovery = null;
   cart.ramBoostActiveUntilMs = 0;
   cart.ramBoostDurationMs = 0;
+  cart.boostPoweredExit = false;
+  cart.boostHudUntilMs = cart.boostHudDurationMs = 0;
   cart.ramBoostStreakCarry = 0;
   cart.lastRamBoostTimeMs = Number.NEGATIVE_INFINITY;
   // * Auto-Charge Boost state reset — stop by id first so the Howl cannot outlive the field.

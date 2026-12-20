@@ -1,5 +1,7 @@
 # Human playtests
 
+**BOOST-A** — Compare a 150 ms tap, a 1.5 s hold and a hop drift released at POWER. Check leader glow, active drain, sound, controller vibration and camera recovery. Repeat as a Friends guest and with steady camera and reduced motion.
+
 Start with the [Windows playtest build](docs/planning/windows-playtest.md). Use the folder’s `BUILD_INFO.json` to record the commit and bundle. Keep the entire extracted folder together. Windows and browser saves are separate.
 Record build IDs, hardware, result and the first failed step. Attach a clip for visual issues.
 

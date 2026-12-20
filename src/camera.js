@@ -2,6 +2,7 @@
  * Render-only match camera. Each mode produces a position, aim and vertical
  * FOV. One compositor moves between them without interpolating Euler angles.
  */
+import { CONFIG } from "./config.js";
 import * as THREE from "three";
 import { advanceArenaIntro, applyIntroCartPose, composeArenaIntro, createArenaIntro } from "./ui/arenaIntroPaths.js";
 import { RAPIER } from "./physics/rapierInstance.js";
@@ -34,6 +35,7 @@ export function initCameraFollow(camera, config) {
   camera.userData.followState = {
     reset: true, steady: false, suddenDeath: false, slot: null,
     elapsed: 0, yaw: 0, pitch: 0, hold: 0,
+    charge: 0, boostKick: 0, boostFovPunch: 0, boostAge: 0,
     speed: 0, boost: 0, slip: 0, bank: 0, height: config.baseHeight, lift: 0,
     clearance: Infinity, blockedFor: 0, overRamp: false, focus: 10, roll: 0,
     playerPosition: new THREE.Vector3(), anchor: new THREE.Vector3(),
@@ -136,7 +138,18 @@ export function kickCamera(camera, nx, ny, nz, strength) {
   s.punchVelocity = Math.min(s.punchVelocity + strength * unit * 1.35, unit * 2.1);
 }
 
+export function punchBoostCamera(camera, strength) {
+  const s = camera?.userData?.followState;
+  if (!s || s.steady || motionPreference?.matches || getCameraMode(camera) !== CameraMode.FOLLOW
+    || !Number.isFinite(strength)) return;
+  const t = clamp(strength, 0, 1);
+  s.boostAge = s.charge = 0;
+  s.boostKick = 0.35 + 0.4 * t;
+  s.boostFovPunch = strength > 1 ? 5.5 : 2 + 2.5 * t;
+}
+
 function clearImpact(s) {
+  s.charge = s.boostKick = s.boostFovPunch = s.boostAge = 0;
   s.kick.setScalar(0);
   s.kickVelocity.setScalar(0);
   s.punch = s.punchVelocity = 0;
@@ -246,7 +259,7 @@ function frameAction(s, cfg, dt, cart, vx, vz, context, airborne) {
   lead.clampLength(0, 0.85);
   s.bias.lerp(lead, 1 - Math.exp(-6 * dt));
 
-  const distance = cfg.baseDistance + 0.48 * s.speed + cfg.boostPullback * s.boost
+  const distance = cfg.baseDistance + 0.48 * s.speed + cfg.boostPullback * s.boost + s.boostKick
     + cfg.airbornePullback * s.lift;
   pos.copy(anchor).addScaledVector(forward, -distance).addScaledVector(right, -s.slip);
   pos.y += s.height - cfg.baseDistance * s.pitch + 1.45 * s.lift;
@@ -425,13 +438,31 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   const boost = !localCart?.isChargingBoost && localCart?.ramBoostActiveUntilMs > (context.now ?? performance.now());
   const airborne = isAirborne(physicsWorld, localCart, playerPos, context.groundReach, v?.y);
   trackCart(s, cfg, dt, playerPos, playerRot, vx, vz, boost, airborne, limitRampPitch, context);
+  if (steady || motionPreference?.matches || localCart?.respawnAtMs) {
+    s.charge = s.boostKick = s.boostFovPunch = 0;
+  } else {
+    const elapsed = (context.now ?? performance.now()) - localCart?.boostChargeStartedAtMs;
+    const charge = localCart?.isChargingBoost && Number.isFinite(elapsed)
+      ? clamp(elapsed / CONFIG.cart.ramBoost.boostCharge.boostChargeTimeMs, 0, 1) : 0;
+    s.charge = damp(s.charge, charge, 8, dt);
+  }
   frameAction(s, cfg, dt, localCart, vx, vz, context, airborne || s.falling);
   const punch = applyImpact(s, dt);
   if (s.falling && context.arena) frameFall(s, context);
   protectView(s, cfg, dt, physicsWorld, localCart, s.fall?.depth === 1 ? undefined : context.floorY);
   const base = camera.userData.baseFov;
-  const wide = cfg.speedFovMax * (0.78 * s.speed + 0.22 * s.boost);
-  const fov = steady ? Math.max(64, base) : Math.min(cfg.maxFov, base + wide) - punch;
+  const wide = cfg.speedFovMax * Math.min(1, 0.78 * s.speed + 0.35 * s.boost);
+  const fov = steady ? Math.max(64, base) : clamp(base + wide + s.boostFovPunch
+    - s.charge * cfg.chargeTighten, cfg.minFov, cfg.maxFov) - punch;
+  // Exact critically damped return from rest, sampled after the release frame.
+  if (s.boostFovPunch > 0) {
+    const step = cfg.boostPunchRate * dt;
+    const decay = Math.exp(-step) * (1 + step / (1 + s.boostAge));
+    s.boostAge += step;
+    s.boostKick *= decay;
+    s.boostFovPunch *= decay;
+    if (s.boostFovPunch < 0.001) s.boostKick = s.boostFovPunch = 0;
+  }
   const intro = camera.userData.cinematicState?.intro;
   const extraFov = intro && finitePoint(localCart?.spawn)
     ? composeArenaIntro(intro, localCart.spawn, s.pos, s.aim, steady || motionPreference?.matches)

@@ -2156,6 +2156,11 @@
   background: var(--color-sticker-white);
   animation: hudBoostCharged 380ms ease-in-out infinite alternate;
 }
+#hud .hud-boost[data-state="active"] .hud-boost-fill,
+#hud .hud-boost[data-powered="1"] .hud-boost-fill {
+  background:linear-gradient(90deg,#ff9030,#ffe66b);
+  box-shadow:0 0 10px #ffae32;
+}
 #hud .hud-boost[data-state="cooldown"] .hud-boost-fill {
   background: rgba(255, 43, 214, 0.45);
 }

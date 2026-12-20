@@ -1752,6 +1752,12 @@ export function applySnapshotToCartBody(cart, snap) {
     // * ran, so the whoosh would stay silent. Play it once via the existing remote
     // * boost callback. Later keep-alives and an already-released charge stay quiet.
     const convertingCharge = Boolean(cart.isChargingBoost) && !cart._localHostBoostLatched;
+    const charge = CONFIG.cart?.ramBoost?.boostCharge;
+    // A host conversion can precede local release. Estimate the missing
+    // duration from the live meter before the snapshot clears it.
+    const estimated = convertingCharge && cart.driftEnabled && charge && Number.isFinite(cart.boostChargeStartedAtMs)
+      ? clamp((nowBoostMs - cart.boostChargeStartedAtMs) / charge.boostChargeTimeMs,
+        charge.boostMinMultiplier, charge.boostMaxMultiplier) : 1;
     if (cart.isChargingBoost) {
       callbacks.stopChargeSfxForCart?.(cart);
       cart.isChargingBoost = false;
@@ -1767,6 +1773,10 @@ export function applySnapshotToCartBody(cart, snap) {
       (Number(rb?.durationSec) || 1.7) * 1.5 * 1000,
     );
     if (!cart._localHostBoostLatched) {
+      // Keep the predicted meter independent of propulsion and host keep-alives.
+      const predicted = cart.ramBoostActiveUntilMs > nowBoostMs && cart.ramBoostDurationMs > 0;
+      cart.boostHudDurationMs = predicted ? cart.ramBoostDurationMs : fullWindowMs * estimated;
+      cart.boostHudUntilMs = predicted ? cart.ramBoostActiveUntilMs : nowBoostMs + cart.boostHudDurationMs;
       cart._localHostBoostLatched = true;
       cart.ramBoostActiveUntilMs = Math.max(
         Number(cart.ramBoostActiveUntilMs) || 0,
@@ -1791,6 +1801,7 @@ export function applySnapshotToCartBody(cart, snap) {
       && cart.ramBoostActiveUntilMs === cart._localHostBoostUntilMs) {
       cart.ramBoostActiveUntilMs = 0;
     }
+    cart.boostHudUntilMs = cart.boostHudDurationMs = 0;
     cart._localHostBoostLatched = false;
     cart._localHostBoostUntilMs = 0;
     cart.isRamBoosting = false;

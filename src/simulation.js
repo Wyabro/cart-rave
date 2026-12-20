@@ -1,3 +1,4 @@
+import { poweredExitReady } from "./physics/boost.js";
 import { startRamBoost } from "./physics/boost.js";
 import { resolveCargoSpill } from "./physics/spill.js";
 // simulation.js — core physics + arcade driving simulation (extracted)
@@ -743,8 +744,8 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
         cart.nitroStreakCharged = proportionalMultiplier >= 0.85;
 
         // * Launch burst impulse — forward kick scaled by mass × proportional multiplier.
-        const poweredExit = liveDrift && cart.driftChargeSec >= 0.2 && proportionalMultiplier >= 0.7
-          && nowMs - cart.driftHopSeen <= 1250;
+        const poweredExit = liveDrift && poweredExitReady(cart, proportionalMultiplier, nowMs);
+        cart.boostPoweredExit = Boolean(poweredExit);
         const burstMag = chargeCfg.burstImpulse * mass * proportionalMultiplier * (poweredExit ? 1.15 : 1);
         _impulse.x = _forward.x * burstMag;
         _impulse.y = _forward.y * burstMag;
@@ -763,6 +764,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
     } else if (!cart.driftEnabled && axis.boostHeld && chargeElapsedMs >= chargeCfg.boostChargeTimeMs) {
       // * Full-charge auto-release for bots and older recordings.
       cart.isChargingBoost = false;
+      cart.boostPoweredExit = false;
       cart.boostChargeMultiplier = chargeCfg.boostMaxMultiplier;
       cart.boostCooldownUntilMs = nowMs + chargeCfg.boostCooldownMs;
       // * Charge boost gets a longer nitro window than instant boost (1.5× duration).
@@ -795,6 +797,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
     && !cart.isChargingBoost
     && nowMs <= cart.ramBoostActiveUntilMs;
   if (!nitroActive && !cart.isChargingBoost && cart.ramBoostDurationMs) {
+    cart.boostPoweredExit = false;
     cart.ramBoostDurationMs = 0;
   }
   const nitroForward = nitroActive && axis.forward > 0;

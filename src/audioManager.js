@@ -1629,6 +1629,10 @@ export function playContactTap(speed01 = 0.5) {
   return playSfx(key, undefined, { rate: 1.05 + Math.random() * 0.25, volume });
 }
 
+export function setSfxRate(key, id, rate) {
+  if (id != null && Number.isFinite(rate) && rate > 0) sfxRegistry[key]?.rate(rate, id);
+}
+
 /**
  * Stop a specific playing instance of a registered SFX by its sound ID.
  * Used to cut the charge-up loop when an Auto-Charge Boost releases early or is interrupted.

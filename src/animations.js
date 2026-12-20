@@ -1092,7 +1092,7 @@ function cancelCartPulseForRestart(mesh) {
 /**
  * Quick scale pulse on a cart mesh when nitro activates.
  * @param {import('three').Object3D | null | undefined} mesh
- * @param {AnimationOptions & { scalePeak?: number }} [options]
+ * @param {AnimationOptions & { scalePeak?: number, chargeMul?: number, powered?: boolean }} [options]
  * @returns {JSAnimation | null}
  */
 export function animateCartBoostPulse(mesh, options = {}) {
@@ -1100,16 +1100,18 @@ export function animateCartBoostPulse(mesh, options = {}) {
 
   const duration = options.duration ?? 220;
   const ease = options.ease ?? DEFAULT_EASE_BOUNCE;
-  const scalePeak = options.scalePeak ?? 1.055;
+  const strength = options.powered ? 1.15 : options.chargeMul ?? 1;
+  const scalePeak = options.scalePeak ?? 1 + 0.08 * strength;
 
   if (!shouldAnimate(options)) return null;
 
   const base = cancelCartPulseForRestart(mesh);
   const peak = base * scalePeak;
+  const squeeze = base * (1 - 0.04 * strength);
 
   const animation = animate(mesh.scale, {
-    x: [base, peak, base],
-    y: [base, peak, base],
+    x: [base, squeeze, base],
+    y: [base, squeeze, base],
     z: [base, peak, base],
     duration,
     ease,

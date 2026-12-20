@@ -3,8 +3,30 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { PerspectiveCamera, Quaternion, Vector3 } from "three";
-import { beginCinematicPodium, endCinematicCountdown, beginDeathCamera, updateDeathCamera, endDeathCamera, initCameraFollow, updateCamera, getCinematicCountdownWarmupPose, shouldLimitCameraPitch } from "../../src/camera.js";
+import { punchBoostCamera, beginCinematicPodium, endCinematicCountdown, beginDeathCamera, updateDeathCamera, endDeathCamera, initCameraFollow, updateCamera, getCinematicCountdownWarmupPose, shouldLimitCameraPitch } from "../../src/camera.js";
 import { CONFIG } from "../../src/config.js";
+
+it.each([30, 60, 144])("separates charge, boost and steady framing at %i Hz", hz => {
+  const cam = new PerspectiveCamera(55, 16 / 9);
+  initCameraFollow(cam, CONFIG.camera);
+  const cart = { isChargingBoost: true, boostChargeStartedAtMs: 100, body: { linvel: () => new Vector3() } };
+  const tick = (steady = false) => updateCamera(cam, cart, 1 / hz, new Vector3(), new Quaternion(),
+    null, steady, false, { now: 1700 });
+  for (let i = 0; i < hz; i++) tick();
+  expect(cam.fov).toBeCloseTo(52.5, 1);
+  cart.isChargingBoost = false;
+  for (const [strength, peak] of [[0, 57], [1, 59.5], [1.2, 60.5]]) {
+    punchBoostCamera(cam, strength);
+    tick();
+    expect(cam.fov).toBeCloseTo(peak);
+    for (let i = 0; i < hz; i++) tick();
+    expect(cam.fov).toBeCloseTo(55);
+  }
+  tick(true);
+  punchBoostCamera(cam, 1);
+  tick(true);
+  expect(cam.userData.followState.boostKick).toBe(0);
+});
 
 it("clears podium framing when chase resumes before stage disposal", () => {
   const cam = new PerspectiveCamera(55, 16 / 9);
