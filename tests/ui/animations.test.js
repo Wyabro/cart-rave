@@ -80,6 +80,19 @@ function setReducedMotion(reduced) {
 }
 
 describe("src/animations.js", () => {
+  it.each(["x", "z"])("flexes only along %s and restores scale", axis => {
+    const mesh = { isObject3D: true, userData: {}, scale: { x: 1, y: 1, z: 1, setScalar: vi.fn() } };
+    animateCartImpactSquash(mesh, 1, { axis });
+    const { params } = animateCalls[0];
+    expect(params[axis][1]).toBeCloseTo(.955);
+    expect(params.y[1]).toBeGreaterThan(1);
+    expect(params[axis === "x" ? "z" : "x"][1]).toBeGreaterThan(1);
+    params.onComplete();
+    expect(mesh.scale.setScalar).toHaveBeenCalledWith(1);
+    setReducedMotion(true);
+    expect(animateCartImpactSquash(mesh, 1, { axis })).toBeNull();
+  });
+
   beforeEach(() => {
     animateCalls.length = 0;
     createdAnims.length = 0;

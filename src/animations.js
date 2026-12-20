@@ -1124,34 +1124,28 @@ export function animateCartBoostPulse(mesh, options = {}) {
 }
 
 /**
- * Impact squash-and-stretch on a cart mesh: vertical squash + lateral bulge, then a
- * small overshoot back to base. Shares the boost-pulse animation slot (last-wins) so
- * the two scale tweens never fight over mesh.scale.
- *
+ * Cart hits flex along local X or Z. Floor impacts keep their vertical bounce.
  * @param {import('three').Object3D | null | undefined} mesh
- * @param {number} [intensity] 0..1.2 — scales squash depth.
- * @param {AnimationOptions} [options]
+ * @param {number} [intensity]
+ * @param {AnimationOptions & {axis?: "x" | "z"}} [options]
  * @returns {JSAnimation | null}
  */
 export function animateCartImpactSquash(mesh, intensity = 0.5, options = {}) {
-  if (!mesh?.isObject3D) return null;
+  if (!mesh?.isObject3D || !shouldAnimate(options)) return null;
 
-  const duration = options.duration ?? 200;
+  const axis = options.axis;
+  const duration = options.duration ?? (axis ? 145 : 200);
   const ease = options.ease ?? DEFAULT_EASE_BOUNCE;
-
-  if (!shouldAnimate(options)) return null;
-
   const base = cancelCartPulseForRestart(mesh);
-  const safeIntensity = Number.isFinite(intensity) ? intensity : 0.5;
-  const i = Math.min(Math.max(safeIntensity, 0), 1.2);
-  const squash = base * (1 - 0.16 * i);
-  const bulge = base * (1 + 0.1 * i);
-  const overshoot = base * (1 + 0.05 * i);
-
+  const i = Number.isFinite(intensity) ? Math.min(Math.max(intensity, 0), 1.2) : 0.5;
+  const squash = base * (1 - (axis ? 0.045 : 0.16) * i);
+  const bulge = base * (1 + (axis ? 0.016 : 0.1) * i);
+  const overshoot = base * (1 + (axis ? 0.012 : 0.05) * i);
+  const compressed = [base, squash, overshoot, base];
   const animation = animate(mesh.scale, {
-    x: [base, bulge, base],
-    y: [base, squash, overshoot, base],
-    z: [base, bulge, base],
+    x: axis === "x" ? compressed : [base, bulge, base],
+    y: axis ? [base, bulge, base] : compressed,
+    z: axis === "z" ? compressed : [base, bulge, base],
     duration,
     ease,
     onComplete: () => {

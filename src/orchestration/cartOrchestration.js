@@ -309,6 +309,7 @@ export function createCartOrchestration(deps) {
   // * KO hit-stop — presentation-only: rendered cart poses + the follow camera hold for
   // * ~80ms while physics/prediction/reconciliation run untouched, then blend back over
   // * ~120ms (frameVisuals consumes this). Never touches dt or the physics accumulator.
+  let nextRamFreeze = 0;
   const hitStop = { until: 0, blendUntil: 0 };
   // * Post-FX impact pulse — vignette/aberration kick when the local cart takes a big hit.
   // * Baselines are captured from the live uniforms at trigger time so the pulse never
@@ -504,7 +505,11 @@ function triggerLocalRamShake(intensity, isBoosting = false) {
   triggerImpactPulse(clampedI * 0.7);
   hapticPulse(clampedI * 0.7, clampedI * 0.4, 60 + clampedI * 60);
   if (isBoosting && clampedI >= (fx.heavyHitStopMinIntensity ?? 0.55)) {
-    armHitStop(fx.heavyHitStopMs ?? 30, fx.heavyHitStopBlendMs ?? 60);
+    const now = performance.now();
+    if (now >= nextRamFreeze && now >= hitStop.until) {
+      armHitStop(fx.heavyHitStopMs ?? 30, fx.heavyHitStopBlendMs ?? 60, now);
+      if (hitStop.until > now) nextRamFreeze = now + fx.heavyHitStopCooldownMs;
+    }
   }
   if (isBoosting && clampedI >= 0.72) {
     getHud()?.triggerImpactFrame?.("ram", { intensity: clampedI });
@@ -630,28 +635,38 @@ function _playerAccentFromHud() {
     return null;
   }
 }
-// * Squash-and-stretch on impact — the victim compresses hard, the rammer flexes
-// * lightly. Fired for every collision on the host and replayed for non-hosts, so
-// * hits read as physical on every cart, not just the local one.
+// Each cart sees the same contact in its own local frame.
+const hitLocal = new THREE.Vector3();
+const inversePose = new THREE.Quaternion();
+function flexCart(mesh, intensity, x, z) {
+  if (!mesh) return;
+  if (!mesh.quaternion || !(x * x + z * z > 1e-8)) {
+    animateCartImpactSquash(mesh, intensity);
+    return;
+  }
+  hitLocal.set(x, 0, z).applyQuaternion(inversePose.copy(mesh.quaternion).invert());
+  animateCartImpactSquash(mesh, intensity, {
+    axis: Math.abs(hitLocal.x) > Math.abs(hitLocal.z) ? "x" : "z",
+  });
+}
 function squashCartsOnImpact(rammerCart, victimCart, intensity, fromX = 0, fromZ = 0, type = "") {
   if (rammerCart && victimCart && Netcode.getIsHost()) {
     replayRecorder.contact(rammerCart.slotIndex, victimCart.slotIndex, intensity, performance.now());
   }
-  if (victimCart?.mesh) animateCartImpactSquash(victimCart.mesh, Math.min(intensity * 1.1, 1.2));
-  if (rammerCart?.mesh) animateCartImpactSquash(rammerCart.mesh, intensity * 0.6);
+  // Guest snapshots can omit the normal. Resolve it before any local camera checks.
+  if (rammerCart && victimCart && !fromX && !fromZ) {
+    const r = rammerCart.body?.translation?.() ?? rammerCart.mesh?.position;
+    const v = victimCart.body?.translation?.() ?? victimCart.mesh?.position;
+    if (r && v) {
+      fromX = r.x - v.x;
+      fromZ = r.z - v.z;
+    }
+  }
+  flexCart(victimCart?.mesh, Math.min(intensity * 1.1, 1.2), fromX, fromZ);
+  flexCart(rammerCart?.mesh, intensity * 0.6, fromX, fromZ);
   const local = localCartForConnId();
   if (!local?.body || (local !== rammerCart && local !== victimCart)) return;
-  // Ram intensity already includes closing speed and boost. The contact
-  // normal points from victim to rammer. Remote FX only supply the two carts.
   if (rammerCart && victimCart) {
-    if (!fromX && !fromZ) {
-      const r = rammerCart.body?.translation?.();
-      const v = victimCart.body?.translation?.();
-      if (r && v) {
-        fromX = r.x - v.x;
-        fromZ = r.z - v.z;
-      }
-    }
     const sign = local === victimCart ? 1 : -1;
     kickCamera(camera, sign * fromX, 0, sign * fromZ, Math.min(1, intensity));
   } else {

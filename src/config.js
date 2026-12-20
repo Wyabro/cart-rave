@@ -266,6 +266,7 @@ const physics = {
       // * ~0.24 effective gain under default sliders — inaudible against music.
       crashVolumeFloor: 0.45, // unitless — playCartCrash volume max(floor, floor + intensity * 1.0)
       // * FEEL-POLISH-1: heavy boosted ram micro-hitstop (presentation-only, lighter than 80ms KO hitstop)
+      heavyHitStopCooldownMs: 600, // ms between boosted pose freezes
       heavyHitStopMs: 30, // ms — ~2-frame pose freeze on heavy boosted rams
       heavyHitStopBlendMs: 60, // ms — pose catch-up blend after heavy-ram micro-hitstop
       heavyHitStopMinIntensity: 0.55, // unitless — boosted ram intensity threshold for micro-hitstop

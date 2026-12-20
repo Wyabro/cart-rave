@@ -39,7 +39,7 @@ describe("koHitmarkerFx — AAA pooled KO & ram clash VFX", () => {
     const sparks = scene.getObjectByName("heavyRamSparks");
     const group = scene.children.find(child => child.isGroup);
     updateKoHitmarkers(performance.now() + 80, 0.016, scene);
-    expect(sparks.count).toBe(26);
+    expect(sparks.count).toBe(24);
     expect(sparks.visible).toBe(true);
     // ringB is disabled on ram clash so it never reads as a KO confirm
     expect(group.children[1].visible).toBe(false);
@@ -106,8 +106,9 @@ describe("koHitmarkerFx — AAA pooled KO & ram clash VFX", () => {
     for (let i = 0; i < 16; i += 1) {
       spawnRamClashFx(scene, i, 1, 0, 0x22e6ff, 0.7, false);
     }
-    // Pool cap is 10 active slots
-    expect(scene.children.length - baseCount).toBe(10);
+    // Ten clash slots share one spark mesh even during a pileup.
+    expect(scene.children.filter(c => c.name === "heavyRamSparks")).toHaveLength(1);
+    expect(scene.children.length - baseCount).toBe(11);
     clearKoHitmarkers();
     expect(scene.children.length).toBe(baseCount);
   });

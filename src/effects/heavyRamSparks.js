@@ -54,22 +54,23 @@ function enabled() {
 // Both local and replicated clashes carry normalized impulse. Remote events
 // without a contact vector fan out in the direction of the existing clash.
 export function emitHeavyRam(scene, x, y, z, intensity, angle) {
-  if (!Number.isFinite(intensity) || intensity < 0.8 || !enabled()) return;
+  if (!Number.isFinite(intensity) || intensity < 0.55 || !enabled()) return;
   emit(scene, { x, y: y - .55, z, vx: Math.cos(angle), vz: Math.sin(angle) },
-    performance.now(), 20 * intensity);
+    performance.now(), 20 * intensity, 8 + Math.round(18 * THREE.MathUtils.smoothstep(intensity, .55, 1)));
 }
 
-function emit(scene, hit, now, speed) {
+function emit(scene, hit, now, speed, size = COUNT) {
   ensureMesh(scene);
   const spray = sprays[cursor] ??= { velocities: new Float32Array(COUNT * 3) };
   cursor = (cursor + 1) % 4;
+  spray.size = size;
   spray.hit = hit;
   spray.start = now;
   const angle = Math.atan2(hit.vz, hit.vx);
-  for (let i = 0; i < COUNT; i++) {
+  for (let i = 0; i < size; i++) {
     // A narrow hot core leads the wider amber spray.
     const core = i % 4 === 0;
-    const a = angle + (i / COUNT - .5) * (core ? .54 : 1.65);
+    const a = angle + (i / size - .5) * (core ? .54 : 1.65);
     const v = Math.min(22, speed * .82) * (core ? 1 : .42 + .42 * ((i * 13) % 23) / 22);
     spray.velocities[i*3] = Math.cos(a) * v;
     spray.velocities[i*3+1] = 1 + (i * 7 % 17) * (core ? .14 : .41);
@@ -95,11 +96,11 @@ export function updateSparks(scene, carts, now) {
   }
   const stride = isLowQualityMode() ? 2 : 1;
   let count = 0;
-  for (const { start, hit, velocities } of sprays) {
+  for (const { start, hit, velocities, size } of sprays) {
     const t = (now - start) / 1000;
     if (t < 0 || t >= LIFE) continue;
     const fade = 1 - t / LIFE;
-    for (let i = 0; i < COUNT; i += stride) {
+    for (let i = 0; i < size; i += stride) {
       direction.fromArray(velocities, i * 3);
       transform.position.set(hit.x, hit.y + .55 - 11*t*t, hit.z).addScaledVector(direction, t);
       direction.y -= 22*t;

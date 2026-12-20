@@ -1,10 +1,22 @@
 import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { updateSparks, clearSparks } from "../../src/effects/heavyRamSparks.js";
+import { emitHeavyRam, updateSparks, clearSparks } from "../../src/effects/heavyRamSparks.js";
 
 const hit = { x: 0, y: .5, z: 1, dx: 2, dz: 0, vx: 16, vz: 0, time: 100 };
 describe("Cart Rave heavy impacts", () => {
   afterEach(clearSparks);
+
+  it("scales the spray from eight sparks to the full pool", () => {
+    const scene = new THREE.Scene();
+    emitHeavyRam(scene, 0, 1, 0, .549, 0);
+    expect(scene.children).toHaveLength(0);
+    for (const [intensity, expected] of [[.55, 8], [.775, 17], [1.2, 26]]) {
+      emitHeavyRam(scene, 0, 1, 0, intensity, 0);
+      updateSparks(scene, [], performance.now() + 50);
+      expect(scene.children[0].count).toBe(expected);
+      clearSparks();
+    }
+  });
 
   it("ignores light, glancing, separating and stale contacts", () => {
     const scene = new THREE.Scene();
