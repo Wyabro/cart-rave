@@ -38,13 +38,10 @@ function driver(driftEnabled = true) {
 
 afterEach(() => GameState.resetRoundToLobby());
 
-it.each([1, -1])("redirects speed once toward steer %s and earns a stronger exit", turn => {
+it.each([1, -1])("turns without a sideways kick at steer %s and retains the powered exit", turn => {
   const { cart, tick } = driver();
   cart.body.linvel = () => ({ x: 0, y: 6, z: -20 });
-  const kick = tick(0, turn)[0];
-  expect(kick.x * turn).toBeCloseTo(-9.25);
-  expect(kick.y).toBe(0);
-  expect(Math.hypot(kick.x, kick.z - 20)).toBeCloseTo(20);
+  expect(tick(0, turn).every(v => Math.abs(v.x) < 1)).toBe(true);
   for (let i = 1; i < 40; i++) {
     expect(tick(i, turn).some(v => Math.abs(v.x) > 1)).toBe(false);
   }
@@ -173,10 +170,24 @@ it("cannot restart a charge until the entire boost and cooldown have elapsed", (
   expect(release).toHaveBeenCalledTimes(1);
 });
 
-it("preserves straight hops and consumes the hop before later steering", () => {
+it.each([-1, 1])("adds airborne yaw after a straight hop without a late dodge (%s)", sign => {
   const normal = driver(false), study = driver();
   expect(study.tick(0, 0)).toEqual(normal.tick(0, 0));
-  expect(study.tick(1, 1)).toEqual(normal.tick(1, 1));
+  const torque = [];
+  study.cart.body.applyTorqueImpulse = v => torque.push(v.y);
+  expect(study.tick(1, sign)).toEqual(normal.tick(1, sign));
+  const ground = CONFIG.driving.tankYawRate * CONFIG.driving.yawResponsiveness / 60;
+  expect(torque[0] * sign).toBeCloseTo(ground * 1.5 * 0.74);
+  torque.length = 0;
+  study.cart.body.angvel = () => ({ x: 0, y: 2 * sign, z: 0 });
+  study.tick(2, 0);
+  expect(torque[0] * sign).toBeLessThan(0);
+  torque.length = 0;
+  study.cart.hopAwaitingLand = study.cart.hopAirborne = false;
+  study.cart.body.angvel = () => ({ x: 0, y: 0, z: 0 });
+  study.cart.body.linvel = () => ({ x: 0, y: 0, z: -16 });
+  study.tick(3, sign);
+  expect(torque[0] * sign).toBeCloseTo(ground);
   expect(study.cart.driftMix).toBe(0);
   expect(study.cart.boostChargeStartedAtMs).toBe(2000);
 });
@@ -256,3 +267,38 @@ it("limits fast sideways braking without changing forward turns, drift or nitro"
     CONFIG.driving.maxLateralDecel = cap;
   }
 });
+
+it.each(["floor", "stop", "wall", "cart", "ramp", "reverse", "faster", "npc"])(
+  "preserves incoming planar speed only on a clean player landing (%s)", kind => {
+    const { cart } = driver(kind !== "npc");
+    const floor = { handle: 200, parent: () => null };
+    const peer = { collider: { handle: 201 } };
+    const incoming = { x: 0, y: -8, z: kind === "stop" ? -5 : -21 };
+    const contact = { x: 0, y: 1.4, z: kind === "reverse" ? 6 : kind === "faster" ? -24 : -11 };
+    if (kind === "stop") contact.z = 0;
+    let velocity = incoming;
+    cart.body.linvel = () => velocity;
+    cart.body.setLinvel = v => { velocity = v; };
+    cart.hopAirborne = true;
+    const world = {
+      step: () => { velocity = contact; },
+      contactPairsWith: (_, visit) => {
+        visit(floor);
+        if (kind === "cart") visit(peer.collider);
+        if (kind === "wall") visit({handle:202});
+      },
+      contactPair: (_, other, visit) => visit({
+        numSolverContacts: () => 1,
+        normal: () => ({ y: kind === "ramp" ? 0.9 : 1 }),
+      }),
+    };
+    runFixedPhysicsStep({
+      world, eventQueue: { drainCollisionEvents: visit => visit(100, 200, true) },
+      allCarts: [cart, peer], localCart: cart, remoteInputs: null, npcs: [],
+      dt: 1/60, now: 2700, isHost: true,
+      callbacks: { pitWallColliderHandle: 202, recordColliderHandles: [200] },
+    });
+    expect(cart.hopAirborne).toBe(false);
+    expect(velocity).toEqual(["floor", "stop"].includes(kind) ? { ...contact, z: incoming.z } : contact);
+  },
+);

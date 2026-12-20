@@ -202,6 +202,7 @@ const physics = {
     },
 
     hop: {
+      turnMultiplier: 1.5, // target heading change relative to the same ground turn
       impulse: 25, // N·s scale — upward hop impulse
       cooldownMs: 500, // ms — minimum time between hops
       bufferMs: 110, // ms — client-local hop input buffer (fires on first grounded/off-cooldown tick)

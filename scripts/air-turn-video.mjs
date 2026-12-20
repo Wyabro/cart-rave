@@ -12,6 +12,7 @@ assert.ok(ground.every(r=>!r.air && !r.mix));
 assert.ok(hop.every(r=>!r.mix && (!r.turn || r.air)));
 assert.ok(Math.abs(ground[27].speed-hop[27].speed)<0.01);
 assert.ok(Math.hypot(ground[27].x-hop[27].x,ground[27].z-hop[27].z)<0.01);
+assert.ok(hop[landing].speed >= hop[landing-1].speed * 0.98, "Lost speed at touchdown");
 assert.ok(Math.abs(hop[landing].yaw/ground[landing].yaw-1.5)<0.02);
 const blue="#67d8ff",gold="#ffbd59",white="#f6f8ff",dim="#b2bfd1";
 const label=(x,y,size,txt,fill=white,weight=600)=>`<text x="${x}" y="${y}" font-family="Segoe UI" font-size="${size}" font-weight="${weight}" fill="${fill}">${txt}</text>`;

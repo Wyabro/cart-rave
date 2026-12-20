@@ -277,7 +277,7 @@ describe("ONBOARD-COPY-1 — AISLE 1–2 body matches live input mode", () => {
     expect(menu).toContain("Steer with WASD. Press Space to hop.");
     expect(menu).toContain("Steer with the stick. Press A or LT to hop.");
     expect(menu).toContain("Drag the stick to steer. Tap Hop.");
-    expect(menu.match(/Hop while turning to dodge and slide/g)).toHaveLength(3);
+    expect(menu.match(/Steer in the air to turn tighter/g)).toHaveLength(3);
     for (const key of ["Shift", "RT or B", "Boost"])
       expect(menu).toContain(`Hold ${key} to charge. Boost fires at full charge.`);
   });

@@ -1,4 +1,4 @@
-// Solo-only Vite prototype. No production import or multiplayer changes.
+// Stage the same Solo inputs in the real game. Never replace physics in the recorder.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 
@@ -19,27 +19,14 @@ function controls(cart, axis) {
   return { ...axis, forward:step<107 ? 1 : 0, turn, boostHeld:false };
 }
 
-export function prototype(code) {
-  function change(from,to) {
-    assert.equal(code.split(from).length,2,from);
-    code=code.replace(from,to);
-  }
-  change("axis = getAxis();", "axis = ("+controls+")(localCart, getAxis());");
-  // Disable the takeoff dodge for the prototype, even if already turning.
-  change("if (canSlide && !cart.driftMix", 'if (window.turnTrial?.name !== "hop" && canSlide && !cart.driftMix');
-  change("if (axis.turn !== 0 || pivot) {", `const airTurn = window.turnTrial?.name === "hop" && cart.hopAwaitingLand
-    && cart.hopAirborne && pos.y > CONFIG.fall.yThreshold && !cart.pendingRam;
-  if (axis.turn !== 0 || pivot || airTurn) {`);
-  // Contact friction normally resists yaw. Compensate for its loss in flight.
-  // Keep steering torque active at neutral so letting go also stops the turn.
-  change("const desiredYawRate = axis.turn", `if (airTurn) steering = 1.5 * 0.74;
-    const desiredYawRate = axis.turn`);
-  change("axis.turn === 0 ? pivot * 0.35", "axis.turn === 0 && !airTurn ? pivot * 0.35");
-  return code;
+export function instrument(code) {
+  const input = "axis = getAxis();";
+  assert.equal(code.split(input).length,2);
+  return code.replace(input, "axis = ("+controls+")(localCart, getAxis());");
 }
 
 export async function compare(page,dir) {
-  for (const name of ["baseline","ground","hop"]) {
+  for (const name of ["ground","hop"]) {
     await page.evaluate(()=>{window.turnTrial=null;window.drive.reset(1);});
     await page.waitForTimeout(1600);
     await page.evaluate(()=>window.drive.record(true));

@@ -653,7 +653,6 @@ export function resetCartTransientState(cart) {
     cart.driftMix = 0;
     cart.driftSide = 0;
     cart.driftChargeSec = 0;
-    cart.driftDodgeSign = 0;
     cart.driftLandingHop = null;
     cart.driftSprayHop = null;
     cart.driftPressMs = null;

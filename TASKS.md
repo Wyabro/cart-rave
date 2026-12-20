@@ -8,7 +8,7 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 ### Current work
 
-**HOP-02 · Review · Codex.** [Solo steering comparison](docs/planning/drift.md#hop-02) measured 56.2° on the ground and 84.3° at landing. Recorder only. Wyatt reviews the turn and landing speed. Independent review open.
+**HOP-02 · Active · Codex.** Implement airborne turning and preserve speed on landing. [Solo steering comparison](docs/planning/drift.md#hop-02) measured 56.2° on the ground and 84.3° at landing. Recorder only. Wyatt reviews the turn and landing speed. Independent review open.
 
 **HOP-01 · Review · Codex.** Removed rejected effects. Kept keyboard fix and physics. Five separate driving previews in two arenas. No combination before Wyatt reviews. [Solo checks and evidence](docs/planning/drift.md#hop-01). Wyatt checks feel. Independent review open.
 

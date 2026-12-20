@@ -21,11 +21,11 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 **RAM-SKID** — In Cart Rave and The Storerooms, hit a cart from the side and clip its rear corner. Check skid distance, tilt and steering recovery. Repeat near a pit. Compare both screens in Friends for sudden corrections. Check drift hops and boost exits.
 
-**HOP-02** — Watch the [Solo comparison](docs/planning/drift.md#hop-02). Check the sharper turn and the brief speed loss on landing. The prototype runs only in the recorder.
+**HOP-02** — Hop straight, then steer left or right in the air. Release steering before landing. Check for a tighter turn and continuous speed on level ground. Repeat with a controller and as a Friends guest. See the [Solo comparison](docs/planning/drift.md#hop-02).
 
 **HOP-01** — Review each [driving study](docs/planning/drift.md#hop-01) separately in both arenas. Check hop pitch, drift lean, spark contact, charge timing and release trails. Use half speed to check wheel movement. In the regular game, compare A or D with Space against Space alone. Steer after a straight hop and check for a late dodge.
 
-**GAME-15** — In Solo, turn and hop at speed. Check for one short dodge and rear wheel sparks. Hold boost. Check that it fires once at full charge before you let go. Repeat with a straight hop. In Friends, repeat after a host change and compare both screens. See [driving checks](docs/planning/drift.md).
+**GAME-15** — In Solo, turn and hop at speed. Check for a tight turn without a sideways kick. Hold boost. Check that it fires once at full charge before you let go. Repeat with a straight hop. In Friends, repeat after a host change and compare both screens. See [driving checks](docs/planning/drift.md).
 
 1. **One PC with a controller.** Start with [Session H](#h--shift-cups). Highlight **Solo**, select **Shift Cups**, and use the break room locker. Check the five matches, Kevin’s accusation and Gary’s three phases. Check the [locker goals](#locker-checks--custom-01) after a restart.
 2. **Headphones or speakers.** Run Solo Classic for steering and camera comfort. Check CAM-01, CAM-02 and CINE-02 through CINE-10 below. Listen to the warning, replay and victory cues. Compare mute and reduced motion. Try [Checkout Rush](#checkout-rush--mode-02-local-solo) on Cart Rave.

@@ -14,7 +14,7 @@ Human drivers can turn and hop to slide. All drivers fire automatically at full 
 
 ## How to drive
 
-- Steer and hop above 5 m/s. The cart moves sideways once. The front wheels guide the turn while the rear swings out. Straight hops use normal grip.
+- Hop and then steer for a tighter turn. Release steering before landing to stop rotation. Steering at takeoff above 5 m/s also starts the existing slide charge. There is no sideways kick.
 - Hold boost through the turn. Full charge fires along the nose. Release early for a smaller burst. A press of 100 ms or less cancels.
 - Fire within 1.25 seconds of takeoff with at least 0.2 seconds of slide charge and a burst multiplier of 0.7 or more for a 15% impulse bonus within the powered speed limit. The launch limits are 2, 6 and 7 m/s above nitro cruise for a tap, full charge and powered exit. The normal cooldown still applies.
 
@@ -31,7 +31,7 @@ Local checks used 1d6c0ffb with the integration edits. Test logs are in the drif
 - Two local Chrome clients in Night Shift Classic used a 60 ms delay per send. Both held and released boost. The guest did so again after host migration. Chrome verified friends.ccr for 410 steps with no difference.
 - The build and full QA suite passed. The replay checks covered the 600-step host fixture and 9,000 Blue Light steps. The physics tests check repeated hops and boosts, cooldown, replayed inputs, straight driving and bonus expiry.
 
-Independent review, two-PC relay play and live Quickplay remain open. Compare the dodge and boost on both screens after a host change.
+Independent review, two-PC relay play and live Quickplay remain open. Compare the turn and boost on both screens after a host change.
 
 ## HOP-01
 
@@ -49,10 +49,8 @@ Self-review on e557d338 with the study edits. All ten Chrome Solo High clips pas
 
 ## HOP-02
 
-Self-review on e0edf1db plus the isolated recorder edits. Run `node scripts/drift-drive.mjs .diag-captures/turn3 --air-turn rooftop` and `node scripts/air-turn-video.mjs .diag-captures/turn3`. The local silent video is `.diag-captures/turn3/air-turn.mp4`. It shows the driving cameras and measured XZ paths at normal and half speed. The overlay uses fixed steps. Video alignment uses the browser clock and is approximate.
+Human drivers can steer after takeoff. The game targets 1.5 times the ground heading change. A 0.74 calibration accounts for the loss of tire resistance. Only a hop with steering gets neutral rotation damping. The old sideways impulse is gone. Charge, vertical impulse and normal steering settings stay unchanged.
 
-The Vite transform applies only to the Solo recorder. It disables the takeoff dodge for the prototype and keeps turn damping active on release in flight. A raw 1.5 target carried rotation past release to 136° versus 56°. The prototype compensates for missing tire friction with a 0.74 factor. This is a calibration for one input. It does not guarantee a 50% gain at all steering levels. No regular game, keyboard or shared simulation changes.
+The floor collision reduced horizontal speed from 22.62 to 12.27 m/s. The game now restores the speed from just before the physics step on clean flat landings. It preserves vertical response. It excludes cart and wall contacts, moving surfaces, ramps, rams and direction reversals.
 
-Night Shift Classic, 156 steps per run. The first route hit a launch pad and was excluded. On the final route, both runs entered at 22.89 m/s. Hop at step 27. Both steered 58% left at steps 34–65. No slide or boost. At step 75 the ground cart turned 56.25° and the hopping cart turned 84.34°. Speed fell to 12.27 m/s on touchdown and recovered to 23.10 m/s six steps later. The old hop control run is saved separately and excluded from the comparison. No replay baseline changed. The measurement script checks input equality, takeoff position, speed, flight, slide and angle ratio.
-
-Wyatt reviews the comparison before integration. Other inputs, multiplayer, and independent review remain open.
+Run `node scripts/drift-drive.mjs .diag-captures/turn-live --air-turn rooftop` and `node scripts/air-turn-video.mjs .diag-captures/turn-live`. The recorder supplies only input. The silent video shows the driving cameras and measured paths at normal and half speed. The overlay uses fixed steps. Browser video alignment is approximate.

@@ -63,7 +63,7 @@ function install(ctx, entities, audio, howler) {
 }
 const server = await createServer({server:{host:"127.0.0.1",hmr:false,open:false},logLevel:"error",
   plugins:[{ name:"drift-drive", enforce:"pre", config(config) { config.server.watch = null; }, transform(code,id) {
-    if (airTurn && id.endsWith("/src/simulation.js")) return airTurn.prototype(code);
+    if (airTurn && id.endsWith("/src/simulation.js")) return airTurn.instrument(code);
     if (study && id.endsWith("/src/effects/driftFeedback.js")) {
       return 'export { beginDriftFeedback } from "/scripts/drift-study.js";';
     }

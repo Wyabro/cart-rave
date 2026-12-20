@@ -652,17 +652,6 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
       cart.driftHopSeen = cart.lastHopAtMs;
       if (canSlide && !cart.driftMix && nowMs - cart.lastHopAtMs < 80) {
         cart.driftUntilMs = nowMs + 750;
-        cart.driftDodgeSign = Math.sign(axis.turn);
-        // Redirect a small part of forward speed once at takeoff. The first
-        // keyboard sample can still be ramping up, so give it a useful minimum.
-        const targetSide = -cart.driftDodgeSign * Math.min(9.25, vForward * 0.53)
-          * (0.65 + 0.35 * Math.abs(axis.turn));
-        const side = clamp(targetSide - vRight, -Math.abs(targetSide), Math.abs(targetSide));
-        const cost = Math.sqrt(vForward ** 2 - Math.max(0, (vRight + side) ** 2 - vRight ** 2)) - vForward;
-        _impulse.x = mass * (_right.x * side + _forward.x * cost);
-        _impulse.y = 0;
-        _impulse.z = mass * (_right.z * side + _forward.z * cost);
-        cart.body.applyImpulse(_impulse, true);
       }
     }
     if (!canSlide) cart.driftUntilMs = 0;
@@ -861,9 +850,6 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
     const braking = clamp(correction, Math.max(-limit, Math.min(0, -vRight)),
       Math.min(limit, Math.max(0, -vRight)));
     dvRight += pivot * (braking - dvRight);
-    // Give the sidestep room for a few ticks. Countersteering cancels it.
-    if (cart.driftUntilMs > nowMs && axis.turn * cart.driftDodgeSign > 0 && vRight * axis.turn < 0)
-      dvRight *= THREE.MathUtils.smoothstep(nowMs - cart.driftHopSeen, 65, 145);
   }
   // Keep normal grip during forward driving, drift hops and nitro. Blend back to
   // full grip at both ends so extreme launches still brake quickly.
@@ -934,11 +920,17 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
     }
   }
 
-  if (axis.turn !== 0 || pivot) {
+  // Only player hops get extra yaw. Keep torque at neutral to arrest spin
+  // when the driver releases steering before the tires touch down.
+  const airTurn = cart.driftEnabled && cart.hopAwaitingLand && cart.hopAirborne
+    && pos.y > CONFIG.fall.yThreshold && !cart.pendingRam;
+  if (airTurn && axis.turn !== 0) cart.lastAirTurnHop = cart.lastHopAtMs;
+  const settleTurn = airTurn && cart.lastAirTurnHop === cart.lastHopAtMs;
+  if (axis.turn !== 0 || pivot || settleTurn) {
     // * angvel is stable across linear impulses — safe to read from the cached scratch.
     const av = _scratchAngvel;
     // Restore yaw only on launch bounces. Keep throttle, drift and the
-    // initial impact unchanged. Intentional hops use ordinary air control.
+    // initial impact unchanged. Intentional hops use a separate target.
     const recovery = cart.centerRecovery;
     let steering = controlFactor + (1 - controlFactor) * 0.5 * slide;
     if (recovery && groundBlend > 0 && !cart.hopAwaitingLand && !cart.pendingRam
@@ -947,10 +939,13 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
       const fadeOut = 1 - THREE.MathUtils.smoothstep(recovery.age, 0.8, 1.1);
       steering += (1 - steering) * 0.65 * recovery.strength * fadeIn * fadeOut;
     }
+    // The tires resist rotation on the ground. Match that response in
+    // flight before applying the turn bonus (Night Shift driving trial).
+    if (airTurn) steering = CONFIG.cart.hop.turnMultiplier * 0.74;
     const desiredYawRate = axis.turn * CONFIG.driving.tankYawRate * steering;
     const yawError = desiredYawRate - av.y;
     const torqueImpulseY = yawError * CONFIG.driving.yawResponsiveness * mass * dtFixed
-      * (axis.turn === 0 ? pivot * 0.35 : 1);
+      * (axis.turn === 0 && !airTurn ? pivot * 0.35 : 1);
     _torqueImpulse.x = 0;
     _torqueImpulse.y = torqueImpulseY;
     _torqueImpulse.z = 0;
@@ -969,7 +964,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
     }
 
     const speedForDrift = Math.abs(vForward);
-    if (speedForDrift > 0.25) {
+    if (axis.turn !== 0 && speedForDrift > 0.25) {
       const driftMul = nitroActive && rb.nitroDriftMul != null ? rb.nitroDriftMul : 1;
       const driftMag =
         speedForDrift *
@@ -4990,6 +4985,39 @@ function cartPairKey(c1, c2) {
   return s1 <= s2 ? `${s1}|${s2}` : `${s2}|${s1}`;
 }
 
+// Rapier converts the vertical landing impulse into a large one-step
+// friction loss. Recover only that step's horizontal speed on a flat floor.
+// Never undo a ram, a wall hit, a moving surface or a change of direction.
+function preserveHopSpeed(world, cart, callbacks, velocity) {
+  const before = cart._preWorldLinvel;
+  if (!cart.driftEnabled || cart.pendingRam || !before || before.y >= 0 || velocity.y < 0
+      || !world.contactPairsWith || !world.contactPair || isRapierExclusive()) return;
+  const speed = Math.hypot(velocity.x, velocity.z);
+  const incoming = Math.hypot(before.x, before.z);
+  if (speed >= incoming || (speed > 0.01 &&
+      before.x * velocity.x + before.z * velocity.z < 0.99 * incoming * speed)) return;
+  if (_getSurfaceVelocity?.(cart, cart.body.translation(), velocity.y, _stepRoundNowMs)) return;
+  let supported = false, blocked = false;
+  world.contactPairsWith(cart.collider, other => {
+    if (!other || blocked) return;
+    if (_colliderMap.has(other.handle) || classifyEnvironmentCollision(other.handle, callbacks) !== "floor"
+        || other.parent()?.isFixed() === false) {
+      blocked = true;
+      return;
+    }
+    world.contactPair(cart.collider, other, manifold => {
+      if (!manifold.numSolverContacts()) return;
+      if (Math.abs(manifold.normal().y) < 0.999) blocked = true;
+      else supported = true;
+    });
+  });
+  if (!supported || blocked) return;
+  // At low speed static friction can stop the wheels altogether.
+  const direction = speed > 0.01 ? velocity : before;
+  const ratio = speed > 0.01 ? incoming / speed : 1;
+  cart.body.setLinvel({ x: direction.x * ratio, y: velocity.y, z: direction.z * ratio }, true);
+}
+
 function processCollisionEvents(world, eventQueue, allCarts, callbacks, isHost, nowMs) {
   _colliderMap.clear();
   for (const c of allCarts || []) {
@@ -5068,6 +5096,7 @@ function processCollisionEvents(world, eventQueue, allCarts, callbacks, isHost, 
         cart.hopAirborne = false;
         hopLandedThisContact = true;
         const isLocal = callbacks.localCart === cart;
+        if (isLocal || isHost) preserveHopSpeed(world, cart, callbacks, _ramStateA.linvel);
         if ((isLocal || isHost) && callbacks.onHopLand) {
           const fallSpeed = Math.max(0, -(cart._preStepLinvel?.y ?? _ramStateA.linvel.y));
           const landI = Math.min(1, Math.max(0.22, fallSpeed / 10));
@@ -5799,19 +5828,18 @@ export function runFixedPhysicsStep({
 
   // 6. Step world
   if (world && eventQueue) {
-    // * CART-POP-1 Wave C — preserve the post-control, pre-solver velocity only
-    // * for a live diagnostic capture. This separates control/ram impulses from
-    // * the contact solver's contribution to an upward episode.
-    if (typeof window !== "undefined" && window.__ccDiagActive) {
-      for (const cart of allCarts || []) {
-        if (!cart?.body) continue;
-        const lv = cart.body.linvel();
+    // Snapshot after controls and pending impulses, before contact friction.
+    const diagnose = typeof window !== "undefined" && window.__ccDiagActive;
+    for (const cart of allCarts || []) {
+      if (!cart?.body || (!diagnose && !(cart.driftEnabled && cart.hopAwaitingLand && cart.hopAirborne))) continue;
+      const lv = cart.body.linvel();
+      const preWorld = cart._preWorldLinvel || (cart._preWorldLinvel = { x: 0, y: 0, z: 0 });
+      preWorld.x = lv.x;
+      preWorld.y = lv.y;
+      preWorld.z = lv.z;
+      if (diagnose) {
         const rotation = cart.body.rotation();
         const angvel = cart.body.angvel?.() || _cartPopProbeZeroAngularVelocity;
-        const preWorld = cart._preWorldLinvel || (cart._preWorldLinvel = { x: 0, y: 0, z: 0 });
-        preWorld.x = lv.x;
-        preWorld.y = lv.y;
-        preWorld.z = lv.z;
         const preWorldOrientation = cart._preWorldOrientation || (cart._preWorldOrientation = {
           upDot: 1,
           pitchRollSpeed: 0,
@@ -5819,8 +5847,8 @@ export function runFixedPhysicsStep({
         preWorldOrientation.upDot = upDotFromRotation(rotation);
         preWorldOrientation.pitchRollSpeed = pitchRollSpeed(angvel);
       }
-      sampleCartPopSupportTimeline(world, allCarts, now, callbacks);
     }
+    if (diagnose) sampleCartPopSupportTimeline(world, allCarts, now, callbacks);
     // * Named span so a KO-adjacent host freeze can be attributed to (or ruled out of)
     // * the Rapier step vs shatter VFX / PA audio (perfSpans → longframe.spans).
     mark("physics.step", () => world.step(eventQueue));
