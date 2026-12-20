@@ -4,6 +4,8 @@
 
 ## CAM-01
 
+20 December 2026. Local retest on `d1104f0b`. All 98 tests passed across seven camera, spectator and guest impact suites. The live Rapier clearance test passed at 30, 60 and 120 Hz. Windows controller comfort and the two-PC host and guest comparison remain open.
+
 **Integrated for CINE-10.** `cart-clash` includes `056660eb`, the later cinematic work and the new cart faces. See [the verification record](camera-feel.md#cine-10--replay-faces-victory-hop-and-finish-music). Two-PC controller comfort remains open.
 
 1. On Sundial Station, the Friends host and two bots tied. The guest sat out. After the host fell, the bots continued. The old guest camera followed the parked cart under the arena. The host camera stayed in the death view for all 206 sampled frames after the effect.
