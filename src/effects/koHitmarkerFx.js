@@ -455,7 +455,7 @@ export function spawnRamClashFx(scene, x, y, z, neonHex = 0x22e6ff, intensity = 
   slot.group.visible = true;
   slot.group.position.set(x, y, z);
   slot.startMs = performance.now();
-  slot.durationMs = (isBoosting ? 310 : 240) + I * 80;
+  slot.durationMs = (isBoosting ? 200 : 155) + I * 45;
   slot.intensity = I;
   slot.gravity = 16.0;
 
@@ -486,18 +486,18 @@ export function spawnRamClashFx(scene, x, y, z, neonHex = 0x22e6ff, intensity = 
   slot.core.mesh.scale.setScalar(slot.coreScaleStart);
   slot.core.mesh.visible = true;
 
-  // Compact directional spark needle spray
+  // Let the metallic spray take over once a hit reaches its threshold.
   _sparkColor.copy(_color).lerp(_white, isBoosting ? 0.55 : 0.45);
   slot.sparksMat.color.copy(_sparkColor);
   slot.sparksMat.opacity = 1;
-  const sparkCount = lowQ ? (isBoosting ? 7 : 5) : (isBoosting ? 13 : 9);
+  const sparkCount = safeI >= .55 ? 0 : (lowQ ? 2 : 4);
   seedSparks(slot, sparkCount, 4.0 * I, (isBoosting ? 12.0 : 9.0) * I, 0.22, 0.95, seed);
 
   scene.add(slot.group);
   activeSlots.push(slot);
   if (!lowQ && isBoosting && impactFlashesAllowed()) {
     triggerImpactFlashLight(scene, x, y + 0.6, z, _color, 26 * I, 180);
-    getWebGpuUltraFx()?.emitCartRaveUltraSparks(x, y + 0.2, z, neonHex, 14, 1.0);
+    if (safeI < .55) getWebGpuUltraFx()?.emitCartRaveUltraSparks(x, y + 0.2, z, neonHex, 5, 1.0);
   }
 }
 

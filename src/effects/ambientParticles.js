@@ -498,21 +498,21 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
   } else if (type === "edge") {
     count = Math.floor(6 + clampedI * 10);
   } else if (type === "grocery") {
-    // * Signature spill poof — scales with how much cargo flew (capped to spare the pool).
-    count = Math.min(Math.floor(14 + clampedI * 18), 36);
+    // A few flecks behind the real tumbling cargo.
+    count = Math.floor(2 + clampedI * 3);
   } else {
     const base = fx.particleCountBase ?? 8;
     const perI = fx.particleCountPerIntensity ?? 16;
     const boostBonus = isBoosting ? (fx.particleBoostCountBonus ?? 5) : 0;
     const maxCount = fx.particleMaxCount ?? 28;
-    count = Math.min(Math.floor(base + clampedI * perI + boostBonus), maxCount);
+    count = Math.ceil(Math.min(base + clampedI * perI + boostBonus, maxCount) * .2);
   }
 
   if (packagingHit) count = Math.ceil(count * .55);
   const sizeMul =
     (0.85 + clampedI * 1.05) *
     (type === "floor" ? (isBackroomsFloor ? 0.52 : 0.65) : 1.0) *
-    (type === "grocery" ? 1.25 : 1.0) *
+    (type === "grocery" ? .65 : 1.0) *
     (isBoosting && type === "cart" ? 1.22 : 1.0);
   const velScale = (1 + clampedI * 0.45) * (isBoosting && type === "cart" ? 1.18 : 1.0)
     * (isBackroomsFloor ? 0.58 : 1.0);
@@ -539,15 +539,9 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
       mat.color.setHex(GROCERY_DEBRIS_COLORS[Math.floor(Math.random() * GROCERY_DEBRIS_COLORS.length)]);
     } else {
       const mat = /** @type {THREE.MeshBasicMaterial} */ (p.material);
-      // * Hard cart-on-cart hits knock cargo loose — a slice of the burst reads as
-      // * escaping groceries (produce/carton tones) instead of pure neon trash.
+      // Only a real spill gets grocery colors.
       const fragments = impactColors ?? TRASH_NEON_COLORS;
-      const escapingGrocery = clampedI > 0.5 && Math.random() < 0.3;
-      mat.color.setHex(
-        escapingGrocery
-          ? GROCERY_DEBRIS_COLORS[Math.floor(Math.random() * GROCERY_DEBRIS_COLORS.length)]
-          : fragments[Math.floor(Math.random() * fragments.length)],
-      );
+      mat.color.setHex(fragments[Math.floor(Math.random() * fragments.length)]);
     }
     const mat = /** @type {THREE.MeshBasicMaterial} */ (p.material);
     mat.opacity = isBackroomsFloor ? 0.78 : 1;

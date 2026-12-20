@@ -8,3 +8,15 @@ export function playSpillFeedback(pos, count, speed, particles = true) {
   if (particles) spawnTrashBurst(pos, intensity, "grocery");
   playGrocerySpill(count, intensity);
 }
+
+// Cargo tumbles out near the contact even when the cart receives a large
+// launch impulse. Limit the inherited vector as a whole to preserve heading.
+export function spillVelocity(vx, vz, angle) {
+  const carry = Math.min(.4, 3 / Math.max(1, Math.hypot(vx, vz)));
+  const scatter = 1.8 + Math.random() * 2;
+  return {
+    x: vx * carry + Math.cos(angle) * scatter,
+    y: 4.2 + Math.random() * 2.2,
+    z: vz * carry + Math.sin(angle) * scatter,
+  };
+}

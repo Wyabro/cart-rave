@@ -40,6 +40,7 @@ describe("koHitmarkerFx — AAA pooled KO & ram clash VFX", () => {
     const group = scene.children.find(child => child.isGroup);
     updateKoHitmarkers(performance.now() + 80, 0.016, scene);
     expect(sparks.count).toBe(24);
+    expect(group.children[3].count).toBe(0); // No second needle spray.
     expect(sparks.visible).toBe(true);
     // ringB is disabled on ram clash so it never reads as a KO confirm
     expect(group.children[1].visible).toBe(false);

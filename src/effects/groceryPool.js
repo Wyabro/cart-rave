@@ -15,7 +15,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { getSharedDracoLoader } from "../loaders/sharedDracoLoader.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { CONFIG } from "../config.js";
-import { playSpillFeedback } from "./spillFeedback.js";
+import { playSpillFeedback, spillVelocity } from "./spillFeedback.js";
 import { GROCERY_DEFINITIONS } from "./groceryDefinitions.js";
 import { publicUrl } from "../utils/publicUrl.js";
 import { peekPendingSpillEventId, recordBasketSpillEvent } from "./basketVisuals.js";
@@ -1158,8 +1158,6 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
   const modelCount = instancedMeshes.length;
   const modelOrder = buildDeterministicGroceryModelOrder(modelCount, resolvedEventId);
 
-  const impactSpeed = Math.hypot(lvX, lvY, lvZ);
-  const speedBoost = Math.min(impactSpeed / 18, 1.0);
   const ringBaseAngle = Math.random() * Math.PI * 2;
 
   for (let attempt = 0; attempt < safeCount; attempt += 1) {
@@ -1250,11 +1248,7 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
     slot.body.setEnabled(true);
     slot.body.wakeUp();
 
-    // * Radial fountain burst: inherit cart momentum + outward halo + high comedic loft.
-    const outSpeed = (2.6 + Math.random() * 2.8) * (1 + speedBoost * 0.45);
-    const velX = lvX * 0.75 + Math.cos(angle) * outSpeed;
-    const velY = 4.2 + Math.random() * 4.2 + speedBoost * 2.2;
-    const velZ = lvZ * 0.75 + Math.sin(angle) * outSpeed;
+    const { x: velX, y: velY, z: velZ } = spillVelocity(lvX, lvZ, angle);
     slot.body.setLinvel({ x: velX, y: velY, z: velZ }, true);
 
     // * Snappy end-over-end tumble spin for cartons, cans, and baguettes.

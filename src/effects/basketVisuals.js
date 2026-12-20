@@ -37,7 +37,7 @@ import {
 } from "../../shared/baskets.js";
 import { GROCERY_DEFINITIONS } from "./groceryDefinitions.js";
 import { raveGltfTuning } from "../stores/cartTuningStore.js";
-import { playSpillFeedback } from "./spillFeedback.js";
+import { playSpillFeedback, spillVelocity } from "./spillFeedback.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 
 /** @type {GLTFLoader | null} */
@@ -1369,7 +1369,6 @@ export function triggerThemedBasketSpill({
   const originY = hasValidPos && pos ? pos.y : poseWrapper.position.y;
   const originZ = hasValidPos && pos ? pos.z : poseWrapper.position.z;
   const impactSpeed = Math.hypot(lvX, lvY, lvZ);
-  const speedBoost = Math.min(impactSpeed / 18, 1.0);
   const ringBaseAngle = Math.random() * Math.PI * 2;
 
   /** @type {BasketSpillDiagItem[]} */
@@ -1423,7 +1422,6 @@ export function triggerThemedBasketSpill({
     const hy = Math.max(0.06, Math.min(0.45, _spillItemSize.y * 0.5));
     const hz = Math.max(0.06, Math.min(0.45, _spillItemSize.z * 0.5));
 
-    // * Radial fountain burst matching GroceryPool: cart momentum + outward halo + comedic loft.
     const ringAngle =
       ringBaseAngle
       + (idx / Math.max(1, itemCount)) * Math.PI * 2
@@ -1432,10 +1430,7 @@ export function triggerThemedBasketSpill({
     const dz = _spillItemCenter.z - originZ;
     const radialAngle = (dx * dx + dz * dz) > 0.0025 ? Math.atan2(dz, dx) : ringAngle;
     const angle = radialAngle + (Math.random() - 0.5) * 0.55;
-    const outSpeed = (2.6 + Math.random() * 2.8) * (1 + speedBoost * 0.45);
-    const velX = lvX * 0.75 + Math.cos(angle) * outSpeed;
-    const velY = 6.4 + Math.random() * 3.2 + speedBoost * 2.2;
-    const velZ = lvZ * 0.75 + Math.sin(angle) * outSpeed;
+    const { x: velX, y: velY, z: velZ } = spillVelocity(lvX, lvZ, angle);
 
     // * Snappy end-over-end tumble spin matching GroceryPool.
     const spinMag = 9 + Math.random() * 6;

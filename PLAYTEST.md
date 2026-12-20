@@ -9,6 +9,8 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 **Wave 1** — Play Night Shift Blue Light. Check the spawn, ramp descent, vents and corner hits. Challenge a bot inside the circle and check that it returns after a hit. In Produce Problems, check matches 2 and 5 and the elevator before match 4. Repeat Blue Light with a second PC and compare scores after a host change.
 
+**RAM-SPILL** — In Cart Rave Classic, compare a boost hit on the open floor with one at the rim. Check that the sparks clear before the groceries land. An empty basket should not release items. Check the view with a themed basket and in Friends.
+
 **RAM-FX** — In Cart Rave Classic, hit a cart from the side and from behind. Check that the basket flexes briefly along the hit direction. Compare medium and heavy sparks. Boost through a group and check for repeated freezes. Repeat with reduced motion.
 
 **RAM-SKID** — In Cart Rave and The Storerooms, hit a cart from the side and clip its rear corner. Check skid distance, tilt and steering recovery. Repeat near a pit. Compare both screens in Friends for sudden corrections. Check drift hops and boost exits.

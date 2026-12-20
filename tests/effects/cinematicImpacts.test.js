@@ -145,16 +145,23 @@ describe("impact rendering", () => {
       if (repeat) showRamImpact(point, .29, false, 35 + age);
       return view(scene, 110 + age).geometry.drawRange.count;
     }
-    expect(contact(0, -8, 80)).toBeGreaterThan(600);
-    expect(contact(0, -8, 80, true)).toBeLessThan(1800);
-    expect(contact(0, -8, 220)).toBeGreaterThan(600);
+    // One heavy spray has 24 trails, two ribbons per trail, six vertices
+    // per ribbon and four glow ribbons. A second touch must not double it.
+    const maxHeavy = (24 * 2 + 4) * 6;
+    const heavy = contact(0, -8, 80);
+    expect(heavy).toBeGreaterThan(240);
+    expect(heavy).toBeLessThanOrEqual(maxHeavy);
+    expect(contact(0, -8, 80, true)).toBe(heavy);
+    expect(contact(0, -8, 220)).toBeGreaterThan(240);
     expect(contact(0, -8, 270)).toBe(0);
-    expect(contact(0, -11, 80)).toBeLessThan(500);
-    expect(contact(3, -8, 80)).toBeLessThan(500);
-    expect(contact(0, 3, 80)).toBeLessThan(500);
+    expect(contact(0, -11, 80)).toBe(0);
+    expect(contact(3, -8, 80)).toBe(0);
+    expect(contact(0, 3, 80)).toBe(0);
     clearCinematicImpacts();
     showRamImpact(point, .28, false, 110);
-    expect(view(scene, 200).geometry.drawRange.count).toBeLessThan(500);
+    const light = view(scene, 200).geometry.drawRange.count;
+    expect(light).toBeGreaterThan(0);
+    expect(light).toBeLessThan(heavy / 2);
   });
 
   it("bounds pileups, ignores bad positions, and clears the arena resources", () => {

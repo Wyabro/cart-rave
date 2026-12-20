@@ -379,6 +379,18 @@ describe("groceryPool QA & upgrades", () => {
     expect(bay.scale.z).toBe(1);
   });
 
+  it("limits sideways travel even after a fast diagonal ram", () => {
+    GroceryPool.triggerSpill("1", { x: 14, y: .45, z: 0 }, { x: 0, y: 0, z: 0, w: 1 },
+      { x: 32, y: 5, z: -24 }, 6);
+    const active = world.bodies.filter(b => b.isEnabled());
+    expect(active).toHaveLength(6);
+    for (const { lastLinvel: v } of active) {
+      expect(Math.hypot(v.x, v.z)).toBeLessThanOrEqual(6.8);
+      expect(v.y).toBeGreaterThanOrEqual(4.2);
+      expect(v.y).toBeLessThanOrEqual(6.4);
+    }
+  });
+
   it("launches spilled groceries with high comedic loft and lively tumble spin", () => {
     GroceryPool.triggerSpill("1", { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, { x: 4, y: 0, z: -2 }, 6);
     const activeBodies = world.bodies.filter((b) => b.isEnabled());
