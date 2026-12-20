@@ -278,3 +278,43 @@ describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
     expect(accent.value).toBe(replacement.uPatternAccentB.value);
   });
 });
+
+describe("Cart Rave WebGPU mirror", () => {
+  it("keeps a separate lights node and restores the main one even on failure", async () => {
+    const { ReflectorNode, Lighting } = await import("three/webgpu");
+    const { createRecordReflectorTsl } = await import("../../src/webgpu/cartRaveTsl.js");
+    const scene = new THREE.Scene();
+    const main = new Lighting();
+    const renderer = { lighting: main };
+    const node = new ReflectorNode().reflector;
+    const lights = [];
+    const update = vi.spyOn(node, "updateBefore").mockImplementation(() => {
+      lights.push(renderer.lighting);
+      if (lights.length === 2) throw new Error("mirror failure");
+    });
+    const getter = vi.spyOn(ReflectorNode.prototype, "reflector", "get").mockReturnValue(node);
+    try {
+      const mirror = createRecordReflectorTsl(new THREE.RingGeometry(), {
+        textureSize: 512, colorHex: 0x111111, yOffset: 0, getExcludeRoots: () => [],
+      });
+      node.updateBefore({ scene, renderer });
+      expect(renderer.lighting).toBe(main);
+      expect(lights[0].getNode(scene)).not.toBe(main.getNode(scene));
+      const dispose = vi.spyOn(lights[0], "dispose");
+      main.enabled = false;
+      expect(() => node.updateBefore({ scene, renderer })).toThrow("mirror failure");
+      expect(renderer.lighting).toBe(main);
+      expect(lights[1]).toBe(lights[0]);
+      expect(lights[1].enabled).toBe(false);
+      expect(scene.matrixWorldAutoUpdate).toBe(true);
+      mirror.dispose();
+      expect(dispose).toHaveBeenCalledOnce();
+      mirror.geometry.dispose();
+      mirror.material.dispose();
+    } finally {
+      getter.mockRestore();
+      update.mockRestore();
+      main.dispose();
+    }
+  });
+});

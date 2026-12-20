@@ -8,6 +8,7 @@
 
 import * as THREE from "three";
 import {
+  Lighting,
   MeshBasicNodeMaterial,
   SpriteNodeMaterial,
   MeshStandardNodeMaterial,
@@ -814,6 +815,10 @@ export function createRecordReflectorTsl(geo, opts) {
   mesh.userData.isWebGpuReflector = true;
 
   // * Preserve cheapMirror.js cart-first culling around ReflectorNode's internal render.
+  // The nested render advances renderer.info.calls. Three.js caches the scene
+  // shader key by call and lights node. Without a separate node, the main pass
+  // can reuse the mirror's reduced light key after the full lights are restored.
+  const mirrorLighting = new Lighting();
   const reflectorBase = reflection.reflector;
   if (typeof reflectorBase?.updateBefore === "function") {
     const baseUpdateBefore = reflectorBase.updateBefore.bind(reflectorBase);
@@ -829,13 +834,17 @@ export function createRecordReflectorTsl(geo, opts) {
       }
       // The outer renderer has updated the scene. ReflectorNode still updates
       // its virtual camera, just as in the WebGL mirror pass.
-      const scene = frame.scene;
+      const { scene, renderer } = frame;
+      const mainLighting = renderer.lighting;
       const autoUpdate = scene?.matrixWorldAutoUpdate;
       try {
         if (autoUpdate) scene.matrixWorldAutoUpdate = false;
         opts.cartReflections?.begin();
+        mirrorLighting.enabled = mainLighting.enabled;
+        renderer.lighting = mirrorLighting;
         return baseUpdateBefore(frame);
       } finally {
+        renderer.lighting = mainLighting;
         if (autoUpdate) scene.matrixWorldAutoUpdate = true;
         opts.cartReflections?.end();
         for (let i = 0; i < hidden.length; i += 1) {
@@ -844,7 +853,10 @@ export function createRecordReflectorTsl(geo, opts) {
       }
     };
   }
-  /** @type {any} */ (mesh).dispose = () => reflection.dispose();
+  /** @type {any} */ (mesh).dispose = () => {
+    mirrorLighting.dispose();
+    reflection.dispose();
+  };
 
   return mesh;
 }
