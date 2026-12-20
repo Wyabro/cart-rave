@@ -114,6 +114,8 @@ Local evidence in `.diag-captures/` includes `replay01-themed.mjs`, `replay01-th
 
 ## Recorder order investigation
 
+Wyatt deferred REPLAY-01 as low priority. Keep `.diag-captures/replay01/.diag-captures/matrix/backrooms-classic-hash.ccr` unchanged. The 8,989-step file has SHA-256 `30455354959D23098AD277CF1FF380DC2EAE3001E923175EBE1A62E3F7F71035`.
+
 Codex self-review on December 20, 2026. The Storerooms Classic file from 78c5ca1e has 8,989 steps. That commit predates the prop recording in the file. The first committed format 3 implementation, 278e976a, has the same game source as 78c5ca1e. A local Vite test used that implementation over the cafe3ebc worktree. It cannot recover uncommitted edits from the recording session.
 
 1. The historical Chrome run and Node with Storerooms settings on acebfc70 both first failed at step 5,259. Cart 3 Y was 1.4053353071212769 recorded and 1.4053351879119873 replayed.

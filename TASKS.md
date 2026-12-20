@@ -85,7 +85,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 |---|---|---|---|
 | WAVE-1 | Codex + Wyatt | Review | [Gameplay](docs/planning/post-playtest-wave1.md) merged at f166ebfd with GAME-15. Codex self-review retained [PRES-028](docs/planning/presentation-integration.md) fixes after code and capture review. Build, QA (3,685), 21 idle Blue Light rounds, 41 roof scenarios and 410-step local Friends replay passed. Evidence in w1-combined/.diag-captures. Active play, two PCs and independent review remain open. |
 | GAME-15 | Codex | Review | Wyatt approved the [turning hop, power slide and manual boost](docs/planning/drift.md). Local integration 7b7f01ac. Codex self-review passed Solo, five Cup starts, local Friends host migration, build, 3,673 tests and replay checks. Independent review, two PCs and live Quickplay remain open. |
-| REPLAY-01 | Codex | Blocked | [Recorder order investigation](docs/guides/replays.md#recorder-order-investigation). Original Chrome failure remains at 5,259. Codex needs a failing live trace or original intermediate solver state to isolate the first difference. |
+| REPLAY-01 | Codex | Low priority | [Recorder order investigation](docs/guides/replays.md#recorder-order-investigation). Wyatt deferred the step 5,259 mismatch. Retain the original recording and exact checks. |
 | MENU-LIFE | Codex | Review | Wyatt approved 7f46234f. Merged cartPreview.js wheel contact and tire shadows with cartPreviewShowroom tests. Codex self-review in Chrome measured four tires at platform height in seven poses (.diag-captures/contact-merged-11350.png). Build and repeat QA passed, 3,656 tests and replay checks. Independent review open. |
 | REPLAY-02 | Codex | Review | [Chrome replay startup](docs/planning/presentation-integration.md#replay-02). Solo, NPC, local Friends, concurrent playback and QA passed. Separate review open. |
 | REV-20 | Codex | Review | [Review fixes and checks](docs/planning/presentation-integration.md#rev-20). QA passed. Browser replay passed in REPLAY-02. Independent review of fixes and human checks remain open. |
@@ -165,7 +165,7 @@ These checkpoints are in `cart-clash`. Use the commit in `BUILD_INFO.json` for a
 
 | ID | Owner | State | First evidence | Latest result | Source |
 |---|---|---|---|---|---|
-| REPLAY-01 | Codex | Reproduced | Storerooms Classic hash recording | Cart 3 Y differs at step 5,259. A separate matching recording cannot close it. | docs/guides/replays.md |
+| REPLAY-01 | Codex | Low priority | Storerooms Classic hash recording | Cart 3 Y differs at step 5,259. A separate matching recording cannot close it. | docs/guides/replays.md |
 | GFX-ROOM | Codex | Intermittent | Storerooms High and Ultra | Earlier High rematch and Ultra gaps over 100 ms did not recur in isolated tests. High trace showed little CPU time. Cause open. Keep the smaller Ultra respawn delay separate. | docs/planning/gfx-room-hud.md |
 | MODE-01 | Codex + Wyatt | Retest | 026605c3 | Local recovery tests passed. Check the guest zone during a real reconnect and host change. | docs/planning/friends-rules.md |
 | CAM-01 | Wyatt | Review | 056660eb | [Spectator and impact fixes](docs/planning/camera-feel.md#sudden-death-and-guest-impacts) included with the jitter fix. Check comfort. | PLAYTEST.md |
