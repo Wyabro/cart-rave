@@ -5,7 +5,17 @@ vi.mock("../../src/physics/rapierInstance.js", () => ({
   RAPIER: {
     RigidBodyDesc: { fixed: () => ({}) },
     TriMeshFlags: { FIX_INTERNAL_EDGES: 1, ORIENTED: 2 },
-    ColliderDesc: { trimesh: () => ({ setFriction: () => ({}) }) },
+    CoefficientCombineRule: { Min: 1, Max: 3 },
+    ColliderDesc: {
+      trimesh: () => ({ setFriction: () => ({}) }),
+      convexHull: points => ({
+        points,
+        setFriction() { return this; },
+        setFrictionCombineRule() { return this; },
+        setRestitution(value) { this.bounce = value; return this; },
+        setRestitutionCombineRule() { return this; },
+      }),
+    },
   },
   isRapierExclusive: () => false,
 }));
@@ -268,7 +278,7 @@ describe("multiplayer belt sync & surface gating", () => {
     const groundedCarts = new Set();
     const world = {
       createRigidBody: () => ({}),
-      createCollider: () => floorCollider,
+      createCollider: vi.fn(desc => desc.points ? desc : floorCollider),
       removeRigidBody: vi.fn(),
       contactPair: (cartCollider, otherCollider, cb) => {
         if (otherCollider !== floorCollider || !groundedCarts.has(cartCollider)) return;
@@ -302,6 +312,11 @@ describe("multiplayer belt sync & surface gating", () => {
     });
 
     try {
+      expect(hostLevel.recordColliderHandles).toEqual([floorCollider.handle]);
+      const contacts = world.createCollider.mock.calls.map(([desc]) => desc).filter(d => d.points);
+      // Two independent levels, each with four open baskets and a three-piece register.
+      expect(contacts).toHaveLength(2 * (4 * 4 + 3));
+      expect(contacts.every(d => d.points.every(Number.isFinite))).toBe(true);
       const ties = hostScene.getObjectByName("checkout-ties");
       expect(ties.count).toBe(128);
       const transform = new THREE.Matrix4();

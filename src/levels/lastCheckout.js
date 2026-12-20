@@ -78,6 +78,59 @@ export function resolveCheckoutRoundSeconds(
   return (getRoundElapsedMs(startedAtMs, nowRoundClockMs - offset) ?? 0) / 1000;
 }
 
+function addCheckoutBumpers(world, body, lanes, registerZ) {
+  // Off-deck contacts belong to the fixed counter body for cleanup, but only
+  // the deck handle counts as ground for hops, belt grip and landing effects.
+  function bumper(points, bounce) {
+    const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(points));
+    world.createCollider(hull.setFriction(0)
+      .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+      .setRestitution(bounce)
+      .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max), body);
+  }
+  // Smooth over the drawer handle and keys. The raked face sends higher
+  // launches back up, while low shots drop into the open basket.
+  const cabinet = [];
+  for (const x of [-10.5, 10.5]) {
+    for (const [y, depth] of [[-9.5,-4.8], [-9.5,4.8], [0,6.4], [3,5.9], [5.65,2.9], [3,-4.8]]) {
+      cabinet.push(x, y, registerZ + depth);
+    }
+  }
+  bumper(cabinet, .78);
+  // The two shelves stop glancing shots just outside the drawer.
+  for (const side of [-1, 1]) {
+    const shelf = [];
+    for (const x of [10.5, 14.71]) {
+      for (const [y, depth] of [[-10,-3.4], [-10,3.4], [2,3.4], [4,1.3], [2,-3.4]]) {
+        shelf.push(side * x, y, registerZ + depth);
+      }
+    }
+    bumper(shelf, .55);
+  }
+  const halfWidth = LANE + .37, halfDepth = 3.78;
+  for (const { chute } of lanes) {
+    const bag = chute.bag;
+    bag.updateWorldMatrix(true, false);
+    // Taper the walls like the vented shell. A sloped lip sheds carts
+    // into the opening. Leave the bottom clear down to the KO threshold.
+    for (const side of [-1, 1]) {
+      for (const across of [true, false]) {
+        const span = across ? halfDepth : halfWidth;
+        const offset = across ? halfWidth : halfDepth;
+        const points = [];
+        for (const end of [-span, span]) {
+          for (const [inset, y] of [[0,0], [.42,-.48], [.79,-6.45], [.46,-6.45], [-.1,-.45]]) {
+            const u = side * (offset - inset);
+            const p = new T.Vector3(across ? u : end, y, across ? end : u).applyMatrix4(bag.matrixWorld);
+            points.push(p.x, p.y, p.z);
+          }
+        }
+        bumper(points, .34);
+      }
+    }
+  }
+}
+
 export function initLastCheckout(scene, world, config, options = {}) {
   const root = new T.Group();
   root.name = "The Last Checkout";
@@ -309,6 +362,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
   // Cash register behind the back chute, with an illuminated sign and a mechanical bell.
   const registerZ = -EDGE - 13;
   art.buildRegister(registerZ);
+  addCheckoutBumpers(world, body, lanes, registerZ);
   const signCanvas = document.createElement("canvas");
   signCanvas.width = 512;
   signCanvas.height = 96;
