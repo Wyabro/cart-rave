@@ -434,67 +434,91 @@ function buildCrowdGlowstickPropGeometry() {
 }
 
 /**
- * Low-poly wire-basket shopping-cart silhouette for crowd instancing (192 tris),
- * sized to the real cart's AABB. The previous approach merged the full 5,190-tri
- * gameplay cart mesh — at 2,600 instances that was 13.5M triangles (95% of the
- * Classic scene's vertex load, doubled again inside the floor Reflector). This
- * rebuilds the read the real cart actually has — open wire basket (rim, corner
- * posts, vertical wires), solid rear gate, handle, undercarriage tray, caster
- * wheels — from thin bars, then fit-scales to the measured bounds. Iterated
- * against side-by-side renders of buildCart() until it reads as the same cart
- * at both closeup and stadium distance.
+ * Unlit spectator carts share the corners of folded, two-sided panels.
+ * Each fold keeps the frame visible at grazing angles from the dance floor.
  * @param {THREE.Box3} refBox Full-detail cart bounds to match.
  * @returns {THREE.BufferGeometry}
  */
 function buildCrowdCartSilhouetteGeometry(refBox) {
-  /** @type {THREE.BufferGeometry[]} */
-  const parts = [];
-  const _m = new THREE.Matrix4();
-  const _e = new THREE.Euler();
-  const add = (geo, x, y, z, rx = 0, rz = 0) => {
-    _e.set(rx, 0, rz);
-    _m.makeRotationFromEuler(_e).setPosition(x, y, z);
-    geo.applyMatrix4(_m);
-    parts.push(geo);
-  };
-  const bar = crowdBox;
-  // * ARENA-PERF-01: ~192-tri distant silhouette (down from 528 tris / 36 sub-pixel wire bars +
-  // * 4 cylinders). At 45–110 m bleacher distance the 0.04 m vertical wires were <0.5 px wide;
-  // * keeping rim, corner posts, floor pan, rear child-seat gate, handle, tray, and 4 wheel
-  // * blocks preserves the exact cart silhouette and refBox bounds while saving ~874K tris/frame.
-  // * Basket rim (open rectangle).
-  add(bar(0.09, 0.09, 2.14), -0.68, 0.66, 0.08);
-  add(bar(0.09, 0.09, 2.14), 0.68, 0.66, 0.08);
-  add(bar(1.42, 0.09, 0.09), 0, 0.66, 1.14);
-  add(bar(1.42, 0.09, 0.09), 0, 0.66, -0.98);
-  // * Basket floor pan + solid rear gate (child-seat panel).
-  add(bar(1.04, 0.08, 1.7), 0, -0.42, 0.08);
-  add(bar(1.26, 0.85, 0.08), 0, 0.02, -0.94, 0.12);
-  // * Corner posts, tilted inward toward the floor.
-  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-    add(bar(0.08, 1.12, 0.08), sx * 0.64, 0.12, 0.08 + sz * 1.02, sz * 0.12, -sx * 0.09);
+  /** @type {number[]} */
+  const positions = [];
+  /** @type {number[]} */
+  const indices = [];
+
+  // A point in the side profile creates matching left and right vertices.
+  function pair(x, y, z) {
+    const i = positions.length / 3;
+    positions.push(-x, y, z, x, y, z);
+    return i;
   }
-  // * Handle grip bar + undercarriage tray.
-  add(bar(1.44, 0.11, 0.11), 0, 0.82, -1.16);
-  add(bar(0.95, 0.08, 1.4), 0, -0.78, 0);
-  // * Caster wheel blocks (4 × 12 tris vs 4 × 24-tri cylinders).
-  for (const [wx, wz] of [[-0.55, 0.9], [0.55, 0.9], [-0.55, -0.9], [0.55, -0.9]]) {
-    add(bar(0.14, 0.34, 0.34), wx, -0.94, wz);
+
+  function quad(a, b, c, d) {
+    indices.push(a, b, c, a, c, d);
   }
-  const merged = mergeGeometries(parts, false);
-  for (const g of parts) g.dispose();
-  if (!merged) return new THREE.BoxGeometry(1.2, 0.9, 2.0);
+
+  function across(a, b) {
+    quad(a, a + 1, b + 1, b);
+  }
+
+  function sides(a, b, c, d) {
+    quad(a, b, c, d);
+    quad(a + 1, b + 1, c + 1, d + 1);
+  }
+
+  // Raised handle, sloped stems and upper rim.
+  const grip = pair(0.725, 0.875, -1.215);
+  const gripLow = pair(0.725, 0.76, -1.215);
+  const rear = pair(0.725, 0.705, -1.02);
+  const rearLow = pair(0.725, 0.59, -1.02);
+  // Keep the old tilted post extent so bank placement stays unchanged.
+  const frontZ = 1.20691;
+  const front = pair(0.725, 0.705, frontZ);
+  const frontLow = pair(0.725, 0.59, frontZ);
+  across(grip, gripLow);
+  sides(grip, gripLow, rearLow, rear);
+  sides(rear, rearLow, frontLow, front);
+  across(rear, rearLow);
+  across(front, frontLow);
+
+  // Tapered basket. Fold the front posts so they read from both axes.
+  const back = pair(0.61, -0.46, -0.9);
+  const nose = pair(0.61, -0.46, 1.04);
+  const gate = pair(0.71, 0.49, -0.99);
+  across(back, gate);
+  across(back, nose);
+  sides(rear, back, pair(0.61, -0.46, -0.79), pair(0.725, 0.705, -0.91));
+  sides(front, nose, pair(0.61, -0.46, 0.93), pair(0.725, 0.705, frontZ - 0.11));
+  sides(front, nose, pair(0.5, -0.46, 1.04), pair(0.615, 0.705, frontZ));
+  sides(back, nose, pair(0.61, -0.36, 1.04), pair(0.61, -0.36, -0.9));
+
+  // Fold the casters around the tray corners to keep them visible end-on.
+  const axleBack = pair(0.62, -0.77, -1.07);
+  const axleFront = pair(0.62, -0.77, 1.07);
+  across(axleBack, axleFront);
+  sides(axleBack, axleFront, pair(0.62, -0.85, 1.07), pair(0.62, -0.85, -1.07));
+  for (const [sign, axle, pan] of [[-1, axleBack, back], [1, axleFront, nose]]) {
+    const hub = pair(0.45, -0.77, sign * 0.73);
+    const foot = pair(0.62, -1.11, sign * 1.07);
+    sides(axle, hub, pair(0.45, -1.11, sign * 0.73), foot);
+    const inner = pair(0.45, -1.11, sign * 1.07);
+    indices.push(axle, foot, inner, axle + 1, foot + 1, inner + 1);
+    const brace = pair(0.61, -0.46, sign * 0.74);
+    indices.push(pan, brace, hub, pan + 1, brace + 1, hub + 1);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
   // * Fit-scale the authored silhouette onto the measured cart bounds so a future
   // * cart model swap keeps crowd proportions correct.
-  merged.computeBoundingBox();
-  const authored = /** @type {THREE.Box3} */ (merged.boundingBox);
+  geometry.computeBoundingBox();
+  const authored = /** @type {THREE.Box3} */ (geometry.boundingBox);
   const sx = (refBox.max.x - refBox.min.x) / Math.max(0.01, authored.max.x - authored.min.x);
   const sy = (refBox.max.y - refBox.min.y) / Math.max(0.01, authored.max.y - authored.min.y);
   const sz = (refBox.max.z - refBox.min.z) / Math.max(0.01, authored.max.z - authored.min.z);
-  merged.scale(sx, sy, sz);
-  merged.translate(0, refBox.min.y - authored.min.y * sy, 0);
-  merged.computeBoundingBox();
-  return merged;
+  geometry.scale(sx, sy, sz);
+  geometry.translate(0, refBox.min.y - authored.min.y * sy, 0);
+  geometry.computeBoundingBox();
+  return geometry;
 }
 /**
  * Builds instanced crowd (cart / person / glowstick variants), glow ring, searchlights,
@@ -505,7 +529,7 @@ function buildCrowdCartSilhouetteGeometry(refBox) {
  */
 export function initCrowd(scene, cartColors, pitInnerRadius) {
   const rng = makeCrowdRng(0xca27b001);
-  // * Build the real cart once only to measure its bounds, then instance a 192-triangle
+  // * Build the real cart once only to measure its bounds, then instance a lightweight
   // * silhouette in its place (see buildCrowdCartSilhouetteGeometry for the why).
   const crowdSourceCart = buildCart(0xffffff);
   crowdSourceCart.updateMatrixWorld(true);
@@ -540,7 +564,10 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
 
   crowdLayers = [];
   for (let v = 0; v < variantGeos.length; v += 1) {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      side: v === 0 ? THREE.DoubleSide : THREE.FrontSide,
+    });
     const mesh = new THREE.InstancedMesh(variantGeos[v], mat, capacities[v]);
     mesh.count = 0;
     mesh.frustumCulled = true;

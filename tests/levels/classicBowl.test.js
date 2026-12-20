@@ -152,9 +152,23 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
       assertFiniteGeometry(layer.mesh);
     }
 
-    // Unlit instances share corners without changing any triangles or their winding.
+    // Folded panels need both sides. Keep the full cart layer under 150k triangles.
+    const carts = crowdLayers[0];
+    const cartGeo = carts.mesh.geometry;
+    expect(carts.mesh.material.side).toBe(THREE.DoubleSide);
+    expect(carts.fullCount).toBe(2600);
+    expect(cartGeo.index.count / 3 * carts.fullCount).toBeLessThan(150000);
+    const point = (i) => new THREE.Vector3().fromBufferAttribute(
+      cartGeo.attributes.position, cartGeo.index.getX(i),
+    );
+    for (let i = 0; i < cartGeo.index.count; i += 3) {
+      const face = new THREE.Triangle(point(i), point(i + 1), point(i + 2));
+      expect(face.getArea()).toBeGreaterThan(0);
+    }
+
+    // The other layers retain their shared box corners and winding.
     expect(crowdLayers.map(({ mesh }) => mesh.geometry.attributes.position.count))
-      .toEqual([128, 8, 8, 16]);
+      .toEqual([62, 8, 8, 16]);
     for (const [index, size] of [[1, [0.45, 1.35, 0.3]], [2, [0.35, 1.3, 0.25]]]) {
       const reference = new THREE.BoxGeometry(...size);
       const positions = (geo) => Array.from(geo.index.array, (i) => (
