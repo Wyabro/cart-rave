@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { createCupActor, replacesCargo } from "../carts/cupCast.js";
 import { buildCart } from "../carts/cart.js";
 import { applyCartPattern } from "../carts/cartPatterns.js";
+import { renderPatternSamples } from "./patternSamples.js";
 import {
   resetRaveGltfCartVisualState,
   setEmissiveTrimMul,
@@ -396,16 +397,18 @@ export class CartPreview {
     shadowDisk.position.y = 0.008;
     shadowDisk.renderOrder = 1;
     this._stageGroup.add(shadowDisk);
-    if (this._locker) {
-      groundMat.color.setHex(0x38364f);
+    const study = import.meta.env.DEV && this.container?.ownerDocument?.documentElement.dataset.menuStudy;
+    if (this._locker || study) {
+      const market = study === "market";
+      groundMat.color.setHex(market ? 0xf6e2b9 : study ? 0x202d49 : 0x38364f);
       groundMat.roughness = .48;
       const layer = (geo, material, height) => {
         const ring = new THREE.Mesh(geo, material);
         ring.position.y = height;
         this._stageGroup.add(ring);
       };
-      const matte = new THREE.MeshStandardMaterial({ color:0x101625, metalness:.5, roughness:.36 });
-      const led = new THREE.MeshBasicMaterial({ color:0x61f9ff, toneMapped:false });
+      const matte = new THREE.MeshStandardMaterial({ color:market ? 0x144338 : 0x101625, metalness:.5, roughness:.36 });
+      const led = new THREE.MeshBasicMaterial({ color:market ? 0xe03e22 : study ? 0xdeff36 : 0x61f9ff, toneMapped:false });
       layer(new THREE.CylinderGeometry(1.98,2.06,.23,80),matte,-.122);
       layer(new THREE.CylinderGeometry(2.033,2.046,.042,80),led,-.164);
       const arc = (r, width, angle, length, material) => {
@@ -417,7 +420,7 @@ export class CartPreview {
       arc(1.80,.018,0,2*Math.PI,led);
       // Six radial registration marks rotate with the cart.
       for (let i = 0; i < 6; i++) arc(1.65,.085,i*Math.PI/3,.17,led);
-      rimLight.intensity = 1.6;
+      rimLight.intensity = market ? .55 : 1.6;
       fillLight.intensity = .8;
     }
     this.scene.add(this._stageGroup);
@@ -603,7 +606,8 @@ export class CartPreview {
    */
   setHeroPose(options = {}) {
     this.setAutoRotate(false);
-    this.setZoom(1.35, options);
+    const study = import.meta.env.DEV && this.container?.ownerDocument?.documentElement.dataset.menuStudy;
+    this.setZoom(study ? 1.21 : 1.35, options);
   }
 
   /**
@@ -1105,6 +1109,14 @@ export class CartPreview {
     if (import.meta.env?.DEV) {
       console.debug("[CartPreview] setSunglassesStyle:", styleId, "→", this._sunglassesStyle, "rebuild=", rebuild);
     }
+  }
+
+  patternSamples(hex) {
+    if (!this.renderer) return [];
+    if (this._samples?.hex !== hex) {
+      this._samples = { hex, tiles:renderPatternSamples(this.renderer, hex) };
+    }
+    return this._samples.tiles;
   }
 
   resetTurntable() {

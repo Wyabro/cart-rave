@@ -1,0 +1,33 @@
+# UI-24-25 · Menu art review
+
+Open [the local capture viewer](../../.diag-captures/menu/review.html) in the study worktree. Use the arrows to change screens. Select a screenshot for full size. The original views are available below each pair when captured.
+
+## Decision for Wyatt
+
+1. **A · Fast Lane** puts a big cart between the command list and Solo controls. The blue stripe carries the cart number. Lime marks the current action. The Staff Board becomes a two-column roster. Results use a score sheet beside the live podium.
+2. **B · Store 128** puts a numbered price list beside a live display turntable. Dark green locker doors, hanging staff passes, punched places and a torn receipt connect the screens. The preview stays on the right when you enter the Locker on desktop.
+3. **Recommendation**. Pick B for the store identity. Compare the red active row on the schedule with A's lime row. A makes the next round easier to spot. B gives the Staff Board and Time Card more distinct purposes. Both options keep the existing button labels and player data.
+
+## What the original screens show
+
+| Screen and source at ba1eb667 | Observed problem | Change under review |
+|---|---|---|
+| Main menu · `index.html` 680–817, `cart-rave-menu.css` 3685–3743, 3927–3945, 4020–4043, 4107–4125 | The title owns the left column. The plate, join field and rules use similar rounded dark boxes. At 1600 × 900 the live preview occupies only 460 × 215 pixels. The middle shows a dim arena. The flat title uses a stroke and up to four shadows when the 3D logo is off. | Give the live cart its own space. Use one two-color wordmark with a basket. Keep a separate focus outline and solid selection. Both studies cover the main menu arena backdrop. |
+| Type · `tokens.css` 33–41 and the screen overrides | Road Rage headings, Russo One commands and Goldman labels compete. The token named mono uses Goldman. Cyan, pink and yellow mark several different kinds of information. | Give each option one heading face. Use small supporting text for instructions. Reserve a separate high-contrast outline for input focus. |
+| Employee Locker · `index.html` 826–886, `locker.css` 100–170 and `employeeLocker.js` | The light strip, radial washes, cast shadows and inner borders surround another panel of shaded buttons. My Cart appears twice above the pattern grid. The small cart cutouts hide thin patterns. The last row needed 59 pixels of scrolling at 1600 × 900. | Render each repeat at 160 × 160. Use different layouts for paint, staff and stamps. Retain the preview name and equipped state when browsing another employee. |
+| Schedule and standings · `cupScreen.css` 32–79, 146–175 | The striped header, angled barcode, yellow next round, cyan difficulty and pink focus give four competing cues. Locked rows have almost as much surrounding decoration as playable rows. | Keep one native dialog. Show a fresh schedule and the ranked table after three rounds. Reduce locked rows to a label and muted text. |
+| Victory · `results.css` 83–126 and 974 onward | The full-screen podium already has strong silhouettes and readable ranks. A rotated badge, skewed headline with stroke and two shadows, receipt and action buttons compete above it. | Keep the podium, its accessible standings and the receipt data. Separate the result from the next action. Keep the barcode and torn edge in B. |
+
+## How to reproduce
+
+Run `npm run dev` in the study worktree. Use `?menuStudy=lane` or `?menuStudy=market` on the local game URL. Without the parameter the existing menu shows the approved samples. Add `&devUnlocks=off` to test locks. Vite removes both study switches and their CSS from the production build.
+
+Run `node scripts/menu-study.mjs market 1600 900` or substitute `lane`. Use `390 844` for the touch and reduced-motion pass. Use `samples` or `locked` with a final `menus` argument to check the original layout with new samples. The script uses a disposable browser profile and saves PNGs under `.diag-captures/menu/<width>`. The viewer and original screenshots stay local.
+
+## Verification and limits
+
+- Codex self-review on `codex/menu-24-25`, base `ba1eb667`. Build `index-CVZL6I7j.js`. Build, type checks, 351 files with 3,614 tests, unused code checks, health checks and 200/600-step replays passed. No simulation changes.
+- Chrome High, live Three.js previews and Sundial Station Solo podium. The capture script uses the game Cup model and dialog with staged finishes of first, second and third. It sets Solo scores to 19, 14, 8 and 5 and advances the clock. Opponents and awards can vary. These captures test presentation. They do not prove campaign progression or score attribution.
+- Desktop 1600 × 900 and portrait 390 × 844 show all nine samples. Laptop 1280 × 720 and landscape 844 × 390 also tested. Short screens scroll. The existing main menu preview gate excludes Low and widths at or below 1024 pixels. The Locker keeps its 3D preview on mobile.
+- `patternSamples.js` uses the existing preview renderer and `applyCartPattern` on nine separate planes. Each square shows one repeat in the selected paint under fixed light. The shader uses the actual masks, accents and foil. The sample captures one instant. The full cart shows reflections in motion. The latest paint is cached. The GPU readback cost on slower hardware remains unmeasured.
+- Verified different pixels for all nine tiles and for all nine paint changes. Checked locked previews, disabled Equip, virtual controller Right and A, and keyboard Down. Third-party analytics and CDN requests failed in the offline sandbox. The local game assets rendered. Physical controller, device performance, independent review and Wyatt's choice remain open. No merge, push or deployment.

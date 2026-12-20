@@ -1,5 +1,6 @@
 // Cart Clash — Main Menu
 import { createLocker } from "./employeeLocker.js";
+
 import { CART_COLORS, PALETTE } from "../config.js";
 import { LEADER_STEAL_POINTS, STEAL_POINTS } from "../modes/checkoutRush.js";
 import { STORAGE_KEYS, storageGet, storageSet } from "../utils/storage.js";
@@ -88,6 +89,15 @@ import { ARENA_CATALOG } from "../levels/arenaCatalog.js";
 import { canPlayCheckout, getActiveRulesetId } from "../modes/ruleset.js";
 import { MULTIPLAYER_LEVEL_IDS } from "../../shared/arenaPool.js";
 import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.js";
+
+// Local art review only. Production builds drop both the switch and stylesheet.
+if (import.meta.env.DEV && typeof document !== "undefined") {
+  const study = new URLSearchParams(location.search).get("menuStudy");
+  if (study === "lane" || study === "market") {
+    document.documentElement.dataset.menuStudy = study;
+    void import("./styles/menuStudy.css");
+  }
+}
 
 (function () {
   'use strict';
@@ -766,6 +776,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     const look = locker?.look() ?? loadPlayerCustomization();
     cartPreview.setColor(look.hex);
     cartPreview.setPattern(look.pattern);
+    locker?.showSamples();
     cartPreview.setUniform(look.uniform);
     cartPreview.setBasket(look.basketId);
     cartPreview.setSunglassesStyle(look.sunglassesStyle);
@@ -2390,6 +2401,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
 
   function isMenuLogo3dAllowed() {
+    if (import.meta.env.DEV && document.documentElement.dataset.menuStudy) return false;
     if (menuHidden || menuLogo3dSuspended) return false;
     if (!(title3dHost instanceof HTMLElement)) return false;
     if (getQualityTier() === "low") return false;

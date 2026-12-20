@@ -251,6 +251,8 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ### Locker checks · CUSTOM-01
 
+**Items 24 and 25 · Local review.** [Compare the two menu options](docs/planning/menu-study.md) on `codex/menu-24-25`. Check Circuit and Waves in pink and blue. Check the lock, focus and selection with a physical controller. Compare the next round and Play Again. Record Wyatt’s choice before integration.
+
 Use the packaged game or a local browser with `?devUnlocks=off`. Open Customize from the menu or the break room. Select **Equip** to apply a change. **Back** discards the preview. Use separate test profiles. Keep the original save.
 
 1. Start with a new profile. Check Groceries and seven visible basket goals. Make progress in two modes. Open an older profile and check that all eight baskets and the previous selection remain available.
