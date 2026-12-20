@@ -176,44 +176,38 @@ export function createLaserBeamTsl(colorHex, opacity, phase) {
 /** @param {boolean} isCore */
 export function createRamBoostStreakTsl(isCore) {
   const u = {
-    uColor: uniform(new THREE.Color(1, 1, 1)),
-    uOpacity: uniform(1.0),
-    uLife: uniform(0.0),
-    uTime: uniform(0.0),
-    uSeed: uniform(0.0),
-    uIsCore: uniform(isCore ? 1.0 : 0.0),
-    uCharged: uniform(0.0),
+    uColor: uniform(new THREE.Color()),
+    uAccent: uniform(new THREE.Color()),
+    uOpacity: uniform(1),
+    uTravel: uniform(0),
+    uIsCore: uniform(isCore ? 1 : 0),
   };
 
   const mat = new MeshBasicNodeMaterial({
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: isCore ? THREE.NormalBlending : THREE.AdditiveBlending,
     side: THREE.DoubleSide,
-    // Additive streaks keep both faces without a separate back-face draw.
     forceSinglePass: true,
     toneMapped: false,
   });
 
+  // Keep the ink outline, moving slashes and gold inset aligned with WebGL.
   const outNode = Fn(() => {
-    const vUv = uv();
-    const along = vUv.y;
-    const around = vUv.x;
-    const coreFlag = step(0.5, u.uIsCore);
-    const lifeFade = float(1.0).sub(u.uLife.mul(u.uLife));
-
-    const tFast = u.uTime.mul(14.0).add(u.uSeed);
-    const slip = float(0.68).add(float(0.32).mul(sin(along.mul(10.0).sub(tFast).add(around.mul(6.28318)))));
-    const tailFade = smoothstep(0.0, 0.22, along).mul(float(1.0).sub(smoothstep(0.72, 1.0, along)));
-    const body = tailFade.mul(lifeFade);
-
-    const chargedFlag = step(0.5, u.uCharged);
-    const goldTint = vec3(1.0, 0.86, 0.42);
-    const baseCol = mix(u.uColor, mix(u.uColor, goldTint, float(0.45)), chargedFlag);
-    const gain = mix(float(0.88), float(1.15), coreFlag).mul(float(0.82).add(float(0.28).mul(slip)));
-    const col = baseCol.mul(gain);
-    const alpha = clamp(u.uOpacity.mul(body).mul(mix(float(0.95), float(1.18), coreFlag)).mul(float(0.78).add(float(0.22).mul(slip))), 0.0, 1.0);
-    return vec4(col, alpha);
+    const x = uv().x.mul(2).sub(1);
+    const d = abs(x);
+    const t = uv().y;
+    const fade = smoothstep(0, 0.06, t).mul(smoothstep(0.58, 1, t.add(x.mul(0.09))).oneMinus());
+    const opacity = u.uOpacity.mul(fade);
+    if (!isCore) return vec4(u.uColor, opacity.mul(smoothstep(0, 1, d).oneMinus()));
+    const phase = abs(fract(t.mul(3).sub(x.mul(0.32)).sub(u.uTravel)).sub(0.5));
+    const dash = smoothstep(0.16, 0.21, phase).oneMinus();
+    const edge = smoothstep(0.34, 0.41, d).oneMinus();
+    const ink = smoothstep(0.41, 0.49, d).oneMinus();
+    const stripe = smoothstep(0.055, 0.12, abs(x.add(0.23))).oneMinus();
+    const ticks = smoothstep(0.09, 0.16, abs(x.sub(0.72))).oneMinus().mul(dash);
+    const col = mix(vec3(0.032, 0.006, 0.058), u.uColor.mul(dash.mul(0.42).add(1.1)), edge);
+    return vec4(mix(col, u.uAccent.mul(1.6), max(stripe, ticks)), opacity.mul(max(ink, ticks)));
   })();
 
   mat.colorNode = outNode.rgb;

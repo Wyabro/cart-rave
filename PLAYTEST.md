@@ -1,5 +1,7 @@
 # Human playtests
 
+**BOOST-C** — Tap Shift for about 0.2 seconds. Hold it for a full boost. Check for a smooth release and return in both cases. Turn during the boost. Check that the trails stay at the wheels and that the gold marks identify a full boost. Repeat with Steady Camera and reduced motion.
+
 **BOOST-B** — In Cart Rave and The Storerooms, compare taps, automatic full boosts and powered slides. Check empty carts, tight turns and bot approaches near pits.
 
 **BOOST-A** — Compare a 150 ms tap, a 1.5 s hold and a hop drift released at POWER. Check leader glow, active drain, sound, controller vibration and camera recovery. Repeat as a Friends guest and with steady camera and reduced motion.

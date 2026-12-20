@@ -68,27 +68,7 @@ export { initLasers, updateLasers } from "./effects/lasers.js";
 export { initBillboard, updateBillboard } from "./effects/billboard.js";
 
 
-/** @typedef {{
- *   enabled: boolean,
- *   streakDurationSec: number,
- *   streakLengthMeters: number,
- *   streakSpawnRatePerSec: number,
- *   streakRadiusMeters?: number,
- *   streakTipRadiusScale?: number,
- *   streakGlowRadiusMul?: number,
- *   streakGlowOpacity?: number,
- *   streakCoreOpacity?: number,
- *   streakSaturationMul?: number,
- *   streakBrightnessMul?: number,
- *   streakSecondaryChance?: number,
- *   streakMaxActive?: number,
- *   streakPulseHz?: number,
- *   streakRearClearanceM?: number,
- *   streakHeightM?: number,
- *   streakChargedIntensityMul?: number,
- *   streakChargedGoldHex?: number,
- *   streakChargedGoldChance?: number,
- * }} RamBoostVisualConfig */
+/** @typedef {import("./effects/ramBoostStreaks.js").RamBoostVisualConfig} RamBoostVisualConfig */
 
 /** @typedef {import("./effects/ambientParticles.js").CartColorMap} CartColorMap */
 

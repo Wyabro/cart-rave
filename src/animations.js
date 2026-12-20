@@ -1090,7 +1090,7 @@ function cancelCartPulseForRestart(mesh) {
 }
 
 /**
- * Quick scale pulse on a cart mesh when nitro activates.
+ * Load the suspension, stretch into the surge, then settle in two steps.
  * @param {import('three').Object3D | null | undefined} mesh
  * @param {AnimationOptions & { scalePeak?: number, chargeMul?: number, powered?: boolean }} [options]
  * @returns {JSAnimation | null}
@@ -1098,23 +1098,24 @@ function cancelCartPulseForRestart(mesh) {
 export function animateCartBoostPulse(mesh, options = {}) {
   if (!mesh?.isObject3D) return null;
 
-  const duration = options.duration ?? 220;
-  const ease = options.ease ?? DEFAULT_EASE_BOUNCE;
-  const strength = options.powered ? 1.15 : options.chargeMul ?? 1;
-  const scalePeak = options.scalePeak ?? 1 + 0.08 * strength;
-
   if (!shouldAnimate(options)) return null;
 
   const base = cancelCartPulseForRestart(mesh);
-  const peak = base * scalePeak;
-  const squeeze = base * (1 - 0.04 * strength);
-
+  const strength = options.powered ? 1.12 : 0.45 + 0.55 * (options.chargeMul ?? 1);
+  const peak = options.scalePeak ?? 1 + 0.095 * strength;
+  const pose = (x, y, z) => ({
+    x: base * (1 + x * strength), y: base * (1 + y * strength), z: base * z,
+  });
   const animation = animate(mesh.scale, {
-    x: [base, squeeze, base],
-    y: [base, squeeze, base],
-    z: [base, peak, base],
-    duration,
-    ease,
+    duration: options.duration ?? 320 + 120 * strength,
+    ease: options.ease ?? "inOutSine",
+    keyframes: {
+      "0%": pose(0, 0, 1),
+      "14%": pose(0.042, -0.063, 1 - 0.024 * strength),
+      "38%": pose(-0.038, 0.029, peak),
+      "72%": pose(0.012, -0.015, 1 - 0.012 * strength),
+      "100%": pose(0, 0, 1),
+    },
     onComplete: () => {
       mesh.scale.setScalar(base);
       cartPulseByMesh.delete(mesh);

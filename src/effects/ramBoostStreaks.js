@@ -1,5 +1,5 @@
 /**
- * ramBoostStreaks.js — Nitro afterimage streak meshes (pooled shader trails).
+ * ramBoostStreaks.js — Pooled wheel ribbons and release marks.
  *
  * Extracted from src/effects.js (EFFECTS-SPLIT-1). Owns its own `sceneRef`
  * (captured at `initRamBoostStreaks`), independent of the ambient-particles
@@ -7,32 +7,24 @@
  */
 
 import * as THREE from "three";
-import * as Simulation from "../simulation.js";
-import * as GameState from "../stores/gameStore.js";
 import { CONFIG } from "../config.js";
-import { clamp } from "../utils.js";
 import { getWebGpuTsl } from "../scene.js";
+
+const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 
 /** @typedef {{
  *   enabled: boolean,
  *   streakDurationSec: number,
  *   streakLengthMeters: number,
- *   streakSpawnRatePerSec: number,
  *   streakRadiusMeters?: number,
- *   streakTipRadiusScale?: number,
- *   streakGlowRadiusMul?: number,
  *   streakGlowOpacity?: number,
  *   streakCoreOpacity?: number,
  *   streakSaturationMul?: number,
  *   streakBrightnessMul?: number,
- *   streakSecondaryChance?: number,
  *   streakMaxActive?: number,
- *   streakPulseHz?: number,
  *   streakRearClearanceM?: number,
  *   streakHeightM?: number,
- *   streakChargedIntensityMul?: number,
  *   streakChargedGoldHex?: number,
- *   streakChargedGoldChance?: number,
  * }} RamBoostVisualConfig */
 
 /** @typedef {{
@@ -46,8 +38,10 @@ import { getWebGpuTsl } from "../scene.js";
  *   cart: any,
  *   baseRadius: number,
  *   length: number,
- *   baseCoreOpacity: number,
- *   baseGlowOpacity: number,
+ *   side: number,
+ *   fan: boolean,
+ *   fadingAt: number | null,
+ *   lastPoseMs: number,
  * }} RamBoostStreakEntry */
 
 /** @type {RamBoostStreakEntry[]} */
@@ -60,20 +54,25 @@ let ramBoostStreakFreeList = [];
 /** @type {RamBoostVisualConfig | null} */
 let ramBoostConfig = null;
 
-const ramBoostStreakAlignQuat = new THREE.Quaternion();
-const ramBoostCylinderAxisY = new THREE.Vector3(0, 1, 0);
-const ramBoostStreakScratchOrigin = new THREE.Vector3();
-const ramBoostStreakScratchPos = new THREE.Vector3();
-const ramBoostStreakScratchForward = new THREE.Vector3();
-const ramBoostStreakScratchRight = new THREE.Vector3();
 const ramBoostStreakColorScratch = new THREE.Color();
 const ramBoostStreakHslScratch = { h: 0, s: 0, l: 0 };
 
-/** @type {THREE.CylinderGeometry | null} */
-let streakCoreUnitGeo = null;
-
-/** @type {THREE.CylinderGeometry | null} */
-let streakGlowUnitGeo = null;
+// Local +Z points back from the wheels. A shallow upsweep and a clipped,
+// narrowing end make each ribbon readable from the side and from chase.
+const strip = new THREE.BufferGeometry();
+const points = [], coords = [], indices = [];
+for (let i = 0; i <= 16; i++) {
+  const z = i / 16;
+  const width = (0.68 + 0.32 * THREE.MathUtils.smoothstep(z, 0, 0.14)) * (1 - 0.86 * z ** 3);
+  const lift = 0.36 * z * z;
+  const n = points.length / 3;
+  if (n) indices.push(n - 2, n - 1, n, n, n - 1, n + 1);
+  points.push(-width, lift, z, width, lift, z);
+  coords.push(0, z, 1, z);
+}
+strip.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+strip.setAttribute("uv", new THREE.Float32BufferAttribute(coords, 2));
+strip.setIndex(indices);
 
 /** @type {THREE.Scene | null} */
 let sceneRef = null;
@@ -100,7 +99,6 @@ export function initRamBoostStreaks(scene, config) {
   ramBoostStreaks = [];
   ramBoostStreakFreeList = [];
   if (ramBoostConfig) {
-    ensureStreakGeometries(ramBoostConfig);
     const reserve = Math.min(40, ramBoostConfig.streakMaxActive ?? 150);
     while (ramBoostStreakFreeList.length < reserve) ramBoostStreakFreeList.push(buildStreakEntry());
   }
@@ -113,21 +111,6 @@ export function initRamBoostStreaks(scene, config) {
  */
 export function getRamBoostStreaks() {
   return ramBoostStreaks;
-}
-
-/**
- * Builds shared unit streak geometries (scaled per instance for perf).
- * @param {RamBoostVisualConfig} rb
- */
-function ensureStreakGeometries(rb) {
-  const tipScale = rb.streakTipRadiusScale ?? 0.12;
-  const glowMul = rb.streakGlowRadiusMul ?? 3.6;
-  if (!streakCoreUnitGeo) {
-    streakCoreUnitGeo = new THREE.CylinderGeometry(tipScale, 1, 1, 8, 1);
-  }
-  if (!streakGlowUnitGeo) {
-    streakGlowUnitGeo = new THREE.CylinderGeometry(tipScale * 1.2, glowMul * 1.15, 1, 8, 1);
-  }
 }
 
 /**
@@ -151,66 +134,24 @@ function getAnimeStreakColor(hex, rb) {
   return ramBoostStreakColorScratch;
 }
 
-/**
- * Cart neon, or a pure gold filament for charged boost (no gold→white wash on cart color).
- * Charged: binary pick — either full cart neon OR solid gold — so both hues read in the wake.
- * Instant/NPC: always cart neon. Gold chance scales with charge multiplier (full charge = more gold).
- * @param {number} hex Cart color
- * @param {RamBoostVisualConfig} rb
- * @param {boolean} charged Charge-release style
- * @param {number} [chargeMul=1] 0..1 charge strength (boostChargeMultiplier)
- * @returns {THREE.Color}
- */
-function getStreakColorForBoost(hex, rb, charged, chargeMul = 1) {
-  const mul = Number.isFinite(chargeMul) ? clamp(chargeMul, 0, 1) : 1;
-  // * Full charge → full goldChance; weak early release → mostly cart neon only.
-  const goldChance = charged
-    ? (rb.streakChargedGoldChance ?? 0.4) * (0.15 + 0.85 * mul)
-    : 0;
-  if (goldChance > 0 && Math.random() < goldChance) {
-    const goldHex = rb.streakChargedGoldHex ?? 0xffb020;
-    ramBoostStreakColorScratch.setHex(goldHex);
-    // * Saturated gold, not pale yellow-white.
-    ramBoostStreakColorScratch.getHSL(ramBoostStreakHslScratch);
-    ramBoostStreakColorScratch.setHSL(
-      ramBoostStreakHslScratch.h,
-      Math.min(1, Math.max(0.85, ramBoostStreakHslScratch.s)),
-      Math.min(0.55, Math.max(0.42, ramBoostStreakHslScratch.l)),
-    );
-    return ramBoostStreakColorScratch;
-  }
-  return getAnimeStreakColor(hex, rb);
-}
-
-/**
- * Nitro afterimage streak shader — scrolling energy bands on the unit cylinder shell
- * (Y = length). NOTE: these are *hollow* shells, so every fragment sits on the outer
- * radius — do NOT use length(position.xz) as a soft disk falloff (that zeros the trail).
- * Additive + toneMapped off so bloom still picks them up.
- * @param {boolean} isCore Hot white-leaning core vs soft colored sheath.
- * @returns {THREE.ShaderMaterial}
- */
+// One ink-edged ribbon and a soft additive halo. The angled marks run
+// toward the tail like the slashes on the HUD. Mirror in cartRaveTsl.js.
+/** @param {boolean} isCore */
 function createRamBoostStreakMaterial(isCore) {
   const tsl = getWebGpuTsl();
   if (tsl) return /** @type {any} */ (tsl.createRamBoostStreakTsl(isCore));
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    // * Shell is thin; both sides so camera angles don't lose the filament.
+    blending: isCore ? THREE.NormalBlending : THREE.AdditiveBlending,
     side: THREE.DoubleSide,
-    // Additive streaks keep both faces without a separate back-face draw.
     forceSinglePass: true,
     uniforms: {
-      uColor: { value: new THREE.Color(1, 1, 1) },
+      uColor: { value: new THREE.Color() },
+      uAccent: { value: new THREE.Color() },
       uOpacity: { value: 1 },
-      // * 0 at spawn → 1 at death (age fraction).
-      uLife: { value: 0 },
-      uTime: { value: 0 },
-      uSeed: { value: 0 },
+      uTravel: { value: 0 },
       uIsCore: { value: isCore ? 1 : 0 },
-      // * 1 = charge-release energy + gold path; 0 = simple solid cart afterimage (instant/NPC).
-      uCharged: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -222,56 +163,29 @@ function createRamBoostStreakMaterial(isCore) {
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;
       uniform float uOpacity;
-      uniform float uLife;
-      uniform float uTime;
-      uniform float uSeed;
+      uniform vec3 uAccent;
+      uniform float uTravel;
       uniform float uIsCore;
-      uniform float uCharged;
       varying vec2 vUv;
 
       void main() {
-        float along = vUv.y;
-        float around = vUv.x;
-        float isCore = step(0.5, uIsCore);
-        float ends = smoothstep(0.0, 0.1, along) * (1.0 - smoothstep(0.82, 1.0, along));
-        float lifeFade = 1.0 - uLife * uLife;
-
-        // --- Instant / NPC: sculpted plasma slipstream in cart neon (NaN-safe) ---
-        if (uCharged < 0.5) {
-          float tFast = uTime * 14.0 + uSeed;
-          float slip = 0.68 + 0.32 * sin(along * 10.0 - tFast + around * 6.28318);
-          float tailFade = smoothstep(0.0, 0.22, along) * (1.0 - smoothstep(0.72, 1.0, along));
-          float body = tailFade * lifeFade;
-          float gain = mix(0.88, 1.08, isCore) * (0.82 + 0.28 * slip);
-          vec3 col = uColor * gain;
-          float alpha = clamp(uOpacity * body * mix(0.95, 1.18, isCore) * (0.78 + 0.22 * slip), 0.0, 1.0);
-          gl_FragColor = vec4(col, alpha);
+        float x = vUv.x * 2.0 - 1.0;
+        float d = abs(x);
+        float t = vUv.y;
+        float fade = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.58, 1.0, t + x * 0.09));
+        if (uIsCore < 0.5) {
+          gl_FragColor = vec4(uColor, uOpacity * fade * (1.0 - smoothstep(0.0, 1.0, d)));
           return;
         }
-
-        // --- Charge-release: scrolling energy on cart/gold color (NaN-safe pow) ---
-        float t = uTime * 18.0 + uSeed;
-        float band = 0.5 + 0.5 * sin(along * 14.0 - t * 1.35 + uSeed * 0.4);
-        band = pow(max(0.0001, clamp(band, 0.0, 1.0)), 1.6);
-        float band2 = 0.5 + 0.5 * sin(along * 7.0 - t * 0.7 + around * 6.28318);
-        band2 = pow(max(0.0001, clamp(band2, 0.0, 1.0)), 2.2);
-        float crackle = 0.5 + 0.5 * sin(along * 55.0 - t * 2.8 + around * 18.0 + uSeed);
-        crackle = pow(max(0.0001, clamp(crackle, 0.0, 1.0)), 5.0);
-
-        float body = ends * lifeFade;
-        float energy = body * (0.6 + band * 0.7 + band2 * 0.35 + crackle * 0.85);
-
-        vec3 neon = uColor;
-        // * Run-6: core gain + bloomBoost trimmed — the >1 radiance stack bloomed the
-        // * core to white; the streak should stay the cart's neon.
-        float gain = mix(0.95, 1.12, isCore) * (0.75 + band * 0.35 + crackle * 0.45);
-        vec3 col = neon * gain;
-        col += neon * crackle * mix(0.15, 0.35, isCore);
-
-        float alphaMul = mix(1.05, 1.35, isCore);
-        float alpha = clamp(uOpacity * energy * alphaMul, 0.0, 1.0);
-        float bloomBoost = mix(1.0, 1.15, isCore);
-        gl_FragColor = vec4(col * bloomBoost, alpha);
+        float phase = abs(fract(t * 3.0 - x * 0.32 - uTravel) - 0.5);
+        float dash = 1.0 - smoothstep(0.16, 0.21, phase);
+        float edge = 1.0 - smoothstep(0.34, 0.41, d);
+        float ink = 1.0 - smoothstep(0.41, 0.49, d);
+        float stripe = 1.0 - smoothstep(0.055, 0.12, abs(x + 0.23));
+        float ticks = (1.0 - smoothstep(0.09, 0.16, abs(x - 0.72))) * dash;
+        vec3 col = mix(vec3(0.032, 0.006, 0.058), uColor * (1.1 + 0.42 * dash), edge);
+        col = mix(col, uAccent * 1.6, max(stripe, ticks));
+        gl_FragColor = vec4(col, uOpacity * fade * max(ink, ticks));
       }
     `,
   });
@@ -286,8 +200,8 @@ function createRamBoostStreakMaterial(isCore) {
 function buildStreakEntry() {
   const coreMat = createRamBoostStreakMaterial(true);
   const glowMat = createRamBoostStreakMaterial(false);
-  const coreMesh = new THREE.Mesh(streakCoreUnitGeo, coreMat);
-  const glowMesh = new THREE.Mesh(streakGlowUnitGeo, glowMat);
+  const coreMesh = new THREE.Mesh(strip, coreMat);
+  const glowMesh = new THREE.Mesh(strip, glowMat);
   const group = new THREE.Group();
   group.add(glowMesh);
   group.add(coreMesh);
@@ -302,8 +216,10 @@ function buildStreakEntry() {
     cart: null,
     baseRadius: 0,
     length: 0,
-    baseCoreOpacity: 0.52,
-    baseGlowOpacity: 0.62,
+    side: 0,
+    fan: false,
+    fadingAt: null,
+    lastPoseMs: 0,
   };
 }
 
@@ -314,14 +230,6 @@ let _ramStreakWarmupGroup = null;
  * Parks one invisible ram-boost streak (core + glow) in the scene so its custom
  * ShaderMaterial program compiles during play-entry warm-up (renderer.compile()
  * traverses invisible objects) instead of synchronously on the FIRST boost mid-round.
- *
- * Streak entries are pool-built lazily on first spawn (buildStreakEntry), so without
- * this the opening boost of a match triggers a program compile — a visible hitch
- * during exactly the first 30s the round is warming up. Mirrors the shatter /
- * hitmarker / water-death anchors. The streak program is a single source keyed on
- * uniforms (uIsCore/uCharged are uniforms, not defines), so one anchor covers every
- * variant. Uses a throwaway geometry so it never pre-seeds the shared unit geos
- * (ensureStreakGeometries) with default dims before the real rb config lands.
  *
  * @param {THREE.Scene} scene
  */
@@ -335,9 +243,8 @@ export function installRamStreakProgramWarmup(scene) {
   group.name = "ramStreakProgramWarmup";
   group.visible = false;
   group.position.set(0, -500, 0);
-  const geo = new THREE.CylinderGeometry(0.12, 1, 1, 6, 1);
-  group.add(new THREE.Mesh(geo, createRamBoostStreakMaterial(true)));
-  group.add(new THREE.Mesh(geo, createRamBoostStreakMaterial(false)));
+  group.add(new THREE.Mesh(strip, createRamBoostStreakMaterial(true)));
+  group.add(new THREE.Mesh(strip, createRamBoostStreakMaterial(false)));
   _ramStreakWarmupGroup = group;
   scene.add(group);
 }
@@ -361,214 +268,126 @@ export function prepareReflectedStreaks(scene) {
   };
 }
 
-/**
- * Gets a streak entry to (re)activate: reuse a freed entry, lazily build up to
- * `maxActive`, or — once the pool is fully built and active — recycle the
- * oldest active streak (matching the legacy trim-oldest behavior).
- * @param {number} maxActive
- * @returns {RamBoostStreakEntry}
- */
+const isTransient = s => s.fan || s.fadingAt != null;
+
 function acquireStreakEntry(maxActive) {
-  const freed = ramBoostStreakFreeList.pop();
-  if (freed) {
-    sceneRef.add(freed.group);
-    return freed;
-  }
   if (ramBoostStreaks.length < maxActive) {
-    const built = buildStreakEntry();
-    sceneRef.add(built.group);
-    return built;
+    const entry = ramBoostStreakFreeList.pop() ?? buildStreakEntry();
+    sceneRef.add(entry.group);
+    return entry;
   }
-  // * Pool is fully built and fully active — recycle the oldest active streak in place.
-  const oldest = ramBoostStreaks.shift();
-  if (oldest) return oldest;
-  // * Should be unreachable (maxActive > 0 guarantees the pool is non-empty), but stay safe.
-  const fallback = buildStreakEntry();
-  sceneRef.add(fallback.group);
-  return fallback;
+  // Retire a short launch mark first so simultaneous boosts keep both rails.
+  const index = ramBoostStreaks.findIndex(isTransient);
+  return ramBoostStreaks.splice(Math.max(0, index), 1)[0];
 }
 
-const ignitionFan = [0, -1, 1, -2, 2].map(side => ({
-  lateral: side * 0.14, fan: side * 0.105, lengthMul: 1.2 - Math.abs(side) * 0.17, gold: false,
-}));
+function canShowTrail(cart) {
+  return cart?.mesh?.visible && !cart.isShattering && !cart.respawnAtMs && !cart.isSuddenDeathSpectator;
+}
+
+function startStrip(cart, now, side, fan, charged) {
+  const rb = ramBoostConfig;
+  const s = acquireStreakEntry(rb.streakMaxActive ?? 80);
+  s.cart = cart;
+  s.side = side;
+  s.fan = fan;
+  s.fadingAt = null;
+  s.birthMs = s.lastPoseMs = now;
+  s.durationMs = Math.max(1, rb.streakDurationSec * 1000);
+  const color = getAnimeStreakColor(cart.cartColor, rb);
+  const core = s.coreMat.uniforms;
+  core.uColor.value.copy(color);
+  if (charged) core.uAccent.value.setHex(rb.streakChargedGoldHex ?? 0xffb020);
+  else core.uAccent.value.copy(color).lerp(white, 0.62);
+  if (fan && charged && Math.abs(side) < 2) core.uColor.value.copy(core.uAccent.value);
+  s.glowMat.uniforms.uColor.value.copy(core.uColor.value);
+  const power = cart.boostPoweredExit ? 1.15 : cart.boostChargeMultiplier || 0.3;
+  s.baseRadius = (rb.streakRadiusMeters ?? 0.32) * (fan ? 0.42 : 0.76 + 0.24 * power);
+  s.length = rb.streakLengthMeters * (fan ? 0.91 - 0.12 * Math.abs(side) : 0.62 + 0.38 * power);
+  ramBoostStreaks.push(s);
+  poseStrip(s, now);
+}
+
+const white = new THREE.Color(1, 1, 1);
+const fanOrder = [0, -1, 1, -2, 2];
 
 export function spawnRamBoostIgnitionBurst(cart, nowMs, chargeMul, powered) {
-  const count = powered || chargeMul >= 0.85 ? 5 : chargeMul >= 0.55 ? 4 : 3;
-  for (let i = 0; i < count; i++) {
-    const ray = ignitionFan[i];
-    ray.gold = count === 5 && i < (powered ? 4 : 3);
-    spawnRamBoostStreakForCart(cart, nowMs, ray, true);
+  if (!sceneRef || !ramBoostConfig?.enabled || !canShowTrail(cart) || reducedMotion?.matches) return;
+  const charged = powered || chargeMul >= 0.85;
+  for (let i = 0; i < (charged ? 5 : 3); i++) {
+    startStrip(cart, nowMs, fanOrder[i], true, charged);
   }
 }
 
-/**
- * @param {any} cart
- * @param {number} birthMs
- * @param {{ lateral?: number, lengthMul?: number, fan?: number, gold?: boolean }} [variant]
- */
-function spawnRamBoostStreakForCart(cart, birthMs, variant = {}, ignition = false) {
-  if (!sceneRef || !ramBoostConfig || !streakCoreUnitGeo || !streakGlowUnitGeo) return;
-  if (!cart || !cart.mesh || !cart.body) return;
-
-  const rb = ramBoostConfig;
-  const maxActive = rb.streakMaxActive ?? 150;
-
-  const rot = ignition ? cart.mesh.quaternion : cart.body.rotation();
-  const yaw = Simulation.yawFromQuaternion(rot) + (variant.fan ?? 0);
-  Simulation.setForwardRightFromYaw(yaw, ramBoostStreakScratchForward, ramBoostStreakScratchRight);
-  const fwd = ramBoostStreakScratchForward;
-  const rgt = ramBoostStreakScratchRight;
-
-  // * Thin tip of CylinderGeometry is +Y — point +Y rearward so the taper trails
-  // * behind the cart (thick end toward bumper, spit toward the wake).
-  fwd.negate();
-  ramBoostStreakAlignQuat.setFromUnitVectors(ramBoostCylinderAxisY, fwd);
-  fwd.negate();
-
-  const t = ignition ? cart.mesh.position : cart.body.translation();
-  ramBoostStreakScratchOrigin.set(t.x, t.y, t.z);
-
-  // * Charged release (human or NPC): energy shader + gold filaments + intensity.
-  // * Instant boost: simple solid cart afterimage (different look on purpose).
-  const charged = variant.gold || cart.nitroStreakCharged === true;
-  const chargeMul = charged
-    ? clamp(Number(cart.boostChargeMultiplier) || 1, 0, 1)
-    : 0;
-  const chargedIntensity = rb.streakChargedIntensityMul ?? 1.25;
-  const intensityMul = charged ? 1 + (chargedIntensity - 1) * Math.max(0.35, chargeMul) : 1;
-  // * Instant trails stay a bit thinner/softer so charge release reads as the "big" one.
-  const radiusMul = charged ? 1 + 0.12 * chargeMul : 0.82;
-  const baseRadius = (rb.streakRadiusMeters ?? 0.014) * radiusMul;
-  const lengthMul = variant.lengthMul ?? 0.88 + Math.random() * 0.2;
-  // * Instant: slightly shorter segments; charged: full length.
-  const lengthScale = charged ? 1 : 0.78;
-  const streakLength = rb.streakLengthMeters * lengthMul * lengthScale;
-  const streakColor = variant.gold ? ramBoostStreakColorScratch.setHex(rb.streakChargedGoldHex ?? 0xffb020)
-    : getStreakColorForBoost(cart.cartColor, rb, charged, chargeMul);
-  const coreBase = rb.streakCoreOpacity ?? 0.52;
-  const glowBase = rb.streakGlowOpacity ?? 0.62;
-  const coreOpacity = (charged ? coreBase : coreBase * 0.72) * intensityMul;
-  const glowOpacity = (charged ? glowBase : glowBase * 0.65) * intensityMul;
-
-  // * Unit cylinder is centered on the group — place the *whole* segment behind the
-  // * rear bumper so it never reads as fire under the chassis.
-  const halfLen = (CONFIG.cart?.size?.z ?? 2.26) * 0.5;
-  const rearClearance = rb.streakRearClearanceM ?? 0.18;
-  const height = rb.streakHeightM ?? 0.28;
-  // * Forward tip of the streak (toward cart) sits just aft of the rear bumper.
-  const back = halfLen + rearClearance + streakLength * 0.5 + Math.random() * 0.1;
-  const lat = variant.lateral ?? (Math.random() * 2 - 1) * 0.28;
-  ramBoostStreakScratchPos
-    .copy(ramBoostStreakScratchOrigin)
-    .addScaledVector(fwd, -back)
-    .addScaledVector(rgt, lat);
-  ramBoostStreakScratchPos.y += height;
-
-  const entry = acquireStreakEntry(maxActive);
-  const seed = Math.random() * 1000;
-  const chargedF = charged ? 1 : 0;
-  entry.coreMat.uniforms.uColor.value.copy(streakColor);
-  entry.coreMat.uniforms.uOpacity.value = coreOpacity;
-  entry.coreMat.uniforms.uLife.value = 0;
-  entry.coreMat.uniforms.uTime.value = birthMs * 0.001;
-  entry.coreMat.uniforms.uSeed.value = seed;
-  entry.coreMat.uniforms.uCharged.value = chargedF;
-  entry.glowMat.uniforms.uColor.value.copy(streakColor);
-  entry.glowMat.uniforms.uOpacity.value = glowOpacity;
-  entry.glowMat.uniforms.uLife.value = 0;
-  entry.glowMat.uniforms.uTime.value = birthMs * 0.001;
-  entry.glowMat.uniforms.uSeed.value = seed + 17.3;
-  entry.glowMat.uniforms.uCharged.value = chargedF;
-
-  entry.group.position.copy(ramBoostStreakScratchPos);
-  entry.group.quaternion.copy(ramBoostStreakAlignQuat);
-  entry.group.scale.set(baseRadius, streakLength, baseRadius);
-
-  entry.birthMs = birthMs;
-  entry.durationMs = Math.max(1, (rb.streakDurationSec || 0.25) * 1000);
-  entry.cart = cart;
-  entry.baseRadius = baseRadius;
-  entry.length = streakLength;
-  entry.baseCoreOpacity = coreOpacity;
-  entry.baseGlowOpacity = glowOpacity;
-
-  ramBoostStreaks.push(entry);
-}
-
-/**
- * Spawns ram-boost streak meshes for carts currently in nitro.
- * @param {any[]} allCarts All slot carts.
- * @param {number} nowMs Current time (ms).
- * @param {number} dtSec Frame delta (seconds).
- */
+// Keep a single pair on the visible cart, including during guest interpolation.
+// Only the release fan and the short fade after boost need separate lifetimes.
 export function tickRamBoostStreakSpawners(allCarts, nowMs, dtSec) {
-  const rb = ramBoostConfig;
-  if (!rb || !rb.enabled || dtSec <= 0) return;
-  const secondaryChance = rb.streakSecondaryChance ?? 0.55;
+  if (!sceneRef || !ramBoostConfig?.enabled || dtSec <= 0) return;
   for (const cart of allCarts) {
-    if (!cart) continue;
-    // * Missing/undefined untilMs would make `nowMs > undefined` false and never skip —
-    // * treat as inactive. createCart always sets 0; this is belt-and-suspenders for
-    // * partial mocks / mid-hello cart objects.
-    if (nowMs > (cart.ramBoostActiveUntilMs || 0)) continue;
-    cart.ramBoostStreakCarry = (cart.ramBoostStreakCarry || 0) + rb.streakSpawnRatePerSec * dtSec;
-    while (cart.ramBoostStreakCarry >= 1) {
-      cart.ramBoostStreakCarry -= 1;
-      spawnRamBoostStreakForCart(cart, nowMs);
-      if (Math.random() < secondaryChance) {
-        spawnRamBoostStreakForCart(cart, nowMs, {
-          lateral: (Math.random() * 2 - 1) * 0.85,
-          lengthMul: 0.65 + Math.random() * 0.45,
-        });
-      }
+    if (!canShowTrail(cart) || !(cart.ramBoostActiveUntilMs > nowMs)) continue;
+    let left = false, right = false;
+    for (const s of ramBoostStreaks) {
+      if (s.cart !== cart || s.fan || s.fadingAt != null) continue;
+      if (s.side < 0) left = true;
+      else right = true;
     }
+    const charged = cart.nitroStreakCharged || cart.boostPoweredExit;
+    if (!left) startStrip(cart, nowMs, -1, false, charged);
+    if (!right) startStrip(cart, nowMs, 1, false, charged);
   }
 }
 
-/**
- * Ages out ram-boost streak meshes and updates opacity/pulse.
- * @param {number} nowMs Current time (ms).
- */
-export function updateRamBoostStreaks(nowMs) {
+const { smoothstep } = THREE.MathUtils;
+const target = new THREE.Quaternion();
+const up = new THREE.Vector3(0, 1, 0);
+const fadeMs = 175;
+
+function poseStrip(s, now) {
+  const rb = ramBoostConfig;
+  const mesh = s.cart.mesh;
+  const age = Math.max(0, now - s.birthMs);
+  const quiet = reducedMotion?.matches;
+  const progress = Math.min(1, age / s.durationMs);
+  const rise = smoothstep(age, 0, s.fan ? 95 : 155);
+  const fade = s.fan ? smoothstep(progress, 0.32, 1)
+    : s.fadingAt == null ? 0 : smoothstep(now - s.fadingAt, 0, fadeMs);
+  const width = s.baseRadius * (quiet ? 0.65 : 1) * (1 - 0.6 * fade);
+  const length = s.length * (0.15 + 0.85 * rise) * (quiet ? 0.62 : 1) * (1 - 0.65 * fade);
+  const offset = s.fan ? 0.21 : CONFIG.cart.size.x * 0.48;
+  const back = CONFIG.cart.size.z * 0.5 + (rb.streakRearClearanceM ?? 0.04);
+  const g = s.group;
+  g.position.set(s.side * offset, (rb.streakHeightM ?? 0.22) - CONFIG.cart.visualOffset,
+    back + (s.fan ? progress * 1.85 : 0)).applyQuaternion(mesh.quaternion).add(mesh.position);
+  // Keep the root on the wheel. Let the tip swing behind a steering change,
+  // but follow a sudden reset or a flip immediately.
+  target.setFromAxisAngle(up, s.side * (s.fan ? 0.30 : 0.135)).premultiply(mesh.quaternion);
+  const dt = Math.max(0, now - s.lastPoseMs) * 0.001;
+  s.lastPoseMs = now;
+  if (!age || quiet || s.fan || Math.abs(g.quaternion.dot(target)) < 0.94) g.quaternion.copy(target);
+  else g.quaternion.slerp(target, 1 - Math.exp(-15 * dt));
+  g.scale.set(s.side < 0 ? -width : width, width, length);
+  const alpha = (1 - fade) * smoothstep(age, 0, 55);
+  const core = s.coreMat.uniforms;
+  core.uTravel.value = quiet ? 0 : age * 0.004;
+  core.uOpacity.value = alpha * (rb.streakCoreOpacity ?? 0.97);
+  s.glowMat.uniforms.uOpacity.value = alpha * (rb.streakGlowOpacity ?? 0.44);
+}
+
+export function updateRamBoostStreaks(nowMs, running = true) {
   if (!sceneRef) return;
-
-  const pulseHz = ramBoostConfig?.streakPulseHz ?? 16;
-  const glowBase = ramBoostConfig?.streakGlowOpacity ?? 0.62;
-  // * Hoisted out of the per-streak loop — round phase doesn't change mid-update.
-  const isRoundRunning = GameState.getRoundState().phase === "running";
-
-  for (let i = ramBoostStreaks.length - 1; i >= 0; i -= 1) {
+  for (let i = ramBoostStreaks.length - 1; i >= 0; i--) {
     const s = ramBoostStreaks[i];
-    const t = Math.max(0, (nowMs - s.birthMs) / Math.max(1, s.durationMs));
-    if (t >= 1) {
+    const c = s.cart;
+    if (!running || !(c?.ramBoostActiveUntilMs > nowMs)) s.fadingAt ??= nowMs;
+    const done = s.fan ? nowMs - s.birthMs >= s.durationMs
+      : s.fadingAt != null && nowMs - s.fadingAt >= fadeMs;
+    if (done || !canShowTrail(c)) {
       sceneRef.remove(s.group);
       s.cart = null;
       ramBoostStreaks.splice(i, 1);
       ramBoostStreakFreeList.push(s);
-      continue;
+    } else {
+      poseStrip(s, nowMs);
     }
-
-    const fade = 1 - t * t;
-    const stretch = 1 + t * 0.25;
-    s.group.scale.set(s.baseRadius, s.length * stretch, s.baseRadius);
-
-    const isBoosting = isRoundRunning
-      && s.cart
-      && s.cart.ramBoostActiveUntilMs > nowMs;
-    const pulse = isBoosting && pulseHz > 0
-      ? 1 + 0.22 * Math.sin(nowMs * 0.001 * Math.PI * 2 * pulseHz)
-      : 1;
-
-    const coreBase = s.baseCoreOpacity ?? (ramBoostConfig?.streakCoreOpacity ?? 0.52);
-    const entryGlowBase = s.baseGlowOpacity ?? glowBase;
-    const timeSec = nowMs * 0.001;
-    // * Life + time drive the energy shader; opacity keeps config/pulse control.
-    // * Allow >1 opacity into the shader — additive HDR headroom for bloom.
-    s.coreMat.uniforms.uLife.value = t;
-    s.coreMat.uniforms.uTime.value = timeSec;
-    s.coreMat.uniforms.uOpacity.value = fade * coreBase * pulse;
-    s.glowMat.uniforms.uLife.value = t;
-    s.glowMat.uniforms.uTime.value = timeSec;
-    s.glowMat.uniforms.uOpacity.value = fade * entryGlowBase * pulse;
   }
 }

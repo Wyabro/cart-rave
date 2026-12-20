@@ -58,6 +58,23 @@ describe("animejs v5 runtime compatibility (unmocked)", () => {
     expect(completed).toBe(false);
   });
 
+  it.each([0.3, 1])("compresses, stretches and settles a boost at %f charge", chargeMul => {
+    const mesh = new THREE.Object3D();
+    mesh.scale.setScalar(2);
+    const pulse = animateCartBoostPulse(mesh, { chargeMul, force: true, duration: 1000 });
+    pulse.pause();
+    pulse.seek(140);
+    expect(mesh.scale.y).toBeLessThan(2);
+    expect(mesh.scale.z).toBeLessThan(2);
+    pulse.seek(380);
+    expect(mesh.scale.z).toBeGreaterThan(2.1);
+    expect(mesh.scale.x).toBeLessThan(2);
+    pulse.seek(720);
+    expect(mesh.scale.y).toBeLessThan(2);
+    pulse.seek(1000);
+    expect(mesh.scale.toArray()).toEqual([2, 2, 2]);
+  });
+
   it("animates THREE.Object3D via animejs/adapters/three and cart pulse helpers", () => {
     const mesh = new THREE.Object3D();
     mesh.scale.setScalar(1);
