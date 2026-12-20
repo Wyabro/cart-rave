@@ -86,10 +86,15 @@ export function installCheapMirrorPass(reflector, cartReflections) {
       hidden.push(root);
     }
 
+    // The outer render just updated world matrices. The mirror only changes
+    // visibility and instance buffers. Its camera still updates independently.
+    const autoUpdate = scene?.matrixWorldAutoUpdate;
     try {
+      if (autoUpdate) scene.matrixWorldAutoUpdate = false;
       cartReflections?.begin();
       baseOnBeforeRender(renderer, scene, camera);
     } finally {
+      if (autoUpdate) scene.matrixWorldAutoUpdate = true;
       cartReflections?.end();
       for (let i = 0; i < hidden.length; i += 1) {
         hidden[i].visible = true;

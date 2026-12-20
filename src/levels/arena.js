@@ -2027,8 +2027,8 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     mesh.setMatrixAt(index, trussDummy.matrix);
   }
 
-  // * Spawn-platform fog — one shared SpriteMaterial per booth color (was 160 unique
-  // * materials). Opacity breathes on the shared mats; sprites drift/scale individually.
+  // All forty additive puffs per booth share a draw. Expand them in camera
+  // space so both the main view and the record see camera-facing quads.
   const fogPuffCount = 40;
   const fogPuffCanvas = document.createElement("canvas");
   fogPuffCanvas.width = 64;
@@ -2044,20 +2044,32 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
   }
   const fogPuffTex = new THREE.CanvasTexture(fogPuffCanvas);
   const fogPuffMats = boothColors.map((color, boothIndex) => {
-    const mat = new THREE.SpriteMaterial({
+    const params = {
       map: fogPuffTex,
       color,
       transparent: true,
       opacity: 0.3,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-    });
+    };
+    const tsl = getWebGpuTsl();
+    const mat = tsl ? tsl.createBoothFogTsl(params) : new THREE.MeshBasicMaterial(params);
+    if (!tsl) {
+      mat.onBeforeCompile = (shader) => {
+        shader.vertexShader = "attribute vec4 puff;\n" + shader.vertexShader.replace(
+          "#include <project_vertex>",
+          `vec4 mvPosition = modelViewMatrix * vec4(puff.xyz, 1.0);
+           mvPosition.xy += position.xy * vec2(1.0, 0.3) * puff.w;
+           gl_Position = projectionMatrix * mvPosition;`,
+        );
+      };
+    }
     mat.userData.baseOpacity = 0.3;
     mat.userData.fogPulsePhase = boothIndex * (Math.PI / 2);
     return mat;
   });
   const boothGroups = [];
-  const fogSprites = [];
+  const fogBatches = [];
   const boothBodies = [];
   /** @type {THREE.BufferGeometry[]} */
   const chevronGeometries = [];
@@ -2468,30 +2480,40 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     boothGroups.push(boothGroup);
 
     if (!isLowQualityMode()) {
-      const fogMat = fogPuffMats[i];
+      const plane = new THREE.PlaneGeometry();
+      const geometry = new THREE.InstancedBufferGeometry();
+      geometry.setIndex(plane.index);
+      for (const [key, attr] of Object.entries(plane.attributes)) geometry.setAttribute(key, attr);
+      const data = new THREE.InstancedBufferAttribute(new Float32Array(fogPuffCount * 4), 4);
+      data.setUsage(THREE.DynamicDrawUsage);
+      geometry.setAttribute("puff", data);
+      geometry.instanceCount = fogPuffCount;
+      const mesh = new THREE.Mesh(geometry, fogPuffMats[i]);
+      mesh.name = "classicBoothFog_" + i;
+      mesh.position.set(cx, B.platformY, cz);
+      const spread = B.platformWidth * 1.5;
+      // Half the square diagonal, plus drift, vertical bob and the largest puff.
+      geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), spread * Math.SQRT1_2 + 6);
+      const motions = [];
+      scene.add(mesh);
+      fogBatches.push({ mesh, data, motions });
       for (let f = 0; f < fogPuffCount; f += 1) {
-        const puff = new THREE.Sprite(fogMat);
-        const spread = B.platformWidth * 1.5;
         const puffScale = 4 + boothRng() * 4;
-        const baseX = cx + (boothRng() - 0.5) * spread;
-        const baseY = B.platformY + 0.05 + boothRng() * 0.3;
-        const baseZ = cz + (boothRng() - 0.5) * spread;
-        puff.scale.set(puffScale, puffScale * 0.3, 1);
-        puff.position.set(baseX, baseY, baseZ);
-        puff.userData.fogAnim = {
+        const baseX = (boothRng() - 0.5) * spread;
+        const baseY = 0.05 + boothRng() * 0.3;
+        const baseZ = (boothRng() - 0.5) * spread;
+        data.setXYZW(f, baseX, baseY, baseZ, puffScale);
+        motions.push({
           baseX,
           baseY,
           baseZ,
           baseScaleX: puffScale,
-          baseScaleY: puffScale * 0.3,
           phase: boothRng() * Math.PI * 2,
           speed: 0.35 + boothRng() * 0.45,
           driftX: 0.18 + boothRng() * 0.35,
           driftZ: 0.18 + boothRng() * 0.35,
           bob: 0.06 + boothRng() * 0.12,
-        };
-        scene.add(puff);
-        fogSprites.push(puff);
+        });
       }
     }
   }
@@ -2513,7 +2535,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
    * @param {number} timeMs
    */
   function updateFog(timeMs) {
-    if (fogSprites.length === 0) return;
+    if (fogBatches.length === 0) return;
     const t = timeMs * 0.001;
     for (let m = 0; m < fogPuffMats.length; m += 1) {
       const mat = fogPuffMats[m];
@@ -2521,22 +2543,24 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
       const phase = mat.userData.fogPulsePhase ?? 0;
       mat.opacity = base * (0.78 + 0.28 * Math.sin(t * 0.85 + phase));
     }
-    for (let s = 0; s < fogSprites.length; s += 1) {
-      const puff = fogSprites[s];
-      const a = puff.userData.fogAnim;
-      if (!a) continue;
-      const w = t * a.speed + a.phase;
-      puff.position.x = a.baseX + Math.sin(w) * a.driftX;
-      puff.position.z = a.baseZ + Math.cos(w * 0.85) * a.driftZ;
-      puff.position.y = a.baseY + Math.sin(w * 1.3) * a.bob;
-      const breathe = 1 + 0.14 * Math.sin(w * 1.1);
-      puff.scale.set(a.baseScaleX * breathe, a.baseScaleY * breathe, 1);
+    for (const { data, motions } of fogBatches) {
+      for (let i = 0; i < motions.length; i++) {
+        const a = motions[i];
+        const w = t * a.speed + a.phase;
+        data.setXYZW(i,
+          a.baseX + Math.sin(w) * a.driftX,
+          a.baseY + Math.sin(w * 1.3) * a.bob,
+          a.baseZ + Math.cos(w * 0.85) * a.driftZ,
+          a.baseScaleX * (1 + 0.14 * Math.sin(w * 1.1)),
+        );
+      }
+      data.needsUpdate = true;
     }
   }
 
   return {
     boothGroups,
-    fogSprites,
+    fogMeshes: fogBatches.map(({ mesh }) => mesh),
     boothBodies,
     chevronGeometries,
     trussMeshes: [trussLegMesh, trussBraceMesh],
@@ -3922,7 +3946,7 @@ export async function initArena(scene, world, config, options = {}) {
     recordMesh, rimMesh, edgeRingMesh, innerRimMesh, innerEdgeMesh, pitWall, spindleLight,
     pitUplight, pitRimFill,
     ...boothBuild.boothGroups,
-    ...boothBuild.fogSprites,
+    ...boothBuild.fogMeshes,
     ...(boothBuild.trussMeshes || []),
     recordSolidFloor,
   ];

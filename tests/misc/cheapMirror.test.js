@@ -34,6 +34,27 @@ describe("cheapMirror (cart-first, no skip)", () => {
     expect(base).toHaveBeenCalledTimes(1);
   });
 
+  it.each([true, false])("reuses the outer world transforms and restores auto update (%s)", (auto) => {
+    const scene = new THREE.Scene();
+    scene.matrixWorldAutoUpdate = auto;
+    const reflector = new THREE.Mesh();
+    const excluded = new THREE.Group();
+    registerMirrorExclude(excluded);
+    const cartReflections = { begin: vi.fn(), end: vi.fn() };
+    reflector.onBeforeRender = () => {
+      expect(scene.matrixWorldAutoUpdate).toBe(false);
+      expect(excluded.visible).toBe(false);
+      throw new Error("mirror failure");
+    };
+    installCheapMirrorPass(reflector, cartReflections);
+    expect(() => reflector.onBeforeRender({}, scene, {})).toThrow("mirror failure");
+    expect(scene.matrixWorldAutoUpdate).toBe(auto);
+    expect(excluded.visible).toBe(true);
+    expect(cartReflections.end).toHaveBeenCalledOnce();
+    reflector.geometry.dispose();
+    reflector.material.dispose();
+  });
+
   it("hides exclude roots during the pass and restores them", () => {
     const crowd = new THREE.Group();
     crowd.visible = true;

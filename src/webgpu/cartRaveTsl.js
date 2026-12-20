@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import {
   MeshBasicNodeMaterial,
+  SpriteNodeMaterial,
   MeshStandardNodeMaterial,
   MeshPhysicalNodeMaterial,
 } from "three/webgpu";
@@ -822,10 +823,16 @@ export function createRecordReflectorTsl(geo, opts) {
         root.visible = false;
         hidden.push(root);
       }
+      // The outer renderer has updated the scene. ReflectorNode still updates
+      // its virtual camera, just as in the WebGL mirror pass.
+      const scene = frame.scene;
+      const autoUpdate = scene?.matrixWorldAutoUpdate;
       try {
+        if (autoUpdate) scene.matrixWorldAutoUpdate = false;
         opts.cartReflections?.begin();
         return baseUpdateBefore(frame);
       } finally {
+        if (autoUpdate) scene.matrixWorldAutoUpdate = true;
         opts.cartReflections?.end();
         for (let i = 0; i < hidden.length; i += 1) {
           hidden[i].visible = true;
@@ -984,4 +991,13 @@ export function upgradeCartMaterialToTsl(mesh, patternUniforms, useUv1) {
 
   mesh.material = dstMat;
   return dstMat;
+}
+
+/** One camera-facing quad per booth fog instance, including the mirrored view. */
+export function createBoothFogTsl(params) {
+  const mat = new SpriteNodeMaterial(params);
+  const puff = attribute("puff", "vec4");
+  mat.positionNode = puff.xyz;
+  mat.scaleNode = vec2(1, 0.3).mul(puff.w);
+  return mat;
 }

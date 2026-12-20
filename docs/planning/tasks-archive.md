@@ -180,3 +180,13 @@ These were the original test branches. The next checks describe the state at the
 | GFX-ROOM / mid61 | codex/mid61 | 0d880bae | docs/planning/gfx-room-hud.md | Neither 61 s gap repeated. See the later full-round checks above. |
 | STEAM-PLAY | codex/arena-coverage | 9f7095cf | TASKS.md | Integrated for PLAYTEST-01. Focus, saves, updates, controller return and [Blue Light award tests](friends-rules.md). Check physical devices. |
 | STEAM-STORE | codex/store-licenses | cf64a820 | [Desktop notices and media](store-media.md) | Credits, notices and five screenshots. Verify rights before submission. |
+
+## Cart Rave model trials · December 20, 2026
+
+Wyatt approved the final models. ART-IMG3 supersedes the first spectator cart. See RAVE-PROFILE for the mirror checks.
+
+| ID | Owner | State | Work and handoff |
+|---|---|---|---|
+| ART-IMG3 | Codex + Wyatt | Art approved | Trial in crowd, stage, arena, groceryPool, levelOrchestration, recordCartReflections and both mirrors. 94 triangles per spectator vs 192 original. Shape overlap 67% missed target. RTX 4090 fixed views saved 10–20% render time. High driving got slower twice. Ultra improved once. Keep separate. Build and 3,617 tests passed. Self-review and timings in .diag-captures/rave/gallery.html. Wyatt reviews art. Independent and midrange checks open. |
+| ART-IMG2 | Codex + Wyatt | Superseded | Cart Rave crowd.js and classicBowl.test.js. Trial keeps 2,600 carts in one draw. 499,200 → 145,600 triangles. RTX 4090 isolated median 0.038 → 0.039 ms. Keep original pending art and midrange checks. Build, type check and 26 tests passed. High Solo self-review in .diag-captures/stands/gallery.html. Silhouette missed target. Independent review open. |
+| ART-IMG | Codex + Wyatt | Art approved | Local img2threejs 2.5 trial in arena.js and art/public grocery GLBs. Hand-built cereal, soda and soup total 9,801 → 1,944 triangles and 197,360 → 75,276 bytes. Speaker 566 → 440 per driver. Physics code unchanged. Build and 19 tests passed. Solo High self-review in .diag-captures/gallery.html. Cereal and speaker missed silhouette targets. Wyatt reviews art. Independent review and frame timing open. |

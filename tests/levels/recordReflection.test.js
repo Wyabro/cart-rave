@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { RingGeometry } from "three";
 import { reflector } from "three/tsl";
-import { createRecordReflectorTsl } from "../../src/webgpu/cartRaveTsl.js";
+import { createRecordReflectorTsl, createBoothFogTsl } from "../../src/webgpu/cartRaveTsl.js";
 
 vi.mock("three/tsl", async (original) => {
   const tsl = await original();
@@ -26,7 +26,11 @@ it("upgrades the existing WebGPU reflection target without rebuilding the materi
   expect(origUpdateBefore.name).toBe("cartFirstReflectorUpdate");
   expect(typeof mesh.dispose).toBe("function");
   // Verify the wrapped updateBefore runs cleanly and restores visibility on throw.
-  expect(() => node.reflector.updateBefore({ renderer: { getRenderTarget: () => null } })).toThrow();
+  const scene = { matrixWorldAutoUpdate: true };
+  cartReflections.begin.mockImplementation(() => scene.matrixWorldAutoUpdate);
+  expect(() => node.reflector.updateBefore({ scene, renderer: { getRenderTarget: () => null } })).toThrow();
+  expect(cartReflections.begin).toHaveReturnedWith(false);
+  expect(scene.matrixWorldAutoUpdate).toBe(true);
   expect(excluded.visible).toBe(true);
   expect(cartReflections.begin).toHaveBeenCalledOnce();
   expect(cartReflections.end).toHaveBeenCalledOnce();
@@ -34,4 +38,14 @@ it("upgrades the existing WebGPU reflection target without rebuilding the materi
   mesh.dispose();
   mesh.material.dispose();
   mesh.geometry.dispose();
+});
+
+it("uses a camera-facing WebGPU material for per-instance booth fog", () => {
+  const mat = createBoothFogTsl({ opacity: 0.3, depthWrite: false, transparent: true });
+  expect(mat.isSpriteNodeMaterial).toBe(true);
+  expect(mat.positionNode.isNode).toBe(true);
+  expect(mat.scaleNode.isNode).toBe(true);
+  expect(mat.depthWrite).toBe(false);
+  expect(mat.opacity).toBe(0.3);
+  mat.dispose();
 });
