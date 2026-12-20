@@ -33,7 +33,8 @@ html:root {
     --col:clamp(214px,17vw,400px);
     --clock:var(--hud-gold);
     --hot:var(--hud-player-accent,var(--hud-gold));
-    .hud-region-match { display:contents }
+    /* Keep the round clock and objective fixed in order when a directive starts. */
+    .hud-region-match { display:flex; flex-direction:column; align-items:start; gap:6px; top:var(--y); left:var(--x) }
     .hud-timer,.hud-directive,.hud-zone,.hud-feed,.hud-combo-badge,.hud-boost,.hud-scoreBox,
     .hud-zone-meter,.gary-hud {
       transform:none; background:none; border:0; border-radius:0; box-shadow:none;
@@ -44,7 +45,7 @@ html:root {
     .hud-scoreBox::after,.hud-scoreBarcode,.hud-timer::before,.hud-timer::after,
     .hud-timer-stripe,.hud-timer-pip,.hud-feed-hd,.hud-zone-name::before { display:none }
     .hud-timer {
-      position:absolute; top:var(--y); overflow:visible; width:fit-content; max-width:none;
+      position:relative; overflow:visible; width:fit-content; max-width:none;
       &.hud-timer-warn { --clock:#ffad43 }
       &.hud-timer-urgent { --clock:var(--hud-danger) }
     }
@@ -139,7 +140,7 @@ html:root {
     .hud-region-stage { top:20dvh }
     .hud-incoming-ram,.hud-outgoing-ram { border-radius:0; box-shadow:none; font-family:var(--hud-face) }
     .hud-zone,.hud-directive {
-      position:absolute; left:var(--x); margin:0; width:var(--col); max-width:none;
+      margin:0; width:var(--col); max-width:none; border-radius:0 0 16px 0;
       background:var(--hud-deck); gap:.4em; padding:.75em .85em; text-transform:uppercase;
       font:400 var(--label-size)/1.24 var(--hud-face);
     }
@@ -147,6 +148,15 @@ html:root {
     .hud-zone-name,.hud-directive-name,.hud-zone-secs,.hud-directive-secs { font:inherit; letter-spacing:0 }
     .hud-zone-objective,.hud-zone-sub,.hud-directive-blurb { font:400 var(--mini)/1.23 var(--hud-face); letter-spacing:.01em; white-space:normal }
     .hud-zone-bar,.hud-directive-bar { height:3px; border-radius:0 }
+    /* The base HUD uses dark type on a colored panel. Versus puts the color on the seconds. */
+    .hud-directive { order:1; background:var(--hud-navy); gap:.32em; padding:.55em .7em }
+    .hud-directive-name,.hud-directive-blurb { color:var(--hud-white) }
+    .hud-directive-secs {
+      background:var(--directive-accent); color:var(--color-ink-deep);
+      padding:.12em .38em; min-width:3em; text-align:center; font-variant-numeric:tabular-nums;
+    }
+    .hud-directive-bar { background:var(--hud-line); margin:0 }
+    .hud-directive-bar i { background:var(--directive-accent); border-radius:0 }
     .hud-zone-meter:not([hidden]) { font:400 var(--mini)/1.1 var(--hud-face); background:var(--hud-deck); padding:10px }
     .gary-hud {
       top:var(--y); transform:translateX(-50%); font:400 var(--label-size)/1.2 var(--hud-face);
@@ -188,7 +198,7 @@ html:root {
     --dock:clamp(144px,13vw,280px);
     --flag:clamp(64px,5vw,106px);
     .hud-timer {
-      left:var(--x); width:clamp(180px,13.5vw,300px); padding:10px 20px 9px 14px;
+      width:clamp(180px,13.5vw,300px); padding:10px 20px 9px 14px;
       clip-path:polygon(0 0,100% 0,92% 100%,0 100%); background:var(--clock);
     }
     .hud-timer-head { justify-content:space-between }
@@ -196,7 +206,6 @@ html:root {
     .hud-timer-rd { letter-spacing:0; padding-right:5px }
     .hud-timer-bar { background:#06152042; margin-right:8px }
     .hud-timer-bar i { background:var(--hud-navy) }
-    .hud-zone,.hud-directive { top:calc(var(--y) + clamp(68px,5.2vw,114px)); border-radius:0 0 16px 0; }
     .hud-region-standings {
       top:auto; bottom:var(--foot); left:50%; transform:translateX(-50%);
       width:min(92vw,2020px); max-width:calc(100% - var(--x) - var(--r));
@@ -254,7 +263,6 @@ html:root {
     @media(max-width:950px),(max-height:600px) {
       --flag:44px; --dock:114px;
       .hud-timer { padding:6px 12px 6px 8px; width:135px }
-      .hud-zone,.hud-directive { top:calc(var(--y) + 55px) }
       .hud-scoreBox .hud-scoreValue { font-size:21px }
       .hud-scoreBox .hud-scoreLabel { font-size:11px }
       .hud-scoreBox .hud-scoreBadge { font-size:24px; width:25px }
@@ -329,6 +337,9 @@ html:root {
 html:root {
   #game-touch-controls .gtc-btn { border-radius:28px }
   #announcer-display .announcer-callout-inner { border-radius:24px 4px }
+  @media(max-width:600px) and (orientation:portrait) {
+    body:has(.hud-directive--active + .hud-zone--active) #announcer-display .announcer-callout { top:238px }
+  }
   @media(min-width:700px) {
     body:not(:has(.gary-hud)) #announcer-display .announcer-callout { top:3dvh }
   }

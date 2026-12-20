@@ -13,6 +13,12 @@ Codex self-review covers the gauge, score positions, objective text and [device 
 
 The desktop menu showed local merge `5e1878f4`. The build and all 3,687 tests passed. Replay regression passed at 200 Classic steps and 600 host steps. Codex checked the production HUD at 1280 × 720 and 960 × 540, including the last seconds and overtime at 1280. Touch emulation covered Blue Light at 844 × 390 and Checkout Rush at 390 × 844. The production check omitted the development-only combat message command. See `.diag-captures/hud-study/.diag-captures/versus/` and `.diag-captures/versus-qa.log` in the main worktree.
 
+## Directive contrast
+
+Versus used the original directive’s dark lettering and progress bar on a new navy panel. The zone and directive also shared one position. The change in `src/ui/styles/versusHud.css` gives the title and rule white text. The countdown background and progress bar use the directive color. The panels stack under the clock. Pause and Settings already use the live arena menu styles. Both remain unchanged.
+
+Codex self-review used local Solo with reduced motion and forced directives. The build and 38 focused tests passed. The lowest measured contrast for the five countdown colors was 6.32 to 1. Title and rule contrast was 18.15 to 1. See `.diag-captures/directives/` in the review worktree for screenshots and layout data. Physical phone and independent checks remain open.
+
 ## Original comparison on `codex/hud-directions`
 
 Open `.diag-captures/hud/review.html` in the study worktree. Select **In motion** for the two 13.4-second clips. Use **1**, **2** and **3** for both layouts, Trackside and Versus. Choose a frame to enlarge it.
