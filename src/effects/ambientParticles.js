@@ -465,13 +465,13 @@ export function getAmbientParticles() {
  * @param {{ x: number, y: number, z: number }} position World-space origin.
  * @param {number} intensity 0–1+ style intensity scaler.
  * @param {"cart" | "floor" | "edge" | "grocery"} [type] Burst profile.
- * @param {{ isBoosting?: boolean, angle?: number }} [opts] Optional ram FX modifiers.
+ * @param {{ isBoosting?: boolean, angle?: number, onSurge?: () => void }} [opts] Optional ram FX modifiers.
  */
 export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
   const isBoosting = Boolean(opts.isBoosting);
   const safeI = Number.isFinite(intensity) ? intensity : 0;
   const clampedI = clamp(safeI, 0, 1.35);
-  if (type === "cart" && sceneRef && position) showRamImpact(position, clampedI, isBoosting);
+  if (type === "cart" && sceneRef && position) showRamImpact(position, clampedI, isBoosting, performance.now(), opts.onSurge);
   if (type === "cart" && clampedI >= 0.25 && sceneRef && position) {
     spawnRamClashFx(
       sceneRef,

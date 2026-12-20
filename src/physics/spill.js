@@ -6,9 +6,9 @@ import { clamp } from "../utils.js";
  * stripped weight curve (spillBoost speed/accel muls stay 1.0).
  * @param {any | null | undefined} cart
  */
-export function armSpillBoost(cart) {
+export function armSpillBoost(cart, nowMs = performance.now()) {
   if (!cart || !CONFIG.cargo?.spillBoost) return;
-  cart.spillBoostUntilMs = performance.now() + (CONFIG.cargo.spillBoost.durationMs ?? 0);
+  cart.spillBoostUntilMs = nowMs + (CONFIG.cargo.spillBoost.durationMs ?? 0);
 }
 
 /**
@@ -63,12 +63,12 @@ export function spillCountForCart(cart) {
 }
 
 // Keep physical debris before the mass change. Scoring reads the stripped cart.
-export function resolveCargoSpill(cart, beforeStrip = null, award = null) {
+export function resolveCargoSpill(cart, nowMs, beforeStrip = null, award = null) {
   const fillLevel = cargoFillLevelFor(cart?.lifeCargoPoints);
   const count = fillLevel <= 0 ? 0 : spillCountForCart(cart);
   beforeStrip?.(count, fillLevel);
   stripLifeCargo(cart);
-  armSpillBoost(cart);
+  armSpillBoost(cart, nowMs);
   award?.();
   return { count, fillLevel };
 }

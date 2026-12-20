@@ -4,7 +4,6 @@
 import { Howl, Howler } from "howler";
 
 import { CONFIG } from "./config.js";
-import { ramCue } from "./effects/impactCues.js";
 import { getDesktopBridge, isDesktopRuntime } from "./utils/desktopBridge.js";
 
 // === Volume state (single source of truth for main.js + procedural SFX) ===
@@ -1572,7 +1571,7 @@ export function prefetchAmbienceAsync(keys, opts = {}) {
  * reads as a light tick while a full-speed / boost ram reads as a slam (boost rams also drop
  * the base rate for a beefier hit). Previously every collision played at flat full volume.
  * @param {number} [intensity] Normalized hit intensity (~0.05 tap → ~1.0+ slam).
- * @param {{ isBoosting?: boolean }} [opts]
+ * @param {{ isBoosting?: boolean, onSurge?: () => void }} [opts]
  * @returns {number | null} Sound ID
  */
 export function playCartCrash(intensity = 1, opts = {}) {
@@ -1583,13 +1582,17 @@ export function playCartCrash(intensity = 1, opts = {}) {
   // * but ~0.24 effective gain at defaults; rams were silent in the mix.
   const floor = CONFIG.ramming?.fx?.crashVolumeFloor ?? 0.45;
   const volume = Math.max(floor, Math.min(1, floor + (intensity ?? 1) * 1.0));
-  // Keep the original metal layer low under the nearby Power Surge accent.
-  // If decoding fails or has not finished, keep the normal crash at full level.
-  const surge = usePowerSurge(ramCue(intensity, isBoosting));
   // * HIT-SFX-VAR-1 — random selection from 3 crash variants.
   const keys = ["cartCrash", "cartCrash2", "cartCrash3"];
   const key = keys[Math.floor(Math.random() * keys.length)];
-  return playSfx(key, undefined, { rate, volume: surge ? volume * .14 : volume });
+  const id = playSfx(key, undefined, { rate, volume });
+  // The render pass can reject or merge this contact. Only lower its own voice
+  // when the matching accent actually starts.
+  if (id != null) {
+    const sound = sfxRegistry[key];
+    opts.onSurge = () => sound.volume(sound.volume() * volume * .14, id);
+  }
+  return id;
 }
 
 function usePowerSurge(kind) {
@@ -1603,7 +1606,7 @@ export function playRamRise(rate) {
 }
 
 export function playRamSurge(kind, strength) {
-  if (!usePowerSurge(kind)) return false;
+  if (!usePowerSurge(kind) || getSfxPerVolume("powerSurge") <= 0) return false;
   const id = playSfx("powerSurge", "hit", { volume: .55 + .45 * strength });
   // An announcement or KO already has priority over the short music dip.
   if (id != null && gameMusicPlaying && !_duckTimer && _sfxVol > 0 && getSfxPerVolume("powerSurge") > 0) {

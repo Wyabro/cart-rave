@@ -19,7 +19,7 @@ let approachTime = -Infinity;
 // The last two slots belong to KOs. Ambient pileups cannot evict a confirmation.
 const shots = Array.from({ length: 6 }, () => ({
   origin: new THREE.Vector3(), right: new THREE.Vector3(), back: new THREE.Vector3(),
-  kind: "", ko: false, neon: false, strength: 0, start: 0, seed: 0, attacker: -1,
+  kind: "", onSurge: null, ko: false, neon: false, strength: 0, start: 0, seed: 0, attacker: -1,
 }));
 let trails, receipt, receiptStart = null;
 let ramIndex = 0, koIndex = 0, serial = 0, lastRamAudio = -Infinity;
@@ -89,6 +89,7 @@ function startBurst(kind, ko, position, strength, now, attacker = -1) {
   shot.origin.y += ko ? .23 : .48;
   shot.seed = ++serial * 7161;
   shot.right.set(0, 0, 0);
+  return shot;
 }
 
 // In a pileup the guest may see only a weak follow-up contact after the
@@ -108,7 +109,7 @@ function fastApproach(position, now) {
 
 // This is the same midpoint for a local hit and the host collision replay.
 // The existing presentation layer already merges predicted and echoed rams.
-export function showRamImpact(position, intensity, boosted, now = performance.now()) {
+export function showRamImpact(position, intensity, boosted, now = performance.now(), onSurge = null) {
   if (!finite(position)) return;
   // A predicted full-speed hit can report less than the normal .25 FX
   // threshold once contact has slowed the cart. Keep the Nitro flag intact.
@@ -121,7 +122,8 @@ export function showRamImpact(position, intensity, boosted, now = performance.no
     if (other.kind === kind && now - other.start < 80 && other.origin.distanceToSquared(position) < 1.4 ** 2) return;
   }
   const strength = kind === "light" ? intensity * .55 : Math.min(1, intensity / (boosted ? 1.26 : 1));
-  startBurst(kind, false, position, strength, now);
+  const shot = startBurst(kind, false, position, strength, now);
+  if (shot) shot.onSurge = onSurge;
 }
 
 /** @param {{early?: boolean, sudden?: boolean, final?: boolean}} [options] */
@@ -173,9 +175,11 @@ export function updateCinematicImpacts(scene, camera, now, phase) {
       shot.right.normalize();
       shot.back.set(-shot.right.z, 0, shot.right.x);
       if (!shot.ko && now - lastRamAudio > 75 && shot.origin.distanceToSquared(camera.position) < 26 ** 2) {
-        if (!playRamSurge(shot.kind, shot.strength)) playImpactAccent(shot.kind, shot.strength);
+        if (playRamSurge(shot.kind, shot.strength)) shot.onSurge?.();
+        else playImpactAccent(shot.kind, shot.strength);
         lastRamAudio = now;
       }
+      shot.onSurge = null;
     }
     if (still) shot.kind = "";
     else if (shot.origin.distanceToSquared(camera.position) < 58 ** 2) trails.draw(camera, shot, age, low);

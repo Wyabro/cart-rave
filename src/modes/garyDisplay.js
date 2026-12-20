@@ -144,7 +144,7 @@ export function createGaryDisplay(scene, mesh) {
     input.phaseProgress = Math.min(1, elapsed / .65);
     input.plates = state.plates;
     input.flashIntensity = Math.max(0, 1 - (state.time - plateHit) / .14);
-    input.flashSide = input.flashIntensity > 0 ? "left" : "";
+    input.flashSide = input.flashIntensity > 0 ? (state.plates === 1 ? "right" : "left") : "";
     input.reducedMotion = gentle;
     input.impactFlashesEnabled = settings.impactFlashesEnabled;
     input.vulnerable = state.vulnerable;
@@ -161,7 +161,7 @@ export function createGaryDisplay(scene, mesh) {
     phaseRig.crackGroup.position.set(rave ? -.4 : -.32, (rave ? .38 : .207) + glasses.dropY, rave ? -1.305 : -1.19);
     phaseRig.crackGroup.rotation.set(glasses.tiltXRad, 0, glasses.tiltZRad);
     rig.update(state.time, state.phase === 3 ? elapsed : 0, gentle, input);
-    armor.group.visible = state.phase === 2;
+    armor.group.visible = state.phase === 2 || (input.flashIntensity > 0 && !gentle && input.impactFlashesEnabled);
     armor.update(state.time, input);
     const s = state.shot;
     lane.visible = s?.left > 0;

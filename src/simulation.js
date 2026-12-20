@@ -938,8 +938,8 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
         cart.tipOverStartMs = nowMs;
       } else if (nowMs - cart.tipOverStartMs > 500) {
         if (!callbacks?.isReconcileReplay) {
-          if (callbacks?.onSpill) callbacks.onSpill(cart);
-          else if (_stepIsHost) resolveCargoSpill(cart);
+          if (callbacks?.onSpill) callbacks.onSpill(cart, nowMs);
+          else if (_stepIsHost) resolveCargoSpill(cart, nowMs);
           cart.hasSpilled = true;
           cart.tipOverStartMs = null;
         }
@@ -5588,8 +5588,8 @@ export function runFixedPhysicsStep({
       !cart.hasSpilled &&
       Math.hypot(impulse.x, impulse.y, impulse.z) > 50
     ) {
-      if (callbacks?.onSpill) callbacks.onSpill(cart);
-      else if (isHost) resolveCargoSpill(cart);
+      if (callbacks?.onSpill) callbacks.onSpill(cart, now);
+      else if (isHost) resolveCargoSpill(cart, now);
       cart.hasSpilled = true;
     }
     if (cart.pendingRam.remainingSteps <= 0) cart.pendingRam = null;

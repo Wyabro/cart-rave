@@ -417,10 +417,10 @@ export function createGaryArmor() {
       let rightState = options?.rightState;
 
       if (leftState == null && plates !== undefined) {
-        leftState = plates >= 1 ? (flashSide === "left" ? "flash" : "intact") : "broken";
+        leftState = flashIntensity && flashSide === "left" ? "flash" : plates >= 1 ? "intact" : "broken";
       }
       if (rightState == null && plates !== undefined) {
-        rightState = plates >= 2 ? (flashSide === "right" ? "flash" : "intact") : "broken";
+        rightState = flashIntensity && flashSide === "right" ? "flash" : plates >= 2 ? "intact" : "broken";
       }
 
       if (!flashIntensity) {

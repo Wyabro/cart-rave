@@ -209,14 +209,14 @@ export function createLoopDeps(deps) {
       setThemedBasketVisible(cartRef, false);
     }
 
-    function resolveSpill(cartRef, slotIndex, pos, quat, vel, cargoBay, fromFall) {
+    function resolveSpill(cartRef, slotIndex, pos, quat, vel, cargoBay, fromFall, nowMs) {
       if (getCheckoutRush() || getGaryFight()) return;
       const hostSeq = typeof Netcode.getHostSeq === "function" ? Netcode.getHostSeq() : 0;
       const eventId = `s${hostSeq}.${slotIndex}.${++spillEventSeq}`;
       const viewPos = fromFall ? spillViewPosition(cartRef, getLocalCart(), pos) : pos;
       // Preserve the recorded order of debris body operations and cargo changes.
       const { count: spillCount, fillLevel } = resolveCargoSpill(
-        cartRef,
+        cartRef, nowMs,
         (count, level) => presentSpill({
           cartRef, slotIndex, viewPos, quat, vel, spillCount: count, fillLevel: level, cargoBay, eventId,
         }),
@@ -271,10 +271,10 @@ export function createLoopDeps(deps) {
       getYouConnId: () => Netcode.getYouConnId(),
       getScene: () => scene,
       triggerCartShatter,
-      onSpill: (slotIndex, pos, quat, vel, cargoBay) => {
+      onSpill: (slotIndex, pos, quat, vel, cargoBay, nowMs) => {
         const carts = getAllCartsRef();
         const cartRef = carts?.[slotIndex];
-        resolveSpill(cartRef, slotIndex, pos, quat, vel, cargoBay, true);
+        resolveSpill(cartRef, slotIndex, pos, quat, vel, cargoBay, true, nowMs);
       },
       onCartRespawn: (slotIndex) => {
         Netcode.clearOptimisticSpillForSlot?.(slotIndex);
@@ -334,13 +334,13 @@ export function createLoopDeps(deps) {
       onBoostCancel,
       onHopLand,
       onAcLauncherFired,
-      onSpill: (spillCart) => {
+      onSpill: (spillCart, nowMs) => {
         if (!spillCart?.body) return;
         const pos = spillCart.body.translation();
         const quat = spillCart.body.rotation();
         const vel = spillCart.body.linvel();
         const cargoBay = spillCart.cargoBay;
-        resolveSpill(spillCart, spillCart.slotIndex, pos, quat, vel, cargoBay, false);
+        resolveSpill(spillCart, spillCart.slotIndex, pos, quat, vel, cargoBay, false, nowMs);
       },
       get partySocket() { return Netcode.getPartySocket(); },
       get recordColliderHandles() { return getRecordColliderHandles(); },
@@ -365,13 +365,13 @@ export function createLoopDeps(deps) {
       get pitWallColliderHandle() { return getPitWallColliderHandle(); },
       get boothColliderHandles() { return getBoothColliderHandles(); },
       get bollardColliderHandles() { return getBollardColliderHandles(); },
-      onSpill: (spillCart) => {
+      onSpill: (spillCart, nowMs) => {
         const localSlot = Netcode.strictSlotIndexForConn(Netcode.getYouConnId());
         // * Non-host client only predicts tip-over spills for own local cart;
         // * remote cart & NPC spills are driven authoritatively by host MSG.spill broadcast.
         if (spillCart?.slotIndex !== localSlot) return;
         Netcode.noteOptimisticSpill?.(spillCart.slotIndex);
-        hostSimCallbacks.onSpill(spillCart);
+        hostSimCallbacks.onSpill(spillCart, nowMs);
       },
     };
 

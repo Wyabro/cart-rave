@@ -2450,9 +2450,10 @@ function replayHostCollisionFx(msg, callbacks) {
   }
 
   const isBoosting = Boolean(msg.isBoosting);
-  callbacks.playCollisionRef(intensity, { isBoosting });
+  const crashOptions = { isBoosting };
+  callbacks.playCollisionRef(intensity, crashOptions);
   if (GameState.getRoundState().phase === "running") {
-    callbacks.spawnTrashBurstRef(mp, intensity, "cart", { isBoosting });
+    callbacks.spawnTrashBurstRef(mp, intensity, "cart", crashOptions);
     // * slotB is always the victim slot (simulation queues slotA=rammer, slotB=victim).
     const rammerCart = rammerSlot != null ? carts?.[rammerSlot] : null;
     const victimCart = carts?.[slotB] ?? null;

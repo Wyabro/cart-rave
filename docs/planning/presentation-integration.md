@@ -28,3 +28,16 @@ The 95th percentile was 3.7 ms in each run. No browser errors were recorded. Rep
 ## Open checks
 
 Wyatt reviews controller feel, dialogue timing, the silent beat, water visibility and the three boss phases. A separate reviewer checks integration. Final performances, end-of-round music generation and later campaign endings remain separate work.
+
+## REV-20
+
+The supplied independent review covered changes through d7192b93. It passed FALL-01 and found no blocker in CINE-08 or CINE-10. Codex checked the findings on 0bee0e3d and reviewed the following changes itself.
+
+1. CINE-07. The collision and network effects now lower only the crash sound that matches a successful Power Surge. Distant, duplicate and rate-limited hits keep their level. KO effects have separate slots. A KO does not automatically cancel a ram.
+2. SIM-01. Both physics paths, host and guest callbacks, falls and the replay recorder pass the step or frame time to spill expiry. This timer controls presentation. The replay stores expiry, so a direct test checks the clock separately.
+3. PRES-028. Gary flashes the right plate first and the left plate last for 140 ms. Reduced motion and disabled flashes hide the plate immediately. The break room discards stale Gary loads. Red Rock converts camera up to local space for transformed walls. No current wall defect was reproduced.
+4. CINE-06. Chase, death and orbit transitions clear the podium offset. The suggested snap function does not exist. CINE-10 retains the documented Howler seek before playback. No stem defect was confirmed.
+
+Local client index-DlH3gJL8.js built. QA passed outside the sandbox with 3,651 tests after sandbox server errors. Classic Record Classic matched 200 Solo steps before and after in Node and 600 host steps after, with no first difference. Blue Light passed 9,000 steps on the test floor. Chrome replay startup stalled, so no new recording or browser comparison was available. Red Rock Ultra Solo passed a six-second driving check. Codex inspected .diag-captures/drives/run-QctCtX/review.jpg. This does not prove transformed WebGPU shimmer direction.
+
+Codex owns the browser replay retry. A separate reviewer must check the fixes. Wyatt retains driving, Gary timing and two-PC audio checks.

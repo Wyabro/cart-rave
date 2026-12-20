@@ -448,6 +448,10 @@ const DEFAULT_CINEMATIC_CONFIG = {
 };
 
 /** Allocates cinematic fly-over scratch state for either orbit. */
+function clearPodiumOffset(camera) {
+  if (getCameraMode(camera) === CameraMode.CINEMATIC_PODIUM && camera.view?.enabled) camera.clearViewOffset();
+}
+
 function beginOrbit(camera, mode, config, target = null) {
   if (!camera?.userData?.followState) return;
   const center = new THREE.Vector3();
@@ -456,6 +460,7 @@ function beginOrbit(camera, mode, config, target = null) {
   startBlend(camera, 0.7);
   clearImpact(camera.userData.followState);
   camera.userData.deathState = null;
+  clearPodiumOffset(camera);
   camera.userData.cameraMode = mode;
   camera.userData.cinematicState = {
     config, center, target: center.clone(),
@@ -534,6 +539,7 @@ export function updateCinematicCountdown(camera, dt, nowMs, localCart) {
 
 function returnToChase(camera, duration) {
   if (!camera?.userData) return;
+  clearPodiumOffset(camera);
   const s = camera.userData.followState;
   if (s && getCameraMode(camera) !== CameraMode.FOLLOW) {
     startBlend(camera, duration, true);
@@ -677,6 +683,7 @@ export function beginDeathCamera(camera, deathWorldPos, waterY = null, now = nul
     driftEndPos.x = lookTarget.x - forward.x * reach;
     driftEndPos.z = lookTarget.z - forward.z * reach;
   }
+  clearPodiumOffset(camera);
   camera.userData.cameraMode = CameraMode.DEATH;
   camera.userData.cinematicState = null;
   camera.userData.deathState = { driftEndPos, lookTarget, start: now, elapsed: 0 };

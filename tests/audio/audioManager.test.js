@@ -189,7 +189,10 @@ describe("Power Surge", () => {
       expect(getSfxPlayDiagnostics("powerSurge")).toMatchObject({ howlState: "loaded", howlerState: "running" });
       playCartCrash(.79);
       expect(volume).toHaveBeenLastCalledWith(1, 1);
-      playCartCrash(.8);
+      const crashOptions = {};
+      playCartCrash(.8, crashOptions);
+      expect(volume).toHaveBeenLastCalledWith(1, 1);
+      crashOptions.onSurge();
       expect(volume).toHaveBeenLastCalledWith(.14, 1);
       expect(playRamSurge("light", .7)).toBe(false);
       expect(playRamSurge("single", 1)).toBe(false);

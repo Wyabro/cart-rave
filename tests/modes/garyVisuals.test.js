@@ -165,6 +165,10 @@ describe("createGaryArmor", () => {
     expect(armor.crates[1].visible).toBe(true);
     expect(armor.crates[1].material.emissiveIntensity).toBeGreaterThan(0);
 
+    armor.update(.15, { plates: 1, flashSide: "right", flashIntensity: .8 });
+    expect(armor.getStates()).toEqual(["intact", "flash"]);
+    armor.update(.16, { plates: 1, flashSide: "right", flashIntensity: .8, impactFlashesEnabled: false });
+    expect(armor.getStates()).toEqual(["intact", "broken"]);
     armor.update(0.2, { plates: 1 });
     expect(armor.getStates()).toEqual(["intact", "broken"]);
     expect(armor.crates[0].visible).toBe(true);

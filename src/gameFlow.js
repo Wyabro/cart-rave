@@ -102,7 +102,7 @@ export function consumeClutchSlowMoDue(roundNowMs, startedAtMs) {
  * @property {(cart: any, now: number) => void} scheduleRespawn
  * @property {(cart: any) => void} scheduleStuckRespawn
  * @property {(cart: any, callbacks?: any) => void} doRespawn
- * @property {(slotIndex: number, pos: any, quat: any, vel: any, cargoBay: any | null) => void} [onSpill]
+ * @property {(slotIndex: number, pos: any, quat: any, vel: any, cargoBay: any | null, nowMs: number) => void} [onSpill]
  * @property {(slotIndex: number) => void} [onCartRespawn]
  * @property {(nowMs: number, npc: any) => void} maybeTriggerNpcOpportunisticRamBoost
  * @property {(nowMs: number, npc: any) => void} [maybeTriggerNpcOpportunisticHop]
@@ -326,7 +326,7 @@ export function updateGameFlow(deps, context) {
             const spillPos = { x: fallPos.x, y: 0.5, z: fallPos.z };
             const spillQuat = cart.body.rotation();
             const spillVel = { ...cart.body.linvel(), y: 0 };
-            deps.onSpill?.(cart.slotIndex, spillPos, spillQuat, spillVel, cart.cargoBay);
+            deps.onSpill?.(cart.slotIndex, spillPos, spillQuat, spillVel, cart.cargoBay, now);
             cart.hasSpilled = true;
           }
 
