@@ -4,10 +4,11 @@ import { settingsStore } from "../stores/settingsStore.js";
 import { createGroceryInstances } from "../effects/groceryPool.js";
 import { playSpillFeedback } from "../effects/spillFeedback.js";
 import { DROP_SECONDS } from "./checkoutRush.js";
-import { bagGeometry, bagPaper, checkoutSign, pickupMap, scannerMap, SCANNER_RIM } from "./checkoutArt.js";
+import { goldenPineapple, bagGeometry, bagPaper, checkoutSign, pickupMap, scannerMap, SCANNER_RIM } from "./checkoutArt.js";
 
 const transform = new THREE.Object3D();
 const item = new THREE.Object3D();
+const specialHalo = new THREE.Color(0x62ffff);
 const gold = new THREE.Color(0xffc62a);
 const loose = new THREE.Color(0xff547c);
 const leaderDrop = new THREE.Color(0x31faff);
@@ -58,9 +59,11 @@ function makeMarkers(scene, state) {
   beam.visible = false;
   beam.scale.set(.68, 1.6, 1);
   group.add(floor, sweep, sign, beam);
+  const pineapple = bags.some(bag => bag.pineapple) ? goldenPineapple() : null;
+  if (pineapple) group.add(pineapple);
   scene.add(group);
   return {
-    group, stock, halos, floor, sweep, sign, beam, goods: [],
+    pineapple, group, stock, halos, floor, sweep, sign, beam, goods: [],
     hits: state.slots.map(() => ({ x: 0, y: 0, z: 0, start: -1, count: 0, speed: 0, pending: false })),
     lastSteal: null, lastReceipt: null, lastCue: 0, lastBank: -1, bankTime: -1,
   };
@@ -70,6 +73,10 @@ export function clearCheckoutVisuals() {
   if (!markers) return;
   const { group, stock, halos, floor, sweep, sign, goods } = markers;
   group.removeFromParent();
+  markers.pineapple?.traverse(child => {
+    child.geometry?.dispose();
+    child.material?.dispose();
+  });
   for (const mesh of [stock, halos, floor, sweep]) mesh.geometry.dispose();
   for (const obj of [stock, halos, floor, sweep, sign]) {
     obj.material.map?.dispose();
@@ -178,7 +185,7 @@ export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = n
   }
   if (local?.until > markers.lastCue) {
     markers.lastCue = local.until;
-    if (local.message === "BAG COLLECTED") playCheckoutBag(.55);
+    if (local.cue === "pickup") playCheckoutBag(.55);
   }
   const flashes = !reducedMotion && settingsStore.getState().impactFlashesEnabled !== false;
   scan(markers, state, reducedMotion, flashes);
@@ -188,6 +195,7 @@ export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = n
     markers.beam.position.set(local.pos.x, local.pos.y + .85, local.pos.z - 1 + elapsed * 6);
   }
   stock.count = halos.count = 0;
+  if (markers.pineapple) markers.pineapple.visible = false;
   for (const mesh of goods) mesh.count = 0;
   const t = reducedMotion ? 0 : state.time;
   for (let i = 0; i < state.bags.length; i++) {
@@ -196,10 +204,10 @@ export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = n
     const flight = Math.max(0, (bag.ready - state.time) / DROP_SECONDS);
     transform.position.set(bag.x, .065, bag.z);
     transform.rotation.set(0, 0, 0);
-    transform.scale.setScalar(bag.leaderDrop ? 1.35 : 1);
+    transform.scale.setScalar(bag.special ? 1.55 : bag.leaderDrop ? 1.35 : 1);
     transform.updateMatrix();
     halos.setMatrixAt(halos.count, transform.matrix);
-    halos.setColorAt(halos.count++, bag.former < 0 ? gold : bag.leaderDrop ? leaderDrop : loose);
+    halos.setColorAt(halos.count++, bag.special ? specialHalo : bag.former < 0 ? gold : bag.leaderDrop ? leaderDrop : loose);
     transform.scale.setScalar(1);
     transform.position.set(
       bag.x + (bag.fromX - bag.x) * flight,
@@ -208,6 +216,12 @@ export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = n
     );
     transform.rotation.y = t * .78 + bag.z;
     transform.updateMatrix();
+    if (bag.pineapple && markers.pineapple) {
+      markers.pineapple.visible = true;
+      markers.pineapple.position.copy(transform.position);
+      markers.pineapple.rotation.y = t * .9;
+      continue;
+    }
     stock.setMatrixAt(stock.count++, transform.matrix);
     const side = i % 2 ? 1 : -1;
     pack(goods[0], side * .4, .8, -.12, -1.4, side * -.32, .57);

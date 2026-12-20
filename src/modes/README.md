@@ -62,7 +62,7 @@ Quickplay on its existing rules until Wyatt approves a change.
 ## Checkout Rush · Cart Rave Solo test
 
 Use the Windows playtest or run `npm run dev` on loopback. Select Cart Rave, Checkout Rush and Solo. Friends offers Classic and Blue Light. Quickplay stays Classic.
-The direct route is `?room=solo&level=classicRecord&rules=checkoutRush`.
+The direct route is `?room=solo&level=classicRecord&rules=checkoutRush`. The optional Solo menu sets `rushTrial` to `practice`, `pineapple`, `melon`, `eggs`, `mystery` or `clearance`. Standard leaves it unset. See the [trial checks](../../PLAYTEST.md#checkout-rush--mode-02-local-solo). Replay fixtures cover Standard only.
 It uses the saved Solo difficulty or Medium on a fresh profile. Append
 `&difficulty=hard` to challenge the Hard bots without saving a new preference.
 This option requires the exact direct room ID `solo`. A menu start uses its own room ID and saved choice.

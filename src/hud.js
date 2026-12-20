@@ -20,7 +20,7 @@ import { clamp, clampInt } from "./utils.js";
 import { resolveCartNeonCss } from "./carts/customization.js";
 import { playTimerTick } from "./sfxSynth.js";
 import { updateFinishMusic } from "./audioManager.js";
-import { bagPoints, BAG_LIMIT, LEADER_STEAL_POINTS, STEAL_POINTS } from "./modes/checkoutRush.js";
+import { SPECIAL_LABELS, bagPoints, BAG_LIMIT, LEADER_STEAL_POINTS, STEAL_POINTS } from "./modes/checkoutRush.js";
 import {
   getConnectionState,
   getHostId,
@@ -1136,7 +1136,7 @@ function updateRushDisplay(rush, index, roster) {
   for (const bag of rush.bags) {
     if (bag.owner !== index) continue;
     const cell = cells[count++];
-    const value = String(bagPoints(bag));
+    const value = bag.special === "mystery" ? "?" : String(bagPoints(bag, rush.time));
     if (cell.dataset.value !== value) {
       cell.dataset.value = value;
       cell.textContent = "+" + value;
@@ -1206,10 +1206,19 @@ export function setHudCheckout(rush, index, camera, cart, roster = []) {
   else if (load === BAG_LIMIT) message = "FULL CART +1";
   let goal = target || !slot?.pos ? "GRAB A BAG" : "RAM A RIVAL";
   if (load) goal = `CHECKOUT +${rush.bankValue(index)}`;
+  else if (target?.special) goal = SPECIAL_LABELS.get(target.special);
   else if (target?.former >= 0) goal = target.former === index
     ? "RECLAIM BAG" : `STEAL FOR ${target.leaderDrop ? LEADER_STEAL_POINTS : STEAL_POINTS}`;
   // Skip momentary assignments when two carts cross paths.
   const targeted = load > 0 && rush.pursued === index && rush.time - rush.pursuitSince >= 0.12;
+  const special = rush.special;
+  if (special?.owner === index) {
+    if (special.special === "mystery") goal = "CHECKOUT ?";
+    if (special.special === "clearance" && special.saleEnds > rush.time) {
+      message = "DOUBLE • " + Math.ceil(special.saleEnds - rush.time) + "s";
+    }
+    if (special.special === "eggs") message = "EGGS BREAK ON HIT";
+  }
   if (rush.practice && slot && !slot.steal) {
     if (!slot.delivered) message = load ? "DRIVE TO GREEN • SAFE LOAD" : "PICK UP A GOLD BAG";
     else if (!recent) message = target?.former >= 0 ? "TAKE THE LOOSE BAG" : "RAM A LOADED CART";

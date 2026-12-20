@@ -3203,3 +3203,4 @@
   top:32%; left:50%; transform:translateX(-50%); color:#ffbfe6;
   background:#21142eed; border-bottom:2px solid #ff62ae; border-radius:6px;
 }
+#hud .rush-bags [data-value="5"] { color:#251600; background:#ffda55 }

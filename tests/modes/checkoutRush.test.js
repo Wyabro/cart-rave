@@ -504,3 +504,43 @@ it("protects only the practice player's first trip from rams", () => {
   rush.step([cart(layout.homes[1])], dt);
   expect(rush.spill(0, layout.homes[1])).toBe(1);
 });
+
+it("keeps one five-point pineapple through a leader steal and delays its return", () => {
+  const rush = createCheckoutRush(layout, "pineapple");
+  const fruit = rush.bags.find(b => b.pineapple);
+  rush.step([null, cart(fruit, 1)], dt);
+  expect(rush.bankValue(1)).toBe(5);
+  rush.spill(1, fruit, [0, 1, 0, 0]);
+  rush.step([cart(fruit)], .3);
+  expect(rush.slots[0].steal.value).toBe(5);
+  expect(rush.step([cart(layout.checkout)], dt)).toEqual([[0, 5]]);
+  expect(fruit.ready - rush.time).toBeCloseTo(18);
+  expect(fresh().bags.some(b => b.pineapple)).toBe(false);
+});
+
+it.each(["melon", "eggs", "clearance", "mystery"])("banks %s at its displayed value", kind => {
+  const round = createCheckoutRush(layout, kind);
+  const bag = round.special;
+  round.step([cart(bag)], dt);
+  const value = round.bankValue(0);
+  expect(value).toBeGreaterThanOrEqual(1);
+  expect(value).toBeLessThanOrEqual(6);
+  if (kind === "melon" || kind === "clearance") expect(value).toBe(4);
+  if (kind === "eggs") expect(value).toBe(5);
+  expect(round.step([cart(layout.checkout)], dt)).toEqual([[0, value]]);
+  expect(round.slots[0].receipt.values).toEqual([value]);
+});
+it("breaks eggs first and keeps the remaining bag", () => {
+  const round = createCheckoutRush(layout, "eggs");
+  round.step([cart(round.bags[0])], dt);
+  round.step([cart(round.special)], dt);
+  expect(round.spill(0, layout.homes[0])).toBe(1);
+  expect(round.bankValue(0)).toBe(1);
+  expect(round.special.former).toBe(-1);
+});
+it("ends clearance after six seconds", () => {
+  const round = createCheckoutRush(layout, "clearance");
+  round.step([cart(round.special)], dt);
+  round.step([cart(round.special)], 6.1);
+  expect(round.bankValue(0)).toBe(2);
+});

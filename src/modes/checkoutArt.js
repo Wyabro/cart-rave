@@ -251,3 +251,25 @@ export function bagGeometry() {
   for (const part of parts) part.dispose();
   return merged;
 }
+
+export function goldenPineapple() {
+  const fruit = new THREE.Group();
+  fruit.name = "Golden pineapple";
+  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(.81, 1),
+    new THREE.MeshStandardMaterial({ color: 0xffb017, emissive: 0xb94800, metalness: .45, roughness: .3, flatShading: true }));
+  body.scale.y = 1.24;
+  const rind = new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry, 1),
+    new THREE.LineBasicMaterial({ color: 0xffec79, toneMapped: false }));
+  body.add(rind);
+  const leaves = [];
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    const leaf = new THREE.ConeGeometry(.21, i % 2 ? 1 : 1.36, 4);
+    leaf.rotateZ(i % 2 ? .76 : .35).translate(-.25, 1.12, 0).rotateY(a);
+    leaves.push(leaf);
+  }
+  const crown = new THREE.Mesh(mergeGeometries(leaves),
+    new THREE.MeshStandardMaterial({ color: 0xbfff45, emissive: 0x487600, flatShading: true }));
+  fruit.add(body, crown);
+  return fruit;
+}

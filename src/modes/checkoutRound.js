@@ -55,7 +55,9 @@ export function stepCheckoutRush(carts, dt) {
     const cart = carts?.[i];
     if (!cart) continue;
     const load = round.slots[i].load;
-    const points = Math.round(CONFIG.cargo.fullScore * load / BAG_LIMIT);
+    const heavy = round.special?.special === "melon" && round.special.owner === i;
+    const weight = heavy ? Math.min(BAG_LIMIT, load + 1) : load;
+    const points = Math.round(CONFIG.cargo.fullScore * weight / BAG_LIMIT);
     // Change direction as soon as the bot collects or delivers its bag.
     if (difficulty === "hard" && cart.aiDriveIntent === "chase" && cart.lifeCargoPoints !== points) {
       cart.aiNextDecisionMs = 0;

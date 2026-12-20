@@ -192,6 +192,8 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 
 ### Checkout Rush · MODE-02 local Solo
 
+**Optional groceries.** Select one trial at a time. Find the cyan halo off the launch lanes. Bank a golden pineapple for 5. A watermelon pays 4 and adds one carrying tier up to the normal maximum. Eggs pay 5 but break first on a scoring ram. A mystery bag reveals 1–6 at checkout. Clearance pays 4 for six seconds after pickup, then 2. A steal keeps the special value. Check the 18-second restock and try the same route in Standard. Only the pineapple has a separate fruit model. The other specials use marked paper bags.
+
 **First-time player check · Cart Rave Solo.** Use the [audience test](ROADMAP.md#audience-tests-and-proposed-game-changes) with ten new viewers. Pause before checkout. Ask how many points the cart has earned, what the green ring will pay and why. After delivery ask who lost the bag and who scored. Compare a regular bag plus a steal with a single leader steal. Both pay four. Ask whether they would bank or risk another pickup. Record the answer before explaining the rule.
 
 **Driving evidence · 589420b8.** Automated keyboard runs on Hard used High WebGL at 1280 × 720 with sound off and the tutorial skipped. In the collection run the first two bags arrived at 0.72 and 0.93 seconds. A spill at 1.33 left one bag. A steal at 1.82 raised the value to four. Checkout at 2.00 replaced the steal message. At 8.25 the display showed 3/3, CHECKOUT +8 and STOLEN BAG · 3 PTS together. In the chase run one leader bag paid four at 13.52. See the local driving frames in .diag-captures/rush26.html and the two local reports in .diag-captures/rush26prod and .diag-captures/rush26stock.

@@ -1,6 +1,7 @@
 // MODE-02. One reusable token per grocery bag. Only its owner can bank or
 // spill it. Restocking moves the same token to its next floor spot.
 export const BAG_LIMIT = 3;
+export const PINEAPPLE_POINTS = 5;
 export const STEAL_POINTS = 3;
 export const LEADER_STEAL_POINTS = 4;
 const PICKUP_RADIUS = 2.25;
@@ -9,7 +10,17 @@ const RESTOCK_SECONDS = 4;
 // At 20 m/s the attacker covers 3.6 m from first contact to touchdown.
 export const DROP_SECONDS = 0.18;
 
-export function bagPoints(bag) {
+export const SPECIAL_LABELS = new Map([
+  ["pineapple", "GOLDEN PINEAPPLE"], ["melon", "HEAVY MELON"], ["eggs", "FRAGILE EGGS"],
+  ["mystery", "MYSTERY BAG"], ["clearance", "CLEARANCE"],
+]);
+
+export function bagPoints(bag, time = 0) {
+  if (bag.special === "eggs") return 5;
+  if (bag.special === "melon") return 4;
+  if (bag.special === "mystery") return bag.prize;
+  if (bag.special === "clearance") return time < bag.saleEnds ? 4 : 2;
+  if (bag.pineapple) return PINEAPPLE_POINTS;
   return bag.stolen ? (bag.leaderDrop ? LEADER_STEAL_POINTS : STEAL_POINTS) : 1;
 }
 
@@ -23,13 +34,20 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
     home, spot: home, x: home.x, z: home.z, owner: -1, former: -1, stolen: false, leaderDrop: false,
     ready: 0, fromX: 0, fromZ: 0,
   }));
+  // One stable token retains its identity through spills, theft and delivery.
+  const special = SPECIAL_LABELS.has(trial) ? bags[1] : null;
+  if (special) {
+    const spot = { x: -13, z: -6 };
+    Object.assign(special, spot, { home: spot, spot, special: trial, pineapple: trial === "pineapple",
+      saleEnds: 0, prize: 1 });
+  }
   const slots = Array.from({ length: 4 }, () => ({
     receipt: null, steal: null, delivered: false,
     load: 0, pos: null, vx: 0, vz: 0, message: "", until: 0, cue: "",
   }));
   const cutoff = { x: 0, z: 0, intercept: true };
   const state = {
-    practice: trial === "practice", checkout, bags, slots, time: 0, pursued: -1, chaser: -1, pursuitSince: 0,
+    special, practice: trial === "practice", checkout, bags, slots, time: 0, pursued: -1, chaser: -1, pursuitSince: 0,
     step, spill, target, nearestBag, bankValue, canRamBoost,
   };
   // Reuse the award batch. The store consumes it synchronously.
@@ -50,7 +68,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
     }
     bag.x = bag.spot.x;
     bag.z = bag.spot.z;
-    bag.ready = state.time + RESTOCK_SECONDS;
+    bag.ready = state.time + (bag.special ? 18 : RESTOCK_SECONDS);
   }
 
   // Called only for a host-credited ram, before this step's pickup and bank.
@@ -62,7 +80,13 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
     const leader = !!scores && slots.every((_, i) => i === index || scores[index] > scores[i]);
     const count = Math.ceil(slot.load / 2);
     let released = 0;
+    // An egg carton breaks first. Count it against the normal spill limit.
+    if (special?.special === "eggs" && special.owner === index) {
+      restock(special);
+      released++;
+    }
     for (const bag of bags) {
+      if (released === count) break;
       if (bag.owner !== index) continue;
       const landing = drop(pos.x, pos.z, released, count);
       bag.fromX = pos.x;
@@ -103,7 +127,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
     let points = load === BAG_LIMIT ? 1 : 0;
     for (const bag of bags) {
       // The load already includes one base point per bag.
-      if (bag.owner === index) points += bagPoints(bag);
+      if (bag.owner === index) points += bagPoints(bag, state.time);
     }
     return points;
   }
@@ -213,7 +237,8 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
       // Price the return trip too. A short trip can beat a closer pickup
       // on the far side of the pit. Keep close-range steals attractive.
       if (hard && !slot.load) cost += 0.65 * Math.max(0, Math.sqrt(distance2(bag, checkout)) - checkout.radius);
-      if (steal && !easy) cost *= bag.leaderDrop ? 0.25 : 0.5;
+      if (bag.special) cost *= .28;
+      else if (steal && !easy) cost *= bag.leaderDrop ? 0.25 : 0.5;
       else if (!easy && !slot.load && contested(slot, bag, distance, hard)) cost *= hard ? 0.4 : 0.6;
       if (cost >= best) continue;
       best = cost;
@@ -286,14 +311,18 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
       }
       if (winner < 0) continue;
       const slot = slots[winner];
+      if (bag.former < 0) {
+        if (bag.special === "clearance") bag.saleEnds = state.time + 6;
+        if (bag.special === "mystery") bag.prize = 1 + Math.floor(state.time * 1000) % 6;
+      }
       slot.load++;
       bag.owner = winner;
       bag.stolen = bag.former >= 0 && bag.former !== winner;
       if (!bag.stolen) bag.leaderDrop = false;
       if (bag.stolen) {
-        slot.steal = { from: bag.former, value: bagPoints(bag), time: state.time, x: bag.x, z: bag.z };
+        slot.steal = { from: bag.former, value: bag.special === "mystery" ? "?" : bagPoints(bag, state.time), time: state.time, x: bag.x, z: bag.z };
       }
-      notify(slot, bag.leaderDrop ? "LEADER STEAL" : bag.stolen ? "BAG STOLEN" : "BAG COLLECTED", "pickup");
+      notify(slot, bag.special ? SPECIAL_LABELS.get(bag.special) : bag.leaderDrop ? "LEADER STEAL" : bag.stolen ? "BAG STOLEN" : "BAG COLLECTED", bag.stolen ? "steal" : "pickup");
       bag.former = -1;
     }
     for (let i = 0; i < slots.length; i++) {
@@ -301,7 +330,7 @@ export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
       if (!slot.load || !slot.pos || distance2(slot.pos, checkout) > checkout.radius ** 2) continue;
       const points = bankValue(i);
       slot.delivered = true;
-      slot.receipt = { values: bags.filter(b => b.owner === i).map(bagPoints), points, time: state.time };
+      slot.receipt = { values: bags.filter(b => b.owner === i).map(b => bagPoints(b, state.time)), points, time: state.time };
       awards.push([i, points]);
       notify(slot, `BANKED +${points}`, "bank");
       for (const bag of bags) if (bag.owner === i) restock(bag, true);
