@@ -78,7 +78,7 @@ describe("Cart Rave spawn booths & pit shaft hardware (RAVE-GFX-BOOTH-1)", () =>
   });
 
   it("instances pit ribs, pipes/collars, depth plates, and merges ring beams (42 draws -> 4)", () => {
-    const pit = sliceBetween("const ribMat = createPhysicalMaterial", "const pitUplight = new THREE.PointLight");
+    const pit = sliceBetween("const ribMat = pitMaterial", "const pitUplight = new THREE.PointLight");
     expect(pit).toContain("normalMap: pitSurfaceTex.normalMap");
     expect(pit).toContain("roughnessMap: pitSurfaceTex.roughnessMap");
     expect(pit).toContain('pitRibMesh.name = "classicPitRibs"');
