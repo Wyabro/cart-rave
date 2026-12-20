@@ -246,6 +246,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   });
   function contact(x, z, sx, sz) {
     const pad = mesh(art, contactGeo, contactMat, x, -12.03, z);
+    pad.userData.townDetail = true;
     pad.rotation.x = -Math.PI / 2;
     pad.scale.set(sx, sz, 1);
     return pad;
@@ -263,6 +264,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   for (let i = 0; i < 9; i++) {
     const angle = i * Math.PI * 2 / 9 + 0.21;
     const cloud = group(art, Math.cos(angle) * 142, 23 + Math.sin(i * 2) * 6, Math.sin(angle) * 142, Math.PI/2-angle);
+    cloud.userData.townDetail = true;
     for (let j = 0; j < 4; j++) {
       const puff = mesh(cloud, puffGeometry, mat(0xffebcd), (j - 1.5) * 6, Math.sin(j) * 2, 0);
       puff.scale.set(7.5, 2.4 + Math.sin(j) * 1.7, 3.2);
@@ -349,6 +351,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     const hill = mesh(art, puffGeometry, mat(i % 2 ? 0x8cbaa1 : 0xa5c58e),
       Math.sin(angle) * (radius + 21), -11.8, Math.cos(angle) * (radius + 21));
     hill.scale.set(19, 10 + i % 5, 17);
+    hill.userData.townDetail = true;
     contact(Math.sin(angle) * radius, Math.cos(angle) * radius, 27, 21);
     contact(Math.sin(angle) * (radius + 21), Math.cos(angle) * (radius + 21), 44, 39);
     contact(Math.sin(angle)*(radius-2)-9.5*Math.cos(angle), Math.cos(angle)*(radius-2)+9.5*Math.sin(angle), 8, 7);
@@ -356,6 +359,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     const groveAngle = angle + .18;
     const sin = Math.sin(groveAngle), cos = Math.cos(groveAngle);
     const grove = group(art, sin * (radius - 5), -12.1, cos * (radius - 5), groveAngle);
+    grove.userData.townDetail = true;
     for (let j = 0; j < 2; j++) {
       const x = (j - .5) * 4.3;
       contact(grove.position.x + x*cos + j*sin, grove.position.z - x*sin + j*cos, 6, 5);
@@ -404,6 +408,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     block(engine, side*1.39, 1.34, 0, .1, .16, 4.88, GOLD);
   }
   const wagon = group(art, 0, trackY, 0);
+  wagon.userData.batchChildren = engine.userData.batchChildren = true;
   block(wagon, 0, 1, 0, 2.9, 0.75, 4.8, TEAL, 0.22);
   const berry = mesh(wagon, puffGeometry, mat(RED, 0.41), 0, 2.72, 0.15);
   berry.scale.set(1.45, 1.56, 1.46);
@@ -524,6 +529,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     // * the deck line on purpose: nothing may read as a raised trim that could catch a wheel.
     block(parent, 0, -0.26, edge + 0.02, laneHalf * 2 - 0.55, 0.3, 0.62, INK, 0.12);
     const roller = group(parent, 0, -0.69, edge - 0.165);
+    roller.userData.batchChildren = true;
     const drum = mesh(roller, new T.CylinderGeometry(0.68, 0.68, laneHalf * 2 - 0.65, 20), mat(INK), 0, 0, 0);
     drum.rotation.z = Math.PI / 2;
     for (let i = 0; i < 12; i++) {
@@ -659,6 +665,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     block(cabinet,5.4,5.89,-2,5,.58,1.4,cream,.2);
     block(cabinet,5.4,6.17,-2,3.94,.1,.54,INK);
     const pad=group(cabinet,3.4,4.48,3.98);
+    pad.userData.batchChildren = true;
     pad.rotation.x=-.53;
     block(pad,0,0,0,8.76,3.58,.54,INK,.23);
     const digits=texture(384,384,c=>{

@@ -283,8 +283,26 @@ describe("multiplayer belt sync & surface gating", () => {
       const waves = hostScene.getObjectByName("checkout-canal").material.map;
       const sign = hostScene.getObjectByName("checkout-final-sale");
       const now = vi.spyOn(performance, "now");
+      // Both inbound lanes chase in pairs. The first step wraps around the row.
+      const lamps = hostScene.getObjectsByProperty("name", "checkout-lamps");
+      const lit = () => lamps.filter(lamp => lamp.visible);
+      for (const [ms, markers] of [[13050, [0,7]], [13300, [1,2]]]) {
+        now.mockReturnValue(startedAtMs + ms - performance.timeOrigin);
+        hostLevel.update();
+        expect(lit().map(l => l.count)).toEqual([12,4,16,12,4,16]);
+        const bright = lit().filter(l => l.material.emissiveIntensity > 2);
+        expect(bright).toHaveLength(2);
+        for (const lamp of bright) {
+          for (let i = 0; i < lamp.count; i++) {
+            lamp.getMatrixAt(i, transform);
+            expect(transform.elements[12]).toBeCloseTo(i % 2 ? 6.42 : -6.42);
+            expect(transform.elements[14]).toBeCloseTo(6 + 21 * (markers[Math.floor(i/2)] + .5) / 8);
+          }
+        }
+      }
       now.mockReturnValue(startedAtMs + (FINAL + 4) * 1000 - performance.timeOrigin);
       hostLevel.update();
+      expect(lit().map(l => l.count)).toEqual([16,16,16,16]);
       expect(sign.visible).toBe(true);
       expect(sign.material.opacity).toBe(1);
       const display = hostScene.getObjectByName("checkout-price");

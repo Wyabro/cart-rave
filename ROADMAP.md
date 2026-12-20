@@ -198,7 +198,7 @@ Test three independent switches against the unchanged warehouse. Capture A, B, C
 
 ##### GFX-22 Checkout market and music
 
-- [ ] Review the register, corner reflections, town, fountains and both tracks in the local Solo preview. Check frame times on a second PC before campaign use.
+- [ ] Review the register, corner reflections, town, fountains and both tracks in the local Solo preview. Check [GFX-23 frame times](docs/planning/checkout-performance.md) on a second PC before campaign use.
 
 ##### Arena graphics checks
 

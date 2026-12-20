@@ -90,6 +90,7 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy}) {
   for(let i=0;i<4;i++){
     const a=i*Math.PI/2+.098;
     const crossing=group(art,45*Math.sin(a),-11.1,45*Math.cos(a),a);
+    crossing.userData.townDetail = true;
     block(crossing,0,0,0,5.2,.6,16.8,0xc77751,.15);
     for(const z of [-7.8,7.8])block(crossing,0,-.64,z,5.22,1,1.32,0xf6c891);
     for(const side of [-1,1]){

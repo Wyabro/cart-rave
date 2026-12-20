@@ -5,6 +5,33 @@ import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 
 import { getQualityTier } from "../utils/qualityMode.js";
 
+// The mirror is horizontal. Rows above its highest projected corner cannot
+// contribute to the glass. Keep the original viewport, texel spacing and blur.
+function limitMirrorRows(mirror, targetFor, topDown) {
+  const before = mirror.onBeforeRender;
+  const clip = new T.Matrix4();
+  const corner = new T.Vector4();
+  mirror.geometry.computeBoundingBox();
+  const {min,max} = mirror.geometry.boundingBox;
+  const corners = [[min.x,min.y],[min.x,max.y],[max.x,min.y],[max.x,max.y]];
+  mirror.onBeforeRender = function(renderer, scene, camera, ...args) {
+    const target = targetFor(camera);
+    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(this.matrixWorld);
+    let upper = -1;
+    for (const [x,y] of corners) {
+      corner.set(x,y,0,1).applyMatrix4(clip);
+      if (corner.w > 0) upper = Math.max(upper,corner.y/corner.w);
+      // Behind the eye, y <= -abs(w) guarantees y <= upper*w for any visible upper.
+      else if (corner.y > corner.w) upper = 1;
+    }
+    const height = Math.min(target.height, Math.ceil((upper*.5+.505)*target.height)+2);
+    target.scissor.set(0,topDown ? target.height-height : 0,target.width,height);
+    target.scissorTest = height < target.height;
+    before.call(this,renderer,scene,camera,...args);
+  };
+  return mirror;
+}
+
 // One planar capture for all five glossy inserts. The belts remain matte.
 function counterReflection(tsl) {
   const inserts = [];
@@ -21,7 +48,10 @@ function counterReflection(tsl) {
   inset(0,0,4.93,.08);
   for(const x of [-16.5,16.5])for(const y of [-16.5,16.5])inset(x,y,9.02,.65);
   const geometry = new T.ShapeGeometry(inserts, 5);
-  if (tsl) return tsl.createCheckoutReflection(geometry);
+  if (tsl) {
+    const mirror = tsl.createCheckoutReflection(geometry);
+    return limitMirrorRows(mirror, camera => mirror.getRenderTarget(camera), true);
+  }
   const base = /** @type {any} */ (Reflector).ReflectorShader;
   const shader = {...base,
     vertexShader: base.vertexShader.replace("void main()", "varying float strength; void main()")
@@ -36,7 +66,7 @@ function counterReflection(tsl) {
   };
   const mirror = new Reflector(geometry,{shader,textureWidth:800,textureHeight:450,multisample:0});
   Object.assign(mirror.material,{transparent:true,depthWrite:false});
-  return mirror;
+  return limitMirrorRows(mirror, () => mirror.getRenderTarget(), false);
 }
 
 export function finishCheckout(root, lanes, tsl = null) {
@@ -208,8 +238,12 @@ export function finishCheckout(root, lanes, tsl = null) {
   root.traverse(obj=>{
     if(obj.userData.shopHeight)shops.push(obj);
     if(!obj.isMesh)return;
-    if(obj.userData.trackTie || (obj.parent?.userData.shopHeight && !obj.userData.facade)){
-      const key=obj.geometry.id+":"+obj.material.id;
+    // Town details are fixed in arena space. Wheels, keys and ribs stay in
+    // their own parent space so the train and rollers can move as before.
+    const local = obj.parent?.userData.batchChildren;
+    if(local || obj.userData.townDetail || obj.parent?.userData.townDetail ||
+      obj.userData.trackTie || (obj.parent?.userData.shopHeight && !obj.userData.facade)){
+      const key=(local ? obj.parent.id : root.id)+":"+obj.geometry.id+":"+obj.material.id;
       if(!repeats.has(key))repeats.set(key,[]);
       repeats.get(key).push(obj);
     }
@@ -252,14 +286,15 @@ export function finishCheckout(root, lanes, tsl = null) {
     if(parts.length<3)continue;
     const first=parts[0];
     const group=own(new T.InstancedMesh(first.geometry,first.material,parts.length));
-    group.name=first.userData.trackTie?"checkout-ties":"checkout-shop";
+    const parent = first.parent.userData.batchChildren ? first.parent : root;
+    group.name=first.userData.trackTie?"checkout-ties":first.parent.userData.shopHeight?"checkout-shop":"checkout-detail";
     parts.forEach((part,i)=>{
       part.updateMatrix();
-      part.parent.updateMatrix();
-      group.setMatrixAt(i,new T.Matrix4().multiplyMatrices(part.parent.matrix,part.matrix));
+      if(parent === root) part.parent.updateMatrix();
+      group.setMatrixAt(i,parent === root ? new T.Matrix4().multiplyMatrices(part.parent.matrix,part.matrix) : part.matrix);
       part.removeFromParent();
     });
-    root.add(group);
+    parent.add(group);
   }
   // Paint, enamel and the arcade use instanced geometry in arena coordinates.
   function batch(geo,mat,items){

@@ -7,7 +7,7 @@ vi.mock("../../src/utils/qualityMode.js", () => ({ getQualityTier: vi.fn() }));
 
 afterEach(() => vi.unstubAllGlobals());
 
-function build(tier = "high") {
+function build(tier = "high", tsl = null) {
   getQualityTier.mockReturnValue(tier);
   const motion = { matches: false };
   vi.stubGlobal("window", { matchMedia: () => motion });
@@ -23,7 +23,7 @@ function build(tier = "high") {
     shop.userData.shopHeight = 14;
     root.add(shop);
   }
-  const fx = finishCheckout(root, lanes);
+  const fx = finishCheckout(root, lanes, tsl);
   const carts = [0, 1, 2, 3].map(slotIndex => ({
     slotIndex, mesh: { position: new T.Vector3(slotIndex, 1, 16) }, body: {},
   }));
@@ -35,6 +35,42 @@ function build(tier = "high") {
 }
 
 describe("Checkout finish", () => {
+  it("keeps the whole projected mirror and its blur inside the reflection target", () => {
+    const target = new T.RenderTarget(640, 360);
+    const render = vi.fn();
+    const { root, fx } = build("ultra", {
+      createCheckoutReflection: geometry => Object.assign(new T.Mesh(geometry), {
+        onBeforeRender: render, getRenderTarget: () => target,
+        dispose() { this.material.dispose(); target.dispose(); },
+      }),
+    });
+    fx.applyQualityTier({ reflector: true });
+    root.updateMatrixWorld(true);
+    const mirror = root.getObjectByName("checkout-reflection");
+    const camera = new T.PerspectiveCamera(56, 16/9, .1, 500);
+    const point = new T.Vector3();
+    for (const [x,y,z,roll] of [[0,3,9,0],[15,4,16,.2],[0,45,2,0],[28,2,30,-.3]]) {
+      camera.position.set(x,y,z);
+      camera.lookAt(0,0,0);
+      camera.rotateZ(roll);
+      camera.updateMatrixWorld();
+      mirror.onBeforeRender(null, root, camera);
+      const { scissor, height } = target;
+      expect(scissor.y + scissor.height).toBe(height);
+      if (z === 9) expect(scissor.y).toBeGreaterThan(0);
+      const vertices = mirror.geometry.attributes.position;
+      for (let i=0; i<vertices.count; i++) {
+        point.fromBufferAttribute(vertices,i).applyMatrix4(mirror.matrixWorld);
+        if (point.clone().applyMatrix4(camera.matrixWorldInverse).z >= 0) continue;
+        point.project(camera);
+        const firstRow = Math.max(0, (.5 - point.y * .5 - .005) * height - 1);
+        expect(scissor.y).toBeLessThanOrEqual(firstRow);
+      }
+    }
+    expect(render).toHaveBeenCalledTimes(4);
+    fx.dispose();
+  });
+
   it("shares a reflection between glass and ceramic and excludes the belts", () => {
     const { root, fx } = build();
     fx.applyQualityTier({reflector:true});

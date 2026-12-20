@@ -77,7 +77,13 @@ export const tsl = {
     material.opacityNode = mix(.35, .155, step(6, abs(positionGeometry.x)));
     const mesh = new THREE.Mesh(geometry, material);
     mesh.add(reflection.target);
-    return Object.assign(mesh, { dispose() { reflection.dispose(); material.dispose(); } });
+    return Object.assign(mesh, {
+      getRenderTarget(camera) {
+        const base = reflection.reflector;
+        return base.getRenderTarget(base.getVirtualCamera(camera));
+      },
+      dispose() { reflection.dispose(); material.dispose(); }
+    });
   },
   /** @param {THREE.Color} horizon @param {THREE.Color} zenith */
   createCheckoutSkyTsl(horizon, zenith) {

@@ -136,6 +136,42 @@ export function initLastCheckout(scene, world, config, options = {}) {
   const lampBright = new T.MeshStandardMaterial({
     color: 0xffd280, emissive: 0xff9d24, emissiveIntensity: 2.1,
   });
+  // Keep both rows in lane space. Only the two lit batches change during a warning.
+  function makeLamps(parent) {
+    const positions = [];
+    for (let step = 0; step < LAMPS_PER_SIDE; step++) {
+      const z = LANE + LENGTH * (step + 0.5) / LAMPS_PER_SIDE;
+      for (const side of [-1, 1]) positions.push(new T.Matrix4().makeTranslation(side * (LANE + .42), .030, z));
+    }
+    const geometry = boxGeometry(.36, .030, 1.30);
+    const batches = [lampOff, lampAmber, lampBright].map(mat => {
+      const lamps = new T.InstancedMesh(geometry, mat, positions.length);
+      lamps.name = "checkout-lamps";
+      positions.forEach((position, i) => lamps.setMatrixAt(i, position));
+      // Use the bounds of the full row even when only a subset lights up.
+      lamps.computeBoundingSphere();
+      parent.add(lamps);
+      return lamps;
+    });
+    const [off, amber, bright] = batches;
+    let previous;
+    function update(signal, head) {
+      const step = signal ? Math.floor(head) % LAMPS_PER_SIDE : -1;
+      if (step === previous) return;
+      previous = step;
+      off.visible = !signal;
+      amber.visible = bright.visible = signal;
+      if (!signal) return;
+      amber.count = bright.count = 0;
+      positions.forEach((position, i) => {
+        const chase = T.MathUtils.euclideanModulo(step - Math.floor(i / 2), LAMPS_PER_SIDE);
+        const batch = chase < 2 ? bright : amber;
+        batch.setMatrixAt(batch.count++, position);
+      });
+      amber.instanceMatrix.needsUpdate = bright.instanceMatrix.needsUpdate = true;
+    }
+    return { update, dispose() { for (const batch of batches) batch.dispose(); } };
+  }
   const footprint = [];
   const shape = new T.Shape();
   for (let i = 0; i < 4; i++) {
@@ -263,14 +299,9 @@ export function initLastCheckout(scene, world, config, options = {}) {
     }
     // * The amber row sits on the deck beside the belt, not on the tread, so the two inbound
     // * lanes still read when three carts are parked on the glass.
-    const lamps = [];
+    const lamps = makeLamps(group);
     for (const side of [-1, 1]) {
       box(group, side * (LANE + 0.42), 0.010, mid, 0.52, 0.020, LENGTH, 0x39484c);
-    }
-    for (let step = 0; step < LAMPS_PER_SIDE; step++) {
-      const z = LANE + LENGTH * (step + 0.5) / LAMPS_PER_SIDE;
-      lamps.push([-1, 1].map(side =>
-        box(group, side * (LANE + 0.42), 0.030, z, 0.36, 0.030, 1.30, 0x53595a)));
     }
     const chute = art.makeChute(group);
     lanes.push({ belt, lamps, plates, warnings, chute, mouth: 0, bagHitAt: -Infinity, outward: LANE_OUTWARD[i] });
@@ -479,11 +510,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
       const signal = warningTime >= 0 && !pointsOutward;
       lane.warnings.visible = signal;
       const head = warningTime * LAMPS_PER_SIDE * 2 / WARNING_SECONDS;
-      lane.lamps.forEach((pair, marker) => {
-        const chase = T.MathUtils.euclideanModulo(head - marker, LAMPS_PER_SIDE);
-        const lighting = signal ? (chase < 2 ? lampBright : lampAmber) : lampOff;
-        for (const lamp of pair) lamp.material = lighting;
-      });
+      lane.lamps.update(signal, head);
       const { bag, dust, roller, mouthLight } = lane.chute;
       roller.rotation.x = shift / 0.68;
       // * Only the lane the machine is feeding into a bag lights its mouth: that is the one
@@ -586,6 +613,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
       scene.remove(root);
       scene.removeEventListener("checkout-ko", onCheckoutKo);
       finish.dispose();
+      for (const lane of lanes) lane.lamps.dispose();
       // * Cached box geometries are shared by dozens of meshes, so dispose the unique set
       // * (traverse alone would fire dispose() on the same geometry many times).
       const disposable = new Set(geometries.values());
