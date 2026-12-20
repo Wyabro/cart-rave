@@ -21,6 +21,8 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 **RAM-SKID** — In Cart Rave and The Storerooms, hit a cart from the side and clip its rear corner. Check skid distance, tilt and steering recovery. Repeat near a pit. Compare both screens in Friends for sudden corrections. Check drift hops and boost exits.
 
+**HOP-02** — Watch the [Solo comparison](docs/planning/drift.md#hop-02). Check the sharper turn and the brief speed loss on landing. The prototype runs only in the recorder.
+
 **HOP-01** — Review each [driving study](docs/planning/drift.md#hop-01) separately in both arenas. Check hop pitch, drift lean, spark contact, charge timing and release trails. Use half speed to check wheel movement. In the regular game, compare A or D with Space against Space alone. Steer after a straight hop and check for a late dodge.
 
 **GAME-15** — In Solo, turn and hop at speed. Check for one short dodge and rear wheel sparks. Hold boost. Check that it fires once at full charge before you let go. Repeat with a straight hop. In Friends, repeat after a host change and compare both screens. See [driving checks](docs/planning/drift.md).

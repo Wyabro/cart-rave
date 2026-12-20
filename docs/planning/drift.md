@@ -46,3 +46,13 @@ The Solo recorder injects scripts/drift-study.js only in study mode. Each record
 The five options are suspension and pitch, roll and caster vibration, ground sparks and smoke, charge light, and release trails. No combined mode. The preview allocates temporary particles per drive. Check performance before any game integration.
 
 Self-review on e557d338 with the study edits. All ten Chrome Solo High clips passed the capture checks and played at half speed with sound enabled. The first Cart Rave run used the rooftop start outside the floor. The repeat used an arena-specific start. The game build and 58 focused tests passed. Cart Rave Classic matched all 200 Solo and 600 host steps with no first difference. Blue Light completed 9,000 steps. Wyatt selects effects before integration. Independent review remains open.
+
+## HOP-02
+
+Self-review on e0edf1db plus the isolated recorder edits. Run `node scripts/drift-drive.mjs .diag-captures/turn3 --air-turn rooftop` and `node scripts/air-turn-video.mjs .diag-captures/turn3`. The local silent video is `.diag-captures/turn3/air-turn.mp4`. It shows the driving cameras and measured XZ paths at normal and half speed. The overlay uses fixed steps. Video alignment uses the browser clock and is approximate.
+
+The Vite transform applies only to the Solo recorder. It disables the takeoff dodge for the prototype and keeps turn damping active on release in flight. A raw 1.5 target carried rotation past release to 136° versus 56°. The prototype compensates for missing tire friction with a 0.74 factor. This is a calibration for one input. It does not guarantee a 50% gain at all steering levels. No regular game, keyboard or shared simulation changes.
+
+Night Shift Classic, 156 steps per run. The first route hit a launch pad and was excluded. On the final route, both runs entered at 22.89 m/s. Hop at step 27. Both steered 58% left at steps 34–65. No slide or boost. At step 75 the ground cart turned 56.25° and the hopping cart turned 84.34°. Speed fell to 12.27 m/s on touchdown and recovered to 23.10 m/s six steps later. The old hop control run is saved separately and excluded from the comparison. No replay baseline changed. The measurement script checks input equality, takeoff position, speed, flight, slide and angle ratio.
+
+Wyatt reviews the comparison before integration. Other inputs, multiplayer, and independent review remain open.

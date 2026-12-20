@@ -8,6 +8,8 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 ### Current work
 
+**HOP-02 · Review · Codex.** [Solo steering comparison](docs/planning/drift.md#hop-02) measured 56.2° on the ground and 84.3° at landing. Recorder only. Wyatt reviews the turn and landing speed. Independent review open.
+
 **HOP-01 · Review · Codex.** Removed rejected effects. Kept keyboard fix and physics. Five separate driving previews in two arenas. No combination before Wyatt reviews. [Solo checks and evidence](docs/planning/drift.md#hop-01). Wyatt checks feel. Independent review open.
 
 **BOOST-B · Review · Codex.** Automatic release, capped surge and cargo speed in simulation, config and entities. Updated HUD, controls, driving checks and tests. Self-review, build and QA on dc564ecb plus Card B passed 3,745 tests and unchanged replay fixtures. [Driving and replay evidence](docs/planning/drift.md#boost-b-checks). Wyatt checks feel and edge risk. Independent review open.

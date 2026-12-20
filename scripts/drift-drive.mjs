@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const dir = process.argv[2];
+const airTurn = process.argv[3] === "--air-turn" ? await import("./air-turn.mjs") : null;
 const study = process.argv[3] === "--study";
 const level = process.argv[4] ?? "rooftop";
 mkdirSync(dir,{recursive:true});
@@ -62,6 +63,7 @@ function install(ctx, entities, audio, howler) {
 }
 const server = await createServer({server:{host:"127.0.0.1",hmr:false,open:false},logLevel:"error",
   plugins:[{ name:"drift-drive", enforce:"pre", config(config) { config.server.watch = null; }, transform(code,id) {
+    if (airTurn && id.endsWith("/src/simulation.js")) return airTurn.prototype(code);
     if (study && id.endsWith("/src/effects/driftFeedback.js")) {
       return 'export { beginDriftFeedback } from "/scripts/drift-study.js";';
     }
@@ -85,7 +87,7 @@ try {
   browser = await chromium.launch({channel:"chrome",args:["--enable-gpu","--ignore-gpu-blocklist","--autoplay-policy=no-user-gesture-required"]});
   {
     const size = {width:1280,height:720};
-    const page = await browser.newPage({viewport:size,recordVideo:study ? undefined : {dir,size}});
+    const page = await browser.newPage({viewport:size,recordVideo:study || airTurn ? undefined : {dir,size}});
     const result = {rows:[],errors:[]};
     page.on("pageerror", e => { console.error(e.stack); result.errors.push(e.message); });
     page.on("console", m => { if(m.type()==="error") console.error(m.text().slice(0,180)); });
@@ -99,7 +101,10 @@ try {
     await page.goto(server.resolvedUrls.local[0]+"?room=solo&level="+level+"&preset=high&diag=1&analytics=off");
     await page.waitForFunction(()=>window.drive,null,{timeout:85000});
     await page.keyboard.press("ArrowUp");
-    if (study) {
+    if (airTurn) {
+      await airTurn.compare(page,dir);
+      assert.deepEqual(result.errors,[]);
+    } else if (study) {
       for (const mode of ["hop","drift","sparks","charge","release"]) {
         await page.evaluate(mode => {
           window.padOn = true;
