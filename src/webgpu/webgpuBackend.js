@@ -20,6 +20,10 @@ import {
   output,
   normalView,
   positionGeometry,
+  positionLocal,
+  cameraPosition,
+  positionWorld,
+  wgslFn,
   reflector,
   screenUV,
   renderOutput,
@@ -66,6 +70,18 @@ export const tsl = {
   ...cartRaveTsl,
   ...storeroomsNightShiftTsl,
   ...redRockSundialTsl,
+  createCheckoutWaterTsl(vertex, fragment, basin) {
+    const time = uniform(0);
+    const material = new MeshBasicNodeMaterial();
+    const displace = wgslFn(`fn checkoutHeight(pos: vec3f, t: f32) -> vec3f { ${vertex} }`);
+    const shade = wgslFn(`fn checkoutSurface(wp: vec3f, cam: vec3f, t: f32) -> vec3f { ${fragment} }`);
+    // TSL applies the instance matrix before positionNode. Bowl vertices
+    // are already in the horizontal plane here. Retain each bowl's centre.
+    const displaced = /** @type {import("three/webgpu").Node<"vec3">} */ (displace(positionGeometry, time));
+    material.positionNode = basin ? positionLocal.add(vec3(0, displaced.z, 0)) : displaced;
+    material.colorNode = /** @type {import("three/webgpu").Node<"vec3">} */ (shade(positionWorld, cameraPosition, time));
+    return { material, time };
+  },
   createCheckoutReflection(geometry) {
     const reflection = reflector({ resolutionScale: .5, bounces: false, samples: 0 });
     const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });

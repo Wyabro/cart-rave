@@ -95,6 +95,17 @@ describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
     }
   });
 
+  it.each([false, true])("builds native animated Checkout water (basin %s)", async basin => {
+    const { tsl } = await import("../../src/webgpu/webgpuBackend.js");
+    const { checkoutWaterMaterial } = await import("../../src/levels/checkoutWater.js");
+    const { material, time } = checkoutWaterMaterial(tsl, basin);
+    expect(material.isMeshBasicNodeMaterial).toBe(true);
+    expect(material.positionNode).toBeTruthy();
+    expect(material.colorNode).toBeTruthy();
+    expect(time.value).toBe(0);
+    material.dispose();
+  });
+
   it("uses a native node material for the Last Checkout sky on Ultra", async () => {
     const { tsl } = await import("../../src/webgpu/webgpuBackend.js");
     const sky = tsl.createCheckoutSkyTsl(new THREE.Color(0xc7e5d7), new THREE.Color(0x68bacd));

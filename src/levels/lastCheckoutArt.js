@@ -166,7 +166,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
   const ground = mesh(art, new T.CircleGeometry(330, 64), mat(0xeac893), 0, -12.1, 0);
   ground.rotation.x = -Math.PI / 2;
   const economy = ["low","medium"].includes(getQualityTier());
-  const town = buildCheckoutTown({art, texture, mesh, group, block, economy});
+  const town = buildCheckoutTown({art, texture, mesh, group, block, economy, tsl:getWebGpuTsl()});
   const shadow = texture(128, 128, ctx => {
     const gradient = ctx.createRadialGradient(64, 64, 22, 64, 64, 64);
     gradient.addColorStop(0, "#41524d64");

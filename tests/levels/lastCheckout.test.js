@@ -339,13 +339,14 @@ describe("multiplayer belt sync & surface gating", () => {
       hostScene.traverse(obj => { if (obj.userData.tile) tiles.push(obj.material.map); });
       expect(tiles).toHaveLength(4);
       expect(new Set(tiles).size).toBe(1);
-      const { map: waves, normalMap, envMap } = hostScene.getObjectByName("checkout-canal").material;
-      expect(envMap.mapping).toBe(THREE.EquirectangularReflectionMapping);
+      const canal = hostScene.getObjectByName("checkout-canal");
+      expect(canal.material.isShaderMaterial).toBe(true);
+      expect(canal.geometry.parameters.phiSegments).toBeGreaterThanOrEqual(20);
+      const waterClock = canal.material.uniforms.t;
       expect(hostScene.getObjectsByProperty("name", "checkout-plume")).toHaveLength(4);
       const spray = hostScene.getObjectByName("checkout-spray");
-      const ripples = hostScene.getObjectByName("checkout-ripples");
-      const waterState = () => [waves.offset.x, normalMap.offset.y,
-        ...spray.instanceMatrix.array, ...ripples.instanceMatrix.array];
+      const waterState = () => [waterClock.value,
+        ...spray.instanceMatrix.array];
       const sign = hostScene.getObjectByName("checkout-final-sale");
       const now = vi.spyOn(performance, "now");
       // Both inbound lanes chase in pairs. The first step wraps around the row.
@@ -379,9 +380,8 @@ describe("multiplayer belt sync & surface gating", () => {
       hostLevel.update();
       expect(sign.visible).toBe(false);
       expect(waterState().every(Number.isFinite)).toBe(true);
-      expect(waves.offset.x).not.toBe(beforeWater[0]);
-      expect(normalMap.offset.y).not.toBe(beforeWater[1]);
-      expect(waterState().slice(2)).not.toEqual(beforeWater.slice(2));
+      expect(waterClock.value).not.toBe(beforeWater[0]);
+      expect(waterState().slice(1)).not.toEqual(beforeWater.slice(1));
       motion.matches = true;
       hostLevel.update();
       const still = waterState();
