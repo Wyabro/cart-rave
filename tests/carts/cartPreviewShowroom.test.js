@@ -3,6 +3,44 @@ import * as THREE from "three";
 import { CartPreview } from "../../src/ui/cartPreview.js";
 
 describe("CartPreview showroom feint", () => {
+  it("keeps each tire and its shadow on the platform while the basket leans", () => {
+    const preview = new CartPreview();
+    preview.container = { id: "cr-menu-cart-holder" };
+    preview._createScene(460, 378);
+    const cart = new THREE.Group();
+    const model = new THREE.Group();
+    model.scale.setScalar(0.5);
+    model.rotation.y = Math.PI;
+    cart.add(model);
+    const casters = Array.from({ length: 4 }, (_, i) => {
+      const swivelPivot = new THREE.Group();
+      swivelPivot.position.set(i % 2 ? 1 : -1, -1 + i * 0.002, i < 2 ? 1 : -1);
+      const rollPivot = new THREE.Mesh(new THREE.SphereGeometry(0.5));
+      rollPivot.position.z = 0.2;
+      swivelPivot.add(rollPivot);
+      model.add(swivelPivot);
+      return { swivelPivot, rollPivot };
+    });
+    cart.userData.cartVisual = { casters };
+    cart.position.y = 0.75;
+    preview.cartGroup = cart;
+    preview._captureShowroomRestPosition(cart);
+    preview.setPointerParallax(1, -1);
+    preview._advancePointerParallax(1);
+    for (const ms of [0, 1950, 5190, 5750, 11350, 13800, 17950]) {
+      preview.applyShowroomFeint(ms);
+      preview._updateTireShadows();
+      expect(cart.rotation.x).not.toBe(0);
+      casters.forEach(({ rollPivot }, i) => {
+        const hub = rollPivot.getWorldPosition(new THREE.Vector3());
+        const shadow = preview._tireShadows[i];
+        expect(new THREE.Box3().setFromObject(rollPivot, true).min.y).toBeCloseTo(0.002, 6);
+        expect(shadow.visible).toBe(true);
+        expect(shadow.position.toArray()).toEqual([hub.x, 0.01, hub.z]);
+      });
+    }
+  });
+
   it("keeps pointer control through mirrored glances, two nods and a weight shift", () => {
     const preview = new CartPreview();
     preview.cartGroup = new THREE.Group();

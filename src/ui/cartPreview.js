@@ -69,6 +69,7 @@ const BASKET_CAMERA_ELEVATION = 0.65;
 const BASKET_LOOK_AT_Y_RATIO = 0.56;
 /** Camera azimuth around the cart, in radians (~49° — balances perspective foreshortening). */
 const CAMERA_AZIMUTH = 0.85;
+const PLATFORM_Y = 0.002;
 
 const SHOWROOM_FEINT_CYCLE_MS = 16000;
 const SHOWROOM_FEINT_START_MS = 10400;
@@ -128,6 +129,32 @@ function centerCartGroup(root) {
   const bounds = new THREE.Box3().setFromObject(root);
   const center = bounds.getCenter(new THREE.Vector3());
   root.position.set(-center.x, -bounds.min.y, -center.z);
+}
+
+// Keep the steering pivots in model space, but isolate them from the basket tilt.
+/** @param {THREE.Group} cart */
+function groundMenuWheels(cart) {
+  const visual = cart.userData.cartVisual;
+  const casters = visual?.casters;
+  if (!casters?.length || casters.some(c => !c.rollPivot)) return null;
+  const chassis = new THREE.Group();
+  const model = casters[0].swivelPivot.parent;
+  const mounts = new THREE.Group();
+  mounts.position.copy(model.position);
+  mounts.quaternion.copy(model.quaternion);
+  mounts.scale.copy(model.scale);
+  cart.add(chassis);
+  chassis.add(mounts);
+  cart.updateMatrixWorld(true);
+  for (const { swivelPivot, rollPivot } of casters) {
+    // Measure the actual tread once. The four imported tires differ by a few mm.
+    const bottom = new THREE.Box3().setFromObject(rollPivot, true).min.y;
+    mounts.add(swivelPivot);
+    swivelPivot.position.y += (PLATFORM_Y - bottom) / mounts.scale.y;
+  }
+  // The camera moves for the charge. The tires steer but don't roll in place.
+  visual.wheelRollEnabled = false;
+  return chassis;
 }
 
 /**
@@ -202,6 +229,8 @@ export class CartPreview {
 
     /** @type {THREE.Group | null} */
     this._stageGroup = null;
+    this._menuChassis = null;
+    this._tireShadows = [];
     this._uniform = "";
     this._rig = null;
     this._locker = false;
@@ -281,6 +310,7 @@ export class CartPreview {
     this._showroomLinvel = new THREE.Vector3();
     this._showroomAngvel = new THREE.Vector3();
     this._showroomUp = new THREE.Vector3(0, 1, 0);
+    this._levelYaw = new THREE.Quaternion();
     this._showroomLastYaw = 0;
     this._showroomLastMs = 0;
     this._showroomAnimating = false;
@@ -392,7 +422,7 @@ export class CartPreview {
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = 0.002;
+    ground.position.y = PLATFORM_Y;
     this._stageGroup.add(ground);
 
     const shadowGeo = new THREE.CircleGeometry(0.95, 32);
@@ -407,6 +437,25 @@ export class CartPreview {
     shadowDisk.position.y = 0.008;
     shadowDisk.renderOrder = 1;
     this._stageGroup.add(shadowDisk);
+    if (this.container?.id === "cr-menu-cart-holder") {
+      // Fade the basket and tire shadows from a dark center to a transparent rim.
+      const colors = new THREE.BufferAttribute(new Float32Array(shadowGeo.attributes.position.count * 4), 4);
+      colors.setW(0, 1);
+      shadowGeo.setAttribute("color", colors);
+      shadowMat.vertexColors = true;
+      shadowDisk.scale.setScalar(1.55);
+      const ink = shadowMat.clone();
+      ink.opacity = 1;
+      for (let i = 0; i < 4; i++) {
+        const shadow = new THREE.Mesh(shadowGeo, ink);
+        shadow.scale.setScalar(0.36);
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.renderOrder = 2;
+        shadow.visible = false;
+        this._tireShadows.push(shadow);
+        this._stageGroup.add(shadow);
+      }
+    }
     // Both menu previews use the same turntable and lighting.
     {
       const layer = (geo, material, height) => {
@@ -503,6 +552,11 @@ export class CartPreview {
       this._spinY + this._showroomYawOffset + this._pointerYaw * pointerWeight,
       this._showroomLean * 0.18,
     );
+    if (this._menuChassis) {
+      const yaw = this.cartGroup.rotation.y;
+      this._menuChassis.quaternion.copy(this.cartGroup.quaternion).invert()
+        .multiply(this._levelYaw.setFromAxisAngle(this._showroomUp, yaw));
+    }
   }
 
   /**
@@ -818,6 +872,7 @@ export class CartPreview {
 
   /** @param {THREE.Group} group @private */
   _captureShowroomRestPosition(group) {
+    this._menuChassis = this.container?.id === "cr-menu-cart-holder" ? groundMenuWheels(group) : null;
     this._showroomRestPosition.copy(group.position);
     this._showroomLastPosition.copy(group.position);
     this._showroomLastYaw = this._spinY;
@@ -1231,6 +1286,8 @@ export class CartPreview {
     this.container?.classList.remove("cr-cart-preview-loading");
 
     this._disposeObjectGroup(this._stageGroup);
+    this._tireShadows.length = 0;
+    this._menuChassis = null;
 
     this._disposeEnvironment?.();
     this._disposeEnvironment = null;
@@ -1391,11 +1448,25 @@ export class CartPreview {
     if (this._locker) this._stageGroup.rotation.y = this._spinY;
     this._rig?.update(dt, now * .001);
     tickPreviewBasket(this.cartGroup, dt);
+    this._updateTireShadows();
 
     if (this.renderer && this.scene && this.camera) {
       this.renderer.render(this.scene, this.camera);
     }
 
     this._rafId = requestAnimationFrame(this._tick);
+  }
+
+  /** @private */
+  _updateTireShadows() {
+    for (let i = 0; i < this._tireShadows.length; i++) {
+      const shadow = this._tireShadows[i];
+      const hub = this.cartGroup?.userData.cartVisual?.casters?.[i]?.rollPivot;
+      shadow.visible = !!hub;
+      if (hub) {
+        hub.getWorldPosition(shadow.position);
+        shadow.position.y = 0.01;
+      }
+    }
   }
 }
