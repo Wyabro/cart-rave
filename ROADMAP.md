@@ -57,6 +57,16 @@ For each mode, check bot play, controller selection, scoring, host changes and r
 
 **MODE-03 · Aisle Sprint** is a post-launch option. Test short lap races on one or two dedicated tracks with turns where carts can push rivals off the track.
 
+### Audience tests and proposed game changes
+
+Use the [marketing trial and test criteria](docs/planning/steam-marketing.md#product-tests-before-adding-scope) during private playtests. Start with Checkout Rush and two-player rooms. These proposals leave the 1.0 commitments unchanged. Repeat weak results with fresh players before Wyatt decides what to build.
+
+1. **Checkout Rush · MODE-02.** Show ten new viewers a Cart Rave Solo steal and checkout. Ask who lost cargo, who recovered it and when it scored. If fewer than seven can explain the play, test clearer basket counts, spill cues and a score cue at checkout. Keep the fixed checkout, half-load spill and Classic rules. Repeat with friends after the existing network checks.
+2. **Two-player rivalry.** Test ten pairs on separate PCs without coaching. Start with Classic or Blue Light. If fewer than eight pairs drive within two minutes of the invite, fix joining first. If fewer than six choose a rematch, compare the current flow with a best-of-five series, a running win count and a one-button rematch. Test optional bots separately to see whether they help small groups. Keep couch multiplayer after launch. Measure split-screen frame times and controller support before choosing a design.
+3. **Solo · Shift Cups.** Ask ten new players to choose what to do after one round. If fewer than six continue, show the next Cup objective, best finish and next reward together. Check whether players return within seven days with consent. Use existing trophy and stamp progress before adding challenges.
+4. **Shareable highlights.** Offer each group a manually edited ten-second clip of its best collision. Count requests to save or share it. If several groups independently ask, evaluate video export with slow motion, both drivers’ views and a vertical crop. Verify capture cost during play. Get permission before publishing footage or voices.
+5. **Player choices between rounds.** If groups want more variety, test one optional private-room Special at a time. Let players vote on a slippery floor or a bonus grocery before a rematch. Compare voluntary rematches and fairness feedback with ordinary rounds. Consider runaway carts or extra hazards only after a simpler test succeeds. Preserve standard matches and host control.
+
 ### Solo campaign
 
 **First playable milestone.** Follow the [campaign queue](TASKS.md#solo-campaign-queue) and [task checks](docs/planning/shift-cups-work.md). Play Chapter 1 from Cart #128’s arrival through the first boss and a saved reward. Check it with Wyatt in [session H](PLAYTEST.md#h--shift-cups) before producing the other five chapters.
