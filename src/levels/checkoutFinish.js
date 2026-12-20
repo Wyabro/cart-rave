@@ -227,7 +227,7 @@ export function finishCheckout(root, lanes, tsl = null) {
     c.fillStyle="#fff0c6";c.font="bold 28px Georgia";c.fillText("LOT  06",41,67);
     c.fillStyle="#542e20";for(let x=335;x<487;x+=5)c.fillRect(x,187,1+rand()*3,45);
   });
-  const shops=[], repeats=new Map();
+  const repeats=new Map();
   const paint=canvas(256,256,(c,w,h)=>{
     c.fillStyle="#fff8ec";c.fillRect(0,0,w,h);grain(c,w,h,6000,3);
     const g=c.createLinearGradient(0,0,0,h);
@@ -236,13 +236,10 @@ export function finishCheckout(root, lanes, tsl = null) {
   });
   let porcelain;
   root.traverse(obj=>{
-    if(obj.userData.shopHeight)shops.push(obj);
     if(!obj.isMesh)return;
-    // Town details are fixed in arena space. Wheels, keys and ribs stay in
-    // their own parent space so the train and rollers can move as before.
+    // Keep the register keys and roller ribs in their own parent space.
     const local = obj.parent?.userData.batchChildren;
-    if(local || obj.userData.townDetail || obj.parent?.userData.townDetail ||
-      (obj.parent?.userData.shopHeight && !obj.userData.facade)){
+    if(local || obj.parent?.userData.townDetail){
       const key=(local ? obj.parent.id : root.id)+":"+obj.geometry.id+":"+obj.material.id;
       if(!repeats.has(key))repeats.set(key,[]);
       repeats.get(key).push(obj);
@@ -250,7 +247,6 @@ export function finishCheckout(root, lanes, tsl = null) {
     const m=obj.material;
     if(obj.userData.rail)finish(obj,{map:steel,color:new T.Color(0xffffff),roughness:.29,metalness:.42});
     if(obj.userData.enamel)finish(obj,{roughness:.19,metalness:.17,envMapIntensity:1.35});
-    if(obj.userData.facade)finish(obj,{map:paint,roughness:.49});
     if(obj.userData.tile){
       if(porcelain){
         own(m);
@@ -286,7 +282,7 @@ export function finishCheckout(root, lanes, tsl = null) {
     const first=parts[0];
     const group=own(new T.InstancedMesh(first.geometry,first.material,parts.length));
     const parent = first.parent.userData.batchChildren ? first.parent : root;
-    group.name=first.parent.userData.shopHeight?"checkout-shop":"checkout-detail";
+    group.name="checkout-detail";
     parts.forEach((part,i)=>{
       part.updateMatrix();
       if(parent === root) part.parent.updateMatrix();
@@ -295,52 +291,19 @@ export function finishCheckout(root, lanes, tsl = null) {
     });
     parent.add(group);
   }
-  // Paint, enamel and the arcade use instanced geometry in arena coordinates.
+  // Paint, enamel and the town use instanced geometry in arena coordinates.
   function batch(geo,mat,items){
     const mesh=own(new T.InstancedMesh(geo,mat,items.length));
     items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color));});
     root.add(mesh);
     return mesh;
   }
-  const dummy=new T.Object3D(), fronts=[],arcade=[];
-  function part(list,parent,x,y,z,w,h,d,color,tilt=0){
-    dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,0,tilt);dummy.updateMatrix();
+  const dummy=new T.Object3D();
+  function part(list,parent,x,y,z,w,h,d,color,tilt=0,pitch=0){
+    dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(pitch,0,tilt);dummy.updateMatrix();
     list.push([new T.Matrix4().multiplyMatrices(parent.matrix,dummy.matrix),color]);
   }
-  const cream=0xffe4af,red=0xb7293c,gold=0xf6b448,teal=0x206062;
-  for(const [i,shop] of shops.entries()){
-    shop.updateMatrix();
-    const h=shop.userData.shopHeight;
-    part(fronts,shop,0,h+.45,.2,14.4,.22,7.3,teal);
-    if(i%2){
-      for(let j=-2;j<=2;j++){
-        part(fronts,shop,j*1.8,h-1.16,3.42,1.51,1.65,.2,teal);
-        part(fronts,shop,j*1.8,h-1.15,3.55,1.26,1.42,.1,gold);
-        part(fronts,shop,j*1.8,h-1.15,3.62,.085,1.42,.06,cream);
-      }
-    }
-    part(fronts,shop,0,h-2.43,3.61,10,.17,.38,gold);
-    for(const side of [-1,1]){
-      part(fronts,shop,side*5,h-1.13,3.61,.32,2.75,.38,teal);
-      part(fronts,shop,side*5,h-1.13,3.82,.14,2.21,.06,cream);
-    }
-  }
-  const solid=()=>new T.MeshStandardMaterial({map:paint,roughness:.5});
-  batch(new T.BoxGeometry(),solid(),fronts);
-
   const pivot=new T.Object3D();
-  for(let i=0;i<48;i++){
-    pivot.rotation.y=i*Math.PI/24;pivot.updateMatrix();
-    const y=2+4*Math.sin(i*1.73)+2*Math.cos(i*.85);
-    const roof=y-2;
-    const tint=[0x8fb8ac,0xe3b28b,0xc58671,0x7fa19c][i%4];
-    part(arcade,pivot,0,roof/2-7,-119,15.62,14+roof,6,tint);
-    part(arcade,pivot,0,roof+.18,-119,15.7,.42,6.6,cream);
-    if(i%3)part(arcade,pivot,-2,roof+1,-119,6,1.8,4,tint);
-    for(let j=-2;j<=2;j++)part(arcade,pivot,j*2.8,roof-1.9,-115.92,1.52,2.1,.2,j%2?gold:cream);
-  }
-  batch(new T.BoxGeometry(),new T.MeshBasicMaterial({map:paint}),arcade);
-
   // Static bounce along the cream track casing, without a scene light.
   const rails=[];
   for(let i=0;i<4;i++){
@@ -356,15 +319,13 @@ export function finishCheckout(root, lanes, tsl = null) {
     g.addColorStop(0,"#1c1024de");g.addColorStop(.5,"#1c10247a");g.addColorStop(1,"#1c102400");
     c.fillStyle=g;c.fillRect(0,0,128,128);
   });
-  market({shops,part,batch,canvas,paint,shade,economy});
+  const town=market({part,batch,canvas,paint,shade,economy});
   function pool(geo,mat,n) {
     const mesh=own(new T.InstancedMesh(geo,mat,n));
     mesh.frustumCulled=false;mesh.count=0;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     root.add(mesh);return mesh;
   }
   const engine=root.getObjectByName("checkout-engine");
-  const chimney=new T.Vector3();
-  if(shops.length)chimney.set(-4.8,shops[0].userData.shopHeight+4.75,-1).applyMatrix4(shops[0].matrix);
   const steam=pool(new T.IcosahedronGeometry(1,1),new T.MeshBasicMaterial({
     color:0xfff1d3,transparent:true,opacity:.42,depthWrite:false
   }),12);
@@ -394,13 +355,11 @@ export function finishCheckout(root, lanes, tsl = null) {
           dummy.scale.setScalar(size);
           place(steam);
         }
-        if(shops.length){
-          dummy.position.copy(chimney);
-          dummy.position.y+=age*7;
-          dummy.position.x+=age*4;
-          dummy.scale.setScalar(size*1.4);
-          place(steam);
-        }
+        dummy.position.copy(town.chimney);
+        dummy.position.y+=age*7;
+        dummy.position.x+=age*4;
+        dummy.scale.setScalar(size*1.4);
+        place(steam);
       }
       // Keep drifting receipts outside the square, clear of arrows and carts.
       for(let i=0;i<(economy?4:10);i++){
@@ -432,6 +391,7 @@ export function finishCheckout(root, lanes, tsl = null) {
   function frame(offset,now,carts,hits,running){
     const animate=running&&!motion.matches;
     air(now*.001,animate);
+    town.update(now,animate);
     for(let i=0;i<4;i++){
       const {map,relief}=treads[i];
       relief.offset.y=map.offset.y=offset*lanes[i].outward/6;

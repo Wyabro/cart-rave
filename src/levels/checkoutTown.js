@@ -26,14 +26,22 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy}) {
     disc(61,"#ffe4b8"); disc(60.4,"#63757a"); disc(53.6,"#fff0bd");
     disc(53,"#df9666"); disc(51,"#417d76"); disc(39,"#db9c6a");
     disc(37,"#75ac74"); disc(31,"#558975");
+    // Match the four zebra crossings to the bridge centre lines.
     for(let i=0;i<84;i++){
       c.rotate(Math.PI/42);
       c.fillStyle="#ffeca4"; c.fillRect(56.89,-1.1,.22,2.2);
-      if(i%6===0) {
-        c.fillStyle="#fff1d0";
-        for(let j=0;j<7;j++)c.fillRect(53.95+j*.88,-1.7,.46,3.4);
-      }
     }
+    c.rotate(Math.PI/2-.098);
+    for(let i=0;i<4;i++){
+      c.rotate(Math.PI/2);
+      c.fillStyle="#fff1d0";
+      for(let j=0;j<7;j++)c.fillRect(53.95+j*.88,-1.95,.46,3.9);
+      c.fillStyle="#cf936d";
+      c.fillRect(61,-3.25,13,6.5);
+      c.fillStyle="#ffe5bd";
+      for(let j=0;j<6;j++)c.fillRect(61+j*2.13,-3.16,2,6.32);
+    }
+    c.rotate(-Math.PI/2+.098);
     for(let i=0;i<32000;i++){
       const x=(i*153.791)%216-108, y=(i*i*.1371)%216-108;
       c.fillStyle=i%3?"#37314620":"#fff5d840";c.fillRect(x,y,.22,.18);
@@ -133,7 +141,7 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy}) {
   for(let i=0;i<32;i++){
     const a=i*Math.PI/16;
     dummy.position.set(221*Math.sin(a),-19,221*Math.cos(a));
-    dummy.scale.set(43,38+14*Math.sin(i*1.9)+9*Math.cos(i*.47),41);
+    dummy.scale.set(57,33+10*Math.sin(i*1.9)+10*Math.cos(i*.47),48);
     dummy.updateMatrix();
     ridge.setMatrixAt(i,dummy.matrix);
     ridge.setColorAt(i,new T.Color(i%2?0x94bab6:0xabc8bc));
@@ -144,8 +152,8 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy}) {
     .map(([x,y])=>new T.Vector2(x,y));
   const balloonGeo=new T.LatheGeometry(profile,32);
   for(const [i,color] of ["#d13550","#148f91","#f38038","#b9456d"].entries()){
-    const a=i*1.59+.79;
-    const balloon=group(art,124*Math.sin(a),23+5*Math.sin(i*5),124*Math.cos(a),a);
+    const a=[.68,1.97,3.97,5.21][i];
+    const balloon=group(art,124*Math.sin(a),[25,17,28,19][i],124*Math.cos(a),a);
     const cloth=texture(256,128,c=>{
       c.fillStyle="#fff0bc";c.fillRect(0,0,256,128);
       c.fillStyle=color;

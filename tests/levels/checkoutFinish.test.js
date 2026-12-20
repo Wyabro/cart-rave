@@ -18,11 +18,6 @@ function build(tier = "high", tsl = null) {
   const root = new T.Group();
   const lanes = [-1, 1, -1, 1].map(outward => ({ belt: new T.Mesh(), outward }));
   for (const lane of lanes) root.add(lane.belt);
-  for (let i = 0; i < 14; i++) {
-    const shop = new T.Group();
-    shop.userData.shopHeight = 14;
-    root.add(shop);
-  }
   const fx = finishCheckout(root, lanes, tsl);
   const carts = [0, 1, 2, 3].map(slotIndex => ({
     slotIndex, mesh: { position: new T.Vector3(slotIndex, 1, 16) }, body: {},
@@ -96,11 +91,19 @@ describe("Checkout finish", () => {
     "limits ambient effects on %s and stops them on reduced motion or exit", (tier, steam, scraps, dust) => {
       const { root, frame, motion, fx } = build(tier);
       const pools = ["steam", "drift", "dust"].map(name => root.getObjectByName("checkout-" + name));
+      const mill = root.getObjectByName("checkout-mill");
+      expect(root.getObjectByName("checkout-clock")).toBeDefined();
       frame(100);
+      const angle = mill.rotation.z;
+      frame(150);
+      expect(mill.rotation.z).not.toBe(angle);
       // The fixture has a bakery but no train.
       expect(pools.map(mesh => mesh.count)).toEqual([steam, scraps, dust]);
       motion.matches = true;
       frame(200);
+      const parked = mill.rotation.z;
+      frame(250);
+      expect(mill.rotation.z).toBe(parked);
       expect(pools.every(mesh => !mesh.visible && mesh.count === 0)).toBe(true);
       motion.matches = false;
       frame(300, false);
