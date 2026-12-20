@@ -15,7 +15,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { getSharedDracoLoader } from "../loaders/sharedDracoLoader.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { CONFIG } from "../config.js";
-import { playSpillFeedback } from "./spillFeedback.js";
+import { scatterLooseItem } from "./spillScatter.js";
+import { playSpillFeedback, spillVelocity } from "./spillFeedback.js";
 import { GROCERY_DEFINITIONS } from "./groceryDefinitions.js";
 import { publicUrl } from "../utils/publicUrl.js";
 import { peekPendingSpillEventId, recordBasketSpillEvent } from "./basketVisuals.js";
@@ -147,6 +148,7 @@ let worldRef = null;
  *   fadeQuat: THREE.Quaternion,
  *   fadePoseCached: boolean,
  *   hadInitialSync: boolean,
+ *   kickUntil?: number,
  * }>} */
 let pool = [];
 
@@ -1158,8 +1160,6 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
   const modelCount = instancedMeshes.length;
   const modelOrder = buildDeterministicGroceryModelOrder(modelCount, resolvedEventId);
 
-  const impactSpeed = Math.hypot(lvX, lvY, lvZ);
-  const speedBoost = Math.min(impactSpeed / 18, 1.0);
   const ringBaseAngle = Math.random() * Math.PI * 2;
 
   for (let attempt = 0; attempt < safeCount; attempt += 1) {
@@ -1250,11 +1250,7 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
     slot.body.setEnabled(true);
     slot.body.wakeUp();
 
-    // * Radial fountain burst: inherit cart momentum + outward halo + high comedic loft.
-    const outSpeed = (2.6 + Math.random() * 2.8) * (1 + speedBoost * 0.45);
-    const velX = lvX * 0.75 + Math.cos(angle) * outSpeed;
-    const velY = 4.2 + Math.random() * 4.2 + speedBoost * 2.2;
-    const velZ = lvZ * 0.75 + Math.sin(angle) * outSpeed;
+    const { x: velX, y: velY, z: velZ } = spillVelocity(lvX, lvZ, angle);
     slot.body.setLinvel({ x: velX, y: velY, z: velZ }, true);
 
     // * Snappy end-over-end tumble spin for cartons, cans, and baguettes.
@@ -1271,6 +1267,7 @@ export function triggerSpill(cartId, cartPosParam, cartQuatParam, cartLinvelPara
     slot.active = true;
     slot.recycleY = Math.min(-45, posY - 20);
     slot.spawnTimeMs = now;
+    slot.kickUntil = 0;
     slot.baseScale = 0.9 + Math.random() * 0.22;
     slot.cartId = cartId;
     slot.fadeStartMs = now + FADE_DELAY_MS;
@@ -1340,7 +1337,7 @@ export function releaseByCartId(cartId) {
  * @param {number} _dt Frame delta in seconds (unused — Rapier advances on its own).
  * @param {number} now Current time in milliseconds (performance.now()).
  */
-export function update(_dt, now) {
+export function update(_dt, now, scatter = false) {
   if (activeSlotCount <= 0 || instancedMeshes.length === 0 || !worldRef) return;
 
   const dirtyMeshes = _dirtyMeshes;
@@ -1409,6 +1406,11 @@ export function update(_dt, now) {
     } else if (slot.body.isEnabled()) {
       const ageMs = now - slot.spawnTimeMs;
       const popping = ageMs >= 0 && ageMs < SPAWN_POP_MS;
+      if (scatter && slot.hadInitialSync) {
+        const matrix = slot.meshRef.instanceMatrix.array;
+        const offset = slot.meshIndex * 16 + 12;
+        scatterLooseItem(slot, matrix[offset], matrix[offset + 1], matrix[offset + 2], now);
+      }
       // * Skip Rapier WASM reads & GPU uploads for settled sleeping bodies (once pop-in ends).
       if (slot.hadInitialSync && !popping && slot.body.isSleeping?.()) continue;
       // * Active and not fading — copy Rapier transform into instance matrix.

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PerspectiveCamera } from "three";
+import * as animations from "../../src/animations.js";
+import { Object3D, PerspectiveCamera } from "three";
 import { initCameraFollow } from "../../src/camera.js";
 import { contactPresentation } from "../../src/orchestration/simPresentation.js";
 import {
@@ -135,6 +136,17 @@ describe("FEEL-POLISH-1", () => {
     });
   });
 
+  it("resolves a guest T-bone in each cart's local axes without a camera target", () => {
+    const pulse = vi.spyOn(animations, "animateCartImpactSquash").mockReturnValue(null);
+    const a = { mesh: new Object3D(), slotIndex: 1 };
+    const b = { mesh: new Object3D(), slotIndex: 2 };
+    a.mesh.position.x = -2;
+    a.mesh.rotation.y = -Math.PI / 2;
+    orch.squashCartsOnImpact(a, b, 1);
+    expect(pulse).toHaveBeenCalledWith(b.mesh, 1.1, { axis: "x" });
+    expect(pulse).toHaveBeenCalledWith(a.mesh, .6, { axis: "z" });
+  });
+
   describe("2-tier presentation-only hitstop", () => {
     it("arms a 30ms micro-hitstop on heavy boosted rams only", () => {
       // Non-boosted high intensity: no hitstop.
@@ -151,6 +163,19 @@ describe("FEEL-POLISH-1", () => {
       expect(orch.getHitStop().blendUntil).toBe(
         1000 + CONFIG.ramming.fx.heavyHitStopMs + CONFIG.ramming.fx.heavyHitStopBlendMs,
       );
+    });
+
+    it("spaces boosted freezes by 600 ms and lets a KO override the cooldown", () => {
+      orch.triggerLocalRamShake(.9, true);
+      nowMs = 1599;
+      orch.triggerLocalRamShake(.9, true);
+      expect(orch.getHitStop().until).toBe(1030);
+      nowMs = 1600;
+      orch.triggerLocalRamShake(.9, true);
+      expect(orch.getHitStop().until).toBe(1630);
+      nowMs = 1610;
+      orch.onLocalKoConfirm(1);
+      expect(orch.getHitStop().until).toBe(1690);
     });
 
     it("never shortens an active 80ms KO hitstop when a heavy ram fires right after", () => {

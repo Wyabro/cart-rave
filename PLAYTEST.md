@@ -11,6 +11,12 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 **Wave 1** — Play Night Shift Blue Light. Check the spawn, ramp descent, vents and corner hits. Challenge a bot inside the circle and check that it returns after a hit. In Produce Problems, check matches 2 and 5 and the elevator before match 4. Repeat Blue Light with a second PC and compare scores after a host change.
 
+**RAM-SCATTER** — Drive through settled groceries on Cart Rave. Pass close to one side and hop over a second pile. Check that the wheels scatter the loose items without a change in steering or score. In Friends, item positions can differ between screens. Compare the short metal flecks on a regular hit with the lightning on a boosted hit.
+
+**RAM-SPILL** — In Cart Rave Classic, compare a boost hit on the open floor with one at the rim. Check that the sparks clear before the groceries land. An empty basket should not release items. Check the view with a themed basket and in Friends.
+
+**RAM-FX** — In Cart Rave Classic, hit a cart from the side and from behind. Check that the basket flexes briefly along the hit direction. Compare medium and heavy sparks. Boost through a group and check for repeated freezes. Repeat with reduced motion.
+
 **RAM-SKID** — In Cart Rave and The Storerooms, hit a cart from the side and clip its rear corner. Check skid distance, tilt and steering recovery. Repeat near a pit. Compare both screens in Friends for sudden corrections. Check drift hops and boost exits.
 
 **GAME-15** — In Solo, turn and hop at speed. Check for one short dodge and rear wheel sparks. Hold boost through the chime. Release to fire. Repeat with a straight hop. In Friends, repeat after a host change and compare both screens. See [driving checks](docs/planning/drift.md).

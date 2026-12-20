@@ -61,8 +61,8 @@ export function createImpactTrails() {
 
   function sparks(camera, shot, t, low) {
     const { strength, neon, ko } = shot;
-    const total = ko ? 172 : shot.kind === "light" ? 32 : neon ? 52 : 132;
-    const scale = ko ? 1.34 : neon ? 1 : .58 + .96 * strength;
+    const total = ko ? 172 : shot.kind === "light" ? 19 : neon ? 32 : 78;
+    const scale = ko ? 1.34 : neon ? .9 : .52 + .77 * strength;
     const n = Math.ceil(total * (low ? .45 : 1));
     for (let i = 0; i < n; i++) {
       const heat = random(), fast = ko && i % 3 === 0;
@@ -70,7 +70,7 @@ export function createImpactTrails() {
       const dx = (i % 2 ? 1 : -1) * speed * (fast ? 2 + random() * 5 : 7 + random() * 22);
       const dy = speed * (fast ? 14 + random() * 9 : -4 + random() * 18);
       const dz = (random() - .57) * 15;
-      const life = (.26 + random() * .41) * (ko ? 1.34 : 1);
+      const life = (.26 + random() * .41) * (ko ? 1.34 : .77);
       const s = t + .022 - random() ** 3 * (ko ? .15 : .055);
       const w = (.014 + random() ** 3 * .041) * scale;
       const length = (.016 + random() * .033) * (ko ? 1.75 : 1.35);
@@ -127,14 +127,14 @@ export function createImpactTrails() {
   }
 
   function fracture(camera, shot, t, low) {
-    const scale = shot.ko ? 1.72 : 1;
-    for (let i = 0; i < (low ? 14 : 35); i++) {
+    const scale = shot.ko ? 1.72 : .91;
+    for (let i = 0; i < (shot.ko ? (low ? 14 : 35) : (low ? 9 : 22)); i++) {
       const dx = (i % 2 ? 1 : -1) * (5 + random() * 17) * scale;
       const dy = (-3 + random() * 17) * scale, dz = 10 * (random() - .6);
       const size = (.09 + random() ** 2 * .43) * scale;
       const angle = random() * 6.28 + t * (random() * 15 - 7);
       const spin = t * 14 + random() * 6.28;
-      const life = (.29 + random() * .4) * (shot.ko ? 1.35 : 1);
+      const life = (.29 + random() * .4) * (shot.ko ? 1.35 : .74);
       const k = sat((1 - t / life) * 1.45) * shot.strength;
       if (!k || count + 3 > MAX_VERTICES) continue;
       flight(a, shot, dx, dy, dz, t + .036, 3.38, 15);
@@ -149,11 +149,11 @@ export function createImpactTrails() {
       line(camera, b, c, .024, ice, k);
       line(camera, a, b, .017, tint, k);
     }
-    const power = sat(1 - t / (shot.ko ? .41 : .24)) * shot.strength;
+    const power = sat(1 - t / (shot.ko ? .41 : .20)) * shot.strength;
     if (!power) return;
     // Split the bolt every 1/15 second, independently of the render cadence.
     seed ^= Math.floor(t * 15) * 7161;
-    for (let i = 0; i < (shot.ko ? 6 : 4); i++) {
+    for (let i = 0; i < (shot.ko ? 6 : 3); i++) {
       const r = (1.9 + random() * 2.3) * scale * (.66 + .52 * sat(t * 11));
       a.copy(shot.origin).addScaledVector(shot.right, i % 2 ? r : -r).addScaledVector(shot.back, random() * 2);
       a.y += (i < 2 ? 1 : -.5) * r * (.13 + .63 * random());

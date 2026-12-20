@@ -6,7 +6,7 @@ const validSlot = slot => Number.isInteger(slot) && slot >= 0 && slot < 4;
 export function ramCue(intensity, boosted) {
   if (!Number.isFinite(intensity) || intensity < .25) return null;
   if (boosted) return "nitro";
-  // Normalized rams cap at 1 without Nitro. Match emitHeavyRam's threshold.
+  // Normalized rams cap at 1 without Nitro. Only the strongest spark sprays get the heavy cue.
   return intensity >= .8 ? "heavy" : "light";
 }
 

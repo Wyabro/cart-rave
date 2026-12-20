@@ -16,6 +16,7 @@ import {
   boostChargeProgress01,
 } from "./carts/cartThemes.js";
 import { isShatterAnimating, updateShatterEffect } from "./cartShatter.js";
+import { prepareSpillPasses } from "./effects/spillScatter.js";
 import * as GroceryPool from "./effects/groceryPool.js";
 import { updateCargoLoad } from "./cargoLoad.js";
 import { updateBasketVisuals } from "./effects/basketVisuals.js";
@@ -276,8 +277,10 @@ export function updateVisualsAndEffects(deps, frameCtx) {
 
     Effects.updateRamBoostStreaks(now);
 
-    GroceryPool.update(dt, now);
-    updateBasketVisuals(allCarts, dt, now);
+    const scatter = roundState.phase === "running"
+      && prepareSpillPasses(allCarts, now, deps.CONFIG.cart.visualOffset) > 0;
+    GroceryPool.update(dt, now, scatter);
+    updateBasketVisuals(allCarts, dt, now, scatter);
 
     // * Living Cargo — sync cargo-bay fullness (the cart IS the scoreboard), post-spill
     // * restock, top-heavy fullness state, and cargo announcer moments from round scores.

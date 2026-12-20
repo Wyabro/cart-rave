@@ -37,7 +37,8 @@ import {
 } from "../../shared/baskets.js";
 import { GROCERY_DEFINITIONS } from "./groceryDefinitions.js";
 import { raveGltfTuning } from "../stores/cartTuningStore.js";
-import { playSpillFeedback } from "./spillFeedback.js";
+import { scatterLooseItem } from "./spillScatter.js";
+import { playSpillFeedback, spillVelocity } from "./spillFeedback.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 
 /** @type {GLTFLoader | null} */
@@ -170,6 +171,7 @@ let _spillWorldRef = null;
  *   fadeQuat: THREE.Quaternion,
  *   fadePoseCached: boolean,
  *   hadInitialSync: boolean,
+ *   kickUntil?: number,
  *   kinVel: THREE.Vector3,
  *   kinAngVel: THREE.Vector3,
  *   kinFloorY: number,
@@ -1369,7 +1371,6 @@ export function triggerThemedBasketSpill({
   const originY = hasValidPos && pos ? pos.y : poseWrapper.position.y;
   const originZ = hasValidPos && pos ? pos.z : poseWrapper.position.z;
   const impactSpeed = Math.hypot(lvX, lvY, lvZ);
-  const speedBoost = Math.min(impactSpeed / 18, 1.0);
   const ringBaseAngle = Math.random() * Math.PI * 2;
 
   /** @type {BasketSpillDiagItem[]} */
@@ -1423,7 +1424,6 @@ export function triggerThemedBasketSpill({
     const hy = Math.max(0.06, Math.min(0.45, _spillItemSize.y * 0.5));
     const hz = Math.max(0.06, Math.min(0.45, _spillItemSize.z * 0.5));
 
-    // * Radial fountain burst matching GroceryPool: cart momentum + outward halo + comedic loft.
     const ringAngle =
       ringBaseAngle
       + (idx / Math.max(1, itemCount)) * Math.PI * 2
@@ -1432,10 +1432,7 @@ export function triggerThemedBasketSpill({
     const dz = _spillItemCenter.z - originZ;
     const radialAngle = (dx * dx + dz * dz) > 0.0025 ? Math.atan2(dz, dx) : ringAngle;
     const angle = radialAngle + (Math.random() - 0.5) * 0.55;
-    const outSpeed = (2.6 + Math.random() * 2.8) * (1 + speedBoost * 0.45);
-    const velX = lvX * 0.75 + Math.cos(angle) * outSpeed;
-    const velY = 6.4 + Math.random() * 3.2 + speedBoost * 2.2;
-    const velZ = lvZ * 0.75 + Math.sin(angle) * outSpeed;
+    const { x: velX, y: velY, z: velZ } = spillVelocity(lvX, lvZ, angle);
 
     // * Snappy end-over-end tumble spin matching GroceryPool.
     const spinMag = 9 + Math.random() * 6;
@@ -1451,6 +1448,7 @@ export function triggerThemedBasketSpill({
     slot.group = bodyGroup;
     slot.recycleY = Math.min(-45, spawnY - 20);
     slot.spawnTimeMs = now;
+    slot.kickUntil = 0;
     slot.fadeStartMs = now + THEMED_SPILL_FADE_DELAY_MS;
     slot.baseScale = 1;
     slot.fadePoseCached = false;
@@ -1539,7 +1537,7 @@ export function resetBasketSpills() {
  * @param {number} safeDt
  * @param {number} now
  */
-function updateThemedSpillSlots(slots, safeDt, now) {
+function updateThemedSpillSlots(slots, safeDt, now, scatter) {
   for (let i = 0; i < slots.length; i += 1) {
     const slot = slots[i];
     if (!slot.active || !slot.group) continue;
@@ -1582,6 +1580,10 @@ function updateThemedSpillSlots(slots, safeDt, now) {
 
     if (slot.body) {
       if (slot.body.isEnabled()) {
+        if (scatter && slot.hadInitialSync) {
+          const p = slot.group.position;
+          scatterLooseItem(slot, p.x, p.y, p.z, now);
+        }
         if (slot.hadInitialSync && !popping && slot.body.isSleeping?.()) continue;
         const t = slot.body.translation();
         const r = slot.body.rotation();
@@ -1631,7 +1633,7 @@ function updateThemedSpillSlots(slots, safeDt, now) {
  * @param {number} dt Frame delta in seconds.
  * @param {number} now Current timestamp in ms (`performance.now()`).
  */
-export function updateBasketVisuals(allCarts, dt, now) {
+export function updateBasketVisuals(allCarts, dt, now, scatter = false) {
   const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0;
 
   if (Array.isArray(allCarts) && safeDt > 0) {
@@ -1647,10 +1649,10 @@ export function updateBasketVisuals(allCarts, dt, now) {
   if (_activeThemedSpillCount <= 0) return;
 
   if (_themedSpillPool.length > 0) {
-    updateThemedSpillSlots(_themedSpillPool, safeDt, now);
+    updateThemedSpillSlots(_themedSpillPool, safeDt, now, scatter);
   }
   if (_kinematicSpillSlots.length > 0) {
-    updateThemedSpillSlots(_kinematicSpillSlots, safeDt, now);
+    updateThemedSpillSlots(_kinematicSpillSlots, safeDt, now, scatter);
   }
 }
 
