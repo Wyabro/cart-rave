@@ -254,7 +254,31 @@ html:root {
     .hud-boost-label { font-size:clamp(11px,.82vw,22px); letter-spacing:.09em }
     .hud-combo-badge { border:0; border-radius:24px; padding-inline:16px; border-bottom:3px solid var(--hot) }
     .hud-feed-row { border-radius:22px }
-    .hud-status-num { color:var(--hud-live); font-size:clamp(70px,12vw,210px); font-style:italic }
+    .hud-status[data-beat] {
+      --middle:var(--color-magenta);
+      --right:var(--color-magenta);
+      isolation:isolate; text-shadow:none;
+      font:400 clamp(52px,min(9vw,15vh),165px)/1 var(--head);
+      text-align:center; letter-spacing:0; padding:.09em .38em .16em;
+      &::before,&::after {
+        content:""; position:absolute; inset:0;
+        transform:skewX(-9deg); z-index:-1; background:var(--paper);
+      }
+      &::after {
+        inset:auto .09em 0 -.09em; height:.065em;
+        background:linear-gradient(90deg,var(--color-magenta) 31%,transparent 31% 34.5%,
+          var(--middle) 34.5% 65.5%,transparent 65.5% 69%,var(--right) 69%);
+      }
+      &[data-beat="2"],&[data-beat="1"] { --right:#ffffff30 }
+      &[data-beat="1"] { --middle:#ffffff30 }
+      &[data-beat="go"] {
+        padding:.1em .34em;
+        &::before { background:var(--color-cyan) }
+        &::after { display:none }
+      }
+      .hud-status-num { font:inherit; width:.75em; color:inherit; text-shadow:none }
+      .hud-status-kicker { display:none }
+    }
     .hud-status-kicker { color:var(--hud-white) }
     .gary-hud { border-radius:24px 5px; border:0; border-bottom:4px solid var(--accent); padding:.6em 1em }
     @media(max-width:1170px) {

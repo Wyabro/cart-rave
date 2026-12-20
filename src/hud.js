@@ -683,13 +683,12 @@ function stampInBanner(el) {
 function stampBannerOnce(key) {
   if (key === _lastBannerKey) return;
   _lastBannerKey = key;
-  stampInBanner(elements.status);
+  // Countdown motion comes from the beat selectors alone.
+  if (!elements.status.dataset.beat && key !== "ready-hold") stampInBanner(elements.status);
 }
 
 /**
- * CAM-READY-1: stamp GET READY (kicker only) during the solo 2s flyover hold so
- * the pre-roll is not dead air. Hands off to countdown digits via a different
- * banner key (`count-n`) — no double-stamp mess.
+ * Show GET READY during the flyover if the arena title is absent.
  * @returns {void}
  */
 export function showReadyHold() {
@@ -792,8 +791,6 @@ function updateStatus(roundState) {
   }
   _prevRoundPhase = roundPhase;
 
-  // * GO! is the round's celebration beat — the only status that earns glow.
-  elements.status?.classList.toggle("is-celebration", Date.now() < _goUntilMs);
   // * Clear any leftover inline animation up front so the Sudden Death / Match Point
   // * pulses (set in their branches below) can't bleed onto the next round's podium /
   // * countdown / GO! banner. Those branches re-stamp the same animation-name each
@@ -806,7 +803,7 @@ function updateStatus(roundState) {
   }
   if (Date.now() < _goUntilMs) {
     setHudDisplay(elements.status, "block", "status");
-    elements.status.style.color = "var(--color-yellow)";
+    elements.status.style.color = "var(--paper)";
     elements.status.textContent = "GO!";
     elements.status.dataset.beat = "go";
     stampBannerOnce("go");
@@ -832,10 +829,7 @@ function updateStatus(roundState) {
     const digitMs = countdownMs / 3;
     const n = clampInt(Math.ceil(remainingMs / digitMs), 1, 3);
     setHudDisplay(elements.status, "block", "status");
-    // * Digits alternate the brand magenta/cyan accents as they stamp in.
-    elements.status.style.color = n % 2 === 0 ? "var(--color-cyan)" : "var(--color-magenta)";
-    // * The digit is the hero: a small GET READY kicker rides above a big number
-    // * (both stamp in together — the animation below targets the whole banner).
+    elements.status.style.color = "var(--ink)";
     // * Rebuilt only when the digit changes; other phases wipe this via textContent.
     const numEl = elements.status.querySelector(".hud-status-num");
     if (!numEl || numEl.textContent !== String(n)) {
@@ -855,7 +849,6 @@ function updateStatus(roundState) {
     }
     const beat = classifyCountdownBeat(`count-${n}`);
     if (beat) elements.status.dataset.beat = beat;
-    // * Each digit stamps in with the shared axis punch (keyed per digit).
     stampBannerOnce(`count-${n}`);
   } else if (roundPhase === "podium") {
     setHudDisplay(elements.status, "none", "status");
@@ -3875,7 +3868,7 @@ export function hideGameplayElements() {
   setHudDisplay(elements.status, "none", "status");
   if (elements.status) {
     elements.status.textContent = "";
-    elements.status.classList.remove("hud-status--mp", "is-celebration");
+    elements.status.classList.remove("hud-status--mp");
     delete elements.status.dataset.beat;
     elements.status.style.animation = "";
   }

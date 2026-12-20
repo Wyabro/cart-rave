@@ -12,7 +12,10 @@ it.each([
 ])("shows the %s title once, clears it before 3, then restores labels at GO", (levelId, name) => {
   const intro = { levelId, time: 0.6 };
   updateArenaIntroTitle(intro, true);
-  expect(card().querySelector("strong").textContent).toBe(name);
+  expect(card().querySelector("strong").textContent).toBe(name.toUpperCase());
+  expect(card().querySelectorAll(".cr-load__title-line")).toHaveLength(2);
+  expect(card().querySelector(".cr-load__meta").textContent).toMatch(/^AISLE 0[1-6]$/);
+  expect(card().querySelector("svg")).toBeNull();
   expect(card().style.opacity).toBe("1");
   expect(card().style.transform).toBe("none");
   intro.time = 2;

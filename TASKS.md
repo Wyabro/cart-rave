@@ -8,6 +8,8 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 ### Current work
 
+**UI-30 · Review · Codex.** Shared loading and flyover titles in `src/ui`, single countdown animation in `src/hud.js` and HUD styles. Camera, clock and cues unchanged. Build, QA, six title cases and Solo captures in `.diag-captures/pass/` (1440×900 and 844×390 touch with reduced motion). Self-review only. Wyatt to review [round start](PLAYTEST.md#ui-30--round-start) on `codex/ui30-round-start` before merge.
+
 **UI-29 · Review · Codex.** Wyatt approved the [menus, gameplay overlays and controller navigation](docs/planning/ui-consistency.md). Local `cart-clash` combines `d857cc23` and `cab1441e`. Build, 3,721 tests and both replay checks passed. [Device checks](PLAYTEST.md#ui-29--consistency) and independent review remain open.
 
 **UI-28 · Review · Codex.** Wyatt approved the [magenta and cyan menus, arena images and opening](docs/planning/identity-pass.md#local-integration). Local `cart-clash` integrates `6f3fd99a` with the Solo trials. Build, 3,712 tests, replay checks and local Electron input checks passed. [Device checks](PLAYTEST.md#ui-28--menus-and-desktop-opening) and independent review remain open.
