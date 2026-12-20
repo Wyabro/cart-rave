@@ -83,6 +83,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| MENU-LIFE | Codex | Review | Wyatt approved 6d58e3f0. Merged cartPreview.js gestures and cartPreviewShowroom tests with the live menu. Codex self-review in Chrome at 1440×900 (.diag-captures/merged-cart0.jpg). Build and QA passed locally, 3,655 tests and replay checks. Independent review open. |
 | REPLAY-02 | Codex | Review | [Chrome replay startup](docs/planning/presentation-integration.md#replay-02). Solo, NPC, local Friends, concurrent playback and QA passed. Separate review open. |
 | REV-20 | Codex | Review | [Review fixes and checks](docs/planning/presentation-integration.md#rev-20). QA passed. Browser replay passed in REPLAY-02. Independent review of fixes and human checks remain open. |
 | PRES-028 | Codex | Review | [Presentation integration and evidence](docs/planning/presentation-integration.md). Codex self-review. Build index-Cm3tMDq5.js and full QA passed (3,649 tests, 354 files, replays and health). Red Rock benchmarks, Break Room captures, Sundial and Red Rock drives, Match 4 and staged Gary phases. UI prototypes excluded. Wyatt checks [session H](PLAYTEST.md#h--shift-cups). Independent review remains open. |

@@ -3,6 +3,39 @@ import * as THREE from "three";
 import { CartPreview } from "../../src/ui/cartPreview.js";
 
 describe("CartPreview showroom feint", () => {
+  it("keeps pointer control through mirrored glances, two nods and a weight shift", () => {
+    const preview = new CartPreview();
+    preview.cartGroup = new THREE.Group();
+    preview.cartGroup.position.set(1, 2, 3);
+    preview._captureShowroomRestPosition(preview.cartGroup);
+    preview.setHeroPose();
+    preview.setPointerParallax(1, -1);
+    preview._advancePointerParallax(1);
+    const rest = preview.cartGroup.rotation.clone();
+    const sample = (ms) => {
+      expect(preview.applyShowroomFeint(ms)).toBe(false);
+      expect(preview.cartGroup.position.toArray()).toEqual([1, 2, 3]);
+      return preview.cartGroup.rotation.clone();
+    };
+    const glance = sample(1950);
+    expect(glance.y).toBeGreaterThan(rest.y);
+    expect(preview._showroomCameraPush).toBeGreaterThan(0);
+    expect(sample(3200)).toEqual(rest);
+    const first = sample(5190);
+    expect(first.y).toBe(rest.y);
+    expect(sample(5520)).toEqual(rest);
+    const second = sample(5750);
+    expect(second.x).toBeGreaterThan(rest.x);
+    expect(second.x).toBeLessThan(first.x);
+    expect(sample(13800).y).toBeLessThan(rest.y);
+    expect(sample(14700).y).toBeGreaterThan(rest.y);
+    expect(sample(16000)).toEqual(rest);
+    expect(sample(17950).y - rest.y).toBeCloseTo(rest.y - glance.y);
+    preview.resetShowroomFeint();
+    expect(preview.cartGroup.rotation.equals(rest)).toBe(true);
+    expect(preview._showroomCameraPush).toBe(0);
+  });
+
   it("returns exactly to the named hero pose at the end of its deterministic cycle", () => {
     const preview = new CartPreview();
     preview.cartGroup = new THREE.Group();
