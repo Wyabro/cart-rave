@@ -195,6 +195,8 @@ function createRamBoostStreakMaterial(isCore) {
     blending: THREE.AdditiveBlending,
     // * Shell is thin; both sides so camera angles don't lose the filament.
     side: THREE.DoubleSide,
+    // Additive streaks keep both faces without a separate back-face draw.
+    forceSinglePass: true,
     uniforms: {
       uColor: { value: new THREE.Color(1, 1, 1) },
       uOpacity: { value: 1 },
@@ -334,6 +336,25 @@ export function installRamStreakProgramWarmup(scene) {
   group.add(new THREE.Mesh(geo, createRamBoostStreakMaterial(false)));
   _ramStreakWarmupGroup = group;
   scene.add(group);
+}
+
+/**
+ * WebGPU also binds resources per mesh and camera. Warm the actual pool
+ * during the hidden Night Shift render, then detach it before play.
+ * @param {THREE.Scene} scene
+ */
+export function prepareReflectedStreaks(scene) {
+  const group = _ramStreakWarmupGroup;
+  if (!group || group.parent !== scene || sceneRef !== scene || !ramBoostConfig?.enabled) return;
+  // Cover simultaneous opening boosts without changing the live streak cap.
+  const count = Math.min(32, ramBoostConfig.streakMaxActive ?? 150);
+  if (ramBoostStreaks.length || count <= 0) return;
+  while (ramBoostStreakFreeList.length < count) ramBoostStreakFreeList.push(buildStreakEntry());
+  const entries = ramBoostStreakFreeList.slice(-count);
+  for (const entry of entries) group.add(entry.group);
+  return () => {
+    for (const entry of entries) group.remove(entry.group);
+  };
 }
 
 /**

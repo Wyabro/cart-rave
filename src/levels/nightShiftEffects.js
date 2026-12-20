@@ -68,10 +68,43 @@ function windows(scene, time, tsl) {
   return group;
 }
 
+// Only the main view sees the underside of the roof and the city below it.
+// Keep the skyline, lights and moving carts in both views.
+function nightMirrorPass(root) {
+  const below = [];
+  root.traverse(object => {
+    if (object.userData.belowNightDeck ||
+        object.name === "night-shift-street-grid" ||
+        object.name === "night-shift-street-traffic" ||
+        object.name === "night-shift-tower-shell" ||
+        object.name === "night-shift-tower-structure") below.push(object);
+  });
+  const hidden = [];
+  return (scene, render) => {
+    const autoUpdate = scene.matrixWorldAutoUpdate;
+    try {
+      // The outer render already updated the world. The reflection camera
+      // still updates its own matrices.
+      scene.matrixWorldAutoUpdate = false;
+      for (const object of below) {
+        if (!object.visible) continue;
+        hidden.push(object);
+        object.visible = false;
+      }
+      return render();
+    } finally {
+      for (const object of hidden) object.visible = true;
+      hidden.length = 0;
+      scene.matrixWorldAutoUpdate = autoUpdate;
+    }
+  };
+}
+
 // A slightly rippled, broken reflection in damp patches on the flat roof only.
-function wetDeck(tsl) {
+function wetDeck(tsl, root) {
+  const pass = nightMirrorPass(root);
   const geometry = new T.PlaneGeometry(71.8,71.8);
-  if (tsl) return tsl.createNightDeck(geometry);
+  if (tsl) return tsl.createNightDeck(geometry, pass);
   const base=/** @type {any} */ (Reflector).ReflectorShader;
   const shader={...base,
     vertexShader:base.vertexShader.replace("void main()", "varying vec2 deck; void main()")
@@ -100,6 +133,9 @@ function wetDeck(tsl) {
   mirror.position.y=.014;
   Object.assign(mirror.material,{transparent:true,depthWrite:false,blending:T.AdditiveBlending});
   mirror.renderOrder=2;
+  const render = mirror.onBeforeRender.bind(mirror);
+  mirror.onBeforeRender = (renderer, scene, camera, geo, material, group) =>
+    pass(scene, () => render(renderer, scene, camera, geo, material, group));
   return mirror;
 }
 
@@ -279,7 +315,7 @@ export function createNightShiftEffects(root, plan) {
       atmosphere.group.visible = rooms.visible && !reduced;
       if (!knobs.reflector) releaseDeck();
       else if (!deck) {
-        deck = wetDeck(tsl);
+        deck = wetDeck(tsl, root);
         deck.name = "night-shift-reflection";
         root.add(deck);
       }

@@ -82,3 +82,66 @@ it("leaves a visible gap between the italic words on the marquee", () => {
   expect((left - right) * ctx.scale.mock.calls[0][0]).toBeGreaterThan(60);
   effects.dispose();
 });
+
+it("skips only below-deck geometry and restores visibility after a failed reflection", () => {
+  const { effects, root, get } = setup();
+  effects.applyQualityTier({ skyExtras: true, reflector: false });
+  const streets = new T.Group();
+  streets.name = "night-shift-street-grid";
+  const tower = new T.Group();
+  tower.name = "night-shift-tower-shell";
+  tower.visible = false;
+  const slab = new T.Group();
+  slab.userData.belowNightDeck = true;
+  root.add(streets, tower, slab);
+  effects.applyQualityTier({ skyExtras: true, reflector: true });
+  const scene = root.parent;
+  const camera = new T.PerspectiveCamera();
+  camera.position.y = 5;
+  camera.updateMatrixWorld();
+  scene.updateMatrixWorld();
+  const renderer = {
+    getRenderTarget() {
+      expect(scene.matrixWorldAutoUpdate).toBe(false);
+      expect(streets.visible).toBe(false);
+      expect(tower.visible).toBe(false);
+      expect(slab.visible).toBe(false);
+      expect(get("skyline-core").visible).toBe(true);
+      throw new Error("test reflection");
+    },
+  };
+  expect(() => get("reflection").onBeforeRender(renderer, scene, camera)).toThrow("test reflection");
+  expect(streets.visible).toBe(true);
+  expect(tower.visible).toBe(false);
+  expect(slab.visible).toBe(true);
+  expect(scene.matrixWorldAutoUpdate).toBe(true);
+  effects.dispose();
+});
+
+it("warms real boost trails within the pool cap without emitting a trail", async () => {
+  const fx = await import("../../src/effects/ramBoostStreaks.js");
+  const scene = new T.Scene();
+  fx.initRamBoostStreaks(scene, {
+    enabled: true, streakMaxActive: 2, streakSpawnRatePerSec: 10,
+    streakDurationSec: 0.25, streakLengthMeters: 1, streakSecondaryChance: 0,
+  });
+  fx.installRamStreakProgramWarmup(scene);
+  const anchor = scene.getObjectByName("ramStreakProgramWarmup");
+  const finish = fx.prepareReflectedStreaks(scene);
+  const groups = anchor.children.filter(child => child.isGroup);
+  expect(groups).toHaveLength(2);
+  expect(fx.getRamBoostStreaks()).toHaveLength(0);
+  finish();
+  expect(groups.every(g => g.parent === null)).toBe(true);
+  const cart = {
+    mesh: new T.Group(), cartColor: 0xff40df, ramBoostActiveUntilMs: 1000,
+    body: { rotation: () => new T.Quaternion(), translation: () => new T.Vector3() },
+  };
+  fx.tickRamBoostStreakSpawners([cart], 100, 0.1);
+  const [live] = fx.getRamBoostStreaks();
+  expect(groups).toContain(live.group);
+  expect(live.group.parent).toBe(scene);
+  expect(live.coreMat.forceSinglePass && live.glowMat.forceSinglePass).toBe(true);
+  expect(fx.prepareReflectedStreaks(scene)).toBeUndefined();
+  fx.initRamBoostStreaks(scene, null);
+});
