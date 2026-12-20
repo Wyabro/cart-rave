@@ -491,19 +491,34 @@ function buildCrowdCartSilhouetteGeometry(refBox) {
   sides(front, nose, pair(0.5, -0.46, 1.04), pair(0.615, 0.705, frontZ));
   sides(back, nose, pair(0.61, -0.36, 1.04), pair(0.61, -0.36, -0.9));
 
+  // A few wide openings stay legible at seating distance. Match the
+  // taper of the posts instead of adding a full wire grid.
+  for (const z of [-0.43, 0.05, 0.53]) {
+    const headZ = z * 1.14;
+    sides(pair(0.61, -0.39, z), pair(0.61, -0.39, z + 0.055),
+      pair(0.72, 0.63, headZ + 0.055), pair(0.72, 0.63, headZ));
+  }
+  sides(pair(0.665, 0.07, -0.93), pair(0.665, 0.07, 1.09),
+    pair(0.67, 0.13, 1.09), pair(0.67, 0.13, -0.93));
+  across(pair(0.66, 0.07, 1.116), pair(0.67, 0.13, 1.125));
+  sides(pair(0.17, -0.46, 1.04), pair(0.23, -0.46, 1.04),
+    pair(0.26, 0.62, 1.195), pair(0.2, 0.62, 1.195));
+
   // Fold the casters around the tray corners to keep them visible end-on.
   const axleBack = pair(0.62, -0.77, -1.07);
   const axleFront = pair(0.62, -0.77, 1.07);
   across(axleBack, axleFront);
   sides(axleBack, axleFront, pair(0.62, -0.85, 1.07), pair(0.62, -0.85, -1.07));
   for (const [sign, axle, pan] of [[-1, axleBack, back], [1, axleFront, nose]]) {
-    const hub = pair(0.45, -0.77, sign * 0.73);
-    const foot = pair(0.62, -1.11, sign * 1.07);
-    sides(axle, hub, pair(0.45, -1.11, sign * 0.73), foot);
-    const inner = pair(0.45, -1.11, sign * 1.07);
-    indices.push(axle, foot, inner, axle + 1, foot + 1, inner + 1);
-    const brace = pair(0.61, -0.46, sign * 0.74);
-    indices.push(pan, brace, hub, pan + 1, brace + 1, hub + 1);
+    const hub = pair(0.53, -0.77, sign * 0.73);
+    const outer = pair(0.62, -1.02, sign * 1.07);
+    const heel = pair(0.61, -1.11, sign * 0.98);
+    const toe = pair(0.54, -1.11, sign * 0.82);
+    const inner = pair(0.53, -1.02, sign * 0.73);
+    sides(axle, hub, inner, outer);
+    sides(outer, inner, toe, heel);
+    sides(axle, outer, pair(0.48, -1.02, sign * 1.07), pair(0.48, -0.77, sign * 1.07));
+    sides(pan, pair(0.61, -0.46, sign * 0.78), pair(0.53, -0.77, sign * 0.61), hub);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));

@@ -36,9 +36,20 @@ export function unregisterMirrorExclude(obj) {
   if (idx !== -1) mirrorExcludeRoots.splice(idx, 1);
 }
 
-/** Clears the exclude list (fresh Classic rave build). */
-export function clearMirrorExcludes() {
-  mirrorExcludeRoots.length = 0;
+/**
+ * The arena can register the shaft and label before the stadium loads.
+ * @param {import("three").Scene} [keepScene] Retain live roots in this scene.
+ */
+export function clearMirrorExcludes(keepScene) {
+  let kept = 0;
+  if (keepScene) {
+    for (const root of mirrorExcludeRoots) {
+      let node = root;
+      while (node.parent && node !== keepScene) node = node.parent;
+      if (node === keepScene) mirrorExcludeRoots[kept++] = root;
+    }
+  }
+  mirrorExcludeRoots.length = kept;
 }
 
 /** @returns {number} */
@@ -57,9 +68,10 @@ export function getMirrorExcludeRoots() {
  * Carts, booths, stage, and the record stay visible in the mirror.
  *
  * @param {import("three").Mesh & { onBeforeRender?: Function, isReflector?: boolean }} reflector
+ * @param {{begin: () => void, end: () => void}} [cartReflections]
  * @returns {import("three").Mesh & { onBeforeRender?: Function, isReflector?: boolean }}
  */
-export function installCheapMirrorPass(reflector) {
+export function installCheapMirrorPass(reflector, cartReflections) {
   if (!reflector || typeof reflector.onBeforeRender !== "function") return reflector;
 
   const baseOnBeforeRender = reflector.onBeforeRender.bind(reflector);
@@ -75,8 +87,10 @@ export function installCheapMirrorPass(reflector) {
     }
 
     try {
+      cartReflections?.begin();
       baseOnBeforeRender(renderer, scene, camera);
     } finally {
+      cartReflections?.end();
       for (let i = 0; i < hidden.length; i += 1) {
         hidden[i].visible = true;
       }

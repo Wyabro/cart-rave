@@ -9,9 +9,10 @@ vi.mock("three/tsl", async (original) => {
 });
 
 it("upgrades the existing WebGPU reflection target without rebuilding the material", () => {
+  const cartReflections = { begin: vi.fn(), end: vi.fn() };
   const excluded = { visible: true };
   const mesh = createRecordReflectorTsl(new RingGeometry(), {
-    textureSize: 256, colorHex: 0x111111, yOffset: 0, getExcludeRoots: () => [excluded],
+    textureSize: 256, colorHex: 0x111111, yOffset: 0, getExcludeRoots: () => [excluded], cartReflections,
   });
   const node = reflector.mock.results.at(-1).value;
   expect(node.reflector.resolutionScale).toBe(0.5);
@@ -27,6 +28,8 @@ it("upgrades the existing WebGPU reflection target without rebuilding the materi
   // Verify the wrapped updateBefore runs cleanly and restores visibility on throw.
   expect(() => node.reflector.updateBefore({ renderer: { getRenderTarget: () => null } })).toThrow();
   expect(excluded.visible).toBe(true);
+  expect(cartReflections.begin).toHaveBeenCalledOnce();
+  expect(cartReflections.end).toHaveBeenCalledOnce();
 
   mesh.dispose();
   mesh.material.dispose();

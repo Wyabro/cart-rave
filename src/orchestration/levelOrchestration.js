@@ -382,7 +382,7 @@ export function createLevelOrchestration(deps) {
     }
 
     if (wantRaveExtras && !raveShellInitialized) {
-      clearMirrorExcludes();
+      clearMirrorExcludes(scene);
       Effects.initCrowd(scene, CART_COLORS, pitInnerRadius);
       Effects.initStage(scene, pitInnerRadius, CART_COLORS);
       raveShellInitialized = true;

@@ -12,6 +12,7 @@ import { sampleArenaReactive } from "./arenaReactiveLights.js";
 import { vinylWaveRadius } from "../effects/beatClock.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { mergeStaticMeshesByMaterial } from "../utils/mergeStaticMeshes.js";
+import { createRecordCartReflections } from "./recordCartReflections.js";
 import { installCheapMirrorPass, registerMirrorExclude, unregisterMirrorExclude, getMirrorExcludeRoots } from "../utils/cheapMirror.js";
 import { getDebugParams, applySceneAblation } from "../utils/debugParams.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
@@ -1281,7 +1282,7 @@ export function buildDancefloorRaveDecor(recordMesh, config, surfaceLocalY) {
   const raceRadii = [14.2, 22.6];
   const raceRingColors = [0xff2bd6, 0x22e6ff];
   for (let i = 0; i < raceRadii.length; i += 1) {
-    const geo = new THREE.TorusGeometry(raceRadii[i], 0.038, 10, 96);
+    const geo = new THREE.TorusGeometry(raceRadii[i], 0.038, 6, 96);
     geos.push(geo);
     const mat = new THREE.MeshBasicMaterial({
       color: raceRingColors[i % 2],
@@ -1304,8 +1305,8 @@ export function buildDancefloorRaveDecor(recordMesh, config, surfaceLocalY) {
 
   // --- Dance circle around the label (double ring) ---
   {
-    const innerGeo = new THREE.TorusGeometry(8.15, 0.06, 10, 64);
-    const outerGeo = new THREE.TorusGeometry(8.55, 0.035, 10, 64);
+    const innerGeo = new THREE.TorusGeometry(8.15, 0.06, 6, 64);
+    const outerGeo = new THREE.TorusGeometry(8.55, 0.035, 6, 64);
     geos.push(innerGeo, outerGeo);
     const matA = new THREE.MeshBasicMaterial({
       color: 0xff2bd6,
@@ -1546,8 +1547,11 @@ function buildTrussParCanGeometry() {
   barrel.rotateX(Math.PI * 0.42);
   barrel.translate(0, 0.36, -0.04);
   parts.push(barrel);
-  const bezel = new THREE.TorusGeometry(0.18, 0.032, 8, 16);
-  bezel.rotateX(-Math.PI * 0.08);
+  // The lip faces the floor. Its back is buried in the barrel.
+  const bezel = new THREE.LatheGeometry([
+    [0.212, 0], [0.201, 0.027], [0.16, 0.027], [0.148, 0],
+  ].map(([r, y]) => new THREE.Vector2(r, y)), 14);
+  bezel.rotateX(-Math.PI * 0.58);
   bezel.translate(0, 0.31, -0.24);
   parts.push(bezel);
   const merged = BufferGeometryUtils.mergeGeometries(parts, false);
@@ -1816,7 +1820,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     clearcoat: 0.45,
     clearcoatRoughness: 0.22,
   });
-  const knobGeo = new THREE.CylinderGeometry(0.036, 0.044, 0.065, 10);
+  const knobGeo = new THREE.CylinderGeometry(0.036, 0.044, 0.065, 6);
   const faderCapGeo = new THREE.BoxGeometry(0.06, 0.035, 0.09);
   const knobMat = createPhysicalMaterial({
     color: 0xbcc2d8,
@@ -1838,8 +1842,8 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
   const bumperGeo = new THREE.BoxGeometry(0.34, B.platformThickness + 0.14, 0.34);
   const spkCornerGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
   const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
-  // * 16 radial segments — smoother neon tubes under bloom; shared geo so cost is free.
-  const UNIT_CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
+  // Eight sides keep the thin neon tubes round under bloom.
+  const UNIT_CYL = new THREE.CylinderGeometry(1, 1, 1, 8);
 
   /**
    * Caps emissive intensity for high-luma booth hues. Rec.709 (and UnrealBloom's
@@ -2300,7 +2304,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
       boothGroup.add(parCan);
 
       const lens = new THREE.Mesh(trussLensGeo, trussLightMats[i]);
-      lens.position.set(tx, trussBaseY + TRUSS_HEIGHT + 0.31, tz - 0.23);
+      lens.position.set(tx, trussBaseY + TRUSS_HEIGHT + 0.31, tz - 0.24);
       boothGroup.add(lens);
       boothNeonMeshes.push(lens);
     }
@@ -2824,6 +2828,7 @@ export async function initArena(scene, world, config, options = {}) {
   const waveEnabled = !(import.meta.env.DEV && typeof location !== "undefined" &&
     new URLSearchParams(location.search).get("beatWave") === "0");
 
+  const cartReflections = createRecordCartReflections(scene);
   function createRecordReflector(textureSize) {
     const geo = new THREE.RingGeometry(
       config.record.innerRadius,
@@ -2842,6 +2847,7 @@ export async function initArena(scene, world, config, options = {}) {
         vinylGain,
         yOffset: reflectorYOffset,
         getExcludeRoots: getMirrorExcludeRoots,
+        cartReflections,
       })));
     }
     const reflector = new Reflector(geo, {
@@ -2880,7 +2886,7 @@ export async function initArena(scene, world, config, options = {}) {
     reflector.renderOrder = 0;
     reflector.userData._cartRaveTextureSize = textureSize;
     // * Cart-first mirror: hide crowd/stadium/lasers for this pass only (no frame skip).
-    installCheapMirrorPass(reflector);
+    installCheapMirrorPass(reflector, cartReflections);
     return reflector;
   }
 
@@ -3651,7 +3657,7 @@ export async function initArena(scene, world, config, options = {}) {
     const ringBeamParts = [];
     for (let i = 0; i < ringBeamWorldYs.length; i += 1) {
       const tube = Math.max(0.11, 0.23 - i * 0.02);
-      const rg = new THREE.TorusGeometry(pitInnerRadius - 0.2, tube, 10, 72);
+      const rg = new THREE.TorusGeometry(pitInnerRadius - 0.2, tube, 6, 72);
       rg.rotateX(Math.PI / 2);
       rg.translate(0, worldToLocalY(ringBeamWorldYs[i]), 0);
       ringBeamParts.push(rg);
@@ -3986,6 +3992,7 @@ export async function initArena(scene, world, config, options = {}) {
 
   function dispose() {
     getWebGpuUltraFx()?.disposeCartRaveUltraFx();
+    cartReflections.dispose();
     unregisterMirrorExclude(recordLabelMesh);
     unregisterMirrorExclude(spindleRingMesh);
     unregisterMirrorExclude(pitWall);

@@ -67,4 +67,19 @@ describe("cheapMirror (cart-first, no skip)", () => {
     unregisterMirrorExclude(b);
     expect(getMirrorExcludeCount()).toBe(0);
   });
+
+  it("keeps live shaft and label exclusions when the crowd loads after the arena", () => {
+    const scene = new THREE.Scene();
+    const record = new THREE.Group();
+    const label = new THREE.Group();
+    record.add(label);
+    scene.add(record);
+    const prior = new THREE.Group();
+    registerMirrorExclude(prior);
+    registerMirrorExclude(label);
+    clearMirrorExcludes(scene);
+    expect(getMirrorExcludeCount()).toBe(1);
+    unregisterMirrorExclude(label);
+    expect(getMirrorExcludeCount()).toBe(0);
+  });
 });

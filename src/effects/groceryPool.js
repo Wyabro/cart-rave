@@ -485,6 +485,7 @@ async function buildPool(scene, world) {
     material.userData = { ...material.userData, isSharedMaterial: true };
     const cargoMat = material.clone();
     cargoMat.userData = { ...cargoMat.userData, isSharedMaterial: true };
+    geometry.userData.groceryName = def.name;
     loadedGeometries.push(geometry);
     loadedMaterials.push(cargoMat);
 

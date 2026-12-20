@@ -585,7 +585,11 @@ export function initStage(scene, pitInnerRadius, cartColors) {
   const subH = 1.85;
   const subGeo = new THREE.BoxGeometry(1.85, subH, 1.8);
   const subGrilleGeo = new THREE.PlaneGeometry(1.62, subH - 0.24);
-  const subPortGeo = new THREE.TorusGeometry(0.42, 0.07, 8, 18);
+  // A raised rolled lip runs back into the grille. No hidden rear half.
+  const subPortGeo = new THREE.LatheGeometry([
+    [0.49, -0.03], [0.465, 0.045], [0.42, 0.07], [0.365, 0.045], [0.35, -0.03],
+  ].map(([r, y]) => new THREE.Vector2(r, y)), 18);
+  subPortGeo.rotateX(Math.PI / 2);
   for (const sx of subPositions) {
     for (let row = 0; row < 2; row += 1) {
       const sy = DECK_TOP_Y + subH * 0.5 + row * (subH + 0.04);
@@ -676,7 +680,7 @@ export function initStage(scene, pitInnerRadius, cartColors) {
     const torso = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.25, 0.48), stageSpeakerMat);
     torso.position.set(0, djY + 1.25, 0.95);
     stageGroup.add(torso);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), stageSpeakerMat);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 7), stageSpeakerMat);
     head.position.set(0, djY + 2.15, 0.95);
     stageGroup.add(head);
     // * Glowing neon visor shades + oversized DJ headphones.
@@ -684,7 +688,7 @@ export function initStage(scene, pitInnerRadius, cartColors) {
     visor.position.set(0, djY + 2.18, 1.28);
     stageGroup.add(visor);
     for (const hx of [-0.42, 0.42]) {
-      const earCup = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.14, 12), neonCyanMat);
+      const earCup = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.14, 8), neonCyanMat);
       earCup.rotation.z = Math.PI / 2;
       earCup.position.set(hx, djY + 2.16, 0.95);
       stageGroup.add(earCup);

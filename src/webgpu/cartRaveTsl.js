@@ -757,6 +757,7 @@ export function createFanCardBeatTsl(map, crowdBeatPhase, crowdBeatAmp) {
  *   yOffset: number,
  *   vinylGain?: number,
  *   getExcludeRoots: () => THREE.Object3D[],
+ *   cartReflections?: {begin: () => void, end: () => void},
  * }} opts
  */
 export function createRecordReflectorTsl(geo, opts) {
@@ -822,8 +823,10 @@ export function createRecordReflectorTsl(geo, opts) {
         hidden.push(root);
       }
       try {
+        opts.cartReflections?.begin();
         return baseUpdateBefore(frame);
       } finally {
+        opts.cartReflections?.end();
         for (let i = 0; i < hidden.length; i += 1) {
           hidden[i].visible = true;
         }
