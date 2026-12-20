@@ -63,17 +63,18 @@ export function createBreakRoomView(canvas, progress, actions) {
   const equipment = loadPlayerCustomization();
   let drive = createBreakRoomDrive(scene, progress);
   let player, gary, env;
+  let driveSession = 0;
   let driving = false, disposed = false, loadingGary = false;
   let selected = "clock", elapsed = 0, raf = 0, message = "";
   let width = 0, height = 0, activeButton = false;
   const pose = { x: 0, y: 4.1, z: 10.5, tx: 0, ty: 1.25, tz: -2.5, fov: 46 };
 
-  async function loadCart(id) {
+  async function loadCart(id, session = driveSession) {
     const look = id === "player" ? equipment : {
       hex: CART_COLORS.green.hex, pattern: "classic", sunglassesStyle: "goldMirror",
     };
     const cart = await loadPreviewCartGltf("rave", look.sunglassesStyle);
-    if (disposed || (id === "gary" && !driving)) {
+    if (disposed || (id === "gary" && (!driving || session !== driveSession))) {
       disposePreviewCartGltf(cart);
       return;
     }
@@ -206,6 +207,7 @@ export function createBreakRoomView(canvas, progress, actions) {
       room.setDriving();
       controls.clear();
       if (!on) {
+        driveSession++;
         drive.dispose();
         drive = createBreakRoomDrive(scene, progress);
         gary?.dispose();

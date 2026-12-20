@@ -221,9 +221,9 @@ export function drive(run, args) {
       ...args,
       callbacks: {
         ...cb,
-        onSpill(c) {
+        onSpill(c, nowMs) {
           const offset = pending.length;
-          cb.onSpill(c);
+          cb.onSpill(c, nowMs);
           guard(() => (frame.spillOps[c.slotIndex] = pending.splice(offset)));
           guard(() => (frame.spills[c.slotIndex] = c.spillBoostUntilMs));
         },

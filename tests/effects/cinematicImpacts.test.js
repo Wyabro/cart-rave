@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as audio from "../../src/audioManager.js";
 import * as THREE from "three";
 import { createKoCues, ramCue } from "../../src/effects/impactCues.js";
 import { createImpactTrails } from "../../src/effects/impactTrails.js";
@@ -69,6 +70,30 @@ function view(scene, time, phase = "running") {
   updateCinematicImpacts(scene, camera, time, phase);
   return scene.getObjectByName("cinematicImpactTrails");
 }
+it("only lowers the matching crash when a nearby accent plays", () => {
+  const surge = vi.spyOn(audio, "playRamSurge").mockReturnValue(true);
+  const scene = new THREE.Scene();
+  const lower = vi.fn();
+  try {
+    showRamImpact(new THREE.Vector3(0, 0, -40), 1, false, 100, lower);
+    view(scene, 100);
+    expect(lower).not.toHaveBeenCalled();
+    showRamImpact(point, 1, false, 200, lower);
+    view(scene, 200);
+    expect(lower).toHaveBeenCalledTimes(1);
+    showRamImpact(point, 1, true, 225, lower);
+    view(scene, 225);
+    expect(surge).toHaveBeenCalledTimes(1);
+    surge.mockReturnValue(false);
+    showRamImpact(point, 1, true, 400, lower);
+    view(scene, 400);
+    expect(surge).toHaveBeenCalledTimes(2);
+    expect(lower).toHaveBeenCalledTimes(1);
+  } finally {
+    surge.mockRestore();
+  }
+});
+
 function attributes(mesh) {
   const g = mesh.geometry;
   return ["position", "color"].map(name => g.attributes[name].array.slice(0, g.drawRange.count * 3));

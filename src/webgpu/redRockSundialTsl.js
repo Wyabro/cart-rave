@@ -39,6 +39,7 @@ import {
   cameraViewMatrix,
   cameraProjectionMatrix,
   modelWorldMatrix,
+  modelWorldMatrixInverse,
   frontFacing,
   vertexColor,
   abs,
@@ -457,7 +458,7 @@ export function createSlickrockRockTsl(srcMat, opts) {
         .add(sin(dot(rock, vec3(-0.21, 0.31, 0.17)).sub(heat.x.mul(2.7))).mul(0.30));
       const offset = heat.y.mul(smoothstep(95.0, 200.0, view.z.negate())).mul(clip.w).mul(0.0030).mul(wave);
       // Shift along world-space camera-up so clip.y shifts by `offset` (exact WebGL gl_Position.y parity).
-      const camUp = cameraWorldMatrix.mul(vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+      const camUp = modelWorldMatrixInverse.mul(cameraWorldMatrix.mul(vec4(0.0, 1.0, 0.0, 0.0))).xyz;
       return positionLocal.add(camUp.mul(offset.div(cameraProjectionMatrix.mul(vec4(0.0, 1.0, 0.0, 0.0)).y)));
     })();
   }

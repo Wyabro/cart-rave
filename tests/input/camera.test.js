@@ -3,8 +3,17 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { PerspectiveCamera, Quaternion, Vector3 } from "three";
-import { beginDeathCamera, updateDeathCamera, endDeathCamera, initCameraFollow, updateCamera, getCinematicCountdownWarmupPose, shouldLimitCameraPitch } from "../../src/camera.js";
+import { beginCinematicPodium, endCinematicCountdown, beginDeathCamera, updateDeathCamera, endDeathCamera, initCameraFollow, updateCamera, getCinematicCountdownWarmupPose, shouldLimitCameraPitch } from "../../src/camera.js";
 import { CONFIG } from "../../src/config.js";
+
+it("clears podium framing when chase resumes before stage disposal", () => {
+  const cam = new PerspectiveCamera(55, 16 / 9);
+  initCameraFollow(cam, CONFIG.camera);
+  beginCinematicPodium(cam, new Vector3());
+  cam.setViewOffset(1600, 900, 200, 0, 1600, 900);
+  endCinematicCountdown(cam);
+  expect(cam.view.enabled).toBe(false);
+});
 
 it.each([30, 60, 120])("keeps a tumbling cart framed and returns behind it at %i Hz", hz => {
   const cam = new PerspectiveCamera(55, 16 / 9);
