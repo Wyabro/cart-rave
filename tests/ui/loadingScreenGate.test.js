@@ -9,6 +9,44 @@ import {
   LOAD_TIPS,
 } from "../../src/ui/loadingScreen.js";
 
+describe("desktop opening", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    document.getElementById("cr-boot-splash")?.remove();
+    localStorage.removeItem("cartRaveBootSeen");
+  });
+
+  it.each(["watch", "skip early", "skip during", "reduced motion"])(
+    "releases the menu once when players %s",
+    async (action) => {
+      vi.resetModules();
+      const { dismissInitialBootSplash } = await import("../../src/ui/loadingScreen.js");
+      vi.useFakeTimers();
+      vi.stubGlobal("bootStartTime", performance.now());
+      const splash = document.createElement("div");
+      splash.id = "cr-boot-splash";
+      if (action === "reduced motion") splash.dataset.quick = "";
+      else splash.dataset.studio = "";
+      if (action === "skip early") splash.dataset.skipped = "";
+      const end = vi.fn();
+      splash.addEventListener("intro-end", end);
+      document.body.appendChild(splash);
+      dismissInitialBootSplash();
+      if (action === "skip during") {
+        vi.advanceTimersByTime(400);
+        splash.dispatchEvent(new Event("intro-skip"));
+      }
+      vi.advanceTimersByTime(300);
+      expect(splash.isConnected).toBe(action === "watch");
+      vi.advanceTimersByTime(3000);
+      expect(end).toHaveBeenCalledTimes(1);
+      expect(splash.isConnected).toBe(false);
+      expect(localStorage.getItem("cartRaveBootSeen")).toBe("1");
+    },
+  );
+});
+
 describe("shouldBootRevealMenu", () => {
   afterEach(() => {
     document.getElementById("cr-root")?.remove();
@@ -132,56 +170,24 @@ describe("loadingScreen — progress floor + ambient ticker", () => {
     }, { levelId: "classicRecord", minVisibleMs: 0 });
   });
 
-  // * LOAD-COHESION-1: all four arenas share the unified motif SVG while keeping
-  // * the legacy loadshots DECOR_SIGNATURE counts isolated per theme.
-  it("mounts unified motif SVG and isolated signature counts for all four arenas", async () => {
+  it("uses one real arena frame and clears the previous frame on each load", async () => {
     const overlay = document.getElementById("cr-mode-load");
-    const cases = [
-      {
-        levelId: "classicRecord",
-        theme: "classic",
-        title: "CART RAVE",
-        meta: "AISLE 01",
-        sig: { vinyl: 1, laser: 3, crowdSpan: 5, furnBox: 0, furnChair: 0, seaSun: 0, seaWaterSpan: 0, seaDeck: 0 },
-      },
-      {
-        levelId: "backrooms",
-        theme: "backrooms",
-        title: "THE STOREROOMS",
-        meta: "AISLE 02",
-        sig: { vinyl: 0, laser: 0, crowdSpan: 0, furnBox: 3, furnChair: 1, seaSun: 0, seaWaterSpan: 0, seaDeck: 0 },
-      },
-      {
-        levelId: "zanzibar",
-        theme: "zanzibar",
-        title: "SUNDIAL STATION",
-        meta: "AISLE 03",
-        sig: { vinyl: 0, laser: 0, crowdSpan: 0, furnBox: 0, furnChair: 0, seaSun: 1, seaWaterSpan: 3, seaDeck: 1 },
-      },
-      {
-        levelId: "rooftop",
-        theme: "rooftop",
-        title: "NIGHT SHIFT",
-        meta: "AISLE 04",
-        sig: { vinyl: 0, laser: 0, crowdSpan: 0, furnBox: 0, furnChair: 0, seaSun: 0, seaWaterSpan: 0, seaDeck: 0 },
-      },
-    ];
-
-    for (const c of cases) {
+    for (const [levelId, title, aisle] of [
+      ["classicRecord", "CART RAVE", "01"],
+      ["backrooms", "THE STOREROOMS", "02"],
+      ["zanzibar", "SUNDIAL STATION", "03"],
+      ["rooftop", "NIGHT SHIFT", "04"],
+      ["slickrockDivide", "RED ROCK RIM", "05"],
+    ]) {
       await withModeEntryLoading(() => {
-        expect(overlay.classList.contains(`cr-load--${c.theme}`)).toBe(true);
-        expect(overlay.querySelector(".cr-load__title")?.textContent).toBe(c.title);
-        expect(overlay.querySelector(".cr-load__meta")?.textContent).toBe(c.meta);
-        expect(overlay.querySelectorAll(".cr-load__svg.cr-load__motif")).toHaveLength(1);
-        expect(overlay.querySelectorAll(".cr-load__vinyl")).toHaveLength(c.sig.vinyl);
-        expect(overlay.querySelectorAll(".cr-load__laser")).toHaveLength(c.sig.laser);
-        expect(overlay.querySelectorAll(".cr-load__crowd span")).toHaveLength(c.sig.crowdSpan);
-        expect(overlay.querySelectorAll(".furn-box")).toHaveLength(c.sig.furnBox);
-        expect(overlay.querySelectorAll(".furn-chair")).toHaveLength(c.sig.furnChair);
-        expect(overlay.querySelectorAll(".sea-sun")).toHaveLength(c.sig.seaSun);
-        expect(overlay.querySelectorAll(".sea-water span")).toHaveLength(c.sig.seaWaterSpan);
-        expect(overlay.querySelectorAll(".sea-deck")).toHaveLength(c.sig.seaDeck);
-      }, { levelId: c.levelId, minVisibleMs: 0 });
+        const theme = levelId === "classicRecord" ? "classic" : levelId;
+        expect(overlay.classList.contains("cr-load--" + theme)).toBe(true);
+        expect(overlay.querySelector(".cr-load__title").textContent).toBe(title);
+        expect(overlay.querySelector(".cr-load__meta").textContent).toBe("AISLE " + aisle);
+        expect(overlay.querySelectorAll(".cr-load__scene img")).toHaveLength(1);
+        expect(overlay.querySelector(".cr-load__scene img").getAttribute("src")).toBe("/brand/arenas/" + levelId + ".webp");
+        expect(overlay.querySelector("svg")).toBeNull();
+      }, { levelId, minVisibleMs: 0 });
     }
   });
 

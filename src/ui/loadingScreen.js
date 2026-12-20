@@ -175,68 +175,16 @@ function pickRandom(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-/* ── Mode-entry theme visual builders ─────────────────────────────────────────
-   The level poster is an inline print. It has no asset fetch or GPU warmup.
-   Keep the original loadshots markers isolated from the visible artwork. */
-function buildArenaMotif(theme) {
-  const wrap = document.createElement("div");
-  wrap.className = "cr-load__visual cr-load__visual--" + theme;
-  const repeat = (count, draw) => Array.from({ length: count }, (_, i) => draw(i)).join("");
-  const navy = "#07151e";
-  let print, signature = "";
-  if (theme === "zanzibar") {
-    signature = '<span class="sea-sun"></span><div class="sea-water"><span></span><span></span><span></span></div><span class="sea-deck"></span>';
-    print = `
-      <circle cx="408" cy="300" r="193" fill="#fff3ba"/>
-      <path d="M0 421L147 360 255 399 354 385 447 416 621 342 800 373V800H0" fill="#be5343"/>
-      <path d="M0 434H800V800H0" fill="#384559"/>
-      <path fill="#ffb45b" d="${repeat(21,i => 'M'+(233+i*6+Math.sin(i*21)*47)+' '+(437+i*11)+'h'+(320-i*11)+'l-25 4h-'+(310-i*11)+'z')}"/>
-      <g fill="${navy}">${[0,1,2].map(i=>`<g transform="translate(${218+208*i} ${350-i*21}) scale(${[.52,.86,.63][i]})">
-        <path d="M-3 0L-8 265H7L3 0Z"/><circle r="9"/>
-        ${repeat(3,n=>'<path transform="rotate('+(120*n+i*30-22)+')" d="M0 0L-10-47 0-179 5-36Z"/>')}
-        </g>`).join("")}<path d="M0 629L211 564H658L800 619V800H0"/></g>
-      <path d="M64 636L238 579H641L790 629M221 617H658" fill="none" stroke="#ffae55" stroke-width="5"/> `;
-  } else if (theme === "rooftop") {
-    print = `<circle cx="450" cy="251" r="134" fill="#fffde6"/>
-      <path fill="#70bbd0" d="M68 170h212l-52 5H43ZM330 301h373l-53 8H265ZM302 282h220l-100 4H267Z"/>
-      ${repeat(2,j=>repeat(16,i=>{
-        const top = Math.round(260+122*j+Math.sin(14*i+j)*88);
-        return `<g transform="translate(${i*54-12} ${top})"><path fill="${j?navy:"#12374a"}" d="M0 0h58v520H0zM14 0v-19h19V0M21-16v-41h2v41"/>
-          <path fill="${j?"#ffdd79":"#69acc0"}" d="${repeat(10,k=>'M'+(8+k%2*19)+' '+(16+20*k)+'h'+(k%3===0?25:9)+'v5h-28z')}"/></g>`;
-      }))}`;
-  } else if (theme === "classic") {
-    signature = '<span class="cr-load__vinyl"></span><span class="cr-load__laser"></span><span class="cr-load__laser"></span><span class="cr-load__laser"></span><div class="cr-load__crowd"><span></span><span></span><span></span><span></span><span></span></div>';
-    print = `<g transform="translate(400 380) rotate(-26)">
-      <circle r="287" fill="${navy}"/>
-      ${repeat(19,i=>'<circle fill="none" stroke="#27506a" stroke-width="2" r="'+(132+i*8)+'"/>')}
-      <path fill="#7594ac" opacity=".38" d="M0 0L-274-78A285 285 0 0 1-204-199ZM0 0L274 78A285 285 0 0 1 204 199Z"/>
-      <circle r="112" fill="#ffdb68"/><circle r="15" fill="${navy}"/>
-      <path stroke="${navy}" stroke-width="14" d="M-57-46H57M-35-71H35M-36 55H36"/>
-      </g><path stroke="#fffdf5" stroke-width="16" fill="none" d="M703 58L660 364 569 499"/>
-      <path d="M532 518l55-86 33 21-51 84z" fill="#ffdb68"/>`;
-  } else if (theme === "backrooms") {
-    signature = '<span class="furn-box"></span><span class="furn-box"></span><span class="furn-box"></span><span class="furn-chair"></span>';
-    print = `<path d="M0 0H800L402 469Z" fill="#ffedab"/>
-      <path stroke="#fffef3" stroke-width="16" d="M304 122H504M346 244H464M369 319H439"/>
-      ${repeat(2,j=>`<g transform="translate(${j*800} 0) scale(${1-2*j} 1)">
-        ${repeat(6,i=>`<g transform="translate(400 450) scale(${.68**(5-i)})">
-          <path d="M-468-530L-280-312V140L-468 310Z" fill="#95552f" stroke="${navy}" stroke-width="15"/>
-          <path fill="none" stroke="${navy}" stroke-width="26" d="M-459-302L-277-163M-460-53L-277-16M-290-319V153"/>
-          <path stroke="#ffe394" stroke-width="14" d="M-414-163l28 14M-413 31h30"/>
-          </g>`)}
-        <path d="M0 800L400 450 81 800Z" fill="#ffecac"/></g>`)}`;
-  } else if (theme === "slickrockDivide") {
-    print = `<circle cx="490" cy="258" r="140" fill="#fff1a5"/>
-      <path fill="#cb5530" d="M0 387L141 347 200 239 290 239 310 344 345 374 418 375 458 316 529 310 563 386 769 361 800 327V800H0"/>
-      <path fill="#8a362a" d="M0 505L165 454 240 407 420 465 507 441 579 354 593 185 646 176 668 287 710 306 734 375 800 393V800H0"/>
-      <path fill="${navy}" d="M0 490L185 545 294 528 400 576 646 478 800 490V800H0"/>
-      <path fill="#ffcd7b" d="M385 452Q604 467 409 540T600 800H229Q155 656 370 540T385 452"/>`;
-  } else {
-    print = `<g transform="translate(400 400)" stroke="${navy}" stroke-width="26" fill="none">
-      <circle r="145"/>${repeat(12,i=>'<path transform="rotate('+i*30+')" d="M0 203v76"/>')}</g>`;
-  }
-  wrap.innerHTML = `<svg class="cr-load__svg cr-load__motif" viewBox="0 0 800 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${print}</svg><div class="cr-load__sig" aria-hidden="true">${signature}</div>`;
-  return wrap;
+// Full-frame captures from the attract camera. A cold image cache must
+// never block the title, tips or progress meter.
+function showArenaStill(theme) {
+  if (!modeVisualSlot) return;
+  const image = document.createElement("img");
+  image.alt = "";
+  image.decoding = "async";
+  image.onerror = () => image.remove();
+  image.src = "/brand/arenas/" + (theme === "classic" ? "classicRecord" : theme) + ".webp";
+  modeVisualSlot.replaceChildren(image);
 }
 
 function ensureModeOverlay() {
@@ -247,33 +195,22 @@ function ensureModeOverlay() {
   modeOverlayEl.className = "cr-load cr-load--hidden";
   modeOverlayEl.setAttribute("aria-live", "polite");
   modeOverlayEl.setAttribute("aria-busy", "false");
-  // * Shell geometry, mirroring `.cr-screen`: header row (Goldman kicker + aisle
-  // * meta over a hairline rule), centre stage carrying the arena scene WITH the
-  // * poster title layered over it, full-bleed strip along the bottom.
-  // *
-  // * LOAD-POSTER-1: the title is a PERMANENT child of the stage, sibling to
-  // * `.cr-load__scene`. Only the scene is swapped per arena — `applyTheme` and the
-  // * quality overlay both `replaceChildren()` the slot, so a title parked directly
-  // * under `.cr-load__stage` (as the slot used to be) would be deleted every show.
   modeOverlayEl.innerHTML =
     '<div class="cr-load__bg"></div>' +
-    '<div class="cr-load__vignette"></div>' +
+    '<div class="cr-load__scene" aria-hidden="true"></div>' +
     '<div class="cr-load__shell">' +
     '<div class="cr-load__hd">' +
     '<div class="cr-load__hd-row">' +
     '<div class="cr-load__kicker"></div>' +
     '<div class="cr-load__meta"></div>' +
     "</div>" +
-    '<div class="cr-load__rule"></div>' +
     "</div>" +
     '<div class="cr-load__stage">' +
-    '<div class="cr-load__scene"></div>' +
     '<div class="cr-load__title"></div>' +
     "</div>" +
     '<div class="cr-load__strip">' +
     '<div class="cr-load__meter">' +
     '<div class="cr-load__meter-inner">' +
-    '<span class="cr-load__meter-label">STOCKING</span>' +
     '<div class="cr-load__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">' +
     '<span class="cr-load__fill"></span>' +
     "</div>" +
@@ -288,8 +225,6 @@ function ensureModeOverlay() {
   modeKickerEl = modeOverlayEl.querySelector(".cr-load__kicker");
   modeMetaEl = modeOverlayEl.querySelector(".cr-load__meta");
   modeSubtitleEl = modeOverlayEl.querySelector(".cr-load__subtitle");
-  // * The SCENE is the decor slot, not the stage — the stage also holds the
-  // * permanent title, which a stage-level replaceChildren() would eat.
   modeVisualSlot = modeOverlayEl.querySelector(".cr-load__scene");
 
   document.body.appendChild(modeOverlayEl);
@@ -461,20 +396,17 @@ function setTitleLines(lines) {
 /**
  * @param {keyof typeof THEME_COPY} theme
  */
-function applyTheme(theme, copy = THEME_COPY[theme] || THEME_COPY.classic) {
+function applyTheme(theme) {
+  const copy = THEME_COPY[theme];
   ensureModeOverlay();
-  modeOverlayEl.classList.remove("cr-load--solo", ...ARENA_THEME_CLASSES);
+  modeOverlayEl.classList.remove("cr-load--solo", "cr-load--quality", ...ARENA_THEME_CLASSES);
   modeOverlayEl.classList.add(`cr-load--${theme}`);
 
   setTitleLines(copy.titleLines || [copy.title]);
   if (modeKickerEl) modeKickerEl.textContent = copy.kicker;
   if (modeMetaEl) modeMetaEl.textContent = copy.meta || "";
 
-  if (modeVisualSlot) {
-    modeVisualSlot.replaceChildren();
-    modeVisualSlot.appendChild(buildArenaMotif(copy === THEME_COPY.slickrockDivide ? "slickrockDivide" : theme));
-  }
-
+  showArenaStill(theme);
   startModeMessageRotation(LOAD_TIPS);
 }
 
@@ -509,15 +441,13 @@ export function dismissInitialBootSplash() {
   if (bootDismissed) return;
   bootDismissed = true;
 
-  // * Production holds the splash so the crash animation reads as intentional;
-  // * dev skips the hold — the app is typically ready in <1s and the wait only
-  // * slows iteration. Returning players get a shorter hold: the crash impact
-  // * finishes at 46% of the 2800ms loop (~1290ms), so 1300ms keeps the crash
-  // * beat while dropping ~1.7s of artificial wait on every repeat launch.
+  const splash = document.getElementById("cr-boot-splash");
   const returning = storageGet(STORAGE_KEYS.bootSeen) === "1";
-  // * First visit still shows the crash beat (~1.3s of the loop) plus a short brand
-  // * hold; 3s was pure friction after assets were already ready.
-  const MIN_BOOT_MS = import.meta.env.DEV ? 0 : returning ? 1300 : 1600;
+  const quick = splash?.hasAttribute("data-quick");
+  // The intro runs during loading. A skip cancels only the remaining hold.
+  const MIN_BOOT_MS = quick || splash?.hasAttribute("data-skipped") ? 0
+    : splash?.hasAttribute("data-studio") ? 2700
+    : import.meta.env.DEV ? 0 : returning ? 750 : 950;
   const elapsed = performance.now() - (window.bootStartTime || 0);
   const delay = Math.max(0, MIN_BOOT_MS - elapsed);
   // * FV-BOOT-1 measure: floor wait is not the gate — module eval until this dismiss is.
@@ -528,14 +458,15 @@ export function dismissInitialBootSplash() {
     returning,
   });
 
-  setTimeout(() => {
-    // 1. Stop the inline fake progress & msg timers
+  const timer = setTimeout(finish, delay);
+  splash?.addEventListener("intro-skip", finish, { once: true });
+  function finish() {
+    clearTimeout(timer);
+    splash?.removeEventListener("intro-skip", finish);
     // @ts-ignore
     if (window.bootTimer) { clearInterval(window.bootTimer); window.bootTimer = null; }
-    // @ts-ignore
-    if (window.bootMsgTimer) { clearInterval(window.bootMsgTimer); window.bootMsgTimer = null; }
 
-    // 2. Force to 100% through the inline floor (BOOT-METER-1). Direct DOM writes used
+    // Force to 100% through the inline floor (BOOT-METER-1). Direct DOM writes used
     // * to leave bootProgress stale; noteBootMilestone(75/90) then painted backwards.
     // @ts-ignore — defined by the inline boot script in index.html.
     const bootFloor = window.__crBootFloor;
@@ -550,30 +481,19 @@ export function dismissInitialBootSplash() {
       if (bootPct) bootPct.textContent = '100%';
     }
 
-    // 3. Wait 200ms so the user sees it hit 100%, then fade out cleanly
+    splash?.setAttribute("aria-busy", "false");
+    splash?.classList.add("cr-load--exit", "cr-load--hidden");
     setTimeout(() => {
-      const splash = document.getElementById('cr-boot-splash');
-      if (splash) {
-        splash.setAttribute('aria-busy', 'false');
-        splash.classList.add('cr-load--exit', 'cr-load--hidden');
-      }
-      setTimeout(() => {
-        revealAppShell();
-        // * Cap-200: commitMenuHiddenForGame may have already CartRave.hide()'d;
-        // * unconditional show() resurrects DOM while menuVisible stays false (false green).
-        if (shouldBootRevealMenu()) window.CartRave?.show?.({ fromBootSplash: true });
-        if (splash) splash.remove();
-        storageSet(STORAGE_KEYS.bootSeen, "1");
-        markBootPhase("boot-splash-dismissed", {
-          tMs: Math.round(performance.now()),
-        });
-        // * Best-effort music start as the menu appears — succeeds where the
-        // * browser's autoplay policy allows (e.g. returning users with media
-        // * engagement); otherwise the first-gesture unlock in main.js covers it.
-        window.__cartRaveTryStartMenuMusic?.();
-      }, 420);
-    }, 200);
-  }, delay);
+      revealAppShell();
+      // Never reopen a menu already hidden for a direct join.
+      if (shouldBootRevealMenu()) window.CartRave?.show?.({ fromBootSplash: true });
+      splash?.dispatchEvent(new Event("intro-end"));
+      splash?.remove();
+      storageSet(STORAGE_KEYS.bootSeen, "1");
+      markBootPhase("boot-splash-dismissed", { tMs: Math.round(performance.now()) });
+      window.__cartRaveTryStartMenuMusic?.();
+    }, quick ? 0 : 240);
+  }
 }
 
 /**
@@ -609,8 +529,7 @@ function showModeEntryLoading(opts = {}) {
   );
   const theme = resolvedLevel === "classicRecord" || resolvedLevel === "testArena"
     ? "classic" : resolvedLevel;
-  if (theme === "slickrockDivide") applyTheme("classic", THEME_COPY.slickrockDivide);
-  else applyTheme(theme);
+  applyTheme(theme);
   modeEntryVisible = true;
   modeEntryShowGen += 1;
   modeOverlayEl.classList.remove("cr-load--hidden", "cr-load--exit");
@@ -851,18 +770,17 @@ export function showQualityApplyLoading() {
     "cr-load--hidden",
     "cr-load--exit",
   );
-  modeOverlayEl.classList.add("cr-load--classic");
+  modeOverlayEl.classList.add("cr-load--quality");
   modeOverlayEl.setAttribute("aria-busy", "true");
 
-  modeVisualSlot?.replaceChildren(buildArenaMotif("quality"));
+  showArenaStill("classic");
 
   // * Through the same helper as the arena path — a raw textContent write here
   // * would leave the quality overlay as the one screen without the lockup.
-  setTitleLines(["QUALITY"]);
+  setTitleLines(["GRAPHICS"]);
   if (modeKickerEl) modeKickerEl.textContent = "ADJUSTING THE HOUSE LIGHTS";
   if (modeMetaEl) modeMetaEl.textContent = "";
-  if (modeSubtitleEl) modeSubtitleEl.textContent = "Applying quality settings…";
-  setProgress(100, "Applying…");
+  setProgress(100, "Applying quality settings…");
   modeEntryShownAt = performance.now();
   modeEntryVisible = true;
   modeEntryShowGen += 1;

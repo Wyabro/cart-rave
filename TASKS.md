@@ -8,6 +8,8 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 ### Current work
 
+**UI-28 · Review · Codex.** [Magenta and cyan menus, five arena views and desktop opening](docs/planning/identity-pass.md) on `codex/identity-pass`. This replaces the UI-27 loading proposal. Build, 3,697 tests, replays and local Electron input checks passed. Wyatt reviews the recording and canvas before integration. Device checks and independent review remain open.
+
 **UI-27 · Review · Codex.** [Five UI groups and input audit](docs/planning/rewards-ui.md) on `codex/rewards-ui` only. Build, 3,693 tests, replay checks and two local Friends clients passed. Wyatt reviews the in-game captures before integration. [Device checks](PLAYTEST.md#ui-27--rewards-and-interruptions) and independent review remain open.
 
 **UI-26 · Review · Codex.** Wyatt approved [Pause and Settings](docs/planning/pause-settings.md). Merged into local `cart-clash` at `b1bf5203`. Build, 3,689 tests and replay checks passed on the review branch. [Device checks](PLAYTEST.md#ui-26--pause-and-settings) and independent review remain open.
