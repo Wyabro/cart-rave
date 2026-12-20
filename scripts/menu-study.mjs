@@ -9,7 +9,7 @@ const out = ".diag-captures/menu/" + width;
 await mkdir(out, {recursive:true});
 const server = await createServer({server:{host:"127.0.0.1",port:0,open:false,hmr:false}});
 await server.listen();
-const browser = await chromium.launch({channel:"chrome", args:["--enable-gpu","--ignore-gpu-blocklist"]});
+const browser = await chromium.launch({channel:"chrome", args:["--mute-audio","--enable-gpu","--ignore-gpu-blocklist"]});
 const page = await browser.newPage({viewport:{width:+width,height:+height},hasTouch:+width < 900,
   reducedMotion:+width < 900 ? "reduce":"no-preference"});
 page.setDefaultTimeout(30000);
@@ -21,20 +21,26 @@ await page.addInitScript(()=>Object.assign(localStorage,{
   cartRaveUsername:"Cart #128", cartRaveHowToSeen:"1", cartRaveBootSeen:"1", cartRaveLevel:"zanzibar",
   cartRaveQualityTier:"high",cartRaveTierMigration:"2",cartRaveMuted:"true",
 }));
-const go = query=>page.goto(server.resolvedUrls.local[0]+"?diag=1&menuStudy="+style+query,{waitUntil:"domcontentloaded"});
+const go = query=>page.goto(server.resolvedUrls.local[0]+"?diag=1&analytics=off&menuStudy="+style+query,{waitUntil:"domcontentloaded"});
 const shot = async name=>{
   await page.mouse.move(2,2);
   await page.evaluate(()=>document.fonts.ready);
   await page.waitForTimeout(340);
   console.log(style, name, await page.evaluate(()=>Array.from(document.querySelectorAll(
-    ".cr-content,.lk-panel,.lk-scroll,#cr-cup-screen,.results-panel,.cr-commandlist,.cr-context,.lk-categories"
+    ".cr-content,.lk-panel,.lk-scroll,#cr-cup-screen,.results-panel,.cr-commandlist,.cr-context,.lk-categories,"+
+    ".cr-screen,.cr-screen-panels,.cr-howto-slide,.cr-screen-card,.hud-lobby,.esc-panel,.esc-body,.br-info,.cr-gamepad-keyboard-card"
   )).filter(e=>e.offsetWidth && (e.scrollWidth>e.clientWidth+3||e.scrollHeight>e.clientHeight+3))
     .map(e=>[e.className||e.id,e.scrollWidth-e.clientWidth,e.scrollHeight-e.clientHeight])));
   await page.screenshot({path:out+"/"+style+"-"+name+".png"});
 };
 const click = s=>page.locator(s).click();
 try {
- if(mode!=="results"){
+ const extension = ["extra","pause","lobby"].includes(mode);
+ if(extension){
+  const {captureMenus} = await import("./menu-extensions.mjs");
+  await captureMenus({mode,go,shot,click,page,browser});
+ }
+ if(!extension && mode!=="results"){
   await go(style === "locked" ? "&devUnlocks=off" : "");
   await page.waitForFunction(()=>window.__cartRaveBootstrapped && !document.getElementById("cr-boot-splash"));
   await page.focus("#cr-solo");
@@ -134,7 +140,7 @@ try {
   await shot("standings");
   assert.equal(await page.locator("[data-ranked] tr").count(),4);
  }
- if (mode!=="menus"){
+ if (!extension && mode!=="menus"){
   await go("&room=solo&level=zanzibar&preset=high&renderer=webgl");
   await page.waitForFunction(()=>window.__ccDiag?.snapshot("round")?.phase==="running",null,{timeout:60000});
   const controls = await page.evaluate(()=>[window.__ccDiag.control.setScores({0:19,1:14,2:8,3:5}),window.__ccDiag.control.rewindRoundClock(1100)]);

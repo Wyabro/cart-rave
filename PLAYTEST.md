@@ -251,7 +251,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ### Locker checks · CUSTOM-01
 
-**Items 24 and 25 · Local review.** [Compare the three menu options](docs/planning/menu-study.md) on `codex/menu-24-25`. Check the arena behind C when you enter and leave the Locker. Check Circuit and Waves in pink and blue. Check the lock, focus and selection with a physical controller. Compare the next round and Play Again. Record Wyatt’s choice before integration.
+**Items 24 and 25 · Local review.** Wyatt chose [C with the live arena](docs/planning/menu-study.md) on `codex/menu-24-25`. Check the arena when you enter and leave the Locker. Check Circuit and Waves in pink and blue. Check locked items, focus, text entry and Break Room stations with a physical controller. Check the lobby rules, ready state, next round and Play Again. On a phone, change quality and expand the pause controls. Wait for Wyatt to approve integration.
 
 Use the packaged game or a local browser with `?devUnlocks=off`. Open Customize from the menu or the break room. Select **Equip** to apply a change. **Back** discards the preview. Use separate test profiles. Keep the original save.
 

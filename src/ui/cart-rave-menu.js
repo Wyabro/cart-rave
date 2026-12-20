@@ -96,6 +96,7 @@ if (import.meta.env.DEV && typeof document !== "undefined") {
   if (study === "lane" || study === "market" || study === "arena") {
     document.documentElement.dataset.menuStudy = study;
     void import("./styles/menuStudy.css");
+    if (study === "arena") void import("./styles/arenaMenus.css");
   }
 }
 

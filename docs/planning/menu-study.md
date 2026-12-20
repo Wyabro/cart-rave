@@ -2,13 +2,23 @@
 
 Watch [Option C in motion](../../.diag-captures/menu/arena.mp4). Open [the comparison viewer](../../.diag-captures/menu/arena.html) in the study worktree. Choose the original, A or B for comparison. Use the arrows to change screens. Select a screenshot for full size.
 
-## Decision for Wyatt
+## Option C across the game
+
+Wyatt chose C. [Open the other menus](../../.diag-captures/menu/more.html) to compare 17 more views with the original at 1600 × 900 and 390 × 844. The viewer uses local game captures. Use the arrows to change screens. Select a capture to enlarge it.
+
+1. The Break Room keeps the 3D room and cart. A gold line marks the selected station. Settings and Challenges use the arena behind the controls. How to Play keeps all eight pages and the game media.
+2. An invitation adds Join Lobby. The Friends lobby puts the room code and rules on the left and the roster on the right. On phones the roster comes first. The controller keyboard uses the name and friend code entry points.
+3. Pause keeps the round visible. Resume and the other actions stay in place when the player opens Advanced Display & PA. Short screens scroll.
+
+The local switch in `src/ui/cart-rave-menu.js` loads `arenaMenus.css` only for C. `menuStudy.css` hides the main menu controls behind the open screens. The markup, input handlers, palette and cart material traversal did not change in this pass. No merge, push or deployment.
+
+## Earlier options
 
 1. **A · Fast Lane** puts a big cart between the command list and Solo controls. The blue stripe carries the cart number. Lime marks the current action. The Staff Board becomes a two-column roster. Results use a score sheet beside the live podium.
 2. **B · Store 128** puts a numbered price list beside a live display turntable. Dark green locker doors, hanging staff passes, punched places and a torn receipt connect the screens. The preview stays on the right when you enter the Locker on desktop.
 3. **C · Live arena** keeps the moving arena in the center. The original 3D logo stays above the command list. A gold pointer marks the current action. The preview grows when Customize has focus. The Locker keeps the arena behind the turntable and places the controls over a dark edge. Reduced motion keeps the existing static camera and flat logo.
 
-Review C first. Wyatt wanted to keep the feel of attract mode. A and B covered the arena with graphics. Check the transition from Solo to Customize and back. Check the light on Sundial Station against the darker Storerooms view.
+Check the transition from Solo to Customize and back. Check the light on Sundial Station against the darker Storerooms view.
 
 ## What the original screens show
 
@@ -26,7 +36,13 @@ Run `npm run dev` in the study worktree. Use `?menuStudy=arena` for C. A uses `?
 
 Run `node scripts/menu-study.mjs arena 1600 900` or substitute `market` or `lane`. Use `390 844` for the touch and reduced-motion pass. Use `samples` or `locked` with a final `menus` argument to check the original layout with new samples. The script uses a disposable browser profile and saves PNGs under `.diag-captures/menu/<width>`. The viewer and original screenshots stay local.
 
+For the new captures, run `node scripts/menu-study.mjs arena 1600 900 extra`. Repeat with `pause` and `lobby` in place of `extra`. Use `samples` in place of `arena` for the original layout. The lobby check in `scripts/menu-extensions.mjs` uses a local Wrangler Worker and two isolated Chrome clients. It needs a local build. No public room is used.
+
 ## Verification and limits
+
+- Extension checks passed. Full QA ran 3,614 tests across 351 files and both replay fixtures at 200 and 600 steps. The first run caught a stale architecture index. The project generator refreshed it before the passing run.
+
+- C extension · Codex self-review after `c120e59c`. Build `index-C89czB3-.js` excludes the study switch and styles. Checked the desktop and touch views, reduced motion, eight guide pages, controller activation events, the two-client ready state, Solo pause and resume. Both local viewers passed image loading, zoom and keyboard checks. The Worker lacked relay credentials. No remote connection was tested. The study predates newer campaign art on `cart-clash`. Physical controller, device testing, independent review and Wyatt’s approval to merge remain open.
 
 - C · Codex self-review on the study branch after `194b1dd7`. Build `index-DuwlkJe8.js`. Full QA passed with 3,614 tests and both replays. Checked the 3D title and arena in Chrome, both paint sets, a virtual pad selection and keyboard focus. Inspected 1600 × 900, 1280 × 720, 390 × 844 and 844 × 390. The video is a silent 19.7 s capture at 1600 × 900. The viewer also includes the staged Cup and Solo views. The main branch has newer art changes outside this study.
 
@@ -34,4 +50,4 @@ Run `node scripts/menu-study.mjs arena 1600 900` or substitute `market` or `lane
 - Chrome High, live Three.js previews and Sundial Station Solo podium. The capture script uses the game Cup model and dialog with staged finishes of first, second and third. It sets Solo scores to 19, 14, 8 and 5 and advances the clock. Opponents and awards can vary. These captures test presentation. They do not prove campaign progression or score attribution.
 - Desktop 1600 × 900 and portrait 390 × 844 show all nine samples. Laptop 1280 × 720 and landscape 844 × 390 also tested. Short screens scroll. The existing main menu preview gate excludes Low and widths at or below 1024 pixels. The Locker keeps its 3D preview on mobile.
 - `patternSamples.js` uses the existing preview renderer and `applyCartPattern` on nine separate planes. Each square shows one repeat in the selected paint under fixed light. The shader uses the actual masks, accents and foil. The sample captures one instant. The full cart shows reflections in motion. The latest paint is cached. The GPU readback cost on slower hardware remains unmeasured.
-- Verified different pixels for all nine tiles and for all nine paint changes. Checked locked previews, disabled Equip, virtual controller Right and A, and keyboard Down. Third-party analytics and CDN requests failed in the offline sandbox. The local game assets rendered. Physical controller, device performance, independent review and Wyatt's choice remain open. No merge, push or deployment.
+- Verified different pixels for all nine tiles and for all nine paint changes. Checked locked previews, disabled Equip, virtual controller Right and A, and keyboard Down. Third-party analytics and CDN requests failed in the offline sandbox. The local game assets rendered.

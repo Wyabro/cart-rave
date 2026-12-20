@@ -549,7 +549,9 @@ html[data-menu-study="arena"] {
     #cr-root #cr-title { font-size:min(6vw,10vh) }
   }
   /* Keep the scene rendered under the real overlay. Clear the previous controls. */
-  body:has(#cr-customize-screen[aria-hidden="false"],#cr-cup-screen[open]) #cr-root {
+  body:has(#cr-customize-screen[aria-hidden="false"],#cr-cup-screen[open],
+    #cr-settings-screen[aria-hidden="false"],#cr-howto-screen[aria-hidden="false"],
+    #cr-challenges-screen[aria-hidden="false"]) #cr-root {
     background:transparent;
     .cr-content { visibility:hidden; opacity:0; pointer-events:none }
   }
