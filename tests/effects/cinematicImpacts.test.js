@@ -145,14 +145,14 @@ describe("impact rendering", () => {
       if (repeat) showRamImpact(point, .29, false, 35 + age);
       return view(scene, 110 + age).geometry.drawRange.count;
     }
-    // One heavy spray has 24 trails, two ribbons per trail, six vertices
+    // One heavy spray has 78 trails, two ribbons per trail, six vertices
     // per ribbon and four glow ribbons. A second touch must not double it.
-    const maxHeavy = (24 * 2 + 4) * 6;
+    const maxHeavy = (78 * 2 + 4) * 6;
     const heavy = contact(0, -8, 80);
-    expect(heavy).toBeGreaterThan(240);
+    expect(heavy).toBeGreaterThan(720);
     expect(heavy).toBeLessThanOrEqual(maxHeavy);
     expect(contact(0, -8, 80, true)).toBe(heavy);
-    expect(contact(0, -8, 220)).toBeGreaterThan(240);
+    expect(contact(0, -8, 220)).toBeGreaterThan(720);
     expect(contact(0, -8, 270)).toBe(0);
     expect(contact(0, -11, 80)).toBe(0);
     expect(contact(3, -8, 80)).toBe(0);

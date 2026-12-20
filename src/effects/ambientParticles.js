@@ -34,16 +34,6 @@ export function setDebrisArena(id) {
   impactColors = impactPalettes[id] ?? null;
 }
 
-const TRASH_NEON_COLORS = [0xff2bd6, 0x22e6ff, 0xffe53d, 0xff3300];
-
-/** Supermarket debris tones for grocery spills: paper/receipt whites, produce
- * green/red/orange, and cardboard brown — reinforces the "cart dumps its
- * groceries" identity instead of generic neon confetti. */
-const GROCERY_DEBRIS_COLORS = [0xfff4dc, 0xffffff, 0x6ee36e, 0xff5a5a, 0xffb03a, 0xc9924e];
-
-/** Bright milk/juice/soda splash droplet tones for grocery spill bursts. */
-const GROCERY_SPLASH_COLORS = [0xfffdf6, 0xffffff, 0xff9f1c, 0xff4d6d, 0x70e000, 0x4cc9f0];
-
 const AMBIENT_PARTICLE_COUNT = 260;
 /** Actual allocated dust count for the active tier (set in initAmbientParticles). */
 let ambientParticleCount = AMBIENT_PARTICLE_COUNT;
@@ -100,9 +90,6 @@ let trashGeoWire = null;
 
 /** @type {THREE.CircleGeometry | null} Flat neon tri-shard — additive-blended stylized spark. */
 let trashGeoShard = null;
-
-/** @type {THREE.OctahedronGeometry | null} Milk / juice splash droplet silhouette for grocery spills. */
-let trashGeoDroplet = null;
 
 /** @type {THREE.MeshBasicMaterial | null} */
 let trashMat = null;
@@ -399,7 +386,6 @@ export function initAmbientParticlesSystem(scene) {
   trashGeoCan?.dispose();
   trashGeoWire?.dispose();
   trashGeoShard?.dispose();
-  trashGeoDroplet?.dispose();
   debrisWarmup?.parent?.remove(debrisWarmup);
   debrisWarmup?.children.forEach(child => {
     /** @type {THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>} */ (child).material.dispose();
@@ -421,7 +407,6 @@ export function initAmbientParticlesSystem(scene) {
   // * debris. Same pool, same counts: zero extra GPU budget.
   trashGeoWire = new THREE.BoxGeometry(0.2, 0.14, 0.14);
   trashGeoShard = new THREE.CircleGeometry(0.11, 3);
-  trashGeoDroplet = new THREE.OctahedronGeometry(0.085, 0);
   // * DoubleSide so the flat receipt reads from both faces while it tumbles.
   trashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide });
 
@@ -523,7 +508,7 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
     if (p.visible) continue;
     p.position.set(position.x, position.y + (type === "floor" ? 0.05 : 0.5), position.z);
     p.userData.baseScale = sizeMul * (0.92 + Math.random() * 0.16);
-    p.scale.setScalar(p.userData.baseScale * (isBackroomsFloor ? 0.5 : 1.0));
+
     if (type === "floor") {
       const colors = isBackroomsFloor
         ? BACKROOMS_FLOOR_DUST_COLORS
@@ -534,46 +519,24 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
       const colors = impactColors ?? [0xff2bd6, 0x22e6ff, 0xffffff];
       const mat = /** @type {THREE.MeshBasicMaterial} */ (p.material);
       mat.color.setHex(colors[Math.floor(Math.random() * colors.length)]);
-    } else if (type === "grocery") {
-      const mat = /** @type {THREE.MeshBasicMaterial} */ (p.material);
-      mat.color.setHex(GROCERY_DEBRIS_COLORS[Math.floor(Math.random() * GROCERY_DEBRIS_COLORS.length)]);
-    } else {
-      const mat = /** @type {THREE.MeshBasicMaterial} */ (p.material);
-      // Only a real spill gets grocery colors.
-      const fragments = impactColors ?? TRASH_NEON_COLORS;
-      mat.color.setHex(fragments[Math.floor(Math.random() * fragments.length)]);
     }
     const mat = /** @type {THREE.MeshBasicMaterial} */ (p.material);
     mat.opacity = isBackroomsFloor ? 0.78 : 1;
     p.visible = true;
     trashActiveCount += 1;
     p.userData.isDust = isBackroomsFloor;
-    // * Debris silhouette: cart/edge bursts mix receipts (paper), cans, wire-basket
-    // * fragments (wireframe box), and additive neon tri-shards; grocery spills mix
-    // * fluttering receipts, bright milk/juice splash droplets, cans, and accent shards;
-    // * floor dust stays cubes. Paper flutters with sinusoidal sway (see updateTrashParticles).
+    // Keep loose cargo distinct from paper scraps and metal flecks.
     let debrisGeo = /** @type {THREE.BufferGeometry | null} */ (trashGeo);
     let isPaper = false;
     let isShard = false;
     let isWire = false;
-    let isDroplet = false;
     if (type !== "floor") {
-      if (type === "grocery") {
-        const r = Math.random();
-        if (r < 0.38) {
-          debrisGeo = trashGeoReceipt;
-          isPaper = true;
-          mat.color.setHex(Math.random() < 0.7 ? 0xfffaf0 : 0xfff0c8);
-        } else if (r < 0.7) {
-          debrisGeo = trashGeoDroplet;
-          isDroplet = true;
-          mat.color.setHex(GROCERY_SPLASH_COLORS[Math.floor(Math.random() * GROCERY_SPLASH_COLORS.length)]);
-        } else if (r < 0.88) {
-          debrisGeo = trashGeoCan;
-        } else {
-          debrisGeo = trashGeoShard;
-          isShard = true;
-        }
+      if (type === "cart" || type === "grocery") {
+        // Thin tumbling slivers for metal. Reserve fluttering receipt scraps for spills.
+        isPaper = type === "grocery" && spawned % 2 === 0;
+        isShard = !isPaper && spawned % 3 === 0;
+        debrisGeo = isPaper ? trashGeoReceipt : isShard ? trashGeoShard : trashGeo;
+        mat.color.setHex(isPaper ? 0xfff3d6 : isShard ? 0xffba59 : 0xc1d7e7);
       } else {
         const paperChance = 0.2;
         const canChance = 0.14;
@@ -596,7 +559,8 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
     }
     if (p.geometry !== debrisGeo) p.geometry = /** @type {THREE.BufferGeometry} */ (debrisGeo);
     p.userData.isPaper = isPaper;
-    p.userData.isDroplet = isDroplet;
+    p.userData.isSliver = (type === "cart" || type === "grocery") && !isPaper;
+    scaleFragment(p, p.userData.baseScale * (isBackroomsFloor ? .5 : 1));
     if (isPaper) {
       p.userData.flutterPhase = Math.random() * Math.PI * 2;
       p.userData.flutterFreq = 5 + Math.random() * 4;
@@ -630,19 +594,9 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
         _edgeToCenter.z * (6 + Math.random() * 6) * clampedI * velScale + spreadZ,
       );
     } else if (type === "grocery") {
-      // * Radial supermarket eruption: receipts loft high and drift, splash droplets
-      // * burst fast outward in a circular plume.
       const angle = Math.random() * Math.PI * 2;
-      const radialSpeed = isDroplet
-        ? (3.6 + Math.random() * 5.2) * (0.7 + clampedI * 0.5) * velScale
-        : isPaper
-          ? (1.8 + Math.random() * 3.4) * (0.7 + clampedI * 0.45) * velScale
-          : (2.6 + Math.random() * 4.4) * (0.7 + clampedI * 0.45) * velScale;
-      const upSpeed = isPaper
-        ? (4.8 + Math.random() * 4.4) * (0.7 + clampedI * 0.45) * velScale + 1.8
-        : isDroplet
-          ? (3.8 + Math.random() * 4.8) * (0.7 + clampedI * 0.45) * velScale + 1.2
-          : (4.4 + Math.random() * 5.2) * (0.7 + clampedI * 0.45) * velScale + 1.4;
+      const radialSpeed = (2 + Math.random() * 3) * velScale;
+      const upSpeed = (isPaper ? 3 : 4) + Math.random() * 3;
       p.userData.vel.set(
         Math.cos(angle) * radialSpeed,
         upSpeed,
@@ -656,6 +610,7 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
       );
     }
     p.rotation.set(0, 0, 0);
+    if (p.userData.isSliver) p.quaternion.setFromUnitVectors(fragmentAxis, fragmentDirection.copy(p.userData.vel).normalize());
     // * Subtle random tumble — full rotation cycle roughly 0.5-1.5s per axis.
     p.userData.angVel.set(
       (Math.random() - 0.5) * (Math.PI * 2 / (0.5 + Math.random())),
@@ -669,14 +624,19 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
         ? 0.62 + Math.random() * 0.28
         : 0.35 + Math.random() * 0.15;
     } else if (type === "grocery" && isPaper) {
-      p.userData.maxLife = 0.95 + Math.random() * 0.6 + clampedI * 0.12;
-    } else if (type === "grocery" && isDroplet) {
-      p.userData.maxLife = 0.35 + Math.random() * 0.24 + clampedI * 0.06;
+      p.userData.maxLife = 0.68 + Math.random() * 0.32;
     } else {
       p.userData.maxLife = (0.38 + Math.random() * 0.22 + clampedI * 0.08) * (isShard ? 0.72 : 1);
     }
     spawned++;
   }
+}
+
+const fragmentAxis = new THREE.Vector3(1, 0, 0);
+const fragmentDirection = new THREE.Vector3();
+function scaleFragment(p, scale) {
+  if (p.userData.isSliver) p.scale.set(scale * 1.25, scale * .24, scale * .18);
+  else p.scale.setScalar(scale);
 }
 
 /**
@@ -728,7 +688,7 @@ export function updateTrashParticles(dt) {
     const sizeCurve = p.userData.isPaper
       ? (t < 0.75 ? 1 : (1 - t) / 0.25)
       : (1 - t);
-    p.scale.setScalar(p.userData.baseScale * sizeCurve * dustScale);
+    scaleFragment(p, p.userData.baseScale * sizeCurve * dustScale);
     // @ts-expect-error THREE duck-typing suppress
     p.material.opacity = p.userData.isDust
       ? (0.78 * (1 - t))

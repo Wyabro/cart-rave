@@ -455,7 +455,7 @@ export function spawnRamClashFx(scene, x, y, z, neonHex = 0x22e6ff, intensity = 
   slot.group.visible = true;
   slot.group.position.set(x, y, z);
   slot.startMs = performance.now();
-  slot.durationMs = (isBoosting ? 200 : 155) + I * 45;
+  slot.durationMs = (isBoosting ? 255 : 198) + I * 62;
   slot.intensity = I;
   slot.gravity = 16.0;
 

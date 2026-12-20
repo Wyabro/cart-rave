@@ -37,6 +37,7 @@ import {
 } from "../../shared/baskets.js";
 import { GROCERY_DEFINITIONS } from "./groceryDefinitions.js";
 import { raveGltfTuning } from "../stores/cartTuningStore.js";
+import { scatterLooseItem } from "./spillScatter.js";
 import { playSpillFeedback, spillVelocity } from "./spillFeedback.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 
@@ -170,6 +171,7 @@ let _spillWorldRef = null;
  *   fadeQuat: THREE.Quaternion,
  *   fadePoseCached: boolean,
  *   hadInitialSync: boolean,
+ *   kickUntil?: number,
  *   kinVel: THREE.Vector3,
  *   kinAngVel: THREE.Vector3,
  *   kinFloorY: number,
@@ -1446,6 +1448,7 @@ export function triggerThemedBasketSpill({
     slot.group = bodyGroup;
     slot.recycleY = Math.min(-45, spawnY - 20);
     slot.spawnTimeMs = now;
+    slot.kickUntil = 0;
     slot.fadeStartMs = now + THEMED_SPILL_FADE_DELAY_MS;
     slot.baseScale = 1;
     slot.fadePoseCached = false;
@@ -1534,7 +1537,7 @@ export function resetBasketSpills() {
  * @param {number} safeDt
  * @param {number} now
  */
-function updateThemedSpillSlots(slots, safeDt, now) {
+function updateThemedSpillSlots(slots, safeDt, now, scatter) {
   for (let i = 0; i < slots.length; i += 1) {
     const slot = slots[i];
     if (!slot.active || !slot.group) continue;
@@ -1577,6 +1580,10 @@ function updateThemedSpillSlots(slots, safeDt, now) {
 
     if (slot.body) {
       if (slot.body.isEnabled()) {
+        if (scatter && slot.hadInitialSync) {
+          const p = slot.group.position;
+          scatterLooseItem(slot, p.x, p.y, p.z, now);
+        }
         if (slot.hadInitialSync && !popping && slot.body.isSleeping?.()) continue;
         const t = slot.body.translation();
         const r = slot.body.rotation();
@@ -1626,7 +1633,7 @@ function updateThemedSpillSlots(slots, safeDt, now) {
  * @param {number} dt Frame delta in seconds.
  * @param {number} now Current timestamp in ms (`performance.now()`).
  */
-export function updateBasketVisuals(allCarts, dt, now) {
+export function updateBasketVisuals(allCarts, dt, now, scatter = false) {
   const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0;
 
   if (Array.isArray(allCarts) && safeDt > 0) {
@@ -1642,10 +1649,10 @@ export function updateBasketVisuals(allCarts, dt, now) {
   if (_activeThemedSpillCount <= 0) return;
 
   if (_themedSpillPool.length > 0) {
-    updateThemedSpillSlots(_themedSpillPool, safeDt, now);
+    updateThemedSpillSlots(_themedSpillPool, safeDt, now, scatter);
   }
   if (_kinematicSpillSlots.length > 0) {
-    updateThemedSpillSlots(_kinematicSpillSlots, safeDt, now);
+    updateThemedSpillSlots(_kinematicSpillSlots, safeDt, now, scatter);
   }
 }
 

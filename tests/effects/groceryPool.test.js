@@ -385,7 +385,7 @@ describe("groceryPool QA & upgrades", () => {
     const active = world.bodies.filter(b => b.isEnabled());
     expect(active).toHaveLength(6);
     for (const { lastLinvel: v } of active) {
-      expect(Math.hypot(v.x, v.z)).toBeLessThanOrEqual(6.8);
+      expect(Math.hypot(v.x, v.z)).toBeLessThanOrEqual(7.3);
       expect(v.y).toBeGreaterThanOrEqual(4.2);
       expect(v.y).toBeLessThanOrEqual(6.4);
     }

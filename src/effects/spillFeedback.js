@@ -13,7 +13,7 @@ export function playSpillFeedback(pos, count, speed, particles = true) {
 // launch impulse. Limit the inherited vector as a whole to preserve heading.
 export function spillVelocity(vx, vz, angle) {
   const carry = Math.min(.4, 3 / Math.max(1, Math.hypot(vx, vz)));
-  const scatter = 1.8 + Math.random() * 2;
+  const scatter = 2.1 + Math.random() * 2.2;
   return {
     x: vx * carry + Math.cos(angle) * scatter,
     y: 4.2 + Math.random() * 2.2,
