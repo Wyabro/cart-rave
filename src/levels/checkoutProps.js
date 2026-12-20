@@ -15,7 +15,13 @@ function assembly(){
     g.deleteAttribute("uv");
     const tint=new T.Color(color);
     const colors=new T.BufferAttribute(new Float32Array(g.attributes.position.count*3),3);
-    for(let i=0;i<colors.count;i++)colors.setXYZ(i,tint.r,tint.g,tint.b);
+    // Bake warm shadow into the underside of enamel and brass.
+    const normal=g.attributes.normal;
+    for(let i=0;i<colors.count;i++){
+      const up=normal.getY(i);
+      const light=1+.26*Math.min(0,up)+.09*Math.max(0,up);
+      colors.setXYZ(i,tint.r*light,tint.g*light,tint.b*light);
+    }
     g.setAttribute("color",colors);
     g.translate(x,y,z);
     parts.push(g);
@@ -37,6 +43,40 @@ function assembly(){
     return merged;
   }
   return {add,box,cylinder,build};
+}
+
+// A small mail plane. Local +Z is the nose. Only the propeller turns
+// relative to the airframe, so the wings, struts and wheels share one mesh.
+export function buildMarketPlane(){
+  const body=assembly();
+  body.cylinder(red,0,0,-.8,1.4,.42,9,"z");
+  body.cylinder(cream,0,0,3.8,1.44,1.44,.6,"z");
+  body.cylinder(ink,0,0,4.38,1.23,1.34,.62,"z");
+  body.cylinder(gold,0,0,4.92,.3,.65,.76,"z");
+  body.add(new T.SphereGeometry(1,12,8).scale(1.05,1.17,1.66),0x315e72,0,.95,.26);
+  body.box(red,0,1.08,-4.8,.35,2.96,2.15,.17);
+  body.box(cream,0,1.74,-4.81,.39,.44,2.09);
+  body.box(red,0,.11,-4.7,5.5,.36,1.92,.17);
+  for(const y of [-.81,2.44]){
+    body.box(red,0,y,1.1,14.6,.4,2.82,.19);
+    body.box(gold,0,y,2.49,14.26,.27,.18);
+    for(const side of [-1,1]){
+      body.box(cream,side*5.8,y,1.1,.73,.43,2.8);
+    }
+  }
+  for(const side of [-1,1]){
+    for(const z of [.23,1.99])body.box(ink,side*4.8,.82,z,.16,3.25,.16);
+    body.box(ink,side*1.3,-1.67,1.4,.21,1.51,.26);
+    body.cylinder(ink,side*1.31,-2.31,1.4,.65,.65,.48,"x",10);
+    body.cylinder(gold,side*1.56,-2.31,1.4,.28,.28,.09,"x",10);
+  }
+  const plane=new T.Mesh(body.build(),new T.MeshStandardMaterial({vertexColors:true,roughness:.4}));
+  plane.name="checkout-mail-plane";
+  const prop=new T.Mesh(new RoundedBoxGeometry(.39,5.65,.15,1,.07),
+    new T.MeshBasicMaterial({color:0x503e38,transparent:true,opacity:.55,depthWrite:false}));
+  prop.position.z=4.79;
+  plane.add(prop);
+  return plane;
 }
 
 const radius=48, railY=-3.15, wheelRadius=.67;
@@ -95,11 +135,17 @@ export function buildMarketRailway(art){
     const a=i*Math.PI/4;
     pier.add(new T.BoxGeometry(.125,4.45,.115).rotateZ(.058).translate(1.0,-5.12,0).rotateY(a),0xc78755);
   }
+  pier.cylinder(teal,0,-7.28,0,1.17,1.21,.56,"y",12);
+  pier.cylinder(gold,0,-6.95,0,1.18,1.18,.11,"y",12);
+  pier.cylinder(teal,0,-3.14,0,.98,1.02,.51,"y",12);
+  pier.cylinder(gold,0,-3.45,0,1.01,1.01,.11,"y",12);
   pier.cylinder(gold,0,-2.66,0,1.07,1.07,.22,"y",12);
   pier.cylinder(teal,0,-2.26,0,1.56,1.05,.62,"y",12);
   pier.box(cream,0,-1.71,0,4,.46,2.54);
   pier.box(ink,0,-1.36,0,4.38,.24,2.82);
   for(const side of [-1,1]){
+    pier.add(new T.BoxGeometry(.12,.69,.69).rotateX(.785),teal,side*.98,-3.67,0);
+    pier.add(new T.BoxGeometry(.09,.42,.42).rotateX(.785),gold,side*1.053,-3.67,0);
     pier.box(teal,-.07,-2.13,side*2.06,.66,.37,3.88,0,-side*.46);
     pier.cylinder(gold,side*2.04,-1.7,0,.19,.19,.14,"x",8);
     for(const z of [-2.3,0,2.3]){
@@ -125,6 +171,16 @@ export function buildMarketRailway(art){
     for(const z of [-1.88,-1.23])loco.box(0xb4e4ce,x*1.09,3.23,z,.035,.63,.1,0,-.4);
     loco.box(gold,x*1.09,3,-1.52,.07,1.37,.1);
     loco.box(red,x,1.88,-1.52,.09,.27,1.65);
+    for(const z of [-2.17,-.87])loco.cylinder(gold,side*1.4,1.88,z,.075,.075,.07,"x",8);
+    loco.box(gold,x,1.64,-1.52,.12,.045,1.78);
+    loco.box(teal,side*1.43,.98,-1.52,.46,.13,1.23);
+    loco.box(gold,side*1.64,1,-1.52,.08,.11,1.25);
+    // Winged brass badge between the boiler bands.
+    loco.box(gold,side*1.034,2.36,.5,.06,.105,1.14);
+    loco.add(new T.BoxGeometry(.09,.61,.61).rotateX(.785),gold,side*1.08,2.36,.5);
+    loco.add(new T.BoxGeometry(.06,.45,.45).rotateX(.785),teal,side*1.14,2.36,.5);
+    loco.cylinder(cream,side*1.18,2.36,.5,.126,.126,.05,"x",10);
+    for(let i=0;i<4;i++)loco.box(wine,side*1.026,2.35,1.52+i*.17,.04,.39,.075);
     loco.cylinder(gold,side*1.04,1.77,1.03,.083,.083,2.79,"z",8);
     loco.cylinder(ink,side*.89,1.01,2.77,.26,.26,.36,"z",10);
     loco.cylinder(gold,side*.89,1.01,2.97,.19,.19,.06,"z",10);
@@ -261,6 +317,12 @@ export function buildMarketBasket(texture,halfWidth){
   for(const side of [-1,1]){
     shell.box(gold,0,.11,side*(depth-.15),10.85,.22,.29,.105);
     shell.box(ink,0,.13,side*(depth-.15),4.2,.32,.42,.14);
+    for(let j=-5;j<=5;j++)shell.box(teal,j*.31,.14,side*(depth-.15),.088,.35,.44);
+    for(const end of [-1,1]){
+      shell.box(gold,end*1.94,.13,side*(depth-.15),.15,.36,.46,.06);
+      shell.box(wine,end*4.56,-.69,side*(depth-.09),1.26,1.11,.31,.13);
+      shell.cylinder(gold,end*4.56,-.79,side*(depth+.07),.22,.22,.095,"z",10);
+    }
     for(const end of [-1,1]){
       shell.box(gold,end*5.32,.115,side*1.93,.26,.23,3.6,.1);
       shell.box(ink,end*5.6,.1,side*.24,1.18,.34,.34,.11);

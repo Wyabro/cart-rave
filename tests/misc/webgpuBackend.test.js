@@ -95,6 +95,17 @@ describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
     }
   });
 
+  it("shades the moving Checkout jets and droplets with a transparent Ultra material", async () => {
+    const { tsl } = await import("../../src/webgpu/webgpuBackend.js");
+    const { checkoutJetMaterial } = await import("../../src/levels/checkoutWater.js");
+    const { material } = checkoutJetMaterial(tsl);
+    expect(material.positionNode).toBeTruthy();
+    expect(material.opacityNode).toBeTruthy();
+    expect(material.transparent).toBe(true);
+    expect(material.depthWrite).toBe(false);
+    material.dispose();
+  });
+
   it.each([false, true])("builds native animated Checkout water (basin %s)", async basin => {
     const { tsl } = await import("../../src/webgpu/webgpuBackend.js");
     const { checkoutWaterMaterial } = await import("../../src/levels/checkoutWater.js");

@@ -30,7 +30,10 @@ function shopfront(canvas, name, display, trim, width){
     c.strokeStyle="#efb960";c.lineWidth=3;c.strokeRect(7,6,w-14,89);
     c.font="bold "+Math.round(1010/width)+"px Georgia";
     c.fillStyle="#fff1cd";c.textAlign="center";
-    c.fillText(name,w/2,70,670);
+    c.lineWidth=1;c.strokeRect(12,11,w-24,79);
+    c.shadowColor="#231721aa";c.shadowOffsetY=4;c.shadowBlur=3;
+    c.fillText(name,w/2,70,652);
+    c.shadowBlur=0;c.shadowOffsetY=0;
     for(const x of [34,w-34]){
       c.save();c.translate(x,51);c.rotate(Math.PI/4);c.fillStyle="#ffd477";c.fillRect(-7,-7,14,14);c.restore();
     }
@@ -73,12 +76,46 @@ function shopfront(canvas, name, display, trim, width){
   });
 }
 
+// Cross sections give each cloud a continuous scalloped crest and a
+// shaded belly. Bake the lighting once so the drift needs no extra lights.
+function cloudBank(wispy=false){
+  const points=[],colors=[],faces=[];
+  const base=new T.Color(0x9fbdd0),peach=new T.Color(0xffdfb9),light=new T.Color(0xfff8df);
+  const slices=wispy?32:56,ring=wispy?8:14;
+  for(let i=0;i<=slices;i++){
+    const x=2*i/slices-1;
+    const round=Math.sqrt(1-x*x);
+    let crest=.14*round;
+    for(const [u,r,h] of [[-.69,.24,.29],[-.39,.32,.57],[.03,.41,.91],[.45,.28,.46],[.71,.2,.27]]){
+      crest=Math.max(crest,h*Math.sqrt(Math.max(0,1-((x-u)/r)**2)));
+    }
+    if(wispy)crest=round*(.74-.45*x);
+    for(let j=0;j<ring;j++){
+      const a=j*2*Math.PI/ring;
+      const y=(crest+.24*round)*.5*(1+Math.cos(a))-.24*round;
+      const z=Math.sin(a)*(.53*round+.47*crest);
+      points.push(x,y+(wispy?.44*x*x:0),z);
+      const color=base.clone().lerp(peach,T.MathUtils.smoothstep(y+.12*x,-.25,.15));
+      color.lerp(light,T.MathUtils.smoothstep(y+.26*x,.04,.52));
+      if(wispy)color.lerp(light,.66);
+      colors.push(color.r,color.g,color.b);
+      if(i===slices)continue;
+      const k=i*ring+j,next=i*ring+(j+1)%ring;
+      faces.push(k,next,k+ring,next,next+ring,k+ring);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute("position",new T.Float32BufferAttribute(points,3));
+  geo.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  geo.setIndex(faces);
+  return geo;
+}
+
 export function market({part,batch,canvas,paint,shade,economy}){
-  const walls=[],lights=[],roofs=[],gables=[],trees=[],towers=[],leaves=[],caps=[],posts=[],pads=[],clouds=[],hills=[];
+  const walls=[],facades=[],lights=[],roofs=[],gables=[],trees=[],towers=[],leaves=[],caps=[],posts=[],pads=[],clouds=[],wisps=[],hills=[],meadows=[];
   const props=[],flags=[],identity=new T.Object3D();
   const satin=()=>new T.MeshStandardMaterial({map:paint,roughness:.49});
   const cube=()=>new T.BoxGeometry();
-  const sphere=()=>new T.SphereGeometry(1,10,7);
   function address(degrees,r){
     const a=degrees*Math.PI/180+.098;
     const node=new T.Object3D();
@@ -93,6 +130,9 @@ export function market({part,batch,canvas,paint,shade,economy}){
   function windowPair(s,x,y,z,w,h,trim,lit=false){
     part(walls,s,x,y,z,w+.38,h+.4,.28,trim);
     part(walls,s,x,y,z+.17,w,h,.17,lit?0xffc267:glass);
+    if(!lit)for(const side of [-1,1]){
+      part(walls,s,x+side*.24*w,y+.11*h,z+.265,w*.054,h*.29,.015,0x649396,-.37);
+    }
     part(walls,s,x,y+.28*h,z+.28,w,.12,.13,cream);
     part(walls,s,x,y,z+.28,.12,h,.12,cream);
     part(walls,s,x,y-h*.5-.18,z+.23,w+.76,.25,.66,cream);
@@ -122,7 +162,12 @@ export function market({part,batch,canvas,paint,shade,economy}){
     }
   }
   function house(s,x,z,w,h,d,plaster,roof,rise){
-    part(walls,s,x,h/2,z-d/2,w,h,d,plaster);
+    part(facades,s,x,h/2,z-d/2,w,h,d,plaster);
+    for(const side of [-1,1]){
+      const u=x+side*(w/2-.34);
+      part(posts,s,u,h*.49,z+.17,.13,h*.95,.13,roof);
+      for(const y of [1.22,h*.55,h-.68])part(posts,s,u,y,z+.17,.19,.18,.19,gold);
+    }
     part(walls,s,x,.51,z+.05,w+.14,1.04,d*.04,0x945d47);
     part(walls,s,x,h-.15,z-d/2,w+.48,.5,d+.45,cream);
     if(!rise){
@@ -137,6 +182,11 @@ export function market({part,batch,canvas,paint,shade,economy}){
     }
     part(gables,s,x,h,z-d,w,rise,d,plaster);
     const pitch=Math.atan2(rise,w/2);
+    if(rise>3){
+      part(walls,s,x,h+rise*.51,z+.52,1.52,1.52,.16,cream,Math.PI/4);
+      part(walls,s,x,h+rise*.51,z+.63,1.21,1.21,.11,roof,Math.PI/4);
+      for(let j=-1;j<=1;j++)part(walls,s,x,h+rise*.51+j*.28,z+.74,1.12-.42*Math.abs(j),.09,.14,gold);
+    }
     for(const side of [-1,1]){
       const len=Math.hypot(w*.5,rise)+.9;
       part(roofs,s,x+side*w*.25,h+rise*.5,z-d/2,len,.55,d+1.38,roof,-side*pitch);
@@ -160,6 +210,7 @@ export function market({part,batch,canvas,paint,shade,economy}){
       const u=x+(j-5)*w/n, stripe=j%2?cream:tint;
       part(walls,s,u,y,z+1.53,w/n+.005,.18,3.28,stripe,0,.32);
       part(walls,s,u,y-.81,z+3.04,w/n,.6,.17,stripe);
+      part(leaves,s,u,y-1.06,z+3.04,w/n*.5,.32,.089,stripe);
     }
     for(const side of [-1,1])part(walls,s,x+side*(w/2-.18),y-1.05,z+1.52,.12,.14,3.36,teal,0,-.36);
   }
@@ -197,7 +248,6 @@ export function market({part,batch,canvas,paint,shade,economy}){
       if(display==="loaf"||display==="milk")shutters(s,x,(h+9.26)/2,2.4,3.51,trim);
       if(display==="flowers"||display==="tea")flowerBox(s,x,10,.77,3.07);
     }
-    if(rise>3)windowPair(s,0,h+1.38,.11,1.37,1.36,trim,true);
     if(display==="loaf"){
       part(walls,s,-5.2,h+2,-4,1.79,7,1.85,0x9e4329);
       part(walls,s,-5.2,h+5.44,-4,2.29,.68,2.29,cream);
@@ -270,6 +320,9 @@ export function market({part,batch,canvas,paint,shade,economy}){
       c.fillStyle=color;c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.fill();
     }
     disc(191,"#1d4c4a");disc(174,"#e2a13e");disc(161,"#fff1cd");
+    disc(115,"#bd7634");disc(111,"#fff1cd");
+    c.fillStyle="#905831";
+    for(let i=0;i<60;i++){c.fillRect(-2,-150,4,12);c.rotate(Math.PI/30);}
     c.fillStyle="#213d44";
     for(let i=0;i<12;i++){
       c.fillRect(-6,-150,12,29);c.rotate(Math.PI/6);
@@ -330,6 +383,11 @@ export function market({part,batch,canvas,paint,shade,economy}){
     for(const dx of [-3,0,3]){
       part(walls,garden,x+dx,5.32,.18,2.72,8.35,.36,0x337875);
       part(walls,garden,x+dx,7.43,.43,2.72,3.8,.19,0x9cd3c4);
+      part(walls,garden,x+dx,7.45,.54,.14,3.87,.1,cream);
+      for(const side of [-1,1]){
+        part(walls,garden,x+dx+side*.61,7.34,.54,.17,2.1,.025,0xd4f5d5,-.36);
+        part(leaves,garden,x+dx+side*.52,2.81,.42,.61,1.29,.22,side<0?0x689b52:0x89b859,-side*.31);
+      }
     }
     for(const y of [1,5.31,9.53])part(walls,garden,x,y,.58,9,.22,.16,cream);
     part(gables,garden,x,10,.1,7.25,3.34,.32,0xafdaca);
@@ -401,6 +459,14 @@ export function market({part,batch,canvas,paint,shade,economy}){
     const s=address(angle,r);
     part(posts,s,0,h*.31,0,.4,h*.62,.4,0x824328);
     part(trees,s,0,h*.91,0,2.18,h*.52,2.12,angle<90?0x498b4c:0x296e51);
+    part(posts,s,0,.36,0,1.42,.69,1.42,terracotta);
+    part(posts,s,0,.72,0,1.54,.22,1.54,cream);
+    part(posts,s,0,.86,0,1.33,.1,1.33,0x60342a);
+    for(let i=0;i<8;i++){
+      const x=Math.sin(i*Math.PI/4),z=Math.cos(i*Math.PI/4);
+      part(leaves,s,x,1,z,.52,.34,.51,0x539440);
+      part(leaves,s,x,1.31,z,.22,.17,.22,i%2?gold:cream);
+    }
     shadow(s,0,0,7,6);
   }
   for(const [angle,r,h] of [[61,73,8],[68,72,11],[74,79,7],[66,86,12],[60,87,12],
@@ -433,28 +499,79 @@ export function market({part,batch,canvas,paint,shade,economy}){
     [88,146,68,28],[128,139,56,18],[168,146,69,23],[216,132,61,17],
     [254,151,74,28],[295,132,52,14],[320,141,55,21]]){
     const s=address(angle,r);
-    part(hills,s,0,-2,0,w,h,42,0x79a879);
-    part(hills,s,w*.48,-1,7,w*.62,h*.7,31,0x9ebe68);
+    const lane=angle===88||angle===254||angle===168||angle===320;
+    part(lane?hills:meadows,s,0,-2,0,w,h,42,angle%3?0xedffe8:0xffefc6);
+    part(meadows,s,w*.48,-1,7,w*.62,h*.7,31,0xccf1dc);
+    // Sink the bases into the ellipsoid to allow for the faceted surface.
+    // Keep the centre of the crop rows open between the shelterbelts.
+    for(const side of [-1,1]){
+      const count=side<0?6:4;
+      for(let j=0;j<count;j++){
+        const x=side*w*(.14+j*.069),z=5+Math.sin(angle+j*.73)*5;
+        const ground=h*Math.sqrt(1-(x/w)**2-(z/42)**2)-2;
+        const height=5+2*Math.cos(angle+j*2)+j%2;
+        if(angle===54||angle===88||angle===295){
+          part(posts,s,x,ground+.6,z,.38,3.1,.38,0x774831);
+          part(leaves,s,x,ground+height*.55,z,2.4,height*.42,2.27,j%2?0x699246:0x417956);
+        }else{
+          part(caps,s,x,ground+height*.38,z,2.63,height+1,2.63,0x26665a);
+          part(caps,s,x,ground+height*.76,z,1.89,height*.72,1.89,j%2?0x448460:0x548e65);
+        }
+      }
+    }
   }
   for(const angle of [28,122,231]){
     const s=address(angle,147);
-    for(const [x,w,y] of [[-21,11,17],[-9,9,20],[.4,7.6,25],[11,12,19],[23,9,13]]){
-      part(walls,s,x,y/2,0,w,y,11,x<0?0xe6b580:0xe6cca3);
+    const roof=angle===28?terracotta:angle===122?copper:slate;
+    const tower=angle===28?29:angle===122?24:33;
+    part(meadows,s,0,-3,0,38,15,24,0xe1edb8);
+    for(const [x,w,y] of [[-21,11,17],[-9,9,20],[.4,7.6,tower],[11,12,19],[23,9,13]]){
+      part(facades,s,x,y/2,0,w,y,11,x<0?0xe6b580:0xffdfae);
+      part(walls,s,x,y-.35,0,w+.44,.68,11.6,cream);
+      part(walls,s,x,y-4.04,5.65,w,.31,.54,roof);
       if(x===.4){
         part(walls,s,x,y+.2,0,w+1,1.2,12,cream);
-        part(caps,s,x,y+4.5,0,w*.85,9,w*.85,copper);
+        if(angle===122){
+          part(leaves,s,x,y+.8,0,5.47,5.54,5.47,copper);
+        }else{
+          const height=angle===231?13:8;
+          part(caps,s,x,y+height*.5+.65,0,6.65,height,6.65,angle===231?slate:copper);
+        }
+        const top=y+(angle===122?6:angle===231?13.4:8.4);
+        part(posts,s,x,top+1,0,.19,3,.19,gold);
+        part(leaves,s,x,top+2.44,0,.65,.65,.65,gold);
+        part(flags,s,x,top+1.24,0,2.1,4.36,.18,red,-Math.PI/2);
+        for(const side of [-1,1])part(walls,s,x+side*3.5,y-5,5.59,.5,10,.5,cream);
       }else{
         part(gables,s,x,y,-5.5,w,3.8,11,cream);
-        for(const side of [-1,1])part(roofs,s,x+side*w*.25,y+1.9,0,Math.hypot(w*.5,3.8)+.6,.68,12,terracotta,-side*Math.atan2(3.8,w*.5));
+        for(const side of [-1,1])part(roofs,s,x+side*w*.25,y+1.9,0,Math.hypot(w*.5,3.8)+.6,.68,12,roof,-side*Math.atan2(3.8,w*.5));
+        part(walls,s,x,y+1.3,5.65,1.44,1.44,.34,roof,Math.PI/4);
+        part(walls,s,x+w*.32,y+2,-1,1.43,5,1.74,terracotta);
+        part(walls,s,x+w*.32,y+4.56,-1,1.82,.58,2.12,cream);
       }
-      for(const side of [-1,1])for(const dy of [2.5,6])part(walls,s,x+side*w*.22,y-dy,5.6,1.27,2.03,.26,slate);
+      for(const side of [-1,1])for(const dy of [2.3,6,9.65]){
+        const u=x+side*w*.22;
+        part(walls,s,u,y-dy,5.61,1.98,2.86,.28,cream);
+        part(walls,s,u,y-dy,5.81,1.44,2.32,.17,side*x<0&&dy===6?gold:slate);
+        part(walls,s,u,y-dy+.31,5.94,1.54,.16,.17,cream);
+      }
     }
   }
   for(const [a,y,w] of [[-65,32,1.3],[-17,22,1],[32,41,1.22],[54,18,.67],[109,28,1.4],
     [153,31,.91],[193,21,1.25],[217,34,.73],[257,25,1.24],[276,41,.69]]){
-    const s=address(a,152);
-    for(const [x,dy,sx,sy] of [[0,0,21,2.4],[-7,2.81,9,4.7],[2,4.1,8,6],[10,1.74,6,3.71]])
-      part(clouds,s,x*w,y+dy*w+12,0,sx*w,sy*w,6*w,0xffefce);
+    const s=address(a,156);
+    const height=12+y;
+    part(clouds,s,0,height,0,24*w,(14+5*Math.sin(a))*w,9*w,0xffffff);
+    if(a%3===0)part(clouds,s,-15*w,height-1,-2,15*w,14*w,7*w,0xfff4e3);
+    part(clouds,s,31*w,height+3*w,-9,9*w,5*w,4*w,0xf4fbff);
+    if(a%2)part(wisps,s,-27*w,height-6*w,5,13*w,2.1*w,2*w,0xffefd9);
+  }
+  // High wind streaks above the cumulus layer.
+  for(const a of [-78,-44,17,79,139,172,206]){
+    const s=address(a,202);
+    const y=103+21*Math.sin(a);
+    part(wisps,s,0,y,0,36,3,2,0x9dd8ee,.065);
+    part(wisps,s,22,y+6,-3,18,1.66,1,0xc1e3f2,.075);
   }
   const shape=new T.Shape();
   shape.moveTo(-.5,0);shape.lineTo(.5,0);shape.lineTo(0,1);shape.closePath();
@@ -462,30 +579,105 @@ export function market({part,batch,canvas,paint,shade,economy}){
   batch(gableGeo,satin(),gables);
   batch(gableGeo,satin(),flags);
   batch(cube(),satin(),walls).name="checkout-shop";
-  batch(cube(),satin(),roofs);
+  // Box top UV runs across the pitch. Mirror the tile bevel so both
+  // slopes catch light, with staggered joints along the ridge.
+  function masonry(tiles){
+    const map=canvas(512,512,(c,w,h)=>{
+      c.fillStyle=tiles?"#837777":"#e0d6cb";c.fillRect(0,0,w,h);
+      if(tiles){c.translate(w,0);c.rotate(Math.PI/2);}
+      const step=tiles?64:32;
+      for(let j=0;j<h/step;j++)for(let i=-1;i<8;i++){
+        const x=i*64+(j%2)*32,y=j*step;
+        const v=248-((i+7)*(j+11)%13)*(tiles?3:1);
+        c.fillStyle="rgb("+v+","+v+","+v+")";
+        c.fillRect(x+1,y+1,62,step-2);
+        c.fillStyle="#fff9";c.fillRect(x+2,y+2,60,tiles?4:1);
+        if(tiles){
+          c.fillStyle="#47182642";c.fillRect(x+1,y+54,62,9);
+          c.fillStyle="#fff6";c.fillRect(x+2,y+49,60,5);
+        }
+      }
+      if(!tiles){
+        const wash=c.createLinearGradient(0,0,0,h);
+        wash.addColorStop(0,"#59283266");wash.addColorStop(.15,"#59283200");
+        wash.addColorStop(.73,"#59283200");wash.addColorStop(1,"#67241e55");
+        c.fillStyle=wash;c.fillRect(0,0,w,h);
+      }
+    });
+    return new T.MeshStandardMaterial({map,roughness:.72});
+  }
+  batch(cube(),masonry(true),roofs);
+  batch(cube(),masonry(false),facades);
   batch(cube(),new T.MeshBasicMaterial({toneMapped:false}),lights);
   batch(new T.CylinderGeometry(1,1,1,12),satin(),posts);
   batch(new T.CylinderGeometry(.7,1,1,24),satin(),towers);
   batch(new T.ConeGeometry(1,1,16),satin(),caps);
-  batch(new T.IcosahedronGeometry(1,2),satin(),trees).name="checkout-topiary";
+  // Give each crown a sunny tip and a cool skirt on the same mesh.
+  const crown=new T.IcosahedronGeometry(1,2);
+  const points=crown.attributes.position;
+  const colors=new T.BufferAttribute(new Float32Array(points.count*3),3);
+  for(let i=0;i<points.count;i++){
+    const t=(points.getY(i)+1)*.5;
+    colors.setXYZ(i,.42+1.26*t,.56+.86*t,.82+.08*t);
+  }
+  crown.setAttribute("color",colors);
+  const foliage=satin();
+  foliage.vertexColors=true;
+  batch(crown,foliage,trees).name="checkout-topiary";
   batch(new T.SphereGeometry(1,8,6),satin(),leaves);
-  // Contour ploughing follows the rounded hills, with a hedge between fields.
-  const fields=canvas(512,256,(c,w,h)=>{
-    c.fillStyle="#fff7d1";c.fillRect(0,0,w,h);
-    for(let i=0;i<15;i++){
-      const y=i*11;
-      c.beginPath();c.moveTo(0,y);
-      for(let x=0;x<=w;x+=4)c.lineTo(x,y+5*Math.sin(x*Math.PI/128+i*.2));
-      c.strokeStyle=i%5===0?"#61925d":i%5===1?"#fff2a0":"#bed27c";
-      c.lineWidth=i%5===0?3:7;c.stroke();
+  // Project the fields from above so the beds stay wide at the crest.
+  // A winding farm lane crosses the furrows between the hedges.
+  function paintFields(c,w,h,lane){
+    const crops=lane?["#95be60","#eec35b","#71ae68","#bbd568","#e3a050"]:
+      ["#96b955","#b7cc69","#e3b761","#79ad64","#78a750"];
+    c.fillStyle="#81aa5d";c.fillRect(0,0,w,h);
+    for(let row=0;row<6;row++)for(let col=0;col<6;col++){
+      c.save();
+      c.translate(col*218-35+(row%2)*87,row*185+80);
+      c.rotate((col-row)*.031);
+      c.fillStyle=crops[(col*3+row*2)%5];
+      c.fillRect(-110,-94,220,188);
+      c.fillStyle="#396e4538";
+      if(lane||(row+col)%2){
+        for(let i=-100;i<100;i+=18)c.fillRect(i,-94,7,187);
+      }else{
+        for(let i=-90;i<90;i+=21)c.fillRect(-110,i,220,9);
+      }
+      c.fillStyle="#fff8ad88";
+      for(let j=0;j<61;j++)c.fillRect((j*67)%205-103,(j*j*17)%172-85,4,3);
+      c.fillStyle="#547e48";c.fillRect(-110,82,220,12);
+      c.fillStyle="#729947";
+      for(let i=-110;i<110;i+=12){
+        c.beginPath();c.arc(i,83,7+2*Math.cos(i),0,Math.PI*2);c.fill();
+      }
+      c.restore();
     }
-  });
-  batch(new T.SphereGeometry(1,20,12),new T.MeshStandardMaterial({map:fields}),hills);
-  batch(sphere(),satin(),clouds);
+    if(!lane)return;
+    c.beginPath();
+    for(let y=0;y<=h;y+=4)c.lineTo(w*.5+74*Math.sin(y*.009+1.5),y);
+    c.strokeStyle="#81994a";c.lineWidth=36;c.stroke();
+    c.strokeStyle="#f6da89";c.lineWidth=23;c.stroke();
+  }
+  const pasture=new T.SphereGeometry(1,32,20);
+  const fieldPos=pasture.attributes.position;
+  for(let i=0;i<fieldPos.count;i++){
+    pasture.attributes.uv.setXY(i,.5+.5*fieldPos.getX(i),.5-.5*fieldPos.getZ(i));
+  }
+  for(const group of [hills,meadows]){
+    const fields=canvas(1024,1024,(c,w,h)=>paintFields(c,w,h,group===hills));
+    batch(pasture,new T.MeshStandardMaterial({map:fields}),group);
+  }
+  const sky=batch(cloudBank(),new T.MeshBasicMaterial({vertexColors:true,fog:false}),clouds);
+  sky.name="checkout-clouds";
+  const highClouds=batch(cloudBank(true),sky.material,wisps);
   batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false,opacity:.78}),pads);
   const town={
     chimney,
-    update(ms,animate){blades.rotation.z=.43+(animate?ms*.00018:0);}
+    update(ms,animate){
+      blades.rotation.z=.43+(animate?ms*.00018:0);
+      sky.rotation.y=animate?ms*.000002:0;
+      highClouds.rotation.y=sky.rotation.y*.36;
+    }
   };
   // Register wings sit outside the chute and carry stacked tins and cartons.
   for(const side of [-1,1]){

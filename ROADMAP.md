@@ -21,7 +21,7 @@ Use the [numbered work order](TASKS.md#next), [human tests](PLAYTEST.md) and [St
 
 ### Current order and open work
 
-**PLAYTEST-01.** Use the [Windows checkpoint](docs/planning/windows-playtest.md) and [grouped sessions](PLAYTEST.md#group-the-next-review-by-setup). Check Chapter 1 before CAMP-06 through CAMP-09. STEAM-PLAY still needs a short tutorial, invitations and overlay checks. Steam onboarding and trailer review can proceed in parallel. Wyatt approves publication.
+**PLAYTEST-01.** The [first Chapter 1 and Solo review](docs/planning/playtest-BQdKtMNs.md) is complete. Revisit Blue Light bots, Gary and campaign scenes before Chapter 1 sign-off and CAMP-06 through CAMP-09. Defer The Last Checkout review during graphics work. Keep [two-PC and midrange checks](PLAYTEST.md#group-the-next-review-by-setup) open. STEAM-PLAY still needs a short tutorial, invitations and overlay checks. Steam onboarding and trailer review can proceed in parallel. Wyatt approves publication.
 
 1. **Performance and arenas · Local review.** [CAM-01 and GFX-REG](docs/planning/camera-arena-review.md) have separate decisions. Test the corrected spectator camera and [cinematic finish](PLAYTEST.md#cine-10--replay-winner-and-music-on-two-pcs) on two PCs. Use the merged Red Rock shimmer and Sundial ocean changes. Keep the original crowd and blinds. [Ultra frame reuse](docs/planning/ko-match-performance.md) reduced the median worst gap from 707.1 to 144.2 ms on an RTX 4090 at 720p. [HUD and warmup trials](docs/planning/gfx-room-hud.md) reduced opening stalls. [Isolated High and Ultra Solo rounds and rematches](docs/planning/gfx-room-hud.md#isolated-high-and-ultra) passed the 100 ms check in The Storerooms at 1080p. The High stalls remain unexplained. [Ultra grocery cleanup](docs/planning/gfx-room-hud.md#ultra-grocery-respawns) reduced delays after respawns. Repeat on named midrange hardware and in Friends when available.
 2. **Blue Light Special · MODE-01.** Solo tuning is accepted for now. Friends has a private host selector, shared targets and score updates, with local two-browser evidence in [friends rules](docs/planning/friends-rules.md). Quickplay stays Classic. The guest now recovers the zone after a late room update. Before expanding modes, repeat Friends on the five active arenas with real controllers and two PCs. Check reconnects and host changes near scoring thresholds. See [match rules](src/modes/README.md).
@@ -198,7 +198,7 @@ Test three independent switches against the unchanged warehouse. Capture A, B, C
 
 ##### GFX-22 Checkout market and music
 
-- [ ] Review register rebounds and basket contacts, corner reflections, GFX-25 market town, GFX-27 waves and GFX-26 music recovery, GFX-24 baskets and railway, and both tracks in the local Solo preview. Check [GFX-23 frame times](docs/planning/checkout-performance.md) on a second PC before campaign use.
+- [ ] Review register rebounds and basket contacts, corner reflections, GFX-25 market town, GFX-30 sky and flight, GFX-29 countryside, GFX-28 jets and paint, GFX-27 waves and GFX-26 music recovery, GFX-24 baskets and railway, and both tracks in the local Solo preview. Check [GFX-23 frame times](docs/planning/checkout-performance.md) on a second PC before campaign use.
 
 ##### Arena graphics checks
 
