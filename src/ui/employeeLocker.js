@@ -141,7 +141,7 @@ export function createLocker(root, { preview, render, close }) {
     } else if (category === "pattern") {
       for (const [id, meta] of Object.entries(CART_PATTERNS)) {
         const status = getPatternUnlockStatus(id);
-        item(row, id, meta.label, makePatternMiniCartSvg(id, draft.cssHex), status.unlocked, draft.pattern === id,
+        item(row, id, meta.label, "", status.unlocked, draft.pattern === id,
           () => change({pattern:id}));
         if (draft.pattern === id) describe(meta.label, status.unlocked ? meta.description : status.hint, progress(status));
       }
@@ -378,5 +378,12 @@ export function createLocker(root, { preview, render, close }) {
     draw();
   };
   find("#lk-revert").onclick = reset;
-  return { reset, look: () => draft && shown(), refresh: draw };
+  // Also called when the lazy preview finishes loading after a fast tab change.
+  function showSamples() {
+    if (!draft || station !== "locker" || category !== "pattern") return;
+    for (const { id, canvas } of preview()?.patternSamples(draft.hex) ?? []) {
+      find(`[data-section="pattern"] [data-item="${id}"]`)?.prepend(canvas);
+    }
+  }
+  return { reset, look: () => draft && shown(), refresh: draw, showSamples };
 }
