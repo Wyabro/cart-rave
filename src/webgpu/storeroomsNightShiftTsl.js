@@ -880,7 +880,7 @@ export function createNightRooms(clock) {
   return mat;
 }
 
-export function createNightDeck(geometry) {
+export function createNightDeck(geometry, pass) {
   const reflection = reflector({resolutionScale:.5, bounces:false, samples:0});
   const mat = new MeshBasicNodeMaterial({
     transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false,
@@ -906,6 +906,9 @@ export function createNightDeck(geometry) {
   mesh.rotation.x = -Math.PI/2;
   mesh.position.y = .014;
   mesh.renderOrder = 2;
+  const node = reflection.reflector;
+  const update = node.updateBefore.bind(node);
+  node.updateBefore = frame => pass(frame.scene, () => update(frame));
   mesh.add(reflection.target);
   return Object.assign(mesh, {dispose(){reflection.dispose(); mat.dispose();}});
 }

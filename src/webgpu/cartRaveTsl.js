@@ -190,6 +190,8 @@ export function createRamBoostStreakTsl(isCore) {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
+    // Additive streaks keep both faces without a separate back-face draw.
+    forceSinglePass: true,
     toneMapped: false,
   });
 

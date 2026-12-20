@@ -227,6 +227,7 @@ function addBox(
   mesh.rotation.y = spec.yaw ?? 0;
   mesh.castShadow = false;
   mesh.receiveShadow = true;
+  if (spec.y + spec.height / 2 <= FLOOR_TOP_Y) mesh.userData.belowNightDeck = true;
   if (spec.id) mesh.name = `night-shift-prop-${spec.id}`;
   root.add(mesh);
   ownedGeometries.push(geometry);

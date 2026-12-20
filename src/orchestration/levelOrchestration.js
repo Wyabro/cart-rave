@@ -46,6 +46,7 @@ import { prepareArenaPulse } from "../effects/koPulse.js";
 import { prepareSparks } from "../effects/heavyRamSparks.js";
 import { prepareCinematicImpacts } from "../effects/cinematicImpacts.js";
 import { installReplayProgramWarmup } from "../effects/replayStage.js";
+import { prepareReflectedStreaks } from "../effects/ramBoostStreaks.js";
 import { installKoHitmarkerProgramWarmup, prepareKoExperiment } from "../effects/koHitmarkerFx.js";
 import { installWaterFxProgramWarmup } from "../effects/waterDeathFx.js";
 import { yieldForPaint } from "../ui/loadingScreen.js";
@@ -580,6 +581,8 @@ export function createLevelOrchestration(deps) {
       const finishPulse = forPlay ? await prepareArenaPulse(scene, composer?.isWebGpuPipeline) : null;
       const finishSparks = forPlay && !finishKoWarmup ? prepareSparks(scene) : null;
       const finishImpacts = forPlay ? prepareCinematicImpacts(scene) : null;
+      const finishStreaks = forPlay && composer?.isWebGpuPipeline && getCurrentLevelId() === "rooftop"
+        ? prepareReflectedStreaks(scene) : null;
       // On Ultra each seated frame can need its own main and mirror
       // pipeline. Include off-screen frames in the existing hidden render.
       const warmCartFrames = typeof composer?.waitForGpuIdle === "function"
@@ -666,6 +669,7 @@ export function createLevelOrchestration(deps) {
           else render();
         });
       } finally {
+        finishStreaks?.();
         finishPulse?.();
         finishSparks?.();
         finishImpacts?.();
