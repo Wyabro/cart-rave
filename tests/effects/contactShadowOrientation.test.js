@@ -1,5 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import * as THREE from "three";
+import { createCartContactShadow } from "../../src/contactShadows.js";
 
 // SHADOW-TILT-1 (fixed 2026-08-02) — cart contact shadows must stay FLAT on the floor at
 // every cart yaw.
@@ -73,4 +74,34 @@ describe("the rotation.y form this replaced (regression guard)", () => {
       expect(Math.abs(blobNormal(yaw, "y").y)).toBeLessThan(Math.abs(blobNormal(yaw, "z").y));
     }
   });
+});
+
+it("draws the cart shadow once from either camera and culls it outside the view", () => {
+  vi.stubGlobal("document", { createElement: () => ({
+    getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }),
+  }) });
+  try {
+    const mesh = createCartContactShadow();
+    expect(mesh.material.side).toBe(THREE.DoubleSide);
+    expect(mesh.material.forceSinglePass).toBe(true);
+    expect(mesh.frustumCulled).toBe(true);
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+    for (const y of [-5, 5]) {
+      camera.position.set(0, y, 4);
+      camera.lookAt(0, 0, 0);
+      camera.updateMatrixWorld();
+      const frustum = new THREE.Frustum().setFromProjectionMatrix(
+        new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      );
+      for (const x of [0, 100, 0]) {
+        mesh.position.x = x;
+        mesh.updateMatrixWorld();
+        expect(frustum.intersectsObject(mesh)).toBe(x === 0);
+      }
+    }
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

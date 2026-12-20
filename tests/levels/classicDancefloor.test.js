@@ -72,6 +72,10 @@ describe("Cart Rave dancefloor orientation and wear pass", () => {
     expect(scuffs.material.blending).toBe(THREE.NormalBlending);
     expect(scuffs.material.opacity).toBeLessThanOrEqual(0.16);
     expect(scuffs.material.depthWrite).toBe(false);
+    // The mirror skips these decals because it sees only their backs.
+    expect(scuffs.material.side).toBe(THREE.FrontSide);
+    const normals = scuffs.geometry.getAttribute("normal");
+    for (let i = 0; i < normals.count; i++) expect(normals.getY(i)).toBeCloseTo(1);
     expectFiniteAttribute(scuffs.geometry.getAttribute("position"));
     expectFiniteAttribute(scuffs.geometry.getAttribute("color"));
     // The wear group itself must not be a child of the spinning record.

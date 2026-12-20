@@ -689,6 +689,7 @@ function createPlanets(ctx) {
       transparent: true,
       opacity: 0.72,
       blending: THREE.AdditiveBlending,
+      forceSinglePass: true,
       side: THREE.DoubleSide,
       depthWrite: false,
       fog: false,
@@ -1311,6 +1312,7 @@ function createSpotlightSystem(yRefs, ctx, hullTex) {
       opacity: 0.36,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      forceSinglePass: true,
       side: THREE.DoubleSide,
       toneMapped: false,
     });

@@ -1124,6 +1124,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
           opacity: 0.07,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
+          forceSinglePass: true,
           side: THREE.DoubleSide,
           toneMapped: false,
         });
@@ -1451,6 +1452,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
         transparent: true,
         opacity: 0.7,
         blending: THREE.AdditiveBlending,
+        forceSinglePass: true,
         side: THREE.DoubleSide,
         depthWrite: false,
       });
@@ -1468,6 +1470,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       transparent: true,
       opacity: 0.45,
       blending: THREE.AdditiveBlending,
+      forceSinglePass: true,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -1485,6 +1488,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       transparent: true,
       opacity: 0.35,
       blending: THREE.AdditiveBlending,
+      forceSinglePass: true,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -1687,6 +1691,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
           transparent: true,
           opacity: 0.55,
           blending: THREE.AdditiveBlending,
+          forceSinglePass: true,
           side: THREE.DoubleSide,
           depthWrite: false,
           toneMapped: false,
@@ -1841,6 +1846,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
               transparent: true,
               opacity: 0.5,
               blending: THREE.AdditiveBlending,
+              forceSinglePass: true,
               side: THREE.DoubleSide,
               depthWrite: false,
               toneMapped: false,
@@ -1904,6 +1910,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
           transparent: true,
           opacity: 0.45,
           blending: THREE.AdditiveBlending,
+          forceSinglePass: true,
           side: THREE.DoubleSide,
           depthWrite: false,
           toneMapped: false,

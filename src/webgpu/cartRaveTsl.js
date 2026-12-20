@@ -128,9 +128,11 @@ export function createLaserBeamTsl(colorHex, opacity, phase) {
     uPhase: uniform(phase),
   };
 
+  // Both sides add light without writing depth. Draw them together.
   const mat = new MeshBasicNodeMaterial({
     transparent: true,
     blending: THREE.AdditiveBlending,
+    forceSinglePass: true,
     side: THREE.DoubleSide,
     depthWrite: false,
     toneMapped: false,
@@ -620,6 +622,7 @@ export function createVolumetricBeamTsl(baseColor, baseOpacity) {
   const mat = new MeshBasicNodeMaterial({
     transparent: true,
     blending: THREE.AdditiveBlending,
+    forceSinglePass: true,
     side: THREE.DoubleSide,
     depthWrite: false,
     toneMapped: false,
@@ -653,6 +656,7 @@ export function createMoatClubHazeTsl(colors) {
   const mat = new MeshBasicNodeMaterial({
     transparent: true,
     blending: THREE.AdditiveBlending,
+    forceSinglePass: true,
     side: THREE.DoubleSide,
     depthWrite: false,
     toneMapped: false,

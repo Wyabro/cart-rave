@@ -305,7 +305,7 @@ export function setContactShadowStaticOpacity(scene, opacity) {
 
 /**
  * @param {{ opacity?: number, renderOrder?: number }} [options]
- * @returns {THREE.Mesh}
+ * @returns {THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>}
  */
 function createBlobMesh(options = {}) {
   const cfg = shadowCfg();
@@ -356,7 +356,11 @@ function createBlobMesh(options = {}) {
  */
 export function createCartContactShadow() {
   if (!contactShadowsEnabled()) return null;
-  return createBlobMesh({ opacity: shadowCfg().cart.opacity });
+  const shadow = createBlobMesh({ opacity: shadowCfg().cart.opacity });
+  // The flat quad needs one draw from either side. Its bounds follow the cart.
+  shadow.material.forceSinglePass = true;
+  shadow.frustumCulled = true;
+  return shadow;
 }
 
 /**
@@ -454,11 +458,10 @@ export function createStaticContactShadowCluster(placements, options = {}) {
     const rx = p.radiusX ?? base;
     const rz = p.radiusZ ?? base;
     mesh.scale.set(rx, rz, 1);
-    // @ts-expect-error THREE duck-typing suppress
     mesh.material.opacity = p.opacity ?? staticOpacity;
     group.add(mesh);
     ownedGeometries.push(mesh.geometry);
-    ownedMaterials.push(/** @type {THREE.Material} */ (mesh.material));
+    ownedMaterials.push(mesh.material);
   }
 
   return { group, ownedGeometries, ownedMaterials };

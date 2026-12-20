@@ -1910,6 +1910,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     emissive: color,
     emissiveIntensity: boothEmissiveIntensity(color, 0.55),
   }));
+  // Additive panels do not depend on front/back order. Keep both faces in one draw.
   const sidePanelMats = boothColors.map((color) => new THREE.MeshBasicMaterial({
     map: scrimTex,
     color,
@@ -1917,6 +1918,7 @@ function buildBooths(scene, world, config, boothNeonMeshes, boothColliderHandles
     opacity: 0.42,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
+    forceSinglePass: true,
     side: THREE.DoubleSide,
   }));
   const panelMats = boothColors.map((color) => createPhysicalMaterial({
@@ -2930,6 +2932,7 @@ export async function initArena(scene, world, config, options = {}) {
     128,
     1,
   );
+  // A flat ring shows only one face to each camera, including the mirror.
   const vinylDetailMat = createPhysicalMaterial({
     map: vinylTex.map,
     normalMap: vinylTex.normalMap,
@@ -2943,6 +2946,7 @@ export async function initArena(scene, world, config, options = {}) {
     transparent: true,
     opacity: useOgFloor ? 0.38 : 0.42,
     depthWrite: false,
+    forceSinglePass: true,
     side: THREE.DoubleSide,
   });
   clampFloorEnv(vinylDetailMat);
@@ -3242,6 +3246,7 @@ export async function initArena(scene, world, config, options = {}) {
     opacity: labelKnobs.reflector ? 0.72 : labelSolidBloom ? 0.92 : 1.0,
     blending: THREE.NormalBlending,
     color: labelSolidBloom ? 0x9a9aa4 : 0xffffff,
+    forceSinglePass: true,
     side: THREE.DoubleSide,
   });
   recordLabelMat.depthTest = true;
@@ -3289,7 +3294,10 @@ export async function initArena(scene, world, config, options = {}) {
     registerMirrorExclude(spindleRingMesh);
   }
 
+  // The scuffs and grooves are flat, upward-facing decals. The reflected
+  // camera only sees their culled backs. Keep the double-sided vinyl visible.
   const grooveResult = buildRecordSurfaceGrooves(recordMesh, config, visualRecordTopY);
+  if (grooveResult) registerMirrorExclude(grooveResult.ringMesh);
   const raveDecor = buildDancefloorRaveDecor(recordMesh, config, visualRecordTopY);
   // * RAVE-WORLDWEAR-1: the floor wear goes into the SCENE at the record's height, not into the
   // * record — the record spins, and wear that spins with it crawls away from the carts that
@@ -3297,6 +3305,7 @@ export async function initArena(scene, world, config, options = {}) {
   if (raveDecor.wearGroup) {
     raveDecor.wearGroup.position.y = recordMesh.position.y;
     scene.add(raveDecor.wearGroup);
+    registerMirrorExclude(raveDecor.wearGroup);
   }
 
   // Neon rim (visual only).
@@ -3795,6 +3804,7 @@ export async function initArena(scene, world, config, options = {}) {
         transparent: true,
         opacity: def.opacity,
         depthWrite: false,
+        forceSinglePass: true,
         side: THREE.DoubleSide,
         fog: false,
         blending: THREE.NormalBlending,
@@ -3828,6 +3838,7 @@ export async function initArena(scene, world, config, options = {}) {
         transparent: true,
         opacity: 0.09,
         blending: THREE.AdditiveBlending,
+        forceSinglePass: true,
         side: THREE.DoubleSide,
         depthWrite: false,
         fog: false,
@@ -4017,6 +4028,8 @@ export async function initArena(scene, world, config, options = {}) {
   function dispose() {
     getWebGpuUltraFx()?.disposeCartRaveUltraFx();
     cartReflections.dispose();
+    if (grooveResult) unregisterMirrorExclude(grooveResult.ringMesh);
+    if (raveDecor.wearGroup) unregisterMirrorExclude(raveDecor.wearGroup);
     unregisterMirrorExclude(recordLabelMesh);
     unregisterMirrorExclude(spindleRingMesh);
     unregisterMirrorExclude(pitWall);

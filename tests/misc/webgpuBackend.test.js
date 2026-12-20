@@ -220,6 +220,12 @@ describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
     expect(sky.uniforms.uQuality.value).toBe(1);
     expect(beam.uniforms.uOpacity.value).toBeCloseTo(0.3, 5);
     expect(haze.uniforms.uTime.value).toBe(0);
+    for (const mat of [laser, beam, haze]) {
+      expect(mat.side).toBe(THREE.DoubleSide);
+      expect(mat.blending).toBe(THREE.AdditiveBlending);
+      expect(mat.depthWrite).toBe(false);
+      expect(mat.forceSinglePass).toBe(true);
+    }
 
     // * ReflectorNode vinyl floor preserves cheapMirror metadata
     const refl = tsl.createRecordReflectorTsl(new THREE.RingGeometry(4, 24, 16, 1), {

@@ -121,6 +121,7 @@ function createClubMotesMesh() {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
+    forceSinglePass: true,
     side: THREE.DoubleSide,
     toneMapped: false,
   });
