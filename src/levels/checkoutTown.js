@@ -238,16 +238,34 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy, ts
   }
 
   // A distant ridge and striped hot-air balloons surround the shop roofs.
-  const ridge=new T.InstancedMesh(new T.SphereGeometry(1,12,8),
-    new T.MeshBasicMaterial({fog:false}),32);
+  // A soft blue shadow below the sunlit ridge keeps the nearer farms distinct.
+  // Paint the folds and snow once. Turn each instance to vary the skyline.
+  const mountain=new T.SphereGeometry(1,24,16);
+  const pos=mountain.attributes.position;
+  const tint=new T.BufferAttribute(new Float32Array(pos.count*3),3);
+  const shadow=new T.Color(0x71a4ac),stone=new T.Color(0xb3ccc2),snow=new T.Color(0xfff3d9);
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    const a=Math.atan2(z,x);
+    const fold=.09*Math.sin(5*a)+.055*Math.cos(8*a);
+    const width=(1+fold)*(1-.47*Math.max(y,0));
+    pos.setXYZ(i,x*width+.13*y,y,z*width);
+    const frost=T.MathUtils.smoothstep(y+fold*.67,.824,.9);
+    const color=shadow.clone().lerp(stone,Math.max(y,0)).lerp(snow,frost);
+    color.multiplyScalar(1+fold*(1-y*y)*1.6);
+    tint.setXYZ(i,color.r,color.g,color.b);
+  }
+  mountain.setAttribute("color",tint);
+  const ridge=new T.InstancedMesh(mountain,new T.MeshBasicMaterial({fog:false,vertexColors:true}),32);
   const dummy=new T.Object3D();
   for(let i=0;i<32;i++){
     const a=i*Math.PI/16;
     dummy.position.set(221*Math.sin(a),-19,221*Math.cos(a));
-    dummy.scale.set(57,33+10*Math.sin(i*1.9)+10*Math.cos(i*.47),48);
+    dummy.scale.set(69,44+16*Math.sin(i*1.9)+13*Math.cos(i*.47),59);
+    dummy.rotation.y=i*2.4;
     dummy.updateMatrix();
     ridge.setMatrixAt(i,dummy.matrix);
-    ridge.setColorAt(i,new T.Color(i%2?0x94bab6:0xabc8bc));
+    ridge.setColorAt(i,new T.Color(i%2?0xe1f3ff:0xfff9ef));
   }
   art.add(ridge);
   const balloons=[];

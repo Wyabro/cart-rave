@@ -77,7 +77,7 @@ function shopfront(canvas, name, display, trim, width){
 }
 
 export function market({part,batch,canvas,paint,shade,economy}){
-  const walls=[],facades=[],lights=[],roofs=[],gables=[],trees=[],towers=[],leaves=[],caps=[],posts=[],pads=[],clouds=[],hills=[];
+  const walls=[],facades=[],lights=[],roofs=[],gables=[],trees=[],towers=[],leaves=[],caps=[],posts=[],pads=[],clouds=[],hills=[],meadows=[];
   const props=[],flags=[],identity=new T.Object3D();
   const satin=()=>new T.MeshStandardMaterial({map:paint,roughness:.49});
   const cube=()=>new T.BoxGeometry();
@@ -465,21 +465,62 @@ export function market({part,batch,canvas,paint,shade,economy}){
     [88,146,68,28],[128,139,56,18],[168,146,69,23],[216,132,61,17],
     [254,151,74,28],[295,132,52,14],[320,141,55,21]]){
     const s=address(angle,r);
-    part(hills,s,0,-2,0,w,h,42,0x79a879);
-    part(hills,s,w*.48,-1,7,w*.62,h*.7,31,0x9ebe68);
+    const lane=angle===88||angle===254||angle===168||angle===320;
+    part(lane?hills:meadows,s,0,-2,0,w,h,42,angle%3?0xedffe8:0xffefc6);
+    part(meadows,s,w*.48,-1,7,w*.62,h*.7,31,0xccf1dc);
+    // Sink the bases into the ellipsoid to allow for the faceted surface.
+    // Keep the centre of the crop rows open between the shelterbelts.
+    for(const side of [-1,1]){
+      const count=side<0?6:4;
+      for(let j=0;j<count;j++){
+        const x=side*w*(.14+j*.069),z=5+Math.sin(angle+j*.73)*5;
+        const ground=h*Math.sqrt(1-(x/w)**2-(z/42)**2)-2;
+        const height=5+2*Math.cos(angle+j*2)+j%2;
+        if(angle===54||angle===88||angle===295){
+          part(posts,s,x,ground+.6,z,.38,3.1,.38,0x774831);
+          part(leaves,s,x,ground+height*.55,z,2.4,height*.42,2.27,j%2?0x699246:0x417956);
+        }else{
+          part(caps,s,x,ground+height*.38,z,2.63,height+1,2.63,0x26665a);
+          part(caps,s,x,ground+height*.76,z,1.89,height*.72,1.89,j%2?0x448460:0x548e65);
+        }
+      }
+    }
   }
   for(const angle of [28,122,231]){
     const s=address(angle,147);
-    for(const [x,w,y] of [[-21,11,17],[-9,9,20],[.4,7.6,25],[11,12,19],[23,9,13]]){
-      part(walls,s,x,y/2,0,w,y,11,x<0?0xe6b580:0xe6cca3);
+    const roof=angle===28?terracotta:angle===122?copper:slate;
+    const tower=angle===28?29:angle===122?24:33;
+    part(meadows,s,0,-3,0,38,15,24,0xe1edb8);
+    for(const [x,w,y] of [[-21,11,17],[-9,9,20],[.4,7.6,tower],[11,12,19],[23,9,13]]){
+      part(facades,s,x,y/2,0,w,y,11,x<0?0xe6b580:0xffdfae);
+      part(walls,s,x,y-.35,0,w+.44,.68,11.6,cream);
+      part(walls,s,x,y-4.04,5.65,w,.31,.54,roof);
       if(x===.4){
         part(walls,s,x,y+.2,0,w+1,1.2,12,cream);
-        part(caps,s,x,y+4.5,0,w*.85,9,w*.85,copper);
+        if(angle===122){
+          part(leaves,s,x,y+.8,0,5.47,5.54,5.47,copper);
+        }else{
+          const height=angle===231?13:8;
+          part(caps,s,x,y+height*.5+.65,0,6.65,height,6.65,angle===231?slate:copper);
+        }
+        const top=y+(angle===122?6:angle===231?13.4:8.4);
+        part(posts,s,x,top+1,0,.19,3,.19,gold);
+        part(leaves,s,x,top+2.44,0,.65,.65,.65,gold);
+        part(flags,s,x,top+1.24,0,2.1,4.36,.18,red,-Math.PI/2);
+        for(const side of [-1,1])part(walls,s,x+side*3.5,y-5,5.59,.5,10,.5,cream);
       }else{
         part(gables,s,x,y,-5.5,w,3.8,11,cream);
-        for(const side of [-1,1])part(roofs,s,x+side*w*.25,y+1.9,0,Math.hypot(w*.5,3.8)+.6,.68,12,terracotta,-side*Math.atan2(3.8,w*.5));
+        for(const side of [-1,1])part(roofs,s,x+side*w*.25,y+1.9,0,Math.hypot(w*.5,3.8)+.6,.68,12,roof,-side*Math.atan2(3.8,w*.5));
+        part(walls,s,x,y+1.3,5.65,1.44,1.44,.34,roof,Math.PI/4);
+        part(walls,s,x+w*.32,y+2,-1,1.43,5,1.74,terracotta);
+        part(walls,s,x+w*.32,y+4.56,-1,1.82,.58,2.12,cream);
       }
-      for(const side of [-1,1])for(const dy of [2.5,6])part(walls,s,x+side*w*.22,y-dy,5.6,1.27,2.03,.26,slate);
+      for(const side of [-1,1])for(const dy of [2.3,6,9.65]){
+        const u=x+side*w*.22;
+        part(walls,s,u,y-dy,5.61,1.98,2.86,.28,cream);
+        part(walls,s,u,y-dy,5.81,1.44,2.32,.17,side*x<0&&dy===6?gold:slate);
+        part(walls,s,u,y-dy+.31,5.94,1.54,.16,.17,cream);
+      }
     }
   }
   for(const [a,y,w] of [[-65,32,1.3],[-17,22,1],[32,41,1.22],[54,18,.67],[109,28,1.4],
@@ -540,18 +581,48 @@ export function market({part,batch,canvas,paint,shade,economy}){
   foliage.vertexColors=true;
   batch(crown,foliage,trees).name="checkout-topiary";
   batch(new T.SphereGeometry(1,8,6),satin(),leaves);
-  // Contour ploughing follows the rounded hills, with a hedge between fields.
-  const fields=canvas(512,256,(c,w,h)=>{
-    c.fillStyle="#fff7d1";c.fillRect(0,0,w,h);
-    for(let i=0;i<15;i++){
-      const y=i*11;
-      c.beginPath();c.moveTo(0,y);
-      for(let x=0;x<=w;x+=4)c.lineTo(x,y+5*Math.sin(x*Math.PI/128+i*.2));
-      c.strokeStyle=i%5===0?"#61925d":i%5===1?"#fff2a0":"#bed27c";
-      c.lineWidth=i%5===0?3:7;c.stroke();
+  // Project the fields from above so the beds stay wide at the crest.
+  // A winding farm lane crosses the furrows between the hedges.
+  function paintFields(c,w,h,lane){
+    const crops=lane?["#95be60","#eec35b","#71ae68","#bbd568","#e3a050"]:
+      ["#96b955","#b7cc69","#e3b761","#79ad64","#78a750"];
+    c.fillStyle="#81aa5d";c.fillRect(0,0,w,h);
+    for(let row=0;row<6;row++)for(let col=0;col<6;col++){
+      c.save();
+      c.translate(col*218-35+(row%2)*87,row*185+80);
+      c.rotate((col-row)*.031);
+      c.fillStyle=crops[(col*3+row*2)%5];
+      c.fillRect(-110,-94,220,188);
+      c.fillStyle="#396e4538";
+      if(lane||(row+col)%2){
+        for(let i=-100;i<100;i+=18)c.fillRect(i,-94,7,187);
+      }else{
+        for(let i=-90;i<90;i+=21)c.fillRect(-110,i,220,9);
+      }
+      c.fillStyle="#fff8ad88";
+      for(let j=0;j<61;j++)c.fillRect((j*67)%205-103,(j*j*17)%172-85,4,3);
+      c.fillStyle="#547e48";c.fillRect(-110,82,220,12);
+      c.fillStyle="#729947";
+      for(let i=-110;i<110;i+=12){
+        c.beginPath();c.arc(i,83,7+2*Math.cos(i),0,Math.PI*2);c.fill();
+      }
+      c.restore();
     }
-  });
-  batch(new T.SphereGeometry(1,20,12),new T.MeshStandardMaterial({map:fields}),hills);
+    if(!lane)return;
+    c.beginPath();
+    for(let y=0;y<=h;y+=4)c.lineTo(w*.5+74*Math.sin(y*.009+1.5),y);
+    c.strokeStyle="#81994a";c.lineWidth=36;c.stroke();
+    c.strokeStyle="#f6da89";c.lineWidth=23;c.stroke();
+  }
+  const pasture=new T.SphereGeometry(1,32,20);
+  const fieldPos=pasture.attributes.position;
+  for(let i=0;i<fieldPos.count;i++){
+    pasture.attributes.uv.setXY(i,.5+.5*fieldPos.getX(i),.5-.5*fieldPos.getZ(i));
+  }
+  for(const group of [hills,meadows]){
+    const fields=canvas(1024,1024,(c,w,h)=>paintFields(c,w,h,group===hills));
+    batch(pasture,new T.MeshStandardMaterial({map:fields}),group);
+  }
   batch(sphere(),satin(),clouds);
   batch(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false,opacity:.78}),pads);
   const town={
