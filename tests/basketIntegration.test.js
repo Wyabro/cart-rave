@@ -101,8 +101,8 @@ describe("BASKET-08 shared basket registry", () => {
       "Jackpot",
       "Sweet Tooth",
       "Rocket Fuel",
-      "Splash Pack",
-      "Triple Scoop",
+      "Got Milk?",
+      "Alien Abduction",
     ]);
   });
 
@@ -394,6 +394,10 @@ describe("BASKET-FILL-01 progressive basket filling and loaded-only spills", () 
       const { scene, animations } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, "");
       const layout = JSON.parse(fs.readFileSync(path.join("public", def.layoutPath), "utf8"));
       expect(animations.map(a => a.name)).toEqual([def.loopClip, def.spillClip]);
+      const props = layout.meshLocal.map(({mesh}) => scene.getObjectByName(mesh));
+      expect(new Set(props.map(p => p.geometry)).size).toBe(12);
+      expect(new Set(props.map(p => p.name)).size).toBe(12);
+      expect(new Set(scene.children[0].children.map(slot => slot.position.y)).size).toBeGreaterThan(5);
       __setBasketCacheForTest(id, { scene, animations, layout });
       try {
         for (const level of [0, 1, 2, 3]) {

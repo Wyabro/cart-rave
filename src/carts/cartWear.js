@@ -45,6 +45,10 @@ export const CART_WEAR_CACHE_KEY = "cartWear:3";
 let wearSeedCounter = 0;
 
 const WEAR_VERTEX_PARS = /* glsl */ `
+#ifdef STORE_REFLECTED_CASTERS
+attribute vec3 storeWearSeed;
+varying vec3 vStoreWearSeed;
+#endif
 uniform float uWearScale;
 varying vec3 vWearPos;
 varying vec3 vWearNormal;
@@ -53,6 +57,9 @@ varying vec3 vWearNormal;
 const WEAR_VERTEX = /* glsl */ `
 	vWearPos = transformed * uWearScale;
 	vWearNormal = objectNormal;
+	#ifdef STORE_REFLECTED_CASTERS
+	  vStoreWearSeed = storeWearSeed;
+	#endif
 `;
 
 const WEAR_FRAGMENT_PARS = /* glsl */ `
@@ -65,7 +72,12 @@ uniform float uWearChip;
 uniform float uWearBump;
 uniform vec3 uWearBoxMin;
 uniform vec3 uWearBoxMax;
+#ifdef STORE_REFLECTED_CASTERS
+varying vec3 vStoreWearSeed;
+#define uWearSeed vStoreWearSeed
+#else
 uniform vec3 uWearSeed;
+#endif
 varying vec3 vWearPos;
 varying vec3 vWearNormal;
 

@@ -240,25 +240,6 @@
   }
 }
 
-/* Sudden Death earns hazard ribbons above and below the wordmark. */
-#hud.hud-sudden-death .hud-status::before,
-#hud.hud-sudden-death .hud-status::after {
-  content: "";
-  position: absolute;
-  left: -4%;
-  right: -4%;
-  height: 9px;
-  border-radius: 3px;
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--color-alert) 0 10px,
-    var(--color-ink-deep) 10px 20px
-  );
-  box-shadow: 0 0 0 1.5px var(--color-ink-deep);
-}
-#hud.hud-sudden-death .hud-status::before { top: -6px; }
-#hud.hud-sudden-death .hud-status::after { bottom: -6px; }
-
 /* CINE-02. Keep the center of the shot clear until the countdown. */
 .arena-titled #hud .hud-arena-splash { display: none; }
 .arena-titled #hud .hud-status-kicker--pulse {
@@ -302,13 +283,8 @@
   display: block;
 }
 
-/* Rampage Combo badge — a tilted ticket slapped on from camera (momentary,
-   so it earns the tilt). Opaque ink, die-cut edge, no blur, no resting glow. */
-/* Combo = the CARNAGE COUPON (mock 6a): an ink slab tilted off-square, the
-   multiplier as the hero number, and the coupon's small print — tier name,
-   countdown, drain bar — stacked beside it. */
+/* The live multiplier, tier and time share one badge. */
 #hud .hud-combo-badge {
-  transform: skewX(-8deg) rotate(-2deg) scale(1.18);
   display: none;
   align-items: center;
   gap: 0.875rem;
@@ -320,21 +296,17 @@
   pointer-events: none;
   z-index: 15;
   opacity: 0;
-  transition: opacity 100ms ease-out, transform 160ms cubic-bezier(0.2, 1.75, 0.3, 1);
+  transition: opacity 100ms ease-out;
 }
 #hud .hud-combo-badge.active {
   display: flex;
   opacity: 1;
-  transform: skewX(-8deg) rotate(-2deg) scale(1);
 }
-/* Counter-skew on the content, not the slab — the tier-up punch animates the
-   slab's transform and would wipe a counter-skew declared on it. */
 #hud .hud-combo-content {
   display: flex;
   align-items: center;
   gap: 0.875rem;
   padding: 4px 8px;
-  transform: skewX(8deg);
 }
 #hud .hud-combo-multiplier {
   font-family: var(--hud-mono);
@@ -383,31 +355,17 @@
   height: 100%;
   width: 100%;
   background: var(--color-combo-t1);
-  box-shadow: 0 0 8px var(--color-combo-t1);
   transform-origin: left center;
   transition: width 60ms linear;
 }
-/* Tier themes — printed tier ink; tier 3 is the earned celebration (one glow). */
+/* Tier colors for the multiplier and time bar. */
 #hud .hud-combo-badge.tier-1 .hud-combo-multiplier { color: var(--color-combo-t1); }
 #hud .hud-combo-badge.tier-1 .hud-combo-bar-fill { background: var(--color-combo-t1); }
 #hud .hud-combo-badge.tier-2 .hud-combo-multiplier { color: var(--color-combo-t2); }
 #hud .hud-combo-badge.tier-2 .hud-combo-tier { color: #ff99bb; }
 #hud .hud-combo-badge.tier-2 .hud-combo-bar-fill { background: var(--color-combo-t2); }
-#hud .hud-combo-badge.tier-3 .hud-combo-multiplier {
-  color: var(--color-yellow);
-  text-shadow:
-    0.06em 0.06em 0 var(--color-magenta),
-    0.12em 0.12em 0 var(--color-ink-deep),
-    0 0 0.5em rgba(255, 43, 214, 0.45);
-  animation: comboPulse 0.5s ease-in-out infinite alternate;
-}
 #hud .hud-combo-badge.tier-3 .hud-combo-tier { color: var(--color-magenta); }
 #hud .hud-combo-badge.tier-3 .hud-combo-bar-fill { background: linear-gradient(90deg, var(--color-cyan), var(--color-magenta)); }
-
-@keyframes comboPulse {
-  0% { transform: scale(1); }
-  100% { transform: scale(1.06); }
-}
 
 /* Timer — a price tag: pointed left end with a punched hole; the point zone
    carries the match state (flat green → hazard stripes as time runs out).
@@ -1422,24 +1380,6 @@
   text-align: center;
 }
 
-@keyframes suddenDeathPulse {
-  0%, 100% { opacity: 0.7; transform: scale(1); }
-  50%      { opacity: 1;    transform: scale(1.06); }
-}
-
-/* Run-5: MATCH POINT was an 11-char word at the GO!-sized clamp — it swallowed the
-   screen and sat static. Smaller than the sibling banners, wider tracked, and with
-   a heartbeat that keeps the base tilt (hud.js sets the animation inline). */
-#hud .hud-status--mp {
-  font-size: clamp(1.9rem, 5.5vw, 3.2rem);
-  letter-spacing: 0.12em;
-}
-
-@keyframes matchPointPulse {
-  0%, 100% { opacity: 0.82; transform: rotate(-1.5deg) scale(1); }
-  50%      { opacity: 1;    transform: rotate(-1.5deg) scale(1.05); }
-}
-
 /* Touch-only in-game menu button (opens Esc overlay). */
 #hud .hud-menu-btn {
   display: none;
@@ -1843,7 +1783,7 @@
   top: calc(50% + clamp(36px, 6vh, 60px));
   top: calc(50% + clamp(36px, 6dvh, 60px));
   left: 50%;
-  transform: translate(-50%, 0) rotate(-4deg);
+  transform: translateX(-50%);
   text-align: center;
   pointer-events: none;
   z-index: 12;

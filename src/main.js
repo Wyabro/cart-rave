@@ -638,46 +638,27 @@ async function main() {
   if (isSoftwareRendererActive() && sessionGet(SESSION_KEYS.softGlDismissed) !== "1") {
     const adapter = getSoftwareRendererName();
     const noDriver = /basic render|warp\b/i.test(adapter);
-    const fixHtml = noDriver
-      ? "Windows isn't loading a graphics driver for your GPU, so the game is running on "
-        + "the CPU and will be <strong>very slow</strong>.<br><br>"
-        + "<strong>To fix:</strong> update your graphics driver — Device Manager → Display "
-        + "adapters → Update driver, or grab the latest from your GPU maker (NVIDIA / AMD / "
-        + "Intel). If this is a remote-desktop or cloud PC, it may have no GPU at all."
-      : "Your browser is drawing without GPU acceleration, so the game is running on the "
-        + "CPU and will be <strong>very slow</strong>.<br><br>"
-        + "<strong>To fix:</strong> turn on hardware acceleration — Settings → System → "
-        + "“Use graphics acceleration when available” — then reload. If it's already "
-        + "on, updating your graphics driver usually clears it.";
+    const fix = noDriver
+      ? "Windows could not load a graphics driver. Install the latest driver from your GPU manufacturer. Some remote PCs have no GPU."
+      : "Turn on graphics acceleration in your browser settings and reload the game. If it is already on, update your graphics driver.";
 
     const backdrop = document.createElement("div");
     backdrop.id = "cr-softgl-notice";
     backdrop.setAttribute("role", "alertdialog");
     backdrop.setAttribute("aria-modal", "true");
-    // * z-index 20010 — band table: hud.css, next to `#hud`.
-    backdrop.style.cssText =
-      "position:fixed;inset:0;z-index:20010;display:flex;align-items:center;justify-content:center;"
-      + "padding:16px;background:rgba(4,2,8,0.72);backdrop-filter:blur(2px);";
-
+    backdrop.setAttribute("aria-labelledby", "cr-graphics-title");
     const card = document.createElement("div");
-    card.style.cssText =
-      "position:relative;max-width:min(92vw,480px);padding:22px 22px 20px;border:1px solid #ff2bd6;"
-      + "background:rgba(12,6,20,0.97);color:#f4eaff;font:13px/1.6 'Space Mono',monospace;"
-      + "border-radius:10px;box-shadow:0 0 32px rgba(255,43,214,0.45);text-align:left;";
-    card.innerHTML =
-      "<div style=\"font-size:15px;letter-spacing:0.04em;color:#ff2bd6;margin-bottom:10px;\">"
-      + "◆ GRAPHICS RUNNING IN SOFTWARE MODE</div>"
-      + "<div>" + fixHtml + "</div>"
-      + "<div style=\"margin-top:14px;font-size:10px;opacity:0.5;word-break:break-word;\">"
-      + "Detected adapter: " + adapter.replace(/</g, "&lt;") + "</div>";
-
+    card.className = "notice-panel";
+    card.innerHTML = '<div class="notice-kicker">GRAPHICS</div>'
+      + '<h2 id="cr-graphics-title">SOFTWARE MODE</h2>'
+      + '<p>The CPU is drawing the game. Play will be very slow.</p>'
+      + '<p>' + fix + '</p>';
+    const device = document.createElement("small");
+    device.textContent = "Detected adapter · " + adapter;
+    card.appendChild(device);
     const play = document.createElement("button");
     play.type = "button";
     play.textContent = "PLAY ANYWAY";
-    play.style.cssText =
-      "margin-top:16px;width:100%;padding:9px 12px;border:1px solid #ff2bd6;border-radius:7px;"
-      + "background:rgba(255,43,214,0.14);color:#f4eaff;font:12px 'Space Mono',monospace;"
-      + "letter-spacing:0.08em;cursor:pointer;";
     play.addEventListener("click", () => {
       sessionSet(SESSION_KEYS.softGlDismissed, "1");
       backdrop.remove();

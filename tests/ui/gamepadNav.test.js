@@ -207,6 +207,17 @@ describe("modal scoping", () => {
     expect(document.getElementById("play-btn").classList.contains("gamepad-focused")).toBe(false);
   });
 
+  it("keeps the pad on PLAY ANYWAY while the graphics warning is mounted", () => {
+    document.body.insertAdjacentHTML("beforeend",
+      '<div id="cr-softgl-notice"><button id="software-play">PLAY ANYWAY</button></div>');
+    const warning = clickSpy("software-play");
+    const play = clickSpy("play-btn");
+    press(BTN.down);
+    press(BTN.a);
+    expect(warning).toHaveBeenCalledOnce();
+    expect(play).not.toHaveBeenCalled();
+  });
+
   it("A press cannot click PLAY behind an open overlay", () => {
     show("cr-settings-screen");
     const playSpy = clickSpy("play-btn");

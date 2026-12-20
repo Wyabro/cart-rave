@@ -110,22 +110,10 @@ function paint(width, height, draw) {
 
 function placard(rank, height, text, accent, winner, draw) {
   return paint(900, height * 250, (ctx, h) => {
-    const back = ctx.createLinearGradient(0, 0, 800, h);
-    back.addColorStop(0, winner ? "#45213d" : "#19182d");
-    back.addColorStop(.5, "#120f21");
-    back.addColorStop(1, winner ? "#442126" : "#21182b");
-    ctx.fillStyle = back;
+    ctx.fillStyle = "#090910";
     ctx.fillRect(0, 0, 900, h);
-    ctx.fillStyle = "#ffffff12";
-    for (let x = 0; x < 900; x += 28) {
-      for (let y = 0; y < h; y += 28) ctx.fillRect(x, y, 4, 4);
-    }
     ctx.fillStyle = accent;
-    ctx.save();
-    ctx.translate(0, h - 44);
-    ctx.transform(1, 0, -1, 1, 0, 0);
-    for (let x = 0; x < 960; x += 58) ctx.fillRect(x, 0, 27, 22);
-    ctx.restore();
+    ctx.fillRect(0, h - 22, 900, 16);
     const y = h * .53 + 5;
     ctx.textAlign = "center";
     if (winner) {
@@ -135,23 +123,23 @@ function placard(rank, height, text, accent, winner, draw) {
       }
       ctx.fill();
       ctx.fillRect(414, 143, 72, 7);
-      ctx.font = '386px "Road Rage"';
-      ctx.fillText("1", 450, y + 92);
-      ctx.font = '145px "Road Rage"';
+      ctx.font = '245px "Russo One", sans-serif';
+      ctx.fillText("1", 450, y + 72);
+      ctx.font = '95px "Russo One", sans-serif';
       ctx.fillStyle = "white";
-      ctx.fillText(text.name, 450, y + 236, 755);
+      ctx.fillText(text.name, 450, y + 201, 755);
     } else {
       if (!draw) {
-        ctx.font = '222px "Road Rage"';
-        ctx.fillText(String(rank + 1), 165, y + 73);
+        ctx.font = '178px "Russo One", sans-serif';
+        ctx.fillText(String(rank + 1), 148, y + 52);
         ctx.textAlign = "left";
       }
-      const x = draw ? 450 : 285;
-      ctx.font = '110px "Road Rage"';
+      const x = draw ? 450 : 265;
+      ctx.font = '82px "Russo One", sans-serif';
       ctx.fillStyle = "white";
       ctx.fillText(text.name, x, y + 2, 548);
       ctx.fillStyle = accent;
-      ctx.font = '700 64px "Goldman"';
+      ctx.font = '60px "Russo One", sans-serif';
       ctx.fillText(text.score + " PTS", x, y + 84, 505);
     }
   });

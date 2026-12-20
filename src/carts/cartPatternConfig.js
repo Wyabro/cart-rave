@@ -4,6 +4,7 @@
  */
 
 import { CART_COLORS } from "../config.js";
+import { publicUrl } from "../utils/publicUrl.js";
 
 /** @typedef {typeof CART_PATTERN_IDS[number]} CartPatternId */
 
@@ -14,38 +15,14 @@ export const CART_PATTERN_IDS = [
 
 export const DEFAULT_CART_PATTERN = "classic";
 
-/** @type {ReadonlyArray<CartPatternId>} */
-// Reuse the original save IDs. Each layer indexes the same three inks in
-// the 3D material and the small portrait on the staff board.
-/** @type {Record<string, [number, string][]>} */
-export const GRAPHIC_TILES = {
-  chevron: [
-    // Swept flame, bright core and two detached embers. The ends join at y=68.
-    [1, "M0 0H128V68C98 43 105 23 115 10C73 30 91 67 60 77C77 53 43 38 58 7C18 33 42 67 20 87C22 70 10 73 0 68Z"],
-    [2, "M0 96C25 99 39 85 43 48C61 85 36 93 63 101C62 81 98 85 96 43C111 71 92 100 128 96V111C95 120 94 93 83 92C77 122 60 110 38 94C26 112 10 111 0 111Z"],
-    [2, "M12 53Q0 39 20 23Q24 42 12 53 M75 41Q65 24 84 16Q84 31 75 41"],
-  ],
-  starburst: [
-    // An eight-bit chomper with a pair of offset hearts.
-    [1, "M0 0H128V128H0Z"],
-    [0, "M16 32H32V16H48V32H80V16H96V32H112V48H120V88H104V104H88V96H40V104H24V88H8V48H16Z"],
-    [1, "M24 48H48V64H24Z M80 48H104V64H80Z M32 72H96V80H88V88H40V80H32Z"],
-    [2, "M32 48H40V56H32Z M88 48H96V56H88Z M40 72H48V80H40Z M80 72H88V80H80Z"],
-    [2, "M4 8H12V12H16V8H24V20H20V24H16V28H12V24H8V20H4Z M104 100H112V104H116V100H124V112H120V116H116V120H112V116H108V112H104Z"],
-    [0, "M48 108H64V116H48Z M72 108H80V116H72Z M56 4H72V12H56Z"],
-  ],
-  barcode: [
-    // Die-cut sale tag with an eyelet and a scanner strip at the foot.
-    [1, "M0 0H128V128H0Z"],
-    [0, "M9 38L38 9H119V119H9Z"],
-    [2, "M17 84H111V111H17Z M20 39L40 19L45 24L25 44Z"],
-    [1, "M31 54a7 7 0 1 0 .1 0 M46 76L91 18H105L60 76Z"],
-    [2, "M43 34a13 13 0 1 0 26 0a13 13 0 1 0 -26 0 M79 61a13 13 0 1 0 26 0a13 13 0 1 0 -26 0"],
-    [1, "M51 34a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M87 61a5 5 0 1 0 10 0a5 5 0 1 0 -10 0"],
-    [1, "M22 87h4v21h-4Z M29 87h8v18h-8Z M40 87h3v18h-3Z M48 87h5v18h-5Z M56 87h9v21h-9Z M68 87h3v21h-3Z M74 87h5v18h-5Z M83 87h9v18h-9Z M95 87h3v18h-3Z M102 87h4v21h-4Z"],
-  ],
-};
-const MULTICOLOR_PATTERN_IDS = Object.freeze(["honeycomb", "diamond", "cubes", ...Object.keys(GRAPHIC_TILES)]);
+// Save IDs stay stable across art revisions. The same files supply the staff
+// board, locker samples and cart material.
+export const FOIL_PRINTS = Object.freeze({
+  chevron: "brand/patterns/hot-rod.webp",
+  starburst: "brand/patterns/heart-rush.webp",
+  barcode: "brand/patterns/last-apple.webp",
+});
+const MULTICOLOR_PATTERN_IDS = Object.freeze(["honeycomb", "diamond", "cubes", ...Object.keys(FOIL_PRINTS)]);
 const MULTICOLOR_PATTERN_SET = new Set(MULTICOLOR_PATTERN_IDS);
 
 /** @type {Record<CartPatternId, { label: string, description: string }>} */
@@ -61,9 +38,9 @@ export const CART_PATTERNS = {
   honeycomb: { label: "Orbit", description: "Ringed planets in a field of foil stars" },
   diamond: { label: "Diamond", description: "A moving glint across brilliant-cut diamonds" },
   cubes: { label: "Cubes", description: "Floating crystals with a moving rainbow reflection" },
-  chevron: { label: "Hot Rod", description: "Two-tone flames with a white-hot core" },
-  starburst: { label: "Bit Crush", description: "Pixel monsters and extra lives" },
-  barcode: { label: "Price Check", description: "Sale tags with a barcode and a big discount" },
+  chevron: { label: "Hot Rod", description: "Chrome flames on red metal flake" },
+  starburst: { label: "Heart Rush", description: "Candy hearts with holographic rims" },
+  barcode: { label: "The Last Apple", description: "Two merchants. One golden apple." },
 };
 
 const CART_COLOR_HEXES = Object.values(CART_COLORS).map(({ hex }) => hex);
@@ -184,7 +161,7 @@ export function normalizePatternId(value) {
 }
 
 /**
- * Whether a pattern uses the selected-color-led multicolor shader path.
+ * Whether the pattern uses multiple ink colors or a full-color print.
  * @param {string} patternId
  * @returns {boolean}
  */
@@ -194,7 +171,7 @@ export function isMulticolorPattern(patternId) {
 
 /** Earned patterns that carry view-dependent foil. Classic / Stripes / Checker stay dry. */
 export const FOIL_PATTERN_IDS = Object.freeze([
-  "dots", "waves", "bolt", "honeycomb", "diamond", "cubes",
+  "dots", "waves", "bolt", "honeycomb", "diamond", "cubes", ...Object.keys(FOIL_PRINTS),
 ]);
 const FOIL_PATTERN_SET = new Set(FOIL_PATTERN_IDS);
 
@@ -218,6 +195,9 @@ export const FOIL_GROOVES = Object.freeze({
   bolt: Object.freeze({ angles: foilTriple(Math.PI / 2, Math.PI / 2), pitchNm: 900 }),
   honeycomb: Object.freeze({ angles: foilTriple(Math.PI / 6, Math.PI / 3), pitchNm: 1250 }),
   diamond: Object.freeze({ angles: foilTriple(Math.PI / 4, Math.PI / 3), pitchNm: 1050 }),
+  chevron: Object.freeze({ angles: foilTriple(Math.PI / 8, Math.PI / 3), pitchNm: 960 }),
+  starburst: Object.freeze({ angles: foilTriple(Math.PI / 3, Math.PI / 4), pitchNm: 1150 }),
+  barcode: Object.freeze({ angles: foilTriple(-Math.PI / 6, Math.PI / 3), pitchNm: 1290 }),
   cubes: Object.freeze({ angles: foilTriple((2 * Math.PI) / 3, Math.PI / 3), pitchNm: 1180 }),
 });
 
@@ -277,15 +257,8 @@ export function sampleFoilLobe(sample) {
 export function getPatternAccentHexes(patternId, neonHex) {
   const id = normalizePatternId(patternId);
   const base = cleanHex(neonHex);
-  if (!isMulticolorPattern(id)) return [base, base, base];
+  if (!isMulticolorPattern(id) || FOIL_PRINTS[id]) return [base, base, base];
   if (id === "cubes") return cubesFamilyAccents(base);
-
-  if (GRAPHIC_TILES[id]) {
-    const [h, s, l] = rgbToHsl(base);
-    const accent = id === "starburst" ? hslToHex(h + 155, .95, .72)
-      : id === "chevron" ? 0xffef98 : 0xfff4e1;
-    return [base, hslToHex(h - 20, s, l * .18), accent];
-  }
 
   if (id === "diamond") {
     // Dark satin ribbon under a pale, cool ribbon. Keep both near the chosen hue.
@@ -369,10 +342,11 @@ function patternMaskTileSvg(patternId, patternUid) {
 function multicolorTileSvg(patternId, patternUid, colors) {
   const [base, accentA, accentB] = colors;
   const uid = patternUid || "pat";
-  const graphic = GRAPHIC_TILES[patternId];
-  if (graphic) {
-    const paths = graphic.map(([ink, d]) => `<path fill="${colors[ink]}" d="${d}"/>`).join("");
-    return `<pattern id="${uid}-tile" width="26" height="26" viewBox="0 0 128 128" patternUnits="userSpaceOnUse">${paths}</pattern>`;
+  const print = FOIL_PRINTS[patternId];
+  if (print) {
+    return `<pattern id="${uid}-tile" width="24" height="24" patternUnits="userSpaceOnUse">
+      <image href="${publicUrl(print)}" width="24" height="24"/>
+    </pattern>`;
   }
   switch (patternId) {
     case "honeycomb":

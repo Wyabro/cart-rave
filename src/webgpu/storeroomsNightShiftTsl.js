@@ -950,7 +950,7 @@ export function createStoreReflection(geometry, pass) {
   mesh.add(reflection.target);
   const node = reflection.reflector;
   const update = node.updateBefore.bind(node);
-  node.updateBefore = frame => pass(frame.scene, () => update(frame));
+  node.updateBefore = frame => pass(frame.scene, frame.camera, () => update(frame));
   return Object.assign(mesh, {
     getRenderTarget(camera) { return node.getRenderTarget(node.getVirtualCamera(camera)); },
     dispose(){ reflection.dispose(); mat.dispose(); }

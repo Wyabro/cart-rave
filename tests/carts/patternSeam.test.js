@@ -21,6 +21,7 @@ import {
   CART_PATTERN_IDS,
   CART_PATTERNS,
   FOIL_GROOVES,
+  FOIL_PRINTS,
   FOIL_PATTERN_IDS,
   FOIL_SIGMA,
   getFoilGroove,
@@ -89,7 +90,7 @@ describe("pattern seam — registry coherence", () => {
     expect(new Set(Object.keys(PATTERN_UNLOCKS))).toEqual(new Set(CART_PATTERN_IDS));
   });
 
-  it("4. keeps the nine player-facing patterns in their approved order", () => {
+  it("4. keeps the twelve player-facing patterns in their approved order", () => {
     expect(CART_PATTERN_IDS).toEqual([
       "classic", "stripes", "checker", "dots", "waves", "bolt", "honeycomb", "diamond", "cubes", "chevron", "starburst", "barcode",
     ]);
@@ -198,8 +199,8 @@ describe("pattern seam — registry coherence", () => {
     }
   });
 
-  it("10. grants foil only to the six earned patterns with unique groove fields", () => {
-    expect(FOIL_PATTERN_IDS).toEqual(["dots", "waves", "bolt", "honeycomb", "diamond", "cubes"]);
+  it("10. grants foil only to the nine earned patterns with unique groove fields", () => {
+    expect(FOIL_PATTERN_IDS).toEqual(["dots", "waves", "bolt", "honeycomb", "diamond", "cubes", "chevron", "starburst", "barcode"]);
     expect(isFoilPattern("classic")).toBe(false);
     expect(isFoilPattern("stripes")).toBe(false);
     expect(isFoilPattern("checker")).toBe(false);
@@ -214,6 +215,16 @@ describe("pattern seam — registry coherence", () => {
     expect(new Set(keys).size).toBe(FOIL_PATTERN_IDS.length);
     expect(FOIL_GROOVES.cubes.angles.join(",")).not.toBe(FOIL_GROOVES.honeycomb.angles.join(","));
     expect(FOIL_GROOVES.cubes.angles.join(",")).not.toBe(FOIL_GROOVES.diamond.angles.join(","));
+  });
+
+  it("ships each full-color foil print as a separate WebP", () => {
+    const files = Object.values(FOIL_PRINTS);
+    expect(new Set(files).size).toBe(3);
+    for (const [id, file] of Object.entries(FOIL_PRINTS)) {
+      expect(isFoilPattern(id)).toBe(true);
+      const bytes = readFileSync(new URL("../../public/" + file, import.meta.url));
+      expect(bytes.toString("ascii", 8, 12)).toBe("WEBP");
+    }
   });
 
   it("11. keeps the L1 foil contract in the injected chunks and human-only apply path", () => {

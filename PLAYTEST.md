@@ -32,6 +32,12 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 3. **Two PCs.** Use [Session C](#c--two-pcs--port-03b) with the same client and local room server. Test reconnect, focus, controller return, spectators and rematch. In [Session F](#f--blue-light-special--mode-01-solo-and-friends) join Friends late and change host near a Blue Light award. Confirm both screens show the same zone and score. Friends Checkout Rush is still pending.
 4. **Midrange PC.** Use [Session G](#g--camera-and-graphics-review) at 1920 × 1080. Compare High and Ultra in The Storerooms in Solo and Friends. Log the hardware, respawns, rematches and any frame gap over 100 ms.
 
+### UI-31 · Round finish
+
+1. Check the score popup, combo, Match Point and Sudden Death from the driving camera. Check that the KO receipt clears the touch stick.
+2. Follow the replay into the podium and Results. Check a long winner name, the receipt total and unlocks. Scroll long slips on a phone. Select Play Again with a controller.
+3. On a PC that uses software graphics, confirm that Play Anyway dismisses the warning once per session.
+
 ### UI-30 · Round start
 
 1. Start Solo. Compare the aisle number and arena title on the loading screen and the flyover.
@@ -326,7 +332,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ### Locker checks · CUSTOM-01
 
-**Expansion.** Choose a wheel finish in **Wheels** and a handle finish in **Grips**. Equip them, restart, change only one and return both to stock. Check that **Parts** counts only employee items. Check the 12 shades and 12 patterns on a controller. Compare Hot Rod, Bit Crush and Price Check in the locker and from the driving camera. Try Sweet Tooth, Rocket Fuel, Splash Pack and Triple Scoop at every fill level. Check both screens during a spill and after a rematch. Test the original eight baskets on an old profile. New goals are in [Shift Cups](docs/planning/shift-cups.md#basket-collections).
+**Expansion.** Compare the 12 colors in Shades, Wheels and Grips. Check their order and names. Equip Lagoon for all three. Restart, select Stock for wheels and check that the grip stays Lagoon. Repeat for grips. Check that Parts counts only employee items. Use a controller to reach Stock and all 12 colors, shades and patterns. Turn the cart to see the foil on Hot Rod, Heart Rush and The Last Apple. Check each design from the driving camera. Try reduced motion. Check Sweet Tooth, Rocket Fuel, Got Milk? and Alien Abduction at every fill level. Look for gaps, floating items and items through the sides. Check both screens during a spill and after a rematch. Test the original eight baskets on an old profile. See the [unlock goals](docs/planning/shift-cups.md#basket-collections).
 
 **Items 24 and 25 · Live arena menus.** [Option C](docs/planning/menu-study.md) is the default. Check the arena when you enter and leave the Locker. Check Circuit and Waves in pink and blue. Check locked items, focus, text entry and Break Room stations with a physical controller. Check the lobby rules, ready state, next round and Play Again. On a phone, change quality and expand the pause controls.
 

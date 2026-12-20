@@ -124,7 +124,7 @@ html:root {
     .hud-boost-fill { background:var(--meter); border-radius:0; box-shadow:none; animation:none }
     .hud-combo-badge { background:var(--hud-deck); border-left:4px solid var(--hud-live); padding:7px 12px }
     .hud-combo-content { padding:0; gap:10px }
-    .hud-combo-multiplier { font:400 var(--digit-size)/1 var(--hud-face); color:var(--hud-info) }
+    .hud-combo-multiplier { font:400 var(--digit-size)/1 var(--hud-face); color:var(--hud-info); text-shadow:none }
     .hud-combo-tier,.hud-combo-secs { font:400 var(--mini)/1 var(--hud-face); letter-spacing:0; color:white }
     .hud-combo-bar-track { height:3px; background:var(--hud-line); border:0 }
     .hud-combo-bar-fill { background:var(--hud-live) }
@@ -135,13 +135,35 @@ html:root {
     .hud-status { font-size:clamp(34px,5.6vw,105px); line-height:1.06; transform:none }
     .hud-status-num { font-size:clamp(68px,10vw,180px) }
     .hud-status-kicker { font-size:clamp(14px,1.4vw,32px); letter-spacing:.16em }
-    .hud-status--mp { font-size:clamp(24px,3vw,58px); color:var(--hud-info) !important }
-    &.hud-sudden-death .hud-status {
-      background:var(--hud-danger); padding:.13em .42em; font-size:clamp(22px,3.4vw,64px);
-      color:var(--hud-navy) !important; text-shadow:none;
-      &::after,&::before { display:none }
+    .hud-status--mp, &.hud-sudden-death .hud-status {
+      --signal:var(--hud-info);
+      font:400 clamp(17px,min(2.4vw,5vh),48px)/1 var(--hud-face);
+      padding:.34em .85em; color:var(--hud-white) !important;
+      isolation:isolate; text-shadow:none;
+      &::before {
+        content:""; position:absolute; inset:0; z-index:-1; transform:skewX(-10deg);
+        background:var(--hud-navy); border-inline-start:.26em solid var(--signal);
+      }
     }
+    &.hud-sudden-death .hud-status {
+      --signal:var(--hud-danger);
+      &::before { background:var(--signal) }
+      color:var(--hud-navy) !important;
+    }
+    .hud-score-float {
+      display:flex; align-items:center; gap:.65em; padding:.25em .8em;
+      background:var(--hud-navy); border-left:4px solid var(--hud-live);
+      width:max-content; max-width:70vw; text-align:left;
+      top:43dvh;
+    }
+    .hud-score-float-amt { color:var(--hud-info); font-size:clamp(20px,2.2vw,46px); text-shadow:none }
+    .hud-score-float-sub { color:var(--hud-white); font-size:clamp(12px,1vw,19px); margin:0; text-shadow:none }
     .hud-region-stage { top:20dvh }
+    @media (orientation:landscape) {
+      .hud-region-stage:has(.hud-status--mp), &.hud-sudden-death .hud-region-stage:has(.hud-status:not(:empty)) {
+        top:max(12dvh,76px);
+      }
+    }
     .hud-incoming-ram,.hud-outgoing-ram { border-radius:0; box-shadow:none; font-family:var(--hud-face) }
     .hud-zone,.hud-directive {
       margin:0; width:var(--col); max-width:none; border-radius:0 0 16px 0;
@@ -254,7 +276,7 @@ html:root {
     }
     .hud-boost-value { font-size:calc(.17 * var(--dock)); text-align:center; color:var(--meter) }
     .hud-boost-label { font-size:clamp(11px,.82vw,22px); letter-spacing:.09em }
-    .hud-combo-badge { border:0; border-radius:24px; padding-inline:16px; border-bottom:3px solid var(--hot) }
+    .hud-combo-badge { border:0; border-left:4px solid var(--hud-live); padding-inline:12px; transition:opacity .14s }
     .hud-feed-row { border-radius:22px }
     .hud-status[data-beat] {
       --middle:var(--color-magenta);
@@ -370,5 +392,10 @@ html:root {
   }
   @media(min-width:700px) {
     body:not(:has(.gary-hud)) #announcer-display .announcer-callout { top:3dvh }
+  }
+  @media (orientation:landscape) and (max-height:600px) {
+    #hud:is(#hud) .hud-region-stage:has(.hud-status--mp),
+    #hud:is(#hud).hud-sudden-death .hud-region-stage:has(.hud-status:not(:empty)) { top:max(3dvh,env(safe-area-inset-top)) }
+    body:has(#hud .hud-status--mp,#hud.hud-sudden-death .hud-status:not(:empty)) #announcer-display .announcer-callout { top:55px }
   }
 }
