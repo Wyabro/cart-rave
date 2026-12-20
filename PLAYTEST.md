@@ -106,7 +106,7 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 ## B · Browser checks · QA-01 triage
 
-**MENU-LIFE** On desktop above Low quality, watch the main menu for 20 seconds. Move the pointer during the nod. Check that the cart follows it and the gestures do not distract from the menu.
+**MENU-LIFE** On desktop above Low quality, watch the main menu for 20 seconds. Move the pointer during the nod. Check that the cart follows it. Watch the tires during the nod and charge. All four must stay on the platform with a shadow under each tire.
 
 Triaged on `b0c49777`: **14 human, 1 automated, 0 exact duplicates, 0 obsolete**.
 Keep the [original steps](docs/planning/BACKLOG.md). Shared setup does not merge verdicts.
