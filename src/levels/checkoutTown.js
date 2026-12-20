@@ -1,4 +1,4 @@
-import { checkoutWaterMaterial } from "./checkoutWater.js";
+import { checkoutJetMaterial, checkoutWaterMaterial } from "./checkoutWater.js";
 import * as T from "three";
 
 // The storefronts face inwards at radius 71. The pavement, road and canal
@@ -79,7 +79,6 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy, ts
   const water=mesh(art,channel,canal.material,0,-11.64,0);
   water.name="checkout-canal";
   water.rotation.x=-Math.PI/2;
-  const wet={envMap:sky,envMapIntensity:2.6,roughness:.145,metalness:.14};
   for(const radius of [38.2,51.8]){
     const curb=mesh(art,new T.TorusGeometry(radius,.54,8,160),
       new T.MeshStandardMaterial({color:0xffd19d}),0,-11.74,0);
@@ -87,27 +86,53 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy, ts
   }
 
   const fountains=[];
-  const bead=new T.SphereGeometry(1,8,6);
-  const froth=new T.MeshBasicMaterial({color:0xddffff});
+  const bead=new T.SphereGeometry(1,10,7);
+  // Negative flow coordinates select the free droplet shading.
+  for(let i=0;i<bead.attributes.uv.count;i++)bead.attributes.uv.setX(i,-1);
   const brass=new T.MeshStandardMaterial({color:0xffc647,emissive:0x643407,roughness:.27,metalness:.43,envMap:sky});
   const ceramic=new T.MeshStandardMaterial({color:0xffe2ac,roughness:.35});
   const enamel=new T.MeshStandardMaterial({color:0x409694,roughness:.23,envMap:sky});
-  const spout=new T.MeshStandardMaterial({...wet,color:0x80fbff,emissive:0x2fbbd1,transparent:true,opacity:.82,side:T.DoubleSide});
+  const jets=checkoutJetMaterial(tsl);
   const lathe=profile=>new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),32);
   const bowl=lathe([[.96,-.2],[1.24,.25],[1.28,.54],[1.94,1],[2.06,1.21],[1.84,1.22],[1.65,.8],[0,.8]]);
   const stem=lathe([[.72,1],[.7,1.5],[.42,1.82],[.32,2.84],[.52,3.16],[1.14,3.46],[1.26,3.74],[1.04,3.74],[0,3.38]]);
   const band=new T.TorusGeometry(1,.075,8,32);
   const surface=new T.RingGeometry(.001,1,48,12);
-  const gleam=new T.MeshBasicMaterial({color:0xd6fffe,transparent:true,opacity:.83});
   const arc=new T.QuadraticBezierCurve3(new T.Vector3(0,3.76,0),
     new T.Vector3(2.16,6.4,0),new T.Vector3(4.32,-.08,0));
-  const stream=new T.TubeGeometry(arc,24,.105,8,false);
-  const highlight=new T.TubeGeometry(arc,24,.027,5,false);
-  const plume=lathe([[.24,0],[.13,.45],[.1,.82],[.18,.97],[.34,1],[0,.98]]);
+  // Equal time steps along each parabola. Narrow the fast downhill
+  // section and break up the silhouette without moving either endpoint.
+  function flowGeometry(path,radius,steps){
+    const sides=economy?7:12;
+    const geometry=new T.TubeGeometry(path,steps,radius,sides,false);
+    const {position,normal,uv}=geometry.attributes;
+    const axis=new T.Vector3();
+    for(let i=0;i<=steps;i++){
+      const u=i/steps;
+      path.getPoint(u,point);
+      path.getTangent(u,axis);
+      const w=radius*(1.14-.52*u+.19*Math.sin(Math.PI*u));
+      for(let j=0;j<=sides;j++){
+        const k=i*(sides+1)+j, angle=j*Math.PI*2/sides;
+        const x=-Math.cos(angle)*axis.y,y=Math.cos(angle)*axis.x,z=-Math.sin(angle);
+        normal.setXYZ(k,x,y,z);
+        position.setXYZ(k,point.x+x*w,point.y+y*w,z*w);
+        uv.setXY(k,u,j/sides);
+      }
+    }
+    return geometry;
+  }
+  const stream=flowGeometry(arc,.133,economy?40:80);
+  const plume=lathe(Array.from({length:49},(_,i)=>{
+    const u=i/48;
+    return [.11+.1*Math.exp(-u*9)+.09*u**6,u];
+  }));
+  const plumeUV=plume.attributes.uv;
+  for(let i=0;i<plumeUV.count;i++)plumeUV.setXY(i,plumeUV.getY(i),plumeUV.getX(i));
   // Narrow spillways leave the enamel stem visible between the falls.
   const overflow=new T.QuadraticBezierCurve3(new T.Vector3(1,3.76,0),
     new T.Vector3(1.5,4.34,0),new T.Vector3(1.55,1.16,0));
-  const spill=new T.TubeGeometry(overflow,16,.085,6,false);
+  const spill=flowGeometry(overflow,.084,economy?26:52);
   const drop=new T.Object3D();
   const count=economy?8:16;
   for(let i=0;i<4;i++){
@@ -135,18 +160,16 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy, ts
       pool.rotation.x=-Math.PI/2;pool.scale.setScalar(r);
     }
     for(const side of [-1,1]){
-      const jet=mesh(fixed,stream,spout,0,0,0);
+      const jet=mesh(fixed,stream,jets.material,0,0,0);
       jet.rotation.y=side<0?Math.PI:0;
-      const glint=mesh(fixed,highlight,gleam,0,.035,-.094);
-      glint.rotation.y=jet.rotation.y;
     }
     for(let j=0;j<6;j++){
-      const fall=mesh(fixed,spill,spout,0,0,0);
+      const fall=mesh(fixed,spill,jets.material,0,0,0);
       fall.rotation.y=(j+.5)*Math.PI/3;
     }
-    const crown=mesh(fountain,plume,spout,0,3.68,0);
+    const crown=mesh(fountain,plume,jets.material,0,3.68,0);
     crown.name="checkout-plume";
-    const spray=new T.InstancedMesh(bead,froth,count*3+12);
+    const spray=new T.InstancedMesh(bead,jets.material,count*3+12);
     spray.name="checkout-spray";
     // These bounds include the entire flight, including the highest spray.
     spray.boundingSphere=new T.Sphere(new T.Vector3(0,3,0),7);
@@ -160,32 +183,35 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy, ts
       const height=2.15+.45*Math.sin(time*2.1);
       crown.scale.y=height;
       let index=0;
-      function sparkle(x,y,z,r,h){
+      function sparkle(x,y,z,r,h,tilt=0){
+        drop.rotation.z=tilt;
         drop.position.set(x,y,z);drop.scale.set(r,h,r);drop.updateMatrix();
         spray.setMatrixAt(index++,drop.matrix);
       }
       for(let j=0;j<count;j++){
-        const u=(time*1.14+j/count)%1, a=j*2.4;
-        const r=u*(.76+.14*(j%3));
-        sparkle(r*Math.cos(a),3.68+height*(1-u*u)+1.15*u*(1-u),r*Math.sin(a),.075,.1+.13*u);
+        const u=(time*1.14+j/count)%1, a=j*2.4+i;
+        const r=.074+u*(.68+.15*(j%3));
+        sparkle(r*Math.cos(a),3.68+height*(1-u*u)+(1.3+j%4*.42)*u*(1-u),r*Math.sin(a),.034+.013*(j%4),.06+.08*u);
       }
       for(let k=0;k<2;k++){
         const sign=k?1:-1;
         for(let j=0;j<count;j++){
           const u=(time*1.6+j/count)%1,a=j*2.4;
           if(j%4===0){
-            arc.getPoint(u,point);
-            sparkle(sign*point.x,point.y+.07,0,.064,.11);
+            const flight=(t*.89+j/count+k*.1)%1;
+            arc.getPoint(flight,point);
+            sparkle(sign*point.x,point.y+.24*Math.sin(flight*Math.PI),.26*flight*Math.sin(a),
+              .041,.063+.07*flight,-sign*Math.atan2(4.32,5.28-18.24*flight));
           }else{
             const r=.12+u*(.54+.12*(j%3));
-            sparkle(sign*4.32+r*Math.cos(a),.04+u*(1-u)*(1.6+j%4),r*Math.sin(a),.074,.105);
+            sparkle(sign*4.32+r*Math.cos(a),.04+u*(1-u)*(1.6+j%4),r*Math.sin(a),.044+.011*(j%4),.082);
           }
         }
       }
       for(let j=0;j<6;j++){
         const a=(j+.5)*Math.PI/3, u=(time*1.35+j*.38)%1;
         overflow.getPoint(u,point);
-        sparkle(point.x*Math.cos(a),point.y,-point.x*Math.sin(a),.09,.13);
+        sparkle(point.x*Math.cos(a),point.y,-point.x*Math.sin(a),.054,.092);
         sparkle(1.56*Math.cos(a),1.19+.7*u*(1-u),-1.56*Math.sin(a),.092,.08);
       }
       spray.instanceMatrix.needsUpdate=true;
@@ -230,7 +256,7 @@ export function buildCheckoutTown({art, texture, mesh, group, block, economy, ts
       if(reduced && parked)return;
       parked=reduced;
       const t=reduced?0:ms*.001;
-      canal.time.value=bowls.time.value=t;
+      jets.time.value=canal.time.value=bowls.time.value=t;
       animateFountains(t);
       for(const {balloon,y} of balloons)balloon.position.y=y+1.7*Math.sin(t*.37+y);
     },

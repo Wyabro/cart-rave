@@ -147,3 +147,76 @@ export function checkoutWaterMaterial(tsl, basin) {
   });
   return { material, time };
 }
+
+// The stream UVs follow flight time (x) and angle around the jet (y).
+// Use the same travelling crests for its silhouette, glints and breakup.
+export function checkoutJetMaterial(tsl) {
+  const f = tsl ? "let" : "float", v = tsl ? "let" : "vec3";
+  const flow = `
+    ${f} along = coord.x;
+    ${f} theta = coord.y * 6.2831853;
+    ${f} phase = 27.0*along - 24.0*t;
+    ${f} crest = sin(phase + .64*sin(phase*.71 + theta));
+    ${f} thread = sin(theta*3.0 + 2.4*along + .72*crest);
+    ${f} tail = smoothstep(.44,1.0,along);
+    ${f} neck = tail*smoothstep(.26,.96,sin(phase*1.86+.7*thread));
+  `;
+  const vertex = `
+    if (coord.x < 0.0) { return 0.0; }
+    ${flow}
+    return max(-.044, (.014+.023*tail)*crest + .019*thread - .048*neck);
+  `;
+  const fragment = `
+    ${v} n = normalize(outward);
+    ${v} eye = normalize(toEye);
+    ${f} edge = pow(1.0-clamp(abs(dot(eye,n)),0.0,1.0),1.6);
+    if (coord.x < 0.0) {
+      ${f} flash = pow(max(0.0,dot(reflect(-eye,n),normalize(vec3(-.4,.85,.3)))),8.0);
+      return vec4(vec3(.34,.82,.95)+vec3(.97,1.0,1.0)*(edge+1.7*flash),.49+.48*edge);
+    }
+    ${flow}
+    ${f} gleam = .52*thread+.31*crest+.17*sin(theta*7.0-5.0*along+crest);
+    ${f} glint = smoothstep(.58,.88,gleam);
+    ${f} foam = smoothstep(.68,1.0,along)*smoothstep(-.25,.88,crest+thread*.45);
+    ${f} sheen = smoothstep(-.24,.84,reflect(-eye,n).y + .32*crest);
+    ${v} water = mix(vec3(.012,.34,.47),vec3(.31,.91,1.06),sheen);
+    ${v} light = water + vec3(.88,1.02,1.05)*(1.48*glint+.72*edge+.68*foam);
+    ${f} opacity = (.26+.56*edge+.52*glint+.34*foam+.10*sheen)*(1.0-.87*neck);
+    return vec4(light,clamp(opacity,.035,.94));
+  `;
+  if (tsl) return tsl.createCheckoutJetTsl(vertex, fragment);
+  const time = { value: 0 };
+  const material = new T.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { t: time },
+    vertexShader: `
+      uniform float t;
+      varying vec2 flowUV;
+      varying vec3 viewNormal, toCamera;
+      float jetOffset(vec2 coord) { ${vertex} }
+      void main() {
+        flowUV = uv;
+        vec4 pos = vec4(position + normal*jetOffset(uv), 1.0);
+        vec3 axis = normal;
+        #ifdef USE_INSTANCING
+          pos = instanceMatrix * pos;
+          axis = mat3(instanceMatrix) * axis;
+        #endif
+        vec4 wp = modelMatrix * pos;
+        viewNormal = mat3(modelMatrix) * axis;
+        toCamera = cameraPosition - wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform float t;
+      varying vec2 flowUV;
+      varying vec3 viewNormal, toCamera;
+      vec4 jetColor(vec2 coord, vec3 outward, vec3 toEye) { ${fragment} }
+      void main() {
+        gl_FragColor = jetColor(flowUV,viewNormal,toCamera);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  return { time, material };
+}

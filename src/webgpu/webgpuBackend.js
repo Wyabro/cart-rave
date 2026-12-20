@@ -19,6 +19,8 @@ import {
   mrt,
   output,
   normalView,
+  normalLocal,
+  normalWorld,
   positionGeometry,
   positionLocal,
   cameraPosition,
@@ -70,6 +72,20 @@ export const tsl = {
   ...cartRaveTsl,
   ...storeroomsNightShiftTsl,
   ...redRockSundialTsl,
+  createCheckoutJetTsl(vertex, fragment) {
+    const time = uniform(0);
+    const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    const offset = wgslFn(`fn jetOffset(coord: vec2f, t: f32) -> f32 { ${vertex} }`);
+    const shade = wgslFn(`fn jetColor(coord: vec2f, outward: vec3f, toEye: vec3f, t: f32) -> vec4f { ${fragment} }`);
+    const width = /** @type {import("three/webgpu").Node<"float">} */ (offset(uv(), time));
+    material.positionNode = positionLocal.add(normalLocal.mul(width));
+    const rgba = /** @type {import("three/webgpu").Node<"vec4">} */ (
+      shade(uv(), normalWorld, cameraPosition.sub(positionWorld), time)
+    );
+    material.colorNode = rgba.rgb;
+    material.opacityNode = rgba.a;
+    return { material, time };
+  },
   createCheckoutWaterTsl(vertex, fragment, basin) {
     const time = uniform(0);
     const material = new MeshBasicNodeMaterial();

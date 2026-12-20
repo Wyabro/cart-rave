@@ -345,7 +345,10 @@ describe("multiplayer belt sync & surface gating", () => {
       const waterClock = canal.material.uniforms.t;
       expect(hostScene.getObjectsByProperty("name", "checkout-plume")).toHaveLength(4);
       const spray = hostScene.getObjectByName("checkout-spray");
-      const waterState = () => [waterClock.value,
+      const jets = hostScene.getObjectByName("checkout-plume").material;
+      expect(jets.transparent).toBe(true);
+      expect(jets.depthWrite).toBe(false);
+      const waterState = () => [waterClock.value, jets.uniforms.t.value,
         ...spray.instanceMatrix.array];
       const sign = hostScene.getObjectByName("checkout-final-sale");
       const now = vi.spyOn(performance, "now");
@@ -381,7 +384,8 @@ describe("multiplayer belt sync & surface gating", () => {
       expect(sign.visible).toBe(false);
       expect(waterState().every(Number.isFinite)).toBe(true);
       expect(waterClock.value).not.toBe(beforeWater[0]);
-      expect(waterState().slice(1)).not.toEqual(beforeWater.slice(1));
+      expect(jets.uniforms.t.value).toBe(waterClock.value);
+      expect(waterState().slice(2)).not.toEqual(beforeWater.slice(2));
       motion.matches = true;
       hostLevel.update();
       const still = waterState();
