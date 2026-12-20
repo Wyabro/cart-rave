@@ -1556,26 +1556,22 @@ function buildTrussParCanGeometry() {
 }
 
 /**
- * Sculpted recessed speaker driver (beveled surround + tapered cone + center dust cap).
- * Oriented along +Y so rotating X by +PI/2 aims the driver forward (-Z).
+ * Revolve one continuous speaker face around +Y. Keep the cone above the
+ * grille (5 mm behind the origin) and face the listener after the -90° turn.
  * @param {number} radius
  * @returns {THREE.BufferGeometry}
  */
 function buildSpeakerDriverGeometry(radius) {
-  const parts = [];
-  const surround = new THREE.TorusGeometry(radius, radius * 0.14, 8, 20);
-  surround.rotateX(Math.PI / 2);
-  surround.translate(0, 0.025, 0);
-  parts.push(surround);
-  const cone = new THREE.CylinderGeometry(radius * 0.9, radius * 0.36, 0.08, 18, 1, true);
-  cone.translate(0, -0.015, 0);
-  parts.push(cone);
-  const dustCap = new THREE.SphereGeometry(radius * 0.36, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
-  dustCap.translate(0, -0.045, 0);
-  parts.push(dustCap);
-  const merged = BufferGeometryUtils.mergeGeometries(parts, false);
-  parts.forEach((g) => g.dispose());
-  return merged ?? new THREE.CylinderGeometry(radius, radius, 0.05, 16);
+  // Radius and depth in units of the driver radius, from the mounting flange inward.
+  const profile = [
+    [1.14, 0], [1.14, 0.07], [1.09, 0.17], [1, 0.22],
+    [0.91, 0.17], [0.86, 0.07], [0.8, 0.09], [0.39, 0],
+    [0.35, 0.02], [0.28, 0.14], [0.16, 0.2], [0, 0.22],
+  ];
+  return new THREE.LatheGeometry(
+    profile.map(([r, y]) => new THREE.Vector2(r * radius, y * radius)),
+    20,
+  );
 }
 
 /** Molded PA cabinet with a wide baffle and a narrower rear shell. */
