@@ -272,7 +272,8 @@ describe("multiplayer belt sync & surface gating", () => {
         getContext: () => makeStubCanvasContext(),
       }),
     };
-    globalThis.window = { matchMedia: () => ({ matches: false }) };
+    const motion = { matches: false };
+    globalThis.window = { matchMedia: () => motion };
 
     const floorCollider = { handle: 1 };
     const groundedCarts = new Set();
@@ -338,7 +339,13 @@ describe("multiplayer belt sync & surface gating", () => {
       hostScene.traverse(obj => { if (obj.userData.tile) tiles.push(obj.material.map); });
       expect(tiles).toHaveLength(4);
       expect(new Set(tiles).size).toBe(1);
-      const waves = hostScene.getObjectByName("checkout-canal").material.map;
+      const { map: waves, normalMap, envMap } = hostScene.getObjectByName("checkout-canal").material;
+      expect(envMap.mapping).toBe(THREE.EquirectangularReflectionMapping);
+      expect(hostScene.getObjectsByProperty("name", "checkout-plume")).toHaveLength(4);
+      const spray = hostScene.getObjectByName("checkout-spray");
+      const ripples = hostScene.getObjectByName("checkout-ripples");
+      const waterState = () => [waves.offset.x, normalMap.offset.y,
+        ...spray.instanceMatrix.array, ...ripples.instanceMatrix.array];
       const sign = hostScene.getObjectByName("checkout-final-sale");
       const now = vi.spyOn(performance, "now");
       // Both inbound lanes chase in pairs. The first step wraps around the row.
@@ -367,11 +374,21 @@ describe("multiplayer belt sync & surface gating", () => {
       expect(sign.material.opacity).toBe(1);
       const display = hostScene.getObjectByName("checkout-price");
       expect(sign.getWorldPosition(new THREE.Vector3()).z).toBeGreaterThan(display.getWorldPosition(new THREE.Vector3()).z);
-      const waveOffset = waves.offset.x;
+      const beforeWater = waterState();
       now.mockReturnValue(startedAtMs + 1000 - performance.timeOrigin);
       hostLevel.update();
       expect(sign.visible).toBe(false);
-      expect(waves.offset.x).not.toBe(waveOffset);
+      expect(waterState().every(Number.isFinite)).toBe(true);
+      expect(waves.offset.x).not.toBe(beforeWater[0]);
+      expect(normalMap.offset.y).not.toBe(beforeWater[1]);
+      expect(waterState().slice(2)).not.toEqual(beforeWater.slice(2));
+      motion.matches = true;
+      hostLevel.update();
+      const still = waterState();
+      now.mockReturnValue(startedAtMs + 2200 - performance.timeOrigin);
+      hostLevel.update();
+      expect(waterState()).toEqual(still);
+      motion.matches = false;
       now.mockRestore();
       const cart = makeFakeCart(1, 14, 0);
       groundedCarts.add(cart.collider);

@@ -395,6 +395,28 @@ beforeEach(() => {
 });
 
 describe("gameplay playlist rotation", () => {
+  it.each(["keydown", "pointerdown"])("retries blocked game music once on %s", event => {
+    playGameMusic();
+    const [track] = gameTracks();
+    track.isPlaying = false;
+    track.opts.onplayerror.call(track, 1, "blocked");
+    window.dispatchEvent(new Event(event));
+    window.dispatchEvent(new Event(event));
+    expect(track.playCalls).toBe(2);
+    expect(track.playing()).toBe(true);
+  });
+
+  it("ignores late playback errors after the playlist stops", () => {
+    playGameMusic();
+    const [track] = gameTracks();
+    track.isPlaying = false;
+    track.opts.onplayerror.call(track, 1, "blocked");
+    stopGameMusic();
+    track.opts.onplayerror.call(track, 1, "blocked");
+    window.dispatchEvent(new Event("keydown"));
+    expect(track.playCalls).toBe(1);
+  });
+
   it("advances to the next (lazily loaded) track when one ends", () => {
     playGameMusic();
     const tracks = gameTracks();

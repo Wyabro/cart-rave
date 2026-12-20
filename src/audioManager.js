@@ -804,6 +804,7 @@ export function setGamePlaylist(urls) {
  * @param {(string | string[])[]} urls
  */
 function materializeGamePlaylist(urls) {
+  cancelGameMusicRetry();
   for (const t of gameMusicTracks) {
     try { t.unload(); } catch {}
   }
@@ -826,6 +827,12 @@ function materializeGamePlaylist(urls) {
       }
     },
     onplayerror: function onGameTrackPlayError(_id, err) {
+      // Direct Solo links can request music before the browser allows audio.
+      // The playlist still owns the bus, so playGameMusic() alone cannot retry.
+      if (gameMusicPlaying && this === gameMusicTracks[currentGameTrackIdx]) {
+        window.addEventListener("pointerdown", retryGameMusic, true);
+        window.addEventListener("keydown", retryGameMusic, true);
+      }
       if (CONFIG.debug.audio) {
         // eslint-disable-next-line no-console
         console.warn("[audioManager] game track play error", { track: i, err });
@@ -923,6 +930,7 @@ export function playGameMusic() {
 
 /** @returns {void} */
 export function stopGameMusic() {
+  cancelGameMusicRetry();
   if (_duckTimer) {
     clearTimeout(_duckTimer);
     _duckTimer = null;
@@ -955,7 +963,21 @@ function startGameTrack(track) {
   track.play();
 }
 
+function cancelGameMusicRetry() {
+  if (typeof window === "undefined") return;
+  window.removeEventListener("pointerdown", retryGameMusic, true);
+  window.removeEventListener("keydown", retryGameMusic, true);
+}
+
+function retryGameMusic() {
+  if (_tabHidden) return;
+  cancelGameMusicRetry();
+  const track = gameMusicTracks[currentGameTrackIdx];
+  if (gameMusicPlaying && track && !track.playing()) startGameTrack(track);
+}
+
 function advanceGameTrack() {
+  cancelGameMusicRetry();
   if (!gameMusicTracks.length) return;
   currentGameTrackIdx = (currentGameTrackIdx + 1) % gameMusicTracks.length;
   if (gameMusicPlaying) {
