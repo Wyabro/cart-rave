@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cart Clash · Driving studies</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101118;color:#f7f8ff;font:16px/1.45 system-ui}main{max-width:1220px;margin:auto;padding:2.5vh 3vw}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h1{font-size:clamp(18px,2vw,28px);letter-spacing:-.04em;margin:0}small{letter-spacing:.14em;font-weight:800;color:#71eedb}nav{margin:16px 0}nav button{flex:auto}button{background:#21232f;color:#dddff2;padding:10px 15px;border-radius:8px;border:1px solid #373a48;font:600 15px system-ui;cursor:pointer}button:hover{border-color:white}button[aria-pressed=true]{background:#7bf5df;color:#0b2223}video{display:block;width:100%;max-height:65vh;background:black;border-radius:12px}footer{margin-top:12px}p{color:#c6c9d7;margin:0;max-width:70ch}button:focus-visible{outline:3px solid #ffb540}
+</style>
+<main><header><div><small>CART CLASH &nbsp; / &nbsp; SOLO</small><h1>Driving studies</h1></div><div id="arena"></div></header>
+<nav id="effects"></nav>
+<video controls autoplay muted loop playsinline></video>
+<footer><p id="note"></p><div><button id="speed">Half speed</button> <button id="sound">Sound on</button></div></footer></main>
+<script>
+const clips=[
+["hop","Hop","Watch the wheels drop and the basket tip back. Check the compression and rebound on landing."],
+["drift","Drift","Watch the basket lean and the inside wheels lift slightly as the casters turn."],
+["sparks","Metal sparks","Watch the rear tires touch down. The sparks bounce and fade as the smoke clears."],
+["charge","Charge","Watch the rear wheels brighten and turn gold. Turn on sound to hear the ready cue."],
+["release","Release","Watch the burst and the two short trails. Turn on sound to hear the mechanical hit."]];
+const video=document.querySelector("video");
+let arena="night", index=0, rate=1;
+function buttons(container,names,select){
+ const row=document.getElementById(container);
+ names.forEach((name,i)=>{const b=document.createElement("button");b.textContent=name;
+ b.onclick=()=>{select(i);show()};row.append(b)});
+}
+buttons("arena",["Night Shift","Cart Rave"],i=>arena=i?"rave":"night");
+buttons("effects",clips.map((c,i)=>"0"+(i+1)+"   "+c[1]),i=>index=i);
+function show(){
+ document.querySelectorAll("#effects button").forEach((b,i)=>b.setAttribute("aria-pressed",i===index));
+ document.querySelectorAll("#arena button").forEach((b,i)=>b.setAttribute("aria-pressed",i===Number(arena==="rave")));
+ document.getElementById("note").textContent=clips[index][2];
+ const path="study-"+arena+"/"+clips[index][0];
+ video.replaceChildren(...["mp4","webm"].map(ext=>{
+   const source=document.createElement("source");
+   source.src=path+"."+ext;
+   return source;
+ }));
+ video.load();
+ video.playbackRate=rate;video.play().catch(()=>{});
+}
+document.getElementById("speed").onclick=e=>{rate=rate===1 ? 0.5 : 1;video.playbackRate=rate;e.target.textContent=rate===1?"Half speed":"Normal speed"};
+document.getElementById("sound").onclick=()=>{video.muted=!video.muted;video.play()};
+video.onvolumechange=()=>document.getElementById("sound").textContent=video.muted?"Sound on":"Mute";
+show();
+</script></html>

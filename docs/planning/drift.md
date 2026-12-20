@@ -35,11 +35,14 @@ Independent review, two-PC relay play and live Quickplay remain open. Compare th
 
 ## HOP-01
 
-Self-review on ec375b45 with HOP-01 changes. Keyboard tests reproduced missed turns at 2 ms in both directions before the fix. Only an accepted hop raises the initial keyboard turn. The simulation, balance settings and network code did not change.
+Wyatt rejected the combined effects in e557d338. The regular game uses the earlier visuals. It keeps the keyboard fix for accepted hops, including 2 ms frames and minimum steering sensitivity. A stall longer than the existing 80 ms drift limit can still cause a missed turn. No simulation, balance, camera controller or network edits.
 
-- Run `node scripts/drift-drive.mjs .diag-captures/night rooftop` and `node scripts/drift-drive.mjs .diag-captures/rave classicRecord`. Chrome Solo High uses staged starts and simulated controller inputs. Test a keyboard release on gold, a straight hop, partial steering and full steering. The controller cases hold through automatic release.
-- Local recordings in the hop-work worktree under `.diag-captures/night2.mp4` and `.diag-captures/rave2.mp4` show the straight case first. All six turning cases showed gold on the first recorded POWER frame. Each hold triggered one cue. The airborne cue uses the rear hubs because POWER can expire before landing. Only the imported body leans.
-- The first Night Shift keyboard attempt missed a drift across a 190 ms frame gap. The simulation accepts a fresh hop for 80 ms. The input fix covers short frames. It does not change that time limit. The first Cart Rave test started outside the floor. The script now stages both arenas inside the ring.
-- Build, type check and 3,751 tests passed. The sandbox failed 91 server tests. The full repeat outside it passed. Unchanged Cart Rave Classic fixtures matched for 200 Solo and 600 host steps. Blue Light completed 9,000 steps. No first difference.
+The Solo recorder injects scripts/drift-study.js only in study mode. Each recording uses one effect and the regular driving camera. The recorder suppresses the stock drift treatment, boost pulse, ignition, trails and boost camera punch. It uses staged starts, simulated controller input and the game canvas with audio. It excludes the HTML HUD. The charge cue uses the existing ready sound. The release adds a faster cart impact sample.
 
-Wyatt checks feel in PLAYTEST.md. Physical controller, high refresh hardware, live Friends and independent checks remain open.
+1. Run `node scripts/drift-drive.mjs .diag-captures/study-night --study rooftop`.
+2. Run `node scripts/drift-drive.mjs .diag-captures/study-rave --study classicRecord`.
+3. Copy `scripts/drift-study.html` to `.diag-captures/study.html`. Open it locally. It accepts MP4 or WebM clips. Use fresh folders to avoid stale MP4 files.
+
+The five options are suspension and pitch, roll and caster vibration, ground sparks and smoke, charge light, and release trails. No combined mode. The preview allocates temporary particles per drive. Check performance before any game integration.
+
+Self-review on e557d338 with the study edits. All ten Chrome Solo High clips passed the capture checks and played at half speed with sound enabled. The first Cart Rave run used the rooftop start outside the floor. The repeat used an arena-specific start. The game build and 58 focused tests passed. Cart Rave Classic matched all 200 Solo and 600 host steps with no first difference. Blue Light completed 9,000 steps. Wyatt selects effects before integration. Independent review remains open.

@@ -4,7 +4,6 @@ import * as THREE from "three";
 import { animate, createTimeline, stagger } from "animejs";
 import "animejs/adapters/three";
 import {
-  animateCartHopStretch,
   animateCartBoostPulse,
   animateCartImpactSquash,
   resetCartPulseScale,
@@ -71,10 +70,6 @@ describe("animejs v5 runtime compatibility (unmocked)", () => {
     mesh.scale.setScalar(1);
     const pulse = animateCartBoostPulse(mesh, { force: true, duration: 100 });
     expect(pulse).not.toBeNull();
-    expect(animateCartHopStretch(mesh)).toBeNull();
-    expect(animateCartImpactSquash(mesh, 0.5, { force: true, landing: true })).toBeNull();
-    expect(animateCartImpactSquash(mesh, 1, { force: true })).not.toBeNull();
-    expect(animateCartBoostPulse(mesh, { force: true, powered: true })).toBeNull();
     resetCartPulseScale(mesh);
     expect(mesh.scale.x).toBe(1);
     expect(mesh.scale.y).toBe(1);
