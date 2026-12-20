@@ -93,3 +93,21 @@ until expiry and enters the podium phase without a browser or presentation handl
 Use the browser CLI for full arena recordings. The Node fixture runner does
 not load the level, collider groups, surface motion or NPC decision context.
 Keep the direct Classic KO, sudden death and live networking checks.
+
+## Themed basket comparison
+
+On December 20, 2026, Codex tested build `1d6c0ffb` in Chrome 159.0.8154.110 with Rapier 0.21.0. The local test server forced the Rave Crew GLB basket on all four carts in Storerooms Classic Solo. It used Low WebGL, hard NPCs and W+A input.
+
+The test restored a second physics world from the first running snapshot. It copied the observed body and collider operations in order. The initial snapshots matched. Before and after every physics step, the test compared the serialized worlds byte for byte. The match reached the podium after 8,987 steps with no difference.
+
+| Operations applied to the restored world | Through step 5,259 | Full match |
+|---|---:|---:|
+| Collider size changes via `setHalfExtents` | 116 | 220 |
+| Disabled bodies moved to Y = -999 by `parkThemedSpillSlot` | 108 | 204 |
+| Of those moves, bodies already at Y = -999 | 0 | 0 |
+
+The old file `backrooms-classic-hash.ccr` (build `78c5ca1e`, 8,989 steps) still failed in Chrome and in Node with Storerooms settings. At step 5,259 cart 3 Y was 1.4053353071212769 recorded and 1.4053351879119873 replayed. The generic Node fixture omitted arena settings and differed earlier at step 61 on cart 0 X. Use Chrome for this file.
+
+The six bodies parked at step 5,214 in the old file were disabled at 5,124. Their prior recorded translations at 5,064 had positive Y values. Disabled and already parked are different conditions. This new match exercised both resizing and disabled-body parking. It cannot establish the cause of the old divergence or test the old recorder's operation order.
+
+Local evidence in `.diag-captures/` includes `replay01-themed.mjs`, `replay01-themed.json`, `replay01-themed-original.log` and `replay01-context.log`. The JSON field `unrecorded` samples calls by timing. The comparison still applied those calls. Codex self-review only. Keep the original failure open.
