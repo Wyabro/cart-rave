@@ -494,3 +494,13 @@ describe("local Solo round", () => {
     expect(getCheckoutRush()).toBeNull();
   });
 });
+
+it("protects only the practice player's first trip from rams", () => {
+  const rush = createCheckoutRush(layout, "practice");
+  rush.step([cart(layout.homes[0]), cart(layout.homes[2], 1)], dt);
+  expect(rush.spill(0, layout.homes[0])).toBe(0);
+  expect(rush.spill(1, layout.homes[2])).toBe(1);
+  expect(rush.step([cart(layout.checkout)], dt)).toEqual([[0, 1]]);
+  rush.step([cart(layout.homes[1])], dt);
+  expect(rush.spill(0, layout.homes[1])).toBe(1);
+});

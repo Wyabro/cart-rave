@@ -2139,6 +2139,18 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
 
   // Use the same Solo selection as deep links. Shared rooms resolve their own rules.
   const soloRules = $("cr-solo-rules");
+  const rushTrial = $("cr-rush-trial");
+  if (rushTrial) {
+    rushTrial.value = new URLSearchParams(location.search).get("rushTrial") || "";
+    if (rushTrial.selectedIndex < 0) rushTrial.selectedIndex = 0;
+    rushTrial.addEventListener("change", () => {
+      const url = new URL(location.href);
+      if (rushTrial.value) url.searchParams.set("rushTrial", rushTrial.value);
+      else url.searchParams.delete("rushTrial");
+      history.replaceState(history.state, "", url);
+      updateContextPanel("solo");
+    });
+  }
   const cupButton = $("cr-cup-open");
   if (cupButton) cupButton.hidden = !canPlayCheckout("classicRecord");
   soloRules?.querySelectorAll("button[data-rule]").forEach((button) => {
@@ -2169,6 +2181,8 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
         });
       }
     }
+    const option = $("cr-rush-option");
+    if (option) option.hidden = rule !== "checkoutRush";
     if (descEl) descEl.textContent = rule === "checkoutRush"
       ? `Rams spill half. Bank at green. Bags score 1, steals ${STEAL_POINTS}, steals from the leader ${LEADER_STEAL_POINTS}. Full cart +1.`
       : rule === "blueLightSpecial" ? "Stay in the cyan ring to score. Ring-outs pay 0." : meta.desc;

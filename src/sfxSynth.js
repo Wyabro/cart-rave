@@ -188,10 +188,15 @@ export function playKillConfirm() {
 }
 
 /** Mechanical checkout bell with a bright strike and a longer metallic ring. */
-export function playCheckoutBell() {
+export function playCheckoutBell(count = 0) {
   const playback = resolvePlayback();
   if (!playback) return;
   const { ctx, dest, vol, now } = playback;
+  for (let i = 0; i < count; i++) {
+    const hz = 1150 + 210 * i;
+    spawnTone(ctx, dest, "sine", hz, hz, .065, .12 * vol, now + .09 * i, .003);
+  }
+  if (count === 3) spawnTone(ctx, dest, "sine", 1880, 1880, .32, .12 * vol, now + .29, .004);
   spawnTone(ctx, dest, "sine", 940, 940, 0.84, 0.26 * vol, now, 0.004);
   spawnTone(ctx, dest, "sine", 1512, 1512, 0.48, 0.14 * vol, now, 0.003);
   spawnTone(ctx, dest, "sine", 2690, 2690, 0.21, 0.08 * vol, now, 0.002);
@@ -199,11 +204,12 @@ export function playCheckoutBell() {
 }
 
 /** Barcode chirp over the paper bag folding around a falling cart. */
-export function playCheckoutBag(gain = 1) {
+export function playCheckoutBag(gain = 1, stolen = false) {
   const playback = resolvePlayback();
   if (!playback) return;
   const { ctx, dest, vol, now } = playback;
   const level = vol * gain;
+  if (stolen) spawnTone(ctx, dest, "triangle", 640, 1280, .18, .24 * level, now + .06, .003);
   spawnTone(ctx, dest, "sine", 1350, 1800, 0.13, 0.18 * level, now, 0.004);
   spawnTone(ctx, dest, "sine", 110, 43, 0.25, 0.26 * level, now, 0.007);
   spawnNoise(ctx, dest, "bandpass", 1380, 640, 0.28, 0.31 * level, now + 0.014, 0.018, 0.75);

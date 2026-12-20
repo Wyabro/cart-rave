@@ -9,22 +9,27 @@ const RESTOCK_SECONDS = 4;
 // At 20 m/s the attacker covers 3.6 m from first contact to touchdown.
 export const DROP_SECONDS = 0.18;
 
+export function bagPoints(bag) {
+  return bag.stolen ? (bag.leaderDrop ? LEADER_STEAL_POINTS : STEAL_POINTS) : 1;
+}
+
 function distance2(a, b) {
   return (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 }
 
 /** @param {ReturnType<typeof import("../levels/checkoutLayout.js").cartRaveCheckout>} layout */
-export function createCheckoutRush({ checkout, homes, drop }) {
+export function createCheckoutRush({ checkout, homes, drop }, trial = null) {
   const bags = homes.map(home => ({
     home, spot: home, x: home.x, z: home.z, owner: -1, former: -1, stolen: false, leaderDrop: false,
     ready: 0, fromX: 0, fromZ: 0,
   }));
   const slots = Array.from({ length: 4 }, () => ({
+    receipt: null, steal: null, delivered: false,
     load: 0, pos: null, vx: 0, vz: 0, message: "", until: 0, cue: "",
   }));
   const cutoff = { x: 0, z: 0, intercept: true };
   const state = {
-    checkout, bags, slots, time: 0, pursued: -1, chaser: -1, pursuitSince: 0,
+    practice: trial === "practice", checkout, bags, slots, time: 0, pursued: -1, chaser: -1, pursuitSince: 0,
     step, spill, target, nearestBag, bankValue, canRamBoost,
   };
   // Reuse the award batch. The store consumes it synchronously.
@@ -52,6 +57,7 @@ export function createCheckoutRush({ checkout, homes, drop }) {
   function spill(index, pos, scores = null) {
     const slot = slots[index];
     if (!slot?.load || !pos) return 0;
+    if (state.practice && index === 0 && !slot.delivered) return 0;
     // Lock the reward at impact. A tie has no sole leader.
     const leader = !!scores && slots.every((_, i) => i === index || scores[index] > scores[i]);
     const count = Math.ceil(slot.load / 2);
@@ -94,10 +100,10 @@ export function createCheckoutRush({ checkout, homes, drop }) {
   function bankValue(index) {
     const load = slots[index]?.load;
     if (!load) return 0;
-    let points = load + (load === BAG_LIMIT ? 1 : 0);
+    let points = load === BAG_LIMIT ? 1 : 0;
     for (const bag of bags) {
       // The load already includes one base point per bag.
-      if (bag.owner === index && bag.stolen) points += (bag.leaderDrop ? LEADER_STEAL_POINTS : STEAL_POINTS) - 1;
+      if (bag.owner === index) points += bagPoints(bag);
     }
     return points;
   }
@@ -284,6 +290,9 @@ export function createCheckoutRush({ checkout, homes, drop }) {
       bag.owner = winner;
       bag.stolen = bag.former >= 0 && bag.former !== winner;
       if (!bag.stolen) bag.leaderDrop = false;
+      if (bag.stolen) {
+        slot.steal = { from: bag.former, value: bagPoints(bag), time: state.time, x: bag.x, z: bag.z };
+      }
       notify(slot, bag.leaderDrop ? "LEADER STEAL" : bag.stolen ? "BAG STOLEN" : "BAG COLLECTED", "pickup");
       bag.former = -1;
     }
@@ -291,6 +300,8 @@ export function createCheckoutRush({ checkout, homes, drop }) {
       const slot = slots[i];
       if (!slot.load || !slot.pos || distance2(slot.pos, checkout) > checkout.radius ** 2) continue;
       const points = bankValue(i);
+      slot.delivered = true;
+      slot.receipt = { values: bags.filter(b => b.owner === i).map(bagPoints), points, time: state.time };
       awards.push([i, points]);
       notify(slot, `BANKED +${points}`, "bank");
       for (const bag of bags) if (bag.owner === i) restock(bag, true);

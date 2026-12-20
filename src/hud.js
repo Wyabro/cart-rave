@@ -20,7 +20,7 @@ import { clamp, clampInt } from "./utils.js";
 import { resolveCartNeonCss } from "./carts/customization.js";
 import { playTimerTick } from "./sfxSynth.js";
 import { updateFinishMusic } from "./audioManager.js";
-import { BAG_LIMIT, LEADER_STEAL_POINTS, STEAL_POINTS } from "./modes/checkoutRush.js";
+import { bagPoints, BAG_LIMIT, LEADER_STEAL_POINTS, STEAL_POINTS } from "./modes/checkoutRush.js";
 import {
   getConnectionState,
   getHostId,
@@ -1129,6 +1129,48 @@ let _hudZoneKey = "";
 let _hudZoneFillTenths = -1;
 let _hudZonePersonalKey = "";
 let _hudZonePersonalFillTenths = -1;
+function updateRushDisplay(rush, index, roster) {
+  const slot = rush.slots[index];
+  const cells = elements.rushBags.children;
+  let count = 0;
+  for (const bag of rush.bags) {
+    if (bag.owner !== index) continue;
+    const cell = cells[count++];
+    const value = String(bagPoints(bag));
+    if (cell.dataset.value !== value) {
+      cell.dataset.value = value;
+      cell.textContent = "+" + value;
+    }
+  }
+  for (; count < BAG_LIMIT; count++) {
+    const cell = cells[count];
+    if (cell.dataset.value !== "") {
+      cell.dataset.value = "";
+      cell.textContent = "–";
+    }
+  }
+  const { receipt, steal } = slot;
+  const slip = elements.rushReceipt;
+  const tag = elements.rushSteal;
+  const showReceipt = receipt && rush.time - receipt.time < 1.8;
+  const showSteal = steal && rush.time - steal.time < 1.25;
+  if (slip.hidden === !!showReceipt) slip.hidden = !showReceipt;
+  if (tag.hidden === !!showSteal) tag.hidden = !showSteal;
+  if (showReceipt) {
+    const full = receipt.values.length === BAG_LIMIT;
+    const line = receipt.values.join(" + ") + (full ? " + 1 FULL" : "") + "   BANKED +" + receipt.points;
+    if (slip.textContent !== line) {
+      slip.textContent = line;
+      slip.classList.toggle("is-full", full);
+    }
+  }
+  if (showSteal) {
+    const name = roster?.[steal.from]?.name || "P" + (steal.from + 1);
+    const line = "STOLE FROM " + name + "   •   BAG " + steal.value;
+    if (tag.textContent !== line) tag.textContent = line;
+  }
+}
+
 /** Shared presentation gate: Classic combo rewards must not advertise in zone scoring. */
 let _zoneScoringActive = false;
 
@@ -1146,7 +1188,7 @@ function pointObjectiveArrow(camera, cart, targetX, targetZ, visible) {
   }
 }
 
-export function setHudCheckout(rush, index, camera, cart) {
+export function setHudCheckout(rush, index, camera, cart, roster = []) {
   _zoneScoringActive = true;
   const el = elements.zone;
   if (!el) return;
@@ -1168,6 +1210,11 @@ export function setHudCheckout(rush, index, camera, cart) {
     ? "RECLAIM BAG" : `STEAL FOR ${target.leaderDrop ? LEADER_STEAL_POINTS : STEAL_POINTS}`;
   // Skip momentary assignments when two carts cross paths.
   const targeted = load > 0 && rush.pursued === index && rush.time - rush.pursuitSince >= 0.12;
+  if (rush.practice && slot && !slot.steal) {
+    if (!slot.delivered) message = load ? "DRIVE TO GREEN • SAFE LOAD" : "PICK UP A GOLD BAG";
+    else if (!recent) message = target?.former >= 0 ? "TAKE THE LOOSE BAG" : "RAM A LOADED CART";
+  }
+  updateRushDisplay(rush, index, roster);
   const key = `rush|${load}|${goal}|${message}|${targeted}`;
   if (_hudZoneKey === key) return;
   _hudZoneKey = key;
@@ -1198,6 +1245,8 @@ export function setHudZone(view, camera, cart) {
   const el = elements.zone;
   if (!el) return;
   if (el.classList.contains("hud-zone--checkout")) {
+    elements.rushReceipt.hidden = true;
+    elements.rushSteal.hidden = true;
     el.classList.remove("hud-zone--checkout", "hud-zone--pursuit");
     _hudZoneFillTenths = -1;
     _hudZonePersonalKey = "";
@@ -2101,6 +2150,16 @@ export function init(options) {
   elements.zoneArrow.setAttribute("aria-hidden", "true");
   direction.append(elements.zoneSub, elements.zoneArrow);
   elements.zone.appendChild(direction);
+  elements.rushBags = document.createElement("div");
+  elements.rushBags.className = "rush-bags";
+  for (let i = 0; i < BAG_LIMIT; i++) elements.rushBags.append(document.createElement("span"));
+  elements.zone.append(elements.rushBags);
+  elements.rushReceipt = document.createElement("div");
+  elements.rushReceipt.className = "rush-receipt";
+  elements.rushSteal = document.createElement("div");
+  elements.rushSteal.className = "rush-steal";
+  elements.rushReceipt.hidden = elements.rushSteal.hidden = true;
+  elements.root.append(elements.rushReceipt, elements.rushSteal);
   elements.zone.appendChild(zoneBar);
   elements.zoneObjective = document.createElement("span");
   elements.zoneObjective.className = "hud-zone-objective";

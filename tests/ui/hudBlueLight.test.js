@@ -66,8 +66,16 @@ describe("Objective HUD", () => {
     expect(view()).toEqual(["CHECKOUT +3", "STOLEN BAG • 3 PTS"]);
     for (const home of layout.homes.slice(1, 3)) rush.step([cart(home)], 0.1);
     expect(view()).toEqual(["CHECKOUT +6", "FULL CART +1"]);
+    expect([...document.querySelectorAll(".rush-bags span")].map(n => n.textContent)).toEqual(["+3", "+1", "+1"]);
+    expect(document.querySelector(".rush-steal").textContent).toContain("P2");
     rush.step([cart(layout.checkout)], 0.1);
     expect(view()).toEqual(["GRAB A BAG", "BANKED +6"]);
+    expect(document.querySelector(".rush-receipt").textContent).toContain("BANKED +6");
+    rush.step([cart(layout.homes[3])], .15);
+    view();
+    expect(document.querySelector(".rush-receipt").hidden).toBe(false);
+    HUD.setHudZone(null);
+    expect(document.querySelector(".rush-receipt").hidden).toBe(true);
   });
 
   it("shows the four-point steal before pickup and while carrying it", () => {

@@ -54,12 +54,15 @@ function makeMarkers(scene, state) {
     map: checkoutSign(), depthWrite: false, toneMapped: false, sizeAttenuation: false,
   }));
   sign.position.set(checkout.x, 4.4, checkout.z);
-  group.add(floor, sweep, sign);
+  const beam = sweep.clone();
+  beam.visible = false;
+  beam.scale.set(.68, 1.6, 1);
+  group.add(floor, sweep, sign, beam);
   scene.add(group);
   return {
-    group, stock, halos, floor, sweep, sign, goods: [],
+    group, stock, halos, floor, sweep, sign, beam, goods: [],
     hits: state.slots.map(() => ({ x: 0, y: 0, z: 0, start: -1, count: 0, speed: 0, pending: false })),
-    lastCue: 0, lastBank: -1, bankTime: -1,
+    lastSteal: null, lastReceipt: null, lastCue: 0, lastBank: -1, bankTime: -1,
   };
 }
 
@@ -165,13 +168,25 @@ export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = n
   const { stock, halos, goods } = markers;
   attachGoods(markers, state.bags.length);
   const local = state.slots[slot];
+  if (local?.receipt && local.receipt !== markers.lastReceipt) {
+    markers.lastReceipt = local.receipt;
+    playCheckoutBell(local.receipt.values.length);
+  }
+  if (local?.steal && local.steal !== markers.lastSteal) {
+    markers.lastSteal = local.steal;
+    playCheckoutBag(.7, true);
+  }
   if (local?.until > markers.lastCue) {
     markers.lastCue = local.until;
-    if (local.cue === "bank") playCheckoutBell();
-    if (local.cue === "pickup") playCheckoutBag(.55);
+    if (local.message === "BAG COLLECTED") playCheckoutBag(.55);
   }
   const flashes = !reducedMotion && settingsStore.getState().impactFlashesEnabled !== false;
   scan(markers, state, reducedMotion, flashes);
+  const elapsed = local?.receipt ? state.time - local.receipt.time : Infinity;
+  markers.beam.visible = flashes && !!local?.pos && elapsed < .32;
+  if (markers.beam.visible) {
+    markers.beam.position.set(local.pos.x, local.pos.y + .85, local.pos.z - 1 + elapsed * 6);
+  }
   stock.count = halos.count = 0;
   for (const mesh of goods) mesh.count = 0;
   const t = reducedMotion ? 0 : state.time;
@@ -198,6 +213,19 @@ export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = n
     pack(goods[0], side * .4, .8, -.12, -1.4, side * -.32, .57);
     pack(goods[1], side * -.12, .67, .19, .1, .1, 1.03);
     pack(goods[2 + i % 2], side * -.32, .74, -.16, -.06, side * .19, 1.24);
+  }
+  // Borrow an unused instance while the stolen bag flies into the basket.
+  const steal = local?.steal;
+  if (!reducedMotion && steal && local.pos && stock.count < state.bags.length) {
+    const u = (state.time - steal.time) / .32;
+    if (u >= 0 && u < 1) {
+      transform.position.set(steal.x + (local.pos.x - steal.x) * u,
+        1 + 4 * u * (1 - u), steal.z + (local.pos.z - steal.z) * u);
+      transform.rotation.set(0, u * 3, 0);
+      transform.scale.setScalar(.75 - .55 * u);
+      transform.updateMatrix();
+      stock.setMatrixAt(stock.count++, transform.matrix);
+    }
   }
   drawImpacts(markers, state.time, reducedMotion, flashes, eye);
   stock.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;

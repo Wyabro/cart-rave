@@ -3176,3 +3176,30 @@
     transform: skewX(-8deg) translate(-1px, -2px);
   }
 }
+
+/* Checkout Rush: retain cargo values while the objective changes. */
+#hud .rush-bags { display:none }
+#hud .hud-zone--checkout .rush-bags {
+  display:grid; grid-template-columns:repeat(3,1fr); gap:4px;
+}
+#hud .rush-bags span {
+  color:#ffdc75; background:#392e19; border:1px solid currentColor;
+  border-radius:4px; text-align:center; font:inherit; line-height:1.4;
+}
+#hud .rush-bags [data-value=""] { color:#a2b6c2; background:transparent; border-style:dashed }
+#hud .rush-bags [data-value="3"] { color:#ffaddd; background:#482039 }
+#hud .rush-bags [data-value="4"] { color:#c7b9ff; background:#312663 }
+#hud .rush-receipt, #hud .rush-steal {
+  position:absolute; pointer-events:none; z-index:3; max-width:88vw;
+  padding:.42em .8em; font: 800 clamp(12px,1.25vw,22px)/1.2 var(--hud-face,sans-serif);
+  white-space:pre; text-overflow:ellipsis; overflow:hidden; text-transform:uppercase;
+}
+#hud .rush-receipt {
+  bottom:13%; left:2%; color:#102315; background:#baff82;
+  border-left:.35em solid #48cb55; border-radius:2px 8px 8px 2px;
+}
+#hud .rush-receipt.is-full { background:#ffe276; border-color:#ffa11a }
+#hud .rush-steal {
+  top:32%; left:50%; transform:translateX(-50%); color:#ffbfe6;
+  background:#21142eed; border-bottom:2px solid #ff62ae; border-radius:6px;
+}
