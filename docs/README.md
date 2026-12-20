@@ -6,6 +6,7 @@
 |---|---|
 | What should I work on? | [Current tasks and owners](../TASKS.md) |
 | What are we building? | [Steam roadmap](../ROADMAP.md) |
+| How do we test demand? | [Steam marketing and sales scenarios](./planning/steam-marketing.md) |
 | What rules apply? | [Project rules](../AGENTS.md), [naming](brand.md) and [writing](style-guide.md) |
 | How do I record or verify a match? | [Replay guide](guides/replays.md), [runner](../scripts/replay/cli.mjs), [tests](../tests/replays/) |
 | How do I check the dodge and power slide? | [Driving checks](planning/drift.md), [Solo recorder](../scripts/drift-drive.mjs), [feedback](../src/effects/driftFeedback.js) |

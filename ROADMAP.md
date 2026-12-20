@@ -250,6 +250,8 @@ Proposed limits apply to the combined extra GPU time per frame against the same 
 
 ## Free Steam wishlist campaign
 
+Use the [Defilade research, sales scenarios and weekly test plan](docs/planning/steam-marketing.md) for this trial.
+
 **MKT-01 · Start alongside STEAM-01.** Spend $0 on ads and paid placements. The Steam app fee is separate. Aim for the first 100 wishlists. Use this as a progress check, not a launch requirement. Wyatt approves public posts, creator messages and events.
 
 1. **Start now.** Capture 15 vertical clips of real matches. Show a rooftop hit, a grocery spill or a last-second Blue Light win in the first two seconds. Keep each clip 8–20 seconds. Get permission before using voice reactions. Save clean copies for reuse. List 25 creators who play physics games with friends.
