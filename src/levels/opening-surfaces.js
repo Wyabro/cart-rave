@@ -117,6 +117,34 @@ export async function createSurfaces(employee,finished=false){
     pic(card,cover,0,.011,0,1.12,.7,true);
   }
 
+  function printer(r,feed){
+    // The leading edge travels up the guides. Only the strip above the
+    // roller is visible, with a constant distance between printed lines.
+    const slot=.48, advance=.179*feed, radius=.05;
+    soft(r,coal,-1.5,1.09,-2.461,1.33,1.37,.068);
+    for(const x of [-2.11,-.89]){
+      soft(r,steel,x,1.1,-2.414,.064,1.31,.045,.01);
+      box(r,rubber,x,1.1,-2.39,.017,1.26,.006);
+    }
+    soft(r,steel,-1.5,.353,-2.46,1.69,.205,.186);
+    soft(r,rubber,-1.5,.419,-2.397,1.45,.128,.098);
+    if(advance>0){
+      slip.map.repeat.y=feed/7;
+      slip.map.offset.y=1-feed/7;
+      pic(r,slip,-1.5,slot+advance/2,-2.415,1.18,advance);
+    }
+    // Pinch the paper against the back plate. Drive roller rotation from
+    // paper travel so direct seeks and normal playback match.
+    const roller=new T.Group();
+    roller.position.set(-1.5,slot-radius,-2.415+radius);
+    roller.rotation.x=advance/radius;
+    r.add(roller);
+    disk(roller,coal,0,0,0,radius*2,1.35).rotation.z=Math.PI/2;
+    for(const x of [-.658,.658]){
+      disk(roller,steel,x,0,0,.108,.055).rotation.z=Math.PI/2;
+      box(roller,yellow,x,0,.054,.049,.018,.004);
+    }
+  }
   function staff(r,s,group,proxy){
     for(const k of [-1,1]){
       box(r,teal,0,2.78,k>0?6.18:-4.45,13,5.56,.14);
@@ -172,8 +200,7 @@ export async function createSurfaces(employee,finished=false){
     }
     for(let i=0;i<10;i++)box(r,coal,.21,3.4-i*.076,-2.5,.272,.032,.091);
     box(r,rubber,-1.5,2.14,-2.54,2.49,.22,.2);
-    soft(r,steel,-1.5,1.741,-2.48,1.69,.17,.16);
-    soft(r,rubber,-1.5,1.69,-2.39,1.43,.079,.04);
+    printer(r,s.feed);
     pic(r,label("EMPLOYEE SERVICES"),-1.5,1.935,-2.396,1.53,.165);
     for(let i=0;i<3;i++)box(r,i===0?yellow:coal,-.13+i*.107,2.15,-2.48,.084,.095,.158);
     if(s.cassette>0){
@@ -182,14 +209,6 @@ export async function createSurfaces(employee,finished=false){
       pic(r,label("STAFF TRAINING   •   APR 1997","#fff0c8","#17142a",101),-1.5,2.14,z+.608,1.84,.132);
       box(r,rust,-.49,2.14,z+.609,.118,.107,.01);
       for(const x of [-2.23,-.77])disk(r,steel,x,2.22,z,.44,.009);
-    }
-    if(s.feed>0){
-      const h=.179*s.feed;
-      slip.map.repeat.y=s.feed/7;
-      slip.map.offset.y=1-s.feed/7;
-      box(r,bone,-1.5,1.66-h/2,-2.45,1.18,h,.06);
-      pic(r,slip,-1.5,1.66-h/2,-2.415,1.18,h);
-      if(s.t>=50.67&&s.t<51.04)box(r,steel,-1.5,1.684+(s.feed-6)*.25,-2.37,1.42,.068,.114).rotation.x=.52;
     }
     disk(r,rubber,-.78,.012,1.733,1.41,.026);
     disk(r,s.pressed?teal:yellow,s.button[0],s.button[1]+.034*s.press,s.button[2],1.26,.12-.1*s.press);

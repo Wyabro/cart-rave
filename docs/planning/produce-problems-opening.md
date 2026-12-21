@@ -176,7 +176,7 @@ Cut back to the employee area. The same three carts smile on a faded poster besi
 
 ## 00:35–00:55 · Performance review
 
-**00:35–00:42.** A receipt printer rattles beneath the poster. The music fades to a thin buzz from the television. Frame the paper squarely. Each line advances with a separate click. Use the current menu name as plain text.
+**00:35–00:42.** A receipt printer rattles below the television. The music fades to a thin buzz from the television. Frame the paper squarely. Each click turns the lower roller and pushes the whole sheet up the side guides. Each new line appears at the roller. Use the current menu name as plain text.
 
 ~~~text
 EMPLOYEE PERFORMANCE REVIEW
@@ -187,13 +187,13 @@ PERFORMANCE     SATISFACTORY
 ATTITUDE        SATISFACTORY
 ~~~
 
-**00:42–00:47.** The player straightens up a little. The paper advances one last inch.
+**00:42–00:47.** The player straightens up a little. The paper advances one line.
 
 > **SCHEDULED FOR RECYCLING**
 
 **00:47–00:51.** Cut to the exact angle used for the family portrait. The player is alone in the middle of the frame. Their front wheels slowly turn inward. Leave the room quiet.
 
-**00:51–00:55.** The player starts to roll away. The printer wakes up. They reverse immediately, hopeful.
+**00:51–00:55.** The player starts to roll away. The roller turns just enough to move the paper. They reverse immediately, hopeful. The last line comes out only after they return.
 
 > THANK YOU FOR YOUR SERVICE.
 
