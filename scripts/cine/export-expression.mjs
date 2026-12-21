@@ -72,12 +72,12 @@ export async function exportCut(p,dir){
       window.stage=createExpression(canvas,{reducedMotion:true,steady:true,flashes:false});
       await stage.ready;
     });
-    const enc=spawn("ffmpeg",["-loglevel","error","-y","-f","image2pipe","-framerate","24","-i","-",
+    const enc=spawn("ffmpeg",["-loglevel","error","-y","-f","image2pipe","-framerate","30","-i","-",
       ...muted?["-an"]:["-f","f32le","-ar","48000","-ac","1","-i",dir+"mix.f32","-c:a","aac","-b:a","160k","-af","volume=4dB"],
       "-c:v","libx264","-crf","15","-preset","veryfast","-pix_fmt","yuv420p","-movflags","+faststart",dir+name+".mp4"],{stdio:["pipe","inherit","inherit"]});
     const done=once(enc,"close");
-    for(let i=0;i<480;i++){
-      const data=await p.evaluate(([t,m])=>capture(t,m),[i/24,muted]);
+    for(let i=0;i<600;i++){
+      const data=await p.evaluate(([t,m])=>capture(t,m),[i/30,muted]);
       if(!enc.stdin.write(Buffer.from(data,"base64")))await once(enc.stdin,"drain");
     }
     enc.stdin.end();assert.equal((await done)[0],0);console.log(name);

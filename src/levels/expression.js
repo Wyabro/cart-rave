@@ -11,7 +11,9 @@ export function createExpression(canvas,context={},pass=8){
   const world=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.05,60);
   world.background=new T.Color(0x29233d);
   const outfits=looks(context.imitation);
-  const motion=choreography({...context,samePaint:outfits.kevin.hex===outfits.player.hex});
+  // Only this scene borrows paint. Keep the earned pattern, frames and cargo.
+  outfits.kevin.hex=outfits.player.hex;
+  const motion=choreography(context);
   const controller=new AbortController();
   const resources=new Set();
   function own(item){ resources.add(item);return item; }
@@ -25,7 +27,7 @@ export function createExpression(canvas,context={},pass=8){
     mesh.scale.set(w,h,d);mesh.position.set(x,y,z);parent.add(mesh);return mesh;
   }
   const cast={};
-  for(const [id,color] of Object.entries({karen:0xd33761,kevin:0x347aff,wayne:0xff9326,player:0x4cffca})){
+  for(const [id,color] of Object.entries({karen:0xd33761,kevin:0x4cffca,wayne:0xff9326,player:0x4cffca})){
     const base=group(world),body=group(base,0,1,0);
     cast[id]={base,body};
     if(pass===1){
@@ -40,9 +42,6 @@ export function createExpression(canvas,context={},pass=8){
   const door=box(wall,0,2,-4.88,2.96,4,.1,0xeeaa49);
   box(world,0,.008,-4.45,3.2,.015,.16,0xffcd31);
   box(world,0,2.8,9,18,5.6,.2,0x76adb5);
-  box(world,.47,.48,-1.75,.09,.96,.1,0xffcc34);
-  const hinge=group(world,.47,.88,-1.75);
-  const panel=box(hinge,0,0,-.893,.038,.4,1.786,0x4cffca);
   const mug=group(cast.wayne.body,.74,-.07,-.99);
   const cylinder=own(new T.CylinderGeometry(.5,.5,1,32));
   box(mug,0,0,0,.45,.48,.45,0xfde8b0,own(new T.CylinderGeometry(.5,.5,1,32,1,true))).material.side=T.DoubleSide;
@@ -58,9 +57,6 @@ export function createExpression(canvas,context={},pass=8){
   const form=group(board,0,.4,-.05);
   box(form,0,-.39,0,.62,.78,.014,0xfff5d3);
   const room=pass>=4?furnish({own,box,group,world,wall,board,form,mug,door,cast}):null;
-  const leaves=Array.from({length:4},(_,i)=>box(hinge,.028+i*.013,0,-.83,.012,.39,1.66,[0xe7bc22,0xb5214c,0x4981e6,0x6fcc3d][i]));
-  box(world,.535,.85,-1.75,.14,.15,.13,0x443c57);
-  const colors=[0xe7bc22,0xb5214c,0x4981e6,0x6fcc3d,outfits.player.hex,0xf14525];
   if(pass>=5){
     const studio=new RoomEnvironment(),pmrem=new T.PMREMGenerator(renderer);
     world.environment=own(pmrem.fromScene(studio,.06)).texture;
@@ -129,41 +125,37 @@ export function createExpression(canvas,context={},pass=8){
   function renderAt(t,shot,elapsed){
     const s=motion.renderAt(t);
     const samples=shot?.voice?.getChannelData(0);
-    let peak=0;
+    // Smooth a short speech window without carrying state between seeks.
+    let energy=0;
     if(samples){
-      const start=Math.floor((elapsed-shot.at)*shot.voice.sampleRate);
-      for(let i=start;i<Math.min(start+1600,samples.length);i+=4)peak=Math.max(peak,Math.abs(samples[i]));
+      const center=Math.round((elapsed-shot.at)*shot.voice.sampleRate);
+      const radius=Math.round(.062*shot.voice.sampleRate);
+      for(let i=-radius;i<radius;i+=4){
+        const v=samples[center+i]??0;
+        energy+=v*v*(1-Math.abs(i)/radius);
+      }
+      energy=Math.min(1,Math.sqrt(energy*4/radius)*9);
     }
     const actors={
-      karen:[-1.5,0,-1.65+1.32*Math.min(1,s.run/.68),s.inspect],
-      kevin:[1.8-s.nudge,-s.run,s.yaw,s.lean],
+      karen:[-1.5,0,-1.65+1.32*Math.min(1,s.run/.58),s.inspect],
+      kevin:[s.side,-s.run,s.yaw,s.lean],
       player:[0,s.entry,-Math.PI+s.look,s.down],
       wayne:[-4.62,-1.76,-1.24,.09*s.check],
     };
     for(const [id,[x,z,yaw,pitch]] of Object.entries(actors)){
       const {base,body,gaze}=cast[id];
       base.position.set(x,0,z);base.rotation.y=yaw;body.rotation.x=-pitch;
-      cast[id].apply?.(s,peak>.04&&shot.line.split("_")[1]===id.toUpperCase());
+      body.rotation.z=id==='player'?s.tilt:id==='kevin'?s.copy:0;
+      cast[id].apply?.(s,shot?.line?.split("_")[1]===id.toUpperCase()?energy:0);
       if(gaze)gaze.setDirection(new T.Vector3(Math.sin(id==="kevin"?s.eyes:0),0,-1).normalize());
     }
     form.rotation.x=-Math.PI*2*s.page;
     coffee.position.y=-.2+.42*s.drain;
     coffee.visible=s.drain>0;
     straw.rotation.z=.08*s.sip;
-    panel.rotation.z=.08*Math.sin(s.click*Math.PI);
-    leaves.forEach((leaf,i)=>{
-      leaf.rotation.y=context.reducedMotion?0:-.4*Math.max(0,1-Math.abs(s.click-i-.5)*2);
-      leaf.position.x=.028+i*.013+leaf.rotation.y*.83;
-    });
     spill.intensity=pass>=3?10*s.spill:0;
     spill.color.setRGB(.2+.12*s.spill,.7,1);
     door.position.x=-s.door;room?.();
-    const swatch=colors[Math.round(s.click)];
-    panel.material.color.setHex(swatch);
-    panel.material.emissive.setHex(swatch);
-    panel.material.emissiveIntensity=.68;
-    hinge.position.z=-1.75-Math.max(0,s.nudge-.28);
-    hinge.rotation.y=(1-s.rack)*Math.PI/2;
     const [x,y,z,a,b,c,fov]=s.camera;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
@@ -183,7 +175,7 @@ export function createExpression(canvas,context={},pass=8){
         clearance=Math.min(clearance,bounds.distanceToPoint(camera.position));
       });
     }
-    return {...s,clearance,fog:world.fog?.toJSON(),swatch,paint:outfits.player.hex,lights:[key,...lights].map(l=>[l.position.toArray(),l.intensity,l.color.getHex()]),actors,aspect:camera.aspect,fov:camera.fov,hinge:hinge.rotation.y,beats};
+    return {...s,clearance,fog:world.fog?.toJSON(),kevinPaint:outfits.kevin.hex,paint:outfits.player.hex,lights:[key,...lights].map(l=>[l.position.toArray(),l.intensity,l.color.getHex()]),actors,aspect:camera.aspect,fov:camera.fov,beats};
   }
   return {ready,renderAt,render(shot,t){renderAt(shot.startSec+Math.min(t,shot.duration,beats.find(b=>b.id===shot.id).duration-.00001),shot,t);},
     dispose(){controller.abort();for(const actor of Object.values(cast))actor.dispose?.();motion.dispose();for(const item of resources)item.dispose();renderer.dispose();}};

@@ -39,7 +39,7 @@ it("keeps all ten cuts and the last frame seekable",()=>{
   expect(end).toBe(20);
   expect(sampleState(beats,end).id).toBe("coffee");
 });
-it.each([{}, {samePaint:true},{steady:true,reducedMotion:true}])("reproduces poses on every seek %o",options=>{
+it.each([{}, {steady:true,reducedMotion:true}])("reproduces poses on every seek %o",options=>{
   const stage=choreography(options);
   const times=[0,2.5,3,4.9,5,5.52,6.5,7.5,8,9.75,10,11,11.84,12,13.5,14,15,18,19.75,20];
   const forward=times.map(stage.renderAt);
@@ -52,13 +52,14 @@ it.each([{}, {samePaint:true},{steady:true,reducedMotion:true}])("reproduces pos
   }
   stage.dispose();
 });
-it("holds the welcome and keeps an identical paint search visible",()=>{
-  const {renderAt,dispose}=choreography({samePaint:true});
+it("holds the welcome and lets Kevin copy the player a beat late",()=>{
+  const {renderAt,dispose}=choreography({});
   expect(renderAt(4.9).eyes).toBeGreaterThan(0);
-  expect(renderAt(4.9).yaw).toBe(1.57);
+  expect(renderAt(4.76).yaw).toBe(1.57);
   for(const key of ["camera","entry","yaw","run"])expect(renderAt(5.52)[key]).toEqual(renderAt(7.5)[key]);
-  expect(renderAt(11.84).click).toBe(5);
-  expect(renderAt(12).click).toBe(4);
-  expect(renderAt(20).rack).toBe(0);
+  expect(renderAt(12).entry).toBe(-renderAt(12).run);
+  expect(renderAt(13).tilt).toBeGreaterThan(0);
+  expect(renderAt(13).copy).toBe(0);
+  expect(renderAt(13.55).copy).toBe(renderAt(13.55).tilt);
   dispose();
 });

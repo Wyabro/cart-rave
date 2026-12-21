@@ -22,19 +22,23 @@ export async function dress(id,actor,look,context,signal){
   const axis=new T.Vector3(0,1,0);
   actor.apply=(s,talk)=>{
     const kevin=id==="kevin",player=id==="player";
-    const distance=kevin?s.run+s.nudge:player?s.entry+6.1:0;
+    // Kevin reverses into the space. Opposite wheels roll in opposite directions on a pivot.
+    const travel=kevin?s.run-2*Math.max(0,s.run-2.46)-Math.max(0,s.side-1.8)
+      :player?s.entry+6.1:0;
+    const turn=kevin?s.yaw-1.57:player?s.look:id==="karen"?actor.base.rotation.y+1.65:0;
     for(const {c,home} of wheels){
       c.swivelPivot.quaternion.copy(home);
       if(c.axle==="front")c.swivelPivot.rotateOnWorldAxis(axis,kevin?s.steer:player?s.look:0);
+      const distance=travel+turn*c.swivelPivot.position.x;
       if(c.rollPivot)c.rollPivot.rotation[c.wheelRollAxis]=-distance/.316;
     }
-    rig.update(10,0,talk?"win":"idle");
+    rig.update(0,0,"idle");
     face.ramBoostActiveUntilMs=talk?1000:0;
     updateCartFace(face,0,false);
     updateCartFace(face,1,true);
-    updateCartFace(face,501,true);
+    updateCartFace(face,1+104*talk,true);
     if(visor){
-      visor.rotation.y=kevin?-s.eyes:player?s.look:id==="wayne"&&s.t>=4.9?-.12:0;
+      visor.rotation.y=kevin?-s.eyes:player?s.look:id==="wayne"?s.wayne:0;
     }
   };
   actor.dispose=()=>{

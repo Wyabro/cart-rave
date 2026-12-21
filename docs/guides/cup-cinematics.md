@@ -6,9 +6,9 @@ For all eight passes with one final review, use the [cinematic workflow](cinemat
 
 > Build only Pass 01 for `ch1-s2-personal-expression`, Scene 2 · Personal Expression. Read the [20-second script](../planning/produce-problems-break-room.md) and the rules below. Confirm the beats and files first. Deliver the beat table, six PNGs, a contact sheet and the command to seek any frame. Stop for Wyatt’s go or fix. Keep Scene 1 intact.
 >
-> Enter on the far side of the break room door as the cassette ejects. This is the first visit, including after a skipped opening. Skip on subsequent visits. Exit with the doorway clear, the sample back on the rack, Wayne’s mug empty and focus on the punch clock. Do not grant imitation progress, a complaint, a stamp or a match.
+> Enter on the far side of the break room door as the cassette ejects. This is the first visit, including after a skipped opening. Skip on subsequent visits. Exit with the doorway clear, Wayne’s mug empty and focus on the punch clock. Do not grant imitation progress, a complaint, a stamp or a match.
 >
-> The audience must see Kevin abandon Karen the instant the player’s paint appears. Keep the paint reveal and his turn in one shot. Hold the awkward welcome for two full seconds. Keep Wayne and his straw visible. The sample must match any player paint, including Kevin’s existing color. Test the five proposed recording IDs against the audio inventory before integration.
+> The audience must see Kevin abandon Karen the instant the player’s paint appears. Keep the paint reveal and his turn in one shot. Hold the awkward welcome for two full seconds. Keep Wayne and his straw visible. Kevin already has the player’s paint. He copies the player’s tilt after 0.43 seconds. Preserve the five recording IDs.
 
 Suggested proof frames for Scene 2. Use 2.50 s for the argument and mug, 4.90 s for the first glimpse of paint, 6.50 s for the stare, 9.75 s for the blocked doorway, 13.50 s for the match and 19.75 s for the empty mug. Start from those **times**, never from the last state rendered.
 

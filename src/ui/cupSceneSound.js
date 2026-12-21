@@ -118,14 +118,14 @@ export function createCupSceneSound() {
           fx(0,136,.21,.07,59);
           if(!offset)note(330,1.2,.034,0,327,true);
         }
-        if(id==="defense"){scrape(1.55,.44,.09,.87);fx(1.86,845,.12,.043,1100);}
+        if(id==="defense"){scrape(1.21,.76,.09,.87);fx(1.86,845,.12,.043,1100);}
         if(id==="welcome"){straw(1.61);fx(2.52,730,.28,.047,488);}
         if(id==="inspection"){scrape(.19,.36,.18,.41);fx(.54,232,.1,.08,88);}
-        if(id==="samples")for(const at of [.1,.2,.39,.57,.76,.93]){
-          fx(at,835,.065,.06,190);scrape(at,.07,.11,.48);
+        if(id==="parallel")fx(.36,495,.29,.028,329);
+        if(id==="compare"){
+          fx(.62,324,.16,.035,246);
+          fx(1.05,324,.16,.035,246);
         }
-        if(id==="compare")fx(1.17,612,.09,.04,286);
-        if(id==="expression")scrape(2.69,.3,.082,.73);
         if(id==="coffee"){scrape(.06,.36,.17,.45);straw(.02);straw(1.58);}
         return;
       }

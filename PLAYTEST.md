@@ -320,7 +320,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ## H · Campaign
 
-**Personal Expression.** Skip the first opening. Watch Kevin when the door opens. Check the two-second stare, color match and empty mug. Check the punch clock after a skip. Replay **Personal Expression** from **Cinematics** with different paint. Check that the same title has focus after the replay.
+**Personal Expression.** Skip the first opening. Watch Kevin when the door opens. Check that Kevin already has your paint. Watch the two-second stare, delayed tilt and empty mug. Check the punch clock after a skip. Replay **Personal Expression** from **Cinematics** with different paint. Check that the same title has focus after the replay.
 
 **Opening review.** On a fresh profile, check the [75-second opening](docs/planning/produce-problems-opening.md#revision-2--pass-08). Watch the cart turn back at the printer. Check the narrator against the music and the floor switch against the click. Confirm that the receipt has the menu name. After the cut, reopen Campaign and check that it returns directly to the punch clock.
 

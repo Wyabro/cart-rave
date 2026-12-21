@@ -1,6 +1,6 @@
 # Produce Problems · Scene 2 · Personal Expression
 
-**Screenplay · 20 seconds · First break room visit.** Continue from [Another Day at Work](produce-problems-opening.md). Wyatt chose the awkward entrance, Karen’s immediate inspection, Kevin losing interest in Karen the instant he sees the paint, and Wayne watching over coffee. The dialogue, sample rack and timing are proposed staging.
+**Screenplay · 20 seconds · First break room visit.** Continue from [Another Day at Work](produce-problems-opening.md). Wyatt chose the awkward entrance, Karen’s immediate inspection, Kevin losing interest in Karen the instant he sees the paint, and Wayne watching over coffee. Kevin already wears the player’s paint during the argument. Keep his current accessories.
 
 ## The scene
 
@@ -22,13 +22,13 @@ On the last syllable, the door opens behind Karen. A narrow strip of the player�
 
 The player tries to roll forward. Kevin has parked sideways across the entrance to study the paint. The player looks at Kevin, then back at Karen.
 
-**00:11–00:14 · Color match.** Keep both carts in profile beside the locker. Kevin nudges a hinged rack of paint samples with his bumper. Swatches flick past his face. He stops one. Cut close on its edge against the player’s basket. The edge disappears into an exact color match.
+**00:10–00:14 · Color match.** Hold both carts in one shot. Kevin backs into place beside the player. Their paint already matches. The player looks down.
 
 > **Karen** “Kevin?”
 
-Without looking away, Kevin nudges the swatch one millimeter closer.
+The player tilts. Kevin copies the tilt 0.43 seconds later. They both straighten in the same order.
 
-**00:14–00:18 · Personal expression.** Cut back to the doorway. The matching sample now covers the front of Kevin’s basket. For an instant the two carts look identical. The player looks down at their own paint, then across at Kevin.
+**00:14–00:18 · Personal expression.** Cut closer. The player turns toward Kevin. He meets their gaze.
 
 > **Kevin** “I’ve had this color since I saw you with it.”
 
@@ -48,15 +48,15 @@ Use the quoted dialogue above as exact subtitles. Record five separate takes. Th
 | BR_KAREN_03 | 00:12–00:13 | One quiet attempt to get his attention. |
 | BR_KEVIN_02 | 00:15–00:18 | Sincere. He sees no contradiction. |
 
-Let the last notes of the VHS die behind the door. Keep the refrigerator hum, wheel squeak, page turn, swatch clicks and coffee sounds. No score under the silence. Caption the straw noise when sound captions are on.
+Let the last notes of the VHS die behind the door. Keep the refrigerator hum, wheel squeak, page turn, paired suspension squeaks and coffee sounds. No score under the silence. Caption the straw noise when sound captions are on.
 
 ## Continuity and handoff
 
-- Use the actual customized player and current paint in-engine. Keep the paint rack near the locker. The hinged sample gives Kevin a temporary match without granting the first saved copy early. If the starting colors already match, let him pass over the correct sample, reverse one click and compare it anyway.
+- Use the actual customized player and current paint in-engine. Use the player’s paint on Kevin for this scene only. Keep his earned pattern, visor and basket.
 - Keep the clipped mug, wheels and bumper visible. No cart limbs. In the wide shot, frame the punch clock, schedule, locker and covered arcade machine around the characters. Let the player discover the room without a separate tour.
 - Reserve “That’s identity theft.” for the later accusation. The [existing challenge](../../src/progression/staff.js) still needs two finishes ahead of Kevin. This scene grants no stamp, imitation progress or complaint count.
-- On first entry, show this scene even if the player skipped the VHS. Watching or skipping this scene leaves the door clear, the sample on its rack and the same break room controls available. Return focus to the punch clock. Never start a match from this scene. Avoid repeating the introduction on retries.
-- Check the turn with audio muted. The audience should see Kevin abandon the argument before the player fully enters. For reduced motion, hold the camera and use a cut between the swatches and the match. Check the paint under the same light on both carts.
+- On first entry, show this scene even if the player skipped the VHS. Watching or skipping this scene leaves the door clear, the same break room controls available. Return focus to the punch clock. Never start a match from this scene. Avoid repeating the introduction on retries.
+- Check the turn with audio muted. The audience should see Kevin abandon the argument before the player fully enters. For reduced motion, hold the camera through the match. Check the paint under the same light on both carts.
 - Next, play [The Third Principle](produce-problems-screenplay.md#scene-3--the-third-principle) before Match 1. Keep Wayne’s empty mug.
 
 ## Local cut
@@ -65,7 +65,13 @@ CH1-S2 · ch1-s2-personal-expression · 20 seconds. The first Campaign visit pla
 
 Run `node scripts/expression.mjs 6 4.9` for a single frame. Omit the time for a pass. Pass 08 uses the same Three.js view, paused GSAP timeline and voice files as Campaign. Run `node scripts/check-opening-continuity.mjs --expression` for the live Campaign checks.
 
-### Codex self-review
+### Revision 2 · Five passes
+
+The review files are under `.diag-captures/cine-ch1-s2-personal-expression/revision-2/`. Pass 01 shows the blockout. Pass 02 shows forms in clay. Pass 03 adds detail and lighting. Pass 04 checks paint at 0, 6.5 and 13.5 seconds across five outfits. Pass 06 checks framing at 601 times. Pass 07 contains the Campaign checks. Pass 08 contains the final videos.
+
+The opening and first cut both used 24 fps. The original 0.06-second glance and 0.14-second steering change took about one and three frames. The revision allows 0.22 and 0.42 seconds. Speech drives a weighted mouth blend. The pair stays in one shot from 10 to 14 seconds. The three exports use 30 fps and 600 frames each. The live renderer still uses the scene clock.
+
+### First cut · Codex self-review
 
 Evidence lives in `.diag-captures/cine-ch1-s2-personal-expression/pass-0N/`. The script saves the settings and six proof frames. The three review videos are in pass-08.
 
