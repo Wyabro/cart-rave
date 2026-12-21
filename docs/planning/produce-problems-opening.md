@@ -89,7 +89,7 @@ Keep **WIN THE SHIFT CUPS · PERMANENT EXEMPTION FROM RECYCLING** legible on the
 
 **01:12–01:15.** Cut to **CART CLASH — SHIFT CUPS**. The tape runs out. The fanfare bends down in pitch and stops. A cassette ejects. We hear two carts arguing through the break room door.
 
-**Next scene.** Open on Karen already halfway through a complaint about Kevin's registered appearance. The player rolls in. Kevin stops listening the instant he sees the paint.
+**[Next scene · Personal Expression](produce-problems-break-room.md).** Open on Karen already halfway through a complaint about Kevin's registered appearance. The player rolls in. Kevin stops listening the instant he sees the paint.
 
 ## Recording and playback
 

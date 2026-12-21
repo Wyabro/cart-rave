@@ -79,7 +79,7 @@ Greg, Rusty, DJ Steve and Doris still need voice direction. See the [existing lo
 3. **35–55 seconds.** Print a performance review. Condition acceptable. Performance satisfactory. Attitude satisfactory. **SCHEDULED FOR RECYCLING.** The player looks back at the printer. It prints **THANK YOU FOR YOUR SERVICE.**
 4. **55–75 seconds.** A television promises the Shift Cups winner permanent exemption from recycling. The player looks from the brochure to the registration button. Hold. The player presses it. **CART CLASH — SHIFT CUPS.** Let the audience see the choice.
 
-**First meeting.** Enter the permanent break room during an argument. Karen says, “You cannot just keep changing your registered appearance.” Kevin answers, “It's called personal expression.” He notices the player. Studies the paint. Cut to the exact same color. Karen opens the binder.
+**[First meeting · Personal Expression](produce-problems-break-room.md).** Enter the permanent break room during an argument. Karen says, “You cannot just keep changing your registered appearance.” Kevin answers, “It's called personal expression.” He notices the player. Studies the paint. Karen inspects the doorway. Kevin ignores her and matches the paint. Wayne keeps drinking his coffee.
 
 **Keep the matching paint joke.** “I've had this color since I saw you with it.” Save “That's identity theft.” for the accusation if the first gag and the later challenge are separate. Use the player's actual color, including after a menu change. The older reflection scene still works for glasses. Kevin copies the angle, moves half a wheel closer and insists, “We have completely different styles.”
 
@@ -355,7 +355,7 @@ Keep the same room and recognizable layout for all six chapters. The empty space
 
 ## Continuity before scripting
 
-1. **Paint.** The current copy challenge depends on results. The story needs a recognizable match even if the player never beats Kevin or changes outfit. Decide when to show the early paint gag and how to stage the later mix-up. Keep the [Identity Theft award](shift-cups-cast.md#kevin) and saved imitation progress separate from mandatory plot events.
+1. **Paint.** The current copy challenge depends on results. The story needs a recognizable match even if the player never beats Kevin or changes outfit. Scene 2 proposes a matching swatch. Decide how to stage the later mix-up. Keep the [Identity Theft award](shift-cups-cast.md#kevin) and saved imitation progress separate from mandatory plot events.
 2. **Seats.** Kevin must disappear and return. Keep four racers. Decide when security takes him relative to the last Sundial match and who occupies his slot when he returns. Decide how Temporary Kevin affects Kevin's chapter challenge, labels, standings and save data. No new collectible slot has been approved.
 3. **Agency.** Choose Kevin's voluntary heroic act, each returning boss's contribution and the specific loophole Karen uses. Keep the crowd largely in the cinematics. A rival's survival cannot depend on one fixed race result.
 4. **Derg.** Plan human staging separately from the drivable red pusher. Keep the operator reveal out of early player-facing labels. Check which earlier pusher-only visuals can carry over. Retain the final cart reward rule.

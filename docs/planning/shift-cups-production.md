@@ -6,7 +6,7 @@
 
 ## Orientation
 
-**Current opening.** Use [Another Day at Work](produce-problems-opening.md). The existing employee chooses to register after receiving a recycling notice. Show the brochure, training film and receipt. Meet Karen and Kevin in the break room.
+**Current opening.** Use [Another Day at Work](produce-problems-opening.md). The existing employee chooses to register after receiving a recycling notice. Show the brochure, training film and receipt. Meet Karen, Kevin and Wayne in [Personal Expression](produce-problems-break-room.md).
 
 ### Earlier assembly pitch
 
