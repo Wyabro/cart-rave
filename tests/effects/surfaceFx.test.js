@@ -77,3 +77,42 @@ it.each([[0, 0, 8], [1, -8, 0], [2, 0, -8], [3, 8, 0]])(
     expect(marks.count).toBe(0);
   },
 );
+
+it("limits Sundial sparks to seam landings and clears the coast for reduced motion", () => {
+  const camera = new THREE.PerspectiveCamera();
+  prepareSurfaceFx(scene, "zanzibar")();
+  const coast = scene.getObjectByName("sundialCoast");
+  const water = scene.getObjectByName("coastalWater").geometry;
+  const light = scene.getObjectByName("coastalLight").geometry;
+  function tick(now, air = false, enabled = true) {
+    cart.hopAirborne = air;
+    sampleSurface(cart, {}, hubs, air ? 0 : 2, now);
+    stepSurfaceFx(now, enabled, camera);
+    const alpha = light.attributes.color;
+    let peak = 0;
+    for (let i = 0; i < light.drawRange.count / 6 * 4; i++) peak = Math.max(peak, alpha.getW(i));
+    return peak;
+  }
+  cart.mesh.position.z = 15;
+  tick(0, true);
+  tick(400);
+  expect(tick(480)).toBeLessThanOrEqual(.45);
+  expect(water.drawRange.count).toBeGreaterThan(54*8*6);
+  cart.mesh.position.z = 23.5;
+  tick(800, true);
+  tick(1200);
+  expect(tick(1280)).toBeGreaterThan(.45);
+  expect(tick(1900)).toBeLessThanOrEqual(.45);
+  tick(2000, true);
+  tick(2400, false, false);
+  expect(coast.visible).toBe(false);
+  expect(tick(2480)).toBeLessThanOrEqual(.45);
+  const version = water.attributes.position.version;
+  stepSurfaceFx(2500, true, camera);
+  expect(coast.visible).toBe(true);
+  expect(water.attributes.position.version).toBeGreaterThan(version);
+  expect(scene.getObjectByName("coastalWater").frustumCulled).toBe(false);
+  expect(scene.getObjectByName("coastalLight").frustumCulled).toBe(false);
+  stepSurfaceFx(2600, true, null);
+  expect(coast.visible).toBe(false);
+});

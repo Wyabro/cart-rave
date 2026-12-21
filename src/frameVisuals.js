@@ -1,5 +1,5 @@
 import { stepSurfaceFx } from "./effects/surfaceFx.js";
-import { stepContactFx } from "./effects/contactFx.js";
+import { stepContactFx, poseRoundEvents } from "./effects/contactFx.js";
 // frameVisuals.js — post-physics visual sync, effects, HUD, and render pass
 
 import * as THREE from "three";
@@ -661,10 +661,12 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     driftDriver, deps.camera, driftDriver ? deps.colorHexForSlot(netSlotsForFrame[localSlotIndexThisFrame]) : 0,
     now, deps.CONFIG.cart?.ramBoost?.boostCharge?.boostChargeTimeMs ?? 1500, _reducedMotionQuery?.matches,
   );
-  stepSurfaceFx(now, inRunningPhase && !_reducedMotionQuery?.matches);
-  stepContactFx(dt, _reducedMotionQuery?.matches);
+  stepSurfaceFx(now, inRunningPhase && !_reducedMotionQuery?.matches, deps.camera);
   const restoreHop = poseHop(driftDriver, now, _reducedMotionQuery?.matches);
+  const restoreEvents = poseRoundEvents(roundState, allCarts, netSlotsForFrame, deps.colorHexForSlot,
+    now, _reducedMotionQuery?.matches, localSlotIndexThisFrame, deps.camera.userData?.followState?.transition);
   try {
+    stepContactFx(dt, _reducedMotionQuery?.matches);
     if (roundState.phase === "running") {
       beginCartSilhouettes(deps.camera, deps.scene, allCarts, netSlotsForFrame, deps.colorHexForSlot);
     }
@@ -688,6 +690,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     tickBlackFrameMonitor();
     deps.labelRenderer.render(deps.scene, deps.camera);
   } finally {
+    restoreEvents?.();
     restoreHop?.();
     if (restoreDrift) restoreDrift();
     endCartSilhouettes();

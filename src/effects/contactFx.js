@@ -5,16 +5,18 @@ import { settingsStore } from "../stores/settingsStore.js";
 let pool;
 let pending = 0;
 
-export async function prepareContactFx(scene, webgpu, rooftop = false) {
+export async function prepareContactFx(scene, webgpu, rooftop = false, arena = null) {
   if (isLowQualityMode() || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
-  if (pool?.scene === scene && pool.rooftop === rooftop) return;
+  if (pool?.scene === scene && pool.rooftop === rooftop && pool.arenaId === arena?.id && pool.webgpu === !!webgpu) return;
   clearContactFx();
   const request = pending;
   try {
     const { createContactPool } = await import("./contactPool.js");
     const gpu = webgpu ? await import("three.quarks/webgpu") : null;
     if (request !== pending) return;
-    pool = createContactPool(scene, gpu?.BatchedRenderer, rooftop);
+    pool = createContactPool(scene, gpu?.BatchedRenderer, rooftop, arena);
+    pool.arenaId = arena?.id;
+    pool.webgpu = !!webgpu;
     return pool.warm();
   } catch (error) {
     clearContactFx();
@@ -66,6 +68,23 @@ export function tireHaze(mesh, hubs, count, slip, strength) {
     point.y += .12;
     pool.tire(i, point, rate);
   }
+}
+
+function eventsEnabled() {
+  return !isLowQualityMode() && settingsStore.getState().impactFlashesEnabled !== false;
+}
+
+export function zoneSparks(scene, view, radius) {
+  if (pool?.scene === scene && eventsEnabled()) pool?.events?.zone(view, radius);
+}
+
+export function podiumFoil(scene, tips) {
+  if (pool?.scene === scene && eventsEnabled()) pool?.events?.celebrate(tips);
+}
+
+export function poseRoundEvents(round, carts, slots, colorFor, now, reduced, localSlot = -1, transition = null) {
+  return pool?.events?.frame(round, carts, slots, colorFor, now,
+    !reduced && eventsEnabled(), localSlot, transition);
 }
 
 export function stepContactFx(dt, reduced) {

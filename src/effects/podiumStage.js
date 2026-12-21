@@ -322,12 +322,15 @@ function podiumPaper(column, winner, surface, box, owned) {
     return { side, mount, barrel };
   });
   const tips = pair.map(() => new THREE.Vector3());
-  function project(camera) {
+  const worldTips = pair.map(() => new THREE.Vector3());
+  function project(camera, launch) {
     camera.updateMatrixWorld();
     pair.forEach(({ barrel }, i) => {
-      const tip = barrel.localToWorld(tips[i].set(0, MUZZLE, 0)).project(camera);
+      barrel.localToWorld(worldTips[i].set(0, MUZZLE, 0));
+      const tip = tips[i].copy(worldTips[i]).project(camera);
       tip.set((1 + tip.x) * 800, (1 - tip.y) * 450, 0);
     });
+    launch?.(worldTips);
     return tips;
   }
 

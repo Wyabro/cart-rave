@@ -1,3 +1,4 @@
+import { podiumFoil } from "./contactFx.js";
 import { rankPodiumSlots } from "../scoring/podiumOrder.js";
 import { MathUtils } from "three";
 import { playSfx, stopSfx } from "../audioManager.js";
@@ -23,7 +24,8 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
   let nextCue = 0;
   let nextNote = 0;
   let hopSound = null, hopPassed = false;
-  let finished = false;
+  let finished = false, fired = false;
+  const launch = tips => podiumFoil(scene, tips);
 
   function update(elapsed, skipped, carts, slots, scores) {
     const { steadyCamera, impactFlashesEnabled } = settingsStore.getState();
@@ -75,8 +77,10 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
       overlay.dispose();
       return;
     }
+    const fire = !fired && !skipped && impactFlashesEnabled !== false && t < VICTORY_BURST + .16;
     overlay.show(t, headline, ribbon, still, impactFlashesEnabled, celebrate, entries[0]?.color,
-      celebrate && !still && t >= VICTORY_BURST ? podium.projectCannons?.(camera) : null, t - VICTORY_BURST);
+      celebrate && !still && t >= VICTORY_BURST ? podium.projectCannons?.(camera, fire ? launch : null) : null, t - VICTORY_BURST);
+    if (t >= VICTORY_BURST) fired = true;
     // A suspended tab can skip several beats. Never replay them in a burst.
     if (celebrate && t >= NOTES[nextNote]) {
       while (t >= NOTES[nextNote]) nextNote++;

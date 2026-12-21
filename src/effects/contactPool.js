@@ -1,3 +1,4 @@
+import { createEventParticles } from "./eventParticles.js";
 import * as THREE from "three";
 import { BatchedRenderer, ParticleSystem, ConstantValue, IntervalValue, PointEmitter } from "three.quarks";
 import { wheelSurfaceY } from "../contactShadows.js";
@@ -38,7 +39,7 @@ function material(smoke, shard = false) {
   });
 }
 
-export function createContactPool(scene, GpuRenderer, rooftop = false) {
+export function createContactPool(scene, GpuRenderer, rooftop = false, arena = null) {
   const batch = GpuRenderer ? new GpuRenderer() : new BatchedRenderer();
   batch.name = "cartContactFx";
   scene.add(batch);
@@ -146,7 +147,9 @@ export function createContactPool(scene, GpuRenderer, rooftop = false) {
   const all = [...impacts, ...wheels];
   let burstIndex = 0;
   let cursor = 0, remaining = 0;
+  const events = arena && createEventParticles(scene, batch, arena, haze, () => { remaining = 2.4; });
   function reset() {
+    events?.reset();
     for (const { system, slot } of all) {
       system.stop();
       slot.rate.value = 0;
@@ -157,7 +160,9 @@ export function createContactPool(scene, GpuRenderer, rooftop = false) {
   return {
     scene,
     rooftop,
+    events,
     warm() {
+      events?.warm();
       this.eliminate(new THREE.Vector3(0, -500, 0), 0xffffff);
       this.hit(0, -500, 0, 0, 1);
       this.tire(0, new THREE.Vector3(0, -500, 0), 90);
@@ -176,7 +181,7 @@ export function createContactPool(scene, GpuRenderer, rooftop = false) {
       system.emitter.position.set(x, y, z);
       system.emitter.updateMatrixWorld(true);
       system.restart();
-      remaining = 1.1;
+      remaining = Math.max(remaining, 1.1);
     },
     eliminate(pos, color) {
       const { slot, system } = bursts[burstIndex++ % bursts.length];
@@ -184,7 +189,7 @@ export function createContactPool(scene, GpuRenderer, rooftop = false) {
       system.emitter.position.copy(pos);
       system.emitter.updateMatrixWorld(true);
       system.restart();
-      remaining = 1.1;
+      remaining = Math.max(remaining, 1.1);
     },
     tire(i, pos, rate, right = null, side = 1) {
       const { slot, system } = right ? drops[i] : tires[i];
@@ -197,7 +202,7 @@ export function createContactPool(scene, GpuRenderer, rooftop = false) {
       system.emitter.updateMatrixWorld(true);
       slot.rate.value = rate;
       system.play();
-      remaining = 1.1;
+      remaining = Math.max(remaining, 1.1);
     },
     step(dt, disabled, flashes) {
       if (!remaining) return;
@@ -209,6 +214,7 @@ export function createContactPool(scene, GpuRenderer, rooftop = false) {
       for (const { slot } of wheels) slot.rate.value = 0;
     },
     dispose() {
+      events?.dispose();
       for (const { system } of all) system.dispose();
       if (batch.dispose) batch.dispose();
       else for (const child of batch.children) {

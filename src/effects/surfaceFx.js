@@ -1,3 +1,4 @@
+import { sundialFx } from "./sundialFx.js";
 import * as THREE from "three";
 import { settingsStore } from "../stores/settingsStore.js";
 
@@ -12,6 +13,10 @@ export function clearSurfaceFx() {
 
 export function prepareSurfaceFx(scene, level) {
   clearSurfaceFx();
+  if (level === "zanzibar") {
+    const coast = sundialFx();
+    active = { ...own(coast.root), ...coast };
+  }
   if (level === "backrooms") active = skidMarks();
   if (level === "classicRecord") active = landingRings();
   if (level === "lastCheckout") active = beltFlecks();
@@ -56,10 +61,10 @@ export function sampleSurface(cart, velocity, hubs, count, now) {
   }
 }
 
-export function stepSurfaceFx(now, enabled) {
+export function stepSurfaceFx(now, enabled, camera = null) {
   if (!active) return;
   if (!enabled || !active.sampled) active.reset();
-  active.draw(now);
+  active.draw(now, camera, enabled);
   active.sampled = false;
 }
 
@@ -71,6 +76,7 @@ function own(root) {
       root.removeFromParent();
       root.traverse(obj => {
         obj.geometry?.dispose();
+        obj.material?.map?.dispose();
         obj.material?.dispose();
         if (obj.isInstancedMesh) obj.dispose();
       });

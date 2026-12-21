@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-21T22:48:15.187Z",
-    "commit": "ad1fa923"
+    "at": "2026-12-21T23:27:22.583Z",
+    "commit": "6a70f769"
   },
-  "source_digest": "01097219",
+  "source_digest": "7628d861",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -385,6 +385,7 @@
         "src/levels/produceBay.js",
         "src/levels/produceProps.js",
         "src/levels/recordCartReflections.js",
+        "src/levels/refreshments.js",
         "src/levels/roadBay.js",
         "src/levels/roadProps.js",
         "src/levels/rooftop.js",
@@ -404,7 +405,7 @@
         "src/levels/zoneCandidates.js",
         "src/sceneExtras.js"
       ],
-      "file_count": 64,
+      "file_count": 65,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -484,6 +485,7 @@
         "src/effects/crowd.js",
         "src/effects/cupDebris.js",
         "src/effects/driftFeedback.js",
+        "src/effects/eventParticles.js",
         "src/effects/finalReceipt.js",
         "src/effects/groceryDefinitions.js",
         "src/effects/groceryPool.js",
@@ -507,12 +509,13 @@
         "src/effects/spillFeedback.js",
         "src/effects/spillScatter.js",
         "src/effects/stage.js",
+        "src/effects/sundialFx.js",
         "src/effects/surfaceFx.js",
         "src/effects/victoryPodium.js",
         "src/effects/visuals.js",
         "src/effects/waterDeathFx.js"
       ],
-      "file_count": 42,
+      "file_count": 44,
       "edges": [
         {
           "to": "rendering-and-postfx",
@@ -625,6 +628,7 @@
         "src/ui/pauseOverlay.js",
         "src/ui/playingNow.js",
         "src/ui/principleShots.js",
+        "src/ui/refreshmentShots.js",
         "src/ui/replayOverlay.js",
         "src/ui/replayShots.js",
         "src/ui/resultsOverlay.js",
@@ -653,7 +657,7 @@
         "src/ui/victoryOverlay.js",
         "src/utils/edgeDanger.js"
       ],
-      "file_count": 75,
+      "file_count": 76,
       "edges": [
         {
           "to": "boot-and-orchestration",

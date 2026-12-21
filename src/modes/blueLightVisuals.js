@@ -1,3 +1,4 @@
+import { zoneSparks } from "../effects/contactFx.js";
 import { showArenaPulse } from "../effects/koPulse.js";
 // MODE-01 floor decals. The scoring boundary is the centre of the bright rim.
 // Draw textures once. Only terrain or target changes resample the grid.
@@ -259,6 +260,7 @@ export function updateBlueLightVisuals(view, scene, nowMs, radiusM, getFloorY, e
     zone = null;
   }
   if (zone?.group.parent === scene && lastZone != null && view.index !== lastZone) {
+    zoneSparks(scene, view, radiusM);
     showArenaPulse(scene, view.zoneX, view.zoneZ, view.zoneY, 0x20efff);
   }
   lastZone = view.index;
