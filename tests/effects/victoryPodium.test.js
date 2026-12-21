@@ -91,6 +91,44 @@ describe("Top of the World", () => {
     },
   );
 
+  it.each([1, "draw"])("anchors four beams to each deck for result %s", result => {
+    podium = createVictoryPodium(scene, camera, "classicRecord", result, 1);
+    const pose = ms => podium.update(ms, false, carts, slots, scores);
+    pose(540);
+    const first = stage().children[0].getObjectByName("corner-beams");
+    const initial = first.material.opacity;
+    pose(1800);
+    if (result === 1) expect(first.material.opacity).toBeGreaterThan(initial);
+    expect(stage().children).toHaveLength(4);
+    for (const column of stage().children) {
+      const glow = column.getObjectByName("corner-beams");
+      const deck = column.getObjectByName("podium-deck");
+      expect(glow.material.opacity).toBeGreaterThan(.8);
+      expect(glow.material.depthWrite).toBe(false);
+      const points = glow.geometry.attributes.position;
+      const metal = deck.geometry.attributes.position;
+      expect(points.count).toBe(16);
+      const corners = new Set();
+      for (let i = 0; i < points.count; i += 4) {
+        const base = new THREE.Vector3().fromBufferAttribute(points, i)
+          .lerp(new THREE.Vector3().fromBufferAttribute(points, i+1), .5);
+        const local = deck.worldToLocal(glow.localToWorld(base));
+        expect(Math.abs(local.x)).toBeGreaterThan(1.4);
+        expect(Math.abs(local.z)).toBeGreaterThan(1.2);
+        corners.add([Math.sign(local.x), Math.sign(local.z)].join(","));
+        const lens = Array.from({ length: metal.count }, (_, j) =>
+          new THREE.Vector3().fromBufferAttribute(metal, j)).filter(p => p.distanceTo(local) < .12);
+        expect(lens).toHaveLength(8);
+        for (const p of lens) expect(p.y).toBeCloseTo(local.y);
+      }
+      expect(corners.size).toBe(4);
+    }
+    const release = vi.spyOn(first.geometry, "dispose");
+    podium.dispose();
+    podium = null;
+    expect(release).toHaveBeenCalledOnce();
+  });
+
   it("keeps the fireworks at the screen edges before and during the cannon burst", () => {
     const ctx = document.createElement("canvas").getContext("2d");
     const translate = vi.fn();

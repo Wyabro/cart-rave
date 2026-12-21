@@ -110,10 +110,46 @@ function paint(width, height, draw) {
 
 function placard(rank, height, text, accent, winner, draw) {
   return paint(900, height * 250, (ctx, h) => {
-    ctx.fillStyle = "#090910";
+    const lacquer = ctx.createLinearGradient(0, 0, 0, h);
+    lacquer.addColorStop(0, "#111121");
+    lacquer.addColorStop(.09, "#282843");
+    lacquer.addColorStop(.46, "#141428");
+    lacquer.addColorStop(1, "#080913");
+    ctx.fillStyle = lacquer;
     ctx.fillRect(0, 0, 900, h);
+    // Recessed display with a tinted edge, brushed paint and corner fasteners.
+    ctx.save();
     ctx.fillStyle = accent;
-    ctx.fillRect(0, h - 22, 900, 16);
+    ctx.globalAlpha = .18;
+    ctx.fillRect(0, 0, 900, 9);
+    ctx.globalAlpha = .055;
+    for (let x = -h; x < 900; x += 35) {
+      ctx.beginPath();
+      ctx.moveTo(x, h);
+      ctx.lineTo(x + h * .56, 0);
+      ctx.lineTo(x + h * .56 + 9, 0);
+      ctx.lineTo(x + 9, h);
+      ctx.fill();
+    }
+    ctx.restore();
+    for (const x of [0, 900]) {
+      const dir = x ? -1 : 1;
+      ctx.fillStyle = accent;
+      ctx.fillRect(x, 0, dir * 10, h);
+      for (const y of [28, h - 28]) {
+        ctx.fillStyle = "#090918";
+        ctx.fillRect(x + dir * 22, y - 7, dir * 15, 16);
+        ctx.fillStyle = "#979ab2";
+        ctx.fillRect(x + dir * 24, y - 6, dir * 11, 9);
+      }
+      ctx.save();
+      ctx.translate(x + dir * 31, h * .5);
+      ctx.transform(dir, 0, -.4 * dir, 1, 0, 0);
+      ctx.fillStyle = accent;
+      for (let j = -1; j <= 1; j++) ctx.fillRect(-7, j * 24 - 7, 15, 14);
+      ctx.restore();
+    }
+    ctx.fillStyle = accent;
     const y = h * .53 + 5;
     ctx.textAlign = "center";
     if (winner) {
@@ -125,22 +161,22 @@ function placard(rank, height, text, accent, winner, draw) {
       ctx.fillRect(414, 143, 72, 7);
       ctx.font = '245px "Russo One", sans-serif';
       ctx.fillText("1", 450, y + 72);
-      ctx.font = '95px "Russo One", sans-serif';
+      ctx.font = '104px "Russo One", sans-serif';
       ctx.fillStyle = "white";
       ctx.fillText(text.name, 450, y + 201, 755);
     } else {
       if (!draw) {
-        ctx.font = '178px "Russo One", sans-serif';
+        ctx.font = '194px "Russo One", sans-serif';
         ctx.fillText(String(rank + 1), 148, y + 52);
         ctx.textAlign = "left";
       }
       const x = draw ? 450 : 265;
-      ctx.font = '82px "Russo One", sans-serif';
+      ctx.font = '93px "Russo One", sans-serif';
       ctx.fillStyle = "white";
       ctx.fillText(text.name, x, y + 2, 548);
       ctx.fillStyle = accent;
-      ctx.font = '60px "Russo One", sans-serif';
-      ctx.fillText(text.score + " PTS", x, y + 84, 505);
+      ctx.font = '72px "Russo One", sans-serif';
+      ctx.fillText(text.score + " PTS", x, y + 88, 505);
     }
   });
 }
@@ -304,6 +340,81 @@ function podiumPaper(column, winner, surface, box, owned) {
   return { pose, project };
 }
 
+// Four fixed sockets per deck. Both the metalwork and the light geometry
+// use these positions so a rising platform never slides under its beams.
+const SOCKETS = [[-1.52, 1.31], [1.52, 1.31], [-1.52, -1.31], [1.52, -1.31]];
+const LENS_Y = .112;
+
+function deckGeometry(height, accent) {
+  // Join chamfered rings in a single mesh. Paint each bevel separately so
+  // the lip, bumper and inset reveal stay distinct in dark arenas.
+  const positions = [], colors = [], indices = [];
+  function shell(cx, cz, layers) {
+    let previous;
+    for (const [y, w, d, cut, tint] of layers) {
+      const start = positions.length / 3;
+      const color = new THREE.Color(tint);
+      const ring = [[-w+cut,d],[w-cut,d],[w,d-cut],[w,-d+cut],
+        [w-cut,-d],[-w+cut,-d],[-w,-d+cut],[-w,d-cut]];
+      for (let j = 0; j < 8; j++) {
+        const [x,z] = ring[j];
+        positions.push(cx+x, y, cz+z);
+        const shade = [1,.85,.55,.42,.52,.75,.74,1][j];
+        colors.push(color.r * shade, color.g * shade, color.b * shade);
+        if (previous !== undefined) {
+          const k = (j + 1) % 8;
+          indices.push(previous+j, previous+k, start+j, start+j, previous+k, start+k);
+        }
+      }
+      previous = start;
+    }
+    for (let j = 1; j < 7; j++) indices.push(previous, previous+j, previous+j+1);
+  }
+  const ink = "#090a17", steel = "#525671", silver = "#acb6d2";
+  shell(0, 0, [
+    [-height,1.69,1.49,.17,ink], [.045-height,1.79,1.59,.2,steel],
+    [.055-height,1.8,1.6,.2,accent], [.105-height,1.8,1.6,.2,accent],
+    [.135-height,1.78,1.58,.19,ink], [.19-height,1.73,1.54,.14,steel],
+    [.21-height,1.71,1.52,.14,ink], [-.25,1.71,1.52,.14,"#343454"],
+    [-.225,1.74,1.55,.16,silver], [-.195,1.78,1.58,.18,ink],
+    [-.16,1.79,1.59,.18,ink], [-.155,1.8,1.6,.19,accent],
+    [-.084,1.8,1.6,.19,accent], [-.071,1.8,1.6,.19,"#fff5d9"],
+    [-.059,1.8,1.6,.19,ink], [-.025,1.8,1.6,.19,steel],
+    [.012,1.76,1.56,.17,silver], [.035,1.7,1.5,.15,"#272741"],
+  ]);
+  for (const [x,z] of SOCKETS) {
+    shell(x, z, [
+      [.034,.214,.214,.1,ink], [.063,.214,.214,.1,steel],
+      [.095,.18,.18,.09,silver], [.098,.15,.15,.08,ink],
+      [.103,.125,.125,.065,accent], [LENS_Y,.095,.095,.05,"#ffffff"],
+    ]);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+function cornerBeams() {
+  // The podium camera stays in front. A soft tapered strip per lens avoids
+  // adding sixteen dynamic lights or lighting the rest of the arena.
+  const positions = [], uv = [], indices = [];
+  for (const [x,z] of SOCKETS) {
+    const i = positions.length / 3;
+    const endX = x * (z > 0 ? 1.44 : .52);
+    const endY = z > 0 ? 4.2 : 5.8;
+    positions.push(x-.22,LENS_Y,z, x+.22,LENS_Y,z, endX-1,endY,z, endX+1,endY,z);
+    uv.push(0,0, 1,0, 0,1, 1,1);
+    indices.push(i,i+1,i+2, i+2,i+1,i+3);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
 export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
   const stage = new THREE.Group();
   stage.name = "victoryPodium";
@@ -313,7 +424,7 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
   scene.add(stage);
   const box = new THREE.BoxGeometry();
   const plane = new THREE.PlaneGeometry();
-  const beam = new THREE.CylinderGeometry(3.15, .92, 10, 40, 1, true);
+  const beam = cornerBeams();
   /** @type {Set<{ dispose(): void }>} */
   const owned = new Set([box, plane, beam]);
   function surface(color, options = {}) {
@@ -322,7 +433,7 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
     if (material.map) owned.add(material.map);
     return material;
   }
-  const dark = surface("#100e1f"), base = surface("#141329"), light = surface("#fff6d1");
+  const metal = surface("white", { vertexColors: true });
   const shadow = surface("#020109", {
     transparent: true, depthWrite: false,
     map: paint(128, 128, ctx => {
@@ -334,40 +445,43 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
       ctx.fillRect(0, 0, 128, 128);
     }),
   });
-  const shaft = paint(8, 256, ctx => {
+  const shaft = paint(128, 256, ctx => {
     const fade = ctx.createLinearGradient(0, 0, 0, 256);
     fade.addColorStop(0, "#ffffff00");
-    fade.addColorStop(.81, "#ffffff20");
-    fade.addColorStop(1, "#ffffff6d");
+    fade.addColorStop(.45, "#ffffff1c");
+    fade.addColorStop(.82, "#ffffff6a");
+    fade.addColorStop(.97, "#ffffffae");
+    fade.addColorStop(1, "#ffffffff");
     ctx.fillStyle = fade;
-    ctx.fillRect(0, 0, 8, 256);
+    ctx.fillRect(0, 0, 128, 256);
+    const edge = ctx.createLinearGradient(0, 0, 128, 0);
+    edge.addColorStop(0, "#ffffff00");
+    edge.addColorStop(.5, "#ffffffff");
+    edge.addColorStop(1, "#ffffff00");
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, 128, 256);
   });
+  owned.add(shaft);
 
   const towers = entries.map((entry, i) => {
     const winner = !draw && i === 0;
     const height = draw ? 1.65 : HEIGHTS[i];
     const accent = winner ? GOLD : entry.color;
-    const edge = surface(accent);
+    const deck = deckGeometry(height, accent);
+    owned.add(deck);
     const column = new THREE.Group();
     column.name = "podium-slot-" + entry.slot;
     column.position.set([-1.85, -5.55, 1.85, 5.55][i], 0, [.68, 0, 0, -.15][i]);
     stage.add(column);
-    function block(h, d, y, material) {
-      const mesh = new THREE.Mesh(box, material);
-      mesh.position.y = y;
-      mesh.scale.set(3.6, h, d);
-      column.add(mesh);
-    }
-    block(height, 3.15, -height / 2, dark);
-    block(.105, 3.2, -.09, edge);
-    block(.028, 3.23, -.188, light);
-    block(.06, 3.2, .005, base);
-    block(.07, 3.2, .05 - height, edge);
+    const body = new THREE.Mesh(deck, metal);
+    body.name = "podium-deck";
+    column.add(body);
     const front = new THREE.Mesh(plane, surface("white", {
       map: placard(i, height, entry, accent, winner, draw),
     }));
-    front.scale.set(3.56, height - .19, 1);
-    front.position.set(0, -height / 2 - .079, 1.583);
+    front.scale.set(3.14, height - .44, 1);
+    front.position.set(0, -height / 2 - .02, 1.526);
     const foot = new THREE.Mesh(plane, shadow);
     foot.scale.set(3.59, 3.05, 1);
     foot.position.y = .04;
@@ -375,7 +489,7 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
     const glow = new THREE.Mesh(beam, surface(accent, {
       transparent: true, depthWrite: false, map: shaft, blending: THREE.AdditiveBlending,
     }));
-    glow.position.set(0, 5, -.75);
+    glow.name = "corner-beams";
     column.add(front, foot, glow);
     const paper = !draw && entry.slot === focusSlot
       ? podiumPaper(column, winner, surface, box, owned) : null;
@@ -391,8 +505,7 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
       const rise = 1 - (1 - THREE.MathUtils.clamp((seconds - delay) / .95, 0, 1)) ** 3;
       const turn = .12 * Math.sin(seconds * 1.5 + i);
       column.position.y = height * (.14 + .86 * rise);
-      glow.material.opacity = (winner ? .72 : .45) * rise;
-      glow.rotation.z = turn;
+      glow.material.opacity = (winner ? 1 : .87) * rise;
       if (model) {
         model.position.y = 1.217;
         const yaw = Math.PI + [.4, .48, -.25, -.46][i] + turn;
