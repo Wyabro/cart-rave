@@ -66,7 +66,7 @@ export function choreography({steady=false,reducedMotion=false}) {
     [10,[1.08,2.24,3.2,1.08,1.13,-2.96,35]],
     [14,[1.06,1.59,1.87,1.06,1.14,-2.9,32]],
     [18,wide],
-    [18.78,[-1.86,2.69,-1.58,-3.78,1.14,-1.56,36]],
+    [18.78,[-1.78,2.69,-1.58,-3.78,1.035,-1.56,36]],
   ];
   function renderAt(time){
     const s=sampleState(beats,time);

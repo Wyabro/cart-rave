@@ -1,3 +1,4 @@
+import {buildMug} from "./expressionMug.js";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 import {furnish} from "./expressionRoom.js";
 import {dress} from "./expressionCast.js";
@@ -42,21 +43,14 @@ export function createExpression(canvas,context={},pass=8){
   const door=box(wall,0,2,-4.88,2.96,4,.1,0xeeaa49);
   box(world,0,.008,-4.45,3.2,.015,.16,0xffcd31);
   box(world,0,2.8,9,18,5.6,.2,0x76adb5);
-  const mug=group(cast.wayne.body,.74,-.07,-.99);
-  const cylinder=own(new T.CylinderGeometry(.5,.5,1,32));
-  box(mug,0,0,0,.45,.48,.45,0xfde8b0,own(new T.CylinderGeometry(.5,.5,1,32,1,true))).material.side=T.DoubleSide;
-  box(mug,0,-.224,0,.45,.03,.45,0xfde8b0,cylinder);
-  const coffee=box(mug,0,.22,0,.446,.008,.446,0x352128,cylinder);
-  box(mug,0,-.22,.19,.37,.07,.47,0x4c3854);
-  const straw=group(mug,0,.27,-.055);
-  box(straw,0,-.2,0,.055,.44,.055,0xff3653,cylinder);
-  box(straw,-.26,-.037,-.036,.055,.55,.055,0xff3653,cylinder).rotation.z=1.71;
+  const mug=group(cast.wayne.body,.876,-.125,-1.045);
+  const {coffee,straw}=buildMug(mug,own,box,group);
   const board=group(cast.karen.body,-.62,1.31,.8);
   board.rotation.y=-.78;
   box(board,0,0,0,.68,.88,.07,0x813429);
   const form=group(board,0,.4,-.05);
   box(form,0,-.39,0,.62,.78,.014,0xfff5d3);
-  const room=pass>=4?furnish({own,box,group,world,wall,board,form,mug,door,cast}):null;
+  const room=pass>=4?furnish({own,box,group,world,wall,board,form,door,cast}):null;
   if(pass>=5){
     const studio=new RoomEnvironment(),pmrem=new T.PMREMGenerator(renderer);
     world.environment=own(pmrem.fromScene(studio,.06)).texture;
@@ -150,7 +144,7 @@ export function createExpression(canvas,context={},pass=8){
       if(gaze)gaze.setDirection(new T.Vector3(Math.sin(id==="kevin"?s.eyes:0),0,-1).normalize());
     }
     form.rotation.x=-Math.PI*2*s.page;
-    coffee.position.y=-.2+.42*s.drain;
+    coffee.position.y=-.176+.37*s.drain;
     coffee.visible=s.drain>0;
     straw.rotation.z=.08*s.sip;
     spill.intensity=pass>=3?10*s.spill:0;

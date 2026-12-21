@@ -19,6 +19,14 @@ export async function dress(id,actor,look,context,signal){
   });
   const face={mesh,fallEntryTimeMs:null};
   const visor=rig.group.getObjectByName("CupEyewear")??mesh.getObjectByName("SunglassesVisor");
+  // Translate in cart space. GLTF visors have their own local axes and rest rotation.
+  const rest=visor?.position.clone();
+  const lateral=new T.Vector3(1,0,0);
+  if(visor){
+    mesh.updateWorldMatrix(true,true);
+    const local=new T.Matrix4().copy(visor.parent.matrixWorld).invert().multiply(mesh.matrixWorld);
+    lateral.applyMatrix4(local).sub(new T.Vector3().setFromMatrixPosition(local));
+  }
   const axis=new T.Vector3(0,1,0);
   actor.apply=(s,talk)=>{
     const kevin=id==="kevin",player=id==="player";
@@ -38,7 +46,10 @@ export async function dress(id,actor,look,context,signal){
     updateCartFace(face,1,true);
     updateCartFace(face,1+104*talk,true);
     if(visor){
-      visor.rotation.y=kevin?-s.eyes:player?s.look:id==="wayne"?s.wayne:0;
+      const glance=kevin?s.eyes:id==="wayne"?-s.wayne:0;
+      visor.position.x=rest.x;
+      visor.position.z=rest.z;
+      visor.position.addScaledVector(lateral,glance*.24);
     }
   };
   actor.dispose=()=>{

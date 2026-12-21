@@ -1,7 +1,7 @@
 import * as T from "three";
 import {cupPlayerName} from "../progression/cupPlayerName.js";
 
-export function furnish({own,box,group,world,wall,board,form,mug,door,cast}){
+export function furnish({own,box,group,world,wall,board,form,door,cast}){
   const cream=0xf8e5bf,ink=0x302542,red=0xc13445,steel=0x597a89;
   function print(parent,x,y,z,w,h,words,bg=cream,fg=ink,angle=0){
     const canvas=document.createElement("canvas");
@@ -74,7 +74,6 @@ export function furnish({own,box,group,world,wall,board,form,mug,door,cast}){
   }
   const tag=group(cast.player.body,0,.24,.955);
   print(tag,0,0,.01,1.18,.27,[cupPlayerName().toUpperCase()],ink,cream);
-  print(mug,.104,-.02,-.201,.31,.28,["3 DAYS TO","RETIREMENT"],0xffd06b,ink,2.66);
   box(board,0,-.55,.02,.09,.46,.08,steel);
   box(board,0,.42,-.07,.29,.14,.1,steel);
   for(let i=0;i<3;i++){

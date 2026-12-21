@@ -5,7 +5,7 @@ import {execFileSync,spawn} from "node:child_process";
 import {once} from "node:events";
 import assert from "node:assert/strict";
 const pass=Number(process.argv[2]||1);
-const dir=".diag-captures/cine-ch1-s2-personal-expression/revision-2/pass-0"+pass+"/";
+const dir=".diag-captures/cine-ch1-s2-personal-expression/revision-3/pass-0"+pass+"/";
 await mkdir(dir,{recursive:true});
 const server=await createServer({configFile:false,plugins:[{name:"offline-audio",enforce:"pre",transform(code,id){if(pass===8&&id.endsWith("/src/ui/cupSceneSound.js"))return code.replaceAll("ctx.currentTime","window.clock").replaceAll('ctx.state !== "running"',"false")+"\nexport {Howler};";}}],cacheDir:".diag-captures/expression-cache",optimizeDeps:{noDiscovery:true,include:["three","gsap","howler","zustand/vanilla"]},appType:"custom",server:{watch:null,host:"127.0.0.1",port:15461,strictPort:false},logLevel:"error"});
 server.middlewares.use("/expression-check",(_,res)=>{res.setHeader("Content-Type","text/html");res.end('<style>body{margin:0}canvas{width:100vw;height:100vh}</style><canvas></canvas>')});
@@ -94,7 +94,7 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
        const {createExpression}=await import("/src/levels/expression.js");
        window.stage=createExpression(canvas,{imitation:i},4);await stage.ready;
      },i);
-     for(const t of [0,6.5,13.5]){
+     for(const t of [0,4.9,6.5,13.5,15.8,19.75]){
        const [s,png]=await frame(t);
        assert.equal(s.paint,s.kevinPaint);
        console.log(i,s.paint);

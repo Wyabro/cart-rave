@@ -65,6 +65,12 @@ CH1-S2 · ch1-s2-personal-expression · 20 seconds. The first Campaign visit pla
 
 Run `node scripts/expression.mjs 6 4.9` for a single frame. Omit the time for a pass. Pass 08 uses the same Three.js view, paused GSAP timeline and voice files as Campaign. Run `node scripts/check-opening-continuity.mjs --expression` for the live Campaign checks.
 
+### Revision 3 · Glasses and mug
+
+The glasses retain their fitted angle. Kevin and Wayne glance with a small sideways shift. The player turns with the basket. Wayne’s mug has a hollow ceramic body, handle, double stripe, curved retirement sticker and flexible straw. The bracket keeps the rim clear of his frames.
+
+Codex self-review covered six times across five paint and imitation variants, 601 camera samples and selected frames from the full mix. See `.diag-captures/cine-ch1-s2-personal-expression/revision-3/` for pass-04 variants, pass-06 clearance and pass-08 exports. Independent review remains open.
+
 ### Revision 2 · Five passes
 
 The review files are under `.diag-captures/cine-ch1-s2-personal-expression/revision-2/`. Pass 01 shows the blockout. Pass 02 shows forms in clay. Pass 03 adds detail and lighting. Pass 04 checks paint at 0, 6.5 and 13.5 seconds across five outfits. Pass 06 checks framing at 601 times. Pass 07 contains the Campaign checks. Pass 08 contains the final videos.
