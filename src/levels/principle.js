@@ -117,6 +117,7 @@ export function createBayScene(canvas,context,pass,scene=null){
     const [x,y,z,a,b,d,fov]=s.camera;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
+    camera.far=s.roof?1100:50;
     camera.aspect=w/h;
     camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
     camera.updateProjectionMatrix();camera.position.set(x,y,z);camera.lookAt(a,b,d);
@@ -129,7 +130,12 @@ export function createBayScene(canvas,context,pass,scene=null){
         if(!(o instanceof T.Mesh))return;
         if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
         bounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
-        clearance=Math.min(clearance,bounds.distanceToPoint(camera.position));
+        const distance=bounds.distanceToPoint(camera.position);
+        // The city and sky surround the lens. Test the actual surfaces inside
+        // overlapping bounds, including every copy of an instanced mesh.
+        if(s.roof&&(distance<=.05||o instanceof T.InstancedMesh)){
+          clearance=Math.min(clearance,surfaceGap(o,camera.position,bounds));
+        }else clearance=Math.min(clearance,distance);
       });
     }
     return {...s,poses,clearance,aspect:camera.aspect,fov:camera.fov,lightPower:rim.intensity};
@@ -162,4 +168,26 @@ export function createBayScene(canvas,context,pass,scene=null){
     renderer.resetState();
     renderer.dispose();
   }};
+}
+
+function surfaceGap(mesh,point,bounds){
+  const {geometry:g}=mesh,positions=g.attributes.position;
+  const triangle=new T.Triangle(),nearest=new T.Vector3(),matrix=new T.Matrix4();
+  const instanced=mesh instanceof T.InstancedMesh;
+  let gap=Infinity;
+  const vertex=(target,i)=>target.fromBufferAttribute(positions,g.index?g.index.getX(i):i).applyMatrix4(matrix);
+  for(let k=0;k<(instanced?mesh.count:1);k++){
+    if(instanced){
+      mesh.getMatrixAt(k,matrix);
+      matrix.premultiply(mesh.matrixWorld);
+    }else matrix.copy(mesh.matrixWorld);
+    const distance=bounds.copy(g.boundingBox).applyMatrix4(matrix).distanceToPoint(point);
+    if(distance>.05){gap=Math.min(gap,distance);continue;}
+    for(let i=0;i<(g.index?.count??positions.count);i+=3){
+      vertex(triangle.a,i);vertex(triangle.b,i+1);vertex(triangle.c,i+2);
+      triangle.closestPointToPoint(point,nearest);
+      gap=Math.min(gap,nearest.distanceTo(point));
+    }
+  }
+  return gap;
 }

@@ -320,7 +320,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ## H · Campaign
 
-**Freight Elevator and offscreen staging.** Check the unseen pull at 11.5 seconds in the opening. Check the Cart Rave crowd and headphones at the empty booth. On the first trip to Match 4, check Karen’s switch, the copied glasses, the silent mop reveal and the rooftop title. Repeat with flashes off. Check the short retry and full Cinematics replay.
+**Freight Elevator and offscreen staging.** Check the unseen pull at 11.5 seconds in the opening. Check the Cart Rave crowd and headphones at the empty booth. On the first trip to Match 4, check Karen’s switch, the copied glasses, the recycling press reveal with sound off, Karen pressing CLOSE inside the cab and the arrival on the Night Shift deck. Repeat with flashes off. Check the short retry and full Cinematics replay.
 
 **On the Road.** Start Match 3. Check that the soup can reads clearly with sound off. Watch the 46 to 47 count, Wayne’s check mark and Kevin’s reaction. Check that the can touches Wayne’s tire and rolls back. Listen for the latch as the tomato shutter closes. Check the short retry and replay from Cinematics after a finish. Confirm progress stays unchanged on replay.
 

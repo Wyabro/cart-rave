@@ -4,7 +4,7 @@ import {sampleElevatorState} from "./cupElevatorShots.js";
 // Sample the approved beats and the physical blocking from the same clock.
 export function directLift(sequence){
   const timeline=gsap.timeline({paused:true});
-  const c={board:0,press:0,slide:0,look:0,player:0,copy:0,close:0,brake:0,glance:0};
+  const c={board:0,press:0,slide:0,look:0,player:0,copy:0,shut:0,close:0,brake:0,glance:0};
   for(const beat of sequence.beats)timeline.addLabel(beat.id,beat.startSec);
   function track(key,steps){
     let v=0;
@@ -20,7 +20,8 @@ export function directLift(sequence){
   track("copy",[[12.23,.13,.149],[12.36,.21,.036]]);
   track("look",[[12.7,1.28,.48],[16.21,.52,0]]);
   track("brake",[[16.2,.16,.13],[16.36,.23,-.064],[16.59,.36,0]]);
-  track("close",[[20.94,.08,1],[21.26,.12,0]]);
+  track("shut",[[20.63,.42,.38],[21.23,.53,0]]);
+  track("close",[[20.95,.07,1],[21.37,.09,0]]);
   track("glance",[[3,.53,.43],[4.13,.39,0],[22.69,.52,-.38],[24.27,.44,0]]);
   function renderAt(time){
     const t=Math.min(sequence.duration,Math.max(0,time));
@@ -41,10 +42,12 @@ export function directLift(sequence){
     if(t>=11.5)camera=[0,1.44,8.09,0,1.35,3.26,34];
     if(t>=14.1)camera=[.86,1.37,5.44-.09*drift,1.31,1.25,3.33,39];
     if(t>=16.2)camera=[0,2.96+elevator.cabShakeY,7.41,0,1,-.19,44];
-    if(t>=18)camera=[0,1.26,-2.39-.1*drift,0,1.09,-5.89,51];
-    if(t>=20.6)camera=[.18,1.25,-3.15,.649,.98,-5.59,38];
+    if(t>=18)camera=[0,1.36,-2.26-.19*drift,0,1.29,-6.53,51];
+    if(t>=20.29)camera=[.29,1.58,.62,2.21,1.15,-1.48,43];
+    if(t>=20.82)camera=[.84,1.24,-.35,2.36,1.027,-.81,42];
+    if(t>=21.55)camera=[0,1.36,-2.45,0,1.29,-6.53,51];
     if(t>=22.6)camera=[-1.46,1.42,.68,-1.54,1.29,-1.2,38];
-    if(roof)camera=[.82+drift,1.32,9.2,0,1.94,-.33,43];
+    if(roof)camera=[-8.35+drift*1.35,2.57,11.7,-7,2.7,0,44];
     return {...pose,t,id:state.beatId,elapsed:local,roof,camera,elevator,light:0,sip:0};
   }
   return {renderAt,dispose:()=>timeline.kill()};

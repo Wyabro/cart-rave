@@ -25,7 +25,7 @@ it.each([false,true])("seeks the live lift in either direction, steady %s",reduc
   stage.dispose();
 });
 
-it("times the HELP switch, copied glasses, empty corridor and automatic closure",()=>{
+it("times the HELP switch, copied glasses, Karen pressing CLOSE before the doors move",()=>{
   const stage=directLift(buildElevatorTimeline());
   const at=stage.renderAt;
   expect(at(5.31).elevator.emergencyLit).toBe(false);
@@ -35,6 +35,10 @@ it("times the HELP switch, copied glasses, empty corridor and automatic closure"
   expect(at(11.8).copy).toBe(0);
   expect(at(14).look).toBe(.48);
   expect(at(19.6).elevator.doorOpen).toBe(1);
+  expect(at(20.6).shut).toBe(0);
+  expect(at(21.1).shut).toBe(.38);
+  expect(at(21.8).shut).toBe(0);
+  expect(at(21.8).elevator.doorOpen).toBeLessThan(1);
   expect(at(21.1).close).toBe(1);
   expect(at(21.1).elevator.doorOpen).toBe(1);
   expect(at(22.61).elevator.doorOpen).toBe(0);

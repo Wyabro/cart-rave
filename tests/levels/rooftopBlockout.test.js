@@ -26,10 +26,25 @@ import {
   getNightShiftBlockoutHazards,
   getNightShiftSpawnPlatforms,
   initRooftop,
+  createRooftopScenery,
   NIGHT_SHIFT_BLOCKOUT_LAYOUT,
 } from "../../src/levels/rooftop.js";
 
 describe("Night Shift blockout", () => {
+  it("builds cinematic scenery without physics or match config changes", () => {
+    const scene = new THREE.Scene();
+    const hole = CONFIG.record.centerHole;
+    const fall = CONFIG.fall.yThreshold;
+    const level = createRooftopScenery(scene, CONFIG, true);
+    expect(scene.getObjectByName("night-shift-ac-bases")).toBeDefined();
+    expect(level.recordColliderHandles).toEqual([]);
+    expect(CONFIG.record.centerHole).toBe(hole);
+    expect(CONFIG.fall.yThreshold).toBe(fall);
+    level.update(250);
+    level.dispose();
+    expect(scene.getObjectByName("night-shift-blockout")).toBeUndefined();
+  });
+
   it("uses one full square roof with no internal corner voids", () => {
     expect(NIGHT_SHIFT_BLOCKOUT_LAYOUT.mainRoofs).toEqual([
       { x: 0, z: 0, width: 72, depth: 72 },

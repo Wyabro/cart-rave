@@ -783,7 +783,7 @@ function buildPuddleTextures(seed) {
  * Creates the full Night Shift surface palette. All hero materials are matte, worn, and
  * blue-charcoal; painted metal accents stay restrained so AC route colors remain dominant.
  */
-export function createNightShiftMaterialBundle() {
+export function createNightShiftMaterialBundle(webgl = false) {
   const roofSource = buildSurfaceTextures("roof", SURFACE_SEED);
   const roofDeckSource = buildRoofDeckTextures(SURFACE_SEED ^ 0x524f4f46);
   const facadeSource = buildSurfaceTextures("facade", SURFACE_SEED ^ 0x3c6ef372);
@@ -817,7 +817,7 @@ export function createNightShiftMaterialBundle() {
     ...Object.values(masonrySource), ...Object.values(utilityMaps), ...Object.values(fasciaMaps),
   ];
 
-  const webGpuTsl = getWebGpuTsl();
+  const webGpuTsl = webgl ? null : getWebGpuTsl();
   const skylineCoreRaw = createPhysicalMaterial({
     color: 0xffffff,
     emissive: 0xffffff,

@@ -209,7 +209,7 @@ The player adjusts their glasses. Kevin copies the movement. The player slowly t
 
 > **Kevin** “Stop doing that.”
 
-**16.2–24.9 s.** The elevator jolts. Doors open on a restricted floor. An empty red pusher sits beside a mop and bucket. Nobody moves. The CLOSE button lights on its own. The doors shut. Keep the operator off screen and unnamed.
+**16.2–24.9 s.** The elevator jolts. Doors open on a restricted floor. A yellow cart sits under a press marked CART RECYCLING. A mop and bucket stand to one side. Karen rolls into the green CLOSE button inside the cab. The doors shut before the press moves. Keep people off screen.
 
 > **Wayne** “You didn't see that.”
 
@@ -221,16 +221,16 @@ The first Night Shift trip runs for 27.6 seconds. Retries use the 1.6-second roo
 
 | Pass | Self-review |
 |---|---|
-| 01 | Blocked four carts in the freight cab. Checked the 11 approved beats and reverse seeks. |
-| 02 | Used the live wheel rigs in clay. Separated the rows to keep the dialogue cameras clear. |
-| 03 | Checked floor contact, the HELP switch and the restricted corridor under the lift lights. |
-| 04 | Checked paint, visor and cargo variants. Reused the empty red pusher. No operator appears. |
-| 05 | Set dialogue and switch focus. Keep the corridor sign sharp. Check steady movement and flashes off. |
+| 01 | Framed the yellow cart under the press through the open doors. Kept the mop to the left. |
+| 02 | Checked the live cart rigs in clay. Moved the arrival path clear of the central vent. |
+| 03 | Added mop strands, bucket handle, rollers, hydraulic cylinders and switch trim. |
+| 04 | Checked paint, visor and cargo variants. The cab control changes from red HELP to green CLOSE. |
+| 05 | Checked the sign, button contact, lightning and steady camera. Used the Night Shift arena builder without match physics or optional mirror effects. |
 | 06 | Sampled 829 camera positions and subtitle bounds at three viewport sizes. |
 | 07 | Checked entry, replay, three skips, hidden tab resume and graphics loss. |
 | 08 | Exported three 828-frame videos at 1280×720 and 30 fps. Reviewed sampled frames and the sound mix. |
 
-Local captures are in `.diag-captures/cine-ch1-s6-freight-elevator/pass-01/` through `pass-08/`. Use `node scripts/expression.mjs 8 --lift` and `node scripts/check-opening-continuity.mjs --lift`. Opening captures with the offscreen pull are in `.diag-captures/cine-ch1-s1-another-day-at-work/offscreen/pass-08/`.
+Local captures are in `.diag-captures/cine-ch1-s6-freight-elevator/revision-2/pass-01/` through `pass-08/`. Use `node scripts/expression.mjs 8 --lift` and `node scripts/check-opening-continuity.mjs --lift`. Opening captures with the offscreen pull are in `.diag-captures/cine-ch1-s1-another-day-at-work/offscreen/pass-08/`.
 
 The [offscreen rule](../reference/art-direction.md#the-direction) also applies to both Cart Rave crowd layers and the empty DJ booth. At High and Low, the compact carts kept the box geometry’s 12 triangles per seat. See `.diag-captures/crowd-yVSBdr/` for WebGL driving frames. Three of four repeat pairs matched exactly. One High pair had three channel values differ by one step out of 255. The separate image equality check remains open.
 

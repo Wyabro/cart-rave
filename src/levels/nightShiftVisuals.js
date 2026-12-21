@@ -648,7 +648,7 @@ function addDishGeometry(parts, center, radius, depth, direction) {
  * @param {THREE.Group} root
  * @param {ReturnType<typeof createNightShiftCityPlan>} plan
  * @param {{ mastMetal: THREE.Material, antennaPaint: THREE.Material }} materials
- * @param {{ reducedMotion?: boolean }} [options]
+ * @param {{ webgl?: boolean, reducedMotion?: boolean }} [options]
  */
 function createNightShiftTelecomMast(root, plan, materials, options = {}) {
   const anchor = plan.buildings.find((building) => building.id === NIGHT_SHIFT_MAST_BUILDING_ID);
@@ -1262,7 +1262,7 @@ function addRampLaneStripe(parts, ramp, x, color, startSegment = 0) {
  * @param {number} stageTop
  * @param {number} plinthHeight
  * @param {ReturnType<typeof import("./rooftop.js").getNightShiftSpawnPlatforms>} spawnPlatforms
- * @param {{ reducedMotion?: boolean }} [options]
+ * @param {{ webgl?: boolean, reducedMotion?: boolean }} [options]
  */
 export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight, spawnPlatforms, options = {}) {
   const reducedMotion = options.reducedMotion ?? (
@@ -1834,7 +1834,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   }
   const stageTileGeometry = new THREE.PlaneGeometry(0.42, 1.18);
   stageTileGeometry.rotateX(-Math.PI / 2);
-  const stageTsl = getWebGpuTsl();
+  const stageTsl = options.webgl ? null : getWebGpuTsl();
   const stageTileMaterial = stageTsl?.createNightShiftStageLedTsl
     ? stageTsl.createNightShiftStageLedTsl()
     : new THREE.ShaderMaterial({
@@ -2234,12 +2234,12 @@ const CITY_SPRAWL_FRAGMENT = /* glsl */ `
  * @param {THREE.Group} root
  * @param {ReturnType<typeof createNightShiftCityPlan>} [plan]
  */
-function createNightShiftStreetGrid(root, plan = null) {
+function createNightShiftStreetGrid(root, plan = null, webgl = false) {
   const group = new THREE.Group();
   group.name = "night-shift-street-grid";
 
   const sprawlGeometry = new THREE.CircleGeometry(900, 64).rotateX(-Math.PI / 2).translate(0, STREET_GROUND_Y, 0);
-  const sprawlTsl = getWebGpuTsl();
+  const sprawlTsl = webgl ? null : getWebGpuTsl();
   const sprawlMaterial = sprawlTsl?.createNightShiftCitySprawlTsl
     ? sprawlTsl.createNightShiftCitySprawlTsl(NIGHT_SHIFT_ABYSS_COLOR)
     : new THREE.ShaderMaterial({
@@ -2662,7 +2662,7 @@ const SEARCHLIGHT_FRAGMENT = /* glsl */ `
  *
  * @param {THREE.Group} root
  * @param {ReturnType<typeof createNightShiftCityPlan>} plan
- * @param {{ reducedMotion?: boolean, craneStrobes?: Array<{ x: number, y: number, z: number }> }} [options]
+ * @param {{ webgl?: boolean, reducedMotion?: boolean, craneStrobes?: Array<{ x: number, y: number, z: number }> }} [options]
  */
 function createNightShiftAmbientCity(root, plan, options = {}) {
   const reducedMotion = options.reducedMotion ?? (
@@ -2753,7 +2753,7 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
     });
   const beamGeometry = new THREE.CylinderGeometry(7.8, 0.55, beamHeight, 12, 1, true);
   beamGeometry.translate(0, beamHeight * 0.5, 0);
-  const beamTsl = getWebGpuTsl();
+  const beamTsl = options.webgl ? null : getWebGpuTsl();
   const beamMaterial = beamTsl?.createNightShiftSearchlightTsl
     ? beamTsl.createNightShiftSearchlightTsl(0.00115)
     : new THREE.ShaderMaterial({
@@ -3024,7 +3024,7 @@ function createNightShiftAmbientCity(root, plan, options = {}) {
  *   skylineTrim?: THREE.Material,
  *   mastMetal: THREE.Material, antennaPaint: THREE.Material,
  *   roofDressing: THREE.Material, roofWet: THREE.Material }} materials
- * @param {{ reducedMotion?: boolean }} [options]
+ * @param {{ webgl?: boolean, reducedMotion?: boolean }} [options]
  */
 export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, materials, options = {}) {
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -3155,7 +3155,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   extendedTrimSpecs.push(...metroHorizon.viaduct, ...metroHorizon.crane);
 
   const attachSkylineFacadeAttrs = (baseGeo, specs) => {
-    if (!getWebGpuTsl()?.createNightShiftSkylineTsl) return baseGeo;
+    if (options.webgl || !getWebGpuTsl()?.createNightShiftSkylineTsl) return baseGeo;
     const g = baseGeo.clone();
     const scales = new Float32Array(specs.length * 3);
     const origins = new Float32Array(specs.length * 2);
@@ -3261,7 +3261,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
   root.add(skylineWindows, skylineNeon);
   const telecomMast = createNightShiftTelecomMast(root, plan, materials, options);
   const roofDressing = createNightShiftRoofDressing(root, plan, materials);
-  const streets = createNightShiftStreetGrid(root, plan);
+  const streets = createNightShiftStreetGrid(root, plan, options.webgl);
   const ambientCity = createNightShiftAmbientCity(root, plan, {
     ...options,
     craneStrobes: metroHorizon.craneStrobes,
@@ -3610,7 +3610,7 @@ const NIGHT_SHIFT_SKY_FRAGMENT = /* glsl */ `
  * together behind the arena in one draw.
  * @param {THREE.Scene} scene
  * @param {THREE.Group} root
- * @param {{ reducedMotion?: boolean }} [options]
+ * @param {{ webgl?: boolean, reducedMotion?: boolean }} [options]
  */
 export function createNightShiftAtmosphere(scene, root, options = {}) {
   const previousFog = scene.fog;
@@ -3638,7 +3638,7 @@ export function createNightShiftAtmosphere(scene, root, options = {}) {
   // aureole bloomed over the deck, so the moon — not the roof — was the frame's focal point.
   const fullMoonGain = 0.75;
   const skyGeometry = new THREE.SphereGeometry(1, 24, 12);
-  const skyTsl = getWebGpuTsl();
+  const skyTsl = options.webgl ? null : getWebGpuTsl();
   const skyMaterial = skyTsl?.createNightShiftSkyTsl
     ? skyTsl.createNightShiftSkyTsl({
       stars,

@@ -205,7 +205,7 @@ function disposeMaterial(material) {
 
 /**
  * @param {THREE.Group} root
- * @param {import("@dimforge/rapier3d").World} world
+ * @param {import("@dimforge/rapier3d").World | null} world
  * @param {{ id?: string, x: number, y: number, z: number, width: number, height: number,
  *   depth: number, yaw?: number, topColliderInset?: number }} spec
  * @param {THREE.Material | THREE.Material[]} material One material, or the six BoxGeometry groups.
@@ -236,6 +236,7 @@ function addBox(
     if (!ownedMaterials.includes(entry)) ownedMaterials.push(entry);
   }
 
+  if (!world) return mesh;
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.fixed().setTranslation(spec.x, spec.y, spec.z),
   );
@@ -269,6 +270,24 @@ function addBox(
  * @param {any} config
  */
 export function initRooftop(scene, world, config) {
+  return buildRooftop(scene, world, config);
+}
+
+// Cinematics have a separate WebGL renderer and no Rapier world or match state.
+export function createRooftopScenery(scene, config, reducedMotion) {
+  const cart = {
+    ...config.cart,
+    spawnRingRadius: config.cart.spawnRingRadiusByLevel.rooftop,
+    spawnAngleOffset: config.cart.spawnAngleOffsetByLevel.rooftop,
+  };
+  return buildRooftop(scene, null, {
+    cart, booth: config.booth, record: { ...config.record }, fall: { ...config.fall },
+  }, { webgl: true, reducedMotion });
+}
+
+/** @param {import("@dimforge/rapier3d").World | null} world
+ * @param {{webgl?: boolean, reducedMotion?: boolean}} options */
+function buildRooftop(scene, world, config, options = {}) {
   const root = new THREE.Group();
   root.name = "night-shift-blockout";
   scene.add(root);
@@ -286,7 +305,7 @@ export function initRooftop(scene, world, config) {
   config.record.centerHole = { enabled: false };
   scene.background = new THREE.Color(0x0c1c3a);
 
-  const materialBundle = createNightShiftMaterialBundle();
+  const materialBundle = createNightShiftMaterialBundle(options.webgl);
   const {
     roof: roofMaterial,
     highRoof: highRoofMaterial,
@@ -306,7 +325,7 @@ export function initRooftop(scene, world, config) {
   const bollardColliderHandles = [];
   const spawnPlatforms = getNightShiftSpawnPlatforms(config);
 
-  const minCombine = RAPIER.CoefficientCombineRule?.Min ?? null;
+  const minCombine = world ? RAPIER.CoefficientCombineRule?.Min ?? null : null;
   // Floors keep Average friction (for cart grip) and Min restitution (no phantom landing bounce).
   const floorSurface = {
     friction: config.record.friction ?? 0.8,
@@ -540,45 +559,47 @@ export function initRooftop(scene, world, config) {
     root.add(entryMesh);
     ownedGeometries.push(entryGeometry);
 
-    const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-    const desc = RAPIER.ColliderDesc.trimesh(
-      new Float32Array(vertices), new Uint32Array(indices),
-      RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES | RAPIER.TriMeshFlags.ORIENTED,
-    ).setFriction(floorSurface.friction)
-      .setRestitution(floorSurface.restitution)
-      .setRestitutionCombineRule(minCombine);
-    const collider = world.createCollider(desc, body);
-    bodies.push(body);
-    recordColliderHandles.push(collider.handle);
-
     // Only guard the low section where the cart would pinch against the
     // underside. The full-width opening at the high end is still driveable.
     const guardIndex = STAGE_RAMP_GUARD_SEGMENT;
     const guardZ = zAt(guardIndex);
     const guardHeight = ramp.heights[guardIndex] - STAGE_RAMP_THICKNESS;
-    // Close the low pinch point under both banks. Follow the actual profile
-    // below the driving surface, including its taper down to the roof.
-    const guardVertices = [];
-    const guardIndices = [];
-    for (const side of [-1, 1]) {
-      const start = guardVertices.length / 3;
-      for (let column = 0; column <= entryColumns; column++) {
-        const x = ramp.x + side * (ramp.halfWidth + entryWidth * (1 - column / entryColumns));
-        const top = Math.max(0, ramp.heights[guardIndex] * weights[column] - STAGE_RAMP_THICKNESS);
-        const i = start + column * 2;
-        guardVertices.push(x, 0, guardZ, x, top, guardZ);
-        if (top > 0) {
-          guardIndices.push(i - 2, i, i + 1);
-          if (guardVertices[(i - 1) * 3 + 1] > 0) guardIndices.push(i - 2, i + 1, i - 1);
+    if (world) {
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+      const desc = RAPIER.ColliderDesc.trimesh(
+        new Float32Array(vertices), new Uint32Array(indices),
+        RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES | RAPIER.TriMeshFlags.ORIENTED,
+      ).setFriction(floorSurface.friction)
+        .setRestitution(floorSurface.restitution)
+        .setRestitutionCombineRule(minCombine);
+      const collider = world.createCollider(desc, body);
+      bodies.push(body);
+      recordColliderHandles.push(collider.handle);
+
+      // Close the low pinch point under both banks. Follow the actual profile
+      // below the driving surface, including its taper down to the roof.
+      const guardVertices = [];
+      const guardIndices = [];
+      for (const side of [-1, 1]) {
+        const start = guardVertices.length / 3;
+        for (let column = 0; column <= entryColumns; column++) {
+          const x = ramp.x + side * (ramp.halfWidth + entryWidth * (1 - column / entryColumns));
+          const top = Math.max(0, ramp.heights[guardIndex] * weights[column] - STAGE_RAMP_THICKNESS);
+          const i = start + column * 2;
+          guardVertices.push(x, 0, guardZ, x, top, guardZ);
+          if (top > 0) {
+            guardIndices.push(i - 2, i, i + 1);
+            if (guardVertices[(i - 1) * 3 + 1] > 0) guardIndices.push(i - 2, i + 1, i - 1);
+          }
         }
       }
+      const bankGuard = RAPIER.ColliderDesc.trimesh(
+        new Float32Array(guardVertices), new Uint32Array(guardIndices),
+      ).setFriction(rampGuardSurface.friction)
+        .setFrictionCombineRule(minCombine)
+        .setRestitution(rampGuardSurface.restitution);
+      rampGuardHandles.push(world.createCollider(bankGuard, body).handle);
     }
-    const bankGuard = RAPIER.ColliderDesc.trimesh(
-      new Float32Array(guardVertices), new Uint32Array(guardIndices),
-    ).setFriction(rampGuardSurface.friction)
-      .setFrictionCombineRule(minCombine)
-      .setRestitution(rampGuardSurface.restitution);
-    rampGuardHandles.push(world.createCollider(bankGuard, body).handle);
 
     const guardDepth = 0.18;
     addBox(root, world, {
@@ -604,26 +625,28 @@ export function initRooftop(scene, world, config) {
   // out from the slab underside so it cannot catch a cart on a horizontal ledge.
   const undersideY = FLOOR_TOP_Y - FLOOR_THICKNESS;
   const outer = TOWER_HALF_SIZE + FACADE_THICKNESS / 2;
-  const towerPoints = [];
-  for (const x of [-1, 1]) {
-    for (const z of [-1, 1]) {
-      towerPoints.push(
-        x * TOWER_HALF_SIZE, undersideY, z * TOWER_HALF_SIZE,
-        x * outer, undersideY - 1.6, z * outer,
-        x * outer, TOWER_BOTTOM_Y, z * outer,
-      );
+  if (world) {
+    const towerPoints = [];
+    for (const x of [-1, 1]) {
+      for (const z of [-1, 1]) {
+        towerPoints.push(
+          x * TOWER_HALF_SIZE, undersideY, z * TOWER_HALF_SIZE,
+          x * outer, undersideY - 1.6, z * outer,
+          x * outer, TOWER_BOTTOM_Y, z * outer,
+        );
+      }
     }
+    const towerBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, 0, 0));
+    const tower = world.createCollider(
+      RAPIER.ColliderDesc.convexHull(new Float32Array(towerPoints))
+        .setFriction(0.05)
+        .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+        .setRestitution(WALL_RESTITUTION),
+      towerBody,
+    );
+    bodies.push(towerBody);
+    edgeColliderHandles.push(tower.handle);
   }
-  const towerBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, 0, 0));
-  const tower = world.createCollider(
-    RAPIER.ColliderDesc.convexHull(new Float32Array(towerPoints))
-      .setFriction(0.05)
-      .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
-      .setRestitution(WALL_RESTITUTION),
-    towerBody,
-  );
-  bodies.push(towerBody);
-  edgeColliderHandles.push(tower.handle);
 
   const acBaseGeometry = new THREE.BoxGeometry(1, 0.12, 1);
   const acBases = new THREE.InstancedMesh(acBaseGeometry, ventMaterial, NIGHT_SHIFT_BLOCKOUT_LAYOUT.acLaunchers.length);
@@ -648,15 +671,15 @@ export function initRooftop(scene, world, config) {
     root,
     plan,
     spawnPlatforms,
-    materialBundle.materials,
+    materialBundle.materials, options,
   );
   const arenaFinish = createNightShiftArenaFinish(
-    root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, HIGH_ROOF_TOP_Y, HIGH_ROOF_PLINTH_HEIGHT, spawnPlatforms,
+    root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, HIGH_ROOF_TOP_Y, HIGH_ROOF_PLINTH_HEIGHT, spawnPlatforms, options,
   );
-  const partyDressing = createNightShiftPartyDressing(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT);
-  const atmosphere = createNightShiftAtmosphere(scene, root);
+  const partyDressing = createNightShiftPartyDressing(root, NIGHT_SHIFT_BLOCKOUT_LAYOUT, options);
+  const atmosphere = createNightShiftAtmosphere(scene, root, options);
   let effects;
-  setShatterEnvironment({ arenaTheme: "rooftop" });
+  if (world) setShatterEnvironment({ arenaTheme: "rooftop" });
 
   /** @type {boolean} */
   let lowTier = false;
@@ -666,7 +689,7 @@ export function initRooftop(scene, world, config) {
     arenaFinish.applyQualityTier(knobs);
     partyDressing.applyQualityTier(knobs);
     atmosphere.applyQualityTier(knobs);
-    if (!effects && knobs.skyExtras && typeof document !== "undefined") {
+    if (world && !effects && knobs.skyExtras && typeof document !== "undefined") {
       effects = createNightShiftEffects(root, plan);
     }
     effects?.applyQualityTier(knobs);
@@ -687,7 +710,7 @@ export function initRooftop(scene, world, config) {
   applyQualityTier(getQualityKnobs());
 
   function dispose() {
-    setShatterEnvironment(null);
+    if (world) setShatterEnvironment(null);
     effects?.dispose();
     atmosphere.dispose();
     arenaFinish.dispose();
@@ -699,7 +722,7 @@ export function initRooftop(scene, world, config) {
     config.fall.yThreshold = previousFallY;
     scene.background = previousBackground;
     for (const body of bodies) {
-      if (world.getRigidBody(body.handle)) world.removeRigidBody(body);
+      if (world?.getRigidBody(body.handle)) world.removeRigidBody(body);
     }
     ownedGeometries.forEach((geometry) => geometry.dispose());
     ownedMaterials.forEach(disposeMaterial);

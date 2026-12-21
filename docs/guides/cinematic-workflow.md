@@ -19,7 +19,9 @@ Direct, build, integrate and verify the requested scene in Three.js. Work throug
 
 Play the corporate absurdity straight. Give each character a clear goal and a visible reaction. Let silence, awkward holds and background details carry jokes. Keep adult humor within the established tone. Avoid profanity. Preserve approved dialogue, story and progression. Use the menu name and actual player customization. Keep the player silent.
 
-Keep people off screen in every cinematic and arena. Show no bodies, limbs, silhouettes, portraits or reflections of people. Imply activity with sounds, movement, unattended equipment and other effects. Check the background, crowds, screens and inserts. For example, an unseen shopper pulls the cart back and the lift opens on an empty red pusher beside a mop.
+Keep people off screen in every cinematic and arena. Show no bodies, limbs, silhouettes, portraits or reflections of people. Imply activity with sounds, movement, unattended equipment and other effects. Check the background, crowds, screens and inserts. For example, an unseen shopper pulls the cart back and the lift opens on a cart under a recycling press.
+
+When a scene arrives at a playable arena, use the arena’s scenery builder. Keep the cinematic camera and timing separate from match physics. Check cart paths against the real deck, vents and props. Use materials compatible with the cinematic renderer.
 
 Carts have no limbs. Start with steering, wheels, momentum, suspension, bumpers and mounted props. Add eye, visor and mouth reactions. Show how each action works. A roller moves the entire sheet while new lines emerge at the slot. A bumper must reach a hinged rack before it turns. Check support, wheel contact, gaze, prop clearance and the direction of motion. Watch the gag without sound.
 
