@@ -4,7 +4,8 @@ import { showCupScene, cancelCupScene, cupSceneActive } from "./cupDirection.js"
 import { canPlayCheckout } from "../modes/ruleset.js";
 import { renderCupScreen } from "../ui/cupScreen.js";
 import { showBreakRoom } from "../ui/breakRoomScreen.js";
-import { playCheckoutBell } from "../sfxSynth.js";
+import { PART_NAMES, STAFF, STAMPS } from "../progression/staff.js";
+import { queueReward } from "../ui/rewardNotices.js";
 import "../ui/styles/cupScreen.css";
 // menuPlayEntry.js — menu / play entry, music unlock, touch visibility (MAIN-1 Lever G)
 // Mechanical extract from main(); bootstrap hooks + initMenu / commitMenuHiddenForGame unchanged.
@@ -444,12 +445,11 @@ export function createMenuPlayEntry(deps) {
       if (outcome) startMenuAttract();
     }
     if (!outcome) return openEmployeeRoom();
-    openShiftCup();
+    openShiftCup(outcome.rewards);
     if (outcome.stamps?.length) {
       for (const id of outcome.stamps) {
         document.querySelector(`#cr-cup-screen [data-stamp="${id}"][data-earned]`)?.toggleAttribute("data-fresh", true);
       }
-      playCheckoutBell();
     }
   }
 
@@ -479,7 +479,7 @@ export function createMenuPlayEntry(deps) {
     }, replayId);
   }
 
-  function openShiftCup() {
+  function openShiftCup(rewards = []) {
     if (!getMenuVisible() || playEntryInFlight || !canPlayCheckout("classicRecord")) return;
     const dialog = /** @type {HTMLDialogElement} */ (document.getElementById("cr-cup-screen"));
     const launch = start => {
@@ -503,6 +503,12 @@ export function createMenuPlayEntry(deps) {
     });
     draw();
     dialog.showModal();
+    // Only newly granted parts belong here. Reopening standings has no grants.
+    for (const id of rewards) {
+      if (STAFF[id]) queueReward(STAFF[id].name);
+      const stamp = STAMPS.find(item => item.id === id);
+      for (const part of stamp?.parts ?? []) queueReward(PART_NAMES[part]);
+    }
   }
 
   function initMenu() {
@@ -652,7 +658,7 @@ export function createMenuPlayEntry(deps) {
         const match = /** @type {CustomEvent} */ (event).detail;
         if (match?.rewards?.includes("identity")) void enterCup({ ...match, outcome: "identity" });
         else if (match?.outcome) void enterCup(match);
-        else openShiftCup();
+        else openShiftCup(match?.rewards);
       });
       window.addEventListener("cartrave:menu", (e) => {
       const action = e.detail.action;

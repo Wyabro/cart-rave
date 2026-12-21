@@ -26,13 +26,21 @@ html:root {
     &[data-kind=arena]::before {
       background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath stroke='%23090910' stroke-width='4' fill='none' d='M4 6l9 10-9 10M16 6l9 10-9 10'/%3E%3C/svg%3E");
     }
+    &:has(> .reward-motion)::before { background-image:none }
+    .reward-motion {
+      position:absolute; left:calc(clamp(52px,5.2vw,78px) / 2 - 18px);
+      top:calc(50% - 16px); width:32px; height:32px; pointer-events:none;
+    }
+    &[data-kind=unlock] .reward-motion::after {
+      content:""; position:absolute; left:14px; top:19px; width:3px; height:6px; background:var(--tab);
+    }
     small,.hud-toast-kicker { color:var(--tab); font:800 clamp(11px,.9vw,16px)/1.2 var(--label); letter-spacing:.09em }
     strong,.hud-toast-title {
-      white-space:pre-line; color:var(--ink); font:400 clamp(16px,1.4vw,25px)/1.15 var(--head);
+      transform-origin:left center; white-space:pre-line; color:var(--ink); font:400 clamp(16px,1.4vw,25px)/1.15 var(--head);
       overflow-wrap:anywhere; letter-spacing:0;
     }
   }
-  #hud .hud-toast { transform:translateY(-6px); transition:opacity .15s,transform .15s }
+  #hud .hud-toast { position:relative; transform:translateY(-6px); transition:opacity .15s,transform .15s }
   #hud .hud-toast.active { transform:none }
   #cr-reward:not([hidden]) { background:var(--field) }
   @media (max-width:700px) and (orientation:portrait) {
@@ -42,7 +50,15 @@ html:root {
   @media (max-height:540px) and (orientation:landscape) {
     #cr-reward { bottom:max(8px,env(safe-area-inset-bottom)); right:3vw; left:auto; transform:none }
   }
+  /* Leave the standings controls and the locker item description clear. */
+  body:has(#cr-cup-screen[open]) #cr-reward {
+    top:max(2dvh,env(safe-area-inset-top)); bottom:auto; left:auto;
+    right:max(3vw,env(safe-area-inset-right)); transform:none;
+  }
   @media (min-width:960px) {
+    body:has(#cr-customize-screen[aria-hidden="false"]) #cr-reward {
+      top:10dvh; bottom:auto; left:27%; max-width:44vw;
+    }
     body:not(:has(.gary-hud)) #hud:is(#hud):not(.hud-sudden-death) .hud-region-stage:has(.hud-toast.active) {
       top:4dvh;
       .hud-toast { order:-1 }

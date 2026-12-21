@@ -1,3 +1,4 @@
+import { setUnlockChime } from "../ui/rewardMotion.js";
 // === BUNDLE-1 Lever B: the game half of main() ===
 // * Extracted verbatim from src/main.js. STILL STATICALLY IMPORTED — this lever is a pure
 // * code move (zero behaviour change, zero byte change); Lever C is what flips the call
@@ -530,6 +531,8 @@ export function bootGameSystems(ctx) {
 
   // * Register all SFX via Howler (pooled, spatial-ready). Opus is the single
   // * shipped format — universal browser support, no Safari fallback needed.
+  AudioManager.registerSfx("unlock", soundUrl("unlock.opus"), { pool: 1 });
+  setUnlockChime(() => AudioManager.playSfx("unlock"));
   AudioManager.registerSfx("cartCrash", [soundUrl("cart-crash.opus")], { pool: 4 });
   AudioManager.registerSfx("cartCrash2", [soundUrl("cart-crash-2.opus")], { pool: 4 });
   AudioManager.registerSfx("cartCrash3", [soundUrl("cart-crash-3.opus")], { pool: 4 });

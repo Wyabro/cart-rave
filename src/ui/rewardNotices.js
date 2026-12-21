@@ -1,3 +1,5 @@
+import { playRewardMotion, stopRewardMotion } from "./rewardMotion.js";
+
 // Grants arrive one by one, often on the same KO. Group adjacent grants for
 // one paint and keep the original strings in the store and analytics.
 const pending = [];
@@ -16,6 +18,7 @@ export function clearMenuRewards() {
   menuPages.length = 0;
   const notice = document.getElementById("cr-reward");
   if (notice) {
+    stopRewardMotion(notice);
     if (notice.popover) {
       notice.hidePopover();
       notice.removeAttribute("popover");
@@ -38,6 +41,7 @@ function advanceMenu() {
     notice.popover = "manual";
     notice.showPopover();
   }
+  playRewardMotion(notice, notice.querySelector("strong"), kind);
   menuTimer = setTimeout(advanceMenu, durationMs);
 }
 

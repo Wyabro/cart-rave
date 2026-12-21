@@ -10,6 +10,7 @@ Run `node scripts/check-credits.mjs` from the repository root. After a dependenc
 |---|---|---|---|---|
 | [`@dimforge/rapier3d`](https://www.npmjs.com/package/@dimforge/rapier3d/v/0.21.0) | dependencies | `^0.21.0` | `0.21.0` | Apache-2.0 |
 | [`@dimforge/rapier3d-simd`](https://www.npmjs.com/package/@dimforge/rapier3d-simd/v/0.21.0) | dependencies | `^0.21.0` | `0.21.0` | Apache-2.0 |
+| [`lottie-web`](https://www.npmjs.com/package/lottie-web/v/5.13.0) | dependencies | `^5.13.0` | `5.13.0` | MIT |
 | [`gsap`](https://www.npmjs.com/package/gsap/v/3.15.1) | dependencies | `^3.15.1` | `3.15.1` | [GSAP Standard License](https://gsap.com/standard-license/) |
 | [`animejs`](https://www.npmjs.com/package/animejs/v/5.0.1) | dependencies | `^5.0.1` | `5.0.1` | MIT |
 | [`howler`](https://www.npmjs.com/package/howler/v/2.2.4) | dependencies | `^2.2.4` | `2.2.4` | MIT |
@@ -39,7 +40,7 @@ Run `node scripts/check-credits.mjs` from the repository root. After a dependenc
 ### Distribution notes
 
 - Manifest sections describe how npm installs packages. The client imports `three.quarks` for knockout effects from `src/effects/quarksKo.js`. Electron runs the desktop app. Both appear in devDependencies.
-- The client uses Three.js, Rapier (SIMD and standard), Zustand, Howler, GSAP, anime.js, Tweakpane, nipplejs and partysocket. The Worker uses partyserver. The browser supplies WebRTC. Cloudflare Calls supplies TURN relay credentials.
+- The client uses Three.js, Rapier (SIMD and standard), Zustand, Howler, GSAP, Lottie, anime.js, Tweakpane, nipplejs and partysocket. The Worker uses partyserver. The browser supplies WebRTC. Cloudflare Calls supplies TURN relay credentials.
 - The [Windows notice and media review](../planning/store-media.md) covers the portable ZIP, included licenses and unresolved source records. The desktop packager uses upstream notices for nipplejs and Tweakpane.
 
 ### Dev-only (not an npm dependency)
@@ -83,6 +84,7 @@ Fallbacks only (not shipped): system-ui, Archivo Black (CSS fallback for Bungee)
 
 | File | Type | Source | License / notes |
 |---|---|---|---|
+| `unlock.opus` | Reward chime | Original Gold Shades preview cue, rendered with Tone.js | Audio file only. No music or Tone.js runtime. |
 | `menu.opus` | Music | Created with [Suno](https://suno.com/) | Project credits identify Suno. Account evidence pending. |
 | `menu2.opus` | Music | Created with [Suno](https://suno.com/) | Project credits identify Suno. Account evidence pending. |
 | `music.opus` | Music | Created with Suno | Project credits identify Suno. Account evidence pending. |

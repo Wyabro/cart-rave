@@ -109,6 +109,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| UI-REWARD | Codex + Wyatt | Review | HUD, rewardNotices, rewardMotion and Campaign entry share a name pop, Lottie icons and unlock chime. Reward timing unchanged. Self-review, build, QA (3827 tests), desktop and simulated phone passed. Wyatt to review Reward-Names.mp4. Independent check open. |
 | CH1-S2 | Codex + Wyatt | Review | [Personal Expression](docs/planning/produce-problems-break-room.md#local-cut). Stage, shots, cast, sound, Campaign and replay. Eight passes, three 20 s exports, build, 34 focused tests and replay regression passed. Six exits and six saved profiles kept progress. Codex self-review only. Wyatt reviews the cut. Independent review and final voices remain open. |
 | UI-GSAP | Codex | Review | Wyatt approved all 12 GSAP comparisons at 7e5cc240. Keep the current motion. Isolated build, QA (3,816), 200/600-step replays and desktop notices passed. Chrome self-review in .diag-captures/gsap-motion/.diag-captures/Cart-Clash-GSAP-Review.mp4. Independent review open. |
 | KO-BLAST | Codex + Wyatt | Review | Cart shatter, frame visuals, WebGPU and tests. Kept respawn and pose timing. [Self-review and Chrome evidence](docs/planning/ko-blast.md). Staged Ultra four-blast frame fell from 92.3 to 9.8 ms. Solo respawn, Sudden Death and rematch passed. Wyatt checks the look in Session G. Independent and midrange checks open. |

@@ -1,3 +1,4 @@
+import { playRewardMotion, stopRewardMotion } from "./ui/rewardMotion.js";
 import { gsap } from "gsap";
 import { CONFIG } from "./config.js";
 import { poweredExitReady } from "./physics/boost.js";
@@ -3514,8 +3515,10 @@ export function showChallengeToast(title, kicker = "CHALLENGE COMPLETE", opts = 
       if (elements.toastKicker) elements.toastKicker.textContent = kicker.replace(/^◆ /, "");
       elements.toastTitle.textContent = title;
       elements.toast.classList.add("active");
+      playRewardMotion(elements.toast, elements.toastTitle, opts.reward);
       if (_toastTimeoutId) clearTimeout(_toastTimeoutId);
       _toastTimeoutId = setTimeout(() => {
+        stopRewardMotion(elements.toast);
         elements.toast?.classList.remove("active");
         _toastTimeoutId = null;
       }, TOAST_MS);
@@ -3525,6 +3528,7 @@ export function showChallengeToast(title, kicker = "CHALLENGE COMPLETE", opts = 
         clearTimeout(_toastTimeoutId);
         _toastTimeoutId = null;
       }
+      stopRewardMotion(elements.toast);
       elements.toast?.classList.remove("active");
     },
   });
@@ -3825,6 +3829,7 @@ export function hideGameplayElements() {
     clearTimeout(_toastTimeoutId);
     _toastTimeoutId = null;
   }
+  stopRewardMotion(elements.toast);
   elements.toast?.classList.remove("active");
   // * Momentary KO FX that self-time via CSS/WAAPI — kill immediately on menu.
   elements.hitmarker?.classList.remove("hit");
