@@ -1763,9 +1763,6 @@ export function applySnapshotToCartBody(cart, snap) {
       cart.isChargingBoost = false;
       cart.boostChargeStartedAtMs = 0;
     }
-    if (convertingCharge) {
-      callbacks.onRemoteBoostStart?.(cart, { charged: true });
-    }
     const rb = CONFIG.cart?.ramBoost;
     const keepAliveMs = 280;
     const fullWindowMs = Math.max(
@@ -1782,9 +1779,14 @@ export function applySnapshotToCartBody(cart, snap) {
         Number(cart.ramBoostActiveUntilMs) || 0,
         nowBoostMs + fullWindowMs,
       );
-      // * Trails: host already in nitro — use charged look (human path).
-      cart.nitroStreakCharged = true;
-      cart.boostChargeMultiplier = 1;
+      // The host flag confirms propulsion but carries no local charge level.
+      if (!predicted || convertingCharge) {
+        cart.boostChargeMultiplier = estimated;
+        cart.nitroStreakCharged = estimated >= 0.85;
+      }
+      if (convertingCharge) {
+        callbacks.onRemoteBoostStart?.(cart, { charged: cart.nitroStreakCharged });
+      }
     } else {
       cart.ramBoostActiveUntilMs = Math.max(
         Number(cart.ramBoostActiveUntilMs) || 0,
@@ -1800,8 +1802,8 @@ export function applySnapshotToCartBody(cart, snap) {
     if (cart._localHostBoostLatched
       && cart.ramBoostActiveUntilMs === cart._localHostBoostUntilMs) {
       cart.ramBoostActiveUntilMs = 0;
+      cart.boostHudUntilMs = cart.boostHudDurationMs = 0;
     }
-    cart.boostHudUntilMs = cart.boostHudDurationMs = 0;
     cart._localHostBoostLatched = false;
     cart._localHostBoostUntilMs = 0;
     cart.isRamBoosting = false;

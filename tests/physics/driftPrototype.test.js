@@ -28,7 +28,8 @@ function driver(driftEnabled = true) {
     runFixedPhysicsStep({
       world: { step: vi.fn() }, eventQueue: { drainCollisionEvents: vi.fn() },
       allCarts: [cart], localCart: cart, remoteInputs: null, npcs: [],
-      dt: 1 / 60, now: 2000 + frame * 1000 / 60, isHost: true,
+      dt: 1 / 60, now: 2000 + frame * 1000 / 60, isHost: !replay,
+      localInputOverride: replay ? { throttle: 1, steer: turn, nitro: boostHeld } : null,
       callbacks: { getAxis: () => ({ forward: 1, turn, boostHeld }), onBoostRelease: release, isReconcileReplay: replay },
     });
     return impulses.slice();
@@ -47,6 +48,26 @@ it.each([1, -1])("turns without a sideways kick at steer %s and retains the powe
   }
   tick(40, turn, false);
   expect(cart.boostPoweredExit).toBe(true);
+});
+
+it("replays a held guest charge once with the live launch and cooldown", () => {
+  const guest = driver(), live = driver();
+  guest.tick(89, 0, false, true);
+  expect(guest.cart.isChargingBoost).toBe(true);
+  expect(guest.tick(90, 0, true, true)).toEqual(live.tick(90, 0));
+  expect(guest.cart.boostCooldownUntilMs).toBe(live.cart.boostCooldownUntilMs);
+  guest.tick(91, 0, true, true);
+  expect(guest.release).toHaveBeenCalledTimes(1);
+});
+
+it("does not regain lost launch speed after a hit above nitro cruise", () => {
+  const { cart, tick } = driver();
+  cart.cargoFullness01 = 3 / 8;
+  cart.body.linvel = () => ({ x: 0, y: 0, z: -23 });
+  tick(90, 0);
+  expect(cart.boostLaunchSpeed).toBeGreaterThan(28);
+  cart.body.linvel = () => ({ x: 0, y: 0, z: -28 });
+  expect(tick(91, 0).some(v => v.z < 0)).toBe(false);
 });
 
 it("auto-fires at full charge and rejects expired drift power", () => {
@@ -104,14 +125,14 @@ it("holds the powered cap for the launch step and coasts back in 0.25 seconds", 
   expect(cart.boostPoweredExit).toBe(true);
 });
 
-it("accounts for floor losses without restoring a surge after impact", () => {
+it("allows floor losses faster than the coast curve and clears the surge below cruise", () => {
   const { cart, tick } = driver();
   cart.cargoFullness01 = 3 / 8;
   let speed = 23.5;
   cart.body.linvel = () => ({ x: 0, y: 0, z: -speed });
   for (let i = 0; i <= 10; i++) {
     for (const v of tick(90 + i, 0, false)) speed -= v.z;
-    expect(speed).toBeCloseTo(23.5 * 1.15 + 6 - i * 28 / 60);
+    expect(speed).toBeCloseTo(23.5 * 1.15 + Math.max(0, 6 - i * 0.68));
     speed -= 0.68;
   }
   speed = 14;

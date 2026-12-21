@@ -738,8 +738,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
     // * full-charge auto-release still runs in replay so host-matched windows can complete.
     const honorRelease = !callbacks?.isReconcileReplay;
 
-    const fullCharge = axis.boostHeld && chargeElapsedMs >= chargeCfg.boostChargeTimeMs
-      && (!cart.driftEnabled || honorRelease);
+    const fullCharge = axis.boostHeld && chargeElapsedMs >= chargeCfg.boostChargeTimeMs;
     if (axis.boostCancel) {
       cancelNpcBoostCharge(cart, nowMs, callbacks);
     } else if (fullCharge || (!axis.boostHeld && honorRelease)) {
@@ -757,7 +756,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
         // Short player bursts spend less time in nitro. The cooldown
         // starts after propulsion ends so rapid taps cannot overlap windows.
         const boostDurationMs = rb.durationSec * 1.5 * 1000 * (liveDrift ? proportionalMultiplier : 1);
-        cart.boostCooldownUntilMs = nowMs + chargeCfg.boostCooldownMs + (liveDrift ? boostDurationMs : 0);
+        cart.boostCooldownUntilMs = nowMs + chargeCfg.boostCooldownMs + (cart.driftEnabled ? boostDurationMs : 0);
         cart.ramBoostActiveUntilMs = nowMs + boostDurationMs;
         cart.ramBoostDurationMs = boostDurationMs;
         cart.lastRamBoostTimeMs = nowMs;
@@ -766,7 +765,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
         cart.nitroStreakCharged = proportionalMultiplier >= 0.85;
 
         // * Launch burst impulse — forward kick scaled by mass × proportional multiplier.
-        const poweredExit = liveDrift && poweredExitReady(cart, proportionalMultiplier, nowMs);
+        const poweredExit = cart.driftEnabled && poweredExitReady(cart, proportionalMultiplier, nowMs);
         cart.boostPoweredExit = Boolean(poweredExit);
         const strength = (proportionalMultiplier - chargeCfg.boostMinMultiplier)
           / (chargeCfg.boostMaxMultiplier - chargeCfg.boostMinMultiplier);
@@ -897,14 +896,14 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
     // or brake away the peak on the release step.
     // Rapier already removes speed through drag and floor friction. Follow
     // a falling target instead of adding 28 m/s² of braking to those losses.
-    // Once a hit or a turn drops us to cruise, never restore that surge.
+    // Above cruise the curve can slow the cart but cannot replace lost speed.
     if (!launchDelta && cart.boostLaunchSpeed) {
       const age = Math.max(0, nowMs - cart.lastRamBoostTimeMs) / 1000;
       const coast = cart.boostLaunchSpeed - rb.overspeedDecayAccel * age;
       if (!nitroForward || instant || vForward <= targetSpeed || coast <= targetSpeed) {
         cart.boostLaunchSpeed = 0;
       } else {
-        targetSpeed = coast;
+        targetSpeed = Math.min(coast, vForward);
       }
     }
     const speedError = targetSpeed - (vForward + launchDelta);

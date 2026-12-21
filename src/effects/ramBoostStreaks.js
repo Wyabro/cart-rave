@@ -8,6 +8,7 @@
 
 import * as THREE from "three";
 import * as Simulation from "../simulation.js";
+import { settingsStore } from "../stores/settingsStore.js";
 import { CONFIG } from "../config.js";
 import { clamp } from "../utils.js";
 import { getWebGpuTsl } from "../scene.js";
@@ -359,7 +360,8 @@ function visible(cart) {
 const ignitionFan = [0, -1, 1, -2, 2];
 
 export function spawnRamBoostIgnitionBurst(cart, nowMs, chargeMul, powered) {
-  if (!ramBoostConfig?.enabled || !visible(cart) || reducedMotion?.matches) return;
+  if (!ramBoostConfig?.enabled || !visible(cart) || reducedMotion?.matches
+    || settingsStore.getState().impactFlashesEnabled === false) return;
   const count = powered || chargeMul >= .85 ? 5 : chargeMul >= .55 ? 4 : 3;
   const yaw = Simulation.headingYawFromQuat(cart.mesh.quaternion);
   for (let i = 0; i < count; i++) {

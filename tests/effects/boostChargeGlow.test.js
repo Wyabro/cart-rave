@@ -1,9 +1,26 @@
 import { Object3D, Scene } from "three";
+import { settingsStore } from "../../src/stores/settingsStore.js";
 import { CONFIG } from "../../src/config.js";
 import { initRamBoostStreaks, spawnRamBoostIgnitionBurst, getRamBoostStreaks,
   tickRamBoostStreakSpawners, updateRamBoostStreaks } from "../../src/effects/ramBoostStreaks.js";
 import { describe, expect, it } from "vitest";
 import { boostChargeProgress01 } from "../../src/carts/cartThemes.js";
+
+it("keeps continuous trails but skips ignition with flashes off", () => {
+  const previous = settingsStore.getState().impactFlashesEnabled;
+  initRamBoostStreaks(new Scene(), CONFIG.cart.ramBoost);
+  try {
+    settingsStore.setState({ impactFlashesEnabled: false });
+    const cart = booster(true);
+    spawnRamBoostIgnitionBurst(cart, 0, 1, true);
+    expect(getRamBoostStreaks()).toHaveLength(0);
+    emit([cart], 0);
+    expect(getRamBoostStreaks().length).toBeGreaterThan(0);
+  } finally {
+    settingsStore.setState({ impactFlashesEnabled: previous });
+    updateRamBoostStreaks(5000);
+  }
+});
 
 it("fans out immediately and reuses streaks for eight simultaneous powered releases", () => {
   const scene = new Scene();

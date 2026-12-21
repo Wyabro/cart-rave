@@ -1613,14 +1613,19 @@ describe("applySnapshotToCartBody local boost whoosh (BOOST-SFX-NONHOST-1)", () 
     clock.mockReturnValue(3630);
     applySnapshotToCartBody(cart, boostSnap({ b: false }));
     expect(cart.ramBoostActiveUntilMs).toBe(0);
+    expect(cart.boostHudUntilMs).toBe(0);
+    expect(cart.boostHudDurationMs).toBe(0);
     expect(cart._localHostBoostLatched).toBe(false);
   });
 
   it("does not cancel a new predicted boost before host confirmation", () => {
     const cart = chargingCart();
     cart.isChargingBoost = false;
-    cart.ramBoostActiveUntilMs = 5000;
+    cart.ramBoostActiveUntilMs = cart.boostHudUntilMs = 5000;
+    cart.boostHudDurationMs = 765;
     applySnapshotToCartBody(cart, boostSnap({ b: false }));
+    expect(cart.boostHudUntilMs).toBe(5000);
+    expect(cart.boostHudDurationMs).toBe(765);
     expect(cart.ramBoostActiveUntilMs).toBe(5000);
   });
 
@@ -1630,9 +1635,10 @@ describe("applySnapshotToCartBody local boost whoosh (BOOST-SFX-NONHOST-1)", () 
     applySnapshotToCartBody(cart, boostSnap());
     // A new local burst starts after the previous window, before its end packet arrives.
     clock.mockReturnValue(4000);
-    cart.ramBoostActiveUntilMs = 6550;
+    cart.ramBoostActiveUntilMs = cart.boostHudUntilMs = 6550;
     applySnapshotToCartBody(cart, boostSnap({ b: false }));
     expect(cart.ramBoostActiveUntilMs).toBe(6550);
+    expect(cart.boostHudUntilMs).toBe(6550);
     expect(cart._localHostBoostLatched).toBe(false);
   });
 
@@ -1658,6 +1664,8 @@ describe("applySnapshotToCartBody local boost whoosh (BOOST-SFX-NONHOST-1)", () 
     const duration = cart.ramBoostDurationMs;
     applySnapshotToCartBody(cart, boostSnap());
     expect(cart.boostHudDurationMs).toBeCloseTo(765);
+    expect(cart.nitroStreakCharged).toBe(false);
+    expect(cart.boostChargeMultiplier).toBeCloseTo(.3);
     expect(cart.ramBoostDurationMs).toBe(duration);
   });
 
@@ -1680,10 +1688,14 @@ describe("applySnapshotToCartBody local boost whoosh (BOOST-SFX-NONHOST-1)", () 
     const end = performance.now() + 500;
     cart.ramBoostActiveUntilMs = end;
     cart.ramBoostDurationMs = 765;
+    cart.nitroStreakCharged = false;
+    cart.boostChargeMultiplier = .3;
 
     applySnapshotToCartBody(cart, boostSnap());
     applySnapshotToCartBody(cart, boostSnap());
     expect(cart.boostHudUntilMs).toBe(end);
+    expect(cart.nitroStreakCharged).toBe(false);
+    expect(cart.boostChargeMultiplier).toBe(.3);
     expect(cart.boostHudDurationMs).toBe(765);
     expect(cart.ramBoostDurationMs).toBe(765);
 
