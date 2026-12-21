@@ -8,7 +8,7 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 ### Current work
 
-**HOP-03 · Active · Codex.** Wyatt approved +75% and the new basket motion. [Regular game checks](docs/planning/drift.md#regular-game) measured 98.39° versus 56.24° on the ground.
+**HOP-03 · Review · Codex.** Approved +75% and basket motion in local cart-clash at 948ee8f2. [Driving and QA](docs/planning/drift.md#regular-game) passed. Independent review and two-PC relay checks open.
 
 **HOP-02 · Review · Codex.** Implemented in local cart-clash at 09a1289d. [Driving and replay checks](docs/planning/drift.md#hop-02) passed. Ground 56.2°, hop 84.3°. Landing kept 22.62 m/s. Wyatt checks feel. Independent and two-PC relay checks open.
 
