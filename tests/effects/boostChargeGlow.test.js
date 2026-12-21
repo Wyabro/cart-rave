@@ -77,6 +77,32 @@ it.each([false, true])("emits straight lines and dashes behind the rendered bump
   expect(s.group.parent).toBeNull();
 });
 
+it("tapers the neon trails, fades their edges and keeps the dashes square", () => {
+  const cart = booster();
+  initRamBoostStreaks(new Scene(), { ...CONFIG.cart.ramBoost, streakMaxActive: 80 });
+  tick([cart], 0);
+  tick([cart], 400);
+  const [{ positions: p, colors, count }] = getRamBoostStreaks();
+  let trails = 0, dashes = 0;
+  for (let i = 0; i < count; i += 8) {
+    const startWidth = p.getX(i + 5) - p.getX(i + 4);
+    const endWidth = p.getX(i + 7) - p.getX(i + 6);
+    const length = p.getZ(i + 6) - p.getZ(i + 4);
+    expect(p.getX(i + 1) - p.getX(i)).toBeGreaterThan(startWidth);
+    expect(colors.getW(i)).toBe(0);
+    expect(colors.getW(i + 4)).toBeGreaterThan(0);
+    if (length > 1) {
+      expect(endWidth).toBeLessThan(startWidth);
+      expect(colors.getW(i + 6)).toBeLessThan(colors.getW(i + 4));
+      trails++;
+    } else if (length < .3 && Math.abs(startWidth - endWidth) < .00001) {
+      dashes++;
+    }
+  }
+  expect(trails).toBeGreaterThan(3);
+  expect(dashes).toBeGreaterThan(5);
+});
+
 it.each([30, 48, 80])("keeps the rear fan balanced within a %i particle budget", limit => {
   const cart = booster();
   initRamBoostStreaks(new Scene(), { ...CONFIG.cart.ramBoost, streakMaxActive: limit });
@@ -85,7 +111,7 @@ it.each([30, 48, 80])("keeps the rear fan balanced within a %i particle budget",
   const { positions, colors } = s;
   for (let ms = 165; ms < 800; ms += 17) {
     tick([cart], ms);
-    expect(s.mesh.geometry.drawRange.count).toBe(s.count / 8 * 12);
+    expect(s.mesh.geometry.drawRange.count).toBe(s.count / 8 * 18);
     expect(s.count / 8).toBeLessThanOrEqual(limit);
     expect(s.count).toBeLessThanOrEqual(positions.count);
     expect(positions.array.every(Number.isFinite)).toBe(true);

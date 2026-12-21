@@ -131,7 +131,7 @@ const physics = {
       nitroDriftMul: 1.12, // unitless — drift impulse scale while nitro active
       streakDurationSec: 0.24, // flight time of a speed-line particle
       streakLengthMeters: 3.56, // full charge
-      streakRadiusMeters: 0.95, // half-width at the end of the fan
+      streakRadiusMeters: 0.68, // half-width at the end of the fan
       streakMaxActive: 80,
       streakRearClearanceM: 0.04,
       streakHeightM: 0.22, // above body origin

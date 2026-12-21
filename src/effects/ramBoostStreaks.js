@@ -4,8 +4,7 @@ import { CONFIG } from "../config.js";
 
 const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 const { smoothstep } = THREE.MathUtils;
-const paper = new THREE.Color(0xfff9ed).multiplyScalar(1.6);
-const ink = new THREE.Color(0x100b21);
+const glint = new THREE.Color(0xfff5eb).multiplyScalar(1.35);
 const maxCarts = 8;
 
 /** @typedef {{
@@ -19,32 +18,32 @@ const maxCarts = 8;
  *   streakChargedGoldHex?: number,
  * }} RamBoostVisualConfig */
 
-// Cross-section of the fan. Uneven gaps group hairlines around bold strokes.
-// Each row specifies lateral slope, width in millimetres, length, ink and dash count.
+// Lateral slope, width in mm, length, tint and dash count. Leave gaps
+// between the tapered neon trails for the short, square-ended particles.
 const NEON = 0, ACCENT = 1, WHITE = 2;
 const lanes = [
-  [-1, 16, .62, WHITE], [-.95, 9, .41, NEON], [-.85, 47, .58, NEON],
-  [-.75, 30, .059, ACCENT, 6], [-.64, 12, .79, WHITE], [-.58, 23, .65, NEON],
-  [-.49, 62, .68, WHITE], [-.40, 14, .72, ACCENT], [-.32, 10, .48, NEON],
-  [-.24, 35, .077, WHITE, 5], [-.14, 46, .54, NEON], [-.06, 13, .73, WHITE],
-  [.01, 20, .64, ACCENT], [.09, 55, .70, NEON], [.16, 9, .58, WHITE],
-  [.23, 14, .45, WHITE], [.32, 26, .047, NEON, 7], [.43, 47, .60, ACCENT],
-  [.51, 14, .70, WHITE], [.58, 22, .51, NEON], [.69, 58, .64, WHITE],
-  [.80, 11, .5, NEON], [.85, 22, .056, ACCENT, 5], [.96, 28, .73, NEON], [1, 9, .52, WHITE],
+  [-1, 19, .66, NEON], [-.88, 28, .067, ACCENT, 4], [-.73, 45, .59, NEON],
+  [-.62, 10, .43, WHITE], [-.45, 32, .52, ACCENT], [-.32, 19, .053, NEON, 5],
+  [-.18, 49, .73, NEON], [.02, 12, .45, WHITE], [.17, 36, .63, ACCENT],
+  [.32, 16, .46, NEON], [.47, 25, .065, WHITE, 4], [.60, 47, .59, NEON],
+  [.72, 11, .49, WHITE], [.84, 23, .62, ACCENT], [1, 19, .68, NEON],
 ].map(([slope, width, length, tint, pieces = 1], i) => ({
   slope, width: width * .001, length, tint, pieces,
   phase: (i * .618034) % 1, speed: .75 + (i * 7 % 13) * .031,
   lift: (i * 5 % 9) * .008,
-  distance: .71 + (i * 11 % 17) * .018,
+  distance: .76 + (i * 11 % 17) * .015,
 }));
-// Stagger long particles so one can leave while the next enters.
-// Keep both edges on Low, even when the particle budget is smaller.
 const capacity = lanes.reduce((total, lane) => total + lane.pieces + 1, 0);
-const sparse = lanes.filter((_, i) => [0, 2, 3, 5, 6, 10, 12, 13, 17, 18, 20, 21, 22, 24].includes(i));
-const still = lanes.filter((_, i) => i % 3 === 0);
-// Each particle has an ink outline and a narrower coloured face.
+const sparse = lanes.filter((_, i) => ![3, 5, 9, 12].includes(i));
+const still = lanes.filter((_, i) => i % 2 === 0);
+// The first four vertices define the outer edges. Join each edge to the
+// bright core with a fading strip. All three strips use the same draw call.
 const indices = [];
-for (let i = 0; i < capacity * 8; i += 4) indices.push(i, i + 1, i + 2, i + 2, i + 1, i + 3);
+for (let i = 0; i < capacity * 8; i += 8) {
+  indices.push(i, i + 4, i + 2, i + 2, i + 4, i + 6,
+    i + 4, i + 5, i + 6, i + 6, i + 5, i + 7,
+    i + 5, i + 1, i + 7, i + 7, i + 1, i + 3);
+}
 
 /** @typedef {ReturnType<typeof buildEmitter>} RamBoostStreakEntry */
 /** @type {RamBoostStreakEntry[]} */
@@ -63,7 +62,8 @@ function buildEmitter() {
   geometry.setAttribute("position", positions);
   geometry.setAttribute("color", colors);
   const material = new THREE.MeshBasicMaterial({
-    vertexColors: true, transparent: true, depthWrite: false, toneMapped: false,
+    vertexColors: true, transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, toneMapped: false,
     side: THREE.DoubleSide, forceSinglePass: true, fog: false,
   });
   const mesh = new THREE.Mesh(geometry, material);
@@ -137,10 +137,10 @@ function start(cart, now, strength, powered) {
   s.birth = s.last = now;
   s.stop = null;
   s.strength = powered ? 1.15 : strength;
-  s.neon.setHex(cart.cartColor ?? 0xff2bd6).multiplyScalar(1.85);
+  s.neon.setHex(cart.cartColor ?? 0xff2bd6).multiplyScalar(2.15);
   if (powered || cart.nitroStreakCharged || strength >= .85) {
-    s.accent.setHex(config.streakChargedGoldHex ?? 0xffb020).multiplyScalar(2);
-  } else s.accent.copy(s.neon).lerp(paper, .55);
+    s.accent.setHex(config.streakChargedGoldHex ?? 0xffb020).multiplyScalar(1.9);
+  } else s.accent.copy(s.neon).lerp(glint, .17);
   s.group.quaternion.copy(cart.mesh.quaternion);
   sceneRef.add(s.group);
   live.push(s);
@@ -160,19 +160,25 @@ export function tickRamBoostStreakSpawners(allCarts, nowMs, dtSec) {
   }
 }
 
-// A longer outside edge cuts the ends on a bias. Keep dash gaps intact.
-function stroke(s, a, b, lane, width, tint, alpha) {
+// Use the uncut particle length for the taper as it travels past the bumper.
+// Dashes keep their square caps and a much tighter halo.
+function stroke(s, a, b, end, lane, tint, alpha) {
   const { positions, colors, count } = s;
-  const bias = width * .32;
-  for (let i = 0; i < 4; i++) {
-    const t = i < 2 ? a : b;
+  const dash = lane.pieces > 1;
+  for (let i = 0; i < 8; i++) {
+    const t = i % 4 < 2 ? a : b;
     const side = i % 2 ? 1 : -1;
-    const w = width * (.36 + t * .57);
-    const x = lane.slope * (.24 + t * s.spread);
-    positions.setXYZ(count + i, x + side * w, t * lane.lift + side * w * .07, t * s.reach + side * bias);
-    colors.setXYZW(count + i, tint.r, tint.g, tint.b, alpha);
+    const core = i >= 4;
+    const taper = (end - t) / lane.length;
+    const w = lane.width * (dash ? .78 : .26 + .74 * taper);
+    const radius = w * (core ? .58 : dash ? 1.35 : 2.05);
+    const x = lane.slope * (.27 + t * s.spread);
+    positions.setXYZ(count + i, x + side * radius, t * lane.lift, t * s.reach);
+    const opacity = core ? alpha * (dash ? 1 : .54 + .46 * taper) : 0;
+    const light = core && !dash ? .12 * taper : 0;
+    colors.setXYZW(count + i, tint.r + light, tint.g + light, tint.b + light, opacity);
   }
-  s.count += 4;
+  s.count += 8;
 }
 
 function draw(s, now) {
@@ -201,7 +207,7 @@ function draw(s, now) {
   const limit = config.streakMaxActive ?? capacity;
   const pattern = quiet ? still : limit < capacity ? sparse : lanes;
   for (const lane of pattern) {
-    const tint = lane.tint === NEON ? s.neon : lane.tint === ACCENT ? s.accent : paper;
+    const tint = lane.tint === NEON ? s.neon : lane.tint === ACCENT ? s.accent : glint;
     const phase = lane.phase + lane.speed * time;
     const head = (phase - Math.floor(phase)) / lane.pieces;
     for (let j = 0; j <= lane.pieces; j++) {
@@ -210,13 +216,12 @@ function draw(s, now) {
       const b = Math.min(opening * lane.distance, end);
       if (b - a < .008) continue;
       const alpha = 1 - smoothstep(a, lane.distance - .18, lane.distance);
-      stroke(s, a, b, lane, lane.width + .025, ink, alpha);
-      stroke(s, a, b, lane, lane.width, tint, alpha);
+      stroke(s, a, b, end, lane, tint, alpha);
       if (s.count >= limit * 8) break;
     }
     if (s.count >= limit * 8) break;
   }
-  s.mesh.geometry.setDrawRange(0, s.count / 4 * 6);
+  s.mesh.geometry.setDrawRange(0, s.count / 8 * 18);
   s.positions.needsUpdate = s.colors.needsUpdate = true;
 }
 
