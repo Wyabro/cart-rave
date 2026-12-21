@@ -247,6 +247,38 @@ function karen(k, complaints) {
   return k.assemble("Complaints", -.184, .165, .264);
 }
 
+function energyCan(k,x,h,z,color,loose=false) {
+  k.disc(ink,x,h+.097,z,.165,.612);
+  k.disc(color,x,h+.116,z,.17,.476);
+  k.disc(steel,x,h+.375,z,.137,.063,0,.166);
+  k.disc(paper,x,h+.414,z,.149,.019);
+  k.disc(steel,x,h+.426,z,.127,.01);
+  k.oval(ink,x,h+.434,z-.049,.039,.007,.047);
+  k.box(paper,x,h+.438,z+.034,.046,.014,.093);
+  for (const y of [.265,.301]) k.disc(ink,x,h+y,z,.174,.013);
+  for (const side of [-1,1]) {
+    const bolt = [
+      [x+.008,h+.22],[x+.084,h+.072],[x+.026,h+.072],
+      [x+.055,h-.013],[x-.081,h+.128],[x-.017,h+.128],
+    ];
+    if (!loose) {
+      k.silhouette(ink,z+side*.171-.008,bolt,.016);
+      continue;
+    }
+    // Wrap the bolt around the can for the spinning side view.
+    const outline = new THREE.Shape(bolt.map(([px,py]) => new THREE.Vector2(px-x,py-h)));
+    const badge = new THREE.ExtrudeGeometry(outline,{depth:.008,bevelEnabled:false});
+    const p = badge.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const theta = p.getX(i)/.17;
+      const r = .174+p.getZ(i);
+      p.setXYZ(i,r*Math.sin(theta),p.getY(i),r*Math.cos(theta));
+    }
+    badge.computeVertexNormals();
+    k.put(badge,ink,x,h,z,0,side<0?Math.PI:0);
+  }
+}
+
 function kevin(k, imitation, isRave) {
   // The fake sponsor decal stays with the headphones. Leave the well clear
   // when Kevin upgrades to the player's selected basket at stage four.
@@ -267,20 +299,7 @@ function kevin(k, imitation, isRave) {
     for (const s of [-1,1]) {
       const x = s*.362, h = s < 0 ? .073 : 0, z = s < 0 ? .048 : .287;
       const color = s < 0 ? 0xc4fa22 : 0xff367e;
-      k.disc(ink,x,h+.097,z,.165,.612);
-      k.disc(color,x,h+.116,z,.17,.476);
-      k.disc(steel,x,h+.375,z,.137,.063,0,.166);
-      k.disc(paper,x,h+.414,z,.149,.019);
-      k.disc(steel,x,h+.426,z,.127,.01);
-      k.oval(ink,x,h+.434,z-.049,.039,.007,.047);
-      k.box(paper,x,h+.438,z+.034,.046,.014,.093);
-      for (const y of [.265,.301]) k.disc(ink,x,h+y,z,.174,.013);
-      for (const side of [-1,1]) {
-        k.silhouette(ink,z+side*.171-.008,[
-          [x+.008,h+.22],[x+.084,h+.072],[x+.026,h+.072],
-          [x+.055,h-.013],[x-.081,h+.128],[x-.017,h+.128],
-        ],.016);
-      }
+      energyCan(k,x,h,z,color);
     }
     // The "winner's" trophy has no engraving.
     k.box(0x3a2944,0,-.036,-.082,.356,.176,.339);
@@ -311,30 +330,50 @@ function headset(k, imitation) {
   return k.assemble("Headphones",0,0,-.538);
 }
 
+function carton(k,x, y, z, w, h, d, color) {
+  const kraft = new THREE.BoxGeometry(w,h,d);
+  kraft.userData.kraft = true;
+  k.put(kraft, color, x,y,z);
+  const top = y+h/2, front = z-d/2;
+  // Folded seam, packing tape, overlapping flaps and sorting labels.
+  k.box(0x81552f, x,top-.046,z,w+.008,.014,d+.008);
+  k.box(0xecab62, x,top-.022,z,w+.01,.038,d+.01);
+  k.box(0xfad591, x,top+.007,z,.106,.014,d+.021);
+  k.box(0xb7803d, x,top+.016,z,.012,.007,d+.019);
+  for (const side of [-1,1]) k.box(0xffcf79,x,top-.083,z+side*(d/2+.011),.106,.176,.012);
+  barcode(k, x+w*.169, y-.023, z+d*.5+.023, w*.492);
+  k.box(paper,x-w*.101,y-.02,front-.022,w*.565,.162,.017);
+  k.box(red,x-w*.101,y+.016,front-.036,w*.469,.045,.014,0,0,-.047);
+  for (let i=0; i<2; i++) k.box(ink,x-w*.152,y-.036-i*.03,front-.035,w*.368,.012,.012);
+}
+
 function parcels(k) {
-  function carton(x, y, z, w, h, d, color) {
-    const kraft = new THREE.BoxGeometry(w,h,d);
-    kraft.userData.kraft = true;
-    k.put(kraft, color, x,y,z);
-    const top = y+h/2, front = z-d/2;
-    // Folded seam, packing tape, overlapping flaps and sorting labels.
-    k.box(0x81552f, x,top-.046,z,w+.008,.014,d+.008);
-    k.box(0xecab62, x,top-.022,z,w+.01,.038,d+.01);
-    k.box(0xfad591, x,top+.007,z,.106,.014,d+.021);
-    k.box(0xb7803d, x,top+.016,z,.012,.007,d+.019);
-    for (const side of [-1,1]) k.box(0xffcf79,x,top-.083,z+side*(d/2+.011),.106,.176,.012);
-    barcode(k, x+w*.169, y-.023, z+d*.5+.023, w*.492);
-    k.box(paper,x-w*.101,y-.02,front-.022,w*.565,.162,.017);
-    k.box(red,x-w*.101,y+.016,front-.036,w*.469,.045,.014,0,0,-.047);
-    for (let i=0; i<2; i++) k.box(ink,x-w*.152,y-.036-i*.03,front-.035,w*.368,.012,.012);
-  }
-  carton(-.313,.025,-.22,.623,.571,.806,0xcf8944);
-  carton(.328,.11,.041,.574,.756,.716,0xede697);
-  carton(-.272,.521,-.179,.56,.391,.579,0xf4a44e);
-  carton(.014,-.583,-.174,1.193,.616,1.435,0xc47942);
+  carton(k,-.313,.025,-.22,.623,.571,.806,0xcf8944);
+  carton(k,.328,.11,.041,.574,.756,.716,0xede697);
+  carton(k,-.272,.521,-.179,.56,.391,.579,0xf4a44e);
+  carton(k,.014,-.583,-.174,1.193,.616,1.435,0xc47942);
   for (const [x,y,z] of [[-.16,-.115,.335],[-.352,-.096,.321],[-.22,-.102,.449]]) {
     k.bend(paper,.047,[x-.088,y,z],[x-.053,y+.038,z],[x+.041,y-.028,z],[x+.092,y+.022,z]);
   }
+}
+
+// The same painted cargo goes in the basket and over the rim.
+export function looseCargo(name, alternate) {
+  const kraft = name === "Wayne";
+  const material = new THREE.MeshStandardMaterial({
+    map: scuffMap(kraft), vertexColors: true, metalness: kraft ? 0 : .35,
+    roughness: kraft ? .78 : .36, emissive: 0x18111b,
+  });
+  const k = makeKit(new THREE.Group(), material, kraft);
+  if (kraft) {
+    if (alternate) carton(k,0,0,0,.574,.756,.716,0xede697);
+    else carton(k,0,0,0,.623,.571,.806,0xcf8944);
+  } else {
+    energyCan(k,0,-.11,0,alternate ? 0xc4fa22 : 0xff367e,true);
+  }
+  const mesh = k.assemble(name);
+  mesh.removeFromParent();
+  return mesh;
 }
 
 function scanner(k) {

@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { Scene } from "three";
 import { markCupRivals, fileComplaint, rivalGoal, showOffHop } from "../../src/progression/cupRivals.js";
-import { scatterCupProps } from "../../src/effects/cupDebris.js";
+import { prepareCupProps, disposeCupProps, scatterCupProps } from "../../src/effects/cupDebris.js";
 import { cleanupShatter } from "../../src/cartShatter.js";
 
 function roster() {
@@ -52,12 +52,31 @@ it("Wayne guards at range and releases the target at close range", () => {
 
 it.each(["Karen","Kevin","Wayne","Gary"])("cleans up %s props exactly once", name => {
   const scene = new Scene(), parts = [];
-  scatterCupProps(scene,parts,name,origin,true);
+  const cart = {cupRival:name};
+  prepareCupProps(cart);
+  scatterCupProps(scene,parts,cart,origin,true);
   expect(parts).toHaveLength(2);
   const geometry = vi.spyOn(parts[0].mesh.geometry,"dispose");
   const material = vi.spyOn(parts[0].mesh.material,"dispose");
   cleanupShatter({_shatterState:{parts}},scene);
   expect(scene.children).toHaveLength(0);
+  expect(geometry).not.toHaveBeenCalled();
+  expect(material).not.toHaveBeenCalled();
+  const next = [];
+  prepareCupProps(cart);
+  scatterCupProps(scene,next,cart,origin,false);
+  expect(next).toHaveLength(name === "Karen" ? 8 : 6);
+  expect(next[0].mesh.geometry).toBe(parts[0].mesh.geometry);
+  expect(next[0].mesh.material).toBe(parts[0].mesh.material);
+  expect(next[0].mesh.material.isMeshStandardMaterial).toBe(true);
+  for (const {mesh} of next) {
+    mesh.geometry.computeBoundingSphere();
+    expect(mesh.geometry.boundingSphere.radius).toBeGreaterThan(.25);
+    expect(mesh.geometry.boundingSphere.radius).toBeLessThan(1);
+  }
+  cleanupShatter({_shatterState:{parts:next}},scene);
+  disposeCupProps(cart);
+  disposeCupProps(cart);
   expect(geometry).toHaveBeenCalledOnce();
   expect(material).toHaveBeenCalledOnce();
 });

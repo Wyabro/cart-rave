@@ -1,65 +1,54 @@
-import * as T from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { Vector3 } from "three";
+import { looseCargo } from "../carts/cupCast.js";
+import { looseBanana } from "../levels/displayBananas.js";
+import { complaintForm } from "./complaintForm.js";
 
-// One vertex-colored mesh per prop. These use the existing shatter integrator
-// and disposal path, without creating pickup bodies or consuming AI draws.
-function souvenir(name) {
-  const pieces = [];
-  function add(g, hex, x=0, y=0, z=0) {
-    g.translate(x,y,z);
-    const color = new T.Color(hex);
-    const colors = new T.BufferAttribute(new Float32Array(g.attributes.position.count*3),3);
-    for (let i=0; i<colors.count; i++) colors.setXYZ(i,color.r,color.g,color.b);
-    g.setAttribute("color",colors);
-    pieces.push(g);
-  }
-  const box = (x,y,z) => new T.BoxGeometry(x,y,z);
-  if (name === "Karen") {
-    add(box(.55,.72,.014),0xfff2d5);
-    add(box(.43,.087,.019),0x972044,0,.24);
-    for (let i=0;i<4;i++) add(box(.4,.025,.02),0x364269,0,.11-i*.09);
-    add(box(.3,.065,.024).rotateZ(.8),0xf72b42,.11,-.125);
-    add(box(.15,.065,.024).rotateZ(-.8),0xf72b42,-.035,-.18);
-  } else if (name === "Kevin") {
-    add(new T.CylinderGeometry(.14,.14,.48,12),0x7024b6);
-    for (const y of [-.24,.24]) add(new T.CylinderGeometry(.145,.145,.045,12),0xdbf6ff,0,y);
-    add(new T.CylinderGeometry(.146,.146,.115,12),0x36ffcb);
-  } else if (name === "Wayne") {
-    add(box(.55,.39,.44),0xc58147);
-    add(box(.13,.4,.45),0xffd988);
-    add(box(.18,.13,.452),0xfff5df,.14,.03);
-  } else {
-    const bend = new T.CatmullRomCurve3([new T.Vector3(-.36,.1,0),new T.Vector3(0,-.1,0),new T.Vector3(.35,.19,0)]);
-    add(new T.TubeGeometry(bend,10,.098,6),0xffd023);
-    for (const end of [0,1]) {
-      const tip = bend.getPoint(end);
-      add(new T.SphereGeometry(.1,8,5),0xc68116,tip.x,tip.y);
-    }
-  }
-  const geometry = mergeGeometries(pieces);
-  for (const piece of pieces) piece.dispose();
-  return geometry;
+// One set per rival for the life of the match. Respawns reuse the geometry,
+// materials and textures. No prop construction or random draws on a KO.
+const supplies = new WeakMap();
+
+export function prepareCupProps(cart) {
+  if (!cart?.cupRival || supplies.has(cart)) return;
+  const name = cart.cupRival;
+  let models;
+  if (name === "Karen") models = [complaintForm()];
+  else if (name === "Gary") models = [looseBanana()];
+  else if (name === "Kevin" || name === "Wayne") models = [looseCargo(name,false), looseCargo(name,true)];
+  else return;
+  for (const model of models) model.material.userData.isSharedMaterial = true;
+  supplies.set(cart, models);
 }
 
-export function scatterCupProps(scene, parts, name, point, gentle) {
-  if (!["Karen","Kevin","Wayne","Gary"].includes(name)) return;
-  const geometry = souvenir(name);
-  const material = new T.MeshBasicMaterial({vertexColors:true});
-  const count = gentle ? 2 : name === "Karen" ? 8 : 5;
+export function disposeCupProps(cart) {
+  for (const model of supplies.get(cart) ?? []) {
+    model.geometry.dispose();
+    model.material.map?.dispose();
+    model.material.dispose();
+  }
+  supplies.delete(cart);
+}
+
+export function scatterCupProps(scene, parts, cart, point, gentle) {
+  const models = supplies.get(cart);
+  if (!models) return;
+  const name = cart.cupRival;
+  const paper = name === "Karen";
+  const count = gentle ? 2 : paper ? 8 : 6;
   for (let i=0;i<count;i++) {
-    const mesh = new T.Mesh(geometry,material);
-    mesh.name = name+"Debris";
-    mesh.position.set(point.x,.65,point.z);
+    const mesh = models[i%models.length].clone();
+    mesh.name = paper && !i ? "ComplaintFiled" : name+"Debris";
     const angle = i*2.4;
-    mesh.rotation.y = angle;
-    if (name === "Karen" && i === 0) {
-      mesh.name = "ComplaintFiled";
-      mesh.scale.setScalar(1.65);
-    }
+    const x = Math.cos(angle), z = Math.sin(angle);
+    mesh.position.set(point.x+.32*x,.74+.13*(i%3),point.z+.32*z);
+    mesh.rotation.set(-.32+i%3*.21,angle,i%2 ? -.28 : .22);
+    const size = paper ? 1.09 : name === "Kevin" ? 1.42 : name === "Gary" ? 1.35 : 1.06;
+    mesh.scale.setScalar(size*(i===0 ? 1.21 : 1));
     scene.add(mesh);
-    const speed = gentle ? 1.4 : 3+i%3;
-    parts.push({mesh, sharedGeometry:i!==0,
-      vel:new T.Vector3(Math.cos(angle)*speed,gentle?2:5+i%3,Math.sin(angle)*speed),
-      angVel:new T.Vector3(2+i%3,3,4-i%4).multiplyScalar(gentle ? .15 : 1)});
+    const speed = gentle ? 1.4 : 3.3+i%3;
+    const spin = paper ? new Vector3(.65,1.6+i%3,.8-i%2*1.6)
+      : new Vector3(2+i%3,3,4-i%4);
+    parts.push({mesh, sharedGeometry:true,
+      vel:new Vector3(x*speed,gentle ? 2 : 6.1+i%3,z*speed),
+      angVel:spin.multiplyScalar(gentle ? .15 : 1)});
   }
 }

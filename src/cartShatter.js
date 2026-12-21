@@ -1534,7 +1534,7 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
   }
   if (cart.cupRival) {
     const gentle = settingsStore.getState().steadyCamera || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    scatterCupProps(scene, parts, cart.cupRival, cart.fallEntryPos ?? cartCenterWorld, gentle);
+    scatterCupProps(scene, parts, cart, cart.fallEntryPos ?? cartCenterWorld, gentle);
   }
   const explosion = spawnExplosion(scene, explosionOrigin, neonHex);
   eliminationBurst(scene, explosionOrigin, neonHex);

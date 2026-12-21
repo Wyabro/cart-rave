@@ -1,3 +1,4 @@
+import { prepareCupProps } from "../effects/cupDebris.js";
 import { markCupRivals } from "../progression/cupRivals.js";
 import { showStamp } from "../ui/hudStamp.js";
 import { recordTimerResult } from "../regulation.js";
@@ -933,7 +934,9 @@ function startRunningAt(startedAtMs) {
   runningCupAttempt = getCupMatch()?.id ?? null;
   if (runningCupAttempt) {
     resetCupIncidents(runningCupAttempt);
-    markCupRivals(getAllCartsRef(), Netcode.getNetSlots());
+    const roster = getAllCartsRef();
+    markCupRivals(roster, Netcode.getNetSlots());
+    for (const cart of roster ?? []) prepareCupProps(cart);
   }
   setIsNewPersonalBest(false);
   cancelLastCartStandingFinish();
