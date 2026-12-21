@@ -4,6 +4,44 @@
 
 **Picture.** Shoot the supermarket in-engine with the player's current cart. Only the corporate film is pre-rendered. Its 4:3 picture fills the height of the screen with black bars at the sides. Keep the player's name, custom parts and registration outside the tape.
 
+## Revision 2 · Pass 01
+
+**Scene ID** `ch1-s1-another-day-at-work` · **75 seconds** · First visit only. Keep the existing break room destination and save flag. The [review layout](../../scripts/cine/opening-blockout.js) runs separately from the first playable cut. Wait for Wyatt’s decision before Pass 02. See [the scene instructions](../guides/cup-cinematics.md).
+
+Run `node scripts/capture-opening.mjs` for six 1280×720 PNGs, `contact-sheet.png` and `marks.json` in `.diag-captures/cine-ch1-s1-another-day-at-work/pass-01/`. To inspect other times, run `node scripts/capture-opening.mjs 8.5 25 53.6 70.5`. Custom frames go to `seeks/`. Archive approved captures before replacing them. Each run checks every beat boundary and compares the requested PNGs in reverse order. The [timeline](../../src/ui/cupOpeningShots.js) contains the exact cameras. All coordinates are local to one set. +Y is up. Yaw zero faces −Z.
+
+| Beat | Start–end (s) | Duration (s) | Layout mark or line at offset 0 |
+|---|---:|---:|---|
+| sunset | 0–5 | 5 | Open at 1. Catch the paper at 4.5. |
+| brochure | 5–11 | 6 | Paper, then matching horizon at 8.5. |
+| doors | 11–13.5 | 2.5 | Cuff at 11.35. Pull at 12. Doors shut at 13. |
+| cassette | 13.5–15 | 1.5 | Match door seam to tape slot. |
+| orientation | 15–18 | 3 | Tape time 0. |
+| family | 18–25 | 7 | VHS_001 · Six carts. |
+| transfer | 25–31 | 6 | VHS_002 · Lift three away. |
+| portrait | 31–35 | 4 | Three remain. Pause tape at 20. |
+| review | 35–42 | 7 | Five printer marks, 1.45 s apart. |
+| notice | 42–47 | 5 | Recycling on line six. |
+| alone | 47–51 | 4 | One cart faces the printer. |
+| thanks | 51–55 | 4 | Seventh line. Return to the face at 53.6. |
+| offer | 55–62 | 7 | VHS_003 · Resume tape at 20. End at 27. |
+| choice | 62–68 | 6 | TV at 62, paper at 64, exit at 66. |
+| register | 68–72 | 4 | Hold until 70.5. Center the wheel on the switch. |
+| confirmed | 72–75 | 3 | Confirmation and title. End on cassette. |
+
+### Six review frames
+
+| Time (s) | Camera [x,y,z] | Target [x,y,z] | Vertical FOV | Spatial check |
+|---:|---|---|---:|---|
+| 6.25 | [.45,2.24,1.63] | [−.22,.02,.54] | 38° | Paper center [−.22,.012,.632]. Wheel center in plan [−.717,.632]. |
+| 11.45 | [1.82,2.25,6.62] | [−.74,1.35,−.72] | 38° | Cuff at [−1.1,2.029,2.094]. Sun [0,1.85,−10]. |
+| 28.50 | [0,2.55,10] | [0,1.82,0] | 41.58° | 960×720 insert. Riser top [.56,2.04,−.84]. |
+| 44.25 | [−.19,1.9,.76] | [−1.5,1.19,−2.48] | 38° | Receipt at x −1.5, z −2.48. Sixth line at y .675. |
+| 49.00 | [−1.54,1.37,−2.19] | [1.55,1,1] | 38° | Camera on the printer side. Player yaw .726 rad. |
+| 70.75 | [−2.48,1.17,5.2] | [−.32,.87,1] | 38° | Player yaw π/2 rad. Front wheel and switch both at x −.78, z 1.733. |
+
+The player proxy uses the 0.79-scale cart. Its envelope is 1.722 wide, 1.989 high and 2.073 deep including the badge. The entrance yaw is 0 rad. Wheel turn and pitch are 0 rad throughout this layout. Lights, textures, fog, audio and motion between marks are absent. Cyan arrows show sightlines. Orange arrows show action. Labels are review guides. The tape uses proxy geometry here.
+
 ## First playable cut
 
 Open Solo → Shift Cups on a fresh browser profile. The existing save flag controls the opening. A completed or skipped opening goes straight to the break room on later visits. The local preview files are `.diag-captures/Cart-Clash-Opening.mp4` and `.diag-captures/Cart-Clash-Training-VHS.mp4`. The review export uses Wyatt as the sample name. It omits the skip control.

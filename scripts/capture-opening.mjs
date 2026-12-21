@@ -1,0 +1,73 @@
+// node scripts/capture-opening.mjs [seconds ...]   (no dev server or game save)
+import { build } from "vite";
+import { chromium } from "playwright";
+import sharp from "sharp";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
+import { openingTimeline } from "../src/ui/cupOpeningShots.js";
+
+const OPENING_ID = "ch1-s1-another-day-at-work";
+const custom = process.argv.slice(2).map(Number);
+const times = custom.length ? custom : [6.25,11.45,28.5,44.25,49,70.75];
+const dir = ".diag-captures/cine-"+OPENING_ID+"/pass-01/"+(custom.length?"seeks/":"");
+const width=1280, height=720;
+const [bundle] = await build({
+  configFile:false, publicDir:false, logLevel:"error",
+  build:{write:false,lib:{entry:"scripts/cine/opening-blockout.js",name:"Stage",formats:["iife"]}},
+});
+const browser=await chromium.launch({channel:"chrome",headless:true});
+const frames=[];
+const hash = bytes => createHash("sha256").update(bytes).digest("hex");
+await mkdir(dir,{recursive:true});
+try {
+  const page=await browser.newPage({viewport:{width,height}});
+  await page.addScriptTag({content:bundle.output[0].code});
+  await page.evaluate(([w,h])=>{
+    window.stage=Stage.createStage(w,h);
+    window.renderAt=stage.renderAt;
+  },[width,height]);
+  const seek = async t => {
+    const {png,...data}=await page.evaluate(t=>window.renderAt(t),t);
+    const bytes=Buffer.from(png.split(",")[1],"base64");
+    return { bytes, sha256:hash(bytes), ...data };
+  };
+  for(const t of times){
+    const { bytes,...data }=await seek(t);
+    const name=t.toFixed(3)+"-"+data.state.beat.id+".png";
+    await writeFile(dir+name,bytes);
+    frames.push({name,...data});
+    console.log(name,data.sha256.slice(0,12));
+  }
+  for(const b of openingTimeline)assert.equal((await seek(b.startSec)).state.beat.id,b.id);
+  for(const f of frames.toReversed()) {
+    const again=await seek(f.state.t);
+    assert.deepEqual(again.state,f.state);
+    assert.equal(again.sha256,f.sha256,f.name+" changed on reverse seek");
+  }
+  await page.evaluate(()=>stage.dispose());
+  await writeFile(dir+"marks.json",JSON.stringify({width,height,chrome:browser.version(),frames,openingTimeline},null,2));
+} finally { await browser.close(); }
+
+if(!custom.length){
+  const labels=["Catch the brochure","The customer takes the handle","Remove the back row",
+    "Print the decision","Leave one cart in the portrait","Press the button"];
+  const items=[];
+  for(const [i,frame] of frames.entries()){
+    const left=24+i%2*660,top=90+Math.floor(i/2)*430;
+    const title=`<svg width="640" height="54" xmlns="http://www.w3.org/2000/svg">
+      <rect width="100%" height="100%" fill="#1b293a"/>
+      <text x="15" y="34" fill="#61f4da" font-family="Consolas" font-size="21">${frame.state.t.toFixed(2)} s</text>
+      <text x="142" y="34" fill="#f4f7fa" font-family="Arial" font-weight="bold" font-size="22">${labels[i]}</text></svg>`;
+    items.push({input:await sharp(dir+frame.name).resize(640).png().toBuffer(),left,top});
+    items.push({input:Buffer.from(title),left,top:top+360});
+  }
+  items.push({left:24,top:18,input:Buffer.from(`<svg width="1300" height="62" xmlns="http://www.w3.org/2000/svg">
+    <g font-family="Arial" font-weight="bold"><text x="0" y="36" font-size="27" fill="white">ANOTHER DAY AT WORK</text>
+    <text x="366" y="35" font-size="20" fill="#99afc8">01   /   STAGE     +     TIMELINE</text>
+    <text x="944" y="35" font-size="19" fill="#61f4da">→  SIGHTLINE</text>
+    <text x="1130" y="35" font-size="19" fill="#ffbc69">→  ACTION</text></g></svg>`)});
+  await sharp({create:{width:1348,height:1390,channels:3,background:"#0b111b"}})
+    .composite(items).png().toFile(dir+"contact-sheet.png");
+}
+console.log(dir+"   "+frames.length+" reverse seeks matched.");
