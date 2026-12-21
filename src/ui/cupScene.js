@@ -98,6 +98,7 @@ export function playCupScene(scene, options = {}) {
     <button type="button" autofocus>Skip <small>Esc / A</small> ▶▶</button>`;
   const canvas = dialog.querySelector("canvas");
   const slate = dialog.querySelector(".cs-slate");
+  if(shots[0]?.timeline)dialog.dataset.lift="true";
   const title = dialog.querySelector(".cs-title");
   const speaker = dialog.querySelector("b");
   const subtitle = dialog.querySelector("span");
@@ -203,7 +204,7 @@ export function playCupScene(scene, options = {}) {
         sound = null;
       } else {
         sound = createCupSceneSound();
-        if ((scene === "road" || scene === "award" || scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
+        if ((shots[index].timeline || scene === "road" || scene === "award" || scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
         if (spoken) sound?.voice(shots[index].voice, elapsed - shots[index].at);
       }
     }, { signal });

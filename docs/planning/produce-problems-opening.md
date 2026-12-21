@@ -76,7 +76,7 @@ The [clay rig](../../scripts/cine/opening-clay.js) keeps the four casters indepe
 
 | Seconds | Motion to review |
 |---|---|
-| 2.22–4.65, 11–12.48 | The brochure drifts into the front wheel. The customer grips the handle at 11.37. The cart moves back 4.8 units. The paper catches and rides on the rack. |
+| 2.22–4.65, 11–12.48 | The brochure drifts into the front wheel. An offscreen creak at 11.37 signals the pull. The cart moves back 4.8 units. The paper catches and rides on the rack. |
 | 18–35 | The middle employee in the rear row turns late. The picture holds at 23.2. The fork raises the row .62 units from 26.66 to 27.46. The load settles at 27.72 and waits until 28.24. The three survivors turn back for the same caption at 32.1. |
 | 41.38–48.46 | Straighten before the verdict. Read it twice from 44.8 to 46.63. The basket pitches −.151 rad. Front wheels turn inward .61 rad each. |
 | 49.08–55 | Roll away. Cut to the printer for .37 s. Reverse from 51.04 to 51.53. Tip up .148 rad. The last line feeds from 51.78 to 52.03. Hold the face from 53.6. |
@@ -126,14 +126,14 @@ The player proxy uses the 0.79-scale cart. Its envelope is 1.722 wide, 1.989 hig
 
 Open Solo → Campaign on a fresh browser profile. The existing save flag controls the opening. A completed or skipped opening goes straight to the break room on later visits. The archived first-cut preview files are `.diag-captures/Cart-Clash-Opening.mp4` and `.diag-captures/Cart-Clash-Training-VHS.mp4`. The review export uses Wyatt as the sample name. It omits the skip control.
 
-- [The opening stage](../../src/levels/cupOpening.js) uses the current menu cart and prints the menu name. A gloved customer pulls the cart away. The cart registers without input. The current cut goes directly from the cassette to the tape and uses the trophy still on the monitor. The walkout, terminal reflection and voices through the break room door remain screenplay ideas. Scene 2 is separate.
+- [The opening stage](../../src/levels/cupOpening.js) uses the current menu cart and prints the menu name. An unseen customer pulls the cart away. The sound and cart movement imply the action. The cart registers without input. The current cut goes directly from the cassette to the tape and uses the trophy still on the monitor. The walkout, terminal reflection and voices through the break room door remain screenplay ideas. Scene 2 is separate.
 - [The shot list](../../src/ui/cupShots.js) plays 20 seconds of tape, pauses for the review, then plays the last seven seconds. The game plays narration, music and effects separately. The MP4 in the game has no sound track. Each shot has a clean still for reduced motion or a failed video decode.
 - Run `node scripts/render-orientation.mjs` with Chrome and FFmpeg to regenerate the two tape tracks and four scene cards. Run `node scripts/render-orientation-score.mjs` with FFmpeg to regenerate the score. Replace the three temporary [narrator takes](produce-problems-audio.md) in `public/sounds/cup` before release. Leave 0.27 seconds after each take to keep the picture timing.
 - Codex self-review used Chrome at 1280 × 720 and a muted, reduced-motion 844 × 390 window. Check the edit and sound on the target desktop with Wyatt. Independent review remains open.
 
 ## 00:00–00:15 · Front entrance · Sunset
 
-**00:00–00:05.** Camera at wheel height inside the automatic doors. A customer walks out. The doors part. A stripe of warm light travels across the floor and up the player's basket. The front wheels turn toward it.
+**00:00–00:05.** Camera at wheel height inside the automatic doors. An unseen customer triggers the doors. The doors part. A stripe of warm light travels across the floor and up the player's basket. The front wheels turn toward it.
 
 **00:05–00:11.** A folded brochure skates across the tile. The player stops it with a front wheel. Cut to the player's view. A striped umbrella sits to the left of the setting sun. A pier cuts across the right side of the picture.
 
@@ -142,7 +142,7 @@ Open Solo → Campaign on a fresh browser profile. The existing save flag contro
 
 Tilt up until the real sun sits exactly above the one on the page. For two seconds the air conditioner sounds like surf. Save this framing for the [last shot on the beach](shift-cups-story.md#out-of-office).
 
-**00:11–00:15.** A customer's hand grips the handle. The player rolls sharply backward. The rubber wheel catches the folded edge and wedges the brochure under the lower rack. Hold the camera still. The doors close on the sunset.
+**00:11–00:15.** Fabric rustles off screen. The handle creaks. The player rolls sharply backward. The rubber wheel catches the folded edge and wedges the brochure under the lower rack. Hold the camera still. The doors close on the sunset.
 
 The two door panels meet. Match the closing doors to the black slot of a VHS player. A motor pulls the cassette into place. A sticker reads **STAFF TRAINING · APR 1997**.
 

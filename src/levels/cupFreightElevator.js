@@ -255,9 +255,10 @@ function createCorridorFloorTexture() {
  * @param {string} [accent]
  */
 function createSignTexture(lines, bg = "#d8d4c8", fg = "#1b1d24", accent = "#b32622") {
-  const surface = createCanvas2D(512, 192);
+  const surface = createCanvas2D(1536, 576);
   if (!surface) return makeFallbackTexture(216, 212, 200, true);
   const { canvas, ctx } = surface;
+  ctx.scale(3,3);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 192);
   ctx.fillStyle = accent;
@@ -632,16 +633,16 @@ export function buildCupFreightElevator(options = {}) {
 
   // Corridor restricted signage
   const signTex = createSignTexture(
-    ["AUTHORIZED PERSONNEL ONLY", "FLOOR R  //  [REDACTED]"],
+    ["RESTRICTED", "AUTHORIZED PERSONNEL ONLY"],
     "#e5e0d2",
     "#1c1e24",
     "#b82520"
   );
   const corrSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.8, 1.05),
+    new THREE.PlaneGeometry(2.1, 1.18),
     new THREE.MeshBasicMaterial({ map: signTex })
   );
-  corrSign.position.set(0, 2.55, -5.98);
+  corrSign.position.set(0, 3.29, -5.98);
   corridor.add(corrSign);
 
   // Corridor overhead fluorescent strip
@@ -819,6 +820,7 @@ export function buildCupFreightElevator(options = {}) {
   return {
     root,
     cab,
+    backWall,
     doors: { group: doorsGroup, left: leftDoor.leaf, right: rightDoor.leaf },
     corridor: { group: corridor, dergSpot, mop: mopGroup, bucket: mopBucket },
     panel: { group: panelGroup, emergencyButton, closeButton },

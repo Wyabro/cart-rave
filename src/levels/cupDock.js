@@ -63,7 +63,7 @@ function makeCupStageKit() {
   return { box, disk, sign, shape };
 }
 
-function attendant(parent, { box, disk }) {
+export function createRedPusher(parent, { box, disk }=makeCupStageKit()) {
   const p = group(parent);
   box(p,red,0,.57,0,1.72,.83,.94,.18);
   box(p,ink,0,.31,0,1.88,.21,.99,.07);
@@ -221,7 +221,7 @@ export function createCupDock(scene, levelId) {
   const root = new T.Group();
   const kit = makeCupStageKit();
   const bay = dock(root,kit,scene,levelId);
-  const actor = attendant(root,kit);
+  const actor = createRedPusher(root,kit);
   const streetView = scene === "travel" && levelId !== "backrooms" ? street(root,kit) : null;
   const evidence = scene === "victory" ? exhibits(root,kit) : null;
   return {

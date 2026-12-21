@@ -1,7 +1,7 @@
 /**
  * stage.js — Main stage performance deck, diagonal touring truss, blooming LED wall,
  * raised ground-stack subwoofers + angled flying line arrays, hero DJ booth, monitors,
- * flight cases, headliner silhouette, and sweep SpotLights.
+ * flight cases, unattended decks, and sweep SpotLights.
  *
  * Extracted from src/effects.js (EFFECTS-SPLIT-1). `stageGroup` / `stageLightEntries`
  * are exported live bindings read by effects.js (setRaveExtrasVisible / applyRaveExtrasQuality)
@@ -675,33 +675,18 @@ export function initStage(scene, pitInnerRadius, cartColors) {
       stageGroup.add(jog);
     }
 
-    // * Stylized arms-up headliner DJ silhouette behind the booth (Saturday-morning cartoon vibe!).
-    const djY = DECK_TOP_Y + 0.34;
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.25, 0.48), stageSpeakerMat);
-    torso.position.set(0, djY + 1.25, 0.95);
-    stageGroup.add(torso);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 7), stageSpeakerMat);
-    head.position.set(0, djY + 2.15, 0.95);
-    stageGroup.add(head);
-    // * Glowing neon visor shades + oversized DJ headphones.
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.14), neonYellowMat);
-    visor.position.set(0, djY + 2.18, 1.28);
-    stageGroup.add(visor);
-    for (const hx of [-0.42, 0.42]) {
-      const earCup = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.14, 8), neonCyanMat);
-      earCup.rotation.z = Math.PI / 2;
-      earCup.position.set(hx, djY + 2.16, 0.95);
-      stageGroup.add(earCup);
-    }
-    // * Two raised hype arms.
-    for (const sx of [-1, 1]) {
-      const arm = makeStageStrut(
-        new THREE.Vector3(sx * 0.48, djY + 1.68, 0.95),
-        new THREE.Vector3(sx * 1.15, djY + 2.65, 1.15),
-        0.22,
-        stageSpeakerMat,
-      );
-      stageGroup.add(arm);
+    // The decks are live. Leave the headphones resting on the mixer.
+    const band = new THREE.Mesh(new THREE.TorusGeometry(.39,.052,6,20,Math.PI),stageMetalMat);
+    band.rotation.x = -Math.PI/2;
+    band.position.set(0,DECK_TOP_Y+1.855,2.097);
+    stageGroup.add(band);
+    for (const x of [-.39,.39]) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(.179,.19,.192,16),stageSpeakerMat);
+      cup.position.set(x,DECK_TOP_Y+1.826,2.09);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.119,.023,6,16),neonCyanMat);
+      ring.rotation.x = Math.PI/2;
+      ring.position.set(x,DECK_TOP_Y+1.925,2.09);
+      stageGroup.add(cup,ring);
     }
 
     // * 4 downstage angled wedge monitors along the front deck edge.

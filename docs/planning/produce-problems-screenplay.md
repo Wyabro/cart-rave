@@ -1,6 +1,6 @@
 # Produce Problems · Chapter 1 screenplay
 
-**First draft for staging.** Scene 3 combines Wyatt’s four choices. Keep Wayne’s retirement exchange and Gary’s apology to Dennis. Later scenes use the [workshop decisions](shift-cups-story.md#1--produce-problems). New lines and camera directions are proposals. The first five scenes and the freight elevator have playable cuts.
+**First draft for staging.** Scene 3 combines Wyatt’s four choices. Keep Wayne’s retirement exchange and Gary’s apology to Dennis. Later scenes use the [workshop decisions](shift-cups-story.md#1--produce-problems). New lines and camera directions are proposals. The first six scenes have playable cuts.
 
 1. [Another Day at Work](produce-problems-opening.md) · 75 s. The brochure, training tape, recycling notice and registration.
 2. [Personal Expression](produce-problems-break-room.md) · 20 s. Karen inspects the doorway while Kevin already has the player's color and Wayne finishes his coffee.
@@ -209,11 +209,30 @@ The player adjusts their glasses. Kevin copies the movement. The player slowly t
 
 > **Kevin** “Stop doing that.”
 
-**16.2–24.9 s.** The elevator jolts. Doors open on a restricted floor. The attendant stands there with a mop. Nobody moves. He silently closes the doors. Keep his name out of the subtitles.
+**16.2–24.9 s.** The elevator jolts. Doors open on a restricted floor. An empty red pusher sits beside a mop and bucket. Nobody moves. The CLOSE button lights on its own. The doors shut. Keep the operator off screen and unnamed.
 
 > **Wayne** “You didn't see that.”
 
 **24.9–27.6 s.** Lightning over the roof. The orchestra returns at full strength. **NIGHT SHIFT.** Use the existing reduced flash and camera options.
+
+### Scene 6 local cut
+
+The first Night Shift trip runs for 27.6 seconds. Retries use the 1.6-second roof arrival. Finish Match 4 to unlock the full trip in Cinematics under `travel-3`. Keep the same save and the current imitation stage.
+
+| Pass | Self-review |
+|---|---|
+| 01 | Blocked four carts in the freight cab. Checked the 11 approved beats and reverse seeks. |
+| 02 | Used the live wheel rigs in clay. Separated the rows to keep the dialogue cameras clear. |
+| 03 | Checked floor contact, the HELP switch and the restricted corridor under the lift lights. |
+| 04 | Checked paint, visor and cargo variants. Reused the empty red pusher. No operator appears. |
+| 05 | Set dialogue and switch focus. Keep the corridor sign sharp. Check steady movement and flashes off. |
+| 06 | Sampled 829 camera positions and subtitle bounds at three viewport sizes. |
+| 07 | Checked entry, replay, three skips, hidden tab resume and graphics loss. |
+| 08 | Exported three 828-frame videos at 1280×720 and 30 fps. Reviewed sampled frames and the sound mix. |
+
+Local captures are in `.diag-captures/cine-ch1-s6-freight-elevator/pass-01/` through `pass-08/`. Use `node scripts/expression.mjs 8 --lift` and `node scripts/check-opening-continuity.mjs --lift`. Opening captures with the offscreen pull are in `.diag-captures/cine-ch1-s1-another-day-at-work/offscreen/pass-08/`.
+
+The [offscreen rule](../reference/art-direction.md#the-direction) also applies to both Cart Rave crowd layers and the empty DJ booth. At High and Low, the compact carts kept the box geometry’s 12 triangles per seat. See `.diag-captures/crowd-yVSBdr/` for WebGL driving frames. Three of four repeat pairs matched exactly. One High pair had three channel values differ by one step out of 255. The separate image equality check remains open.
 
 ## Scene 7 · Staff Refreshments
 

@@ -21,6 +21,8 @@ to a well-authored surface — see [§ what is already authored](#what-is-alread
 
 ## The direction
 
+Keep people off screen across gameplay, cinematics and background art. No visible people, body parts, portraits, human silhouettes or reflections. Use unattended equipment, noises and cart reactions to imply people. Fill the stands with carts. Keep the DJ booth live with its mixer, headphones and lights.
+
 Cart Clash is **handcrafted and full of personality, not photoreal** — everyday retail
 environments turned into tactile dioramas. The lighting model stays physically based. The
 craft lives in the **materials**, not in a shading trick.

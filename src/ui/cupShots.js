@@ -57,7 +57,7 @@ export function cupShots(scene, context) {
         });
         return timeline.beats.map(beat => ({
           ...shot(beat.id, beat.duration, beat.id === "rooftop_title" ? "NIGHT SHIFT" : "", beat.lineId, beat.lineAt),
-          timeline, beat,
+          timeline, beat, startSec:beat.startSec, pictureDuration:beat.duration,
         }));
       }
       const destination =

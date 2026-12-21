@@ -62,7 +62,7 @@ export async function createSurfaces(employee,finished=false){
   const tile=coat(0xe2d4d0,"tile",.46),plate=coat(0x8c99aa,"steel",.58,.65);
   const steel=coat(0xd5dcda,"steel",.43,.6), coal=coat(0x262337), rubber=coat(0x171624,"paint",.98,0);
   const teal=coat(0x22606a), blue=coat(0x478398), yellow=coat(0xffb233), rust=coat(0xe76032);
-  const bone=coat(0xffeccc), plastic=coat(0x52485e), denim=coat(0x324367), gold=coat(0xffbe21,"steel",.3,.32);
+  const bone=coat(0xffeccc), plastic=coat(0x52485e), gold=coat(0xffbe21,"steel",.3,.32);
   const paint=coat(0x58678d,"tile",.48);
   const make=(root,g,m,p,size)=>{
     const o=new T.Mesh(g,m);
@@ -103,14 +103,6 @@ export async function createSurfaces(employee,finished=false){
     box(r,steel,0,.014,-3.97,7,.025,.56);
     for(let i=0;i<5;i++)box(r,coal,0,.032,-4.18+.1*i,7,.014,.02);
     proxy(r,s.position,s.yaw);
-    if(s.t>=11){
-      const cuff=group(r,[s.position[0]+.35,2.03+.8*(1-s.reach),s.position[2]+.9+1.43*(1-s.reach)]);
-      soft(cuff,bone,0,.064,.06,.47,.21,.46,.104);
-      for(let i=0;i<4;i++)soft(cuff,bone,i*.115-.17,-.06,-.119,.098,.29,.152);
-      soft(cuff,bone,.17,-.073,.197,.13,.24,.15);
-      soft(cuff,yellow,0,.19,.29,.5,.42,.19).rotation.x=-.49;
-      soft(cuff,denim,0,.97,1.77,.45,.39,3.31,.126).rotation.x=-.49;
-    }
     const card=group(r,s.brochure);
     card.rotation.x=s.flutter;
     box(card,bone,0,0,0,1.12,.018,.7);

@@ -389,7 +389,7 @@ export function sampleElevatorState(timeline, timeSec, out = createSampleOut()) 
 
   const emergencyLit =
     beat.id === "karen_emergency"
-      ? progress >= 0.25
+      ? localSec >= 0.36
       : beat.id === "kevin_style" ||
         beat.id === "glasses_sync" ||
         beat.id === "kevin_stop" ||

@@ -1,5 +1,5 @@
 /**
- * crowd.js — Classic-Record rave dressing: instanced crowd (cart / person / glowstick
+ * crowd.js — Classic-Record rave dressing: instanced crowd (cart / compact cart / glowstick
  * silhouettes), glow ring, searchlights, stadium bowl, and the crowd dance update.
  *
  * Extracted from src/effects.js (EFFECTS-SPLIT-1). Cross-cutting visibility / quality
@@ -121,7 +121,7 @@ uniform float uCrowdBeatAmp;`,
 let crowdCarts = null;
 
 /**
- * Multi-mesh crowd layers (cart / person / raver-body / paired blooming glowsticks).
+ * Multi-mesh crowd layers (cart / compact cart / neon cart / paired blooming glowsticks).
  * `crowdCarts` aliases layer[0] for any legacy single-mesh callers.
  * @type {{
  *   mesh: THREE.InstancedMesh,
@@ -414,19 +414,38 @@ function crowdBox(w, h, d) {
   return geometry;
 }
 
+// Four tapered basket faces and four caster silhouettes. Retain the old
+// 12-triangle budget per distant seat and the vertical bounds used by bankPad.
+function buildCompactCrowdCart(w, h) {
+  const geometry = new THREE.BufferGeometry();
+  const positions = [], indices = [];
+  for (const z of [-1, 1]) {
+    for (const x of [-1, 1]) {
+      const i = positions.length / 3;
+      positions.push(x*w, h, z*.62, x*w*.78, -.19, z*.48,
+        x*w*.78, -h, z*.48, x*w*.35, -.19, z*.48);
+      indices.push(i+1, i+2, i+3);
+    }
+  }
+  for (const [a,b] of [[0,4],[4,12],[12,8],[8,0]]) indices.push(a,b,a+1,b,b+1,a+1);
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
 /**
- * Twin blooming glowsticks positioned at the raised hand tips of
- * the raver silhouette so they sit on a dedicated toneMapped:false
+ * Twin blooming glowsticks positioned at the rim of
+ * the compact cart so they sit on a dedicated toneMapped:false
  * additive InstancedMesh layer and genuinely bloom above the stands.
  * @returns {THREE.BufferGeometry}
  */
 function buildCrowdGlowstickPropGeometry() {
   const leftStick = crowdBox(0.085, 0.62, 0.085);
   leftStick.rotateZ(0.45);
-  leftStick.translate(-0.5, 1.66, 0.1);
+  leftStick.translate(-0.5, .92, 0.1);
   const rightStick = crowdBox(0.085, 0.62, 0.085);
   rightStick.rotateZ(-0.45);
-  rightStick.translate(0.5, 1.66, 0.1);
+  rightStick.translate(0.5, .92, 0.1);
   const merged = mergeGeometries([leftStick, rightStick], false);
   leftStick.dispose();
   rightStick.dispose();
@@ -536,7 +555,7 @@ function buildCrowdCartSilhouetteGeometry(refBox) {
   return geometry;
 }
 /**
- * Builds instanced crowd (cart / person / glowstick variants), glow ring, searchlights,
+ * Builds instanced crowd (cart / compact cart / glowstick variants), glow ring, searchlights,
  * and point lights around the pit.
  * @param {THREE.Scene} scene
  * @param {CartColorMap} cartColors Palette source for crowd tinting.
@@ -551,21 +570,20 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   const crowdCartBox = new THREE.Box3().setFromObject(crowdSourceCart);
   disposeObject3D(crowdSourceCart);
   const cartGeo = buildCrowdCartSilhouetteGeometry(crowdCartBox);
-  // Preserve the exact boxes previously drawn after the mixed-index merges failed.
-  const personGeo = crowdBox(0.45, 1.35, 0.3);
-  const raverBodyGeo = crowdBox(0.35, 1.3, 0.25);
+  const compactGeo = buildCompactCrowdCart(.49, .675);
+  const neonGeo = buildCompactCrowdCart(.44, .65);
   const glowstickPropGeo = buildCrowdGlowstickPropGeometry();
 
   // * Always allocate full capacity (5000) so the quality toggle can draw all instances.
-  // * Split across silhouette variants so the stands read as an audience, not a cart farm.
-  // * Layer 3 holds paired blooming twin glowsticks locked 1:1 to layer 2 (raver bodies).
+  // * Keep the original seat distribution and energy layers.
+  // * Layer 3 holds paired blooming twin glowsticks locked 1:1 to layer 2 (neon carts).
   crowdInstanceCount = 5000;
-  const VARIANT_WEIGHTS = [0.52, 0.33, 0.15]; // cart / person / raver+glowsticks
+  const VARIANT_WEIGHTS = [0.52, 0.33, 0.15]; // cart / compact cart / neon cart
   const capacities = VARIANT_WEIGHTS.map((w) => Math.max(1, Math.round(crowdInstanceCount * w)));
   // * Fix rounding so capacities sum exactly to crowdInstanceCount.
   capacities[0] += crowdInstanceCount - capacities.reduce((a, b) => a + b, 0);
 
-  const variantGeos = [cartGeo, personGeo, raverBodyGeo];
+  const variantGeos = [cartGeo, compactGeo, neonGeo];
   // * Needed for seat-lift math so cart wheels / feet rest on the deck, not through it.
   for (const geo of variantGeos) {
     if (geo && !geo.boundingBox) geo.computeBoundingBox();
@@ -581,7 +599,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   for (let v = 0; v < variantGeos.length; v += 1) {
     const mat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
-      side: v === 0 ? THREE.DoubleSide : THREE.FrontSide,
+      side: THREE.DoubleSide,
     });
     const mesh = new THREE.InstancedMesh(variantGeos[v], mat, capacities[v]);
     mesh.count = 0;
@@ -603,7 +621,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       lastBatchEnd: 0,
     });
   }
-  // * Layer 3 — blooming twin glowsticks paired 1:1 with layer 2 (raver bodies).
+  // * Layer 3 — blooming twin glowsticks paired 1:1 with layer 2 (neon carts).
   const glowPropMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
@@ -648,7 +666,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   const SEAT_CUSHION_H = 0.1;
   // * Hairline clearance above the cushion top so wheels/feet don't z-fight the seat mesh.
   // * (Was 0.28 — floated the whole crowd.) Foot lift uses full AABB min.y so origins
-  // * that already sit above the mesh bottom (people/glowsticks) sink correctly.
+  // * that already sit above the mesh bottom (compact carts) sink correctly.
   const SEAT_SURFACE_PAD = 0.05;
   const decks = [
     { r0: pitInnerRadius + 2.7, r1: pitInnerRadius + 28.7, y0: -2.9 },
@@ -680,7 +698,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   }
 
   // * Per-variant seat lift so mesh bottoms rest ON the deck (cart origin is mid-body;
-  // * person/glowstick origins sit nearer the feet — min.y can be ≥ 0, so footLift may
+  // * compact cart origins sit nearer the feet — min.y can be ≥ 0, so footLift may
   // * be negative). Bank tilt digs the downhill edge in — pad by a fraction of
   // * half-length × sin(rake).
   /** @type {{ footLift: number, bankPad: number }[]} */
@@ -812,7 +830,7 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
     }
     layer.mesh.setColorAt(li, _crowdColorScratch);
 
-    // * Pair blooming twin glowsticks 1:1 with each raver body (layer 2 -> layer 3).
+    // * Pair blooming twin glowsticks 1:1 with each neon cart (layer 2 -> layer 3).
     if (variant === 2) {
       const stickLayer = crowdLayers[3];
       const si = layerWriteIdx[3];
@@ -840,37 +858,48 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
   // neighbours can vary in height, colour and spacing without extra draws.
   {
     const canvas = document.createElement("canvas");
+    const rims = [61, 54, 68];
     canvas.width = 192;
     canvas.height = 128;
     const ctx = canvas.getContext("2d");
     for (let i = 0; i < 3; i++) {
       const x = 32 + i * 64;
-      const y = [48, 35, 55][i];
+      const y = rims[i];
       ctx.lineCap = "round";
-      for (const side of [-1, 1]) {
-        const hand = (i === 0 ? side < 0 : i === 1) ? y - 20 : y + 29;
-        ctx.strokeStyle = "#8676ba";
-        ctx.lineWidth = 8;
-        ctx.beginPath();
-        ctx.moveTo(x, y + 18);
-        ctx.lineTo(x + side * 18, y + 23);
-        ctx.lineTo(x + side * 25, hand);
-        ctx.stroke();
-        ctx.fillStyle = "#fffaff";
-        ctx.fillRect(x + side * 25 - 4, hand, 8, 6);
-        ctx.fillStyle = "#493667";
-        ctx.fillRect(x + side * 7 - 5, y + 46, 10, 128 - y - 46);
-      }
-      ctx.fillStyle = "#a890d4";
-      ctx.fillRect(x - 13, y + 12, 26, 38);
-      ctx.fillStyle = "#dccfff";
+      ctx.strokeStyle = "#c6b2ff";
+      ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.arc(x, y, 12, 0, Math.PI * 2);
+      ctx.moveTo(x-20, y);
+      ctx.lineTo(x-16, y-13);
+      ctx.lineTo(x+16, y-13);
+      ctx.lineTo(x+20, y);
+      ctx.stroke();
+      for (const side of [-1,1]) {
+        const stick = i === 1 || (i === 0 ? side < 0 : side > 0);
+        if (stick) {
+          ctx.strokeStyle = "#fffaff";
+          ctx.beginPath();
+          ctx.moveTo(x+side*19,y);
+          ctx.lineTo(x+side*27,y-32);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#554572";
+        ctx.fillRect(x+side*16-5,y+31,10,17);
+      }
+      ctx.fillStyle = "#ac97de";
+      ctx.beginPath();
+      ctx.moveTo(x-28,y);
+      ctx.lineTo(x+28,y);
+      ctx.lineTo(x+21,y+35);
+      ctx.lineTo(x-21,y+35);
       ctx.fill();
-      ctx.fillStyle = "#312244";
-      ctx.fillRect(x - 11, y - 3, 22, 6);
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(x - 8, y + 18, 16, 5);
+      ctx.fillRect(x-29,y,58,5);
+      ctx.fillStyle = "#241733";
+      ctx.fillRect(x-21,y+8,42,11);
+      ctx.fillRect(x-10,y+24,20,4);
+      ctx.fillStyle = "#fffaff";
+      for (const dx of [-16,5]) ctx.fillRect(x+dx,y+10,10,3);
     }
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
@@ -906,8 +935,8 @@ export function initCrowd(scene, cartColors, pitInnerRadius) {
       for (let j = 0; j < 4; j++) {
         const side = j % 2;
         const top = j >> 1;
-        const offset = (side - 0.5) * height * 0.5;
-        positions.set([x - sin * offset, y + height * top, z + cos * offset], (base + j) * 3);
+        const offset = (side - 0.5) * height * 0.61;
+        positions.set([x - sin * offset, y + height * (top - (80 - rims[pose]) / 128), z + cos * offset], (base + j) * 3);
         _crowdColorScratch.toArray(colors, (base + j) * 3);
         uvs.set([(pose + side) / 3, top], (base + j) * 2);
       }
@@ -2201,7 +2230,7 @@ export function updateCrowd(nowMs) {
     crowdBeatAmp.value = koBounceMul;
     // * Round-robin a batch across each layer so multi-mesh crowds stay lively
     // * without rewriting every instance every frame. Paired prop layers (syncLayer)
-    // * copy their host layer's exact mutated slice so glowsticks stay locked in hand.
+    // * copy their host layer's exact mutated slice so glowsticks stay locked to the basket.
     for (let li = 0; li < crowdLayers.length; li += 1) {
       const layer = crowdLayers[li];
       const n = layer.mesh.count;

@@ -12,6 +12,8 @@
 
 **Match 3.** Replace the temporary Microsoft David Desktop take for Wayne (`PP05_WAYNE_01`) before release. Keep the lower pitch and matter-of-fact delivery. The basket rattle, scanner chirp, tire impact, latch and engine use Web Audio. Leave the count change free of dialogue.
 
+**Match 4.** Keep the existing five temporary takes. Four have shorter trailing silence to fit the 27.6-second picture. Generate the original temporary score with `node scripts/cine/lift-score.mjs`. Cut the music at the brake and return on the roof. Hold silence after the doors open until the CLOSE switch clicks.
+
 **Match 2 through the chapter ending.** See the [screenplay recording sheet](produce-problems-screenplay.md#recording-sheet) for proposed takes and returning lines.
 
 **Local prototype. Every voice and music cue below is temporary.** The 19 spoken takes use offline Windows System.Speech with Microsoft Zira Desktop. FFmpeg changed the pitch and timing for each character. These takes serve internal timing tests. Replace them before release. Wyatt supplies the performances and processed voices. Keep a separate record of the rights and credits for the final audio.
@@ -49,7 +51,7 @@ Keep an expensive, polite smile. Take every minor breach of policy personally. �
 | KAREN_001 | Accidental registration | This cart is still in its packaging. | 2.1 s | Appeal to an official who clearly missed the evidence. |
 | KAREN_003 | Departure for Cart Rave | I specifically requested an aisle seat. | 2.4 s | Barely restrained anger. Stress “specifically.” |
 | KAREN_014 | Boarding with a complaint on file | I have documented everything. | 1.7 s | Very calm. Let the binder do the rest. |
-| KAREN_007 | Emergency button | I'd like to speak to whoever authorized this transportation. | 3.2 s | Stay calm after pressing the button. |
+| KAREN_007 | Emergency button | I'd like to speak to whoever authorized this transportation. | 2.76 s | Stay calm after pressing the button. |
 
 ### Kevin
 
@@ -59,7 +61,7 @@ Young sports commentator. Imagine a stadium full of fans. “Rival” rhymes wit
 |---|---|---|---|---|
 | KEVIN_001 | First look at Cart #128 | Finally. A worthy rival. | 2.2 s | This is the defining moment of his career. |
 | KEVIN_008 | Night Shift trip after copying the player | We have completely different styles. | 2.0 s | Offended that anyone would compare the two outfits. |
-| KEVIN_013 | After matching the glasses | Stop doing that. | 1.9 s | Blame the player. |
+| KEVIN_013 | After matching the glasses | Stop doing that. | 1.46 s | Blame the player. |
 
 ### Wayne
 
@@ -68,8 +70,8 @@ Use a tired warehouse supervisor’s voice. Make the two counts of “four” so
 | ID | Trigger | Exact words | Target | Direction |
 |---|---|---|---|---|
 | WAYNE_001 | Routine boarding | Four carts out. I want four carts back. | 3.6 s | Read the first sentence from the clipboard. Make eye contact for the second. |
-| WAYNE_006 | Elevator entry | Nobody touch anything. | 2.1 s | Address the whole group. |
-| WAYNE_007 | After the doors close | You didn't see that. | 1.9 s | Keep a straight face. |
+| WAYNE_006 | Elevator entry | Nobody touch anything. | 1.62 s | Address the whole group. |
+| WAYNE_007 | After the doors close | You didn't see that. | 1.58 s | Keep a straight face. |
 
 ## Music for Wyatt
 

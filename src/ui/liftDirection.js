@@ -1,0 +1,51 @@
+import {gsap} from "gsap";
+import {sampleElevatorState} from "./cupElevatorShots.js";
+
+// Sample the approved beats and the physical blocking from the same clock.
+export function directLift(sequence){
+  const timeline=gsap.timeline({paused:true});
+  const c={board:0,press:0,slide:0,look:0,player:0,copy:0,close:0,brake:0,glance:0};
+  for(const beat of sequence.beats)timeline.addLabel(beat.id,beat.startSec);
+  function track(key,steps){
+    let v=0;
+    for(const [start,duration,end] of steps){
+      timeline.fromTo(c,{[key]:v},{[key]:end,duration,immediateRender:false,ease:"sine.inOut"},start);
+      v=end;
+    }
+  }
+  track("board",[[0,2.29,6.28]]);
+  track("press",[[5,.4,.38],[5.66,.54,0]]);
+  track("slide",[[8.4,.82,.67]]);
+  track("player",[[11.67,.13,.149],[11.8,.21,.036]]);
+  track("copy",[[12.23,.13,.149],[12.36,.21,.036]]);
+  track("look",[[12.7,1.28,.48],[16.21,.52,0]]);
+  track("brake",[[16.2,.16,.13],[16.36,.23,-.064],[16.59,.36,0]]);
+  track("close",[[20.94,.08,1],[21.26,.12,0]]);
+  track("glance",[[3,.53,.43],[4.13,.39,0],[22.69,.52,-.38],[24.27,.44,0]]);
+  function renderAt(time){
+    const t=Math.min(sequence.duration,Math.max(0,time));
+    const state=sampleElevatorState(sequence,t);
+    const roof=state.beatId==="rooftop_title";
+    timeline.totalTime(sequence.replay?24.9+t:t,true);
+    const {_gsap,...pose}=/** @type {typeof c & {_gsap?:unknown}} */(c);
+    const {elevator}=state;
+    const steady=sequence.reducedMotion;
+    const local=t-sequence.beats[state.beatIndex].startSec;
+    const drift=steady?0:state.beatProgress;
+    let camera=[0,2.94,7.76-.74*drift,0,1.18,-1.61,42];
+    if(t>=1.26)camera=[0,3.89,3.91,0,1.17,-2.58,60];
+    if(t>=2.8)camera=[-1.03,1.48,.84,-1.58,1.29,-1.14,43];
+    if(t>=5)camera=[3.92,1.24,-1.23,2.43,1.027,-.77,42];
+    if(t>=5.68)camera=[1.02,1.58,.73,2.02,1.28,-1.1,43];
+    if(t>=8.4)camera=[.19,1.72,7.77-.28*drift,0,1.28,2.82,38];
+    if(t>=11.5)camera=[0,1.44,8.09,0,1.35,3.26,34];
+    if(t>=14.1)camera=[.86,1.37,5.44-.09*drift,1.31,1.25,3.33,39];
+    if(t>=16.2)camera=[0,2.96+elevator.cabShakeY,7.41,0,1,-.19,44];
+    if(t>=18)camera=[0,1.26,-2.39-.1*drift,0,1.09,-5.89,51];
+    if(t>=20.6)camera=[.18,1.25,-3.15,.649,.98,-5.59,38];
+    if(t>=22.6)camera=[-1.46,1.42,.68,-1.54,1.29,-1.2,38];
+    if(roof)camera=[.82+drift,1.32,9.2,0,1.94,-.33,43];
+    return {...pose,t,id:state.beatId,elapsed:local,roof,camera,elevator,light:0,sip:0};
+  }
+  return {renderAt,dispose:()=>timeline.kill()};
+}

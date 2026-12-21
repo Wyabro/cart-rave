@@ -250,6 +250,8 @@ Open with classical music and a peaceful close-up of her coupons. Pull back to r
 
 ### Derg
 
+**Off screen only.** This applies to everyone in the game and cinematics. Use the empty red pusher, worn equipment, sounds and cart reactions to suggest the operator. Treat earlier directions for human expressions and gestures as story intent. Keep people and their body parts out of the picture.
+
 *Part-Time Cart Attendant · Employee ID #0001.* The human operator of the red pusher and the mandatory final opponent. Gary stops mid-sentence when Derg passes. The Auditor accepts his paperwork. DJ Price Drop lowers the volume. Derg has no interest in any of this.
 
 **Red equipment and playable reward.** A tiny, battered electric cart pusher. Faded industrial red, black rubber, chipped corners, worn silver, orange safety vest over the handle. One working headlight, one squeaky replacement wheel, a cracked analog watch, dented **DERG — 0001** badge and a small lunchbox under a bungee cord. Exhausted eyes. Minimal expression. The quietest design gets the hardest fight.

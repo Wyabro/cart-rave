@@ -38,6 +38,8 @@ The cart rolls through **EMPLOYEE ORIENTATION** and accidentally registers for t
 
 ## Scene rules
 
+Keep every human off screen. Interpret older scripts that describe a human gesture as acting direction for the sound, equipment and cart reaction. Show the empty red pusher when the operator is nearby. Never show the operator, even at the reveal.
+
 Apply the [cinematic and animation rules](shift-cups-story.md#cinematics-and-animation). Use the customized in-engine cart, mechanical acting first and no cart limbs. Pre-render standalone corporate films.
 
 1. Stage an opening, recurring rival moments, arrivals, boss confrontations, phase changes, defeats and endings. Make every cinematic skippable. Shorten repeated sequences. Never make a loss force a long scene or rewatch.

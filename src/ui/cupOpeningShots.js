@@ -56,7 +56,7 @@ export function sampleState(timeline, t) {
     const horizon = t >= 8.5 && t < 11;
     return { ...state, position, yaw: 0, brochure, sun, gaze,
       eye: horizon ? [-.22,1.49,.9] : b.eye, target: horizon ? sun : b.target,
-      open: t >= 1 && t < 13, grip: t >= 11.35 && t < 13 };
+      open: t >= 1 && t < 13 };
   }
   const pressed = t >= 70.5;
   const button = [-.78,pressed ? -.006 : .09,1.733];
@@ -91,7 +91,7 @@ export function sampleMotion(t) {
     const paper=[2.6-2.82*drift-.7*snag, .012+.25*Math.sin(Math.PI*drift)+.584*snag,
       -2.8+3.432*drift+.308*snag+4.8*pull];
     return {...s,...pose,position:[-1.45,0,z],brochure:paper,
-      aperture:ease(.36,1.98)-ease(12.02,13.42),reach:ease(11,11.37),
+      aperture:ease(.36,1.98)-ease(12.02,13.42),
       pitch:.085*pulse(1.25,1.6,2.08,2.6)-.13*pulse(4,4.68,7.9,8.5),
       steer:-.39*pulse(1,1.44,1.83,2.6)+.46*pulse(3.79,4.3,4.81,5.32),
       travel:1.44-z, flutter:.36*Math.sin(drift*Math.PI*3)+.52*Math.sin(snag*Math.PI)};

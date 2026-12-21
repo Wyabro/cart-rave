@@ -130,7 +130,7 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
     expect(bulbPosA).toEqual(bulbPosB);
   });
 
-  it("builds 4 mirror-excluded crowd layers (carts, spectators, ravers, blooming glowsticks) with valid bounds & sync", () => {
+  it("builds 4 mirror-excluded crowd layers (carts, compact carts, neon carts, blooming glowsticks) with valid bounds & sync", () => {
     const pitR = 44.3;
     const scene = new THREE.Scene();
     clearMirrorExcludes();
@@ -138,7 +138,7 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
 
     expect(crowdLayers.length).toBe(4);
     expect(crowdCarts).toBe(crowdLayers[0].mesh);
-    // * Layer 2 (raver bodies) and layer 3 (blooming twin glowsticks) are paired 1:1.
+    // * Layer 2 (neon carts) and layer 3 (blooming twin glowsticks) are paired 1:1.
     expect(crowdLayers[3].mesh.name).toBe("classicCrowdGlowsticks");
     expect(crowdLayers[3].fullCount).toBe(crowdLayers[2].fullCount);
     expect(crowdLayers[3].syncLayer).toBe(2);
@@ -166,16 +166,23 @@ describe("Cart Rave coliseum bowl, masts & reactive crowd (RAVE-GFX-BOWL-1)", ()
       expect(face.getArea()).toBeGreaterThan(0);
     }
 
-    // The other layers retain their shared box corners and winding.
-    expect(crowdLayers.map(({ mesh }) => mesh.geometry.attributes.position.count))
-      .toEqual([122, 8, 8, 16]);
-    for (const [index, size] of [[1, [0.45, 1.35, 0.3]], [2, [0.35, 1.3, 0.25]]]) {
-      const reference = new THREE.BoxGeometry(...size);
-      const positions = (geo) => Array.from(geo.index.array, (i) => (
-        new THREE.Vector3().fromBufferAttribute(geo.attributes.position, i).toArray()
-      ));
-      expect(positions(crowdLayers[index].mesh.geometry)).toEqual(positions(reference));
-      reference.dispose();
+    // Compact fans keep the old 12-triangle cost and vertical seat bounds.
+    expect(crowdLayers.map(({mesh})=>mesh.geometry.attributes.position.count))
+      .toEqual([122,16,16,16]);
+    for (const [index, width, height] of [[1,.98,1.35],[2,.88,1.3]]) {
+      const {geometry,material} = crowdLayers[index].mesh;
+      expect(material.side).toBe(THREE.DoubleSide);
+      expect(geometry.index.count).toBe(36);
+      const size = geometry.boundingBox.getSize(new THREE.Vector3());
+      expect(size.x).toBeCloseTo(width);
+      expect(size.y).toBeCloseTo(height);
+      expect(size.z).toBeCloseTo(1.24);
+      const pts = Array.from(geometry.index.array, i =>
+        new THREE.Vector3().fromBufferAttribute(geometry.attributes.position,i));
+      for(let i=0;i<pts.length;i+=3){
+        expect(new THREE.Triangle(pts[i],pts[i+1],pts[i+2]).getArea()).toBeGreaterThan(0);
+      }
+      expect(pts.filter(p=>p.y<-.5)).toHaveLength(4);
     }
 
     // * Budget scaling keeps paired layers locked in count.

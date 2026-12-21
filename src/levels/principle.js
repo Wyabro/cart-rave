@@ -28,10 +28,10 @@ export function createBayScene(canvas,context,pass,scene=null){
     m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m;
   }
   const motion=(scene?.direct??directPrinciple)(context.steady||context.reducedMotion);
-  const road=scene?.name==="road";
+  const road=scene?.name==="road",lift=scene?.name==="lift";
   const cast={},outfits=looks(context.imitation);
   for(const [id,look] of Object.entries(outfits)){
-    if(road?id==="gary":scene&&(id==="kevin"||id==="karen"))continue;
+    if(road||lift?id==="gary":scene&&(id==="kevin"||id==="karen"))continue;
     const base=group(world),body=group(base,0,1);
     cast[id]={base,body};
     if(pass===1){
@@ -42,8 +42,8 @@ export function createBayScene(canvas,context,pass,scene=null){
     }
   }
   const kit={world,own,group,box,cast,pass,signal:abort.signal,award:!!scene};
-  const bay=road?scene.build(kit):buildProduceBay(kit);
-  const staging=road?bay:scene?.build(kit);
+  const bay=road||lift?scene.build(kit):buildProduceBay(kit);
+  const staging=road||lift?bay:scene?.build(kit);
   const mug=group(cast.wayne.body,road?.746:.876,-.125,-1.045);
   const {coffee,straw}=buildMug(mug,own,box,group);
   coffee.visible=false;
@@ -109,7 +109,7 @@ export function createBayScene(canvas,context,pass,scene=null){
       actor.body.rotation.x=-pitch;
       actor.base.visible=!!staging||!(id==="gary"&&(s.id==="dennis"||s.t>=17.55&&s.t<18.32));
       actor.apply?.(staging?staging.acting(id,s):{travel:id==="gary"?x+6.55:0,glance:id==="gary"?s.eyes:id==="kevin"?s.look:0},
-        shot?.line?.split("_")[1]===id.toUpperCase()?Math.min(1,.45*Math.sqrt(energy)):0);
+        shot?.line?.split("_")[lift?0:1]===id.toUpperCase()?Math.min(1,.45*Math.sqrt(energy)):0);
     }
     straw.rotation.z=.08*s.sip;
     rim.intensity=pass>=3?25*s.light:0;
@@ -155,7 +155,7 @@ export function createBayScene(canvas,context,pass,scene=null){
     const duration=(scene?.beats??principleBeats).find(b=>b.id===shot.id).duration;
     renderAt(shot.startSec+Math.min(t,duration-.00001),shot,t);
   },dispose(){
-    abort.abort();motion.dispose();
+    abort.abort();motion.dispose();staging?.dispose?.();
     for(const a of Object.values(cast))a.dispose?.();
     for(const r of resources)r.dispose();
     // The exporter can reuse this canvas for a second stage after an additive glass pass.
