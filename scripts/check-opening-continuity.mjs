@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const expression=process.argv.includes("--expression");
 const principle=process.argv.includes("--principle");
 const award=process.argv.includes("--award");
-const dir=award?".diag-captures/cine-ch1-s4-employee-of-the-month/pass-07/":principle?".diag-captures/cine-ch1-s3-the-third-principle/revision-3/pass-07/":expression?".diag-captures/cine-ch1-s2-personal-expression/revision-3/pass-07/":".diag-captures/cine-ch1-s1-another-day-at-work/pass-08/";
+const dir=award?".diag-captures/cine-ch1-s4-employee-of-the-month/revision-2/pass-07/":principle?".diag-captures/cine-ch1-s3-the-third-principle/revision-4/pass-07/":expression?".diag-captures/cine-ch1-s2-personal-expression/revision-4/pass-07/":".diag-captures/cine-ch1-s1-another-day-at-work/focus/pass-08/";
 await mkdir(dir,{recursive:true});
 const config={outDir:".diag-captures/opening-gate-preview"};
 await build({build:config,logLevel:"error"});

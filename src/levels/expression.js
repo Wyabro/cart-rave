@@ -1,3 +1,4 @@
+import {createLens} from "./cinematicLens.js";
 import {buildMug} from "./expressionMug.js";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 import {furnish} from "./expressionRoom.js";
@@ -18,6 +19,7 @@ export function createExpression(canvas,context={},pass=8){
   const controller=new AbortController();
   const resources=new Set();
   function own(item){ resources.add(item);return item; }
+  const lens=pass>=5?own(createLens(renderer,"expression")):null;
   function group(parent,x=0,y=0,z=0){
     const node=new T.Group();
     node.position.set(x,y,z);parent.add(node);return node;
@@ -157,7 +159,7 @@ export function createExpression(canvas,context={},pass=8){
     camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
     camera.updateProjectionMatrix();camera.position.set(x,y,z);camera.lookAt(a,b,c);
     wall.visible=z>-4.7;
-    renderer.render(world,camera);
+    if(lens)lens.draw(world,camera,s);else renderer.render(world,camera);
     let clearance;
     if(pass===6){
       const bounds=new T.Box3();

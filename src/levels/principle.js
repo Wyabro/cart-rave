@@ -1,3 +1,4 @@
+import {createLens} from "./cinematicLens.js";
 import * as T from "three";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 import {looks} from "../ui/cupLooks.js";
@@ -17,6 +18,7 @@ export function createBayScene(canvas,context,pass,award=null){
   const abort=new AbortController(),resources=new Set();
   function own(obj){resources.add(obj);return obj;}
   const cube=own(new T.BoxGeometry());
+  const lens=pass>=5?own(createLens(renderer,award?"award":"principle")):null;
   function group(parent,x=0,y=0,z=0){
     const o=new T.Group();
     o.position.set(x,y,z);parent.add(o);return o;
@@ -117,7 +119,7 @@ export function createBayScene(canvas,context,pass,award=null){
     camera.aspect=w/h;
     camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
     camera.updateProjectionMatrix();camera.position.set(x,y,z);camera.lookAt(a,b,d);
-    if(review?.focus && s.t>=4 && s.t<5.19)review.focus(renderer,camera,s);
+    if(lens)lens.draw(world,camera,s);
     else renderer.render(world,camera);
     let clearance=Infinity;
     if(pass===6){

@@ -1,0 +1,42 @@
+import {it,expect} from "vitest";
+import {focusMark} from "../../src/levels/cinematicLens.js";
+import {sampleMotion} from "../../src/ui/cupOpeningShots.js";
+import {frameOpening} from "../../src/levels/opening-camera.js";
+import {directAward} from "../../src/ui/awardShots.js";
+import {directPrinciple} from "../../src/ui/principleShots.js";
+import {choreography} from "../../src/ui/expressionShots.js";
+
+it.each([true,false])("has valid optical marks in each scene, steady %s",steady=>{
+  const stages=[
+    ["opening",75,{renderAt(t){const s=sampleMotion(t);frameOpening(s,steady);return s;},dispose(){}}],
+    ["expression",20,choreography({steady})],
+    ["principle",20,directPrinciple(steady)],
+    ["award",12,directAward(steady)]
+  ];
+  for(const [name,length,stage] of stages){
+    let focused=0;
+    for(let frame=0;frame<length*30;frame++){
+      const state=stage.renderAt(frame/30);
+      const mark=focusMark(name,state);
+      if(name==="opening"&&state.beat.set==="tape")expect(mark).toBeNull();
+      if(!mark)continue;
+      expect(mark.every(n=>Number.isFinite(n)&&n>0)).toBe(true);
+      expect(mark[0]).toBeGreaterThan(mark[1]);
+      focused++;
+    }
+    expect(focused).toBeGreaterThan(30);
+    expect(focused).toBeLessThan(length*30);
+    stage.dispose();
+  }
+});
+
+it("pulls focus past the player and leaves the award print sharp",()=>{
+  const stage=directAward();
+  const mark=t=>focusMark("award",stage.renderAt(t));
+  const end=mark(5.1);
+  expect(mark(4)[0]).toBeLessThan(end[0]);
+  expect(mark(5.1)).toEqual(end);
+  expect(mark(6.4)[1]).toBeLessThan(.4);
+  expect(mark(9.55)).toBeNull();
+  stage.dispose();
+});

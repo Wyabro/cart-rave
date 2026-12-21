@@ -5,7 +5,7 @@ import {mkdir,writeFile} from "node:fs/promises";
 import {build,preview} from "vite";
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
-const dir=".diag-captures/cine-ch1-s1-another-day-at-work/pass-08/";
+const dir=".diag-captures/cine-ch1-s1-another-day-at-work/focus/pass-08/";
 await mkdir(dir,{recursive:true});
 const config={outDir:".diag-captures/opening-export"};
 if(!process.argv.includes("--encode-only")){

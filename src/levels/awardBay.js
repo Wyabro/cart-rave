@@ -1,6 +1,5 @@
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 import {awardPortrait,awardGlass} from "./awardPortrait.js";
-import {BokehPass} from "three/addons/postprocessing/BokehPass.js";
 import {lettering} from "./produceProps.js";
 import * as T from "three";
 import {createBayScene} from "./principle.js";
@@ -63,20 +62,44 @@ function build({world,own,group,box,cast,pass}){
   drum(rig,-1.425,1.22,-.729,.046,.864,brass);
   const carriage=group(rig,-1.425,1.15,-.729);
   drum(carriage,0,0,0,.084,.157,navy);
-  const roller=group(carriage,0,0,-.433);
-  drum(carriage,0,0,-.18,.037,.36,brass).rotation.x=Math.PI/2;
-  const wool=box(roller,0,0,0,1,1,1,0xffedcb,own(new T.CylinderGeometry(.12,.12,.34,32)));
-  wool.rotation.x=Math.PI/2;
-  for(const end of [-1,1]){
-    drum(roller,0,0,.17*end,.091,.024,navy).rotation.x=Math.PI/2;
-    drum(roller,0,0,.187*end,.064,.017,brass).rotation.x=Math.PI/2;
+  // The fork is fixed to the carriage. Only the padded sleeve turns.
+  const fork=group(carriage,0,0,-.463);
+  const roller=group(fork);
+  drum(roller,0,0,0,.13,.294,cream);
+  if(pass>=2){
+    for(const side of [-1,1]){
+      rounded(fork,0,side*.192,.221,.055,.045,.51,.02,navy);
+      drum(fork,0,side*.19,0,.049,.062,brass);
+      drum(roller,0,side*.151,0,.112,.023,0x16939a);
+      drum(roller,0,side*.169,0,.065,.015,brass);
+      drum(fork,0,side*.226,0,.024,.012,black);
+    }
+    rounded(fork,0,0,.463,.085,.39,.085,.024,navy);
+    drum(fork,0,0,0,.031,.406,black);
   }
-  for(let i=0;i<24;i++){
-    const a=i*Math.PI/12;
-    const tuft=drum(roller,.108*Math.sin(a),.108*Math.cos(a),0,.017,.333,i%6===0?0x42abae:cream);
-    tuft.rotation.x=Math.PI/2;
+  if(pass>=3){
+    // Dense short tufts break the silhouette. The colored rows spiral around
+    // the sleeve so they travel across the visible face as the axle turns.
+    const count=6200;
+    const pile=own(new T.InstancedMesh(own(new T.CylinderGeometry(.003,.005,.015,5)),
+      own(new T.MeshStandardMaterial({roughness:1})),count));
+    const tuft=new T.Object3D(),color=new T.Color();
+    for(let i=0;i<count;i++){
+      const a=i*2.39996323,y=.294*((i+.5)/count-.5);
+      tuft.position.set(.13*Math.sin(a),y,.13*Math.cos(a));
+      tuft.rotation.set(Math.PI/2,a,.11*Math.sin(i),"YXZ");
+      tuft.scale.y=.83+.31*Math.sin(17*i);
+      tuft.updateMatrix();
+      pile.setMatrixAt(i,tuft.matrix);
+      const stripe=Math.cos(3*a-22*y)>.79;
+      color.setHex(stripe?0x159a9e:0xfff3d9).multiplyScalar(.93+.12*Math.sin(i*3.7));
+      pile.setColorAt(i,color);
+    }
+    roller.add(pile);
+    for(const y of [-.173,.173]){
+      drum(fork,0,y,.463,.064,.026,brass);
+    }
   }
-  rounded(roller,0,0,-.199,.096,.019,.014,.006,navy);
   const light=new T.SpotLight(0x168fff,0,6,.37,.76);
   light.position.set(-1.2,2.9,3.45);
   world.add(light,light.target);
@@ -101,26 +124,9 @@ function build({world,own,group,box,cast,pass}){
       page.material.map=map;
     }
   }
-  let blur,buffer;
   return {
     portrait(renderer){
       if(pass>=4)awardPortrait({frame,cast,rig,mount,own,renderer});
-    },
-    focus(renderer,camera,s){
-      if(pass<5)return renderer.render(world,camera);
-      if(!blur){
-        blur=own(new BokehPass(world,camera,{focus:2,aperture:.009,maxblur:.012}));
-        blur.renderToScreen=true;
-        blur.materialBokeh.fragmentShader=blur.materialBokeh.fragmentShader.replace("gl_FragColor.a = 1.0;","gl_FragColor.a = 1.0;\n#include <colorspace_fragment>");
-        buffer=own(new T.WebGLRenderTarget(1,1,{samples:4}));
-      }
-      const {width,height}=renderer.domElement;
-      buffer.setSize(width,height);blur.setSize(width,height);
-      blur.uniforms.focus.value=1.45+.66*s.focus;
-      blur.uniforms.aperture.value=.009*Math.min(1,(5.19-s.t)/.3);
-      renderer.setRenderTarget(buffer);
-      renderer.render(world,camera);
-      blur.render(renderer,null,buffer);
     },
     poses:s=>({
       gary:[0,-s.back,Math.PI,.045+s.read*.089],
@@ -130,11 +136,11 @@ function build({world,own,group,box,cast,pass}){
     acting:(id,s)=>({travel:id==="gary"?-s.back:0,glance:id==="player"?.45*s.follow:id==="gary"?-.26*s.read:.35*s.react}),
     pose(s,rim){
       if(glass)glass.offset.x=.89-1.78*s.shine;
-      carriage.position.y=1.135+.39*s.stroke;
-      roller.position.x=-.028*(2*s.stroke-1)**2;
+      carriage.position.y=1.196+.255*s.stroke;
+      fork.position.x=-.019-.018*s.stroke;
       rig.position.x=-.15*Math.min(1,s.back*6);
 
-      roller.rotation.z=s.turn;
+      roller.rotation.y=s.turn;
       rim.position.set(-2.6+3.8*s.sweep,1.9,2.85);
       rim.color.setHex(0x178fff);
       light.target.position.set(-2.7+3*s.sweep,1.14,2.06);

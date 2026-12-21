@@ -1,0 +1,104 @@
+import * as T from "three";
+import {FullScreenQuad} from "three/addons/postprocessing/Pass.js";
+
+// Focus distance, half-width of the sharp band, maximum radius at 720p.
+// Hard cuts change marks immediately. Keep diagrams and two-carts-in-focus shots legible.
+export function focusMark(scene,s){
+  const t=s.t;
+  if(scene==="opening"){
+    const distance=Math.hypot(...s.eye.map((v,i)=>v-s.target[i]));
+    if(s.paperCut||t>=5&&t<8.5)return [distance,.55,3.2];
+    if(s.reaction||t>=45.9&&t<50.67||t>=53.6&&t<55)return [distance,1.2,4];
+    if(t>=13.5&&t<15||t>=68.92&&t<72)return [distance,1.1,3.6];
+    return null;
+  }
+  if(scene==="expression"){
+    if(t>=3&&t<5.52)return [4.08,1.07,4.6];
+    if(t>=10&&t<14)return [5.1-.83*s.dolly,1.33,5.5];
+    if(t>=14&&t<18)return [4.06,1.26,5.8];
+    return t>=18.78?[2.2,.52,5]:null;
+  }
+  if(scene==="principle"){
+    if(t>=7.38&&t<9)return [1.61,.78,4];
+    if(t>=9&&t<14.52)return [.77,.54,4.6];
+    if(t>=15&&t<17||t>=17.55&&t<18.32)return [1.56,.34,4];
+    return t>=18.32?[1.35,.79,4.2]:null;
+  }
+  if(t<2.12)return [3.5,1.08,4];
+  if(t<4)return [2.4,.82,4.6];
+  if(t<5.19)return [1.56+.55*s.focus,.27,7];
+  if(t<6.04)return [1.46,.63,4.5];
+  if(t<7.57)return [1.35,.31,6];
+  if(t<8.56)return [1.78,.79,4.8];
+  return null;
+}
+
+// Reuse resolved depth from the color draw. No second scene traversal or depth prepass.
+export function createLens(renderer,scene){
+  let target,quad,material;
+  function draw(world,camera,s,height=renderer.domElement.height){
+    const mark=focusMark(scene,s);
+    const width=renderer.domElement.width;
+    if(!mark||width*height>3840*2160){
+      renderer.render(world,camera);
+      return;
+    }
+    if(!target){
+      target=new T.WebGLRenderTarget(width,height,{
+        internalFormat:"RGBA8",colorSpace:renderer.outputColorSpace,samples:width*height>2304000?2:4,
+        depthTexture:new T.DepthTexture(width,height),
+      });
+      // Three's display-target path applies per-material tone mapping and sRGB
+      // before blending, as the canvas does. Keep those bytes in RGBA8.
+      target.isXRRenderTarget=true;
+      material=new T.ShaderMaterial({
+        toneMapped:false,
+        depthWrite:false,depthTest:false,
+        uniforms:{
+          picture:{value:target.texture},depthMap:{value:target.depthTexture},
+          mark:{value:new T.Vector3()},clip:{value:new T.Vector2(camera.near,camera.far)},
+          pixel:{value:new T.Vector2()},
+        },
+        vertexShader:`varying vec2 point;
+          void main(){point=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+        fragmentShader:`
+          varying vec2 point;
+          uniform sampler2D picture,depthMap;
+          uniform vec2 clip,pixel;
+          uniform vec3 mark;
+          float distanceAt(vec2 p){
+            float z=texture2D(depthMap,p).r;
+            return clip.x*clip.y/(clip.y-z*(clip.y-clip.x));
+          }
+          void main(){
+            float d=distanceAt(point);
+            float defocus=max(0.,abs(d-mark.x)-mark.y);
+            float radius=mark.z*smoothstep(0.,1.,1.75*defocus/max(d,.5));
+            vec3 color=texture2D(picture,point).rgb;
+            if(radius>.35){
+              float weight=1.;
+              vec2 dir=vec2(1.,0.);
+              for(int i=0;i<12;i++){
+                dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+                vec2 uv=point+dir*sqrt((float(i)+.5)/12.)*pixel*radius;
+                // Reject sharp foreground samples across a background silhouette.
+                float w=smoothstep(.72,.94,distanceAt(uv)/d);
+                color+=texture2D(picture,uv).rgb*w;
+                weight+=w;
+              }
+              color/=weight;
+            }
+            gl_FragColor=vec4(color,1.);
+          }`,
+      });
+      quad=new FullScreenQuad(material);
+    }
+    target.setSize(width,height);
+    material.uniforms.pixel.value.set(height/720/width,1/720);
+    material.uniforms.mark.value.fromArray(mark);
+    renderer.setRenderTarget(target);
+    try{renderer.render(world,camera);}finally{renderer.setRenderTarget(null);}
+    quad.render(renderer);
+  }
+  return {draw,dispose(){target?.dispose();material?.dispose();quad?.dispose();}};
+}

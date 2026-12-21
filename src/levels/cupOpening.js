@@ -1,3 +1,4 @@
+import {createLens} from "./cinematicLens.js";
 // The room and employee stay live. Only the two portions of the training
 // tape use video. The director owns elapsed time and the separate sound mix.
 import * as T from "three";
@@ -91,6 +92,7 @@ function tapePlayer(canvas,{reducedMotion,flashes,lines}){
 export function createOpeningStage(canvas,context){
   const renderer=new T.WebGLRenderer({canvas,antialias:true});
   const world=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.04,60);
+  const lens=createLens(renderer,"opening");
   const lighting=createLighting(),geometry=new T.BoxGeometry();
   const finish=createFinish(720,{reducedMotion:context.reducedMotion,impactFlashesEnabled:context.flashes});
   const tape=tapePlayer(canvas,context);
@@ -131,7 +133,7 @@ export function createOpeningStage(canvas,context){
     });
     lighting.apply(world,s,renderer,tube);
     finish.prepare(world,s,renderer);
-    renderer.render(world,camera);
+    lens.draw(world,camera,s,viewport);
   }
   return {
     ready,pause:tape.pause,renderAt,
@@ -144,7 +146,7 @@ export function createOpeningStage(canvas,context){
       if(closed)return;
       closed=true;
       controller.abort();
-      tape.dispose();world.clear();actor?.dispose();surfaces?.dispose();
+      lens.dispose();tape.dispose();world.clear();actor?.dispose();surfaces?.dispose();
       finish.dispose();lighting.dispose();geometry.dispose();
       renderer.dispose();renderer.forceContextLoss();
     }

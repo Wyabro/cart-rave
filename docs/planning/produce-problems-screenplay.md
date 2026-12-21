@@ -118,6 +118,26 @@ Use `node scripts/expression.mjs 8 --award` for the review cuts. Replace 8 with 
 7. Check first play, replay, three skips, visibility changes and graphics loss. Replay returns focus to the same entry and preserves both saves.
 8. Three 360-frame exports at 1280×720 and 30 fps. Temporary voices and synthesized effects. Codex self-review only. Wyatt and independent review remain open.
 
+### Scene 4 revision 2
+
+Gary now buffs Dennis with a vertical roller. A fixed fork holds both ends of the spindle. Short cream fibers and teal spirals show the sleeve turning. The carriage follows the peel. Check the first focus shift at 4.36 seconds and the side view at 6.5 seconds. Keep the dialogue, reaction, rollback and photo reveal on their original marks.
+
+The new Scene 4 captures are in `.diag-captures/cine-ch1-s4-employee-of-the-month/revision-2/`. See Passes 01–05 for blockout, forms, detail, paint and focus. Pass 06 checks camera clearance, tie poses, subtitles and reverse seeks. Pass 07 checks campaign behavior. Pass 08 includes the three cuts and `before-after.png`.
+
+The [shared WebGL lens](../../src/levels/cinematicLens.js) uses one color and depth render and a depth-aware filter on selected shots. The opening keeps the original training inserts. Use `node scripts/export-opening.mjs` for the opening and `node scripts/expression.mjs 8` for Scene 2. Add `--principle` for Scene 3 or `--award` for Scene 4. The new opening captures use `focus/pass-08/`. Scenes 2 and 3 use `revision-4/pass-08/`.
+
+The [three-cinematic-dof add-on](https://github.com/kajukabla/three-cinematic-dof) requires the WebGPU renderer and TSL. This project uses WebGL for the four stages. No dependency was added. The display target uses Three’s display color path to preserve the opening grade. Recheck the brochure and printer glass when changing Three.js. Above 3840 × 2160 pixels the filter skips the extra target.
+
+Codex self-review used Chrome WebGL2 on an RTX 4090. The table gives median milliseconds per frame at 4.36 seconds with the same roller and camera. Each condition used six alternating batches of 12 frames after warmup, with one pixel read at the end of each batch. These timings cover the stage render. They exclude arena loading and display refresh. The previous filter is Scene 4’s BokehPass. The linked add-on was not benchmarked.
+
+| Resolution | No blur | Previous filter | Shared filter |
+|---|---:|---:|---:|
+| 1280 × 720 | 1.07 | 1.83 | 1.12 |
+| 1920 × 1080 | 1.30 | 1.98 | 1.28 |
+| 3840 × 2160 | 1.51 | 2.30 | 1.81 |
+
+See `.diag-captures/lens-study/<width>/timings.json` for the local measurements and `.diag-captures/lens-study/scenes.png` for review frames. Small differences can come from measurement noise. Other GPUs and independent visual review remain open.
+
 ## Scene 5 · On the Road
 
 **13 seconds · Cart Rave · Checkout Rush.** Before Match 3. Corporate needs employees to cover the checkout rush. A delivery truck is already heading there.
