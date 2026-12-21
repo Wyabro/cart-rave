@@ -28,6 +28,7 @@ import * as Effects from "../effects.js";
 import * as GroceryPool from "../effects/groceryPool.js";
 import { initBasketSpillPool, prefetchBasketModels } from "../effects/basketVisuals.js";
 import { loadPlayerCustomization } from "../carts/customization.js";
+import { settingsStore } from "../stores/settingsStore.js";
 import * as AudioManager from "../audioManager.js";
 import * as ArenaAmbience from "../ambience/arenaAmbience.js";
 import * as CameraMod from "../camera.js";
@@ -257,13 +258,16 @@ export function createLevelOrchestration(deps) {
     return raveShellInitialized && levelUsesRaveExtras() && getQualityKnobs().crowdAnimate;
   }
 
+  const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
   function tickRaveDressing(timeMs) {
-    Effects.updateStageLights(timeMs);
-    Effects.updateCrowd(timeMs);
-    Effects.updateStageLed(timeMs);
+    const sync = reducedMotion?.matches || settingsStore.getState().impactFlashesEnabled === false
+      ? null : AudioManager.getRaveMusicFrame();
+    Effects.updateStageLights(timeMs, sync);
+    Effects.updateCrowd(timeMs, sync);
+    Effects.updateStageLed(timeMs, sync);
     if (raveJuiceInitialized) {
-      Effects.updateLasers(timeMs);
-      Effects.updateBillboard(timeMs);
+      Effects.updateLasers(timeMs, sync);
+      Effects.updateBillboard(timeMs, sync);
     }
   }
 

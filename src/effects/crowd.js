@@ -2135,7 +2135,7 @@ const _crowdReactiveColor = new THREE.Color();
  * Animates crowd searchlights, point lights, glow ring, and instanced cart wiggle/bounce.
  * @param {number} nowMs Current time (ms).
  */
-export function updateCrowd(nowMs) {
+export function updateCrowd(nowMs, sync = null) {
   const reactive = sampleArenaReactive(nowMs);
   const koT = reactive.koT;
 
@@ -2226,8 +2226,8 @@ export function updateCrowd(nowMs) {
     const koBounceMul = 1 + koT * 0.65;
     // * The bounce rides the vertex shader, so the only per-frame cost of a tempo-locked
     // * crowd is these two writes — see attachCrowdBeatBounce.
-    crowdBeatPhase.value = beatPhase(nowMs);
-    crowdBeatAmp.value = koBounceMul;
+    crowdBeatPhase.value = sync?.phase ?? beatPhase(nowMs);
+    crowdBeatAmp.value = koBounceMul * (sync ? 0.5 + 0.65 * sync.low : 1);
     // * Round-robin a batch across each layer so multi-mesh crowds stay lively
     // * without rewriting every instance every frame. Paired prop layers (syncLayer)
     // * copy their host layer's exact mutated slice so glowsticks stay locked to the basket.

@@ -206,7 +206,7 @@ export function updateBillboardMatch(running, suddenDeath) {
   bbTex.needsUpdate = true;
 }
 
-function paintBillboardCanvas(ctx, nowMs) {
+function paintBillboardCanvas(ctx, nowMs, sync = null) {
   if (reducedMotion?.matches || settingsStore.getState().impactFlashesEnabled === false) nowMs = 0;
   const t = (Math.sin(nowMs * 0.003) + 1) / 2;
   const r = Math.round(255 * (1 - t));
@@ -235,8 +235,8 @@ function paintBillboardCanvas(ctx, nowMs) {
   const kick = beatPulse(nowMs, 2);
   const answer = offbeatPulse(nowMs, 2);
   for (let b = 0; b < 3; b += 1) {
-    const hL = 10 + Math.round((b === 1 ? answer : kick) * (34 - b * 4));
-    const hR = 10 + Math.round((b === 1 ? kick : answer) * (26 + b * 4));
+    const hL = sync ? 5 + Math.round(42 * sync.meters[b]) : 10 + Math.round((b === 1 ? answer : kick) * (34 - b * 4));
+    const hR = sync ? 5 + Math.round(42 * sync.meters[3 + b]) : 10 + Math.round((b === 1 ? kick : answer) * (26 + b * 4));
     ctx.fillStyle = b === 1 ? "#ff2bd6" : "#22e6ff";
     ctx.fillRect(10 + b * 6, 56 - hL, 4, hL);
     ctx.fillRect(242 - b * 6, 56 - hR, 4, hR);
@@ -563,12 +563,12 @@ export function initBillboard(scene) {
  * Animates billboard text glow, live stereo EQ bars, and scanline UV scroll.
  * @param {number} nowMs Current time (ms).
  */
-export function updateBillboard(nowMs) {
+export function updateBillboard(nowMs, sync = null) {
   if (!bbSmallCtx || !bbTex || !slTex || (billboardGroup && !billboardGroup.visible)) return;
 
-  if (nowMs - bbLastRedraw > 100) {
+  if (nowMs - bbLastRedraw > (sync ? 1000 / 24 : 100)) {
     bbLastRedraw = nowMs;
-    paintBillboardCanvas(bbSmallCtx, nowMs);
+    paintBillboardCanvas(bbSmallCtx, nowMs, sync);
     bbTex.needsUpdate = true;
   }
   slTex.offset.y = (nowMs * 0.0005) % 1;
