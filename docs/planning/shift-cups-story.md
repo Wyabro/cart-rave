@@ -79,7 +79,7 @@ Greg, Rusty, DJ Steve and Doris still need voice direction. See the [existing lo
 3. **35–55 seconds.** Print a performance review. Condition acceptable. Performance satisfactory. Attitude satisfactory. **SCHEDULED FOR RECYCLING.** The player looks back at the printer. It prints **THANK YOU FOR YOUR SERVICE.**
 4. **55–75 seconds.** A television promises the Cart Clash Cup winner permanent exemption from recycling. The player looks from the brochure to the registration button. Hold. The player presses it. **THE CART CLASH CUP.** Let the audience see the choice.
 
-**[First meeting · Personal Expression](produce-problems-break-room.md).** Enter the permanent break room during an argument. Karen says, “You cannot just keep changing your registered appearance.” Kevin answers, “It's called personal expression.” He notices the player. Studies the paint. Karen inspects the doorway. Kevin ignores her and matches the paint. Wayne keeps drinking his coffee.
+**[First meeting · Personal Expression](produce-problems-break-room.md).** Enter the permanent break room during an argument. Karen says, “Kevin, that’s your third paint job this week.” Kevin answers, “It's called personal expression.” He notices the player. Studies the paint. Karen inspects the doorway. Kevin already has the player’s paint. He copies the player’s tilt. Wayne keeps drinking his coffee.
 
 **Keep the matching paint joke.** “I've had this color since I saw you with it.” Save “That's identity theft.” for the accusation if the first gag and the later challenge are separate. Use the player's actual color, including after a menu change. The older reflection scene still works for glasses. Kevin copies the angle, moves half a wheel closer and insists, “We have completely different styles.”
 

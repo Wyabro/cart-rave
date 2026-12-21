@@ -6,7 +6,7 @@
 
 **00:00–00:03 · Inside the break room.** Start on the other side of the door as the cassette ejects. Karen and Kevin are nose to nose. Karen has a stack of appearance forms clipped to her handle. Every sheet has the same employee photo in a different color. Behind them, Wayne drinks through a short straw from a mug clipped to his basket.
 
-> **Karen** “You cannot just keep changing your registered appearance.”
+> **Karen** “Kevin, that’s your third paint job this week.”
 
 **00:03–00:05 · Kevin’s defense.** Stay on Kevin. He leans forward, absolutely certain he has won this argument.
 
@@ -42,7 +42,7 @@ Use the quoted dialogue above as exact subtitles. Record five separate takes. Th
 
 | Recording ID | Window | Direction |
 |---|---|---|
-| BR_KAREN_01 | 00:00–00:03 | Already in the middle of a familiar argument. Stress “keep.” |
+| BR_KAREN_01 | 00:00–00:03 | Already in the middle of a familiar argument. Stress “third.” |
 | BR_KEVIN_01 | 00:03–00:05 | Proud, almost rehearsed. Finish just as the paint appears. |
 | BR_KAREN_02 | 00:08–00:10 | State a routine violation. She has not said hello. |
 | BR_KAREN_03 | 00:12–00:13 | One quiet attempt to get his attention. |

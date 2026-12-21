@@ -1,7 +1,7 @@
 import {gsap} from "gsap";
 
 export const lines = {
-  BR_KAREN_01: "You cannot just keep changing your registered appearance.",
+  BR_KAREN_01: "Kevin, that’s your third paint job this week.",
   BR_KEVIN_01: "It’s called personal expression.",
   BR_KAREN_02: "You’re parked in a doorway.",
   BR_KAREN_03: "Kevin?",
