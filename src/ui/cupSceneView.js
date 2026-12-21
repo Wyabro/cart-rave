@@ -1,3 +1,4 @@
+import {createRoad} from "../levels/roadBay.js";
 import {createAward} from "../levels/awardBay.js";
 import {createPrinciple} from "../levels/principle.js";
 import { gsap } from "gsap";
@@ -104,6 +105,7 @@ function makeActor(scene, id, cart, look, context, phase, spot) {
 }
 
 export function createCupSceneView(canvas, scene, context) {
+  if(scene==="road")return createRoad(canvas,context);
   if(scene==="award")return createAward(canvas,context);
   if(scene==="principle")return createPrinciple(canvas,context);
   if(scene==="expression")return createExpression(canvas,context);

@@ -1,6 +1,6 @@
 # Produce Problems · Chapter 1 screenplay
 
-**First draft for staging.** Scene 3 combines Wyatt’s four choices. Keep Wayne’s retirement exchange and Gary’s apology to Dennis. Later scenes use the [workshop decisions](shift-cups-story.md#1--produce-problems). New lines and camera directions are proposals. The first four scenes and the freight elevator have playable cuts.
+**First draft for staging.** Scene 3 combines Wyatt’s four choices. Keep Wayne’s retirement exchange and Gary’s apology to Dennis. Later scenes use the [workshop decisions](shift-cups-story.md#1--produce-problems). New lines and camera directions are proposals. The first five scenes and the freight elevator have playable cuts.
 
 1. [Another Day at Work](produce-problems-opening.md) · 75 s. The brochure, training tape, recycling notice and registration.
 2. [Personal Expression](produce-problems-break-room.md) · 20 s. Karen inspects the doorway while Kevin already has the player's color and Wayne finishes his coffee.
@@ -149,6 +149,25 @@ See `.diag-captures/lens-study/<width>/timings.json` for the local measurements 
 **04–09 s.** The truck tips as the last cart boards. One can rolls out from under Kevin. Wayne's scanner chirps as the can passes. His tally flips from 46 to 47.
 
 **09–13 s.** Wayne ticks the last box. Kevin tries to look relieved and innocent at the same time. The door closes on them. Match the scanner chirp to the first beat of Cart Rave. Open on the checkout lanes.
+
+### Scene 5 local cut
+
+The first trip to Match 3 plays the 13-second truck scene. Retries keep the 1.6-second arrival. Finish Match 3 to unlock On the Road in Break Room → Cinematics under the existing ID `travel-2`. Replay does not start a match or write a result.
+
+| Pass | Self-review and evidence |
+|---|---|
+| 01 | Blocked the truck, four parking positions, ramp and scanner. Checked direct and reverse seeks. |
+| 02 | Checked Kevin boarding, the suspension dip and the rolling can in silent clay. |
+| 03 | Checked the lit clay silhouettes and floor contact under the can. |
+| 04 | Used the live cast, basket soup, packed boxes and Wayne’s mug. Checked the manifest and count with wardrobe and name variants. |
+| 05 | Set focus for the wheel insert, rolling can and faces. Restricted the scan beam to the crossing. Checked the steady camera. |
+| 06 | Sampled the camera at 30 fps and checked subtitle bounds at three sizes. |
+| 07 | Checked entry, three skips, resume, context loss and completion. Checked Cinematics playback and return. |
+| 08 | Mixed temporary Wayne dialogue and effects. Exported three 390-frame cuts at 1280×720. Reviewed sampled frames and audio. |
+
+The can crosses the reader at 7.50 s. The number changes at 7.66 s and Wayne checks Kevin off after 9 s. The shutter closes before the checkout insert at 12.25 s. A second chirp lands on a short music cue within the cut. Arena music starts separately.
+
+Local evidence lives in `.diag-captures/cine-ch1-s5-on-the-road/pass-01/` through `pass-08/`. Use `node scripts/expression.mjs 8 --road` for delivery and `node scripts/check-opening-continuity.mjs --road` for campaign checks.
 
 ### Identity Theft
 

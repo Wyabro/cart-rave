@@ -68,7 +68,7 @@ export async function exportCut(p,dir,seconds=20){
     const muted=name==="muted-gag";
     if(name==="reduced-motion")await p.evaluate(async()=>{
       stage.dispose();
-      window.stage=makeStage(canvas,{reducedMotion:true,steady:true,flashes:false});
+      window.stage=makeStage(canvas,{reducedMotion:true,steady:true,flashes:false,...(scene==="road"?{imitation:1}:{})});
       await stage.ready;
     });
     const enc=spawn("ffmpeg",["-loglevel","error","-y","-f","image2pipe","-framerate","30","-i","-",

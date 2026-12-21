@@ -10,6 +10,8 @@
 
 **Match 2.** Replace the temporary Microsoft David Desktop takes for `PP04_GARY_01` and `PP04_GARY_02` before release. Keep the recording IDs. Leave space for the player to straighten between sentences. Time “Thursday” to Wayne’s reaction. The roller, suspension, wheel sounds and award chime use Web Audio.
 
+**Match 3.** Replace the temporary Microsoft David Desktop take for Wayne (`PP05_WAYNE_01`) before release. Keep the lower pitch and matter-of-fact delivery. The basket rattle, scanner chirp and checkout music cue use Web Audio. Leave the count change free of dialogue.
+
 **Match 2 through the chapter ending.** See the [screenplay recording sheet](produce-problems-screenplay.md#recording-sheet) for proposed takes and returning lines.
 
 **Local prototype. Every voice and music cue below is temporary.** The 19 spoken takes use offline Windows System.Speech with Microsoft Zira Desktop. FFmpeg changed the pitch and timing for each character. These takes serve internal timing tests. Replace them before release. Wyatt supplies the performances and processed voices. Keep a separate record of the rights and credits for the final audio.

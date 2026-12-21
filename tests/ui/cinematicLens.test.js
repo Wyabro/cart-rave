@@ -2,6 +2,7 @@ import {it,expect} from "vitest";
 import {focusMark} from "../../src/levels/cinematicLens.js";
 import {sampleMotion} from "../../src/ui/cupOpeningShots.js";
 import {frameOpening} from "../../src/levels/opening-camera.js";
+import {directRoad} from "../../src/ui/roadShots.js";
 import {directAward} from "../../src/ui/awardShots.js";
 import {directPrinciple} from "../../src/ui/principleShots.js";
 import {choreography} from "../../src/ui/expressionShots.js";
@@ -11,7 +12,8 @@ it.each([true,false])("has valid optical marks in each scene, steady %s",steady=
     ["opening",75,{renderAt(t){const s=sampleMotion(t);frameOpening(s,steady);return s;},dispose(){}}],
     ["expression",20,choreography({steady})],
     ["principle",20,directPrinciple(steady)],
-    ["award",12,directAward(steady)]
+    ["award",12,directAward(steady)],
+    ["road",13,directRoad(steady)]
   ];
   for(const [name,length,stage] of stages){
     let focused=0;

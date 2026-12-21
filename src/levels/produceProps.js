@@ -64,7 +64,7 @@ export function supervisorBadge({cast,group,box,own}){
 }
 
 // The cinematic owns one GLB. All shelf copies share its geometry and finish.
-export async function stockSoup(shelf,own,signal){
+export async function loadSoup(own,signal){
   const item=GROCERY_DEFINITIONS.find(item=>item.name==="soup");
   const loader=new GLTFLoader().setDRACOLoader(getSharedDracoLoader());
   const {scene}=await loader.loadAsync(publicUrl(item.path));
@@ -84,6 +84,12 @@ export async function stockSoup(shelf,own,signal){
   scene.position.set(-center.x,-bounds.min.y,-center.z).multiplyScalar(scale);
   const can=new T.Group();
   can.add(scene);
+  return can;
+}
+
+export async function stockSoup(shelf,own,signal){
+  const can=await loadSoup(own,signal);
+  if(signal.aborted)return;
   for(let i=0;i<5;i++){
     const copy=can.clone();
     copy.position.set(0,.92,.29*i-.58);

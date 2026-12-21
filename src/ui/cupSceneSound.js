@@ -98,6 +98,42 @@ export function createCupSceneSound() {
         }
         play(source,groups.sfx,ctx.currentTime+Math.max(0,at-offset),Math.max(0,offset-at));
       };
+      if (shot?.road) {
+        const chirp=at=>{fx(at,988,.107,.13,1319);fx(at+.077,1568,.132,.077,1568);};
+        if(id==="manifest"){
+          scrape(0,1.12,.137,.87);
+          for(let i=0;i<9;i++)fx(.12+i*.096,145,.068,.031,67);
+          fx(1.01,89,.27,.119,41);
+          for(const at of [2.55,2.71,2.85]){
+            fx(at,587,.118,.044,316);scrape(at,.078,.088,.36);
+          }
+        }
+        if(id==="boarding"){
+          fx(.28,119,.43,.19,38);scrape(.3,.47,.166,.86);
+          fx(.58,269,.54,.052,122);scrape(.62,2.88,.15,.85);
+          for(const at of [1.04,1.95,2.6,3.12,3.46])fx(at,216,.065,.057,113);
+        }
+        if(id==="scan"){
+          chirp(0);fx(.18,107,.125,.126,49);scrape(.18,.113,.151,.52);
+          fx(.57,495,.164,.09,318);fx(.604,164,.126,.084,91);
+        }
+        if(id==="signed"){
+          scrape(.08,.14,.18,.4);scrape(.21,.22,.21,.45);fx(.35,212,.114,.058,119);
+          fx(1.02,208,.38,.035,326);scrape(2.3,.5,.09,.8);
+        }
+        if(id==="dispatch"){
+          scrape(0,.69,.216,.86);
+          fx(.66,153,.24,.21,42);
+          // Repeat the scan on the first beat of the checkout insert.
+          chirp(.75);
+          for(const [i,hz] of [98,196,247,294].entries()){
+            const at=.75+i*.167;
+            if(at>=offset)note(hz,.238,.12,at-offset,hz,true);
+          }
+          fx(.75,151,.29,.2,42);fx(1.25,139,.19,.18,45);
+        }
+        return;
+      }
       if (shot?.award) {
         if(id==="attendance"){scrape(.18,1.46,.14,.96);fx(.32,770,.28,.036,510);}
         if(id==="polish"||id==="overtime"){

@@ -7,10 +7,11 @@ import assert from "node:assert/strict";
 const pass=Number(process.argv[2]||1);
 const principle=process.argv.includes("--principle");
 const award=process.argv.includes("--award");
-const seconds=award?12:20;
-const scene=award?"award":principle?"principle":"expression";
-const dir=".diag-captures/cine-"+(award?"ch1-s4-employee-of-the-month/revision-2":principle?"ch1-s3-the-third-principle/revision-4":"ch1-s2-personal-expression/revision-4")+"/pass-0"+pass+"/";
-const time=process.argv.slice(3).find(a=>a!=="--principle"&&a!=="--award");
+const road=process.argv.includes("--road");
+const seconds=road?13:award?12:20;
+const scene=road?"road":award?"award":principle?"principle":"expression";
+const dir=".diag-captures/cine-"+(road?"ch1-s5-on-the-road":award?"ch1-s4-employee-of-the-month/revision-2":principle?"ch1-s3-the-third-principle/revision-4":"ch1-s2-personal-expression/revision-4")+"/pass-0"+pass+"/";
+const time=process.argv.slice(3).find(a=>a!=="--principle"&&a!=="--award"&&a!=="--road");
 await mkdir(dir,{recursive:true});
 const server=await createServer({configFile:false,plugins:[{name:"offline-audio",enforce:"pre",transform(code,id){if(pass===8&&id.endsWith("/src/ui/cupSceneSound.js"))return code.replaceAll("ctx.currentTime","window.clock").replaceAll('ctx.state !== "running"',"false")+"\nexport {Howler};";}}],cacheDir:".diag-captures/expression-cache",optimizeDeps:{noDiscovery:true,include:["three","gsap","howler","zustand/vanilla"]},appType:"custom",server:{watch:null,host:"127.0.0.1",port:15461,strictPort:false},logLevel:"error"});
 server.middlewares.use("/expression-check",(_,res)=>{res.setHeader("Content-Type","text/html");res.end('<style>body{margin:0}canvas{width:100vw;height:100vh}</style><canvas></canvas>')});
@@ -23,13 +24,13 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
  await p.goto(server.resolvedUrls.local[0]+"expression-check");
  await p.evaluate(async ([pass,scene])=>{
    window.scene=scene;
-   window.makeStage=scene==="award"?(await import("/src/levels/awardBay.js")).createAward:scene==="principle"?(await import("/src/levels/principle.js")).createPrinciple:(await import("/src/levels/expression.js")).createExpression;
+   window.makeStage=scene==="road"?(await import("/src/levels/roadBay.js")).createRoad:scene==="award"?(await import("/src/levels/awardBay.js")).createAward:scene==="principle"?(await import("/src/levels/principle.js")).createPrinciple:(await import("/src/levels/expression.js")).createExpression;
    localStorage.cartRaveUsername="Wyatt";window.canvas=document.querySelector("canvas");
-   window.stage=makeStage(canvas,{},pass);
+   window.stage=makeStage(canvas,scene==="road"?{imitation:1}:{},pass);
    await stage.ready;
  },[pass,scene]);
  const frame=t=>p.evaluate(t=>{const s=stage.renderAt(t);return [s,canvas.toDataURL().split(",")[1]]},t);
- const times=time?[Number(time)]:award?[.6,2.8,4.42,6.4,7.22,11.96]:principle?[1.7,12,16,17.3,18.15,19.4]:[2.5,4.9,6.5,9.75,13.5,19.75];
+ const times=time?[Number(time)]:road?[1.12,2.35,4.46,6.65,8.25,10.47]:award?[.6,2.8,4.42,6.4,7.22,11.96]:principle?[1.7,12,16,17.3,18.15,19.4]:[2.5,4.9,6.5,9.75,13.5,19.75];
  const frames=[];
  for(const t of times){
    const [s,png]=await frame(t);
@@ -38,14 +39,16 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
  }
  for(let i=times.length-1;i>=0;i--){
    const [s,png]=await frame(times[i]);
-   assert.deepEqual(s,frames[i][0]);assert.ok(png===frames[i][1],"reverse "+times[i]);
+   assert.deepEqual(s,frames[i][0]);
+   if(png!==frames[i][1])await writeFile(dir+times[i]+"-reverse.png",Buffer.from(png,"base64"));
+   assert.ok(png===frames[i][1],"reverse "+times[i]);
  }
  await writeFile(dir+"settings.json",JSON.stringify(frames.map(f=>f[0]),null,2));
  if(times.length===6)execFileSync("ffmpeg",["-loglevel","error","-y",...times.flatMap(t=>["-i",dir+t+".png"]),"-filter_complex",times.map((_,i)=>"["+i+":v]scale=400:225[v"+i+"]").join(";")+";[v0][v1][v2][v3][v4][v5]xstack=inputs=6:layout=0_0|400_0|0_225|400_225|0_450|400_450",dir+"sheet.png"]);
  if(pass===6&&!time){
    const check=async()=>p.evaluate(()=>{
      const data=[];
-     for(let i=0;i<=(scene==="award"?360:600);i++){
+     for(let i=0;i<=(scene==="road"?390:scene==="award"?360:600);i++){
        const {t,camera,clearance}=stage.renderAt(i/30);
        data.push({t,camera,clearance});
      }
@@ -72,7 +75,7 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
      rects.push(...await p.evaluate(async()=>{
        await import("/src/ui/styles/tokens.css");
        await import("/src/ui/styles/cupScene.css");
-       const lines=scene==="award"?(await import("/src/ui/awardShots.js")).awardLines:scene==="principle"?(await import("/src/ui/principleShots.js")).principleLines:(await import("/src/ui/expressionShots.js")).lines;
+       const lines=scene==="road"?(await import("/src/ui/roadShots.js")).roadLines:scene==="award"?(await import("/src/ui/awardShots.js")).awardLines:scene==="principle"?(await import("/src/ui/principleShots.js")).principleLines:(await import("/src/ui/expressionShots.js")).lines;
        const root=document.createElement("div");
        root.id="cr-cup-scene";root.dataset.scene=scene;
        root.style.position="fixed";root.style.inset=0;
@@ -96,7 +99,7 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
    await p.evaluate(async pass=>{
      stage.dispose();
 
-     window.stage=makeStage(canvas,{reducedMotion:true,steady:true,flashes:false},pass);
+     window.stage=makeStage(canvas,{reducedMotion:true,steady:true,flashes:false,...(scene==="road"?{imitation:1}:{})},pass);
      await stage.ready;
    },pass);
    for(const t of [...times,11.6])await writeFile(dir+"steady-"+t+".png",Buffer.from((await frame(t))[1],"base64"));
@@ -108,13 +111,13 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
        stage.dispose();
        localStorage.cartRaveUsername=i?"Alexandra Longname":"W";
        const {savePlayerCustomization}=await import("/src/carts/customization.js");
-       savePlayerCustomization({colorMode:"custom",customHue:i*71,pattern:i%2?"checker":"classic",...(scene==="award"?{sunglassesStyle:["silverMirror","goldMirror","blueMirror","silverMirror","goldMirror"][i]}:{})});
+       savePlayerCustomization({colorMode:"custom",customHue:i*71,pattern:i%2?"checker":"classic",...(scene==="award"||scene==="road"?{sunglassesStyle:["silverMirror","goldMirror","blueMirror","silverMirror","goldMirror"][i]}:{})});
 
        window.stage=makeStage(canvas,{imitation:i},4);await stage.ready;
      },i);
-     for(const t of award?[2.8,4.3,5.6]:principle?[3.95,5.4,14.8]:[0,4.9,6.5,13.5,15.8,19.75]){
+     for(const t of road?[2.42,4.46,10.32]:award?[2.8,4.3,5.6]:principle?[3.95,5.4,14.8]:[0,4.9,6.5,13.5,15.8,19.75]){
        const [s,png]=await frame(t);
-       if(!principle&&!award)assert.equal(s.paint,s.kevinPaint);
+       if(!principle&&!award&&!road)assert.equal(s.paint,s.kevinPaint);
 
        await writeFile(dir+i+"-"+t+".png",Buffer.from(png,"base64"));
      }

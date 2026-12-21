@@ -12,13 +12,13 @@ export function createPrinciple(canvas,context={},pass=8){
   return createBayScene(canvas,context,pass);
 }
 
-export function createBayScene(canvas,context,pass,award=null){
+export function createBayScene(canvas,context,pass,scene=null){
   const renderer=new T.WebGLRenderer({canvas,antialias:true});
   const world=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.04,50);
   const abort=new AbortController(),resources=new Set();
   function own(obj){resources.add(obj);return obj;}
   const cube=own(new T.BoxGeometry());
-  const lens=pass>=5?own(createLens(renderer,award?"award":"principle")):null;
+  const lens=pass>=5?own(createLens(renderer,scene?.name??(scene?"award":"principle"))):null;
   function group(parent,x=0,y=0,z=0){
     const o=new T.Group();
     o.position.set(x,y,z);parent.add(o);return o;
@@ -27,10 +27,11 @@ export function createBayScene(canvas,context,pass,award=null){
     const m=new T.Mesh(geo,own(new T.MeshStandardMaterial({color})));
     m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m;
   }
-  const motion=(award?.direct??directPrinciple)(context.steady||context.reducedMotion);
+  const motion=(scene?.direct??directPrinciple)(context.steady||context.reducedMotion);
+  const road=scene?.name==="road";
   const cast={},outfits=looks(context.imitation);
   for(const [id,look] of Object.entries(outfits)){
-    if(award&&(id==="kevin"||id==="karen"))continue;
+    if(road?id==="gary":scene&&(id==="kevin"||id==="karen"))continue;
     const base=group(world),body=group(base,0,1);
     cast[id]={base,body};
     if(pass===1){
@@ -40,9 +41,9 @@ export function createBayScene(canvas,context,pass,award=null){
       body.add(arrow);
     }
   }
-  const kit={world,own,group,box,cast,pass,signal:abort.signal,award:!!award};
-  const bay=buildProduceBay(kit);
-  const review=award?.build(kit);
+  const kit={world,own,group,box,cast,pass,signal:abort.signal,award:!!scene};
+  const bay=road?scene.build(kit):buildProduceBay(kit);
+  const staging=road?bay:scene?.build(kit);
   const mug=group(cast.wayne.body,.876,-.125,-1.045);
   const {coffee,straw}=buildMug(mug,own,box,group);
   coffee.visible=false;
@@ -74,7 +75,7 @@ export function createBayScene(canvas,context,pass,award=null){
   const ready=pass===1?Promise.resolve():Promise.all([bay.ready,...Object.entries(cast).map(([id,a])=>
     dress(id,a,outfits[id],context,abort.signal))]).then(()=>{
       if(abort.signal.aborted)return;
-      for(const pivot of cast.gary.wheels){
+      for(const pivot of cast.gary?.wheels??[]){
         const bounds=new T.Box3().setFromObject(pivot,true);
         const center=bounds.getCenter(new T.Vector3());
         for(const side of [-1,1]){
@@ -84,14 +85,14 @@ export function createBayScene(canvas,context,pass,award=null){
           box(tire,0,0,.017,1,1,1,0xffbd52,own(new T.TorusGeometry(.15,.013,8,48)));
         }
       }
-      const tie=cast.gary.body.getObjectByName("PerfectTie");
+      const tie=cast.gary?.body.getObjectByName("PerfectTie");
       if(tie){tie.position.set(0,-1.335,-1.31);tie.scale.y=.45;}
-      review?.portrait(renderer);
+      staging?.portrait?.(renderer);
       world.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true;});
     });
   function renderAt(t,shot=null,elapsed=0){
     const s=motion.renderAt(t);
-    const poses=review?review.poses(s):{
+    const poses=staging?staging.poses(s):{
       gary:[s.x,0,-Math.PI/2,s.pride+s.down],
       kevin:[-1.98,-3.22,-2.66,s.ask],wayne:[.74,-3.22,2.88,s.nod],
       karen:[-4.71,3.05,.18,0],player:[-2.23,3.2,-.51-s.player,0],
@@ -106,13 +107,13 @@ export function createBayScene(canvas,context,pass,award=null){
       const actor=cast[id];
       actor.base.position.set(x,0,z);actor.base.rotation.y=yaw;
       actor.body.rotation.x=-pitch;
-      actor.base.visible=!!review||!(id==="gary"&&(s.id==="dennis"||s.t>=17.55&&s.t<18.32));
-      actor.apply?.(review?review.acting(id,s):{travel:id==="gary"?x+6.55:0,glance:id==="gary"?s.eyes:id==="kevin"?s.look:0},
+      actor.base.visible=!!staging||!(id==="gary"&&(s.id==="dennis"||s.t>=17.55&&s.t<18.32));
+      actor.apply?.(staging?staging.acting(id,s):{travel:id==="gary"?x+6.55:0,glance:id==="gary"?s.eyes:id==="kevin"?s.look:0},
         shot?.line?.split("_")[1]===id.toUpperCase()?Math.min(1,.45*Math.sqrt(energy)):0);
     }
     straw.rotation.z=.08*s.sip;
     rim.intensity=pass>=3?25*s.light:0;
-    if(review)review.pose(s,rim);else bay.pose(s);
+    if(staging)staging.pose(s,rim);else bay.pose(s);
     const [x,y,z,a,b,d,fov]=s.camera;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
@@ -151,7 +152,7 @@ export function createBayScene(canvas,context,pass,award=null){
     return edge("tripo_part_7",-1)-edge("PerfectTie",1);
   }
   return {ready,renderAt,checkTie,render(shot,t){
-    const duration=(award?.beats??principleBeats).find(b=>b.id===shot.id).duration;
+    const duration=(scene?.beats??principleBeats).find(b=>b.id===shot.id).duration;
     renderAt(shot.startSec+Math.min(t,duration-.00001),shot,t);
   },dispose(){
     abort.abort();motion.dispose();
