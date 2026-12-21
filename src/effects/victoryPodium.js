@@ -4,10 +4,10 @@ import { playSfx, stopSfx } from "../audioManager.js";
 import { PODIUM_WINNER_CAM_MS, presentVictoryStage } from "../camera.js";
 import { ARENA_BY_ID } from "../levels/arenaCatalog.js";
 import { displayCssColorForSlot } from "../orchestration/cartIdentity.js";
-import { playPodiumNote } from "../sfxSynth.js";
+import { playPodiumCannon, playPodiumNote } from "../sfxSynth.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { createVictoryOverlay } from "../ui/victoryOverlay.js";
-import { buildPodiumStage } from "./podiumStage.js";
+import { CANNON_POP, buildPodiumStage } from "./podiumStage.js";
 
 const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 const NOTES = [.33, .52, .71, .90, 1.38, 1.444, 1.508, 1.572, 1.636, 1.7, 1.764, 1.828];
@@ -20,6 +20,7 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
   const venue = arena === "lastCheckout" ? "The Last Checkout" : ARENA_BY_ID[arena]?.displayName;
   const overlay = createVictoryOverlay();
   let podium, entries, headline, ribbon;
+  let nextCue = 0;
   let nextNote = 0;
   let hopSound = null, hopPassed = false;
   let finished = false;
@@ -42,13 +43,21 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
           score: scores?.[slot] ?? 0, color: displayCssColorForSlot(slots?.[slot]) };
       });
       podium?.dispose();
-      podium = buildPodiumStage(scene, arena, entries, draw);
+      podium = buildPodiumStage(scene, arena, entries, draw, celebrate ? winner : localIndex);
       document.body.classList.add("victory-podium");
       headline = draw ? (winner === "draw" ? "DRAW" : "ROUND COMPLETE") : entries[0].name + " WINS";
       ribbon = (venue || "Cart Clash").toUpperCase() + (draw ? "" : "    /    " + entries[0].score + " PTS");
     }
     const seconds = Math.max(0, (still || draw ? end : t) - REVEAL);
     const lift = podium.pose(seconds, carts, still || skipped ? 0 : t);
+    if (!draw && !celebrate && !finished) {
+      while (nextCue < 2) {
+        const at = CANNON_POP - (nextCue === 0 ? .5 : 0);
+        if (t < at) break;
+        if (!still && !skipped && t - at < .12) playPodiumCannon(nextCue === 1);
+        nextCue++;
+      }
+    }
     if (hopSound != null && (skipped || still)) {
       stopSfx("victoryHop", hopSound);
       hopSound = null;

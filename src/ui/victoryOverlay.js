@@ -14,7 +14,7 @@ const samples = particles();
 
 function confetti(ctx, elapsed) {
   const { sin, abs, exp } = Math;
-  for (let i = 0; i < 198; i++) {
+  for (let i = 0; i < 186; i++) {
     const [a, b, d, e, u, j] = samples[i];
     const t = elapsed - .075 - u * .94;
     if (t < 0) continue;
@@ -31,6 +31,50 @@ function confetti(ctx, elapsed) {
     ctx.fillRect(-4, -8, 8, 16);
     ctx.fillStyle = "#ffffffa6";
     ctx.fillRect(-4, -8, 4, 10);
+    ctx.restore();
+  }
+}
+
+// The two edges frame the carts. Draw the foil in short alternating faces
+// so the highlight travels along the twist as each ribbon unrolls.
+function streamers(ctx, elapsed) {
+  for (let i = 0; i < 6; i++) {
+    const age = elapsed - .08 * (i % 3);
+    if (age <= 0) continue;
+    const side = i % 2 ? 1 : -1;
+    ctx.save();
+    ctx.translate(800 + side * 810, 915);
+    ctx.scale(-side, 1);
+    ctx.lineCap = "round";
+    for (let j = 0; j <= 36; j++) {
+      const t = age - j * .009;
+      if (t < 0) break;
+      const phase = j * .43 + age * 6;
+      const x = (162 + 105 * (i % 3)) * (1 - Math.exp(-1.75 * t)) + 13 * Math.sin(phase);
+      const y = 660 * t * t - (1390 + 80 * (i % 3)) * t;
+      if (j) {
+        ctx.lineWidth = 2 + 7 * Math.abs(Math.cos(phase));
+        ctx.strokeStyle = Math.cos(phase) > .82 ? "#fffbe7" : FOIL[i % 3];
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+    }
+    ctx.restore();
+  }
+  // Soft edges on just a few close flakes, without blurring the full canvas.
+  for (let i = 0; i < 6; i++) {
+    const t = elapsed - .17 * i;
+    if (t < 0 || t > 1.1) continue;
+    ctx.save();
+    ctx.translate(i % 2 ? 1410 : 190, 1020 * t - 90);
+    ctx.translate(132 * Math.sin(i + 4 * t), 0);
+    ctx.rotate(i + t * 5);
+    ctx.scale(1, .22 + .78 * Math.abs(Math.cos(t * 7 + i)));
+    ctx.fillStyle = FOIL[i % FOIL.length];
+    ctx.globalAlpha *= .13;
+    for (let k = 0; k < 8; k++) ctx.fillRect(-9-k, -19-k, 18+2*k, 38+2*k);
     ctx.restore();
   }
 }
@@ -141,7 +185,10 @@ export function createVictoryOverlay() {
           fountain(ctx, 40, t - 1.42);
           fountain(ctx, 1560, t - 1.42);
         }
-        if (t > 1.12) confetti(ctx, t - 1.12);
+        if (t > 1.12) {
+          confetti(ctx, t - 1.12);
+          streamers(ctx, t - 1.12);
+        }
       }
     }
     if (!still && t > .19 && t < .54) {

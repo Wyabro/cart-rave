@@ -144,6 +144,22 @@ export function playPodiumNote(index) {
   spawnTone(ctx, dest, "sine", hz * 2.01, hz * 2, .38, .024 * vol, now);
 }
 
+// Separate cues so skipping the shot during the wind-up cancels the punchline.
+export function playPodiumCannon(pop) {
+  const audio = resolvePlayback();
+  if (!audio) return;
+  const { ctx, dest, now, vol } = audio;
+  if (pop) {
+    spawnNoise(ctx, dest, "bandpass", 3200, 420, .32, .29 * vol, now);
+    spawnTone(ctx, dest, "triangle", 295, 63, .19, .15 * vol, now, .003);
+  } else {
+    spawnTone(ctx, dest, "triangle", 190, 630, .43, .065 * vol, now);
+    for (let i = 0; i < 5; i++) {
+      spawnNoise(ctx, dest, "highpass", 1800, 3400, .045, .07 * vol, now + i * .082);
+    }
+  }
+}
+
 // Short accents over the normal crash and kill-confirm samples.
 export function playImpactAccent(kind, strength) {
   const p = resolvePlayback();

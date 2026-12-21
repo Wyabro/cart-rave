@@ -145,7 +145,85 @@ function placard(rank, height, text, accent, winner, draw) {
   });
 }
 
-export function buildPodiumStage(scene, arena, entries, draw) {
+export const CANNON_POP = 1.68;
+
+// Keep the paper on the presentation copy. The live cart and cargo never change.
+function podiumPaper(column, winner, side, surface, box, owned) {
+  const rig = new THREE.Group();
+  rig.name = winner ? "basket-confetti" : "failed-cannon";
+  column.add(rig);
+  const foil = [surface(GOLD), surface("#ff2bd6"), surface("#22e6ff")];
+  const chips = Array.from({ length: winner ? 7 : 3 }, (_, i) => {
+    const chip = new THREE.Mesh(box, foil[i % 3]);
+    chip.scale.set(.18, .018, .11);
+    rig.add(chip);
+    return chip;
+  });
+  const barrel = new THREE.Group();
+  if (!winner) {
+    rig.add(barrel);
+    const tube = new THREE.CylinderGeometry(1, 1, 1, 16);
+    owned.add(tube);
+    function band(y, radius, height, material) {
+      const ring = new THREE.Mesh(tube, material);
+      ring.scale.set(radius, height, radius);
+      ring.position.y = y;
+      barrel.add(ring);
+    }
+    const dark = surface("#241840");
+    band(.41, .19, .82, dark);
+    band(.18, .21, .15, foil[1]);
+    band(.49, .195, .085, foil[2]);
+    band(.8, .23, .16, foil[0]);
+    band(.885, .17, .012, dark);
+    barrel.position.set(side * 1.43, .04, 1.24);
+  }
+  // A launched chip must not follow the barrel during recoil.
+  const start = new THREE.Vector3(
+    side * (1.43 - .89 * 1.44 * Math.sin(.41)), .04 + .89 * 1.44 * Math.cos(.41), 1.24,
+  );
+  const { clamp, smoothstep } = THREE.MathUtils;
+  return (t, model, rave) => {
+    rig.visible = !!model && t > (winner ? 1.12 : CANNON_POP - .5);
+    if (!rig.visible) return;
+    model.updateMatrix();
+    const age = t - CANNON_POP;
+    if (!winner) {
+      const load = smoothstep(age, -.5, -.06);
+      const recoil = smoothstep(age, 0, .07) - smoothstep(age, .07, .28);
+      barrel.rotation.z = side * (.12 + .29 * load + .68 * smoothstep(age, .18, .7));
+      barrel.scale.y = smoothstep(age, -.5, -.3) * (1 + .44 * load - .35 * recoil);
+    }
+    chips.forEach((chip, i) => {
+      const time = winner ? t - 1.15 - .065 * i : age;
+      chip.visible = time >= 0;
+      if (!chip.visible) return;
+      const u = clamp(time / (winner ? .64 : .79), 0, 1);
+      const arc = 4 * u * (1 - u);
+      if (winner) {
+        chip.position.set(.52 * Math.sin(i * 4), rave ? .04 : -.16, .57 * Math.cos(i * 2));
+        chip.position.applyMatrix4(model.matrix);
+        const rebound = clamp((time - .64) / .37, 0, 1);
+        chip.position.y += (1 - u * u) * (3.2 + i * .24)
+          + (rave ? 1.12 : .85) * 4 * rebound * (1 - rebound);
+        chip.position.x += (i % 2 ? 1 : -1) * 1.45 * (1 - u);
+      } else if (i === 0) {
+        chip.position.set(0, rave ? .74 : .54, rave ? -1.17 : -1.06).applyMatrix4(model.matrix);
+        chip.position.lerp(start, 1 - u);
+        chip.position.y += .98 * arc;
+      } else {
+        chip.position.copy(start);
+        chip.position.x += side * (i === 1 ? .45 : -.32) * u;
+        chip.position.y += (i === 1 ? .87 : .61) * arc - 2.7 * u * u;
+        chip.position.z += .7 * u;
+        chip.visible = u < .84;
+      }
+      chip.rotation.set((1 - u) * 12 + .16, i * 2 + model.rotation.y, (1 - u) * 7);
+    });
+  };
+}
+
+export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
   const stage = new THREE.Group();
   stage.name = "victoryPodium";
   const [x, z, scale] = MARKS[arena] ?? [0, 0, 1];
@@ -218,7 +296,9 @@ export function buildPodiumStage(scene, arena, entries, draw) {
     }));
     glow.position.set(0, 5, -.75);
     column.add(front, foot, glow);
-    return { column, glow, height, winner, slot: entry.slot, model: null, instances: [] };
+    const paper = !draw && entry.slot === focusSlot
+      ? podiumPaper(column, winner, i === 1 ? -1 : 1, surface, box, owned) : null;
+    return { column, glow, height, winner, paper, slot: entry.slot, model: null, instances: [] };
   });
 
   function pose(seconds, carts, shotTime = 0) {
@@ -236,8 +316,12 @@ export function buildPodiumStage(scene, arena, entries, draw) {
         model.position.y = 1.217;
         const yaw = Math.PI + [.4, .48, -.25, -.46][i] + turn;
         if (winner) victoryHop(tower, shotTime, yaw);
-        else model.rotation.y = yaw;
+        else {
+          const nod = tower.paper ? THREE.MathUtils.smoothstep(shotTime, 2.21, 2.54) : 0;
+          model.rotation.set(-.12 * nod, yaw, 0, "YXZ");
+        }
       }
+      tower.paper?.(shotTime, model, tower.root?.userData.cartVisual?.isRaveGltf);
     }
     return towers[0].column.position.y;
   }

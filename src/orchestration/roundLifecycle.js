@@ -56,7 +56,6 @@ import {
   animateResultsDismiss,
   cancelResultsAnimations,
   spawnResultsConfetti,
-  spawnResultsDefeatWilt,
 } from "../ui/resultsOverlay.js";
 import { emblemForSlot, slotGlyphForIndex } from "../npcNames.js";
 import { svgIcon } from "../ui/icons.js";
@@ -605,15 +604,12 @@ function updateResultsOverlay() {
     overlay.classList.toggle("results-victory", isLocalWinner);
 
     // * Once per podium presentation, when the results panel actually appears: the
-    // * winner gets neon confetti; the local loser gets the "opposite of confetti" —
-    // * a field of spoiled groceries that sag and deflate (ART-3). A draw gets neither.
+    // * Only winners and spectators get the confetti shower.
     const confettiKey = `${roundState.startedAtMs}:${roundState.winnerSlotIndex}`;
     if (podiumConfettiFiredKey !== confettiKey) {
       podiumConfettiFiredKey = confettiKey;
       const celebrationWinner = roundState.winnerSlotIndex;
-      if (isLocalLoser) {
-        spawnResultsDefeatWilt(overlay);
-      } else if (celebrationWinner !== "draw" && typeof celebrationWinner === "number") {
+      if (!isLocalLoser && celebrationWinner !== "draw" && typeof celebrationWinner === "number") {
         const winnerCss = displayCssColorForSlot(Netcode.getNetSlots()[celebrationWinner]);
         spawnResultsConfetti(overlay, [winnerCss, "#ff2bd6", "#22e6ff", "#ffe53d", "#ffffff"]);
       }

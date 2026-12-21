@@ -435,7 +435,7 @@ async function captureCell(browser, baseUrl, { arena, cell, outDir, settleFrames
     await pressSkip();
     let skipDispatches = 1;
 
-    // * The particle field is transient (confetti 4000 ms, wilt 3600 ms, both self-removing),
+    // * The particle field is transient (confetti lasts 4000 ms),
     // * so latch it across every poll rather than reading once at the end.
     let sawConfetti = false;
     let sawWilt = false;
@@ -550,20 +550,14 @@ async function captureCell(browser, baseUrl, { arena, cell, outDir, settleFrames
         + `winnerName="${subject.winnerName}"`,
     );
 
-    // * Under reduced motion BOTH particle fields return before spawning anything
-    // * (resultsOverlay.js:176-177 / :310-311), so absence is the correct result — assert
-    // * the design, not the pixels.
-    const particleOk = cell.rm
-      ? sawConfetti === false && sawWilt === false
-      : wantVictory
-        ? sawConfetti === true
-        : sawWilt === true;
+    // The failed cannon belongs to the shot. No defeat particles cover the results.
+    const particleOk = !sawWilt && sawConfetti === (wantVictory && !cell.rm);
     tally.check(
       `${id} · particle field as declared`,
       particleOk,
       cell.rm
         ? `confetti=${sawConfetti} wilt=${sawWilt} (rm — suppressed by design)`
-        : `confetti=${sawConfetti} wilt=${sawWilt} expected=${wantVictory ? "confetti" : "wilt"}`,
+        : `confetti=${sawConfetti} wilt=${sawWilt} expected=${wantVictory ? "confetti" : "none"}`,
     );
 
     // * Does the podium physically fit? Every block bottom inside the panel, and the four

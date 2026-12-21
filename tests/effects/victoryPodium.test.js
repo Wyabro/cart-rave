@@ -7,10 +7,10 @@ import { rankPodiumSlots } from "../../src/scoring/podiumOrder.js";
 import { createVictoryPodium } from "../../src/effects/victoryPodium.js";
 import { settingsStore } from "../../src/stores/settingsStore.js";
 import { playSfx, stopSfx } from "../../src/audioManager.js";
-import { playPodiumNote } from "../../src/sfxSynth.js";
+import { playPodiumCannon, playPodiumNote } from "../../src/sfxSynth.js";
 
 vi.mock("../../src/audioManager.js", () => ({ playSfx: vi.fn(() => 3), stopSfx: vi.fn() }));
-vi.mock("../../src/sfxSynth.js", () => ({ playPodiumNote: vi.fn() }));
+vi.mock("../../src/sfxSynth.js", () => ({ playPodiumCannon: vi.fn(), playPodiumNote: vi.fn() }));
 vi.mock("../../src/orchestration/cartIdentity.js", () => ({ displayCssColorForSlot: () => "#00ffff" }));
 const slots = ["One", "Two", "Three", "Four"].map(name => ({ name }));
 const scores = [9, 8, 8, 4];
@@ -69,6 +69,39 @@ describe("Top of the World", () => {
     expect(winner.rotation.x).toBe(0);
     if (seat !== 0) expect(stopSfx).toHaveBeenCalledWith("victoryHop", 3);
     expect(carts[1].mesh.position.y).toBe(0);
+  });
+
+  it("winds once, drops two pieces and leaves one on the losing cart", () => {
+    podium = createVictoryPodium(scene, camera, "rooftop", 1, 0);
+    const pose = ms => podium.update(ms, false, carts, slots, scores);
+    for (const ms of [1180, 1180, 1680, 1680, 1900]) pose(ms);
+    expect(playPodiumCannon.mock.calls).toEqual([[false], [true]]);
+    const rig = stage().getObjectByName("failed-cannon");
+    expect(rig.parent.name).toBe("podium-slot-0");
+    const count = () => rig.children.filter(c => c.isMesh && c.visible).length;
+    expect(count()).toBe(3);
+    pose(2700);
+    expect(count()).toBe(1);
+    expect(stage().getObjectByName("basket-confetti")).toBeUndefined();
+    podium.update(2750, true, carts, slots, scores);
+    expect(rig.visible).toBe(false);
+  });
+
+  it("bounces winner paper and keeps it on the presentation copy", () => {
+    podium = createVictoryPodium(scene, camera, "rooftop", 1, 1);
+    const pose = ms => podium.update(ms, false, carts, slots, scores);
+    pose(1790);
+    const paper = stage().getObjectByName("basket-confetti");
+    const chip = paper.children[0];
+    const cart = paper.parent.children.at(-1);
+    const height = () => chip.position.clone().applyMatrix4(cart.matrix.clone().invert()).y;
+    const low = height();
+    pose(1920);
+    expect(height()).toBeGreaterThan(low + .2);
+    pose(2800);
+    expect(height()).toBeCloseTo(low);
+    expect(carts[1].mesh.children).toHaveLength(1);
+    expect(playPodiumCannon).not.toHaveBeenCalled();
   });
 
   it.each([9 / 16, 1, 16 / 9, 32 / 9])("reserves room for results and restores the lens at %f", aspect => {
