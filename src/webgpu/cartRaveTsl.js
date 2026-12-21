@@ -208,8 +208,8 @@ export function createRamBoostStreakTsl(isCore) {
     const body = tailFade.mul(lifeFade);
 
     const chargedFlag = step(0.5, u.uCharged);
-    const goldTint = vec3(1.0, 0.86, 0.42);
-    const baseCol = mix(u.uColor, mix(u.uColor, goldTint, float(0.45)), chargedFlag);
+    // The emitter selects either cart neon or pure gold per filament.
+    const baseCol = u.uColor.mul(float(1).add(chargedFlag.mul(0.2)));
     const gain = mix(float(0.88), float(1.15), coreFlag).mul(float(0.82).add(float(0.28).mul(slip)));
     const col = baseCol.mul(gain);
     const alpha = clamp(u.uOpacity.mul(body).mul(mix(float(0.95), float(1.18), coreFlag)).mul(float(0.78).add(float(0.22).mul(slip))), 0.0, 1.0);

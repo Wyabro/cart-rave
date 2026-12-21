@@ -14,6 +14,8 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 **HOP-01 · Review · Codex.** Removed rejected effects. Kept keyboard fix and physics. Five separate driving previews in two arenas. No combination before Wyatt reviews. [Solo checks and evidence](docs/planning/drift.md#hop-01). Wyatt checks feel. Independent review open.
 
+**BOOST-C · Review · Codex.** Wyatt approved `2ba8b92d`. Merged smooth launch and enhanced neon trails with HOP-03. Self-review and build gameBoot-BhoiEjqK.js passed. All 3,775 tests passed on repeat after four timeouts and a closed socket. Health and replay checks passed separately (Classic 200, host 600, Blue Light 9,000). Checked Night Shift High Solo taps, full charge, powered slides and comfort modes. See `.diag-captures/boost-motion/.diag-captures/Boost-enhanced.mp4`. Independent review and Friends checks remain open.
+
 **UI-31 · Review · Codex.** Wyatt approved `58551a0d` with both thank-you lines removed. Shared match alerts, score motion, graphics warning, replay, podium and printed receipts. Preview build, 3,746 tests and replay checks passed. [In-game comparisons](http://127.0.0.1:61974/?project=a824a8e4-40ad-45d6-9447-aafebbf23112&focus=ui31-film31-results) predate the text change. [Device checks](PLAYTEST.md#ui-31--round-finish) and independent review remain open.
 
 **BOOST-B · Review · Codex.** Automatic release, capped surge and cargo speed in simulation, config and entities. Updated HUD, controls, driving checks and tests. Self-review, build and QA on dc564ecb plus Card B passed 3,745 tests and unchanged replay fixtures. [Driving and replay evidence](docs/planning/drift.md#boost-b-checks). Wyatt checks feel and edge risk. Independent review open.

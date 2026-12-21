@@ -35,8 +35,8 @@ export function initCameraFollow(camera, config) {
   camera.userData.followState = {
     reset: true, steady: false, suddenDeath: false, slot: null,
     elapsed: 0, yaw: 0, pitch: 0, hold: 0,
-    charge: 0, boostKick: 0, boostFovPunch: 0, boostAge: 0,
-    speed: 0, boost: 0, slip: 0, bank: 0, height: config.baseHeight, lift: 0,
+    charge: 0, boostKick: 0, boostFovPunch: 0, boostAge: 0, boostStrength: 0, boostReleasing: false,
+    speed: 0, boost: 0, boostTarget: 0, slip: 0, bank: 0, height: config.baseHeight, lift: 0,
     clearance: Infinity, blockedFor: 0, overRamp: false, focus: 10, roll: 0,
     playerPosition: new THREE.Vector3(), anchor: new THREE.Vector3(),
     rim: new THREE.Vector3(), pivot: new THREE.Vector3(), previousPivot: new THREE.Vector3(),
@@ -76,7 +76,7 @@ function trackCart(s, cfg, dt, p, rotation, vx, vz, boost, airborne, limitRampPi
   const bearing = Math.atan2(-s.forward.x, -s.forward.z);
   if (s.reset) {
     s.yaw = unstable ? 0 : bearing;
-    s.hold = s.bank = s.slip = s.speed = s.boost = s.pitch = s.lift = 0;
+    s.hold = s.bank = s.slip = s.speed = s.boost = s.boostTarget = s.pitch = s.lift = 0;
     s.anchor.copy(s.pivot);
     s.previousPivot.copy(s.pivot);
     s.bias.setScalar(0);
@@ -112,7 +112,13 @@ function trackCart(s, cfg, dt, p, rotation, vx, vz, boost, airborne, limitRampPi
   s.playerPosition.copy(p);
   s.height = damp(s.height, cfg.baseHeight + (s.steady ? 2.5 : 0), 8, dt);
   s.speed = damp(s.speed, s.falling ? 0 : smoothstep(speed, 6, 26), 5, dt);
-  s.boost = damp(s.boost, boost ? 1 : 0, boost ? 9 : 5, dt);
+  // Two equal damping stages. Integrate both over dt so pullback starts
+  // and ends with a soft shoulder even on a short tap.
+  const goal = boost ? 1 : 0;
+  const step = (boost ? 15 : 9) * dt;
+  const decay = Math.exp(-step);
+  s.boost = goal + (s.boost - goal + step * (s.boostTarget - goal)) * decay;
+  s.boostTarget = goal + (s.boostTarget - goal) * decay;
   const lateral = s.hold > 0 ? 0 : vx * s.right.x + vz * s.right.z;
   s.slip = damp(s.slip, clamp(lateral * 0.046, -0.7, 0.7), cfg.lateralLagStiffness, dt);
   const bank = clamp(turn * 3 - lateral * 0.045, -1, 1) * smoothstep(speed, 2, 14);
@@ -142,14 +148,31 @@ export function punchBoostCamera(camera, strength) {
   const s = camera?.userData?.followState;
   if (!s || s.steady || motionPreference?.matches || getCameraMode(camera) !== CameraMode.FOLLOW
     || !Number.isFinite(strength)) return;
-  const t = clamp(strength, 0, 1);
-  s.boostAge = s.charge = 0;
-  s.boostKick = 0.35 + 0.4 * t;
-  s.boostFovPunch = strength > 1 ? 5.5 : 2 + 2.5 * t;
+  // Keep the charge framing on release. The lens opens as the cart stretches.
+  s.boostAge = 0;
+  s.boostStrength = clamp(strength, 0, 1.2);
+  s.boostFovPunch = s.boostKick = 0;
+  s.boostReleasing = true;
+}
+
+function clearBoost(s) {
+  s.charge = s.boostKick = s.boostFovPunch = s.boostAge = 0;
+  s.boostReleasing = false;
+}
+
+function updateBoostRelease(s, dt, cfg) {
+  if (!s.boostReleasing) return;
+  s.boostAge += dt;
+  const peak = cfg.boostRiseSec;
+  const end = peak + 0.28 + 0.1 * s.boostStrength;
+  const pulse = smoothstep(s.boostAge, 0, peak) * (1 - smoothstep(s.boostAge, peak, end));
+  s.boostKick = (0.15 + 0.16 * s.boostStrength) * pulse;
+  s.boostFovPunch = (1.60 + 1.7 * s.boostStrength) * pulse;
+  if (s.boostAge >= end) s.boostReleasing = false;
 }
 
 function clearImpact(s) {
-  s.charge = s.boostKick = s.boostFovPunch = s.boostAge = 0;
+  clearBoost(s);
   s.kick.setScalar(0);
   s.kickVelocity.setScalar(0);
   s.punch = s.punchVelocity = 0;
@@ -439,12 +462,13 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   const airborne = isAirborne(physicsWorld, localCart, playerPos, context.groundReach, v?.y);
   trackCart(s, cfg, dt, playerPos, playerRot, vx, vz, boost, airborne, limitRampPitch, context);
   if (steady || motionPreference?.matches || localCart?.respawnAtMs) {
-    s.charge = s.boostKick = s.boostFovPunch = 0;
+    clearBoost(s);
   } else {
     const elapsed = (context.now ?? performance.now()) - localCart?.boostChargeStartedAtMs;
     const charge = localCart?.isChargingBoost && Number.isFinite(elapsed)
       ? clamp(elapsed / CONFIG.cart.ramBoost.boostCharge.boostChargeTimeMs, 0, 1) : 0;
     s.charge = damp(s.charge, charge, 8, dt);
+    updateBoostRelease(s, dt, cfg);
   }
   frameAction(s, cfg, dt, localCart, vx, vz, context, airborne || s.falling);
   const punch = applyImpact(s, dt);
@@ -454,15 +478,6 @@ export function updateCamera(camera, localCart, dt, playerPos, playerRot, physic
   const wide = cfg.speedFovMax * Math.min(1, 0.78 * s.speed + 0.35 * s.boost);
   const fov = steady ? Math.max(64, base) : clamp(base + wide + s.boostFovPunch
     - s.charge * cfg.chargeTighten, cfg.minFov, cfg.maxFov) - punch;
-  // Exact critically damped return from rest, sampled after the release frame.
-  if (s.boostFovPunch > 0) {
-    const step = cfg.boostPunchRate * dt;
-    const decay = Math.exp(-step) * (1 + step / (1 + s.boostAge));
-    s.boostAge += step;
-    s.boostKick *= decay;
-    s.boostFovPunch *= decay;
-    if (s.boostFovPunch < 0.001) s.boostKick = s.boostFovPunch = 0;
-  }
   const intro = camera.userData.cinematicState?.intro;
   const extraFov = intro && finitePoint(localCart?.spawn)
     ? composeArenaIntro(intro, localCart.spawn, s.pos, s.aim, steady || motionPreference?.matches)

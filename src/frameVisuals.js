@@ -272,12 +272,6 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       }
     }
 
-    if (roundState.phase === "running") {
-      Effects.tickRamBoostStreakSpawners(allCarts, now, dt);
-    }
-
-    Effects.updateRamBoostStreaks(now);
-
     const scatter = roundState.phase === "running"
       && prepareSpillPasses(allCarts, now, deps.CONFIG.cart.visualOffset) > 0;
     GroceryPool.update(dt, now, scatter);
@@ -455,6 +449,10 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       }
     }
   }
+
+  // Place the trails after local and guest meshes reach their rendered pose.
+  if (inRunningPhase) Effects.tickRamBoostStreakSpawners(allCarts, now, dt);
+  Effects.updateRamBoostStreaks(now, inRunningPhase);
 
   // Read the final mesh once. Hosts interpolate physics, guests smooth network
   // targets. Both hold their view during hit-stop and use the same recovery as the mesh.

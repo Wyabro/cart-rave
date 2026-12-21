@@ -15,17 +15,50 @@ it.each([30, 60, 144])("separates charge, boost and steady framing at %i Hz", hz
   for (let i = 0; i < hz; i++) tick();
   expect(cam.fov).toBeCloseTo(52.5, 1);
   cart.isChargingBoost = false;
-  for (const [strength, peak] of [[0, 57], [1, 59.5], [1.2, 60.5]]) {
+  for (const [strength, peak] of [[1, 3.3], [0, 1.60], [1.2, 3.64]]) {
+    const start = cam.fov;
+    const distance = cam.position.z;
     punchBoostCamera(cam, strength);
-    tick();
-    expect(cam.fov).toBeCloseTo(peak);
-    for (let i = 0; i < hz; i++) tick();
+    let max = 0;
+    for (let i = 0; i < hz; i++) {
+      const previous = cam.fov;
+      tick();
+      const state = cam.userData.followState;
+      if (!i) {
+        expect(cam.fov - start).toBeLessThan(1);
+        expect(cam.position.z - distance).toBeLessThan(0.04);
+      }
+      expect(Math.abs(cam.fov - previous) * hz).toBeLessThan(43);
+      max = Math.max(max, state.boostFovPunch);
+    }
+    expect(max).toBeCloseTo(peak, 2);
     expect(cam.fov).toBeCloseTo(55);
+    expect(cam.position.z).toBeCloseTo(distance);
   }
   tick(true);
   punchBoostCamera(cam, 1);
   tick(true);
   expect(cam.userData.followState.boostKick).toBe(0);
+});
+
+it.each([30, 60, 144])("eases the active pullback on both edges at %i Hz", hz => {
+  const cam = new PerspectiveCamera(55, 16 / 9);
+  initCameraFollow(cam, CONFIG.camera);
+  const cart = { ramBoostActiveUntilMs: 0 };
+  const tick = () => updateCamera(cam, cart, 1 / hz, new Vector3(), new Quaternion(),
+    null, false, false, { now: 100 });
+  tick();
+  const state = cam.userData.followState;
+  cart.ramBoostActiveUntilMs = 1000;
+  tick();
+  expect(state.boost).toBeLessThan(0.1);
+  for (let i = 1; i < hz / 2; i++) tick();
+  expect(state.boost).toBeCloseTo(1 - 8.5 * Math.exp(-7.5), 6);
+  cart.ramBoostActiveUntilMs = 0;
+  tick();
+  expect(state.boost).toBeGreaterThan(0.95);
+  for (let i = 1; i < hz; i++) tick();
+  expect(state.boost).toBeCloseTo(0, 2);
 });
 
 it("clears podium framing when chase resumes before stage disposal", () => {
