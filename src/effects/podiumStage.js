@@ -147,6 +147,84 @@ function placard(rank, height, text, accent, winner, draw) {
 
 export const CANNON_POP = 1.68;
 
+const MUZZLE = 1.08;
+const LOAD_ANGLE = .41;
+const LOADED_SCALE = 1.14;
+
+function buildCannon(rig, side, surface, owned) {
+  const mount = new THREE.Group();
+  mount.position.set(side * 1.41, .04, 1.22);
+  rig.add(mount);
+  const barrel = new THREE.Group();
+  barrel.name = "party-cannon";
+  barrel.position.y = .27;
+  mount.add(barrel);
+
+  // Bake enamel shading and two narrow reflections into the turned surfaces.
+  // The same paint stays legible under every arena's lighting and bloom.
+  const paint = surface("white", { vertexColors: true });
+  const ink = "#171432", steel = "#575588", gold = "#ffac19", ivory = "#fff3a4";
+  const pink = "#fa1475", aqua = "#24faff";
+  function turn(parent, profile) {
+    const geometry = new THREE.LatheGeometry(profile.map(([r,y]) => new THREE.Vector2(r,y)), 48);
+    const colors = [];
+    const color = new THREE.Color(), white = new THREE.Color(1, 1, 1);
+    for (let i = 0; i <= 48; i++) {
+      const angle = i * Math.PI / 24;
+      const x = Math.sin(angle);
+      const shine = .56 * Math.exp(-260 * (x + .48) ** 2) + .2 * Math.exp(-180 * (x - .78) ** 2);
+      for (const [, , tint] of profile) {
+        color.set(tint).multiplyScalar(.34 + .66 * Math.max(0, Math.cos(angle + .36)));
+        color.lerp(white, shine);
+        colors.push(color.r, color.g, color.b);
+      }
+    }
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    owned.add(geometry);
+    const mesh = new THREE.Mesh(geometry, paint);
+    parent.add(mesh);
+    return mesh;
+  }
+  turn(mount, [
+    [0,0,ink],[.35,0,ink],[.35,.06,steel],[.32,.085,aqua],[.32,.115,aqua],
+    [.3,.12,ink],[.23,.21,steel],[.2,.24,ink],[0,.24,ink],
+  ]);
+  turn(barrel, [
+    [0,-.21,ink],[.17,-.19,steel],[.235,-.1,ink],[.24,.09,ink],
+    [.26,.12,gold],[.26,.16,ivory],[.24,.18,ink],[.23,.21,ink],
+    [.237,.22,pink],[.237,.55,pink],[.22,.58,ink],[.21,.61,steel],
+    [.215,.63,aqua],[.215,.68,aqua],[.21,.69,ink],[.22,.74,ink],
+    [.25,.81,steel],[.31,.89,pink],[.34,.92,ink],[.36,.94,gold],
+    [.36,1.035,gold],[.34,MUZZLE,ivory],[.268,MUZZLE,ivory],
+    [.25,1.05,gold],[.24,1.01,ink],[.18,.83,"#070416"],[0,.82,"#070416"],
+  ]);
+  const axle = turn(mount, [
+    [0,0,ink],[.15,0,ink],[.15,.255,steel],[.125,.285,ink],
+    [.1,.29,gold],[.09,.304,ivory],[.054,.305,gold],[.05,.31,ink],[0,.31,ink],
+  ]);
+  axle.rotation.x = Math.PI / 2;
+  axle.position.y = barrel.position.y;
+  const badge = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? .075 : .154;
+    const a = i * Math.PI / 5;
+    if (!i) badge.moveTo(0, r);
+    else badge.lineTo(Math.sin(a) * r, Math.cos(a) * r);
+  }
+  const star = new THREE.ShapeGeometry(badge);
+  owned.add(star);
+  const emblem = new THREE.Mesh(star, surface(ivory, { side: THREE.DoubleSide }));
+  emblem.position.set(0, .39, .24);
+  barrel.add(emblem);
+
+  // Freeze the launch point before the recoil moves the muzzle.
+  const length = MUZZLE * LOADED_SCALE;
+  const start = mount.position.clone();
+  start.x -= side * length * Math.sin(LOAD_ANGLE);
+  start.y += barrel.position.y + length * Math.cos(LOAD_ANGLE);
+  return { mount, barrel, start };
+}
+
 // Keep the paper on the presentation copy. The live cart and cargo never change.
 function podiumPaper(column, winner, side, surface, box, owned) {
   const rig = new THREE.Group();
@@ -159,40 +237,21 @@ function podiumPaper(column, winner, side, surface, box, owned) {
     rig.add(chip);
     return chip;
   });
-  const barrel = new THREE.Group();
-  if (!winner) {
-    rig.add(barrel);
-    const tube = new THREE.CylinderGeometry(1, 1, 1, 16);
-    owned.add(tube);
-    function band(y, radius, height, material) {
-      const ring = new THREE.Mesh(tube, material);
-      ring.scale.set(radius, height, radius);
-      ring.position.y = y;
-      barrel.add(ring);
-    }
-    const dark = surface("#241840");
-    band(.41, .19, .82, dark);
-    band(.18, .21, .15, foil[1]);
-    band(.49, .195, .085, foil[2]);
-    band(.8, .23, .16, foil[0]);
-    band(.885, .17, .012, dark);
-    barrel.position.set(side * 1.43, .04, 1.24);
-  }
-  // A launched chip must not follow the barrel during recoil.
-  const start = new THREE.Vector3(
-    side * (1.43 - .89 * 1.44 * Math.sin(.41)), .04 + .89 * 1.44 * Math.cos(.41), 1.24,
-  );
+  const cannon = winner ? null : buildCannon(rig, side, surface, owned);
   const { clamp, smoothstep } = THREE.MathUtils;
   return (t, model, rave) => {
     rig.visible = !!model && t > (winner ? 1.12 : CANNON_POP - .5);
     if (!rig.visible) return;
     model.updateMatrix();
     const age = t - CANNON_POP;
-    if (!winner) {
+    if (cannon) {
+      const { mount, barrel } = cannon;
       const load = smoothstep(age, -.5, -.06);
       const recoil = smoothstep(age, 0, .07) - smoothstep(age, .07, .28);
-      barrel.rotation.z = side * (.12 + .29 * load + .68 * smoothstep(age, .18, .7));
-      barrel.scale.y = smoothstep(age, -.5, -.3) * (1 + .44 * load - .35 * recoil);
+      const slump = smoothstep(age, .18, .7);
+      barrel.rotation.z = side * (.12 + (LOAD_ANGLE - .12) * load + .68 * slump);
+      mount.scale.setScalar(smoothstep(age, -.5, -.3));
+      barrel.scale.y = .86 + (LOADED_SCALE - .86) * load - .28 * recoil - .18 * slump;
     }
     chips.forEach((chip, i) => {
       const time = winner ? t - 1.15 - .065 * i : age;
@@ -209,10 +268,10 @@ function podiumPaper(column, winner, side, surface, box, owned) {
         chip.position.x += (i % 2 ? 1 : -1) * 1.45 * (1 - u);
       } else if (i === 0) {
         chip.position.set(0, rave ? .74 : .54, rave ? -1.17 : -1.06).applyMatrix4(model.matrix);
-        chip.position.lerp(start, 1 - u);
+        chip.position.lerp(cannon.start, 1 - u);
         chip.position.y += .98 * arc;
       } else {
-        chip.position.copy(start);
+        chip.position.copy(cannon.start);
         chip.position.x += side * (i === 1 ? .45 : -.32) * u;
         chip.position.y += (i === 1 ? .87 : .61) * arc - 2.7 * u * u;
         chip.position.z += .7 * u;

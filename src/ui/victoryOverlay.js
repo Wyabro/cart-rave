@@ -1,3 +1,4 @@
+import { createNeonConfetti } from "./neonConfetti.js";
 import { MathUtils } from "three";
 
 const GOLD = "#ffdc51";
@@ -5,16 +6,18 @@ const FOIL = [GOLD, "#ff2bd6", "#57f6ff", "#ffffff", "#ffac37"];
 const { smoothstep, clamp } = MathUtils;
 
 // Use a private seed. Cosmetic particles must never consume gameplay randomness.
+function seededRandom(seed) {
+  return () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+}
 function particles() {
-  let seed = 4704;
-  const random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+  const random = seededRandom(4704);
   return Array.from({ length: 430 }, () => Array.from({ length: 6 }, random));
 }
 const samples = particles();
 
 function confetti(ctx, elapsed) {
   const { sin, abs, exp } = Math;
-  for (let i = 0; i < 186; i++) {
+  for (let i = 0; i < 198; i++) {
     const [a, b, d, e, u, j] = samples[i];
     const t = elapsed - .075 - u * .94;
     if (t < 0) continue;
@@ -152,7 +155,8 @@ export function createVictoryOverlay() {
   document.body.append(canvas);
   document.body.classList.add("victory-shot");
 
-  function show(t, headline, ribbon, still, flashes, celebrate) {
+  let shower, tint;
+  function show(t, headline, ribbon, still, flashes, celebrate, winnerColor) {
     const scale = Math.min(1, 1920 / window.innerWidth, 1200 / window.innerHeight);
     const w = Math.round(window.innerWidth * scale), h = Math.round(window.innerHeight * scale);
     if (canvas.width !== w || canvas.height !== h) {
@@ -178,6 +182,14 @@ export function createVictoryOverlay() {
       ctx.fillRect(0, 0, 1600, 350);
       const enter = still ? 1 : 1 - (1 - clamp((t - 1.27) / .49, 0, 1)) ** 3;
       ctx.globalAlpha = fade * (still ? smoothstep(t, 0, .25) : enter);
+      if (celebrate && !still && t > 1.12) {
+        const elapsed = (t - 1.12) * 1000;
+        if (!shower || tint !== winnerColor) {
+          tint = winnerColor;
+          shower = createNeonConfetti(1600, 900, [tint, ...FOIL], seededRandom(4704));
+        }
+        shower(ctx, { elapsed, fade: fade * .7 });
+      }
       title(ctx, headline, ribbon, enter, w / h);
       if (celebrate && !still) {
         ctx.globalAlpha = fade;

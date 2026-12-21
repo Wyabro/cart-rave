@@ -71,6 +71,26 @@ describe("Top of the World", () => {
     expect(carts[1].mesh.position.y).toBe(0);
   });
 
+  it.each([[1, false, true], [0, false, false], [1, true, false]])(
+    "layers neon chips with foil for seat %i, steady camera %s", (seat, steadyCamera, active) => {
+      settingsStore.setState({ steadyCamera, impactFlashesEnabled: false });
+      const ctx = document.createElement("canvas").getContext("2d");
+      const glow = vi.fn(), foil = vi.fn();
+      ctx.arc = glow;
+      ctx.rotate = foil;
+      podium = createVictoryPodium(scene, camera, "rooftop", 1, seat);
+      const pose = () => podium.update(2100, false, carts, slots, scores);
+      pose();
+      expect(glow.mock.calls.length > 0).toBe(active);
+      // Each neon chip rotates once. The independent foil pass adds more rotations.
+      expect(foil.mock.calls.length > glow.mock.calls.length).toBe(active);
+      const first = glow.mock.calls.slice();
+      glow.mockClear();
+      pose();
+      expect(glow.mock.calls).toEqual(first);
+    },
+  );
+
   it("winds once, drops two pieces and leaves one on the losing cart", () => {
     podium = createVictoryPodium(scene, camera, "rooftop", 1, 0);
     const pose = ms => podium.update(ms, false, carts, slots, scores);
@@ -80,11 +100,19 @@ describe("Top of the World", () => {
     expect(rig.parent.name).toBe("podium-slot-0");
     const count = () => rig.children.filter(c => c.isMesh && c.visible).length;
     expect(count()).toBe(3);
+    const barrel = rig.getObjectByName("party-cannon");
+    const loaded = barrel.rotation.z;
+    const shell = barrel.children[0];
+    const disposed = vi.spyOn(shell.geometry, "dispose");
     pose(2700);
     expect(count()).toBe(1);
+    expect(Math.abs(barrel.rotation.z)).toBeGreaterThan(Math.abs(loaded));
     expect(stage().getObjectByName("basket-confetti")).toBeUndefined();
     podium.update(2750, true, carts, slots, scores);
     expect(rig.visible).toBe(false);
+    podium.dispose();
+    podium = null;
+    expect(disposed).toHaveBeenCalledOnce();
   });
 
   it("bounces winner paper and keeps it on the presentation copy", () => {

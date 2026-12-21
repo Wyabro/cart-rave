@@ -75,7 +75,7 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
       overlay.dispose();
       return;
     }
-    overlay.show(t, headline, ribbon, still, impactFlashesEnabled, celebrate);
+    overlay.show(t, headline, ribbon, still, impactFlashesEnabled, celebrate, entries[0]?.color);
     // A suspended tab can skip several beats. Never replay them in a burst.
     if (celebrate && t >= NOTES[nextNote]) {
       while (t >= NOTES[nextNote]) nextNote++;
