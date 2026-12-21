@@ -204,13 +204,13 @@ export function createSlickrockCartDustTsl() {
 
   const origin = attribute("puffOrigin", "vec3");
   const aBirth = attribute("birth", "float");
-  const ageNode = u.elapsed.sub(aBirth).div(0.58);
+  const ageNode = u.elapsed.sub(aBirth).div(0.55);
   const eddyNode = fract(aBirth.mul(37.31));
   const liftNode = clamp(ageNode, 0.0, 1.0);
 
   mat.positionNode = Fn(() => {
-    const dy = float(0.56).add(eddyNode.mul(0.35)).mul(liftNode);
-    const dxz = vec2(float(1.35), eddyNode.sub(0.5)).mul(liftNode).mul(liftNode);
+    const dy = float(0.24).add(eddyNode.mul(0.46)).mul(liftNode);
+    const dxz = vec2(float(0.65), eddyNode.sub(0.5)).mul(liftNode).mul(liftNode);
     return origin.add(vec3(dxz.x, dy, dxz.y));
   })();
 
@@ -218,7 +218,7 @@ export function createSlickrockCartDustTsl() {
     ageNode.greaterThanEqual(1.0),
     float(1.0),
     clamp(
-      float(1.55).add(liftNode.mul(3.85)).add(eddyNode.mul(0.32)).mul(float(480.0).div(max(float(1.0), positionView.z.negate()))),
+      float(1.36).add(liftNode.mul(3.8)).add(eddyNode.mul(0.55)).mul(float(480.0).div(max(float(1.0), positionView.z.negate()))),
       1.0,
       162.0,
     ),
@@ -235,8 +235,9 @@ export function createSlickrockCartDustTsl() {
     const cloud = float(1.0).sub(smoothstep(0.0, 1.0, dot(core, core)));
     const veil = float(1.0).sub(smoothstep(0.0, 1.0, dot(wisp, wisp)));
     const breakup = sin(pt.x.mul(9.0).add(vEddy.mul(21.0)).add(vAge.mul(3.0))).mul(sin(pt.y.mul(8.0).sub(vAge.mul(4.0))));
-    const alpha = cloud.mul(0.60).add(veil.mul(0.21)).mul(float(1.0).sub(vAge.mul(vAge))).mul(float(0.84).add(breakup.mul(0.16))).mul(alive);
-    const col = mix(vec3(0.66, 0.31, 0.13), vec3(0.92, 0.58, 0.31), veil);
+    const fleck = sin(pt.x.mul(23.0).add(vEddy.mul(33.0)).add(vAge.mul(2.0))).mul(cos(pt.y.mul(18.0).add(vEddy.mul(13.0))));
+    const alpha = cloud.mul(0.26).add(veil.mul(0.12)).mul(float(1.0).sub(vAge)).mul(float(0.80).add(breakup.mul(0.32)).add(fleck.mul(0.16))).mul(alive);
+    const col = mix(vec3(0.46, 0.17, 0.055), vec3(0.87, 0.53, 0.22), veil);
     return vec4(col, clamp(alpha, 0.0, 1.0));
   })();
 

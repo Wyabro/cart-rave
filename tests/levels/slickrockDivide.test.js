@@ -232,7 +232,8 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
 
   it("raises short dust puffs only from moving carts on the cap", () => {
     const dust = createCartDust(sampleSlickrockCapSurface);
-    const cart = { mesh: new THREE.Object3D() };
+    const cart = { mesh: new THREE.Object3D(), hopAirborne: false };
+    cart.mesh.position.y = 1.2;
     dust.update(0, [null, cart]);
     dust.update(0.1, [cart]);
     expect(dust.mesh.visible).toBe(false);
@@ -240,7 +241,19 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
     dust.update(0.2, [cart]);
     expect(dust.mesh.visible).toBe(true);
     expect(dust.chips.count).toBe(0);
-    expect(dust.mesh.geometry.attributes.position.getZ(0)).toBeCloseTo(0.15);
+    const { position, birth } = dust.mesh.geometry.attributes;
+    expect(position.getX(0)).toBeCloseTo(-.76);
+    expect(position.getX(2)).toBeCloseTo(.76);
+    expect(position.getZ(0)).toBeCloseTo(1.38);
+    expect(position.getZ(2)).toBeCloseTo(1.38);
+    const snapshot = birth.array.slice();
+    cart.hopAirborne = true;
+    cart.mesh.position.z = 2;
+    dust.update(.3, [cart]);
+    cart.hopAirborne = false;
+    cart.mesh.position.z = 3;
+    dust.update(.4, [cart]);
+    expect(birth.array).toEqual(snapshot);
     dust.update(0.79, []);
     expect(dust.mesh.visible).toBe(false);
     cart.mesh.position.set(0, 5, 2);
@@ -258,7 +271,8 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
     const backend = vi.spyOn(scene, "getWebGpuTsl").mockReturnValue(tsl);
     try {
       const dust = createCartDust(sampleSlickrockCapSurface);
-      const cart = { mesh: new THREE.Object3D() };
+      const cart = { mesh: new THREE.Object3D(), hopAirborne: false };
+      cart.mesh.position.y = 1.2;
       const geo = dust.mesh.geometry;
       expect(dust.mesh.isMesh).toBe(true);
       expect(geo.attributes.position.count).toBe(4);
@@ -267,9 +281,9 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
       dust.update(0, [cart]);
       cart.mesh.position.z = 1;
       dust.update(0.1, [cart]);
-      expect(geo.attributes.puffOrigin.getZ(0)).toBeCloseTo(0.15);
+      expect(geo.attributes.puffOrigin.getZ(0)).toBeCloseTo(1.38);
       expect(geo.attributes.position.getZ(0)).toBe(0);
-      expect(geo.attributes.birth.getX(0)).toBeCloseTo(0.1);
+      expect(geo.attributes.birth.getX(0)).toBeCloseTo(.034);
       geo.dispose();
       dust.mesh.material.dispose();
       dust.chips.dispose();
@@ -284,7 +298,8 @@ describe("Slickrock Divide level & Moab canyon environment", () => {
     function count(speed, sideways = false, density = 1, reducedMotion = false) {
       const dust = createCartDust(sampleSlickrockCapSurface, { reducedMotion });
       dust.applyQualityTier({ dustMul: density });
-      const cart = { mesh: new THREE.Object3D() };
+      const cart = { mesh: new THREE.Object3D(), hopAirborne: false };
+      cart.mesh.position.y = 1.2;
       for (let i = 0; i <= 60; i++) {
         cart.mesh.position[sideways ? "x" : "z"] = speed * i / 60;
         dust.update(i / 60, [cart]);

@@ -144,7 +144,7 @@ export function distantSilhouette(kind, { height: h, radius: r, rand }) {
  * @param {{reducedMotion?:boolean}} options
  */
 export function createCartDust(sample, { reducedMotion = false } = {}) {
-  const capacity = 128;
+  const capacity = 384;
   const dustTsl = getWebGpuTsl();
   const spriteMaterial = dustTsl?.createSlickrockCartDustTsl?.();
   // WebGPU points are one pixel. PointsNodeMaterial sizes a mesh quad per puff.
@@ -172,16 +172,16 @@ export function createCartDust(sample, { reducedMotion = false } = {}) {
       varying float age;
       varying float eddy;
       void main() {
-        age = (elapsed - birth) / 0.58;
+        age = (elapsed - birth) / 0.55;
         eddy = fract(birth * 37.31);
         float lift = clamp(age, 0.0, 1.0);
         vec3 p = position;
-        p.y += (0.56 + 0.35 * eddy) * lift;
-        p.xz += vec2(1.35, eddy - 0.5) * lift * lift;
+        p.y += (0.24 + 0.46 * eddy) * lift;
+        p.xz += vec2(0.65, eddy - 0.5) * lift * lift;
         vec4 view = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * view;
         gl_PointSize = age >= 1.0 ? 1.0 :
-          clamp((1.55 + 3.85 * lift + 0.32 * eddy) * 480.0 / max(1.0, -view.z), 1.0, 162.0);
+          clamp((1.36 + 3.8 * lift + 0.55 * eddy) * 480.0 / max(1.0, -view.z), 1.0, 162.0);
       }`,
     fragmentShader: `
       varying float age;
@@ -195,8 +195,9 @@ export function createCartDust(sample, { reducedMotion = false } = {}) {
         float cloud = 1.0 - smoothstep(0.0, 1.0, dot(core, core));
         float veil = 1.0 - smoothstep(0.0, 1.0, dot(wisp, wisp));
         float breakup = sin(uv.x * 9.0 + eddy * 21.0 + age * 3.0) * sin(uv.y * 8.0 - age * 4.0);
-        float alpha = (0.60 * cloud + 0.21 * veil) * (1.0 - age * age) * (0.84 + 0.16 * breakup);
-        gl_FragColor = vec4(mix(vec3(0.66, 0.31, 0.13), vec3(0.92, 0.58, 0.31), veil), alpha);
+        float fleck = sin(uv.x * 23.0 + eddy * 33.0 + age * 2.0) * cos(uv.y * 18.0 + 13.0 * eddy);
+        float alpha = (0.26 * cloud + 0.12 * veil) * (1.0 - age) * (0.80 + 0.32 * breakup + 0.16 * fleck);
+        gl_FragColor = vec4(mix(vec3(0.46, 0.17, 0.055), vec3(0.87, 0.53, 0.22), veil), alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -216,6 +217,7 @@ export function createCartDust(sample, { reducedMotion = false } = {}) {
   const pose = new THREE.Object3D();
   const tracks = new WeakMap();
   const right = new THREE.Vector3();
+  const wheel = new THREE.Vector3();
   let cursor = 0;
   let lastBirth = -1;
   let density = 1;
@@ -225,12 +227,17 @@ export function createCartDust(sample, { reducedMotion = false } = {}) {
     material.uniforms.elapsed.value = t;
     for (const cart of carts ?? []) {
       const model = cart?.mesh;
-      if (!model?.visible || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) continue;
-      const { x, y, z } = model.position;
-      const prev = tracks.get(model);
-      if (!prev) {
-        tracks.set(model, { x, z, t, next: t, side: 1 });
+      if (!model) continue;
+      if (!model.visible || cart.respawnAtMs != null || cart.isSuddenDeathSpectator ||
+          cart.hopAirborne || cart.hopAwaitingLand || cart.isShattering) {
+        tracks.delete(model);
         continue;
+      }
+      const { x, z } = model.position;
+      let prev = tracks.get(model);
+      if (!prev) {
+        prev = { x, z, t, next: t, side: 1, wheels: [null, null] };
+        tracks.set(model, prev);
       }
       const dt = t - prev.t;
       const dx = x - prev.x;
@@ -238,35 +245,64 @@ export function createCartDust(sample, { reducedMotion = false } = {}) {
       prev.x = x;
       prev.z = z;
       prev.t = t;
-      if (dt <= 0 || dt > 0.2 || t < prev.next) continue;
       const distance = Math.hypot(dx, dz);
-      const speed = distance / dt;
-      if (speed < 2 || speed > 60) continue;
+      const speed = dt > 0 ? distance / dt : 0;
+      const moving = dt <= .2 && speed >= 2 && speed <= 60;
+      // Space samples by travel distance so the two tracks stay continuous
+      // at low frame rates without getting denser at high frame rates.
       right.set(1, 0, 0).applyQuaternion(model.quaternion);
-      const slip = Math.abs(dx * right.x + dz * right.z) / distance;
-      const px = x - dx / distance * 0.85 + right.x * prev.side * 0.48;
-      const pz = z - dz / distance * 0.85 + right.z * prev.side * 0.48;
-      const ground = sample(px, pz);
-      if (!ground.onCap || y < ground.y - 0.4 || y > ground.y + 1.25) continue;
+      const slip = moving ? Math.abs(dx * right.x + dz * right.z) / distance : 0;
+      const spacing = .34 / (density * (1 + .25 * slip));
+      for (let i = 0; i < 2; i++) {
+        wheel.set(i ? .76 : -.76, 0, 1.04).applyQuaternion(model.quaternion).add(model.position);
+        const ground = sample(wheel.x, wheel.z);
+        if (!ground.onCap || Math.abs(wheel.y - ground.y - 1.2) > .32) {
+          prev.wheels[i] = null;
+          continue;
+        }
+        wheel.y = ground.y + .12;
+        const old = prev.wheels[i];
+        if (!old || !moving) {
+          if (old) old.copy(wheel);
+          else prev.wheels[i] = wheel.clone();
+          continue;
+        }
+        const length = old.distanceTo(wheel);
+        if (length > 3) {
+          old.copy(wheel);
+          continue;
+        }
+        const steps = Math.floor(length / spacing);
+        for (let j = 1; j <= steps; j++) {
+          const fraction = j * spacing / length;
+          positions.setXYZ(cursor, old.x + (wheel.x - old.x) * fraction,
+            old.y + (wheel.y - old.y) * fraction, old.z + (wheel.z - old.z) * fraction);
+          births.setX(cursor, t - (1 - fraction) * dt - i * .003);
+          cursor = (cursor + 1) % capacity;
+        }
+        if (steps) {
+          old.lerp(wheel, steps * spacing / length);
+          positions.needsUpdate = births.needsUpdate = true;
+          lastBirth = t;
+        }
+      }
+      if (!moving || t < prev.next) continue;
+      const contact = prev.wheels[prev.side > 0 ? 1 : 0];
+      if (!contact) continue;
       prev.next = t + 1 / (density * Math.min(36, 3 + speed * 0.85 + slip * 14));
       if (density > .5 && speed > 5 && slip > .19) {
         const fragment = fragments[fragmentIndex];
         const push = prev.side * (1.4 + 1.1 * Math.sin(fragmentIndex * 23));
         fragmentIndex = (fragmentIndex + 1) % fragments.length;
         fragment.birth = t;
-        fragment.x = px;
-        fragment.y = ground.y + .06;
-        fragment.z = pz;
+        fragment.x = contact.x;
+        fragment.y = contact.y - .06;
+        fragment.z = contact.z;
         fragment.vx = right.x * push + .35;
         fragment.vz = right.z * push;
         fragment.vy = 1.55 + Math.min(1, speed * slip * .13);
       }
       prev.side *= -1;
-      positions.setXYZ(cursor, px, ground.y + 0.16, pz);
-      births.setX(cursor, t);
-      positions.needsUpdate = births.needsUpdate = true;
-      cursor = (cursor + 1) % capacity;
-      lastBirth = t;
     }
     chips.count = 0;
     for (const f of fragments) {
@@ -281,7 +317,7 @@ export function createCartDust(sample, { reducedMotion = false } = {}) {
       chips.setMatrixAt(chips.count++, pose.matrix);
     }
     if (chips.count) chips.instanceMatrix.needsUpdate = true;
-    mesh.visible = t >= lastBirth && t - lastBirth < 0.58;
+    mesh.visible = t >= lastBirth && t - lastBirth < 0.55;
   }
 
   function applyQualityTier(knobs) {
