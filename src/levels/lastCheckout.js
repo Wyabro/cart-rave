@@ -1,3 +1,4 @@
+import { setBeltMotion } from "../effects/surfaceFx.js";
 import { showArenaPulse } from "../effects/koPulse.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
 import { settingsStore } from "../stores/settingsStore.js";
@@ -509,6 +510,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
     lastUpdateNow = now;
     const seconds = running ? elapsed() : 0;
     const phase = phaseAt(seconds);
+    setBeltMotion(running ? phase.speed : 0, laneAt, LANE_OUTWARD);
     finish.frame(phase.offset, now, options.getCarts?.() ?? [], round.lastHitBy, running);
     if (running && !wasRunning) {
       previousFallPoses.clear();

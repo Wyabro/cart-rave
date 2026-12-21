@@ -1,3 +1,4 @@
+import { clearSurfaceFx } from "./surfaceFx.js";
 import { clearContactFx } from "./contactFx.js";
 import * as THREE from "three";
 import { settingsStore } from "../stores/settingsStore.js";
@@ -119,6 +120,7 @@ export function updateSparks(scene, carts, now) {
 }
 
 export function clearSparks() {
+  clearSurfaceFx();
   clearContactFx();
   if (!mesh) return;
   mesh.removeFromParent();

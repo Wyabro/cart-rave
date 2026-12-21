@@ -1,3 +1,4 @@
+import { stepSurfaceFx } from "./effects/surfaceFx.js";
 import { stepContactFx } from "./effects/contactFx.js";
 // frameVisuals.js — post-physics visual sync, effects, HUD, and render pass
 
@@ -33,7 +34,7 @@ import { rememberGuestApproach, updateCinematicImpacts } from "./effects/cinemat
 import { sampleRamApproach, updateRamRise } from "./effects/ramApproach.js";
 import { setSfxRate, updateFallAudio } from "./audioManager.js";
 import { poseHop } from "./effects/hopMotion.js";
-import { beginDriftFeedback, wetWheelSpray } from "./effects/driftFeedback.js";
+import { beginDriftFeedback, wheelFeedback } from "./effects/driftFeedback.js";
 import { getWebGpuUltraFx } from "./scene.js";
 import { setArenaReactiveLeaderHex, setArenaSuddenDeathMode } from "./levels/arenaReactiveLights.js";
 import { tickAutoQuality } from "./utils/autoQuality.js";
@@ -437,7 +438,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     if (inRunningPhase && c.mesh.visible) sampleRamApproach(slotIndex, c.mesh.position, deps.cartLinvelScratch, now);
     deps.updateCartVisuals(c.mesh, deps.cartLinvelScratch, dt, now, deps.cartAngvelScratch);
     if (inRunningPhase && slotIndex === localSlotIndexForFrame && !frameCtx.followSpectator) {
-      wetWheelSpray(c, deps.cartLinvelScratch);
+      wheelFeedback(c, deps.cartLinvelScratch, now);
     }
     if (c.contactShadow) {
       if (!c.mesh.visible || c.isSuddenDeathSpectator) {
@@ -660,6 +661,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     driftDriver, deps.camera, driftDriver ? deps.colorHexForSlot(netSlotsForFrame[localSlotIndexThisFrame]) : 0,
     now, deps.CONFIG.cart?.ramBoost?.boostCharge?.boostChargeTimeMs ?? 1500, _reducedMotionQuery?.matches,
   );
+  stepSurfaceFx(now, inRunningPhase && !_reducedMotionQuery?.matches);
   stepContactFx(dt, _reducedMotionQuery?.matches);
   const restoreHop = poseHop(driftDriver, now, _reducedMotionQuery?.matches);
   try {

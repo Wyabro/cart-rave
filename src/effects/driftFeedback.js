@@ -1,3 +1,4 @@
+import { hasSurfaceFx, sampleSurface } from "./surfaceFx.js";
 import { tireHaze, wetRate, sprayWater } from "./contactFx.js";
 import * as THREE from "three";
 import { hasSfx, registerSfx, playSfx, fadeOutSfx, stopSfx } from "../audioManager.js";
@@ -22,11 +23,14 @@ let sparks, squealId, lastHop, wasFull = false;
 const hubs = [new THREE.Vector3(), new THREE.Vector3()];
 const inverse = new THREE.Quaternion();
 
-export function wetWheelSpray(cart, velocity) {
+export function wheelFeedback(cart, velocity, now) {
   if (!cart?.mesh?.visible || cart.isSuddenDeathSpectator || cart.isShattering
-    || cart.respawnAtMs || cart.hopAwaitingLand || cart.hopAirborne) return;
+    || cart.respawnAtMs) return;
   const rate = wetRate(Math.hypot(velocity.x, velocity.z));
-  if (rate > 0) sprayWater(cart.mesh, hubs, rearContacts(cart.mesh), rate);
+  if (!rate && !hasSurfaceFx()) return;
+  const count = cart.hopAwaitingLand || cart.hopAirborne ? 0 : rearContacts(cart.mesh);
+  if (rate > 0) sprayWater(cart.mesh, hubs, count, rate);
+  if (hasSurfaceFx()) sampleSurface(cart, velocity, hubs, count, now);
 }
 
 function rearContacts(mesh) {
