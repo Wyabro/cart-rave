@@ -69,7 +69,7 @@
  * @property {{ threshold?: number, strength?: number, radius?: number, smoothWidth?: number } | null} bloomTune
  * @property {"og" | "v2"} floor Classic High vinyl profile (see ?floor=)
  * @property {"v2" | "mid" | "og"} bloom Bloom knob profile (see ?bloom=)
- * @property {boolean} directionalShadows Night Shift shadow preview.
+ * @property {boolean} directionalShadows Night Shift and Sundial directional shadow preview.
  * @property {"auto" | "display" | "hdr"} bloomPipe Arena default or explicit comparison
  * @property {"webgl" | "webgpu"} renderer Requested renderer backend (see ?renderer=)
  * @property {"auto" | "agx" | "aces"} tonemap Tone mapping override (see ?tonemap=)

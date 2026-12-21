@@ -21,6 +21,8 @@
 
 import { finishStation, createStationWind } from "./sundialFinish.js";
 import { buildBoothRoofEquipment, buildStationServices, buildSundialCoast } from "./sundialArt.js";
+import { arenaShadows } from "./arenaShadows.js";
+import { getQualityKnobs } from "../utils/qualityTiers.js";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -4425,7 +4427,7 @@ function buildSeascape(scene, circumR, booth) {
  * @param {any} config
  * @param {number} circumR
  * @returns {{ group: THREE.Group, body: import("@dimforge/rapier3d").RigidBody,
- *   floorColliderHandles: number[], clangHandles: number[], deckTex: THREE.CanvasTexture,
+ *   podium: THREE.Mesh, floorColliderHandles: number[], clangHandles: number[], deckTex: THREE.CanvasTexture,
  *   neonStripMeshes: THREE.Mesh[],
  *   neonYellowMat: THREE.Material, panelTex: THREE.CanvasTexture,
  *   panelNormalTex: THREE.Texture, blinkMat: THREE.Material, serviceMat: THREE.Material,
@@ -4510,6 +4512,7 @@ function buildDeck(scene, world, config, circumR) {
   ownedGeometries.push(deckGeo);
   const deckMesh = new THREE.Mesh(deckGeo, [deckSideMat, deckTopMat, deckBottomMat]);
   deckMesh.position.y = -DECK_THICKNESS / 2;
+  deckMesh.receiveShadow = true;
   group.add(deckMesh);
 
   // Shared engineered-panel texture (booth slabs, pillars, pylons, podium bottom trim).
@@ -4717,6 +4720,7 @@ function buildDeck(scene, world, config, circumR) {
   ownedGeometries.push(podiumGeo);
   const podium = new THREE.Mesh(podiumGeo, [podiumSideMat, podiumTopMat, deckBottomMat]);
   podium.position.y = PODIUM_HEIGHT / 2;
+  podium.receiveShadow = true;
   group.add(podium);
 
   // Polished cap plate on the podium crown — a contrasting glossier disc.
@@ -4772,6 +4776,7 @@ function buildDeck(scene, world, config, circumR) {
   const capPlate = new THREE.Mesh(capPlateGeo, capPlateMat);
   capPlate.rotation.x = -Math.PI / 2;
   capPlate.position.y = PODIUM_HEIGHT + 0.012;
+  capPlate.receiveShadow = true;
   group.add(capPlate);
 
   // * Unified amber hazard scheme — moody golden-hour intensity (quieter than arcade neon).
@@ -5886,7 +5891,7 @@ function buildDeck(scene, world, config, circumR) {
   }
 
   return {
-    group, body, floorColliderHandles, clangHandles, deckTex, neonStripMeshes,
+    group, body, floorColliderHandles, clangHandles, deckTex, neonStripMeshes, podium,
     neonYellowMat, panelTex, panelNormalTex, blinkMat, serviceMat, update,
     ownedGeometries, ownedMaterials, ownedTextures,
   };
@@ -5963,13 +5968,14 @@ function buildSundialBoothWindsockGeometry() {
  * @param {THREE.Texture} panelNormalTex Matching normal for panelTex, likewise un-repeated.
  * @param {THREE.Material} blinkTipMat Shared blinking beacon material (deck masts).
  * @param {THREE.Material} serviceMat Shared weathered metal.
+ * @param {ReturnType<typeof arenaShadows>} shadows
  * @returns {{ group: THREE.Group, bodies: import("@dimforge/rapier3d").RigidBody[],
  *   ownedGeometries: THREE.BufferGeometry[], ownedMaterials: THREE.Material[],
  *   ownedTextures: THREE.Texture[], updateCameraVisibility: (camera: THREE.PerspectiveCamera) => void }}
  */
 function buildZanzibarBooths(
   scene, world, config, boothColliderHandles, boothNeonMeshes, railNeonMat,
-  panelTex, panelNormalTex, blinkTipMat, serviceMat,
+  panelTex, panelNormalTex, blinkTipMat, serviceMat, shadows,
 ) {
   const B = config.booth;
   const arenaR = config.record.radius;
@@ -6072,6 +6078,8 @@ function buildZanzibarBooths(
 
     const slab = new THREE.Mesh(platGeo, slabMat);
     slab.position.set(0, topY, 0);
+    slab.receiveShadow = true;
+    shadows.addCaster(slab);
     boothGroup.add(slab);
 
     const platBody = world.createRigidBody(
@@ -6104,6 +6112,7 @@ function buildZanzibarBooths(
     for (const [lx, lz] of [[-pw + 0.4, -pd + 0.4], [pw - 0.4, -pd + 0.4], [-pw + 0.4, pd - 0.4], [pw - 0.4, pd - 0.4]]) {
       const leg = new THREE.Mesh(legGeo, legMat);
       leg.position.set(lx, topY - legHalfH, lz);
+      shadows.addCaster(leg);
       boothGroup.add(leg);
 
       const legCollider = world.createCollider(
@@ -6211,6 +6220,7 @@ function buildZanzibarBooths(
  * @param {THREE.Scene} scene Root Three.js scene.
  * @param {import("@dimforge/rapier3d").World} world Active Rapier physics world.
  * @param {any} config Full game CONFIG.
+ * @param {{renderer?: any, getCarts?: () => any[], menuPreview?: boolean}} [options]
  * @returns {{
  *   recordMesh: THREE.Object3D,
  *   recordCollider: import("@dimforge/rapier3d").Collider | undefined,
@@ -6229,7 +6239,7 @@ function buildZanzibarBooths(
  *   dispose: () => void,
  * }}
  */
-export function initZanzibarPlatform(scene, world, config) {
+export function initZanzibarPlatform(scene, world, config, options = {}) {
   const prevCenterHole = config.record.centerHole;
   config.record.centerHole = { enabled: false };
 
@@ -6271,6 +6281,7 @@ export function initZanzibarPlatform(scene, world, config) {
   const sunLight = new THREE.DirectionalLight(0xff9440, 1.95);
   sunLight.position.copy(seascape.sunDir).multiplyScalar(SUN_KEY_DISTANCE).setY(SUN_HEIGHT);
   scene.add(sunLight);
+  const shadows = arenaShadows("zanzibar", sunLight, options);
   const hemiLight = new THREE.HemisphereLight(0xffc39a, 0x627697, 0.92);
   scene.add(hemiLight);
   const ambient = new THREE.AmbientLight(0x67769e, 0.55);
@@ -6306,8 +6317,11 @@ export function initZanzibarPlatform(scene, world, config) {
   // rails share the deck's caution-yellow perimeter material.
   const booths = buildZanzibarBooths(
     scene, world, config, boothColliderHandles, boothNeonMeshes,
-    deck.neonYellowMat, deck.panelTex, deck.panelNormalTex, deck.blinkMat, deck.serviceMat,
+    deck.neonYellowMat, deck.panelTex, deck.panelNormalTex, deck.blinkMat, deck.serviceMat, shadows,
   );
+  // The blade already has an authored shadow. Only the drivable base casts here.
+  shadows.addSurface(deck.podium);
+  shadows.applyQualityTier(getQualityKnobs());
 
   // * Center light matches the arena's warm amber scheme (2026-07-09 feedback: the old
   // * pink/cyan center clashed with the caution-yellow perimeter).
@@ -6365,6 +6379,7 @@ export function initZanzibarPlatform(scene, world, config) {
   function update(timeMs) {
     seascape.update(timeMs);
     wind.update(timeMs);
+    shadows.update();
     sunLight.position.copy(seascape.sunDir).multiplyScalar(SUN_KEY_DISTANCE).setY(SUN_HEIGHT);
     // * Key intensity breathes with the seascape sun pulse (same slow period).
     sunLight.intensity = 1.85 + 0.2 * Math.sin(timeMs * 0.00055);
@@ -6408,6 +6423,7 @@ export function initZanzibarPlatform(scene, world, config) {
   }
 
   function dispose() {
+    shadows.dispose();
     wind.dispose();
     // * sceneRoots already includes spindleLight + deck/booth groups (and thus neon meshes).
     for (const root of sceneRoots) {
@@ -6465,7 +6481,10 @@ export function initZanzibarPlatform(scene, world, config) {
       circularKeepOuts: [{ x: 0, z: 0, radius: PODIUM_BASE_R, margin: 1.2, solid: true }],
     },
     update,
-    applyQualityTier: wind.applyQualityTier,
+    applyQualityTier(knobs) {
+      wind.applyQualityTier(knobs);
+      shadows.applyQualityTier(knobs);
+    },
     updateCameraVisibility: booths.updateCameraVisibility,
     dispose,
   };

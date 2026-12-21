@@ -1,6 +1,6 @@
 // rooftop.js - Night Shift: a square high-rise roof with corner spawn decks.
 
-import { nightShadows } from "./nightShadows.js";
+import { arenaShadows } from "./arenaShadows.js";
 import * as THREE from "three";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { computeSpawnAngleForSlot } from "../config.js";
@@ -350,7 +350,7 @@ function buildRooftop(scene, world, config, options = {}) {
   const roofKey = new THREE.DirectionalLight(0xe4eeff, 3.35);
   // Align key light with the NNW moon quadrant (-82, 58, -235) to sculpt deck relief without SE glare.
   roofKey.position.set(-26, 42, -36);
-  const shadows = nightShadows(roofKey, options);
+  const shadows = arenaShadows("rooftop", roofKey, options);
   // * NIGHT-SHIFT-PRACTICALS-1: `cityUplight` used to sit at y −28 with intensity 42 and range 220,
   // * 28 m under the deck it was named for. Directly above it N·L is negative (the deck faces +Y),
   // * and at the deck edge (36 m out, 28 m down, 45.6 m away) it delivered 42/45.6² = 0.020 against

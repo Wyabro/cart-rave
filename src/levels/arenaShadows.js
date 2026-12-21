@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { getDebugParams } from "../utils/debugParams.js";
-
 import { contactSampler } from "./stageContact.js";
 
 // Leave the material traversal alone. Skip transparent effects, trim and fork hardware.
@@ -20,14 +19,23 @@ function collect(root) {
   return { flags, first: root.children[0], count: root.children.length };
 }
 
+// Light-space bounds cover the deck, its corners, and airborne carts.
+// The low setting sun compresses the playable deck vertically in light space.
+const profiles = {
+  rooftop: { width: 54, bottom: -52, top: 52, near: 0.5, far: 123, bias: -0.00022, normalBias: 0.04 },
+  zanzibar: { width: 46, bottom: -10, top: 26, near: 27, far: 135, bias: -0.00012, normalBias: 0.035 },
+};
+
 /**
+ * @param {"rooftop" | "zanzibar"} arena
  * @param {THREE.DirectionalLight} light
  * @param {{ renderer?: any, getCarts?: () => any[], menuPreview?: boolean }} options
  * @param {boolean} [preview]
  */
-export function nightShadows(light, { renderer, getCarts, menuPreview }, preview = getDebugParams().directionalShadows) {
+export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, preview = getDebugParams().directionalShadows) {
   const state = renderer?.shadowMap;
   const surfaces = [];
+  const casters = [];
   let sample;
   const carts = new Map();
   const shadow = light.shadow;
@@ -67,7 +75,7 @@ export function nightShadows(light, { renderer, getCarts, menuPreview }, preview
     if (!previous) return;
     for (const cart of carts.values()) restore(cart);
     carts.clear();
-    for (const mesh of surfaces) mesh.castShadow = false;
+    for (const mesh of casters) mesh.castShadow = false;
     light.castShadow = false;
     shadow.dispose();
     shadow.map = shadow.mapPass = null;
@@ -84,16 +92,19 @@ export function nightShadows(light, { renderer, getCarts, menuPreview }, preview
     previous = { enabled: state.enabled, type: state.type };
     state.enabled = true;
     state.type = THREE.PCFShadowMap;
-    // Fixed moon direction. Include roof corners, raised decks and launch height.
-    Object.assign(shadow.camera, { left: -54, right: 54, bottom: -52, top: 52, near: 0.5, far: 123 });
+    const { width, bottom, top, near, far, bias, normalBias } = profiles[arena];
+    Object.assign(shadow.camera, { left: -width, right: width, bottom, top, near, far });
     shadow.camera.updateProjectionMatrix();
     shadow.mapSize.set(size, size);
-    Object.assign(shadow, { bias: -0.00022, normalBias: 0.04, autoUpdate: true, needsUpdate: true });
-    for (const mesh of surfaces) mesh.castShadow = true;
+    Object.assign(shadow, { bias, normalBias, autoUpdate: true, needsUpdate: true });
+    for (const mesh of casters) mesh.castShadow = true;
     light.castShadow = true;
     update();
   }
 
-  return { addSurface(mesh) { surfaces.push(mesh); }, applyQualityTier, update,
+  return {
+    addSurface(mesh) { surfaces.push(mesh); casters.push(mesh); },
+    addCaster(mesh) { casters.push(mesh); },
+    applyQualityTier, update,
     dispose() { disposed = true; release(); } };
 }

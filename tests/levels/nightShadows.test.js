@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { nightShadows } from "../../src/levels/nightShadows.js";
+import { arenaShadows } from "../../src/levels/arenaShadows.js";
 import { updateCartContactShadow } from "../../src/contactShadows.js";
 import { QUALITY_KNOBS } from "../../src/utils/qualityTiers.js";
 
@@ -15,7 +15,7 @@ function setup(preview = true, menuPreview = false) {
   mesh.add(body, trim);
   const blob = new THREE.Mesh();
   const carts = [{ mesh, contactShadow: blob }];
-  const rig = nightShadows(light, { renderer, getCarts: () => carts, menuPreview }, preview);
+  const rig = arenaShadows("rooftop", light, { renderer, getCarts: () => carts, menuPreview }, preview);
   return { light, renderer, rig, blob, carts, body, trim };
 }
 
@@ -67,5 +67,34 @@ describe("Night Shift shadow preview", () => {
     expect(blob.position.y).toBeCloseTo(0.045);
     expect(blob.getWorldDirection(new THREE.Vector3()).y).toBeCloseTo(1);
     rig.dispose();
+  });
+});
+
+describe("Sundial shadow preview", () => {
+  it("covers the octagon and airborne carts over the sunset drift", () => {
+    const light = new THREE.DirectionalLight();
+    const renderer = { shadowMap: { enabled: false, type: THREE.BasicShadowMap } };
+    const rig = arenaShadows("zanzibar", light, { renderer }, true);
+    const booth = new THREE.Mesh();
+    rig.addCaster(booth);
+    rig.applyQualityTier(QUALITY_KNOBS.ultra);
+    expect(booth.castShadow).toBe(true);
+    for (const drift of [-0.015, 0, 0.015]) {
+      const sun = Math.PI * 0.78 + drift;
+      light.position.set(80 * Math.cos(sun), 14, 80 * Math.sin(sun));
+      light.updateMatrixWorld();
+      light.shadow.updateMatrices(light);
+      for (let i = 0; i < 8; i++) {
+        const angle = (2 * i + 1) * Math.PI / 8;
+        for (const height of [0, 15]) {
+          const p = new THREE.Vector3(34.3 * Math.cos(angle), height, 34.3 * Math.sin(angle));
+          p.project(light.shadow.camera);
+          expect(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z))).toBeLessThan(1);
+        }
+      }
+    }
+    rig.dispose();
+    expect(booth.castShadow).toBe(false);
+    expect(renderer.shadowMap.enabled).toBe(false);
   });
 });
