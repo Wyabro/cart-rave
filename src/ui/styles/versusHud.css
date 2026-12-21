@@ -399,3 +399,14 @@ html:root {
     body:has(#hud .hud-status--mp,#hud.hud-sudden-death .hud-status:not(:empty)) #announcer-display .announcer-callout { top:55px }
   }
 }
+
+/* Paint the desktop gauge masks, score cards, vector icon and timer behind the opaque entry screen.
+   Wait out its fade-in. Release both before the exit so the countdown owns visibility. */
+@keyframes hudWaitForCover { from, to { visibility:hidden } }
+body:has(> #cr-mode-load:not(.cr-load--hidden,.cr-load--exit,.cr-load--quality))
+  #hud:not(.hud-touch) :is(.hud-scores,.hud-boost,.hud-scoreCrown,.hud-timer) {
+  display:flex !important;
+  will-change:transform;
+  animation:hudWaitForCover 260ms step-end; /* Match --cr-load-fade-ms in loadingScreen.css. */
+  interactivity:inert;
+}
