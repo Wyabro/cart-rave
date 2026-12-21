@@ -162,7 +162,7 @@ Preserve existing unlocks, a starter basket and the player’s normal cart. All 
 |---|---|---|
 | Gary | Defeat Gary once. A checkpoint win counts. | Each of Gary’s two stamps gives parts. A player can earn the stamps in separate fights. |
 | Karen | Finish ahead of Karen in a Cup match. | Knock her out and finish ahead of her in the same match. |
-| Kevin | Finish ahead of Kevin in a Cup match. | Finish ahead of him after he starts copying your paint. |
+| Kevin | Finish ahead of Kevin in a Cup match. | Finish ahead of Kevin twice. |
 | Wayne | Finish ahead of Wayne in a Cup match. | Finish ahead of him at home and away. |
 
 Use the match finish for regular rivals. A player can earn multiple rivals with one win. Keep the best-place rule for the championship table separate from unlock progress. Derg keeps his special rule.
@@ -176,7 +176,7 @@ Use the match finish for regular rivals. A player can earn multiple rivals with 
 | Stamp | Goal | Parts for My Cart |
 |---|---|---|
 | Karen · Complaint Denied | Knock Karen out and finish ahead of her in the same match. | Cat-eye glasses and the TAKE A NUMBER dispenser |
-| Kevin · Identity Theft | Finish ahead of Kevin after he starts copying your paint. | Headset and sports glasses |
+| Kevin · Identity Theft | Finish ahead of Kevin twice. | Headset and sports glasses |
 | Wayne · Stock Transfer | Finish ahead of Wayne at home and away. | Scanner and parcel cargo |
 | Gary · Perfect Attendance | Win from phase 1 in one uninterrupted fight. | Gold glasses and tie |
 | Gary · Produce Liability | Knock Gary out with his own banana. | Banana crate and gold rim |

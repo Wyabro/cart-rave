@@ -87,10 +87,10 @@ export function recordCupKO({ attemptId, attackerSlot, victimSlot, playerSlot, s
 
 export function getCupTraits() {
   if (!profile && !live) loadProfile();
-  // Kevin copies the current outfit, one feature per head-to-head loss.
+  // Scene 2 gives Kevin the paint. Each head-to-head loss adds one feature.
   return {
     complaints: Math.min(Number.MAX_SAFE_INTEGER, (profile?.memories.complaints ?? 0) + pendingComplaints.size),
-    imitation: Math.min(5, profile?.memories.aheadOf.kevin ?? 0),
+    imitation: Math.min(5, 1 + (profile?.memories.aheadOf.kevin ?? 0)),
   };
 }
 

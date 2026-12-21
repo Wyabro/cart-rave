@@ -4,6 +4,46 @@
 
 **CAMP-01 through CAMP-05 and CUSTOM-01 are together on `cart-clash`.** Test [Produce Problems](../../src/progression/README.md) in the [Windows build](windows-playtest.md). Wyatt reviews the first chapter before work starts on Chapters 2–6.
 
+## Chapter 1 rework
+
+Run one wave at a time. Playtest each wave before combining changes. Codex checks the build and tests. Wyatt reviews character acting, pacing and difficulty. Keep independent review separate. Finish Chapter 1 before CAMP-06. Keep the [screenplay](produce-problems-screenplay.md) in sync.
+
+### CH1-W1
+
+**Character continuity.** Kevin wears the current paint from Match 1, even after a skip. Each finish ahead of him adds pattern, glasses, basket and expressions in order. Preserve his name and scoring color. Update reactions and the stamp hint. Keep Identity Theft at two finishes ahead, including retries. Check old saves, changed outfits and one-time grants. Replace the fixed movie with the customized reflection scene when producing Identity Theft.
+
+Pin the Sundial Station brochure by the locker. Show Gary and Dennis together after Match 2. Keep Dennis through unsuccessful qualification attempts. Reset the safety sign when Gary discovers the loss. Give Gary a separate trophy after victory. Keep championship and arcade flags independent. Check these states after reload.
+
+**Local checkpoint · Codex self-review.** Changed shiftCups, cupMemories, staff, breakRoomScreen, breakRoom, breakRoomDrive and associated tests. Used the Scene 4 render for gary-dennis.webp. The counter changes from 31 to zero on the first Gary start. The sixth trophy uses Gary wins. No save format or championship changes. Build index-BYXKj2dH.js passed. The first unit run failed a shatter assertion and timed out in the Git hook test. All 3,756 passed with eight workers. Staged Chrome Free Drive view in `.diag-captures/ch1w1/drive.png`. Wyatt checks [Session H](../../PLAYTEST.md#h--shift-cups) before W2. Independent review and the customized Identity Theft scene remain open.
+
+### CH1-W2
+
+**Rival personalities.** Karen briefly targets whoever knocked her out and files a complaint. Kevin shadows the player and attempts show-off hops. Wayne holds corners and waits near edges. Allow mistakes and lost scoring opportunities. Use normal rules and physics. Check that players can identify each rival without labels and that grudges end.
+
+Scatter papers, energy drinks, parcels or soup cans, and Gary’s bananas on knockouts. Keep scoring pickups distinct. Show Karen crossing off her clipboard in first, Kevin celebrating for two in second and taking off his glasses in fourth. Check the driving view, reduced motion, bot replays and frame times.
+
+### CH1-W3
+
+**Living Break Room.** Park all three rivals with idle actions. Keep Kevin’s spot consistent for his absence in Chapter 4. Start with Dennis on display. After matches 1–4 show Kevin’s copied look and Karen’s papers, the shared portrait, Wayne’s souvenirs, then a growing complaint pile and Kevin watching refreshments. After the disappearance remove Dennis. After Gary add damage, the missing poster and a sunglasses carton in the fridge.
+
+Improve turning and hopping in Free Drive. Let the player scatter papers, bump soup cans and reveal the carton. Offer Next Match and Break Room from results. Check both routes, individual retries, accessible stations and repeat visits.
+
+### CH1-W4
+
+**Match progression.** Keep Storerooms Classic, Storerooms Blue Light Special, Cart Rave Checkout Rush and Night Shift Classic. Teach pits, hop, drift and boost in Match 1. Show theft value and banking in Match 3. Test with a first-time player. Recheck bot falls and stalls with an active player.
+
+Prototype Staff Refreshments as a Cup-only variation of Storerooms Blue Light Special. Try produce lighting, banana shipments, Gary supervising and a more intense final 30 seconds. Kevin watches Dennis in the intro. Keep the disappearance once, after top-two qualification. Preserve 10/7/4/1 points, retries and five stamps. Compare clarity and balance with Match 2. Leave Checkout Rush expansion under MODE-02.
+
+### CH1-W5
+
+**Gary fight.** Use the east produce aisle. Match normal driving speed. Align body size and collision at 1.32, 1.56 and 1.82. Show changes in engine. Use sound, brief impact pauses and visible damage. Give hints after missed openings.
+
+1. Employee Orientation. Gary pursues, boosts, rams and throws while moving. A return stuns him for a charged hit. He straightens his tie.
+2. Management Intervention. Lead the target and spread throws. Break crates on hits. Gary tries to repair one.
+3. Hostile Work Environment. Drop the clipboard, crack the glasses, loosen the tie and scatter bananas. Add vent bursts, frantic charges and shouted policy. Allow knockouts.
+
+Check counter clarity and pace separately. Test skilled positioning, checkpoint retries, uninterrupted wins and banana knockouts. Check reduced motion, collisions, replay results and difficulty before chapter review.
+
 ## Start here
 
 For writing, use the [story reference](shift-cups-story.md) and its [continuity questions](shift-cups-story.md#continuity-before-scripting). Use the [local rival profiles](shift-cups-cast.md) to write the Chapter 1 screenplay. Historical prototype notes below describe earlier builds.

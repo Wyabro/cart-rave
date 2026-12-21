@@ -11,6 +11,14 @@ function meshData(scene) {
 }
 
 describe("Employee break room", () => {
+  it("keeps the Scene 4 photo after Match 2, including a failed qualifier", () => {
+    for (const completed of [1, 2, 5]) {
+      const room = buildBreakRoom({ completed, qualified: false });
+      expect(!!room.scene.getObjectByName("Gary and Dennis")).toBe(completed >= 2);
+      room.dispose();
+    }
+  });
+
   it("keeps the overhead ceiling and fluorescents visible in Free Drive and on exit", () => {
     const room = buildBreakRoom();
     const ceiling = room.scene.getObjectByName("Ceiling");

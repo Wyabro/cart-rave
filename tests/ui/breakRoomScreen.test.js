@@ -43,6 +43,14 @@ it("resumes at the first unplayed match and disposes the room when play starts",
   expect(room.open).toBe(false);
 });
 
+it.each([[0, 0], [1, 0], [2, 1]])("tracks Gary separately after %i starts and %i wins", async (starts, wins) => {
+  showBreakRoom({ ...model, qualified: true, gary: { starts, wins, phase: 1 } }, "clock", actions);
+  await vi.waitFor(() => expect(createBreakRoomView).toHaveBeenCalledOnce());
+  expect(createBreakRoomView.mock.calls[0][1]).toMatchObject({
+    dennisMissing: starts > 0, garyDefeated: wins > 0, champion: false,
+  });
+});
+
 it("passes explicit championship and secret ending flags to the room", async () => {
   showBreakRoom({ ...model, champion: true, secretWin: true }, "clock", actions);
   await vi.waitFor(() => expect(createBreakRoomView).toHaveBeenCalledOnce());

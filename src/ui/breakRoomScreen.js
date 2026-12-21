@@ -20,6 +20,8 @@ function getRoomProgress(model) {
   return {
     ...getCupTraits(), places, next, completed: places.length, wins: model.rows[player].wins,
     rank: places.length ? positions[player] : "–", qualified: model.qualified,
+    dennisMissing: (model.gary?.starts ?? 0) > 0,
+    garyDefeated: (model.gary?.wins ?? 0) > 0,
     // Gary and the championship endings are separate campaign milestones.
     champion: model.champion === true, secretWin: model.secretWin === true,
     reducedMotion: !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches,

@@ -276,16 +276,16 @@ describe("Produce Problems session", () => {
     expect(cup.recordCupKO(ko(live))).toBe(true);
     expect(cup.recordCupKO(ko(live, { eventId: "123.45" }))).toBe(false);
     expect(cup.recordCupKO(ko(live, { eventId: "fall-2" }))).toBe(true);
-    expect(cup.getCupTraits()).toEqual({ complaints: 2, imitation: 0 });
-    expect((await openTab()).getCupTraits()).toEqual({ complaints: 0, imitation: 0 });
+    expect(cup.getCupTraits()).toEqual({ complaints: 2, imitation: 1 });
+    expect((await openTab()).getCupTraits()).toEqual({ complaints: 0, imitation: 1 });
     cup.recordCupPodium(podium(live, { mode: "friends" }));
     cup.recordCupPodium(podium(live));
     cup.recordCupPodium(podium(live));
     expect(cup.recordCupKO(ko(live, { eventId: "late" }))).toBe(false);
-    expect(cup.getCupTraits()).toEqual({ complaints: 2, imitation: 1 });
+    expect(cup.getCupTraits()).toEqual({ complaints: 2, imitation: 2 });
     cup.leaveCupMatch();
     const restored = await openTab();
-    expect(restored.getCupTraits()).toEqual({ complaints: 2, imitation: 1 });
+    expect(restored.getCupTraits()).toEqual({ complaints: 2, imitation: 2 });
     expect(restored.getCupScreenModel().reaction.text).toContain("Complaint #2.");
     const retry = restored.launchCupMatch(0);
     const slots = [roster[3], roster[2], roster[0], roster[1]];
@@ -293,7 +293,7 @@ describe("Produce Problems session", () => {
     restored.recordCupPodium(podium(retry, { slots, playerSlot: 2, scores: [1, 7, 0, 2] }));
     restored.leaveCupMatch();
     expect(restored.getCupScreenModel().matches[0].place).toBe(2);
-    expect((await openTab()).getCupTraits()).toEqual({ complaints: 3, imitation: 1 });
+    expect((await openTab()).getCupTraits()).toEqual({ complaints: 3, imitation: 2 });
   });
 
   it("drops pending paperwork on draw, restart, replacement or exit", async () => {
@@ -318,7 +318,7 @@ describe("Produce Problems session", () => {
     cup.recordCupPodium(podium(replaced));
     cup.leaveCupMatch();
     next.recordCupPodium(podium(current));
-    expect((await openTab()).getCupTraits()).toEqual({ complaints: 0, imitation: 1 });
+    expect((await openTab()).getCupTraits()).toEqual({ complaints: 0, imitation: 2 });
   });
 
   it("derives Kevin's imitation from old and new head-to-head results including deliberate retries", async () => {
@@ -328,7 +328,7 @@ describe("Produce Problems session", () => {
       expect(live.retry).toBe(i > 1);
       cup.recordCupPodium(podium(live));
       cup.leaveCupMatch();
-      expect(cup.getCupTraits()).toEqual({ complaints: 0, imitation: Math.min(i, 5) });
+      expect(cup.getCupTraits()).toEqual({ complaints: 0, imitation: Math.min(i + 1, 5) });
     }
     for (const key of [STORAGE_KEYS.cupSaveA, STORAGE_KEYS.cupSaveB]) {
       const record = JSON.parse(localStorage.getItem(key));

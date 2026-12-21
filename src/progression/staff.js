@@ -21,7 +21,7 @@ export const PART_NAMES = {
 };
 export const STAMPS = [
   { id: "complaint", owner: "karen", title: "Complaint Denied", hint: "KO Karen and finish ahead of her in the same Cup match.", parts: ["catEye", "dispenser"] },
-  { id: "identity", owner: "kevin", title: "Identity Theft", hint: "Finish ahead of Kevin after he copies your paint.", parts: ["headset", "sports"] },
+  { id: "identity", owner: "kevin", title: "Identity Theft", hint: "Finish ahead of Kevin twice.", parts: ["headset", "sports"] },
   { id: "transfer", owner: "wayne", title: "Stock Transfer", hint: "Finish ahead of Wayne at home and away.", parts: ["scanner", "parcels"] },
   { id: "clean", owner: "gary", title: "Perfect Attendance", hint: "Beat Gary from phase 1 without a retry or interruption.", parts: ["executive", "tie"] },
   { id: "banana", owner: "gary", title: "Produce Liability", hint: "Knock Gary out with his own banana.", parts: ["bananas", "goldRim"] },

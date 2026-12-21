@@ -331,9 +331,11 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 **Windows playtest · CAMP-01–05 and CUSTOM-01.** On `cart-clash`, highlight **Solo** and select **Campaign** in the mode panel. Use the [test schedule and controls](src/progression/README.md#play-the-local-prototype). The prototype ends after Gary’s fight. The voices and score are temporary.
 
 1. With a controller, open the schedule, change difficulty, return and open the locker. Check focus when you return. Check the locked arcade. Use the clock to play.
-2. Knock Karen out. Beat Kevin. Select **Standings**, return to the room and find Karen’s complaint. Change paint and replay a match. Check Kevin’s paint and the four distinct name labels. Check accessories after a fall.
+2. Check that Kevin wears your paint in Match 1 after watching or skipping the intro. Knock Karen out. Beat Kevin. Select **Standings**, return to the room and find Karen’s complaint. Change paint and replay a match. Check Kevin’s updated paint, copied pattern and the four distinct name labels. Check glasses, basket and expressions after the next three finishes ahead of Kevin. Check accessories after a fall.
 3. Retry in the same place with a higher score. Check that all four finishes stay unchanged. Improve that place and check all four totals. Reload the same address and confirm the standings.
 4. Select **Free Drive**. Hit the trophy shelf, vending machine and coffee counter. Park with B. Check every trophy returns. Repeat with reduced motion.
+
+**CH1-W1.** Find the Sundial Station brochure on the locker and Gary’s photo with Dennis after Match 2. Check 31 days on the safety sign after an unsuccessful qualifier. Start Gary’s challenge and return to see zero. After victory, reload and check the gold banana beside five trophies. Hit the shelf and park. Check that all six return and the arcade stays locked.
 
 **PRES-028 · Presentation review.** Check the side stations in landscape and portrait. Ram the vending machine and hit Little Gary again. Confirm he slides and stops. Watch the Match 4 elevator with sound, with flashes off and with reduced motion. Check all five subtitles, the silent attendant, immediate skip and the 1.6-second retry. In all three Gary phases, compare the tie, glasses, remaining crates and vent warning with the cart contact points in a narrow aisle.
 

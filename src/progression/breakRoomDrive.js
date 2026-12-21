@@ -27,7 +27,20 @@ function propGeometry(place) {
     geometry.setAttribute("color", colors);
     pieces.push(geometry);
   }
-  if (place) {
+  if (place === "gary") {
+    // A gold banana on Gary’s green plinth. Keep the cup's resting height.
+    piece(new THREE.CylinderGeometry(.18, .21, .14, 12), 0x00634b, 0, -.29);
+    piece(new THREE.CylinderGeometry(.19, .19, .03, 12), 0xffcd48, 0, -.21);
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-.22, -.09, 0), new THREE.Vector3(0, -.1, 0),
+      new THREE.Vector3(.17, .06, 0), new THREE.Vector3(.22, .29, 0),
+    ]);
+    piece(new THREE.TubeGeometry(curve, 16, .085, 8), 0xffcf25);
+    for (const end of [0, 1]) {
+      const tip = curve.getPoint(end);
+      piece(new THREE.SphereGeometry(.085, 10, 6), 0xe99619, tip.x, tip.y, tip.z);
+    }
+  } else if (place) {
     const metal = METALS[place - 1];
     piece(new THREE.CylinderGeometry(0.137, 0.166, 0.11, 8), 0x27213c, 0, -0.305);
     piece(new THREE.CylinderGeometry(0.136, 0.15, 0.025, 8), metal, 0, -0.254);
@@ -59,7 +72,7 @@ function propGeometry(place) {
 
 /**
  * @param {THREE.Scene} scene
- * @param {{ completed: number, wins: number, reducedMotion: boolean, places?: number[] }} progress
+ * @param {{ completed: number, wins: number, reducedMotion: boolean, places?: number[], garyDefeated?: boolean }} progress
  */
 export function createBreakRoomDrive(scene, progress) {
   const state = { x: 0, z: 1.9, yaw: 0, speed: 0, notice: "", miniGary: false };
@@ -86,11 +99,14 @@ export function createBreakRoomDrive(scene, progress) {
       vx: 0, vy: 0, vz: 0, spin: 0, loose: false };
   }
 
-  const count = clamp(progress.completed, 0, 5);
+  const rounds = clamp(progress.completed, 0, 5);
+  const count = rounds + Number(!!progress.garyDefeated);
   for (let i = 0; i < count; i++) {
     const place = progress.places?.[i];
-    const trophy = addProp([1, 2, 3, 4].includes(place) ? place : (i < progress.wins ? 1 : 3));
-    trophy.mesh.position.set(7.02, SHELF + trophy.h, 0.6 + (i - (count - 1) / 2) * 0.77);
+    const trophy = i === rounds ? addProp("gary") : addProp([1, 2, 3, 4].includes(place) ? place : (i < progress.wins ? 1 : 3));
+    if (i === rounds) trophy.mesh.name = "GaryTrophy";
+    const spacing = count === 6 ? .65 : .77;
+    trophy.mesh.position.set(7.02, SHELF + trophy.h, 0.6 + (i - (count - 1) / 2) * spacing);
     trophy.mesh.rotation.y = -1.08;
     trophies.push(trophy);
   }

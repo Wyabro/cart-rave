@@ -13,7 +13,7 @@ export function createExpression(canvas,context={},pass=8){
   const world=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.05,60);
   world.background=new T.Color(0x29233d);
   const outfits=looks(context.imitation);
-  // Only this scene borrows paint. Keep the earned pattern, frames and cargo.
+  // Keep the Scene 2 paint match even in a standalone replay with no progress.
   outfits.kevin.hex=outfits.player.hex;
   const motion=choreography(context);
   const controller=new AbortController();

@@ -32,7 +32,7 @@ The [host fight](../modes/garyRound.js) reads the [fixed-step decisions](../mode
 ## Characters and room
 
 - [Accessories](../carts/cupCast.js) sit on the existing cart. [Actor updates](../carts/cupActors.js) handle hits, falls, knockouts, rematches and podium poses. [Shatter](../cartShatter.js) preserves the rig. The mouth follows the rebuilt cart on respawn. No special handling or powers apply.
-- Kevin copies one feature per loss to the player. He copies paint, pattern, glasses, basket and expressions in order. Read the current outfit on entry. Keep the score and name labels distinct. Old version 1 saves use the existing loss count and start with zero complaints.
+- Kevin copies paint from Match 1. Each loss to the player adds one feature in order. He copies the pattern, glasses, basket and expressions. Read the current outfit on entry. Keep the score and name labels distinct. Old version 1 saves use the existing loss count and start with zero complaints.
 - [Room rendering](../ui/breakRoomView.js) loads only when the player enters. [Scenery](../levels/breakRoom.js) uses progress, the motion preference and the flash setting. Each completed match puts a trophy on the shelf for its best place, including a consolation trophy for fourth. [Driving and loose props](breakRoomDrive.js) use local 120 Hz steps. They cannot grant or remove rewards.
 
 ## Employee Locker

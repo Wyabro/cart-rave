@@ -30,11 +30,11 @@ Document every time the player knocks her out. Her binder grows throughout the c
 
 Begin with cheap racing decals, mirrored sports sunglasses, headphones, excessive sponsor stickers, energy drinks, trophies and merchandise. He practices posing for cameras that do not exist. He bought the only DJ Steve shirt ever sold.
 
-As the player beats him, Kevin copies their paint, pattern, sunglasses, basket and eventually facial expressions. By the Sundial mix-up the resemblance must read even if the player has earned no imitation upgrades. Keep story staging separate from saved rewards. Preserve readable player identification. He accuses the player of copying him. Let two lobby Kevins get stuck copying each other until the player moves on.
+Kevin copies the player’s paint in Scene 2. Each finish ahead of him adds the pattern, sunglasses, basket and finally facial expressions. By the Sundial mix-up the resemblance must read even if the player has earned no imitation upgrades. Keep story staging separate from saved rewards. Preserve readable player identification. He accuses the player of copying him. Let two lobby Kevins get stuck copying each other until the player moves on.
 
 > “We have completely different styles.”
 
-**Identity Theft · Chapter 1.** Wyatt confirmed the accusation. When the player finishes ahead of Kevin after he copies their paint, Kevin accuses the player of stealing his identity. He believes he has a case. Award the headset and sports glasses with the stamp.
+**Identity Theft · Chapter 1.** Wyatt confirmed the accusation. The second time the player finishes ahead of Kevin, Kevin accuses the player of stealing his identity. He believes he has a case. Award the headset and sports glasses with the stamp.
 
 **Draft performance.** Kevin rolls up beside the player in matching paint. The player slowly looks from its own basket to Kevin’s. Kevin moves half a wheel closer and lowers his microphone.
 

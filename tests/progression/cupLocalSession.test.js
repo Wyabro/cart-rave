@@ -56,10 +56,10 @@ it("Kevin copies current equipment between matches but keeps an independent labe
     expect(new Set(slots.map(s => s.color)).size).toBe(4);
     expect(karen.cupStyle).toBe("goldMirror");
     expect(wayne.cupPattern).toBe("stripes");
-    expect(kevin.cupPaint).toBe(index >= 1 ? player.lookHex : null);
-    expect(kevin.cupPattern).toBe(index >= 2 ? player.patternId : "checker");
-    expect(kevin.cupStyle).toBe(index >= 3 ? player.sunglassesStyle : "blueMirror");
-    expect(kevin.basketId).toBe(index >= 4 ? player.basketId : "rave-crew");
+    expect(kevin.cupPaint).toBe(player.lookHex);
+    expect(kevin.cupPattern).toBe(index >= 1 ? player.patternId : "checker");
+    expect(kevin.cupStyle).toBe(index >= 2 ? player.sunglassesStyle : "blueMirror");
+    expect(kevin.basketId).toBe(index >= 3 ? player.basketId : "rave-crew");
     recordCupPodium({ attemptId: match.id, mode: "solo", levelId: match.levelId, slots,
       playerSlot: 0, winner: 0, scores: [4, 3, 2, 1] });
     leaveCupMatch();

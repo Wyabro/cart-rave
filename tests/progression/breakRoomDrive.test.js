@@ -17,6 +17,15 @@ function room(extra = {}) {
 }
 
 describe("break room drive", () => {
+  it("adds one separate banana to the five round trophies only after Gary loses", () => {
+    expect(room().scene.getObjectByName("GaryTrophy")).toBeUndefined();
+    const { props, drive } = room({ garyDefeated: true });
+    expect(props.filter(p => p.name === "RoundTrophy")).toHaveLength(5);
+    expect(props.filter(p => p.name === "GaryTrophy")).toHaveLength(1);
+    expect(new Set(props.map(p => p.position.z)).size).toBe(6);
+    drive.dispose();
+  });
+
   it("starts facing the board, pivots, reverses, boosts and stays inside the room", () => {
     const { advance } = room();
     expect(advance(0)).toEqual({ x: 0, z: 1.9, yaw: 0, speed: 0, notice: "", miniGary: false });

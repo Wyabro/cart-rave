@@ -1,3 +1,4 @@
+import { publicUrl } from "../utils/publicUrl.js";
 import { cupPlayerName } from "../progression/cupPlayerName.js";
 // Employee room scenery only. All static hardware is batched by surface.
 // Loose props, the player and navigation belong to the caller.
@@ -414,9 +415,8 @@ function buildShell(root,ceiling,kit,progress) {
     type(c,"BANANA INCIDENT",u/2,216,36,"#232238",u-54);
     c.fillStyle="#ffffff"; c.fillRect(96,262,u-192,232);
     c.strokeStyle="#43515e"; c.lineWidth=6; c.strokeRect(96,262,u-192,232);
-    // Faint smudged ghost "1" behind the dry-erase "0".
-    type(c,"1",u/2+18,384,168,"#2322381c",200);
-    type(c,"0",u/2,386,184,"#b82936",220);
+    if(progress.dennisMissing) type(c,"31",u/2+18,384,168,"#2322381c",200);
+    type(c,progress.dennisMissing?"0":"31",u/2,386,184,"#b82936",220);
     type(c,"KEEP FLOORS DRY",u/2,556,30,"#495266",u-54);
   });
   const left=group(root,-7.94,0,-2.29,Math.PI/2);
@@ -433,31 +433,36 @@ function buildShell(root,ceiling,kit,progress) {
   }).rotation.z=-.054;
   // Employee of the Month frame on the left wall toward the back corner.
   const eotm=group(root,-7.94,0,-4.55,Math.PI/2);
-  box(eotm,0x8f6b32,0,2.48,.035,1.22,1.52,.06,.02);
-  decal(eotm,0,2.48,.072,1.08,1.38,(c,u,v)=>{
-    c.fillStyle="#f6e7c4"; c.fillRect(0,0,u,v);
-    c.fillStyle="#2a3548"; c.fillRect(18,18,u-36,92);
-    type(c,"EMPLOYEE OF",u/2,48,34,"#ffd764",u-54);
-    type(c,"THE MONTH",u/2,86,34,"#ffd764",u-54);
-    c.fillStyle="#d8cfb8"; c.fillRect(58,134,u-116,320);
-    if (progress.champion && progress.secretWin) {
-      c.fillStyle="#265466"; c.fillRect(74,150,u-148,288);
-      type(c,"★",u/2,296,112,"#75ffe6",u-170);
-      type(c,cupPlayerName(),u/2,520,44,"#222236",u-54);
-    } else {
-      c.fillStyle="#526a50"; c.fillRect(74,150,u-148,288);
-      c.fillStyle="#ffd447"; c.beginPath(); c.arc(u/2,294,76,0,Math.PI*2); c.fill();
-      c.fillStyle="#222236"; c.fillRect(u/2-46,274,92,24);
-      if (progress.qualified || progress.completed >= 5) {
-        c.save(); c.translate(u/2,292); c.rotate(-.12);
-        c.fillStyle="#fff07c"; c.fillRect(-130,-56,260,112);
-        type(c,"VACANT",0,4,56,"#9e2440",230);
-        c.restore();
+  if(progress.completed>=2 && !(progress.champion && progress.secretWin)) {
+    // Use the Scene 4 render without loading the cinematic cast into Free Drive.
+    box(eotm,0x8f6b32,0,2.48,.08,1.76,1.21,.06,.02);
+    const map=typeof document==="undefined"?null:new THREE.TextureLoader().load(publicUrl("cinematics/gary-dennis.webp"));
+    if(map) { map.colorSpace=THREE.SRGBColorSpace; map.anisotropy=4; }
+    const print=new THREE.Mesh(new THREE.PlaneGeometry(1.64,1.093),new THREE.MeshBasicMaterial({map}));
+    print.name="Gary and Dennis";
+    print.position.set(0,2.48,.115);
+    eotm.add(print);
+  } else {
+    box(eotm,0x8f6b32,0,2.48,.035,1.22,1.52,.06,.02);
+    decal(eotm,0,2.48,.072,1.08,1.38,(c,u,v)=>{
+      c.fillStyle="#f6e7c4"; c.fillRect(0,0,u,v);
+      c.fillStyle="#2a3548"; c.fillRect(18,18,u-36,92);
+      type(c,"EMPLOYEE OF",u/2,48,34,"#ffd764",u-54);
+      type(c,"THE MONTH",u/2,86,34,"#ffd764",u-54);
+      c.fillStyle="#d8cfb8"; c.fillRect(58,134,u-116,320);
+      if (progress.champion && progress.secretWin) {
+        c.fillStyle="#265466"; c.fillRect(74,150,u-148,288);
+        type(c,"★",u/2,296,112,"#75ffe6",u-170);
+        type(c,cupPlayerName(),u/2,520,44,"#222236",u-54);
+      } else {
+        c.fillStyle="#526a50"; c.fillRect(74,150,u-148,288);
+        c.fillStyle="#ffd447"; c.beginPath(); c.arc(u/2,294,76,0,Math.PI*2); c.fill();
+        c.fillStyle="#222236"; c.fillRect(u/2-46,274,92,24);
+        type(c,"GARY (ACTING)",u/2,520,38,"#222236",u-54);
       }
-      type(c,"GARY (ACTING)",u/2,520,38,"#222236",u-54);
-    }
-    type(c,"6 MONTHS RUNNING",u/2,576,26,"#6c5b48",u-54);
-  });
+      type(c,"6 MONTHS RUNNING",u/2,576,26,"#6c5b48",u-54);
+    });
+  }
   const memo=group(root,7.94,0,-2.73,-Math.PI/2);
   box(memo,0x754634,0,2.24,.041,2.55,2.11,.095,.045,"paint");
   box(memo,0xbf8855,0,2.24,.105,2.42,1.99,.052,0,"paint");
@@ -543,6 +548,17 @@ function buildStations(root,kit,p) {
     for(const y of [.814,2.37]) box(door,0x81a1a2,-.285,y,.04,.048,.167,.034);
   }
   label(locker,0,2.36,.599,1.5,.411,"#163744","#75ffe6","LOCKER",true).rotation.z=.045;
+  const brochure=decal(locker,0,1.65,.612,.49,.68,(c,u,v)=>{
+    c.fillStyle="#fff2cd"; c.fillRect(0,0,u,v);
+    c.fillStyle="#173953"; c.fillRect(16,16,u-32,v-32);
+    c.fillStyle="#ffb345"; c.beginPath(); c.arc(256,316,164,0,Math.PI*2); c.fill();
+    c.fillStyle="#cd4754"; c.beginPath(); c.moveTo(16,482); c.lineTo(121,310);
+    c.lineTo(238,409); c.lineTo(351,257); c.lineTo(496,472); c.fill();
+    type(c,"SUNDIAL",256,532,92,"#fff1bf",440);
+    type(c,"STATION",256,615,73,"#ffb345",434);
+  });
+  brochure.rotation.z=-.085;
+  box(locker,coral,0,1.94,.632,.072,.072,.03,.012);
   // A lucky sticker after each completed match.
   for(let i=0;i<p.completed;i++) {
     const sticker=label(locker,[-.66,.53,0,.57,-.6][i],[1.96,1.24,1,1.91,.94][i],.61,.428,.32,
@@ -730,7 +746,7 @@ function buildLot(root,kit) {
 }
 
 /**
- * @param {{completed?:number, qualified?:boolean, complaints?:number, wins?:number, reducedMotion?:boolean, flashes?:boolean, champion?:boolean, secretWin?:boolean}} [progress]
+ * @param {{completed?:number, qualified?:boolean, dennisMissing?:boolean, complaints?:number, wins?:number, reducedMotion?:boolean, flashes?:boolean, champion?:boolean, secretWin?:boolean}} [progress]
  */
 export function buildBreakRoom(progress={}) {
   const p={completed:0,wins:0,complaints:0,...progress};
