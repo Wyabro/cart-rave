@@ -84,6 +84,7 @@ Fallbacks only (not shipped): system-ui, Archivo Black (CSS fallback for Bungee)
 
 | File | Type | Source | License / notes |
 |---|---|---|---|
+| `stamp-*.opus` | Receipt, personal best, ready and chapter cues | Original synthesized stamp impacts and chimes | Rendered audio only. |
 | `unlock.opus` | Reward chime | Original Gold Shades preview cue, rendered with Tone.js | Audio file only. No music or Tone.js runtime. |
 | `menu.opus` | Music | Created with [Suno](https://suno.com/) | Project credits identify Suno. Account evidence pending. |
 | `menu2.opus` | Music | Created with [Suno](https://suno.com/) | Project credits identify Suno. Account evidence pending. |

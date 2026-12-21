@@ -1,3 +1,4 @@
+import { setStampCue } from "../ui/hudStamp.js";
 import { setUnlockChime } from "../ui/rewardMotion.js";
 // === BUNDLE-1 Lever B: the game half of main() ===
 // * Extracted verbatim from src/main.js. STILL STATICALLY IMPORTED — this lever is a pure
@@ -531,6 +532,10 @@ export function bootGameSystems(ctx) {
 
   // * Register all SFX via Howler (pooled, spatial-ready). Opus is the single
   // * shipped format — universal browser support, no Safari fallback needed.
+  for (const kind of ["receipt", "best", "ready", "chapter"]) {
+    AudioManager.registerSfx("stamp-" + kind, soundUrl("stamp-" + kind + ".opus"), { pool: 1 });
+  }
+  setStampCue(kind => AudioManager.playSfx("stamp-" + kind));
   AudioManager.registerSfx("unlock", soundUrl("unlock.opus"), { pool: 1 });
   setUnlockChime(() => AudioManager.playSfx("unlock"));
   AudioManager.registerSfx("cartCrash", [soundUrl("cart-crash.opus")], { pool: 4 });

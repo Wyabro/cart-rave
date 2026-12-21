@@ -1,3 +1,4 @@
+import { showStamp } from "./ui/hudStamp.js";
 import { playRewardMotion, stopRewardMotion } from "./ui/rewardMotion.js";
 import { gsap } from "gsap";
 import { CONFIG } from "./config.js";
@@ -1831,7 +1832,14 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
       connectionState: connState,
       localSeated,
     });
-    if (cell.status.textContent !== laneStatus.text) cell.status.textContent = laneStatus.text;
+    if (laneStatus.stage === "ready") {
+      if (cell.status.dataset.stage !== "ready" || cell.status.dataset.player !== row.connId) {
+        showStamp(cell.status, "ready");
+        cell.status.dataset.player = row.connId;
+      }
+    } else if (cell.status.textContent !== laneStatus.text) {
+      cell.status.textContent = laneStatus.text;
+    }
     cell.status.dataset.stage = laneStatus.stage;
   }
 

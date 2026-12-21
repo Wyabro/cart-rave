@@ -1,3 +1,4 @@
+import { showStamp } from "../ui/hudStamp.js";
 import { recordTimerResult } from "../regulation.js";
 import { rankPodiumSlots } from "../scoring/podiumOrder.js";
 import { getCupMatch, recordCupPodium, resetCupIncidents, restartGaryRound } from "../progression/shiftCups.js";
@@ -682,9 +683,13 @@ function updateResultsOverlay() {
     if (victoryPodium) {
       const rank = rankedSlots.indexOf(mySlotIdx);
       const placed = rank >= 0 && typeof winnerIdx === "number";
-      resultsUi.kicker.textContent = rank < 0 ? "FINAL STANDINGS" :
-        (getIsNewPersonalBest() ? "NEW PERSONAL BEST" : slotDisplayName(mySlotIdx).toUpperCase())
-        + "  /  " + (scores[mySlotIdx] ?? 0) + " PTS";
+      if (rank < 0) {
+        resultsUi.kicker.textContent = "FINAL STANDINGS";
+      } else {
+        if (getIsNewPersonalBest()) showStamp(resultsUi.kicker, "best", 180);
+        else resultsUi.kicker.textContent = slotDisplayName(mySlotIdx).toUpperCase();
+        resultsUi.kicker.append("  /  " + (scores[mySlotIdx] ?? 0) + " PTS");
+      }
       title.textContent = placed ? ["VICTORY", "2ND PLACE", "3RD PLACE", "4TH PLACE"][rank]
         : winnerIdx === "draw" ? "DRAW" : "ROUND COMPLETE";
       title.style.setProperty("--title-glow", isLocalWinner ? "#ffe53d" : "#fff9ef");
@@ -879,6 +884,7 @@ function updateResultsOverlay() {
       barcode.className = "results-receipt-barcode";
       barcode.setAttribute("aria-hidden", "true");
       receipt.appendChild(barcode);
+      showStamp(barcode, "receipt", 940);
 
       // ! `data-nav-skip` is load-bearing: PODIUM-FOCUS-1 requires every
       // ! pad-reachable podium target to be safe to mash, and this one leaves

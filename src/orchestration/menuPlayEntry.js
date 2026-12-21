@@ -1,3 +1,4 @@
+import { showStamp } from "../ui/hudStamp.js";
 import { isCheckoutPreview, isSlickrockPreview } from "../levels/slickrockPreview.js";
 import { getCupScreenModel, launchCupMatch, launchGary, changeCupDifficulty, leaveCupMatch, finishCupOpening } from "../progression/shiftCups.js";
 import { showCupScene, cancelCupScene, cupSceneActive } from "./cupDirection.js";
@@ -445,7 +446,7 @@ export function createMenuPlayEntry(deps) {
       if (outcome) startMenuAttract();
     }
     if (!outcome) return openEmployeeRoom();
-    openShiftCup(outcome.rewards);
+    openShiftCup(outcome.rewards, outcome.outcome === "victory");
     if (outcome.stamps?.length) {
       for (const id of outcome.stamps) {
         document.querySelector(`#cr-cup-screen [data-stamp="${id}"][data-earned]`)?.toggleAttribute("data-fresh", true);
@@ -479,7 +480,7 @@ export function createMenuPlayEntry(deps) {
     }, replayId);
   }
 
-  function openShiftCup(rewards = []) {
+  function openShiftCup(rewards = [], chapterComplete = false) {
     if (!getMenuVisible() || playEntryInFlight || !canPlayCheckout("classicRecord")) return;
     const dialog = /** @type {HTMLDialogElement} */ (document.getElementById("cr-cup-screen"));
     const launch = start => {
@@ -503,6 +504,10 @@ export function createMenuPlayEntry(deps) {
     });
     draw();
     dialog.showModal();
+    if (chapterComplete) {
+      const goal = dialog.querySelector(".cup-goal");
+      if (goal) showStamp(/** @type {HTMLElement} */ (goal), "chapter");
+    }
     // Only newly granted parts belong here. Reopening standings has no grants.
     for (const id of rewards) {
       if (STAFF[id]) queueReward(STAFF[id].name);
