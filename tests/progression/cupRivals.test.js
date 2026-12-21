@@ -1,4 +1,6 @@
 import { expect, it, vi } from "vitest";
+import { findNearestHumanTarget } from "../../src/simulation.js";
+import { setContactShadowHazards } from "../../src/contactShadows.js";
 import { Scene } from "three";
 import { markCupRivals, fileComplaint, rivalGoal, showOffHop } from "../../src/progression/cupRivals.js";
 import { prepareCupProps, disposeCupProps, scatterCupProps } from "../../src/effects/cupDebris.js";
@@ -13,7 +15,7 @@ function roster() {
   return {carts,slots};
 }
 const origin = {x:0,y:1,z:0};
-const goal = (cart,carts,now=0,x=9) => rivalGoal(cart,origin,carts,{x,z:0,y:1},now,.2,()=>false);
+const goal = (cart,carts,now=0,x=9) => rivalGoal(cart,origin,carts,{x,z:0,y:1,humanSlot:0},now,.2,()=>false);
 
 it("targets the latest attacker only while available, then clears revenge on restart", () => {
   const {carts,slots} = roster();
@@ -43,6 +45,16 @@ it("shadows a moving cart with lateral clearance and limits show-off hops", () =
   expect(goal(kevin,carts,0,2)).toBeNull();
 });
 
+it("uses the selected human velocity when a bot occupies slot zero", () => {
+  const {carts,slots} = roster();
+  slots[0].kind = "npc";
+  slots[1] = {kind:"human",connId:"player"};
+  carts[0].body.linvel = () => ({x:0,y:0,z:0});
+  const target = findNearestHumanTarget(origin,carts,slots,2);
+  expect(target.humanSlot).toBe(1);
+  expect(rivalGoal(carts[2],origin,carts,target,0,.2,()=>false)?.tactic).toBe("shadow");
+});
+
 it("Wayne guards at range and releases the target at close range", () => {
   const {carts} = roster();
   expect(goal(carts[3],carts).tactic).toBe("guard");
@@ -50,11 +62,26 @@ it("Wayne guards at range and releases the target at close range", () => {
   expect(goal({},carts)).toBeNull();
 });
 
+it("keeps falling props above the sampled slope", () => {
+  const scene = new Scene(), parts = [], cart = {cupRival:"Wayne"};
+  prepareCupProps(cart);
+  setContactShadowHazards({isOnSurface:()=>true, sampleFloorY:(x,z)=>x+z});
+  try {
+    scatterCupProps(scene,parts,cart,{x:2,y:-2.1,z:1},true);
+    expect(parts[0].mesh.position.y).toBeCloseTo(3.74);
+  } finally {
+    setContactShadowHazards(null);
+    cleanupShatter({_shatterState:{parts}},scene);
+    disposeCupProps(cart);
+  }
+});
+
 it.each(["Karen","Kevin","Wayne","Gary"])("cleans up %s props exactly once", name => {
   const scene = new Scene(), parts = [];
   const cart = {cupRival:name};
   prepareCupProps(cart);
-  scatterCupProps(scene,parts,cart,origin,true);
+  scatterCupProps(scene,parts,cart,{...origin,y:5},true);
+  expect(parts[0].mesh.position.y).toBeCloseTo(5.2);
   expect(parts).toHaveLength(2);
   const geometry = vi.spyOn(parts[0].mesh.geometry,"dispose");
   const material = vi.spyOn(parts[0].mesh.material,"dispose");
@@ -64,7 +91,8 @@ it.each(["Karen","Kevin","Wayne","Gary"])("cleans up %s props exactly once", nam
   expect(material).not.toHaveBeenCalled();
   const next = [];
   prepareCupProps(cart);
-  scatterCupProps(scene,next,cart,origin,false);
+  scatterCupProps(scene,next,cart,{...origin,y:-2.1},false);
+  expect(next[0].mesh.position.y).toBeCloseTo(.74);
   expect(next).toHaveLength(name === "Karen" ? 8 : 6);
   expect(next[0].mesh.geometry).toBe(parts[0].mesh.geometry);
   expect(next[0].mesh.material).toBe(parts[0].mesh.material);

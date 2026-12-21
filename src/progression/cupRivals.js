@@ -29,7 +29,7 @@ export function rivalGoal(cart, origin, carts, human, now, roll, onBooth) {
   const dx = human.x - origin.x, dz = human.z - origin.z;
   const distance = Math.hypot(dx, dz);
   if (cart.cupRival === "Kevin" && roll < .42 && distance > 4 && distance < 19) {
-    const v = carts?.[0]?.body?.linvel?.();
+    const v = carts?.[human.humanSlot]?.body?.linvel?.();
     const speed = v && Math.hypot(v.x, v.z);
     if (!(speed > 5)) return null;
     const side = dx * v.z - dz * v.x > 0 ? -2.6 : 2.6;

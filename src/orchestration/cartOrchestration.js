@@ -1627,7 +1627,7 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
     }
   }
 
-  if (!nearHazard && !GameState.getRoundState().isSuddenDeath && showOffHop(npc, allCarts?.[0], p, lv, nowMs)
+  if (!nearHazard && !GameState.getRoundState().isSuddenDeath && showOffHop(npc, allCarts?.[npc.aiTarget?.humanSlot], p, lv, nowMs)
     && !Simulation.isNpcNearHazardEdge(p.x + lv.x * .45, p.z + lv.z * .45, edgeProx)) {
     triggerHop(npc, nowMs);
     return;

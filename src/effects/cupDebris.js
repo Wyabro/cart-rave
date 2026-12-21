@@ -1,3 +1,4 @@
+import { wheelSurfaceY } from "../contactShadows.js";
 import { Vector3 } from "three";
 import { looseCargo } from "../carts/cupCast.js";
 import { looseBanana } from "../levels/displayBananas.js";
@@ -32,6 +33,9 @@ export function scatterCupProps(scene, parts, cart, point, gentle) {
   const models = supplies.get(cart);
   if (!models) return;
   const name = cart.cupRival;
+  // Fall entry is recorded below the rim. Keep the props visible at deck height.
+  const deck = wheelSurfaceY(point.x, point.z) ?? 0;
+  const baseY = Math.max(deck + .74, (point.y ?? deck) + .2);
   const paper = name === "Karen";
   const count = gentle ? 2 : paper ? 8 : 6;
   for (let i=0;i<count;i++) {
@@ -39,7 +43,7 @@ export function scatterCupProps(scene, parts, cart, point, gentle) {
     mesh.name = paper && !i ? "ComplaintFiled" : name+"Debris";
     const angle = i*2.4;
     const x = Math.cos(angle), z = Math.sin(angle);
-    mesh.position.set(point.x+.32*x,.74+.13*(i%3),point.z+.32*z);
+    mesh.position.set(point.x+.32*x,baseY+.13*(i%3),point.z+.32*z);
     mesh.rotation.set(-.32+i%3*.21,angle,i%2 ? -.28 : .22);
     const size = paper ? 1.09 : name === "Kevin" ? 1.42 : name === "Gary" ? 1.35 : 1.06;
     mesh.scale.setScalar(size*(i===0 ? 1.21 : 1));

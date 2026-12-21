@@ -1,5 +1,5 @@
 import {it,expect} from "vitest";
-import {focusMark} from "../../src/levels/cinematicLens.js";
+import {createLens,focusMark} from "../../src/levels/cinematicLens.js";
 import {sampleMotion} from "../../src/ui/cupOpeningShots.js";
 import {frameOpening} from "../../src/levels/opening-camera.js";
 import {directRoad} from "../../src/ui/roadShots.js";
@@ -41,4 +41,31 @@ it("pulls focus past the player and leaves the award print sharp",()=>{
   expect(mark(6.4)[1]).toBeLessThan(.4);
   expect(mark(9.55)).toBeNull();
   stage.dispose();
+});
+
+it("refreshes clip planes and skips the lens for empty frames",()=>{
+  const canvas={width:800,height:450};
+  let target,uniforms,passes=0;
+  const renderer={
+    domElement:canvas,
+    setRenderTarget(value){if(value)target=value;},
+    render(object){
+      if(object.isMesh){uniforms=object.material.uniforms;passes++;}
+    },
+  };
+  const lens=createLens(renderer,"lift");
+  const draw=(near,far)=>lens.draw({}, {near,far}, {t:3});
+  try{
+    draw(.1,80);
+    expect(target.depthTexture.renderTarget).toBe(target);
+    draw(.5,200);
+    expect(uniforms.clip.value.toArray()).toEqual([.5,200]);
+    canvas.width=0;
+    draw(.1,30);
+    canvas.width=800;
+    canvas.height=0;
+    draw(.1,30);
+    expect(passes).toBe(2);
+    expect(uniforms.pixel.value.toArray()).toEqual([450/720/800,1/720]);
+  }finally{lens.dispose();}
 });

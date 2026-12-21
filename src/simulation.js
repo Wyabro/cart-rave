@@ -3765,6 +3765,7 @@ export function isOnSpawnBooth(pos) {
 
 export function findNearestHumanTarget(fromPos, allCarts, netSlots, slotIndex = 0) {
   let nearestPos = null;
+  let humanSlot = -1;
   let nearestWeightedD2 = Infinity;
   let nearestVel = null;
   // * AI-DAY-1: difficulty-scaled intercept; planar lead clamped so proximity gates still fire.
@@ -3819,6 +3820,7 @@ export function findNearestHumanTarget(fromPos, allCarts, netSlots, slotIndex = 
     if (d2 < nearestWeightedD2) {
       nearestWeightedD2 = d2;
       nearestPos = hp;
+      humanSlot = i;
       nearestVel = cart.body.linvel();
     }
   }
@@ -3864,6 +3866,7 @@ export function findNearestHumanTarget(fromPos, allCarts, netSlots, slotIndex = 
   return {
     x: targetX + (Math.random() - 0.5) * jitter,
     y: nearestPos.y,
+    humanSlot,
     z: targetZ + (Math.random() - 0.5) * jitter,
   };
 }
@@ -4056,7 +4059,7 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
  * @param {any[]|null} netSlots Network slot metadata.
  * @param {number} nowMs Current time in milliseconds.
  * @param {number} [slotIndex] Cart slot for corner-sweep variety.
- * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol", tactic?:string, intercept?:boolean, zoneIndex?:number, zoneHold?:boolean, preview?:boolean, defending?:boolean }}
+ * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol", tactic?:string, humanSlot?:number, intercept?:boolean, zoneIndex?:number, zoneHold?:boolean, preview?:boolean, defending?:boolean }}
  */
 function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   ensureAiBehaviorState(cart);
@@ -4168,7 +4171,7 @@ function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
       const target = _levelHazards?.arenaHalf != null
         ? routeBackroomsChaseTarget(fromPos.x, fromPos.z, goal.x, goal.z, cautious)
         : clampAiTargetAwayFromHazards(goal.x, goal.z, cautious, { py: fromPos.y });
-      return { ...target, y: goal.y ?? 0, tactic: goal.tactic,
+      return { ...target, y: goal.y ?? 0, tactic: goal.tactic, humanSlot: humanTarget?.humanSlot,
         aiDriveIntent: goal.tactic === "guard" ? "patrol" : "chase" };
     }
   }

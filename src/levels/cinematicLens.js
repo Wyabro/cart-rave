@@ -68,7 +68,7 @@ export function createLens(renderer,scene){
   function draw(world,camera,s,height=renderer.domElement.height){
     const mark=focusMark(scene,s);
     const width=renderer.domElement.width;
-    if(!mark||width*height>3840*2160){
+    if(!mark||width<=0||height<=0||width*height>3840*2160){
       renderer.render(world,camera);
       return;
     }
@@ -85,7 +85,7 @@ export function createLens(renderer,scene){
         depthWrite:false,depthTest:false,
         uniforms:{
           picture:{value:target.texture},depthMap:{value:target.depthTexture},
-          mark:{value:new T.Vector3()},clip:{value:new T.Vector2(camera.near,camera.far)},
+          mark:{value:new T.Vector3()},clip:{value:new T.Vector2()},
           pixel:{value:new T.Vector2()},
         },
         vertexShader:`varying vec2 point;
@@ -123,6 +123,7 @@ export function createLens(renderer,scene){
       quad=new FullScreenQuad(material);
     }
     target.setSize(width,height);
+    material.uniforms.clip.value.set(camera.near,camera.far);
     material.uniforms.pixel.value.set(height/720/width,1/720);
     material.uniforms.mark.value.fromArray(mark);
     renderer.setRenderTarget(target);
