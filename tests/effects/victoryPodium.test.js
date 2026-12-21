@@ -245,6 +245,19 @@ describe("Top of the World", () => {
     expect(playPodiumNote).not.toHaveBeenCalled();
   });
 
+  it("fades the whole victory canvas during the last quarter second, then removes it", () => {
+    podium = createVictoryPodium(scene, camera, "classicRecord", 1, 1);
+    const pose = ms => podium.update(ms, false, carts, slots, scores);
+    pose(2750);
+    const canvas = document.querySelector(".victory-overlay");
+    expect(canvas.style.opacity).toBe("1");
+    pose(2875);
+    expect(Number(canvas.style.opacity)).toBeCloseTo(.5);
+    pose(3000);
+    expect(canvas.isConnected).toBe(false);
+    expect(stage()).toBeDefined();
+  });
+
   it("uses the same winner after a late score, ignores repeat frames and skips without extra notes", () => {
     podium = createVictoryPodium(scene, camera, "lastCheckout", 3, 3);
     podium.update(250, false, carts, slots, scores);

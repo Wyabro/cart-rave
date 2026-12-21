@@ -87,8 +87,10 @@ function spawnOverlayCanvasField(overlay, opts) {
   canvas.className = className;
   canvas.setAttribute("aria-hidden", "true");
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = overlay.clientWidth || window.innerWidth;
-  const h = overlay.clientHeight || window.innerHeight;
+  // The fixed results overlay fills the viewport. Reading its dimensions
+  // just after display changes would lay out the receipt twice.
+  const w = window.innerWidth;
+  const h = window.innerHeight;
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
   canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;";

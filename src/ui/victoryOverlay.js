@@ -172,8 +172,9 @@ export function createVictoryOverlay() {
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, 1600, 900);
     if (headline) {
-      const fade = 1 - smoothstep(t, 2.75, 3);
-      ctx.globalAlpha = fade;
+      // Fade the entire canvas. Fading the gradients individually stalls
+      // Chrome's GPU rasterizer on the first translucent frame.
+      canvas.style.opacity = String(1 - smoothstep(t, 2.75, 3));
       const shade = ctx.createRadialGradient(850, 450, 295, 850, 450, 970);
       shade.addColorStop(0, "#01011100");
       shade.addColorStop(1, "#03010f8f");
@@ -186,23 +187,23 @@ export function createVictoryOverlay() {
       ctx.fillStyle = wash;
       ctx.fillRect(0, 0, 1600, 350);
       const enter = still ? 1 : 1 - (1 - clamp((t - 1.27) / .49, 0, 1)) ** 3;
-      ctx.globalAlpha = fade * (still ? smoothstep(t, 0, .25) : enter);
+      ctx.globalAlpha = still ? smoothstep(t, 0, .25) : enter;
       if (celebrate && !still && t > 1.12) {
         const elapsed = (t - 1.12) * 1000;
         if (!shower || tint !== winnerColor) {
           tint = winnerColor;
           shower = createNeonConfetti(1600, 900, [tint, ...FOIL], seededRandom(4704));
         }
-        shower(ctx, { elapsed, fade: fade * .7 });
+        shower(ctx, { elapsed, fade: .7 });
       }
       title(ctx, headline, ribbon, enter, w / h);
       if (celebrate && !still && flashes && t > 1.42) {
-        ctx.globalAlpha = fade;
+        ctx.globalAlpha = 1;
         fountain(ctx, 40, t - 1.42);
         fountain(ctx, 1560, t - 1.42);
       }
       if (tips) {
-        ctx.globalAlpha = fade;
+        ctx.globalAlpha = 1;
         confetti(ctx, burstAge, tips);
         streamers(ctx, burstAge, tips);
       }
