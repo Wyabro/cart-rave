@@ -46,12 +46,62 @@ function configureRepeat(map, rx, ry) {
   return map;
 }
 
+// Bake broad contact shadows and colored light into a single floor atlas.
+// One drawing unit equals a metre. Grout and normal maps still repeat per four tiles.
+function floorFinish(tile) {
+  if (!tile) return null;
+  const floor=paintMap(1536,1152,c=>{
+    c.scale(96,96);
+    c.translate(8,6);
+    for(let z=-6;z<6;z+=4)for(let x=-8;x<8;x+=4)c.drawImage(tile.image,x,z,4,4);
+    function wash(x,z,w,h,color) {
+      c.save();
+      c.translate(x,z);
+      c.scale(w,h);
+      const g=c.createRadialGradient(0,0,0,0,0,1);
+      g.addColorStop(0,color);
+      g.addColorStop(1,color.slice(0,7)+"00");
+      c.fillStyle=g;
+      c.fillRect(-1,-1,2,2);
+      c.restore();
+    }
+    for(const side of [-1,1]){
+      c.fillStyle="#11203594";
+      c.fillRect(side<0?-8:6,-6,2,12);
+      for(let j=-6;j<6;j++)for(let i=0;i<2;i++){
+        if((i+j)%2===0){
+          c.fillStyle="#94dae733";
+          c.fillRect(side*(6+i),j,side,1);
+        }
+      }
+      c.fillStyle="#ffce7c99";
+      c.fillRect(side*5.91,-6,.048,12);
+      for(const z of [-4,-1,2,5])wash(side*7,z,2.25,4,"#0d1025f5");
+      for(const x of [3.1,5.9])wash(side*x,-5.33,2.24,2.1,"#100d24ea");
+    }
+    for(const {x,z} of staffParking)wash(x,z,1.36,1.42,"#111228d9");
+    c.globalCompositeOperation="screen";
+    /** @type {Array<[number, number, string]>} */
+    const pools=[
+      [-6,1,"#ff6636"],[-5.8,-4,"#ff973b"],[0,-4,"#48d8ff"],
+      [5.8,-4,"#ff3077"],[6,1,"#38aaff"],
+    ];
+    for(const [x,z,color] of pools){
+      wash(x,z,2.3,3.9,color+"85");
+      for(const dx of [-.52,.52])wash(x+dx,z+.8,.19,3,color+"53");
+    }
+    wash(0,1.7,3.6,4.6,"#89baff45");
+  });
+  tile.dispose();
+  return floor;
+}
+
 function surfaceMaps(style) {
   if (style === "tiles") {
     const map = paintMap(1024, 1024, (ctx, w, h) => {
       ctx.fillStyle = "#3b3850";
       ctx.fillRect(0, 0, w, h);
-      const shades = ["#828397", "#a5a3ab", "#a4a0ad", "#8b879d", "#93909e", "#878495", "#9f9aa6", "#8d899a"];
+      const shades = ["#47536b", "#626d7e", "#48546e", "#637080", "#626f83", "#45526a", "#697585", "#46506a"];
       for (let row = 0; row < 4; row++) {
         for (let col = 0; col < 4; col++) {
           const x = col * 256, y = row * 256;
@@ -128,7 +178,7 @@ function surfaceMaps(style) {
       }
     }, true);
     return {
-      map: configureRepeat(map, 4, 3),
+      map: floorFinish(map),
       roughnessMap: configureRepeat(roughnessMap, 4, 3),
       normalMap: configureRepeat(normalMap, 4, 3),
     };
@@ -271,9 +321,12 @@ function makeKit() {
     if (side) mesh.rotation.x = Math.PI/2;
     return mesh;
   }
-  function decal(parent,x,y,z,w,h,draw,lit=false) {
-    const map = paintMap(512, Math.max(48,Math.round(512*h/w)), (c,u,v) => {
-      draw(c,u,v);
+  function decal(parent,x,y,z,w,h,draw,lit=false,resolution=512) {
+    const map = paintMap(resolution, Math.max(48,Math.round(resolution*h/w)), (c,u,v) => {
+      c.save();
+      c.scale(resolution/512,resolution/512);
+      draw(c,512,v*512/resolution);
+      c.restore();
       speckle(c,u,v,Math.round(u*v/64));
     });
     const mat = lit ? new THREE.MeshBasicMaterial({map,transparent:true})
@@ -348,15 +401,15 @@ function buildShell(root,ceiling,kit,progress) {
   const {group,box,label,decal,shadow,glowPool} = kit;
   box(root,0xffffff,0,-.08,0,16,.16,12,0,"tiles");
   const wall = (g,x,w) => {
-    box(g,0xbfc4b6,x,2.67,-.08,w,5.34,.16,0,"paint");
-    box(g,0x2d696f,x,.75,.01,w,1.5,.04,0,"paint");
+    box(g,0x778698,x,2.67,-.08,w,5.34,.16,0,"paint");
+    box(g,0x1b4054,x,.75,.01,w,1.5,.04,0,"paint");
     // Scuffed rubber cove baseboard with top lip and bumper-height scuff strip.
     box(g,ink,x,.11,.05,w,.22,.08);
     box(g,0x171828,x,.23,.035,w,.03,.09);
     box(g,0x255960,x,.42,.032,w,.09,.012,0,"paint");
     box(g,0x25434d,x,1.5,.06,w,.1,.09);
-    box(g,0x00947e,x,3.72,.012,w,.21,.025,0,"paint");
-    box(g,0xf49a3b,x,3.91,.012,w,.083,.025,0,"paint");
+    box(g,0x156073,x,3.72,.012,w,.21,.025,0,"paint");
+    box(g,0xf29459,x,3.91,.012,w,.083,.025,0,"paint");
     box(g,ink,x,5.14,.055,w,.22,.13);
     // Dark matte cutaway wall-cap trim at y = 5.34 m (always visible outside ceiling group).
     box(g,0x141320,x,5.36,-.08,w+.04,.08,.26,0,"paint");
@@ -378,25 +431,37 @@ function buildShell(root,ceiling,kit,progress) {
   glowPool(root,0,-4.45,4.6,2.8,"#62cbff");
   glowPool(root,5.9,-4.35,3.2,2.6,"#ff4572");
   glowPool(root,-5.9,-4.35,3.0,2.4,"#f97f50");
-  box(back,0x2d696f,0,.54,-.08,3.64,1.08,.16,0,"paint");
+  box(back,0x1b4054,0,.54,-.08,3.64,1.08,.16,0,"paint");
   box(back,ink,0,.11,.05,3.64,.22,.08);
   box(back,0x22434c,0,4.41,-.08,3.64,1.86,.16,0,"paint");
   for(const x of [-1.82,1.82]) box(back,ink,x,2.3,.015,.12,2.57,.23);
   for(const y of [1.09,3.48]) box(back,ink,0,y,.02,3.75,.14,.23);
   box(back,0xc5cbbe,0,1.08,.13,3.98,.1,.45,.028);
+  // Two little succulents in repurposed tins sit clear of the passing train.
+  for(const x of [-1.48,1.42]){
+    const pot=group(back,x,1.14,.19);
+    kit.drum(pot,x<0?coral:mint,0,.14,0,.148,.28);
+    for(const y of [.018,.27])kit.drum(pot,steel,0,y,0,.158,.034);
+    for(let j=-2;j<=2;j++){
+      const leaf=group(pot,0,.26,0,j*.42);
+      leaf.rotation.z=j*.52;
+      box(leaf,j%2?0x49ae79:0x9cd960,0,.17,0,.094,.37,.094,.046);
+    }
+  }
   for (let i=0;i<4;i++) {
     const slat=box(back,0x6e8c9e,0,3.37-i*.092,.13,3.55,.045,.16);
     slat.rotation.x=.47;
     slat.rotation.z=.025;
   }
-  box(back,ink,0,3.97,.11,3.88,.64,.18,.05);
-  label(back,0,3.96,.21,3.67,.465,"#ffd752","#222236","EMPLOYEES ONLY",true);
+  box(back,ink,0,3.97,.53,3.88,.64,.18,.05);
+  label(back,0,3.96,.63,3.67,.465,"#ffd752","#222236","EMPLOYEES ONLY",true);
   for (const [idx, x] of [-5.1,0,5.1].entries()) {
+    for(const dx of [-1.56,1.56])box(ceiling,steel,x+dx,5.12,-3.96,.054,.37,.076);
     box(ceiling,ink,x,4.95,-3.96,3.85,.22,.84,.04);
     // Recessed aluminum louver fins across each fluorescent troffer.
     for (let f = -1.5; f <= 1.5; f += .5) box(ceiling,steel,x+f,4.83,-3.96,.03,.07,.76);
     const tubeTint = idx === 0 ? 0xf7f2c8 : 0xcffefb;
-    for (const z of [-4.12,-3.81]) box(ceiling,tubeTint,x,4.81,z,3.55,.075,.14,.03,"lamp");
+    for (const z of [-4.12,-3.81]) box(ceiling,tubeTint,x,4.795,z,3.55,.105,.14,.03,"lamp");
   }
   // Cover the camera rail beyond the open front, including portrait at the near wall.
   box(ceiling,0x75818a,0,5.36,0,16,.12,12,0,"ceiling");
@@ -469,6 +534,19 @@ function buildShell(root,ceiling,kit,progress) {
   box(memo,0x754634,0,2.24,.041,2.55,2.11,.095,.045,"paint");
   box(memo,0xbf8855,0,2.24,.105,2.42,1.99,.052,0,"paint");
   label(memo,0,2.98,.15,2.19,.34,"#353047","#ffe4ac","CUSTOMER FEEDBACK");
+  if(!progress.complaints){
+    for(let i=0;i<3;i++){
+      const card=group(memo,(i-1)*.69,2.19-i*.12,.145);
+      card.rotation.z=[.12,-.09,.21][i];
+      box(card,[cream,mint,yellow][i],0,0,0,.55,.71,.01,0,"paint");
+      for(let j=0;j<4;j++)box(card,0x604359,0,.14-j*.09,.009,j===3?.22:.39,.023,.005);
+      box(card,coral,0,.3,.018,.07,.079,.035,.016);
+    }
+  }
+  for(const x of [-.94,0,.94]){
+    box(memo,steel,x,2.577,.154,.153,.067,.022);
+    box(memo,coral,x,2.61,.17,.062,.077,.05);
+  }
   for (let i=0;i<Math.min(progress.complaints,10);i++){
     const paper=group(memo,-.69+(i%3)*.68,2.38-(i%2)*.56-i*.026,.166+i*.014);
     paper.rotation.z=Math.sin(i*2.1+.3)*.22;
@@ -552,6 +630,66 @@ function staffCorner(root,kit,p) {
   return door;
 }
 
+// A continuous service counter canopy frames the four stations. Keep its
+// returns behind the driving limits and leave the cart return window open.
+function serviceBays(root,kit) {
+  const {group,box}=kit;
+  const rail=group(root,0,0,-6);
+  rail.name="Service bays";
+  for(const side of [-1,1]){
+    const wing=group(rail,side*4.94,0,0);
+    box(wing,0x15233d,0,4.06,.43,6.12,.88,1.38,.12);
+    const flank=group(root,side*8,0,0,-side*Math.PI/2);
+    box(flank,0x14253d,0,4.32,.17,12,.61,.79,.08);
+    const accent=side<0 ? 0xff9961 : 0x59e9ed;
+    for(const [panel,length,y,z] of [[wing,6.02,4.06,1.13],[flank,11.94,4.32,.57]]){
+      box(panel,0x245060,0,y,z,length,.48,.1,.045);
+      for(const sign of [-1,1]){
+        box(panel,steel,0,y+sign*.229,z+.052,length,.044,.055);
+        box(panel,accent,0,y+sign*.136,z+.061,length,.048,.04,0,"lamp");
+      }
+      box(panel,0xffefcb,0,y-.31,z-.11,length,.06,.08,0,"lamp");
+    }
+    // Punched grille inserts and porcelain indicator lamps.
+    for(const x of [3.12,5.91]){
+      const vent=group(rail,side*x,4.06,1.21);
+      box(vent,ink,0,0,0,1.52,.42,.09,.035);
+      for(let i=-6;i<=6;i++)box(vent,0x486071,i*.104,0,.061,.044,.29,.042).rotation.z=-.28;
+      for(const dx of [-.87,.87])box(vent,cream,dx,0,0,.073,.18,.052,.02,"lamp");
+      const hood=group(rail,side*x,3.63,.7);
+      box(hood,0x385668,0,0,0,2.16,.23,1.18,.105);
+      box(hood,ink,0,-.09,.35,1.94,.11,.65,.05);
+      box(hood,0xfff0c8,0,-.145,.38,1.76,.048,.48,.018,"lamp");
+    }
+    for(const x of [1.97,4.52,7.63]){
+      const post=group(rail,side*x,0,.23);
+      box(post,steel,0,3.32,.08,.38,.57,.61,.055);
+      box(post,accent,0,1.96,.28,.059,2.15,.035,0,"lamp");
+      for(let i=0;i<3;i++){
+        box(post,ink,0,3.17+i*.124,.393,.27,.055,.024);
+        box(post,yellow,0,.27+i*.13,.41,.22,.05,.026).rotation.z=-.36;
+      }
+      box(post,ink,0,1.86,0,.29,3.72,.55,.05);
+      box(post,0x324857,0,.41,.09,.4,.82,.62,.055);
+    }
+  }
+  for(const y of [3.58,4.36])box(rail,0xffce60,0,y,.612,3.72,.045,.04,0,"lamp");
+  for(const x of [-1.82,1.82]){
+    box(rail,steel,x,2.22,.18,.093,2.41,.17,.04);
+    box(rail,0x76efff,x,2.24,.275,.034,2.25,.033,0,"lamp");
+  }
+  for(const side of [-1,1]){
+    const cabinet=group(root,side*7.24,0,side<0?3.3:4.08,-side*Math.PI/2);
+    box(cabinet,ink,0,.13,.57,1.87,.2,.08,.03);
+    for(const x of [-.46,.46]){
+      box(cabinet,0x23465a,x,.63,.58,.88,.81,.1,.038);
+      box(cabinet,0x35767a,x,.61,.64,.74,.63,.044,.02);
+      box(cabinet,steel,x,.88,.692,.41,.061,.088,.027);
+    }
+  }
+  box(rail,0x132035,0,4,.23,4.24,1.12,.75,.16);
+}
+
 function buildStations(root,kit,p) {
   const {group,box,drum,decal,label}=kit;
   // A brass bell, two card racks, a mechanical punch and a yellowed dial.
@@ -571,6 +709,7 @@ function buildStations(root,kit,p) {
   box(clock,ink,0,1.37,.494,1.11,.3,.17,.034);
   box(clock,cream,0,1.36,.585,.63,.19,.03);
   box(clock,0xf7ad43,0,1.13,.52,.89,.089,.13,.028,"lamp");
+  drum(clock,0xf6b854,0,2.29,.397,.68,.18,true);
   drum(clock,ink,0,2.29,.436,.586,.151,true);
   decal(clock,0,2.29,.517,1.09,1.09,(c,u,v)=>{
     c.translate(u/2,v/2);
@@ -663,6 +802,8 @@ function buildStations(root,kit,p) {
     type(c,p.champion?"INSERT COIN":"LOCKED",u/2,278,61,"#ffedba",u-67);
     c.fillStyle="#140d2345"; for(let i=0;i<v;i+=7)c.fillRect(0,i,u,3);
   },true);
+  box(arcade,0x482251,0,1.268,.55,1.86,.29,.49,.065).rotation.x=.31;
+  box(arcade,0xff508c,0,1.31,.814,1.74,.041,.035,0,"lamp");
   box(arcade,0x75467d,0,1.377,.375,1.79,.245,.451,.04);
   drum(arcade,steel,-.51,1.613,.46,.032,.268);
   drum(arcade,coral,-.51,1.77,.46,.094,.159);
@@ -694,6 +835,14 @@ function buildSides(root,kit,p) {
   box(vend,ink,-.196,.649,.628,1.34,.405,.036);
   label(vend,-.205,.33,.625,1.143,.133,"#842535","#ffe1ad","NO REFUNDS");
 
+  // Stock the upper and lower spirals. The sandwich still owns the middle shelf.
+  for(const row of [0,2,3])for(let i=0;i<5;i++){
+    const x=-.78+i*.303, y=1.36+row*.475;
+    box(vend,[mint,coral,yellow,0x658ed1][(i+row)%4],x,y,.675,.203,.298,.079,.029);
+    box(vend,cream,x,y,.719,.198,.075,.016).rotation.z=.23;
+    box(vend,steel,x,y+.15,.681,.17,.026,.066);
+  }
+  for(const x of [-.91,.56])box(vend,0xffc68a,x,2,.72,.034,1.87,.04,0,"lamp");
   const coffee=group(root,-7.24,0,3.3,Math.PI/2);
   shadow(coffee,0,0,2.9,1.82);
   box(coffee,0x356973,0,.55,0,1.864,1.081,1.147,.035);
@@ -701,6 +850,13 @@ function buildSides(root,kit,p) {
   box(coffee,ink,0,1.712,-.37,1.194,1.036,.368,.051);
   box(coffee,0x822d31,0,2.167,0,1.288,.409,.947,.068);
   label(coffee,0,2.158,.487,1.133,.302,"#fbbe59","#462226","COFFEE");
+  for(const x of [-.49,.49]){
+    box(coffee,steel,x,1.63,-.04,.093,.82,.21,.035);
+    box(coffee,mint,x,1.86,.073,.066,.064,.031,0,"lamp");
+  }
+  box(coffee,ink,0,1.24,.19,.89,.053,.6,.02);
+  for(let i=0;i<7;i++)box(coffee,steel,i*.11-.33,1.272,.2,.047,.02,.46);
+  for(let i=0;i<5;i++)drum(coffee,cream,.762,1.34+i*.062,.18,.14,.24);
   drum(coffee,steel,0,1.875,.188,.125,.168);
   drum(coffee,cream,0,1.426,.233,.16,.404);
   drum(coffee,coral,0,1.424,.233,.164,.125);
@@ -716,6 +872,8 @@ function buildSides(root,kit,p) {
 
   const shelf=group(root,7.275,0,.6,-Math.PI/2);
   shadow(shelf,0,0,5.3,2.03);
+  for(const y of [.27,1.09])box(shelf,0xf0b653,0,y,.631,4,.051,.042);
+  for(let i=-3;i<=3;i++)box(shelf,ink,i*.53,.37,.595,.42,.17,.048,.019);
   box(shelf,0x875135,0,1.034,0,4,.172,1.25,.025);
   box(shelf,0x62432f,0,.196,0,4,.136,1.23);
   for(const x of [-1.89,0,1.89])box(shelf,0x70432c,x,.526,0,.127,1.047,1.19);
@@ -751,6 +909,12 @@ function buildSides(root,kit,p) {
   box(oven,0x376475,0,.6,0,1.78,1.2,1.087,.041);
   box(oven,cream,0,1.687,0,1.827,.965,1.015,.071);
   box(oven,ink,-.201,1.694,.51,1.234,.702,.048,.024);
+  box(oven,steel,.346,1.7,.57,.066,.55,.106,.025);
+  for(let i=0;i<8;i++)box(oven,ink,-.61+i*.17,2.171,-.21,.08,.018,.28);
+  for(let i=0;i<3;i++){
+    box(oven,[mint,cream,coral][i],-.27+i*.037,2.25+i*.166,.18,.86,.145,.49,.05);
+    box(oven,steel,-.27+i*.037,2.31+i*.166,.18,.89,.042,.52,.017);
+  }
   label(oven,.601,1.912,.518,.457,.186,"#142841","#7afbae","47 MO",true);
   drum(oven,ink,.615,1.59,.512,.129,.115,true);
   label(oven,-.215,1.731,.544,.947,.229,"#24243a","#ffc258","REHEATING",true);
@@ -767,18 +931,28 @@ function buildSides(root,kit,p) {
 function buildLot(root,kit) {
   const {box,group,decal,drum}=kit;
   const lot=group(root,0,0,-6.32);
-  // Wide rain-dark loading bay backdrop so ultrawide/portrait angles never expose raw background.
+  // Mask the exterior beyond the cutaway edges on tall screens.
+  for(const y of [-5.1,10.55])box(lot,0x0c0c1b,0,y,0,38,10,.04,0,"lamp");
+  for(const x of [-13,13])box(lot,0x0c0c1b,x,2.7,0,10,6,.04,0,"lamp");
   decal(lot,0,3.8,-5.2,36,18,(c,u,v)=>{
+    // The window sees the central strip of this wide texture.
     const sky=c.createLinearGradient(0,0,0,v);
     sky.addColorStop(0,"#141528");sky.addColorStop(.32,"#251c48");sky.addColorStop(.62,"#53679f");sky.addColorStop(.82,"#f68573");sky.addColorStop(1,"#693261");
     c.fillStyle=sky;c.fillRect(0,0,u,v);
-    c.fillStyle="#ffe197";c.beginPath();c.arc(282,138,22,0,Math.PI*2);c.fill();
-    for(let i=0;i<44;i++){
-      const y=184-30*Math.abs(Math.sin(i*22.7));
-      c.fillStyle="#303654";c.fillRect(12*i,y,13,92);
-      c.fillStyle="#fbbf77";c.fillRect(12*i+4,y+6,2,4);
+    c.fillStyle="#ffe197";c.beginPath();c.arc(273,143,10,0,Math.PI*2);c.fill();
+    for(let i=0;i<46;i++){
+      c.fillStyle="#faedce96";
+      c.fillRect(216+(i*31)%81,115+(i*13)%32,.34,.34);
     }
-  },true);
+    for(let i=0;i<102;i++){
+      const y=169-23*Math.abs(Math.sin(i*22.7));
+      c.fillStyle=i%2?"#20274d":"#383765";c.fillRect(5*i,y,6,92);
+      for(let j=0;j<5;j++){
+        c.fillStyle=(i+j)%3?"#75cbff":"#ffad65";
+        c.fillRect(5*i+1,y+2+j*3,2,1);
+      }
+    }
+  },true,1536);
   box(lot,0x355470,0,.951,-4.34,32,.093,9);
   box(lot,0x4e607b,0,1.165,-3.15,30,.349,.27);
   for(const x of [-1.76,1.73]){
@@ -832,6 +1006,7 @@ export function buildBreakRoom(progress={}) {
   ceiling.name="Ceiling";
   buildShell(set,ceiling,kit,p);
   kit.batch(ceiling);
+  serviceBays(set,kit);
   buildStations(set,kit,p);
   buildSides(set,kit,p);
   const door=staffCorner(set,kit,p);
@@ -849,8 +1024,8 @@ export function buildBreakRoom(progress={}) {
   kit.batch(set);
   scene.add(train,attendant);
   // Blue light from the parking lot meets warm spill from the coin-op.
-  scene.add(new THREE.HemisphereLight(0xfff6e8,0x9f8ac2,1.05));
-  const key=new THREE.DirectionalLight(0xffe4c4,1.17);
+  scene.add(new THREE.HemisphereLight(0xbcd7ff,0x685298,1.05));
+  const key=new THREE.DirectionalLight(0xffdeb8,1.03);
   key.position.set(-3,6,4);
   scene.add(key);
   function lamp(x,y,z,color,strength,range) {
@@ -859,11 +1034,11 @@ export function buildBreakRoom(progress={}) {
     scene.add(light);
     return light;
   }
-  lamp(0,2.64,-5.36,0x62cbff,16,8);
-  lamp(5.15,2.2,-3.94,0xff4572,8.6,4.7);
-  lamp(-5.82,2.47,.74,0xf97f50,8.6,5.6);
-  lamp(5.62,3.09,1.2,0x88bfff,8,6);
-  const tube=lamp(-4,4.39,-3.74,0xbbfff8,14,6.6);
+  lamp(0,2.64,-5.36,0x48caff,31,9);
+  lamp(5.15,2.2,-3.94,0xff2776,18,6);
+  lamp(-5.82,2.47,.74,0xff7338,17,7);
+  lamp(5.62,3.09,1.2,0x57cfff,14,7);
+  const tube=lamp(-4,4.39,-3.74,0xffc578,14,6.6);
   tube.name="Old fluorescent";
   let disposed=false;
   const lunch=scene.getObjectByName("Lunch tray");

@@ -82,9 +82,11 @@ export function createBreakRoomView(canvas, progress, actions) {
       const sheet = complaintForm();
       assets.add(sheet.geometry).add(sheet.material).add(sheet.material.map);
       sheet.rotation.x=-Math.PI/2;
-      sheet.scale.setScalar(.81);
+      // The pile compresses the curl. Keep the printed face and folded corner.
+      sheet.scale.set(.81,.81,.16);
+      sheet.material.color.setHex(0xe0d3c5);
       const count = Math.min(12,2+progress.completed+(progress.complaints ?? 0)+(progress.completed>=4?3:0));
-      for(let i=0;i<count;i++) stock("karen",sheet.clone(),i,5.76,.1+i*.047,-1.81,.06,.31);
+      for(let i=0;i<count;i++) stock("karen",sheet.clone(),i,5.76,.06+i*.042,-1.81,.06,.31);
     }
     if (progress.completed >= 3) {
       const can = await loadSoup(item=>assets.add(item),abort.signal);

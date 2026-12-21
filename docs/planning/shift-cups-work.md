@@ -38,6 +38,8 @@ Improve turning and hopping in Free Drive. Let the player scatter papers, bump s
 
 Codex self-review covered staged desktop and portrait views, including the Free Drive camera. See the local Wave 3 worktree under `.diag-captures/room/`. The build and QA passed with 3,883 tests and replay checks. Tests cover the hop, both prop types, fridge, story states and both standings actions. Wyatt checks the live sequence in Session H. Independent review remains open.
 
+**Room art.** Codex built the station canopy in blockout, shaped the cabinets and clock, stocked the shelves and added machine details. The paint pass adds a floor texture with baked light and contact shadows. The final pass sharpens the skyline, flattens stacked forms and masks the exterior on tall screens. Changes stay in breakRoom.js and breakRoomView.js. The driving limits, menu and story triggers stay the same. Codex self-review used staged before and after views, Free Drive and a 390 × 844 viewport. Local pass captures are in `.diag-captures/room/`. QA passed 3,883 tests. The build and 31 room tests passed again after the portrait fix. Live visual review and a midrange performance check remain open.
+
 ### CH1-W4
 
 **Match progression.** Keep Storerooms Classic, Storerooms Blue Light Special, Cart Rave Checkout Rush and Night Shift Classic. Teach pits, hop, drift and boost in Match 1. Show theft value and banking in Match 3. Test with a first-time player. Recheck bot falls and stalls with an active player.

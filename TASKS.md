@@ -111,7 +111,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 |---|---|---|---|
 | CH1-W1 | Codex + Wyatt | Review | [Character continuity](docs/planning/shift-cups-work.md#ch1-w1). Kevin, story props and Gary trophy. Build and 3,756 unit tests passed on rerun. Wyatt to playtest Session H. Independent review open. |
 | CH1-W2 | Codex + Wyatt | Review | [Rival personalities](docs/planning/shift-cups-work.md#ch1-w2). Merged locally from 073ba461. Reused detailed cans, cartons and fruit. New folded complaint. Codex self-review, build and 3,871 tests passed. Wyatt reviews staged Rival-KOs.mp4 and live Session H. Independent check open. |
-| CH1-W3 | Codex + Wyatt | Review | [Living Break Room](docs/planning/shift-cups-work.md#ch1-w3). Rivals, props, Free Drive and standings routes on codex/ch1-break-room. Build, 3,883 tests and replay checks passed. Wyatt Session H and independent review open. |
+| CH1-W3 | Codex + Wyatt | Review | [Living Break Room](docs/planning/shift-cups-work.md#ch1-w3). Five art passes, rivals, props, Free Drive and standings routes on codex/ch1-break-room. Build, 3,883 tests and replay checks passed. Wyatt Session H and independent review open. |
 | CH1-W4 | Codex + Wyatt | Ready | [Match progression](docs/planning/shift-cups-work.md#ch1-w4). After W3 playtest. |
 | CH1-W5 | Codex + Wyatt | Ready | [Gary fight](docs/planning/shift-cups-work.md#ch1-w5). After W4 playtest. |
 | FX-FLOORS | Codex + Wyatt | Review | Local wheel effects in surfaceFx, frame visuals, arena warmup and Last Checkout. Fading skids, hop rings and sparse opposing belt flecks. Self-review, Chrome Solo, build, 3853 tests and both replays passed. Independent and on-device WebGPU checks open. |
