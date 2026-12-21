@@ -270,6 +270,8 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 ## G · Camera and graphics review
 
+**KO-BLAST** — Compare a single KO and overlapping KOs in Cart Rave on Medium, High and Ultra. Check the fireball shape, ember size, smoke and floor reflection from the driving camera. Watch the fade before respawn and after a Sudden Death elimination. Check the podium and Play Again. Repeat with reduced motion and impact flashes off. Record any hitch on a midrange PC.
+
 1. Record the Windows commit and bundle. Test the merged CAM-01 and CINE-09 camera. Use a physical controller. Check basket vibration above 60 fps, fast turns, a side hit, wall clearance, a fall and the first second after a respawn. Repeat with Steady Camera. Stop for discomfort. On two PCs, compare a guest wall hit with a landing. In a three-way tie, eliminate the host. Both spectators must see a surviving driver after the explosion. Check control after Play Again.
 2. Compare the same route on High WebGL and Ultra WebGPU. Check the vinyl sweep and close flashes, shelf lights and pit, rooftop windows and steam, desert heat and dust, and ocean and lamp. Record each arena separately. Check reduced motion and flashes off.
 3. Check impact sparks, objective rings, debris, Blue Light messages and rematch cleanup. In the local Checkout preview check the register, paper bursts and two-second belt warning. Verify the direction from a stationary tile.

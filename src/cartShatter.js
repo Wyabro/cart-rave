@@ -13,8 +13,8 @@
 // *      zero dynamic PointLights -> zero arena-wide shader recompile hitches)
 // *   8. Slow curling ember motes hanging after the main blast
 // *
-// * Shared textures/geometries live at module level; per-effect materials/instanced meshes
-// * are disposed by cleanupShatter. Per-instance shatter-part geometries are disposed on
+// * Shared textures/geometries live at module level; cleanup returns warmed effects to the pool.
+// * Overflow effects release their own resources. Per-instance shatter-part geometries are disposed on
 // * cleanup while shared source geometries (rave GLTF / procedural shared wheel+hub) are
 // * left alone. Every material archetype is pre-anchored by installShatterProgramWarmup.
 // * Physics sync is disabled while shattering so syncCartMeshFromPhysics leaves the root
@@ -27,7 +27,6 @@ import { getWebGpuTsl } from "./scene.js";
 import { settingsStore } from "./stores/settingsStore.js";
 import { getQualityTier } from "./utils/qualityMode.js";
 import { getWaterDeathSurfaceY, spawnWaterDeathBurst, spawnSecondarySplash } from "./effects/waterDeathFx.js";
-import { isLowQualityMode } from "./utils.js";
 
 // * Tuning — kept lightweight for 60fps with 4 carts potentially shattering at once.
 const SHATTER_GRAVITY = 14.0; // m/s^2 — slightly stronger than world gravity for a "juicy" fall
@@ -732,19 +731,80 @@ function bounceLocalParticleInShaft(ox, oy, oz, p, restitution) {
   }
 }
 
+// Expand quads in the active pass's view space, including the floor mirror.
+// RGBA vertex colors give each instance an independent fade, even for soot.
+function makeBillboards(map, additive, capacity) {
+  const plane = new THREE.PlaneGeometry();
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setIndex(plane.index);
+  geometry.setAttribute("position", plane.attributes.position);
+  geometry.setAttribute("uv", plane.attributes.uv);
+  for (const [name, size] of Object.entries({ puff: 4, color: 4, spin: 1 })) {
+    const attr = new THREE.InstancedBufferAttribute(new Float32Array(capacity * size), size);
+    geometry.setAttribute(name, attr.setUsage(THREE.DynamicDrawUsage));
+  }
+  geometry.instanceCount = 1;
+  const params = {
+    map, transparent: true, vertexColors: true, depthWrite: false, toneMapped: !additive,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+  };
+  const tsl = getWebGpuTsl();
+  const material = tsl ? tsl.createBlastBillboardTsl(params) : new THREE.MeshBasicMaterial(params);
+  if (!tsl) {
+    material.onBeforeCompile = shader => {
+      shader.vertexShader = "attribute vec4 puff; attribute float spin;\n" + shader.vertexShader.replace(
+        "#include <project_vertex>",
+        /* glsl */ `vec4 mvPosition = modelViewMatrix * vec4(puff.xyz, 1.0);
+        float c = cos(spin), s = sin(spin);
+        mvPosition.xy += mat2(c, s, -s, c) * position.xy * puff.w;
+        gl_Position = projectionMatrix * mvPosition;`,
+      );
+    };
+  }
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+function writeBillboard(batch, x, y, z, scale, rotation, color, opacity) {
+  const i = batch.geometry.instanceCount++;
+  const a = batch.geometry.attributes;
+  a.puff.setXYZW(i, x, y, z, scale);
+  a.spin.setX(i, rotation);
+  a.color.setXYZW(i, color.r, color.g, color.b, opacity);
+}
+
+function uploadBillboards(batch) {
+  const { puff, spin, color } = batch.geometry.attributes;
+  batch.visible = batch.geometry.instanceCount > 0;
+  puff.needsUpdate = spin.needsUpdate = color.needsUpdate = true;
+}
+
 /**
  * * Spawns a multi-layer shader-crafted explosion VFX at the given world position.
- * * Materials & per-instance objects are created here and disposed by cleanupShatter.
+ * * Warm slots retain render resources. Particle velocities and transforms reset per KO.
  *
- * @param {THREE.Scene} scene
+ * @param {THREE.Object3D} scene
  * @param {{ x: number, y: number, z: number }} origin World position.
  * @param {number} neonHex Player neon color for the explosion tint.
+ * @param {any} [slot] Exclusive lease until cleanup.
  * @returns {any} Explosion state bag consumed by updateShatterEffect / cleanupShatter.
  */
-function spawnExplosion(scene, origin, neonHex) {
-  const lowQ = isLowQualityMode();
+function spawnExplosion(scene, origin, neonHex, slot = acquireSlot(scene)) {
+  const prev = slot?.template;
+  const tier = getQualityTier();
+  const lowQ = tier === "low";
+  const medium = tier === "medium";
   const tex = getExplosionTextures();
-  const group = new THREE.Group();
+  const group = prev?.group ?? new THREE.Group();
+  group.visible = true;
+  if (prev) {
+    for (const child of group.children) child.visible = false;
+  }
+  function activate(child) {
+    child.visible = true;
+    if (!prev) group.add(child);
+  }
   group.name = "cartShatterExplosion";
   group.position.set(origin.x, origin.y, origin.z);
 
@@ -757,8 +817,18 @@ function spawnExplosion(scene, origin, neonHex) {
   const sootTint = _sootDark.clone().lerp(neonBase, 0.16);
   const baseSeed = Math.random() * 100;
 
+  function resetPlasma(mat, seed) {
+    const u = mat.uniforms;
+    u.uHotColor.value.copy(hotCore);
+    u.uNeonColor.value.copy(neonBase);
+    u.uSeed.value = seed;
+    u.uProgress.value = 0;
+    if (u.uEmberColor) u.uEmberColor.value.copy(emberTint);
+    if (u.uOpacity) u.uOpacity.value = 0;
+  }
+
   // --- 1. Starburst / anamorphic impact flash (reads from any camera angle) ---
-  const flashMat = new THREE.SpriteMaterial({
+  const flashMat = prev?.flashMat ?? new THREE.SpriteMaterial({
     map: tex.starburst,
     color: hotCore,
     blending: THREE.AdditiveBlending,
@@ -767,13 +837,15 @@ function spawnExplosion(scene, origin, neonHex) {
     depthWrite: false,
     toneMapped: false,
   });
-  const flash = new THREE.Sprite(flashMat);
+  const flash = prev?.flash ?? new THREE.Sprite(flashMat);
+  flashMat.color.copy(hotCore);
+  flashMat.opacity = 0;
   flash.scale.setScalar(0.5);
   flash.material.rotation = (Math.random() - 0.5) * 0.5;
-  group.add(flash);
+  activate(flash);
 
   // --- 1b. Delayed neon aftershock starburst ---
-  const flash2Mat = new THREE.SpriteMaterial({
+  const flash2Mat = prev?.flash2Mat ?? new THREE.SpriteMaterial({
     map: tex.starburst,
     color: midFire,
     blending: THREE.AdditiveBlending,
@@ -782,24 +854,28 @@ function spawnExplosion(scene, origin, neonHex) {
     depthWrite: false,
     toneMapped: false,
   });
-  const flash2 = new THREE.Sprite(flash2Mat);
+  const flash2 = prev?.flash2 ?? new THREE.Sprite(flash2Mat);
+  flash2Mat.color.copy(midFire);
+  flash2Mat.opacity = 0;
   flash2.scale.setScalar(0.35);
   flash2.material.rotation = flash.material.rotation + 0.55;
-  group.add(flash2);
+  activate(flash2);
 
   // --- 2. Turbulent Fresnel plasma fireball core (custom GLSL) ---
-  const coreMat = makePlasmaFireballMaterial(hotCore, neonBase, emberTint, baseSeed, 0);
-  const coreMesh = new THREE.Mesh(_sharedPlasmaCoreGeo, coreMat);
+  const coreMat = prev?.coreMat ?? makePlasmaFireballMaterial(hotCore, neonBase, emberTint, baseSeed, 0);
+  resetPlasma(coreMat, baseSeed);
+  const coreMesh = prev?.coreMesh ?? new THREE.Mesh(_sharedPlasmaCoreGeo, coreMat);
   coreMesh.scale.setScalar(EXPLOSION_CORE_START_SCALE);
   coreMesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
-  group.add(coreMesh);
+  activate(coreMesh);
 
   // --- 3. Eroding outer plasma/ember shell (custom GLSL, same program) ---
-  const glowMat = makePlasmaFireballMaterial(hotCore, neonBase, emberTint, baseSeed + 17.3, 1);
-  const glowMesh = new THREE.Mesh(_sharedPlasmaShellGeo, glowMat);
+  const glowMat = prev?.glowMat ?? makePlasmaFireballMaterial(hotCore, neonBase, emberTint, baseSeed + 17.3, 1);
+  resetPlasma(glowMat, baseSeed + 17.3);
+  const glowMesh = prev?.glowMesh ?? new THREE.Mesh(_sharedPlasmaShellGeo, glowMat);
   glowMesh.scale.setScalar(EXPLOSION_SHELL_START_SCALE);
   glowMesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
-  group.add(glowMesh);
+  activate(glowMesh);
 
   // --- 4. Shader-driven multi-axis shockwave rings ---
   /** @type {{ mesh: THREE.Mesh, mat: THREE.ShaderMaterial, delayMs: number, lifeMs: number, startScale: number, endScale: number, peakOpacity: number }[]} */
@@ -812,14 +888,16 @@ function spawnExplosion(scene, origin, neonHex) {
       { delayMs: 45, lifeMs: 650, startScale: 0.9, endScale: 8.8, opacity: 0.88, tiltX: -Math.PI / 2 + 0.58, tiltZ: tiltYaw },
       { delayMs: 120, lifeMs: 880, startScale: 1.4, endScale: 11.4, opacity: 0.52, tiltX: -Math.PI / 2, tiltZ: 0 },
     ];
+  if (medium) ringSpecs.pop();
   for (let i = 0; i < ringSpecs.length; i += 1) {
     const spec = ringSpecs[i];
-    const ringMat = makeShockwaveMaterial(hotCore, neonBase, baseSeed + i * 11.7, spec.opacity);
-    const ringMesh = new THREE.Mesh(_sharedRingPlaneGeo, ringMat);
+    const ringMat = prev?.rings[i].mat ?? makeShockwaveMaterial(hotCore, neonBase, baseSeed + i * 11.7, spec.opacity);
+    resetPlasma(ringMat, baseSeed + i * 11.7);
+    const ringMesh = prev?.rings[i].mesh ?? new THREE.Mesh(_sharedRingPlaneGeo, ringMat);
     ringMesh.rotation.set(spec.tiltX, 0, spec.tiltZ);
     ringMesh.scale.setScalar(spec.startScale);
+    activate(ringMesh);
     ringMesh.visible = false;
-    group.add(ringMesh);
     rings.push({
       mesh: ringMesh,
       mat: ringMat,
@@ -832,36 +910,28 @@ function spawnExplosion(scene, origin, neonHex) {
   }
 
   // --- 5. Dual-tone billowing smoke plumes (dark soot exterior + hot inner vapor) ---
-  /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, vx: number, vy: number, vz: number, startScale: number, endScale: number, delayMs: number, lifeMs: number, spin: number, peakAlpha: number }[]} */
   const smokes = [];
-  const smokeCount = lowQ ? 6 : 14;
+  // At most 14 smoke puffs and 8 arena plumes share the two smoke batches.
+  const soot = prev?.soot ?? makeBillboards(tex.billowSmoke, false, 22);
+  const glow = prev?.glow ?? makeBillboards(tex.billowSmoke, true, 22);
+  activate(soot);
+  activate(glow);
+  const smokeCount = lowQ ? 6 : medium ? 10 : 14;
   for (let i = 0; i < smokeCount; i += 1) {
     const isInnerGlow = i % 3 === 0;
     const a = (i / smokeCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
     const elev = (isInnerGlow ? 0.25 : 0.08) + Math.random() * 0.65;
     const speed = isInnerGlow ? (1.2 + Math.random() * 1.9) : (1.8 + Math.random() * 2.8);
-    const smokeMat = new THREE.SpriteMaterial({
-      map: tex.billowSmoke,
-      color: isInnerGlow ? midFire.clone().lerp(emberTint, 0.35) : sootTint.clone(),
-      blending: isInnerGlow ? THREE.AdditiveBlending : THREE.NormalBlending,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      toneMapped: !isInnerGlow,
-    });
-    const sprite = new THREE.Sprite(smokeMat);
     const startScale = (isInnerGlow ? 0.42 : 0.55) + Math.random() * 0.35;
-    sprite.scale.setScalar(startScale);
-    sprite.position.set(
+    const position = new THREE.Vector3(
       Math.cos(a) * (isInnerGlow ? 0.14 : 0.26),
       (Math.random() - 0.15) * 0.24,
       Math.sin(a) * (isInnerGlow ? 0.14 : 0.26),
     );
-    sprite.material.rotation = Math.random() * Math.PI * 2;
-    group.add(sprite);
     smokes.push({
-      sprite,
-      mat: smokeMat,
+      position, rotation: Math.random() * Math.PI * 2,
+      color: isInnerGlow ? midFire.clone().lerp(emberTint, 0.35) : sootTint.clone(),
+      additive: isInnerGlow,
       vx: Math.cos(a) * speed * Math.cos(elev),
       vy: (isInnerGlow ? 1.1 : 0.75) + Math.random() * 1.65 + Math.sin(elev) * 0.5,
       vz: Math.sin(a) * speed * Math.cos(elev),
@@ -875,8 +945,8 @@ function spawnExplosion(scene, origin, neonHex) {
   }
 
   // --- 6. Velocity-aligned ballistic spark needles (InstancedMesh) ---
-  const sparkCount = lowQ ? 14 : 36;
-  const sparkMat = new THREE.MeshBasicMaterial({
+  const sparkCount = lowQ ? 14 : medium ? 24 : 36;
+  const sparkMat = prev?.sparkMat ?? new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
     opacity: 1,
@@ -884,7 +954,7 @@ function spawnExplosion(scene, origin, neonHex) {
     depthWrite: false,
     toneMapped: false,
   });
-  const sparkMesh = new THREE.InstancedMesh(_sharedSparkNeedleGeo, sparkMat, sparkCount);
+  const sparkMesh = prev?.sparkMesh ?? new THREE.InstancedMesh(_sharedSparkNeedleGeo, sparkMat, sparkCount);
   sparkMesh.frustumCulled = false;
   /** @type {{ x: number, y: number, z: number, vx: number, vy: number, vz: number, width: number, lifeMul: number, warmMix: number }[]} */
   const sparkItems = [];
@@ -910,11 +980,11 @@ function spawnExplosion(scene, origin, neonHex) {
   }
   sparkMesh.instanceMatrix.needsUpdate = true;
   if (sparkMesh.instanceColor) sparkMesh.instanceColor.needsUpdate = true;
-  group.add(sparkMesh);
+  activate(sparkMesh);
 
   // --- 6b. Slow curling ember motes (hang in the air after the blast) ---
-  const emberCount = lowQ ? 6 : 16;
-  const emberPositions = new Float32Array(emberCount * 3);
+  const emberCount = lowQ ? 6 : medium ? 10 : 16;
+  const emberPositions = prev?.emberPositions ?? new Float32Array(emberCount * 3);
   /** @type {{ x: number, y: number, z: number, phase: number, freq: number }[]} */
   const emberVel = [];
   for (let i = 0; i < emberCount; i += 1) {
@@ -932,33 +1002,25 @@ function spawnExplosion(scene, origin, neonHex) {
       freq: 3.5 + Math.random() * 4.5,
     });
   }
-  const emberGeo = new THREE.BufferGeometry();
-  emberGeo.setAttribute("position", new THREE.BufferAttribute(emberPositions, 3));
-  const emberPointsMat = new THREE.PointsMaterial({
-    map: tex.glowHalo,
-    color: emberTint.clone().lerp(hotCore, 0.35),
-    size: lowQ ? 0.2 : 0.3,
-    sizeAttenuation: true,
-    transparent: true,
-    opacity: 0.95,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  emberPointsMat.userData.baseSize = emberPointsMat.size;
-  const emberPoints = new THREE.Points(emberGeo, emberPointsMat);
-  group.add(emberPoints);
+  const embers = prev?.embers ?? makeBillboards(tex.glowHalo, true, emberCount);
+  const emberColor = emberTint.clone().lerp(hotCore, 0.35);
+  activate(embers);
+  for (const batch of [soot, glow, embers]) {
+    batch.geometry.instanceCount = 1;
+    batch.geometry.attributes.color.setXYZW(0, 0, 0, 0, 0);
+    batch.geometry.attributes.color.needsUpdate = true;
+  }
 
   // --- 6c. Sculpted cooling cart-scrap bars + broken neon rods (2 InstancedMeshes) ---
-  const scrapBarCount = lowQ ? 4 : 10;
-  const scrapBarMat = new THREE.MeshBasicMaterial({
+  const scrapBarCount = lowQ ? 4 : medium ? 7 : 10;
+  const scrapBarMat = prev?.scrapBarMat ?? new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
     opacity: 0.96,
     depthWrite: false,
     toneMapped: true,
   });
-  const scrapBarMesh = new THREE.InstancedMesh(_sharedScrapBarGeo, scrapBarMat, scrapBarCount);
+  const scrapBarMesh = prev?.scrapBarMesh ?? new THREE.InstancedMesh(_sharedScrapBarGeo, scrapBarMat, scrapBarCount);
   scrapBarMesh.frustumCulled = false;
   /** @type {{ x: number, y: number, z: number, vx: number, vy: number, vz: number, rx: number, ry: number, rz: number, ax: number, ay: number, az: number, s: number }[]} */
   const scrapBars = [];
@@ -988,10 +1050,10 @@ function spawnExplosion(scene, origin, neonHex) {
   }
   scrapBarMesh.instanceMatrix.needsUpdate = true;
   if (scrapBarMesh.instanceColor) scrapBarMesh.instanceColor.needsUpdate = true;
-  group.add(scrapBarMesh);
+  activate(scrapBarMesh);
 
-  const neonRodCount = lowQ ? 3 : 8;
-  const neonRodMat = new THREE.MeshBasicMaterial({
+  const neonRodCount = lowQ ? 3 : medium ? 5 : 8;
+  const neonRodMat = prev?.neonRodMat ?? new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
     opacity: 0.98,
@@ -999,7 +1061,7 @@ function spawnExplosion(scene, origin, neonHex) {
     depthWrite: false,
     toneMapped: false,
   });
-  const neonRodMesh = new THREE.InstancedMesh(_sharedNeonRodGeo, neonRodMat, neonRodCount);
+  const neonRodMesh = prev?.neonRodMesh ?? new THREE.InstancedMesh(_sharedNeonRodGeo, neonRodMat, neonRodCount);
   neonRodMesh.frustumCulled = false;
   /** @type {{ x: number, y: number, z: number, vx: number, vy: number, vz: number, rx: number, ry: number, rz: number, ax: number, ay: number, az: number, s: number }[]} */
   const neonRods = [];
@@ -1029,10 +1091,10 @@ function spawnExplosion(scene, origin, neonHex) {
   }
   neonRodMesh.instanceMatrix.needsUpdate = true;
   if (neonRodMesh.instanceColor) neonRodMesh.instanceColor.needsUpdate = true;
-  group.add(neonRodMesh);
+  activate(neonRodMesh);
 
   // --- 7. Wide ambient neon blast bounce halo (horizontal soft light pool) ---
-  const haloMat = new THREE.MeshBasicMaterial({
+  const haloMat = prev?.haloMat ?? new THREE.MeshBasicMaterial({
     map: tex.glowHalo,
     color: neonBase.clone().lerp(hotCore, 0.22),
     blending: THREE.AdditiveBlending,
@@ -1042,11 +1104,13 @@ function spawnExplosion(scene, origin, neonHex) {
     depthWrite: false,
     toneMapped: false,
   });
-  const haloDisc = new THREE.Mesh(_sharedRingPlaneGeo, haloMat);
+  const haloDisc = prev?.haloDisc ?? new THREE.Mesh(_sharedRingPlaneGeo, haloMat);
+  haloMat.color.copy(neonBase).lerp(hotCore, 0.22);
+  haloMat.opacity = 0;
   haloDisc.rotation.x = -Math.PI / 2;
   haloDisc.position.y = 0.06;
   haloDisc.scale.setScalar(0.9);
-  group.add(haloDisc);
+  activate(haloDisc);
 
   // --- 8. Cart Rave knockout shaft wall neon bounce sleeve (High/Med inside shaft) ---
   /** @type {THREE.Mesh | null} */
@@ -1064,14 +1128,20 @@ function spawnExplosion(scene, origin, neonHex) {
           ? new THREE.Vector2(origin.x / radialDist, origin.z / radialDist)
           : new THREE.Vector2(1, 0);
         const blastBias = Math.min(1, radialDist / Math.max(shatterShaft.wallR, 0.5));
-        shaftFlareMat = makeShaftFlareMaterial(hotCore, neonBase, blastDir, blastBias);
-        shaftFlareMesh = new THREE.Mesh(_sharedShaftCylinderGeo, shaftFlareMat);
+        shaftFlareMat = prev?.shaftFlareMat ?? makeShaftFlareMaterial(hotCore, neonBase, blastDir, blastBias);
+        shaftFlareMesh = prev?.shaftFlareMesh ?? new THREE.Mesh(_sharedShaftCylinderGeo, shaftFlareMat);
+        const u = shaftFlareMat.uniforms;
+        u.uBlastDir.value.copy(blastDir);
+        u.uBlastBias.value = blastBias;
+        u.uHotColor.value.copy(hotCore);
+        u.uNeonColor.value.copy(neonBase);
+        u.uIntensity.value = 0;
         const wallRadius = Math.max(0.5, shatterShaft.wallR - 0.08);
         shaftFlareMesh.scale.set(wallRadius, flareHeight, wallRadius);
         const centerWorldY = (yMin + yMax) * 0.5;
         // * Position in group-local space so cylinder sits centered on world shaft axis (0, *, 0).
         shaftFlareMesh.position.set(-origin.x, centerWorldY - origin.y, -origin.z);
-        group.add(shaftFlareMesh);
+        activate(shaftFlareMesh);
       }
     }
   }
@@ -1081,7 +1151,6 @@ function spawnExplosion(scene, origin, neonHex) {
   // * - backrooms: warm fluorescent dust billows + fluttering acoustic-tile/cardboard chips
   // * - rooftop: high-altitude crosswind shear + cool navy/city-neon skyline vapor wisps
   const arenaTheme = shatterArenaTheme;
-  /** @type {{ sprite: THREE.Sprite, mat: THREE.SpriteMaterial, vx: number, vy: number, vz: number, startScale: number, endScale: number, delayMs: number, lifeMs: number, spin: number, peakAlpha: number, dragXZ: number, dragY: number }[]} */
   const arenaPlumes = [];
   /** @type {THREE.InstancedMesh | null} */
   let tileChipMesh = null;
@@ -1097,28 +1166,16 @@ function spawnExplosion(scene, origin, neonHex) {
     const radialDist = Math.hypot(origin.x, origin.z);
     if (radialDist < shatterShaft.wallR + 1.5 && origin.y < shatterShaft.topY + 2.5) {
       emberBuoyancy = 5.4; // * Embers draft upward out of the pit shaft.
-      const updraftCount = lowQ ? 3 : 8;
+      const updraftCount = lowQ ? 3 : medium ? 5 : 8;
       for (let i = 0; i < updraftCount; i += 1) {
         const a = (i / updraftCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
         const r = 0.2 + Math.random() * 0.9;
-        const mat = new THREE.SpriteMaterial({
-          map: tex.billowSmoke,
-          color: i % 2 === 0 ? neonBase.clone().lerp(hotCore, 0.25) : neonBase.clone().lerp(emberTint, 0.35),
-          blending: THREE.AdditiveBlending,
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-          toneMapped: false,
-        });
-        const sprite = new THREE.Sprite(mat);
         const startScale = 0.75 + Math.random() * 0.45;
-        sprite.scale.setScalar(startScale);
-        sprite.position.set(Math.cos(a) * r, 0.1 + Math.random() * 0.5, Math.sin(a) * r);
-        sprite.material.rotation = Math.random() * Math.PI * 2;
-        group.add(sprite);
+        const position = new THREE.Vector3(Math.cos(a) * r, 0.1 + Math.random() * 0.5, Math.sin(a) * r);
         arenaPlumes.push({
-          sprite,
-          mat,
+          position, rotation: Math.random() * Math.PI * 2,
+          color: i % 2 === 0 ? neonBase.clone().lerp(hotCore, 0.25) : neonBase.clone().lerp(emberTint, 0.35),
+          additive: true,
           vx: Math.cos(a) * (0.4 + Math.random() * 1.1),
           vy: 4.8 + Math.random() * 3.8,
           vz: Math.sin(a) * (0.4 + Math.random() * 1.1),
@@ -1135,28 +1192,16 @@ function spawnExplosion(scene, origin, neonHex) {
     }
   } else if (arenaTheme === "backrooms") {
     // * Liminal fluorescent dust cloud billowing out of the void / ceiling drop.
-    const dustCount = lowQ ? 3 : 7;
+    const dustCount = lowQ ? 3 : medium ? 5 : 7;
     for (let i = 0; i < dustCount; i += 1) {
       const a = (i / dustCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
       const spd = 1.1 + Math.random() * 2.1;
-      const mat = new THREE.SpriteMaterial({
-        map: tex.billowSmoke,
-        color: i % 2 === 0 ? _dustLight.clone() : _dustMid.clone(),
-        blending: THREE.NormalBlending,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        toneMapped: true,
-      });
-      const sprite = new THREE.Sprite(mat);
       const startScale = 0.65 + Math.random() * 0.4;
-      sprite.scale.setScalar(startScale);
-      sprite.position.set(Math.cos(a) * 0.3, (Math.random() - 0.1) * 0.3, Math.sin(a) * 0.3);
-      sprite.material.rotation = Math.random() * Math.PI * 2;
-      group.add(sprite);
+      const position = new THREE.Vector3(Math.cos(a) * 0.3, (Math.random() - 0.1) * 0.3, Math.sin(a) * 0.3);
       arenaPlumes.push({
-        sprite,
-        mat,
+        position, rotation: Math.random() * Math.PI * 2,
+        color: i % 2 === 0 ? _dustLight.clone() : _dustMid.clone(),
+        additive: false,
         vx: Math.cos(a) * spd,
         vy: 0.9 + Math.random() * 1.4,
         vz: Math.sin(a) * spd,
@@ -1172,15 +1217,15 @@ function spawnExplosion(scene, origin, neonHex) {
     }
 
     // * Fluttering flat off-white acoustic ceiling-tile & cardboard chips (InstancedMesh).
-    const chipCount = lowQ ? 5 : 12;
-    tileChipMat = new THREE.MeshBasicMaterial({
+    const chipCount = lowQ ? 5 : medium ? 8 : 12;
+    tileChipMat = prev?.tileChipMat ?? new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
       opacity: 0.94,
       depthWrite: false,
       toneMapped: true,
     });
-    tileChipMesh = new THREE.InstancedMesh(_sharedTileChipGeo, tileChipMat, chipCount);
+    tileChipMesh = prev?.tileChipMesh ?? new THREE.InstancedMesh(_sharedTileChipGeo, tileChipMat, chipCount);
     tileChipMesh.name = "storeroomsTileChips";
     tileChipMesh.frustumCulled = false;
     tileChips = [];
@@ -1213,7 +1258,7 @@ function spawnExplosion(scene, origin, neonHex) {
     }
     tileChipMesh.instanceMatrix.needsUpdate = true;
     if (tileChipMesh.instanceColor) tileChipMesh.instanceColor.needsUpdate = true;
-    group.add(tileChipMesh);
+    activate(tileChipMesh);
   } else if (arenaTheme === "rooftop") {
     // * High-altitude rooftop crosswind gust + streaming skyline vapor wisps.
     const windAng = 0.62 + (Math.random() - 0.5) * 0.35;
@@ -1222,28 +1267,16 @@ function spawnExplosion(scene, origin, neonHex) {
     windZ = Math.sin(windAng) * windSpeed;
     emberBuoyancy = 2.6;
 
-    const vaporCount = lowQ ? 3 : 7;
+    const vaporCount = lowQ ? 3 : medium ? 5 : 7;
     for (let i = 0; i < vaporCount; i += 1) {
       const spread = (Math.random() - 0.5) * 1.1;
       const isNeonTint = i % 2 === 0;
-      const mat = new THREE.SpriteMaterial({
-        map: tex.billowSmoke,
-        color: isNeonTint ? _nightVapor.clone().lerp(neonBase, 0.45) : _nightVapor.clone(),
-        blending: isNeonTint ? THREE.AdditiveBlending : THREE.NormalBlending,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        toneMapped: !isNeonTint,
-      });
-      const sprite = new THREE.Sprite(mat);
       const startScale = 0.6 + Math.random() * 0.45;
-      sprite.scale.setScalar(startScale);
-      sprite.position.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.2) * 0.4, (Math.random() - 0.5) * 0.5);
-      sprite.material.rotation = Math.random() * Math.PI * 2;
-      group.add(sprite);
+      const position = new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.2) * 0.4, (Math.random() - 0.5) * 0.5);
       arenaPlumes.push({
-        sprite,
-        mat,
+        position, rotation: Math.random() * Math.PI * 2,
+        color: isNeonTint ? _nightVapor.clone().lerp(neonBase, 0.45) : _nightVapor.clone(),
+        additive: isNeonTint,
         vx: windX * (0.55 + Math.random() * 0.45) + spread,
         vy: 1.4 + Math.random() * 1.9,
         vz: windZ * (0.55 + Math.random() * 0.45) - spread,
@@ -1262,6 +1295,8 @@ function spawnExplosion(scene, origin, neonHex) {
   scene.add(group);
 
   return {
+    slot,
+    motionQuery: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)"),
     group,
     originX: origin.x,
     originY: origin.y,
@@ -1290,9 +1325,7 @@ function spawnExplosion(scene, origin, neonHex) {
     sparkMesh,
     sparkMat,
     sparkItems,
-    emberPoints,
-    emberGeo,
-    emberPointsMat,
+    soot, glow, embers, emberPositions, emberColor, emberSize: lowQ ? 0.2 : 0.3,
     emberVel,
     scrapBarMesh,
     scrapBarMat,
@@ -1471,7 +1504,7 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
       sharedGeometry: Boolean(
         child.userData?.isSharedGeometry
         || child.userData?.sharesCartFrameGeometry
-        || child.parent?.userData?.isRaveGltf
+        || mount?.userData?.isRaveGltf
         || mesh.userData?.isRaveGltf,
       ),
     });
@@ -1525,11 +1558,16 @@ export function isShatterAnimating(cart, now) {
  * @param {number} dt Frame delta in seconds.
  * @param {number} now Current time in milliseconds.
  * @param {THREE.Camera} [camera] Active view, including the death camera.
- * @returns {void}
+ * @returns {boolean} True while the shatter owns the cart pose.
  */
 export function updateShatterEffect(cart, dt, now, camera) {
   const state = cart?._shatterState;
-  if (!state) return;
+  if (!state?.explosion) return false;
+  // A long frame can skip the fade. Sudden Death has no respawn cleanup.
+  if (!isShatterAnimating(cart, now)) {
+    state.explosion.group.visible = false;
+    return false;
+  }
 
   // * Animate detached cart parts: simple Euler integration with downward gravity + shaft ricochet.
   for (const part of state.parts) {
@@ -1574,14 +1612,17 @@ export function updateShatterEffect(cart, dt, now, camera) {
   }
 
   const ex = state.explosion;
-  if (!ex) return;
 
   const elapsed = Math.max(0, now - ex.startMs);
   // A falling camera can enter the additive blast. Fade the light at the
   // actual explosion origin (including waterline clamping), not the debris.
   const distance = camera ? camera.getWorldPosition(_worldPos).distanceTo(ex.group.position) : 6;
   const light = THREE.MathUtils.smoothstep(distance, 0.75, 6);
-  const flash = settingsStore.getState().impactFlashesEnabled === false ? 0 : light;
+  // Preserve the attack and expansion. Fade only the tail before host respawn.
+  const tail = 1 - THREE.MathUtils.smoothstep(elapsed, 680, 960);
+  ex.group.visible = tail > 0;
+  const flash = settingsStore.getState().impactFlashesEnabled === false
+    || ex.motionQuery?.matches ? 0 : light;
   const progress = Math.min(1, elapsed / ex.durationMs);
   const eased = easeOutCubic(progress);
   const easedFast = easeOutQuart(Math.min(1, elapsed / 420));
@@ -1622,7 +1663,7 @@ export function updateShatterEffect(cart, dt, now, camera) {
   ex.glowMesh.rotation.y -= 0.9 * dt;
   ex.glowMesh.rotation.z += 0.55 * dt;
   ex.glowMat.uniforms.uProgress.value = shellT;
-  ex.glowMat.uniforms.uOpacity.value = Math.max(0, 1 - Math.pow(shellT, 0.85)) * 0.85 * light;
+  ex.glowMat.uniforms.uOpacity.value = Math.max(0, 1 - Math.pow(shellT, 0.85)) * 0.85 * light * tail;
 
   // * 4. Multi-axis shader shockwaves.
   for (const ring of ex.rings) {
@@ -1637,62 +1678,43 @@ export function updateShatterEffect(cart, dt, now, camera) {
     const scale = ring.startScale + (ring.endScale - ring.startScale) * re;
     ring.mesh.scale.setScalar(scale);
     ring.mat.uniforms.uProgress.value = lt;
-    ring.mat.uniforms.uIntensity.value = ring.peakOpacity * light;
+    ring.mat.uniforms.uIntensity.value = ring.peakOpacity * light * tail;
   }
 
   // * 5. Dual-tone billowing smoke plumes (with optional rooftop crosswind shear).
   const windPushX = ex.windX || 0;
   const windPushZ = ex.windZ || 0;
-  for (const s of ex.smokes) {
-    const local = (elapsed - s.delayMs) / s.lifeMs;
-    if (local < 0 || local >= 1) {
-      s.mat.opacity = 0;
-      continue;
-    }
-    const lt = Math.min(1, Math.max(0, local));
-    s.vx += windPushX * 0.45 * dt;
-    s.vz += windPushZ * 0.45 * dt;
-    s.sprite.position.x += s.vx * dt;
-    s.sprite.position.y += s.vy * dt;
-    s.sprite.position.z += s.vz * dt;
-    const dragXZ = Math.max(0, 1 - 1.9 * dt);
-    const dragY = Math.max(0, 1 - 0.65 * dt);
-    s.vx *= dragXZ;
-    s.vy *= dragY;
-    s.vz *= dragXZ;
-    const sc = s.startScale + (s.endScale - s.startScale) * easeOutCubic(lt);
-    s.sprite.scale.setScalar(sc);
-    s.mat.opacity = s.peakAlpha * Math.sin(lt * Math.PI) * (1 - lt * 0.22);
-    s.sprite.material.rotation = (s.sprite.material.rotation || 0) + s.spin * dt;
-  }
-
-  // * 5b. Arena-specific plumes (Cart Rave updraft haze / Storerooms dust / Night Shift skyline vapor).
-  if (ex.arenaPlumes) {
-    for (const p of ex.arenaPlumes) {
-      const local = (elapsed - p.delayMs) / p.lifeMs;
-      if (local < 0 || local >= 1) {
-        p.mat.opacity = 0;
-        continue;
-      }
-      const lt = Math.min(1, Math.max(0, local));
-      p.vx += windPushX * 0.35 * dt;
-      p.vz += windPushZ * 0.35 * dt;
-      p.sprite.position.x += p.vx * dt;
-      p.sprite.position.y += p.vy * dt;
-      p.sprite.position.z += p.vz * dt;
-      p.vx *= Math.max(0, 1 - p.dragXZ * dt);
-      p.vy *= Math.max(0, 1 - p.dragY * dt);
-      p.vz *= Math.max(0, 1 - p.dragXZ * dt);
-      const sc = p.startScale + (p.endScale - p.startScale) * easeOutCubic(lt);
-      p.sprite.scale.setScalar(sc);
-      p.mat.opacity = p.peakAlpha * Math.sin(lt * Math.PI) * (1 - lt * 0.2);
-      p.sprite.material.rotation = (p.sprite.material.rotation || 0) + p.spin * dt;
+  ex.soot.geometry.instanceCount = 0;
+  ex.glow.geometry.instanceCount = 0;
+  for (const particles of [ex.smokes, ex.arenaPlumes]) {
+    const arena = particles === ex.arenaPlumes;
+    const wind = arena ? 0.35 : 0.45;
+    for (const p of particles) {
+      const t = (elapsed - p.delayMs) / p.lifeMs;
+      if (t < 0 || t >= 1) continue;
+      p.vx += windPushX * wind * dt;
+      p.vz += windPushZ * wind * dt;
+      const pos = p.position;
+      pos.x += p.vx * dt;
+      pos.y += p.vy * dt;
+      pos.z += p.vz * dt;
+      const drag = Math.exp(-(p.dragXZ ?? 1.9) * dt);
+      p.vx *= drag;
+      p.vz *= drag;
+      p.vy *= Math.exp(-(p.dragY ?? 0.65) * dt);
+      p.rotation += p.spin * dt;
+      const size = p.startScale + (p.endScale - p.startScale) * easeOutCubic(t);
+      const alpha = p.peakAlpha * Math.sin(t * Math.PI) * (1 - t * (arena ? 0.2 : 0.22)) * tail;
+      writeBillboard(p.additive ? ex.glow : ex.soot, pos.x, pos.y, pos.z,
+        size, p.rotation, p.color, alpha * (p.additive ? light : 1));
     }
   }
+  uploadBillboards(ex.soot);
+  uploadBillboards(ex.glow);
 
   // * 6. Velocity-aligned ballistic spark needles (InstancedMesh).
   if (ex.sparkMesh && ex.sparkItems) {
-    const sparkDrag = Math.max(0, 1 - 0.85 * dt);
+    const sparkDrag = Math.exp(-0.85 * dt);
     for (let i = 0; i < ex.sparkItems.length; i += 1) {
       const sp = ex.sparkItems[i];
       const st = Math.min(1, elapsed / (780 * sp.lifeMul));
@@ -1741,9 +1763,13 @@ export function updateShatterEffect(cart, dt, now, camera) {
   }
 
   // * 6b. Slow curling ember motes (buoyant updraft in Cart Rave pit; crosswind drift on Night Shift).
-  if (ex.emberGeo && ex.emberVel && ex.emberPointsMat) {
-    const pos = ex.emberGeo.attributes.position;
-    const embDrag = Math.max(0, 1 - 0.55 * dt);
+  if (ex.embers) {
+    const pos = ex.emberPositions;
+    const embT = Math.min(1, elapsed / 1160);
+    const alpha = 0.92 * (1 - embT * embT) * tail * light;
+    const size = ex.emberSize * (1 - embT * 0.38);
+    ex.embers.geometry.instanceCount = 0;
+    const embDrag = Math.exp(-0.55 * dt);
     const embGrav = 4.2 - (ex.emberBuoyancy || 0);
     const tSec = elapsed * 0.001;
     for (let i = 0; i < ex.emberVel.length; i += 1) {
@@ -1753,15 +1779,12 @@ export function updateShatterEffect(cart, dt, now, camera) {
       v.z = (v.z + windPushZ * 0.65 * dt) * embDrag;
       const curlX = Math.sin(tSec * v.freq + v.phase) * 0.75;
       const curlZ = Math.cos(tSec * v.freq * 0.85 + v.phase) * 0.75;
-      pos.array[i * 3 + 0] += (v.x + curlX) * dt;
-      pos.array[i * 3 + 1] += v.y * dt;
-      pos.array[i * 3 + 2] += (v.z + curlZ) * dt;
+      pos[i * 3 + 0] += (v.x + curlX) * dt;
+      pos[i * 3 + 1] += v.y * dt;
+      pos[i * 3 + 2] += (v.z + curlZ) * dt;
+      writeBillboard(ex.embers, pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], size, 0, ex.emberColor, alpha);
     }
-    pos.needsUpdate = true;
-    const embT = Math.min(1, elapsed / 1160);
-    ex.emberPointsMat.opacity = 0.92 * Math.max(0, 1 - embT * embT);
-    const base = ex.emberPointsMat.userData.baseSize ?? 0.28;
-    ex.emberPointsMat.size = base * (1 - embT * 0.38);
+    uploadBillboards(ex.embers);
   }
 
   // * 6c. Sculpted cooling cart-scrap bars + broken neon rods (InstancedMesh).
@@ -1790,7 +1813,7 @@ export function updateShatterEffect(cart, dt, now, camera) {
     }
     ex.scrapBarMesh.instanceMatrix.needsUpdate = true;
     if (ex.scrapBarMesh.instanceColor) ex.scrapBarMesh.instanceColor.needsUpdate = true;
-    ex.scrapBarMat.opacity = 0.96 * Math.max(0, 1 - debT * 1.05);
+    ex.scrapBarMat.opacity = 0.96 * Math.max(0, 1 - debT * 1.05) * tail;
   }
 
   if (ex.neonRodMesh && ex.neonRods) {
@@ -1817,7 +1840,7 @@ export function updateShatterEffect(cart, dt, now, camera) {
     }
     ex.neonRodMesh.instanceMatrix.needsUpdate = true;
     if (ex.neonRodMesh.instanceColor) ex.neonRodMesh.instanceColor.needsUpdate = true;
-    ex.neonRodMat.opacity = 0.98 * Math.max(0, 1 - debT * 1.1);
+    ex.neonRodMat.opacity = 0.98 * Math.max(0, 1 - debT * 1.1) * tail * light;
   }
 
   // * 7. Wide ambient neon blast bounce halo.
@@ -1826,7 +1849,7 @@ export function updateShatterEffect(cart, dt, now, camera) {
     const haloEnv = progress < 0.1
       ? progress / 0.1
       : Math.max(0, 1 - (progress - 0.1) / 0.9);
-    ex.haloMat.opacity = 0.42 * haloEnv * haloEnv * light;
+    ex.haloMat.opacity = 0.42 * haloEnv * haloEnv * light * tail;
   }
 
   // * 8. Cart Rave knockout shaft wall neon bounce sleeve.
@@ -1839,7 +1862,7 @@ export function updateShatterEffect(cart, dt, now, camera) {
   // * 9. Storerooms fluttering acoustic-tile / cardboard chips (InstancedMesh).
   if (ex.tileChipMesh && ex.tileChips && ex.tileChipMat) {
     const tSec = elapsed * 0.001;
-    const chipDrag = Math.max(0, 1 - 1.65 * dt);
+    const chipDrag = Math.exp(-1.65 * dt);
     for (let i = 0; i < ex.tileChips.length; i += 1) {
       const c = ex.tileChips[i];
       c.vy -= 5.8 * dt;
@@ -1862,8 +1885,9 @@ export function updateShatterEffect(cart, dt, now, camera) {
       ex.tileChipMesh.setMatrixAt(i, _instMat);
     }
     ex.tileChipMesh.instanceMatrix.needsUpdate = true;
-    ex.tileChipMat.opacity = 0.94 * Math.max(0, 1 - debT * 1.05);
+    ex.tileChipMat.opacity = 0.94 * Math.max(0, 1 - debT * 1.05) * tail;
   }
+  return true;
 }
 
 /**
@@ -1918,37 +1942,13 @@ export function cleanupShatter(cart, scene, opts = {}) {
     }
   }
 
-  // * Dispose + remove explosion meshes/materials (shared geometries/textures are kept).
   const ex = state.explosion;
-  if (scene && ex?.group) {
-    scene.remove(ex.group);
+  if (ex) {
+    ex.group.removeFromParent();
+    ex.group.visible = false;
+    if (ex.slot && !ex.slot.retired) ex.slot.busy = false;
+    else disposeExplosion(ex);
   }
-  ex?.flashMat?.dispose();
-  ex?.flash2Mat?.dispose();
-  ex?.coreMat?.dispose();
-  ex?.glowMat?.dispose();
-  ex?.haloMat?.dispose();
-  ex?.shaftFlareMat?.dispose();
-  ex?.sparkMat?.dispose();
-  ex?.sparkMesh?.dispose?.();
-  ex?.emberPointsMat?.dispose();
-  ex?.emberGeo?.dispose();
-  ex?.scrapBarMat?.dispose();
-  ex?.scrapBarMesh?.dispose?.();
-  ex?.neonRodMat?.dispose();
-  ex?.neonRodMesh?.dispose?.();
-  ex?.tileChipMat?.dispose();
-  ex?.tileChipMesh?.dispose?.();
-  if (ex?.rings) {
-    for (const ring of ex.rings) ring.mat?.dispose();
-  }
-  if (ex?.smokes) {
-    for (const s of ex.smokes) s.mat?.dispose();
-  }
-  if (ex?.arenaPlumes) {
-    for (const p of ex.arenaPlumes) p.mat?.dispose();
-  }
-  if (ex?.ringMat && !ex.rings) ex.ringMat.dispose();
 
   cart._shatterState = null;
   cart.isShattering = false;
@@ -1958,119 +1958,62 @@ export function cleanupShatter(cart, scene, opts = {}) {
   if (cart.contactShadow) cart.contactShadow.visible = true;
 }
 
-/** @type {THREE.Group | null} */
-let _programWarmupGroup = null;
+// Four live carts plus one overlap slot. Extra effects use private resources so a late cleanup
+// can never hide a newer blast or steal a slot from another cart.
+let pool = null;
 
-/**
- * Parks one live instance of each explosion material archetype in the scene
- * (invisible — renderer.compile() traverses invisible objects, render skips them).
- *
- * cleanupShatter disposes every per-explosion material; at refcount zero three.js
- * deletes the GL program, so the NEXT KO recompiles shaders synchronously — a
- * visible mid-round hitch on every kill. The anchor keeps one reference per program
- * archetype alive forever so spawnExplosion is always a program-cache hit. Also
- * forces the lazy canvas textures to build + upload during load instead of mid-round.
- *
- * @param {THREE.Scene} scene
- * @returns {void}
- */
+function disposeExplosion(ex) {
+  ex.group.removeFromParent();
+  for (const child of ex.group.children) {
+    child.material.dispose();
+    if (child.isInstancedMesh) child.dispose();
+    if (child.geometry.isInstancedBufferGeometry) child.geometry.dispose();
+  }
+}
+
+function poolKey() {
+  return [Boolean(getWebGpuTsl()), getQualityTier(), shatterArenaTheme, Boolean(shatterShaft)].join("/");
+}
+
+function acquireSlot(scene) {
+  if (pool?.scene !== scene || pool.key !== poolKey()) return null;
+  const slot = pool.slots.find(item => !item.busy);
+  if (slot) slot.busy = true;
+  return slot ?? null;
+}
+
+/** Warm the actual objects in the main and mirror passes under the loading overlay. */
 export function installShatterProgramWarmup(scene) {
   if (!scene) return;
-  if (_programWarmupGroup) {
-    if (_programWarmupGroup.parent !== scene) scene.add(_programWarmupGroup);
-    return;
+  const key = poolKey();
+  if (pool && (pool.scene !== scene || pool.key !== key)) {
+    pool.group.removeFromParent();
+    for (const slot of pool.slots) {
+      slot.retired = true;
+      if (!slot.busy) disposeExplosion(slot.template);
+    }
+    pool = null;
   }
-  const tex = getExplosionTextures();
-  const group = new THREE.Group();
-  group.name = "shatterProgramWarmup";
-  group.visible = false;
-  group.position.set(0, -500, 0);
-
-  const warmHot = new THREE.Color(0xffffff);
-  const warmNeon = new THREE.Color(0xff2bd6);
-  const warmEmber = new THREE.Color(0xff9238);
-
-  // 1. Plasma fireball ShaderMaterial (covers core + outer shell — same source, uniform shellMode).
-  group.add(new THREE.Mesh(
-    _sharedPlasmaCoreGeo,
-    makePlasmaFireballMaterial(warmHot, warmNeon, warmEmber, 0, 0),
-  ));
-
-  // 2. Kinetic shockwave ShaderMaterial (covers horizontal + angled waves).
-  group.add(new THREE.Mesh(
-    _sharedRingPlaneGeo,
-    makeShockwaveMaterial(warmHot, warmNeon, 0, 1),
-  ));
-
-  // 3. Cart Rave shaft-wall bounce flare ShaderMaterial.
-  group.add(new THREE.Mesh(
-    _sharedShaftCylinderGeo,
-    makeShaftFlareMaterial(warmHot, warmNeon, new THREE.Vector2(1, 0), 0.5),
-  ));
-
-  // 4. Sprite + map, toneMapped: false (starburst flashes + inner glow smoke).
-  group.add(new THREE.Sprite(new THREE.SpriteMaterial({
-    map: tex.starburst,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false,
-  })));
-
-  // 5. Sprite + map, toneMapped: true (dark billowing soot plumes).
-  group.add(new THREE.Sprite(new THREE.SpriteMaterial({
-    map: tex.billowSmoke,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.NormalBlending,
-    toneMapped: true,
-  })));
-
-  // 6. InstancedMesh + MeshBasicMaterial + instanceColor, toneMapped: false (sparks + neon rods).
-  const warmSparks = new THREE.InstancedMesh(_sharedSparkNeedleGeo, new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false,
-  }), 1);
-  warmSparks.setMatrixAt(0, new THREE.Matrix4());
-  warmSparks.setColorAt(0, warmHot);
-  group.add(warmSparks);
-
-  // 7. InstancedMesh + MeshBasicMaterial + instanceColor, toneMapped: true (metal scrap bars).
-  const warmScrap = new THREE.InstancedMesh(_sharedScrapBarGeo, new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    depthWrite: false,
-    toneMapped: true,
-  }), 1);
-  warmScrap.setMatrixAt(0, new THREE.Matrix4());
-  warmScrap.setColorAt(0, warmEmber);
-  group.add(warmScrap);
-
-  // 8. MeshBasicMaterial + map + DoubleSide + toneMapped: false (ambient blast bounce halo).
-  group.add(new THREE.Mesh(_sharedRingPlaneGeo, new THREE.MeshBasicMaterial({
-    map: tex.glowHalo,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false,
-  })));
-
-  // 9. PointsMaterial + map + sizeAttenuation + toneMapped: false (curling ember motes).
-  const pointsGeo = new THREE.BufferGeometry();
-  pointsGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3), 3));
-  group.add(new THREE.Points(pointsGeo, new THREE.PointsMaterial({
-    map: tex.glowHalo,
-    transparent: true,
-    depthWrite: false,
-    sizeAttenuation: true,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false,
-  })));
-
-  _programWarmupGroup = group;
-  scene.add(group);
+  if (!pool) {
+    const group = new THREE.Group();
+    group.name = "shatterProgramWarmup";
+    group.visible = false;
+    group.position.y = -500;
+    // Include the optional wall flare and updraft even for a first KO outside the pit.
+    const origin = { x: 0, y: (shatterShaft?.topY ?? 0) - 4, z: 0 };
+    const slots = Array.from({ length: 5 }, () => ({
+      template: spawnExplosion(group, origin, 0xffffff, null),
+      busy: false,
+      retired: false,
+    }));
+    pool = { scene, key, group, slots };
+  }
+  if (pool.group.parent !== scene) scene.add(pool.group);
+  for (const slot of pool.slots) {
+    if (slot.busy) continue;
+    const { group } = slot.template;
+    group.visible = true;
+    for (const child of group.children) child.visible = true;
+    if (group.parent !== pool.group) pool.group.add(group);
+  }
 }

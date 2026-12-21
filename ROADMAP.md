@@ -136,6 +136,8 @@ Start with Espresso alone. Alternate Classic and Specials with the same group, t
 
 #### Steam graphics upgrade
 
+[KO-BLAST](docs/planning/ko-blast.md) is ready for visual review. Check overlapping effects and frame times on midrange hardware in [Session G](PLAYTEST.md#g--camera-and-graphics-review).
+
 Start shared art improvements during milestone 3. Use Cart Rave to test the renderer first. Extend successful changes to all six arenas. The techniques below are candidates. Keep the ones that improve play at the target frame rate. **Exclude real-time global illumination, ray tracing and Nanite-style virtual geometry.**
 
 For the staged HDR/AgX, warm-up, shadow, reflection, AO and grading work, follow the [graphics upgrade implementation guide](docs/planning/graphics-upgrade-implementation.md). It preserves the current fallbacks, separates implementation from visual-approval gates and does not supersede `RAVE-PERF-02`.

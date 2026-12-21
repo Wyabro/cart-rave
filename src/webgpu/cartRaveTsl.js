@@ -36,6 +36,8 @@ import {
   materialEmissive,
   positionViewDirection,
   positionLocal,
+  positionGeometry,
+  normalGeometry,
   positionWorld,
   cameraPosition,
   fwidth,
@@ -346,18 +348,42 @@ export function createPlasmaFireballTsl(hotColor, neonColor, emberColor, seed, s
     toneMapped: false,
   });
 
+  // Match the WebGL silhouette. Sample the original sphere so the texture
+  // stays attached to the moving surface instead of swimming across it.
+  const turbulence = Fn(() => {
+    const p = positionGeometry.mul(1.9).add(vec3(0, u.uProgress.mul(-1.2), 0));
+    const base = sin(p.x.mul(4.3).add(u.uSeed))
+      .mul(cos(p.y.mul(4.1).sub(u.uSeed.mul(0.7))))
+      .mul(sin(p.z.mul(4.7).add(u.uSeed.mul(1.3))));
+    const q = vec3(p.x.mul(0.8).sub(p.z.mul(0.6)),
+      p.y.mul(0.9).add(p.x.mul(0.4)), p.z.mul(0.8).add(p.y.mul(0.5)));
+    return base.add(sin(q.x.mul(8.1).sub(u.uProgress.mul(5.2)).add(u.uSeed))
+      .mul(cos(q.y.mul(7.6).add(q.z.mul(7.9)))).mul(0.55));
+  })();
+  const amplitude = mix(float(0.065), float(0.115), u.uShellMode).mul(u.uProgress.mul(0.85).add(0.3));
+  mat.positionNode = positionGeometry.add(normalGeometry.mul(turbulence.mul(amplitude)));
+  const displacement = varying(turbulence);
+
   const outNode = Fn(() => {
     const ndotv = abs(dot(normalize(normalView), normalize(positionViewDirection)));
     const fresnel = pow(max(float(1.0).sub(ndotv), float(1e-5)), mix(float(1.6), float(2.2), u.uShellMode));
     const softEdge = smoothstep(float(0.0), mix(float(0.28), float(0.42), u.uShellMode), ndotv);
 
-    const p = normalize(positionLocal.add(vec3(1e-4, 1e-4, 1e-4)))
+    let q = normalize(positionGeometry.add(vec3(1e-4, 1e-4, 1e-4)))
       .mul(mix(float(4.2), float(5.4), u.uShellMode))
       .add(vec3(u.uSeed.mul(0.37), u.uProgress.mul(-3.4), u.uSeed.mul(0.61)));
-    const n1 = sin(p.x.mul(1.7).add(cos(p.y.mul(1.9)))).mul(cos(p.z.mul(1.6).sub(sin(p.x.mul(1.3)))));
-    const n2 = sin(p.y.mul(3.1).add(p.z.mul(2.7))).mul(0.5);
-    const field = clamp(n1.mul(0.45).add(n2.mul(0.35)).add(0.55), 0.0, 1.0);
-    const energy = clamp(smoothstep(0.18, 0.88, field), 0.0, 1.0);
+    // Unroll the same three noise octaves as plasmaFbm in cartShatter.js.
+    const field = float(0).toVar();
+    for (let i = 0; i < 3; i += 1) {
+      const wave = sin(q.x.add(cos(q.y.mul(1.17).add(q.z.mul(0.83)))))
+        .mul(cos(q.z.sub(sin(q.x.mul(0.91).add(q.y.mul(1.13))))));
+      field.addAssign(wave.mul(0.5).add(0.5).mul(0.55 * 0.5 ** i));
+      q = vec3(q.x.mul(1.65).sub(q.z.mul(1.15)).add(1.3),
+        q.y.mul(1.75).add(q.x.mul(0.95)).sub(0.7),
+        q.z.mul(1.60).add(q.y.mul(1.10)).add(0.9));
+    }
+    const energy = smoothstep(0.18, 0.88, clamp(field, 0, 1).mul(0.84)
+      .add(displacement.mul(0.5).add(0.5).mul(0.24)));
 
     const erodeStart = mix(float(0.08), float(0.02), u.uShellMode);
     const threshold = smoothstep(erodeStart, float(0.92), u.uProgress).mul(0.94);
@@ -1017,6 +1043,16 @@ export function createBoothFogTsl(params) {
   const puff = attribute("puff", "vec4");
   mat.positionNode = puff.xyz;
   mat.scaleNode = vec2(1, 0.3).mul(puff.w);
+  return mat;
+}
+
+/** Camera-facing smoke and embers with per-instance RGBA vertex colors. */
+export function createBlastBillboardTsl(params) {
+  const mat = new SpriteNodeMaterial(params);
+  const puff = attribute("puff", "vec4");
+  mat.positionNode = puff.xyz;
+  mat.scaleNode = vec2(puff.w);
+  mat.rotationNode = attribute("spin", "float");
   return mat;
 }
 

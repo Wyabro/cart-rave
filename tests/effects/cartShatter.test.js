@@ -5,6 +5,7 @@
 
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
+import * as sceneApi from "../../src/scene.js";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   triggerCartShatter,
@@ -160,6 +161,53 @@ describe("Cart death shatter explosion VFX (SHATTER-GFX-1)", () => {
     }
   });
 
+  it("keeps shared geometry on a nested GLTF mount", () => {
+    const { cart, perInstanceGeo } = makeMockCart();
+    const mount = new THREE.Group();
+    mount.userData.isRaveGltf = true;
+    mount.add(cart.mesh.children[0]);
+    cart.mesh.add(mount);
+    const dispose = vi.spyOn(perInstanceGeo, "dispose");
+    triggerCartShatter(cart, scene);
+    cleanupShatter(cart, scene);
+    expect(dispose).not.toHaveBeenCalled();
+  });
+
+  it("scales Medium and fades the blast before the cart timer ends", () => {
+    setQualityTier("medium");
+    setShatterEnvironment({ wallR: 44, topY: 0, arenaTheme: "classicRecord" });
+    const { cart } = makeMockCart(12, -8, 4);
+    triggerCartShatter(cart, scene);
+    const ex = cart._shatterState.explosion;
+    expect(ex.rings).toHaveLength(2);
+    expect(ex.sparkMesh.count).toBe(24);
+    expect(ex.smokes).toHaveLength(10);
+    updateShatterEffect(cart, .016, ex.startMs + 960);
+    expect(ex.group.visible).toBe(false);
+    expect(ex.neonRodMat.opacity).toBe(0);
+    expect(ex.scrapBarMat.opacity).toBe(0);
+    expect(isShatterAnimating(cart, ex.startMs + 1199)).toBe(true);
+    expect(isShatterAnimating(cart, ex.startMs + 1200)).toBe(false);
+    cleanupShatter(cart, scene);
+  });
+
+  it("suppresses both flashes and shaft light for reduced motion", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    try {
+      setShatterEnvironment({ wallR: 44, topY: 0 });
+      const { cart } = makeMockCart(12, -8, 4);
+      triggerCartShatter(cart, scene);
+      const ex = cart._shatterState.explosion;
+      updateShatterEffect(cart, .016, ex.startMs + 95);
+      expect(ex.flashMat.opacity).toBe(0);
+      expect(ex.flash2Mat.opacity).toBe(0);
+      expect(ex.shaftFlareMat.uniforms.uIntensity.value).toBe(0);
+      cleanupShatter(cart, scene);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("preserves intact podium poses when a flipped cart breaks apart", () => {
     const { cart } = makeMockCart(19, 5, -32);
     cart.mesh.rotation.set(.3, 1.7, Math.PI);
@@ -188,7 +236,8 @@ describe("Cart death shatter explosion VFX (SHATTER-GFX-1)", () => {
       updateShatterEffect(cart, 0, ex.startMs + 40, camera);
       return [ex.flashMat.opacity, ex.coreMat.uniforms.uOpacity.value,
         ex.glowMat.uniforms.uOpacity.value, ex.rings[0].mat.uniforms.uIntensity.value,
-        ex.sparkMat.opacity, ex.haloMat.opacity];
+        ex.sparkMat.opacity, ex.haloMat.opacity, ex.neonRodMat.opacity,
+        ex.embers.geometry.attributes.color.getW(0)];
     };
     const far = sample(8);
     expect(far.every(v => v > 0)).toBe(true);
@@ -259,8 +308,8 @@ describe("Cart death shatter explosion VFX (SHATTER-GFX-1)", () => {
 
     // * Dual-tone smoke plumes (dark soot + inner neon vapor).
     expect(ex.smokes.length).toBe(14);
-    const hasNormalSoot = ex.smokes.some((s) => s.mat.blending === THREE.NormalBlending);
-    const hasAdditiveGlow = ex.smokes.some((s) => s.mat.blending === THREE.AdditiveBlending);
+    const hasNormalSoot = ex.smokes.some((s) => !s.additive);
+    const hasAdditiveGlow = ex.smokes.some((s) => s.additive);
     expect(hasNormalSoot).toBe(true);
     expect(hasAdditiveGlow).toBe(true);
 
@@ -427,6 +476,73 @@ describe("Cart death shatter explosion VFX (SHATTER-GFX-1)", () => {
     expect(ringMatSpy).toHaveBeenCalledTimes(1);
   });
 
+  it("hides an expired blast after a skipped fade without respawning the cart", () => {
+    const { cart } = makeMockCart();
+    triggerCartShatter(cart, scene);
+    const ex = cart._shatterState.explosion;
+    expect(updateShatterEffect(cart, .016, ex.startMs + 120)).toBe(true);
+    expect(ex.group.visible).toBe(true);
+    expect(updateShatterEffect(cart, .016, ex.startMs + 1300)).toBe(false);
+    expect(ex.group.visible).toBe(false);
+    expect(cart.mesh.visible).toBe(false);
+    cleanupShatter(cart, scene);
+  });
+
+  it("retires the old backend without disposing an active slot early", async () => {
+    installShatterProgramWarmup(scene);
+    const { cart } = makeMockCart();
+    triggerCartShatter(cart, scene);
+    const old = cart._shatterState.explosion;
+    const dispose = vi.spyOn(old.coreMat, "dispose");
+    const tsl = await import("../../src/webgpu/cartRaveTsl.js");
+    const backend = vi.spyOn(sceneApi, "getWebGpuTsl").mockReturnValue(tsl);
+    try {
+      installShatterProgramWarmup(scene);
+      expect(dispose).not.toHaveBeenCalled();
+      const other = makeMockCart().cart;
+      triggerCartShatter(other, scene);
+      expect(other._shatterState.explosion.embers.material.isSpriteNodeMaterial).toBe(true);
+      cleanupShatter(other, scene);
+      cleanupShatter(cart, scene);
+      expect(dispose).toHaveBeenCalledOnce();
+    } finally {
+      backend.mockRestore();
+    }
+  });
+
+  it("reuses five warmed blasts without stealing an active slot on overflow", () => {
+    setShatterEnvironment({ wallR: 44, topY: 0 });
+    installShatterProgramWarmup(scene);
+    const warm = scene.getObjectByName("shatterProgramWarmup");
+    const groups = [...warm.children];
+    const carts = Array.from({ length: 6 }, () => makeMockCart(12, -8, 4).cart);
+    for (const cart of carts) triggerCartShatter(cart, scene, 0xff0000);
+    const blasts = carts.map(c => c._shatterState.explosion);
+    expect(new Set(blasts.map(e => e.group)).size).toBe(6);
+    expect(blasts.slice(0, 5).every(e => groups.includes(e.group))).toBe(true);
+    const release = vi.spyOn(blasts[0].coreMat, "dispose");
+    const overflow = vi.spyOn(blasts[5].coreMat, "dispose");
+    cleanupShatter(carts[5], scene);
+    expect(overflow).toHaveBeenCalledOnce();
+    expect(blasts[0].group.parent).toBe(scene);
+    cleanupShatter(carts[0], scene);
+    expect(release).not.toHaveBeenCalled();
+    const next = makeMockCart(70, 2, 1).cart;
+    triggerCartShatter(next, scene, 0x00ff00);
+    const ex = next._shatterState.explosion;
+    expect(ex.coreMat).toBe(blasts[0].coreMat);
+    expect(ex.coreMat.uniforms.uNeonColor.value.getHex()).toBe(0x00ff00);
+    expect(ex.shaftFlareMesh).toBeNull();
+    expect(blasts[0].shaftFlareMesh.visible).toBe(false);
+    expect(ex.sparkMesh).toBe(blasts[0].sparkMesh);
+    for (const cart of carts) cleanupShatter(cart, scene);
+    expect(ex.group.parent).toBe(scene);
+    cleanupShatter(next, scene);
+    setQualityTier("medium");
+    installShatterProgramWarmup(scene);
+    expect(release).toHaveBeenCalledOnce();
+  });
+
   it("installShatterProgramWarmup anchors every shader & instanced archetype idempotently", () => {
     installShatterProgramWarmup(scene);
     const warmup = scene.getObjectByName("shatterProgramWarmup");
@@ -446,9 +562,9 @@ describe("Cart death shatter explosion VFX (SHATTER-GFX-1)", () => {
         shaderCount += 1;
       }
     });
-    expect(shaderCount).toBe(3); // plasma fireball, shockwave, shaft flare
-    expect(instancedCount).toBe(2); // toneMapped false (sparks/rods) + true (scrap bars)
-    expect(spriteCount).toBe(2); // toneMapped false (starburst/glow) + true (soot)
+    expect(shaderCount).toBe(5 * 5); // two fireballs and three rings per slot
+    expect(instancedCount).toBe(5 * 3);
+    expect(spriteCount).toBe(5 * 2);
 
     const childCountBefore = scene.children.length;
     installShatterProgramWarmup(scene);
@@ -481,7 +597,23 @@ describe("Cart death shatter explosion VFX (SHATTER-GFX-1)", () => {
     expect(ex.arenaPlumes[0].vy).toBeGreaterThan(4);
 
     updateShatterEffect(cart, 0.05, ex.startMs + 200);
-    expect(ex.arenaPlumes[0].sprite.position.y).toBeGreaterThan(0.2);
+    expect(ex.embers.material.map).not.toBe(ex.glow.material.map);
+    expect(ex.embers.geometry.instanceCount).toBe(16);
+    expect(ex.soot.geometry.instanceCount + ex.glow.geometry.instanceCount).toBe(20);
+    for (const batch of [ex.soot, ex.glow, ex.embers]) {
+      expect(batch.geometry.isInstancedBufferGeometry).toBe(true);
+      expect(batch.material.vertexColors).toBe(true);
+      for (const attr of Object.values(batch.geometry.attributes)) {
+        expect(attr.array.every(Number.isFinite)).toBe(true);
+      }
+    }
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.copy(ex.group.position);
+    updateShatterEffect(cart, 0, ex.startMs + 200, camera);
+    const glow = ex.glow.geometry;
+    for (let i = 0; i < glow.instanceCount; i++) expect(glow.attributes.color.getW(i)).toBe(0);
+    expect(ex.soot.geometry.attributes.color.getW(0)).toBeGreaterThan(0);
+    expect(ex.arenaPlumes[0].position.y).toBeGreaterThan(0.2);
 
     cleanupShatter(cart, scene);
   });
@@ -521,7 +653,7 @@ describe("Cart death shatter explosion VFX (SHATTER-GFX-1)", () => {
     expect(ex.arenaPlumes.length).toBe(7);
 
     updateShatterEffect(cart, 0.05, ex.startMs + 220);
-    expect(Number.isFinite(ex.arenaPlumes[0].sprite.position.x)).toBe(true);
+    expect(Number.isFinite(ex.arenaPlumes[0].position.x)).toBe(true);
 
     cleanupShatter(cart, scene);
   });

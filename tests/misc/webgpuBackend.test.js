@@ -210,6 +210,7 @@ describe("M4 GFX-02 WebGPU boot shell & automatic WebGL fallback", () => {
     const plasma = tsl.createPlasmaFireballTsl(new THREE.Color(0xffffff), new THREE.Color(0xff2bd6), new THREE.Color(0xff6600), 1, 0);
     const shock = tsl.createShockwaveTsl(new THREE.Color(0xffffff), new THREE.Color(0x22e6ff), 2, 1.1);
     const flare = tsl.createShaftFlareTsl(new THREE.Color(0xffffff), new THREE.Color(0xff2bd6), new THREE.Vector2(1, 0), 0.8);
+    expect(plasma.positionNode?.isNode).toBe(true);
     expect(plasma.uniforms.uSeed.value).toBe(1);
     expect(shock.uniforms.uIntensity.value).toBeCloseTo(1.1, 5);
     expect(flare.uniforms.uBlastBias.value).toBeCloseTo(0.8, 5);

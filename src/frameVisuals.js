@@ -15,7 +15,7 @@ import {
   applyThemeChargeGlow,
   boostChargeProgress01,
 } from "./carts/cartThemes.js";
-import { isShatterAnimating, updateShatterEffect } from "./cartShatter.js";
+import { updateShatterEffect } from "./cartShatter.js";
 import { prepareSpillPasses } from "./effects/spillScatter.js";
 import * as GroceryPool from "./effects/groceryPool.js";
 import { updateCargoLoad } from "./cargoLoad.js";
@@ -341,8 +341,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     // * own animation completes or when respawn calls cleanupShatter — network-synced
     // * state (hasSpilled) never gates it. The root stays hidden until cleanup, so
     // * falling through after completion resumes pose sync invisibly.
-    if (isShatterAnimating(c, now)) {
-      updateShatterEffect(c, dt, now, deps.camera);
+    if (updateShatterEffect(c, dt, now, deps.camera)) {
       // eslint-disable-next-line no-continue
       continue;
     }
@@ -642,6 +641,8 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     for (const cart of allCarts) {
       if (cart?.mesh?.visible) offStage.push(cart.mesh);
       if (cart?.contactShadow?.visible) offStage.push(cart.contactShadow);
+      const blast = cart?._shatterState?.explosion?.group;
+      if (blast?.visible) offStage.push(blast);
       for (const part of cart?._shatterState?.parts ?? []) {
         if (part.mesh?.visible) offStage.push(part.mesh);
       }
