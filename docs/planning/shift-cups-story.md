@@ -72,7 +72,7 @@ Greg, Rusty, DJ Steve and Doris still need voice direction. See the [existing lo
 
 ## Opening
 
-**Another Day at Work · longer opening proposal, about 75 seconds.** Open and close on the same sunset. The player has worked here before. This is their first championship.
+**[Another Day at Work · Scene 1 screenplay](produce-problems-opening.md) · 75-second draft.** Use a 1990s corporate training VHS with cheesy music, awkward transitions and an overly enthusiastic narrator. Open and close on the same sunset. The player has worked here before. This is their first championship.
 
 1. **0–15 seconds.** The automatic doors open on a sunset. A discarded brochure blows past. **SUNDIAL STATION — GET AWAY FROM IT ALL.** Match the picture to the horizon. A customer's hand abruptly grabs the handle. Save the brochure. A hidden collection of postcards from discarded groceries could establish the same dream.
 2. **15–35 seconds.** Cut to an aggressively cheerful corporate training film. “Here at Cart Clash, our employees aren't just equipment. They're family!” A forklift takes away a stack of damaged carts. “And like any family, we occasionally need to replace members.”

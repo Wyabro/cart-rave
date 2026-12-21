@@ -2,6 +2,8 @@
 
 [Story and sound](shift-cups-production.md) · [Shots and exact subtitles](../../src/ui/cupShots.js) · [Scene sound](../../src/ui/cupSceneSound.js) · [Work order](shift-cups-work.md#camp-05)
 
+**New opening.** Use the [1990s VHS recording sheet](produce-problems-opening.md#recording-and-playback) for the three proposed narrator takes. The earlier assembly music below belongs to the prototype.
+
 **Local prototype. Every voice and music cue below is temporary.** The 19 spoken takes use offline Windows System.Speech with Microsoft Zira Desktop. FFmpeg changed the pitch and timing for each character. These takes serve internal timing tests. Replace them before release. Wyatt supplies the performances and processed voices. Keep a separate record of the rights and credits for the final audio.
 
 ## Record and replace
