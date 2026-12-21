@@ -1,3 +1,6 @@
+import { createSurfaces } from "./opening-surfaces.js";
+import { CART_COLORS } from "../../shared/palette.js";
+import { syncPreviewBasketOnCart, removeThemedBasketFromCart } from "../../src/effects/basketVisuals.js";
 import { createLighting } from "./opening-light.js";
 import * as T from "three";
 import { createStage } from "./opening-blockout.js";
@@ -5,13 +8,23 @@ import { cupPlayerName } from "../../src/progression/cupPlayerName.js";
 import { sampleMotion } from "../../src/ui/cupOpeningShots.js";
 import { loadPlayerCustomization } from "../../src/carts/customization.js";
 import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } from "../../src/ui/cartPreviewGltf.js";
-import { createCupActor } from "../../src/carts/cupCast.js";
+import { createCupActor, replacesCargo } from "../../src/carts/cupCast.js";
 import { updateCartFace } from "../../src/carts/cartFace.js";
 
-async function cast(look,player) {
+async function cast(look,player,dressed) {
   const mesh=await loadPreviewCartGltf("rave",look.sunglassesStyle);
   preparePreviewCartGltf(mesh,"rave",look.hex,look.pattern);
-  const badge=createCupActor("player",{isRave:true,tag:player});
+  const uniform=dressed && player?look.uniform:"";
+  const badge=createCupActor("player",{isRave:true,tag:player,uniform});
+  if(dressed && player && !replacesCargo(uniform)){
+    syncPreviewBasketOnCart(mesh,look.basketId);
+    const limit=performance.now()+12000;
+    while(!mesh.userData.themedBasketState?.wrapper?.parent){
+      if(performance.now()>limit)throw Error("Basket failed to mount: "+look.basketId);
+      await new Promise(requestAnimationFrame);
+    }
+    if(mesh.userData.themedBasketState.basketId!==look.basketId)throw Error("Wrong cargo");
+  }
   mesh.add(badge.group);
   const base=new T.Group(), suspension=new T.Group();
   base.add(suspension);
@@ -53,17 +66,23 @@ async function cast(look,player) {
     },
     dispose(){
       for(const {c} of wheels)mesh.attach(c.swivelPivot);
+      removeThemedBasketFromCart(mesh);
       badge.dispose();
       disposePreviewCartGltf(mesh);
     },
   };
 }
 
-export async function createClay(width,height,lit=false){
+export async function createClay(width,height,lit=false,dressed=false){
   const look=loadPlayerCustomization();
   const actors=[];
   try {
-    for(let i=0;i<7;i++)actors.push(await cast(look,i===0));
+    const uniforms=["neonOrange","green","blue","pink","blue","yellow"];
+    for(let i=0;i<7;i++){
+      const outfit=dressed && i ? {hex:CART_COLORS[uniforms[i-1]].hex,pattern:"classic",sunglassesStyle:"silverMirror"} : look;
+      actors.push(await cast(outfit,i===0,dressed));
+    }
+    const surfaces=dressed?await createSurfaces(cupPlayerName()):null;
     const material=new T.MeshLambertMaterial({color:0x8a8a8a,flatShading:true});
     const lighting=lit?createLighting():null;
     const sky=new T.HemisphereLight(0xffffff,0x333333,4.4);
@@ -71,11 +90,13 @@ export async function createClay(width,height,lit=false){
     let state, index;
     return createStage(width,height,{
       employee:cupPlayerName(),
+      surfaces,
       mark(world,t){
-        world.overrideMaterial=material;
+        world.overrideMaterial=dressed?null:material;
         if(!lighting)world.add(sky);
         state=sampleMotion(t);
-        index=state.beat.set==="tape"?1:0;
+        if(dressed)state.profile={...look,name:cupPlayerName()};
+        index=state.beat.set==="tape"?(dressed&&!state.load?4:1):0;
         return state;
       },
       place(parent,p,yaw,k,rear){
@@ -83,7 +104,7 @@ export async function createClay(width,height,lit=false){
         return actors[index++].place(parent,p,yaw,k,state,rear);
       },
       light:lighting?.apply,
-      dispose(){lighting?.dispose();material.dispose();actors.forEach(a=>a.dispose());},
+      dispose(){surfaces?.dispose();lighting?.dispose();material.dispose();actors.forEach(a=>a.dispose());},
     });
   }catch(error){actors.forEach(a=>a.dispose());throw error;}
 }

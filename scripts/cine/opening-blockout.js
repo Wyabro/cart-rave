@@ -1,5 +1,5 @@
-// Offline layout proof only. All guide type and vectors are drawn after
-// projection. No gameplay stage, materials, media, lights or save are loaded.
+// Isolated opening review. Only layout and clay use projected guide labels.
+// The material stage draws all artwork and lettering on the objects themselves.
 import * as T from "three";
 import { footprint as cart, openingTimeline, sampleState } from "../../src/ui/cupOpeningShots.js";
 
@@ -9,7 +9,7 @@ const look = "#61f4da", action = "#ffbc69";
 const vec = p => new T.Vector3(...p);
 
 export function createStage(width, height, clay=null) {
-  const renderer = new T.WebGLRenderer({ antialias:!clay });
+  const renderer = new T.WebGLRenderer({ antialias:!clay || !!clay.surfaces });
   renderer.setSize(width,height);
   const out = document.createElement("canvas");
   out.width = width;
@@ -344,7 +344,8 @@ export function createStage(width, height, clay=null) {
     camera.position.set(...s.eye);
     camera.lookAt(...s.target);
     camera.updateProjectionMatrix();
-    if(s.beat.set==="entrance") entrance(s);
+    if(clay?.surfaces)clay.surfaces.draw(world,s,renderer,group,proxy);
+    else if(s.beat.set==="entrance") entrance(s);
     else if(s.beat.set==="staff") staff(s);
     else tape(s);
     if(clay?.light)s.lighting=clay.light(world,s,renderer,box);

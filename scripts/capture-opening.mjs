@@ -1,4 +1,4 @@
-// node scripts/capture-opening.mjs [--clay|--light] [seconds ...]   (isolated browser, no game save)
+// node scripts/capture-opening.mjs [--clay|--light|--materials [--alt] [--hd]] [seconds ...]   (isolated browser, no game save)
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { build, preview } from "vite";
@@ -10,12 +10,14 @@ import assert from "node:assert/strict";
 import { OPENING_LENGTH, openingTimeline } from "../src/ui/cupOpeningShots.js";
 
 const OPENING_ID = "ch1-s1-another-day-at-work";
-const lit=process.argv.includes("--light");
+const dressed=process.argv.includes("--materials");
+const alt=process.argv.includes("--alt"),hd=process.argv.includes("--hd");
+const lit=dressed||process.argv.includes("--light");
 const clay=lit||process.argv.includes("--clay");
-const custom = process.argv.slice(2).filter(a=>a!=="--clay"&&a!=="--light").map(Number);
+const custom = process.argv.slice(2).filter(a=>!a.startsWith("--")).map(Number);
 const times = custom.length ? custom : lit ? [6.25,11.45,28.5,44.25,51.58,70.75] : clay ? [6.25,11.45,28.5,48.5,51.58,70.75] : [6.25,11.45,28.5,44.25,49,70.75];
-const dir = ".diag-captures/cine-"+OPENING_ID+(lit?"/pass-03/":clay?"/pass-02/":"/pass-01/")+(custom.length?"seeks/":"");
-const width=1280, height=720;
+const dir = ".diag-captures/cine-"+OPENING_ID+(dressed?"/pass-04/"+(alt?"contrast":"default")+(hd?"-1080/":"-720/"):lit?"/pass-03/":clay?"/pass-02/":"/pass-01/")+(custom.length?"seeks/":"");
+const width=hd?1920:1280, height=hd?1080:720;
 let server, bundle;
 if(clay){
   const config={outDir:".diag-captures/clay-preview"};
@@ -33,12 +35,21 @@ const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 await mkdir(dir,{recursive:true});
 try {
   const page=await browser.newPage({viewport:{width,height}});
+  if(dressed)await page.addInitScript(contrast=>{
+    localStorage.cartRaveUsername=contrast?"Trolley McTrolleyface":"Wyatt";
+    if(contrast){
+      localStorage.cartRaveDevUnlocks="all";
+      localStorage.cartRaveCustomization=JSON.stringify({
+        color:"blue",pattern:"checker",sunglassesStyle:"goldMirror",basketId:"claw-machine",
+      });
+    }
+  },alt);
   if(clay)await page.goto(server.resolvedUrls.local[0],{waitUntil:"domcontentloaded"});
   else await page.addScriptTag({content:bundle.output[0].code});
-  await page.evaluate(async ([w,h,light])=>{
-    window.stage=window.createClay?await window.createClay(w,h,light):Stage.createStage(w,h);
+  await page.evaluate(async ([w,h,light,surface])=>{
+    window.stage=window.createClay?await window.createClay(w,h,light,surface):Stage.createStage(w,h);
     window.renderAt=stage.renderAt;
-  },[width,height,lit]);
+  },[width,height,lit,dressed]);
   const seek = async t => {
     const {png,...data}=await page.evaluate(t=>window.renderAt(t),t);
     const bytes=Buffer.from(png.split(",")[1],"base64");
@@ -46,6 +57,14 @@ try {
   };
   for(const t of times){
     const { bytes,...data }=await seek(t);
+    if(dressed)assert.equal(data.state.profile.name,alt?"Trolley McTrolleyface":"Wyatt");
+    if(dressed&&alt){
+      const {profile}=data.state;
+      assert.equal(profile.color,"blue");
+      assert.equal(profile.pattern,"checker");
+      assert.equal(profile.sunglassesStyle,"goldMirror");
+      assert.equal(profile.basketId,"claw-machine");
+    }
     const name=t.toFixed(3)+"-"+data.state.beat.id+".png";
     await writeFile(dir+name,bytes);
     frames.push({name,...data});
@@ -89,9 +108,9 @@ if(!custom.length){
   }
   items.push({left:24,top:18,input:Buffer.from(`<svg width="1300" height="62" xmlns="http://www.w3.org/2000/svg">
     <g font-family="Arial" font-weight="bold"><text x="0" y="36" font-size="27" fill="white">ANOTHER DAY AT WORK</text>
-    <text x="366" y="35" font-size="20" fill="#99afc8">${lit?"03   /   LIGHT     +     SEPARATION":clay?"02   /   CLAY     +     BLOCKING":"01   /   STAGE     +     TIMELINE"}</text>
-    <text x="944" y="35" font-size="19" fill="#61f4da">${lit?"GRAY CLAY":clay?"12 FPS":"→  SIGHTLINE"}</text>
-    <text x="1130" y="35" font-size="19" fill="#ffbc69">${lit?"NO FLASH":clay?"75 SEC":"→  ACTION"}</text></g></svg>`)});
+    <text x="366" y="35" font-size="20" fill="#99afc8">${dressed?"04   /   MATERIALS     +     CAST":lit?"03   /   LIGHT     +     SEPARATION":clay?"02   /   CLAY     +     BLOCKING":"01   /   STAGE     +     TIMELINE"}</text>
+    <text x="944" y="35" font-size="19" fill="#61f4da">${dressed?(alt?"CONTRAST":"DEFAULT"):lit?"GRAY CLAY":clay?"12 FPS":"→  SIGHTLINE"}</text>
+    <text x="1130" y="35" font-size="19" fill="#ffbc69">${dressed?height+"p":lit?"NO FLASH":clay?"75 SEC":"→  ACTION"}</text></g></svg>`)});
   await sharp({create:{width:1348,height:1390,channels:3,background:"#0b111b"}})
     .composite(items).png().toFile(dir+"contact-sheet.png");
 }

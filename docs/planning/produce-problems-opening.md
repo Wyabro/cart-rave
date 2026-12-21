@@ -4,6 +4,14 @@
 
 **Picture.** Shoot the supermarket in-engine with the player's current cart. Only the corporate film is pre-rendered. Its 4:3 picture fills the height of the screen with black bars at the sides. Keep the player's name, custom parts and registration outside the tape.
 
+## Revision 2 · Pass 04
+
+Run `node scripts/capture-opening.mjs --materials`. Append `--alt` for the second outfit and `--hd` for 1920×1080. Combine both options for the second outfit at 1080p. Review the four folders under `.diag-captures/cine-ch1-s1-another-day-at-work/pass-04/`. Each has six stills, a contact sheet and a record of the profile, light values and shots. Add seconds to inspect other marks. This stage stays separate from the playable first cut.
+
+- The [rig](../../scripts/cine/opening-clay.js) reads the saved look in an isolated browser. The default test uses Wyatt, pink, silver glasses and groceries. The second uses Trolley McTrolleyface, blue checks, gold glasses and the claw machine. Kevin enters in Scene 2. The corporate cast has its own palette and no player cargo.
+- [Surfaces](../../scripts/cine/opening-surfaces.js) include scuffed tile, steel, painted lockers, the CRT, cassette, receipt and floor switch. The rear locker bank moves off set for the register camera. The folded brochure sits between the caster mounts. [Printed art](../../scripts/cine/opening-prints.js) uses a common sunset for the brochure and horizon. The printer uses the menu name. The 4:3 inserts are layout proofs for the standalone tape.
+- Self-review covered all four size and outfit combinations and 21 additional timestamps. All six Pass 03 hashes matched. Wyatt reviews material and prop readability before Pass 05. Independent review remains open.
+
 ## Revision 2 · Pass 03
 
 Wyatt approved the timing, including the return to the printer. Use `node scripts/capture-opening.mjs --light` for the lighting review. Find six 1280×720 stills, `contact-sheet.png` and `marks.json` in `.diag-captures/cine-ch1-s1-another-day-at-work/pass-03/`. The [light rig](../../scripts/cine/opening-light.js) uses the same #8a8a8a clay. No fog, grading or flicker. The light rig has no flash branch. Door travel controls sunlight continuously.
@@ -16,7 +24,7 @@ Each entry gives position, hex color and Three.js intensity. Key angles give ele
 | Tape | [−5,6,4] #fff2e0 2.9 · 43.14°, −51.34° | [1,5,.3] #ecf5ff 48 | [4,3,4] #ffffff 23 | [−3,2,−1.6] #ffffff 11 |
 | Staff | [−3,7,−4] #e2faff 1.65 · 54.46°, −143.13° | [2.9,3.65,2.76] #94dfff 43 | [−2.2,2.6,.91] #ffedcf 25 | [−1.5,1.8,−1.64] #ffca7d 2.8 |
 
-The entrance key and rim drop to .48 and 0 when the doors close. The hemisphere uses #e9efff over #817986 at .64. The key uses a 1536² shadow map. Each cart has a centered 2.42-unit contact pool at local y .009, opacity .84. The pressed button adds a .53-unit contact pool. Review the back row at 28.50 s and the returning cart at 51.58 s before Pass 04.
+The entrance key and rim drop to .48 and 0 when the doors close. The hemisphere uses #e9efff over #817986 at .64. The key uses a 1536² shadow map. Each cart has a centered 2.42-unit contact pool at local y .009, opacity .84. The pressed button adds a .53-unit contact pool. Wyatt approved this lighting for Pass 04.
 
 ## Revision 2 · Pass 02
 
