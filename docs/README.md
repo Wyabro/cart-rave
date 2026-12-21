@@ -25,6 +25,7 @@ Use the [match rules guide](../src/modes/README.md) for scoring, objectives and 
 | Chapter 1 scenes | [Scene playback](../src/ui/cupScene.js), [shots](../src/ui/cupShots.js), [stage](../src/levels/cupDock.js), [elevator](../src/levels/cupFreightElevator.js), [Match 4 shots](../src/ui/cupElevatorShots.js), [actors and camera](../src/ui/cupSceneView.js), [sound](../src/ui/cupSceneSound.js) and [recording sheet](planning/produce-problems-audio.md) |
 | Employee break room | [Stations](../src/ui/breakRoomScreen.js), [camera](../src/ui/breakRoomView.js), [set](../src/levels/breakRoom.js), [free drive](../src/progression/breakRoomDrive.js) and [interaction tests](../tests/ui/breakRoomScreen.test.js) |
 | Local Solo prototype | [Schedule and sessions](../src/progression/shiftCups.js), [standings](../src/progression/cupRun.js), [saves](../src/progression/cupSave.js), [memories](../src/progression/cupMemories.js), [screen](../src/ui/cupScreen.js) and [tests](../tests/progression/) |
+| Chapter 1 screenplay and recording cues | [Produce Problems](planning/produce-problems-screenplay.md) |
 | Story, approved jokes, alternate lines and open writing questions | [Campaign writing reference](planning/shift-cups-story.md) |
 | Decisions, rules and rewards | [26 design decisions](planning/shift-cups.md) |
 | Character models, dialogue and boss mechanics | [Cast and encounters](planning/shift-cups-cast.md) |

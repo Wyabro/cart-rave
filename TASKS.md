@@ -79,7 +79,7 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 
 ### Solo campaign queue
 
-**CAMP-00 · Review.** Codex recorded the [story and rival choices](docs/planning/shift-cups-story.md), [VHS opening](docs/planning/produce-problems-opening.md) and [break room meeting](docs/planning/produce-problems-break-room.md). Scene 2 self-review passed for seven shots, 20 seconds, five voice cues and links. Draft only. Independent review open. Next with Wyatt, introduce Wayne and Gary before Match 1. [26 decisions](docs/planning/shift-cups.md) · [Cast](docs/planning/shift-cups-cast.md) · [Story and sound](docs/planning/shift-cups-production.md) · [Work order](docs/planning/shift-cups-work.md) · [Playtest H](PLAYTEST.md#h--shift-cups). [Documentation checks](docs/planning/tasks-archive.md#solo-campaign-planning) passed. The local build reaches Gary’s defeat. Keep the release order above.
+**CAMP-00 · Review.** Codex saved the [story and rivals](docs/planning/shift-cups-story.md) and [Chapter 1 screenplay](docs/planning/produce-problems-screenplay.md). Documentation self-review checked shot times, voice IDs, links and the elevator timeline. Next, stage the draft in-engine and review with Wyatt. Recording and independent review remain open. [26 decisions](docs/planning/shift-cups.md) · [Cast](docs/planning/shift-cups-cast.md) · [Story and sound](docs/planning/shift-cups-production.md) · [Work order](docs/planning/shift-cups-work.md) · [Playtest H](PLAYTEST.md#h--shift-cups). [Documentation checks](docs/planning/tasks-archive.md#solo-campaign-planning) passed. The local build reaches Gary’s defeat. Keep the release order above.
 
 | ID | Owner | Deliverable |
 |---|---|---|

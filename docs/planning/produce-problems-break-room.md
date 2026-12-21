@@ -57,4 +57,4 @@ Let the last notes of the VHS die behind the door. Keep the refrigerator hum, wh
 - Reserve “That’s identity theft.” for the later accusation. The [existing challenge](../../src/progression/staff.js) still needs two finishes ahead of Kevin. This scene grants no stamp, imitation progress or complaint count.
 - On first entry, show this scene even if the player skipped the VHS. Watching or skipping this scene leaves the door clear, the sample on its rack and the same break room controls available. Return focus to the punch clock. Never start a match from this scene. Avoid repeating the introduction on retries.
 - Check the turn with audio muted. The audience should see Kevin abandon the argument before the player fully enters. For reduced motion, hold the camera and use a cut between the swatches and the match. Check the paint under the same light on both carts.
-- Next, introduce Wayne and Gary before Match 1. Save Wayne’s retirement exchange for a moment when he can finish his coffee.
+- Next, play [The Third Principle](produce-problems-screenplay.md#scene-3--the-third-principle) before Match 1. Keep Wayne’s empty mug.

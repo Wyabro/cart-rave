@@ -6,6 +6,8 @@
 
 **Break room.** Use the [five Scene 2 takes](produce-problems-break-room.md#recording-cues) for Karen and Kevin. Keep the old prototype takes separate.
 
+**Match 1 through the chapter ending.** See the [screenplay recording sheet](produce-problems-screenplay.md#recording-sheet) for proposed takes and returning lines.
+
 **Local prototype. Every voice and music cue below is temporary.** The 19 spoken takes use offline Windows System.Speech with Microsoft Zira Desktop. FFmpeg changed the pitch and timing for each character. These takes serve internal timing tests. Replace them before release. Wyatt supplies the performances and processed voices. Keep a separate record of the rights and credits for the final audio.
 
 ## Record and replace

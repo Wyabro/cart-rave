@@ -1,0 +1,213 @@
+# Produce Problems · Chapter 1 screenplay
+
+**First draft for staging.** Scene 3 combines Wyatt’s four choices. Keep Wayne’s retirement exchange and Gary’s apology to Dennis. Later scenes use the [workshop decisions](shift-cups-story.md#1--produce-problems). New lines and camera directions are proposals. The game still uses its prototype scenes.
+
+1. [Another Day at Work](produce-problems-opening.md) · 75 s. The brochure, training tape, recycling notice and registration.
+2. [Personal Expression](produce-problems-break-room.md) · 20 s. Karen inspects the doorway while Kevin steals the player's color and Wayne finishes his coffee.
+3. [The Third Principle](#scene-3--the-third-principle) · Match 1. Wayne, Gary and Dennis.
+4. [Employee of the Month](#scene-4--employee-of-the-month) · Match 2. Gary delivers a performance review.
+5. [On the Road](#scene-5--on-the-road) · Match 3. Wayne checks the passenger list. [Identity Theft](#identity-theft) follows its actual award.
+6. [Freight Elevator](#scene-6--freight-elevator) · Match 4. Preserve the approved Night Shift trip.
+7. [Staff Refreshments](#scene-7--staff-refreshments) · Match 5. Kevin notices the display.
+8. [Where’s Dennis?](#scene-8--wheres-dennis) · Qualification. Gary finally steps in.
+9. [Acting Manager](#scene-9--acting-manager) · Fight, retries, victory and demotion.
+10. [One Minute Late](#scene-10--one-minute-late) · A lead into Night Shift.
+
+## Scene 3 · The Third Principle
+
+**20 seconds · The Storerooms · Classic.** First trip from the punch clock. Open on four competitors waiting at the loading bay. Gary is the supervisor. Keep the player silent and use their current outfit.
+
+**00–03 s.** A shutter rises six inches. Two polished whitewalls appear through a strip of cold light. A full orchestra announces the arrival of someone very important. Track the wheels as they roll down a strip of red carpet. At the far end of the carpet, Wayne counts soup cans.
+
+**03–06 s.** Pull back. The carpet is a tiny produce department floor mat. Karen feeds a complaint form into her binder. The player is the only one watching the entrance. Kevin notices the faded **3 DAYS TO RETIREMENT** sticker on Wayne's mug.
+
+> **Kevin** “When do you retire?”
+>
+> **Wayne** “Thursday.”
+
+**06–09 s.** Gary rolls between the camera and the two carts. Stay with the conversation. Lower the brass under the voices.
+
+> **Kevin** “This Thursday?”
+>
+> **Wayne** “They haven't specified.”
+
+Wayne takes a sip. The cup is still empty.
+
+**09–15 s.** Start low at Gary's engraved badge. Tilt up past his immaculate black tie to his gold glasses. He addresses the four carts with the full weight of his office.
+
+> **Gary** “Every great organization is built upon three fundamental principles. Integrity. Discipline. And—”
+
+On “And,” his eyes shift a fraction to the left. The conductor cuts off the orchestra mid-note.
+
+**15–17 s.** Cut to Gary's view. A row of immaculate bananas. One leans slightly to the left. Its tiny produce sticker reads **DENNIS**. Hold long enough to find the problem.
+
+**17–20 s.** Gary eases his bumper against the spring-loaded edge of the display. The banana settles upright with a tiny squeak. Gary lowers his voice so the other fruit won't hear.
+
+> **Gary** “Oh, goodness. I'm terribly sorry, Dennis.”
+
+Stay on Gary checking that Dennis is comfortable. Cut straight to the arena reveal. Nobody learns the third principle.
+
+**Acting check.** The player's gaze should lead the audience from Gary to Dennis. No hands. Dennis moves only when the tray moves. Use the same sticker, shelf position and angle for the empty space in Scene 8. With reduced motion, cut from the wheels to the badge instead of moving the camera up the cart.
+
+## Scene 4 · Employee of the Month
+
+**12 seconds · The Storerooms · Blue Light Special.** Before Match 2.
+
+**00–04 s.** A blue light sweeps across the back of a framed photograph. Gary stands behind it, consulting a performance chart. The player straightens up.
+
+> **Gary** “Perfect attendance. Excellent presentation.”
+
+**04–08 s.** Pull focus past the player. A polishing roller mounted on Gary's frame is gently buffing Dennis. The player follows the roller with their eyes.
+
+> **Gary** “And you stayed late on Thursday.”
+
+**08–12 s.** Wayne looks up sharply at “Thursday.” Gary rolls back. Reveal the photograph. Gary and Dennis, both in front of an employee award backdrop. The blue light crosses the glass again. Cut to the arena.
+
+## Scene 5 · On the Road
+
+**13 seconds · Cart Rave · Checkout Rush.** Before Match 3. Corporate needs employees to cover the checkout rush. A delivery truck is already heading there.
+
+**00–04 s.** The loading door opens. Wayne checks four competitors against a manifest. Kevin tries to slip past him. A loose item rattles in Kevin's basket.
+
+> **Wayne** “I had forty-seven cans of soup when I started this shift.”
+
+**04–09 s.** The truck tips as the last cart boards. One can rolls out from under Kevin. Wayne's scanner chirps as the can passes. His tally flips from 46 to 47.
+
+**09–13 s.** Wayne ticks the last box. Kevin tries to look relieved and innocent at the same time. The door closes on them. Match the scanner chirp to the first beat of Cart Rave. Open on the checkout lanes.
+
+### Identity Theft
+
+**10 seconds · Once, when the reward is earned.** This can occur before or after Match 3. The [award rule](../../src/progression/staff.js) requires two finishes ahead of Kevin. Preserve the reward even when the scene is skipped. Do not make a player win another race to advance the story.
+
+**00–04 s.** At the results board, show the player's real name ahead of Kevin. A polished loading door reflects two carts with the same paint. Kevin checks his reflection, then the player. Use his actual copied features.
+
+**04–08 s.** Kevin rolls half a wheel closer, as if sharing confidential information.
+
+> **Kevin** “I’ve had this color since I saw you with it. That’s identity theft.”
+
+**08–10 s.** Karen slides a complaint form toward the player. Kevin intercepts it. He is the one filing. Cut to the existing award screen.
+
+Play the repeated opening sentence as Kevin quoting himself for the record. If both scenes run close together, test a shorter alternate take of just “That’s identity theft.” The full line is the default. Preserve the [existing film](shift-cups-work.md#identity-theft) as a timing reference. Use the customized in-engine cart for the new cut.
+
+## Scene 6 · Freight Elevator
+
+**27.6 seconds · Night Shift · Classic.** First trip to the roof for overnight coverage. Use the [approved scene](playtest-BQdKtMNs.md#approved-match-4-freight-elevator-scene) and [existing timeline](../../src/ui/cupElevatorShots.js). No additional travel speech.
+
+**00–08.4 s.** All four carts enter. The orchestral score builds.
+
+> **Wayne** “Nobody touch anything.”
+
+Karen immediately presses emergency assistance.
+
+> **Karen** “I'd like to speak to whoever authorized this transportation.”
+
+**08.4–16.2 s.** Kevin pulls alongside. Preserve his earned imitation stage.
+
+> **Kevin** “We have completely different styles.”
+
+The player adjusts their glasses. Kevin copies the movement. The player slowly turns.
+
+> **Kevin** “Stop doing that.”
+
+**16.2–24.9 s.** The elevator jolts. Doors open on a restricted floor. The attendant stands there with a mop. Nobody moves. He silently closes the doors. Keep his name out of the subtitles.
+
+> **Wayne** “You didn't see that.”
+
+**24.9–27.6 s.** Lightning over the roof. The orchestra returns at full strength. **NIGHT SHIFT.** Use the existing reduced flash and camera options.
+
+## Scene 7 · Staff Refreshments
+
+**12 seconds · The Storerooms · Blue Light Special.** The four carts come home for the final qualifier.
+
+**00–04 s.** The elevator opens onto the loading dock. Gary stands beside a sign that reads **UNAUTHORIZED PRODUCE CONSUMPTION IS A DISCIPLINARY OFFENSE**.
+
+> **Gary** “Refreshments are provided for qualifying employees.”
+
+**04–08 s.** Kevin sees a tray under **STAFF REFRESHMENTS**. Wayne rolls past carrying the tray away. One paper cup remains. It is upside down.
+
+**08–12 s.** Kevin's eyes continue past the cup to the row of bananas. Rack focus to Dennis. Kevin's wheels drift in that direction. The blue light sweeps across the frame. Cut before he reaches the shelf.
+
+**After the result.** If the player finishes outside the top two, return to the standings and individual retries. Keep Dennis on display until qualification. Never repeat the disappearance to explain a retry.
+
+## Scene 8 · Where’s Dennis?
+
+**24 seconds · First challenge after qualification.** The player can qualify in either position. Let the result change the opening line only.
+
+**00–05 s.** Gary rolls up to a microphone. A folding lectern on his frame holds the clipboard between two basket rails.
+
+> **First · Gary** “You may address me as Acting Regional Produce Manager.”
+>
+> **Second · Gary** “Second place. How very nearly impressive.”
+
+**05–09 s.** As Gary turns a page, cut close on Kevin. A last bite, a small chew, a peel dangling over his basket. Keep the source of the banana out of frame. The viewer should suspect Kevin. Dennis must still be alive at Sundial Station.
+
+**09–13 s.** Return to the exact angle from Scene 3. The tray is level. The space between two bananas is empty. Cut the music. Gary's glasses slide down.
+
+> **Gary** “Where's Dennis?”
+
+**13–18 s.** Kevin nudges the peel beneath the player's front wheel. The player looks down, at Kevin, then at Gary. Kevin looks directly at the player.
+
+> **Kevin** “I'm just as disgusted as you are.”
+
+**18–24 s.** Gary's front wheels turn inward. An eyebrow twitches. The basket flexes just enough to bend the trapped clipboard. **CRACK.** The two halves hang from their clips. Kevin reverses out of frame. Cut to **GARY · UNDEFEATED SINCE TUESDAY**. Let the first attack wait for the normal gameplay cue.
+
+## Scene 9 · Acting Manager
+
+**Fight inserts.** Use the [existing phase and defeat triggers](../../src/ui/cupShots.js). Keep consequence shots short enough for the player to see the next warning. The screenplay does not change combat or checkpoints.
+
+- **Refrigeration · 5.5 s.** Lights fail. Cold air crosses the aisle. Gary rises inside the reinforced transporter. A tiny amber beacon starts spinning. The tie is still perfect. “Attention shoppers. There has been an incident in Produce.”
+- **First loss · 4.9 s.** From the player's height, Gary inspects a banana. “You’ll never understand the responsibility of managing fresh produce.”
+- **Losses 2–4 · 3 s.** He checks off a box with the remaining half of the clipboard. “Produce remains under my supervision.”
+- **Losses 5–9 · 3 s.** A closing shutter sticks halfway. Gold glasses appear underneath. “You’re still here?”
+- **Loss 10 onward · 3 s.** Half the aisle lights go out. Gary looks at the clock. “My shift ended twenty minutes ago.”
+- **Retry · 2.95 s.** Show the saved phase. “Again? Very well.” Skip the peel, accusation and clipboard snap.
+
+**Victory · 15 seconds.**
+
+**00–05 s.** One loose banana rolls into Gary's wheel. It has a plain organic price sticker. No Dennis label. Gary reads it twice.
+
+> **Gary** “That was organic.”
+
+**05–10 s.** The choir swells. A printer on the lectern delivers a receipt. Gary leans in. **REASSIGNMENT · ASSISTANT TO THE PRODUCE ASSISTANT.** The choir stops. A smaller badge drops over his enormous engraved one.
+
+**10–15 s.** Gary sees the empty spot again. He slides the photograph into a clear evidence sleeve on his damaged clipboard. In the background a red pusher crosses the loading bay. A folder marked **OPERATION CART RECOVERY** lands in the incoming tray. Cut to the existing victory rewards.
+
+## Scene 10 · One Minute Late
+
+**10 seconds · Break room · First return after victory.** Let the player collect the trophy first. Keep the current chapter endpoint until Chapter 2 exists.
+
+**00–04 s.** The trophy settles on the shelf. Behind it, a missing banana poster is already on the refrigerator. A carton in sunglasses is barely visible through the glass. The wall clock reads 8:15.
+
+**04–07 s.** An overnight assignment prints. **REPORT TO NIGHT SHIFT · AUTHORIZED BREAK 15 MINUTES.** Kevin is parked beneath a timer labeled **BREAK START 8:00**.
+
+**07–10 s.** Kevin watches the second hand approach twelve. He settles a little farther back. The clock clicks to 8:16. High in the corner, a security camera turns toward him. Cut on the motor sound. Save Earl's footage and Gary's question for Chapter 2.
+
+## Recording sheet
+
+Use the dialogue above as subtitles. Record new takes separately. Keep existing IDs for unchanged lines. The player never speaks. Times below are seconds from each scene's start.
+
+| Proposed ID | Window | Direction |
+|---|---|---|
+| PP03_KEVIN_01 | 03–04.5 | Genuine interest in Wayne's plans. |
+| PP03_WAYNE_01 | 04.5–05.5 | A routine answer after eleven years. |
+| PP03_KEVIN_02 | 06–07 | Suddenly excited for him. |
+| PP03_WAYNE_02 | 07–09 | Eyes on the cans. Let the empty cup follow. |
+| PP03_GARY_01 | 09–15 | A practiced executive speech. Let “And” die as his focus shifts. |
+| PP03_GARY_02 | 17–19.5 | A private and completely sincere apology. Leave half a second for the check. |
+| PP04_GARY_01 | 00–03.5 | Warm professional approval. |
+| PP04_GARY_02 | 05–08 | Proud of the extra shift. |
+| PP05_WAYNE_01 | 00–04 | State the inventory count as a fact. |
+| PP_ID_KEVIN_01 | 04–08 | He believes he has a case. |
+| PP07_GARY_01 | 00–04 | Make “qualifying” sound generous. |
+| PP08_GARY_01 | 11–13 | Quiet concern. The anger comes later. |
+| PP08_KEVIN_01 | 15–18 | Offended on Gary’s behalf. |
+
+Scene 6 keeps WAYNE_006, KAREN_007, KEVIN_008, KEVIN_013 and WAYNE_007. Scene 8 opens with GARY_006 or GARY_007. Scene 9 retains GARY_005, GARY_002, GARY_008, GARY_003, GARY_004, GARY_009 and GARY_001. See the [recording notes](produce-problems-audio.md).
+
+## Edit checks
+
+1. Keep the current [five-match schedule](../../src/progression/shiftCups.js). No new race, victory condition or automatic chapter advance. Before a match, return to the existing loading and countdown flow exactly once.
+2. Use one short reaction on the results screen when practical. First place gets Karen crossing off a line. Second gets Kevin celebrating for two. Last gets Kevin quietly removing his glasses. Suppress extra reactions during reward scenes. Keep the plot fixed.
+3. Compare first watch, skip, retry and reload. Preserve placement, earned stamps, imitation stage, phase and audio state. On repeat trips use short travel cuts. Keep essential cues readable with sound muted.
+4. Use in-engine carts, mounted props and wheel movement. Test sightlines with different baskets and glasses. Keep subtitles clear of the produce sticker, peel and clock. Avoid camera shake and rapid wipes under reduced motion.
+5. Watch the opening and boss cuts together. The first tray squeak and the later silence should tell the audience exactly whom Gary lost. No shot shows Dennis being eaten or moving on his own.

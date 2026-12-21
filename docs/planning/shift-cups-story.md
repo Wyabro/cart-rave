@@ -89,7 +89,7 @@ Keep the existing home order. Each list offers five short opportunities and a bo
 
 ### 1 · Produce Problems
 
-**The Storerooms · Wayne · Gary.** Local employee qualification. The chart on Gary's office wall matters more to him than the championship. Give the audience time to know Dennis before he goes missing.
+**The Storerooms · Wayne · Gary.** See the [Chapter 1 screenplay](produce-problems-screenplay.md) for the current scene order and draft dialogue. Local employee qualification. The chart on Gary's office wall matters more to him than the championship. Give the audience time to know Dennis before he goes missing.
 
 1. Gary interrupts his own orientation speech to straighten one banana.
 2. He gently polishes Dennis while discussing employee performance.
@@ -359,7 +359,7 @@ Keep the same room and recognizable layout for all six chapters. The empty space
 2. **Seats.** Kevin must disappear and return. Keep four racers. Decide when security takes him relative to the last Sundial match and who occupies his slot when he returns. Decide how Temporary Kevin affects Kevin's chapter challenge, labels, standings and save data. No new collectible slot has been approved.
 3. **Agency.** Choose Kevin's voluntary heroic act, each returning boss's contribution and the specific loophole Karen uses. Keep the crowd largely in the cinematics. A rival's survival cannot depend on one fixed race result.
 4. **Derg.** Plan human staging separately from the drivable red pusher. Keep the operator reveal out of early player-facing labels. Check which earlier pusher-only visuals can carry over. Retain the final cart reward rule.
-5. **Next writing passes.** Use the [six local profiles and their callback ideas](shift-cups-cast.md). Write the Chapter 1 screenplay with shot timing, props, exact dialogue, variants, subtitles and skip points. Preserve the freight elevator. Do not open production on Chapters 2–6 from this outline alone.
+5. **Next writing passes.** Use the [six local profiles and their callback ideas](shift-cups-cast.md). Review the Chapter 1 screenplay with shot timing, props, exact dialogue, variants, subtitles and skip points. Preserve the freight elevator. Do not open production on Chapters 2–6 from this outline alone.
 
 ## Other pitches
 

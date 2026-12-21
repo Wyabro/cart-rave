@@ -48,6 +48,8 @@ Apply the [cinematic and animation rules](shift-cups-story.md#cinematics-and-ani
 
 ## Chapter 1 staging proposals
 
+Use the [screenplay](produce-problems-screenplay.md) for the current draft. The earlier staging ideas below remain available for comparison.
+
 **Wyatt’s review of the first cut.** Rework the acting, camera, lighting and environments together. Keep every scene skippable. Test the physical joke with dialogue muted. Let the audience see what happened before a character explains it.
 
 - **Kevin.** Hold both carts in a loading door reflection. The player adjusts its glasses. Kevin checks the reflection and copies the exact angle. The player catches him. Pause for eye contact before Kevin denies the resemblance. Save the [identity theft accusation](shift-cups-cast.md#kevin) for his stamp.
