@@ -36,7 +36,8 @@ function casterGeometry() {
 export function createRecordCartReflections(scene) {
   // Four live carts, four casters each. Leave any overflow on its original mesh.
   const wheels = new THREE.InstancedMesh(casterGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true }), 16);
-  const packs = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 256);
+  // Four full grocery bays. Each has 30 playable items and 60 support pieces.
+  const packs = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 4 * (30 + 60));
   wheels.name = "recordMirrorCasters";
   packs.name = "recordMirrorCargo";
   packs.setColorAt(0, new THREE.Color());
@@ -95,6 +96,12 @@ export function createRecordCartReflections(scene) {
     hide(source);
   }
 
+  function addShotPart(node) {
+    if (node.userData.wheelRollAxis === "z") {
+      addCaster({ swivelPivot: node.parent, rollPivot: node, wheelRollAxis: "z" });
+    } else if (node.isInstancedMesh) addPacks(node);
+  }
+
   function visibleModel(child) {
     return child.name === "RaveGltfModel" && child.visible;
   }
@@ -102,7 +109,14 @@ export function createRecordCartReflections(scene) {
   function begin() {
     for (const mesh of batches) mesh.count = 0;
     for (const cart of scene.children) {
-      if (!cart.visible || !cart.userData.isRaveGltf) continue;
+      if (!cart.visible) continue;
+      // The shot copies sit under a stage instead of at the scene root.
+      // Keep their wheels and cargo on the same mirror path when the receipt widens the view.
+      if (cart.name === "victoryPodium" || cart.name === "matchReplay") {
+        cart.traverseVisible(addShotPart);
+        continue;
+      }
+      if (!cart.userData.isRaveGltf) continue;
       const casters = cart.userData.cartVisual?.casters;
       if (!casters || !cart.children.some(visibleModel)) continue;
       for (const caster of casters) {

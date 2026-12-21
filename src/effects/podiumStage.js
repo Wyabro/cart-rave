@@ -16,6 +16,7 @@ function copyParts(source, target, instances, copies, mounts) {
       part = new THREE.InstancedMesh(child.geometry, child.material, child.count);
       part.instanceMatrix.copy(child.instanceMatrix);
       part.instanceColor = child.instanceColor?.clone() ?? null;
+      if (child.userData.isThemedBasketBase) part.userData.isThemedBasketBase = true;
       instances.push(part);
     } else {
       part = child.isMesh ? new THREE.Mesh(child.geometry, child.material) : new THREE.Group();
@@ -25,6 +26,11 @@ function copyParts(source, target, instances, copies, mounts) {
     part.matrixAutoUpdate = false;
     if (child.matrixAutoUpdate) part.matrix.compose(child.position, child.quaternion, child.scale);
     else part.matrix.copy(child.matrix);
+    // The record mirror reads the axle offset, even for a frozen shot copy.
+    if (child.userData.wheelRollAxis === "z" && source.userData.forkGroupId != null) {
+      part.userData.wheelRollAxis = "z";
+      part.position.setFromMatrixPosition(part.matrix);
+    }
     copyParts(child, part, instances, copies, mounts);
     if (part.isMesh || part.children.length || mounts?.has(child)) target.add(part);
   }
@@ -418,6 +424,11 @@ function cornerBeams() {
 export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
   const stage = new THREE.Group();
   stage.name = "victoryPodium";
+  // The record's point light reflects directly into the podium camera.
+  // Keep the light count stable so the renderer can reuse its programs.
+  const spindle = arena === "classicRecord"
+    ? scene.children.find(node => node.name === "classicSpindleLight") : null;
+  const priorIntensity = spindle?.intensity;
   const [x, z, scale] = MARKS[arena] ?? [0, 0, 1];
   stage.position.set(x, .018, z);
   stage.scale.setScalar(scale);
@@ -497,6 +508,8 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
   });
 
   function pose(seconds, carts, shotTime = 0) {
+    // The arena refreshes the light before each visual update.
+    if (spindle) spindle.intensity = 0;
     for (const [i, tower] of towers.entries()) {
       const { column, glow, height, winner, slot } = tower;
       mountCart(tower, carts?.[slot]);
@@ -521,6 +534,7 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
   }
 
   function dispose() {
+    if (spindle) spindle.intensity = priorIntensity;
     stage.removeFromParent();
     for (const tower of towers) mountCart(tower, null);
     for (const resource of owned) resource.dispose();

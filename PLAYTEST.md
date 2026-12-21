@@ -98,7 +98,7 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 1. In the same two-PC Friends session, let the guest win. Compare the winner, four carts, names and scores on both screens. Check the final KO receipt above second place. Listen for a clear voice over the chord and crowd.
 2. Hold a gamepad button at the finish. Release it and press again. Only that screen should skip. Check that the other screen shows the complete three-second shot. Select PLAY AGAIN and check for leftover carts or text.
 3. Enable Steady Camera on one PC. Check for a fixed view with all four carts and no flash or fountains. Compare with the moving view on the other PC.
-4. Check that four lights rise with each podium. Read each name and score under the corner beams.
+4. Check that four lights rise with each podium. Read each name and score under the corner beams. In Cart Rave, check that glare stays off the winner and that the receipt opens without a freeze.
 5. Watch a full shot on each side. Check that the neon shower overlaps the ribbons, foreground pieces and basket bounce. Check that confetti and ribbons fire from both floor cannons on a win. The fireworks must stay at the screen edges. Keep the carts and scores visible. Listen for a half-second wind-up and a weak pop on the losing side. Check that each cannon drops after it fires three pieces. One piece should land on the losing cart.
 
 ### CINE-05 · Play of the match

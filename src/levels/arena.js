@@ -2840,6 +2840,7 @@ export async function initArena(scene, world, config, options = {}) {
   // * reactive path uses `reactive.accentColor` instead (see the return object below).
   const SPINDLE_LIGHT_BASE_INTENSITY = 144;
   const spindleLight = new THREE.PointLight(0xff2bd6, SPINDLE_LIGHT_BASE_INTENSITY, 30, 2);
+  spindleLight.name = "classicSpindleLight";
   spindleLight.position.set(0, 1.5, 0);
   spindleLight.userData.fixedRaveRadius = 0;
   scene.add(spindleLight);

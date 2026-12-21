@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { expect, it } from "vitest";
 import { createRecordCartReflections } from "../../src/levels/recordCartReflections.js";
 import { installCheapMirrorPass } from "../../src/utils/cheapMirror.js";
+import { mountCart } from "../../src/effects/podiumStage.js";
 
 function fixture() {
   const scene = new THREE.Scene();
@@ -98,5 +99,55 @@ it("keeps the themed display, batches only its base and falls back on overflow",
   expect(items.visible).toBe(true);
   expect(packs.count).toBe(0);
   reflection.end();
+  reflection.dispose();
+});
+
+it.each(["victoryPodium", "matchReplay"])("batches copied wheels and cargo in %s only for the mirror", name => {
+  const { scene, reflection, wheels, packs, cart, items, swivelPivot, rollPivot } = fixture();
+  swivelPivot.userData.forkGroupId = 0;
+  rollPivot.userData.wheelRollAxis = "z";
+  rollPivot.position.set(1, 2, 3);
+  rollPivot.add(new THREE.Mesh());
+  const stage = new THREE.Group();
+  stage.name = name;
+  scene.add(stage);
+  const column = new THREE.Group();
+  stage.add(column);
+  const rig = { column, instances: [] };
+  const base = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 1);
+  base.userData.isThemedBasketBase = true;
+  cart.add(base);
+  mountCart(rig, { mesh: cart });
+  cart.visible = false;
+  scene.updateMatrixWorld();
+  reflection.begin();
+  expect(packs.count).toBe(3);
+  expect(wheels.count).toBe(1);
+  const matrix = new THREE.Matrix4();
+  wheels.getMatrixAt(0, matrix);
+  expect(new THREE.Vector3().setFromMatrixPosition(matrix)).toEqual(rollPivot.position);
+  expect(rig.instances.every(mesh => !mesh.visible)).toBe(true);
+  expect(items.visible && base.visible).toBe(true);
+  reflection.end();
+  expect(rig.instances.every(mesh => mesh.visible)).toBe(true);
+  mountCart(rig, null);
+  reflection.dispose();
+});
+
+it("keeps all four full grocery bays on the cheap mirror path", () => {
+  const { scene, reflection, packs, cart, items } = fixture();
+  cart.visible = false;
+  const stage = new THREE.Group();
+  stage.name = "victoryPodium";
+  scene.add(stage);
+  for (let i = 0; i < 4; i++) {
+    stage.add(new THREE.InstancedMesh(items.geometry, items.material, 30));
+    stage.add(new THREE.InstancedMesh(items.geometry, items.material, 60));
+  }
+  reflection.begin();
+  expect(packs.count).toBe(360);
+  expect(stage.children.every(item => !item.visible)).toBe(true);
+  reflection.end();
+  expect(stage.children.every(item => item.visible)).toBe(true);
   reflection.dispose();
 });

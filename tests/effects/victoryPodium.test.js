@@ -290,6 +290,25 @@ describe("Top of the World", () => {
     expect(dispose).not.toHaveBeenCalled();
   });
 
+  it("silences the record light through results and restores it on exit", () => {
+    const spindle = new THREE.PointLight(0xff2bd6, 144);
+    spindle.name = "classicSpindleLight";
+    scene.add(spindle);
+    podium = createVictoryPodium(scene, camera, "classicRecord", 1, 1);
+    const pose = ms => podium.update(ms, false, carts, slots, scores);
+    pose(150);
+    expect(spindle.intensity).toBe(144);
+    pose(500);
+    expect(spindle.intensity).toBe(0);
+    spindle.intensity = 132;
+    pose(3500);
+    expect(spindle.intensity).toBe(0);
+    expect(spindle.visible).toBe(true);
+    podium.dispose();
+    podium = null;
+    expect(spindle.intensity).toBe(144);
+  });
+
   it("accepts a late cart, rebuilds it after respawn and leaves an empty slot safe", () => {
     const player = carts[1];
     carts[1] = null;
