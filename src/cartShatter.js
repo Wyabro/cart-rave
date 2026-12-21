@@ -1,3 +1,4 @@
+import { scatterCupProps } from "./effects/cupDebris.js";
 import { eliminationBurst } from "./effects/contactFx.js";
 // cartShatter.js — "Shatter & Explosion" death VFX for falling carts (SHATTER-GFX-1).
 //
@@ -1531,6 +1532,10 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
     }
     spawnWaterDeathBurst(cartCenterWorld.x, cartCenterWorld.z, neonHex);
   }
+  if (cart.cupRival) {
+    const gentle = settingsStore.getState().steadyCamera || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    scatterCupProps(scene, parts, cart.cupRival, cart.fallEntryPos ?? cartCenterWorld, gentle);
+  }
   const explosion = spawnExplosion(scene, explosionOrigin, neonHex);
   eliminationBurst(scene, explosionOrigin, neonHex);
 
@@ -1548,7 +1553,7 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
  */
 export function isShatterAnimating(cart, now) {
   const explosion = cart?._shatterState?.explosion;
-  return Boolean(explosion) && now - explosion.startMs < explosion.durationMs;
+  return Boolean(explosion) && now < explosion.startMs + explosion.durationMs;
 }
 
 /**

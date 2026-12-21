@@ -23,7 +23,7 @@ Use the [match rules guide](../src/modes/README.md) for scoring, objectives and 
 
 | Solo campaign | Start here |
 |---|---|
-| First cast and rival reactions | [Cart models](../src/carts/cupCast.js), [in-match animations](../src/carts/cupActors.js) and [pose tests](../tests/carts/cupActors.test.js) |
+| First cast and rival reactions | [Cart models](../src/carts/cupCast.js), [in-match animations](../src/carts/cupActors.js), [Cup driving](../src/progression/cupRivals.js), [rival props](../src/effects/cupDebris.js), [podium](../src/effects/podiumStage.js) and [pose tests](../tests/carts/cupActors.test.js) |
 | Gary’s encounter | [Combat](../src/modes/garyFight.js), [host integration](../src/modes/garyRound.js), [warnings](../src/modes/garyDisplay.js) and [armor](../src/modes/garyVisuals.js) |
 | Employee of the Month | [Scene and checks](planning/produce-problems-screenplay.md#scene-4-local-cut), [timeline](../src/ui/awardShots.js), [award stage](../src/levels/awardBay.js), [portrait](../src/levels/awardPortrait.js), [tests](../tests/ui/award.test.js) |
 | The Third Principle | [Scene and checks](planning/produce-problems-screenplay.md#scene-3-local-cut), [timeline](../src/ui/principleShots.js), [stage](../src/levels/principle.js), [loading bay](../src/levels/produceBay.js), [badge and soup](../src/levels/produceProps.js), [score](../scripts/cine/principle-score.mjs) |

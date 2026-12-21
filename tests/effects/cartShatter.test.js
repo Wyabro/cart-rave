@@ -188,6 +188,9 @@ describe("Cart death shatter explosion VFX (SHATTER-GFX-1)", () => {
     expect(ex.scrapBarMat.opacity).toBe(0);
     expect(isShatterAnimating(cart, ex.startMs + 1199)).toBe(true);
     expect(isShatterAnimating(cart, ex.startMs + 1200)).toBe(false);
+    // Subtraction rounds this exact deadline down to 1199.9999999999995 ms.
+    ex.startMs = 2896.123456;
+    expect(isShatterAnimating(cart, ex.startMs + 1200)).toBe(false);
     cleanupShatter(cart, scene);
   });
 

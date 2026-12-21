@@ -1,3 +1,4 @@
+import { markCupRivals } from "../progression/cupRivals.js";
 import { showStamp } from "../ui/hudStamp.js";
 import { recordTimerResult } from "../regulation.js";
 import { rankPodiumSlots } from "../scoring/podiumOrder.js";
@@ -930,7 +931,10 @@ function startRunningAt(startedAtMs) {
   // * already guard with isHost; this entry point did not).
   if (!Netcode.getIsHost()) return;
   runningCupAttempt = getCupMatch()?.id ?? null;
-  if (runningCupAttempt) resetCupIncidents(runningCupAttempt);
+  if (runningCupAttempt) {
+    resetCupIncidents(runningCupAttempt);
+    markCupRivals(getAllCartsRef(), Netcode.getNetSlots());
+  }
   setIsNewPersonalBest(false);
   cancelLastCartStandingFinish();
   GameState.setRoundEndReason(null);

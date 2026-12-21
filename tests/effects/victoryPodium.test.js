@@ -48,6 +48,36 @@ afterEach(() => {
 });
 
 describe("Top of the World", () => {
+  it("uses actual Cup places for the checklist and two distinct celebrations", () => {
+    carts[1].cupRival = "Karen";
+    carts[2].cupRival = "Kevin";
+    podium = createVictoryPodium(scene, camera, "backrooms", 1, 0);
+    const height = t => {
+      podium.update(t, false, carts, slots, [4,9,8,3]);
+      return stage().getObjectByName("podium-slot-2").children.at(-1).position.y;
+    };
+    expect(height(1650)).toBeGreaterThan(height(1910));
+    expect(height(2170)).toBeGreaterThan(height(2450));
+    expect(stage().getObjectByName("KarenChecklist").visible).toBe(true);
+    expect(carts[2].mesh.position.y).toBe(0);
+  });
+
+  it.each(["CupEyewear","SunglassesVisor"])("lowers only the fourth-place stage copy of %s", name => {
+    carts[3].cupRival = "Kevin";
+    const original = carts[3].mesh.children[0];
+    original.name = name;
+    podium = createVictoryPodium(scene, camera, "backrooms", 1, 0);
+    const position = t => {
+      podium.update(t,false,carts,slots,scores);
+      return stage().getObjectByName(name).matrix.elements[13];
+    };
+    const before = position(1100);
+    const after = position(2600);
+    expect(after).toBeLessThan(before);
+    expect(position(2600)).toBe(after);
+    expect(original.position.y).toBe(0);
+  });
+
   it.each([0, 1, -1])("shows the correct winner from seat %i without cumulative motion", seat => {
     podium = createVictoryPodium(scene, camera, "rooftop", 1, seat, true);
     const pose = ms => podium.update(ms, false, carts, slots, scores);

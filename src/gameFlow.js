@@ -11,6 +11,7 @@ import { getCurrentLevelId } from "./levels/levelManager.js";
 import { buildKOConfirmPreview, buildKOEvent } from "./scoring/koEvent.js";
 import { dispatchKOEvent } from "./scoring/koReactors.js";
 import { getCupMatch, recordCupKO } from "./progression/shiftCups.js";
+import { fileComplaint } from "./progression/cupRivals.js";
 import { noteCupKnockout } from "./carts/cupActors.js";
 import { getRoundClockNowMs } from "./roundClock.js";
 import { ROUND_DURATION_MS } from "../shared/roundConstants.js";
@@ -341,6 +342,7 @@ export function updateGameFlow(deps, context) {
               const cup = getCupMatch();
               if (cup) {
                 const attacker = allCarts[koEvent.attackerSlotIndex];
+                fileComplaint(cart, attacker, now);
                 if (attacker) noteCupKnockout(attacker, now);
                 recordCupKO({
                   attemptId: cup.id, attackerSlot: koEvent.attackerSlotIndex, victimSlot: slotIndex,

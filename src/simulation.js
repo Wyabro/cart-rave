@@ -10,6 +10,7 @@ import { RAPIER, isRapierExclusive } from "./physics/rapierInstance.js";
 import { CONFIG } from "./config.js";
 import * as GameState from "./stores/gameStore.js";
 import { queueHostCollisionEvent } from "./hostCollisionBatch.js";
+import { rivalGoal } from "./progression/cupRivals.js";
 import { getNpcPersonality } from "./npcNames.js";
 import { getRoundClockNowMs } from "./roundClock.js";
 import { ChallengeTracker } from "./stores/challengeStore.js";
@@ -4056,7 +4057,7 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
  * @param {any[]|null} netSlots Network slot metadata.
  * @param {number} nowMs Current time in milliseconds.
  * @param {number} [slotIndex] Cart slot for corner-sweep variety.
- * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol", intercept?:boolean, zoneIndex?:number, zoneHold?:boolean, preview?:boolean, defending?:boolean }}
+ * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol", tactic?:string, intercept?:boolean, zoneIndex?:number, zoneHold?:boolean, preview?:boolean, defending?:boolean }}
  */
 function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   ensureAiBehaviorState(cart);
@@ -4159,6 +4160,18 @@ function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
     });
     humanWeight = edged.humanWeight;
     patrolWeight = edged.patrolWeight;
+  }
+
+  // A Cup rival can change the chase point, never the route around a pit.
+  if (cart.cupRival && !isSuddenDeath) {
+    const goal = rivalGoal(cart, fromPos, allCarts, humanTarget, nowMs, roll, isOnSpawnBooth);
+    if (goal) {
+      const target = _levelHazards?.arenaHalf != null
+        ? routeBackroomsChaseTarget(fromPos.x, fromPos.z, goal.x, goal.z, cautious)
+        : clampAiTargetAwayFromHazards(goal.x, goal.z, cautious, { py: fromPos.y });
+      return { ...target, y: goal.y ?? 0, tactic: goal.tactic,
+        aiDriveIntent: goal.tactic === "guard" ? "patrol" : "chase" };
+    }
   }
 
   if (roll < humanWeight && humanTarget) {
@@ -4818,6 +4831,10 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     const along = -Math.sin(currentYaw) * lv.x - Math.cos(currentYaw) * lv.z;
     if (along > limit + 1) forward = -0.8;
     else forward = Math.min(forward, clamp((limit - along) * 0.16, 0, 1));
+  }
+  if (cart.aiTarget?.tactic === "guard" && !cart._aiWorkingTarget && distToTarget < 5
+    && forward > 0 && now >= cart.aiAvoidanceCommitUntilMs && !isNpcNearHazardEdge(p.x, p.z)) {
+    forward = Math.min(forward, Math.max(0, (distToTarget - 1) * .2));
   }
   if (_aiDeliveryTarget && forward > 0 && cart.aiDriveIntent === "chase") {
     const difficulty = getActiveAiDifficulty();

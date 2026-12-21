@@ -9,6 +9,7 @@ import { noteSpill } from "../scoring/combatFeedback.js";
 import { getCheckoutRush } from "../modes/checkoutRound.js";
 import { getBlueLightView } from "../modes/blueLightSpecial.js";
 import { clearGaryFight, getGaryFight, prepareGary } from "../modes/garyRound.js";
+import { showOffHop } from "../progression/cupRivals.js";
 import { getCupMatch } from "../progression/shiftCups.js";
 import * as THREE from "three";
 import { CSS2DObject } from "three/examples/jsm/renderers/CSS2DRenderer.js";
@@ -1624,6 +1625,12 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
     if (Simulation.findBlockingSquareHole(p.x, p.z, lookX, lookZ, 0.35)) {
       return;
     }
+  }
+
+  if (!nearHazard && !GameState.getRoundState().isSuddenDeath && showOffHop(npc, allCarts?.[0], p, lv, nowMs)
+    && !Simulation.isNpcNearHazardEdge(p.x + lv.x * .45, p.z + lv.z * .45, edgeProx)) {
+    triggerHop(npc, nowMs);
+    return;
   }
 
   const minD = ncfg.minThreatDistance ?? 2.4;
