@@ -592,7 +592,8 @@ export function createLevelOrchestration(deps) {
       const warmCartFrames = typeof composer?.waitForGpuIdle === "function"
         && Entities.shouldWarmCartFrames();
       /** @type {THREE.Object3D[]} */
-      const cartFrames = [];
+      const warmMeshes = [];
+      const warmRoof = composer?.isWebGpuPipeline && getCurrentLevelId() === "rooftop";
       if (forPlay) {
         GroceryPool.setPoolMeshesVisibleForWarmup(true);
         // * PORT-03A: Living Cargo bays on each cart use cloned cargoMat with per-instance
@@ -604,8 +605,10 @@ export function createLevelOrchestration(deps) {
         scene.traverse((obj) => {
           // Warm mounted cargo even when the loading camera faces another booth.
           const cargo = obj.userData.isThemedBasket || obj.userData.isCargoSupport || obj.parent?.name === "cargoBay";
-          if (obj.frustumCulled && (cargo || (warmCartFrames && obj.name === "CartFrame"))) {
-            cartFrames.push(obj);
+          // The first turn brings the marquee and tank steel into view together.
+          const skyline = warmRoof && (obj.name === "night-shift-rooftop-cisterns" || obj.parent?.name === "night-shift-marquee");
+          if (obj.frustumCulled && (skyline || cargo || (warmCartFrames && obj.name === "CartFrame"))) {
+            warmMeshes.push(obj);
           }
           // Empty receipt and cardboard pools need the same first draw as cargo.
           const slots = obj.userData?.warmupInstance ? [{ im: obj }] : obj.userData?.cargoImSlots;
@@ -663,7 +666,7 @@ export function createLevelOrchestration(deps) {
         }
       }
       try {
-        for (const mesh of cartFrames) mesh.frustumCulled = false;
+        for (const mesh of warmMeshes) mesh.frustumCulled = false;
         mark(`warm.render.default${warmTag}`, () => {
           const render = () => {
             if (isComposerBypassActive()) renderer.render(scene, camera);
@@ -680,7 +683,7 @@ export function createLevelOrchestration(deps) {
         finishSparks?.();
         finishImpacts?.();
         finishKoWarmup?.();
-        for (const mesh of cartFrames) mesh.frustumCulled = true;
+        for (const mesh of warmMeshes) mesh.frustumCulled = true;
         for (const entry of revealedCargoBays) {
           entry.obj.visible = entry.visible;
           entry.obj.scale.copy(entry.scale);

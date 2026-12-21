@@ -1,21 +1,7 @@
 import * as THREE from "three";
 import { getDebugParams } from "../utils/debugParams.js";
 
-// The two raised decks, ramp strips and banked entries use world-aligned geometry.
-// Sample only these six meshes, never the scenery, colliders or cart itself.
-function contactSampler(surfaces) {
-  const ray = new THREE.Raycaster();
-  ray.ray.direction.set(0, -1, 0);
-  const hits = [];
-  return (x, z, y) => {
-    if (y < 0) return null;
-    ray.ray.origin.set(x, y + 0.05, z);
-    ray.far = y + 0.05;
-    hits.length = 0;
-    ray.intersectObjects(surfaces, false, hits);
-    return hits.find(hit => hit.normal?.y > 0.5);
-  };
-}
+import { contactSampler } from "./stageContact.js";
 
 // Leave the material traversal alone. Skip transparent effects, trim and fork hardware.
 function collect(root) {
@@ -42,7 +28,7 @@ function collect(root) {
 export function nightShadows(light, { renderer, getCarts, menuPreview }, preview = getDebugParams().directionalShadows) {
   const state = renderer?.shadowMap;
   const surfaces = [];
-  const sample = contactSampler(surfaces);
+  let sample;
   const carts = new Map();
   const shadow = light.shadow;
   let previous;
@@ -94,6 +80,7 @@ export function nightShadows(light, { renderer, getCarts, menuPreview }, preview
     if (!size) return release();
     if (previous && shadow.mapSize.x === size) return;
     release();
+    sample ??= contactSampler(surfaces);
     previous = { enabled: state.enabled, type: state.type };
     state.enabled = true;
     state.type = THREE.PCFShadowMap;
