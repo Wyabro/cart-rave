@@ -75,3 +75,61 @@ export function sampleState(timeline, t) {
     target: reaction ? [position[0],1,position[2]] : b.target,
     rows: t < 35 ? 0 : t < 42 ? Math.min(5,1+Math.floor((t-35)/1.45)) : t < 51 ? 6 : 7 };
 }
+// Pass 02. Absolute marks keep stops and reaction holds independent of fps.
+export function sampleMotion(t) {
+  const s = sampleState(openingTimeline,t);
+  const ease = (a,b) => {
+    const u = Math.max(0,Math.min(1,(t-a)/(b-a)));
+    return u*u*(3-2*u);
+  };
+  const pulse = (a,b,c,d) => ease(a,b)-ease(c,d);
+  const cut = id => openingTimeline.find(b=>b.id===id);
+  const pose = { pitch:0, roll:0, travel:0, steer:0, toe:0, slump:0 };
+  if (s.beat.set==="entrance") {
+    const pull=ease(11.52,12.48), drift=ease(2.22,4.65), snag=ease(11.6,11.94);
+    const z=1.2+.24*(1-ease(1.56,2.5))+4.8*pull;
+    const paper=[2.6-2.82*drift-.7*snag, .012+.25*Math.sin(Math.PI*drift)+.584*snag,
+      -2.8+3.432*drift+.308*snag+4.8*pull];
+    return {...s,...pose,position:[-1.45,0,z],brochure:paper,
+      aperture:ease(.36,1.98)-ease(12.02,13.42),reach:ease(11,11.37),
+      pitch:.085*pulse(1.25,1.6,2.08,2.6)-.13*pulse(4,4.68,7.9,8.5),
+      steer:-.39*pulse(1,1.44,1.83,2.6)+.46*pulse(3.79,4.3,4.81,5.32),
+      travel:1.44-z, flutter:.36*Math.sin(drift*Math.PI*3)+.52*Math.sin(snag*Math.PI)};
+  }
+  if (s.beat.set==="tape") {
+    const raise=ease(26.66,27.46), exit=ease(28.24,30.84);
+    const dx=8.25*exit, y=1.42+.62*raise+.055*pulse(27.2,27.45,27.45,27.72);
+    return {...s,...pose, load:t<30.84?[dx,y,-.84]:null, forklift:t>=25&&t<31,
+      lift:[2.99+7*(1-ease(25,26.58))+dx,0,-.84],forkY:y-.245,
+      glance:pulse(26.56,26.83,30.99,31.23), wobble:pulse(26.66,26.91,27,27.46),
+      settle:pulse(18.1,18.51,19.11,19.8), late:pulse(20.13,20.38,20.81,21.68),
+      photo:t>=23.2&&t<25||t>=32.1&&t<35, turn:2*(t-55)};
+  }
+  // The cart starts to leave. A tiny twitch from the printer brings it back.
+  const leave=pulse(49.08,50.51,51.04,51.53);
+  const hope=pulse(51,51.45,53.71,54.28);
+  const down=pulse(47.32,48.46,49.29,50.35)+ease(53.8,54.4)-ease(55,56);
+  const check=pulse(64,64.47,65.55,66.05);
+  const buttonLook=ease(67,67.73);
+  const yaw=.726-.99*leave+(Math.PI/2-.726)*ease(65.63,66.34)+.18*pulse(66.28,66.51,66.74,67.3);
+  const drive=.94*ease(68.1,68.92)+.822*ease(70,70.77);
+  const press=ease(70.12,70.35);
+  const position=[1.55+.87*leave-drive,0,1-.25*leave];
+  const recheck=pulse(44.8,45.15,45.26,45.54)+pulse(45.58,45.83,46.28,46.63);
+  const reaction=(t>=41.38&&t<42)||(t>=44.65&&t<50.67)||(t>=51.04&&t<51.78)||(t>=53.6&&t<55);
+  const shot=reaction?cut("alone"):t>=50.67&&t<51.04?cut("thanks"):s.beat;
+  const paper=[position[0]+.53*Math.cos(yaw)-.26*Math.sin(yaw),.596,
+    position[2]-.53*Math.sin(yaw)-.26*Math.cos(yaw)];
+  const feed=[35,36.45,37.9,39.35,40.8,42.18,51.78].reduce((v,a)=>v+ease(a,a+.25),0)+.2*pulse(50.69,50.83,51.77,52.03);
+  const paperCut=t>=64.36&&t<65.54;
+  return {...s,...pose, eye:paperCut?[3.77,1.36,-.58]:shot.eye,
+    target:paperCut?paper:shot.target, paperCut, reaction, position, yaw, brochure:paper,
+    button:[-.78,.09-.096*press,1.733],press,feed,travel:drive-.91*leave,
+    cassette:1-ease(13.97,14.78)+ease(74.23,74.69),
+    steer:-.6*pulse(48.94,49.18,50.4,51.5)+.55*pulse(65.47,65.81,66.57,67.19),
+    toe:.61*down+.24*pulse(68.89,69.1,69.73,69.99),
+    pitch:.095*pulse(40.96,41.52,42,43)-.151*down-.14*recheck+.148*hope+.19*pulse(61,62.3,63.45,64)
+      -.2*check-.12*buttonLook+.09*pulse(68.8,68.98,69,69.25)+.18*ease(70.46,70.95),
+    roll:.09*recheck+.082*check-.101*leave+.064*pulse(51.08,51.45,51.5,51.87),
+    slump:Math.max(down,pulse(45.76,45.9,51.04,51.35)), lift:.035*hope-.034*down};
+}

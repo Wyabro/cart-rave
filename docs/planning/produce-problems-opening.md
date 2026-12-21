@@ -4,9 +4,25 @@
 
 **Picture.** Shoot the supermarket in-engine with the player's current cart. Only the corporate film is pre-rendered. Its 4:3 picture fills the height of the screen with black bars at the sides. Keep the player's name, custom parts and registration outside the tape.
 
+## Revision 2 · Pass 02
+
+Run `node scripts/capture-opening.mjs --clay` for the silent motion study. The output folder is `.diag-captures/cine-ch1-s1-another-day-at-work/pass-02/`. Open `clay.mp4` for 900 frames at 12 fps, 1280×720. Open `contact-sheet.png` for six poses or `marks.json` for their exact coordinates. Add times after the flag to seek individual frames without replacing the movie. The first playable cut remains in the game.
+
+The [clay rig](../../scripts/cine/opening-clay.js) keeps the four casters independent of the basket. The [motion sampler](../../src/ui/cupOpeningShots.js) drives wheel travel, steering, pitch, lean, changes in expression and props from elapsed seconds. All meshes use #8a8a8a with one hemisphere light, sky #ffffff, ground #333333, intensity 4.4, direction [−.58,1,.32]. No textures, fog, audio or dialogue. The black and white words mark the intended copy on the props and tape. The isolated profile uses the default menu name. Prop materials and final lettering come later.
+
+| Seconds | Motion to review |
+|---|---|
+| 2.22–4.65, 11–12.48 | The brochure drifts into the front wheel. The customer grips the handle at 11.37. The cart moves back 4.8 units. The paper catches and rides on the rack. |
+| 18–35 | The middle employee in the rear row turns late. The picture holds at 23.2. The fork raises the row .62 units from 26.66 to 27.46. The load settles at 27.72 and waits until 28.24. The three survivors turn back for the same caption at 32.1. |
+| 41.38–48.46 | Straighten before the verdict. Read it twice from 44.8 to 46.63. The basket pitches −.151 rad. Front wheels turn inward .61 rad each. |
+| 49.08–55 | Roll away. Cut to the printer for .37 s. Reverse from 51.04 to 51.53. Tip up .148 rad. The last line feeds from 51.78 to 52.03. Hold the face from 53.6. |
+| 64.36–75 | Cut to the saved brochure for 1.18 s. Approach the button, stop for 1.08 s from 68.92, then roll .822 units. The cassette ejects at 74.23. |
+
+Codex self-review checked reverse seeks and the six original layout hashes. Wyatt reviews the motion before Pass 03. Independent review remains open.
+
 ## Revision 2 · Pass 01
 
-**Scene ID** `ch1-s1-another-day-at-work` · **75 seconds** · First visit only. Keep the existing break room destination and save flag. The [review layout](../../scripts/cine/opening-blockout.js) runs separately from the first playable cut. Wait for Wyatt’s decision before Pass 02. See [the scene instructions](../guides/cup-cinematics.md).
+**Scene ID** `ch1-s1-another-day-at-work` · **75 seconds** · First visit only. Keep the existing break room destination and save flag. The [review layout](../../scripts/cine/opening-blockout.js) runs separately from the first playable cut. Wyatt approved moving to Pass 02. See [the scene instructions](../guides/cup-cinematics.md).
 
 Run `node scripts/capture-opening.mjs` for six 1280×720 PNGs, `contact-sheet.png` and `marks.json` in `.diag-captures/cine-ch1-s1-another-day-at-work/pass-01/`. To inspect other times, run `node scripts/capture-opening.mjs 8.5 25 53.6 70.5`. Custom frames go to `seeks/`. Archive approved captures before replacing them. Each run checks every beat boundary and compares the requested PNGs in reverse order. The [timeline](../../src/ui/cupOpeningShots.js) contains the exact cameras. All coordinates are local to one set. +Y is up. Yaw zero faces −Z.
 

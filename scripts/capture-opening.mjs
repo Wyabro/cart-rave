@@ -1,18 +1,28 @@
-// node scripts/capture-opening.mjs [seconds ...]   (no dev server or game save)
-import { build } from "vite";
+// node scripts/capture-opening.mjs [--clay] [seconds ...]   (isolated browser, no game save)
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { build, preview } from "vite";
 import { chromium } from "playwright";
 import sharp from "sharp";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { openingTimeline } from "../src/ui/cupOpeningShots.js";
+import { OPENING_LENGTH, openingTimeline } from "../src/ui/cupOpeningShots.js";
 
 const OPENING_ID = "ch1-s1-another-day-at-work";
-const custom = process.argv.slice(2).map(Number);
-const times = custom.length ? custom : [6.25,11.45,28.5,44.25,49,70.75];
-const dir = ".diag-captures/cine-"+OPENING_ID+"/pass-01/"+(custom.length?"seeks/":"");
+const clay=process.argv.includes("--clay");
+const custom = process.argv.slice(2).filter(a=>a!=="--clay").map(Number);
+const times = custom.length ? custom : clay ? [6.25,11.45,28.5,48.5,51.58,70.75] : [6.25,11.45,28.5,44.25,49,70.75];
+const dir = ".diag-captures/cine-"+OPENING_ID+(clay?"/pass-02/":"/pass-01/")+(custom.length?"seeks/":"");
 const width=1280, height=720;
-const [bundle] = await build({
+let server, bundle;
+if(clay){
+  const config={outDir:".diag-captures/clay-preview"};
+  await build({build:config,logLevel:"error",plugins:[{name:"clay",enforce:"pre",transform(_,id){
+    if(id.endsWith("/src/main.js"))return 'import {createClay} from "../scripts/cine/opening-clay.js";window.createClay=createClay;';
+  }}]});
+  server=await preview({build:config,preview:{host:"127.0.0.1",port:5476}});
+}else [bundle] = await build({
   configFile:false, publicDir:false, logLevel:"error",
   build:{write:false,lib:{entry:"scripts/cine/opening-blockout.js",name:"Stage",formats:["iife"]}},
 });
@@ -22,9 +32,10 @@ const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 await mkdir(dir,{recursive:true});
 try {
   const page=await browser.newPage({viewport:{width,height}});
-  await page.addScriptTag({content:bundle.output[0].code});
-  await page.evaluate(([w,h])=>{
-    window.stage=Stage.createStage(w,h);
+  if(clay)await page.goto(server.resolvedUrls.local[0],{waitUntil:"domcontentloaded"});
+  else await page.addScriptTag({content:bundle.output[0].code});
+  await page.evaluate(async ([w,h])=>{
+    window.stage=window.createClay?await window.createClay(w,h):Stage.createStage(w,h);
     window.renderAt=stage.renderAt;
   },[width,height]);
   const seek = async t => {
@@ -45,12 +56,25 @@ try {
     assert.deepEqual(again.state,f.state);
     assert.equal(again.sha256,f.sha256,f.name+" changed on reverse seek");
   }
+  if(clay&&!custom.length){
+    const fps=12;
+    const encoder=spawn("ffmpeg",["-v","error","-y","-f","image2pipe","-framerate",String(fps),"-i","-",
+      "-an","-c:v","libx264","-crf","17","-pix_fmt","yuv420p","-movflags","+faststart",dir+"clay.mp4"],{stdio:["pipe","inherit","inherit"]});
+    const done=once(encoder,"close");
+    try {
+      for(let i=0;i<OPENING_LENGTH*fps;i++){
+        if(i%60===0)console.log(i/fps);
+        if(!encoder.stdin.write((await seek(i/fps)).bytes))await once(encoder.stdin,"drain");
+      }
+    }finally{encoder.stdin.end();}
+    assert.equal((await done)[0],0);
+  }
   await page.evaluate(()=>stage.dispose());
   await writeFile(dir+"marks.json",JSON.stringify({width,height,chrome:browser.version(),frames,openingTimeline},null,2));
-} finally { await browser.close(); }
+} finally { await browser.close(); await server?.close(); }
 
 if(!custom.length){
-  const labels=["Catch the brochure","The customer takes the handle","Remove the back row",
+  const labels=clay ? ["Catch the brochure","Take the handle","Lift the back row","Read the verdict","Reverse for one last line","Commit to the button"] : ["Catch the brochure","The customer takes the handle","Remove the back row",
     "Print the decision","Leave one cart in the portrait","Press the button"];
   const items=[];
   for(const [i,frame] of frames.entries()){
@@ -64,9 +88,9 @@ if(!custom.length){
   }
   items.push({left:24,top:18,input:Buffer.from(`<svg width="1300" height="62" xmlns="http://www.w3.org/2000/svg">
     <g font-family="Arial" font-weight="bold"><text x="0" y="36" font-size="27" fill="white">ANOTHER DAY AT WORK</text>
-    <text x="366" y="35" font-size="20" fill="#99afc8">01   /   STAGE     +     TIMELINE</text>
-    <text x="944" y="35" font-size="19" fill="#61f4da">→  SIGHTLINE</text>
-    <text x="1130" y="35" font-size="19" fill="#ffbc69">→  ACTION</text></g></svg>`)});
+    <text x="366" y="35" font-size="20" fill="#99afc8">${clay?"02   /   CLAY     +     BLOCKING":"01   /   STAGE     +     TIMELINE"}</text>
+    <text x="944" y="35" font-size="19" fill="#61f4da">${clay?"12 FPS":"→  SIGHTLINE"}</text>
+    <text x="1130" y="35" font-size="19" fill="#ffbc69">${clay?"75 SEC":"→  ACTION"}</text></g></svg>`)});
   await sharp({create:{width:1348,height:1390,channels:3,background:"#0b111b"}})
     .composite(items).png().toFile(dir+"contact-sheet.png");
 }

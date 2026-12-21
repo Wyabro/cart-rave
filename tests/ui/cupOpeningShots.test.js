@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { expect, it } from "vitest";
 import { cupShots } from "../../src/ui/cupShots.js";
-import { sampleState, openingTimeline, footprint, OPENING_LENGTH } from "../../src/ui/cupOpeningShots.js";
+import { sampleMotion, sampleState, openingTimeline, footprint, OPENING_LENGTH } from "../../src/ui/cupOpeningShots.js";
 
 const seek = t => sampleState(openingTimeline,t);
 
@@ -48,4 +48,36 @@ it("catches the paper under one front wheel and centers the opposite wheel on th
   expect(staff.position[2]+trackHalf).toBeCloseTo(staff.button[2]);
   expect(seek(70.49).pressed).toBe(false);
   expect(staff.pressed).toBe(true);
+});
+
+it("holds the lifted row, removes it, then repeats the portrait", () => {
+  expect(sampleMotion(23.25).photo).toBe(true);
+  expect(sampleMotion(25).photo).toBe(false);
+  expect(sampleMotion(27.9).load).toEqual(sampleMotion(28.23).load);
+  expect(sampleMotion(28.5).load[0]).toBeGreaterThan(0);
+  expect(sampleMotion(31).load).toBeNull();
+  expect(sampleMotion(32.25).photo).toBe(true);
+});
+
+it("lets the printer interrupt the departure and delays the final line until the return", () => {
+  expect(sampleMotion(44).reaction).toBe(false);
+  expect(sampleMotion(45).reaction).toBe(true);
+  expect(sampleMotion(48.5).toe).toBeCloseTo(.61);
+  expect(sampleMotion(50.5).position[0]).toBeGreaterThan(2);
+  expect(sampleMotion(50.9).reaction).toBe(false);
+  expect(sampleMotion(50.9).feed).toBeCloseTo(6.2);
+  expect(sampleMotion(51.58).position).toEqual(sampleMotion(48.5).position);
+  expect(sampleMotion(51.58).pitch).toBeGreaterThan(0);
+  expect(sampleMotion(52.1).feed).toBe(7);
+  expect(sampleMotion(54.5).slump).toBe(1);
+});
+
+it("stops short of the rim and holds before pushing the switch", () => {
+  expect(sampleMotion(68.92).position).toEqual(sampleMotion(70).position);
+  expect(sampleMotion(70).press).toBe(0);
+  const stop=sampleMotion(71);
+  expect(stop.press).toBe(1);
+  expect(stop.position[0]+footprint.frontAxle).toBeCloseTo(stop.button[0]);
+  expect(stop.position[2]+footprint.trackHalf).toBeCloseTo(stop.button[2]);
+  expect(sampleMotion(74.9).cassette).toBe(1);
 });
