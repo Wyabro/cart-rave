@@ -4,7 +4,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { receipt, sign, studio, sundial, surface, title } from "./opening-prints.js";
 
 // Material pass for the review stage. All resources belong to this preview.
-export async function createSurfaces(employee){
+export async function createSurfaces(employee,finished=false){
   const assets=new Set(), stock=new Map();
   const own=o=>{assets.add(o);return o;};
   const cube=own(new T.BoxGeometry()), drum=own(new T.CylinderGeometry(.5,.5,1,48));
@@ -26,7 +26,8 @@ export async function createSurfaces(employee){
     return map;
   }
   function print(map){
-    return own(new T.MeshBasicMaterial({map,side:T.DoubleSide}));
+    // Printed sRGB art has its own white point. Grade the room around it.
+    return own(new T.MeshBasicMaterial({map,side:T.DoubleSide,toneMapped:!finished,fog:!finished}));
   }
   function key(name,w,h,draw){
     if(!stock.has(name))stock.set(name,print(texture(w,h,draw)));
@@ -36,6 +37,8 @@ export async function createSurfaces(employee){
   const cover=key("travel",1440,900,c=>sundial(c,true));
   const beach=key("sky",1440,900,c=>sundial(c,false));
   const backdrop=key("studio",1440,900,studio);
+  // Extend the sky beyond the wide shot without moving the sun or clouds.
+  if(finished)backdrop.map.repeat.y=9.5/9;
   const approved=key("confirmed",1200,900,c=>title(c,true));
   const [offer,portrait,orientation]=await Promise.all(["offer","portrait","orientation"].map(async name=>{
     const map=own(await loader.loadAsync("/cinematics/"+name+".webp"));
@@ -221,7 +224,7 @@ export async function createSurfaces(employee){
         c.fill();
       });
       pic(r,ad,0,2,-2,9.4,7.05);
-    }else pic(r,backdrop,0,2.07,-4,14.4,9);
+    }else pic(r,backdrop,0,finished?2.32:2.07,-4,14.4,finished?9.5:9);
     if(s.beat.id==="orientation"){
       pic(r,orientation,0,2,1.6,6.5,4.87);
       return;
@@ -265,9 +268,27 @@ export async function createSurfaces(employee){
       pic(lift,label("CR-97","#24214f","#ffdc52",320),.38,.964,.624,.84,.244);
     }
     for(const x of [-1.88,0,1.88])proxy(r,[x,0,.96],Math.PI,.94);
-    if(s.photo)pic(r,label("OUR FAMILY","#d52671","#fff4cd"),0,.32,2.23,3.48,.63).rotation.z=.067;
+    if(s.photo){
+      const tilt=.067, w=3.12, h=.495;
+      const drop=(w*Math.sin(tilt)+h*Math.cos(tilt))/2;
+      // Keep both smiles and floor clear. Each support meets the tilted board.
+      const y=drop+.045;
+      for(const x of [-1.22,1.22]){
+        const post=y+x*Math.tan(tilt)-h/(2*Math.cos(tilt))+.035;
+        box(r,coal,x,post/2,2.203,.046,post,.04);
+        box(r,steel,x,.012,2.203,.24,.024,.16);
+      }
+      box(r,coal,0,y,2.197,w+.012,h+.012,.06).rotation.z=tilt;
+      pic(r,label("OUR FAMILY","#d52671","#fff4cd"),0,y,2.23,w,h).rotation.z=tilt;
+    }
   }
   return {
+    // Keep the paused TV on the same family and trophy as the new inserts.
+    freezeTape(id,canvas){
+      const m=id==="portrait"?portrait:offer;
+      const w=canvas.height*4/3;
+      m.map=texture(w,canvas.height,c=>c.drawImage(canvas,(canvas.width-w)/2,0,w,canvas.height,0,0,w,canvas.height));
+    },
     draw(world,s,renderer,group,proxy){
       if(!env){
         const generator=new T.PMREMGenerator(renderer),room=new RoomEnvironment();

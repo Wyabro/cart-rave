@@ -331,7 +331,7 @@ export function createStage(width, height, clay=null) {
     if(s.forklift) arrow([.36,1.28,1.96],[1.27,1.28,1.96]);
     if(!clay||s.photo)label("OUR FAMILY",[0,.115,2.1]);
   }
-  function renderAt(t) {
+  function renderAt(t,freeze=false) {
     world.clear();
     const s=clay?clay.mark(world,t):sampleState(openingTimeline,t);
     guides=[];
@@ -349,10 +349,16 @@ export function createStage(width, height, clay=null) {
     else if(s.beat.set==="staff") staff(s);
     else tape(s);
     if(clay?.light)s.lighting=clay.light(world,s,renderer,box);
+    if(clay?.finish)s.finish=clay.finish.prepare(world,s,renderer);
     renderer.render(world,camera);
+    if(freeze){
+      clay.surfaces.freezeTape(s.beat.id,renderer.domElement);
+      return;
+    }
     pen.drawImage(renderer.domElement,0,0);
     pen.save();
     pen.beginPath();pen.rect(inset,0,viewport,height);pen.clip();
+    if(clay?.finish && s.beat.set==="tape")clay.finish.tape(pen,renderer.domElement,s,inset,viewport);
     for(const draw of guides)draw();
     pen.restore();
     return { png:out.toDataURL(), state:s, verticalFov:camera.fov };
@@ -363,6 +369,10 @@ export function createStage(width, height, clay=null) {
     for(const obj of resources)obj.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
+  }
+  if(clay?.finish){
+    renderAt(33.5,true);
+    renderAt(55,true);
   }
   return { renderAt, dispose };
 }

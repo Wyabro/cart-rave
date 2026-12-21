@@ -1,4 +1,4 @@
-// node scripts/capture-opening.mjs [--clay|--light|--materials [--alt] [--hd]] [seconds ...]   (isolated browser, no game save)
+// node scripts/capture-opening.mjs [--clay|--light|--materials|--finish [--reduced|--no-flashes] [--vhs]] [--alt] [--hd] [seconds ...]
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { build, preview } from "vite";
@@ -10,13 +10,18 @@ import assert from "node:assert/strict";
 import { OPENING_LENGTH, openingTimeline } from "../src/ui/cupOpeningShots.js";
 
 const OPENING_ID = "ch1-s1-another-day-at-work";
-const dressed=process.argv.includes("--materials");
+const reducedMotion=process.argv.includes("--reduced");
+const impactFlashesEnabled=!process.argv.includes("--no-flashes");
+const finish=process.argv.includes("--finish")?{reducedMotion,impactFlashesEnabled}:null;
+const dressed=!!finish||process.argv.includes("--materials");
 const alt=process.argv.includes("--alt"),hd=process.argv.includes("--hd");
 const lit=dressed||process.argv.includes("--light");
 const clay=lit||process.argv.includes("--clay");
 const custom = process.argv.slice(2).filter(a=>!a.startsWith("--")).map(Number);
 const times = custom.length ? custom : lit ? [6.25,11.45,28.5,44.25,51.58,70.75] : clay ? [6.25,11.45,28.5,48.5,51.58,70.75] : [6.25,11.45,28.5,44.25,49,70.75];
-const dir = ".diag-captures/cine-"+OPENING_ID+(dressed?"/pass-04/"+(alt?"contrast":"default")+(hd?"-1080/":"-720/"):lit?"/pass-03/":clay?"/pass-02/":"/pass-01/")+(custom.length?"seeks/":"");
+const variant=reducedMotion?"reduced":impactFlashesEnabled?"standard":"no-flashes";
+const pass=finish?"/pass-05/"+variant+"/":"/pass-04/";
+const dir = ".diag-captures/cine-"+OPENING_ID+(dressed?pass+(alt?"contrast":"default")+(hd?"-1080/":"-720/"):lit?"/pass-03/":clay?"/pass-02/":"/pass-01/")+(custom.length?"seeks/":"");
 const width=hd?1920:1280, height=hd?1080:720;
 let server, bundle;
 if(clay){
@@ -46,10 +51,10 @@ try {
   },alt);
   if(clay)await page.goto(server.resolvedUrls.local[0],{waitUntil:"domcontentloaded"});
   else await page.addScriptTag({content:bundle.output[0].code});
-  await page.evaluate(async ([w,h,light,surface])=>{
-    window.stage=window.createClay?await window.createClay(w,h,light,surface):Stage.createStage(w,h);
+  await page.evaluate(async ([w,h,light,surface,options])=>{
+    window.stage=window.createClay?await window.createClay(w,h,light,surface,options):Stage.createStage(w,h);
     window.renderAt=stage.renderAt;
-  },[width,height,lit,dressed]);
+  },[width,height,lit,dressed,finish]);
   const seek = async t => {
     const {png,...data}=await page.evaluate(t=>window.renderAt(t),t);
     const bytes=Buffer.from(png.split(",")[1],"base64");
@@ -71,20 +76,30 @@ try {
     console.log(name,data.sha256.slice(0,12));
   }
   for(const b of openingTimeline)assert.equal((await seek(b.startSec)).state.beat.id,b.id);
+  if(finish && reducedMotion){
+    for(const b of openingTimeline.filter(b=>b.set==="tape")){
+      const first=await seek(b.startSec);
+      const last=await seek(b.startSec+b.duration-1/24);
+      assert.equal(first.sha256,last.sha256,b.id+" moved during a reduced-motion hold");
+    }
+  }
   for(const f of frames.toReversed()) {
     const again=await seek(f.state.t);
     assert.deepEqual(again.state,f.state);
     assert.equal(again.sha256,f.sha256,f.name+" changed on reverse seek");
   }
-  if(clay&&!lit&&!custom.length){
-    const fps=12;
+  const vhs=finish&&process.argv.includes("--vhs");
+  if(vhs||(clay&&!lit&&!custom.length)){
+    const fps=vhs?24:12;
     const encoder=spawn("ffmpeg",["-v","error","-y","-f","image2pipe","-framerate",String(fps),"-i","-",
-      "-an","-c:v","libx264","-crf","17","-pix_fmt","yuv420p","-movflags","+faststart",dir+"clay.mp4"],{stdio:["pipe","inherit","inherit"]});
+      ...(vhs?["-vf","crop="+(height*4/3)+":"+height]:[]),
+      "-an","-c:v","libx264","-crf","17","-pix_fmt","yuv420p","-movflags","+faststart",dir+(vhs?"tape.mp4":"clay.mp4")],{stdio:["pipe","inherit","inherit"]});
     const done=once(encoder,"close");
     try {
-      for(let i=0;i<OPENING_LENGTH*fps;i++){
+      for(let i=0;i<(vhs?27:OPENING_LENGTH)*fps;i++){
         if(i%60===0)console.log(i/fps);
-        if(!encoder.stdin.write((await seek(i/fps)).bytes))await once(encoder.stdin,"drain");
+        const t=i/fps;
+        if(!encoder.stdin.write((await seek(vhs?t+(t<20?15:35):t)).bytes))await once(encoder.stdin,"drain");
       }
     }finally{encoder.stdin.end();}
     assert.equal((await done)[0],0);
@@ -108,7 +123,7 @@ if(!custom.length){
   }
   items.push({left:24,top:18,input:Buffer.from(`<svg width="1300" height="62" xmlns="http://www.w3.org/2000/svg">
     <g font-family="Arial" font-weight="bold"><text x="0" y="36" font-size="27" fill="white">ANOTHER DAY AT WORK</text>
-    <text x="366" y="35" font-size="20" fill="#99afc8">${dressed?"04   /   MATERIALS     +     CAST":lit?"03   /   LIGHT     +     SEPARATION":clay?"02   /   CLAY     +     BLOCKING":"01   /   STAGE     +     TIMELINE"}</text>
+    <text x="366" y="35" font-size="20" fill="#99afc8">${finish?"05   /   FINISH   "+variant.toUpperCase():dressed?"04   /   MATERIALS     +     CAST":lit?"03   /   LIGHT     +     SEPARATION":clay?"02   /   CLAY     +     BLOCKING":"01   /   STAGE     +     TIMELINE"}</text>
     <text x="944" y="35" font-size="19" fill="#61f4da">${dressed?(alt?"CONTRAST":"DEFAULT"):lit?"GRAY CLAY":clay?"12 FPS":"→  SIGHTLINE"}</text>
     <text x="1130" y="35" font-size="19" fill="#ffbc69">${dressed?height+"p":lit?"NO FLASH":clay?"75 SEC":"→  ACTION"}</text></g></svg>`)});
   await sharp({create:{width:1348,height:1390,channels:3,background:"#0b111b"}})

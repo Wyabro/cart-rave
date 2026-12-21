@@ -7,6 +7,7 @@ import { createStage } from "./opening-blockout.js";
 import { cupPlayerName } from "../../src/progression/cupPlayerName.js";
 import { sampleMotion } from "../../src/ui/cupOpeningShots.js";
 import { loadPlayerCustomization } from "../../src/carts/customization.js";
+import { createFinish } from "./opening-finish.js";
 import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } from "../../src/ui/cartPreviewGltf.js";
 import { createCupActor, replacesCargo } from "../../src/carts/cupCast.js";
 import { updateCartFace } from "../../src/carts/cartFace.js";
@@ -42,10 +43,11 @@ async function cast(look,player,dressed) {
     place(parent,p,yaw,k,s,rear) {
       parent.add(base);
       base.position.set(...p);
+      const poseTime=s.stillTime??s.t;
       const glance=player?0:s.glance*(.58+.1*p[0]);
       // One employee is still facing sideways when everyone else lines up.
       const late=!player && rear && p[0]===0;
-      base.rotation.y=yaw+glance+(late ? .59*(1-Math.min(1,Math.max(0,(s.t-20.3)/.72))):0);
+      base.rotation.y=yaw+glance+(late ? .59*(1-Math.min(1,Math.max(0,(poseTime-20.3)/.72))):0);
       base.scale.setScalar(k);
       suspension.position.y=.62+(player?s.lift||0:0);
       suspension.rotation.set(player?s.pitch:rear?-.14*s.wobble: .12*s.settle,0,
@@ -56,7 +58,7 @@ async function cast(look,player,dressed) {
         pivot.quaternion.copy(home);
         if(c.axle==="front")pivot.rotateOnWorldAxis(new T.Vector3(0,1,0),angle);
         if(c.rollPivot)c.rollPivot.rotation[c.wheelRollAxis]=player?-s.travel/.316:
-          rear&&p[0]===0&&s.t>26.7?(s.t-26.7)*10:0;
+          rear&&p[0]===0&&poseTime>26.7?(poseTime-26.7)*10:0;
       }
       face.fallEntryTimeMs=(player?s.slump>.24:rear)?1:null;
       updateCartFace(face,0,false);
@@ -73,7 +75,7 @@ async function cast(look,player,dressed) {
   };
 }
 
-export async function createClay(width,height,lit=false,dressed=false){
+export async function createClay(width,height,lit=false,dressed=false,options=null){
   const look=loadPlayerCustomization();
   const actors=[];
   try {
@@ -82,7 +84,8 @@ export async function createClay(width,height,lit=false,dressed=false){
       const outfit=dressed && i ? {hex:CART_COLORS[uniforms[i-1]].hex,pattern:"classic",sunglassesStyle:"silverMirror"} : look;
       actors.push(await cast(outfit,i===0,dressed));
     }
-    const surfaces=dressed?await createSurfaces(cupPlayerName()):null;
+    const surfaces=dressed?await createSurfaces(cupPlayerName(),!!options):null;
+    const finish=options?createFinish(height,options):null;
     const material=new T.MeshLambertMaterial({color:0x8a8a8a,flatShading:true});
     const lighting=lit?createLighting():null;
     const sky=new T.HemisphereLight(0xffffff,0x333333,4.4);
@@ -91,10 +94,17 @@ export async function createClay(width,height,lit=false,dressed=false){
     return createStage(width,height,{
       employee:cupPlayerName(),
       surfaces,
+      finish,
       mark(world,t){
         world.overrideMaterial=dressed?null:material;
         if(!lighting)world.add(sky);
         state=sampleMotion(t);
+        // The reduced-motion tape uses one held photograph per shot.
+        if(options?.reducedMotion && state.beat.set==="tape"){
+          const still={orientation:16.5,family:23.5,transfer:28.5,portrait:33.5,offer:55};
+          const stillTime=still[state.beat.id];
+          state={...sampleMotion(stillTime), stillTime, t, elapsed:state.elapsed, tapeSec:state.tapeSec};
+        }
         if(dressed)state.profile={...look,name:cupPlayerName()};
         index=state.beat.set==="tape"?(dressed&&!state.load?4:1):0;
         return state;
@@ -104,7 +114,7 @@ export async function createClay(width,height,lit=false,dressed=false){
         return actors[index++].place(parent,p,yaw,k,state,rear);
       },
       light:lighting?.apply,
-      dispose(){surfaces?.dispose();lighting?.dispose();material.dispose();actors.forEach(a=>a.dispose());},
+      dispose(){finish?.dispose();surfaces?.dispose();lighting?.dispose();material.dispose();actors.forEach(a=>a.dispose());},
     });
   }catch(error){actors.forEach(a=>a.dispose());throw error;}
 }

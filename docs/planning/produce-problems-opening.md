@@ -4,13 +4,23 @@
 
 **Picture.** Shoot the supermarket in-engine with the player's current cart. Only the corporate film is pre-rendered. Its 4:3 picture fills the height of the screen with black bars at the sides. Keep the player's name, custom parts and registration outside the tape.
 
+## Revision 2 · Pass 05
+
+Wyatt approved the 3D tape from Pass 04 and flagged the **OUR FAMILY** sign. Keep the six-cart pose, forklift transfer and three-cart pose. The tilted board now measures 3.12 × 0.495 at z 2.23. Its rotation is 0.067 radians. Two posts at x ±1.22 support it. Its lowest printed corner is 0.045 above y 0 in both poses. The paused TV uses frames from the new tape. The playable build still uses the first cut until integration.
+
+Run `node scripts/capture-opening.mjs --finish --vhs` for six stills and a silent 648-frame tape at 24 fps. The review file `pass-05/Cart-Clash-Cup-VHS.mp4` uses the existing temporary mix. Use `--finish --reduced` or `--finish --no-flashes` for the two comfort checks. Append seconds to inspect individual frames. Use 23.5 and 33.5 for the two portraits, 28.5 and 29.75 for the lift, and 55.25 and 57 for the cup. Tape time runs from 0 to 20 seconds, pauses during the printer scene and resumes for the last seven seconds.
+
+The [finish](../../scripts/cine/opening-finish.js) uses ACES filmic tone mapping. The entrance exposure is 0.528. Fog runs from 7.8 to 29 in #ffb581. The staff room exposure is 0.47. Fog runs from 5.8 to 23 in #75a6c0. The tape exposure is 0.59 with no fog. Keep the printed art in sRGB. The door opening controls the light shaft and 96 dust particles. The door glass and TV reflect the room. Keep the 360 scanlines, grain and tracking inside the 4:3 inserts.
+
+Reduced motion uses five stills with straight cuts. The capture checks each hold at the first and last frame. Disabling impact flashes holds the grain and dust still and removes the tracking band. The forklift and trophy still move in that mode. The location cameras and lighting plots stay at their approved marks.
+
 ## Revision 2 · Pass 04
 
 Run `node scripts/capture-opening.mjs --materials`. Append `--alt` for the second outfit and `--hd` for 1920×1080. Combine both options for the second outfit at 1080p. Review the four folders under `.diag-captures/cine-ch1-s1-another-day-at-work/pass-04/`. Each has six stills, a contact sheet and a record of the profile, light values and shots. Add seconds to inspect other marks. This stage stays separate from the playable first cut.
 
 - The [rig](../../scripts/cine/opening-clay.js) reads the saved look in an isolated browser. The default test uses Wyatt, pink, silver glasses and groceries. The second uses Trolley McTrolleyface, blue checks, gold glasses and the claw machine. Kevin enters in Scene 2. The corporate cast has its own palette and no player cargo.
 - [Surfaces](../../scripts/cine/opening-surfaces.js) include scuffed tile, steel, painted lockers, the CRT, cassette, receipt and floor switch. The rear locker bank moves off set for the register camera. The folded brochure sits between the caster mounts. [Printed art](../../scripts/cine/opening-prints.js) uses a common sunset for the brochure and horizon. The printer uses the menu name. The 4:3 inserts are layout proofs for the standalone tape.
-- Self-review covered 24 frames across two sizes and two outfits. Another 22 frames at 720p and five at 1080p include the trophy and confirmation. The trophy turns above a fixed plate that reads **THE CART CLASH CUP**. The temporary narrator take lasts 6.31 seconds in a seven-second shot. All six Pass 03 hashes matched. Wyatt reviews material and prop readability before Pass 05. Independent review remains open.
+- Self-review covered 24 frames across two sizes and two outfits. Another 22 frames at 720p and five at 1080p include the trophy and confirmation. The trophy turns above a fixed plate that reads **THE CART CLASH CUP**. The temporary narrator take lasts 6.31 seconds in a seven-second shot. All six Pass 03 hashes matched. Wyatt approved the move to Pass 05. Independent review remains open.
 
 ## Revision 2 · Pass 03
 
