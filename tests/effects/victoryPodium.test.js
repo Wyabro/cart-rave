@@ -91,6 +91,24 @@ describe("Top of the World", () => {
     },
   );
 
+  it("keeps the fireworks at the screen edges before and during the cannon burst", () => {
+    const ctx = document.createElement("canvas").getContext("2d");
+    const translate = vi.fn();
+    ctx.translate = translate;
+    podium = createVictoryPodium(scene, camera, "rooftop", 1, 1);
+    for (const ms of [1440, 1920]) {
+      translate.mockClear();
+      podium.update(ms, false, carts, slots, scores);
+      expect(translate).toHaveBeenCalledWith(40, 725);
+      expect(translate).toHaveBeenCalledWith(1560, 725);
+    }
+    settingsStore.setState({ impactFlashesEnabled: false });
+    translate.mockClear();
+    podium.update(1950, false, carts, slots, scores);
+    expect(translate).not.toHaveBeenCalledWith(40, 725);
+    expect(translate).not.toHaveBeenCalledWith(1560, 725);
+  });
+
   it.each([0, 1, 2, 3])("fires both floor cannons from their muzzles for seat %i", seat => {
     podium = createVictoryPodium(scene, camera, "rooftop", 1, seat);
     const win = seat === 1;

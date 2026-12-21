@@ -87,9 +87,9 @@ function streamers(ctx, elapsed, tips) {
   }
 }
 
-function fountain(ctx, tip, elapsed) {
+function fountain(ctx, x, elapsed) {
   ctx.save();
-  ctx.translate(tip.x, tip.y);
+  ctx.translate(x, 725);
   ctx.globalCompositeOperation = "lighter";
   ctx.lineCap = "round";
   const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 130);
@@ -102,11 +102,11 @@ function fountain(ctx, tip, elapsed) {
   for (const [a, b, c, d, e, j] of samples) {
     const t = elapsed - a * 1.68;
     if (t < 0 || t > .88) continue;
-    const u = (tip.x < 800 ? 1 : -1) * (b * 520 - 80), v = (470 + 1300 * c) * .76;
+    const u = (b - .5) * 580, v = (470 + 1300 * c) * .76;
     const y = (1050 * t - v) * t;
     if (y > 2) continue;
     const prev = Math.max(0, t - .006 - .023 * d);
-    ctx.globalAlpha = alpha * (.32 + .68 * smoothstep(-y, 55, 160)) * clamp((.87 - t) * 1.4, 0, 1) * (.3 + .7 * d);
+    ctx.globalAlpha = alpha * clamp((.87 - t) * 1.4, 0, 1) * (.3 + .7 * d);
     ctx.beginPath();
     ctx.moveTo(u * t, y);
     ctx.lineTo(u * prev, (1050 * prev - v) * prev);
@@ -196,9 +196,13 @@ export function createVictoryOverlay() {
         shower(ctx, { elapsed, fade: fade * .7 });
       }
       title(ctx, headline, ribbon, enter, w / h);
+      if (celebrate && !still && flashes && t > 1.42) {
+        ctx.globalAlpha = fade;
+        fountain(ctx, 40, t - 1.42);
+        fountain(ctx, 1560, t - 1.42);
+      }
       if (tips) {
         ctx.globalAlpha = fade;
-        if (flashes) for (const tip of tips) fountain(ctx, tip, burstAge);
         confetti(ctx, burstAge, tips);
         streamers(ctx, burstAge, tips);
       }
