@@ -1,3 +1,4 @@
+import {displayBananas} from "./displayBananas.js";
 import * as T from "three";
 import {cupPlayerName} from "../progression/cupPlayerName.js";
 
@@ -13,28 +14,7 @@ export function buildProduceBay({world,own,group,box,cast,pass}){
   const spring=group(tray);
   box(spring,-.99,.52,0,.1,.23,1.63,gold);
   box(spring,0,.97,0,.89,.11,3.5,0x316047);
-  const fruit=[];
-  for(let i=-3;i<=3;i++){
-    const banana=group(spring,0,1.04,i*.47);
-    fruit.push(banana);
-    const curve=new T.CatmullRomCurve3([[0,0,0],[-.087,.13,-.06],[-.11,.38,-.075],[-.05,.62,-.02],[.034,.72,.043]].map(v=>new T.Vector3(...v)));
-    const peel=own(new T.TubeGeometry(curve,24,.119,9,false));
-    const pos=peel.attributes.position;
-    const vertex=new T.Vector3();
-    for(let j=0;j<=24;j++){
-      const center=curve.getPointAt(j/24);
-      const radius=.46+.54*Math.pow(Math.sin(j*Math.PI/24),.55);
-      for(let k=0;k<=9;k++){
-        const index=j*10+k;
-        vertex.fromBufferAttribute(pos,index).sub(center).multiplyScalar(radius).add(center);
-        pos.setXYZ(index,vertex.x,vertex.y,vertex.z);
-      }
-    }
-    peel.computeVertexNormals();
-    box(banana,0,0,0,1,1,1,0xffcd24,peel);
-    box(banana,.062,.762,.043,.108,.156,.102,0x7d9126).rotation.z=-.59;
-    box(banana,.108,.824,.043,.113,.046,.105,0x563727).rotation.z=-.59;
-  }
+  const fruit=displayBananas(spring,own,group,pass);
   const binder=group(cast.karen.body,0,.77,.59);
   box(binder,0,0,0,1,.56,.16,0x9c2334);
   const form=box(binder,0,.41,0,.69,.54,.02,cream);
@@ -73,8 +53,6 @@ export function buildProduceBay({world,own,group,box,cast,pass}){
     sign(gary,.46,-.30,-1.042,.48,.17,"GARY",gold,0x351c16,Math.PI);
     sign(cast.player.body,0,.23,.99,1.18,.24,cupPlayerName(),navy,cream);
     for(let i=-3;i<=3;i++){
-      const dennis=i===1;
-      sign(fruit[i+3],-.232,.412,-.069,.254,.115,dennis?"DENNIS":"4011",dennis?navy:0x407546,cream,-Math.PI/2);
       box(spring,0,.997,i*.47,.54,.076,.43,0x754b24);
     }
     for(const z of [-.59,.59]){

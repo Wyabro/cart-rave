@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 const pass=Number(process.argv[2]||1);
 const principle=process.argv.includes("--principle");
 const scene=principle?"principle":"expression";
-const dir=".diag-captures/cine-"+(principle?"ch1-s3-the-third-principle":"ch1-s2-personal-expression/revision-3")+"/pass-0"+pass+"/";
+const dir=".diag-captures/cine-"+(principle?"ch1-s3-the-third-principle/revision-2":"ch1-s2-personal-expression/revision-3")+"/pass-0"+pass+"/";
 const time=process.argv.slice(3).find(a=>a!=="--principle");
 await mkdir(dir,{recursive:true});
 const server=await createServer({configFile:false,plugins:[{name:"offline-audio",enforce:"pre",transform(code,id){if(pass===8&&id.endsWith("/src/ui/cupSceneSound.js"))return code.replaceAll("ctx.currentTime","window.clock").replaceAll('ctx.state !== "running"',"false")+"\nexport {Howler};";}}],cacheDir:".diag-captures/expression-cache",optimizeDeps:{noDiscovery:true,include:["three","gsap","howler","zustand/vanilla"]},appType:"custom",server:{watch:null,host:"127.0.0.1",port:15461,strictPort:false},logLevel:"error"});
@@ -27,7 +27,7 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
    await stage.ready;
  },[pass,scene]);
  const frame=t=>p.evaluate(t=>{const s=stage.renderAt(t);return [s,canvas.toDataURL().split(",")[1]]},t);
- const times=time?[Number(time)]:principle?[1.7,3.95,5.4,12,16,18.9]:[2.5,4.9,6.5,9.75,13.5,19.75];
+ const times=time?[Number(time)]:principle?[1.7,12,16,17.3,18.15,19.4]:[2.5,4.9,6.5,9.75,13.5,19.75];
  const frames=[];
  for(const t of times){
    const [s,png]=await frame(t);
@@ -52,6 +52,18 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
    const normal=await check();
    await writeFile(dir+"camera.json",JSON.stringify(normal));
    assert.ok(normal.every(s=>s.clearance>.05));
+   if(principle){
+     const gaps=await p.evaluate(()=>{
+       const samples=new Float32Array(48000);
+       return [0,.25,.5,.75,1].map(level=>{
+         samples.fill(level/9);
+         stage.renderAt(12,{line:"PP03_GARY_01",voice:{getChannelData:()=>samples,sampleRate:48000}},.5);
+         return {level,gap:stage.checkTie()};
+       });
+     });
+     await writeFile(dir+"tie.json",JSON.stringify(gaps));
+     assert.ok(gaps.every(row=>row.gap>0));
+   }
    const rects=[];
    for(const [width,height] of [[1280,720],[1024,768],[390,844]]){
      await p.setViewportSize({width,height});

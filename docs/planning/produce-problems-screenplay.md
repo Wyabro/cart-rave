@@ -68,6 +68,12 @@ Codex self-review used `node scripts/expression.mjs 8 --principle` at 1280×720 
 
 For Scene 8 use the fifth place from negative Z. The tray origin is (2.24, 0, 0). Dennis sits at local (0, 1.04, 0.47) with an initial lean of −0.16 radians. The spring starts to compress when Gary reaches x 0.27. The tray moves 0.04 before the check.
 
+### Scene 3 revision 2
+
+The five visual passes use `.diag-captures/cine-ch1-s3-the-third-principle/revision-2/`. Pass 01 checks the blockout. Pass 02 rounds the stems and peel in clay. Pass 03 adds ridges. Pass 04 wraps the paint and oval labels around the fruit. Pass 08 contains the final cuts. Gary’s cargo and the spring cue stay unchanged.
+
+The knot sits lower on Gary’s basket. Pass 06 checks camera clearance and the gap between the moving mouth and the tie at five speech levels. The smallest gap is 0.027 cart units. Use the same curved label and display fruit for Scene 8.
+
 ## Scene 4 · Employee of the Month
 
 **12 seconds · The Storerooms · Blue Light Special.** Before Match 2.

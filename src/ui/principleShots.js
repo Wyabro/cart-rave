@@ -62,12 +62,12 @@ export function directPrinciple(steady=false){
     if(!steady)camera[1]+=2.45*Math.sin(Math.PI*Math.sqrt(c.pull));
     if(s.t>=4.5)camera=[-.45,1.65,1.9,-.56,1.17,-3.22,34];
     if(s.t>=7.38)camera=[-.25,1.67,-.99,.42,1.16,-3.22,58];
-    if(s.t>=9)camera=mix([1.55,.83,.4,1.02,.7,.42,46],[1.73,1.39,.1,.93,1.27,0,78],steady?1:c.tilt);
+    if(s.t>=9)camera=mix([1.55,.83,.4,1.02,.7,.42,46],[1.73,1.39,.1,.93,1.17,0,82],steady?1:c.tilt);
     if(s.t>=14.52)camera=[-.66,1.51,1.01,-2.23,1.24,3.2,41];
-    if(s.t>=15)camera=[.29,1.54,0,2.11,1.42,0,30];
+    if(s.t>=15)camera=[.29,1.54,0,2.11,1.46,0,32];
     if(s.t>=17)camera=[3.87,2.96,4.98,1.16,1.16,0,30];
     if(s.t>=17.55)camera=[.43,1.58,.34,2.1,1.41,.41,36];
-    if(s.t>=18.32)camera=[2.56,1.47,.42,1.06,1.22,0,50];
+    if(s.t>=18.32)camera=[2.56,1.47,.42,1.06,1.1,0,54];
     return {...s,...pose,compression:Math.max(0,c.x-.27),camera};
   }
   return {renderAt,dispose:()=>timeline.kill()};

@@ -79,7 +79,7 @@ export function createPrinciple(canvas,context={},pass=8){
         }
       }
       const tie=cast.gary.body.getObjectByName("PerfectTie");
-      if(tie){tie.position.set(0,-1.218,-1.31);tie.scale.y=.53;}
+      if(tie){tie.position.set(0,-1.335,-1.31);tie.scale.y=.45;}
       world.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true;});
     });
   function renderAt(t,shot=null,elapsed=0){
@@ -125,7 +125,24 @@ export function createPrinciple(canvas,context={},pass=8){
     }
     return {...s,poses,clearance,aspect:camera.aspect,fov:camera.fov,lightPower:rim.intensity};
   }
-  return {ready,renderAt,render(shot,t){
+  // The inspection pass uses the actual morphed mouth and the highest collar vertex.
+  function checkTie(){
+    const actor=cast.gary;
+    const point=new T.Vector3();
+    const local=actor.body.matrixWorld.clone().invert();
+    function edge(name,sign){
+      const part=actor.body.getObjectByName(name);
+      let limit=-Infinity;
+      for(let i=0;i<part.geometry.attributes.position.count;i++){
+        part.getVertexPosition(i,point);
+        point.applyMatrix4(part.matrixWorld).applyMatrix4(local);
+        limit=Math.max(limit,sign*point.y);
+      }
+      return sign*limit;
+    }
+    return edge("tripo_part_7",-1)-edge("PerfectTie",1);
+  }
+  return {ready,renderAt,checkTie,render(shot,t){
     const duration=principleBeats.find(b=>b.id===shot.id).duration;
     renderAt(shot.startSec+Math.min(t,duration-.00001),shot,t);
   },dispose(){
