@@ -22,7 +22,7 @@ function build({world,own,group,box,cast,pass,signal}){
   if(pass===1)box(scanner,0,.87,0,.88,.64,.22,amber);
   if(pass===1)box(scanner,0,1.54,-.18,.83,.65,.08,steel);
   const roll=group(truck);
-  const props=pass>1?roadProps({world,truck,scanner,lanes:group(world,0,0,20),own,group,box,cast,pass}):null;
+  const props=pass>1?roadProps({world,truck,scanner,own,group,box,cast,pass}):null;
   if(pass>1){
     const c=document.createElement("canvas");c.width=c.height=128;
     const g=c.getContext("2d"),shade=g.createRadialGradient(64,64,3,64,64,64);
@@ -44,12 +44,14 @@ function build({world,own,group,box,cast,pass,signal}){
     roll.add(can);
   });
   if(pass===1)box(roll,0,0,0,1,1,1,0xe52218,own(new T.CylinderGeometry(canRadius,canRadius,.34,24))).rotation.x=Math.PI/2;
-  const lanes=group(world,0,0,20);
-  if(pass===1)for(let i=-1;i<=1;i++)box(lanes,i*2.4,.5,0,1,1,3,steel);
+  if(pass===1){
+    for(const side of [-1,1])box(truck,side*3.01,1.76,1.62,.33,3.54,.32,steel);
+    box(truck,0,3.51,1.63,6.32,.45,.31,steel);
+  }
   return {ready,
     poses:s=>({
-      player:[-1.31,-2.57,Math.PI,0],karen:[1.34,-2.57,Math.PI,0],
-      wayne:[1.52,0,Math.PI-.08,s.check],kevin:[-1.48,s.z,Math.PI,s.duck+.028*s.rattle],
+      player:[-1.31,-2.57,Math.PI,0],karen:[1.34,-2.89,Math.PI,0],
+      wayne:[1.57,-.47,Math.PI,s.check],kevin:[-1.48,s.z,Math.PI,s.duck+.028*s.rattle],
     }),
     acting:(id,s)=>({travel:id==="kevin"?-s.enter:0,glance:id==="wayne"?s.eyes:id==="kevin"?s.sway*3:0}),
     pose(s,rim){

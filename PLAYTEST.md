@@ -320,7 +320,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ## H · Campaign
 
-**On the Road.** Start Match 3. Check that the soup can reads clearly with sound off. Watch the 46 to 47 count, Wayne’s check mark and Kevin’s reaction. Listen for the chirp at the checkout cut. Check the short retry and replay from Cinematics after a finish. Confirm progress stays unchanged on replay.
+**On the Road.** Start Match 3. Check that the soup can reads clearly with sound off. Watch the 46 to 47 count, Wayne’s check mark and Kevin’s reaction. Check that the can touches Wayne’s tire and rolls back. Listen for the latch as the tomato shutter closes. Check the short retry and replay from Cinematics after a finish. Confirm progress stays unchanged on replay.
 
 **Employee of the Month.** Start Match 2 from the punch clock. Check the player reaction, the rotating striped sleeve against Dennis, Wayne’s look at “Thursday” and the award title under the glass. Check the short retry and full replay with reduced motion.
 

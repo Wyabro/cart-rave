@@ -10,7 +10,7 @@ export function focusMark(scene,s){
     if(t<2.54)return [2.44,.91,4];
     if(t<4)return [2.6+.44*s.enter,1.25,4];
     if(t<5.87)return [.89,.34,5];
-    if(t<7.21)return [1.43,.42,5];
+    if(t<7.01)return [Math.hypot(s.camera[0]-s.canX,s.camera[2]),.4,5];
     if(t<8.8)return [1.76,.43,4.2];
     return [2.14,.98,4];
   }

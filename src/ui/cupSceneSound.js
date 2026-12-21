@@ -115,7 +115,7 @@ export function createCupSceneSound() {
         }
         if(id==="scan"){
           chirp(0);fx(.18,107,.125,.126,49);scrape(.18,.113,.151,.52);
-          fx(.57,495,.164,.09,318);fx(.604,164,.126,.084,91);
+          fx(.54,94,.126,.158,48);fx(.545,537,.218,.102,382);scrape(.57,.31,.086,.85);
         }
         if(id==="signed"){
           scrape(.08,.14,.18,.4);scrape(.21,.22,.21,.45);fx(.35,212,.114,.058,119);
@@ -124,13 +124,9 @@ export function createCupSceneSound() {
         if(id==="dispatch"){
           scrape(0,.69,.216,.86);
           fx(.66,153,.24,.21,42);
-          // Repeat the scan on the first beat of the checkout insert.
-          chirp(.75);
-          for(const [i,hz] of [98,196,247,294].entries()){
-            const at=.75+i*.167;
-            if(at>=offset)note(hz,.238,.12,at-offset,hz,true);
-          }
-          fx(.75,151,.29,.2,42);fx(1.25,139,.19,.18,45);
+          // The latch catches, then the engine turns over.
+          fx(.735,814,.1,.085,390);fx(.78,236,.158,.115,83);
+          fx(.91,47,.58,.126,88);fx(1.01,94,.47,.047,176);
         }
         return;
       }

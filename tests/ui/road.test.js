@@ -10,7 +10,7 @@ vi.mock("howler",()=>({Howler:{ctx:{state:"running",decodeAudioData:async durati
 
 it.each([true,false])("seeks each cut and the reveal in reverse, steady %s",steady=>{
   const stage=directRoad(steady);
-  const times=[0,1.32,2.54,4,4.63,5,5.87,7.21,7.5,7.66,8.8,9,9.87,11.23,11.5,12.25,13];
+  const times=[0,1.32,2.54,4,4.63,5,5.87,7.01,7.5,7.66,8.04,8.53,8.8,9,9.87,11.23,11.5,12.25,13];
   const states=times.map(stage.renderAt);
   for(const state of states.reverse()){
     const fresh=directRoad(steady);
@@ -27,13 +27,21 @@ it("rolls one can through the reader before Wayne signs off",()=>{
   expect(at(4.63)).toMatchObject({canX:-1.48,z:0});
   expect(at(4.63).tip).toBeLessThan(0);
   let x=-1.48;
-  for(let i=138;i<=243;i++){
+  for(let i=138;i<=241;i++){
     const pose=at(i/30);
     expect(pose.canX).toBeGreaterThanOrEqual(x);
     expect(pose.spin*.1325).toBeCloseTo(-(pose.canX+1.48),6);
     x=pose.canX;
   }
-  expect(x).toBeCloseTo(.305);
+  expect(at(8.04).canX+.1325).toBeCloseTo(.711,5);
+  for(let i=242;i<=258;i++){
+    const pose=at(i/30);
+    expect(pose.canX).toBeLessThanOrEqual(at((i-1)/30).canX);
+    expect(pose.spin*.1325).toBeCloseTo(-(pose.canX+1.48),6);
+  }
+  expect(at(8.53).canX).toBeCloseTo(.4845,5);
+  expect(at(13).canX).toBe(at(8.53).canX);
+  expect(at(13).camera).toEqual(at(11.23).camera);
   expect(at(7.5)).toMatchObject({canX:0,tally:46});
   expect(at(7.66)).toMatchObject({tally:47,tick:0});
   expect(at(9.41).tick).toBe(1);

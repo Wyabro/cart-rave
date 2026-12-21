@@ -10,6 +10,9 @@ export const roadBeats=[
 ];
 
 export const canRadius=.1325;
+// Wayne’s inner front tire starts at x=.711 in truck space.
+const impactX=.711-canRadius;
+export const restX=impactX-.094;
 export function directRoad(steady=false){
   const timeline=gsap.timeline({paused:true});
   const c={door:0,enter:0,tip:0,roll:0,flip:0,tick:0,eyes:0,duck:0,check:0,rattle:0,sway:0};
@@ -37,20 +40,20 @@ export function directRoad(steady=false){
     timeline.totalTime(t,true);
     const {_gsap,...pose}=/** @type {typeof c & {_gsap?:unknown}} */(c);
     const b=roadBeats.findLast(b=>b.startSec<=t);
-    const tail=Math.max(0,Math.min(1,(t-7.5)/.57));
-    const canX=-1.48+c.roll+.305*(1-(1-tail)**2);
+    const tail=Math.max(0,Math.min(1,(t-7.5)/.54));
+    const recoil=Math.max(0,Math.min(1,(t-8.04)/.49));
+    const canX=-1.48+c.roll+impactX*tail-(impactX-restX)*(1-(1-recoil)**2);
     const z=3.7-c.enter,follow=steady?0:c.enter;
-    let camera=[2.01,2.03,8.81,0,1.56,1.22,34];
+    let camera=[2.23,2.2,9.43,0,1.68,1.34,34];
     if(t>=1.32)camera=[.23,1.6,3.11,1.06,1.22,.26,42];
     if(t>=2.54)camera=[-.59,1.87,5.96-.56*follow,-1.46,1.36,z,36];
     if(t>=4)camera=[.45,3.95,6.19,0,.88,-.85,37];
     if(t>=5)camera=[-.405,.327,.069,-1.35,.224,0,34];
-    if(t>=5.87)camera=[-.08+(steady?0:.33*c.roll),.25,1.23,-.93+(steady?.22:.46*c.roll),.23,0,33];
-    if(t>=7.21)camera=[-.24,.67,1.87,.03,.582,0,43];
+    if(t>=5.87)camera=[.03,.274,steady?.72:.34+.59*c.roll,steady?-.79:canX+.1,.172,0,37];
+    if(t>=7.01)camera=[.04,.55,1.92,.234,.563,0,42];
     if(t>=8.8)camera=[.26,1.55,3.15,.72,1.43,.12,37];
     if(t>=9.87)camera=[-1.07,1.46,2.82,-1.48,1.24,0,32];
-    if(t>=11.23)camera=[0,1.62,7.79,0,1.43,1.52,32];
-    if(t>=12.25)camera=[0,2.13,26-(steady?0:.78*(t-12.25)),0,1.46,20,39];
+    if(t>=11.23)camera=[1.04,1.69,9.77,0,1.7,1.52,32];
     return {...pose,t,id:b.id,elapsed:t-b.startSec,z,canX,spin:-(canX+1.48)/canRadius,
       tally:t<7.66?46:47,camera,light:0,sip:0};
   }

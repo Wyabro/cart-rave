@@ -146,9 +146,9 @@ See `.diag-captures/lens-study/<width>/timings.json` for the local measurements 
 
 > **Wayne** “I had forty-seven cans of soup when I started this shift.”
 
-**04–09 s.** The truck tips as the last cart boards. One can rolls out from under Kevin. Wayne's scanner chirps as the can passes. His tally flips from 46 to 47.
+**04–09 s.** The truck tips as the last cart boards. One can rolls out from under Kevin. Wayne's scanner chirps as the can passes. His tally flips from 46 to 47. The can taps Wayne’s front tire and rolls back.
 
-**09–13 s.** Wayne ticks the last box. Kevin tries to look relieved and innocent at the same time. The door closes on them. Match the scanner chirp to the first beat of Cart Rave. Open on the checkout lanes.
+**09–13 s.** Wayne ticks the last box. Kevin tries to look relieved and innocent at the same time. The door closes on them. Hold on the painted tomato as the latch clicks and the engine starts.
 
 ### Scene 5 local cut
 
@@ -165,9 +165,15 @@ The first trip to Match 3 plays the 13-second truck scene. Retries keep the 1.6-
 | 07 | Checked entry, three skips, resume, context loss and completion. Checked Cinematics playback and return. |
 | 08 | Mixed temporary Wayne dialogue and effects. Exported three 390-frame cuts at 1280×720. Reviewed sampled frames and audio. |
 
-The can crosses the reader at 7.50 s. The number changes at 7.66 s and Wayne checks Kevin off after 9 s. The shutter closes before the checkout insert at 12.25 s. A second chirp lands on a short music cue within the cut. Arena music starts separately.
+#### Scene 5 revision 2
 
-Local evidence lives in `.diag-captures/cine-ch1-s5-on-the-road/pass-01/` through `pass-08/`. Use `node scripts/expression.mjs 8 --road` for delivery and `node scripts/check-opening-continuity.mjs --road` for campaign checks.
+1. **Blockout.** Remove the stop and checkout set. Place Wayne’s front wheel in the roll path.
+2. **Forms.** Fit the shutter between two cast channels. Add lamp housings, handles and a bottom seal.
+3. **Detail.** Add slat fasteners, lamp lenses, grip sleeves, a recessed latch and a reinforced dock surround.
+4. **Paint.** Map a single winged tomato across the moving slats. Add hazard stripes, reflectors and running lights.
+5. **Final.** Follow the can between the wheels. It crosses the reader at 7.50 s, the count flips at 7.66 s and the can hits the tire at 8.04 s. It rolls back until 8.53 s. Hold the rear view from 11.23 s through the latch and engine cues. Keep the checkout lanes in gameplay.
+
+Local evidence lives in `.diag-captures/cine-ch1-s5-on-the-road/revision-2/pass-01/` through `pass-08/`. Use `node scripts/expression.mjs 8 --road` for delivery and `node scripts/check-opening-continuity.mjs --road` for campaign checks.
 
 ### Identity Theft
 

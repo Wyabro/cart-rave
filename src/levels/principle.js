@@ -44,7 +44,7 @@ export function createBayScene(canvas,context,pass,scene=null){
   const kit={world,own,group,box,cast,pass,signal:abort.signal,award:!!scene};
   const bay=road?scene.build(kit):buildProduceBay(kit);
   const staging=road?bay:scene?.build(kit);
-  const mug=group(cast.wayne.body,.876,-.125,-1.045);
+  const mug=group(cast.wayne.body,road?.746:.876,-.125,-1.045);
   const {coffee,straw}=buildMug(mug,own,box,group);
   coffee.visible=false;
   const sticker=mug.children.find(o=>o.material?.map);
