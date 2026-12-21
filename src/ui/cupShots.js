@@ -1,3 +1,4 @@
+import {principleBeats,principleLines} from "./principleShots.js";
 import { beats, lines } from "./expressionShots.js";
 import { openingTimeline } from "./cupOpeningShots.js";
 import { cupPlayerName } from "../progression/cupPlayerName.js";
@@ -7,6 +8,7 @@ import { buildElevatorTimeline, ELEVATOR_DIALOGUE } from "./cupElevatorShots.js"
 // standings or decides the next destination. All durations are in seconds.
 export const cupLines = {
   ...lines,
+  ...principleLines,
   VHS_001: "Here at Cart Clash, our employees aren't just equipment. They're family!",
   VHS_002: "And like any family, we occasionally need to replace members.",
   VHS_003: "Scheduled for recycling? Good news! Win the Cart Clash Cup and earn permanent exemption!",
@@ -32,6 +34,7 @@ const shot = (id, duration, title = "", line = "", at = .35) => ({ id, duration,
 export function cupShots(scene, context) {
   const { retry, levelId, complaints, imitation, losses, phase = 1, rank } = context;
   switch (scene) {
+    case "principle": return principleBeats.map(b=>({...b,pictureDuration:b.duration}));
     case "expression": return beats.map(b=>({
       ...shot(b.id,b.duration,"",b.lineId,b.lineAt), startSec:b.startSec, expression:true,
     }));

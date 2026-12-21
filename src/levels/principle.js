@@ -1,0 +1,137 @@
+import * as T from "three";
+import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
+import {looks} from "../ui/cupLooks.js";
+import {directPrinciple,principleBeats} from "../ui/principleShots.js";
+import {dress} from "./expressionCast.js";
+import {buildMug} from "./expressionMug.js";
+import {footprint} from "../ui/cupOpeningShots.js";
+import {buildProduceBay} from "./produceBay.js";
+
+export function createPrinciple(canvas,context={},pass=8){
+  const renderer=new T.WebGLRenderer({canvas,antialias:true});
+  const world=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.04,50);
+  const abort=new AbortController(),resources=new Set();
+  function own(obj){resources.add(obj);return obj;}
+  const cube=own(new T.BoxGeometry());
+  function group(parent,x=0,y=0,z=0){
+    const o=new T.Group();
+    o.position.set(x,y,z);parent.add(o);return o;
+  }
+  function box(parent,x,y,z,w,h,d,color,geo=cube){
+    const m=new T.Mesh(geo,own(new T.MeshStandardMaterial({color})));
+    m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m;
+  }
+  const motion=directPrinciple(context.steady||context.reducedMotion);
+  const cast={},outfits=looks(context.imitation);
+  for(const [id,look] of Object.entries(outfits)){
+    const base=group(world),body=group(base,0,1);
+    cast[id]={base,body};
+    if(pass===1){
+      box(body,0,.28,.057,footprint.width,footprint.height-.56,2.073,look.hex);
+      for(const x of [-.733,.733])for(const z of [-.568,.53])box(base,x,.316,z,.23,.632,.632,0xffffff);
+      const arrow=own(new T.ArrowHelper(new T.Vector3(0,0,-1),new T.Vector3(0,1,0),1.8,0xffff00));
+      body.add(arrow);
+    }
+  }
+  if(pass>1){
+    box(cast.gary.base,0,.52,-.946,1.52,.13,.068,0xc4a362);
+  }
+  const bay=buildProduceBay({world,own,group,box,cast,pass});
+  const mug=group(cast.wayne.body,.876,-.125,-1.045);
+  const {coffee,straw}=buildMug(mug,own,box,group);
+  coffee.visible=false;
+  const sticker=mug.children.find(o=>o.material?.map);
+  if(sticker)sticker.rotation.y=.49;
+  world.background=new T.Color(0x182137);
+  if(pass===2||pass===3)world.overrideMaterial=own(new T.MeshStandardMaterial({color:0x8a8a8a}));
+  const fill=new T.HemisphereLight(0xffffff,0x363149,pass<3?4.4:1.56);
+  world.add(fill);
+  const rim=new T.PointLight(0x95eeff,0,9);
+  rim.position.set(-6.4,2.3,1.34);world.add(rim);
+  if(pass>=3){
+    const key=new T.DirectionalLight(0xffe6b7,2.1);
+    key.position.set(4,8,5);world.add(key);
+    renderer.shadowMap.enabled=key.castShadow=true;
+    renderer.shadowMap.type=T.PCFShadowMap;
+    key.shadow.mapSize.set(2048,2048);
+    Object.assign(key.shadow.camera,{left:-9,right:9,bottom:-9,top:9,far:30});
+    key.shadow.normalBias=.009;own(key.shadow);
+    const lamp=new T.PointLight(0xffcc85,17,8);
+    lamp.position.set(.8,3.6,-2);world.add(lamp);
+  }
+  if(pass>=5){
+    const room=new RoomEnvironment(),gen=new T.PMREMGenerator(renderer);
+    world.environment=own(gen.fromScene(room,.05)).texture;
+    room.dispose();gen.dispose();world.environmentIntensity=.23;
+    world.fog=new T.Fog(0x423448,7,25);
+  }
+  const ready=pass===1?Promise.resolve():Promise.all(Object.entries(cast).map(([id,a])=>
+    dress(id,a,outfits[id],context,abort.signal))).then(()=>{
+      if(abort.signal.aborted)return;
+      for(const pivot of cast.gary.wheels){
+        const bounds=new T.Box3().setFromObject(pivot,true);
+        const center=bounds.getCenter(new T.Vector3());
+        for(const side of [-1,1]){
+          const tire=group(cast.gary.base,side<0?bounds.min.x:bounds.max.x,center.y,center.z);
+          tire.rotation.y=side*Math.PI/2;
+          box(tire,0,0,0,1,1,1,0xfff6df,own(new T.TorusGeometry(.202,.046,12,48)));
+          box(tire,0,0,.017,1,1,1,0xffbd52,own(new T.TorusGeometry(.15,.013,8,48)));
+        }
+      }
+      const tie=cast.gary.body.getObjectByName("PerfectTie");
+      if(tie){tie.position.set(0,-1.218,-1.31);tie.scale.y=.53;}
+      world.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true;});
+    });
+  function renderAt(t,shot=null,elapsed=0){
+    const s=motion.renderAt(t);
+    const poses={
+      gary:[s.x,0,-Math.PI/2,s.pride+s.down],
+      kevin:[-1.98,-3.22,-2.66,s.ask],wayne:[.74,-3.22,2.88,s.nod],
+      karen:[-4.71,3.05,.18,0],player:[-2.23,3.2,-.51-s.player,0],
+    };
+    const samples=shot?.voice?.getChannelData(0);
+    let energy=0;
+    if(samples){
+      const center=Math.round(elapsed*shot.voice.sampleRate);
+      for(let i=-2400;i<2400;i+=6)energy+=(samples[center+i]??0)**2*(1-Math.abs(i)/2400);
+    }
+    for(const [id,[x,z,yaw,pitch]] of Object.entries(poses)){
+      const actor=cast[id];
+      actor.base.position.set(x,0,z);actor.base.rotation.y=yaw;
+      actor.body.rotation.x=-pitch;
+      actor.base.visible=!(id==="gary"&&(s.id==="dennis"||s.t>=17.55&&s.t<18.32));
+      actor.apply?.({travel:id==="gary"?x+6.55:0,glance:id==="gary"?s.eyes:id==="kevin"?s.look:0},
+        shot?.line?.split("_")[1]===id.toUpperCase()?Math.min(1,.45*Math.sqrt(energy)):0);
+    }
+    straw.rotation.z=.08*s.sip;
+    rim.intensity=pass>=3?25*s.light:0;
+    bay.pose(s);
+    const [x,y,z,a,b,d,fov]=s.camera;
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
+    camera.aspect=w/h;
+    camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
+    camera.updateProjectionMatrix();camera.position.set(x,y,z);camera.lookAt(a,b,d);
+    renderer.render(world,camera);
+    let clearance=Infinity;
+    if(pass===6){
+      const bounds=new T.Box3();
+      world.traverseVisible(o=>{
+        if(!(o instanceof T.Mesh))return;
+        if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+        bounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        clearance=Math.min(clearance,bounds.distanceToPoint(camera.position));
+      });
+    }
+    return {...s,poses,clearance,aspect:camera.aspect,fov:camera.fov,lightPower:rim.intensity};
+  }
+  return {ready,renderAt,render(shot,t){
+    const duration=principleBeats.find(b=>b.id===shot.id).duration;
+    renderAt(shot.startSec+Math.min(t,duration-.00001),shot,t);
+  },dispose(){
+    abort.abort();motion.dispose();
+    for(const a of Object.values(cast))a.dispose?.();
+    for(const r of resources)r.dispose();
+    renderer.dispose();
+  }};
+}

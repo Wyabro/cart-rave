@@ -7,13 +7,14 @@ import { publicUrl } from "../utils/publicUrl.js";
 export async function prepareCupVoices(shots, signal) {
   const ctx = Howler.ctx;
   if (!ctx || ctx.state === "closed") return;
-  const score = shots.some(shot => shot.tape != null)
-    ? fetch(publicUrl("sounds/cup/orientation-score.opus"), { signal }).then(async response => {
+  const fanfare=shots[0]?.principle;
+  const score = fanfare || shots.some(shot => shot.tape != null)
+    ? fetch(publicUrl(fanfare?"sounds/cup/PP03-fanfare.opus":"sounds/cup/orientation-score.opus"), { signal }).then(async response => {
       if (!response.ok) throw Error(String(response.status));
       const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-      if (!signal.aborted) for (const shot of shots) if (shot.tape != null) shot.score = buffer;
+      if (!signal.aborted) for (const shot of shots) if (fanfare || shot.tape != null) shot.score = buffer;
     }).catch(error => {
-      if (!signal.aborted) console.warn("[Shift Cups] Missing VHS score", error);
+      if (!signal.aborted) console.warn("[Shift Cups] Missing scene score", error);
     }) : null;
   await Promise.all([score, ...shots.map(async shot => {
     if (!shot.line) return;
@@ -73,10 +74,11 @@ export function createCupSceneSound() {
     cue(id, offset = 0, shot = null) {
       if (ctx.state !== "running") return;
       const picture = shot?.pictureDuration ?? shot?.duration;
-      if (shot?.score && offset < picture && shot.tape + offset < shot.score.duration) {
+      const musicAt=shot?.principle?shot.startSec:shot?.tape;
+      if (shot?.score && offset < picture && musicAt + offset < shot.score.duration) {
         const source = ctx.createBufferSource();
         source.buffer = shot.score;
-        play(source, groups.music, ctx.currentTime, shot.tape + offset);
+        play(source, groups.music, ctx.currentTime, musicAt + offset);
         source.stop(ctx.currentTime + picture - offset);
       }
       const fx = (at, hz, duration, level, end = hz) => {
@@ -96,6 +98,17 @@ export function createCupSceneSound() {
         }
         play(source,groups.sfx,ctx.currentTime+Math.max(0,at-offset),Math.max(0,offset-at));
       };
+      if (shot?.principle) {
+        if(id==="whitewalls"){scrape(0,1.44,.22,.91);fx(.54,114,.18,.13,40);}
+        if(id==="retirement")scrape(.33,.47,.086,.55);
+        if(id==="thisWeek")scrape(.12,.79,.105,.93);
+        if(id==="unspecified"){
+          scrape(1.31,.48,.085,.8);
+          for(let i=0;i<5;i++)fx(1.34+i*.063,198+36*i,.073,.111,592-i*43);
+        }
+        if(id==="apology"){fx(.39,196,.094,.08,89);fx(.53,658,.29,.112,1473);}
+        return;
+      }
       if (shot?.expression) {
         // The refrigerator runs through the silent welcome. Resume at the same phase.
         const hum=ctx.createBufferSource();

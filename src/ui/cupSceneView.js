@@ -1,3 +1,4 @@
+import {createPrinciple} from "../levels/principle.js";
 import { gsap } from "gsap";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import * as T from "three";
@@ -102,6 +103,7 @@ function makeActor(scene, id, cart, look, context, phase, spot) {
 }
 
 export function createCupSceneView(canvas, scene, context) {
+  if(scene==="principle")return createPrinciple(canvas,context);
   if(scene==="expression")return createExpression(canvas,context);
   if(scene==="opening")return createOpeningStage(canvas,context);
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });

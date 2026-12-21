@@ -6,7 +6,9 @@
 
 **Break room.** Use the [five Scene 2 takes](produce-problems-break-room.md#recording-cues) for Karen and Kevin. Keep the old prototype takes separate. The local cut uses Microsoft Zira Desktop for BR_KAREN_01, BR_KAREN_02 and BR_KAREN_03. It uses Microsoft David Desktop for BR_KEVIN_01 and BR_KEVIN_02. Replace all five temporary Opus files before release. The refrigerator, straw, pages and suspension use synthesized sound.
 
-**Match 1 through the chapter ending.** See the [screenplay recording sheet](produce-problems-screenplay.md#recording-sheet) for proposed takes and returning lines.
+**Match 1.** The six PP03 takes use temporary Microsoft David Desktop speech with separate pitch and timing for Kevin, Wayne and Gary. Replace them before release. Generate the temporary original score with `node scripts/cine/principle-score.mjs`. The fanfare stops at 14.65 seconds. Keep the display squeak for the later callback.
+
+**Match 2 through the chapter ending.** See the [screenplay recording sheet](produce-problems-screenplay.md#recording-sheet) for proposed takes and returning lines.
 
 **Local prototype. Every voice and music cue below is temporary.** The 19 spoken takes use offline Windows System.Speech with Microsoft Zira Desktop. FFmpeg changed the pitch and timing for each character. These takes serve internal timing tests. Replace them before release. Wyatt supplies the performances and processed voices. Keep a separate record of the rights and credits for the final audio.
 

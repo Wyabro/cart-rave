@@ -17,6 +17,7 @@ export async function dress(id,actor,look,context,signal){
     actor.base.attach(c.swivelPivot);
     return {c,home:c.swivelPivot.quaternion.clone()};
   });
+  actor.wheels=wheels.map(({c})=>c.rollPivot).filter(Boolean);
   const face={mesh,fallEntryTimeMs:null};
   const visor=rig.group.getObjectByName("CupEyewear")??mesh.getObjectByName("SunglassesVisor");
   // Translate in cart space. GLTF visors have their own local axes and rest rotation.
@@ -31,12 +32,12 @@ export async function dress(id,actor,look,context,signal){
   actor.apply=(s,talk)=>{
     const kevin=id==="kevin",player=id==="player";
     // Kevin reverses into the space. Opposite wheels roll in opposite directions on a pivot.
-    const travel=kevin?s.run-2*Math.max(0,s.run-2.46)-Math.max(0,s.side-1.8)
-      :player?s.entry+6.1:0;
-    const turn=kevin?s.yaw-1.57:player?s.look:id==="karen"?actor.base.rotation.y+1.65:0;
+    const travel=s.travel??(kevin?s.run-2*Math.max(0,s.run-2.46)-Math.max(0,s.side-1.8)
+      :player?s.entry+6.1:0);
+    const turn=s.travel!=null?0:kevin?s.yaw-1.57:player?s.look:id==="karen"?actor.base.rotation.y+1.65:0;
     for(const {c,home} of wheels){
       c.swivelPivot.quaternion.copy(home);
-      if(c.axle==="front")c.swivelPivot.rotateOnWorldAxis(axis,kevin?s.steer:player?s.look:0);
+      if(c.axle==="front")c.swivelPivot.rotateOnWorldAxis(axis,s.travel!=null?0:kevin?s.steer:player?s.look:0);
       const distance=travel+turn*c.swivelPivot.position.x;
       if(c.rollPivot)c.rollPivot.rotation[c.wheelRollAxis]=-distance/.316;
     }
@@ -46,7 +47,7 @@ export async function dress(id,actor,look,context,signal){
     updateCartFace(face,1,true);
     updateCartFace(face,1+104*talk,true);
     if(visor){
-      const glance=kevin?s.eyes:id==="wayne"?-s.wayne:0;
+      const glance=s.glance??(kevin?s.eyes:id==="wayne"?-s.wayne:0);
       visor.position.x=rest.x;
       visor.position.z=rest.z;
       visor.position.addScaledVector(lateral,glance*.24);

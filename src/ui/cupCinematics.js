@@ -13,9 +13,13 @@ export function cupCinematics(model) {
   const rank = model.rows.findIndex(row => row.id === "player") + 1;
   model.matches.forEach(({ place, arena, mode }, index) => {
     if (!place) return;
+    if(index===0){
+      add("principle","The Third Principle","Match 1 · "+mode,{},"travel-0");
+      return;
+    }
     const { levelId } = PRODUCE_PROBLEMS[index];
     const title = levelId === "rooftop" ? "Freight Elevator" : arena;
-    add("travel", title, `Match ${index + 1} · ${mode}`, { levelId, rank: index ? rank : 0 }, `travel-${index}`);
+    add("travel", title, `Match ${index + 1} · ${mode}`, { levelId, rank }, `travel-${index}`);
   });
   if (model.history?.kevin >= 2) add("identity", "Identity Theft", "Kevin");
   const boss = model.gary;

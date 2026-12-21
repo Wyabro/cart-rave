@@ -10,7 +10,7 @@ export async function exportCut(p,dir){
     const {cupShots,cupLines}=await import("/src/ui/cupShots.js");
     await import("/src/ui/styles/tokens.css");
     await import("/src/ui/styles/cupScene.css");
-    window.shots=cupShots("expression",{});
+    window.shots=cupShots(scene,{});
     window.lines=cupLines;
     const ctx=Howler.ctx=new OfflineAudioContext(1,48000*20,48000);
     Howler.masterGain=ctx.createGain();Howler.masterGain.connect(ctx.destination);
@@ -30,7 +30,7 @@ export async function exportCut(p,dir){
     let s="";
     for(let i=0;i<samples.length;i+=8192)s+=String.fromCharCode(...samples.subarray(i,i+8192));
     const root=document.createElement("div");
-    root.id="cr-cup-scene";root.dataset.scene="expression";
+    root.id="cr-cup-scene";root.dataset.scene=scene;
     root.style.cssText="position:fixed;inset:0;background:transparent";
     root.innerHTML='<p class="cs-words"><b></b><span></span></p>';
     document.body.append(root);
@@ -68,8 +68,7 @@ export async function exportCut(p,dir){
     const muted=name==="muted-gag";
     if(name==="reduced-motion")await p.evaluate(async()=>{
       stage.dispose();
-      const {createExpression}=await import("/src/levels/expression.js");
-      window.stage=createExpression(canvas,{reducedMotion:true,steady:true,flashes:false});
+      window.stage=makeStage(canvas,{reducedMotion:true,steady:true,flashes:false});
       await stage.ready;
     });
     const enc=spawn("ffmpeg",["-loglevel","error","-y","-f","image2pipe","-framerate","30","-i","-",

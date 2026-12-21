@@ -58,6 +58,7 @@
   bottom:1.5%; font-size:clamp(14px,min(2vw,3vh),26px);
 }
 
+#cr-cup-scene[data-scene="principle"] canvas,
 #cr-cup-scene[data-scene="expression"] canvas,
 #cr-cup-scene[data-scene="opening"] canvas { top:0; height:100%; }
 #cr-cup-scene[data-scene="opening"]::after { display:none; }

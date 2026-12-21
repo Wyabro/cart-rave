@@ -1,9 +1,9 @@
 # Produce Problems · Chapter 1 screenplay
 
-**First draft for staging.** Scene 3 combines Wyatt’s four choices. Keep Wayne’s retirement exchange and Gary’s apology to Dennis. Later scenes use the [workshop decisions](shift-cups-story.md#1--produce-problems). New lines and camera directions are proposals. The game still uses its prototype scenes.
+**First draft for staging.** Scene 3 combines Wyatt’s four choices. Keep Wayne’s retirement exchange and Gary’s apology to Dennis. Later scenes use the [workshop decisions](shift-cups-story.md#1--produce-problems). New lines and camera directions are proposals. The first three scenes and the freight elevator have playable cuts.
 
 1. [Another Day at Work](produce-problems-opening.md) · 75 s. The brochure, training tape, recycling notice and registration.
-2. [Personal Expression](produce-problems-break-room.md) · 20 s. Karen inspects the doorway while Kevin steals the player's color and Wayne finishes his coffee.
+2. [Personal Expression](produce-problems-break-room.md) · 20 s. Karen inspects the doorway while Kevin already has the player's color and Wayne finishes his coffee.
 3. [The Third Principle](#scene-3--the-third-principle) · Match 1. Wayne, Gary and Dennis.
 4. [Employee of the Month](#scene-4--employee-of-the-month) · Match 2. Gary delivers a performance review.
 5. [On the Road](#scene-5--on-the-road) · Match 3. Wayne checks the passenger list. [Identity Theft](#identity-theft) follows its actual award.
@@ -48,6 +48,25 @@ On “And,” his eyes shift a fraction to the left. The conductor cuts off the 
 Stay on Gary checking that Dennis is comfortable. Cut straight to the arena reveal. Nobody learns the third principle.
 
 **Acting check.** The player's gaze should lead the audience from Gary to Dennis. No hands. Dennis moves only when the tray moves. Use the same sticker, shelf position and angle for the empty space in Scene 8. With reduced motion, cut from the wheels to the badge instead of moving the camera up the cart.
+
+### Scene 3 local cut
+
+CH1-S3 · ch1-s3-the-third-principle. The first Classic trip to The Storerooms plays this scene while the arena loads. The Solo ready hook waits for the scene to finish or release. A retry keeps the short arrival. A completed Match 1 unlocks the full scene in Cinematics. No separate save flag.
+
+Codex self-review used `node scripts/expression.mjs 8 --principle` at 1280×720 and 30 fps. Replace 8 with a pass number and add a time to seek a frame. Evidence is under `.diag-captures/cine-ch1-s3-the-third-principle/`.
+
+| Pass | Evidence |
+|---|---|
+| 01 | Cart footprints and six reverse seeks. Gary enters from x −6.55. |
+| 02 | Silent clay at 8 fps. Cut past Gary to preserve Wayne’s reply. |
+| 03 | Warm key, cold shutter light, overhead fill and contact shadows. |
+| 04 | Five wardrobe and imitation variants at 1080p. Retain the empty mug. |
+| 05 | Environment reflections, fog from 7 to 25 and steady alternatives. |
+| 06 | Minimum camera clearance 0.137 across 601 times. Six subtitles at three viewport sizes. |
+| 07 | Run `node scripts/check-opening-continuity.mjs --principle`. Match 1 reached the arena reveal. Full replay, three skips, simulated visibility change and graphics context loss restored the selection and preserved the save. |
+| 08 | Six temporary voices and a synthesized fanfare. Three 600-frame cuts. Review independent of the author and Wyatt’s approval remain open. |
+
+For Scene 8 use the fifth place from negative Z. The tray origin is (2.24, 0, 0). Dennis sits at local (0, 1.04, 0.47) with an initial lean of −0.16 radians. The spring starts to compress when Gary reaches x 0.27. The tray moves 0.04 before the check.
 
 ## Scene 4 · Employee of the Month
 
