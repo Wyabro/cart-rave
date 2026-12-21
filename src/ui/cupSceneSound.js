@@ -99,6 +99,28 @@ export function createCupSceneSound() {
         }
         play(source,groups.sfx,ctx.currentTime+Math.max(0,at-offset),Math.max(0,offset-at));
       };
+      if (shot?.refreshments) {
+        if(id==="policy"){
+          fx(0,880,.41,.08);fx(.14,659,.39,.064);
+          scrape(0,.86,.17,.89);fx(.81,118,.15,.08,42);
+        }
+        if(id==="service"){
+          scrape(.74,2.03,.18,.92);
+          for(const at of [1.17,1.6,1.95,2.24,2.5]){
+            fx(at,138,.085,.062,55);scrape(at,.09,.071,.52);
+          }
+        }
+        if(id==="empty")fx(.035,432,.24,.052,256);
+        if(id==="temptation"){
+          fx(.4,704,.095,.053,864);
+          fx(1.66,1046,.67,.062);fx(1.73,1568,.61,.035);
+        }
+        if(id==="blue"){
+          scrape(.09,1.34,.11,.85);
+          fx(.49,432,.41,.071,731);fx(.9,731,.51,.082,432);
+        }
+        return;
+      }
       if (shot?.road) {
         const chirp=at=>{fx(at,988,.107,.13,1319);fx(at+.077,1568,.132,.077,1568);};
         if(id==="manifest"){

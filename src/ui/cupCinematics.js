@@ -25,6 +25,10 @@ export function cupCinematics(model) {
       add("road","On the Road","Match 3 · "+mode,{},"travel-2");
       return;
     }
+    if(index===4){
+      add("refreshments","Staff Refreshments","Match 5 · "+mode,{},"travel-4");
+      return;
+    }
     const { levelId } = PRODUCE_PROBLEMS[index];
     const title = levelId === "rooftop" ? "Freight Elevator" : arena;
     add("travel", title, `Match ${index + 1} · ${mode}`, { levelId, rank }, `travel-${index}`);

@@ -51,7 +51,7 @@ it("requires a Match 2 finish and keeps Match 5 separate",()=>{
   model.matches.push({place:2},{place:1},{place:1});
   const entries=cupCinematics(model);
   expect(entries.filter(s=>s.cue==="award").map(s=>s.id)).toEqual(["travel-1"]);
-  expect(entries.at(-1)).toMatchObject({id:"travel-4",cue:"travel"});
+  expect(entries.at(-1)).toMatchObject({id:"travel-4",cue:"refreshments"});
   expect(cupShots("travel",{levelId:"backrooms",retry:true}).map(s=>s.id)).toEqual(["arrival"]);
 });
 

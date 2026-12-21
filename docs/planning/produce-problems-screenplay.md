@@ -248,6 +248,23 @@ The [offscreen rule](../reference/art-direction.md#the-direction) also applies t
 
 **After the result.** If the player finishes outside the top two, return to the standings and individual retries. Keep Dennis on display until qualification. Never repeat the disappearance to explain a retry.
 
+### Scene 7 local cut
+
+The first visit to Match 5 plays Staff Refreshments. A recorded Match 5 result unlocks the full cut as `travel-4` in Cinematics. An individual retry goes straight to the 1.6-second arrival. Keep the produce display intact through the last frame.
+
+| Pass | Self-review |
+|---|---|
+| 01 | Opened the elevator onto Gary and the policy sign. Checked six frames in both directions. |
+| 02 | Attached the coffee tray to Wayne. Checked the eight-cup silhouette and Kevin’s turn in clay. |
+| 03 | Lit the stand and display separately. Reused the freight doors and the Scene 3 produce bay. |
+| 04 | Checked the warning, cup sleeves, Dennis label and five wardrobe variants. |
+| 05 | Pulled focus from the inverted cup to the display. Cut to the Scene 3 angle on Dennis. |
+| 06 | Checked 361 camera positions, five speech levels and three subtitle layouts. |
+| 07 | Checked first entry, full replay, three skips, tab resume and graphics loss. |
+| 08 | Reviewed sampled frames and the temporary mix. Exported three 12-second cuts at 1280×720 and 30 fps. |
+
+Use `node scripts/expression.mjs 8 --refreshments` and `node scripts/check-opening-continuity.mjs --refreshments`. Local captures are in `.diag-captures/cine-ch1-s7-staff-refreshments/pass-01/` through `pass-08/`.
+
 ## Scene 8 · Where’s Dennis?
 
 **24 seconds · First challenge after qualification.** The player can qualify in either position. Let the result change the opening line only.

@@ -1,3 +1,4 @@
+import {refreshmentBeats,refreshmentLines} from "./refreshmentShots.js";
 import {roadBeats,roadLines} from "./roadShots.js";
 import {awardBeats,awardLines} from "./awardShots.js";
 import {principleBeats,principleLines} from "./principleShots.js";
@@ -13,6 +14,7 @@ export const cupLines = {
   ...principleLines,
   ...awardLines,
   ...roadLines,
+  ...refreshmentLines,
   VHS_001: "Here at Cart Clash, our employees aren't just equipment. They're family!",
   VHS_002: "And like any family, we occasionally need to replace members.",
   VHS_003: "Scheduled for recycling? Good news! Win the Cart Clash Cup and earn permanent exemption!",
@@ -38,6 +40,7 @@ const shot = (id, duration, title = "", line = "", at = .35) => ({ id, duration,
 export function cupShots(scene, context) {
   const { retry, levelId, complaints, imitation, losses, phase = 1, rank } = context;
   switch (scene) {
+    case "refreshments": return refreshmentBeats.map(b=>({...b,pictureDuration:b.duration}));
     case "road": return roadBeats.map(b=>({...b,pictureDuration:b.duration}));
     case "award": return awardBeats.map(b=>({...b,pictureDuration:b.duration}));
     case "principle": return principleBeats.map(b=>({...b,pictureDuration:b.duration}));

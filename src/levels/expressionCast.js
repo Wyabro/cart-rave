@@ -40,7 +40,7 @@ export async function dress(id,actor,look,context,signal){
     const turn=s.travel!=null?0:kevin?s.yaw-1.57:player?s.look:id==="karen"?actor.base.rotation.y+1.65:0;
     for(const {c,home} of wheels){
       c.swivelPivot.quaternion.copy(home);
-      if(c.axle==="front")c.swivelPivot.rotateOnWorldAxis(axis,s.travel!=null?0:kevin?s.steer:player?s.look:0);
+      if(c.axle==="front")c.swivelPivot.rotateOnWorldAxis(axis,s.travel!=null?(s.steer??0):kevin?s.steer:player?s.look:0);
       const distance=travel+turn*c.swivelPivot.position.x;
       if(c.rollPivot)c.rollPivot.rotation[c.wheelRollAxis]=-distance/.316;
     }

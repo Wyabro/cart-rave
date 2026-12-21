@@ -1,3 +1,4 @@
+import {createRefreshments} from "../levels/refreshments.js";
 import {createRoad} from "../levels/roadBay.js";
 import {createAward} from "../levels/awardBay.js";
 import {createPrinciple} from "../levels/principle.js";
@@ -105,6 +106,7 @@ function makeActor(scene, id, cart, look, context, phase, spot) {
 
 export function createCupSceneView(canvas, scene, context) {
   if(scene==="travel"&&context.levelId==="rooftop")return createLift(canvas,context);
+  if(scene==="refreshments")return createRefreshments(canvas,context);
   if(scene==="road")return createRoad(canvas,context);
   if(scene==="award")return createAward(canvas,context);
   if(scene==="principle")return createPrinciple(canvas,context);

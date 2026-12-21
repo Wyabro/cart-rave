@@ -16,6 +16,8 @@
 
 **Match 2 through the chapter ending.** See the [screenplay recording sheet](produce-problems-screenplay.md#recording-sheet) for proposed takes and returning lines.
 
+**Match 5.** Keep `PP07_GARY_01` for “Refreshments are provided for qualifying employees.” Replace the temporary Microsoft David Desktop take before release. Start at 0.66 seconds. Leave the cup reveal without dialogue. The elevator bell, wheels, cup cue, Dennis chime and blue light use Web Audio.
+
 **Local prototype. Every voice and music cue below is temporary.** The 19 spoken takes use offline Windows System.Speech with Microsoft Zira Desktop. FFmpeg changed the pitch and timing for each character. These takes serve internal timing tests. Replace them before release. Wyatt supplies the performances and processed voices. Keep a separate record of the rights and credits for the final audio.
 
 ## Record and replace

@@ -5,11 +5,12 @@ import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js"
 import * as T from "three";
 import {cupPlayerName} from "../progression/cupPlayerName.js";
 
-export function buildProduceBay({world,own,group,box,cast,pass,signal,award=false}){
+export function buildProduceBay({world,own,group,box,cast,pass,signal,award=false,refreshments=false}){
   const navy=0x18334a,cream=0xffedb7,gold=0xeaa938,wood=0x986035;
   const floor=box(world,0,-.09,0,22,.18,20,0x59606e);
   floor.receiveShadow=true;
   const shutter=group(world,-5.4);
+  shutter.visible=!refreshments;
   box(shutter,0,1.9,0,.12,3.8,4,0x526578);
   box(world,-3.94,.015,0,2.88,.03,2.13,0xb22c38).receiveShadow=true;
   function principleProps(){
@@ -68,7 +69,7 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
   }
   const props=award?null:principleProps();
   if(award)shutter.position.y=3.56;
-  for(const side of [-1,1]){
+  if(!refreshments)for(const side of [-1,1]){
     box(world,-5.4,2.5,side*4.55,.24,5,5.1,navy);
     box(world,-5.35,1.92,side*2.07,.34,3.84,.19,gold);
   }

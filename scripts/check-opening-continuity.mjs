@@ -5,9 +5,10 @@ import assert from "node:assert/strict";
 const expression=process.argv.includes("--expression");
 const principle=process.argv.includes("--principle");
 const award=process.argv.includes("--award");
+const snacks=process.argv.includes("--refreshments");
 const lift=process.argv.includes("--lift");
 const road=process.argv.includes("--road");
-const dir=lift?".diag-captures/cine-ch1-s6-freight-elevator/revision-2/pass-07/":road?".diag-captures/cine-ch1-s5-on-the-road/revision-2/pass-07/":award?".diag-captures/cine-ch1-s4-employee-of-the-month/revision-2/pass-07/":principle?".diag-captures/cine-ch1-s3-the-third-principle/revision-4/pass-07/":expression?".diag-captures/cine-ch1-s2-personal-expression/revision-4/pass-07/":".diag-captures/cine-ch1-s1-another-day-at-work/focus/pass-08/";
+const dir=snacks?".diag-captures/cine-ch1-s7-staff-refreshments/pass-07/":lift?".diag-captures/cine-ch1-s6-freight-elevator/revision-2/pass-07/":road?".diag-captures/cine-ch1-s5-on-the-road/revision-2/pass-07/":award?".diag-captures/cine-ch1-s4-employee-of-the-month/revision-2/pass-07/":principle?".diag-captures/cine-ch1-s3-the-third-principle/revision-4/pass-07/":expression?".diag-captures/cine-ch1-s2-personal-expression/revision-4/pass-07/":".diag-captures/cine-ch1-s1-another-day-at-work/focus/pass-08/";
 await mkdir(dir,{recursive:true});
 const config={outDir:".diag-captures/opening-gate-preview"};
 await build({build:config,logLevel:"error"});
@@ -34,10 +35,10 @@ async function run(mode){
     await p.goto(url,{waitUntil:"domcontentloaded"});
     await p.waitForFunction(()=>window.__cartRaveBootstrapped&&!document.querySelector("#cr-boot-splash"));
     const enter=async()=>{await p.hover("#cr-solo");await p.focus("#cr-solo");await p.click("#cr-cup-open")};
-    if(principle||award||road||lift){
+    if(principle||award||road||lift||snacks){
       const first=mode==="match";
-      const wins=(first?0:1)+(lift?3:road?2:award?1:0);
-      const replay=lift?"travel-3":road?"travel-2":award?"travel-1":"travel-0";
+      const wins=(first?0:1)+(snacks?4:lift?3:road?2:award?1:0);
+      const replay=snacks?"travel-4":lift?"travel-3":road?"travel-2":award?"travel-1":"travel-0";
       const profile={openingSeen:true,memories:{attempts:wins,retries:0,complaints:0,
         aheadOf:{kevin:wins,karen:wins,wayne:wins},reactionId:!wins?null:"kevin"},run:{runId:"third",difficulty:"medium",active:null,attempt:wins,
         results:Array.from({length:5},(_,i)=>i<wins?{order:["player","wayne","karen","kevin"],scores:[4,3,2,1]}:null)}};
@@ -50,33 +51,33 @@ async function run(mode){
         await p.click("[data-cinematics]");
         await p.click('[data-replay="' + replay + '"]');
       }
-      const cut=p.locator(lift?'#cr-cup-scene[data-scene="travel"]':road?'#cr-cup-scene[data-scene="road"]':award?'#cr-cup-scene[data-scene="award"]':'#cr-cup-scene[data-scene="principle"]');
+      const cut=p.locator(snacks?'#cr-cup-scene[data-scene="refreshments"]':lift?'#cr-cup-scene[data-scene="travel"]':road?'#cr-cup-scene[data-scene="road"]':award?'#cr-cup-scene[data-scene="award"]':'#cr-cup-scene[data-scene="principle"]');
       await cut.waitFor();
       const at=async id=>p.waitForSelector('#cr-cup-scene[data-shot="'+id+'"]',{timeout:38000});
       if(mode==="early")await p.keyboard.press("Escape");
-      if(mode==="mid"){await at(lift?"glasses_sync":road?"boarding":award?"overtime":"principles");await cut.locator("button").click();}
+      if(mode==="mid"){await at(snacks?"service":lift?"glasses_sync":road?"boarding":award?"overtime":"principles");await cut.locator("button").click();}
       if(mode==="last"){
-        const skipped=await cut.evaluate((dialog,[award,road,lift])=>new Promise(resolve=>{
+        const skipped=await cut.evaluate((dialog,[award,road,lift,snacks])=>new Promise(resolve=>{
           const watcher=new MutationObserver(()=>{
-            if(dialog.dataset.shot!==(lift?"rooftop_title":road?"dispatch":award?"portrait":"apology"))return;
+            if(dialog.dataset.shot!==(snacks?"blue":lift?"rooftop_title":road?"dispatch":award?"portrait":"apology"))return;
             watcher.disconnect();
             setTimeout(()=>{
               const active=dialog.open;
               dialog.querySelector("button").click();
               resolve(active&&!dialog.isConnected);
-            },lift?2490:road?1350:award?2300:2900);
+            },snacks?1210:lift?2490:road?1350:award?2300:2900);
           });
           watcher.observe(dialog,{attributes:true,attributeFilter:["data-shot"]});
           dialog.addEventListener("close",()=>resolve(false),{once:true});
-        }),[award,road,lift]);
+        }),[award,road,lift,snacks]);
         assert.equal(skipped,true);
       }
       if(mode==="loss"){
-        await at(lift?"enter":road?"manifest":award?"attendance":"whitewalls");
+        await at(snacks?"policy":lift?"enter":road?"manifest":award?"attendance":"whitewalls");
         await cut.locator("canvas").evaluate(c=>c.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
       }
       if(mode==="resume"){
-        await at(lift?"glasses_sync":road?"boarding":award?"overtime":"thisWeek");
+        await at(snacks?"service":lift?"glasses_sync":road?"boarding":award?"overtime":"thisWeek");
         const hide=hidden=>p.evaluate(hidden=>{
           Object.defineProperty(document,"hidden",{configurable:true,value:hidden});
           document.dispatchEvent(new Event("visibilitychange"));
@@ -86,7 +87,7 @@ async function run(mode){
         await p.waitForTimeout(1250);assert.equal(await hide(false),before);
       }
       if(first||mode==="full"){
-        await at(lift?"derg_reveal":road?"scan":award?"portrait":"dennis");await p.screenshot({path:dir+mode+".png"});
+        await at(snacks?"temptation":lift?"derg_reveal":road?"scan":award?"portrait":"dennis");await p.screenshot({path:dir+mode+".png"});
       }
       await cut.waitFor({state:"detached",timeout:40000});
       if(first){
@@ -219,10 +220,10 @@ async function run(mode){
   }finally{await p.close()}
 }
 try{
-  const modes=process.argv.slice(2).filter(a=>a!=="--expression"&&a!=="--principle"&&a!=="--award"&&a!=="--road"&&a!=="--lift");
-  const list=modes.length?modes:principle||award||road||lift?["match","early","mid","last","loss","resume","full"]:["full","resume","last","mid","loss","early"];
+  const modes=process.argv.slice(2).filter(a=>a!=="--expression"&&a!=="--principle"&&a!=="--award"&&a!=="--road"&&a!=="--lift"&&a!=="--refreshments");
+  const list=modes.length?modes:principle||award||road||lift||snacks?["match","early","mid","last","loss","resume","full"]:["full","resume","last","mid","loss","early"];
   const out=[];
-  const batch=principle||award||road||lift?3:list.length;
+  const batch=principle||award||road||lift||snacks?3:list.length;
   for(let i=0;i<list.length;i+=batch)out.push(...await Promise.allSettled(list.slice(i,i+batch).map(run)));
   for(const [i,r] of out.entries()){
     if(r.status==="rejected"){console.error(list[i],r.reason);process.exitCode=1;continue}
@@ -230,7 +231,7 @@ try{
     if(r.value.saves&&prior)assert.deepEqual(r.value,prior.state);
     results.push({mode:list[i],state:r.value});
   }
-  if(!modes.length&&!principle&&!award&&!road&&!lift){
+  if(!modes.length&&!principle&&!award&&!road&&!lift&&!snacks){
     for(let i=0;i<=5;i++)results.push({mode:"saved"+i,state:await run("saved"+i)});
   }
   await writeFile(dir+(modes.length?"partial":"outcomes")+".json",JSON.stringify(results,null,2));

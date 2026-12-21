@@ -28,10 +28,11 @@ export function createBayScene(canvas,context,pass,scene=null){
     m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m;
   }
   const motion=(scene?.direct??directPrinciple)(context.steady||context.reducedMotion);
+  const refreshments=scene?.name==="refreshments";
   const road=scene?.name==="road",lift=scene?.name==="lift";
   const cast={},outfits=looks(context.imitation);
   for(const [id,look] of Object.entries(outfits)){
-    if(road||lift?id==="gary":scene&&(id==="kevin"||id==="karen"))continue;
+    if(!refreshments&&(road||lift?id==="gary":scene&&(id==="kevin"||id==="karen")))continue;
     const base=group(world),body=group(base,0,1);
     cast[id]={base,body};
     if(pass===1){
@@ -41,7 +42,7 @@ export function createBayScene(canvas,context,pass,scene=null){
       body.add(arrow);
     }
   }
-  const kit={world,own,group,box,cast,pass,signal:abort.signal,award:!!scene};
+  const kit={world,own,group,box,cast,pass,signal:abort.signal,award:!!scene&&!refreshments,refreshments};
   const bay=road||lift?scene.build(kit):buildProduceBay(kit);
   const staging=road||lift?bay:scene?.build(kit);
   const mug=group(cast.wayne.body,road?.746:.876,-.125,-1.045);
@@ -113,6 +114,7 @@ export function createBayScene(canvas,context,pass,scene=null){
     }
     straw.rotation.z=.08*s.sip;
     rim.intensity=pass>=3?25*s.light:0;
+    if(refreshments)bay.pose({...s,door:4,compression:0,settle:0,page:0});
     if(staging)staging.pose(s,rim);else bay.pose(s);
     const [x,y,z,a,b,d,fov]=s.camera;
     const w=canvas.clientWidth,h=canvas.clientHeight;

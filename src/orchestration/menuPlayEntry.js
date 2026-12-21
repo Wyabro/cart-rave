@@ -406,7 +406,7 @@ export function createMenuPlayEntry(deps) {
       const model = getCupScreenModel();
       const rank = model.matches[0].place ? model.rows.findIndex(row => row.id === "player") + 1 : 0;
       const firstVisit = !match.retry && match.matchIndex != null
-        ? (["principle", "award", "road"])[match.matchIndex] : null;
+        ? (["principle", "award", "road", "travel", "refreshments"])[match.matchIndex] : null;
       scene = showCupScene(match.boss ? "gary" : firstVisit ?? "travel", { ...match, rank });
     }
     const url = new URL(window.location.href);
