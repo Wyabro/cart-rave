@@ -4,7 +4,7 @@ For all eight passes with one final review, use the [cinematic workflow](cinemat
 
 ## Start the next scene
 
-> Build only Pass 01 for `ch1-s2-personal-expression`, Scene 2 · Personal Expression. Read the [20-second script](../planning/produce-problems-break-room.md) and the rules below. Confirm the beats and files first. Deliver the beat table, six PNGs, a contact sheet and the command to seek any frame. Stop for Wyatt’s go or fix. Keep Scene 1 intact.
+> Build only Pass 01 for `ch1-s2-personal-expression`, Scene 2 · Personal Expression. Read the [20-second script](../planning/produce-problems-break-room.md) and the rules below. Reuse finished game assets. Check signs and close-up props at full size. Confirm the beats and files first. Deliver the beat table, six PNGs, a contact sheet and the command to seek any frame. Stop for Wyatt’s go or fix. Keep Scene 1 intact.
 >
 > Enter on the far side of the break room door as the cassette ejects. This is the first visit, including after a skipped opening. Skip on subsequent visits. Exit with the doorway clear, Wayne’s mug empty and focus on the punch clock. Do not grant imitation progress, a complaint, a stamp or a match.
 >
@@ -13,6 +13,8 @@ For all eight passes with one final review, use the [cinematic workflow](cinemat
 Suggested proof frames for Scene 2. Use 2.50 s for the argument and mug, 4.90 s for the first glimpse of paint, 6.50 s for the stare, 9.75 s for the blocked doorway, 13.50 s for the match and 19.75 s for the empty mug. Start from those **times**, never from the last state rendered.
 
 ## Contract for every scene
+
+Follow [Props and signs](cinematic-workflow.md#props-and-signs) in every scene. Search existing models before creating props. Replace visible blockout shapes and check sharp lettering in the closest and most angled shots.
 
 1. Read [AGENTS.md](../../AGENTS.md), [animation rules](../planning/shift-cups-story.md#cinematics-and-animation), [production rules](../planning/shift-cups-production.md#scene-rules), [art direction](../reference/art-direction.md) and the scene screenplay. Record ID, runtime, first visit, retry, entry and exit states, outcome and any approved timestamps. State the single current pass and the files it owns. A second revision of an existing cut starts at Pass 01 unless Wyatt specifies a different gate.
 2. Complete one pass per turn. Save proof in `.diag-captures/cine-<scene-id>/pass-0N/`. Stop for Wyatt’s go or fix after each pass. A fix stays in that pass. Preserve approved PNGs, settings, commit and hashes before a correction. Seek the changed time and the two nearest locked times. Compare the locked PNGs byte for byte in the same browser and size. Report any difference. Never overwrite approved proof with unreviewed results.

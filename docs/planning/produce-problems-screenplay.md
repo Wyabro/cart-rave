@@ -74,6 +74,12 @@ The five visual passes use `.diag-captures/cine-ch1-s3-the-third-principle/revis
 
 The knot sits lower on Gary’s basket. Pass 06 checks camera clearance and the gap between the moving mouth and the tie at five speech levels. The smallest gap is 0.027 cart units. Use the same curved label and display fruit for Scene 8.
 
+### Scene 3 revision 3
+
+The loading bay shares the [Storerooms crate and pine materials](../../src/levels/storeStaging.js) and loads the basket soup model once for five cans. Gary wears a brass supervisor badge with a dark inset, slotted screws and two brackets. The [prop rules](../guides/cinematic-workflow.md#props-and-signs) apply to later scenes. Keep the badge and produce stand consistent in future close-ups.
+
+Review the wide shot at 3.7 s, the soup shelf at 8.2 s, the badge at 9.3 s and the reverse angle at 17.3 s. Evidence is in `.diag-captures/cine-ch1-s3-the-third-principle/revision-3/`. Pass 06 checks the camera, speech poses and subtitles. Pass 07 checks campaign entry and replay. Pass 08 includes three 20-second exports and `detail.png`. Dialogue, timing and spring travel stay the same.
+
 ## Scene 4 · Employee of the Month
 
 **12 seconds · The Storerooms · Blue Light Special.** Before Match 2.

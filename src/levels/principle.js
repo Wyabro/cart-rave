@@ -33,10 +33,7 @@ export function createPrinciple(canvas,context={},pass=8){
       body.add(arrow);
     }
   }
-  if(pass>1){
-    box(cast.gary.base,0,.52,-.946,1.52,.13,.068,0xc4a362);
-  }
-  const bay=buildProduceBay({world,own,group,box,cast,pass});
+  const bay=buildProduceBay({world,own,group,box,cast,pass,signal:abort.signal});
   const mug=group(cast.wayne.body,.876,-.125,-1.045);
   const {coffee,straw}=buildMug(mug,own,box,group);
   coffee.visible=false;
@@ -65,8 +62,8 @@ export function createPrinciple(canvas,context={},pass=8){
     room.dispose();gen.dispose();world.environmentIntensity=.23;
     world.fog=new T.Fog(0x423448,7,25);
   }
-  const ready=pass===1?Promise.resolve():Promise.all(Object.entries(cast).map(([id,a])=>
-    dress(id,a,outfits[id],context,abort.signal))).then(()=>{
+  const ready=pass===1?Promise.resolve():Promise.all([bay.ready,...Object.entries(cast).map(([id,a])=>
+    dress(id,a,outfits[id],context,abort.signal))]).then(()=>{
       if(abort.signal.aborted)return;
       for(const pivot of cast.gary.wheels){
         const bounds=new T.Box3().setFromObject(pivot,true);

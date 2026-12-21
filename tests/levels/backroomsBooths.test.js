@@ -116,7 +116,8 @@ describe("Storerooms spawn booth mezzanine upgrades (STORE-GFX-BOOTH-1)", () => 
   });
 
   it("seeds booth stripe, deck, divider, and staging atlas textures deterministically with SRGBColorSpace", () => {
-    const boothTexSlice = src.slice(
+    const staging = readFileSync(new URL("../../src/levels/storeStaging.js", import.meta.url), "utf8");
+    const boothTexSlice = staging + src.slice(
       src.indexOf("function buildBoothDeckTexture()"),
       src.indexOf("function paintBoothVertexColors("),
     );

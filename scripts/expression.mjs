@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 const pass=Number(process.argv[2]||1);
 const principle=process.argv.includes("--principle");
 const scene=principle?"principle":"expression";
-const dir=".diag-captures/cine-"+(principle?"ch1-s3-the-third-principle/revision-2":"ch1-s2-personal-expression/revision-3")+"/pass-0"+pass+"/";
+const dir=".diag-captures/cine-"+(principle?"ch1-s3-the-third-principle/revision-3":"ch1-s2-personal-expression/revision-3")+"/pass-0"+pass+"/";
 const time=process.argv.slice(3).find(a=>a!=="--principle");
 await mkdir(dir,{recursive:true});
 const server=await createServer({configFile:false,plugins:[{name:"offline-audio",enforce:"pre",transform(code,id){if(pass===8&&id.endsWith("/src/ui/cupSceneSound.js"))return code.replaceAll("ctx.currentTime","window.clock").replaceAll('ctx.state !== "running"',"false")+"\nexport {Howler};";}}],cacheDir:".diag-captures/expression-cache",optimizeDeps:{noDiscovery:true,include:["three","gsap","howler","zustand/vanilla"]},appType:"custom",server:{watch:null,host:"127.0.0.1",port:15461,strictPort:false},logLevel:"error"});

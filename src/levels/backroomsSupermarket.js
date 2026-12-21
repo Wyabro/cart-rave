@@ -16,6 +16,8 @@
 // it unchanged.
 
 import * as THREE from "three";
+import { makeRng, buildBoothStagingAtlasTexture, storeCrateGeometry, remapGeometryUvV } from "./storeStaging.js";
+export { buildBoothStagingAtlasTexture };
 import { buildStoreCartonMap, buildStoreTileTexture, createStoreEffects } from "./storeEffects.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -133,19 +135,6 @@ const CEILING_GAP_SPOTS = [
 const CEILING_SAG_SPOTS = [[-18, 13, 0.22], [8, 19, 0.16]];
 
 // ===== Deterministic helpers =====
-
-/**
- * Mulberry32-style seeded RNG so procedural textures match across clients / reloads.
- * @param {number} seed
- * @returns {() => number}
- */
-function makeRng(seed) {
-  let s = seed >>> 0;
-  return () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
 
 /**
  * Deterministic fluorescent state for grid cell (gx, gz). Matches buildCeiling().
@@ -5459,86 +5448,6 @@ export function buildCubicleDividerTexture() {
 }
 
 /**
- * Seeded 2-band staging atlas (256×256) so cardboard crates and slatted wooden pallets
- * share a single material & draw call:
- * - Top half (`v ∈ [0.52, 0.98]`): corrugated cardboard with packing tape & shipping label.
- * - Bottom half (`v ∈ [0.02, 0.48]`): weathered warehouse pine pallet slats & nail heads.
- *
- * @returns {THREE.CanvasTexture}
- */
-export function buildBoothStagingAtlasTexture() {
-  const size = 256;
-  const half = size / 2;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  const rng = makeRng(0xca27a71a);
-
-  // --- Top half (canvas y ∈ [0..127], UV v ∈ [0.5..1.0]): corrugated shipping crate ---
-  ctx.fillStyle = "#c8a670";
-  ctx.fillRect(0, 0, size, half);
-  for (let x = 0; x < size; x += 3) {
-    ctx.fillStyle = `rgba(78,54,24,${0.04 + rng() * 0.06})`;
-    ctx.fillRect(x, 0, 1, half);
-  }
-  // Box flap seam + reinforced tan packing tape cross.
-  ctx.fillStyle = "rgba(218,200,152,0.58)";
-  ctx.fillRect(0, half * 0.46, size, 12);
-  ctx.fillRect(size * 0.47, 0, 14, half);
-  // Subtle shipping label + barcode lines (upper-left corner).
-  ctx.fillStyle = "rgba(226,218,196,0.72)";
-  ctx.fillRect(22, 18, 62, 34);
-  ctx.fillStyle = "rgba(38,34,26,0.45)";
-  for (let i = 0; i < 12; i += 1) {
-    ctx.fillRect(26 + i * 4.5, 34, i % 3 === 0 ? 2.5 : 1.2, 12);
-  }
-  // Handling scuffs + crease border.
-  for (let i = 0; i < 55; i += 1) {
-    ctx.fillStyle = `rgba(48,36,20,${0.05 + rng() * 0.09})`;
-    ctx.fillRect(rng() * size, rng() * half, 4 + rng() * 14, 2 + rng() * 4);
-  }
-  ctx.strokeStyle = "rgba(44,32,16,0.28)";
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, size - 4, half - 4);
-
-  // --- Bottom half (canvas y ∈ [128..255], UV v ∈ [0.0..0.5]): weathered pine pallet ---
-  ctx.fillStyle = "#9c8258";
-  ctx.fillRect(0, half, size, half);
-  for (let i = 0; i < 54; i += 1) {
-    const y = half + rng() * half;
-    ctx.strokeStyle = rng() < 0.6
-      ? `rgba(54,40,20,${0.08 + rng() * 0.12})`
-      : `rgba(210,190,145,${0.04 + rng() * 0.06})`;
-    ctx.lineWidth = 1 + rng() * 2;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(size, y + (rng() - 0.5) * 4);
-    ctx.stroke();
-  }
-  // Plank grooves & nail-head dots.
-  ctx.fillStyle = "rgba(34,26,14,0.42)";
-  for (let y = half + 32; y < size; y += 32) {
-    ctx.fillRect(0, y, size, 2);
-  }
-  for (const nx of [20, size * 0.5, size - 20]) {
-    for (let ny = half + 16; ny < size; ny += 32) {
-      ctx.beginPath();
-      ctx.arc(nx, ny, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.ClampToEdgeWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/**
  * Helper: attaches uniform or void-faded RGB vertex colors to a geometry in place.
  * @param {THREE.BufferGeometry} geo
  * @param {[number, number, number]} rgb
@@ -5557,21 +5466,6 @@ function paintBoothVertexColors(geo, rgb, voidFade) {
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
 }
 
-/**
- * Helper: remaps a geometry's V coordinates into `[vMin, vMax]` (for 2-band staging atlas).
- * @param {THREE.BufferGeometry} geo
- * @param {number} vMin
- * @param {number} vMax
- */
-function remapGeometryUvV(geo, vMin, vMax) {
-  const uv = geo.attributes.uv;
-  if (!uv) return;
-  const span = vMax - vMin;
-  for (let i = 0; i < uv.count; i += 1) {
-    uv.setY(i, vMin + uv.getY(i) * span);
-  }
-  uv.needsUpdate = true;
-}
 
 /**
  * Builds the grounded steel mezzanine support structure for one Storerooms spawn booth in
@@ -5841,8 +5735,7 @@ function buildBackroomsBooths(scene, world, config, boothColliderHandles) {
   });
 
   const platGeo = new THREE.BoxGeometry(B.platformWidth, B.platformThickness, B.platformDepth);
-  const cardboardGeo = new THREE.BoxGeometry(1.1, 1.1, 1.1);
-  remapGeometryUvV(cardboardGeo, 0.53, 0.96); // corrugated crate band of staging atlas
+  const cardboardGeo = storeCrateGeometry();
   const palletGeo = buildStoreroomsBoothPalletGeometry();
   const structureGeo = buildStoreroomsBoothStructureGeometry(B);
   const dividerGeo = new THREE.BoxGeometry(0.08, 1, B.platformDepth * 0.55);

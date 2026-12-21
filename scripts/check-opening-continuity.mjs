@@ -4,7 +4,7 @@ import {mkdir,writeFile} from "node:fs/promises";
 import assert from "node:assert/strict";
 const expression=process.argv.includes("--expression");
 const principle=process.argv.includes("--principle");
-const dir=principle?".diag-captures/cine-ch1-s3-the-third-principle/revision-2/pass-07/":expression?".diag-captures/cine-ch1-s2-personal-expression/revision-3/pass-07/":".diag-captures/cine-ch1-s1-another-day-at-work/pass-08/";
+const dir=principle?".diag-captures/cine-ch1-s3-the-third-principle/revision-3/pass-07/":expression?".diag-captures/cine-ch1-s2-personal-expression/revision-3/pass-07/":".diag-captures/cine-ch1-s1-another-day-at-work/pass-08/";
 await mkdir(dir,{recursive:true});
 const config={outDir:".diag-captures/opening-gate-preview"};
 await build({build:config,logLevel:"error"});

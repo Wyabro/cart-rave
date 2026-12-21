@@ -2,7 +2,7 @@
 
 **Start a new chat with this request.**
 
-> Use `docs/guides/cinematic-workflow.md` for Chapter 1, Scene 2, Personal Expression. Complete all eight passes and show me the final cut.
+> Use `docs/guides/cinematic-workflow.md` for Chapter 1, Scene 2, Personal Expression. Reuse finished game assets. Check every sign and close-up prop at full size. Complete all eight passes and show me the final cut.
 
 Replace the scene in that example with any scene title, ID or screenplay path. If the chat already identifies the scene, say “Use the cinematic workflow for this scene.”
 
@@ -22,6 +22,13 @@ Play the corporate absurdity straight. Give each character a clear goal and a vi
 Carts have no limbs. Start with steering, wheels, momentum, suspension, bumpers and mounted props. Add eye, visor and mouth reactions. Show how each action works. A roller moves the entire sheet while new lines emerge at the slot. A bumper must reach a hinged rack before it turns. Check support, wheel contact, gaze, prop clearance and the direction of motion. Watch the gag without sound.
 
 Keep the player and rivals in-engine. Reserve recorded inserts for standalone corporate films. An exported review video never replaces the playable scene.
+
+## Props and signs
+
+1. **Find existing assets before building props.** List the props visible in each shot. Check the level, cart and grocery libraries first. Reuse the finished model, materials and textures. For example, use the [Storerooms crates and pine boards](../../src/levels/storeStaging.js) and the [basket soup can](../../public/models/groceries/soup.glb). Share the asset builder when necessary. Keep gameplay scale and collision unchanged.
+2. **Judge each prop in its closest shot.** Use simple shapes for blockout. Replace exposed blocks, cylinders and flat placeholder labels before final review. When no suitable asset exists, model the silhouette, edge profile, joints and supports. Give each surface a material that responds to light. For example, Gary’s badge needs a metal rim, inset lettering, fasteners and a visible attachment to the cart.
+3. **Keep text crisp.** Check signs, badges, stickers and package labels at delivery resolution. Size the source artwork for the largest view. Use strong contrast, adequate margins and texture filtering for angled views. Check the full camera move for blur, shimmer, clipping and reversed text. Reframe or simplify text that the audience must read.
+4. **Save proof.** Capture the closest view and the steepest visible angle with final lighting. Check the exported video with subtitles. Fix visible placeholders and unreadable signs before delivery.
 
 ## Coordinate motion with GSAP
 
