@@ -5,7 +5,9 @@ import { createBreakRoomView } from "../../src/ui/breakRoomView.js";
 
 vi.mock("../../src/ui/menuAttract.js", () => ({ startMenuAttract: vi.fn(), stopMenuAttract: vi.fn() }));
 vi.mock("../../src/ui/breakRoomView.js", () => ({ createBreakRoomView: vi.fn() }));
-vi.mock("../../src/progression/shiftCups.js", () => ({ getCupTraits: () => ({ complaints: 3, imitation: 2 }) }));
+vi.mock("../../src/progression/shiftCups.js", async importOriginal => ({
+  ...await importOriginal(), getCupTraits: () => ({ complaints: 3, imitation: 2 }),
+}));
 
 let room, actions, model, view;
 const button = id => room.querySelector(`[data-station="${id}"]`);
@@ -14,7 +16,7 @@ const back = () => room.querySelector('[data-action="back"]').click();
 beforeEach(() => {
   document.body.innerHTML = '<dialog id="cr-break-room"></dialog>';
   room = document.getElementById("cr-break-room");
-  actions = { play: vi.fn(), schedule: vi.fn(), locker: vi.fn(), boss: vi.fn() };
+  actions = { play: vi.fn(), schedule: vi.fn(), locker: vi.fn(), boss: vi.fn(), replay: vi.fn() };
   model = {
     matches: [1, 4, null, null, null].map((place, i) => ({ place, available: i < 3 })),
     rows: [{ id: "karen", wins: 1 }, { id: "player", wins: 1 }], qualified: false, message: "",
@@ -45,6 +47,58 @@ it("passes explicit championship and secret ending flags to the room", async () 
   showBreakRoom({ ...model, champion: true, secretWin: true }, "clock", actions);
   await vi.waitFor(() => expect(createBreakRoomView).toHaveBeenCalledOnce());
   expect(createBreakRoomView.mock.calls[0][1]).toMatchObject({ champion: true, secretWin: true });
+});
+
+it("keeps the opening available after a skip and restores the selected tape on return", async () => {
+  model.matches.forEach(match => { match.place = null; });
+  showBreakRoom(model, "clock", actions);
+  await vi.waitFor(() => expect(room.querySelector("[data-drive]").disabled).toBe(false));
+  const cinema = room.querySelector("[data-cinematics]");
+  cinema.click();
+  expect(room.querySelector('[data-replay^="travel"]')).toBeNull();
+  expect(document.activeElement.dataset.replay).toBe("opening");
+  window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyF" }));
+  expect(view.drive).not.toHaveBeenCalled();
+  back();
+  expect(document.activeElement).toBe(cinema);
+  cinema.click();
+  document.activeElement.click();
+  expect(actions.replay).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cue: "opening", context: {} }));
+  expect(room.open).toBe(false);
+  expect(view.dispose).toHaveBeenCalledOnce();
+  expect(actions.play).not.toHaveBeenCalled();
+  showBreakRoom(model, "clock", actions, "opening");
+  expect(document.activeElement.dataset.replay).toBe("opening");
+  back();
+});
+
+it("offers full cuts after their milestones without starting a match or boss fight", () => {
+  model.matches.forEach(match => { match.place = 1; });
+  model.history = { kevin: 2 };
+  model.gary = { starts: 1, phase: 2, losses: 1, wins: 0 };
+  showBreakRoom(model, "clock", actions, "travel-3");
+  expect(document.activeElement.textContent).toContain("Freight Elevator");
+  const press = code => window.dispatchEvent(new KeyboardEvent("keydown", { code }));
+  press("End");
+  expect(document.activeElement.dataset.replay).toBe("loss");
+  press("Home");
+  expect(document.activeElement.dataset.replay).toBe("opening");
+  for (let i = 0; i < 4; i++) press("ArrowDown");
+  if (room.querySelector('[data-replay="expression"]')) press("ArrowDown");
+  expect(document.activeElement.dataset.replay).toBe("travel-3");
+  const cuts = () => Array.from(room.querySelectorAll("[data-replay]"), el => el.dataset.replay);
+  expect(cuts().slice(-8)).toEqual(["travel-0", "travel-1", "travel-2", "travel-3", "travel-4", "identity", "gary", "loss"]);
+  document.activeElement.click();
+  expect(actions.replay).toHaveBeenCalledWith(expect.objectContaining({
+    cue: "travel", context: { levelId: "rooftop", rank: 2 },
+  }));
+  model.gary.wins = 1;
+  showBreakRoom(model, "clock", actions, "victory");
+  expect(cuts()).toContain("refrigeration");
+  expect(document.activeElement.dataset.replay).toBe("victory");
+  expect(actions.boss).not.toHaveBeenCalled();
+  expect(actions.play).not.toHaveBeenCalled();
+  back();
 });
 
 it("routes all four stations without awarding the championship for qualification", () => {
