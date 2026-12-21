@@ -347,6 +347,7 @@ export function createStage(width, height, clay=null) {
     if(s.beat.set==="entrance") entrance(s);
     else if(s.beat.set==="staff") staff(s);
     else tape(s);
+    if(clay?.light)s.lighting=clay.light(world,s,renderer,box);
     renderer.render(world,camera);
     pen.drawImage(renderer.domElement,0,0);
     pen.save();

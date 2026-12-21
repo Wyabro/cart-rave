@@ -1,4 +1,4 @@
-// node scripts/capture-opening.mjs [--clay] [seconds ...]   (isolated browser, no game save)
+// node scripts/capture-opening.mjs [--clay|--light] [seconds ...]   (isolated browser, no game save)
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { build, preview } from "vite";
@@ -10,10 +10,11 @@ import assert from "node:assert/strict";
 import { OPENING_LENGTH, openingTimeline } from "../src/ui/cupOpeningShots.js";
 
 const OPENING_ID = "ch1-s1-another-day-at-work";
-const clay=process.argv.includes("--clay");
-const custom = process.argv.slice(2).filter(a=>a!=="--clay").map(Number);
-const times = custom.length ? custom : clay ? [6.25,11.45,28.5,48.5,51.58,70.75] : [6.25,11.45,28.5,44.25,49,70.75];
-const dir = ".diag-captures/cine-"+OPENING_ID+(clay?"/pass-02/":"/pass-01/")+(custom.length?"seeks/":"");
+const lit=process.argv.includes("--light");
+const clay=lit||process.argv.includes("--clay");
+const custom = process.argv.slice(2).filter(a=>a!=="--clay"&&a!=="--light").map(Number);
+const times = custom.length ? custom : lit ? [6.25,11.45,28.5,44.25,51.58,70.75] : clay ? [6.25,11.45,28.5,48.5,51.58,70.75] : [6.25,11.45,28.5,44.25,49,70.75];
+const dir = ".diag-captures/cine-"+OPENING_ID+(lit?"/pass-03/":clay?"/pass-02/":"/pass-01/")+(custom.length?"seeks/":"");
 const width=1280, height=720;
 let server, bundle;
 if(clay){
@@ -34,10 +35,10 @@ try {
   const page=await browser.newPage({viewport:{width,height}});
   if(clay)await page.goto(server.resolvedUrls.local[0],{waitUntil:"domcontentloaded"});
   else await page.addScriptTag({content:bundle.output[0].code});
-  await page.evaluate(async ([w,h])=>{
-    window.stage=window.createClay?await window.createClay(w,h):Stage.createStage(w,h);
+  await page.evaluate(async ([w,h,light])=>{
+    window.stage=window.createClay?await window.createClay(w,h,light):Stage.createStage(w,h);
     window.renderAt=stage.renderAt;
-  },[width,height]);
+  },[width,height,lit]);
   const seek = async t => {
     const {png,...data}=await page.evaluate(t=>window.renderAt(t),t);
     const bytes=Buffer.from(png.split(",")[1],"base64");
@@ -56,7 +57,7 @@ try {
     assert.deepEqual(again.state,f.state);
     assert.equal(again.sha256,f.sha256,f.name+" changed on reverse seek");
   }
-  if(clay&&!custom.length){
+  if(clay&&!lit&&!custom.length){
     const fps=12;
     const encoder=spawn("ffmpeg",["-v","error","-y","-f","image2pipe","-framerate",String(fps),"-i","-",
       "-an","-c:v","libx264","-crf","17","-pix_fmt","yuv420p","-movflags","+faststart",dir+"clay.mp4"],{stdio:["pipe","inherit","inherit"]});
@@ -74,7 +75,7 @@ try {
 } finally { await browser.close(); await server?.close(); }
 
 if(!custom.length){
-  const labels=clay ? ["Catch the brochure","Take the handle","Lift the back row","Read the verdict","Reverse for one last line","Commit to the button"] : ["Catch the brochure","The customer takes the handle","Remove the back row",
+  const labels=lit ? ["Brochure and tire","Sunset at the exit","Back row on the fork","Receipt at the slot","Return to the printer","Button contact"] : clay ? ["Catch the brochure","Take the handle","Lift the back row","Read the verdict","Reverse for one last line","Commit to the button"] : ["Catch the brochure","The customer takes the handle","Remove the back row",
     "Print the decision","Leave one cart in the portrait","Press the button"];
   const items=[];
   for(const [i,frame] of frames.entries()){
@@ -88,9 +89,9 @@ if(!custom.length){
   }
   items.push({left:24,top:18,input:Buffer.from(`<svg width="1300" height="62" xmlns="http://www.w3.org/2000/svg">
     <g font-family="Arial" font-weight="bold"><text x="0" y="36" font-size="27" fill="white">ANOTHER DAY AT WORK</text>
-    <text x="366" y="35" font-size="20" fill="#99afc8">${clay?"02   /   CLAY     +     BLOCKING":"01   /   STAGE     +     TIMELINE"}</text>
-    <text x="944" y="35" font-size="19" fill="#61f4da">${clay?"12 FPS":"→  SIGHTLINE"}</text>
-    <text x="1130" y="35" font-size="19" fill="#ffbc69">${clay?"75 SEC":"→  ACTION"}</text></g></svg>`)});
+    <text x="366" y="35" font-size="20" fill="#99afc8">${lit?"03   /   LIGHT     +     SEPARATION":clay?"02   /   CLAY     +     BLOCKING":"01   /   STAGE     +     TIMELINE"}</text>
+    <text x="944" y="35" font-size="19" fill="#61f4da">${lit?"GRAY CLAY":clay?"12 FPS":"→  SIGHTLINE"}</text>
+    <text x="1130" y="35" font-size="19" fill="#ffbc69">${lit?"NO FLASH":clay?"75 SEC":"→  ACTION"}</text></g></svg>`)});
   await sharp({create:{width:1348,height:1390,channels:3,background:"#0b111b"}})
     .composite(items).png().toFile(dir+"contact-sheet.png");
 }

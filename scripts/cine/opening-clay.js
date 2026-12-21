@@ -1,3 +1,4 @@
+import { createLighting } from "./opening-light.js";
 import * as T from "three";
 import { createStage } from "./opening-blockout.js";
 import { cupPlayerName } from "../../src/progression/cupPlayerName.js";
@@ -58,12 +59,13 @@ async function cast(look,player) {
   };
 }
 
-export async function createClay(width,height){
+export async function createClay(width,height,lit=false){
   const look=loadPlayerCustomization();
   const actors=[];
   try {
     for(let i=0;i<7;i++)actors.push(await cast(look,i===0));
     const material=new T.MeshLambertMaterial({color:0x8a8a8a,flatShading:true});
+    const lighting=lit?createLighting():null;
     const sky=new T.HemisphereLight(0xffffff,0x333333,4.4);
     sky.position.set(-.58,1,.32);
     let state, index;
@@ -71,13 +73,17 @@ export async function createClay(width,height){
       employee:cupPlayerName(),
       mark(world,t){
         world.overrideMaterial=material;
-        world.add(sky);
+        if(!lighting)world.add(sky);
         state=sampleMotion(t);
         index=state.beat.set==="tape"?1:0;
         return state;
       },
-      place(parent,p,yaw,k,rear){return actors[index++].place(parent,p,yaw,k,state,rear);},
-      dispose(){material.dispose();actors.forEach(a=>a.dispose());},
+      place(parent,p,yaw,k,rear){
+        lighting?.ground(parent,p,k,state.press);
+        return actors[index++].place(parent,p,yaw,k,state,rear);
+      },
+      light:lighting?.apply,
+      dispose(){lighting?.dispose();material.dispose();actors.forEach(a=>a.dispose());},
     });
   }catch(error){actors.forEach(a=>a.dispose());throw error;}
 }

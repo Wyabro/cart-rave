@@ -4,6 +4,20 @@
 
 **Picture.** Shoot the supermarket in-engine with the player's current cart. Only the corporate film is pre-rendered. Its 4:3 picture fills the height of the screen with black bars at the sides. Keep the player's name, custom parts and registration outside the tape.
 
+## Revision 2 · Pass 03
+
+Wyatt approved the timing, including the return to the printer. Use `node scripts/capture-opening.mjs --light` for the lighting review. Find six 1280×720 stills, `contact-sheet.png` and `marks.json` in `.diag-captures/cine-ch1-s1-another-day-at-work/pass-03/`. The [light rig](../../scripts/cine/opening-light.js) uses the same #8a8a8a clay. No fog, grading or flicker. The light rig has no flash branch. Door travel controls sunlight continuously.
+
+Each entry gives position, hex color and Three.js intensity. Key angles give elevation above the floor and azimuth from +Z toward +X in degrees. Point sources use inverse square falloff with ranges 12, 11 and 6 units respectively.
+
+| Set | Key and angles | Rim | Fill | Local source |
+|---|---|---|---|---|
+| Entrance | [2,3,−8] #ffce96 3.2 · 19.99°, 165.96° | [0,2,−3.8] #ffa052 67 | [−3,4,4] #b8dbff 44 | [0,2,−8] #ffe5b0 24 |
+| Tape | [−5,6,4] #fff2e0 2.9 · 43.14°, −51.34° | [1,5,.3] #ecf5ff 48 | [4,3,4] #ffffff 23 | [−3,2,−1.6] #ffffff 11 |
+| Staff | [−3,7,−4] #e2faff 1.65 · 54.46°, −143.13° | [2.9,3.65,2.76] #94dfff 43 | [−2.2,2.6,.91] #ffedcf 25 | [−1.5,1.8,−1.64] #ffca7d 2.8 |
+
+The entrance key and rim drop to .48 and 0 when the doors close. The hemisphere uses #e9efff over #817986 at .64. The key uses a 1536² shadow map. Each cart has a centered 2.42-unit contact pool at local y .009, opacity .84. The pressed button adds a .53-unit contact pool. Review the back row at 28.50 s and the returning cart at 51.58 s before Pass 04.
+
 ## Revision 2 · Pass 02
 
 Run `node scripts/capture-opening.mjs --clay` for the silent motion study. The output folder is `.diag-captures/cine-ch1-s1-another-day-at-work/pass-02/`. Open `clay.mp4` for 900 frames at 12 fps, 1280×720. Open `contact-sheet.png` for six poses or `marks.json` for their exact coordinates. Add times after the flag to seek individual frames without replacing the movie. The first playable cut remains in the game.
@@ -18,7 +32,7 @@ The [clay rig](../../scripts/cine/opening-clay.js) keeps the four casters indepe
 | 49.08–55 | Roll away. Cut to the printer for .37 s. Reverse from 51.04 to 51.53. Tip up .148 rad. The last line feeds from 51.78 to 52.03. Hold the face from 53.6. |
 | 64.36–75 | Cut to the saved brochure for 1.18 s. Approach the button, stop for 1.08 s from 68.92, then roll .822 units. The cassette ejects at 74.23. |
 
-Codex self-review checked reverse seeks and the six original layout hashes. Wyatt reviews the motion before Pass 03. Independent review remains open.
+Codex self-review checked reverse seeks and the six original layout hashes. Wyatt approved moving to Pass 03. Independent review remains open.
 
 ## Revision 2 · Pass 01
 
