@@ -50,6 +50,10 @@ Checkpoint phases, vary dialogue with defeats and offer a full restart for maste
 
 ### Wayne
 
+**Keep.** The exhausted inventory specialist has been three days from retirement for eleven years. Kevin asks, “When do you retire?” Wayne says, “Thursday.” Kevin asks, “This Thursday?” Wayne replies, “They haven't specified.”
+
+**Draft callbacks.** Wayne counts 46 of his 47 soup cans and looks at Kevin. He can place Dennis between Brian and Patricia. When Gary reports him missing, Wayne removes his glasses. “That's impossible.” He knows the maintenance entrances by heart. His floor plan is accurate except for a filing cabinet moved in 2007. Let him retire at the beach on a Thursday.
+
 *Senior Inventory Specialist.* After 34 years he knows where everything belongs. The player creates inventory discrepancies. Gary technically supervises him. Wayne refuses to acknowledge this.
 
 Faded industrial orange, inventory stickers, taped square reading glasses, clipboard on the handle, boxes, packing peanuts, barcode scanner and one mismatched wheel. His glasses slip on impact. He looks permanently disappointed.
@@ -90,6 +94,10 @@ Cut to black. On his next entrance, make the black tie and full choir a mourning
 
 ### Greg
 
+**Keep.** Greg narrates his investigations like a detective. He hides behind a single traffic cone. One of his hundreds of conspiracy theories is correct.
+
+**Draft callbacks.** “They still haven't detected my presence.” Karen says, “Greg, you're blocking the elevator.” Greg replies, “My cover has been compromised.” Try a tiny box, one artificial plant, a second mustache or a NOT GREG sign. Between the listening vending machine, corporate ownership of the moon, three tiny managers inside Gary and unpaid pigeon interns, his board correctly says the retirement program stopped working decades ago. Karen admits he was right and asks everyone to keep it quiet. The cone finally works during the uprising.
+
 *Undercover Loss Prevention.* Greg believes nobody knows he is undercover.
 
 Matte black, elaborate camouflage, oversized aviators, fake mustache, miniature camera above the handle and a bright vest reading **UNDERCOVER LOSS PREVENTION**. Pack binoculars, a walkie-talkie and terrible disguises. Change the disguise. Let the mustache fall during serious dialogue. Accidentally flash his location light in a scene.
@@ -114,6 +122,10 @@ He tails carts, takes cover and ambushes exposed targets. In a lobby he hides be
 
 ### Rusty
 
+**Keep.** A gentle veteran of hundreds of durability tests. He loves cliff launches and repairs himself with duct tape and zip ties. He rolls back into frame on a different wheel. “That one's new.” Deborah asks, “The wheel?” Rusty answers, “The sensation.”
+
+**Draft callbacks.** “Are you damaged?” “Historically, yes.” Try a skateboard wheel, mattress spring, miniature cart landing gear or tape over a warning light. While Karen explains how to breach the security door, Rusty calls from the other side. “Sorry. Were we waiting?” Give each wheel an inflatable band at the beach.
+
 *Self-Certified Heavy Equipment Operator.* The last real cowboy has never seen a horse. He desperately wants his mother Big Deborah’s approval.
 
 Weathered turquoise, exposed rusty metal, chunky off-road tires, chrome exhausts, tiny cowboy hat strapped to the handle, ratchet straps, tools and a suspect fuel can. The bumper sticker reads **IF FOUND RETURN TO MOM**. The suspension bounces when he gets excited.
@@ -137,6 +149,10 @@ He commits to downhill charges and unnecessary jumps. He checks his straps in th
 ## Sundial Station
 
 ### VERA-9
+
+**Keep.** The wellness monitor struggles to understand friendship. Her advice sounds soothing and cuts deep. “I have detected feelings of inadequacy.” Pause. “After reviewing your performance, I can confirm these feelings are justified.” She eventually identifies corporate policy as the main cause of employee distress.
+
+**Draft callbacks.** Recommend Chudwick’s immediate departure to reduce stress. Study why the player enjoys Kevin’s company while he struggles with a beach umbrella. After he disappears, “Your happiness decreases significantly in his absence.” Pause. “Mine does too.” When the Auditor tells her to remove the obstacle to employee wellness, she says “Certainly.” Security goes dark.
 
 *Director of Orbital Traffic Control.* She claims responsibility for the entire solar system. She manages one platform in the ocean. Commander Chudwick is her nephew. Nobody explains how this works.
 
@@ -164,7 +180,11 @@ A medal falls off. He stops everything to retrieve it.
 
 ### DJ Steve
 
-*Internationally Recognized Local Opening Act.* Eleven years opening for DJ Price Drop. The big break is imminent.
+**Keep.** One hit fifteen years ago. He still performs it. Kevin owns the only DJ Steve shirt ever sold.
+
+**Draft callbacks.** His world tour covered three supermarkets in two time zones. Offer radio, extended, acoustic, Christmas, anniversary and almost identical instrumental editions. “You guys wanna hear something new?” Cheers. “Well, you're gonna love what I've done with the second verse.” Steve asks about Kevin. He takes off his glasses. “He never misses a show.” Steve broadcasts Karen’s evidence, then plays his song. Kevin returns wearing the shirt, with a cheering crowd behind him.
+
+*Internationally Recognized Local Opening Act.* Eleven years opening for DJ Price Drop. He calls this a temporary hiatus.
 
 Translucent purple basket with visible speakers, oversized headphones, equalizer glasses, wheels pulsing with the beat, vinyl records, miniature synthesizers, a fog machine and homemade merchandise. A crooked LED sign occasionally misspells **STEVE**.
 
@@ -172,7 +192,7 @@ Aggressive combinations, constant movement and spectacularly unnecessary risks. 
 
 > “This next one's an original.”
 
-Play a checkout beep with a bass drop. Cut to Kevin in the only shirt Steve has sold.
+Play a checkout beep with a bass drop. Show Kevin in his shirt in an old concert photo or after his return. Keep him absent during the semifinal.
 
 ### DJ Price Drop
 
@@ -190,11 +210,17 @@ Play a checkout beep with a bass drop. Cut to Kevin in the only shirt Steve has 
 
 ## The Last Checkout
 
-### Ethel
+### Doris
+
+**Keep.** A sweet grandmother and a ruthless driver. She was an employee before recycling began. She knows the policy better than Karen and has been Derg’s friend since his first shift. She remembers how he used to be before the overtime wore him down.
+
+**Coupon scene.** Karen presents her enormous binder. Doris produces one yellowed coupon from 1987. Karen says, “That's expired.” Doris replies, **“Read the fine print, sweetheart.”** Keep the line. The date and staging are drafts.
+
+**Draft introduction.** The announcer celebrates 47 years of service, zero disciplinary violations and a spotless record. Doris adjusts her bifocals. On “DORIS!” she immediately rams a competitor into a wall.
 
 *Extreme Couponing Grandmaster.* She is 87, has never paid full price and has shopped here since opening day. She alone knows who Derg really is. The Auditor considers her an existential threat.
 
-**Pink.** Glossy bubblegum pink with dark pink roses, pearl-white trim, pristine whitewall tires, pink hubs and gold fittings. Rose-tinted gold bifocals on a pearl chain, knitted handle cover, folded little blanket, sorted coupons and a pink handbag with a mysterious key. Hide a photo of Ethel and a younger Derg beside a spotless red pusher inside. Avoid revealing his identity early.
+**Pink.** Glossy bubblegum pink with dark pink roses, pearl-white trim, pristine whitewall tires, pink hubs and gold fittings. Rose-tinted gold bifocals on a pearl chain, knitted handle cover, folded little blanket, sorted coupons and a pink handbag with a mysterious key. Hide a photo of Doris and a younger Derg beside a spotless red pusher inside. Avoid revealing his identity early.
 
 She smiles sweetly. Her glasses reflect the light and conceal her eyes as combat begins. She anticipates movement, saves boost and punishes every mistake. Make her the hardest regular rival. In the lobby she sorts coupons and checks the time.
 

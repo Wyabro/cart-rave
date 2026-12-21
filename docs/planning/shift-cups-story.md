@@ -56,7 +56,7 @@ Wyatt approved the following vocal directions. Fully voice all spoken cinematic 
 | Player | Silent. Communicate through the wheels, eyes, tilt and timing. | Nervous rookie to deliberate troublemaker. Can choose kindness without saying a word. |
 | Karen | Middle-aged office administrator. Precise, judgmental, increasingly exhausted. | Documents violations, blames the player for losing Kevin, investigates alone, admits her mistake and turns policy against management. |
 | Kevin | Young, overconfident, spectacularly foolish and utterly sincere. | Wants the player's approval. Copying costs him his freedom. He starts a revolution by accident, then deliberately risks himself to help. |
-| Wayne | Tired warehouse employee who has seen everything. | First local rival. Give him a distinct reason to compete in the cast pass. |
+| Wayne | Tired warehouse employee who has seen everything. | He has been three days from retirement for eleven years. |
 | Gary | Enthusiastic middle manager. Can go from cheerful to terrifying in seconds. | Perfectionist. Treats produce like family. Demotion, grief, investigation and corporate betrayal turn him into a capable organizer. |
 | Officer Earl | Security guard who thinks he's a decorated detective. | A one-minute offense justifies a lockdown. |
 | Big Deborah | Loud, charismatic Southern supervisor. Completely indifferent to safety. | Treats the accident count as a publicity problem. |
@@ -68,7 +68,7 @@ Wyatt approved the following vocal directions. Fully voice all spoken cinematic 
 | Derg | Ordinary, exhausted retail worker. The most natural delivery in the game. | Feared collector, fellow victim, final opponent, then free to walk away. |
 | Corporate system | Aggressively cheerful automated customer service. | Keeps processing routine requests during a revolution. |
 
-Greg, Rusty, DJ Steve and Ethel still need voice direction. See the [existing local bios](shift-cups-cast.md). Local rivals can be celebrities, corporate favorites, reluctant survivors or future allies. Vary their loyalties. The same applies to bosses. Defeat is never a reason to discard a character.
+Greg, Rusty, DJ Steve and Doris still need voice direction. See the [existing local bios](shift-cups-cast.md). Local rivals can be celebrities, corporate favorites, reluctant survivors or future allies. Vary their loyalties. The same applies to bosses. Defeat is never a reason to discard a character.
 
 ## Opening
 
@@ -234,7 +234,7 @@ Give this a silent beat. The apology changes the relationship. Preserve earned c
 
 ### 6 · Terms and Conditions Apply
 
-**The Last Checkout · Ethel · The Auditor.** Finalists must report to headquarters for clearance. Let corporate keep doing paperwork as the world falls apart. The normal matches carry the player to each scene.
+**The Last Checkout · Doris · The Auditor.** Finalists must report to headquarters for clearance. Let corporate keep doing paperwork as the world falls apart. The normal matches carry the player to each scene.
 
 1. The Auditor reviews violations dating back to the first day. Karen recognizes several of her complaints.
 2. The player meets the stated requirements. Hold on the printer.
@@ -359,7 +359,7 @@ Keep the same room and recognizable layout for all six chapters. The empty space
 2. **Seats.** Kevin must disappear and return. Keep four racers. Decide when security takes him relative to the last Sundial match and who occupies his slot when he returns. Decide how Temporary Kevin affects Kevin's chapter challenge, labels, standings and save data. No new collectible slot has been approved.
 3. **Agency.** Choose Kevin's voluntary heroic act, each returning boss's contribution and the specific loophole Karen uses. Keep the crowd largely in the cinematics. A rival's survival cannot depend on one fixed race result.
 4. **Derg.** Plan human staging separately from the drivable red pusher. Keep the operator reveal out of early player-facing labels. Check which earlier pusher-only visuals can carry over. Retain the final cart reward rule.
-5. **Next writing passes.** Develop Wayne, Greg, Rusty, VERA-9, DJ Steve and Ethel with Wyatt. Give each a motive, a relationship change and a return. Then write the Chapter 1 screenplay with shot timing, props, exact dialogue, variants, subtitles and skip points. Preserve the freight elevator. Do not open production on Chapters 2–6 from this outline alone.
+5. **Next writing passes.** Use the [six local profiles and their callback ideas](shift-cups-cast.md). Write the Chapter 1 screenplay with shot timing, props, exact dialogue, variants, subtitles and skip points. Preserve the freight elevator. Do not open production on Chapters 2–6 from this outline alone.
 
 ## Other pitches
 

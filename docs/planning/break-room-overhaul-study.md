@@ -152,7 +152,7 @@ The window (`z = -6`, `x ∈ [-1.82, 1.82]`) is the room's storytelling stage. E
 - **Ch. 3 (Red Rock Rim / Deborah):** A sun-bleached mini traffic cone / cowboy keychain magnet on the fridge; faded postcard pinned to the corkboard (*"Wish you weren't here — 1998"*).
 - **Ch. 4 (Sundial Station / VERA-9):** Tiny blinking barcode tag sticker on the back of Cart #128's locker door (subtle tracking-signal wink).
 - **Ch. 5 (Cart Rave / DJ Steve):** Glowstick wedged behind the arcade marquee; crumpled neon wristband on the coffee counter.
-- **Ch. 6 (The Last Checkout / Ethel & Auditor):** Thick manila `"AUDIT IN PROGRESS"` folder wedged next to the punch clock; old sepia corner photo corner tucked behind Karen's complaints.
+- **Ch. 6 (The Last Checkout / Doris & Auditor):** Thick manila `"AUDIT IN PROGRESS"` folder wedged next to the punch clock; old sepia corner photo corner tucked behind Karen's complaints.
 
 ---
 

@@ -6,7 +6,7 @@
 
 ## Start here
 
-For writing, use the [story reference](shift-cups-story.md) and its [continuity questions](shift-cups-story.md#continuity-before-scripting). Develop the supporting cast next. Then write the Chapter 1 screenplay. Historical prototype notes below describe earlier builds.
+For writing, use the [story reference](shift-cups-story.md) and its [continuity questions](shift-cups-story.md#continuity-before-scripting). Use the [local rival profiles](shift-cups-cast.md) to write the Chapter 1 screenplay. Historical prototype notes below describe earlier builds.
 
 1. Read the [26 decisions](shift-cups.md#the-26-decisions). Check [current assignments](../../TASKS.md#next) and the actual branch. The first campaign implementation task is [CAMP-01](#camp-01). The first player milestone is the complete **Produce Problems** chapter.
 2. Review the first cast, employee room, qualification, Gary’s encounter and the skippable scenes. Check the locker, stamps and permanent rewards in CUSTOM-01. Follow MODE-01 and MODE-02 checks before expanding modes. Leave Quickplay Classic. Keep The Last Checkout local.
@@ -172,7 +172,7 @@ Before implementation, check the [round result path](../../src/orchestration/rou
 | Red Rock Rim | Rusty’s charges, Deborah’s exposed sides, escaping freight and the 1998 reference. |
 | Sundial Station | VERA-9’s territorial tactics, Chudwick’s eclipse and the tracker. Check glare with reduced flashes. |
 | Cart Rave | Steve’s reckless combos, the price countdown and speaker counters with sound off. Keep the distorted call audible with music on. |
-| The Last Checkout | Ethel’s timing and secret, conveyor direction, Auditor errors, championship trophy and transition into Closing Time. |
+| The Last Checkout | Doris’s timing and secret, conveyor direction, Auditor errors, championship trophy and transition into Closing Time. |
 
 ### CAMP-07
 

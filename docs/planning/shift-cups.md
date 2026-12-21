@@ -33,7 +33,7 @@ These are the design choices. The linked sections retain the pitches that led to
 | 9 | Standings | Award 10, 7, 4 and 1 points. Top two advance. Retry individual matches. |
 | 10 | Boss retries | Checkpoint each phase. Allow full restarts, clean-win challenges and dialogue that reflects losses. |
 | 11 | Roster | [Karen and Kevin](shift-cups-cast.md#traveling-rivals) travel with the player. Temporary Kevin covers Kevin’s absence. Each chapter has a local rival. |
-| 12 | Locals | Wayne, Greg, Rusty, VERA-9, DJ Steve and Ethel. Only Ethel knows Derg’s secret. |
+| 12 | Locals | Wayne, Greg, Rusty, VERA-9, DJ Steve and Doris. Only Doris knows Derg’s secret. |
 | 13 | Models | Custom carts, expressive faces, moving props, suspension acting and individual animations. Keep recognizable cart bodies. |
 | 14 | Boss rewards | Earn individual cosmetics and complete playable looks. Special abilities and oversized bodies stay in campaign encounters. |
 | 15 | Rivals and collection | Give regular rivals the same treatment. Add an [Employee Directory and lobby interactions](#customize-and-the-employee-directory). Redact Derg. |
@@ -60,7 +60,7 @@ Each chapter starts a fresh four-cart table. Show the four actual competitors af
 | 3 | Red Rock Rim | Rusty | [Big Deborah](shift-cups-cast.md#big-deborah) |
 | 4 | Sundial Station | VERA-9 | [Commander Chudwick](shift-cups-cast.md#commander-chudwick) |
 | 5 | Cart Rave | DJ Steve | [DJ Price Drop](shift-cups-cast.md#dj-price-drop) |
-| 6 | The Last Checkout | Ethel | [The Auditor](shift-cups-cast.md#the-auditor) |
+| 6 | The Last Checkout | Doris | [The Auditor](shift-cups-cast.md#the-auditor) |
 | Finale · Closing Time | Parking lot | No qualifier | [Derg](shift-cups-cast.md#derg) |
 
 ### Why the carts travel
@@ -233,7 +233,7 @@ Use the [names from the locker](../../src/carts/cartPatternConfig.js) on the rec
 
 ### Lobby scenes
 
-Let the equipped characters trigger short interactions. Four Garys can straighten their ties together. Wayne counts Gary’s bananas. Karen and The Auditor produce ever longer documents. Deborah fixes Rusty’s hat. Two Kevins mirror each other. Ethel and Derg share a knowing nod. Keep players able to ready up, change carts and start a round throughout.
+Let the equipped characters trigger short interactions. Four Garys can straighten their ties together. Wayne counts Gary’s bananas. Karen and The Auditor produce ever longer documents. Deborah fixes Rusty’s hat. Two Kevins mirror each other. Doris and Derg share a knowing nod. Keep players able to ready up, change carts and start a round throughout.
 
 ## Employee break room
 

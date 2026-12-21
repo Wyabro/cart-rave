@@ -88,7 +88,7 @@ Use travel time to prepare the next level when possible. Measure first loads and
 
 ## Operation Cart Recovery
 
-Use these clues as optional misdirection. Karen separately uncovers the rigged tournament and neglected policy. Derg is in plain sight. He sweeps, maintains carts, eats lunch, checks his watch and handles every transfer without thanks. Use the [break room window](shift-cups.md#employee-break-room), his red paint, the squeak and four notes. Avoid names in chapter previews, achievement descriptions, subtitles and the Directory before discovery. Ethel knows. Let her refuse to elaborate.
+Use these clues as optional misdirection. Karen separately uncovers the rigged tournament and neglected policy. Derg is in plain sight. He sweeps, maintains carts, eats lunch, checks his watch and handles every transfer without thanks. Use the [break room window](shift-cups.md#employee-break-room), his red paint, the squeak and four notes. Avoid names in chapter previews, achievement descriptions, subtitles and the Directory before discovery. Doris knows. Let her refuse to elaborate.
 
 | Chapter | Evidence the player sees | What it means |
 |---|---|---|
@@ -97,7 +97,7 @@ Use these clues as optional misdirection. Karen separately uncovers the rigged t
 | 3 | Big Deborah refuses to discuss *the incident of 1998*. | Somebody left a cart in a drainage ditch. |
 | 4 | VERA-9 finds a tracking signal inside the player’s cart. | Ordinary anti-theft equipment. |
 | 5 | A distorted transmission interrupts the soundtrack. “Still missing one.” | Derg’s walkie-talkie. |
-| 6 | The Auditor takes orders and admits someone outranks him. Ethel has an old photograph. | One employee still has to close the lot. |
+| 6 | The Auditor takes orders and admits someone outranks him. Doris has an old photograph. | One employee still has to close the lot. |
 
 ## Championship ending
 
@@ -178,7 +178,7 @@ EXECUTIVE PRODUCER          DERG
 STUNT COORDINATOR           DERG
 CATERING                    DERG
 PARKING MANAGEMENT          DERG
-SPECIAL THANKS              ETHEL
+SPECIAL THANKS              DORIS
 
 NO OVERTIME WAS APPROVED
 DURING THE MAKING OF THIS GAME.
@@ -205,7 +205,7 @@ The local Chapter 1 build uses [19 temporary takes and three music briefs](produ
 | `GARY_001` | Banana stops at wheel | “That was organic.” | Deep, distinguished British voice. Quiet devastation. |
 | `KAREN_014` | Binder reveal | “I have documented everything.” | Painfully polite. Dangerously calm. |
 | `KEVIN_008` | Matching outfits | “We have completely different styles.” | Overconfident young sports commentator. Genuinely offended. |
-| `ETHEL_021` | Hint before reveal | “Oh, you haven't met him yet?” | Warm, grandmotherly and slightly ominous. |
+| `DORIS_021` | Hint before reveal | “Oh, you haven't met him yet?” | Warm, grandmotherly and slightly ominous. |
 | `DERG_003` | Final duel | “Alright.” | Exhausted middle-aged attendant on a cigarette break. |
 
 ## Music direction
