@@ -28,11 +28,11 @@
  * * Keep simulation, hazards, importers, and presentation tuning out of this catalog.
  * * Those systems have runtime dependencies and remain in their existing modules.
  * *
- * * ARRAY ORDER IS NOT PROGRESSION ORDER. This order is the quickplay rotation and must
+ * * ARRAY ORDER IS NOT PROGRESSION ORDER. The entries flagged quickplay define its rotation and must
  * * keep matching shared/arenaPool.js QUICKPLAY_ARENA_IDS (QP-ORDER-1, asserted in
  * * tests/arenaCatalog.test.js). Progression lives entirely in each arena's `unlock`
  * * block: Sundial Station is free, and playing 1 round on each arena unlocks the next
- * * (Sundial Station → The Storerooms → Cart Rave → Night Shift → Red Rock Rim).
+ * * (Sundial Station → The Storerooms → Cart Rave → Night Shift → Red Rock Rim → The Last Checkout).
  * @type {readonly Readonly<ArenaDefinition>[]}
  */
 export const ARENA_CATALOG = Object.freeze([
@@ -101,6 +101,19 @@ export const ARENA_CATALOG = Object.freeze([
       roundsOnLevel: "rooftop",
       goal: 1,
       hint: "Play 1 round on Night Shift",
+    }),
+  }),
+  Object.freeze({
+    id: "lastCheckout",
+    displayName: "The Last Checkout",
+    menuTheme: "classic",
+    quickplay: false,
+    music: Object.freeze(["last-checkout-1.opus", "last-checkout-2.opus"]),
+    ambience: Object.freeze({ bed: "classic_crowd_bed" }),
+    unlock: Object.freeze({
+      roundsOnLevel: "slickrockDivide",
+      goal: 1,
+      hint: "Play 1 round on Red Rock Rim",
     }),
   }),
   Object.freeze({

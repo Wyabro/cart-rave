@@ -7,7 +7,7 @@
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { build, preview } from "vite";
-import { nextQuickplayArenaId } from "../shared/arenaPool.js";
+import { MULTIPLAYER_LEVEL_IDS, nextQuickplayArenaId } from "../shared/arenaPool.js";
 import { startFriends } from "./frame-gap-friends.mjs";
 
 const args = process.argv.slice(2);
@@ -25,7 +25,7 @@ function select(key, choices, defaults = choices) {
   if (!choices.includes(value)) throw Error("Unknown " + key + " " + value);
   return [value];
 }
-const levels = select("arena", ["classicRecord", "rooftop", "backrooms", "slickrockDivide", "zanzibar"],
+const levels = select("arena", ["classicRecord", "rooftop", "backrooms", "slickrockDivide", "zanzibar", "lastCheckout"],
   friends ? ["classicRecord"] : undefined);
 const tiers = select("tier", ["ultra", "high"]);
 await mkdir(".diag-captures", { recursive: true });
@@ -199,7 +199,7 @@ async function run(level, tier) {
       await host.goto(url.href, { waitUntil: "domcontentloaded" });
     }
     for (let index = 0; index < (full ? 2 : 1); index++) {
-      const expected = friends && index === 1 ? nextQuickplayArenaId(level) : level;
+      const expected = friends && index === 1 ? nextQuickplayArenaId(level, MULTIPLAYER_LEVEL_IDS) : level;
       await Promise.all(clients.map(({ page }) =>
         page.waitForFunction(i => window.rounds[i]?.frames.length, index, { polling: 500, timeout: 120000 })));
       await session?.beginRound();

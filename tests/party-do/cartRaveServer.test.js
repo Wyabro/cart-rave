@@ -1347,6 +1347,23 @@ describe("CartRaveServer DO harness", () => {
       joiner.client.close();
     });
 
+    it("sends the Friends host's Last Checkout selection to a late joiner", async () => {
+      const room = uniqueRoom("checkout");
+      const host = await connectAndSeat(room, { name: "HOST", clientId: "cid-co-host", ip: "10.0.4.8" });
+      host.client.sendJson({
+        type: MSG.hostRound,
+        levelId: "lastCheckout",
+        round: { phase: "countdown", countdownStartedAtMs: 1000, startedAtMs: 0,
+          winnerSlotIndex: null, scores: { 0: 0, 1: 0, 2: 0, 3: 0 } },
+      });
+      const update = await host.client.awaitMessage(m => m.type === MSG.round && m.round?.phase === "countdown");
+      expect(update.levelId).toBe("lastCheckout");
+      const guest = await connectAndSeat(room, { name: "GUEST", clientId: "cid-co-guest", ip: "10.0.4.9" });
+      expect(guest.hello.levelId).toBe("lastCheckout");
+      guest.client.close();
+      host.client.close();
+    });
+
     it("does not latch constructor or testArena levelId on a friends room", async () => {
       const room = uniqueRoom("level-acl");
       const host = await connectAndSeat(room, {

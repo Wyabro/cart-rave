@@ -89,7 +89,7 @@ export function resolveCinematicCountdownOverrides() {
   if (levelId === "slickrockDivide" || (levelId === "testArena" && isSlickrockPreview())) {
     return { radius: 41, height: 15.5 };
   }
-  if (levelId === "testArena" && isCheckoutPreview()) {
+  if (levelId === "lastCheckout" || (levelId === "testArena" && isCheckoutPreview())) {
     return { radius: 49, height: 30 };
   }
   return undefined;
@@ -1338,7 +1338,7 @@ function onHostPlayAgainClick() {
   // * FRIENDS-ROTATE-1): advance to the next catalog arena at the rematch boundary.
   // * Latch BEFORE sendHostRound so the round broadcast carries the new levelId
   // * (server latches + rebroadcasts; non-host clients rotate via onLevelIdChanged
-  // * → drainPendingArenaRotation). Friends share the quickplay pool + order
+  // * → drainPendingArenaRotation). Friends rotate through all multiplayer arenas
   // * (catalog order, wrap); difficulty stays on the host's latched room value —
   // * only quickplay re-adopts its fixed "medium".
   if (rotatesArena) {

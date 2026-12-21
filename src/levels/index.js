@@ -6,7 +6,7 @@ import { STORAGE_KEYS, storageGet } from "../utils/storage.js";
 import { setMenuPreviewVisualLod } from "../utils/qualityMode.js";
 import { clearLevelLod } from "../utils/levelLod.js";
 import { clearKoHitmarkers } from "../effects/koHitmarkerFx.js";
-import { QUICKPLAY_ARENA_IDS } from "../../shared/arenaPool.js";
+import { MULTIPLAYER_LEVEL_IDS } from "../../shared/arenaPool.js";
 import { ARENA_BY_ID } from "./arenaCatalog.js";
 import { FREE_LEVEL } from "../unlockConfig.js";
 
@@ -22,17 +22,15 @@ export const LEVEL_IMPORTERS = {
   backrooms: () => import("./backroomsSupermarket.js").then((m) => m.initBackroomsSupermarket),
   zanzibar: () => import("./zanzibarPlatform.js").then((m) => m.initZanzibarPlatform),
   rooftop: () => import("./rooftop.js").then((m) => m.initRooftop),
+  lastCheckout: () => import("./lastCheckout.js").then((m) => m.initLastCheckout),
   testArena: () => import("./testArena.js").then((m) => m.initTestArena),
   slickrockDivide: () => import("./slickrockDivide.js").then((m) => m.initSlickrockDivide),
 };
 
 /**
  * Arena chunks the menu can switch between — testArena is dev-only, excluded.
- * Also the Quickplay arena-rotation pool (nextQuickplayArenaId / QP-ORDER-1) and
- * the server's initial-arena pool (party/index.ts). Sourced from shared/ so the
- * Worker and client can't drift out of sync.
  */
-const PREFETCHABLE_LEVEL_IDS = QUICKPLAY_ARENA_IDS;
+const PREFETCHABLE_LEVEL_IDS = MULTIPLAYER_LEVEL_IDS;
 
 let levelChunksPrefetched = false;
 
@@ -56,11 +54,11 @@ export function prefetchLevelChunks() {
  * Resolves a raw level id from storage or menu to a supported loader key.
  *
  * @param {string | null | undefined} raw
- * @returns {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena" | "slickrockDivide"}
+ * @returns {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena" | "slickrockDivide" | "lastCheckout"}
  */
 export function resolveLevelId(raw) {
   if (raw && Object.hasOwn(ARENA_BY_ID, raw)) {
-    return /** @type {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena" | "slickrockDivide"} */ (raw);
+    return /** @type {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena" | "slickrockDivide" | "lastCheckout"} */ (raw);
   }
   return DEFAULT_LEVEL_ID;
 }

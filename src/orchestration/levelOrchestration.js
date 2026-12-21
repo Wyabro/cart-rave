@@ -33,7 +33,7 @@ import * as Entities from "../entities.js";
 import * as Netcode from "../netcode.js";
 import { loadLevel, resolveLevelId, LEVEL_STORAGE_KEY } from "../levels/index.js";
 import { isCheckoutPreview, isSlickrockPreview, SLICKROCK_FOG_COLOR, SLICKROCK_FOG_DENSITY, SLICKROCK_SUN_DIR } from "../levels/slickrockPreview.js";
-import { nextQuickplayArenaId } from "../../shared/arenaPool.js";
+import { MULTIPLAYER_LEVEL_IDS, nextQuickplayArenaId } from "../../shared/arenaPool.js";
 import { LEVEL_UNLOCKS } from "../unlockConfig.js";
 import { registerMirrorExclude, clearMirrorExcludes } from "../utils/cheapMirror.js";
 import { setContactShadowHazards } from "../contactShadows.js";
@@ -273,7 +273,7 @@ export function createLevelOrchestration(deps) {
     // separately so Test Drive retains its own exposure and neutral grade.
     const slickrockPreview = resolved === "slickrockDivide"
       || (resolved === "testArena" && isSlickrockPreview());
-    const checkoutPreview = resolved === "testArena" && isCheckoutPreview();
+    const checkoutPreview = resolved === "lastCheckout" || (resolved === "testArena" && isCheckoutPreview());
     setDebrisArena(checkoutPreview ? "checkout" : slickrockPreview ? "slickrockDivide" : resolved);
     const gradeLevel = slickrockPreview ? "slickrockDivide" : checkoutPreview ? "lastCheckout" : resolved;
     applyRendererColorGrading(renderer, gradeLevel);
@@ -1007,12 +1007,10 @@ export function createLevelOrchestration(deps) {
   }
 
   /**
-   * Next arena for rematch rotation. Shared by Quickplay (QP-ORDER-1) and Friends
-   * rematch (FRIENDS-ROTATE-1): both advance the quickplay catalog pool in order,
-   * wrapping. Name kept from the quickplay origin — the pool and order ARE the
-   * quickplay rotation by design.
+   * Friends includes all multiplayer arenas. Public rooms use the Quickplay pool.
    */
   function pickNextQuickplayArenaId() {
+    if (Netcode.detectGameMode() === "friends") return nextQuickplayArenaId(getCurrentLevelId(), MULTIPLAYER_LEVEL_IDS);
     return nextQuickplayArenaId(getCurrentLevelId());
   }
 

@@ -129,6 +129,7 @@ function emptyState() {
       zanzibar: 0,
       rooftop: 0,
       slickrockDivide: 0,
+      lastCheckout: 0,
     },
     roundsByLevel: {
       classicRecord: 0,
@@ -136,6 +137,7 @@ function emptyState() {
       zanzibar: 0,
       rooftop: 0,
       slickrockDivide: 0,
+      lastCheckout: 0,
     },
     patterns: { [FREE_PATTERN]: true },
     sunglasses: { [FREE_SUNGLASSES]: true },

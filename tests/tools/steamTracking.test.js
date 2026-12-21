@@ -13,7 +13,7 @@ describe("Steam dashboard sources", () => {
     expect(t.milestones.every(m => m.done === m.checks.filter(c => c.done).length)).toBe(true);
     expect(t.sessions.find(s => s.id === "G").steps.length).toBeGreaterThan(0);
     expect(t.arenas.filter(a => a.quickplay)).toHaveLength(5);
-    expect(t.arenas.find(a => a.id === "lastCheckout")).toMatchObject({ task: "GFX-19", multiplayer: false });
+    expect(t.arenas.find(a => a.id === "lastCheckout")).toMatchObject({ task: "GFX-19", multiplayer: true, quickplay: false });
     expect(t.arenas.some(a => a.id === "testArena")).toBe(false);
     expect(t.issues.every(i => i.latest_result && i.source && i.owner)).toBe(true);
   });

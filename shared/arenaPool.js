@@ -1,8 +1,10 @@
+import { isQuickplayRoom } from "./roomCodes.js";
+
 // arenaPool.js — quickplay arena rotation pool, shared by client + Worker.
 //
 // Fresh public Quickplay rooms pick a random pool entry; client rematch advances
 // via nextQuickplayArenaId (catalog order, wrap). src/levels/index.js uses the
-// same pool for prefetch.
+// full multiplayer list for prefetch.
 
 /** @type {readonly string[]} */
 export const QUICKPLAY_ARENA_IDS = ["classicRecord", "backrooms", "zanzibar", "rooftop", "slickrockDivide"];
@@ -14,6 +16,7 @@ export const MULTIPLAYER_LEVEL_IDS = Object.freeze([
   "zanzibar",
   "rooftop",
   "slickrockDivide",
+  "lastCheckout",
 ]);
 
 /**
@@ -34,6 +37,7 @@ export function isDevOnlyRoomName(roomName) {
  */
 export function isAllowedHostLevelId(levelId, roomName) {
   if (typeof levelId !== "string" || levelId.length === 0) return false;
+  if (isQuickplayRoom(roomName)) return QUICKPLAY_ARENA_IDS.includes(levelId);
   if (MULTIPLAYER_LEVEL_IDS.includes(levelId)) return true;
   return levelId === "testArena" && isDevOnlyRoomName(roomName);
 }

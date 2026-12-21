@@ -3,12 +3,18 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  MULTIPLAYER_LEVEL_IDS,
   QUICKPLAY_ARENA_IDS,
   isAllowedHostLevelId,
   nextQuickplayArenaId,
 } from "../../shared/arenaPool.js";
 
 describe("isAllowedHostLevelId", () => {
+  it("accepts The Last Checkout in Friends and Solo but keeps it out of public rooms", () => {
+    expect(isAllowedHostLevelId("lastCheckout", "KALE7")).toBe(true);
+    expect(isAllowedHostLevelId("lastCheckout", "solo123")).toBe(true);
+    expect(isAllowedHostLevelId("lastCheckout", "quickplay2")).toBe(false);
+  });
   it("accepts production arenas and rooftop in any room", () => {
     expect(isAllowedHostLevelId("classicRecord", "KALE7")).toBe(true);
     expect(isAllowedHostLevelId("slickrockDivide", "quickplay")).toBe(true);
@@ -31,6 +37,11 @@ describe("nextQuickplayArenaId", () => {
     expect(nextQuickplayArenaId("zanzibar")).toBe("rooftop");
     expect(nextQuickplayArenaId("rooftop")).toBe("slickrockDivide");
     expect(nextQuickplayArenaId("slickrockDivide")).toBe("classicRecord");
+  });
+
+  it("adds Checkout after Red Rock Rim on Friends rematches", () => {
+    expect(nextQuickplayArenaId("slickrockDivide", MULTIPLAYER_LEVEL_IDS)).toBe("lastCheckout");
+    expect(nextQuickplayArenaId("lastCheckout", MULTIPLAYER_LEVEL_IDS)).toBe("classicRecord");
   });
 
   it("returns the first entry when current is unknown", () => {

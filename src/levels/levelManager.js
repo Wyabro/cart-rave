@@ -20,7 +20,7 @@ const PLAY_ENTRY_REFLECTOR_SIZE = 256;
 let deps = null;
 
 /**
- * @typedef {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena" | "slickrockDivide"} ResolvedLevelId
+ * @typedef {"classicRecord" | "backrooms" | "zanzibar" | "rooftop" | "testArena" | "slickrockDivide" | "lastCheckout"} ResolvedLevelId
  */
 /** @type {ResolvedLevelId} */
 let loadedLevelId = resolveLevelId(

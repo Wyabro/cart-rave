@@ -238,7 +238,7 @@ function setupCartVisuals(scene, color, themeId, sunglassesStyle) {
 export function shouldWarmCartFrames() {
   const level = getCurrentLevelId();
   return level === "classicRecord" || level === "rooftop" || level === "backrooms" || level === "zanzibar"
-    || level === "slickrockDivide" || (level === "testArena" && isCheckoutPreview());
+    || level === "slickrockDivide" || level === "lastCheckout" || (level === "testArena" && isCheckoutPreview());
 }
 
 /**

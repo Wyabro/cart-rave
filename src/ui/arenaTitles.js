@@ -31,6 +31,12 @@ export const THEME_COPY = {
     meta: "AISLE 05",
     kicker: "CLEARING THE CANYON",
   },
+  lastCheckout: {
+    title: "THE LAST CHECKOUT",
+    titleLines: ["THE LAST", "CHECKOUT"],
+    meta: "AISLE 06",
+    kicker: "STARTING THE CONVEYORS",
+  },
   rooftop: {
     title: "NIGHT SHIFT",
     titleLines: ["NIGHT", "SHIFT"],

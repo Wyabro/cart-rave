@@ -13,9 +13,7 @@ export function clearArenaIntroTitle() {
 }
 
 function showTitle(levelId) {
-  const copy = levelId === "lastCheckout"
-    ? { meta: "AISLE 06", titleLines: ["THE LAST", "CHECKOUT"] }
-    : THEME_COPY[levelId === "classicRecord" ? "classic" : levelId];
+  const copy = THEME_COPY[levelId === "classicRecord" ? "classic" : levelId];
   const title = document.createElement("div");
   title.className = "arena-intro-title cr-load__shell";
   const row = document.createElement("div");

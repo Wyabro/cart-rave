@@ -91,7 +91,7 @@ describe("unlock progression order", () => {
 
   it("every gate names an arena that is earlier in the chain", () => {
     // * Guards against a future edit producing a cycle or a gate on a locked arena.
-    const order = ["zanzibar", "backrooms", "classicRecord", "rooftop", "slickrockDivide"];
+    const order = ["zanzibar", "backrooms", "classicRecord", "rooftop", "slickrockDivide", "lastCheckout"];
     for (const [i, id] of order.entries()) {
       const gate = LEVEL_UNLOCKS[id].roundsOnLevel;
       if (!gate) continue;
@@ -111,6 +111,17 @@ describe("unlock progression order", () => {
       expect(state.levels.zanzibar).toBe(true);
       expect(state.levels.classicRecord).toBeUndefined();
       expect(state.levels.rooftop).toBeUndefined();
+    }
+  });
+
+  it("unlocks Checkout for existing Red Rock Rim players at boot", () => {
+    const prev = unlockStore.getState();
+    try {
+      unlockStore.setState(normalizeState({ roundsByLevel: { slickrockDivide: 1 } }));
+      unlockStore.getState().reevaluate();
+      expect(unlockStore.getState().levels.lastCheckout).toBe(true);
+    } finally {
+      unlockStore.setState(prev);
     }
   });
 
@@ -163,6 +174,9 @@ describe("unlock progression order", () => {
       unlockStore.getState().recordRoundOnLevel("rooftop");
       expect(unlockStore.getState().levels.slickrockDivide).toBe(true);
       expect(grants).toContain("Red Rock Rim unlocked!");
+      expect(unlockStore.getState().levels.lastCheckout).toBeUndefined();
+      unlockStore.getState().recordRoundOnLevel("slickrockDivide");
+      expect(grants).toContain("The Last Checkout unlocked!");
     } finally {
       unsub();
       unlockStore.setState(prev);
