@@ -1,0 +1,56 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as THREE from "three";
+import { prepareContactFx, strike, tireHaze, stepContactFx, clearContactFx } from "../../src/effects/contactFx.js";
+
+vi.mock("../../src/utils/qualityMode.js", () => ({ isLowQualityMode: () => false }));
+vi.mock("../../src/contactShadows.js", () => ({ wheelSurfaceY: () => 0 }));
+const scene = new THREE.Scene();
+const point = new THREE.Vector3(0, 1, 0);
+const step = (reduced = false) => stepContactFx(1 / 30, reduced);
+let batch;
+
+beforeEach(async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    beginPath() {}, moveTo() {}, lineTo() {}, fill() {}, fillRect() {},
+    createRadialGradient: () => ({ addColorStop() {} }),
+  });
+  const finish = await prepareContactFx(scene, false);
+  finish();
+  batch = scene.getObjectByName("cartContactFx");
+});
+afterEach(() => {
+  clearContactFx();
+  vi.restoreAllMocks();
+  expect(scene.children).toHaveLength(0);
+});
+
+it("keeps light contacts quiet and recycles four sprays for a pileup", () => {
+  for (const power of [NaN, 0, .19]) strike(scene, point, 0, power);
+  step();
+  expect(batch.visible).toBe(false);
+  strike(scene, point, 0, .24);
+  step();
+  expect(batch.children[0].geometry.instanceCount).toBe(22);
+  for (let i = 0; i < 12; i++) strike(scene, point, 0, 1);
+  step();
+  expect(batch.children[0].geometry.instanceCount).toBe(4 * 29);
+  step(true);
+  expect(batch.visible).toBe(false);
+});
+
+it("emits haze only from slipping contacts and fades after release", () => {
+  const cart = new THREE.Object3D();
+  tireHaze(cart, [point], 0, .8, 1);
+  tireHaze(cart, [point], 1, .1, 1);
+  step();
+  expect(batch.visible).toBe(false);
+  for (let i = 0; i < 5; i++) {
+    tireHaze(cart, [point, point], 2, .8, 1);
+    step();
+  }
+  expect(batch.children[1].geometry.instanceCount).toBeGreaterThan(0);
+  for (let i = 0; i < 35; i++) step();
+  expect(batch.visible).toBe(false);
+  expect(batch.children[1].geometry.instanceCount).toBe(0);
+});

@@ -1,3 +1,4 @@
+import { prepareContactFx } from "../effects/contactFx.js";
 // levelOrchestration.js — LevelManagerDeps impls + level-load helpers (MAIN-1 Lever C)
 // Mechanical extract from main(); call order preserved. setContactShadowHazards stays inside applyLoadedLevelSideEffects.
 
@@ -580,6 +581,7 @@ export function createLevelOrchestration(deps) {
       const finishKoWarmup = import.meta.env.DEV && forPlay ? await prepareKoExperiment(scene) : null;
       const finishPulse = forPlay ? await prepareArenaPulse(scene, composer?.isWebGpuPipeline) : null;
       const finishSparks = forPlay && !finishKoWarmup ? prepareSparks(scene) : null;
+      const finishContact = forPlay ? await prepareContactFx(scene, composer?.isWebGpuPipeline) : null;
       const finishImpacts = forPlay ? prepareCinematicImpacts(scene) : null;
       const finishStreaks = forPlay && composer?.isWebGpuPipeline && getCurrentLevelId() === "rooftop"
         ? prepareReflectedStreaks(scene) : null;
@@ -671,6 +673,7 @@ export function createLevelOrchestration(deps) {
       } finally {
         finishStreaks?.();
         finishPulse?.();
+        finishContact?.();
         finishSparks?.();
         finishImpacts?.();
         finishKoWarmup?.();

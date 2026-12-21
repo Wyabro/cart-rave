@@ -39,7 +39,7 @@ Run `node scripts/check-credits.mjs` from the repository root. After a dependenc
 
 ### Distribution notes
 
-- Manifest sections describe how npm installs packages. The client imports `three.quarks` for knockout effects from `src/effects/quarksKo.js`. Electron runs the desktop app. Both appear in devDependencies.
+- Manifest sections describe how npm installs packages. The client imports `three.quarks` for contact effects from `src/effects/contactPool.js` and knockout experiments from `src/effects/quarksKo.js`. Electron runs the desktop app. Both appear in devDependencies.
 - The client uses Three.js, Rapier (SIMD and standard), Zustand, Howler, GSAP, Lottie, anime.js, Tweakpane, nipplejs and partysocket. The Worker uses partyserver. The browser supplies WebRTC. Cloudflare Calls supplies TURN relay credentials.
 - The [Windows notice and media review](../planning/store-media.md) covers the portable ZIP, included licenses and unresolved source records. The desktop packager uses upstream notices for nipplejs and Tweakpane.
 

@@ -1,0 +1,53 @@
+import * as THREE from "three";
+import { isLowQualityMode } from "../utils/qualityMode.js";
+import { settingsStore } from "../stores/settingsStore.js";
+
+let pool;
+let pending = 0;
+
+export async function prepareContactFx(scene, webgpu) {
+  if (isLowQualityMode() || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+  if (pool?.scene === scene) return;
+  clearContactFx();
+  const request = pending;
+  try {
+    const { createContactPool } = await import("./contactPool.js");
+    const gpu = webgpu ? await import("three.quarks/webgpu") : null;
+    if (request !== pending) return;
+    pool = createContactPool(scene, gpu?.BatchedRenderer);
+    return pool.warm();
+  } catch (error) {
+    clearContactFx();
+    console.warn("Contact particles unavailable", error);
+  }
+}
+
+export function clearContactFx() {
+  pending++;
+  pool?.dispose();
+  pool = null;
+}
+
+// A full-speed unboosted rear impact measured .24 in Solo. The existing
+// clash ring starts at .25, so listen to the contact before that cutoff.
+export function strike(scene, position, angle, intensity) {
+  if (!pool || pool.scene !== scene || !Number.isFinite(intensity) || intensity < .20) return;
+  const strength = Math.min(1, .55 + (intensity - .20) * 5);
+  pool.hit(position.x, (position.y ?? 0) + .38, position.z, angle ?? 0, strength);
+}
+
+const point = new THREE.Vector3();
+export function tireHaze(mesh, hubs, count, slip, strength) {
+  if (!pool || Math.abs(slip) <= .15) return;
+  const rate = Math.min(90, Math.abs(slip) * 185) * strength;
+  for (let i = 0; i < count; i++) {
+    point.copy(hubs[i]).applyQuaternion(mesh.quaternion).add(mesh.position);
+    point.y += .12;
+    pool.tire(i, point, rate);
+  }
+}
+
+export function stepContactFx(dt, reduced) {
+  if (!pool) return;
+  pool.step(dt, reduced || isLowQualityMode(), settingsStore.getState().impactFlashesEnabled !== false);
+}

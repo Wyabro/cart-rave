@@ -14,6 +14,7 @@ import { clamp } from "../utils.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import * as GameState from "../stores/gameStore.js";
 import { spawnRamClashFx } from "./koHitmarkerFx.js";
+import { strike } from "./contactFx.js";
 import { showRamImpact } from "./cinematicImpacts.js";
 
 // * Ambient dust weight straight downsun, relative to 1 straight at the sun. Not 0 — dust on
@@ -456,7 +457,10 @@ export function spawnTrashBurst(position, intensity, type = "cart", opts = {}) {
   const isBoosting = Boolean(opts.isBoosting);
   const safeI = Number.isFinite(intensity) ? intensity : 0;
   const clampedI = clamp(safeI, 0, 1.35);
-  if (type === "cart" && sceneRef && position) showRamImpact(position, clampedI, isBoosting, performance.now(), opts.onSurge);
+  if (type === "cart" && sceneRef && position) {
+    showRamImpact(position, clampedI, isBoosting, performance.now(), opts.onSurge);
+    strike(sceneRef, position, opts.angle, clampedI);
+  }
   if (type === "cart" && clampedI >= 0.25 && sceneRef && position) {
     spawnRamClashFx(
       sceneRef,

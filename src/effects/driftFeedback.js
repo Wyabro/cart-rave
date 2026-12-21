@@ -1,3 +1,4 @@
+import { tireHaze } from "./contactFx.js";
 import * as THREE from "three";
 import { hasSfx, registerSfx, playSfx, fadeOutSfx, stopSfx } from "../audioManager.js";
 import squeal from "./drift-caster.wav";
@@ -41,6 +42,7 @@ function rearContacts(mesh) {
 }
 
 function drawSparks(mesh, now, slip, strength, color, count) {
+  tireHaze(mesh, hubs, count, slip, strength);
   sparks ??= makeSparks();
   sparks.material.color.setHex(color).multiplyScalar(4);
   sparks.material.opacity = strength;

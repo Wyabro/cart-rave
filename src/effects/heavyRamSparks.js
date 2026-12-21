@@ -1,3 +1,4 @@
+import { clearContactFx } from "./contactFx.js";
 import * as THREE from "three";
 import { settingsStore } from "../stores/settingsStore.js";
 import { isLowQualityMode } from "../utils/qualityMode.js";
@@ -118,6 +119,7 @@ export function updateSparks(scene, carts, now) {
 }
 
 export function clearSparks() {
+  clearContactFx();
   if (!mesh) return;
   mesh.removeFromParent();
   mesh.geometry.dispose();

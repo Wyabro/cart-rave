@@ -1,3 +1,4 @@
+import { stepContactFx } from "./effects/contactFx.js";
 // frameVisuals.js — post-physics visual sync, effects, HUD, and render pass
 
 import * as THREE from "three";
@@ -656,6 +657,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     driftDriver, deps.camera, driftDriver ? deps.colorHexForSlot(netSlotsForFrame[localSlotIndexThisFrame]) : 0,
     now, deps.CONFIG.cart?.ramBoost?.boostCharge?.boostChargeTimeMs ?? 1500, _reducedMotionQuery?.matches,
   );
+  stepContactFx(dt, _reducedMotionQuery?.matches);
   const restoreHop = poseHop(driftDriver, now, _reducedMotionQuery?.matches);
   try {
     if (roundState.phase === "running") {
