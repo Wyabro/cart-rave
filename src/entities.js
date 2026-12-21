@@ -46,6 +46,7 @@ import {
   cargoFillLevelFor,
   clearCargoOverflowForSlot,
 } from "./cargoLoad.js";
+import { disposeCupProps } from "./effects/cupDebris.js";
 import { cleanupShatter } from "./cartShatter.js";
 import { applyCartPattern, syncBasketUprights } from "./carts/cartPatterns.js";
 import * as GroceryPool from "./effects/groceryPool.js";
@@ -760,6 +761,7 @@ export function destroyCarts(options = {}) {
       if (cart.isShattering || cart._shatterState) {
         cleanupShatter(cart, scene);
       }
+      disposeCupProps(cart);
       if (worldRef && cart.body) {
         worldRef.removeRigidBody(cart.body);
       }

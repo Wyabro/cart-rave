@@ -11,12 +11,12 @@ const sections=[
   [.82,.032,.083,.038],[.843,.034,.09,.032],[.85,.034,.09,0],
 ];
 
-function roundedSections(){
+function roundedSections(samples=5){
   const rows=[];
   for(let j=0;j<sections.length-1;j++){
     const a=sections[Math.max(0,j-1)],b=sections[j],c=sections[j+1],d=sections[Math.min(j+2,sections.length-1)];
-    for(let k=0;k<5;k++){
-      const t=k/5;
+    for(let k=0;k<samples;k++){
+      const t=k/samples;
       rows.push(b.map((v,i)=>v+.5*t*((c[i]-a[i])+t*((2*a[i]-5*v+4*c[i]-d[i])+t*(3*(v-c[i])+d[i]-a[i])))));
     }
   }
@@ -24,10 +24,10 @@ function roundedSections(){
   return rows;
 }
 
-function shape(pass){
+function shape(pass, loose=false){
   const positions=[],uv=[],indices=[];
-  const sides=pass===1?10:40;
-  const rows=pass===1?sections:roundedSections();
+  const sides=loose?16:pass===1?10:40;
+  const rows=pass===1?sections:roundedSections(loose?2:5);
   for(let j=0;j<rows.length;j++){
     const [y,x,z,r]=rows[j];
     for(let i=0;i<=sides;i++){
@@ -60,10 +60,12 @@ function shape(pass){
 }
 
 // Paint in peel coordinates. The sticker follows the fruit during the spring motion.
-function skin(own,dennis){
+function skin(own,dennis,loose=false){
+  const size=loose?256:1024;
   const canvas=document.createElement("canvas");
-  canvas.width=canvas.height=1024;
+  canvas.width=canvas.height=size;
   const ctx=canvas.getContext("2d");
+  ctx.scale(size/1024,size/1024);
   const peel=ctx.createLinearGradient(0,0,0,1024);
   /** @type {[number,string][]} */
   const stops=[
@@ -88,7 +90,7 @@ function skin(own,dennis){
     ctx.fill();
   }
   ctx.translate(512,521);
-  ctx.rotate(.074);
+  ctx.rotate(.074+(loose?Math.PI/2:0));
   function oval(w,h,color){
     ctx.fillStyle=color;
     ctx.beginPath();
@@ -111,6 +113,15 @@ function skin(own,dennis){
   map.colorSpace=T.SRGBColorSpace;
   map.anisotropy=4;
   return own(new T.MeshStandardMaterial({map,roughness:.54}));
+}
+
+// Regular produce only. Dennis stays in the story, never in a knockout.
+export function looseBanana(){
+  const geo=shape(4,true).center().rotateZ(Math.PI/2).rotateX(-Math.PI/2);
+  const material=typeof document==="undefined"
+    ? new T.MeshStandardMaterial({color:0xffce18})
+    : skin(resource=>resource,false,true);
+  return new T.Mesh(geo,material);
 }
 
 export function displayBananas(parent,own,group,pass){

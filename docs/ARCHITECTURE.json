@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-21T22:08:56.283Z",
-    "commit": "e450018d"
+    "at": "2026-12-21T22:37:05.112Z",
+    "commit": "2b45509d"
   },
-  "source_digest": "a7cbc7cc",
+  "source_digest": "957957b9",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -475,9 +475,11 @@
         "src/effects/billboard.js",
         "src/effects/cameraView.js",
         "src/effects/cinematicImpacts.js",
+        "src/effects/complaintForm.js",
         "src/effects/contactFx.js",
         "src/effects/contactPool.js",
         "src/effects/crowd.js",
+        "src/effects/cupDebris.js",
         "src/effects/driftFeedback.js",
         "src/effects/finalReceipt.js",
         "src/effects/groceryDefinitions.js",
@@ -507,7 +509,7 @@
         "src/effects/visuals.js",
         "src/effects/waterDeathFx.js"
       ],
-      "file_count": 40,
+      "file_count": 42,
       "edges": [
         {
           "to": "rendering-and-postfx",
@@ -745,6 +747,7 @@
         "src/progression/breakRoomDrive.js",
         "src/progression/cupMemories.js",
         "src/progression/cupPlayerName.js",
+        "src/progression/cupRivals.js",
         "src/progression/cupRun.js",
         "src/progression/cupSave.js",
         "src/progression/eventIds.js",
@@ -759,7 +762,7 @@
         "src/scoring/spillCredit.js",
         "src/unlockConfig.js"
       ],
-      "file_count": 16,
+      "file_count": 17,
       "edges": [
         {
           "to": "state-stores",

@@ -90,6 +90,48 @@ function victoryHop(tower, t, yaw) {
   face?.({ charge: wind, hop: jump * .32, boost: jump * .86 }, sway);
 }
 
+// Animate only the stage copies. The live actor and its borrowed eyewear
+// must be unchanged when the player skips the shot or starts a retry.
+function kevinReaction(model, place) {
+  if (place === 2) return (t, face) => {
+    const bounce = start => {
+      const u = THREE.MathUtils.clamp((t-start)/.46, 0, 1);
+      return 4*u*(1-u);
+    };
+    const left = bounce(1.42), right = bounce(1.94);
+    model.position.y += .47*(left+right);
+    model.rotation.z += .23*(left-right);
+    face?.({hop:left+right});
+  };
+  if (place !== 4) return null;
+  const frames = [];
+  model.updateWorldMatrix(true,true);
+  const collect = part => {
+    if (!part?.parent) return;
+    const inverse = part.parent.matrixWorld.clone().invert();
+    const offset = new THREE.Vector3(-.65,-.73,-.55).applyMatrix4(inverse)
+      .sub(new THREE.Vector3().applyMatrix4(inverse));
+    part.matrixAutoUpdate = false;
+    frames.push({part, offset, rest:part.matrix.clone()});
+  };
+  for (const name of ["CupEyewear","SunglassesVisor","tripo_part_8","tripo_part_9","tripo_part_11"]) {
+    collect(model.getObjectByName(name));
+  }
+  for (const part of model.getObjectByName("BasketFace")?.children ?? []) {
+    if (part.geometry?.type === "PlaneGeometry") collect(part);
+  }
+  return (t, face) => {
+    const lower = THREE.MathUtils.smoothstep(t,1.48,2.36);
+    model.rotation.x -= .19*lower;
+    face?.({fall:lower});
+    for (const {part, offset, rest} of frames) {
+      part.matrix.copy(rest);
+      for (let i=0;i<3;i++) part.matrix.elements[12+i] += offset.getComponent(i)*lower;
+      part.matrixWorldNeedsUpdate = true;
+    }
+  };
+}
+
 // Anchor each installation on an open patch of floor. Scale the camera and
 // stage together to fit the indoor aisles without changing the composition.
 const MARKS = {
@@ -507,12 +549,46 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
     return { column, glow, height, winner, paper, slot: entry.slot, model: null, instances: [] };
   });
 
+  function checklist(column) {
+    const board = new THREE.Group();
+    board.name = "KarenChecklist";
+    column.add(board);
+    const add = (w,h,x,y,z,color) => {
+      const part = new THREE.Mesh(box,surface(color));
+      part.scale.set(w,h,.036);
+      part.position.set(x,y,z);
+      board.add(part);
+      return part;
+    };
+    add(.92,1.14,0,0,0,"#751735");
+    add(.8,1,0,0,.04,"#fff1ca");
+    add(.42,.16,0,.48,.08,"#ecb445");
+    for (let i=0;i<4;i++) add(.56,.04,0,.26-i*.17,.08,"#332341");
+    const strike = add(.68,.09,0,.26,.13,"#dc164d");
+    strike.rotation.z=.14;
+    return t => {
+      const lift = THREE.MathUtils.smoothstep(t,1.53,1.9);
+      const ink = THREE.MathUtils.smoothstep(t,1.95,2.2);
+      board.visible = lift>0;
+      board.position.set(1.45,1.42+lift,1.23);
+      board.rotation.z = -.35+.21*lift;
+      strike.scale.x = .68*ink;
+      strike.position.x = .34*(ink-1);
+    };
+  }
+
   function pose(seconds, carts, shotTime = 0) {
     // The arena refreshes the light before each visual update.
     if (spindle) spindle.intensity = 0;
     for (const [i, tower] of towers.entries()) {
       const { column, glow, height, winner, slot } = tower;
-      mountCart(tower, carts?.[slot]);
+      const prior = tower.model;
+      const cart = carts?.[slot];
+      mountCart(tower, cart);
+      if (!draw && tower.model && prior !== tower.model) {
+        tower.kevin = cart?.cupRival === "Kevin" ? kevinReaction(tower.model,i+1) : null;
+        if (winner && cart?.cupRival === "Karen") tower.checklist ??= checklist(column);
+      }
       const model = tower.model;
       const delay = draw ? 0 : [0, .34, .46, .58][i];
       const rise = 1 - (1 - THREE.MathUtils.clamp((seconds - delay) / .95, 0, 1)) ** 3;
@@ -527,6 +603,10 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
           const nod = tower.paper ? THREE.MathUtils.smoothstep(shotTime, 2.21, 2.54) : 0;
           model.rotation.set(-.12 * nod, yaw, 0, "YXZ");
         }
+      }
+      if (model) {
+        tower.kevin?.(shotTime || seconds, tower.face);
+        tower.checklist?.(shotTime || seconds);
       }
       tower.paper?.pose(shotTime, model, tower.root?.userData.cartVisual?.isRaveGltf);
     }

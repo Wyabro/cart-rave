@@ -1,4 +1,4 @@
-import { CONFIG } from "../config.js";
+import { CONFIG, CART_COLORS } from "../config.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { captureCartsPhysicsPrevPoses, resetCartTransientState } from "../entities.js";
 import { getCupMatch, recordGaryCheckpoint, recordGaryResult } from "../progression/shiftCups.js";
@@ -95,6 +95,10 @@ export function updateGaryRound(deps, carts, round, nowMs, durationMs) {
   }
   if (fight.terminal || isRoundTimerExpired(round.startedAtMs, durationMs, nowMs)) {
     const { won, bananaKO } = fight.terminal ?? { won:false, bananaKO:false };
+    if (won && gary?.mesh) {
+      const scene = deps.getScene?.();
+      if (scene) deps.triggerCartShatter?.(gary, scene, CART_COLORS.green.hex);
+    }
     recordGaryResult({ attemptId:cup.id, phase:fight.phase, won, bananaKO });
     clearGaryFight();
     deps.addScore(won ? 0 : 1, 1);

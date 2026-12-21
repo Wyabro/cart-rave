@@ -69,7 +69,7 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 | Order | ID | Owner | Required result |
 |---|---|---|---|
 | 6 | MODE-02 | Codex + Wyatt | Review [Checkout Rush in local Solo](PLAYTEST.md#checkout-rush--mode-02-local-solo). After MODE-01, verify bots, host ownership, score agreement, migration and rematch in Friends before adding arenas. |
-| 7 | CAMP-01–05 | Wyatt + Codex | Playtest [CH1-W1](docs/planning/shift-cups-work.md#ch1-w1) before W2. Review each wave through Gary’s defeat. Check the locker, rewards and character selection before starting the next chapter. |
+| 7 | CAMP-01–05 | Wyatt + Codex | Review [Waves 1 and 2](docs/planning/shift-cups-work.md#ch1-w1) with the Living Break Room. Review each wave through Gary’s defeat. Check the locker, rewards and character selection before starting the next chapter. |
 | 8 | ARENA-06 | Wyatt + Codex | Solo and Friends approved. Keep public Quickplay separate. Verify belts and stationary tiles on both clients. Test all three modes on all six arenas. Test Arena only covers the port. |
 | 9 | GFX-RELEASE | Codex | After the stall checks, compare shadows, surfaces, reflections, effects and grading from the driving camera. Verify 1080p at 60 fps on a named midrange PC, WebGL fallback and saved presets. |
 | 10 | STEAM-PLAY | Codex + Wyatt | Complete the under-one-minute tutorial, controller menus, audio tests, invites, overlay, saves and old-client prompt. Finish a six-arena rotation on two PCs running the Steam build with host changes. |
@@ -110,8 +110,8 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
 | CH1-W1 | Codex + Wyatt | Review | [Character continuity](docs/planning/shift-cups-work.md#ch1-w1). Kevin, story props and Gary trophy. Build and 3,756 unit tests passed on rerun. Wyatt to playtest Session H. Independent review open. |
-| CH1-W2 | Codex + Wyatt | Ready | [Rival personalities](docs/planning/shift-cups-work.md#ch1-w2). After W1 playtest. |
-| CH1-W3 | Codex + Wyatt | Ready | [Living Break Room](docs/planning/shift-cups-work.md#ch1-w3). After W2 playtest. |
+| CH1-W2 | Codex + Wyatt | Review | [Rival personalities](docs/planning/shift-cups-work.md#ch1-w2). Merged locally from 073ba461. Reused detailed cans, cartons and fruit. New folded complaint. Codex self-review, build and 3,871 tests passed. Wyatt reviews staged Rival-KOs.mp4 and live Session H. Independent check open. |
+| CH1-W3 | Codex + Wyatt | Active | [Living Break Room](docs/planning/shift-cups-work.md#ch1-w3). Park rivals, update props and Free Drive, add results routes. Wyatt requested W3. Session H review stays open. |
 | CH1-W4 | Codex + Wyatt | Ready | [Match progression](docs/planning/shift-cups-work.md#ch1-w4). After W3 playtest. |
 | CH1-W5 | Codex + Wyatt | Ready | [Gary fight](docs/planning/shift-cups-work.md#ch1-w5). After W4 playtest. |
 | FX-FLOORS | Codex + Wyatt | Review | Local wheel effects in surfaceFx, frame visuals, arena warmup and Last Checkout. Fading skids, hop rings and sparse opposing belt flecks. Self-review, Chrome Solo, build, 3853 tests and both replays passed. Independent and on-device WebGPU checks open. |
