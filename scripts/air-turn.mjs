@@ -25,8 +25,10 @@ export function instrument(code) {
   return code.replace(input, "axis = ("+controls+")(localCart, getAxis());");
 }
 
-export async function compare(page,dir) {
-  for (const name of ["ground","hop"]) {
+export async function compare(page,dir,trial=false) {
+  for (const name of trial ? ["ground","hop","fifty","plain"] : ["ground","hop"]) {
+    if (name==="fifty" || name==="plain") await page.keyboard.press("j");
+    if (name==="plain") await page.keyboard.press("k");
     await page.evaluate(()=>{window.turnTrial=null;window.drive.reset(1);});
     await page.waitForTimeout(1600);
     await page.evaluate(()=>window.drive.record(true));

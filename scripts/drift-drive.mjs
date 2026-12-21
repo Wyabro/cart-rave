@@ -5,7 +5,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const dir = process.argv[2];
-const airTurn = process.argv[3] === "--air-turn" ? await import("./air-turn.mjs") : null;
+const trial = process.argv[3] === "--hop-trial";
+const airTurn = trial || process.argv[3] === "--air-turn" ? await import("./air-turn.mjs") : null;
 const study = process.argv[3] === "--study";
 const level = process.argv[4] ?? "rooftop";
 mkdirSync(dir,{recursive:true});
@@ -62,7 +63,7 @@ function install(ctx, entities, audio, howler) {
   return { reset, trace, sample, record, diagnostics: () => audio.getSfxPlayDiagnostics("driftCaster") };
 }
 const server = await createServer({server:{host:"127.0.0.1",hmr:false,open:false},logLevel:"error",
-  plugins:[{ name:"drift-drive", enforce:"pre", config(config) { config.server.watch = null; }, transform(code,id) {
+  plugins:[trial && (await import("./hop-trial.mjs")).hopTrial(),{ name:"drift-drive", enforce:"pre", config(config) { config.server.watch = null; }, transform(code,id) {
     if (airTurn && id.endsWith("/src/simulation.js")) return airTurn.instrument(code);
     if (study && id.endsWith("/src/effects/driftFeedback.js")) {
       return 'export { beginDriftFeedback } from "/scripts/drift-study.js";';
@@ -102,7 +103,7 @@ try {
     await page.waitForFunction(()=>window.drive,null,{timeout:85000});
     await page.keyboard.press("ArrowUp");
     if (airTurn) {
-      await airTurn.compare(page,dir);
+      await airTurn.compare(page,dir,trial);
       assert.deepEqual(result.errors,[]);
     } else if (study) {
       for (const mode of ["hop","drift","sparks","charge","release"]) {

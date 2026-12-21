@@ -8,6 +8,8 @@ Use this order for Steam 1.0. Start the first unblocked item for your role. Work
 
 ### Current work
 
+**HOP-03 · Review · Codex.** [Solo comparison](docs/planning/drift.md#hop-03) measured 84.3° and 98.4°. Wyatt compares steering and motion separately. No regular game change.
+
 **HOP-02 · Review · Codex.** Implemented in local cart-clash at 09a1289d. [Driving and replay checks](docs/planning/drift.md#hop-02) passed. Ground 56.2°, hop 84.3°. Landing kept 22.62 m/s. Wyatt checks feel. Independent and two-PC relay checks open.
 
 **HOP-01 · Review · Codex.** Removed rejected effects. Kept keyboard fix and physics. Five separate driving previews in two arenas. No combination before Wyatt reviews. [Solo checks and evidence](docs/planning/drift.md#hop-01). Wyatt checks feel. Independent review open.
