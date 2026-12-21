@@ -146,17 +146,11 @@ function barcode(kit, x, y, z, w) {
 }
 
 function playerTag(k) {
-  // Die-stamped temporary employee number on the handle. Raised numerals
-  // remain legible in the chase view even at low texture quality.
   k.box(ink, 0, 0, 0, .77, .36, .048);
   k.box(0xe9ba20, 0, 0, .028, .74, .323, .022);
   for (const sign of [-1,1]) k.box(ink, .289 * sign, .18, -.043, .042, .17, .16);
-  const masks = ["0110000", "1101101", "1111111"];
-  const strokes = [[0,1],[1,.5],[1,-.5],[0,-1],[-1,-.5],[-1,.5],[0,0]];
-  masks.forEach((mask, i) => strokes.forEach(([x,y], j) => {
-    if (mask[j] === "1") k.box(ink, -.195 + i * .165 + x * .054, y * .096, .046, x ? .036 : .13, x ? .11 : .034, .016);
-  }));
-  return k.assemble("Employee128", 0, -.035, 1.31);
+  barcode(k, 0, 0, .05, .58);
+  return k.assemble("EmployeeBadge", 0, -.035, 1.31);
 }
 
 // A red customer-service ticket dispenser with an exposed roll cap and
@@ -644,7 +638,7 @@ export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotio
   const shelfRest = shelf?.position.y;
   if (!isRave && id === "gary") prop.position.set(0, -.667, -1.114);
   if (!isRave && (id === "wayne" || id === "player")) prop.position.z -= .097;
-  // Keep Cart #128's selected visor, and Kevin's copy from stage three.
+  // Keep the player's selected visor, and Kevin's copy from stage three.
   let trim = null;
   if (frameId && !(id === "kevin" && imitation >= 3)) {
     const socket = new THREE.Group();

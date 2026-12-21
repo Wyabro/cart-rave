@@ -1,3 +1,4 @@
+import { cupPlayerName } from "../progression/cupPlayerName.js";
 import { buildElevatorTimeline, ELEVATOR_DIALOGUE } from "./cupElevatorShots.js";
 
 // Cue IDs are also the public/sounds/cup filenames. The scene never writes
@@ -31,7 +32,7 @@ export function cupShots(scene, context) {
       shot("assembly", 2.3),
       shot("repair", 2.4),
       shot("badge", 1.65, "TEMPORARY EMPLOYEE   /   $0.00 A YEAR"),
-      shot("orientation", 2.6, "CART #128   /   FIRST DAY ON THE JOB"),
+      shot("orientation", 2.6, `${cupPlayerName()}   /   FIRST DAY ON THE JOB`),
       shot("objection", 2.95, "", "KAREN_001"),
       shot("rival", 2.7, "", "KEVIN_001"),
     ];

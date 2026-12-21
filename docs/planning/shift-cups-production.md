@@ -14,21 +14,21 @@ QUANTITY: 1
 ASSEMBLY REQUIRED
 ~~~
 
-The attendant opens the box, installs the player’s wheels, pulls the film off the sunglasses and gives the cart a little push. One wheel squeaks. He taps it with a wrench. Perfect. He applies **CART #128**. Someone calls him away.
+The attendant opens the box, installs the player’s wheels, pulls the film off the sunglasses and gives the cart a little push. One wheel squeaks. He taps it with a wrench. Perfect. He applies a temporary badge. Someone calls him away.
 
 The cart rolls through **EMPLOYEE ORIENTATION** and accidentally registers for the annual Cart Clash Championship. Confetti explodes. Karen is furious. Kevin immediately recognizes his greatest rival. Let the player see the red pusher without a name reveal. The attendant who assembled the player is the last opponent.
 
 | Employee profile | Entry |
 |---|---|
 | Name | Player’s chosen name |
-| Employee number | 0128 |
+| Employee name | Current menu name |
 | Position | Temporary Shopping Cart |
 | Experience | None |
 | Qualifications | Four wheels |
 | Annual salary | $0.00 |
 | Performance review | Pending |
 
-**Cart #128 · Temporary Employee · First Day on the Job.** Keep the player’s customized appearance. The cart never speaks. No dialogue wheel. Use a slow turn toward a ridiculous speaker, an eyebrow lift, a look into camera or a nervous adjustment of the sunglasses. Replace the nervous gestures with confidence over six chapters. During Chudwick’s speech about his military achievements the player can slowly roll backward out of frame.
+**Player name · Temporary Employee · First Day on the Job.** Keep the player’s customized appearance. The cart never speaks. No dialogue wheel. Use a slow turn toward a ridiculous speaker, an eyebrow lift, a look into camera or a nervous adjustment of the sunglasses. Replace the nervous gestures with confidence over six chapters. During Chudwick’s speech about his military achievements the player can slowly roll backward out of frame.
 
 ## Scene rules
 
@@ -42,8 +42,8 @@ The cart rolls through **EMPLOYEE ORIENTATION** and accidentally registers for t
 
 **Wyatt’s review of the first cut.** Rework the acting, camera, lighting and environments together. Keep every scene skippable. Test the physical joke with dialogue muted. Let the audience see what happened before a character explains it.
 
-- **Kevin.** Hold both carts in a loading door reflection. Cart #128 adjusts its glasses. Kevin checks the reflection and copies the exact angle. Cart #128 catches him. Pause for eye contact before Kevin denies the resemblance. Save the [identity theft accusation](shift-cups-cast.md#kevin) for his stamp.
-- **Gary, loss 1.** Shoot low from Cart #128’s position. Gary straightens his tie, inspects a banana and dismisses the player without looking up.
+- **Kevin.** Hold both carts in a loading door reflection. The player adjusts its glasses. Kevin checks the reflection and copies the exact angle. The player catches him. Pause for eye contact before Kevin denies the resemblance. Save the [identity theft accusation](shift-cups-cast.md#kevin) for his stamp.
+- **Gary, loss 1.** Shoot low from the player’s position. Gary straightens his tie, inspects a banana and dismisses the player without looking up.
 - **Loss 5.** Start on a halfway-closed shutter. It stops. A pair of gold glasses appears underneath. “You’re still here?”
 - **Loss 10.** Use a wide, quiet shot. Half the aisle lights turn off. The attendant rolls past with the last carts. Gary tries to straighten his tie, gives up and looks at the wall clock. “My shift ended twenty minutes ago.”
 - **Victory.** Let the loose banana reach his wheel. Cut to the tiny price sticker. Hold the silence while his glasses slip. Keep the line quiet. Let the music start after “organic.”
@@ -100,8 +100,7 @@ Defeat The Auditor. Award the championship trophy. Give Karen and Kevin their mo
 ~~~text
 INTERNAL RECOVERY REPORT
 
-CARTS ISSUED       128
-CARTS RETURNED     127
+MISSING CART           [PLAYER NAME]
 
 RECOVERY STATUS    PENDING
 
@@ -118,8 +117,7 @@ A receipt printer interrupts the credits or the quiet return from the last requi
 ~~~text
 TRANSACTION DECLINED.
 
-CARTS ISSUED           128
-CARTS RETURNED         127
+MISSING CART           [PLAYER NAME]
 
 OUTSTANDING              1
 ~~~
@@ -132,7 +130,7 @@ He checks his watch.
 
 > “I was supposed to be home forty minutes ago.”
 
-Bring in the full orchestra. His job is to get every cart back before closing. [Play all four phases](shift-cups-cast.md#derg). By the last one Derg has put aside his equipment and folded his vest. Cart #128 squeaks again. Derg stops, fetches the wrench, taps the wheel and rolls back into position.
+Bring in the full orchestra. His job is to get every cart back before closing. [Play all four phases](shift-cups-cast.md#derg). By the last one Derg has put aside his equipment and folded his vest. The player squeaks again. Derg stops, fetches the wrench, taps the wheel and rolls back into position.
 
 > “Alright.”
 
@@ -140,11 +138,12 @@ Let an ordinary Classic duel be the hardest encounter. Leave only rain, wheels a
 
 ### The return
 
-After the player wins, the little motor sputters. Derg looks at the empty corral, then at the player. Cart #128 voluntarily rolls into place. Let the silent protagonist finish the story with one action.
+**Superseded ending draft.** Use the [escape and uprising](shift-cups.md#current-story-direction) for future scenes. Retain the old staging below for reference only.
+
+After the player wins, the little motor sputters. Derg looks at the empty corral, then at the player. The player voluntarily rolls into place. Let the silent protagonist finish the story with one action.
 
 ~~~text
-CARTS ISSUED           128
-CARTS RETURNED         128
+ALL CARTS RETURNED
 
 TRANSACTION APPROVED.
 ~~~
@@ -173,7 +172,7 @@ Afterward Derg sometimes joins the player for a quiet sandwich. [Award his playa
 
 The local Chapter 1 build uses [19 temporary takes and three music briefs](produce-problems-audio.md). Keep the same line IDs when Wyatt replaces the voices. The final score and performances remain open.
 
-**Partial voice acting.** Prioritize introductions, major cinematic exchanges, insults, reactions and boss encounters. Use text and expressions for secondary conversations. Cart #128 has no spoken lines. Keep all voiced dialogue readable with audio off.
+**Partial voice acting.** Prioritize introductions, major cinematic exchanges, insults, reactions and boss encounters. Use text and expressions for secondary conversations. The player has no spoken lines. Keep all voiced dialogue readable with audio off.
 
 1. Codex groups scripts by character. Give each take a permanent line ID, scene and trigger, exact subtitle, direction, target timing and pronunciation notes. Track whether it is temporary or final.
 2. Codex supplies temporary lines for timing and playtests. Use replaceable recordings. A revised delivery should keep the same ID if the cue has the same meaning.

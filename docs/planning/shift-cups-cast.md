@@ -2,7 +2,7 @@
 
 [Campaign decisions](shift-cups.md) · [Story and sound](shift-cups-production.md) · [Work order](shift-cups-work.md)
 
-**Art and writing brief.** Eight regular rivals and seven bosses. [Cart #128](shift-cups-production.md#orientation) is the player, separate from the 15 collectible characters. Use the names and relationships here throughout the campaign. Dialogue is draft performance copy. Preserve the setups and payoffs when testing variants.
+**Art and writing brief.** Eight regular rivals and seven bosses. [The player](shift-cups-production.md#orientation) is separate from the 15 collectible characters. Use the names and relationships here throughout the campaign. Dialogue is draft performance copy. Preserve the setups and payoffs when testing variants.
 
 ## What the player sees
 
@@ -18,7 +18,7 @@
 
 Expensive burgundy basket with gold trim and oversized designer cat-eye glasses. Keep the coffee and complaint binder. A red ticket dispenser sits at the front of the basket. Karen has her own queue. Wyatt removed the hairpiece after the first model review. Karen lowers her glasses slowly after a knockout. In the lobby she flips through the binder with increasing force.
 
-Document every time the player knocks her out. Her binder grows throughout the championship. Written complaints appear in the break room. She objects to Cart #128’s accidental entry and complains about seating on the truck. She can meet her match in The Auditor’s paperwork.
+Document every time the player knocks her out. Her binder grows throughout the championship. Written complaints appear in the break room. She objects to the player’s accidental entry and complains about seating on the truck. She can meet her match in The Auditor’s paperwork.
 
 > “I have documented everything.”
 
@@ -34,7 +34,7 @@ As the player beats him, Kevin copies their paint, pattern, sunglasses, basket a
 
 **Identity Theft · Chapter 1.** Wyatt confirmed the accusation. When the player finishes ahead of Kevin after he copies their paint, Kevin accuses the player of stealing his identity. He believes he has a case. Award the headset and sports glasses with the stamp.
 
-**Draft performance.** Kevin rolls up beside Cart #128 in matching paint. Cart #128 slowly looks from its own basket to Kevin’s. Kevin moves half a wheel closer and lowers his microphone.
+**Draft performance.** Kevin rolls up beside the player in matching paint. The player slowly looks from its own basket to Kevin’s. Kevin moves half a wheel closer and lowers his microphone.
 
 > “I’ve had this color since I saw you with it. That’s identity theft.”
 

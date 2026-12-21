@@ -301,7 +301,7 @@ export function createCupSceneView(canvas, scene, context) {
       } else if (id === "badge") {
         const snap = smooth(t,.23,.68);
         player.pose(0,.23,0,.82);
-        const tag = player.cart.getObjectByName("Employee128");
+        const tag = player.cart.getObjectByName("EmployeeBadge");
         if (tag) tag.position.z = 1.31+.84*(1-snap);
         p.position.set(-1.36,0,-1.81);
         frame(-1.07+.34*q,1.86,-3.42,0,1.7,-.84);

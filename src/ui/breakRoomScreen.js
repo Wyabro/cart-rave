@@ -1,3 +1,4 @@
+import { cupPlayerName } from "../progression/cupPlayerName.js";
 import { getCupTraits } from "../progression/shiftCups.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { stopMenuAttract, startMenuAttract } from "./menuAttract.js";
@@ -38,7 +39,7 @@ export function showBreakRoom(model, focus, actions) {
   room.innerHTML = `
     <div class="br-view"><canvas aria-label="Employee break room"></canvas></div>
     <header>
-      <div><span class="br-employee">CART #128</span> <span class="br-chapter">01 / PRODUCE PROBLEMS</span>
+      <div><span class="br-employee"></span> <span class="br-chapter">01 / PRODUCE PROBLEMS</span>
       <h2 id="cr-room-title">EMPLOYEE BREAK ROOM</h2></div>
       <div class="br-record"><span>${completed}/5 <small>PLAYED</small></span>
       <span>${progress.rank} <small>PLACE</small></span></div>
@@ -59,6 +60,7 @@ export function showBreakRoom(model, focus, actions) {
       <span data-key="KeyA">◀</span><span data-key="KeyD">▶</span>
       <span data-key="KeyS">▼</span><span data-key="KeyW">▲</span>
     </div>`;
+  room.querySelector(".br-employee").textContent = cupPlayerName();
   const back = room.querySelector('[data-action="back"]');
   const drive = /** @type {HTMLButtonElement} */ (room.querySelector("[data-drive]"));
   const status = room.querySelector(".br-info");

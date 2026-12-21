@@ -151,3 +151,15 @@ it("keeps the opening line even after a slow first frame", async () => {
   await advance(3000);
   await done;
 });
+
+it("uses the current menu name each time orientation starts", () => {
+  const title = () => cupShots("opening", {}).find(s => s.id === "orientation").title;
+  try {
+    localStorage.setItem("cartRaveUsername", "Wyatt");
+    expect(title()).toBe("Wyatt   /   FIRST DAY ON THE JOB");
+    localStorage.setItem("cartRaveUsername", "Rookie");
+    expect(title()).toContain("Rookie");
+  } finally {
+    localStorage.removeItem("cartRaveUsername");
+  }
+});

@@ -1,3 +1,4 @@
+import { cupPlayerName } from "../progression/cupPlayerName.js";
 import { CART_COLORS, PALETTE } from "../config.js";
 import { EMPLOYEE_IDS, PART_SLOTS } from "../../shared/uniform.js";
 import { BASKET_COLLECTIONS } from "../../shared/baskets.js";
@@ -237,7 +238,7 @@ export function createLocker(root, { preview, render, close }) {
     secret.className = "lk-redacted";
     secret.textContent = "REDACTED";
     row.append(secret);
-    if (!wearing) return describe("Cart #128", "Temporary employee. Change parts in the locker.");
+    if (!wearing) return describe(cupPlayerName(), "Temporary employee. Change parts in the locker.");
     const entry = STAFF[wearing];
     const past = wearing === "gary" ? history.gary.wins + " victories" : history.history[wearing] + " finishes ahead";
     describe(entry.job, owns(wearing) ? entry.bio + " · " + past : characterHint(wearing));

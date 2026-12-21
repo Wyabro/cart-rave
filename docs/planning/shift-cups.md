@@ -1,10 +1,18 @@
 # Shift Cups · Solo campaign decisions
 
-**CAMP-00 · December 19, 2026 · Design agreed with Wyatt.** The local CAMP-01–05 prototype covers Cart #128’s arrival through the first boss. Spoilers through the secret ending.
+**CAMP-00 · December 19, 2026 · Design agreed with Wyatt.** The local CAMP-01–05 prototype covers the player’s arrival through the first boss. Spoilers through the secret ending.
 
 Start with [the work order](shift-cups-work.md) for the next build. Use [the cast](shift-cups-cast.md) for art, animation, combat and character lines. Use [story and production](shift-cups-production.md) for scripts, travel, audio and the reveal. See [current code and saves](../../src/progression/README.md).
 
 A new shopping cart accidentally enters a deadly serious retail championship. The player learns to drive, makes enemies, wins a trophy and uncovers a corporate conspiracy. The cart attendant wants to go home.
+
+## Current story direction
+
+Use the current main menu name throughout the campaign. Keep the player silent. Corporate uses the tournament to distract carts from the threat of recycling. What happens to recycled carts remains a mystery. The nervous rookie becomes a deliberate troublemaker.
+
+Karen starts by enforcing every rule. She eventually turns corporate policy against management. Kevin secretly idolizes the player and wants approval. His mistakes accidentally help the uprising.
+
+The player escapes and inspires other carts to rebel. Show a glimpse of the larger world outside. Derg is an employee trying to finish his shift. This direction supersedes the old return to the corral. The exact scenes remain open.
 
 ## The 26 decisions
 
@@ -22,7 +30,7 @@ These are the design choices. The linked sections retain the pitches that led to
 | 8 | Stamps | [24 of 30](#employee-rewards-program) plus the championship opens Derg. All 30 plus his defeat earns the cart. |
 | 9 | Standings | Award 10, 7, 4 and 1 points. Top two advance. Retry individual matches. |
 | 10 | Boss retries | Checkpoint each phase. Allow full restarts, clean-win challenges and dialogue that reflects losses. |
-| 11 | Roster | [Karen and Kevin](shift-cups-cast.md#traveling-rivals) travel with Cart #128. A different local rival joins each chapter. |
+| 11 | Roster | [Karen and Kevin](shift-cups-cast.md#traveling-rivals) travel with the player. A different local rival joins each chapter. |
 | 12 | Locals | Wayne, Greg, Rusty, VERA-9, DJ Steve and Ethel. Only Ethel knows Derg’s secret. |
 | 13 | Models | Custom carts, expressive faces, moving props, suspension acting and individual animations. Keep recognizable cart bodies. |
 | 14 | Boss rewards | Earn individual cosmetics and complete playable looks. Special abilities and oversized bodies stay in campaign encounters. |
@@ -35,7 +43,7 @@ These are the design choices. The linked sections retain the pitches that led to
 | 21 | Story | [Six clues](shift-cups-production.md#operation-cart-recovery) suggest a conspiracy. Derg loads and unloads the carts. He needs one back. |
 | 22 | Endings | [Two endings](shift-cups-production.md#championship-ending). A complete championship ending, then a secret finale. Derg gets the gag credits. |
 | 23 | Combat | [Different counters for each boss](shift-cups-cast.md#encounter-rules). Finish with a fair, extremely hard Classic duel against Derg. |
-| 24 | Player | [Cart #128](shift-cups-production.md#orientation) is silent, expressive and customizable. Actions shape relationships. No dialogue choices. |
+| 24 | Player | [The player](shift-cups-production.md#orientation) is silent, expressive and customizable. Actions shape relationships. No dialogue choices. |
 | 25 | Music | [Genre and orchestral themes](shift-cups-production.md#music-direction). Codex supplies briefs. Wyatt makes the music in Suno when needed. |
 | 26 | Postgame | Three strikes in Endless Shift. Termination letter on dismissal. **Eligible for Benefits** at round 100. |
 

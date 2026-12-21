@@ -1,3 +1,4 @@
+import { cupPlayerName } from "../progression/cupPlayerName.js";
 // The caller owns the native dialog and the active Cup. Keep controls mounted
 // across difficulty changes so the browser and gamepad retain the same focus.
 const PLACES = ["1ST", "2ND", "3RD", "4TH"];
@@ -7,7 +8,7 @@ function mount(dialog) {
     <header>
       <div class="cup-kicker">SHIFT CUPS <span>CHAPTER 1</span></div>
       <h2 id="cr-cup-title">PRODUCE PROBLEMS</h2>
-      <div class="cup-tag" aria-hidden="true">CART #128</div>
+      <div class="cup-tag" aria-hidden="true"></div>
     </header>
     <p class="cup-goal"></p>
     <p class="cup-message" role="alert"></p>
@@ -60,6 +61,8 @@ function mount(dialog) {
  */
 export function renderCupScreen(dialog, model, actions) {
   if (!dialog.querySelector("#cr-cup-title")) mount(dialog);
+  const name = cupPlayerName();
+  dialog.querySelector(".cup-tag").textContent = name;
   const { matches, rows, reaction, qualified } = model;
   const done = matches.filter(m => m.place != null).length;
   const next = matches.findIndex(m => m.available && m.place == null);
@@ -119,7 +122,7 @@ export function renderCupScreen(dialog, model, actions) {
     const row = standings.insertRow();
     row.dataset.cart = id;
     row.insertCell().textContent = done ? String(index + 1) : "–";
-    row.insertCell().textContent = label;
+    row.insertCell().textContent = id === "player" ? name : label;
     row.insertCell().textContent = String(wins);
     row.insertCell().textContent = String(points);
   });

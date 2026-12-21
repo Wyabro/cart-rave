@@ -1,3 +1,4 @@
+import { cupPlayerName } from "../progression/cupPlayerName.js";
 // Employee room scenery only. All static hardware is batched by surface.
 // Loose props, the player and navigation belong to the caller.
 import * as THREE from "three";
@@ -441,8 +442,8 @@ function buildShell(root,ceiling,kit,progress) {
     c.fillStyle="#d8cfb8"; c.fillRect(58,134,u-116,320);
     if (progress.champion && progress.secretWin) {
       c.fillStyle="#265466"; c.fillRect(74,150,u-148,288);
-      type(c,"#128",u/2,296,112,"#75ffe6",u-170);
-      type(c,"CART #128",u/2,520,44,"#222236",u-54);
+      type(c,"★",u/2,296,112,"#75ffe6",u-170);
+      type(c,cupPlayerName(),u/2,520,44,"#222236",u-54);
     } else {
       c.fillStyle="#526a50"; c.fillRect(74,150,u-148,288);
       c.fillStyle="#ffd447"; c.beginPath(); c.arc(u/2,294,76,0,Math.PI*2); c.fill();
@@ -524,7 +525,7 @@ function buildStations(root,kit,p) {
     label(sheet,0,0,0,1.896,.304,i<p.completed?"#83cfac":"#f4deb1","#242138",`0${i+1}   ${name}   ${i<p.completed?" / OK":""}`);
     box(sheet,i<p.completed?mint:coral,-.99,0,0,.066,.066,.05,.018);
   });
-  label(board,0,.913,.23,1.95,.26,"#ffc555","#2e2139",p.qualified?"REPORT TO PRODUCE":`${p.completed} OF 5   •   CART 128`);
+  label(board,0,.913,.23,1.95,.26,"#ffc555","#2e2139",p.qualified?"REPORT TO PRODUCE":`${p.completed} OF 5   •   ${cupPlayerName()}`);
 
   const locker=group(root,3.1,0,-5.4);
   box(locker,0x163944,0,1.73,0,1.95,3.34,1.05,.061);
@@ -535,7 +536,7 @@ function buildStations(root,kit,p) {
       box(door,ink,0,y+.082*j,.036,.39,.04,.018);
       box(door,0x70c4b8,0,y+.082*j+.018,.046,.424,.018,.02);
     }
-    label(door,0,3.148,.034,.404,.181,"#fff4dd","#2c3547",String(128+i));
+    label(door,0,3.148,.034,.404,.181,"#fff4dd","#2c3547",i === 0 ? cupPlayerName() : String(i + 1));
     box(door,steel,.173,1.581,.044,.112,.405,.079,.026);
     box(door,ink,.173,1.64,.093,.064,.2,.031);
     box(door,yellow,.173,1.455,.104,.145,.162,.083,.015);
@@ -545,7 +546,7 @@ function buildStations(root,kit,p) {
   // A lucky sticker after each completed match.
   for(let i=0;i<p.completed;i++) {
     const sticker=label(locker,[-.66,.53,0,.57,-.6][i],[1.96,1.24,1,1.91,.94][i],.61,.428,.32,
-      i%2?"#ffda44":"#fa6284","#27273e",["128","KO","DJ","VIP","A+"][i]);
+      i%2?"#ffda44":"#fa6284","#27273e",["★","KO","DJ","VIP","A+"][i]);
     sticker.rotation.z=.17*Math.sin(i*7+1);
   }
   if (p.wins>0) label(locker,-.62,1.29,.615,.45,.45,"#2d355a","#ffd636",`${p.wins} W`);
@@ -635,7 +636,7 @@ function buildSides(root,kit,p) {
     box(shelf,ink,1.47,.715,.12,.266,.073,.081);
     box(shelf,steel,1.47,.526,.39,.103,.163,.041);
   }
-  if(p.champion)label(shelf,.61,3.125,-.635,2.28,.614,"#eaa931","#342231","CHAMPION   •   #128",true);
+  if(p.champion)label(shelf,.61,3.125,-.635,2.28,.614,"#eaa931","#342231",`CHAMPION   •   ${cupPlayerName()}`,true);
   if (p.completed>=2){
     const photo=group(shelf,-1.253,2.79,-.621);
     photo.rotation.z=-.141;

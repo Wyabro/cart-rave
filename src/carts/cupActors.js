@@ -34,7 +34,7 @@ function reaction(cart, actor, round, index, now, retry) {
   return "idle";
 }
 
-/** Return true when Kevin should copy Cart #128's facial expression. */
+/** Return true when Kevin should copy the player's facial expression. */
 export function updateCupActor(cart, slot, index, round, traits, retry, now, dt, reducedMotion) {
   const mesh = cart?.mesh;
   const uniform = slot?.kind === "human" ? slot.uniform || "" : "";
