@@ -129,13 +129,27 @@ const physics = {
       launchAccelMul: 1.38, // unitless — extra accel during opening burst
       launchWindowSec: 0.2, // seconds — launch burst window from nitro start
       nitroDriftMul: 1.12, // unitless — drift impulse scale while nitro active
-      streakDurationSec: 0.24, // flight time of a speed-line particle
-      streakLengthMeters: 3.56, // full charge
-      streakRadiusMeters: 0.68, // half-width at the end of the fan
-      streakMaxActive: 80,
-      streakRearClearanceM: 0.04,
-      streakHeightM: 0.22, // above body origin
+      streakDurationSec: 0.27, // seconds per afterimage
+      streakSpawnRatePerSec: 28, // particles/s — nitro trail spawn rate
+      streakLengthMeters: 1.94, // meters — speed-line segment length
+      streakRadiusMeters: 0.022, // meters — core line width (readable at chase cam)
+      streakTipRadiusScale: 0.12, // unitless — taper to point at trailing tip
+      streakGlowRadiusMul: 2.8, // unitless — outer halo vs core
+      streakGlowOpacity: 0.55, // unitless — soft neon sheath
+      streakCoreOpacity: 0.85, // unitless — hot filament
+      streakSaturationMul: 1.35, // unitless — richer cart neon on trails
+      streakBrightnessMul: 0.95, // unitless — keep chroma (high L → white wash under bloom; run-6: 1.05 still washed white)
+      streakSecondaryChance: 0.3, // fraction of emissions with a second filament
+      streakMaxActive: 80, // count — global streak cap (perf guard)
+      streakPulseHz: 6, // Hz — shimmer on active streaks
+      // * Placement: whole segment sits aft of the rear bumper (not under the chassis).
+      streakRearClearanceM: 0.10, // meters — gap from rear bumper to nearest streak tip
+      streakHeightM: 0.40, // meters — lift above body origin (exhaust / wake height)
+      // * Charged boost (human charge-release): ~40% solid gold filaments, rest pure cart neon.
+      // * Instant/NPC: 100% cart neon. No gold wash on cart-colored segments.
+      streakChargedIntensityMul: 1.25, // unitless — opacity / punch vs normal trails
       streakChargedGoldHex: 0xffb020, // hex — saturated gold filament (not pale yellow)
+      streakChargedGoldChance: 0.4, // fraction of full-charge filaments that are gold
       npc: {
         enabled: true,
         // * FEEL-DAY-1: global base cone (all difficulties + MP host-sim); Hard stacks −12°.

@@ -1,6 +1,6 @@
 # Human playtests
 
-**BOOST-C** — Tap Shift for about 0.2 seconds. Hold it for a full boost. Check for a smooth release and return in both cases. Turn during the boost. Check that the neon trails taper behind the cart. Look for short dashes in the gaps. Check that the gauge stays clear. Compare a tap with the wider gold streaks at full charge. Repeat with Steady Camera and reduced motion.
+**BOOST-C** — Tap Shift for about 0.2 seconds. Hold it for a full boost. Check for a smooth release and return in both cases. Turn during the boost. Check that the original neon trails follow the path through the turn. Look for gaps or flicker behind the bumper. Check for cart color on taps and separate gold streaks at full charge. Repeat with Steady Camera and reduced motion.
 
 **BOOST-B** — In Cart Rave and The Storerooms, compare taps, automatic full boosts and powered slides. Check empty carts, tight turns and bot approaches near pits.
 

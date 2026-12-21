@@ -170,6 +170,59 @@ export function createLaserBeamTsl(colorHex, opacity, phase) {
 }
 
 // ---------------------------------------------------------------------------
+// 2. Ram Boost Streaks (src/effects/ramBoostStreaks.js)
+// ---------------------------------------------------------------------------
+
+/** @param {boolean} isCore */
+export function createRamBoostStreakTsl(isCore) {
+  const u = {
+    uColor: uniform(new THREE.Color(1, 1, 1)),
+    uOpacity: uniform(1.0),
+    uLife: uniform(0.0),
+    uTime: uniform(0.0),
+    uSeed: uniform(0.0),
+    uIsCore: uniform(isCore ? 1.0 : 0.0),
+    uCharged: uniform(0.0),
+  };
+
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    // Additive streaks keep both faces without a separate back-face draw.
+    forceSinglePass: true,
+    toneMapped: false,
+  });
+
+  const outNode = Fn(() => {
+    const vUv = uv();
+    const along = vUv.y;
+    const around = vUv.x;
+    const coreFlag = step(0.5, u.uIsCore);
+    const lifeFade = float(1.0).sub(u.uLife.mul(u.uLife));
+
+    const tFast = u.uTime.mul(14.0).add(u.uSeed);
+    const slip = float(0.68).add(float(0.32).mul(sin(along.mul(10.0).sub(tFast).add(around.mul(6.28318)))));
+    const tailFade = smoothstep(0.0, 0.22, along).mul(float(1.0).sub(smoothstep(0.72, 1.0, along)));
+    const body = tailFade.mul(lifeFade);
+
+    const chargedFlag = step(0.5, u.uCharged);
+    // The emitter selects either cart neon or pure gold per filament.
+    const baseCol = u.uColor.mul(float(1).add(chargedFlag.mul(0.2)));
+    const gain = mix(float(0.88), float(1.15), coreFlag).mul(float(0.82).add(float(0.28).mul(slip)));
+    const col = baseCol.mul(gain);
+    const alpha = clamp(u.uOpacity.mul(body).mul(mix(float(0.95), float(1.18), coreFlag)).mul(float(0.78).add(float(0.22).mul(slip))), 0.0, 1.0);
+    return vec4(col, alpha);
+  })();
+
+  mat.colorNode = outNode.rgb;
+  mat.opacityNode = outNode.a;
+  /** @type {any} */ (mat).uniforms = makeUniformProxy(u);
+  return mat;
+}
+
+// ---------------------------------------------------------------------------
 // 3. KO Hitmarker FX (src/effects/koHitmarkerFx.js)
 // ---------------------------------------------------------------------------
 
