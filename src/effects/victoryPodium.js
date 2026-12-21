@@ -7,7 +7,7 @@ import { displayCssColorForSlot } from "../orchestration/cartIdentity.js";
 import { playPodiumCannon, playPodiumNote } from "../sfxSynth.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { createVictoryOverlay } from "../ui/victoryOverlay.js";
-import { CANNON_POP, buildPodiumStage } from "./podiumStage.js";
+import { CANNON_POP, VICTORY_BURST, buildPodiumStage } from "./podiumStage.js";
 
 const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 const NOTES = [.33, .52, .71, .90, 1.38, 1.444, 1.508, 1.572, 1.636, 1.7, 1.764, 1.828];
@@ -75,7 +75,8 @@ export function createVictoryPodium(scene, camera, arena, winner, localIndex, fr
       overlay.dispose();
       return;
     }
-    overlay.show(t, headline, ribbon, still, impactFlashesEnabled, celebrate, entries[0]?.color);
+    overlay.show(t, headline, ribbon, still, impactFlashesEnabled, celebrate, entries[0]?.color,
+      celebrate && !still && t >= VICTORY_BURST ? podium.projectCannons?.(camera) : null, t - VICTORY_BURST);
     // A suspended tab can skip several beats. Never replay them in a burst.
     if (celebrate && t >= NOTES[nextNote]) {
       while (t >= NOTES[nextNote]) nextNote++;

@@ -91,7 +91,36 @@ describe("Top of the World", () => {
     },
   );
 
-  it("winds once, drops two pieces and leaves one on the losing cart", () => {
+  it.each([0, 1, 2, 3])("fires both floor cannons from their muzzles for seat %i", seat => {
+    podium = createVictoryPodium(scene, camera, "rooftop", 1, seat);
+    const win = seat === 1;
+    podium.update(win ? 1480 : 1680, false, carts, slots, scores);
+    const rig = stage().getObjectByName(win ? "basket-confetti" : "failed-cannon");
+    camera.updateMatrixWorld();
+    const barrels = rig.getObjectsByProperty("name", "party-cannon");
+    const chips = rig.children.filter(c => c.isMesh);
+    expect(barrels).toHaveLength(2);
+    barrels.forEach((barrel, i) => {
+      const base = stage().worldToLocal(barrel.parent.getWorldPosition(new THREE.Vector3()));
+      expect(base.y).toBeCloseTo(0);
+      expect(base.z).toBeGreaterThan(3);
+      expect(base.x * (i ? 1 : -1)).toBeGreaterThan(5);
+      const tip = barrel.localToWorld(new THREE.Vector3(0, 1.08, 0));
+      expect(stage().worldToLocal(tip.clone()).z).toBeGreaterThan(base.z);
+      const screen = tip.clone().project(camera);
+      expect(Math.abs(screen.x)).toBeLessThan(.98);
+      expect(Math.abs(screen.y)).toBeLessThan(.98);
+      if (!win || !i) expect(chips[i].getWorldPosition(new THREE.Vector3()).distanceTo(tip)).toBeLessThan(.001);
+    });
+    if (!win) {
+      podium.update(2700, false, carts, slots, scores);
+      const model = rig.parent.children.at(-1);
+      const chip = chips.find(c => c.visible).getWorldPosition(new THREE.Vector3());
+      expect(model.worldToLocal(chip).y).toBeCloseTo(.54);
+    }
+  });
+
+  it("winds once, fires three pieces per side and leaves one on the losing cart", () => {
     podium = createVictoryPodium(scene, camera, "rooftop", 1, 0);
     const pose = ms => podium.update(ms, false, carts, slots, scores);
     for (const ms of [1180, 1180, 1680, 1680, 1900]) pose(ms);
@@ -99,7 +128,7 @@ describe("Top of the World", () => {
     const rig = stage().getObjectByName("failed-cannon");
     expect(rig.parent.name).toBe("podium-slot-0");
     const count = () => rig.children.filter(c => c.isMesh && c.visible).length;
-    expect(count()).toBe(3);
+    expect(count()).toBe(6);
     const barrel = rig.getObjectByName("party-cannon");
     const loaded = barrel.rotation.z;
     const shell = barrel.children[0];
@@ -118,13 +147,13 @@ describe("Top of the World", () => {
   it("bounces winner paper and keeps it on the presentation copy", () => {
     podium = createVictoryPodium(scene, camera, "rooftop", 1, 1);
     const pose = ms => podium.update(ms, false, carts, slots, scores);
-    pose(1790);
+    pose(2150);
     const paper = stage().getObjectByName("basket-confetti");
-    const chip = paper.children[0];
+    const chip = paper.children.find(c => c.isMesh);
     const cart = paper.parent.children.at(-1);
-    const height = () => chip.position.clone().applyMatrix4(cart.matrix.clone().invert()).y;
+    const height = () => cart.worldToLocal(chip.getWorldPosition(new THREE.Vector3())).y;
     const low = height();
-    pose(1920);
+    pose(2300);
     expect(height()).toBeGreaterThan(low + .2);
     pose(2800);
     expect(height()).toBeCloseTo(low);

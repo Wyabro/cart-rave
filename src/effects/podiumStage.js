@@ -146,15 +146,15 @@ function placard(rank, height, text, accent, winner, draw) {
 }
 
 export const CANNON_POP = 1.68;
+export const VICTORY_BURST = 1.48;
 
+const CANNON_SCALE = .76;
 const MUZZLE = 1.08;
 const LOAD_ANGLE = .41;
 const LOADED_SCALE = 1.14;
 
-function buildCannon(rig, side, surface, owned) {
+function buildCannon(surface, owned) {
   const mount = new THREE.Group();
-  mount.position.set(side * 1.41, .04, 1.22);
-  rig.add(mount);
   const barrel = new THREE.Group();
   barrel.name = "party-cannon";
   barrel.position.y = .27;
@@ -217,69 +217,91 @@ function buildCannon(rig, side, surface, owned) {
   emblem.position.set(0, .39, .24);
   barrel.add(emblem);
 
-  // Freeze the launch point before the recoil moves the muzzle.
-  const length = MUZZLE * LOADED_SCALE;
-  const start = mount.position.clone();
-  start.x -= side * length * Math.sin(LOAD_ANGLE);
-  start.y += barrel.position.y + length * Math.cos(LOAD_ANGLE);
-  return { mount, barrel, start };
+  return mount;
 }
 
-// Keep the paper on the presentation copy. The live cart and cargo never change.
-function podiumPaper(column, winner, side, surface, box, owned) {
+// The pair shares geometry and paint. Each barrel pivots independently.
+function podiumPaper(column, winner, surface, box, owned) {
   const rig = new THREE.Group();
   rig.name = winner ? "basket-confetti" : "failed-cannon";
   column.add(rig);
+  const template = buildCannon(surface, owned);
   const foil = [surface(GOLD), surface("#ff2bd6"), surface("#22e6ff")];
-  const chips = Array.from({ length: winner ? 7 : 3 }, (_, i) => {
+  const { clamp, smoothstep } = THREE.MathUtils;
+  const kick = t => smoothstep(t, 0, .07) - smoothstep(t, .07, .28);
+  const pair = [-1, 1].map(side => {
+    const mount = side < 0 ? template : template.clone();
+    const barrel = mount.getObjectByName("party-cannon");
+    mount.position.set(side * 6.05, 0, 4.32);
+    mount.rotation.y = side * .24;
+    rig.add(mount);
+    return { side, mount, barrel };
+  });
+  const tips = pair.map(() => new THREE.Vector3());
+  function project(camera) {
+    camera.updateMatrixWorld();
+    pair.forEach(({ barrel }, i) => {
+      const tip = barrel.localToWorld(tips[i].set(0, MUZZLE, 0)).project(camera);
+      tip.set((1 + tip.x) * 800, (1 - tip.y) * 450, 0);
+    });
+    return tips;
+  }
+
+  const chips = Array.from({ length: winner ? 7 : 6 }, (_, i) => {
     const chip = new THREE.Mesh(box, foil[i % 3]);
     chip.scale.set(.18, .018, .11);
     rig.add(chip);
-    return chip;
+    // Sample the muzzle at each chip's launch time, independent of frame rate.
+    const delay = winner ? .046 * i : 0;
+    const { side, mount, barrel } = pair[i % 2];
+    const length = MUZZLE * (LOADED_SCALE - .28 * kick(delay));
+    const start = new THREE.Vector3(
+      -side * length * Math.sin(LOAD_ANGLE), barrel.position.y + length * Math.cos(LOAD_ANGLE), 0,
+    ).applyQuaternion(mount.quaternion).multiplyScalar(CANNON_SCALE).add(mount.position);
+    return { chip, start, side, delay };
   });
-  const cannon = winner ? null : buildCannon(rig, side, surface, owned);
-  const { clamp, smoothstep } = THREE.MathUtils;
-  return (t, model, rave) => {
-    rig.visible = !!model && t > (winner ? 1.12 : CANNON_POP - .5);
+  function pose(t, model, rave) {
+    const age = t - (winner ? VICTORY_BURST : CANNON_POP);
+    rig.visible = !!model && age > -.5;
     if (!rig.visible) return;
+    rig.position.copy(column.position).negate();
     model.updateMatrix();
-    const age = t - CANNON_POP;
-    if (cannon) {
-      const { mount, barrel } = cannon;
-      const load = smoothstep(age, -.5, -.06);
-      const recoil = smoothstep(age, 0, .07) - smoothstep(age, .07, .28);
-      const slump = smoothstep(age, .18, .7);
+    const load = smoothstep(age, -.5, -.06);
+    const recoil = kick(age);
+    const slump = winner ? 0 : smoothstep(age, .18, .7);
+    for (const { side, mount, barrel } of pair) {
       barrel.rotation.z = side * (.12 + (LOAD_ANGLE - .12) * load + .68 * slump);
-      mount.scale.setScalar(smoothstep(age, -.5, -.3));
+      mount.scale.setScalar(CANNON_SCALE * smoothstep(age, -.5, -.3));
       barrel.scale.y = .86 + (LOADED_SCALE - .86) * load - .28 * recoil - .18 * slump;
     }
-    chips.forEach((chip, i) => {
-      const time = winner ? t - 1.15 - .065 * i : age;
+    chips.forEach(({ chip, start, side, delay }, i) => {
+      const time = age - delay;
       chip.visible = time >= 0;
       if (!chip.visible) return;
-      const u = clamp(time / (winner ? .64 : .79), 0, 1);
+      const u = clamp(time / (winner ? .67 : .79), 0, 1);
       const arc = 4 * u * (1 - u);
       if (winner) {
         chip.position.set(.52 * Math.sin(i * 4), rave ? .04 : -.16, .57 * Math.cos(i * 2));
-        chip.position.applyMatrix4(model.matrix);
-        const rebound = clamp((time - .64) / .37, 0, 1);
-        chip.position.y += (1 - u * u) * (3.2 + i * .24)
+        chip.position.applyMatrix4(model.matrix).add(column.position).lerp(start, 1 - u);
+        const rebound = clamp((time - .67) / .37, 0, 1);
+        chip.position.y += (3.2 + i * .18) * arc
           + (rave ? 1.12 : .85) * 4 * rebound * (1 - rebound);
-        chip.position.x += (i % 2 ? 1 : -1) * 1.45 * (1 - u);
-      } else if (i === 0) {
+      } else if (i === (column.position.x < 0 ? 0 : 1)) {
         chip.position.set(0, rave ? .74 : .54, rave ? -1.17 : -1.06).applyMatrix4(model.matrix);
-        chip.position.lerp(cannon.start, 1 - u);
-        chip.position.y += .98 * arc;
+        chip.position.add(column.position).lerp(start, 1 - u);
+        chip.position.y += 1.69 * arc;
+        chip.position.z += 1.12 * arc;
       } else {
-        chip.position.copy(cannon.start);
-        chip.position.x += side * (i === 1 ? .45 : -.32) * u;
-        chip.position.y += (i === 1 ? .87 : .61) * arc - 2.7 * u * u;
+        chip.position.copy(start);
+        chip.position.x -= side * (.18 + .18 * i) * u;
+        chip.position.y += (.42 + .09 * i) * arc - 2.7 * u * u;
         chip.position.z += .7 * u;
-        chip.visible = u < .84;
+        chip.visible = chip.position.y > 0;
       }
       chip.rotation.set((1 - u) * 12 + .16, i * 2 + model.rotation.y, (1 - u) * 7);
     });
-  };
+  }
+  return { pose, project };
 }
 
 export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
@@ -356,7 +378,7 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
     glow.position.set(0, 5, -.75);
     column.add(front, foot, glow);
     const paper = !draw && entry.slot === focusSlot
-      ? podiumPaper(column, winner, i === 1 ? -1 : 1, surface, box, owned) : null;
+      ? podiumPaper(column, winner, surface, box, owned) : null;
     return { column, glow, height, winner, paper, slot: entry.slot, model: null, instances: [] };
   });
 
@@ -380,7 +402,7 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
           model.rotation.set(-.12 * nod, yaw, 0, "YXZ");
         }
       }
-      tower.paper?.(shotTime, model, tower.root?.userData.cartVisual?.isRaveGltf);
+      tower.paper?.pose(shotTime, model, tower.root?.userData.cartVisual?.isRaveGltf);
     }
     return towers[0].column.position.y;
   }
@@ -390,5 +412,5 @@ export function buildPodiumStage(scene, arena, entries, draw, focusSlot) {
     for (const tower of towers) mountCart(tower, null);
     for (const resource of owned) resource.dispose();
   }
-  return { stage, pose, dispose };
+  return { stage, pose, dispose, projectCannons: towers.find(tower => tower.paper)?.paper.project };
 }

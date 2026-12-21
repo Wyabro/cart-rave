@@ -15,17 +15,21 @@ function particles() {
 }
 const samples = particles();
 
-function confetti(ctx, elapsed) {
+function confetti(ctx, elapsed, tips) {
   const { sin, abs, exp } = Math;
   for (let i = 0; i < 198; i++) {
     const [a, b, d, e, u, j] = samples[i];
     const t = elapsed - .075 - u * .94;
     if (t < 0) continue;
-    const x = (i % 2 ? -1 : 1) * (875 - (120 + e * 750) * (1 - exp(-2.3 * t))) + 800 + 42 * sin(4 * t + a * 9);
-    const y = 910 - t * (780 + 920 * b) + 470 * t * t + 46 * sin(4 * t + d * 10);
+    const tip = tips[i % 2];
+    const drift = Math.min(1, t * 4);
+    const x = tip.x + (i % 2 ? -1 : 1) * (120 + e * 750) * (1 - exp(-2.3 * t))
+      + drift * 42 * sin(4 * t + a * 9);
+    const y = tip.y - t * (780 + 920 * b) + 470 * t * t + drift * 46 * sin(4 * t + d * 10);
     if (y > 940 || y < -70) continue;
     const k = .24 + 1.25 * j ** 3;
     ctx.save();
+    if (y > 620) ctx.globalAlpha *= .45;
     ctx.globalAlpha *= x > 525 && x < 1270 && y > 180 && y < 720 ? .58 : .95;
     ctx.translate(x, y);
     ctx.rotate(3 * b + t * (e - .5) * 13);
@@ -40,20 +44,21 @@ function confetti(ctx, elapsed) {
 
 // The two edges frame the carts. Draw the foil in short alternating faces
 // so the highlight travels along the twist as each ribbon unrolls.
-function streamers(ctx, elapsed) {
+function streamers(ctx, elapsed, tips) {
   for (let i = 0; i < 6; i++) {
     const age = elapsed - .08 * (i % 3);
     if (age <= 0) continue;
     const side = i % 2 ? 1 : -1;
     ctx.save();
-    ctx.translate(800 + side * 810, 915);
+    const tip = tips[i % 2];
+    ctx.translate(tip.x, tip.y);
     ctx.scale(-side, 1);
     ctx.lineCap = "round";
     for (let j = 0; j <= 36; j++) {
       const t = age - j * .009;
       if (t < 0) break;
       const phase = j * .43 + age * 6;
-      const x = (162 + 105 * (i % 3)) * (1 - Math.exp(-1.75 * t)) + 13 * Math.sin(phase);
+      const x = (162 + 105 * (i % 3)) * (1 - Math.exp(-1.75 * t)) + 13 * Math.sin(phase) * Math.min(1, t * 9);
       const y = 660 * t * t - (1390 + 80 * (i % 3)) * t;
       if (j) {
         ctx.lineWidth = 2 + 7 * Math.abs(Math.cos(phase));
@@ -82,9 +87,9 @@ function streamers(ctx, elapsed) {
   }
 }
 
-function fountain(ctx, x, elapsed) {
+function fountain(ctx, tip, elapsed) {
   ctx.save();
-  ctx.translate(x, 725);
+  ctx.translate(tip.x, tip.y);
   ctx.globalCompositeOperation = "lighter";
   ctx.lineCap = "round";
   const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 130);
@@ -97,11 +102,11 @@ function fountain(ctx, x, elapsed) {
   for (const [a, b, c, d, e, j] of samples) {
     const t = elapsed - a * 1.68;
     if (t < 0 || t > .88) continue;
-    const u = (b - .5) * 580, v = (470 + 1300 * c) * .76;
+    const u = (tip.x < 800 ? 1 : -1) * (b * 520 - 80), v = (470 + 1300 * c) * .76;
     const y = (1050 * t - v) * t;
     if (y > 2) continue;
     const prev = Math.max(0, t - .006 - .023 * d);
-    ctx.globalAlpha = alpha * clamp((.87 - t) * 1.4, 0, 1) * (.3 + .7 * d);
+    ctx.globalAlpha = alpha * (.32 + .68 * smoothstep(-y, 55, 160)) * clamp((.87 - t) * 1.4, 0, 1) * (.3 + .7 * d);
     ctx.beginPath();
     ctx.moveTo(u * t, y);
     ctx.lineTo(u * prev, (1050 * prev - v) * prev);
@@ -156,7 +161,7 @@ export function createVictoryOverlay() {
   document.body.classList.add("victory-shot");
 
   let shower, tint;
-  function show(t, headline, ribbon, still, flashes, celebrate, winnerColor) {
+  function show(t, headline, ribbon, still, flashes, celebrate, winnerColor, tips, burstAge) {
     const scale = Math.min(1, 1920 / window.innerWidth, 1200 / window.innerHeight);
     const w = Math.round(window.innerWidth * scale), h = Math.round(window.innerHeight * scale);
     if (canvas.width !== w || canvas.height !== h) {
@@ -191,16 +196,11 @@ export function createVictoryOverlay() {
         shower(ctx, { elapsed, fade: fade * .7 });
       }
       title(ctx, headline, ribbon, enter, w / h);
-      if (celebrate && !still) {
+      if (tips) {
         ctx.globalAlpha = fade;
-        if (flashes && t > 1.42) {
-          fountain(ctx, 40, t - 1.42);
-          fountain(ctx, 1560, t - 1.42);
-        }
-        if (t > 1.12) {
-          confetti(ctx, t - 1.12);
-          streamers(ctx, t - 1.12);
-        }
+        if (flashes) for (const tip of tips) fountain(ctx, tip, burstAge);
+        confetti(ctx, burstAge, tips);
+        streamers(ctx, burstAge, tips);
       }
     }
     if (!still && t > .19 && t < .54) {
