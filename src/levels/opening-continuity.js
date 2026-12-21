@@ -1,4 +1,4 @@
-import { openingTimeline } from "../../src/ui/cupOpeningShots.js";
+import { openingTimeline } from "../ui/cupOpeningShots.js";
 
 // The opening has no rival variants. Keep campaign history out of the
 // employee's review, even for older saves that lack the openingSeen flag.

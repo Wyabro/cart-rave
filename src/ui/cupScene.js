@@ -88,6 +88,7 @@ export function playCupScene(scene, options = {}) {
 
   const dialog = document.createElement("dialog");
   dialog.id = "cr-cup-scene";
+  dialog.dataset.scene = scene;
   dialog.setAttribute("aria-label", "Produce Problems");
   dialog.innerHTML = `
     <canvas aria-hidden="true"></canvas>
@@ -210,7 +211,8 @@ export function playCupScene(scene, options = {}) {
         playIdentityCut(dialog, reducedMotion, signal, finish);
         return;
       }
-      view = createCupSceneView(canvas, scene, context);
+      const lines = shots.filter(s=>s.tape!=null && s.line).map(s=>cupLines[s.line]);
+      view = createCupSceneView(canvas, scene, {...context,lines});
       // A slow voice file must not hold up the game or change a running shot.
       const audio = new AbortController();
       const voiceTimeout = setTimeout(() => audio.abort(), 2500);

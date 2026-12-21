@@ -2,6 +2,7 @@ import * as T from "three";
 
 // Absolute cut times, including the reaction inserts. Coordinates are in
 // the local set. Static cuts keep the Pass 05 marks from sampleMotion.
+/** @type {Array<[number,number,number,number[],number[],number]>} */
 const moves=[
   // start, end of move, cut, final eye, final target, final vertical field of view
   [0,4.5,5,[2.06,1.48,6.16],[-.61,1.36,-2],36],
@@ -26,25 +27,4 @@ export function frameOpening(s,locked){
   s.eye=mix(s.eye,eye);
   s.target=mix(s.target,target);
   s.fov=T.MathUtils.lerp(s.fov,fov,u);
-}
-
-// A sphere around the lens encloses the full near plane, even at the
-// widest review aspect. Test the transformed meshes, including actor parts.
-export function checkLens(world,camera,s){
-  const near=camera.near;
-  const halfHeight=Math.tan(camera.fov*Math.PI/360);
-  const wide=Math.tan(s.fov*Math.PI/360)*Math.hypot(1,844/(390*.87));
-  const radius=near*Math.hypot(1,Math.max(wide,halfHeight*Math.hypot(1,camera.aspect)));
-  const box=new T.Box3();
-  let gap=Infinity;
-  world.updateMatrixWorld(true);
-  world.traverseVisible(o=>{
-    if(!o.isMesh||o.material.blending===T.AdditiveBlending)return;
-    if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
-    box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
-    const d=box.distanceToPoint(camera.position)-radius;
-    if(!(d>.01))throw Error('Lens clearance '+d+' at '+s.t+' s in '+s.beat.id+' near '+(o.name||o.geometry.type)+' '+JSON.stringify(box));
-    gap=Math.min(d,gap);
-  });
-  return gap;
 }

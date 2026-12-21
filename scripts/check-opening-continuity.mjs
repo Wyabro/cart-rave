@@ -2,12 +2,10 @@ import {build,preview} from "vite";
 import {chromium} from "playwright";
 import {mkdir,writeFile} from "node:fs/promises";
 import assert from "node:assert/strict";
-const dir=".diag-captures/cine-ch1-s1-another-day-at-work/pass-07/";
+const dir=".diag-captures/cine-ch1-s1-another-day-at-work/pass-08/";
 await mkdir(dir,{recursive:true});
 const config={outDir:".diag-captures/opening-gate-preview"};
-await build({build:config,logLevel:"error",plugins:[{name:"review",enforce:"pre",transform(_,id){
-  if(id.endsWith("/src/ui/cupSceneView.js"))return 'export { createCupSceneView } from "../../scripts/cine/opening-review-view.js";';
-}}]});
+await build({build:config,logLevel:"error"});
 const server=await preview({build:config,preview:{host:"127.0.0.1",port:5489}});
 const browser=await chromium.launch({channel:"chrome",args:["--enable-gpu","--ignore-gpu-blocklist"]});
 const url=server.resolvedUrls.local[0]+"?analytics=off&renderer=webgl";
@@ -56,33 +54,51 @@ async function run(mode){
     await enter();
     const scene=p.locator("#cr-cup-scene");
     await scene.waitFor();
-    const wait=t=>p.waitForFunction(t=>Number(document.querySelector("#cr-cup-scene canvas")?.dataset.time)>=t,t,{timeout:115000});
+    const wait=async (id,ms)=>{
+      await p.waitForSelector('#cr-cup-scene[data-shot="'+id+'"]',{timeout:115000});
+      await p.waitForTimeout(ms);
+    };
     if(mode==="early")await p.keyboard.press("Escape");
     if(mode==="loss"){
-      await wait(3);
-      await scene.locator("canvas").dispatchEvent("review-loss");
+      await wait("sunset",1000);
+      await scene.locator("canvas").evaluate(c=>c.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
       await scene.waitFor({state:"detached",timeout:3000});
     }
     if(mode==="mid"){
-      await wait(20);
+      await wait("family",2000);
       await p.screenshot({path:dir+"first.png"});
       await scene.locator("button").click();
     }
     if(mode==="resume"){
-      await wait(26);
+      await wait("transfer",1100);
       const hide=value=>p.evaluate(value=>{
         Object.defineProperty(document,"hidden",{configurable:true,value});
         document.dispatchEvent(new Event("visibilitychange"));
-        return document.querySelector("#cr-cup-scene canvas").dataset.time;
+        return document.querySelector(".cs-tape video").currentTime;
       },value);
       const t=await hide(true);
       await p.waitForTimeout(900);
-      assert.equal(await hide(false),t);
-      await wait(Number(t)+.1);
+      assert.ok(Math.abs(await hide(false)-t)<.05);
+      await p.waitForFunction(t=>document.querySelector(".cs-tape video").currentTime>t+.1,t,{timeout:4000});
     }
     if(mode==="last"){
-      await wait(74.75);
-      await scene.locator("button").evaluate(button=>button.click(),undefined,{timeout:1000});
+      // Schedule from the cut itself. Playwright round trips may take
+      // longer than the remaining frames on a busy GPU.
+      const didSkip=await p.evaluate(()=>new Promise(resolve=>{
+        const dialog=document.querySelector("#cr-cup-scene");
+        const observer=new MutationObserver(()=>{
+          if(dialog.dataset.shot!=="confirmed")return;
+          observer.disconnect();
+          setTimeout(()=>{
+            const open=dialog.open;
+            dialog.querySelector("button").click();
+            resolve(open && !dialog.isConnected);
+          },2700);
+        });
+        observer.observe(dialog,{attributes:true,attributeFilter:["data-shot"]});
+        dialog.addEventListener("close",()=>resolve(false),{once:true});
+      }));
+      assert.equal(didSkip,true);
     }
     const room=p.locator("#cr-break-room[open]");
     await room.waitFor({timeout:115000});

@@ -320,6 +320,8 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ## H · Campaign
 
+**Opening review.** On a fresh profile, check the [75-second opening](docs/planning/produce-problems-opening.md#revision-2--pass-08). Watch the cart turn back at the printer. Check the narrator against the music and the floor switch against the click. Confirm that the receipt has the menu name. After the cut, reopen Campaign and check that it returns directly to the punch clock.
+
 **Windows playtest · CAMP-01–05 and CUSTOM-01.** On `cart-clash`, highlight **Solo** and select **Campaign** in the mode panel. Use the [test schedule and controls](src/progression/README.md#play-the-local-prototype). The prototype ends after Gary’s fight. The voices and score are temporary.
 
 1. With a controller, open the schedule, change difficulty, return and open the locker. Check focus when you return. Check the locked arcade. Use the clock to play.

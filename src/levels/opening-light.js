@@ -56,7 +56,7 @@ export function createLighting(){
       renderer.shadowMap.type=T.PCFShadowMap;
       const lights=[key,...points];
       [plot.key,plot.rim,plot.fill,plot.practical].forEach(([pos,color,power],i)=>{
-        lights[i].position.set(...pos);
+        lights[i].position.fromArray(pos);
         lights[i].color.set(color);
         lights[i].intensity=power;
       });
@@ -83,7 +83,7 @@ export function createLighting(){
     },
     ground(parent,p,k,press){
       const anchor=new T.Group();
-      anchor.position.set(...p);
+      anchor.position.fromArray(p);
       anchor.scale.setScalar(k);
       parent.add(anchor);
       contact(anchor,0,.009,0,2.42);

@@ -1,3 +1,4 @@
+import { publicUrl } from "../utils/publicUrl.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -41,7 +42,7 @@ export async function createSurfaces(employee,finished=false){
   if(finished)backdrop.map.repeat.y=9.5/9;
   const approved=key("confirmed",1200,900,c=>title(c,true));
   const [offer,portrait,orientation]=await Promise.all(["offer","portrait","orientation"].map(async name=>{
-    const map=own(await loader.loadAsync("/cinematics/"+name+".webp"));
+    const map=own(await loader.loadAsync(publicUrl("cinematics/"+name+".webp")));
     map.colorSpace=T.SRGBColorSpace;
     return print(map);
   }));
@@ -65,7 +66,7 @@ export async function createSurfaces(employee,finished=false){
   const paint=coat(0x58678d,"tile",.48);
   const make=(root,g,m,p,size)=>{
     const o=new T.Mesh(g,m);
-    o.position.set(...p);o.scale.set(...size);root.add(o);
+    o.position.fromArray(p);o.scale.fromArray(size);root.add(o);
     return o;
   };
   function box(r,m,x,y,z,w,h,d){return make(r,cube,m,[x,y,z],[w,h,d]);}

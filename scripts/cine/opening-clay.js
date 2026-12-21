@@ -1,80 +1,14 @@
-import { createSurfaces } from "./opening-surfaces.js";
+import { cast } from "../../src/levels/opening-actor.js";
+import { createSurfaces } from "../../src/levels/opening-surfaces.js";
 import { CART_COLORS } from "../../shared/palette.js";
-import { syncPreviewBasketOnCart, removeThemedBasketFromCart } from "../../src/effects/basketVisuals.js";
-import { createLighting } from "./opening-light.js";
+import { createLighting } from "../../src/levels/opening-light.js";
 import * as T from "three";
 import { createStage } from "./opening-blockout.js";
 import { cupPlayerName } from "../../src/progression/cupPlayerName.js";
 import { sampleMotion } from "../../src/ui/cupOpeningShots.js";
 import { loadPlayerCustomization } from "../../src/carts/customization.js";
-import { createFinish } from "./opening-finish.js";
-import { frameOpening, checkLens } from "./opening-camera.js";
-import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } from "../../src/ui/cartPreviewGltf.js";
-import { createCupActor, replacesCargo } from "../../src/carts/cupCast.js";
-import { updateCartFace } from "../../src/carts/cartFace.js";
-
-async function cast(look,player,dressed) {
-  const mesh=await loadPreviewCartGltf("rave",look.sunglassesStyle);
-  preparePreviewCartGltf(mesh,"rave",look.hex,look.pattern);
-  const uniform=dressed && player?look.uniform:"";
-  const badge=createCupActor("player",{isRave:true,tag:player,uniform});
-  if(dressed && player && !replacesCargo(uniform)){
-    syncPreviewBasketOnCart(mesh,look.basketId);
-    const limit=performance.now()+12000;
-    while(!mesh.userData.themedBasketState?.wrapper?.parent){
-      if(performance.now()>limit)throw Error("Basket failed to mount: "+look.basketId);
-      await new Promise(requestAnimationFrame);
-    }
-    if(mesh.userData.themedBasketState.basketId!==look.basketId)throw Error("Wrong cargo");
-  }
-  mesh.add(badge.group);
-  const base=new T.Group(), suspension=new T.Group();
-  base.add(suspension);
-  suspension.position.y=.62;
-  suspension.add(mesh);
-  mesh.scale.setScalar(.79);
-  mesh.position.y=1.26*.79-.62;
-  // Leave all four casters on the floor when the basket leans.
-  const wheels=mesh.userData.cartVisual.casters.map(c=>{
-    base.attach(c.swivelPivot);
-    return { c, home:c.swivelPivot.quaternion.clone() };
-  });
-  const face={mesh,fallEntryTimeMs:null};
-  return {
-    place(parent,p,yaw,k,s,rear) {
-      parent.add(base);
-      base.position.set(...p);
-      const poseTime=s.stillTime??s.t;
-      const glance=player?0:s.glance*(.58+.1*p[0]);
-      // One employee is still facing sideways when everyone else lines up.
-      const late=!player && rear && p[0]===0;
-      base.rotation.y=yaw+glance+(late ? .59*(1-Math.min(1,Math.max(0,(poseTime-20.3)/.72))):0);
-      base.scale.setScalar(k);
-      suspension.position.y=.62+(player?s.lift||0:0);
-      suspension.rotation.set(player?s.pitch:rear?-.14*s.wobble: .12*s.settle,0,
-        player?s.roll:rear?s.wobble*p[0]*.088+(late ? .21*s.late:0):0);
-      for(const {c,home} of wheels){
-        const pivot=c.swivelPivot;
-        const angle=player?s.steer+s.toe*Math.sign(pivot.position.x):glance*.42;
-        pivot.quaternion.copy(home);
-        if(c.axle==="front")pivot.rotateOnWorldAxis(new T.Vector3(0,1,0),angle);
-        if(c.rollPivot)c.rollPivot.rotation[c.wheelRollAxis]=player?-s.travel/.316:
-          rear&&p[0]===0&&poseTime>26.7?(poseTime-26.7)*10:0;
-      }
-      face.fallEntryTimeMs=(player?s.slump>.24:rear)?1:null;
-      updateCartFace(face,0,false);
-      updateCartFace(face,1,true);
-      updateCartFace(face,501,true);
-      return base;
-    },
-    dispose(){
-      for(const {c} of wheels)mesh.attach(c.swivelPivot);
-      removeThemedBasketFromCart(mesh);
-      badge.dispose();
-      disposePreviewCartGltf(mesh);
-    },
-  };
-}
+import { createFinish } from "../../src/levels/opening-finish.js";
+import { frameOpening } from "../../src/levels/opening-camera.js";
 
 export async function createClay(width,height,lit=false,dressed=false,options=null){
   const look=loadPlayerCustomization();
@@ -120,4 +54,25 @@ export async function createClay(width,height,lit=false,dressed=false,options=nu
       dispose(){finish?.dispose();surfaces?.dispose();lighting?.dispose();material.dispose();actors.forEach(a=>a.dispose());},
     });
   }catch(error){actors.forEach(a=>a.dispose());throw error;}
+}
+
+// A sphere around the lens encloses the full near plane, even at the
+// widest review aspect. Test the transformed meshes, including actor parts.
+function checkLens(world,camera,s){
+  const near=camera.near;
+  const halfHeight=Math.tan(camera.fov*Math.PI/360);
+  const wide=Math.tan(s.fov*Math.PI/360)*Math.hypot(1,844/(390*.87));
+  const radius=near*Math.hypot(1,Math.max(wide,halfHeight*Math.hypot(1,camera.aspect)));
+  const box=new T.Box3();
+  let gap=Infinity;
+  world.updateMatrixWorld(true);
+  world.traverseVisible(o=>{
+    if(!o.isMesh||o.material.blending===T.AdditiveBlending)return;
+    if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+    box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+    const d=box.distanceToPoint(camera.position)-radius;
+    if(!(d>.01))throw Error('Lens clearance '+d+' at '+s.t+' s in '+s.beat.id+' near '+(o.name||o.geometry.type)+' '+JSON.stringify(box));
+    gap=Math.min(d,gap);
+  });
+  return gap;
 }

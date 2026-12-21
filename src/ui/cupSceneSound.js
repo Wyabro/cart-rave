@@ -72,16 +72,34 @@ export function createCupSceneSound() {
   return {
     cue(id, offset = 0, shot = null) {
       if (ctx.state !== "running") return;
-      if (shot?.score && shot.tape + offset < shot.score.duration) {
+      const picture = shot?.pictureDuration ?? shot?.duration;
+      if (shot?.score && offset < picture && shot.tape + offset < shot.score.duration) {
         const source = ctx.createBufferSource();
         source.buffer = shot.score;
         play(source, groups.music, ctx.currentTime, shot.tape + offset);
-        source.stop(ctx.currentTime + shot.duration - offset);
+        source.stop(ctx.currentTime + picture - offset);
       }
       const fx = (at, hz, duration, level, end = hz) => {
         if (at >= offset) note(hz, duration, level, at - offset, end);
       };
+      // Seed each transient separately for repeatable seeks and offline mixes.
+      const scrape = (at, duration, level, damping) => {
+        if (offset >= at+duration) return;
+        const source=ctx.createBufferSource();
+        source.buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate);
+        const data=source.buffer.getChannelData(0);
+        let seed=97+Math.round(at*1000),sample=0;
+        for(let i=0;i<data.length;i++){
+          seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+          sample=damping*sample+(1-damping)*(seed/2147483648-1);
+          data[i]=sample*level*Math.sin(Math.PI*i/data.length)**2;
+        }
+        play(source,groups.sfx,ctx.currentTime+Math.max(0,at-offset),Math.max(0,offset-at));
+      };
       if (id === "sunset") {
+        scrape(.36,1.62,.2,.97);
+        scrape(2.22,2.43,.063,.82);
+        fx(4.57,235,.13,.095,74);
         fx(.46, 94, 2.6, .075, 213);
         fx(.72, 660, .92, .052);
         fx(1.12, 494, 1.32, .045);
@@ -89,15 +107,7 @@ export function createCupSceneSound() {
       if (id === "brochure") {
         if (!offset) [440,523,494,330].forEach((hz,i)=>note(hz,2.5,.032,i*.68,hz,true));
         // The air vent briefly sounds like surf as the horizon fills the frame.
-        const wash = ctx.createBufferSource();
-        wash.buffer = ctx.createBuffer(1, ctx.sampleRate*3, ctx.sampleRate);
-        const samples = wash.buffer.getChannelData(0);
-        let air = 0;
-        for (let i = 0; i < samples.length; i++) {
-          air = .92*air + .08*(Math.random()*2-1);
-          samples[i] = air * .21 * Math.sin(Math.PI*i/samples.length)**2;
-        }
-        play(wash, groups.sfx, ctx.currentTime + Math.max(0,3-offset), Math.max(0,offset-3));
+        scrape(3,3,.21,.92);
       }
       if (id === "doors") {
         fx(.49, 945, .28, .039, 370);
@@ -110,6 +120,10 @@ export function createCupSceneSound() {
       }
       if (id === "orientation") fx(1.79, 1245, .61, .046);
       if (id === "transfer") {
+        fx(1.66,106,.91,.085,332);
+        scrape(1.66,.8,.11,.91);
+        fx(2.47,187,.18,.17,43);
+        scrape(3.24,2.6,.27,.98);
         for (let i=0;i<6;i++) fx(.22+i, 935, .35, .051);
       }
       if (id === "family" || id === "portrait") {
@@ -118,16 +132,28 @@ export function createCupSceneSound() {
         fx(at+.08, 182, .12, .095, 35);
         fx(at+.2, 1245, .61, .046);
       }
+      if (id === "alone") {
+        scrape(2.08,1.43,.19,.965);
+        fx(3.69,712,.16,.041,260);
+      }
       if (id === "review" || id === "notice" || id === "thanks") {
-        for (let row=0;row<(id === "review" ? 5 : 1);row++) {
-          for (let j=0;j<9;j++) fx(row*1.45+j*.036, 480+j*31, .064, .038, 111);
+        const start=id==="thanks" ? .78 : id==="notice" ? .18 : 0;
+        for (let row=0;row<(id==="review" ? 5 : 1);row++) {
+          scrape(start+row*1.45,.25,.082,.56);
+          for (let j=0;j<9;j++) fx(start+row*1.45+j*.026,480+j*31,.064,.038,111);
         }
-        if (id === "thanks") fx(.5, 180, .22, .18, 34);
+        if (id === "thanks") {
+          scrape(.04,.49,.28,.94);
+          fx(.42,1021,.17,.053,258);
+          fx(.48,180,.22,.18,34);
+          fx(1.06,385,.13,.16,68);
+        }
       }
       if (id === "register") {
-        fx(2.53, 184, .19, .18, 40);
-        fx(2.7, 880, .53, .079);
-        fx(2.88, 1318, .83, .061);
+        scrape(.1,.82,.2,.96);
+        fx(2.32,184,.19,.18,40);
+        fx(2.42,880,.53,.079);
+        fx(2.6,1318,.83,.061);
       }
       if (id === "confirmed" && !offset) {
         [392,494,587,784].forEach((hz,i)=>note(hz,1.5,.054,i*.17,hz,true));

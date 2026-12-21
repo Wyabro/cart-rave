@@ -117,14 +117,14 @@ function makeActor(scene, id, cart, look, context, phase, spot) {
 }
 
 export function createCupSceneView(canvas, scene, context) {
+  if(scene==="opening")return createOpeningStage(canvas,context);
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
   const world = new T.Scene();
   const { levelId, reducedMotion, steady, flashes } = context;
-  const boss = scene !== "opening" && scene !== "travel";
+  const boss = scene !== "travel";
   const temperature = scene === "refrigeration";
-  const opening = scene === "opening" ? createOpeningStage(canvas, context) : null;
-  const stage = opening ? null : createCupDock(scene, levelId);
-  world.add((opening ?? stage).root);
+  const stage = createCupDock(scene, levelId);
+  world.add(stage.root);
   const elevator = scene === "travel" && levelId === "rooftop" && !context.retry
     ? buildCupFreightElevator({ reducedMotion: steady }) : null;
   if (elevator) world.add(elevator.root);
@@ -179,7 +179,7 @@ export function createCupSceneView(canvas, scene, context) {
 
   let width = 0, height = 0, finished = false, time = 0;
   const cast = {}, outfits = looks(context.imitation);
-  const ids = boss ? ["gary"] : scene === "opening" ? ["player"] : ["player","wayne","karen","kevin"];
+  const ids = boss ? ["gary"] : ["player","wayne","karen","kevin"];
   const ready = Promise.all(ids.map(async id => {
     const look = outfits[id];
     const cart = await loadPreviewCartGltf("rave",look.sunglassesStyle);
@@ -209,13 +209,6 @@ export function createCupSceneView(canvas, scene, context) {
     time += dt;
     const q = steady ? .42 : smooth(t,0,shot.duration);
     const { player, karen, kevin, wayne, gary } = cast;
-    if (opening) {
-      player.hub.visible = false;
-      if (opening.render(shot,t,q,player,frame,{world,key,rim,fill})) return;
-      player.update(dt,time,shot,t);
-      renderer.render(world,camera);
-      return;
-    }
     const { p, door, evidence, bay, streetView } = stage;
     const { id } = shot;
     p.visible = true;
@@ -339,16 +332,16 @@ export function createCupSceneView(canvas, scene, context) {
 
   return {
     ready,render,
-    pause: opening?.pause,
+    pause: undefined,
     dispose() {
       finished = true;
       for (const actor of Object.values(cast)) actor.dispose();
       steam[0]?.material.dispose();
       spot.dispose();
       env.dispose();
-      if (!opening && stage.p.parent !== stage.root) stage.root.add(stage.p);
+      if (stage.p.parent !== stage.root) stage.root.add(stage.p);
       elevator?.dispose();
-      (opening ?? stage).dispose();
+      stage.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

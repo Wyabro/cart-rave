@@ -88,7 +88,7 @@ it("stops short of the rim and holds before pushing the switch", () => {
 });
 
 it("keeps later standings, complaints, losses and imitation out of the first shift", async () => {
-  const {openingFrame}=await import("../../scripts/cine/opening-continuity.js");
+  const {openingFrame}=await import("../../src/levels/opening-continuity.js");
   for(const beat of openingTimeline){
     const fresh=openingFrame(beat.id,0);
     expect(fresh.t).toBe(beat.startSec);

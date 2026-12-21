@@ -55,7 +55,7 @@ export function createFinish(height,{reducedMotion=false,impactFlashesEnabled=tr
     const {exposure,fog}=grades[s.beat.set];
     renderer.toneMapping=T.ACESFilmicToneMapping;
     renderer.toneMappingExposure=exposure;
-    world.fog=fog?new T.Fog(...fog):null;
+    world.fog=fog?new T.Fog(fog[0],fog[1],fog[2]):null;
     if(s.beat.set==="entrance"){
       for(const k of [-1,1]){
         const x=k*(1.75+3.5*s.aperture);

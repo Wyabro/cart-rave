@@ -12,7 +12,7 @@ const group = (parent, x = 0, y = 0, z = 0) => {
   return obj;
 };
 
-export function makeCupStageKit() {
+function makeCupStageKit() {
   const cube = new T.BoxGeometry(), cylinder = new T.CylinderGeometry(1,1,1,24);
   const materials = new Map();
   function shape(p, geometry, color, x,y,z, lit = false) {

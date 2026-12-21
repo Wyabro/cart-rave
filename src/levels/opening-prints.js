@@ -15,7 +15,7 @@ function fade(c,w,h,colors){
   c.fillStyle=g;c.fillRect(0,0,w,h);
 }
 
-export function grain(c,w,h,seed,amount,metal=false){
+function grain(c,w,h,seed,amount,metal=false){
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const data=c.getImageData(0,0,w,h);
   for(let y=0;y<h;y++){

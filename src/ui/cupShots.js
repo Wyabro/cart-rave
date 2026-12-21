@@ -1,3 +1,4 @@
+import { openingTimeline } from "./cupOpeningShots.js";
 import { cupPlayerName } from "../progression/cupPlayerName.js";
 import { buildElevatorTimeline, ELEVATOR_DIALOGUE } from "./cupElevatorShots.js";
 
@@ -29,24 +30,11 @@ const shot = (id, duration, title = "", line = "", at = .35) => ({ id, duration,
 export function cupShots(scene, context) {
   const { retry, levelId, complaints, imitation, losses, phase = 1, rank } = context;
   switch (scene) {
-    case "opening": return [
-      shot("sunset", 5),
-      shot("brochure", 6),
-      shot("doors", 2.5),
-      shot("cassette", 1.5),
-      { ...shot("orientation", 3), tape: 0 },
-      { ...shot("family", 7, "", "VHS_001", 0), tape: 3 },
-      { ...shot("transfer", 6, "", "VHS_002", 0), tape: 10 },
-      { ...shot("portrait", 4), tape: 16 },
-      { ...shot("review", 7), employee: cupPlayerName() },
-      shot("notice", 5),
-      shot("alone", 4),
-      shot("thanks", 4),
-      { ...shot("offer", 7, "", "VHS_003", 0), tape: 20 },
-      shot("choice", 6),
-      shot("register", 4),
-      shot("confirmed", 3),
-    ];
+    case "opening": return openingTimeline.map(beat=>({
+      ...shot(beat.id,beat.duration,"",beat.lineId??"",beat.lineAt??0),
+      ...(beat.tape==null?{}:{tape:beat.tape,pictureDuration:beat.duration}),
+      ...(beat.id==="review"?{employee:cupPlayerName()}:{}),
+    }));
     case "travel": {
       if (levelId === "rooftop") {
         const timeline = buildElevatorTimeline({

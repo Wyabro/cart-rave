@@ -57,6 +57,8 @@ try {
   await page.evaluate(async ([w,h,light,surface,options])=>{
     window.stage=window.createClay?await window.createClay(w,h,light,surface,options):Stage.createStage(w,h);
     window.renderAt=stage.renderAt;
+    // Start at the same entrance mark even for isolated, out-of-order tape seeks.
+    if(surface)stage.renderAt(0);
   },[width,height,lit,dressed,finish]);
   if(camera&&!custom.length)await captureCamera(page,dir,finish);
   const seek = async t => {

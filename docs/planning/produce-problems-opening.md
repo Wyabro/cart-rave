@@ -2,13 +2,27 @@
 
 **Screenplay draft · 75 seconds.** Wyatt chose a 1990s corporate training VHS with an enthusiastic narrator, cheesy music and awkward transitions. The shots, audio and lines below are proposed for the first cut. This replaces the receiving dock opening in the [older treatment](chapter1-cinematic-treatment.md). The [story reference](shift-cups-story.md#opening) sets the stakes.
 
-**Picture.** Shoot the supermarket in-engine with the player's current cart. Only the corporate film is pre-rendered. Its 4:3 picture fills the height of the screen with black bars at the sides. Keep the player's name, custom parts and registration outside the tape.
+**Picture.** Shoot the supermarket in-engine with the player's current cart. Only the corporate film is pre-rendered. The 4:3 picture stays clear of the captions and Skip control. Keep the player's name, custom parts and registration outside the tape.
+
+## Revision 2 · Pass 08
+
+The [live stage](../../src/levels/cupOpening.js) uses the current name, paint, pattern, glasses and basket. The [shot list](../../src/ui/cupShots.js) reads the [approved timeline](../../src/ui/cupOpeningShots.js). On a fresh profile, select **Solo → Campaign**. Returning players keep their progress and go straight to the break room. Use a separate browser profile for another first visit.
+
+Run these commands at the repository root with Chrome and FFmpeg available.
+
+1. Use `node scripts/render-orientation.mjs` when the tape art changes. This builds the 27-second standard and stable tracks from the same 3D set. The stable track removes tracking motion. Reduced motion uses five stills. The original title card is an input. The tool regenerates the other four. Only the corporate inserts use recorded video.
+2. Use `node scripts/check-opening-continuity.mjs` to test the actual player in Chrome. The check uses isolated browser profiles, simulated tab visibility and real WebGL context loss.
+3. Use `node scripts/export-opening.mjs` to render the three review files under `.diag-captures/cine-ch1-s1-another-day-at-work/pass-08/`. Each has 1,800 frames at 1280×720. The full mix and reduced-motion cut include captions and a 6 dB review gain. The silent cut omits the captions and audio. The exporter uses Wyatt as the sample name and omits the Skip control.
+
+The narrator speaks off screen. Keep the player silent. The cart uses face and visor reactions. Speaking rivals retain amplitude-driven animation. The [mixer](../../src/ui/cupSceneSound.js) uses the existing generated score and three temporary recordings. Replace `VHS_001.opus`, `VHS_002.opus` and `VHS_003.opus` for final voices. Each picture holds for a longer take plus 0.27 seconds. The video and score stay within the current insert. Review longer deliveries and update the export marks if the total changes from 75 seconds.
+
+Wyatt reviews the full mix, the silent printer gag and the reduced-motion version before sign-off. Independent review and performance checks on a midrange PC remain open.
 
 ## Revision 2 · Pass 07
 
-Wyatt approved the camera pass. Run `node scripts/check-opening-continuity.mjs` for the isolated Chrome check. The [review adapter](../../scripts/cine/opening-review-view.js) uses the revised stage with the real menu, playback controller, save code and break room. It runs muted. The adapter draws a 960×540 canvas to test transitions. Use Pass 06 for final framing. The playable build still uses the first cut.
+Wyatt approved the camera pass. Pass 07 used a temporary 960×540 test adapter. The continuity check now runs the integrated scene.
 
-The [opening clock](../../scripts/cine/opening-continuity.js) maps each shot and elapsed time to absolute scene seconds. This drives the doors, tape, printer, receipt, cart, switch and cassette. The opening precedes the first match. Rank, complaints, imitation, Gary losses and phase cannot change it. The opening has no retry cut. The menu skips it once the profile has `openingSeen`. Keep rank and rival progression in later scenes.
+The [opening clock](../../src/levels/opening-continuity.js) maps each shot and elapsed time to absolute scene seconds. This drives the doors, tape, printer, receipt, cart, switch and cassette. The opening precedes the first match. Rank, complaints, imitation, Gary losses and phase cannot change it. The opening has no retry cut. The menu skips it once the profile has `openingSeen`. Keep rank and rival progression in later scenes.
 
 Self-review used six fresh profiles. Full watch, immediate Escape, skip during the first narrator line, skip in the last quarter second, simulated document hide and resume during the forklift shot, and forced WebGL context loss each opened one break room. Each focused the punch clock and saved one revision with no active match. The profile comparisons exclude only the random run ID. Entering again preserved both save slots. The saved-profile check ran separately after correcting its Free Drive selector. Six profiles covered imitation and complaints 0–5, first and second place, losses 0–5 and phases 1–3. Each bypassed the opening and retained both slots.
 
@@ -18,17 +32,17 @@ Review `matrix.png` and `outcomes.json` under `.diag-captures/cine-ch1-s1-anothe
 
 Wyatt approved Pass 05. Run `node scripts/capture-opening.mjs --camera`, then repeat with `--steady` and `--reduced --alt`. The local review folder is `.diag-captures/cine-ch1-s1-another-day-at-work/pass-06/`. Compare `camera.png` and `framing.png`. For the ten end marks, append `4.625 7.9 10.85 41.25 44.25 48.75 54.8 64.3 70.875 74.4` to the standard and steady commands.
 
-The [camera moves](../../scripts/cine/opening-camera.js) start at the [approved marks](../../src/ui/cupOpeningShots.js). Each row specifies the move start, stop, next cut, final eye, final target and field of view in degrees. Smoothstep eases both ends. Hold every unlisted cut. Steady Camera and reduced motion keep the starting marks. Preserve the fixed forklift and printer reversal shots. For slots taller than 4:3, center the 4:3 frame vertically. Keep the 1.47 composition rule within that frame.
+The [camera moves](../../src/levels/opening-camera.js) start at the [approved marks](../../src/ui/cupOpeningShots.js). Each row specifies the move start, stop, next cut, final eye, final target and field of view in degrees. Smoothstep eases both ends. Hold every unlisted cut. Steady Camera and reduced motion keep the starting marks. Preserve the fixed forklift and printer reversal shots. For slots taller than 4:3, center the 4:3 frame vertically. Keep the 1.47 composition rule within that frame.
 
 The [review tool](../../scripts/cine/camera-review.mjs) checks the lens against solid mesh bounds at 24 fps. It records the eye, target and field of view in `clearance.json`. The smallest gap was 0.171 scene units at 41.417 seconds. The three runs covered 5,400 frames. The tool uses the real caption stylesheet and narrator text. It reserves the tallest line block for the whole tape and keeps the picture clear of Skip. In 36 captures across 1280×720, 1024×768, 640×720 and 844×390, the minimum caption gap was 8 CSS pixels. Apply this framing to the player at integration. These checks cover the isolated stage.
 
 ## Revision 2 · Pass 05
 
-Wyatt approved the 3D tape from Pass 04 and flagged the **OUR FAMILY** sign. Keep the six-cart pose, forklift transfer and three-cart pose. The tilted board now measures 3.12 × 0.495 at z 2.23. Its rotation is 0.067 radians. Two posts at x ±1.22 support it. Its lowest printed corner is 0.045 above y 0 in both poses. The paused TV uses frames from the new tape. The playable build still uses the first cut until integration.
+Wyatt approved the 3D tape from Pass 04 and flagged the **OUR FAMILY** sign. Keep the six-cart pose, forklift transfer and three-cart pose. The tilted board now measures 3.12 × 0.495 at z 2.23. Its rotation is 0.067 radians. Two posts at x ±1.22 support it. Its lowest printed corner is 0.045 above y 0 in both poses. The paused TV uses frames from the new tape. Pass 08 integrated these changes.
 
 Run `node scripts/capture-opening.mjs --finish --vhs` for six stills and a silent 648-frame tape at 24 fps. The review file `pass-05/Cart-Clash-Cup-VHS.mp4` uses the existing temporary mix. Use `--finish --reduced` or `--finish --no-flashes` for the two comfort checks. Append seconds to inspect individual frames. Use 23.5 and 33.5 for the two portraits, 28.5 and 29.75 for the lift, and 55.25 and 57 for the cup. Tape time runs from 0 to 20 seconds, pauses during the printer scene and resumes for the last seven seconds.
 
-The [finish](../../scripts/cine/opening-finish.js) uses ACES filmic tone mapping. The entrance exposure is 0.528. Fog runs from 7.8 to 29 in #ffb581. The staff room exposure is 0.47. Fog runs from 5.8 to 23 in #75a6c0. The tape exposure is 0.59 with no fog. Keep the printed art in sRGB. The door opening controls the light shaft and 96 dust particles. The door glass and TV reflect the room. Keep the 360 scanlines, grain and tracking inside the 4:3 inserts.
+The [finish](../../src/levels/opening-finish.js) uses ACES filmic tone mapping. The entrance exposure is 0.528. Fog runs from 7.8 to 29 in #ffb581. The staff room exposure is 0.47. Fog runs from 5.8 to 23 in #75a6c0. The tape exposure is 0.59 with no fog. Keep the printed art in sRGB. The door opening controls the light shaft and 96 dust particles. The door glass and TV reflect the room. Keep the 360 scanlines, grain and tracking inside the 4:3 inserts.
 
 Reduced motion uses five stills with straight cuts. The capture checks each hold at the first and last frame. Disabling impact flashes holds the grain and dust still and removes the tracking band. The forklift and trophy still move in that mode. The location cameras and lighting plots stay at their approved marks.
 
@@ -37,12 +51,12 @@ Reduced motion uses five stills with straight cuts. The capture checks each hold
 Run `node scripts/capture-opening.mjs --materials`. Append `--alt` for the second outfit and `--hd` for 1920×1080. Combine both options for the second outfit at 1080p. Review the four folders under `.diag-captures/cine-ch1-s1-another-day-at-work/pass-04/`. Each has six stills, a contact sheet and a record of the profile, light values and shots. Add seconds to inspect other marks. This stage stays separate from the playable first cut.
 
 - The [rig](../../scripts/cine/opening-clay.js) reads the saved look in an isolated browser. The default test uses Wyatt, pink, silver glasses and groceries. The second uses Trolley McTrolleyface, blue checks, gold glasses and the claw machine. Kevin enters in Scene 2. The corporate cast has its own palette and no player cargo.
-- [Surfaces](../../scripts/cine/opening-surfaces.js) include scuffed tile, steel, painted lockers, the CRT, cassette, receipt and floor switch. The rear locker bank moves off set for the register camera. The folded brochure sits between the caster mounts. [Printed art](../../scripts/cine/opening-prints.js) uses a common sunset for the brochure and horizon. The printer uses the menu name. The 4:3 inserts are layout proofs for the standalone tape.
+- [Surfaces](../../src/levels/opening-surfaces.js) include scuffed tile, steel, painted lockers, the CRT, cassette, receipt and floor switch. The rear locker bank moves off set for the register camera. The folded brochure sits between the caster mounts. [Printed art](../../src/levels/opening-prints.js) uses a common sunset for the brochure and horizon. The printer uses the menu name. The 4:3 inserts are layout proofs for the standalone tape.
 - Self-review covered 24 frames across two sizes and two outfits. Another 22 frames at 720p and five at 1080p include the trophy and confirmation. The trophy turns above a fixed plate that reads **THE CART CLASH CUP**. The temporary narrator take lasts 6.31 seconds in a seven-second shot. All six Pass 03 hashes matched. Wyatt approved the move to Pass 05. Independent review remains open.
 
 ## Revision 2 · Pass 03
 
-Wyatt approved the timing, including the return to the printer. Use `node scripts/capture-opening.mjs --light` for the lighting review. Find six 1280×720 stills, `contact-sheet.png` and `marks.json` in `.diag-captures/cine-ch1-s1-another-day-at-work/pass-03/`. The [light rig](../../scripts/cine/opening-light.js) uses the same #8a8a8a clay. No fog, grading or flicker. The light rig has no flash branch. Door travel controls sunlight continuously.
+Wyatt approved the timing, including the return to the printer. Use `node scripts/capture-opening.mjs --light` for the lighting review. Find six 1280×720 stills, `contact-sheet.png` and `marks.json` in `.diag-captures/cine-ch1-s1-another-day-at-work/pass-03/`. The [light rig](../../src/levels/opening-light.js) uses the same #8a8a8a clay. No fog, grading or flicker. The light rig has no flash branch. Door travel controls sunlight continuously.
 
 Each entry gives position, hex color and Three.js intensity. Key angles give elevation above the floor and azimuth from +Z toward +X in degrees. Point sources use inverse square falloff with ranges 12, 11 and 6 units respectively.
 
@@ -110,11 +124,11 @@ The player proxy uses the 0.79-scale cart. Its envelope is 1.722 wide, 1.989 hig
 
 ## First playable cut
 
-Open Solo → Campaign on a fresh browser profile. The existing save flag controls the opening. A completed or skipped opening goes straight to the break room on later visits. The local preview files are `.diag-captures/Cart-Clash-Opening.mp4` and `.diag-captures/Cart-Clash-Training-VHS.mp4`. The review export uses Wyatt as the sample name. It omits the skip control.
+Open Solo → Campaign on a fresh browser profile. The existing save flag controls the opening. A completed or skipped opening goes straight to the break room on later visits. The archived first-cut preview files are `.diag-captures/Cart-Clash-Opening.mp4` and `.diag-captures/Cart-Clash-Training-VHS.mp4`. The review export uses Wyatt as the sample name. It omits the skip control.
 
 - [The opening stage](../../src/levels/cupOpening.js) uses the current menu cart and prints the menu name. A gloved customer pulls the cart away. The cart registers without input. The current cut goes directly from the cassette to the tape and uses the trophy still on the monitor. The walkout, terminal reflection and voices through the break room door remain screenplay ideas. Scene 2 is separate.
 - [The shot list](../../src/ui/cupShots.js) plays 20 seconds of tape, pauses for the review, then plays the last seven seconds. The game plays narration, music and effects separately. The MP4 in the game has no sound track. Each shot has a clean still for reduced motion or a failed video decode.
-- Run `node scripts/render-orientation.mjs` with Chrome and FFmpeg to regenerate the tape and five cards. Run `node scripts/render-orientation-score.mjs` with FFmpeg to regenerate the score. Replace the three temporary [narrator takes](produce-problems-audio.md) in `public/sounds/cup` before release. Leave 0.27 seconds after each take to keep the picture timing.
+- Run `node scripts/render-orientation.mjs` with Chrome and FFmpeg to regenerate the two tape tracks and four scene cards. Run `node scripts/render-orientation-score.mjs` with FFmpeg to regenerate the score. Replace the three temporary [narrator takes](produce-problems-audio.md) in `public/sounds/cup` before release. Leave 0.27 seconds after each take to keep the picture timing.
 - Codex self-review used Chrome at 1280 × 720 and a muted, reduced-motion 844 × 390 window. Check the edit and sound on the target desktop with Wyatt. Independent review remains open.
 
 ## 00:00–00:15 · Front entrance · Sunset

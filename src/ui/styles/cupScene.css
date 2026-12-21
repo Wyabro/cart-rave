@@ -57,3 +57,7 @@
 #cr-cup-scene:has(.cs-tape:not([hidden])) p {
   bottom:1.5%; font-size:clamp(14px,min(2vw,3vh),26px);
 }
+
+#cr-cup-scene[data-scene="opening"] canvas { top:0; height:100%; }
+#cr-cup-scene[data-scene="opening"]::after { display:none; }
+#cr-cup-scene .cs-tape { z-index:1; }
