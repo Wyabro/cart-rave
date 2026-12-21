@@ -1,6 +1,6 @@
 # Shift Cups · Solo campaign decisions
 
-**CAMP-00 · December 19, 2026 · Design agreed with Wyatt.** The local CAMP-01–05 prototype covers the player’s arrival through the first boss. Spoilers through the secret ending.
+**CAMP-00 · December 19, 2026 · Design agreed with Wyatt.** The local CAMP-01–05 prototype covers the player’s arrival through the first boss. Spoilers through the ending.
 
 Start with [the work order](shift-cups-work.md) for the next build. Use [the cast](shift-cups-cast.md) for art, animation, combat and character lines. Use [story and production](shift-cups-production.md) for scripts, travel, audio and the reveal. See [current code and saves](../../src/progression/README.md).
 
@@ -24,10 +24,10 @@ These are the design choices. The linked sections retain the pitches that led to
 | 2 | Comedy | Treat ridiculous supermarket disputes like professional sports. Play every line straight. Gary is the test. |
 | 3 | Cinematics | [Skippable scenes](shift-cups-production.md#scene-rules) change with performance. Rivalries and grudges persist. |
 | 4 | Opponents | Regulars share standard rules and differ through tactics. [Bosses](shift-cups-cast.md) get unique bodies, abilities, arenas and phases. |
-| 5 | World | Six home chapters and a [secret seventh encounter](shift-cups-production.md#closing-time). Derg appears in the background from the start. |
+| 5 | World | Six home chapters and a [mandatory final encounter](shift-cups-production.md#closing-time). Derg appears in the background from the start. |
 | 6 | Length | Five regular matches and one boss per chapter. Add optional mastery challenges. |
 | 7 | Replay value | Mastery and [Endless Shift](#endless-shift) are planned. New Game Plus is a stretch goal. |
-| 8 | Stamps | [24 of 30](#employee-rewards-program) plus the championship opens Derg. All 30 plus his defeat earns the cart. |
+| 8 | Stamps | Defeat the Auditor to face Derg. All 30 plus his defeat earns the cart. |
 | 9 | Standings | Award 10, 7, 4 and 1 points. Top two advance. Retry individual matches. |
 | 10 | Boss retries | Checkpoint each phase. Allow full restarts, clean-win challenges and dialogue that reflects losses. |
 | 11 | Roster | [Karen and Kevin](shift-cups-cast.md#traveling-rivals) travel with the player. A different local rival joins each chapter. |
@@ -41,7 +41,7 @@ These are the design choices. The linked sections retain the pitches that led to
 | 19 | Difficulty | [Part-Time, Full-Time, Overtime](#difficulty). Increase challenge through the campaign. Change between matches. |
 | 20 | Schedule | Three home and two away matches. Occasional themed events. Smooth [travel](shift-cups-production.md#travel-between-arenas). |
 | 21 | Story | [Six clues](shift-cups-production.md#operation-cart-recovery) suggest a conspiracy. Derg loads and unloads the carts. He needs one back. |
-| 22 | Endings | [Two endings](shift-cups-production.md#championship-ending). A complete championship ending, then a secret finale. Derg gets the gag credits. |
+| 22 | Endings | Derg blocks the exit. The campaign ends on the beach at Sundial Station. |
 | 23 | Combat | [Different counters for each boss](shift-cups-cast.md#encounter-rules). Finish with a fair, extremely hard Classic duel against Derg. |
 | 24 | Player | [The player](shift-cups-production.md#orientation) is silent, expressive and customizable. Actions shape relationships. No dialogue choices. |
 | 25 | Music | [Genre and orchestral themes](shift-cups-production.md#music-direction). Codex supplies briefs. Wyatt makes the music in Suno when needed. |
@@ -59,9 +59,22 @@ Each chapter starts a fresh four-cart table. Show the player, Karen, Kevin and t
 | 4 | Sundial Station | VERA-9 | [Commander Chudwick](shift-cups-cast.md#commander-chudwick) |
 | 5 | Cart Rave | DJ Steve | [DJ Price Drop](shift-cups-cast.md#dj-price-drop) |
 | 6 | The Last Checkout | Ethel | [The Auditor](shift-cups-cast.md#the-auditor) |
-| Secret · Closing Time | Parking lot | No qualifier | [Derg](shift-cups-cast.md#derg) |
+| Finale · Closing Time | Parking lot | No qualifier | [Derg](shift-cups-cast.md#derg) |
 
-The parking lot is a special encounter. It adds no public arena or multiplayer slot. The Last Checkout stays local during development. Test Arena cannot stand in for that chapter.
+### Why the carts travel
+
+Keep the six home arenas in this order. These travel reasons are writing proposals. Show each assignment on a dispatch slip or with a short physical joke. Save longer scenes for the opening, midpoint and finale.
+
+1. **The Storerooms.** The player signs up here to avoid recycling. In the permanent break room, Karen objects to Kevin changing his paint. He spots the player and picks their exact color.
+2. **Night Shift.** Qualifiers cover the overnight shift. A freight elevator takes them to the roof. One name on the shift roster has no cart beside it.
+3. **Red Rock Rim.** Corporate sends the team to a remote distribution site for a durability test. Even a perfect score cannot keep a rival off the recycling list.
+4. **Sundial Station.** The advertised beach retreat is a televised competition. The player recognizes the view from the opening brochure. A barrier keeps employees off the beach. Corporate takes Kevin by mistake.
+5. **Cart Rave.** Corporate stages a semifinal party. Karen blames the player for Kevin’s disappearance. She investigates the rigged competition while management celebrates.
+6. **The Last Checkout.** Finalists must report to headquarters for clearance. Karen uses the overdue policy review against the automated system. Kevin returns with the missing carts. Gary and former competitors help the player face the Auditor.
+
+**Finale direction.** Derg blocks the parking lot exit as the mandatory last boss. The player helps him. He quits and lets the carts through. At Sundial Station everyone can finally relax. Match the beach view to the opening brochure. Derg’s resignation denial arrives while he is off duty. This direction supersedes the earlier optional ending and stamp gate for the encounter.
+
+The parking lot is a special encounter. It adds no public arena or multiplayer slot. The Last Checkout is also available in Solo and Friends. Its campaign encounter is separate. Test Arena cannot stand in for that chapter.
 
 ### Qualification and attempts
 
@@ -108,12 +121,10 @@ Give the player a corporate loyalty card. Stamp it with a physical punch animati
 |---|---|---|
 | 5 / 10 / 15 | Exclusive pattern / basket collection / golden employee badge | Reward pitches |
 | 20 | More frequent background sightings of the attendant | Pitch. Keep his profile redacted. |
-| The Auditor defeated | Championship ending and Endless Shift | Agreed |
-| The Auditor defeated and at least 24 unique stamps | Secret encounter. The player may skip six challenges. | Agreed |
+| The Auditor defeated | Derg encounter and Endless Shift | Agreed |
 | 30 stamps and a win against Derg, in either order | Playable red electric cart pusher | Agreed |
 | 100% campaign completion | **EMPLOYEE OF THE MONTH** multiplayer title | Agreed title. Define the full checklist before awarding it. |
 
-A player can finish the championship below 24, return to earlier matches and reach 24 later. Check the unlock after either prerequisite changes. Keep the fight, the vehicle and the title separate. The [two ending paths](shift-cups-production.md#championship-ending) cover both orders.
 
 **Challenge pitches**
 
