@@ -4,7 +4,7 @@
 
 **New opening.** The [1990s VHS recording sheet](produce-problems-opening.md#recording-and-playback) covers the three narrator takes. The first cut uses Microsoft Zira Desktop for timing. Replace these temporary takes before release. Keep the filenames and check each line against the fixed picture. The earlier assembly music below belongs to the prototype.
 
-**Break room.** Use the [five Scene 2 takes](produce-problems-break-room.md#recording-cues) for Karen and Kevin. Keep the old prototype takes separate.
+**Break room.** Use the [five Scene 2 takes](produce-problems-break-room.md#recording-cues) for Karen and Kevin. Keep the old prototype takes separate. The local cut uses Microsoft Zira Desktop for BR_KAREN_01, BR_KAREN_02 and BR_KAREN_03. It uses Microsoft David Desktop for BR_KEVIN_01 and BR_KEVIN_02. Replace all five temporary Opus files before release. The refrigerator, straw, pages and rack use synthesized sound.
 
 **Match 1 through the chapter ending.** See the [screenplay recording sheet](produce-problems-screenplay.md#recording-sheet) for proposed takes and returning lines.
 

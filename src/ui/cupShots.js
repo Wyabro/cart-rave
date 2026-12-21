@@ -1,3 +1,4 @@
+import { beats, lines } from "./expressionShots.js";
 import { openingTimeline } from "./cupOpeningShots.js";
 import { cupPlayerName } from "../progression/cupPlayerName.js";
 import { buildElevatorTimeline, ELEVATOR_DIALOGUE } from "./cupElevatorShots.js";
@@ -5,6 +6,7 @@ import { buildElevatorTimeline, ELEVATOR_DIALOGUE } from "./cupElevatorShots.js"
 // Cue IDs are also the public/sounds/cup filenames. The scene never writes
 // standings or decides the next destination. All durations are in seconds.
 export const cupLines = {
+  ...lines,
   VHS_001: "Here at Cart Clash, our employees aren't just equipment. They're family!",
   VHS_002: "And like any family, we occasionally need to replace members.",
   VHS_003: "Scheduled for recycling? Good news! Win the Cart Clash Cup and earn permanent exemption!",
@@ -30,6 +32,9 @@ const shot = (id, duration, title = "", line = "", at = .35) => ({ id, duration,
 export function cupShots(scene, context) {
   const { retry, levelId, complaints, imitation, losses, phase = 1, rank } = context;
   switch (scene) {
+    case "expression": return beats.map(b=>({
+      ...shot(b.id,b.duration,"",b.lineId,b.lineAt), startSec:b.startSec, expression:true,
+    }));
     case "opening": return openingTimeline.map(beat=>({
       ...shot(beat.id,beat.duration,"",beat.lineId??"",beat.lineAt??0),
       ...(beat.tape==null?{}:{tape:beat.tape,pictureDuration:beat.duration}),

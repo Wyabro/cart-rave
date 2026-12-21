@@ -68,7 +68,7 @@ it("starts Match 4 in the elevator and disposes it on immediate skip", async () 
 
 it("keeps every take replaceable and the attendant anonymous", () => {
   for (const [id, text] of Object.entries(cupLines)) {
-    expect(id).toMatch(/^(KAREN|KEVIN|WAYNE|GARY|VHS)_\d{3}$/);
+    expect(id).toMatch(/^(?:(KAREN|KEVIN|WAYNE|GARY|VHS)_\d{3}|BR_(KAREN|KEVIN)_\d{2})$/);
     expect(text).not.toMatch(/derg/i);
     const file = readFileSync("public/sounds/cup/" + id + ".opus");
     expect(file.toString("ascii",0,4)).toBe("OggS");

@@ -435,7 +435,11 @@ export function createMenuPlayEntry(deps) {
       AudioManager.stopMenuMusic();
       await showCupScene(outcome?.outcome ?? "opening", outcome ?? {});
       if (!getMenuVisible()) return;
-      if (!outcome) finishCupOpening();
+      if (!outcome) {
+        await showCupScene("expression");
+        if (!getMenuVisible()) return;
+        finishCupOpening();
+      }
       startMenuBed();
       if (outcome) startMenuAttract();
     }

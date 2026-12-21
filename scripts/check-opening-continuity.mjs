@@ -2,7 +2,8 @@ import {build,preview} from "vite";
 import {chromium} from "playwright";
 import {mkdir,writeFile} from "node:fs/promises";
 import assert from "node:assert/strict";
-const dir=".diag-captures/cine-ch1-s1-another-day-at-work/pass-08/";
+const expression=process.argv.includes("--expression");
+const dir=expression?".diag-captures/cine-ch1-s2-personal-expression/pass-07/":".diag-captures/cine-ch1-s1-another-day-at-work/pass-08/";
 await mkdir(dir,{recursive:true});
 const config={outDir:".diag-captures/opening-gate-preview"};
 await build({build:config,logLevel:"error"});
@@ -48,6 +49,16 @@ async function run(mode){
       assert.deepEqual(await p.evaluate(()=>[window.opens,window.rooms,document.activeElement.dataset.station,localStorage.cartRaveCupSaveA,localStorage.cartRaveCupSaveB]),[0,1,"clock",raw,undefined]);
       assert.deepEqual(errors,[]);
       await p.screenshot({path:dir+mode+".png"});
+      if(expression && (imitation===0 || imitation===5)){
+        await p.click("[data-cinematics]");
+        await p.click('[data-replay="expression"]');
+        await p.waitForSelector('#cr-cup-scene[data-shot="argument"]');
+        if(imitation===5)await p.keyboard.press("Escape");
+        await p.waitForSelector('[data-replay="expression"]:focus',{timeout:40000});
+        assert.deepEqual(await p.evaluate(()=>[window.opens,window.rooms,localStorage.cartRaveCupSaveA,localStorage.cartRaveCupSaveB]),[1,2,raw,undefined]);
+        assert.deepEqual(errors,[]);
+        console.log(mode,imitation===5?"replay skip":"replay full");
+      }
       console.log(mode,"preserved");
       return {imitation,phase:profile.gary.phase,losses:profile.gary.losses,focus:"clock"};
     }
@@ -58,28 +69,37 @@ async function run(mode){
       await p.waitForSelector('#cr-cup-scene[data-shot="'+id+'"]',{timeout:115000});
       await p.waitForTimeout(ms);
     };
+    if(expression){
+      await scene.locator("button").click();
+      await p.waitForSelector('#cr-cup-scene[data-scene="expression"]');
+    }
     if(mode==="early")await p.keyboard.press("Escape");
     if(mode==="loss"){
-      await wait("sunset",1000);
+      await wait(expression?"argument":"sunset",1000);
       await scene.locator("canvas").evaluate(c=>c.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
-      await scene.waitFor({state:"detached",timeout:3000});
+      await p.locator(expression?'[data-scene="expression"]':'[data-scene="opening"]').waitFor({state:"detached",timeout:3000});
     }
     if(mode==="mid"){
-      await wait("family",2000);
+      await wait(expression?"inspection":"family",expression?750:2000);
       await p.screenshot({path:dir+"first.png"});
       await scene.locator("button").click();
     }
     if(mode==="resume"){
-      await wait("transfer",1100);
+      await wait(expression?"defense":"transfer",1100);
       const hide=value=>p.evaluate(value=>{
         Object.defineProperty(document,"hidden",{configurable:true,value});
         document.dispatchEvent(new Event("visibilitychange"));
-        return document.querySelector(".cs-tape video").currentTime;
+        return document.querySelector(".cs-tape video")?.currentTime??document.querySelector("#cr-cup-scene").dataset.shot;
       },value);
       const t=await hide(true);
       await p.waitForTimeout(900);
+      if(expression){
+        assert.equal(await hide(false),t);
+        await wait("welcome",50);
+      }else{
       assert.ok(Math.abs(await hide(false)-t)<.05);
       await p.waitForFunction(t=>document.querySelector(".cs-tape video").currentTime>t+.1,t,{timeout:4000});
+      }
     }
     if(mode==="last"){
       // Schedule from the cut itself. Playwright round trips may take
@@ -87,18 +107,21 @@ async function run(mode){
       const didSkip=await p.evaluate(()=>new Promise(resolve=>{
         const dialog=document.querySelector("#cr-cup-scene");
         const observer=new MutationObserver(()=>{
-          if(dialog.dataset.shot!=="confirmed")return;
+          if(!["confirmed","coffee"].includes(dialog.dataset.shot))return;
           observer.disconnect();
           setTimeout(()=>{
             const open=dialog.open;
             dialog.querySelector("button").click();
             resolve(open && !dialog.isConnected);
-          },2700);
+          },dialog.dataset.shot==="coffee"?1950:2700);
         });
         observer.observe(dialog,{attributes:true,attributeFilter:["data-shot"]});
         dialog.addEventListener("close",()=>resolve(false),{once:true});
       }));
       assert.equal(didSkip,true);
+    }
+    if(!expression){
+      await p.locator('#cr-cup-scene[data-scene="expression"] button').click({timeout:115000});
     }
     const room=p.locator("#cr-break-room[open]");
     await room.waitFor({timeout:115000});
@@ -109,7 +132,7 @@ async function run(mode){
     }));
     const state=await snapshot();
     console.log(mode,JSON.stringify(state));
-    assert.equal(state.rooms,1);assert.equal(state.opens,1);assert.equal(state.focus,"clock");
+    assert.equal(state.rooms,1);assert.equal(state.opens,2);assert.equal(state.focus,"clock");
     assert.equal(state.scene,false);assert.equal(state.saves.length,1);
     const data=state.saves[0].data;
     assert.equal(data.openingSeen,true);assert.equal(data.run.active,null);assert.equal(data.run.attempt,0);
@@ -124,7 +147,7 @@ async function run(mode){
   }finally{await p.close()}
 }
 try{
-  const modes=process.argv.slice(2);
+  const modes=process.argv.slice(2).filter(a=>a!=="--expression");
   const list=modes.length?modes:["full","resume","last","mid","loss","early"];
   const out=await Promise.allSettled(list.map(run));
   for(const [i,r] of out.entries()){

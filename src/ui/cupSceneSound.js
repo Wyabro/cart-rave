@@ -96,6 +96,39 @@ export function createCupSceneSound() {
         }
         play(source,groups.sfx,ctx.currentTime+Math.max(0,at-offset),Math.max(0,offset-at));
       };
+      if (shot?.expression) {
+        // The refrigerator runs through the silent welcome. Resume at the same phase.
+        const hum=ctx.createBufferSource();
+        hum.buffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
+        const wave=hum.buffer.getChannelData(0);
+        for(let i=0;i<wave.length;i++){
+          const a=2*Math.PI*60*i/ctx.sampleRate;
+          wave[i]=.019*Math.sin(a)+.006*Math.sin(2*a);
+        }
+        hum.loop=true;
+        play(hum,groups.sfx,ctx.currentTime,offset%1);
+        hum.stop(ctx.currentTime+Math.max(0,shot.duration-offset));
+        const straw=at=>{
+          scrape(at,.37,.052,.87);
+          [212,458,286,383,155,518].forEach((hz,i)=>{
+            fx(at+[0,.086,.13,.22,.26,.345][i],hz,.085,.145,hz*1.83);
+          });
+        };
+        if(id==="argument"){
+          fx(0,136,.21,.07,59);
+          if(!offset)note(330,1.2,.034,0,327,true);
+        }
+        if(id==="defense"){scrape(1.55,.44,.09,.87);fx(1.86,845,.12,.043,1100);}
+        if(id==="welcome"){straw(1.61);fx(2.52,730,.28,.047,488);}
+        if(id==="inspection"){scrape(.19,.36,.18,.41);fx(.54,232,.1,.08,88);}
+        if(id==="samples")for(const at of [.1,.2,.39,.57,.76,.93]){
+          fx(at,835,.065,.06,190);scrape(at,.07,.11,.48);
+        }
+        if(id==="compare")fx(1.17,612,.09,.04,286);
+        if(id==="expression")scrape(2.69,.3,.082,.73);
+        if(id==="coffee"){scrape(.06,.36,.17,.45);straw(.02);straw(1.58);}
+        return;
+      }
       if (id === "sunset") {
         scrape(.36,1.62,.2,.97);
         scrape(2.22,2.43,.063,.82);

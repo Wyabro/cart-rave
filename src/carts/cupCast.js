@@ -642,6 +642,7 @@ export function createCupActor(id, { complaints = 0, imitation = 0, reducedMotio
   let trim = null;
   if (frameId && !(id === "kevin" && imitation >= 3)) {
     const socket = new THREE.Group();
+    socket.name = "CupEyewear";
     socket.position.set(0, isRave ? .38 : .207, isRave ? -1.265 : -1.151);
     if (!isRave) socket.scale.set(.791,.584,.87);
     group.add(socket);

@@ -1,5 +1,4 @@
 import { PRODUCE_PROBLEMS } from "../progression/shiftCups.js";
-import { cupShots } from "./cupShots.js";
 
 // Reconstruct full cuts from existing milestones, including older saves.
 // Never launch an attempt or pass a retry flag to the scene player.
@@ -9,9 +8,8 @@ export function cupCinematics(model) {
     scenes.push({ id, cue, title, category, context });
   }
   add("opening", "Another Day at Work", "Opening");
-  // Both introductions precede the room. Older saves can miss the second
-  // one, so offer it as soon as its playable shots are registered.
-  if (cupShots("expression", {}).length) add("expression", "Personal Expression", "Break room");
+  // Older saves can replay the introduction they missed.
+  add("expression", "Personal Expression", "Break room");
   const rank = model.rows.findIndex(row => row.id === "player") + 1;
   model.matches.forEach(({ place, arena, mode }, index) => {
     if (!place) return;

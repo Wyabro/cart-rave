@@ -84,7 +84,8 @@ it("offers full cuts after their milestones without starting a match or boss fig
   press("Home");
   expect(document.activeElement.dataset.replay).toBe("opening");
   for (let i = 0; i < 4; i++) press("ArrowDown");
-  if (room.querySelector('[data-replay="expression"]')) press("ArrowDown");
+  expect(room.querySelector('[data-replay="expression"]').textContent).toContain("Personal Expression");
+  press("ArrowDown");
   expect(document.activeElement.dataset.replay).toBe("travel-3");
   const cuts = () => Array.from(room.querySelectorAll("[data-replay]"), el => el.dataset.replay);
   expect(cuts().slice(-8)).toEqual(["travel-0", "travel-1", "travel-2", "travel-3", "travel-4", "identity", "gary", "loss"]);

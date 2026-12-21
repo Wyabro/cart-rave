@@ -1,0 +1,64 @@
+// @vitest-environment happy-dom
+import {prepareCupVoices} from "../../src/ui/cupSceneSound.js";
+import {expect,it,vi} from "vitest";
+import {beats,choreography,lines,sampleState} from "../../src/ui/expressionShots.js";
+import {cupShots} from "../../src/ui/cupShots.js";
+import {readFileSync} from "node:fs";
+
+vi.mock("howler",()=>({Howler:{ctx:{
+  state:"running",decodeAudioData:async duration=>({duration}),
+}}}));
+
+it("holds a longer defense without changing the welcome mark",async()=>{
+  const shots=cupShots("expression",{});
+  vi.stubGlobal("fetch",async url=>({ok:true,arrayBuffer:async()=>url.endsWith("BR_KEVIN_01.opus")?3.1:.5}));
+  try{
+    await prepareCupVoices(shots,new AbortController().signal);
+    expect(shots[1].duration).toBeCloseTo(3.37);
+    expect(shots[2]).toMatchObject({id:"welcome",startSec:5,duration:3});
+  }finally{vi.unstubAllGlobals();}
+});
+
+it("uses the five recording cues and the exact screenplay",()=>{
+  const script=readFileSync("docs/planning/produce-problems-break-room.md","utf8");
+  expect(Object.keys(lines)).toHaveLength(5);
+  for(const [id,line] of Object.entries(lines)){
+    expect(script).toContain("“"+line+"”");
+    expect(script).toContain("| "+id+" |");
+  }
+  expect(cupShots("expression",{}).map(s=>s.line).filter(Boolean)).toEqual(Object.keys(lines));
+});
+it("keeps all ten cuts and the last frame seekable",()=>{
+  let end=0;
+  for(const b of beats){
+    expect(b.startSec).toBe(end);
+    expect(sampleState(beats,end).id).toBe(b.id);
+    end+=b.duration;
+    expect(sampleState(beats,end-.00001).id).toBe(b.id);
+  }
+  expect(end).toBe(20);
+  expect(sampleState(beats,end).id).toBe("coffee");
+});
+it.each([{}, {samePaint:true},{steady:true,reducedMotion:true}])("reproduces poses on every seek %o",options=>{
+  const stage=choreography(options);
+  const times=[0,2.5,3,4.9,5,5.52,6.5,7.5,8,9.75,10,11,11.84,12,13.5,14,15,18,19.75,20];
+  const forward=times.map(stage.renderAt);
+  for(const state of forward.reverse()){
+    const fresh=choreography(options);
+    expect(fresh.renderAt(state.t)).toEqual(state);
+    expect(stage.renderAt(state.t)).toEqual(state);
+    expect(stage.renderAt(state.t)).toEqual(state);
+    fresh.dispose();
+  }
+  stage.dispose();
+});
+it("holds the welcome and keeps an identical paint search visible",()=>{
+  const {renderAt,dispose}=choreography({samePaint:true});
+  expect(renderAt(4.9).eyes).toBeGreaterThan(0);
+  expect(renderAt(4.9).yaw).toBe(1.57);
+  for(const key of ["camera","entry","yaw","run"])expect(renderAt(5.52)[key]).toEqual(renderAt(7.5)[key]);
+  expect(renderAt(11.84).click).toBe(5);
+  expect(renderAt(12).click).toBe(4);
+  expect(renderAt(20).rack).toBe(0);
+  dispose();
+});

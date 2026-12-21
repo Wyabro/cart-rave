@@ -1,6 +1,6 @@
 # Produce Problems · Scene 2 · Personal Expression
 
-**Screenplay draft · 20 seconds · First break room visit.** Continue from [Another Day at Work](produce-problems-opening.md). Wyatt chose the awkward entrance, Karen’s immediate inspection, Kevin losing interest in Karen the instant he sees the paint, and Wayne watching over coffee. The dialogue, sample rack and timing are proposed staging.
+**Screenplay · 20 seconds · First break room visit.** Continue from [Another Day at Work](produce-problems-opening.md). Wyatt chose the awkward entrance, Karen’s immediate inspection, Kevin losing interest in Karen the instant he sees the paint, and Wayne watching over coffee. The dialogue, sample rack and timing are proposed staging.
 
 ## The scene
 
@@ -40,7 +40,7 @@ He says it to the player. He still hasn’t looked back at Karen.
 
 Use the quoted dialogue above as exact subtitles. Record five separate takes. The player and Wayne stay silent.
 
-| Proposed ID | Window | Direction |
+| Recording ID | Window | Direction |
 |---|---|---|
 | BR_KAREN_01 | 00:00–00:03 | Already in the middle of a familiar argument. Stress “keep.” |
 | BR_KEVIN_01 | 00:03–00:05 | Proud, almost rehearsed. Finish just as the paint appears. |
@@ -58,3 +58,26 @@ Let the last notes of the VHS die behind the door. Keep the refrigerator hum, wh
 - On first entry, show this scene even if the player skipped the VHS. Watching or skipping this scene leaves the door clear, the sample on its rack and the same break room controls available. Return focus to the punch clock. Never start a match from this scene. Avoid repeating the introduction on retries.
 - Check the turn with audio muted. The audience should see Kevin abandon the argument before the player fully enters. For reduced motion, hold the camera and use a cut between the swatches and the match. Check the paint under the same light on both carts.
 - Next, play [The Third Principle](produce-problems-screenplay.md#scene-3--the-third-principle) before Match 1. Keep Wayne’s empty mug.
+
+## Local cut
+
+CH1-S2 · ch1-s2-personal-expression · 20 seconds. The first Campaign visit plays the opening and this scene in order. Each has its own skip. The existing opening flag covers both. Cinematics offers the scene on older saves. The scene never starts a match or changes the save.
+
+Run `node scripts/expression.mjs 6 4.9` for a single frame. Omit the time for a pass. Pass 08 uses the same Three.js view, paused GSAP timeline and voice files as Campaign. Run `node scripts/check-opening-continuity.mjs --expression` for the live Campaign checks.
+
+### Codex self-review
+
+Evidence lives in `.diag-captures/cine-ch1-s2-personal-expression/pass-0N/`. The script saves the settings and six proof frames. The three review videos are in pass-08.
+
+| Pass | Check |
+|---|---|
+| 01 | The opening rig measures 1.722 wide and 2.073 long. The door is at z −4.78. The rack pivots at x 0.47 and z −1.75. All six reverse seeks matched the forward PNGs. |
+| 02 | Neutral clay and an 8 fps silent cut. The visor leads the steering and turn. Hold the wide shot from 5.52 to 7.53 seconds. The straw moves during the hold. |
+| 03 | Directional key at (−4, 6, 5) with intensity 1.45. Hemisphere fill 1.23. Pink and amber point lights at (−3, 3.3, 1.45) and (3, 4, −3). Door light rises to 10. Shadow map 2048 square. |
+| 04 | Default 720p and five 1080p color variants with short and long names. Imitation 0–4. Matching paint passes one extra sample and reverses. |
+| 05 | Room reflections at 0.18. Fog from 10 to 34. Reduced motion holds the camera and cuts to the match. No flashes. |
+| 06 | Camera clearance exceeded the 0.05 near plane at all 481 sample times. Minimum distance to mesh bounds was 0.126. All five subtitle boxes fit 1280×720, 1024×768 and 390×844. |
+| 07 | Full watch, three skips, synthetic visibility change and context loss each returned once to the clock. Six existing profiles kept their saves. Full replay and replay skip restored selection. |
+| 08 | Five temporary takes. Three 480-frame 720p exports at 24 fps. The silent export omits captions. The game captions the straw when muted or when effects volume is zero. |
+
+The contact sheets and sampled video frames cover the sequence. Audio review covered the full mix. Independent review, real tab switching, final voice performances and Wyatt’s creative review remain open.

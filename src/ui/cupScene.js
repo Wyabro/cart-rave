@@ -68,7 +68,7 @@ function playIdentityCut(dialog, reducedMotion, signal, finish) {
 }
 
 /**
- * @param {"opening"|"travel"|"gary"|"loss"|"victory"|"refrigeration"|"identity"} scene
+ * @param {"opening"|"expression"|"travel"|"gary"|"loss"|"victory"|"refrigeration"|"identity"} scene
  * @param {{levelId?:string,retry?:boolean,losses?:number,phase?:number,rank?:number,signal?:AbortSignal}} [options]
  * @returns {Promise<void>}
  */
@@ -160,10 +160,15 @@ export function playCupScene(scene, options = {}) {
           const offset = elapsed - shot.at;
           if (!spoken && shot.line && offset >= 0) {
             spoken = true;
-            const name = shot.line.split("_")[0];
+            const name = shot.line.split("_")[shot.expression ? 1 : 0];
             speaker.textContent = name === "VHS" ? "NARRATOR" : name;
             subtitle.textContent = cupLines[shot.line];
             sound?.voice(shot.voice, offset);
+          }
+          if (shot.expression && !shot.line && (audioStore.getState().isMuted || !audioStore.getState().sfxVolume)) {
+            const sip = shot.id === "coffee" ? elapsed < .64 || elapsed >= 1.54
+              : shot.id === "welcome" && elapsed >= 1.6 && elapsed < 2.34;
+            subtitle.textContent = sip ? "[Straw gurgles]" : "";
           }
           view.render(shot, elapsed, Math.min(dt, .1));
           if (cut) {
@@ -198,7 +203,7 @@ export function playCupScene(scene, options = {}) {
         sound = null;
       } else {
         sound = createCupSceneSound();
-        if (scene === "opening" && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
+        if ((scene === "opening" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
         if (spoken) sound?.voice(shots[index].voice, elapsed - shots[index].at);
       }
     }, { signal });
