@@ -177,7 +177,7 @@ it.each([-1, 1])("adds airborne yaw after a straight hop without a late dodge (%
   study.cart.body.applyTorqueImpulse = v => torque.push(v.y);
   expect(study.tick(1, sign)).toEqual(normal.tick(1, sign));
   const ground = CONFIG.driving.tankYawRate * CONFIG.driving.yawResponsiveness / 60;
-  expect(torque[0] * sign).toBeCloseTo(ground * 1.5 * 0.74);
+  expect(torque[0] * sign).toBeCloseTo(ground * 1.75 * 0.74);
   torque.length = 0;
   study.cart.body.angvel = () => ({ x: 0, y: 2 * sign, z: 0 });
   study.tick(2, 0);

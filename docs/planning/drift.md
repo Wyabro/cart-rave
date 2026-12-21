@@ -49,7 +49,7 @@ Self-review on e557d338 with the study edits. All ten Chrome Solo High clips pas
 
 ## HOP-02
 
-Human drivers can steer after takeoff. The game targets 1.5 times the ground heading change. A 0.74 calibration accounts for the loss of tire resistance. Only a hop with steering gets neutral rotation damping. The old sideways impulse is gone. Charge, vertical impulse and normal steering settings stay unchanged.
+Human drivers can steer after takeoff. The original setting targeted 1.5 times the ground heading change. HOP-03 raised this to 1.75. A 0.74 calibration accounts for the loss of tire resistance. Only a hop with steering gets neutral rotation damping. The old sideways impulse is gone. Charge, vertical impulse and normal steering settings stay unchanged.
 
 The floor collision reduced horizontal speed from 22.62 to 12.27 m/s. The game now restores the speed from just before the physics step on clean flat landings. It preserves vertical response. It excludes cart and wall contacts, moving surfaces, ramps, rams and direction reversals.
 
@@ -64,6 +64,12 @@ Run `node scripts/drift-drive.mjs .diag-captures/turn-final --air-turn rooftop` 
 
 ## HOP-03
 
-Run `node scripts/hop-trial.mjs --serve` in the trial worktree. Open http://127.0.0.1:5320/?analytics=off and start Solo. J switches between +75% and +50%. K toggles the basket pitch, turn lean and landing rebound. Reduced motion suppresses this animation. The plugin changes only this build. Regular play keeps +50%.
+Run `node scripts/hop-trial.mjs --serve` in the trial worktree. Open http://127.0.0.1:5320/?analytics=off and start Solo. J switches between +75% and +50%. K toggles the basket pitch, turn lean and landing rebound. Reduced motion suppresses this animation. The switches only work in the trial. Regular play uses +75% with motion enabled unless reduced motion is active.
 
-Self-review on 6c55bd16 with the trial scripts. The first unbundled launch failed to import an analytics module. The bundled Chrome trial loaded Solo and both keys worked. Run `node scripts/drift-drive.mjs .diag-captures/turn75 --hop-trial rooftop` and `node scripts/air-turn-video.mjs .diag-captures/turn75 --hop-trial`. Night Shift Classic Solo used 156 steps each. At step 75 the same steering gave 56.24° grounded, 84.34° at +50% and 98.39° at +75%. Both hops in the video use the new motion. At +75% the animation comparison differed by 1.34 mm at landing. The two runs started slightly apart. The trial changes no fixtures. Wyatt checks feel before integration.
+Self-review on 6c55bd16 with the trial scripts. The first unbundled launch failed to import an analytics module. The bundled Chrome trial loaded Solo and both keys worked. Run `node scripts/drift-drive.mjs .diag-captures/turn75 --hop-trial rooftop` and `node scripts/air-turn-video.mjs .diag-captures/turn75 --hop-trial`. Night Shift Classic Solo used 156 steps each. At step 75 the same steering gave 56.24° grounded, 84.34° at +50% and 98.39° at +75%. Both hops in the video use the new motion. At +75% the animation comparison differed by 1.34 mm at landing. The two runs started slightly apart. The trial changes no fixtures. Wyatt approved +75% and the motion.
+
+### Regular game
+
+The driver sees pitch on takeoff, lean during the turn and rebound on landing. The renderer restores the chassis after each frame. The camera, casters and landing speed correction stay unchanged. Run the HOP-02 commands with a fresh folder. The local `.diag-captures/hop75-live` Night Shift Classic Solo runs used 156 steps each. At step 75 the ground cart turned 56.24° and the hopping cart turned 98.39°. Horizontal speed was 21.55 m/s one step before landing and 21.86 m/s at landing.
+
+The old 420-step Night Shift Classic Friends recording from 09a1289d first differs at step 71 when cart 0 steers. Its X changes from 15.137478828430176 to 15.137890815734863 with the stronger turn. The original recording and fixtures stay intact.

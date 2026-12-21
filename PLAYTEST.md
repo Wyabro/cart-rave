@@ -21,7 +21,7 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 **RAM-SKID** — In Cart Rave and The Storerooms, hit a cart from the side and clip its rear corner. Check skid distance, tilt and steering recovery. Repeat near a pit. Compare both screens in Friends for sudden corrections. Check drift hops and boost exits.
 
-**HOP-03** — In the [Solo trial](docs/planning/drift.md#hop-03), use J between jumps to compare steering. Keep one setting and press K to compare basket motion. Check for overshoot and landing stability.
+**HOP-03** — In Solo and Friends, hop straight and then steer both ways. Check the stronger turn, basket lean and landing rebound. Repeat with reduced motion. Only the [comparison build](docs/planning/drift.md#hop-03) has J and K switches.
 
 **HOP-02** — Hop straight, then steer left or right in the air. Release steering before landing. Check for a tighter turn and continuous speed on level ground. Repeat with a controller and as a Friends guest. See the [Solo comparison](docs/planning/drift.md#hop-02).
 

@@ -31,6 +31,7 @@ import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
 import { rememberGuestApproach, updateCinematicImpacts } from "./effects/cinematicImpacts.js";
 import { sampleRamApproach, updateRamRise } from "./effects/ramApproach.js";
 import { setSfxRate, updateFallAudio } from "./audioManager.js";
+import { poseHop } from "./effects/hopMotion.js";
 import { beginDriftFeedback } from "./effects/driftFeedback.js";
 import { getWebGpuUltraFx } from "./scene.js";
 import { setArenaReactiveLeaderHex, setArenaSuddenDeathMode } from "./levels/arenaReactiveLights.js";
@@ -656,6 +657,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     driftDriver, deps.camera, driftDriver ? deps.colorHexForSlot(netSlotsForFrame[localSlotIndexThisFrame]) : 0,
     now, deps.CONFIG.cart?.ramBoost?.boostCharge?.boostChargeTimeMs ?? 1500, _reducedMotionQuery?.matches,
   );
+  const restoreHop = poseHop(driftDriver, now, _reducedMotionQuery?.matches);
   try {
     if (roundState.phase === "running") {
       beginCartSilhouettes(deps.camera, deps.scene, allCarts, netSlotsForFrame, deps.colorHexForSlot);
@@ -680,6 +682,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     tickBlackFrameMonitor();
     deps.labelRenderer.render(deps.scene, deps.camera);
   } finally {
+    restoreHop?.();
     if (restoreDrift) restoreDrift();
     endCartSilhouettes();
     if (offStage) for (const object of offStage) object.visible = true;

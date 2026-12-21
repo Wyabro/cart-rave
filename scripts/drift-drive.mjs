@@ -69,7 +69,8 @@ const server = await createServer({server:{host:"127.0.0.1",hmr:false,open:false
       return 'export { beginDriftFeedback } from "/scripts/drift-study.js";';
     }
     if (study && id.endsWith("/src/frameVisuals.js")) {
-      return code.replace("Effects.tickRamBoostStreakSpawners(allCarts, now, dt);", "");
+      return code.replace("Effects.tickRamBoostStreakSpawners(allCarts, now, dt);", "")
+        .replace("poseHop(driftDriver, now,", "poseHop(null, now,");
     }
     if (study && id.endsWith("/src/orchestration/cartOrchestration.js")) {
       return code.replace(/    animateCartBoostPulse\(cart.mesh, .*|    spawnRamBoostIgnitionBurst\(cart, .*|    punchBoostCamera\(camera, .*|    if \(powered\) AudioManager.playSfx.*/g, "");

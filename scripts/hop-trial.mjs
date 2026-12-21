@@ -17,9 +17,8 @@ export function hopTrial() {
       return code;
     }
     if (id.endsWith("/src/frameVisuals.js")) {
-      replace("const restoreDrift =","const restoreHop = poseHop(driftDriver,now);\n  $&");
-      replace("if (restoreDrift) restoreDrift();","$&\n    restoreHop?.();");
-      return 'import {poseHop} from "/scripts/hop-trial.js";\n'+code;
+      replace("poseHop(driftDriver, now, ", "$&trialMotionOff() || ");
+      return 'import {trialMotionOff} from "/scripts/hop-trial.js";\n'+code;
     }
   }};
 }
