@@ -6,7 +6,7 @@
 
 ## Revision 2 · Pass 08
 
-The [live stage](../../src/levels/cupOpening.js) uses the current name, paint, pattern, glasses and basket. The [shot list](../../src/ui/cupShots.js) reads the [approved timeline](../../src/ui/cupOpeningShots.js). On a fresh profile, select **Solo → Campaign**. Returning players keep their progress and go straight to the break room. Use a separate browser profile for another first visit.
+The [live stage](../../src/levels/cupOpening.js) uses the current name, paint, pattern, glasses and basket. The [shot list](../../src/ui/cupShots.js) reads the [approved timeline](../../src/ui/cupOpeningShots.js). On a fresh profile, select **Solo → Campaign**. Returning players can select **Cinematics → Another Day at Work** in the break room, even if they skipped the opening. Playback returns to the same list entry without changing campaign progress.
 
 Run these commands at the repository root with Chrome and FFmpeg available.
 

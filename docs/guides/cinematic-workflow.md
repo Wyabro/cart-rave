@@ -46,7 +46,7 @@ Use the [full pass specifications](cup-cinematics.md#one-pass-per-review) for me
 | 05 · Atmosphere | Compare matching frames with Pass 04. Check exposure, reflections, surface detail and motivated effects. Check reduced motion and flashes off. Keep VHS effects inside the tape. |
 | 06 · Camera and editing | Refine camera tracks, holds and cuts. Check clearance on every frame. Check real subtitle bounds at 16:9, 4:3 and narrow widths. Compare steady and reduced-motion cuts. |
 | 07 · Continuity | Verify applicable progression and retry states. Test full playback, early, middle and final skips, hide and resume, and context loss. Confirm one exit, correct focus and identical intended save outcomes. |
-| 08 · Integration and sound | Integrate the same timeline into Campaign. Check permanent line IDs, dialogue, subtitles, speaking faces, effects, music and longer voice takes. Use original temporary audio where needed. Test the actual game path and export the finished cut. |
+| 08 · Integration and sound | Integrate the same timeline into Campaign. Add the scene to [Cinematics](../../src/ui/cupCinematics.js) at its story milestone. Test replay and skip from the break room without changing progress. Check permanent line IDs, dialogue, subtitles, speaking faces, effects, music and longer voice takes. Use original temporary audio where needed. Test the actual game path and export the finished cut. |
 
 ## Final review and delivery
 

@@ -1,4 +1,5 @@
 import { cupPlayerName } from "../progression/cupPlayerName.js";
+import { cupCinematics } from "./cupCinematics.js";
 import { getCupTraits } from "../progression/shiftCups.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { stopMenuAttract, startMenuAttract } from "./menuAttract.js";
@@ -26,7 +27,7 @@ function getRoomProgress(model) {
   };
 }
 
-export function showBreakRoom(model, focus, actions) {
+export function showBreakRoom(model, focus, actions, replayId = "") {
   const room = /** @type {HTMLDialogElement} */ (document.getElementById("cr-break-room"));
   if (!room || room.open) return;
   const progress = getRoomProgress(model);
@@ -51,9 +52,21 @@ export function showBreakRoom(model, focus, actions) {
         <span><strong>${title}</strong><small>${captions[i]}</small></span>
       </button>`).join("")}
     </nav>
+    <section class="br-library" aria-labelledby="br-library-title" hidden>
+      <div class="br-shelf">
+        <div class="br-catalog"><span class="br-chapter">01 / PRODUCE PROBLEMS</span><span class="br-count"></span></div>
+        <h2 id="br-library-title">CINEMATICS</h2>
+        <div class="br-tapes"></div>
+        <p>Watch again without changing your progress.</p>
+      </div>
+    </section>
     <footer>
       <button type="button" data-action="back">← BACK</button>
-      <span class="br-help">SELECT A STATION</span>
+      <button type="button" data-cinematics aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM6 5v14M18 5v14M2 10h4m12 0h4M2 14h4m12 0h4M10 9l5 3-5 3z"/></svg>
+        CINEMATICS
+      </button>
+      <span class="br-help">WASD / STICK   ·   SPACE / A BOOST   ·   ESC / B PARK</span>
       <button type="button" data-drive disabled>FREE DRIVE ↗</button>
     </footer>
     <div class="br-touch" aria-hidden="true">
@@ -64,7 +77,9 @@ export function showBreakRoom(model, focus, actions) {
   const back = room.querySelector('[data-action="back"]');
   const drive = /** @type {HTMLButtonElement} */ (room.querySelector("[data-drive]"));
   const status = room.querySelector(".br-info");
-  const help = room.querySelector(".br-help");
+  const cinema = /** @type {HTMLButtonElement} */ (room.querySelector("[data-cinematics]"));
+  const library = /** @type {HTMLElement} */ (room.querySelector(".br-library"));
+  const tapes = room.querySelector(".br-tapes");
   let view = null;
   let active = true;
   let driving = false;
@@ -80,10 +95,39 @@ export function showBreakRoom(model, focus, actions) {
     view?.dispose();
     view = null;
     room.removeAttribute("data-driving");
+    room.removeAttribute("data-library");
     room.close();
     room.replaceChildren();
     window.CartRave?.setRoomVisible?.(false);
     startMenuAttract();
+  }
+
+  function showLibrary(id) {
+    if (driving) return;
+    library.hidden = false;
+    room.setAttribute("data-library", "");
+    cinema.setAttribute("aria-expanded", "true");
+    const scenes = cupCinematics(model);
+    tapes.replaceChildren();
+    for (const [index, scene] of scenes.entries()) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.replay = scene.id;
+      button.innerHTML = '<span><small></small><strong></strong></span><span aria-hidden="true">▶</span>';
+      button.querySelector("small").textContent = scene.category;
+      button.querySelector("strong").textContent = scene.title;
+      button.onfocus = () => {
+        library.querySelector(".br-count").textContent = `${index + 1} / ${scenes.length}`;
+      };
+      button.onclick = () => {
+        if (!active || library.hidden) return;
+        close();
+        actions.replay(scene);
+      };
+      tapes.append(button);
+    }
+    const buttons = tapes.querySelectorAll("button");
+    buttons[Math.max(0, scenes.findIndex(scene => scene.id === id))].focus();
   }
 
   function select(id) {
@@ -107,20 +151,25 @@ export function showBreakRoom(model, focus, actions) {
     else actions.schedule();
   }
   function toggleDrive(on) {
-    if (!view || drive.disabled || driving === on) return;
+    if (!library.hidden || !view || drive.disabled || driving === on) return;
     driving = on;
     room.toggleAttribute("data-driving", on);
     view.drive(on);
     status.textContent = "";
     back.textContent = on ? "← PARK" : "← BACK";
-    help.textContent = on ? "WASD / STICK   ·   SPACE / A BOOST   ·   ESC / B PARK" : "SELECT A STATION";
     if (on) /** @type {HTMLButtonElement} */ (back).focus();
     else getButton(selected).focus();
   }
   function goBack() {
-    if (driving) toggleDrive(false);
+    if (!library.hidden) {
+      library.hidden = true;
+      room.removeAttribute("data-library");
+      cinema.setAttribute("aria-expanded", "false");
+      cinema.focus();
+    } else if (driving) toggleDrive(false);
     else close();
   }
+  cinema.onclick = () => showLibrary("");
   back.addEventListener("click", goBack);
   drive.onclick = () => toggleDrive(true);
   for (const [id] of stations) {
@@ -135,6 +184,16 @@ export function showBreakRoom(model, focus, actions) {
   room.addEventListener("cancel", e => { e.preventDefault(); goBack(); }, { signal });
   room.addEventListener("close", () => { if (!room.open) close(); }, { signal });
   window.addEventListener("keydown", e => {
+    if (!library.hidden && ["ArrowUp", "ArrowDown", "Home", "End"].includes(e.code)) {
+      const buttons = Array.from(tapes.querySelectorAll("button"));
+      const current = buttons.findIndex(button => button === document.activeElement);
+      const next = e.code === "Home" ? 0 : e.code === "End" ? buttons.length - 1
+        : current + (e.code === "ArrowDown" ? 1 : -1);
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      buttons[Math.max(0, Math.min(next, buttons.length - 1))].focus();
+      return;
+    }
     if (e.code === "KeyF" && !e.repeat) {
       e.preventDefault();
       toggleDrive(!driving);
@@ -157,7 +216,8 @@ export function showBreakRoom(model, focus, actions) {
   stopMenuAttract();
   window.CartRave?.setRoomVisible?.(true);
   room.showModal();
-  getButton(focus).focus();
+  if (replayId) showLibrary(replayId);
+  else getButton(focus).focus();
   status.textContent = "CLOCKING IN…";
   import("./breakRoomView.js").then(({ createBreakRoomView }) => {
     if (!active) return;

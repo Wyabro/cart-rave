@@ -333,7 +333,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 **Full chapter session.** Use the [first playable chapter](docs/planning/shift-cups-work.md#first-playable-chapter). Keep a clean profile and a copy of an existing save. Record the build, controller, difficulty, schedule, retries, chapter time and pauses.
 
-1. On a fresh profile, watch the [opening](docs/planning/produce-problems-opening.md#first-playable-cut). Check your cart, the name on the receipt, the missing back row and the prize. Listen for the narrator over the music. Skip on another fresh profile. Both routes must open the break room once. Keep your main save.
+1. On a fresh profile, watch the [opening](docs/planning/produce-problems-opening.md#first-playable-cut). Check your cart, the name on the receipt, the missing back row and the prize. Listen for the narrator over the music. Skip on another fresh profile. Both routes must open the break room once. Select **Cinematics → Another Day at Work**. Watch or skip the replay. Check that the same title has focus and **Back** returns to the room with the same progress.
    Use only the controller to reach the schedule, locker, punch clock and locked arcade machine. Try free drive, topple the trophies and return to menu controls. Confirm awards return on reentry.
 2. Play five matches with Karen, Kevin and Wayne. Check three home matches, two trips and all three modes. Watch one trip, skip another during loading and check for black frames, repeated intros, lost input and sound cuts.
 3. Finish outside the top two. Replay one match. Check all four standings, rival reactions and the 10/7/4/1 table. Change difficulty and restart the game. Confirm no lost progress or duplicate rewards.

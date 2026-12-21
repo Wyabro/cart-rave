@@ -449,11 +449,19 @@ export function createMenuPlayEntry(deps) {
     }
   }
 
-  function openEmployeeRoom(focus = "clock") {
+  function openEmployeeRoom(focus = "clock", replayId = "") {
     if (!getMenuVisible() || playEntryInFlight || !canPlayCheckout("classicRecord")) return;
     showBreakRoom(getCupScreenModel(), focus, {
       schedule: openShiftCup,
       locker: () => window.CartRave.openCustomize(() => openEmployeeRoom("locker")),
+      async replay({ cue, context, id }) {
+        stopMenuAttract();
+        AudioManager.stopMenuMusic();
+        await showCupScene(cue, context);
+        if (!getMenuVisible()) return;
+        startMenuBed();
+        openEmployeeRoom("clock", id);
+      },
       play: index => {
         const match = launchCupMatch(index);
         if (match) playSolo(match);
@@ -464,7 +472,7 @@ export function createMenuPlayEntry(deps) {
         if (match) playSolo(match);
         else openShiftCup();
       },
-    });
+    }, replayId);
   }
 
   function openShiftCup() {
