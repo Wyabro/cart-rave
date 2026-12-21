@@ -250,6 +250,8 @@ The [offscreen rule](../reference/art-direction.md#the-direction) also applies t
 
 ### Scene 7 local cut
 
+Revision 2 holds the view over Kevin’s shoulder from 4.43 to 6.8 seconds. Wayne pauses with the loaded tray, then takes it out to the right. Keep the inverted cup on the fixed stand. The close-up starts after Wayne clears it. Gary’s smaller sign stands farther to his right. The rack backing and sliding doors sit behind their trim.
+
 The first visit to Match 5 plays Staff Refreshments. A recorded Match 5 result unlocks the full cut as `travel-4` in Cinematics. An individual retry goes straight to the 1.6-second arrival. Keep the produce display intact through the last frame.
 
 | Pass | Self-review |
@@ -263,7 +265,7 @@ The first visit to Match 5 plays Staff Refreshments. A recorded Match 5 result u
 | 07 | Checked first entry, full replay, three skips, tab resume and graphics loss. |
 | 08 | Reviewed sampled frames and the temporary mix. Exported three 12-second cuts at 1280×720 and 30 fps. |
 
-Use `node scripts/expression.mjs 8 --refreshments` and `node scripts/check-opening-continuity.mjs --refreshments`. Local captures are in `.diag-captures/cine-ch1-s7-staff-refreshments/pass-01/` through `pass-08/`.
+Use `node scripts/expression.mjs 8 --refreshments` and `node scripts/check-opening-continuity.mjs --refreshments`. Local captures are in `.diag-captures/cine-ch1-s7-staff-refreshments/revision-2/pass-01/` through `pass-08/`.
 
 ## Scene 8 · Where’s Dennis?
 

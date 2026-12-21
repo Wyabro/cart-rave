@@ -8,7 +8,7 @@ export function focusMark(scene,s){
   if(scene==="refreshments"){
     if(t<4)return null;
     if(t<4.43)return [2.02,.55,4.5];
-    if(t<6.23)return null;
+    if(t<6.8)return null;
     if(t<8)return [1.27,.23,6];
     if(t<8.78)return [1.99,.56,4];
     if(t<9.69)return [1.18+1.97*s.focus,.23,6];

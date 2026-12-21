@@ -15,12 +15,13 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
   box(world,-3.94,.015,0,2.88,.03,2.13,0xb22c38).receiveShadow=true;
   function principleProps(){
     const tray=group(world,2.24,0,0);
-    box(tray,.11,.48,0,1.05,.96,3.5,wood);
+    // Recess the backing behind the front and end planks.
+    box(tray,.11,.48,0,1.01,.96,3.26,wood);
     const spring=group(tray);
     const pad=box(spring,-.988,.52,0,1,1,1,gold,own(new RoundedBoxGeometry(.096,.23,1.63,3,.028)));
     pad.material.metalness=.32;
     pad.material.roughness=.36;
-    box(spring,0,.97,0,.89,.11,3.5,0x316047);
+    box(spring,0,.97,0,.89,.11,3.28,0x316047);
     const fruit=displayBananas(spring,own,group,pass);
     const binder=group(cast.karen.body,0,.77,.59);
     box(binder,0,0,0,1,.56,.16,0x9c2334);
@@ -51,11 +52,11 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
         box(spring,-.63,.52,z,.73,.07,.07,navy);
         for(let j=0;j<7;j++)box(spring,-.91+j*.075,.52,z,1,1,1,0xb6bcd1,own(new T.TorusGeometry(.078,.015,6,16))).rotation.y=Math.PI/2;
       }
-      for(let i=-3;i<=3;i++)board(tray,-.425,.52,i*.5,.04,.87,.465);
+      for(let i=-3;i<=3;i++)board(tray,-.425,.49,i*.5,.04,.82,.465);
       for(const y of [.13,.87])box(tray,-.47,y,0,.09,.11,3.56,0x643d27);
       for(const z of [-1.7,1.7])board(tray,.04,1.033,z,1.12,.13,.094);
-      box(tray,-.482,.57,1.15,.083,.318,.85,0x653d23);
-      sign(tray,-.525,.57,1.15,.82,.29,"FRESH",0x184738,cream,-Math.PI/2);
+      box(tray,-.49,.57,1.15,.092,.318,.85,0x653d23);
+      sign(tray,-.54,.57,1.15,.82,.29,"FRESH",0x184738,cream,-Math.PI/2);
     }
     function pose(s){
       // Reverse angle from Dennis’s position. Keep the fruit behind the lens.
@@ -109,10 +110,12 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
     for(const z of [-.986,.986])box(world,-3.94,.034,z,2.84,.009,.037,gold);
     sign(world,-2.78,.038,0,1.61,.33,"PRODUCE",0x9e2127,cream).rotation.set(-Math.PI/2,0,Math.PI/2);
     const shelf=group(world,1.99,0,-3.31);
-    box(shelf,0,.46,0,.61,.92,1.51,wood);
+    box(shelf,0,.435,0,.59,.87,1.46,wood);
     board(shelf,0,.885,0,.65,.07,1.54);
     for(let i=0;i<4;i++)board(shelf,0,.128+i*.21,.753,.61,.194,.041);
     for(const x of [-.29,.29])box(shelf,x,.433,.764,.046,.84,.056,0x593c27);
+    for(let i=0;i<4;i++)board(shelf,-.307,.128+i*.21,0,.04,.194,1.46);
+    for(const z of [-.68,.68])box(shelf,-.337,.433,z,.044,.84,.07,0x593c27);
     ready=stockSoup(shelf,own,signal);
     function stockRack(rack,i){
       box(rack,-1.06,2,0,.087,4,.63,0x477593);

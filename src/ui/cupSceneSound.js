@@ -105,8 +105,8 @@ export function createCupSceneSound() {
           scrape(0,.86,.17,.89);fx(.81,118,.15,.08,42);
         }
         if(id==="service"){
-          scrape(.74,2.03,.18,.92);
-          for(const at of [1.17,1.6,1.95,2.24,2.5]){
+          scrape(1,1.8,.18,.92);
+          for(const at of [1.38,1.74,2.05,2.31,2.56]){
             fx(at,138,.085,.062,55);scrape(at,.09,.071,.52);
           }
         }

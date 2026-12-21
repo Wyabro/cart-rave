@@ -23,7 +23,7 @@ function build({world,box,group,cast,pass,own}){
   box(world,-10.65,2.5,0,.14,5,18,0x1a3445);
   for(let i=-6;i<=6;i++)box(world,-10.53,2.51,i,.13,5,.04,0x3b5466);
   box(world,0,2.48,7.31,23,5.18,.14,0x224b52);
-  const doors=[-1,1].map(()=>group(world,-5.24,0,1.83));
+  const doors=[-1,1].map(()=>group(world,-5.47,0,1.83));
   for(const door of doors)box(door,0,1.8,0,.11,3.6,2.6,0x566477);
   const lift=pass===1?null:buildCupFreightElevator();
   if(lift){
@@ -33,15 +33,17 @@ function build({world,box,group,cast,pass,own}){
       doors[i].add(leaf);
     }
   }
-  const cart=group(cast.wayne.body,0,-.39,-1.49);
+  const cart=group(cast.wayne.body,0,-.075,-1.49);
   const stand=group(world,.52,0,-1.07);
+  const policy=group(world,.33,0,3.39);
+  policy.scale.setScalar(.78);
   if(pass===1){
     box(stand,0,.5,0,.69,1,.85,0x295265);
     box(stand,0,1.18,0,.22,.36,.22,0xeb6046);
     box(stand,.41,2.19,0,.09,.4,2.5,0x216351);
     box(cart,0,0,0,1.54,.1,.85,0xefb54d);
     for(const x of [-.55,-.18,.18,.55])box(cart,x,.22,0,.27,.36,.27,0xef5676);
-    box(world,.33,1.37,3.01,.1,1.46,1.96,0xc73224);
+    box(policy,0,1.37,0,.1,1.46,1.96,0xc73224);
   }else{
     const ink=0x122943,cream=0xfff3d8,steel=0x839cac,red=0xcc3235;
     function pad(parent,x,y,z,w,h,d,color,r=.022){
@@ -113,10 +115,10 @@ function build({world,box,group,cast,pass,own}){
     }
     pad(stand,0,.25,0,.71,.072,.91,steel);
     cup(stand,0,1.02,0,true);
-    pad(stand,.43,1.27,-.38,.085,2.54,.077,steel);
-    pad(stand,.41,2.19,0,.112,.474,2.53,ink,.047);
+    pad(stand,.43,1.21,-.31,.085,2.42,.077,steel);
+    pad(stand,.41,2.29,.4,.112,.474,2.53,ink,.047);
     pad(cart,0,0,0,1.55,.065,.843,steel);
-    plaque(stand,.348,2.19,0,2.475,.433,["STAFF REFRESHMENTS"],"#104839");
+    plaque(stand,.348,2.29,.4,2.475,.433,["STAFF REFRESHMENTS"],"#104839");
     pad(stand,0,.874,0,.736,.046,.951,0xe3a547);
     for(const side of [-1,1]){
       pad(cart,side*.763,.122,0,.039,.026,.87,0xeaad44);
@@ -128,12 +130,12 @@ function build({world,box,group,cast,pass,own}){
       pad(cart,side*.56,.52,.64,.09,.08,.26,ink);
     }
     for(const x of [-.54,-.18,.18,.54])for(const z of [-.18,.18])cup(cart,x,.033,z);
-    const policy=group(world,.33,1.37,3.01);
-    pad(policy,0,0,0,.11,1.49,2.02,red,.052);
-    plaque(policy,-.059,0,0,1.985,1.445,["UNAUTHORIZED","PRODUCE","CONSUMPTION IS A","DISCIPLINARY","OFFENSE"],"#9e1827");
+    const board=group(policy,0,1.37,0);
+    pad(board,0,0,0,.11,1.49,2.02,red,.052);
+    plaque(board,-.059,0,0,1.985,1.445,["UNAUTHORIZED","PRODUCE","CONSUMPTION IS A","DISCIPLINARY","OFFENSE"],"#9e1827");
     for(const z of [-.72,.72]){
-      pad(policy,.024,-.94,z,.086,.86,.085,steel);
-      pad(policy,0,-1.326,z,.75,.088,.136,ink);
+      pad(board,.024,-.94,z,.086,.86,.085,steel);
+      pad(board,0,-1.326,z,.75,.088,.136,ink);
     }
   }
   const wash=new T.PointLight(0xffcd8c,pass>=3?7:0,5);
@@ -147,7 +149,7 @@ function build({world,box,group,cast,pass,own}){
     },
     poses(s){
       return {gary:[-.35-s.leave,1.38,Math.PI/2,s.pride],
-        wayne:[-.82,-2.75+s.serve,Math.PI,0],kevin:[-3.48+s.drift,-.67+s.drift*.26,-1.42-s.turn*.44,0],
+        wayne:[-.82,-2.96+s.serve,Math.PI,0],kevin:[-3.48+s.drift,-.67+s.drift*.26,-1.42-s.turn*.44,0],
         karen:[-7.68,1.55,-Math.PI/2,0],player:[-7.68,-.83,-Math.PI/2,0]};
     },
     acting(id,s){
