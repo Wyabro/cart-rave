@@ -4,6 +4,16 @@
 
 **Picture.** Shoot the supermarket in-engine with the player's current cart. Only the corporate film is pre-rendered. Its 4:3 picture fills the height of the screen with black bars at the sides. Keep the player's name, custom parts and registration outside the tape.
 
+## Revision 2 · Pass 07
+
+Wyatt approved the camera pass. Run `node scripts/check-opening-continuity.mjs` for the isolated Chrome check. The [review adapter](../../scripts/cine/opening-review-view.js) uses the revised stage with the real menu, playback controller, save code and break room. It runs muted. The adapter draws a 960×540 canvas to test transitions. Use Pass 06 for final framing. The playable build still uses the first cut.
+
+The [opening clock](../../scripts/cine/opening-continuity.js) maps each shot and elapsed time to absolute scene seconds. This drives the doors, tape, printer, receipt, cart, switch and cassette. The opening precedes the first match. Rank, complaints, imitation, Gary losses and phase cannot change it. The opening has no retry cut. The menu skips it once the profile has `openingSeen`. Keep rank and rival progression in later scenes.
+
+Self-review used six fresh profiles. Full watch, immediate Escape, skip during the first narrator line, skip in the last quarter second, simulated document hide and resume during the forklift shot, and forced WebGL context loss each opened one break room. Each focused the punch clock and saved one revision with no active match. The profile comparisons exclude only the random run ID. Entering again preserved both save slots. The saved-profile check ran separately after correcting its Free Drive selector. Six profiles covered imitation and complaints 0–5, first and second place, losses 0–5 and phases 1–3. Each bypassed the opening and retained both slots.
+
+Review `matrix.png` and `outcomes.json` under `.diag-captures/cine-ch1-s1-another-day-at-work/pass-07/`. The bottom six pictures show the destination for each saved profile. Kevin first appears in Scene 2. No scene integration or final audio work in this pass.
+
 ## Revision 2 · Pass 06
 
 Wyatt approved Pass 05. Run `node scripts/capture-opening.mjs --camera`, then repeat with `--steady` and `--reduced --alt`. The local review folder is `.diag-captures/cine-ch1-s1-another-day-at-work/pass-06/`. Compare `camera.png` and `framing.png`. For the ten end marks, append `4.625 7.9 10.85 41.25 44.25 48.75 54.8 64.3 70.875 74.4` to the standard and steady commands.

@@ -86,3 +86,18 @@ it("stops short of the rim and holds before pushing the switch", () => {
   expect(stop.position[2]+footprint.trackHalf).toBeCloseTo(stop.button[2]);
   expect(sampleMotion(74.9).cassette).toBe(1);
 });
+
+it("keeps later standings, complaints, losses and imitation out of the first shift", async () => {
+  const {openingFrame}=await import("../../scripts/cine/opening-continuity.js");
+  for(const beat of openingTimeline){
+    const fresh=openingFrame(beat.id,0);
+    expect(fresh.t).toBe(beat.startSec);
+    expect(openingFrame(beat.id,beat.duration).t).toBeLessThan(beat.startSec+beat.duration);
+    for(let i=0;i<=5;i++){
+      const history={rank:1+i%4,complaints:i,losses:i*2,phase:1+i%3,imitation:i};
+      expect(openingFrame(beat.id,0,history)).toEqual(fresh);
+      expect(openingFrame(beat.id,0,{...history,retry:true})).toBeNull();
+      expect(openingFrame(beat.id,0,{...history,openingSeen:true})).toBeNull();
+    }
+  }
+});
