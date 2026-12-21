@@ -35,6 +35,9 @@ describe("RESULTS-RECEIPT-1: verdict Text Scramble & receipt Typewriter", () => 
       const verdict = document.createElement("p");
       verdict.textContent = "CLEAN-UP ON AISLE 3";
       const line = document.createElement("div");
+      const total = document.createElement("span");
+      total.textContent = "135 PTS";
+      line.append(total);
       overlay.append(panel, title, verdict, line);
 
       animateResultsPodiumShow({
@@ -44,13 +47,16 @@ describe("RESULTS-RECEIPT-1: verdict Text Scramble & receipt Typewriter", () => 
         verdict,
         scoreRows: [],
         receiptLines: [line],
+        receiptTotal: { element: total, score: 135 },
       });
 
       // Immediately after start, verdict is scrambled.
       expect(verdict.textContent).not.toBe("CLEAN-UP ON AISLE 3");
 
       // Cancelling restores the exact final string with zero leftover glyphs.
+      expect(total.textContent).toBe("0 PTS");
       cancelResultsAnimations(overlay);
+      expect(total.textContent).toBe("135 PTS");
       expect(verdict.textContent).toBe("CLEAN-UP ON AISLE 3");
     } finally {
       window.matchMedia = prevMatchMedia;

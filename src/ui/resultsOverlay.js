@@ -1,3 +1,4 @@
+import { gsap } from "gsap";
 import { createNeonConfetti } from "./neonConfetti.js";
 import "./styles/tokens.css";
 import "./styles/results.css";
@@ -5,18 +6,11 @@ import "./styles/results.css";
 import {
   animateButtonPress,
   animateButtonRelease,
-  animateMenuCardEnter,
   animateMenuDismiss,
-  animateMenuReveal,
   cancelAnimationsIn,
-  countUpNumber,
-  createTimeline,
-  fadeIn,
-  stagger,
 } from "../animations.js";
 
-/** @type {number} */
-let resultsEntranceToken = 0;
+let podium = null;
 
 /** @type {WeakSet<Element>} */
 const resultsPressWired = new WeakSet();
@@ -226,6 +220,8 @@ function runVerdictScramble(el, finalText, durationMs = 240) {
  * @param {Element | null | undefined} root
  */
 export function cancelResultsAnimations(root) {
+  podium?.progress(1).kill();
+  podium = null;
   if (_cancelActiveScramble) {
     _cancelActiveScramble();
     _cancelActiveScramble = null;
@@ -264,6 +260,7 @@ export function animateResultsDismiss(overlay, panel, opts = {}) {
  *   title: HTMLElement,
  *   verdict?: HTMLElement | null,
  *   scoreRows: Array<{ row: HTMLElement, valEl: HTMLElement, score: number, isWinner: boolean, badge?: HTMLElement | null, format?: (n: number) => string }>,
+ *   receiptTotal?: { element: HTMLElement, score: number } | null,
  *   receiptLines?: HTMLElement[] | null,
  *   playAgain?: HTMLElement | null,
  *   mainMenuBtn?: HTMLElement | null,
@@ -276,12 +273,11 @@ export function animateResultsPodiumShow(payload) {
     title,
     verdict,
     scoreRows,
-    receiptLines,
+    receiptLines, receiptTotal,
     playAgain,
     mainMenuBtn,
   } = payload;
 
-  const token = ++resultsEntranceToken;
   cancelResultsAnimations(overlay);
   // * Default score formatting stays "N pts"; the podium passes its own
   // * "1st · N PTS" formatter per column.
@@ -301,128 +297,53 @@ export function animateResultsPodiumShow(payload) {
     return;
   }
 
-  overlay.style.opacity = "0";
-  panel.style.opacity = "0";
-  title.style.opacity = "0";
-  if (verdict) verdict.style.opacity = "0";
-  scoreRows.forEach((sr) => {
-    sr.row.style.opacity = "0";
-    sr.valEl.textContent = fmt(sr, 0);
-    if (sr.badge) sr.badge.style.opacity = "0";
-  });
-  if (receiptLines) receiptLines.forEach((line) => { line.style.opacity = "0"; });
-  if (playAgain) playAgain.style.opacity = "0";
-  if (mainMenuBtn) mainMenuBtn.style.opacity = "0";
-
-  const tl = createTimeline();
-
-  tl.add(overlay, {
-    opacity: [0, 1],
-    duration: 260,
-    ease: "outQuad",
-  })
-  .add(panel, {
-    opacity: [0, 1],
-    translateY: [22, 0],
-    duration: 340,
-    ease: "outExpo",
-  }, 100)
-  .add(title, {
-    opacity: [0, 1],
-    translateY: [12, 0],
-    duration: 320,
-    ease: "outBack(1.3)",
-  }, 160);
-
+  const tl = podium = gsap.timeline({ defaults: { ease: "power2.out" } });
+  tl.fromTo(overlay, { opacity: 0 }, { opacity: 1, duration: .26 }, 0)
+    .fromTo(panel, { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: .34 }, .1)
+    .fromTo(title, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: .32, ease: "back.out(1.3)" }, .16);
   if (verdict) {
-    const finalVerdict = verdict.textContent || "";
-    tl.add(verdict, {
-      opacity: [0, 1],
-      translateY: [8, 0],
-      duration: 260,
-      ease: "outQuad",
-    }, 200);
-    if (finalVerdict.trim()) {
-      runVerdictScramble(verdict, finalVerdict, 240);
-    }
-  }
-
-  const rowEls = scoreRows.map((sr) => sr.row).filter(Boolean);
-  if (rowEls.length > 0) {
-    tl.add(rowEls, {
-      opacity: [0, 1],
-      translateY: [16, 0],
-      scale: [0.94, 1],
-      duration: 360,
-      ease: "outBack(1.3)",
-      delay: stagger(55),
-    }, 220);
+    const text = verdict.textContent || "";
+    tl.fromTo(verdict, { opacity: 0 }, { opacity: 1, duration: .26 }, .2);
+    if (text.trim()) runVerdictScramble(verdict, text, 240);
   }
 
   scoreRows.forEach((sr, i) => {
-    const { valEl, score, isWinner, badge } = sr;
-    if (isWinner && badge) {
-      tl.add(badge, {
-        opacity: [0, 1],
-        translateY: [10, 0],
-        scale: [0.65, 1],
-        duration: 320,
-        ease: "outBack(1.8)",
-      }, 220 + i * 55 + 70);
+    const start = .22 + i * .055;
+    if (sr.row) tl.fromTo(sr.row, { opacity: 0, x: -22 }, { opacity: 1, x: 0, duration: .32 }, start);
+    if (sr.isWinner && sr.badge) {
+      tl.fromTo(sr.badge, { opacity: 0, rotation: -12, scale: .6 },
+        { opacity: 1, rotation: 0, scale: 1, duration: .36, ease: "back.out(2)" }, start + .19);
     }
-
-    countUpNumber(valEl, score, 520, {
-      delay: 220 + i * 90,
-      ease: "outExpo",
-      formatter: (n) => fmt(sr, n),
-    });
+    const counter = { value: 0 };
+    sr.valEl.textContent = fmt(sr, 0);
+    tl.to(counter, { value: sr.score, duration: .52, ease: "expo.out",
+      onUpdate() { sr.valEl.textContent = fmt(sr, Math.round(counter.value)); },
+    }, .22 + i * .09);
   });
 
-  // * RESULTS-RECEIPT-1: Thermal-receipt Typewriter wipe (35ms stagger per line)
-  // * so the till slip prints briskly without blocking Play Again.
-  if (receiptLines) {
-    receiptLines.forEach((line, i) => {
-      tl.add(line, {
-        opacity: [0, 1],
-        clipPath: ["inset(0 100% 0 0)", "inset(0 0% 0 0)"],
-        duration: 180,
-        ease: "outQuad",
-      }, 240 + i * 35);
-    });
+  // Print the receipt without delaying either action.
+  if (receiptLines?.length) {
+    tl.fromTo(receiptLines, { opacity: 0, clipPath: "inset(0 100% 0 0)" },
+      { opacity: 1, clipPath: "inset(0 0% 0 0)", duration: .18, stagger: .035 }, .24);
   }
-
-  // Reward beat: after the rows settle, give the winner row a quick celebratory
-  // pop so the champion is unmistakably the peak of the panel.
-  const winnerRow = scoreRows.find((sr) => sr.isWinner)?.row;
-  if (winnerRow) {
-    tl.add(winnerRow, {
-      scale: [1, 1.05, 1],
-      duration: 460,
-      ease: "outElastic(1, 0.6)",
-    }, 220 + scoreRows.length * 55 + 120);
+  if (receiptTotal) {
+    const { element, score } = receiptTotal;
+    const counter = { value: 0 };
+    const finalText = element.textContent;
+    element.textContent = "0 PTS";
+    tl.to(counter, { value: score, duration: .46, ease: "power2.out",
+      onUpdate() { element.textContent = Math.round(counter.value) + " PTS"; },
+      onComplete() { element.textContent = finalText; },
+    }, .24 + (receiptLines?.length ?? 0) * .035);
   }
-
-  const endBase = 220 + scoreRows.length * 90;
-
-  // Actions lead the lower half — the reward decision, not buried under the ledger.
-  if (playAgain) {
-    tl.add(playAgain, {
-      opacity: [0, 1],
-      translateY: [10, 0],
-      duration: 300,
-      ease: "outBack(1.2)",
-    }, endBase + 40);
-  }
-
-  if (mainMenuBtn) {
-    tl.add(mainMenuBtn, {
-      opacity: [0, 1],
-      translateY: [10, 0],
-      duration: 300,
-      ease: "outBack(1.2)",
-    }, endBase + 80);
-  }
-
+  receiptLines?.forEach((line, index) => {
+    if (line.classList.contains("is-complete")) {
+      tl.fromTo(line, { scale: .92 }, { scale: 1, ease: "back.out(2)", duration: .3 }, .35 + index * .035);
+    }
+  });
+  const actions = [playAgain, mainMenuBtn].filter(Boolean);
+  if (actions.length) tl.fromTo(actions, { opacity: 0, y: 10 },
+    { opacity: 1, y: 0, duration: .3, stagger: .04, clearProps: "transform" }, .26 + scoreRows.length * .09);
 }
 
 /**

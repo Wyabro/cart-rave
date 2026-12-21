@@ -791,6 +791,7 @@ function updateResultsOverlay() {
     // ── Match receipt (7g) — this round's till slip, existing stats only ──
     /** @type {HTMLElement[]} */
     const receiptLines = [];
+    let receiptTotal = null;
     if (receipt) {
       receipt.replaceChildren();
       const snap = snapshotMatchStats();
@@ -868,6 +869,7 @@ function updateResultsOverlay() {
       const totalVal = document.createElement("span");
       totalVal.className = "results-receipt-val";
       totalVal.textContent = `${myScore} PTS`;
+      receiptTotal = { element: totalVal, score: myScore };
       total.appendChild(totalLbl);
       total.appendChild(totalVal);
       receipt.appendChild(total);
@@ -899,7 +901,7 @@ function updateResultsOverlay() {
       verdict,
       // Keep the accessible standings without a second count-up over the stage.
       scoreRows: victoryPodium ? [] : scoreRows,
-      receiptLines,
+      receiptLines, receiptTotal,
       playAgain,
       mainMenuBtn,
     });

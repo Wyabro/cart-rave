@@ -1,3 +1,4 @@
+import { gsap } from "gsap";
 // Cart Clash — Main Menu
 import { createLocker } from "./employeeLocker.js";
 import { clearMenuRewards, queueReward } from "./rewardNotices.js";
@@ -763,9 +764,18 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     if (isCustomizeScreenOpen()) locker?.refresh();
   }
 
+  let lastPreviewLook = "";
   function syncCartPreviewLook() {
     if (!cartPreview || !isCustomizeScreenOpen()) return;
     const look = locker?.look() ?? loadPlayerCustomization();
+    const signature = JSON.stringify(look);
+    if (lastPreviewLook && signature !== lastPreviewLook && customizeCartHolder &&
+        !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+      gsap.fromTo(customizeCartHolder, { scale: .965 }, {
+        scale: 1, duration: .29, ease: "back.out(1.6)", overwrite: true, clearProps: "scale",
+      });
+    }
+    lastPreviewLook = signature;
     cartPreview.setColor(look.hex);
     cartPreview.setPattern(look.pattern);
     locker?.showSamples();

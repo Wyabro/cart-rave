@@ -1,3 +1,4 @@
+import { gsap } from "gsap";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -193,6 +194,35 @@ export function createCupSceneView(canvas, scene, context) {
     camera.position.set(x,y,z);
     camera.lookAt(target);
   }
+  // Seek with the shot clock. A pause or skip must also stop the light and dolly.
+  const cue = { dolly: 0, roll: 0, light: 1.72 };
+  let sequence = null;
+  let currentShot = null;
+  function sampleEntrance(shot, t) {
+    if (currentShot !== shot) {
+      sequence?.kill();
+      currentShot = shot;
+      sequence = null;
+      key.intensity = 1.72;
+      if (!steady && (shot.id === "inspection" || shot.id === "arrival")) {
+        const inspection = shot.id === "inspection";
+        const start = inspection ? 1.14 : .22;
+        const end = inspection ? 2.18 : shot.duration;
+        Object.assign(cue, { dolly: 0, roll: 0, light: inspection ? .81 : 1.22 });
+        sequence = gsap.timeline({ paused: true })
+          .addLabel("roll", start)
+          .addLabel("light", inspection ? .52 : .12)
+          .to(cue, { dolly: 1, duration: shot.duration, ease: "power1.inOut" }, 0)
+          .to(cue, { roll: 1, duration: end - start, ease: "power1.inOut" }, "roll")
+          .to(cue, { light: inspection ? 2.05 : 1.72, duration: .55, ease: "sine.inOut" }, "light");
+      }
+    }
+    if (sequence) {
+      sequence.totalTime(t, true);
+      key.intensity = cue.light;
+    }
+  }
+
   function render(shot,t,dt) {
     if (width !== canvas.clientWidth || height !== canvas.clientHeight) {
       width = Math.max(1,canvas.clientWidth);
@@ -207,7 +237,8 @@ export function createCupSceneView(canvas, scene, context) {
       renderer.setSize(width,height,false);
     }
     time += dt;
-    const q = steady ? .42 : smooth(t,0,shot.duration);
+    sampleEntrance(shot, t);
+    const q = sequence ? cue.dolly : steady ? .42 : smooth(t,0,shot.duration);
     const { player, karen, kevin, wayne, gary } = cast;
     const { p, door, evidence, bay, streetView } = stage;
     const { id } = shot;
@@ -266,7 +297,7 @@ export function createCupSceneView(canvas, scene, context) {
       frame(83.2+q,1.46,9.57,80.6-.46*q,1.93,0);
     } else if (scene === "travel") {
       const arrival = id === "arrival";
-      const drive = smooth(t,arrival ? .22 : .63,shot.duration);
+      const drive = sequence ? cue.roll : smooth(t,arrival ? .22 : .63,shot.duration);
       door.position.y = arrival ? smooth(t,0,.77)*4.82 : 4.82;
       const speaker = shot.line.split("_")[0].toLowerCase();
       if (arrival) {
@@ -301,7 +332,7 @@ export function createCupSceneView(canvas, scene, context) {
           sprite.material.opacity = .19*deploy;
         });
       }
-      gary.pose(0,id==="inspection" ? -4.42+smooth(t,1.14,2.18)*1.16 : .12,
+      gary.pose(0,id==="inspection" ? -4.42+(sequence ? cue.roll : smooth(t,1.14,2.18))*1.16 : .12,
         id==="organic" ? -.26 : id==="dismissal" ? .26 : -.063,1.26,
         evidence ? "loss" : id === "dismissal" ? "win" : "rematch",id==="inspection" ? 1.1 : 0,
         id==="organic" ? .065*smooth(t,.08,.61) : 0);
@@ -335,6 +366,7 @@ export function createCupSceneView(canvas, scene, context) {
     pause: undefined,
     dispose() {
       finished = true;
+      sequence?.kill();
       for (const actor of Object.values(cast)) actor.dispose();
       steam[0]?.material.dispose();
       spot.dispose();

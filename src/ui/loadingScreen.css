@@ -87,6 +87,14 @@ body:has(#hud.hud-touch) .arena-intro-title::after { display:none }
 .cr-load__track { flex:1; height:6px; background:#ffffff40; transform:skewX(-18deg) }
 .cr-load__fill { display:block; height:100%; background:var(--color-magenta); transition:width 180ms linear }
 .cr-load__pct { text-align:right; min-width:3em; font:400 1.12em "Russo One",sans-serif }
+.arena-intro-title .cr-load__title { position:relative; width:max-content; max-width:100% }
+.arena-intro-rule {
+  position:absolute; left:0; bottom:-.12em; width:100%; height:.055em; transform:skewX(-24deg);
+  background:linear-gradient(90deg,var(--color-cyan) 68%,transparent 68% 70%,var(--color-magenta) 70%);
+}
+@media (aspect-ratio > 1/1) {
+  .arena-intro-title .cr-load__title-line { display:inline-block }
+}
 @media (max-aspect-ratio:1/1) {
   .cr-load__scene::after, .arena-intro-title.cr-load__shell { background:linear-gradient(transparent 35%,#06050ce8 82%) }
   .cr-load__hd-row { font-size:clamp(11px,2.85vw,17px); gap:.6em }

@@ -1,4 +1,31 @@
+import { gsap } from "gsap";
 import { THEME_COPY, setTitleLines } from "./arenaTitles.js";
+
+let motion = null;
+
+function entrance(card) {
+  const title = card.querySelector("strong");
+  const words = [...title.children];
+
+  const bar = document.createElement("i");
+  bar.className = "arena-intro-rule";
+  title.append(bar);
+  return gsap.timeline({paused:true,defaults:{ease:"power3.out"}})
+    .from(card,{opacity:0,duration:.24},0)
+    .from(card.firstChild,{x:-32,opacity:0,duration:.32},.04)
+    .from(words,{x:-110,y:12,skewX:-15,opacity:0,duration:.48,stagger:.09,ease:"back.out(1.22)"},.09)
+    .from(bar,{scaleX:0,transformOrigin:"left",duration:.42},.2)
+    .to(bar,{scaleX:0,transformOrigin:"right",duration:.28,ease:"power2.in"},1.48)
+    .to(words,{x:85,opacity:0,skewX:-12,stagger:{each:.06,from:"end"},duration:.29,ease:"power2.in"},1.56)
+    .to(card,{opacity:0,duration:.26},1.73);
+}
+
+function removeTitle() {
+  motion?.kill();
+  motion = null;
+  card?.remove();
+  card = null;
+}
 
 let active = null;
 let card = null;
@@ -7,8 +34,7 @@ const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)"
 export function clearArenaIntroTitle() {
   if (!active) return;
   document.documentElement.classList.remove("arena-opening", "arena-titled");
-  card?.remove();
-  card = null;
+  removeTitle();
   active = null;
 }
 
@@ -57,13 +83,20 @@ export function updateArenaIntroTitle(intro, steady) {
   }
   if (!card) return;
   if (t >= 2) {
-    card.remove();
-    card = null;
+    removeTitle();
     return;
+  }
+  if (!steady && !reducedMotion?.matches) {
+    motion ??= entrance(card);
+    motion.totalTime(t, true);
+    return;
+  }
+  if (motion) {
+    removeTitle();
+    card = showTitle(intro.levelId);
   }
   const on = smooth((t - 0.07) / 0.33);
   const off = smooth((t - 1.62) / 0.36);
   card.style.opacity = String(on * (1 - off));
-  card.style.transform = steady || reducedMotion?.matches
-    ? "none" : `translateY(${(1 - on) * 1.6 - off * 0.65}vh)`;
+  card.style.transform = "none";
 }

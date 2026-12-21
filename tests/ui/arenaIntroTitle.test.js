@@ -36,3 +36,19 @@ it("clears a cancelled title and keeps the countdown chip on a late start", () =
   clearArenaIntroTitle();
   expect(document.documentElement.classList.contains("arena-opening")).toBe(false);
 });
+
+it("seeks the GSAP title with the camera and removes it for steady mode", () => {
+  const intro = { levelId: "zanzibar", time: 0.2 };
+  updateArenaIntroTitle(intro, false);
+  const word = card().querySelector(".cr-load__title-line");
+  const initial = word.style.transform;
+  expect(card().querySelector("i")).toBeTruthy();
+  updateArenaIntroTitle(intro, false);
+  expect(word.style.transform).toBe(initial);
+  intro.time = 1;
+  updateArenaIntroTitle(intro, false);
+  expect(word.style.transform).not.toBe(initial);
+  updateArenaIntroTitle(intro, true);
+  expect(card().querySelector("i")).toBeNull();
+  expect(card().style.opacity).toBe("1");
+});

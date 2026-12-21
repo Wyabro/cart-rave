@@ -1,6 +1,10 @@
+import { gsap } from "gsap";
 import { animate, createTimeline, stagger } from "animejs";
 import "animejs/adapters/three";
+
 import { isTouchDevice } from "./utils.js";
+
+const reveals = new WeakMap();
 
 export { createTimeline, stagger };
 
@@ -217,6 +221,8 @@ function trackAnimation(element, animation) {
  * @param {Element | null | undefined} element
  */
 export function cancelElementAnimations(element) {
+  reveals.get(element)?.kill();
+  reveals.delete(element);
   if (!(element instanceof Element)) return;
 
   if (element instanceof HTMLElement) {
@@ -525,7 +531,7 @@ export function animateMenuCardEnter(element, options = {}) {
  * Subtle fade + slide for menu sections (no scale pop).
  * @param {HTMLElement | null | undefined} element
  * @param {AnimationOptions & { delay?: number, y?: number, fromOpacity?: number }} [options]
- * @returns {JSAnimation | null}
+ * @returns {gsap.core.Tween | null}
  */
 export function animateMenuReveal(element, options = {}) {
   if (!element) return null;
@@ -533,7 +539,7 @@ export function animateMenuReveal(element, options = {}) {
   // * Slap feel without the scale pop: fast arrival + a light back-settle instead of
   // * the old plain outExpo fade-up. Callsites that pass an explicit ease keep theirs.
   const duration = options.duration ?? 240;
-  const ease = options.ease ?? "outBack(1.3)";
+  reveals.get(element)?.kill();
   const delay = options.delay ?? 0;
   const y = options.y ?? 14;
   const fromOpacity = options.fromOpacity ?? 0;
@@ -544,17 +550,16 @@ export function animateMenuReveal(element, options = {}) {
     return null;
   }
 
-  return runAnimation(
-    element,
-    {
-      opacity: [fromOpacity, 1],
-      y: [y, 0],
-      duration,
-      ease,
-      delay,
+  const ease = options.ease === "outQuad" ? "power1.out" :
+    options.ease === "outExpo" ? "expo.out" : "back.out(1.3)";
+  const reveal = gsap.fromTo(element, { opacity: fromOpacity, y, x: -8 }, {
+    opacity: 1, y: 0, x: 0, duration: duration / 1000, delay: delay / 1000, ease,
+    onComplete() {
+      reveals.delete(element);
     },
-    options,
-  );
+  });
+  reveals.set(element, reveal);
+  return reveal;
 }
 
 /** @type {WeakMap<Element, () => void>} Active dismiss abort handlers by container. */

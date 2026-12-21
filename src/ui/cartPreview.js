@@ -1,3 +1,4 @@
+import { gsap } from "gsap";
 /**
  * cartPreview.js — Three.js cart preview for the customization panel.
  *
@@ -87,11 +88,9 @@ const POINTER_MAX_LEAN = THREE.MathUtils.degToRad(2);
 const POINTER_FOLLOW_TAU_SEC = 0.18 / Math.LN10;
 const POINTER_RETURN_TAU_SEC = 0.35 / Math.LN10;
 
-/** @param {number} t @returns {number} */
-function easeInOutCubic(t) {
-  const x = THREE.MathUtils.clamp(t, 0, 1);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-}
+// Keep the approved cubic showroom timing. Ease the locker lens in more gradually.
+const easeInOutCubic = gsap.parseEase("power2.inOut");
+const previewEase = gsap.parseEase("sine.inOut");
 
 /** Ease into a pose, hold it briefly, then settle back to rest.
  * @param {number} ms @param {number} start @param {number} peak
@@ -723,7 +722,7 @@ export class CartPreview {
     const transition = this._elevationTransition;
     if (!transition) return;
     transition.elapsedMs = Math.min(transition.elapsedMs + Math.max(elapsedMs, 0), ZOOM_TRANSITION_MS);
-    const progress = easeInOutCubic(transition.elapsedMs / ZOOM_TRANSITION_MS);
+    const progress = previewEase(transition.elapsedMs / ZOOM_TRANSITION_MS);
     this._cameraElevation = THREE.MathUtils.lerp(transition.fromElev, transition.toElev, progress);
     this._lookAtYRatio = THREE.MathUtils.lerp(transition.fromY, transition.toY, progress);
     this._frameCartAtZoom(this._zoomMultiplier);
@@ -756,7 +755,7 @@ export class CartPreview {
       transition.elapsedMs + Math.max(elapsedMs, 0),
       ZOOM_TRANSITION_MS,
     );
-    const progress = easeInOutCubic(transition.elapsedMs / ZOOM_TRANSITION_MS);
+    const progress = previewEase(transition.elapsedMs / ZOOM_TRANSITION_MS);
     this._zoomMultiplier = THREE.MathUtils.lerp(transition.from, transition.to, progress);
     this._frameCartAtZoom(this._zoomMultiplier);
 

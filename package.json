@@ -99,6 +99,7 @@
     "@dimforge/rapier3d": "^0.21.0",
     "@dimforge/rapier3d-simd": "^0.21.0",
     "animejs": "^5.0.1",
+    "gsap": "^3.15.1",
     "howler": "^2.2.4",
     "nipplejs": "^1.0.4",
     "partyserver": "^0.5.8",

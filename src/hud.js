@@ -1,3 +1,4 @@
+import { gsap } from "gsap";
 import { CONFIG } from "./config.js";
 import { poweredExitReady } from "./physics/boost.js";
 import { attackNotice, noteCombo } from "./scoring/combatFeedback.js";
@@ -1067,6 +1068,11 @@ function updateRushDisplay(rush, index, roster) {
     const cell = cells[count++];
     const value = bag.special === "mystery" ? "?" : String(bagPoints(bag, rush.time));
     if (cell.dataset.value !== value) {
+      if (!cell.dataset.value && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+        gsap.fromTo(cell, { scale: .8, y: 5 }, {
+          scale: 1, y: 0, duration: .26, ease: "back.out(2)", overwrite: true, clearProps: "transform",
+        });
+      }
       cell.dataset.value = value;
       cell.textContent = "+" + value;
     }
@@ -3222,18 +3228,16 @@ export function showScoreFloat(reward, cause) {
 
   elements.root.appendChild(el);
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-  if (reduced || typeof el.animate !== "function") {
+  if (reduced) {
     setTimeout(() => el.remove(), 1200);
     return;
   }
-  const frames = [
-    { transform: "translate(-50%, 6px)", opacity: 0 },
-    { transform: "translate(-50%, 0)", opacity: 1, offset: .14 },
-    { transform: "translate(-50%, 0)", opacity: 1, offset: .78 },
-    { transform: "translate(-50%, -10px)", opacity: 0 },
-  ];
-  const anim = el.animate(frames, { duration: 1120, easing: "ease-out" });
-  anim.onfinish = () => el.remove();
+  const tl = gsap.timeline({ onComplete: () => el.remove() });
+  tl.fromTo(el, { xPercent: -50, x: 0, y: 8, opacity: 0, scale: .88 },
+    { y: 0, opacity: 1, scale: 1, duration: .21, ease: "back.out(1.7)" });
+  const detail = el.querySelector(".hud-score-float-sub");
+  if (detail) tl.from(detail, { opacity: 0, y: 5, duration: .16 }, .1);
+  tl.to(el, { y: -10, opacity: 0, duration: .24 }, .88);
 }
 
 /** Quantized hit-vignette values last written (0.05 steps) — skip style churn. */
