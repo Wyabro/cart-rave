@@ -57,7 +57,7 @@ let revision = 0;
 
 // Separate the live session from standings. The result receipt still belongs
 // to the Cup after the attempt has been consumed and before leaving the arena.
-/** @type {null | {id: string, levelId: string, rules: keyof typeof MODES, difficulty: string, retry: boolean,
+/** @type {null | {id: string, levelId: string, rules: keyof typeof MODES, difficulty: string, retry: boolean, matchIndex?: number,
  * boss?: "gary", phase?: number, losses?: number, outcome?: "victory" | "loss", transform?: boolean,
  * stamps?: string[], rewards?: string[]}} */
 let live = null;
@@ -193,7 +193,7 @@ export function launchCupMatch(index) {
   if (!run.active) return null;
   const gary = profile.gary && { ...profile.gary, active: false };
   return startAttempt({ ...profile, run, gary }, {
-    id: run.active.id, difficulty: run.difficulty, retry: !!run.results[index], ...PRODUCE_PROBLEMS[index],
+    id: run.active.id, matchIndex:index, difficulty: run.difficulty, retry: !!run.results[index], ...PRODUCE_PROBLEMS[index],
   });
 }
 

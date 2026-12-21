@@ -98,6 +98,21 @@ export function createCupSceneSound() {
         }
         play(source,groups.sfx,ctx.currentTime+Math.max(0,at-offset),Math.max(0,offset-at));
       };
+      if (shot?.award) {
+        if(id==="attendance"){scrape(.18,1.46,.14,.96);fx(.32,770,.28,.036,510);}
+        if(id==="polish"||id==="overtime"){
+          const start=id==="polish"?0:1;
+          if(!start)scrape(0,.91,.074,.74);
+          else for(let i=1;i<4;i++)scrape(i*.92-start,.91,.074,.74);
+          if(start)fx(2.64,482,.14,.044,858);
+        }
+        if(id==="recognition"){fx(.02,195,.13,.072,305);scrape(.44,1.08,.16,.89);}
+        if(id==="portrait"){
+          for(const [i,hz] of [392,494,587,784].entries())if(.22+i*.18>=offset)note(hz,1.24,.042,.22+i*.18-offset,hz,true);
+          scrape(.64,1.13,.105,.96);
+        }
+        return;
+      }
       if (shot?.principle) {
         if(id==="whitewalls"){scrape(0,1.44,.22,.91);fx(.54,114,.18,.13,40);}
         if(id==="retirement")scrape(.33,.47,.086,.55);

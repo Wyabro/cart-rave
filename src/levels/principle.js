@@ -8,6 +8,10 @@ import {footprint} from "../ui/cupOpeningShots.js";
 import {buildProduceBay} from "./produceBay.js";
 
 export function createPrinciple(canvas,context={},pass=8){
+  return createBayScene(canvas,context,pass);
+}
+
+export function createBayScene(canvas,context,pass,award=null){
   const renderer=new T.WebGLRenderer({canvas,antialias:true});
   const world=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.04,50);
   const abort=new AbortController(),resources=new Set();
@@ -21,9 +25,10 @@ export function createPrinciple(canvas,context={},pass=8){
     const m=new T.Mesh(geo,own(new T.MeshStandardMaterial({color})));
     m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m;
   }
-  const motion=directPrinciple(context.steady||context.reducedMotion);
+  const motion=(award?.direct??directPrinciple)(context.steady||context.reducedMotion);
   const cast={},outfits=looks(context.imitation);
   for(const [id,look] of Object.entries(outfits)){
+    if(award&&(id==="kevin"||id==="karen"))continue;
     const base=group(world),body=group(base,0,1);
     cast[id]={base,body};
     if(pass===1){
@@ -33,7 +38,9 @@ export function createPrinciple(canvas,context={},pass=8){
       body.add(arrow);
     }
   }
-  const bay=buildProduceBay({world,own,group,box,cast,pass,signal:abort.signal});
+  const kit={world,own,group,box,cast,pass,signal:abort.signal,award:!!award};
+  const bay=buildProduceBay(kit);
+  const review=award?.build(kit);
   const mug=group(cast.wayne.body,.876,-.125,-1.045);
   const {coffee,straw}=buildMug(mug,own,box,group);
   coffee.visible=false;
@@ -77,11 +84,12 @@ export function createPrinciple(canvas,context={},pass=8){
       }
       const tie=cast.gary.body.getObjectByName("PerfectTie");
       if(tie){tie.position.set(0,-1.335,-1.31);tie.scale.y=.45;}
+      review?.portrait(renderer);
       world.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true;});
     });
   function renderAt(t,shot=null,elapsed=0){
     const s=motion.renderAt(t);
-    const poses={
+    const poses=review?review.poses(s):{
       gary:[s.x,0,-Math.PI/2,s.pride+s.down],
       kevin:[-1.98,-3.22,-2.66,s.ask],wayne:[.74,-3.22,2.88,s.nod],
       karen:[-4.71,3.05,.18,0],player:[-2.23,3.2,-.51-s.player,0],
@@ -96,20 +104,21 @@ export function createPrinciple(canvas,context={},pass=8){
       const actor=cast[id];
       actor.base.position.set(x,0,z);actor.base.rotation.y=yaw;
       actor.body.rotation.x=-pitch;
-      actor.base.visible=!(id==="gary"&&(s.id==="dennis"||s.t>=17.55&&s.t<18.32));
-      actor.apply?.({travel:id==="gary"?x+6.55:0,glance:id==="gary"?s.eyes:id==="kevin"?s.look:0},
+      actor.base.visible=!!review||!(id==="gary"&&(s.id==="dennis"||s.t>=17.55&&s.t<18.32));
+      actor.apply?.(review?review.acting(id,s):{travel:id==="gary"?x+6.55:0,glance:id==="gary"?s.eyes:id==="kevin"?s.look:0},
         shot?.line?.split("_")[1]===id.toUpperCase()?Math.min(1,.45*Math.sqrt(energy)):0);
     }
     straw.rotation.z=.08*s.sip;
     rim.intensity=pass>=3?25*s.light:0;
-    bay.pose(s);
+    if(review)review.pose(s,rim);else bay.pose(s);
     const [x,y,z,a,b,d,fov]=s.camera;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     camera.aspect=w/h;
     camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
     camera.updateProjectionMatrix();camera.position.set(x,y,z);camera.lookAt(a,b,d);
-    renderer.render(world,camera);
+    if(review?.focus && s.t>=4 && s.t<5.19)review.focus(renderer,camera,s);
+    else renderer.render(world,camera);
     let clearance=Infinity;
     if(pass===6){
       const bounds=new T.Box3();
@@ -140,12 +149,14 @@ export function createPrinciple(canvas,context={},pass=8){
     return edge("tripo_part_7",-1)-edge("PerfectTie",1);
   }
   return {ready,renderAt,checkTie,render(shot,t){
-    const duration=principleBeats.find(b=>b.id===shot.id).duration;
+    const duration=(award?.beats??principleBeats).find(b=>b.id===shot.id).duration;
     renderAt(shot.startSec+Math.min(t,duration-.00001),shot,t);
   },dispose(){
     abort.abort();motion.dispose();
     for(const a of Object.values(cast))a.dispose?.();
     for(const r of resources)r.dispose();
+    // The exporter can reuse this canvas for a second stage after an additive glass pass.
+    renderer.resetState();
     renderer.dispose();
   }};
 }

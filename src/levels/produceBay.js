@@ -5,24 +5,69 @@ import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js"
 import * as T from "three";
 import {cupPlayerName} from "../progression/cupPlayerName.js";
 
-export function buildProduceBay({world,own,group,box,cast,pass,signal}){
+export function buildProduceBay({world,own,group,box,cast,pass,signal,award=false}){
   const navy=0x18334a,cream=0xffedb7,gold=0xeaa938,wood=0x986035;
   const floor=box(world,0,-.09,0,22,.18,20,0x59606e);
   floor.receiveShadow=true;
   const shutter=group(world,-5.4);
   box(shutter,0,1.9,0,.12,3.8,4,0x526578);
   box(world,-3.94,.015,0,2.88,.03,2.13,0xb22c38).receiveShadow=true;
-  const tray=group(world,2.24,0,0);
-  box(tray,.11,.48,0,1.05,.96,3.5,wood);
-  const spring=group(tray);
-  const pad=box(spring,-.988,.52,0,1,1,1,gold,own(new RoundedBoxGeometry(.096,.23,1.63,3,.028)));
-  pad.material.metalness=.32;
-  pad.material.roughness=.36;
-  box(spring,0,.97,0,.89,.11,3.5,0x316047);
-  const fruit=displayBananas(spring,own,group,pass);
-  const binder=group(cast.karen.body,0,.77,.59);
-  box(binder,0,0,0,1,.56,.16,0x9c2334);
-  const form=box(binder,0,.41,0,.69,.54,.02,cream);
+  function principleProps(){
+    const tray=group(world,2.24,0,0);
+    box(tray,.11,.48,0,1.05,.96,3.5,wood);
+    const spring=group(tray);
+    const pad=box(spring,-.988,.52,0,1,1,1,gold,own(new RoundedBoxGeometry(.096,.23,1.63,3,.028)));
+    pad.material.metalness=.32;
+    pad.material.roughness=.36;
+    box(spring,0,.97,0,.89,.11,3.5,0x316047);
+    const fruit=displayBananas(spring,own,group,pass);
+    const binder=group(cast.karen.body,0,.77,.59);
+    box(binder,0,0,0,1,.56,.16,0x9c2334);
+    const form=box(binder,0,.41,0,.69,.54,.02,cream);
+    function details(board){
+      // Fit rubber tread flush with the contact face.
+      for(const z of [-.59,0,.59]){
+        box(spring,-1.034,.52,z,1,1,1,0x252732,own(new RoundedBoxGeometry(.012,.14,.39,2,.006)));
+      }
+      for(const z of [-1.7,1.7]){
+        for(let i=0;i<4;i++)board(tray,.11,.14+i*.222,z,.99,.206,.114);
+        for(const x of [-.38,.6])box(tray,x,.5,z,.065,.96,.14,0x613d2b);
+      }
+      for(let i=0;i<4;i++)board(tray,.644,.14+i*.222,0,.034,.205,3.42);
+      for(const z of [-1.67,0,1.67])box(tray,.668,.49,z,.045,.96,.087,0x613d2b);
+      for(const y of [.08,.915])box(tray,.677,y,0,.049,.075,3.54,0x543421);
+      // The inspection folder shows above Karen's basket in the wide shot.
+      box(binder,0,.273,0,.94,.026,.118,cream);
+      box(binder,-.435,0,.081,.062,.549,.008,0x5c1725);
+      box(binder,.117,.06,.082,.53,.22,.008,cream);
+      for(let i=0;i<3;i++)box(binder,.094,.113-i*.055,.087,.406,.018,.003,navy);
+    }
+    function fixtures(board){
+      for(let i=-3;i<=3;i++){
+        board(spring,0,.997,i*.47,.54,.076,.43);
+      }
+      for(const z of [-.59,.59]){
+        box(spring,-.63,.52,z,.73,.07,.07,navy);
+        for(let j=0;j<7;j++)box(spring,-.91+j*.075,.52,z,1,1,1,0xb6bcd1,own(new T.TorusGeometry(.078,.015,6,16))).rotation.y=Math.PI/2;
+      }
+      for(let i=-3;i<=3;i++)board(tray,-.425,.52,i*.5,.04,.87,.465);
+      for(const y of [.13,.87])box(tray,-.47,y,0,.09,.11,3.56,0x643d27);
+      for(const z of [-1.7,1.7])board(tray,.04,1.033,z,1.12,.13,.094);
+      box(tray,-.482,.57,1.15,.083,.318,.85,0x653d23);
+      sign(tray,-.525,.57,1.15,.82,.29,"FRESH",0x184738,cream,-Math.PI/2);
+    }
+    function pose(s){
+      // Reverse angle from Dennis’s position. Keep the fruit behind the lens.
+      tray.visible=s.t<18.32;
+      shutter.position.y=s.door;
+      spring.position.x=s.compression;
+      fruit[4].rotation.x=-.16*(1-s.settle);
+      form.position.y=.51-.51*s.page;
+    }
+    return {details,fixtures,pose};
+  }
+  const props=award?null:principleProps();
+  if(award)shutter.position.y=3.56;
   for(const side of [-1,1]){
     box(world,-5.4,2.5,side*4.55,.24,5,5.1,navy);
     box(world,-5.35,1.92,side*2.07,.34,3.84,.19,gold);
@@ -56,36 +101,10 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal}){
       const mesh=box(parent,x,y,z,w,h,d,0xffe4cc,plank);
       mesh.material.map=atlas;
     };
-    // Fit rubber tread flush with the contact face.
-    for(const z of [-.59,0,.59]){
-      box(spring,-1.034,.52,z,1,1,1,0x252732,own(new RoundedBoxGeometry(.012,.14,.39,2,.006)));
-    }
-    for(const z of [-1.7,1.7]){
-      for(let i=0;i<4;i++)board(tray,.11,.14+i*.222,z,.99,.206,.114);
-      for(const x of [-.38,.6])box(tray,x,.5,z,.065,.96,.14,0x613d2b);
-    }
-    for(let i=0;i<4;i++)board(tray,.644,.14+i*.222,0,.034,.205,3.42);
-    for(const z of [-1.67,0,1.67])box(tray,.668,.49,z,.045,.96,.087,0x613d2b);
-    for(const y of [.08,.915])box(tray,.677,y,0,.049,.075,3.54,0x543421);
-    // The inspection folder shows above Karen's basket in the wide shot.
-    box(binder,0,.273,0,.94,.026,.118,cream);
-    box(binder,-.435,0,.081,.062,.549,.008,0x5c1725);
-    box(binder,.117,.06,.082,.53,.22,.008,cream);
-    for(let i=0;i<3;i++)box(binder,.094,.113-i*.055,.087,.406,.018,.003,navy);
+    props?.details(board);
     box(cast.player.body,0,.23,.96,1.21,.27,.058,navy);
     sign(cast.player.body,0,.23,.99,1.18,.24,cupPlayerName(),navy,cream);
-    for(let i=-3;i<=3;i++){
-      board(spring,0,.997,i*.47,.54,.076,.43);
-    }
-    for(const z of [-.59,.59]){
-      box(spring,-.63,.52,z,.73,.07,.07,navy);
-      for(let j=0;j<7;j++)box(spring,-.91+j*.075,.52,z,1,1,1,0xb6bcd1,own(new T.TorusGeometry(.078,.015,6,16))).rotation.y=Math.PI/2;
-    }
-    for(let i=-3;i<=3;i++)board(tray,-.425,.52,i*.5,.04,.87,.465);
-    for(const y of [.13,.87])box(tray,-.47,y,0,.09,.11,3.56,0x643d27);
-    for(const z of [-1.7,1.7])board(tray,.04,1.033,z,1.12,.13,.094);
-    box(tray,-.482,.57,1.15,.083,.318,.85,0x653d23);
-    sign(tray,-.525,.57,1.15,.82,.29,"FRESH",0x184738,cream,-Math.PI/2);
+    props?.fixtures(board);
     for(const z of [-.986,.986])box(world,-3.94,.034,z,2.84,.009,.037,gold);
     sign(world,-2.78,.038,0,1.61,.33,"PRODUCE",0x9e2127,cream).rotation.set(-Math.PI/2,0,Math.PI/2);
     const shelf=group(world,1.99,0,-3.31);
@@ -94,8 +113,7 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal}){
     for(let i=0;i<4;i++)board(shelf,0,.128+i*.21,.753,.61,.194,.041);
     for(const x of [-.29,.29])box(shelf,x,.433,.764,.046,.84,.056,0x593c27);
     ready=stockSoup(shelf,own,signal);
-    for(let i=-2;i<3;i++){
-      const rack=group(world,i*2.17,0,-4.88);
+    function stockRack(rack,i){
       box(rack,-1.06,2,0,.087,4,.63,0x477593);
       for(let j=0;j<4;j++){
         box(rack,0,.14+j,0,2.11,.095,.7,0xe07836);
@@ -108,6 +126,14 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal}){
         }
       }
     }
+    for(let i=-2;i<3;i++)stockRack(group(world,i*2.17,0,-4.88),i);
+    if(award){
+      for(let i=-1;i<=2;i++){
+        const aisle=group(world,5.12,0,i*2.17);
+        aisle.rotation.y=-Math.PI/2;
+        stockRack(aisle,i);
+      }
+    }
     box(world,-.49,3.14,-4.49,3.98,.7,.096,navy);
     box(world,-5.26,3.9,0,.274,.56,4.15,navy);
     sign(world,-.49,3.14,-4.44,3.92,.64,"RECEIVING   /   03",navy,cream);
@@ -117,12 +143,5 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal}){
       box(world,0,.001,2*i,18,.002,.015,0x333d47);
     }
   }
-  return {ready,pose(s){
-    // Reverse angle from Dennis’s position. Keep the fruit behind the lens.
-    tray.visible=s.t<18.32;
-    shutter.position.y=s.door;
-    spring.position.x=s.compression;
-    fruit[4].rotation.x=-.16*(1-s.settle);
-    form.position.y=.51-.51*s.page;
-  }};
+  return {ready,pose:props?.pose};
 }

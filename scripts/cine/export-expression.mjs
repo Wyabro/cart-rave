@@ -3,8 +3,8 @@ import {once} from "node:events";
 import {writeFile} from "node:fs/promises";
 import assert from "node:assert/strict";
 
-export async function exportCut(p,dir){
-  const audio=await p.evaluate(async()=>{
+export async function exportCut(p,dir,seconds=20){
+  const audio=await p.evaluate(async seconds=>{
     const {Howler}=await import("/src/ui/cupSceneSound.js");
     const sound=await import("/src/ui/cupSceneSound.js");
     const {cupShots,cupLines}=await import("/src/ui/cupShots.js");
@@ -12,7 +12,7 @@ export async function exportCut(p,dir){
     await import("/src/ui/styles/cupScene.css");
     window.shots=cupShots(scene,{});
     window.lines=cupLines;
-    const ctx=Howler.ctx=new OfflineAudioContext(1,48000*20,48000);
+    const ctx=Howler.ctx=new OfflineAudioContext(1,48000*seconds,48000);
     Howler.masterGain=ctx.createGain();Howler.masterGain.connect(ctx.destination);
     window.clock=0;
     await sound.prepareCupVoices(shots,new AbortController().signal);
@@ -25,7 +25,7 @@ export async function exportCut(p,dir){
       }
       window.clock+=shot.duration;
     }
-    if(window.clock!==20)throw Error("Review longer takes");
+    if(window.clock!==seconds)throw Error("Review longer takes");
     const samples=new Uint8Array((await ctx.startRendering()).getChannelData(0).buffer);
     let s="";
     for(let i=0;i<samples.length;i+=8192)s+=String.fromCharCode(...samples.subarray(i,i+8192));
@@ -37,7 +37,7 @@ export async function exportCut(p,dir){
     canvas.style.visibility="hidden";
     window.captions={};
     return btoa(s);
-  });
+  },seconds);
   await writeFile(dir+"mix.f32",Buffer.from(audio,"base64"));
   for(const id of await p.evaluate(()=>shots.filter(s=>s.line).map(s=>s.line))){
     await p.evaluate(async id=>{
@@ -75,7 +75,7 @@ export async function exportCut(p,dir){
       ...muted?["-an"]:["-f","f32le","-ar","48000","-ac","1","-i",dir+"mix.f32","-c:a","aac","-b:a","160k","-af","volume=4dB"],
       "-c:v","libx264","-crf","15","-preset","veryfast","-pix_fmt","yuv420p","-movflags","+faststart",dir+name+".mp4"],{stdio:["pipe","inherit","inherit"]});
     const done=once(enc,"close");
-    for(let i=0;i<600;i++){
+    for(let i=0;i<seconds*30;i++){
       const data=await p.evaluate(([t,m])=>capture(t,m),[i/30,muted]);
       if(!enc.stdin.write(Buffer.from(data,"base64")))await once(enc.stdin,"drain");
     }

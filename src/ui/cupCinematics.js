@@ -17,6 +17,10 @@ export function cupCinematics(model) {
       add("principle","The Third Principle","Match 1 · "+mode,{},"travel-0");
       return;
     }
+    if(index===1){
+      add("award","Employee of the Month","Match 2 · "+mode,{},"travel-1");
+      return;
+    }
     const { levelId } = PRODUCE_PROBLEMS[index];
     const title = levelId === "rooftop" ? "Freight Elevator" : arena;
     add("travel", title, `Match ${index + 1} · ${mode}`, { levelId, rank }, `travel-${index}`);

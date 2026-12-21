@@ -68,7 +68,7 @@ function playIdentityCut(dialog, reducedMotion, signal, finish) {
 }
 
 /**
- * @param {"opening"|"principle"|"expression"|"travel"|"gary"|"loss"|"victory"|"refrigeration"|"identity"} scene
+ * @param {"opening"|"award"|"principle"|"expression"|"travel"|"gary"|"loss"|"victory"|"refrigeration"|"identity"} scene
  * @param {{levelId?:string,retry?:boolean,losses?:number,phase?:number,rank?:number,signal?:AbortSignal}} [options]
  * @returns {Promise<void>}
  */
@@ -160,7 +160,7 @@ export function playCupScene(scene, options = {}) {
           const offset = elapsed - shot.at;
           if (!spoken && shot.line && offset >= 0) {
             spoken = true;
-            const name = shot.line.split("_")[shot.expression || shot.principle ? 1 : 0];
+            const name = shot.line.split("_")[shot.expression || shot.principle || shot.award ? 1 : 0];
             speaker.textContent = name === "VHS" ? "NARRATOR" : name;
             subtitle.textContent = cupLines[shot.line];
             sound?.voice(shot.voice, offset);
@@ -203,7 +203,7 @@ export function playCupScene(scene, options = {}) {
         sound = null;
       } else {
         sound = createCupSceneSound();
-        if ((scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
+        if ((scene === "award" || scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
         if (spoken) sound?.voice(shots[index].voice, elapsed - shots[index].at);
       }
     }, { signal });

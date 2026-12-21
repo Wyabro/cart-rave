@@ -1,6 +1,6 @@
 # Produce Problems · Chapter 1 screenplay
 
-**First draft for staging.** Scene 3 combines Wyatt’s four choices. Keep Wayne’s retirement exchange and Gary’s apology to Dennis. Later scenes use the [workshop decisions](shift-cups-story.md#1--produce-problems). New lines and camera directions are proposals. The first three scenes and the freight elevator have playable cuts.
+**First draft for staging.** Scene 3 combines Wyatt’s four choices. Keep Wayne’s retirement exchange and Gary’s apology to Dennis. Later scenes use the [workshop decisions](shift-cups-story.md#1--produce-problems). New lines and camera directions are proposals. The first four scenes and the freight elevator have playable cuts.
 
 1. [Another Day at Work](produce-problems-opening.md) · 75 s. The brochure, training tape, recycling notice and registration.
 2. [Personal Expression](produce-problems-break-room.md) · 20 s. Karen inspects the doorway while Kevin already has the player's color and Wayne finishes his coffee.
@@ -93,6 +93,30 @@ Review the wide shot at 3.7 s, the soup shelf at 8.2 s, the badge at 9.3 s and t
 > **Gary** “And you stayed late on Thursday.”
 
 **08–12 s.** Wayne looks up sharply at “Thursday.” Gary rolls back. Reveal the photograph. Gary and Dennis, both in front of an employee award backdrop. The blue light crosses the glass again. Cut to the arena.
+
+### Scene 4 local cut
+
+CH1-S4 · ch1-s4-employee-of-the-month. The first Match 2 attempt plays this 12-second scene while The Storerooms loads. A retry uses the 1.6-second arrival. Match 5 uses the same arena and mode, so select Scene 4 by match index. A Match 2 result unlocks the full replay in Cinematics. The scene makes no save changes.
+
+| Seconds | Picture and sound |
+|---|---|
+| 0–2.12 | A blue light crosses the frame back. Gary reads the chart. PP04_GARY_01 starts. |
+| 2.12–4 | The player straightens at the compliment. |
+| 4–5.19 | Focus moves from the player to the roller and Dennis. PP04_GARY_02 starts at 5. |
+| 5.19–7.57 | The player follows the roller. Cut to the moving pad and oval label. |
+| 7.57–9.55 | Wayne looks up at “Thursday.” Gary reverses with the roller. |
+| 9.55–12 | Reverse angle on the award. The glass catches blue light. Four notes lead into Match 2. |
+
+Use `node scripts/expression.mjs 8 --award` for the review cuts. Replace 8 with the pass number. Add a time after the flag for a single frame. Use `node scripts/check-opening-continuity.mjs --award` for Pass 07. Evidence lives under `.diag-captures/cine-ch1-s4-employee-of-the-month/pass-0N/`.
+
+1. Blockout and six reverse seeks. Use the shared cart footprints.
+2. Silent clay and suspension poses. Check the roller mount and Wayne’s response.
+3. Warm shelf lighting and a moving blue spotlight.
+4. Live wardrobe, five color and visor variants, and short and long profile names. Kevin and Karen are off camera. The award uses the scene’s 3D models.
+5. Compare the focus shift, glass reflection and steady camera. Reset the renderer before a second cut on the same canvas.
+6. Check 361 camera samples, five mouth positions and subtitle bounds at three sizes.
+7. Check first play, replay, three skips, visibility changes and graphics loss. Replay returns focus to the same entry and preserves both saves.
+8. Three 360-frame exports at 1280×720 and 30 fps. Temporary voices and synthesized effects. Codex self-review only. Wyatt and independent review remain open.
 
 ## Scene 5 · On the Road
 

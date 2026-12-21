@@ -6,9 +6,11 @@ import {once} from "node:events";
 import assert from "node:assert/strict";
 const pass=Number(process.argv[2]||1);
 const principle=process.argv.includes("--principle");
-const scene=principle?"principle":"expression";
-const dir=".diag-captures/cine-"+(principle?"ch1-s3-the-third-principle/revision-3":"ch1-s2-personal-expression/revision-3")+"/pass-0"+pass+"/";
-const time=process.argv.slice(3).find(a=>a!=="--principle");
+const award=process.argv.includes("--award");
+const seconds=award?12:20;
+const scene=award?"award":principle?"principle":"expression";
+const dir=".diag-captures/cine-"+(award?"ch1-s4-employee-of-the-month":principle?"ch1-s3-the-third-principle/revision-3":"ch1-s2-personal-expression/revision-3")+"/pass-0"+pass+"/";
+const time=process.argv.slice(3).find(a=>a!=="--principle"&&a!=="--award");
 await mkdir(dir,{recursive:true});
 const server=await createServer({configFile:false,plugins:[{name:"offline-audio",enforce:"pre",transform(code,id){if(pass===8&&id.endsWith("/src/ui/cupSceneSound.js"))return code.replaceAll("ctx.currentTime","window.clock").replaceAll('ctx.state !== "running"',"false")+"\nexport {Howler};";}}],cacheDir:".diag-captures/expression-cache",optimizeDeps:{noDiscovery:true,include:["three","gsap","howler","zustand/vanilla"]},appType:"custom",server:{watch:null,host:"127.0.0.1",port:15461,strictPort:false},logLevel:"error"});
 server.middlewares.use("/expression-check",(_,res)=>{res.setHeader("Content-Type","text/html");res.end('<style>body{margin:0}canvas{width:100vw;height:100vh}</style><canvas></canvas>')});
@@ -21,13 +23,13 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
  await p.goto(server.resolvedUrls.local[0]+"expression-check");
  await p.evaluate(async ([pass,scene])=>{
    window.scene=scene;
-   window.makeStage=scene==="principle"?(await import("/src/levels/principle.js")).createPrinciple:(await import("/src/levels/expression.js")).createExpression;
+   window.makeStage=scene==="award"?(await import("/src/levels/awardBay.js")).createAward:scene==="principle"?(await import("/src/levels/principle.js")).createPrinciple:(await import("/src/levels/expression.js")).createExpression;
    localStorage.cartRaveUsername="Wyatt";window.canvas=document.querySelector("canvas");
    window.stage=makeStage(canvas,{},pass);
    await stage.ready;
  },[pass,scene]);
  const frame=t=>p.evaluate(t=>{const s=stage.renderAt(t);return [s,canvas.toDataURL().split(",")[1]]},t);
- const times=time?[Number(time)]:principle?[1.7,12,16,17.3,18.15,19.4]:[2.5,4.9,6.5,9.75,13.5,19.75];
+ const times=time?[Number(time)]:award?[.6,2.8,4.42,6.4,8.25,11.96]:principle?[1.7,12,16,17.3,18.15,19.4]:[2.5,4.9,6.5,9.75,13.5,19.75];
  const frames=[];
  for(const t of times){
    const [s,png]=await frame(t);
@@ -43,7 +45,7 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
  if(pass===6&&!time){
    const check=async()=>p.evaluate(()=>{
      const data=[];
-     for(let i=0;i<=600;i++){
+     for(let i=0;i<=(scene==="award"?360:600);i++){
        const {t,camera,clearance}=stage.renderAt(i/30);
        data.push({t,camera,clearance});
      }
@@ -52,12 +54,12 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
    const normal=await check();
    await writeFile(dir+"camera.json",JSON.stringify(normal));
    assert.ok(normal.every(s=>s.clearance>.05));
-   if(principle){
+   if(principle||award){
      const gaps=await p.evaluate(()=>{
        const samples=new Float32Array(48000);
        return [0,.25,.5,.75,1].map(level=>{
          samples.fill(level/9);
-         stage.renderAt(12,{line:"PP03_GARY_01",voice:{getChannelData:()=>samples,sampleRate:48000}},.5);
+         stage.renderAt(scene==="award"?2:12,{line:scene==="award"?"PP04_GARY_01":"PP03_GARY_01",voice:{getChannelData:()=>samples,sampleRate:48000}},.5);
          return {level,gap:stage.checkTie()};
        });
      });
@@ -70,7 +72,7 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
      rects.push(...await p.evaluate(async()=>{
        await import("/src/ui/styles/tokens.css");
        await import("/src/ui/styles/cupScene.css");
-       const lines=scene==="principle"?(await import("/src/ui/principleShots.js")).principleLines:(await import("/src/ui/expressionShots.js")).lines;
+       const lines=scene==="award"?(await import("/src/ui/awardShots.js")).awardLines:scene==="principle"?(await import("/src/ui/principleShots.js")).principleLines:(await import("/src/ui/expressionShots.js")).lines;
        const root=document.createElement("div");
        root.id="cr-cup-scene";root.dataset.scene=scene;
        root.style.position="fixed";root.style.inset=0;
@@ -106,13 +108,13 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
        stage.dispose();
        localStorage.cartRaveUsername=i?"Alexandra Longname":"W";
        const {savePlayerCustomization}=await import("/src/carts/customization.js");
-       savePlayerCustomization({colorMode:"custom",customHue:i*71,pattern:i%2?"checker":"classic"});
+       savePlayerCustomization({colorMode:"custom",customHue:i*71,pattern:i%2?"checker":"classic",...(scene==="award"?{sunglassesStyle:["silverMirror","goldMirror","blueMirror","silverMirror","goldMirror"][i]}:{})});
 
        window.stage=makeStage(canvas,{imitation:i},4);await stage.ready;
      },i);
-     for(const t of principle?[3.95,5.4,14.8]:[0,4.9,6.5,13.5,15.8,19.75]){
+     for(const t of award?[2.8,4.3,5.6]:principle?[3.95,5.4,14.8]:[0,4.9,6.5,13.5,15.8,19.75]){
        const [s,png]=await frame(t);
-       if(!principle)assert.equal(s.paint,s.kevinPaint);
+       if(!principle&&!award)assert.equal(s.paint,s.kevinPaint);
 
        await writeFile(dir+i+"-"+t+".png",Buffer.from(png,"base64"));
      }
@@ -120,12 +122,12 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
  }
  if(pass===2&&!time){
    const enc=spawn("ffmpeg",["-loglevel","error","-y","-f","image2pipe","-framerate","8","-i","-","-pix_fmt","yuv420p",dir+"clay.mp4"],{stdio:["pipe","inherit","inherit"]});
-   for(let i=0;i<160;i++){
+   for(let i=0;i<seconds*8;i++){
      const jpg=await p.evaluate(t=>{stage.renderAt(t);return canvas.toDataURL("image/jpeg",.92).split(",")[1]},i/8);
      if(!enc.stdin.write(Buffer.from(jpg,"base64")))await once(enc.stdin,"drain");
    }
    enc.stdin.end();assert.equal((await once(enc,"exit"))[0],0);
  }
- if(pass===8&&!time)await (await import("./cine/export-expression.mjs")).exportCut(p,dir);
+ if(pass===8&&!time)await (await import("./cine/export-expression.mjs")).exportCut(p,dir,seconds);
  await p.evaluate(()=>stage.dispose());
 }catch(e){console.error(e);process.exitCode=1}finally{await browser?.close();await server.close()}

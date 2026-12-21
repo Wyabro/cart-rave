@@ -320,6 +320,8 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ## H · Campaign
 
+**Employee of the Month.** Start Match 2 from the punch clock. Check the player reaction, the roller on Dennis, Wayne’s look at “Thursday” and the award title under the glass. Check the short retry and full replay with reduced motion.
+
 **The Third Principle.** Start Match 1 from the punch clock. Check the whitewalls, empty mug and Dennis sticker. Check the shelf cans and crate labels behind Wayne. Read Gary’s supervisor badge as the camera tilts up. Check the signs for blur and shimmer. Listen for the cut on “And” and the squeak. Check the short retry and the full replay in Cinematics.
 
 **Personal Expression.** Skip the first opening. Watch Kevin when the door opens. Check that Kevin already has your paint. Watch the two-second stare, delayed tilt and empty mug. Check the punch clock after a skip. Replay **Personal Expression** from **Cinematics** with different paint. Check that the same title has focus after the replay.

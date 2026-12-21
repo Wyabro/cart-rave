@@ -406,7 +406,8 @@ export function createMenuPlayEntry(deps) {
       const model = getCupScreenModel();
       const rank = model.matches[0].place ? model.rows.findIndex(row => row.id === "player") + 1 : 0;
       const introduction = !match.retry && match.levelId === "backrooms" && match.rules === "classic";
-      scene = showCupScene(match.boss ? "gary" : introduction ? "principle" : "travel", { ...match, rank });
+      const award = !match.retry && match.matchIndex === 1;
+      scene = showCupScene(match.boss ? "gary" : introduction ? "principle" : award ? "award" : "travel", { ...match, rank });
     }
     const url = new URL(window.location.href);
     url.searchParams.set("room", `solo${Math.random().toString(36).substring(2, 8)}`);
