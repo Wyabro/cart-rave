@@ -1,4 +1,6 @@
-# Shift Cups · Solo campaign decisions
+# Campaign · The Cart Clash Cup
+
+Select **Solo → Campaign**. The competition is **The Cart Clash Cup**. Keep the existing `shiftCups` identifiers and save keys. Older notes use the working name Shift Cups.
 
 **CAMP-00 · December 19, 2026 · Design agreed with Wyatt.** The local CAMP-01–05 prototype covers the player’s arrival through the first boss. Spoilers through the ending.
 

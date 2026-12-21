@@ -1,6 +1,6 @@
 # Match rules | MODE-01 and MODE-02
 
-[Developer guide](../../docs/README.md) · [Approved scope](../../ROADMAP.md#three-modes-and-shift-cups) · [Shift Cups](../progression/README.md) · [MODE-01 plan](../../docs/planning/mode-01-blue-light-special.md)
+[Developer guide](../../docs/README.md) · [Approved scope](../../ROADMAP.md#three-modes-and-shift-cups) · [Campaign](../progression/README.md) · [MODE-01 plan](../../docs/planning/mode-01-blue-light-special.md)
 
 Classic is the ring-out game. This directory holds the other match rules. **Blue Light Special runs locally in Solo and Friends.** Quickplay and Test Drive use Classic. Checkout Rush has a local Solo test on Cart Rave. The [original audit](../../docs/planning/mode-01-audit.md) predates the Friends implementation.
 

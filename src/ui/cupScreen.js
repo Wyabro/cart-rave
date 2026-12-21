@@ -6,7 +6,7 @@ const PLACES = ["1ST", "2ND", "3RD", "4TH"];
 function mount(dialog) {
   dialog.innerHTML = `
     <header>
-      <div class="cup-kicker">SHIFT CUPS <span>CHAPTER 1</span></div>
+      <div class="cup-kicker">CAMPAIGN <span>CHAPTER 1</span></div>
       <h2 id="cr-cup-title">PRODUCE PROBLEMS</h2>
       <div class="cup-tag" aria-hidden="true"></div>
     </header>

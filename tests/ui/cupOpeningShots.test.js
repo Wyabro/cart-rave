@@ -1,9 +1,14 @@
 // @vitest-environment happy-dom
 import { expect, it } from "vitest";
-import { cupShots } from "../../src/ui/cupShots.js";
+import { cupLines, cupShots } from "../../src/ui/cupShots.js";
 import { sampleMotion, sampleState, openingTimeline, footprint, OPENING_LENGTH } from "../../src/ui/cupOpeningShots.js";
 
 const seek = t => sampleState(openingTimeline,t);
+
+it("names the competition in the training tape offer", () => {
+  const offer = cupShots("opening", {}).find(shot => shot.id === "offer");
+  expect(cupLines[offer.line]).toContain("the Cart Clash Cup");
+});
 
 it("keeps the cut, line windows and two tape sections in sync with the playable opening", () => {
   const shots = cupShots("opening",{});

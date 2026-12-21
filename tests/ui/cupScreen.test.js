@@ -20,6 +20,11 @@ beforeEach(() => {
 });
 afterEach(() => dialog.remove());
 
+it("labels the chapter schedule with the menu mode", () => {
+  renderCupScreen(dialog, model, actions);
+  expect(dialog.querySelector(".cup-kicker").textContent).toBe("CAMPAIGN CHAPTER 1");
+});
+
 it("moves focus to the saved boss phase and offers a separate fresh fight for the stamp", () => {
   model.qualified = true;
   model.matches.forEach(m => { m.place = 2; m.available = true; });

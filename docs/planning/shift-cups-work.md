@@ -1,4 +1,4 @@
-# Shift Cups · Development work order
+# Campaign · Development work order
 
 [Steam roadmap](../../ROADMAP.md#solo-campaign) · [Task board](../../TASKS.md#solo-campaign-queue) · [Design](shift-cups.md) · [Cast](shift-cups-cast.md) · [Story and sound](shift-cups-production.md) · [Chapter 1 playtests](../../PLAYTEST.md#h--shift-cups)
 

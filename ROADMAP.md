@@ -13,13 +13,15 @@ Use the [numbered work order](TASKS.md#next), [human tests](PLAYTEST.md) and [St
 
 **GAME-15** — The approved turning hop and automatic full-charge boost are in the local game. See [driving checks](docs/planning/drift.md) for the remaining multiplayer checks.
 
-- **Commit to 1.0** — Six polished arenas, three modes in Solo and friends rooms, Solo Shift Cups with mastery unlocks, controller support throughout, custom baskets, saved settings, Steam invites and a short playable introduction.
+- **Commit to 1.0** — Six polished arenas, three modes in Solo and friends rooms, Solo Campaign with mastery unlocks, controller support throughout, custom baskets, saved settings, Steam invites and a short playable introduction.
 - **Graphics for 1.0** — Improve lighting, materials and effects across all six arenas. Keep the stylized arcade look and a complete WebGL path. Judge each change from the driving camera.
 - **Earn a spot through testing** — Power-ups in private matches and the WebGPU Ultra preset. Either can ship later without moving launch.
 - **Paid Steam release** — Target $5.99–$7.99 USD. Wyatt will choose the final price after external playtesting. Keep the public browser game available until Steam launch. After launch, keep browser builds for development and private testing only. Public browser cross-play and unlock transfers are outside the 1.0 requirements.
 - **After launch candidates** — Couch multiplayer, more grocery collections, Steam Deck optimization and a seventh arena. Prioritize using player feedback.
 
-## Three modes and Shift Cups
+<a id="three-modes-and-shift-cups"></a>
+
+## Three modes and Campaign
 
 [Round flow and mode ownership](src/modes/README.md) · [Cup progression and rewards](src/progression/README.md)
 
@@ -32,7 +34,7 @@ Use the [numbered work order](TASKS.md#next), [human tests](PLAYTEST.md) and [St
 1. **Performance and arenas · Local review.** [CAM-01 and GFX-REG](docs/planning/camera-arena-review.md) have separate decisions. Test the corrected spectator camera and [cinematic finish](PLAYTEST.md#cine-10--replay-winner-and-music-on-two-pcs) on two PCs. Use the merged Red Rock shimmer and Sundial ocean changes. Keep the original crowd and blinds. [Ultra frame reuse](docs/planning/ko-match-performance.md) reduced the median worst gap from 707.1 to 144.2 ms on an RTX 4090 at 720p. [HUD and warmup trials](docs/planning/gfx-room-hud.md) reduced opening stalls. [Isolated High and Ultra Solo rounds and rematches](docs/planning/gfx-room-hud.md#isolated-high-and-ultra) passed the 100 ms check in The Storerooms at 1080p. The High stalls remain unexplained. [Ultra grocery cleanup](docs/planning/gfx-room-hud.md#ultra-grocery-respawns) reduced delays after respawns. Repeat on named midrange hardware and in Friends when available.
 2. **Blue Light Special · MODE-01.** Solo tuning is accepted for now. Friends has a private host selector, shared targets and score updates, with local two-browser evidence in [friends rules](docs/planning/friends-rules.md). Quickplay stays Classic. The guest now recovers the zone after a late room update. Before expanding modes, repeat Friends on the five active arenas with real controllers and two PCs. Check reconnects and host changes near scoring thresholds. See [match rules](src/modes/README.md).
 3. **Checkout Rush · MODE-02.** [Cart Rave Solo test](src/modes/README.md#checkout-rush--cart-rave-solo-test). Wyatt chose a fixed checkout and half-load spills rounded up. On Hard, use a controller to compare pickup races, three-point steals and four-point steals from the leader. Check shared Classic spill effects. Recorded inputs and bot decisions matched the same 780 steps after the [replay update](docs/guides/replays.md#d-check-npc-decisions). Complete the two-PC Blue Light checks before adding Friends. Verify shared ownership, scores, host recovery and rematch before adding arenas.
-4. **Solo Shift Cups · CAMP-00 through CAMP-09 and CUSTOM-01.** The [local chapter](src/progression/README.md) in the Windows playtest runs from the delivery truck to Gary’s defeat. Review the cast, boss and temporary audio. Check the Chapter 1 collection and permanent rewards before expanding. See the [campaign design](docs/planning/shift-cups.md).
+4. **Solo Campaign · CAMP-00 through CAMP-09 and CUSTOM-01.** The [local chapter](src/progression/README.md) in the Windows playtest runs from the delivery truck to Gary’s defeat. Review the cast, boss and temporary audio. Check the Chapter 1 collection and permanent rewards before expanding. See the [campaign design](docs/planning/shift-cups.md).
 
 Wyatt approved The Last Checkout for Solo and Friends. Keep Quickplay separate. Continue the existing Windows, arena review and Steam work in parallel where assigned. Optional Specials are separate from Blue Light Special.
 
@@ -67,7 +69,7 @@ Use the [marketing trial and test criteria](docs/planning/steam-marketing.md#pro
 
 1. **Checkout Rush · MODE-02.** Show ten new viewers a Cart Rave Solo steal and checkout. Ask who lost cargo, who recovered it and when it scored. If fewer than seven can explain the play, test clearer basket counts, spill cues and a score cue at checkout. Keep the fixed checkout, half-load spill and Classic rules. Repeat with friends after the existing network checks.
 2. **Two-player rivalry.** Test ten pairs on separate PCs without coaching. Start with Classic or Blue Light. If fewer than eight pairs drive within two minutes of the invite, fix joining first. If fewer than six choose a rematch, compare the current flow with a best-of-five series, a running win count and a one-button rematch. Test optional bots separately to see whether they help small groups. Keep couch multiplayer after launch. Measure split-screen frame times and controller support before choosing a design.
-3. **Solo · Shift Cups.** Ask ten new players to choose what to do after one round. If fewer than six continue, show the next Cup objective, best finish and next reward together. Check whether players return within seven days with consent. Use existing trophy and stamp progress before adding challenges.
+3. **Solo · Campaign.** Ask ten new players to choose what to do after one round. If fewer than six continue, show the next Cup objective, best finish and next reward together. Check whether players return within seven days with consent. Use existing trophy and stamp progress before adding challenges.
 4. **Shareable highlights.** Offer each group a manually edited ten-second clip of its best collision. Count requests to save or share it. If several groups independently ask, evaluate video export with slow motion, both drivers’ views and a vertical crop. Verify capture cost during play. Get permission before publishing footage or voices.
 5. **Player choices between rounds.** If groups want more variety, test one optional private-room Special at a time. Let players vote on a slippery floor or a bonus grocery before a rematch. Compare voluntary rematches and fairness feedback with ordinary rounds. Consider runaway carts or extra hazards only after a simpler test succeeds. Preserve standard matches and host control.
 

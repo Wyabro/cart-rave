@@ -148,10 +148,10 @@ export function title(c,confirmed){
   }
   for(let i=1;i<76;i++)dot(c,i*347%1200,i*i*47%569,i%3+1,cream);
   c.save();c.translate(600,378);c.rotate(-.075);c.transform(1,0,-.14,1,0,0);
-  type(c,"CART CLASH",9,0,167,ink,1110);
-  type(c,"CART CLASH",4,-14,167,"#ff4f96",1110);
-  type(c,"CART CLASH",0,-25,167,cream,1110);
-  type(c,"SHIFT CUPS",0,135,135,yellow,940);c.restore();
+  type(c,"THE CART CLASH",9,0,167,ink,1110);
+  type(c,"THE CART CLASH",4,-14,167,"#ff4f96",1110);
+  type(c,"THE CART CLASH",0,-25,167,cream,1110);
+  type(c,"CUP",0,135,135,yellow,940);c.restore();
   c.fillStyle=ink;c.fillRect(90,598,1020,125);
   type(c,confirmed?"REGISTRATION CONFIRMED":"EMPLOYEE ORIENTATION",600,682,73,"#54fff0",957);
 }

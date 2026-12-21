@@ -1,4 +1,4 @@
-# Shift Cups · Story and comedy reference
+# Campaign · Story and comedy reference
 
 **CAMP-00 · Writing workshop with Wyatt · Spoilers through the last sip**
 
@@ -30,7 +30,7 @@ Keep this sequence readable even if the player never explores the room. The rest
 3. **World.** Carts have jobs, status, culture, sporting heroes and their own society. Corporate knows they are alive and exploits them. Some humans deal with them as ordinary colleagues. A small number of groceries might be watching.
 4. **Player.** Use the current main menu name. No assigned number, spoken lines or dialogue choices. Never bring back the old inventory identity. Preserve the actual paint, basket, glasses and other equipped parts. Start nervous. Over time, give that long, still stare the unmistakable meaning that the player is about to do something on purpose. Karen learns to recognize it.
 5. **Stakes.** An ordinary cart faces recycling despite a satisfactory review. Winning promises safety. The player wants to see the world outside and eventually earn respect. Some rivals face the same threat. Let the player feel the cost of beating one of them.
-6. **What is true.** Corporate uses the Shift Cups to distract employees from their conditions. Nobody can claim the advertised freedom because an automated system enforces an obsolete temporary policy. Nobody bothered to review it. The Auditor enforces the rules. Corporate is the antagonist. Derg is another exhausted employee.
+6. **What is true.** Corporate uses the Cart Clash Cup to distract employees from their conditions. Nobody can claim the advertised freedom because an automated system enforces an obsolete temporary policy. Nobody bothered to review it. The Auditor enforces the rules. Corporate is the antagonist. Derg is another exhausted employee.
 7. **What stays unknown.** Carts disappear through a door. Management calls it retirement. Finding some of them alive cannot establish what happened to every missing cart. The red pusher is real. The stories about its operator are mostly wrong.
 8. **Results.** Keep the plot fixed. A first-place finish, second-place qualification, a loss or a retry can change the next reaction. No scene may require an undefeated player. Keep the existing standings, checkpoint, challenge and retry rules. The revolution happens mainly in cinematics. Keep normal match play and the Auditor's own encounter.
 
@@ -77,7 +77,7 @@ Greg, Rusty, DJ Steve and Doris still need voice direction. See the [existing lo
 1. **0–15 seconds.** The automatic doors open on a sunset. A discarded brochure blows past. **SUNDIAL STATION — GET AWAY FROM IT ALL.** Match the picture to the horizon. A customer's hand abruptly grabs the handle. Save the brochure. A hidden collection of postcards from discarded groceries could establish the same dream.
 2. **15–35 seconds.** Cut to an aggressively cheerful corporate training film. “Here at Cart Clash, our employees aren't just equipment. They're family!” A forklift takes away a stack of damaged carts. “And like any family, we occasionally need to replace members.”
 3. **35–55 seconds.** Print a performance review. Condition acceptable. Performance satisfactory. Attitude satisfactory. **SCHEDULED FOR RECYCLING.** The player looks back at the printer. It prints **THANK YOU FOR YOUR SERVICE.**
-4. **55–75 seconds.** A television promises the Shift Cups winner permanent exemption from recycling. The player looks from the brochure to the registration button. Hold. The player presses it. **CART CLASH — SHIFT CUPS.** Let the audience see the choice.
+4. **55–75 seconds.** A television promises the Cart Clash Cup winner permanent exemption from recycling. The player looks from the brochure to the registration button. Hold. The player presses it. **THE CART CLASH CUP.** Let the audience see the choice.
 
 **[First meeting · Personal Expression](produce-problems-break-room.md).** Enter the permanent break room during an argument. Karen says, “You cannot just keep changing your registered appearance.” Kevin answers, “It's called personal expression.” He notices the player. Studies the paint. Karen inspects the doorway. Kevin ignores her and matches the paint. Wayne keeps drinking his coffee.
 

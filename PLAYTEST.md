@@ -31,7 +31,7 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 **GAME-15** — In Solo, turn and hop at speed. Check for a tight turn without a sideways kick. Hold boost. Check that it fires once at full charge before you let go. Repeat with a straight hop. In Friends, repeat after a host change and compare both screens. See [driving checks](docs/planning/drift.md).
 
-1. **One PC with a controller.** Start with [Session H](#h--shift-cups). Highlight **Solo**, select **Shift Cups**, and use the break room locker. Check the five matches, Kevin’s accusation and Gary’s three phases. Check the [locker goals](#locker-checks--custom-01) after a restart.
+1. **One PC with a controller.** Start with [Session H](#h--shift-cups). Highlight **Solo**, select **Campaign**, and use the break room locker. Check the five matches, Kevin’s accusation and Gary’s three phases. Check the [locker goals](#locker-checks--custom-01) after a restart.
 2. **Headphones or speakers.** Run Solo Classic for steering and camera comfort. Check CAM-01, CAM-02 and CINE-02 through CINE-10 below. Listen to the warning, replay and victory cues. Compare mute and reduced motion. Try [Checkout Rush](#checkout-rush--mode-02-local-solo) on Cart Rave.
 3. **Two PCs.** Use [Session C](#c--two-pcs--port-03b) with the same client and local room server. Test reconnect, focus, controller return, spectators and rematch. In [Session F](#f--blue-light-special--mode-01-solo-and-friends) join Friends late and change host near a Blue Light award. Confirm both screens show the same zone and score. Friends Checkout Rush is still pending.
 4. **Midrange PC.** Use [Session G](#g--camera-and-graphics-review) at 1920 × 1080. Compare High and Ultra in The Storerooms in Solo and Friends. Log the hardware, respawns, rematches and any frame gap over 100 ms.
@@ -241,7 +241,7 @@ also resolves as `bls`, and any unknown value plays Classic). Friends hosts can 
 
 ### Solo route checks
 
-1. Choose Blue Light Special in Solo. Try Standard, Circuit (six 25-second stops) and Crossfire (five 30-second runs). Check the warning and next ring on each unlocked arena. Shift Cups and Friends retain their usual routes.
+1. Choose Blue Light Special in Solo. Try Standard, Circuit (six 25-second stops) and Crossfire (five 30-second runs). Check the warning and next ring on each unlocked arena. Campaign and Friends retain their usual routes.
 2. On Cart Rave in Solo Checkout Rush, compare the normal pickups with Outside lane. Turn away from the pit after landing. Find the green checkout on the opposite side.
 3. In Blackout, check that the pink pit edge and cyan lanes stay readable while turning. In Red gates, carry two bags through a red circle and confirm only one disappears. Leave and return to pay again. The gates cost one bag per entry and do not affect banked points.
 
@@ -316,9 +316,11 @@ Earlier test on `411a2ded` used Chrome at 1280 × 720. Before the fix, three 78-
 
 Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera and Ultra WebGPU. They covered the lens, mid-distance, a side pass, a cart ahead, a second obstruction and recovery. These concurrent runs checked visibility only. Local traces and views are in `.diag-captures/cam-{traffic-before,fixed-traffic,before,fixed-high,fixed-low,fixed-ultra}-*`. Use `.diag-captures/obstruction-trace.mjs` for the saved positions and [camera tests](tests/input/cameraBlockers.test.js) for repeatable cases.
 
-## H · Shift Cups
+<a id="h--shift-cups"></a>
 
-**Windows playtest · CAMP-01–05 and CUSTOM-01.** On `cart-clash`, highlight **Solo** and select **Shift Cups** in the mode panel. Use the [test schedule and controls](src/progression/README.md#play-the-local-prototype). The prototype ends after Gary’s fight. The voices and score are temporary.
+## H · Campaign
+
+**Windows playtest · CAMP-01–05 and CUSTOM-01.** On `cart-clash`, highlight **Solo** and select **Campaign** in the mode panel. Use the [test schedule and controls](src/progression/README.md#play-the-local-prototype). The prototype ends after Gary’s fight. The voices and score are temporary.
 
 1. With a controller, open the schedule, change difficulty, return and open the locker. Check focus when you return. Check the locked arcade. Use the clock to play.
 2. Knock Karen out. Beat Kevin. Select **Standings**, return to the room and find Karen’s complaint. Change paint and replay a match. Check Kevin’s paint and the four distinct name labels. Check accessories after a fall.

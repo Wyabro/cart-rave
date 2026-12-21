@@ -1,4 +1,4 @@
-# Shift Cups · Cast and encounters
+# Campaign · Cast and encounters
 
 [Campaign decisions](shift-cups.md) · [Story and sound](shift-cups-production.md) · [Work order](shift-cups-work.md)
 

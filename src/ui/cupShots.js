@@ -6,7 +6,7 @@ import { buildElevatorTimeline, ELEVATOR_DIALOGUE } from "./cupElevatorShots.js"
 export const cupLines = {
   VHS_001: "Here at Cart Clash, our employees aren't just equipment. They're family!",
   VHS_002: "And like any family, we occasionally need to replace members.",
-  VHS_003: "Scheduled for recycling? Good news! The Shift Cups champion earns permanent exemption!",
+  VHS_003: "Scheduled for recycling? Good news! Win the Cart Clash Cup and earn permanent exemption!",
   KAREN_001: "This cart is still in its packaging.",
   KAREN_003: "I specifically requested an aisle seat.",
   KAREN_014: "I have documented everything.",

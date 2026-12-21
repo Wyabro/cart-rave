@@ -310,7 +310,7 @@ export function createOpeningStage(canvas,{reducedMotion,steady}) {
   const title=new T.Group();
   room.add(title);
   sign(title,0,2,1,4.6,.71,["REGISTRATION CONFIRMED"],"#46efbf");
-  sign(title,0,.99,1,6.1,1.02,["CART CLASH    /    SHIFT CUPS"],"#ffca31");
+  sign(title,0,.99,1,6.1,1.02,["THE CART CLASH CUP"],"#ffca31");
 
   return {
     root,

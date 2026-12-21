@@ -218,7 +218,7 @@ export function createStage(width, height, clay=null) {
       if(slide<1.04)label("STAFF TRAINING   /   APR 1997",[-1.5,2.14,-1.41-slide]);
       if(s.pressed){
         label("REGISTRATION CONFIRMED",[-1.5,3.95,-2.47],action);
-        label("CART CLASH   /   SHIFT CUPS",[-1.5,3.52,-2.47],"white",29);
+        label("THE CART CLASH CUP",[-1.5,3.52,-2.47],"white",29);
       }
     }
     if(clay && s.feed>0){
@@ -296,7 +296,7 @@ export function createStage(width, height, clay=null) {
           box(cup,[k*1.15,.39,0],[.11,.59,.1]);
           box(cup,[k*.87,.14,0],[.57,.11,.1]);
         }
-        label("WIN THE SHIFT CUPS",[0,3.61,0],"white",32);
+        label("WIN THE CART CLASH CUP",[0,3.61,0],"white",32);
         label("PERMANENT EXEMPTION FROM RECYCLING",[0,.45,0],"white",26);
         return;
       }

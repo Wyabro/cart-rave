@@ -10,7 +10,7 @@ Run `node scripts/capture-opening.mjs --materials`. Append `--alt` for the secon
 
 - The [rig](../../scripts/cine/opening-clay.js) reads the saved look in an isolated browser. The default test uses Wyatt, pink, silver glasses and groceries. The second uses Trolley McTrolleyface, blue checks, gold glasses and the claw machine. Kevin enters in Scene 2. The corporate cast has its own palette and no player cargo.
 - [Surfaces](../../scripts/cine/opening-surfaces.js) include scuffed tile, steel, painted lockers, the CRT, cassette, receipt and floor switch. The rear locker bank moves off set for the register camera. The folded brochure sits between the caster mounts. [Printed art](../../scripts/cine/opening-prints.js) uses a common sunset for the brochure and horizon. The printer uses the menu name. The 4:3 inserts are layout proofs for the standalone tape.
-- Self-review covered all four size and outfit combinations and 21 additional timestamps. All six Pass 03 hashes matched. Wyatt reviews material and prop readability before Pass 05. Independent review remains open.
+- Self-review covered 24 frames across two sizes and two outfits. Another 22 frames at 720p and five at 1080p include the trophy and confirmation. The trophy turns above a fixed plate that reads **THE CART CLASH CUP**. The temporary narrator take lasts 6.31 seconds in a seven-second shot. All six Pass 03 hashes matched. Wyatt reviews material and prop readability before Pass 05. Independent review remains open.
 
 ## Revision 2 · Pass 03
 
@@ -82,7 +82,7 @@ The player proxy uses the 0.79-scale cart. Its envelope is 1.722 wide, 1.989 hig
 
 ## First playable cut
 
-Open Solo → Shift Cups on a fresh browser profile. The existing save flag controls the opening. A completed or skipped opening goes straight to the break room on later visits. The local preview files are `.diag-captures/Cart-Clash-Opening.mp4` and `.diag-captures/Cart-Clash-Training-VHS.mp4`. The review export uses Wyatt as the sample name. It omits the skip control.
+Open Solo → Campaign on a fresh browser profile. The existing save flag controls the opening. A completed or skipped opening goes straight to the break room on later visits. The local preview files are `.diag-captures/Cart-Clash-Opening.mp4` and `.diag-captures/Cart-Clash-Training-VHS.mp4`. The review export uses Wyatt as the sample name. It omits the skip control.
 
 - [The opening stage](../../src/levels/cupOpening.js) uses the current menu cart and prints the menu name. A gloved customer pulls the cart away. The cart registers without input. The current cut goes directly from the cassette to the tape and uses the trophy still on the monitor. The walkout, terminal reflection and voices through the break room door remain screenplay ideas. Scene 2 is separate.
 - [The shot list](../../src/ui/cupShots.js) plays 20 seconds of tape, pauses for the review, then plays the last seven seconds. The game plays narration, music and effects separately. The MP4 in the game has no sound track. Each shot has a clean still for reduced motion or a failed video decode.
@@ -162,9 +162,9 @@ The paper cutter snaps. Hold on the player's face. No musical sting.
 **00:55–01:02.** The television resumes at full enthusiasm. A star wipe reveals a trophy rotating on a microwave turntable. The little rollers are visible below it. A matching trophy icon lights up on a real registration terminal beside the screen.
 
 > **VHS_003 · Narrator**<br>
-> “Scheduled for recycling? Good news! The Shift Cups champion earns permanent exemption!”
+> “Scheduled for recycling? Good news! Win the Cart Clash Cup and earn permanent exemption!”
 
-Keep **WIN THE SHIFT CUPS · PERMANENT EXEMPTION FROM RECYCLING** legible on the television. Small print at the bottom reads **TRIAL PROGRAM · REVIEW DUE MAY 1997**. Do not draw attention to it. Karen will find the same date in Chapter 5.
+Keep **WIN THE CART CLASH CUP · PERMANENT EXEMPTION FROM RECYCLING** legible on the television. Small print at the bottom reads **TRIAL PROGRAM · REVIEW DUE MAY 1997**. Do not draw attention to it. Karen will find the same date in Chapter 5.
 
 **01:02–01:08.** Return to widescreen. The television shows a demonstration cart above the word **REGISTER**. Beside it, the player's reflection appears in the terminal glass. The player looks down at the corner of the brochure sticking out of the lower rack, then at the exit doors.
 
@@ -172,7 +172,7 @@ Keep **WIN THE SHIFT CUPS · PERMANENT EXEMPTION FROM RECYCLING** legible on the
 
 > REGISTRATION CONFIRMED
 
-**01:12–01:15.** Cut to **CART CLASH — SHIFT CUPS**. The tape runs out. The fanfare bends down in pitch and stops. A cassette ejects. We hear two carts arguing through the break room door.
+**01:12–01:15.** Cut to **THE CART CLASH CUP**. The tape runs out. The fanfare bends down in pitch and stops. A cassette ejects. We hear two carts arguing through the break room door.
 
 **[Next scene · Personal Expression](produce-problems-break-room.md).** Open on Karen already halfway through a complaint about Kevin's registered appearance. The player rolls in. Kevin stops listening the instant he sees the paint.
 

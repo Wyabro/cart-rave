@@ -146,7 +146,7 @@ function loadProfile() {
     return;
   }
   if (status === "newer" || status === "unavailable") {
-    message = status === "newer" ? "Update the game to open this save." : "Enable local storage to play Shift Cups.";
+    message = status === "newer" ? "Update the game to open this save." : "Enable local storage to play the campaign.";
     return;
   }
   if (status === "invalid") message = "Couldn’t read either save. Playing starts a new Cup.";

@@ -1,4 +1,4 @@
-# Shift Cups · Story, cinematics and sound
+# Campaign · Story, cinematics and sound
 
 [26 decisions](shift-cups.md) · [Cast and boss scenes](shift-cups-cast.md) · [Production tasks](shift-cups-work.md)
 

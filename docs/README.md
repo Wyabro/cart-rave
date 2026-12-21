@@ -14,7 +14,9 @@
 | Which build did we test? | [Local browser checks](guides/preview-dev.md#browser-checks) and [release checks](guides/deploy-urls.md#prepare-a-release) |
 | What needs a human check? | [Playtest list](../PLAYTEST.md) |
 
-## Match rules and Shift Cups
+<a id="match-rules-and-shift-cups"></a>
+
+## Match rules and Campaign
 
 Use the [match rules guide](../src/modes/README.md) for scoring, objectives and multiplayer. The [progression guide](../src/progression/README.md) covers the local Cup, results and save recovery.
 

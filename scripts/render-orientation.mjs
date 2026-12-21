@@ -170,9 +170,10 @@ function studio() {
       box(459,266,42,115,metal);
       path([355,127,605,127,582,257,544,300,481,322,416,300,378,257],metal);
       chrome(349,119,262,16);box(405,355,150,28,yellow);
-      box(379,380,202,16,ink,5);
+      box(353,376,254,24,ink,5);
+      type("THE CART CLASH CUP",480,394,18,yellow,241,"900","Arial");
       type("1",480+87*Math.sin(angle),250,93,ink,Math.max(.01,76*Math.cos(angle)));
-      type("WIN THE SHIFT CUPS",480,91,64,white,850,"900 italic","Arial Black",11);
+      type("WIN THE CART CLASH CUP",480,91,64,white,850,"900 italic","Arial Black",11);
       box(36,429,888,118,ink,5);
       type("PERMANENT EXEMPTION",480,482,55,yellow,843);
       type("FROM RECYCLING",480,530,43,white,800);

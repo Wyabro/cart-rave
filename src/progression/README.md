@@ -1,11 +1,11 @@
-# Solo Shift Cups | CAMP-01–05
+# Solo Campaign | CAMP-01–05
 
 [Developer guide](../../docs/README.md) · [Match rules](../modes/README.md) · [Design](../../docs/planning/shift-cups.md) · [Work order](../../docs/planning/shift-cups-work.md#camp-01)
 
 ## Play the local prototype
 
 1. Open CartClash.exe or run `npm run dev -- --host 127.0.0.1`. Use `?devUnlocks=off` to test real progression on the development server. Browser saves depend on the address and port. The desktop app uses a separate profile.
-2. Highlight **Solo** on the main menu. Select **Shift Cups** in the mode panel. Selecting Solo directly starts a normal match.
+2. Highlight **Solo** on the main menu. Select **Campaign** in the mode panel. Selecting Solo directly starts a normal match.
 3. In the employee break room, select **Punch clock** to continue. **Shift schedule** opens difficulty, results and retries. **Locker** opens Customize. The arcade stays locked until the championship win. Selecting a station skips its camera move.
 4. Choose **Free Drive** or press F. Drive with WASD, arrows, stick or triggers. Boost with Space or A. Use Enter or X near a station. Park with Escape or B. Hit the vending machine, the coffee counter or the shelf. Parking restores loose items.
 5. Choose Part-Time, Full-Time or Overtime on the schedule. The Cup starts on Full-Time. Select a match, then **Standings** on the receipt. Replay any finished match or go back to the room.
@@ -23,7 +23,7 @@ The [host fight](../modes/garyRound.js) reads the [fixed-step decisions](../mode
 
 ## Follow a result
 
-1. [Menu entry](../orchestration/menuPlayEntry.js) connects the [room](../ui/breakRoomScreen.js) and [schedule](../ui/cupScreen.js). [Shift Cups](shiftCups.js) records a new attempt before starting Solo. Only that live attempt selects the rules, arena, difficulty and three rivals. A save or URL cannot start a Cup match by itself.
+1. [Menu entry](../orchestration/menuPlayEntry.js) connects the [room](../ui/breakRoomScreen.js) and [schedule](../ui/cupScreen.js). [Campaign progress](shiftCups.js) records a new attempt before starting Solo. Only that live attempt selects the rules, arena, difficulty and three rivals. A save or URL cannot start a Cup match by itself.
 2. [Netcode](../netcode.js) uses the selected difficulty when it starts a local room. Rounds start through `MSG.gameStart`. [Round lifecycle](../orchestration/roundLifecycle.js) captures the attempt at the start of play and sends the accepted Solo podium once. Match the player by slot and the rivals by identity.
 3. Use the receipt order. Sudden Death can put a lower score first. Other score ties keep the receipt’s slot order. A draw leaves the match available to replay. Ignore unrelated or repeated results.
 4. [Cup rules](cupRun.js) award 10/7/4/1 points. A better player place replaces all four places. An equal or lower place keeps the previous result, even with a higher raw score. Sort by points, wins, then place in the last completed match in schedule order. The top two qualify after match five. Recalculate qualification after a better result, since rivals can move up too.

@@ -227,9 +227,11 @@ export async function createSurfaces(employee){
       return;
     }
     if(s.beat.id==="offer"){
-      const cup=group(r,[0,2,0],s.turn);
-      disk(cup,steel,0,-1.02,0,1.84,.1);
-      disk(cup,coal,0,-.88,0,1,.15);
+      const base=group(r,[0,2,0]);
+      disk(base,steel,0,-1.02,0,1.84,.1);
+      disk(base,coal,0,-.88,0,1,.15);
+      pic(base,label("THE CART CLASH CUP","#24214f","#ffdc52",190),0,-.878,.514,1.03,.16);
+      const cup=group(base,[0,0,0],s.turn);
       disk(cup,gold,0,-.49,0,.19,.77);
       for(let i=0;i<10;i++)disk(cup,gold,0,-.08+i*.104,0,.86+.085*i,.111);
       for(const k of [-1,1]){
@@ -237,7 +239,7 @@ export async function createSurfaces(employee){
         box(cup,gold,k*1.15,.39,0,.11,.59,.1);
         box(cup,gold,k*.87,.14,0,.57,.11,.1);
       }
-      pic(r,label("WIN THE SHIFT CUPS","#24214f","#ffdc52"),0,3.61,0,4.41,.62);
+      pic(r,label("WIN THE CART CLASH CUP","#24214f","#ffdc52"),0,3.61,0,4.41,.62);
       pic(r,label("PERMANENT EXEMPTION FROM RECYCLING","#24214f","#ffdc52",110),0,.58,0,6,.48);
       pic(r,label("TRIAL PROGRAM   /   REVIEW DUE MAY 1997","#24214f","#fff0be",100),0,.216,0,4.46,.23);
       return;

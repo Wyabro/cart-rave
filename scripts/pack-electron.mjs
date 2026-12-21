@@ -199,7 +199,7 @@ async function main() {
     "5. Steamworks is isolated/stubbed in this test build (no Steam client needed).",
     "",
     "PLAYTEST CHAPTER 1",
-    "1. Highlight Solo. Select Shift Cups to start Produce Problems.",
+    "1. Highlight Solo. Select Campaign to start Produce Problems.",
     "2. In the break room, use Shift schedule to retry one match or change difficulty.",
     "3. Select Customize to try parts. Equip saves a look. Back discards a preview.",
     "4. Check Staff Board for characters and Time Card for the five stamps.",
