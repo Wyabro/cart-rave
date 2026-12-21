@@ -331,15 +331,17 @@ export function createStage(width, height, clay=null) {
     if(s.forklift) arrow([.36,1.28,1.96],[1.27,1.28,1.96]);
     if(!clay||s.photo)label("OUR FAMILY",[0,.115,2.1]);
   }
-  function renderAt(t,freeze=false) {
+  function renderAt(t,freeze=false,inspect=false,aspect=width/height) {
     world.clear();
     const s=clay?clay.mark(world,t):sampleState(openingTimeline,t);
     guides=[];
-    viewport=s.beat.set==="tape"?Math.round(height*4/3):width;
+    viewport=s.beat.set==="tape"?Math.round(height*4/3):Math.round(height*aspect);
     inset=(width-viewport)/2;
-    renderer.setViewport(inset,0,viewport,height);
+    // Matte tall slots at 4:3. Wider shots keep the 1.47 composition gate.
+    const frameHeight=clay?.checkLens?Math.min(height,Math.round(viewport*.75)):height;
+    renderer.setViewport(inset,(height-frameHeight)/2,viewport,frameHeight);
     renderer.setClearColor(clay?0x161616:dark);
-    camera.aspect=viewport/height;
+    camera.aspect=viewport/frameHeight;
     camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(s.fov/2))*Math.max(1,1.47/camera.aspect)));
     camera.position.set(...s.eye);
     camera.lookAt(...s.target);
@@ -350,6 +352,8 @@ export function createStage(width, height, clay=null) {
     else tape(s);
     if(clay?.light)s.lighting=clay.light(world,s,renderer,box);
     if(clay?.finish)s.finish=clay.finish.prepare(world,s,renderer);
+    if(clay?.checkLens)s.clearance=clay.checkLens(world,camera,s);
+    if(inspect)return s;
     renderer.render(world,camera);
     if(freeze){
       clay.surfaces.freezeTape(s.beat.id,renderer.domElement);
@@ -374,5 +378,5 @@ export function createStage(width, height, clay=null) {
     renderAt(33.5,true);
     renderAt(55,true);
   }
-  return { renderAt, dispose };
+  return { renderAt, inspect:t=>renderAt(t,false,true), frame:(t,aspect)=>renderAt(t,false,false,aspect), dispose };
 }

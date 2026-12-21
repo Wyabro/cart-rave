@@ -8,6 +8,7 @@ import { cupPlayerName } from "../../src/progression/cupPlayerName.js";
 import { sampleMotion } from "../../src/ui/cupOpeningShots.js";
 import { loadPlayerCustomization } from "../../src/carts/customization.js";
 import { createFinish } from "./opening-finish.js";
+import { frameOpening, checkLens } from "./opening-camera.js";
 import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } from "../../src/ui/cartPreviewGltf.js";
 import { createCupActor, replacesCargo } from "../../src/carts/cupCast.js";
 import { updateCartFace } from "../../src/carts/cartFace.js";
@@ -95,6 +96,7 @@ export async function createClay(width,height,lit=false,dressed=false,options=nu
       employee:cupPlayerName(),
       surfaces,
       finish,
+      checkLens:options?.camera?checkLens:null,
       mark(world,t){
         world.overrideMaterial=dressed?null:material;
         if(!lighting)world.add(sky);
@@ -105,6 +107,7 @@ export async function createClay(width,height,lit=false,dressed=false,options=nu
           const stillTime=still[state.beat.id];
           state={...sampleMotion(stillTime), stillTime, t, elapsed:state.elapsed, tapeSec:state.tapeSec};
         }
+        if(options?.camera)frameOpening(state,options.steadyCamera||options.reducedMotion);
         if(dressed)state.profile={...look,name:cupPlayerName()};
         index=state.beat.set==="tape"?(dressed&&!state.load?4:1):0;
         return state;

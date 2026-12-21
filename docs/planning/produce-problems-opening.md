@@ -4,6 +4,14 @@
 
 **Picture.** Shoot the supermarket in-engine with the player's current cart. Only the corporate film is pre-rendered. Its 4:3 picture fills the height of the screen with black bars at the sides. Keep the player's name, custom parts and registration outside the tape.
 
+## Revision 2 · Pass 06
+
+Wyatt approved Pass 05. Run `node scripts/capture-opening.mjs --camera`, then repeat with `--steady` and `--reduced --alt`. The local review folder is `.diag-captures/cine-ch1-s1-another-day-at-work/pass-06/`. Compare `camera.png` and `framing.png`. For the ten end marks, append `4.625 7.9 10.85 41.25 44.25 48.75 54.8 64.3 70.875 74.4` to the standard and steady commands.
+
+The [camera moves](../../scripts/cine/opening-camera.js) start at the [approved marks](../../src/ui/cupOpeningShots.js). Each row specifies the move start, stop, next cut, final eye, final target and field of view in degrees. Smoothstep eases both ends. Hold every unlisted cut. Steady Camera and reduced motion keep the starting marks. Preserve the fixed forklift and printer reversal shots. For slots taller than 4:3, center the 4:3 frame vertically. Keep the 1.47 composition rule within that frame.
+
+The [review tool](../../scripts/cine/camera-review.mjs) checks the lens against solid mesh bounds at 24 fps. It records the eye, target and field of view in `clearance.json`. The smallest gap was 0.171 scene units at 41.417 seconds. The three runs covered 5,400 frames. The tool uses the real caption stylesheet and narrator text. It reserves the tallest line block for the whole tape and keeps the picture clear of Skip. In 36 captures across 1280×720, 1024×768, 640×720 and 844×390, the minimum caption gap was 8 CSS pixels. Apply this framing to the player at integration. These checks cover the isolated stage.
+
 ## Revision 2 · Pass 05
 
 Wyatt approved the 3D tape from Pass 04 and flagged the **OUR FAMILY** sign. Keep the six-cart pose, forklift transfer and three-cart pose. The tilted board now measures 3.12 × 0.495 at z 2.23. Its rotation is 0.067 radians. Two posts at x ±1.22 support it. Its lowest printed corner is 0.045 above y 0 in both poses. The paused TV uses frames from the new tape. The playable build still uses the first cut until integration.
