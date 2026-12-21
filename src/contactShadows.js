@@ -380,7 +380,8 @@ export function updateCartContactShadow(shadowMesh, pose) {
 
   const cfg = shadowCfg();
   const cart = cfg.cart;
-  const contact = shadowMesh.userData?.sampleContact?.(pose.x, pose.z, cfg.floorY + pose.heightAboveFloor);
+  const directional = shadowMesh.userData?.directionalShadow;
+  const contact = directional?.sampleContact(pose.x, pose.z, cfg.floorY + pose.heightAboveFloor);
   const surfaceBaseY = contact?.point.y ?? shadowHazards?.sampleFloorY?.(pose.x, pose.z) ?? cfg.floorY;
   const floorY = surfaceBaseY + cfg.floorEpsilon;
   const bodyY = cfg.floorY + pose.heightAboveFloor;
@@ -416,7 +417,7 @@ export function updateCartContactShadow(shadowMesh, pose) {
   if (contact) shadowMesh.quaternion.premultiply(_tilt.setFromUnitVectors(_up, contact.normal));
   shadowMesh.scale.set(rx, rz, 1);
   // @ts-expect-error THREE duck-typing suppress
-  shadowMesh.material.opacity = cart.opacity * fade * solidFrac;
+  shadowMesh.material.opacity = cart.opacity * fade * solidFrac * (directional?.contactScale ?? 1);
 }
 
 /**

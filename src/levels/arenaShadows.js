@@ -36,7 +36,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
   const state = renderer?.shadowMap;
   const surfaces = [];
   const casters = [];
-  let sample;
+  let directionalShadow;
   const carts = new Map();
   const shadow = light.shadow;
   let previous;
@@ -44,7 +44,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
 
   function restore(cart) {
     for (const [mesh, value] of cart.flags) mesh.castShadow = value;
-    if (cart.blob?.userData.sampleContact === sample) delete cart.blob.userData.sampleContact;
+    if (cart.blob?.userData.directionalShadow === directionalShadow) delete cart.blob.userData.directionalShadow;
   }
 
   function update() {
@@ -58,7 +58,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
         if (cart) restore(cart);
         cart = collect(root);
         cart.blob = entry.contactShadow;
-        if (cart.blob) cart.blob.userData.sampleContact = sample;
+        if (cart.blob) cart.blob.userData.directionalShadow = directionalShadow;
         carts.set(root, cart);
       }
       cart.active = true;
@@ -88,7 +88,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
     if (!size) return release();
     if (previous && shadow.mapSize.x === size) return;
     release();
-    sample ??= contactSampler(surfaces);
+    directionalShadow ??= { sampleContact: contactSampler(surfaces), contactScale: 0.25 };
     previous = { enabled: state.enabled, type: state.type };
     state.enabled = true;
     state.type = THREE.PCFShadowMap;

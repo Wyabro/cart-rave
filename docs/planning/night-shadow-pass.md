@@ -30,3 +30,7 @@ Codex self-review in .diag-captures on RTX 4090. Four-cart Solo Classic 1080p dr
 Checked paired 1600 by 900 driving views on the deck, podium, slope and edge (sun, cap, bank, edge files). Contact center rose from 0.045 to 0.545 m on the podium and about 0.283 m midway up the slope. 2048 maps on both tiers. All eight corners through 15 m height tested at both sun drift limits. Full QA passed 3,887 tests and Classic 200, host 600 and Blue Light 9,000 replays. Both local High links reached play on final gameBoot-CpFU7Rh3.js. Instrumented timing runs preceded a return field order correction for the existing bollard test. No changes to that test.
 
 Wyatt reviews the sunset and platform. Repeat timing on midrange hardware, isolate shadow GPU cost, verify multiplayer and rematches and get independent review before enabling by default.
+
+## Lighter cart contact
+
+GFX-3 self-review. arenaShadows.js supplies a 0.25 multiplier to contactShadows.js only while the dynamic map is active. Keep the original height and edge fades. On Sundial High, the same parked cart measured 0.544 then 0.136 on both the deck and cap. See .diag-captures/quarter-cap1.png and quarter-cap0.25.png. Typecheck, build gameBoot-D9d_9MIn.js and 28 focused tests passed, including High and Ultra tier changes and disposal in nightShadows.test.js. Both High local links reached play. Wyatt reviews the appearance. Independent review remains open.

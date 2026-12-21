@@ -44,10 +44,28 @@ describe("Night Shift shadow preview", () => {
     carts.pop();
     rig.update();
     expect(body.castShadow).toBe(false);
-    expect(blob.userData.sampleContact).toBeUndefined();
+    expect(blob.userData.directionalShadow).toBeUndefined();
     rig.dispose();
     rig.applyQualityTier(QUALITY_KNOBS.high);
     expect(renderer.shadowMap).toEqual({ enabled: false, type: THREE.BasicShadowMap });
+  });
+
+  it.each(["high", "ultra"])("keeps one quarter of cart contact opacity on %s until disabled", tier => {
+    const { rig, blob } = setup();
+    const opacity = () => {
+      updateCartContactShadow(blob, { x: 12, z: 0, yaw: 0, heightAboveFloor: 1.5 });
+      return blob.material.opacity;
+    };
+    const original = opacity();
+    expect(original).toBeGreaterThan(0);
+    rig.applyQualityTier(QUALITY_KNOBS[tier]);
+    expect(opacity()).toBeCloseTo(original * 0.25);
+    expect(opacity()).toBeCloseTo(original * 0.25);
+    rig.applyQualityTier(QUALITY_KNOBS.medium);
+    expect(opacity()).toBe(original);
+    rig.applyQualityTier(QUALITY_KNOBS[tier]);
+    rig.dispose();
+    expect(opacity()).toBe(original);
   });
 
   it("centers the circle on a slope and resets its normal on flat ground", () => {
