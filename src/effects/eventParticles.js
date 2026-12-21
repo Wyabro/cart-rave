@@ -353,10 +353,14 @@ export function createEventParticles(scene, batch, arena, haze, wake) {
       paper.fire(true);
       blue.fire(true);
     },
-    reset() {
+    reset(keepWaiting = false) {
       restore();
       for (const system of systems) if (!system.paused) system.stop();
-      for (const state of returns) state.active = state.waiting = null;
+      for (const state of returns) {
+        state.active = null;
+        // An unrelated burst can expire between shatter and the first intact snapshot.
+        if (!keepWaiting) state.waiting = null;
+      }
     },
     dispose() {
       restore();

@@ -1657,6 +1657,39 @@ describe("applySnapshotToCartBody local boost whoosh (BOOST-SFX-NONHOST-1)", () 
     expect(cart._localHostBoostLatched).toBe(true);
   });
 
+  it("keeps an expired guest tap neon on delayed confirmation and keep-alive", () => {
+    vi.spyOn(performance, "now").mockReturnValue(3000);
+    const cart = Object.assign(chargingCart(), {
+      isChargingBoost: false, ramBoostActiveUntilMs: 2900, ramBoostDurationMs: 0,
+      boostChargeMultiplier: .3, nitroStreakCharged: false,
+    });
+    for (let i = 0; i < 2; i++) {
+      applySnapshotToCartBody(cart, boostSnap({bc:false}));
+      expect(cart.nitroStreakCharged).toBe(false);
+      expect(cart.boostChargeMultiplier).toBe(.3);
+      expect(cart.boostHudDurationMs).toBeCloseTo(765);
+      expect(cart.boostHudUntilMs).toBe(2900);
+    }
+  });
+
+  it("keeps delayed full charge gold even with a stale local tap strength", () => {
+    const cart = Object.assign(chargingCart(), {
+      isChargingBoost: false, boostChargeMultiplier: .3, nitroStreakCharged: false,
+    });
+    applySnapshotToCartBody(cart, boostSnap({bc:true}));
+    expect(cart.nitroStreakCharged).toBe(true);
+    expect(cart.boostChargeMultiplier).toBe(1);
+  });
+
+  it("uses the host trail flag when local charge timing disagrees", () => {
+    vi.spyOn(performance, "now").mockReturnValue(2700);
+    const cart = chargingCart();
+    cart.driftEnabled = true;
+    applySnapshotToCartBody(cart, boostSnap({bc:false}));
+    expect(cart.nitroStreakCharged).toBe(false);
+    expect(cart.boostChargeMultiplier).toBeLessThan(.85);
+  });
+
   it("estimates a converted tap without changing the simulation duration", () => {
     const cart = chargingCart();
     cart.driftEnabled = true;

@@ -148,8 +148,8 @@ export function createContactPool(scene, GpuRenderer, rooftop = false, arena = n
   let burstIndex = 0;
   let cursor = 0, remaining = 0;
   const events = arena && createEventParticles(scene, batch, arena, haze, () => { remaining = 2.4; });
-  function reset() {
-    events?.reset();
+  function reset(keepWaiting = false) {
+    events?.reset(keepWaiting);
     for (const { system, slot } of all) {
       system.stop();
       slot.rate.value = 0;
@@ -206,7 +206,8 @@ export function createContactPool(scene, GpuRenderer, rooftop = false, arena = n
     },
     step(dt, disabled, flashes) {
       if (!remaining) return;
-      if (disabled || dt >= remaining) return reset();
+      if (disabled) return reset();
+      if (dt >= remaining) return reset(true);
       if (!flashes) for (const { system } of impacts) system.stop();
       remaining -= dt;
       batch.visible = true;

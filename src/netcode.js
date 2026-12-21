@@ -1755,9 +1755,18 @@ export function applySnapshotToCartBody(cart, snap) {
     const charge = CONFIG.cart?.ramBoost?.boostCharge;
     // A host conversion can precede local release. Estimate the missing
     // duration from the live meter before the snapshot clears it.
-    const estimated = convertingCharge && cart.driftEnabled && charge && Number.isFinite(cart.boostChargeStartedAtMs)
+    let estimated = convertingCharge && cart.driftEnabled && charge && Number.isFinite(cart.boostChargeStartedAtMs)
       ? clamp((nowBoostMs - cart.boostChargeStartedAtMs) / charge.boostChargeTimeMs,
         charge.boostMinMultiplier, charge.boostMaxMultiplier) : 1;
+    // The packet carries the trail class, not the precise charge. A delayed
+    // confirmation can arrive after the predicted duration has been cleared.
+    if (snap.bc === false && estimated >= .85) {
+      const previous = cart.boostChargeMultiplier;
+      estimated = !convertingCharge && previous > 0 && previous < .85
+        ? previous : charge.boostMinMultiplier;
+    } else if (snap.bc === true && estimated < .85) {
+      estimated = charge.boostMaxMultiplier;
+    }
     if (cart.isChargingBoost) {
       callbacks.stopChargeSfxForCart?.(cart);
       cart.isChargingBoost = false;
@@ -1773,13 +1782,15 @@ export function applySnapshotToCartBody(cart, snap) {
       // Keep the predicted meter independent of propulsion and host keep-alives.
       const predicted = cart.ramBoostActiveUntilMs > nowBoostMs && cart.ramBoostDurationMs > 0;
       cart.boostHudDurationMs = predicted ? cart.ramBoostDurationMs : fullWindowMs * estimated;
-      cart.boostHudUntilMs = predicted ? cart.ramBoostActiveUntilMs : nowBoostMs + cart.boostHudDurationMs;
+      // A late acknowledgement must not refill a meter that already drained.
+      const expired = !convertingCharge && cart.ramBoostActiveUntilMs > 0 && cart.ramBoostActiveUntilMs <= nowBoostMs;
+      cart.boostHudUntilMs = predicted || expired ? cart.ramBoostActiveUntilMs : nowBoostMs + cart.boostHudDurationMs;
       cart._localHostBoostLatched = true;
       cart.ramBoostActiveUntilMs = Math.max(
         Number(cart.ramBoostActiveUntilMs) || 0,
         nowBoostMs + fullWindowMs,
       );
-      // The host flag confirms propulsion but carries no local charge level.
+      // Keep the local strength while its predicted window is still active.
       if (!predicted || convertingCharge) {
         cart.boostChargeMultiplier = estimated;
         cart.nitroStreakCharged = estimated >= 0.85;

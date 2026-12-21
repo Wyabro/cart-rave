@@ -168,6 +168,21 @@ it.each([true, false])("restores cart and wheel transforms after a return with t
   expect(fx.children.every(o => o.geometry.instanceCount === 0)).toBe(true);
 });
 
+it("keeps an untimed guest return across an unrelated burst timeout", async () => {
+  await loadArena();
+  const mesh = new THREE.Group();
+  const cart = {mesh, spawn:point, isShattering:true};
+  const frame = now => poseRoundEvents(running,[cart],[{}],()=>0xff10ee,now,false);
+  zoneSparks(scene,{zoneX:0,zoneY:0,zoneZ:0},8);
+  frame(2400)();
+  stepContactFx(2.5,false);
+  cart.isShattering = false;
+  const restore = frame(2416);
+  expect(mesh.scale.y).toBeLessThan(1);
+  restore();
+  expect(mesh.scale.y).toBe(1);
+});
+
 it("skips Blue Light and foil when flashes are disabled", async () => {
   const fx = await loadArena();
   const previous = settingsStore.getState().impactFlashesEnabled;

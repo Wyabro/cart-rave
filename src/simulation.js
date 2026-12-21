@@ -595,6 +595,32 @@ function applyEnvironmentResponse(cart, dtFixed) {
   cart.body.applyImpulse(_impulse, true);
 }
 
+// Pending inputs retain their identity across rewinds. Keep prediction data
+// off the wire and let it expire when its input leaves the pending queue.
+const boostFrames = new WeakMap();
+
+function applyBoostLaunch(cart, rb, nitroSpeed, vForward, mass) {
+  const chargeCfg = rb.boostCharge;
+  const proportionalMultiplier = cart.boostChargeMultiplier;
+  const poweredExit = cart.boostPoweredExit;
+  const strength = (proportionalMultiplier - chargeCfg.boostMinMultiplier)
+    / (chargeCfg.boostMaxMultiplier - chargeCfg.boostMinMultiplier);
+  const bonus = poweredExit ? rb.overspeedCapBonus
+    : THREE.MathUtils.lerp(rb.tapCapBonus, rb.fullCapBonus, strength);
+  // Limit only the added speed. A collision can already have sent us faster.
+  const launchDelta = Math.min(Math.max(0, nitroSpeed + bonus - vForward),
+    chargeCfg.burstImpulse * proportionalMultiplier * (poweredExit ? 1.15 : 1));
+  // Track only speed supplied by this burst, never collision overspeed.
+  cart.boostLaunchSpeed = launchDelta > 0 ? vForward + launchDelta : 0;
+  const burstMag = mass * launchDelta;
+  _impulse.x = _forward.x * burstMag;
+  _impulse.y = _forward.y * burstMag;
+  _impulse.z = _forward.z * burstMag;
+  cart.body.applyImpulse(_impulse, true);
+  cart.body.wakeUp();
+  return launchDelta;
+}
+
 /**
  * @param {number} nowMs
  * @param {any} [callbacks] Injected helpers (FX, audio, local-cart identity). Optional
@@ -606,7 +632,7 @@ function applyEnvironmentResponse(cart, dtFixed) {
  * (only world.step() mutates them); linvel is re-read after each impulse-applying
  * sub-helper via {@link rereadLinvelIntoScratch} since applyImpulse mutates live linvel.
  */
-function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
+function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks, guestInput = null) {
   const pos = _scratchPos;
   const rot = _scratchRot;
   const linvel = _scratchLinvel;
@@ -700,6 +726,16 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
   }
   const nitroSpeed = Math.max(rb.boostedMaxSpeed, cruiseSpeed * rb.nitroCruiseFactor);
   let launchDelta = 0;
+  const replay = callbacks?.isReconcileReplay;
+  const frame = guestInput && replay && !cart._localHostBoostLatched
+    ? boostFrames.get(guestInput) : null;
+  const beforeLaunch = frame && frame.start !== cart.lastRamBoostTimeMs && cart.ramBoostActiveUntilMs > nowMs;
+  if (guestInput && !replay) boostFrames.set(guestInput, { start: cart.lastRamBoostTimeMs, launch: false });
+  // The snapshot rewinds velocity, but the release and cooldown already ran.
+  // Recompute the capped impulse from the corrected speed only on its input.
+  if (frame?.launch && !beforeLaunch && cart.ramBoostActiveUntilMs > nowMs) {
+    launchDelta = applyBoostLaunch(cart, rb, nitroSpeed, vForward, mass);
+  }
 
   // * Re-arm charge while boost is held and we are not already charging / in nitro.
   // * Non-host reconcile replays older nitro:false frames which cancel charge; keydown
@@ -767,21 +803,8 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
         // * Launch burst impulse — forward kick scaled by mass × proportional multiplier.
         const poweredExit = cart.driftEnabled && poweredExitReady(cart, proportionalMultiplier, nowMs);
         cart.boostPoweredExit = Boolean(poweredExit);
-        const strength = (proportionalMultiplier - chargeCfg.boostMinMultiplier)
-          / (chargeCfg.boostMaxMultiplier - chargeCfg.boostMinMultiplier);
-        const bonus = poweredExit ? rb.overspeedCapBonus
-          : THREE.MathUtils.lerp(rb.tapCapBonus, rb.fullCapBonus, strength);
-        // Limit only the added speed. A collision can already have sent us faster.
-        launchDelta = Math.min(Math.max(0, nitroSpeed + bonus - vForward),
-          chargeCfg.burstImpulse * proportionalMultiplier * (poweredExit ? 1.15 : 1));
-        // Track only speed supplied by this burst, never collision overspeed.
-        cart.boostLaunchSpeed = launchDelta > 0 ? vForward + launchDelta : 0;
-        const burstMag = mass * launchDelta;
-        _impulse.x = _forward.x * burstMag;
-        _impulse.y = _forward.y * burstMag;
-        _impulse.z = _forward.z * burstMag;
-        cart.body.applyImpulse(_impulse, true);
-        cart.body.wakeUp();
+        launchDelta = applyBoostLaunch(cart, rb, nitroSpeed, vForward, mass);
+        if (guestInput) boostFrames.set(guestInput, { start: nowMs, launch: true });
 
         cart.npcBoostChargeTargetSlotIndex = null;
         callbacks?.onBoostRelease?.(cart);
@@ -797,10 +820,10 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
   // * A charging cart must not also benefit from a lingering nitro window, so treat
   // * nitro as inactive while the charge is building. Once released above, the freshly
   // * set ramBoostActiveUntilMs re-enables nitro for the normal drive pass this frame.
-  const nitroActive = rb.enabled
+  const nitroActive = rb.enabled && !beforeLaunch
     && !cart.isChargingBoost
     && nowMs <= cart.ramBoostActiveUntilMs;
-  if (!nitroActive && !cart.isChargingBoost && cart.ramBoostDurationMs) {
+  if (!beforeLaunch && !nitroActive && !cart.isChargingBoost && cart.ramBoostDurationMs) {
     cart.boostPoweredExit = false;
     cart.boostLaunchSpeed = 0;
     cart.ramBoostDurationMs = 0;
@@ -897,7 +920,7 @@ function applyArcadeControls(cart, axis, dtFixed, nowMs, callbacks) {
     // Rapier already removes speed through drag and floor friction. Follow
     // a falling target instead of adding 28 m/s² of braking to those losses.
     // Above cruise the curve can slow the cart but cannot replace lost speed.
-    if (!launchDelta && cart.boostLaunchSpeed) {
+    if (!beforeLaunch && !launchDelta && cart.boostLaunchSpeed) {
       const age = Math.max(0, nowMs - cart.lastRamBoostTimeMs) / 1000;
       const coast = cart.boostLaunchSpeed - rb.overspeedDecayAccel * age;
       if (!nitroForward || instant || vForward <= targetSpeed || coast <= targetSpeed) {
@@ -5725,7 +5748,7 @@ export function runFixedPhysicsStep({
     // * read pos/rot/angvel from the cache (stable across the pass — no world.step() runs
     // * between here and the next cart). linvel is re-read internally after each impulse.
     readBodyStateIntoScratch(localCart);
-    applyArcadeControls(localCart, axis, dt, now, callbacks);
+    applyArcadeControls(localCart, axis, dt, now, callbacks, isHost ? null : localInputOverride);
   }
 
   // 2. Remote players (host only)

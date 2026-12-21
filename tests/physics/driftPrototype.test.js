@@ -23,13 +23,13 @@ function driver(driftEnabled = true) {
     },
   };
   GameState.setRoundPhase("running");
-  function tick(frame, turn, boostHeld = true, replay = false) {
+  function tick(frame, turn, boostHeld = true, replay = false, input = null) {
     impulses.length = 0;
     runFixedPhysicsStep({
       world: { step: vi.fn() }, eventQueue: { drainCollisionEvents: vi.fn() },
       allCarts: [cart], localCart: cart, remoteInputs: null, npcs: [],
-      dt: 1 / 60, now: 2000 + frame * 1000 / 60, isHost: !replay,
-      localInputOverride: replay ? { throttle: 1, steer: turn, nitro: boostHeld } : null,
+      dt: 1 / 60, now: 2000 + frame * 1000 / 60, isHost: !replay && !input,
+      localInputOverride: input ?? (replay ? { throttle: 1, steer: turn, nitro: boostHeld } : null),
       callbacks: { getAxis: () => ({ forward: 1, turn, boostHeld }), onBoostRelease: release, isReconcileReplay: replay },
     });
     return impulses.slice();
@@ -58,6 +58,32 @@ it("replays a held guest charge once with the live launch and cooldown", () => {
   expect(guest.cart.boostCooldownUntilMs).toBe(live.cart.boostCooldownUntilMs);
   guest.tick(91, 0, true, true);
   expect(guest.release).toHaveBeenCalledTimes(1);
+});
+
+it.each([false, true])("replays a guest launch once per rewind without moving its timer (full %s)", full => {
+  const { cart, tick, release } = driver();
+  const frame = full ? 90 : 18;
+  const inputs = [true, full, full].map(nitro => ({ throttle: 1, steer: 0, nitro }));
+  let speed;
+  cart.body.linvel = () => ({ x: 0, y: 0, z: -speed });
+  function rewind(replay) {
+    speed = 16;
+    return inputs.map((input, i) => {
+      for (const impulse of tick(frame - 1 + i, 0, input.nitro, replay, input)) speed -= impulse.z;
+      return speed;
+    });
+  }
+  const predicted = rewind(false);
+  const end = cart.ramBoostActiveUntilMs;
+  expect(predicted[1] - predicted[0]).toBeGreaterThan(1);
+  for (let pass = 0; pass < 3; pass++) expect(rewind(true)).toEqual(predicted);
+  // A corrected host speed above the launch cap must not get a second kick.
+  speed = 40;
+  expect(tick(frame, 0, full, true, inputs[1]).every(v => v.z >= 0)).toBe(true);
+  expect(cart.ramBoostActiveUntilMs).toBe(end);
+  expect(release).toHaveBeenCalledTimes(1);
+  cart._localHostBoostLatched = true;
+  expect(rewind(true)[1]).toBeLessThan(predicted[1]);
 });
 
 it("does not regain lost launch speed after a hit above nitro cruise", () => {
