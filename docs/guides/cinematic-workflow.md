@@ -1,0 +1,63 @@
+# Cart Clash · Eight passes with one final review
+
+**Start a new chat with this request.**
+
+> Use `docs/guides/cinematic-workflow.md` for Chapter 1, Scene 2, Personal Expression. Complete all eight passes and show me the final cut.
+
+Replace the scene in that example with any scene title, ID or screenplay path. If the chat already identifies the scene, say “Use the cinematic workflow for this scene.”
+
+## Assignment
+
+Direct, build, integrate and verify the requested scene in Three.js. Work through all eight passes in order during this assignment. Wyatt reviews the completed cut. When Wyatt selects this workflow, it replaces the one-pass-per-turn and approval stops in [the scene guide](cup-cinematics.md). Keep its technical requirements and evidence for each pass. Its Scene 2 example applies only to Personal Expression.
+
+1. Read [AGENTS.md](../../AGENTS.md), [TASKS.md](../../TASKS.md) and the [file map](../README.md). Find the requested screenplay, recording sheet and adjacent scenes. Use the specific scene brief for approved dialogue, timing and outcomes. For Chapter 1, see the [screenplay](../planning/produce-problems-screenplay.md), [break room script](../planning/produce-problems-break-room.md) and [audio inventory](../planning/produce-problems-audio.md).
+2. Check the [story](../planning/shift-cups-story.md), [cast](../planning/shift-cups-cast.md), [production rules](../planning/shift-cups-production.md) and [art direction](../reference/art-direction.md). Use the [completed opening](../planning/produce-problems-opening.md#revision-2--pass-08) and its tools as the quality reference. Preserve approved scenes, including the opening printer revision.
+3. State the scene ID, runtime, entry, exit, retry behavior, files and brief plan. Start Pass 01 immediately. Give short progress updates. Do not ask for approval between passes. Resolve routine staging, timing, lighting, camera and sound choices yourself. Ask only if a real blocker or major decision remains.
+4. Keep each pass separate. Save its settings, measurements, captures and checks in `.diag-captures/cine-<scene-id>/pass-0N/`. Preserve approved versions. Inspect the results and fix problems before advancing. If a later check exposes an earlier fault, correct it and repeat affected checks. Keep the game buildable. Follow repository checkpoint rules. Do not push or deploy without approval.
+
+## Direction
+
+Play the corporate absurdity straight. Give each character a clear goal and a visible reaction. Let silence, awkward holds and background details carry jokes. Keep adult humor within the established tone. Avoid profanity. Preserve approved dialogue, story and progression. Use the menu name and actual player customization. Keep the player silent.
+
+Carts have no limbs. Start with steering, wheels, momentum, suspension, bumpers and mounted props. Add eye, visor and mouth reactions. Show how each action works. A roller moves the entire sheet while new lines emerge at the slot. A bumper must reach a hinged rack before it turns. Check support, wheel contact, gaze, prop clearance and the direction of motion. Watch the gag without sound.
+
+Keep the player and rivals in-engine. Reserve recorded inserts for standalone corporate films. An exported review video never replaces the playable scene.
+
+## Coordinate motion with GSAP
+
+Use [GSAP](https://github.com/greensock/GSAP) for **camera movement, character motion and lighting changes**. Check the package manifest first. If missing, add `gsap` through the repository package manager when implementing the scene. Keep the dependency in the cinematic code. Preserve gameplay physics and the existing game loop.
+
+1. **Use one clock.** Build a paused [GSAP timeline](https://gsap.com/docs/v3/GSAP/Timeline/) per scene instance with `gsap.timeline({ paused: true })`. Derive labels from the beat table in seconds. Position camera, cart and light tracks against those labels. Keep the timeline paused. The scene clock controls playback, pauses, voice holds and exports.
+2. **Keep the choreography reproducible.** Keep `sampleState(timeline, t)` pure. Use GSAP to interpolate separate numeric controls from explicit starting values. In `renderAt(t)`, set [`timeline.totalTime(t, true)`](https://gsap.com/docs/v3/GSAP/Timeline/totalTime%28%29/) before applying the controls to the scene. The second argument suppresses callbacks during seeks. Use the same sampling path in the game and exporter. Each property has one owner. Never accumulate a previous frame's movement.
+3. **Coordinate the action.** Animate camera position, target and vertical field of view. Animate cart travel, steering, suspension and mounted props. Derive wheel roll from distance. Animate fixture intensity and color when the action calls for a change. Use intentional holds and cuts. For example, hold the camera through a paint reveal, turn the eyes first, steer next and let the basket follow. Do not add a camera move or light cue to every beat.
+4. **Protect playback.** Keep audio cues, saves, rewards and exits out of tween callbacks. Use the existing scene controller. Do not start another animation loop or change the global GSAP clock. Keep steady camera, reduced motion and flashes-off alternatives on the same beats. [Kill the timeline](https://gsap.com/docs/v3/GSAP/Timeline/kill%28%29/) and release owned resources on teardown.
+5. **Test timing.** Compare fresh, forward, reverse and repeated seeks at the same timestamps. Check beat boundaries, holds and the last frame. Verify that hiding and resuming the tab keeps the actors, camera, lighting and audio together.
+
+## Eight passes
+
+Use the [full pass specifications](cup-cinematics.md#one-pass-per-review) for measurements, capture counts and tests. Treat each row as a self-review. Continue when the checks pass.
+
+| Pass | Build and verify |
+|---|---|
+| 01 · Stage and timeline | Block out the isolated stage with measured footprints, sightlines and prop positions. Build the beat table, GSAP labels, direct seeking and capture tool. Compare reverse seeks. Save stills and a contact sheet. |
+| 02 · Clay and acting | Use real silhouettes in neutral grey. Animate the complete physical performance. Watch the silent clay video. Fix timing, unclear reactions, sliding, collisions and unsupported props. |
+| 03 · Lighting | Keep the clay. Add key, rim, fill, practical fixtures and contact shadows. Check silhouettes and light changes against the action. |
+| 04 · Materials and live cast | Restore the actual rigs, materials, wardrobe and readable props. Test contrasting colors, outfits, short and long names and relevant imitation stages at 720p and 1080p. Preserve the clay performance. |
+| 05 · Atmosphere | Compare matching frames with Pass 04. Check exposure, reflections, surface detail and motivated effects. Check reduced motion and flashes off. Keep VHS effects inside the tape. |
+| 06 · Camera and editing | Refine camera tracks, holds and cuts. Check clearance on every frame. Check real subtitle bounds at 16:9, 4:3 and narrow widths. Compare steady and reduced-motion cuts. |
+| 07 · Continuity | Verify applicable progression and retry states. Test full playback, early, middle and final skips, hide and resume, and context loss. Confirm one exit, correct focus and identical intended save outcomes. |
+| 08 · Integration and sound | Integrate the same timeline into Campaign. Check permanent line IDs, dialogue, subtitles, speaking faces, effects, music and longer voice takes. Use original temporary audio where needed. Test the actual game path and export the finished cut. |
+
+## Final review and delivery
+
+1. Run `npm run build`, `npx vitest run tests/ui/cupScene.test.js`, the scene-specific tests and other required repository checks. Inspect the final diff separately. For fixes, recapture the changed beat and compare the nearest locked frames on each side.
+2. Export frame by frame at 24 or 30 fps, at least 1280×720, into `pass-08/`. Use [the opening exporter](../../scripts/export-opening.mjs) as a reference. Check duration, frame count, audio and subtitles. Review the complete sequence with sound and again silently. State any review limits.
+3. **Show Wyatt `full-mix.mp4` first.** Link the three local videos below. Keep intermediate evidence available without requesting intermediate reviews.
+
+| File | Contents |
+|---|---|
+| `full-mix.mp4` | Complete cut with dialogue, effects, music where scripted and subtitles. |
+| `muted-gag.mp4` | Same cut without audio or subtitles. |
+| `reduced-motion.mp4` | Steady camera, reduced motion, flashes off, audio and subtitles. |
+
+Report the in-game trigger, creative decisions, temporary assets, changed files, build, test results and remaining issues. Distinguish self-review from independent checks and Wyatt's approval. Wait for creative feedback only after delivery.

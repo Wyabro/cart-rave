@@ -5,6 +5,7 @@
 | Question | Open |
 |---|---|
 | What should I work on? | [Current tasks and owners](../TASKS.md) |
+| How do I build a campaign scene? | [Cinematic workflow · all eight passes with GSAP](guides/cinematic-workflow.md) or [review one pass at a time](guides/cup-cinematics.md) |
 | What are we building? | [Steam roadmap](../ROADMAP.md) |
 | How do we test demand? | [Steam marketing and sales scenarios](./planning/steam-marketing.md) |
 | What rules apply? | [Project rules](../AGENTS.md), [naming](brand.md) and [writing](style-guide.md) |

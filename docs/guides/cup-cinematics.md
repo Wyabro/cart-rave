@@ -1,5 +1,7 @@
 # Shift Cups scene instructions
 
+For all eight passes with one final review, use the [cinematic workflow](cinematic-workflow.md). When Wyatt requests that workflow, follow its review schedule and GSAP instructions. The per-pass approval stops below apply to guided reviews only.
+
 ## Start the next scene
 
 > Build only Pass 01 for `ch1-s2-personal-expression`, Scene 2 · Personal Expression. Read the [20-second script](../planning/produce-problems-break-room.md) and the rules below. Confirm the beats and files first. Deliver the beat table, six PNGs, a contact sheet and the command to seek any frame. Stop for Wyatt’s go or fix. Keep Scene 1 intact.
