@@ -1,4 +1,6 @@
 import { publicUrl } from "../utils/publicUrl.js";
+import { staffParking } from "../progression/breakRoomDrive.js";
+import { looseBanana } from "./displayBananas.js";
 import { cupPlayerName } from "../progression/cupPlayerName.js";
 // Employee room scenery only. All static hardware is batched by surface.
 // Loose props, the player and navigation belong to the caller.
@@ -419,8 +421,8 @@ function buildShell(root,ceiling,kit,progress) {
     type(c,progress.dennisMissing?"0":"31",u/2,386,184,"#b82936",220);
     type(c,"KEEP FLOORS DRY",u/2,556,30,"#495266",u-54);
   });
-  const left=group(root,-7.94,0,-2.29,Math.PI/2);
-  decal(left,0,2.43,.03,1.96,2.48,(c,u,v)=>{
+  const left=group(root,-7.94,0,5.15,Math.PI/2);
+  decal(left,0,2.43,.03,1.42,1.8,(c,u,v)=>{
     c.fillStyle="#f8dea6"; c.fillRect(0,0,u,v);
     c.fillStyle="#bf4941"; c.fillRect(14,14,u-28,v-28);
     type(c,"DREAM BIG.",u/2,80,70,"#ffe7ab",u-53);
@@ -432,7 +434,7 @@ function buildShell(root,ceiling,kit,progress) {
     type(c,"UNPAID BREAK.",u/2,517,60,"#fff1d5",u-49);
   }).rotation.z=-.054;
   // Employee of the Month frame on the left wall toward the back corner.
-  const eotm=group(root,-7.94,0,-4.55,Math.PI/2);
+  const eotm=group(root,-7.08,1.49,-2.35,Math.PI/2-.58);
   if(progress.completed>=2 && !(progress.champion && progress.secretWin)) {
     // Use the Scene 4 render without loading the cinematic cast into Free Drive.
     box(eotm,0x8f6b32,0,2.48,.08,1.76,1.21,.06,.02);
@@ -476,6 +478,78 @@ function buildShell(root,ceiling,kit,progress) {
     box(paper,coral,0,.36,.024,.076,.07,.05,.018);
   }
   if(progress.complaints) label(memo,0,1.41,.34,1.81,.27,"#ffe2b8","#9e2440",`${progress.complaints} FILED BY KAREN`);
+}
+
+function staffCorner(root,kit,p) {
+  const {group,box,label,decal}=kit;
+  for(const {id,x,z} of staffParking) {
+    const space=group(root,x,0,z);
+    const paint=id==="kevin"?0xffcf51:id==="wayne"?0xf88b5e:0xeb6583;
+    for(const side of [-1,1]) {
+      box(space,paint,side*.84,.025,0,.046,.012,1.88,0,"paint");
+      box(space,paint,side*.66,.025,-.94,.4,.012,.05,0,"paint");
+    }
+    const tag=label(space,0,.035,.96,1.72,.39,"#2a2438","#fff1c8",id.toUpperCase(),true);
+    tag.rotation.x=-Math.PI/2;
+    tag.name=id+" parking";
+  }
+
+  const fridge=group(root,-7.08,0,-2.35,Math.PI/2-.58);
+  fridge.name="Staff fridge";
+  box(fridge,ink,0,1.62,-.37,1.92,3.24,.45,.09);
+  box(fridge,0xa7e6ea,0,1.59,-.12,1.69,2.91,.07,.02,"lamp");
+  for(const side of [-1,1])box(fridge,cream,side*.91,1.63,.15,.105,3.21,.85,.04);
+  for(const y of [.17,.94,1.88,2.87,3.23])box(fridge,cream,0,y,.15,1.91,.109,.9,.025);
+  box(fridge,0x7e243c,0,3.05,.53,1.79,.3,.1,.018);
+  for(let i=-6;i<=6;i++) box(fridge,ink,i*.116,3.055,.595,.045,.16,.026);
+  for(let i=0;i<5;i++){
+    const x=-.63+.31*i;
+    box(fridge,i%2?mint:yellow,x,.52,.18,.253,.57,.38,.025);
+    box(fridge,cream,x,.54,.18,.27,.18,.39);
+  }
+  if (!p.dennisMissing) {
+    const fruit=looseBanana(true);
+    fruit.name="Dennis";
+    fruit.position.set(0,2.28,.36);
+    fruit.rotation.y=-.2;
+    fruit.scale.setScalar(1.54);
+    fridge.add(fruit);
+    label(fridge,0,1.885,.615,1.75,.25,"#183b54","#ffdd87","STAFF REFRESHMENTS",true);
+  }
+  if(p.garyDefeated) {
+    const milk=group(fridge,0,1,.24,-.08);
+    milk.name="Sunglasses milk";
+    box(milk,cream,0,.34,0,.59,.68,.435,.015);
+    box(milk,0x358aaf,0,.15,0,.599,.18,.445);
+    for(const side of [-1,1]) {
+      box(milk,0x368baf,0,.74,side*.116,.585,.042,.295).rotation.x=side*.58;
+      box(milk,ink,.145*side,.472,.239,.252,.16,.04,.033);
+      box(milk,mint,.145*side-.05,.502,.263,.063,.033,.01);
+    }
+    box(milk,ink,0,.51,.245,.58,.052,.035);
+    box(milk,cream,0,.839,0,.585,.052,.05);
+    for(let i=0;i<4;i++)box(fridge,ink,.78-i*.1,2.77-i*.16,.622,.03,.22,.02).rotation.z=i%2?.41:-.68;
+  }
+  // The fridge door slides down. Keep it separate from the static room batch.
+  const door=decal(fridge,0,1.45,.631,1.72,2.8,(c,w,h)=>{
+    c.fillStyle="#16606d";c.fillRect(0,0,w,h);
+    c.fillStyle="#17364b";c.fillRect(16,16,w-32,h-32);
+    c.fillStyle="#eddcb9";c.fillRect(32,32,w-64,h-64);
+    c.fillStyle="#c73a42";c.fillRect(48,65,w-96,99);
+    type(c,p.garyDefeated?"MISSING":"LUNCH",w/2,117,73,"#fff7db",w-114);
+    type(c,p.garyDefeated?"DENNIS":"STAFF ONLY",w/2,234,64,"#232238",w-106);
+    if(p.garyDefeated) {
+      c.lineCap="round";c.lineWidth=76;c.strokeStyle="#583123";c.beginPath();
+      c.moveTo(133,360);c.quadraticCurveTo(140,586,377,459);c.stroke();
+      c.lineWidth=63;c.strokeStyle="#ffc331";c.stroke();
+      type(c,"HAVE YOU SEEN ME?",w/2,627,39,"#832226",w-90);
+    }
+    for(let i=0;i<5;i++){
+      c.fillStyle="#294359";c.fillRect(85,692+i*16,335,6);
+    }
+  });
+  door.name="Fridge door";
+  return door;
 }
 
 function buildStations(root,kit,p) {
@@ -746,7 +820,7 @@ function buildLot(root,kit) {
 }
 
 /**
- * @param {{completed?:number, qualified?:boolean, dennisMissing?:boolean, complaints?:number, wins?:number, reducedMotion?:boolean, flashes?:boolean, champion?:boolean, secretWin?:boolean}} [progress]
+ * @param {{completed?:number, qualified?:boolean, dennisMissing?:boolean, garyDefeated?:boolean, complaints?:number, wins?:number, reducedMotion?:boolean, flashes?:boolean, champion?:boolean, secretWin?:boolean}} [progress]
  */
 export function buildBreakRoom(progress={}) {
   const p={completed:0,wins:0,complaints:0,...progress};
@@ -760,6 +834,7 @@ export function buildBreakRoom(progress={}) {
   kit.batch(ceiling);
   buildStations(set,kit,p);
   buildSides(set,kit,p);
+  const door=staffCorner(set,kit,p);
   const {train,attendant}=buildLot(set,kit);
   train.removeFromParent();
   attendant.name="Lunch break";
@@ -792,8 +867,10 @@ export function buildBreakRoom(progress={}) {
   tube.name="Old fluorescent";
   let disposed=false;
   const lunch=scene.getObjectByName("Lunch tray");
-  function update(dtSeconds,elapsedSeconds) {
+  function update(dtSeconds,elapsedSeconds,open=false) {
     if(disposed) return;
+    const target=open ? -.5 : p.dennisMissing ? 1.45 : .51;
+    door.position.y=p.reducedMotion || !elapsedSeconds ? target : THREE.MathUtils.damp(door.position.y,target,9,dtSeconds);
     const t=p.reducedMotion ? 0 : elapsedSeconds;
     const loop=t%29;
     train.position.set(p.reducedMotion ? -.88 : loop*1.18-6.91,0,-6.93);

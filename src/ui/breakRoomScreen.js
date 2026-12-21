@@ -68,11 +68,12 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM6 5v14M18 5v14M2 10h4m12 0h4M2 14h4m12 0h4M10 9l5 3-5 3z"/></svg>
         CINEMATICS
       </button>
-      <span class="br-help">WASD / STICK   ·   SPACE / A BOOST   ·   ESC / B PARK</span>
+      <span class="br-help">WASD / STICK   ·   SPACE / A HOP   ·   SHIFT / RB BOOST   ·   ESC / B PARK</span>
       <button type="button" data-drive disabled>FREE DRIVE ↗</button>
     </footer>
     <div class="br-touch" aria-hidden="true">
       <span data-key="KeyA">◀</span><span data-key="KeyD">▶</span>
+      <span data-key="Space">HOP</span><span data-key="ShiftLeft">BOOST</span>
       <span data-key="KeyS">▼</span><span data-key="KeyW">▲</span>
     </div>`;
   room.querySelector(".br-employee").textContent = cupPlayerName();
@@ -200,7 +201,7 @@ export function showBreakRoom(model, focus, actions, replayId = "") {
       e.preventDefault();
       toggleDrive(!driving);
     }
-    if (driving && ["Enter", "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) {
+    if (driving && ["Enter", "Space", "ShiftLeft", "ShiftRight", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) {
       e.preventDefault();
       e.stopImmediatePropagation();
       view.key(e.code, true);

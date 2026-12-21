@@ -34,6 +34,10 @@ Scatter papers, energy drinks, parcels or soup cans, and Gary’s bananas on kno
 
 Improve turning and hopping in Free Drive. Let the player scatter papers, bump soup cans and reveal the carton. Offer Next Match and Break Room from results. Check both routes, individual retries, accessible stations and repeat visits.
 
+**Local Wave 3 checkpoint.** Codex changed breakRoom, displayBananas, breakRoomDrive, breakRoomView, breakRoomScreen, its CSS and cupScreen. Room interactions reset when the player parks. They do not change saved results. Standings keep the existing retry and reward flow. Next Match selects the next available round. Break Room returns to the room.
+
+Codex self-review covered staged desktop and portrait views, including the Free Drive camera. See the local Wave 3 worktree under `.diag-captures/room/`. The build and QA passed with 3,883 tests and replay checks. Tests cover the hop, both prop types, fridge, story states and both standings actions. Wyatt checks the live sequence in Session H. Independent review remains open.
+
 ### CH1-W4
 
 **Match progression.** Keep Storerooms Classic, Storerooms Blue Light Special, Cart Rave Checkout Rush and Night Shift Classic. Teach pits, hop, drift and boost in Match 1. Show theft value and banking in Match 3. Test with a first-time player. Recheck bot falls and stalls with an active player.

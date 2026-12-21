@@ -115,12 +115,12 @@ function skin(own,dennis,loose=false){
   return own(new T.MeshStandardMaterial({map,roughness:.54}));
 }
 
-// Regular produce only. Dennis stays in the story, never in a knockout.
-export function looseBanana(){
+// Knockouts use regular produce. Only the Break Room requests Dennis.
+export function looseBanana(dennis=false){
   const geo=shape(4,true).center().rotateZ(Math.PI/2).rotateX(-Math.PI/2);
   const material=typeof document==="undefined"
     ? new T.MeshStandardMaterial({color:0xffce18})
-    : skin(resource=>resource,false,true);
+    : skin(resource=>resource,dennis,true);
   return new T.Mesh(geo,material);
 }
 

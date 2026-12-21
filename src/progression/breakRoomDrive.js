@@ -4,6 +4,13 @@ import { CONFIG } from "../config.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+// Keep these spaces fixed between visits. The art and collision share the same centers.
+export const staffParking = [
+  { id:"kevin", x:-3.54, z:-.94, yaw:-2.64 },
+  { id:"karen", x:4.62, z:-2.04, yaw:2.55 },
+  { id:"wayne", x:2.84, z:.1, yaw:2.9 },
+];
+
 const DT = 1 / 120;
 const RADIUS = 0.6;
 const WALL_X = 6.6 - RADIUS;
@@ -74,7 +81,7 @@ function propGeometry(place) {
  * @param {THREE.Scene} scene
  * @param {{ completed: number, wins: number, reducedMotion: boolean, places?: number[], garyDefeated?: boolean }} progress
  */
-export function createBreakRoomDrive(scene, progress) {
+export function createBreakRoomDrive(scene, progress, toys = []) {
   const state = { x: 0, z: 1.9, yaw: 0, speed: 0, notice: "", miniGary: false };
   const props = new THREE.Group();
   props.name = "BreakRoomProps";
@@ -153,10 +160,14 @@ export function createBreakRoomDrive(scene, progress) {
     announce(coffeeOrders === 1 ? "ONE SMALL COFFEE" : coffeeOrders === 2 ? "FREE REFILLS" : "PLEASE REMOVE YOUR CUP");
   }
 
+  let fridgeOpen = false;
   function hitWall(side, force) {
     if (side === hitSide || force < 1.25) return;
     hitSide = side;
-    if (side === 1 && Math.abs(state.z - 0.6) <= 2.05) {
+    if (side === -1 && Math.abs(state.z + 2.35) < 1.1) {
+      fridgeOpen = !fridgeOpen;
+      announce(fridgeOpen ? "STAFF REFRESHMENTS" : "KEEP REFRIGERATED");
+    } else if (side === 1 && Math.abs(state.z - 0.6) <= 2.05) {
       rattleShelf(force);
     } else if (side === -1 && Math.abs(state.z - 3.3) < 1.05) {
       orderCoffee();
@@ -198,7 +209,7 @@ export function createBreakRoomDrive(scene, progress) {
         p.spin *= 0.6;
       } else {
         p.vy = p.spin = 0;
-        const rest = (Math.floor(rot.x / Math.PI) + 0.5) * Math.PI;
+        const rest = p.owner === "karen" ? Math.round(rot.x/Math.PI)*Math.PI : (Math.floor(rot.x / Math.PI) + 0.5) * Math.PI;
         rot.x = THREE.MathUtils.damp(rot.x, rest, 12, DT);
       }
       pos.y = floor + support;
@@ -248,12 +259,43 @@ export function createBreakRoomDrive(scene, progress) {
     mini.spin *= drag;
   }
 
-  function tick(throttle, steer, boost) {
+  let hopTime = 0, hopHeld = false;
+  function bumpStaff() {
+    for (const space of staffParking) {
+      const dx = state.x-space.x, dz = state.z-space.z;
+      const d = Math.hypot(dx,dz);
+      if (d >= 1.34 || !d) continue;
+      const nx=dx/d, nz=dz/d;
+      state.x=space.x+nx*1.34;
+      state.z=space.z+nz*1.34;
+      const impact=-(vx*nx+vz*nz);
+      if (impact <= 0) continue;
+      vx += 1.3*impact*nx;
+      vz += 1.3*impact*nz;
+      if (impact < 1.8) continue;
+      announce(space.id==="karen" ? "COMPLAINT FILED" : space.id==="wayne" ? "CLEANUP ON AISLE THREE" : "KEVIN · RESERVED");
+      for (const [i,toy] of toys.entries()) {
+        if (toy.owner !== space.id || toy.loose) continue;
+        toy.loose=true;
+        const angle = i*2.4;
+        toy.vx = Math.cos(angle)*2.7;
+        toy.vz = Math.sin(angle)*2.7;
+        toy.vy = gentle ? 0 : 2+i%3;
+        toy.spin = gentle ? 0 : 4+i%4;
+      }
+    }
+  }
+
+  function tick(throttle, steer, boost, hop) {
+    hopTime = Math.max(0,hopTime-DT);
+    if (hop && !hopHeld && !hopTime) hopTime=.5;
+    hopHeld=hop;
     noticeTime -= DT;
     if (noticeTime <= 0) state.notice = "";
     // Keep the tight room pivot. Reduce steering at speed and damp sideways slip separately.
     const speed = Math.min(1, Math.abs(state.speed) / 9);
-    state.yaw -= steer * 3.45 * (1 - speed * .28) * DT;
+    const airborne = hopTime > .08;
+    state.yaw -= steer * 3.45 * (1 - speed * .12) * (airborne ? CONFIG.cart.hop.turnMultiplier : 1) * DT;
     const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
     const goal = throttle * (boost ? 9 : 5.9);
     const forward = vx * fx + vz * fz;
@@ -264,6 +306,7 @@ export function createBreakRoomDrive(scene, progress) {
     vz = drive * fz - slip * fx;
     state.x += vx * DT;
     state.z += vz * DT;
+    bumpStaff();
     if (Math.abs(state.x) < WALL_X - 0.32) hitSide = 0;
     if (Math.abs(state.x) >= WALL_X) {
       const side = Math.sign(state.x);
@@ -278,16 +321,22 @@ export function createBreakRoomDrive(scene, progress) {
     state.speed = vx * fx + vz * fz;
     for (const trophy of trophies) moveProp(trophy);
     for (const cup of cups) moveProp(cup);
+    for (const toy of toys) moveProp(toy);
     if (state.miniGary) moveGary();
   }
 
   return {
     mini,
-    /** @param {number} dt @param {{throttle?: number, steer?: number, boost?: boolean}} input */
-    step(dt, { throttle = 0, steer = 0, boost = false } = {}) {
+    get fridgeOpen() { return fridgeOpen; },
+    get lift() {
+      const t = clamp((.5-hopTime)/.42,0,1);
+      return (gentle ? .22 : .64)*4*t*(1-t);
+    },
+    /** @param {number} dt @param {{throttle?: number, steer?: number, boost?: boolean, hop?: boolean}} input */
+    step(dt, { throttle = 0, steer = 0, boost = false, hop = false } = {}) {
       accumulator += clamp(dt, 0, 0.1);
       while (accumulator >= DT) {
-        tick(clamp(throttle, -1, 1), clamp(steer, -1, 1), boost);
+        tick(clamp(throttle, -1, 1), clamp(steer, -1, 1), boost, hop);
         accumulator -= DT;
       }
       return state;
