@@ -109,6 +109,7 @@ Keep one active task per session. See the [work guide](docs/guides/work-cycle.md
 
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
+| FX-SURFACE | Codex + Wyatt | Review | Contact pool, level warmup, wheel contacts, frame visuals and cart shatter. Local rooftop spray and cart-colored bursts only. Self-review, staged Chrome Solo, build, 3842 tests and both replays passed. Red Rock dust video only. Independent, WebGPU and live Friends checks open. |
 | FX-CONTACT | Codex + Wyatt | Review | Contact pool, level warmup, frame visuals, ambient and drift effects. Only heavy sparks and wheel haze. Chrome Solo, build, 3840 tests and both replays passed. Self-review. Independent, WebGPU and live Friends checks open. |
 | UI-STAMP | Codex + Wyatt | Review | HUD, round results, Campaign entry and audio use four shared stamps. No scoring or progress changes. Self-review, Chrome staged lobby, chapter and results, build, 3832 tests and 200/600-step replays passed. Final short-screen CSS checked separately. Independent review and live Friends check open. |
 | UI-REWARD | Codex + Wyatt | Review | HUD, rewardNotices, rewardMotion and Campaign entry share a name pop, Lottie icons and unlock chime. Reward timing unchanged. Self-review, build, QA (3827 tests), desktop and simulated phone passed. Wyatt to review Reward-Names.mp4. Independent check open. |

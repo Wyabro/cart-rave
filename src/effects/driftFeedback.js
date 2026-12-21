@@ -1,4 +1,4 @@
-import { tireHaze } from "./contactFx.js";
+import { tireHaze, wetRate, sprayWater } from "./contactFx.js";
 import * as THREE from "three";
 import { hasSfx, registerSfx, playSfx, fadeOutSfx, stopSfx } from "../audioManager.js";
 import squeal from "./drift-caster.wav";
@@ -21,6 +21,13 @@ function makeSparks() {
 let sparks, squealId, lastHop, wasFull = false;
 const hubs = [new THREE.Vector3(), new THREE.Vector3()];
 const inverse = new THREE.Quaternion();
+
+export function wetWheelSpray(cart, velocity) {
+  if (!cart?.mesh?.visible || cart.isSuddenDeathSpectator || cart.isShattering
+    || cart.respawnAtMs || cart.hopAwaitingLand || cart.hopAirborne) return;
+  const rate = wetRate(Math.hypot(velocity.x, velocity.z));
+  if (rate > 0) sprayWater(cart.mesh, hubs, rearContacts(cart.mesh), rate);
+}
 
 function rearContacts(mesh) {
   const visual = mesh.userData.cartVisual;

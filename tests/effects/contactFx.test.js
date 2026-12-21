@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { prepareContactFx, strike, tireHaze, stepContactFx, clearContactFx } from "../../src/effects/contactFx.js";
+import { wetRate, sprayWater, eliminationBurst, prepareContactFx, strike, tireHaze, stepContactFx, clearContactFx } from "../../src/effects/contactFx.js";
 
 vi.mock("../../src/utils/qualityMode.js", () => ({ isLowQualityMode: () => false }));
 vi.mock("../../src/contactShadows.js", () => ({ wheelSurfaceY: () => 0 }));
@@ -53,4 +53,37 @@ it("emits haze only from slipping contacts and fades after release", () => {
   for (let i = 0; i < 35; i++) step();
   expect(batch.visible).toBe(false);
   expect(batch.children[1].geometry.instanceCount).toBe(0);
+});
+
+it("only sprays on a wet roof, with a speed threshold and a bounded rate", async () => {
+  expect(wetRate(20)).toBe(0);
+  const finish = await prepareContactFx(scene, false, true);
+  finish();
+  batch = scene.getObjectByName("cartContactFx");
+  expect(wetRate(3)).toBe(0);
+  expect(wetRate(7)).toBe(40);
+  expect(wetRate(60)).toBe(165);
+  const mesh = new THREE.Object3D();
+  const hubs = [new THREE.Vector3(-1, 0, 1), new THREE.Vector3(1, 0, 1)];
+  sprayWater(mesh, hubs, 0, wetRate(20));
+  step();
+  expect(batch.visible).toBe(false);
+  for (let i = 0; i < 5; i++) {
+    sprayWater(mesh, hubs, 2, wetRate(20));
+    step();
+  }
+  expect(batch.children[0].geometry.instanceCount).toBeGreaterThan(0);
+  for (let i = 0; i < 20; i++) step();
+  expect(batch.children[0].geometry.instanceCount).toBe(0);
+});
+
+it("limits elimination bursts to four carts and clears them on reduced motion", () => {
+  eliminationBurst(new THREE.Scene(), point, 0xff0000);
+  step();
+  expect(batch.visible).toBe(false);
+  for (let i = 0; i < 8; i++) eliminationBurst(scene, point, 0x33ff99);
+  step();
+  expect(batch.children[2].geometry.instanceCount).toBe(4 * 59);
+  step(true);
+  expect(batch.visible).toBe(false);
 });

@@ -1,3 +1,4 @@
+import { eliminationBurst } from "./effects/contactFx.js";
 // cartShatter.js — "Shatter & Explosion" death VFX for falling carts (SHATTER-GFX-1).
 //
 // * Detaches a cart's visual meshes, gives each a random outward + angular velocity
@@ -1531,6 +1532,7 @@ export function triggerCartShatter(cart, scene, neonHex = 0xffffff) {
     spawnWaterDeathBurst(cartCenterWorld.x, cartCenterWorld.z, neonHex);
   }
   const explosion = spawnExplosion(scene, explosionOrigin, neonHex);
+  eliminationBurst(scene, explosionOrigin, neonHex);
 
   const tier = getQualityTier();
   const impacts = tier === "low" ? 0 : tier === "medium" ? 2 : tier === "ultra" ? 6 : 4;

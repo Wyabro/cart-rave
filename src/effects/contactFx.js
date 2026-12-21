@@ -5,16 +5,16 @@ import { settingsStore } from "../stores/settingsStore.js";
 let pool;
 let pending = 0;
 
-export async function prepareContactFx(scene, webgpu) {
+export async function prepareContactFx(scene, webgpu, rooftop = false) {
   if (isLowQualityMode() || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
-  if (pool?.scene === scene) return;
+  if (pool?.scene === scene && pool.rooftop === rooftop) return;
   clearContactFx();
   const request = pending;
   try {
     const { createContactPool } = await import("./contactPool.js");
     const gpu = webgpu ? await import("three.quarks/webgpu") : null;
     if (request !== pending) return;
-    pool = createContactPool(scene, gpu?.BatchedRenderer);
+    pool = createContactPool(scene, gpu?.BatchedRenderer, rooftop);
     return pool.warm();
   } catch (error) {
     clearContactFx();
@@ -34,6 +34,27 @@ export function strike(scene, position, angle, intensity) {
   if (!pool || pool.scene !== scene || !Number.isFinite(intensity) || intensity < .20) return;
   const strength = Math.min(1, .55 + (intensity - .20) * 5);
   pool.hit(position.x, (position.y ?? 0) + .38, position.z, angle ?? 0, strength);
+}
+
+export function eliminationBurst(scene, pos, color) {
+  if (pool && pool.scene === scene && settingsStore.getState().impactFlashesEnabled !== false) {
+    pool.eliminate(pos, color);
+  }
+}
+
+export function wetRate(speed) {
+  return pool?.rooftop ? Math.min(165, Math.max(0, speed - 3) * 10) : 0;
+}
+
+const right = new THREE.Vector3();
+export function sprayWater(mesh, hubs, count, rate) {
+  if (!pool?.rooftop) return;
+  right.set(1, 0, 0).applyQuaternion(mesh.quaternion);
+  for (let i = 0; i < count; i++) {
+    point.copy(hubs[i]).applyQuaternion(mesh.quaternion).add(mesh.position);
+    point.y += .085;
+    pool.tire(i, point, rate, right, Math.sign(hubs[i].x));
+  }
 }
 
 const point = new THREE.Vector3();

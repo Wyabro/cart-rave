@@ -33,7 +33,7 @@ import { rememberGuestApproach, updateCinematicImpacts } from "./effects/cinemat
 import { sampleRamApproach, updateRamRise } from "./effects/ramApproach.js";
 import { setSfxRate, updateFallAudio } from "./audioManager.js";
 import { poseHop } from "./effects/hopMotion.js";
-import { beginDriftFeedback } from "./effects/driftFeedback.js";
+import { beginDriftFeedback, wetWheelSpray } from "./effects/driftFeedback.js";
 import { getWebGpuUltraFx } from "./scene.js";
 import { setArenaReactiveLeaderHex, setArenaSuddenDeathMode } from "./levels/arenaReactiveLights.js";
 import { tickAutoQuality } from "./utils/autoQuality.js";
@@ -436,6 +436,9 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     deps.cartAngvelScratch.set(_visAngvel.x, _visAngvel.y, _visAngvel.z);
     if (inRunningPhase && c.mesh.visible) sampleRamApproach(slotIndex, c.mesh.position, deps.cartLinvelScratch, now);
     deps.updateCartVisuals(c.mesh, deps.cartLinvelScratch, dt, now, deps.cartAngvelScratch);
+    if (inRunningPhase && slotIndex === localSlotIndexForFrame && !frameCtx.followSpectator) {
+      wetWheelSpray(c, deps.cartLinvelScratch);
+    }
     if (c.contactShadow) {
       if (!c.mesh.visible || c.isSuddenDeathSpectator) {
         c.contactShadow.visible = false;

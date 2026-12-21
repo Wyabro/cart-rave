@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { BatchedRenderer, ParticleSystem, ConstantValue, IntervalValue, PointEmitter } from "three.quarks";
 import { wheelSurfaceY } from "../contactShadows.js";
 
-function material(smoke) {
+function material(smoke, shard = false) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const c = canvas.getContext("2d");
@@ -19,10 +19,17 @@ function material(smoke) {
   } else {
     c.fillStyle = "white";
     c.beginPath();
-    c.moveTo(2, 62);
-    c.lineTo(95, 48);
-    c.lineTo(124, 65);
-    c.lineTo(88, 77);
+    if (shard) {
+      c.moveTo(0, 53);
+      c.lineTo(87, 24);
+      c.lineTo(128, 88);
+      c.lineTo(32, 101);
+    } else {
+      c.moveTo(2, 62);
+      c.lineTo(95, 48);
+      c.lineTo(124, 65);
+      c.lineTo(88, 77);
+    }
     c.fill();
   }
   return new THREE.MeshBasicMaterial({
@@ -31,33 +38,51 @@ function material(smoke) {
   });
 }
 
-export function createContactPool(scene, GpuRenderer) {
+export function createContactPool(scene, GpuRenderer, rooftop = false) {
   const batch = GpuRenderer ? new GpuRenderer() : new BatchedRenderer();
   batch.name = "cartContactFx";
   scene.add(batch);
-  const amber = material(false), haze = material(true);
+  const amber = material(false), haze = material(true), shards = material(false, true);
   let seed = 120;
   const random = () => ((seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296);
 
-  function make(smoke) {
+  function make(kind) {
+    const smoke = kind === "smoke", water = kind === "water", ko = kind === "ko";
+    const continuous = smoke || water;
+    const life = ko ? new IntervalValue(.4, 1) : water ? new IntervalValue(.18, .48)
+      : smoke ? new IntervalValue(.42, .79) : new IntervalValue(.39, .86);
+    const size = ko ? new IntervalValue(.12, .4) : water ? new IntervalValue(.055, .16)
+      : smoke ? new IntervalValue(.62, 1.17) : new IntervalValue(.2, .47);
     const rate = new ConstantValue(0);
-    const count = new ConstantValue(29);
-    const slot = { rate, count, angle: 0, strength: 1, floor: null };
+    const count = new ConstantValue(ko ? 59 : 29);
+    const slot = { rate, count, angle: 0, strength: 1, floor: null, tint: new THREE.Color(), right: new THREE.Vector3() };
     const system = new ParticleSystem({
-      looping: smoke, duration: smoke ? 4 : .12, autoDestroy: false, worldSpace: true,
-      shape: new PointEmitter(), material: smoke ? haze : amber,
+      looping: continuous, duration: continuous ? 4 : .12, autoDestroy: false, worldSpace: true,
+      shape: new PointEmitter(), material: ko ? shards : smoke ? haze : amber,
       emissionOverTime: rate,
-      emissionBursts: smoke ? [] : [{ time: 0, count, probability: 1, cycle: 1, interval: 0 }],
-      startLife: smoke ? new IntervalValue(.42, .79) : new IntervalValue(.39, .86),
+      emissionBursts: continuous ? [] : [{ time: 0, count, probability: 1, cycle: 1, interval: 0 }],
+      startLife: life,
       startSpeed: new ConstantValue(0),
-      startSize: smoke ? new IntervalValue(.62, 1.17) : new IntervalValue(.2, .47),
+      startSize: size,
       behaviors: [{
         type: "Contact", clone() { return { ...this }; }, toJSON() { return { type: this.type }; },
         reset() {}, frameUpdate() {},
         initialize(p) {
           const side = random() < .5 ? -1 : 1;
           p.rotation = random() * 6;
-          if (smoke) {
+          if (ko) {
+            const a = random() * Math.PI * 2, speed = 4 + random() * 8;
+            p.velocity.set(speed * Math.cos(a), 1 + random() * 8, speed * Math.sin(a));
+            const { r, g, b } = slot.tint;
+            p.color.set(.17 + 2.1 * r, .17 + 2.1 * g, .17 + 2.1 * b, 1);
+          } else if (water) {
+            const spread = (random() * 3 + .6) * slot.strength;
+            const back = 1 + random() * 3;
+            const { x, z } = slot.right;
+            p.velocity.set(x * spread - z * back, random() * 3.9 + 1, z * spread + x * back);
+            p.color.set(.45, .86, 1.24, .8);
+            p.rotation = slot.strength * .9;
+          } else if (smoke) {
             p.velocity.set(side * random() * .7, .35 + random() * .58, random() * .8);
             p.color.set(.8, .76, .85, .31);
           } else {
@@ -71,6 +96,20 @@ export function createContactPool(scene, GpuRenderer) {
         update(p, dt) {
           const t = p.age / p.life;
           p.size.copy(p.startSize);
+          if (ko) {
+            p.velocity.y -= dt * 14;
+            if (typeof p.rotation === "number") p.rotation += dt * 6;
+            p.size.x *= 1.6;
+            p.size.y *= .18 + Math.abs(Math.cos(p.age * 12));
+            p.color.w = 1 - t;
+            return;
+          }
+          if (water) {
+            p.velocity.y -= dt * 15;
+            p.rotation = Math.atan2(p.velocity.y, p.velocity.x);
+            p.color.w = p.position.y < slot.floor ? 0 : 1 - t;
+            return;
+          }
           if (smoke) {
             p.size.multiplyScalar(.62 + 1.9 * t);
             if (typeof p.rotation === "number") p.rotation += .36 * dt;
@@ -98,9 +137,14 @@ export function createContactPool(scene, GpuRenderer) {
     return { slot, system };
   }
 
-  const hits = Array.from({ length: 4 }, () => make(false));
-  const tires = [make(true), make(true)];
-  const all = [...hits, ...tires];
+  const hits = Array.from({ length: 4 }, () => make("hit"));
+  const tires = [make("smoke"), make("smoke")];
+  const drops = rooftop ? [make("water"), make("water")] : [];
+  const bursts = Array.from({ length: 4 }, () => make("ko"));
+  const wheels = [...tires, ...drops];
+  const impacts = [...hits, ...bursts];
+  const all = [...impacts, ...wheels];
+  let burstIndex = 0;
   let cursor = 0, remaining = 0;
   function reset() {
     for (const { system, slot } of all) {
@@ -112,7 +156,9 @@ export function createContactPool(scene, GpuRenderer) {
   }
   return {
     scene,
+    rooftop,
     warm() {
+      this.eliminate(new THREE.Vector3(0, -500, 0), 0xffffff);
       this.hit(0, -500, 0, 0, 1);
       this.tire(0, new THREE.Vector3(0, -500, 0), 90);
       batch.update(1 / 60);
@@ -130,24 +176,37 @@ export function createContactPool(scene, GpuRenderer) {
       system.emitter.position.set(x, y, z);
       system.emitter.updateMatrixWorld(true);
       system.restart();
-      remaining = 1;
+      remaining = 1.1;
     },
-    tire(i, pos, rate) {
-      const { slot, system } = tires[i];
+    eliminate(pos, color) {
+      const { slot, system } = bursts[burstIndex++ % bursts.length];
+      slot.tint.setHex(color);
+      system.emitter.position.copy(pos);
+      system.emitter.updateMatrixWorld(true);
+      system.restart();
+      remaining = 1.1;
+    },
+    tire(i, pos, rate, right = null, side = 1) {
+      const { slot, system } = right ? drops[i] : tires[i];
+      if (right) {
+        slot.right.copy(right);
+        slot.strength = side;
+        slot.floor = pos.y - .12;
+      }
       system.emitter.position.copy(pos);
       system.emitter.updateMatrixWorld(true);
       slot.rate.value = rate;
       system.play();
-      remaining = 1;
+      remaining = 1.1;
     },
     step(dt, disabled, flashes) {
       if (!remaining) return;
       if (disabled || dt >= remaining) return reset();
-      if (!flashes) for (const { system } of hits) system.stop();
+      if (!flashes) for (const { system } of impacts) system.stop();
       remaining -= dt;
       batch.visible = true;
       batch.update(Math.min(.1, dt));
-      for (const { slot } of tires) slot.rate.value = 0;
+      for (const { slot } of wheels) slot.rate.value = 0;
     },
     dispose() {
       for (const { system } of all) system.dispose();
@@ -157,7 +216,7 @@ export function createContactPool(scene, GpuRenderer) {
         child.material.dispose();
       }
       batch.removeFromParent();
-      for (const mat of [amber, haze]) {
+      for (const mat of [amber, haze, shards]) {
         mat.map.dispose();
         mat.dispose();
       }
