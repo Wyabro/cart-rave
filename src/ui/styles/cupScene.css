@@ -45,4 +45,15 @@
   top: 3%; bottom: auto; font-size: clamp(17px,3vw,6vh); max-width: 65%;
   background: #090513c9; padding-right: .3em;
 }
-#cr-cup-scene[data-shot="badge"] .cs-title { font-size: clamp(18px,3vw,7vh); }
+
+/* Corporate tape. Keep captions and skip outside the analog picture. */
+#cr-cup-scene .cs-tape {
+  position:absolute; inset:0; background:#090914;
+}
+#cr-cup-scene .cs-tape :is(video,img) {
+  position:absolute; inset:0; width:100%; height:100%; object-fit:contain;
+}
+#cr-cup-scene:has(.cs-tape) { background:#0c0b18; }
+#cr-cup-scene:has(.cs-tape:not([hidden])) p {
+  bottom:1.5%; font-size:clamp(14px,min(2vw,3vh),26px);
+}

@@ -68,7 +68,7 @@ it("starts Match 4 in the elevator and disposes it on immediate skip", async () 
 
 it("keeps every take replaceable and the attendant anonymous", () => {
   for (const [id, text] of Object.entries(cupLines)) {
-    expect(id).toMatch(/^(KAREN|KEVIN|WAYNE|GARY)_\d{3}$/);
+    expect(id).toMatch(/^(KAREN|KEVIN|WAYNE|GARY|VHS)_\d{3}$/);
     expect(text).not.toMatch(/derg/i);
     const file = readFileSync("public/sounds/cup/" + id + ".opus");
     expect(file.toString("ascii",0,4)).toBe("OggS");
@@ -153,13 +153,63 @@ it("keeps the opening line even after a slow first frame", async () => {
 });
 
 it("uses the current menu name each time orientation starts", () => {
-  const title = () => cupShots("opening", {}).find(s => s.id === "orientation").title;
+  const name = () => cupShots("opening", {}).find(s => s.id === "review").employee;
   try {
     localStorage.setItem("cartRaveUsername", "Wyatt");
-    expect(title()).toBe("Wyatt   /   FIRST DAY ON THE JOB");
+    expect(name()).toBe("Wyatt");
     localStorage.setItem("cartRaveUsername", "Rookie");
-    expect(title()).toContain("Rookie");
+    expect(name()).toBe("Rookie");
   } finally {
     localStorage.removeItem("cartRaveUsername");
+  }
+});
+
+it("plays the two sections of the training film around the review", () => {
+  const shots = cupShots("opening", {});
+  let elapsed = 0, tape = 0;
+  const takes = [];
+  for (const shot of shots) {
+    if (shot.tape != null) {
+      expect(shot.tape).toBe(tape);
+      const card = readFileSync("public/cinematics/" + shot.id + ".webp");
+      expect(card.toString("ascii", 8, 12)).toBe("WEBP");
+      tape += shot.duration;
+    }
+    if (shot.line) takes.push([shot.line, elapsed + shot.at]);
+    if (shot.id === "review") expect(elapsed).toBe(35);
+    elapsed += shot.duration;
+  }
+  expect(takes).toEqual([["VHS_001", 18], ["VHS_002", 25], ["VHS_003", 55]]);
+  expect(tape).toBe(27);
+  expect(elapsed).toBe(75);
+  expect(readFileSync("public/cinematics/orientation.mp4").toString("ascii", 4, 8)).toBe("ftyp");
+  expect(readFileSync("public/sounds/cup/orientation-score.opus").includes("OpusHead")).toBe(true);
+});
+
+it("resumes the narrator and the tape together, then stops both on skip", async () => {
+  const pause = view.pause = vi.fn();
+  const done = playCupScene("opening");
+  await advance(0);
+  for (const ms of [5100,6100,2600,1600,3100,750]) await advance(ms);
+  expect(dialog().querySelector("b").textContent).toBe("NARRATOR");
+  expect(dialog().querySelector("span").textContent).toBe(cupLines.VHS_001);
+  const hidden = vi.spyOn(document, "hidden", "get");
+  try {
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await advance(8000);
+    expect(pause).toHaveBeenCalledWith(true);
+    expect(sound.stop).toHaveBeenCalledOnce();
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(pause).toHaveBeenLastCalledWith(false);
+    expect(sound.cue).toHaveBeenLastCalledWith("family", .75, expect.objectContaining({ tape: 3 }));
+    expect(sound.voice).toHaveBeenLastCalledWith(undefined, .75);
+    key("Escape");
+    await done;
+    expect(sound.stop).toHaveBeenCalledTimes(2);
+    expect(view.dispose).toHaveBeenCalledOnce();
+  } finally {
+    hidden.mockRestore();
   }
 });

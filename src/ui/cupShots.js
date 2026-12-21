@@ -4,6 +4,9 @@ import { buildElevatorTimeline, ELEVATOR_DIALOGUE } from "./cupElevatorShots.js"
 // Cue IDs are also the public/sounds/cup filenames. The scene never writes
 // standings or decides the next destination. All durations are in seconds.
 export const cupLines = {
+  VHS_001: "Here at Cart Clash, our employees aren't just equipment. They're family!",
+  VHS_002: "And like any family, we occasionally need to replace members.",
+  VHS_003: "Scheduled for recycling? Good news! The Shift Cups champion earns permanent exemption!",
   KAREN_001: "This cart is still in its packaging.",
   KAREN_003: "I specifically requested an aisle seat.",
   KAREN_014: "I have documented everything.",
@@ -27,14 +30,22 @@ export function cupShots(scene, context) {
   const { retry, levelId, complaints, imitation, losses, phase = 1, rank } = context;
   switch (scene) {
     case "opening": return [
-      shot("dispatch", 2.05),
-      shot("delivery", 2.8, "04:58 AM   /   RECEIVING"),
-      shot("assembly", 2.3),
-      shot("repair", 2.4),
-      shot("badge", 1.65, "TEMPORARY EMPLOYEE   /   $0.00 A YEAR"),
-      shot("orientation", 2.6, `${cupPlayerName()}   /   FIRST DAY ON THE JOB`),
-      shot("objection", 2.95, "", "KAREN_001"),
-      shot("rival", 2.7, "", "KEVIN_001"),
+      shot("sunset", 5),
+      shot("brochure", 6),
+      shot("doors", 2.5),
+      shot("cassette", 1.5),
+      { ...shot("orientation", 3), tape: 0 },
+      { ...shot("family", 7, "", "VHS_001", 0), tape: 3 },
+      { ...shot("transfer", 6, "", "VHS_002", 0), tape: 10 },
+      { ...shot("portrait", 4), tape: 16 },
+      { ...shot("review", 7), employee: cupPlayerName() },
+      shot("notice", 5),
+      shot("alone", 4),
+      shot("thanks", 4),
+      { ...shot("offer", 7, "", "VHS_003", 0), tape: 20 },
+      shot("choice", 6),
+      shot("register", 4),
+      shot("confirmed", 3),
     ];
     case "travel": {
       if (levelId === "rooftop") {

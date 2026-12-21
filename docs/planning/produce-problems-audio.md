@@ -2,7 +2,7 @@
 
 [Story and sound](shift-cups-production.md) · [Shots and exact subtitles](../../src/ui/cupShots.js) · [Scene sound](../../src/ui/cupSceneSound.js) · [Work order](shift-cups-work.md#camp-05)
 
-**New opening.** Use the [1990s VHS recording sheet](produce-problems-opening.md#recording-and-playback) for the three proposed narrator takes. The earlier assembly music below belongs to the prototype.
+**New opening.** The [1990s VHS recording sheet](produce-problems-opening.md#recording-and-playback) covers the three narrator takes. The first cut uses Microsoft Zira Desktop for timing. Replace these temporary takes before release. Keep the filenames and check each line against the fixed picture. The earlier assembly music below belongs to the prototype.
 
 **Break room.** Use the [five Scene 2 takes](produce-problems-break-room.md#recording-cues) for Karen and Kevin. Keep the old prototype takes separate.
 

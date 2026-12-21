@@ -160,14 +160,14 @@ export function playCupScene(scene, options = {}) {
           if (!spoken && shot.line && offset >= 0) {
             spoken = true;
             const name = shot.line.split("_")[0];
-            speaker.textContent = name;
+            speaker.textContent = name === "VHS" ? "NARRATOR" : name;
             subtitle.textContent = cupLines[shot.line];
             sound?.voice(shot.voice, offset);
           }
           view.render(shot, elapsed, Math.min(dt, .1));
           if (cut) {
             prev = Math.max(prev, performance.now());
-            sound?.cue(shot.id);
+            sound?.cue(shot.id, 0, shot);
           }
           slate.remove();
         }
@@ -191,11 +191,13 @@ export function playCupScene(scene, options = {}) {
     document.addEventListener("visibilitychange", () => {
       prev = performance.now();
       if (!ready) return;
+      view?.pause?.(document.hidden);
       if (document.hidden) {
         sound?.stop();
         sound = null;
       } else {
         sound = createCupSceneSound();
+        if (scene === "opening" && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
         if (spoken) sound?.voice(shots[index].voice, elapsed - shots[index].at);
       }
     }, { signal });

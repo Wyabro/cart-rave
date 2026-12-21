@@ -12,7 +12,7 @@ const group = (parent, x = 0, y = 0, z = 0) => {
   return obj;
 };
 
-function makeKit() {
+export function makeCupStageKit() {
   const cube = new T.BoxGeometry(), cylinder = new T.CylinderGeometry(1,1,1,24);
   const materials = new Map();
   function shape(p, geometry, color, x,y,z, lit = false) {
@@ -81,44 +81,7 @@ function attendant(parent, { box, disk }) {
   }
   for (let i=0;i<3;i++) box(p,ink,-.66+i*.09,.63,.463,.048,.22,.017);
   box(p,cream,.854,.63,.12,.052,.19,.44,.02,true);
-  const tool = group(p,.8,.7,.29);
-  disk(tool,ink,0,0,0,.093,.17);
-  box(tool,steel,.31,0,0,.74,.082,.072,.02);
-  box(tool,steel,.632,0,0,.081,.198,.083,.014);
-  for (const s of [-1,1]) box(tool,steel,.71,s*.084,0,.21,.062,.075).rotation.z = s*.22;
-  return { p, tool };
-}
-
-function delivery(parent, { box, sign }) {
-  const carton = group(parent,0,0,-1.85);
-  const side = 1.44;
-  box(carton,0x906237,0,1.41,-side,2.88,2.82,.05);
-  const flaps = [];
-  for (const s of [-1,1]) {
-    const flap = group(carton,s*side,0,0);
-    box(flap,0xac7541,0,1.41,0,.053,2.82,2.88);
-    flaps.push(flap);
-  }
-  const front = group(carton,0,0,side);
-  box(front,0xc68d57,0,1.41,0,2.88,2.82,.04);
-  box(front,0xdfad72,0,1.41,.029,.3,2.82,.014);
-  sign(front,0,1.48,.051,2.17,1.02,["CONTENTS: SHOPPING CART","QUANTITY: 1","ASSEMBLY REQUIRED"],"#ffe3ad");
-  for (let i=0;i<22;i++) box(front,ink,.61+i*.028,.46,.032,.007+(i%3)*.006,.32,.009);
-  const film = box(parent,0xcceeff,0,1.36,-.77,1.35,.38,.046,.023);
-  film.material.transparent = true;
-  film.material.opacity = .74;
-  const arch = group(parent,0,0,.08);
-  sign(arch,0,3.35,0,5.7,.64,["EMPLOYEE ORIENTATION"]);
-  sign(arch,0,2.74,.01,4.8,.48,["CHAMPIONSHIP  /  REGISTERED"],"#56ffe0");
-  for (const s of [-1,1]) {
-    box(arch,amber,s*2.55,1.6,0,.16,3.2,.14);
-    box(arch,ink,s*2.55,.25,0,.73,.5,.6,.04);
-  }
-  const confetti = group(parent);
-  for (let i=0;i<82;i++) {
-    box(confetti,[amber,teal,0xff3986,cream][i%4],0,0,0,.071,.134,.015,0,true);
-  }
-  return { carton, front, flaps, film, arch, confetti };
+  return { p };
 }
 
 function exhibits(parent, { box, sign, disk, shape }) {
@@ -140,16 +103,14 @@ function exhibits(parent, { box, sign, disk, shape }) {
   return { fruit, folder };
 }
 
-// The truck reverses into receiving before dawn. The same vehicle takes
-// the team to both away fixtures, with street lights moving past its windows.
-function street(parent, { box, disk, sign }, opening) {
+function street(parent, { box, disk, sign }) {
   const road = group(parent);
   road.position.x = 80;
   const truck = group(road);
   box(road,0x292439,0,-.13,0,54,.25,16);
   const skyline = group(road);
   const lamps = group(road);
-  const dawn = opening ? 0xffad61 : 0xe381fe;
+  const dawn = 0xe381fe;
   disk(road,dawn,-5.6,4.8,-7.8,2.33,.12,true);
   for (let i=-9;i<=9;i++) {
     const h = 2.1+Math.abs(Math.sin(i*2.3))*3.41;
@@ -164,11 +125,6 @@ function street(parent, { box, disk, sign }, opening) {
       box(lamps,ink,x+.51,4.32,-2.39,1.07,.134,.38);
       box(lamps,cream,x+.7,4.21,-2.29,.61,.089,.39,0,true);
     }
-  }
-  if (opening) {
-    box(road,ink,-7.88,2.96,-1.34,7,5.98,5.1);
-    sign(road,-6.23,3.97,1.25,3.4,.67,["RECEIVING   /   01"]);
-    for (let i=0;i<4;i++) box(road,amber,-4.5,.29+i*.49,1.29,.21,.23,.08,0,true);
   }
   box(truck,ink,0,.7,0,5.92,.38,1.82,.081);
   box(truck,0xe1c39c,-.91,1.98,0,4.27,2.39,2.11,.12);
@@ -201,10 +157,9 @@ function street(parent, { box, disk, sign }, opening) {
 
 function dock(parent, kit, scene, levelId) {
   const { box, disk, sign } = kit;
-  const openings = scene === "opening";
   const rave = scene === "travel" && levelId === "classicRecord";
   const roof = scene === "travel" && levelId === "rooftop";
-  const boss = !openings && scene !== "travel";
+  const boss = scene !== "travel";
   const accent = rave ? 0xfc44ff : roof ? 0x9fc2ff : boss ? 0x57ffb4 : amber;
   const stage = group(parent);
   box(stage,0x38364c,0,-.11,0,60,.22,50);
@@ -264,14 +219,13 @@ function dock(parent, kit, scene, levelId) {
 
 export function createCupDock(scene, levelId) {
   const root = new T.Group();
-  const kit = makeKit();
+  const kit = makeCupStageKit();
   const bay = dock(root,kit,scene,levelId);
   const actor = attendant(root,kit);
-  const props = scene === "opening" ? delivery(root,kit) : null;
-  const streetView = props || (scene === "travel" && levelId !== "backrooms") ? street(root,kit,!!props) : null;
+  const streetView = scene === "travel" && levelId !== "backrooms" ? street(root,kit) : null;
   const evidence = scene === "victory" ? exhibits(root,kit) : null;
   return {
-    root, ...bay, ...actor, props, evidence, streetView,
+    root, ...bay, ...actor, evidence, streetView,
     dispose() {
       const resources = new Set();
       root.traverse(obj => {

@@ -3,6 +3,7 @@ import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { buildCupFreightElevator } from "../levels/cupFreightElevator.js";
 import { sampleElevatorState } from "./cupElevatorShots.js";
+import { createOpeningStage } from "../levels/cupOpening.js";
 import { createCupDock } from "../levels/cupDock.js";
 import { createGaryArmor, createGaryTransporter } from "../modes/garyVisuals.js";
 import { createCupActor, replacesCargo } from "../carts/cupCast.js";
@@ -121,8 +122,9 @@ export function createCupSceneView(canvas, scene, context) {
   const { levelId, reducedMotion, steady, flashes } = context;
   const boss = scene !== "opening" && scene !== "travel";
   const temperature = scene === "refrigeration";
-  const stage = createCupDock(scene, levelId);
-  world.add(stage.root);
+  const opening = scene === "opening" ? createOpeningStage(canvas, context) : null;
+  const stage = opening ? null : createCupDock(scene, levelId);
+  world.add((opening ?? stage).root);
   const elevator = scene === "travel" && levelId === "rooftop" && !context.retry
     ? buildCupFreightElevator({ reducedMotion: steady }) : null;
   if (elevator) world.add(elevator.root);
@@ -147,21 +149,23 @@ export function createCupSceneView(canvas, scene, context) {
   fill.position.set(4,2,1);
   world.add(key,rim,fill,new T.HemisphereLight(0xbfdcff,0x704b61,.91));
   const spot = softSpot();
-  const contact = new T.Mesh(new T.PlaneGeometry(2.87,1.8),
-    new T.MeshBasicMaterial({ map:spot, color:0x10081a, transparent:true, opacity:.82, depthWrite:false }));
-  contact.rotation.x = -PI/2;
-  contact.position.y = .023;
-  stage.p.add(contact);
-  if (stage.streetView) {
-    const underTruck = contact.clone();
-    underTruck.scale.set(3.14,1.77,1);
-    stage.streetView.truck.add(underTruck);
-  }
   let fruitShadow;
-  if (stage.evidence) {
-    fruitShadow = contact.clone();
-    fruitShadow.scale.set(.54,.35,1);
-    stage.evidence.fruit.add(fruitShadow);
+  if (stage) {
+    const contact = new T.Mesh(new T.PlaneGeometry(2.87,1.8),
+      new T.MeshBasicMaterial({ map:spot, color:0x10081a, transparent:true, opacity:.82, depthWrite:false }));
+    contact.rotation.x = -PI/2;
+    contact.position.y = .023;
+    stage.p.add(contact);
+    if (stage.streetView) {
+      const underTruck = contact.clone();
+      underTruck.scale.set(3.14,1.77,1);
+      stage.streetView.truck.add(underTruck);
+    }
+    if (stage.evidence) {
+      fruitShadow = contact.clone();
+      fruitShadow.scale.set(.54,.35,1);
+      stage.evidence.fruit.add(fruitShadow);
+    }
   }
   const steam = [];
   if (temperature) {
@@ -175,7 +179,7 @@ export function createCupSceneView(canvas, scene, context) {
 
   let width = 0, height = 0, finished = false, time = 0;
   const cast = {}, outfits = looks(context.imitation);
-  const ids = boss ? ["gary"] : scene === "opening" ? ["player","karen","kevin"] : ["player","wayne","karen","kevin"];
+  const ids = boss ? ["gary"] : scene === "opening" ? ["player"] : ["player","wayne","karen","kevin"];
   const ready = Promise.all(ids.map(async id => {
     const look = outfits[id];
     const cart = await loadPreviewCartGltf("rave",look.sunglassesStyle);
@@ -205,10 +209,16 @@ export function createCupSceneView(canvas, scene, context) {
     time += dt;
     const q = steady ? .42 : smooth(t,0,shot.duration);
     const { player, karen, kevin, wayne, gary } = cast;
-    const { p, tool, door, props, evidence, bay, streetView } = stage;
+    if (opening) {
+      player.hub.visible = false;
+      if (opening.render(shot,t,q,player,frame,{world,key,rim,fill})) return;
+      player.update(dt,time,shot,t);
+      renderer.render(world,camera);
+      return;
+    }
+    const { p, door, evidence, bay, streetView } = stage;
     const { id } = shot;
     p.visible = true;
-    tool.visible = false;
     bay.position.z = -2.5;
     door.position.y = 4.81;
     for (const name of ids) cast[name].hub.visible = false;
@@ -256,66 +266,11 @@ export function createCupSceneView(canvas, scene, context) {
       camera.updateProjectionMatrix();
     } else if (id === "dispatch") {
       const progress = reducedMotion ? .5 : t / shot.duration;
-      streetView.truck.position.x = props ? 2.4-3.22*smooth(progress,0,1) : -1.59+3.12*progress;
-      streetView.lamps.position.x = props ? 0 : 4-8*progress;
-      streetView.skyline.position.x = props ? 0 : 1.18-2.36*progress;
+      streetView.truck.position.x = -1.59+3.12*progress;
+      streetView.lamps.position.x = 4-8*progress;
+      streetView.skyline.position.x = 1.18-2.36*progress;
       for (const hub of streetView.wheels) hub.rotation.z = (streetView.lamps.position.x - streetView.truck.position.x) / .52;
       frame(83.2+q,1.46,9.57,80.6-.46*q,1.93,0);
-    } else if (props) {
-      const { carton, front, flaps, film, arch, confetti } = props;
-      const unpack = id === "delivery" ? 0 : id === "assembly" ? smooth(t,.04,.91) : 1;
-      const registered = !["delivery","assembly","repair","badge"].includes(id);
-      carton.visible = !registered && id !== "badge";
-      carton.position.z = id === "delivery" ? -4.95 + 3.1*smooth(t,1,2.1) : -1.85;
-      front.rotation.x = unpack * PI*.497;
-      flaps.forEach((side,i) => { side.rotation.z = unpack*(i===0 ? 1 : -1)*PI*.497; });
-      arch.visible = registered;
-      arch.children[1].visible = id !== "orientation" || t > 1.12;
-      confetti.visible = registered && flashes && id === "orientation" && t >= 1.12;
-      if (confetti.visible) confetti.children.forEach((piece,i) => {
-        const a = t-1.12;
-        piece.position.set((i%2 ? 1 : -1)*(2.45-a*(1+i%13*.22)),2.4+a*(3.3+i%17*.2)-6*a*a,(i%16)*.21);
-        piece.rotation.set(i+a*8,a*7+i,i*1.5);
-      });
-      const peel = smooth(t,1.48,2.2);
-      film.visible = id === "assembly" && peel < 1;
-      film.rotation.z = peel*.48;
-      film.position.set(peel*1.22,1.36+peel*1.4,-.77+peel*.54);
-      const fit = id === "assembly" ? smooth(t,.71,1.47) : 1;
-      for (const [i,pivot] of (player.cart.userData.cartVisual?.forkPivots || []).entries()) {
-        pivot.scale.setScalar(Math.max(.001,Math.min(1,fit*1.8-i*.26)));
-      }
-      if (id === "delivery") {
-        bay.position.z = -4.4+smooth(t,0,.83)*1.9;
-        door.position.y = smooth(t,.54,1.25)*4.81;
-        p.position.set(-4.8+smooth(t,.4,2.76)*2.75,0,-.3);
-        frame(2.34-2*q,2.25-q*.63,7.26-q*4,0,1.39,-1.5+1.1*q);
-      } else if (id === "assembly" || id === "repair") {
-        player.pose(0,-1.85,0,.82,id === "repair" ? "rematch" : "idle");
-        player.hub.position.y = .24*(1-fit);
-        p.position.set(id === "repair" ? -2.32 : -3.16+smooth(t,.62,2.1)*.84,0,-1.21);
-        tool.visible = id === "repair";
-        tool.rotation.z = .38 - .7 * Math.sin(PI*smooth(t,.61,1.45));
-        if (id === "repair") frame(-1.37,.93,1.74,-1.08,.55,-1.17);
-        else frame(1.8-q*.65,2.06,3.68-q*.8,-.47,1.12,-1.92);
-      } else if (id === "badge") {
-        const snap = smooth(t,.23,.68);
-        player.pose(0,.23,0,.82);
-        const tag = player.cart.getObjectByName("EmployeeBadge");
-        if (tag) tag.position.z = 1.31+.84*(1-snap);
-        p.position.set(-1.36,0,-1.81);
-        frame(-1.07+.34*q,1.86,-3.42,0,1.7,-.84);
-      } else {
-        const push = id === "orientation" ? smooth(t,0,1.88) : 1;
-        p.position.set(-.17+smooth(t,1.2,2.5)*4.35,0,-2.45);
-        player.pose(0,-1.06+push*2.37,id==="objection" ? -.5 : id==="rival" ? .54 : -.12,.76,
-          id === "orientation" && t > 1.12 ? "win" : "idle",push < 1 ? 1.4 : 0);
-        karen.pose(-2.31,1.48,.49,.89,"rematch");
-        kevin.pose(2.31,1.48,-.41,.89,"win");
-        if (id === "orientation") frame(.62,1.82,8.64-.68*q,0,1.52,.16);
-        else if (id === "objection") frame(.48,1.87,5.87,-1.41,1.35,1.41);
-        else frame(-.23,1.71,5.88,1.36,1.32,1.41);
-      }
     } else if (scene === "travel") {
       const arrival = id === "arrival";
       const drive = smooth(t,arrival ? .22 : .63,shot.duration);
@@ -384,15 +339,16 @@ export function createCupSceneView(canvas, scene, context) {
 
   return {
     ready,render,
+    pause: opening?.pause,
     dispose() {
       finished = true;
       for (const actor of Object.values(cast)) actor.dispose();
       steam[0]?.material.dispose();
       spot.dispose();
       env.dispose();
-      if (stage.p.parent !== stage.root) stage.root.add(stage.p);
+      if (!opening && stage.p.parent !== stage.root) stage.root.add(stage.p);
       elevator?.dispose();
-      stage.dispose();
+      (opening ?? stage).dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

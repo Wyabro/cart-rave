@@ -4,6 +4,15 @@
 
 **Picture.** Shoot the supermarket in-engine with the player's current cart. Only the corporate film is pre-rendered. Its 4:3 picture fills the height of the screen with black bars at the sides. Keep the player's name, custom parts and registration outside the tape.
 
+## First playable cut
+
+Open Solo → Shift Cups on a fresh browser profile. The existing save flag controls the opening. A completed or skipped opening goes straight to the break room on later visits. The local preview files are `.diag-captures/Cart-Clash-Opening.mp4` and `.diag-captures/Cart-Clash-Training-VHS.mp4`. The review export uses Wyatt as the sample name. It omits the skip control.
+
+- [The opening stage](../../src/levels/cupOpening.js) uses the current menu cart and prints the menu name. A gloved customer pulls the cart away. The cart registers without input. The current cut goes directly from the cassette to the tape and uses the trophy still on the monitor. The walkout, terminal reflection and voices through the break room door remain screenplay ideas. Scene 2 is separate.
+- [The shot list](../../src/ui/cupShots.js) plays 20 seconds of tape, pauses for the review, then plays the last seven seconds. The game plays narration, music and effects separately. The MP4 in the game has no sound track. Each shot has a clean still for reduced motion or a failed video decode.
+- Run `node scripts/render-orientation.mjs` with Chrome and FFmpeg to regenerate the tape and five cards. Run `node scripts/render-orientation-score.mjs` with FFmpeg to regenerate the score. Replace the three temporary [narrator takes](produce-problems-audio.md) in `public/sounds/cup` before release. Leave 0.27 seconds after each take to keep the picture timing.
+- Codex self-review used Chrome at 1280 × 720 and a muted, reduced-motion 844 × 390 window. Check the edit and sound on the target desktop with Wyatt. Independent review remains open.
+
 ## 00:00–00:15 · Front entrance · Sunset
 
 **00:00–00:05.** Camera at wheel height inside the automatic doors. A customer walks out. The doors part. A stripe of warm light travels across the floor and up the player's basket. The front wheels turn toward it.
