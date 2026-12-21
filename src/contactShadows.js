@@ -1,8 +1,7 @@
 // contactShadows.js — lightweight blob contact shadows (no shadow maps)
 //
-// Technique: shared radial-gradient texture on horizontal PlaneGeometry quads
-// (MeshBasicMaterial, depthWrite off, depthTest off so sloped floor chamfers do not
-// clip the blob into a half-circle). The center stays black; a very soft cool outer
+// Technique: shared radial-gradient texture on flat PlaneGeometry quads
+// (MeshBasicMaterial, depthWrite off, depthTest on). The center stays black; a very soft cool outer
 // tint preserves the grounding read on the near-black Classic and Sundial floors.
 // Shadows are hidden over open holes and pit voids.
 //
@@ -30,6 +29,8 @@ let sharedBlobTexture = null;
 /** @type {ContactShadowHazards | null} */
 let shadowHazards = null;
 
+const _up = new THREE.Vector3(0, 1, 0);
+const _tilt = new THREE.Quaternion();
 const _euler = new THREE.Euler();
 const _sampleScratch = { x: 0, z: 0 };
 
@@ -379,9 +380,8 @@ export function updateCartContactShadow(shadowMesh, pose) {
 
   const cfg = shadowCfg();
   const cart = cfg.cart;
-  const surfaceBaseY = typeof shadowHazards?.sampleFloorY === "function"
-    ? shadowHazards.sampleFloorY(pose.x, pose.z)
-    : cfg.floorY;
+  const contact = shadowMesh.userData?.sampleContact?.(pose.x, pose.z, cfg.floorY + pose.heightAboveFloor);
+  const surfaceBaseY = contact?.point.y ?? shadowHazards?.sampleFloorY?.(pose.x, pose.z) ?? cfg.floorY;
   const floorY = surfaceBaseY + cfg.floorEpsilon;
   const bodyY = cfg.floorY + pose.heightAboveFloor;
   const height = Math.max(0, bodyY - surfaceBaseY);
@@ -411,7 +411,9 @@ export function updateCartContactShadow(shadowMesh, pose) {
   // * The footprint is a true circle (footprintRadiusX === footprintRadiusZ), so the visible
   // * effect of this line is only that the blob stops tilting — it adds no directional bias,
   // * no ellipse and no height shrink, and does not reopen the Run-6 ruling above.
-  shadowMesh.rotation.z = pose.yaw;
+  shadowMesh.rotation.set(-Math.PI / 2, 0, pose.yaw);
+  // Align the flat circle with a ramp without tilting it as the cart steers.
+  if (contact) shadowMesh.quaternion.premultiply(_tilt.setFromUnitVectors(_up, contact.normal));
   shadowMesh.scale.set(rx, rz, 1);
   // @ts-expect-error THREE duck-typing suppress
   shadowMesh.material.opacity = cart.opacity * fade * solidFrac;
