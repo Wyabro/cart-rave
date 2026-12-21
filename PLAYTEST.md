@@ -327,7 +327,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 **Full chapter session.** Use the [first playable chapter](docs/planning/shift-cups-work.md#first-playable-chapter). Keep a clean profile and a copy of an existing save. Record the build, controller, difficulty, schedule, retries, chapter time and pauses.
 
-1. Watch Cart #128 arrive. Use only the controller to reach the schedule, locker, punch clock and locked arcade machine. Try free drive, topple the trophies and return to menu controls. Confirm awards return on reentry.
+1. Check the player’s menu name on arrival. Use only the controller to reach the schedule, locker, punch clock and locked arcade machine. Try free drive, topple the trophies and return to menu controls. Confirm awards return on reentry.
 2. Play five matches with Karen, Kevin and Wayne. Check three home matches, two trips and all three modes. Watch one trip, skip another during loading and check for black frames, repeated intros, lost input and sound cuts.
 3. Finish outside the top two. Replay one match. Check all four standings, rival reactions and the 10/7/4/1 table. Change difficulty and restart the game. Confirm no lost progress or duplicate rewards.
 4. Read Gary’s warnings with sound off and reduced flashes. Return a banana. Quit in phase 2 or 3. Continue and win. Check that the no-retry stamp stays locked. Restart at phase 1 and win in one fight. Send Gary over the edge with his own banana for the second stamp.
@@ -362,7 +362,7 @@ Use the packaged game or a local browser with `?devUnlocks=off`. Open Customize 
 **Future session with spoilers.** Use [CAMP-06 through CAMP-09](docs/planning/shift-cups-work.md#finish-the-campaign) when available. Record the profile state before and after each test. Use separate saves to test both orders.
 
 1. Play each local rival and boss. Compare attack warnings, difficulty, voice timing, camera comfort and all six travel sequences. Check the break room over time. Keep the last profile redacted until discovery.
-2. Finish the championship with 23 stamps. Earn one more on a revisit. Separately finish with at least 24. Confirm both paths reach the secret encounter. Skip, lose, resume and finish the final Classic duel. Watch the return and second credits.
+2. Finish the championship below and above the old 24-stamp threshold. Verify Derg always follows the Auditor. Skip, lose, resume and finish the final Classic duel. Check the coffee, gate, beach, resignation denial and post-credits sip. Confirm silent acting works with audio muted and every spoken cinematic variant has subtitles.
 3. Test 29 stamps with victory, 30 without victory and both prerequisites together. Verify the final cart, completion title and persistent rewards. Check that every character is attainable on Part-Time.
 4. Enter Endless Shift. Check a fifth-round boss, warning removal, save and resume, third strike and termination letter. Review recorded evidence for round 100. Verify the campaign save survived.
 5. Test the Directory and playable looks in a full lobby. Try four Garys, paired reactions, late join and rematch. Verify readable player identity, normal handling, no boss powers and no delay to Ready.

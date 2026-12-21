@@ -6,6 +6,12 @@
 
 ## Orientation
 
+**Current opening.** Use [Another Day at Work](shift-cups-story.md#opening). The existing employee chooses to register after receiving a recycling notice. Show the brochure, training film and receipt. Meet Karen and Kevin in the break room.
+
+### Earlier assembly pitch
+
+The following first-day sequence and profile are retained for visual ideas only. The accidental registration and new-cart premise are retired.
+
 Before sunrise, a truck backs up to a supermarket loading dock. One cardboard box sits inside.
 
 ~~~text
@@ -32,10 +38,12 @@ The cart rolls through **EMPLOYEE ORIENTATION** and accidentally registers for t
 
 ## Scene rules
 
+Apply the [cinematic and animation rules](shift-cups-story.md#cinematics-and-animation). Use the customized in-engine cart, mechanical acting first and no cart limbs. Pre-render standalone corporate films.
+
 1. Stage an opening, recurring rival moments, arrivals, boss confrontations, phase changes, defeats and endings. Make every cinematic skippable. Shorten repeated sequences. Never make a loss force a long scene or rewatch.
 2. Let events change the next scene. Track who beat whom, knockouts, repeat attempts, close results, stolen leads and boss losses. Use stable rival identities. Keep emotional history when a replay changes the scoreboard. Distinguish a deliberate replay from duplicate delivery of the same result.
 3. Show consequences. Karen adds a page for each player knockout against her. Kevin starts imitating the player. Gary mourns his fruit. Bosses move from arrogant to bewildered to concerned. Give former local rivals audience reactions in the last championship that reflect past encounters.
-4. Keep dialogue short and let physical acting carry text-only scenes. Use real cart poses, wheels, lighting, focus and deliberate pauses. Respect Steady Camera, reduced motion and flash controls. Avoid abrupt audio changes during skips. Give essential instructions visually.
+4. Keep dialogue short and let physical acting carry silent scenes. Use real cart poses, wheels, lighting, focus and deliberate pauses. Respect Steady Camera, reduced motion and flash controls. Avoid abrupt audio changes during skips. Give essential instructions visually.
 5. Use one destination and outcome for watching or skipping a scene. Keep the race result, unlocks, checkpoint, next arena and input focus identical. A skip must never start two rounds, grant a second reward or leave the camera on a departed cart.
 
 ## Chapter 1 staging proposals
@@ -80,7 +88,7 @@ Use travel time to prepare the next level when possible. Measure first loads and
 
 ## Operation Cart Recovery
 
-The player slowly suspects an enormous corporate conspiracy. Derg is in plain sight. He sweeps, maintains carts, eats lunch, checks his watch and handles every transfer without thanks. Use the [break room window](shift-cups.md#employee-break-room), his red paint, the squeak and four notes. Avoid names in chapter previews, achievement descriptions, subtitles and the Directory before discovery. Ethel knows. Let her refuse to elaborate.
+Use these clues as optional misdirection. Karen separately uncovers the rigged tournament and neglected policy. Derg is in plain sight. He sweeps, maintains carts, eats lunch, checks his watch and handles every transfer without thanks. Use the [break room window](shift-cups.md#employee-break-room), his red paint, the squeak and four notes. Avoid names in chapter previews, achievement descriptions, subtitles and the Directory before discovery. Ethel knows. Let her refuse to elaborate.
 
 | Chapter | Evidence the player sees | What it means |
 |---|---|---|
@@ -92,6 +100,12 @@ The player slowly suspects an enormous corporate conspiracy. Derg is in plain si
 | 6 | The Auditor takes orders and admits someone outranks him. Ethel has an old photograph. | One employee still has to close the lot. |
 
 ## Championship ending
+
+**Current sequence.** [The uprising](shift-cups-story.md#6--terms-and-conditions-apply) leads directly to [Closing Time](shift-cups-story.md#closing-time) at any stamp count. Continue to [Sundial Station](shift-cups-story.md#out-of-office), credits and [the final sip](shift-cups-story.md#after-the-credits).
+
+### Retired stamp gate
+
+Historical pitch only. Do not implement these two routes. The 30-stamp collectible rule still applies.
 
 Defeat The Auditor. Award the championship trophy. Give Karen and Kevin their moments, show returning rivals and play the main credits. This is a satisfying ending on its own. Open Endless Shift. Keep access to earlier matches and challenges.
 
@@ -111,6 +125,10 @@ MASTERY STAMPS     18/24
 **At 24 or more.** If already qualified, flow directly from the championship ending to the printer. Otherwise trigger it when the player later qualifies. An early 24th stamp alone cannot bypass The Auditor. Test return after quitting before the reveal, before the fight and after a win. Allow a later retry.
 
 ## Closing Time
+
+**Current staging.** Derg operates the pusher. Keep the fight mandatory. Use the [coffee, resignation and gate scene](shift-cups-story.md#closing-time). The old reveal below offers alternate motor, rain, music and wheel-repair cues.
+
+### Earlier pusher reveal
 
 A receipt printer interrupts the credits or the quiet return from the last required challenge. Cut the music.
 
@@ -172,7 +190,7 @@ Afterward Derg sometimes joins the player for a quiet sandwich. [Award his playa
 
 The local Chapter 1 build uses [19 temporary takes and three music briefs](produce-problems-audio.md). Keep the same line IDs when Wyatt replaces the voices. The final score and performances remain open.
 
-**Partial voice acting.** Prioritize introductions, major cinematic exchanges, insults, reactions and boss encounters. Use text and expressions for secondary conversations. The player has no spoken lines. Keep all voiced dialogue readable with audio off.
+**Full cinematic voice acting.** Record every spoken cinematic line and result variant. Use the [approved vocal directions](shift-cups-story.md#cast-and-voices). Subtitle all dialogue. Keep the player silent. Use physical comedy for most break room routines. Keep announcements sparse and optional.
 
 1. Codex groups scripts by character. Give each take a permanent line ID, scene and trigger, exact subtitle, direction, target timing and pronunciation notes. Track whether it is temporary or final.
 2. Codex supplies temporary lines for timing and playtests. Use replaceable recordings. A revised delivery should keep the same ID if the cue has the same meaning.
@@ -204,4 +222,4 @@ Use existing music where it fits and temporary tracks for development. Wyatt mak
 | The Auditor | Industrial percussion, distorted checkout sounds and ominous strings. |
 | Derg | A lonely four-note acoustic theme grows into the largest orchestral arrangement in the game. |
 
-Plant those same four notes in the attendant’s whistling, supermarket speakers and quiet background shots. Let the first orchestral phrase at the reveal make the connection. Drop the score for the final duel. Bring back the solo guitar when he clocks out.
+Plant those same four notes in the attendant’s whistling, supermarket speakers and quiet background shots. Let the first orchestral phrase at the reveal make the connection. Drop the score for the final duel. Bring back the solo guitar when he quits and opens the gate.

@@ -4,6 +4,8 @@
 
 **Art and writing brief.** Eight regular rivals and seven bosses. [The player](shift-cups-production.md#orientation) is separate from the 15 collectible characters. Use the names and relationships here throughout the campaign. Dialogue is draft performance copy. Preserve the setups and payoffs when testing variants.
 
+Use the [approved voices and character arcs](shift-cups-story.md#cast-and-voices) alongside these visual and gameplay notes. [Temporary Kevin](shift-cups-story.md#5--mandatory-fun) is a story role. His race slot and rewards still need review.
+
 ## What the player sees
 
 - A shopping cart should read clearly at driving distance, even in silhouette. Give each character a basket, wheels, handle, glasses or visor, distinct cargo and a readable pose. Use worn materials, recognizable retail props and the [shared palette](../reference/art-direction.md). Color descriptions below guide finishes and trim. Keep player identification clear.
@@ -18,7 +20,7 @@
 
 Expensive burgundy basket with gold trim and oversized designer cat-eye glasses. Keep the coffee and complaint binder. A red ticket dispenser sits at the front of the basket. Karen has her own queue. Wyatt removed the hairpiece after the first model review. Karen lowers her glasses slowly after a knockout. In the lobby she flips through the binder with increasing force.
 
-Document every time the player knocks her out. Her binder grows throughout the championship. Written complaints appear in the break room. She objects to the player’s accidental entry and complains about seating on the truck. She can meet her match in The Auditor’s paperwork.
+Document every time the player knocks her out. Her binder grows throughout the championship. Written complaints appear in the break room. She objects to the player’s registration and complains about seating on the truck. She can meet her match in The Auditor’s paperwork.
 
 > “I have documented everything.”
 
@@ -28,7 +30,7 @@ Document every time the player knocks her out. Her binder grows throughout the c
 
 Begin with cheap racing decals, mirrored sports sunglasses, headphones, excessive sponsor stickers, energy drinks, trophies and merchandise. He practices posing for cameras that do not exist. He bought the only DJ Steve shirt ever sold.
 
-As the player beats him, Kevin copies their paint, pattern, sunglasses, basket and eventually facial expressions. By Chapter 6 he can look almost identical. Preserve readable player identification. He accuses the player of copying him. Let two lobby Kevins get stuck copying each other until the player moves on.
+As the player beats him, Kevin copies their paint, pattern, sunglasses, basket and eventually facial expressions. By the Sundial mix-up the resemblance must read even if the player has earned no imitation upgrades. Keep story staging separate from saved rewards. Preserve readable player identification. He accuses the player of copying him. Let two lobby Kevins get stuck copying each other until the player moves on.
 
 > “We have completely different styles.”
 
@@ -192,7 +194,7 @@ Play a checkout beep with a bass drop. Cut to Kevin in the only shirt Steve has 
 
 *Extreme Couponing Grandmaster.* She is 87, has never paid full price and has shopped here since opening day. She alone knows who Derg really is. The Auditor considers her an existential threat.
 
-**Pink.** Glossy bubblegum pink with dark pink roses, pearl-white trim, pristine whitewall tires, pink hubs and gold fittings. Rose-tinted gold bifocals on a pearl chain, knitted handle cover, folded little blanket, sorted coupons and a pink handbag with a mysterious key. Hide a photo of Ethel and a younger Derg with spotless red paint inside. Avoid revealing his identity early.
+**Pink.** Glossy bubblegum pink with dark pink roses, pearl-white trim, pristine whitewall tires, pink hubs and gold fittings. Rose-tinted gold bifocals on a pearl chain, knitted handle cover, folded little blanket, sorted coupons and a pink handbag with a mysterious key. Hide a photo of Ethel and a younger Derg beside a spotless red pusher inside. Avoid revealing his identity early.
 
 She smiles sweetly. Her glasses reflect the light and conceal her eyes as combat begins. She anticipates movement, saves boost and punishes every mistake. Make her the hardest regular rival. In the lobby she sorts coupons and checks the time.
 
@@ -222,9 +224,9 @@ Open with classical music and a peaceful close-up of her coupons. Pull back to r
 
 ### Derg
 
-*Part-Time Cart Attendant · Employee ID #0001.* The first cart the player meets and the last opponent. Gary stops mid-sentence when Derg passes. The Auditor accepts his paperwork. DJ Price Drop lowers the volume. Derg has no interest in any of this.
+*Part-Time Cart Attendant · Employee ID #0001.* The human operator of the red pusher and the mandatory final opponent. Gary stops mid-sentence when Derg passes. The Auditor accepts his paperwork. DJ Price Drop lowers the volume. Derg has no interest in any of this.
 
-**Red.** A tiny, battered electric cart pusher. Faded industrial red, black rubber, chipped corners, worn silver, orange safety vest over the handle. One working headlight, one squeaky replacement wheel, a cracked analog watch, dented **DERG — 0001** badge and a small lunchbox under a bungee cord. Exhausted eyes. Minimal expression. The quietest design gets the hardest fight.
+**Red equipment and playable reward.** A tiny, battered electric cart pusher. Faded industrial red, black rubber, chipped corners, worn silver, orange safety vest over the handle. One working headlight, one squeaky replacement wheel, a cracked analog watch, dented **DERG — 0001** badge and a small lunchbox under a bungee cord. Exhausted eyes. Minimal expression. The quietest design gets the hardest fight.
 
 | Phase | Staging and play |
 |---|---|
@@ -233,4 +235,4 @@ Open with classical music and a peaceful close-up of her coupons. Pull back to r
 | 3 · Unauthorized Overtime | Derg drops the train. The little pusher becomes absurdly fast. |
 | 4 · One Last Cart | Shut down the remaining equipment. Fold the vest, check the watch and fix the player’s squeak. Play an ordinary one-on-one Classic match. No special powers. Make his driving the threat. |
 
-Keep the last duel about timing and skill. Derg gets smaller as the fight escalates. His one-word cue and the voluntary return complete [the opening scene](shift-cups-production.md#closing-time).
+Keep the last duel about timing and skill. The equipment gets smaller as the fight escalates. After the duel, [the player offers coffee and Derg opens the gate](shift-cups-story.md#closing-time).

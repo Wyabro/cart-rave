@@ -79,7 +79,7 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 
 ### Solo campaign queue
 
-**CAMP-00 · Design recorded.** [26 decisions](docs/planning/shift-cups.md) · [Cast](docs/planning/shift-cups-cast.md) · [Story and sound](docs/planning/shift-cups-production.md) · [Work order](docs/planning/shift-cups-work.md) · [Playtest H](PLAYTEST.md#h--shift-cups). [Documentation checks](docs/planning/tasks-archive.md#solo-campaign-planning) passed. The local build reaches Gary’s defeat. Keep the release order above.
+**CAMP-00 · Review.** Codex recorded the [story and joke reference](docs/planning/shift-cups-story.md), aligned the four campaign guides, roadmap and playtest checks. Documentation self-review passed for links, six chapters and 18 continuity checks. Independent review open. Next with Wyatt, develop the local rivals, then script Chapter 1. [26 decisions](docs/planning/shift-cups.md) · [Cast](docs/planning/shift-cups-cast.md) · [Story and sound](docs/planning/shift-cups-production.md) · [Work order](docs/planning/shift-cups-work.md) · [Playtest H](PLAYTEST.md#h--shift-cups). [Documentation checks](docs/planning/tasks-archive.md#solo-campaign-planning) passed. The local build reaches Gary’s defeat. Keep the release order above.
 
 | ID | Owner | Deliverable |
 |---|---|---|
@@ -90,7 +90,7 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 | [CAMP-05](docs/planning/shift-cups-work.md#camp-05) | Codex + Wyatt | Use [After Hours](docs/planning/shift-cups-production.md#after-hours) as the direction reference. Check skips and replace [temporary audio](docs/planning/produce-problems-audio.md). |
 | [CUSTOM-01](docs/planning/shift-cups-work.md#custom-01) | Codex + Wyatt | Check the foil, basket placement, matching colors, controller input, Friends spills, the staff board, the time card and Kevin’s film. |
 | [CAMP-06](docs/planning/shift-cups-work.md#camp-06) | Codex | Chapters 2–6 with local rivals, boss encounters and clues. |
-| [CAMP-07](docs/planning/shift-cups-work.md#camp-07) | Codex | Two ending paths, secret encounter and credits. |
+| [CAMP-07](docs/planning/shift-cups-work.md#camp-07) | Codex | Required parking lot finale, beach epilogue, credits and Dennis’s final sip. |
 | [CAMP-08](docs/planning/shift-cups-work.md#camp-08) | Codex | Mastery, final grants and Endless Shift. |
 | [CAMP-09](docs/planning/shift-cups-work.md#camp-09) | Codex + Wyatt | Integrated playtests, saves, balance, performance and final asset checks. |
 

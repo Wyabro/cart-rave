@@ -4,9 +4,11 @@
 
 Start with [the work order](shift-cups-work.md) for the next build. Use [the cast](shift-cups-cast.md) for art, animation, combat and character lines. Use [story and production](shift-cups-production.md) for scripts, travel, audio and the reveal. See [current code and saves](../../src/progression/README.md).
 
-A new shopping cart accidentally enters a deadly serious retail championship. The player learns to drive, makes enemies, wins a trophy and uncovers a corporate conspiracy. The cart attendant wants to go home.
+A shopping cart enters the championship to avoid recycling. The promised freedom is impossible under an obsolete policy. The competitors have to change the rules together.
 
 ## Current story direction
+
+Start with the [writing reference](shift-cups-story.md) for the complete workshop, voice directions, six chapter outlines, jokes, ending and open decisions. Its story choices supersede older pitches.
 
 Use the current main menu name throughout the campaign. Keep the player silent. Corporate uses the tournament to distract carts from the threat of recycling. What happens to recycled carts remains a mystery. The nervous rookie becomes a deliberate troublemaker.
 
@@ -22,7 +24,7 @@ These are the design choices. The linked sections retain the pitches that led to
 |---|---|---|
 | 1 | Format | [Hybrid championship](#championship). Standings drive a character story. Keep players driving. |
 | 2 | Comedy | Treat ridiculous supermarket disputes like professional sports. Play every line straight. Gary is the test. |
-| 3 | Cinematics | [Skippable scenes](shift-cups-production.md#scene-rules) change with performance. Rivalries and grudges persist. |
+| 3 | Cinematics | [Skippable scenes](shift-cups-production.md#scene-rules) keep the plot fixed. Results change short reactions. |
 | 4 | Opponents | Regulars share standard rules and differ through tactics. [Bosses](shift-cups-cast.md) get unique bodies, abilities, arenas and phases. |
 | 5 | World | Six home chapters and a [mandatory final encounter](shift-cups-production.md#closing-time). Derg appears in the background from the start. |
 | 6 | Length | Five regular matches and one boss per chapter. Add optional mastery challenges. |
@@ -30,17 +32,17 @@ These are the design choices. The linked sections retain the pitches that led to
 | 8 | Stamps | Defeat the Auditor to face Derg. All 30 plus his defeat earns the cart. |
 | 9 | Standings | Award 10, 7, 4 and 1 points. Top two advance. Retry individual matches. |
 | 10 | Boss retries | Checkpoint each phase. Allow full restarts, clean-win challenges and dialogue that reflects losses. |
-| 11 | Roster | [Karen and Kevin](shift-cups-cast.md#traveling-rivals) travel with the player. A different local rival joins each chapter. |
+| 11 | Roster | [Karen and Kevin](shift-cups-cast.md#traveling-rivals) travel with the player. Temporary Kevin covers Kevin’s absence. Each chapter has a local rival. |
 | 12 | Locals | Wayne, Greg, Rusty, VERA-9, DJ Steve and Ethel. Only Ethel knows Derg’s secret. |
 | 13 | Models | Custom carts, expressive faces, moving props, suspension acting and individual animations. Keep recognizable cart bodies. |
 | 14 | Boss rewards | Earn individual cosmetics and complete playable looks. Special abilities and oversized bodies stay in campaign encounters. |
 | 15 | Rivals and collection | Give regular rivals the same treatment. Add an [Employee Directory and lobby interactions](#customize-and-the-employee-directory). Redact Derg. |
-| 16 | Voices | [Partial voice acting](shift-cups-production.md#voice-production). Temporary audio first. Wyatt records the final performances. |
+| 16 | Voices | [Full voice acting for spoken cinematic lines](shift-cups-production.md#voice-production). Temporary audio first. Wyatt records the final performances. |
 | 17 | Home | The [employee break room](#employee-break-room) evolves with progress. Derg sometimes passes the window. |
-| 18 | Navigation | Fast menu controls and optional free driving. Keep four useful objects, physical trophies and hidden jokes. |
+| 18 | Navigation | One permanent room with fast menu controls and optional free driving. Keep four useful objects, physical trophies and hidden jokes. |
 | 19 | Difficulty | [Part-Time, Full-Time, Overtime](#difficulty). Increase challenge through the campaign. Change between matches. |
 | 20 | Schedule | Three home and two away matches. Occasional themed events. Smooth [travel](shift-cups-production.md#travel-between-arenas). |
-| 21 | Story | [Six clues](shift-cups-production.md#operation-cart-recovery) suggest a conspiracy. Derg loads and unloads the carts. He needs one back. |
+| 21 | Story | The [red pusher clues](shift-cups-production.md#operation-cart-recovery) hide an ordinary job. Karen uncovers a real policy failure. |
 | 22 | Endings | Derg blocks the exit. The campaign ends on the beach at Sundial Station. |
 | 23 | Combat | [Different counters for each boss](shift-cups-cast.md#encounter-rules). Finish with a fair, extremely hard Classic duel against Derg. |
 | 24 | Player | [The player](shift-cups-production.md#orientation) is silent, expressive and customizable. Actions shape relationships. No dialogue choices. |
@@ -49,7 +51,7 @@ These are the design choices. The linked sections retain the pitches that led to
 
 ## Championship
 
-Each chapter starts a fresh four-cart table. Show the player, Karen, Kevin and the local rival after each regular match. Let standings change the next scene. Keep the same four identities on the road. The home boss has a separate encounter after qualification.
+Each chapter starts a fresh four-cart table. Show the four actual competitors after each regular match. Let standings change the next reaction. Keep four racers on the road. Resolve the [substitute slot](shift-cups-story.md#continuity-before-scripting) before scripting the handoff. The home boss has a separate encounter after qualification.
 
 | Chapter | Home arena | Local | Boss |
 |---|---|---|---|
@@ -74,7 +76,7 @@ Keep the six home arenas in this order. These travel reasons are writing proposa
 
 **Finale direction.** Derg blocks the parking lot exit as the mandatory last boss. The player helps him. He quits and lets the carts through. At Sundial Station everyone can finally relax. Match the beach view to the opening brochure. Derg’s resignation denial arrives while he is off duty. This direction supersedes the earlier optional ending and stamp gate for the encounter.
 
-The parking lot is a special encounter. It adds no public arena or multiplayer slot. The Last Checkout is also available in Solo and Friends. Its campaign encounter is separate. Test Arena cannot stand in for that chapter.
+The parking lot is a mandatory encounter. It adds no public arena or multiplayer slot. The Last Checkout is also available in Solo and Friends. Its campaign encounter is separate. Test Arena cannot stand in for that chapter.
 
 ### Qualification and attempts
 
@@ -235,6 +237,8 @@ Let the equipped characters trigger short interactions. Four Garys can straighte
 
 ## Employee break room
 
+Keep one layout throughout. Follow the [chapter changes and interactive comedy priorities](shift-cups-story.md#one-permanent-break-room).
+
 Default to fast mouse, keyboard and controller selection with a short camera move. Free driving is optional. The player can knock every trophy down, find secrets and return to menu controls. Reset loose objects on exit. Never remove an award. Provide only four functional destinations.
 
 | Object | Function |
@@ -246,7 +250,7 @@ Default to fast mouse, keyboard and controller selection with a short camera mov
 
 **Room evolution.** Start with flickering fluorescent fixtures, empty shelves, a depressing motivational poster and one sandwich in the machine. Add photos, boss souvenirs, Karen’s written complaints and an unsolicited signed photo of Kevin. Finish with trophies, a personal plaque, rival gifts and a mysterious red lunchbox. Keep motion and flash settings effective here.
 
-**Background acting.** Through the window Derg pushes an absurd train of carts, eats lunch in the rain, fixes the same squeaky wheel or stares into the lot. After the secret victory he sometimes sits inside and silently eats his sandwich.
+**Background acting.** Through the window Derg pushes an absurd train of carts, eats lunch in the rain, fixes the same squeaky wheel or stares into the lot. After the parking lot victory he sometimes sits inside and silently eats his sandwich.
 
 **Hidden interactions to try.** Repeated coffee orders flood the room with cups. Ramming the vending machine releases a miniature Gary. The TV shows bad retail commercials. Derg returns a trophy knocked behind the fridge. The microwave has reheated one lunch for 47 months. These are props. Leave out the separate filing cabinet menu, achievement screen, replay theater and world map.
 

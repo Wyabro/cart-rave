@@ -6,6 +6,8 @@
 
 ## Start here
 
+For writing, use the [story reference](shift-cups-story.md) and its [continuity questions](shift-cups-story.md#continuity-before-scripting). Develop the supporting cast next. Then write the Chapter 1 screenplay. Historical prototype notes below describe earlier builds.
+
 1. Read the [26 decisions](shift-cups.md#the-26-decisions). Check [current assignments](../../TASKS.md#next) and the actual branch. The first campaign implementation task is [CAMP-01](#camp-01). The first player milestone is the complete **Produce Problems** chapter.
 2. Review the first cast, employee room, qualification, Gary’s encounter and the skippable scenes. Check the locker, stamps and permanent rewards in CUSTOM-01. Follow MODE-01 and MODE-02 checks before expanding modes. Leave Quickplay Classic. Keep The Last Checkout local.
 3. Use one active assignment per session. Codex owns implementation, test automation and self-review. Wyatt owns game feel, character approvals, final recordings, music and release. Track independent review separately.
@@ -62,7 +64,7 @@ Build the rules, then the small set of actors and spaces this route needs. CAMP-
 
 - [x] Reach all four stations with simulated controller input and mouse. Activate without waiting for camera travel. Enter and leave free drive. Return to the same focus.
 - [x] Knock down five trophies, park and confirm the trophies and save return intact. Check the empty room, a one-match save, a qualified save, window cameo, coffee spills and miniature Gary.
-- [ ] Wyatt checks physical controller navigation and comfort. Revisit room evolution, the other attendant scenes and the two ending states with CAMP-06 and CAMP-07. The arcade stays locked until the championship win. CUSTOM-01 supplies the Directory.
+- [ ] Wyatt checks physical controller navigation and comfort. Revisit room evolution, the other attendant scenes and the mandatory finale and beach epilogue with CAMP-06 and CAMP-07. The arcade stays locked until the championship win. CUSTOM-01 supplies the Directory.
 
 **Local proof · December 19, 2026.** [Room controls and save behavior](../../src/progression/README.md#characters-and-room). Chrome at 1366×768, 960×540, 844×390 and 390×844. A simulated pad reached the locker, schedule, clock and arcade with reduced motion. An 18,000-step prop check used five trophies and 32 loose cups. Codex self-review and a separate code review found and fixed Kevin’s boost color, startup focus, late cart loads and room cleanup. Independent playtest remains open.
 
@@ -170,14 +172,14 @@ Before implementation, check the [round result path](../../src/orchestration/rou
 | Red Rock Rim | Rusty’s charges, Deborah’s exposed sides, escaping freight and the 1998 reference. |
 | Sundial Station | VERA-9’s territorial tactics, Chudwick’s eclipse and the tracker. Check glare with reduced flashes. |
 | Cart Rave | Steve’s reckless combos, the price countdown and speaker counters with sound off. Keep the distorted call audible with music on. |
-| The Last Checkout | Ethel’s timing and secret, conveyor direction, Auditor errors, championship trophy, credits and postgame access. |
+| The Last Checkout | Ethel’s timing and secret, conveyor direction, Auditor errors, championship trophy and transition into Closing Time. |
 
 ### CAMP-07
 
-**Secret recovery and both endings.** Use the [ending scripts](shift-cups-production.md#championship-ending). The secret is a special encounter in a parking lot.
+**Mandatory finale and credits.** Use the [parking lot encounter](shift-cups-story.md#closing-time). Keep Derg’s identity hidden until the reveal.
 
-- [ ] Test 23 stamps after The Auditor, 24 before him, and the 24th on a later revisit. Skip and resume each route. Check redaction before discovery and never demand a second championship.
-- [ ] Play four phases. Finish with a normal Classic duel. Verify the wheel repair, voluntary return, approved receipt, guitar and comic credits. Test a loss and restart during the finale.
+- [ ] Defeat the Auditor with zero, 23, 24 and 30 stamps. Verify the parking lot encounter always follows. Test skip and resume. Check redaction before discovery and never demand a second championship.
+- [ ] Play four phases. Finish with a normal Classic duel. Verify the coffee, open gate, wider world, beach, resignation denial, credits and final sip. Test a loss and restart during the finale.
 
 ### CAMP-08
 
@@ -190,7 +192,7 @@ Before implementation, check the [round result path](../../src/orchestration/rou
 
 **Integrated playtest and release checks.** Requires the completed campaign, Customize and final assets.
 
-- [ ] Play from clean install and an existing profile through both endings. Check all three settings, controller-only navigation, voluntary retries, recovery from interruption, readable attacks and all unlocked cosmetics.
+- [ ] Play from clean install and an existing profile through the mandatory finale and post-credits scene. Check all three settings, controller-only navigation, voluntary retries, recovery from interruption, readable attacks and all unlocked cosmetics.
 - [ ] Run the relevant QA, client build, simulation regressions and live multiplayer checks. Verify frame timing, travel, rematches, memory and save compatibility against the [release roadmap](../../ROADMAP.md). Record human results in [sessions H and I](../../PLAYTEST.md#h--shift-cups).
 - [ ] Review final audio rights, credits, subtitles and remaining temporary assets. Keep actual contributors in the real credits. Record independent checks separately. Wyatt decides release readiness.
 
@@ -204,6 +206,6 @@ These are proposals for their owning tasks. A decision here should never erase a
 | CUSTOM-01 | Preserve permanent grants on campaign restart. The uninterrupted win rule is set in [CAMP-04](#camp-04). |
 | CAMP-04 and CAMP-06 | Settle exact schedules, themed event limits, attack cues, phase counts and tuning in play. Verify loading before promising continuous travel. |
 | CUSTOM-01 and CAMP-08 | Review the [receipt and partial Diamond progress](shift-cups.md#existing-unlocks). Set foil and later chapter challenge goals. Define 100% and any optional collector or difficulty badges. Keep every character attainable at every difficulty. |
-| CAMP-08 | Decide the consequence of a boss loss, boss pool before secret discovery, earlier milestone rewards and whether a milestone counts on entering or completing the round. Keep Derg’s identity hidden. |
+| CAMP-08 | Decide the consequence of a boss loss, boss pool before the parking lot reveal, earlier milestone rewards and whether a milestone counts on entering or completing the round. Keep Derg’s identity hidden. |
 
 **Later only.** New Game Plus is a stretch goal. No new public map, paid service action, release date or deployment follows from this plan.

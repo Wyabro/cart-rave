@@ -51,7 +51,7 @@ Checked items describe the stated implementation or measurement only. Read the m
 - [ ] **CAMP-04–05 · Review** Use [After Hours](docs/planning/shift-cups-production.md#after-hours) as the direction reference. Check difficulty, controls, skips and timing with Wyatt. Replace the [temporary voices and score](docs/planning/produce-problems-audio.md). Check speakers and physical controller input.
 - [x] **CUSTOM-01 · Chapter 1 collection** The locker, staff board and time card support the approved [five Chapter 1 prizes](docs/planning/shift-cups.md#chapter-1-time-card), [12 baskets including Groceries](docs/planning/shift-cups.md#basket-collections), [custom paint and six cosmetic changes](docs/planning/shift-cups.md#existing-unlocks). Old saves retain their baskets and unlocks. My Cart keeps one equipped look. It has 12 patterns, 12 shades and separate Wheels and Grips tabs. Each tab has the same 12 colors as Shades and a Stock button. Check the [new options](PLAYTEST.md#locker-checks--custom-01) with two players.
 - [ ] **CUSTOM-01 · Playtest** Verify the Directory, redaction, Kevin’s film, controller navigation and Friends lobby behavior.
-- [ ] **CAMP-06–09 · Complete campaign** Finish all six chapters, both endings and Endless Shift. Test 30 stamps, seven bosses, all difficulties, save recovery and the final sound and art.
+- [ ] **CAMP-06–09 · Complete campaign** Finish all six chapters, the mandatory parking lot finale, beach epilogue and Endless Shift. Test 30 stamps, seven bosses, all difficulties, save recovery and the final sound and art.
 
 For each mode, check bot play, controller selection, scoring, host changes and rematches. Start through `MSG.gameStart`. The host controls objectives and scores. Check that guests see the same results. Keep optional Specials separate.
 
@@ -73,11 +73,11 @@ Use the [marketing trial and test criteria](docs/planning/steam-marketing.md#pro
 
 ### Solo campaign
 
-**First playable milestone.** Follow the [campaign queue](TASKS.md#solo-campaign-queue) and [task checks](docs/planning/shift-cups-work.md). Play Chapter 1 from Cart #128’s arrival through the first boss and a saved reward. Check it with Wyatt in [session H](PLAYTEST.md#h--shift-cups) before producing the other five chapters.
+**First playable milestone.** Follow the [campaign queue](TASKS.md#solo-campaign-queue) and [task checks](docs/planning/shift-cups-work.md). Play Chapter 1 from the player’s arrival through the first boss and a saved reward. Check it with Wyatt in [session H](PLAYTEST.md#h--shift-cups) before producing the other five chapters.
 
 **Full design.** Each chapter brings two recurring rivals and one local rival to three home and two away matches. Finish first or second to challenge the home boss. The six chapters cover 30 regular matches. Difficulty can change between matches. All story content and character rewards remain accessible on Part-Time, Full-Time and Overtime.
 
-**After the trophy.** The championship ends with The Auditor. Unlock Endless Shift and let players return for missing stamps. At 24 of 30 stamps, championship winners reach the secret seventh encounter. Winning it and collecting all 30 earns the final playable cart. New Game Plus stays a stretch goal.
+**After the trophy.** The championship ends with The Auditor. Unlock Endless Shift and let players return for missing stamps. All championship winners face Derg in the [mandatory finale](docs/planning/shift-cups-story.md#closing-time), regardless of stamp count. Winning it and collecting all 30 earns the final playable cart. New Game Plus stays a stretch goal.
 
 [26 decisions and rewards](docs/planning/shift-cups.md) · [Character art and boss mechanics](docs/planning/shift-cups-cast.md) · [Story, voice and music](docs/planning/shift-cups-production.md) · [Open decisions](docs/planning/shift-cups-work.md#decisions-still-open)
 
