@@ -170,3 +170,26 @@ describe("Checkout sun shadows", () => {
     rig.dispose();
   });
 });
+
+describe("The Storerooms ceiling shadows", () => {
+  it("covers all four corners and restores the original floor lighting tier", () => {
+    const { rig, light, blob, body } = setup(true, false, "backrooms");
+    light.position.set(-40, 85, 27);
+    light.updateMatrixWorld();
+    for (const tier of ["high", "medium", "ultra", "low"]) {
+      rig.applyQualityTier(QUALITY_KNOBS[tier]);
+      rig.update();
+      const active = tier === "high" || tier === "ultra";
+      expect(light.castShadow).toBe(active);
+      expect(body.castShadow).toBe(active);
+      expect(blob.userData.directionalShadow?.contactScale ?? 1).toBe(active ? 0.25 : 1);
+      if (!active) continue;
+      light.shadow.updateMatrices(light);
+      for (const x of [-38, 38]) for (const z of [-38, 38]) for (const y of [0, 15]) {
+        const p = new THREE.Vector3(x, y, z).project(light.shadow.camera);
+        expect(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z))).toBeLessThan(1);
+      }
+    }
+    rig.dispose();
+  });
+});

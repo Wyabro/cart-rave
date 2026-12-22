@@ -66,3 +66,9 @@ Build gameBoot-7fgqkePl.js passed. Both local links reached play. QA passed all 
 ## Checkout optimization
 
 Wyatt approved the appearance. Self-review of arenaShadows.js and nightShadows.test.js. Request one map refresh per arena update so the WebGPU mirror can share the main camera map. Keep 2048 and the original shadow settings. In four-cart Solo starts at 1600 by 900 on RTX 4090, shadow.updateMatrices calls per observed frame went from 718/359 to 382/382 on Ultra and 368/368 to 420/420 on High. The 2.6 second samples measure duplicate work, not sustained performance. See .diag-captures/pass-count.mjs and once-pair.jpg. 22 focused tests passed.
+
+## The Storerooms
+
+Self-review covered backroomsSupermarket.js, arenaShadows.js and nightShadows.test.js. The opt-in High and Ultra preview redirects 0.72 of the warm hemisphere light toward the floor. This keeps the upward-facing tile contribution steady while changing side lighting. Keep the blue rim and fixture budget. Use a short cast shadow, 25% contact strength and one map per update. Low, Medium, High Lite and menu retain the old lighting.
+
+On RTX 4090, 1600 by 900 four-cart Solo starts, Ultra went from 470 shadow updates in 235 frames to 300 in 300 frames. High measured 371 in 371. Short samples count work only. Driving views at the pit and center aisle show a subtle shadow. See .diag-captures/aisle-final.jpg and aisle-ultra.jpg. Build gameBoot-B6obFWaH.js reached play on both arenas. QA passed 3,895 tests and replay checks. Wyatt checks appearance next. Independent review, full rounds, midrange and multiplayer checks remain open.

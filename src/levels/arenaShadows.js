@@ -22,6 +22,7 @@ function collect(root) {
 // Light-space bounds cover the deck, its corners, and airborne carts.
 // The low setting sun compresses the playable deck vertically in light space.
 const profiles = {
+  backrooms: { width: 57, bottom: -51, top: 59, near: 40, far: 145, bias: -0.00015, normalBias: 0.035 },
   lastCheckout: { width: 41, bottom: -27, top: 41, near: 25, far: 140, bias: -0.00015, normalBias: 0.035 },
   slickrockDivide: { width: 38, bottom: -34, top: 34, near: 36, far: 160, bias: -0.00018, normalBias: 0.055 },
   rooftop: { width: 54, bottom: -52, top: 52, near: 0.5, far: 123, bias: -0.00022, normalBias: 0.04 },
@@ -29,7 +30,7 @@ const profiles = {
 };
 
 /**
- * @param {"rooftop" | "zanzibar" | "slickrockDivide" | "lastCheckout"} arena
+ * @param {"rooftop" | "zanzibar" | "slickrockDivide" | "lastCheckout" | "backrooms"} arena
  * @param {THREE.DirectionalLight} light
  * @param {{ renderer?: any, getCarts?: () => any[], menuPreview?: boolean }} options
  * @param {boolean} [preview]
@@ -53,7 +54,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
 
   function update() {
     if (!moving) return;
-    // The Checkout mirror and main camera share one world-space map per frame.
+    // The floor mirror and main camera share one world-space map per frame.
     if (!shadow.autoUpdate) shadow.needsUpdate = true;
     for (const cart of carts.values()) cart.active = false;
     for (const entry of getCarts?.() ?? []) {
@@ -109,7 +110,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
     Object.assign(shadow.camera, { left: -width, right: width, bottom, top, near, far });
     shadow.camera.updateProjectionMatrix();
     shadow.mapSize.set(size, size);
-    Object.assign(shadow, { bias, normalBias, autoUpdate: dynamic && arena !== "lastCheckout", needsUpdate: true });
+    Object.assign(shadow, { bias, normalBias, autoUpdate: dynamic && arena !== "lastCheckout" && arena !== "backrooms", needsUpdate: true });
     for (const mesh of casters) mesh.castShadow = true;
     light.castShadow = true;
     moving = dynamic;

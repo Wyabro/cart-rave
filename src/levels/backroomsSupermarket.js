@@ -26,6 +26,7 @@ import { createPhysicalMaterial, getMaterialEnvMapIntensity, getWebGpuTsl } from
 import { createStaticContactShadowCluster } from "../contactShadows.js";
 import { setShatterEnvironment } from "../cartShatter.js";
 import { registerLevelLodNode } from "../utils/levelLod.js";
+import { arenaShadows } from "./arenaShadows.js";
 import { getQualityKnobs } from "../utils/qualityTiers.js";
 
 // ===== Tunable layout constants =====
@@ -6627,6 +6628,12 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   scene.add(coolRimLight);
   scene.add(coolRimLight.target);
 
+  // Redirect part of the warm ceiling fill to keep unshadowed tiles at the same brightness.
+  const ceilingKey = new THREE.DirectionalLight(hemiLight.color, 0);
+  ceilingKey.position.set(-40, 85, 27);
+  const shadows = arenaShadows("backrooms", ceilingKey, options);
+  const fill = hemiLight.intensity;
+
   // ===== Spawn booths (liminal office re-skin) =====
   const boothNeonMeshes = []; // * Intentionally empty — no rave neon to color-cycle.
   const boothColliderHandles = [];
@@ -6669,6 +6676,14 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
    * @param {import("../utils/qualityTiers.js").QualityKnobs} knobs
    */
   function applyQualityTier(knobs) {
+    shadows.applyQualityTier(knobs);
+    const active = ceilingKey.castShadow;
+    if (active && !ceilingKey.parent) scene.add(ceilingKey);
+    if (!active) ceilingKey.removeFromParent();
+    floorMesh.receiveShadow = active;
+    const redirected = active ? 0.72 : 0;
+    hemiLight.intensity = fill - redirected;
+    ceilingKey.intensity = redirected * ceilingKey.position.length() / ceilingKey.position.y;
     const budget = knobs.ceilingSpots;
     prioritizedSpots.forEach((light, i) => {
       light.visible = i < budget;
@@ -6762,6 +6777,8 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
     // * preventing any captured material references from being resurrected.
     spotlightUpdateFn = () => { };
     ceilingUpdateFn = () => { };
+    shadows.dispose();
+    ceilingKey.removeFromParent();
     storeEffects?.dispose();
     storeEffects = null;
 
@@ -6859,6 +6876,7 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
       const steady = storeEffects?.steady ?? false;
       spotlightUpdateFn(timeMs, steady);
       ceilingUpdateFn(storeEffects?.reducedMotion ? 0 : timeMs, steady);
+      shadows.update();
       storeEffects?.update(timeMs);
       suctionRings.update(timeMs);
       departmentLandmarks.update(timeMs);
