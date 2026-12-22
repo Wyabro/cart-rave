@@ -4,7 +4,7 @@ import { arenaShadows } from "../../src/levels/arenaShadows.js";
 import { updateCartContactShadow } from "../../src/contactShadows.js";
 import { QUALITY_KNOBS } from "../../src/utils/qualityTiers.js";
 
-function setup(preview = true, menuPreview = false) {
+function setup(preview = true, menuPreview = false, arena = "rooftop") {
   const light = new THREE.DirectionalLight();
   const renderer = { shadowMap: { enabled: false, type: THREE.BasicShadowMap } };
   const mesh = new THREE.Group();
@@ -15,7 +15,7 @@ function setup(preview = true, menuPreview = false) {
   mesh.add(body, trim);
   const blob = new THREE.Mesh();
   const carts = [{ mesh, contactShadow: blob }];
-  const rig = arenaShadows("rooftop", light, { renderer, getCarts: () => carts, menuPreview }, preview);
+  const rig = arenaShadows(arena, light, { renderer, getCarts: () => carts, menuPreview }, preview);
   return { light, renderer, rig, blob, carts, body, trim };
 }
 
@@ -114,5 +114,34 @@ describe("Sundial shadow preview", () => {
     rig.dispose();
     expect(booth.castShadow).toBe(false);
     expect(renderer.shadowMap.enabled).toBe(false);
+  });
+});
+
+describe("Red Rock sun shadows", () => {
+  it.each([[true, false], [false, false], [true, true]])("restores static scenery after tier changes (preview %s, menu %s)", (preview, menu) => {
+    const { rig, light, renderer, blob, body } = setup(preview, menu, "slickrockDivide");
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6).rotateX(-Math.PI / 2));
+    floor.castShadow = true;
+    rig.addSurface(floor);
+    for (const tier of ["high", "medium", "ultra", "high-lite", "low", "high"]) {
+      rig.applyQualityTier(QUALITY_KNOBS[tier]);
+      rig.update();
+      const high = tier === "high" || tier === "ultra";
+      const live = preview && !menu && high;
+      expect(renderer.shadowMap.enabled).toBe(tier !== "low");
+      expect(light.castShadow).toBe(tier !== "low");
+      expect(floor.castShadow).toBe(true);
+      expect(body.castShadow).toBe(live);
+      expect(blob.userData.directionalShadow?.contactScale ?? 1).toBe(live ? 0.25 : 1);
+      if (tier !== "low") {
+        expect(light.shadow.mapSize.x).toBe(high ? 2048 : 1024);
+        expect(light.shadow.autoUpdate).toBe(live);
+        expect(light.shadow.needsUpdate).toBe(true);
+      }
+    }
+    rig.dispose();
+    expect(renderer.shadowMap).toEqual({ enabled: false, type: THREE.BasicShadowMap });
+    expect(blob.userData.directionalShadow).toBeUndefined();
+    expect(body.castShadow).toBe(false);
   });
 });

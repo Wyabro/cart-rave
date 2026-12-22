@@ -37,6 +37,7 @@ import { getQualityTier } from "./qualityMode.js";
  * @property {number} crowdCount Classic crowd instance budget (Infinity = full capacity).
  * @property {boolean} crowdAnimate Crowd bounce/searchlight/laser animation math.
  * @property {boolean} extrasLasers Classic laser fans + searchlight/crowd point *lights* (false ⇒ laserBudget "off").
+ * @property {number} staticShadowSize Red Rock static shadow map width.
  * @property {number} dynamicShadowSize Directional map width in pixels, zero disables.
  * @property {boolean} skyExtras Classic sceneExtras rig — skybox shell, starfields, planets,
  *   UFOs, world spotlights (SKYBOX-1). +54 draw calls and 5 spotlights when on, so LOW opts
@@ -58,6 +59,7 @@ import { getQualityTier } from "./qualityMode.js";
 /** @type {Record<import("./qualityMode.js").QualityTier, QualityKnobs>} */
 export const QUALITY_KNOBS = {
   low: {
+    staticShadowSize: 0,
     dynamicShadowSize: 0,
     pixelRatioCap: 1,
     // * Run-5: an Intel UHD host at LOW/DPR-1 still spent 54% of frames >33ms rendering
@@ -88,6 +90,7 @@ export const QUALITY_KNOBS = {
     ceilingSpots: 2,
   },
   medium: {
+    staticShadowSize: 1024,
     dynamicShadowSize: 0,
     // * iGPU default tier (gpuCaps → unknown). 1.25² vs 1.5² is ~30% fewer fragments
     // * across the whole composer stack while still looking sharp on 1080p laptops.
@@ -114,6 +117,7 @@ export const QUALITY_KNOBS = {
     ceilingSpots: 3,
   },
   high: {
+    staticShadowSize: 2048,
     dynamicShadowSize: 2048,
     pixelRatioCap: 2,
     renderScale: 1,
@@ -143,6 +147,7 @@ export const QUALITY_KNOBS = {
   // * DPR 1 and DPR 2, so it dominates budget on mid-range GPUs at 1080p) and caps
   // * DPR at 1.5 instead of 2. Crowd, lasers, postFx, skyExtras all kept.
   "high-lite": {
+    staticShadowSize: 1024,
     dynamicShadowSize: 0,
     pixelRatioCap: 1.5,
     renderScale: 1,
@@ -168,6 +173,7 @@ export const QUALITY_KNOBS = {
   // * groove reflections, illuminated club haze). Falls back automatically to WebGL High
   // * when WebGPU is unavailable or fails initialization.
   ultra: {
+    staticShadowSize: 2048,
     dynamicShadowSize: 2048,
     pixelRatioCap: 2,
     renderScale: 1,

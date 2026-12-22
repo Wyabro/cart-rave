@@ -2698,10 +2698,7 @@ export function dressCanyon(root, ctx) {
     ensureWorldUvs(geo);
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
     mesh.name = name;
-    // Slickrock is the one arena with shadow maps on, and only `floor` / `butteCliff` were
-    // enrolled: ~300 boulders, ~120 juniper lobes, the trunks and the road posts sat in the
-    // sun with nothing under them. Both flags cost one extra draw into the (one-time,
-    // `shadow.autoUpdate = false`) depth map and nothing per frame.
+    // Each scenery batch casts once on static tiers and follows the live map in the cart preview.
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     for (let i = 0; i < list.length; i++) mesh.setMatrixAt(i, list[i]);

@@ -270,7 +270,7 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 ## G · Camera and graphics review
 
-**GFX-3 preview branch.** Compare Night Shift and Sundial Station Solo with and without `shadows=1` on High and Ultra. Check the shadow under each cart on the bank and raised deck. Check for dark patches, floating circles and flicker during a jump. On Sundial, cross the podium and inspect the sunset shadows near the blade and the outer edge.
+**GFX-3 preview branch.** Compare Night Shift, Sundial Station and Red Rock Rim Solo with and without `shadows=1` on High and Ultra. Check the shadow under each cart on the bank and raised deck. Check for dark patches, floating circles and flicker during a jump. On Sundial, cross the podium and inspect the sunset shadows near the blade and the outer edge. On Red Rock, jump on the raised sandstone and drive off the rim. Compare moving shadows on High with static scenery shadows on Medium.
 
 **KO-BLAST** — Compare a single KO and overlapping KOs in Cart Rave on Medium, High and Ultra. Check the fireball shape, ember size, smoke and floor reflection from the driving camera. Watch the fade before respawn and after a Sudden Death elimination. Check the podium and Play Again. Repeat with reduced motion and impact flashes off. Record any hitch on a midrange PC.
 

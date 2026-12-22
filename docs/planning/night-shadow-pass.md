@@ -40,3 +40,11 @@ GFX-3 self-review. arenaShadows.js supplies a 0.25 multiplier to contactShadows.
 GFX-3 self-review on 0e6697c3 plus zanzibarPlatform.js. Four permanent booth slabs and sixteen legs share two instanced meshes. Preserve collision bodies, materials, rail and canopy visibility, 2048 map and contact opacity. 53 focused tests passed.
 
 At 1920 by 1080 on the RTX 4090, four-cart Solo starts (five seconds) showed 20 box casters before and two batches containing all 20 after. High peak 68.7 to 60.3 ms and p95 6.6 to 6.2 ms. Ultra peak 17.1 to 15.5 ms and p95 8.7 to 5.7 ms. These are single samples with variable opponents. They do not isolate GPU time. See .diag-captures/old-sun.log, new-sun.log and batch-pair.jpg. Full rounds, independent review and midrange hardware remain open.
+
+## Red Rock Rim
+
+GFX-3 self-review. arenaShadows.js now handles slickrockDivide using the original sun, map bounds and bias. qualityTiers.js keeps static maps on Medium and High-Lite at 1024 and normal High and Ultra at 2048. Low stays off. With shadows=1 in play, High and Ultra update the 2048 map for moving casters. The indexed cap supplies contact height and slope. Cart contact keeps the approved 25% multiplier only in that dynamic mode. No collision or scoring changes.
+
+RTX 4090, 1080p, four-cart Solo Classic, first five seconds. High WebGL peak 87.4 to 86.1 ms and p95 5.0 to 4.1 ms. Ultra WebGPU peak 38.1 to 34.6 ms and p95 4.3 to 5.6 ms. Single samples with different cart paths are not GPU cost measurements. See .diag-captures/old-rock.log, new-rock.log and rock-pair.jpg. Discard the staged side view that used the center height on a slope. The corrected ride used the surface height and hop input. High and Ultra contact opacity went from about 0.138 to 0.100 during the jump and the circle disappeared beyond the rim. See rock-ride2.log and rock-trio.jpg.
+
+Build gameBoot-aA7NjNBO.js, QA 3,892 tests, Classic 200, host 600 and Blue Light 9,000 replay steps passed. All three local preview links reached play. Wyatt checks appearance. Keep independent, full round, midrange and multiplayer checks open.

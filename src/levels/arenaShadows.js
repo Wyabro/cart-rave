@@ -22,18 +22,20 @@ function collect(root) {
 // Light-space bounds cover the deck, its corners, and airborne carts.
 // The low setting sun compresses the playable deck vertically in light space.
 const profiles = {
+  slickrockDivide: { width: 38, bottom: -34, top: 34, near: 36, far: 160, bias: -0.00018, normalBias: 0.055 },
   rooftop: { width: 54, bottom: -52, top: 52, near: 0.5, far: 123, bias: -0.00022, normalBias: 0.04 },
   zanzibar: { width: 46, bottom: -10, top: 26, near: 27, far: 135, bias: -0.00012, normalBias: 0.035 },
 };
 
 /**
- * @param {"rooftop" | "zanzibar"} arena
+ * @param {"rooftop" | "zanzibar" | "slickrockDivide"} arena
  * @param {THREE.DirectionalLight} light
  * @param {{ renderer?: any, getCarts?: () => any[], menuPreview?: boolean }} options
  * @param {boolean} [preview]
  */
 export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, preview = getDebugParams().directionalShadows) {
   const state = renderer?.shadowMap;
+  const hasStaticMap = arena === "slickrockDivide";
   const surfaces = [];
   const casters = [];
   let directionalShadow;
@@ -48,7 +50,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
   }
 
   function update() {
-    if (!previous) return;
+    if (!previous || !shadow.autoUpdate) return;
     for (const cart of carts.values()) cart.active = false;
     for (const entry of getCarts?.() ?? []) {
       const root = entry?.mesh;
@@ -83,12 +85,18 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
     previous = null;
   }
 
-  function applyQualityTier({ dynamicShadowSize: size }) {
-    if (disposed || !preview || !state || menuPreview) return;
+  function applyQualityTier({ dynamicShadowSize, staticShadowSize }) {
+    if (disposed || !state) return;
+    const dynamic = !!(preview && !menuPreview && dynamicShadowSize);
+    const size = dynamic ? dynamicShadowSize : hasStaticMap ? staticShadowSize : 0;
     if (!size) return release();
-    if (previous && shadow.mapSize.x === size) return;
+    if (previous && shadow.mapSize.x === size && shadow.autoUpdate === dynamic) {
+      // Static scenery density can change even when the resolution stays the same.
+      if (!dynamic) shadow.needsUpdate = true;
+      return;
+    }
     release();
-    directionalShadow ??= { sampleContact: contactSampler(surfaces), contactScale: 0.25 };
+    if (dynamic) directionalShadow ??= { sampleContact: contactSampler(surfaces), contactScale: 0.25 };
     previous = { enabled: state.enabled, type: state.type };
     state.enabled = true;
     state.type = THREE.PCFShadowMap;
@@ -96,15 +104,16 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
     Object.assign(shadow.camera, { left: -width, right: width, bottom, top, near, far });
     shadow.camera.updateProjectionMatrix();
     shadow.mapSize.set(size, size);
-    Object.assign(shadow, { bias, normalBias, autoUpdate: true, needsUpdate: true });
+    Object.assign(shadow, { bias, normalBias, autoUpdate: dynamic, needsUpdate: true });
     for (const mesh of casters) mesh.castShadow = true;
     light.castShadow = true;
     update();
   }
 
   return {
-    addSurface(mesh) { surfaces.push(mesh); casters.push(mesh); },
+    addSurface(mesh) { surfaces.push(mesh); if (!mesh.castShadow) casters.push(mesh); },
     addCaster(mesh) { casters.push(mesh); },
     applyQualityTier, update,
-    dispose() { disposed = true; release(); } };
+    dispose() { disposed = true; release(); },
+  };
 }
