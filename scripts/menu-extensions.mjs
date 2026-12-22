@@ -72,14 +72,16 @@ export async function captureMenus({mode,go,shot,click,page,browser}) {
       const ultra = await page.locator('#cr-quality-seg [data-tier="ultra"]').boundingBox();
       assert.ok(ultra.x + ultra.width <= page.viewportSize().width);
     }
-    await shot(name);
     if(name==="howto") {
-      for(let i=2;i<=8;i++){
-        await click("#cr-howto-done");
-        await page.waitForFunction(i=>document.querySelector("#cr-howto-pos").textContent.trim().startsWith(i),String(i));
+      const course = page.frameLocator("#cr-howto-screen iframe");
+      await course.locator("main").waitFor();
+      await shot(name);
+      for(let i=2;i<=6;i++){
+        await course.locator("#next").click();
+        await course.getByText("LESSON 0"+i+" / 06").waitFor();
         await shot("howto"+i);
       }
-    }
+    } else await shot(name);
     await click("#cr-"+name+"-back");
   }
   for(const [target,view] of [["#cr-name-edit","keyboard"],["#cr-join-code","code"]]) {

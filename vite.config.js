@@ -152,6 +152,7 @@ export default defineConfig(({ mode }) => ({
     chunkSizeWarningLimit: 700,
     // Optimize for Three.js
     rolldownOptions: {
+      input: ["index.html", "training.html"],
       output: {
         // * codeSplitting groups (authoritative) instead of manualChunks (hints): with
         // * manualChunks, rolldown folded three's core/module into the "animejs" chunk

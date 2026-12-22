@@ -317,7 +317,7 @@ function navigateSpatial(dir, focusables, gamepadIndex = undefined, hapticNow = 
 }
 
 function updateNav(now = performance.now()) {
-  if (!_navActive) {
+  if (!_navActive || document.getElementById("cr-howto-screen")?.querySelector("iframe")) {
     resetDirectionRepeat();
     scheduleNextNavFrame();
     return;
@@ -404,11 +404,6 @@ function updateNav(now = performance.now()) {
     }
     lastStickTime = now;
   }
-  if (pageStep && scope instanceof HTMLElement && scope.id === "cr-howto-screen") {
-    const page = scope.querySelector(pageStep < 0 ? "#cr-howto-prev" : "#cr-howto-done");
-    if (page instanceof HTMLButtonElement && page.dataset.last !== "true") page.click();
-  }
-
   // * LB/RB keep the established arena pager contract. The normal D-pad ring
   // * still reaches setup controls; overlays never page menu controls behind
   // * their active layer.

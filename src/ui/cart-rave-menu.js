@@ -57,7 +57,6 @@ import {
   applyPlayingNowPill,
   parsePlayingCount,
 } from "./playingNow.js";
-import { startHowToArtPlayback } from "./howToArtPlayback.js";
 import {
   animateButtonPress,
   animateButtonRelease,
@@ -337,14 +336,6 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   const settingsScreen = $("cr-settings-screen");
   const settingsDoneBtn = $("cr-settings-done");
   const howtoScreen = $("cr-howto-screen");
-  const howtoDoneBtn = $("cr-howto-done");
-  const howtoBackBtn = $("cr-howto-back");
-  const howtoPrevBtn = $("cr-howto-prev");
-  const howtoPosEl = $("cr-howto-pos");
-  const howtoControlsEl = $("cr-howto-controls");
-  const howtoDriveBodyEl = $("cr-howto-drive-body");
-  const howtoBoostBodyEl = $("cr-howto-boost-body");
-  const howtoPadEl = $("cr-howto-pad");
   const howtoMenuBtn = root?.querySelector('[data-action="howto"]');
   const howtoMenuLabel = /** @type {HTMLElement | null} */ (
     howtoMenuBtn?.querySelector(".cr-btn-label") ?? null
@@ -996,312 +987,38 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     return false;
   }
 
-  // ─── How To Play overlay screen ────────────────────────────────────────────
-
-  /**
-   * ONBOARD-SLIDES-1 / ONBOARD-COPY-1: per-input-mode chips + body for AISLE 1–2.
-   * WASD/SHIFT/SPACE is wrong copy on a phone, and "Steer with the stick" is wrong
-   * copy next to WASD — both rematch the live device off the same setInputMode
-   * signal the Settings controls table already uses, not a poll.
-   * @type {Record<'keyboard'|'gamepad'|'touch', Array<{ keys: string[], wide?: boolean, label: string }>>}
-   */
-  const HOWTO_CONTROLS = {
-    keyboard: [
-      { keys: ["W", "A", "S", "D"], label: "MOVE" },
-      { keys: ["SHIFT"], wide: true, label: "BOOST" },
-      { keys: ["SPACE"], wide: true, label: "HOP" },
-      { keys: ["M"], label: "MUTE" },
-      { keys: ["ESC"], label: "MENU" },
-    ],
-    gamepad: [
-      { keys: ["L STICK"], wide: true, label: "MOVE" },
-      { keys: ["RT", "B"], label: "BOOST" },
-      { keys: ["A", "LT"], label: "HOP" },
-      { keys: ["START"], wide: true, label: "MENU" },
-    ],
-    touch: [
-      { keys: ["STICK"], wide: true, label: "DRAG TO STEER" },
-      { keys: ["BOOST"], wide: true, label: "HOLD TO CHARGE" },
-      { keys: ["HOP"], wide: true, label: "TAP" },
-    ],
-  };
-
-  /**
-   * AISLE 1–2 body. Hop names the button only — pits are not on every arena.
-   * @type {Record<'keyboard'|'gamepad'|'touch', { drive: string, boost: string }>}
-   */
-  const HOWTO_COPY = {
-    keyboard: {
-      drive: "Steer with WASD. Press Space to hop. Steer in the air to turn tighter.",
-      boost: "Hold Shift to charge. Boost fires at full charge. Release early for a smaller burst. Slide to charge faster.",
-    },
-    gamepad: {
-      drive: "Steer with the stick. Press A or LT to hop. Steer in the air to turn tighter.",
-      boost: "Hold RT or B to charge. Boost fires at full charge. Release early for a smaller burst. Slide to charge faster.",
-    },
-    touch: {
-      drive: "Drag the stick to steer. Tap Hop. Steer in the air to turn tighter.",
-      boost: "Hold Boost to charge. Boost fires at full charge. Release early for a smaller burst. Slide to charge faster.",
-    },
-  };
-
-  /** @param {'keyboard'|'gamepad'|'touch'} [mode] */
-  function renderHowToControls(mode = getInputMode()) {
-    if (howtoControlsEl) {
-      const rows = HOWTO_CONTROLS[mode] ?? HOWTO_CONTROLS.keyboard;
-      howtoControlsEl.replaceChildren(
-        ...rows.map((row) => {
-          const chip = document.createElement("span");
-          chip.className = "cr-howto-ctl";
-          chip.setAttribute("role", "listitem");
-          const keys = document.createElement("span");
-          keys.className = "cr-howto-keys";
-          for (const k of row.keys) {
-            const kbd = document.createElement("kbd");
-            if (row.wide) kbd.className = "wide";
-            kbd.textContent = k;
-            keys.appendChild(kbd);
-          }
-          const label = document.createElement("span");
-          label.className = "cr-howto-ctl-lbl";
-          label.textContent = row.label;
-          chip.append(keys, label);
-          return chip;
-        }),
-      );
-    }
-    const copy = HOWTO_COPY[mode] ?? HOWTO_COPY.keyboard;
-    if (howtoDriveBodyEl) howtoDriveBodyEl.textContent = copy.drive;
-    if (howtoBoostBodyEl) howtoBoostBodyEl.textContent = copy.boost;
-    // * "PLUG & PLAY" is noise to someone already holding a pad, and nonsense on touch.
-    if (howtoPadEl) howtoPadEl.hidden = mode !== "keyboard";
-  }
-
-  /** @type {HTMLElement[]} AISLE slides, in order. Populated by initHowToScreen(). */
-  let howtoSlides = [];
-  let howtoSlideIndex = 0;
-  /** Stops the visible slide's short playback check and removes its image. */
-  let stopHowToArtPlayback = () => {};
-
-  // ONBOARD-ART-1 — drop-in art. Every `<token>.webp` in src/assets/howto/ turns its
-  // slot on at build time (glob = real detection, not a hand-maintained list);
-  // `<token>.still.webp` is the reduced-motion swap. The glob is token-constrained
-  // so a stray file dropped beside the contract can never enter the bundle.
-  // Full contract: src/assets/howto/README.md
-  const HOWTO_ART_FILES = import.meta.glob(
-    "../assets/howto/{drive,boost,ram,hud,cargo}.{webp,still.webp}",
-    { eager: true, query: "?url", import: "default" },
-  );
-
-  /** @type {Map<string, { motion: string | null, still: string | null }>} */
-  const howtoArt = new Map();
-  for (const [file, url] of Object.entries(HOWTO_ART_FILES)) {
-    const base = file.split("/").pop();
-    const isStill = base.endsWith(".still.webp");
-    const token = base.replace(/\.still\.webp$/, "").replace(/\.webp$/, "");
-    const entry = howtoArt.get(token) ?? { motion: null, still: null };
-    if (isStill) entry.still = url;
-    else entry.motion = url;
-    howtoArt.set(token, entry);
-  }
-
-  /**
-   * Shows slide `idx` and re-dresses the pager chrome around it.
-   *
-   * The primary button MORPHS rather than sitting beside a separate NEXT: it is the
-   * focused control on open, so if it closed the overlay the first-run happy path would
-   * be "see 1 of 5 rules, then never be asked again" (`howtoSeen` is stamped on open —
-   * see ONBOARD-FLAG-1 below). Pressing it repeatedly now walks the whole deck.
-   * @param {number} idx
-   * @param {{ animate?: boolean }} [opts]
-   */
-  function showHowToSlide(idx, opts) {
-    if (!howtoSlides.length) return;
-    const clamped = Math.max(0, Math.min(howtoSlides.length - 1, idx));
-    howtoSlideIndex = clamped;
-    const last = clamped === howtoSlides.length - 1;
-    if (howtoDoneBtn) howtoDoneBtn.dataset.last = String(last);
-    howtoSlides.forEach((slide, i) => { slide.hidden = i !== clamped; });
-    if (howtoPosEl) howtoPosEl.textContent = `${clamped + 1} / ${howtoSlides.length}`;
-    // * No wrap-around: this is a tutorial, and a 5 -> 1 jump reads as "there is more".
-    if (clamped === 0 && document.activeElement === howtoPrevBtn) howtoDoneBtn?.focus();
-    if (howtoPrevBtn instanceof HTMLButtonElement) howtoPrevBtn.disabled = clamped === 0;
-    const label = howtoDoneBtn?.querySelector(".cr-screen-btn-label");
-    if (label) label.textContent = last ? "LET'S ROLL" : "NEXT ▸";
-    const shown = howtoSlides[clamped];
-    if (shown) startHowToArtForSlide(shown);
-    if (opts?.animate !== false) {
-      if (shown) animateMenuReveal(shown, { duration: 200, y: 8, ease: "outQuad" });
-    }
-  }
-
-  /** @param {number} dir */
-  function pageHowTo(dir) {
-    showHowToSlide(howtoSlideIndex + dir);
-  }
-
+  // A separate document owns its Rapier world, input listeners and renderer.
+  // Removing the frame also cancels an in-flight lesson when a match starts.
   function openHowToScreen() {
     if (!howtoScreen) return;
     const phase = getRoundState().phase;
     if (phase === "running" || phase === "countdown") return;
+    if (howtoScreen.querySelector("iframe")) return;
     clearHowToAttract();
     captureOverlayOpener();
-    // * ONBOARD-FLAG-1: mark first-run onboarding seen HERE — the overlay is now committed to
-    // * showing. It used to be written when the auto-open was merely ARMED, which meant any
-    // * disarm inside the 600ms window (an early SOLO click, an invite URL, or this very
-    // * function bailing on the phase guard above) consumed a player's only tutorial without
-    // * ever rendering it: flag set, overlay never seen, and no way back short of clearing
-    // * site data. Placement after both early returns is the whole fix — a write above them
-    // * reintroduces the bug for the mid-round case.
-    // * Manual opens (the HOW TO PLAY button, the openHowTo() API) mark it too, which is what
-    // * a flag named `howtoSeen` should mean, and stops nagging a player who already read it.
     storageSet(STORAGE_KEYS.howtoSeen, "1");
-    howtoScreen.style.display = 'flex';
-    howtoScreen.setAttribute('aria-hidden', 'false');
-    // * Always reopen on AISLE 1 — a player who left on slide 4 last time is not
-    // * resuming a session, they are asking to be taught again from the top.
-    renderHowToControls();
-    showHowToSlide(0, { animate: false });
-    howtoDoneBtn?.focus();
-    const panel = howtoScreen.querySelector('.cr-howto-panel');
-    if (panel instanceof HTMLElement) {
-      animateMenuReveal(panel, {
-        delay: 0,
-        duration: 240,
-        y: 14,
-      });
-    }
-  }
-
-  /**
-   * @param {{ userDismissed?: boolean }} [opts] Pass `userDismissed: true` for
-   *   explicit closes (DONE/BACK/Escape/round start) so the first-run auto-open
-   *   stands down; internal closes from show() keep it armed (boot calls show()
-   *   twice: initMenu, then the boot-splash dismiss in loadingScreen.js).
-   */
-  function closeHowToScreen(opts) {
-    if (!howtoScreen) return;
-    stopHowToArtPlayback();
-    stopHowToArtPlayback = () => {};
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-    howtoScreen.setAttribute('aria-hidden', 'true');
-    const panel = howtoScreen.querySelector('.cr-howto-panel');
-    animateMenuDismiss(panel instanceof HTMLElement ? panel : null, {
-      container: howtoScreen,
-      abortIf: () => howtoScreen.getAttribute('aria-hidden') === 'false',
-    });
-    // * Only restore focus on explicit user closes — the boot-time internal
-    // * closes from show() should not yank focus around.
-    if (opts?.userDismissed) restoreOverlayFocus();
-  }
-
-  /**
-   * Reserves HOW TO PLAY art layout from the drop-in directory. Runs once at init,
-   * before the overlay is shown, so the later visible-slide mount cannot reflow the
-   * deck under animateMenuReveal. Images themselves are deliberately not created
-   * here: ONBOARD-WEBP-1 starts and checks only the slide a player can see.
-   */
-  function hydrateHowToArt() {
-    if (!howtoScreen) return;
-    for (const slot of howtoScreen.querySelectorAll(".cr-howto-slide-media[data-media]")) {
-      const art = howtoArt.get(slot.dataset.media);
-      if (!art || !(art.motion || art.still)) continue;
-      slot.dataset.art = "1";
-    }
-  }
-
-  /**
-   * Mount motion only on the visible HOW TO PLAY slide. Hidden-tab checks would
-   * pause a live decoder, so those states never start a verdict window.
-   * @param {HTMLElement} slide
-   */
-  function startHowToArtForSlide(slide) {
-    stopHowToArtPlayback();
-    stopHowToArtPlayback = () => {};
-    if (!howtoScreen || howtoScreen.getAttribute("aria-hidden") !== "false") return;
-    if (document.visibilityState === "hidden") return;
-    const slot = slide.querySelector(".cr-howto-slide-media[data-media]");
-    if (!(slot instanceof HTMLElement)) return;
-    const token = slot.dataset.media;
-    const art = howtoArt.get(token);
-    if (!art || !(art.motion || art.still)) return;
-
-    stopHowToArtPlayback = startHowToArtPlayback({
-      slot,
-      token,
-      motionUrl: art.motion,
-      stillUrl: art.still,
-      reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
-      isVisible: () => (
-        document.visibilityState !== "hidden"
-        && howtoScreen.getAttribute("aria-hidden") === "false"
-        && !slide.hidden
-      ),
-      onVerdict: (verdict) => {
-        recordDiagEvent("ui", "howto_art", {
-          token,
-          status: verdict.status,
-          reason: verdict.reason,
-          samples: verdict.samples,
-          elapsedMs: verdict.elapsedMs,
-        });
-      },
-    });
-  }
-
-  function initHowToScreen() {
-    howtoSlides = Array.from(howtoScreen?.querySelectorAll(".cr-howto-slide") ?? []);
-    // * The primary is slide-aware, NOT an unconditional close — see showHowToSlide().
-    // * Wiring a close here as well would make a NEXT click page AND dismiss.
-    howtoDoneBtn?.addEventListener('click', () => {
-      if (howtoSlideIndex < howtoSlides.length - 1) {
-        pageHowTo(1);
-        return;
-      }
+    howtoScreen.style.display = "flex";
+    howtoScreen.setAttribute("aria-hidden", "false");
+    const frame = document.createElement("iframe");
+    frame.title = "How to Play · Sundial Station";
+    frame.src = "./training.html";
+    frame.addEventListener("training-mute", () => muteBtn?.click());
+    frame.addEventListener("training-exit", () => closeHowToScreen({ userDismissed: true }));
+    frame.addEventListener("training-solo", () => {
       closeHowToScreen({ userDismissed: true });
-      // * ONBOARD-PLAY-1: the final CTA enters play through the real SOLO button so
-      // * arena unlocks, play-entry locking, and round initialization stay canonical.
       document.getElementById("cr-solo")?.click();
     });
-    howtoPrevBtn?.addEventListener('click', () => pageHowTo(-1));
-    howtoBackBtn?.addEventListener('click', () => closeHowToScreen({ userDismissed: true }));
-    wireMenuPressFeedback(howtoDoneBtn);
-    wireMenuPressFeedback(howtoBackBtn);
-    wireMenuPressFeedback(howtoPrevBtn);
-    // * MENU-TACTILE-1: horizontal touch swipe on How-To-Play deck.
-    const howtoPanel = howtoScreen?.querySelector(".cr-howto-panel") || howtoScreen;
-    if (howtoPanel) {
-      let swipeStartX = 0;
-      let swipeStartY = 0;
-      let swipeActive = false;
-      howtoPanel.addEventListener("touchstart", (e) => {
-        const t = e.touches?.[0];
-        if (!t) return;
-        swipeStartX = t.clientX;
-        swipeStartY = t.clientY;
-        swipeActive = true;
-      }, { passive: true });
-      howtoPanel.addEventListener("touchend", (e) => {
-        if (!swipeActive) return;
-        swipeActive = false;
-        const t = e.changedTouches?.[0];
-        if (!t) return;
-        const dir = classifySwipeDirection(swipeStartX, swipeStartY, t.clientX, t.clientY);
-        if (dir !== 0) pageHowTo(dir);
-      }, { passive: true });
-      howtoPanel.addEventListener("touchcancel", () => { swipeActive = false; }, { passive: true });
-    }
-    hydrateHowToArt();
-    renderHowToControls();
-    showHowToSlide(0, { animate: false });
-    // * Live-rematch the Settings controls panel and the HOW TO PLAY controls chips when
-    // * keyboard / gamepad / touch becomes active — same setInputMode signal, not a poll.
-    onInputModeChange((mode) => {
-      if (settingsScreen?.style.display === "flex") updateSettingsControlsUI();
-      if (howtoScreen?.style.display === "flex") renderHowToControls(mode);
-    });
+    howtoScreen.append(frame);
+    frame.focus();
+  }
+
+  /** @param {{ userDismissed?: boolean }} [opts] */
+  function closeHowToScreen(opts) {
+    if (!howtoScreen) return;
+    howtoScreen.querySelector("iframe")?.remove();
+    howtoScreen.style.display = "none";
+    howtoScreen.setAttribute("aria-hidden", "true");
+    if (opts?.userDismissed) restoreOverlayFocus();
   }
 
   /**
@@ -2987,7 +2704,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   }
   wireDesktopTactilePolish();
 
-  initHowToScreen();
+  $("cr-howto-back")?.addEventListener("click", () => closeHowToScreen({ userDismissed: true }));
   initChallengesScreen();
   initSettingsScreen();
   onUnlockGranted((msg) => {

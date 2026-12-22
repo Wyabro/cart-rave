@@ -48,7 +48,7 @@ try {
     };
     window.changePad(0, true);
   });
-  const A = 0, B = 1, DOWN = 13;
+  const A = 0, DOWN = 13;
   const press = index => page.evaluate(async button => {
     const pad = navigator.getGamepads()[0];
     for (const pressed of [true, false]) {
@@ -67,18 +67,22 @@ try {
   const screen = page.locator("#cr-howto-screen");
   await screen.waitFor();
   await page.locator("#cr-howto-back").click({ trial: true });
-  await press(B);
+  const course = page.frameLocator("#cr-howto-screen iframe");
+  await course.locator("main").waitFor();
+  await page.keyboard.press("Escape");
   await screen.waitFor({ state: "hidden" });
   assert.equal(await focus(), "howto");
   await press(A);
-  await screen.waitFor();
-  const slides = screen.locator(".cr-howto-slide");
-  assert.equal(await slides.count(), 8);
-  for (let i = 0; i < 8; i++) {
-    assert.ok(await slides.nth(i).isVisible(), "Missing slide " + i);
-    assert.equal(await focus(), "cr-howto-done");
-    await press(A);
+  await course.locator("main").waitFor();
+  await course.locator("canvas#deck").evaluate(() => {
+    Object.defineProperty(navigator, "getGamepads", { value: () => parent.navigator.getGamepads() });
+  });
+  for (let i = 1; i <= 6; i++) {
+    await course.getByText("LESSON 0" + i + " / 06").waitFor();
+    await press(5);
   }
+  await course.getByText("0 OF 6 LESSONS PASSED").waitFor();
+  await press(A);
   await screen.waitFor({ state: "hidden" });
   await page.waitForFunction(() => window.__ccDiag?.snapshot("round")?.phase === "running", null, { timeout: 60000 });
   const round = await page.evaluate(() => window.__ccDiag.snapshot("round"));
@@ -143,7 +147,7 @@ try {
   assert.equal(after.phase, "running");
   assert.equal(after.startedAtMs, round.startedAtMs);
   assert.equal(after.localSlotIndex, round.localSlotIndex);
-  console.log("Controller passed", manifest.bundle, round.levelId, "Back, eight pages, Solo, drive, reconnect and boost release");
+  console.log("Controller passed", manifest.bundle, round.levelId, "Back, six lessons, Solo, drive, reconnect and boost release");
 } finally {
   await app.close();
 }

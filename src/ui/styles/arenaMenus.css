@@ -472,7 +472,7 @@ html:root {
     :is(.cr-screen-title,.esc-title,.hud-lobby-title,h2,.cr-gamepad-keyboard-title) {
       font:400 var(--title)/1.1 var(--head); color:var(--ink); margin:0; transform:none;
     }
-    :is(.cr-screen-card-hd,.cr-chal-section-title,.cr-howto-slide-no,.esc-section-label) {
+    :is(.cr-screen-card-hd,.cr-chal-section-title,.esc-section-label) {
       font:400 var(--text)/1.25 var(--head); color:var(--accent); margin:0;
     }
     :is(.cr-vol-track,.esc-vol-track) {
@@ -487,7 +487,7 @@ html:root {
     :is(.cr-vol-label,.cr-settings-row-lbl,.esc-vol-label) {
       font:400 var(--small)/1.3 var(--head); color:var(--ink); min-width:4em;
     }
-    :is(kbd,.cr-settings-ctl-key,.cr-howto-keys kbd,.esc-ctl-keys kbd) {
+    :is(kbd,.cr-settings-ctl-key,.esc-ctl-keys kbd) {
       background:var(--field); color:var(--ink); font:400 var(--small) var(--head);
       padding:5px 9px; border:0; box-shadow:inset 0 -2px var(--rule); border-radius:2px;
     }
@@ -768,35 +768,6 @@ html:root {
     @media(max-width:700px) {
       .cr-challenges-grid { grid-template-columns:1fr; padding-top:1vh }
       .cr-chal-card { padding:10px 0; gap:2px }
-    }
-  }
-
-  #cr-howto-screen {
-    .cr-howto-body { display:flex; flex-direction:column; align-items:stretch }
-    .cr-howto-deck { min-height:0; margin-block:auto; flex:none; width:100% }
-    .cr-howto-slide {
-      padding:0; background:none; border:0; box-shadow:none; gap:4vw; --aisle:var(--action);
-      &::before { display:none }
-      &:has([data-art]) { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) }
-    }
-    .cr-howto-slide-media { max-width:none; border:0; border-radius:0; max-height:55vh }
-    @media(min-width:701px) and (max-height:600px) {
-      .cr-howto-slide-media[data-art] { display:block; aspect-ratio:16/10 }
-      .cr-howto-slide-media[data-art] :is(canvas,img) { width:100%; height:100%; max-height:none }
-      .cr-howto-slide-media--hud[data-art] { aspect-ratio:16/9 }
-    }
-    .cr-howto-slide-copy { max-width:52em; gap:1.5vh }
-    .cr-howto-slide-name { font:400 clamp(22px,min(3.2vw,5vh),56px)/1.1 var(--head); color:var(--ink) }
-    .cr-howto-slide-body { color:var(--ink); font:400 clamp(17px,1.55vw,28px)/1.45 var(--label); text-wrap:pretty }
-    .cr-howto-slide-body strong { color:var(--ink); font-weight:800 }
-    .cr-howto-strip-row { padding-top:1.5vh; gap:10px 18px; border-top:1px solid var(--rule) }
-    .cr-howto-ctl,.cr-howto-price { border:0; padding:0; background:none }
-    .cr-howto-ctl-lbl,.cr-howto-pos,.cr-howto-note,.cr-howto-price-lbl { color:var(--ink); font:700 var(--small) var(--label) }
-    .cr-howto-pad,.cr-howto-price-val { color:var(--accent); font:400 var(--small) var(--head) }
-    @media(max-width:700px) {
-      .cr-howto-slide:has([data-art]) { grid-template-columns:minmax(0,1fr) }
-      .cr-howto-pager { gap:5px }
-      .cr-howto-page { font-size:11px; padding-inline:5px }
     }
   }
 

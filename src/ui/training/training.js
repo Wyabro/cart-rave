@@ -1,0 +1,260 @@
+import * as T from "three";
+import { CONFIG } from "../../config.js";
+import { CART_COLORS } from "../../../shared/palette.js";
+import { initRapier, RAPIER } from "../../physics/rapierInstance.js";
+import { createRendererAsync, createScene, createComposer, setupSceneEnvironment, updateViewport, applyArcadeColorGrade } from "../../scene.js";
+import { loadLevel } from "../../levels/index.js";
+import { createCart, resetCartTransientState } from "../../entities.js";
+import { prefetchRaveGltf, isRaveGltfSourceReady } from "../../carts/cartRaveGltf.js";
+import { updateCartVisuals } from "../../carts/cart.js";
+import { updateCartContactShadow } from "../../contactShadows.js";
+import { runFixedPhysicsStep } from "../../simulation.js";
+import { setupInput, getAxis, getActiveGamepad, setupTouchControls, setTouchControlsVisible, setInputMode } from "../../input.js";
+import { updateBlueLightVisuals } from "../../modes/blueLightVisuals.js";
+import { updateCheckoutVisuals, clearCheckoutVisuals } from "../../modes/checkoutVisuals.js";
+import { STORAGE_KEYS } from "../../utils/storage.js";
+import { audioStore } from "../../stores/audioStore.js";
+import { advanceLesson, beginLesson, lessons } from "./lessons.js";
+import { createCourse } from "./course.js";
+import { startCard, guide, endCard, showResult } from "./guide.js";
+
+const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById("deck"));
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const byId = id => document.getElementById(id);
+function leave(solo = false) {
+  if (window.frameElement) window.frameElement.dispatchEvent(new Event(solo ? "training-solo" : "training-exit"));
+  else location.replace("./");
+}
+
+const sounds = new Map();
+function play(name) {
+  const { isMuted, sfxVolume } = audioStore.getState();
+  if (isMuted || !sfxVolume) return;
+  if (!sounds.has(name)) sounds.set(name, new Audio("./sounds/" + name + ".opus"));
+  const audio = sounds.get(name);
+  audio.volume = Math.min(1, sfxVolume * .7);
+  audio.currentTime = 0;
+  audio.play().catch(() => {});
+}
+
+function place(cart, x, z, yaw) {
+  resetCartTransientState(cart);
+  cart.body.setTranslation({ x, y: .5, z }, true);
+  cart.body.setRotation({ x: 0, y: Math.sin(yaw/2), z: 0, w: Math.cos(yaw/2) }, true);
+  cart.lastRamTimeMs = 0;
+  cart.lastHopAtMs = -Infinity;
+}
+
+async function start() {
+  const scene = createScene();
+  const camera = new T.PerspectiveCamera(59, innerWidth / innerHeight, .1, 1000);
+  const [renderer] = await Promise.all([createRendererAsync(canvas), initRapier(), prefetchRaveGltf()]);
+  if (!isRaveGltfSourceReady()) throw Error("Cart model unavailable");
+  setupSceneEnvironment(renderer, scene);
+  const world = new RAPIER.World({ x: 0, y: CONFIG.gravity, z: 0 });
+  const dt = world.timestep = CONFIG.fixedTimeStep;
+  const eventQueue = new RAPIER.EventQueue(true);
+  const level = await loadLevel("zanzibar", scene, world, CONFIG);
+  const { composer, bloomPass, arcadePass, fxaaPass } = createComposer(renderer, scene, camera);
+  applyArcadeColorGrade(arcadePass, "zanzibar");
+  const resize = () => updateViewport(renderer, camera, composer, arcadePass, fxaaPass, bloomPass);
+  resize();
+  addEventListener("resize", resize);
+
+  const course = createCourse(scene);
+  const remoteInputs = new Map();
+  const carts = [CART_COLORS.pink.hex, CART_COLORS.blue.hex].map((color, slotIndex) => createCart({
+    scene, world, color, slotIndex, themeId: "rave", label: slotIndex ? "BOT" : "YOU",
+    spawn: { x: 14, y: .5, z: 18 - slotIndex * 22 }, spawnYaw: 0,
+  }));
+  const [player, bot] = carts;
+  player.driftEnabled = true;
+  const passed = new Set();
+  let state, active, outcome, resultTime, finished, hop, now = 2000, accumulator = 0;
+  const chase = new T.Vector3(), aim = new T.Vector3(), heading = new T.Euler(0, 0, 0, "YXZ");
+  const velocity = new T.Vector3();
+  let cameraYaw = 0;
+
+  function reset(index) {
+    if (index >= lessons.length) {
+      finished = true;
+      setTouchControlsVisible(false);
+      endCard(passed);
+      return;
+    }
+    state = beginLesson(index);
+    if (touch) setTouchControlsVisible(true);
+    outcome = null;
+    finished = false;
+    hop = false;
+    accumulator = 0;
+    cameraYaw = 0;
+    const axis = getAxis();
+    state.waiting = Math.abs(axis.forward) > .05 || Math.abs(axis.turn) > .05 || axis.boostHeld;
+    active = index === 3 ? carts : [player];
+    bot.body.setEnabled(index === 3);
+    bot.mesh.visible = index === 3;
+    if (bot.contactShadow) bot.contactShadow.visible = index === 3;
+    place(player, state.x, state.z, 0);
+    if (index === 3) place(bot, state.x, state.z - 22, Math.PI);
+    clearCheckoutVisuals();
+    course.reset(state);
+    startCard(index, passed);
+    canvas.focus();
+  }
+  function retry() {
+    if (!finished) return reset(state.index);
+    const first = lessons.findIndex((_, i) => !passed.has(i));
+    if (first < 0) passed.clear();
+    reset(Math.max(0, first));
+  }
+  function skip() { if (!finished) reset(state.index + 1); }
+  function requestHop() { if (!finished && !outcome) hop = true; }
+  // Parent input already polls the same pad. Only keyboard events need
+  // forwarding, otherwise a single controller press toggles mute twice.
+  setupInput(canvas, () => leave(), () => {}, requestHop, () => {});
+  addEventListener("storage", event => {
+    if (event.key !== STORAGE_KEYS.muted) return;
+    const isMuted = event.newValue === "true";
+    audioStore.setState({ isMuted });
+    if (isMuted) sounds.forEach(sound => sound.pause());
+  });
+  const touch = navigator.maxTouchPoints > 0 || matchMedia("(pointer:coarse)").matches;
+  if (touch) {
+    setInputMode("touch");
+    setupTouchControls({ onHop: requestHop });
+  }
+  byId("again").onclick = byId("repeat").onclick = retry;
+  byId("next").onclick = skip;
+  byId("solo").onclick = () => leave(true);
+  addEventListener("keydown", event => {
+    if (event.repeat || event.target instanceof HTMLButtonElement) return;
+    if (event.code === "KeyM") window.frameElement?.dispatchEvent(new Event("training-mute"));
+    if (event.code === "KeyR") retry();
+    if (event.code === "KeyN") skip();
+    if (event.code === "Enter" && finished) leave(true);
+  });
+  let previous = getActiveGamepad()?.buttons.map(b => b.pressed) ?? [];
+  function shortcuts() {
+    const buttons = getActiveGamepad()?.buttons;
+    if (!buttons) return;
+    const pressed = i => buttons[i]?.pressed && !previous[i];
+    if (pressed(2)) retry();
+    else if (finished && pressed(0)) leave(true);
+    else if (finished && pressed(1)) leave();
+    else if (pressed(5)) skip();
+    previous = buttons.map(b => b.pressed);
+  }
+
+  function step(axis) {
+    now += dt * 1000;
+    if (state.waiting) {
+      state.waiting = Math.abs(axis.forward) > .05 || Math.abs(axis.turn) > .05 || axis.boostHeld;
+      hop = false;
+      return;
+    }
+    const pos = player.body.translation();
+    const ground = level.aiHazards.podiumFloorY(pos.x, pos.z);
+    if (hop && pos.y < ground + .65 && now - player.lastHopAtMs >= CONFIG.cart.hop.cooldownMs) {
+      player.lastHopAtMs = now;
+      player.hopAwaitingLand = true;
+      player.hopAirborne = false;
+      player.body.applyImpulse({ x: 0, y: CONFIG.cart.hop.impulse, z: 0 }, true);
+      play("Hop");
+    }
+    hop = false;
+
+    // Feed a local input sample to this private world. No match lifecycle,
+    // scoring store, transport, or campaign progression runs in training.
+    const boosting = player.ramBoostActiveUntilMs > now;
+    runFixedPhysicsStep({
+      world, eventQueue, remoteInputs, allCarts: active, localCart: player, isHost: true, dt, now,
+      localInputOverride: { throttle: axis.forward, steer: axis.turn, nitro: axis.boostHeld },
+    });
+    if (!boosting && player.ramBoostActiveUntilMs > now) play("Boost");
+    const hit = state.hit;
+    const pickups = state.rush?.slots[0].load ?? state.cleared;
+    outcome = advanceLesson(state, player, bot, now, dt);
+    if (state.hit && !hit) play("cart-crash");
+    if ((state.rush?.slots[0].load ?? state.cleared) > pickups && !outcome) play("stamp-ready");
+    if (outcome) {
+      resultTime = now;
+      if (outcome === "passed") {
+        passed.add(state.index);
+        play(state.index === 5 ? "unlock" : "stamp-chapter");
+      }
+      guide(state, axis, player, now);
+      showResult(state.index, outcome);
+    }
+  }
+
+  function draw(delta) {
+    for (const cart of active) {
+      const pos = cart.body.translation();
+      cart.mesh.position.set(pos.x, pos.y + CONFIG.cart.visualOffset, pos.z);
+      cart.mesh.quaternion.copy(cart.body.rotation());
+      velocity.copy(cart.body.linvel());
+      updateCartVisuals(cart.mesh, velocity, outcome ? 0 : delta, now);
+      if (cart.contactShadow) updateCartContactShadow(cart.contactShadow, {
+        x: pos.x, z: pos.z, heightAboveFloor: pos.y,
+        yaw: heading.setFromQuaternion(cart.mesh.quaternion).y,
+      });
+    }
+    const yaw = heading.setFromQuaternion(player.mesh.quaternion).y;
+    cameraYaw += Math.atan2(Math.sin(yaw - cameraYaw), Math.cos(yaw - cameraYaw)) * (1 - Math.exp(-10 * delta));
+    const p = player.mesh.position;
+    const distance = camera.aspect < 1 ? 10 : 7.1;
+    chase.set(Math.sin(cameraYaw), 0, Math.cos(cameraYaw));
+    camera.position.copy(p).addScaledVector(chase, distance);
+    camera.position.y = 4.15 + (p.y - 1.2) * .3;
+    aim.copy(p).addScaledVector(chase, -4);
+    aim.y = 1.1 + (p.y - 1.2) * .2;
+    camera.lookAt(aim);
+    camera.updateMatrixWorld();
+    level.update(now);
+    level.updateCameraVisibility(camera);
+    course.update(state.cleared);
+    updateCheckoutVisuals(state.rush, scene, 0, reduced.matches, camera.position);
+    updateBlueLightVisuals(state.zone, scene, now, CONFIG.modes.blueLightSpecial.radiusM, level.aiHazards.podiumFloorY, camera.position);
+    composer.render(delta);
+  }
+
+  let last = performance.now();
+  function frame(time) {
+    const delta = Math.max(0, Math.min((time - last) / 1000, .1));
+    last = time;
+    shortcuts();
+    if (!finished && !document.hidden) {
+      const axis = getAxis();
+      if (outcome) {
+        now += delta * 1000;
+        if (now - resultTime > 1450) reset(state.index + Number(outcome === "passed"));
+      } else {
+        accumulator += delta;
+        while (accumulator >= dt && !outcome) {
+          step(axis);
+          accumulator -= dt;
+        }
+        if (!outcome) guide(state, axis, player, now);
+      }
+      draw(delta);
+    }
+    requestAnimationFrame(frame);
+  }
+  reset(0);
+  draw(0);
+  byId("loading").hidden = true;
+  document.querySelector("main").hidden = false;
+  requestAnimationFrame(frame);
+  addEventListener("pagehide", () => {
+    level.dispose();
+    eventQueue.free();
+    world.free();
+    renderer.dispose();
+  }, { once: true });
+}
+
+start().catch(error => {
+  console.error(error);
+  byId("loading").textContent = "Could not load training. Return to the menu and try again.";
+});
