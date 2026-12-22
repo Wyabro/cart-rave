@@ -28,11 +28,12 @@ export function createBayScene(canvas,context,pass,scene=null){
     m.position.set(x,y,z);m.scale.set(w,h,d);parent.add(m);return m;
   }
   const motion=(scene?.direct??directPrinciple)(context.steady||context.reducedMotion);
+  const missing=scene?.name==="dennis";
   const refreshments=scene?.name==="refreshments";
   const road=scene?.name==="road",lift=scene?.name==="lift";
   const cast={},outfits=looks(context.imitation);
   for(const [id,look] of Object.entries(outfits)){
-    if(!refreshments&&(road||lift?id==="gary":scene&&(id==="kevin"||id==="karen")))continue;
+    if(!missing&&!refreshments&&(road||lift?id==="gary":scene&&(id==="kevin"||id==="karen")))continue;
     const base=group(world),body=group(base,0,1);
     cast[id]={base,body};
     if(pass===1){
@@ -42,7 +43,7 @@ export function createBayScene(canvas,context,pass,scene=null){
       body.add(arrow);
     }
   }
-  const kit={world,own,group,box,cast,pass,signal:abort.signal,award:!!scene&&!refreshments,refreshments};
+  const kit={world,own,group,box,cast,pass,signal:abort.signal,award:scene?.name==="award",refreshments,missing};
   const bay=road||lift?scene.build(kit):buildProduceBay(kit);
   const staging=road||lift?bay:scene?.build(kit);
   const mug=group(cast.wayne.body,road?.746:.876,-.125,-1.045);
@@ -82,6 +83,7 @@ export function createBayScene(canvas,context,pass,scene=null){
         for(const side of [-1,1]){
           const tire=group(cast.gary.base,side<0?bounds.min.x:bounds.max.x,center.y,center.z);
           tire.rotation.y=side*Math.PI/2;
+          if(missing)pivot.attach(tire);
           box(tire,0,0,0,1,1,1,0xfff6df,own(new T.TorusGeometry(.202,.046,12,48)));
           box(tire,0,0,.017,1,1,1,0xffbd52,own(new T.TorusGeometry(.15,.013,8,48)));
         }
@@ -110,11 +112,11 @@ export function createBayScene(canvas,context,pass,scene=null){
       actor.body.rotation.x=-pitch;
       actor.base.visible=!!staging||!(id==="gary"&&(s.id==="dennis"||s.t>=17.55&&s.t<18.32));
       actor.apply?.(staging?staging.acting(id,s):{travel:id==="gary"?x+6.55:0,glance:id==="gary"?s.eyes:id==="kevin"?s.look:0},
-        shot?.line?.split("_")[lift?0:1]===id.toUpperCase()?Math.min(1,.45*Math.sqrt(energy)):0);
+        shot?.line?.split("_")[lift||shot?.line?.startsWith("GARY_")?0:1]===id.toUpperCase()?Math.min(1,.45*Math.sqrt(energy)):0);
     }
     straw.rotation.z=.08*s.sip;
     rim.intensity=pass>=3?25*s.light:0;
-    if(refreshments)bay.pose({...s,door:4,compression:0,settle:0,page:0});
+    if(refreshments||missing)bay.pose({...s,door:4,compression:0,settle:0,page:0});
     if(staging)staging.pose(s,rim);else bay.pose(s);
     const [x,y,z,a,b,d,fov]=s.camera;
     const w=canvas.clientWidth,h=canvas.clientHeight;

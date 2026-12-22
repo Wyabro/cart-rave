@@ -161,7 +161,7 @@ export function playCupScene(scene, options = {}) {
           const offset = elapsed - shot.at;
           if (!spoken && shot.line && offset >= 0) {
             spoken = true;
-            const name = shot.line.split("_")[shot.expression || shot.principle || shot.award || shot.refreshments || shot.road ? 1 : 0];
+            const name = shot.line.split("_")[shot.line.startsWith("PP") || shot.line.startsWith("BR_") ? 1 : 0];
             speaker.textContent = name === "VHS" ? "NARRATOR" : name;
             subtitle.textContent = cupLines[shot.line];
             sound?.voice(shot.voice, offset);
@@ -204,7 +204,7 @@ export function playCupScene(scene, options = {}) {
         sound = null;
       } else {
         sound = createCupSceneSound();
-        if ((shots[index].timeline || scene === "refreshments" || scene === "road" || scene === "award" || scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
+        if ((shots[index].timeline || shots[index].dennis || scene === "refreshments" || scene === "road" || scene === "award" || scene === "opening" || scene === "principle" || scene === "expression") && entered) sound?.cue(shots[index].id, elapsed, shots[index]);
         if (spoken) sound?.voice(shots[index].voice, elapsed - shots[index].at);
       }
     }, { signal });

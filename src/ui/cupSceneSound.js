@@ -7,13 +7,13 @@ import { publicUrl } from "../utils/publicUrl.js";
 export async function prepareCupVoices(shots, signal) {
   const ctx = Howler.ctx;
   if (!ctx || ctx.state === "closed") return;
-  const fanfare=shots[0]?.principle;
+  const fanfare=shots[0]?.principle||shots[0]?.dennis;
   const lift=shots[0]?.timeline?.destination==="rooftop";
   const score = lift || fanfare || shots.some(shot => shot.tape != null)
     ? fetch(publicUrl(lift?"sounds/cup/PP06-ascent.opus":fanfare?"sounds/cup/PP03-fanfare.opus":"sounds/cup/orientation-score.opus"), { signal }).then(async response => {
       if (!response.ok) throw Error(String(response.status));
       const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-      if (!signal.aborted) for (const shot of shots) if (lift || fanfare || shot.tape != null) shot.score = buffer;
+      if (!signal.aborted) for (const shot of shots) if (lift || shot.principle || (shot.dennis && shot.startSec<9) || shot.tape != null) shot.score = buffer;
     }).catch(error => {
       if (!signal.aborted) console.warn("[Shift Cups] Missing scene score", error);
     }) : null;
@@ -75,11 +75,17 @@ export function createCupSceneSound() {
     cue(id, offset = 0, shot = null) {
       if (ctx.state !== "running") return;
       const picture = shot?.pictureDuration ?? shot?.duration;
-      const musicAt=shot?.timeline?.replay?24.9:shot?.timeline||shot?.principle?shot.startSec:shot?.tape;
+      const musicAt=shot?.timeline?.replay?24.9:shot?.timeline||shot?.principle||shot?.dennis?shot.startSec:shot?.tape;
       if (shot?.score && offset < picture && musicAt + offset < shot.score.duration) {
         const source = ctx.createBufferSource();
         source.buffer = shot.score;
-        play(source, groups.music, ctx.currentTime, musicAt + offset);
+        let bus=groups.music;
+        if(shot.dennis&&id==="manager"){
+          bus=ctx.createGain();
+          bus.gain.value=.36;
+          bus.connect(groups.music);
+        }
+        play(source, bus, ctx.currentTime, musicAt + offset);
         source.stop(ctx.currentTime + picture - offset);
       }
       const fx = (at, hz, duration, level, end = hz) => {
@@ -99,6 +105,35 @@ export function createCupSceneSound() {
         }
         play(source,groups.sfx,ctx.currentTime+Math.max(0,at-offset),Math.max(0,offset-at));
       };
+      if(shot?.dennis){
+        if(id==="approach"){scrape(0,.71,.14,.86);fx(.05,108,.57,.061,58);}
+        if(id==="manager"){fx(.29,132,.15,.077,44);scrape(4.08,.19,.106,.42);}
+        if(id==="bite"){
+          scrape(0,.36,.13,.58);
+          for(const at of [.84,1.49,2.03]){
+            fx(at,272,.128,.076,106);scrape(at,.12,.12,.31);
+          }
+          scrape(3.6,.27,.115,.56);fx(3.8,126,.159,.085,52);
+        }
+        if(id==="vacancy"){fx(1.55,744,.31,.049,290);fx(1.93,382,.092,.045,191);}
+        if(id==="frame"){scrape(.14,.58,.17,.92);scrape(.23,.57,.164,.54);fx(.77,130,.14,.066,58);}
+        if(id==="snap"){
+          scrape(.12,.53,.114,.78);
+          for(const at of [.91,1.24])fx(at,629,.08,.042,373);
+          fx(1.58,104,.83,.118,236);
+          for(const at of [2.45,2.495,2.571]){
+            scrape(at,.067,.52,.19);fx(at,373,.105,.22,54);
+          }
+          fx(2.45,96,.43,.26,37);
+          fx(2.69,763,.17,.078,479);fx(2.86,642,.14,.06,453);
+          scrape(3.5,.91,.19,.88);fx(3.58,196,.55,.069,437);
+        }
+        if(id==="tuesday"){
+          for(const hz of [65,98,131,196,261])note(hz,1.44,.078,0,hz,true);
+          fx(0,95,.67,.175,33);
+        }
+        return;
+      }
       if (shot?.refreshments) {
         if(id==="policy"){
           fx(0,880,.41,.08);fx(.14,659,.39,.064);

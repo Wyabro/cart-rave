@@ -1,3 +1,4 @@
+import {dennisLines,dennisBeats} from "./dennisShots.js";
 import {refreshmentBeats,refreshmentLines} from "./refreshmentShots.js";
 import {roadBeats,roadLines} from "./roadShots.js";
 import {awardBeats,awardLines} from "./awardShots.js";
@@ -29,8 +30,7 @@ export const cupLines = {
   GARY_003: "You’re still here?",
   GARY_004: "My shift ended twenty minutes ago.",
   GARY_005: "Attention shoppers. There has been an incident in Produce.",
-  GARY_006: "You may address me as Acting Regional Produce Manager.",
-  GARY_007: "Second place. How very nearly impressive.",
+  ...dennisLines,
   GARY_008: "Produce remains under my supervision.",
   GARY_009: "Again? Very well.",
 };
@@ -74,10 +74,7 @@ export function cupShots(scene, context) {
     }
     case "gary": return retry
       ? [shot("manager", 2.95, "GARY   /   PHASE " + phase, "GARY_009", .16)]
-      : [
-          shot("inspection", 2.2, "GARY   /   UNDEFEATED SINCE TUESDAY"),
-          shot("manager", 4.6, "", rank === 2 ? "GARY_007" : "GARY_006"),
-        ];
+      : dennisBeats(rank);
     case "refrigeration": return [shot("refrigeration", 5.5, "ACTING REGIONAL MANAGER", "GARY_005", .65)];
     case "loss": {
       const line = losses >= 10 ? "GARY_004" : losses >= 5 ? "GARY_003"

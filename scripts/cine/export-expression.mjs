@@ -3,14 +3,14 @@ import {once} from "node:events";
 import {writeFile} from "node:fs/promises";
 import assert from "node:assert/strict";
 
-export async function exportCut(p,dir,seconds=20){
-  const audio=await p.evaluate(async seconds=>{
+export async function exportCut(p,dir,seconds=20,rank=1){
+  const audio=await p.evaluate(async ([seconds,rank])=>{
     const {Howler}=await import("/src/ui/cupSceneSound.js");
     const sound=await import("/src/ui/cupSceneSound.js");
     const {cupShots,cupLines}=await import("/src/ui/cupShots.js");
     await import("/src/ui/styles/tokens.css");
     await import("/src/ui/styles/cupScene.css");
-    window.shots=scene==="lift"?cupShots("travel",{levelId:"rooftop",imitation:3}):cupShots(scene,{});
+    window.shots=scene==="lift"?cupShots("travel",{levelId:"rooftop",imitation:3}):cupShots(scene,{rank});
     window.lines=cupLines;
     const ctx=Howler.ctx=new OfflineAudioContext(1,48000*seconds,48000);
     Howler.masterGain=ctx.createGain();Howler.masterGain.connect(ctx.destination);
@@ -37,11 +37,11 @@ export async function exportCut(p,dir,seconds=20){
     canvas.style.visibility="hidden";
     window.captions={};
     return btoa(s);
-  },seconds);
-  await writeFile(dir+"mix.f32",Buffer.from(audio,"base64"));
+  },[seconds,rank]);
+  await writeFile(dir+(rank===2?"second.f32":"mix.f32"),Buffer.from(audio,"base64"));
   for(const id of await p.evaluate(()=>shots.filter(s=>s.line).map(s=>s.line))){
     await p.evaluate(async id=>{
-      document.querySelector("b").textContent=id.split("_")[scene==="lift"?0:1];
+      document.querySelector("b").textContent=id.split("_")[scene==="lift"||id.startsWith("GARY_")?0:1];
       document.querySelector("span").textContent=lines[id];
       await document.fonts.ready;
     },id);
@@ -50,11 +50,11 @@ export async function exportCut(p,dir,seconds=20){
       const img=new Image();img.src=url;await img.decode();captions[id]=img;
     },[id,"data:image/png;base64,"+png.toString("base64")]);
   }
-  if(await p.evaluate(()=>scene==="lift")){
+  if(await p.evaluate(()=>scene==="lift"||scene==="gary")){
     await p.evaluate(async()=>{
       const title=document.createElement("div");
       document.querySelector(".cs-words").replaceWith(title);
-      title.className="cs-title";title.textContent="NIGHT SHIFT";title.style.color="white";
+      title.className="cs-title";title.textContent=scene==="gary"?shots.at(-1).title:"NIGHT SHIFT";title.style.color="white";
       await document.fonts.ready;
     });
     const png=await p.locator(".cs-title").screenshot({omitBackground:true});
@@ -71,21 +71,21 @@ export async function exportCut(p,dir,seconds=20){
       const shot=shots.findLast(b=>b.startSec<=t);
       stage.render(shot,t-shot.startSec);
       ctx.drawImage(canvas,0,0);
-      if(shot.id==="rooftop_title")ctx.drawImage(captions.roof,64,641-captions.roof.height);
+      if(shot.id==="rooftop_title"||shot.id==="tuesday")ctx.drawImage(captions.roof,64,641-captions.roof.height);
       const img=captions[shot.line];
       if(img&&!muted&&t>=shot.startSec+shot.at)ctx.drawImage(img,(1280-img.width)/2,697-img.height);
       return out.toDataURL("image/jpeg",.97).split(",")[1];
     };
   });
-  for(const name of ["full-mix","muted-gag","reduced-motion"]){
+  for(const name of rank===2?["second-place"]:["full-mix","muted-gag","reduced-motion"]){
     const muted=name==="muted-gag";
     if(name==="reduced-motion")await p.evaluate(async()=>{
       stage.dispose();
-      window.stage=makeStage(canvas,{reducedMotion:true,steady:true,flashes:false,...(scene==="refreshments"?{imitation:4}:scene==="lift"?{imitation:3}:scene==="road"?{imitation:1}:{})});
+      window.stage=makeStage(canvas,{reducedMotion:true,steady:true,flashes:false,...(scene==="gary"?{imitation:5}:scene==="refreshments"?{imitation:4}:scene==="lift"?{imitation:3}:scene==="road"?{imitation:1}:{})});
       await stage.ready;
     });
     const enc=spawn("ffmpeg",["-loglevel","error","-y","-f","image2pipe","-framerate","30","-i","-",
-      ...muted?["-an"]:["-f","f32le","-ar","48000","-ac","1","-i",dir+"mix.f32","-c:a","aac","-b:a","160k","-af","volume=4dB"],
+      ...muted?["-an"]:["-f","f32le","-ar","48000","-ac","1","-i",dir+(rank===2?"second.f32":"mix.f32"),"-c:a","aac","-b:a","160k","-af","volume=4dB"],
       "-c:v","libx264","-crf","15","-preset","veryfast","-pix_fmt","yuv420p","-movflags","+faststart",dir+name+".mp4"],{stdio:["pipe","inherit","inherit"]});
     const done=once(enc,"close");
     for(let i=0;i<seconds*30;i++){

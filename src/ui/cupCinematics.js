@@ -37,7 +37,7 @@ export function cupCinematics(model) {
   const boss = model.gary;
   if (boss?.starts) {
     const context = { levelId: "backrooms", rank, phase: 1 };
-    add("gary", "Meet Gary", "Produce manager", context);
+    add("gary", "Where’s Dennis?", "Produce manager", context);
     if (boss.phase === 3 || boss.wins) {
       add("refrigeration", "Refrigeration", "Gary · Phase 3", { ...context, phase: 3 });
     }

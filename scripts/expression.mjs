@@ -7,13 +7,14 @@ import assert from "node:assert/strict";
 const pass=Number(process.argv[2]||1);
 const principle=process.argv.includes("--principle");
 const award=process.argv.includes("--award");
+const dennis=process.argv.includes("--dennis");
 const snacks=process.argv.includes("--refreshments");
 const lift=process.argv.includes("--lift");
 const road=process.argv.includes("--road");
-const seconds=snacks?12:lift?27.6:road?13:award?12:20;
-const scene=snacks?"refreshments":lift?"lift":road?"road":award?"award":principle?"principle":"expression";
-const dir=".diag-captures/cine-"+(snacks?"ch1-s7-staff-refreshments/revision-2":lift?"ch1-s6-freight-elevator/revision-2":road?"ch1-s5-on-the-road/revision-2":award?"ch1-s4-employee-of-the-month/revision-2":principle?"ch1-s3-the-third-principle/revision-4":"ch1-s2-personal-expression/revision-4")+"/pass-0"+pass+"/";
-const time=process.argv.slice(3).find(a=>a!=="--principle"&&a!=="--award"&&a!=="--road"&&a!=="--lift"&&a!=="--refreshments");
+const seconds=dennis?24:snacks?12:lift?27.6:road?13:award?12:20;
+const scene=dennis?"gary":snacks?"refreshments":lift?"lift":road?"road":award?"award":principle?"principle":"expression";
+const dir=".diag-captures/cine-"+(dennis?"ch1-s8-wheres-dennis":snacks?"ch1-s7-staff-refreshments/revision-2":lift?"ch1-s6-freight-elevator/revision-2":road?"ch1-s5-on-the-road/revision-2":award?"ch1-s4-employee-of-the-month/revision-2":principle?"ch1-s3-the-third-principle/revision-4":"ch1-s2-personal-expression/revision-4")+"/pass-0"+pass+"/";
+const time=process.argv.slice(3).find(a=>a!=="--principle"&&a!=="--award"&&a!=="--road"&&a!=="--lift"&&a!=="--refreshments"&&a!=="--dennis");
 await mkdir(dir,{recursive:true});
 const server=await createServer({configFile:false,plugins:[{name:"offline-audio",enforce:"pre",transform(code,id){if(pass===8&&id.endsWith("/src/ui/cupSceneSound.js"))return code.replaceAll("ctx.currentTime","window.clock").replaceAll('ctx.state !== "running"',"false")+"\nexport {Howler};";}}],cacheDir:".diag-captures/expression-cache",optimizeDeps:{noDiscovery:true,include:["three","gsap","howler","zustand/vanilla"]},appType:"custom",server:{watch:null,host:"127.0.0.1",port:15461,strictPort:false},logLevel:"error"});
 server.middlewares.use("/expression-check",(_,res)=>{res.setHeader("Content-Type","text/html");res.end('<style>body{margin:0}canvas{width:100vw;height:100vh}</style><canvas></canvas>')});
@@ -26,13 +27,13 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
  await p.goto(server.resolvedUrls.local[0]+"expression-check");
  await p.evaluate(async ([pass,scene])=>{
    window.scene=scene;
-   window.makeStage=scene==="refreshments"?(await import("/src/levels/refreshments.js")).createRefreshments:scene==="lift"?(await import("/src/levels/liftStage.js")).createLift:scene==="road"?(await import("/src/levels/roadBay.js")).createRoad:scene==="award"?(await import("/src/levels/awardBay.js")).createAward:scene==="principle"?(await import("/src/levels/principle.js")).createPrinciple:(await import("/src/levels/expression.js")).createExpression;
+   window.makeStage=scene==="gary"?(await import("/src/levels/dennis.js")).createDennis:scene==="refreshments"?(await import("/src/levels/refreshments.js")).createRefreshments:scene==="lift"?(await import("/src/levels/liftStage.js")).createLift:scene==="road"?(await import("/src/levels/roadBay.js")).createRoad:scene==="award"?(await import("/src/levels/awardBay.js")).createAward:scene==="principle"?(await import("/src/levels/principle.js")).createPrinciple:(await import("/src/levels/expression.js")).createExpression;
    localStorage.cartRaveUsername="Wyatt";window.canvas=document.querySelector("canvas");
-   window.stage=makeStage(canvas,scene==="refreshments"?{imitation:4}:scene==="lift"?{imitation:3}:scene==="road"?{imitation:1}:{},pass);
+   window.stage=makeStage(canvas,scene==="gary"?{imitation:5}:scene==="refreshments"?{imitation:4}:scene==="lift"?{imitation:3}:scene==="road"?{imitation:1}:{},pass);
    await stage.ready;
  },[pass,scene]);
  const frame=t=>p.evaluate(t=>{const s=stage.renderAt(t);return [s,canvas.toDataURL().split(",")[1]]},t);
- const times=time?[Number(time)]:snacks?[2.2,4.51,5.54,6.05,6.72,7.23]:lift?[19.64,20.66,21.08,21.79,25.2,26.8]:road?[1.12,2.35,6.65,8.04,8.43,12.72]:award?[.6,2.8,4.42,6.4,7.22,11.96]:principle?[1.7,12,16,17.3,18.15,19.4]:[2.5,4.9,6.5,9.75,13.5,19.75];
+ const times=time?[Number(time)]:dennis?[2.1,5.74,9.76,13.97,20.98,21.53]:snacks?[2.2,4.51,5.54,6.05,6.72,7.23]:lift?[19.64,20.66,21.08,21.79,25.2,26.8]:road?[1.12,2.35,6.65,8.04,8.43,12.72]:award?[.6,2.8,4.42,6.4,7.22,11.96]:principle?[1.7,12,16,17.3,18.15,19.4]:[2.5,4.9,6.5,9.75,13.5,19.75];
  const frames=[];
  for(const t of times){
    const [s,png]=await frame(t);
@@ -50,7 +51,7 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
  if(pass===6&&!time){
    const check=async()=>p.evaluate(()=>{
      const data=[];
-     for(let i=0;i<=(scene==="lift"?828:scene==="road"?390:scene==="award"||scene==="refreshments"?360:600);i++){
+     for(let i=0;i<=(scene==="gary"?720:scene==="lift"?828:scene==="road"?390:scene==="award"||scene==="refreshments"?360:600);i++){
        const {t,camera,clearance}=stage.renderAt(i/30);
        data.push({t,camera,clearance});
      }
@@ -59,12 +60,12 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
    const normal=await check();
    await writeFile(dir+"camera.json",JSON.stringify(normal));
    assert.ok(normal.every(s=>s.clearance>.05));
-   if(principle||award||snacks){
+   if(principle||award||snacks||dennis){
      const gaps=await p.evaluate(()=>{
        const samples=new Float32Array(48000);
        return [0,.25,.5,.75,1].map(level=>{
          samples.fill(level/9);
-         stage.renderAt(scene==="principle"?12:2,{line:scene==="refreshments"?"PP07_GARY_01":scene==="award"?"PP04_GARY_01":"PP03_GARY_01",voice:{getChannelData:()=>samples,sampleRate:48000}},.5);
+         stage.renderAt(scene==="principle"?12:2,{line:scene==="gary"?"GARY_006":scene==="refreshments"?"PP07_GARY_01":scene==="award"?"PP04_GARY_01":"PP03_GARY_01",voice:{getChannelData:()=>samples,sampleRate:48000}},.5);
          return {level,gap:stage.checkTie()};
        });
      });
@@ -77,7 +78,7 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
      rects.push(...await p.evaluate(async()=>{
        await import("/src/ui/styles/tokens.css");
        await import("/src/ui/styles/cupScene.css");
-       const lines=scene==="refreshments"?(await import("/src/ui/refreshmentShots.js")).refreshmentLines:scene==="lift"?Object.fromEntries(Object.entries((await import("/src/ui/cupElevatorShots.js")).ELEVATOR_DIALOGUE).map(([id,d])=>[id,d.text])):scene==="road"?(await import("/src/ui/roadShots.js")).roadLines:scene==="award"?(await import("/src/ui/awardShots.js")).awardLines:scene==="principle"?(await import("/src/ui/principleShots.js")).principleLines:(await import("/src/ui/expressionShots.js")).lines;
+       const lines=scene==="gary"?(await import("/src/ui/dennisShots.js")).dennisLines:scene==="refreshments"?(await import("/src/ui/refreshmentShots.js")).refreshmentLines:scene==="lift"?Object.fromEntries(Object.entries((await import("/src/ui/cupElevatorShots.js")).ELEVATOR_DIALOGUE).map(([id,d])=>[id,d.text])):scene==="road"?(await import("/src/ui/roadShots.js")).roadLines:scene==="award"?(await import("/src/ui/awardShots.js")).awardLines:scene==="principle"?(await import("/src/ui/principleShots.js")).principleLines:(await import("/src/ui/expressionShots.js")).lines;
        const root=document.createElement("div");
        root.id="cr-cup-scene";root.dataset.scene=scene;
        root.style.position="fixed";root.style.inset=0;
@@ -85,7 +86,7 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
        document.body.append(root);
        await document.fonts.ready;
        const rows=Object.entries(lines).map(([id,text])=>{
-         root.querySelector("b").textContent=id.split("_")[scene==="lift"?0:1];
+         root.querySelector("b").textContent=id.split("_")[scene==="lift"||id.startsWith("GARY_")?0:1];
          root.querySelector("span").textContent=text;
          const r=root.querySelector("p").getBoundingClientRect();
          return {width:innerWidth,height:innerHeight,id,rect:r.toJSON()};
@@ -101,25 +102,25 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
    await p.evaluate(async pass=>{
      stage.dispose();
 
-     window.stage=makeStage(canvas,{reducedMotion:true,steady:true,flashes:false,...(scene==="refreshments"?{imitation:4}:scene==="lift"?{imitation:3}:scene==="road"?{imitation:1}:{})},pass);
+     window.stage=makeStage(canvas,{reducedMotion:true,steady:true,flashes:false,...(scene==="gary"?{imitation:5}:scene==="refreshments"?{imitation:4}:scene==="lift"?{imitation:3}:scene==="road"?{imitation:1}:{})},pass);
      await stage.ready;
    },pass);
    for(const t of [...times,11.6])await writeFile(dir+"steady-"+t+".png",Buffer.from((await frame(t))[1],"base64"));
  }
  if(pass===4&&!time){
-   for(let i=0;i<=4;i++){
+   for(let i=0;i<=(dennis?5:4);i++){
      await p.setViewportSize({width:1920,height:1080});
      await p.evaluate(async i=>{
        stage.dispose();
        localStorage.cartRaveUsername=i?"Alexandra Longname":"W";
        const {savePlayerCustomization}=await import("/src/carts/customization.js");
-       savePlayerCustomization({colorMode:"custom",customHue:i*71,pattern:i%2?"checker":"classic",...(scene==="refreshments"||scene==="lift"||scene==="award"||scene==="road"?{sunglassesStyle:["silverMirror","goldMirror","blueMirror","silverMirror","goldMirror"][i]}:{})});
+       savePlayerCustomization({colorMode:"custom",customHue:i*71,pattern:i%2?"checker":"classic",...(scene==="gary"||scene==="refreshments"||scene==="lift"||scene==="award"||scene==="road"?{sunglassesStyle:["silverMirror","goldMirror","blueMirror","silverMirror","goldMirror","blueMirror"][i]}:{})});
 
        window.stage=makeStage(canvas,{imitation:i},4);await stage.ready;
      },i);
-     for(const t of snacks?[1.3,4.3,8.2,11.85]:lift?[4,10,12.36,15.2]:road?[2.42,4.46,10.32]:award?[2.8,4.3,5.6]:principle?[3.95,5.4,14.8]:[0,4.9,6.5,13.5,15.8,19.75]){
+     for(const t of dennis?[6.2,13.8,15.2,16.6,22]:snacks?[1.3,4.3,8.2,11.85]:lift?[4,10,12.36,15.2]:road?[2.42,4.46,10.32]:award?[2.8,4.3,5.6]:principle?[3.95,5.4,14.8]:[0,4.9,6.5,13.5,15.8,19.75]){
        const [s,png]=await frame(t);
-       if(!principle&&!award&&!road&&!lift&&!snacks)assert.equal(s.paint,s.kevinPaint);
+       if(!principle&&!award&&!road&&!lift&&!snacks&&!dennis)assert.equal(s.paint,s.kevinPaint);
 
        await writeFile(dir+i+"-"+t+".png",Buffer.from(png,"base64"));
      }
@@ -133,6 +134,10 @@ let browser;try{browser=await chromium.launch({channel:"chrome",args:["--enable-
    }
    enc.stdin.end();assert.equal((await once(enc,"exit"))[0],0);
  }
- if(pass===8&&!time)await (await import("./cine/export-expression.mjs")).exportCut(p,dir,seconds);
+ if(pass===8&&!time){
+   const {exportCut}=await import("./cine/export-expression.mjs");
+   if(dennis)await exportCut(p,dir,seconds,2);
+   await exportCut(p,dir,seconds);
+ }
  await p.evaluate(()=>stage.dispose());
 }catch(e){console.error(e);process.exitCode=1}finally{await browser?.close();await server.close()}

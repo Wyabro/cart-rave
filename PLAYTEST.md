@@ -320,6 +320,8 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ## H · Campaign
 
+**Where’s Dennis?** Challenge Gary after qualifying first or second. Check the opening line, empty shelf, glasses, peel transfer and clipboard crack. Check the short rematch and full Cinematics replay. Confirm the first attack waits for the countdown.
+
 **Staff Refreshments.** Start Match 5. Check Gary’s warning and Wayne carrying the tray. With sound off, check the inverted cup, Kevin looking at Dennis and the blue light. Check the short retry and the full Cinematics replay after a result.
 
 **Freight Elevator and offscreen staging.** Check the unseen pull at 11.5 seconds in the opening. Check the Cart Rave crowd and headphones at the empty booth. On the first trip to Match 4, check Karen’s switch, the copied glasses, the recycling press reveal with sound off, Karen pressing CLOSE inside the cab and the arrival on the Night Shift deck. Repeat with flashes off. Check the short retry and full Cinematics replay.

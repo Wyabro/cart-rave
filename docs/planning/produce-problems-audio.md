@@ -18,6 +18,8 @@
 
 **Match 5.** Keep `PP07_GARY_01` for “Refreshments are provided for qualifying employees.” Replace the temporary Microsoft David Desktop take before release. Start at 0.66 seconds. Leave the cup reveal without dialogue. The elevator bell, wheels, cup cue, Dennis chime and blue light use Web Audio.
 
+**First challenge.** Keep GARY_006 for first and GARY_007 for second. Cut the Scene 3 fanfare at 9 seconds. Replace the two temporary Microsoft David Desktop takes before release. Keep `PP08_GARY_01` for “Where's Dennis?” at 11 seconds and `PP08_KEVIN_01` for “I'm just as disgusted as you are.” at 15 seconds. Web Audio supplies the page, bite, wheels, clipboard crack at 20.45 seconds and title chord.
+
 **Local prototype. Every voice and music cue below is temporary.** The 19 spoken takes use offline Windows System.Speech with Microsoft Zira Desktop. FFmpeg changed the pitch and timing for each character. These takes serve internal timing tests. Replace them before release. Wyatt supplies the performances and processed voices. Keep a separate record of the rights and credits for the final audio.
 
 ## Record and replace

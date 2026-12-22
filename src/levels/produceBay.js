@@ -5,14 +5,14 @@ import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js"
 import * as T from "three";
 import {cupPlayerName} from "../progression/cupPlayerName.js";
 
-export function buildProduceBay({world,own,group,box,cast,pass,signal,award=false,refreshments=false}){
+export function buildProduceBay({world,own,group,box,cast,pass,signal,award=false,refreshments=false,missing=false}){
   const navy=0x18334a,cream=0xffedb7,gold=0xeaa938,wood=0x986035;
   const floor=box(world,0,-.09,0,22,.18,20,0x59606e);
   floor.receiveShadow=true;
   const shutter=group(world,-5.4);
   shutter.visible=!refreshments;
   box(shutter,0,1.9,0,.12,3.8,4,0x526578);
-  box(world,-3.94,.015,0,2.88,.03,2.13,0xb22c38).receiveShadow=true;
+  if(!missing)box(world,-3.94,.015,0,2.88,.03,2.13,0xb22c38).receiveShadow=true;
   function principleProps(){
     const tray=group(world,2.24,0,0);
     // Recess the backing behind the front and end planks.
@@ -23,6 +23,7 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
     pad.material.roughness=.36;
     box(spring,0,.97,0,.89,.11,3.28,0x316047);
     const fruit=displayBananas(spring,own,group,pass);
+    if(missing)fruit[4].visible=false;
     const binder=group(cast.karen.body,0,.77,.59);
     box(binder,0,0,0,1,.56,.16,0x9c2334);
     const form=box(binder,0,.41,0,.69,.54,.02,cream);
@@ -60,7 +61,7 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
     }
     function pose(s){
       // Reverse angle from Dennis’s position. Keep the fruit behind the lens.
-      tray.visible=s.t<18.32;
+      tray.visible=missing||s.t<18.32;
       shutter.position.y=s.door;
       spring.position.x=s.compression;
       fruit[4].rotation.x=-.16*(1-s.settle);
@@ -107,8 +108,8 @@ export function buildProduceBay({world,own,group,box,cast,pass,signal,award=fals
     box(cast.player.body,0,.23,.96,1.21,.27,.058,navy);
     sign(cast.player.body,0,.23,.99,1.18,.24,cupPlayerName(),navy,cream);
     props?.fixtures(board);
-    for(const z of [-.986,.986])box(world,-3.94,.034,z,2.84,.009,.037,gold);
-    sign(world,-2.78,.038,0,1.61,.33,"PRODUCE",0x9e2127,cream).rotation.set(-Math.PI/2,0,Math.PI/2);
+    if(!missing)for(const z of [-.986,.986])box(world,-3.94,.034,z,2.84,.009,.037,gold);
+    if(!missing)sign(world,-2.78,.038,0,1.61,.33,"PRODUCE",0x9e2127,cream).rotation.set(-Math.PI/2,0,Math.PI/2);
     const shelf=group(world,1.99,0,-3.31);
     box(shelf,0,.435,0,.59,.87,1.46,wood);
     board(shelf,0,.885,0,.65,.07,1.54);

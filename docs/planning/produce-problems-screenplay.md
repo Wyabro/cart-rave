@@ -1,6 +1,6 @@
 # Produce Problems · Chapter 1 screenplay
 
-**First draft for staging.** Scene 3 combines Wyatt’s four choices. Keep Wayne’s retirement exchange and Gary’s apology to Dennis. Later scenes use the [workshop decisions](shift-cups-story.md#1--produce-problems). New lines and camera directions are proposals. The first six scenes have playable cuts.
+**First draft for staging.** Scene 3 combines Wyatt’s four choices. Keep Wayne’s retirement exchange and Gary’s apology to Dennis. Later scenes use the [workshop decisions](shift-cups-story.md#1--produce-problems). New lines and camera directions are proposals. The first eight scenes have playable cuts.
 
 1. [Another Day at Work](produce-problems-opening.md) · 75 s. The brochure, training tape, recycling notice and registration.
 2. [Personal Expression](produce-problems-break-room.md) · 20 s. Karen inspects the doorway while Kevin already has the player's color and Wayne finishes his coffee.
@@ -288,6 +288,23 @@ Use `node scripts/expression.mjs 8 --refreshments` and `node scripts/check-openi
 > **Kevin** “I'm just as disgusted as you are.”
 
 **18–24 s.** Gary's front wheels turn inward. An eyebrow twitches. The basket flexes just enough to bend the trapped clipboard. **CRACK.** The two halves hang from their clips. Kevin reverses out of frame. Cut to **GARY · UNDEFEATED SINCE TUESDAY**. Let the first attack wait for the normal gameplay cue.
+
+### Scene 8 local cut
+
+The first Gary challenge plays the 24-second version. The current standings select the opening line. A first start unlocks Where’s Dennis? in Cinematics under `gary`. Replay uses the full cut and current rank. A rematch keeps the short phase entrance and GARY_009. The normal match countdown still controls combat.
+
+| Pass | Self-review |
+|---|---|
+| 01 | Blocked the microphone, lectern, peel and two front wheels. Checked reverse seeks. |
+| 02 | Checked the page turn, last bite, peel drop, wheel contact and clipboard split in clay. |
+| 03 | Lit the microphone and the two hanging board halves. Kept the tray level. |
+| 04 | Checked the existing produce labels, badge and six imitation stages. The peel has no sticker. |
+| 05 | Matched the Scene 3 shelf camera. Kept the gap between the fourth and sixth bananas in focus. |
+| 06 | Checked 721 camera positions, three subtitle layouts and five speech levels. Moved the reverse shot clear of Wayne’s mug. |
+| 07 | Tested both ranks, retry, replay, three skips, resume and graphics loss. |
+| 08 | Reviewed sampled frames and the temporary mix. Exported first place, second place, silent and reduced motion at 1280×720 and 30 fps. |
+
+Use `node scripts/expression.mjs 8 --dennis` and `node scripts/check-opening-continuity.mjs --dennis`. Captures are in `.diag-captures/cine-ch1-s8-wheres-dennis/pass-01/` through `pass-08/`.
 
 ## Scene 9 · Acting Manager
 

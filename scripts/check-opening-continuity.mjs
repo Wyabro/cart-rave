@@ -5,10 +5,11 @@ import assert from "node:assert/strict";
 const expression=process.argv.includes("--expression");
 const principle=process.argv.includes("--principle");
 const award=process.argv.includes("--award");
+const dennis=process.argv.includes("--dennis");
 const snacks=process.argv.includes("--refreshments");
 const lift=process.argv.includes("--lift");
 const road=process.argv.includes("--road");
-const dir=snacks?".diag-captures/cine-ch1-s7-staff-refreshments/revision-2/pass-07/":lift?".diag-captures/cine-ch1-s6-freight-elevator/revision-2/pass-07/":road?".diag-captures/cine-ch1-s5-on-the-road/revision-2/pass-07/":award?".diag-captures/cine-ch1-s4-employee-of-the-month/revision-2/pass-07/":principle?".diag-captures/cine-ch1-s3-the-third-principle/revision-4/pass-07/":expression?".diag-captures/cine-ch1-s2-personal-expression/revision-4/pass-07/":".diag-captures/cine-ch1-s1-another-day-at-work/focus/pass-08/";
+const dir=dennis?".diag-captures/cine-ch1-s8-wheres-dennis/pass-07/":snacks?".diag-captures/cine-ch1-s7-staff-refreshments/revision-2/pass-07/":lift?".diag-captures/cine-ch1-s6-freight-elevator/revision-2/pass-07/":road?".diag-captures/cine-ch1-s5-on-the-road/revision-2/pass-07/":award?".diag-captures/cine-ch1-s4-employee-of-the-month/revision-2/pass-07/":principle?".diag-captures/cine-ch1-s3-the-third-principle/revision-4/pass-07/":expression?".diag-captures/cine-ch1-s2-personal-expression/revision-4/pass-07/":".diag-captures/cine-ch1-s1-another-day-at-work/focus/pass-08/";
 await mkdir(dir,{recursive:true});
 const config={outDir:".diag-captures/opening-gate-preview"};
 await build({build:config,logLevel:"error"});
@@ -35,13 +36,17 @@ async function run(mode){
     await p.goto(url,{waitUntil:"domcontentloaded"});
     await p.waitForFunction(()=>window.__cartRaveBootstrapped&&!document.querySelector("#cr-boot-splash"));
     const enter=async()=>{await p.hover("#cr-solo");await p.focus("#cr-solo");await p.click("#cr-cup-open")};
-    if(principle||award||road||lift||snacks){
-      const first=mode==="match";
-      const wins=(first?0:1)+(snacks?4:lift?3:road?2:award?1:0);
-      const replay=snacks?"travel-4":lift?"travel-3":road?"travel-2":award?"travel-1":"travel-0";
+    if(principle||award||road||lift||snacks||dennis){
+      const first=mode==="match"||mode==="second"||mode==="retry";
+      const wins=dennis?5:(first?0:1)+(snacks?4:lift?3:road?2:award?1:0);
+      const replay=dennis?"gary":snacks?"travel-4":lift?"travel-3":road?"travel-2":award?"travel-1":"travel-0";
       const profile={openingSeen:true,memories:{attempts:wins,retries:0,complaints:0,
         aheadOf:{kevin:wins,karen:wins,wayne:wins},reactionId:!wins?null:"kevin"},run:{runId:"third",difficulty:"medium",active:null,attempt:wins,
         results:Array.from({length:5},(_,i)=>i<wins?{order:["player","wayne","karen","kevin"],scores:[4,3,2,1]}:null)}};
+      if(dennis){
+        if(mode==="second")for(const result of profile.run.results)result.order=["wayne","player","karen","kevin"];
+        if(!first||mode==="retry")profile.gary={starts:1,phase:1,losses:1,wins:0,active:false,cleanWin:false,bananaKO:false};
+      }
       const raw=JSON.stringify({version:2,revision:3,data:profile});
       await p.evaluate(raw=>localStorage.cartRaveCupSaveA=raw,raw);
       await enter();
@@ -51,33 +56,33 @@ async function run(mode){
         await p.click("[data-cinematics]");
         await p.click('[data-replay="' + replay + '"]');
       }
-      const cut=p.locator(snacks?'#cr-cup-scene[data-scene="refreshments"]':lift?'#cr-cup-scene[data-scene="travel"]':road?'#cr-cup-scene[data-scene="road"]':award?'#cr-cup-scene[data-scene="award"]':'#cr-cup-scene[data-scene="principle"]');
+      const cut=p.locator(dennis?'#cr-cup-scene[data-scene="gary"]':snacks?'#cr-cup-scene[data-scene="refreshments"]':lift?'#cr-cup-scene[data-scene="travel"]':road?'#cr-cup-scene[data-scene="road"]':award?'#cr-cup-scene[data-scene="award"]':'#cr-cup-scene[data-scene="principle"]');
       await cut.waitFor();
       const at=async id=>p.waitForSelector('#cr-cup-scene[data-shot="'+id+'"]',{timeout:38000});
       if(mode==="early")await p.keyboard.press("Escape");
-      if(mode==="mid"){await at(snacks?"service":lift?"glasses_sync":road?"boarding":award?"overtime":"principles");await cut.locator("button").click();}
+      if(mode==="mid"){await at(dennis?"bite":snacks?"service":lift?"glasses_sync":road?"boarding":award?"overtime":"principles");await cut.locator("button").click();}
       if(mode==="last"){
-        const skipped=await cut.evaluate((dialog,[award,road,lift,snacks])=>new Promise(resolve=>{
+        const skipped=await cut.evaluate((dialog,[award,road,lift,snacks,dennis])=>new Promise(resolve=>{
           const watcher=new MutationObserver(()=>{
-            if(dialog.dataset.shot!==(snacks?"blue":lift?"rooftop_title":road?"dispatch":award?"portrait":"apology"))return;
+            if(dialog.dataset.shot!==(dennis?"tuesday":snacks?"blue":lift?"rooftop_title":road?"dispatch":award?"portrait":"apology"))return;
             watcher.disconnect();
             setTimeout(()=>{
               const active=dialog.open;
               dialog.querySelector("button").click();
               resolve(active&&!dialog.isConnected);
-            },snacks?1210:lift?2490:road?1350:award?2300:2900);
+            },dennis?1280:snacks?1210:lift?2490:road?1350:award?2300:2900);
           });
           watcher.observe(dialog,{attributes:true,attributeFilter:["data-shot"]});
           dialog.addEventListener("close",()=>resolve(false),{once:true});
-        }),[award,road,lift,snacks]);
+        }),[award,road,lift,snacks,dennis]);
         assert.equal(skipped,true);
       }
       if(mode==="loss"){
-        await at(snacks?"policy":lift?"enter":road?"manifest":award?"attendance":"whitewalls");
+        await at(dennis?"manager":snacks?"policy":lift?"enter":road?"manifest":award?"attendance":"whitewalls");
         await cut.locator("canvas").evaluate(c=>c.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
       }
       if(mode==="resume"){
-        await at(snacks?"service":lift?"glasses_sync":road?"boarding":award?"overtime":"thisWeek");
+        await at(dennis?"bite":snacks?"service":lift?"glasses_sync":road?"boarding":award?"overtime":"thisWeek");
         const hide=hidden=>p.evaluate(hidden=>{
           Object.defineProperty(document,"hidden",{configurable:true,value:hidden});
           document.dispatchEvent(new Event("visibilitychange"));
@@ -87,7 +92,12 @@ async function run(mode){
         await p.waitForTimeout(1250);assert.equal(await hide(false),before);
       }
       if(first||mode==="full"){
-        await at(snacks?"temptation":lift?"derg_reveal":road?"scan":award?"portrait":"dennis");await p.screenshot({path:dir+mode+".png"});
+        if(dennis&&first){
+          await at("manager");
+          const line=mode==="retry"?"Again?":mode==="second"?"Second place":"You may address";
+          await cut.locator(".cs-words span").filter({hasText:line}).waitFor({timeout:5000});
+        }
+        await at(dennis?(mode==="retry"?"manager":"vacancy"):snacks?"temptation":lift?"derg_reveal":road?"scan":award?"portrait":"dennis");await p.screenshot({path:dir+mode+".png"});
       }
       await cut.waitFor({state:"detached",timeout:40000});
       if(first){
@@ -220,10 +230,10 @@ async function run(mode){
   }finally{await p.close()}
 }
 try{
-  const modes=process.argv.slice(2).filter(a=>a!=="--expression"&&a!=="--principle"&&a!=="--award"&&a!=="--road"&&a!=="--lift"&&a!=="--refreshments");
-  const list=modes.length?modes:principle||award||road||lift||snacks?["match","early","mid","last","loss","resume","full"]:["full","resume","last","mid","loss","early"];
+  const modes=process.argv.slice(2).filter(a=>a!=="--expression"&&a!=="--principle"&&a!=="--award"&&a!=="--road"&&a!=="--lift"&&a!=="--refreshments"&&a!=="--dennis");
+  const list=modes.length?modes:dennis?["match","second","retry","early","mid","loss","last","resume","full"]:principle||award||road||lift||snacks||dennis?["match","early","mid","last","loss","resume","full"]:["full","resume","last","mid","loss","early"];
   const out=[];
-  const batch=principle||award||road||lift||snacks?3:list.length;
+  const batch=principle||award||road||lift||snacks||dennis?3:list.length;
   for(let i=0;i<list.length;i+=batch)out.push(...await Promise.allSettled(list.slice(i,i+batch).map(run)));
   for(const [i,r] of out.entries()){
     if(r.status==="rejected"){console.error(list[i],r.reason);process.exitCode=1;continue}
@@ -231,7 +241,7 @@ try{
     if(r.value.saves&&prior)assert.deepEqual(r.value,prior.state);
     results.push({mode:list[i],state:r.value});
   }
-  if(!modes.length&&!principle&&!award&&!road&&!lift&&!snacks){
+  if(!modes.length&&!principle&&!award&&!road&&!lift&&!snacks&&!dennis){
     for(let i=0;i<=5;i++)results.push({mode:"saved"+i,state:await run("saved"+i)});
   }
   await writeFile(dir+(modes.length?"partial":"outcomes")+".json",JSON.stringify(results,null,2));
