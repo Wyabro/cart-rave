@@ -33,6 +33,12 @@ export function makeDebris(parent, color = 0xffd21f, round = false) {
     planks:(...at) => toss(0,12,...at),
     fruit:(...at) => toss(9,17,...at),
     clipboard:(...at) => toss(17,18,...at),
+    clear() {
+      for (const p of pieces) {
+        p.left = 0;
+        p.m.visible = false;
+      }
+    },
     dispose() {
       for (const item of [wood,peel,board,plank,fruit,sheet]) item.dispose();
     },

@@ -24,6 +24,7 @@ it("bursts a crate once, leaves the cart alone and restocks", () => {
   const scene = new Scene(), aisle = createGaryAisle(scene);
   const root = scene.getObjectByName(NAME);
   const hidden = () => root.children.filter(child => child instanceof Group && !child.visible).length;
+  const initiallyHidden = root.children.filter(child => !child.visible);
   const hero = cart(10,12);
   aisle.update([hero], 100, false);
   expect(hidden()).toBe(0);
@@ -33,7 +34,12 @@ it("bursts a crate once, leaves the cart alone and restocks", () => {
   aisle.update([hero], 132, false);
   expect(hidden()).toBe(1);
   expect(hero.body.applyImpulse).not.toHaveBeenCalled();
+  const flying = initiallyHidden.filter(child => child.visible);
+  expect(flying.length).toBeGreaterThan(0);
   aisle.restock();
+  expect(flying.every(child => !child.visible)).toBe(true);
+  aisle.update([], 148, false);
+  expect(flying.every(child => !child.visible)).toBe(true);
   expect(hidden()).toBe(0);
   aisle.dispose();
   expect(scene.children).toHaveLength(0);

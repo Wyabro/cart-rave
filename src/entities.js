@@ -681,6 +681,8 @@ export function resetCartTransientState(cart) {
   cart.aiAvoidanceCommitUntilMs = 0;
   cart.aiContestPodiumUntilMs = 0;
   cart.aiChaseUntilMs = 0;
+  cart.aiChanceRolls = null;
+  cart.aiZonePlan = null;
   cart._aiWorkingTarget = null;
   cart.hasSpilled = false;
   cart.tipOverStartMs = null;

@@ -239,16 +239,20 @@ describe("AI-QA-1 regressions", () => {
     }
   });
 
-  it("resetCartTransientState clears aiAvoidanceCommitUntilMs, aiContestPodiumUntilMs, and _aiWorkingTarget", () => {
+  it("resetCartTransientState clears AI commitments, ring plans, chance rolls and working targets", () => {
     const cart = makeFakeNpc();
     cart.aiAvoidanceCommitUntilMs = 5000;
     cart.aiContestPodiumUntilMs = 6000;
+    cart.aiZonePlan = { index: 0, madeAtMs: 100, awayUntilMs: 6000, breakAtMs: null };
+    cart.aiChanceRolls = { chase: { atMs: 100, value: .2 } };
     cart._aiWorkingTarget = { x: 1, z: 2 };
 
     resetCartTransientState(cart);
 
     expect(cart.aiAvoidanceCommitUntilMs).toBe(0);
     expect(cart.aiContestPodiumUntilMs).toBe(0);
+    expect(cart.aiZonePlan).toBeNull();
+    expect(cart.aiChanceRolls).toBeNull();
     expect(cart._aiWorkingTarget).toBeNull();
   });
 

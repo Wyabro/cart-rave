@@ -162,10 +162,12 @@ export function createGaryAisle(scene) {
   // Pendant lamps. Their light is painted on the floor, which costs no real lights.
   const lampAt = [];
   for (const x of [CENTER-4.4,CENTER+4.4]) for (const z of [-26,-13,0,13,26]) lampAt.push([x,z]);
-  const shade = mergeGeometries([
+  const shadeParts = [
     paint(new THREE.CylinderGeometry(.16,.85,.55,18,1,true),0x1d6b48),
     paint(new THREE.CylinderGeometry(.02,.02,6,5).translate(0,3.2,0),0x1c1612),
-  ]);
+  ];
+  const shade = mergeGeometries(shadeParts);
+  for (const part of shadeParts) part.dispose();
   const lamps = new THREE.InstancedMesh(own(shade), own(new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.5, side:THREE.DoubleSide })), lampAt.length);
   const bulbs = new THREE.InstancedMesh(own(new THREE.SphereGeometry(.3,12,8)), own(new THREE.MeshBasicMaterial({ color:0xffe2a4 })), lampAt.length);
   const pools = new THREE.InstancedMesh(own(new THREE.PlaneGeometry(9,9).rotateX(-Math.PI/2)), own(new THREE.MeshBasicMaterial({
@@ -225,6 +227,8 @@ export function createGaryAisle(scene) {
   return {
     // Fresh fruit for every attempt.
     restock() {
+      last = 0;
+      for (const pile of debris) pile.clear();
       for (const stand of stands) stand.whole = stand.group.visible = true;
     },
     // The crates are light. Either cart goes straight through them.
