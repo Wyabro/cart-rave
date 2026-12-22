@@ -168,6 +168,14 @@ function canWatch(cart) {
   return cart?.body && cart.mesh && !cart.isShattering && cart.respawnAtMs == null && !parked(cart);
 }
 
+export function recordColorIndex(time, segment, count) {
+  return ((Math.floor(time / segment) % count) + count) % count;
+}
+
+export function canStartSoloPreroll(phase) {
+  return phase !== "running" && phase !== "countdown";
+}
+
 // Eliminated carts stay shattered through overtime. Preserve the explosion,
 // then watch a surviving driver. A fresh frame gets a fresh target every tick.
 export function prepareSpectatorView(frame, round, localCart, carts, follow) {
@@ -993,7 +1001,7 @@ export function bootGameSystems(ctx) {
           // * A failed bootstrap can bounce to the menu while this defer is pending —
           // * never start a countdown behind the menu.
           if (refs.menuVisible) return;
-          if (GameState.getRoundState().phase === "running") return;
+          if (!canStartSoloPreroll(GameState.getRoundState().phase)) return;
           // * CAM-OPEN-1: hold the arena on screen for SOLO_FLYOVER_PREROLL_MS before the
           // * 3-2-1, so the opening orbit is a look at the place rather than a swing-past
           // * behind digits. Carts go to spawn first — a solo RESTART re-enters here with
@@ -1016,7 +1024,7 @@ export function bootGameSystems(ctx) {
             // * resetRoundState both bump soloCountdownDeferGen, so either kills this.
             if (deferGen !== soloCountdownDeferGen) return;
             if (refs.menuVisible) return;
-            if (GameState.getRoundState().phase === "running") return;
+            if (!canStartSoloPreroll(GameState.getRoundState().phase)) return;
             if (HUD.isEscOverlayVisible()) {
               // * Player opened ESC during the 2s pre-roll: defer countdown until unpause
               // * instead of starting the round behind the pause overlay.
@@ -1888,7 +1896,7 @@ export function bootGameSystems(ctx) {
     // * Sole leader leans the vinyl label toward their color (crown-jewel read).
     if (level.recordLabelMat) {
       const segMs = 2000;
-      const idx = Math.floor(animNow / segMs) % recordLabelCycleColors.length;
+      const idx = recordColorIndex(animNow, segMs, recordLabelCycleColors.length);
       const nextIdx = (idx + 1) % recordLabelCycleColors.length;
       const f = ((animNow % segMs) + segMs) % segMs / segMs;
       level.recordLabelMat.color

@@ -293,8 +293,11 @@ describe("applyHostMigration (client authority handoff)", () => {
     hooks.bufferState(1000, 4, snap(1, 0, 0));
     expect(hooks.getBufferLength()).toBe(1);
     const epochBefore = hooks.getHostEpoch();
-
+    const parked = { isSuddenDeathSpectator:true, body:{setEnabled:vi.fn()}, collider:{setEnabled:vi.fn()} };
+    hooks.setGetAllCartsForTest(() => [null, parked]);
     hooks.applyHostMigration({ hostId: "me" });
+    expect(parked.body.setEnabled).not.toHaveBeenCalledWith(true);
+    expect(parked.collider.setEnabled).not.toHaveBeenCalledWith(true);
 
     expect(getIsHost()).toBe(true);
     expect(getHostId()).toBe("me");

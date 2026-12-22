@@ -463,6 +463,13 @@ describe("validateHostRound — winner verification", () => {
 
   // * LAST-STANDING-DEAD-1: lastStanding is still a valid endReason string (old tabs)
   // * but uses the same max-score rule as timer. The old non-max trust hole is gone.
+  it("accepts the surviving scorer below an eliminated leader only in established Sudden Death", () => {
+    const prev = prevRunning({ 0: 7, 1: 5, 2: 6, 3: 0 });
+    const result = { phase: "podium", winnerSlotIndex: 2, endReason: "timer" };
+    expect(validateHostRound(prev, { ...result, isSuddenDeath: true }, now)).toBeNull();
+    expect(validateHostRound({ ...prev, isSuddenDeath: true }, result, now)?.winnerSlotIndex).toBe(2);
+  });
+
   it("rejects a lastStanding winner that does not hold the max score", () => {
     const prev = prevRunning({ 0: 5, 1: 3, 2: 0, 3: 0 });
     const out = validateHostRound(

@@ -1,3 +1,4 @@
+import {voiceCenter,shotAspect} from "./shotTiming.js";
 import {createLens} from "./cinematicLens.js";
 import * as T from "three";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
@@ -105,8 +106,8 @@ export function createBayScene(canvas,context,pass,scene=null){
     };
     const samples=shot?.voice?.getChannelData(0);
     let energy=0;
-    if(samples){
-      const center=Math.round(elapsed*shot.voice.sampleRate);
+    const center=samples?voiceCenter(shot,elapsed):null;
+    if(center!==null){
       for(let i=-2400;i<2400;i+=6)energy+=(samples[center+i]??0)**2*(1-Math.abs(i)/2400);
     }
     for(const [id,[x,z,yaw,pitch]] of Object.entries(poses)){
@@ -125,7 +126,7 @@ export function createBayScene(canvas,context,pass,scene=null){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     camera.far=s.roof?1100:50;
-    camera.aspect=w/h;
+    camera.aspect=shotAspect(w,h,camera.aspect);
     camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
     camera.updateProjectionMatrix();camera.position.set(x,y,z);camera.lookAt(a,b,d);
     if(lens)lens.draw(world,camera,s);

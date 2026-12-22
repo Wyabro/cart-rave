@@ -44,6 +44,7 @@ import {
   getConnectionState,
   getYouConnId,
   initNetcode,
+  getQuickplayHopCount,
   registerGameCallbacks,
   setRefs,
 } from "../../src/netcode.js";
@@ -143,6 +144,21 @@ describe("WS reconnect cleanup, per-room tokens, and migration teardown", () => 
     expect(join.clientId).toEqual(expect.any(String));
     expect(join.clientId.length).toBeGreaterThan(0);
     expect(join.name).toMatch(/^PLAYER\d{4}$/);
+  });
+
+  it("counts overflow hops within one search only", () => {
+    const original = window.location.href;
+    try {
+      window.history.replaceState({}, "", "?room=quickplay");
+      initNetcode("quickplay");
+      for (const retryRoom of ["quickplay2","quickplay3"]) {
+        socketInstances.at(-1)._emitMessage({ type:MSG.joinRejected, retryRoom });
+      }
+      expect(getQuickplayHopCount()).toBe(2);
+      disconnectPartySession();
+      initNetcode("quickplay");
+      expect(getQuickplayHopCount()).toBe(0);
+    } finally { window.history.replaceState({}, "", original); }
   });
 
   it("keys cartRaveSessionToken per room so hopping quickplay -> quickplay2 preserves Room 1 token", () => {

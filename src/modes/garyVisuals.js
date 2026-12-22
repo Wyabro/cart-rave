@@ -105,6 +105,12 @@ function easeOutBack(t) {
   return 1 + c3 * u * u * u + c1 * u * u;
 }
 
+export function getGaryPromotionScale(fight, steadyCamera) {
+  const { transitionDuration } = GARY_PHASE_VISUAL_CONFIG[1];
+  return getGaryPhaseScale(fight.phase, (fight.time - fight.phaseStart) / transitionDuration,
+    null, fight.reducedMotion || steadyCamera);
+}
+
 export function getGaryPhaseScale(phase, progress = 1, fromPhase = null, reducedMotion = false) {
   const targetPhase = normalizeGaryPhase(phase);
   const targetScale = GARY_PHASE_VISUAL_CONFIG[targetPhase].scale;

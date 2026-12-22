@@ -1481,7 +1481,7 @@ function setRemoteBodiesEnabledForMigration(enabled) {
   for (let i = 0; i < allCarts.length; i += 1) {
     if (i === localIdx) continue;
     const cart = allCarts[i];
-    if (!cart) continue;
+    if (!cart || (enabled && cart.isSuddenDeathSpectator)) continue;
     try {
       if (cart.body?.setEnabled) cart.body.setEnabled(enabled);
       if (cart.collider?.setEnabled) cart.collider.setEnabled(enabled);
@@ -1546,7 +1546,7 @@ function partyHostFromWindowLocation() {
   return WORKER_PUBLIC_HOST;
 }
 
-/** Shards walked this page-load, for `quickplay_shard_assigned`. Reset when a hop chain starts. */
+/** Shards walked this search, for `quickplay_shard_assigned`. Reset when a hop chain starts. */
 let quickplayHopCount = 0;
 
 /**
@@ -1586,7 +1586,7 @@ function tryHopToOverflowShard(retryRoom) {
     const url = new URL(window.location.href);
     url.searchParams.set("room", retryRoom);
     window.history.replaceState({}, "", url);
-    initNetcode(retryRoom);
+    initNetcode(retryRoom, quickplayHopCount);
   } catch (err) {
     devLog("[netcode] Shard hop failed", err);
     return false;
@@ -2652,6 +2652,7 @@ function clearHostAwayRetry() {
  * Safe to call when returning to the menu in-tab or before a new room join.
  */
 export function disconnectPartySession() {
+  authoritativeRoomLevelId = null;
   _suppressRetry = true;
   stopHostSendLoop();
   stopKeepaliveLoop();
@@ -3446,7 +3447,8 @@ export function shouldMarkReconnecting({ suppressRetry, helloReceived }) {
  *
  * @param {string} [roomOverride] Optional room code override (alphanumeric, 2–16 chars).
  */
-export function initNetcode(roomOverride) {
+export function initNetcode(roomOverride, hops = 0) {
+  quickplayHopCount = hops;
   if (typeof window === "undefined") return;
   _suppressRetry = false;
   callbacks.setLocalColorPicked(false);

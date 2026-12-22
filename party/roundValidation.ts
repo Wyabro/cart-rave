@@ -250,9 +250,9 @@ export function validateHostRound(
         return null;
       }
       const w = winnerRaw;
-      // * LAST-STANDING-DEAD-1: lastStanding uses the same max-score rule as timer.
-      // * The string is still accepted (old tabs); the non-max trust hole is gone.
-      if ((scores[w] ?? 0) < maxScore) {
+      // In established Sudden Death an eliminated cart can still lead on points.
+      // Never grant this exception from the incoming podium flag alone.
+      if (!prev.isSuddenDeath && (scores[w] ?? 0) < maxScore) {
         return null;
       }
       winnerSlotIndex = w;

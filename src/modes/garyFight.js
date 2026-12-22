@@ -1,5 +1,6 @@
 // Host-only objective. Step once after each live Rapier tick. Durations in
 // seconds, positions in meters. The regulation clock belongs to gameFlow.
+import { aimGaryThrow, creditGaryHit } from "./garyCombat.js";
 import { yawFromQuaternion, wrapAngleRad } from "../physics/cartHeading.js";
 
 const tuning = {
@@ -66,9 +67,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
       plateReady = state.time + 1.05;
       if (--state.plates === 0) advance();
       else tell("One crate left!", "break");
-    } else if (state.vulnerable) {
-      state.lastHit = source;
-      state.creditUntil = state.time + 3;
+    } else if (creditGaryHit(state, source, true, 3)) {
       state.stunUntil = state.time + (source === "banana" ? 1.45 : .95);
       if (source === "banana") tell("Produce recalled!", "break");
     }
@@ -82,15 +81,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     }
     const s = state.shot;
     if (s.left > 0) {
-      // Track until the last third of the wind-up, then commit to a line.
-      s.x = g.x;
-      s.z = g.z;
-      const d = distance(g,p);
-      if (d > .01 && (s.left > level.tell / 3 || (!s.vx && !s.vz))) {
-        s.vx = (p.x-g.x) / d;
-        s.vz = (p.z-g.z) / d;
-        s.reach = Math.max(5, d + 1);
-      }
+      aimGaryThrow(s, p, g, level);
       s.left = Math.max(0, s.left-dt);
       if (s.left > 0) return;
       state.cue = "launch";

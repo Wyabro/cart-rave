@@ -980,6 +980,12 @@ describe("FRIENDS-LOBBY-ORDER-1 joinOrder wire", () => {
     expect(getJoinOrder()).toEqual([]);
   });
 
+  it("forgets the multiplayer arena on leave", () => {
+    hooks.setAuthoritativeRoomLevelForTest("classic");
+    disconnectPartySession();
+    expect(hooks.getAuthoritativeRoomLevelForTest()).toBeNull();
+  });
+
   it("disconnectPartySession clears joinOrder", () => {
     hooks.setJoinOrderForTest(["stay"]);
     expect(getJoinOrder()).toEqual(["stay"]);

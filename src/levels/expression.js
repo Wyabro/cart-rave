@@ -1,3 +1,4 @@
+import {voiceCenter,shotAspect} from "./shotTiming.js";
 import {createLens} from "./cinematicLens.js";
 import {buildMug} from "./expressionMug.js";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
@@ -123,8 +124,8 @@ export function createExpression(canvas,context={},pass=8){
     const samples=shot?.voice?.getChannelData(0);
     // Smooth a short speech window without carrying state between seeks.
     let energy=0;
-    if(samples){
-      const center=Math.round((elapsed-shot.at)*shot.voice.sampleRate);
+    const center=samples?voiceCenter(shot,elapsed):null;
+    if(center!==null){
       const radius=Math.round(.062*shot.voice.sampleRate);
       for(let i=-radius;i<radius;i+=4){
         const v=samples[center+i]??0;
@@ -155,7 +156,7 @@ export function createExpression(canvas,context={},pass=8){
     const [x,y,z,a,b,c,fov]=s.camera;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
-    camera.aspect=w/h;
+    camera.aspect=shotAspect(w,h,camera.aspect);
     camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
     camera.updateProjectionMatrix();camera.position.set(x,y,z);camera.lookAt(a,b,c);
     wall.visible=z>-4.7;
