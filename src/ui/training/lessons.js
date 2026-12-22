@@ -1,0 +1,90 @@
+import { CONFIG } from "../../config.js";
+import { createCheckoutRush } from "../../modes/checkoutRush.js";
+
+// Parallel lanes stay clear of the raised sundial. The ram lane ends between
+// two mooring posts on the north edge. Distances are in world metres.
+/** @type {Array<[string, string, number, number, string, string]>} */
+const rows = [
+  ["Drive", "Steer through three gates, then brake.", 14, 18, "#22e6ff", "Nice stop"],
+  ["Boost", "Try a short burst and a full charge.", -14, 21, "#ffdb5b", "Both boosts mastered"],
+  ["Hop", "Hop over the light bar. You can steer in the air.", -14, 18, "#ff55d7", "Tip · Hop while turning to drift"],
+  ["Ram", "Knock the bot off the edge. Stay on deck.", 10, 1, "#ff55d7", "Ring out"],
+  ["Cargo", "Bank three bags. A full load earns a bonus.", 14, 18, "#54ffbc", "Checked out"],
+  ["Blue Light", "Stay in the blue ring to score.", -18, 13, "#22e6ff", "Point earned"],
+];
+export const lessons = rows.map(([title, goal, x, z, color, success]) => ({ title, goal, x, z, color, success }));
+
+const practice = { title: "Free practice", goal: "Explore the station. Try a hop while turning to drift.", x: 14, z: 18, color: "#22e6ff" };
+export function beginLesson(index) {
+  const info = index === lessons.length ? practice : lessons[index];
+  const { x, z } = info;
+  const gates = index === 0 ? [10, 20, 30] : [];
+  const rush = index === 4 ? createCheckoutRush({
+    homes: [8, 16, 24].map(d => ({ x, z: z - d })),
+    checkout: { x, z: z - 34, radius: 3.4 },
+    drop: (x, z) => ({ x, z }),
+  }, "practice") : null;
+  const zone = index === 5 ? {
+    zoneX: x, zoneY: 0, zoneZ: z - 16, index: 0, personalInside: false,
+    personalProgress01: 0, warnRemainingMs: null,
+  } : null;
+  return {
+    index, info, x, z, gates, rush, zone, cleared: 0, hit: false, elapsed: 0,
+    short: false, full: false, charging: false, tooQuick: false, banked: 0, bar: 15,
+  };
+}
+
+export function advanceLesson(state, player, bot, now, dt) {
+  const p = player.body.translation();
+  const dx = p.x - state.x;
+  const distance = state.z - p.z;
+  if (p.y < -1 || Math.max(Math.abs(p.x), Math.abs(p.z), (Math.abs(p.x) + Math.abs(p.z)) * Math.SQRT1_2) > 32) {
+    return "Off the deck";
+  }
+  switch (state.index) {
+    case 0: {
+      const gate = state.gates[state.cleared];
+      if (gate != null && Math.abs(distance - gate) < .65 && Math.abs(dx) <= 4.25) state.cleared++;
+      if (state.cleared === state.gates.length) {
+        const v = player.body.linvel();
+        if (Math.hypot(v.x, v.z) < 2) return "passed";
+      }
+      break;
+    }
+    case 1: {
+      // Count propulsion, never a key-down, cancelled charge or cooldown.
+      if (player.ramBoostActiveUntilMs > now) {
+        state.full ||= player.boostChargeMultiplier >= CONFIG.cart.ramBoost.boostCharge.boostMaxMultiplier;
+        state.short ||= player.boostChargeMultiplier > 0 && player.boostChargeMultiplier <= .5;
+        if (state.short && state.full) return "passed";
+      } else if (state.charging && !player.isChargingBoost) state.tooQuick = true;
+      state.charging = player.isChargingBoost;
+      if (state.charging) state.tooQuick = false;
+      break;
+    }
+    case 2:
+      if (Math.abs(distance - state.bar) <= 1.5 && Math.abs(dx) <= 6 && player.hopAirborne && p.y > .65) return "passed";
+      if (distance > state.bar + 1.5 && state.bar < 39) state.bar += 12;
+      break;
+    case 3:
+      state.hit ||= bot.lastRamTimeMs > 0;
+      if (state.hit && bot.body.translation().y < -2) return "passed";
+      break;
+    case 4: {
+      const awards = state.rush.step([player], dt);
+      if (awards.length) state.banked += state.rush.slots[0].receipt.values.length;
+      if (state.banked >= 3) return "passed";
+      break;
+    }
+    case 5: {
+      const { radiusM, accrualMs } = CONFIG.modes.blueLightSpecial;
+      const ring = state.zone;
+      ring.personalInside = Math.hypot(p.x - ring.zoneX, p.z - ring.zoneZ) <= radiusM;
+      if (ring.personalInside) state.elapsed += dt * 1000;
+      // Round out floating-point error at the fixed-step boundary.
+      ring.personalProgress01 = state.elapsed >= accrualMs - 1e-6 ? 1 : state.elapsed / accrualMs;
+      if (ring.personalProgress01 >= 1) return "passed";
+    }
+  }
+  return null;
+}

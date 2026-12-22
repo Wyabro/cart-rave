@@ -1,0 +1,47 @@
+/* Anchor each artboard to the existing control. Keep all input on the control. */
+#cr-commandlist .cr-btn-label, #cr-customize-screen .cr-lk-item,
+.hud-lobby-slot, #hud .hud-scoreBox { position:relative }
+:is(#hud,.hud-lobby,#cr-commandlist,#cr-customize-screen) canvas:is(.rive-cue,.rive-badge) {
+  position:absolute; pointer-events:none; z-index:3;
+  left:50%; top:50%; transform:translate(-50%,-50%);
+  width:100%; height:100%; max-width:none; max-height:none;
+  margin:0; padding:0; border:0; background:transparent;
+  &[data-motion="join"], &[data-motion="ready"] { width:107%; height:123% }
+  &[data-motion="score"], &[data-motion="spill"] { width:103%; height:157%; left:-1.5%; top:-49%; transform:none }
+  &[data-motion="focus"], &[data-motion="press"] { width:calc(120% + 1em); height:1.95em; left:-.3em; transform:translateY(-50%) }
+  &[data-motion="tile"] { width:111%; height:118% }
+  &.rive-badge {
+    z-index:4; width:clamp(24px,24%,44px); height:auto; aspect-ratio:1;
+    top:0; right:0; left:auto; transform:none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  canvas:is(.rive-cue,.rive-badge) { display:none }
+}
+
+#hud .mode-ring {
+  position:relative; width:clamp(92px,13vh,144px); aspect-ratio:1; pointer-events:none;
+  font:400 clamp(18px,2.6vh,30px)/1 var(--hud-face); color:white; text-align:center;
+  > canvas:first-child { width:100%; height:100% }
+  strong, small { position:absolute; left:0; width:100%; top:40%; font-weight:400 }
+  small { top:62%; font-size:.44em; color:var(--color-cyan) }
+  &.held, &.held small { color:#ffdb68 }
+  &.held::after { content:"Ⅱ"; position:absolute; top:21%; left:0; width:100%; font-size:.55em }
+  & + .hud-zone-meter { display:none !important }
+  canvas.rive-cue { width:121%; height:121% }
+}
+#hud .rush-bags span, #hud .hud-combo-badge { position:relative }
+#hud .rush-bags span canvas.rive-cue { left:64%; width:177%; height:156% }
+#hud .mode-flight { position:absolute; width:34px; height:34px; margin:-17px; pointer-events:none; z-index:5 }
+#hud .rush-receipt:has(.rive-cue) { overflow:visible }
+#hud .rush-receipt canvas.rive-cue { width:120%; height:145% }
+#hud .hud-combo-badge:has(.rive-cue) {
+  --tier:#20eaff;
+  &.tier-2 { --tier:#ff55df }
+  &.tier-3 { --tier:#ffdb68 }
+  canvas.rive-cue { left:-28px !important; top:45%; height:160%; width:auto; aspect-ratio:120/126 }
+  .hud-combo-bar-track { background:none !important; mask:linear-gradient(to right,black 80%,transparent 80%) 0 0 / calc(100% / 15) 100% }
+  .hud-combo-bar-fill { background:var(--tier) !important }
+  &.expiring .hud-combo-secs { animation:mode-warn .35s ease-out 3 }
+}
+@keyframes mode-warn { 30% { background:#ffdb6855; box-shadow:0 0 0 4px #ffdb6855 } }

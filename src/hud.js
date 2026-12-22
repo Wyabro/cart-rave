@@ -47,6 +47,8 @@ import { ROUND_DURATION_MS } from "../shared/roundConstants.js";
 import { trackGlitchEvent } from "./analytics/analytics.js";
 import { announce } from "./announcer/announcerManager.js";
 import { gameStore } from "./stores/gameStore.js";
+import { showRing, showBags, showTier } from "./ui/modeMotion.js";
+import { clearCue, playCue } from "./ui/interfaceMotion.js";
 import { settingsStore } from "./stores/settingsStore.js";
 import { ARENA_BY_ID } from "./levels/arenaCatalog.js";
 import { clearArenaIntroTitle } from "./ui/arenaIntroTitle.js";
@@ -1079,6 +1081,7 @@ function updateRushDisplay(rush, index, roster) {
       cell.textContent = "+" + value;
     }
   }
+  const carried = count;
   for (; count < BAG_LIMIT; count++) {
     const cell = cells[count];
     if (cell.dataset.value !== "") {
@@ -1106,6 +1109,7 @@ function updateRushDisplay(rush, index, roster) {
     const line = "STOLE FROM " + name + "   •   BAG " + steal.value;
     if (tag.textContent !== line) tag.textContent = line;
   }
+  showBags(elements, rush, index, carried, showReceipt ? receipt : null);
 }
 
 /** Shared presentation gate: Classic combo rewards must not advertise in zone scoring. */
@@ -1134,6 +1138,7 @@ export function setHudCheckout(rush, index, camera, cart, roster = []) {
   const target = load ? rush.checkout : rush.nearestBag(index, cart);
   el.classList.add("hud-zone--active", "hud-zone--checkout");
   el.classList.remove("hud-zone--warn", "hud-zone--scoring");
+  showRing(elements, null);
   elements.zoneMeter.hidden = true;
   pointObjectiveArrow(camera, cart, target?.x, target?.z, target);
   const recent = slot?.until > rush.time ? slot.message : "";
@@ -1192,6 +1197,7 @@ export function setHudZone(view, camera, cart) {
   const el = elements.zone;
   if (!el) return;
   if (el.classList.contains("hud-zone--checkout")) {
+    showBags(elements, null);
     elements.rushReceipt.hidden = true;
     elements.rushSteal.hidden = true;
     el.classList.remove("hud-zone--checkout", "hud-zone--pursuit");
@@ -1200,6 +1206,7 @@ export function setHudZone(view, camera, cart) {
   }
 
   if (!view || !(view.count > 0)) {
+    showRing(elements, null);
     elements.zoneMeter.hidden = true;
     el.classList.remove("hud-zone--active", "hud-zone--warn", "hud-zone--scoring");
     _hudZoneKey = "";
@@ -1212,6 +1219,8 @@ export function setHudZone(view, camera, cart) {
   el.classList.add("hud-zone--active");
   const inside = Boolean(view.personalInside);
   if (elements.zoneMeter.hidden === inside) elements.zoneMeter.hidden = !inside;
+
+  showRing(elements, view);
 
   // Point from the cart relative to the camera, even when the target is behind it.
   const warn = view.warnRemainingMs != null;
@@ -1783,6 +1792,14 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
       if (effectiveRowReady) readyHumans += 1;
     }
 
+    const occupant = isEmpty ? "" : String(row.connId ?? row.slotName);
+    if (cell.root.dataset.occupant !== occupant) {
+      cell.root.dataset.occupant = occupant;
+      clearCue(cell.root);
+      if (occupant && !effectiveRowReady) playCue(cell.root, "join");
+    } else if (!effectiveRowReady && cell.root.classList.contains("is-ready")) {
+      clearCue(cell.root);
+    }
     cell.root.classList.toggle("is-empty", isEmpty);
     cell.root.classList.toggle("is-you", isLocal);
     cell.root.classList.toggle("is-ready", row.kind === "human" && effectiveRowReady);
@@ -1835,6 +1852,7 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
     if (laneStatus.stage === "ready") {
       if (cell.status.dataset.stage !== "ready" || cell.status.dataset.player !== row.connId) {
         showStamp(cell.status, "ready");
+        playCue(cell.root, "ready");
         cell.status.dataset.player = row.connId;
       }
     } else if (cell.status.textContent !== laneStatus.text) {
@@ -1953,6 +1971,7 @@ export function init(options) {
   _lastTimeBeatSecond = null;
   _wasSuddenDeath = false;
   _boostDisplay = null;
+  _boostFillHalfPct = -1;
   _hudDirectiveId = null;
   _hudDirectiveFillTenths = -1;
   _edgeDangerQ = -1;
@@ -2924,6 +2943,31 @@ let _boostDisplay = null;
 /** Quantized (0.5%) boost-meter fill last written — skip redundant per-frame style writes. */
 let _boostFillHalfPct = -1;
 
+// Load only for desktop play. Keep the CSS meter live during loading or on failure.
+const boostReducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+let dialRequested = false;
+/** @type {Awaited<ReturnType<typeof import("./ui/boostDial.js").createBoostDial>> | null} */
+let paintDial = null;
+
+function updateBoostDial(root, state, halfPct, powered) {
+  if (powered || boostReducedMotion?.matches || settingsStore.getState().impactFlashesEnabled === false) {
+    root.querySelector(".hud-boost-rive")?.remove();
+    return;
+  }
+  if (!dialRequested && typeof WebAssembly !== "undefined" && typeof CanvasRenderingContext2D !== "undefined") {
+    dialRequested = true;
+    import("./ui/boostDial.js").then(mod => mod.createBoostDial())
+      .then(paint => { paintDial = paint; }).catch(() => {});
+  }
+  if (!paintDial) return;
+  try {
+    paintDial(root, state, halfPct, performance.now());
+  } catch {
+    root.querySelector(".hud-boost-rive")?.remove();
+    paintDial = null;
+  }
+}
+
 /**
  * Updates the local player's boost charge/cooldown meter (keyboard/gamepad HUD).
  * Reads the locally simulated cart's charge state each frame — valid on host and
@@ -3002,6 +3046,7 @@ function updateBoostWidget(roundState) {
     }
   }
   if (elements.boost.dataset.state !== state) elements.boost.dataset.state = state;
+  updateBoostDial(elements.boost, state, fillHalfPct, powered);
 }
 
 /**
@@ -3027,8 +3072,16 @@ function resetBoostWidget() {
  * every client sees it for every KO.
  *
  * @param {number} slotIndex
+ * @param {number|null} [attacker]
  */
-export function noteChipKO(slotIndex) {
+export function noteChipKO(slotIndex, attacker = null) {
+  // A spill can change rank immediately. Resolve both seats again on each animation frame.
+  const cueSeat = (seat, cue) => {
+    const getBox = () => elements.scoreBoxes?.find(e => e.slotIndex === seat)?.box;
+    playCue(getBox(), cue, getBox);
+  };
+  if (attacker != null && attacker !== slotIndex) cueSeat(attacker, "score");
+  cueSeat(slotIndex, "spill");
   const entry = elements.scoreBoxes?.find((e) => e.slotIndex === slotIndex);
   if (!entry?.box) return;
 
@@ -3564,6 +3617,7 @@ function updateComboWidget() {
     if (elements.comboBadge.classList.contains("active")) {
       elements.comboBadge.classList.remove("active", "tier-1", "tier-2", "tier-3");
     }
+    showTier(elements, 0, 0);
     _prevComboTier = 0;
     return;
   }
@@ -3591,11 +3645,15 @@ function updateComboWidget() {
   elements.comboBadge.classList.add(`tier-${tier}`);
 
   if (tier > _prevComboTier && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+    if (!elements.root.classList.contains("hud-touch") && settingsStore.getState().impactFlashesEnabled !== false) {
+      elements.comboMultiplier?.animate?.([{ scale: "1" }, { scale: "1.12" }, { scale: "1" }], { duration: 320 });
+    }
     elements.comboBadge.animate?.([
       { transform: "translateY(6px)", opacity: .5 },
       { transform: "translateY(0)", opacity: 1 },
     ], { duration: 160, easing: "ease-out" });
   }
+  showTier(elements, tier, remainingMs);
   _prevComboTier = tier;
 }
 

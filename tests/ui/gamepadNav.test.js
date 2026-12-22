@@ -405,13 +405,12 @@ describe("held controller menu navigation", () => {
     expect(arena).not.toHaveBeenCalled();
   });
 
-  it("never starts Solo with RB at the end of the guide", () => {
-    document.body.insertAdjacentHTML("beforeend", '<div id="cr-howto-screen" style="display:flex"><button id="cr-howto-done">Next</button></div>');
-    const page = clickSpy("cr-howto-done");
+  it("leaves the pad to the mounted training frame", () => {
+    document.body.insertAdjacentHTML("beforeend", '<div id="cr-howto-screen" style="display:flex"><button id="cr-howto-back">Menu</button><iframe></iframe></div>');
+    const back = clickSpy("cr-howto-back");
     press(BTN.rb);
-    document.getElementById("cr-howto-done").dataset.last = "true";
-    press(BTN.rb);
-    expect(page).toHaveBeenCalledTimes(1);
+    press(BTN.a);
+    expect(back).not.toHaveBeenCalled();
   });
 
   it("moves immediately, waits 300 ms, then repeats every 100 ms", () => {

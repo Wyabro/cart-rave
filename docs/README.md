@@ -5,6 +5,9 @@
 | Question | Open |
 |---|---|
 | What should I work on? | [Current tasks and owners](../TASKS.md) |
+| Where are the approved animations? | [GSAP arena titles](../src/ui/arenaIntroTitle.js), [Lottie unlocks](../src/ui/rewardMotion.js) and [HUD stamps](../src/ui/hudStamp.js). See the Rive entries below for gauges, cards and menus. |
+| Where are the Three Quarks effects? | [Contact](../src/effects/contactFx.js), [surfaces](../src/effects/surfaceFx.js), [Sundial](../src/effects/sundialFx.js) and [events](../src/effects/eventParticles.js). |
+| Where is How to Play? | [Sundial training](../training.html), [practice world](../src/ui/training/training.js), [objectives](../src/ui/training/lessons.js), [markers](../src/ui/training/course.js), [prompts](../src/ui/training/guide.js) |
 | How do I build a campaign scene? | [Cinematic workflow · all eight passes with GSAP](guides/cinematic-workflow.md) or [review one pass at a time](guides/cup-cinematics.md) |
 | What are we building? | [Steam roadmap](../ROADMAP.md) |
 | How do we test demand? | [Steam marketing and sales scenarios](./planning/steam-marketing.md) |
@@ -61,6 +64,9 @@ Paths start at the repository root. The game starts in [`src/main.js`](../src/ma
 | Victory and podium | [Round lifecycle](../src/orchestration/roundLifecycle.js) | [Podium timing and order](../src/effects/victoryPodium.js), [stage and victory hop](../src/effects/podiumStage.js), [title and particles](../src/ui/victoryOverlay.js) and [tests](../tests/effects/victoryPodium.test.js). |
 | Play of the match | [Host recording and rotation](../src/effects/replayTape.js) and [playback](../src/effects/matchReplay.js) | [Podium result format](../shared/podiumReplay.js), [cart copies and effects](../src/effects/replayStage.js), [face poses](../src/carts/cartFace.js), [camera edits](../src/ui/replayShots.js), [titles](../src/ui/replayOverlay.js) and [tests](../tests/effects/matchReplay.test.js). |
 | Knockout credit | [`src/scoring/spillCredit.js`](../src/scoring/spillCredit.js) | [`src/scoring/koEvent.js`](../src/scoring/koEvent.js) and [`src/scoring/koReactors.js`](../src/scoring/koReactors.js). Check tests/scoring. |
+| Blue Light, Checkout Rush and Classic combo HUD | [Mode motion](../src/ui/modeMotion.js), [Rive artboards](../src/ui/modes.riv) | Uses the shared interface renderer and styles. |
+| Player cards, locker and command buttons | [Interface motion](../src/ui/interfaceMotion.js), [Rive artboards](../src/ui/interface.riv) and [styles](../src/ui/styles/interfaceMotion.css) | [Shared runtime](../src/ui/riveRuntime.js) also serves the desktop boost gauge. |
+| Desktop boost gauge | [HUD](../src/hud.js), [Rive playback](../src/ui/boostDial.js) and [animation](../src/ui/boost.riv) | [HUD styles](../src/ui/styles/versusHud.css). Touch keeps its own ring. |
 | In-game score display | [`src/hud.js`](../src/hud.js) | Check the scoring source before changing displayed values. |
 | Match rules (how a round is scored) | [`src/modes/README.md`](../src/modes/README.md) | [`src/modes/blueLightSpecial.js`](../src/modes/blueLightSpecial.js) for the zone, [`src/levels/zoneCandidates.js`](../src/levels/zoneCandidates.js) for placement, [`shared/rulesets.js`](../shared/rulesets.js) for the ids. Classic is the default — `?rules=blueLight` in Solo. |
 | Checkout Rush (local Solo) | [`src/modes/checkoutRush.js`](../src/modes/checkoutRush.js) | [Host and scoring](../src/modes/checkoutRound.js), [Cart Rave layout](../src/levels/checkoutLayout.js), [scanner and paper bags](../src/modes/checkoutArt.js), [markers and impacts](../src/modes/checkoutVisuals.js), [rules tests](../tests/modes/checkoutRush.test.js) and [visual tests](../tests/modes/checkoutVisuals.test.js). |

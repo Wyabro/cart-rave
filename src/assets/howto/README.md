@@ -1,46 +1,6 @@
-# HOW TO PLAY art — drop-in slots
+# Former How to Play artwork
 
-Five of the eight [HOW TO PLAY slides](../../../index.html) have an art slot. The token identifies the image for [playback](../../ui/howToArtPlayback.js). Drop a file in
-this folder and that slot turns on at the next build — no HTML edit, no CSS edit, no
-follow-up card. Drop nothing and the deck reads exactly like the playtested text-only
-deck: single column of text + chips, no empty frame.
-
-## The contract
-
-| Token | Slide | Format |
-|-------|-------|--------|
-| `drive` | AISLE 1 — DRIVE | 16:10, cropped, HUD out of frame |
-| `boost` | AISLE 2 — BOOST | 16:10, cropped, HUD out of frame |
-| `ram` | AISLE 3 — RAM THEM OUT | 16:10, cropped, HUD out of frame |
-| `hud` | AISLE 4 — READ THE HUD | 16:9, uncropped, HUD is the subject |
-| `cargo` | AISLE 6 — THE LIVING STORE | 16:10, cropped, HUD out of frame |
-
-- `<token>.webp` (animated) turns that slot on. It is mounted only when its slide is
-  visible, so playback does not begin behind the closed HOW TO PLAY overlay.
-- `<token>.still.webp` also works on its own, as on the HUD reference slide. It is shown when the visitor has
-  `prefers-reduced-motion: reduce`, or when the visible animated image fails to load
-  or advance. Absent is fine — the animated file remains the only available image;
-  a frozen decoder still leaves its readable frame in place.
-- No file → the slot renders nothing. There is no broken-image state and no 404, ever:
-  the rig only sets `data-art` when a file resolved behind the token, and CSS hides
-  every slot without it.
-- A motion load error swaps to the paired still. If neither file loads, the slot
-  collapses back to the text-only deck instead of showing a broken-image glyph.
-- Budget: keep each file under ~400 KB. These are committed binaries on every clone and
-  every cold visit.
-
-## How it works
-
-- The rig in `src/ui/cart-rave-menu.js` discovers files with `import.meta.glob` at
-  **build time** — that is what makes detection real rather than a hand-maintained list,
-  and it is why this folder lives under `src/assets/` instead of `public/`. Only the
-  five tokens above are ever bundled; any other file dropped here is ignored.
-- `hydrateHowToArt()` runs once at menu init and sets `data-art="1"` for resolved
-  slots, which stabilizes layout without mounting hidden images.
-- `startHowToArtForSlide()` mounts only the visible slide. Motion is painted on a
-  canvas from `ImageDecoder` so Chromium cannot freeze an `<img>` WebP after one
-  play. Browsers without that API keep a plain `<img>`. Load or decode failure
-  selects the still. Paging or closing cancels playback.
-
-Do not shoot these stills with `npm run shoot` — see SHOOT-SOFTGL-1 in
-`docs/planning/BACKLOG.md`; Wyatt captures them by hand.
+The [interactive tutorial](../../../training.html) uses Sundial Station and the live Rave cart models.
+The menu no longer loads these WebP files. They remain available as original art references.
+Edit [the lessons](../../ui/training/lessons.js) to change objectives and [the course](../../ui/training/course.js)
+to adjust gates or the hop bar. The [prompt guide](../../ui/training/guide.js) shows the current input device.

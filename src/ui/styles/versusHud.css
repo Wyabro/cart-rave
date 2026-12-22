@@ -274,6 +274,15 @@ html:root {
       mask-composite:intersect;
       &::after,.hud-boost-fill { display:none }
     }
+    /* Rive artboard 440 × 230. The 416 × 208 dial ends at y=220. */
+    .hud-boost:has(> .hud-boost-rive) {
+      overflow:visible;
+      .hud-boost-track { display:none }
+    }
+    .hud-boost-rive {
+      position:absolute; width:105.77%; height:110.58%; left:50%; bottom:-4.81%;
+      transform:translateX(-50%); pointer-events:none;
+    }
     .hud-boost-value { font-size:calc(.17 * var(--dock)); text-align:center; color:var(--meter) }
     .hud-boost-label { font-size:clamp(11px,.82vw,22px); letter-spacing:.09em }
     .hud-combo-badge { border:0; border-left:4px solid var(--hud-live); padding-inline:12px; transition:opacity .14s }

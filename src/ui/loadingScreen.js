@@ -19,8 +19,8 @@ const MIN_MODE_ENTRY_WARM_MS = 200;
 
 /**
  * LOAD-TIPS-1: mode-entry subtitle teaches rules, not flavor gags.
- * Mechanical truth must match HOW TO PLAY (`index.html` #cr-howto-screen) —
- * AISLE tags below; do not invent SD win conditions here (no SD aisle).
+ * Mechanical truth must match HOW TO PLAY (`src/ui/training/lessons.js`).
+ * Keep the sudden death rules consistent with the selected mode.
  * Shared across arenas: rules are not arena-specific. Warm loads often never
  * rotate (floor 200ms); value is one random tip per show + swap on long cold.
  * loadshots.mjs mirrors this list on purpose — keep them in lockstep.

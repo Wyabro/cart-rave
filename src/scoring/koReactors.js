@@ -77,7 +77,7 @@ export function killFeedReactor(koEvent, ctx) {
   const victimSlotIndex = victimSlot?.kind === "human" ? koEvent.victimSlotIndex : null;
 
   // * Cartoon dizzy-stars dip on the victim's score chip (every client).
-  ctx.hud.noteChipKO?.(koEvent.victimSlotIndex);
+  ctx.hud.noteChipKO?.(koEvent.victimSlotIndex, koEvent.attackerSlotIndex);
 
   if (koEvent.attackerSlotIndex != null) {
     const attackerSlot = ctx.netSlots[koEvent.attackerSlotIndex];

@@ -1,0 +1,146 @@
+import { lessons } from "./lessons.js";
+import { showRing } from "../modeMotion.js";
+import { enabled } from "../interfaceMotion.js";
+import { CONFIG } from "../../config.js";
+import { getInputMode } from "../../input.js";
+
+const byId = id => document.getElementById(id);
+const steps = lessons.map(() => byId("steps").appendChild(document.createElement("i")));
+const keys = byId("keys");
+const prompt = byId("prompt");
+const status = byId("status");
+const ringHud = { root: byId("hud"), zoneMeter: status };
+const dial = byId("dial");
+let drawBoost;
+if (enabled()) import("../boostDial.js").then(m => m.createBoostDial()).then(draw => { drawBoost = draw; }).catch(() => {});
+const devices = {
+  keyboard: ["W", "Shift", "D", "Space", "S"],
+  gamepad: ["↑", "RT", "→", "A", "↓"],
+  touch: ["↑", "BOOST", "→", "HOP", "↓"],
+};
+const write = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+
+export function startCard({ index, info }, passed) {
+  showRing(ringHud, null);
+  dial.hidden = index !== 1 && index < lessons.length;
+  document.documentElement.style.setProperty("--accent", info.color);
+  byId("number").textContent = index >= lessons.length ? "OPEN DECK" : "LESSON 0" + (index + 1) + " / 06";
+  document.querySelector("h1").textContent = info.title.toUpperCase();
+  byId("goal").textContent = info.goal;
+  steps.forEach((step, i) => { step.className = i === index ? "current" : passed.has(i) ? "passed" : ""; });
+  byId("finish").hidden = true;
+  document.querySelector("nav").hidden = false;
+  prompt.classList.remove("success");
+
+  write(status, "");
+}
+
+export function endCard(passed) {
+  prompt.classList.remove("success");
+  dial.hidden = true;
+  showRing(ringHud, null);
+  write(status, "");
+  byId("result").textContent = passed.size + " OF 6 LESSONS PASSED";
+  document.querySelector("h2").textContent = passed.size === lessons.length ? "TRAINING COMPLETE" : "PRACTICE REVIEW";
+  byId("repeat").textContent = passed.size === lessons.length ? "Replay" : "Practice skipped lessons";
+  byId("finish").hidden = false;
+  document.querySelector("nav").hidden = true;
+  keys.replaceChildren();
+  write(byId("hint"), getInputMode() === "gamepad" ? "Y · Practice   A · Solo   X · Replay   B · Menu" : "P · Practice   Enter · Solo   R · Replay");
+}
+
+export function showResult(index, result) {
+  keys.replaceChildren();
+  if (index === 5) { showRing(ringHud, null); write(status, result === "passed" ? "+1 POINT" : ""); }
+  if (result === "passed") {
+    steps[index].className = "passed";
+    prompt.classList.add("success");
+    write(byId("hint"), lessons[index].success.toUpperCase());
+  } else write(byId("hint"), "Returning to the deck");
+}
+
+export function guide(state, axis, player, now) {
+  const { index, z, zone, rush } = state;
+  const mode = getInputMode();
+  const pad = mode === "gamepad";
+  const labels = devices[mode] || devices.keyboard;
+  const flags = [axis.forward > .1, axis.boostHeld, axis.turn < -.1, now - player.lastHopAtMs < 300, axis.forward < -.1];
+  const distance = z - player.body.translation().z;
+  let actions = [0], hint = "Drive forward", detail = "";
+  if (index === 0) {
+    detail = state.cleared + " / 3 GATES";
+    if (state.cleared === 3) {
+      actions = [4];
+      hint = "Brake to stop";
+    } else if (distance > state.gates[state.cleared] + .65) {
+      actions = [];
+      hint = "Circle back to the first lit gate";
+    }
+  }
+  if (index === 1 || index >= lessons.length) {
+    const duration = CONFIG.cart.ramBoost.boostCharge.boostChargeTimeMs;
+    const pct = player.isChargingBoost ? Math.min(100, Math.floor((now - player.boostChargeStartedAtMs) / duration * 100)) : 0;
+    const fired = player.ramBoostActiveUntilMs > now;
+    detail = fired ? (player.boostChargeMultiplier >= 1 ? "FULL BOOST" : player.boostChargeMultiplier <= .5 ? "SHORT BURST" : "PARTIAL BOOST") : "CHARGE   " + pct + "%";
+    if (drawBoost && enabled()) {
+      const fill = fired ? (player.ramBoostActiveUntilMs - now) / player.ramBoostDurationMs : pct / 100;
+      try {
+        drawBoost(dial, fired ? "active" : player.isChargingBoost ? "charging" : "ready", Math.round(fill * 200), now);
+      } catch { drawBoost = null; dial.replaceChildren(); }
+    }
+    actions = [1];
+    if (index >= lessons.length) {
+      actions = [0, 1, 3];
+      hint = "Drive · Boost · Hop";
+    } else if (fired || player.boostCooldownUntilMs > now) {
+      actions = [];
+      hint = state.short ? "Short burst! Next, hold for full boost" : "Now try a shorter press";
+    } else if (state.short) {
+      hint = player.isChargingBoost ? "Keep holding until it fires" : "Hold for full boost";
+    } else if (player.isChargingBoost) {
+      hint = pct < 8 ? "Hold briefly" : pct < 50 ? "Release now" : "Release sooner on the next try";
+    } else hint = state.tooQuick ? "Press a little longer, then release" : "Tap boost for a short burst";
+  }
+  if (index === 2) {
+    const gap = state.bar - distance;
+    if (gap < -1.5) {
+      actions = [];
+      hint = "Turn back toward the bar";
+    } else if (player.hopAirborne) {
+      actions = [];
+      hint = "Steer in the air";
+    } else if (gap < 9) {
+      actions = [0, 3];
+      hint = "Hop now";
+    } else hint = "Drive toward the light bar";
+  }
+  if (index === 3) {
+    actions = state.hit ? [4] : [0];
+    hint = state.hit ? "Brake" : "Drive straight at the bot";
+  }
+  if (rush) {
+    detail = state.banked + " BANKED · " + rush.slots[0].load + " ON BOARD";
+    hint = state.banked + rush.slots[0].load >= 3 ? "Cross the green scanner" : "Drive through the bags";
+  }
+  if (zone) {
+    detail = Math.floor(zone.personalProgress01 * 100) + "%  " + (zone.personalInside ? "SCORING" : state.elapsed ? "HELD" : "BLUE LIGHT");
+    showRing(ringHud, { ...zone, personalRemainingMs: (1 - zone.personalProgress01) * CONFIG.modes.blueLightSpecial.accrualMs });
+    if (zone.personalInside || (distance > 3 && distance < 16 && player.body.linvel().z < -10)) {
+      hint = "Release and stay in the ring";
+    } else if (player.body.translation().z < zone.zoneZ) {
+      actions = [4];
+      hint = "Reverse into the ring";
+    } else hint = "Drive into the blue ring";
+  }
+  if (state.waiting) { actions = []; hint = "Release controls to start"; }
+  write(byId("again"), pad ? "X · Retry" : "Retry");
+  write(byId("next"), (pad ? "RB · " : "") + (index >= lessons.length ? "Results" : index === 5 ? "Finish" : "Skip"));
+  actions.forEach((id, i) => {
+    const key = keys.children[i] || keys.appendChild(document.createElement("kbd"));
+    write(key, labels[id]);
+    key.classList.toggle("down", flags[id]);
+  });
+  while (keys.children.length > actions.length) keys.lastElementChild.remove();
+  write(status, detail);
+  write(byId("hint"), hint);
+}
