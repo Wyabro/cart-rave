@@ -48,3 +48,9 @@ GFX-3 self-review. arenaShadows.js now handles slickrockDivide using the origina
 RTX 4090, 1080p, four-cart Solo Classic, first five seconds. High WebGL peak 87.4 to 86.1 ms and p95 5.0 to 4.1 ms. Ultra WebGPU peak 38.1 to 34.6 ms and p95 4.3 to 5.6 ms. Single samples with different cart paths are not GPU cost measurements. See .diag-captures/old-rock.log, new-rock.log and rock-pair.jpg. Discard the staged side view that used the center height on a slope. The corrected ride used the surface height and hop input. High and Ultra contact opacity went from about 0.138 to 0.100 during the jump and the circle disappeared beyond the rim. See rock-ride2.log and rock-trio.jpg.
 
 Build gameBoot-aA7NjNBO.js, QA 3,892 tests, Classic 200, host 600 and Blue Light 9,000 replay steps passed. All three local preview links reached play. Wyatt checks appearance. Keep independent, full round, midrange and multiplayer checks open.
+
+## Red Rock optimization
+
+Wyatt approved the Red Rock preview. Self-review of slickrockArt.js and slickrockDivide.test.js. The fixed sun and five stationary scenery batches allow one bounds check at the first shadow draw. Skip the trailing instances whose entire bounds miss the map, then restore the camera count. Keep edge intersections, colors, original order and tier limits. 18 focused tests passed.
+
+On High WebGL and Ultra WebGPU, shadow callbacks reported boulders 346 to 110, junipers 1,926 to 1,244, cottonwoods 294 to 0, trunks 237 to 59 and posts 38 to 0. Those five groups dropped from 79,692 to 30,020 submitted triangles per shadow pass. This excludes other objects. Four-cart 1600 by 900 Solo starts peaked at 74.1 and 38.1 ms respectively (five seconds). These samples do not prove a frame rate gain. See .diag-captures/trim.log and trim-pair.jpg.

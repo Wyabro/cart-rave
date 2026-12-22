@@ -7,6 +7,34 @@ import { getWebGpuTsl } from "../scene.js";
 
 const BASIN_Y = -140;
 
+// Red Rock has one fixed sun and fixed scenery transforms. The canyon batches
+// end with distant scenery. Trim only the suffix wholly outside the sun's box.
+// Keep original order, per-instance colors and the quality tier's camera count.
+export function limitRockShadowInstances(mesh) {
+  let limit;
+  let saved;
+  mesh.onBeforeShadow = (_renderer, _object, _camera, sunCamera) => {
+    if (limit === undefined) {
+      const clip = new THREE.Matrix4().multiplyMatrices(sunCamera.projectionMatrix, sunCamera.matrixWorldInverse);
+      clip.multiply(mesh.matrixWorld);
+      const matrix = new THREE.Matrix4();
+      const bounds = new THREE.Box3();
+      const unit = new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1));
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      limit = mesh.instanceMatrix.count;
+      while (limit > 0) {
+        mesh.getMatrixAt(limit - 1, matrix);
+        bounds.copy(mesh.geometry.boundingBox).applyMatrix4(matrix.premultiply(clip));
+        if (bounds.intersectsBox(unit)) break;
+        limit--;
+      }
+    }
+    saved = mesh.count;
+    mesh.count = Math.min(saved, limit);
+  };
+  mesh.onAfterShadow = () => { mesh.count = saved; };
+}
+
 const DESERT_SKY_GRADIENT = `
   vec3 desertSkyGradient(vec3 ray) {
     float h = max(ray.y, 0.0);
@@ -2701,6 +2729,7 @@ export function dressCanyon(root, ctx) {
     // Each scenery batch casts once on static tiers and follows the live map in the cart preview.
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    limitRockShadowInstances(mesh);
     for (let i = 0; i < list.length; i++) mesh.setMatrixAt(i, list[i]);
     mesh.instanceMatrix.needsUpdate = true;
     root.add(mesh);
