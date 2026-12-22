@@ -1,3 +1,4 @@
+import { stopStamp } from "./hudStamp.js";
 import { gsap } from "gsap";
 import { createNeonConfetti } from "./neonConfetti.js";
 import "./styles/tokens.css";
@@ -244,6 +245,7 @@ export function animateResultsDismiss(overlay, panel, opts = {}) {
     opts.onComplete?.();
     return Promise.resolve();
   }
+  for (const mark of overlay.querySelectorAll(".hud-stamp")) stopStamp(mark.parentElement);
   overlay.style.pointerEvents = "none";
   return animateMenuDismiss(panel instanceof HTMLElement ? panel : overlay, {
     container: overlay,

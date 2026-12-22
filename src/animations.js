@@ -540,13 +540,14 @@ export function animateMenuReveal(element, options = {}) {
   // * the old plain outExpo fade-up. Callsites that pass an explicit ease keep theirs.
   const duration = options.duration ?? 240;
   reveals.get(element)?.kill();
+  reveals.delete(element);
   const delay = options.delay ?? 0;
   const y = options.y ?? 14;
   const fromOpacity = options.fromOpacity ?? 0;
 
   if (!shouldAnimate(options)) {
     element.style.opacity = "1";
-    element.style.transform = "translateY(0)";
+    element.style.removeProperty("transform");
     return null;
   }
 
@@ -554,6 +555,7 @@ export function animateMenuReveal(element, options = {}) {
     options.ease === "outExpo" ? "expo.out" : "back.out(1.3)";
   const reveal = gsap.fromTo(element, { opacity: fromOpacity, y, x: -8 }, {
     opacity: 1, y: 0, x: 0, duration: duration / 1000, delay: delay / 1000, ease,
+    clearProps: "transform",
     onComplete() {
       reveals.delete(element);
     },

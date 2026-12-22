@@ -52,3 +52,9 @@ it("seeks the GSAP title with the camera and removes it for steady mode", () => 
   expect(card().querySelector("i")).toBeNull();
   expect(card().style.opacity).toBe("1");
 });
+
+it.each(["testArena", "constructor"])("keeps the countdown for an unknown arena %s", levelId => {
+  updateArenaIntroTitle({ levelId, time: .5 }, false);
+  expect(card()).toBeNull();
+  expect(document.documentElement.classList.contains("arena-titled")).toBe(false);
+});

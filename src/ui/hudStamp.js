@@ -7,6 +7,12 @@ const stamps = {
   chapter: ["CHAPTER COMPLETE", [1, .25, .8, 1]],
 };
 
+const active = new WeakMap();
+
+export function stopStamp(host) {
+  active.get(host)?.();
+}
+
 let playCue = (kind) => {};
 export function setStampCue(play) { playCue = play; }
 
@@ -36,38 +42,58 @@ function impact(color) {
 
 /** @param {HTMLElement} host @param {keyof typeof stamps} kind */
 export function showStamp(host, kind, delay = 0) {
+  stopStamp(host);
   const [label, color] = stamps[kind];
   const mark = document.createElement("span");
   mark.className = "hud-stamp stamp-" + kind;
   mark.textContent = String(label);
   host.replaceChildren(mark);
-  const visible = () => mark.isConnected && !mark.closest("[hidden], dialog:not([open])")
+  const dialog = host.closest("dialog");
+  let timer, strike, burst, rays;
+  function clear() {
+    if (active.get(host) !== stop) return;
+    active.delete(host);
+    dialog?.removeEventListener("close", stop);
+    clearTimeout(timer);
+    burst?.destroy();
+    rays?.remove();
+  }
+  function stop() {
+    strike?.cancel?.();
+    clear();
+  }
+  active.set(host, stop);
+  dialog?.addEventListener("close", stop);
+  const visible = () => active.get(host) === stop && mark.isConnected && !mark.closest("[hidden], dialog:not([open])")
     && mark.getClientRects().length > 0;
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   if (reduced || !mark.animate) {
-    setTimeout(() => { if (visible()) playCue(kind); }, delay);
+    timer = setTimeout(() => { if (visible()) playCue(kind); clear(); }, delay);
     return;
   }
   const player = import("lottie-web/build/player/lottie_light.js").catch(() => null);
-  const strike = mark.animate([
+  strike = mark.animate([
     { opacity: 0, transform: kind === "ready" ? "rotate(-10deg) scale(1.12)" : "translateY(-35%) rotate(-16deg) scale(1.65)" },
     { opacity: 1, transform: "rotate(-5deg) scale(.89)", offset: .5 },
     { opacity: 1, transform: "rotate(-7deg) scale(1.06)", offset: .72 },
     { opacity: 1, transform: "rotate(-5deg)" },
   ], { duration: 400, delay, fill: "backwards" });
-  setTimeout(async () => {
-    if (!visible() || strike.playState === "idle") return;
+  timer = setTimeout(async () => {
+    if (!visible() || strike.playState === "idle") return clear();
     playCue(kind);
     const loaded = await player;
-    if (!loaded || !visible() || strike.playState === "finished") return;
-    const rays = document.createElement("span");
+    if (!loaded || !visible() || strike.playState === "finished") return clear();
+    rays = document.createElement("span");
     rays.setAttribute("aria-hidden", "true");
     mark.append(rays);
-    const burst = loaded.default.loadAnimation({
-      container: rays, renderer: "svg", loop: false, autoplay: true, animationData: impact(color),
-    });
-    const clear = () => { burst.destroy(); rays.remove(); };
-    burst.addEventListener("complete", clear);
-    burst.addEventListener("data_failed", clear);
+    try {
+      burst = loaded.default.loadAnimation({
+        container: rays, renderer: "svg", loop: false, autoplay: true, animationData: impact(color),
+      });
+      burst.addEventListener("complete", clear);
+      burst.addEventListener("data_failed", clear);
+    } catch {
+      clear();
+    }
   }, delay + 200);
 }

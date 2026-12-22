@@ -1,4 +1,4 @@
-import { showStamp } from "./ui/hudStamp.js";
+import { showStamp, stopStamp } from "./ui/hudStamp.js";
 import { playRewardMotion, stopRewardMotion } from "./ui/rewardMotion.js";
 import { gsap } from "gsap";
 import { CONFIG } from "./config.js";
@@ -1838,6 +1838,7 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
         cell.status.dataset.player = row.connId;
       }
     } else if (cell.status.textContent !== laneStatus.text) {
+      stopStamp(cell.status);
       cell.status.textContent = laneStatus.text;
     }
     cell.status.dataset.stage = laneStatus.stage;
@@ -3206,6 +3207,8 @@ export function classifyKillFeedEmphasis(verb, comboTier = 0) {
   return null;
 }
 
+const scoreFloatStops = new WeakMap();
+
 /**
  * @param {{ base: number, critical: number, leader: number, highGround?: number, multiplier: number, total: number }} reward
  * @param {string} [cause] KO cause ("center_hole"/"corner_void" add zone labels).
@@ -3238,10 +3241,12 @@ export function showScoreFloat(reward, cause) {
   elements.root.appendChild(el);
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
   if (reduced) {
-    setTimeout(() => el.remove(), 1200);
+    const timer = setTimeout(() => el.remove(), 1200);
+    scoreFloatStops.set(el, () => clearTimeout(timer));
     return;
   }
   const tl = gsap.timeline({ onComplete: () => el.remove() });
+  scoreFloatStops.set(el, () => tl.kill());
   tl.fromTo(el, { xPercent: -50, x: 0, y: 8, opacity: 0, scale: .88 },
     { y: 0, opacity: 1, scale: 1, duration: .21, ease: "back.out(1.7)" });
   const detail = el.querySelector(".hud-score-float-sub");
@@ -3843,7 +3848,7 @@ export function hideGameplayElements() {
   elements.hitmarker?.classList.remove("hit");
   if (elements.root) {
     for (const el of elements.root.querySelectorAll(".hud-score-float")) {
-      if (el instanceof HTMLElement) cancelElementAnimations(el);
+      scoreFloatStops.get(el)?.();
       el.remove();
     }
   }

@@ -45,3 +45,18 @@ it("drops stale loads and keeps the challenge silent on the unlock channel", asy
   stopRewardMotion(notice);
   expect(notice.children).toHaveLength(1);
 });
+
+it("keeps the title animating when the optional player fails", async () => {
+  const { notice, title, cancel } = setup();
+  vi.doMock("lottie-web/build/player/lottie_light.js", () => { throw Error("offline"); });
+  try {
+    playRewardMotion(notice, title, "unlock");
+    await vi.dynamicImportSettled();
+    expect(notice.querySelector(".reward-motion")).toBeNull();
+    expect(cancel).not.toHaveBeenCalled();
+    stopRewardMotion(notice);
+    expect(cancel).toHaveBeenCalledOnce();
+  } finally {
+    vi.doUnmock("lottie-web/build/player/lottie_light.js");
+  }
+});

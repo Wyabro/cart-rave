@@ -39,7 +39,9 @@ export function clearArenaIntroTitle() {
 }
 
 function showTitle(levelId) {
-  const copy = THEME_COPY[levelId === "classicRecord" ? "classic" : levelId];
+  const theme = levelId === "classicRecord" ? "classic" : levelId;
+  if (!Object.hasOwn(THEME_COPY, theme)) return null;
+  const copy = THEME_COPY[theme];
   const title = document.createElement("div");
   title.className = "arena-intro-title cr-load__shell";
   const row = document.createElement("div");
@@ -77,8 +79,8 @@ export function updateArenaIntroTitle(intro, steady) {
     active = intro;
     document.documentElement.classList.add("arena-opening");
     if (t < 1.4) {
-      document.documentElement.classList.add("arena-titled");
       card = showTitle(intro.levelId);
+      if (card) document.documentElement.classList.add("arena-titled");
     }
   }
   if (!card) return;
@@ -94,6 +96,7 @@ export function updateArenaIntroTitle(intro, steady) {
   if (motion) {
     removeTitle();
     card = showTitle(intro.levelId);
+    if (!card) return;
   }
   const on = smooth((t - 0.07) / 0.33);
   const off = smooth((t - 1.62) / 0.36);

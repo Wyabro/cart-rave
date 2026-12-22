@@ -69,15 +69,18 @@ export function playRewardMotion(notice, title, kind) {
   mark.setAttribute("aria-hidden", "true");
   let player;
   const clear = () => {
-    if (active.get(notice) !== clear) return;
-    active.delete(notice);
-    name.cancel();
     player?.destroy();
+    player = null;
     mark.remove();
   };
-  active.set(notice, clear);
+  const stop = () => {
+    active.delete(notice);
+    name.cancel();
+    clear();
+  };
+  active.set(notice, stop);
   import("lottie-web/build/player/lottie_light.js").then(({ default: lottie }) => {
-    if (active.get(notice) !== clear) return;
+    if (active.get(notice) !== stop) return;
     if (performance.now() - start > 500 || !notice.isConnected) return clear();
     player = lottie.loadAnimation({
       container: mark, renderer: "svg", loop: false, autoplay: true,
