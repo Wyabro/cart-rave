@@ -22,7 +22,7 @@ weight matches the card. Nothing in this skill restricts which skill you use aft
 
 ## Open with the player
 
-AGENTS.md already requires this, so ask it first and out loud:
+Use the stated player goal. If it is unclear, ask:
 
 > **What should the player see / feel / do when this works?**
 
@@ -61,8 +61,8 @@ require. The version you present should already be the trimmed one.
 ## Present the design in sections
 
 Scale each section to its complexity: a sentence when it is straightforward, a paragraph
-when it is not. Confirm after each section rather than dumping the whole thing and asking
-"looks good?" at the end. Cover what applies — behavior, the systems it touches, netcode and
+when it is not. Ask only when an unresolved choice materially changes the result.
+Cover what applies — behavior, the systems it touches, netcode and
 host authority if multiplayer, failure modes, how it will be verified.
 
 Name the verification up front. If the only proof is "Wyatt plays it," say so — that is a
@@ -74,10 +74,10 @@ The design becomes a **BACKLOG card**, in the existing format. No new spec tree,
 design doc. If Wyatt asks whether parked cards should be done, name the parked card and what
 doing it entails. Wait for ack before it becomes the active card.
 
-Then stop. Wyatt's explicit ack on the plan is the gate — a written design is not permission
-to code, exactly as BRIEFING's ACTIVE CARD is not. If Wyatt asks for an adversarial review,
-attack the plan (what fails, what is fake, what is missing) and wait. Do not code. Once
-acked, the normal loop resumes: one card, one lever, ~45-minute timebox.
+Stop after a plan-only request or an adversarial review. For a review, identify
+failures, unsupported claims and missing checks. Follow AGENTS.md for decisions
+that require Wyatt's approval. If Wyatt requested implementation, proceed with
+authorized, reversible work in scope without asking again.
 
 ## Red flags
 
@@ -85,4 +85,4 @@ acked, the normal loop resumes: one card, one lever, ~45-minute timebox.
 - Presenting one approach as if it were a choice
 - Writing a design for a card whose "done" is already obvious
 - Proposing unrelated refactors that "we may as well do while we're in there"
-- Starting to edit because the design was approved — the design is not the ack
+- Starting implementation when Wyatt requested only a plan or review

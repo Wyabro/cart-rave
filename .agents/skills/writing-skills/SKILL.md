@@ -77,7 +77,7 @@ Verb-first, gerunds for processes: `writing-skills`, `condition-based-waiting`,
 `root-cause-tracing` — not `skill-creation`, `async-helpers`, `debugging-techniques`. Name by
 what you do or the core insight.
 
-Under ~500 words for the body. Heavy reference (100+ lines) and reusable scripts go in
+Keep the body concise. Heavy reference (100+ lines) and reusable scripts go in
 sibling files, loaded only when needed. Everything else stays inline.
 
 ## Anti-patterns
@@ -86,17 +86,16 @@ sibling files, loaded only when needed. Everything else stays inline.
   Extract the rule; leave the incident in STATUS.md.
 - **Multi-language dilution** — one excellent, runnable, commented example beats five
   mediocre ones.
-- **Flowcharts for linear steps** — use numbered lists. Diagrams only for genuinely
-  non-obvious branches, and nothing in this repo renders graphviz.
 - **Generic labels** — `step1`, `helper2`. Names carry meaning or they cost tokens for
   nothing.
 
 ## Knowing it worked
 
-Upstream requires a subagent baseline before writing a line. The affordable version: write
-the skill, then **use it on the next real card and watch where it fails to fire**. If it did
-not trigger, the description is wrong. If it triggered and you still improvised, the body is
-too vague. Fix the one that broke, not both.
+Before editing, pick a representative task and record the expected behavior.
+Compare the original and revised skill on that task with the same reasoning settings.
+Record what happened in each case. Distinguish a manual review from a model run.
+Check the description if the skill did not trigger. Check the body if the response
+missed the expected behavior.
 
 Log the skill in STATUS.md the same as any other change, and treat a skill edit like a code
 edit: `npm run skills:sync`, then `npm run qa`.

@@ -161,11 +161,10 @@ ideas go to [BACKLOG.md](../../../docs/planning/BACKLOG.md).
 
 ### 3. Verify by number
 Run `npm run qa` and state the actual numbers you saw. Add `npm run build` when the client
-bundle changed. Then the standing rule applies: **nothing is "done" or "verified" until it is
-pushed, pulled, and confirmed in `origin/cart-clash` HEAD** — and post-deploy, until the
-fetched asset contains the change. Until then it is **unpushed**.
-
-Behavior-changing fixes additionally need Wyatt's playtest on production before they count.
+bundle changed.
+Report local verification, commit, push and deployment separately. Follow AGENTS.md
+for push and deployment approval and remote checks. Record pending production checks
+and Wyatt's playtest for behavior changes in PLAYTEST.md.
 
 ### 4. If the fix did not work — count
 - Fewer than 3 attempts: return to Phase 1 with the new information.
