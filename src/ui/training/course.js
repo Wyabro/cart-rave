@@ -2,7 +2,7 @@ import * as T from "three";
 import {
   buildSundialBollardHardwareGeometry, buildSundialBollardLedGeometry, buildSundialOrbitalGateGeometry,
 } from "../../levels/zanzibarPlatform.js";
-import { lessons } from "./lessons.js";
+
 
 // Echo the orbital truss on the horizon, with the same mooring fittings the
 // station uses at the edge. The light curtains are markers, never colliders.
@@ -52,21 +52,30 @@ export function createCourse(scene) {
     }
   }
 
-  function reset({ index, x, z, gates: distances }) {
+  let obstacle;
+  function reset({ index, info, x, z, gates: distances }) {
+    obstacle = null;
     group.clear();
     gates.length = 0;
-    glow.color.set(lessons[index].color).multiplyScalar(1.8);
+    glow.color.set(info.color).multiplyScalar(1.8);
     for (const distance of distances) gate(x, z - distance);
     if (index === 2) {
-      for (let i = 0; i <= 4; i++) {
-        const a = i * Math.PI / 8;
-        arrow(x + 7 - Math.cos(a) * 7, z - 27 - Math.sin(a) * 7, -a);
+      obstacle = new T.Group();
+      group.add(obstacle);
+      obstacle.position.x = x;
+      part(obstacle, line, steel, 0, .15, 0).scale.set(12, .3, .45);
+      part(obstacle, line, glow, 0, .32, 0).scale.set(12, .08, .48);
+      for (const side of [-1, 1]) {
+        part(obstacle, hardware, steel, side * 6, 0, 0);
+        part(obstacle, leds, glow, side * 6, 0, 0);
       }
-      gate(x + 13, z - 34, -Math.PI / 2);
     }
     if (index === 4) gate(x, z - 34);
-    const end = [30, 28, 24, 18, 6, 7][index];
+    const end = [30, 0, 14, 18, 6, 7, 0][index];
     for (let d = 5; d < end; d += 5) arrow(x, z - d, 0);
   }
-  return { reset, update(cleared) { gates.forEach((gate, i) => { gate.visible = i >= cleared; }); } };
+  return { reset, update({ cleared, z, bar }) {
+    if (obstacle) obstacle.position.z = z - bar;
+    gates.forEach((gate, i) => { gate.visible = i >= cleared; });
+  } };
 }

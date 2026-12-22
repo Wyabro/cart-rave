@@ -5,18 +5,20 @@ import { createCheckoutRush } from "../../modes/checkoutRush.js";
 // two mooring posts on the north edge. Distances are in world metres.
 /** @type {Array<[string, string, number, number, string, string]>} */
 const rows = [
-  ["Drive", "Pass through all three gates.", 14, 18, "#22e6ff", "All gates cleared"],
-  ["Boost", "Boost through the gold gate.", -14, 21, "#ffdb5b", "Full boost"],
-  ["Drift", "Hop as you turn right. Drift through the bend.", -14, 18, "#ff55d7", "Drift complete"],
+  ["Drive", "Steer through three gates, then brake.", 14, 18, "#22e6ff", "Nice stop"],
+  ["Boost", "Try a short burst and a full charge.", -14, 21, "#ffdb5b", "Both boosts mastered"],
+  ["Hop", "Hop over the light bar. You can steer in the air.", -14, 18, "#ff55d7", "Tip · Hop while turning to drift"],
   ["Ram", "Knock the bot off the edge. Stay on deck.", 10, 1, "#ff55d7", "Ring out"],
-  ["Cargo", "Take three bags to checkout.", 14, 18, "#54ffbc", "Banked +4"],
+  ["Cargo", "Bank three bags. A full load earns a bonus.", 14, 18, "#54ffbc", "Checked out"],
   ["Blue Light", "Stay in the blue ring to score.", -18, 13, "#22e6ff", "Point earned"],
 ];
 export const lessons = rows.map(([title, goal, x, z, color, success]) => ({ title, goal, x, z, color, success }));
 
+const practice = { title: "Free practice", goal: "Explore the station. Try a hop while turning to drift.", x: 14, z: 18, color: "#22e6ff" };
 export function beginLesson(index) {
-  const { x, z } = lessons[index];
-  const gates = index === 0 ? [10, 20, 30] : index === 1 ? [28] : [];
+  const info = index === lessons.length ? practice : lessons[index];
+  const { x, z } = info;
+  const gates = index === 0 ? [10, 20, 30] : [];
   const rush = index === 4 ? createCheckoutRush({
     homes: [8, 16, 24].map(d => ({ x, z: z - d })),
     checkout: { x, z: z - 34, radius: 3.4 },
@@ -26,7 +28,10 @@ export function beginLesson(index) {
     zoneX: x, zoneY: 0, zoneZ: z - 16, index: 0, personalInside: false,
     personalProgress01: 0, warnRemainingMs: null,
   } : null;
-  return { index, x, z, gates, rush, zone, cleared: 0, drifted: false, hit: false, elapsed: 0 };
+  return {
+    index, info, x, z, gates, rush, zone, cleared: 0, hit: false, elapsed: 0,
+    short: false, full: false, charging: false, tooQuick: false, banked: 0, bar: 15,
+  };
 }
 
 export function advanceLesson(state, player, bot, now, dt) {
@@ -37,33 +42,38 @@ export function advanceLesson(state, player, bot, now, dt) {
     return "Off the deck";
   }
   switch (state.index) {
-    case 0:
-    case 1: {
-      if (state.index === 1 && player.ramBoostActiveUntilMs > now && player.boostChargeMultiplier < .99) {
-        return "Short boost. Hold until full";
-      }
+    case 0: {
       const gate = state.gates[state.cleared];
-      if (distance < gate) break;
-      if (Math.abs(dx) > 3.75) return "Missed the gate";
-      if (state.index === 1 && !(player.ramBoostActiveUntilMs > now && player.boostChargeMultiplier >= .99)) {
-        return "Hold boost until it fires";
+      if (gate != null && Math.abs(distance - gate) < .65 && Math.abs(dx) <= 4.25) state.cleared++;
+      if (state.cleared === state.gates.length) {
+        const v = player.body.linvel();
+        if (Math.hypot(v.x, v.z) < 2) return "passed";
       }
-      state.cleared++;
-      return state.cleared === state.gates.length ? "passed" : null;
+      break;
+    }
+    case 1: {
+      // Count propulsion, never a key-down, cancelled charge or cooldown.
+      if (player.ramBoostActiveUntilMs > now) {
+        state.full ||= player.boostChargeMultiplier >= CONFIG.cart.ramBoost.boostCharge.boostMaxMultiplier;
+        state.short ||= player.boostChargeMultiplier > 0 && player.boostChargeMultiplier <= .5;
+        if (state.short && state.full) return "passed";
+      } else if (state.charging && !player.isChargingBoost) state.tooQuick = true;
+      state.charging = player.isChargingBoost;
+      if (state.charging) state.tooQuick = false;
+      break;
     }
     case 2:
-      if (player.driftMix > .4 && distance > 17 && distance < 41 && dx < 10 && player.body.linvel().x > 1) state.drifted = true;
-      if (state.drifted && dx > 9 && distance > 24 && distance < 42) return "passed";
-      if (dx > 12 || distance > 44 || dx < -9) return "Turn and hop at the arrows";
+      if (Math.abs(distance - state.bar) <= 1.5 && Math.abs(dx) <= 6 && player.hopAirborne && p.y > .65) return "passed";
+      if (distance > state.bar + 1.5 && state.bar < 39) state.bar += 12;
       break;
     case 3:
       state.hit ||= bot.lastRamTimeMs > 0;
       if (state.hit && bot.body.translation().y < -2) return "passed";
       break;
     case 4: {
-      state.rush.step([player], dt);
-      const receipt = state.rush.slots[0].receipt;
-      if (receipt) return receipt.values.length === 3 ? "passed" : "Collect all three bags";
+      const awards = state.rush.step([player], dt);
+      if (awards.length) state.banked += state.rush.slots[0].receipt.values.length;
+      if (state.banked >= 3) return "passed";
       break;
     }
     case 5: {

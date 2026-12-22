@@ -1,6 +1,6 @@
 # Human playtests
 
-**TRAIN-01** — Open How to Play on keyboard, controller and touch. Check the timing of the right turn and hop, braking after a ram and stopping inside Blue Light. Check Retry, Skip, Menu and Play Solo. Confirm that practice leaves arena choice and progression intact.
+**TRAIN-01** — Open How to Play on keyboard, controller and touch. Try a tap and a full boost. Hop the bar without drifting. Miss a gate and deliver a partial load. Check braking, Blue Light, Retry, Skip, Free practice, Menu and Play Solo. Confirm that practice leaves arena choice and progression intact.
 
 **BOOST-C** — Tap Shift for about 0.2 seconds. Hold it for a full boost. Check for a smooth release and return in both cases. Turn during the boost. Check that the original neon trails follow the path through the turn. Look for gaps or flicker behind the bumper. Check for cart color on taps and separate gold streaks at full charge. Repeat with Steady Camera and reduced motion.
 

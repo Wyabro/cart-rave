@@ -75,14 +75,13 @@ async function start() {
   const velocity = new T.Vector3();
   let cameraYaw = 0;
 
-  function reset(index) {
-    if (index >= lessons.length) {
-      finished = true;
-      setTouchControlsVisible(false);
-      endCard(passed);
-      return;
+  function reset(index, recover = false) {
+    if (!recover) state = beginLesson(index);
+    state.hit = state.charging = state.tooQuick = false;
+    if (recover) {
+      state.bar = 15;
+      if (index === 0) state.cleared = Math.min(state.cleared, 2);
     }
-    state = beginLesson(index);
     if (touch) setTouchControlsVisible(true);
     outcome = null;
     finished = false;
@@ -99,7 +98,7 @@ async function start() {
     if (index === 3) place(bot, state.x, state.z - 22, Math.PI);
     clearCheckoutVisuals();
     course.reset(state);
-    startCard(index, passed);
+    startCard(state, passed);
     canvas.focus();
   }
   function retry() {
@@ -108,7 +107,14 @@ async function start() {
     if (first < 0) passed.clear();
     reset(Math.max(0, first));
   }
-  function skip() { if (!finished) reset(state.index + 1); }
+  function skip() {
+    if (finished) return;
+    if (state.index + 1 < lessons.length) return reset(state.index + 1);
+    finished = true;
+    setTouchControlsVisible(false);
+    endCard(passed);
+  }
+  function practice() { if (finished) reset(lessons.length); }
   function requestHop() { if (!finished && !outcome) hop = true; }
   // Parent input already polls the same pad. Only keyboard events need
   // forwarding, otherwise a single controller press toggles mute twice.
@@ -126,10 +132,12 @@ async function start() {
   }
   byId("again").onclick = byId("repeat").onclick = retry;
   byId("next").onclick = skip;
+  byId("practice").onclick = practice;
   byId("solo").onclick = () => leave(true);
   addEventListener("keydown", event => {
     if (event.repeat || event.target instanceof HTMLButtonElement) return;
     if (event.code === "KeyM") window.frameElement?.dispatchEvent(new Event("training-mute"));
+    if (event.code === "KeyP") practice();
     if (event.code === "KeyR") retry();
     if (event.code === "KeyN") skip();
     if (event.code === "Enter" && finished) leave(true);
@@ -140,6 +148,7 @@ async function start() {
     if (!buttons) return;
     const pressed = i => buttons[i]?.pressed && !previous[i];
     if (pressed(2)) retry();
+    else if (finished && pressed(3)) practice();
     else if (finished && pressed(0)) leave(true);
     else if (finished && pressed(1)) leave();
     else if (pressed(5)) skip();
@@ -213,7 +222,7 @@ async function start() {
     camera.updateMatrixWorld();
     level.update(now);
     level.updateCameraVisibility(camera);
-    course.update(state.cleared);
+    course.update(state);
     updateCheckoutVisuals(state.rush, scene, 0, reduced.matches, camera.position);
     updateBlueLightVisuals(state.zone, scene, now, CONFIG.modes.blueLightSpecial.radiusM, level.aiHazards.podiumFloorY, camera.position);
     composer.render(delta);
@@ -228,7 +237,9 @@ async function start() {
       const axis = getAxis();
       if (outcome) {
         now += delta * 1000;
-        if (now - resultTime > 1450) reset(state.index + Number(outcome === "passed"));
+        if (outcome === "passed") {
+          if (now - resultTime > 1450) skip();
+        } else if (now - resultTime > 550) reset(state.index, true);
       } else {
         accumulator += delta;
         while (accumulator >= dt && !outcome) {
