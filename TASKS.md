@@ -103,7 +103,7 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 
 ## 1 · Active & Review Board
 
-REVIEW-HARDEN · Codex · Active · UI-RIVE runtime and cue retries, TRAIN-01 frame cancellation and restore, REPLAY-02 CLI cache cleanup, GAME-15 drift spark disposal with heavyRamSparks. No simulation changes. Existing abort and rear-wheel guards cover CH1-W3 and FX-CONTACT. Self-review passed build, typecheck, 22 tests, injected Vite startup failure and simulated page lifecycle. Independent review found no blockers in b4958f9a and CH1-REVIEW. Passed 22 hardening tests and 54 Chapter 1 tests, including local scene edits. Full QA pending. Browser restore and cold GPU playback open.
+REVIEW-HARDEN · Codex · Review · UI-RIVE runtime and cue retries, TRAIN-01 frame cancellation and restore, REPLAY-02 CLI cache cleanup, GAME-15 drift spark disposal with heavyRamSparks. No simulation changes. Existing abort and rear-wheel guards cover CH1-W3 and FX-CONTACT. Self-review passed build, typecheck, 22 tests, injected Vite startup failure and simulated page lifecycle. Independent review found no blockers in b4958f9a and CH1-REVIEW. Passed 22 hardening tests and 54 Chapter 1 tests, including local scene edits. Merged fe2b8e75. Working tree build and full QA passed outside sandbox after 92 Worker failures inside. All 4053 tests in 391 files passed. Classic and host fixtures matched at 200 and 600 steps. Browser restore and cold GPU playback open.
 
 Use Ready, Active, Review, Blocked or Passed. Record a blocker or evidence in each handoff.
 Keep one active task per session. See the [work guide](docs/guides/work-cycle.md) and
