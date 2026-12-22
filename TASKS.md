@@ -248,6 +248,9 @@ These checkpoints are in `cart-clash`. Use the commit in `BUILD_INFO.json` for a
 
 ## Review notes
 
+- Wyatt supplied the final independent review covering the remaining 27 items across podium and early cinematics, cart materials and reactions, arena integration, campaign and locker, and CC-02. It reports 70 original items reviewed, 60 clean, two with blockers and eight with recommendations. The report does not certify subsequent fixes. Keep CH1-REVIEW and REVIEW-HARDEN follow-up checks and human, two-PC and hardware checks open.
+- Self-review of the two minor suggestions found a fresh victory overlay per sequence with the headline-free flash before reveal. The Night Shift ramp rejects zero width for positive lateral overrun. A near-tip velocity spike remains theoretical. Capture a failing replay before changing collision behavior.
+
 - Wyatt retained the current crowd after the matched comparison at 5f03ecf3. The Ultra pit rim and lamp passed the frozen checks. Keep ACES and High/Ultra HDR on the five active arenas.
 - The frozen Night Shift rerun at 4cb4e31e used held throttle. Keep this separate from later wall and guard tests.
 - [PORT-03B](docs/planning/port-03b-two-pc-playtest.md) requires matching packages. Compare the browser and desktop bundle IDs before play. A port test on Test Arena does not cover Checkout.
