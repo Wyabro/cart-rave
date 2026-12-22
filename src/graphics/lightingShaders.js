@@ -3,7 +3,8 @@
  *
  * Three resolves `#include` chunks when it compiles a program, so changing a
  * chunk reaches every lit material without touching the materials themselves.
- * Call before the first program compiles. Nothing changes without the flags.
+ * Call before the first program compiles. Only programs lit by the probe grid
+ * use the changes, so tiers below High compile Three's own code.
  */
 import { ShaderChunk, ShaderLib } from "three";
 import { getDebugParams } from "../utils/debugParams.js";
@@ -29,8 +30,10 @@ function swap(source, from, to) {
   return source.replace(from, to);
 }
 
-function installReflections() {
-  let chunk = ShaderChunk.envmap_physical_pars_fragment;
+/** @param {boolean} guarded Limit the hooks to scenes with the probe grid, which only High adds. */
+function installReflections(guarded) {
+  const original = ShaderChunk.envmap_physical_pars_fragment;
+  let chunk = original;
   chunk = swap(chunk, "vec3 getIBLIrradiance( const in vec3 normal ) {", /* glsl */ `
   uniform vec4 arenaBoxMin, arenaBoxMax, arenaDiffuseR, arenaDiffuseG, arenaDiffuseB;
   uniform vec3 arenaBoxEye;
@@ -55,7 +58,8 @@ function installReflections() {
       }`);
   chunk = swap(chunk, "reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );",
     "reflectVec = arenaReflection( transformDirectionByInverseViewMatrix( reflectVec, viewMatrix ), roughness );");
-  ShaderChunk.envmap_physical_pars_fragment = chunk;
+  ShaderChunk.envmap_physical_pars_fragment = guarded
+    ? `#if NUM_LIGHT_PROBE_GRIDS > 0\n${chunk}\n#else\n${original}\n#endif` : chunk;
   const { boxMin, boxMax, boxEye, diffuse } = reflectionUniforms;
   for (const key of ["standard", "physical", "lambert", "phong"]) {
     Object.assign(ShaderLib[key].uniforms, {
@@ -105,6 +109,6 @@ export function installLightingShaders() {
   const { reflections, probes } = getDebugParams();
   if (installed || !(reflections || probes)) return;
   installed = true;
-  if (reflections) installReflections();
+  if (reflections) installReflections(probes);
   if (probes) installProbes();
 }

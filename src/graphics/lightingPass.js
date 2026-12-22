@@ -325,6 +325,7 @@ export class ArenaLightingPass extends Pass {
   render(renderer, writeBuffer, readBuffer) {
     const on = activeLighting();
     this.needsSwap = false;
+    showPaintedBeams(!on.haze);
     if (!on.haze && !on.gloss) return;
     // Each earlier full-screen pass swaps the pair. Scene depth stays in the
     // buffer that the arena was drawn into.
@@ -337,7 +338,6 @@ export class ArenaLightingPass extends Pass {
     if (!drawn.depthTexture) return;
 
     readArenaLights();
-    showPaintedBeams(!on.haze);
     this.select(on);
     const { camera, march, depth } = this;
     const u = march.uniforms;

@@ -11,6 +11,7 @@ import { installLightingShaders, reflectionUniforms } from "../../src/graphics/l
 import { PROBE_COUNT, PROBE_VALUES, PROBE_VOLUMES, ProbeField } from "../../src/graphics/probeField.js";
 import { createComposer } from "../../src/scene.js";
 import { syncHighAO } from "../../src/highAmbientOcclusion.js";
+import { settingsStore } from "../../src/stores/settingsStore.js";
 import { getDebugParams } from "../../src/utils/debugParams.js";
 import { setSessionQualityTier } from "../../src/utils/qualityMode.js";
 import { QUALITY_KNOBS } from "../../src/utils/qualityTiers.js";
@@ -47,7 +48,7 @@ async function install(id, scene = new THREE.Scene()) {
   return scene;
 }
 
-it("changes nothing without a flag", async () => {
+it("changes nothing when turned off", async () => {
   setup();
   const scene = await install("rooftop");
   expect(lightingPass()).toBeUndefined();
@@ -105,6 +106,9 @@ it("clears every arena value on unload", async () => {
   Object.assign(dbg, { volumetrics: true, reflections: true });
   await install("backrooms");
   expect(activeLighting()).toEqual({ haze: true, gloss: true });
+  settingsStore.setState({ fxPassEnabled: false });
+  expect(activeLighting()).toEqual({ haze: false, gloss: false });
+  settingsStore.setState({ fxPassEnabled: true });
   aimReflections("backrooms", 3);
   expect(reflectionUniforms.boxMin.w).toBe(1);
   expect(reflectionUniforms.diffuse.red.w).toBeGreaterThan(0);
@@ -113,6 +117,22 @@ it("clears every arena value on unload", async () => {
   expect(activeLighting()).toEqual({ haze: false, gloss: false });
   expect(reflectionUniforms.boxMin.w).toBe(0);
   expect(reflectionUniforms.diffuse.red.w).toBe(0);
+});
+
+it("brings back the painted beams when Post-FX goes off", async () => {
+  dbg.volumetrics = true;
+  setup();
+  const beam = new THREE.Mesh();
+  beam.name = "classicSpotBeam_0";
+  await install("classicRecord", new THREE.Scene().add(beam));
+  beam.layers.disableAll();
+  settingsStore.setState({ fxPassEnabled: false });
+  try {
+    lightingPass().render({}, composer.writeBuffer, composer.readBuffer);
+    expect(beam.layers.test(new THREE.Layers())).toBe(true);
+  } finally {
+    settingsStore.setState({ fxPassEnabled: true });
+  }
 });
 
 it("follows narrow lamps as they dim and leaves wide floodlights out", async () => {
@@ -175,11 +195,55 @@ it("ignores missing and hidden carts", () => {
   expect(lights[0]).toMatchObject({ x: 1, z: 2, g: 0 });
 });
 
+it("captures the arena for reflections on High and Ultra only", () => {
+  dbg.reflections = true;
+  for (const [tier, wanted] of [["low", false], ["medium", false], ["high-lite", false], ["high", true], ["ultra", true]]) {
+    setSessionQualityTier(tier);
+    expect(Boolean(reflectionCapture("backrooms")), tier).toBe(wanted);
+  }
+});
+
+it("downloads light probes when a match first reaches High", async () => {
+  dbg.probes = true;
+  setSessionQualityTier("medium");
+  const file = readFileSync("src/graphics/probes/backrooms.bin");
+  const fetch = vi.fn(async () => ({ ok: true, arrayBuffer: async () => file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) }));
+  vi.stubGlobal("fetch", fetch);
+  try {
+    const scene = await install("backrooms");
+    level.update(0);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(scene.children).toHaveLength(0);
+
+    level.applyQualityTier(QUALITY_KNOBS.high);
+    // The light joins at once, so shaders do not compile twice.
+    expect(scene.children).toHaveLength(1);
+    const { data } = scene.children[0].texture.image;
+    expect(data.every(value => value === 0)).toBe(true);
+    await vi.waitFor(() => expect(data.some(value => value !== 0)).toBe(true));
+
+    level.applyQualityTier(QUALITY_KNOBS["high-lite"]);
+    expect(scene.children).toHaveLength(0);
+    level.applyQualityTier(QUALITY_KNOBS.ultra);
+    expect(scene.children).toHaveLength(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    level.dispose();
+    level = null;
+    expect(scene.children).toHaveLength(0);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 // Runs last: the patch stays in place for the rest of this file.
 it("still finds its place in Three's shaders", () => {
   Object.assign(dbg, { reflections: true, probes: true });
   installLightingShaders();
-  expect(THREE.ShaderChunk.envmap_physical_pars_fragment).toContain("arenaReflection( transformDirection");
+  const environment = THREE.ShaderChunk.envmap_physical_pars_fragment;
+  expect(environment).toContain("arenaReflection( transformDirection");
+  // Without the probe grid, tiers below High compile Three's own code.
+  expect(environment.startsWith("#if NUM_LIGHT_PROBE_GRIDS > 0\n")).toBe(true);
+  expect(environment.endsWith(`\n#else\n${chunks.envmap_physical_pars_fragment}\n#endif`)).toBe(true);
   expect(THREE.ShaderChunk.lights_fragment_begin).toContain("! defined( USE_LIGHTMAP )");
   expect(THREE.ShaderChunk.lights_fragment_begin).toContain("RE_IndirectSpecular");
   expect(THREE.ShaderLib.physical.uniforms.arenaBoxMin.value).toBe(reflectionUniforms.boxMin);

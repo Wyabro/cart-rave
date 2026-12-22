@@ -79,7 +79,6 @@ export class ProbeField {
     this.live = new Float32Array(CELLS * PROBE_VALUES);
     this.lit = new Uint8Array(CELLS);
     if (baked) this.setBaked(baked, volume.gain);
-    for (let cell = 0; cell < CELLS; cell += 1) this.write(cell);
   }
 
   /** @param {Float32Array} baked @param {number} gain */
@@ -97,7 +96,9 @@ export class ProbeField {
       for (let i = 0; i < PROBE_VALUES; i += 1) {
         this.base[cell * PROBE_VALUES + i] = (baked[cell * PROBE_VALUES + i] - centre[i]) * amount;
       }
+      this.write(cell);
     }
+    this.light.texture.needsUpdate = true;
   }
 
   /** Packs one probe into the texture, repeating the end slices as padding. @param {number} cell */

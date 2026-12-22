@@ -66,6 +66,7 @@ import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { getDebugParams } from "../utils/debugParams.js";
 import { arenaLighting } from "./lightingTsl.js";
+import { supportsArenaLighting } from "../graphics/arenaLighting.js";
 import * as cartRaveTsl from "./cartRaveTsl.js";
 import * as cartRaveUltraFx from "./cartRaveUltraFx.js";
 import * as storeroomsNightShiftTsl from "./storeroomsNightShiftTsl.js";
@@ -481,7 +482,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   if (opts.temporalAA) scenePass.getTexture("velocity").format = THREE.RGFormat;
   // Haze and floor reflections go in before the temporal resolve, so it settles their edges too.
   const lightingFlags = getDebugParams();
-  const lightingNode = lightingFlags.volumetrics || lightingFlags.reflections
+  const lightingNode = supportsArenaLighting() && (lightingFlags.volumetrics || lightingFlags.reflections)
     ? arenaLighting(scenePass.getTextureNode("depth"), beauty, camera) : null;
   const temporalInput = lightingNode && opts.temporalAA ? convertToTexture(lightingNode.over(beauty)) : beauty;
   const temporal = opts.temporalAA

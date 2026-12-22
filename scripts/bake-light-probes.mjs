@@ -101,7 +101,7 @@ async function run(arena) {
       }
     }, arena);
     const url = new URL(base);
-    url.search = new URLSearchParams({ level: arena, preset: "high", renderer: "webgl", diag: "1", analytics: "off", room: "solo", t: "4000" });
+    url.search = new URLSearchParams({ level: arena, preset: "high", renderer: "webgl", diag: "1", analytics: "off", room: "solo", t: "4000", lighting: "0" });
     await page.goto(url.href, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__cartRavePerf?.scene && window.__ccDiag?.captureBundle({ scenario: "bake" }).phase === "running",
       undefined, { polling: 1000 });

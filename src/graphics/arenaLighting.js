@@ -1,12 +1,13 @@
 /**
- * Arena lighting previews: volumetric light, reflections and light probes.
+ * Arena lighting: volumetric light, reflections and light probes.
  *
  * Owns the per-arena values and finds the live lights. The WebGL pass
  * (lightingPass.js) and the WebGPU nodes (webgpu/lightingTsl.js) read the same
  * state, so both renderers show the same haze and reflections.
- * Every feature is off unless its URL flag is present. High and Ultra only.
+ * High and Ultra only. Lower tiers load, draw and compile none of it.
  */
 import * as THREE from "three";
+import { settingsStore } from "../stores/settingsStore.js";
 import { getDebugParams } from "../utils/debugParams.js";
 import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
 import { reflectionUniforms } from "./lightingShaders.js";
@@ -90,7 +91,7 @@ const ROOM_DIFFUSE = [
   [0.153, 1.064, 1.002, 1.979],
 ];
 
-/** Baked files load as separate assets, only when probes are on. */
+/** Baked files load as separate assets, only once a match reaches High. */
 const PROBE_FILES = /** @type {Record<string, () => Promise<{ default: string }>>} */ (
   import.meta.glob("./probes/*.bin", { query: "?url&no-inline" })
 );
@@ -127,12 +128,13 @@ export const lighting = {
 };
 
 /**
- * The haze and reflection features that should draw this frame.
+ * The haze and reflection features that should draw this frame. The player's
+ * Post-FX switch stops both, from either menu and on either renderer.
  * @returns {{ haze: boolean, gloss: boolean }}
  */
 export function activeLighting() {
   const dbg = getDebugParams();
-  const allowed = supportsArenaLighting() && !dbg.postmin && !dbg.ablate.has("all");
+  const allowed = supportsArenaLighting() && settingsStore.getState().fxPassEnabled && !dbg.postmin && !dbg.ablate.has("all");
   return {
     haze: Boolean(allowed && dbg.volumetrics && lighting.haze && !dbg.ablate.has("volumetrics")),
     gloss: Boolean(allowed && dbg.reflections && lighting.gloss.length && !dbg.ablate.has("reflections")),
@@ -140,11 +142,11 @@ export function activeLighting() {
 }
 
 /**
- * Arena capture settings for the reflection preview. Null keeps the original environment.
+ * Arena capture settings for reflections. Null below High keeps the original environment.
  * @param {string | null | undefined} id
  */
 export function reflectionCapture(id) {
-  return getDebugParams().reflections && id ? ARENA_LIGHTING[id]?.capture ?? null : null;
+  return id && getDebugParams().reflections && supportsArenaLighting() ? ARENA_LIGHTING[id]?.capture ?? null : null;
 }
 
 /** Points reflections at the loaded arena, or clears them. @param {string | null} id @param {number} [probeHeight] */
@@ -211,12 +213,25 @@ export function movingLights(scene, volume, getCarts) {
 async function installProbes(id, scene, level, getCarts) {
   const volume = PROBE_VOLUMES[id];
   if (!volume) return;
-  const field = new ProbeField(volume, await loadProbes(id));
-  const setTier = (/** @type {any} */ knobs) => {
-    if (supportsArenaLighting(knobs)) scene.add(field.light);
-    else field.light.removeFromParent();
+  /** @type {ProbeField | null} */
+  let field = null;
+  let disposed = false;
+  const setTier = async (/** @type {any} */ knobs) => {
+    if (!supportsArenaLighting(knobs)) {
+      field?.light.removeFromParent();
+      return;
+    }
+    if (field) {
+      scene.add(field.light);
+      return;
+    }
+    // Add the light before its file arrives, so shaders compile once.
+    const fresh = field = new ProbeField(volume, null);
+    scene.add(fresh.light);
+    const baked = await loadProbes(id);
+    if (baked && !disposed) fresh.setBaked(baked, volume.gain);
   };
-  setTier(getQualityKnobs());
+  await setTier(getQualityKnobs());
   const { applyQualityTier, update, dispose } = level;
   level.applyQualityTier = (/** @type {any} */ knobs) => {
     applyQualityTier?.call(level, knobs);
@@ -227,13 +242,14 @@ async function installProbes(id, scene, level, getCarts) {
     update?.call(level, now, ...rest);
     // Thirty updates a second is smooth for soft light.
     const clock = performance.now();
-    if (!field.light.parent || clock < next) return;
+    if (!field?.light.parent || clock < next) return;
     next = clock + 32;
     field.setMovingLights(movingLights(scene, volume, getCarts));
   };
   level.dispose = () => {
-    field.light.removeFromParent();
-    field.light.dispose();
+    disposed = true;
+    field?.light.removeFromParent();
+    field?.light.dispose();
     dispose.call(level);
   };
 }

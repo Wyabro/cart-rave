@@ -378,6 +378,9 @@ function sceneUsesModuleEnvironment(scene) {
   return env === roomEnvTexture || (arenaEnvTarget !== null && env === arenaEnvTarget.texture);
 }
 
+/** The arena last offered a capture, and the settings used if it got one. @type {{ level: string | null, cfg: any }} */
+const arenaCapture = { level: null, cfg: null };
+
 /**
  * Restores the RoomEnvironment probe and frees the arena capture. Call right after a
  * level is disposed, before the next level saves `scene.environment` for its own restore.
@@ -387,6 +390,7 @@ function sceneUsesModuleEnvironment(scene) {
 export function releaseArenaEnvironment(scene) {
   if (!scene || !roomEnvTexture) return;
   webgpuBackendModule?.setArenaEnvironment(scene, null);
+  arenaCapture.level = arenaCapture.cfg = null;
   if (sceneUsesModuleEnvironment(scene)) {
     scene.environment = roomEnvTexture;
     scene.environmentIntensity = environmentIntensity;
@@ -428,6 +432,8 @@ export function captureArenaEnvironment(renderer, scene, levelId) {
     arenaEnvTarget.dispose();
     arenaEnvTarget = null;
   }
+  arenaCapture.level = levelId ?? null;
+  arenaCapture.cfg = null;
   if (!wanted || !cfg) return false;
 
   const generator = isWebGpuRenderer(renderer) && webgpuBackendModule
@@ -449,11 +455,23 @@ export function captureArenaEnvironment(renderer, scene, levelId) {
   if (!arenaEnvTarget) return false;
   scene.environment = arenaEnvTarget.texture;
   scene.environmentIntensity = cfg.intensity;
+  arenaCapture.cfg = cfg;
   if (reflectionCapture(levelId) === cfg) {
     aimReflections(levelId, cfg.probeHeight);
     if (isWebGpuRenderer(renderer)) webgpuBackendModule?.setArenaEnvironment(scene, arenaEnvTarget.texture, cfg.intensity);
   }
   return true;
+}
+
+/**
+ * Adds or drops the High and Ultra reflection capture after a live tier change.
+ * Does nothing until the arena's own warm-up has made its first capture.
+ * @param {THREE.WebGLRenderer} renderer @param {THREE.Scene} scene
+ */
+export function syncArenaCapture(renderer, scene) {
+  const { level, cfg } = arenaCapture;
+  if (!level || CONFIG.postFx.arenaEnvironment?.[level] || reflectionCapture(level) === cfg) return;
+  captureArenaEnvironment(renderer, scene, level);
 }
 
 // === SCENE FOG (FogExp2) ===

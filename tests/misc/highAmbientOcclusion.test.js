@@ -30,7 +30,7 @@ function setup() {
 }
 
 it("keeps the opted-out WebGL path free of AO and depth textures", () => {
-  dbg.ao = false;
+  Object.assign(dbg, { ao: false, volumetrics: false, reflections: false });
   const composer = setup();
   expect(composer.passes.some(p => p.ao)).toBe(false);
   expect(composer.readBuffer.depthTexture).toBeNull();

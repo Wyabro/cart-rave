@@ -28,10 +28,10 @@
  *   ?t=<ms>                               — pin per-frame level animation to an exact
  *                                           timestamp so captures are reproducible
  *                                           (SHOOT-ANIM-1). Absent = free-run on real time.
- *   ?volumetrics=1                        — haze and light shafts preview (High and Ultra)
- *   ?reflections=1                        — arena captures and floor reflections preview
- *   ?probes=1                             — moving objects sample local bounce light
- *   ?lighting=1                           — all three; add e.g. &probes=0 to leave one out
+ *   ?volumetrics=0                        — no haze or light shafts (default on, High and Ultra)
+ *   ?reflections=0                        — no arena captures or floor reflections (default on)
+ *   ?probes=0                             — no local bounce light on moving objects (default on)
+ *   ?lighting=0                           — none of the three; add e.g. &probes=1 to keep one
  *   ?perfPump                             — existing (utils/perfPump.js)
  *   ?blackmon=1                           — live black-frame flicker monitor (VFX-1, real HW)
  *   ?floor=og|v2                              — Classic vinyl floor (default og = jam matte
@@ -88,9 +88,9 @@
  * @property {boolean} bakedGI Allow baked deck lighting on High and Ultra.
  * @property {boolean} sundialGI Allow Sundial Station deck lightmap.
  * @property {boolean} nightGI Allow Night Shift deck lightmap.
- * @property {boolean} volumetrics Opt-in haze and light shafts.
- * @property {boolean} reflections Opt-in arena captures and floor reflections.
- * @property {boolean} probes Opt-in light probes.
+ * @property {boolean} volumetrics Allow haze and light shafts on High and Ultra.
+ * @property {boolean} reflections Allow arena captures and floor reflections on High and Ultra.
+ * @property {boolean} probes Allow light probes on High and Ultra.
  * @property {boolean|null} nightGrade Tier override (0 original, 1 approved). Night Shift color preview (?nightGrade=1).
  * @property {boolean} directionalShadows Allow directional shadows on supported tiers unless disabled with ?shadows=0.
  * @property {"auto" | "display" | "hdr"} bloomPipe Arena default or explicit comparison
@@ -272,15 +272,15 @@ function parseDebugParams(search) {
   /** @type {"auto" | "agx" | "aces"} */
   const tonemap = tonemapRaw === "agx" || tonemapRaw === "aces" ? tonemapRaw : "auto";
 
-  // The arena lighting previews share one switch. A flag of its own wins over it.
-  const lightingPreview = (/** @type {string} */ key) => (params.get(key) ?? params.get("lighting")) === "1";
+  // The arena lighting features share one switch. A flag of its own wins over it.
+  const arenaLighting = (/** @type {string} */ key) => gradeOverride(key) ?? gradeOverride("lighting") ?? true;
 
   return {
     ablate,
     postmin,
-    volumetrics: lightingPreview("volumetrics"),
-    reflections: lightingPreview("reflections"),
-    probes: lightingPreview("probes"),
+    volumetrics: arenaLighting("volumetrics"),
+    reflections: arenaLighting("reflections"),
+    probes: arenaLighting("probes"),
     freeze: freeze || Boolean(cam),
     cam,
     level,
