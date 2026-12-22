@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-22T01:34:57.471Z",
-    "commit": "353f1552"
+    "at": "2026-12-22T02:31:08.601Z",
+    "commit": "1d8dd5f8"
   },
-  "source_digest": "497ea7a0",
+  "source_digest": "455bc73a",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1029,7 +1029,7 @@
       "physics-simulation": "Host-authoritative — clients predict with the same world; the host owns NPCs + remote inputs. castRay exclude takes the object not .handle (sites: cartOrchestration.js, camera.js). Do not move collision logic server-side. Bot logic edits live here (no bots module).",
       "arenas-levels": "Change level swaps only through the LevelManagerDeps contract; add levels to LEVEL_IMPORTERS (not a barrel import). Arena content is data in arenaCatalog.js.",
       "rendering-and-postfx": "Preserve composer pass order (OutputPass before Arcade; toneMapping depends on it). Bloom's position varies by ?bloompipe — after OutputPass on the default display pipe, before it under hdr. Low-tier composerBypass skips the stack and tone-maps on the renderer. Ablate + shoot/blackframes before large postFX changes. The look is governed by docs/reference/art-direction.md — per-arena exposure/bloom budgets, no global 'keep it dark' number; screen filters are Storerooms-only.",
-      "state-stores": "Treat a gameStore field's meaning as a public contract — its 5 subscribers (all keyed off roundPhase; the diagnostics one is ?diag-gated and CHUNK-DEFER-1-loaded) are the blast radius, and more modules poll getState() on top. Import round-state commands from stores/gameStore.js only (STORE-1 closed).",
+      "state-stores": "Treat a gameStore field's meaning as a public contract — its 6 subscribers (analytics, announcer, directives, Blue Light, Checkout Rush, and ?diag-gated gameplayDiagnostics) are locked by tests/stores/gameStoreSubscribers.test.js alongside RoundPhase literals, state keys, and reference-identity invariants; many more modules poll getState(). Import round-state commands from stores/gameStore.js only (STORE-1 closed).",
       "audio-music-announcer": "No loudnorm on loops; respect the per-bus loudness targets. Announcer voice assets are data-driven drop-ins. SD music low-pass is shared-Howler-bus surgery.",
       "ui-hud-menu": "index.html is canonical menu markup — never recreate cart-rave-menu.html. hud.js countdown display is presentational; gameplay unlock is gated on phase, not the banner.",
       "input-camera": "No lerp/slerp camera smoothing. Keyboard axis easing must match the analog stick deflection simulation.js reads.",
@@ -1691,15 +1691,15 @@
       },
       {
         "system": "boot-and-orchestration",
-        "why": "STILL FRAGILE (updated SEAM-GUARD-1 `27e10ed8`). The old main.js-closure hazard is gone — MAIN-1 carved it (closed 08-04) and BUNDLE-1 Lever B cut main.js 2,582 → ~1,275 lines, with domain bodies now in src/orchestration/. Those bodies reach the spine through LATE-BOUND slots. FIX-BOOST (`39939e0`) was a hoisted function turned into a `let` stub that `createCartOrchestration` assigns AFTER `HUD.init` — HUD now gets `getLocalCart: () => localCartForConnId()`, which is the required idiom; a by-value capture of the stub still fails silently (boost meter never shows). Hand consumers a wrapper (`() => fn()`), never the binding. Second seam, from BUNDLE-1 Levers C–E: gameBoot / menuPlayEntry / levelOrchestration / netcode+cartOrchestration are behind dynamic imports, so a missing bundle key is a silent no-op inside a lazily-loaded path. The 12 deferred netcode keys plus the full CB-SEAM-1 table (including renamed/composed adapter bodies) are asserted by tests/netcode/netcodeDeferredCallbacks.test.js, and `gameTeardownHooks` parity with `gameBoot.js` (plus DEV missing/unknown key rejection and zero-import guard) is now gated by `GAME_TEARDOWN_HOOK_KEYS` + tests/orchestration/gameTeardownHooks.test.js; other lazily-loaded bundle keys outside those tables are not."
+        "why": "LATE-BOUND & LAZY-BUNDLE SEAMS ARE NOW GATED (SEAM-GUARD-1 `27e10ed8`, BUNDLE-KEY-1 `075170af`, LATE-BIND-1 `353f1552`/`4275236e`). The old main.js-closure hazard is gone — MAIN-1 carved it (closed 08-04) and BUNDLE-1 Lever B cut main.js 2,582 → ~1,275 lines, with domain bodies now in src/orchestration/. Those bodies reach the spine through LATE-BOUND slots (`gameRefs.*` and wrapper lambdas `() => fn()`): FIX-BOOST (`39939e0`) showed a by-value capture of a `let` stub fails silently, and tests/orchestration/lateBindWrappers.test.js now AST-audits wrappers and catches stale/early-call captures. Second seam, from BUNDLE-1 Levers C–E: gameBoot / menuPlayEntry / levelOrchestration / netcode+cartOrchestration are behind dynamic imports; tests/orchestration/bundleKeyContracts.test.js now asserts bidirectional key parity across those orchestration bundles, tests/netcode/netcodeDeferredCallbacks.test.js gates the 12 deferred netcode keys + full CB-SEAM-1 table, and tests/orchestration/gameTeardownHooks.test.js gates `gameTeardownHooks` parity + zero-import isolation. Keep passing wrappers (`() => fn()`), never raw late-bound bindings."
       },
       {
         "system": "rendering-and-postfx",
-        "why": "The composer pass ORDER is load-bearing (toneMapping no-ops without OutputPass; envMapIntensity no-ops against scene.environment — use scene.environmentIntensity). Low-tier `composerBypass` skips the whole stack and tone-maps on the renderer, so a pass-order edit does not affect that path. Ablate + shoot/blackframes before postFX rewrites."
+        "why": "The composer pass ORDER is load-bearing (toneMapping no-ops without OutputPass; envMapIntensity no-ops against scene.environment — use scene.environmentIntensity). Low-tier `composerBypass` skips the whole stack and tone-maps on the renderer, so a pass-order edit does not affect that path. COMPOSER-ORDER-1 (`9e784b57`) now pins pass order and Low `composerBypass` in tests/effects/composerOrder.test.js. Ablate + shoot/blackframes before postFX rewrites."
       },
       {
         "system": "state-stores",
-        "why": "A gameStore field's meaning is depended on by 5 subscribers with no syntactic link, all keyed off roundPhase — changing it silently changes announcer/directive/analytics/zone behavior. The diagnostics subscriber is ?diag-gated (and CHUNK-DEFER-1 loads gameplayDiagnostics only under ?diag), so fewer are live in an ordinary session; many more modules poll getState(), which widens the blast radius of a rename."
+        "why": "A gameStore field's meaning is depended on by 6 subscribers (analytics, announcer, directives, Blue Light, Checkout Rush, and ?diag-gated gameplayDiagnostics) with no compile-time link, all keyed off roundPhase — changing it silently changes round/mode behavior, and many more modules poll getState(). tests/stores/gameStoreSubscribers.test.js now locks the live subscriber inventory, RoundPhase string literals, state field keys, atomic reset, and reference-identity invariants."
       }
     ],
     "past_agent_mistakes": [
