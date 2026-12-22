@@ -475,3 +475,10 @@ The pool calculates the spark direction basis once per hit. Smoke drag and spark
 
 Build index-C2sJulAo passed QA (3,928 tests). The pool test covers rooftop and non-rooftop layouts with six contacts competing for four slots, particle expiry and reduced-motion reset.
 Codex self-review confirmed 12 controlled contacts across six arenas on High WebGL and Ultra WebGPU. Each full hit showed 18 sparks, 5 smoke puffs and 6 chips at 150 ms with no browser errors. Diagnostic captures trigger strike beside a cart with a fixed camera, independent of physics. Seven-second High Solo drives passed on Last Checkout (run-V2XyPs) and Cart Rave (run-JljNbM). Independent review, Wyatt approval and long-match performance remain open.
+
+### Default contact particles
+
+GFX-33. The six approved collision effects use the current High or Ultra tier at impact. Lower tiers retain their previous visuals. Use impactParticles=0 to compare. The existing Night Shift air trial remains optional. No simulation or scoring changes.
+
+The three contact emitters share one world transform per impact. Smoke texture generation restricts 64 gradient fills to their 56 by 56 bounds instead of the full 128 by 128 canvas. Chrome readback differed by one RGB level at one pixel with unchanged alpha. The same seeded 12-hit test as above matched all three particle attribute buffers over 48 steps against 369669fb. No sustained FPS gain measured.
+Codex self-review of index-D59G10nR. Build and QA passed with 3,929 tests. Controlled strikes without particle switches passed in all six arenas on High WebGL and Ultra WebGPU (dh.log). Medium and explicit off retained the basic spray on Sundial. Seven-second High Storerooms drive run-b5anEH passed. Independent review and sustained full-room checks remain open.

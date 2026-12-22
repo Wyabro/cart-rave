@@ -14,7 +14,8 @@ function material(smoke, shard = false) {
       g.addColorStop(0, "rgba(255,255,255,.19)");
       g.addColorStop(1, "rgba(255,255,255,0)");
       c.fillStyle = g;
-      c.fillRect(0, 0, 128, 128);
+      // Outside the gradient radius the source is fully transparent.
+      c.fillRect(x - 28, y - 28, 56, 56);
     }
   } else {
     c.fillStyle = "white";
@@ -38,7 +39,7 @@ function material(smoke, shard = false) {
   });
 }
 
-export function createContactPool(scene, GpuRenderer, rooftop = false, preview = false) {
+export function createContactPool(scene, GpuRenderer, rooftop = false, detailedContacts = false) {
   const batch = GpuRenderer ? new GpuRenderer() : new BatchedRenderer();
   batch.name = "cartContactFx";
   scene.add(batch);
@@ -186,11 +187,18 @@ export function createContactPool(scene, GpuRenderer, rooftop = false, preview =
   const wheels = [...tires, ...drops];
   // Keep collision fragments separate from the KO slots, but batch both
   // with the existing materials. No emitter allocation on the hit path.
-  const extras = preview ? hits.map(() => [make("puff"), make("chips")]) : [];
+  const extras = detailedContacts ? hits.map(() => [make("puff"), make("chips")]) : [];
   const impacts = [...hits, ...bursts, ...extras.flat()];
   const all = [...impacts, ...wheels];
   let burstIndex = 0;
   let cursor = 0, remaining = 0;
+  function launch({ slot }, count, strength, angle, floor, hot) {
+    slot.hot = hot;
+    slot.strength = strength;
+    slot.angle = angle;
+    slot.count.value = count;
+    slot.floor = floor == null ? null : floor + .08;
+  }
   function reset() {
     for (const { system, slot } of all) {
       system.stop();
@@ -202,10 +210,10 @@ export function createContactPool(scene, GpuRenderer, rooftop = false, preview =
   return {
     scene,
     rooftop,
-    preview,
+    detailedContacts,
     warm() {
       this.eliminate(new THREE.Vector3(0, -500, 0), 0xffffff);
-      this.hit(0, -500, 0, 0, 1, preview);
+      this.hit(0, -500, 0, 0, 1, detailedContacts);
       this.tire(0, new THREE.Vector3(0, -500, 0), 90);
       batch.update(1 / 60);
       batch.update(1 / 60);
@@ -215,27 +223,29 @@ export function createContactPool(scene, GpuRenderer, rooftop = false, preview =
     hit(x, y, z, angle, strength, detailed = false) {
       const index = cursor++ % hits.length;
       const floor = wheelSurfaceY(x, z);
-      const hot = detailed && preview;
+      const hot = detailed && detailedContacts;
       // Reserve some of the original 29 particles for smoke and metal chips.
       const total = Math.round(29 * strength);
       const smokeCount = hot ? Math.round(5 * strength) : 0;
       const chipCount = hot ? Math.round(6 * strength) : 0;
       hits[index].slot.sin = Math.sin(angle);
       hits[index].slot.cos = Math.cos(angle);
-      launch(hits[index], total - smokeCount - chipCount);
+      const sparks = hits[index];
+      launch(sparks, total - smokeCount - chipCount, strength, angle, floor, hot);
+      sparks.system.emitter.position.set(x, y, z);
+      sparks.system.emitter.updateMatrixWorld(true);
+      sparks.system.restart();
       if (hot) {
-        launch(extras[index][0], smokeCount);
-        launch(extras[index][1], chipCount);
-      }
-      function launch({ slot, system }, count) {
-        slot.hot = hot;
-        slot.strength = strength;
-        slot.angle = angle;
-        slot.count.value = count;
-        slot.floor = floor == null ? null : floor + .08;
-        system.emitter.position.set(x, y, z);
-        system.emitter.updateMatrixWorld(true);
-        system.restart();
+        // All three bursts originate at the same world transform.
+        for (let i = 0; i < 2; i++) {
+          const extra = extras[index][i];
+          launch(extra, i === 0 ? smokeCount : chipCount, strength, angle, floor, hot);
+          const emitter = extra.system.emitter;
+          emitter.position.copy(sparks.system.emitter.position);
+          emitter.matrix.copy(sparks.system.emitter.matrix);
+          emitter.matrixWorld.copy(sparks.system.emitter.matrixWorld);
+          extra.system.restart();
+        }
       }
       remaining = 1.1;
     },

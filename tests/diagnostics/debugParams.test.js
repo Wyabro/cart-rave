@@ -336,3 +336,8 @@ it("allows Ultra TAA by default even without a URL preset and keeps opt-outs", a
   expect((await load("")).getDebugParams().nightParticles).toBe(false);
   expect((await load("?nightParticles=1")).getDebugParams().nightParticles).toBe(true);
 });
+
+it("defaults collision particles on independently of the Night Shift air trial", async () => {
+  expect((await load("")).getDebugParams()).toMatchObject({impactParticles: true, nightParticles: false});
+  expect((await load("?impactParticles=0")).getDebugParams().impactParticles).toBe(false);
+});

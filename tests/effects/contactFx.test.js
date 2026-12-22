@@ -12,6 +12,7 @@ const step = (reduced = false) => stepContactFx(1 / 30, reduced);
 let batch;
 
 beforeEach(async () => {
+  vi.spyOn(debug, "getDebugParams").mockReturnValue({ impactParticles: false });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
     beginPath() {}, moveTo() {}, lineTo() {}, fill() {}, fillRect() {},
     createRadialGradient: () => ({ addColorStop() {} }),
