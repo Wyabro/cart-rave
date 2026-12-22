@@ -270,17 +270,17 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 ## G · Camera and graphics review
 
-**GFX-5 Cart Rave.** Compare the current look with `raveGrade=1` on High and Ultra. Turn across the neon rings. Check the black floor, center opening, reflections and team colors.
+**GFX-5 Cart Rave.** Compare the new default with `raveGrade=0` on High and Ultra. Turn across the neon rings. Check the black floor, center opening, reflections and team colors.
 
-**GFX-5 The Storerooms.** Compare the original view with `storeroomsGrade=1` on High and Ultra. Check dark shelf detail, floor openings and cart colors under fluorescent lights. Watch the VHS tracking band while turning.
+**GFX-5 The Storerooms.** Compare the new default with `storeroomsGrade=0` on High and Ultra. Check dark shelf detail, floor openings and cart colors under fluorescent lights. Watch the VHS tracking band while turning.
 
-**GFX-5 The Last Checkout.** Compare the existing grade with `checkoutGrade=1` on High and Ultra. Check the belt stripes, reflections, platform edge and sky.
+**GFX-5 The Last Checkout.** Compare the new default with `checkoutGrade=0` on High and Ultra. Check the belt stripes, reflections, platform edge and sky.
 
-**GFX-5 Red Rock Rim.** Compare the current grade with `redRockGrade=1` on High and Ultra. Check sunlit sandstone, the shaded canyon walls, tire tracks and the sky.
+**GFX-5 Red Rock Rim.** Compare the new default with `redRockGrade=0` on High and Ultra. Check sunlit sandstone, the shaded canyon walls, tire tracks and the sky.
 
-**GFX-5 Sundial Station.** Compare the default view with `sundialGrade=1` on High and Ultra. Face the sun and turn away. Check the yellow rim, cart colors and shadow detail.
+**GFX-5 Sundial Station.** Compare the new default with `sundialGrade=0` on High and Ultra. Face the sun and turn away. Check the yellow rim, cart colors and shadow detail.
 
-**GFX-5 Night Shift.** Compare the default view with `nightGrade=1` on High and Ultra. Check the roof edge, wet reflections, boost arrows and cart colors.
+**GFX-5 Night Shift.** Compare the new default with `nightGrade=0` on High and Ultra. Check the roof edge, wet reflections, boost arrows and cart colors.
 
 **GFX-4B ambient occlusion.** On WebGL High with Post FX on, compare the default view with `ao=0` on the same route. Check narrow gaps at the wheel mounts and shelf bases. Look for dark outlines, shimmer in motion and changes to bright signs. Switch Post FX off and back on.
 

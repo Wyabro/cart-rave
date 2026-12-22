@@ -87,7 +87,7 @@ describe("CINE-01 driving camera looks", () => {
         ["classicRecord", 0.4578, 0.3914, [0.17, 0.044, 0.03, 1.09]],
         ["zanzibar", 0.528, 0.24, null],
       ]) {
-        applyArcadeColorGrade(parts.arcadePass, id);
+        applyArcadeColorGrade(parts.arcadePass, id, "medium");
         setBloomPipeline(parts, "hdr", { levelId: id });
         expect(resolveArenaExposure(id)).toBe(exposure);
         expect(parts.bloomPass.strength).toBeCloseTo(bloom * scale, 6);
@@ -95,6 +95,15 @@ describe("CINE-01 driving camera looks", () => {
         expect(u.uGradeShadows.value.length() > 0).toBe(Boolean(curve));
         expect(u.uGradeTintEnabled.value).toBe(curve ? 1 : 0);
         expect(u.uGradeTintDelta.value.length() > 0).toBe(Boolean(curve));
+      }
+      for (const [id, original, approved] of [
+        ["rooftop", 0, 0.64], ["zanzibar", 0, 0.58], ["backrooms", 0, 0.5],
+        ["classicRecord", 0.68, 0.9], ["lastCheckout", 0.82, 0.72], ["slickrockDivide", 0.86, 0.76],
+      ]) {
+        for (const tier of ["high", "medium", "ultra", "high-lite", "low"]) {
+          applyArcadeColorGrade(parts.arcadePass, id, tier);
+          expect(u.uGradeCurve.value.x).toBeCloseTo(["high", "ultra"].includes(tier) ? approved : original);
+        }
       }
       params.storeroomsGrade = true;
       applyArcadeColorGrade(parts.arcadePass, "backrooms");
@@ -111,12 +120,14 @@ describe("CINE-01 driving camera looks", () => {
       applyArcadeColorGrade(parts.arcadePass, "slickrockDivide");
       checkCurve([0.19, 0.024, 0.004, 1.065]);
       checkTint([-0.035, 0.012, 0.063], [0.058, 0.006, -0.025]);
+      params.checkoutGrade = false;
       applyArcadeColorGrade(parts.arcadePass, "lastCheckout");
       checkTint([-0.049, 0.015, 0.045], [0.042, 0.013, -0.035]);
       params.checkoutGrade = true;
       applyArcadeColorGrade(parts.arcadePass, "lastCheckout");
       checkCurve([0.18, 0.032, 0.024, 1.075]);
       checkTint([-0.028, 0.018, 0.065], [0.033, 0.008, -0.009]);
+      params.nightGrade = false;
       params.sundialGrade = true;
       applyArcadeColorGrade(parts.arcadePass, "zanzibar");
       checkCurve([0.145, 0.018, -0.009, 1.035]);

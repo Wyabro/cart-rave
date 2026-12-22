@@ -156,6 +156,9 @@ export function createLevelOrchestration(deps) {
   /** Serializes overlapping preview + play-entry loads on the same Rapier world. */
   let commitLevelLoadChain = Promise.resolve();
 
+  // Preserve the resolved arena for previews that share the Test Drive slot.
+  let activeGradeLevel = null;
+
   async function rebuildForQualityChange() {
     const knobs = getQualityKnobs();
 
@@ -170,6 +173,7 @@ export function createLevelOrchestration(deps) {
       bloomEnabled: deps.getBloomEnabled(),
       fxPassEnabled: deps.getFxPassEnabled(),
     });
+    if (activeGradeLevel) applyArcadeColorGrade(arcadePass, activeGradeLevel);
     // A live High/Medium change can change the arena's default bloom mode.
     const bloomLevel = bloomPass?.userData?.bloomLevelId;
     if (bloomLevel && getDebugParams().bloomPipe === "auto") {
@@ -279,6 +283,7 @@ export function createLevelOrchestration(deps) {
     setDebrisArena(checkoutPreview ? "checkout" : slickrockPreview ? "slickrockDivide" : resolved);
     const gradeLevel = slickrockPreview ? "slickrockDivide" : checkoutPreview ? "lastCheckout" : resolved;
     applyRendererColorGrading(renderer, gradeLevel);
+    activeGradeLevel = gradeLevel;
     applyArcadeColorGrade(arcadePass, gradeLevel);
     // * ART-FILTER-2: the CRT layer (aberration/scanlines/vignette) applies to ALL
     // * arenas. VHS is still Storerooms-only (below). Seed uniforms from global config.

@@ -70,12 +70,12 @@
  * @property {"og" | "v2"} floor Classic High vinyl profile (see ?floor=)
  * @property {"v2" | "mid" | "og"} bloom Bloom knob profile (see ?bloom=)
  * @property {boolean} ao WebGL High ambient occlusion (?ao=0 disables).
- * @property {boolean} raveGrade Cart Rave preview (?raveGrade=1).
- * @property {boolean} storeroomsGrade The Storerooms preview (?storeroomsGrade=1).
- * @property {boolean} checkoutGrade The Last Checkout preview (?checkoutGrade=1).
- * @property {boolean} redRockGrade Red Rock Rim preview (?redRockGrade=1).
- * @property {boolean} sundialGrade Sundial Station color preview (?sundialGrade=1).
- * @property {boolean} nightGrade Night Shift color preview (?nightGrade=1).
+ * @property {boolean|null} raveGrade Tier override (0 original, 1 approved). Cart Rave preview (?raveGrade=1).
+ * @property {boolean|null} storeroomsGrade Tier override (0 original, 1 approved). The Storerooms preview (?storeroomsGrade=1).
+ * @property {boolean|null} checkoutGrade Tier override (0 original, 1 approved). The Last Checkout preview (?checkoutGrade=1).
+ * @property {boolean|null} redRockGrade Tier override (0 original, 1 approved). Red Rock Rim preview (?redRockGrade=1).
+ * @property {boolean|null} sundialGrade Tier override (0 original, 1 approved). Sundial Station color preview (?sundialGrade=1).
+ * @property {boolean|null} nightGrade Tier override (0 original, 1 approved). Night Shift color preview (?nightGrade=1).
  * @property {boolean} directionalShadows Allow directional shadows on supported tiers unless disabled with ?shadows=0.
  * @property {"auto" | "display" | "hdr"} bloomPipe Arena default or explicit comparison
  * @property {"webgl" | "webgpu"} renderer Requested renderer backend (see ?renderer=)
@@ -141,6 +141,12 @@ function parseDebugParams(search) {
   const params = new URLSearchParams(
     search ?? (typeof window !== "undefined" ? window.location.search : ""),
   );
+
+  /** @param {string} key */
+  function gradeOverride(key) {
+    const value = params.get(key);
+    return value === "1" ? true : value === "0" ? false : null;
+  }
 
   /** @type {Set<string>} */
   const ablate = new Set();
@@ -266,12 +272,12 @@ function parseDebugParams(search) {
     floor,
     bloom,
     ao: params.get("ao") !== "0",
-    raveGrade: params.get("raveGrade") === "1",
-    storeroomsGrade: params.get("storeroomsGrade") === "1",
-    checkoutGrade: params.get("checkoutGrade") === "1",
-    redRockGrade: params.get("redRockGrade") === "1",
-    sundialGrade: params.get("sundialGrade") === "1",
-    nightGrade: params.get("nightGrade") === "1",
+    raveGrade: gradeOverride("raveGrade"),
+    storeroomsGrade: gradeOverride("storeroomsGrade"),
+    checkoutGrade: gradeOverride("checkoutGrade"),
+    redRockGrade: gradeOverride("redRockGrade"),
+    sundialGrade: gradeOverride("sundialGrade"),
+    nightGrade: gradeOverride("nightGrade"),
     directionalShadows: params.get("shadows") !== "0",
     bloomPipe,
     renderer,

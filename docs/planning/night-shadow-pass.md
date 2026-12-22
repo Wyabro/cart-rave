@@ -151,13 +151,13 @@ Self-review on WebGL High in Chrome used one frozen driving view per arena. Rend
 
 ## Night Shift color grading
 
-GFX-5 uses `nightGrade=1` with Post FX on. Omit it to keep the original look. src/config.js sets a cool shadow tint, a small magenta highlight tint and a gentle lift in dark areas. src/scene.js selects this curve only for rooftop. Both renderers use the existing final shader. Exposure, bloom, reflections and UI stay unchanged. src/utils/debugParams.js holds the preview switch. Tests in tests/misc/colorGrade.test.js and tests/diagnostics/debugParams.test.js check defaults and switching arenas on both backends.
+Use `nightGrade=0` to compare the original look. src/config.js sets a cool shadow tint, a small magenta highlight tint and a gentle lift in dark areas. src/scene.js selects this curve only for rooftop. Both renderers use the existing final shader. Exposure, bloom, reflections and UI stay unchanged. src/utils/debugParams.js holds the preview switch. Tests in tests/misc/colorGrade.test.js and tests/diagnostics/debugParams.test.js check defaults and switching arenas on both backends.
 
 Self-review compared the same driving frame with the curve off and on at 1600 × 900 on WebGL High and WebGPU Ultra. The roof has more blue separation. The boost arrows and cart colors remain visible. See local .diag-captures/grade-rooftop-{high,ultra}-{0,1}.jpg. Wyatt approved the look. Independent review is open.
 
 ## Sundial Station color grading
 
-GFX-5 keeps both color previews optional. Use sundialGrade=1 for Sundial Station and nightGrade=1 for Night Shift. src/config.js adds amber highlights and cooler deck shadows on Sundial. src/utils/debugParams.js and src/scene.js select the preview. Tests cover both renderers and arena changes.
+Use sundialGrade=0 to compare the original colors. src/config.js adds amber highlights and cooler deck shadows on Sundial. src/utils/debugParams.js and src/scene.js select the preview. Tests cover both renderers and arena changes.
 
 The shared WebGL and WebGPU shaders in src/scene.js and src/webgpu/webgpuBackend.js skip exponential highlight compression when all three components are at or below 0.86. The original function returns the input in this range. No frame rate gain is established.
 
@@ -165,7 +165,7 @@ Self-review compared the original and optimized curves on frozen Night Shift dri
 
 ## Red Rock Rim color grading
 
-GFX-5 keeps the existing Red Rock Rim profile as the baseline. Use redRockGrade=1 with Post FX to preview the warmer sandstone, cooler shaded rock and softer contrast. src/config.js holds the alternate profile. src/utils/debugParams.js and src/scene.js select it only on slickrockDivide. The Sundial preview still uses sundialGrade=1.
+The approved Red Rock Rim profile uses the warmer sandstone, cooler shaded rock and softer contrast. src/config.js holds the alternate profile. src/utils/debugParams.js and src/scene.js select it only on slickrockDivide.
 
 For Sundial and the other graded arenas, src/scene.js computes the slope and offset once per arena change. The WebGL shader and src/webgpu/webgpuBackend.js use the same packed values. This moves a multiply and subtraction out of the pixel calculation. The source change does not establish a frame rate gain. tests/misc/colorGrade.test.js checks the original equation at five brightness levels on both backends. tests/diagnostics/debugParams.test.js covers the switch.
 
@@ -173,7 +173,7 @@ Self-review used 1600 × 900 frozen driving views. Sundial matched on Ultra. On 
 
 ## The Last Checkout color grading
 
-GFX-5 keeps the existing grade by default. Use checkoutGrade=1 with Post FX for brighter midtones, cooler belt shadows and less yellow in the highlights. src/config.js holds the preview. src/utils/debugParams.js and src/scene.js select it only for lastCheckout. The Red Rock Rim preview still uses redRockGrade=1.
+The approved grade has brighter midtones, cooler belt shadows and less yellow in the highlights. src/config.js holds the preview. src/utils/debugParams.js and src/scene.js select it only for lastCheckout.
 
 For Red Rock Rim and all other graded arenas, src/scene.js computes the difference between highlight and shadow tints once on arena change. WebGL and src/webgpu/webgpuBackend.js use the same difference to interpolate colors. No frame rate improvement is established. tests/misc/colorGrade.test.js checks both renderers at four blend weights and tests/diagnostics/debugParams.test.js checks the preview switch.
 
@@ -181,7 +181,7 @@ Self-review compared frozen Red Rock Rim driving views at 1600 × 900. High diff
 
 ## The Storerooms color grading
 
-GFX-5 uses storeroomsGrade=1 with Post FX. The default remains neutral. The revised preview keeps the original lighting and VHS tint. Both added tints are zero. The curve, shadow lift and saturation stay unchanged from the first preview. src/config.js defines the profile. src/utils/debugParams.js and src/scene.js restrict it to backrooms. The Last Checkout still uses checkoutGrade=1.
+The approved Storerooms grade keeps the original lighting and VHS tint. Both added tints are zero. The curve, shadow lift and saturation stay unchanged from the first preview. src/config.js defines the profile. src/utils/debugParams.js and src/scene.js restrict it to backrooms.
 
 The WebGL shader in src/scene.js and the WebGPU shader in src/webgpu/webgpuBackend.js now share one scalar brightness correction across the three saturated channels. The equation is equivalent for every graded arena. No frame rate gain is established. tests/misc/colorGrade.test.js covers the profile on both renderers. tests/diagnostics/debugParams.test.js checks the preview switch.
 
@@ -191,7 +191,7 @@ Tint revision self-review compared matching High and Ultra frames. Both showed z
 
 ## Cart Rave color grading
 
-GFX-5 uses raveGrade=1 with Post FX for a stronger contrast curve and darker blacks. The existing Cart Rave grade remains the default. src/config.js defines the preview. src/utils/debugParams.js and src/scene.js restrict it to classicRecord.
+The approved Cart Rave grade has a stronger contrast curve and darker blacks. src/config.js defines the preview. src/utils/debugParams.js and src/scene.js restrict it to classicRecord.
 
 The Storerooms keeps its approved curve and original tint with storeroomsGrade=1. On arena changes, src/scene.js tells WebGL and src/webgpu/webgpuBackend.js whether either tint has a nonzero component. With both tints at zero, the shaders skip the tint blend and its three smoothstep calculations. tests/misc/colorGrade.test.js covers switching from the neutral tint to Cart Rave on both renderers. tests/diagnostics/debugParams.test.js checks the preview flag.
 
@@ -199,10 +199,50 @@ Self-review compared frozen Storerooms driving frames with the zero tint blend e
 
 ## Six-arena color checks
 
-GFX-5 keeps the approved grades optional. Set nightGrade, sundialGrade, redRockGrade, checkoutGrade, storeroomsGrade and raveGrade to 1 with Post FX on to check all six in one session. Each arena selects only its own profile.
+High and Ultra use the approved grades with Post FX on. Low, Medium and High-Lite retain their previous behavior. For comparisons set nightGrade, sundialGrade, redRockGrade, checkoutGrade, storeroomsGrade or raveGrade to 0 for the original profile or 1 for the approved profile. Each arena selects only its own profile.
 
 In src/scene.js and src/webgpu/webgpuBackend.js, the shadow and tint masks each finish rising before they start fading. Subtracting the fade from the rise gives the same result as multiplying the rise by one minus the fade. Keep the ranges separate. This removes one scalar and one RGB multiplication for Cart Rave. No FPS gain is established.
 
 Self-review checked both formulas at 65,536 brightness levels each. All matched. Frozen Cart Rave comparisons at 1600 × 900 matched exactly on Ultra. High differed at 8,487 pixels by at most one step per 8-bit channel. See local .diag-captures/check-six.cjs and six-classicRecord captures. Production build, full QA, 3,915 tests and replay checks passed.
 
 All 12 Solo driving checks passed in Chrome with all six preview flags set. Each arena used its expected profile on WebGL High and WebGPU Ultra. No page or console errors or HTTP failures were recorded. The Storerooms retained zero tint and 0.3 VHS strength. Self-review covered all driving captures in .diag-captures/six-grid.jpg (High left and Ultra right). See six.log and grid-six.cjs. Cart Rave also passed separate production build driving checks on both tiers (six-links.log). These short checks exclude full matches, multiplayer and midrange hardware. Independent review and the default decision remain open.
+
+## Integrated graphics testing
+
+GFX-5 enables the approved grades on High and Ultra. src/utils/debugParams.js distinguishes missing overrides from an explicit 0. src/scene.js selects the profile for the effective tier. src/orchestration/levelOrchestration.js reapplies it when quality changes, including the two arenas that share the Test Drive preview slot. The Post FX toggle still gates the effect. tests/misc/colorGrade.test.js covers each arena across five tiers on both backends. tests/diagnostics/debugParams.test.js covers the URL switches.
+
+GFX-6 measures the combined settings. This first pass uses four-cart Solo on the local Ryzen 9 9900X system. Each fresh Chrome page loads a game at 1920 × 1080 without color overrides. High uses WebGL and Ultra uses WebGPU. Low uses WebGL at 1440 × 810 internal resolution. The scripted input holds forward, uses nitro, steers right and releases. The inputs repeat, but the carts and impacts vary. This is a smoke test, not a deterministic comparison.
+
+The clock starts at navigation. First running time includes loading and countdown. Frame intervals use performance.now() at the same point in frameVisuals.js during gameplay. Each sample skips 24 running frames and covers about six seconds. The 1% low is 1000 divided by the mean duration of the slowest 1% of frames. These intervals include CPU scheduling and GPU backpressure. They do not measure GPU time or monitor presentation directly.
+
+| Arena | Tier | First running (s) | Frames | p50 ms | p95 ms | p99 ms | 1% low FPS | Worst ms | Over 50 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Night Shift | high | 9.90 | 1478 | 3.6 | 6.2 | 8.3 | 34 | 177.7 | 3 |
+| Night Shift | ultra | 14.49 | 1431 | 3.7 | 7 | 9.6 | 48 | 67.2 | 2 |
+| Night Shift | low | 12.25 | 1683 | 3.6 | 4.2 | 5.2 | 156 | 8.9 | 0 |
+| The Storerooms | high | 12.12 | 1258 | 4.3 | 8.4 | 10.6 | 88 | 12.8 | 0 |
+| The Storerooms | ultra | 18.95 | 1243 | 4.2 | 8.2 | 15 | 42 | 106 | 1 |
+| The Storerooms | low | 12.78 | 1680 | 3.6 | 4.1 | 5.1 | 148 | 9 | 0 |
+| Cart Rave | high | 15.86 | 1367 | 3.8 | 8 | 12.1 | 74 | 21.5 | 0 |
+| Cart Rave | ultra | 22.95 | 1307 | 4.3 | 7 | 14.5 | 54 | 27.7 | 0 |
+| Cart Rave | low | 12.02 | 1661 | 3.6 | 4.4 | 5.6 | 126 | 15.9 | 0 |
+| Sundial Station | high | 10.05 | 1625 | 3.6 | 4.9 | 6.4 | 119 | 16.7 | 0 |
+| Sundial Station | ultra | 13.30 | 1491 | 3.7 | 6.1 | 10 | 59 | 37.6 | 0 |
+| Sundial Station | low | 11.71 | 1668 | 3.6 | 4.3 | 5.5 | 133 | 13.9 | 0 |
+| Red Rock Rim | high | 10.40 | 1642 | 3.6 | 4.7 | 6.2 | 127 | 10.9 | 0 |
+| Red Rock Rim | ultra | 11.69 | 1623 | 3.6 | 4.8 | 7.6 | 104 | 19.7 | 0 |
+| Red Rock Rim | low | 12.47 | 1669 | 3.6 | 4.3 | 5.4 | 158 | 8.3 | 0 |
+| The Last Checkout | high | 8.74 | 1283 | 4.2 | 7.8 | 8.9 | 101 | 13.2 | 0 |
+| The Last Checkout | ultra | 13.56 | 1243 | 4.3 | 7.6 | 12.1 | 59 | 32.8 | 0 |
+| The Last Checkout | low | 10.73 | 1685 | 3.6 | 4.1 | 5 | 151 | 9.5 | 0 |
+
+All 18 runs used the expected profile, resolution and backend. The four carts and first nitro registered in every run. No page or console errors were logged. Chrome 159.0.8154.110 reported NVIDIA GeForce RTX 4090 via ANGLE in the companion hardware check. These results cannot certify the midrange 60 FPS target.
+
+- Night Shift High had two early gaps of 70 and 178 ms. The repeat had 61 and 144 ms gaps. With nightGrade=0, the same input schedule still produced 56 and 115 ms gaps. The larger gap ended 0.64 to 0.72 seconds after the first running frame, before the first observed boost. Investigate early driving and rendering work. The grade is not required to reproduce this stall.
+- The Storerooms Ultra recorded 106 and 135 ms gaps at 5.70 and 5.89 seconds in two runs. Capture a timeline around the fall and impact before assigning a cause. No other arena exceeded 50 ms in this matrix.
+- The live High black-frame monitor in The Storerooms read 4,809 samples with four right-side events and zero full-black events. A separate capture run read 1,979 samples and showed one right-side event while falling beside shelving. The first four alerts lack matching images. Keep intermittent flicker review open.
+- Live High to Medium to High-Lite to High restored the approved Storerooms grade and AO only on High. With navigator.gpu unavailable, requested Ultra recovered to WebGL High with both effects.
+
+Local evidence is under .diag-captures in the graphics worktree. The production bundle is gameBoot-DCJrU3vp.js. The timed build gameBoot-D2DlKWJ6.js adds local frame observation. See ig-results.csv, ig-<arena>-<tier>.json, ig-repeat2.log, ig-original.log, ig-live.log and ig-black-review.jpg. Full QA passed with 3,915 tests and replay regression. Independent review, long matches, repeated KO and rematch stress, arena rotation, two-PC host and guest checks and midrange timing remain open.
+
+A reload after saving Medium returned to the menu. The original wait for running play timed out. An isolated reload confirmed both the saved setting and active tier were Medium with the original Storerooms colors. See ig-reload.log. Automatic Solo re-entry was not verified.

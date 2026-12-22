@@ -29,6 +29,7 @@ it.each([["?shadows=0", false], ["?shadows=1", true], ["?preset=high", true]])(
 );
 
 it("allows disabling High AO and opting into the Night Shift grade", async () => {
+  expect((await load("?raveGrade=0")).getDebugParams().raveGrade).toBe(false);
   expect((await load("?raveGrade=1")).getDebugParams().raveGrade).toBe(true);
   expect((await load("?storeroomsGrade=1")).getDebugParams().storeroomsGrade).toBe(true);
   expect((await load("?checkoutGrade=1")).getDebugParams().checkoutGrade).toBe(true);
@@ -44,12 +45,12 @@ describe("debugParams — defaults (no params)", () => {
     const { getDebugParams } = await load();
     const p = getDebugParams();
     expect(p.ao).toBe(true);
-    expect(p.raveGrade).toBe(false);
-    expect(p.storeroomsGrade).toBe(false);
-    expect(p.checkoutGrade).toBe(false);
-    expect(p.redRockGrade).toBe(false);
-    expect(p.sundialGrade).toBe(false);
-    expect(p.nightGrade).toBe(false);
+    expect(p.raveGrade).toBeNull();
+    expect(p.storeroomsGrade).toBeNull();
+    expect(p.checkoutGrade).toBeNull();
+    expect(p.redRockGrade).toBeNull();
+    expect(p.sundialGrade).toBeNull();
+    expect(p.nightGrade).toBeNull();
     expect(p.directionalShadows).toBe(true);
     expect(p.bloomPipe).toBe("auto");
     expect(p.bloomTune).toBeNull();

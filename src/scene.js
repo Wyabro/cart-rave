@@ -823,17 +823,18 @@ export function applyRendererColorGrading(renderer, levelId, baseExposure = reso
  * @param {{uniforms?: Record<string, {value: any}>} | null} arcadePass
  * @param {string} levelId
  */
-export function applyArcadeColorGrade(arcadePass, levelId) {
+export function applyArcadeColorGrade(arcadePass, levelId, tier = getQualityTier()) {
   const u = arcadePass?.uniforms;
   if (!u?.uGradeCurve) return;
+  const approved = tier === "high" || tier === "ultra";
   const { nightGrade, sundialGrade, redRockGrade, checkoutGrade, storeroomsGrade, raveGrade } = getDebugParams();
-  const skip = (levelId === "rooftop" && !nightGrade)
-    || (levelId === "zanzibar" && !sundialGrade)
-    || (levelId === "backrooms" && !storeroomsGrade);
+  const skip = (levelId === "rooftop" && !(nightGrade ?? approved))
+    || (levelId === "zanzibar" && !(sundialGrade ?? approved))
+    || (levelId === "backrooms" && !(storeroomsGrade ?? approved));
   let grade = skip ? null : CONFIG.postFx.arenaGrade[levelId];
-  if (levelId === "slickrockDivide" && redRockGrade) grade = CONFIG.postFx.redRockGradePreview;
-  if (levelId === "classicRecord" && raveGrade) grade = CONFIG.postFx.raveGradePreview;
-  if (levelId === "lastCheckout" && checkoutGrade) grade = CONFIG.postFx.checkoutGradePreview;
+  if (levelId === "slickrockDivide" && (redRockGrade ?? approved)) grade = CONFIG.postFx.redRockGradePreview;
+  if (levelId === "classicRecord" && (raveGrade ?? approved)) grade = CONFIG.postFx.raveGradePreview;
+  if (levelId === "lastCheckout" && (checkoutGrade ?? approved)) grade = CONFIG.postFx.checkoutGradePreview;
   if (!grade) {
     u.uGradeCurve.value.set(0, 0, 0, 1);
     u.uGradeShadows.value.set(0, 0, 0);
