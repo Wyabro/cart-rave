@@ -56,6 +56,27 @@ Prototype Staff Refreshments as a Cup-only variation of Storerooms Blue Light Sp
 
 Check counter clarity and pace separately. Test skilled positioning, checkpoint retries, uninterrupted wins and banana knockouts. Check reduced motion, collisions, replay results and difficulty before chapter review.
 
+**Local build, December 21, 2026. Review.** Claude rebuilt the three phases.
+
+- Phase 1: a returned banana or a dodged charge opens Gary to a solid hit. Easy and Medium need two, Hard three.
+- Phase 2: a returned banana or a fast hit breaks a crate. He tries to restock once.
+- Phase 3: the first vent burst makes him vulnerable. His own vents can daze him.
+- Hints wait for missed chances. Body, ride height and collision change size together.
+
+Simulated fights with crude drivers won between 1 and 7 of 16 on each setting. Treat difficulty as unproven until a person plays. Staged frames of all three phases were checked from the driving camera in a software renderer. The fight still uses the whole store floor. The east produce aisle is open. New barks are temporary.
+
+**Third pass, December 22, 2026. Review.** Wyatt called the first build janky, then “very AI”. This pass supersedes the notes above where they differ.
+
+- Gary chooses by range, temper and how long he has repeated himself. A returned banana or broken crate usually brings a charge.
+- A missed banana lands and stays as a peel. It skids the player and dazes Gary when he charges over it.
+- He stops to gloat after a hit. A solid ram counts then.
+- Medium now needs three hits in phase 1.
+- The raised banana, body lean, crooked tie and spreading frost are the warnings. Floor lanes, rings, stars, meters and the restock line are gone.
+- Steering and braking are smoother. Routine hits no longer freeze the picture. Scene changes fade, and Gary’s result skips the replay and podium.
+- Wyatt liked this pass better. Gary now wears the same green in the fight as in the scenes, and throws the scene banana with a store sticker.
+
+Peels and gloating are additions to the plan for Wyatt to accept or cut. Crude simulated drivers fell more often than they won. Difficulty needs a person.
+
 ## Start here
 
 For writing, use the [story reference](shift-cups-story.md) and its [continuity questions](shift-cups-story.md#continuity-before-scripting). Use the [local rival profiles](shift-cups-cast.md) to write the Chapter 1 screenplay. Historical prototype notes below describe earlier builds.

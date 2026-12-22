@@ -420,6 +420,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
         c.mesh.position.set(_visPos.x, _visPos.y + lift, _visPos.z);
         c.mesh.quaternion.set(_visRot.x, _visRot.y, _visRot.z, _visRot.w);
       }
+      if (c.bossLean) c.mesh.quaternion.multiply(c.bossLean);
       if (hitStopBlending) {
         const blendAlpha = 1 - Math.pow(0.25, dt * 60);
         _hitStopPos.lerp(c.mesh.position, blendAlpha);

@@ -112,7 +112,7 @@ import { armSpillBoost, grantLifeCargoForSlot, shiftCargoLatchBy, stripLifeCargo
 import { initBlueLight, getBlueLightView, getZoneWireState, applyZoneWireState, shiftBlueLightTimersBy } from "../modes/blueLightSpecial.js";
 import { getActiveRulesetId } from "../modes/ruleset.js";
 import { getCupMatch } from "../progression/shiftCups.js";
-import { showCupScene } from "./cupDirection.js";
+import { showCupScene, raiseCurtain, lowerCurtain } from "./cupDirection.js";
 import { initCheckoutRush, getCheckoutRush } from "../modes/checkoutRound.js";
 import { clearCheckoutVisuals } from "../modes/checkoutVisuals.js";
 import {
@@ -1642,9 +1642,20 @@ export function bootGameSystems(ctx) {
   });
 
 
-  function finishCupRound() {
+  let leavingCup = false;
+  async function finishCupRound() {
     const match = getCupMatch();
-    if (!match) return;
+    if (!match || leavingCup) return;
+    if (match.boss && match.outcome) {
+      // Cover the arena before taking it down. The result scene opens on top.
+      leavingCup = true;
+      try {
+        await raiseCurtain();
+      } finally {
+        leavingCup = false;
+      }
+      if (getCupMatch() !== match) return lowerCurtain();
+    }
     podiumAutoContinue.clear();
     gameSession.returnToMenu({ reason: "results" });
     document.getElementById("cr-cup-screen")?.dispatchEvent(new CustomEvent("cup-standings", { detail: match }));
@@ -1663,7 +1674,9 @@ export function bootGameSystems(ctx) {
     Input.setTouchControlsVisible(false);
     stopAllChargeSfx();
     try {
-      await showCupScene("refrigeration", { ...match, phase: 3 });
+      await showCupScene("refrigeration", { ...match, phase: 3, hold: true });
+      // Show the arena again before the carts move.
+      await lowerCurtain();
     } finally {
       transforming = false;
       if (getCupMatch() === match) {

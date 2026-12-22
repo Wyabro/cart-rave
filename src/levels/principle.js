@@ -165,7 +165,17 @@ export function createBayScene(canvas,context,pass,scene=null){
     }
     return edge("tripo_part_7",-1)-edge("PerfectTie",1);
   }
-  return {ready,renderAt,checkTie,render(shot,t){
+  // Draw a few moments of each shot while the canvas is hidden. Otherwise the
+  // first look at a new prop stops the film to build its materials.
+  async function warm(shots,signal,deadline=Infinity){
+    const until=Math.min(deadline,performance.now()+6000);
+    for(const shot of shots)for(const part of [0,.2,.4,.6,.8,.99]){
+      if(signal?.aborted||performance.now()>=until)return;
+      renderAt(shot.startSec+(shot.pictureDuration??shot.duration)*part);
+      await new Promise(done=>setTimeout(done));
+    }
+  }
+  return {ready,warm,renderAt,checkTie,render(shot,t){
     const duration=shot.pictureDuration??(scene?.beats??principleBeats).find(b=>b.id===shot.id).duration;
     renderAt(shot.startSec+Math.min(t,duration-.00001),shot,t);
   },dispose(){

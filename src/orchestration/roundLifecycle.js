@@ -68,6 +68,8 @@ import { getPersonalStats, savePersonalStats } from "../ui/menuStats.js";
 import { STORAGE_KEYS, storageGet, storageSet } from "../utils/storage.js";
 
 const PODIUM_SKIP_GRACE_MS = 450;
+// Long enough to watch Gary come apart. A loss needs less.
+const BOSS_KO_HOLD_MS = 1700, BOSS_LOSS_HOLD_MS = 900;
 
 /** Player feedback form, printed as the match receipt's survey line. */
 const FEEDBACK_FORM_URL =
@@ -362,6 +364,7 @@ function getWinnerWorldPos() {
 function beginPodiumPresentation() {
   const rs = GameState.getRoundState();
   const key = `${rs.startedAtMs}:${rs.winnerSlotIndex}`;
+  if (getCupMatch()?.boss) return beginBossFinish(key);
   if (podiumCameraKey === key) {
     // * Mode may have been cleared — re-arm without resetting the timer.
     if (CameraMod.getCameraMode(camera) !== CameraMod.CameraMode.CINEMATIC_PODIUM) {
@@ -411,6 +414,15 @@ function beginPodiumPresentation() {
   }
   if (replay) stopAnnouncer();
   else startVictoryShot(rs, false);
+}
+
+// The duel has its own ending. Hold on the last hit from the driving view.
+function beginBossFinish(key) {
+  if (podiumCameraKey === key) return;
+  podiumCameraKey = key;
+  podiumPhaseEnteredAtMs = performance.now();
+  updateFinishMusic(0);
+  stopAnnouncer();
 }
 
 function startVictoryShot(rs, fromReplay) {
@@ -483,6 +495,18 @@ function updateResultsOverlay() {
   if (roundState.phase === "podium") {
     // * Ensure host + all clients share the same winner-cam presentation path.
     beginPodiumPresentation();
+    const duel = getCupMatch();
+    if (duel?.boss) {
+      overlay.style.display = "none";
+      overlay.style.pointerEvents = "none";
+      const held = performance.now() - podiumPhaseEnteredAtMs;
+      if (held < (duel.outcome === "victory" ? BOSS_KO_HOLD_MS : BOSS_LOSS_HOLD_MS)) return;
+      // Finish this frame before dismantling the arena.
+      queueMicrotask(() => {
+        if (getCupMatch() === duel && GameState.getRoundState().phase === "podium") deps.finishCupRound();
+      });
+      return;
+    }
 
     // * Hold the opaque results UI until the pure winner camera shot finishes —
     // * or the player skips it with any fresh input (keyboard/mouse/touch via
@@ -530,15 +554,6 @@ function updateResultsOverlay() {
       podiumSound = playSfx("podiumReceipt", "print");
     }
 
-    const cup = getCupMatch();
-    if (cup?.boss) {
-      // Finish this frame before dismantling the arena. Use the same
-      // destination whether the winner shot played through or was skipped.
-      queueMicrotask(() => {
-        if (getCupMatch() === cup && GameState.getRoundState().phase === "podium") deps.finishCupRound();
-      });
-      return;
-    }
     overlay.style.display = "flex";
     overlay.style.pointerEvents = "auto";
     const isHost = Netcode.getIsHost();

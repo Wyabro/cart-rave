@@ -1,3 +1,4 @@
+import { settingsStore } from "../stores/settingsStore.js";
 import { CONFIG, CART_COLORS } from "../config.js";
 import { RAPIER } from "../physics/rapierInstance.js";
 import { captureCartsPhysicsPrevPoses, resetCartTransientState } from "../entities.js";
@@ -5,8 +6,9 @@ import { getCupMatch, recordGaryCheckpoint, recordGaryResult } from "../progress
 import { isRoundTimerExpired } from "../roundClock.js";
 import { createGaryFight } from "./garyFight.js";
 import { createGaryDisplay } from "./garyDisplay.js";
+import { getGaryPromotionScale, getGaryPhaseScale } from "./garyVisuals.js";
+import { resetCartPulseScale } from "../animations.js";
 
-const SCALE = 1.48;
 let fight = null;
 let display = null;
 
@@ -20,27 +22,36 @@ export function clearGaryFight() {
 
 // This cart lives only for one Solo session. Scale the round-cuboid hull
 // along with the model, holding its contact plane and driving mass fixed.
-function fitHull(cart, phase, plates = 2) {
+function fitHull(cart, phase, plates, scale) {
   if (!cart?.collider) return;
   const { size, collider } = CONFIG.cart;
   const half = size.y/2 - collider.hyReduction;
-  const y = half*SCALE;
+  const y = half*scale;
   // The left crate is last to break. Keep the cleared flank exposed.
   const left = phase > 1 ? 1.22 : size.x/2;
   const right = phase === 2 && plates === 1 ? size.x/2 : left;
   const z = phase === 3 ? 1.36 : size.z/2;
-  cart.collider.setShape(new RAPIER.RoundCuboid((left+right)*SCALE/2, y, z*SCALE, collider.roundRadius));
-  cart.collider.setTranslationWrtParent({ x:(right-left)*SCALE/2, y:collider.localYOffset+y-half, z:0 });
+  cart.collider.setShape(new RAPIER.RoundCuboid((left+right)*scale/2, y, z*scale, collider.roundRadius));
+  cart.collider.setTranslationWrtParent({ x:(right-left)*scale/2, y:collider.localYOffset+y-half, z:0 });
+}
+
+// Grow the model, its ride height and the hull in one step. Impact tweens
+// return to userData.baseScale, so end any that began at the old size.
+function resize(cart, phase, plates, scale) {
+  const mesh = cart?.mesh;
+  if (!mesh) return;
+  const { size, collider, visualOffset } = CONFIG.cart;
+  const restY = size.y/2 - collider.hyReduction + collider.roundRadius - collider.localYOffset;
+  mesh.userData.garyStockScale ??= mesh.userData.baseScale ?? mesh.scale.x;
+  cart.bossLift = (scale-1) * (restY+visualOffset);
+  mesh.userData.baseScale = mesh.userData.garyStockScale * scale;
+  resetCartPulseScale(mesh);
+  fitHull(cart, phase, plates, scale);
 }
 
 export function prepareGary(cart) {
-  if (!cart?.mesh) return;
-  const { size, collider, visualOffset } = CONFIG.cart;
-  const restY = size.y/2 - collider.hyReduction + collider.roundRadius - collider.localYOffset;
-  cart.bossLift = (SCALE-1) * (restY+visualOffset);
-  cart.mesh.userData.baseScale = cart.mesh.scale.x * SCALE;
-  cart.mesh.scale.setScalar(cart.mesh.userData.baseScale);
-  fitHull(cart, getCupMatch()?.phase ?? 1);
+  const phase = getCupMatch()?.phase ?? 1;
+  resize(cart, phase, 2, getGaryPhaseScale(phase));
 }
 
 // Gary's armor can rescue him. Return to a clear lane on the opposite side.
@@ -71,6 +82,9 @@ export function updateGaryRound(deps, carts, round, nowMs, durationMs) {
         if (cart?.mesh?.visible) cart.mesh.visible = false;
         if (cart?.body?.isEnabled()) cart.body.setEnabled(false);
       }
+      // A retry can start in a smaller or larger phase than the last attempt.
+      const gary = carts?.[1], stock = gary?.mesh?.userData.garyStockScale;
+      if (stock && gary.mesh.userData.baseScale !== stock * getGaryPhaseScale(cup.phase)) prepareGary(gary);
     }
     return true;
   }
@@ -78,16 +92,27 @@ export function updateGaryRound(deps, carts, round, nowMs, durationMs) {
   const gary = carts?.[1];
   if (!fight) {
     fight = createGaryFight(cup.phase, cup.difficulty);
+    fight.reducedMotion = !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     fight.savedPhase = fight.phase;
+    fight.feltImpact = 0;
     fight.hullPlates = fight.plates;
-    fitHull(gary, fight.phase);
+    fight.hullScale = getGaryPhaseScale(fight.phase);
+    resize(gary, fight.phase, fight.plates, fight.hullScale);
     const scene = deps.getScene?.();
-    if (scene && gary?.mesh) display = createGaryDisplay(scene, gary.mesh);
+    if (scene && gary?.mesh) display = createGaryDisplay(scene, gary);
   }
 
-  if (fight.phase !== fight.savedPhase || fight.hullPlates !== fight.plates) {
-    fitHull(gary, fight.phase, fight.plates);
+  // A checkpoint starts at full size. Only a promotion during play grows him.
+  const grown = fight.phaseStart > 0
+    ? getGaryPromotionScale(fight, settingsStore.getState().steadyCamera) : fight.hullScale;
+  if (grown !== fight.hullScale || fight.phase !== fight.savedPhase || fight.hullPlates !== fight.plates) {
+    resize(gary, fight.phase, fight.plates, grown);
+    fight.hullScale = grown;
     fight.hullPlates = fight.plates;
+  }
+  if (fight.impact.count !== fight.feltImpact) {
+    fight.feltImpact = fight.impact.count;
+    deps.onGaryImpact?.(fight.impact);
   }
   if (fight.phase > fight.savedPhase) {
     fight.savedPhase = fight.phase;
@@ -105,6 +130,6 @@ export function updateGaryRound(deps, carts, round, nowMs, durationMs) {
     deps.endRound();
     return true;
   }
-  display?.update(fight, carts?.[0]?.body, gary?.body);
+  display?.update(fight, carts?.[0]?.body, gary?.body, nowMs);
   return true;
 }

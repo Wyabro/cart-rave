@@ -110,7 +110,10 @@ export function playCupScene(scene, options = {}) {
     let raf = 0, elapsed = 0, index = 0;
     let ready = false, entered = false, spoken = false, armed = false;
     let prev = performance.now();
-    const loadingTimeout = setTimeout(finish, 14000);
+    const loadBudget = 14000;
+    // Reserve the last second for the first frame after optional shader work.
+    const warmDeadline = performance.now() + loadBudget - 1000;
+    const loadingTimeout = setTimeout(finish, loadBudget);
 
     function finish() {
       if (signal.aborted) return;
@@ -158,6 +161,7 @@ export function playCupScene(scene, options = {}) {
             title.textContent = shot.title;
             subtitle.textContent = speaker.textContent = "";
           }
+          if (index === shots.length - 1 && shot.duration - elapsed < .24) dialog.dataset.leaving = "";
           const offset = elapsed - shot.at;
           if (!spoken && shot.line && offset >= 0) {
             spoken = true;
@@ -226,9 +230,13 @@ export function playCupScene(scene, options = {}) {
         clearTimeout(voiceTimeout);
         audio.abort();
       }, { once: true });
-      Promise.all([view.ready, prepareCupVoices(shots, audio.signal)]).then(() => {
+      Promise.all([view.ready, prepareCupVoices(shots, audio.signal)]).then(async () => {
         if (signal.aborted) return;
         clearTimeout(voiceTimeout);
+        if (view.warm && performance.now() < warmDeadline) {
+          await view.warm(shots, signal, warmDeadline);
+          if (signal.aborted) return;
+        }
         clearTimeout(loadingTimeout);
         if (!document.hidden) sound = createCupSceneSound();
         ready = true;

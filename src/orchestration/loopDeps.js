@@ -267,6 +267,7 @@ export function createLoopDeps(deps) {
       onLocalKillConfirm,
       onLocalDoomed,
       onArenaKoFlash,
+      onGaryImpact: impact => cart.onBossImpact?.(impact),
       onAnnouncerFall: announcerDirectorOnFall,
       getYouConnId: () => Netcode.getYouConnId(),
       getScene: () => scene,

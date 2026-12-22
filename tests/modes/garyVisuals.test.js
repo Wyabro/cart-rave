@@ -11,6 +11,12 @@ import {
   getGaryPhaseVisualConfig,
 } from "../../src/modes/garyVisuals.js";
 
+// The banana's painted skin needs a canvas context. happy-dom has none.
+vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(/** @type {any} */ (new Proxy({}, {
+  get:(_, key) => key === "createLinearGradient" ? () => ({ addColorStop() {} }) : () => {},
+  set:() => true,
+})));
+
 const DEG2RAD = Math.PI / 180;
 
 it("uses the fight state without resizing the boss or retaining attachments", async () => {
@@ -18,7 +24,7 @@ it("uses the fight state without resizing the boss or retaining attachments", as
   const { createGaryFight } = await import("../../src/modes/garyFight.js");
   const scene = new THREE.Scene(), mesh = new THREE.Group();
   mesh.scale.setScalar(1.48);
-  const display = createGaryDisplay(scene, mesh);
+  const display = createGaryDisplay(scene, { mesh });
   const fight = createGaryFight();
   for (const phase of [1,2,3]) {
     fight.phase = phase;

@@ -3499,7 +3499,7 @@ export function initNetcode(roomOverride, hops = 0) {
         { slotId: 2, kind: "empty", connId: null, name: "", color: "green" },
         { slotId: 3, kind: "empty", connId: null, name: "", color: "yellow" },
       ]);
-      if (boss) Object.assign(netSlots[1], { cupPaint: 0x008458, cupStyle: "goldMirror", cupPattern: "classic", basketId: "groceries" });
+      if (boss) Object.assign(netSlots[1], { cupPaint: CART_COLORS.green.hex, cupStyle: "goldMirror", cupPattern: "classic", basketId: "groceries" });
     } else {
       const cup = getCupMatch();
       const npcNames = cup ? ["", "Karen", "Kevin", "Wayne"] : callbacks.getInitialNpcNames();

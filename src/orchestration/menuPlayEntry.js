@@ -1,7 +1,7 @@
 import { showStamp } from "../ui/hudStamp.js";
 import { isCheckoutPreview, isSlickrockPreview } from "../levels/slickrockPreview.js";
 import { getCupScreenModel, launchCupMatch, launchGary, changeCupDifficulty, leaveCupMatch, finishCupOpening } from "../progression/shiftCups.js";
-import { showCupScene, cancelCupScene, cupSceneActive } from "./cupDirection.js";
+import { showCupScene, cancelCupScene, cupSceneActive, lowerCurtain } from "./cupDirection.js";
 import { canPlayCheckout } from "../modes/ruleset.js";
 import { renderCupScreen } from "../ui/cupScreen.js";
 import { showBreakRoom } from "../ui/breakRoomScreen.js";
@@ -406,8 +406,8 @@ export function createMenuPlayEntry(deps) {
       const model = getCupScreenModel();
       const rank = model.matches[0].place ? model.rows.findIndex(row => row.id === "player") + 1 : 0;
       const firstVisit = !match.retry && match.matchIndex != null
-        ? (["principle", "award", "road", "travel", "refreshments"])[match.matchIndex] : null;
-      scene = showCupScene(match.boss ? "gary" : firstVisit ?? "travel", { ...match, rank });
+        ? (/** @type {const} */ (["principle", "award", "road", "travel", "refreshments"]))[match.matchIndex] : null;
+      scene = showCupScene(match.boss ? "gary" : firstVisit ?? "travel", { ...match, rank, hold: true });
     }
     const url = new URL(window.location.href);
     url.searchParams.set("room", `solo${Math.random().toString(36).substring(2, 8)}`);
@@ -420,7 +420,7 @@ export function createMenuPlayEntry(deps) {
         if (getMenuVisible()) commitMenuHiddenForGame();
         await ready(report);
       },
-    }).catch((err) => {
+    }).then(() => { if (match) void lowerCurtain(); }).catch((err) => {
       if (match) {
         cancelCupScene();
         if (getMenuVisible()) {

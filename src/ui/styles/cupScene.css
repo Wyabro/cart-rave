@@ -64,3 +64,11 @@
 #cr-cup-scene[data-scene="opening"] canvas { top:0; height:100%; }
 #cr-cup-scene[data-scene="opening"]::after { display:none; }
 #cr-cup-scene .cs-tape { z-index:1; }
+
+/* Arrive from and leave to the paper. Cuts inside a scene stay hard. */
+#cr-cup-scene canvas, #cr-cup-scene .cs-tape, #cr-cup-scene p, #cr-cup-scene .cs-title { transition:opacity .24s ease-out; }
+#cr-cup-scene:not([data-shot]) canvas { opacity:0; }
+#cr-cup-scene[data-leaving] :is(canvas,.cs-tape,p,.cs-title) { opacity:0; }
+/* Name the wait only when there is one. */
+#cr-cup-scene:not([data-shot]) .cs-slate { animation:cs-wait 1.3s step-end; }
+@keyframes cs-wait { from { opacity:0; } to { opacity:1; } }

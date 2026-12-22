@@ -517,6 +517,12 @@ function triggerLocalRamShake(intensity, isBoosting = false) {
     getHud()?.triggerImpactFrame?.("ram", { intensity: clampedI });
   }
 }
+/** A counter, broken crate or promotion in Gary's fight. Presentation only. */
+function onBossImpact({ ms, strength }) {
+  triggerImpactPulse(strength * 0.7);
+  hapticPulse(strength * 0.8, strength * 0.5, 80 + strength * 60);
+  armHitStop(ms, 70);
+}
 // * Victim-side ram feedback — haptics/post-FX from shakeMinIntensity; directional DOM
 // * vignette from hitDirMinIntensity (HIT-FEEL-1: Round 1 quiet incoming, Round 2 wake normals).
 /**
@@ -1690,6 +1696,7 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
     onLocalKillConfirm,
     onLocalDoomed,
     onArenaKoFlash,
+    onBossImpact,
     triggerSpillNetcode,
     presentSpillBonusAward,
     startNpcChargeSfx,

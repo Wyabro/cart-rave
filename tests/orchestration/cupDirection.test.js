@@ -1,0 +1,90 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { cancelCupScene, cupSceneActive, lowerCurtain, raiseCurtain, showCupScene } from "../../src/orchestration/cupDirection.js";
+import { playCupScene } from "../../src/ui/cupScene.js";
+
+vi.mock("../../src/ui/cupScene.js", () => ({ playCupScene: vi.fn() }));
+const curtain = () => /** @type {HTMLElement | null} */ (document.getElementById("cr-cup-curtain"));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.mocked(playCupScene).mockReset().mockResolvedValue(undefined);
+});
+afterEach(async () => {
+  void lowerCurtain();
+  await vi.runAllTimersAsync();
+  vi.useRealTimers();
+});
+
+it("covers the screen before a scene opens and clears it afterward", async () => {
+  vi.mocked(playCupScene).mockImplementation(async () => { expect(curtain()?.style.opacity).toBe("1"); });
+  const done = showCupScene("loss");
+  expect(cupSceneActive()).toBe(true);
+  expect(playCupScene).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(300);
+  await done;
+  expect(playCupScene).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(600);
+  expect(curtain()).toBeNull();
+});
+
+it("holds between the scene and the arena, but never forever", async () => {
+  const done = showCupScene("gary", { hold: true });
+  await vi.advanceTimersByTimeAsync(300);
+  await done;
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(curtain()?.style.opacity).toBe("1");
+  expect(vi.mocked(playCupScene).mock.calls[0][1]).not.toHaveProperty("hold");
+  await vi.advanceTimersByTimeAsync(12000);
+  expect(curtain()).toBeNull();
+});
+
+it("stays up through a long scene and through back-to-back scenes", async () => {
+  vi.mocked(playCupScene).mockImplementation(() => new Promise(done => setTimeout(done, 60000)));
+  const first = showCupScene("opening");
+  await vi.advanceTimersByTimeAsync(59000);
+  expect(curtain()?.style.opacity).toBe("1");
+  await vi.advanceTimersByTimeAsync(2000);
+  await first;
+  void raiseCurtain();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(curtain()?.style.opacity).toBe("1");
+});
+
+it("clears the curtain when a match is cancelled mid-scene", async () => {
+  vi.mocked(playCupScene).mockImplementation((_cue, { signal }) => new Promise(done => signal.addEventListener("abort", () => done(undefined))));
+  const done = showCupScene("gary", { hold: true });
+  await vi.advanceTimersByTimeAsync(300);
+  cancelCupScene();
+  await done;
+  await vi.advanceTimersByTimeAsync(16000);
+  expect(cupSceneActive()).toBe(false);
+  expect(curtain()).toBeNull();
+});
+
+it("settles interrupted lowers and keeps the latest cover", async () => {
+  void raiseCurtain();
+  await vi.advanceTimersByTimeAsync(220);
+  const first = lowerCurtain();
+  const second = lowerCurtain();
+  await raiseCurtain();
+  await vi.advanceTimersByTimeAsync(500);
+  await Promise.all([first, second]);
+  expect(curtain()?.style.opacity).toBe("1");
+});
+
+it("waits for full coverage when reversing a fade", async () => {
+  void raiseCurtain();
+  await vi.advanceTimersByTimeAsync(220);
+  void lowerCurtain();
+  await vi.advanceTimersByTimeAsync(150);
+  expect(curtain()?.style.opacity).toBe("0");
+  const done = vi.fn();
+  void raiseCurtain().then(done);
+  void raiseCurtain().then(done);
+  await vi.advanceTimersByTimeAsync(219);
+  expect(done).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(done).toHaveBeenCalledTimes(2);
+  expect(curtain()?.style.opacity).toBe("1");
+});
