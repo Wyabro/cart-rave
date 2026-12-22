@@ -477,9 +477,14 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   scenePass.setMRT(sceneMrt);
   const beauty = scenePass.getTextureNode("output");
   // Resolve scene motion before bloom, grading, screen effects and HUD.
+  // TRAA reads only XY. Keep signed half-float precision without storing unused ZW.
+  if (opts.temporalAA) scenePass.getTexture("velocity").format = THREE.RGFormat;
   const temporal = opts.temporalAA
     ? traa(beauty, scenePass.getTextureNode("depth"), scenePass.getTextureNode("velocity"), camera)
     : null;
+  // Trust the current frame sooner on fast turns and respawns. Keep the
+  // original subpixel correction for slow pans across rails and fine edges.
+  if (temporal) temporal.maxVelocityLength = 96;
   const sceneColor = temporal ?? beauty;
 
   // * M4 GFX-05: Ground-Truth Ambient Occlusion (GTAO) from scene depth + MRT view normals.
@@ -683,7 +688,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       return fxaaEnabled;
     },
     set enabled(v) {
-      if (Boolean(v) !== fxaaEnabled) selectOutput(Boolean(v));
+      if (!temporal && Boolean(v) !== fxaaEnabled) selectOutput(Boolean(v));
     },
   };
 

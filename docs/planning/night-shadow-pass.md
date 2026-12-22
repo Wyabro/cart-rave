@@ -437,3 +437,32 @@ GFX-32. Explicit Night Shift Ultra WebGPU launches with nightTAA=1 enable Three.
 
 Codex self-review of index-BUjGsfVq. Chrome GPU instrumentation observed TRAANode.history and TRAANode.resolve in the trial. Both on/off Solo starts loaded the roof lightmap without browser errors. Ultra drive run-bQWdup covered seven seconds including a fall and respawn. Sampled images were readable. Fast motion ghosting, camera cuts, sustained cost and independent review remain open.
 Client build and QA passed with 3,925 tests.
+
+### Six-arena temporal AA
+
+Use explicit `preset=ultra&renderer=webgpu&taa=1` at launch. Omit taa for normal rendering. The old nightTAA switch stays scoped to Night Shift. Explicit taa overrides it. The pipeline selects the effect at creation, so reload for comparisons.
+
+The WebGPU backend now stores the two signed velocity components read by TRAANode in RG16F. This saves four bytes per render pixel compared with RGBA16F. Chrome reported rg16float for velocity. The color and history buffers retain their original precision. No change to the default renderer path.
+
+Night Shift at 1280 by 720, Solo Ultra WebGPU, 3.3 seconds of forward and left input. The observed median animation interval was 3.6 ms before and after. The 95th percentile moved from 7.1 to 7.3 ms. Single runs with background activity cannot establish a frame rate improvement.
+Codex self-review of index-DD4nCXhB. QA passed 3,926 tests. All six motion runs allocated RG16F velocity with no browser errors. Several routes ended in falls. Night Shift seven-second driving review run-SiMOxH covered respawn. Independent review and sustained ghosting checks remain open.
+
+### Ultra temporal defaults
+
+GFX-32. Ultra WebGPU now enables temporal reprojection at pipeline creation without a URL preset. Use `taa=0` to disable it. WebGL retains its existing AA. Reload after changing renderer or tier for comparison. The shared resolve now favors the current frame sooner during quick movement (96-pixel velocity threshold, previously 128). Skip redundant FXAA output selection while temporal AA owns the pipeline. All arenas retain the approved RG16F motion buffer. A rejected overlay blending experiment caused invalid GPU pipelines and was removed. These changes target motion quality and setup cost. No sustained FPS gain established.
+
+### Night Shift particles
+
+GFX-33. Try `nightParticles=1` on High or Ultra in Night Shift. The existing steam systems curl, expand and fade downwind. Three gusts animate the existing fleck buffer. No new draw calls or emitters. Reduced motion skips the preview. The unit test covers buffer reuse, particle count and switching back to Medium. Sparks and impact debris remain future work.
+
+Codex self-review of index-CdT4QRlU. Build and QA passed (3,926 tests). Seven-second preview drives on High run-YfW7kB and Ultra run-1pTS8C passed. A fixed vent camera on High confirmed the visible difference (vents.jpg, original above trial, different rounds). Independent review, long-match timing and Wyatt's particle review remain open.
+All six Ultra Solo turns without renderer or TAA overrides allocated RG16F velocity and TRAA history and resolve targets with no browser errors (na-live.log).
+
+### Night Shift contact preview
+
+GFX-33. The approved air trial still uses nightParticles=1. Packed dynamic fleck positions now update at most 60 times per second, independent of the vent simulation. Across 24,000 synthetic 240 Hz ticks the previous and new loops marked the buffer dirty 24,000 and 6,000 times respectively. This is a CPU loop check, not a GPU or FPS benchmark.
+
+On Night Shift High or Ultra, impactParticles=1 adds smoke and tumbling metal chips while stretching and cooling collision sparks. It includes the air trial unless nightParticles=0. The original effects remain the default. contactFx gates the preview and contactPool warms four additional pairs of emitters, sharing the existing textures and batches. A maximum contact emits 18 sparks, 5 puffs and 6 chips instead of 29 sparks, excluding the separate heavy ram and KO effects. Reduced motion and flash settings still gate contact effects.
+
+Codex self-review of index-BRIqCQLI. Seven-second drives passed on High WebGL run-Yjxgb4 and Ultra WebGPU run-4EhxXD. Separate controlled strikes in a diagnostic build verified smoke and chips at 150 ms on both renderers, with no browser errors. The diagnostic capture uses a fixed camera offset and separate rounds. Tests cover pool reuse, expiry and the fleck update cap. Wyatt's visual review, independent review and sustained performance checks remain open.
+Build and QA passed with 3,927 tests on rerun after a hook test timeout during concurrent graphics checks.

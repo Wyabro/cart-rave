@@ -338,8 +338,12 @@ it("defaults all finishes on and keeps overrides independent of lighting", async
   });
 });
 
-it("limits the temporal trial to explicit Night Shift Ultra launches", async () => {
-  for (const [level, preset, expected] of [["rooftop","ultra",true],["rooftop","high",false],["zanzibar","ultra",false]]) {
-    expect((await load(`?level=${level}&preset=${preset}&nightTAA=1`)).getDebugParams().nightTAA).toBe(expected);
-  }
+it("allows Ultra TAA by default even without a URL preset and keeps opt-outs", async () => {
+  for (const [query, expected] of [
+    ["", true], ["?level=zanzibar&preset=ultra", true], ["?taa=0", false],
+    ["?level=rooftop&nightTAA=0", false], ["?level=zanzibar&nightTAA=0", true],
+    ["?level=rooftop&nightTAA=0&taa=1", true],
+  ]) expect((await load(query)).getDebugParams().temporalAA).toBe(expected);
+  expect((await load("")).getDebugParams().nightParticles).toBe(false);
+  expect((await load("?nightParticles=1")).getDebugParams().nightParticles).toBe(true);
 });
