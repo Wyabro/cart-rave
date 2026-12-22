@@ -178,6 +178,23 @@ describe("FEEL-POLISH-1", () => {
       expect(orch.getHitStop().until).toBe(1690);
     });
 
+    it("uses 600 ms between heavy freezes when the cooldown is omitted", () => {
+      const fx = CONFIG.ramming.fx;
+      const previous = fx.heavyHitStopCooldownMs;
+      try {
+        delete fx.heavyHitStopCooldownMs;
+        orch.triggerLocalRamShake(.9, true);
+        nowMs = 1599;
+        orch.triggerLocalRamShake(.9, true);
+        expect(orch.getHitStop().until).toBe(1030);
+        nowMs = 1600;
+        orch.triggerLocalRamShake(.9, true);
+        expect(orch.getHitStop().until).toBe(1630);
+      } finally {
+        fx.heavyHitStopCooldownMs = previous;
+      }
+    });
+
     it("never shortens an active 80ms KO hitstop when a heavy ram fires right after", () => {
       orch.onLocalKoConfirm(1);
       const koUntil = orch.getHitStop().until;

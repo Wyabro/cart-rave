@@ -479,13 +479,34 @@ describe("Cart death shatter explosion VFX (SHATTER-GFX-1)", () => {
     expect(ringMatSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("hides an expired blast after a skipped fade without respawning the cart", () => {
+  it("uploads billboard buffers only when particles are present", () => {
     const { cart } = makeMockCart();
     triggerCartShatter(cart, scene);
     const ex = cart._shatterState.explosion;
-    expect(updateShatterEffect(cart, .016, ex.startMs + 120)).toBe(true);
-    expect(ex.group.visible).toBe(true);
+    for (const p of [...ex.smokes, ...ex.arenaPlumes]) p.delayMs = 100;
+    const versions = () => [ex.soot, ex.glow].flatMap(batch =>
+      ["puff", "spin", "color"].map(key => batch.geometry.attributes[key].version));
+    const initial = versions();
+    updateShatterEffect(cart, .016, ex.startMs + 10);
+    expect(ex.soot.visible || ex.glow.visible).toBe(false);
+    expect(versions()).toEqual(initial);
+    updateShatterEffect(cart, .016, ex.startMs + 200);
+    expect(ex.soot.visible && ex.glow.visible).toBe(true);
+    expect(versions()).toEqual(initial.map(v => v + 1));
+    cleanupShatter(cart, scene);
+  });
+
+  it.each([960, 120])("hides all Sudden Death parts after the last frame at %i ms", last => {
+    const { cart } = makeMockCart();
+    triggerCartShatter(cart, scene);
+    const ex = cart._shatterState.explosion;
+    const { parts } = cart._shatterState;
+    expect(parts.length).toBeGreaterThan(0);
+    expect(updateShatterEffect(cart, .016, ex.startMs + last)).toBe(true);
+    expect(ex.group.visible).toBe(last < 960);
+    expect(parts.some(part => part.mesh.visible)).toBe(true);
     expect(updateShatterEffect(cart, .016, ex.startMs + 1300)).toBe(false);
+    expect(parts.every(part => !part.mesh.visible)).toBe(true);
     expect(ex.group.visible).toBe(false);
     expect(cart.mesh.visible).toBe(false);
     cleanupShatter(cart, scene);

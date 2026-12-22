@@ -779,7 +779,7 @@ function writeBillboard(batch, x, y, z, scale, rotation, color, opacity) {
 function uploadBillboards(batch) {
   const { puff, spin, color } = batch.geometry.attributes;
   batch.visible = batch.geometry.instanceCount > 0;
-  puff.needsUpdate = spin.needsUpdate = color.needsUpdate = true;
+  if (batch.visible) puff.needsUpdate = spin.needsUpdate = color.needsUpdate = true;
 }
 
 /**
@@ -1569,10 +1569,13 @@ export function isShatterAnimating(cart, now) {
  */
 export function updateShatterEffect(cart, dt, now, camera) {
   const state = cart?._shatterState;
-  if (!state?.explosion) return false;
-  // A long frame can skip the fade. Sudden Death has no respawn cleanup.
+  if (!state?.explosion || state.finished) return false;
+  // Sudden Death can keep this state until round cleanup. The parts are
+  // separate scene children and outlast the explosion group's fade.
   if (!isShatterAnimating(cart, now)) {
+    state.finished = true;
     state.explosion.group.visible = false;
+    for (const part of state.parts) part.mesh.visible = false;
     return false;
   }
 

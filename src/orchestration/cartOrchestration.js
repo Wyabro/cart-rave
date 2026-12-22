@@ -510,7 +510,7 @@ function triggerLocalRamShake(intensity, isBoosting = false) {
     const now = performance.now();
     if (now >= nextRamFreeze && now >= hitStop.until) {
       armHitStop(fx.heavyHitStopMs ?? 30, fx.heavyHitStopBlendMs ?? 60, now);
-      if (hitStop.until > now) nextRamFreeze = now + fx.heavyHitStopCooldownMs;
+      if (hitStop.until > now) nextRamFreeze = now + (fx.heavyHitStopCooldownMs ?? 600);
     }
   }
   if (isBoosting && clampedI >= 0.72) {
