@@ -13,13 +13,22 @@ it.each([true,false])("matches the shelf angle and seeks the break in either dir
   const stage=directDennis(steady),original=directPrinciple(steady);
   const at=stage.renderAt;
   expect(at(9.65).camera).toEqual(original.renderAt(17.8).camera);
-  const frames=[0,.72,1.3,4.82,5,5.48,6.2,8.31,9,10.35,11,13,14.12,15,15.62,18,18.78,19.51,20.45,20.59,21.36,22.45,24].map(at);
+  const frames=[0,.72,1.3,4.82,5,5.48,6.04,6.09,6.42,6.93,7.54,8.31,9,10.35,11,13,14.12,15,15.62,18,18.78,19.51,20.45,20.59,21.36,22.45,24].map(at);
   for(const f of frames.reverse()){
     const fresh=directDennis(steady);
     expect(at(f.t)).toEqual(f);
     expect(fresh.renderAt(f.t)).toEqual(f);
     fresh.dispose();
   }
+  expect(at(5.63)).toMatchObject({bite:0,lift:0,chew:0});
+  for(const [time,remaining] of [[6.03,1],[6.86,.5]]){
+    expect(at(time).lift).toBeGreaterThan(.95);
+    expect(at(time).chew).toBeGreaterThan(.95);
+    expect(at(time).bite).toBe(1-remaining);
+    expect(at(time+.14).bite).toBe(1.5-remaining);
+  }
+  expect(at(6.42)).toMatchObject({bite:.5,lift:0});
+  expect(at(7.71)).toMatchObject({bite:1,lift:0,gulp:1,drop:0});
   expect(at(9).drop).toBe(1);
   expect(at(13).push).toBe(0);
   expect(at(14).push).toBe(1);

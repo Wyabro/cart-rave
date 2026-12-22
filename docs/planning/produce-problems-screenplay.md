@@ -277,7 +277,7 @@ Use `node scripts/expression.mjs 8 --refreshments` and `node scripts/check-openi
 >
 > **Second · Gary** “Second place. How very nearly impressive.”
 
-**05–09 s.** As Gary turns a page, cut close on Kevin. A last bite, a small chew, a peel dangling over his basket. Keep the source of the banana out of frame. The viewer should suspect Kevin. Dennis must still be alive at Sundial Station.
+**05–09 s.** As Gary turns a page, cut close on Kevin. Kevin takes a bite, pulls the half banana back into view, then eats the rest. He swallows and drops the empty peel. Keep the source of the banana out of frame. The viewer should suspect Kevin. Dennis must still be alive at Sundial Station.
 
 **09–13 s.** Return to the exact angle from Scene 3. The tray is level. The space between two bananas is empty. Cut the music. Gary's glasses slide down.
 
@@ -295,16 +295,16 @@ The first Gary challenge plays the 24-second version. The current standings sele
 
 | Pass | Self-review |
 |---|---|
-| 01 | Blocked the microphone, lectern, peel and two front wheels. Checked reverse seeks. |
-| 02 | Checked the page turn, last bite, peel drop, wheel contact and clipboard split in clay. |
-| 03 | Lit the microphone and the two hanging board halves. Kept the tray level. |
-| 04 | Checked the existing produce labels, badge and six imitation stages. The peel has no sticker. |
-| 05 | Matched the Scene 3 shelf camera. Kept the gap between the fourth and sixth bananas in focus. |
+| 01 | Staged two bites with a pause between them. Moved the microphone clear of Gary’s face. Checked reverse seeks. |
+| 02 | Checked the microphone yoke, curling paper, fruit and four peel strips in clay. |
+| 03 | Added grille slats, pivot screws, springs and a bitten edge. Each half keeps its own clip. |
+| 04 | Printed the shift report and two checklists. Checked six imitation stages. The peel has no sticker. |
+| 05 | Checked both jaw closures and the warm light on the peel. Kept the Scene 3 shelf angle. |
 | 06 | Checked 721 camera positions, three subtitle layouts and five speech levels. Moved the reverse shot clear of Wayne’s mug. |
 | 07 | Tested both ranks, retry, replay, three skips, resume and graphics loss. |
 | 08 | Reviewed sampled frames and the temporary mix. Exported first place, second place, silent and reduced motion at 1280×720 and 30 fps. |
 
-Use `node scripts/expression.mjs 8 --dennis` and `node scripts/check-opening-continuity.mjs --dennis`. Captures are in `.diag-captures/cine-ch1-s8-wheres-dennis/pass-01/` through `pass-08/`.
+Use `node scripts/expression.mjs 8 --dennis` and `node scripts/check-opening-continuity.mjs --dennis`. Captures are in `.diag-captures/cine-ch1-s8-wheres-dennis/revision-2/pass-01/` through `pass-08/`.
 
 ## Scene 9 · Acting Manager
 

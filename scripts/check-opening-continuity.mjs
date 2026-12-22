@@ -9,7 +9,7 @@ const dennis=process.argv.includes("--dennis");
 const snacks=process.argv.includes("--refreshments");
 const lift=process.argv.includes("--lift");
 const road=process.argv.includes("--road");
-const dir=dennis?".diag-captures/cine-ch1-s8-wheres-dennis/pass-07/":snacks?".diag-captures/cine-ch1-s7-staff-refreshments/revision-2/pass-07/":lift?".diag-captures/cine-ch1-s6-freight-elevator/revision-2/pass-07/":road?".diag-captures/cine-ch1-s5-on-the-road/revision-2/pass-07/":award?".diag-captures/cine-ch1-s4-employee-of-the-month/revision-2/pass-07/":principle?".diag-captures/cine-ch1-s3-the-third-principle/revision-4/pass-07/":expression?".diag-captures/cine-ch1-s2-personal-expression/revision-4/pass-07/":".diag-captures/cine-ch1-s1-another-day-at-work/focus/pass-08/";
+const dir=dennis?".diag-captures/cine-ch1-s8-wheres-dennis/revision-2/pass-07/":snacks?".diag-captures/cine-ch1-s7-staff-refreshments/revision-2/pass-07/":lift?".diag-captures/cine-ch1-s6-freight-elevator/revision-2/pass-07/":road?".diag-captures/cine-ch1-s5-on-the-road/revision-2/pass-07/":award?".diag-captures/cine-ch1-s4-employee-of-the-month/revision-2/pass-07/":principle?".diag-captures/cine-ch1-s3-the-third-principle/revision-4/pass-07/":expression?".diag-captures/cine-ch1-s2-personal-expression/revision-4/pass-07/":".diag-captures/cine-ch1-s1-another-day-at-work/focus/pass-08/";
 await mkdir(dir,{recursive:true});
 const config={outDir:".diag-captures/opening-gate-preview"};
 await build({build:config,logLevel:"error"});

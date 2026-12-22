@@ -22,7 +22,7 @@ export function dennisBeats(rank=1){
 export function directDennis(steady=false){
   const beats=dennisBeats(),timeline=gsap.timeline({paused:true});
   for(const beat of beats)timeline.addLabel(beat.id,beat.startSec);
-  const c={roll:0,pride:0,page:0,chew:0,bite:0,drop:0,shock:0,glasses:0,check:0,
+  const c={roll:0,pride:0,page:0,chew:0,lift:0,bite:0,gulp:0,drop:0,shock:0,glasses:0,check:0,
     nudge:0,push:0,down:0,look:0,side:0,toe:0,brow:0,bend:0,break:0,escape:0,hero:0};
   function track(key,...steps){
     let value=0;
@@ -34,8 +34,12 @@ export function directDennis(steady=false){
   track("roll",[0,1.06,1.83]);
   track("pride",[.76,.38,.095],[1.53,.37,0],[2.8,.58,.08],[4.39,.49,-.036],[5.24,.31,0]);
   track("page",[4.82,.62,1]);
-  track("bite",[5.69,.37,1]);
-  track("chew",[5.69,.18,1],[5.93,.17,0],[6.28,.21,.83],[6.49,.23,0],[6.85,.18,.59],[7.03,.24,0]);
+  // Hold a bitten end in view between two distinct jaw closures.
+  track("lift",[5.72,.35,1],[6.11,.29,0],[6.54,.35,1],[6.99,.33,0]);
+  track("bite",[6.036,.085,.5],[6.87,.092,1]);
+  track("chew",[5.71,.22,1],[6.025,.13,0],[6.23,.09,.55],[6.32,.13,0],
+    [6.54,.2,1],[6.87,.13,0],[7.1,.1,.68],[7.21,.13,0],[7.39,.08,.39],[7.47,.12,0]);
+  track("gulp",[7.56,.15,1],[7.71,.18,0]);
   track("check",[7.32,.36,-.58],[8.18,.28,.51],[8.56,.29,0]);
   track("drop",[8.34,.47,1,"power2.in"]);
   track("shock",[10.37,.36,.085],[10.77,.28,.02],[12.42,.32,0]);
@@ -57,9 +61,9 @@ export function directDennis(steady=false){
     const {_gsap,...pose}=/** @type {typeof c & {_gsap?:unknown}} */(c);
     const z=c.roll-2.4;
     let camera=[-.29,1.57,2.38,-1.96,1.16,-.88,41];
-    if(t>=1.3)camera=[-2.14,1.44,2.39,-1.92,1.18,.24,36];
-    if(t>=4.82)camera=[-2.51,1.54,2.25,-1.97,.73,.92,35];
-    if(t>=5.48)camera=[-.31,1.41,.87,-.97,1.11,3.1,39];
+    if(t>=1.3)camera=[-2.19,1.46,2.62,-1.91,1.14,.24,37];
+    if(t>=4.82)camera=[-2.26,1.19,2.35,-2,.67,.94,35];
+    if(t>=5.48)camera=[-.39,1.21,.74,-.91,1,3.1,41];
     if(t>=8.31)camera=[-.1,.54,1.72,-.3,steady?.49:.63-.4*c.drop,2.93,55];
     if(t>=9)camera=[.43,1.58,.34,2.1,1.41,.41,36];
     if(t>=10.35)camera=[-2.28,1.52,2.13,-2,1.24,.34,31];

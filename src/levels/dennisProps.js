@@ -1,12 +1,58 @@
 import * as T from "three";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 
-export function dennisProps({box,group,own,cast,world},holder,halves,peel,mic){
-  const brass=0xe8ac41,steel=0x8798a2,ink=0x142636,red=0xac2534,cream=0xffedbd;
+import {lettering} from "./produceProps.js";
+
+function printForm(own,side=0){
+  const c=document.createElement("canvas"),w=side?768:1728;
+  c.width=w;c.height=768;
+  const g=c.getContext("2d");
+  const ink="#183344",green="#155446",red="#b12b26";
+  function rect(x,y,width,height,color){
+    g.fillStyle=color;g.fillRect(x,y,width,height);
+  }
+  function text(label,x,y,size,color){
+    g.font="900 "+size+"px Arial, sans-serif";
+    g.fillStyle=color;g.fillText(label,x,y);
+  }
+  rect(0,0,w,768,"#fff4cf");
+  rect(36,36,w-72,8,green);
+  rect(36,714,w-72,6,green);
+  if(!side){
+    rect(296,61,1136,125,green);
+    text("PRODUCE DEPT.",433,159,103,"#fff7de");
+    text("SHIFT REPORT",607,249,62,ink);
+  }else{
+    text(side<0?"STOCK":"DUTY",side<0?218:194,164,92,green);
+  }
+  const labels=side<0?["APPLES","CITRUS","BANANAS","PEARS"]:side?["OPEN","SORT","COUNT","CLOSE"]:["DELIVERIES","DISPLAY","ROLL CALL"];
+  const x=side?70:135,top=side?202:279,step=side?121:132;
+  for(const [i,label] of labels.entries()){
+    const y=top+i*step;
+    rect(x,y,w-2*x,4,"#818875");
+    rect(x+9,y+31,60,60,ink);
+    rect(x+15,y+37,48,48,"#fff4cf");
+    text(label,x+103,y+83,side?51:61,ink);
+    if(i<2){
+      g.strokeStyle="#235d97";g.lineWidth=12;
+      g.beginPath();g.moveTo(x+18,y+51);g.lineTo(x+39,y+77);g.lineTo(x+90,y+12);g.stroke();
+    }
+  }
+  if(!side){
+    g.translate(1120,506);g.rotate(-.156);
+    rect(-14,-88,422,133,red);
+    rect(-3,-77,400,111,"#fff4cf");
+    text("GARY",63,14,91,red);
+  }
+  return lettering(c,own);
+}
+
+export function dennisProps({box,group,own,cast},holder,halves,peel,mic){
+  const brass=0xffba49,steel=0xb4c8cd,ink=0x10253a,red=0xac2534,cream=0xffedbd;
   function part(p,x,y,z,geo,color){
     const m=box(p,x,y,z,1,1,1,color,own(geo));
     if(color===steel||color===brass){
-      m.material.metalness=.65;m.material.roughness=.3;
+      m.material.metalness=.49;m.material.roughness=.28;
     }
     return m;
   }
@@ -21,26 +67,85 @@ export function dennisProps({box,group,own,cast,world},holder,halves,peel,mic){
     return part(p,0,0,0,new T.TubeGeometry(line,24,r,10),color);
   }
 
-  // Table microphone on a weighted stand, with a braided flexible neck.
+  function pin(p,x,y,z,r,depth,color,axis="z"){
+    const m=disc(p,y,r,depth,color);
+    m.position.set(x,y,z);
+    if(axis==="z")m.rotation.x=Math.PI/2;
+    else m.rotation.z=Math.PI/2;
+    return m;
+  }
+  function screw(p,x,y,z,r){
+    pin(p,x,y,z,r,.009,brass);
+    pad(p,x,y,z+.005,1.33*r,.004,.002,.001,ink).rotation.z=.41;
+  }
+  // Ribbon microphone and the U-shaped yoke around its trunnions.
   disc(mic,.026,.22,.052,ink);
   disc(mic,.061,.19,.022,steel);
   disc(mic,.118,.071,.11,ink);
-  disc(mic,.516,.028,.89,steel);
-  for(const y of [.15,.86,.927])disc(mic,y,.042,.031,brass);
-  pipe(mic,[[0,.93,0],[-.012,1.02,.005],[-.117,1.075,-.035],[-.146,1.167,-.084]],.025,ink);
-  const head=group(mic,-.145,1.207,-.103);
-  head.rotation.x=-.54;
-  pad(head,0,0,0,.164,.224,.135,.054,ink);
+  disc(mic,.466,.028,.71,steel);
+  for(const y of [.15,.76,.818])disc(mic,y,.043,.03,brass);
+  pipe(mic,[[0,.81,0],[-.005,.87,0],[-.083,.925,-.028],[-.084,.98,-.042]],.026,ink);
+  disc(mic,.074,.158,.012,ink);
+  disc(mic,.083,.094,.01,brass);
+  for(let i=0;i<4;i++)disc(mic,.704+.012*i,.036,.006,ink);
+  const yoke=group(mic,-.084,1.218,-.042);
+  yoke.rotation.y=.23;
+  const head=group(yoke);
+  head.rotation.x=-.29;
+  pipe(yoke,[[-.146,0,0],[-.146,-.156,0],[-.118,-.214,0],[0,-.222,0],
+    [.118,-.214,0],[.146,-.156,0],[.146,0,0]],.018,steel);
+  pipe(yoke,[[0,-.118,-.046],[.034,-.211,-.091],[.136,-.251,-.073],
+    [.157,-.333,-.048],[.104,-.472,-.008]],.009,ink);
+  const shell=pad(head,0,0,0,.216,.326,.176,.077,ink);
+  shell.material.roughness=.28;
+  shell.material.metalness=.36;
   for(const side of [-1,1]){
-    for(let i=-3;i<=3;i++)pad(head,0,i*.024,side*.064,.144,.011,.017,.005,steel);
-    pad(head,0,0,side*.071,.023,.194,.016,.006,brass);
+    pad(head,side*.108,0,0,.018,.212,.034,.009,brass);
+    pin(yoke,side*.144,0,0,.037,.077,brass,"x");
+    pin(yoke,side*.18,0,0,.029,.016,steel,"x");
+    pin(yoke,side*.19,0,0,.019,.009,ink,"x");
+    pad(yoke,side*.195,0,0,.003,.005,.025,.001,brass).rotation.x=.47;
+    pad(head,0,0,side*.09,.022,.295,.018,.009,steel);
+    pin(head,0,-.034,side*.102,.025,.009,brass);
+    pin(head,0,-.034,side*.108,.016,.005,red).material.emissive.setHex(0xdb1905);
+    for(let j=-5;j<=5;j++){
+      const w=.108-.00053*j*j;
+      const z=side*(.091-.000026*j**4),y=j*.026;
+      pipe(head,[[-w,y,0],[-w*.93,y,.55*z],[-w*.63,y,.91*z],[0,y,z],
+        [w*.63,y,.91*z],[w*.93,y,.55*z],[w,y,0]],.007,steel);
+    }
   }
-  disc(head,-.114,.045,.031,brass);
+
   // The clips stay on the rails as each half pivots about its outside corner.
-  const sheet=group(holder,0,.224,.054);
-  pad(sheet,0,-.267,0,1.054,.528,.006,.003,cream);
-  pad(sheet,0,-.072,.006,.83,.027,.003,.001,red);
-  for(let i=0;i<6;i++)pad(sheet,0,-.145-i*.061,.006,.87,.009,.002,.001,steel);
+  const sheet=group(holder,0,.198,.048);
+  const leaf=part(sheet,0,0,0,new T.PlaneGeometry(1.116,.497,1,32),cream);
+  leaf.material.side=T.DoubleSide;
+  leaf.material.map=printForm(own);
+  leaf.material.color.setHex(0xffffff);
+  const vertices=leaf.geometry.attributes.position;
+  let lastPage=-1;
+  function turnPage(progress){
+    if(progress===lastPage)return;
+    lastPage=progress;
+    // Curl the free edge first, keeping the binding fixed under the clips.
+    let y=0,z=0;
+    for(let i=0;i<=32;i++){
+      if(i){
+        const angle=progress*Math.PI+.97*Math.sin(progress*Math.PI)*(i/32-.31);
+        y-=Math.cos(angle)*.497/32;
+        z+=Math.sin(angle)*.497/32;
+      }
+      for(const k of [2*i,2*i+1]){
+        vertices.setY(k,y);
+        vertices.setZ(k,z);
+      }
+    }
+    vertices.needsUpdate=true;
+    leaf.geometry.computeVertexNormals();
+    leaf.geometry.computeBoundingBox();
+    leaf.geometry.computeBoundingSphere();
+    sheet.visible=progress<.998;
+  }
   const rails=[];
   const split=[[0,.228],[-.039,.128],[.031,.052],[-.023,-.012],[.052,-.118],[-.01,-.196],[0,-.334]];
   for(const [i,half] of halves.entries()){
@@ -51,27 +156,39 @@ export function dennisProps({box,group,own,cast,world},holder,halves,peel,mic){
     pipe(rail,[[0,0,-.062],[0,.043,-.31],[0,.117,-.54]],.025,brass);
     for(const z of [-.07,-.46])pad(rail,0,-.024,z,.119,.194,.079,.019,ink);
     const outline=new T.Shape();
-    outline.moveTo(side*.035,.051);
+    outline.moveTo(side*.045,.014);
+    outline.quadraticCurveTo(side*.045,.064,0,.064);
     for(const [x,y] of split)outline.lineTo(x-side*.57,y-.18);
-    outline.lineTo(side*.035,-.514);
+    outline.lineTo(0,-.514);
+    outline.quadraticCurveTo(side*.045,-.514,side*.045,-.47);
     outline.closePath();
-    part(half,0,0,-.036,new T.ExtrudeGeometry(outline,{depth:.052,bevelSize:.003,bevelThickness:.003,bevelSegments:2}),0x845131);
-    pad(half,-side*.306,-.23,.023,.424,.493,.012,.005,cream);
-    pad(half,-side*.306,-.058,.032,.376,.028,.006,.002,0x215445);
-    for(let row=0;row<5;row++){
-      const y=-.141-row*.066;
-      pad(half,-side*.452,y,.032,.024,.024,.005,.002,0xac7840);
-      pad(half,-side*.286,y,.032,.258,.009,.005,.002,steel);
+    part(half,0,0,-.036,new T.ExtrudeGeometry(outline,{depth:.052,bevelSize:.003,bevelThickness:.003,bevelSegments:2}),0x783922);
+    for(let n=0;n<3;n++)pad(half,-side*.303,-.229+n*.004,.022+n*.004,.466,.503,.004,.002,cream);
+    const card=part(half,-side*.303,-.221,.034,new T.PlaneGeometry(.46,.49),0xffffff);
+    card.material.map=printForm(own,side);
+    const clamp=group(half,-side*.102,0,.069);
+    pad(clamp,0,0,0,.221,.106,.024,.012,steel);
+    pin(clamp,0,.012,.022,.023,.202,brass,"x");
+    pad(clamp,0,-.061,.018,.204,.036,.025,.009,ink);
+    pipe(clamp,[[-.072,-.054,.02],[-.081,.059,.042],[-.057,.095,.044],
+      [.057,.095,.044],[.081,.059,.042],[.072,-.054,.02]],.009,steel);
+    for(const sign of [-1,1]){
+      const spring=part(clamp,sign*.045,.012,.022,new T.TorusGeometry(.024,.003,6,20),ink);
+      spring.rotation.y=Math.PI/2;
+      for(let j=1;j<=3;j++){
+        const ring=spring.clone();ring.position.x+=sign*j*.007;clamp.add(ring);
+      }
+      screw(clamp,sign*.084,-.021,.015,.009);
     }
-    pad(rail,0,0,.034,.132,.117,.051,.013,brass);
-    pad(rail,0,0,.064,.09,.074,.017,.008,ink);
-    const rivet=disc(rail,0,.023,.029,steel);
-    rivet.rotation.x=Math.PI/2;rivet.position.z=.082;
+    pad(clamp,0,-.072,-.001,.196,.018,.047,.006,ink);
+    pin(rail,0,0,.015,.036,.079,ink);
+    screw(rail,0,0,.058,.022);
+    pad(half,-side*.051,-.267,.022,.081,.091,.006,.007,side<0?red:brass);
   }
   const brow=group(cast.gary.body,.34,.56,-1.131);
   pipe(brow,[[-.195,-.018,0],[-.068,.022,0],[.128,.026,.006],[.185,.001,.01]],.024,ink);
   // Four tapered, curling strips around the same stem in the bite and floor shots.
-  const skin=0xffbf17,tip=0x653923;
+  const skin=0xffb600,tip=0x653923;
   const flaps=[];
   for(let j=0;j<4;j++){
     const hinge=group(peel,0,.18,0);
@@ -89,29 +206,71 @@ export function dennisProps({box,group,own,cast,world},holder,halves,peel,mic){
     }
     const g=new T.BufferGeometry();
     g.setAttribute("position",new T.Float32BufferAttribute(points,3));
+    // Give each strip two skins and a rolled edge that reads in silhouette.
+    const count=points.length/3;
+    const outer=g.clone(),reverse=[];
+    for(let k=0;k<indices.length;k+=3)reverse.push(indices[k],indices[k+2],indices[k+1]);
+    outer.setIndex(reverse);outer.computeVertexNormals();
     g.setIndex(indices);g.computeVertexNormals();
-    const strip=part(flap,0,0,0,g,skin);
-    strip.material.side=T.DoubleSide;
-    const liner=box(flap,0,.006,0,1,1,.76,cream,g);
-    liner.material.side=T.DoubleSide;
+    part(flap,0,0,0,g,skin);
+    part(flap,0,.008,0,outer,0xffdf82);
+    for(const edge of [0,4]){
+      const rim=[];
+      for(let i=edge;i<count;i+=5)rim.push(points.slice(i*3,i*3+3));
+      pipe(flap,rim,.009,skin);
+    }
   }
-  pipe(peel,[[0,.087,0],[0,.18,0],[-.031,.274,0]],.047,skin);
-  pipe(peel,[[-.03,.268,0],[-.041,.298,0]],.043,tip);
-  const morsel=group(world,-1.065,1.015,2.59);
-  for(const [x,y,z] of [[.025,0,.12],[.535,.066,.005]]){
-    part(morsel,x,y,z,new T.SphereGeometry(.064,14,10),cream);
+  // Close the stem where the peel meets the fruit.
+  part(peel,0,.17,0,new T.SphereGeometry(.079,20,12),skin).scale.set(1,.76,1);
+  const stalk=group(peel,0,.17,0);
+  pipe(stalk,[[0,-.083,0],[0,.01,0],[-.031,.104,0]],.047,skin);
+  pipe(stalk,[[-.03,.098,0],[-.041,.128,0]],.043,tip);
+  // The fruit stays full width. Each bite shortens the exposed arc.
+  const fruit=group(peel,0,.174,0);
+  const pulp=new T.BufferGeometry();
+  const rings=30,sides=24;
+  const pos=new T.BufferAttribute(new Float32Array((rings+1)*sides*3),3),faces=[];
+  for(let i=1;i<=rings;i++)for(let j=0;j<sides;j++){
+    const a=(i-1)*sides+j,b=(i-1)*sides+(j+1)%sides;
+    faces.push(a,a+sides,b,b,a+sides,b+sides);
   }
-  pipe(morsel,[[.025,0,.135],[.18,-.04,-.012],[.357,-.014,-.01],[.53,.066,0]],.067,cream);
-
+  pulp.setAttribute("position",pos);pulp.setIndex(faces);
+  const flesh=part(fruit,0,0,0,pulp,0xffefb0);
+  flesh.material.roughness=.58;
+  flesh.material.side=T.DoubleSide;
+  let lastBite=-1;
+  function eat(s){
+    if(s.bite===lastBite)return;
+    lastBite=s.bite;
+    fruit.visible=s.bite<1;
+    if(!fruit.visible)return;
+    for(let i=0;i<=rings;i++){
+      const v=Math.min(i/(rings-3),1),u=v*(1-s.bite);
+      const r=(.079+.021*Math.sin(u*Math.PI))*(i===rings?0:i===rings-1?.63:i===rings-2?.89:1);
+      const angle=Math.atan((.036+.372*u)/.63);
+      for(let j=0;j<sides;j++){
+        const a=2*Math.PI*j/sides;
+        const radius=r*(1+.028*Math.cos(5*a));
+        const c=Math.cos(a)*radius;
+        const tooth=Math.min(1,s.bite*2)*Math.max(0,i-rings+5)/5;
+        const end=Math.max(0,i-rings+3)*(.021-.008*Math.min(1,s.bite*2))+
+          tooth*(i===rings?-.049:.016*Math.cos(7*a)+.021*Math.sin(3*a));
+        const x=-.63*u-end,y=.036*u+.186*u*u;
+        pos.setXYZ(i*sides+j,x+c*Math.sin(angle),y+c*Math.cos(angle),radius*Math.sin(a)+.057*u);
+      }
+    }
+    pos.needsUpdate=true;
+    pulp.computeVertexNormals();pulp.computeBoundingBox();pulp.computeBoundingSphere();
+  }
   return s=>{
+    stalk.rotation.z=-1.24*(1-s.drop);
     flaps.forEach((flap,i)=>{
       flap.rotation.z=-(1-s.drop)*[.52,1.02,.76,.92][i];
       flap.scale.x=1+(1-s.drop)*(i===1?.48:.15);
     });
     brow.rotation.z=-.08+s.brow*.48;
     brow.position.y=.555+.04*s.brow;
-    sheet.rotation.x=-Math.PI*s.page;
-    sheet.visible=s.page<.98;
+    turnPage(s.page);
     for(const [i,half] of halves.entries()){
       const side=i?1:-1;
       const x=side*.57*Math.cos(s.bend*.38);
@@ -119,9 +278,6 @@ export function dennisProps({box,group,own,cast,world},holder,halves,peel,mic){
       half.rotation.y=side*s.bend*.38;
       half.rotation.z=side*s.break*.98;
     }
-    morsel.visible=s.t>=5.48&&s.bite<.99;
-    morsel.scale.set(1-s.bite,1-s.bite*.49,1-s.bite*.6);
-    morsel.position.z=2.59+s.bite*.115;
-
+    eat(s);
   };
 }
