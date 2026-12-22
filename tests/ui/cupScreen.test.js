@@ -20,6 +20,20 @@ beforeEach(() => {
 });
 afterEach(() => dialog.remove());
 
+it("offers the next unplayed match and a return to the Break Room", () => {
+  model.matches[0].place=4;
+  model.matches[1].available=true;
+  renderCupScreen(dialog,model,actions);
+  const next=dialog.querySelector("[autofocus]");
+  expect(next.textContent).toContain("NEXT MATCH");
+  next.click();
+  expect(actions.play).toHaveBeenCalledWith(1);
+  const back=dialog.querySelector('[data-action="back"]');
+  expect(back.textContent).toContain("BREAK ROOM");
+  back.click();
+  expect(actions.back).toHaveBeenCalledOnce();
+});
+
 it("labels the chapter schedule with the menu mode", () => {
   renderCupScreen(dialog, model, actions);
   expect(dialog.querySelector(".cup-kicker").textContent).toBe("CAMPAIGN CHAPTER 1");

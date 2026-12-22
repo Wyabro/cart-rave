@@ -44,7 +44,7 @@ function mount(dialog) {
         <button type="button" data-cup-difficulty="medium">FULL-TIME</button>
         <button type="button" data-cup-difficulty="hard">OVERTIME</button>
       </div>
-      <button type="button" data-action="back">← BACK</button>
+      <button type="button" data-action="back">← BREAK ROOM</button>
     </footer>`;
 }
 
@@ -111,7 +111,7 @@ export function renderCupScreen(dialog, model, actions) {
     button.querySelector("b").textContent = arena;
     button.querySelector("small").textContent = mode;
     button.querySelector(".cup-place").textContent = PLACES[place - 1] || "";
-    button.querySelector(".cup-action").textContent = !available ? "LOCKED" : place ? "RETRY" : "PLAY ›";
+    button.querySelector(".cup-action").textContent = !available ? "LOCKED" : place ? "RETRY" : index === next && done ? "NEXT MATCH ›" : "PLAY ›";
     button.onclick = () => actions.play(index);
   });
 

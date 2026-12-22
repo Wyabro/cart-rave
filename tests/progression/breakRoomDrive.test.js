@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { Scene } from "three";
-import { createBreakRoomDrive } from "../../src/progression/breakRoomDrive.js";
+import { Scene, Group } from "three";
+import { createBreakRoomDrive, staffParking } from "../../src/progression/breakRoomDrive.js";
 
 function room(extra = {}) {
   const scene = new Scene();
@@ -17,6 +17,44 @@ function room(extra = {}) {
 }
 
 describe("break room drive", () => {
+  it("hops once per press and turns faster until landing", () => {
+    const {drive}=room();
+    const state=drive.step(.1,{hop:true,steer:1});
+    expect(drive.lift).toBeGreaterThan(0);
+    expect(Math.abs(state.yaw)).toBeGreaterThan(.5);
+    for(let i=0;i<7;i++) drive.step(.1,{hop:true});
+    expect(drive.lift).toBe(0);
+    drive.step(.02,{});
+    drive.step(.1,{hop:true});
+    expect(drive.lift).toBeGreaterThan(0);
+    drive.dispose();
+  });
+
+  it("opens the fridge from the clear aisle and shuts it on a second hit", () => {
+    const {drive,advance}=room();
+    const state=drive.step(0,{});
+    for(const open of [true,false]){
+      Object.assign(state,{x:-5.4,z:-2.35,yaw:Math.PI/2});
+      advance(54,1);
+      expect(drive.fridgeOpen).toBe(open);
+      advance(40,-1);
+    }
+    drive.dispose();
+  });
+
+  it.each(["wayne","karen"])("scatters only %s's props on impact", owner => {
+    const scene = new Scene();
+    const toys = ["wayne","karen"].map(id=>({owner:id,mesh:new Group(),loose:false,h:.15,r:.15}));
+    const drive=createBreakRoomDrive(scene,{completed:0,wins:0,reducedMotion:false},toys);
+    const space=staffParking.find(s=>s.id===owner);
+    const state=drive.step(0,{});
+    Object.assign(state,{x:space.x,z:space.z+2,yaw:0});
+    for(let i=0;i<4;i++) drive.step(.1,{throttle:1});
+    expect(toys.filter(t=>t.loose).map(t=>t.owner)).toEqual([owner]);
+    expect(Math.hypot(state.x-space.x,state.z-space.z)).toBeGreaterThanOrEqual(1.33);
+    drive.dispose();
+  });
+
   it("adds one separate banana to the five round trophies only after Gary loses", () => {
     expect(room().scene.getObjectByName("GaryTrophy")).toBeUndefined();
     const { props, drive } = room({ garyDefeated: true });

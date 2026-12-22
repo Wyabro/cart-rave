@@ -3,22 +3,23 @@ import { getQualityKnobs } from "../utils/qualityTiers.js";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { buildBreakRoom } from "../levels/breakRoom.js";
-import { createBreakRoomDrive } from "../progression/breakRoomDrive.js";
+import { staffParking, createBreakRoomDrive } from "../progression/breakRoomDrive.js";
 import { createCupActor, replacesCargo } from "../carts/cupCast.js";
-import { loadPlayerCustomization } from "../carts/customization.js";
+import { looks } from "./cupLooks.js";
+import { complaintForm } from "../effects/complaintForm.js";
+import { loadSoup } from "../levels/produceProps.js";
 import { loadPreviewCartGltf, preparePreviewCartGltf, disposePreviewCartGltf } from "./cartPreviewGltf.js";
 import { syncPreviewBasketOnCart, removeThemedBasketFromCart } from "../effects/basketVisuals.js";
 import { updateCartVisuals } from "../carts/cart.js";
 import { getActiveGamepad } from "../input.js";
-import { CART_COLORS } from "../config.js";
 
 const anchors = { clock: -5.9, schedule: -3.1, locker: 3.1, arcade: 5.9 };
 const deadZone = n => Math.abs(n) > .18 ? n : 0;
 
-function addCart(scene, cart, look, id, reducedMotion) {
+function addCart(scene, cart, look, id, progress) {
   preparePreviewCartGltf(cart, "rave", look.hex, look.pattern);
-  const actor = createCupActor(id, { isRave: true, reducedMotion, uniform: look.uniform });
-  if (id === "player" && !replacesCargo(look.uniform)) syncPreviewBasketOnCart(cart, look.basketId);
+  const actor = createCupActor(id, { isRave: true, reducedMotion:progress.reducedMotion, uniform:look.uniform, imitation:progress.imitation, complaints:progress.complaints });
+  if ((id === "player" && !replacesCargo(look.uniform)) || (id === "kevin" && progress.imitation >= 4)) syncPreviewBasketOnCart(cart, look.basketId);
   cart.add(actor.group);
   const hub = new THREE.Group();
   cart.position.y = 1.26;
@@ -60,8 +61,40 @@ export function createBreakRoomView(canvas, progress, actions) {
   const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 4.8);
   const point = new THREE.Vector3();
   const pointer = new THREE.Vector2();
-  const equipment = loadPlayerCustomization();
-  let drive = createBreakRoomDrive(scene, progress);
+  const outfits = looks(progress.imitation);
+  const staff = new Map();
+  const toys = [];
+  const assets = new Set();
+  const abort = new AbortController();
+  let drive = createBreakRoomDrive(scene, progress, toys);
+
+  function stock(owner, model, index, x, y, z, h, r) {
+    const mesh = new THREE.Group();
+    mesh.add(model);
+    mesh.position.set(x,y,z);
+    mesh.rotation.y = index*.14;
+    scene.add(mesh);
+    toys.push({owner,mesh,h,r,home:mesh.position.clone(),yaw:mesh.rotation.y,loose:false,vx:0,vy:0,vz:0,spin:0});
+  }
+
+  async function stockRoom() {
+    if (progress.completed >= 1) {
+      const sheet = complaintForm();
+      assets.add(sheet.geometry).add(sheet.material).add(sheet.material.map);
+      sheet.rotation.x=-Math.PI/2;
+      // The pile compresses the curl. Keep the printed face and folded corner.
+      sheet.scale.set(.81,.81,.16);
+      sheet.material.color.setHex(0xe0d3c5);
+      const count = Math.min(12,2+progress.completed+(progress.complaints ?? 0)+(progress.completed>=4?3:0));
+      for(let i=0;i<count;i++) stock("karen",sheet.clone(),i,5.76,.06+i*.042,-1.81,.06,.31);
+    }
+    if (progress.completed >= 3) {
+      const can = await loadSoup(item=>assets.add(item),abort.signal);
+      if (!can || disposed) return;
+      can.position.y=-.17;
+      for(let i=0;i<6;i++) stock("wayne",can.clone(),i,3.82+i%3*.3,.17+Math.floor(i/3)*.34,.25,.17,.132);
+    }
+  }
   let player, gary, env;
   let driveSession = 0;
   let driving = false, disposed = false, loadingGary = false;
@@ -70,9 +103,7 @@ export function createBreakRoomView(canvas, progress, actions) {
   const pose = { x: 0, y: 4.1, z: 10.5, tx: 0, ty: 1.25, tz: -2.5, fov: 46 };
 
   async function loadCart(id, session = driveSession) {
-    const look = id === "player" ? equipment : {
-      hex: CART_COLORS.green.hex, pattern: "classic", sunglassesStyle: "goldMirror",
-    };
+    const look = outfits[id];
     const cart = await loadPreviewCartGltf("rave", look.sunglassesStyle);
     if (disposed || (id === "gary" && (!driving || session !== driveSession))) {
       disposePreviewCartGltf(cart);
@@ -88,16 +119,26 @@ export function createBreakRoomView(canvas, progress, actions) {
       scene.environment = env.texture;
       scene.environmentIntensity = .3;
     }
-    const actor = addCart(scene, cart, look, id, progress.reducedMotion);
+    const actor = addCart(scene, cart, look, id, progress);
     if (id === "player") player = actor;
-    else {
+    else if (id !== "gary") {
+      const space = staffParking.find(s=>s.id===id);
+      actor.hub.position.set(space.x,.01,space.z);
+      actor.hub.scale.setScalar(.49);
+      actor.hub.rotation.y=space.yaw;
+      staff.set(id,actor);
+    } else {
       gary = actor;
       gary.hub.position.set(-5, .01, .15);
       gary.hub.scale.setScalar(.285);
       gary.hub.rotation.y = -2.35;
     }
   }
-  const ready = loadCart("player");
+  const ready = Promise.all([
+    loadCart("player"),
+    stockRoom().catch(error => console.warn("[Break room] soup unavailable", error)),
+    ...staffParking.map(space=>loadCart(space.id)),
+  ]);
 
   function stationAt(event) {
     const rect = canvas.getBoundingClientRect();
@@ -138,7 +179,8 @@ export function createBreakRoomView(canvas, progress, actions) {
       steer: key("KeyD","ArrowRight",15) - key("KeyA","ArrowLeft",14) || deadZone(pad?.axes[0] || 0),
       throttle: key("KeyW","ArrowUp",12) - key("KeyS","ArrowDown",13)
         || (pad?.buttons[7]?.value || 0) - (pad?.buttons[6]?.value || 0) || -deadZone(pad?.axes[1] || 0),
-      boost: controls.has("Space") || !!button(0),
+      hop: controls.has("Space") || !!button(0),
+      boost: controls.has("ShiftLeft") || controls.has("ShiftRight") || !!button(5),
     } : {});
     let nearby;
     if (driving && state.z < -3.05) nearby = Object.keys(anchors).find(id => Math.abs(anchors[id] - state.x) < 1.25);
@@ -159,6 +201,7 @@ export function createBreakRoomView(canvas, progress, actions) {
     }
     if (player) {
       player.hub.position.set(state.x, .01, driving ? state.z : .85);
+      player.cart.position.y = 1.26 + drive.lift/.49;
       player.hub.rotation.y = driving ? state.yaw : 2.56;
       player.hub.scale.setScalar(driving ? .49 : .66);
       velocity.set(-Math.sin(state.yaw) * state.speed, 0, -Math.cos(state.yaw) * state.speed);
@@ -171,7 +214,15 @@ export function createBreakRoomView(canvas, progress, actions) {
       gary.hub.rotation.y = mini.yaw;
       gary.actor.update(dt, elapsed, "idle");
     }
-    room.update(dt, elapsed);
+    for (const space of staffParking) {
+      const rival = staff.get(space.id);
+      if (!rival) continue;
+      const watching = space.id==="kevin" && progress.completed>=4 && !progress.dennisMissing;
+      const glance = progress.reducedMotion ? 0 : .075*Math.sin(elapsed*1.7+space.x);
+      rival.hub.rotation.y=watching ? 1.1+glance : space.yaw+glance;
+      rival.actor.update(dt,elapsed+space.x,"idle");
+    }
+    room.update(dt, elapsed, drive.fridgeOpen);
 
     const shift = anchors[selected] || 0;
     const lerp = progress.reducedMotion || elapsed < .01 ? 1 : 1 - Math.exp(-dt * 10);
@@ -180,15 +231,15 @@ export function createBreakRoomView(canvas, progress, actions) {
     // Move the camera a short distance on focus. Activating a control skips travel.
     const follow = driving ? (camera.aspect < 1 ? .9 : .46) : 0;
     const x = driving ? state.x * follow : shift * .065;
-    const z = driving ? 10.9 + state.z * .66 + portrait * 1.3 : 10.5 + narrow * 5.15;
-    const y = driving ? 4.85 : 4.1 + Math.min(.38, narrow * .4);
+    const z = driving ? 10.9 + state.z * .66 + portrait * 1.3 : 11.35 + narrow * 5.15;
+    const y = driving ? 4.85 : 4.32 + Math.min(.38, narrow * .4);
     const tx = driving ? state.x * follow : shift * (.057 + portrait * .34);
     const tz = driving ? state.z * .67 - .65 : -2.5;
     pose.x += (x - pose.x) * lerp;
     pose.y += (y - pose.y) * lerp;
     pose.z += (z - pose.z) * lerp;
     pose.tx += (tx - pose.tx) * lerp;
-    pose.ty += ((driving ? .85 : 1.25 - portrait * 1.22) - pose.ty) * lerp;
+    pose.ty += ((driving ? .85 : 1.02 - portrait * 1.22) - pose.ty) * lerp;
     pose.tz += (tz - pose.tz) * lerp;
     pose.fov += ((driving ? 55 + portrait * 6 : 46) - pose.fov) * lerp;
     camera.position.set(pose.x, pose.y, pose.z);
@@ -209,7 +260,12 @@ export function createBreakRoomView(canvas, progress, actions) {
       if (!on) {
         driveSession++;
         drive.dispose();
-        drive = createBreakRoomDrive(scene, progress);
+        for (const toy of toys) {
+          toy.mesh.position.copy(toy.home);
+          toy.mesh.rotation.set(0,toy.yaw,0);
+          toy.loose=false;
+        }
+        drive = createBreakRoomDrive(scene, progress, toys);
         gary?.dispose();
         gary = null;
         loadingGary = false;
@@ -220,6 +276,10 @@ export function createBreakRoomView(canvas, progress, actions) {
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
+      abort.abort();
+      for (const rival of staff.values()) rival.dispose();
+      for (const toy of toys) toy.mesh.removeFromParent();
+      for (const asset of assets) asset?.dispose();
       player?.dispose();
       gary?.dispose();
       env?.dispose();

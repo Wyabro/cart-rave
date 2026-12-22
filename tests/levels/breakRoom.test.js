@@ -11,6 +11,21 @@ function meshData(scene) {
 }
 
 describe("Employee break room", () => {
+  it("keeps Kevin’s spot and changes the fridge only at the two story events", () => {
+    for(const [dennisMissing,garyDefeated] of [[false,false],[true,false],[true,true]]){
+      const room=buildBreakRoom({completed:5,dennisMissing,garyDefeated,reducedMotion:true});
+      const find=name=>room.scene.getObjectByName(name);
+      expect(find("kevin parking").parent.position.x).toBe(-3.54);
+      expect(!!find("Dennis")).toBe(!dennisMissing);
+      expect(!!find("Sunglasses milk")).toBe(garyDefeated);
+      const door=find("Fridge door");
+      const y=door.position.y;
+      room.update(.01,1,true);
+      expect(door.position.y).toBeLessThan(y);
+      room.dispose();
+    }
+  });
+
   it("keeps the Scene 4 photo after Match 2, including a failed qualifier", () => {
     for (const completed of [1, 2, 5]) {
       const room = buildBreakRoom({ completed, qualified: false });
