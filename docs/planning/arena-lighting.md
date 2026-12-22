@@ -1,15 +1,15 @@
-# GFX-LIGHT · Arena lighting previews
+# GFX-LIGHT · Arena lighting
 
-Light probes, reflections and volumetric light for High and Ultra. All three are off by default. Low and Medium never load them.
+Light probes, reflections and volumetric light. Wyatt approved the look on 2026-12-22. All three are on by default on High and Ultra. Low, Medium and High-lite load, draw and compile none of it.
 
-| Flag | Adds |
+| Flag | Removes |
 |------|------|
-| `?volumetrics=1` | Haze, shadowed sunlight and lamp beams. Replaces the painted cones on Cart Rave. |
-| `?reflections=1` | Captures on The Storerooms (aligned to the room) and The Last Checkout. Screen-space floor reflections on The Storerooms and Sundial Station. |
-| `?probes=1` | Carts, groceries and debris pick up local bounced light, cart neon, lamp pools and knockout flashes. |
-| `?lighting=1` | All three. Add `&probes=0` to leave one out. |
+| `?volumetrics=0` | Haze, shadowed sunlight and lamp beams. Replaces the painted cones on Cart Rave. |
+| `?reflections=0` | Captures on The Storerooms (aligned to the room) and The Last Checkout. Screen-space floor reflections on The Storerooms and Sundial Station. |
+| `?probes=0` | Carts, groceries and debris pick up local bounced light, cart neon, lamp pools and knockout flashes. |
+| `?lighting=0` | All three. A feature's own flag wins, so `?lighting=0&probes=1` keeps one. |
 
-Use `?ablate=volumetrics` or `?ablate=reflections` to stop a draw without unloading it.
+Use `?ablate=volumetrics` or `?ablate=reflections` to stop a draw without unloading it. Post-FX off stops haze and reflections and brings back the painted cones.
 
 ## Files
 
@@ -19,9 +19,12 @@ Use `?ablate=volumetrics` or `?ablate=reflections` to stop a draw without unload
 
 ## Limits
 
-- Night Shift, Cart Rave and The Last Checkout keep their existing mirrors. Red Rock Rim gets no floor reflections. A capture on Night Shift removed the approved white glints on the wet roof, so `reflections=1` changes nothing there.
+- Night Shift, Cart Rave and The Last Checkout keep their existing mirrors. Red Rock Rim gets no floor reflections. A capture on Night Shift removed the approved white glints on the wet roof, so reflections change nothing there.
 - Haze thins in front of the floor openings in The Storerooms so that they stay black.
 - On Ultra, haze and reflections go in before temporal anti-aliasing. Drawn after it, haze edges and reflections flickered on a still camera.
+- A live switch to High adds the capture, probes and pass. A switch below High removes them. Probe files download when a match first reaches High.
+- On Ultra the reflection shader compiles once, with the neutral light. The capture then swaps in as a texture. Installing it after warm-up compiles every material twice.
+- The probe bake runs with `lighting=0`, so it never records its own light.
 - Captures change highlights only. Diffuse light stays as approved.
 - Probes skip lightmapped decks, which already hold the bounce.
 - Screen-space reflections fade near the screen edge. Objects outside the view cannot appear in them.
@@ -50,5 +53,28 @@ Ultra again on 2026-12-22 with both fixes and temporal anti-aliasing on, same me
 | The Storerooms | 0.82 / 1.04 | 0.23 |
 
 A second Cart Rave run added 0.16 ms. In all six arenas, a stepped chase camera showed no trails, visible dither or jittering haze edges with lighting on. One Chrome page crashed during a Cart Rave timing run with lighting off. Two reruns finished.
+
+First visit in a fresh browser on 2026-12-22, production build, same card. Median of four runs per setting. The longest frame covers the first 3 seconds after GO.
+
+| Arena | Tier | Load off / on s | Longest frame off / on ms |
+|---|---|---|---|
+| The Storerooms | High | 8.1 / 8.1 | 22 / 13 |
+| Cart Rave | High | 14.1 / 14.0 | 30 / 35 |
+| The Storerooms | Ultra | 13.4 / 14.1 | 24 / 36 |
+| Cart Rave | Ultra | 29.1 / 29.5 | 44 / 68 |
+
+No frame reached 100 ms. The slowest was 99 ms, once, on Cart Rave Ultra with lighting on.
+
+### Full matches
+
+`node scripts/check-frame-gaps.mjs --full` with the defaults on 2026-12-22, same card. No page errors.
+
+| Match | Longest frame, round 1 / Play Again |
+|---|---|
+| Solo, The Storerooms, High | 170 / 20 ms |
+| Solo, Cart Rave, Ultra | 92 / 65 ms |
+| Friends, two local clients, Cart Rave, High, round 1 only | 52 ms host, 70 ms guest |
+
+The first Storerooms round had three frames over 100 ms, at 29 and 64 seconds. Script tasks ran at the same moments. The cause is unknown and there is no matching run with `lighting=0`.
 
 The budget is 2 ms on High and 3 ms on Ultra on a midrange card. That card has not been tested.

@@ -6,11 +6,11 @@
  */
 import * as THREE from "three";
 import {
-  AnalyticLightNode, Node, NodeMaterial, NodeUpdateType, QuadMesh, RendererUtils, RenderTarget,
+  AnalyticLightNode, Node, NodeMaterial, NodeUpdateType, PMREMNode, QuadMesh, RendererUtils, RenderTarget,
 } from "three/webgpu";
 import {
   Break, context, cross, dot, exp, float, Fn, getScreenPosition, getViewPosition, If, int, lightShadowMatrix, Loop,
-  max, min, mix, normalize, normalWorld, outputStruct, passTexture, pmremTexture, positionWorld, property, screenCoordinate,
+  max, min, mix, normalize, normalWorld, outputStruct, passTexture, positionWorld, property, screenCoordinate,
   select, sin, smoothstep, texture, texture3D, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from "three/tsl";
 import { activeLighting, lighting, MAX_BEAMS, MAX_GLOSS, MAX_GLOWS, readArenaLights, showPaintedBeams } from "../graphics/arenaLighting.js";
@@ -69,48 +69,80 @@ class ArenaProbeNode extends AnalyticLightNode {
 }
 /** @type {any} */ (ArenaProbeLight.prototype)._lightNode = ArenaProbeNode;
 
+/** The map in use. `live` is one over the capture's intensity, or 0 for the neutral light. */
+const environment = {
+  /** @type {any} */
+  map: null,
+  live: uniform(0),
+  boxMin: uniform(new THREE.Vector4()), boxMax: uniform(new THREE.Vector4()), boxEye: uniform(new THREE.Vector3()),
+  red: uniform(new THREE.Vector4()), green: uniform(new THREE.Vector4()), blue: uniform(new THREE.Vector4()),
+};
+
+/** Follows `environment.map`, so a new capture swaps a texture and keeps every pipeline. */
+class ArenaMapNode extends PMREMNode {
+  static get type() { return "ArenaMapNode"; }
+
+  updateBefore(frame) {
+    if (this.value !== environment.map) this.value = environment.map;
+    return super.updateBefore(frame);
+  }
+}
+
 /** The arena capture with room-aligned reflections and the original diffuse light. */
 class ArenaEnvironmentNode extends Node {
   static get type() { return "ArenaEnvironmentNode"; }
 
-  /** @param {THREE.Texture} map @param {number} intensity */
-  constructor(map, intensity) {
+  constructor() {
     super("vec3");
-    this.map = map;
-    this.intensity = intensity;
   }
 
   setup(builder) {
     const ray = builder.context.getUV(this, builder);
     const level = node(builder.context.getTextureLevel(this));
-    const { boxMin, boxMax, boxEye, diffuse } = reflectionUniforms;
-    const v3 = v => vec3(v.x, v.y, v.z);
+    const { live, boxMin, boxMax, boxEye, red, green, blue } = environment;
+    const map = at => node(new ArenaMapNode(environment.map, at, level));
     // Three asks for diffuse light with a constant roughness of one.
-    if (level.isConstNode && level.value === 1 && diffuse.red.w) {
-      const n = vec4(ray, 1);
-      const colour = c => dot(vec4(c.x, c.y, c.z, c.w), n);
-      return max(vec3(colour(diffuse.red), colour(diffuse.green), colour(diffuse.blue)), vec3(0)).div(Math.PI * this.intensity);
+    if (level.isConstNode && level.value === 1) {
+      return Fn(() => {
+        const n = vec4(ray, 1), result = vec3(0).toVar();
+        If(live.greaterThan(0), () => {
+          result.assign(max(vec3(dot(red, n), dot(green, n), dot(blue, n)), vec3(0)).mul(live).div(Math.PI));
+        }).Else(() => { result.assign(map(ray)); });
+        return result;
+      })();
     }
-    if (!boxMin.w) return pmremTexture(this.map, ray, level);
     const p = node(positionWorld);
-    const wall = max(v3(boxMin).sub(p).div(ray), v3(boxMax).sub(p).div(ray));
-    const local = p.add(ray.mul(max(min(min(wall.x, wall.y), wall.z), 0))).sub(v3(boxEye));
-    const inside = p.greaterThanEqual(v3(boxMin).sub(0.1)).all().and(p.lessThanEqual(v3(boxMax).add(0.1)).all());
+    const wall = max(boxMin.xyz.sub(p).div(ray), boxMax.xyz.sub(p).div(ray));
+    const local = p.add(ray.mul(max(min(min(wall.x, wall.y), wall.z), 0))).sub(boxEye);
+    const inside = boxMin.w.greaterThan(0).and(p.greaterThanEqual(boxMin.xyz.sub(0.1)).all()).and(p.lessThanEqual(boxMax.xyz.add(0.1)).all());
     const aimed = normalize(mix(normalize(local), ray, level.pow(4)));
-    return pmremTexture(this.map, node(select(inside, aimed, ray)), level);
+    return map(node(select(inside, aimed, ray)));
   }
 }
+const arenaEnvironment = new ArenaEnvironmentNode();
 
 /**
  * Gives WebGPU materials the capture. Pass null to go back to `scene.environment`.
+ * Install it with the neutral light before shaders compile. Adding it afterwards
+ * compiles every material a second time.
  * @param {THREE.Scene} scene
  * @param {THREE.Texture | null} map
- * @param {number} [intensity]
+ * @param {number} [intensity] The capture's intensity. Leave out for the neutral light.
  */
-export function setArenaEnvironment(scene, map, intensity = 1) {
+export function setArenaEnvironment(scene, map, intensity = 0) {
   const target = /** @type {any} */ (scene);
-  if (!map && !target.environmentNode) return;
-  target.environmentNode = map ? new ArenaEnvironmentNode(map, intensity) : null;
+  if (!map) {
+    if (target.environmentNode) target.environmentNode = null;
+    return;
+  }
+  const { boxMin, boxMax, boxEye, diffuse } = reflectionUniforms;
+  environment.map = map;
+  environment.live.value = intensity ? 1 / intensity : 0;
+  environment.boxMin.value.copy(/** @type {any} */ (boxMin));
+  environment.boxMax.value.copy(/** @type {any} */ (boxMax));
+  environment.boxEye.value.copy(/** @type {any} */ (boxEye));
+  for (const key of /** @type {const} */ (["red", "green", "blue"])) environment[key].value.copy(/** @type {any} */ (diffuse[key]));
+  target.environmentNode = arenaEnvironment;
 }
 
 /** Half-resolution haze and floor reflections, drawn after the arena. */
