@@ -77,6 +77,7 @@
  * @property {boolean|null} sundialGrade Tier override (0 original, 1 approved). Sundial Station color preview (?sundialGrade=1).
  * @property {boolean} temporalAA Allow temporal AA on Ultra WebGPU.
  * @property {boolean} impactParticles Enable detailed collisions on High and Ultra.
+ * @property {boolean} arenaAir Enhanced atmospheric motion outside Night Shift.
  * @property {boolean} nightParticles Night Shift atmospheric particles on High and Ultra.
  * @property {boolean} deckMaterials All arena surface finishes.
  * @property {boolean} sundialMaterials Sundial deck wear override.
@@ -288,6 +289,7 @@ function parseDebugParams(search) {
     sundialGrade: gradeOverride("sundialGrade"),
     temporalAA: gradeOverride("taa") ?? (level === "rooftop" ? gradeOverride("nightTAA") : null) ?? true,
     impactParticles: gradeOverride("impactParticles") ?? true,
+    arenaAir: gradeOverride("arenaAir") ?? true,
     nightParticles: gradeOverride("nightParticles") ?? true,
     deckMaterials: gradeOverride("deckMaterials") ?? true,
     sundialMaterials: gradeOverride("sundialMaterials") ?? gradeOverride("deckMaterials") ?? true,

@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from "vitest";
 import * as THREE from "three";
 import { finishStation, createStationWind } from "../../src/levels/sundialFinish.js";
 
+vi.mock("../../src/utils/qualityMode.js", () => ({ getQualityTier: () => "high" }));
+
 describe("Sundial Station finishes", () => {
   it("shares one live sun and mist field between sky, water, gate and land", () => {
     const sunDir = new THREE.Vector3(1,0,0);
@@ -40,7 +42,7 @@ describe("Sundial Station finishes", () => {
 
   it("bounds wind, respects motion and quality changes, and releases both batches", () => {
     const media={matches:false};
-    vi.stubGlobal("window",{matchMedia:()=>media});
+    vi.stubGlobal("window",{location:{search:""}, matchMedia:()=>media});
     try {
       const fx=createStationWind(new THREE.Vector3(1,0,0),null);
       const [dust,scraps]=fx.air.children;
@@ -53,6 +55,7 @@ describe("Sundial Station finishes", () => {
       fx.update(1000);
       expect(dust.geometry.drawRange.count).toBe(3200);
       expect(scraps.count).toBe(64);
+      expect(dust.material.uniforms.windTime.value).toBeCloseTo(1+.85*Math.sin(.63));
       const first=scraps.instanceMatrix.array.slice();
       fx.update(150000);
       expect(scraps.instanceMatrix.array).not.toEqual(first);
@@ -60,6 +63,8 @@ describe("Sundial Station finishes", () => {
       fx.applyQualityTier({dustMul:.5});
       expect(dust.geometry.drawRange.count).toBe(1600);
       expect(scraps.count).toBe(32);
+      fx.update(150000);
+      expect(dust.material.uniforms.windTime.value).toBe(150);
       media.matches=true;
       fx.update(151000);
       expect(fx.air.visible).toBe(false);

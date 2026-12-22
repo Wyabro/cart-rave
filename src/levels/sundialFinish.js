@@ -1,4 +1,6 @@
+import { getQualityTier } from "../utils/qualityMode.js";
 import * as T from "three";
+import { getDebugParams } from "../utils/debugParams.js";
 
 // Compose with the existing ocean ripple and waterfront opacity shaders.
 function patchStationMaterial(mat,kind,sun){
@@ -196,6 +198,9 @@ export function createStationWind(sun,tsl){
     return [Math.cos(a)*r,random(),Math.sin(a)*r];
   });
   const pose=new T.Object3D();
+  const gusts=getDebugParams().arenaAir;
+  // Wind moves the scraps up to 9.6 m from their original ring.
+  flecks.boundingSphere=new T.Sphere(new T.Vector3(),41);
   let density=1;
   function applyQualityTier(knobs){
     density=knobs.skyExtras===false?0:Math.min(1,knobs.dustMul??1);
@@ -208,17 +213,21 @@ export function createStationWind(sun,tsl){
     air.visible=density>0&&!motion?.matches;
     if(!air.visible)return;
     const t=ms*.001;
-    clock.value=t;
+    // Integrate a varying wind speed. Both renderers and the paper share this clock.
+    const tier=getQualityTier();
+    const gust=gusts && density===1 && (tier==="high" || tier==="ultra") ? Math.sin(t*.63) : 0;
+    const windTime=t+.85*gust;
+    clock.value=windTime;
     // Cycle along parallel paths. Shrink each scrap before it wraps to the upwind end.
     for(let i=0;i<flecks.count;i++){
       const [x,h,z]=start[i];
-      const drift=(t+9+i*1.37)%18-9;
+      const drift=(windTime+9+i*1.37)%18-9;
       const px=x+.94*drift, pz=z-.48*drift;
       const radius=Math.hypot(px,pz);
       const size=T.MathUtils.smoothstep(9-Math.abs(drift),0,1.5)
         *T.MathUtils.smoothstep(radius,9.5,11)*(1-T.MathUtils.smoothstep(radius,30,31.5));
       pose.scale.setScalar(size);
-      pose.position.set(px,.09+h*(.6+.52*Math.sin(i+t*2)),pz);
+      pose.position.set(px,.09+h*(.6+.52*Math.sin(i+t*2))+.48*h*gust*gust,pz);
       pose.rotation.set(i+t*2,x+t,.2*i+t*3);
       pose.updateMatrix();
       flecks.setMatrixAt(i,pose.matrix);

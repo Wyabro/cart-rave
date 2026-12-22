@@ -313,6 +313,8 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 **GFX-32.** Approved across all six arenas. Ultra WebGPU uses temporal AA by default. Compare with `?taa=0` on slower hardware and watch for trails after respawn.
 
+**GFX-34.** Compare High and Ultra against `arenaAir=0` in full rooms. Check Sundial gusts, Red Rock grit, Checkout receipts, Storerooms lint and Cart Rave foil for visibility near edges. Check rematches and arena changes. Night Shift keeps its separate switch.
+
 **GFX-33.** Approved on all six arenas. Compare default High and Ultra against `impactParticles=0` under sustained pileups. Check first-hit hitches, rematches and lingering debris after arena changes. Compare default Night Shift steam and dust with `nightParticles=0` on High and Ultra.
 
 **GFX-6.** On midrange hardware, drive at GO on Night Shift High. Check the countdown for early labels or a faint HUD. Watch for three, two and one lit bars before GO. Check the first combo timer, scoreboard dip, knockout stars and the first close pass by a rival. Watch the name tags and charge the boost meter. On The Storerooms Ultra, watch the floor arrows during the opening pan. Turn into a floor opening and check the wheel reflections through the fall. Check for pauses at GO, first boost, fall and respawn. Compare Hot Rod, Heart Rush and The Last Apple on High and Ultra. Watch the traveling reflection on your cart and on NPCs after respawn. Classic, Stripes and Checker stay dry. Repeat in Friends.

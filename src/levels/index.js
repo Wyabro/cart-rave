@@ -157,6 +157,11 @@ export async function loadLevel(levelId, scene, world, config, options = {}) {
       && (resolved === "rooftop" ? flags.nightMaterials
         : resolved === "zanzibar" ? flags.sundialMaterials : flags.deckMaterials);
     result = await initFn(scene, world, config, detailedDeck ? { ...options, detailedDeck: true } : options);
+    if (flags?.arenaAir && resolved !== "rooftop" && resolved !== "zanzibar"
+      && MULTIPLAYER_LEVEL_IDS.includes(resolved)) {
+      const { installArenaAir } = await import("./arenaAir.js");
+      installArenaAir(resolved, scene, result, config.record.radius);
+    }
     if (flags) {
       const enabled = resolved === "rooftop" ? flags.nightGI
         : resolved === "zanzibar" ? flags.sundialGI : flags.bakedGI;

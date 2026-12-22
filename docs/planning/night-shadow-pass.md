@@ -491,3 +491,9 @@ The local merge retains the ramp cutouts and edge fades in both reflection shade
 
 Codex self-review of client build index-CnRFkisP. Fresh launches without particle switches measured fleck size 0.095 on High WebGL and Ultra WebGPU and 0.069 on Medium. Close vent captures and Ultra driving review run-Mb2BB2 covered gameplay, a fall and a respawn with no browser errors. Independent review and long-match performance remain open.
 Merged suite passed 4,108 tests. Health passed after generating ignored worktree mirrors. Replay regression passed separately.
+
+### Arena air
+
+GFX-34. High and Ultra use gusts on the existing Sundial dust and paper. The same wind clock drives WebGL and WebGPU. In levels/arenaAir.js the loader adds one instanced batch per other arena except Night Shift. Red Rock Rim has 192 grains, The Last Checkout has 72 paper scraps, The Storerooms has 180 lint flecks and Cart Rave has 128 foil pieces. Updates are capped at 30 Hz. Reduced motion hides the new batch. Use arenaAir=0 for comparison. Night Shift keeps nightParticles.
+
+Codex self-review in .diag-captures/air34/.diag-captures. Initial Solo drive.log and views.jpg covered all six on High WebGL and Ultra WebGPU without browser errors. After tightening High-Lite exclusion and initializing the batch before warmup, build index-DmKWgbUt.js passed the seven-second Sundial Ultra driving review run-Zz6Hvw including a fall and respawn. QA passed 4,118 tests and replay regression on rerun after a Git hook timeout. Tests cover tier changes, reduced motion and disposal. Independent review, sustained GPU cost and full-room rematches remain open.
