@@ -21,6 +21,7 @@ Use `?ablate=volumetrics` or `?ablate=reflections` to stop a draw without unload
 
 - Night Shift, Cart Rave and The Last Checkout keep their existing mirrors. Red Rock Rim gets no floor reflections. A capture on Night Shift removed the approved white glints on the wet roof, so `reflections=1` changes nothing there.
 - Haze thins in front of the floor openings in The Storerooms so that they stay black.
+- On Ultra, haze and reflections go in before temporal anti-aliasing. Drawn after it, haze edges and reflections flickered on a still camera.
 - Captures change highlights only. Diffuse light stays as approved.
 - Probes skip lightmapped decks, which already hold the bounce.
 - Screen-space reflections fade near the screen edge. Objects outside the view cannot appear in them.
@@ -40,5 +41,14 @@ RTX 4090, 1920 x 1080, four-cart Solo. Median of 300 frames per setting, from th
 | Night Shift | 0.88 / 1.04 | 0.16 | 0.43 / 0.53 | 0.10 |
 | Red Rock Rim | 1.16 / 1.42 | 0.26 | 0.53 / 0.64 | 0.10 |
 | The Last Checkout | 3.71 / 4.11 | 0.39 | 0.53 / 0.64 | 0.11 |
+
+Ultra again on 2026-12-22 with both fixes and temporal anti-aliasing on, same method:
+
+| Arena | Ultra off / on ms | Added |
+|---|---|---|
+| Cart Rave | 1.39 / 1.59 | 0.19 |
+| The Storerooms | 0.82 / 1.04 | 0.23 |
+
+A second Cart Rave run added 0.16 ms. In all six arenas, a stepped chase camera showed no trails, visible dither or jittering haze edges with lighting on. One Chrome page crashed during a Cart Rave timing run with lighting off. Two reruns finished.
 
 The budget is 2 ms on High and 3 ms on Ultra on a midrange card. That card has not been tested.

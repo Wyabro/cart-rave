@@ -479,8 +479,13 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   // Resolve scene motion before bloom, grading, screen effects and HUD.
   // TRAA reads only XY. Keep signed half-float precision without storing unused ZW.
   if (opts.temporalAA) scenePass.getTexture("velocity").format = THREE.RGFormat;
+  // Haze and floor reflections go in before the temporal resolve, so it settles their edges too.
+  const lightingFlags = getDebugParams();
+  const lightingNode = lightingFlags.volumetrics || lightingFlags.reflections
+    ? arenaLighting(scenePass.getTextureNode("depth"), beauty, camera) : null;
+  const temporalInput = lightingNode && opts.temporalAA ? convertToTexture(lightingNode.over(beauty)) : beauty;
   const temporal = opts.temporalAA
-    ? traa(beauty, scenePass.getTextureNode("depth"), scenePass.getTextureNode("velocity"), camera)
+    ? traa(temporalInput, scenePass.getTextureNode("depth"), scenePass.getTextureNode("velocity"), camera)
     : null;
   // Trust the current frame sooner on fast turns and respawns. Keep the
   // original subpixel correction for slow pans across rails and fine edges.
@@ -512,11 +517,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     litSceneColor = sceneColor;
   }
 
-  // Haze and floor reflections sit over the shaded arena, before bloom.
-  const lightingFlags = getDebugParams();
-  const lightingNode = lightingFlags.volumetrics || lightingFlags.reflections
-    ? arenaLighting(scenePass.getTextureNode("depth"), sceneColor, camera) : null;
-  if (lightingNode) litSceneColor = lightingNode.over(litSceneColor);
+  // Without temporal AA they sit over the shaded arena, before bloom.
+  if (lightingNode && !temporal) litSceneColor = lightingNode.over(litSceneColor);
 
   const uBloomEnabled = uniform(opts.bloomEnabled ? 1.0 : 0.0);
   let bloomNode;
@@ -744,6 +746,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
       graphs.clear();
       temporal?.dispose();
       lightingNode?.dispose();
+      if (temporalInput !== beauty) temporalInput.dispose();
       aoPass?.dispose?.();
       scenePass?.dispose?.();
     },
