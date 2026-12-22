@@ -82,3 +82,9 @@ Wyatt approved the ceiling shadows. Self-review of arenaShadows.js and nightShad
 Self-review covered arena.js, arenaShadows.js and nightShadows.test.js. Reuse the vinyl detail geometry with a transparent shadow material. A zero-intensity directional light casts the cart silhouette without adding light to the booths or vinyl. Keep quarter-strength contact and one map update per frame on High and Ultra. The label shows the cast most clearly.
 
 Four-cart Solo, 1600 by 900 on RTX 4090. One map update per frame in 103 High and 197 Ultra frames. Driving views covered the vinyl, center label and hole on both tiers and outer rim on High. See .diag-captures/rave-edges.jpg and rave-verify.jpg. Build gameBoot-93cB5pd8.js reached play in Cart Rave and The Storerooms. QA passed 3,896 tests and replay checks. All six previews are local and opt-in. Wyatt checks Cart Rave next. Independent review, full rounds, midrange and multiplayer checks remain open.
+
+## Cart Rave optimization
+
+Wyatt approved the record shadows. Self-review of arenaShadows.js and nightShadows.test.js. Crop the shadow camera to the 26.4 m radius plus margin. Map storage drops from 2048 by 2048 to 1920 by 1792 (17.97% fewer pixels). The sampling rate stays above 34 pixels per meter horizontally and 35 vertically. Checks cover 64 positions at floor level and 15 m. High and Ultra show the silhouette on the label in .diag-captures/six-label-pair.jpg. This measures map storage, not an FPS improvement.
+
+Build gameBoot-CBDlPBPy.js reached play. QA passed 3,896 tests and replay checks. The first Ultra sample had too few frames. Waiting for 45 frames before driving gave 86 updates in 86 frames. The local static preview returned 404 for /api/analytics. Gameplay continued. See .diag-captures/repeat-rave.log. The six-arena check also found duplicate Night Shift updates on Ultra.

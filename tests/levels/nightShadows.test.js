@@ -207,6 +207,7 @@ describe("Cart Rave record shadows", () => {
       expect(renderer.shadowMap.enabled).toBe(active);
       expect(blob.userData.directionalShadow?.contactScale ?? 1).toBe(active ? 0.25 : 1);
       if (!active) continue;
+      expect(light.shadow.mapSize.toArray()).toEqual([1920, 1792]);
       expect(light.shadow.autoUpdate).toBe(false);
       light.shadow.needsUpdate = false;
       rig.update();
