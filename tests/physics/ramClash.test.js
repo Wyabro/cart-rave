@@ -1,0 +1,98 @@
+// @vitest-environment happy-dom
+import { afterEach, expect, it, vi } from "vitest";
+import { applyRammingImpulse, resolveCartRamCollision } from "../../src/simulation.js";
+import { clearHostCollisionBatch, drainHostCollisionBatch } from "../../src/hostCollisionBatch.js";
+import * as state from "../../src/stores/gameStore.js";
+
+afterEach(() => {
+  clearHostCollisionBatch();
+  vi.restoreAllMocks();
+  state.resetRoundToLobby();
+});
+
+function pair(a, b, liveA = 0, liveB = 0) {
+  function cart(slot, speed, live) {
+    const sign = slot ? 1 : -1;
+    return {
+      slotIndex: slot, _preStepLinvel: { x: 0, y: 0, z: sign * speed },
+      body: {
+        translation: () => ({ x: 0, y: 1, z: -sign }),
+        rotation: () => ({ x: 0, y: slot, z: 0, w: 1 - slot }),
+        linvel: () => ({ x: 0, y: 0, z: sign * live }),
+        mass: () => 2,
+      },
+    };
+  }
+  return [cart(0, a, liveA), cart(1, b, liveB)];
+}
+
+function hit([a, b], host = true, initial = true) {
+  const r = resolveCartRamCollision(a, b);
+  const onRamContact = vi.fn();
+  applyRammingImpulse(r.rammer, r.victim, r.rammerState, r.victimState,
+    { localCart: r.rammer, onRamContact }, host, 1000, initial);
+  expect(onRamContact).toHaveBeenCalledOnce();
+  return r.rammer;
+}
+
+it("subtracts solver transfer and never adds the full floor to a live shove", () => {
+  // Target 19 m/s, already gained 7 m/s, mass 2 kg.
+  for (const live of [0, 1]) {
+    const [a, b] = pair(10, 0, live, -7);
+    hit([a, b]);
+    expect(b.pendingRam.impulse.z).toBeCloseTo(-24);
+  }
+  const [a, b] = pair(10, 0, 0, -20);
+  hit([a, b]);
+  expect(b.pendingRam).toBeUndefined();
+  expect(a.comboTier).toBeUndefined();
+});
+
+it("keeps weaker opposition one-sided in either contact order", () => {
+  for (const reverse of [false, true]) {
+    const [a, b] = pair(20, 2);
+    expect(hit(reverse ? [b, a] : [a, b])).toBe(a);
+    expect(a.pendingRam).toBeUndefined();
+    expect(b.pendingRam.impulse.z).toBeLessThan(0);
+  }
+});
+
+it("rebounds both carts, credits one hit and sends one collision", () => {
+  const record = vi.spyOn(state, "recordHit");
+  const [a, b] = pair(16, 16, -4, -4);
+  hit([b, a]);
+  expect(a.pendingRam.impulse.z).toBeCloseTo(16);
+  expect(b.pendingRam.impulse.z).toBeCloseTo(-16);
+  expect(record).toHaveBeenCalledOnce();
+  expect(drainHostCollisionBatch()).toHaveLength(1);
+});
+
+it("requires nose alignment and skips extra force on sustained touches", () => {
+  for (const initial of [false, true]) {
+    const [a, b] = pair(16, 16);
+    if (initial) a.body.rotation = b.body.rotation;
+    hit([a, b], true, initial);
+    expect(a.pendingRam).toBeUndefined();
+    expect(b.pendingRam).toBeUndefined();
+  }
+});
+
+it("never queues predicted rebounds or sends guest collisions", () => {
+  const carts = pair(16, 16);
+  hit(carts, false);
+  for (const cart of carts) expect(cart.pendingRam).toBeUndefined();
+  expect(drainHostCollisionBatch()).toHaveLength(0);
+});
+
+it("gives the heavier cart a smaller rebound speed", () => {
+  const [a, b] = pair(16, 16);
+  a.body.mass = () => 3;
+  hit([a, b]);
+  expect(a.pendingRam.impulse.z / 3).toBeLessThan(-b.pendingRam.impulse.z / 2);
+});
+
+it("keeps the original live shove when it exceeds the deficit", () => {
+  const [a, b] = pair(10, 0, 6, -7);
+  hit([a, b]);
+  expect(b.pendingRam.impulse.z).toBeLessThan(-24);
+});

@@ -245,6 +245,10 @@ const physics = {
     // * FEEL-DAY-1: strength is mid-hit only — maxImpulse clamps base before boost mul.
     strength: 3.15, // unitless — collision impulse multiplier
     maxImpulse: 200.0, // N·s — per-frame impulse clamp (base only; boost mul is post-clamp)
+    directTransfer: 1.9, // minimum total speed transfer per m/s of direct approach
+    clashMinSpeed: 8, // m/s per cart along the line between centers
+    clashRatio: 0.72, // slower approach / faster approach
+    clashRebound: 0.75, // outgoing speed per m/s of opposing approach
     tipTorqueScale: 0.7, // side ram roll and off-center yaw
     spreadSteps: 1, // count — fixed steps over which ram impulse is applied; 1 = full knockback on the next step (3 read as a hit→launch delay in playtests)
     alignmentDotMin: 0.18, // unitless — min rammer→victim alignment dot (~80° cone; eased 10% from 0.2/~78°)

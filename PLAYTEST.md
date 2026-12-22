@@ -58,6 +58,8 @@ The ninth measure is purchase interest. Ask “Would you consider buying this ga
 
 **RAM-FX** — In Cart Rave Classic, hit a cart from the side and from behind. Check that the basket flexes briefly along the hit direction. Compare medium and heavy sparks. Boost through a group and check for repeated freezes. Repeat with reduced motion.
 
+**RAM-CLASH** — In Cart Rave Classic, drive nose to nose at similar speeds. Both carts should rebound. Repeat with boost on one cart. Hit a slow cart and check that it moves farther than you. Check for excessive lift and easy ring-outs. In Friends, compare the sound and hit notices on both screens.
+
 **RAM-SKID** — In Cart Rave and The Storerooms, hit a cart from the side and clip its rear corner. Check skid distance, tilt and steering recovery. Repeat near a pit. Compare both screens in Friends for sudden corrections. Check drift hops and boost exits.
 
 **HOP-03** — In Solo and Friends, hop straight and then steer both ways. Check the stronger turn, basket lean and landing rebound. Repeat with reduced motion. Only the [comparison build](docs/planning/drift.md#hop-03) has J and K switches.

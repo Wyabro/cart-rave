@@ -7,7 +7,7 @@ import { applyCartMassPropertiesOverride, runFixedPhysicsStep } from "../../src/
 
 await initRapier();
 setRoundPhase("running");
-function launch(speed, offset = 0, contact = false) {
+function launch(speed, offset = 0, contact = false, opposing = null, boost = false) {
   const world = new RAPIER.World({ x: 0, y: CONFIG.gravity, z: 0 });
   const eventQueue = new RAPIER.EventQueue(true);
   try {
@@ -30,7 +30,12 @@ function launch(speed, offset = 0, contact = false) {
     const { body } = cart;
     const allCarts = [cart];
     if (contact) {
-      const other = makeCart(1, -2.1, offset);
+      if (opposing !== null) {
+        body.setRotation({ x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 }, true);
+        body.setLinvel({ x: -opposing, y: 0, z: 0 }, true);
+      }
+      const other = makeCart(1, opposing === null ? -2.1 : -2.5, offset);
+      if (boost) other.ramBoostActiveUntilMs = 4000;
       other.body.setRotation({ x: 0, y: -Math.SQRT1_2, z: 0, w: Math.SQRT1_2 }, true);
       other.body.setLinvel({ x: speed, y: 0, z: 0 }, true);
       allCarts.push(other);
@@ -38,18 +43,24 @@ function launch(speed, offset = 0, contact = false) {
       const impulse = { x: speed * body.mass(), y: 0, z: 0 };
       cart.pendingRam = { impulse, moment: offset * impulse.x, remainingSteps: 1, totalSteps: 1 };
     }
+    let attacker, defender;
     let peakY = 0, roll = 0, spin = 0, early, late;
     for (let i = 1; i <= 60; i++) {
       runFixedPhysicsStep({ world, eventQueue, allCarts, localCart: cart,
         dt, now: 2000 + i * dt * 1000, isHost: true,
-        callbacks: { getAxis: () => ({ forward: 0, turn: 0 }) } });
+        remoteInputs: opposing === null ? null : new Map([["other", {}]]),
+        callbacks: { resolveCartForConn: () => allCarts[1], getAxis: () => ({ forward: 0, turn: 0 }) } });
+      if (i === 5 && opposing !== null) {
+        attacker = allCarts[1].body.linvel().x;
+        defender = body.linvel().x;
+      }
       peakY = Math.max(peakY, Math.abs(body.linvel().y));
       roll = Math.max(roll, Math.abs(body.angvel().z));
       spin = Math.max(spin, Math.abs(body.angvel().y));
       if (i === 9) early = body.translation().x;
       if (i === 18) late = body.translation().x;
     }
-    return { early, late, peakY, roll, spin, hit: cart.lastRamTimeMs };
+    return { attacker, defender, early, late, peakY, roll, spin, hit: cart.lastRamTimeMs };
   } finally {
     eventQueue.free();
     world.free();
@@ -91,4 +102,17 @@ for (const speed of [10, 15, 20, 25]) {
   assert.ok(contact.hit > 0 && contact.late > original.late);
   assert.ok(contact.peakY <= original.peakY + .05);
   console.log(speed, original.late, contact.late, original.peakY, contact.peakY, contact.hit);
+}
+for (const [speed, opposing, boost] of [[20, 0], [20, 2], [16, 10], [16, 16], [16, 16, true], [20, 20]]) {
+  const { attacker, defender, peakY } = launch(speed, 0, true, opposing, boost);
+  console.log({ speed, opposing, boost, attacker, defender, peakY });
+  if (opposing === speed) {
+    assert.ok(attacker < -speed * .6 && defender > speed * .6);
+    if (boost) assert.ok(defender > Math.abs(attacker) + 2);
+    else assert.ok(Math.abs(attacker + defender) < 1);
+  } else if (opposing === 10) {
+    assert.ok(attacker > 0 && defender > 17 && defender < 22);
+  } else if (opposing <= 2) {
+    assert.ok(attacker > 0 && defender > 30);
+  }
 }
