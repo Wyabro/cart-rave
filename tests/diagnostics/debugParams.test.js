@@ -314,3 +314,8 @@ describe("debugParams — boot side effects", () => {
     expect(localStorage.getItem("cartRaveHowToSeen")).toBeNull();
   });
 });
+
+it("requires an explicit Night Shift roof preview", async () => {
+  expect((await load("")).getDebugParams().nightMaterials).toBe(false);
+  expect((await load("?nightMaterials=1")).getDebugParams().nightMaterials).toBe(true);
+});

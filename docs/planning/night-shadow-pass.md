@@ -394,3 +394,11 @@ The shared loader is src/levels/deckGI.js. src/levels/index.js installs it after
 
 Checkout folds one axis and Cart Rave folds both. The baker verifies symmetry for every channel. The broad sandstone and fluorescent fields use linear 2 × 2 averages. Together these four maps use 80 KiB of base RGBA8 storage instead of 256 KiB. The 1600 × 900 Solo measurements are short samples with different NPC and camera paths. They show no consistent frame-rate improvement. See gi4baseline.log and opt-ultra.log. The 16 paused driving and alternate comparisons across both renderers had mean absolute differences below 0.44 channel levels out of 255 (opt-*.jpg). These comparisons used the original 128 × 128 images in the same paused scene.
 Codex self-review passed. Build and QA passed (3,921 tests). All 12 final High WebGL and Ultra WebGPU Solo starts loaded the correct map without browser errors. The earlier 18-start sweep also checked Medium skipped the maps. Independent review and long midrange runs remain open.
+
+### Night Shift roof materials
+
+GFX-31. Start Night Shift on High or Ultra with `?nightMaterials=1`. Omit the switch or use 0 for the original. The preview uses the tier at arena creation. Reload to compare tiers. Menu previews stay unchanged.
+
+The rooftop builder passes the debug flag to nightShiftMaterials.js. The existing roof texture bake adds wet runoff, polished strips, worn seams and paired tire arcs. No extra texture or render pass. Cart materials and gameplay are unchanged.
+
+Codex self-review checked matched High and Ultra images (materials-high.jpg and materials-ultra.jpg under .diag-captures). Build gameBoot-DdQoWLFB passed QA including 3,923 tests. High driving review run-QTc2vT passed for six seconds. Four fresh Solo drives with preview on and off across High WebGL and Ultra WebGPU loaded the default map with no browser errors. Independent review, Wyatt's visual check and material generation timing remain open.

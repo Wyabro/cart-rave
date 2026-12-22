@@ -17,7 +17,8 @@ import {
 import { createNightShiftEffects } from "./nightShiftEffects.js";
 import { createNightShiftMaterialBundle } from "./nightShiftMaterials.js";
 import { setShatterEnvironment } from "../cartShatter.js";
-import { getQualityKnobs } from "../utils/qualityTiers.js";
+import { getDebugParams } from "../utils/debugParams.js";
+import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
 
 const FLOOR_TOP_Y = 0;
@@ -307,7 +308,9 @@ function buildRooftop(scene, world, config, options = {}) {
   config.record.centerHole = { enabled: false };
   scene.background = new THREE.Color(0x0c1c3a);
 
-  const materialBundle = createNightShiftMaterialBundle(options.webgl);
+  const previewRoof = !!world && !options.menuPreview && getDebugParams().nightMaterials
+    && [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs());
+  const materialBundle = createNightShiftMaterialBundle(options.webgl, previewRoof);
   const {
     roof: roofMaterial,
     highRoof: highRoofMaterial,

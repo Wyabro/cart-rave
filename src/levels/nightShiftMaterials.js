@@ -230,8 +230,9 @@ function footprintOcclusion(xM, zM, halfX, halfZ, feather) {
  * @param {number} u
  * @param {number} v
  * @param {number} [seed]
+ * @param {boolean} [detailed]
  */
-export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED) {
+export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED, detailed = false) {
   const xM = (u - 0.5) * 72;
   const zM = (0.5 - v) * 72;
   const absX = Math.abs(xM);
@@ -381,7 +382,7 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED) {
 
   // Membrane relief for the deck's own normal map: welds are grooves, battens stand proud, lap
   // edges catch the key. Replaces the tiled 6x6 micro normal that read as a uniform grid.
-  const height = (fineGrain - 0.5) * 0.12
+  let height = (fineGrain - 0.5) * 0.12
     + (rollGrain - 0.5) * 0.07
     + (isLapHighlight ? 0.18 : 0)
     + (isBattenZ ? 0.62 : 0)
@@ -392,7 +393,7 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED) {
     - (isSubJointX ? 0.24 : 0)
     - damp * 0.06;
 
-  const roughness = Math.max(
+  let roughness = Math.max(
     0.36,
     Math.min(
       0.97,
@@ -407,6 +408,31 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED) {
         - stageWashPool * 0.05,
     ),
   );
+
+  if (detailed) {
+    // Two broken pairs of wheel arcs through the turning lanes. Their
+    // edges fade across several texels to keep distant highlights stable.
+    const breakup = runoffNoise(xM * 0.86, zM * 0.86, seed ^ 0x46df5319);
+    const turnA = Math.hypot(xM - 4.3, zM + 2.9) - 12.4;
+    const turnB = Math.hypot(xM + 6.7, zM - 4.1) - 10.8;
+    const rubber = Math.max(
+      poolFalloff((Math.abs(turnA) - 0.58) / 0.22, (xM - 10) / 10),
+      poolFalloff((Math.abs(turnB) - 0.58) / 0.19, (zM + 5) / 7),
+    ) * (0.32 + 0.68 * breakup);
+    // Water sits in low areas beside welds. Raised metal stays exposed.
+    const metal = isBattenZ || isSubJointX;
+    const water = metal ? 0 : Math.min(1, Math.max(0, (damp - 0.12) * 2.1));
+    const polished = metal ? (isFastenerZ ? 0.12 : 0.8) : 0;
+    const grit = (fineGrain - 0.5) * (1 - water) * (1 - polished);
+    const wear = (breakup - 0.5) * 9 + grit * 13 - rubber * 24
+      + polished * (8 + 11 * rollGrain) - water * 6;
+    r += wear;
+    g += wear;
+    b += wear;
+    height = height * (1 - water * 0.75) + grit * 0.12 - rubber * 0.045;
+    roughness = Math.max(0.21, Math.min(0.98, roughness + 0.07 + grit * 0.09
+      - water * 0.34 - rubber * 0.22 - polished * 0.35 - (patchBorder ? 0.18 : 0)));
+  }
 
   return {
     r: clampByte(r),
@@ -434,8 +460,9 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED) {
  * surface — a uniform grid that read as graph paper rather than as welded membrane.
  *
  * @param {number} seed
+ * @param {boolean} detailed
  */
-function buildRoofDeckTextures(seed) {
+function buildRoofDeckTextures(seed, detailed) {
   const size = 1024;
   const albedoBytes = new Uint8Array(size * size * 4);
   const roughBytes = new Uint8Array(size * size * 4);
@@ -445,7 +472,7 @@ function buildRoofDeckTextures(seed) {
     const v = (y + 0.5) / size;
     for (let x = 0; x < size; x += 1) {
       const u = (x + 0.5) / size;
-      const sample = sampleNightShiftRoofDeck(u, v, seed);
+      const sample = sampleNightShiftRoofDeck(u, v, seed, detailed);
       const index = y * size + x;
       const o = index * 4;
       albedoBytes[o] = sample.r;
@@ -784,10 +811,12 @@ function buildPuddleTextures(seed) {
 /**
  * Creates the full Night Shift surface palette. All hero materials are matte, worn, and
  * blue-charcoal; painted metal accents stay restrained so AC route colors remain dominant.
+ * @param {boolean} [webgl]
+ * @param {boolean} [detailed]
  */
-export function createNightShiftMaterialBundle(webgl = false) {
+export function createNightShiftMaterialBundle(webgl = false, detailed = false) {
   const roofSource = buildSurfaceTextures("roof", SURFACE_SEED);
-  const roofDeckSource = buildRoofDeckTextures(SURFACE_SEED ^ 0x524f4f46);
+  const roofDeckSource = buildRoofDeckTextures(SURFACE_SEED ^ 0x524f4f46, detailed);
   const facadeSource = buildSurfaceTextures("facade", SURFACE_SEED ^ 0x3c6ef372);
   const metalSource = buildSurfaceTextures("metal", SURFACE_SEED ^ 0xbb67ae85);
   const puddleMaps = buildPuddleTextures(SURFACE_SEED ^ 0x9e3779b9);
@@ -885,7 +914,7 @@ export function createNightShiftMaterialBundle(webgl = false) {
       color: 0xa8b6cd,
       metalness: 0.11,
       roughness: 0.84,
-      normalScale: new THREE.Vector2(0.30, 0.30),
+      normalScale: detailed ? new THREE.Vector2(0.44, 0.44) : new THREE.Vector2(0.30, 0.30),
     }),
     highRoof: createPhysicalMaterial({ ...highRoofMaps, color: 0xc2d2ea, metalness: 0.12, roughness: 0.84, normalScale: new THREE.Vector2(0.32, 0.32) }),
     // * Cool-tinted so the brick generator reads as painted blockwork in the arena's palette
