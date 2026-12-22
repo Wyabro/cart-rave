@@ -2,14 +2,14 @@
 //
 // FIX-BOOST (39939e0) froze the HUD boost meter because `createCartOrchestration` assigns
 // `localCartForConnId` after `HUD.init`; a by-value capture kept the initial `() => null` stub.
-// This suite parses JS with oxc-parser, tracks lexical scopes, direct + destructuring
+// This suite parses JS with Vite's ESTree `parseAst`, tracks lexical scopes, direct + destructuring
 // reassignments, shorthand properties, and aliases, and fails whenever a consumer captures a
 // late-bound `let` function stub by value while a reassignment can still run later.
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseSync } from "oxc-parser";
+import { parseAst } from "vite";
 import { describe, expect, it } from "vitest";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -112,9 +112,11 @@ function isScopeNode(node) {
  * }}
  */
 export function analyzeLateBoundStubs(source, filename = "snippet.js") {
-  const { program, errors } = parseSync(filename, source);
-  if (errors?.length) {
-    throw new Error(`Parse error in ${filename}: ${errors[0].message}`);
+  let program;
+  try {
+    program = parseAst(source);
+  } catch (err) {
+    throw new Error(`Parse error in ${filename}: ${err instanceof Error ? err.message : String(err)}`);
   }
   const lineOf = computeLineIndex(source);
 
