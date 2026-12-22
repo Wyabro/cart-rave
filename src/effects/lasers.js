@@ -325,7 +325,7 @@ export function initLasers(scene, pitInnerRadius, cartColors) {
  */
 const _laserReactiveColor = new THREE.Color();
 
-export function updateLasers(nowMs) {
+export function updateLasers(nowMs, sync = null) {
   if (laserEntries.length === 0) return;
   const nowSec = nowMs * 0.001;
   const reactive = sampleArenaReactive(nowMs);
@@ -354,6 +354,11 @@ export function updateLasers(nowMs) {
         mat.uniforms.uOpacity.value = baseOpacity;
       }
       mat.uniforms.uCoreBoost.value = 1 + koT * 0.9;
+      if (sync) {
+        const accent = entry.index % 2 === sync.bank ? 1.42 : 0.28;
+        mat.uniforms.uOpacity.value *= 0.28 + sync.low * 0.41 + sync.high * 0.91 + accent * sync.env;
+        mat.uniforms.uCoreBoost.value *= 0.79 + 0.88 * sync.high + 0.52 * sync.env;
+      }
     }
   }
 }

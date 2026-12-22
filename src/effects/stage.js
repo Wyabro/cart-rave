@@ -36,6 +36,26 @@ let lastLedUpdate = 0;
  */
 let stageNeonMats = [];
 
+// Tag top vertices in the unused UV channel of the untextured neon boxes.
+// The tags survive batching, so moving nine bars adds no new draws.
+const eqHeights = [0.42, 0.72, 0.96, 0.82, 1.05, 0.82, 0.96, 0.72, 0.42];
+/** @type {{positions: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, tops: number[][]}[]} */
+const boothMeshes = [];
+let boothActive = false;
+
+function updateBooth(sync) {
+  if (!sync && !boothActive) return;
+  boothActive = !!sync;
+  for (const { positions, tops } of boothMeshes) {
+    for (const [vertex, bar, originalY] of tops) {
+      const i = Math.round(bar * 14 / 8);
+      const height = sync ? 0.12 + 1.01 * Math.min(1, 0.575 * (sync.bands[i] + sync.bands[i + 1])) : eqHeights[bar];
+      positions.setY(vertex, originalY + (height - eqHeights[bar]));
+    }
+    positions.needsUpdate = true;
+  }
+}
+
 /**
  * Deterministic PRNG (mulberry32) for procedural stage deck & touring-case maps.
  * @param {number} seed
@@ -219,7 +239,7 @@ function makeStageStrut(a, b, thickness, mat) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} nowMs
  */
-function paintStageLedCanvas(ctx, nowMs) {
+function paintStageLedCanvas(ctx, nowMs, sync = null) {
   // * Downbeat drives CART, offbeat drives RAVE — the old pair was a 1.5 rad sine offset.
   // * Same 0.44..1.0 ink alpha as before (0.72 ± 0.28), so the wall is no dimmer.
   const pulse = 0.72 + 0.28 * (beatPulse(nowMs, 2) * 2 - 1);
@@ -284,7 +304,7 @@ function paintStageLedCanvas(ctx, nowMs) {
     // * One beat sweeps across all 16 bands (29.3 ms lag each), so the strip reads as a
     // * left-to-right meter locked to the kick instead of 16 independent free sines.
     const wave = beatPulse(nowMs - i * (BEAT_MS / barCount), 2);
-    const bh = 16 + Math.round(wave * 56);
+    const bh = sync ? 6 + Math.round(65 * sync.bands[i]) : 16 + Math.round(wave * 56);
     const bx = startX + i * (barW + barGap);
     ctx.fillStyle = i % 3 === 0 ? "rgba(34, 230, 255, 0.65)" : (i % 3 === 1 ? "rgba(255, 43, 214, 0.65)" : "rgba(255, 229, 61, 0.6)");
     ctx.fillRect(bx, 246 - bh, barW, bh);
@@ -651,7 +671,6 @@ export function initStage(scene, pitInnerRadius, cartColors) {
     stageGroup.add(djFacade);
 
     // * Glowing front neon equalizer bars on the hero DJ booth facade.
-    const eqHeights = [0.42, 0.72, 0.96, 0.82, 1.05, 0.82, 0.96, 0.72, 0.42];
     for (let e = 0; e < eqHeights.length; e += 1) {
       // * The nine bars cycle the three authored neon materials rather than cloning one per bar.
       // * A per-bar clone would read as a true nine-step sweep, but each clone lands in its own
@@ -662,6 +681,10 @@ export function initStage(scene, pitInnerRadius, cartColors) {
       const eqMat = e % 3 === 1 ? neonCyanMat : (e % 3 === 2 ? neonYellowMat : neonMagentaMat);
       const eqBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, eqHeights[e], 0.06), eqMat);
       eqBar.position.set((e - 4) * 0.48, DECK_TOP_Y + 0.42 + eqHeights[e] * 0.5, 2.6);
+      const { position, uv } = eqBar.geometry.attributes;
+      for (let v = 0; v < position.count; v++) {
+        if (position.getY(v) > 0) uv.setX(v, -1 - e);
+      }
       stageGroup.add(eqBar);
     }
 
@@ -757,6 +780,19 @@ export function initStage(scene, pitInnerRadius, cartColors) {
   // * Poles/speakers/neon/deck/cases → handful of merged draws; LED screen stays separate (noMerge).
   // * Stage stays IN the mirror (readable hardware silhouette on the vinyl).
   mergeStaticMeshesByMaterial(stageGroup, { deep: true });
+  boothMeshes.length = 0;
+  boothActive = false;
+  stageGroup.traverse(obj => {
+    const mesh = /** @type {THREE.Mesh} */ (obj);
+    if (!mesh.isMesh || !stageNeonMats.some(mat => mat === mesh.material)) return;
+    const { position, uv } = mesh.geometry.attributes;
+    const tops = [];
+    for (let v = 0; v < uv.count; v++) {
+      const bar = -1 - uv.getX(v);
+      if (Number.isInteger(bar) && bar >= 0 && bar < eqHeights.length) tops.push([v, bar, position.getY(v)]);
+    }
+    if (tops.length) boothMeshes.push({ positions: position, tops });
+  });
 }
 
 /**
@@ -768,13 +804,13 @@ export function initStage(scene, pitInnerRadius, cartColors) {
  *
  * @param {number} nowMs Current time (ms).
  */
-function updateStageNeon(nowMs) {
+function updateStageNeon(nowMs, sync = null) {
   for (let i = 0; i < stageNeonMats.length; i += 1) {
     const mat = stageNeonMats[i];
     // * 0.70 → 1.00 of authored strength: the framing bars surge on the downbeat and bottom out
     // * at 70%, so the stage never reads darker than it was authored — the beat shows as a
     // * bloom lift, not as the neon switching off.
-    const env = 0.7 + 0.3 * beatPulse(nowMs - mat.userData.beatLag, 2);
+    const env = sync ? 0.42 + 0.42 * sync.mid + 0.68 * sync.trail[i % 5] : 0.7 + 0.3 * beatPulse(nowMs - mat.userData.beatLag, 2);
     mat.opacity = mat.userData.baseOpacity * env;
   }
 }
@@ -783,9 +819,10 @@ function updateStageNeon(nowMs) {
  * Sweeps stage spot targets over the dressed performance deck with subtle intensity chase.
  * @param {number} nowMs Current time (ms).
  */
-export function updateStageLights(nowMs) {
+export function updateStageLights(nowMs, sync = null) {
   if (stageGroup && !stageGroup.visible) return;
-  updateStageNeon(nowMs);
+  updateStageNeon(nowMs, sync);
+  updateBooth(sync);
   if (stageLightEntries.length === 0) return;
   // * Beat position, not a free sine: one full left-right sweep per 2 beats (937 ms) and one
   // * depth pass per 4, so the six cans fan in time with the room instead of drifting.
@@ -798,7 +835,8 @@ export function updateStageLights(nowMs) {
     entry.target.updateMatrix();
     // * Authored intensity swing was 0.72 ± 0.28 (0.44..1.0); the sine becomes a downbeat
     // * envelope with a 78 ms lag per light, which turns the six into a chase.
-    const chase = 0.72 + 0.28 * (beatPulse(nowMs - entry.index * (BEAT_MS / 6), 2) * 2 - 1);
+    const chase = sync ? 0.26 + 0.66 * sync.mid + 1.51 * sync.trail[entry.index % 4]
+      : 0.72 + 0.28 * (beatPulse(nowMs - entry.index * (BEAT_MS / 6), 2) * 2 - 1);
     entry.light.intensity = entry.baseIntensity * chase;
   }
 }
@@ -807,9 +845,9 @@ export function updateStageLights(nowMs) {
  * Pulses the stage LED screen canvas texture and animated spectrum equalizer bars.
  * @param {number} nowMs Current time (ms).
  */
-export function updateStageLed(nowMs) {
-  if (!ledCtx || !ledTex || (stageGroup && !stageGroup.visible) || nowMs - lastLedUpdate <= 150) return;
-  paintStageLedCanvas(ledCtx, nowMs);
+export function updateStageLed(nowMs, sync = null) {
+  if (!ledCtx || !ledTex || (stageGroup && !stageGroup.visible) || nowMs - lastLedUpdate <= (sync ? 1000 / 24 : 150)) return;
+  paintStageLedCanvas(ledCtx, nowMs, sync);
   ledTex.needsUpdate = true;
   lastLedUpdate = nowMs;
 }

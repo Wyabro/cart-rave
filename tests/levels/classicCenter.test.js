@@ -208,7 +208,21 @@ describe("Cart Rave center-hung jumbotron & main stage (RAVE-GFX-CENTER-1)", () 
     expect(stageSrc).toContain("metalness: 0.16");
     expect(stageSrc).toContain("roughness: 0.84");
 
-    expect(() => updateStageLights(2000)).not.toThrow();
+    // Each box has twelve top vertices. Music must move all nine boxes and
+    // leave the other merged geometry intact, including on return to idle.
+    const before = [];
+    stageGroup.traverse(obj => {
+      if (obj instanceof THREE.Mesh) {
+        const attr = obj.geometry.attributes.position;
+        before.push([attr, attr.array.slice()]);
+      }
+    });
+    const changed = () => before.reduce((sum, [attr, values]) =>
+      sum + values.reduce((n, v, i) => n + Number(v !== attr.array[i]), 0), 0);
+    updateStageLights(1900, { mid: 0.4, trail: new Float32Array(5), bands: new Float32Array(16) });
+    expect(changed()).toBe(9 * 12);
+    updateStageLights(2000);
+    expect(changed()).toBe(0);
     expect(() => updateStageLed(2000)).not.toThrow();
   });
 });

@@ -269,8 +269,8 @@ function addBox(
  * @param {import("@dimforge/rapier3d").World} world
  * @param {any} config
  */
-export function initRooftop(scene, world, config) {
-  return buildRooftop(scene, world, config);
+export function initRooftop(scene, world, config, { getMusicFrame = undefined } = {}) {
+  return buildRooftop(scene, world, config, { getMusicFrame });
 }
 
 // Cinematics have a separate WebGL renderer and no Rapier world or match state.
@@ -286,7 +286,7 @@ export function createRooftopScenery(scene, config, reducedMotion) {
 }
 
 /** @param {import("@dimforge/rapier3d").World | null} world
- * @param {{webgl?: boolean, reducedMotion?: boolean}} options */
+ * @param {{webgl?: boolean, reducedMotion?: boolean, getMusicFrame?: typeof import('../audioManager.js').getRaveMusicFrame}} options */
 function buildRooftop(scene, world, config, options = {}) {
   const root = new THREE.Group();
   root.name = "night-shift-blockout";
@@ -815,8 +815,9 @@ function buildRooftop(scene, world, config, options = {}) {
         stageBounceWest.color.lerp(reactive.accentColor, reactive.koT * 0.5);
         stageBounceEast.color.lerp(reactive.accentColor, reactive.koT * 0.5);
       }
-      cityArchitecture.update(timeMs);
-      arenaFinish.update(timeMs);
+      const music = options.getMusicFrame?.() ?? null;
+      cityArchitecture.update(timeMs, music);
+      arenaFinish.update(timeMs, music);
       partyDressing.update(timeMs);
       atmosphere.update(timeMs);
       effects?.update(timeMs);

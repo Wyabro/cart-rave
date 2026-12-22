@@ -580,6 +580,13 @@ describe("Night Shift city architecture", () => {
 
     architecture.update(1000);
     expect(mast.dishPivot.rotation.y).toBe(firstYaw);
+    const signs = architecture.skylineNeon.material.color;
+    const initial = signs.clone();
+    architecture.update(1000, { low: 1, env: 1 });
+    expect(signs.r).toBeGreaterThan(initial.r);
+    expect(signs.r).toBeLessThan(initial.r * 1.2);
+    architecture.update(1000);
+    expect(signs.equals(initial)).toBe(true);
     architecture.dispose();
 
     const reducedRoot = new THREE.Group();
@@ -636,6 +643,14 @@ describe("Night Shift city architecture", () => {
     expect(finish.updraft.material.uniforms.uTime.value).toBeCloseTo(1.2, 6);
 
     const eqSnapshot = Float32Array.from(finish.eqBars.instanceMatrix.array);
+    finish.update(1200);
+    expect(finish.eqBars.instanceMatrix.array).toEqual(eqSnapshot);
+    const bands = new Float32Array(16);
+    bands[0] = bands[1] = 1;
+    finish.update(1200, { bands, meters: new Float32Array(6) });
+    finish.eqBars.getMatrixAt(8, m0);
+    finish.eqBars.getMatrixAt(0, m1);
+    expect(m0.elements[5]).toBeGreaterThan(m1.elements[5]);
     finish.update(1200);
     expect(finish.eqBars.instanceMatrix.array).toEqual(eqSnapshot);
 

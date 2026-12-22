@@ -1505,6 +1505,9 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
           baseY: panelY - 0.46,
           z: barZ,
           baseHeight: baseBars * 0.115,
+          // Mirror the spectrum across the two panels on each stage.
+          band: Math.round((bankIndex ? colIndex : 8 - colIndex) * 14 / 8),
+          channel: bankIndex * 3 + Math.floor((bankIndex ? colIndex : 8 - colIndex) / 3),
           phase: colIndex * 0.72 + bankIndex * 2.1 + (stage.x < 0 ? 0 : 1.4),
           accent,
         });
@@ -1970,15 +1973,17 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
   const launcherPulseStartSec = new Float32Array(layout.acLaunchers.length).fill(-10);
   let lastAnimTimeSec = 0;
 
-  function writeAnimatedState(timeSeconds) {
+  function writeAnimatedState(timeSeconds, music = null) {
     lastAnimTimeSec = timeSeconds;
     const reactive = sampleArenaReactive(timeSeconds * 1000);
     const koBoost = 1 + reactive.koT * 0.45;
     const sdMix = reactive.koT > 0 ? reactive.koT * 0.42 : (reactive.intensityMul > 1.05 ? 0.18 : 0);
 
     for (const [index, spec] of eqSpecs.entries()) {
-      const wave = 0.5 + 0.5 * Math.sin(timeSeconds * 4.2 + spec.phase) * Math.cos(timeSeconds * 1.9 + spec.phase * 0.5);
-      const height = THREE.MathUtils.clamp(spec.baseHeight * (0.45 + 0.72 * wave) * koBoost, 0.12, 0.98);
+      const level = music
+        ? 0.12 + 0.33 * (music.bands[spec.band] + music.bands[spec.band + 1]) + 0.19 * music.meters[spec.channel]
+        : spec.baseHeight * (0.81 + 0.36 * Math.sin(timeSeconds * 4.2 + spec.phase) * Math.cos(timeSeconds * 1.9 + spec.phase * 0.5));
+      const height = THREE.MathUtils.clamp(level * koBoost, 0.12, 0.98);
       animPos.set(spec.x, spec.baseY + height * 0.5, spec.z);
       animScale.set(1, height, 1);
       animMatrix.compose(animPos, animQuat.identity(), animScale);
@@ -2087,9 +2092,9 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       clubWashes.visible = highExtras;
       partyMotes.visible = highExtras;
     },
-    update(timeMs) {
+    update(timeMs, music = null) {
       if (reducedMotion) return;
-      writeAnimatedState(timeMs * 0.001);
+      writeAnimatedState(timeMs * 0.001, music);
     },
     triggerLauncherPulse(launcherId) {
       const idx = launcherIndexById.get(launcherId);
@@ -3212,6 +3217,7 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     fog: true,
     toneMapped: false,
   });
+  const signBase = neonMaterial.color.clone();
   const allNeonSpecs = [...neonSignSpecs.core, ...neonSignSpecs.extended];
   const skylineNeon = new THREE.InstancedMesh(unitBox, neonMaterial, Math.max(1, allNeonSpecs.length));
   skylineNeon.name = "night-shift-neon";
@@ -3280,7 +3286,10 @@ export function createNightShiftCityArchitecture(root, plan, spawnPlatforms, mat
     ambientCity,
     diagnostics,
     applyQualityTier,
-    update(timeMs) {
+    update(timeMs, music = null) {
+      // Only the sign tubes respond. Keep roof lighting and warning beacons independent.
+      const glow = music && !options.reducedMotion ? 0.96 + 0.09 * music.low + 0.14 * music.env : 1;
+      neonMaterial.color.copy(signBase).multiplyScalar(glow);
       telecomMast.update(timeMs);
       ambientCity.update(timeMs);
     },

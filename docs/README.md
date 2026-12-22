@@ -97,6 +97,7 @@ The client uses Three.js for rendering, Rapier for physics and Zustand for state
 ## Other common changes
 
 - [Cart models and materials](../src/carts/), [basket visuals](../src/effects/basketVisuals.js), [shared spill effects](../src/effects/spillFeedback.js) and [local grocery scatter](../src/effects/spillScatter.js)
+- [Cart Rave and Night Shift music sync](../src/music/raveSync.js) and [offline Meyda analysis](../scripts/analyze-rave-music.cjs)
 - [Music](../src/music/), [sound effects and finish music](../src/audioManager.js) and [announcements](../src/announcer/)
 - [Spill state](../src/physics/spill.js), [contact effects](../src/orchestration/simPresentation.js) and [timer decisions](../src/regulation.js)
 - [Cargo display](../src/cargoLoad.js) and [round directives](../src/directives/)

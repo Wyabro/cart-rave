@@ -1,6 +1,7 @@
 // audioManager.js — Howler-based audio manager with volume categories, music, and spatial SFX.
 // Replaces the HTMLAudio music system in audio.js. Procedural SFX (audioSetup.js) coexists.
 
+import { raveMusicFrame } from "./music/raveSync.js";
 import { Howl, Howler } from "howler";
 
 import { CONFIG } from "./config.js";
@@ -127,6 +128,8 @@ function kickMenuHtml5Play(howl) {
 
 /** @type {Howl[]} */
 let gameMusicTracks = [];
+/** @type {string[]} */
+let gameMusicNames = [];
 /**
  * Game playlist URLs registered at boot. Howls are not created until the first
  * {@link playGameMusic} so menu music can fetch without competing for bandwidth.
@@ -807,6 +810,7 @@ function materializeGamePlaylist(urls) {
   for (const t of gameMusicTracks) {
     try { t.unload(); } catch {}
   }
+  gameMusicNames = urls.map(url => String(Array.isArray(url) ? url[0] : url).split(/[?#]/)[0].split("/").pop() || "");
   gameMusicTracks = urls.map((url, i) => new Howl({
     src: Array.isArray(url) ? url : [url],
     volume: _isMuted ? 0 : Math.min(1, _musicVol * GAME_MUSIC_GAIN),
@@ -949,6 +953,15 @@ export function stopGameMusic() {
 /** @returns {boolean} True while the in-game playlist owns the music bus. */
 export function isGameMusicPlaying() {
   return gameMusicPlaying;
+}
+
+// Follow the actual HTML audio clock through pauses, seeks and playlist changes.
+export function getRaveMusicFrame() {
+  if (_tabHidden || !gameMusicPlaying || gameMusicVol() <= 0) return null;
+  const track = gameMusicTracks[currentGameTrackIdx];
+  if (!track?.playing()) return null;
+  const seconds = track.seek();
+  return typeof seconds === "number" ? raveMusicFrame(gameMusicNames[currentGameTrackIdx], seconds) : null;
 }
 
 /**
