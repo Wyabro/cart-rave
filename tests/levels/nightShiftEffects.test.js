@@ -203,6 +203,11 @@ it("reuses the fleck buffer and restores it when the particle trial drops to Med
   for (let i = 0; i < 150; i++) effects.update(i * 20);
   expect(dust.geometry.getAttribute("position")).toBe(pos);
   expect(pos.array[0]).not.toBe(initial[0]);
+  const version = pos.version;
+  effects.update(2985);
+  expect(pos.version).toBe(version);
+  effects.update(3000);
+  expect(pos.version).toBeGreaterThan(version);
   expect(get("steam").children[0].geometry.instanceCount).toBeLessThan(70);
   effects.applyQualityTier(QUALITY_KNOBS.medium);
   expect(pos.array).toEqual(initial);

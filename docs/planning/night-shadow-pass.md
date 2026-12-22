@@ -457,3 +457,12 @@ GFX-33. Try `nightParticles=1` on High or Ultra in Night Shift. The existing ste
 
 Codex self-review of index-CdT4QRlU. Build and QA passed (3,926 tests). Seven-second preview drives on High run-YfW7kB and Ultra run-1pTS8C passed. A fixed vent camera on High confirmed the visible difference (vents.jpg, original above trial, different rounds). Independent review, long-match timing and Wyatt's particle review remain open.
 All six Ultra Solo turns without renderer or TAA overrides allocated RG16F velocity and TRAA history and resolve targets with no browser errors (na-live.log).
+
+### Night Shift contact preview
+
+GFX-33. The approved air trial still uses nightParticles=1. Packed dynamic fleck positions now update at most 60 times per second, independent of the vent simulation. Across 24,000 synthetic 240 Hz ticks the previous and new loops marked the buffer dirty 24,000 and 6,000 times respectively. This is a CPU loop check, not a GPU or FPS benchmark.
+
+On Night Shift High or Ultra, impactParticles=1 adds smoke and tumbling metal chips while stretching and cooling collision sparks. It includes the air trial unless nightParticles=0. The original effects remain the default. contactFx gates the preview and contactPool warms four additional pairs of emitters, sharing the existing textures and batches. A maximum contact emits 18 sparks, 5 puffs and 6 chips instead of 29 sparks, excluding the separate heavy ram and KO effects. Reduced motion and flash settings still gate contact effects.
+
+Codex self-review of index-BRIqCQLI. Seven-second drives passed on High WebGL run-Yjxgb4 and Ultra WebGPU run-4EhxXD. Separate controlled strikes in a diagnostic build verified smoke and chips at 150 ms on both renderers, with no browser errors. The diagnostic capture uses a fixed camera offset and separate rounds. Tests cover pool reuse, expiry and the fleck update cap. Wyatt's visual review, independent review and sustained performance checks remain open.
+Build and QA passed with 3,927 tests on rerun after a hook test timeout during concurrent graphics checks.

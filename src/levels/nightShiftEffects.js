@@ -232,18 +232,24 @@ function air(scene, tsl) {
   }
   const dust=new T.BufferGeometry(),positions=[];
   for(let i=1;i<850;i++)positions.push(34*Math.sin(123*i),.3+3.7*(i*.618%1),34*Math.cos(73*i));
-  dust.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+  const points = new T.Float32BufferAttribute(positions,3);
+  dust.setAttribute("position",points);
   const flecks=new T.Points(dust,new T.PointsMaterial({map,size:.069,color:0x9eeaff,transparent:true,opacity:.56,depthWrite:false,blending:T.AdditiveBlending}));
   group.add(flecks);
   // Reuse the existing points and sprite map. Three independent gusts avoid
   // moving the entire field as one sheet.
-  const points = dust.getAttribute("position");
+  // Keep original positions in packed form. Cap dust uploads independently
+  // of the vent simulation and use absolute time so gusts never drift.
+  const base = points.array.slice();
+  points.setUsage(T.DynamicDrawUsage);
+  let lastDust = -1;
   function setDetail(enabled) {
     if (detailed === enabled) return;
+    lastDust = -1;
     detailed = enabled;
     flecks.material.size = enabled ? .095 : .069;
     if (!enabled) {
-      points.array.set(positions);
+      points.array.set(base);
       points.needsUpdate = true;
     }
   }
@@ -264,14 +270,17 @@ function air(scene, tsl) {
         lamp.material.opacity=j===1?.92:.28+.72*pulse*pulse;
       }
     }
-    if (detailed) {
+    if (detailed && (t < lastDust || t - lastDust >= 1/60 - 1e-6)) {
+      lastDust = t;
+      const data = points.array;
       for (let band = 0; band < 3; band++) {
         const phase = t * (.44 + band*.13) + band*2.1;
         const x = Math.sin(phase)*3, z = Math.cos(phase)*1.4;
         const lift = Math.sin(phase*2)*.23;
-        for (let j = band; j < points.count; j += 3) {
-          const k = 3*j;
-          points.setXYZ(j, positions[k]+x, positions[k+1]+lift, positions[k+2]+z);
+        for (let k = band*3; k < data.length; k += 9) {
+          data[k] = base[k]+x;
+          data[k+1] = base[k+1]+lift;
+          data[k+2] = base[k+2]+z;
         }
       }
       points.needsUpdate = true;

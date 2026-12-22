@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as debug from "../../src/utils/debugParams.js";
 import * as THREE from "three";
 import { wetRate, sprayWater, eliminationBurst, prepareContactFx, strike, tireHaze, stepContactFx, clearContactFx } from "../../src/effects/contactFx.js";
 
-vi.mock("../../src/utils/qualityMode.js", () => ({ isLowQualityMode: () => false }));
+vi.mock("../../src/utils/qualityMode.js", () => ({ isLowQualityMode: () => false, getQualityTier: () => "high" }));
 vi.mock("../../src/contactShadows.js", () => ({ wheelSurfaceY: () => 0 }));
 const scene = new THREE.Scene();
 const point = new THREE.Vector3(0, 1, 0);
@@ -84,6 +85,20 @@ it("limits elimination bursts to four carts and clears them on reduced motion", 
   for (let i = 0; i < 8; i++) eliminationBurst(scene, point, 0x33ff99);
   step();
   expect(batch.children[2].geometry.instanceCount).toBe(4 * 59);
+  step(true);
+  expect(batch.visible).toBe(false);
+});
+
+it("splits four rooftop collisions across the existing three batches within the spark budget", async () => {
+  vi.spyOn(debug, "getDebugParams").mockReturnValue({ impactParticles: true });
+  const finish = await prepareContactFx(scene, false, true);
+  finish();
+  batch = scene.getObjectByName("cartContactFx");
+  for (let i=0; i<6; i++) strike(scene, point, i, 1);
+  step();
+  expect(batch.children.map(child => child.geometry.instanceCount)).toEqual([72,20,24]);
+  for (let i=0; i<28; i++) step();
+  expect(batch.children.every(child => !child.geometry.instanceCount)).toBe(true);
   step(true);
   expect(batch.visible).toBe(false);
 });
