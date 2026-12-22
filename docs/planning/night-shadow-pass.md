@@ -290,3 +290,45 @@ Separate issues remain. Intro frames about 3.4 seconds before GO reached 111–1
 
 Local evidence in .diag-captures includes go6.log, goprobe4.log, goprobe5.log, go7-rooftop-high.json, the go8 JSON and JPEG captures from instrumented gameBoot-Bj0EpbLy.js, verify7.mjs, intro7.png, gfx6-foil-* and foil7-foil-*. The production build is gameBoot-C3-ZDHhU.js. A longer Night Shift Ultra retry with the default player finish peaked at 34.1 ms during driving. A Night Shift High screenshot run reached 57.9 ms during knockout. Both Classic recordings from 8a2a8de0 (rooftop and backrooms, Low WebGL, 480 steps each) again passed with AI and no first difference.
 The build, 43 focused tests and npm run qa passed, including all 3,915 tests in 376 files and replay regression. See go8-build.log, go8-test.log and go8-qa.log.
+
+## GFX-6 intro and in-round investigation
+
+Baseline a232f9b6. Chrome spent 176 ms in a raster flush at the start of the first countdown number. On Night Shift High, hiding the arena title still left 119 ms. Hiding the bar under the number brought that to 33 ms. src/hud.js and src/ui/styles/versusHud.css replace the moving skewed gradient with three solid segments. Self-review checked the 3, 2, 1 and GO captures. The previous intro test measured the countdown phase, which starts after the Solo opening camera starts. Keep the countdown, GO and driving windows separate.
+
+On Red Rock Rim, two raster tasks of 23 and 16 ms coincided with a 42 ms knockout frame. The score cards now have separate compositor layers. The feed and scoreboard icons draw their one-pixel shadow with a second copy of their SVG in src/hud.js and src/ui/styles/hud.css. The existing animation and slot colors remain. tests/ui/hudCountdownTeardown.test.js checks the decorative bar and teardown.
+
+In WebGPU traces, new transparent materials created by beginCartSilhouettes appeared on both Cart Rave and Night Shift during the first close pass. A later hitch on Night Shift coincided with a basket base appearing after respawn. src/effects/cameraView.js and src/orchestration/levelOrchestration.js now submit one cart’s distinct geometry with the silhouette finish in the existing hidden WebGPU render, and include hidden fill slots and basket bases. The temporary group shares geometry and is detached in the cleanup path. tests/effects/cameraView.test.js covers cleanup and isolation from live paint. The simulation clock, round start, camera behavior and quality defaults are unchanged.
+
+The first timed build gameBoot-CUd9x1CA.js uses the same Solo inputs, patterns and desktop as the previous pass. Each run starts a fresh Chrome process at 1920 × 1080. After the initial drive, the controls are released while the game continues to 20 seconds. The observer records frame intervals, roster, knockout events, HUD changes and new WebGPU pipelines. The tables report worst observed intervals in ms. Runs differ in NPC activity and timing.
+
+Two issues remained after the first 12 runs.
+
+- The Storerooms Ultra still had an 88.7 ms frame 0.4 s into the countdown. A diagnostic build caught a 128 × 128 upload and the first main and mirror pipelines for buildUncannyDetails immediately before a 113 ms frame. The same three floor arrows in src/levels/backroomsSupermarket.js now participate in the existing hidden WebGPU render. Later culling is restored.
+- The first combo coincided with 59.7 ms on Sundial Station High and 64.5 ms on The Last Checkout Ultra. In two 80-second Night Shift checks, it coincided with 80.7 ms on High and 64.5 ms on Ultra. A stationary test set only the local combo display state. It reproduced 58.5 ms on High. Hiding the badge gave 9.2 ms. Keeping the badge but moving the rounded edge from a clipping parent to the shrinking fill gave 10.1 ms. The bar still caps at the track width. Its moving end is square even at full charge.
+
+Local evidence in .diag-captures includes tr9.log, probe10.log, traceko9.log, bars10-digit-*.png, mat11-*.json, run12-*.json, long12-*.json, intro12-backrooms-ultra.json and combo*-zanzibar-high.json. Tests with visibility changes are diagnostic only. The second timed build gameBoot-BIyNh4Q-.js shows the complete HUD, uses the original inputs and logs the same frame windows.
+
+In the second set of 12 runs, Sundial Station Ultra was the only case above 50 ms. A new baguette material from the breakfast basket appeared just before a 79.3 ms frame. A hidden slot skips rendering even with frustum culling disabled. WebGPU now reveals hidden basket parts only during the loading draw. The finally block restores their visibility. High uses WebGL and does not enter this path.
+
+Night Shift Ultra also ran for 80 seconds on this second build before the basket change. The worst frame was 31.9 ms across seven knockouts. Local captures are final13-*.json and repeat13-rooftop-ultra.json. The client build with the basket change is gameBoot-DM65WLrI.js. Both Classic Low WebGL replays from 8a2a8de0 (Night Shift and The Storerooms, 480 steps each with --ai) completed with no first difference before and after the changes.
+
+The first WebGPU retest (gameBoot-9HSI9gGW.js, final14) confirmed that baguette_2 in Slot2 reached the loading render. Sundial Station peaked at 34.6 ms in play. Two early tests overlapped other checks. Sundial Station had a 51.8 ms countdown frame and The Storerooms had an isolated 53.7 ms frame without a matching upload. Repeating the first three arenas separately (solo14) gave 8.9 ms for that countdown and 32.1 ms for that drive. Sundial Station had a separate 65 ms frame at GO on that repeat.
+
+Cart Rave Ultra had a 169.2 ms frame at 12.6 s. The trace showed an instanced basket base just before the gap. A controlled repeat (base15) with groceries, Sweet Tooth, Night Shift and Breakfast of Champions showed the same base materials prepared during loading and again at 7.5 and 14.8 s. In src/entities.js, rebuilding the model destroyed the mounted basket and its instance buffers. The rebuild now keeps a matching basket. src/effects/basketVisuals.js moves it from the detached model to the new one and updates visibility and fill. Changed designs and final teardown retain normal disposal. tests/basketIntegration.test.js checks identity, parent, visibility and fill after model replacement.
+
+The last six Ultra tests use that controlled lineup. High uses the normal NPC basket selection. Each test checks the selected arena, renderer, tier, four carts and foil eligibility. The captures include basket counts at the end. These tests use a desktop RTX 4090. They do not measure an integrated GPU.
+
+Final16, 20 seconds per drive. High gameBoot-aWlC_JaE.js and Ultra gameBoot-BgwqQ4a1.js. Each cell gives High / Ultra peak frame interval in ms. GO covers the first 24 frames. Later play starts 6.2 seconds after control.
+
+| Arena | Countdown | GO | First drive | Later play |
+| --- | ---: | ---: | ---: | ---: |
+| Night Shift | 34.4 / 16.1 | 12.1 / 8.9 | 36.1 / 48.7 | 30.4 / 69.1 |
+| Sundial Station | 39.8 / 54.5 | 9.9 / 15.5 | 10.6 / 15.7 | 8.3 / 27.8 |
+| Red Rock Rim | 8.2 / 5.8 | 18.6 / 15.2 | 34 / 26.6 | 22.2 / 9 |
+| The Last Checkout | 13.9 / 20.8 | 22.1 / 24.4 | 33.1 / 45 | 26.2 / 89.4 |
+| The Storerooms | 8.9 / 22.8 | 24.2 / 35.5 | 30.7 / 49.3 | 11.8 / 24.5 |
+| Cart Rave | 9.3 / 11.2 | 21.8 / 11.3 | 24.7 / 25.3 | 13.1 / 23.4 |
+
+No duplicate baskets, browser errors or new in-play silhouette or basket-base pipelines appeared in these 12 runs. Foil uniforms matched 12 players, 24 eligible NPCs and 12 plain carts. On Ultra, Sundial Station had a long frame 0.9 seconds before GO. Night Shift and The Last Checkout slowed around 14 seconds. There was a reflector pipeline near 13 seconds on The Last Checkout. The largest gaps on both maps had no matching new pipeline.
+
+Ultra repeats (again16) peaked at 32.1 ms on Night Shift, 32.7 ms on The Last Checkout and 42.7 ms on Sundial Station across all windows. The first two repeats overlapped QA. The spikes did not repeat and their cause remains open. Codex self-review checked restoration of visibility and culling, basket teardown, the HUD and the final diff. Client build gameBoot-Bzbq40-1.js and npm run qa passed (3,917 tests). Both 480-step Classic replays from 8a2a8de0 passed again with --ai and no difference. Sustained midrange play, Friends and independent review remain open.

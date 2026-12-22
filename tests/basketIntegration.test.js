@@ -30,6 +30,7 @@ import {
   spillViewPosition,
   syncPreviewBasketOnCart,
   syncThemedBasketOnCart,
+  removeThemedBasketFromCart,
   themedBasketVisibleCountForFillLevel,
   triggerThemedBasketSpill,
   updateBasketVisuals,
@@ -444,6 +445,23 @@ describe("BASKET-FILL-01 progressive basket filling and loaded-only spills", () 
     expect([0, 1, 2, 3].map((lvl) => themedBasketVisibleCountForFillLevel(15, lvl))).toEqual([0, 5, 10, 15]);
     expect([0, 1, 2, 3].map((lvl) => themedBasketVisibleCountForFillLevel(17, lvl))).toEqual([0, 6, 11, 17]);
     expect([0, 1, 2, 3].map((lvl) => themedBasketVisibleCountForFillLevel(18, lvl))).toEqual([0, 6, 12, 18]);
+  });
+
+  it("moves the same basket to a rebuilt model and restores its fill once", () => {
+    const mesh = makeMockCartMesh();
+    syncThemedBasketOnCart(mesh, "rave-crew", { visible: false, fillLevel: 1 });
+    const state = mesh.userData.themedBasketState;
+    const old = mesh.children[0];
+    mesh.remove(old);
+    const model = makeMockCartMesh().children[0];
+    mesh.add(model);
+    syncThemedBasketOnCart(mesh, "rave-crew", { visible: true, fillLevel: 2 });
+    expect(mesh.userData.themedBasketState).toBe(state);
+    expect(old.children).not.toContain(state.wrapper);
+    expect(model.children).toEqual([state.wrapper]);
+    expect(state.wrapper.visible).toBe(true);
+    expect(visibleDancerNames(state.root)).toHaveLength(8);
+    removeThemedBasketFromCart(mesh);
   });
 
   it("progresses mounted Rave Crew visibility from 4 → 8 → 12 and shows maximum fill in customization previews", () => {

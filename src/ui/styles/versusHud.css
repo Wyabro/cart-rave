@@ -240,6 +240,8 @@ html:root {
     }
     .hud-scores { gap:clamp(6px,1vw,28px); align-items:end }
     .hud-scoreBox {
+      /* Keep rank changes and KO color fades on the existing score layers. */
+      will-change:transform,filter;
       background:linear-gradient(100deg,#090910fa 66%,#100e18dc); overflow:visible;
       height:var(--flag); flex:1 1 0; gap:.38em; padding:0 .8em 0 .6em;
       border-radius:42px 8px 8px 42px; box-sizing:border-box;
@@ -291,21 +293,23 @@ html:root {
       isolation:isolate; text-shadow:none;
       font:400 clamp(52px,min(9vw,15vh),165px)/1 var(--head);
       text-align:center; letter-spacing:0; padding:.09em .38em .16em;
-      &::before,&::after {
-        content:""; position:absolute; inset:0;
-        transform:skewX(-9deg); z-index:-1; background:var(--paper);
+      &::before,.hud-countdown-ticks {
+        position:absolute; transform:skewX(-9deg); z-index:-1;
       }
-      &::after {
+      &::before { content:""; inset:0; background:var(--paper) }
+      .hud-countdown-ticks {
         inset:auto .09em 0 -.09em; height:.065em;
-        background:linear-gradient(90deg,var(--color-magenta) 31%,transparent 31% 34.5%,
-          var(--middle) 34.5% 65.5%,transparent 65.5% 69%,var(--right) 69%);
+        display:flex; justify-content:space-between;
+        &::before,i,&::after { content:""; width:31%; background:var(--color-magenta) }
+        i { background:var(--middle) }
+        &::after { background:var(--right) }
       }
       &[data-beat="2"],&[data-beat="1"] { --right:#ffffff30 }
       &[data-beat="1"] { --middle:#ffffff30 }
       &[data-beat="go"] {
         padding:.1em .34em;
         &::before { background:var(--color-cyan) }
-        &::after { display:none }
+        .hud-countdown-ticks { display:none }
       }
       .hud-status-num { font:inherit; width:.75em; color:inherit; text-shadow:none }
       .hud-status-kicker { display:none }

@@ -960,8 +960,11 @@ export function syncThemedBasketOnCart(cartMesh, basketId, opts = {}) {
     return;
   }
 
-  // * Already mounted with the right basket and still attached to the cart hierarchy.
-  if (current && current.basketId === resolvedId && current.wrapper?.parent) {
+  // Respawn replaces the model under the same cart root. Reuse the live
+  // basket and its GPU resources even if its old model is now detached.
+  if (current && current.basketId === resolvedId && current.wrapper) {
+    const parent = findBasketParentNode(cartMesh);
+    if (parent && current.wrapper.parent !== parent) parent.add(current.wrapper);
     if (explicitFillLevel !== null && current.appliedFillLevel !== explicitFillLevel) {
       applyFillLevelToBasketRoot(
         current.root,

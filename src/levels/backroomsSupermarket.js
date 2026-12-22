@@ -3958,6 +3958,7 @@ function buildUncannyDetails(scene, world) {
   ];
   for (const [ax, az, yaw] of arrowSpots) {
     const arrow = new THREE.Mesh(arrowGeo, arrowMat);
+    arrow.name = "storerooms-floor-arrow";
     arrow.rotation.x = -Math.PI / 2;
     arrow.rotation.z = yaw;
     arrow.position.set(ax, 0.02, az);

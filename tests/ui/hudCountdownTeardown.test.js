@@ -54,6 +54,7 @@ describe("COUNTDOWN-LEAK-1 countdown UI teardown", () => {
     const timer = document.querySelector(".hud-timer");
     expect(status?.style.display).not.toBe("none");
     expect(status?.querySelector(".hud-status-num")).not.toBeNull();
+    expect(status?.querySelector(".hud-countdown-ticks")?.getAttribute("aria-hidden")).toBe("true");
     expect(splash?.classList.contains("hud-arena-splash-visible")).toBe(true);
 
     HUD.hideGameplayElements();
@@ -61,6 +62,7 @@ describe("COUNTDOWN-LEAK-1 countdown UI teardown", () => {
     expect(status?.style.display).toBe("none");
     expect(status?.textContent).toBe("");
     expect(splash?.classList.contains("hud-arena-splash-visible")).toBe(false);
+    expect(status?.querySelector(".hud-countdown-ticks")).toBeNull();
     expect(timer?.style.display).toBe("none");
   });
 

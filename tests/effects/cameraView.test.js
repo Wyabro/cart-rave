@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { CameraMode } from "../../src/camera.js";
-import { beginCartSilhouettes, endCartSilhouettes, updateRespawnView } from "../../src/effects/cameraView.js";
+import { prepareCartSilhouettes, beginCartSilhouettes, endCartSilhouettes, updateRespawnView } from "../../src/effects/cameraView.js";
 
 let camera, scene, carts, canvas, drawImage, paint, geometry;
 const overlay = () => document.querySelector("canvas[data-respawn-view]");
@@ -43,6 +43,29 @@ afterEach(() => {
   paint.dispose();
   geometry.dispose();
   vi.restoreAllMocks();
+});
+
+it("prepares one hidden silhouette per geometry without changing the cart", () => {
+  expect(prepareCartSilhouettes(scene)).toBeUndefined();
+  const root = carts[0].mesh;
+  root.userData.isRaveGltf = true;
+  const stock = new THREE.InstancedMesh(geometry, paint, 2);
+  const extra = new THREE.Mesh(geometry, paint);
+  root.add(stock, extra);
+  const dispose = vi.spyOn(geometry, "dispose");
+  const finish = prepareCartSilhouettes(scene);
+  const group = scene.children.at(-1);
+  expect(group.scale.length()).toBe(0);
+  expect(group.children).toHaveLength(1);
+  expect(group.children[0].geometry).toBe(geometry);
+  expect(group.children[0].frustumCulled).toBe(false);
+  expect(group.children[0].material.transparent).toBe(true);
+  finish();
+  expect(group.parent).toBeNull();
+  expect(root.visible).toBe(true);
+  expect(extra.material).toBe(paint);
+  expect(dispose).not.toHaveBeenCalled();
+  stock.dispose();
 });
 
 it("draws the animated rival in its slot color without changing shared paint or hidden cargo", () => {

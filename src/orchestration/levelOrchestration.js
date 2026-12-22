@@ -1,4 +1,5 @@
 import { prepareSurfaceFx } from "../effects/surfaceFx.js";
+import { prepareCartSilhouettes } from "../effects/cameraView.js";
 import { prepareContactFx } from "../effects/contactFx.js";
 // levelOrchestration.js — LevelManagerDeps impls + level-load helpers (MAIN-1 Lever C)
 // Mechanical extract from main(); call order preserved. setContactShadowHazards stays inside applyLoadedLevelSideEffects.
@@ -588,6 +589,7 @@ export function createLevelOrchestration(deps) {
       const finishPulse = forPlay ? await prepareArenaPulse(scene, composer?.isWebGpuPipeline) : null;
       const finishSparks = forPlay && !finishKoWarmup ? prepareSparks(scene) : null;
       const finishContact = forPlay ? await prepareContactFx(scene, composer?.isWebGpuPipeline, getCurrentLevelId() === "rooftop") : null;
+      const finishSilhouettes = forPlay && composer?.isWebGpuPipeline ? prepareCartSilhouettes(scene) : null;
       const finishSurface = forPlay ? prepareSurfaceFx(scene, getCurrentLevelId()) : null;
       const finishImpacts = forPlay ? prepareCinematicImpacts(scene) : null;
       const finishStreaks = forPlay && composer?.isWebGpuPipeline && getCurrentLevelId() === "rooftop"
@@ -598,6 +600,8 @@ export function createLevelOrchestration(deps) {
         && Entities.shouldWarmCartFrames();
       /** @type {THREE.Object3D[]} */
       const warmMeshes = [];
+      /** @type {THREE.Object3D[]} */
+      const hiddenBasketParts = [];
       const warmRoof = composer?.isWebGpuPipeline && getCurrentLevelId() === "rooftop";
       if (forPlay) {
         GroceryPool.setPoolMeshesVisibleForWarmup(true);
@@ -610,9 +614,18 @@ export function createLevelOrchestration(deps) {
         scene.traverse((obj) => {
           // Warm mounted cargo even when the loading camera faces another booth.
           const cargo = obj.userData.isThemedBasket || obj.userData.isCargoSupport || obj.parent?.name === "cargoBay";
+          // A low fill level hides whole slot groups. Disabling frustum culling
+          // alone still skips their materials until a pickup or spill.
+          if (composer?.isWebGpuPipeline && obj.name === "themedBasket") {
+            obj.traverse(part => {
+              if (!part.visible) hiddenBasketParts.push(part);
+            });
+          }
           // The first turn brings the marquee and tank steel into view together.
           const skyline = warmRoof && (obj.name === "night-shift-rooftop-cisterns" || obj.parent?.name === "night-shift-marquee");
-          if (obj.frustumCulled && (skyline || cargo || (warmCartFrames && obj.name === "CartFrame"))) {
+          // The opening pan reaches the transparent floor arrows just after digit 3.
+          const floorArrow = composer?.isWebGpuPipeline && obj.name === "storerooms-floor-arrow";
+          if (obj.frustumCulled && (floorArrow || skyline || cargo || (warmCartFrames && obj.name === "CartFrame"))) {
             warmMeshes.push(obj);
           }
           // Empty receipt and cardboard pools need the same first draw as cargo.
@@ -671,6 +684,7 @@ export function createLevelOrchestration(deps) {
         }
       }
       try {
+        for (const part of hiddenBasketParts) part.visible = true;
         for (const mesh of warmMeshes) mesh.frustumCulled = false;
         mark(`warm.render.default${warmTag}`, () => {
           const render = () => {
@@ -681,6 +695,8 @@ export function createLevelOrchestration(deps) {
           else render();
         });
       } finally {
+        for (const part of hiddenBasketParts) part.visible = false;
+        finishSilhouettes?.();
         finishStreaks?.();
         finishPulse?.();
         finishSurface?.();

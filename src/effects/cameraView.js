@@ -11,14 +11,39 @@ const copies = new WeakMap();
 /** @type {THREE.MeshBasicMaterial[]} */
 const finishes = [];
 
+function silhouetteFinish(slot) {
+  return finishes[slot] ??= new THREE.MeshBasicMaterial({
+    transparent: true, depthWrite: false, toneMapped: false,
+  });
+}
+
+// WebGPU needs both the main and reflected transparent pipelines. Use one
+// cart's real vertex layouts during the existing hidden render. Never edit
+// the live meshes or dispose their shared geometry.
+export function prepareCartSilhouettes(scene) {
+  const root = scene.children.find(child => child.userData.isRaveGltf);
+  if (!root) return;
+  const group = new THREE.Group();
+  group.scale.setScalar(0);
+  const seen = new Set();
+  root.traverseVisible(node => {
+    if (!node.isMesh || !node.geometry || node.userData.isThemedBasket ||
+        node.isInstancedMesh || seen.has(node.geometry)) return;
+    seen.add(node.geometry);
+    const proxy = new THREE.Mesh(node.geometry, silhouetteFinish(0));
+    proxy.frustumCulled = false;
+    group.add(proxy);
+  });
+  scene.add(group);
+  return () => group.removeFromParent();
+}
+
 export function beginCartSilhouettes(camera, scene, carts, slots, colorForSlot) {
   hideCameraBlockers(camera, carts, blockers);
   if (!blockers.length) return;
   for (const root of blockers) {
     const slot = carts.findIndex(cart => cart?.mesh === root);
-    const finish = finishes[slot] ??= new THREE.MeshBasicMaterial({
-      transparent: true, depthWrite: false, toneMapped: false,
-    });
+    const finish = silhouetteFinish(slot);
     finish.color.setHex(colorForSlot(slots?.[slot]));
     // A cart right against the lens covers far more pixels than one at mid-distance.
     const distance = camera.position.distanceTo(root.position);

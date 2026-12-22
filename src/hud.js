@@ -85,6 +85,12 @@ function hostGlyphEligible() {
   return mode !== "solo" && mode !== "testdrive";
 }
 
+// Draw the one-pixel ink shadow with the same silhouette. A first-use
+// drop-shadow filter on a moving icon can stall the knockout frame.
+function knockoutIcon(name) {
+  return svgIcon(name, { className: "hud-ko-shadow" }) + svgIcon(name);
+}
+
 // * Inline host antenna before the host's name — no "HOST" label, zero extra width.
 function makeHostGlyph() {
   const glyph = document.createElement("span");
@@ -793,7 +799,12 @@ function updateStatus(roundState) {
       const num = document.createElement("span");
       num.className = "hud-status-num";
       num.textContent = String(n);
-      elements.status.append(kicker, num);
+      // Solid segments avoid compiling a gradient when the first digit appears.
+      const ticks = document.createElement("span");
+      ticks.className = "hud-countdown-ticks";
+      ticks.setAttribute("aria-hidden", "true");
+      ticks.append(document.createElement("i"));
+      elements.status.append(kicker, num, ticks);
     }
     setArenaSplashVisible(true);
     if (_lastCountdownN !== n) {
@@ -2228,7 +2239,7 @@ export function init(options) {
     // * Dizzy stars — cartoon "knocked silly" overlay while the chip dips on a KO.
     const dizzy = document.createElement("span");
     dizzy.className = "hud-scoreDizzy";
-    dizzy.innerHTML = svgIcon("dizzy");
+    dizzy.innerHTML = knockoutIcon("dizzy");
     dizzy.style.display = "none";
     box.appendChild(dizzy);
 
@@ -3691,7 +3702,7 @@ export function addKillFeedEntry(actorName, actorColor, verb, targetName, target
   // * dizzy stars for self-inflicted spills (victim color).
   const icon = document.createElement("span");
   icon.className = "hud-feed-icon";
-  icon.innerHTML = svgIcon(actorName ? "burst" : "dizzy");
+  icon.innerHTML = knockoutIcon(actorName ? "burst" : "dizzy");
   icon.style.color = actorName ? "var(--c)" : "var(--c2)";
 
   const actorSlot = makeSlotGlyph(actorSlotIndex, "--c");
