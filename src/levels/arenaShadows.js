@@ -22,7 +22,7 @@ function collect(root) {
 // Light-space bounds cover the deck, its corners, and airborne carts.
 // The low setting sun compresses the playable deck vertically in light space.
 const profiles = {
-  backrooms: { width: 57, bottom: -51, top: 59, near: 40, far: 145, bias: -0.00015, normalBias: 0.035 },
+  backrooms: { width: 41, bottom: -43, top: 46, near: 40, far: 145, bias: -0.00015, normalBias: 0.035 },
   lastCheckout: { width: 41, bottom: -27, top: 41, near: 25, far: 140, bias: -0.00015, normalBias: 0.035 },
   slickrockDivide: { width: 38, bottom: -34, top: 34, near: 36, far: 160, bias: -0.00018, normalBias: 0.055 },
   rooftop: { width: 54, bottom: -52, top: 52, near: 0.5, far: 123, bias: -0.00022, normalBias: 0.04 },
@@ -96,7 +96,11 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
     const dynamic = !!(preview && !menuPreview && dynamicShadowSize);
     const size = dynamic ? dynamicShadowSize : hasStaticMap ? staticShadowSize : 0;
     if (!size) return release();
-    if (previous && shadow.mapSize.x === size && moving === dynamic) {
+    // Align the map with the square tile grid. Keep the original texels per meter.
+    const store = arena === "backrooms";
+    const mapWidth = store ? Math.ceil(size * 1536 / 2048) : size;
+    const mapHeight = store ? Math.ceil(size * 1664 / 2048) : size;
+    if (previous && shadow.mapSize.x === mapWidth && moving === dynamic) {
       // Static scenery density can change even when the resolution stays the same.
       if (!dynamic) shadow.needsUpdate = true;
       return;
@@ -109,7 +113,8 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
     const { width, bottom, top, near, far, bias, normalBias } = profiles[arena];
     Object.assign(shadow.camera, { left: -width, right: width, bottom, top, near, far });
     shadow.camera.updateProjectionMatrix();
-    shadow.mapSize.set(size, size);
+    if (store) shadow.camera.up.set(0, 0, -1);
+    shadow.mapSize.set(mapWidth, mapHeight);
     Object.assign(shadow, { bias, normalBias, autoUpdate: dynamic && arena !== "lastCheckout" && arena !== "backrooms", needsUpdate: true });
     for (const mesh of casters) mesh.castShadow = true;
     light.castShadow = true;

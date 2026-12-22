@@ -184,6 +184,7 @@ describe("The Storerooms ceiling shadows", () => {
       expect(body.castShadow).toBe(active);
       expect(blob.userData.directionalShadow?.contactScale ?? 1).toBe(active ? 0.25 : 1);
       if (!active) continue;
+      expect(light.shadow.mapSize.toArray()).toEqual([1536, 1664]);
       light.shadow.updateMatrices(light);
       for (const x of [-38, 38]) for (const z of [-38, 38]) for (const y of [0, 15]) {
         const p = new THREE.Vector3(x, y, z).project(light.shadow.camera);
