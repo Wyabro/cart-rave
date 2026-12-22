@@ -20,6 +20,14 @@ function makeSparks() {
 }
 
 let sparks, squealId, lastHop, wasFull = false;
+export function disposeDriftSparks() {
+  if (!sparks) return;
+  sparks.removeFromParent();
+  sparks.geometry.dispose();
+  sparks.material.dispose();
+  sparks = undefined;
+}
+
 const hubs = [new THREE.Vector3(), new THREE.Vector3()];
 const inverse = new THREE.Quaternion();
 

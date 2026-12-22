@@ -43,7 +43,7 @@ if (
   throw Error("Invalid step limit");
 // Parallel runs must not replace each other's optimized modules during boot.
 const cacheDir = mkdtempSync(resolve("node_modules/.vite-replay-"));
-const server = await createServer({
+const startServer = () => createServer({
   cacheDir,
   optimizeDeps: { entries: ["index.html"] },
   server: {
@@ -99,8 +99,9 @@ const server = await createServer({
     },
   ],
 });
-let browser, worker;
+let browser, worker, server;
 try {
+  server = await startServer();
   if (multiplayer) {
     const { unstable_dev } = await import("wrangler");
     worker = await unstable_dev("party/index.ts", {
@@ -288,8 +289,14 @@ try {
     writeFileSync(path, gzipSync(json), { flag: "wx" });
   }
 } finally {
-  await browser?.close();
-  await server.close();
-  rmSync(cacheDir, { recursive: true, force: true });
-  await worker?.stop();
+  try {
+    await browser?.close();
+  } finally {
+    try {
+      await server?.close();
+    } finally {
+      rmSync(cacheDir, { recursive: true, force: true });
+      await worker?.stop();
+    }
+  }
 }

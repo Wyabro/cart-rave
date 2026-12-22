@@ -5,7 +5,7 @@ function available(hud) {
     !hud.root.classList.contains("hud-touch") && enabled();
 }
 
-let ring, clip, loading;
+let ring, clip, loading, retryAt = 0;
 export function showRing(hud, view) {
   if (!view || (!view.personalInside && !view.personalProgress01) || !available(hud)) {
     ring?.node.remove();
@@ -13,7 +13,12 @@ export function showRing(hud, view) {
     return;
   }
   if (!clip) {
-    loading ??= getClip("ring").then(value => { clip = value; }).catch(() => {});
+    if (performance.now() < retryAt) return;
+    loading ??= getClip("ring").then(value => { clip = value; }).catch(() => {
+      // The meter updates every frame. Back off while the asset is unavailable.
+      retryAt = performance.now() + 5000;
+      loading = undefined;
+    });
     return;
   }
   const meter = hud.zoneMeter;

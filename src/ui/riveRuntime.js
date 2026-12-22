@@ -5,7 +5,10 @@ import wasmUrl from "@rive-app/canvas-advanced/rive.wasm?url";
 let runtime;
 
 export async function loadAnimation(url) {
-  runtime ??= Rive({ locateFile: () => wasmUrl });
+  runtime ??= Rive({ locateFile: () => wasmUrl }).catch(error => {
+    runtime = undefined;
+    throw error;
+  });
   const [rive, response] = await Promise.all([runtime, fetch(url)]);
   if (!response.ok) throw new Error("Rive animation unavailable");
   const file = await rive.load(new Uint8Array(await response.arrayBuffer()));

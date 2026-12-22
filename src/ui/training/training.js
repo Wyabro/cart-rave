@@ -250,19 +250,26 @@ async function start() {
       }
       draw(delta);
     }
-    requestAnimationFrame(frame);
+    frameId = requestAnimationFrame(frame);
   }
   reset(0);
   draw(0);
   byId("loading").hidden = true;
   document.querySelector("main").hidden = false;
-  requestAnimationFrame(frame);
-  addEventListener("pagehide", () => {
+  let frameId = requestAnimationFrame(frame);
+  addEventListener("pageshow", event => {
+    if (!event.persisted) return;
+    last = performance.now();
+    frameId = requestAnimationFrame(frame);
+  });
+  addEventListener("pagehide", event => {
+    cancelAnimationFrame(frameId);
+    if (event.persisted) return;
     level.dispose();
     eventQueue.free();
     world.free();
     renderer.dispose();
-  }, { once: true });
+  });
 }
 
 start().catch(error => {

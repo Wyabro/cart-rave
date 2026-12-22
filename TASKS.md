@@ -103,6 +103,8 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 
 ## 1 · Active & Review Board
 
+REVIEW-HARDEN · Codex · Review · UI-RIVE runtime and cue retries, TRAIN-01 frame cancellation and restore, REPLAY-02 CLI cache cleanup, GAME-15 drift spark disposal with heavyRamSparks. No simulation changes. Existing abort and rear-wheel guards cover CH1-W3 and FX-CONTACT. Self-review passed build, typecheck, 22 tests, injected Vite startup failure and simulated page lifecycle. Independent review and real browser restore open.
+
 Use Ready, Active, Review, Blocked or Passed. Record a blocker or evidence in each handoff.
 Keep one active task per session. See the [work guide](docs/guides/work-cycle.md) and
 [earlier evidence](docs/planning/review-evidence.md). Archive closed and superseded rows at each checkpoint.

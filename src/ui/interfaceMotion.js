@@ -20,8 +20,14 @@ export async function getClip(name) {
   if (clips.has(name)) return clips.get(name);
   const load = url => import("./riveRuntime.js").then(mod => mod.loadAnimation(url));
   const { rive, file } = await (modeFrames[name]
-    ? modeLoading ??= load(new URL("./modes.riv", import.meta.url))
-    : loading ??= load(new URL("./interface.riv", import.meta.url)));
+    ? modeLoading ??= load(new URL("./modes.riv", import.meta.url)).catch(error => {
+        modeLoading = undefined;
+        throw error;
+      })
+    : loading ??= load(new URL("./interface.riv", import.meta.url)).catch(error => {
+        loading = undefined;
+        throw error;
+      }));
   if (clips.has(name)) return clips.get(name);
   const art = file.artboardByName(name);
   const animation = new rive.LinearAnimationInstance(art.animationByName("play"), art);
