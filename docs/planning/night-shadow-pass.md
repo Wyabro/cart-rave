@@ -169,4 +169,12 @@ GFX-5 keeps the existing Red Rock Rim profile as the baseline. Use redRockGrade=
 
 For Sundial and the other graded arenas, src/scene.js computes the slope and offset once per arena change. The WebGL shader and src/webgpu/webgpuBackend.js use the same packed values. This moves a multiply and subtraction out of the pixel calculation. The source change does not establish a frame rate gain. tests/misc/colorGrade.test.js checks the original equation at five brightness levels on both backends. tests/diagnostics/debugParams.test.js covers the switch.
 
-Self-review used 1600 × 900 frozen driving views. Sundial matched on Ultra. On High, 15,658 pixels differed by at most one step per 8-bit channel. Both Red Rock Rim views retained tire tracks and visible canyon detail. Both tiers reached Solo gameplay in the local production build. See .diag-captures/rim.log and rim-links.log. Build, full QA, 3,915 tests and replay checks passed. Wyatt reviews Red Rock Rim. Independent review and midrange timing remain open.
+Self-review used 1600 × 900 frozen driving views. Sundial matched on Ultra. On High, 15,658 pixels differed by at most one step per 8-bit channel. Both Red Rock Rim views retained tire tracks and visible canyon detail. Both tiers reached Solo gameplay in the local production build. See .diag-captures/rim.log and rim-links.log. Build, full QA, 3,915 tests and replay checks passed. Wyatt approved Red Rock Rim. Independent review and midrange timing remain open.
+
+## The Last Checkout color grading
+
+GFX-5 keeps the existing grade by default. Use checkoutGrade=1 with Post FX for brighter midtones, cooler belt shadows and less yellow in the highlights. src/config.js holds the preview. src/utils/debugParams.js and src/scene.js select it only for lastCheckout. The Red Rock Rim preview still uses redRockGrade=1.
+
+For Red Rock Rim and all other graded arenas, src/scene.js computes the difference between highlight and shadow tints once on arena change. WebGL and src/webgpu/webgpuBackend.js use the same difference to interpolate colors. No frame rate improvement is established. tests/misc/colorGrade.test.js checks both renderers at four blend weights and tests/diagnostics/debugParams.test.js checks the preview switch.
+
+Self-review compared frozen Red Rock Rim driving views at 1600 × 900. High differed at 42,933 pixels and Ultra at two pixels. The maximum change was one step per 8-bit channel. The Last Checkout passed High and Ultra Solo startup and a High drive to the edge. See .diag-captures/co.log, co-links.log and co-edges.jpg. Build, full QA, 3,915 tests and replay checks passed. Wyatt reviews the preview. Independent review and midrange timing remain open.

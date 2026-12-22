@@ -290,7 +290,7 @@ function buildArcadeFxNode(inputTexNode, u, uEnabled) {
       const curve = y.mul(float(1).sub(y))
         .mul(y.mul(u.uGradeCurve.x).add(u.uGradeCurve.z))
         .add(toe.mul(u.uGradeCurve.y));
-      const tint = mix(u.uGradeShadows, u.uGradeHighlights, smoothstep(0.27, 0.62, y));
+      const tint = u.uGradeShadows.add(u.uGradeTintDelta.mul(smoothstep(0.27, 0.62, y)));
       const graded = vec3(y.add(curve)).add(s.sub(y).mul(u.uGradeCurve.w))
         .add(tint.mul(smoothstep(0.005, 0.18, y)).mul(float(1).sub(smoothstep(0.66, 0.985, y))));
       const rolled = graded.toVar();
@@ -505,7 +505,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     uVignette: uniform(opts.arcadeCfg.vignette),
     uGradeCurve: uniform(new THREE.Vector4(0, 0, 0, 1)),
     uGradeShadows: uniform(new THREE.Vector3()),
-    uGradeHighlights: uniform(new THREE.Vector3()),
+    uGradeTintDelta: uniform(new THREE.Vector3()),
     uFlash: uniform(0.0),
     uShock: uniform(1.0),
     uHitStrength: uniform(0.0),

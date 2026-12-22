@@ -57,6 +57,15 @@ describe("CINE-01 driving camera looks", () => {
     const originalGrade = params.nightGrade;
     const originalSundial = params.sundialGrade;
     const originalRedRock = params.redRockGrade;
+    const originalCheckout = params.checkoutGrade;
+    function checkTint(shadows, highlights) {
+      for (const t of [0, 0.25, 0.5, 1]) {
+        const tint = u.uGradeShadows.value.clone().addScaledVector(u.uGradeTintDelta.value, t);
+        tint.toArray().forEach((v, i) => {
+          expect(v).toBeCloseTo(shadows[i] * (1 - t) + highlights[i] * t, 10);
+        });
+      }
+    }
     function checkCurve([contrast, lift, midtones, saturation]) {
       const [slope, shadowLift, offset, sat] = u.uGradeCurve.value.toArray();
       expect([shadowLift, sat]).toEqual([lift, saturation]);
@@ -82,11 +91,18 @@ describe("CINE-01 driving camera looks", () => {
         expect(parts.bloomPass.strength).toBeCloseTo(bloom * scale, 6);
         checkCurve(curve ?? [0, 0, 0, 1]);
         expect(u.uGradeShadows.value.length() > 0).toBe(Boolean(curve));
-        expect(u.uGradeHighlights.value.length() > 0).toBe(Boolean(curve));
+        expect(u.uGradeTintDelta.value.length() > 0).toBe(Boolean(curve));
       }
       params.redRockGrade = true;
       applyArcadeColorGrade(parts.arcadePass, "slickrockDivide");
       checkCurve([0.19, 0.024, 0.004, 1.065]);
+      checkTint([-0.035, 0.012, 0.063], [0.058, 0.006, -0.025]);
+      applyArcadeColorGrade(parts.arcadePass, "lastCheckout");
+      checkTint([-0.049, 0.015, 0.045], [0.042, 0.013, -0.035]);
+      params.checkoutGrade = true;
+      applyArcadeColorGrade(parts.arcadePass, "lastCheckout");
+      checkCurve([0.18, 0.032, 0.024, 1.075]);
+      checkTint([-0.028, 0.018, 0.065], [0.033, 0.008, -0.009]);
       params.sundialGrade = true;
       applyArcadeColorGrade(parts.arcadePass, "zanzibar");
       checkCurve([0.145, 0.018, -0.009, 1.035]);
@@ -101,6 +117,7 @@ describe("CINE-01 driving camera looks", () => {
       params.nightGrade = originalGrade;
       params.sundialGrade = originalSundial;
       params.redRockGrade = originalRedRock;
+      params.checkoutGrade = originalCheckout;
       if (backend === "webgl") for (const pass of parts.composer.passes) pass.dispose();
       parts.composer.dispose();
     }

@@ -564,7 +564,7 @@ const ArcadeFxShader = {
     uVignette: { value: 1.2 },
     uGradeCurve: { value: new THREE.Vector4(0, 0, 0, 1) },
     uGradeShadows: { value: new THREE.Vector3() },
-    uGradeHighlights: { value: new THREE.Vector3() },
+    uGradeTintDelta: { value: new THREE.Vector3() },
     uFlash: { value: 0.0 },
     // * 0 at KO start → 1 at end of kill-flash window (expanding shock ring).
     uShock: { value: 0.0 },
@@ -593,7 +593,7 @@ const ArcadeFxShader = {
     uniform float uVignette;
     uniform vec4 uGradeCurve;
     uniform vec3 uGradeShadows;
-    uniform vec3 uGradeHighlights;
+    uniform vec3 uGradeTintDelta;
     uniform float uFlash;
     uniform float uShock;
     uniform float uHitStrength;
@@ -735,7 +735,7 @@ const ArcadeFxShader = {
         float toe = smoothstep(0.006, 0.092, y) * (1.0 - smoothstep(0.11, 0.44, y));
         float curve = y * (1.0 - y) * (y * uGradeCurve.x + uGradeCurve.z)
                     + toe * uGradeCurve.y;
-        vec3 tint = mix(uGradeShadows, uGradeHighlights, smoothstep(0.27, 0.62, y));
+        vec3 tint = uGradeShadows + uGradeTintDelta * smoothstep(0.27, 0.62, y);
         vec3 graded = vec3(y + curve) + (s - y) * uGradeCurve.w;
         graded += tint * smoothstep(0.005, 0.18, y) * (1.0 - smoothstep(0.66, 0.985, y));
         // Below the highlight knee the roll-off is exactly the identity.
@@ -818,15 +818,15 @@ export function applyRendererColorGrading(renderer, levelId, baseExposure = reso
 export function applyArcadeColorGrade(arcadePass, levelId) {
   const u = arcadePass?.uniforms;
   if (!u?.uGradeCurve) return;
-  const { nightGrade, sundialGrade, redRockGrade } = getDebugParams();
+  const { nightGrade, sundialGrade, redRockGrade, checkoutGrade } = getDebugParams();
   const skip = (levelId === "rooftop" && !nightGrade) || (levelId === "zanzibar" && !sundialGrade);
-  const grade = levelId === "slickrockDivide" && redRockGrade
-    ? CONFIG.postFx.redRockGradePreview
-    : skip ? null : CONFIG.postFx.arenaGrade[levelId];
+  let grade = skip ? null : CONFIG.postFx.arenaGrade[levelId];
+  if (levelId === "slickrockDivide" && redRockGrade) grade = CONFIG.postFx.redRockGradePreview;
+  if (levelId === "lastCheckout" && checkoutGrade) grade = CONFIG.postFx.checkoutGradePreview;
   if (!grade) {
     u.uGradeCurve.value.set(0, 0, 0, 1);
     u.uGradeShadows.value.set(0, 0, 0);
-    u.uGradeHighlights.value.set(0, 0, 0);
+    u.uGradeTintDelta.value.set(0, 0, 0);
     return;
   }
   // Fold 4 * ((y - 0.36) * contrast + midtones) into slope and offset
@@ -835,7 +835,8 @@ export function applyArcadeColorGrade(arcadePass, levelId) {
   const offset = 4 * grade.midtones - 0.36 * slope;
   u.uGradeCurve.value.set(slope, grade.shadowLift, offset, grade.saturation);
   u.uGradeShadows.value.fromArray(grade.shadows);
-  u.uGradeHighlights.value.fromArray(grade.highlights);
+  // Both renderers interpolate from the shadow tint using this fixed difference.
+  u.uGradeTintDelta.value.fromArray(grade.highlights).sub(u.uGradeShadows.value);
 }
 
 /**
