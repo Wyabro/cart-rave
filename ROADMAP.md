@@ -144,7 +144,7 @@ Start shared art improvements during milestone 3. Use Cart Rave to test the rend
 
 For the staged HDR/AgX, warm-up, shadow, reflection, AO and grading work, follow the [graphics upgrade implementation guide](docs/planning/graphics-upgrade-implementation.md). It preserves the current fallbacks, separates implementation from visual-approval gates and does not supersede `RAVE-PERF-02`.
 
-High and Ultra use HDR bloom on all five active arenas. Keep ACES. Check startup and respawn stalls before directional shadows. Reflections, grading and midrange validation remain open. Specials need a pickup authority decision.
+High and Ultra use HDR bloom on all five active arenas. Keep ACES. High and Ultra use directional cart shadows by default in all six arenas. Check startup, respawns and reflections on matched routes. WebGL High ambient occlusion, grading and midrange validation remain open. Specials need a pickup authority decision.
 
 1. **Match the current renderer.** Record WebGL reference runs. Audit custom shaders, mirrors and post-processing. Port required effects to Three.js Shading Language (TSL). Match cart colors, basket wire, reflections and bloom on WebGPU before adding effects. Keep the cart material traversal unchanged.
 2. **Light the arenas.** Bake global illumination (GI) into lightmaps for fixed surfaces. Test multiple light bounces and color transfer. Let moving carts sample that same baked light from a grid of probes. Check for light leaking through walls. Test wheel contact shadows, softer sun shadows and ground-truth ambient occlusion (GTAO) for corners and gaps.
@@ -164,6 +164,7 @@ High and Ultra use HDR bloom on all five active arenas. Keep ACES. Check startup
 **Proposed presets.** Preserve Low for compatibility. Test baked lighting and improved materials on Medium. Test richer shadows, reflections and occlusion on High. Reserve the most expensive lighting and particle effects for optional WebGPU Ultra. Consider Cinematic for captures only. Keep driving views sharp and honor reduced flashes.
 
 - [x] Use ACES and HDR bloom on High and Ultra in all five active arenas. Keep the WebGL path.
+- [x] Enable [directional cart shadows](docs/planning/night-shadow-pass.md#default-shadows) on High and Ultra in all six arenas.
 - [x] Integrate local lighting, impact and scoring effects and the Checkout belt warning. See [wave evidence](docs/planning/review-evidence.md).
 - [ ] Check motion, close flashes, steering comfort and branch graphics on matched routes. Compare first use, rematches and steady play separately.
 - [ ] **Pass** at a steady 60 fps at 1080p on a named midrange PC with the recommended preset. Compare identical camera paths and full-room impacts across WebGL and WebGPU. Record the slowest 1% of frames, worst hitches and actual render resolution. Check first spills, repeated knockouts, respawns and rematches.

@@ -4,7 +4,7 @@ import { arenaShadows } from "../../src/levels/arenaShadows.js";
 import { updateCartContactShadow } from "../../src/contactShadows.js";
 import { QUALITY_KNOBS } from "../../src/utils/qualityTiers.js";
 
-function setup(preview = true, menuPreview = false, arena = "rooftop") {
+function setup(enabled = undefined, menuPreview = false, arena = "rooftop") {
   const light = new THREE.DirectionalLight();
   const renderer = { shadowMap: { enabled: false, type: THREE.BasicShadowMap } };
   const mesh = new THREE.Group();
@@ -15,12 +15,32 @@ function setup(preview = true, menuPreview = false, arena = "rooftop") {
   mesh.add(body, trim);
   const blob = new THREE.Mesh();
   const carts = [{ mesh, contactShadow: blob }];
-  const rig = arenaShadows(arena, light, { renderer, getCarts: () => carts, menuPreview }, preview);
+  const rig = arenaShadows(arena, light, { renderer, getCarts: () => carts, menuPreview }, enabled);
   return { light, renderer, rig, blob, carts, body, trim };
 }
 
-describe("Night Shift shadow preview", () => {
-  it("keeps normal play and menu scenery unchanged", () => {
+describe("Directional shadow defaults", () => {
+  it.each(["classicRecord", "backrooms", "rooftop", "zanzibar", "slickrockDivide", "lastCheckout"])(
+    "enables moving shadows only on High and Ultra in %s", arena => {
+      for (const menu of [false, true]) {
+        const { rig, body, blob } = setup(undefined, menu, arena);
+        for (const tier of ["high", "high-lite", "ultra", "medium", "low", "high"]) {
+          rig.applyQualityTier(QUALITY_KNOBS[tier]);
+          rig.update();
+          const active = !menu && (tier === "high" || tier === "ultra");
+          expect(body.castShadow).toBe(active);
+          expect(blob.userData.directionalShadow?.contactScale ?? 1).toBe(active ? 0.25 : 1);
+        }
+        rig.dispose();
+        expect(body.castShadow).toBe(false);
+        expect(blob.userData.directionalShadow).toBeUndefined();
+      }
+    },
+  );
+});
+
+describe("Night Shift shadows", () => {
+  it("keeps the opt-out and menu scenery unchanged", () => {
     for (const { rig, light } of [setup(false), setup(true, true)]) {
       rig.applyQualityTier(QUALITY_KNOBS.high);
       expect(light.castShadow).toBe(false);

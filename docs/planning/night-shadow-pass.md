@@ -1,4 +1,8 @@
-# GFX-3 Night Shift preview
+# GFX-3 directional shadows
+
+See [default shadows](#default-shadows) for current behavior. The preview switches and results below describe earlier builds.
+
+## Night Shift preview
 
 Based on 6a70f769 and the earlier 48061a58 experiment. Codex self-review on RTX 4090. Build gameBoot-D3mHW2Ka.js. Use ?room=solo&level=rooftop&preset=high&renderer=webgl&shadows=1&diag=1 or Ultra with renderer=webgpu. Remove shadows=1 for the baseline.
 
@@ -105,3 +109,11 @@ Short four-cart Solo drives on RTX 4090 at 1600 by 900. The table shows observed
 | The Last Checkout | 349 | 325 | 2048 x 2048 |
 
 See .diag-captures/six-fit.log, repeat-rave.log and roof-fit.log. The final build gameBoot-DkQ3bDe5.js reached play on Night Shift and Cart Rave. QA passed 3,896 tests and replays (Classic 200, host 600, Blue Light 9,000 steps). Preview stays opt-in. Full rounds, midrange GPUs, multiplayer and independent review remain open.
+
+## Default shadows
+
+Wyatt approved the six arenas. High and Ultra enable moving cart shadows without a URL switch. Use `shadows=0` to compare the original appearance. Low, Medium, High Lite, menu previews and static Red Rock scenery keep their previous behavior. Self-review covered debugParams.js, arenaShadows.js and their tests.
+
+All 12 four-cart Solo driving checks passed without shadow or diagnostics parameters at 1600 by 900 on RTX 4090. High used WebGL and Ultra used WebGPU. The 2,160 sampled frames had 2,160 map updates. All samples used the expected map dimensions and 25% contact scale. The static server returned 404 for /api/analytics on Cart Rave Ultra. Play continued. Additional controls confirmed full contact scale on Low, Medium and High with shadows=0. See .diag-captures/default.log and default-control.log. These short checks do not measure sustained frame rate.
+
+Build gameBoot-BEySq2Ki.js reached play on Night Shift and Cart Rave. All 3,905 tests and Classic 200, host 600 and Blue Light 9,000 replay steps passed. Next check Night Shift reflection cost and visibility on rematch. Independent review, full rounds, multiplayer and midrange testing remain open.

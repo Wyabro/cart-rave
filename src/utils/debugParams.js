@@ -69,7 +69,7 @@
  * @property {{ threshold?: number, strength?: number, radius?: number, smoothWidth?: number } | null} bloomTune
  * @property {"og" | "v2"} floor Classic High vinyl profile (see ?floor=)
  * @property {"v2" | "mid" | "og"} bloom Bloom knob profile (see ?bloom=)
- * @property {boolean} directionalShadows Directional shadow preview for supported arenas.
+ * @property {boolean} directionalShadows Allow directional shadows on supported tiers unless disabled with ?shadows=0.
  * @property {"auto" | "display" | "hdr"} bloomPipe Arena default or explicit comparison
  * @property {"webgl" | "webgpu"} renderer Requested renderer backend (see ?renderer=)
  * @property {"auto" | "agx" | "aces"} tonemap Tone mapping override (see ?tonemap=)
@@ -258,7 +258,7 @@ function parseDebugParams(search) {
     bloomTune,
     floor,
     bloom,
-    directionalShadows: params.get("shadows") === "1",
+    directionalShadows: params.get("shadows") !== "0",
     bloomPipe,
     renderer,
     tonemap,

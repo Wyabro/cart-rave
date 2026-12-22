@@ -34,9 +34,9 @@ const profiles = {
  * @param {"rooftop" | "zanzibar" | "slickrockDivide" | "lastCheckout" | "backrooms" | "classicRecord"} arena
  * @param {THREE.DirectionalLight} light
  * @param {{ renderer?: any, getCarts?: () => any[], menuPreview?: boolean }} options
- * @param {boolean} [preview]
+ * @param {boolean} [enabled]
  */
-export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, preview = !!renderer?.shadowMap && getDebugParams().directionalShadows) {
+export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, enabled = !!renderer?.shadowMap && getDebugParams().directionalShadows) {
   const state = renderer?.shadowMap;
   const hasStaticMap = arena === "slickrockDivide";
   const surfaces = [];
@@ -94,7 +94,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
 
   function applyQualityTier({ dynamicShadowSize, staticShadowSize }) {
     if (disposed || !state) return;
-    const dynamic = !!(preview && !menuPreview && dynamicShadowSize);
+    const dynamic = !!(enabled && !menuPreview && dynamicShadowSize);
     const size = dynamic ? dynamicShadowSize : hasStaticMap ? staticShadowSize : 0;
     if (!size) return release();
     // Trim unused map borders along with the camera bounds to preserve texels per meter.

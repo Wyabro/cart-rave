@@ -21,10 +21,18 @@ beforeEach(() => {
   localStorage.clear();
 });
 
+it.each([["?shadows=0", false], ["?shadows=1", true], ["?preset=high", true]])(
+  "resolves the directional shadow switch for %s", async (query, enabled) => {
+    const { getDebugParams } = await load(query);
+    expect(getDebugParams().directionalShadows).toBe(enabled);
+  },
+);
+
 describe("debugParams — defaults (no params)", () => {
   it("returns the production defaults", async () => {
     const { getDebugParams } = await load();
     const p = getDebugParams();
+    expect(p.directionalShadows).toBe(true);
     expect(p.bloomPipe).toBe("auto");
     expect(p.bloomTune).toBeNull();
     expect(p.floor).toBe("og");

@@ -6,9 +6,11 @@ December 16, 2026 · **Proposed execution brief, not a release commitment**
 
 This guide turns the proposed Linear HDR / AgX / shadows / reflections / grading work into independently verifiable checkpoints. It is written for the executing agent. It does not authorize a release-phase change, deployment, a new global art direction, or work that conflicts with an active owner.
 
-## Current scope · December 19
+## Current scope · December 21
 
 The [Steam roadmap](../../ROADMAP.md#steam-graphics-upgrade) and [current tasks](../../TASKS.md) govern work. Keep ACES and the five approved High and Ultra HDR profiles, including The Storerooms. Checkout is a local Solo preview. [Frame reuse](ko-match-performance.md) and [HUD changes](gfx-room-hud.md) are in local review. Verify remaining stalls and device coverage. Codex owns implementation and self-review. Separate reviewers verify independently. Wyatt approves design and release changes.
+
+High and Ultra now use [directional cart shadows](night-shadow-pass.md#default-shadows) in all six arenas. Night Shift already renders wet rooftop reflections on WebGL and WebGPU. For checkpoint 4A, check reflection cost and visibility in busy matches and rematches with the new shadows. Checkpoint 4B proposes ambient occlusion on WebGL High. Ultra already uses GTAO. Checkpoint 5 covers grading after lighting stabilizes.
 
 The following December 16 proposal records earlier assumptions, assignments and experiments. Do not use it as a list of current defaults or assignments.
 
