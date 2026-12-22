@@ -209,13 +209,14 @@ export function createStationWind(sun,tsl){
     flecks.count=Math.round(64*density);
     air.visible=density>0&&!motion?.matches;
   }
-  function update(ms){
+  function update(ms,eye){
     air.visible=density>0&&!motion?.matches;
     if(!air.visible)return;
     const t=ms*.001;
     // Integrate a varying wind speed. Both renderers and the paper share this clock.
     const tier=getQualityTier();
-    const gust=gusts && density===1 && (tier==="high" || tier==="ultra") ? Math.sin(t*.63) : 0;
+    const detailed=gusts && density===1 && (tier==="high" || tier==="ultra");
+    const gust=detailed ? Math.sin(t*.63) : 0;
     const windTime=t+.85*gust;
     clock.value=windTime;
     // Cycle along parallel paths. Shrink each scrap before it wraps to the upwind end.
@@ -226,8 +227,10 @@ export function createStationWind(sun,tsl){
       const radius=Math.hypot(px,pz);
       const size=T.MathUtils.smoothstep(9-Math.abs(drift),0,1.5)
         *T.MathUtils.smoothstep(radius,9.5,11)*(1-T.MathUtils.smoothstep(radius,30,31.5));
-      pose.scale.setScalar(size);
+
       pose.position.set(px,.09+h*(.6+.52*Math.sin(i+t*2))+.48*h*gust*gust,pz);
+      const near=detailed && eye ? T.MathUtils.smoothstep(pose.position.distanceToSquared(eye),.64,6.25) : 1;
+      pose.scale.setScalar(size*near);
       pose.rotation.set(i+t*2,x+t,.2*i+t*3);
       pose.updateMatrix();
       flecks.setMatrixAt(i,pose.matrix);

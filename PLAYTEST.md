@@ -317,6 +317,8 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 **GFX-32.** Approved across all six arenas. Ultra WebGPU uses temporal AA by default. Compare with `?taa=0` on slower hardware and watch for trails after respawn.
 
+**GFX-35.** [Four-cart results](docs/planning/night-shadow-pass.md#full-room-rounds). Look for stalls on Night Shift High and Storerooms Ultra. Check the paper and foil near the driving camera. Checkout has short-drive evidence only.
+
 **GFX-34.** Compare High and Ultra against `arenaAir=0` in full rooms. Check Sundial gusts, Red Rock grit, Checkout receipts, Storerooms lint and Cart Rave foil for visibility near edges. Check rematches and arena changes. Night Shift keeps its separate switch.
 
 **GFX-33.** Approved on all six arenas. Compare default High and Ultra against `impactParticles=0` under sustained pileups. Check first-hit hitches, rematches and lingering debris after arena changes. Compare default Night Shift steam and dust with `nightParticles=0` on High and Ultra.

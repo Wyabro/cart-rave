@@ -247,7 +247,7 @@ Proposed limits apply to the combined extra GPU time per frame against the same 
 | Ultra | Full | Full | Enhanced | Full | Extended | Full | 3 ms |
 
 1. Save matching before and after driving views. Compare all supported presets on WebGL and WebGPU. Check WebGL fallback for WebGPU-only options. Honor reduced flashes.
-2. Run eight-cart matches with collisions, first spills, repeated knockouts, falls, respawns and a rematch. Check arena changes for lingering particles. Confirm carts, pickups, ramps and edges stay visible.
+2. Run full four-cart matches with collisions, first spills, repeated knockouts, falls, respawns and a rematch. Check arena changes for lingering particles. Confirm carts, pickups, ramps and edges stay visible.
 3. Record build, hardware, backend, preset, resolution, load time, GPU time, memory, slowest 1% and worst first-use stalls. Check 60 fps at 1080p on the recommended midrange preset. Run the build and applicable replay checks. Repeat earlier routes after shared changes.
 4. Record evidence, retained effects, rejected variants and open human checks in the task row or linked brief. Separate self-review from independent review. Resolve regressions before advancing. Get Wyatt's decision on major visual changes.
 

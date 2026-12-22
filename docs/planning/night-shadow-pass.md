@@ -497,3 +497,36 @@ Merged suite passed 4,108 tests. Health passed after generating ignored worktree
 GFX-34. High and Ultra use gusts on the existing Sundial dust and paper. The same wind clock drives WebGL and WebGPU. In levels/arenaAir.js the loader adds one instanced batch per other arena except Night Shift. Red Rock Rim has 192 grains, The Last Checkout has 72 paper scraps, The Storerooms has 180 lint flecks and Cart Rave has 128 foil pieces. Updates are capped at 30 Hz. Reduced motion hides the new batch. Use arenaAir=0 for comparison. Night Shift keeps nightParticles.
 
 Codex self-review in .diag-captures/air34/.diag-captures. Initial Solo drive.log and views.jpg covered all six on High WebGL and Ultra WebGPU without browser errors. After tightening High-Lite exclusion and initializing the batch before warmup, build index-DmKWgbUt.js passed the seven-second Sundial Ultra driving review run-Zz6Hvw including a fall and respawn. QA passed 4,118 tests and replay regression on rerun after a Git hook timeout. Tests cover tier changes, reduced motion and disposal. Independent review, sustained GPU cost and full-room rematches remain open.
+
+### Full room rounds
+
+GFX-35. Codex self-review. Wyatt limited this run to 20 rounds. Chrome on RTX 4090 at 1920 × 1080. Solo Classic with one scripted player and three Hard bots. High used WebGL and Ultra used WebGPU. Each pair ran to the podium and through Play Again. Local evidence in .diag-captures/air34/.diag-captures/combined-Ur7biH from 89a9807e, index-BorDYqp0.js. The diagnostic build combined lighting and particle effects before the shared-depth and final polish changes. The earlier particle-only trials are excluded.
+
+FPS low is 1000 divided by the mean duration in ms of the slowest 1% of frames. Timings measure frame intervals. GPU execution time was not isolated. Heap is peak sampled JS memory in decimal MB. Start is seconds from browser time origin to first running sample, so only the opening round shows it.
+
+| Arena and round | Start | FPS | FPS low | p99 ms | Peak ms | Over 100 ms | Heap MB |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| backrooms-high-1 | 11.1 | 250.6 | 106.8 | 7.2 | 28.6 | 0 | 108 |
+| backrooms-high-2 | — | 216.8 | 90.5 | 9.9 | 25.8 | 0 | 98 |
+| backrooms-ultra-1 | 26.0 | 119.5 | 11.6 | 50.3 | 369.9 | 56 | 127 |
+| backrooms-ultra-2 | — | 230.3 | 102.4 | 8.3 | 17.1 | 0 | 137 |
+| classicRecord-high-1 | 16.2 | 255.2 | 111.4 | 7.0 | 27.9 | 0 | 90 |
+| classicRecord-high-2 | — | 228.3 | 93.7 | 9.4 | 22.3 | 0 | 93 |
+| classicRecord-ultra-1 | 36.1 | 206.8 | 56.2 | 13.0 | 59.7 | 0 | 155 |
+| classicRecord-ultra-2 | — | 240.4 | 78.6 | 8.2 | 49.1 | 0 | 176 |
+| rooftop-high-1 | 10.4 | 161.7 | 16.8 | 28.5 | 308.8 | 30 | 115 |
+| rooftop-high-2 | — | 155.1 | 16.0 | 36.2 | 312.1 | 15 | 108 |
+| rooftop-ultra-1 | 14.7 | 186.2 | 66.8 | 12.6 | 77.1 | 0 | 139 |
+| rooftop-ultra-2 | — | 190.7 | 64.1 | 12.5 | 50.6 | 0 | 151 |
+| slickrockDivide-high-1 | 10.1 | 278.0 | 152.5 | 4.8 | 55.4 | 0 | 89 |
+| slickrockDivide-high-2 | — | 278.3 | 165.6 | 4.8 | 10.7 | 0 | 91 |
+| slickrockDivide-ultra-1 | 13.3 | 247.6 | 83.8 | 8.9 | 72.0 | 0 | 124 |
+| slickrockDivide-ultra-2 | — | 243.0 | 93.3 | 8.2 | 159.7 | 1 | 118 |
+| zanzibar-high-1 | 9.8 | 232.9 | 100.2 | 8.2 | 31.2 | 0 | 88 |
+| zanzibar-high-2 | — | 243.0 | 113.2 | 7.7 | 21.8 | 0 | 94 |
+| zanzibar-ultra-1 | 13.9 | 240.0 | 90.3 | 8.5 | 34.3 | 0 | 124 |
+| zanzibar-ultra-2 | — | 168.5 | 55.7 | 13.3 | 235.9 | 1 | 127 |
+
+15 of 20 rounds had no gaps over 100 ms. Of 103 gaps, 101 occurred during both Night Shift High rounds and the first Storerooms Ultra round. Other work overlapped this period. Cause unresolved. Red Rock and Sundial Ultra each had one rematch gap. No reported browser errors. All 443 local returns showed one stocked grocery group. These tests do not cover live network play or midrange hardware.
+
+Polish on the newer shared-depth build index-DmFlqhld.js folds the foil and receipt geometry in arenaAir.js without another draw call. Particles shrink near the driving camera in those four arenas and Sundial via sundialFinish.js and zanzibarPlatform.js. Night Shift unchanged. Checkout Ultra drive run-D4W6Ep passed seven seconds. Build, 4,148 tests and replay regression passed. Health passed separately after updating generated skill mirrors. Full performance tests after polish and independent review remain open.

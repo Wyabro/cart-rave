@@ -6461,10 +6461,12 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
   const wind = createStationWind(seascape.sunDir, tsl);
   wind.applyQualityTier({skyExtras: !isLowQualityMode(), dustMul: 1});
   scene.add(wind.air);
+  /** @type {THREE.Vector3 | undefined} */
+  let windEye;
 
   function update(timeMs) {
     seascape.update(timeMs);
-    wind.update(timeMs);
+    wind.update(timeMs, windEye);
     shadows.update();
     sunLight.position.copy(seascape.sunDir).multiplyScalar(SUN_KEY_DISTANCE).setY(SUN_HEIGHT);
     // * Key intensity breathes with the seascape sun pulse (same slow period).
@@ -6573,7 +6575,10 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
       wind.applyQualityTier(knobs);
       shadows.applyQualityTier(knobs);
     },
-    updateCameraVisibility: booths.updateCameraVisibility,
+    updateCameraVisibility(camera) {
+      windEye = camera.position;
+      booths.updateCameraVisibility(camera);
+    },
     dispose,
   };
 }

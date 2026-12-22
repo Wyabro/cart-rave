@@ -1,5 +1,5 @@
 import { it, expect, vi, afterEach } from "vitest";
-import { Scene } from "three";
+import { Matrix4, Scene, Vector3 } from "three";
 import { getQualityTier } from "../../src/utils/qualityMode.js";
 import { installArenaAir } from "../../src/levels/arenaAir.js";
 
@@ -11,7 +11,8 @@ it.each(["classicRecord", "lastCheckout", "backrooms", "slickrockDivide"])("limi
   vi.stubGlobal("window", { matchMedia: () => media });
   const scene = new Scene();
   const update = vi.fn(), dispose = vi.fn();
-  const level = { update, dispose };
+  const visibility = vi.fn();
+  const level = { update, dispose, updateCameraVisibility: visibility };
   getQualityTier.mockReturnValue("high");
   installArenaAir(id, scene, level, 26);
   const mesh = scene.children[0];
@@ -34,6 +35,16 @@ it.each(["classicRecord", "lastCheckout", "backrooms", "slickrockDivide"])("limi
   expect(mesh.visible).toBe(true);
   expect(mesh.instanceMatrix.version).toBe(first + 1);
   expect(mesh.instanceMatrix.array.every(Number.isFinite)).toBe(true);
+  const matrix = new Matrix4();
+  mesh.getMatrixAt(1, matrix);
+  expect(matrix.getMaxScaleOnAxis()).toBeGreaterThan(0);
+  const camera = { position: new Vector3().setFromMatrixPosition(matrix) };
+  level.updateCameraVisibility(camera);
+  expect(visibility).toHaveBeenCalledWith(camera);
+  level.update(150040);
+  mesh.getMatrixAt(1, matrix);
+  expect(matrix.getMaxScaleOnAxis()).toBe(0);
+  expect(mesh.geometry.hasAttribute("color")).toBe(["lastCheckout", "classicRecord"].includes(id));
   const released = vi.fn();
   for (const item of [mesh, mesh.geometry, mesh.material]) item.addEventListener("dispose", released);
   level.dispose();
