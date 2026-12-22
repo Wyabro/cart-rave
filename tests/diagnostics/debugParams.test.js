@@ -327,17 +327,12 @@ it("defaults all finishes on and keeps overrides independent of lighting", async
   });
 });
 
-it("keeps the legacy temporal switch scoped to Night Shift Ultra", async () => {
-  for (const [level, preset, expected] of [["rooftop","ultra",true],["rooftop","high",false],["zanzibar","ultra",false]]) {
-    expect((await load(`?level=${level}&preset=${preset}&nightTAA=1`)).getDebugParams().temporalAA).toBe(expected);
-  }
-});
-
-it("requires explicit Ultra temporal AA and respects the global off switch", async () => {
+it("allows Ultra TAA by default even without a URL preset and keeps opt-outs", async () => {
   for (const [query, expected] of [
-    ["?level=zanzibar&preset=ultra&taa=1", true],
-    ["?level=backrooms&preset=high&taa=1", false],
-    ["?level=rooftop&preset=ultra&nightTAA=1&taa=0", false],
-    ["?level=classicRecord&preset=ultra", false],
+    ["", true], ["?level=zanzibar&preset=ultra", true], ["?taa=0", false],
+    ["?level=rooftop&nightTAA=0", false], ["?level=zanzibar&nightTAA=0", true],
+    ["?level=rooftop&nightTAA=0&taa=1", true],
   ]) expect((await load(query)).getDebugParams().temporalAA).toBe(expected);
+  expect((await load("")).getDebugParams().nightParticles).toBe(false);
+  expect((await load("?nightParticles=1")).getDebugParams().nightParticles).toBe(true);
 });

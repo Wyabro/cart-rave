@@ -446,3 +446,14 @@ The WebGPU backend now stores the two signed velocity components read by TRAANod
 
 Night Shift at 1280 by 720, Solo Ultra WebGPU, 3.3 seconds of forward and left input. The observed median animation interval was 3.6 ms before and after. The 95th percentile moved from 7.1 to 7.3 ms. Single runs with background activity cannot establish a frame rate improvement.
 Codex self-review of index-DD4nCXhB. QA passed 3,926 tests. All six motion runs allocated RG16F velocity with no browser errors. Several routes ended in falls. Night Shift seven-second driving review run-SiMOxH covered respawn. Independent review and sustained ghosting checks remain open.
+
+### Ultra temporal defaults
+
+GFX-32. Ultra WebGPU now enables temporal reprojection at pipeline creation without a URL preset. Use `taa=0` to disable it. WebGL retains its existing AA. Reload after changing renderer or tier for comparison. The shared resolve now favors the current frame sooner during quick movement (96-pixel velocity threshold, previously 128). Skip redundant FXAA output selection while temporal AA owns the pipeline. All arenas retain the approved RG16F motion buffer. A rejected overlay blending experiment caused invalid GPU pipelines and was removed. These changes target motion quality and setup cost. No sustained FPS gain established.
+
+### Night Shift particles
+
+GFX-33. Try `nightParticles=1` on High or Ultra in Night Shift. The existing steam systems curl, expand and fade downwind. Three gusts animate the existing fleck buffer. No new draw calls or emitters. Reduced motion skips the preview. The unit test covers buffer reuse, particle count and switching back to Medium. Sparks and impact debris remain future work.
+
+Codex self-review of index-CdT4QRlU. Build and QA passed (3,926 tests). Seven-second preview drives on High run-YfW7kB and Ultra run-1pTS8C passed. A fixed vent camera on High confirmed the visible difference (vents.jpg, original above trial, different rounds). Independent review, long-match timing and Wyatt's particle review remain open.
+All six Ultra Solo turns without renderer or TAA overrides allocated RG16F velocity and TRAA history and resolve targets with no browser errors (na-live.log).

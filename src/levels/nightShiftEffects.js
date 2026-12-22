@@ -2,6 +2,8 @@
 import { createRecordCartReflections } from "./recordCartReflections.js";
 import { limitMirrorRows } from "./mirrorRows.js";
 import { getWebGpuTsl } from "../scene.js";
+import { getDebugParams } from "../utils/debugParams.js";
+import { QUALITY_KNOBS } from "../utils/qualityTiers.js";
 import * as T from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { BatchedRenderer, ParticleSystem, PointEmitter, ConstantValue } from "three.quarks";
@@ -149,6 +151,7 @@ function wetDeck(tsl, root, roofMap, carts) {
 }
 
 function air(scene, tsl) {
+  let detailed = false;
   const group=new T.Group();
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=128;
@@ -175,12 +178,24 @@ function air(scene, tsl) {
         clone(){ return {...this}; }, toJSON(){ return {type:this.type}; },
         initialize(p){
           const a=serial++*2.4;
+          if (detailed) p.plumePhase = a + i * 1.7;
           p.position.x+=Math.cos(a)*.65;
           p.position.z+=Math.sin(a)*.65;
           p.velocity.set(.36+.24*Math.sin(a),1.25+.34*Math.cos(a*4),.08);
         },
         update(p){
           const t=p.age/p.life;
+          if (detailed) {
+            // Each puff curls around the rising column, then disperses downwind.
+            const phase = (p.plumePhase ?? 0) + t * 6.8;
+            const curl = Math.sin(phase);
+            const swirl = Math.cos(phase);
+            const fade = Math.sin(Math.PI*t);
+            p.size.setScalar(.42 + t * (2.8 + .42 * curl));
+            p.color.set(.44 + .27*t, .81 + .12*t, 1, (.075 + .022*swirl)*fade);
+            p.velocity.set(.3 + 1.36*t + .58*curl, 1.6 - .68*t + .25*swirl, .55*swirl);
+            return;
+          }
           p.size.setScalar(.65+t*2.25);
           p.color.set(.37,.74,1.,.043*Math.sin(Math.PI*t));
           p.velocity.x=.4+.65*t;
@@ -220,7 +235,19 @@ function air(scene, tsl) {
   dust.setAttribute("position",new T.Float32BufferAttribute(positions,3));
   const flecks=new T.Points(dust,new T.PointsMaterial({map,size:.069,color:0x9eeaff,transparent:true,opacity:.56,depthWrite:false,blending:T.AdditiveBlending}));
   group.add(flecks);
-  return {group,dispose(){
+  // Reuse the existing points and sprite map. Three independent gusts avoid
+  // moving the entire field as one sheet.
+  const points = dust.getAttribute("position");
+  function setDetail(enabled) {
+    if (detailed === enabled) return;
+    detailed = enabled;
+    flecks.material.size = enabled ? .095 : .069;
+    if (!enabled) {
+      points.array.set(positions);
+      points.needsUpdate = true;
+    }
+  }
+  return {group,setDetail,dispose(){
     for(const system of systems) system.dispose();
     batch.dispose?.();
     mat.dispose();
@@ -237,7 +264,19 @@ function air(scene, tsl) {
         lamp.material.opacity=j===1?.92:.28+.72*pulse*pulse;
       }
     }
-    flecks.position.x=Math.sin(t*.3)*4;
+    if (detailed) {
+      for (let band = 0; band < 3; band++) {
+        const phase = t * (.44 + band*.13) + band*2.1;
+        const x = Math.sin(phase)*3, z = Math.cos(phase)*1.4;
+        const lift = Math.sin(phase*2)*.23;
+        for (let j = band; j < points.count; j += 3) {
+          const k = 3*j;
+          points.setXYZ(j, positions[k]+x, positions[k+1]+lift, positions[k+2]+z);
+        }
+      }
+      points.needsUpdate = true;
+    }
+    flecks.position.x=detailed ? 0 : Math.sin(t*.3)*4;
   }};
 }
 
@@ -304,6 +343,7 @@ export function createNightShiftEffects(root, plan, roofMap) {
   const rooms = windows(root, time, tsl);
   const sign = marquee(plan.buildings.find(b=>b.landmark==="wide-midrise"));
   const atmosphere = air(root, tsl);
+  const particleTrial = !reduced && getDebugParams().nightParticles;
   rooms.name = "night-shift-rooms";
   sign.group.name = "night-shift-marquee";
   atmosphere.group.name = "night-shift-air";
@@ -324,6 +364,7 @@ export function createNightShiftEffects(root, plan, roofMap) {
     applyQualityTier(knobs) {
       rooms.visible = sign.group.visible = knobs.skyExtras !== false;
       atmosphere.group.visible = rooms.visible && !reduced;
+      atmosphere.setDetail(particleTrial && (knobs === QUALITY_KNOBS.high || knobs === QUALITY_KNOBS.ultra));
       if (!knobs.reflector) releaseDeck();
       else if (!deck) {
         carts = createRecordCartReflections(root.parent);

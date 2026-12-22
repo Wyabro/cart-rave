@@ -1,3 +1,5 @@
+import { QUALITY_KNOBS } from "../../src/utils/qualityTiers.js";
+import * as debug from "../../src/utils/debugParams.js";
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
 import * as T from "three";
@@ -189,4 +191,20 @@ it("warms real boost trails within the pool cap without emitting a trail", async
   expect(live.coreMat.forceSinglePass && live.glowMat.forceSinglePass).toBe(true);
   expect(fx.prepareReflectedStreaks(scene)).toBeUndefined();
   fx.initRamBoostStreaks(scene, null);
+});
+
+it("reuses the fleck buffer and restores it when the particle trial drops to Medium", () => {
+  vi.spyOn(debug, "getDebugParams").mockReturnValue({ nightParticles: true });
+  const { effects, get } = setup();
+  const dust = get("air").children.find(child => child.isPoints);
+  const pos = dust.geometry.getAttribute("position");
+  const initial = pos.array.slice();
+  effects.applyQualityTier(QUALITY_KNOBS.ultra);
+  for (let i = 0; i < 150; i++) effects.update(i * 20);
+  expect(dust.geometry.getAttribute("position")).toBe(pos);
+  expect(pos.array[0]).not.toBe(initial[0]);
+  expect(get("steam").children[0].geometry.instanceCount).toBeLessThan(70);
+  effects.applyQualityTier(QUALITY_KNOBS.medium);
+  expect(pos.array).toEqual(initial);
+  effects.dispose();
 });
