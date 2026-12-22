@@ -6056,6 +6056,13 @@ function buildZanzibarBooths(
   const equipment = new THREE.InstancedMesh(buildBoothRoofEquipment(B), serviceMat, 4);
   ownedGeometries.push(equipment.geometry);
   group.add(equipment);
+  // Keep the permanent supports separate from the camera-hidden canopy batches.
+  const slabs = new THREE.InstancedMesh(platGeo, slabMat, angles.length);
+  const legs = new THREE.InstancedMesh(legGeo, legMat, angles.length * 4);
+  slabs.receiveShadow = true;
+  shadows.addCaster(slabs);
+  shadows.addCaster(legs);
+  group.add(slabs, legs);
   const canopies = new THREE.InstancedMesh(canopyGeo, slabMat, 4);
   const fittings = new THREE.InstancedMesh(fittingsGeo, fittingsMat, 4);
   fittings.name = "sundial-booth-electrical-fittings";
@@ -6076,11 +6083,21 @@ function buildZanzibarBooths(
     boothGroup.position.set(cx, 0, cz);
     boothGroup.rotation.y = yaw;
 
-    const slab = new THREE.Mesh(platGeo, slabMat);
-    slab.position.set(0, topY, 0);
-    slab.receiveShadow = true;
-    shadows.addCaster(slab);
-    boothGroup.add(slab);
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    /** Local booth-space → world for the instanced pieces. */
+    const place = (lx, ly, lz) => {
+      _dummy.position.set(
+        cx + lx * cosY + lz * sinY,
+        ly,
+        cz - lx * sinY + lz * cosY,
+      );
+      _dummy.rotation.set(0, yaw, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+    };
+    place(0, topY, 0);
+    slabs.setMatrixAt(i, _dummy.matrix);
 
     const platBody = world.createRigidBody(
       RAPIER.RigidBodyDesc.fixed().setTranslation(cx, topY, cz),
@@ -6109,11 +6126,10 @@ function buildZanzibarBooths(
     // * Handles join boothColliderHandles so classifyEnvironmentCollision returns "edge"
     // * clang, not floor. Cross-braces stay mesh-only (visual offshore truss below slab).
     const legHalfH = (B.platformY + 7) / 2;
+    let legIndex = i * 4;
     for (const [lx, lz] of [[-pw + 0.4, -pd + 0.4], [pw - 0.4, -pd + 0.4], [-pw + 0.4, pd - 0.4], [pw - 0.4, pd - 0.4]]) {
-      const leg = new THREE.Mesh(legGeo, legMat);
-      leg.position.set(lx, topY - legHalfH, lz);
-      shadows.addCaster(leg);
-      boothGroup.add(leg);
+      place(lx, topY - legHalfH, lz);
+      legs.setMatrixAt(legIndex++, _dummy.matrix);
 
       const legCollider = world.createCollider(
         RAPIER.ColliderDesc.cuboid(0.25, legHalfH, 0.25)
@@ -6161,19 +6177,7 @@ function buildZanzibarBooths(
     group.add(boothGroup);
 
     // Instanced canopy, structural frame, under-canopy amber light, and comms array.
-    const cosY = Math.cos(yaw);
-    const sinY = Math.sin(yaw);
-    /** Local booth-space → world for the instanced pieces. */
-    const place = (lx, ly, lz) => {
-      _dummy.position.set(
-        cx + lx * cosY + lz * sinY,
-        ly,
-        cz - lx * sinY + lz * cosY,
-      );
-      _dummy.rotation.set(0, yaw, 0);
-      _dummy.scale.set(1, 1, 1);
-      _dummy.updateMatrix();
-    };
+
 
     place(0, canopyY, 0);
     equipment.setMatrixAt(i, _dummy.matrix);
@@ -6191,6 +6195,8 @@ function buildZanzibarBooths(
     windsocks.setMatrixAt(i, _dummy.matrix);
   }
 
+  slabs.instanceMatrix.needsUpdate = true;
+  legs.instanceMatrix.needsUpdate = true;
   canopies.instanceMatrix.needsUpdate = true;
   fittings.instanceMatrix.needsUpdate = true;
   boothFrames.instanceMatrix.needsUpdate = true;

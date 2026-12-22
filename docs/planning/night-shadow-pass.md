@@ -34,3 +34,9 @@ Wyatt reviews the sunset and platform. Repeat timing on midrange hardware, isola
 ## Lighter cart contact
 
 GFX-3 self-review. arenaShadows.js supplies a 0.25 multiplier to contactShadows.js only while the dynamic map is active. Keep the original height and edge fades. On Sundial High, the same parked cart measured 0.544 then 0.136 on both the deck and cap. See .diag-captures/quarter-cap1.png and quarter-cap0.25.png. Typecheck, build gameBoot-D9d_9MIn.js and 28 focused tests passed, including High and Ultra tier changes and disposal in nightShadows.test.js. Both High local links reached play. Wyatt reviews the appearance. Independent review remains open.
+
+## Sundial batching
+
+GFX-3 self-review on 0e6697c3 plus zanzibarPlatform.js. Four permanent booth slabs and sixteen legs share two instanced meshes. Preserve collision bodies, materials, rail and canopy visibility, 2048 map and contact opacity. 53 focused tests passed.
+
+At 1920 by 1080 on the RTX 4090, four-cart Solo starts (five seconds) showed 20 box casters before and two batches containing all 20 after. High peak 68.7 to 60.3 ms and p95 6.6 to 6.2 ms. Ultra peak 17.1 to 15.5 ms and p95 8.7 to 5.7 ms. These are single samples with variable opponents. They do not isolate GPU time. See .diag-captures/old-sun.log, new-sun.log and batch-pair.jpg. Full rounds, independent review and midrange hardware remain open.
