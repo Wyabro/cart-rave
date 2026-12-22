@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-22T01:33:08.900Z",
-    "commit": "681a5c31"
+    "at": "2026-12-22T01:34:57.471Z",
+    "commit": "353f1552"
   },
-  "source_digest": "0fa4e943",
+  "source_digest": "497ea7a0",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1405,7 +1405,7 @@
         "title": "Tech Debt",
         "counts": {
           "Medium": 3,
-          "Low": 6
+          "Low": 5
         },
         "rows": [
           {
@@ -1427,13 +1427,6 @@
             "id": "DIR-1",
             "item": "Directive modifiers without mutating `CONFIG`",
             "notes": "",
-            "ship1": null
-          },
-          {
-            "pri": "Low",
-            "id": "COMPOSER-ORDER-1",
-            "item": "Pin composer pass order and Low `composerBypass`",
-            "notes": "**Filed 08-16 from the fragile-system audit.** Pass order is load-bearing: toneMapping no-ops without OutputPass; Arcade follows OutputPass; bloom vs OutputPass depends on `?bloompipe`. Low-tier `composerBypass` skips the stack and tone-maps on the renderer — a pass-order test that ignores that path is a false green. Pin both against `scene.js` / `qualityTiers.js` / the frame-loop branch. Ablate + blackframes stay required before a postFX rewrite; that is not this card.",
             "ship1": null
           },
           {
