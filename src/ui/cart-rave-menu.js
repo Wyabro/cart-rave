@@ -1,3 +1,4 @@
+import { clearCue, playCue } from "./interfaceMotion.js";
 import { gsap } from "gsap";
 // Cart Clash — Main Menu
 import { createLocker } from "./employeeLocker.js";
@@ -2245,6 +2246,13 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     if (diffRow) diffRow.hidden = !meta.diff;
   }
 
+  let lastCommandLabel = null;
+  function accentCommand(label, cue) {
+    clearCue(lastCommandLabel);
+    lastCommandLabel = label;
+    playCue(label, cue);
+  }
+
   function setMenuSelection(i, opts = {}) {
     if (!cmdButtons.length) return;
     const n = cmdButtons.length;
@@ -2252,6 +2260,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
     const changed = next !== cmdIndex;
     cmdIndex = next;
     cmdButtons.forEach((b, idx) => b.classList.toggle("is-selected", idx === next));
+    if (changed) accentCommand(cmdButtons[next].querySelector(".cr-btn-label"), "focus");
     updateContextPanel(cmdButtons[next].dataset.cmd);
     if (changed && !opts.silent) playNavTick();
   }
@@ -2422,6 +2431,11 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
   function initCommandList() {
     cmdButtons = Array.from(document.querySelectorAll("#cr-commandlist .cr-cmd"));
     cmdButtons.forEach((btn, idx) => {
+      const label = btn.querySelector(".cr-btn-label");
+      btn.addEventListener("pointerenter", e => {
+        if (e.pointerType === "mouse") accentCommand(label, "focus");
+      });
+      btn.addEventListener("click", () => accentCommand(label, "press"));
       // Preview a command only on focus. Crossing the list must not replace the active rules.
       btn.addEventListener("focus", () => setMenuSelection(idx, { silent: true }));
     });

@@ -1,3 +1,4 @@
+import { playCue } from "./interfaceMotion.js";
 import { cupPlayerName } from "../progression/cupPlayerName.js";
 import { CART_COLORS, PALETTE } from "../config.js";
 import { EMPLOYEE_IDS, PART_SLOTS } from "../../shared/uniform.js";
@@ -267,6 +268,30 @@ export function createLocker(root, { preview, render, close }) {
     }
   }
 
+  // The saved look owns the checkmark, even while another tile is previewed.
+  function markChoices(row, equipped) {
+    const gear = partsOf(equipped);
+    const part = slot => gear.find(id => PART_SLOTS[id] === slot);
+    const saved = {
+      body: equipped.colorMode === "custom" ? "custom" : equipped.color,
+      pattern: equipped.pattern,
+      sunglasses: part("frames") ? null : equipped.sunglassesStyle,
+      basket: part("cargo") ? null : equipped.basketId,
+      wheels: part("wheel"),
+      grips: part("handle"),
+    };
+    for (const button of row.querySelectorAll(".cr-lk-item")) {
+      const id = button.dataset.item;
+      if (button.getAttribute("aria-pressed") === "true") {
+        const color = category === "body" ? PALETTE.indexOf(id) : -1;
+        playCue(button, "tile" + (color < 0 ? 1 : color));
+      }
+      if (category === "parts" ? gear.includes(id) : saved[category] === id) {
+        playCue(button, "equipped");
+      }
+    }
+  }
+
   function draw() {
     if (!draft) return;
     const focused = document.activeElement?.getAttribute("data-item");
@@ -297,7 +322,10 @@ export function createLocker(root, { preview, render, close }) {
     title.textContent = "My Cart";
     if (station === "staff") drawStaff(row);
     else if (isCard) drawCard(row);
-    else drawChoices(row);
+    else {
+      drawChoices(row);
+      markChoices(row, equipped);
+    }
     find("#lk-revert").disabled = !changed;
     done.disabled = !owned;
     done.textContent = !owned ? "Locked" : changed ? "Equip" : "Done";

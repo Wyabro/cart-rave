@@ -47,6 +47,7 @@ import { ROUND_DURATION_MS } from "../shared/roundConstants.js";
 import { trackGlitchEvent } from "./analytics/analytics.js";
 import { announce } from "./announcer/announcerManager.js";
 import { gameStore } from "./stores/gameStore.js";
+import { clearCue, playCue } from "./ui/interfaceMotion.js";
 import { settingsStore } from "./stores/settingsStore.js";
 import { ARENA_BY_ID } from "./levels/arenaCatalog.js";
 import { clearArenaIntroTitle } from "./ui/arenaIntroTitle.js";
@@ -1783,6 +1784,14 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
       if (effectiveRowReady) readyHumans += 1;
     }
 
+    const occupant = isEmpty ? "" : String(row.connId ?? row.slotName);
+    if (cell.root.dataset.occupant !== occupant) {
+      cell.root.dataset.occupant = occupant;
+      clearCue(cell.root);
+      if (occupant && !effectiveRowReady) playCue(cell.root, "join");
+    } else if (!effectiveRowReady && cell.root.classList.contains("is-ready")) {
+      clearCue(cell.root);
+    }
     cell.root.classList.toggle("is-empty", isEmpty);
     cell.root.classList.toggle("is-you", isLocal);
     cell.root.classList.toggle("is-ready", row.kind === "human" && effectiveRowReady);
@@ -1835,6 +1844,7 @@ function updateLobbyScreen(roundPhase, netSlots, youConnId, menuVisible) {
     if (laneStatus.stage === "ready") {
       if (cell.status.dataset.stage !== "ready" || cell.status.dataset.player !== row.connId) {
         showStamp(cell.status, "ready");
+        playCue(cell.root, "ready");
         cell.status.dataset.player = row.connId;
       }
     } else if (cell.status.textContent !== laneStatus.text) {
@@ -3054,8 +3064,16 @@ function resetBoostWidget() {
  * every client sees it for every KO.
  *
  * @param {number} slotIndex
+ * @param {number|null} [attacker]
  */
-export function noteChipKO(slotIndex) {
+export function noteChipKO(slotIndex, attacker = null) {
+  // A spill can change rank immediately. Resolve both seats again on each animation frame.
+  const cueSeat = (seat, cue) => {
+    const getBox = () => elements.scoreBoxes?.find(e => e.slotIndex === seat)?.box;
+    playCue(getBox(), cue, getBox);
+  };
+  if (attacker != null && attacker !== slotIndex) cueSeat(attacker, "score");
+  cueSeat(slotIndex, "spill");
   const entry = elements.scoreBoxes?.find((e) => e.slotIndex === slotIndex);
   if (!entry?.box) return;
 

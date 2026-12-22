@@ -1,7 +1,6 @@
 // One renderer for the desktop HUD. The game clock drives the Rive timelines.
 // The DOM still owns the text, the powered-drift cue and the CSS fallback.
-import Rive from "@rive-app/canvas-advanced";
-import wasmUrl from "@rive-app/canvas-advanced/rive.wasm?url";
+import { loadAnimation } from "./riveRuntime.js";
 
 export async function createBoostDial() {
   const canvas = document.createElement("canvas");
@@ -9,12 +8,7 @@ export async function createBoostDial() {
   canvas.height = 230;
   canvas.className = "hud-boost-rive";
   canvas.setAttribute("aria-hidden", "true");
-  const [rive, response] = await Promise.all([
-    Rive({ locateFile: () => wasmUrl }),
-    fetch(new URL("./boost.riv", import.meta.url)),
-  ]);
-  if (!response.ok) throw new Error("Boost dial unavailable");
-  const file = await rive.load(new Uint8Array(await response.arrayBuffer()));
+  const { rive, file } = await loadAnimation(new URL("./boost.riv", import.meta.url));
   const art = file.defaultArtboard();
   const renderer = rive.makeRenderer(canvas);
   const clips = new Map(["charging", "charged", "active", "cooldown", "ready"].map(name =>

@@ -1,0 +1,20 @@
+/* Anchor each artboard to the existing control. Keep all input on the control. */
+#cr-commandlist .cr-btn-label, #cr-customize-screen .cr-lk-item,
+.hud-lobby-slot, #hud .hud-scoreBox { position:relative }
+:is(#hud,.hud-lobby,#cr-commandlist,#cr-customize-screen) canvas:is(.rive-cue,.rive-badge) {
+  position:absolute; pointer-events:none; z-index:3;
+  left:50%; top:50%; transform:translate(-50%,-50%);
+  width:100%; height:100%; max-width:none; max-height:none;
+  margin:0; padding:0; border:0; background:transparent;
+  &[data-motion="join"], &[data-motion="ready"] { width:107%; height:123% }
+  &[data-motion="score"], &[data-motion="spill"] { width:103%; height:157%; left:-1.5%; top:-49%; transform:none }
+  &[data-motion="focus"], &[data-motion="press"] { width:calc(120% + 1em); height:1.95em; left:-.3em; transform:translateY(-50%) }
+  &[data-motion="tile"] { width:111%; height:118% }
+  &.rive-badge {
+    z-index:4; width:clamp(24px,24%,44px); height:auto; aspect-ratio:1;
+    top:0; right:0; left:auto; transform:none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  canvas:is(.rive-cue,.rive-badge) { display:none }
+}

@@ -417,7 +417,7 @@ html:root {
       }
       #cr-customize-pattern-row .cr-lk-item[aria-pressed=true] {
         outline:0; color:var(--action); background:none; box-shadow:none;
-        canvas { outline:3px solid var(--accent); outline-offset:2px }
+        canvas:not([data-motion]) { outline:3px solid var(--accent); outline-offset:2px }
         span { color:var(--action); background:none }
       }
       #cr-customize-pattern-row .cr-lk-item { gap:8px; padding-block:3px 1px }
