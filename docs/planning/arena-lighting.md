@@ -5,7 +5,7 @@ Light probes, reflections and volumetric light for High and Ultra. All three are
 | Flag | Adds |
 |------|------|
 | `?volumetrics=1` | Haze, shadowed sunlight and lamp beams. Replaces the painted cones on Cart Rave. |
-| `?reflections=1` | Room-aligned captures on The Storerooms, Night Shift and The Last Checkout. Screen-space floor reflections on The Storerooms and Sundial Station. |
+| `?reflections=1` | Captures on The Storerooms (aligned to the room) and The Last Checkout. Screen-space floor reflections on The Storerooms and Sundial Station. |
 | `?probes=1` | Carts, groceries and debris pick up local bounced light, cart neon, lamp pools and knockout flashes. |
 | `?lighting=1` | All three. Add `&probes=0` to leave one out. |
 
@@ -19,13 +19,16 @@ Use `?ablate=volumetrics` or `?ablate=reflections` to stop a draw without unload
 
 ## Limits
 
-- Night Shift, Cart Rave and The Last Checkout keep their existing mirrors. Red Rock Rim gets no floor reflections.
+- Night Shift, Cart Rave and The Last Checkout keep their existing mirrors. Red Rock Rim gets no floor reflections. A capture on Night Shift removed the approved white glints on the wet roof, so `reflections=1` changes nothing there.
+- Haze thins in front of the floor openings in The Storerooms so that they stay black.
 - Captures change highlights only. Diffuse light stays as approved.
 - Probes skip lightmapped decks, which already hold the bounce.
 - Screen-space reflections fade near the screen edge. Objects outside the view cannot appear in them.
 - The lighting shaders patch Three.js 0.187 source. A Three.js upgrade that moves those lines fails a test in `tests/misc/arenaLighting.test.js`.
 
-## GPU time
+## Results
+
+Measured on 2026-12-22 at `c5a8386d`, before the Storerooms and Night Shift fixes and without temporal anti-aliasing.
 
 RTX 4090, 1920 x 1080, four-cart Solo. Median of 300 frames per setting, from three matched chase views at the start of a round. Off and on alternated every 50 frames. High uses WebGL timer queries. Ultra adds up WebGPU pass timestamps, so do not compare the tiers with each other. Other programs shared the card.
 
@@ -39,8 +42,3 @@ RTX 4090, 1920 x 1080, four-cart Solo. Median of 300 frames per setting, from th
 | The Last Checkout | 3.71 / 4.11 | 0.39 | 0.53 / 0.64 | 0.11 |
 
 The budget is 2 ms on High and 3 ms on Ultra on a midrange card. That card has not been tested.
-
-## Open visual points
-
-- The Storerooms. Haze lifts some floor openings from black to grey on both tiers. Check that they still read as a drop.
-- Night Shift. The arena capture removes the bright white glints on the wet roof. The roof looks darker from some angles.

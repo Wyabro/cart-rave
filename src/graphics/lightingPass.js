@@ -39,7 +39,7 @@ const marchShader = /* glsl */ `${depthHead}
   uniform vec3 eye, sunDirection, sunColor;
   uniform float hasShadow, time;
   uniform vec4 haze;  // density, base, falloff, top
-  uniform vec3 shape; // reach, forward, veil
+  uniform vec4 shape; // reach, forward, veil, pits
   uniform vec4 beamPosition[${MAX_BEAMS}], beamDirection[${MAX_BEAMS}], glowPosition[${MAX_GLOWS}], glossPlane[${MAX_GLOSS}];
   uniform vec3 beamColor[${MAX_BEAMS}], glowColor[${MAX_GLOWS}];
 
@@ -178,6 +178,7 @@ const marchShader = /* glsl */ `${depthHead}
     outGloss = vec4(0.);
     #ifdef HAZE
     outHaze = marchHaze(ray, distanceTo, jitter);
+    outHaze = mix(outHaze, vec4(0., 0., 0., 1.), shape.w * smoothstep(.2, 1.2, haze.y - p.y));
     #endif
     #ifdef GLOSS
     if (depth < 1.) outGloss = traceFloor(pixel, p, ray, distanceTo, jitter);
@@ -273,7 +274,7 @@ export class ArenaLightingPass extends Pass {
       hasShadow: { value: 0 },
       time: { value: 0 },
       haze: { value: new THREE.Vector4() },
-      shape: { value: new THREE.Vector3() },
+      shape: { value: new THREE.Vector4() },
       beamPosition: { value: lighting.beamPosition },
       beamDirection: { value: lighting.beamDirection },
       beamColor: { value: lighting.beamColor },
@@ -351,7 +352,7 @@ export class ArenaLightingPass extends Pass {
     const { haze, sun } = lighting;
     if (haze) {
       u.haze.value.set(haze.density, haze.base, haze.falloff, haze.top);
-      u.shape.value.set(haze.reach, haze.forward, haze.veil);
+      u.shape.value.set(haze.reach, haze.forward, haze.veil, haze.pits ?? 0);
     }
     const map = sun?.castShadow ? sun.shadow.map?.depthTexture : null;
     u.hasShadow.value = map?.compareFunction ? 1 : 0;

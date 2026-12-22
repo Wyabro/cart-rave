@@ -150,7 +150,7 @@ class ArenaLightingNode extends Node {
     this.sunColor = uniform(new THREE.Vector3());
     this.time = uniform(0);
     this.haze = uniform(new THREE.Vector4());
-    this.shape = uniform(new THREE.Vector3());
+    this.shape = uniform(new THREE.Vector4());
     this.pixel = uniform(new THREE.Vector2());
     this.beamPosition = uniformArray(lighting.beamPosition, "vec4");
     this.beamDirection = uniformArray(lighting.beamDirection, "vec4");
@@ -299,7 +299,10 @@ class ArenaLightingNode extends Node {
       const tile = v => v.x.sub(v.y).abs().mul(2).add(v.y);
       const jitter = tile(a).mul(4).add(tile(b)).add(0.5).div(16).toVar();
       const air = vec4(0, 0, 0, 1).toVar(), gloss = vec4(0).toVar();
-      If(this.hazeOn.greaterThan(0), () => { air.assign(this.marchHaze(ray, distanceTo, jitter)); });
+      If(this.hazeOn.greaterThan(0), () => {
+        const pit = this.shape.w.mul(smoothstep(0.2, 1.2, this.haze.y.sub(p.y)));
+        air.assign(mix(this.marchHaze(ray, distanceTo, jitter), vec4(0, 0, 0, 1), pit));
+      });
       If(this.glossOn.greaterThan(0).and(depth.lessThan(1)), () => { gloss.assign(this.traceFloor(at, p, ray, distanceTo, jitter)); });
       outHaze.assign(air);
       outGloss.assign(gloss);
@@ -329,7 +332,7 @@ class ArenaLightingNode extends Node {
     this.time.value = performance.now() / 1000 % 3600;
     if (haze) {
       this.haze.value.set(haze.density, haze.base, haze.falloff, haze.top);
-      this.shape.value.set(haze.reach, haze.forward, haze.veil);
+      this.shape.value.set(haze.reach, haze.forward, haze.veil, haze.pits ?? 0);
     }
     renderer.getDrawingBufferSize(size);
     this.pixel.value.set(1 / size.x, 1 / size.y);

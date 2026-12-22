@@ -35,6 +35,7 @@ export const MAX_GLOSS = 3;
  * @property {number} beam Strength of the spotlight beams.
  * @property {[number, number]} [cone] Visible beam edge and core, as parts of the lamp's angle.
  * @property {number} veil
+ * @property {number} [pits] Share of the haze removed in front of drops below `base`, so holes stay black.
  * @property {Array<{ at: [number, number, number], radius: number, color: [number, number, number] }>} [glows]
  */
 
@@ -51,7 +52,7 @@ export const ARENA_LIGHTING = {
     haze: { density: 0.02, base: 0, falloff: 16, top: 26, reach: 75, forward: 0.25, sun: 0, sunColor: [1, 1, 1], beam: 11, cone: [0.38, 0.05], veil: 0.1 },
   },
   backrooms: {
-    haze: { density: 0.012, base: 0, falloff: 12, top: 14, reach: 75, forward: 0.1, sun: 0.02, sunColor: [1, 0.9, 0.66], beam: 1.8, cone: [0.7, 0.1], veil: 0.1 },
+    haze: { density: 0.012, base: 0, falloff: 12, top: 14, reach: 75, forward: 0.1, sun: 0.02, sunColor: [1, 0.9, 0.66], beam: 1.8, cone: [0.7, 0.1], veil: 0.1, pits: 0.85 },
     gloss: [{ y: 0, half: 40, f0: 0.07, strength: 1.1 }],
     capture: { probeHeight: 3, far: 160, intensity: 1 },
     box: { min: [-56, 0, -56], max: [56, 14.3, 56] },
@@ -68,7 +69,6 @@ export const ARENA_LIGHTING = {
         { at: [17, 3, 0], radius: 7, color: [0.28, 0.1, 0.62] },
       ],
     },
-    capture: { probeHeight: 3, far: 700, intensity: 1 },
   },
   slickrockDivide: {
     haze: { density: 0.01, base: -4, falloff: 14, top: 34, reach: 110, forward: 0.55, sun: 0.1, sunColor: [1, 0.72, 0.42], beam: 0, veil: 0.08 },
