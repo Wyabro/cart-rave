@@ -4,6 +4,7 @@ import { isCheckoutPreview, isSlickrockPreview } from "./slickrockPreview.js";
 import { computeSpawnRingRadius } from "../config.js";
 import { STORAGE_KEYS, storageGet } from "../utils/storage.js";
 import { setMenuPreviewVisualLod } from "../utils/qualityMode.js";
+import { getDebugParams } from "../utils/debugParams.js";
 import { clearLevelLod } from "../utils/levelLod.js";
 import { clearKoHitmarkers } from "../effects/koHitmarkerFx.js";
 import { MULTIPLAYER_LEVEL_IDS } from "../../shared/arenaPool.js";
@@ -150,6 +151,10 @@ export async function loadLevel(levelId, scene, world, config, options = {}) {
   if (menuPreview) setMenuPreviewVisualLod(true);
   try {
     result = await initFn(scene, world, config, options);
+    if (!menuPreview && world && getDebugParams().bakedGI) {
+      const { installDeckGI } = await import("./deckGI.js");
+      await installDeckGI(resolved, scene, result);
+    }
   } catch (err) {
     restoreOverrides();
     throw err;

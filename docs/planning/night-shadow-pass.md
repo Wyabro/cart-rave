@@ -359,3 +359,22 @@ Fresh Chrome Solo checks at 1280 × 720 reached play without errors. High and Ul
 ### Sundial storage optimization
 
 Wyatt approved the preview. Compression level 9 reduces the PNG from 8,398 to 7,629 bytes with identical decoded pixels. Normalized 16-bit UV coordinates halve the second UV buffer size and retain about 1 mm precision. Six-second 1600 × 900 Solo trials on High WebGL and Ultra WebGPU had p95 intervals of 4.2 / 4.3 ms before and 4.1 / 4.7 ms after. NPC activity differed. No consistent speed gain. Codex self-review checked the dial and the captures in .diag-captures/ss-before.log, ss-after.log and ss-opt-ss-*.jpg.
+
+### Four arena deck lighting
+
+Wyatt approved Sundial Station and requested the remaining four previews. Use bakedGI=1 on fresh High or Ultra Solo loads. Omit the flag or set it to 0 for original lighting. Night Shift and Sundial Station retain their own nightGI and sundialGI switches. No quality defaults, physics, timing rules, cart traversal or network changes.
+
+Run node scripts/bake-arena-lightmaps.mjs to rebuild the four 128 × 128 linear PNGs. src/utils/debugParams.js and src/levels/index.js gate the optional src/levels/deckGI.js loader. It projects the final materials onto a second set of packed coordinates after the WebGPU finish pass. A single texture per arena serves the receivers. The level releases the texture on disposal. Enter a supported tier before loading to opt in.
+
+| Arena | Receiver and bake | Visual check |
+| --- | --- | --- |
+| Red Rock Rim | redRockGI.png integrates the asymmetric sandstone slopes and a second diffuse bounce. | Look across the warm banks from the flat center. |
+| The Last Checkout | checkoutGI.png uses the conveyor lamps, sign and reflected color from the drawer, brass and rails. | Check the porcelain edges near the register. Moving treads and signals are unchanged. |
+| The Storerooms | storeGI.png follows dim and dead fluorescent panels and diffuse wallpaper reflection. | Verify that the pits and dark corner remain clear. |
+| Cart Rave | raveGI.png uses the inner and outer neon rims and the lower stand. Radial averaging keeps it stationary as the vinyl turns. | Check the outer grooves and center lip. The printed label is unchanged. |
+
+These are static approximations. They omit small occluders and changing lights. No cart probes. Checkout and Cart Rave have the most localized response. Codex self-review used matched 1600 × 900 WebGL High and WebGPU Ultra driving and alternate views. Local evidence includes four.log, fourb.log and the four- and fourb- comparison images. The later captures replace the first Checkout and Cart Rave trials. Tests in tests/levels/deckGI.test.js and tests/diagnostics/debugParams.test.js cover rotated tile projection, UV preservation, opt-in flags, quality changes and cleanup.
+
+Final local build index-DjyBJWqx.js / gameBoot-CE3RBKJH.js passed npm run build and npm run qa (3,921 tests). npm run review:drive used a diagnostic copy with the preview query flags added in the HTML and the same built JS. High Solo six-second checks passed on Red Rock Rim run-0rR6Sd, The Last Checkout run-ll7Qb7, The Storerooms run-EAuXr0, Cart Rave run-0YPdFP and Sundial Station run-eLpPaH. Review images include falls and respawns. The unmodified local build loaded the expected Ultra texture for each arena without browser errors (gi-six-live.log). Long-session and midrange performance remain unmeasured.
+
+Wyatt reserved material improvements, temporal anti-aliasing and advanced particles for Codex. Coordinate file ownership before any overlapping graphics work.

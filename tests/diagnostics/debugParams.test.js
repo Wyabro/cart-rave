@@ -28,6 +28,13 @@ it.each([["?shadows=0", false], ["?shadows=1", true], ["?preset=high", true]])(
   },
 );
 
+it("only enables the four arena lightmaps on request", async () => {
+  for (const query of ["", "?bakedGI=0", "?nightGI=1", "?sundialGI=1"]) {
+    expect((await load(query)).getDebugParams().bakedGI).toBe(false);
+  }
+  expect((await load("?bakedGI=1")).getDebugParams().bakedGI).toBe(true);
+});
+
 it("keeps the Sundial lightmap independent of the Night Shift preview", async () => {
   expect((await load("?nightGI=1")).getDebugParams().sundialGI).toBe(false);
   const flags = (await load("?sundialGI=1")).getDebugParams();
