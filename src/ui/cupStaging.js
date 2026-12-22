@@ -172,7 +172,7 @@ const opening = {
     });
     pusher(s, mix(-3.4, -1.92, smooth(s.t, .7, 1.7)), .02, .12, { tool: true });
     s.dock.pusher.tool.rotation.z = .62 - .8 * smooth(s.t, 1.96, 2.08) + .5 * smooth(s.t, 2.12, 2.4);
-    s.cam([-.35, .52, 3], [-.4, .82, -.6], { to: [-.5, .6, 2.55], fov: 33, ap: .8, focus: [-.4, .5, .1], shake: burst(s.t, 2.08, .03) });
+    s.cam([-.35, .52, 3.05], [-.4, .82, -.6], { to: [-.5, .62, 2.85], look: [-.4, .95, -.6], fov: 34, ap: .8, focus: [-.4, .5, .1], shake: burst(s.t, 2.08, .03) });
   },
   badge(s) {
     s.set("dawn", { key: [0xffd2a0, 2.6, 3.6, 5, 5] });
