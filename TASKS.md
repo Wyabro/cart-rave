@@ -125,6 +125,8 @@ Hold CAMP-06 through CAMP-09 for the Chapter 1 decision.
 
 ## 1 · Active & Review Board
 
+AUDIO-REPLAY · Codex · Review · Disabled Howler idle suspension on the shared context in src/audioManager.js. Added tests/audio/audioManager.test.js coverage. Self-review, 60 tests, typecheck and build passed. Electron zrIX2v6G froze after Hop + 30s in opening replay. q_ElKU59 kept running and measured menu audio after 45s skip. Wyatt listening check in PLAYTEST.md and independent review open.
+
 GFX-REVIEW · Codex · Review · Shared sceneDepth ownership for High AO and lighting, probe unload during fetch, autoClear recovery, GLSL/TSL reflection guards, empty WebGPU buffers and late.js shotAspect. Three already frees attached GPU storage. Self-review reproduced depth replacement, interrupted fetch and draw failure. Added four arenaLighting tests. Build, QA (4148 tests, both fixtures) and six-second Storerooms High and Ultra drives run-ZRtNgT and run-OjbeH8 passed. Independent recheck and sustained GPU memory measurements open.
 
 BOT-RESET · Codex · Review · BOT-01 entities reset clears ring plan and chance rolls on respawn/rematch. CH1-W5 garyAisle/garyDebris disposes lamp inputs and clears debris on restock. Self-review, aiQaRegressions and garyAisle tests red then green, build, QA (4053 tests and both fixtures), High Classic drive run-3hsdLA passed. b2874b92 zanzibar Solo Blue Light AI matched 600 steps before and after, no difference. Reset covered directly. Independent recheck and live Gary retry open.

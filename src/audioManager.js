@@ -428,6 +428,10 @@ function wrapMusicElements(howl) {
  */
 export function initAudioManager(audioContext, opts = {}) {
   Howler.ctx = audioContext;
+  // Howler's 30s idle timer only sees its own Web Audio effects. Suspending
+  // this shared context also silences cinematic cues and routed menu music.
+  // The page visibility guard handles background audio for the whole game.
+  Howler.autoSuspend = false;
   // * Pin Howler's mobile sample-rate reload BEFORE any Howl is constructed.
   // * howler.js _unlockAudio (howler.js ~315): when ctx.sampleRate !== 44100 it
   // * calls Howler.unload(), which closes THIS shared THREE context and creates

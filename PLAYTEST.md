@@ -1,5 +1,7 @@
 # Human playtests
 
+**AUDIO-REPLAY** — After a Solo hop, return to the Break Room and replay Another Day at Work. Listen past 30 seconds. Check that music returns on the shelf and main menu without starting Solo again.
+
 **BOT-01** — In Solo Classic, play Easy, Medium and Hard on any arena. Check that Hard bots boost at you and dodge more often than Easy ones, and that Easy still feels alive. In The Storerooms, check that bots drive past the pits instead of backing away. In Blue Light, check that Easy leaves the ring open at times and Hard keeps it. On The Last Checkout, roll slowly off the counter while steering back. The cart should drop into the bag. On Night Shift, slip off the roof while steering back and check that you fall straight away. Check that Hard bots reach you without feeling glued to you. Replay Shift Cup matches 2 and 5.
 
 **TRAIN-01** — Wyatt approved the revised Sundial tutorial. Check How to Play on a physical controller and touch screen. Try a tap and a full boost. Hop the bar without drifting. Miss a gate and deliver a partial load. Check braking, Blue Light, Retry, Skip, Free practice, Menu and Play Solo. Confirm that practice leaves arena choice and progression intact.

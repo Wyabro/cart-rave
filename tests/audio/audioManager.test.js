@@ -121,6 +121,7 @@ vi.mock("howler", () => {
     autoUnlock: false,
     /** Howler private: sampleRate-reload latch (see initAudioManager pin). */
     _mobileUnloaded: false,
+    autoSuspend: true,
     ctx: null,
     masterGain: null,
     volume: () => {},
@@ -1060,6 +1061,12 @@ describe("SD-MUSIC-LPF-1: music low-pass bus", () => {
     expect(filter.type).toBe("lowpass");
     expect(filter.frequency.value).toBe(20000);
     expect(filter.connectedTo).toBe(MockHowler.masterGain);
+  });
+
+  it("keeps cinematic and menu audio running when Howler effects go idle", () => {
+    MockHowler.autoSuspend = true;
+    initAudioManager(makeAudioContextStub());
+    expect(MockHowler.autoSuspend).toBe(false);
   });
 
   it("pins Howler._mobileUnloaded so unlock cannot close the shared THREE context", () => {
