@@ -3,8 +3,9 @@
 // FIX-BOOST (39939e0) froze the HUD boost meter because `createCartOrchestration` assigns
 // `localCartForConnId` after `HUD.init`; a by-value capture kept the initial `() => null` stub.
 // This suite parses JS with Vite's ESTree `parseAst`, tracks lexical scopes, direct + destructuring
-// reassignments, shorthand properties, and aliases, and fails whenever a consumer captures a
-// late-bound `let` function stub by value while a reassignment can still run later.
+// reassignments, shorthand properties, aliases, and synchronously invoked nested functions (IIFEs
+// and helper calls), and fails whenever a consumer captures a late-bound `let` function stub by
+// value while a reassignment can still run later.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -21,7 +22,12 @@ const REPO_ROOT = path.resolve(__dirname, "../..");
  *   scopeId: number,
  *   declStart: number,
  *   declLine: number,
- *   reassignments: Array<{ start: number, line: number, deferred: boolean }>,
+ *   reassignments: Array<{
+ *     start: number,
+ *     line: number,
+ *     deferred: boolean,
+ *     kind: "direct" | "destructuring",
+ *   }>,
  * }} StubBinding
  */
 
@@ -99,6 +105,25 @@ function isScopeNode(node) {
   );
 }
 
+function calleeLabel(callee) {
+  if (!callee) return null;
+  if (callee.type === "Identifier") return callee.name;
+  if (callee.type === "MemberExpression" && !callee.computed && callee.property?.type === "Identifier") {
+    const obj = calleeLabel(callee.object);
+    return obj ? `${obj}.${callee.property.name}` : callee.property.name;
+  }
+  return null;
+}
+
+function enclosingCallCallee(ancestors) {
+  for (let i = ancestors.length - 1; i >= 0; i -= 1) {
+    const { node } = ancestors[i];
+    if (node.type === "CallExpression") return calleeLabel(node.callee);
+    if (isFunctionNode(node)) return null;
+  }
+  return null;
+}
+
 /**
  * Syntax-aware late-bound stub analyzer.
  *
@@ -108,7 +133,7 @@ function isScopeNode(node) {
  *   stubs: StubBinding[],
  *   reassignedStubs: StubBinding[],
  *   violations: LateBindViolation[],
- *   shorthandAuditSites: Array<{ stubName: string, line: number, safe: boolean }>,
+ *   shorthandAuditSites: Array<{ stubName: string, callee: string | null, line: number, safe: boolean }>,
  * }}
  */
 export function analyzeLateBoundStubs(source, filename = "snippet.js") {
@@ -121,12 +146,15 @@ export function analyzeLateBoundStubs(source, filename = "snippet.js") {
   const lineOf = computeLineIndex(source);
 
   let nextScopeId = 1;
-  /** @type {Map<object, { id: number, parent: any, node: any, bindings: Map<string, { kind: string, stub?: StubBinding }> }>} */
+  /** @type {Map<object, { id: number, parent: any, node: any, bindings: Map<string, { kind: string, stub?: StubBinding, fnNode?: any }> }>} */
   const nodeToScope = new Map();
+  /** @type {Map<number, any>} */
+  const scopeById = new Map();
 
   function makeScope(node, parent) {
     const scope = { id: nextScopeId++, parent, node, bindings: new Map() };
     nodeToScope.set(node, scope);
+    scopeById.set(scope.id, scope);
     return scope;
   }
 
@@ -150,13 +178,14 @@ export function analyzeLateBoundStubs(source, filename = "snippet.js") {
   /** @type {StubBinding[]} */
   const stubs = [];
 
-  // Pass 1: Build lexical scope tree & register all bindings (including `let` function stubs).
+  // Pass 1: Build lexical scope tree & register all bindings (including `let` function stubs
+  // and function-valued bindings so early helper calls can be traced).
   function buildScopes(node, scope) {
     if (!node || typeof node !== "object") return;
     let activeScope = scope;
 
     if (node.type === "FunctionDeclaration" && node.id?.type === "Identifier") {
-      scope.bindings.set(node.id.name, { kind: "function" });
+      scope.bindings.set(node.id.name, { kind: "function", fnNode: node });
     } else if (node.type === "ClassDeclaration" && node.id?.type === "Identifier") {
       scope.bindings.set(node.id.name, { kind: "class" });
     } else if (node.type === "ImportDeclaration") {
@@ -173,7 +202,7 @@ export function analyzeLateBoundStubs(source, filename = "snippet.js") {
 
     if (isFunctionNode(node)) {
       if (node.type === "FunctionExpression" && node.id?.type === "Identifier") {
-        activeScope.bindings.set(node.id.name, { kind: "function" });
+        activeScope.bindings.set(node.id.name, { kind: "function", fnNode: node });
       }
       for (const param of node.params ?? []) {
         for (const id of collectPatternIdentifiers(param)) {
@@ -187,12 +216,10 @@ export function analyzeLateBoundStubs(source, filename = "snippet.js") {
     } else if (node.type === "VariableDeclaration") {
       const targetScope = node.kind === "var" ? nearestFunctionScope(activeScope) : activeScope;
       for (const decl of node.declarations ?? []) {
-        if (
-          node.kind === "let" &&
-          decl.id?.type === "Identifier" &&
+        const initIsFn =
           decl.init &&
-          (decl.init.type === "ArrowFunctionExpression" || decl.init.type === "FunctionExpression")
-        ) {
+          (decl.init.type === "ArrowFunctionExpression" || decl.init.type === "FunctionExpression");
+        if (node.kind === "let" && decl.id?.type === "Identifier" && initIsFn) {
           /** @type {StubBinding} */
           const stub = {
             name: decl.id.name,
@@ -202,7 +229,9 @@ export function analyzeLateBoundStubs(source, filename = "snippet.js") {
             reassignments: [],
           };
           stubs.push(stub);
-          targetScope.bindings.set(decl.id.name, { kind: "let-stub", stub });
+          targetScope.bindings.set(decl.id.name, { kind: "let-stub", stub, fnNode: decl.init });
+        } else if (decl.id?.type === "Identifier" && initIsFn) {
+          targetScope.bindings.set(decl.id.name, { kind: node.kind, fnNode: decl.init });
         } else {
           for (const id of collectPatternIdentifiers(decl.id)) {
             if (!targetScope.bindings.has(id.name)) {
@@ -229,28 +258,63 @@ export function analyzeLateBoundStubs(source, filename = "snippet.js") {
   const rootScope = makeScope(program, null);
   buildScopes(program, rootScope);
 
-  // Pass 2: Collect all reassignments (direct + object/array destructuring) to stub bindings.
-  function collectReassignments(node, scope, fnDepthByScopeId) {
+  // Pass 2: Collect all reassignments (direct + object/array destructuring) to stub bindings,
+  // and record synchronous function invocations (IIFEs and helper calls).
+  /** @type {Map<object, Array<{ callerFnScope: any, callPos: number }>>} */
+  const fnInvocations = new Map();
+
+  function recordInvocation(fnNode, callerFnScope, callPos) {
+    let list = fnInvocations.get(fnNode);
+    if (!list) {
+      list = [];
+      fnInvocations.set(fnNode, list);
+    }
+    list.push({ callerFnScope, callPos });
+  }
+
+  function unwrapCalleeTarget(callee) {
+    if (!callee) return null;
+    if (
+      callee.type === "MemberExpression" &&
+      !callee.computed &&
+      (callee.property?.name === "call" || callee.property?.name === "apply")
+    ) {
+      return callee.object;
+    }
+    return callee;
+  }
+
+  function collectReassignmentsAndCalls(node, scope) {
     if (!node || typeof node !== "object") return;
     const activeScope = nodeToScope.get(node) ?? scope;
-    const nextFnDepth = isFunctionNode(node) ? fnDepthByScopeId + 1 : fnDepthByScopeId;
 
     if (node.type === "AssignmentExpression") {
+      const kind = node.left?.type === "Identifier" ? "direct" : "destructuring";
       for (const id of collectPatternIdentifiers(node.left)) {
         const binding = resolveBinding(activeScope, id.name);
         if (binding?.stub) {
-          // A reassignment is "deferred" if it happens inside a nested function relative
-          // to the stub's declaring function scope (e.g. an async callback or event handler).
-          const stubDeclFn = nearestFunctionScope(
-            [...nodeToScope.values()].find((s) => s.id === binding.stub.scopeId),
-          );
+          const stubDeclFn = nearestFunctionScope(scopeById.get(binding.stub.scopeId));
           const curFn = nearestFunctionScope(activeScope);
           const deferred = curFn !== stubDeclFn;
           binding.stub.reassignments.push({
             start: node.start,
             line: lineOf(node.start),
             deferred,
+            kind,
           });
+        }
+      }
+    } else if (node.type === "CallExpression") {
+      const target = unwrapCalleeTarget(node.callee);
+      const callerFnScope = nearestFunctionScope(activeScope);
+      if (isFunctionNode(target)) {
+        // IIFE: `(() => ...)()` or `(function() { ... }).call(...)`
+        recordInvocation(target, callerFnScope, node.start);
+      } else if (target?.type === "Identifier") {
+        // Direct call to a declared/const function: `boot()`
+        const binding = resolveBinding(activeScope, target.name);
+        if (binding?.fnNode && !binding.stub) {
+          recordInvocation(binding.fnNode, callerFnScope, node.start);
         }
       }
     }
@@ -260,15 +324,15 @@ export function analyzeLateBoundStubs(source, filename = "snippet.js") {
       const val = node[key];
       if (Array.isArray(val)) {
         for (const item of val) {
-          if (item && typeof item.type === "string") collectReassignments(item, activeScope, nextFnDepth);
+          if (item && typeof item.type === "string") collectReassignmentsAndCalls(item, activeScope);
         }
       } else if (val && typeof val.type === "string") {
-        collectReassignments(val, activeScope, nextFnDepth);
+        collectReassignmentsAndCalls(val, activeScope);
       }
     }
   }
 
-  collectReassignments(program, rootScope, 0);
+  collectReassignmentsAndCalls(program, rootScope);
 
   const reassignedStubs = stubs.filter((s) => s.reassignments.length > 0);
   if (reassignedStubs.length === 0) {
@@ -276,18 +340,44 @@ export function analyzeLateBoundStubs(source, filename = "snippet.js") {
   }
 
   /**
+   * Returns the earliest source offset in `targetFnScope` at which `fnScope` can synchronously
+   * execute via direct IIFE or helper-function invocation, or `Infinity` if it is only deferred.
+   */
+  function earliestExecPosIn(fnScope, targetFnScope, visited = new Set()) {
+    if (!fnScope || visited.has(fnScope)) return Infinity;
+    visited.add(fnScope);
+
+    const calls = fnInvocations.get(fnScope.node);
+    if (!calls || calls.length === 0) return Infinity;
+
+    let earliest = Infinity;
+    for (const { callerFnScope, callPos } of calls) {
+      if (callerFnScope === targetFnScope) {
+        if (callPos < earliest) earliest = callPos;
+      } else {
+        const parentPos = earliestExecPosIn(callerFnScope, targetFnScope, visited);
+        if (parentPos < earliest) earliest = parentPos;
+      }
+    }
+    return earliest;
+  }
+
+  /**
    * Returns true if a by-value read of `stub` at `refPos` inside `refScope` can execute
-   * before `stub` finishes its reassignments.
+   * before `stub` finishes its reassignments — including inside IIFEs and helper functions
+   * invoked before the reassignment.
    */
   function canBeStaleAt(stub, refPos, refScope) {
-    const stubScope = [...nodeToScope.values()].find((s) => s.id === stub.scopeId);
-    const stubDeclFn = nearestFunctionScope(stubScope);
+    const stubDeclFn = nearestFunctionScope(scopeById.get(stub.scopeId));
     const curFn = nearestFunctionScope(refScope);
 
     for (const r of stub.reassignments) {
       if (r.deferred) return true;
-      // Same function body: any read before the reassignment position captures the stale stub.
-      if (curFn === stubDeclFn && refPos < r.start) return true;
+      if (curFn === stubDeclFn) {
+        if (refPos < r.start) return true;
+      } else if (earliestExecPosIn(curFn, stubDeclFn) < r.start) {
+        return true;
+      }
     }
     return false;
   }
@@ -295,10 +385,8 @@ export function analyzeLateBoundStubs(source, filename = "snippet.js") {
   // Pass 3: Track aliases (const/let/var alias = stub before reassignment) and audit value captures.
   /** @type {LateBindViolation[]} */
   const violations = [];
-  /** @type {Array<{ stubName: string, line: number, safe: boolean }>} */
+  /** @type {Array<{ stubName: string, callee: string | null, line: number, safe: boolean }>} */
   const shorthandAuditSites = [];
-  /** @type {Map<string, { scopeId: number, stub: StubBinding, aliasLine: number }>} */
-  const staleAliases = new Map();
 
   function isNonValueIdentifier(node, parent, parentKey) {
     if (!parent) return false;
@@ -346,11 +434,6 @@ export function analyzeLateBoundStubs(source, filename = "snippet.js") {
       if (targetBinding?.stub && targetBinding.stub.reassignments.length > 0) {
         if (canBeStaleAt(targetBinding.stub, node.init.start, activeScope)) {
           const line = lineOf(node.start);
-          staleAliases.set(`${activeScope.id}:${node.id.name}`, {
-            scopeId: activeScope.id,
-            stub: targetBinding.stub,
-            aliasLine: line,
-          });
           violations.push({
             stubName: targetBinding.stub.name,
             kind: "alias",
@@ -387,7 +470,12 @@ export function analyzeLateBoundStubs(source, filename = "snippet.js") {
           const isShorthand = parent?.type === "Property" && parent.shorthand && parentKey === "value";
 
           if (isShorthand) {
-            shorthandAuditSites.push({ stubName: stub.name, line, safe: !stale });
+            shorthandAuditSites.push({
+              stubName: stub.name,
+              callee: enclosingCallCallee(ancestors),
+              line,
+              safe: !stale,
+            });
           }
 
           // Skip VariableDeclarator.init (already reported as "alias" above).
@@ -411,7 +499,7 @@ export function analyzeLateBoundStubs(source, filename = "snippet.js") {
 
     for (const key of Object.keys(node)) {
       if (key === "type" || key === "start" || key === "end") continue;
-      // For shorthand `{ foo }`, oxc-parser has both `key: Identifier(foo)` and `value: Identifier(foo)`.
+      // For shorthand `{ foo }`, ESTree has both `key: Identifier(foo)` and `value: Identifier(foo)`.
       // Visit `value` only so we don't double-report.
       if (node.type === "Property" && node.shorthand && key === "key") continue;
       const val = node[key];
@@ -437,13 +525,14 @@ export function analyzeLateBoundStubs(source, filename = "snippet.js") {
 }
 
 describe("LATE-BIND-1: syntax-aware late-bound stub analyzer", () => {
-  it("accepts wrapped consumers before direct and destructuring reassignments", () => {
+  it("accepts wrapped consumers and deferred callbacks before direct and destructuring reassignments", () => {
     const code = `
       function boot() {
         let refresh = () => {};
         let getCart = () => null;
         initMenu({ refresh: () => refresh() });
         initHud({ getLocalCart: () => getCart() });
+        onUserClick(() => initLate({ getCart }));
         ({ refresh } = createStats());
         getCart = createCart().getCart;
         // Post-reassignment shorthand and property pass are safe once final binding is set.
@@ -501,6 +590,46 @@ describe("LATE-BIND-1: syntax-aware late-bound stub analyzer", () => {
     expect(res.violations.map((v) => v.kind).sort()).toEqual(["alias", "argument"]);
   });
 
+  it("flags stale capture inside an IIFE executed before reassignment", () => {
+    const code = `
+      let fn = () => null;
+      (() => init({ fn }))();
+      fn = real;
+    `;
+    const res = analyzeLateBoundStubs(code);
+    expect(res.violations).toHaveLength(1);
+    expect(res.violations[0]).toMatchObject({
+      stubName: "fn",
+      kind: "shorthand",
+    });
+  });
+
+  it("flags stale capture inside a helper function invoked before reassignment", () => {
+    const code = `
+      let fn = () => null;
+      function boot() { init({ fn }); }
+      boot();
+      fn = real;
+    `;
+    const res = analyzeLateBoundStubs(code);
+    expect(res.violations).toHaveLength(1);
+    expect(res.violations[0]).toMatchObject({
+      stubName: "fn",
+      kind: "shorthand",
+    });
+  });
+
+  it("allows a helper function that is only invoked after reassignment", () => {
+    const code = `
+      let fn = () => null;
+      function boot() { init({ fn }); }
+      fn = real;
+      boot();
+    `;
+    const res = analyzeLateBoundStubs(code);
+    expect(res.violations).toEqual([]);
+  });
+
   it("respects lexical scope shadowing (inner const/param with same name is not flagged)", () => {
     const code = `
       function boot() {
@@ -508,6 +637,7 @@ describe("LATE-BIND-1: syntax-aware late-bound stub analyzer", () => {
         function helper(localCartForConnId) {
           return { localCartForConnId };
         }
+        helper(() => "param");
         {
           const localCartForConnId = () => "shadow";
           initInner({ getLocalCart: localCartForConnId });
@@ -549,16 +679,22 @@ describe("LATE-BIND-1: repo audit (src/main.js and src/orchestration/*.js)", () 
       .map((f) => `src/orchestration/${f}`),
   ];
 
-  it("audits main.js (including destructuring reassignment at line 924) with zero violations", () => {
+  it("structurally detects destructuring reassignment of refreshMenuStats in main.js with zero violations", () => {
     const src = fs.readFileSync(path.join(REPO_ROOT, "src/main.js"), "utf8");
     const res = analyzeLateBoundStubs(src, "src/main.js");
     const refresh = res.reassignedStubs.find((s) => s.name === "refreshMenuStats");
     expect(refresh).toBeDefined();
-    expect(refresh.reassignments.some((r) => r.line === 924)).toBe(true);
+    expect(refresh.reassignments.some((r) => r.kind === "destructuring")).toBe(true);
     expect(res.violations).toEqual([]);
+
+    // Adding leading comments / blank lines must not affect structural detection.
+    const shifted = analyzeLateBoundStubs(`// padding\n\n\n${src}`, "src/main.js");
+    const shiftedRefresh = shifted.reassignedStubs.find((s) => s.name === "refreshMenuStats");
+    expect(shiftedRefresh?.reassignments.some((r) => r.kind === "destructuring")).toBe(true);
+    expect(shifted.violations).toEqual([]);
   });
 
-  it("audits gameBoot.js (including shorthand site at line 805) with zero violations", () => {
+  it("structurally audits gameBoot.js stubs and createRoundLifecycle shorthand with zero violations", () => {
     const src = fs.readFileSync(path.join(REPO_ROOT, "src/orchestration/gameBoot.js"), "utf8");
     const res = analyzeLateBoundStubs(src, "src/orchestration/gameBoot.js");
     expect(res.reassignedStubs.map((s) => s.name)).toEqual(
@@ -570,12 +706,25 @@ describe("LATE-BIND-1: repo audit (src/main.js and src/orchestration/*.js)", () 
         "setSlotsWarmupCtx",
       ]),
     );
-    expect(res.shorthandAuditSites).toContainEqual({
-      stubName: "localCartForConnId",
-      line: 805,
-      safe: true,
-    });
+    expect(res.shorthandAuditSites).toContainEqual(
+      expect.objectContaining({
+        stubName: "localCartForConnId",
+        callee: "createRoundLifecycle",
+        safe: true,
+      }),
+    );
     expect(res.violations).toEqual([]);
+
+    // Adding leading comments / blank lines must not affect structural detection.
+    const shifted = analyzeLateBoundStubs(`// padding\n\n\n${src}`, "src/orchestration/gameBoot.js");
+    expect(shifted.shorthandAuditSites).toContainEqual(
+      expect.objectContaining({
+        stubName: "localCartForConnId",
+        callee: "createRoundLifecycle",
+        safe: true,
+      }),
+    );
+    expect(shifted.violations).toEqual([]);
   });
 
   for (const relPath of targetFiles) {
