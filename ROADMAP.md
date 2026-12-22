@@ -1,11 +1,19 @@
 # Cart Clash  |  Steam 1.0
-Working roadmap · December 19, 2026 · Windows first
+Working roadmap · December 21, 2026 · Windows first
 
 **Pick your groceries. Knock your friends off the roof. Watch somebody’s entire breakfast go over the edge.**
 
 The release should deliver that joke in the first match and give players enough control over a collision to want a rematch. Keep Classic centered on the driving. Make the basket the place players express themselves.
 
 Use the [numbered work order](TASKS.md#next), [human tests](PLAYTEST.md) and [Steam art direction](docs/steam-art.md).
+
+## Chapter 1 proof
+
+**Next milestone · private Windows playtest.** Prove that four friends choose another match and that a solo player wants to follow the cast past Gary. Keep the Steam 1.0 commitments below. Pause later chapters, new modes, experimental graphics and optional systems until Wyatt reviews the results. Keep fixing issues that affect this test.
+
+1. **Finish Produce Problems.** Keep Sundial training and practice, personalized baskets, five matches across three modes, the changing Break Room, Gary, a saved reward and a reason to replay. Test rival behavior during play as well as the nine scenes. Temporary audio can stay if cues and dialogue are clear and the material is cleared for private use.
+2. **Qualify one build.** Follow the [work order](TASKS.md#chapter-1-first). Use private Friends Classic for the group test. Prove joining, driving, knockouts, spills and rematches on separate PCs. Complete the [internal checks](PLAYTEST.md#chapter-1-private-test) before inviting players. Steam publication, every arena and Friends support for every mode are separate release work.
+3. **Decide from observed play.** Run the same build with 12 newcomers in three groups of four, then individually. Use the [nine measures](PLAYTEST.md#chapter-1-private-test). A crash, lost save or blocked progression stops the affected test. Fix it and repeat. If a target misses, investigate the first failure and retest with fresh players. Review group differences and actual counts before expanding. This small trial cannot forecast sales.
 
 ## Release scope
 
@@ -26,6 +34,8 @@ Use the [numbered work order](TASKS.md#next), [human tests](PLAYTEST.md) and [St
 [Round flow and mode ownership](src/modes/README.md) · [Cup progression and rewards](src/progression/README.md)
 
 ### Current order and open work
+
+The Chapter 1 work order above takes priority. Keep these release checks for later.
 
 **PRES-028.** [Presentation checks](docs/planning/presentation-integration.md) cover Red Rock, the Break Room, Sundial, the Match 4 elevator and Gary. Keep [controller and timing review](PLAYTEST.md#h--shift-cups) open. The [end-of-round brief](docs/planning/end-of-round-presentation.md) is a proposal. Final music and voices require Wyatt’s review.
 
@@ -65,7 +75,7 @@ For each mode, check bot play, controller selection, scoring, host changes and r
 
 ### Audience tests and proposed game changes
 
-Use the [marketing trial and test criteria](docs/planning/steam-marketing.md#product-tests-before-adding-scope) during private playtests. Start with Checkout Rush and two-player rooms. These proposals leave the 1.0 commitments unchanged. Repeat weak results with fresh players before Wyatt decides what to build.
+Use the [marketing trial and test criteria](docs/planning/steam-marketing.md#product-tests-before-adding-scope) during private playtests. Run these separate trials after the Chapter 1 test. These proposals leave the 1.0 commitments unchanged. Repeat weak results with fresh players before Wyatt decides what to build.
 
 1. **Checkout Rush · MODE-02.** Show ten new viewers a Cart Rave Solo steal and checkout. Ask who lost cargo, who recovered it and when it scored. If fewer than seven can explain the play, test clearer basket counts, spill cues and a score cue at checkout. Keep the fixed checkout, half-load spill and Classic rules. Repeat with friends after the existing network checks.
 2. **Two-player rivalry.** Test ten pairs on separate PCs without coaching. Start with Classic or Blue Light. If fewer than eight pairs drive within two minutes of the invite, fix joining first. If fewer than six choose a rematch, compare the current flow with a best-of-five series, a running win count and a one-button rematch. Test optional bots separately to see whether they help small groups. Keep couch multiplayer after launch. Measure split-screen frame times and controller support before choosing a design.
@@ -75,7 +85,7 @@ Use the [marketing trial and test criteria](docs/planning/steam-marketing.md#pro
 
 ### Solo campaign
 
-**First playable milestone.** Follow the [campaign queue](TASKS.md#solo-campaign-queue) and [task checks](docs/planning/shift-cups-work.md). Play Chapter 1 from the player’s arrival through the first boss and a saved reward. Check it with Wyatt in [session H](PLAYTEST.md#h--shift-cups) before producing the other five chapters.
+**First playable milestone.** Follow the [campaign queue](TASKS.md#solo-campaign-queue) and [task checks](docs/planning/shift-cups-work.md). Play Chapter 1 from the player’s arrival through the first boss and a saved reward. Check it with Wyatt in [session H](PLAYTEST.md#h--shift-cups) and complete the private test before Wyatt decides on the other five chapters.
 
 **Full design.** Each chapter brings two recurring rivals and one local rival to three home and two away matches. Finish first or second to challenge the home boss. The six chapters cover 30 regular matches. Difficulty can change between matches. All story content and character rewards remain accessible on Part-Time, Full-Time and Overtime.
 

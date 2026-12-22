@@ -15,6 +15,39 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 **PLAYTEST-01 session closed.** See [Wyatt’s results and decisions](docs/planning/playtest-BQdKtMNs.md). Resume Chapter 1 after revisions. Check The Last Checkout in Solo and Friends. Two-PC and midrange performance checks remain open.
 
+## Chapter 1 private test
+
+**Status · not ready for invitations.** Use the [ordered blockers](TASKS.md#chapter-1-first). The December 19 comparison package `33253309 / BQdKtMNs` predates the current work. Follow the [Windows guide](docs/planning/windows-playtest.md) with a fresh manifest. Record results below under [Results](#results).
+
+### Before invitations
+
+- [ ] Record candidate commit, bundle, package date, included changes, QA and build results. Check the extracted copy on another Windows PC. Verify the correct build starts without developer tools. Check asset permissions before sharing. Obtain Wyatt’s approval for distribution.
+- [ ] Run TRAIN-01 and [Session H](#h--campaign) including the locker. Check keyboard and controller, audio, subtitles, skip, focus, reduced motion, failed qualification, retry, Gary checkpoint, win and reload. Compare a clean profile and a backup copy of an existing save. Confirm the reward persists and ordinary Solo still works.
+- [ ] Name the proposed minimum PC, GPU, driver, preset and resolution before testing. Record frame times, slowest 1%, worst stall and repeat runs in training, the five matches, Gary and a full room. Target steady 60 fps on the agreed minimum. Also check the roadmap’s 1080p midrange target. Report dips separately. An unnamed or unavailable PC leaves this open.
+- [ ] Run a private code join on separate PCs, then fill four human slots. Check the same score, knockout, winner and rematch on every client. Exercise relay, reconnect and host change separately. Require **20 consecutive matches** without a crash, stuck round, lost input, forced restart or conflicting outcome. Log the first failure and restart the count after a fix. Do not require the external groups to play 20 matches.
+- [ ] Record unresolved issues, independent reviewer, Wyatt’s build decision and test date. Use anonymous IDs A1–C4. Ask before recording or arranging follow-up. Keep a rollback copy and a contact for failures.
+
+### External session
+
+1. Use three existing friend groups of four new players on separate PCs. Give each group the same build and a room code. Say “Play together. Stop whenever you like.” Let them choose training. Give no driving hints. Log join time, first hit, first spill, help, exits and each voluntary start. Ask privately after round one whether each wants another. Count only willing players. Keep group decisions separate from individual answers.
+2. Offer each person a solo session on a fresh campaign save. Ask them to try Campaign and stop whenever they want. Log the first point of confusion, retries, finish, reward, return visit and any unprompted laugh or story comment. Ask what they would do next, then whether they want another chapter. Ask about price last.
+3. Next day, ask “Who do you remember, and what did they do?” Give no names or pictures. Keep all 12 in the denominator. Mark missing responses separately. Report first-session dropouts and assistance even if a later attempt succeeds.
+
+| Measure | Pass | Evidence |
+|---|---|---|
+| Controls | 10/12 | Steer, boost and aim a hit without human help in the first match. |
+| Immediate interest | 10/12 | Individually want another match after the first. |
+| Repeat play | 8/12 | Voluntarily play at least five Friends matches each. |
+| Learning | 9/12 | Compare an early missed maneuver with a later deliberate success, such as a lined-up boost or recovery. Record both moments. |
+| Campaign | 9/12 | Want Chapter 2 after playing Chapter 1. Report actual Gary completions separately. |
+| Character recall | 8/12 | Recall a rival by name or distinctive behavior the next day. |
+| Performance | 60 fps | Attach minimum-PC results above and record issues on each participant’s machine. |
+| Reliability | 20 consecutive matches | Attach internal run and any external incidents. |
+
+The ninth measure is purchase interest. Ask “Would you consider buying this game at $5.99?” Target **8/12**. Record reasons and keep the final price open.
+
+**Result format.** Build and date · group/player ID · hardware and settings · help and first failure · rounds and rematch choice · early/later maneuver · last campaign step and reward · next chapter · next-day recall · price answer · issue owner and retest. Summarize by group and total. Record Wyatt’s decision to expand or repeat.
+
 ## Group the next review by setup
 
 **Wave 1** — Play Night Shift Blue Light. Check the spawn, ramp descent, vents and corner hits. Challenge a bot inside the circle and check that it returns after a hit. In Produce Problems, check matches 2 and 5 and the elevator before match 4. Repeat Blue Light with a second PC and compare scores after a host change.
@@ -324,6 +357,12 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 
 ## H · Campaign
 
+**W3 internal Windows build** `7a570f43 / D-j37jCD` · `.diag-captures/w3-play/release/CartClash-win32-x64/CartClash.exe`. Use Solo → Campaign. This build excludes concurrent Gary and film edits. Record the first missing prop, unclear cue or incorrect route with match number.
+
+**CH1-W3.** Check station labels, the canopy and floor lighting from the menu and Free Drive. Check for gaps around the room in portrait. Visit the Break Room before Match 1 and after each match. Check Kevin’s outfit, Karen’s papers, the shared photo, Wayne’s cans and Kevin watching the fridge. Check Dennis before and after the disappearance. After the Gary win, hit the fridge to find the carton. In Free Drive, hop with Space or A, boost with Shift or RB and bump Karen and Wayne. Check all four stations. Park and return to check the reset. From standings, try Next Match, Break Room and a retry.
+
+**Acting and picture pass.** Watch Scenes 2–9 from Cinematics. Check that each face matches its line and that the focus blur stays subtle. Check Employee of the Month before Match 2. Watch the frame rate at 1080p on High. Repeat one scene on Low and one with reduced motion.
+
 **Where’s Dennis?** Challenge Gary after qualifying first or second. Check the opening line, empty shelf, glasses, peel transfer and clipboard crack. Check the short rematch and full Cinematics replay. Confirm the first attack waits for the countdown.
 
 **Staff Refreshments.** Start Match 5. Check Gary’s warning and Wayne carrying the tray. With sound off, check the inverted cup, Kevin looking at Dennis and the blue light. Check the short retry and the full Cinematics replay after a result.
@@ -359,7 +398,7 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
    Use only the controller to reach the schedule, locker, punch clock and locked arcade machine. Try free drive, topple the trophies and return to menu controls. Confirm awards return on reentry.
 2. Play five matches with Karen, Kevin and Wayne. Check three home matches, two trips and all three modes. Watch one trip, skip another during loading and check for black frames, repeated intros, lost input and sound cuts.
 3. Finish outside the top two. Replay one match. Check all four standings, rival reactions and the 10/7/4/1 table. Change difficulty and restart the game. Confirm no lost progress or duplicate rewards.
-4. Read Gary’s warnings with sound off and reduced flashes. Return a banana. Quit in phase 2 or 3. Continue and win. Check that the no-retry stamp stays locked. Restart at phase 1 and win in one fight. Send Gary over the edge with his own banana for the second stamp.
+4. **CH1-W5.** Fight Gary on Easy, Medium and Hard. Check that he keeps chasing, charging and throwing. Note when an exchange is unclear or a hit feels unfair. Dodge a charge, then hit him while he is winded. Hit him during a wind-up. Break one crate and stop the restock. Lure him into a vent. Check that hints wait for missed chances. Check his size and contact points in each phase. Read Gary’s warnings with sound off and reduced flashes. Return a banana. Quit in phase 2 or 3. Continue and win. Check that the no-retry stamp stays locked. Restart at phase 1 and win in one fight. Send Gary over the edge with his own banana for the second stamp.
 5. Reload. Check both stamps, the five saved results and the original Solo arena. Return to ordinary Solo. Check for four normal carts. Record confusing cues, jokes that lost their timing and any reason to skip a repeat.
 6. Check Karen’s ticket and binder, Kevin’s cans, Wayne’s scanner and Gary’s bananas, tie and gold rim. Watch their glasses during hits and falls. Check for gaps, flicker and extra frames. Review the [temporary audio](docs/planning/produce-problems-audio.md) on speakers.
 
