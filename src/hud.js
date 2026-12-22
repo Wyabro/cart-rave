@@ -1953,6 +1953,7 @@ export function init(options) {
   _lastTimeBeatSecond = null;
   _wasSuddenDeath = false;
   _boostDisplay = null;
+  _boostFillHalfPct = -1;
   _hudDirectiveId = null;
   _hudDirectiveFillTenths = -1;
   _edgeDangerQ = -1;
@@ -2924,6 +2925,31 @@ let _boostDisplay = null;
 /** Quantized (0.5%) boost-meter fill last written — skip redundant per-frame style writes. */
 let _boostFillHalfPct = -1;
 
+// Load only for desktop play. Keep the CSS meter live during loading or on failure.
+const boostReducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+let dialRequested = false;
+/** @type {Awaited<ReturnType<typeof import("./ui/boostDial.js").createBoostDial>> | null} */
+let paintDial = null;
+
+function updateBoostDial(root, state, halfPct, powered) {
+  if (powered || boostReducedMotion?.matches || settingsStore.getState().impactFlashesEnabled === false) {
+    root.querySelector(".hud-boost-rive")?.remove();
+    return;
+  }
+  if (!dialRequested && typeof WebAssembly !== "undefined" && typeof CanvasRenderingContext2D !== "undefined") {
+    dialRequested = true;
+    import("./ui/boostDial.js").then(mod => mod.createBoostDial())
+      .then(paint => { paintDial = paint; }).catch(() => {});
+  }
+  if (!paintDial) return;
+  try {
+    paintDial(root, state, halfPct, performance.now());
+  } catch {
+    root.querySelector(".hud-boost-rive")?.remove();
+    paintDial = null;
+  }
+}
+
 /**
  * Updates the local player's boost charge/cooldown meter (keyboard/gamepad HUD).
  * Reads the locally simulated cart's charge state each frame — valid on host and
@@ -3002,6 +3028,7 @@ function updateBoostWidget(roundState) {
     }
   }
   if (elements.boost.dataset.state !== state) elements.boost.dataset.state = state;
+  updateBoostDial(elements.boost, state, fillHalfPct, powered);
 }
 
 /**
