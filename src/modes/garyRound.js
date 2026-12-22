@@ -5,6 +5,7 @@ import { captureCartsPhysicsPrevPoses, resetCartTransientState } from "../entiti
 import { getCupMatch, recordGaryCheckpoint, recordGaryResult } from "../progression/shiftCups.js";
 import { isRoundTimerExpired } from "../roundClock.js";
 import { createGaryFight } from "./garyFight.js";
+import { silhouetteWarmup } from "../effects/cameraView.js";
 import { createGaryAisle } from "./garyAisle.js";
 import { createGaryDisplay } from "./garyDisplay.js";
 import { getGaryPromotionScale, getGaryPhaseScale } from "./garyVisuals.js";
@@ -57,10 +58,12 @@ export function prepareGary(cart) {
   // Dress the store at spawn, behind the loading screen. It leaves with his cart.
   const scene = cart?.mesh?.parent;
   if (!scene || aisle?.owner === cart.mesh) return;
-  const set = { ...createGaryAisle(scene), owner:cart.mesh };
+  const set = { ...createGaryAisle(scene), owner:cart.mesh }, warm = silhouetteWarmup(cart.mesh);
+  scene.add(warm.group);
   aisle?.dispose();
   aisle = set;
   cart.mesh.addEventListener("removed", () => {
+    warm.dispose();
     set.dispose();
     if (aisle === set) aisle = null;
   });
@@ -112,7 +115,7 @@ export function updateGaryRound(deps, carts, round, nowMs, durationMs) {
     fight.hullScale = getGaryPhaseScale(fight.phase);
     resize(gary, fight.phase, fight.plates, fight.hullScale);
     const scene = deps.getScene?.();
-    if (scene && gary?.mesh) display = createGaryDisplay(scene, gary);
+    if (scene && gary?.mesh) display = createGaryDisplay(scene, gary, carts[0], aisle?.wreck);
   }
 
   // A checkpoint starts at full size. Only a promotion during play grows him.
@@ -143,7 +146,8 @@ export function updateGaryRound(deps, carts, round, nowMs, durationMs) {
     deps.endRound();
     return true;
   }
-  aisle?.update(carts, nowMs, fight.reducedMotion || settingsStore.getState().steadyCamera);
+  const smashed = aisle?.update(carts, nowMs, fight.reducedMotion || settingsStore.getState().steadyCamera);
+  if (smashed === 0) deps.onGaryImpact?.({ ms:26, strength:.5 });
   display?.update(fight, carts?.[0]?.body, gary?.body, nowMs);
   return true;
 }

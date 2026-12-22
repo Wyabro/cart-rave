@@ -46,13 +46,15 @@ function arena(phase = 1, difficulty = "medium") {
 describe("Gary · live host rules", () => {
   it.each(["easy", "medium", "hard"])("needs a return and a hit, both crates and a credited banana on %s", difficulty => {
     const { fight, hero, boss, tick, until, ram, returnBanana } = arena(1,difficulty);
-    // An ordinary bump does nothing. A full-speed ram only opens him up.
-    ram(-12);
-    expect(fight.isOpen()).toBe(false);
-    ram();
-    expect(fight.isOpen()).toBe(true);
-    expect(fight.phase).toBe(1);
-    until(()=>!fight.isOpen());
+    // On his feet he shrugs off any ram, and the player bounces.
+    for (const speed of [-12,-24]) {
+      ram(speed);
+      tick(60);
+      expect(fight.isOpen()).toBe(false);
+      expect(fight.strikes).toBe(fight.level.strikes);
+    }
+    expect(fight.cues.filter(cue=>cue === "shrug")).toHaveLength(2);
+    expect(hero.body.applyImpulse).toHaveBeenCalled();
     for (let i=fight.strikes; i>0; i--) {
       expect(fight.strikes).toBe(i);
       returnBanana();
@@ -135,9 +137,10 @@ describe("Gary · live host rules", () => {
     until(()=>!fight.shots.includes(first));
     expect(hero.body.applyImpulse).not.toHaveBeenCalled();
     hero.pos.x -= 14;
-    until(()=>hero.body.applyImpulse.mock.calls.length);
-    tick(30);
-    expect(hero.body.applyImpulse).toHaveBeenCalledTimes(1);
+    fight.peels.length = 0;
+    until(()=>fight.cues.includes("splat"));
+    tick(15);
+    expect(fight.cues.filter(cue=>cue === "splat")).toHaveLength(1);
     expect(fight.plates).toBe(2);
   });
 
@@ -159,6 +162,9 @@ describe("Gary · live host rules", () => {
     expect(fight.phase).toBe(1);
     expect(fight.missedOpening).toBe(true);
     expect(fight.cues).toContain("recover");
+    // One missed chance is not a reason to spell it out.
+    expect(fight.hintLevel()).toBe(0);
+    fight.misses += 2;
     expect(fight.hintLevel()).toBe(1);
   });
 
@@ -233,16 +239,62 @@ describe("Gary · live host rules", () => {
     hero.vel.x = 14;
     tick();
     expect(fight.peels).toHaveLength(0);
-    expect(hero.body.applyImpulse).toHaveBeenCalledTimes(1);
+    expect(fight.spin.until).toBeGreaterThan(fight.time+.5);
   });
 
   it("gloats after landing a hit and pays for it", () => {
-    const { fight, hero, until, ram } = arena(1);
-    until(()=>hero.body.applyImpulse.mock.calls.length);
+    const { fight, until, ram } = arena(1);
+    until(()=>fight.move === "rush");
+    fight.ram(0);
     expect(fight.move).toBe("gloat");
     expect(fight.isOpen()).toBe(true);
     ram(-12);
     expect(fight.strikes).toBe(2);
+  });
+
+  it("spins the player out on a banana, holds the slide and follows it with a charge", () => {
+    const { fight, hero, until, tick } = arena(1);
+    hero.body.angvel = () => ({ x:0, y:4, z:0 });
+    hero.body.setAngvel = vi.fn();
+    until(()=>fight.cues.includes("splat"));
+    expect(fight.spin.until).toBeGreaterThan(fight.time);
+    hero.pos.y = .38;
+    tick();
+    expect(hero.body.setAngvel).toHaveBeenCalledWith({ x:0, y:0, z:0 }, true);
+    expect(fight.volley).toBeNull();
+    until(()=>fight.move === "wind" || fight.volley);
+    expect(fight.move).toBe("wind");
+    // He starts winding up during the spin but cannot arrive before it ends.
+    expect(fight.moveUntil).toBeGreaterThan(fight.spin.until);
+    until(()=>fight.time > fight.spin.until);
+    hero.body.setAngvel.mockClear();
+    tick();
+    expect(hero.body.setAngvel).not.toHaveBeenCalled();
+  });
+
+  it.each(["easy","medium","hard"])("always leaves time to recover before the follow-up charge on %s", difficulty => {
+    for (const phase of [1,2,3]) {
+      const { fight, until } = arena(phase, difficulty);
+      until(()=>fight.spin.until > 0);
+      const { until:over } = fight.spin;
+      until(()=>fight.move === "rush" || fight.time > over);
+      expect(fight.time).toBeGreaterThan(over);
+    }
+  });
+
+  it("drops what he is holding when he is rammed mid-throw", () => {
+    const { fight, hero, until, ram } = arena(2);
+    until(()=>fight.volley);
+    hero.pos.z = -5;
+    ram();
+    expect(fight.peels).toHaveLength(2);
+  });
+
+  it("litters behind him while he is being chased", () => {
+    const { fight, hero, boss, until } = arena(2);
+    boss.vel.z = 12;
+    until(()=>{ hero.pos.z = -3; if (fight.move === "chase") fight.ram(0); return fight.cues.includes("litter"); });
+    expect(fight.peels.length).toBeGreaterThan(0);
   });
 
   it("answers a returned banana with a charge", () => {

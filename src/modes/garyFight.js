@@ -7,23 +7,23 @@ import { yawFromQuaternion, wrapAngleRad } from "../physics/cartHeading.js";
 
 const tuning = {
   easy: {
-    strikes: 2, opening: 3.2, tell: 1.05, speed: 18, volley: 2, lead: .35, rest: 1.6, shove: 6,
+    strikes: 2, opening: 3.2, tell: 1.05, speed: 18, volley: 2, lead: .35, rest: 1.6, shove: 7,
     cruise: 18, wind: 1.15, homing: 0, slam: 6, winded: 2.4, charges: 1, crowd: 2.6, flight: .03,
-    vents: 1, vent: 2, radius: 4.5, repair: 3.6,
+    vents: 1, vent: 2, radius: 4.5, repair: 3.6, spin: .6, slick: 2.4,
   },
   medium: {
-    strikes: 3, opening: 2.7, tell: .85, speed: 23, volley: 3, lead: .6, rest: 1.2, shove: 6.5,
+    strikes: 3, opening: 2.7, tell: .85, speed: 23, volley: 3, lead: .78, rest: 1, shove: 8.5,
     cruise: 21.5, wind: .9, homing: .25, slam: 6.5, winded: 1.9, charges: 2, crowd: 1.9, flight: .06,
-    vents: 2, vent: 1.7, radius: 5, repair: 3,
+    vents: 2, vent: 1.7, radius: 5, repair: 3, spin: .8, slick: 1.3,
   },
   hard: {
     strikes: 3, opening: 2, tell: .62, speed: 28, volley: 3, lead: .9, rest: .75, shove: 12,
     cruise: 23.5, wind: .7, homing: .7, slam: 12, winded: 1.35, charges: 3, crowd: 1.1, flight: .1,
-    vents: 3, vent: 1.4, radius: 5.6, repair: 2.4,
+    vents: 3, vent: 1.4, radius: 5.6, repair: 2.4, spin: .85, slick: .8,
   },
 };
 // How often he would rather drive at you than throw, before temper and range.
-const nerve = { 1:.3, 2:.35, 3:.55 };
+const nerve = { 1:.2, 2:.25, 3:.45 };
 const MIN_RETURN_SPEED = 6;
 const SOLID_HIT = 7; // closing speed. Leaning on the bumper does not count.
 const CRATE_HIT = 17; // a proper run-up, a boost or meeting him head-on
@@ -31,9 +31,10 @@ const SHOT_RADIUS = 1.92;
 const RETURN_SPEED = 42;
 const REACH = 80;
 const FAN = .22; // radians between bananas in one throw
-const PEELS = 5; // on the floor at once
-const PEEL_LIFE = 16;
-const PEEL_RADIUS = 1.5;
+export const PEELS = 8; // on the floor at once
+export const PEEL_LIFE = 30;
+const PEEL_RADIUS = 1.7;
+const WHIRL = 1.05; // seconds Gary spins when something trips him
 
 // The Storerooms floor. Gary is wider than the ordinary bots, so his path
 // stays farther from the four shafts, the rim and the filing cabinets.
@@ -111,6 +112,8 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     // Driving: chase, wind, rush, winded, gloat, peel, repair
     move: "chase", moveUntil: 0, rushDir: null, repair: 0,
     // Results of the last exchange
+    // One rule for both carts: a banana or a peel spins you out.
+    spin: { from:0, until:0, side:1 }, whirl: { from:0, until:0, side:1 },
     stunUntil: 0, stunSource: "", openUntil: 0, lastHit: "", creditUntil: 0,
     lastPlateBreakSide: "", lastPlateBreakAt: -1, lastPlateHitAt: -1,
     // Presentation. The display drains cues and compares the impact number.
@@ -126,6 +129,8 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
   let slowRate = 0, slowUntil = 0, contactReady = 0, route = null, routeUntil = 0;
   let halted = false, outburst = 0;
   let grudge = false, gloatReady = 0, encore = false, praised = false;
+  let punish = false, spinReady = 0, tripReady = 0, litterReady = 0, shrugs = 0, shrugReady = 0, learned = false;
+  const slide = { x:0, z:0 };
   const pedal = { turn:0 };
   const depot = { x:0, z:0 };
 
@@ -185,6 +190,49 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     attackAt = Math.max(attackAt, state.stunUntil + .45);
   }
 
+  // The player's cart spins out. It keeps sliding the way it was going and
+  // ignores the wheel, so where you were heading matters.
+  function spinOut(p, hero, seconds) {
+    if (state.time < spinReady) return;
+    const v = hero.linvel();
+    slide.x = v.x;
+    slide.z = v.z;
+    state.spin.from = state.time;
+    state.spin.until = state.time + seconds;
+    state.spin.side = whim(p, volleyId) > .5 ? 1 : -1;
+    spinReady = state.spin.until + .7;
+    carts[0].ramBoostActiveUntilMs = 0;
+    // Gary sees it too, and comes for you.
+    punish = true;
+    encore = false;
+    // The charge itself waits until you can steer again.
+    if (!state.volley) attackAt = Math.max(state.time + .2, state.spin.until + .25 - level.wind*(state.phase === 3 ? .8 : 1));
+  }
+
+  function skid(p, hero, dt) {
+    if (state.time >= state.spin.until) return;
+    // A ram takes over from the slide. So does leaving the floor.
+    if (carts[0].pendingRam || p.y > 1.6 || p.y < -.2) {
+      state.spin.until = state.time;
+      return;
+    }
+    // Learning the rule should not cost the fight. Later on, mind the shafts.
+    const v = hero.linvel(), mass = hero.mass();
+    const lucky = (state.phase === 1 || level === tuning.easy) && nearShaft({ x:p.x+slide.x*.3, z:p.z+slide.z*.3 }, 6.8);
+    const keep = Math.exp(-(lucky ? 9 : level.slick)*dt);
+    slide.x *= keep;
+    slide.z *= keep;
+    hero.applyImpulse({ x:(slide.x-v.x)*mass*.6, y:0, z:(slide.z-v.z)*mass*.6 }, true);
+    const spin = hero.angvel?.();
+    if (spin) hero.setAngvel({ x:spin.x, y:0, z:spin.z }, true);
+  }
+
+  function whirl(p) {
+    state.whirl.from = state.time;
+    state.whirl.until = state.time + WHIRL;
+    state.whirl.side = whim(p, attacks) > .5 ? 1 : -1;
+  }
+
   // Dazed, out of breath after a charge that found nothing, or busy gloating.
   function isOpen() {
     return state.time < state.openUntil || state.move === "winded" || state.move === "gloat";
@@ -196,7 +244,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
   // 0 shows only the job title. Nudge after missed chances, then explain.
   function hintLevel() {
     const waiting = state.time - state.progressAt;
-    return waiting > 26 || state.misses >= 5 ? 2 : waiting > 13 || state.misses >= 2 ? 1 : 0;
+    return waiting > 45 || state.misses >= 8 ? 2 : waiting > 26 || state.misses >= 4 ? 1 : 0;
   }
 
   function progress() {
@@ -238,14 +286,21 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     if (victim !== 1) return;
     const solid = closing >= SOLID_HIT;
     const open = isOpen();
-    if (solid && state.volley) {
-      // Hit him mid wind-up and the throw is gone.
+    if (solid && state.volley && !state.volley.sure) {
+      // Hit him mid wind-up and the throw is gone. Lean on him for too long
+      // and he stops caring.
       state.volley = null;
       attackAt = state.time + .7;
       cue("fumble");
+      // He drops what he was holding. Now it is on the floor for both of you.
+      const b = carts[1].body.translation(), a = carts[0].body.translation();
+      const n = distance(a,b) || 1, x = (b.z-a.z)/n*4.2, z = (a.x-b.x)/n*4.2;
+      tripReady = Math.max(tripReady, state.time + 2.5);
+      drop({ x:b.x+x, z:b.z+z });
+      if (state.phase > 1) drop({ x:b.x-x, z:b.z-z });
     }
     // His armor and size soak up a hit until something staggers him.
-    capRam(carts[1], !solid ? 8 : state.phase < 3 ? 20 : open ? 70 : 24);
+    capRam(carts[1], !solid ? 8 : state.phase === 1 && !open ? 5 : state.phase < 3 ? 20 : open ? 70 : 24);
     if (state.move !== "rush" && state.move !== "wind" && state.move !== "repair") contact = true;
     hit("ram", solid);
   }
@@ -256,18 +311,21 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     if (state.phase === 1) {
       if (source === "banana") {
         state.openUntil = state.time + level.opening;
+        whirl(carts[1].body.translation());
         stun(level.opening, "banana");
         if (!praised) say("That was organic.");
         praised = true;
         cue("dazed");
         impact(0, .7);
-      } else if (closing >= CRATE_HIT && !isOpen() && state.time >= staggerReady) {
-        // A full-speed ram rattles him. It opens the door, not the score.
-        staggerReady = state.time + 5;
-        state.openUntil = state.time + 1.5;
-        stun(1.5, "ram");
-        cue("dazed");
-        impact(0, .7);
+      } else if (solid && !isOpen()) {
+        // On his feet he does not budge, and you bounce off. Trip him first.
+        if (state.time < shrugReady) return;
+        shrugReady = state.time + .8;
+        const a = carts[0].body.translation(), b = carts[1].body.translation();
+        launch(carts[0].body, a.x-b.x, a.z-b.z, gentle(a, a.x-b.x, a.z-b.z, 7), 1);
+        if (++shrugs === 2) say("Please take a number.");
+        cue("shrug");
+        impact(0, .4);
       } else if (solid && isOpen()) {
         // A dodged charge leaves him as exposed as a returned banana.
         state.openUntil = 0;
@@ -285,7 +343,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     }
     if (state.phase === 2) {
       if (state.time < plateReady) return;
-      if (source === "ram" && (!solid || closing < CRATE_HIT)) {
+      if (source === "ram" && (!solid || (closing < CRATE_HIT && !isOpen()))) {
         // The crate holds. Flash it so the player knows it took the blow.
         if (solid) {
           state.lastPlateHitAt = state.time;
@@ -303,6 +361,8 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
       impact(30, .8);
       if (!state.plates) advance();
       else {
+        state.openUntil = 0;
+        if (source === "banana") whirl(carts[1].body.translation());
         stun(.9, source);
         say("Those were stacked by hand!");
       }
@@ -311,6 +371,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     if (!creditGaryHit(state, source, solid, 4)) return;
     if (source === "banana") {
       state.openUntil = state.time + 1.5;
+      whirl(carts[1].body.translation());
       stun(1.5, "banana");
       cue("dazed");
       impact(0, 1);
@@ -328,17 +389,25 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     return level.volley === 2 ? [0, attackTurn%2 ? FAN : -FAN] : [-FAN, 0, FAN];
   }
 
+  // He throws where you are until you have seen a few. Then where you will be.
+  function ahead(v) {
+    if (state.phase > 1) return v;
+    return learned || volleyId > 2 ? { x:v.x*.7, z:v.z*.7 } : null;
+  }
+
   function windUp(p, g, v) {
     const t = state.volley;
     if (!t) return;
-    aimGaryThrow(state.volley, p, g, level, state.phase === 1 ? null : v);
+    aimGaryThrow(state.volley, p, g, level, ahead(v));
     t.left = Math.max(0, t.left - state.dt);
     if (t.left > 0) return;
     volleyId++;
+    // The first few float over. Driving at him is enough to send one back.
+    const pace = level.speed * (state.phase === 1 && !learned && volleyId <= 3 ? .72 : 1);
     for (const a of t.fan) {
       const c = Math.cos(a), s = Math.sin(a);
       const vx = t.vx*c - t.vz*s, vz = t.vx*s + t.vz*c;
-      state.shots.push({ x:g.x+vx*1.5, z:g.z+vz*1.5, vx, vz, speed:level.speed, range:t.reach+6, age:0, returned:false, volley:volleyId });
+      state.shots.push({ x:g.x+vx*1.5, z:g.z+vz*1.5, vx, vz, pace, speed:pace, range:t.reach+6, age:0, returned:false, volley:volleyId });
     }
     state.volley = null;
     cue("launch");
@@ -350,38 +419,52 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
 
   // A banana that misses stays on the floor, and it does not take sides.
   function drop(s) {
-    if (nearShaft(s, 5.2) || Math.max(Math.abs(s.x),Math.abs(s.z)) > 35 || Math.hypot(s.x,s.z) < 4.5) return;
+    if (nearShaft(s, 6.4) || Math.max(Math.abs(s.x),Math.abs(s.z)) > 35 || Math.hypot(s.x,s.z) < 4.5) return;
     if (state.peels.length >= PEELS) state.peels.shift();
     state.peels.push({ x:s.x, z:s.z, at:state.time });
   }
 
   function slip(p, g, v, hero, boss) {
+    const bv = boss.linvel();
     for (const o of [...state.peels]) {
       const age = state.time - o.at;
       let used = age > PEEL_LIFE;
       if (!used && age > .4) {
-        const bv = boss.linvel();
-        if (p.y < 1.2 && distance(o,p) < PEEL_RADIUS && Math.hypot(v.x,v.z) > 6) {
-          // Skid sideways. Turn into it and you keep most of your speed.
-          const side = whim(p, o.at) > .5 ? 1 : -1;
-          launch(hero, v.z*side, -v.x*side, gentle(p, v.z*side, -v.x*side, 6), .8);
+        if (p.y < 1.2 && distance(o,p) < PEEL_RADIUS && Math.hypot(v.x,v.z) > 6 && state.time >= spinReady) {
+          spinOut(p, hero, level.spin * 1.15);
+          state.misses++;
           cue("slip");
+          impact(0, .8);
           used = true;
-        } else if (g.y < 1.4 && distance(o,g) < PEEL_RADIUS+.7 && Math.hypot(bv.x,bv.z) > 6) {
+        } else if (g.y < 1.4 && distance(o,g) < PEEL_RADIUS+.7 && Math.hypot(bv.x,bv.z) > 9
+          && (state.move === "rush" || state.time >= tripReady)) {
+          // He steers around them when he is thinking. He is not always thinking.
           used = true;
+          tripReady = state.time + 5;
+          state.openUntil = state.time + (state.move === "rush" ? level.opening : level.winded);
+          stun(state.openUntil - state.time, "peel");
+          whirl(p);
+          brakeFor(.7, 2.2);
+          launch(boss, bv.z, -bv.x, gentle(g, bv.z, -bv.x, 5), 1.6);
           cue("slip");
-          // He watches the floor when he is driving. He does not when he charges.
-          if (state.move === "rush") {
-            state.openUntil = state.time + level.opening;
-            stun(level.opening, "peel");
-            brakeFor(.7, 2.2);
-            launch(boss, bv.z, -bv.x, gentle(g, bv.z, -bv.x, 5), 1.6);
-            cue("dazed");
-          }
+          cue("dazed");
         }
       }
       if (used) state.peels.splice(state.peels.indexOf(o), 1);
     }
+  }
+
+  // Swing wide of a peel in the way.
+  function sidestep(g, target, boss) {
+    const v = boss.linvel(), n = Math.hypot(v.x,v.z);
+    if (n < 4) return target;
+    for (const o of state.peels) {
+      const x = o.x-g.x, z = o.z-g.z, ahead = (x*v.x + z*v.z)/n, side = (x*v.z - z*v.x)/n;
+      if (ahead < 0 || ahead > 11 || Math.abs(side) > 3.4) continue;
+      const turn = side > 0 ? -5.5 : 5.5;
+      return { x:o.x + v.z/n*turn, z:o.z - v.x/n*turn };
+    }
+    return target;
   }
 
   function fly(p, g, dt, hero, boss) {
@@ -396,7 +479,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
           s.vz = (g.z-s.z)/d;
         }
       }
-      s.speed = s.returned ? RETURN_SPEED : level.speed;
+      s.speed = s.returned ? RETURN_SPEED : s.pace;
       const travel = dt * s.speed;
       s.x += s.vx * travel;
       s.z += s.vz * travel;
@@ -409,20 +492,22 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
       } else if (!s.returned && p.y < 2.1 && distance(s,p) <= SHOT_RADIUS) {
         const v = hero.linvel();
         // Give him some room. Nobody reads a banana from bumper distance.
-        if (s.age > level.flight && -(v.x*s.vx + v.z*s.vz) >= MIN_RETURN_SPEED) {
+        if (s.age > level.flight && state.time >= state.spin.until && -(v.x*s.vx + v.z*s.vz) >= MIN_RETURN_SPEED) {
           s.returned = true;
           s.range = REACH;
           cue("return");
-          impact(0, .5);
+          learned = true;
+          impact(45, .75);
           continue;
         }
         // One volley can only land once, however tightly it is grouped.
         if (shotHitVolley !== s.volley) {
           shotHitVolley = s.volley;
-          launch(hero, s.vx, s.vz, gentle(p, s.vx, s.vz, level.shove * soft()), 2.6);
+          launch(hero, s.vx, s.vz, gentle(p, s.vx, s.vz, level.shove * soft()), 1.2);
+          spinOut(p, hero, level.spin);
           state.misses++;
-          cue("hit");
-          gloat();
+          cue("splat");
+          impact(50, 1);
         }
         done = true;
       } else if (s.returned && distance(s,g) < 2.3) {
@@ -467,6 +552,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
       if (distance(o,g) < level.radius && g.y < 1.6 && !isOpen()) {
         brakeFor(.35, 6);
         state.openUntil = state.time + level.winded;
+        whirl(p);
         stun(level.winded, "vent");
         cue("dazed");
       }
@@ -482,9 +568,9 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     const d = distance(p,g);
     // Answer what the player is doing. Angry or bored of throwing, he drives.
     // Far away or on the run, he throws. The third in a row is always a change.
-    let urge = nerve[state.phase] + (grudge ? .6 : 0) + (d < 14 ? .15 : d > 22 ? -.25 : 0);
+    let urge = nerve[state.phase] + (grudge ? .6 : 0) + (d < 14 ? .08 : d > 22 ? -.25 : 0);
     if (Math.abs(attackTurn) >= 2) urge = attackTurn > 0 ? 1 : 0;
-    const wanted = !encore && whim(p, attacks) < urge ? "rush" : "throw";
+    const wanted = punish || (!encore && whim(p, attacks) < urge) ? "rush" : "throw";
     if (state.phase === 2 && state.plates === 1 && !repaired && state.time - state.lastPlateBreakAt > 5) {
       // One repair per fight. It costs him the initiative either way.
       repaired = true;
@@ -501,7 +587,12 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     const near = crowded > level.crowd ? 0 : 8;
     if (wanted === "throw" && d > near && d < 36 && !cabinetsBlock(g,p,3.9)) {
       state.volley = { x:g.x, z:g.z, vx:0, vz:0, left:level.tell, reach:5, fan:fan() };
-      aimGaryThrow(state.volley, p, g, level, state.phase === 1 ? null : v);
+      aimGaryThrow(state.volley, p, g, level, ahead(v));
+      state.volley.sure = near === 0;
+      if (state.volley.sure) {
+        state.volley.left *= .7;
+        crowded = 0;
+      }
       if (encore) state.volley.left *= .6;
       state.volley.tell = state.volley.left;
       cue("aim");
@@ -510,7 +601,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     } else if (wanted === "rush" && d > 5 && d < 28 && pathClear(g,p)) {
       if (state.phase === 3) chain = level.charges;
       startRush();
-      grudge = false;
+      grudge = punish = false;
       attacks++;
       attackTurn = Math.min(0, attackTurn) - 1;
     } else if (wanted === "throw" && d <= near) {
@@ -519,7 +610,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     } else if (state.time > attackAt + 1.4) {
       // No clean line for that. Try the other thing.
       attackTurn = wanted === "rush" ? -2 : 2;
-      encore = false;
+      encore = punish = false;
     }
   }
 
@@ -716,6 +807,13 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     let target = goal;
     if (state.move === "peel") {
       if (state.time >= state.moveUntil) move("chase", 0);
+      const bv = boss.linvel(), speed = Math.hypot(bv.x,bv.z);
+      if (state.phase > 1 && speed > 8 && d < 18 && state.time >= litterReady) {
+        // Chase him and he leaves something behind for you.
+        litterReady = state.time + (state.phase === 3 ? 3.5 : 5);
+        drop({ x:g.x-bv.x/speed*3.4, z:g.z-bv.z/speed*3.4 });
+        cue("litter");
+      }
       // Loop out through the open middle of the store and come back around.
       const n = d || 1;
       target = { x:clamp(g.x+(g.x-p.x)/n*12,-12,12), z:clamp(g.z+(g.z-p.z)/n*12,-26,26) };
@@ -724,7 +822,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
       const side = Math.sign((g.x-p.x)*v.z - (g.z-p.z)*v.x) || 1;
       target = { x:p.x + (g.z-p.z)/(d||1)*9*side, z:p.z - (g.x-p.x)/(d||1)*9*side };
     }
-    const danger = throttle(g, boss, steer(g,target,boss), level.cruise, dt);
+    const danger = throttle(g, boss, steer(g,sidestep(g,target,boss),boss), level.cruise, dt);
     const bv = boss.linvel();
     stuckFor = axis.forward > 0 && !danger && Math.hypot(bv.x,bv.z) < 1.5 ? stuckFor+dt : 0;
     if (stuckFor > .7) {
@@ -739,7 +837,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     state.shots.length = 0;
     state.peels.length = 0;
     state.openUntil = 0;
-    encore = false;
+    encore = punish = false;
     tippedFor = 0;
     contact = false;
     route = null;
@@ -800,6 +898,7 @@ export function createGaryFight(phase = 1, difficulty = "medium") {
     windUp(p, g, v);
     fly(p, g, dt, hero, boss);
     slip(p, g, v, hero, boss);
+    skid(p, hero, dt);
     if (state.time >= state.stunUntil) chooseAttack(p, g, v);
     drive(p, g, v, boss, dt);
   }

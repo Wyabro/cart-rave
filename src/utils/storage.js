@@ -44,6 +44,7 @@ export const STORAGE_KEYS = {
   /** Impact frame flash preference ("on"/"off", FEEL-IMPACT-1). */
   impactFlashes: "cartRaveImpactFlashes",
   steadyCamera: "cartRaveSteadyCamera",
+  fightHints: "cartRaveFightHints",
   turnSensitivity: "cartRaveTurnSensitivity",
   slowTurning: "cartRaveSlowTurning",
   /** Legacy boolean quality flag — read once for migration to qualityTier. */

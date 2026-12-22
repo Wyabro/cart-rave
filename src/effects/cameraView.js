@@ -11,14 +11,36 @@ const copies = new WeakMap();
 /** @type {THREE.MeshBasicMaterial[]} */
 const finishes = [];
 
+const finishFor = () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
+
+/**
+ * The see-through finish needs its own shaders, one for plain parts and one for
+ * the animated face. Without these, the first cart to block the view compiles
+ * both in a live frame. Add the group behind a loading screen and keep it.
+ */
+export function silhouetteWarmup(root) {
+  const group = new THREE.Group(), finish = finishFor();
+  group.name = "silhouetteWarmup";
+  group.scale.setScalar(.001);
+  const kinds = new Set();
+  root.traverse(node => {
+    if (!node.isMesh || node.isInstancedMesh || node.userData.isThemedBasket) return;
+    const morphs = node.geometry?.morphAttributes?.position?.length ?? 0;
+    if (kinds.has(morphs)) return;
+    kinds.add(morphs);
+    const anchor = new THREE.Mesh(node.geometry, finish);
+    anchor.frustumCulled = false;
+    group.add(anchor);
+  });
+  return { group, dispose: () => { group.removeFromParent(); finish.dispose(); } };
+}
+
 export function beginCartSilhouettes(camera, scene, carts, slots, colorForSlot) {
   hideCameraBlockers(camera, carts, blockers);
   if (!blockers.length) return;
   for (const root of blockers) {
     const slot = carts.findIndex(cart => cart?.mesh === root);
-    const finish = finishes[slot] ??= new THREE.MeshBasicMaterial({
-      transparent: true, depthWrite: false, toneMapped: false,
-    });
+    const finish = finishes[slot] ??= finishFor();
     finish.color.setHex(colorForSlot(slots?.[slot]));
     // A cart right against the lens covers far more pixels than one at mid-distance.
     const distance = camera.position.distanceTo(root.position);

@@ -2,8 +2,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { makeRng } from "../levels/storeStaging.js";
 import { playSfx } from "../audioManager.js";
-import { playGrocerySpill } from "../sfxSynth.js";
-import { makeDebris } from "./garyDebris.js";
+import { playCrateBreak, playGrocerySpill } from "../sfxSynth.js";
+import { strike } from "../effects/contactFx.js";
+import { createWreckage, crateBoards, fruits, fruitShape } from "./garyDebris.js";
 
 // Gary's department: the lane east of the filing cabinets, between the shafts.
 // Dressing only. Nothing here touches Rapier, so the fight drives the same.
@@ -12,12 +13,6 @@ const REACH = 1.75; // cart center to crate center, in meters
 const crates = [
   [5.6,-27],[14.2,-27],[5.8,-13],[14.4,-7],[6,-2],[14.5,1.5],[14.4,9],[5.7,14],[5.6,27],[14.2,27],
 ];
-const fruits = [
-  { hex:0xffc21a, size:.2, name:"BANANAS", price:"59¢" },
-  { hex:0xff8a1f, size:.21, name:"ORANGES", price:"79¢" },
-  { hex:0x7fbf32, size:.24, name:"MELONS", price:"2.49" },
-];
-
 function paint(shape, hex) {
   const color = new THREE.Color(hex), flat = shape.index ? shape.toNonIndexed() : shape;
   const colors = new Float32Array(flat.attributes.position.count*3);
@@ -28,28 +23,25 @@ function paint(shape, hex) {
 }
 
 // A slatted crate heaped with one kind of fruit, as a single mesh.
-function crateShape({ hex, size }, seed) {
+function crateShape(kind, seed) {
   const rand = makeRng(seed), parts = [];
-  const box = (x,y,z,w,h,d,color) => parts.push(paint(new THREE.BoxGeometry(w,h,d).translate(x,y,z), color));
-  const wood = [0xb9773e,0xa9682f,0xc48449];
-  for (let row=0; row<3; row++) {
-    const y = .17 + row*.27;
-    for (const side of [-1,1]) {
-      box(0,y,side*.5,1.5,.21,.06, wood[(row+side+1)%3]);
-      box(side*.72,y,0,.06,.21,1, wood[(row+side+2)%3]);
-    }
+  for (const { x, y, z, turn, tilt, size, hex } of crateBoards) {
+    parts.push(paint(new THREE.BoxGeometry(...size).rotateZ(tilt).rotateY(turn).translate(x,y,z), hex));
   }
-  for (const x of [-.7,.7]) for (const z of [-.48,.48]) box(x,.45,z,.1,.9,.1,0x7d4a22);
-  box(0,.6,0,1.4,.06,.96,0x4c2e18);
-  const base = new THREE.Color(hex), shade = new THREE.Color();
-  for (let i=0; i<26; i++) {
-    const x = -.56 + (i%7)*.187 + (rand()-.5)*.06, z = -.36 + Math.floor(i/7)*.24 + (rand()-.5)*.06;
-    const y = .74 + .2*(1-Math.abs(x)/.8)*(1-Math.abs(z)/.7) + rand()*.05;
-    const shape = hex === 0xffc21a ? new THREE.CapsuleGeometry(.075,.34,3,7).rotateZ(1.35+rand()*.4).rotateY((rand()-.5)*.6)
-      : new THREE.IcosahedronGeometry(size*(.78+rand()*.16),1);
-    shade.copy(base).multiplyScalar(.84+rand()*.2);
-    parts.push(paint(shape.translate(x,y,z), shade.getHex()));
+  parts.push(paint(new THREE.BoxGeometry(1.4,.06,.96).translate(0,.6,0), 0x4c2e18));
+  const one = fruitShape(kind).toNonIndexed(), { radius } = fruits[kind];
+  // Two layers, with the second sitting in the gaps of the first.
+  const rows = kind === 2 ? [[4,2],[3,1]] : kind === 1 ? [[6,4],[5,3]] : [[7,2],[6,1]];
+  for (const [layer,[wide,deep]] of rows.entries()) for (let i=0; i<wide*deep; i++) {
+    const x = ((i%wide)-(wide-1)/2)*1.24/rows[0][0] + (rand()-.5)*.05;
+    const z = (Math.floor(i/wide)-(deep-1)/2)*.86/rows[0][1] + (rand()-.5)*.05;
+    const y = .7 + radius*(.7+layer*1.35) + rand()*.03;
+    const shape = one.clone();
+    if (kind) shape.rotateX(rand()*3).rotateZ(rand()*3);
+    else shape.rotateY(rand()*.5).rotateX(1.25+rand()*.5).rotateY((rand()-.5)*.5);
+    parts.push(shape.translate(x,y,z));
   }
+  one.dispose();
   const merged = mergeGeometries(parts.map(part => {
     part.deleteAttribute("uv");
     return part;
@@ -191,7 +183,7 @@ export function createGaryAisle(scene) {
   const shadow = own(new THREE.CircleGeometry(1.15,20).rotateX(-Math.PI/2));
   const dark = own(new THREE.MeshBasicMaterial({ color:0x090611, transparent:true, opacity:.4, depthWrite:false }));
   const crateSkin = own(new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.72 }));
-  const shapes = fruits.map((fruit,i) => own(crateShape(fruit, 0x9a1+i*77)));
+  const shapes = fruits.map((_,i) => own(crateShape(i, 0x9a1+i*77)));
   const front = new THREE.PlaneGeometry(.8,.46), back = front.clone().rotateY(Math.PI);
   const cardShape = own(mergeGeometries([front, back]));
   front.dispose();
@@ -221,42 +213,57 @@ export function createGaryAisle(scene) {
     card.rotation.y = -group.rotation.y;
     return { x, z, kind, group, whole:true };
   });
-  const debris = fruits.map((fruit,i) => makeDebris(root, fruit.hex, i > 0));
+  const wreck = createWreckage(root);
+  // The streak behind a banana and the frost use these two shaders. Draw a speck
+  // of each now, behind the loading screen, so the first throw never waits.
+  const speck = own(new THREE.BoxGeometry(.001,.001,.001));
+  speck.setAttribute("color", new THREE.BufferAttribute(new Float32Array(speck.attributes.position.count*4).fill(1),4));
+  for (const look of [{ side:THREE.DoubleSide }, { vertexColors:true }]) {
+    mesh(speck, own(new THREE.MeshBasicMaterial({ transparent:true, depthWrite:false, ...look }))).frustumCulled = false;
+  }
   let last = 0;
 
   return {
+    wreck,
     // Fresh fruit for every attempt.
     restock() {
       last = 0;
-      for (const pile of debris) pile.clear();
+      wreck.clear();
       for (const stand of stands) stand.whole = stand.group.visible = true;
     },
     // The crates are light. Either cart goes straight through them.
+    // Returns the slot that broke one, so the round can make it felt.
     update(carts, nowMs, gentle) {
       const dt = last ? Math.min(.1, Math.max(0, nowMs-last)/1000) : 0;
+      let broke = -1;
       last = nowMs;
+      const movers = [];
       for (let i=0; i<2; i++) {
         const body = carts?.[i]?.body, at = body?.translation?.();
-        if (!at || at.y > 1.8 || at.y < -.5) continue;
+        if (!at || at.y < -.5) continue;
+        const v = body.linvel();
+        movers.push({ x:at.x, y:at.y, z:at.z, vx:v.x, vz:v.z });
+        if (at.y > 1.8) continue;
         for (const stand of stands) {
           if (!stand.whole || Math.hypot(at.x-stand.x, at.z-stand.z) > REACH) continue;
           stand.whole = stand.group.visible = false;
-          const v = body.linvel(), n = Math.hypot(v.x,v.z) || 1;
-          const pile = debris[stand.kind];
-          pile.planks(stand.x,.6,stand.z,v.x/n,v.z/n,gentle);
-          pile.fruit(stand.x,.9,stand.z,v.x/n,v.z/n,gentle);
-          playGrocerySpill(9,.7);
-          playSfx("clang", undefined, { rate:1.6, volume:.3 });
+          const speed = Math.hypot(v.x,v.z);
+          wreck.crate({ x:stand.x, z:stand.z, yaw:stand.group.rotation.y, kind:stand.kind, vx:v.x, vz:v.z, gentle });
+          strike(scene, { x:stand.x, y:.3, z:stand.z }, Math.atan2(v.z,v.x), .2+Math.min(.1,speed*.005));
+          playCrateBreak(Math.min(1, .45+speed/40));
+          playGrocerySpill(10,.8);
+          if (broke) broke = i;
         }
       }
-      for (const pile of debris) pile.update(dt);
+      wreck.update(dt, movers);
+      return broke;
     },
     dispose() {
       root.removeFromParent();
       lamps.dispose();
       bulbs.dispose();
       pools.dispose();
-      for (const pile of debris) pile.dispose();
+      wreck.dispose();
       for (const item of resources) item.dispose();
     },
   };

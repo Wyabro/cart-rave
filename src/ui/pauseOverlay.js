@@ -459,6 +459,14 @@ function syncAnnouncerCalloutsButtonState(enabled) {
   elements.announcerCalloutsBtn.classList.toggle("esc-btn--off", !enabled);
 }
 
+function syncFightHintsButtonState() {
+  if (!elements.fightHintsBtn) return;
+  const enabled = settingsStore.getState().fightHints;
+  elements.fightHintsBtn.textContent = enabled ? "BOSS HINTS: ON" : "BOSS HINTS: OFF";
+  elements.fightHintsBtn.classList.toggle("is-active", enabled);
+  elements.fightHintsBtn.setAttribute("aria-pressed", String(enabled));
+}
+
 function syncSteadyCameraButtonState() {
   if (!elements.steadyCameraBtn) return;
   const enabled = settingsStore.getState().steadyCamera;
@@ -558,6 +566,7 @@ export function show() {
     syncAnnouncerVoiceButtonState(settingsStore.getState().announcerVoiceEnabled);
     syncAnnouncerCalloutsButtonState(settingsStore.getState().announcerCalloutsEnabled);
     syncSteadyCameraButtonState();
+    syncFightHintsButtonState();
 
     if (typeof _hudContext.updateMenuButtonVisibility === "function") {
       _hudContext.updateMenuButtonVisibility(menuVisible);
@@ -947,8 +956,21 @@ export function init(options = {}, hudContext = {}) {
   steady.addEventListener("click", () => {
     settingsStore.getState().setSteadyCamera(!settingsStore.getState().steadyCamera);
     syncSteadyCameraButtonState();
+    syncFightHintsButtonState();
   });
   wireEscButtonFeedback(steady);
+
+  const hints = document.createElement("button");
+  elements.fightHintsBtn = hints;
+  hints.type = "button";
+  hints.className = "esc-btn cc-btn cc-btn--ghost";
+  hints.title = "Written tips and direction arrows during a boss fight.";
+  syncFightHintsButtonState();
+  hints.addEventListener("click", () => {
+    settingsStore.getState().setFightHints(!settingsStore.getState().fightHints);
+    syncFightHintsButtonState();
+  });
+  wireEscButtonFeedback(hints);
 
   togglesGrid.appendChild(elements.lowQualityBtn);
   togglesGrid.appendChild(elements.postFxBtn);
@@ -957,6 +979,7 @@ export function init(options = {}, hudContext = {}) {
   togglesGrid.appendChild(elements.announcerCalloutsBtn);
   togglesGrid.appendChild(elements.impactFlashesBtn);
   togglesGrid.appendChild(steady);
+  togglesGrid.appendChild(hints);
   advancedDisclosure.appendChild(togglesGrid);
   audioSection.body.appendChild(advancedDisclosure);
 

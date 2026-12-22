@@ -68,13 +68,23 @@ Simulated fights with crude drivers won between 1 and 7 of 16 on each setting. T
 **Third pass, December 22, 2026. Review.** Wyatt called the first build janky, then “very AI”. This pass supersedes the notes above where they differ.
 
 - Gary chooses by range, temper and how long he has repeated himself. A returned banana or broken crate usually brings a charge.
-- A missed banana lands and stays as a peel. It skids the player and dazes Gary when he charges over it.
+- A missed banana lands and stays as a peel. See the fourth pass below.
 - He stops to gloat after a hit. A solid ram counts then.
 - Medium now needs three hits in phase 1.
 - The raised banana, body lean, crooked tie and spreading frost are the warnings. Floor lanes, rings, stars, meters and the restock line are gone.
 - Steering and braking are smoother. Routine hits no longer freeze the picture. Scene changes fade, and Gary’s result skips the replay and podium.
 - Wyatt liked this pass better. Gary now wears the same green in the fight as in the scenes, and throws the scene banana with a store sticker.
 - The east lane is now the produce aisle: painted floor, two PRODUCE signs, lamps and ten light fruit crates. Either cart bursts a crate without slowing. It is dressing only and leaves with Gary’s cart. The rest of the Storerooms floor stays open.
+
+Fourth pass, December 22. Wyatt kept the aisle, but found the crate breaks below the game’s standard, peels harmless and thrown bananas easy to ignore. He wants the fight to teach itself, with written hints optional.
+
+- One rule for both carts: a banana or a peel spins you out. The player slides on without steering, then Gary charges. The charge starts after the wheel comes back.
+- Gary shrugs off any ram in phase 1 until something trips him. The player bounces off.
+- His first throws float, so driving at him returns one. Later throws lead a moving player. Leaning on him no longer cancels every throw.
+- Peels last 30 seconds, eight at a time. He drops one behind him when chased from phase 2, and drops the throw when rammed mid wind-up. He steers around peels except when charging.
+- While open he spins, sheds fruit or smokes at the wheels.
+- **BOSS HINTS** in Settings and the pause menu turns off written tips and direction arrows. It starts on. Tips now wait longer. His spoken lines stay.
+- Crates break into their own boards, which snap, tumble and settle. Fruit rolls, falls down shafts and bursts under wheels. A player hit adds a short pause and vibration.
 
 Peels and gloating are additions to the plan for Wyatt to accept or cut. Crude simulated drivers fell more often than they won. Difficulty needs a person.
 

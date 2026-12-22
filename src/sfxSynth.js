@@ -305,6 +305,19 @@ export function playWaterDeathBoom() {
   spawnNoise(ctx, dest, "lowpass", 500, 220, 0.5, g * 0.4, now + 0.08, 0.09);
 }
 
+/** A wooden crate giving way: a low thump, then boards snapping one by one. */
+export function playCrateBreak(strength = 1) {
+  const p = resolvePlayback();
+  if (!p) return;
+  const { ctx, dest, vol, now } = p;
+  const g = .3 * strength * vol;
+  spawnTone(ctx, dest, "sine", 165, 52, .17, g, now, .002);
+  spawnNoise(ctx, dest, "lowpass", 900, 210, .15, g, now, .002, .8);
+  for (const [delay, hz, level] of [[0,1500,1],[.028,2300,.7],[.061,1150,.8],[.115,1850,.4]]) {
+    spawnNoise(ctx, dest, "bandpass", hz, hz*.55, .034, g*level, now+delay, .001, 2.4);
+  }
+}
+
 /**
  * Crowd reaction swell (~1s): layered filtered-noise "crowd" rising and falling —
  * the rave audience finally makes noise on KOs and wins. intensity 0..1 scales

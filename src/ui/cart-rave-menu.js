@@ -1177,6 +1177,7 @@ import { initGamepadTextEntry, openGamepadTextEntry } from "./gamepadTextEntry.j
       btn.onclick = () => { set(!enabled); showControlOptions(true); };
     };
     bind("cr-steady", prefs.steadyCamera, prefs.setSteadyCamera);
+    bind("cr-fight-hints", prefs.fightHints, prefs.setFightHints);
     bind("cr-flashes", prefs.impactFlashesEnabled, prefs.setImpactFlashesEnabled);
     bind("cr-voice", prefs.announcerVoiceEnabled, prefs.setAnnouncerVoiceEnabled);
     bind("cr-callouts", prefs.announcerCalloutsEnabled, prefs.setAnnouncerCalloutsEnabled);

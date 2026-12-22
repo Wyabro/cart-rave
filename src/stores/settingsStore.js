@@ -66,6 +66,7 @@ function loadInitialSettings() {
   const steadyCamera = steadyPreference == null
     ? Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
     : steadyPreference === "on";
+  const fightHints = storageGet(STORAGE_KEYS.fightHints) !== "off";
   const announcerVoiceEnabled = storageGet(STORAGE_KEYS.announcerVoice) !== "off";
   const announcerCalloutsEnabled = storageGet(STORAGE_KEYS.announcerCallouts) !== "off";
 
@@ -105,6 +106,7 @@ function loadInitialSettings() {
     fxPassEnabled,
     impactFlashesEnabled,
     steadyCamera,
+    fightHints,
     turnSensitivity: readTurnSensitivity(),
     qualityTier,
     selectedLevelId,
@@ -140,6 +142,11 @@ export const settingsStore = createStore((set) => ({
   setSteadyCamera: (enabled) => {
     set({ steadyCamera: Boolean(enabled) });
     storageSet(STORAGE_KEYS.steadyCamera, enabled ? "on" : "off");
+  },
+
+  setFightHints: (enabled) => {
+    set({ fightHints: Boolean(enabled) });
+    storageSet(STORAGE_KEYS.fightHints, enabled ? "on" : "off");
   },
 
   setImpactFlashesEnabled: (enabled) => {

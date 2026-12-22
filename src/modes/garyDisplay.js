@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { settingsStore } from "../stores/settingsStore.js";
 import { GARY_PHASE_VISUAL_CONFIG, createGaryArmor, createGaryTransporter, createGaryPhaseRig } from "./garyVisuals.js";
-import { makeDebris } from "./garyDebris.js";
+import { createWreckage, softPuff } from "./garyDebris.js";
+import { PEELS, PEEL_LIFE } from "./garyFight.js";
 import { createGaryPeel } from "./garyPeel.js";
 import { looseBanana } from "../levels/displayBananas.js";
 import { playRamSurge, playSfx } from "../audioManager.js";
-import { playCheckoutBell, playGrocerySpill } from "../sfxSynth.js";
+import { playCheckoutBell, playCrateBreak, playGrocerySpill } from "../sfxSynth.js";
 import { wrapAngleRad, headingYawFromQuat } from "../physics/cartHeading.js";
 import "../ui/styles/garyFight.css";
 
@@ -16,12 +17,15 @@ function sound(cue) {
     case "aim": playGrocerySpill(3); break;
     case "warning": playSfx("ventWhoosh", undefined, {rate: .7, volume: .45}); break;
     case "charge": playSfx("ventWhoosh", undefined, {rate: .55, volume: .6}); break;
-    case "slip": playSfx("hop", undefined, {rate: 1.8, volume: .8}); break;
+    case "slip": playSfx("hop", undefined, {rate: 1.8, volume: .9}); playSfx("ventWhoosh", undefined, {rate: 1.9, volume: .5}); break;
+    case "splat": playGrocerySpill(5, 1); playSfx("clang", undefined, {rate: .62, volume: .75}); break;
+    case "shrug": playSfx("clang", undefined, {rate: .48, volume: .8}); break;
+    case "litter": playSfx("hop", undefined, {rate: 1.35, volume: .35}); break;
     case "launch": playSfx("hop", undefined, {rate: .86, volume: .6}); break;
     case "return": playCheckoutBell(); break;
     case "dazed": playCheckoutBell(2); playSfx("clang", undefined, {rate: .8, volume: .6}); break;
     case "strike": playSfx("clang", undefined, {rate: 1.15, volume: .8}); break;
-    case "break": playGrocerySpill(12, 1); playSfx("clang", undefined, {rate: .7, volume: .75}); break;
+    case "break": playGrocerySpill(12, 1); playCrateBreak(1); playSfx("clang", undefined, {rate: .7, volume: .6}); break;
     case "fumble": playGrocerySpill(5); break;
     case "promote": playGrocerySpill(12, 1); playRamSurge("heavy", 1); break;
     case "recover": playSfx("hop", undefined, {rate: 1.5, volume: .4}); break;
@@ -70,20 +74,21 @@ function makeHud() {
     const p = hero?.translation(), g = boss?.translation();
     if (!p || !g) return;
     const angle = wrapAngleRad(Math.atan2(p.x-g.x,p.z-g.z)-headingYawFromQuat(hero.rotation()));
-    const side = Math.abs(angle) < .85 ? "" : angle > 0 ? "left" : "right";
+    const { fightHints } = settingsStore.getState();
+    const side = !fightHints || Math.abs(angle) < .85 ? "" : angle > 0 ? "left" : "right";
     if (root.dataset.side !== side) root.dataset.side = side;
     const intro = fight.time - fight.phaseStart < 3.2 ? "true" : "false";
     if (root.dataset.intro !== intro) root.dataset.intro = intro;
     write(phase, GARY_PHASE_VISUAL_CONFIG[fight.phase].name);
     const speaking = fight.time < fight.line.until;
-    write(caption, speaking ? "“" + fight.line.text + "”" : hintFor(fight));
+    write(caption, speaking ? "“" + fight.line.text + "”" : fightHints ? hintFor(fight) : "");
     const voice = speaking ? "gary" : "hint";
     if (caption.dataset.voice !== voice) caption.dataset.voice = voice;
   }
   return { update, dispose:() => root.remove() };
 }
 
-export function createGaryDisplay(scene, cart) {
+export function createGaryDisplay(scene, cart, hero = null, shared = null) {
   const mesh = cart.mesh;
   const hud = makeHud();
   const rig = createGaryTransporter();
@@ -105,9 +110,10 @@ export function createGaryDisplay(scene, cart) {
     ventProgress: 0, stunIntensity: 0, dt: 0, accelPitchInput: 0, reducedMotion: false,
     impactFlashesEnabled: true, phaseProgress: 1, flashIntensity: 0, flashSide: "",
   };
-  const lean = new THREE.Euler();
+  const lean = new THREE.Euler(), whirl = new THREE.Quaternion(), upright = new THREE.Vector3(0,1,0);
   let tieLean = 0;
   cart.bossLean = new THREE.Quaternion();
+  if (hero) hero.bossLean = new THREE.Quaternion();
   let lastTime = 0, lastSpeed = 0, lastPhase = 0, lastFrameMs = 0, clock = 0;
   const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   const effects = new THREE.Group();
@@ -115,15 +121,7 @@ export function createGaryDisplay(scene, cart) {
   scene.add(effects);
   const shade = new THREE.MeshBasicMaterial({ color:0x090611, transparent:true, opacity:.34, depthWrite:false });
   const ice = new THREE.MeshBasicMaterial({ vertexColors:true, transparent:true, depthWrite:false });
-  // One soft round puff, drawn once and shared.
-  const size = 32, texels = new Uint8Array(size*size*4);
-  for (let i=0; i<size*size; i++) {
-    const d = Math.hypot(i%size-15.5, Math.floor(i/size)-15.5)/15.5;
-    texels.set([255,255,255,255*Math.max(0,1-d)**1.6], i*4);
-  }
-  const puff = new THREE.DataTexture(texels, size, size);
-  puff.magFilter = THREE.LinearFilter;
-  puff.needsUpdate = true;
+  const puff = softPuff();
   const mistSkin = new THREE.SpriteMaterial({ map:puff, color:0xd8f3ff, transparent:true, depthWrite:false });
   function part(parent, shape, material) {
     const m = new THREE.Mesh(shape, material);
@@ -139,6 +137,9 @@ export function createGaryDisplay(scene, cart) {
   // The same fruit as the scenes, with a store sticker. Dennis stays in the story.
   const banana = looseBanana();
   const shadowShape = new THREE.CircleGeometry(.8,24);
+  // A short smear behind a banana in the air. Longer once it is on its way back.
+  const streakShape = new THREE.ConeGeometry(.5,1,10,1,true).rotateX(-Math.PI/2).translate(0,0,-.5);
+  const streak = new THREE.MeshBasicMaterial({ color:0xffd84a, transparent:true, opacity:.2, depthWrite:false, side:THREE.DoubleSide });
   function makeShot() {
     const shot = new THREE.Group(), fruit = new THREE.Group();
     shot.visible = false;
@@ -148,7 +149,9 @@ export function createGaryDisplay(scene, cart) {
     model.scale.setScalar(2.5);
     fruit.add(model);
     const shadow = floor(shot,shadowShape,.05,shade);
-    return { shot, fruit, shadow };
+    const tail = part(shot,streakShape,streak);
+    tail.visible = false;
+    return { shot, fruit, shadow, tail };
   }
   // Two full throws can overlap on Hard.
   const shots = Array.from({ length:7 }, makeShot);
@@ -156,7 +159,7 @@ export function createGaryDisplay(scene, cart) {
   const raised = [0,1,2].map(makeShot);
 
   const peelModel = createGaryPeel();
-  const peels = Array.from({ length:5 }, () => {
+  const peels = Array.from({ length:PEELS }, () => {
     const group = new THREE.Group();
     group.visible = false;
     effects.add(group);
@@ -200,7 +203,9 @@ export function createGaryDisplay(scene, cart) {
     });
     return { vent, frost, puffs, mist };
   });
-  const debris = makeDebris(effects);
+  // The aisle owns the mess. A preview without one brings its own.
+  const wreck = shared ?? createWreckage(effects);
+  let dribble = 0;
 
   // The fight ticks at 60 Hz and the picture can run far faster. Follow it on
   // a steady clock, up to one tick behind, the way the cart meshes do.
@@ -211,8 +216,8 @@ export function createGaryDisplay(scene, cart) {
     return clock;
   }
 
-  function update(state, hero, boss, frameMs = performance.now()) {
-    hud.update(state,hero,boss);
+  function update(state, player, boss, frameMs = performance.now()) {
+    hud.update(state,player,boss);
     const time = follow(state, frameMs), lag = state.time - time;
     // The mesh already sits between physics steps. The body does not.
     const body = boss?.translation?.();
@@ -232,19 +237,32 @@ export function createGaryDisplay(scene, cart) {
     const sideX = Math.cos(spin), sideZ = -Math.sin(spin);
     for (const cue of state.cues) {
       sound(cue);
-      if (cue === "break" || cue === "fumble") {
-        const side = cue === "fumble" ? 0 : state.lastPlateBreakSide === "right" ? 1 : -1;
-        const throwAt = cue === "break" ? debris.planks : debris.fruit;
-        throwAt(at.x+sideX*side*1.4, 1.2, at.z+sideZ*side*1.4, sideX*side, sideZ*side, gentle);
-      }
+      if (cue === "break") {
+        const side = state.lastPlateBreakSide === "right" ? 1 : -1;
+        wreck.crate({ x:at.x+sideX*side*1.4, y:.5, z:at.z+sideZ*side*1.4, yaw:spin+Math.PI/2, vx:sideX*side*9, vz:sideZ*side*9, gentle });
+      } else if (cue === "fumble") wreck.fruit({ x:at.x, y:2, z:at.z, count:6, gentle });
+      else if (cue === "splat" && player) {
+        const p = player.translation(), v = player.linvel();
+        wreck.mash({ x:p.x, y:p.y+.7, z:p.z, vx:v.x, vz:v.z, gentle });
+      } else if (cue === "dazed") wreck.fruit({ x:at.x, y:2, z:at.z, count:5, gentle });
     }
     state.cues.length = 0;
     if (state.phase === 3 && lastPhase === 2) {
-      debris.fruit(at.x,2.6,at.z,0,0,gentle);
-      debris.clipboard(at.x,2.8,at.z,sideX,sideZ,gentle);
+      wreck.fruit({ x:at.x, y:2.6, z:at.z, count:12, gentle });
+      wreck.clipboard({ x:at.x, y:2.8, z:at.z, vx:sideX, vz:sideZ, gentle });
     }
     lastPhase = state.phase;
-    debris.update(dt);
+    // While he is open his stock slides out of the basket. When he is only out
+    // of breath, his wheels smoke. Either way he looks like a target.
+    dribble -= dt;
+    if (dribble <= 0 && time < state.openUntil) {
+      dribble = gentle ? .6 : .28;
+      wreck.fruit({ x:at.x, y:1.7*scale, z:at.z, count:1, gentle:true });
+    } else if (dribble <= 0 && state.move === "winded") {
+      dribble = .16;
+      wreck.dust(at.x, at.z, 1);
+    }
+    if (!shared) wreck.update(dt);
     input.phase = state.phase;
     input.phaseProgress = Math.min(1, elapsed / GARY_PHASE_VISUAL_CONFIG[state.phase].transitionDuration);
     input.plates = state.plates;
@@ -299,7 +317,7 @@ export function createGaryDisplay(scene, cart) {
       shadow.visible = false;
     }
     for (let i=0; i<shots.length; i++) {
-      const { shot, fruit, shadow } = shots[i], s = state.shots[i];
+      const { shot, fruit, shadow, tail } = shots[i], s = state.shots[i];
       shot.visible = !!s;
       if (!s) continue;
       shot.position.set(s.x-s.vx*s.speed*lag, 0, s.z-s.vz*s.speed*lag);
@@ -309,6 +327,10 @@ export function createGaryDisplay(scene, cart) {
       fruit.position.y = height;
       fruit.rotation.set(0, 0, gentle ? 0 : (s.returned ? 17 : -11)*time + i);
       shadow.scale.setScalar(1.25-height*.16);
+      tail.visible = !gentle && s.age > .08;
+      tail.position.y = height;
+      tail.rotation.y = Math.atan2(s.vx,s.vz);
+      tail.scale.set(1, 1, Math.min(s.returned ? 7 : 3.2, s.age*s.speed));
     }
     for (let i=0; i<peels.length; i++) {
       const o = state.peels[i];
@@ -316,8 +338,8 @@ export function createGaryDisplay(scene, cart) {
       if (!o) continue;
       peels[i].position.set(o.x, 0, o.z);
       peels[i].rotation.y = o.x*3 + o.z;
-      const remaining = 16 - (time-o.at);
-      peels[i].scale.setScalar(Math.max(.01, Math.min(1, remaining*2)));
+      const age = time-o.at;
+      peels[i].scale.setScalar(1.15*Math.max(.01, Math.min(1, age*6, (PEEL_LIFE-age)*2)));
     }
     for (let i=0; i<vents.length; i++) {
       const { vent, frost, puffs, mist } = vents[i], v = state.vents[i];
@@ -337,6 +359,13 @@ export function createGaryDisplay(scene, cart) {
       }
     }
   }
+  // One full turn, quick at first. Reduced motion gets a sway instead.
+  function turnFor(spin, time, turns, gentle) {
+    if (time >= spin.until || time < spin.from) return 0;
+    const k = (time-spin.from)/(spin.until-spin.from);
+    return spin.side*(gentle ? Math.sin(k*Math.PI*2)*.3 : Math.PI*2*turns*(1-(1-k)**2.2));
+  }
+
   // Everything he is about to do, and everything that hurt, shows in the cart.
   function pose(state, time, elapsed, gentle) {
     let pitch = 0, roll = 0;
@@ -370,12 +399,15 @@ export function createGaryDisplay(scene, cart) {
     lean.z += (roll-lean.z)*ease;
     tieLean += (tie-tieLean)*ease;
     rig.tieAngleRad += tieLean;
-    cart.bossLean.setFromEuler(lean);
+    cart.bossLean.setFromEuler(lean).premultiply(whirl.setFromAxisAngle(upright, turnFor(state.whirl, time, 2, gentle)));
+    hero?.bossLean?.setFromAxisAngle(upright, turnFor(state.spin, time, 1, gentle));
   }
   function dispose() {
     cart.bossLean = null;
+    if (hero) hero.bossLean = null;
+    if (!shared) wreck.dispose();
     banana.material.map?.dispose();
-    for (const item of [banana.geometry,banana.material,peelModel.geometry,peelModel.material,shade,ice,mistSkin,puff,...vents.map(v => v.mist)]) item.dispose();
+    for (const item of [banana.geometry,banana.material,peelModel.geometry,peelModel.material,shade,ice,mistSkin,puff,streak,streakShape,...vents.map(v => v.mist)]) item.dispose();
     phaseRig.ventColumn.geometry.dispose();
     phaseRig.ventColumn.material.dispose();
     phaseRig.ventRing.geometry.dispose();

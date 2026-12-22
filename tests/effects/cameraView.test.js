@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { CameraMode } from "../../src/camera.js";
-import { beginCartSilhouettes, endCartSilhouettes, updateRespawnView } from "../../src/effects/cameraView.js";
+import { beginCartSilhouettes, endCartSilhouettes, silhouetteWarmup, updateRespawnView } from "../../src/effects/cameraView.js";
 
 let camera, scene, carts, canvas, drawImage, paint, geometry;
 const overlay = () => document.querySelector("canvas[data-respawn-view]");
@@ -148,4 +148,16 @@ it("drops a pending frame on podium and clears an active blend on exit", () => {
   expect(overlay()).not.toBeNull();
   frame(1110, false);
   expect(overlay()).toBeNull();
+});
+
+it("warms one see-through part per kind of geometry and cleans up", () => {
+  const face = geometry.clone();
+  face.morphAttributes.position = [face.attributes.position.clone()];
+  carts[1].mesh.add(new THREE.Mesh(face, paint));
+  const warm = silhouetteWarmup(carts[1].mesh);
+  scene.add(warm.group);
+  expect(warm.group.children.map(part => part.geometry)).toEqual([geometry, face]);
+  warm.dispose();
+  expect(warm.group.parent).toBeNull();
+  face.dispose();
 });

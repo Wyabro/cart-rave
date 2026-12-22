@@ -409,6 +409,8 @@ export function updateVisualsAndEffects(deps, frameCtx) {
       c.mesh.position.copy(c._displayPos);
       c.mesh.quaternion.copy(c._displayQuat);
       bodyY = c._displayPos.y - visualOffset;
+      // A spinout turns the cart only. The camera keeps its heading.
+      if (c.bossLean) c.mesh.quaternion.multiply(c.bossLean);
     } else {
       if (hitStopBlending) {
         _hitStopPos.copy(c.mesh.position);
