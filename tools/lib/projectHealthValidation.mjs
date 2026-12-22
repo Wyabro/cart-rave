@@ -303,7 +303,7 @@ function closedRefIds(backlogMd) {
  * nearest id within 120 characters BEFORE a `✅`. The 120-char nearest-left window is
  * load-bearing, not arbitrary — attributing every id on a ✅'s line produced a real
  * false positive while this was designed (PERF-9CELL-1, named later on a line whose
- * line whose ✅ belonged to HARNESS-NULL-1); nearest-left fixed it. Promoted from warn
+ * ✅ belonged to HARNESS-NULL-1); nearest-left fixed it. Promoted from warn
  * to error by BACKLOG-GATE-2 after 11 Work-order rewrites validated cleanly — see
  * BACKLOG_WORKORDER_CLOSED_HAS_ROW.
  * @param {string} backlogMd
