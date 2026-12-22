@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AI_LEAD_DIST_CAP_M,
   EDGE_CHASE_BONUS_MAX,
@@ -12,6 +12,10 @@ import {
   getNpcChargedAttackEnvelope,
   getRandomStopChance,
   getTrailChaseMul,
+  getChaseCommitMs,
+  getZonePlay,
+  NPC_CHANCE_WINDOW_MS,
+  rollNpcChance,
   resolveNpcBoostMode,
   getStuckWindowMs,
   normalizeDifficulty,
@@ -176,5 +180,54 @@ describe("aiDifficulty", () => {
     expect(hard).toBeGreaterThan(base);
     expect(hard).toBeLessThan(1);
     expect(hard).toBeCloseTo(1 - (1 - base) * 0.78);
+  });
+});
+
+describe("rollNpcChance (NPC-CHANCE-1)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("rolls once per window however many frames ask", () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const npc = {};
+    for (let ms = 0; ms < NPC_CHANCE_WINDOW_MS; ms += 16) {
+      expect(rollNpcChance(npc, "hop", 5000 + ms, 0.11)).toBe(false);
+    }
+    expect(random).toHaveBeenCalledTimes(1);
+    random.mockReturnValue(0.05);
+    expect(rollNpcChance(npc, "hop", 5000 + NPC_CHANCE_WINDOW_MS, 0.11)).toBe(true);
+    expect(random).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps decisions and carts separate, and never fires at zero", () => {
+    vi.spyOn(Math, "random").mockReturnValueOnce(0.9).mockReturnValueOnce(0.1).mockReturnValueOnce(0);
+    const npc = {};
+    expect(rollNpcChance(npc, "ram", 0, 0.5)).toBe(false);
+    expect(rollNpcChance(npc, "hop", 0, 0.5)).toBe(true);
+    expect(rollNpcChance({}, "ram", 0, 0)).toBe(false);
+  });
+
+  it("rolls again after the clock restarts", () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const npc = {};
+    rollNpcChance(npc, "ram", 90_000, 0.5);
+    rollNpcChance(npc, "ram", 100, 0.5);
+    expect(random).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("difficulty spread", () => {
+  it("boosts at the player, chases and plays the ring harder at each step", () => {
+    const [easy, medium, hard] = ["easy", "medium", "hard"].map((id) => ({
+      boost: getDifficultyMods(id).humanBoostCommitMul, chase: getChaseCommitMs(id), zone: getZonePlay(id),
+    }));
+    for (const [low, high] of [[easy, medium], [medium, hard]]) {
+      expect(low.boost).toBeLessThan(high.boost);
+      expect(low.chase).toBeLessThan(high.chase);
+      expect(low.zone.reactMs[1]).toBeGreaterThan(high.zone.reactMs[1]);
+      expect(low.zone.holdMs[0]).toBeLessThan(high.zone.holdMs[0]);
+      expect(low.zone.breakMs[0]).toBeGreaterThan(high.zone.breakMs[0]);
+      expect(low.zone.ramSpeed).toBeLessThan(high.zone.ramSpeed);
+    }
+    expect(hard.boost).toBeLessThanOrEqual(1);
   });
 });

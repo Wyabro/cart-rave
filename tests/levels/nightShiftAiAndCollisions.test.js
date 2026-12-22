@@ -14,6 +14,8 @@ import {
   isOnPodiumHighGround,
   isSquareArenaActive,
   resolveWallKeepOutDeltaV,
+  isOverRaisedStage,
+  routeAroundAcLauncher,
   routeAroundBlockingBox,
   setLevelHazards,
   squareArenaSecondsToEdge,
@@ -178,5 +180,26 @@ describe("Night Shift square-arena AI & obstacle physics", () => {
     const nearEastWallEntry = findElevationWaypointForTarget(33, -21, 23, 0);
     expect(nearEastWallEntry?.kind).toBe("ramp");
     expect(nearEastWallEntry?.x).toBe(23);
+  });
+
+  it("drives beside a launch grille unless the target is standing on it", () => {
+    setLevelHazards(getNightShiftBlockoutHazards());
+    const beside = routeAroundAcLauncher(0, 14, 1, -20);
+    expect(Math.max(Math.abs(beside.x), Math.abs(beside.z))).toBeGreaterThan(2.5);
+    // Passes on the side the target line already favors.
+    expect(beside.x).toBeGreaterThan(0);
+    expect(routeAroundAcLauncher(0, 14, 0, 0)).toBeNull();
+    expect(routeAroundAcLauncher(20, 14, 20, -20)).toBeNull();
+    // Already past it.
+    expect(routeAroundAcLauncher(0, -4, 0, -20)).toBeNull();
+  });
+
+  it("separates a cart on a stage from one flying over the deck", () => {
+    const hazards = getNightShiftBlockoutHazards();
+    setLevelHazards(hazards);
+    expect(isOverRaisedStage(-23, 0)).toBe(true);
+    const ramp = hazards.stageRamps[0];
+    expect(isOverRaisedStage(ramp.x, (ramp.toeZ + ramp.crestZ) / 2)).toBe(true);
+    expect(isOverRaisedStage(0, 0)).toBe(false);
   });
 });

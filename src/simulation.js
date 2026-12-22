@@ -24,6 +24,7 @@ import { recordDiagEvent } from "./utils/diagnostics.js";
 import {
   applyEdgeChaseWeights,
   applyPersonalityMods,
+  AI_LEAD_DIST_CAP_M,
   clampAiLeadDisplacement,
   getActiveAiDifficulty,
   getAiLeadTimeS,
@@ -33,6 +34,8 @@ import {
   getReachOuter,
   getStuckWindowMs,
   getTrailChaseMul,
+  getChaseCommitMs,
+  getZonePlay,
   isHardTactics,
 } from "./aiDifficulty.js";
 
@@ -2601,6 +2604,38 @@ export function computeSquareHoleTtePanic(cheb, towardHoleSpeed, half) {
   return clamp((SQUARE_HOLE_TTE_WINDOW_S - tte) / SQUARE_HOLE_TTE_WINDOW_S, 0, 1) * 1.6;
 }
 
+const SQUARE_HOLE_PATH_HORIZON_S = 0.5;
+const SQUARE_HOLE_PATH_MARGIN_M = 0.6;
+
+/**
+ * True when the cart's current velocity carries it over a square void within the
+ * panic horizon. A cart sliding along the lip or cutting past a corner misses the
+ * void and must keep driving. Exported for tests (STOREROOMS-NPC-PATH-1).
+ *
+ * @param {number} relX Cart X minus hole center X.
+ * @param {number} relZ Cart Z minus hole center Z.
+ * @param {number} vx
+ * @param {number} vz
+ * @param {number} half Physical void half-extent.
+ * @returns {boolean}
+ */
+export function squareHolePathCrosses(relX, relZ, vx, vz, half) {
+  const reach = half + SQUARE_HOLE_PATH_MARGIN_M;
+  let enter = 0;
+  let exit = SQUARE_HOLE_PATH_HORIZON_S;
+  for (const [pos, vel] of [[relX, vx], [relZ, vz]]) {
+    if (Math.abs(vel) < 1e-6) {
+      if (Math.abs(pos) > reach) return false;
+      continue;
+    }
+    const a = (-reach - pos) / vel;
+    const b = (reach - pos) / vel;
+    enter = Math.max(enter, Math.min(a, b));
+    exit = Math.min(exit, Math.max(a, b));
+  }
+  return enter <= exit;
+}
+
 /**
  * True when a Storerooms NPC should panic-reverse off a square void. Position lip
  * check or short time-to-physical-lip while diving. Exported for tests.
@@ -3232,8 +3267,7 @@ export function squareArenaSecondsToEdge(px, pz, lvx, lvz, arenaHalf) {
  * @param {{ x: number, z: number }} lv
  * @param {THREE.Vector3} dir
  */
-function applySquareArenaRimAvoidance(px, pz, lv, dir) {
-  const arenaHalf = _squareArenaHazards.arenaHalf;
+function applySquareArenaRimAvoidance(px, pz, lv, dir, arenaHalf = _squareArenaHazards.arenaHalf) {
   const strength = computeBackroomsOuterRimStrength(
     px, pz, lv.x, lv.z, arenaHalf, SQUARE_ARENA_RIM_BAND,
   );
@@ -3243,6 +3277,46 @@ function applySquareArenaRimAvoidance(px, pz, lv, dir) {
   dir.z -= axis.z * strength * 1.35;
   if (dir.lengthSq() < 1e-6) dir.set(-axis.x, 0, -axis.z);
   dir.normalize();
+}
+
+/** Extra braking room (m) per m/s of belt carrying a bot toward the drop. */
+const BELT_EDGE_ROOM_S = 0.4;
+/** Drive speed (m/s) used to work out how far upstream to aim. */
+const BELT_AIM_SPEED = 14;
+
+/**
+ * A moving floor carries the cart while it drives. Aim upstream so the resulting path
+ * still leads to the target. Exported for tests (CHECKOUT-BELT-AI-1).
+ *
+ * @param {{ x: number, z: number }} dir Unit heading toward the target; changed in place.
+ * @param {{ x: number, z: number }} belt Floor velocity.
+ */
+export function aimAcrossBelt(dir, belt) {
+  const along = belt.x * dir.x + belt.z * dir.z;
+  // Only the sideways carry needs correcting.
+  const sideX = belt.x - along * dir.x;
+  const sideZ = belt.z - along * dir.z;
+  const x = dir.x - sideX / BELT_AIM_SPEED;
+  const z = dir.z - sideZ / BELT_AIM_SPEED;
+  const len = Math.hypot(x, z) || 1;
+  dir.x = x / len;
+  dir.z = z / len;
+}
+
+/**
+ * Deck half-size a bot should respect. A belt running outward shortens the room it has
+ * to stop, because the floor keeps carrying the cart while it brakes.
+ *
+ * @param {number} px
+ * @param {number} pz
+ * @param {{ x: number, z: number } | null | undefined} belt
+ * @param {number} arenaHalf
+ * @returns {number}
+ */
+export function beltSafeArenaHalf(px, pz, belt, arenaHalf) {
+  if (!belt) return arenaHalf;
+  const outward = Math.abs(px) > Math.abs(pz) ? belt.x * Math.sign(px) : belt.z * Math.sign(pz);
+  return outward > 0 ? arenaHalf - outward * BELT_EDGE_ROOM_S : arenaHalf;
 }
 
 /**
@@ -3264,6 +3338,72 @@ export function boostSegmentExitsSquareArena(ax, az, bx, bz, py = 0, marginM = 1
   if (Math.max(Math.abs(ax), Math.abs(az)) > safe) return true;
   if (Math.max(Math.abs(bx), Math.abs(bz)) > safe) return true;
   return Boolean(findBlockingBoxKeepOut(ax, az, bx, bz, py, 0.35));
+}
+
+/** Night Shift's deck, where a chase covers far more ground than on the other arenas. */
+function isWideOpenRoof() {
+  return (_squareArenaHazards?.arenaHalf ?? 0) > 30;
+}
+
+/**
+ * True above a raised stage or its ramp. A cart that is only flying past at that height
+ * comes back down on its own, so chasing it means staying on the deck.
+ *
+ * @param {number} x
+ * @param {number} z
+ * @returns {boolean}
+ */
+export function isOverRaisedStage(x, z) {
+  const reach = 2;
+  for (const box of _squareArenaHazards?.boxKeepOuts ?? []) {
+    if (box.isHighRoof && Math.abs(x - box.x) <= box.hx + reach && Math.abs(z - box.z) <= box.hz + reach) return true;
+  }
+  for (const ramp of _squareArenaHazards?.stageRamps ?? []) {
+    if (Math.abs(x - ramp.x) <= ramp.halfWidth + reach
+      && z >= Math.min(ramp.toeZ, ramp.crestZ) && z <= Math.max(ramp.toeZ, ramp.crestZ)) return true;
+  }
+  return false;
+}
+
+const LAUNCHER_DETOUR_CLEARANCE_M = 2.6;
+const LAUNCHER_DETOUR_RANGE_M = 24;
+
+/**
+ * Waypoint beside an AC launcher that sits on the way to a ground-level target. Crossing
+ * a grille costs about two seconds in the air, or drops the bot on a stage, so it only
+ * makes sense as a deliberate climb. Exported for tests (NIGHT-SHIFT-CHASE-1).
+ *
+ * @param {number} px
+ * @param {number} pz
+ * @param {number} tx
+ * @param {number} tz
+ * @returns {{ x: number, z: number } | null}
+ */
+export function routeAroundAcLauncher(px, pz, tx, tz) {
+  const launchers = _levelAcLaunchers;
+  if (!launchers?.length) return null;
+  const dx = tx - px;
+  const dz = tz - pz;
+  const length = Math.hypot(dx, dz);
+  if (length < 1e-3) return null;
+  const ux = dx / length;
+  const uz = dz / length;
+  for (const launcher of launchers) {
+    const half = (launcher.halfWidth ?? 2.1) + LAUNCHER_DETOUR_CLEARANCE_M;
+    const relX = launcher.x - px;
+    const relZ = launcher.z - pz;
+    // A target standing on the grille is worth the ride.
+    const onto = launcher.halfWidth ?? 2.1;
+    if (Math.abs(tx - launcher.x) < onto && Math.abs(tz - launcher.z) < onto) continue;
+    const ahead = relX * ux + relZ * uz;
+    if (ahead <= 0 || ahead > LAUNCHER_DETOUR_RANGE_M || ahead > length) continue;
+    const side = relX * -uz + relZ * ux; // + = grille is on the (-uz, ux) side of the path
+    const reach = half * (Math.abs(ux) + Math.abs(uz));
+    if (Math.abs(side) >= reach) continue;
+    const away = side > 0 ? -1 : 1;
+    return { x: launcher.x - uz * away * reach, z: launcher.z + ux * away * reach };
+  }
+  return null;
 }
 
 /**
@@ -3861,7 +4001,11 @@ export function findNearestHumanTarget(fromPos, allCarts, netSlots, slotIndex = 
   const jitter = _levelHazards?.arenaHalf != null ? 0.5 : 1.8;
   const rawLeadX = nearestVel ? nearestVel.x * leadTimeS : 0;
   const rawLeadZ = nearestVel ? nearestVel.z * leadTimeS : 0;
-  const lead = clampAiLeadDisplacement(rawLeadX, rawLeadZ);
+  // The short lead suits a close fight. Across Night Shift it left bots trailing the
+  // player, so Medium and Hard aim further ahead the longer the chase (NIGHT-SHIFT-CHASE-1).
+  const reach = isWideOpenRoof() && getActiveAiDifficulty() !== "easy"
+    ? clamp(Math.hypot(nearestPos.x - fromPos.x, nearestPos.z - fromPos.z) / 24 / leadTimeS, 1, 2.2) : 1;
+  const lead = clampAiLeadDisplacement(rawLeadX * reach, rawLeadZ * reach, AI_LEAD_DIST_CAP_M * reach);
   let targetX = nearestPos.x + lead.x;
   let targetZ = nearestPos.z + lead.z;
 
@@ -4003,15 +4147,33 @@ function ensureAiBehaviorState(cart) {
 const AI_ZONE_HOLD_FRACTION = 0.55;
 
 /**
- * MODE-01 Blue Light Special: per-difficulty chance that a bot commits to the zone instead
- * of its usual human/patrol roll. Easy drifts in and out, Hard rarely gives it up.
- * @param {string} difficulty
- * @returns {number}
+ * MODE-01 Blue Light Special: whether a bot is playing the ring right now. Lower
+ * difficulties notice a new ring late and take breaks from it ({@link getZonePlay}).
+ * @param {any} cart Carries its own plan for the current ring.
+ * @param {AiZone} zone
+ * @param {boolean} inside
+ * @param {number} nowMs
+ * @returns {boolean}
  */
-export function aiZoneContestChance(difficulty) {
-  if (difficulty === "easy") return 0.45;
-  if (difficulty === "hard") return 0.95;
-  return 0.75;
+export function aiZoneCommitted(cart, zone, inside, nowMs) {
+  const play = getZonePlay(getActiveAiDifficulty());
+  /** @param {readonly number[]} range */
+  const roll = ([min, max]) => (max > min ? min + Math.random() * (max - min) : min);
+  const index = zone.index ?? 0;
+  let plan = cart.aiZonePlan;
+  if (!plan || plan.index !== index || nowMs < plan.madeAtMs) {
+    // A bot already playing this ring has nothing to react to.
+    const reactMs = cart.aiTarget?.zoneIndex === index ? 0 : roll(play.reactMs);
+    plan = cart.aiZonePlan = { index, madeAtMs: nowMs, awayUntilMs: nowMs + reactMs, breakAtMs: null };
+  }
+  if (nowMs < plan.awayUntilMs) return false;
+  if (inside) plan.breakAtMs ??= nowMs + roll(play.holdMs);
+  if (plan.breakAtMs != null && nowMs >= plan.breakAtMs) {
+    plan.awayUntilMs = nowMs + roll(play.breakMs);
+    plan.breakAtMs = null;
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -4032,13 +4194,14 @@ export function aiZoneContestChance(difficulty) {
  */
 export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
   const radiusM = CONFIG.modes?.blueLightSpecial?.radiusM ?? 6.5;
+  const play = getZonePlay(getActiveAiDifficulty());
   const podium = _octagonHazards?.podiumFloorY && zone.zoneX === 0 && zone.zoneZ === 0;
   const toZoneX = zone.zoneX - fromPos.x;
   const toZoneZ = zone.zoneZ - fromPos.z;
   const distance = Math.hypot(toZoneX, toZoneZ);
   // Only use the public warning. Turn in place while scoring. A distant bot
   // cannot earn a fresh point in the final two seconds, so it can leave early.
-  if (zone.warnRemainingMs != null && zone.warnRemainingMs <= 2000
+  if (zone.warnRemainingMs != null && zone.warnRemainingMs <= play.previewMs
     && Number.isFinite(zone.nextX) && Number.isFinite(zone.nextZ)) {
     const next = _octagonHazards?.podiumFloorY && zone.nextX === 0 && zone.nextZ === 0
       ? { x: 0, z: 0 } : clampAiTargetAwayFromHazards(zone.nextX, zone.nextZ, cautious);
@@ -4053,7 +4216,8 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
   const fallY = CONFIG.fall?.yThreshold ?? -10;
   // Keep defensive targets inside the scoring area. Lurkers only engage close intruders.
   const style = cart.aiPersonality?.name;
-  const nearZone = radiusM * (style === "aggressor" ? 0.95 : style === "lurker" ? 0.4 : 0.72);
+  const nearZone = radiusM * (style === "aggressor" ? 0.95 : style === "lurker" ? 0.4 : 0.72)
+    * play.defendReach;
   let best = null;
   let bestD2 = Infinity;
   for (let i = 0; i < all.length; i += 1) {
@@ -4091,7 +4255,7 @@ export function pickAiZoneTarget(cart, fromPos, allCarts, zone, cautious) {
  * @param {any[]|null} netSlots Network slot metadata.
  * @param {number} nowMs Current time in milliseconds.
  * @param {number} [slotIndex] Cart slot for corner-sweep variety.
- * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol", tactic?:string, humanSlot?:number, intercept?:boolean, zoneIndex?:number, zoneHold?:boolean, preview?:boolean, defending?:boolean }}
+ * @returns {{ x: number, y?: number, z: number, aiDriveIntent?: "chase" | "patrol", tactic?:string, humanSlot?:number, intercept?:boolean, zoneIndex?:number, zoneHold?:boolean, offZone?:boolean, preview?:boolean, defending?:boolean }}
  */
 function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   ensureAiBehaviorState(cart);
@@ -4103,17 +4267,18 @@ function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
   const roll = Math.random();
 
   // * MODE-01: a Blue Light zone outranks every other NPC goal — the zone IS the score.
-  // * Capped by a difficulty roll so bots still trade off hunting a rival nearby.
   const zoneObjective = _aiZoneObjective?.();
-  if (
-    zoneObjective
-    && zoneObjective.count > 0
-    && (Math.random() < aiZoneContestChance(getActiveAiDifficulty())
-      || zoneObjective.warnRemainingMs != null
-      || cart.aiTarget?.defending || cart.aiTarget?.zoneHold
-      || Math.hypot(fromPos.x - zoneObjective.zoneX, fromPos.z - zoneObjective.zoneZ)
-        < CONFIG.modes.blueLightSpecial.radiusM + 3)
-  ) {
+  if (zoneObjective && zoneObjective.count > 0) {
+    const radiusM = CONFIG.modes.blueLightSpecial.radiusM;
+    const inside = Math.hypot(fromPos.x - zoneObjective.zoneX, fromPos.z - zoneObjective.zoneZ) < radiusM;
+    if (!aiZoneCommitted(cart, zoneObjective, inside, nowMs)) {
+      // Off the ring for now. Drive somewhere that leaves it open.
+      let away = pickAiPatrolTarget(cautious, slotIndex);
+      for (let i = 0; i < 6 && Math.hypot(away.x - zoneObjective.zoneX, away.z - zoneObjective.zoneZ) < radiusM + 3; i += 1) {
+        away = pickAiPatrolTarget(cautious, slotIndex);
+      }
+      return { ...away, aiDriveIntent: "patrol", offZone: true };
+    }
     const target = pickAiZoneTarget(cart, fromPos, allCarts, zoneObjective, cautious);
     return { ...target, zoneIndex: zoneObjective.index ?? 0, zoneHold: target.aiDriveIntent === "patrol" };
   }
@@ -4194,6 +4359,13 @@ function pickAiTarget(cart, fromPos, allCarts, netSlots, nowMs, slotIndex = 0) {
     });
     humanWeight = edged.humanWeight;
     patrolWeight = edged.patrolWeight;
+  }
+
+  // Night Shift is wide enough that a chase takes several decisions. Re-rolling each one
+  // sent bots off on patrol halfway to the player (NIGHT-SHIFT-CHASE-1).
+  if (isWideOpenRoof() && humanTarget) {
+    if (nowMs < (cart.aiChaseUntilMs ?? 0)) humanWeight = 1;
+    else if (roll < humanWeight) cart.aiChaseUntilMs = nowMs + getChaseCommitMs(getActiveAiDifficulty());
   }
 
   // A Cup rival can change the chase point, never the route around a pit.
@@ -4332,6 +4504,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     // * Already dropped — let the normal AI pick a real target this tick.
   }
 
+  const belt = _getSurfaceVelocity?.(cart, p, _scratchLinvel.y, _stepRoundNowMs) ?? null;
   const slotIndex = cart.slotIndex || 0;
   const onBackrooms = _levelHazards?.arenaHalf != null;
 
@@ -4358,7 +4531,8 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     }
     // * MODE-01: a bot idling inside a scoring zone reads as "not contesting it", so the
     // * random stop is off for the whole round while a zone is live.
-    if (allowPause && !_aiDeliveryTarget && !(_aiZoneObjective?.()?.count > 0) && Math.random() < getRandomStopChance(onBackrooms, getActiveAiDifficulty())) {
+    // Standing still on a moving belt rides it over the edge.
+    if (allowPause && !belt && !_aiDeliveryTarget && !(_aiZoneObjective?.()?.count > 0) && Math.random() < getRandomStopChance(onBackrooms, getActiveAiDifficulty())) {
       cart.aiPauseUntilMs = now + (400 + Math.random() * 700);
       cart.aiLastProgressMs = now;
       // * Don't re-roll a pause the instant this one ends — commit to driving for a beat.
@@ -4392,7 +4566,9 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       ? (lv.x * toHoleX + lv.z * toHoleZ) / (speed * toHoleLen)
       : 0;
     // * STOREROOMS-NPC-SELFKO-2 L1: also reverse on short TTE, not only lip + 0.22.
-    if (now >= cart.aiReverseUntilMs && shouldNpcPanicReverseSquareHole({
+    // * STOREROOMS-NPC-PATH-1: and only when the path really crosses the void.
+    if (now >= cart.aiReverseUntilMs && squareHolePathCrosses(p.x - hole.x, p.z - hole.z, lv.x, lv.z, _levelHazards.half)
+      && shouldNpcPanicReverseSquareHole({
       cheb,
       half: _levelHazards.half,
       keepOut: lip,
@@ -4417,11 +4593,12 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   // * route around any blocking stage plinth or spawn support before hitting its flat wall.
   if (_squareArenaHazards && !onSpawnPlatform) {
     const targetY = cart.aiTarget?.y ?? 0;
-    if (p.y < 2.2 && targetY > 2.4) {
+    if (p.y < 2.2 && targetY > 2.4 && isOverRaisedStage(cart.aiTarget.x, cart.aiTarget.z)) {
       const waypoint = findElevationWaypointForTarget(p.x, p.z, cart.aiTarget.x, cart.aiTarget.z);
       cart._aiWorkingTarget = waypoint ? { x: waypoint.x, z: waypoint.z } : null;
     } else if (cart.aiTarget) {
-      cart._aiWorkingTarget = routeAroundBlockingBox(p.x, p.z, cart.aiTarget.x, cart.aiTarget.z, p.y);
+      cart._aiWorkingTarget = routeAroundBlockingBox(p.x, p.z, cart.aiTarget.x, cart.aiTarget.z, p.y)
+        ?? (p.y < 2.2 ? routeAroundAcLauncher(p.x, p.z, cart.aiTarget.x, cart.aiTarget.z) : null);
     } else {
       cart._aiWorkingTarget = null;
     }
@@ -4602,7 +4779,8 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   } else if (_squareArenaHazards) {
     // * Open square roof: steer away from all four exposed edges and around solid box obstacles.
     applyBoxKeepOutAvoidance(p.x, p.z, p.y, toTarget, activeTarget.x, activeTarget.z);
-    applySquareArenaRimAvoidance(p.x, p.z, lv, toTarget);
+    if (belt) aimAcrossBelt(toTarget, belt);
+    applySquareArenaRimAvoidance(p.x, p.z, lv, toTarget, beltSafeArenaHalf(p.x, p.z, belt, _squareArenaHazards.arenaHalf));
   } else if (_roundArenaHazards) {
     applyCircularKeepOutAvoidance(p.x, p.z, toTarget, activeTarget.x, activeTarget.z);
     applyClassicOuterRimAvoidance(p.x, p.z, lv, toTarget, _roundArenaHazards.arenaHalf);
@@ -4829,7 +5007,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
   } else if (_squareArenaHazards) {
     // * Open-square roof time-to-death brake across all four exposed edges.
     const secondsToEdge = squareArenaSecondsToEdge(
-      p.x, p.z, lv.x, lv.z, _squareArenaHazards.arenaHalf,
+      p.x, p.z, lv.x, lv.z, beltSafeArenaHalf(p.x, p.z, belt, _squareArenaHazards.arenaHalf),
     );
     if (secondsToEdge < 0.8) {
       forward *= clamp(secondsToEdge / 0.8, 0.3, 1);
@@ -4852,7 +5030,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
       forward = -0.85;
     }
   }
-  if (zoneDistance < zoneRadius + 5 && (!preview || zoneDistance <= zoneRadius)
+  if (!cart.aiTarget?.offZone && zoneDistance < zoneRadius + 5 && (!preview || zoneDistance <= zoneRadius)
     && now >= cart.aiAvoidanceCommitUntilMs && forward > 0) {
     // Bleed speed before entry. Never reverse a cart already sliding backwards.
     // A short ram is useful only while the opponent is ahead and still in range.
@@ -4861,7 +5039,7 @@ export function getAiAxis(now, cart, allCarts, netSlots) {
     // current velocity carries it through the rim, even with a small yaw error.
     const leaving = zoneDistance < zoneRadius
       && Math.hypot(p.x - liveZone.zoneX + lv.x * 0.45, p.z - liveZone.zoneZ + lv.z * 0.45) > zoneRadius;
-    const limit = leaving ? 0 : defending ? 8 : holdingZone || preview ? 0 : absYawDiff > 1.2 ? 3 : zoneDistance * 1.4;
+    const limit = leaving ? 0 : defending ? getZonePlay(getActiveAiDifficulty()).ramSpeed : holdingZone || preview ? 0 : absYawDiff > 1.2 ? 3 : zoneDistance * 1.4;
     const along = -Math.sin(currentYaw) * lv.x - Math.cos(currentYaw) * lv.z;
     if (along > limit + 1) forward = -0.8;
     else forward = Math.min(forward, clamp((limit - along) * 0.16, 0, 1));

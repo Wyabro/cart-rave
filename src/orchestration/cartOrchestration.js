@@ -64,7 +64,9 @@ import {
   getEdgeSaveHopChance,
   getHopAlignmentDotMin,
   isHardTactics,
+  getDifficultyMods,
   resolveNpcBoostMode,
+  rollNpcChance,
 } from "../aiDifficulty.js";
 import { resolveNpcHumanBoostCommit } from "../utils/soloRubberband.js";
 import { clearNpcCartCache } from "../gameLoop.js";
@@ -1476,6 +1478,11 @@ function npcAimAngleDeg(npc, targetPos) {
   return Math.acos(clamp(ramBoostForwardXZ.dot(ramBoostToTargetXZ), -1, 1)) * (180 / Math.PI);
 }
 
+/** Gary's fight is tuned around a fresh roll every frame. Everyone else rolls once per opportunity. */
+function npcTakesChance(npc, key, nowMs, chance) {
+  return getGaryFight() ? Math.random() < chance : rollNpcChance(npc, key, nowMs, chance);
+}
+
 /**
  * @param {number} nowMs
  * @param {ReturnType<typeof createCart>} npc
@@ -1544,7 +1551,7 @@ function maybeTriggerNpcOpportunisticRamBoost(nowMs, npc) {
 
   let aimSlackDeg = 0;
   if (!nearestIsHuman) {
-    if (Math.random() >= (npc.aiPersonality?.npcRamCommitChance ?? 0.25)) return;
+    if (!npcTakesChance(npc, "ram", nowMs, npc.aiPersonality?.npcRamCommitChance ?? 0.25)) return;
   } else if (Netcode.detectGameMode() === "solo") {
     const solo = Simulation.getSoloRubberbandFactors(netSlots);
     aimSlackDeg = solo.aimSlackDeg;
@@ -1555,8 +1562,8 @@ function maybeTriggerNpcOpportunisticRamBoost(nowMs, npc) {
       dist,
       difficulty: diff,
       cfg: ncfg,
-    }).commit;
-    if (commit <= 0 || Math.random() >= commit) return;
+    }).commit * (getGaryFight() ? 1 : getDifficultyMods(diff).humanBoostCommitMul);
+    if (!npcTakesChance(npc, "human", nowMs, commit)) return;
   }
 
   const angleDeg = npcAimAngleDeg(npc, op);
@@ -1679,8 +1686,7 @@ function maybeTriggerNpcOpportunisticHop(nowMs, npc) {
 
   const baseChance = ncfg.chance ?? 0.11;
   const edgeChance = getEdgeSaveHopChance(ncfg.edgeSaveChance ?? 0.18, getActiveAiDifficulty());
-  const roll = Math.random();
-  if (roll >= (nearHazard ? edgeChance : baseChance)) return;
+  if (!npcTakesChance(npc, "hop", nowMs, nearHazard ? edgeChance : baseChance)) return;
 
   triggerHop(npc, nowMs);
 }

@@ -2,6 +2,7 @@
 
 import * as THREE from "three";
 import { RAPIER } from "../physics/rapierInstance.js";
+import { shedFromDeckSide } from "../physics/deckSide.js";
 import { computeSpawnAngleForSlot } from "../config.js";
 import {
   createNightShiftArenaFinish,
@@ -795,7 +796,13 @@ function buildRooftop(scene, world, config, options = {}) {
     pitInnerRadius: 0,
     recordLabelMat: null,
     upgradeRecordReflector: null,
-    aiHazards: getNightShiftBlockoutHazards(),
+    aiHazards: {
+      ...getNightShiftBlockoutHazards(),
+      applySurfaceMotion(cart, dt) {
+        if (!cart?.body || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) return;
+        shedFromDeckSide(cart.body, cart.body.translation(), ARM_HALF_LENGTH, dt);
+      },
+    },
     nightShiftDiagnostics: cityArchitecture.diagnostics,
     triggerLauncherPulse: (launcherId) => arenaFinish.triggerLauncherPulse(launcherId),
     update: (timeMs) => {
