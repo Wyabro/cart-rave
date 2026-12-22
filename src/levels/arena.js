@@ -1,5 +1,6 @@
 // arena.js — dancefloor record, pit wall, and spawn booth geometry + physics
 
+import { arenaShadows } from "./arenaShadows.js";
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -2960,6 +2961,19 @@ export async function initArena(scene, world, config, options = {}) {
   vinylDetailMesh.userData.isVinylDetail = true;
   recordMesh.add(vinylDetailMesh);
 
+  // A shadow-only light keeps the vinyl reflections and booth colors unchanged.
+  // Reuse the detail ring so the mask ends at the spindle and outer rim.
+  const shadowKey = new THREE.DirectionalLight(0xffffff, 0);
+  shadowKey.position.set(-49, 53, 26);
+  const shadows = arenaShadows("classicRecord", shadowKey, options);
+  const shadowRing = new THREE.Mesh(vinylDetailGeo, new THREE.ShadowMaterial({
+    opacity: 0.56, depthWrite: false, fog: false,
+  }));
+  shadowRing.rotation.x = -Math.PI / 2;
+  shadowRing.position.y = reflectorYOffset + 0.006;
+  shadowRing.receiveShadow = true;
+  shadowRing.renderOrder = 2;
+
   // * Solid opaque floor ring — covers the record surface when the Reflector is hidden
   // * (Low + Medium; QUALITY_KNOBS.*.reflector). Medium keeps postFx/bloom; a clearcoat-shiny
   // * solid floor was feeding the neon bloom bright-pass and washing the center label white
@@ -4034,6 +4048,10 @@ export async function initArena(scene, world, config, options = {}) {
   }
 
   function dispose() {
+    shadows.dispose();
+    shadowKey.removeFromParent();
+    shadowRing.removeFromParent();
+    shadowRing.material.dispose();
     getWebGpuUltraFx()?.disposeCartRaveUltraFx();
     cartReflections.dispose();
     if (grooveResult) unregisterMirrorExclude(grooveResult.ringMesh);
@@ -4125,6 +4143,7 @@ export async function initArena(scene, world, config, options = {}) {
    * @param {number} timeMs
    */
   function update(timeMs) {
+    shadows.update();
     boothBuild.updateFog?.(timeMs);
     raveDecor.update?.(timeMs);
     if (recordReflector.visible) {
@@ -4177,6 +4196,14 @@ export async function initArena(scene, world, config, options = {}) {
    * @param {import("../utils/qualityTiers.js").QualityKnobs} knobs
    */
   function applyQualityTier(knobs) {
+    shadows.applyQualityTier(knobs);
+    if (shadowKey.castShadow && !shadowKey.parent) {
+      scene.add(shadowKey);
+      recordMesh.add(shadowRing);
+    } else if (!shadowKey.castShadow) {
+      shadowKey.removeFromParent();
+      shadowRing.removeFromParent();
+    }
     const on = knobs.arenaFillLights;
     pitUplight.visible = on;
     pitRimFill.visible = on;

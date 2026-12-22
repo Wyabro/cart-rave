@@ -76,3 +76,9 @@ On RTX 4090, 1600 by 900 four-cart Solo starts, Ultra went from 470 shadow updat
 ## Storerooms optimization
 
 Wyatt approved the ceiling shadows. Self-review of arenaShadows.js and nightShadows.test.js. Align the shadow camera with the square floor. Reduce the map from 2048 by 2048 to 1536 by 1664 (39.1% fewer pixels). Sampling stays above 18 pixels per meter on both axes. All corner tests passed up to 15 m. Compare .diag-captures/fit-high.jpg and fit-ultra.jpg. One update per frame in 314 High and 295 Ultra frames. Short Solo p95 frame intervals on RTX 4090 at 1600 by 900 went from 9.3 to 12.6 ms and 15.3 to 15.6 ms respectively. This saves map storage. No frame rate gain established.
+
+## Cart Rave
+
+Self-review covered arena.js, arenaShadows.js and nightShadows.test.js. Reuse the vinyl detail geometry with a transparent shadow material. A zero-intensity directional light casts the cart silhouette without adding light to the booths or vinyl. Keep quarter-strength contact and one map update per frame on High and Ultra. The label shows the cast most clearly.
+
+Four-cart Solo, 1600 by 900 on RTX 4090. One map update per frame in 103 High and 197 Ultra frames. Driving views covered the vinyl, center label and hole on both tiers and outer rim on High. See .diag-captures/rave-edges.jpg and rave-verify.jpg. Build gameBoot-93cB5pd8.js reached play in Cart Rave and The Storerooms. QA passed 3,896 tests and replay checks. All six previews are local and opt-in. Wyatt checks Cart Rave next. Independent review, full rounds, midrange and multiplayer checks remain open.

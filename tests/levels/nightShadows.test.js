@@ -194,3 +194,31 @@ describe("The Storerooms ceiling shadows", () => {
     rig.dispose();
   });
 });
+
+describe("Cart Rave record shadows", () => {
+  it("covers the full record and shares one update with the mirror", () => {
+    const { rig, light, blob, renderer } = setup(true, false, "classicRecord");
+    light.position.set(-49, 53, 26);
+    light.updateMatrixWorld();
+    for (const tier of ["high", "high-lite", "ultra", "medium"]) {
+      rig.applyQualityTier(QUALITY_KNOBS[tier]);
+      const active = tier === "high" || tier === "ultra";
+      expect(light.castShadow).toBe(active);
+      expect(renderer.shadowMap.enabled).toBe(active);
+      expect(blob.userData.directionalShadow?.contactScale ?? 1).toBe(active ? 0.25 : 1);
+      if (!active) continue;
+      expect(light.shadow.autoUpdate).toBe(false);
+      light.shadow.needsUpdate = false;
+      rig.update();
+      expect(light.shadow.needsUpdate).toBe(true);
+      light.shadow.updateMatrices(light);
+      for (let i = 0; i < 64; i++) for (const y of [0, 15]) {
+        const a = i * Math.PI / 32;
+        const p = new THREE.Vector3(26.4 * Math.cos(a), y, 26.4 * Math.sin(a));
+        p.project(light.shadow.camera);
+        expect(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z))).toBeLessThan(1);
+      }
+    }
+    rig.dispose();
+  });
+});

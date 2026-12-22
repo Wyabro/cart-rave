@@ -22,6 +22,7 @@ function collect(root) {
 // Light-space bounds cover the deck, its corners, and airborne carts.
 // The low setting sun compresses the playable deck vertically in light space.
 const profiles = {
+  classicRecord: { width: 30, bottom: -23, top: 34, near: 25, far: 115, bias: -0.00016, normalBias: 0.028 },
   backrooms: { width: 41, bottom: -43, top: 46, near: 40, far: 145, bias: -0.00015, normalBias: 0.035 },
   lastCheckout: { width: 41, bottom: -27, top: 41, near: 25, far: 140, bias: -0.00015, normalBias: 0.035 },
   slickrockDivide: { width: 38, bottom: -34, top: 34, near: 36, far: 160, bias: -0.00018, normalBias: 0.055 },
@@ -30,7 +31,7 @@ const profiles = {
 };
 
 /**
- * @param {"rooftop" | "zanzibar" | "slickrockDivide" | "lastCheckout" | "backrooms"} arena
+ * @param {"rooftop" | "zanzibar" | "slickrockDivide" | "lastCheckout" | "backrooms" | "classicRecord"} arena
  * @param {THREE.DirectionalLight} light
  * @param {{ renderer?: any, getCarts?: () => any[], menuPreview?: boolean }} options
  * @param {boolean} [preview]
@@ -115,7 +116,7 @@ export function arenaShadows(arena, light, { renderer, getCarts, menuPreview }, 
     shadow.camera.updateProjectionMatrix();
     if (store) shadow.camera.up.set(0, 0, -1);
     shadow.mapSize.set(mapWidth, mapHeight);
-    Object.assign(shadow, { bias, normalBias, autoUpdate: dynamic && arena !== "lastCheckout" && arena !== "backrooms", needsUpdate: true });
+    Object.assign(shadow, { bias, normalBias, autoUpdate: dynamic && !["lastCheckout", "backrooms", "classicRecord"].includes(arena), needsUpdate: true });
     for (const mesh of casters) mesh.castShadow = true;
     light.castShadow = true;
     moving = dynamic;
