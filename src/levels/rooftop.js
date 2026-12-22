@@ -697,7 +697,7 @@ function buildRooftop(scene, world, config, options = {}) {
     partyDressing.applyQualityTier(knobs);
     atmosphere.applyQualityTier(knobs);
     if (world && !effects && knobs.skyExtras && typeof document !== "undefined") {
-      effects = createNightShiftEffects(root, plan);
+      effects = createNightShiftEffects(root, plan, roofMaterial.roughnessMap);
     }
     effects?.applyQualityTier(knobs);
     // * `skyExtras` is the Classic SKY rig's flag. Using it for the deck's own lights meant Low —

@@ -418,6 +418,7 @@ export function sampleNightShiftRoofDeck(u, v, seed = SURFACE_SEED) {
     occlusion,
     courseIdx,
     isBattenZ,
+    rollGrain,
     scuff,
     damp,
   };
@@ -451,10 +452,11 @@ function buildRoofDeckTextures(seed) {
       albedoBytes[o + 1] = sample.g;
       albedoBytes[o + 2] = sample.b;
       albedoBytes[o + 3] = 255;
-      const rb = clampByte(sample.roughness * 255);
-      roughBytes[o] = rb;
-      roughBytes[o + 1] = rb;
-      roughBytes[o + 2] = rb;
+      // Three reads roughness from green. Share the runoff and membrane grain
+      // with the reflection pass without allocating a second roof texture.
+      roughBytes[o] = clampByte(sample.damp * 255);
+      roughBytes[o + 1] = clampByte(sample.roughness * 255);
+      roughBytes[o + 2] = clampByte(sample.rollGrain * 255);
       roughBytes[o + 3] = 255;
       heightField[index] = sample.height;
     }

@@ -23,9 +23,10 @@ function setup(reduced = false) {
     mesh.setMatrixAt(0, new T.Matrix4().makeScale(10, 15, 10));
     root.add(mesh);
   }
-  const effects = createNightShiftEffects(root, createNightShiftCityPlan());
+  const roofMap = new T.DataTexture();
+  const effects = createNightShiftEffects(root, createNightShiftCityPlan(), roofMap);
   effects.applyQualityTier({ skyExtras: true, reflector: true });
-  return { effects, root, get: key => root.getObjectByName("night-shift-" + key) };
+  return { effects, root, roofMap, get: key => root.getObjectByName("night-shift-" + key) };
 }
 function lampOpacities(group) {
   const values = [];
@@ -83,7 +84,41 @@ it("leaves a visible gap between the italic words on the marquee", () => {
   effects.dispose();
 });
 
-it("skips only below-deck geometry and restores visibility after a failed reflection", () => {
+it("shares the roof texture across tier changes and leaves its disposal to the roof", () => {
+  const { effects, get, roofMap } = setup();
+  const release = vi.spyOn(roofMap, "dispose");
+  for (let i = 0; i < 3; i++) {
+    const mirror = get("reflection");
+    expect(mirror.material.uniforms.roofMap.value).toBe(roofMap);
+    expect(mirror.geometry.parameters.width).toBeLessThanOrEqual(72);
+    effects.applyQualityTier({ skyExtras: true, reflector: false });
+    expect(get("reflection")).toBeUndefined();
+    effects.applyQualityTier({ skyExtras: true, reflector: true });
+  }
+  effects.dispose();
+  expect(release).not.toHaveBeenCalled();
+  roofMap.dispose();
+});
+
+it("clips unused mirror rows while keeping room for ripple and blur", () => {
+  const { effects, get, root } = setup();
+  const mirror = get("reflection");
+  const target = mirror.getRenderTarget();
+  const camera = new T.PerspectiveCamera(60, 16 / 9, 0.1, 500);
+  camera.position.set(0, 4, 45);
+  camera.lookAt(0, 0, 15);
+  camera.updateMatrixWorld();
+  root.parent.updateMatrixWorld();
+  const renderer = { getRenderTarget() { throw new Error("stop before draw"); } };
+  expect(() => mirror.onBeforeRender(renderer, root.parent, camera)).toThrow("stop before draw");
+  const top = new T.Vector3(0, mirror.position.y, -35.9).project(camera);
+  expect(target.scissorTest).toBe(true);
+  expect(target.scissor.w).toBeGreaterThan((top.y * .5 + .5 + .02) * target.height);
+  expect(target.scissor.w).toBeLessThan(target.height);
+  effects.dispose();
+});
+
+it("skips below-deck scenery and particles and restores visibility after a failed reflection", () => {
   const { effects, root, get } = setup();
   effects.applyQualityTier({ skyExtras: true, reflector: false });
   const streets = new T.Group();
@@ -103,6 +138,8 @@ it("skips only below-deck geometry and restores visibility after a failed reflec
   const renderer = {
     getRenderTarget() {
       expect(scene.matrixWorldAutoUpdate).toBe(false);
+      expect(get("air").visible).toBe(false);
+      expect(get("marquee").visible).toBe(true);
       expect(streets.visible).toBe(false);
       expect(tower.visible).toBe(false);
       expect(slab.visible).toBe(false);
@@ -111,6 +148,7 @@ it("skips only below-deck geometry and restores visibility after a failed reflec
     },
   };
   expect(() => get("reflection").onBeforeRender(renderer, scene, camera)).toThrow("test reflection");
+  expect(get("air").visible).toBe(true);
   expect(streets.visible).toBe(true);
   expect(tower.visible).toBe(false);
   expect(slab.visible).toBe(true);
