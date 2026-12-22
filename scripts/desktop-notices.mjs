@@ -6,6 +6,7 @@ const licenses = {
   "@dimforge/rapier3d": "LICENSE",
   "@dimforge/rapier3d-simd": "LICENSE",
   animejs: "LICENSE.md",
+  "@rive-app/canvas-advanced": null,
   gsap: null,
   "lottie-web": "LICENSE.md",
   howler: "LICENSE.md",
