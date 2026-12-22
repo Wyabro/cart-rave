@@ -247,7 +247,13 @@ Six controlled poses per mode passed on High WebGL, Low WebGL with Steady Camera
 5. Reload. Check both stamps, the five saved results and the original Solo arena. Return to ordinary Solo. Check for four normal carts. Record confusing cues, jokes that lost their timing and any reason to skip a repeat.
 6. Check Karen’s ticket and binder, Kevin’s cans, Wayne’s scanner and Gary’s bananas, tie and gold rim. Watch their glasses during hits and falls. Check for gaps, flicker and extra frames. Review the [temporary audio](docs/planning/produce-problems-audio.md) on speakers.
 
-**Future scene check.** Use [After Hours](docs/planning/shift-cups-production.md#after-hours) as the reference. Watch the tenth loss once with sound off. Check the tie, Gary’s look at the clock and the last light. Turn sound on. Check the click, ticks, voice and distant squeak. Skip during the turn and during the line. Check the loss count, next attempt and controller focus. Repeat with reduced motion.
+**Cinematics review · CAMP-05.** Use a clean profile, headphones and High graphics on the Windows PC. Record the frame rate in the elevator and Identity Theft.
+
+1. Watch the opening and all five match trips without skipping. Note any line, cut or joke that drags. Each trip should tell a different story. Replay one match and check that its trip lasts under three seconds.
+2. Dress the cart in a loud paint, pattern and basket. Beat Kevin until Identity Theft plays. Check your look, his copied parts and both reflections in the door. Repeat with a dark, plain cart.
+3. Lose to Gary once, twice, five times and ten times. The tenth plays After Hours. Check the tie, the clock and the last light with sound on and off. The eleventh keeps only the line.
+4. Win. Check the banana, the folder and the last look over the shoulder.
+5. Skip early, late and during a line with keyboard and controller. Repeat one scene with reduced motion, Steady Camera and Low graphics. Check the loss count, next attempt and controller focus.
 
 ### Locker checks · CUSTOM-01
 

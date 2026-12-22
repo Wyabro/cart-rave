@@ -2,7 +2,7 @@
 
 ## Chapter 1 inventory
 
-The Windows playtest uses 176 standalone media files. The updated cart and visor replace two earlier models. The 27 additions are [15 temporary voice clips](produce-problems-audio.md), [Kevin’s film](../../public/cinematics/identity-theft.mp4) and 11 [cinematic sound cues](camera-feel.md). The inventory records file contents. It does not clear rights for release.
+The Windows playtest uses 187 standalone media files. The updated cart and visor replace two earlier models. The 38 additions are [27 temporary voice clips](produce-problems-audio.md) and 11 [cinematic sound cues](camera-feel.md). Kevin’s scene now runs in the game, so his film left the package. The inventory records file contents. It does not clear rights for release.
 
 Run `npm run desktop:pack -- --freeze` to build a new folder and ZIP. Run `node scripts/check-desktop-notices.mjs` before handing off the portable copy. The manifest at `release/FROZEN_COMPARISON.json` identifies the current revision, executable and ZIP.
 

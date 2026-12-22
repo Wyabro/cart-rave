@@ -2,7 +2,9 @@
 
 [Story and sound](shift-cups-production.md) · [Shots and exact subtitles](../../src/ui/cupShots.js) · [Scene sound](../../src/ui/cupSceneSound.js) · [Work order](shift-cups-work.md#camp-05)
 
-**Local prototype. Every voice and music cue below is temporary.** The 15 spoken takes use offline Windows System.Speech with Microsoft Zira Desktop. FFmpeg changed the pitch and timing for each character. These takes serve internal timing tests. Replace them before release. Wyatt supplies the performances and processed voices. Keep a separate record of the rights and credits for the final audio.
+**Local prototype. Every voice and music cue below is temporary.** The 27 spoken takes use offline [Piper](https://github.com/OHF-Voice/piper1-gpl) voices with pitch and timing edits in FFmpeg. They replace the earlier Microsoft Zira takes. Use them for internal timing tests only and replace them before release. Wyatt supplies the performances and processed voices. Keep a separate record of the rights and credits for the final audio.
+
+**Draft lines for Wyatt.** KAREN_004, 005, 006 and 009, KEVIN_010 and 011, and WAYNE_002, 003 and 007 are new on this pass. The elevator lines come from the [approved script](playtest-BQdKtMNs.md#approved-match-4-freight-elevator-scene). KAREN_014 is retired because it repeated on every trip.
 
 ## Record and replace
 
@@ -36,7 +38,11 @@ Keep an expensive, polite smile. Take every minor breach of policy personally. �
 |---|---|---|---|---|
 | KAREN_001 | Accidental registration | This cart is still in its packaging. | 2.1 s | Appeal to an official who clearly missed the evidence. |
 | KAREN_003 | Departure for Cart Rave | I specifically requested an aisle seat. | 2.4 s | Barely restrained anger. Stress “specifically.” |
-| KAREN_014 | Boarding with a complaint on file | I have documented everything. | 1.7 s | Very calm. Let the binder do the rest. |
+| KAREN_004 | Match 2, the blue light moves | I saw that light first. | 1.5 s | She is already filling in the form. |
+| KAREN_005 | Match 2, player leads the Cup | Beginner’s luck is against store policy. | 2.2 s | Quote the policy from memory. |
+| KAREN_006 | Match 3, after the truck brakes | That is going in the binder. | 1.5 s | Quiet. The threat is the binder. |
+| KAREN_008 | Match 4, after pressing the emergency button | I’d like to speak to whoever authorized this transportation. | 2.9 s | Speak to the panel as if it employs people. |
+| KAREN_009 | Match 5, outside Gary’s aisle | I do not need to speak to the manager. | 1.9 s | The first time she has ever said this. |
 
 ### Kevin
 
@@ -45,7 +51,10 @@ Young sports commentator. Imagine a stadium full of fans. “Rival” rhymes wit
 | ID | Trigger | Exact words | Target | Direction |
 |---|---|---|---|---|
 | KEVIN_001 | First look at Cart #128 | Finally. A worthy rival. | 2.2 s | This is the defining moment of his career. |
-| KEVIN_008 | Night Shift trip after copying the player | We have completely different styles. | 2.0 s | Offended that anyone would compare the two outfits. |
+| KEVIN_008 | Match 4 elevator, beside the player | We have completely different styles. | 2.0 s | Offended that anyone would compare the two outfits. |
+| KEVIN_009 | Match 4, after matching every move | Stop doing that. | 1.0 s | Accuse the original of copying the copy. |
+| KEVIN_010 | Identity Theft, the accusation | I’ve had this color since I saw you with it. | 2.2 s | A complete defense, in his opinion. |
+| KEVIN_011 | Identity Theft, after the gasp | That’s identity theft. | 1.3 s | Whisper it to the jury. |
 
 ### Wayne
 
@@ -54,6 +63,11 @@ Use a tired warehouse supervisor’s voice. Make the two counts of “four” so
 | ID | Trigger | Exact words | Target | Direction |
 |---|---|---|---|---|
 | WAYNE_001 | Routine boarding | Four carts out. I want four carts back. | 3.6 s | Read the first sentence from the clipboard. Make eye contact for the second. |
+| WAYNE_002 | Match 1, after a wheel rolls away | Three carts back. | 1.4 s | Correct the clipboard, not the world. |
+| WAYNE_003 | Match 3, answering Karen | Ma’am. It is all aisle. | 2.2 s | Point at the entire truck with your voice. |
+| WAYNE_005 | Match 4, doors closed | Nobody touch anything. | 1.6 s | He already knows. |
+| WAYNE_006 | Match 4, doors closed again | You didn’t see that. | 1.2 s | Flat. This has happened before. |
+| WAYNE_007 | Match 5, outside Gary’s aisle | Quiet. That’s the manager’s aisle. | 2.4 s | A park ranger near a bear. |
 
 ## Music for Wyatt
 
@@ -79,13 +93,16 @@ Use a 16-bar, 32-second source. Cut a short opening to the assembly and badge sh
 
 ## Temporary sound cues
 
-| Event | Sound and timing | Setting |
-|---|---|---|
-| Truck, delivery and arrival | Engine rise, engine fall and two reversing tones | SFX |
-| Assembly and classified file | A4, C5, B4, E4 in that order | Music |
-| Wheel, badge and registration | Squeak, wrench tap, snap and approval chime | SFX |
-| Manager entrance, promotion and defeat | Short D minor chord. The hydraulic rise plays at promotion. | Music and SFX |
-| Banana reaches the wheel | Soft impact before the line | SFX |
-| Spoken lines | Individual mono Opus files, 48 kHz, 48 kbps target. One file per cue. | Voice |
+The [scene sound file](../../src/ui/cupSceneSound.js) lists every cue by shot ID. Each one plays once from the cut.
 
-The master mute covers all three groups. All scene cues play once. The game fades them on skip and stops them when the page hides. Subtitles stay visible with audio off.
+| Scene | Score sketch | Effects |
+|---|---|---|
+| Opening | Pizzicato and bass in A minor, a fanfare at registration, a lonely four-note whistle for the attendant | Truck, dock door, cardboard, film, squeaky wheel, wrench, badge, confetti |
+| Trips 1, 2, 3 and 5 | Short pizzicato answers to the jokes. Organ outside Gary’s aisle. | Loose wheel, blue light, brakes, falling cargo, shutter |
+| Elevator | One orchestral climb from D, up a step per shot. It stops dead with the lift and explodes on the roof. | Cables, buzzer, doors, mop, thunder |
+| Gary | D minor organ, brass and timpani | Shutter, tie, intercom chime, hydraulics |
+| Losses | Quiet organ, then a cello for the tenth loss | Closing chime, light banks, clock |
+| Victory | The organic requiem on cello, organ and strings | Banana, folder |
+| Identity Theft | A pizzicato walk with its own late copy | Crowd murmur, glasses, one gasp |
+
+The master mute covers all three groups. Music ducks under dialogue. All scene cues play once. The game fades them on skip and stops them when the page hides. Subtitles stay visible with audio off.

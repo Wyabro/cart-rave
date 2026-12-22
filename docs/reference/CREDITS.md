@@ -88,8 +88,7 @@ Fallbacks only (not shipped): system-ui, Archivo Black (CSS fallback for Bungee)
 | `song2.opus` | Music | Created with Suno | Project credits identify Suno. Account evidence pending. |
 | `song3.opus` | Music | Created with Suno | Project credits identify Suno. Account evidence pending. |
 | `song4.opus` | Music | Created with Suno | Project credits identify Suno. Account evidence pending. |
-| `cup/*.opus` | Temporary Chapter 1 dialogue | Offline Microsoft Zira Desktop via System.Speech. Pitch and timing edits in FFmpeg. | 15 [internal timing takes](../planning/produce-problems-audio.md). Replace and review rights before release. |
-| `cinematics/identity-theft.mp4` | Kevin’s Chapter 1 film | Original Cart Clash scene and temporary voice and sound mix | Internal playtest. Replace the temporary voice and check audio rights before release. |
+| `cup/*.opus` | Temporary Chapter 1 dialogue | Offline [Piper](https://github.com/OHF-Voice/piper1-gpl) with four [Piper voices](https://huggingface.co/rhasspy/piper-voices). Gary: `en_GB-alan`. Karen: `en_GB-southern_english_female`, CC BY-SA 4.0. Kevin and Wayne: `en_US-danny`. Pitch and timing edits in FFmpeg. | 27 [internal timing takes](../planning/produce-problems-audio.md). Internal playtests only. Replace every take before release. |
 | `red-rock-rim.opus` | Red Rock Rim music | `Slickrock (4).mp3` | Supplied by project author |
 | `red-rock-rim-2.opus` | Red Rock Rim music | `Slickrock (1).mp3` | Supplied by project author |
 | `storerooms.opus`, `storerooms2.opus` | Music | Mixcraft exports, 3df86b8e | Track inputs pending |
