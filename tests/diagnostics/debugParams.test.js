@@ -327,8 +327,17 @@ it("defaults all finishes on and keeps overrides independent of lighting", async
   });
 });
 
-it("limits the temporal trial to explicit Night Shift Ultra launches", async () => {
+it("keeps the legacy temporal switch scoped to Night Shift Ultra", async () => {
   for (const [level, preset, expected] of [["rooftop","ultra",true],["rooftop","high",false],["zanzibar","ultra",false]]) {
-    expect((await load(`?level=${level}&preset=${preset}&nightTAA=1`)).getDebugParams().nightTAA).toBe(expected);
+    expect((await load(`?level=${level}&preset=${preset}&nightTAA=1`)).getDebugParams().temporalAA).toBe(expected);
   }
+});
+
+it("requires explicit Ultra temporal AA and respects the global off switch", async () => {
+  for (const [query, expected] of [
+    ["?level=zanzibar&preset=ultra&taa=1", true],
+    ["?level=backrooms&preset=high&taa=1", false],
+    ["?level=rooftop&preset=ultra&nightTAA=1&taa=0", false],
+    ["?level=classicRecord&preset=ultra", false],
+  ]) expect((await load(query)).getDebugParams().temporalAA).toBe(expected);
 });

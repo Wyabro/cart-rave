@@ -473,6 +473,8 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   scenePass.setMRT(sceneMrt);
   const beauty = scenePass.getTextureNode("output");
   // Resolve scene motion before bloom, grading, screen effects and HUD.
+  // TRAA reads only XY. Keep signed half-float precision without storing unused ZW.
+  if (opts.temporalAA) scenePass.getTexture("velocity").format = THREE.RGFormat;
   const temporal = opts.temporalAA
     ? traa(beauty, scenePass.getTextureNode("depth"), scenePass.getTextureNode("velocity"), camera)
     : null;

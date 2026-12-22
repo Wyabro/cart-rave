@@ -75,7 +75,7 @@
  * @property {boolean|null} checkoutGrade Tier override (0 original, 1 approved). The Last Checkout preview (?checkoutGrade=1).
  * @property {boolean|null} redRockGrade Tier override (0 original, 1 approved). Red Rock Rim preview (?redRockGrade=1).
  * @property {boolean|null} sundialGrade Tier override (0 original, 1 approved). Sundial Station color preview (?sundialGrade=1).
- * @property {boolean} nightTAA Night Shift Ultra temporal AA trial.
+ * @property {boolean} temporalAA Ultra WebGPU temporal AA trial.
  * @property {boolean} deckMaterials All arena surface finishes.
  * @property {boolean} sundialMaterials Sundial deck wear override.
  * @property {boolean} nightMaterials Night Shift roof wear override.
@@ -284,7 +284,7 @@ function parseDebugParams(search) {
     checkoutGrade: gradeOverride("checkoutGrade"),
     redRockGrade: gradeOverride("redRockGrade"),
     sundialGrade: gradeOverride("sundialGrade"),
-    nightTAA: level === "rooftop" && preset === "ultra" && params.get("nightTAA") === "1",
+    temporalAA: preset === "ultra" && (params.get("taa") ?? (level === "rooftop" ? params.get("nightTAA") : null)) === "1",
     deckMaterials: gradeOverride("deckMaterials") ?? true,
     sundialMaterials: gradeOverride("sundialMaterials") ?? gradeOverride("deckMaterials") ?? true,
     nightMaterials: gradeOverride("nightMaterials") ?? gradeOverride("deckMaterials") ?? true,

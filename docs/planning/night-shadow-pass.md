@@ -437,3 +437,12 @@ GFX-32. Explicit Night Shift Ultra WebGPU launches with nightTAA=1 enable Three.
 
 Codex self-review of index-BUjGsfVq. Chrome GPU instrumentation observed TRAANode.history and TRAANode.resolve in the trial. Both on/off Solo starts loaded the roof lightmap without browser errors. Ultra drive run-bQWdup covered seven seconds including a fall and respawn. Sampled images were readable. Fast motion ghosting, camera cuts, sustained cost and independent review remain open.
 Client build and QA passed with 3,925 tests.
+
+### Six-arena temporal AA
+
+Use explicit `preset=ultra&renderer=webgpu&taa=1` at launch. Omit taa for normal rendering. The old nightTAA switch stays scoped to Night Shift. Explicit taa overrides it. The pipeline selects the effect at creation, so reload for comparisons.
+
+The WebGPU backend now stores the two signed velocity components read by TRAANode in RG16F. This saves four bytes per render pixel compared with RGBA16F. Chrome reported rg16float for velocity. The color and history buffers retain their original precision. No change to the default renderer path.
+
+Night Shift at 1280 by 720, Solo Ultra WebGPU, 3.3 seconds of forward and left input. The observed median animation interval was 3.6 ms before and after. The 95th percentile moved from 7.1 to 7.3 ms. Single runs with background activity cannot establish a frame rate improvement.
+Codex self-review of index-DD4nCXhB. QA passed 3,926 tests. All six motion runs allocated RG16F velocity with no browser errors. Several routes ended in falls. Night Shift seven-second driving review run-SiMOxH covered respawn. Independent review and sustained ghosting checks remain open.
