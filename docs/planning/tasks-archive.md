@@ -196,3 +196,9 @@ Wyatt approved the final models. ART-IMG3 supersedes the first spectator cart. S
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
 | STORE-GUARD-1 | Gemini + Codex | Passed | Added `tests/stores/gameStoreSubscribers.test.js` (static 6-subscriber inventory, `RoundPhase` literals, `gameStore` data keys, `getRoundState()` shape, atomic reset, and reference-identity contracts) and refreshed `tools/lib/archMap.mjs` + `docs/ARCHITECTURE.json` (digest `455bc73a`) in clean worktree `.diag-captures/store-guard` (`gemini/store-guard`, base `1d8dd5f8`, no runtime changes, concurrent work excluded). Independent review approved. Focused store tests (`21/21`), `arch:check`, and `npm run check` (`380` files / `3,982` tests, `typecheck`, `knip`, `briefing:check`, `health:check` after worktree `skills:sync`) passed. Codex merged c02397af into cart-clash. Full QA and all three replay checks passed. Local only. |
+
+## Repository sync and worktree cleanup
+
+| ID | Owner | State | Work and handoff |
+|---|---|---|---|
+| SYNC-ALL | Codex | Passed | Pushed through e270555b and verified origin/cart-clash. QA 4,144 and replays passed. Credits and ZIP checks covered 247 media files. Self-review confirmed 155 to 91 registered worktrees. Preserved 45 dirty, 37 divergent, four recent and four with open logs plus main. Git retired 64 merged checkouts. Windows left partial arena-coverage and store-licenses directories. Local evidence in .diag-captures/retired-20261222 and retire-clean.log / retire-retry.log. Branches and stashes retained. |
