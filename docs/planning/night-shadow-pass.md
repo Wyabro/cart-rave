@@ -136,15 +136,21 @@ High and Ultra each completed a 150-second Night Shift Solo round and started a 
 
 ## High ambient occlusion
 
-GFX-4B adds soft shading to nearby recesses. Use WebGL High with Post FX on and &ao=1. Omit the flag for the default view. Ultra keeps its existing effect. src/highAmbientOcclusion.js reuses scene depth in both composer buffers. Three.js GTAOPass runs at half width and height before bloom. The blend protects neon and sky and fades from 18 to 42 world units. src/main.js and src/scene.js synchronize quality and Post FX. src/utils/debugParams.js handles the preview flag.
+GFX-4B adds soft shading to nearby recesses. WebGL High enables it by default with Post FX on in all six arenas. Use `ao=0` to disable it. Ultra keeps its existing effect. src/highAmbientOcclusion.js reuses scene depth in both composer buffers. Three.js GTAOPass runs at half width and height before bloom. The blend protects neon and sky and fades from 18 to 42 world units. src/main.js and src/scene.js synchronize quality and Post FX. src/utils/debugParams.js handles the override.
 
-Self-review included driving views and a same-frame comparison. The instrumented High run covered all six arenas with no invalid samples or WebGL errors. A 1237 × 721 resize gave a 619 × 361 buffer. See .diag-captures/ao-confirm.log. Tests cover debug flags and pass lifetime. Wyatt reviews appearance. Codex still needs midrange timing before default use. Independent review remains open.
+Self-review included driving views and a same-frame comparison. The instrumented High run covered all six arenas with no invalid samples or WebGL errors. A 1237 × 721 resize gave a 619 × 361 buffer. See .diag-captures/ao-confirm.log. Tests cover debug flags and pass lifetime. Wyatt approved the default. Midrange timing is still open. Independent review remains open.
 Build, type checks, project checks and replay regression passed. The suite passed 3914 of 3915 tests in one run. One server test timed out. All 14 tests in beacons.test.js passed on a separate run.
 
 ### High buffer optimization
 
-Wyatt approved the look. GFX-4B changes src/highAmbientOcclusion.js and tests/misc/highAmbientOcclusion.test.js. The raw and filtered shading buffers use R16F instead of RGBA16F. The noise filter reads the red channel as luminance. The shader still uses eight samples per stage. All six arenas share this path. Keep the same preview flag, quality settings, shadows and Ultra path.
+Wyatt approved the look. GFX-4B changes src/highAmbientOcclusion.js and tests/misc/highAmbientOcclusion.test.js. The raw and filtered shading buffers use R16F instead of RGBA16F. The noise filter reads the red channel as luminance. The shader still uses eight samples per stage. All six arenas share this path. Shadow settings and the Ultra path stay unchanged.
 
 At 1920 × 1080 internal resolution, two 960 × 540 buffers require 2,073,600 bytes instead of 8,294,400 bytes before driver allocation overhead. This saves 75% of these two color attachments. It excludes scene depth and other targets. Batch timings varied. No frame rate gain is claimed.
 
 Self-review on WebGL High in Chrome used one frozen driving view per arena. Render fresh scene depth before comparing both formats. The earlier post-frame test had cleared depth and was discarded. In .diag-captures/ao-fresh.log, five filtered 800 × 450 maps matched exactly. One sample in The Storerooms differed by 0.0004883. All six produced shading and resized to 619 × 361 without WebGL errors. Build, type checks and 39 focused tests passed. Independent review and midrange hardware checks remain open.
+
+## Night Shift color grading
+
+GFX-5 uses `nightGrade=1` with Post FX on. Omit it to keep the original look. src/config.js sets a cool shadow tint, a small magenta highlight tint and a gentle lift in dark areas. src/scene.js selects this curve only for rooftop. Both renderers use the existing final shader. Exposure, bloom, reflections and UI stay unchanged. src/utils/debugParams.js holds the preview switch. Tests in tests/misc/colorGrade.test.js and tests/diagnostics/debugParams.test.js check defaults and switching arenas on both backends.
+
+Self-review compared the same driving frame with the curve off and on at 1600 × 900 on WebGL High and WebGPU Ultra. The roof has more blue separation. The boost arrows and cart colors remain visible. See local .diag-captures/grade-rooftop-{high,ultra}-{0,1}.jpg. Wyatt reviews the look next. Independent review is open.

@@ -628,6 +628,10 @@ export const CONFIG = {
     // CINE-01. Display-space adjustments in the arcade pass, before the
     // vignette and hit flashes. An absent profile leaves the color untouched.
     arenaGrade: {
+      rooftop: {
+        contrast: 0.16, shadowLift: 0.024, midtones: 0.015, saturation: 1.075,
+        shadows: [-0.024, 0.014, 0.041], highlights: [0.035, -0.007, 0.021],
+      },
       classicRecord: {
         contrast: 0.17, shadowLift: 0.044, midtones: 0.03, saturation: 1.09,
         shadows: [0.008, 0.009, 0.061], highlights: [0.007, 0.028, 0.046],

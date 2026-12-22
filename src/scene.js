@@ -815,7 +815,8 @@ export function applyRendererColorGrading(renderer, levelId, baseExposure = reso
 export function applyArcadeColorGrade(arcadePass, levelId) {
   const u = arcadePass?.uniforms;
   if (!u?.uGradeCurve) return;
-  const grade = CONFIG.postFx.arenaGrade[levelId];
+  const grade = levelId === "rooftop" && !getDebugParams().nightGrade
+    ? null : CONFIG.postFx.arenaGrade[levelId];
   if (!grade) {
     u.uGradeCurve.value.set(0, 0, 0, 1);
     u.uGradeShadows.value.set(0, 0, 0);

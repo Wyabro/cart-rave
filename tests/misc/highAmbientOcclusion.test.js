@@ -29,7 +29,7 @@ function setup() {
   return parts.composer;
 }
 
-it("keeps the normal WebGL path free of AO and depth textures", () => {
+it("keeps the opted-out WebGL path free of AO and depth textures", () => {
   dbg.ao = false;
   const composer = setup();
   expect(composer.passes.some(p => p.ao)).toBe(false);

@@ -270,7 +270,9 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 ## G · Camera and graphics review
 
-**GFX-4B ambient occlusion.** On WebGL High with Post FX on, compare the same camera route with and without `ao=1`. Check narrow gaps at the wheel mounts and shelf bases. Look for dark outlines, shimmer in motion and changes to bright signs. Switch Post FX off and back on.
+**GFX-5 Night Shift.** Compare the default view with `nightGrade=1` on High and Ultra. Check the roof edge, wet reflections, boost arrows and cart colors.
+
+**GFX-4B ambient occlusion.** On WebGL High with Post FX on, compare the default view with `ao=0` on the same route. Check narrow gaps at the wheel mounts and shelf bases. Look for dark outlines, shimmer in motion and changes to bright signs. Switch Post FX off and back on.
 
 **GFX-4A Night Shift reflections.** On High and Ultra, drive across the wet patches near the center and turn toward the colored stage lights. Check the cart reflections against the shadows. Cross a ramp and look back from the deck. Check for a bright edge or a second image above the roof. Select Play Again and check the same route.
 

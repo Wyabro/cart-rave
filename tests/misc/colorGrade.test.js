@@ -53,6 +53,8 @@ describe("CINE-01 driving camera looks", () => {
         arcadeCfg: { aberration: 0, scanlineDensity: 1, vignette: 0 }, arcadeEnabled: true,
       });
     const u = parts.arcadePass.uniforms;
+    const params = getDebugParams();
+    const originalGrade = params.nightGrade;
     try {
       const scale = parts.bloomPass.userData.bloomScale < 1 ? 1.2 : 1;
       for (const [id, exposure, bloom, curve] of [
@@ -73,7 +75,13 @@ describe("CINE-01 driving camera looks", () => {
         expect(u.uGradeShadows.value.length() > 0).toBe(Boolean(curve));
         expect(u.uGradeHighlights.value.length() > 0).toBe(Boolean(curve));
       }
+      params.nightGrade = true;
+      applyArcadeColorGrade(parts.arcadePass, "rooftop");
+      expect(u.uGradeCurve.value.toArray()).toEqual([0.16, 0.024, 0.015, 1.075]);
+      applyArcadeColorGrade(parts.arcadePass, "backrooms");
+      expect(u.uGradeCurve.value.toArray()).toEqual([0, 0, 0, 1]);
     } finally {
+      params.nightGrade = originalGrade;
       if (backend === "webgl") for (const pass of parts.composer.passes) pass.dispose();
       parts.composer.dispose();
     }

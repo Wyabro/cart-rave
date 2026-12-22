@@ -69,7 +69,8 @@
  * @property {{ threshold?: number, strength?: number, radius?: number, smoothWidth?: number } | null} bloomTune
  * @property {"og" | "v2"} floor Classic High vinyl profile (see ?floor=)
  * @property {"v2" | "mid" | "og"} bloom Bloom knob profile (see ?bloom=)
- * @property {boolean} ao WebGL High ambient occlusion preview (?ao=1).
+ * @property {boolean} ao WebGL High ambient occlusion (?ao=0 disables).
+ * @property {boolean} nightGrade Night Shift color preview (?nightGrade=1).
  * @property {boolean} directionalShadows Allow directional shadows on supported tiers unless disabled with ?shadows=0.
  * @property {"auto" | "display" | "hdr"} bloomPipe Arena default or explicit comparison
  * @property {"webgl" | "webgpu"} renderer Requested renderer backend (see ?renderer=)
@@ -259,7 +260,8 @@ function parseDebugParams(search) {
     bloomTune,
     floor,
     bloom,
-    ao: params.get("ao") === "1",
+    ao: params.get("ao") !== "0",
+    nightGrade: params.get("nightGrade") === "1",
     directionalShadows: params.get("shadows") !== "0",
     bloomPipe,
     renderer,
