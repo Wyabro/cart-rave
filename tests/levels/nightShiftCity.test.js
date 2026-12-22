@@ -830,7 +830,7 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
     expect(diagonalMarqueeVerts).toBeGreaterThan(100);
     expect(soffitGlowVerts).toBeGreaterThan(20);
 
-    // Each circular approach has one paint stroke per sector.
+    // No raised paint strokes interrupt the bank-to-roof blend.
     const paint = hardware.geometry.getAttribute("position");
     for (const ramp of NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps) {
       const z = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment / (ramp.heights.length - 1);
@@ -842,7 +842,7 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
           sectors.add(Math.floor(Math.atan2(dz, dx) * 24 / Math.PI));
         }
       }
-      expect(sectors.size).toBe(48);
+      expect(sectors.size).toBe(0);
     }
 
     // Every rim cornice, scupper, and corbel vertex outside +-36 stays strictly below y = 0.
@@ -876,6 +876,7 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
     expect(root.children).toHaveLength(8);
 
     const hardware = root.getObjectByName("night-shift-stage-hardware");
+    expect(hardware.material.polygonOffsetFactor).toBe(0);
     const signals = root.getObjectByName("night-shift-stage-signals");
     const rotors = root.getObjectByName("night-shift-ac-rotors");
     const stageTiles = root.getObjectByName("night-shift-stage-floor-tiles");

@@ -101,16 +101,33 @@ function nightMirrorPass(root) {
 }
 
 // A slightly rippled, broken reflection in damp patches on the flat roof only.
-function wetDeck(tsl, root) {
+function wetDeck(tsl, root, ramps) {
   const pass = nightMirrorPass(root);
-  const geometry = new T.PlaneGeometry(71.8,71.8);
-  if (tsl) return tsl.createNightDeck(geometry, pass);
+  // The mirror sits above the flat membrane. Cut out each shallow bank
+  // so the mirror cannot cross its rim or draw over the toe plate.
+  const edge = 35.9;
+  const roof = new T.Shape();
+  roof.moveTo(-edge, -edge).lineTo(-edge, edge).lineTo(edge, edge).lineTo(edge, -edge).closePath();
+  const banks = [];
+  for (const ramp of ramps) {
+    const z = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment / (ramp.heights.length - 1);
+    const hole = new T.Path();
+    // Local Y maps to world -Z after the horizontal rotation.
+    const radius = ramp.halfWidth + ramp.sideEntry.width;
+    banks.push(new T.Vector3(ramp.x, -z, radius));
+    hole.absarc(ramp.x, -z, radius + 0.02, 0, Math.PI * 2, false);
+    roof.holes.push(hole);
+  }
+  const geometry = new T.ShapeGeometry(roof, 32);
+  if (tsl) return tsl.createNightDeck(geometry, pass, banks);
   const base=/** @type {any} */ (Reflector).ReflectorShader;
   const shader={...base,
+    uniforms: { ...base.uniforms, banks: { value: banks } },
     vertexShader:base.vertexShader.replace("void main()", "varying vec2 deck; void main()")
       .replace("vUv = textureMatrix", "deck = position.xy; vUv = textureMatrix"),
     fragmentShader:base.fragmentShader.replace("void main()",`
       varying vec2 deck;
+      uniform vec3 banks[2];
       float rand(vec2 p){return fract(sin(dot(p,vec2(15.13,74.61)))*4198.3);}
       float noise(vec2 p){
         vec2 i=floor(p),f=fract(p);
@@ -121,12 +138,16 @@ function wetDeck(tsl, root) {
         vec2 uv=vUv.xy/vUv.w;
         float dampness=noise(deck*.27)*.56+noise(deck*vec2(1.,2.3))*.29+noise(deck*5.)*.15;
         float grain=noise(deck*vec2(3.,29.));
-        uv.y+=(grain-.5)*.033;
+        uv.y+=(grain-.5)*.009;
         vec3 reflected=texture2D(tDiffuse,uv).rgb*.5;
-        reflected+=texture2D(tDiffuse,uv+vec2(.001,.006)).rgb*.25;
-        reflected+=texture2D(tDiffuse,uv-vec2(.001,.006)).rgb*.25;
+        reflected+=texture2D(tDiffuse,uv+vec2(.0007,.003)).rgb*.25;
+        reflected+=texture2D(tDiffuse,uv-vec2(.0007,.003)).rgb*.25;
         float mask=smoothstep(.34,.69,dampness)*(.55+.45*grain);
-      `).replace("vec4( blendOverlay( base.rgb, color ), 1.0 )","vec4(min(reflected,vec3(1.6)) * vec3(.44,.55,.70) * mask, 1.)")
+        for (int i=0;i<2;i++) {
+          float rim=distance(deck,banks[i].xy)-banks[i].z;
+          mask*=smoothstep(.03,1.8,rim);
+        }
+      `).replace("vec4( blendOverlay( base.rgb, color ), 1.0 )","vec4(min(reflected,vec3(1.6)) * vec3(.36,.43,.54) * mask, 1.)")
   };
   const mirror=new Reflector(geometry,{shader,textureWidth:800,textureHeight:450,multisample:0});
   mirror.rotation.x=-Math.PI/2;
@@ -288,7 +309,7 @@ function marquee(building){
   }};
 }
 
-export function createNightShiftEffects(root, plan) {
+export function createNightShiftEffects(root, plan, ramps) {
   const tsl = getWebGpuTsl();
   const time = {value:0};
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
@@ -315,7 +336,7 @@ export function createNightShiftEffects(root, plan) {
       atmosphere.group.visible = rooms.visible && !reduced;
       if (!knobs.reflector) releaseDeck();
       else if (!deck) {
-        deck = wetDeck(tsl, root);
+        deck = wetDeck(tsl, root, ramps);
         deck.name = "night-shift-reflection";
         root.add(deck);
       }

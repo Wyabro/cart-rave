@@ -220,13 +220,9 @@ describe("Night Shift blockout", () => {
         // * The main roof now carries per-face materials (+X, -X, +Y, -Y, +Z, -Z): index 2 is the
         // * top face, which is the material and the UV convention the ramp crest must join.
         const roofTopMaterial = Array.isArray(mainRoof.material) ? mainRoof.material[2] : mainRoof.material;
-        const topGroups = mesh.geometry.groups.filter(({ materialIndex }) => mesh.material[materialIndex] === roofTopMaterial);
-        expect(topGroups).toHaveLength(1);
-        const [{ start, count }] = topGroups;
+        expect(mesh.material).toBe(roofTopMaterial);
         for (let vertex = 0; vertex < positions.count; vertex++) {
-          const isTop = vertex >= start && vertex < start + count;
-          expect(isTop).toBe(normals.getY(vertex) > 0.5);
-          if (isTop) {
+          if (normals.getY(vertex) > 0.5) {
             expect(uv.getX(vertex)).toBeCloseTo(0.5 + positions.getX(vertex) / roofSize.width);
             expect(uv.getY(vertex)).toBeCloseTo(0.5 - positions.getZ(vertex) / roofSize.depth);
           }
@@ -264,7 +260,7 @@ describe("Night Shift blockout", () => {
             rim.add(index);
           }
         }
-        expect(rim.size).toBe(2 * (2 * ramp.sideEntry.endSegment + 1));
+        expect(rim.size).toBe(2 * (2 * ramp.sideEntry.endSegment + 1 + 3));
         // The guard must block a cart below either bank without projecting
         // through the curved driving surface or blocking the high opening.
         const guard = level.boothColliderHandles.map(handle => world.getCollider(handle))
@@ -296,6 +292,26 @@ describe("Night Shift blockout", () => {
           expect(entryUV.getX(index)).toBeCloseTo(0.5 + pos.getX(index) / roofSize.width);
           expect(entryUV.getY(index)).toBeCloseTo(0.5 - pos.getZ(index) / roofSize.depth);
         }
+        // The return shares position, texture and shading with both bank edges.
+        const bankNormals = entryMesh.geometry.getAttribute("normal");
+        const joined = new Map();
+        for (const i of entryIndices) {
+          if (Math.abs(pos.getX(i) - ramp.x) === ramp.halfWidth && (pos.getZ(i) - turnZ) * uphill > 0) {
+            joined.set([pos.getX(i), pos.getY(i), pos.getZ(i)].join(), i);
+          }
+        }
+        const matched = new Set();
+        for (let i = 0; i < positions.count; i++) {
+          const j = joined.get([positions.getX(i), positions.getY(i), positions.getZ(i)].join());
+          if (j == null) continue;
+          matched.add(j);
+          expect(uv.getX(i)).toBeCloseTo(entryUV.getX(j), 5);
+          expect(uv.getY(i)).toBeCloseTo(entryUV.getY(j), 5);
+          for (const axis of ["getX", "getY", "getZ"]) {
+            expect(normals[axis](i)).toBeCloseTo(bankNormals[axis](j), 5);
+          }
+        }
+        expect(matched.size).toBe(16);
         expect(deckIndices.includes(crestLeft)).toBe(true);
         expect(deckIndices.includes(crestLeft + 1)).toBe(true);
         expect(ramp.heights.at(-1) - ramp.heights.at(-2)).toBeLessThan(0.01);

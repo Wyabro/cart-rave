@@ -1304,18 +1304,10 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       addPaintedBox(lights, 0.13, 0.012, 3.8, x, stageTop + 0.023, ramp.crestZ + uphill * 1.9, accent);
       addPaintedBox(lights, 0.13, 0.012, 2.6, x, stageTop + 0.023, -ramp.crestZ - uphill * 2.2, accent);
     }
-    // Follow the open entry perimeter with short reflective paint strokes.
+    // Leave the bank perimeter clear so the membrane flows into the roof.
     const bendZ = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment / (ramp.heights.length - 1);
-    const paintRadius = ramp.halfWidth + ramp.sideEntry.width + 0.14;
-    for (let i = 0; i < 48; i++) {
-      const a = (i + 0.5) * Math.PI / 24;
-      const paint = new THREE.BoxGeometry(0.14, 0.012, 0.72);
-      paint.rotateY(a);
-      paint.translate(ramp.x - uphill * paintRadius * Math.cos(a), 0.02,
-        bendZ + uphill * paintRadius * Math.sin(a));
-      hardware.push(colorGeometry(paint, ROOF_MARKING_PAINT));
-    }
-    addRoofChevron(hardware, ramp.x - uphill * (paintRadius + 1.1), 0.025, bendZ,
+    const bankRadius = ramp.halfWidth + ramp.sideEntry.width;
+    addRoofChevron(hardware, ramp.x - uphill * (bankRadius + 1.24), 0.025, bendZ,
       uphill, 0, ROOF_MARKING_PAINT, 1.4);
     for (const distance of [1.3, 3.2]) {
       addRoofChevron(hardware, ramp.x, 0.025, ramp.toeZ - uphill * distance,
@@ -1771,7 +1763,9 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     metalness: 0.22,
     roughness: 0.72,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
+    // A slope bias pulls the faceplate over the equalizer in the oblique
+    // wet-roof reflection. Keep only the constant bias for flush paint.
+    polygonOffsetFactor: 0,
     polygonOffsetUnits: -2,
   }));
   fixtures.name = "night-shift-stage-hardware";

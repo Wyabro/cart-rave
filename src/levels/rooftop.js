@@ -443,16 +443,37 @@ function buildRooftop(scene, world, config, options = {}) {
         addQuad(left, left + 1, left + 2, left + 3);
       }
     }
-    // Close the wedge until a cart can clear the underside from either side.
+    // Follow the circular bank up to the bridge. Only the clear span
+    // gets a thin underside. No vertical rectangle extends through the bank.
     const opening = STAGE_RAMP_GUARD_SEGMENT + 4 * STAGE_RAMP_SEGMENTS / STAGE_RAMP_RUN;
-    for (let index = STAGE_RAMP_SEGMENTS; index >= 0; index--) {
-      if (index === opening) {
-        section.lineTo(-zAt(index), ramp.heights[index] - STAGE_RAMP_THICKNESS);
-        section.lineTo(-zAt(index), 0);
-        section.lineTo(-zAt(STAGE_RAMP_GUARD_SEGMENT), 0);
-        index = STAGE_RAMP_GUARD_SEGMENT;
-      }
-      section.lineTo(-zAt(index), ramp.heights[index] - STAGE_RAMP_THICKNESS);
+    const bankHeight = row => {
+      const t = Math.max(0, row / STAGE_RAMP_GUARD_SEGMENT - 1);
+      return ramp.heights[Math.min(row, STAGE_RAMP_GUARD_SEGMENT)] * (1 - t * t * (3 - 2 * t));
+    };
+    // Quarter-ellipse from the bank to the vertical stop. The blend
+    // starts flat at the foot and meets the underside tangentially.
+    const footHeight = 0.55;
+    const footRun = 1.5;
+    const foot = (row, across) => {
+      const along = Math.max(0, zAt(row) * direction - zAt(opening) * direction);
+      const t = Math.max(0, 1 - Math.hypot(across, along) / footRun);
+      const rise = THREE.MathUtils.smoothstep(row, STAGE_RAMP_GUARD_SEGMENT, opening);
+      return footHeight * rise * (1 - Math.sqrt(1 - t * t));
+    };
+    // Round the exposed shoulder into the underside, keeping the stop
+    // face at the collision boundary and the high crossing clear.
+    const shoulder = opening + 3;
+    const underside = i => ramp.heights[i] - STAGE_RAMP_THICKNESS;
+    for (let index = STAGE_RAMP_SEGMENTS; index >= shoulder; index--) {
+      section.lineTo(-zAt(index), underside(index));
+    }
+    section.quadraticCurveTo(-zAt(opening), underside(opening),
+      -zAt(opening), bankHeight(opening) + footHeight);
+    for (let index = opening - 1; index > STAGE_RAMP_GUARD_SEGMENT; index--) {
+      section.lineTo(-zAt(index), bankHeight(index) + foot(index, 0));
+    }
+    for (let index = STAGE_RAMP_GUARD_SEGMENT; index >= 0; index--) {
+      section.lineTo(-zAt(index), underside(index));
     }
     section.closePath();
     const geometry = new THREE.ExtrudeGeometry(section, { depth: ramp.halfWidth * 2, bevelEnabled: false });
@@ -464,35 +485,22 @@ function buildRooftop(scene, world, config, options = {}) {
     const positions = geometry.getAttribute("position");
     const normals = geometry.getAttribute("normal");
     const uv = geometry.getAttribute("uv");
-    const [endCaps, contour] = geometry.groups;
+    // Continue the same roof bake around the return. Offset the UVs by
+    // height on steep faces so a vertical strip still has texture area.
+    const joinY = bankHeight(opening) + footHeight;
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
+      const side = normals.getX(i);
+      const row = Math.round((z - ramp.toeZ) / run * STAGE_RAMP_SEGMENTS);
+      const base = row > STAGE_RAMP_GUARD_SEGMENT && row <= opening
+        ? bankHeight(row) + foot(row, 0) : ramp.heights[row];
+      const u = x + side * (y - base);
+      const v = normals.getY(i) > 0.5 || Math.abs(side) > 0.5 ? z
+        : z + direction * Math.max(0, y - joinY);
+      uv.setXY(i, 0.5 + u / roofWidth, 0.5 - v / roofDepth);
+    }
     geometry.clearGroups();
-    geometry.addGroup(endCaps.start, endCaps.count, 0);
-    let groupStart = contour.start;
-    let materialIndex = normals.getY(groupStart) > 0.5 ? 2 : 1;
-    const contourEnd = contour.start + contour.count;
-    for (let face = contour.start; face < contourEnd; face += 3) {
-      const faceMaterial = normals.getY(face) > 0.5 ? 2 : 1;
-      if (faceMaterial !== materialIndex) {
-        geometry.addGroup(groupStart, face - groupStart, materialIndex);
-        groupStart = face;
-        materialIndex = faceMaterial;
-      }
-      if (faceMaterial === 2) {
-        for (let vertex = face; vertex < face + 3; vertex++) {
-          uv.setXY(vertex, 0.5 + positions.getX(vertex) / roofWidth, 0.5 - positions.getZ(vertex) / roofDepth);
-        }
-      }
-    }
-    geometry.addGroup(groupStart, contourEnd - groupStart, materialIndex);
-    // * NIGHT-SHIFT-PLINTH-1: ExtrudeGeometry's WorldUVGenerator emits RAW METRES and the end caps
-    // * kept them — so a 19 x 3.4 m ramp wall tiled at 0.50 x 0.33 m through `utility` while the
-    // * plinth 4 m away tiled at 6.0 x 0.93 m: a 12x mismatch on the same map across a corner the
-    // * player drives past. Rewritten in 6 m tile units, matching the plinth face.
-    for (let vertex = endCaps.start; vertex < endCaps.start + endCaps.count; vertex += 1) {
-      uv.setXY(vertex, positions.getZ(vertex) / 6, positions.getY(vertex) / 6);
-    }
-    uv.needsUpdate = true;
-    const mesh = new THREE.Mesh(geometry, [utilityPlinthMaterial, highRoofMaterial, roofMaterial]);
+    const mesh = new THREE.Mesh(geometry, roofMaterial);
     mesh.name = ramp.x < 0 ? "night-shift-prop-west-ramp" : "night-shift-prop-east-ramp";
     mesh.receiveShadow = true;
     root.add(mesh);
@@ -516,11 +524,13 @@ function buildRooftop(scene, world, config, options = {}) {
     const radius = ramp.halfWidth + entryWidth;
     const centerZ = zAt(endSegment);
     let previous;
-    for (let row = 0; row <= 2 * endSegment; row++) {
+    // Sample the tight bend next to the stop more densely.
+    const rows = Array.from({ length: 2 * endSegment + 1 }, (_, i) => i);
+    rows.splice(opening + 1, 0, opening + 0.04, opening + 0.16, opening + 0.45);
+    for (const row of rows) {
       const z = zAt(row);
       const span = Math.sqrt(radius ** 2 - (z - centerZ) ** 2) - ramp.halfWidth;
-      const t = Math.max(0, row / endSegment - 1);
-      const height = ramp.heights[Math.min(row, endSegment)] * (1 - t * t * (3 - 2 * t));
+      const height = bankHeight(row);
       const current = [];
       for (const side of [inward, direction]) {
         const edge = [];
@@ -533,17 +543,19 @@ function buildRooftop(scene, world, config, options = {}) {
         } else {
           for (let col = 0; col < entryColumns; col++) {
             edge.push(vertices.length / 3);
-            vertices.push(ramp.x + side * (ramp.halfWidth + span * (1 - col / entryColumns)),
-              height * weights[col], z);
+            const across = span * (1 - col / entryColumns);
+            vertices.push(ramp.x + side * (ramp.halfWidth + across),
+              height * weights[col] + foot(row, across), z);
           }
           edge.push(row <= endSegment ? seam : vertices.length / 3);
-          if (row > endSegment) vertices.push(ramp.x + side * ramp.halfWidth, height, z);
+          if (row > endSegment) vertices.push(ramp.x + side * ramp.halfWidth, height + foot(row, 0), z);
         }
         current.push(...(side === inward ? edge : edge.reverse()));
       }
       if (previous) {
         for (let i = 0; i < current.length - 1; i++) {
-          if (i === entryColumns && row <= endSegment) continue;
+          // The solid stop occupies the center until the opening.
+          if (i === entryColumns && row <= opening) continue;
           const a = previous[i], b = previous[i + 1], c = current[i], d = current[i + 1];
           if (a !== b) entryTriangles.push(a, c, b);
           if (c !== d) entryTriangles.push(b, c, d);
@@ -561,6 +573,29 @@ function buildRooftop(scene, world, config, options = {}) {
     }
     entryGeometry.setAttribute("uv", new THREE.Float32BufferAttribute(entryUVs, 2));
     entryGeometry.computeVertexNormals();
+    // Match the normals at the roof and along the curved underside.
+    const entryNormals = entryGeometry.getAttribute("normal");
+    const seams = new Map();
+    const key = (position, i) => [position.getX(i), position.getY(i), position.getZ(i)].join();
+    const entryPositions = entryGeometry.getAttribute("position");
+    for (const vertex of new Set(entryTriangles)) {
+      const x = vertices[vertex * 3], y = vertices[vertex * 3 + 1], z = vertices[vertex * 3 + 2];
+      if (y === 0) entryNormals.setXYZ(vertex, 0, 1, 0);
+      if (Math.abs(x - ramp.x) !== ramp.halfWidth || (z - centerZ) * direction <= 0
+        || (z - zAt(opening)) * direction > 0) continue;
+      const normal = new THREE.Vector3().fromBufferAttribute(entryNormals, vertex);
+      if (z === zAt(opening)) normal.set(Math.sign(x - ramp.x), 0, direction).normalize();
+      else normal.x += Math.sign(x - ramp.x);
+      normal.normalize();
+      entryNormals.setXYZ(vertex, normal.x, normal.y, normal.z);
+      seams.set(key(entryPositions, vertex), normal);
+    }
+    for (let i = 0; i < positions.count; i++) {
+      const normal = seams.get(key(positions, i));
+      if (!normal) continue;
+      normals.setXYZ(i, normal.x, normal.y, normal.z);
+      uv.setXY(i, 0.5 + positions.getX(i) / roofWidth, 0.5 - positions.getZ(i) / roofDepth);
+    }
     const entryMesh = new THREE.Mesh(entryGeometry, roofMaterial);
     entryMesh.name = ramp.x < 0 ? "night-shift-west-side-entry" : "night-shift-east-side-entry";
     entryMesh.receiveShadow = true;
@@ -704,7 +739,7 @@ function buildRooftop(scene, world, config, options = {}) {
     partyDressing.applyQualityTier(knobs);
     atmosphere.applyQualityTier(knobs);
     if (world && !effects && knobs.skyExtras && typeof document !== "undefined") {
-      effects = createNightShiftEffects(root, plan);
+      effects = createNightShiftEffects(root, plan, NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps);
     }
     effects?.applyQualityTier(knobs);
     // * `skyExtras` is the Classic SKY rig's flag. Using it for the deck's own lights meant Low —

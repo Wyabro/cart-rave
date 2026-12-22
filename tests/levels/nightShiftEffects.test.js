@@ -23,7 +23,11 @@ function setup(reduced = false) {
     mesh.setMatrixAt(0, new T.Matrix4().makeScale(10, 15, 10));
     root.add(mesh);
   }
-  const effects = createNightShiftEffects(root, createNightShiftCityPlan());
+  const ramps = [-1, 1].map(side => ({
+    x: side * 23, toeZ: -side * 24, crestZ: -side * 5, heights: Array(39),
+    halfWidth: 3.5, sideEntry: { width: Math.hypot(7, 3.5) - 3.5, endSegment: 14 },
+  }));
+  const effects = createNightShiftEffects(root, createNightShiftCityPlan(), ramps);
   effects.applyQualityTier({ skyExtras: true, reflector: true });
   return { effects, root, get: key => root.getObjectByName("night-shift-" + key) };
 }
@@ -144,4 +148,18 @@ it("warms real boost trails within the pool cap without emitting a trail", async
   expect(live.coreMat.forceSinglePass && live.glowMat.forceSinglePass).toBe(true);
   expect(fx.prepareReflectedStreaks(scene)).toBeUndefined();
   fx.initRamBoostStreaks(scene, null);
+});
+
+it("keeps the wet roof reflection off both shallow ramp rims", () => {
+  const { effects, root, get } = setup();
+  root.updateMatrixWorld(true);
+  const mirror = get("reflection");
+  const hits = (x, z) => new T.Raycaster(new T.Vector3(x, 5, z), new T.Vector3(0, -1, 0))
+    .intersectObject(mirror).length;
+  for (const side of [-1, 1]) {
+    for (const offset of [-7.8, 0, 7.8]) expect(hits(23 * side + offset, -17 * side)).toBe(0);
+    expect(hits(23 * side + 8, -17 * side)).toBeGreaterThan(0);
+  }
+  expect(hits(0, 0)).toBeGreaterThan(0);
+  effects.dispose();
 });

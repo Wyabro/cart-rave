@@ -880,7 +880,7 @@ export function createNightRooms(clock) {
   return mat;
 }
 
-export function createNightDeck(geometry, pass) {
+export function createNightDeck(geometry, pass, banks) {
   const reflection = reflector({resolutionScale:.5, bounces:false, samples:0});
   const mat = new MeshBasicNodeMaterial({
     transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false,
@@ -896,12 +896,16 @@ export function createNightDeck(geometry, pass) {
   const damp = noise(deck.mul(.27)).mul(.56)
     .add(noise(deck.mul(vec2(1,2.3))).mul(.29)).add(noise(deck.mul(5)).mul(.15));
   const grain = noise(deck.mul(vec2(3,29)));
-  const mask = smoothstep(.34,.69,damp).mul(grain.mul(.45).add(.55));
-  const coord = screenUV.flipX().add(vec2(0,grain.sub(.5).mul(.033)));
-  const offset = vec2(.001,.006);
+  let mask = smoothstep(.34,.69,damp).mul(grain.mul(.45).add(.55));
+  for (const bank of banks) {
+    const rim = length(deck.sub(vec2(bank.x, bank.y))).sub(bank.z);
+    mask = mask.mul(smoothstep(.03, 1.8, rim));
+  }
+  const coord = screenUV.flipX().add(vec2(0,grain.sub(.5).mul(.009)));
+  const offset = vec2(.0007,.003);
   const sample = uvCoord => reflection.sample(uvCoord).rgb;
   const reflected = sample(coord).mul(.5).add(sample(coord.add(offset)).add(sample(coord.sub(offset))).mul(.25));
-  mat.colorNode = min(reflected,vec3(1.6)).mul(vec3(.44,.55,.7)).mul(mask);
+  mat.colorNode = min(reflected,vec3(1.6)).mul(vec3(.36,.43,.54)).mul(mask);
   const mesh = new THREE.Mesh(geometry,mat);
   mesh.rotation.x = -Math.PI/2;
   mesh.position.y = .014;
