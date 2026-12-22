@@ -18,6 +18,8 @@ Bots contest the zone from [simulation.js](../simulation.js) `pickAiZoneTarget`;
 hands them the same scratch view the ring and HUD read, via `Simulation.setAiZoneObjective`.
 Bots brake on entry and use short rams near the circle. A scoring bot turns toward the
 announced target in the last two seconds. A bot outside can start the trip early.
+Difficulty sets how well they play the ring (`getZonePlay` in [aiDifficulty.js](../aiDifficulty.js)).
+Easy arrives late, takes breaks and ignores the warning. Medium takes short breaks. Hard stays and rams harder.
 In The Storerooms, blocked approaches use visible corners of the hole safety area.
 Run `node scripts/blue-light-matrix.mjs .diag-captures/blue.jsonl` from the repository
 root to test idle Solo and Cup matches 2 and 5 at each difficulty. Use a new path

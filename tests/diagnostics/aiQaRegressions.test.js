@@ -122,6 +122,7 @@ describe("Checkout Rush pursuit", () => {
 
 describe("Classic NPC rim recovery", () => {
   it("steers around all four Storerooms holes instead of aiming at its current position", () => {
+    setActiveAiDifficulty("hard"); // Reacts to a new ring at once.
     vi.spyOn(Math, "random").mockReturnValue(0.25);
     const squareHoles = [20, -20].flatMap(x => [20, -20].map(z => ({ x, z })));
     setLevelHazards({ squareHoles, arenaHalf: 38, half: 4.25, avoidMargin: 3, influenceBand: 2 });
@@ -184,6 +185,7 @@ describe("Classic NPC rim recovery", () => {
   });
 
   it("drops the previous zone target as soon as the announced circle opens", () => {
+    setActiveAiDifficulty("hard"); // Lower tiers notice the new ring a little later.
     setAiZoneObjective(() => ({ count: 3, index: 1, zoneX: 12, zoneZ: 0 }));
     const npc = makeFakeNpc({ x: 0, z: -12 });
     npc.aiTarget = { x: 11, z: 0, preview: true, zoneIndex: 0, zoneHold: true };

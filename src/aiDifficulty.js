@@ -65,6 +65,7 @@ export const EDGE_CHASE_BONUS_MAX = 0.22;
  * @property {number} humanWeightOffset
  * @property {number} humanWeightClamp
  * @property {number} npcRamCommitMul
+ * @property {number} humanBoostCommitMul Scales the solo chance to boost at the player, per opportunity
  * @property {number} stuckWindowMs
  * @property {number} edgeSaveHopMul
  * @property {number} reachOuterNudge
@@ -85,6 +86,7 @@ const DIFFICULTY_MODS = Object.freeze({
     humanWeightOffset: -0.115,
     humanWeightClamp: 0.95,
     npcRamCommitMul: 0.65,
+    humanBoostCommitMul: 0.35,
     stuckWindowMs: 1610,
     edgeSaveHopMul: 0.55,
     reachOuterNudge: -0.023,
@@ -102,6 +104,7 @@ const DIFFICULTY_MODS = Object.freeze({
     humanWeightOffset: 0.06,
     humanWeightClamp: 0.95,
     npcRamCommitMul: 1.18,
+    humanBoostCommitMul: 0.6,
     stuckWindowMs: 1100,
     edgeSaveHopMul: 1.0,
     reachOuterNudge: 0,
@@ -119,6 +122,7 @@ const DIFFICULTY_MODS = Object.freeze({
     humanWeightOffset: 0.23,
     humanWeightClamp: 0.98,
     npcRamCommitMul: 1.84,
+    humanBoostCommitMul: 0.95,
     stuckWindowMs: 565,
     edgeSaveHopMul: 2.53,
     reachOuterNudge: 0.023,
@@ -224,6 +228,29 @@ export function applyPersonalityMods(profile, difficulty) {
     steerGainMax,
     npcRamCommitChance,
   };
+}
+
+/** How long one boost / hop decision stands before the bot may reconsider. */
+export const NPC_CHANCE_WINDOW_MS = 1000;
+
+/**
+ * Rolls a bot's chance once per opportunity. The boost and hop checks run every
+ * frame, so a fresh roll per frame turned an 11% chance into a near certainty and
+ * erased the gap between difficulties and personalities.
+ *
+ * @param {any} npc Cart that carries its own rolls.
+ * @param {string} key Decision being made.
+ * @param {number} nowMs
+ * @param {number} chance 0..1 for the whole window.
+ * @returns {boolean}
+ */
+export function rollNpcChance(npc, key, nowMs, chance) {
+  const rolls = (npc.aiChanceRolls ??= {});
+  let entry = rolls[key];
+  if (!entry || !(nowMs - entry.atMs >= 0 && nowMs - entry.atMs < NPC_CHANCE_WINDOW_MS)) {
+    entry = rolls[key] = { atMs: nowMs, value: Math.random() };
+  }
+  return entry.value < chance;
 }
 
 /**
@@ -402,6 +429,38 @@ export function applyEdgeChaseWeights({
   const nextHuman = Math.min(0.97, humanWeight + bonus);
   const nextPatrol = Math.max(0.04, patrolWeight * (1 - 0.35 * bias * m * sdScale));
   return { humanWeight: nextHuman, patrolWeight: nextPatrol };
+}
+
+/** How long a bot stays on a long chase before it may lose interest. @type {Readonly<Record<AiDifficulty, number>>} */
+const CHASE_COMMIT_MS = Object.freeze({ easy: 1500, medium: 3000, hard: 5000 });
+
+/** @param {AiDifficulty | string | null | undefined} difficulty @returns {number} */
+export function getChaseCommitMs(difficulty) {
+  return CHASE_COMMIT_MS[normalizeDifficulty(difficulty, DEFAULT_SOLO)];
+}
+
+/**
+ * Blue Light Special plan per difficulty. Milliseconds are [min, max] and rolled per bot,
+ * so the ring empties in ones and twos rather than all at once.
+ * @type {Readonly<Record<AiDifficulty, Readonly<{
+ *   reactMs: readonly number[], holdMs: readonly number[],
+ *   breakMs: readonly number[], previewMs: number, defendReach: number, ramSpeed: number,
+ * }>>>}
+ */
+const ZONE_PLAY = Object.freeze({
+  // * Easy: reaches a new ring late, wanders off for a while and lets rivals stay.
+  easy: Object.freeze({ reactMs: [1800, 3800], holdMs: [6000, 10000], breakMs: [4500, 7500],
+    previewMs: 0, defendReach: 0.5, ramSpeed: 6 }),
+  medium: Object.freeze({ reactMs: [200, 1000], holdMs: [14000, 22000], breakMs: [2000, 3500],
+    previewMs: 2000, defendReach: 1, ramSpeed: 8 }),
+  // * Hard: never leaves the ring by choice and hits intruders at full ram strength.
+  hard: Object.freeze({ reactMs: [0, 0], holdMs: [Infinity, Infinity], breakMs: [0, 0],
+    previewMs: 2000, defendReach: 1.1, ramSpeed: 12 }),
+});
+
+/** @param {AiDifficulty | string | null | undefined} difficulty */
+export function getZonePlay(difficulty) {
+  return ZONE_PLAY[normalizeDifficulty(difficulty, DEFAULT_SOLO)];
 }
 
 /** Session-active difficulty the host AI brain reads (latched by netcode/main). */

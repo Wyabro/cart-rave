@@ -29,7 +29,7 @@ import {
 } from "../../src/levels/lastCheckout.js";
 import { CONFIG } from "../../src/config.js";
 import * as GameState from "../../src/stores/gameStore.js";
-import { runFixedPhysicsStep, setLevelHazards } from "../../src/simulation.js";
+import { aimAcrossBelt, beltSafeArenaHalf, runFixedPhysicsStep, setLevelHazards } from "../../src/simulation.js";
 import { ROUND_DURATION_MS } from "../../shared/roundConstants.js";
 import { buildMarketRailway } from "../../src/levels/checkoutProps.js";
 
@@ -444,5 +444,24 @@ describe("multiplayer belt sync & surface gating", () => {
       globalThis.document = prevDocument;
       globalThis.window = prevWindow;
     }
+  });
+});
+
+describe("Bots on the belts (CHECKOUT-BELT-AI-1)", () => {
+  it("aims upstream of a belt running across the path, and leaves a head-on belt alone", () => {
+    const across = { x: 1, z: 0 };
+    aimAcrossBelt(across, { x: 0, z: 6 });
+    expect(across.z).toBeLessThan(-0.2);
+    expect(Math.hypot(across.x, across.z)).toBeCloseTo(1);
+    const along = { x: 1, z: 0 };
+    aimAcrossBelt(along, { x: 6, z: 0 });
+    expect(along).toEqual({ x: 1, z: 0 });
+  });
+
+  it("brakes earlier only while a belt carries the bot outward", () => {
+    expect(beltSafeArenaHalf(20, 0, { x: 6, z: 0 }, 27)).toBeCloseTo(24.6);
+    expect(beltSafeArenaHalf(-20, 0, { x: 6, z: 0 }, 27)).toBe(27);
+    expect(beltSafeArenaHalf(0, 20, { x: 0, z: -6 }, 27)).toBe(27);
+    expect(beltSafeArenaHalf(20, 0, null, 27)).toBe(27);
   });
 });

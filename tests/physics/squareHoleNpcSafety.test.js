@@ -4,6 +4,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import {
   computeSquareHoleTtePanic,
+  squareHolePathCrosses,
   shouldNpcPanicReverseSquareHole,
   computeBackroomsOuterRimStrength,
   clampBackroomsAiTarget,
@@ -163,5 +164,22 @@ describe("Storerooms NPC outer rim (STOREROOMS-NPC-SELFKO-2 L2)", () => {
     registerStorerooms();
     expect(isNpcNearHazardEdge(36, 0, 3.2)).toBe(true);
     expect(isNpcNearHazardEdge(0, 0, 3.2)).toBe(false);
+  });
+});
+
+describe("squareHolePathCrosses (STOREROOMS-NPC-PATH-1)", () => {
+  it("sees a cart heading into the void", () => {
+    expect(squareHolePathCrosses(8, 0, -15, 0, HALF)).toBe(true);
+    expect(squareHolePathCrosses(6, 6, -10, -10, HALF)).toBe(true);
+  });
+
+  it("lets a cart run along the lip or past a corner", () => {
+    expect(squareHolePathCrosses(6, -6, 0, 18, HALF)).toBe(false);
+    expect(squareHolePathCrosses(8, 3, -4, 18, HALF)).toBe(false);
+  });
+
+  it("ignores a void it cannot reach yet, or is leaving", () => {
+    expect(squareHolePathCrosses(16, 0, -15, 0, HALF)).toBe(false);
+    expect(squareHolePathCrosses(6, 0, 15, 0, HALF)).toBe(false);
   });
 });

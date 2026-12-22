@@ -215,7 +215,7 @@ const physics = {
       npc: {
         enabled: true,
         cooldownMs: 2800, // ms — rarer than player hop so bots stay mostly grounded
-        chance: 0.11, // unitless — roll when a threat/edge condition is met
+        chance: 0.11, // unitless — one roll per threat (NPC_CHANCE_WINDOW_MS)
         minThreatDistance: 2.4, // meters — ignore body-contact range (already colliding)
         maxThreatDistance: 7.5, // meters — don't hop at distant threats
         alignmentDotMin: 0.35, // unitless — threat must be approaching roughly toward us

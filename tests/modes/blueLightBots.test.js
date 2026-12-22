@@ -5,9 +5,10 @@
 // of it when one is near, otherwise hold the centre. Damage-free — only the returned target
 // and intent are asserted, so the physics/boost paths stay out of the unit.
 
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { CONFIG } from "../../src/config.js";
-import { pickAiZoneTarget, aiZoneContestChance, setAiZoneObjective, setLevelHazards } from "../../src/simulation.js";
+import { pickAiZoneTarget, aiZoneCommitted, setAiZoneObjective, setLevelHazards } from "../../src/simulation.js";
+import { setActiveAiDifficulty } from "../../src/aiDifficulty.js";
 
 const RADIUS = CONFIG.modes.blueLightSpecial.radiusM;
 const ZONE = { count: 3, zoneX: 10, zoneZ: 10 };
@@ -142,16 +143,51 @@ describe("pickAiZoneTarget — hold and contest", () => {
   });
 });
 
-describe("aiZoneContestChance", () => {
-  it("scales with difficulty and stays a probability", () => {
-    const easy = aiZoneContestChance("easy");
-    const medium = aiZoneContestChance("medium");
-    const hard = aiZoneContestChance("hard");
-    expect(easy).toBeLessThan(medium);
-    expect(medium).toBeLessThan(hard);
-    for (const p of [easy, medium, hard]) {
-      expect(p).toBeGreaterThan(0);
-      expect(p).toBeLessThanOrEqual(1);
-    }
+describe("aiZoneCommitted", () => {
+  afterEach(() => {
+    setActiveAiDifficulty("medium");
+    vi.restoreAllMocks();
+  });
+  const zone = { index: 1, count: 3, zoneX: 0, zoneZ: 0 };
+  /** Share of a 50 s ring that a bot already standing in it plays. */
+  function played(difficulty) {
+    setActiveAiDifficulty(difficulty);
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const cart = {};
+    let on = 0;
+    for (let ms = 0; ms < 50_000; ms += 100) if (aiZoneCommitted(cart, zone, true, ms)) on += 1;
+    return on / 500;
+  }
+
+  it("leaves gaps on Easy, small ones on Medium and none on Hard", () => {
+    const easy = played("easy"), medium = played("medium"), hard = played("hard");
+    expect(easy).toBeGreaterThan(0.4);
+    expect(easy).toBeLessThan(0.7);
+    expect(medium).toBeGreaterThan(0.8);
+    expect(medium).toBeLessThan(1);
+    expect(hard).toBe(1);
+  });
+
+  it("reacts late to each new ring on Easy", () => {
+    setActiveAiDifficulty("easy");
+    const cart = {};
+    expect(aiZoneCommitted(cart, zone, false, 1000)).toBe(false);
+    expect(aiZoneCommitted(cart, zone, false, 5000)).toBe(true);
+    expect(aiZoneCommitted(cart, { ...zone, index: 2 }, false, 5100)).toBe(false);
+  });
+
+  it("does not start a break before the bot has reached the ring", () => {
+    setActiveAiDifficulty("easy");
+    const cart = {};
+    aiZoneCommitted(cart, zone, false, 0);
+    for (let ms = 5000; ms < 40_000; ms += 500) expect(aiZoneCommitted(cart, zone, false, ms)).toBe(true);
+  });
+
+  it("only previews the next ring above Easy", () => {
+    const warning = { ...ZONE, warnRemainingMs: 800, nextX: -10, nextZ: 10 };
+    setActiveAiDifficulty("easy");
+    expect(pickAiZoneTarget(npc, { x: 10, z: 10 }, [npc], warning, false).preview).toBeUndefined();
+    setActiveAiDifficulty("hard");
+    expect(pickAiZoneTarget(npc, { x: 10, z: 10 }, [npc], warning, false).preview).toBe(true);
   });
 });

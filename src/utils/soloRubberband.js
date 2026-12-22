@@ -132,7 +132,7 @@ export function computeSoloRubberband(scores, netSlots, cfg) {
 
 /**
  * @typedef {object} NpcHumanBoostCommitResult
- * @property {number} commit 0..1 probability of firing boost this frame (0 = hard deny)
+ * @property {number} commit 0..1 probability of boosting at this opportunity, before difficulty (0 = hard deny)
  * @property {boolean} finisher target near death edge and bot is a safe pusher
  * @property {boolean} safeCenter mid-arena thrift applied
  * @property {boolean} botLipDeny bot already on a death edge — no full-send

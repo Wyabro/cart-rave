@@ -6,6 +6,7 @@ import { finishCheckout } from "./checkoutFinish.js";
 import { getWebGpuTsl } from "../scene.js";
 import * as T from "three";
 import { RAPIER } from "../physics/rapierInstance.js";
+import { shedFromDeckSide } from "../physics/deckSide.js";
 import { gameStore, RoundPhase } from "../stores/gameStore.js";
 import { getRoundClockNowMs, getRoundElapsedMs } from "../roundClock.js";
 import { CONFIG } from "../config.js";
@@ -642,6 +643,11 @@ export function initLastCheckout(scene, world, config, options = {}) {
     supportedLane.delete(cart);
     if (!cart.body || !cart.collider || cart.respawnAtMs != null || cart.isSuddenDeathSpectator) return;
     const position = cart.body.translation();
+    if (position.y < 0) {
+      // It can also come to rest nose-down on the bag's lip. Drop it in.
+      shedFromDeckSide(cart.body, position, EDGE, dt);
+      return;
+    }
     const lane = laneAt(position.x, position.z);
     if (lane === -1 || position.y <= 0) return;
     const velocity = cart.body.linvel();
