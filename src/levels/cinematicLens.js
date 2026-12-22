@@ -146,5 +146,10 @@ export function createLens(renderer,scene){
     try{renderer.render(world,camera);}finally{renderer.setRenderTarget(null);}
     quad.render(renderer);
   }
-  return {draw,dispose(){target?.dispose();material?.dispose();quad?.dispose();}};
+  return {draw,dispose(){
+    target?.depthTexture?.dispose();
+    target?.dispose();
+    material?.dispose();
+    quad?.dispose();
+  }};
 }

@@ -45,6 +45,15 @@ describe("Night Shift blockout", () => {
     expect(scene.getObjectByName("night-shift-blockout")).toBeUndefined();
   });
 
+  it("does not write arena rules when the rooftop builder has no physics world", () => {
+    const config = {
+      ...CONFIG, cart: { ...CONFIG.cart },
+      record: Object.freeze({ ...CONFIG.record }), fall: Object.freeze({ ...CONFIG.fall }),
+    };
+    const level = initRooftop(new THREE.Scene(), null, config);
+    level.dispose();
+  });
+
   it("uses one full square roof with no internal corner voids", () => {
     expect(NIGHT_SHIFT_BLOCKOUT_LAYOUT.mainRoofs).toEqual([
       { x: 0, z: 0, width: 72, depth: 72 },

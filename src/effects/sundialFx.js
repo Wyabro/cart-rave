@@ -35,6 +35,7 @@ function batch(root, name, capacity, additive) {
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
   }));
   mesh.name = name;
+  mesh.frustumCulled = false; // The moving vertices start at the origin.
   mesh.renderOrder = additive ? 31 : 30;
   root.add(mesh);
   const right = new THREE.Vector3(), up = new THREE.Vector3();

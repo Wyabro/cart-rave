@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import * as THREE from "three";
+import { sundialFx } from "../../src/effects/sundialFx.js";
 import {
   clearSurfaceFx, prepareSurfaceFx, sampleSurface, setBeltMotion, stepSurfaceFx,
 } from "../../src/effects/surfaceFx.js";
@@ -77,6 +78,17 @@ it.each([[0, 0, 8], [1, -8, 0], [2, 0, -8], [3, 8, 0]])(
     expect(marks.count).toBe(0);
   },
 );
+
+it("creates uncullable coastal batches before surface warmup", () => {
+  const { root } = sundialFx();
+  for (const name of ["coastalWater", "coastalLight"]) {
+    const mesh = root.getObjectByName(name);
+    expect(mesh.frustumCulled).toBe(false);
+    mesh.geometry.dispose();
+    mesh.material.map?.dispose();
+    mesh.material.dispose();
+  }
+});
 
 it("limits Sundial sparks to seam landings and clears the coast for reduced motion", () => {
   const camera = new THREE.PerspectiveCamera();

@@ -298,11 +298,12 @@ function buildRooftop(scene, world, config, options = {}) {
 
   const previousCenterHole = config.record.centerHole;
   const previousFallY = config.fall.yThreshold;
-  // Keep the original rim-entry point for hit credit. Show three more metres
-  // of the tower before the shatter and the normal respawn delay.
-  config.fall.yThreshold = -13;
+  if (world) {
+    // Keep the rim-entry point for hit credit. Show three more metres before shatter.
+    config.fall.yThreshold = -13;
+    config.record.centerHole = { enabled: false };
+  }
   const previousBackground = scene.background;
-  config.record.centerHole = { enabled: false };
   scene.background = new THREE.Color(0x0c1c3a);
 
   const materialBundle = createNightShiftMaterialBundle(options.webgl);
@@ -718,8 +719,10 @@ function buildRooftop(scene, world, config, options = {}) {
     cityArchitecture.dispose();
     acBases.dispose();
     scene.remove(root);
-    config.record.centerHole = previousCenterHole;
-    config.fall.yThreshold = previousFallY;
+    if (world) {
+      config.record.centerHole = previousCenterHole;
+      config.fall.yThreshold = previousFallY;
+    }
     scene.background = previousBackground;
     for (const body of bodies) {
       if (world?.getRigidBody(body.handle)) world.removeRigidBody(body);

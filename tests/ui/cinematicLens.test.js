@@ -54,10 +54,13 @@ it("refreshes clip planes and skips the lens for empty frames",()=>{
     },
   };
   const lens=createLens(renderer,"lift");
+  const disposed=[];
   const draw=(near,far)=>lens.draw({}, {near,far}, {t:3});
   try{
     draw(.1,80);
     expect(target.depthTexture.renderTarget).toBe(target);
+    target.depthTexture.addEventListener("dispose",()=>disposed.push("depth"));
+    target.addEventListener("dispose",()=>disposed.push("target"));
     draw(.5,200);
     expect(uniforms.clip.value.toArray()).toEqual([.5,200]);
     canvas.width=0;
@@ -68,4 +71,5 @@ it("refreshes clip planes and skips the lens for empty frames",()=>{
     expect(passes).toBe(2);
     expect(uniforms.pixel.value.toArray()).toEqual([450/720/800,1/720]);
   }finally{lens.dispose();}
+  expect(disposed).toEqual(["depth","target"]);
 });
