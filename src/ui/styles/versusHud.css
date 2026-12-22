@@ -12,6 +12,8 @@ html:root {
   --hud-danger:#ff6859;
 
   .cart-nametag {
+    /* Keep moving labels on separate layers when they fade in. */
+    will-change:transform;
     font:400 clamp(12px,1.05vw,21px)/1.1 var(--hud-face);
     letter-spacing:.025em; gap:.36em; padding:.25em .52em;
     background:#090910de; color:var(--hud-white); border:0; border-radius:0;
@@ -268,7 +270,12 @@ html:root {
     .hud-boost-inner { position:relative; flex-direction:column-reverse; justify-content:end; gap:2px; padding-bottom:3px }
     .hud-boost-track {
       position:absolute; inset:0; width:100%; height:100%; border-radius:0;
-      background:conic-gradient(from 270deg at 50% 100%,var(--meter) 0deg var(--charge-arc,180deg),#fff3 0);
+      /* Rotate a solid half-disc under the fixed ticks to avoid rasterizing a new gradient on boost. */
+      background:#fff3;
+      &::before {
+        content:""; position:absolute; inset:100% 0 -100%; background:var(--meter);
+        transform-origin:50% 0; transform:rotate(var(--charge-arc,180deg)); will-change:transform;
+      }
       mask:radial-gradient(ellipse 50% 100% at 50% 100%,transparent 77%,#000 78% 95%,transparent 96%),
         repeating-conic-gradient(from 270deg at 50% 100%,black 0 8deg,transparent 8deg 9deg);
       mask-composite:intersect;

@@ -48,7 +48,13 @@ it("batches matching reflected parts with their own motion and wear and restores
   parts[0].parent.position.y=-.4;
   scene.updateMatrixWorld();
   fx.begin(camera);
+  expect(parts[0].visible).toBe(false);
+  expect(batch.count).toBe(2);
+  fx.end();
   expect(parts[0].visible).toBe(true);
+  // storeMirrorPass hides the cart after its last part clears the floor.
+  parts[0].parent.visible=false;
+  fx.begin(camera);
   expect(batch.count).toBe(1);
   fx.end();
   const dispose=vi.spyOn(geometry,"dispose");

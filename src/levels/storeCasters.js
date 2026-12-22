@@ -64,9 +64,10 @@ export function createStoreCasters(scene) {
       frustum.setFromProjectionMatrix(clip,camera.coordinateSystem);
       for (const {mesh} of batches.values()) mesh.count = 0;
       for (const cart of scene.children) {
-        // Below the floor, the mirror camera clips individual caster parts
-        // more tightly than our unmodified camera frustum can.
-        if (cart.visible && cart.userData.isRaveGltf && cart.matrixWorld.elements[13] >= 0) {
+        // Keep partially fallen carts in the batch to avoid compiling a separate
+        // wheel pipeline mid-fall. The mirror clips the parts at the floor and
+        // storeMirrorPass hides the whole cart once it clears the plane.
+        if (cart.visible && cart.userData.isRaveGltf) {
           cart.traverseVisible(collect);
         }
       }

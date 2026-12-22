@@ -246,3 +246,23 @@ All 18 runs used the expected profile, resolution and backend. The four carts an
 Local evidence is under .diag-captures in the graphics worktree. The production bundle is gameBoot-DCJrU3vp.js. The timed build gameBoot-D2DlKWJ6.js adds local frame observation. See ig-results.csv, ig-<arena>-<tier>.json, ig-repeat2.log, ig-original.log, ig-live.log and ig-black-review.jpg. Full QA passed with 3,915 tests and replay regression. Independent review, long matches, repeated KO and rematch stress, arena rotation, two-PC host and guest checks and midrange timing remain open.
 
 A reload after saving Medium returned to the menu. The original wait for running play timed out. An isolated reload confirmed both the saved setting and active tier were Medium with the original Storerooms colors. See ig-reload.log. Automatic Solo re-entry was not verified.
+
+## GFX-6 driving stalls
+
+Local Solo, four carts at 1920 × 1080 on the same desktop. The timed minified build gameBoot-D6XaKxlX.js records running frames, actual backend and pipeline creation. The production build is gameBoot-D7FZdsHJ.js. Each test uses a fresh Chrome process. The standard drive holds W, charges and releases Shift, then turns right. The longer drive adds time for respawn. The fall test holds W and D for 4.5 seconds then releases both for 4.5 seconds. Spawn and knockout timing vary.
+
+- Night Shift High. Chrome spent 72 and 139 ms rasterizing the overlay. Isolating the name tags removed the first spike. Delaying Shift moved the second spike with the meter. In src/ui/styles/versusHud.css the moving labels now use separate layers. A rotating solid fill replaces the changing gradient under the original mask. This applies to the shared HUD. Self-review covered both driving cameras and meter captures at 45, 135 and 180 degrees.
+- The Storerooms Ultra. The mirror switched from a batch to individual wheels when the cart origin passed below the tiles. The new pipeline for tripo_part_2 coincided with a 195 ms frame. Forcing offscreen wheels into the loading render still produced 169 ms. That experiment was removed. src/levels/storeCasters.js now keeps the batch until storeMirrorPass hides the fully submerged cart. tests/levels/storeCasters.test.js checks the transition, restoration and exclusion. Both forced and normal falls completed without a new reflected wheel pipeline.
+- The original drive protocol skips the first 24 running frames. The table reports those frames separately. Each row lists the longest frame in milliseconds. No errors were logged. The production changes leave simulation, quality tiers and color profiles unchanged.
+
+| Arena and actual backend | Drive after 24 frames | First 24 frames |
+| --- | --- | --- |
+| Night Shift High WebGL, standard / longer | 30.4 / 46.7 | 61.3 / 81.1 |
+| Night Shift Ultra WebGPU | 46.1 | 51.1 |
+| The Storerooms Ultra WebGPU, standard / longer / fall | 31.7 / 40.1 / 35.2 | 19.2 / 50.0 / 55.7 |
+| The Storerooms High WebGL | 39.0 | 65.9 |
+
+Night Shift High peaked at 8.0 and 10.9 ms between the 24-frame mark and 1.5 seconds, covering both original spikes. A separate countdown trace still shows 47 ms in Chrome raster work at GO. The exact paint is unresolved. Check that transition, midrange hardware, Friends and independent visual review next. These runs do not establish a full-round frame budget.
+
+Local evidence in .diag-captures includes trace0.log, isolate7.log, drive2-info2-backrooms-ultra.json, check6.log, the gfx6, drive2-gfx6 and fall-gfx6 JSON and JPEG captures, and go6.log. The rooftop and backrooms Classic recordings from 8a2a8de0 passed replay verification with AI before and after the edits. Both ran all 480 steps with no first difference. These Low WebGL replays check simulation only.
+Production build and npm run qa passed with 3,915 tests in 376 files and replay regression. See gfx6-build.log and gfx6-qa.log.

@@ -270,6 +270,8 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 ## G · Camera and graphics review
 
+**GFX-6.** On midrange hardware, drive at GO on Night Shift High. Watch the name tags and charge the boost meter. On The Storerooms Ultra, turn into a floor opening and check the wheel reflections through the fall. Check for pauses at GO, first boost, fall and respawn. Repeat in Friends.
+
 **GFX-5 Cart Rave.** Compare the new default with `raveGrade=0` on High and Ultra. Turn across the neon rings. Check the black floor, center opening, reflections and team colors.
 
 **GFX-5 The Storerooms.** Compare the new default with `storeroomsGrade=0` on High and Ultra. Check dark shelf detail, floor openings and cart colors under fluorescent lights. Watch the VHS tracking band while turning.
