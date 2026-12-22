@@ -1165,8 +1165,8 @@ export function dressCanyon(root, ctx) {
           float rim_edge=(1.-smoothstep(.01,.055,rim_vein))*rim_fade;
           float rim_bed=sin(rim_h*6.283)+.4*sin(rim_h*18.85);
           vec3 rim_tint=vec3(.96,.89,.81)+vec3(.065,.097,.11)*rim_bed*rim_fade+
-            vec3(.24,.34,.4)*rim_edge*rim_patch+vec3((rim_n-.5)*.58)*(1.-smoothstep(5.,24.,distance(cameraPosition,p)));
-          diffuseColor.rgb*=mix(vec3(1.),rim_tint,(1.-smoothstep(38.,140.,distance(cameraPosition,p))));
+            vec3(.24,.34,.4)*rim_edge*rim_patch+vec3((rim_n-.5)*.58)*(1.-smoothstep(5.,24.,camDist));
+          diffuseColor.rgb*=mix(vec3(1.),rim_tint,(1.-smoothstep(38.,140.,camDist)));
           ` : ""}
           ${canyonWall ? `
           // Follow existing shelf heights. Vary runoff with vertical fractures.

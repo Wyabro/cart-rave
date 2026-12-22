@@ -272,7 +272,9 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 **GFX-7.** Approved on all six arenas. On midrange hardware compare default High with `?bakedGI=0` during a full match. Check loading and a live switch from Medium to High.
 
-**GFX-31.** Night Shift and Sundial approved. Start fresh Solo rounds on High or Ultra with `?deckMaterials=0` and `?deckMaterials=1`. Check Red Rock Rim tire paths, Last Checkout porcelain joints, Storerooms tile wear and Cart Rave groove visibility. Watch for glare and distracting repetition while turning.
+**GFX-31.** All six decks approved. Compare fresh High and Ultra starts with `?deckMaterials=0` on slower hardware.
+
+**GFX-32.** Compare Night Shift Solo with `?level=rooftop&preset=ultra&renderer=webgpu&nightTAA=1` and `nightTAA=0`. Watch rails and rooftop seams in turns, moving cart edges and trails after a knockout.
 
 **GFX-6.** On midrange hardware, drive at GO on Night Shift High. Check the countdown for early labels or a faint HUD. Watch for three, two and one lit bars before GO. Check the first combo timer, scoreboard dip, knockout stars and the first close pass by a rival. Watch the name tags and charge the boost meter. On The Storerooms Ultra, watch the floor arrows during the opening pan. Turn into a floor opening and check the wheel reflections through the fall. Check for pauses at GO, first boost, fall and respawn. Compare Hot Rod, Heart Rush and The Last Apple on High and Ultra. Watch the traveling reflection on your cart and on NPCs after respawn. Classic, Stripes and Checker stay dry. Repeat in Friends.
 

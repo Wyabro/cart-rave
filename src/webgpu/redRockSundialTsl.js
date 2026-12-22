@@ -609,7 +609,7 @@ export function createSlickrockRockTsl(srcMat, opts) {
     }
 
     return {
-      p, wn, microFade, capBlend, sandCover, talusRelief, triW, layer,
+      p, wn, camDist, microFade, capBlend, sandCover, talusRelief, triW, layer,
       sampleX, sampleY, sampleZ, microSample, steep, chuteA, chuteB, bandA, varnish,
       bedY, fault, outcrop, shelf, shale, relief, sunEdge, undercut, split, wallMask, capTirePolish, flank, capR,
     };
@@ -715,7 +715,7 @@ export function createSlickrockRockTsl(srcMat, opts) {
       albedo = mix(albedo, sandPigment.mul(mix(geo, sandGrain, 0.52)), sandCover);
     }
 
-    const dist = length(p.sub(cameraPosition));
+    const dist = r.camDist;
     if (isCap) {
       const grain = texture(opts.microMap,p.xz.mul(.39).add(p.y.mul(.12))).r.sub(.5);
       const h = p.y.mul(.88).add(dot(p.xz,vec2(.19,.077)))
@@ -773,7 +773,7 @@ export function createSlickrockRockTsl(srcMat, opts) {
     const microRough = mix(float(1.0), float(0.78).add(r.microSample.b.mul(0.36)), r.microFade.mul(0.75));
     const grainRough = mix(float(0.98), triRough.mul(microRough), opts.detailedDeck ? 0.72 : 0.42);
     const minRough = canyonWall
-      ? mix(float(0.76), float(0.82), smoothstep(160.0, 260.0, length(r.p.sub(cameraPosition))))
+      ? mix(float(0.76), float(0.82), smoothstep(160.0, 260.0, r.camDist))
       : float(opts.detailedDeck ? 0.61 : 0.76);
     return clamp(
       baseRoughness.mul(grainRough).sub(r.varnish.mul(0.065)).sub(r.capTirePolish.mul(opts.detailedDeck ? 0.21 : 0.055)).add(r.flank.mul(0.04)),

@@ -60,6 +60,8 @@ import {
   select,
 } from "three/tsl";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
+import { velocity } from "three/tsl";
+import { traa } from "three/examples/jsm/tsl/display/TRAANode.js";
 import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import * as cartRaveTsl from "./cartRaveTsl.js";
@@ -444,6 +446,7 @@ export async function createWebGpuRenderer(canvas, opts) {
  *   arcadeCfg: { aberration: number, scanlineDensity: number, vignette: number },
  *   bloomEnabled: boolean,
  *   arcadeEnabled: boolean,
+ *   temporalAA?: boolean,
  *   fxaaEnabled: boolean,
  *   gtaoEnabled?: boolean,
  *   width: number,
@@ -465,10 +468,15 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
     }
     return vec4(normalView, 1.0);
   })();
-  const sceneMrt = mrt({ output, normal: normalMrtNode });
+  const sceneMrt = mrt(opts.temporalAA ? { output, normal: normalMrtNode, velocity } : { output, normal: normalMrtNode });
   sceneMrt.setBlendMode("normal", new BlendMode(THREE.NormalBlending));
   scenePass.setMRT(sceneMrt);
-  const sceneColor = scenePass.getTextureNode("output");
+  const beauty = scenePass.getTextureNode("output");
+  // Resolve scene motion before bloom, grading, screen effects and HUD.
+  const temporal = opts.temporalAA
+    ? traa(beauty, scenePass.getTextureNode("depth"), scenePass.getTextureNode("velocity"), camera)
+    : null;
+  const sceneColor = temporal ?? beauty;
 
   // * M4 GFX-05: Ground-Truth Ambient Occlusion (GTAO) from scene depth + MRT view normals.
   // * Grounds carts, wheels, booths, and arena seams before tone mapping; toggleable live.
@@ -526,6 +534,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
   let hdr = !!opts.hdrBloom;
   let fxaaEnabled = false;
   function selectOutput(enabled) {
+    if (temporal) enabled = false;
     let graph = graphs.get(hdr);
     if (!graph) {
       const input = hdr ? litSceneColor : renderOutput(litSceneColor);
@@ -718,6 +727,7 @@ export function createWebGpuPipeline(renderer, scene, camera, opts) {
         graph.glow.dispose();
       }
       graphs.clear();
+      temporal?.dispose();
       aoPass?.dispose?.();
       scenePass?.dispose?.();
     },

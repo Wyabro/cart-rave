@@ -138,22 +138,23 @@ export function buildStoreTileTexture(detailed = false){
     if (detailed) {
       // Wax wears away at tile edges. Keep the wear seed independent of the speckle.
       const wear = seeded(751);
+      const wax = c.createRadialGradient(128,128,36,128,128,165);
+      wax.addColorStop(0,"rgba(255,245,204,.08)");
+      wax.addColorStop(0.74,"rgba(95,77,42,.04)");
+      wax.addColorStop(1,"rgba(58,46,23,.28)");
+      c.fillStyle = wax;
+      c.strokeStyle = "rgba(48,39,28,.24)";
+      c.lineWidth = 2.5;
       for (let x = 0; x < w; x += 256) for (let y = 0; y < h; y += 256) {
-        const wax = c.createRadialGradient(x+128,y+128,36,x+128,y+128,165);
-        wax.addColorStop(0,"rgba(255,245,204,.08)");
-        wax.addColorStop(0.74,"rgba(95,77,42,.04)");
-        wax.addColorStop(1,"rgba(58,46,23,.28)");
-        c.fillStyle = wax;
-        c.fillRect(x+2,y+2,252,252);
-        c.strokeStyle = "rgba(48,39,28,.24)";
+        c.translate(x,y);
+        c.fillRect(2,2,252,252);
         const angle = wear() * Math.PI * 2;
-        const cx = x + 128, cy = y + 128;
-        for (const radius of [82, 91]) {
-          c.lineWidth = 2.5;
+        for (let radius = 82; radius <= 91; radius += 9) {
           c.beginPath();
-          c.arc(cx,cy,radius,angle,angle + 0.32 + wear()*0.55);
+          c.arc(128,128,radius,angle,angle + 0.32 + wear()*0.55);
           c.stroke();
         }
+        c.translate(-x,-y);
       }
       c.lineWidth = 1;
     }

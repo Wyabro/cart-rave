@@ -340,20 +340,26 @@ function buildVinylSurfaceTextures(detailed = false) {
 
   if (detailed) {
     // Pressed lead-out bands and worn arcs follow the record's existing UVs.
-    for (let i = 0; i < 7; i++) {
-      const radius = size * (0.136 + i * 0.052);
-      for (const layer of [ctx, rCtx]) {
-        layer.strokeStyle = layer === ctx ? "rgba(117,96,150,0.16)" : "#303030";
-        layer.lineWidth = 3;
-        layer.beginPath();
+    for (const layer of [ctx, rCtx]) {
+      layer.strokeStyle = layer === ctx ? "rgba(117,96,150,0.16)" : "#303030";
+      layer.lineWidth = 3;
+      layer.beginPath();
+      for (let i = 0; i < 7; i++) {
+        const radius = size * (0.136 + i * 0.052);
+        layer.moveTo(c + radius, c);
         layer.arc(c,c,radius,0,Math.PI * 2);
-        layer.stroke();
-        layer.strokeStyle = layer === ctx ? "rgba(185,165,195,0.13)" : "#aaa";
-        layer.lineWidth = 1.4;
-        layer.beginPath();
-        layer.arc(c,c,radius+4,i*2.4,i*2.4+0.65);
-        layer.stroke();
       }
+      layer.stroke();
+      layer.strokeStyle = layer === ctx ? "rgba(185,165,195,0.13)" : "#aaa";
+      layer.lineWidth = 1.4;
+      layer.beginPath();
+      for (let i = 0; i < 7; i++) {
+        const radius = size * (0.136 + i * 0.052) + 4;
+        const a = i * 2.4;
+        layer.moveTo(c + Math.cos(a)*radius, c + Math.sin(a)*radius);
+        layer.arc(c,c,radius,a,a+0.65);
+      }
+      layer.stroke();
     }
   }
 

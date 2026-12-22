@@ -22,8 +22,7 @@
 import { finishStation, createStationWind } from "./sundialFinish.js";
 import { buildBoothRoofEquipment, buildStationServices, buildSundialCoast } from "./sundialArt.js";
 import { arenaShadows } from "./arenaShadows.js";
-import { getDebugParams } from "../utils/debugParams.js";
-import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
+import { getQualityKnobs } from "../utils/qualityTiers.js";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -6305,7 +6304,7 @@ function applyDeckBake(deck, map, radius) {
  * @param {THREE.Scene} scene Root Three.js scene.
  * @param {import("@dimforge/rapier3d").World} world Active Rapier physics world.
  * @param {any} config Full game CONFIG.
- * @param {{renderer?: any, getCarts?: () => any[], menuPreview?: boolean}} [options]
+ * @param {{renderer?: any, getCarts?: () => any[], detailedDeck?: boolean, menuPreview?: boolean}} [options]
  * @returns {{
  *   deckLightMaterials: (map: THREE.Texture) => THREE.Material[],
  *   recordMesh: THREE.Object3D,
@@ -6351,9 +6350,7 @@ export function initZanzibarPlatform(scene, world, config, options = {}) {
   }
 
   const seascape = buildSeascape(scene, circumR, config.booth);
-  const detailed = !!world && !options.menuPreview && getDebugParams().sundialMaterials
-    && [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs());
-  const deck = buildDeck(scene, world, config, circumR, detailed);
+  const deck = buildDeck(scene, world, config, circumR, !!options.detailedDeck);
 
 
   // Water-death FX: entry splashes + surface-clamped underwater detonations + ocean

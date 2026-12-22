@@ -1612,6 +1612,7 @@ export function createComposer(renderer, scene, camera) {
       arcadeCfg: CONFIG.postFx.arcade,
       bloomEnabled: knobs.postFx,
       arcadeEnabled: knobs.postFx,
+      temporalAA: dbg.nightTAA && knobs === QUALITY_KNOBS.ultra,
       fxaaEnabled: aa.fxaa,
       gtaoEnabled,
       width: window.innerWidth,

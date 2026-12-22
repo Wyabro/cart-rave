@@ -424,3 +424,16 @@ For GFX-31 the level loader passes detailedDeck on fresh gameplay starts with `?
 
 Codex self-review of build index-DbbedI2-.js. QA passed 3,926 tests. Diagnostic starts confirmed all four flags active on High WebGL and Ultra WebGPU and inactive on Medium. High six-second driving reviews passed (Red Rock run-pxTPIU, Checkout run-euHuw0, Storerooms run-f8a3F8, Rave run-sBUB8s). These short routes include falls and do not establish full-round performance. Independent review and Wyatt's visual approval remain open.
 The release build also passed 15 Solo starts across these four arenas and Sundial (High original, High preview and Ultra preview). The comparison images use different rounds and camera positions.
+
+### Material defaults
+
+GFX-31. The loader selects the approved finishes at arena creation for High and Ultra gameplay. Reload after changing quality to compare surfaces. Use `deckMaterials=0` for the original or override individual roofs with nightMaterials or sundialMaterials. The six-arena diagnostic sweep confirmed all 12 High WebGL and Ultra WebGPU selections and six Medium exclusions.
+
+Red Rock reuses camera distance in both shader paths. Checkout sets chip color per joint. Storerooms translates a single wax gradient across all tiles. Cart Rave batches separate vinyl subpaths into four strokes. No frame-rate gain measured.
+
+### Temporal AA
+
+GFX-32. Explicit Night Shift Ultra WebGPU launches with nightTAA=1 enable Three.js temporal reprojection at pipeline creation. Scene velocity and depth guide history sampling before ambient occlusion, bloom and arcade effects. FXAA stays out of the temporal graph. History targets belong to the composer. Reload between trials. WebGL and ordinary launches retain existing AA.
+
+Codex self-review of index-BUjGsfVq. Chrome GPU instrumentation observed TRAANode.history and TRAANode.resolve in the trial. Both on/off Solo starts loaded the roof lightmap without browser errors. Ultra drive run-bQWdup covered seven seconds including a fall and respawn. Sampled images were readable. Fast motion ghosting, camera cuts, sustained cost and independent review remain open.
+Client build and QA passed with 3,925 tests.

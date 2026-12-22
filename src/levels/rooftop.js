@@ -17,8 +17,7 @@ import {
 import { createNightShiftEffects } from "./nightShiftEffects.js";
 import { createNightShiftMaterialBundle } from "./nightShiftMaterials.js";
 import { setShatterEnvironment } from "../cartShatter.js";
-import { getDebugParams } from "../utils/debugParams.js";
-import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
+import { getQualityKnobs } from "../utils/qualityTiers.js";
 import { sampleArenaReactive } from "./arenaReactiveLights.js";
 
 const FLOOR_TOP_Y = 0;
@@ -270,7 +269,7 @@ function addBox(
  * @param {THREE.Scene} scene
  * @param {import("@dimforge/rapier3d").World} world
  * @param {any} config
- * @param {{ renderer?: any, getCarts?: () => any[], menuPreview?: boolean }} [options]
+ * @param {{ renderer?: any, getCarts?: () => any[], detailedDeck?: boolean, menuPreview?: boolean }} [options]
  */
 export function initRooftop(scene, world, config, options = {}) {
   return buildRooftop(scene, world, config, options);
@@ -289,7 +288,7 @@ export function createRooftopScenery(scene, config, reducedMotion) {
 }
 
 /** @param {import("@dimforge/rapier3d").World | null} world
- * @param {{webgl?: boolean, reducedMotion?: boolean, renderer?: any, getCarts?: () => any[], menuPreview?: boolean}} options */
+ * @param {{detailedDeck?: boolean, webgl?: boolean, reducedMotion?: boolean, renderer?: any, getCarts?: () => any[], menuPreview?: boolean}} options */
 function buildRooftop(scene, world, config, options = {}) {
   const root = new THREE.Group();
   root.name = "night-shift-blockout";
@@ -308,9 +307,7 @@ function buildRooftop(scene, world, config, options = {}) {
   config.record.centerHole = { enabled: false };
   scene.background = new THREE.Color(0x0c1c3a);
 
-  const previewRoof = !!world && !options.menuPreview && getDebugParams().nightMaterials
-    && [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs());
-  const materialBundle = createNightShiftMaterialBundle(options.webgl, previewRoof);
+  const materialBundle = createNightShiftMaterialBundle(options.webgl, options.detailedDeck);
   const {
     roof: roofMaterial,
     highRoof: highRoofMaterial,

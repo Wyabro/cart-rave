@@ -151,8 +151,8 @@ export function buildCheckoutArt(root, shape, edge, laneHalf, detailed = false) 
           ctx.fillRect(x - 1, 0, 1.6, 512);
           ctx.fillStyle = "#fffbe1ce";
           ctx.fillRect(x + 0.6, 0, 1.2, 512);
+          ctx.fillStyle = "#81553255";
           for (let k = 0; k < 9; k++) {
-            ctx.fillStyle = "#81553255";
             ctx.fillRect(x - 2, (k * 139 + i * 33) % 512, 2, 1 + k % 3);
           }
         }

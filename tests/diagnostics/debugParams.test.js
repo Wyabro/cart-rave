@@ -315,21 +315,20 @@ describe("debugParams — boot side effects", () => {
   });
 });
 
-it("requires an explicit Night Shift roof preview", async () => {
-  expect((await load("")).getDebugParams().nightMaterials).toBe(false);
-  expect((await load("?nightMaterials=1")).getDebugParams().nightMaterials).toBe(true);
-});
-
-it("keeps Sundial deck wear separate from the Night Shift preview", async () => {
-  expect((await load("?nightMaterials=1")).getDebugParams().sundialMaterials).toBe(false);
-  expect((await load("?sundialMaterials=1")).getDebugParams()).toMatchObject({
-    sundialMaterials: true, nightMaterials: false,
+it("defaults all finishes on and keeps overrides independent of lighting", async () => {
+  expect((await load("")).getDebugParams()).toMatchObject({
+    deckMaterials: true, nightMaterials: true, sundialMaterials: true,
+  });
+  expect((await load("?deckMaterials=0&nightMaterials=1")).getDebugParams()).toMatchObject({
+    deckMaterials: false, nightMaterials: true, sundialMaterials: false, bakedGI: true,
+  });
+  expect((await load("?sundialMaterials=0&bakedGI=0")).getDebugParams()).toMatchObject({
+    deckMaterials: true, nightMaterials: true, sundialMaterials: false, bakedGI: false,
   });
 });
 
-it("keeps the four deck previews opt-in and independent of lighting", async () => {
-  expect((await load("")).getDebugParams().deckMaterials).toBe(false);
-  expect((await load("?deckMaterials=1&bakedGI=0")).getDebugParams()).toMatchObject({
-    deckMaterials: true, bakedGI: false, nightMaterials: false, sundialMaterials: false,
-  });
+it("limits the temporal trial to explicit Night Shift Ultra launches", async () => {
+  for (const [level, preset, expected] of [["rooftop","ultra",true],["rooftop","high",false],["zanzibar","ultra",false]]) {
+    expect((await load(`?level=${level}&preset=${preset}&nightTAA=1`)).getDebugParams().nightTAA).toBe(expected);
+  }
 });

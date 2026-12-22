@@ -151,12 +151,13 @@ export async function loadLevel(levelId, scene, world, config, options = {}) {
   const menuPreview = options.menuPreview === true;
   if (menuPreview) setMenuPreviewVisualLod(true);
   try {
-    const previewDeck = !menuPreview && world && typeof document !== "undefined"
-      && getDebugParams().deckMaterials
-      && [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs());
-    result = await initFn(scene, world, config, previewDeck ? { ...options, detailedDeck: true } : options);
-    if (!menuPreview && world && typeof document !== "undefined") {
-      const flags = getDebugParams();
+    const gameplay = !menuPreview && world && typeof document !== "undefined";
+    const flags = gameplay ? getDebugParams() : null;
+    const detailedDeck = flags && [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs())
+      && (resolved === "rooftop" ? flags.nightMaterials
+        : resolved === "zanzibar" ? flags.sundialMaterials : flags.deckMaterials);
+    result = await initFn(scene, world, config, detailedDeck ? { ...options, detailedDeck: true } : options);
+    if (flags) {
       const enabled = resolved === "rooftop" ? flags.nightGI
         : resolved === "zanzibar" ? flags.sundialGI : flags.bakedGI;
       if (enabled) {

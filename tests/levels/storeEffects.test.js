@@ -12,7 +12,7 @@ beforeEach(() => {
   const gradient=()=>({ addColorStop(){} });
   vi.spyOn(HTMLCanvasElement.prototype,"getContext").mockReturnValue({
     createRadialGradient:gradient,createLinearGradient:gradient,fillRect(){},fillText(){},
-    beginPath(){},arc(){},stroke(){},
+    translate(){},beginPath(){},arc(){},stroke(){},
   });
 });
 afterEach(()=>vi.restoreAllMocks());
