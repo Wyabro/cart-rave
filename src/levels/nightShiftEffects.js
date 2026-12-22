@@ -1,4 +1,5 @@
 // Local scenery only. The arena owns all meshes, particle systems and render targets.
+import { createRecordCartReflections } from "./recordCartReflections.js";
 import { limitMirrorRows } from "./mirrorRows.js";
 import { getWebGpuTsl } from "../scene.js";
 import * as T from "three";
@@ -71,7 +72,7 @@ function windows(scene, time, tsl) {
 
 // Skip below-deck scenery and small particles in the half-resolution reflection.
 // Keep the skyline, lights and moving carts in both views.
-function nightMirrorPass(root) {
+function nightMirrorPass(root, carts) {
   const excluded = [];
   root.traverse(object => {
     if (object.userData.belowNightDeck ||
@@ -95,8 +96,10 @@ function nightMirrorPass(root) {
         hidden.push(object);
         object.visible = false;
       }
+      carts.begin();
       return render();
     } finally {
+      carts.end();
       for (const object of hidden) object.visible = true;
       hidden.length = 0;
       scene.matrixWorldAutoUpdate = autoUpdate;
@@ -105,8 +108,8 @@ function nightMirrorPass(root) {
 }
 
 // A slightly rippled, broken reflection in damp patches on the flat roof only.
-function wetDeck(tsl, root, roofMap) {
-  const pass = nightMirrorPass(root);
+function wetDeck(tsl, root, roofMap, carts) {
+  const pass = nightMirrorPass(root, carts);
   const geometry = new T.PlaneGeometry(71.8,71.8);
   // Leave room for 0.5 * 0.024 distortion plus 0.008 blur in screen UVs.
   const margin = .020;
@@ -306,13 +309,15 @@ export function createNightShiftEffects(root, plan, roofMap) {
   atmosphere.group.name = "night-shift-air";
   root.add(rooms, sign.group);
   sign.update(0);
-  let deck;
+  let deck, carts;
   let previous;
   function releaseDeck() {
     if (!deck) return;
     deck.removeFromParent();
     deck.geometry.dispose();
     deck.dispose();
+    carts.dispose();
+    carts = null;
     deck = null;
   }
   return {
@@ -321,7 +326,8 @@ export function createNightShiftEffects(root, plan, roofMap) {
       atmosphere.group.visible = rooms.visible && !reduced;
       if (!knobs.reflector) releaseDeck();
       else if (!deck) {
-        deck = wetDeck(tsl, root, roofMap);
+        carts = createRecordCartReflections(root.parent);
+        deck = wetDeck(tsl, root, roofMap, carts);
         deck.name = "night-shift-reflection";
         root.add(deck);
       }

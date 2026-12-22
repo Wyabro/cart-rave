@@ -127,3 +127,7 @@ Four staged carts at 1600 by 900 on RTX 4090. The 800 by 450 mirror drew once pe
 Build gameBoot-BGs_IqbZ.js reached play on both tiers. Previous comparison build gameBoot-BEySq2Ki.js. All 21 focused tests, 3,907 full-suite tests and replay checks passed. Check the center, ramps and rim in PLAYTEST.md. Wyatt reviews the appearance. Independent review, midrange hardware and multiplayer checks remain open.
 
 High and Ultra each completed a four-cart Solo round and began a rematch with one visible roof mirror and no logged browser errors. Early texture counts changed from 82 to 83 on High and stayed at 97 on Ultra. One rematch cannot establish long-term memory stability. See .diag-captures/wet-match-high.log and wet-match-ultra.log.
+
+## Night Shift reflection optimization
+
+Wyatt approved the wet roof. Self-review of nightShiftEffects.js and nightShiftEffects.test.js. Use the existing recordCartReflections batches during the mirror draw only. Restore wheel and grocery visibility in finally and dispose both batches on tier changes. All 13 focused tests passed. In the four-cart center view the reflection dropped from 172 to 88 draw calls on High and 172 to 90 on Ultra. Triangle counts went from 504,476 to 162,126 and 476,186 to 144,830. These are sample counts, not FPS measurements. Cart cosmetics vary. In the four staged views on each tier, no shadow matrix update ran while replacement wheels were visible. See .diag-captures/pool.log and batch.log.

@@ -87,12 +87,19 @@ it("leaves a visible gap between the italic words on the marquee", () => {
 it("shares the roof texture across tier changes and leaves its disposal to the roof", () => {
   const { effects, get, roofMap } = setup();
   const release = vi.spyOn(roofMap, "dispose");
+  const batches = () => get("reflection")?.parent.parent.children.filter(
+    child => child.name === "recordMirrorCasters" || child.name === "recordMirrorCargo",
+  );
   for (let i = 0; i < 3; i++) {
     const mirror = get("reflection");
+    const active = batches();
+    expect(active).toHaveLength(2);
+    expect(active.every(mesh => !mesh.visible)).toBe(true);
     expect(mirror.material.uniforms.roofMap.value).toBe(roofMap);
     expect(mirror.geometry.parameters.width).toBeLessThanOrEqual(72);
     effects.applyQualityTier({ skyExtras: true, reflector: false });
     expect(get("reflection")).toBeUndefined();
+    expect(active.every(mesh => !mesh.parent)).toBe(true);
     effects.applyQualityTier({ skyExtras: true, reflector: true });
   }
   effects.dispose();
