@@ -2,6 +2,7 @@ import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 import * as T from "three";
 import {buildBreakRoom} from "./breakRoom.js";
 import {createBreakRoomDrive} from "../progression/breakRoomDrive.js";
+import {shotAspect} from "./shotTiming.js";
 import {directLate} from "../ui/lateShots.js";
 import {bakeWeight,faceAt} from "../ui/cupActing.js";
 import {dress} from "./expressionCast.js";
@@ -128,7 +129,7 @@ export function createLate(canvas,context={},pass=8){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     const [a,b,c,d,e,f,fov]=s.camera;
-    camera.aspect=w/h;camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
+    camera.aspect=shotAspect(w,h,camera.aspect);camera.fov=2*Math.atan(Math.tan(fov*Math.PI/360)*Math.max(1,1.47/camera.aspect))*180/Math.PI;
     camera.position.set(a,b,c);camera.lookAt(d,e,f);camera.updateProjectionMatrix();
     if(lens)lens.draw(world,camera,s);else renderer.render(world,camera);
     let clearance=Infinity;

@@ -1,4 +1,5 @@
-import { DepthTexture, RedFormat } from "three";
+import { retainSceneDepth } from "./graphics/sceneDepth.js";
+import { RedFormat } from "three";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { getDebugParams } from "./utils/debugParams.js";
@@ -36,12 +37,7 @@ class HighAmbientOcclusion extends ShaderPass {
         }`,
     });
     this.material.depthTest = this.material.depthWrite = false;
-    this.targets = targets;
-    // EffectComposer swaps these buffers. Either can hold the scene next frame.
-    for (const target of targets) {
-      target.dispose();
-      target.depthTexture = new DepthTexture(target.width, target.height);
-    }
+    this.releaseDepth = retainSceneDepth(targets);
     this.ao = new GTAOPass(scene, camera, 1, 1, { depthTexture: targets[0].depthTexture });
     // GTAO writes identical RGB values. Keep one half-float channel in both
     // buffers and use it directly for the denoiser's luminance comparison.
@@ -71,10 +67,7 @@ class HighAmbientOcclusion extends ShaderPass {
   }
 
   dispose() {
-    for (const target of this.targets) {
-      target.dispose();
-      target.depthTexture = null;
-    }
+    this.releaseDepth();
     this.ao.dispose();
     // Three's GTAOPass omits these two materials from dispose().
     this.ao.gtaoMaterial.dispose();
@@ -86,8 +79,7 @@ class HighAmbientOcclusion extends ShaderPass {
 export function syncHighAO(composer, tier, postFx = true) {
   if (!composer?.passes || composer.isWebGpuPipeline) return;
   const dbg = getDebugParams();
-  if (!dbg.ao) return;
-  const active = tier === "high" && postFx && !dbg.postmin &&
+  const active = dbg.ao && tier === "high" && postFx && !dbg.postmin &&
     !["all", "ao", "gtao"].some(key => dbg.ablate.has(key));
   const current = composer.passes.find(pass => pass instanceof HighAmbientOcclusion);
   if (current && !active) {

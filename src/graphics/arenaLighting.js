@@ -231,7 +231,6 @@ async function installProbes(id, scene, level, getCarts) {
     const baked = await loadProbes(id);
     if (baked && !disposed) fresh.setBaked(baked, volume.gain);
   };
-  await setTier(getQualityKnobs());
   const { applyQualityTier, update, dispose } = level;
   level.applyQualityTier = (/** @type {any} */ knobs) => {
     applyQualityTier?.call(level, knobs);
@@ -252,6 +251,7 @@ async function installProbes(id, scene, level, getCarts) {
     field?.light.dispose();
     dispose.call(level);
   };
+  await setTier(getQualityKnobs());
 }
 
 const target = new THREE.Vector3();
@@ -334,8 +334,8 @@ export function showPaintedBeams(shown) {
 export async function installArenaLighting(id, scene, level, getCarts) {
   const spec = ARENA_LIGHTING[id];
   const dbg = getDebugParams();
-  if (dbg.probes) await installProbes(id, scene, level, getCarts);
-  if (!spec || !(dbg.volumetrics || dbg.reflections)) return;
+  const probes = dbg.probes ? installProbes(id, scene, level, getCarts) : undefined;
+  if (!spec || !(dbg.volumetrics || dbg.reflections)) return probes;
   lighting.arena = id;
   lighting.haze = dbg.volumetrics ? spec.haze : null;
   lighting.gloss = dbg.reflections ? spec.gloss ?? [] : [];
@@ -365,4 +365,5 @@ export async function installArenaLighting(id, scene, level, getCarts) {
     aimReflections(null);
     dispose.call(level);
   };
+  await probes;
 }

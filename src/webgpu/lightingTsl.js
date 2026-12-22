@@ -11,7 +11,7 @@ import {
 import {
   Break, context, cross, dot, exp, float, Fn, getScreenPosition, getViewPosition, If, int, lightShadowMatrix, Loop,
   max, min, mix, normalize, normalWorld, outputStruct, passTexture, positionWorld, property, screenCoordinate,
-  select, sin, smoothstep, texture, texture3D, uniform, uniformArray, uv, vec2, vec3, vec4,
+  select, sin, smoothstep, step, texture, texture3D, uniform, uniformArray, uv, vec2, vec3, vec4,
 } from "three/tsl";
 import { activeLighting, lighting, MAX_BEAMS, MAX_GLOSS, MAX_GLOWS, readArenaLights, showPaintedBeams } from "../graphics/arenaLighting.js";
 import { reflectionUniforms } from "../graphics/lightingShaders.js";
@@ -112,7 +112,8 @@ class ArenaEnvironmentNode extends Node {
       })();
     }
     const p = node(positionWorld);
-    const wall = max(boxMin.xyz.sub(p).div(ray), boxMax.xyz.sub(p).div(ray));
+    const safeRay = max(ray.abs(), vec3(1e-6)).mul(step(vec3(0), ray).mul(2).sub(1));
+    const wall = max(boxMin.xyz.sub(p).div(safeRay), boxMax.xyz.sub(p).div(safeRay));
     const local = p.add(ray.mul(max(min(min(wall.x, wall.y), wall.z), 0))).sub(boxEye);
     const inside = boxMin.w.greaterThan(0).and(p.greaterThanEqual(boxMin.xyz.sub(0.1)).all()).and(p.lessThanEqual(boxMax.xyz.add(0.1)).all());
     const aimed = normalize(mix(normalize(local), ray, level.pow(4)));
@@ -277,7 +278,8 @@ class ArenaLightingNode extends Node {
         this.worldAt(at.add(right), r).sub(p), p.sub(this.worldAt(at.sub(right), l)));
       const dy = select(u.sub(here).abs().lessThan(here.sub(d).abs()),
         this.worldAt(at.add(down), u).sub(p), p.sub(this.worldAt(at.sub(down), d)));
-      If(normalize(cross(node(dx), node(dy))).y.abs().greaterThan(0.97), () => {
+      const n = cross(node(dx), node(dy)).toVar();
+      If(n.y.abs().greaterThan(max(n.length(), 1e-12).mul(0.97)), () => {
         const bounce = vec3(ray.x, ray.y.negate(), ray.z).toVar();
         const before = float(0).toVar();
         const project = t => {
@@ -367,7 +369,8 @@ class ArenaLightingNode extends Node {
       this.shape.value.set(haze.reach, haze.forward, haze.veil, haze.pits ?? 0);
     }
     renderer.getDrawingBufferSize(size);
-    this.pixel.value.set(1 / size.x, 1 / size.y);
+    this.pixel.value.set(1 / Math.max(1, size.x), 1 / Math.max(1, size.y));
+    if (size.x < 1 || size.y < 1) return;
     const w = Math.max(1, Math.ceil(size.x / 2)), h = Math.max(1, Math.ceil(size.y / 2));
     this.marched.setSize(w, h);
     this.blurred.setSize(w, h);

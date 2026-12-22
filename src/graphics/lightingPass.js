@@ -6,6 +6,7 @@
  * before bloom. Scene depth comes from the composer buffers, so the arena is
  * never drawn a second time.
  */
+import { retainSceneDepth } from "./sceneDepth.js";
 import * as THREE from "three";
 import { FullScreenQuad, Pass } from "three/examples/jsm/postprocessing/Pass.js";
 import { getDebugParams } from "../utils/debugParams.js";
@@ -129,7 +130,8 @@ const marchShader = /* glsl */ `${depthHead}
     float u = fetchDepth(pixel + ivec2(0, 1)), d = fetchDepth(pixel - ivec2(0, 1));
     vec3 dx = abs(r - here) < abs(here - l) ? worldAt(uv + vec2(texel.x, 0.), r) - p : p - worldAt(uv - vec2(texel.x, 0.), l);
     vec3 dy = abs(u - here) < abs(here - d) ? worldAt(uv + vec2(0., texel.y), u) - p : p - worldAt(uv - vec2(0., texel.y), d);
-    if (abs(normalize(cross(dx, dy)).y) < .97) return vec4(0.);
+    vec3 n = cross(dx, dy);
+    if (abs(n.y) <= .97 * max(length(n), 1e-12)) return vec4(0.);
 
     float facing = 1. + ray.y;
     float fresnel = plane.z + (1. - plane.z) * facing * facing * facing * facing * facing;
@@ -252,6 +254,7 @@ export class ArenaLightingPass extends Pass {
   constructor(composer, camera) {
     super();
     this.composer = composer;
+    this.releaseDepth = retainSceneDepth([composer.renderTarget1, composer.renderTarget2]);
     this.camera = camera;
     this.marched = halfTarget(1, 1);
     this.blurred = halfTarget(1, 1);
@@ -360,15 +363,18 @@ export class ArenaLightingPass extends Pass {
     if (sun) u.shadowMatrix.value.copy(sun.shadow.matrix);
 
     const autoClear = renderer.autoClear;
-    renderer.autoClear = false;
-    this.draw(renderer, this.marched, march);
-    this.draw(renderer, this.blurred, this.blur);
-    // Without multisampling the depth texture is attached to its buffer, so it
-    // cannot be read while drawing there. Blend onto the other buffer instead.
-    const blend = drawn === writeBuffer && !writeBuffer.samples;
-    this.needsSwap = !blend;
-    this.draw(renderer, blend ? readBuffer : writeBuffer, blend ? this.blend : this.copy);
-    renderer.autoClear = autoClear;
+    try {
+      renderer.autoClear = false;
+      this.draw(renderer, this.marched, march);
+      this.draw(renderer, this.blurred, this.blur);
+      // Without multisampling the depth texture is attached to its buffer, so it
+      // cannot be read while drawing there. Blend onto the other buffer instead.
+      const blend = drawn === writeBuffer && !writeBuffer.samples;
+      this.needsSwap = !blend;
+      this.draw(renderer, blend ? readBuffer : writeBuffer, blend ? this.blend : this.copy);
+    } finally {
+      renderer.autoClear = autoClear;
+    }
   }
 
   /** @param {THREE.WebGLRenderer} renderer @param {THREE.WebGLRenderTarget} target @param {THREE.ShaderMaterial} material */
@@ -380,6 +386,7 @@ export class ArenaLightingPass extends Pass {
 
   dispose() {
     showPaintedBeams(true);
+    this.releaseDepth();
     this.marched.dispose();
     this.blurred.dispose();
     for (const material of [this.march, this.blur, this.copy, this.blend]) material.dispose();
@@ -388,8 +395,7 @@ export class ArenaLightingPass extends Pass {
 }
 
 /**
- * Adds or removes the pass and its scene depth. Call after syncHighAO, which
- * owns the depth textures while ambient occlusion is on.
+ * Keep lighting after AO when both are enabled.
  * @param {any} composer
  * @param {import("../utils/qualityMode.js").QualityTier} tier
  * @param {boolean} [postFx]
@@ -400,22 +406,11 @@ export function syncArenaLighting(composer, tier, postFx = true) {
   const active = tier === "high" && postFx && (dbg.volumetrics || dbg.reflections)
     && !dbg.postmin && !dbg.ablate.has("all");
   const current = composer.passes.find(pass => pass instanceof ArenaLightingPass);
-  const targets = [composer.renderTarget1, composer.renderTarget2];
   if (!active) {
     if (!current) return;
     composer.removePass(current);
     current.dispose();
-    if (composer.passes[1]?.ao) return;
-    for (const target of targets) {
-      target.dispose();
-      target.depthTexture = null;
-    }
     return;
-  }
-  for (const target of targets) {
-    if (target.depthTexture) continue;
-    target.dispose();
-    target.depthTexture = new THREE.DepthTexture(target.width, target.height);
   }
   // Keep the order: arena, ambient occlusion, haze, bloom.
   const after = composer.passes[1]?.ao ? 2 : 1;

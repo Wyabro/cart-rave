@@ -248,3 +248,70 @@ it("still finds its place in Three's shaders", () => {
   expect(THREE.ShaderChunk.lights_fragment_begin).toContain("RE_IndirectSpecular");
   expect(THREE.ShaderLib.physical.uniforms.arenaBoxMin.value).toBe(reflectionUniforms.boxMin);
 });
+
+it("shares both depth textures until the last pass leaves", () => {
+  dbg.volumetrics = true;
+  setup();
+  const targets = [composer.renderTarget1, composer.renderTarget2];
+  const depths = targets.map(t => t.depthTexture);
+  const disposed = depths.map(depth => vi.spyOn(depth, "dispose"));
+  dbg.ao = true;
+  syncHighAO(composer, "high");
+  expect(composer.passes[1].ao.depthTexture).toBe(depths[0]);
+  syncHighAO(composer, "medium");
+  targets.forEach((target, i) => {
+    expect(target.depthTexture).toBe(depths[i]);
+    expect(disposed[i]).not.toHaveBeenCalled();
+  });
+  syncArenaLighting(composer, "medium");
+  targets.forEach((target, i) => {
+    expect(target.depthTexture).toBeNull();
+    expect(disposed[i]).toHaveBeenCalledOnce();
+  });
+});
+
+it("restores autoClear if a lighting draw throws", async () => {
+  dbg.volumetrics = true;
+  setup();
+  await install("backrooms");
+  const renderer = { autoClear: true, setRenderTarget() { throw Error("draw failed"); } };
+  expect(() => lightingPass().render(renderer, composer.writeBuffer, composer.readBuffer)).toThrow("draw failed");
+  expect(renderer.autoClear).toBe(true);
+});
+
+it("releases probes and lighting when unloaded during the initial fetch", async () => {
+  Object.assign(dbg, { probes: true, volumetrics: true });
+  const { promise, resolve } = Promise.withResolvers();
+  const fetch = vi.fn(() => promise);
+  vi.stubGlobal("fetch", fetch);
+  const scene = new THREE.Scene();
+  const pending = install("backrooms", scene);
+  try {
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    const dispose = vi.spyOn(scene.children[0], "dispose");
+    level.dispose();
+    level = null;
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(scene.children).toHaveLength(0);
+  } finally {
+    resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(cells * PROBE_VALUES * 2) });
+    await pending;
+    vi.unstubAllGlobals();
+  }
+  expect(lighting.arena).toBeNull();
+});
+
+it("skips empty WebGPU buffers without infinite pixel sizes", async () => {
+  dbg.volumetrics = true;
+  await install("backrooms");
+  const { arenaLighting } = await import("../../src/webgpu/lightingTsl.js");
+  const pass = arenaLighting(null, null, new THREE.PerspectiveCamera());
+  try {
+    for (const [w, h] of [[0, 0], [0, 720], [1280, 0]]) {
+      pass.updateBefore({ renderer: { getDrawingBufferSize: v => v.set(w, h) } });
+      expect(pass.pixel.value.toArray()).toEqual([1 / (w || 1), 1 / (h || 1)]);
+    }
+  } finally {
+    pass.dispose();
+  }
+});

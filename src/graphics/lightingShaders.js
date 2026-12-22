@@ -44,7 +44,8 @@ function installReflections(guarded) {
     if ( arenaBoxMin.w < .5 ) return ray;
     vec3 p = ( ( vec4( - vViewPosition, 1. ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz;
     if ( any( lessThan( p, arenaBoxMin.xyz - .1 ) ) || any( greaterThan( p, arenaBoxMax.xyz + .1 ) ) ) return ray;
-    vec3 wall = max( ( arenaBoxMin.xyz - p ) / ray, ( arenaBoxMax.xyz - p ) / ray );
+    vec3 safeRay = max( abs( ray ), vec3( 1e-6 ) ) * ( step( vec3( 0. ), ray ) * 2. - 1. );
+    vec3 wall = max( ( arenaBoxMin.xyz - p ) / safeRay, ( arenaBoxMax.xyz - p ) / safeRay );
     vec3 local = p + ray * max( min( min( wall.x, wall.y ), wall.z ), 0. ) - arenaBoxEye;
     return normalize( mix( normalize( local ), ray, pow4( roughness ) ) );
   }
