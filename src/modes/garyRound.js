@@ -5,12 +5,14 @@ import { captureCartsPhysicsPrevPoses, resetCartTransientState } from "../entiti
 import { getCupMatch, recordGaryCheckpoint, recordGaryResult } from "../progression/shiftCups.js";
 import { isRoundTimerExpired } from "../roundClock.js";
 import { createGaryFight } from "./garyFight.js";
+import { createGaryAisle } from "./garyAisle.js";
 import { createGaryDisplay } from "./garyDisplay.js";
 import { getGaryPromotionScale, getGaryPhaseScale } from "./garyVisuals.js";
 import { resetCartPulseScale } from "../animations.js";
 
 let fight = null;
 let display = null;
+let aisle = null;
 
 export function getGaryFight() { return fight; }
 
@@ -52,6 +54,16 @@ function resize(cart, phase, plates, scale) {
 export function prepareGary(cart) {
   const phase = getCupMatch()?.phase ?? 1;
   resize(cart, phase, 2, getGaryPhaseScale(phase));
+  // Dress the store at spawn, behind the loading screen. It leaves with his cart.
+  const scene = cart?.mesh?.parent;
+  if (!scene || aisle?.owner === cart.mesh) return;
+  const set = { ...createGaryAisle(scene), owner:cart.mesh };
+  aisle?.dispose();
+  aisle = set;
+  cart.mesh.addEventListener("removed", () => {
+    set.dispose();
+    if (aisle === set) aisle = null;
+  });
 }
 
 // Gary's armor can rescue him. Return to a clear lane on the opposite side.
@@ -77,6 +89,7 @@ export function updateGaryRound(deps, carts, round, nowMs, durationMs) {
     // A pause-menu restart re-enables all four old slot bodies during
     // rematchResetWorld. Leave only the original pair on the floor.
     if (round.phase === "countdown") {
+      aisle?.restock();
       for (let i=2; i<4; i++) {
         const cart = carts?.[i];
         if (cart?.mesh?.visible) cart.mesh.visible = false;
@@ -130,6 +143,7 @@ export function updateGaryRound(deps, carts, round, nowMs, durationMs) {
     deps.endRound();
     return true;
   }
+  aisle?.update(carts, nowMs, fight.reducedMotion || settingsStore.getState().steadyCamera);
   display?.update(fight, carts?.[0]?.body, gary?.body, nowMs);
   return true;
 }

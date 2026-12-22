@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-22T09:43:00.879Z",
-    "commit": "ae488c4c"
+    "at": "2026-12-22T09:44:42.853Z",
+    "commit": "fe2b8e75"
   },
-  "source_digest": "c505dd32",
+  "source_digest": "886ad9a7",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -114,7 +114,9 @@
         "src/modes/checkoutRound.js",
         "src/modes/checkoutRush.js",
         "src/modes/checkoutVisuals.js",
+        "src/modes/garyAisle.js",
         "src/modes/garyCombat.js",
+        "src/modes/garyDebris.js",
         "src/modes/garyDisplay.js",
         "src/modes/garyFight.js",
         "src/modes/garyPeel.js",
@@ -126,7 +128,7 @@
         "src/utils/frameBudget.js",
         "src/utils/podiumEndLatch.js"
       ],
-      "file_count": 22,
+      "file_count": 24,
       "edges": [
         {
           "to": "physics-simulation",
@@ -367,6 +369,7 @@
         "src/levels/expressionCast.js",
         "src/levels/expressionMug.js",
         "src/levels/expressionRoom.js",
+        "src/levels/filmLens.js",
         "src/levels/index.js",
         "src/levels/lastCheckout.js",
         "src/levels/lastCheckoutArt.js",
@@ -414,7 +417,7 @@
         "src/levels/zoneCandidates.js",
         "src/sceneExtras.js"
       ],
-      "file_count": 71,
+      "file_count": 72,
       "edges": [
         {
           "to": "boot-and-orchestration",
@@ -607,6 +610,7 @@
         "src/ui/cartPreview.js",
         "src/ui/cartPreviewGltf.js",
         "src/ui/centerStage.js",
+        "src/ui/cupActing.js",
         "src/ui/cupCinematics.js",
         "src/ui/cupElevatorShots.js",
         "src/ui/cupLooks.js",
@@ -679,7 +683,7 @@
         "src/ui/victoryOverlay.js",
         "src/utils/edgeDanger.js"
       ],
-      "file_count": 88,
+      "file_count": 89,
       "edges": [
         {
           "to": "boot-and-orchestration",

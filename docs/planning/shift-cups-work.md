@@ -74,6 +74,7 @@ Simulated fights with crude drivers won between 1 and 7 of 16 on each setting. T
 - The raised banana, body lean, crooked tie and spreading frost are the warnings. Floor lanes, rings, stars, meters and the restock line are gone.
 - Steering and braking are smoother. Routine hits no longer freeze the picture. Scene changes fade, and Gary’s result skips the replay and podium.
 - Wyatt liked this pass better. Gary now wears the same green in the fight as in the scenes, and throws the scene banana with a store sticker.
+- The east lane is now the produce aisle: painted floor, two PRODUCE signs, lamps and ten light fruit crates. Either cart bursts a crate without slowing. It is dressing only and leaves with Gary’s cart. The rest of the Storerooms floor stays open.
 
 Peels and gloating are additions to the plan for Wyatt to accept or cut. Crude simulated drivers fell more often than they won. Difficulty needs a person.
 
