@@ -355,3 +355,7 @@ src/levels/zanzibarPlatform.js projects the deck, podium and dial onto the same 
 
 Codex self-review on WebGL High and WebGPU Ultra compared the paused driving view, dial and a mast at 1600 × 900 with zero and full intensity. Local evidence includes sundial-bake-high.jpg, sundial-bake-ultra.jpg and sun-fixed.log in .diag-captures. Build gameBoot-DcG-648g.js and QA passed (3,919 tests). Both bakes reproduced byte for byte. Visual approval, Sundial timing and independent review remain open.
 Fresh Chrome Solo checks at 1280 × 720 reached play without errors. High and Ultra loaded the map only with the flag enabled. Medium skipped it with the flag enabled. See sundialgilive.log.
+
+### Sundial storage optimization
+
+Wyatt approved the preview. Compression level 9 reduces the PNG from 8,398 to 7,629 bytes with identical decoded pixels. Normalized 16-bit UV coordinates halve the second UV buffer size and retain about 1 mm precision. Six-second 1600 × 900 Solo trials on High WebGL and Ultra WebGPU had p95 intervals of 4.2 / 4.3 ms before and 4.1 / 4.7 ms after. NPC activity differed. No consistent speed gain. Codex self-review checked the dial and the captures in .diag-captures/ss-before.log, ss-after.log and ss-opt-ss-*.jpg.

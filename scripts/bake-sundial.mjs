@@ -73,4 +73,4 @@ for (const { i, rgb } of deck) {
   for (let c = 0; c < 3; c++) pixels[i * 3 + c] = Math.round(255 * Math.min(1, rgb[c] / 16));
 }
 await sharp(pixels, { raw: { width: size, height: size, channels: 3 } })
-  .png().toFile(fileURLToPath(new URL("../src/levels/sundialGI.png", import.meta.url)));
+  .png({ compressionLevel: 9 }).toFile(fileURLToPath(new URL("../src/levels/sundialGI.png", import.meta.url)));

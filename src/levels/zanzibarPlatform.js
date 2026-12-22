@@ -6231,7 +6231,8 @@ function applyDeckBake(deck, map, radius) {
   const materials = [];
   for (const mesh of receivers) {
     const pos = mesh.geometry.getAttribute("position");
-    const uv = new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2);
+    // Normalized UVs retain about 1 mm precision across the whole deck.
+    const uv = new THREE.BufferAttribute(new Uint16Array(pos.count * 2), 2, true);
     for (let i = 0; i < pos.count; i++) {
       const z = mesh === deck.capPlate ? -pos.getY(i) : pos.getZ(i);
       uv.setXY(i, 0.5 + pos.getX(i) / (2 * radius), 0.5 - z / (2 * radius));
