@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { beginDriftFeedback } from "../../src/effects/driftFeedback.js";
+import { beginDriftFeedback, disposeDriftSparks } from "../../src/effects/driftFeedback.js";
 import { playSfx, fadeOutSfx, stopSfx } from "../../src/audioManager.js";
 
 vi.mock("../../src/audioManager.js", () => ({
@@ -42,6 +42,12 @@ it("restores camera, wheel and cargo transforms and removes sparks after each re
   expect(wheel.rotation.y).not.toBe(0);
   expect(cart.cargoBay.position.x).toBeLessThan(0);
   restore();
+  const geometry = vi.spyOn(fx.geometry, "dispose");
+  const material = vi.spyOn(fx.material, "dispose");
+  disposeDriftSparks();
+  disposeDriftSparks();
+  expect(geometry).toHaveBeenCalledOnce();
+  expect(material).toHaveBeenCalledOnce();
   expect(scene.children).toEqual([cart.mesh]);
   expect(camera.quaternion.equals(new THREE.Quaternion())).toBe(true);
   expect(wheel.rotation.y).toBe(0);

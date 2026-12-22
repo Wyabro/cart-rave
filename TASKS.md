@@ -103,6 +103,8 @@ Follow the [full plan](ROADMAP.md#arena-graphics-sequence) for GFX-RELEASE. Code
 
 ## 1 · Active & Review Board
 
+REVIEW-HARDEN · Codex · Active · UI-RIVE runtime and cue retries, TRAIN-01 frame cancellation and restore, REPLAY-02 CLI cache cleanup, GAME-15 drift spark disposal with heavyRamSparks. No simulation changes. Existing abort and rear-wheel guards cover CH1-W3 and FX-CONTACT. Self-review passed build, typecheck, 22 tests, injected Vite startup failure and simulated page lifecycle. Independent review found no blockers in b4958f9a and CH1-REVIEW. Passed 22 hardening tests and 54 Chapter 1 tests, including local scene edits. Full QA pending. Browser restore and cold GPU playback open.
+
 Use Ready, Active, Review, Blocked or Passed. Record a blocker or evidence in each handoff.
 Keep one active task per session. See the [work guide](docs/guides/work-cycle.md) and
 [earlier evidence](docs/planning/review-evidence.md). Archive closed and superseded rows at each checkpoint.
@@ -246,6 +248,9 @@ These checkpoints are in `cart-clash`. Use the commit in `BUILD_INFO.json` for a
 | NIGHT-RAMP-01 | Codex + Wyatt | Review | 5f03ecf3 | Eight diagonal routes failed. The candidate passed the controlled retest. | docs/planning/arena-polish-review.md |
 
 ## Review notes
+
+- Wyatt supplied the final independent review covering the remaining 27 items across podium and early cinematics, cart materials and reactions, arena integration, campaign and locker, and CC-02. It reports 70 original items reviewed, 60 clean, two with blockers and eight with recommendations. The report does not certify subsequent fixes. Keep CH1-REVIEW and REVIEW-HARDEN follow-up checks and human, two-PC and hardware checks open.
+- Self-review of the two minor suggestions found a fresh victory overlay per sequence with the headline-free flash before reveal. The Night Shift ramp rejects zero width for positive lateral overrun. A near-tip velocity spike remains theoretical. Capture a failing replay before changing collision behavior.
 
 - Wyatt retained the current crowd after the matched comparison at 5f03ecf3. The Ultra pit rim and lamp passed the frozen checks. Keep ACES and High/Ultra HDR on the five active arenas.
 - The frozen Night Shift rerun at 4cb4e31e used held throttle. Keep this separate from later wall and guard tests.
