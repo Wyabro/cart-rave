@@ -2,10 +2,10 @@
   "schema_version": 1,
   "generated": {
     "by": "tools/architecture.mjs",
-    "at": "2026-12-22T01:30:09.067Z",
-    "commit": "2f698e87"
+    "at": "2026-12-22T01:30:58.132Z",
+    "commit": "f82d909e"
   },
-  "source_digest": "b8007b02",
+  "source_digest": "75ea147b",
   "project": {
     "name": "Cart Clash",
     "one_liner": "Browser-based 4-player shopping-cart physics sumo — neon carts ram opponents off arena edges or into voids to score; 150-second rounds, Sudden Death on ties.",
@@ -1405,7 +1405,7 @@
         "title": "Tech Debt",
         "counts": {
           "Medium": 3,
-          "Low": 8
+          "Low": 7
         },
         "rows": [
           {
@@ -1476,13 +1476,6 @@
             "id": "BRAND-1",
             "item": "Brand / domain cutover ceremony",
             "notes": "Frozen — [brand.md](../brand.md).",
-            "ship1": null
-          },
-          {
-            "pri": "Low",
-            "id": "BACKLOG-GATE-2",
-            "item": "promote `BACKLOG_WORKORDER_CLOSED_HAS_ROW` from warn to error",
-            "notes": "**Filed 08-06 alongside BACKLOG-GATE-1**, the mechanical hygiene gate on this file (`validateBacklogHygiene` in [tools/lib/projectHealthValidation.mjs](../../tools/lib/projectHealthValidation.mjs), wired into `health:check`). That one check ships as **warn**, not error, because it parses hand-rewritten Work-order prose rather than a table — a nearest-left-before-✅ heuristic that had one documented false positive during design (PERF-9CELL-1, fixed by narrowing the window) and could plausibly produce another as the Work order's phrasing evolves. **This card is the owner of \"when does it stop being provisional\":** promote it to error after 2–3 Work-order rewrites land clean with zero `BACKLOG_WORKORDER_CLOSED_HAS_ROW` warnings in `health:check`'s output. If a false positive shows up first, narrow the heuristic instead and reset the counter.",
             "ship1": null
           }
         ]

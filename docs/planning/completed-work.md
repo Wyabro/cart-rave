@@ -43,6 +43,7 @@ Chronological record of shipped work, newest first.
 ---
 ### December 21, 2026 — Tech Debt Wave 1
 
+- *(Tech Debt · Low)* **BACKLOG-GATE-2** — ✅ **CLOSED 12-21.** Promoted `BACKLOG_WORKORDER_CLOSED_HAS_ROW` from `warn` to `error` in `tools/lib/projectHealthValidation.mjs` after historical validation passed across 11 Work-order versions with zero warnings. Preserved both the positive closed-in-Work-order error test and the `PERF-9CELL-1` negative regression test in `tests/tools/projectHealth.test.js`.
 - *(Tech Debt · Low)* **QUAT-NORM-1** — ✅ **CLOSED 12-21 (already resolved in `c4a5e2b9`).** `isFiniteQuat` in `src/netcode.js` already rejects zero and near-zero quaternions (`x²+y²+z²+w² >= 1e-6`), and `tests/netcode/snapshotFiniteGuard.test.js` preserves coverage for `[0, 0, 0, 0]`, `[1e-4, 0, 0, 0]`, and `[0, 0, 0, 1e-2]`.
 
 ### December 11, 2026 — Wyatt playtest at cdd06fca

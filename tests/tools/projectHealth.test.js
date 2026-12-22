@@ -744,18 +744,20 @@ describe("validateBacklogHygiene", () => {
     const dirty = BACKLOG_HYGIENE_FIXTURE
       .replace("2. **BAR-1** — next up, not done yet.", workOrderLine)
       .replace("| Low | EPS-1 — low card | notes |", "| Low | PERF-9CELL-1 — low card | notes |");
-    expect(warns(validateBacklogHygiene(dirty))).not.toContain("BACKLOG_WORKORDER_CLOSED_HAS_ROW");
+    const result = validateBacklogHygiene(dirty);
+    expect(errors(result)).not.toContain("BACKLOG_WORKORDER_CLOSED_HAS_ROW");
+    expect(warns(result)).not.toContain("BACKLOG_WORKORDER_CLOSED_HAS_ROW");
   });
 
-  it("warns (not errors) on an id the Work order marks closed while still an open row", async () => {
+  it("errors on an id the Work order marks closed while still an open row (BACKLOG-GATE-2)", async () => {
     const { validateBacklogHygiene } = await import("../../tools/lib/projectHealthValidation.mjs");
     const dirty = BACKLOG_HYGIENE_FIXTURE.replace(
       "| Low | EPS-1 — low card | notes |",
       "| Low | WOO-1 — low card | notes |",
     );
     const result = validateBacklogHygiene(dirty);
-    expect(warns(result)).toContain("BACKLOG_WORKORDER_CLOSED_HAS_ROW");
-    expect(errors(result)).toEqual([]); // this signal is provisional prose-parsing, not a hard error
+    expect(errors(result)).toContain("BACKLOG_WORKORDER_CLOSED_HAS_ROW");
+    expect(warns(result)).not.toContain("BACKLOG_WORKORDER_CLOSED_HAS_ROW");
   });
 });
 

@@ -303,8 +303,9 @@ function closedRefIds(backlogMd) {
  * nearest id within 120 characters BEFORE a `✅`. The 120-char nearest-left window is
  * load-bearing, not arbitrary — attributing every id on a ✅'s line produced a real
  * false positive while this was designed (PERF-9CELL-1, named later on a line whose
- * ✅ belonged to HARNESS-NULL-1); nearest-left fixed it. Prose, not a table, hence
- * this feeds a warn-severity finding, not an error — see BACKLOG_WORKORDER_CLOSED_HAS_ROW.
+ * line whose ✅ belonged to HARNESS-NULL-1); nearest-left fixed it. Promoted from warn
+ * to error by BACKLOG-GATE-2 after 11 Work-order rewrites validated cleanly — see
+ * BACKLOG_WORKORDER_CLOSED_HAS_ROW.
  * @param {string} backlogMd
  * @returns {Set<string>}
  */
@@ -413,7 +414,7 @@ export function validateBacklogHygiene(backlogMd) {
     if (woClosedIds.has(id)) {
       findings.push({
         code: "BACKLOG_WORKORDER_CLOSED_HAS_ROW",
-        severity: "warn",
+        severity: "error",
         message: `${id} reads closed in the Work order but is still an open row`,
       });
     }
