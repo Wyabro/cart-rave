@@ -36,6 +36,23 @@ try {
   await click("#cr-cup-open");
   await page.waitForSelector(gate + "[open]");
   await page.keyboard.press("Escape");
+  // Personal Expression follows the opening, even when the first film is skipped.
+  await click(gate + "[open] button");
+  const room = "#cr-break-room";
+  await page.waitForSelector(room + " [data-drive]:enabled");
+  await shot("break-room");
+  await click(room + " [data-drive]");
+  await page.waitForSelector(room + "[data-driving]");
+  await page.keyboard.down("w");
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(450);
+  await page.keyboard.up("w");
+  await shot("free-drive");
+  await page.keyboard.press("f");
+  await page.waitForSelector(room + ":not([data-driving])");
+  await click(room + ' [data-station="schedule"]');
+  await click('#cr-cup-screen [data-action="back"]');
+  await page.waitForSelector(room + " [data-drive]:enabled");
   await click('#cr-break-room [data-station="locker"]');
   await page.waitForSelector("#cr-customize-cart-holder canvas");
   await click('[data-tab="parts"]');
