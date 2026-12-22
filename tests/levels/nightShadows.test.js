@@ -145,3 +145,24 @@ describe("Red Rock sun shadows", () => {
     expect(body.castShadow).toBe(false);
   });
 });
+
+describe("Checkout sun shadows", () => {
+  it("covers deck corners and restores the original contact shadow on Medium", () => {
+    const { rig, light, blob } = setup(true, false, "lastCheckout");
+    rig.applyQualityTier(QUALITY_KNOBS.high);
+    rig.update();
+    light.position.set(-51, 54, 36);
+    light.updateMatrixWorld();
+    light.shadow.updateMatrices(light);
+    for (const x of [-27, 27]) for (const z of [-27, 27]) for (const y of [0, 15]) {
+      const p = new THREE.Vector3(x, y, z).project(light.shadow.camera);
+      expect(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z))).toBeLessThan(1);
+    }
+    expect(blob.userData.directionalShadow?.contactScale).toBe(0.25);
+    rig.applyQualityTier(QUALITY_KNOBS.medium);
+    rig.update();
+    expect(light.castShadow).toBe(false);
+    expect(blob.userData.directionalShadow).toBeUndefined();
+    rig.dispose();
+  });
+});

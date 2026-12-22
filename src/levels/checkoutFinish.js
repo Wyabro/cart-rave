@@ -267,7 +267,10 @@ export function finishCheckout(root, lanes, tsl = null) {
       repeats.get(key).push(obj);
     }
     const m=obj.material;
-    if(obj.userData.rail)finish(obj,{map:steel,color:new T.Color(0xffffff),roughness:.29,metalness:.42});
+    if(obj.userData.rail){
+      obj.receiveShadow=true;
+      finish(obj,{map:steel,color:new T.Color(0xffffff),roughness:.29,metalness:.42});
+    }
     if(obj.userData.enamel)finish(obj,{roughness:.19,metalness:.17,envMapIntensity:1.35});
     if(obj.userData.tile){
       if(porcelain){
@@ -440,6 +443,8 @@ export function finishCheckout(root, lanes, tsl = null) {
       if(!pos)continue;
       const hit=hits?.get(cart.slotIndex);
       if(hit&&hit!==prevHits?.get(cart.slotIndex)&&(hit.wasCritical||hit.impactSpeed>=12)&&animate)paper.burst(pos.x,pos.z,now);
+      // The live sun already has a centered contact shadow. Skip the broad painted one.
+      if(cart.contactShadow?.userData?.directionalShadow)continue;
       if(pos.y<2&&pos.y>-.2&&Math.max(Math.abs(pos.x),Math.abs(pos.z))<25.3&&shadows.count<8){
         dummy.position.set(pos.x+.16,.053,pos.z+.16);dummy.rotation.set(-Math.PI/2,0,0);
         dummy.scale.set(4.8,4.8,1);dummy.updateMatrix();shadows.setMatrixAt(shadows.count++,dummy.matrix);

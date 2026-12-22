@@ -54,3 +54,11 @@ Build gameBoot-aA7NjNBO.js, QA 3,892 tests, Classic 200, host 600 and Blue Light
 Wyatt approved the Red Rock preview. Self-review of slickrockArt.js and slickrockDivide.test.js. The fixed sun and five stationary scenery batches allow one bounds check at the first shadow draw. Skip the trailing instances whose entire bounds miss the map, then restore the camera count. Keep edge intersections, colors, original order and tier limits. 18 focused tests passed.
 
 On High WebGL and Ultra WebGPU, shadow callbacks reported boulders 346 to 110, junipers 1,926 to 1,244, cottonwoods 294 to 0, trunks 237 to 59 and posts 38 to 0. Those five groups dropped from 79,692 to 30,020 submitted triangles per shadow pass. This excludes other objects. Four-cart 1600 by 900 Solo starts peaked at 74.1 and 38.1 ms respectively (five seconds). These samples do not prove a frame rate gain. See .diag-captures/trim.log and trim-pair.jpg.
+
+## The Last Checkout
+
+Selected for its existing directional sun. Opt-in High and Ultra only. Self-review covered arenaShadows.js, debugParams.js, lastCheckout.js, lastCheckoutArt.js, checkoutFinish.js and nightShadows.test.js. Keep the original sun angle. Receive shadows on the counter, tiles, belts, rails and scanner. Skip the extra painted disk while the shared contact shadow runs at 25%. Skip the preview setting without a shadow renderer. The first QA run caught that case in the belt test.
+
+Four-cart Solo Classic, 1600 by 900, five seconds on RTX 4090. High WebGL and Ultra WebGPU both used a live 2048 map. Peak frame intervals were 92.7 and 73.2 ms. These are single runs. Inspect .diag-captures/checkout-after.log and paired-tile.jpg, paired-belt.jpg and paired-scanner.jpg. The cast shadow is clearest on the pale tiles. Wyatt checks the look next. Independent review, full rounds, midrange and multiplayer checks remain open.
+
+Build gameBoot-7fgqkePl.js passed. Both local links reached play. QA passed all 3,894 tests and replay checks.
