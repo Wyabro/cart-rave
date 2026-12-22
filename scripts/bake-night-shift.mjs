@@ -83,5 +83,15 @@ for (const a of surfaces) {
   }
 }
 const pixels = Buffer.from(floor.flatMap(b => b.rgb.map(v => Math.round(255 * Math.min(1, v / 12)))));
-await sharp(pixels, { raw: { width: size, height: size, channels: 3 } })
+// Both stage panels and booth pairs are symmetric across Z=0. Store
+// the +Z half in PNG row order. Refuse to fold an asymmetric future bake.
+const stride = size * 3;
+for (let row = 0; row < size / 2; row++) {
+  const mirror = size - row - 1;
+  if (!pixels.subarray(row * stride, (row + 1) * stride)
+    .equals(pixels.subarray(mirror * stride, (mirror + 1) * stride))) {
+    throw new Error("Night Shift lighting is no longer symmetric across Z=0");
+  }
+}
+await sharp(pixels.subarray(pixels.length / 2), { raw: { width: size, height: size / 2, channels: 3 } })
   .png().toFile(fileURLToPath(new URL("../src/levels/nightShiftGI.png", import.meta.url)));

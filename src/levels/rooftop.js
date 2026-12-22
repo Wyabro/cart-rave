@@ -276,7 +276,7 @@ export function initRooftop(scene, world, config, options = {}) {
   if (world && typeof document !== "undefined" && !options.menuPreview && getDebugParams().nightGI
       && [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs())) {
     // WebGPU needs a decoded texture before the first pipeline is prepared.
-    return new THREE.TextureLoader().loadAsync(new URL("./nightShiftGI.png", import.meta.url).href)
+    return new THREE.TextureLoader().loadAsync(new URL("./nightShiftGI.png?no-inline", import.meta.url).href)
       .catch(error => {
         console.warn("Night Shift lightmap unavailable", error);
         return undefined;
@@ -704,6 +704,12 @@ function buildRooftop(scene, world, config, options = {}, deckLight = undefined)
 
   // Deck and ramp tops share the same world-plan UVs. Keep the map on UV0
   // and separate from the existing direct lights, wet reflections and albedo.
+  if (deckLight) {
+    // The offline bake verifies both halves match. Reflect across the
+    // middle of the roof using the existing texture sampler.
+    deckLight.wrapT = THREE.MirroredRepeatWrapping;
+    deckLight.repeat.y = 2;
+  }
   function applyQualityTier(knobs) {
     if (deckLight) {
       const enabled = knobs === QUALITY_KNOBS.high || knobs === QUALITY_KNOBS.ultra;
