@@ -401,6 +401,7 @@ export function createSlickrockSkyTsl(sunDirection) {
  *   microMap: THREE.Texture,
  *   macroMap: THREE.Texture,
  *   sunDirection: THREE.Vector3,
+ *   detailedDeck?: boolean,
  *   isCap?: boolean,
  *   isBasin?: boolean,
  *   isTower?: boolean,
@@ -770,12 +771,12 @@ export function createSlickrockRockTsl(srcMat, opts) {
     const r = getRock();
     const triRough = dot(vec3(r.sampleX.b, r.sampleY.b, r.sampleZ.b), r.triW);
     const microRough = mix(float(1.0), float(0.78).add(r.microSample.b.mul(0.36)), r.microFade.mul(0.75));
-    const grainRough = mix(float(0.98), triRough.mul(microRough), 0.42);
+    const grainRough = mix(float(0.98), triRough.mul(microRough), opts.detailedDeck ? 0.72 : 0.42);
     const minRough = canyonWall
       ? mix(float(0.76), float(0.82), smoothstep(160.0, 260.0, length(r.p.sub(cameraPosition))))
-      : float(0.76);
+      : float(opts.detailedDeck ? 0.61 : 0.76);
     return clamp(
-      baseRoughness.mul(grainRough).sub(r.varnish.mul(0.065)).sub(r.capTirePolish.mul(0.055)).add(r.flank.mul(0.04)),
+      baseRoughness.mul(grainRough).sub(r.varnish.mul(0.065)).sub(r.capTirePolish.mul(opts.detailedDeck ? 0.21 : 0.055)).add(r.flank.mul(0.04)),
       minRough,
       0.99,
     );

@@ -6307,7 +6307,7 @@ function buildStoreroomsDepartmentLandmarks(scene, metalTex) {
  *   applyQualityTier: (knobs: import("../utils/qualityTiers.js").QualityKnobs) => void,
  *   dispose: () => void,
  * }}
- * @param {{ menuPreview?: boolean, reflectorTextureSize?: number }} [options]
+ * @param {{ menuPreview?: boolean, detailedDeck?: boolean, reflectorTextureSize?: number }} [options]
  */
 /**
  * Danger telegraph for the void suction bands — a pulsing neon annulus on the floor around
@@ -6483,12 +6483,12 @@ export function initBackroomsSupermarket(scene, world, config, options = {}) {
   // ===== Floor visual (grid LOD) + trimesh physics (always full precision) =====
   const floorGeo = buildFloorGeometry(floorCells);
   // Preserve the neutral environment probe and the baked vertex shading.
-  const tileTex = buildStoreTileTexture();
+  const tileTex = buildStoreTileTexture(options.detailedDeck);
   const floorEnvScale = 0.08;
   const floorMat = createPhysicalMaterial({
     map: tileTex,
     color: 0xffffff,
-    roughness: 0.45,
+    roughness: options.detailedDeck ? 0.37 : 0.45,
     metalness: 0,
     envMapIntensity: getMaterialEnvMapIntensity() * floorEnvScale,
     side: THREE.DoubleSide,

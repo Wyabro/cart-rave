@@ -290,29 +290,34 @@ function paintPlateWear(ctx, size, circumR, roughness) {
   const rand = makeCityRng(0x527a);
   const scale = size / (2 * circumR);
   const outer = circumR * COS_HALF;
+  // All eight sectors use the same edge profile in local coordinates.
+  const rings = [];
+  for (const radius of [8.5, 14.5, 20.5, 26.5]) {
+    if (radius >= outer - 2.5) continue;
+    const x = radius * COS_HALF;
+    const half = x * Math.tan(HALF_ANGLE);
+    // Salt dulls the joint. The exposed lip catches the setting sun.
+    const edge = ctx.createLinearGradient(x - 0.32, 0, x + 0.36, 0);
+    edge.addColorStop(0, "transparent");
+    edge.addColorStop(0.36, roughness ? "#ccc" : "rgba(45,32,27,0.36)");
+    edge.addColorStop(0.66, roughness ? "#484848" : "rgba(240,223,192,0.33)");
+    edge.addColorStop(1, "transparent");
+    rings.push({ x, half, edge });
+  }
   ctx.save();
   ctx.translate(size / 2, size / 2);
   ctx.scale(scale, scale);
   for (let sector = 0; sector < 8; sector++) {
     ctx.rotate(Math.PI / 4);
-    for (const radius of [8.5, 14.5, 20.5, 26.5]) {
-      if (radius >= outer - 2.5) continue;
-      const x = radius * COS_HALF;
-      const half = x * Math.tan(HALF_ANGLE);
-      // Salt dulls the joint. The exposed lip catches the setting sun.
-      const edge = ctx.createLinearGradient(x - 0.32, 0, x + 0.36, 0);
-      edge.addColorStop(0, "transparent");
-      edge.addColorStop(0.36, roughness ? "#ccc" : "rgba(45,32,27,0.36)");
-      edge.addColorStop(0.66, roughness ? "#484848" : "rgba(240,223,192,0.33)");
-      edge.addColorStop(1, "transparent");
+    for (const { x, half, edge } of rings) {
       ctx.fillStyle = edge;
       ctx.fillRect(x - 0.32, -half, 0.68, half * 2);
       // Interrupted tangential brushing on the traffic side of each plate.
+      ctx.fillStyle = roughness ? "rgba(50,50,50,0.48)" : "rgba(219,230,240,0.16)";
       for (let i = 0; i < 34; i++) {
         const offset = rand() * 4.8;
         const y = (rand() - 0.5) * (2 * half - 2);
         const length = 0.25 + rand() * 1.7;
-        ctx.fillStyle = roughness ? "rgba(50,50,50,0.48)" : "rgba(219,230,240,0.16)";
         ctx.fillRect(x + offset, y - length / 2, 0.045 + rand() * 0.11, length);
       }
     }

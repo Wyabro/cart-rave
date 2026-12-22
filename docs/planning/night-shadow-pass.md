@@ -410,3 +410,17 @@ Wyatt approved Night Shift. The roof sampler now skips distance calculations out
 Sundial Station uses `?sundialMaterials=1` at gameplay arena creation on High and Ultra. The default remains off. zanzibarPlatform.js draws aligned wear into the existing color and roughness canvases before runoff and route markings. It increases the existing normal scale from 0.55 to 0.72. No added texture or render pass. Debug parameters and their tests keep the two previews independent.
 
 Codex self-review checked matched High WebGL and Ultra WebGPU views. The active WebGPU deck uses a MeshPhysicalNodeMaterial with a 160-pixel lightmap. Build index-Cfn-vfyo passed QA (3,924 tests). Six-second High driving checks passed on Sundial (run-4ulN4Q) and Night Shift (run-D5wzra). Wyatt's visual review, independent review and Sundial load timing remain open.
+
+### Four deck previews
+
+Wyatt approved Sundial. The deck painter reuses four edge gradients per canvas across eight sectors. It now creates 8 gradients instead of 64 and sets brush color once per plate. Chrome byte comparisons passed on both wear layers (1024 and 512) at the configured radius. Repeated 101-sample CPU canvas runs including readback had medians of 4.1 and 4.0 ms before, 4.0 and 4.6 ms after. This reduces setup work without a demonstrated time saving.
+
+For GFX-31 the level loader passes detailedDeck on fresh gameplay starts with `?deckMaterials=1` on High or Ultra. Lower tiers, menu scenes and default starts keep the existing materials. Night Shift and Sundial retain separate switches. No new texture sample, geometry, simulation or cart changes.
+
+- Red Rock Rim uses the existing tire mask and sandstone grain for roughness contrast and stronger normal relief in slickrockArt and redRockSundialTsl.
+- The Last Checkout adds porcelain joints, chipped edges and smoother glaze to the four tile panels in lastCheckoutArt.
+- The Storerooms adds wax wear and paired rubber scuffs to storeEffects with the existing floor UVs.
+- Cart Rave adds lead-out bands and scuffs to the vinyl color and roughness canvases in arena.js.
+
+Codex self-review of build index-DbbedI2-.js. QA passed 3,926 tests. Diagnostic starts confirmed all four flags active on High WebGL and Ultra WebGPU and inactive on Medium. High six-second driving reviews passed (Red Rock run-pxTPIU, Checkout run-euHuw0, Storerooms run-f8a3F8, Rave run-sBUB8s). These short routes include falls and do not establish full-round performance. Independent review and Wyatt's visual approval remain open.
+The release build also passed 15 Solo starts across these four arenas and Sundial (High original, High preview and Ultra preview). The comparison images use different rounds and camera positions.

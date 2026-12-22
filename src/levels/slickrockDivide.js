@@ -462,7 +462,7 @@ function getDesertEnvironment() {
   return desertEnvironment;
 }
 
-/** @param {{renderer?: THREE.WebGLRenderer, getCarts?: () => any[], menuPreview?: boolean, onCactusImpact?: (index: number, intensity: number, cart: any) => void}} [options] */
+/** @param {{renderer?: THREE.WebGLRenderer, getCarts?: () => any[], menuPreview?: boolean, detailedDeck?: boolean, onCactusImpact?: (index: number, intensity: number, cart: any) => void}} [options] */
 export function initSlickrockDivide(scene, world, config, options = {}) {
   const { onCactusImpact } = options;
   const root = new THREE.Group();
@@ -540,6 +540,7 @@ export function initSlickrockDivide(scene, world, config, options = {}) {
   root.add(river);
 
   const art = dressCanyon(root, {
+    detailedDeck: options.detailedDeck,
     sampleSurface: sampleSlickrockCapSurface,
     floor,
     butteCliff,

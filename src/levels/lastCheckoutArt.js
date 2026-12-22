@@ -26,7 +26,7 @@ function print(ctx, content, x, y, size, color, family = "Georgia, serif") {
   ctx.fillText(content, x, y);
 }
 
-export function buildCheckoutArt(root, shape, edge, laneHalf) {
+export function buildCheckoutArt(root, shape, edge, laneHalf, detailed = false) {
   const art = new T.Group();
   root.add(art);
   const geometryPool = new Map();
@@ -140,6 +140,25 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
       ctx.fillStyle=colors[(j*7+Math.floor(j/5))%4];
       ctx.fillRect(x,y,103,103);
     }
+    if (detailed) {
+      // Recessed grout and a narrow glazed lip, under the brass inlay.
+      for (let axis = 0; axis < 2; axis++) {
+        ctx.save();
+        if (axis) ctx.transform(0,1,1,0,0,0);
+        for (let i = 1; i < 5; i++) {
+          const x = i * 102.4;
+          ctx.fillStyle = "#76533666";
+          ctx.fillRect(x - 1, 0, 1.6, 512);
+          ctx.fillStyle = "#fffbe1ce";
+          ctx.fillRect(x + 0.6, 0, 1.2, 512);
+          for (let k = 0; k < 9; k++) {
+            ctx.fillStyle = "#81553255";
+            ctx.fillRect(x - 2, (k * 139 + i * 33) % 512, 2, 1 + k % 3);
+          }
+        }
+        ctx.restore();
+      }
+    }
     for (let i=0;i<2400;i++) {
       const x=(i*187.17)%512, y=(i*i*17.38)%512;
       ctx.fillStyle=i%3 ? "#b5896250" : "#ffffffab";
@@ -162,6 +181,7 @@ export function buildCheckoutArt(root, shape, edge, laneHalf) {
     const angle = Math.PI / 4 + i * Math.PI / 2;
     const mid = (edge + laneHalf) / Math.SQRT2;
     const tile = label(art, Math.cos(angle)*mid, .013, Math.sin(angle)*mid, 19.4, 19.4, porcelain.map, true);
+    if (detailed) tile.material.roughness = 0.52;
     tile.receiveShadow = true;
     tile.userData.tile = true;
     tile.rotateZ(-i * Math.PI / 2);

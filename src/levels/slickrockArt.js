@@ -792,6 +792,7 @@ function createCanyonHighline(start, end) {
  *   riverX: (z: number) => number,
  *   roadX: (z: number) => number,
  *   sampleBasinHeight: (x: number, z: number) => number,
+ *   detailedDeck?: boolean,
  *   routeEndZ: number,
  *   sunDirection: THREE.Vector3,
  * }} ctx
@@ -853,7 +854,7 @@ export function dressCanyon(root, ctx) {
     const hasMineralWash = opts.hasMineralWash === true;
     const canyonWall = !isCap && !isBasin && !isRoad;
     material.fog = false;
-    material.customProgramCacheKey = () => `slickrock-geo-${isCap ? "cap" : isTower ? "tower" : isBasin ? "basin" : isRoad ? "road" : hasMineralWash ? "landmark" : hasTalus ? "talus" : "cliff"}`;
+    material.customProgramCacheKey = () => `slickrock-geo-${isCap ? (opts.detailedDeck ? "cap-wear" : "cap") : isTower ? "tower" : isBasin ? "basin" : isRoad ? "road" : hasMineralWash ? "landmark" : hasTalus ? "talus" : "cliff"}`;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uHeat = {value: heat};
       shader.uniforms.uMicroMap = { value: texSet.microMap };
@@ -1198,10 +1199,10 @@ export function dressCanyon(root, ctx) {
           float microRough = mix(1.0, 0.78 + 0.36 * microSample.b, microFade * 0.75);
           // Dry sandstone scatters the midday sun. Keep mineral and tire wear
           // variation without stacking three smooth layers over the crest.
-          float grainRough = mix(0.98, triRough * microRough, 0.42);
-          float minRough = ${canyonWall ? "mix(0.76, 0.82, smoothstep(160.0, 260.0, camDist))" : "0.76"};
+          float grainRough = mix(0.98, triRough * microRough, ${opts.detailedDeck ? "0.72" : "0.42"});
+          float minRough = ${canyonWall ? "mix(0.76, 0.82, smoothstep(160.0, 260.0, camDist))" : opts.detailedDeck ? "0.61" : "0.76"};
           roughnessFactor = clamp(roughness * grainRough - varnish * 0.065
-            - capTirePolish * 0.055 + flank * 0.04, minRough, 0.99);
+            - capTirePolish * ${opts.detailedDeck ? "0.21" : "0.055"} + flank * 0.04, minRough, 0.99);
         `)
           .replace("#include <normal_fragment_maps>", isRoad ? "#include <normal_fragment_maps>" : `
           vec2 nX = sampleX.xy * 2.0 - 1.0;
@@ -1235,7 +1236,10 @@ export function dressCanyon(root, ctx) {
     return material;
   }
 
-  floor.material = weather(floor.material, { isCap: true, normalScale: 1.0 });
+  // Expose fine sandstone grain between the burnished cart paths.
+  floor.material = weather(floor.material, {
+    isCap: true, detailedDeck: ctx.detailedDeck, normalScale: ctx.detailedDeck ? 1.28 : 1.0,
+  });
   butteCliff.material = weather(butteCliff.material, { isTower: true, normalScale: 1.25 });
   basin.material = weather(basin.material, { isBasin: true, normalScale: 0.75 });
 

@@ -147,9 +147,9 @@ describe("Storerooms perimeter, pit-ring, doorways & carpet upgrades (STORE-GFX-
 
   it("wires waxed tile and its reflection mask, merges doorways, eliminates Math.random(), and preserves wall/pit colliders", () => {
     expect(src).not.toContain("Math.random()");
-    expect(src).toContain("const tileTex = buildStoreTileTexture();");
+    expect(src).toContain("const tileTex = buildStoreTileTexture(options.detailedDeck);");
     expect(src).toContain("map: tileTex,");
-    expect(src).toContain("roughness: 0.45,");
+    expect(src).toContain("roughness: options.detailedDeck ? 0.37 : 0.45,");
     expect(src).toContain("DOORWAY_CUTOUTS");
     expect(src).toContain("...(doorways.ownedTextures ?? []),");
     expect(src).toContain("buildStaffOnlySignTexture()");

@@ -273,7 +273,7 @@ function buildPitSurfaceTextures() {
  *   roughnessMap: THREE.CanvasTexture,
  * }}
  */
-function buildVinylSurfaceTextures() {
+function buildVinylSurfaceTextures(detailed = false) {
   const size = isLowQualityMode() ? 512 : 1024;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -336,6 +336,25 @@ function buildVinylSurfaceTextures() {
     rCtx.beginPath();
     rCtx.arc(c, c, rad, 0, Math.PI * 2);
     rCtx.stroke();
+  }
+
+  if (detailed) {
+    // Pressed lead-out bands and worn arcs follow the record's existing UVs.
+    for (let i = 0; i < 7; i++) {
+      const radius = size * (0.136 + i * 0.052);
+      for (const layer of [ctx, rCtx]) {
+        layer.strokeStyle = layer === ctx ? "rgba(117,96,150,0.16)" : "#303030";
+        layer.lineWidth = 3;
+        layer.beginPath();
+        layer.arc(c,c,radius,0,Math.PI * 2);
+        layer.stroke();
+        layer.strokeStyle = layer === ctx ? "rgba(185,165,195,0.13)" : "#aaa";
+        layer.lineWidth = 1.4;
+        layer.beginPath();
+        layer.arc(c,c,radius+4,i*2.4,i*2.4+0.65);
+        layer.stroke();
+      }
+    }
   }
 
   // * Hairline radial scratches (play wear).
@@ -2761,7 +2780,7 @@ export async function initArena(scene, world, config, options = {}) {
   // * a separate vinyl detail ring (maps) sells grooves. Shipped profile is jam OG
   // * (matte, no clearcoat, dark Reflector tint) — fixed the green-booth white pool.
   // * Escape hatch: ?floor=v2 restores the prior Physical clearcoat stack.
-  const vinylTex = buildVinylSurfaceTextures();
+  const vinylTex = buildVinylSurfaceTextures(options.detailedDeck);
   const lowQ = isLowQualityMode();
   const floorProfile = lowQ ? "v2" : getDebugParams().floor;
   const useOgFloor = floorProfile === "og";

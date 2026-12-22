@@ -326,3 +326,10 @@ it("keeps Sundial deck wear separate from the Night Shift preview", async () => 
     sundialMaterials: true, nightMaterials: false,
   });
 });
+
+it("keeps the four deck previews opt-in and independent of lighting", async () => {
+  expect((await load("")).getDebugParams().deckMaterials).toBe(false);
+  expect((await load("?deckMaterials=1&bakedGI=0")).getDebugParams()).toMatchObject({
+    deckMaterials: true, bakedGI: false, nightMaterials: false, sundialMaterials: false,
+  });
+});

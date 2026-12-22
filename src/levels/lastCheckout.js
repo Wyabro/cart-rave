@@ -266,7 +266,7 @@ export function initLastCheckout(scene, world, config, options = {}) {
   const collider = world.createCollider(RAPIER.ColliderDesc.trimesh(
     new Float32Array(footprint), new Uint32Array(triangles), floorFlags,
   ).setFriction(config.cart.friction), body);
-  const art = buildCheckoutArt(root, shape, EDGE, LANE);
+  const art = buildCheckoutArt(root, shape, EDGE, LANE, options.detailedDeck);
   const scanner = art.buildScanner(LANE * 2);
   // * The direction arrows live on hinged plates in the cream edge trim, never painted on the
   // * tread: a painted arrow points the old way while the rubber rolls it backwards, and the

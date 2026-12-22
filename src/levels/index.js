@@ -4,6 +4,7 @@ import { isCheckoutPreview, isSlickrockPreview } from "./slickrockPreview.js";
 import { computeSpawnRingRadius } from "../config.js";
 import { STORAGE_KEYS, storageGet } from "../utils/storage.js";
 import { setMenuPreviewVisualLod } from "../utils/qualityMode.js";
+import { getQualityKnobs, QUALITY_KNOBS } from "../utils/qualityTiers.js";
 import { getDebugParams } from "../utils/debugParams.js";
 import { clearLevelLod } from "../utils/levelLod.js";
 import { clearKoHitmarkers } from "../effects/koHitmarkerFx.js";
@@ -150,7 +151,10 @@ export async function loadLevel(levelId, scene, world, config, options = {}) {
   const menuPreview = options.menuPreview === true;
   if (menuPreview) setMenuPreviewVisualLod(true);
   try {
-    result = await initFn(scene, world, config, options);
+    const previewDeck = !menuPreview && world && typeof document !== "undefined"
+      && getDebugParams().deckMaterials
+      && [QUALITY_KNOBS.high, QUALITY_KNOBS.ultra].includes(getQualityKnobs());
+    result = await initFn(scene, world, config, previewDeck ? { ...options, detailedDeck: true } : options);
     if (!menuPreview && world && typeof document !== "undefined") {
       const flags = getDebugParams();
       const enabled = resolved === "rooftop" ? flags.nightGI
