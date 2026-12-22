@@ -87,7 +87,7 @@ export const SYSTEMS = [
     notes: [
       "runGameLoop receives a deps bundle (GameLoopState / PhysicsStepDeps typedefs) rather than importing main.js — the call graph is main.js → runGameLoop → deps.* → back into main.js.",
       "directiveEngine subscribes to gameStore; a gameStore shape change silently changes directive scheduling.",
-      "src/modes/ holds the match-rules engines (MODE-01 blueLightSpecial = host-scored movable zone, ticked from frameVisuals next to updateDirectiveEngine). It runs on its own accumulated RUNNING time, never roundStartedAtMs, because a Solo pause shifts that value.",
+      "src/modes/ holds the match-rules engines (MODE-01 blueLightSpecial, MODE-02 checkoutRush/checkoutRound, and Chapter 1 Gary boss fight garyFight/garyCombat/garyRound/garyDisplay/garyAisle/garyDebris). Blue Light runs on its own accumulated RUNNING time, never roundStartedAtMs, because a Solo pause shifts that value.",
     ],
     edges: [
       { to: "physics-simulation", via: "deps-object", detail: "deps.runFixedPhysicsStep({…}) / deps.getSimulationCallbacks(true) drive the host sim each fixed step." },
@@ -104,7 +104,7 @@ export const SYSTEMS = [
     notes: [
       "Rapier is host-AUTHORITATIVE, not host-exclusive: the host is sole authority for NPCs and remote inputs, but every predicting client steps the same world locally (gameLoop.js client-prediction branch). The server never simulates — zero Rapier in party/.",
       "Bot AI lives INSIDE simulation.js and gameFlow.js — there is no separate bots module.",
-      "One Rapier collision callback: eventQueue.drainCollisionEvents((h1,h2,started)=>…) in simulation.js. world.castRay reads .handle off exclude args — pass Collider/RigidBody objects, never raw handles.",
+      "One Rapier collision callback: eventQueue.drainCollisionEvents((h1,h2,started)=>…) in simulation.js. world.castRay reads .handle off exclude args — pass Collider/RigidBody objects, never raw handles. src/physics/deckSide.js sheds carts hanging off Night Shift / Last Checkout sides in both host and predicting guest steps.",
     ],
     edges: [
       { to: "scoring-progression", via: "import", detail: "collision/fall detection raises KO events consumed by src/scoring/ reactors (koEvent/koReactors)." },
@@ -119,7 +119,7 @@ export const SYSTEMS = [
     entry: ["src/utils/soloRubberband.js", "src/aiDifficulty.js"],
     members: ["src/utils/soloRubberband.js", "src/aiDifficulty.js"],
     notes: [
-      "bot logic lives inside simulation.js and gameFlow.js — there is no bots module",
+      "bot logic lives inside simulation.js and gameFlow.js — there is no bots module; aiDifficulty.js owns per-opportunity roll windows (rollNpcChance), chase commitment, and Blue Light zone play plans.",
       "soloRubberband is solo-gated; it must not leak into multiplayer (verified-healthy item in project-state §5).",
     ],
     edges: [

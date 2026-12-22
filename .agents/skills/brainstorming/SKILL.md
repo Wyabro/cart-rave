@@ -31,7 +31,8 @@ concrete — "the KO reads as a hit, not a teleport" beats "improve KO feel."
 
 ## One question per message
 
-Ask **one** question, wait, then ask the next. Not a batch, not a numbered survey. Multiple
+Ask only when the answer changes the design, **one** question at a time. Otherwise state your
+assumption and continue. Not a batch, not a numbered survey. Multiple
 choice where the options are real; open-ended where they are not. Aim at purpose,
 constraints, and success criteria — not implementation detail.
 
@@ -72,7 +73,7 @@ playtest owed, and it belongs in the card.
 
 The design becomes a **BACKLOG card**, in the existing format. No new spec tree, no separate
 design doc. If Wyatt asks whether parked cards should be done, name the parked card and what
-doing it entails. Wait for ack before it becomes the active card.
+doing it entails. If Wyatt asked only for a plan, wait for ack before it becomes the active card.
 
 Stop after a plan-only request or an adversarial review. For a review, identify
 failures, unsupported claims and missing checks. Follow AGENTS.md for decisions

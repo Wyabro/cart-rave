@@ -43,8 +43,10 @@ Use [GAME.md](GAME.md) for playtest and design guidance within these rules.
 ## Checks
 
 - Run npm run qa when combining changes or preparing a release. Build client changes
-  with npm run build. Test physics, network and migration changes under realistic load.
-- Check visual changes from the driving camera. Add views or tiers when needed.
+  with npm run build. Test physics, network and migration changes under realistic load
+  (`npm run battery`).
+- Check visual changes from the driving camera (`npm run review:drive`, see the work guide).
+  Add views or tiers when needed.
 - Group human checks in [PLAYTEST.md](PLAYTEST.md). Automate repeatable checks.
   Opening the dashboard and playtest console is optional. Check build IDs and dates.
 - Deploy only on Wyatt's explicit "ship it". Avoid public post windows.

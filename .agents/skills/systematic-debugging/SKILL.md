@@ -168,7 +168,8 @@ and Wyatt's playtest for behavior changes in PLAYTEST.md.
 
 ### 4. If the fix did not work — count
 - Fewer than 3 attempts: return to Phase 1 with the new information.
-- **3 attempts, or ~45 minutes, whichever hits first: STOP.** This is the AGENTS.md timebox.
+- **3 attempts at the same failure: stop editing that cause and reassess the evidence.**
+  Continue unrelated checks.
 
 At the stop, write the 5-line findings entry to docs/STATUS.md before anything else:
 

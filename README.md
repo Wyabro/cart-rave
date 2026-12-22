@@ -42,6 +42,7 @@ Complete one round on each arena to unlock the next one for Solo and Friends. A 
 | Cart Rave | Play one round in The Storerooms | The rotating dance floor and center pit |
 | Night Shift | Play one round on Cart Rave | Rooftop vents that launch carts into the air |
 | Red Rock Rim | Play one round on Night Shift | Sloped canyon edges and bouncing cactus collisions |
+| The Last Checkout | Play one round on Red Rock Rim | Conveyor belts, stationary tiles and open baskets (Solo and Friends) |
 
 Quickplay rematches cycle through **Cart Rave → The Storerooms → Sundial Station → Night Shift → Red Rock Rim**, then return to Cart Rave.
 
@@ -50,9 +51,9 @@ Quickplay rematches cycle through **Cart Rave → The Storerooms → Sundial Sta
 Use the [Windows build and test guide](docs/planning/windows-playtest.md) to match the client, portable ZIP and test server.
 
 1. Extract the entire portable ZIP. Start **CartClash.exe**. The folder also contains the build ID in `BUILD_INFO.json`.
-2. Highlight **Solo** and select **Shift Cups**. The [first chapter](src/progression/README.md) includes five matches and Gary’s boss fight. Use **Shift schedule** in the break room to retry an individual match. A better finish replaces the old result.
+2. Highlight **Solo** and select **Campaign**. The [first chapter](src/progression/README.md) includes five matches and Gary’s boss fight. Use **Shift schedule** in the break room to retry an individual match. A better finish replaces the old result.
 3. Open **Customize** for the Employee Locker. Try an item, then select **Equip** to apply it. Save owned combinations on hooks. **Staff Board** lists the employees. **Time Card** shows the five stamp goals.
-4. New players start with Groceries and can earn seven more baskets. Existing players keep their baskets. Windows and browser profiles save separately.
+4. New players start with Groceries and can earn 11 more baskets. Existing players keep their baskets. Windows and browser profiles save separately.
 5. Use the [playtest checklist](PLAYTEST.md#h--shift-cups) to record results. For a local Friends test, use the same build and matching room server on both PCs.
 
 ## Start development
@@ -78,7 +79,7 @@ Open [the local game](http://127.0.0.1:4000/) when both servers are ready. Vite 
 - [Test normal progression](http://127.0.0.1:4000/?devUnlocks=off) to check the unlock requirements. Development builds unlock all arenas by default.
 - [Play Red Rock Rim in Solo](http://127.0.0.1:4000/?room=solo&level=slickrockDivide) to try the canyon directly.
 - [Try Blue Light Special on Sundial Station](http://127.0.0.1:4000/?room=solo&level=zanzibar&rules=blueLight) to test zone scoring.
-- [Preview The Last Checkout](http://127.0.0.1:4000/?room=soloCheckout) to test the conveyor belts. This local Solo prototype is outside the five-arena multiplayer rotation.
+- [Preview The Last Checkout](http://127.0.0.1:4000/?room=soloCheckout) to jump straight to the conveyor belts. The Last Checkout is available in Solo and Friends, outside Quickplay’s five-arena rotation.
 
 ## Development and testing
 
