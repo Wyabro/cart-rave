@@ -3,8 +3,8 @@ import { playCheckoutBag, playCheckoutBell } from "../sfxSynth.js";
 import { settingsStore } from "../stores/settingsStore.js";
 import { createGroceryInstances } from "../effects/groceryPool.js";
 import { playSpillFeedback } from "../effects/spillFeedback.js";
-import { DROP_SECONDS } from "./checkoutRush.js";
-import { goldenPineapple, bagGeometry, bagPaper, checkoutSign, pickupMap, scannerMap, SCANNER_RIM } from "./checkoutArt.js";
+import { DROP_SECONDS, STEAL_POINTS, LEADER_STEAL_POINTS } from "./checkoutRush.js";
+import { goldenPineapple, bagGeometry, bagPaper, checkoutSign, pickupMap, priceTag, scannerMap, SCANNER_RIM } from "./checkoutArt.js";
 
 const transform = new THREE.Object3D();
 const item = new THREE.Object3D();
@@ -90,11 +90,23 @@ function makeMarkers(scene, state) {
   beam.visible = false;
   beam.scale.set(.68, 1.6, 1);
   group.add(floor, sweep, sign, beam);
+  // The register rings up the load. A spilled bag shows its price to a thief.
+  const signs = new Map([[0, sign.material.map]]);
+  const prices = new Map([STEAL_POINTS, LEADER_STEAL_POINTS].map(n => [n, new THREE.SpriteMaterial({
+    map: priceTag(n), depthWrite: false, toneMapped: false,
+  })]));
+  const tags = bags.map(() => {
+    const tag = new THREE.Sprite(prices.get(STEAL_POINTS));
+    tag.scale.set(1.5, 1.05, 1);
+    tag.visible = false;
+    group.add(tag);
+    return tag;
+  });
   const pineapple = bags.some(bag => bag.pineapple) ? goldenPineapple() : null;
   if (pineapple) group.add(pineapple);
   scene.add(group);
   return {
-    routeMarks: addRouteMarks(group, state), pineapple, group, stock, halos, floor, sweep, sign, beam, goods: [],
+    routeMarks: addRouteMarks(group, state), pineapple, group, stock, halos, floor, sweep, sign, beam, signs, prices, tags, goods: [],
     hits: state.slots.map(() => ({ x: 0, y: 0, z: 0, start: -1, count: 0, speed: 0, pending: false })),
     lastSteal: null, lastReceipt: null, lastCue: 0, lastBank: -1, bankTime: -1,
   };
@@ -117,6 +129,11 @@ export function clearCheckoutVisuals() {
   for (const obj of [stock, halos, floor, sweep, sign]) {
     obj.material.map?.dispose();
     obj.material.dispose();
+  }
+  for (const map of markers.signs.values()) map.dispose();
+  for (const material of markers.prices.values()) {
+    material.map.dispose();
+    material.dispose();
   }
   for (const mesh of goods) mesh.material.dispose();
   for (const mesh of [stock, halos, ...goods]) mesh.dispose();
@@ -230,12 +247,21 @@ export function updateCheckoutVisuals(state, scene, slot, reducedMotion, eye = n
   if (markers.beam.visible) {
     markers.beam.position.set(local.pos.x, local.pos.y + .85, local.pos.z - 1 + elapsed * 6);
   }
+  const total = local?.load ? state.bankValue(slot) : 0;
+  if (!markers.signs.has(total)) markers.signs.set(total, checkoutSign("CHECKOUT +" + total));
+  markers.sign.material.map = markers.signs.get(total);
   stock.count = halos.count = 0;
   if (markers.pineapple) markers.pineapple.visible = false;
   for (const mesh of goods) mesh.count = 0;
   const t = reducedMotion ? 0 : state.time;
   for (let i = 0; i < state.bags.length; i++) {
     const bag = state.bags[i];
+    const tag = markers.tags[i];
+    tag.visible = bag.owner < 0 && bag.former >= 0 && bag.former !== slot && !bag.special;
+    if (tag.visible) {
+      tag.material = markers.prices.get(bag.leaderDrop ? LEADER_STEAL_POINTS : STEAL_POINTS);
+      tag.position.set(bag.x, 2.85, bag.z);
+    }
     if (bag.owner >= 0 || (bag.former < 0 && bag.ready > state.time)) continue;
     const flight = Math.max(0, (bag.ready - state.time) / DROP_SECONDS);
     transform.position.set(bag.x, .065, bag.z);

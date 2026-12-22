@@ -27,6 +27,7 @@ import { updateBlueLight, getBlueLightView } from "./modes/blueLightSpecial.js";
 import { updateBlueLightVisuals } from "./modes/blueLightVisuals.js";
 import { getCheckoutRush } from "./modes/checkoutRound.js";
 import { updateCheckoutVisuals } from "./modes/checkoutVisuals.js";
+import { updateMatchTips } from "./ui/matchTips.js";
 import { updateWaterDeathFx } from "./effects/waterDeathFx.js";
 import { updateBillboardMatch } from "./effects/billboard.js";
 import { updateKoHitmarkers } from "./effects/koHitmarkerFx.js";
@@ -304,6 +305,7 @@ export function updateVisualsAndEffects(deps, frameCtx) {
     if (rush) deps.HUD?.setHudCheckout?.(rush, localSlotIndexThisFrame, deps.camera, position, netSlotsForFrame);
     else deps.HUD?.setHudZone?.(_blueLightView, deps.camera, position);
     updateCheckoutVisuals(rush, deps.scene, localSlotIndexThisFrame, _reducedMotionQuery?.matches, deps.camera?.position);
+    updateMatchTips(getCupMatch(), roundState, allCarts, localSlotIndexThisFrame, rush, dt, now);
     updateBlueLightVisuals(
       _blueLightView,
       deps.scene,

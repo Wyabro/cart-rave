@@ -159,3 +159,29 @@ it("shows bags before the pool is ready and releases only checkout-owned resourc
   for (const spy of owned) expect(spy).toHaveBeenCalledExactlyOnceWith();
   expect(draw()).not.toBe(group);
 });
+
+it("prices a rival's spilled bags and rings up the player's load", () => {
+  const group = draw();
+  const tags = () => group.children.filter(m => m.isSprite && m.visible && m.scale.x === 1.5);
+  const cart = p => ({ body: { translation: () => ({ ...p, y: .6 }) } });
+  const far = { x: 0, z: 40 };
+  const sign = group.children.find(m => m.isSprite && m.scale.x !== 1.5);
+  const plain = sign.material.map;
+  state.step([cart(far), cart(state.bags[0])], .1);
+  state.spill(1, { x: 12, y: .6, z: 4 });
+  draw();
+  expect(tags()).toHaveLength(1);
+  expect(sign.material.map).toBe(plain);
+  // The player's own spill is a plain bag to reclaim.
+  updateCheckoutVisuals(state, scene, 1, false);
+  expect(tags()).toHaveLength(0);
+  state.step([cart(far)], .3);
+  state.step([cart(state.bags.find(b => b.former === 1))], .1);
+  expect(state.slots[0].load).toBe(1);
+  draw();
+  expect(tags()).toHaveLength(0);
+  expect(sign.material.map).not.toBe(plain);
+  state.step([cart(state.checkout)], .1);
+  draw();
+  expect(sign.material.map).toBe(plain);
+});

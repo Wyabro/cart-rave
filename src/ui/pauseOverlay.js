@@ -462,7 +462,7 @@ function syncAnnouncerCalloutsButtonState(enabled) {
 function syncFightHintsButtonState() {
   if (!elements.fightHintsBtn) return;
   const enabled = settingsStore.getState().fightHints;
-  elements.fightHintsBtn.textContent = enabled ? "BOSS HINTS: ON" : "BOSS HINTS: OFF";
+  elements.fightHintsBtn.textContent = enabled ? "HINTS: ON" : "HINTS: OFF";
   elements.fightHintsBtn.classList.toggle("is-active", enabled);
   elements.fightHintsBtn.setAttribute("aria-pressed", String(enabled));
 }
@@ -964,7 +964,7 @@ export function init(options = {}, hudContext = {}) {
   elements.fightHintsBtn = hints;
   hints.type = "button";
   hints.className = "esc-btn cc-btn cc-btn--ghost";
-  hints.title = "Written tips and direction arrows during a boss fight.";
+  hints.title = "Written tips in the campaign and direction arrows in boss fights.";
   syncFightHintsButtonState();
   hints.addEventListener("click", () => {
     settingsStore.getState().setFightHints(!settingsStore.getState().fightHints);

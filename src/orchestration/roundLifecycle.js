@@ -950,7 +950,8 @@ function startRunningAt(startedAtMs) {
   if (runningCupAttempt) {
     resetCupIncidents(runningCupAttempt);
     const roster = getAllCartsRef();
-    markCupRivals(roster, Netcode.getNetSlots());
+    const cup = getCupMatch();
+    markCupRivals(roster, Netcode.getNetSlots(), cup.matchIndex === 0 && !cup.retry);
     for (const cart of roster ?? []) prepareCupProps(cart);
   }
   setIsNewPersonalBest(false);

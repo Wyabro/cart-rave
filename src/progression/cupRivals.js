@@ -1,10 +1,13 @@
 // Only Solo campaign carts carry this marker. Keep decisions on the cart so
 // the replay captures the same rival, attacker and deadline as the host.
-export function markCupRivals(carts, slots) {
+// On a first try at Match 1, Kevin stays beside the player and hops more often,
+// so a new player sees the move before needing it.
+export function markCupRivals(carts, slots, opening = false) {
   for (const cart of carts ?? []) {
     const slot = slots?.[cart?.slotIndex];
     if (!cart || slot?.kind !== "npc" || !["Karen","Kevin","Wayne","Gary"].includes(slot.name)) continue;
     cart.cupRival = slot.name;
+    cart.showsOff = opening && slot.name === "Kevin";
     cart.grudgeSlot = null;
     cart.grudgeUntilMs = 0;
   }
@@ -28,7 +31,7 @@ export function rivalGoal(cart, origin, carts, human, now, roll, onBooth) {
   if (!human) return null;
   const dx = human.x - origin.x, dz = human.z - origin.z;
   const distance = Math.hypot(dx, dz);
-  if (cart.cupRival === "Kevin" && roll < .42 && distance > 4 && distance < 19) {
+  if (cart.cupRival === "Kevin" && roll < (cart.showsOff ? .8 : .42) && distance > 4 && distance < 19) {
     const v = carts?.[human.humanSlot]?.body?.linvel?.();
     const speed = v && Math.hypot(v.x, v.z);
     if (!(speed > 5)) return null;
@@ -48,7 +51,7 @@ export function rivalGoal(cart, origin, carts, human, now, roll, onBooth) {
 export function showOffHop(npc, player, p, velocity, now) {
   if (npc.cupRival !== "Kevin" || npc.aiTarget?.tactic !== "shadow"
     || !player?.body || player.respawnAtMs != null || player.isSuddenDeathSpectator
-    || Math.hypot(velocity.x, velocity.z) < 5 || now - (npc.lastHopAtMs || 0) < 6500) return false;
+    || Math.hypot(velocity.x, velocity.z) < 5 || now - (npc.lastHopAtMs || 0) < (npc.showsOff ? 4000 : 6500)) return false;
   const other = player.body.translation();
   return Math.abs(other.y - p.y) < 1.5 && Math.hypot(other.x-p.x, other.z-p.z) < 10;
 }

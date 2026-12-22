@@ -6,6 +6,8 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+// gameLoop.js reaches nipplejs through the match tips. It touches window on import.
+vi.mock("nipplejs", () => ({ default: {} }));
 vi.mock("../../src/entities.js", () => ({
   resetCartTransientState: () => {},
   captureCartsPhysicsPrevPoses: () => {},

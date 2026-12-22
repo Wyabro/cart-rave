@@ -123,6 +123,24 @@ export function checkoutSign(label = "CHECKOUT", warning = false) {
   });
 }
 
+// A shelf price sticker for a bag knocked out of a rival's cart.
+export function priceTag(points) {
+  return paint(256, 180, c => {
+    /** @type {[number, string][]} */
+    const edges = [[0, "#131121"], [9, "#fff6d8"], [17, "#ff547c"]];
+    for (const [pad, ink] of edges) {
+      c.fillStyle = ink;
+      c.beginPath();
+      c.roundRect(6 + pad, 6 + pad, 244 - pad * 2, 168 - pad * 2, 30 - pad);
+      c.fill();
+    }
+    c.fillStyle = "#ffffff";
+    c.font = "italic 1000 118px Arial, sans-serif";
+    c.textAlign = "center";
+    c.fillText("+" + points, 122, 132, 200);
+  });
+}
+
 export function pickupMap() {
   return paint(256, 256, c => {
     const pool = c.createRadialGradient(128, 128, 0, 128, 128, 128);

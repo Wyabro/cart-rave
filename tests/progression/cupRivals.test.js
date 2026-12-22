@@ -108,3 +108,18 @@ it.each(["Karen","Kevin","Wayne","Gary"])("cleans up %s props exactly once", nam
   expect(geometry).toHaveBeenCalledOnce();
   expect(material).toHaveBeenCalledOnce();
 });
+
+it("Kevin shows off more on a first try at Match 1", () => {
+  const {carts,slots} = roster();
+  const [player,,kevin] = carts;
+  const at = roll => rivalGoal(kevin,origin,carts,{x:9,z:0,y:1,humanSlot:0},0,roll,()=>false)?.tactic;
+  const hop = () => showOffHop(kevin,player,origin,player.body.linvel(),7000);
+  expect(at(.6)).toBeUndefined();
+  markCupRivals(carts,slots,true);
+  expect(at(.6)).toBe("shadow");
+  kevin.aiTarget = {tactic:"shadow"};
+  kevin.lastHopAtMs = 2500;
+  expect(hop()).toBe(true);
+  markCupRivals(carts,slots);
+  expect(hop()).toBe(false);
+});
