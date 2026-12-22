@@ -407,6 +407,19 @@ html:root {
   }
 }
 
+/* Chrome skips raster work at zero opacity. Prepare both the moving labels
+   and desktop HUD during the intro, below one 8-bit alpha step. Keep the
+   countdown visible and let the existing label fade start at GO. */
+html.arena-opening .cart-label-layer,
+html.arena-opening #hud:not(.hud-touch,.hud-suppressed) :is(.hud-scores,.hud-boost,.hud-timer) {
+  opacity:.001;
+  will-change:transform;
+  interactivity:inert;
+}
+html.arena-opening #hud:not(.hud-touch,.hud-suppressed) :is(.hud-scores,.hud-boost,.hud-timer) {
+  display:flex !important;
+}
+
 /* Paint the desktop gauge masks, score cards, vector icon and timer behind the opaque entry screen.
    Wait out its fade-in. Release both before the exit so the countdown owns visibility. */
 @keyframes hudWaitForCover { from, to { visibility:hidden } }

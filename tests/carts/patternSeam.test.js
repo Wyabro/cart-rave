@@ -227,7 +227,7 @@ describe("pattern seam — registry coherence", () => {
     }
   });
 
-  it("11. keeps the L1 foil contract in the injected chunks and human-only apply path", () => {
+  it("11. keeps the L1 foil contract in the injected chunks and shared player and NPC apply path", () => {
     expect(FOIL_VERTEX_GLSL).toContain("modelMatrix * vec4( transformed, 1.0 )");
     expect(FOIL_VERTEX_GLSL).toContain("uFoilGroove0.x, 0.0, uFoilGroove0.y");
     expect(FOIL_VERTEX_GLSL).toContain("uFoilGroove1.x, 0.0, uFoilGroove1.y");
@@ -257,7 +257,7 @@ describe("pattern seam — registry coherence", () => {
       new URL("../../src/orchestration/cartOrchestration.js", import.meta.url),
       "utf8",
     );
-    expect(orchestration).toContain("const allowFoil = slot.kind === \"human\"");
+    expect(orchestration).toContain("const allowFoil = isFoilPattern(patternId)");
     expect(orchestration).toContain("cart.cartFoilAllowed = allowFoil");
 
     const entities = readFileSync(new URL("../../src/entities.js", import.meta.url), "utf8");

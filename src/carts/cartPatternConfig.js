@@ -202,7 +202,7 @@ export const FOIL_GROOVES = Object.freeze({
 });
 
 /**
- * Whether a pattern may receive the foil lobe (id only — callers still gate humans).
+ * Whether the pattern has a foil finish on player and NPC carts.
  * @param {string} patternId
  * @returns {boolean}
  */

@@ -9,7 +9,7 @@
  * 4. `applyCartPattern(mesh, patternId, neonHex, opts)` injects a mask sampler into the CartFrame's
  *    own MeshPhysicalMaterial (via `onBeforeCompile`) so pattern "valleys" read as darker
  *    tinted neon while the base wireframe keeps full emissive bloom — no second draw pass.
- *    Human foil (`opts.allowFoil`) tints the CartFrame with a 1-order grating lobe.
+ *    Pattern foil (`opts.allowFoil`) tints the CartFrame with a 1-order grating lobe.
  */
 
 import * as THREE from "three";
@@ -832,7 +832,7 @@ function ensureFramePatternInjection(mat, useUv1 = false) {
  * @param {CartPatternId} patternId
  * @param {number} neonHex
  * @param {boolean} [useUv1] Sample the mask from the clean `uv1` channel (see injection docs).
- * @param {boolean} [allowFoil] Human carts only. NPCs keep the printed pattern dry.
+ * @param {boolean} [allowFoil] Enable foil on eligible prints.
  */
 function applyPatternToFrameMaterial(mat, patternId, neonHex, useUv1 = false, allowFoil = false) {
   const uniforms = ensureFramePatternInjection(mat, useUv1);
@@ -950,7 +950,7 @@ function removeLegacyPatternMeshes(root) {
  * @param {THREE.Object3D | null | undefined} root
  * @param {CartPatternId | string} patternId
  * @param {number} [neonHex] Cart neon hex for the valley tint (independent of base glow).
- * @param {{ allowFoil?: boolean, allowWebGpuTsl?: boolean }} [opts] `allowFoil` is human-only; `allowWebGpuTsl` opts live gameplay carts into WebGPU NodeMaterial (preview carts stay WebGL).
+ * @param {{ allowFoil?: boolean, allowWebGpuTsl?: boolean }} [opts] `allowFoil` enables the pattern finish; `allowWebGpuTsl` opts live gameplay carts into WebGPU NodeMaterial (preview carts stay WebGL).
  */
 export function applyCartPattern(root, patternId, neonHex, opts) {
   if (!root) return;

@@ -266,3 +266,27 @@ Night Shift High peaked at 8.0 and 10.9 ms between the 24-frame mark and 1.5 sec
 
 Local evidence in .diag-captures includes trace0.log, isolate7.log, drive2-info2-backrooms-ultra.json, check6.log, the gfx6, drive2-gfx6 and fall-gfx6 JSON and JPEG captures, and go6.log. The rooftop and backrooms Classic recordings from 8a2a8de0 passed replay verification with AI before and after the edits. Both ran all 480 steps with no first difference. These Low WebGL replays check simulation only.
 Production build and npm run qa passed with 3,915 tests in 376 files and replay regression. See gfx6-build.log and gfx6-qa.log.
+
+## GFX-6 countdown and foil follow-up
+
+The 3975f112 baseline still paused at GO. A countdown trace found 47 ms of Chrome raster work. Hiding only the labels or only the desktop HUD left a delay. Preparing both while the arena intro is active removed the spike. In src/ui/styles/versusHud.css the labels, timer, boost and scores use opacity 0.001 during the intro, below one 8-bit alpha step. The countdown remains visible. The existing label fade, gameplay start and simulation clock are unchanged.
+
+Wyatt approved foil for standard NPCs. src/orchestration/cartOrchestration.js now selects foil by pattern for every slot and retains eligibility across respawn. Classic, Stripes and Checker stay dry. The shared configuration and pattern comments document that rule. WebGPU in src/webgpu/cartRaveTsl.js previously interpreted the three full-color prints as accent weights, ignored the UV offset and used the Diamond glint. It now samples the original artwork and matches the WebGL highlight and emission for Hot Rod, Heart Rush and The Last Apple. The accessibility settings still control the moving sweep. Self-review compared the same Hot Rod print at two fixed phases and with foil off. Tests cover the spawn path and the WebGPU offset after a material update.
+
+Each run used a fresh Chrome process, 1920 × 1080, four-cart Solo and the standard drive. GO includes the last countdown frame to the first running frame and the next 23 intervals. The drive column covers the rest of the roughly six-second sample. All times are worst frame intervals in ms. High used WebGL and Ultra used WebGPU.
+
+| Arena | Player pattern | GO High | GO Ultra | Drive High | Drive Ultra |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Night Shift | Hot Rod | 14.9 | 25.0 | 36.1 | 70.6 |
+| Sundial Station | Cubes | 14.9 | 13.9 | 15.9 | 18.3 |
+| Red Rock Rim | Diamond Weave | 11.1 | 18.9 | 51.1 | 52.4 |
+| The Last Checkout | Orbit | 22.2 | 23.8 | 30.5 | 48.3 |
+| The Storerooms | Heart Rush | 15.9 | 18.7 | 12.6 | 29.0 |
+| Cart Rave | The Last Apple | 20.0 | 17.2 | 33.8 | 81.8 |
+
+All 12 runs had the expected backend and four carts with no logged errors. At running frame 10 all 12 player carts and 19 eligible NPCs had foil strength 1. The 17 other NPCs had strength 0. The Night Shift High countdown capture shows the number 2 without early labels or gauge. The last 100 countdown frames stayed at or below 14.0 ms across all runs.
+
+Separate issues remain. Intro frames about 3.4 seconds before GO reached 111–187 ms. Night Shift High had a similar early delay before the fix (136 ms) and after (137 ms). Later driving spikes occurred around 3.8–4.0 s on Night Shift and Cart Rave Ultra, and near knockouts on Red Rock Rim and Night Shift. Trace these separately. Retest on midrange hardware and in Friends. Independent review is open.
+
+Local evidence in .diag-captures includes go6.log, goprobe4.log, goprobe5.log, go7-rooftop-high.json, the go8 JSON and JPEG captures from instrumented gameBoot-Bj0EpbLy.js, verify7.mjs, intro7.png, gfx6-foil-* and foil7-foil-*. The production build is gameBoot-C3-ZDHhU.js. A longer Night Shift Ultra retry with the default player finish peaked at 34.1 ms during driving. A Night Shift High screenshot run reached 57.9 ms during knockout. Both Classic recordings from 8a2a8de0 (rooftop and backrooms, Low WebGL, 480 steps each) again passed with AI and no first difference.
+The build, 43 focused tests and npm run qa passed, including all 3,915 tests in 376 files and replay regression. See go8-build.log, go8-test.log and go8-qa.log.
