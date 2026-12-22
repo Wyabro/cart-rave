@@ -346,6 +346,24 @@ The review video joins the inserts in script order. Refrigeration starts at 0 se
 
 Run `node scripts/expression.mjs 8 --manager` and `node scripts/check-opening-continuity.mjs --manager`. Local evidence is in `.diag-captures/cine-ch1-s9-acting-manager/pass-01/` through `pass-08/`.
 
+### Scenes 2–9 acting and picture pass
+
+2026-12-22 · CH1-ACT. Dialogue, gags, beat times, sound cues, saves and routes are unchanged. Scene 1 is unchanged.
+
+| Scene | Change |
+|---|---|
+| All | Carts change expression with the story. Baskets dip under braking and nod while speaking. New tone mapping, light glow, softer focus and a cool back light. |
+| 2 | Kevin’s surprise when the door opens. The player’s frown under “since I saw you with it.” |
+| 3 | Wayne perks up at “Thursday” and sinks at “They haven't specified.” Gary worries over Dennis, then smiles. |
+| 4 | Restored the scene. It failed to start after Scene 9 because `createAward` had no scene name, so the shared stage looked for Karen. |
+| 5 | Kevin panics as the can is scanned, then tries to look innocent. |
+| 6 | Closer entry frame. Kevin copies the player’s face as well as the glasses. All four carts react to the jolt. |
+| 7 | Reframed the opening so both signs and Gary fit. |
+| 8 | Moved the first camera so the microphone no longer covers Gary. His extra eyebrow appears only for the twitch. |
+| 9 | Gary’s mood follows each loss cut and the demotion. |
+
+Claude self-review on a software renderer. Frame time on a real GPU, sound and Wyatt’s approval remain open.
+
 ## Scene 10 · One Minute Late
 
 **10 seconds · Break room · First return after victory.** Let the player collect the trophy first. Keep the current chapter endpoint until Chapter 2 exists.

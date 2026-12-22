@@ -38,8 +38,8 @@ export function directRefreshments(steady=false,flashes=true){
     timeline.totalTime(t,true);
     const {_gsap,...pose}=/** @type {typeof c & {_gsap?:unknown}} */(c);
     const p=steady?0:c.push;
-    let camera=[-6.32,1.64,1.83,-.17,1.32,1.96,31];
-    if(t>=1.05)camera=[-4.48+p*.29,1.61,2.31,-.21,1.31,2.24,37];
+    let camera=[-5.75,1.7,1.62,-.17,1.42,1.16,38];
+    if(t>=1.05)camera=[-4.86+p*.29,1.61,1.72,-.21,1.44,1.13,43];
     if(t>=4)camera=[-.55,1.51,-.59,-3.48,1.21,-.65,32];
     if(t>=4.43)camera=[-3.97,1.95,-2.38,-.68,1.25,-1.3,43];
     if(t>=6.8)camera=[-.82,1.34,-1.04,.48,1.19,-1.06,27];

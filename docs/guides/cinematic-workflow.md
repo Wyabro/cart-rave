@@ -44,6 +44,15 @@ Use [GSAP](https://github.com/greensock/GSAP) for **camera movement, character m
 4. **Protect playback.** Keep audio cues, saves, rewards and exits out of tween callbacks. Use the existing scene controller. Do not start another animation loop or change the global GSAP clock. Keep steady camera, reduced motion and flashes-off alternatives on the same beats. [Kill the timeline](https://gsap.com/docs/v3/GSAP/Timeline/kill%28%29/) and release owned resources on teardown.
 5. **Test timing.** Compare fresh, forward, reverse and repeated seeks at the same timestamps. Check beat boundaries, holds and the last frame. Verify that hiding and resuming the tab keeps the actors, camera, lighting and audio together.
 
+## Expressions and weight
+
+Scenes 2–9 share [one acting layer](../../src/ui/cupActing.js).
+
+1. **Set the face per beat.** Add `[second, face, blend]` rows to `moods`. Start a reaction just after its cause. Finish each blend before the next row. Speech opens the mouth from the current face.
+2. **Leave the suspension to `bakeWeight`.** It reads the cart path once and adds the braking dip, the lean and the settle. Do not key those by hand. Reduced motion turns it off.
+3. **Use `creep` on one reaction per scene.** It moves the camera up to 10% closer. Steady camera holds the first frame.
+4. **Keep focus shallow and quiet.** Set the blur radius between 4 and 6 in [`focusMark`](../../src/levels/cinematicLens.js). Faces and signs stay sharp.
+
 ## Eight passes
 
 Use the [full pass specifications](cup-cinematics.md#one-pass-per-review) for measurements, capture counts and tests. Treat each row as a self-review. Continue when the checks pass.

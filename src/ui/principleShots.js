@@ -1,4 +1,5 @@
 import {gsap} from "gsap";
+import {creep} from "./cupActing.js";
 
 export const principleLines={
   PP03_KEVIN_01:"When do you retire?",
@@ -68,6 +69,7 @@ export function directPrinciple(steady=false){
     if(s.t>=17)camera=[3.87,2.96,4.98,1.16,1.16,0,30];
     if(s.t>=17.55)camera=[.43,1.58,.34,2.1,1.41,.41,36];
     if(s.t>=18.32)camera=[2.56,1.47,.42,1.06,1.1,0,54];
+    if(!steady&&s.t>=18.32)camera=creep(camera,(s.t-18.32)/1.68);
     return {...s,...pose,compression:Math.max(0,c.x-.27),camera};
   }
   return {renderAt,dispose:()=>timeline.kill()};

@@ -1,4 +1,5 @@
 import {gsap} from "gsap";
+import {creep} from "./cupActing.js";
 import {sampleElevatorState} from "./cupElevatorShots.js";
 
 // Sample the approved beats and the physical blocking from the same clock.
@@ -33,7 +34,7 @@ export function directLift(sequence){
     const steady=sequence.reducedMotion;
     const local=t-sequence.beats[state.beatIndex].startSec;
     const drift=steady?0:state.beatProgress;
-    let camera=[0,2.94,7.76-.74*drift,0,1.18,-1.61,42];
+    let camera=[0,2.74,7.3-.74*drift,0,1.12,-1.61,37];
     if(t>=1.26)camera=[0,3.89,3.91,0,1.17,-2.58,60];
     if(t>=2.8)camera=[-1.03,1.48,.84,-1.58,1.29,-1.14,43];
     if(t>=5)camera=[3.92,1.24,-1.23,2.43,1.027,-.77,42];
@@ -47,8 +48,10 @@ export function directLift(sequence){
     if(t>=20.82)camera=[.84,1.24,-.35,2.36,1.027,-.81,42];
     if(t>=21.55)camera=[0,1.36,-2.45,0,1.29,-6.53,51];
     if(t>=22.6)camera=[-1.46,1.42,.68,-1.54,1.29,-1.2,38];
+    if(!steady&&t>=14.1&&t<16.2)camera=creep(camera,(t-14.1)/2.1,.07);
+    if(!steady&&t>=22.6)camera=creep(camera,(t-22.6)/2.3);
     if(roof)camera=[-8.35+drift*1.35,2.57,11.7,-7,2.7,0,44];
-    return {...pose,t,id:state.beatId,elapsed:local,roof,camera,elevator,light:0,sip:0};
+    return {...pose,t,storyTime:sequence.replay?24.9+t:t,id:state.beatId,elapsed:local,roof,camera,elevator,light:0,sip:0};
   }
   return {renderAt,dispose:()=>timeline.kill()};
 }

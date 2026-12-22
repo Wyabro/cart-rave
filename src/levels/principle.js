@@ -1,5 +1,6 @@
+import {createFilm} from "./filmLens.js";
 import {voiceCenter,shotAspect} from "./shotTiming.js";
-import {createLens} from "./cinematicLens.js";
+import {bakeWeight,faceAt,loudness} from "../ui/cupActing.js";
 import * as T from "three";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 import {looks} from "../ui/cupLooks.js";
@@ -19,7 +20,8 @@ export function createBayScene(canvas,context,pass,scene=null){
   const abort=new AbortController(),resources=new Set();
   function own(obj){resources.add(obj);return obj;}
   const cube=own(new T.BoxGeometry());
-  const lens=pass>=5?own(createLens(renderer,scene?.name??(scene?"award":"principle"))):null;
+  const title=scene?.name??"principle";
+  const lens=pass>=5?own(createFilm(renderer,title)):null;
   function group(parent,x=0,y=0,z=0){
     const o=new T.Group();
     o.position.set(x,y,z);parent.add(o);return o;
@@ -56,12 +58,12 @@ export function createBayScene(canvas,context,pass,scene=null){
   if(sticker)sticker.rotation.y=.49;
   world.background=new T.Color(0x182137);
   if(pass===2||pass===3)world.overrideMaterial=own(new T.MeshStandardMaterial({color:0x8a8a8a}));
-  const fill=new T.HemisphereLight(0xffffff,0x363149,pass<3?4.4:1.56);
+  const fill=new T.HemisphereLight(0xffffff,0x363149,pass<3?4.4:lift?1.5:1.18);
   world.add(fill);
   const rim=new T.PointLight(0x95eeff,0,9);
   rim.position.set(-6.4,2.3,1.34);world.add(rim);
   if(pass>=3){
-    const key=new T.DirectionalLight(0xffe6b7,2.1);
+    const key=new T.DirectionalLight(0xffe6b7,2.75);
     key.position.set(4,8,5);world.add(key);
     renderer.shadowMap.enabled=key.castShadow=true;
     renderer.shadowMap.type=T.PCFShadowMap;
@@ -70,7 +72,10 @@ export function createBayScene(canvas,context,pass,scene=null){
     key.shadow.normalBias=.009;own(key.shadow);
     const lamp=new T.PointLight(0xffcc85,17,8);
     lamp.position.set(.8,3.6,-2);world.add(lamp);
-    staging?.lighting?.({fill,lamp,key});
+    // A cool edge from behind lifts paint off the shelves.
+    const back=new T.DirectionalLight(0x9cc4ff,road||lift?1.1:.85);
+    back.position.set(-5,4.5,-6);world.add(back);
+    staging?.lighting?.({fill,lamp,key,back});
   }
   if(pass>=5){
     const room=new RoomEnvironment(),gen=new T.PMREMGenerator(renderer);
@@ -97,27 +102,37 @@ export function createBayScene(canvas,context,pass,scene=null){
       staging?.portrait?.(renderer);
       world.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true;});
     });
-  function renderAt(t,shot=null,elapsed=0){
-    const s=motion.renderAt(t);
-    const poses=staging?staging.poses(s):{
+  /** @returns {Record<string,number[]>} x, z, yaw and pitch for each cart */
+  function posesAt(s){
+    return staging?staging.poses(s):{
       gary:[s.x,0,-Math.PI/2,s.pride+s.down],
       kevin:[-1.98,-3.22,-2.66,s.ask],wayne:[.74,-3.22,2.88,s.nod],
       karen:[-4.71,3.05,.18,0],player:[-2.23,3.2,-.51-s.player,0],
     };
+  }
+  const length=(scene?.beats??principleBeats).reduce((end,b)=>Math.max(end,b.startSec+(b.pictureDuration??b.duration)),0);
+  const weight=context.reducedMotion||pass<2?null:bakeWeight(t=>posesAt(motion.renderAt(t)),length);
+  function renderAt(t,shot=null,elapsed=0){
+    const s=motion.renderAt(t);
+    const poses=posesAt(s),clock=s.storyTime??s.t;
     const samples=shot?.voice?.getChannelData(0);
-    let energy=0;
     const center=samples?voiceCenter(shot,elapsed):null;
-    if(center!==null){
-      for(let i=-2400;i<2400;i+=6)energy+=(samples[center+i]??0)**2*(1-Math.abs(i)/2400);
-    }
-    for(const [id,[x,z,yaw,pitch]] of Object.entries(poses)){
-      const actor=cast[id];
+    const speaker=shot?.line?.split("_")[lift||shot?.line?.startsWith("GARY_")?0:1]?.toLowerCase();
+    Object.keys(poses).forEach((id,i)=>{
+      const [x,z,yaw,pitch]=poses[id];
+      const actor=cast[id],heard=center!==null&&speaker===id;
+      const [tip,roll]=weight?weight(id,s.t):[0,0];
+      const breath=weight?Math.sin(clock*1.9+i*1.7):0;
+      const nod=heard&&weight?Math.min(.034,.17*loudness(samples,center,7200,24)):0;
       actor.base.position.set(x,0,z);actor.base.rotation.y=yaw;
-      actor.body.rotation.x=-pitch;
+      actor.body.rotation.x=-pitch-tip-nod-.0035*breath;
+      actor.body.rotation.z=roll;
+      actor.body.position.y=1+.005*breath;
       actor.base.visible=!!staging||!(id==="gary"&&(s.id==="dennis"||s.t>=17.55&&s.t<18.32));
-      actor.apply?.(staging?staging.acting(id,s):{travel:id==="gary"?x+6.55:0,glance:id==="gary"?s.eyes:id==="kevin"?s.look:0},
-        shot?.line?.split("_")[lift||shot?.line?.startsWith("GARY_")?0:1]===id.toUpperCase()?Math.min(1,.45*Math.sqrt(energy)):0);
-    }
+      const pose=staging?staging.acting(id,s):{travel:id==="gary"?x+6.55:0,glance:id==="gary"?s.eyes:id==="kevin"?s.look:0};
+      const talk=heard?Math.min(1,9*loudness(samples,center,2400,6)):0;
+      actor.apply?.(pose,faceAt(title,id,clock,Math.max(talk,pose.chew??0)));
+    });
     straw.rotation.z=.08*s.sip;
     rim.intensity=pass>=3?25*s.light:0;
     if(refreshments||missing)bay.pose({...s,door:4,compression:0,settle:0,page:0});

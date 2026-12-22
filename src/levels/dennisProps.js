@@ -280,6 +280,8 @@ export function dennisProps(kit,holder,halves,peel,mic){
       flap.rotation.z=-(1-s.drop)*[.52,1.02,.76,.92][i];
       flap.scale.x=1+(1-s.drop)*(i===1?.48:.15);
     });
+    // The face has its own eyebrows. This one is only for the twitch.
+    brow.visible=s.t>=18.78&&s.t<19.51;
     brow.rotation.z=-.08+s.brow*.48;
     brow.position.y=.555+.04*s.brow;
     turnPage(s.page);

@@ -1,4 +1,5 @@
 import {gsap} from "gsap";
+import {creep} from "./cupActing.js";
 
 export const dennisLines={
   GARY_006:"You may address me as Acting Regional Produce Manager.",
@@ -60,7 +61,7 @@ export function directDennis(steady=false){
     timeline.totalTime(t,true);
     const {_gsap,...pose}=/** @type {typeof c & {_gsap?:unknown}} */(c);
     const z=c.roll-2.4;
-    let camera=[-.29,1.57,2.38,-1.96,1.16,-.88,41];
+    let camera=[-2.62,1.36,2.5,-1.92,.98,-.42,41];
     if(t>=1.3)camera=[-2.19,1.46,2.62,-1.91,1.14,.24,37];
     if(t>=4.82)camera=[-2.26,1.19,2.35,-2,.67,.94,35];
     if(t>=5.48)camera=[-.39,1.21,.74,-.91,1,3.1,41];
@@ -74,6 +75,8 @@ export function directDennis(steady=false){
     if(t>=18.78)camera=[-2.13,1.63,1.89,-2,1.49,.37,27];
     if(t>=19.51)camera=[-2,1.08,2.44,-2,.657,.93,39];
     if(t>=21.36)camera=[-2.72,1.61,2.18,-1.24,1.18,3.63,41];
+    if(!steady&&t>=10.35&&t<13)camera=creep(camera,(t-10.35)/2.4,.1);
+    if(!steady&&t>=15.62&&t<18)camera=creep(camera,(t-15.62)/2.38);
     if(t>=22.45)camera=[-2.15,1.22,2.53-(steady?0:c.hero*.24),-2,1.16,.1,43];
     return {...pose,t,id:beat.id,elapsed:t-beat.startSec,camera,z,light:0,sip:0};
   }

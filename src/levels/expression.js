@@ -1,5 +1,6 @@
 import {voiceCenter,shotAspect} from "./shotTiming.js";
-import {createLens} from "./cinematicLens.js";
+import {createFilm} from "./filmLens.js";
+import {bakeWeight,faceAt,loudness} from "../ui/cupActing.js";
 import {buildMug} from "./expressionMug.js";
 import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
 import {furnish} from "./expressionRoom.js";
@@ -20,7 +21,7 @@ export function createExpression(canvas,context={},pass=8){
   const controller=new AbortController();
   const resources=new Set();
   function own(item){ resources.add(item);return item; }
-  const lens=pass>=5?own(createLens(renderer,"expression")):null;
+  const lens=pass>=5?own(createFilm(renderer,"expression")):null;
   function group(parent,x=0,y=0,z=0){
     const node=new T.Group();
     node.position.set(x,y,z);parent.add(node);return node;
@@ -119,33 +120,34 @@ export function createExpression(canvas,context={},pass=8){
     dress(id,actor,outfits[id],context,controller.signal))).then(()=>{
       for(const actor of Object.values(cast))actor.base.traverse(o=>{if(o.isMesh)o.castShadow=true;});
     });
-  function renderAt(t,shot,elapsed){
-    const s=motion.renderAt(t);
-    const samples=shot?.voice?.getChannelData(0);
-    // Smooth a short speech window without carrying state between seeks.
-    let energy=0;
-    const center=samples?voiceCenter(shot,elapsed):null;
-    if(center!==null){
-      const radius=Math.round(.062*shot.voice.sampleRate);
-      for(let i=-radius;i<radius;i+=4){
-        const v=samples[center+i]??0;
-        energy+=v*v*(1-Math.abs(i)/radius);
-      }
-      energy=Math.min(1,Math.sqrt(energy*4/radius)*9);
-    }
-    const actors={
+  function actorsAt(s){
+    return {
       karen:[-1.5,0,-1.65+1.32*Math.min(1,s.run/.58),s.inspect],
       kevin:[s.side,-s.run,s.yaw,s.lean],
       player:[0,s.entry,-Math.PI+s.look,s.down],
       wayne:[-4.62,-1.76,-1.24,.09*s.check],
     };
-    for(const [id,[x,z,yaw,pitch]] of Object.entries(actors)){
-      const {base,body,gaze}=cast[id];
-      base.position.set(x,0,z);base.rotation.y=yaw;body.rotation.x=-pitch;
-      body.rotation.z=id==='player'?s.tilt:id==='kevin'?s.copy:0;
-      cast[id].apply?.(s,shot?.line?.split("_")[1]===id.toUpperCase()?energy:0);
+  }
+  const weight=context.reducedMotion||pass<2?null:bakeWeight(t=>actorsAt(motion.renderAt(t)),20);
+  function renderAt(t,shot,elapsed){
+    const s=motion.renderAt(t);
+    const samples=shot?.voice?.getChannelData(0);
+    const center=samples?voiceCenter(shot,elapsed):null;
+    const speaker=shot?.line?.split("_")[1]?.toLowerCase();
+    const actors=actorsAt(s);
+    Object.keys(actors).forEach((id,i)=>{
+      const [x,z,yaw,pitch]=actors[id];
+      const {base,body,gaze}=cast[id],heard=center!==null&&speaker===id;
+      const [tip,roll]=weight?weight(id,s.t):[0,0];
+      const breath=weight?Math.sin(s.t*1.9+i*1.7):0;
+      const nod=heard&&weight?Math.min(.034,.17*loudness(samples,center,7200,24)):0;
+      base.position.set(x,0,z);base.rotation.y=yaw;
+      body.rotation.x=-pitch-tip-nod-.0035*breath;
+      body.rotation.z=roll+(id==="player"?s.tilt:id==="kevin"?s.copy:0);
+      body.position.y=1+.005*breath;
+      cast[id].apply?.(s,faceAt("expression",id,s.t,heard?Math.min(1,9*loudness(samples,center,2976,4)):0));
       if(gaze)gaze.setDirection(new T.Vector3(Math.sin(id==="kevin"?s.eyes:0),0,-1).normalize());
-    }
+    });
     form.rotation.x=-Math.PI*2*s.page;
     coffee.position.y=-.176+.37*s.drain;
     coffee.visible=s.drain>0;

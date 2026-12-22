@@ -2,7 +2,6 @@ import * as T from "three";
 import {loadPreviewCartGltf,preparePreviewCartGltf,disposePreviewCartGltf} from "../ui/cartPreviewGltf.js";
 import {syncPreviewBasketOnCart,removeThemedBasketFromCart} from "../effects/basketVisuals.js";
 import {createCupActor,replacesCargo} from "../carts/cupCast.js";
-import {updateCartFace} from "../carts/cartFace.js";
 
 export async function dress(id,actor,look,context,signal){
   const mesh=await loadPreviewCartGltf("rave",look.sunglassesStyle);
@@ -18,7 +17,7 @@ export async function dress(id,actor,look,context,signal){
     return {c,home:c.swivelPivot.quaternion.clone()};
   });
   actor.wheels=wheels.map(({c})=>c.rollPivot).filter(Boolean);
-  const face={mesh,fallEntryTimeMs:null};
+  const mouth=/** @type {T.Mesh|undefined} */(mesh.getObjectByName("tripo_part_7"));
   const visor=rig.group.getObjectByName("CupEyewear")??mesh.getObjectByName("SunglassesVisor");
   // Translate in cart space. GLTF visors have their own local axes and rest rotation.
   const rest=visor?.position.clone();
@@ -32,7 +31,8 @@ export async function dress(id,actor,look,context,signal){
     up.applyMatrix4(local).sub(origin);
   }
   const axis=new T.Vector3(0,1,0);
-  actor.apply=(s,talk)=>{
+  /** @param {Record<string,number>} face mouth weights for this frame */
+  actor.apply=(s,face)=>{
     const kevin=id==="kevin",player=id==="player";
     // Kevin reverses into the space. Opposite wheels roll in opposite directions on a pivot.
     const travel=s.travel??(kevin?s.run-2*Math.max(0,s.run-2.46)-Math.max(0,s.side-1.8)
@@ -45,14 +45,12 @@ export async function dress(id,actor,look,context,signal){
       if(c.rollPivot)c.rollPivot.rotation[c.wheelRollAxis]=-distance/.316;
     }
     rig.update(0,0,"idle");
-    talk=Math.max(talk,s.chew??0);
-    face.ramBoostActiveUntilMs=talk?1000:0;
-    updateCartFace(face,0,false);
-    updateCartFace(face,1,true);
-    updateCartFace(face,1+104*talk,true);
+    const weights=mouth?.morphTargetInfluences,indices=mouth?.morphTargetDictionary;
+    if(weights&&indices)for(const key in face)if(indices[key]!=null)weights[indices[key]]=face[key];
     if(visor){
       const glance=s.glance??(kevin?s.eyes:id==="wayne"?-s.wayne:0);
-      visor.position.copy(rest).addScaledVector(up,s.adjust??0);
+      visor.position.copy(rest).addScaledVector(up,(s.adjust??0)
+        +.034*face.hop+.014*face.boost-.018*face.charge-.022*face.fall);
       visor.position.addScaledVector(lateral,glance*.24);
     }
   };

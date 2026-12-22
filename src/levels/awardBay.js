@@ -7,7 +7,7 @@ import {directAward,awardBeats} from "../ui/awardShots.js";
 import {displayBananas} from "./displayBananas.js";
 
 export function createAward(canvas,context={},pass=8){
-  return createBayScene(canvas,context,pass,{direct:directAward,beats:awardBeats,build});
+  return createBayScene(canvas,context,pass,{name:"award",direct:directAward,beats:awardBeats,build});
 }
 
 function build({world,own,group,box,cast,pass}){

@@ -139,21 +139,14 @@ export function managerProps(kit,objects,context){
       m.scale.set(8.81,1.37+.21*i,1);world.add(m);mist.push(m);
     }
   }
-  let lights,mouth;
+  let lights;
   return {
     lighting(value){lights=value;},
     portrait(renderer){
       if(pass>=4)awardPortrait({frame,cast,rig:badge,mount,own,renderer});
       stand.visible=false;
-      mouth=cast.gary.body.getObjectByName("tripo_part_7");
     },
     pose(s,rim){
-      // Blend the existing crestfallen pose into the pauses between syllables.
-      const weights=mouth?.morphTargetInfluences,indices=mouth?.morphTargetDictionary;
-      if(weights&&indices.fall!=null){
-        const reaction=s.id==="closing"?.61*s.dark:s.t>=22.35?.67*s.dismay:0;
-        weights[indices.fall]=reaction*(1-weights[indices.boost]);
-      }
       const chiller=s.id==="refrigeration"?s.chill:0;
       for(const [i,wisp] of mist.entries()){
         wisp.castShadow=false;wisp.visible=chiller>0&&s.lift<1;
@@ -166,8 +159,9 @@ export function managerProps(kit,objects,context){
       const late=s.id==="closing"?s.dark:0;
       if(lights){
         lights.lamp.intensity=17*(1-chiller)*(1-late);
-        lights.key.intensity=2.1-1.82*chiller-1.24*late;
-        lights.fill.intensity=1.56-1.03*chiller-.94*late;
+        lights.key.intensity=2.75-2.45*chiller-1.75*late;
+        lights.back.intensity=.85-.2*chiller-.45*late;
+        lights.fill.intensity=1.18-.72*chiller-.68*late;
         rim.color.setHex(chiller?0x59beff:late?0xffb15c:0x95eeff);
         rim.intensity=6+5*chiller-3.5*late;
         if(pass>=5)world.environmentIntensity=.23-.18*late-.143*chiller;

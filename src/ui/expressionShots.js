@@ -1,4 +1,5 @@
 import {gsap} from "gsap";
+import {creep} from "./cupActing.js";
 
 export const lines = {
   BR_KAREN_01: "Kevin, that’s your third paint job this week.",
@@ -72,7 +73,7 @@ export function choreography({steady=false,reducedMotion=false}) {
     const s=sampleState(beats,time);
     timeline.totalTime(s.t,true);
     const {_gsap,...c}=controls;
-    const camera=[...cameras.findLast(([at])=>at<=s.t)[1]];
+    let camera=[...cameras.findLast(([at])=>at<=s.t)[1]];
     if(s.id==="defense"||s.id==="welcome"&&s.t<5.52){
       camera[2]-=.39*c.push; camera[3]+=.1*c.push; camera[6]-=2*c.push;
     }
@@ -82,6 +83,7 @@ export function choreography({steady=false,reducedMotion=false}) {
       camera[4]+=.06*c.dolly;
       camera[6]-=1.4*c.dolly;
     }
+    if(!calm&&s.t>=15&&s.t<18)camera=creep(camera,(s.t-15)/3,.08);
     return {...s,...c,camera};
   }
   return {timeline,renderAt,dispose:()=>timeline.kill()};

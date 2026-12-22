@@ -213,3 +213,19 @@ it("resumes the narrator and the tape together, then stops both on skip", async 
     hidden.mockRestore();
   }
 });
+
+it("starts a late scene without spending its last second warming shaders", async () => {
+  const clock = vi.spyOn(performance, "now").mockReturnValue(100);
+  try {
+    view.warm = vi.fn();
+    const done = playCupScene("principle");
+    clock.mockReturnValue(13500);
+    await advance(16);
+    expect(view.warm).not.toHaveBeenCalled();
+    expect(createCupSceneSound).toHaveBeenCalledOnce();
+    key("Escape");
+    await done;
+  } finally {
+    clock.mockRestore();
+  }
+});
