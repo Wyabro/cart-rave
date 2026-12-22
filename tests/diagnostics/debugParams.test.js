@@ -28,6 +28,13 @@ it.each([["?shadows=0", false], ["?shadows=1", true], ["?preset=high", true]])(
   },
 );
 
+it("requires an explicit opt-in for the Night Shift lightmap", async () => {
+  for (const query of ["", "?preset=ultra", "?nightGI=0", "?nightGI=true"]) {
+    expect((await load(query)).getDebugParams().nightGI).toBe(false);
+  }
+  expect((await load("?nightGI=1")).getDebugParams().nightGI).toBe(true);
+});
+
 it("allows disabling High AO and opting into the Night Shift grade", async () => {
   expect((await load("?raveGrade=0")).getDebugParams().raveGrade).toBe(false);
   expect((await load("?raveGrade=1")).getDebugParams().raveGrade).toBe(true);
