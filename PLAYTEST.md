@@ -270,6 +270,8 @@ In the two 150-second rounds, chasing scored 73 (first) and collecting scored 46
 
 ## G · Camera and graphics review
 
+**GFX-4B ambient occlusion.** On WebGL High with Post FX on, compare the same camera route with and without `ao=1`. Check narrow gaps at the wheel mounts and shelf bases. Look for dark outlines, shimmer in motion and changes to bright signs. Switch Post FX off and back on.
+
 **GFX-4A Night Shift reflections.** On High and Ultra, drive across the wet patches near the center and turn toward the colored stage lights. Check the cart reflections against the shadows. Cross a ramp and look back from the deck. Check for a bright edge or a second image above the roof. Select Play Again and check the same route.
 
 **GFX-3 directional shadows.** Compare Night Shift, Sundial Station, Red Rock Rim, The Last Checkout, The Storerooms and Cart Rave Solo on High and Ultra. Start with the default shadows, then add `shadows=0` to disable moving shadows. Check the shadow under each cart on the bank and raised deck. Check for dark patches, floating circles and flicker during a jump. On Sundial, cross the podium and inspect the sunset shadows near the blade and the outer edge. On Red Rock, jump on the raised sandstone and drive off the rim. Compare moving shadows on High with static scenery shadows on Medium. On The Last Checkout, cross the belts and scanner. Check for a second dark circle and make sure the arrows stay clear. In The Storerooms, check the ceiling shadows across the center aisle and at the four pit edges. In Cart Rave, circle the glowing center hole and cross the label onto the vinyl. Check that the shadow follows the cart as the record turns and ends at the rim.

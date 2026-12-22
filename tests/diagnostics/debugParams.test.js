@@ -28,10 +28,16 @@ it.each([["?shadows=0", false], ["?shadows=1", true], ["?preset=high", true]])(
   },
 );
 
+it("opts into the WebGL ambient occlusion preview explicitly", async () => {
+  expect((await load("?ao=1")).getDebugParams().ao).toBe(true);
+  expect((await load("?ao=0")).getDebugParams().ao).toBe(false);
+});
+
 describe("debugParams — defaults (no params)", () => {
   it("returns the production defaults", async () => {
     const { getDebugParams } = await load();
     const p = getDebugParams();
+    expect(p.ao).toBe(false);
     expect(p.directionalShadows).toBe(true);
     expect(p.bloomPipe).toBe("auto");
     expect(p.bloomTune).toBeNull();

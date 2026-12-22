@@ -131,3 +131,12 @@ High and Ultra each completed a four-cart Solo round and began a rematch with on
 ## Night Shift reflection optimization
 
 Wyatt approved the wet roof. Self-review of nightShiftEffects.js and nightShiftEffects.test.js. Use the existing recordCartReflections batches during the mirror draw only. Restore wheel and grocery visibility in finally and dispose both batches on tier changes. All 13 focused tests passed. In the four-cart center view the reflection dropped from 172 to 88 draw calls on High and 172 to 90 on Ultra. Triangle counts went from 504,476 to 162,126 and 476,186 to 144,830. These are sample counts, not FPS measurements. Cart cosmetics vary. In the four staged views on each tier, no shadow matrix update ran while replacement wheels were visible. See .diag-captures/pool.log and batch.log.
+
+High and Ultra each completed a 150-second Night Shift Solo round and started a four-cart rematch with one mirror and no reported errors. See local batch-rematch-high.log and batch-rematch-ultra.log in .diag-captures.
+
+## High ambient occlusion
+
+GFX-4B adds soft shading to nearby recesses. Use WebGL High with Post FX on and &ao=1. Omit the flag for the default view. Ultra keeps its existing effect. src/highAmbientOcclusion.js reuses scene depth in both composer buffers. Three.js GTAOPass runs at half width and height before bloom. The blend protects neon and sky and fades from 18 to 42 world units. src/main.js and src/scene.js synchronize quality and Post FX. src/utils/debugParams.js handles the preview flag.
+
+Self-review included driving views and a same-frame comparison. The instrumented High run covered all six arenas with no invalid samples or WebGL errors. A 1237 × 721 resize gave a 619 × 361 buffer. See .diag-captures/ao-confirm.log. Tests cover debug flags and pass lifetime. Wyatt reviews appearance. Codex still needs midrange timing before default use. Independent review remains open.
+Build, type checks, project checks and replay regression passed. The suite passed 3914 of 3915 tests in one run. One server test timed out. All 14 tests in beacons.test.js passed on a separate run.

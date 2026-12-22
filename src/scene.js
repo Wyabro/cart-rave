@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { syncHighAO } from "./highAmbientOcclusion.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
@@ -1414,6 +1415,7 @@ export function applyComposerQualityTier(bloomPass, arcadePass, fxaaPass, render
   const knobs = QUALITY_KNOBS[tier] ?? QUALITY_KNOBS.high;
   if (bloomPass) bloomPass.enabled = knobs.postFx && (userFx.bloomEnabled ?? true);
   if (arcadePass) arcadePass.enabled = knobs.postFx && (userFx.fxPassEnabled ?? true);
+  syncHighAO(composer, tier, userFx.fxPassEnabled ?? true);
   if (renderer) {
     // * knobs.renderScale (LOW 0.75) folds into the effective ratio so tier steps shrink
     // * the drawing buffer below native too — see qualityTiers.js. The session mul is
@@ -1596,6 +1598,7 @@ export function createComposer(renderer, scene, camera) {
   const renderPass = new RenderPass(scene, camera);
   renderPass.clearColor = new THREE.Color(getFogColor());
   composer.addPass(renderPass);
+  syncHighAO(composer, getQualityTier());
 
   // * Half-res bloom RTs (major bandwidth win). Strength compensated so the composite
   // * still reads like full-res neon. Arcade/VHS/flash already share one ShaderPass.
