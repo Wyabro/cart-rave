@@ -41,6 +41,10 @@ Chronological record of shipped work, newest first.
 > **Convention:** As items ship, move their completed writeup here (out of ROADMAP.md / project-state.md).
 
 ---
+### December 21, 2026 — Tech Debt Wave 1
+
+- *(Tech Debt · Low)* **QUAT-NORM-1** — ✅ **CLOSED 12-21 (already resolved in `c4a5e2b9`).** `isFiniteQuat` in `src/netcode.js` already rejects zero and near-zero quaternions (`x²+y²+z²+w² >= 1e-6`), and `tests/netcode/snapshotFiniteGuard.test.js` preserves coverage for `[0, 0, 0, 0]`, `[1e-4, 0, 0, 0]`, and `[0, 0, 0, 1e-2]`.
+
 ### December 11, 2026 — Wyatt playtest at cdd06fca
 
 Wyatt passed 25 local checks. The department signs help with navigation, but Wyatt found them too large. Five checks failed and three were skipped.
