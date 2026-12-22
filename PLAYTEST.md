@@ -17,6 +17,8 @@ Record build IDs, hardware, result and the first failed step. Attach a clip for 
 
 ## Chapter 1 private test
 
+Use the combined local build **82dd17c3 / BFRn3dA6** at `release/CartClash-BFRn3dA6-win32-x64/CartClash.exe`. Check Night Shift ramps and both stages on High and Ultra. Compare lighting in all six arenas. Run RAM-CLASH below in Solo and on two PCs. Keep W3 for historical comparisons.
+
 **Status · not ready for invitations.** Use the [ordered blockers](TASKS.md#chapter-1-first). The December 19 comparison package `33253309 / BQdKtMNs` predates the current work. Follow the [Windows guide](docs/planning/windows-playtest.md) with a fresh manifest. Record results below under [Results](#results).
 
 ### Before invitations
