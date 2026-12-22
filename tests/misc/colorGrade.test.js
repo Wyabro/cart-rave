@@ -97,7 +97,7 @@ describe("CINE-01 driving camera looks", () => {
       params.storeroomsGrade = true;
       applyArcadeColorGrade(parts.arcadePass, "backrooms");
       checkCurve([0.125, 0.028, 0.005, 0.965]);
-      checkTint([-0.012, 0.014, 0.004], [0.013, 0.024, -0.028]);
+      checkTint([0, 0, 0], [0, 0, 0]);
       params.storeroomsGrade = false;
       params.redRockGrade = true;
       applyArcadeColorGrade(parts.arcadePass, "slickrockDivide");
