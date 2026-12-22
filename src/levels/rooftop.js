@@ -23,10 +23,10 @@ const FLOOR_TOP_Y = 0;
 const FLOOR_THICKNESS = 0.6;
 const ARM_HALF_LENGTH = TOWER_HALF_SIZE;
 const HIGH_ROOF_TOP_Y = 3.4;
-const HIGH_ROOF_SIZE = 10;
+const HIGH_ROOF_DEPTH = 10;
 const STAGE_RAMP_RUN = 19;
 const STAGE_RAMP_TOE_EASE = 2;
-const STAGE_RAMP_CREST_EASE = 9;
+const STAGE_RAMP_CREST_EASE = 9.5;
 const STAGE_RAMP_SEGMENTS = 38;
 const STAGE_RAMP_HALF_WIDTH = 3.5;
 const STAGE_RAMP_THICKNESS = 0.18;
@@ -34,9 +34,9 @@ const STAGE_DECK_COLLIDER_INSET = 0.05;
 const STAGE_RAMP_GUARD_RUN = 7;
 const STAGE_RAMP_GUARD_SEGMENT = STAGE_RAMP_GUARD_RUN * STAGE_RAMP_SEGMENTS / STAGE_RAMP_RUN;
 const STAGE_RAMP_SIDE_ENTRY = Object.freeze({
-  width: 8,
+  width: Math.hypot(STAGE_RAMP_HALF_WIDTH, STAGE_RAMP_GUARD_RUN) - STAGE_RAMP_HALF_WIDTH,
   endSegment: STAGE_RAMP_GUARD_SEGMENT,
-  // 0 is the roof at midfield; 1 meets the existing ramp tangentially.
+  // The slope flattens at both the outer rim and the ramp seam.
   weights: Object.freeze(Array.from({ length: 17 }, (_, i) => {
     const t = i / 16;
     return t * t * (3 - 2 * t);
@@ -82,13 +82,13 @@ export const NIGHT_SHIFT_BLOCKOUT_LAYOUT = Object.freeze({
   ]),
   highRoofs: NIGHT_SHIFT_HIGH_ROOFS,
   highRoofPlinths: Object.freeze(NIGHT_SHIFT_HIGH_ROOFS.map((deck) => Object.freeze({
-    ...deck, width: HIGH_ROOF_SIZE, depth: HIGH_ROOF_SIZE,
+    ...deck, width: STAGE_RAMP_HALF_WIDTH * 2, depth: HIGH_ROOF_DEPTH,
   }))),
   stageRamps: Object.freeze(NIGHT_SHIFT_HIGH_ROOFS.map((deck) => Object.freeze({
     x: deck.x,
     halfWidth: STAGE_RAMP_HALF_WIDTH,
-    crestZ: -Math.sign(deck.x) * HIGH_ROOF_SIZE / 2,
-    toeZ: -Math.sign(deck.x) * (HIGH_ROOF_SIZE / 2 + STAGE_RAMP_RUN),
+    crestZ: -Math.sign(deck.x) * HIGH_ROOF_DEPTH / 2,
+    toeZ: -Math.sign(deck.x) * (HIGH_ROOF_DEPTH / 2 + STAGE_RAMP_RUN),
     heights: stageRampHeights,
     sideEntry: STAGE_RAMP_SIDE_ENTRY,
   }))),
@@ -416,9 +416,9 @@ function buildRooftop(scene, world, config, options = {}) {
       y: HIGH_ROOF_TOP_Y - FLOOR_THICKNESS / 2,
       topColliderInset: STAGE_DECK_COLLIDER_INSET,
       z: roof.z,
-      width: HIGH_ROOF_SIZE,
+      width: STAGE_RAMP_HALF_WIDTH * 2,
       height: FLOOR_THICKNESS,
-      depth: HIGH_ROOF_SIZE,
+      depth: HIGH_ROOF_DEPTH,
     }, highRoofMaterial, ownedGeometries, ownedMaterials, bodies, recordColliderHandles, floorSurface);
   }
 
@@ -443,7 +443,15 @@ function buildRooftop(scene, world, config, options = {}) {
         addQuad(left, left + 1, left + 2, left + 3);
       }
     }
+    // Close the wedge until a cart can clear the underside from either side.
+    const opening = STAGE_RAMP_GUARD_SEGMENT + 4 * STAGE_RAMP_SEGMENTS / STAGE_RAMP_RUN;
     for (let index = STAGE_RAMP_SEGMENTS; index >= 0; index--) {
+      if (index === opening) {
+        section.lineTo(-zAt(index), ramp.heights[index] - STAGE_RAMP_THICKNESS);
+        section.lineTo(-zAt(index), 0);
+        section.lineTo(-zAt(STAGE_RAMP_GUARD_SEGMENT), 0);
+        index = STAGE_RAMP_GUARD_SEGMENT;
+      }
       section.lineTo(-zAt(index), ramp.heights[index] - STAGE_RAMP_THICKNESS);
     }
     section.closePath();
@@ -493,56 +501,55 @@ function buildRooftop(scene, world, config, options = {}) {
     // The ramp and stage share crest vertices in a single collision surface.
     // This removes the raised box edge that could catch the cart at speed.
     const crestLeft = STAGE_RAMP_SEGMENTS * 2;
-    const deckLeft = crestLeft + 2;
-    const deckHalf = HIGH_ROOF_SIZE / 2;
-    const farZ = ramp.crestZ + direction * HIGH_ROOF_SIZE;
-    vertices.push(ramp.x - direction * deckHalf, HIGH_ROOF_TOP_Y, ramp.crestZ,
-      ramp.x + direction * deckHalf, HIGH_ROOF_TOP_Y, ramp.crestZ);
-    for (const offset of [-deckHalf, -ramp.halfWidth, ramp.halfWidth, deckHalf]) {
+    const farZ = ramp.crestZ + direction * HIGH_ROOF_DEPTH;
+    for (const offset of [-ramp.halfWidth, ramp.halfWidth]) {
       vertices.push(ramp.x + direction * offset, HIGH_ROOF_TOP_Y, farZ);
     }
-    addQuad(deckLeft, crestLeft, deckLeft + 2, deckLeft + 3);
-    addQuad(crestLeft, crestLeft + 1, deckLeft + 3, deckLeft + 4);
-    addQuad(crestLeft + 1, deckLeft + 1, deckLeft + 4, deckLeft + 5);
+    addQuad(crestLeft, crestLeft + 1, crestLeft + 2, crestLeft + 3);
 
-    // Bank the inner edge of the low approach out onto the roof. Reuse the
-    // ramp's inner row so the two driving surfaces meet without a collider lip.
+    // Circular bank around the low ramp. The rear half descends beneath
+    // the bridge, sharing the last low row with the uphill surface.
     const inward = -direction;
     const { weights, width: entryWidth, endSegment } = ramp.sideEntry;
     const entryColumns = weights.length - 1;
-    const entryStart = vertices.length / 3;
     const entryTriangles = [];
-    // Sweep the final bank profile through 90 degrees. The back approach
-    // reaches the roof without a vertical guard or a separate collision seam.
-    const sectors = 16;
-    for (let row = 0; row <= endSegment + sectors; row++) {
-      const angle = Math.max(0, row - endSegment) * Math.PI / (2 * sectors);
-      const baseRow = Math.min(row, endSegment);
-      for (let column = 0; column < entryColumns; column++) {
-        const radius = entryWidth * (1 - column / entryColumns);
-        const x = ramp.x + inward * (ramp.halfWidth + radius * Math.cos(angle));
-        vertices.push(x, ramp.heights[baseRow] * weights[column], zAt(baseRow) + direction * radius * Math.sin(angle));
+    const radius = ramp.halfWidth + entryWidth;
+    const centerZ = zAt(endSegment);
+    let previous;
+    for (let row = 0; row <= 2 * endSegment; row++) {
+      const z = zAt(row);
+      const span = Math.sqrt(radius ** 2 - (z - centerZ) ** 2) - ramp.halfWidth;
+      const t = Math.max(0, row / endSegment - 1);
+      const height = ramp.heights[Math.min(row, endSegment)] * (1 - t * t * (3 - 2 * t));
+      const current = [];
+      for (const side of [inward, direction]) {
+        const edge = [];
+        const seam = row * 2 + Number(side === direction);
+        if (row === 0 || row === 2 * endSegment) {
+          // Collapse each end of the bank to a single vertex at the rim.
+          const tip = row === 0 ? seam : vertices.length / 3;
+          if (row) vertices.push(ramp.x + side * ramp.halfWidth, 0, z);
+          edge.push(...Array(entryColumns + 1).fill(tip));
+        } else {
+          for (let col = 0; col < entryColumns; col++) {
+            edge.push(vertices.length / 3);
+            vertices.push(ramp.x + side * (ramp.halfWidth + span * (1 - col / entryColumns)),
+              height * weights[col], z);
+          }
+          edge.push(row <= endSegment ? seam : vertices.length / 3);
+          if (row > endSegment) vertices.push(ramp.x + side * ramp.halfWidth, height, z);
+        }
+        current.push(...(side === inward ? edge : edge.reverse()));
       }
-      if (!row) continue;
-      const last = entryStart + (row - 1) * entryColumns;
-      const next = last + entryColumns;
-      for (let column = 0; column < entryColumns; column++) {
-        const atSeam = column === entryColumns - 1;
-        const nearInner = atSeam ? Math.min(row - 1, endSegment) * 2 : last + column + 1;
-        const farInner = atSeam ? baseRow * 2 : next + column + 1;
-        entryTriangles.push(last + column, next + column, nearInner);
-        if (nearInner !== farInner) entryTriangles.push(nearInner, next + column, farInner);
+      if (previous) {
+        for (let i = 0; i < current.length - 1; i++) {
+          if (i === entryColumns && row <= endSegment) continue;
+          const a = previous[i], b = previous[i + 1], c = current[i], d = current[i + 1];
+          if (a !== b) entryTriangles.push(a, c, b);
+          if (c !== d) entryTriangles.push(b, c, d);
+        }
       }
-    }
-    // Reflect the bank onto the wall side. Weld it to the opposite ramp
-    // edge and reverse winding so both driving surfaces face up.
-    const bankSize = vertices.length / 3 - entryStart;
-    const opposite = index => index < entryStart ? index + 1 : index + bankSize;
-    for (let i = entryStart * 3, end = vertices.length; i < end; i += 3) {
-      vertices.push(2 * ramp.x - vertices[i], vertices[i + 1], vertices[i + 2]);
-    }
-    for (let i = 0, end = entryTriangles.length; i < end; i += 3) {
-      entryTriangles.push(opposite(entryTriangles[i]), opposite(entryTriangles[i + 2]), opposite(entryTriangles[i + 1]));
+      previous = current;
     }
     indices.push(...entryTriangles);
     const entryGeometry = new THREE.BufferGeometry();
@@ -564,7 +571,7 @@ function buildRooftop(scene, world, config, options = {}) {
     // underside. The full-width opening at the high end is still driveable.
     const guardIndex = STAGE_RAMP_GUARD_SEGMENT;
     const guardZ = zAt(guardIndex);
-    const guardHeight = ramp.heights[guardIndex] - STAGE_RAMP_THICKNESS;
+
     if (world) {
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
       const desc = RAPIER.ColliderDesc.trimesh(
@@ -600,14 +607,20 @@ function buildRooftop(scene, world, config, options = {}) {
         .setFrictionCombineRule(minCombine)
         .setRestitution(rampGuardSurface.restitution);
       rampGuardHandles.push(world.createCollider(bankGuard, body).handle);
+
+      const wedge = [];
+      for (const side of [-1, 1]) {
+        const x = ramp.x + side * ramp.halfWidth;
+        for (const row of [guardIndex, opening]) {
+          wedge.push(x, 0, zAt(row), x, ramp.heights[row] - STAGE_RAMP_THICKNESS, zAt(row));
+        }
+      }
+      const stop = RAPIER.ColliderDesc.convexHull(new Float32Array(wedge))
+        .setFriction(rampGuardSurface.friction)
+        .setFrictionCombineRule(minCombine)
+        .setRestitution(rampGuardSurface.restitution);
+      rampGuardHandles.push(world.createCollider(stop, body).handle);
     }
-
-    const guardDepth = 0.18;
-    addBox(root, world, {
-      x: ramp.x, y: guardHeight / 2, z: guardZ,
-      width: ramp.halfWidth * 2, height: guardHeight, depth: guardDepth,
-    }, utilityPlinthMaterial, ownedGeometries, ownedMaterials, bodies, rampGuardHandles, rampGuardSurface);
-
   }
 
   for (const platform of spawnPlatforms) {

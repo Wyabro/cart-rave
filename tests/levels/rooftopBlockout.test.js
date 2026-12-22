@@ -79,7 +79,7 @@ describe("Night Shift blockout", () => {
     for (const [index, roof] of NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofs.entries()) {
       const plinth = NIGHT_SHIFT_BLOCKOUT_LAYOUT.highRoofPlinths[index];
       expect(plinth).toMatchObject({ x: roof.x, z: roof.z });
-      expect(plinth.width).toBe(10);
+      expect(plinth.width).toBe(2 * NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps[index].halfWidth);
       expect(plinth.depth).toBe(10);
     }
   });
@@ -235,7 +235,7 @@ describe("Night Shift blockout", () => {
           && Math.abs(desc.vertices[0] - ramp.x) === ramp.halfWidth);
         const crestLeft = (ramp.heights.length - 1) * 2;
         const deckStart = (ramp.heights.length - 1) * 6;
-        const deckEnd = deckStart + 18;
+        const deckEnd = deckStart + 6;
         const deckIndices = surface.desc.indices.slice(deckStart, deckEnd);
         const entryIndices = surface.desc.indices.slice(deckEnd);
         const uphill = Math.sign(ramp.crestZ - ramp.toeZ);
@@ -247,15 +247,24 @@ describe("Night Shift blockout", () => {
         for (const index of entryIndices) {
           const [x, y, z] = surface.desc.vertices.slice(index * 3, index * 3 + 3);
           const offset = Math.abs(x - ramp.x);
-          expect(offset).toBeGreaterThanOrEqual(ramp.halfWidth);
-          expect(offset).toBeLessThanOrEqual(ramp.halfWidth + ramp.sideEntry.width);
+
+          expect(offset).toBeLessThanOrEqual(ramp.halfWidth + ramp.sideEntry.width + 1e-5);
           expect(uphill * (z - ramp.toeZ)).toBeGreaterThanOrEqual(0);
           if (offset === ramp.halfWidth + ramp.sideEntry.width) expect(y).toBe(0);
         }
         const turnZ = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment / (ramp.heights.length - 1);
         const reach = Math.max(...Array.from(entryIndices, index =>
           uphill * (surface.desc.vertices[index * 3 + 2] - turnZ)));
-        expect(reach).toBeCloseTo(ramp.sideEntry.width);
+        expect(reach).toBeCloseTo(Math.abs(turnZ - ramp.toeZ));
+        const rim = new Set();
+        for (const index of entryIndices) {
+          const [x, y, z] = surface.desc.vertices.slice(index * 3, index * 3 + 3);
+          if (y === 0) {
+            expect(Math.hypot(x - ramp.x, z - turnZ)).toBeCloseTo(ramp.halfWidth + ramp.sideEntry.width);
+            rim.add(index);
+          }
+        }
+        expect(rim.size).toBe(2 * (2 * ramp.sideEntry.endSegment + 1));
         // The guard must block a cart below either bank without projecting
         // through the curved driving surface or blocking the high opening.
         const guard = level.boothColliderHandles.map(handle => world.getCollider(handle))
@@ -270,7 +279,7 @@ describe("Night Shift blockout", () => {
           const { width, weights, endSegment } = ramp.sideEntry;
           for (let i = 0; i < weights.length; i++) {
             const x = ramp.x + side * (ramp.halfWidth + width * (1 - i / (weights.length - 1)));
-            const top = guardTop.get(x) ?? 0;
+            const top = guardTop.get(Math.fround(x)) ?? 0;
             const bankY = ramp.heights[endSegment] * weights[i];
             expect(top).toBeLessThanOrEqual(bankY);
             expect(top).toBeGreaterThanOrEqual(bankY - 0.2);
@@ -310,7 +319,7 @@ describe("Night Shift blockout", () => {
           return center.x === x && center.z === 0 && center.y > 2.8;
         });
         expect(deck.translation().y + deck.desc.offset.y + deck.desc.halfExtents.y).toBeCloseTo(3.35);
-        expect(deck.desc.halfExtents.x).toBe(5);
+        expect(deck.desc.halfExtents.x).toBe(3.5);
         expect(deck.desc.halfExtents.z).toBe(5);
         expect(deck.desc).toMatchObject({
           friction: config.record.friction,

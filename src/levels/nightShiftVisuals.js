@@ -1306,30 +1306,17 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     }
     // Follow the open entry perimeter with short reflective paint strokes.
     const bendZ = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment / (ramp.heights.length - 1);
-    const edgeX = ramp.x - uphill * ramp.halfWidth;
-    const paintRadius = ramp.sideEntry.width + 0.14;
-    for (let i = 0; i < 12; i++) {
+    const paintRadius = ramp.halfWidth + ramp.sideEntry.width + 0.14;
+    for (let i = 0; i < 48; i++) {
       const a = (i + 0.5) * Math.PI / 24;
       const paint = new THREE.BoxGeometry(0.14, 0.012, 0.72);
       paint.rotateY(a);
-      paint.translate(edgeX - uphill * paintRadius * Math.cos(a), 0.02,
+      paint.translate(ramp.x - uphill * paintRadius * Math.cos(a), 0.02,
         bendZ + uphill * paintRadius * Math.sin(a));
       hardware.push(colorGeometry(paint, ROOF_MARKING_PAINT));
     }
-    for (let i = 0; i < 6; i++) {
-      const along = (i + 0.5) / 6;
-      addPaintedBox(hardware, 0.14, 0.012, 0.76, edgeX - uphill * paintRadius, 0.02,
-        ramp.toeZ + along * (bendZ - ramp.toeZ), ROOF_MARKING_PAINT);
-      addPaintedBox(hardware, 0.84, 0.012, 0.14, edgeX - uphill * paintRadius * along,
-        0.02, ramp.toeZ - uphill * 0.14, ROOF_MARKING_PAINT);
-    }
-    const sideEntryX = ramp.x - uphill * (ramp.halfWidth + ramp.sideEntry.width);
-    const sideEntryZ = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment
-      / (2 * (ramp.heights.length - 1));
-    addRoofChevron(hardware, sideEntryX - uphill * 1.1, 0.025, sideEntryZ,
+    addRoofChevron(hardware, ramp.x - uphill * (paintRadius + 1.1), 0.025, bendZ,
       uphill, 0, ROOF_MARKING_PAINT, 1.4);
-    addRoofChevron(hardware, sideEntryX + uphill * 3, 0.025,
-      2 * sideEntryZ - ramp.toeZ + uphill * 7.5, uphill, -uphill, ROOF_MARKING_PAINT, 1.4);
     for (const distance of [1.3, 3.2]) {
       addRoofChevron(hardware, ramp.x, 0.025, ramp.toeZ - uphill * distance,
         0, uphill, ROOF_MARKING_PAINT, 1.6);
@@ -1359,22 +1346,6 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       dash.rotateX(-pitch * uphill);
       dash.translate(outerEdgeX, (y0 + y1) * 0.5 + 0.018, (z0 + z1) * 0.5);
       hardware.push(colorGeometry(dash, seg % 4 === 1 ? 0xd9a84e : 0x394756));
-    }
-
-    // Open touring-truss support legs + diagonal cross-bracing under the unguarded high span
-    // (purely visual, strictly tucked below the ramp soffit; zero colliders).
-    for (const frac of [0.56, 0.78]) {
-      const seg = Math.round(frac * segments);
-      const z = ramp.toeZ + run * (seg / segments);
-      const soffitY = ramp.heights[seg] - 0.22;
-      if (soffitY > 0.6) {
-        const legOffset = ramp.halfWidth - 0.55;
-        for (const side of [-1, 1]) {
-          addPaintedBox(hardware, 0.16, soffitY, 0.16, ramp.x + side * legOffset, soffitY * 0.5, z, 0x3b4958);
-          addPaintedBox(hardware, 0.34, 0.06, 0.34, ramp.x + side * legOffset, 0.03, z, 0x5c6e7f);
-        }
-        addPaintedBox(hardware, legOffset * 2, 0.12, 0.12, ramp.x, soffitY - 0.12, z, 0x4b5a6a);
-      }
     }
   }
 
@@ -1554,13 +1525,13 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
       const front = (offset) => faceZ + face * offset;
       const topRail = plinthHeight * 0.84;
       const bottomRail = plinthHeight * 0.33;
-      addPaintedBox(hardware, 9.62, 1.59, 0.053,
+      addPaintedBox(hardware, stage.width - 0.38, 1.59, 0.053,
         stage.x, plinthHeight * 0.585, front(0.031), 0x151d27);
-      addPaintedBox(hardware, 9.84, 0.16, 0.091, stage.x, topRail, front(0.05), 0x5a656e);
-      addPaintedBox(hardware, 9.84, 0.12, 0.091, stage.x, bottomRail, front(0.05), 0x3e4753);
+      addPaintedBox(hardware, stage.width - 0.16, 0.16, 0.091, stage.x, topRail, front(0.05), 0x5a656e);
+      addPaintedBox(hardware, stage.width - 0.16, 0.12, 0.091, stage.x, bottomRail, front(0.05), 0x3e4753);
       // Heavy steel base kick-plate + recessed road-case tie-down latches along bottom of flank.
-      addPaintedBox(hardware, 9.84, 0.28, 0.082, stage.x, 0.18, front(0.042), 0x283342);
-      for (const latchX of [-3.9, -1.65, 1.65, 3.9]) {
+      addPaintedBox(hardware, stage.width - 0.16, 0.28, 0.082, stage.x, 0.18, front(0.042), 0x283342);
+      for (const latchX of [-2.8, -1.65, 1.65, 2.8]) {
         addPaintedBox(hardware, 0.24, 0.14, 0.095, stage.x + latchX, 0.18, front(0.052), 0x647585);
       }
       addPaintedBox(hardware, 2.64, 0.75, 0.044,
@@ -1571,7 +1542,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
 
       for (const side of [-1, 1]) {
         addPaintedBox(hardware, 0.18, 1.46, 0.083,
-          stage.x + side * 4.8, plinthHeight * 0.585, front(0.055), 0x56636d);
+          stage.x + side * 3.3, plinthHeight * 0.585, front(0.055), 0x56636d);
         // Vertical backlit acrylic channel accent flanking the SIDE A / SIDE B nameplate.
         addPaintedBox(hardware, 0.12, 0.94, 0.064,
           stage.x + side * 1.48, plinthHeight * 0.58, front(0.056), 0x121924);
@@ -1579,10 +1550,10 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
           stage.x + side * 1.48, plinthHeight * 0.58, front(0.088), accent);
 
         // Recessed dual-18" touring subwoofer driver array with steel surround rings & dust caps.
-        const x = stage.x + side * 3.16;
+        const x = stage.x + side * 2.44;
         const subY = plinthHeight * 0.55;
-        addPaintedBox(hardware, 2.74, 0.74, 0.032, x, subY, front(0.056), 0x0e131b);
-        for (const subOffset of [-0.66, 0.66]) {
+        addPaintedBox(hardware, 1.56, 0.74, 0.032, x, subY, front(0.056), 0x0e131b);
+        for (const subOffset of [-0.38, 0.38]) {
           const sx = x + subOffset;
           for (const [radius, depthOffset, col] of [
             [0.31, 0.072, 0x5a6a79],
@@ -1596,11 +1567,11 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
         }
         // Protective touring grille crossbars across the subwoofer bay.
         for (const row of [-1, 1]) {
-          addPaintedBox(hardware, 2.66, 0.032, 0.026, x, subY + row * 0.25, front(0.096), 0x4a5866);
+          addPaintedBox(hardware, 1.52, 0.032, 0.026, x, subY + row * 0.25, front(0.096), 0x4a5866);
         }
         for (const section of [-1, 0, 1]) {
-          addPaintedBox(lights, 0.73, 0.052, 0.014,
-            stage.x + side * 2.94 + section * 0.82, topRail - 0.145, front(0.083), accent);
+          addPaintedBox(lights, 0.42, 0.052, 0.014,
+            stage.x + side * 2.44 + section * 0.5, topRail - 0.145, front(0.083), accent);
         }
       }
     }
@@ -1616,9 +1587,9 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
         addPaintedBox(hardware, 0.56, 0.016, 0.56,
           stage.x + side * (stage.width / 2 - 0.36), stageTop + 0.013, stage.z + end * (stage.depth / 2 - 0.36), 0x67798a);
         addPaintedBox(hardware, 1.24, 0.014, 0.12,
-          stage.x + side * 2.85, stageTop + 0.016, stage.z + end * 2.8, steel);
+          stage.x + side * 2.25, stageTop + 0.016, stage.z + end * 2.8, steel);
         addPaintedBox(hardware, 0.12, 0.014, 1.24,
-          stage.x + side * 3.42, stageTop + 0.016, stage.z + end * 2.23, steel);
+          stage.x + side * 2.82, stageTop + 0.016, stage.z + end * 2.23, steel);
       }
     }
   }
@@ -1822,7 +1793,7 @@ export function createNightShiftArenaFinish(root, layout, stageTop, plinthHeight
     for (const side of [-1, 1]) {
       for (const offset of [-4.2, -2.75, 2.75, 4.2]) {
         stageTileSpecs.push({
-          x: stage.x + side * (STAGE_LANE_OFFSET + 0.44),
+          x: stage.x + side * STAGE_LANE_OFFSET,
           y: stageTop + 0.019,
           z: stage.z + offset,
           phase: Math.abs(offset) * 0.48 + (stage.x < 0 ? 0 : 1.8),

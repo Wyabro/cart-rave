@@ -1964,22 +1964,31 @@ function getRampTravelVelocityY(pos, velocity) {
     const height = ramp.heights[index] + rise * (sample - index);
     let surfaceY = height;
     let travelY = velocity.z * rise * segmentCount / run;
+    const entry = ramp.sideEntry;
+    const along = (sample - (entry?.endSegment ?? 0)) * Math.abs(run) / segmentCount;
+    // Below the bridge the bank returns to the floor across its full width.
+    if (entry && along > 0 && (lateralOffset > ramp.halfWidth || pos.y < height)) {
+      const length = entry.endSegment * Math.abs(run) / segmentCount;
+      if (along >= length) continue;
+      const t = along / length;
+      surfaceY = ramp.heights[entry.endSegment] * (1 - t * t * (3 - 2 * t));
+      travelY = -6 * t * (1 - t) * ramp.heights[entry.endSegment] * velocity.z * Math.sign(run) / length;
+    }
     if (lateralOffset > ramp.halfWidth) {
-      const entry = ramp.sideEntry;
       if (!entry) continue;
       const across = lateralOffset - ramp.halfWidth;
-      const beyond = Math.max(0, sample - entry.endSegment) * Math.abs(run) / segmentCount;
-      const radius = Math.hypot(across, beyond);
-      if (radius > entry.width) continue;
+      const halfSpan = Math.sqrt(Math.max(0, (ramp.halfWidth + entry.width) ** 2 - along ** 2));
+      const width = halfSpan - ramp.halfWidth;
+      if (across > width) continue;
       const columns = entry.weights.length - 1;
-      const u = (1 - radius / entry.width) * columns;
+      const u = (1 - across / width) * columns;
       const column = Math.min(Math.floor(u), columns - 1);
-      const weightChange = entry.weights[column + 1] - entry.weights[column];
-      const weight = entry.weights[column] + weightChange * (u - column);
-      const profile = beyond > 0 ? ramp.heights[entry.endSegment] : height;
-      const radialSpeed = (velocity.x * Math.sign(pos.x - ramp.x) * across + velocity.z * Math.sign(run) * beyond) / radius;
-      surfaceY = profile * weight;
-      travelY = (beyond > 0 ? 0 : travelY * weight) - radialSpeed * profile * weightChange * columns / entry.width;
+      const change = entry.weights[column + 1] - entry.weights[column];
+      const weight = entry.weights[column] + change * (u - column);
+      const widthSpeed = -along * velocity.z * Math.sign(run) / halfSpan;
+      const speed = velocity.x * Math.sign(pos.x - ramp.x) - across * widthSpeed / width;
+      travelY = travelY * weight - speed * surfaceY * change * columns / width;
+      surfaceY *= weight;
     }
     const clearance = pos.y - surfaceY;
     if (clearance > 0 && clearance <= CONFIG.cart.size.y / 2 + 0.25) return travelY;

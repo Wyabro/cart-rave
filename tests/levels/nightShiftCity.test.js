@@ -830,21 +830,19 @@ describe("Night Shift foreground rim, marquee, and spawn deck hardware", () => {
     expect(diagonalMarqueeVerts).toBeGreaterThan(100);
     expect(soffitGlowVerts).toBeGreaterThan(20);
 
-    // The straight approach must have one row of paint leading into each quarter turn.
+    // Each circular approach has one paint stroke per sector.
     const paint = hardware.geometry.getAttribute("position");
     for (const ramp of NIGHT_SHIFT_BLOCKOUT_LAYOUT.stageRamps) {
-      const side = Math.sign(ramp.x);
-      const edge = Math.abs(ramp.x) - ramp.halfWidth - ramp.sideEntry.width;
-      const rows = new Set();
+      const z = ramp.toeZ + (ramp.crestZ - ramp.toeZ) * ramp.sideEntry.endSegment / (ramp.heights.length - 1);
+      const sectors = new Set();
       for (let i = 0; i < paint.count; i++) {
-        const run = (paint.getZ(i) - ramp.toeZ) * side;
-        const x = paint.getX(i) * side;
-        if (run > 0 && run < 6 && Math.abs(x - edge) < 0.3 && paint.getY(i) > 0.01) {
-          rows.add(x.toFixed(3));
+        const dx = paint.getX(i) - ramp.x, dz = paint.getZ(i) - z;
+        if (Math.abs(paint.getY(i) - 0.026) < 0.001 &&
+            Math.abs(Math.hypot(dx, dz) - ramp.halfWidth - ramp.sideEntry.width - 0.14) < 0.09) {
+          sectors.add(Math.floor(Math.atan2(dz, dx) * 24 / Math.PI));
         }
       }
-      // Each box has two edges. A second set of ticks introduces a third edge.
-      expect(rows.size).toBe(2);
+      expect(sectors.size).toBe(48);
     }
 
     // Every rim cornice, scupper, and corbel vertex outside +-36 stays strictly below y = 0.

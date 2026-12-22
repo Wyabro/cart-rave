@@ -59,9 +59,9 @@ describe("Night Shift square-arena AI & obstacle physics", () => {
   it("steers ground carts around plinths but ignores plinths when elevated on the high roof", () => {
     setLevelHazards(getNightShiftBlockoutHazards());
 
-    // Ground cart heading straight into west plinth face at x=-18
+    // Ground cart heading straight into west plinth face at x=-19.5
     const groundDir = new THREE.Vector3(-1, 0, 0);
-    applyBoxKeepOutAvoidance(-15.5, 1.0, 0.8, groundDir, -30, 4);
+    applyBoxKeepOutAvoidance(-17, 1.0, 0.8, groundDir, -30, 4);
     expect(groundDir.x).toBeGreaterThan(-0.95);
     expect(Math.abs(groundDir.z)).toBeGreaterThan(0.1);
 
@@ -75,7 +75,8 @@ describe("Night Shift square-arena AI & obstacle physics", () => {
   it("applies wall keep-out bounce against plinths on the ground, never on top of the high roof", () => {
     setLevelHazards(getNightShiftBlockoutHazards());
 
-    const groundBounce = computeWallKeepOutBounce(-17.4, 0, -5, 0, 0.8);
+    expect(computeWallKeepOutBounce(-17.4, 0, -5, 0, 0.8)).toBeNull();
+    const groundBounce = computeWallKeepOutBounce(-18.9, 0, -5, 0, 0.8);
     expect(groundBounce).not.toBeNull();
     expect(groundBounce.outX).toBeGreaterThan(0.9);
     expect(groundBounce.isBox).toBe(true);
