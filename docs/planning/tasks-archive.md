@@ -202,3 +202,9 @@ Wyatt approved the final models. ART-IMG3 supersedes the first spectator cart. S
 | ID | Owner | State | Work and handoff |
 |---|---|---|---|
 | SYNC-ALL | Codex | Passed | Pushed through e270555b and verified origin/cart-clash. QA 4,144 and replays passed. Credits and ZIP checks covered 247 media files. Self-review confirmed 155 to 91 registered worktrees. Preserved 45 dirty, 37 divergent, four recent and four with open logs plus main. Git retired 64 merged checkouts. Windows left partial arena-coverage and store-licenses directories. Local evidence in .diag-captures/retired-20261222 and retire-clean.log / retire-retry.log. Branches and stashes retained. |
+
+## Worktree cleanup follow-up
+
+| ID | Owner | State | Work and handoff |
+|---|---|---|---|
+| TREE-12 | Codex | Passed | Retired 79 audited worktrees, matching the 12 requested survivors. Local archive .diag-captures/retired-wave2 contains inventory.csv, 404 loose path records, patches, ignored artifacts and a verified 34-ref Git bundle relative to 2f0f3b5a. Kept branches. W3 app.asar was locked during removal. Restored all 78 package files at the historical release path and checked hashes. Verified BFRn3dA6 ZIP and executable presence. No game code changes. |
