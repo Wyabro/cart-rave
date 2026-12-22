@@ -286,7 +286,8 @@ function buildArcadeFxNode(inputTexNode, u, uEnabled) {
       const y = dot(s, vec3(0.2126, 0.7152, 0.0722));
       const chroma = max(max(s.r, s.g), s.b).sub(min(min(s.r, s.g), s.b));
       const weight = float(1).sub(smoothstep(0.34, 0.72, chroma).mul(0.86));
-      const toe = smoothstep(0.006, 0.092, y).mul(float(1).sub(smoothstep(0.11, 0.44, y)));
+      // Match ArcadeFxShader. The rise and fade ranges must stay disjoint.
+      const toe = smoothstep(0.006, 0.092, y).sub(smoothstep(0.11, 0.44, y));
       const curve = y.mul(float(1).sub(y))
         .mul(y.mul(u.uGradeCurve.x).add(u.uGradeCurve.z))
         .add(toe.mul(u.uGradeCurve.y));
@@ -294,7 +295,7 @@ function buildArcadeFxNode(inputTexNode, u, uEnabled) {
       const rolled = s.mul(u.uGradeCurve.w).add(correction).toVar();
       If(u.uGradeTintEnabled.greaterThan(0), () => {
         const tint = u.uGradeShadows.add(u.uGradeTintDelta.mul(smoothstep(0.27, 0.62, y)));
-        rolled.addAssign(tint.mul(smoothstep(0.005, 0.18, y)).mul(float(1).sub(smoothstep(0.66, 0.985, y))));
+        rolled.addAssign(tint.mul(smoothstep(0.005, 0.18, y).sub(smoothstep(0.66, 0.985, y))));
       });
       If(max(max(rolled.r, rolled.g), rolled.b).greaterThan(0.86), () => {
         const tip = max(rolled.sub(0.86), vec3(0));

@@ -734,7 +734,9 @@ const ArcadeFxShader = {
         float y = dot(s, vec3(0.2126, 0.7152, 0.0722));
         float chroma = max(max(s.r, s.g), s.b) - min(min(s.r, s.g), s.b);
         float weight = 1.0 - 0.86 * smoothstep(0.34, 0.72, chroma);
-        float toe = smoothstep(0.006, 0.092, y) * (1.0 - smoothstep(0.11, 0.44, y));
+        // Each rise ends before its fade starts, so rise * (1 - fade)
+        // equals rise - fade for both the shadow and tint masks.
+        float toe = smoothstep(0.006, 0.092, y) - smoothstep(0.11, 0.44, y);
         float curve = y * (1.0 - y) * (y * uGradeCurve.x + uGradeCurve.z)
                     + toe * uGradeCurve.y;
         // Compute the shared luminance correction once for all three channels.
@@ -742,7 +744,7 @@ const ArcadeFxShader = {
         vec3 graded = s * uGradeCurve.w + correction;
         if (uGradeTintEnabled > 0.0) {
           vec3 tint = uGradeShadows + uGradeTintDelta * smoothstep(0.27, 0.62, y);
-          graded += tint * smoothstep(0.005, 0.18, y) * (1.0 - smoothstep(0.66, 0.985, y));
+          graded += tint * (smoothstep(0.005, 0.18, y) - smoothstep(0.66, 0.985, y));
         }
         // Below the highlight knee the roll-off is exactly the identity.
         if (max(max(graded.r, graded.g), graded.b) > 0.86) {
