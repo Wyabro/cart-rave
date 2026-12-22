@@ -1,5 +1,5 @@
 // Run after desktop:pack. Exercise the packaged app:// route with private saves.
-// The film cue is synthetic so a Windows check does not need two full Cup wins.
+// The Identity Theft cue is synthetic so a Windows check does not need two full Cup wins.
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -52,11 +52,8 @@ try {
   await page.waitForSelector("#cr-break-room", { state:"hidden" });
   await page.evaluate(() => document.getElementById("cr-cup-screen")
     .dispatchEvent(new CustomEvent("cup-standings", { detail:{ rewards:["identity"] } })));
-  await page.waitForFunction(() => {
-    const video = document.querySelector("#cr-cup-scene video");
-    if (video?.hidden) throw Error("Desktop video failed. Check codec support and MIME type.");
-    return video?.currentTime > 3;
-  });
+  // The live scene draws its own canvas. Wait for Kevin's first copied move.
+  await page.waitForSelector(gate + '[data-shot="copy"] canvas');
   await shot("identity");
   await click(gate + " button");
   await page.waitForSelector("#cr-cup-screen[open]");

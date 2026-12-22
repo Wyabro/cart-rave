@@ -99,7 +99,9 @@ describe("Gary's encounter", () => {
       expect(cup.getCupMatch().stamps).toEqual(win === 1 ? ["clean", "banana"] : []);
       cup.leaveCupMatch();
     }
-    cup.recordCupPodium(podium(cup.launchCupMatch(1)));
+    const match = cup.launchCupMatch(1);
+    expect(match.matchIndex).toBe(1);
+    cup.recordCupPodium(podium(match));
     cup.leaveCupMatch();
     expect((await openTab()).getCupScreenModel().gary).toMatchObject({
       wins: 2, losses: 10, cleanWin: true, bananaKO: true, starts: 12,

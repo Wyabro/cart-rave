@@ -193,7 +193,7 @@ export function launchCupMatch(index) {
   if (!run.active) return null;
   const gary = profile.gary && { ...profile.gary, active: false };
   return startAttempt({ ...profile, run, gary }, {
-    id: run.active.id, difficulty: run.difficulty, retry: !!run.results[index], ...PRODUCE_PROBLEMS[index],
+    id: run.active.id, difficulty: run.difficulty, retry: !!run.results[index], matchIndex: index, ...PRODUCE_PROBLEMS[index],
   });
 }
 

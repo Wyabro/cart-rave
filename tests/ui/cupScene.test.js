@@ -6,6 +6,7 @@ import { playCupScene } from "../../src/ui/cupScene.js";
 import { getActiveGamepad } from "../../src/input.js";
 import { createCupSceneView } from "../../src/ui/cupSceneView.js";
 import { createCupSceneSound } from "../../src/ui/cupSceneSound.js";
+import { STAGING } from "../../src/ui/cupStaging.js";
 
 vi.mock("../../src/progression/shiftCups.js", () => ({ getCupTraits: () => ({ imitation: 5, complaints: 4 }) }));
 vi.mock("../../src/input.js", () => ({ getActiveGamepad: vi.fn() }));
@@ -44,16 +45,42 @@ afterEach(async () => {
 
 it("selects shorter repeats and respects rank, memories and the loss count", () => {
   const cut = (scene, args) => cupShots(scene, args);
-  expect(cut("gary", { rank: 2 })[1].line).toBe("GARY_007");
+  const lines = (scene, args) => cut(scene, args).map(s => s.line).filter(Boolean);
+  expect(lines("gary", { rank: 1 })).toEqual(["GARY_006"]);
+  expect(lines("gary", { rank: 2 })).toEqual(["GARY_007"]);
   expect(cut("gary", { retry: true, phase: 3 })).toHaveLength(1);
   expect(cut("gary", { retry: true, phase: 3 })[0].title).toContain("PHASE 3");
-  const args = { rank: 1, levelId: "rooftop" };
-  expect(cut("travel", { ...args, imitation: 3 })[0].line).toBe("KEVIN_008");
-  expect(cut("travel", { ...args, complaints: 1 })[0].line).toBe("KAREN_014");
+  const args = { rank: 1, levelId: "backrooms", matchIndex: 1 };
+  expect(lines("travel", args)).toEqual(["KAREN_005"]);
+  expect(lines("travel", { ...args, rank: 3 })).toEqual(["KAREN_004"]);
   expect(cut("travel", { ...args, retry: true }).map(s => s.id)).toEqual(["arrival"]);
-  expect([1,2,5,10].map(losses => cut("loss", { losses })[0].line))
-    .toEqual(["GARY_002","GARY_008","GARY_003","GARY_004"]);
-  expect(cut("victory", {}).map(s => s.id)).toEqual(["banana","organic","classified"]);
+  expect([1,2,5,10,11].map(losses => lines("loss", { losses })))
+    .toEqual([["GARY_002"],["GARY_008"],["GARY_003"],["GARY_004"],["GARY_004"]]);
+  expect(cut("loss", { losses: 10 })).toHaveLength(6);
+  expect(cut("loss", { losses: 11 })).toHaveLength(1);
+  expect(cut("victory", {}).map(s => s.id)).toEqual(["banana","organic","requiem","classified","witness"]);
+});
+
+const EVERY_SCENE = [
+  ["opening", {}], ["identity", {}], ["refrigeration", {}], ["victory", {}],
+  ...[1, 2, 3].map(phase => ["gary", { retry: true, phase }]), ["gary", { rank: 1 }], ["gary", { rank: 2 }],
+  ...[1, 2, 5, 10, 11].map(losses => ["loss", { losses }]),
+  ...["backrooms", "backrooms", "classicRecord", "rooftop", "backrooms"].flatMap((levelId, matchIndex) =>
+    [1, 2].map(rank => ["travel", { levelId, matchIndex, rank }])),
+];
+
+it("stages every shot and tells a different story before each match", () => {
+  const used = new Set();
+  for (const [scene, context] of EVERY_SCENE) {
+    for (const shot of cupShots(scene, context)) {
+      expect(STAGING[scene][shot.id], scene + "." + shot.id).toBeTypeOf("function");
+      if (shot.line) used.add(shot.line);
+    }
+  }
+  expect([...used].sort()).toEqual(Object.keys(cupLines).sort());
+  const trips = EVERY_SCENE.filter(([scene, c]) => scene === "travel" && c.rank === 1)
+    .map(([scene, c]) => cupShots(scene, c).map(s => s.line).filter(Boolean).join());
+  expect(new Set(trips).size).toBe(5);
 });
 
 it("keeps every take replaceable and the attendant anonymous", () => {
@@ -71,10 +98,13 @@ it("finishes a silent run with subtitles and a single continuation", async () =>
   expect(playCupScene("opening")).toBe(done);
   expect(createCupSceneView.mock.calls[0][2]).toMatchObject({ steady: true, flashes: false, complaints: 4 });
   await advance(0);
+  await advance(2000); // Lights out. Nobody speaks.
+  expect(dialog().querySelector("span").textContent).toBe("");
   await advance(800);
   expect(dialog().querySelector("span").textContent).toBe(cupLines.GARY_005);
   await advance(100);
   expect(sound.voice).toHaveBeenCalledOnce();
+  await advance(6000);
   await advance(6000);
   await done;
   expect(view.dispose).toHaveBeenCalledOnce();
@@ -104,10 +134,12 @@ it("waits for gamepad release before accepting a new skip", async () => {
   await advance(1600);
   expect(dialog().dataset.shot).toBe("boarding");
   pressed = false;
-  await advance(2000);
-  expect(dialog().dataset.shot).toBe("dispatch");
-  await advance(1800);
-  expect(dialog().dataset.shot).toBe("arrival");
+  for (const id of ["aisleseat", "brake", "dispatch", "arrival"]) {
+    // A slow frame starts the line first. The next one can leave the shot.
+    await advance(3500);
+    if (dialog().dataset.shot !== id) await advance(3500);
+    expect(dialog().dataset.shot).toBe(id);
+  }
   pressed = true;
   await advance(50);
   await done;
@@ -118,9 +150,7 @@ it("handles late pointer skip, abort and context loss without duplicate cleanup"
   const abort = new AbortController();
   const done = playCupScene("victory", { signal: abort.signal });
   await advance(0);
-  await advance(2600);
-  await advance(620);
-  await advance(2700);
+  for (let i = 0; i < 9 && dialog().dataset.shot !== "classified"; i++) await advance(3400);
   expect(dialog().dataset.shot).toBe("classified");
   dialog().querySelector("button").click();
   abort.abort();
@@ -140,4 +170,18 @@ it("keeps the opening line even after a slow first frame", async () => {
   expect(sound.voice).toHaveBeenCalledExactlyOnceWith(undefined, 0);
   await advance(3000);
   await done;
+});
+
+it("plays Identity Theft live, with the same skip and fades as every other scene", async () => {
+  const done = playCupScene("identity");
+  expect(dialog().querySelector("video")).toBeNull();
+  expect(dialog().getAttribute("aria-label")).toContain("Identity Theft");
+  expect(createCupSceneView.mock.calls[0]).toMatchObject([dialog().querySelector("canvas"), "identity", { imitation: 5 }]);
+  await advance(0);
+  expect(view.render.mock.lastCall[3]).toBe(0);
+  await advance(1000);
+  expect(view.render.mock.lastCall[3]).toBe(1);
+  key("Escape");
+  await done;
+  expect(view.dispose).toHaveBeenCalledOnce();
 });
